@@ -76,6 +76,13 @@ ROOT=$(cd -- "$HERE/../.." && pwd -P) || exit 2
 # The engine/gate under test are overridable so the paired §1.1 mutation suite
 # (test_pi_required_packages_mutation.sh) can point them at a deliberately broken
 # copy and prove this suite turns RED (§11.4.107(10), §11.4.201(1)).
+# ── hermetic sandbox (F-R3-1, §11.4.276(E)(1)): established BEFORE any case runs, independently of the ──
+# code under test. Every case below runs with HOME, PI_CODING_AGENT_DIR, XDG_*, the npm config and the
+# PATH CLIs owned by the sandbox, so a regression of the very pins this suite checks can never write
+# the account's real ~/.pi. hh_init refuses to continue if the sandbox is not in force.
+# shellcheck source=../lib/hermetic_home.sh
+. "$ROOT/tests/lib/hermetic_home.sh" || exit 2
+hh_init "$SB"
 ENGINE=${CONSTITUTION_PI_ENGINE:-$ROOT/scripts/agent_extensions/install_pi_required_packages.sh}
 GATE=${CONSTITUTION_PI_GATE:-$ROOT/scripts/gates/cm_pi_required_extensions_present.sh}
 DATA=$ROOT/scripts/agent_extensions/pi_required_packages.tsv
@@ -385,7 +392,7 @@ cat > "$MODELDIR/pi" <<'STUB'
 #!/usr/bin/env bash
 agent=${PI_CODING_AGENT_DIR:-${HOME:?}/.pi/agent}
 settings="$agent/settings.json"
-printf '%s\t%s\t%s\n' "$1" "$agent" "${npm_config_logs_dir:-}" >> "${PI_MODEL_LOG:?}"
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$agent" "${npm_config_logs_dir:-}" "${NPM_CONFIG_LOGS_DIR:-}" "${NODE_DISABLE_COMPILE_CACHE:-}" "${XDG_CONFIG_HOME:-}${XDG_DATA_HOME:-}${XDG_CACHE_HOME:-}${XDG_STATE_HOME:-}" >> "${PI_MODEL_LOG:?}"
 case "${1:-}" in
   list) [ -r "$settings" ] || exit 0
         python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); [print("  "+p) for p in d.get("packages",[]) if isinstance(p,str)]' "$settings" ;;
@@ -397,7 +404,7 @@ chmod +x "$MODELDIR/pi"
 new_home h19
 DECOYAGENT=$SB/decoyagent; mkdir -p "$DECOYAGENT"
 MLOG=$SB/h19_model.log; : > "$MLOG"
-OUT=$(PI_CODING_AGENT_DIR="$DECOYAGENT" npm_config_logs_dir=decoy-npm-logs PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG" \
+OUT=$(PI_CODING_AGENT_DIR="$DECOYAGENT" npm_config_logs_dir=decoy-npm-logs NPM_CONFIG_LOGS_DIR=decoy-NPM-logs PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG" \
       bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
 CALLS=$(wc -l < "$MLOG" | tr -d ' ')
 [ "${CALLS:-0}" -ge 2 ] && ok "T19 the modelled pi was called ($CALLS time(s))" || nok "T19 modelled pi never called ($CALLS)"
@@ -405,7 +412,12 @@ BADA=$(cut -f2 "$MLOG" | grep -vxF "$H/.pi/agent" | head -n 2 | tr '\n' ' ')
 eq "T19 every pi call used the asserted agent dir, never the caller's PI_CODING_AGENT_DIR" "" "$BADA"
 eq "T19 the decoy agent dir stayed empty" "0" "$(find "$DECOYAGENT" -mindepth 1 | wc -l | tr -d ' ')"
 
-eq "T19 fixture mode: the caller's npm_config_* class is unset for pi (a decoy never reached it)" "" "$(cut -f3 "$MLOG" | grep -v '^$' | head -n 1)"
+# EVERY call is checked (a first-call-only check lets a per-call regression through; F-R3-3), and every
+# case variant of the npm_config class is covered (E2), the compile-cache pin (E3) and the XDG class (E4).
+eq "T19 fixture mode: the caller's lowercase npm_config_* is unset on EVERY pi call" "" "$(cut -f3 "$MLOG" | grep -v '^$' | tr '\n' ' ')"
+eq "T19 fixture mode: the caller's UPPERCASE NPM_CONFIG_* is unset on EVERY pi call (every case-variant)" "" "$(cut -f4 "$MLOG" | grep -v '^$' | tr '\n' ' ')"
+eq "T19 NODE_DISABLE_COMPILE_CACHE=1 on EVERY pi call (node writes no compile cache under TMPDIR)" "" "$(cut -f5 "$MLOG" | grep -vx '1' | tr '\n' ' ')"
+eq "T19 fixture mode: the sandbox's XDG_* location variables are unset on EVERY pi call" "" "$(cut -f6 "$MLOG" | grep -v '^$' | tr '\n' ' ')"
 
 # ── T20 --settings: the agent dir pi sees is the directory of the asserted settings file ──
 new_home h20
@@ -420,6 +432,13 @@ eq "T20 nothing was written under <home>/.pi/agent" "settings.json" "$(ls "$H/.p
 new_home h21
 MLOG3=$SB/h21_model.log; : > "$MLOG3"
 OUT=$(HOME="$H" npm_config_logs_dir=keep-me PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG3" bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
-eq "T21 real mode keeps the caller's npm_config_* settings" "keep-me" "$(cut -f3 "$MLOG3" | head -n 1)"
+CALLS3=$(wc -l < "$MLOG3" | tr -d ' ')
+[ "${CALLS3:-0}" -ge 2 ] && ok "T21 the modelled pi was called ($CALLS3 time(s))" || nok "T21 pi never called ($CALLS3)"
+eq "T21 real mode keeps the caller's npm_config_* settings on EVERY pi call" "" "$(cut -f3 "$MLOG3" | grep -vxF 'keep-me' | tr '\n' ' ')"
+eq "T21 real mode keeps the caller's XDG_* settings on EVERY pi call (the sandbox's four, none stripped)" "" "$(cut -f6 "$MLOG3" | grep -vxF "$XDG_CONFIG_HOME$XDG_DATA_HOME$XDG_CACHE_HOME$XDG_STATE_HOME" | tr '\n' ' ')"
+
+# ── T22 the sandbox itself held: nothing reached a guard stub, and no case gave the caller-home a .pi ──
+eq "T22 no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx) — the sandbox PATH held" "0" "$(hh_guard_calls)"
+eq "T22 no case created a .pi tree in the sandboxed caller home" "no" "$([ -e "$SB/callerhome/.pi" ] && echo yes || echo no)"
 
 finish

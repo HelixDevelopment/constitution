@@ -331,8 +331,11 @@ manifest() { # <out> — every symlink under the fixture project, path<TAB>store
 # Both runs get an explicit --home AND a redirected $HOME (belt and braces): a run
 # of this gate must never write outside its fixture (it once wrote fixture paths
 # into the operator's real ~/.pi/agent/settings.json). Verified by TSA-A9.
-# fx_env: HOME pinned to the fixture; every variable the installers or the CLIs they could
-# call use to choose where to write is unset or pinned (PI_CODING_AGENT_DIR beats HOME in pi);
+# fx_env: HOME pinned to the fixture; the variables the installers or the CLIs they could
+# call use to choose where to write are unset (PI_CODING_AGENT_DIR beats HOME in pi, the XDG
+# location variables, the CLI config dirs, and the four npm prefix/userconfig/cache keys in both
+# spellings; other npm_config_* keys are NOT scrubbed here because PI_REQUIRED_PACKAGES=off means
+# no npm runs at all, and the engine's own pi_env scrubs the whole class in fixture mode);
 # the HELIX_AGENT_* / HELIX_GUARD_HOOKS_FILE overrides are scrubbed (a caller opt-out such as
 # HELIX_AGENT_EXTENSIONS=off must not change what the fixture wires); PI_REQUIRED_PACKAGES=off so the fixture run never runs a pi install at all (A6-A8 need none).
 fx_env() { env -u PI_CODING_AGENT_DIR -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME \

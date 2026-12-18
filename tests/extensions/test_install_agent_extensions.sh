@@ -84,6 +84,11 @@ INST_REPO=$(cd -- "$(dirname -- "$INST")/../.." && pwd -P) || { printf 'FAIL: ca
 
 FX=$(mktemp -d "${TMPDIR:-/tmp}/helix-ext-test.XXXXXX") || exit 2
 FX=${FX:?}
+# Sandbox the caller's HOME / agent dir / XDG / npm for the whole run (F-R3-1 class fix). PATH is left alone:
+# this suite's subject detects platforms by the CLIs on PATH; the real pi is stopped by PI_REQUIRED_PACKAGES=off.
+# shellcheck source=../lib/hermetic_home.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/../lib/hermetic_home.sh" || exit 2
+hh_init "$FX" --no-path-stubs
 cleanup() {
     # Restore write bits before removal; the sandbox path is mktemp-made.
     find "$FX" -type d -perm -u+rx ! -perm -u+w -exec chmod u+w {} + 2>/dev/null || true

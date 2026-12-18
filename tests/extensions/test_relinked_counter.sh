@@ -60,6 +60,9 @@ has() { case "$3" in *"$2"*) ok "$1" ;; *) nok "$1 (missing [$2] in: $(printf '%
 SB="$(mktemp -d "${TMPDIR:-/tmp}/relink-test.XXXXXX")" || exit 2
 SB="$(realpath -e "$SB")" || exit 2
 export SAFE_RM_ALLOWED_ROOTS="$SB"
+# shellcheck source=../lib/hermetic_home.sh
+. "$REPO/tests/lib/hermetic_home.sh" || exit 2
+hh_init "$SB" --no-path-stubs   # sandbox HOME/agent dir/XDG/npm; PATH untouched (platform detection is the subject)
 cleanup() { [ -d "$SB" ] && { chmod -R u+w "$SB" 2>/dev/null || true; safe_rm_rf "$SB"; }; }
 trap cleanup EXIT
 

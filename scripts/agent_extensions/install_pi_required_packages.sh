@@ -276,9 +276,9 @@ pi_list() {
 # installed FROM its canonical location, never copied into the declaration).
 #
 # A registry entry is matched verbatim. A PATH entry is matched by IDENTITY, not
-# by spelling: the pi CLI stores a path exactly as it was handed to `pi install`,
-# so the same package appears as an absolute path on one host and a relative path
-# on another. Comparing the strings alone would report the in-tree extension
+# by spelling: pi 1.8.0 stores a local path RELATIVE to its agent dir (and a path
+# handed to it absolute stays absolute only on other versions/hosts), so the same
+# package appears as an absolute path on one host and a relative path on another. Comparing the strings alone would report the in-tree extension
 # ABSENT on a host where it is registered — a FALSE-NULL (§11.4.201(6)) that
 # silently reinstalls on every run. So a path entry matches its declaration when
 # either side resolves to the same directory, or the basenames agree.
@@ -367,7 +367,8 @@ install_one() { # install_one <declared-source> — 0 installed+verified, 1 skip
     if [ ! -d "$SETTINGS_DIR" ]; then
         mkdir -p "$SETTINGS_DIR" 2>/dev/null || return 1
     fi
-    # pi_env pins HOME and PI_CODING_AGENT_DIR (and unsets the XDG/npm location variables): the pi CLI
+    # pi_env pins HOME and PI_CODING_AGENT_DIR, and in FIXTURE mode only (the resolved home is not the
+    # caller's own HOME) also unsets the XDG location variables and the npm_config_* class: the pi CLI
     # reads and WRITES its own config, so without this a --home fixture run wrote into the real ~/.pi.
     out=$(pi_env timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1); rc=$?
     if [ "$rc" -ne 0 ]; then

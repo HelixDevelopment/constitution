@@ -107,7 +107,14 @@ reporting `META PASS` (clean fixture green, 8/8 mutants killed, N=3 deterministi
 
 ## Landing order (honest note)
 
-On a tree that does not yet carry the symlink-authority fix (branch `task/triage-g3b-symlinks`, commit
-`c40b3b55`), A3/A4 fail on pre-existing bare `ln -s` writers, so this gate's own mutation test is META FAIL and
+On a tree that does not yet carry the symlink-authority fix (branch `task/triage-g3b-symlinks`; referenced by branch name
+because its head moves), A3/A4 fail on pre-existing bare `ln -s` writers, so this gate's own mutation test is META FAIL and
 its M2/M4/M8 kills are not discriminating. That fix must land first or together with this one; the evidence for
 this change was produced on a trial merge of both.
+
+Pre-existing failures that are NOT caused by this change (measured 2026-12-18, the same on `main` `289c137b`
+and on the trial merge, with `PI_REQUIRED_PACKAGES=off`): `tests/extensions/test_relinked_counter.sh` PASS 13 /
+FAIL 2 (C1 text assert, C3 `installed=13` vs 12), and `tests/extensions/test_link_authority.sh` case LA-T4 FAIL;
+both are in `docs/reports/CON-661_full_suite_failure_classification.md`. The earlier "PASS 14 / FAIL 1" figure
+quoted in a hand-off was wrong. The N3b anchor failure of `cm_gate_env_reads_allowlisted_mutation_test.sh` is also
+pre-existing (the anchor exists in no census source on `main`); `g4` replaces that anchor.

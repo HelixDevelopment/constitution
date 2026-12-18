@@ -26,16 +26,31 @@
 #                                  scratch => T5 (entries/order preserved) MUST
 #                                  FAIL
 #
-# ── Method ──────────────────────────────────────────────────────────────────
-#   Each mutation is a byte-level edit of a COPY of the real script inside an
-#   explicit `mktemp -d` sandbox (§11.4.287); the real scripts are never touched.
+#     M8   RESTART line dropped    => T2c/T3        M9   path identity dropped => T15/T16
+#     M10..M13  the pi_env pins (HOME, PI_CODING_AGENT_DIR, the caller-HOME predicate)
+#     E1..E6    reviewer-authored mutants adopted as tests (§11.4.276(D)): predicate flipped,
+#               npm_config case-insensitivity dropped, NODE_DISABLE_COMPILE_CACHE dropped,
+#               fixture-mode XDG unset dropped, `pi list` / `pi install` run without pi_env
+#     NOOP / MISSING  harness controls: a mutation that changes nothing, or whose anchor text is
+#               absent, MUST be refused (a harness that "kills" a no-op mutant is vacuous — the
+#               defect of rounds 1-3, F-R3-2)
+#
+# ── Method (rebuilt in round 4) ─────────────────────────────────────────────
+#   Each mutation is applied to a COPY OF THE WHOLE TREE the suite needs (scripts/agent_extensions/,
+#   the gate, the suite and the sandbox helper, laid out as in the repository), and the COPIED suite
+#   runs against the COPIED engine in place. The earlier harness copied the engine alone, away from its
+#   data file, so every copy exited 2 and every mutant was "killed" for that reason (an unmutated copy
+#   failed 30 cases; a no-op mutant was reported killed). Now: (1) the CONTROL tree (unmutated, same
+#   layout) must pass first; (2) a mutant equal to its original, or whose anchor text is missing, is an
+#   ERROR; (3) a mutant is killed only when the suite fails on the case(s) named as its target; (4) every
+#   run has a stand-in "caller" HOME and PI_CODING_AGENT_DIR exported, and the tree under them must be
+#   byte-identical afterwards (a mutated engine must never reach a caller's pi files, F-R3-1).
+#   The real scripts are never touched; the programs are files, never shell-embedded source (§11.4.287(D)).
 #   The mutation programs live as separate files written into the sandbox, so no
 #   Python source is ever embedded in a shell string (a mis-quoted payload is
-#   itself an executable hazard, §11.4.287(D)). The copy is handed to the suite
-#   through CONSTITUTION_PI_ENGINE / CONSTITUTION_PI_GATE and the suite must exit
-#   non-zero. A mutation that SURVIVES is reported as a FAILURE of this file,
-#   never as a pass — a surviving mutation means the assertion it targets is
-#   decoration.
+#   itself an executable hazard, §11.4.287(D)). A mutation that SURVIVES is
+#   reported as a FAILURE of this file, never as a pass — a surviving mutation
+#   means the assertion it targets is decoration.
 #
 # ── Safety ───────────────────────────────────────────────────────────────────
 #   No network. No ~/.pi, ~/.claude or ~/.config write. Sandbox removed with a
@@ -66,6 +81,9 @@ ROOT=$(cd -- "$HERE/../.." && pwd -P) || exit 2
 ENGINE=$ROOT/scripts/agent_extensions/install_pi_required_packages.sh
 GATE=$ROOT/scripts/gates/cm_pi_required_extensions_present.sh
 SUITE=$HERE/test_pi_required_packages.sh
+# shellcheck source=../lib/hermetic_home.sh
+. "$ROOT/tests/lib/hermetic_home.sh" || exit 2
+hh_init "$SB"   # this harness is sandboxed too: it never runs with the caller's HOME
 [ -f "$ENGINE" ] && [ -f "$GATE" ] && [ -f "$SUITE" ] || { printf 'missing inputs\n' >&2; exit 2; }
 
 # ── mutation programs (files, never shell-embedded source) ─────────────────
@@ -218,47 +236,193 @@ assert old in s, "M13 anchor not found"
 open(p, "w").write(s.replace(old, 'if true; then', 1))
 PY
 
-# Baseline: the unmutated tree must be GREEN, or every "killed" verdict below is
-# meaningless (a suite that is already red kills everything).
-if timeout 900 bash "$SUITE" >"$SB/baseline.log" 2>&1; then
-    ok "M0 baseline suite is GREEN (the mutations below are meaningful)"
+
+write_mutator E1 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'if [ "$HOME_DIR" != "$CALLER_HOME" ]; then'
+assert s.count(old) == 1, "E1 anchor not found"
+open(p, "w").write(s.replace(old, 'if [ "$HOME_DIR" = "$CALLER_HOME" ]; then', 1))
+PY
+
+write_mutator E2 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = "grep -i '^npm_config_'"
+assert s.count(old) == 1, "E2 anchor not found"
+open(p, "w").write(s.replace(old, "grep '^npm_config_'", 1))
+PY
+
+write_mutator E3 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = ' NODE_DISABLE_COMPILE_CACHE=1 "$@"'
+assert s.count(old) == 1, "E3 anchor not found"
+open(p, "w").write(s.replace(old, ' "$@"', 1))
+PY
+
+write_mutator E4 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'unsets=(-u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME)'
+assert s.count(old) == 1, "E4 anchor not found"
+open(p, "w").write(s.replace(old, 'unsets=()', 1))
+PY
+
+write_mutator E5 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'out=$(pi_env timeout "$LIST_TIMEOUT" pi list'
+assert s.count(old) == 1, "E5 anchor not found"
+open(p, "w").write(s.replace(old, 'out=$(timeout "$LIST_TIMEOUT" pi list', 1))
+PY
+
+write_mutator E6 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'out=$(pi_env timeout "$INSTALL_TIMEOUT" pi install'
+assert s.count(old) == 1, "E6 anchor not found"
+open(p, "w").write(s.replace(old, 'out=$(timeout "$INSTALL_TIMEOUT" pi install', 1))
+PY
+
+write_mutator NOOP <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+open(p, "w").write(s)    # changes nothing, on purpose: the harness must REFUSE it
+PY
+
+write_mutator MISSING <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = "THIS TEXT IS NOT IN THE ENGINE"
+assert old in s, "MISSING anchor not found (harness control)"
+open(p, "w").write(s.replace(old, "x", 1))
+PY
+
+# ── the mutation tree ──────────────────────────────────────────────────────
+# mk_tree <label> — a copy of everything the suite needs, laid out as in the repository, so the COPIED
+# suite resolves the COPIED engine, gate and declaration exactly as it does in place.
+mk_tree() {
+    local t=$SB/tree-$1
+    mkdir -p "$t/scripts/gates" "$t/tests/extensions" "$t/tests/lib" || return 1
+    cp -a "$ROOT/scripts/agent_extensions" "$t/scripts/" || return 1
+    cp -a "$GATE" "$t/scripts/gates/" || return 1
+    cp -a "$SUITE" "$t/tests/extensions/" || return 1
+    cp -a "$ROOT/tests/lib/hermetic_home.sh" "$t/tests/lib/" || return 1
+    printf '%s' "$t"
+}
+# A stand-in for the account whose pi files a regressed engine would write. The mutated suite runs with
+# these EXPORTED as its caller; the suite's own sandbox replaces them, and the tree below must come out
+# byte-identical — a mutant that reaches it was NOT contained (F-R3-1).
+mk_caller() {
+    local c=$SB/caller-$1
+    mkdir -p "$c/.pi/agent" || return 1
+    printf '{"packages": ["caller-owned"]}\n' > "$c/.pi/agent/settings.json"
+    printf '%s' "$c"
+}
+tree_sig() { ( cd "$1" && find . -print0 | LC_ALL=C sort -z | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1 ); }
+
+# run_suite <tree> <label> -> sets SUITE_RC, CALLER_SAME (yes|no); log in $SB/<label>.log
+run_suite() {
+    local t=$1 label=$2 c sig0
+    c=$(mk_caller "$label") || return 1
+    sig0=$(tree_sig "$c")
+    env HOME="$c" PI_CODING_AGENT_DIR="$c/.pi/agent" TMPDIR="$SB/tmp" \
+        timeout 900 bash "$t/tests/extensions/test_pi_required_packages.sh" >"$SB/$label.log" 2>&1
+    SUITE_RC=$?
+    [ "$(tree_sig "$c")" = "$sig0" ] && CALLER_SAME=yes || CALLER_SAME=no
+}
+mkdir -p "$SB/tmp"
+
+KILLED=0
+# Control: the unmutated copy, placed like a mutant, must be GREEN and must leave the caller tree alone —
+# or every "killed" verdict below is meaningless (the vacuous-harness defect, F-R3-2).
+CTL=$(mk_tree CTL) || { printf 'cannot build the control tree\n' >&2; exit 2; }
+run_suite "$CTL" CTL
+if [ "$SUITE_RC" -eq 0 ] && [ "$CALLER_SAME" = yes ]; then
+    ok "M0 CONTROL: the unmutated copy, laid out like a mutant, is GREEN and leaves the caller's pi files untouched"
 else
-    nok "M0 baseline suite is RED — mutation verdicts would be meaningless"
-    tail -n 20 "$SB/baseline.log"
+    nok "M0 CONTROL: unmutated copy rc=$SUITE_RC caller-untouched=$CALLER_SAME — every mutation verdict below would be meaningless"
+    grep -E '^  FAIL' "$SB/CTL.log" | head -n 5
 fi
 
-mutant() { # mutant <label> <env-var-name> <source-under-mutation>
-    local label=$1 envname=$2 src=$3
-    local mut=$SB/$label.py
-    local dst=$SB/mut-$label
+# mutant <label> <relative-file-in-tree> <target-case-regex>
+#   killed = the suite FAILS and at least one failing case matches the target regex (killed for the
+#   reason claimed, not incidentally); an unapplied / no-op / missing-anchor mutation is an ERROR.
+mutant() {
+    local label=$1 rel=$2 target=$3
+    local mut=$SB/$label.py t f orig
     [ -f "$mut" ] || { nok "$label has no mutation program"; return; }
-    cp -- "$src" "$dst" || { nok "$label copy failed"; return; }
-    if ! python3 "$mut" "$dst" >/dev/null 2>&1; then
-        nok "$label mutation could not be applied (an unapplied mutation proves nothing)"
+    t=$(mk_tree "$label") || { nok "$label tree copy failed"; return; }
+    f=$t/$rel
+    orig=$SB/orig-$label; cp -- "$f" "$orig" || { nok "$label cannot snapshot the original"; return; }
+    if ! python3 -I "$mut" "$f" >"$SB/$label.mut.out" 2>&1; then
+        nok "$label mutation could not be applied (an unapplied mutation proves nothing): $(tail -n 1 "$SB/$label.mut.out")"
         return
     fi
-    bash -n "$dst" 2>/dev/null || { nok "$label mutated copy does not parse"; return; }
-    if env "$envname=$dst" timeout 900 bash "$SUITE" >"$SB/$label.log" 2>&1; then
+    if cmp -s "$orig" "$f"; then
+        nok "$label mutant is IDENTICAL to the original (a no-op mutation proves nothing)"
+        return
+    fi
+    bash -n "$f" 2>/dev/null || { nok "$label mutated copy does not parse"; return; }
+    run_suite "$t" "$label"
+    if [ "$CALLER_SAME" != yes ]; then
+        nok "$label REACHED the stand-in caller's pi files — the sandbox did not contain it"
+    elif [ "$SUITE_RC" -eq 0 ]; then
         nok "$label SURVIVED — the assertion it targets is decoration"
-        grep -E '^  FAIL' "$SB/$label.log" | head -n 3
+    elif grep -Eq "^  FAIL ($target)([^0-9A-Za-z]|\$)" "$SB/$label.log"; then
+        KILLED=$((KILLED + 1)); ok "$label killed on its target ($target)"
     else
-        ok "$label killed (the suite went RED on exactly its target)"
+        nok "$label failed the suite, but NOT on its target ($target): $(grep -E '^  FAIL' "$SB/$label.log" | head -n 2 | tr '\n' '|')"
     fi
 }
 
-printf '%s\n' "== §11.4.304 paired mutations =="
-mutant M1 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M2 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M3 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M4 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M5 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M6 CONSTITUTION_PI_GATE   "$GATE"
-mutant M7 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M8 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M9 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M10 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M11 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M12 CONSTITUTION_PI_ENGINE "$ENGINE"
-mutant M13 CONSTITUTION_PI_ENGINE "$ENGINE"
+# harness controls: both must be REFUSED by the harness itself
+ctl_refused() { # <label> <rel> <expected message fragment>
+    local label=$1 rel=$2 frag=$3 out
+    out=$( { mutant "$label" "$rel" 'T0'; } 2>&1 )   # a subshell: its FAIL line does not count against this file
+    case "$out" in
+        *"$frag"*) ok "harness control $label: refused as required ($frag)" ;;
+        *) nok "harness control $label: NOT refused ($out)" ;;
+    esac
+}
+
+printf '%s\n' "== §11.4.304 paired mutations (whole-tree copies, in place) =="
+ENG=scripts/agent_extensions/install_pi_required_packages.sh
+GT=scripts/gates/cm_pi_required_extensions_present.sh
+mutant M1  $ENG 'T11'
+mutant M2  $ENG 'T2b|T3'
+mutant M3  $ENG 'T7'
+mutant M4  $ENG 'T4'
+mutant M5  $ENG 'T6'
+mutant M6  $GT  'T9'
+mutant M7  $ENG 'T5'
+mutant M8  $ENG 'T2c|T3'
+mutant M9  $ENG 'T15|T16'
+mutant M10 $ENG 'T18'
+mutant M11 $ENG 'T19|T20'
+mutant M12 $ENG 'T20'
+mutant M13 $ENG 'T19|T21'
+mutant E1  $ENG 'T19|T21'
+mutant E2  $ENG 'T19'
+mutant E3  $ENG 'T19'
+mutant E4  $ENG 'T19'
+mutant E5  $ENG 'T18|T19|T20'
+mutant E6  $ENG 'T18|T19|T20'
+
+# The two harness controls run LAST and are counted separately from the kills.
+ctl_refused NOOP    $ENG 'IDENTICAL to the original'
+ctl_refused MISSING $ENG 'could not be applied'
+
+printf '%s\n' "$KILLED mutants killed on their target (19 expected), control tree green, 2 harness controls refused"
+[ "$KILLED" -eq 19 ] || nok "expected 19 mutants killed, got $KILLED"
 
 finish

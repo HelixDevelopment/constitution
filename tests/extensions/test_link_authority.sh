@@ -54,8 +54,12 @@ done
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/link_authority.XXXXXX") || exit 2
 trap 'rm -rf "$TMP"' EXIT INT TERM
+# shellcheck source=../lib/hermetic_home.sh
+. "$REPO/tests/lib/hermetic_home.sh" || exit 2
+hh_init "$TMP" --no-path-stubs   # agent dir / XDG / npm sandboxed too; PATH untouched
 export HOME="$TMP/home"
 mkdir -p "$HOME/.claude" "$HOME/.pi/agent" "$HOME/.config/opencode"
+hh_assert_sandboxed   # HOME is the test's own, and ~/.pi resolves inside the sandbox
 
 pass_n=0; fail_n=0; skip_n=0
 P() { pass_n=$((pass_n + 1)); printf 'PASS  %s\n' "$*"; }

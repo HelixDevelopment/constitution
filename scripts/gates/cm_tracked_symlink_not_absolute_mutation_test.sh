@@ -59,11 +59,21 @@ GATE="$SELF_DIR/cm_tracked_symlink_not_absolute.sh"
 [ -f "$GATE" ] || { echo "META FAIL — gate not found: $GATE"; exit 1; }
 
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/cm_tsa_mut.XXXXXX") || exit 1
-trap 'rm -rf "$TMP"' EXIT INT TERM
+SHM_DIRS=()   # tmpfs scratch dirs created by leakcase (M9g); removed by the trap, never left behind (§12.9)
+cleanup() {
+    local d
+    for d in ${SHM_DIRS[@]+"${SHM_DIRS[@]}"}; do
+        case "$d" in /dev/shm/cm_tsa_leak.*) rm -rf -- "${d:?}" ;; esac
+    done
+    rm -rf -- "${TMP:?}"
+}
+trap cleanup EXIT INT TERM
 export HOME="$TMP/home"
 mkdir -p "$HOME"
 
 bad=0
+KILLED=0    # mutants that were actually run and killed (a SKIP is never added)
+SKIPPED=0   # cases that could not run on this host: reported as SKIP, never counted as a kill
 ok()  { printf 'ok   %s\n' "$*"; }
 BAD() { printf 'BAD  %s\n' "$*"; bad=1; }
 
@@ -140,7 +150,7 @@ mutant() { # <label> <check-id> <expected-status> <shell-snippet operating in $M
         BAD "$label: gate still exited 0 — mutation SURVIVED"; sed 's/^/     /' "$TMP/$label.log"; return
     fi
     if [ "$got" = "$want" ]; then
-        ok "$label: $cid -> $got (gate exit $mrc)"
+        KILLED=$((KILLED + 1)); ok "$label: $cid -> $got (gate exit $mrc)"
     else
         BAD "$label: $cid reported '$got', expected '$want' (gate exit $mrc)"
         sed 's/^/     /' "$TMP/$label.log"
@@ -221,7 +231,7 @@ else
     if [ "$m8rc" -eq 0 ]; then
         BAD "M8-blind-extractor: a BLINDED scan still exited 0 — a blind instrument read as clean"
     elif [ "$m8got" = BLIND ] && [ "$m8a1" = PASS ]; then
-        ok "M8-blind-extractor: the blinded extractor reports A1=PASS (its vacuous zero) and A2=$m8got, so the gate exits $m8rc — the needle is what stops a blind zero from reading as clean"
+        KILLED=$((KILLED + 1)); ok "M8-blind-extractor: the blinded extractor reports A1=PASS (its vacuous zero) and A2=$m8got, so the gate exits $m8rc — the needle is what stops a blind zero from reading as clean"
     else
         BAD "M8-blind-extractor: A1=$m8a1 A2=$m8got (exit $m8rc) — expected A1=PASS with A2=BLIND"
         sed 's/^/     /' "$TMP/M8.log"
@@ -257,12 +267,14 @@ GATE_FX_A='run_A() { fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only
 leakcase() { # <label> <expected A9 status> <decoy agent dir or -> <mode> [tmpdir-style] — mode: pins | pins-abs | writes | writes-rel | concurrent; tmpdir-style: home (TMPDIR under the fake HOME, the agent-session shape) | shm
     local label=$1 want=$2 decoy=$3 mode=$4 style=${5:-home}
     local -a leak_env=()
-    local g="$TMP/gate-$label.sh" fx="$TMP/mut-$label-fix" lh="$TMP/leakhome-$label" applied=0
+    local g="$TMP/gate-$label.sh" fx="$TMP/mut-$label-fix" lh="$TMP/leakhome-$label" applied=0 shmd=""
     cp "$GATE" "$g"; cp -a "$FIX" "$fx"
     mkdir -p "$lh/.pi/agent" "$lh/.claude/skills" "$lh/tmp"
     if [ "$style" = shm ]; then
-        [ -w /dev/shm ] || { ok "$label: SKIP (no writable /dev/shm on this host) — not a pass"; return; }
-        leak_env=(TMPDIR="$(mktemp -d /dev/shm/cm_tsa_leak.XXXXXX)")
+        [ -w /dev/shm ] || { SKIPPED=$((SKIPPED + 1)); printf 'SKIP %s: no writable /dev/shm on this host — not a kill\n' "$label"; return; }
+        shmd=$(mktemp -d /dev/shm/cm_tsa_leak.XXXXXX) || { BAD "$label: cannot create the tmpfs scratch dir"; return; }
+        SHM_DIRS+=("$shmd")
+        leak_env=(TMPDIR="$shmd")
     else leak_env=(TMPDIR="$lh/tmp"); fi
     printf '{}\n' > "$lh/.pi/agent/settings.json"
     case "$mode" in
@@ -291,7 +303,7 @@ leakcase() { # <label> <expected A9 status> <decoy agent dir or -> <mode> [tmpdi
     fi
     local got; got=$(check_of "$TMP/$label.log" TSA-A9-NO-HOME-LEAK)
     if [ "$got" = "$want" ] && { [ "$want" != FAIL ] || [ "$mrc" -ne 0 ]; }; then
-        ok "$label: TSA-A9 -> $got (gate exit $mrc) as required"
+        KILLED=$((KILLED + 1)); ok "$label: TSA-A9 -> $got (gate exit $mrc) as required"
     else
         BAD "$label: A9=$got (exit $mrc) — expected $want"; sed 's/^/     /' "$TMP/$label.log" | head -n 8
     fi
@@ -304,9 +316,47 @@ leakcase M9e-writes-relative-spelling FAIL - writes-rel
 leakcase M9f-verbatim-stub-control FAIL - pins-abs
 leakcase M9g-no-common-prefix-tmpdir FAIL - pins shm
 
+# ── scrub mutants (F-R3-3 / G1) ───────────────────────────────────────────────
+# The gate's fx_env must scrub every override a caller can export, or a caller's opt-out changes what
+# the fixture wires (reviewer mutant G1: with HELIX_AGENT_EXTENSIONS=off in the caller and the scrub
+# dropped, the clean run produced no links and A8 FAILed). Each case: (1) CONTROL — the UNMUTATED gate
+# run with the hostile value exported must PASS (the scrub works); (2) the MUTANT — the same gate with
+# that one `-u VAR` removed, run with the same hostile value, must NOT pass. A control that fails, or a
+# mutant that still passes, is a BAD (an unobservable scrub would be decoration, not a test).
+subst_re() { # <file> <regex> — exactly one match is replaced by nothing, else the mutation did not apply
+    python3 -I -c 'import re,sys
+f,r=sys.argv[1:3]
+s=open(f).read()
+n=re.subn(r,"",s)
+if n[1]!=1: sys.exit(3)
+open(f,"w").write(n[0])' "$1" "$2"
+}
+EMPTYTSV="$TMP/empty-override.tsv"; : > "$EMPTYTSV"
+scrubcase() { # <label> <VAR> <hostile value>
+    local label=$1 var=$2 val=$3
+    local g="$TMP/gate-$label.sh"
+    cp "$GATE" "$g"
+    if ! subst_re "$g" "-u $var(?=[ \\\n])"; then BAD "$label: scrub mutation did not apply (anchor for -u $var not found exactly once)"; return; fi
+    bash -n "$g" 2>/dev/null || { BAD "$label: mutated gate does not parse"; return; }
+    env "$var=$val" bash "$GATE" --root "$FIX" --quiet > "$TMP/$label.ctl.log" 2>&1; local crc=$?
+    env "$var=$val" bash "$g" --root "$FIX" --quiet > "$TMP/$label.log" 2>&1; local mrc=$?
+    if [ "$crc" -ne 0 ]; then
+        BAD "$label: CONTROL failed — the unmutated gate does not survive $var=$val (exit $crc)"; sed 's/^/     /' "$TMP/$label.ctl.log" | head -n 6
+    elif [ "$mrc" -eq 0 ]; then
+        BAD "$label: dropping -u $var SURVIVED (hostile $var=$val changes nothing observable)"
+    else
+        KILLED=$((KILLED + 1)); ok "$label: without -u $var the hostile caller value breaks the clean run (exit $mrc); with it the gate PASSes"
+    fi
+}
+scrubcase S1-scrub-HELIX_AGENT_EXTENSIONS      HELIX_AGENT_EXTENSIONS      off
+scrubcase S2-scrub-HELIX_AGENT_PLATFORMS_FILE  HELIX_AGENT_PLATFORMS_FILE  "$EMPTYTSV"
+scrubcase S3-scrub-HELIX_AGENT_EXTENSIONS_FILE HELIX_AGENT_EXTENSIONS_FILE "$EMPTYTSV"
+scrubcase S4-scrub-HELIX_AGENT_HOOKS_FILE      HELIX_AGENT_HOOKS_FILE      "$EMPTYTSV"
+scrubcase S5-scrub-HELIX_GUARD_HOOKS_FILE      HELIX_GUARD_HOOKS_FILE      "$EMPTYTSV"
+
 # ── verdict ────────────────────────────────────────────────────────────────
 if [ "$bad" -eq 0 ]; then
-    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 15 mutants killed, N=3 deterministic"
+    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, $KILLED mutants killed, $SKIPPED skipped (not counted), N=3 deterministic"
     exit 0
 fi
 echo "META FAIL — at least one mutation survived or the clean fixture was refused"

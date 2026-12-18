@@ -21,6 +21,13 @@ T_NAME=round9
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 new_sandbox
+# Sandbox the caller's HOME/agent dir/XDG/npm and put guard stubs for pi/claude/kimi/opencode/npm/npx first on
+# PATH, and never run the real pi in the real setup.sh this suite starts (F-R3-6, measured: see
+# docs/scripts/cm_tracked_symlink_not_absolute.md "Fixture callers").
+# shellcheck source=../lib/hermetic_home.sh
+. "$(dirname "${BASH_SOURCE[0]}")/../lib/hermetic_home.sh" || exit 2
+hh_init "$SB"
+export PI_REQUIRED_PACKAGES=off
 mkdir -p "$SB/up"; make_upstream "$SB/up" || exit 2
 UP="$SB/up/upstream.git"; V0="$(tagsha "$SB/up" helixconstitution-v999.0)"
 BASE=(--non-interactive --agent none --run-setup off --upstream-url "$UP")
@@ -261,4 +268,5 @@ P="$SB/h2d"; new_project "$P"; s0="$(project_state "$P")"
 OUT="$(cd "$P" && bash "$INSTALLER" --non-interactive --agent none --dry-run --upstream-url "$UP" 2>&1)"; RC=$?
 eq "dry run exit 0" 0 "$RC"; check "plan names helix-deps.yaml" grep -q 'helix-deps.yaml' <<<"$OUT"; eq "dry run changed nothing" "$s0" "$(project_state "$P")"
 fi
+eq "sandbox held: no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx)" "0" "$(hh_guard_calls)"
 finish
