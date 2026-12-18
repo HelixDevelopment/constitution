@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 13 |
+| Revision | 14 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-17 |
+| Last modified | 2026-12-18 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
 | Tool | `scripts/workable-items/id_allocator.py` |
 | Item | D-27 of the 2026-12-09 filing list; the tracker id is minted by this tool once it lands |
@@ -654,11 +654,11 @@ Shapes still NOT read (an id that lives only there can be issued again):
 - a database copy that is in no tip, in no member worktree and not passed with `--db` (for example
   in a separate clone), and reservations of another clone (not pushed or fetched);
 - ids written only in uncommitted text files (untracked, modified or only staged);
-- per-worktree refs of OTHER worktrees (`refs/worktree/*`, `refs/bisect/*` under
-  `<common>/worktrees/<id>/`): `for-each-ref` lists only this worktree's (review round 4 N6, probe
-  P1: a commit kept only by another worktree's `refs/worktree/keep` reads as free). `git gc
-  --prune=now` deletes such a commit too, so git does not treat these refs as reachable either.
-  Measured on this repository: 42 worktrees, 0 such refs;
+- per-worktree refs of OTHER worktrees are now READ (revision 14; review round 4 N6 of an earlier
+  version said they were not): the files ref format through the registration directories under
+  `<common>/worktrees/<id>/`, the reftable format through `for-each-ref` per worktree. Proof:
+  `test_vis_other_worktree_private_ref_is_read`. What stays outside is a worktree that cannot be
+  examined at all (BLIND, not read as free), `git gc --prune=now` is unchanged;
 - content that the [content views](#content-views) do not decode (revision 6 list, review round 5
   O6; the ones revision 6 now reads are base64, quoted-printable, bare zlib, PDF `TJ` kerning and
   pretty-printed XML):

@@ -2733,7 +2733,7 @@ def create_ref(top: str, ref: str, blob: str) -> tuple[bool, str]:
             if git(top, "rev-parse", "-q", "--verify", ref, check=False).decode("ascii", "replace").strip() != blob:
                 raise Blind(f"git update-ref succeeded but {ref} is not there: nothing is proven reserved")
             return False, ""
-        err = proc.stderr.decode(errors="replace").strip()[:200]
+        err = proc.stderr.decode(errors="replace").strip()
         if (git(top, "rev-parse", "-q", "--verify", ref, check=False)
                 or git(top, "symbolic-ref", "-q", ref, check=False)):
             return True, err
@@ -2742,7 +2742,7 @@ def create_ref(top: str, ref: str, blob: str) -> tuple[bool, str]:
         raise Blind(f"git update-ref cannot create {ref}: the lock file {show(lock)} is in the way and "
                     f"{ref} does not exist (a writer that was killed leaves such a file; remove it only "
                     "when no git process runs)")
-    raise Blind(f"git update-ref failed and {ref} does not exist: {err}")
+    raise Blind(f"git update-ref failed and {ref} does not exist: {err[:200]}")
 
 
 def absorb(earlier: Scan, later: Scan) -> Scan:
@@ -2797,7 +2797,7 @@ def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int 
         # lost a race (or the ref appeared): never overwrite, move on
         scan.reserved.add(n)
         if want is not None:
-            return None, f"{ref} already exists: {err}"
+            return None, f"{ref} already exists: {err[:200]}"
         lost += 1
         if lost >= MAX_RACE_RETRIES:
             raise Blind(f"contention: lost {lost} reservation races; nothing reserved")

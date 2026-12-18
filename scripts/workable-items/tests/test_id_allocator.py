@@ -5770,6 +5770,123 @@ class V2R2Test(unittest.TestCase):
         self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
 
 
+class V2R3Test(unittest.TestCase):
+    """Review round 3 of v2: three duplicate-id paths the reviewer's mutants reached while every
+    earlier test passed (section 11.4.276(D): reviewer-surviving mutations are adopted)."""
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    shim = V2R1Test.shim
+    run_tool = V2R1Test.run_tool
+    refs = V2R1Test.refs
+
+    @staticmethod
+    def _note(ident: str, purpose: str = "") -> bytes:
+        return json.dumps({"id": ident, "purpose": purpose, "tool": "scripts/workable-items/id_allocator.py"},
+                          sort_keys=True).encode()
+
+    def _rev(self, ref):
+        return run(["git", "rev-parse", "-q", "--verify", ref], self.fx.repo, self.fx.env, check=False).stdout.strip()
+
+    # -- F3: the identical-note lost race, without any timing --------------------------------------
+    def test_r3_identical_note_at_create_is_a_lost_race(self):
+        """Another allocator with the same purpose creates CON-008 between our last read and our
+        update-ref; its note is byte-identical to ours. A ref equal to our own blob is NOT ours."""
+        path = os.path.join(self.fx.root, "note008.json")
+        with open(path, "wb") as fh:
+            fh.write(self._note("CON-008"))
+        hook = ("b = subprocess.run(['git', '-C', {repo!r}, 'hash-object', '-w', " + repr(path) + "], "
+                "stdout=subprocess.PIPE, check=True).stdout.decode().strip()\n"
+                "g('update-ref', 'refs/workable-items/reserved/CON-008', b)")
+        env = self.shim("hook", "update-ref --no-deref --stdin", hook)
+        p = self.run_tool("reserve", env=env)
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the other allocator ran")
+        other = run(["git", "hash-object", path], self.fx.repo, self.fx.env).stdout.strip()
+        self.assertEqual(self._rev("refs/workable-items/reserved/CON-008"), other, "precondition: same bytes")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"),
+                         "DUPLICATE: the other allocator holds CON-008\n" + p.stderr)
+
+    def test_r3_identical_note_stale_scan_api(self):
+        spec = importlib.util.spec_from_file_location("idalloc_r3_api", TOOL)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        stale = mod.Scan(prefix="CON")
+        stale.db_ids = {n: [("x", f"CON-{n:03d}", "t", None)] for n in range(1, 8)}
+        sha = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env,
+                  input=self._note("CON-008", "race").decode()).stdout.strip()
+        run(["git", "update-ref", "refs/workable-items/reserved/CON-008", sha], self.fx.repo, self.fx.env)
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        try:
+            n, info = mod.reserve(self.fx.repo, stale, "race", None)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+        self.assertEqual(n, 9, f"DUPLICATE: claimed {n} ({info})")
+
+    # -- F2: what the first read saw stays used ----------------------------------------------------
+    def test_r3_reservation_seen_by_first_read_stays_used(self):
+        """CON-008..010 are reserved; CON-010's ref is removed while the first read runs."""
+        b = run(["git", "hash-object", "-w", "--stdin"], self.fx.repo, self.fx.env, input="held").stdout.strip()
+        for i in (8, 9, 10):
+            run(["git", "update-ref", f"refs/workable-items/reserved/CON-{i:03d}", b], self.fx.repo, self.fx.env)
+        env = self.shim("hook", "ls-tree -r", "g('update-ref', '-d', 'refs/workable-items/reserved/CON-010')")
+        p = self.run_tool("reserve", env=env)
+        self.assertTrue(os.path.exists(env["SHIM_DONE"]), "the removal ran")
+        self.assertNotEqual(p.stdout.strip(), "CON-010", "DUPLICATE: CON-010 was given out before\n" + p.stderr)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-011"), p.stderr)
+
+    def test_r3_absorb_keeps_reservations_of_the_earlier_read(self):
+        spec = importlib.util.spec_from_file_location("idalloc_r3_absorb", TOOL)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        earlier, later = mod.Scan(prefix="CON"), mod.Scan(prefix="CON")
+        earlier.reserved = {10}
+        later.reserved = {8}
+        out = mod.absorb(earlier, later)
+        self.assertEqual(out.reserved, {8, 10})
+
+    # -- F1: a member worktree reached through a symbolic link -------------------------------------
+    def _linked_member(self, ident: str) -> None:
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        con = sqlite3.connect(os.path.join(sib, "docs", "workable_items.db"))
+        con.execute("INSERT INTO items VALUES (?,'w','w','Issues')", (ident,))
+        con.commit()
+        con.close()
+        vol = os.path.join(self.fx.root, "vol")
+        os.makedirs(vol)
+        os.rename(sib, os.path.join(vol, "sib"))
+        os.symlink(os.path.join(vol, "sib"), sib)
+        listing = self.g("worktree", "list", "--porcelain")
+        self.assertIn("worktree " + sib + "\n", listing + "\n", "precondition: the link path is the registered path")
+        self.assertNotIn("prunable", listing)
+        self.assertNotEqual(os.path.realpath(sib), sib)
+
+    def test_r3_member_worktree_through_symlink_is_read(self):
+        self._linked_member("CON-050")
+        p = self.fx.tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-051"), "the member's CON-050 was not read\n" + p.stderr)
+
+    def test_r3_member_worktree_through_symlink_holding_next_number(self):
+        """The member's database holds CON-008, the number the main copy alone would give out."""
+        self._linked_member("CON-008")
+        p = self.fx.tool("next")
+        self.assertNotEqual(p.stdout.strip(), "CON-008", "DUPLICATE: the member holds CON-008\n" + p.stderr)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), p.stderr)
+
+    # -- F8: the lock refusal does not depend on how long git's error line is ----------------------
+    def test_r3_lock_refusal_with_a_long_path(self):
+        d = os.path.join(self.fx.repo, ".git", "refs", "workable-items", "reserved")
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "CON-008.lock"), "w").close()
+        p = self.run_tool("reserve", "--id", "CON-008")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertNotIn("already exists", p.stderr)
+
+
 READ_SITES: dict = {
     "git": ("tested", ["test_vis_for_each_ref_empty", "test_vis_rev_list_empty"]),
     "check_platform": ("tested", ["test_vis_platform_floors"]),

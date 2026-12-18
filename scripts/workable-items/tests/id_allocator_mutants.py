@@ -1490,10 +1490,10 @@ _V2 = [
      ['test_f4_separate_git_dir_repository_is_read']),
     ('V2-lock-read-as-reservation', 'or git(top, "symbolic-ref", "-q", ref, check=False)):',
      'or git(top, "symbolic-ref", "-q", ref, check=False) or "File exists" in err):',
-     ['test_f5_stale_ref_lock_is_blind_and_named']),
+     ['test_f5_stale_ref_lock_is_blind_and_named', 'test_r3_lock_refusal_with_a_long_path']),
     ('V2-lock-not-waited-for', 'for delay in (0, *LOCK_DELAYS):', 'for delay in (0,):',
      ['test_f5_lock_released_during_the_wait_is_not_blind']),
-    ('V2-writer-failure-is-lost-race', 'raise Blind(f"git update-ref failed and {ref} does not exist: {err}")',
+    ('V2-writer-failure-is-lost-race', 'raise Blind(f"git update-ref failed and {ref} does not exist: {err[:200]}")',
      'return True, err', ['test_f5_writer_that_does_not_work_is_blind']),
     ('V2-large-object-digest-unchecked', 'if not self.left and self._digest.hexdigest() != self._sha:', 'if False:',
      ['test_f6_large_object_with_wrong_bytes_is_blind']),
@@ -1510,6 +1510,17 @@ _V2 = [
      ['test_r2_scanner_key_changes_with_every_component']),
     ('V2R2-confirm-incomplete-not-blind', '    if after.incomplete():\n        raise Blind(f"{lost}: a worktree',
      '    if False:\n        raise Blind(f"{lost}: a worktree', ['test_rv_worktree_unexaminable_at_third_read']),
+    # review round 3 of v2 (reviewer mutants RM3-1, RM3-3, RM3-4 of /mnt/DATA7TB/claude-tmp/reviews/alloc_r3/rm3/rm3_mutants.py,
+    # registered under the author's scheme): each yields a duplicate id and was not killed by a deterministic test
+    ('V2R3-identical-note-claimed', '        err = proc.stderr.decode(errors="replace").strip()\n',
+     '        err = proc.stderr.decode(errors="replace").strip()\n'
+     '        if git(top, "rev-parse", "-q", "--verify", ref, check=False).decode("ascii", "replace").strip() == blob:\n'
+     '            return False, ""\n',
+     ['test_r3_identical_note_at_create_is_a_lost_race', 'test_r3_identical_note_stale_scan_api']),
+    ('V2R3-absorb-drops-reserved', '    later.reserved |= earlier.reserved\n', '    later.reserved = set(later.reserved)\n',
+     ['test_r3_reservation_seen_by_first_read_stays_used', 'test_r3_absorb_keeps_reservations_of_the_earlier_read']),
+    ('V2R3-worktree-top-not-resolved', '    if their_top != os.path.realpath(p):\n', '    if their_top != os.path.normpath(p):\n',
+     ['test_r3_member_worktree_through_symlink_holding_next_number', 'test_r3_member_worktree_through_symlink_is_read']),
 ]
 
 _SEEN = {(m[1], m[2]) for m in MUTANTS + _PORTED_R10 + _REVIEW_R5 + _R10 + _PORTED_R11 + _REVIEW_R6 + _R11
