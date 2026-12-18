@@ -280,6 +280,14 @@ it walks every table from the schema, so a new column is covered without an edit
   handle: an edit committed between the first (report-only) read and the write is
   kept, a name added in that window is masked, and rowids moved by a migration are
   never reused from an older read.
+- Each cell is written with `UPDATE OR ABORT` (a table's `ON CONFLICT REPLACE`
+  never deletes another row to make room) and read back; after all cell writes
+  every ordinary table is compared with a snapshot taken before (a hash per row
+  over all columns except the planned cells): a row deleted, added or changed
+  outside the plan refuses the run. Virtual tables and their shadow tables are not
+  compared. A database holding a trigger is refused. A `WITHOUT ROWID` table is
+  refused only when it holds the name; generated columns follow their base column
+  (a stored one that holds the name on its own refuses).
 - The `validate` checks run inside the writing transaction before and after the
   rewrite; if anything new would be reported (for example an evidence path below a
   directory named after the account), nothing is written and the run exits 1.

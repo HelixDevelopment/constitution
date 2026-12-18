@@ -31,7 +31,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"net/url"
@@ -274,6 +276,11 @@ var maskDuringPlan func()
 // the plan was read, so a test can prove no other writer gets in from here on.
 var maskAfterPlan func()
 
+// maskAfterCellWrites is a test seam: called inside the write transaction right
+// after the planned cells were written, so a test can make an unplanned change
+// the invariant must see.
+var maskAfterCellWrites func(*sql.Tx)
+
 // maskDriver is the database/sql driver name the write handle is opened with
 // (a test registers a counting wrapper under another name).
 var maskDriver = "sqlite3"
@@ -325,29 +332,61 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 	if maskAfterPlan != nil {
 		maskAfterPlan()
 	}
+	// A trigger writes outside the plan: it can overwrite what the plan then
+	// writes over, or copy the old value somewhere the plan never names. The
+	// tracker has none; a database that does is refused, not guessed at.
+	if err := requireNoTriggers(tx); err != nil {
+		return 0, err
+	}
 	_, perItem := maskCounts(changes)
 	_, before, _, err := validateViolations(tx, abs)
 	if err != nil {
 		return 0, fmt.Errorf("validate before the rewrite: %w", err)
+	}
+	// Whole-database invariant (R3-1): outside the planned cells, nothing in any
+	// table may differ after the cell writes. RowsAffected cannot see a row that
+	// conflict resolution or a foreign-key action deleted, a snapshot can.
+	planned := plannedCells(changes)
+	snapBefore, err := snapshotRows(tx, planned)
+	if err != nil {
+		return 0, fmt.Errorf("snapshot before the rewrite: %w", err)
 	}
 	historyRows := map[string][]int64{}
 	for _, c := range changes {
 		if err := writeCell(tx, c); err != nil {
 			return 0, err
 		}
-		switch {
-		case c.table == "item_history":
+		if c.table == "item_history" {
 			if ids := historyRows[c.atmID]; len(ids) == 0 || ids[len(ids)-1] != c.rowid {
 				historyRows[c.atmID] = append(ids, c.rowid)
 			}
-		case c.table == "meta":
-			if err := expectOneRow(tx, `UPDATE meta SET last_modified=datetime('now') WHERE `+c.rid+`=?`, c.rowid); err != nil {
+		}
+	}
+	if maskAfterCellWrites != nil {
+		maskAfterCellWrites(tx)
+	}
+	snapAfter, err := snapshotRows(tx, planned)
+	if err != nil {
+		return 0, fmt.Errorf("snapshot after the rewrite: %w", err)
+	}
+	if diff := diffSnapshots(snapBefore, snapAfter); len(diff) > 0 {
+		return 0, fmt.Errorf("refused, nothing written: the cell writes changed %d row(s) outside the plan:\n  %s",
+			len(diff), strings.Join(diff, "\n  "))
+	}
+	if held, err := storedGeneratedHoldName(tx, nameRE); err != nil {
+		return 0, err
+	} else if held != "" {
+		return 0, fmt.Errorf("refused, nothing written: stored generated column %s would still hold the name", held)
+	}
+	for _, c := range changes {
+		if c.table == "meta" {
+			if err := expectOneRow(tx, `UPDATE OR ABORT meta SET last_modified=datetime('now') WHERE `+c.rid+`=?`, c.rowid); err != nil {
 				return 0, fmt.Errorf("stamp meta: %w", err)
 			}
 		}
 	}
 	for _, id := range maskKeys(perItem) {
-		if _, err := tx.Exec(`UPDATE items SET last_modified=datetime('now') WHERE atm_id=?`, id); err != nil {
+		if _, err := tx.Exec(`UPDATE OR ABORT items SET last_modified=datetime('now') WHERE atm_id=?`, id); err != nil {
 			return 0, fmt.Errorf("stamp %s: %w", id, err)
 		}
 		reason := "local account paths masked by mask-account-paths" + countList(perItem[id])
@@ -389,13 +428,15 @@ func expectOneRow(tx *sql.Tx, q string, args ...any) error {
 	return nil
 }
 
-// writeCell writes one planned cell and reads it back: it must touch exactly
+// writeCell writes one planned cell and reads it back. OR ABORT: a table's own
+// ON CONFLICT REPLACE must not delete another row to make room (RowsAffected
+// does not count such deletions); a collision refuses the run instead. It must touch exactly
 // the one row it was read from, and come back as TEXT equal to the masked value.
 // A column whose affinity converts the text (INT, REAL, NUMERIC, DATE...) would
 // change the value or its storage class, so the whole run is refused.
 func writeCell(tx *sql.Tx, c maskChange) error {
 	t, col := quoteIdent(c.table), quoteIdent(c.column)
-	if err := expectOneRow(tx, `UPDATE `+t+` SET `+col+`=? WHERE `+c.rid+`=?`, c.value, c.rowid); err != nil {
+	if err := expectOneRow(tx, `UPDATE OR ABORT `+t+` SET `+col+`=? WHERE `+c.rid+`=?`, c.value, c.rowid); err != nil {
 		return fmt.Errorf("update %s.%s: %w", c.table, c.column, err)
 	}
 	var kind string
@@ -427,13 +468,25 @@ func rowidAlias(names []string) (string, bool) {
 	return "", false
 }
 
+// evidenceViolationRE reads item id and history id from the closure-evidence
+// violation of validateViolations (sync.go).
+var evidenceViolationRE = regexp.MustCompile(`^(\S+): closure evidence_path does not resolve .* — history id=(\d+), event=`)
+
 // newViolations returns what after holds that before did not. Both sides are
 // compared with the name and the roots written the way the rewrite writes them,
 // so an old violation that quotes a rewritten value is not counted as new.
 func newViolations(before, after []string, nameRE *regexp.Regexp, roots []string) []string {
 	// The same function the cell rewrite uses, so an unchanged violation reads
 	// the same on both sides: a root is cut only where it begins a path.
-	plain := func(s string) string { return maskValue(s, nameRE, roots) }
+	// A violation about a history row is the same violation whatever its quoted
+	// path reads (a long path is cut at 120 bytes, a tab is printed as \t): it is
+	// named by item and history id.
+	plain := func(s string) string {
+		if m := evidenceViolationRE.FindStringSubmatch(s); m != nil {
+			return "closure evidence of " + maskValue(m[1], nameRE, roots) + " history id=" + m[2]
+		}
+		return maskValue(s, nameRE, roots)
+	}
 	old := map[string]int{}
 	for _, v := range before {
 		old[plain(v)]++
@@ -485,33 +538,244 @@ func printMaskChange(c maskChange, nameRE *regexp.Regexp) {
 	}
 }
 
-// planMask reads every text cell of every table and returns the rewrites.
-func planMask(db querier, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
-	tables := map[string]string{}
-	rows, err := db.Query(`SELECT name, COALESCE(sql,'') FROM sqlite_master WHERE type='table'`)
+// maskTable is one table of the main schema.
+type maskTable struct {
+	name    string
+	kind    string // table, virtual, shadow (pragma table_list)
+	noRowid bool   // WITHOUT ROWID, as the schema says (not a text search)
+}
+
+// listTables returns the tables of the main schema, by name. WITHOUT ROWID and
+// the table kind come from SQLite's own table list, not from the schema text,
+// so a comment that says "WITHOUT ROWID" does not count.
+func listTables(db querier) ([]maskTable, error) {
+	rows, err := db.Query(`SELECT m.name, tl.type, tl.wr FROM sqlite_master m
+		JOIN pragma_table_list tl ON tl.name=m.name AND tl.schema='main'
+		WHERE m.type='table' ORDER BY m.name`)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
+	var out []maskTable
 	for rows.Next() {
-		var n, s string
-		if err := rows.Scan(&n, &s); err != nil {
-			rows.Close()
+		var t maskTable
+		var wr int
+		if err := rows.Scan(&t.name, &t.kind, &wr); err != nil {
 			return nil, err
 		}
-		tables[n] = s
+		t.noRowid = wr != 0
+		out = append(out, t)
 	}
-	rows.Close()
+	return out, rows.Err()
+}
+
+// generatedColumns names the generated columns of a table (hidden 2 = VIRTUAL,
+// 3 = STORED); stored says which ones are written into the file.
+func generatedColumns(db querier, table string) (map[string]bool, error) {
+	rows, err := db.Query(`SELECT name, hidden FROM pragma_table_xinfo(?) WHERE hidden IN (2,3)`, table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var n string
+		var h int
+		if err := rows.Scan(&n, &h); err != nil {
+			return nil, err
+		}
+		out[n] = h == 3
+	}
+	return out, rows.Err()
+}
+
+// requireNoTriggers refuses a database that holds a trigger.
+func requireNoTriggers(db querier) error {
+	rows, err := db.Query(`SELECT name FROM sqlite_master WHERE type='trigger' ORDER BY name`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return err
+		}
+		names = append(names, n)
+	}
 	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("refused, nothing written: the database holds trigger(s) %s; a trigger writes outside the plan",
+			strings.Join(names, ", "))
+	}
+	return nil
+}
+
+// plannedCells keys the cells the rewrite is allowed to change.
+func plannedCells(changes []maskChange) map[string]bool {
+	out := map[string]bool{}
+	for _, c := range changes {
+		out[c.table+"\x00"+strconv.FormatInt(c.rowid, 10)+"\x00"+c.column] = true
+	}
+	return out
+}
+
+// snapshotRows returns, for every ordinary table, a hash per row over every
+// stored column except the planned cells of that row. Virtual tables and their
+// shadow tables are left out: the module owns what it stores there; the planned
+// cells in them are still written and read back like any other.
+func snapshotRows(db querier, planned map[string]bool) (map[string]string, error) {
+	tables, err := listTables(db)
+	if err != nil {
+		return nil, err
+	}
+	snap := map[string]string{}
+	for _, t := range tables {
+		if t.kind != "table" {
+			continue
+		}
+		head, err := db.Query(`SELECT * FROM ` + quoteIdent(t.name) + ` LIMIT 0`)
+		if err != nil {
+			return nil, err
+		}
+		names, err := head.Columns()
+		head.Close()
+		if err != nil {
+			return nil, err
+		}
+		gen, err := generatedColumns(db, t.name)
+		if err != nil {
+			return nil, err
+		}
+		sel, kept := []string{"0"}, []string{}
+		if !t.noRowid {
+			rid, ok := rowidAlias(names)
+			if !ok {
+				return nil, fmt.Errorf("table %s: no usable row id", t.name)
+			}
+			sel = []string{rid}
+		}
+		for _, n := range names {
+			if _, g := gen[n]; g {
+				continue
+			}
+			sel = append(sel, `quote(`+quoteIdent(n)+`)`)
+			kept = append(kept, n)
+		}
+		if err := func() error {
+			rows, err := db.Query(`SELECT ` + strings.Join(sel, ",") + ` FROM ` + quoteIdent(t.name))
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			ordinal := int64(0)
+			for rows.Next() {
+				vals, ptrs := make([]sql.NullString, len(sel)), make([]any, len(sel))
+				for i := range vals {
+					ptrs[i] = &vals[i]
+				}
+				if err := rows.Scan(ptrs...); err != nil {
+					return err
+				}
+				key := vals[0].String
+				if t.noRowid {
+					ordinal++
+					key = strconv.FormatInt(ordinal, 10)
+				}
+				h := sha256.New()
+				for i, n := range kept {
+					if planned[t.name+"\x00"+key+"\x00"+n] {
+						continue
+					}
+					fmt.Fprintf(h, "%d:%s\n", len(vals[i+1].String), vals[i+1].String)
+				}
+				snap[t.name+"\x00"+key] = hex.EncodeToString(h.Sum(nil))
+			}
+			return rows.Err()
+		}(); err != nil {
+			return nil, fmt.Errorf("table %s: %w", t.name, err)
+		}
+	}
+	return snap, nil
+}
+
+// diffSnapshots names the rows that differ, never their content.
+func diffSnapshots(before, after map[string]string) []string {
+	var out []string
+	for k, h := range before {
+		switch a, ok := after[k]; {
+		case !ok:
+			out = append(out, strings.Replace(k, "\x00", " row ", 1)+": deleted")
+		case a != h:
+			out = append(out, strings.Replace(k, "\x00", " row ", 1)+": changed")
+		}
+	}
+	for k := range after {
+		if _, ok := before[k]; !ok {
+			out = append(out, strings.Replace(k, "\x00", " row ", 1)+": added")
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// storedGeneratedHoldName returns "table.column" of a STORED generated column
+// whose value holds the name, "" when none does. The plan skips generated
+// columns (the base column's rewrite recomputes them); this proves it did.
+func storedGeneratedHoldName(db querier, nameRE *regexp.Regexp) (string, error) {
+	tables, err := listTables(db)
+	if err != nil {
+		return "", err
+	}
+	for _, t := range tables {
+		gen, err := generatedColumns(db, t.name)
+		if err != nil {
+			return "", err
+		}
+		for _, col := range maskKeys(gen) {
+			if !gen[col] {
+				continue
+			}
+			rows, err := db.Query(`SELECT CASE WHEN typeof(` + quoteIdent(col) + `)='text' THEN ` + quoteIdent(col) +
+				`||'' END FROM ` + quoteIdent(t.name))
+			if err != nil {
+				return "", err
+			}
+			for rows.Next() {
+				var v sql.NullString
+				if err := rows.Scan(&v); err != nil {
+					rows.Close()
+					return "", err
+				}
+				if v.Valid && nameRE.MatchString(v.String) {
+					rows.Close()
+					return t.name + "." + col, nil
+				}
+			}
+			err = rows.Err()
+			rows.Close()
+			if err != nil {
+				return "", err
+			}
+		}
+	}
+	return "", nil
+}
+
+// planMask reads every text cell of every table and returns the rewrites.
+func planMask(db querier, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
+	tables, err := listTables(db)
+	if err != nil {
 		return nil, err
 	}
 	var changes []maskChange
-	for _, t := range maskKeys(tables) {
-		if strings.Contains(strings.ToUpper(tables[t]), "WITHOUT ROWID") {
-			return nil, fmt.Errorf("table %s has no rowid; its cells cannot be rewritten", t)
-		}
+	for _, t := range tables {
 		found, err := planTable(db, t, nameRE, roots)
 		if err != nil {
-			return nil, fmt.Errorf("table %s: %w", t, err)
+			return nil, fmt.Errorf("table %s: %w", t.name, err)
 		}
 		changes = append(changes, found...)
 	}
@@ -521,7 +785,8 @@ func planMask(db querier, nameRE *regexp.Regexp, roots []string) ([]maskChange, 
 	return changes, nil
 }
 
-func planTable(db querier, table string, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
+func planTable(db querier, tb maskTable, nameRE *regexp.Regexp, roots []string) ([]maskChange, error) {
+	table := tb.name
 	// Read every column through an expression: a column declared DATE, DATETIME
 	// or TIMESTAMP would otherwise come back as a time.Time and its text be
 	// invisible. A text value stays text, a blob a blob, the rest unchanged.
@@ -534,11 +799,18 @@ func planTable(db querier, table string, nameRE *regexp.Regexp, roots []string) 
 	if err != nil {
 		return nil, err
 	}
-	rid, ok := rowidAlias(names)
-	if !ok {
-		return nil, fmt.Errorf("columns named rowid, _rowid_ and oid hide the row identity; its cells cannot be rewritten safely")
+	gen, err := generatedColumns(db, table)
+	if err != nil {
+		return nil, err
 	}
-	sel := []string{rid}
+	rid, sel := "", []string{"0"}
+	if !tb.noRowid {
+		var ok bool
+		if rid, ok = rowidAlias(names); !ok {
+			return nil, fmt.Errorf("columns named rowid, _rowid_ and oid hide the row identity; its cells cannot be rewritten safely")
+		}
+		sel = []string{rid}
+	}
 	for _, n := range names {
 		q := quoteIdent(n)
 		sel = append(sel, `CASE WHEN typeof(`+q+`)='text' THEN `+q+`||'' ELSE `+q+` END AS `+q)
@@ -572,6 +844,9 @@ func planTable(db querier, table string, nameRE *regexp.Regexp, roots []string) 
 			}
 		}
 		for i := 1; i < len(cols); i++ {
+			if _, g := gen[cols[i]]; g {
+				continue // follows its base column; storedGeneratedHoldName checks the result
+			}
 			switch v := vals[i].(type) {
 			case []byte:
 				if nameRE.Match(bytes.ToValidUTF8(v, []byte{0})) {
@@ -580,6 +855,9 @@ func planTable(db querier, table string, nameRE *regexp.Regexp, roots []string) 
 			case string:
 				if !nameRE.MatchString(v) {
 					continue
+				}
+				if tb.noRowid {
+					return nil, fmt.Errorf("table %s has no rowid; its cells cannot be rewritten", table)
 				}
 				masked := maskValue(v, nameRE, roots)
 				if nameRE.MatchString(masked) {

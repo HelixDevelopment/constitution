@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 5
-**Last modified:** 2026-12-18T07:53:08Z
+**Revision:** 6
+**Last modified:** 2026-12-18T09:30:00Z
 
 ## Class
 
@@ -262,9 +262,49 @@ replaced them:
 | masked text converted by a numeric column affinity (`007` to 7, `1e3` to 1000.0) | each cell is read back after its write and must be TEXT equal to the masked value; otherwise the whole run is refused and rolled back (INT, INTEGER, REAL, NUMERIC, DATE, DATETIME, TIMESTAMP, DECIMAL tested). Decision: refuse, not convert, because a silent type or value change is data loss |
 | rival-writer tests accepted any error | they require the SQLite busy/locked error |
 
-Not exhausted, UNCONFIRMED (not probed): update triggers that copy the old value, generated columns, virtual tables
-and their shadow tables (none exist in the real tracker). Owed, minor (R2-4): violations of the pre-existing set are
-still compared by message text, so a pre-existing violation whose evidence is longer than the 120-byte message cut,
-or holds a tab, can read as new and cause a false refusal (fail-closed, nothing written); comparing by item and
-history id needs `validateViolations` to return identities and is not cheap. The same lost-update class in `update`
-and `reopen` stays owed ([findings](workable_items_lost_update_state_read_outside_tx.md)).
+What `expectOneRow` guarantees: the statement's own change count (`sqlite3_changes()`) is 1. It does NOT count rows
+that conflict resolution (`ON CONFLICT REPLACE`) or a foreign-key action deleted, so it is not a statement about the
+rest of the database. Round 2's text said "every cell update must touch exactly 1 row" for the whole class; that was
+too strong, round 3 found the gap (below).
+
+## v2 review round 3 (structural round 4): the same class, every member enumerated
+
+Verdict of round 3 `NO-GO` (R3-1, R3-2 blocking; R3-3 proof-of-batch; R3-4, R3-5 minor). The class stays "the
+rewrite writes back exactly the value it planned, into exactly the row it read, and changes nothing else". Members
+enumerated from SQLite's write paths for one `UPDATE`, with what closes each and which test pins it on its own:
+
+| Member | Closed by | Pinned by |
+| --- | --- | --- |
+| `ON CONFLICT REPLACE` (column `UNIQUE`, table `UNIQUE`, `TEXT PRIMARY KEY`) deletes an unplanned row; `expectOneRow` cannot see it (R3-1) | cell writes use `UPDATE OR ABORT` (the statement's clause overrides the table's); a collision refuses the run | `WriteCellRefusesAConflictInsteadOfReplacing` (writeCell alone), the three REPLACE probes, the two-named-rows case |
+| foreign-key action deleting or changing a row (`ON DELETE CASCADE` after a REPLACE; `ON UPDATE` actions) | the same `OR ABORT`; and the independent whole-database invariant below (measured round 3: `ON UPDATE CASCADE`/`SET NULL` stay consistent, `RESTRICT` refuses) | `ReplaceCascadesDelete`, `ForeignKeyOnUpdateActions` |
+| any other write outside the plan | independent invariant: before and after the cell writes, every ordinary table gets a hash per row over every stored column except the planned cells of that row (row identity: row id, or the scan ordinal for `WITHOUT ROWID`); any row deleted, added or changed outside the plan refuses the run, naming table and row id, never a value | `SnapshotSeesWhatTheCellWritesMayNotChange` (unit, 7 kinds of change, controls), `UnplannedChangeAfterTheCellWritesRefusesTheRun` (wired into the run, through a test seam) |
+| triggers write outside the plan (R3-2): a stale plan overwrites a trigger's write; a trigger copying `OLD` commits a new copy of the name | decision: a database that holds any trigger is refused before anything is written (the tracker has 0; measured on the copy of `main`); the invariant would also catch the copy case | `TriggerWritesAnotherPlannedCell`, `TriggerCopiesOldValue`, `AnyTriggerRefusesTheRun` (harmless trigger, named in the refusal) |
+| a stored value that differs from the planned one (case change, restore of the old value, suffix) | read-back after each write compares the exact text and the storage class | `WriteCellReadBackComparesTheValue` (calls `writeCell` on a transaction that holds a trigger, so the refusal above does not hide the read-back), `TriggerRestoresOldValue`, `TriggerChangesCase` |
+| row id shadowed by a column; meta stamp | alias chosen past shadowing columns, also for the meta stamp | `ColumnNamedLikeRowid`, `MetaStampShadowedRowid` |
+| generated columns (R3-4b) | planning skips generated columns (they follow their base column); after the writes every STORED generated column is read and a name in one refuses | `GeneratedColumns` (STORED and VIRTUAL masked, the generated value follows), `GeneratedColumnHoldsNameOnItsOwn` |
+| `WITHOUT ROWID` (R3-4a) | read from `pragma table_list` (`wr`), not from the schema text: a comment mentioning the phrase no longer refuses; a real `WITHOUT ROWID` table is refused only when it holds the name, with the message "has no rowid" | `WithoutRowid` (four forms, message checked), `WithoutRowidPhraseInComment`, `WithoutRowidTableWithoutTheName`, `ListTablesReadsTheSchemaNotTheText` |
+| virtual tables and their shadow tables | left out of the invariant (the module owns what it stores there; shadow tables change when the virtual table is updated); their planned cells are still written and read back. FTS3/FTS4 probes unchanged from round 3; FTS5 is not compiled into the driver, not probed | `VirtualTableFTS` |
+| views | a view stores nothing and reads the masked base tables; nothing to close | none needed |
+| pre-existing violations compared by message text (R2-4) | a closure-evidence violation is named by item id and history id, so a long path or a tab in the quoted text does not make it new; a new history id or item still counts | `PreexistingViolationLongAndTab`, `NewViolationsAreNamedByItemAndHistoryID` |
+
+Mutants of round 4: each is built on its own copy of the module by a helper that fails when the replacement text does
+not occur exactly once or the mutant equals the original, and is run against `^TestMask` (all killed):
+
+| Mutant | Killed by |
+| --- | --- |
+| plain `UPDATE` in `writeCell` (no `OR ABORT`) | `WriteCellRefusesAConflictInsteadOfReplacing` |
+| invariant computed but not enforced | `UnplannedChangeAfterTheCellWritesRefusesTheRun` |
+| trigger refusal off | `AnyTriggerRefusesTheRun`, `TriggerWritesAnotherPlannedCell` |
+| reviewer X5: read-back compares case-insensitively | `WriteCellReadBackComparesTheValue` |
+| reviewer X6: read-back checks only the storage class | `WriteCellReadBackComparesTheValue` |
+| reviewer X12: meta stamp with the literal `rowid` | `MetaStampShadowedRowid` |
+| reviewer X10 sibling: `WITHOUT ROWID` flag ignored | `WithoutRowid`, `WithoutRowidTableWithoutTheName`, `ListTablesReadsTheSchemaNotTheText`, snapshot unit |
+| generated columns planned | `GeneratedColumns` |
+| stored-generated check off | `GeneratedColumnHoldsNameOnItsOwn` |
+| snapshot skips `WITHOUT ROWID` tables | `SnapshotSeesWhatTheCellWritesMayNotChange` |
+| violation key ignores the history id | `NewViolationsAreNamedByItemAndHistoryID` |
+| planned cells not excluded from the hash | the whole apply suite |
+
+Not closed, stated: virtual-table shadow tables are outside the invariant; a trigger is refused outright instead of
+analysed; the lost-update class in `update` and `reopen` stays owed
+([findings](workable_items_lost_update_state_read_outside_tx.md)).
