@@ -505,6 +505,14 @@ def main():
         finally:
             shutil.rmtree = real
         ok(raised is None, "shutil.rmtree raising: remove() does not raise"); shutil.rmtree(zb, ignore_errors=True); sr._made[:] = [m for m in sr._made if m != zb]
+        # the removal keeps going past a failing entry (ignore_errors=True): pinned through the call contract
+        kws = []; real = shutil.rmtree; shutil.rmtree = lambda *a, **k: (kws.append(k), real(*a, **k))[1]
+        zk = sr.make_base("zk_", 1024)
+        try:
+            sr.remove(zk)
+        finally:
+            shutil.rmtree = real
+        ok(kws and all(k.get("ignore_errors") is True for k in kws) and not os.path.exists(zk), "the removal calls shutil.rmtree with ignore_errors=True")
         real = os.listdir; os.listdir = forced(os, "listdir", OSError(13, "forced"))[2]
         try:
             lst = sr._descendants(os.getpid())

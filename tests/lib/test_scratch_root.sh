@@ -124,7 +124,8 @@ d="$(run TMPDIR="$OKD" $F -- --copy cp_ 1024)"; rc=$?
 # 16 usage errors are exit 2
 d="$(run TMPDIR="$OKD" $F -- "" 1024)"; [ $? = 2 ] && ok "empty prefix: exit 2" || ko "prefix"
 d="$(run TMPDIR="$OKD" $F -- p/x 1024)"; [ $? = 2 ] && ok "prefix with slash: exit 2" || ko "slash"
-d="$(run TMPDIR="$OKD" $F -- tst_ 12x)"; [ $? = 2 ] && ok "non-numeric budget: exit 2" || ko "need"
+d="$(run TMPDIR="$OKD" $F -- tst_ 12x)"; rc=$?
+[ $rc = 2 ] && grep -q "NEED_BYTES must be an integer" "$BOX/err" && ok "non-numeric budget: exit 2 with the integer message (not the too-large message)" || ko "need ($rc)"
 # 18 [kills RM1] the passwd home is itself a symlink: the check uses its RESOLVED form (R4-1)
 mkdir -p "$BOX/shl" "$BOX/she" "$BOX/dff"; ln -sfn "$PW" "$BOX/pwlink"
 printf '#!/bin/sh\necho "x:x:$(id -u):$(id -g)::%s:/bin/sh"\n' "$BOX/pwlink" >"$BOX/shl/getent"; chmod +x "$BOX/shl/getent"
@@ -350,6 +351,13 @@ d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/no_such_file" $F -- --skip-undecl
   && ok "unreadable HELIX_WORK_DIR_FILE with --skip-undeclared: exit 2 with the reason, not SKIP 77" || ko "file bad skip ($rc,$d)"
 d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX" $F -- --skip-undeclared tst_ 1024)"; rc=$?
 [ $rc = 2 ] && ok "HELIX_WORK_DIR_FILE that is a directory is unreadable as a file: exit 2" || ko "file is dir ($rc,$d)"
+printf '%s\n' "$OKD" > "$BOX/cfg000"; chmod 000 "$BOX/cfg000"
+if [ -r "$BOX/cfg000" ]; then ok "SKIP (uid can read a mode-000 file: the unreadable-file case is not exercisable)"
+else
+  d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE="$BOX/cfg000" $F -- --skip-undeclared tst_ 1024)"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && grep -q "HELIX_WORK_DIR_FILE is set but cannot be read" "$BOX/err" && ok "a mode-000 HELIX_WORK_DIR_FILE: exit 2 with the reason (not 0, not 77)" || ko "file mode 000 ($rc,$d)"
+fi
+chmod 600 "$BOX/cfg000"
 d="$(run TMPDIR=/tmp HELIX_WORK_DIR_FILE= $F -- --skip-undeclared tst_ 1024)"; rc=$?
 [ $rc = 77 ] && ok "an EMPTY HELIX_WORK_DIR_FILE variable declares nothing: SKIP 77 (control)" || ko "file empty var ($rc,$d)"
 d="$(run TMPDIR="$OKD" HELIX_WORK_DIR_FILE="$BOX/no_such_file" $F -- --skip-undeclared tst_ 1024)"; rc=$?
@@ -392,6 +400,13 @@ d="$(runstub STUB_FLOOR=0010 STUB_FREE=0020 -- tst_ 11)"; rc=$?
 [ $rc = 1 ] && [ -z "$d" ] && ok "floor 0010 and free 0020: a budget of 11 does not fit (exit 1)" || ko "decimal no fit ($rc,$d)"
 d="$(runstub STUB_FLOOR=0008 STUB_FREE=0018 -- tst_ 10)"; rc=$?
 [ $rc = 0 ] && [ -d "$d" ] && ok "a floor of 0008 is decimal 8, not an invalid octal number" || ko "zeros 08 ($rc,$d)"
+# the NEED_BYTES shape check and the 18-digit limit are two decisions with two messages: each is pinned on its own
+for bad in "" "-1" "-5" "1.5" "0x10" " 5"; do
+  d="$(run TMPDIR="$OKD" $F -- tst_ "$bad")"; rc=$?
+  [ $rc = 2 ] && [ -z "$d" ] && grep -q "NEED_BYTES must be an integer" "$BOX/err" && ! grep -q "too large" "$BOX/err" && ok "budget '$bad': exit 2 with the integer message" || ko "need shape '$bad' ($rc,$d)"
+done
+d="$(run TMPDIR="$OKD" $F -- tst_ 9999999999999999999)"; rc=$?
+[ $rc = 2 ] && grep -q "too large" "$BOX/err" && ! grep -q "must be an integer" "$BOX/err" && ok "a 19-digit budget: exit 2 with the too-large message" || ko "need too large ($rc,$d)"
 for bad in "99999999999999999999" "abc" "-1" ""; do
   d="$(runstub STUB_FLOOR="$bad" STUB_FREE=1000 -- tst_ 1)"; rc=$?
   [ $rc = 2 ] && [ -z "$d" ] && ok "a floor of '$bad' from the floor library: exit 2" || ko "stub floor '$bad' ($rc,$d)"
