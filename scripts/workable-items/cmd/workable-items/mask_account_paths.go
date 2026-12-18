@@ -22,8 +22,9 @@
 // and the raw file is checked, also when no cell needed a rewrite (the rebuild
 // is unconditional under --apply). Without
 // --apply the file is opened read-only; each changed line is listed old -> new with the
-// name shown as <U>. A value it cannot rewrite (a blob, a WITHOUT ROWID table,
-// a result that still holds the name) refuses the whole run.
+// name shown as <U>. A value it cannot rewrite (a blob that holds the name in UTF-8 or
+// UTF-16, a WITHOUT ROWID table, a result that still holds the name) refuses the
+// whole run, and so does a database whose integrity check does not report ok.
 //
 // Exit: 0 done (or dry run); 1 refused, nothing written by the rewrite;
 // 4 the rewrite is committed or was not needed, but the file may still hold the
@@ -31,7 +32,6 @@
 package main
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/binary"
@@ -793,8 +793,11 @@ var virtualTableSQL = regexp.MustCompile(`(?is)^\s*create\s+virtual\s+table\b`)
 //     shadow tables, a contentless one cannot be read) and any table SQLite
 //     classifies as virtual or shadow, whatever its name;
 //   - any WITHOUT ROWID table (its rows have no row id to address or track);
+//   - a database whose integrity check does not report exactly "ok" (an index
+//     inconsistent with its table can hold a key no cell holds, and VACUUM copies it);
 //   - any expression index or partial index (its keys can hold a value no cell
-//     holds; a plain column index only repeats cell values);
+//     holds even in a consistent database; the keys of a plain column index repeat
+//     cell values only while the integrity check above reports ok);
 //   - any foreign key (an action can change a cell the verb never named).
 func requireAnalysableDatabase(db querier) error {
 	var enc string
@@ -802,6 +805,32 @@ func requireAnalysableDatabase(db querier) error {
 		return err
 	}
 	var problems []string
+	// A plain column index repeats cell values only while it is consistent with its
+	// table. VACUUM copies index records as they are and the decoded check does not
+	// read index keys, so an orphan key holding the name would survive the run.
+	// integrity_check compares every index with its table (quick_check does not):
+	// anything but exactly one row "ok" refuses the run, on the dry run too.
+	icRows, err := db.Query(`PRAGMA integrity_check`)
+	if err != nil {
+		return err
+	}
+	var icLines []string
+	for icRows.Next() {
+		var l string
+		if err := icRows.Scan(&l); err != nil {
+			icRows.Close()
+			return err
+		}
+		icLines = append(icLines, l)
+	}
+	if err := icRows.Err(); err != nil {
+		icRows.Close()
+		return err
+	}
+	icRows.Close()
+	if len(icLines) != 1 || icLines[0] != "ok" {
+		problems = append(problems, "the integrity check does not report ok ("+strconv.Itoa(len(icLines))+" line(s)); a database inconsistent with its indexes can keep a key that holds the name")
+	}
 	if enc != "UTF-8" {
 		problems = append(problems, "the text encoding is "+enc+"; only UTF-8 can be analysed")
 	}
@@ -840,8 +869,9 @@ func requireAnalysableDatabase(db querier) error {
 	rows.Close()
 	// An index key can hold a value no cell and no schema text holds (an
 	// expression builds it; a partial index stores a subset): refuse both. The
-	// tracker's own indexes are plain column indexes, whose keys are cell values
-	// the decoded check reads.
+	// tracker's own indexes are plain column indexes; in a database whose integrity
+	// check reports ok (required above) their keys are cell values the decoded
+	// check reads. The decoded check does not read index keys itself.
 	var oddIndexes []string
 	irows, err := db.Query(`SELECT m.name FROM sqlite_master m WHERE m.type='index' AND m.sql IS NOT NULL
 		AND (EXISTS (SELECT 1 FROM pragma_index_xinfo(m.name) x WHERE x.cid = -2)
@@ -1439,8 +1469,8 @@ func planTable(db querier, tb maskTable, nameRE *regexp.Regexp, roots []string) 
 			}
 			switch v := vals[i].(type) {
 			case []byte:
-				if nameRE.Match(bytes.ToValidUTF8(v, []byte{0})) {
-					return nil, fmt.Errorf("column %s holds the name in a blob; this verb rewrites text only", cols[i])
+				if maskBytesHold(v, nameRE) {
+					return nil, fmt.Errorf("column %s holds the name in a blob (UTF-8 or UTF-16); this verb rewrites text only", cols[i])
 				}
 			case string:
 				if !nameRE.MatchString(v) {

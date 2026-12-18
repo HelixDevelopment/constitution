@@ -90,14 +90,17 @@ func TestMaskS1K1BlobSameLengthSeam(t *testing.T) {
 	mk3Refused(t, r, "K1")
 }
 
-// s1SplitBlob drives a UTF-16 name inside a blob, one layout per tail length, and
-// requires, for every layout in which the rebuilt file does NOT hold the name
-// contiguously yet the blob still does, exit 4 and no success line.
-func s1SplitBlob(t *testing.T, be bool, pad int, tails []int, wantSplits int) {
+// s1SplitBlob drives a UTF-16 name inside a blob of a user table, one layout per tail
+// length. Such a blob is refused up front by the plan (S2-6: maskBytesHold, any order,
+// any offset), whatever the page layout would later do to it: exit 1, nothing written,
+// the blob still holds the name. The layout loop keeps the sizes of the earlier rounds
+// (the overflow-page band) so a plan that reads a prefix only is caught. Where the
+// decoded check must read such a cell (it cannot reach it through the verb any more) is
+// pinned by s2StatSplit.
+func s1SplitBlob(t *testing.T, be bool, pad int, tails []int, _ int) {
 	t.Helper()
 	needle := s1Utf16(fakeAccount, be, 0)
 	hexNeedle := hex.EncodeToString(needle)
-	found := 0
 	for _, tail := range tails {
 		dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
 		blob := append(s1Utf16(fakeAccount, be, pad), bytes.Repeat([]byte{0x7e}, tail)...)
@@ -105,21 +108,14 @@ func s1SplitBlob(t *testing.T, be bool, pad int, tails []int, wantSplits int) {
 			t.Fatal(err)
 		}
 		r := mk3Apply(t, dbPath)
-		b2, _ := os.ReadFile(dbPath)
-		cont := bytes.Contains(b2, needle)
 		still := mk3Q(t, dbPath, `SELECT instr(b, X'`+hexNeedle+`') > 0 FROM zz_blob`)
 		if still != "1" {
 			t.Fatalf("the blob no longer holds the name (%s): the verb changed a blob", still)
 		}
-		if r.code != exitMaskResidue || strings.Contains(r.out, s1Success) {
-			t.Errorf("pad=%d tail=%d contiguous=%v: exit %d, want %d and no success line", pad, tail, cont, r.code, exitMaskResidue)
+		mk3Refused(t, r, "a UTF-16 blob, pad "+strconv.Itoa(pad)+" tail "+strconv.Itoa(tail))
+		if strings.Contains(r.out, s1Success) || !strings.Contains(r.out, "zz_blob") {
+			t.Errorf("pad=%d tail=%d: no success line expected and the refusal must name zz_blob: %q", pad, tail, r.out)
 		}
-		if !cont {
-			found++
-		}
-	}
-	if found < wantSplits {
-		t.Fatalf("only %d split layouts seen, want at least %d (the control needle did not split)", found, wantSplits)
 	}
 }
 
@@ -158,8 +154,9 @@ func TestMaskS1ShortOddOffsetBlob(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := mk3Apply(t, dbPath)
-	if r.code != exitMaskResidue || strings.Contains(r.out, s1Success) {
-		t.Errorf("exit %d, want %d, no success line: %q", r.code, exitMaskResidue, r.out)
+	mk3Refused(t, r, "a short UTF-16 blob at an odd offset")
+	if strings.Contains(r.out, s1Success) {
+		t.Errorf("no success line expected: %q", r.out)
 	}
 }
 

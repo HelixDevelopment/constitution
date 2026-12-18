@@ -295,8 +295,12 @@ it walks every table from the schema, so a new column is covered without an edit
   has it); any virtual table (full-text included, contentless too) and any table
   SQLite classes as a shadow table; any `WITHOUT ROWID` table; any table with a
   foreign key (an action can change a cell the verb never named); any
-  expression index or partial index (its keys can hold a value no cell holds; the plain column indexes of the
-  tracker repeat cell values and are accepted); an
+  expression index or partial index (its keys can hold a value no cell holds); a database
+  whose `PRAGMA integrity_check` does not report exactly one row `ok` (an index inconsistent with its
+  table can keep a key that holds the name, and `VACUUM` copies it; the check compares every index
+  with its table, which `quick_check` does not; the tracker's plain column indexes are accepted
+  because, in a database that passes it, their keys repeat cell values); a blob that holds the name
+  in UTF-8 or in UTF-16 (either order, either offset), on a dry run too; an
   `item_history` table with columns other than the ten the audit row writes; a
   connection without immediate foreign keys; a cell whose `atm_id` names no item.
   The list is what the verb was written and tested to refuse; it does not claim

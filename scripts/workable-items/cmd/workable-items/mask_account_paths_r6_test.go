@@ -279,7 +279,11 @@ func TestMaskR6SchemaTextResidueIsExitFourNeverClean(t *testing.T) {
 // bytes hold it contiguously or not, the verb must exit 4 and never claim clean.
 func TestMaskR6SchemaTextAcrossOverflowSplit(t *testing.T) {
 	split := 0
-	for pad := 380; pad <= 440; pad++ {
+	// Payload arithmetic (page 4096): the sqlite_master row keeps 480 bytes local once it
+	// spills (M = (4096-12)*32/255-23), and the name starts about 69+pad bytes into the
+	// record, so it is cut for pads 409..418 (measured: exactly those of 380..440). The two
+	// neighbours 408 and 419 stay contiguous, the controls.
+	for _, pad := range []int{408, 409, 413, 418, 419} {
 		dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
 		ddl := `CREATE TABLE zz_long(p TEXT DEFAULT '` + strings.Repeat("x", pad) + r6Home + `/d` + strings.Repeat("y", 4000) + `')`
 		if err := mk3Raw(t, dbPath, ddl); err != nil {
@@ -295,8 +299,8 @@ func TestMaskR6SchemaTextAcrossOverflowSplit(t *testing.T) {
 			t.Fatalf("pad %d: exit %d (want %d), contiguous=%v, out=%q", pad, r.code, wantResidueExit, contiguous, strings.ReplaceAll(r.out, fakeAccount, "<U>"))
 		}
 	}
-	if split == 0 {
-		t.Skip("no layout split the name across pages in the pad window; the contiguous layouts all exited 4")
+	if split < 3 {
+		t.Fatalf("only %d layout(s) split the name across pages, want at least 3 (pads 409, 413, 418)", split)
 	}
 	t.Logf("FACT %d layouts split the name across pages; all exited 4", split)
 }
@@ -532,8 +536,11 @@ func TestMaskR6ExpectedFinalStateRefusesWhatItCannotAccountFor(t *testing.T) {
 // The zero-cell path (nothing to rewrite) must read the decoded content too: a
 // name in schema text split across pages is not in the raw bytes contiguously.
 func TestMaskR6ZeroCellSchemaTextAcrossOverflowSplit(t *testing.T) {
+	// Same layouts as TestMaskR6SchemaTextAcrossOverflowSplit (pads 409..418 cut the
+	// name once the table is rebuilt; 408 and 419 are the contiguous neighbours); the
+	// layout that counts is the rebuilt file's, so contiguity is read after the run.
 	split := 0
-	for pad := 380; pad <= 440; pad++ {
+	for _, pad := range []int{408, 409, 413, 418, 419} {
 		dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
 		if r := mk3Apply(t, dbPath); r.code != exitOK {
 			t.Fatalf("setup apply exited %d", r.code)
@@ -542,23 +549,24 @@ func TestMaskR6ZeroCellSchemaTextAcrossOverflowSplit(t *testing.T) {
 		if err := mk3Raw(t, dbPath, ddl); err != nil {
 			t.Fatal(err)
 		}
-		b, _ := os.ReadFile(dbPath)
-		if !bytes.Contains(bytes.ToLower(b), []byte(fakeAccount)) {
-			split++
-		}
 		r := mk3Apply(t, dbPath)
 		if r.code != wantResidueExit {
 			t.Fatalf("pad %d: exit %d, want %d (zero cells, the schema text holds the name)", pad, r.code, wantResidueExit)
 		}
+		b, _ := os.ReadFile(dbPath)
+		if !bytes.Contains(bytes.ToLower(b), []byte(fakeAccount)) {
+			split++
+		}
 	}
-	if split == 0 {
-		t.Skip("no layout split the name across pages in the pad window")
+	if split < 3 {
+		t.Fatalf("only %d layout(s) split the name across pages, want at least 3", split)
 	}
 }
 
-// A blob that holds the name as UTF-16 at an ODD offset: the decoded check reads a
-// blob from its first byte and does not see it, the raw bytes do. The verb must
-// say so (exit 4), not report a clean file.
+// A blob that holds the name as UTF-16 at an ODD offset. Once the decoded check and the
+// plan read blobs at either byte offset (maskBytesHold), the plan refuses it up front
+// (S2-6): exit 1, nothing written, no success line. (Before, the raw bytes alone saw it
+// and the run ended exit 4.)
 func TestMaskR6RawBytesSeeWhatTheDecodedCheckCannot(t *testing.T) {
 	for _, order := range []bool{false, true} {
 		dbPath, _ := seedNamed(t, filepath.Join(t.TempDir(), "repo"))
@@ -567,9 +575,7 @@ func TestMaskR6RawBytesSeeWhatTheDecodedCheckCannot(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := mk3Apply(t, dbPath)
-		if r.code != wantResidueExit {
-			t.Errorf("bigEndian=%v: exit %d, want %d", order, r.code, wantResidueExit)
-		}
+		mk3Refused(t, r, "a UTF-16 blob at an odd offset")
 		if strings.Contains(r.out, "no occurrence found in the schema text") {
 			t.Errorf("bigEndian=%v: the success line was printed with the name in a blob", order)
 		}

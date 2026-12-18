@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 9
-**Last modified:** 2026-12-18T13:00:00Z
+**Revision:** 10
+**Last modified:** 2026-12-18T17:00:00Z
 
 ## Class
 
@@ -493,7 +493,7 @@ beyond the tests, a trailer layout).
 | --- | --- |
 | UTF-16 read at offset 0 only | one function, `maskBytesHold`, serves the raw file AND every decoded cell: UTF-8, then UTF-16LE and UTF-16BE read from byte offset 0 and from byte offset 1, each time matched with one Unicode-folding expression (`maskNameRE`) |
 | separate ASCII-folded byte patterns for the raw file | gone; the raw file goes through the same function, so the two checks cannot disagree on encoding or case |
-| index keys unread | an index with an expression column (`pragma_index_xinfo` cid -2) or a `WHERE` clause (`pragma_index_list` partial) is refused with the table list; the tracker's 25 indexes are plain column indexes (checked), whose keys repeat cell values |
+| index keys unread | an index with an expression column (`pragma_index_xinfo` cid -2) or a `WHERE` clause (`pragma_index_list` partial) is refused with the table list; the tracker's 25 indexes are plain column indexes, which the gate accepts only in a database whose `PRAGMA integrity_check` reports exactly `ok` (round S2 added that refusal: a plain index inconsistent with its table can keep a key no cell holds; the 25 indexes of the committed tracker were checked and the check reports ok) |
 | rebuild only when a cell was rewritten | `--apply` always runs `VACUUM`, then the decoded check, then the raw check |
 | success line claimed "UTF-8 and UTF-16" | "no occurrence found in the schema text, in any decoded cell, or in the raw bytes (UTF-8 and UTF-16 either order at any offset, Unicode case folded)"; the README states what a split name needs |
 
@@ -521,7 +521,53 @@ UTF-16 last unit dropped, name not quoted: N9 (raw verdict ignored) first SURVIV
 `maskAfterRebuild` seam and its test; N18 (name not quoted) first SURVIVED and led to the quoted-name test; both are
 then killed.
 
-Not covered, stated: an index key the decoded check cannot read is refused rather than read; simple case folding
+Not covered, stated: the decoded check does not read index keys (expression and partial indexes are refused, and a database whose integrity check does not report ok is refused, round S2); simple case folding
 only (no multi-character folds); a name split over pages is found by the decoded check, which reads cells, not pages,
 so a copy of the name in a structure that is neither a cell, the schema text nor an index key (none is known for a
 database SQLite opens without `writable_schema`) is seen only if the raw bytes hold it contiguously.
+
+## v2 review round S2 (fresh budget, round 2): integrity first, every decoded scan pinned
+
+The reviewer (`mask_s2`, NO-GO at `0d188049`) found one more member of the residue class and four missing guards:
+S2-1 (an index inconsistent with its table keeps a key that holds the name; `VACUUM` copies it, the decoded check does
+not read index keys; the gate had accepted every plain column index on the unchecked assumption that the index is
+consistent), S2-2 to S2-4 (eight reviewer mutants of the residue, verification and refusal code survived the whole
+`^TestMask` suite), and the minor S2-5 (claims refuted by S2-1), S2-6 (a UTF-16 blob not refused up front) and S2-7
+(suite runtime).
+
+| Finding | Replacement |
+| --- | --- |
+| S2-1 | `requireAnalysableDatabase` refuses unless `PRAGMA integrity_check` returns exactly one row `ok` (`quick_check` does not compare index keys with rows), on the dry run too and before anything is written. Probe P1 adopted as `TestMaskS2IntegrityCheckRefusesAnInconsistentIndex` (pads 472 and 476 split the key over two pages, 490 keeps it contiguous; each ends exit 1, file unchanged, the refusal names the integrity check). The gate no longer rests on "plain index = cell values"; the README and the code comments say what the refusal pins |
+| S2-2, S2-3, S2-4 | killers K-M2, K-M3, K-M5, K-M11, K-M13, K-M14, K-M15 and K-M41 adopted in `mask_account_paths_s2_test.go` (`TestMaskS2K...`, inside the `^TestMask` suite); K-M4 adapted, see S2-6 |
+| S2-5 | claims corrected in the code comments, the README and this document |
+| S2-6 | the plan's blob refusal uses `maskBytesHold` (UTF-8 and UTF-16, both orders, both offsets): a UTF-16 blob is refused on the dry run too, nothing written (`TestMaskS2UTF16BlobRefusedUpFront`); the header comment says what is refused |
+| S2-7 | the split-layout sweeps were replaced by the layouts the payload arithmetic names (below); the measured suite time is in the changelog entry |
+
+Consequence of S2-6, stated because it changes what reaches the decoded check: every cell of every table is planned,
+so a contiguous UTF-16 blob in a table is now refused before any write, and the user-table blob tests
+(`TestMaskS1OddOffsetUTF16BlobAcrossSplit`, `...K2...`, `...K3...`, `...ShortOddOffsetBlob`,
+`TestMaskR6RawBytesSeeWhatTheDecodedCheckCannot`) now assert the refusal (exit 1, file unchanged, the table named)
+instead of exit 4. The decoded check's own job (a name split over a page boundary that the raw search cannot see) is
+pinned where it is still reachable: by calling `maskLogicalResidue` on a VACUUMed file (reviewer K-M4 and K-M5 as
+adapted: the same split layouts, the stat blob of `sqlite_stat1`, called directly), and through the verb for a TEXT
+cell whose bytes are UTF-16 (the plan reads it as UTF-8 and does not match), the schema text and a `sqlite_*` table.
+
+### Decoded scans enumerated (§11.4.276(C)): source, size points, test
+
+| Scan (what `maskLogicalResidue` reads) | Size points that matter | Split-layout test (layouts from the payload arithmetic) |
+| --- | --- | --- |
+| schema text, columns `type`, `name`, `tbl_name`, `sql` of `sqlite_master` | the whole `sql` column (a 4000-character prefix is the reviewer's M41); the leaf/overflow cut at 480 bytes local (`M = (4096-12)*32/255-23`) | `TestMaskS2KM41SchemaTextPastChar4000Split` (tails 4080 to 4086: the name at character 4001), `TestMaskR6SchemaTextAcrossOverflowSplit` and the zero-cell twin (pads 409 to 418 cut the name, 408 and 419 are the contiguous neighbours) |
+| cells of a user table, TEXT whose bytes are UTF-16 | below one overflow period (tails 4077 to 4085, pad 501) and 64 KiB and more (tails 65455 to 65467) | `TestMaskS2TextCellHoldingUTF16Decoded`, through the verb: exit 4, no success line, every layout split in the rebuilt file |
+| cells of a `sqlite_*` table (`sqlite_stat1` accepts any value) | below one overflow period (tails 4073 to 4085), 64 KiB and more (65453 to 65465), big-endian and an even offset | `TestMaskS2KM5StatTableUTF16Split`, `TestMaskS2KM4LargeStatBlobUTF16Split`, `TestMaskS2DecodedCheckBigEndianAndEvenOffset`, each on a VACUUMed file with the raw search shown blind |
+| cells of a user table, BLOB with the name | any: refused up front, not decoded | `TestMaskS2UTF16BlobRefusedUpFront` and the S1 tests above |
+| index keys | not read: expression and partial indexes are refused, an inconsistent index is refused by the integrity check | `TestMaskS1ExpressionAndPartialIndexRefused`, `TestMaskS2KM15...`, `TestMaskS2IntegrityCheckRefusesAnInconsistentIndex` |
+
+Mutants (each an exact-once replacement of `mask_account_paths.go`, detector: the `^TestMaskS2` tests only, `-failfast`):
+the reviewer's M2, M3, M4, M5, M11, M13, M15 and M41 (all KILLED; M4 is also killed by `TestMaskS2TextCellHoldingUTF16Decoded`
+alone), plus M43 (integrity gate off), M45 (`quick_check` instead of `integrity_check`) and M46 (the blob refusal reads
+UTF-8 only): KILLED. M44 (the integrity gate tests the first line only) SURVIVES and is judged EQUIVALENT: SQLite
+returns either the single row `ok` or only error rows, never `ok` followed by more rows, so no database can tell the two
+conditions apart.
+
+Not covered, stated: a consistent database with a structure nobody listed (unchanged); the integrity check proves the
+database is consistent, not that no other structure holds the name; the costs are one full integrity pass per run.
