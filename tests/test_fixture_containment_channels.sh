@@ -8,7 +8,7 @@
 #     * control: the unmutated sandbox passes its own probe and runs the stub body (so a refusal below is the mutation's, not the host's);
 #     * helper and launcher MUTANTS (table below): each weakens ONE property; the in-sandbox probe (or the leg's own observation) MUST
 #       refuse it (exit 2 with a "probe:" message and the stub body NOT run). A mutant that is not refused is a SURVIVOR and a FAIL;
-#     * the reviewer's probes (tests/fixture_review_s3_probes.sh, adopted verbatim) run inside the real sandbox and their outputs are asserted.
+#     * the reviewer's probes (tests/fixtures/review_s3_probes.sh, adopted verbatim) run inside the real sandbox and their outputs are asserted.
 # What is proven, and what is not (section 11.4.6)
 #   * proven: for the mutants and probes listed, on THIS host and kernel. The seccomp filter is a DENYLIST: any facility not in
 #     scripts/lib/fixture_launch.py CLASSES is allowed (see its KNOWN_UNCOVERED list and the inventory);
@@ -173,9 +173,9 @@ stubleg nolib; hmf "$L" "def _need_lib():" "def _need_lib():
     raise SystemExit(77)"; legrun nolib
 if [ "$LRC" = 77 ]; then ok "exit codes: an unusable libseccomp is 77"; else ko "nolib: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 
-# ---- the reviewer's probes (adopted verbatim: tests/fixture_review_s3_probes.sh), run inside the real sandbox ----
+# ---- the reviewer's probes (adopted verbatim: tests/fixtures/review_s3_probes.sh), run inside the real sandbox ----
 probe() { # probe <name> [args]: sets LLOG, LRC. The reviewer's script has no re-exec preamble: it is run as `fixture_contain.sh run <script> <probe> ...`
-    stubleg "p_$1" "$HERE/fixture_review_s3_probes.sh"; local n="$1"; shift
+    stubleg "p_$1" "$HERE/fixtures/review_s3_probes.sh"; local n="$1"; shift
     LRC=0; LLOG="$S/logs/p_$n.log"
     ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" "$n" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
 }

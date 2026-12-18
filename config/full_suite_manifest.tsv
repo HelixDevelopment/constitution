@@ -1406,7 +1406,7 @@ tests/test_export_docs_formats.sh	sh	entry	default	bash	-	auto
 tests/test_fixture_containment.sh	sh	entry	default	bash	-	auto
 tests/test_fixture_containment_channels.sh	sh	entry	default	bash	-	auto
 tests/test_fixture_launch_filter.sh	sh	entry	default	bash	-	auto
-tests/fixture_review_s3_probes.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/fixtures/review_s3_probes.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/test_fixture_failure_leaves_repo_untouched.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
