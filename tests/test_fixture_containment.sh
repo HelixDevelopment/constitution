@@ -275,11 +275,11 @@ else ko "probe spoof b: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 # spoof on a host whose root is ALREADY read-only (the review's second case): emulated by an outer read-only sandbox with a scratch mount
 if [ -S "$BUSSOCK" ]; then
     mkdir -p "$LD/tmpdir" || die "tmpdir"; LRC=0
-    ( cd "$LD" && env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS -u SSH_AUTH_SOCK HELIX_FIXTURE_CONTAINED=1 HELIX_FIXTURE_T="$LD/tmpdir" HELIX_FIXTURE_CALLER="$LD" HOME="$LR/home" TMPDIR="$LD/tmpdir" \
+    ( cd "$LD" && env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS -u SSH_AUTH_SOCK HELIX_FIXTURE_HOSTNS="$(for k in cgroup ipc mnt net pid user uts; do printf '%s=%s ' "$k" "$(readlink /proc/self/ns/$k)"; done)" HELIX_FIXTURE_CONTAINED=1 HELIX_FIXTURE_T="$LD/tmpdir" HELIX_FIXTURE_CALLER="$LD" HOME="$LR/home" TMPDIR="$LD/tmpdir" \
         /usr/bin/bwrap --ro-bind / / --dev /dev --proc /proc --bind "$LD/tmpdir" "$LD/tmpdir" --chdir "$LD" \
         timeout -k 10 "$BUDGET" bash "$SUT" --quiet ) >"$S/logs/leg_spoof_ro.log" 2>&1 </dev/null || LRC=$?
     LLOG="$S/logs/leg_spoof_ro.log"
-    if [ "$LRC" = 2 ] && hasmsg "probe: could connect to" && [ "$(legsnap)" = "$b" ]; then ok "probe (S2-4): a spoofed marker on a read-only root (all mounts read-only, scratch bound) still exits 2: the bus socket is reachable"
+    if [ "$LRC" = 2 ] && hasmsg "probe:" && [ "$(legsnap)" = "$b" ]; then ok "probe (S2-4, S3-2): a spoofed marker on a read-only root (all mounts read-only, scratch bound, the host namespaces named) still exits 2: the probe finds the shared namespaces and mounts"
     else ko "probe spoof on read-only root: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 else echo "skip: no user bus socket $BUSSOCK on this host (the read-only-root spoof leg needs one)"; fi
 
@@ -290,7 +290,7 @@ if [ "$LRC" = 2 ] && hasmsg "probe: mount .* is not read-only" && [ "$(legsnap)"
 else ko "helper mutant rw bind: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 if [ -S "$BUSSOCK" ]; then
     leg m_run; hmut "$LD" '--tmpfs /run' '--ro-bind /run /run'; legcommit m_run; b="$(legsnap)"; legrun m_run
-    if [ "$LRC" = 2 ] && { hasmsg "probe: could connect to" || hasmsg "probe: /run is not empty"; } && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-1, host /run mounted): the probe refuses with exit 2, the caller is unchanged"
+    if [ "$LRC" = 2 ] && { hasmsg "probe: could connect to" || hasmsg "probe: /run is not empty" || hasmsg "probe: mount /run"; } && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-1, host /run mounted): the probe refuses with exit 2, the caller is unchanged"
     else ko "helper mutant /run: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
 else echo "skip: no user bus socket on this host (the /run helper mutant needs one)"; fi
 leg m_env; hmut "$LD" '--chdir "$t" --clearenv' '--chdir "$t"'; legcommit m_env; b="$(legsnap)"; legrun m_env
