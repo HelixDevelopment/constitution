@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T09:47:09Z |
+| Last modified | 2026-12-18T12:08:00Z |
 | Status | active |
 
 ## Table of contents
@@ -26,7 +26,7 @@ advisory only. The in-source header (`--help`) is the authoritative description.
 
 ## Prerequisites
 
-- `bash`, `find`, `awk`, `mktemp`, `stat`, `timeout` (coreutils).
+- `bash`, `find`, `sort`, `awk`, `mktemp`, `stat`, `timeout` (coreutils; without `timeout` the PDF extractor is unbounded and the gate prints one notice saying so).
 - `pdftotext` (poppler-utils) only for the PDF arm. It is not declared as a setup dependency (an open operator
   question, recorded in `docs/findings/g6_review_round3.md`); without it a defect-free tree with a PDF twin ends
   in BLIND, never in a pass.
@@ -38,7 +38,7 @@ bash scripts/gates/cm_exported_doc_visually_validated.sh                  # this
 bash scripts/gates/cm_exported_doc_visually_validated.sh --root /path/to/project --quiet
 bash scripts/gates/cm_exported_doc_visually_validated.sh --no-pdf         # HTML arm only, PDF arm declared out of scope
 bash scripts/gates/cm_exported_doc_visually_validated.sh --decide 2 1 1   # prints "1 FAIL": the precedence function alone
-CMXDVV_PDFTOTEXT_TIMEOUT=60 bash scripts/gates/cm_exported_doc_visually_validated.sh   # extractor time limit, seconds (default 20)
+CMXDVV_PDFTOTEXT_TIMEOUT=60 bash scripts/gates/cm_exported_doc_visually_validated.sh   # extractor time limit, seconds: a positive integer, no leading zero (default 20)
 ```
 
 Exit codes: `0` PASS, `1` FAIL (every defect named by path), `2` BLIND (not compliance, not a pass), `3` SKIP (the
@@ -51,15 +51,18 @@ unmeasured): zero pairs is SKIP; a proven defect is FAIL even when the PDF arm c
 disclosed in the FAIL line); a defect-free tree whose PDF arm could not run is BLIND; otherwise PASS. The expected
 verdict of every combination of extractor state (ok, absent, broken-127, broken-garbage, broken-failrc,
 exit0-empty, probe-partial, timeout), HTML outcome (clean, defect), PDF outcome (valid, defective, missing,
-unreadable) and pair count (0, 1, 2) is stated once in
+unreadable) and pair layout (0 pairs; 1 pair; 2 pairs with the varied pair first or last; 3 pairs with the varied pair in the middle, companions before and after, one of them with a defective PDF) is stated once in
 `scripts/gates/cm_exported_doc_visually_validated_matrix.tsv`. The paired test builds each cell as a real fixture,
-checks exit code, header token and text against the row, checks `decide()` against the row's fact columns and checks
-the table is complete. See [the mutation test guide](cm_exported_doc_visually_validated_mutation_test.md).
+checks exit code, header token, machine line, counts, the first unmeasured PDF and text against the row, checks
+`decide()` against the row's fact columns, executes the table's stated RULES against every row and checks the table is
+complete. See [the mutation test guide](cm_exported_doc_visually_validated_mutation_test.md).
 
 ## Edge cases and honest limits
 
 - The extractor state is decided once with a control probe (a known PDF). One probe proves the extractor can read
   the probe file only; an extractor that passes it and then misreads a valid PDF yields a false PDF `H1-ABSENT`.
+- Files are walked in `LC_ALL=C sort` order, so FAIL lines and the first unmeasured PDF do not depend on the caller's locale (the verdict never did).
+- `CMXDVV_PDFTOTEXT_TIMEOUT` of `0` (which would switch the limit off) or with a leading zero is refused as BLIND USAGE. The limit is `timeout -k 2 N`; on uutils coreutils 0.10.0 the kill-after reaches only the direct child, so a grandchild that ignores TERM can outlive it (not independently audited for other implementations; `pdftotext` honours TERM and spawns none).
 - `PDF-UNREADABLE` means a proven-good extractor failed or timed out on that file; the cause is not determined.
 - A document exported only to PDF (no HTML sibling) is not discovered.
 - Only H1 identity is checked: a twin truncated after its H1 passes. Pixel fidelity is outside this gate.

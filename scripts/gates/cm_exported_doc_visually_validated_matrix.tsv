@@ -1,148 +1,352 @@
 # cm_exported_doc_visually_validated_matrix.tsv — the ONE expected-verdict table of CM-EXPORTED-DOC-VISUALLY-VALIDATED (§11.4.168).
 # Read by scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh, which builds every cell as a real fixture,
-# runs the gate and checks exit code, header token and text against the row; the gate's decide() is checked against
-# the three fact columns. Vocabularies: extractor = ok | absent | broken-127 | broken-garbage | broken-failrc | exit0-empty | probe-partial | timeout;
-# html = clean | defect (the HTML twin lacks its source's H1); pdf = valid | defective (a PDF of another document) | missing (no PDF twin) | unreadable (junk bytes);
-# pairs = 0 | 1 | 2 (with 2, the second pair is a clean HTML twin with a valid PDF twin, so a PDF arm is owed there too). "-" = not applicable (pairs 0).
-# RULES (stated independently of the code; the test compares the code with them):
-#   facts: defects = html defect, or (extractor ok AND pdf defective|unreadable); unmeasured = extractor not ok AND some pair has a PDF twin.
+# runs the gate and checks exit code, header token, machine line, counts, first-unmeasured-PDF name and text against the row;
+# the gate's decide() is checked against the fact columns; and the test EXECUTES the RULES below on every row's inputs and
+# requires the row to equal what they derive (a row edited against the rules fails, G6S-R1-4).
+# Vocabularies: extractor = ok | absent | broken-127 | broken-garbage | broken-failrc | exit0-empty | probe-partial | timeout;
+# html = clean | defect (the varied pair's HTML twin lacks its source's H1); pdf = valid | defective (a PDF of another document) |
+# missing (the varied pair has no PDF twin) | unreadable (junk bytes); "-" = not applicable.
+# PAIR ORDER (G6S-R1-1): the gate walks files in `LC_ALL=C sort` order and every pair sits in its own slot directory s1, s2, s3,
+# so the order is fixed. Roles: V = the varied pair (doc.md; html and pdf as the row says), K = a clean companion whose HTML and
+# PDF are valid (beta), D = a companion with a clean HTML twin and a DEFECTIVE PDF twin (gamma). Layouts (order column):
+#   pairs 1 order -    : s1=V
+#   pairs 2 order first: s1=V s2=K     pairs 2 order last: s1=K s2=V
+#   pairs 3 order mid  : s1=K s2=V s3=D     pairs 3 order midr: s1=D s2=V s3=K
+# so state set by one pair is tested against pairs BEFORE and AFTER it, and a later defective PDF must still be found.
+# RULES (stated independently of the code; the test executes them):
+#   facts: defects = (V html defect) + (extractor ok AND V pdf defective|unreadable) + (extractor ok AND one per D pair);
+#   unmeasured = extractor not ok AND some pair has a PDF twin (K and D always do; V only when pdf is not missing).
 #   verdict, first match wins: pairs 0 -> SKIP (3); defects > 0 -> FAIL (1); unmeasured -> BLIND (2, token UNVERIFIED); else PASS (0).
-#   text: unmeasured with a FAIL -> DISCLOSURE naming 'is absent' (absent) or 'BROKEN' (any other not-ok state); no DISCLOSURE otherwise;
-#   a not-ok extractor never yields a per-file PDF verdict (no 'doc.pdf H1-ABSENT', no PDF-UNREADABLE); PASS prints PDF-CHECKED=<PDF twins opened and compared>.
-# cell	extractor	html	pdf	pairs	fact_defects	fact_unmeasured	exit	token	must_contain	must_not_contain
-ok.-.-.0	ok	-	-	0	0	0	3	SKIP	SKIP	FAIL:
-ok.clean.valid.1	ok	clean	valid	1	0	0	0	PASS	PDF-CHECKED=1	DISCLOSURE|FAIL:|both the HTML and the PDF
-ok.clean.defective.1	ok	clean	defective	1	1	0	1	FAIL	doc.pdf H1-ABSENT	DISCLOSURE
-ok.clean.missing.1	ok	clean	missing	1	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
-ok.clean.unreadable.1	ok	clean	unreadable	1	1	0	1	FAIL	doc.pdf PDF-UNREADABLE	DISCLOSURE
-ok.defect.valid.1	ok	defect	valid	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE
-ok.defect.defective.1	ok	defect	defective	1	1	0	1	FAIL	doc.html H1-ABSENT|doc.pdf H1-ABSENT	DISCLOSURE
-ok.defect.missing.1	ok	defect	missing	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE
-ok.defect.unreadable.1	ok	defect	unreadable	1	1	0	1	FAIL	doc.html H1-ABSENT|doc.pdf PDF-UNREADABLE	DISCLOSURE
-ok.clean.valid.2	ok	clean	valid	2	0	0	0	PASS	PDF-CHECKED=2	DISCLOSURE|FAIL:|both the HTML and the PDF
-ok.clean.defective.2	ok	clean	defective	2	1	0	1	FAIL	doc.pdf H1-ABSENT	DISCLOSURE
-ok.clean.missing.2	ok	clean	missing	2	0	0	0	PASS	PDF-CHECKED=1	DISCLOSURE|FAIL:|both the HTML and the PDF
-ok.clean.unreadable.2	ok	clean	unreadable	2	1	0	1	FAIL	doc.pdf PDF-UNREADABLE	DISCLOSURE
-ok.defect.valid.2	ok	defect	valid	2	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE
-ok.defect.defective.2	ok	defect	defective	2	1	0	1	FAIL	doc.html H1-ABSENT|doc.pdf H1-ABSENT	DISCLOSURE
-ok.defect.missing.2	ok	defect	missing	2	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE
-ok.defect.unreadable.2	ok	defect	unreadable	2	1	0	1	FAIL	doc.html H1-ABSENT|doc.pdf PDF-UNREADABLE	DISCLOSURE
-absent.-.-.0	absent	-	-	0	0	0	3	SKIP	SKIP	FAIL:
-absent.clean.valid.1	absent	clean	valid	1	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-absent.clean.defective.1	absent	clean	defective	1	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-absent.clean.missing.1	absent	clean	missing	1	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|FAIL:|both the HTML and the PDF
-absent.clean.unreadable.1	absent	clean	unreadable	1	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-absent.defect.valid.1	absent	defect	valid	1	1	1	1	FAIL	doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|doc.pdf H1-ABSENT|PDF-UNREADABLE
-absent.defect.defective.1	absent	defect	defective	1	1	1	1	FAIL	doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|doc.pdf H1-ABSENT|PDF-UNREADABLE
-absent.defect.missing.1	absent	defect	missing	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE
-absent.defect.unreadable.1	absent	defect	unreadable	1	1	1	1	FAIL	doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|doc.pdf H1-ABSENT|PDF-UNREADABLE
-absent.clean.valid.2	absent	clean	valid	2	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-absent.clean.defective.2	absent	clean	defective	2	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-absent.clean.missing.2	absent	clean	missing	2	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-absent.clean.unreadable.2	absent	clean	unreadable	2	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-absent.defect.valid.2	absent	defect	valid	2	1	1	1	FAIL	doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|doc.pdf H1-ABSENT|PDF-UNREADABLE
-absent.defect.defective.2	absent	defect	defective	2	1	1	1	FAIL	doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|doc.pdf H1-ABSENT|PDF-UNREADABLE
-absent.defect.missing.2	absent	defect	missing	2	1	1	1	FAIL	doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|doc.pdf H1-ABSENT|PDF-UNREADABLE
-absent.defect.unreadable.2	absent	defect	unreadable	2	1	1	1	FAIL	doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-127.-.-.0	broken-127	-	-	0	0	0	3	SKIP	SKIP	FAIL:
-broken-127.clean.valid.1	broken-127	clean	valid	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-127.clean.defective.1	broken-127	clean	defective	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-127.clean.missing.1	broken-127	clean	missing	1	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|FAIL:|both the HTML and the PDF
-broken-127.clean.unreadable.1	broken-127	clean	unreadable	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-127.defect.valid.1	broken-127	defect	valid	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-127.defect.defective.1	broken-127	defect	defective	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-127.defect.missing.1	broken-127	defect	missing	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-127.defect.unreadable.1	broken-127	defect	unreadable	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-127.clean.valid.2	broken-127	clean	valid	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-127.clean.defective.2	broken-127	clean	defective	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-127.clean.missing.2	broken-127	clean	missing	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-127.clean.unreadable.2	broken-127	clean	unreadable	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-127.defect.valid.2	broken-127	defect	valid	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-127.defect.defective.2	broken-127	defect	defective	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-127.defect.missing.2	broken-127	defect	missing	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-127.defect.unreadable.2	broken-127	defect	unreadable	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-garbage.-.-.0	broken-garbage	-	-	0	0	0	3	SKIP	SKIP	FAIL:
-broken-garbage.clean.valid.1	broken-garbage	clean	valid	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-garbage.clean.defective.1	broken-garbage	clean	defective	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-garbage.clean.missing.1	broken-garbage	clean	missing	1	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|FAIL:|both the HTML and the PDF
-broken-garbage.clean.unreadable.1	broken-garbage	clean	unreadable	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-garbage.defect.valid.1	broken-garbage	defect	valid	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-garbage.defect.defective.1	broken-garbage	defect	defective	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-garbage.defect.missing.1	broken-garbage	defect	missing	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-garbage.defect.unreadable.1	broken-garbage	defect	unreadable	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-garbage.clean.valid.2	broken-garbage	clean	valid	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-garbage.clean.defective.2	broken-garbage	clean	defective	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-garbage.clean.missing.2	broken-garbage	clean	missing	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-garbage.clean.unreadable.2	broken-garbage	clean	unreadable	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-garbage.defect.valid.2	broken-garbage	defect	valid	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-garbage.defect.defective.2	broken-garbage	defect	defective	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-garbage.defect.missing.2	broken-garbage	defect	missing	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-garbage.defect.unreadable.2	broken-garbage	defect	unreadable	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-failrc.-.-.0	broken-failrc	-	-	0	0	0	3	SKIP	SKIP	FAIL:
-broken-failrc.clean.valid.1	broken-failrc	clean	valid	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-failrc.clean.defective.1	broken-failrc	clean	defective	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-failrc.clean.missing.1	broken-failrc	clean	missing	1	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|FAIL:|both the HTML and the PDF
-broken-failrc.clean.unreadable.1	broken-failrc	clean	unreadable	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-failrc.defect.valid.1	broken-failrc	defect	valid	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-failrc.defect.defective.1	broken-failrc	defect	defective	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-failrc.defect.missing.1	broken-failrc	defect	missing	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-failrc.defect.unreadable.1	broken-failrc	defect	unreadable	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-failrc.clean.valid.2	broken-failrc	clean	valid	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-failrc.clean.defective.2	broken-failrc	clean	defective	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-failrc.clean.missing.2	broken-failrc	clean	missing	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-failrc.clean.unreadable.2	broken-failrc	clean	unreadable	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-broken-failrc.defect.valid.2	broken-failrc	defect	valid	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-failrc.defect.defective.2	broken-failrc	defect	defective	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-failrc.defect.missing.2	broken-failrc	defect	missing	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-broken-failrc.defect.unreadable.2	broken-failrc	defect	unreadable	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-exit0-empty.-.-.0	exit0-empty	-	-	0	0	0	3	SKIP	SKIP	FAIL:
-exit0-empty.clean.valid.1	exit0-empty	clean	valid	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-exit0-empty.clean.defective.1	exit0-empty	clean	defective	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-exit0-empty.clean.missing.1	exit0-empty	clean	missing	1	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|FAIL:|both the HTML and the PDF
-exit0-empty.clean.unreadable.1	exit0-empty	clean	unreadable	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-exit0-empty.defect.valid.1	exit0-empty	defect	valid	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-exit0-empty.defect.defective.1	exit0-empty	defect	defective	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-exit0-empty.defect.missing.1	exit0-empty	defect	missing	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE
-exit0-empty.defect.unreadable.1	exit0-empty	defect	unreadable	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-exit0-empty.clean.valid.2	exit0-empty	clean	valid	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-exit0-empty.clean.defective.2	exit0-empty	clean	defective	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-exit0-empty.clean.missing.2	exit0-empty	clean	missing	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-exit0-empty.clean.unreadable.2	exit0-empty	clean	unreadable	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-exit0-empty.defect.valid.2	exit0-empty	defect	valid	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-exit0-empty.defect.defective.2	exit0-empty	defect	defective	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-exit0-empty.defect.missing.2	exit0-empty	defect	missing	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-exit0-empty.defect.unreadable.2	exit0-empty	defect	unreadable	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-probe-partial.-.-.0	probe-partial	-	-	0	0	0	3	SKIP	SKIP	FAIL:
-probe-partial.clean.valid.1	probe-partial	clean	valid	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-probe-partial.clean.defective.1	probe-partial	clean	defective	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-probe-partial.clean.missing.1	probe-partial	clean	missing	1	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|FAIL:|both the HTML and the PDF
-probe-partial.clean.unreadable.1	probe-partial	clean	unreadable	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-probe-partial.defect.valid.1	probe-partial	defect	valid	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-probe-partial.defect.defective.1	probe-partial	defect	defective	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-probe-partial.defect.missing.1	probe-partial	defect	missing	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE
-probe-partial.defect.unreadable.1	probe-partial	defect	unreadable	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-probe-partial.clean.valid.2	probe-partial	clean	valid	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-probe-partial.clean.defective.2	probe-partial	clean	defective	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-probe-partial.clean.missing.2	probe-partial	clean	missing	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-probe-partial.clean.unreadable.2	probe-partial	clean	unreadable	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-probe-partial.defect.valid.2	probe-partial	defect	valid	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-probe-partial.defect.defective.2	probe-partial	defect	defective	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-probe-partial.defect.missing.2	probe-partial	defect	missing	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-probe-partial.defect.unreadable.2	probe-partial	defect	unreadable	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-timeout.-.-.0	timeout	-	-	0	0	0	3	SKIP	SKIP	FAIL:
-timeout.clean.valid.1	timeout	clean	valid	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-timeout.clean.defective.1	timeout	clean	defective	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-timeout.clean.missing.1	timeout	clean	missing	1	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|FAIL:|both the HTML and the PDF
-timeout.clean.unreadable.1	timeout	clean	unreadable	1	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-timeout.defect.valid.1	timeout	defect	valid	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-timeout.defect.defective.1	timeout	defect	defective	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-timeout.defect.missing.1	timeout	defect	missing	1	1	0	1	FAIL	doc.html H1-ABSENT	DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE
-timeout.defect.unreadable.1	timeout	defect	unreadable	1	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-timeout.clean.valid.2	timeout	clean	valid	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-timeout.clean.defective.2	timeout	clean	defective	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-timeout.clean.missing.2	timeout	clean	missing	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-timeout.clean.unreadable.2	timeout	clean	unreadable	2	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|doc.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
-timeout.defect.valid.2	timeout	defect	valid	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-timeout.defect.defective.2	timeout	defect	defective	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-timeout.defect.missing.2	timeout	defect	missing	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
-timeout.defect.unreadable.2	timeout	defect	unreadable	2	1	1	1	FAIL	doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|doc.pdf H1-ABSENT|PDF-UNREADABLE
+#   text: FAIL prints "<defects> defect(s) across <pairs> exported pair(s)"; PASS prints "<pairs> exported pair(s) opened" and
+#   PDF-CHECKED=<valid V pdf + K pairs>, ok only (non-ok never opens a PDF); unmeasured with a FAIL -> DISCLOSURE naming 'is absent'
+#   (absent) or 'BROKEN' (any other not-ok state) and the FIRST unmeasured PDF in walk order; BLIND names it too; a not-ok
+#   extractor never yields a per-file PDF verdict; the machine line of a BLIND names its subclass UNVERIFIED.
+# cell	extractor	html	pdf	pairs	order	fact_defects	fact_unmeasured	exit	token	must_contain	must_not_contain
+ok.-.-.0.-	ok	-	-	0	-	0	0	3	SKIP	SKIP	FAIL:
+ok.clean.valid.1.-	ok	clean	valid	1	-	0	0	0	PASS	PDF-CHECKED=1	DISCLOSURE|FAIL:|both the HTML and the PDF
+ok.clean.defective.1.-	ok	clean	defective	1	-	1	0	1	FAIL	s1/doc.pdf H1-ABSENT	DISCLOSURE
+ok.clean.missing.1.-	ok	clean	missing	1	-	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
+ok.clean.unreadable.1.-	ok	clean	unreadable	1	-	1	0	1	FAIL	s1/doc.pdf PDF-UNREADABLE	DISCLOSURE
+ok.defect.valid.1.-	ok	defect	valid	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE
+ok.defect.defective.1.-	ok	defect	defective	1	-	2	0	1	FAIL	s1/doc.html H1-ABSENT|s1/doc.pdf H1-ABSENT	DISCLOSURE
+ok.defect.missing.1.-	ok	defect	missing	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE
+ok.defect.unreadable.1.-	ok	defect	unreadable	1	-	2	0	1	FAIL	s1/doc.html H1-ABSENT|s1/doc.pdf PDF-UNREADABLE	DISCLOSURE
+ok.clean.valid.2.first	ok	clean	valid	2	first	0	0	0	PASS	PDF-CHECKED=2	DISCLOSURE|FAIL:|both the HTML and the PDF
+ok.clean.defective.2.first	ok	clean	defective	2	first	1	0	1	FAIL	s1/doc.pdf H1-ABSENT	DISCLOSURE
+ok.clean.missing.2.first	ok	clean	missing	2	first	0	0	0	PASS	PDF-CHECKED=1	DISCLOSURE|FAIL:|both the HTML and the PDF
+ok.clean.unreadable.2.first	ok	clean	unreadable	2	first	1	0	1	FAIL	s1/doc.pdf PDF-UNREADABLE	DISCLOSURE
+ok.defect.valid.2.first	ok	defect	valid	2	first	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE
+ok.defect.defective.2.first	ok	defect	defective	2	first	2	0	1	FAIL	s1/doc.html H1-ABSENT|s1/doc.pdf H1-ABSENT	DISCLOSURE
+ok.defect.missing.2.first	ok	defect	missing	2	first	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE
+ok.defect.unreadable.2.first	ok	defect	unreadable	2	first	2	0	1	FAIL	s1/doc.html H1-ABSENT|s1/doc.pdf PDF-UNREADABLE	DISCLOSURE
+ok.clean.valid.2.last	ok	clean	valid	2	last	0	0	0	PASS	PDF-CHECKED=2	DISCLOSURE|FAIL:|both the HTML and the PDF
+ok.clean.defective.2.last	ok	clean	defective	2	last	1	0	1	FAIL	s2/doc.pdf H1-ABSENT	DISCLOSURE
+ok.clean.missing.2.last	ok	clean	missing	2	last	0	0	0	PASS	PDF-CHECKED=1	DISCLOSURE|FAIL:|both the HTML and the PDF
+ok.clean.unreadable.2.last	ok	clean	unreadable	2	last	1	0	1	FAIL	s2/doc.pdf PDF-UNREADABLE	DISCLOSURE
+ok.defect.valid.2.last	ok	defect	valid	2	last	1	0	1	FAIL	s2/doc.html H1-ABSENT	DISCLOSURE
+ok.defect.defective.2.last	ok	defect	defective	2	last	2	0	1	FAIL	s2/doc.html H1-ABSENT|s2/doc.pdf H1-ABSENT	DISCLOSURE
+ok.defect.missing.2.last	ok	defect	missing	2	last	1	0	1	FAIL	s2/doc.html H1-ABSENT	DISCLOSURE
+ok.defect.unreadable.2.last	ok	defect	unreadable	2	last	2	0	1	FAIL	s2/doc.html H1-ABSENT|s2/doc.pdf PDF-UNREADABLE	DISCLOSURE
+ok.clean.valid.3.mid	ok	clean	valid	3	mid	1	0	1	FAIL	s3/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.clean.defective.3.mid	ok	clean	defective	3	mid	2	0	1	FAIL	s2/doc.pdf H1-ABSENT|s3/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.clean.missing.3.mid	ok	clean	missing	3	mid	1	0	1	FAIL	s3/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.clean.unreadable.3.mid	ok	clean	unreadable	3	mid	2	0	1	FAIL	s2/doc.pdf PDF-UNREADABLE|s3/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.defect.valid.3.mid	ok	defect	valid	3	mid	2	0	1	FAIL	s2/doc.html H1-ABSENT|s3/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.defect.defective.3.mid	ok	defect	defective	3	mid	3	0	1	FAIL	s2/doc.html H1-ABSENT|s2/doc.pdf H1-ABSENT|s3/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.defect.missing.3.mid	ok	defect	missing	3	mid	2	0	1	FAIL	s2/doc.html H1-ABSENT|s3/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.defect.unreadable.3.mid	ok	defect	unreadable	3	mid	3	0	1	FAIL	s2/doc.html H1-ABSENT|s2/doc.pdf PDF-UNREADABLE|s3/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.clean.valid.3.midr	ok	clean	valid	3	midr	1	0	1	FAIL	s1/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.clean.defective.3.midr	ok	clean	defective	3	midr	2	0	1	FAIL	s1/gamma.pdf H1-ABSENT|s2/doc.pdf H1-ABSENT	DISCLOSURE
+ok.clean.missing.3.midr	ok	clean	missing	3	midr	1	0	1	FAIL	s1/gamma.pdf H1-ABSENT	DISCLOSURE
+ok.clean.unreadable.3.midr	ok	clean	unreadable	3	midr	2	0	1	FAIL	s1/gamma.pdf H1-ABSENT|s2/doc.pdf PDF-UNREADABLE	DISCLOSURE
+ok.defect.valid.3.midr	ok	defect	valid	3	midr	2	0	1	FAIL	s1/gamma.pdf H1-ABSENT|s2/doc.html H1-ABSENT	DISCLOSURE
+ok.defect.defective.3.midr	ok	defect	defective	3	midr	3	0	1	FAIL	s1/gamma.pdf H1-ABSENT|s2/doc.html H1-ABSENT|s2/doc.pdf H1-ABSENT	DISCLOSURE
+ok.defect.missing.3.midr	ok	defect	missing	3	midr	2	0	1	FAIL	s1/gamma.pdf H1-ABSENT|s2/doc.html H1-ABSENT	DISCLOSURE
+ok.defect.unreadable.3.midr	ok	defect	unreadable	3	midr	3	0	1	FAIL	s1/gamma.pdf H1-ABSENT|s2/doc.html H1-ABSENT|s2/doc.pdf PDF-UNREADABLE	DISCLOSURE
+absent.-.-.0.-	absent	-	-	0	-	0	0	3	SKIP	SKIP	FAIL:
+absent.clean.valid.1.-	absent	clean	valid	1	-	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.defective.1.-	absent	clean	defective	1	-	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.missing.1.-	absent	clean	missing	1	-	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
+absent.clean.unreadable.1.-	absent	clean	unreadable	1	-	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.defect.valid.1.-	absent	defect	valid	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.defective.1.-	absent	defect	defective	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.missing.1.-	absent	defect	missing	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.unreadable.1.-	absent	defect	unreadable	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.clean.valid.2.first	absent	clean	valid	2	first	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.defective.2.first	absent	clean	defective	2	first	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.missing.2.first	absent	clean	missing	2	first	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.unreadable.2.first	absent	clean	unreadable	2	first	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.defect.valid.2.first	absent	defect	valid	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.defective.2.first	absent	defect	defective	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.missing.2.first	absent	defect	missing	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.unreadable.2.first	absent	defect	unreadable	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.clean.valid.2.last	absent	clean	valid	2	last	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.defective.2.last	absent	clean	defective	2	last	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.missing.2.last	absent	clean	missing	2	last	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.unreadable.2.last	absent	clean	unreadable	2	last	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.defect.valid.2.last	absent	defect	valid	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.defective.2.last	absent	defect	defective	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.missing.2.last	absent	defect	missing	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.unreadable.2.last	absent	defect	unreadable	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.clean.valid.3.mid	absent	clean	valid	3	mid	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.defective.3.mid	absent	clean	defective	3	mid	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.missing.3.mid	absent	clean	missing	3	mid	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.unreadable.3.mid	absent	clean	unreadable	3	mid	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.defect.valid.3.mid	absent	defect	valid	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.defective.3.mid	absent	defect	defective	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.missing.3.mid	absent	defect	missing	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.unreadable.3.mid	absent	defect	unreadable	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.clean.valid.3.midr	absent	clean	valid	3	midr	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.defective.3.midr	absent	clean	defective	3	midr	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.missing.3.midr	absent	clean	missing	3	midr	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.clean.unreadable.3.midr	absent	clean	unreadable	3	midr	0	1	2	BLIND	is absent|UNVERIFIED	BROKEN|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+absent.defect.valid.3.midr	absent	defect	valid	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.defective.3.midr	absent	defect	defective	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.missing.3.midr	absent	defect	missing	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+absent.defect.unreadable.3.midr	absent	defect	unreadable	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|is absent|DISCLOSURE	BROKEN|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.-.-.0.-	broken-127	-	-	0	-	0	0	3	SKIP	SKIP	FAIL:
+broken-127.clean.valid.1.-	broken-127	clean	valid	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.defective.1.-	broken-127	clean	defective	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.missing.1.-	broken-127	clean	missing	1	-	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
+broken-127.clean.unreadable.1.-	broken-127	clean	unreadable	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.defect.valid.1.-	broken-127	defect	valid	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.defective.1.-	broken-127	defect	defective	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.missing.1.-	broken-127	defect	missing	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.unreadable.1.-	broken-127	defect	unreadable	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.clean.valid.2.first	broken-127	clean	valid	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.defective.2.first	broken-127	clean	defective	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.missing.2.first	broken-127	clean	missing	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.unreadable.2.first	broken-127	clean	unreadable	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.defect.valid.2.first	broken-127	defect	valid	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.defective.2.first	broken-127	defect	defective	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.missing.2.first	broken-127	defect	missing	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.unreadable.2.first	broken-127	defect	unreadable	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.clean.valid.2.last	broken-127	clean	valid	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.defective.2.last	broken-127	clean	defective	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.missing.2.last	broken-127	clean	missing	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.unreadable.2.last	broken-127	clean	unreadable	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.defect.valid.2.last	broken-127	defect	valid	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.defective.2.last	broken-127	defect	defective	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.missing.2.last	broken-127	defect	missing	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.unreadable.2.last	broken-127	defect	unreadable	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.clean.valid.3.mid	broken-127	clean	valid	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.defective.3.mid	broken-127	clean	defective	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.missing.3.mid	broken-127	clean	missing	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.unreadable.3.mid	broken-127	clean	unreadable	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.defect.valid.3.mid	broken-127	defect	valid	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.defective.3.mid	broken-127	defect	defective	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.missing.3.mid	broken-127	defect	missing	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.unreadable.3.mid	broken-127	defect	unreadable	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.clean.valid.3.midr	broken-127	clean	valid	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.defective.3.midr	broken-127	clean	defective	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.missing.3.midr	broken-127	clean	missing	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.clean.unreadable.3.midr	broken-127	clean	unreadable	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-127.defect.valid.3.midr	broken-127	defect	valid	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.defective.3.midr	broken-127	defect	defective	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.missing.3.midr	broken-127	defect	missing	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-127.defect.unreadable.3.midr	broken-127	defect	unreadable	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.-.-.0.-	broken-garbage	-	-	0	-	0	0	3	SKIP	SKIP	FAIL:
+broken-garbage.clean.valid.1.-	broken-garbage	clean	valid	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.defective.1.-	broken-garbage	clean	defective	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.missing.1.-	broken-garbage	clean	missing	1	-	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
+broken-garbage.clean.unreadable.1.-	broken-garbage	clean	unreadable	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.defect.valid.1.-	broken-garbage	defect	valid	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.defective.1.-	broken-garbage	defect	defective	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.missing.1.-	broken-garbage	defect	missing	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.unreadable.1.-	broken-garbage	defect	unreadable	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.clean.valid.2.first	broken-garbage	clean	valid	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.defective.2.first	broken-garbage	clean	defective	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.missing.2.first	broken-garbage	clean	missing	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.unreadable.2.first	broken-garbage	clean	unreadable	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.defect.valid.2.first	broken-garbage	defect	valid	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.defective.2.first	broken-garbage	defect	defective	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.missing.2.first	broken-garbage	defect	missing	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.unreadable.2.first	broken-garbage	defect	unreadable	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.clean.valid.2.last	broken-garbage	clean	valid	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.defective.2.last	broken-garbage	clean	defective	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.missing.2.last	broken-garbage	clean	missing	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.unreadable.2.last	broken-garbage	clean	unreadable	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.defect.valid.2.last	broken-garbage	defect	valid	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.defective.2.last	broken-garbage	defect	defective	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.missing.2.last	broken-garbage	defect	missing	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.unreadable.2.last	broken-garbage	defect	unreadable	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.clean.valid.3.mid	broken-garbage	clean	valid	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.defective.3.mid	broken-garbage	clean	defective	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.missing.3.mid	broken-garbage	clean	missing	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.unreadable.3.mid	broken-garbage	clean	unreadable	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.defect.valid.3.mid	broken-garbage	defect	valid	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.defective.3.mid	broken-garbage	defect	defective	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.missing.3.mid	broken-garbage	defect	missing	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.unreadable.3.mid	broken-garbage	defect	unreadable	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.clean.valid.3.midr	broken-garbage	clean	valid	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.defective.3.midr	broken-garbage	clean	defective	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.missing.3.midr	broken-garbage	clean	missing	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.clean.unreadable.3.midr	broken-garbage	clean	unreadable	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-garbage.defect.valid.3.midr	broken-garbage	defect	valid	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.defective.3.midr	broken-garbage	defect	defective	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.missing.3.midr	broken-garbage	defect	missing	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-garbage.defect.unreadable.3.midr	broken-garbage	defect	unreadable	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.-.-.0.-	broken-failrc	-	-	0	-	0	0	3	SKIP	SKIP	FAIL:
+broken-failrc.clean.valid.1.-	broken-failrc	clean	valid	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.defective.1.-	broken-failrc	clean	defective	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.missing.1.-	broken-failrc	clean	missing	1	-	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
+broken-failrc.clean.unreadable.1.-	broken-failrc	clean	unreadable	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.defect.valid.1.-	broken-failrc	defect	valid	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.defective.1.-	broken-failrc	defect	defective	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.missing.1.-	broken-failrc	defect	missing	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.unreadable.1.-	broken-failrc	defect	unreadable	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.clean.valid.2.first	broken-failrc	clean	valid	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.defective.2.first	broken-failrc	clean	defective	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.missing.2.first	broken-failrc	clean	missing	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.unreadable.2.first	broken-failrc	clean	unreadable	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.defect.valid.2.first	broken-failrc	defect	valid	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.defective.2.first	broken-failrc	defect	defective	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.missing.2.first	broken-failrc	defect	missing	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.unreadable.2.first	broken-failrc	defect	unreadable	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.clean.valid.2.last	broken-failrc	clean	valid	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.defective.2.last	broken-failrc	clean	defective	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.missing.2.last	broken-failrc	clean	missing	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.unreadable.2.last	broken-failrc	clean	unreadable	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.defect.valid.2.last	broken-failrc	defect	valid	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.defective.2.last	broken-failrc	defect	defective	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.missing.2.last	broken-failrc	defect	missing	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.unreadable.2.last	broken-failrc	defect	unreadable	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.clean.valid.3.mid	broken-failrc	clean	valid	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.defective.3.mid	broken-failrc	clean	defective	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.missing.3.mid	broken-failrc	clean	missing	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.unreadable.3.mid	broken-failrc	clean	unreadable	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.defect.valid.3.mid	broken-failrc	defect	valid	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.defective.3.mid	broken-failrc	defect	defective	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.missing.3.mid	broken-failrc	defect	missing	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.unreadable.3.mid	broken-failrc	defect	unreadable	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.clean.valid.3.midr	broken-failrc	clean	valid	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.defective.3.midr	broken-failrc	clean	defective	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.missing.3.midr	broken-failrc	clean	missing	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.clean.unreadable.3.midr	broken-failrc	clean	unreadable	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+broken-failrc.defect.valid.3.midr	broken-failrc	defect	valid	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.defective.3.midr	broken-failrc	defect	defective	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.missing.3.midr	broken-failrc	defect	missing	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+broken-failrc.defect.unreadable.3.midr	broken-failrc	defect	unreadable	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.-.-.0.-	exit0-empty	-	-	0	-	0	0	3	SKIP	SKIP	FAIL:
+exit0-empty.clean.valid.1.-	exit0-empty	clean	valid	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.defective.1.-	exit0-empty	clean	defective	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.missing.1.-	exit0-empty	clean	missing	1	-	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
+exit0-empty.clean.unreadable.1.-	exit0-empty	clean	unreadable	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.defect.valid.1.-	exit0-empty	defect	valid	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.defective.1.-	exit0-empty	defect	defective	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.missing.1.-	exit0-empty	defect	missing	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.unreadable.1.-	exit0-empty	defect	unreadable	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.clean.valid.2.first	exit0-empty	clean	valid	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.defective.2.first	exit0-empty	clean	defective	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.missing.2.first	exit0-empty	clean	missing	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.unreadable.2.first	exit0-empty	clean	unreadable	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.defect.valid.2.first	exit0-empty	defect	valid	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.defective.2.first	exit0-empty	defect	defective	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.missing.2.first	exit0-empty	defect	missing	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.unreadable.2.first	exit0-empty	defect	unreadable	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.clean.valid.2.last	exit0-empty	clean	valid	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.defective.2.last	exit0-empty	clean	defective	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.missing.2.last	exit0-empty	clean	missing	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.unreadable.2.last	exit0-empty	clean	unreadable	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.defect.valid.2.last	exit0-empty	defect	valid	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.defective.2.last	exit0-empty	defect	defective	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.missing.2.last	exit0-empty	defect	missing	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.unreadable.2.last	exit0-empty	defect	unreadable	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.clean.valid.3.mid	exit0-empty	clean	valid	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.defective.3.mid	exit0-empty	clean	defective	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.missing.3.mid	exit0-empty	clean	missing	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.unreadable.3.mid	exit0-empty	clean	unreadable	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.defect.valid.3.mid	exit0-empty	defect	valid	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.defective.3.mid	exit0-empty	defect	defective	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.missing.3.mid	exit0-empty	defect	missing	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.unreadable.3.mid	exit0-empty	defect	unreadable	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.clean.valid.3.midr	exit0-empty	clean	valid	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.defective.3.midr	exit0-empty	clean	defective	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.missing.3.midr	exit0-empty	clean	missing	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.clean.unreadable.3.midr	exit0-empty	clean	unreadable	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+exit0-empty.defect.valid.3.midr	exit0-empty	defect	valid	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.defective.3.midr	exit0-empty	defect	defective	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.missing.3.midr	exit0-empty	defect	missing	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+exit0-empty.defect.unreadable.3.midr	exit0-empty	defect	unreadable	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.-.-.0.-	probe-partial	-	-	0	-	0	0	3	SKIP	SKIP	FAIL:
+probe-partial.clean.valid.1.-	probe-partial	clean	valid	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.defective.1.-	probe-partial	clean	defective	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.missing.1.-	probe-partial	clean	missing	1	-	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
+probe-partial.clean.unreadable.1.-	probe-partial	clean	unreadable	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.defect.valid.1.-	probe-partial	defect	valid	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.defective.1.-	probe-partial	defect	defective	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.missing.1.-	probe-partial	defect	missing	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.unreadable.1.-	probe-partial	defect	unreadable	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.clean.valid.2.first	probe-partial	clean	valid	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.defective.2.first	probe-partial	clean	defective	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.missing.2.first	probe-partial	clean	missing	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.unreadable.2.first	probe-partial	clean	unreadable	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.defect.valid.2.first	probe-partial	defect	valid	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.defective.2.first	probe-partial	defect	defective	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.missing.2.first	probe-partial	defect	missing	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.unreadable.2.first	probe-partial	defect	unreadable	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.clean.valid.2.last	probe-partial	clean	valid	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.defective.2.last	probe-partial	clean	defective	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.missing.2.last	probe-partial	clean	missing	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.unreadable.2.last	probe-partial	clean	unreadable	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.defect.valid.2.last	probe-partial	defect	valid	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.defective.2.last	probe-partial	defect	defective	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.missing.2.last	probe-partial	defect	missing	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.unreadable.2.last	probe-partial	defect	unreadable	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.clean.valid.3.mid	probe-partial	clean	valid	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.defective.3.mid	probe-partial	clean	defective	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.missing.3.mid	probe-partial	clean	missing	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.unreadable.3.mid	probe-partial	clean	unreadable	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.defect.valid.3.mid	probe-partial	defect	valid	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.defective.3.mid	probe-partial	defect	defective	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.missing.3.mid	probe-partial	defect	missing	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.unreadable.3.mid	probe-partial	defect	unreadable	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.clean.valid.3.midr	probe-partial	clean	valid	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.defective.3.midr	probe-partial	clean	defective	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.missing.3.midr	probe-partial	clean	missing	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.clean.unreadable.3.midr	probe-partial	clean	unreadable	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+probe-partial.defect.valid.3.midr	probe-partial	defect	valid	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.defective.3.midr	probe-partial	defect	defective	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.missing.3.midr	probe-partial	defect	missing	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+probe-partial.defect.unreadable.3.midr	probe-partial	defect	unreadable	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.-.-.0.-	timeout	-	-	0	-	0	0	3	SKIP	SKIP	FAIL:
+timeout.clean.valid.1.-	timeout	clean	valid	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.defective.1.-	timeout	clean	defective	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.missing.1.-	timeout	clean	missing	1	-	0	0	0	PASS	PDF-CHECKED=0	DISCLOSURE|FAIL:|both the HTML and the PDF
+timeout.clean.unreadable.1.-	timeout	clean	unreadable	1	-	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.defect.valid.1.-	timeout	defect	valid	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.defective.1.-	timeout	defect	defective	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.missing.1.-	timeout	defect	missing	1	-	1	0	1	FAIL	s1/doc.html H1-ABSENT	DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.unreadable.1.-	timeout	defect	unreadable	1	-	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.clean.valid.2.first	timeout	clean	valid	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.defective.2.first	timeout	clean	defective	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.missing.2.first	timeout	clean	missing	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.unreadable.2.first	timeout	clean	unreadable	2	first	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.defect.valid.2.first	timeout	defect	valid	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.defective.2.first	timeout	defect	defective	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.missing.2.first	timeout	defect	missing	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.unreadable.2.first	timeout	defect	unreadable	2	first	1	1	1	FAIL	s1/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.clean.valid.2.last	timeout	clean	valid	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.defective.2.last	timeout	clean	defective	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.missing.2.last	timeout	clean	missing	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.unreadable.2.last	timeout	clean	unreadable	2	last	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.defect.valid.2.last	timeout	defect	valid	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.defective.2.last	timeout	defect	defective	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.missing.2.last	timeout	defect	missing	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.unreadable.2.last	timeout	defect	unreadable	2	last	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.clean.valid.3.mid	timeout	clean	valid	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.defective.3.mid	timeout	clean	defective	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.missing.3.mid	timeout	clean	missing	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.unreadable.3.mid	timeout	clean	unreadable	3	mid	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.defect.valid.3.mid	timeout	defect	valid	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.defective.3.mid	timeout	defect	defective	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.missing.3.mid	timeout	defect	missing	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.unreadable.3.mid	timeout	defect	unreadable	3	mid	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.clean.valid.3.midr	timeout	clean	valid	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.defective.3.midr	timeout	clean	defective	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.missing.3.midr	timeout	clean	missing	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.clean.unreadable.3.midr	timeout	clean	unreadable	3	midr	0	1	2	BLIND	BROKEN|UNVERIFIED	is absent|DISCLOSURE|.pdf H1-ABSENT|PDF-UNREADABLE|H1-ABSENT
+timeout.defect.valid.3.midr	timeout	defect	valid	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.defective.3.midr	timeout	defect	defective	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.missing.3.midr	timeout	defect	missing	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE
+timeout.defect.unreadable.3.midr	timeout	defect	unreadable	3	midr	1	1	1	FAIL	s2/doc.html H1-ABSENT|BROKEN|DISCLOSURE	is absent|.pdf H1-ABSENT|PDF-UNREADABLE

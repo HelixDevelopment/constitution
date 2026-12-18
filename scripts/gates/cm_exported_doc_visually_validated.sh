@@ -112,17 +112,25 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   on every exit path (§11.4.287(C)(3)).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
-#   bash, find, awk, mktemp, stat; `pdftotext` (poppler) only for the PDF arm, and
+#   bash, find, sort, awk, mktemp, stat, timeout (coreutils; without it the PDF extractor
+#   is unbounded and the gate says so); `pdftotext` (poppler) only for the PDF arm, and
 #   only when PDFs are in scope. No python3, no network.
 #
 # ── Honest boundaries (§11.4.6) ─────────────────────────────────────────────
 #   * ONE control probe decides the extractor state. It proves the extractor can read the
 #     probe file; an extractor that passes it and then misreads a valid PDF still produces
 #     a false PDF H1-ABSENT FAIL (single-probe limit, G6-R5-3).
-#   * The extractor runs under `timeout` (CMXDVV_PDFTOTEXT_TIMEOUT seconds, default 20,
-#     then a kill after 2 more). `timeout` signals only the process group it created for
-#     the child, never a group it did not make; without a `timeout` binary the run is
-#     unbounded and the gate says so on its census line.
+#   * The extractor runs under `timeout` (CMXDVV_PDFTOTEXT_TIMEOUT seconds, a positive integer
+#     without a leading zero, default 20; `0` would switch the limit off and is refused; then
+#     a kill after 2 more). `timeout` signals only the process group it created for the child,
+#     never a group it did not make, and this gate signals no group itself (never a group id
+#     <= 1, §11.4.263). MEASURED on uutils coreutils 0.10.0: the TERM reaches the group, but
+#     the kill-after KILL reaches only the DIRECT child, so a grandchild that ignores TERM can
+#     outlive the limit (pdftotext honours TERM and spawns none; not independently audited
+#     for other timeout implementations). Without a `timeout` binary the run is unbounded; the
+#     gate says so in one notice printed right after the PDF-scope line (before the census).
+#   * Files are walked in `LC_ALL=C sort` order, so FAIL lines and the 'first unmeasured PDF'
+#     do not depend on the caller's locale (G6S-R1-5); the verdict never depended on it.
 #   * It proves each twin OPENS, is non-degenerate and CARRIES ITS SOURCE'S H1. It
 #     does NOT prove pixel-level fidelity, layout, CSS, fonts or colour: that is
 #     §11.4.168's visual proof and needs a rendered screenshot oracle, which this
@@ -245,13 +253,14 @@ trap cleanup EXIT
 find "$root" -name '*.md' -type f -not -path '*/.git/*' -not -path '*/docs/qa/*' \
      -not -path '*/submodules/*' -not -path '*/node_modules/*' -not -path '*/third_party/*' \
      -not -path '*/.codegraph/*' -not -path '*/.fc_worktrees/*' \
-     -print 2>/dev/null | sort >"$pairs_file" \
+     -print 2>/dev/null | LC_ALL=C sort >"$pairs_file" \
     || blind UNVERIFIED "the document walk failed for root=$root; nothing was measured."
 total_md="$(wc -l < "$pairs_file" | tr -d ' ')"
 echo "$GATE: exclusion fence — $EXCLUDE_GLOBS (third-party and captured-evidence trees are not this project's documents)"
 
 pdf_timeout="${CMXDVV_PDFTOTEXT_TIMEOUT:-20}"
-case "$pdf_timeout" in ''|*[!0-9]*) blind USAGE "CMXDVV_PDFTOTEXT_TIMEOUT '$pdf_timeout' is not a non-negative integer; nothing was measured." ;; esac
+# a positive integer without a leading zero: 0 would switch the limit off (timeout 0 = no limit) and 007 is ambiguous
+case "$pdf_timeout" in ''|*[!0-9]*|0*) blind USAGE "CMXDVV_PDFTOTEXT_TIMEOUT '$pdf_timeout' is not a positive integer without a leading zero (0 would switch the limit off); nothing was measured." ;; esac
 timeout_bin="$(command -v timeout 2>/dev/null || true)"
 # pdf_run <args...> — pdftotext under a time limit. `timeout` makes its own process group and
 # signals only that, so no group id of ours (or 0/1) is ever signalled (§11.4.263).
@@ -333,7 +342,7 @@ done <"$pairs_file"
 echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdown file(s) under root=$root"
 
 # ── THE VERDICT: one precedence function, decide() (see the header) ──────────
-read -r v_exit v_tok <<<"$(decide "$n_pairs" "$n_fail" "$no_extract")"
+read -r _ v_tok <<<"$(decide "$n_pairs" "$n_fail" "$no_extract")"
 case "$v_tok" in
 SKIP)
     skipped "root=$root declares NO exported .html twin for any Markdown document (of $total_md walked), so §11.4.168 owes nothing there; reason code feature_disabled_by_config. A wrong --root and a tree with no export pipeline are indistinguishable, so this is NOT a PASS." ;;
@@ -345,6 +354,9 @@ FAIL)
     failed "§$ANCHOR: $n_fail defect(s) across $n_pairs exported pair(s) under root=$root. Each twin MUST open and carry its own source's H1 (regenerate with the declared export pipeline; never hand-edit a twin).$disclosure" ;;
 BLIND)
     blind UNVERIFIED "$pdf_state_why, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install a working poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree" ;;
+PASS) : ;;
+*)
+    blind BLIND "internal: decide() returned the unknown token '$v_tok'; refusing to read it as a pass (§11.4.201(4))." ;;
 esac
 
 # ── PASS path: prove the extraction primitives can SEE a planted miss ────────

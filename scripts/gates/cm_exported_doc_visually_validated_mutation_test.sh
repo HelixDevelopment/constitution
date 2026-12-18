@@ -32,10 +32,15 @@
 #   M1 gate mutant      H1 comparison neutered; G2 must stop failing        => mutant killed
 #   M2 gate mutant      the byte floor removed; G3 must stop failing        => mutant killed
 #   C6 hung file        extractor ok on the probe, then hangs                => exit 1 PDF-UNREADABLE 'timed out'
-#   MATRIX              every cell of {extractor state} x {HTML} x {PDF} x {pairs}: the table is complete and consistent,
-#                       decide() equals it, each cell is run by behaviour; ~35 table-derived mutants (VF*, PRC*, PRS1,
-#                       PB1-PB9, UM1-UM6: verdict flips, precedence, probe halves, time limit, disclosure) must each be
-#                       killed by a deviating cell or decide() row (the reviewer mutants N1-N6, N5e, RV1b, RV8, RV2b are among them)
+#   MATRIX              every cell of {extractor state} x {HTML} x {PDF} x {pair layout}: 328 cells; the layouts put the varied pair
+#                       first, last and in the middle of 1 to 3 pairs, in a FIXED walk order (the gate sorts with LC_ALL=C); the
+#                       table is complete and consistent, its RULES are executed against every row, decide() equals it, each cell
+#                       is run by behaviour (exit, token, machine line, counts, first unmeasured PDF, text). The table-derived
+#                       mutants (verdict flips, precedence, probe halves, time limit, disclosure: VF*, PRC*, PRS1, PB1-PB9, UM1-UM6;
+#                       the reviewer mutants N1-N6, N5e, RV1b, RV8, RV2b are among them) are killed by a deviating cell or a
+#                       decide() row; the cross-pair state-leak mutants (LKR*, R1b, R1c, R27, R1f, LK5-LK12) only by a CELL
+#   T1, DV, NP, Z, FN, ND, LO, C7, N2   time-limit value, --decide validation, --no-pdf, 0-byte HTML twin, the 7 fenced trees, the
+#                       control needle with a blind extractor, locale-independent order, a TERM-ignoring extractor, no timeout(1)
 #   M3..M7, RMB, RV1b, RV2b, RV8   see the mutant block: each mutant is asserted DIFFERENT from the
 #                       original, run on its OWN explicit fixture (never a stale global)
 #                       and required to change that fixture's exit code (G6-R3-2/-3)
@@ -66,8 +71,9 @@ QUIET=0
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_mut.XXXXXX")" || exit 1
 trap 'rm -rf -- "${WORK:?}"' EXIT
 
-PASSN=0; FAILN=0
+PASSN=0; FAILN=0; SKIPN=0
 ok()  { PASSN=$((PASSN + 1)); [ "$QUIET" -eq 1 ] || echo "  ✅ $1"; }
+skp() { SKIPN=$((SKIPN + 1)); echo "  ⏭ $1"; }   # an honest skip-with-reason: printed always, never counted as a pass (G6S-R1-6)
 bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
 
 # make_pair <dir> <source-h1> <twin-h1> <twin-body-bytes>
@@ -136,7 +142,7 @@ if command -v pdftotext >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; th
             || bad "G5 mutation: an empty PDF exited ${rc}, expected 1"
     fi
 fi
-[ "$pdf_ok" -eq 0 ] && ok "G5 skipped-with-reason: no zero-text PDF could be produced on this host (ps2pdf writes nothing), so the PDF arm is not exercised here (§11.4.3)"
+[ "$pdf_ok" -eq 0 ] && skp "G5 skipped-with-reason: no zero-text PDF could be produced on this host (ps2pdf writes nothing); only G5's own case is not run here, the PDF arm is exercised by P1, P2, B, C, C3, C4, C6 and the matrix (§11.4.3)"
 
 # ── PATH shims (hand-made executables; the real pdftotext is never mocked as evidence) ──
 # no-poppler shim: every executable of /usr/local/bin, /bin, /usr/bin except pdftotext.
@@ -183,7 +189,7 @@ R_G5B="$WORK/g5b"; make_pair "$R_G5B" 'Alpha Report' 'Alpha Report'
 head -c 3000 /dev/zero | tr '\0' 'p' > "$R_G5B/docs/doc.pdf"
 R_A="$WORK/caseA"; make_pair "$R_A" 'Alpha Report' 'Wrong Heading'; mkpdf "$R_A/docs/doc.pdf" 'Alpha Report'
 if [ -n "$nopdf_probe" ]; then
-    ok "G5b/G5c/A skipped-with-reason: could not hide pdftotext on this host (shim still finds it) (§11.4.3)"
+    skp "G5b/G5c/A skipped-with-reason: could not hide pdftotext on this host (shim still finds it) (§11.4.3)"
 else
     rc="$(run_nopdf "$R_G5B")"
     [ "$rc" = 2 ] && ok "G5b missing extractor, clean HTML: exit 2 BLIND, not FAIL" || bad "G5b exited ${rc}, expected 2 (BLIND)"
@@ -242,7 +248,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
     grep -q "BROKEN" "$WORK/out_run.txt" && ok "C4 says BROKEN" || bad "C4 did not say BROKEN"
     grep -q "PDF-UNREADABLE" "$WORK/out_run.txt" && bad "C4 reported a false PDF-UNREADABLE defect from a failing extractor" || ok "C4 reports no false defect"
 else
-    ok "P1/P2/B/C/C2/C3/C4 skipped-with-reason: pdftotext is not installed on this host, so the poppler-present arm is not exercised (§11.4.3)"
+    skp "P1/P2/B/C/C2/C3/C4 skipped-with-reason: pdftotext is not installed on this host, so the poppler-present arm is not exercised (§11.4.3)"
 fi
 
 # ── G6 no twins at all => SKIP, never a vacuous PASS ───────────────────────
@@ -281,7 +287,7 @@ esac
 
 # ── Mutants of the gate (each asserted DIFFERENT from the original: a mutant equal to the original is a broken instrument, §11.4.273) ──
 mkmut() { # <name> <old> <new>  -> $MUTPATH; rc 0 only when the old text existed and the mutant differs
-    MUTPATH="$WORK/mut_$1.sh"
+    MUTPATH="$WORK/mut_${1//[^A-Za-z0-9_.-]/_}.sh"
     python3 - "$GATE_SRC" "$MUTPATH" "$2" "$3" <<'PY' || return 1
 import sys
 src, dst, old, new = sys.argv[1:5]
@@ -332,7 +338,7 @@ if [ -z "$nopdf_probe" ]; then
     # vacuity guard (G6-R3-2): the intact gate must NOT behave like M3's mutant on its fixture
     rc="$(run_nopdf "$R_G5B")"; [ "$rc" = 2 ] && ok "M3 vacuity guard: the intact gate gives 2 on g5b, so a mutant exit of 0 there is a real difference" || bad "M3 vacuity guard: intact gate exited ${rc} on g5b"
 else
-    ok "M3/M7 skipped-with-reason: pdftotext could not be hidden on this host (§11.4.3)"
+    skp "M3/M7 skipped-with-reason: pdftotext could not be hidden on this host (§11.4.3)"
 fi
 
 if [ "$have_pdftotext" -eq 1 ]; then
@@ -346,7 +352,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
     mutant_case RV2b "probe exit-status check removed, text check kept (case C4)" '2>/dev/null)"; probe_rc=$?' '2>/dev/null)"; probe_rc=0' "$R_C4" failrc 1
     mutant_case M6 "PDF H1-ABSENT arm neutered" '[ "$pc_out" = "yes" ] || record_fail' '[ "$pc_out" = "yes" ] || : record_fail' "$R_M6" plain 0
 else
-    ok "RMB/M4/M5/M6/RV1b/RV8/RV2b skipped-with-reason: pdftotext not installed (§11.4.3)"
+    skp "RMB/M4/M5/M6/RV1b/RV8/RV2b skipped-with-reason: pdftotext not installed (§11.4.3)"
 fi
 
 # ══ THE MATRIX (structural round, G6-R5): every cell of {extractor state} x {HTML outcome} x
@@ -375,21 +381,67 @@ state_available() { # <state>: 0 when the host can build this state, else 1 (rea
     return 0
 }
 
-build_cell() { # <dir> <html> <pdf> <pairs>
-    local dir="$1" h="$2" p="$3" n="$4" twin='Alpha Report'
-    if [ "$n" = 0 ]; then mkdir -p "$dir/docs"; printf '# Alpha Report\n' > "$dir/docs/doc.md"; return; fi
-    [ "$h" = defect ] && twin='Wrong Heading'
-    make_pair "$dir" 'Alpha Report' "$twin"
-    case "$p" in
-        valid)      mkpdf "$dir/docs/doc.pdf" 'Alpha Report' ;;
-        defective)  mkpdf "$dir/docs/doc.pdf" 'Some Other Document' ;;
-        unreadable) head -c 3000 /dev/zero | tr '\0' 'p' > "$dir/docs/doc.pdf" ;;
-    esac
-    if [ "$n" = 2 ]; then
-        mkdir -p "$dir/docs2"; printf '# Beta Note\n\nbody\n' > "$dir/docs2/b.md"
-        printf '<html><body><h1>Beta Note</h1>%s</body></html>\n' "$(head -c 2000 /dev/zero | tr '\0' 'b')" > "$dir/docs2/b.html"
-        mkpdf "$dir/docs2/b.pdf" 'Beta Note'
-    fi
+# Pair layouts: every pair sits in its own slot directory s1, s2, s3 and the gate walks files in `LC_ALL=C sort` order, so
+# the slot order IS the walk order in every locale. V = the varied pair, K = a clean companion (valid HTML and PDF),
+# D = a companion with a clean HTML twin and a DEFECTIVE PDF twin (G6S-R1-1: state set by one pair must not change how
+# an earlier or a later pair is measured, so every layout puts companions before AND after the varied pair).
+layout_of() { # <pairs> <order> -> the roles in walk order, empty when the combination does not exist
+    case "$1:$2" in 1:-) echo V ;; 2:first) echo VK ;; 2:last) echo KV ;; 3:mid) echo KVD ;; 3:midr) echo DVK ;; *) echo "" ;; esac
+}
+
+# rules_of <state> <html> <pdf> <pairs> <order>: the RULES of the table header, executed. Sets R_fd (defects), R_fu
+# (unmeasured arm), R_ex, R_tok, R_first (first PDF twin in walk order, relative), R_k (PDF twins opened and compared).
+rules_of() {
+    local st="$1" h="$2" p="$3" n="$4" order="$5" roles r i slot name has okst=0
+    R_fd=0; R_fu=0; R_first=""; R_k=0; R_ex=3; R_tok=SKIP
+    [ "$st" = ok ] && okst=1
+    [ "$n" = 0 ] && return 0
+    roles="$(layout_of "$n" "$order")"
+    [ -n "$roles" ] || { R_ex=9; R_tok=INVALID; return 0; }
+    local haspdf=0
+    for ((i = 0; i < ${#roles}; i++)); do
+        r="${roles:i:1}"; slot="s$((i + 1))"; has=1; name=beta
+        case "$r" in
+            V) name=doc
+               [ "$h" = defect ] && R_fd=$((R_fd + 1))
+               [ "$p" = missing ] && has=0
+               if [ "$okst" -eq 1 ]; then
+                   case "$p" in defective|unreadable) R_fd=$((R_fd + 1)) ;; valid) R_k=$((R_k + 1)) ;; esac
+               fi ;;
+            K) [ "$okst" -eq 1 ] && R_k=$((R_k + 1)) ;;
+            D) name=gamma; [ "$okst" -eq 1 ] && R_fd=$((R_fd + 1)) ;;
+        esac
+        if [ "$has" -eq 1 ]; then haspdf=1; [ -n "$R_first" ] || R_first="$slot/$name.pdf"; fi
+    done
+    [ "$okst" -eq 0 ] && [ "$haspdf" -eq 1 ] && R_fu=1
+    if   [ "$R_fd" -gt 0 ]; then R_ex=1; R_tok=FAIL
+    elif [ "$R_fu" -eq 1 ]; then R_ex=2; R_tok=BLIND
+    else R_ex=0; R_tok=PASS; fi
+    return 0
+}
+
+write_html() { # <file> <h1> <pad-char>
+    { printf '<html><body><h1>%s</h1><p>' "$2"; head -c 2000 /dev/zero | tr '\0' "$3"; printf '</p></body></html>\n'; } > "$1"
+}
+
+build_cell() { # <dir> <html> <pdf> <pairs> <order>
+    local dir="$1" h="$2" p="$3" n="$4" order="$5" roles i r sl twin
+    if [ "$n" = 0 ]; then mkdir -p "$dir/s1"; printf '# Alpha Report\n' > "$dir/s1/doc.md"; return; fi
+    roles="$(layout_of "$n" "$order")"
+    for ((i = 0; i < ${#roles}; i++)); do
+        r="${roles:i:1}"; sl="$dir/s$((i + 1))"; mkdir -p "$sl"
+        case "$r" in
+            V)  twin='Alpha Report'; [ "$h" = defect ] && twin='Wrong Heading'
+                printf '# Alpha Report\n\nA tracked document.\n' > "$sl/doc.md"; write_html "$sl/doc.html" "$twin" x
+                case "$p" in
+                    valid)      mkpdf "$sl/doc.pdf" 'Alpha Report' ;;
+                    defective)  mkpdf "$sl/doc.pdf" 'Some Other Document' ;;
+                    unreadable) head -c 3000 /dev/zero | tr '\0' 'p' > "$sl/doc.pdf" ;;
+                esac ;;
+            K)  printf '# Beta Note\n\nbody\n' > "$sl/beta.md"; write_html "$sl/beta.html" 'Beta Note' b; mkpdf "$sl/beta.pdf" 'Beta Note' ;;
+            D)  printf '# Gamma Note\n\nbody\n' > "$sl/gamma.md"; write_html "$sl/gamma.html" 'Gamma Note' g; mkpdf "$sl/gamma.pdf" 'Some Other Document' ;;
+        esac
+    done
 }
 
 cell_run() { # <gate> <state> <root> -> exit code on stdout, output in $WORK/cell_out.txt (outer 40 s guard: a hang is a deviation)
@@ -402,15 +454,31 @@ cell_run() { # <gate> <state> <root> -> exit code on stdout, output in $WORK/cel
     echo "$rc"
 }
 
-# cell_check <gate> <row>: 0 when the gate's behaviour on that cell equals the table row; reason in $WORK/cell_why
+# cell_check <gate> <row>: 0 when the gate's behaviour on that cell equals the table row AND the rules; reason in $WORK/cell_why
 cell_check() {
-    local gate="$1" row="$2" cell st h p n fd fu ex tok mc mn rc s dir
-    IFS=$'\t' read -r cell st h p n fd fu ex tok mc mn <<<"$row"
+    local gate="$1" row="$2" cell st h p n order fd fu ex tok mc mn rc s dir mline
+    IFS=$'\t' read -r cell st h p n order fd fu ex tok mc mn <<<"$row"
     dir="$WORK/cells/$cell"
-    [ -d "$dir" ] || { mkdir -p "$dir"; build_cell "$dir" "$h" "$p" "$n"; }
+    [ -d "$dir" ] || { mkdir -p "$dir"; build_cell "$dir" "$h" "$p" "$n" "$order"; }
+    rules_of "$st" "$h" "$p" "$n" "$order"
     rc="$(cell_run "$gate" "$st" "$dir")"
     [ "$rc" = "$ex" ] || { echo "exit $rc, table says $ex" > "$WORK/cell_why"; return 1; }
-    grep -q "^$tok CM-EXPORTED-DOC-VISUALLY-VALIDATED" "$WORK/cell_out.txt" || { echo "machine verdict line is not '$tok'" > "$WORK/cell_why"; return 1; }
+    mline="^$tok CM-EXPORTED-DOC-VISUALLY-VALIDATED"
+    [ "$tok" = BLIND ] && mline="^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED UNVERIFIED "   # the machine line names its subclass (G6S-R1-3, R6b)
+    grep -q "$mline" "$WORK/cell_out.txt" || { echo "machine verdict line does not match '$mline'" > "$WORK/cell_why"; return 1; }
+    grep -Fq -- "census — $n exported pair(s) discovered" "$WORK/cell_out.txt" || { echo "census does not say $n pair(s)" > "$WORK/cell_why"; return 1; }
+    case "$tok" in
+        FAIL) grep -Fq -- "$fd defect(s) across $n exported pair(s)" "$WORK/cell_out.txt" || { echo "verdict line lacks '$fd defect(s) across $n exported pair(s)'" > "$WORK/cell_why"; return 1; } ;;
+        PASS) grep -Fq -- "$n exported pair(s) opened" "$WORK/cell_out.txt" || { echo "PASS line lacks '$n exported pair(s) opened'" > "$WORK/cell_why"; return 1; }
+              grep -Fq -- "PDF-CHECKED=$R_k (" "$WORK/cell_out.txt" || { echo "PASS line lacks 'PDF-CHECKED=$R_k ('" > "$WORK/cell_why"; return 1; } ;;
+    esac
+    if [ "$fu" = 1 ]; then
+        case "$tok" in
+            FAIL) s="first unmeasured PDF: $dir/$R_first)" ;;
+            BLIND) s="(first: $dir/$R_first)" ;;
+        esac
+        grep -Fq -- "$s" "$WORK/cell_out.txt" || { echo "output lacks '$s' (the FIRST PDF in walk order)" > "$WORK/cell_why"; return 1; }
+    fi
     local IFS_SAVE="$IFS"; IFS='|'
     for s in $mc; do [ "$s" = "-" ] && continue; grep -Fq -- "$s" "$WORK/cell_out.txt" || { IFS="$IFS_SAVE"; echo "output lacks '$s'" > "$WORK/cell_why"; return 1; }; done
     for s in $mn; do [ "$s" = "-" ] && continue; if grep -Fq -- "$s" "$WORK/cell_out.txt"; then IFS="$IFS_SAVE"; echo "output carries forbidden '$s'" > "$WORK/cell_why"; return 1; fi; done
@@ -420,27 +488,121 @@ cell_check() {
 
 matrix_rows() { grep -v '^#' "$MATRIX" | grep -v '^$'; }
 
+# ── T1 time-limit value (G6S-R1-2, R3): 0 would switch the limit off, 007 is ambiguous, abc / 1.5 are not integers ──
+t1_bad=0
+for v in 0 007 abc 1.5 -3; do
+    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT="$v" "$GATE_SRC" --root "$WORK/g1" --quiet >"$WORK/out_t1.txt" 2>&1 || rc=$?
+    { [ "$rc" = 2 ] && grep -q "^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED USAGE" "$WORK/out_t1.txt"; } || { t1_bad=1; echo "    CMXDVV_PDFTOTEXT_TIMEOUT=$v gave exit $rc, expected 2 BLIND USAGE"; }
+done
+rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=5 "$GATE_SRC" --root "$WORK/g1" --quiet >"$WORK/out_t1.txt" 2>&1 || rc=$?
+[ "$t1_bad" -eq 0 ] && [ "$rc" = 0 ] && ok "T1 time-limit value: 0, 007, abc, 1.5 and -3 are refused as BLIND USAGE; 5 is accepted" || bad "T1 time-limit value validation (rc for 5: $rc)"
+
+# ── DV --decide argument validation (G6S-R1-3, R20) ──
+dv_bad=0
+for args in "1 x 0" "1 -1 0" "a b c" "1 1" "1" "" "1.5 0 0"; do
+    rc=0; "$GATE_SRC" --decide $args >"$WORK/out_dv.txt" 2>&1 || rc=$?
+    { [ "$rc" = 2 ] && grep -q "^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED USAGE" "$WORK/out_dv.txt" && ! grep -Eq '^[0-3] [A-Z]+$' "$WORK/out_dv.txt"; } || { dv_bad=1; echo "    --decide $args gave exit $rc, expected 2 BLIND USAGE and no verdict"; }
+done
+rc=0; got="$("$GATE_SRC" --decide 1 0 0 2>&1)" || rc=$?
+[ "$dv_bad" -eq 0 ] && [ "$rc" = 0 ] && [ "$got" = "0 PASS" ] && ok "DV --decide: non-integer, negative, missing and empty arguments are BLIND USAGE; '1 0 0' answers '0 PASS'" || bad "DV --decide validation (good call gave '$got' rc $rc)"
+
+# ── NP --no-pdf (G6S-R1-3, R19 / R19b) ──
+R_NP="$WORK/np"; make_pair "$R_NP" 'Alpha Report' 'Alpha Report'; mkpdf "$R_NP/docs/doc.pdf" 'Some Other Document'
+rc=0; "$GATE_SRC" --root "$R_NP" --quiet --no-pdf >"$WORK/out_np.txt" 2>&1 || rc=$?
+[ "$rc" = 0 ] && ok "NP --no-pdf: a tree with a defective PDF twin passes when PDFs are declared out of scope" || bad "NP --no-pdf exited ${rc}, expected 0"
+grep -q "PDF-CHECKED=0 (PDF arm out of scope by --no-pdf)" "$WORK/out_np.txt" && grep -q "PDF twins NOT in scope" "$WORK/out_np.txt" \
+    && ok "NP --no-pdf says so on its scope line and its PASS note (PDF-CHECKED=0)" || bad "NP --no-pdf did not disclose the scope gap"
+if [ "$have_pdftotext" -eq 1 ]; then
+    rc="$(run_on "$R_NP")"; [ "$rc" = 1 ] && ok "NP base: the same tree without --no-pdf FAILs (so --no-pdf is what changed the verdict)" || bad "NP base exited ${rc}, expected 1"
+else skp "NP base skipped-with-reason: pdftotext is not installed (§11.4.3)"; fi
+
+# ── Z a 0-byte HTML twin is DEGENERATE, never silently undiscovered (G6S-R1-3, R5b) ──
+R_Z="$WORK/zero"; mkdir -p "$R_Z/docs"; printf '# Alpha Report\n\nbody\n' > "$R_Z/docs/doc.md"; : > "$R_Z/docs/doc.html"
+rc="$(run_gate "$R_Z")"
+[ "$rc" = 1 ] && grep -q "DEGENERATE (0 bytes" "$WORK/out.txt" && ok "Z a 0-byte HTML twin => exit 1 DEGENERATE (0 bytes)" || bad "Z a 0-byte twin exited ${rc}, expected 1 DEGENERATE"
+
+# ── FN scope fence (G6S-R1-3, R5): a defective pair under every fenced tree must NOT be measured ──
+R_FN="$WORK/fence"; make_pair "$R_FN" 'Alpha Report' 'Alpha Report'
+for fd in .git/x docs/qa/ev submodules/vendor node_modules/n third_party/t .codegraph/c .fc_worktrees/w; do
+    mkdir -p "$R_FN/$fd"; printf '# Alpha Report\n' > "$R_FN/$fd/f.md"; write_html "$R_FN/$fd/f.html" 'Wrong Heading' x
+done
+rc="$(run_gate "$R_FN")"
+[ "$rc" = 0 ] && grep -q "census — 1 exported pair(s) discovered" "$WORK/out.txt" && ok "FN the 7 fenced trees (.git, docs/qa, submodules, node_modules, third_party, .codegraph, .fc_worktrees) are not measured" \
+    || bad "FN a fenced tree was measured: exit ${rc}, expected 0 with exactly 1 pair"
+
+# ── ND the control needle (G6S-R1-3, R9): an instrument whose grep says yes to everything must be BLIND, never PASS ──
+mkdir -p "$WORK/sh_grepyes"; printf '#!/bin/sh\ncat >/dev/null\nexit 0\n' > "$WORK/sh_grepyes/grep"; chmod +x "$WORK/sh_grepyes/grep"
+nd_run() { local gate="$1" rc=0; PATH="$WORK/sh_grepyes:$PATH" "$gate" --root "$WORK/g1" --quiet --no-pdf >"$WORK/out_nd.txt" 2>&1 || rc=$?; echo "$rc"; }
+rc="$(nd_run "$GATE_SRC")"
+[ "$rc" = 2 ] && grep -q "^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED BLIND " "$WORK/out_nd.txt" && grep -q "control needle FAILED" "$WORK/out_nd.txt" \
+    && ok "ND a blind extractor (grep answers yes to everything) => exit 2 BLIND, control needle FAILED, never PASS" || bad "ND blind extractor exited ${rc}, expected 2 BLIND (control needle)"
+
+# ── LO file order is locale independent (G6S-R1-5): docs/ before docs2/ in every locale, the C order ──
+R_LO="$WORK/locale"
+for d in docs docs2; do mkdir -p "$R_LO/$d"; printf '# Alpha Report\n' > "$R_LO/$d/f.md"; write_html "$R_LO/$d/f.html" 'Wrong Heading' x; done
+lo_order() { # <gate> -> 0 when docs/f.html is reported before docs2/f.html under the host's UTF-8 locale
+    local gate="$1" a b
+    LC_ALL="$LO_LOCALE" "$gate" --root "$R_LO" >"$WORK/out_lo.txt" 2>&1
+    a="$(grep -n 'docs/f.html H1-ABSENT' "$WORK/out_lo.txt" | head -1 | cut -d: -f1)"; b="$(grep -n 'docs2/f.html H1-ABSENT' "$WORK/out_lo.txt" | head -1 | cut -d: -f1)"
+    [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
+}
+LO_LOCALE="$(locale -a 2>/dev/null | grep -i -m1 -E '^en_US\.utf-?8$' || true)"
+if [ -n "$LO_LOCALE" ]; then
+    if (export LC_ALL="$LO_LOCALE"; [ "$(printf 'docs2/x\ndocs/x\n' | sort | head -1)" = "docs2/x" ]); then
+        lo_order "$GATE_SRC" && ok "LO the gate reports docs/ before docs2/ under $LO_LOCALE (a locale whose own sort puts docs2/ first)" || bad "LO the gate's file order follows the locale ($LO_LOCALE)"
+    else skp "LO skipped-with-reason: $LO_LOCALE does not sort docs2/ before docs/ on this host, so the pin cannot be distinguished here (§11.4.3)"; LO_LOCALE=""; fi
+else skp "LO skipped-with-reason: no en_US UTF-8 locale is installed on this host (§11.4.3)"; fi
+
+# ── C7 an extractor that IGNORES TERM is still bounded by the kill-after (G6S-R1-2, R15 / R23): status 137 is reported as timed out ──
+mkdir -p "$WORK/sh_ignterm"
+printf '#!/bin/sh\nn=$(cat "%s/sh_ignterm/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_ignterm/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\ntrap "" TERM\ni=0; while [ $i -lt 15 ]; do sleep 1; i=$((i+1)); done\n' "$WORK" "$WORK" > "$WORK/sh_ignterm/pdftotext"; chmod +x "$WORK/sh_ignterm/pdftotext"
+R_C7="$WORK/c7"; build_cell "$R_C7" clean valid 1 -
+c7_run() { local gate="$1" rc=0 t0=$SECONDS; rm -f "$WORK/sh_ignterm/count"; PATH="$WORK/sh_ignterm:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$gate" --root "$R_C7" --quiet >"$WORK/out_c7.txt" 2>&1 || rc=$?; C7_SECS=$((SECONDS - t0)); C7_RC=$rc; }
+c7_run "$GATE_SRC"; rc="$C7_RC"
+if [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/out_c7.txt" && grep -q "timed out" "$WORK/out_c7.txt" && [ "$C7_SECS" -le 11 ]; then
+    ok "C7 a TERM-ignoring extractor is killed after the kill-after and reported 'timed out' (${C7_SECS}s <= 11s; without the kill-after it would run 15s)"
+else bad "C7 a TERM-ignoring extractor: exit ${rc}, ${C7_SECS}s, expected exit 1 PDF-UNREADABLE 'timed out' within 11s"; fi
+
+# ── N2 no timeout(1) binary: the notice is printed once and the PDF arm still runs (G6S-R1-2, R4) ──
+if [ "$have_pdftotext" -eq 1 ]; then
+    SHIM_NT="$WORK/shim_notimeout"; mkdir -p "$SHIM_NT"
+    for d in /usr/local/bin /bin /usr/bin; do
+        [ -d "$d" ] || continue
+        for f in "$d"/*; do b="${f##*/}"; [ "$b" = timeout ] && continue; [ -e "$SHIM_NT/$b" ] || ln -s "$f" "$SHIM_NT/$b" 2>/dev/null || true; done
+    done
+    R_N2="$WORK/n2"; make_pair "$R_N2" 'Alpha Report' 'Alpha Report'; mkpdf "$R_N2/docs/doc.pdf" 'Alpha Report'
+    if [ -z "$(PATH="$SHIM_NT" command -v timeout 2>/dev/null)" ]; then
+        rc=0; PATH="$SHIM_NT" "$GATE_SRC" --root "$R_N2" --quiet >"$WORK/out_n2.txt" 2>&1 || rc=$?
+        [ "$rc" = 0 ] && grep -c "no timeout(1) binary" "$WORK/out_n2.txt" | grep -qx 1 && ok "N2 no timeout(1): the gate says so once and still opens the PDF (exit 0)" || bad "N2 no timeout(1): exit ${rc}, expected 0 with the notice exactly once"
+    else skp "N2 skipped-with-reason: timeout(1) could not be hidden on this host (§11.4.3)"; fi
+    rc="$(run_on "$R_N2")"; { [ "$rc" = 0 ] && ! grep -q "no timeout(1) binary" "$WORK/out_run.txt"; } && ok "N2 base: with timeout(1) present there is no such notice" || bad "N2 base printed the notice with timeout present (exit ${rc})"
+else skp "N2 skipped-with-reason: pdftotext is not installed (§11.4.3)"; fi
+
 # (1) the table is COMPLETE: exactly the cross product of the vocabularies, none missing, none twice
-want_ids="$( { for st in $V_STATES; do echo "$st.-.-.0"; for h in $V_HTML; do for p in $V_PDF; do echo "$st.$h.$p.1"; echo "$st.$h.$p.2"; done; done; done; } | sort)"
-have_ids="$(matrix_rows | cut -f1 | sort)"
-[ -f "$MATRIX" ] && [ "$want_ids" = "$have_ids" ] && ok "MATRIX complete: the table holds exactly the $(echo "$want_ids" | wc -l) cells of the cross product, none missing, none twice" \
+V_LAYOUTS="1.- 2.first 2.last 3.mid 3.midr"
+want_ids="$( { for st in $V_STATES; do echo "$st.-.-.0.-"; for h in $V_HTML; do for p in $V_PDF; do for lo in $V_LAYOUTS; do echo "$st.$h.$p.${lo}"; done; done; done; done; } | LC_ALL=C sort)"
+have_ids="$(matrix_rows | cut -f1 | LC_ALL=C sort)"
+[ -f "$MATRIX" ] && [ "$want_ids" = "$have_ids" ] && ok "MATRIX complete: the table holds exactly the $(echo "$want_ids" | wc -l) cells of the cross product (incl. every pair layout), none missing, none twice" \
     || bad "MATRIX incomplete or inconsistent: table cells differ from the cross product of the vocabularies"
 bad_row=0
-while IFS=$'\t' read -r cell st h p n fd fu ex tok mc mn; do
-    [ "$cell" = "$st.$h.$p.$n" ] || { bad_row=1; echo "    row id $cell does not match its fields"; }
+while IFS=$'\t' read -r cell st h p n order fd fu ex tok mc mn; do
+    [ "$cell" = "$st.$h.$p.$n.$order" ] || { bad_row=1; echo "    row id $cell does not match its fields"; }
     case "$tok:$ex" in PASS:0|FAIL:1|BLIND:2|SKIP:3) ;; *) bad_row=1; echo "    row $cell: token $tok and exit $ex disagree" ;; esac
+    # the RULES, executed (G6S-R1-4): a row edited against them is a defect of the table itself
+    rules_of "$st" "$h" "$p" "$n" "$order"
+    [ "$R_fd:$R_fu:$R_ex:$R_tok" = "$fd:$fu:$ex:$tok" ] || { bad_row=1; echo "    row $cell: rules derive defects=$R_fd unmeasured=$R_fu exit=$R_ex token=$R_tok, row says $fd/$fu/$ex/$tok"; }
 done < <(matrix_rows)
-[ "$bad_row" -eq 0 ] && ok "MATRIX rows internally consistent (id equals fields; token equals exit)" || bad "MATRIX has inconsistent rows"
+[ "$bad_row" -eq 0 ] && ok "MATRIX rows internally consistent (id equals fields; token equals exit; every row equals what the table's RULES derive)" || bad "MATRIX has inconsistent rows"
 
 # (2) the gate's precedence function agrees with the table's fact columns, for every row
 dec_bad=0
-while IFS=$'\t' read -r cell st h p n fd fu ex tok mc mn; do
+while IFS=$'\t' read -r cell st h p n order fd fu ex tok mc mn; do
     got="$("$GATE_SRC" --decide "$n" "$fd" "$fu" 2>/dev/null)"
     [ "$got" = "$ex $tok" ] || { dec_bad=1; echo "    decide $n $fd $fu gave '$got', table row $cell says '$ex $tok'"; }
 done < <(matrix_rows)
 [ "$dec_bad" -eq 0 ] && ok "MATRIX decide(): the gate's precedence function equals the table on every row (FAIL beats BLIND, SKIP first)" || bad "MATRIX decide() disagrees with the table"
 
-# (3) every cell, by behaviour: a real fixture, a real run, exit + header token + text checked against its row
+# (3) every cell, by behaviour: a real fixture, a real run, exit + header token + machine line + counts + text checked against its row
 declare -A SKIPPED_STATE
 n_run=0; n_cell_bad=0
 while IFS= read -r row; do
@@ -450,14 +612,14 @@ while IFS= read -r row; do
         if ! cell_check "$GATE_SRC" "$row"; then n_cell_bad=$((n_cell_bad + 1)); bad "MATRIX cell $cell: $(cat "$WORK/cell_why")"; fi
     else SKIPPED_STATE[$st]="$reason"; fi
 done < <(matrix_rows)
-[ "$n_cell_bad" -eq 0 ] && ok "MATRIX behaviour: $n_run cells built as real fixtures and run, every one matched its row (exit, header token, text)"
+[ "$n_cell_bad" -eq 0 ] && ok "MATRIX behaviour: $n_run cells built as real fixtures and run, every one matched its row (exit, header token, machine line, counts, first unmeasured PDF, text)"
 echo "  ⏱ matrix sections so far: ${SECONDS}s"
-for st in "${!SKIPPED_STATE[@]}"; do ok "MATRIX state '$st' skipped-with-reason: ${SKIPPED_STATE[$st]} (§11.4.3)"; done
+for st in "${!SKIPPED_STATE[@]}"; do skp "MATRIX state '$st' skipped-with-reason: ${SKIPPED_STATE[$st]} (§11.4.3)"; done
 
 # (4) per-file hang: extractor fine on the probe and on nothing after (probe then sleep) => FAIL PDF-UNREADABLE "timed out"
 mkdir -p "$WORK/sh_hang1"
 printf '#!/bin/sh\nn=$(cat "%s/sh_hang1/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_hang1/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\nexec sleep 60\n' "$WORK" "$WORK" > "$WORK/sh_hang1/pdftotext"; chmod +x "$WORK/sh_hang1/pdftotext"
-R_H="$WORK/hang1"; build_cell "$R_H" clean valid 1; rm -f "$WORK/sh_hang1/count"
+R_H="$WORK/hang1"; build_cell "$R_H" clean valid 1 -; rm -f "$WORK/sh_hang1/count"
 rc="$(PATH="$WORK/sh_hang1:$PATH" timeout 40 "$GATE_SRC" --root "$R_H" --quiet >"$WORK/cell_out.txt" 2>&1; echo $?)"
 [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/cell_out.txt" && grep -q "timed out" "$WORK/cell_out.txt" \
     && ok "C6 per-file hang after a good probe => exit 1 PDF-UNREADABLE, 'timed out' stated" || bad "C6 per-file hang: exit ${rc}, expected 1 PDF-UNREADABLE timed out"
@@ -469,7 +631,7 @@ echo "  ⏱ before mutants: ${SECONDS}s"
 # if EVERY cell and the decide() check still match their rows; the first deviating cell is the kill source.
 matrix_kill() { # <id> <label> : MUTPATH already built
     local id="$1" label="$2" row cell got killer=""
-    while IFS=$'\t' read -r cell st h p n fd fu ex tok mc mn; do
+    while IFS=$'\t' read -r cell st h p n order fd fu ex tok mc mn; do
         got="$("$MUTPATH" --decide "$n" "$fd" "$fu" 2>/dev/null)"
         [ "$got" = "$ex $tok" ] || { killer="decide() on row $cell"; break; }
     done < <(matrix_rows)
@@ -482,6 +644,19 @@ matrix_kill() { # <id> <label> : MUTPATH already built
     fi
     if [ -n "$killer" ]; then ok "$id mutant killed: $label — by $killer"
     else bad "$id mutant SURVIVED: $label — every cell and decide() still matched the table"; fi
+}
+# cross-pair state-leak mutants (G6S-R1-1): per-pair state that changes how a LATER (or earlier) pair is measured. A killer
+# that is only decide() or a named case does not count: the leak must be seen by a matrix CELL (a real fixture, a real run).
+leak_mutant() { # <id> <label> <old> <new>
+    if ! mkmut "$1" "$3" "$4"; then bad "$1 mutant could not be built: the replaced text is absent or equals its replacement (broken instrument)"; return; fi
+    local row cell killer=""
+    while IFS= read -r row; do
+        cell="${row%%$'\t'*}"
+        state_available "$(cut -f2 <<<"$row")" >/dev/null || continue
+        cell_check "$MUTPATH" "$row" || { killer="cell $cell ($(cat "$WORK/cell_why"))"; break; }
+    done < <(matrix_rows)
+    if [ -n "$killer" ]; then ok "$1 leak mutant killed: $2 — by $killer"
+    else bad "$1 leak mutant SURVIVED: $2 — every matrix cell still matched its row"; fi
 }
 matrix_mutant() { # <id> <label> <old> <new>
     if mkmut "$1" "$3" "$4"; then matrix_kill "$1" "$2"; else bad "$1 mutant could not be built: the replaced text is absent or equals its replacement (broken instrument)"; fi
@@ -517,7 +692,7 @@ matrix_mutant PB7 "probe status test loosened to -le 1 (N3)" 'if [ "$probe_rc" -
 matrix_mutant PB8 "probe halves joined with OR (N4)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if [ "$probe_rc" -eq 0 ] || printf'
 matrix_mutant PB9 "no time limit on the extractor" 'if [ -n "$timeout_bin" ]; then "$timeout_bin"' 'if false; then "$timeout_bin"'
 # unmeasured-arm handling
-matrix_mutant UM1 "BLIND pre-empts FAIL when the tool is broken (N5)" 'read -r v_exit v_tok <<<' '[ "$pdf_state" = broken ] && [ "$no_extract" -eq 1 ] && blind UNVERIFIED "$pdf_state_why"
+matrix_mutant UM1 "BLIND pre-empts FAIL when the tool is broken (N5)" 'read -r _ v_tok <<<' '[ "$pdf_state" = broken ] && [ "$no_extract" -eq 1 ] && blind UNVERIFIED "$pdf_state_why"
 read -r v_exit v_tok <<<'
 matrix_mutant UM2 "BLIND at the moment the state is set to broken (N5e)" 'on the control probe PDF and did not return its known text"' 'on the control probe PDF and did not return its known text"; blind UNVERIFIED "$pdf_state_why"'
 matrix_mutant UM3 "disclosure only for an absent tool (N6)" '[ "$no_extract" -eq 1 ] && disclosure=' '[ "$no_extract" -eq 1 ] && [ "$pdf_state" = absent ] && disclosure='
@@ -525,9 +700,64 @@ matrix_mutant UM4 "disclosure dropped entirely" '[ "$no_extract" -eq 1 ] && disc
 matrix_mutant UM5 "a PDF twin never counts as unmeasured" 'no_extract=1; [ -n "$no_extract_first" ] ||' 'no_extract=0; [ -n "$no_extract_first" ] ||'
 matrix_mutant UM6 "PASS message claims a PDF check it did not make" 'PDF-CHECKED=$n_pdf_checked' 'PDF-CHECKED=$n_pairs'
 
+# ══ (5b) CROSS-PAIR STATE-LEAK MUTANTS (G6S-R1-1). One class: a per-pair outcome changes how another pair is measured. The
+# generic rows reset or poison, at the top of every pair, one variable per pair; the named rows are the reviewer's R1b, R27, R1f.
+# Each must be killed by a matrix CELL (a real fixture in a fixed walk order), in every locale. ══
+PAIRTOP='    rel="${md#$root/}"'
+for kv in 'no_extract=0' 'no_extract_first=""' 'n_pdf_checked=0' 'n_fail=0' 'fail_lines=""' 'pdf_state=ok' '[ "$n_fail" -gt 0 ] && break'; do
+    leak_mutant "LKR[${kv%%=*}]" "'$kv' at the top of every pair" "$PAIRTOP" "$PAIRTOP
+    $kv"
+done
+leak_mutant R1b "after a per-file PDF H1 miss the extractor is marked broken for every later pair (reviewer R1b)" 'n_pdf_checked=$((n_pdf_checked + 1)); [ "$pc_out" = "yes" ] ||' 'n_pdf_checked=$((n_pdf_checked + 1)); [ "$pc_out" = "yes" ] || pdf_state=broken; [ "$pc_out" = "yes" ] ||'
+leak_mutant R1c "after a per-file PDF-UNREADABLE the extractor is marked broken for every later pair (R1)" '(corrupt, truncated, or an extractor fault; the cause is not determined here) (§11.4.168)" ;;' '(corrupt, truncated, or an extractor fault; the cause is not determined here) (§11.4.168)"; pdf_state=broken ;;'
+leak_mutant R27 "a pair with no PDF twin switches the PDF arm off for every later pair (reviewer R27)" '    if [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then' '    [ -f "${md%.md}.pdf" ] || do_pdf=0
+    if [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then'
+leak_mutant R1f "a per-file failure after an earlier success counts as an unmeasured arm (reviewer R1f)" '*) record_fail "$pdf" "PDF-UNREADABLE' '*) [ "$n_pdf_checked" -gt 0 ] && { no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf"; }; record_fail "$pdf" "PDF-UNREADABLE'
+leak_mutant LK5 "a proven defect switches the PDF arm off for later pairs" '    if [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then' '    if [ "$do_pdf" -eq 1 ] && [ "$n_fail" -eq 0 ] && [ -f "${md%.md}.pdf" ]; then'
+leak_mutant LK6 "the first unmeasured PDF is overwritten by each later one" 'no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf"' 'no_extract=1; no_extract_first="$pdf"'
+leak_mutant LK7 "the first pair's H1 is reused for every later pair" '    h1="$(h1_of "$md")"' '    [ -n "${h1:-}" ] || h1="$(h1_of "$md")"'
+leak_mutant LK8 "the PDF-checked count is set to 1 instead of incremented" 'n_pdf_checked=$((n_pdf_checked + 1))' 'n_pdf_checked=1'
+leak_mutant LK9 "the pair count is set to 1 instead of incremented" 'n_pairs=$((n_pairs + 1))' 'n_pairs=1'
+leak_mutant LK10 "the PDF arm is switched off after the first PDF twin was handled" 'psz="$(stat -c %s "$pdf" 2>/dev/null || echo 0)"' 'psz="$(stat -c %s "$pdf" 2>/dev/null || echo 0)"; do_pdf=2'
+leak_mutant LK11 "a proven defect makes the extractor unmeasured for later pairs" 'record_fail() { n_fail=$((n_fail + 1));' 'record_fail() { pdf_state=broken; n_fail=$((n_fail + 1));'
+leak_mutant LK12 "an unmeasured flag is only set while no defect is recorded yet" 'no_extract=1; [ -n "$no_extract_first" ] ||' '[ "$n_fail" -eq 0 ] && no_extract=1; [ -n "$no_extract_first" ] ||'
+
+# (5c) mutants of the named cases added for G6S-R1-2/-3/-5/-6
+if mkmut R3 "case \"\$pdf_timeout\" in ''|*[!0-9]*|0*) blind" "case \"\$pdf_timeout\" in ''|*[!0-9]*) blind"; then
+    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=0 timeout 40 "$MUTPATH" --root "$WORK/g1" --quiet >"$WORK/out_t1.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R3 mutant SURVIVED: a time limit of 0 is still refused" || ok "R3 mutant killed: without the value check a limit of 0 is accepted (exit $rc, the intact gate says 2)"
+else bad "R3 mutant could not be built"; fi
+if mkmut R3b "''|*[!0-9]*|0*) blind USAGE \"CMXDVV" "''|*[!0-9]*|00*) blind USAGE \"CMXDVV"; then
+    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=0 timeout 40 "$MUTPATH" --root "$WORK/g1" --quiet >"$WORK/out_t1.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R3b mutant SURVIVED: a limit of 0 is still refused" || ok "R3b mutant killed: with a weakened leading-zero rule a limit of 0 is accepted (exit $rc)"
+else bad "R3b mutant could not be built"; fi
+if mkmut R20 "case \"\${2:-}\${3:-}\${4:-}\" in ''|*[!0-9]*) blind USAGE" "case \"\${2:-}\${3:-}\${4:-}\" in '') blind USAGE"; then
+    rc=0; "$MUTPATH" --decide 1 x 0 >"$WORK/out_dv.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R20 mutant SURVIVED: --decide still refuses a non-integer" || ok "R20 mutant killed: without the digit check '--decide 1 x 0' no longer gives BLIND USAGE (exit $rc)"
+else bad "R20 mutant could not be built"; fi
+mutant_case R5b "the HTML twin discovery requires non-empty instead of existing (Z)" '[ -f "$html" ] || continue' '[ -s "$html" ] || continue' "$R_Z" plain 3
+if mkmut R9 'if [ "$needle_h1" != "needle document title" ] || [ "$needle_seen" != "no" ]; then' 'if false; then'; then
+    rc="$(nd_run "$MUTPATH")"; [ "$rc" = 0 ] && ok "R9 mutant killed on ND: with the needle off a blind extractor PASSes (exit 0), the intact gate says exit 2" || bad "R9 mutant SURVIVED on ND (exit $rc)"
+else bad "R9 mutant could not be built"; fi
+np_run() { local gate="$1" rc=0; timeout 40 "$gate" --root "$R_NP" --quiet --no-pdf >"$WORK/out_np.txt" 2>&1 || rc=$?; echo "$rc"; }
+if mkmut R19 '--no-pdf)    do_pdf=0; shift ;;' '--no-pdf)    shift ;;'; then
+    rc="$(np_run "$MUTPATH")"; [ "$rc" = 0 ] && bad "R19 mutant SURVIVED: --no-pdf still passes a defective-PDF tree" || ok "R19 mutant killed: with --no-pdf ignored the defective PDF twin is judged (exit $rc, the intact gate says 0)"
+else bad "R19 mutant could not be built"; fi
+if mkmut R19b 'PDF-CHECKED=0 (PDF arm out of scope by --no-pdf)' 'PDF-CHECKED=1 (PDF arm out of scope by --no-pdf)'; then
+    np_run "$MUTPATH" >/dev/null; grep -q "PDF-CHECKED=0 (PDF arm out of scope by --no-pdf)" "$WORK/out_np.txt" && bad "R19b mutant SURVIVED" || ok "R19b mutant killed: the changed --no-pdf PASS note is seen by case NP"
+else bad "R19b mutant could not be built"; fi
+if mkmut R10 'else echo "0 PASS"; fi' 'else echo "9 WAT"; fi'; then
+    rc="$(run_on "$WORK/g1" "$MUTPATH")"; [ "$rc" = 2 ] && grep -q "unknown token" "$WORK/out_run.txt" && ok "R10 the gate refuses an unknown decide() token as BLIND instead of reading it as a pass (exit 2)" || bad "R10 an unknown decide() token exited ${rc}, expected 2 BLIND"
+else bad "R10 mutant could not be built"; fi
+for f in .git/ docs/qa/ submodules/ node_modules/ third_party/ .codegraph/ .fc_worktrees/; do
+    mutant_case "FNm[$f]" "the fence for */$f* dropped (FN)" "-not -path '*/${f}*'" "-true" "$R_FN" plain 1
+done
+if [ -n "$LO_LOCALE" ]; then
+    if mkmut LOm '| LC_ALL=C sort >"$pairs_file"' '| sort >"$pairs_file"'; then
+        lo_order "$MUTPATH" && bad "LOm mutant SURVIVED: the file order follows the locale and the test did not see it" || ok "LOm mutant killed: without the LC_ALL=C pin docs2/ is reported before docs/ under $LO_LOCALE"
+    else bad "LOm mutant could not be built"; fi
+fi
+
 echo
 if [ "$FAILN" -eq 0 ]; then
-    echo "  $PASSN/$PASSN cases GREEN — the gate is pair-mutation-proven (§1.1)"
+    echo "  $PASSN/$PASSN cases GREEN ($SKIPN skipped-with-reason, never counted as passes) — the gate is pair-mutation-proven (§1.1)"
     exit 0
 fi
 echo "  $PASSN passed, $FAILN FAILED — the gate is NOT pair-mutation-proven"
