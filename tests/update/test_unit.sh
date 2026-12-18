@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # tests/update/test_unit.sh — unit tests of the pure functions of scripts/update.sh (sourced, no repositories).
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; T_NAME=update-unit
 . "$HERE/common.inc"
 # shellcheck source=../../scripts/update.sh
@@ -45,7 +46,7 @@ OWN_ORGS="vasic-digital"; EXTRA_OWN=()
 check "relative own url classified own" is_own_url "$(resolve_url 'git@github.com:vasic-digital/main.git' '../own.git')"
 check "relative third url classified third" bash -c '! { OWN_ORGS="vasic-digital"; EXTRA_OWN=(); . "$0" 2>/dev/null; is_own_url "$(resolve_url "git@github.com:vasic-digital/main.git" "../../acme/x.git")"; }' "$UPDATE_SH"
 # review round 2: a printed repository path never carries control characters
-o=$( USE_ICONS=0; QUIET=0; rec $'evil[31mpath' UPDATED "d" ; printf '%s\n' "${R_PATH[0]}" )
+o=$( USE_ICONS=0; QUIET=0; rec $'evil\e[31mpath\a' UPDATED "d" ; printf '%s\n' "${R_PATH[0]}" )
 hasnt "rec: no ESC in printed path" $'\033' "$o"; hasnt "rec: no BEL in printed path" $'\x07' "$o"; has "rec: path text kept" "evil[31mpath" "$o"
 # F5: manifest flags read from helix-deps.yaml
 md=$(mktemp -d "${TMPDIR:-/tmp}/updunit.XXXXXX"); SANDBOXES+=("$md")
