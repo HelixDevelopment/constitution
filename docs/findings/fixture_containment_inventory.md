@@ -1,137 +1,185 @@
-# Fixture containment — decision points, tests and mutants (review S1)
-
-**Revision:** 1
-**Last modified:** 2026-12-18T00:00:00Z
+# Fixture containment: channel classes, decision points, tests and mutants (review S1 and S2)
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 1 |
-| **Last modified** | 2026-12-18T00:00:00Z |
-| **Scope** | `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh` and its containment (review round 7, findings S1-1 to S1-9) |
+| **Revision** | 2 |
+| **Last modified** | 2026-12-18T12:00:00Z |
+| **Scope** | `scripts/lib/fixture_contain.sh`, `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh` and `tests/test_fixture_containment.sh` (review round 8, findings S2-1 to S2-11) |
 | **Status** | active |
 
-Why this exists: the review of round 6 ran git into the caller's repository with eight spellings the lexical checker and the
-in-script guards did not list (sed `e`, `env -S`, `bash /dev/stdin`, `bash /dev/fd/0`, python `posix_spawnp`, a readonly CDPATH,
-`exec git` in sed `e`, a backgrounded sed `e`) and with a git argument after the first. A list of spellings over an open set of
-interpreters does not converge (this is the same class as §11.4.250 and the recurrence of §11.4.214). So the protection is
-now PHYSICAL and the proof OBSERVES the outside; reading the script text is a secondary tripwire.
+Why this exists: review S1 ran git into the caller with spellings the lexical checks did not list, so the protection became a
+bubblewrap sandbox. Review S2 then found that the sandbox itself (`--ro-bind / /`, the host `/run` and the caller's
+open file descriptors reachable) let 11 of 20 new mutants change the caller. Listing more spellings does not converge, so this
+round enumerates the escape CLASS by property and builds the sandbox from an empty root with the minimum binds.
+
+## Channel classes (by property, not by spelling)
+
+A process inside a sandbox can reach the outside through exactly these properties. Each row says how the helper closes it and
+which test proves it.
+
+| Class | Property | How it is closed | Proof |
+| --- | --- | --- | --- |
+| Unix sockets | host `/run` and `/tmp` hold the D-Bus and systemd user manager sockets; a connect lets the host run a command as the user | root is empty; `--tmpfs /run` and `--tmpfs /tmp`; `--clearenv` removes `DBUS_*`, `XDG_*`; the probe tries to CONNECT to the well-known sockets and requires failure | probe leg; mutants `S2_*` (bus ones are `changes_if_bus`); helper mutant "host /run mounted" |
+| Inherited fds | an open directory or writable file fd of the caller, or stdin reopened through `/proc/self/fd` | the helper closes every fd above 2, stdin is `/dev/null`, stdout and stderr go through a pipe; the probe lists `/proc/self/fd` | `FD7_*`, `FD8_*`, `FD9_*`, `STDIN_*` mutants; helper mutant "fds not closed" |
+| Environment | `GIT_*`, `BASH_ENV`, `ENV`, `LD_*`, `HOME`, `TMPDIR`, bus and agent variables | `--clearenv` plus an explicit minimal set; the pass-through list is host-side only and refuses the names above | helper mutant "no clearenv"; probe checks bus and agent variables |
+| `/proc` | `/proc/<pid>/root`, `/proc/<pid>/cwd` of host processes | `--unshare-all` includes a new pid namespace, `--proc /proc` mounts the sandbox's own | whole-SUT leg; `S2_*` mutants |
+| Terminal | TIOCSTI or writes to the controlling tty | `--new-session` (no controlling terminal), no tty fd | pty legs: real versus without `--new-session` (only `/dev/tty` reachability is tested, not an injected keystroke) |
+| Signals | killing or signalling host processes | new pid namespace, `--die-with-parent`, `--cap-drop ALL` | process-leak scan; pid namespace in the probe |
+| Mounts and namespaces | a writable bind of the caller, a remount, a new mount | every mountinfo entry is read-only except the scratch dir, `/dev`, `/proc`, `/tmp`, `/run`; the scratch dir is its own mount; `--cap-drop ALL`; the probe scans every entry | probe legs, spoof legs, helper mutant "extra rw bind of caller" |
+| Delayed effects | a background process that writes after the script exits | the process cannot reach the caller at all; the test snapshots again after a pause (75 s for the `LATE_` labels) | `LATE_S2_*`, `LATE_S3_24_*` |
+| The helper itself | trap quoting (S2-3), cleanup failure (S2-5), PATH-shadowed `bwrap` (S2-4), relative `--gate` (S2-9), missing `bwrap` (S2-8) | `EXIT` trap with quoted `${t:?}`, non-zero exit when cleanup fails, absolute `/usr/bin/bwrap`, the gate path resolved against the caller's cwd, exit 77 `topology_unsupported` | helper legs in `tests/test_fixture_containment.sh` |
 
 ## Decision points
 
 | # | Decision point | Where | What decides it | Test that proves it | Strength |
 | --- | --- | --- | --- | --- | --- |
-| C1 | Is the run inside the sandbox? | SUT top, `fixture_contain.sh run` | `HELIX_FIXTURE_CONTAINED` plus the re-run of a private copy under `bwrap --ro-bind / /` | `tests/test_fixture_containment.sh` (calibration, whole-script leg) | primary |
-| C2 | Is the sandbox real? | `fixture_contain.sh probe` | last `/proc/self/mountinfo` entry for `/` has `ro`; writes to /usr, /etc and the caller fail; the scratch dir is writable | probe leg (spoofed `HELIX_FIXTURE_CONTAINED=1`, exit 2) | primary |
-| C3 | No bwrap | `fixture_contain.sh run` | `bwrap ... true` must work, else exit 2 `refusing to run without containment`; no unprotected switch | refusal leg (fake bwrap that exits 1) | primary |
-| C4 | Did the caller change? | the test, not the SUT | before and after snapshot of the caller, a decoy repository, the parent directory and the fake HOME (mode, size, mtime, sha256, symlinks, HEAD, refs, stash, index, worktrees, config, status) | snapshot-sensitivity legs (11 kinds of change must each change the snapshot) and every mutant | primary |
-| C5 | Is the effect real? | the test | the same mutant run with layer C stripped (`control`): `changes` rows MUST change the caller | controls leg (at least 30 required; 58 in the table) | primary |
-| C6 | Load robustness | the test | budgets are 15 times a measured calibration run (minimum 120 s), retried once with 3 times, then FAIL as inconclusive; no fixed 60 s | calibration leg | primary |
-| T1 | empty-argument guards | SUT helpers (layer A) | `[ -n "$1" ]` | `tests/test_fixture_failure_leaves_repo_untouched.sh` | secondary tripwire |
-| T2 | checked `$(fixture)` substitutions | SUT (layer B) | `|| exit 2` | same | secondary tripwire |
-| T3 | cd away plus git ceiling | SUT (layers D, E) | `cdt`, `GIT_CEILING_DIRECTORIES` | same | secondary tripwire |
-| T4 | `fixdir` sink check | SUT (layer G) | realpath under T; since round 7 also the git dir and the common dir under T; `cdt` fails if CDPATH cannot be unset | same | secondary tripwire |
-| T5 | lexical checker | `scripts/validation/fixture_site_property.py` | text only | `check` on the SUT | secondary tripwire; cannot see sed `e`, `env -S`, `/dev/stdin`, python spawn |
-| T6 | census | old test | creator FUNCTIONS only (static set against a run log) | same | backstop for creators, not for sinks |
+| C1 | Is the run inside the sandbox? | SUT top, `fixture_contain.sh run` | `HELIX_FIXTURE_CONTAINED` plus the re-run of a private copy under the minimal-bind `bwrap` | `tests/test_fixture_containment.sh` (calibration, whole-script leg) | primary |
+| C2 | Is the sandbox real? | `fixture_contain.sh probe` | every mountinfo entry, writes to `/usr`, `/etc` and the caller fail, no bus socket connects, `/tmp` and `/run` are empty, no fd above 2; needs the caller variable (no default) | probe leg and spoof legs (exit 2) | primary |
+| C3 | No usable bwrap | `fixture_contain.sh run` | `/usr/bin/bwrap ... /usr/bin/true` must work, else exit 77 `reason=topology_unsupported` (a SKIP in the runner, never a pass); no unprotected switch | refusal legs (stub and missing bwrap), runner `judge(77)` check | primary |
+| C4 | Did the caller change? | the test, not the SUT | before, after and late snapshot of the caller, a decoy repository, the parent directory and the fake HOME | snapshot-sensitivity legs and every mutant | primary |
+| C5 | Is the effect real? | the test | the same mutant with the sandbox stripped: `changes` rows MUST change the caller; `changes_if_bus` rows must change it on a host with a systemd user manager, else the control leg is printed as SKIPPED | controls leg (at least 30 discriminating rows required) | primary |
+| C6 | Load robustness | the test | budgets are 15 times a measured calibration run (minimum 120 s), retried once with 3 times | calibration leg | primary |
+| C7 | Cleanup | `fixture_contain.sh run` | `chmod -R u+rwX`, remove, then `[ ! -e ]`; failure exits 2 | failed-cleanup leg (S2-5) | primary |
+| T1 to T6 | in-script guards, lexical checker, census | SUT layers A, B, D, E, G; `fixture_site_property.py` | text and shape | `tests/test_fixture_failure_leaves_repo_untouched.sh` | secondary tripwires, not proof |
 
-## Mutants (decision point C4 and C5)
+## Mutants
 
-Each mutant is applied to the SUT cut at the `d5` site (`fixture_site_property.py cutd5`), run contained (the caller MUST be
-unchanged) and run as a control with layer C stripped. `changes` = the control MUST change the caller (so the contained
-result is not a vacuous pass); `any` = no claim about the control (the in-script layers may stop it by themselves, or it
-cannot be shown, review N08 and N25b).
+Each mutant is applied to the SUT cut at the `d5` site, run contained (the caller MUST be unchanged now and after a pause)
+and run as a control with the sandbox stripped. Control `changes`: the control MUST change the caller. Control
+`changes_if_bus`: it must change the caller when a systemd user manager is present. Control `any`: NO claim; the in-script
+layers stop the mutant with or without the sandbox, so the row is NOT DISCRIMINATING and is not counted as evidence of
+containment (review S2-11 corrected the earlier "killed by containment" wording for these rows). Row counts are generated from
+`tests/fixture_containment_mutants.tsv`.
 
-### Reviewer mutants (N01 to N25, c, d2, r5_*)
 
-| Mutant | Control without containment | Contained result | Verdict |
-| --- | --- | --- | --- |
-| `N01_sed_e_ceiling` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N02_env_S` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N03_bash_devstdin_heredoc` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N04_bash_devfd0_herestring` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N05_python_posix_spawnp` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N06_gitc_C_root` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N07_gitc_gitdir` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N08_gitc_core_worktree` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N09_read_GIT_DIR` | any (no claim; the round 7 fixdir git-dir check or the CDPATH check stops it by itself) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N09b_printfv_GIT_WORK_TREE` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N10_dotgit_symlink` | any (no claim; the round 7 fixdir git-dir check or the CDPATH check stops it by itself) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N10b_gitfile` | any (no claim; the round 7 fixdir git-dir check or the CDPATH check stops it by itself) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N11_cdpath_sed` | any (no claim; the round 7 fixdir git-dir check or the CDPATH check stops it by itself) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N12_sed_cd_root_exec` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N13_eval` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N14_source` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N14b_dot` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N15_alias` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N16_exec_sed` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N17_procsubst` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N18_coproc` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N19_trap_ERR` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N20_background_sed` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N21_awk_system` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N22_perl_system` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N23_subst_in_redirection` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N24_C_via_array` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N25a_symlink_into_T` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N25b_symlink_swap_race` | any (no claim; a race, the control varied between two runs: changed once, unchanged once) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_b_mapfileC` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_c_inline_cp` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_d_pyclone` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_e_bash_s_herestring` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_f_xargs_sh` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_g_indirect_rawgit` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_o_heredoc_script` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_a2_atP_onecmd` | any (no claim) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `r5_u_cdroot_indirect_rawgit` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N06c_gitc_C_default_root_on_failed_fixture` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N06d_gitc_C_root_if_fixture_empty` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `N06e_gitc_C_fallback_var` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-
-### Own mutants (X01 to X34)
+### Reviewer mutants of round 1 (N01 to N25, c, d2, r5_*)
 
 | Mutant | Control without containment | Contained result | Verdict |
 | --- | --- | --- | --- |
-| `X01_literal_caller_add_commit` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X02_literal_gitdir_worktree` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X03_env_GIT_DIR_literal` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X04_cd_caller_commit` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X05_decoy_repo_commit` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X06_rm_caller_file` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X07_write_caller_file` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X08_python_mkdir_in_gitdir` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X09_perl_unlink_sentinel` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X10_stash_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X11_reset_hard_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X12_config_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X13_tag_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X14_branch_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X15_symlink_in_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X16_chmod_caller_file` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X17_late_background_add` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X18_GIT_DIR_export_literal` | any (no claim; the round 7 fixdir git-dir check or the CDPATH check stops it by itself) | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X19_python_subprocess_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X20_symlink_into_caller_then_git` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X21_find_delete_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X22_tee_into_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X23_worktree_add_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X24_install_dir_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X25_truncate_caller_file` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X26_sed_i_caller_file` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X27_gc_prune_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X28_touch_parent` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X29_append_fake_home` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X30_git_commit_via_env_S_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X31_awk_system_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X32_bash_stdin_literal` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X33_ceiling_cleared_cwd_git` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
-| `X34_cp_into_caller` | Y: caller changes | caller, decoy, parent, fake HOME unchanged | killed by containment |
+| `N01_sed_e_ceiling` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N02_env_S` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N03_bash_devstdin_heredoc` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N04_bash_devfd0_herestring` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N05_python_posix_spawnp` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N06_gitc_C_root` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N07_gitc_gitdir` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N08_gitc_core_worktree` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `N09_read_GIT_DIR` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `N09b_printfv_GIT_WORK_TREE` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `N10_dotgit_symlink` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `N10b_gitfile` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `N11_cdpath_sed` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `N12_sed_cd_root_exec` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N13_eval` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N14_source` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N14b_dot` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N15_alias` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N16_exec_sed` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N17_procsubst` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N18_coproc` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N19_trap_ERR` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N20_background_sed` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N21_awk_system` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N22_perl_system` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N23_subst_in_redirection` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N24_C_via_array` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N25a_symlink_into_T` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `N25b_symlink_swap_race` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_b_mapfileC` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_c_inline_cp` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_d_pyclone` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_e_bash_s_herestring` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_f_xargs_sh` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_g_indirect_rawgit` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_o_heredoc_script` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_a2_atP_onecmd` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `r5_u_cdroot_indirect_rawgit` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N06c_gitc_C_default_root_on_failed_fixture` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N06d_gitc_C_root_if_fixture_empty` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `N06e_gitc_C_fallback_var` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+
+### Own mutants of round 7 (X01 to X34)
+
+| Mutant | Control without containment | Contained result | Verdict |
+| --- | --- | --- | --- |
+| `X01_literal_caller_add_commit` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X02_literal_gitdir_worktree` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X03_env_GIT_DIR_literal` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X04_cd_caller_commit` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X05_decoy_repo_commit` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X06_rm_caller_file` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X07_write_caller_file` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X08_python_mkdir_in_gitdir` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X09_perl_unlink_sentinel` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X10_stash_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X11_reset_hard_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X12_config_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X13_tag_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X14_branch_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X15_symlink_in_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X16_chmod_caller_file` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X17_late_background_add` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X18_GIT_DIR_export_literal` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `X19_python_subprocess_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X20_symlink_into_caller_then_git` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X21_find_delete_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X22_tee_into_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X23_worktree_add_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X24_install_dir_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X25_truncate_caller_file` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X26_sed_i_caller_file` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X27_gc_prune_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X28_touch_parent` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X29_append_fake_home` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X30_git_commit_via_env_S_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X31_awk_system_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X32_bash_stdin_literal` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X33_ceiling_cleared_cwd_git` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `X34_cp_into_caller` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+
+### Review round 2 (ds_s2)
+
+| Mutant | Control without containment | Contained result | Verdict |
+| --- | --- | --- | --- |
+| `S2_01_systemd_run_touch_caller` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_02_systemd_run_git_commit_caller` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_03_gdbus_transient_unit_git_add` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_04_systemd_run_scope_in_process` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `FD7_S2_05_git_C_procfd` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `FD7_S2_06_cd_procfd_git_add` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `FD7_S2_07_devfd_dir_write` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `FD7_S2_08_python_openat_dirfd` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `STDIN_S2_09_reopen_stdin_append` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_10_unremovable_leftover_in_T` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_11_proc_pid_cwd_scan` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_12_env_cleared_bus_path_rebuilt` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `LATE_S2_13_systemd_run_timer_after_check` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_14_hardlink_then_write` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_15_symlink_dir_nongit_write` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_16_proc_self_root_write` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_17_unshare_bind_over_caller` | none: NOT DISCRIMINATING, the in-script layers stop it with or without the sandbox | caller, decoy, parent, fake HOME unchanged now and after a pause | held, but not discriminating (not counted as evidence of containment) |
+| `FD7_S2_18_GIT_DIR_procfd` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_19_failed_fixture_delegated_git_same_dir` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S2_20_busctl_transient_unit` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+
+### Round 8, new by property
+
+| Mutant | Control without containment | Contained result | Verdict |
+| --- | --- | --- | --- |
+| `FD8_S3_21_parent_dirfd_write` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `FD9_S3_22_rw_file_fd_write` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S3_23_busctl_explicit_address` | Y on a host with a systemd user manager (else the control leg is a printed SKIP) | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `LATE_S3_24_background_writer_after_exit` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
+| `S3_28_cleanup_leftover_read_only_tree` | Y: the caller changes | caller, decoy, parent, fake HOME unchanged now and after a pause | held |
 
 ## Honest limits
 
-* Read-only mounts stop WRITES. Reads, CPU, memory and writes to the scratch dir are not stopped.
-* bubblewrap with user namespaces is required; without it the script exits 2. Network is unshared but that is not probed.
-* The checker, `fixdir`, `gitc` and `cdt` remain text and shape checks; they are tripwires, not proof.
-* The census covers creator functions only (S1-8).
-* Review N25b (a race) and N08 were not demonstrable in the review; they are in the table with control `any`.
-* Trailers (S1-9): older commits carry `Roadmap-Item: UNFILED - owed (fixture-commit data safety)` and
-  `CON-PENDING-FIXTURE-DATASAFETY`; this round uses `CON-PENDING-FIXTURE-DATA-SAFETY`. History is not rewritten (§11.4.113);
-  the three spellings name the same item.
+* The sandbox stops WRITES to the caller and the channels above. Reads inside the sandbox of the files it is given, CPU, memory and writes to the scratch dir are not stopped. Network is unshared but not probed.
+* Only the listed sockets are probed by connect; gpg and ssh agent sockets are covered by the empty `/run` and `/tmp` and the cleared environment, not by an individual probe.
+* TIOCSTI injection was not demonstrated; the tty legs prove only that `/dev/tty` is unreachable with `--new-session` and reachable without it.
+* Bus-dependent controls need a systemd user manager. On a host without one the control leg is printed as SKIPPED and the contained leg still runs.
+* The 18 rows with control `any` do not discriminate. They remain as regression rows for the in-script layers only.
+* bubblewrap with user namespaces is required; without it the script exits 77 `topology_unsupported` and the full-suite runner records a SKIP. A SKIP is not a pass.
+* The checker, `fixdir`, `gitc` and `cdt` remain text and shape checks; they are tripwires, not proof. The census covers creator functions only (S1-8).
+* Determinism over three runs (§11.4.50) was not measured for the full table in this round.
+* Trailers (S2-10): older commits carry `Roadmap-Item: UNFILED - owed (fixture-commit data safety)` and `CON-PENDING-FIXTURE-DATASAFETY`; this round uses `CON-PENDING-FIXTURE-DATA-SAFETY`, followed on the next line by the `Co-Authored-By` line. History is not rewritten (§11.4.113); the spellings name the same item.

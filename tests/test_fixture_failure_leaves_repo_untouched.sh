@@ -42,7 +42,7 @@
 #     * It proves NOTHING about "any spelling". The checker reads text; review S1 ran git with sed `e`, env -S, bash
 #       /dev/stdin, bash /dev/fd/0, python posix_spawnp, a readonly CDPATH and a git argument after the first, and the checker
 #       and fixdir passed all of them. A list of spellings never converges; do not read this file as a safety proof.
-#     * The PRIMARY proof is tests/test_fixture_containment.sh: the script runs in a read-only file system view, and every
+#     * The PRIMARY proof is tests/test_fixture_containment.sh: the script runs in a minimal-bind bubblewrap sandbox (empty root, read-only /usr and /etc), and every
 #       mutant (reviewer's and ours, whatever its spelling) is judged by observing the caller from outside before and after.
 #     * The census (static set of creator calls against a run log) covers the creator FUNCTIONS only, not sinks, not interpreters.
 #     * The git, cd and pushd of THIS test file and of the checker are not covered: they take `${1:?}` arguments inside a

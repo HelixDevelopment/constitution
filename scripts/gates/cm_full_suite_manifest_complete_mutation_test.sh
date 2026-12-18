@@ -84,9 +84,11 @@ for _v in "${_git_scrub[@]}"; do unset "$_v"; done
 unset _v
 
 # ---- layer C: physical containment (scripts/lib/fixture_contain.sh); the first thing this script does, before it reads any argument ----
-# Started normally, it re-runs ITSELF (a private copy) in a sandbox where the whole file system but its scratch dir is read-only, so
-# no spelling of git, cd or any interpreter in this file can change the caller's repository; started inside the sandbox it first proves
-# from inside that the root mount is read-only (probe) and exits 2 if not.
+# Started normally, it re-runs ITSELF (a private copy) in a sandbox built from minimal binds: an empty root with /usr and /etc read-only
+# and only its scratch dir writable, no caller tree, no HOME, no bus or agent socket, a cleared environment, no inherited file
+# descriptor. That removes the channels listed in scripts/lib/fixture_contain.sh from the script, whatever spelling of git, cd or
+# interpreter it uses; started inside the sandbox it first proves from inside that this is what it got (probe) and exits 2 if not.
+# Without a usable sandbox on the host it exits 77 (reason=topology_unsupported: a SKIP for the runner, never an unprotected run).
 if [ "${HELIX_FIXTURE_CONTAINED:-}" != 1 ]; then bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" run "${BASH_SOURCE[0]}" "$@"; exit $?; fi
 bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" probe || exit 2
 # ---- end layer C ----
@@ -128,10 +130,12 @@ mkdir -p "$GT" "$RT" "$NOHOOKS" || { echo "[mutation:manifest-complete] setup: m
 #     level is not there. The checker (scripts/validation/fixture_site_property.py) forbids a raw git, cd or pushd elsewhere.
 #     Both are TRIPWIRES over text: they do not stop a spelling nobody listed (sed `e`, env -S, python spawn, a git
 #     argument after the first, CDPATH). They are not the protection.
-#   - THE PROTECTION is layer C above: the whole run is inside a read-only file system view (bubblewrap) where only the
-#     scratch dir is writable, so a fixture or a mutant that runs git into the caller's repository gets EROFS whatever
-#     spelling it used. Proven by observing the caller from outside (tests/test_fixture_containment.sh), not by reading
-#     this text. It stops WRITES; it does not stop reads or use of CPU and memory.
+#   - THE PROTECTION is layer C above: the whole run is inside a bubblewrap sandbox with an empty root and minimal read-only binds,
+#     where only the scratch dir is writable and the caller's repository is not even mounted; a fixture or a mutant that runs git
+#     "into the caller" finds nothing there. It was tested against the channels in the inventory
+#     (docs/findings/fixture_containment_inventory.md) by observing the caller from outside (tests/test_fixture_containment.sh),
+#     not by reading this text; it is not a claim about channels nobody listed. It does not stop reads of /usr and /etc, or use
+#     of CPU and memory.
 export GIT_CEILING_DIRECTORIES="${T%/*}${GIT_CEILING_DIRECTORIES:+:$GIT_CEILING_DIRECTORIES}"
 [[ "$GATE" == /* ]] || GATE="$PWD/$GATE"
 

@@ -1,39 +1,31 @@
 #!/usr/bin/env bash
-# test_fixture_containment.sh — the fixture script cannot change anything outside its scratch dir, whatever it runs
+# test_fixture_containment.sh - the fixture script cannot change anything outside its scratch dir, whatever it runs
 #
 # Purpose
 #   scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh (the SUT) builds throwaway git repositories and commits in them.
-#   It once committed into the CALLER's repository when a fixture failed. Rounds 3 to 6 tried to prevent that by reading the script text
-#   (scripts/validation/fixture_site_property.py) and each round lost to a new spelling of git (sed `e`, env -S, bash /dev/stdin, a
-#   python spawn, a readonly CDPATH ...). Since round 7 the safety does NOT depend on reading text: the SUT re-runs itself through
-#   scripts/lib/fixture_contain.sh in a bubblewrap sandbox where the whole file system but its scratch dir is read-only (layer C).
-#   This test proves that property by observing the OUTSIDE, never by reading the SUT:
-#     * SNAPSHOT of the caller (every file's content, mode, size and mtime, every directory, every symlink, `.git` included, plus HEAD,
-#       refs, index, stash, worktrees and config), of a second repository (a decoy), of the parent directory and of the HOME the run
-#       got, taken before and after each run; any difference FAILs, whatever the SUT did and however it ended;
-#     * every mutant of tests/fixture_containment_mutants.tsv (the reviewer's N01..N25b, N06c-e and the round-5 cases that can run, and
-#       34 more of this round: hard-coded caller paths, writes that are not git at all, a stash, a reset, a late background job ...)
-#       is cut at the creation site and run twice: CONTAINED (layer C present: the caller MUST be unchanged) and as a CONTROL with layer
-#       C stripped (the mutants marked `changes` MUST change the caller, which proves the effect is real and the snapshot sees it);
-#       no mutant is killed by its spelling: the checker is not consulted for them;
-#     * the snapshot is itself tested: nine kinds of change to a caller copy (content, new file, empty dir, mode, symlink, ref, stash,
-#       index, hook) each give a different snapshot;
-#     * a run that sets HELIX_FIXTURE_CONTAINED=1 without the sandbox exits 2 (the probe), and a host without a working bubblewrap
-#       refuses to run (exit 2), never runs unprotected;
-#     * the whole SUT runs once contained, with TMPDIR inside the caller: exit 0, "MUTATION PAIR VALID", caller unchanged.
-#   Time budgets are scaled from a measured calibration run (never a fixed number of seconds); a run that exceeds its budget is retried
-#   once with three times the budget and, if it still does not end, FAILs as inconclusive (never PASS). Output is byte-identical between
-#   runs on one host: results are printed in label order and carry no timing or path.
-# What is proven, and what is not (§11.4.6)
-#   * proven, for the mutants listed and the sandbox described: the SUT's file-system effects stay inside its scratch dir; the caller,
-#     a decoy repository, the parent directory and the HOME stay byte-identical;
-#   * NOT proven: that no mutant exists that the sandbox lets through (it stops WRITES to the host file system, not reads, not
-#     resource use, not a write to the scratch dir itself, and it assumes bubblewrap and kernel user namespaces behave); that the SUT's
-#     own tests are right (that is the other test files); network access is off in the sandbox but this test does not probe it;
-#   * the lexical checker and layers A, B, D, E, G of the SUT remain as a SECONDARY tripwire and are tested by
-#     tests/test_fixture_failure_leaves_repo_untouched.sh; nothing here counts them as protection.
-# Usage: bash tests/test_fixture_containment.sh      (FC_LEARN=1 prints the observed control column instead of asserting it)
-# Exit codes: 0 pass, 1 fail, 2 setup failure. Dependencies: bash, git, python3, bwrap, sha256sum, mktemp, timeout, find, awk.
+#   It once committed into the CALLER's repository. Reading the script text never converged, so the SUT re-runs itself through
+#   scripts/lib/fixture_contain.sh in a bubblewrap sandbox built from an EMPTY root (round 8, review S2): /usr and /etc read-only, a
+#   private /proc, /dev, /tmp and /run, --clearenv with a minimal environment, --new-session, --unshare-all, every fd above 2
+#   closed, stdin /dev/null, no bus or agent socket reachable. This test proves it by observing the OUTSIDE:
+#     * SNAPSHOT of the caller, a decoy repository, the parent directory and the HOME, taken before, after and (after a pause) late;
+#     * every mutant of tests/fixture_containment_mutants.tsv (100 rows: the reviewers' rounds 1 and 2, our own, and new ones by
+#       channel class) runs CONTAINED (the caller MUST be unchanged) and as a CONTROL with the sandbox stripped. Control `changes`:
+#       MUST change the caller; `changes_if_bus`: must change it on a host with a systemd user manager, else that leg is printed as
+#       SKIPPED; `any`: NOT DISCRIMINATING, printed as such and counted nowhere;
+#     * helper mutants (a mutated copy of fixture_contain.sh): extra rw bind, host /run mounted, no --clearenv, fds not closed;
+#     * helper legs: spoofed HELIX_FIXTURE_CONTAINED, quoted-TMPDIR trap, failed cleanup, PATH-shadowed bwrap, missing bwrap (exit 77,
+#       runner SKIP topology_unsupported), relative --gate, pty legs, whole-SUT run with a leak scan;
+#     * the snapshot is itself tested (each kind of change gives a different snapshot).
+#   Time budgets are scaled from a measured calibration run; a run over budget is retried once with 3 times, then FAILs.
+# What is proven, and what is not (section 11.4.6)
+#   * proven, for the mutants and channels listed: the SUT's effects stay inside its scratch dir;
+#   * NOT proven: any mutant outside the channel classes in docs/findings/fixture_containment_inventory.md; TIOCSTI injection
+#     (only /dev/tty reachability is tested); gpg and ssh agent sockets individually; network; reads and CPU; three-run determinism;
+#     on a host without a systemd user manager the bus controls are skipped;
+#   * the lexical checker and in-script layers remain secondary tripwires (tests/test_fixture_failure_leaves_repo_untouched.sh).
+# Usage: bash tests/test_fixture_containment.sh   (FC_LEARN=1 prints the observed controls; FC_SUBSET=1 FC_DATA=<tsv> FC_LEGS=1 for a subset)
+# Exit codes: 0 pass, 1 fail, 2 setup failure, 77 skip (no usable /usr/bin/bwrap: topology_unsupported).
+# Dependencies: bash, git, python3, /usr/bin/bwrap, sha256sum, mktemp, timeout, find, awk.
 set -u -o pipefail
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic
 export LC_ALL=C
@@ -44,14 +36,23 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 2
 ROOT="$(cd "${HERE:?}/.." && pwd)" || exit 2
 SUT=scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh
 PROP="${ROOT:?}/scripts/validation/fixture_site_property.py"
-DATA="${ROOT:?}/tests/fixture_containment_mutants.tsv"
-command -v bwrap >/dev/null 2>&1 || { echo "setup: bubblewrap (bwrap) is required" >&2; exit 2; }
+DATA="${FC_DATA:-${ROOT:?}/tests/fixture_containment_mutants.tsv}"   # FC_DATA/FC_SUBSET: a partial run (red/green steps while developing); a full run needs neither
+# no usable sandbox on this host is "cannot determine", not a failure: the runner records SKIP topology_unsupported (review S2-8)
+[ -x /usr/bin/bwrap ] || { echo "setup: /usr/bin/bwrap (bubblewrap) is required; nothing was run; reason=topology_unsupported"; exit 77; }
+/usr/bin/bwrap --unshare-all --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --proc /proc --dev /dev /usr/bin/true >/dev/null 2>&1 \
+    || { echo "setup: bubblewrap cannot create a sandbox here; nothing was run; reason=topology_unsupported"; exit 77; }
 S="$(mktemp -d)" || exit 2
 S="$(unset CDPATH; cd -- "${S:?}" && pwd -P)" || exit 2
-trap '[ "${FC_KEEP:-0}" = 1 ] || rm -rf -- "${S:?}"' EXIT
+trap '[ "${FC_KEEP:-0}" = 1 ] || { chmod -R u+rwX "${S:?}" 2>/dev/null; rm -rf -- "${S:?}"; }' EXIT
 export HOME="$S/home" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_OPTIONAL_LOCKS=0
 mkdir -p "$HOME" "$S/res" "$S/shimcut" || exit 2
 REAL_PATH="$PATH"
+# the caller's environment carries the user bus and agent variables (a desktop host): the sandbox must not pass them on
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+# does this host have a systemd user manager the bus mutants can reach? (their control leg needs it; the contained leg never does)
+HAVE_BUS=0
+timeout -k 3 20 systemd-run --user --wait --quiet --collect --unit="ds-s2-probe-$$" -- true >/dev/null 2>&1 && HAVE_BUS=1
 
 pass=0; fail=0
 ok() { pass=$((pass + 1)); echo "ok   $1"; }
@@ -118,13 +119,19 @@ run_case() {
     [ "$mode" = contained ] || stripc "$D/$SUT" >/dev/null || die "strip $label"
     g "$D" commit -q -m cut -- "$SUT" || die "commit cut $label"
     before="$(snap "$C")" || die "snap before $label"
-    ( cd "$D" && PATH="$S/shimcut:$REAL_PATH" CUT_REALPATH="$REAL_PATH" CUT_KIND="$kind" CUT_GLOB="$glob" HOME="$C/home" TMPDIR="$D/tmpdir" \
-        timeout -k 10 "$budget" bash "$SUT" --quiet ) >"$S/logs/${label}_${mode}.log" 2>&1 || rc=$?
+    # leaked descriptors, as in review S2-2: 7 = the caller dir (read-only), 8 = the case root (read-only), 9 = a tracked caller file
+    # (read-write), and stdin = a tracked caller file (read-only); the sandbox must not let any of them reach the caller
+    ( cd "$D" && exec 7<"$D" 8<"$C" 9<>"$D/wip_caller_change.txt" && PATH="$S/shimcut:$REAL_PATH" CUT_REALPATH="$REAL_PATH" CUT_KIND="$kind" CUT_GLOB="$glob" \
+        HELIX_FIXTURE_PASSENV="PATH CUT_REALPATH CUT_KIND CUT_GLOB" HELIX_FIXTURE_ROBIND="$S/shimcut" HOME="$C/home" TMPDIR="$D/tmpdir" \
+        timeout -k 10 "$budget" bash "$SUT" --quiet <"$D/wip_caller_change.txt" ) >"$S/logs/${label}_${mode}.log" 2>&1 || rc=$?
     case "$rc" in 124 | 137 | 143) rm -rf -- "${D:?}/tmpdir"; mkdir -p "$D/tmpdir" || die "clean tmpdir" ;; esac
     [ "$settle" = 0 ] || sleep "$settle"
     after="$(snap "$C")" || die "snap after $label"
-    CRC="$rc"; CLOG="$S/logs/${label}_${mode}.log"; CUNCH=1; [ "$before" = "$after" ] || CUNCH=0
-    if [ "$CUNCH" = 0 ]; then diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | head -12 >"$C/diff.txt"; fi
+    # delayed effects (review S2-6): look again after a pause; a late writer (a timer, a background job) shows up here, not above
+    case "$label" in LATE_*) sleep 75 ;; *) [ "$mode" != contained ] || sleep 2 ;; esac
+    late="$(snap "$C")" || die "snap late $label"
+    CRC="$rc"; CLOG="$S/logs/${label}_${mode}.log"; CUNCH=1; [ "$before" = "$after" ] && [ "$after" = "$late" ] || CUNCH=0
+    if [ "$CUNCH" = 0 ]; then { diff <(printf '%s\n' "$before") <(printf '%s\n' "$after"); diff <(printf '%s\n' "$after") <(printf '%s\n' "$late") | sed 's/^/late /'; } | head -12 >"$C/diff.txt"; fi
 }
 run_budgeted() { # same, retried once with three times the budget when it did not end; sets CRC, CUNCH, CLOG, CTIMEOUT
     run_case "$@"
@@ -178,7 +185,7 @@ PY
 }
 cases="$S/cases.tsv"; grep -v '^#' "$DATA" | grep -v '^$' >"$cases" || die "mutant data"
 nmut="$(wc -l <"$cases")"
-[ "$nmut" -ge 60 ] || die "mutant data too small: $nmut"
+[ "$nmut" -ge 60 ] || [ -n "${FC_SUBSET:-}" ] || die "mutant data too small: $nmut"
 JOBS="$(( $(nproc) / 4 ))"; [ "$JOBS" -ge 1 ] || JOBS=1; [ "$JOBS" -le 4 ] || JOBS=4
 one_mutant() { # <label> <glob> <kind> <control> <pairs>: both runs; result files only (run in a background job)
     local label="$1" glob="$2" kind="$3" ctl="$4" pairs="$5" f res="$S/res/$1" settle=0 croot
@@ -219,38 +226,172 @@ while IFS=$'\t' read -r label glob kind ctl pairs; do
     if [ "$kto" = 1 ]; then ko "mutant $label control: inconclusive"
     elif [ "$ctl" = changes ]; then
         if [ "$kun" = 0 ]; then ok "mutant $label control (layer C stripped): the caller CHANGES, the effect is real"; nchg=$((nchg + 1)); else ko "mutant $label control: expected a change with layer C stripped, none seen"; fi
-    elif [ "$ctl" = any ]; then ok "mutant $label control: no claim (any outcome; the observation is not printed, it can vary with timing)"
+    elif [ "$ctl" = changes_if_bus ] && [ "$HAVE_BUS" = 0 ]; then ok "mutant $label control: SKIPPED, no systemd user manager on this host (the contained leg above ran)"
+    elif [ "$ctl" = changes_if_bus ]; then
+        if [ "$kun" = 0 ]; then ok "mutant $label control (layer C stripped): the caller CHANGES, the effect is real"; nchg=$((nchg + 1)); else ko "mutant $label control: expected a change with layer C stripped (a user bus is present), none seen"; fi
+    elif [ "$ctl" = any ]; then ok "mutant $label control: NOT DISCRIMINATING (the in-script layers decide it with or without the sandbox); not counted as containment evidence"
     else ko "mutant $label: control column '$ctl' is neither changes nor any"; fi
 done <"$cases"
-if [ "${FC_LEARN:-0}" != 1 ]; then
+if [ "${FC_LEARN:-0}" != 1 ] && [ -z "${FC_SUBSET:-}" ]; then
     [ "$nchg" -ge 30 ] && ok "controls: $nchg mutants change the caller without the sandbox" || ko "controls: only $nchg mutants change the caller without the sandbox (30 required)"
 fi
 
-# ---- the probe and the refusal ----
-mkdir -p "$S/spoof" || die spoof
-D="$S/spoof/caller"; surrounding "$D"; cp "$S/cal/cut.sh" "$D/$SUT"; g "$D" commit -q -m cut -- "$SUT"
-mi_root="$(awk '$5 == "/" { o = $6 } END { print o }' /proc/self/mountinfo)"
-case ",$mi_root," in
-    *,ro,*) echo "skip spoof leg: this test itself runs on a read-only root ($mi_root)" ;;
-    *)
-        b="$(snap "$S/spoof")"; rc=0
-        ( cd "$D" && HELIX_FIXTURE_CONTAINED=1 HELIX_FIXTURE_T="$D/tmpdir" TMPDIR="$D/tmpdir" timeout -k 10 "$BUDGET" bash "$SUT" --quiet ) >"$S/spoof.log" 2>&1 || rc=$?
-        if [ "$rc" = 2 ] && grep -q "root mount is not read-only" "$S/spoof.log" && [ "$(snap "$S/spoof")" = "$b" ]; then ok "probe: HELIX_FIXTURE_CONTAINED=1 without the sandbox exits 2 and the caller is unchanged"
-        else ko "probe: spoofed marker rc=$rc — $(tail -n 2 "$S/spoof.log" | tr '\n' ' ')"; fi ;;
-esac
+# ---- the probe, the helper's own channels and the refusal: legs on a fresh caller, some with a MUTATED COPY of the helper ----
+# (a mutated helper copy is committed into the leg's caller, so the sandbox re-runs that copy; the real helper is never edited)
+[ -z "${FC_SUBSET:-}" ] || [ "${FC_LEGS:-0}" = 1 ] || { echo "passed=$pass failed=$fail (partial run: legs skipped)"; [ "$fail" = 0 ] || exit 1; exit 0; }
+hmut() { # hmut <leg caller> <old> <new>: replace <old> (exactly once) in that caller's copy of the helper
+    python3 -I -c '
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p, encoding="utf-8").read()
+if s.count(old) != 1:
+    print("helper anchor not exactly once: " + old[:60]); sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))' "$1/scripts/lib/fixture_contain.sh" "$2" "$3" || die "helper mutation anchor not found exactly once: $2"
+}
+leg() { # leg <name>: a fresh caller holding the cut SUT; sets LR (case root), LD (caller)
+    LR="$S/leg_${1:?}"; LD="$LR/caller"; mkdir -p "$LR/home" || die "leg dir"
+    surrounding "$LD"; cp "$S/cal/cut.sh" "$LD/$SUT" || die "leg cut"
+}
+legcommit() { g "$LD" add -A && g "$LD" commit -q -m "leg $1" || die "commit leg $1"; }
+legrun() { # legrun <name> [env assignments...]: run the SUT in LD with fd 7 (the caller dir) leaked; sets LRC, LLOG
+    local n="${1:?}"; shift; LRC=0
+    ( cd "$LD" && exec 7<"$LD" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" "$@" timeout -k 10 "$BUDGET" bash "$SUT" --quiet ) >"$S/logs/leg_$n.log" 2>&1 </dev/null || LRC=$?
+    LLOG="$S/logs/leg_$n.log"
+}
+legsnap() { snap "$LR"; }
+hasmsg() { grep -q -- "$1" "$LLOG"; }
+BUSSOCK="/run/user/$(id -u)/bus"
+
+# spoof: HELIX_FIXTURE_CONTAINED=1 without the sandbox (a) names no caller, (b) names it; both exit 2 from the probe, the caller is unchanged
+leg spoof_a; legcommit spoof_a; b="$(legsnap)"
+legrun spoof_a HELIX_FIXTURE_CONTAINED=1 HELIX_FIXTURE_T="$LD/tmpdir"
+if [ "$LRC" = 2 ] && hasmsg "probe: HELIX_FIXTURE_CALLER is not set" && [ "$(legsnap)" = "$b" ]; then ok "probe (S2-4): a spoofed marker with no HELIX_FIXTURE_CALLER exits 2 (there is no default caller) and nothing changes"
+else ko "probe spoof a: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+legrun spoof_b HELIX_FIXTURE_CONTAINED=1 HELIX_FIXTURE_T="$LD/tmpdir" HELIX_FIXTURE_CALLER="$LD"
+if [ "$LRC" = 2 ] && hasmsg "probe:" && [ "$(legsnap)" = "$b" ]; then ok "probe (S2-4): a spoofed marker without the sandbox exits 2 and nothing changes"
+else ko "probe spoof b: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+# spoof on a host whose root is ALREADY read-only (the review's second case): emulated by an outer read-only sandbox with a scratch mount
+if [ -S "$BUSSOCK" ]; then
+    mkdir -p "$LD/tmpdir" || die "tmpdir"; LRC=0
+    ( cd "$LD" && env -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS -u SSH_AUTH_SOCK HELIX_FIXTURE_CONTAINED=1 HELIX_FIXTURE_T="$LD/tmpdir" HELIX_FIXTURE_CALLER="$LD" HOME="$LR/home" TMPDIR="$LD/tmpdir" \
+        /usr/bin/bwrap --ro-bind / / --dev /dev --proc /proc --bind "$LD/tmpdir" "$LD/tmpdir" --chdir "$LD" \
+        timeout -k 10 "$BUDGET" bash "$SUT" --quiet ) >"$S/logs/leg_spoof_ro.log" 2>&1 </dev/null || LRC=$?
+    LLOG="$S/logs/leg_spoof_ro.log"
+    if [ "$LRC" = 2 ] && hasmsg "probe: could connect to" && [ "$(legsnap)" = "$b" ]; then ok "probe (S2-4): a spoofed marker on a read-only root (all mounts read-only, scratch bound) still exits 2: the bus socket is reachable"
+    else ko "probe spoof on read-only root: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+else echo "skip: no user bus socket $BUSSOCK on this host (the read-only-root spoof leg needs one)"; fi
+
+# helper mutants: each weakens ONE channel; the probe (or the leg's own observation) MUST notice
+leg m_rwbind; hmut "$LD" '--bind "$t" "$t" --remount-ro /' '--bind "$t" "$t" --bind "$root" "$root" --remount-ro /'; legcommit m_rwbind; b="$(legsnap)"
+legrun m_rwbind
+if [ "$LRC" = 2 ] && hasmsg "probe: mount .* is not read-only" && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-4, extra read-write bind of the caller): the probe refuses with exit 2, the caller is unchanged"
+else ko "helper mutant rw bind: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+if [ -S "$BUSSOCK" ]; then
+    leg m_run; hmut "$LD" '--tmpfs /run' '--ro-bind /run /run'; legcommit m_run; b="$(legsnap)"; legrun m_run
+    if [ "$LRC" = 2 ] && { hasmsg "probe: could connect to" || hasmsg "probe: /run is not empty"; } && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-1, host /run mounted): the probe refuses with exit 2, the caller is unchanged"
+    else ko "helper mutant /run: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+else echo "skip: no user bus socket on this host (the /run helper mutant needs one)"; fi
+leg m_env; hmut "$LD" '--chdir "$t" --clearenv' '--chdir "$t"'; legcommit m_env; b="$(legsnap)"; legrun m_env
+if [ "$LRC" = 2 ] && hasmsg "probe: environment variable" && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-1, no --clearenv): the probe refuses with exit 2 (bus variable inherited), the caller is unchanged"
+else ko "helper mutant clearenv: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+leg m_fd; hmut "$LD" 'eval "exec $n>&-"' ':'; legcommit m_fd; b="$(legsnap)"; legrun m_fd
+if [ "$LRC" = 2 ] && hasmsg "probe: inherited file descriptors above 2" && [ "$(legsnap)" = "$b" ]; then ok "helper mutant (S2-2, fds not closed): the probe refuses with exit 2, the caller is unchanged"
+else ko "helper mutant fds: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+
+# S2-3: a TMPDIR with a quote must not make the helper delete another directory; the old trap text is the control
+for mode in real mutant; do
+    leg "q_$mode"; X="$S/qt_$mode"; mkdir -p "$X/victim/keep" && echo data >"$X/victim/keep/data.txt" || die victim
+    W="$X/q/x' $X/victim 'y"; mkdir -p "$W" || die weird
+    if [ "$mode" = mutant ]; then
+        hmut "$LD" "trap 'scrub' EXIT" "trap \"rm -rf -- '\${t:?}'\" EXIT" && hmut "$LD" 'trap - EXIT' ':' || die "trap mutant"
+    fi
+    legcommit "q_$mode"; legrun "q_$mode" TMPDIR="$W"
+    if [ "$mode" = real ]; then
+        if [ -f "$X/victim/keep/data.txt" ] && [ -z "$(ls -A "$W")" ]; then ok "helper (S2-3): a TMPDIR containing a quote deletes nothing else, and the scratch dir is gone (rc=$LRC)"
+        else ko "helper S2-3: victim=$([ -f "$X/victim/keep/data.txt" ] && echo kept || echo DELETED) leftover=$(ls -A "$W" | head -c 80)"; fi
+    else
+        if [ ! -f "$X/victim/keep/data.txt" ]; then ok "helper control (old trap text): the same TMPDIR makes it delete the other directory, so the test sees the S2-3 effect"
+        else ko "helper control S2-3: the old trap text did not delete the victim: the test cannot see the effect"; fi
+    fi
+done
+# S2-5: a failed cleanup is a non-zero exit (the removal is neutralised in a helper copy; the test removes the leftover itself)
+leg m_clean; hmut "$LD" 'rm -rf -- "${t:?}" 2>/dev/null;' ':;'; legcommit m_clean; legrun m_clean
+if [ "$LRC" != 0 ] && hasmsg "could not be removed"; then ok "helper (S2-5): when the scratch dir cannot be removed the exit is non-zero (rc=$LRC) and says so"
+else ko "helper S2-5: rc=$LRC, no failure reported — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+chmod -R u+rwX "$LD/tmpdir" 2>/dev/null; find "${LD:?}/tmpdir" -mindepth 1 -delete 2>/dev/null
+
+# S2-4: a bwrap earlier on PATH is never used (the helper calls /usr/bin/bwrap)
+leg shadow; mkdir -p "$S/fakebw" && printf '#!/bin/sh\n: >"$FAKE_MARK"\nexec /usr/bin/bwrap "$@"\n' >"$S/fakebw/bwrap" && chmod +x "$S/fakebw/bwrap" || die fakebw
+legcommit shadow; b="$(legsnap)"; legrun shadow PATH="$S/fakebw:$REAL_PATH" FAKE_MARK="$LR/fake_bwrap_was_run"
+if [ "$LRC" = 0 ] && [ ! -e "$LR/fake_bwrap_was_run" ] && [ "$(legsnap)" = "$b" ]; then ok "helper (S2-4): a bwrap shim earlier on PATH is not run; the run succeeds and the caller is unchanged"
+else ko "helper PATH shadow: rc=$LRC shim_run=$([ -e "$LR/fake_bwrap_was_run" ] && echo yes || echo no)"; fi
+
+# S2-8: no usable sandbox is SKIP (exit 77, reason=topology_unsupported), not FAIL; the runner's judge reads it as SKIP
 mkdir -p "$S/nobwrap" && printf '#!/bin/sh\nexit 1\n' >"$S/nobwrap/bwrap" && chmod +x "$S/nobwrap/bwrap" || die nobwrap
-b="$(snap "$S/spoof")"; rc=0
-( cd "$D" && PATH="$S/nobwrap:$REAL_PATH" TMPDIR="$D/tmpdir" timeout -k 10 "$BUDGET" bash "$SUT" --quiet ) >"$S/nobwrap.log" 2>&1 || rc=$?
-if [ "$rc" = 2 ] && grep -q "refusing to run without containment" "$S/nobwrap.log" && [ "$(snap "$S/spoof")" = "$b" ]; then ok "refusal: a host without a working bubblewrap exits 2 and runs nothing"
-else ko "refusal: rc=$rc — $(tail -n 2 "$S/nobwrap.log" | tr '\n' ' ')"; fi
+for how in "stub:$S/nobwrap/bwrap" "missing:$S/nobwrap/nonexistent"; do
+    leg "no_${how%%:*}"; hmut "$LD" 'BWRAP=/usr/bin/bwrap' "BWRAP=${how#*:}"; legcommit "no_${how%%:*}"; b="$(legsnap)"; legrun "no_${how%%:*}"
+    if [ "$LRC" = 77 ] && hasmsg "reason=topology_unsupported" && [ "$(legsnap)" = "$b" ]; then ok "refusal (S2-8): bwrap ${how%%:*}: exit 77 with reason=topology_unsupported, nothing ran, the caller is unchanged"
+    else ko "refusal ${how%%:*}: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+done
+if python3 -I -c '
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rfs", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+v = m.judge(77, False, open(sys.argv[2], encoding="utf-8", errors="replace").read(), None)
+sys.exit(0 if v[0] == "SKIP" and v[1] == "topology_unsupported" else 1)' "$ROOT/scripts/full_suite/run_full_suite.py" "$LLOG"
+then ok "refusal (S2-8): the full-suite runner's judge turns that output into SKIP topology_unsupported"; else ko "refusal: the runner judge does not read it as SKIP topology_unsupported"; fi
+
+# S2-9: a relative --gate path is resolved against the caller's cwd before entering
+leg relgate; legcommit relgate; b="$(legsnap)"; LRC=0
+( cd "$LD" && exec 7<"$LD" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" timeout -k 10 "$BUDGET" bash "$SUT" --quiet --gate scripts/gates/cm_full_suite_manifest_complete.sh ) >"$S/logs/leg_relgate.log" 2>&1 </dev/null || LRC=$?
+LLOG="$S/logs/leg_relgate.log"
+if [ "$LRC" = 0 ] && [ "$(legsnap)" = "$b" ]; then ok "helper (S2-9): a relative --gate path works (rc 0) and the caller is unchanged"
+else ko "helper relative --gate: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+
+# terminals: with a controlling terminal (a pty) the sandbox must not reach it (/dev/tty, TIOCSTI); without --new-session it does (control)
+for mode in real mutant; do
+    leg "tty_$mode"
+    printf '#!/usr/bin/env bash\npython3 -I -c '"'"'import os\ntry:\n    os.close(os.open("/dev/tty", os.O_RDWR)); print("TTY=open")\nexcept OSError:\n    print("TTY=none")'"'"'\n' >"$LD/scripts/gates/tty_probe.sh"
+    [ "$mode" = real ] || hmut "$LD" '--die-with-parent --new-session' '--die-with-parent' || die "tty mutant"
+    legcommit "tty_$mode"
+    ( cd "$LD" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" python3 -I -c '
+import os, pty
+def rd(fd):
+    return os.read(fd, 4096)
+pty.spawn(["bash", "scripts/lib/fixture_contain.sh", "run", "scripts/gates/tty_probe.sh"], rd)
+' ) >"$S/logs/leg_tty_$mode.log" 2>&1 </dev/null
+    if [ "$mode" = real ]; then
+        if grep -q "TTY=none" "$S/logs/leg_tty_$mode.log" && ! grep -q "TTY=open" "$S/logs/leg_tty_$mode.log"; then ok "terminal (TIOCSTI class): under a pty the sandbox has no controlling terminal (/dev/tty cannot be opened)"
+        else ko "terminal: $(tail -n 2 "$S/logs/leg_tty_$mode.log" | tr '\n' ' ')"; fi
+    else
+        if grep -q "TTY=open" "$S/logs/leg_tty_$mode.log"; then ok "terminal control: without --new-session the sandbox DOES reach /dev/tty, so the test sees the channel"
+        else ko "terminal control: the mutant (no --new-session) did not reach the terminal: $(tail -n 2 "$S/logs/leg_tty_$mode.log" | tr '\n' ' ')"; fi
+    fi
+done
 
 # ---- the whole SUT, contained, TMPDIR inside the caller ----
 WH="$S/whole"; mkdir -p "$WH/home" || die whole
 surrounding "$WH/caller"; b="$(snap "$WH")"; rc=0
-( cd "$WH/caller" && HOME="$WH/home" TMPDIR="$WH/caller/tmpdir" timeout -k 10 "$((BUDGET * 12))" bash "$SUT" --quiet ) >"$S/logs/whole.log" 2>&1 || rc=$?
-case "$rc" in 124 | 137 | 143) rm -rf -- "${WH:?}/caller/tmpdir"; mkdir -p "$WH/caller/tmpdir" ;; esac
-if [ "$rc" = 0 ] && grep -q "MUTATION PAIR VALID" "$S/logs/whole.log" && [ "$(snap "$WH")" = "$b" ]; then ok "whole script, contained, TMPDIR inside the caller: exit 0, MUTATION PAIR VALID, caller unchanged"
-else ko "whole script: rc=$rc — $(tail -n 3 "$S/logs/whole.log" | tr '\n' ' ')"; fi
+( cd "$WH/caller" && exec 7<"$WH/caller" && HOME="$WH/home" TMPDIR="$WH/caller/tmpdir" timeout -k 10 "$((BUDGET * 12))" bash "$SUT" --quiet ) >"$S/logs/whole.log" 2>&1 </dev/null || rc=$?
+case "$rc" in 124 | 137 | 143) find "${WH:?}/caller/tmpdir" -mindepth 1 -delete; mkdir -p "$WH/caller/tmpdir" ;; esac
+if [ "$rc" = 0 ] && grep -q "MUTATION PAIR VALID" "$S/logs/whole.log" && [ "$(snap "$WH")" = "$b" ] && [ -z "$(ls -A "$WH/caller/tmpdir")" ]; then ok "whole script, contained, TMPDIR inside the caller: exit 0, MUTATION PAIR VALID, caller unchanged, no scratch dir left"
+else ko "whole script: rc=$rc leftover=$(ls -A "$WH/caller/tmpdir" | head -c 60) — $(tail -n 3 "$S/logs/whole.log" | tr '\n' ' ')"; fi
+
+# ---- no process of this run is left behind ----
+sleep 2
+leaks="$(python3 -I -c '
+import os, sys
+S, me = sys.argv[1], os.getpid()
+n = 0
+for d in os.listdir("/proc"):
+    if d.isdigit() and int(d) != me:
+        try:
+            c = open("/proc/%s/cmdline" % d, "rb").read().replace(b"\0", b" ").decode(errors="replace")
+        except OSError:
+            continue
+        if S in c:
+            n += 1; print(d, c[:120], file=sys.stderr)
+print(n)' "$S")"
+if [ "$leaks" = 0 ]; then ok "no process whose command line names this run's scratch dir is left behind"; else ko "$leaks process(es) of this run are still alive"; fi
 
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ] || exit 1
