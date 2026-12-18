@@ -1752,10 +1752,6 @@ _V2R5 = [('V2R5-rm5-1-stands-in-or',
 # reviewer's mutants (RS1-stat-dangling-link-absent and RS1-reftable-per-worktree-refs-dropped PORTED to
 # the new sites of _absent_proof and _reftable_refs); V2S1-* are the author's, one per decision point of
 # docs/findings/id_allocator_decision_points.md section H.
-_PS = ('PSEUDO_REFS = ("FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",\n'
-       '               "AUTO_MERGE", "BISECT_HEAD")')
-_PS_NAMES = ["FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
-             "AUTO_MERGE", "BISECT_HEAD"]
 _V2S1 = [
  ('RS1-stat-dangling-link-absent',
   '                raise Blind(f"{label}: {show(cur)} is a symbolic link to {what} that does not exist "\n'
@@ -1869,17 +1865,6 @@ _V2S1 = [
   '                scan.heads.add(head)',
   ['test_s1q_locked_member_detached_head_commit_is_read', 'test_s1_unlocked_member_detached_head_commit_is_read']),
 ]
-for _n in _PS_NAMES:
-    _V2S1.append((f'V2S1-pseudo-ref-{_n}-dropped', _PS,
-                  (_PS.replace(f', "{_n}"', '') if _n == "BISECT_HEAD"
-                   else (_PS.replace(f'"{_n}", ', '', 1) if f'"{_n}", ' in _PS else _PS.replace(f'"{_n}",', '', 1))),
-                  ['test_s1_pseudo_refs_each_name_a_tip']))
-for _n in ("rebase-merge", "rebase-apply", "sequencer"):
-    _V2S1.append((f'V2S1-in-progress-{_n}-ignored',
-                  'IN_PROGRESS = ("rebase-merge", "rebase-apply", "sequencer")',
-                  'IN_PROGRESS = (' + ", ".join(f'"{x}"' for x in ("rebase-merge", "rebase-apply", "sequencer") if x != _n) + ',)',
-                  ['test_s1_rebase_in_progress_is_blind', 'test_s1_sequencer_and_rebase_apply_dirs_are_blind']))
-
 # the reviewer's remaining RS1-* mutants, verbatim (review s1)
 _RS1_VERBATIM = [('RS1-stat-oserror-absent',
   '    except OSError as e:\n'
@@ -1968,17 +1953,125 @@ _PORTED_S1 = {
     'is not a file (None)."""\n    paths = [db_path + sfx for sfx in COPY_PARTS]\n',
     'is not a file (None)."""\n    paths = [db_path + sfx for sfx in COPY_PARTS[:1]]\n'),
 }
-_RETIRED_S1 = {'R4-prunable-head-not-recorded',   # EQUIVALENT since review s1: a prunable registration is always 'cannot tell' (BLIND before its HEAD matters)
-               'RS1-locked-head-not-a-tip',   # the identical change as V2S1-locked-head-not-a-tip-ported (which names its killers)
+_RETIRED_S1 = {'RS1-locked-head-not-a-tip',   # the identical change as V2S1-locked-head-not-a-tip-ported (which names its killers)
                'R4-presence-dangling-link-is-absent',   # the same change as RS1-stat-dangling-link-absent
-               'R3-member-no-common-dir'}   # EQUIVALENT since review s1: the later registration-identity check (_registration_is) refuses the same input; V2S1-registration-identity-dropped and V2S1-classify-other-repo-is-not cover it
+               }   # R3-member-no-common-dir and R4-prunable-head-not-recorded were retired in review s1 as "equivalent": review s2 (S2-5, S2-7) showed they are NOT, and they are registered again (killers test_s2_19/test_s2_19b and test_s2_20)
 _V2S1.append(('V2S1-index-parts-file-only',
               '    at the path is BLIND, as at a tip."""\n    paths = [db_path + sfx for sfx in COPY_PARTS]\n',
               '    at the path is BLIND, as at a tip."""\n    paths = [db_path + sfx for sfx in COPY_PARTS[:1]]\n',
               ['test_s1_conflicted_index_alone_stage_three', 'test_s1_staged_only_row_in_a_member']))
 
-MUTANTS = [((m[0], *_PORTED_V2[m[0]], m[3]) if m[0] in _PORTED_V2 else m) for m in MUTANTS] + _V2 + _V2R4 + _V2R5 + _V2S1
+# ---- review s2 (fresh budget, round 2): one mutant per decision point of the root-ref / stash / database-presence
+# readers (docs/findings/id_allocator_decision_points.md section I). NM01 and NM03 are the reviewer's survivors,
+# registered; R3 and R4 above are un-retired; NM02 (_registration_is basename dropped) is EQUIVALENT by the
+# reviewer's proof (git derives the listed path by stripping `/.git`) and is NOT registered.
+_S2_ROOT_FILES = ['test_m09_root_ref_unknown_name_by_content', 'test_s2_24_reset_leaves_the_commit_in_orig_head',
+                  'test_s2_01_merge_autostash_conflict_this_worktree', 'test_m02_orig_head_after_reset']
+_V2S2 = [
+ ('NM01-bisect-ns-dropped',
+  'PER_WORKTREE_NS = ("refs/bisect/", "refs/worktree/", "refs/rewritten/")',
+  'PER_WORKTREE_NS = ("refs/worktree/", "refs/rewritten/")',
+  ['test_s2_17_bisect_ref_of_a_member', 'test_m08_bisect_this_worktree_and_member', 'test_m01c_the_private_refs_of_a_member_name_a_tip']),
+ ('V2S2-worktree-ns-dropped',
+  'PER_WORKTREE_NS = ("refs/bisect/", "refs/worktree/", "refs/rewritten/")',
+  'PER_WORKTREE_NS = ("refs/bisect/", "refs/rewritten/")',
+  ['test_m01c_the_private_refs_of_a_member_name_a_tip']),
+ ('V2S2-rewritten-ns-dropped',
+  'PER_WORKTREE_NS = ("refs/bisect/", "refs/worktree/", "refs/rewritten/")',
+  'PER_WORKTREE_NS = ("refs/bisect/", "refs/worktree/")',
+  ['test_m01c_the_private_refs_of_a_member_name_a_tip']),
+ ('NM03-pseudo-ref-first-line-only',
+  '    for line in raw.split(b"\\n"):\n        if not line.strip():\n            continue\n        word = line.split(None, 1)[0]',
+  '    for line in raw.split(b"\\n")[:1]:\n        if not line.strip():\n            continue\n        word = line.split(None, 1)[0]',
+  ['test_s2_26_fetch_head_second_line', 'test_s2_27_octopus_merge_head_second_line_of_a_member', 'test_m10_fetch_head_and_merge_head_of_several_lines']),
+ ('V2S2-symbolic-root-ref-not-skipped',
+  '    if raw.startswith(b"ref:") and raw.count(b"\\n") <= 1 and os.fsdecode(raw[4:].strip()).startswith("refs/"):',
+  '    if False:',
+  ['test_m09c_known_text_files_and_symbolic_root_refs_are_not_refs']),
+ ('V2S2-root-ref-file-read-not-collected',
+  '            tips |= _pseudo_ref(top, d, name)\n        if supported:',
+  '            _pseudo_ref(top, d, name)\n        if supported:',
+  ['test_m09_root_ref_unknown_name_by_content']),
+ ('V2S2-root-ref-listing-dropped',
+  '        if supported:\n            for sha, _, name in for_each_ref(top, d, root=True):',
+  '        if False:\n            for sha, _, name in for_each_ref(top, d, root=True):',
+  ['test_s2_24_reset_leaves_the_commit_in_orig_head', 'test_s2_01_merge_autostash_conflict_this_worktree', 'test_m03_merge_autostash_this_worktree']),
+ ('V2S2-root-ref-listing-sha-not-added',
+  '                tips.add(sha)\n    return tips',
+  '                pass\n    return tips',
+  ['test_s2_24_reset_leaves_the_commit_in_orig_head', 'test_s2_01_merge_autostash_conflict_this_worktree']),
+ ('V2S2-files-listed-without-file-accepted',
+  '                if fmt == b"files\\n" and name not in names:',
+  '                if False:',
+  ['test_m21_git_lists_a_root_ref_with_no_file_is_blind_in_the_files_format']),
+ ('V2S2-reftable-unsupported-git-accepted',
+  '    if fmt == b"reftable\\n" and not supported:',
+  '    if False:',
+  ['test_m22_a_git_without_root_ref_listing_is_blind_in_reftable_and_files_only_in_files']),
+ ('V2S2-listing-names-with-slash-not-skipped',
+  '                if "/" in name or name == "HEAD":',
+  '                if name == "HEAD":',
+  ['test_m20_real_git_ops_do_not_refuse_a_clean_repository', 'test_m01_every_ref_namespace_names_a_tip']),
+ ('V2S2-non-first-parents-dropped',
+  '    return tips | _non_first_parents(top, tips)',
+  '    return tips',
+  ['test_m03c_merge_autostash_row_only_in_the_index_commit']),
+ ('V2S2-root-ref-name-pattern-no-digits-underscore',
+  'ROOT_REF_NAME = re.compile(r"[A-Z][A-Z0-9_]*")',
+  'ROOT_REF_NAME = re.compile(r"[A-Z][A-Z]*")',
+  ['test_m09_root_ref_unknown_name_by_content', 'test_s2_24_reset_leaves_the_commit_in_orig_head']),
+ ('V2S2-notes-merge-worktree-not-in-progress',
+  'IN_PROGRESS = ("rebase-merge", "rebase-apply", "sequencer", "NOTES_MERGE_WORKTREE")',
+  'IN_PROGRESS = ("rebase-merge", "rebase-apply", "sequencer")',
+  ['test_m09d_notes_merge_in_progress_is_blind']),
+ ('V2S2-text-file-listed-as-root-ref',
+  '    return sorted(n for n in names if ROOT_REF_NAME.fullmatch(n) and n != "HEAD" and n not in ROOT_TEXT_FILES\n',
+  '    return sorted(n for n in names if ROOT_REF_NAME.fullmatch(n) and n != "HEAD"\n',
+  ['test_m09c_known_text_files_and_symbolic_root_refs_are_not_refs']),
+ ('V2S2-unlistable-git-dir-accepted',
+  '        names = os.listdir(gitdir)\n    except OSError as e:\n        raise Blind(f"the git directory',
+  '        names = os.listdir(gitdir)\n    except OSError as e:\n        return []\n        raise Blind(f"the git directory',
+  ['test_m26_an_unlistable_git_directory_is_blind']),
+ ('V2S2-tracked-missing-skip-worktree-inverted',
+  '        if tag != b"S":\n            raise Blind(f"{label}: git tracks',
+  '        if False:\n            raise Blind(f"{label}: git tracks',
+  ['test_s2_06_docs_dir_is_an_unmounted_mount_point_this_worktree', 'test_m14_database_tracked_but_missing_is_blind']),
+ ('V2S2-tracked-missing-skip-worktree-blind',
+  '        if tag != b"S":\n            raise Blind(f"{label}: git tracks',
+  '        if True:\n            raise Blind(f"{label}: git tracks',
+  ['test_m14d_staged_deletion_and_skip_worktree_are_not_blind']),
+ ('V2S2-tracked-missing-member-dropped',
+  '            tracked_but_missing(wt, db_path, f"worktree:{show(wt)}:{db_path}")',
+  '            pass',
+  ['test_s2_07_docs_dir_is_an_unmounted_mount_point_member', 'test_m14b_database_tracked_but_missing_in_a_member_is_blind']),
+ ('V2S2-tracked-missing-this-dropped',
+  '        tracked_but_missing(top, db_path, f"worktree:{db_path}")',
+  '        pass',
+  ['test_s2_06_docs_dir_is_an_unmounted_mount_point_this_worktree', 'test_m14_database_tracked_but_missing_is_blind']),
+ ('V2S2-stash-by-index-check-dropped',
+  '        if by_index != listed:',
+  '        if False:',
+  ['test_m23_stash_second_reader_must_agree']),
+ ('V2S2-stash-beyond-check-dropped',
+  '    if git(top, "rev-parse", "--verify", "-q", f"refs/stash@{{{len(listed)}}}", check=False).strip():',
+  '    if False:',
+  ['test_m23_stash_second_reader_must_agree']),
+ ('V2S2-stash-file-compare-always',
+  '    if git(top, "rev-parse", "--show-ref-format") == b"files\\n":\n        try:',
+  '    if True:\n        try:',
+  ['test_s2_25_stash_is_read_not_refused', 'test_m11_stash_entries_this_worktree_and_member']),
+ ('V2S2-stash-file-compare-never',
+  '        if entries != logged:\n            raise Blind(',
+  '        if False:\n            raise Blind(',
+  ['test_m25_stash_entries_must_equal_the_reflog_file_in_the_files_format']),
+]
+
+MUTANTS = [((m[0], *_PORTED_V2[m[0]], m[3]) if m[0] in _PORTED_V2 else m) for m in MUTANTS] + _V2 + _V2R4 + _V2R5 + _V2S1 + _V2S2
 MUTANTS = [((m[0], *_PORTED_S1[m[0]], m[3]) if m[0] in _PORTED_S1 else m) for m in MUTANTS if m[0] not in _RETIRED_S1]
+_S2_KILLERS = {'R3-member-no-common-dir': ['test_s2_19_registration_whose_commondir_names_another_repository',
+                                           'test_s2_19b_commit_made_through_it_lands_in_the_other_repository'],
+               'R4-prunable-head-not-recorded': ['test_s2_20_prunable_registration_head_is_still_read_for_check']}
+MUTANTS = [((m[0], m[1], m[2], m[3] + _S2_KILLERS[m[0]]) if m[0] in _S2_KILLERS else m) for m in MUTANTS]
 
 
 def apply_all(tool: str, sandbox: str) -> None:

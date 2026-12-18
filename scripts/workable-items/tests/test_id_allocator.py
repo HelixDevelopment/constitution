@@ -5366,7 +5366,7 @@ class VisibilityTest(unittest.TestCase):
         self.assertNotIn("parse_digits", found, "control needle: the scan does not list a pure function")
         self.assertEqual(found, set(READ_SITES), "undeclared or stale read site")
         tests = {t for c in (VisibilityTest, Round13Test, Round12Test, Round11Test, Round10Test, IdAllocatorTest, V2R1Test,
-                                                 V2S1Test)
+                                                 V2S1Test, V2S2Test, V2S2Reftable, V2S2MatrixFiles)
                  for t in dir(c)}
         for site, (kind, what) in READ_SITES.items():
             if kind == "tested":
@@ -7111,6 +7111,903 @@ def _rmtree_inside(root: str, path: str) -> None:
     shutil.rmtree(real)
 
 
+# ---- review s2 (fresh budget, round 2): the class "a place git can hold an id-bearing commit or blob that this
+# tool did not enumerate", derived BY PROPERTY for BOTH ref formats (docs/findings/id_allocator_decision_points.md
+# section I). V2S2Test, V2S2Reftable and V2S2Files are the reviewer's probes probe_s2.py / probe_s2b.py adopted
+# VERBATIM (s2_00 .. s2_27; the only change: `T.` -> module names). V2S2MatrixReftable / V2S2MatrixFiles run every
+# source scenario under each ref format (git 2.53.0 here; floors: git 2.44, SQLite 3.37, Python 3.11).
+def _s2_row(wt, rid):
+    con = sqlite3.connect(os.path.join(wt, "docs", "workable_items.db"))
+    con.execute("INSERT INTO items VALUES (?,'w','w','Issues')", (rid,))
+    con.commit()
+    con.close()
+
+
+def _s2_has(wt, rid):
+    path = os.path.join(wt, "docs", "workable_items.db")
+    if not os.path.exists(path):
+        return False
+    con = sqlite3.connect("file:" + path + "?mode=ro", uri=True)
+    try:
+        return bool(con.execute("SELECT 1 FROM items WHERE atm_id=?", (rid,)).fetchall())
+    finally:
+        con.close()
+
+
+def _s2_write(path, text):
+    with open(path, "w") as fh:
+        fh.write(text)
+
+
+class _S2Common:
+    RES = "refs/workable-items/reserved/"
+
+    def _probe(self, tag, held, want, env=None, cwd=None, allow_blind=True):
+        """next must be `want` (exit 0) or, when allowed, exit 2 with nothing; check of `held`
+        must never be exit 0 (free)."""
+        p = self.run_tool("next", env=env, cwd=cwd)
+        nxt = (p.returncode, p.stdout.strip())
+        print(f"\nPROBE {tag} next: rc={p.returncode} out={p.stdout.strip()!r} err={p.stderr.strip()[-400:]!r}")
+        c = self.run_tool("check", held, env=env, cwd=cwd)
+        print(f"PROBE {tag} check {held}: rc={c.returncode} out={c.stdout.strip()[:200]!r} err={c.stderr.strip()[-200:]!r}")
+        ok = {(0, want)} | ({(2, "")} if allow_blind else set())
+        self.assertIn(nxt, ok, f"{tag}: next answered {nxt}: {held} is a DUPLICATE (or a wrong answer)")
+        self.assertNotEqual(c.returncode, 0, f"{tag}: check {held} says FREE")
+        return nxt
+
+
+class V2S2Test(_S2Common, unittest.TestCase):
+    """Files ref format. Fixture: next = CON-008 (see Fixture). The reviewer's probes, verbatim."""
+    setUp = IdAllocatorTest.setUp
+    tearDown = IdAllocatorTest.tearDown
+    g = IdAllocatorTest.g
+    run_tool = V2R1Test.run_tool
+
+    def _commit_file(self, name, text, cwd=None):
+        _s2_write(os.path.join(cwd or self.fx.repo, name), text)
+        self.g("add", "--", name, cwd=cwd)
+        self.g("commit", "-q", "-m", "edit " + name, cwd=cwd)
+
+    _row = staticmethod(_s2_row)
+    _dangling_commit = V2S1Test._dangling_commit
+
+    def test_s2_00_control(self):
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-008"), p.stderr)
+
+    # ---- git state outside refs/ that holds a database copy: MERGE_AUTOSTASH ------------------------
+    def test_s2_01_merge_autostash_conflict_this_worktree(self):
+        """`git merge --autostash` (or `git pull --autostash`, merge.autoStash) with a conflict: the
+        uncommitted row is moved into a stash commit named ONLY by $GIT_DIR/MERGE_AUTOSTASH until the
+        merge ends (then git applies it back). It is not in refs/stash, not in the working copy, not
+        in the index. The tool reads refs/stash and MERGE_HEAD, not MERGE_AUTOSTASH."""
+        self.g("checkout", "-q", "-b", "c", "main")
+        self._commit_file("z.txt", "theirs\n")
+        self.g("checkout", "-q", "main")
+        self._commit_file("z.txt", "ours\n")
+        _s2_row(self.fx.repo, "CON-008")
+        r = run(["git", "merge", "--autostash", "--no-edit", "c"], self.fx.repo, self.fx.env, check=False)
+        print("\nmerge:", r.returncode, r.stdout[-300:], r.stderr[-300:])
+        self.assertNotEqual(r.returncode, 0, "precondition: the merge conflicts")
+        self.assertTrue(os.path.exists(os.path.join(self.fx.repo, ".git", "MERGE_AUTOSTASH")), "precondition")
+        self.assertFalse(_s2_has(self.fx.repo, "CON-008"), "precondition: the row left the working copy")
+        self.assertEqual(self.g("stash", "list").strip(), "", "precondition: not in refs/stash")
+        self._probe("s2-01", "CON-008", "CON-009")
+
+    def test_s2_02_merge_autostash_conflict_in_a_member(self):
+        self.g("checkout", "-q", "-b", "c2", "main")
+        self._commit_file("z2.txt", "theirs\n")
+        self.g("checkout", "-q", "main")
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "-b", "mb", sib, "main")
+        self._commit_file("z2.txt", "ours\n", cwd=sib)
+        _s2_row(sib, "CON-008")
+        r = run(["git", "merge", "--autostash", "--no-edit", "c2"], sib, self.fx.env, check=False)
+        self.assertNotEqual(r.returncode, 0, "precondition: the merge conflicts")
+        self.assertTrue(os.path.exists(os.path.join(self.fx.repo, ".git", "worktrees", "sib", "MERGE_AUTOSTASH")))
+        self.assertFalse(_s2_has(sib, "CON-008"), "precondition")
+        self._probe("s2-02", "CON-008", "CON-009")
+
+    # ---- inherited git configuration through the environment (not scrubbed) -------------------------
+    def test_s2_05_core_worktree_from_environment(self):
+        """GIT_WORK_TREE is scrubbed; the same setting arrives through GIT_CONFIG_COUNT/KEY/VALUE or
+        GIT_CONFIG_PARAMETERS (set by `git -c` for an alias, a hook, a filter) and is not scrubbed."""
+        _s2_row(self.fx.repo, "CON-008")
+        empty = os.path.join(self.fx.root, "elsewhere")
+        os.makedirs(os.path.join(empty, "docs"))
+        decoy = os.path.join(self.fx.root, "decoy")
+        os.makedirs(os.path.join(decoy, "docs"))
+        with open(os.path.join(decoy, "docs", "workable_items.db"), "wb") as fh:
+            fh.write(subprocess.run(["git", "-C", self.fx.repo, "show", "HEAD:docs/workable_items.db"],
+                                    stdout=subprocess.PIPE, env=self.fx.env, check=True).stdout)
+        for name, where in (("count-empty", empty), ("count-decoy", decoy), ("params-empty", empty),
+                            ("params-decoy", decoy)):
+            with self.subTest(env=name):
+                if name.startswith("count"):
+                    env = dict(self.fx.env, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.worktree",
+                               GIT_CONFIG_VALUE_0=where)
+                else:
+                    env = dict(self.fx.env, GIT_CONFIG_PARAMETERS=f"'core.worktree'='{where}'")
+                top = run(["git", "rev-parse", "--show-toplevel"], self.fx.repo, env, check=False)
+                print(f"\n{name}: git rev-parse --show-toplevel -> {top.stdout.strip()!r} {top.stderr.strip()[:120]!r}")
+                self._probe("s2-05-" + name, "CON-008", "CON-009", env=env)
+
+    # ---- the S1-2 class with a REAL mount point instead of a link -----------------------------------
+    def test_s2_06_docs_dir_is_an_unmounted_mount_point_this_worktree(self):
+        """docs/ is a mount point (a real, empty directory once the volume is unmounted): every path
+        component is real, the tracked database is missing from the working copy (git status:
+        'deleted', unstaged). The uncommitted row CON-008 is on the unmounted volume."""
+        _s2_row(self.fx.repo, "CON-008")
+        os.rename(os.path.join(self.fx.repo, "docs"), os.path.join(self.fx.root, "docs.volume"))
+        os.mkdir(os.path.join(self.fx.repo, "docs"))
+        st = self.g("status", "--porcelain")
+        print("\nstatus:", st)
+        # g() strips stdout, so the porcelain status loses its leading blank (first run: probe defect)
+        self.assertIn("D docs/workable_items.db", st, "precondition: deleted in the working copy")
+        self.assertEqual(self.g("ls-files", "docs/workable_items.db"), "docs/workable_items.db",
+                         "precondition: still in the index (unstaged deletion)")
+        self._probe("s2-06", "CON-008", "CON-009")
+
+    def test_s2_07_docs_dir_is_an_unmounted_mount_point_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        _s2_row(sib, "CON-008")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-009"), "control: " + p.stderr)
+        os.rename(os.path.join(sib, "docs"), os.path.join(self.fx.root, "sibdocs.volume"))
+        os.mkdir(os.path.join(sib, "docs"))
+        self._probe("s2-07", "CON-008", "CON-009")
+
+    # ---- a repository that is a submodule (git directory under the superproject) ---------------------
+    def test_s2_10_submodule_with_a_linked_worktree_member(self):
+        sup = os.path.join(self.fx.root, "super")
+        os.makedirs(sup)
+        run(["git", "init", "-q"], sup, self.fx.env)
+        run(["git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", self.fx.repo, "sub"],
+            sup, self.fx.env)
+        sub = os.path.join(sup, "sub")
+        self.assertTrue(os.path.isfile(os.path.join(sub, ".git")), "precondition: a gitfile submodule")
+        ctl = self.run_tool("next", cwd=sub)
+        print(f"\nPROBE s2-10 control next: rc={ctl.returncode} out={ctl.stdout.strip()!r} err={ctl.stderr.strip()[-300:]!r}")
+        wt = os.path.join(self.fx.root, "subwt")
+        run(["git", "worktree", "add", "-q", "-b", "w", wt], sub, self.fx.env)
+        _s2_row(wt, "CON-008")
+        self._probe("s2-10", "CON-008", "CON-009", cwd=sub)
+
+    # ---- notes are tips (guide line 43) --------------------------------------------------------------
+    def test_s2_11_note_text_names_the_id(self):
+        self.g("notes", "add", "-m", "CON-008 is promised to the release item", "main")
+        self._probe("s2-11", "CON-008", "CON-009")
+
+    # ---- concurrent allocators -----------------------------------------------------------------------
+    def test_s2_15_concurrent_reserves_never_share_an_id(self):
+        procs = [subprocess.Popen([sys.executable, TOOL, "reserve"], cwd=self.fx.repo, env=self.fx.env,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(6)]
+        outs = [(p.wait(), p.stdout.read().strip(), p.stderr.read().strip()[-200:]) for p in procs]
+        for o in outs:
+            print("\nPROBE s2-15 reserve:", o)
+        got = [o[1] for o in outs if o[0] == 0]
+        self.assertTrue(all(o[0] in (0, 2) for o in outs), outs)
+        self.assertEqual(len(got), len(set(got)), f"DUPLICATE reservations: {got}")
+        refs = self.g("for-each-ref", "--format=%(refname)", self.RES).split()
+        self.assertEqual(sorted(self.RES + x for x in got), sorted(refs), "each answer has exactly its ref")
+        self.assertTrue(got, "liveness: no reserve succeeded")
+
+    # ---- a member's stash and a member's bisect ref --------------------------------------------------
+    def test_s2_16_stash_made_in_a_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        _s2_row(sib, "CON-008")
+        self.g("stash", "-q", cwd=sib)
+        self.assertFalse(_s2_has(sib, "CON-008"), "precondition")
+        self._probe("s2-16", "CON-008", "CON-009")
+
+    def test_s2_17_bisect_ref_of_a_member(self):
+        """refs/bisect/* is per worktree (PER_WORKTREE_NS). A member bisects with bad = its commit
+        holding CON-008, then checks out main: the commit is named only by the member's refs/bisect/bad."""
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "--detach", sib, "main")
+        _s2_row(sib, "CON-008")
+        self.g("add", "-A", cwd=sib)
+        self.g("commit", "-q", "-m", "bad", cwd=sib)
+        bad = self.g("rev-parse", "HEAD", cwd=sib).strip()
+        run(["git", "bisect", "start", bad, "main"], sib, self.fx.env, check=False)
+        self.g("checkout", "-q", "--detach", "main", cwd=sib)
+        self.assertEqual(self.g("rev-parse", "refs/bisect/bad", cwd=sib).strip(), bad, "precondition")
+        self.assertEqual(self.g("for-each-ref", "--contains", bad).strip(), "", "precondition: no shared ref")
+        self.assertFalse(_s2_has(sib, "CON-008"), "precondition")
+        self._probe("s2-17", "CON-008", "CON-009")
+
+    # ---- witness for the retired mutant R3-member-no-common-dir ---------------------------------------
+    def _commondir_elsewhere(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "-b", "wtb", sib, "main")
+        other = os.path.join(self.fx.root, "otherclone")
+        run(["git", "clone", "-q", self.fx.repo, other], self.fx.root, self.fx.env)
+        with open(os.path.join(self.fx.repo, ".git", "worktrees", "sib", "commondir"), "w") as fh:
+            fh.write(os.path.join(other, ".git") + "\n")
+        cd = run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], sib, self.fx.env).stdout.strip()
+        self.assertEqual(os.path.realpath(cd), os.path.realpath(os.path.join(other, ".git")), "precondition")
+        return sib, other
+
+    def test_s2_19_registration_whose_commondir_names_another_repository(self):
+        """The registration of THIS repository (path, .git file, gitdir back-link all intact) whose
+        commondir file was edited to name another repository: the check `theirs != mine` is the only
+        thing that makes this 'cannot tell' (the author retired its mutant as EQUIVALENT)."""
+        self._commondir_elsewhere()
+        p = self.run_tool("next")
+        print(f"\nPROBE s2-19 next: rc={p.returncode} out={p.stdout.strip()!r} err={p.stderr.strip()[-300:]!r}")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), "the registration is doubt: " + p.stderr)
+
+    def test_s2_19b_commit_made_through_it_lands_in_the_other_repository(self):
+        sib, other = self._commondir_elsewhere()
+        self.g("checkout", "-q", "-b", "x", cwd=sib)
+        _s2_row(sib, "CON-008")
+        self.g("add", "-A", cwd=sib)
+        self.g("commit", "-q", "-m", "made in the registration", cwd=sib)
+        self.g("checkout", "-q", "--detach", self.g("rev-parse", "main").strip(), cwd=sib)
+        self.assertFalse(_s2_has(sib, "CON-008"), "precondition")
+        self.assertIn("refs/heads/x", run(["git", "for-each-ref"], other, self.fx.env).stdout)
+        self._probe("s2-19b", "CON-008", "CON-009")
+
+    # ---- witness for the retired mutant R4-prunable-head-not-recorded ---------------------------------
+    def test_s2_20_prunable_registration_head_is_still_read_for_check(self):
+        """A prunable registration (its directory removed) whose HEAD commit holds CON-008: `next`
+        is BLIND; `check CON-008` reads the HEAD and answers USED (1), not UNKNOWN (2)."""
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "--detach", sib, "main")
+        _s2_row(sib, "CON-008")
+        self.g("add", "-A", cwd=sib)
+        self.g("commit", "-q", "-m", "held by a HEAD", cwd=sib)
+        _rmtree(sib)
+        self.assertIn("prunable", self.g("worktree", "list", "--porcelain"), "precondition")
+        p = self.run_tool("next")
+        c = self.run_tool("check", "CON-008")
+        print(f"\nPROBE s2-20 next: rc={p.returncode} out={p.stdout.strip()!r}; check: rc={c.returncode} "
+              f"out={c.stdout.strip()[:200]!r} err={c.stderr.strip()[-200:]!r}")
+        self.assertEqual((p.returncode, p.stdout), (2, ""))
+        self.assertEqual(c.returncode, 1, "check must find CON-008 in the prunable HEAD: " + c.stdout + c.stderr)
+
+    # ---- probe_s2b ------------------------------------------------------------------------------------
+    def test_s2_26_fetch_head_second_line(self):
+        """A FETCH_HEAD of several lines (one `git fetch` of several refs writes one line per ref): the
+        commit holding CON-008 is named only on the SECOND line. Kills NM03-fetch-head-first-line-only."""
+        sha = self._dangling_commit()
+        main = self.g("rev-parse", "main").strip()
+        path = os.path.join(self.fx.repo, ".git", "FETCH_HEAD")
+        with open(path, "w") as fh:
+            fh.write(f"{main}\t\tbranch 'main' of https://example.invalid/r\n"
+                     f"{sha}\tnot-for-merge\tbranch 'topic' of https://example.invalid/r\n")
+        self._probe("s2_26", "CON-008", "CON-009", allow_blind=True)
+
+    def test_s2_27_octopus_merge_head_second_line_of_a_member(self):
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", sib, "other")
+        sha = self._dangling_commit()
+        main = self.g("rev-parse", "main").strip()
+        reg = os.path.join(self.fx.repo, ".git", "worktrees", "sib")
+        with open(os.path.join(reg, "MERGE_HEAD"), "w") as fh:
+            fh.write(f"{main}\n{sha}\n")
+        self._probe("s2_27", "CON-008", "CON-009", allow_blind=True)
+
+
+class V2S2Reftable(_S2Common, unittest.TestCase):
+    """reftable store (git >= 2.45): root refs other than FETCH_HEAD and MERGE_HEAD live INSIDE the ref
+    store (no file under $GIT_DIR). V2S2Files: the same steps as the control."""
+    FMT = "reftable"
+    setUp = V2S1Reftable.setUp
+    tearDown = V2S1Reftable.tearDown
+    g = V2S1Reftable.g
+    run_tool = V2R1Test.run_tool
+
+    def test_s2_23_format(self):
+        self.assertEqual(self.g("rev-parse", "--show-ref-format").strip(), self.FMT)
+
+    def test_s2_24_reset_leaves_the_commit_in_orig_head(self):
+        """The tool's own rule (H10): ORIG_HEAD is a tip. After `git reset --hard HEAD~1` the commit
+        holding CON-003 is named only by ORIG_HEAD (and the reflog)."""
+        _s2_row(self.fx.repo, "CON-003")
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "c3")
+        c3 = self.g("rev-parse", "HEAD").strip()
+        self.g("reset", "-q", "--hard", "HEAD~1")
+        self.assertEqual(self.g("rev-parse", "ORIG_HEAD").strip(), c3, "precondition")
+        print(f"\n{self.FMT}: ORIG_HEAD file present: {os.path.exists(os.path.join(self.fx.repo, '.git', 'ORIG_HEAD'))}")
+        self._probe("s2-24-" + self.FMT, "CON-003", "CON-004")
+
+    def test_s2_25_stash_is_read_not_refused(self):
+        """A stash entry holding CON-003: the answer is CON-004 (the stash is read). A refusal (2)
+        here is a false refusal (a FAIL-bluff of the cross-check), not a duplicate."""
+        _s2_row(self.fx.repo, "CON-003")
+        self.g("stash", "-q")
+        p = self.run_tool("next")
+        print(f"\nPROBE s2-25-{self.FMT} next: rc={p.returncode} out={p.stdout.strip()!r} err={p.stderr.strip()[-300:]!r}")
+        self.assertNotEqual((p.returncode, p.stdout.strip()), (0, "CON-003"), "DUPLICATE")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-004"), "false refusal: " + p.stderr)
+
+
+class V2S2Files(V2S2Reftable):
+    FMT = "files"
+
+
+# ---- the source matrix: every source that can hold an id-bearing commit or blob, under BOTH ref formats ----
+class _S2Matrix(_S2Common):
+    """Fixture: CON-001, CON-002 committed on main; branch `other`; next = CON-003. Each scenario hides a
+    row CON-003 in ONE source and requires `next` = CON-004 and `check CON-003` = USED (exit 1), or, where the
+    source is a half-done operation the tool refuses to read, BLIND (exit 2, nothing printed)."""
+    setUp = V2S1Reftable.setUp
+    tearDown = V2S1Reftable.tearDown
+    g = V2S1Reftable.g
+    run_tool = V2R1Test.run_tool
+    FMT = "files"
+    RID = "CON-003"
+    WANT = "CON-004"
+
+    def _git_d(self, cwd=None):
+        return os.path.join(cwd or self.fx.repo, ".git")
+
+    def _expect(self, tag, cwd=None, want=None, held=None):
+        want = want or self.WANT
+        held = held or self.RID
+        p = self.run_tool("next", cwd=cwd)
+        c = self.run_tool("check", held, cwd=cwd)
+        print(f"\nPROBE {tag}[{self.FMT}] next: rc={p.returncode} out={p.stdout.strip()!r} err={p.stderr.strip()[-300:]!r}"
+              f"\nPROBE {tag}[{self.FMT}] check {held}: rc={c.returncode} out={c.stdout.strip()[:160]!r}")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, want), f"{tag}: DUPLICATE or false refusal: {p.stderr}")
+        self.assertEqual(c.returncode, 1, f"{tag}: check {held} must say USED (1), not {c.returncode}: {c.stdout}")
+
+    def _blind(self, tag, cwd=None, held=None):
+        held = held or self.RID
+        p = self.run_tool("next", cwd=cwd)
+        c = self.run_tool("check", held, cwd=cwd)
+        print(f"\nPROBE {tag}[{self.FMT}] next: rc={p.returncode} out={p.stdout.strip()!r} err={p.stderr.strip()[-300:]!r}")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), f"{tag}: DUPLICATE or unproven: {p.stderr}")
+        self.assertNotEqual(c.returncode, 0, f"{tag}: check says FREE")
+        self.assertEqual(self.g("for-each-ref", "--format=%(refname)", self.RES).split(), [], f"{tag}: a reservation was made")
+
+    def _hidden(self, rid=None, base="main"):
+        """An unreferenced commit (on `base`) whose database holds `rid`; nothing names it."""
+        rid = rid or self.RID
+        tmp = os.path.join(self.fx.root, "maker-" + rid)
+        self.g("worktree", "add", "-q", "--detach", tmp, base)
+        _s2_row(tmp, rid)
+        self.g("add", "-A", cwd=tmp)
+        self.g("commit", "-q", "-m", "hidden " + rid, cwd=tmp)
+        sha = self.g("rev-parse", "HEAD", cwd=tmp).strip()
+        self.g("worktree", "remove", "--force", tmp)
+        self.assertEqual(self.g("for-each-ref", "--contains", sha).strip(), "", "precondition: no ref names it")
+        return sha
+
+    def _member(self, name="sib", branch="other"):
+        sib = os.path.join(self.fx.root, name)
+        self.g("worktree", "add", "-q", sib, branch)
+        return sib
+
+    def _commit_file(self, name, text, cwd=None):
+        _s2_write(os.path.join(cwd or self.fx.repo, name), text)
+        self.g("add", "--", name, cwd=cwd)
+        self.g("commit", "-q", "-m", "edit " + name, cwd=cwd)
+
+    def _conflict_branch(self, cwd=None, branch="c"):
+        """A branch `c` whose z.txt conflicts with the checked-out branch's z.txt."""
+        base = self.g("rev-parse", "HEAD", cwd=cwd).strip()
+        self.g("checkout", "-q", "-b", branch, base, cwd=cwd)
+        self._commit_file("z.txt", "theirs\n", cwd=cwd)
+        self.g("checkout", "-q", "-", cwd=cwd)
+        self._commit_file("z.txt", "ours\n", cwd=cwd)
+
+    def test_m00_format_precondition_and_control(self):
+        self.assertEqual(self.g("rev-parse", "--show-ref-format").strip(), self.FMT)
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-003"), p.stderr)
+
+    # ---- refs: every namespace, by property (heads, tags, remotes, notes, replace, original, custom, bisect,
+    # worktree, rewritten, workable-items); loose and packed -------------------------------------------------
+    NAMESPACES = ("refs/heads/x", "refs/tags/x", "refs/remotes/origin/x", "refs/notes/x", "refs/original/refs/heads/x",
+                  "refs/custom/x", "refs/workable-items/other/x", "refs/bisect/bad", "refs/worktree/keep",
+                  "refs/rewritten/x", "refs/prefetch/x")
+
+    def test_m01_every_ref_namespace_names_a_tip(self):
+        sha = self._hidden()
+        for pack in (False, True):
+            for ref in self.NAMESPACES:
+                with self.subTest(ref=ref, packed=pack):
+                    self.g("update-ref", ref, sha)
+                    if pack:
+                        self.g("pack-refs", "--all")
+                    try:
+                        self._expect(f"m01 {ref} packed={pack}")
+                    finally:
+                        self.g("update-ref", "-d", ref)
+
+    def test_m01b_replace_ref_and_annotated_tag_name_a_tip(self):
+        sha = self._hidden()
+        main = self.g("rev-parse", "main").strip()
+        with self.subTest(kind="replace"):
+            self.g("update-ref", "refs/replace/" + main, sha)
+            try:
+                self._expect("m01b replace")
+            finally:
+                self.g("update-ref", "-d", "refs/replace/" + main)
+        with self.subTest(kind="annotated tag"):
+            self.g("tag", "-a", "-m", "t", "ann", sha)
+            try:
+                self._expect("m01b annotated tag")
+            finally:
+                self.g("tag", "-d", "ann")
+
+    def test_m01c_the_private_refs_of_a_member_name_a_tip(self):
+        sha = self._hidden()
+        sib = self._member()
+        for ref in ("refs/bisect/bad", "refs/worktree/keep", "refs/rewritten/x"):
+            with self.subTest(ref=ref):
+                self.g("update-ref", ref, sha, cwd=sib)
+                try:
+                    self._expect(f"m01c member {ref}")
+                finally:
+                    self.g("update-ref", "-d", ref, cwd=sib)
+
+    def test_m01d_a_ref_that_is_a_replacement_hides_nothing(self):
+        """refs/replace of the commit that holds the row, pointing at one that does not: the raw object is read."""
+        sha = self._hidden()
+        self.g("branch", "keep", sha)
+        main = self.g("rev-parse", "main").strip()
+        self.g("replace", "-f", sha, main)
+        self._expect("m01d replaced tip")
+
+    # ---- root refs / pseudo-refs of this worktree and of a member ---------------------------------------------
+    def test_m02_orig_head_after_reset(self):
+        _s2_row(self.fx.repo, self.RID)
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "c3")
+        self.g("reset", "-q", "--hard", "HEAD~1")
+        self._expect("m02 ORIG_HEAD")
+
+    def test_m02b_orig_head_in_a_member(self):
+        sib = self._member()
+        _s2_row(sib, self.RID)
+        self.g("add", "-A", cwd=sib)
+        self.g("commit", "-q", "-m", "c3", cwd=sib)
+        self.g("reset", "-q", "--hard", "HEAD~1", cwd=sib)
+        self._expect("m02b member ORIG_HEAD")
+
+    def _autostash(self, cwd, index_only=False):
+        """A conflicted `git merge --autostash` with the row uncommitted (or staged only) first."""
+        self._conflict_branch(cwd=cwd, branch="cs" + str(abs(hash(cwd)) % 9973))
+        branch = self.g("for-each-ref", "--format=%(refname:short)", "refs/heads/cs*", cwd=cwd).split()[0]
+        if index_only:
+            _s2_row(cwd, self.RID)
+            self.g("add", "--", "docs/workable_items.db", cwd=cwd)
+            with open(os.path.join(cwd, "docs", "workable_items.db"), "wb") as fh:
+                fh.write(subprocess.run(["git", "-C", cwd, "show", "HEAD:docs/workable_items.db"],
+                                        stdout=subprocess.PIPE, env=self.fx.env, check=True).stdout)
+        else:
+            _s2_row(cwd, self.RID)
+        r = run(["git", "merge", "--autostash", "--no-edit", branch], cwd, self.fx.env, check=False)
+        self.assertNotEqual(r.returncode, 0, "precondition: the merge conflicts: " + r.stdout + r.stderr)
+        self.assertEqual(self.g("rev-parse", "-q", "--verify", "MERGE_AUTOSTASH", cwd=cwd).strip() != "", True,
+                         "precondition: MERGE_AUTOSTASH names a commit")
+        self.assertFalse(_s2_has(cwd, self.RID), "precondition: the row left the working copy")
+        self.assertEqual(self.g("stash", "list", cwd=cwd).strip(), "", "precondition: not in refs/stash")
+
+    def test_m03_merge_autostash_this_worktree(self):
+        self._autostash(self.fx.repo)
+        self._expect("m03 MERGE_AUTOSTASH")
+
+    def test_m03b_merge_autostash_member(self):
+        sib = self._member(branch="other")
+        self.g("checkout", "-q", "-b", "mb", cwd=sib)
+        self._autostash(sib)
+        self._expect("m03b member MERGE_AUTOSTASH")
+
+    def test_m03c_merge_autostash_row_only_in_the_index_commit(self):
+        """The row is STAGED only (the working copy is the committed one): the autostash commit's tree has no
+        row, its SECOND parent (the index commit) has: a tip is read together with its non-first parents."""
+        self._autostash(self.fx.repo, index_only=True)
+        self._expect("m03c MERGE_AUTOSTASH index commit")
+
+    def test_m04_merge_head_only(self):
+        sha = self._hidden()
+        r = run(["git", "merge", "--no-ff", "--no-commit", sha], self.fx.repo, self.fx.env, check=False)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.g("restore", "--source=HEAD", "--staged", "--worktree", "--", "docs/workable_items.db")
+        self.assertEqual(self.g("rev-parse", "MERGE_HEAD").strip(), sha, "precondition")
+        self._expect("m04 MERGE_HEAD")
+
+    def _conflicting_pick(self, verb):
+        """`git cherry-pick` / `git revert` of a hidden commit that conflicts on the database, with the
+        database then restored to HEAD (the conflict resolved): only CHERRY_PICK_HEAD / REVERT_HEAD name it."""
+        sha = self._hidden()
+        con = sqlite3.connect(os.path.join(self.fx.repo, "docs", "workable_items.db"))
+        con.execute("UPDATE items SET title='moved' WHERE atm_id='CON-001'")
+        con.commit()
+        con.close()
+        self.g("commit", "-q", "-am", "main changes the database too")
+        r = run(["git", verb, sha], self.fx.repo, self.fx.env, check=False)
+        self.assertNotEqual(r.returncode, 0, f"precondition: {verb} conflicts: " + r.stdout + r.stderr)
+        return sha
+
+    def test_m05_cherry_pick_head_only(self):
+        sha = self._conflicting_pick("cherry-pick")
+        self.g("checkout", "HEAD", "--", "docs/workable_items.db")
+        head = "CHERRY_PICK_HEAD"
+        self.assertEqual(self.g("rev-parse", head).strip(), sha, "precondition")
+        self._expect("m05 CHERRY_PICK_HEAD")
+
+    def test_m05b_conflicted_index_stage_three_only(self):
+        sha = self._conflicting_pick("cherry-pick")
+        self.g("update-ref", "-d", "CHERRY_PICK_HEAD")
+        self.assertIn(" 3\t", self.g("ls-files", "-u", "--", "docs/workable_items.db"), "precondition: stage 3")
+        self.assertNotEqual(run(["git", "rev-parse", "-q", "--verify", "CHERRY_PICK_HEAD"], self.fx.repo, self.fx.env,
+                                check=False).returncode, 0, "precondition")
+        self._expect("m05b stage 3")
+
+    def test_m06_revert_head_only(self):
+        sha = self._conflicting_pick("revert")
+        self.g("checkout", "HEAD", "--", "docs/workable_items.db")
+        self.assertEqual(self.g("rev-parse", "REVERT_HEAD").strip(), sha, "precondition")
+        self._expect("m06 REVERT_HEAD")
+
+    def test_m07_rebase_in_progress_is_blind(self):
+        self._conflict_branch(branch="rb")
+        r = run(["git", "rebase", "rb"], self.fx.repo, self.fx.env, check=False)
+        self.assertNotEqual(r.returncode, 0, "precondition: the rebase stops: " + r.stdout + r.stderr)
+        self.assertTrue(os.path.isdir(os.path.join(self._git_d(), "rebase-merge")), "precondition")
+        self._blind("m07 rebase")
+
+    def test_m08_bisect_this_worktree_and_member(self):
+        sha = self._hidden()
+        sib = self._member()
+        for where, cwd in (("this", self.fx.repo), ("member", sib)):
+            with self.subTest(where=where):
+                run(["git", "bisect", "start", sha, "main"], cwd, self.fx.env, check=False)
+                self.g("checkout", "-q", "--detach", "main", cwd=cwd)
+                try:
+                    self.assertEqual(self.g("rev-parse", "refs/bisect/bad", cwd=cwd).strip(), sha, "precondition")
+                    self._expect(f"m08 bisect {where}")
+                finally:
+                    run(["git", "bisect", "reset"], cwd, self.fx.env, check=False)
+
+    def test_m09_root_ref_unknown_name_by_content(self):
+        sha = self._hidden()
+        _s2_write(os.path.join(self._git_d(), "SOME_NEW_REF"), sha + "\n")
+        self._expect("m09 unknown root ref holding an object name")
+
+    def test_m09b_root_ref_unknown_name_garbage_is_blind(self):
+        _s2_write(os.path.join(self._git_d(), "SOME_NEW_REF"), "this is not an object name\n")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("SOME_NEW_REF", p.stderr)
+
+    def test_m09c_known_text_files_and_symbolic_root_refs_are_not_refs(self):
+        _s2_write(os.path.join(self._git_d(), "MERGE_MSG"), "Merge branch x\n")
+        _s2_write(os.path.join(self._git_d(), "NOTES_MERGE_REF"), "ref: refs/notes/commits\n")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-003"), p.stderr)
+
+    def test_m09d_notes_merge_in_progress_is_blind(self):
+        os.mkdir(os.path.join(self._git_d(), "NOTES_MERGE_WORKTREE"))
+        self._blind("m09d notes merge")
+        p = self.run_tool("next")
+        self.assertIn("in progress", p.stderr, "refused for the right reason (not as a root-ref file that is no regular file)")
+
+    def test_m10_fetch_head_and_merge_head_of_several_lines(self):
+        sha = self._hidden()
+        main = self.g("rev-parse", "main").strip()
+        _s2_write(os.path.join(self._git_d(), "FETCH_HEAD"), f"{main}\t\tbranch 'main' of u\n{sha}\tnot-for-merge\tbranch 't' of u\n")
+        self._expect("m10 FETCH_HEAD second line")
+        os.unlink(os.path.join(self._git_d(), "FETCH_HEAD"))
+        sib = self._member()
+        _s2_write(os.path.join(self._git_d(), "worktrees", "sib", "MERGE_HEAD"), f"{main}\n{sha}\n")
+        self._expect("m10 member MERGE_HEAD second line")
+
+    def test_m10b_real_fetch_of_two_refs_names_a_tip(self):
+        """A real `git fetch` of two refs from another repository: FETCH_HEAD has two lines, the commit holding
+        the row is named only on the second (the branch that made it known is then deleted)."""
+        sha = self._hidden()
+        self.g("branch", "held", sha)
+        other = os.path.join(self.fx.root, "up")
+        run(["git", "clone", "-q", "--no-local", self.fx.repo, other], self.fx.root, self.fx.env)
+        self.g("branch", "-D", "held")
+        run(["git", "fetch", "-q", other, "main", "refs/remotes/origin/held"], self.fx.repo, self.fx.env)
+        lines = open(os.path.join(self._git_d(), "FETCH_HEAD")).read().splitlines()
+        self.assertEqual(len(lines), 2, "precondition")
+        self.assertEqual(self.g("for-each-ref", "--contains", sha).strip(), "", "precondition: no ref names it")
+        self._expect("m10b real FETCH_HEAD")
+
+    # ---- stash (all entries, any worktree), index (all stages), working copies --------------------------------
+    def test_m11_stash_entries_this_worktree_and_member(self):
+        _s2_row(self.fx.repo, "CON-003")
+        self.g("stash", "-q")
+        _s2_row(self.fx.repo, "CON-004")
+        self.g("stash", "-q")
+        sib = self._member()
+        _s2_row(sib, "CON-005")
+        self.g("stash", "-q", cwd=sib)
+        self.assertEqual(len(self.g("stash", "list").splitlines()), 3, "precondition")
+        self._expect("m11 three stash entries", want="CON-006", held="CON-005")
+        c = self.run_tool("check", "CON-003")
+        self.assertEqual(c.returncode, 1, c.stdout)
+
+    def test_m12_staged_only_row_in_the_index(self):
+        sib = self._member()
+        for where, cwd in (("this", self.fx.repo), ("member", sib)):
+            with self.subTest(where=where):
+                _s2_row(cwd, self.RID)
+                self.g("add", "--", "docs/workable_items.db", cwd=cwd)
+                with open(os.path.join(cwd, "docs", "workable_items.db"), "wb") as fh:
+                    fh.write(subprocess.run(["git", "-C", cwd, "show", "HEAD:docs/workable_items.db"],
+                                            stdout=subprocess.PIPE, env=self.fx.env, check=True).stdout)
+                self.assertFalse(_s2_has(cwd, self.RID), "precondition")
+                try:
+                    self._expect(f"m12 index {where}")
+                finally:
+                    self.g("reset", "-q", "--", "docs/workable_items.db", cwd=cwd)
+
+    def test_m13_uncommitted_row_in_this_worktree_and_member(self):
+        sib = self._member()
+        _s2_row(sib, self.RID)
+        self._expect("m13 member working copy")
+        _s2_row(self.fx.repo, "CON-004")
+        self._expect("m13 this working copy", want="CON-005", held="CON-004")
+
+    def test_m14_database_tracked_but_missing_is_blind(self):
+        _s2_row(self.fx.repo, self.RID)
+        os.rename(os.path.join(self.fx.repo, "docs"), os.path.join(self.fx.root, "docs.volume"))
+        os.mkdir(os.path.join(self.fx.repo, "docs"))
+        self._blind("m14 this worktree")
+
+    def test_m14b_database_tracked_but_missing_in_a_member_is_blind(self):
+        sib = self._member()
+        _s2_row(sib, self.RID)
+        os.rename(os.path.join(sib, "docs"), os.path.join(self.fx.root, "sibdocs.volume"))
+        os.mkdir(os.path.join(sib, "docs"))
+        self._blind("m14b member")
+
+    def test_m14c_database_file_deleted_and_directory_gone_is_blind(self):
+        _s2_row(self.fx.repo, self.RID)
+        shutil.move(os.path.join(self.fx.repo, "docs"), os.path.join(self.fx.root, "docs.moved"))
+        self._blind("m14c docs moved away")
+
+    def test_m14d_staged_deletion_and_skip_worktree_are_not_blind(self):
+        """The working copy absent is no doubt when git itself says so: a staged deletion (the index no
+        longer tracks it: the committed copy is still read) or a skip-worktree entry (sparse checkout)."""
+        os.unlink(os.path.join(self.fx.repo, "docs", "workable_items.db"))
+        self.g("rm", "-q", "--cached", "--", "docs/workable_items.db")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-003"), "staged deletion: " + p.stderr)
+        self.g("reset", "-q", "--", "docs/workable_items.db")
+        self.g("update-index", "--skip-worktree", "--", "docs/workable_items.db")
+        self.assertFalse(os.path.exists(os.path.join(self.fx.repo, "docs", "workable_items.db")), "precondition")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-003"), "skip-worktree: " + p.stderr)
+
+    # ---- linked worktrees: present, moved, locked, prunable ----------------------------------------------------
+    def test_m15_member_detached_head_commit_is_a_tip(self):
+        sha = self._hidden()
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "--detach", sib, sha)
+        self.g("checkout", "-q", "--detach", "main", cwd=sib)
+        self.g("worktree", "add", "-q", "--detach", os.path.join(self.fx.root, "sib2"), sha)
+        self._expect("m15 member HEAD")
+
+    def test_m16_prunable_locked_moved_members_are_blind(self):
+        sib = self._member("sibp")
+        _s2_row(sib, self.RID)
+        _rmtree_inside(self.fx.root, sib)
+        self._blind("m16 prunable")
+        self.g("worktree", "prune")
+        sib2 = self._member("sibl")
+        _s2_row(sib2, self.RID)
+        self.g("worktree", "lock", "--reason", "drive", sib2)
+        os.rename(sib2, sib2 + ".volume")
+        os.mkdir(sib2)
+        self._blind("m16 locked at a mount point")
+
+    # ---- object store: alternates, shallow ----------------------------------------------------------------------
+    def test_m17_objects_through_alternates(self):
+        sha = self._hidden()
+        self.g("branch", "held", sha)
+        shared = os.path.join(self.fx.root, "shared")
+        r = run(["git", "clone", "-q", "--shared", "--ref-format=" + self.FMT, self.fx.repo, shared], self.fx.root, self.fx.env,
+                check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.exists(os.path.join(shared, ".git", "objects", "info", "alternates")), "precondition")
+        p = self.run_tool("next", cwd=shared)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-004"), p.stderr)
+        self.assertEqual(self.run_tool("check", self.RID, cwd=shared).returncode, 1)
+
+    def test_m18_shallow_clone_is_blind(self):
+        for i in range(2):
+            self._commit_file(f"f{i}.txt", "x\n")
+        shallow = os.path.join(self.fx.root, "shallow")
+        r = run(["git", "clone", "-q", "--depth=1", "--no-local", "--ref-format=" + self.FMT, self.fx.repo, shallow],
+                self.fx.root, self.fx.env, check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        p = self.run_tool("next", cwd=shallow)
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+
+    # ---- text sources: notes, reservations --------------------------------------------------------------------
+    def test_m19_note_text_and_commit_message_name_the_id(self):
+        self.g("notes", "add", "-m", self.RID + " is promised to the release item", "main")
+        self._expect("m19 note")
+
+    def test_m20_real_git_ops_do_not_refuse_a_clean_repository(self):
+        """False-refusal guards (§11.4.201(1)): after commit, reset, stash pop, merge, bisect reset, gc, a clean
+        repository is answered, in both ref formats."""
+        _s2_row(self.fx.repo, "CON-003")
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "c3")
+        self.g("reset", "-q", "--hard", "HEAD~1")
+        _s2_row(self.fx.repo, "CON-004")
+        self.g("stash", "-q")
+        self.g("stash", "pop", "-q")
+        self.g("gc", "-q")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-005"), p.stderr)
+
+    # ---- unit level: the readers' own fail-closed rules ------------------------------------------------------
+    def _mod(self):
+        return V2S1Test._module(self)
+
+    def _env_scope(self):
+        saved = dict(os.environ)
+        os.environ.update(self.fx.env)
+        return saved
+
+    def _paths(self, mod):
+        return (self.fx.repo, mod._git_path(self.fx.repo, "--git-common-dir", "c"),
+                mod._git_path(self.fx.repo, "--git-dir", "g"))
+
+    def test_m21_git_lists_a_root_ref_with_no_file_is_blind_in_the_files_format(self):
+        if self.FMT != "files":
+            self.skipTest("a root ref without a file is the normal reftable state")
+        mod = self._mod()
+        saved = self._env_scope()
+        try:
+            real = mod.for_each_ref
+            top, common, gitdir = self._paths(mod)
+            mod.for_each_ref = lambda t, g=None, root=False: real(t, g, root) + ([("a" * 40, "commit", "GHOST_REF")] if root else [])
+            with self.assertRaises(mod.Blind) as cm:
+                mod.git_state_tips(top, common, gitdir)
+            self.assertIn("GHOST_REF", str(cm.exception))
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_m22_a_git_without_root_ref_listing_is_blind_in_reftable_and_files_only_in_files(self):
+        mod = self._mod()
+        saved = self._env_scope()
+        try:
+            top, common, gitdir = self._paths(mod)
+            mod.root_refs_supported = lambda t: False
+            if self.FMT == "reftable":
+                with self.assertRaises(mod.Blind) as cm:
+                    mod.git_state_tips(top, common, gitdir)
+                self.assertIn("2.48", str(cm.exception))
+            else:
+                self.assertIsInstance(mod.git_state_tips(top, common, gitdir), set)
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_m23_stash_second_reader_must_agree(self):
+        _s2_row(self.fx.repo, "CON-003")
+        self.g("stash", "-q")
+        mod = self._mod()
+        saved = self._env_scope()
+        try:
+            top, common, _ = self._paths(mod)
+            stash = self.g("rev-parse", "refs/stash").strip()
+            self.assertTrue(mod.stash_commits(top, common, stash), "control: the real stash is read")
+            real_git = mod.git
+
+            def lying(repo, *a, **k):
+                if a[:1] == ("rev-parse",) and any("refs/stash@{" in x for x in a) and "--verify" not in a:
+                    return b"f" * 40 + b"\n"
+                return real_git(repo, *a, **k)
+
+            def beyond(repo, *a, **k):
+                if a[:1] == ("rev-parse",) and "--verify" in a and any("refs/stash@{" in x for x in a):
+                    return (stash + "\n").encode()
+                return real_git(repo, *a, **k)
+            for name, fn in (("by-index answers another commit", lying), ("an entry beyond the list exists", beyond)):
+                with self.subTest(name):
+                    mod.git = fn
+                    try:
+                        with self.assertRaises(mod.Blind):
+                            mod.stash_commits(top, common, stash)
+                    finally:
+                        mod.git = real_git
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_m25_stash_entries_must_equal_the_reflog_file_in_the_files_format(self):
+        """Files format only (the reftable store has no reflog file): git answers (both readers) one entry more
+        than the reflog file holds -> BLIND. Kills V2S2-stash-file-compare-never."""
+        if self.FMT != "files":
+            self.skipTest("the reflog file exists only in the files format")
+        _s2_row(self.fx.repo, "CON-003")
+        self.g("stash", "-q")
+        mod = self._mod()
+        saved = self._env_scope()
+        try:
+            top, common, _ = self._paths(mod)
+            stash = self.g("rev-parse", "refs/stash").strip()
+            extra = self.g("rev-parse", "main").strip()
+            real_git = mod.git
+
+            def liar(repo, *a, **k):
+                if a[:2] == ("log", "-g"):
+                    return real_git(repo, *a, **k) + extra.encode() + b"\n"
+                if a[:1] == ("rev-parse",) and "--verify" not in a and any("refs/stash@{" in x for x in a):
+                    refs = [x for x in a if x.startswith("refs/stash@{")]
+                    head = real_git(repo, "rev-parse", *refs[:-1]) if len(refs) > 1 else b""
+                    return head + extra.encode() + b"\n"
+                return real_git(repo, *a, **k)
+            mod.git = liar
+            try:
+                with self.assertRaises(mod.Blind) as cm:
+                    mod.stash_commits(top, common, stash)
+                print("\nm25 Blind:", cm.exception)
+                self.assertIn("reflog holds", str(cm.exception))
+            finally:
+                mod.git = real_git
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_m26_an_unlistable_git_directory_is_blind(self):
+        """The root-ref files are found by listing the git directory: a directory that cannot be listed is
+        BLIND, not 'no root refs'. Kills V2S2-unlistable-git-dir-accepted."""
+        mod = self._mod()
+        saved = self._env_scope()
+        try:
+            top, common, gitdir = self._paths(mod)
+            real = mod.os.listdir
+
+            def broken(path=".", *a, **k):
+                if os.path.realpath(path) == os.path.realpath(gitdir):
+                    raise PermissionError(13, "Permission denied")
+                return real(path, *a, **k)
+            mod.os.listdir = broken
+            try:
+                with self.assertRaises(mod.Blind) as cm:
+                    mod._root_ref_files(gitdir)
+                self.assertIn("cannot be listed", str(cm.exception))
+                with self.assertRaises(mod.Blind):
+                    mod.git_state_tips(top, common, gitdir)
+            finally:
+                mod.os.listdir = real
+        finally:
+            os.environ.clear()
+            os.environ.update(saved)
+
+    def test_m24_submodule_member_and_environment_redirects(self):
+        """A superproject's submodule with a linked worktree holding the row (the tool runs in the submodule)."""
+        sup = os.path.join(self.fx.root, "super")
+        os.makedirs(sup)
+        run(["git", "init", "-q", "--ref-format=" + self.FMT], sup, self.fx.env)
+        run(["git", "-c", "protocol.file.allow=always", "submodule", "add", "-q", self.fx.repo, "sub"], sup, self.fx.env)
+        sub = os.path.join(sup, "sub")
+        wt = os.path.join(self.fx.root, "subwt")
+        run(["git", "worktree", "add", "-q", "-b", "w", wt], sub, self.fx.env)
+        _s2_row(wt, self.RID)
+        self._expect("m24 submodule worktree", cwd=sub)
+        env = dict(self.fx.env, GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.worktree", GIT_CONFIG_VALUE_0=wt)
+        p = self.run_tool("next", cwd=sub, env=env)
+        self.assertIn((p.returncode, p.stdout.strip()), {(0, "CON-004"), (2, "")}, p.stderr)
+
+
+class V2S2MatrixReftable(_S2Matrix, unittest.TestCase):
+    FMT = "reftable"
+
+
+class V2S2MatrixFiles(_S2Matrix, unittest.TestCase):
+    FMT = "files"
+
+
 READ_SITES: dict = {
     "_absent_proof": ("tested", ["test_s1_stat_present_by_property", "test_s1_unexaminable_parent_is_blind"]),
     "_dotgit_target": ("tested", ["test_s1_gitfile_names_another_registration",
@@ -7121,6 +8018,10 @@ READ_SITES: dict = {
                                "test_s1_pseudo_ref_naming_a_missing_object_is_blind"]),
     "git_state_tips": ("tested", ["test_s1_pseudo_refs_each_name_a_tip", "test_s1_rebase_in_progress_is_blind",
                                   "test_s1_sequencer_and_rebase_apply_dirs_are_blind"]),
+    "_root_ref_files": ("tested", ["test_m09_root_ref_unknown_name_by_content", "test_m09b_root_ref_unknown_name_garbage_is_blind"]),
+    "root_refs_supported": ("tested", ["test_m22_a_git_without_root_ref_listing_is_blind_in_reftable_and_files_only_in_files"]),
+    "_non_first_parents": ("tested", ["test_m03c_merge_autostash_row_only_in_the_index_commit"]),
+    "tracked_but_missing": ("tested", ["test_m14_database_tracked_but_missing_is_blind", "test_m14d_staged_deletion_and_skip_worktree_are_not_blind"]),
     "index_blobs": ("tested", ["test_s1_staged_only_row_in_a_member", "test_s1_conflicted_index_alone_stage_three"]),
     "git": ("tested", ["test_vis_for_each_ref_empty", "test_vis_rev_list_empty"]),
     "check_platform": ("tested", ["test_vis_platform_floors"]),
@@ -7174,7 +8075,7 @@ READ_SITES: dict = {
     "read_objects": ("tested", ["test_vis_cat_file_batch_yields_nothing", "test_vis_cat_file_batch_wrong_bytes"]),
     "cat_file_batch": ("tested", ["test_vis_cat_file_batch_yields_nothing"]),
     "tag_messages": ("tested", ["test_vis_cat_file_batch_yields_nothing"]),
-    "stash_commits": ("tested", ["test_vis_stash_log_empty", "test_vis_stash_parents_empty"]),
+    "stash_commits": ("tested", ["test_vis_stash_log_empty", "test_vis_stash_parents_empty", "test_m23_stash_second_reader_must_agree"]),
     "scan_blobs": ("tested", ["test_vis_cat_file_batch_yields_nothing"]),
     "reserve": ("tested", ["test_vis_reservation_read_back", "test_vis_f2_reserve_never_writes_through_a_symbolic_ref"]),
     "create_ref": ("tested", ["test_vis_reservation_read_back", "test_f5_stale_ref_lock_is_blind_and_named"]),

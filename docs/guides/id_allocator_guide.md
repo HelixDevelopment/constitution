@@ -823,3 +823,25 @@ does not have, one that is not a regular file, a rebase, `git am` or cherry-pick
 (`rebase-merge`, `rebase-apply`, `sequencer`) and (reftable) a per-worktree ref list that cannot be read are BLIND
 (exit 2, nothing printed, no reservation): finish or abort the operation, or repair the registration, then retry.
 On reftable repositories the per-worktree refs of EVERY registration are asked for as that git directory.
+
+## Sources added by review s2 (the inventory by property, both ref formats)
+
+Root refs are no longer a fixed list of names: in BOTH ref formats every root ref of this worktree and of every
+registration is a tip (`ORIG_HEAD`, `MERGE_AUTOSTASH`, `AUTO_MERGE`, `CHERRY_PICK_HEAD`, any capital-letter name
+git adds later), together with the non-first parents of each (an autostash keeps the uncommitted rows in its INDEX
+commit). The files format is read from the git directory (a capital-name file that holds an object name is a tip, a
+symbolic `ref: refs/...` is nothing of its own, any other content is BLIND naming the file) and cross-checked with
+`git for-each-ref --include-root-refs`; in a reftable repository those refs live in the ref store and have no file,
+so the listing is the only reader and it needs **git 2.48 or newer**: with an older git a reftable repository is
+BLIND (upgrade git). `FETCH_HEAD` and `MERGE_HEAD` are files in both formats and every line of them is read.
+A `NOTES_MERGE_WORKTREE` directory (a notes merge in progress) is BLIND like a rebase.
+
+The stash is read twice, with readers that work in both formats (`git log -g` against `refs/stash@{N}` by index,
+and `refs/stash@{N}` for N = the entry count must not exist); the reflog file is compared only in the files format.
+
+A database that the git index tracks but whose working copy is absent (an unmounted volume under a real mount
+point, a directory moved away, a file deleted and not yet staged) is BLIND: restore it, or stage its deletion
+(`git rm`); a staged deletion and a skip-worktree entry (sparse checkout) are not BLIND.
+
+Reflogs are deliberately not read (a commit only a reflog names is an old unreachable commit); this is recorded as an
+open decision in `docs/findings/id_allocator_decision_points.md` section I.

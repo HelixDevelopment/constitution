@@ -1105,12 +1105,14 @@ def _absent_proof(path: str, label: str) -> bool:
     raise Blind(f"{label}: stat reported the path absent but every component exists: it cannot be told")
 
 
-def for_each_ref(top: str, gitdir: str | None = None) -> list[tuple[str, str, str]]:
+def for_each_ref(top: str, gitdir: str | None = None, root: bool = False) -> list[tuple[str, str, str]]:
     """(object, type, name) of every ref. NUL-terminated records, names decoded with
     os.fsdecode (a ref name need not be UTF-8). `gitdir`: the refs as that git directory (a
-    registration, or the common directory) sees them."""
+    registration, or the common directory) sees them. `root`: also the root refs of that git
+    directory (HEAD, ORIG_HEAD, MERGE_AUTOSTASH, ...: names without a slash; git >= 2.48)."""
     where = [f"--git-dir={gitdir}"] if gitdir else []
-    out = git(top, *where, "for-each-ref", "--format=%(objectname) %(objecttype) %(refname)%00")
+    flag = ["--include-root-refs"] if root else []
+    out = git(top, *where, "for-each-ref", *flag, "--format=%(objectname) %(objecttype) %(refname)%00")
     refs = []
     for rec in out.split(b"\0\n"):
         if not rec:
@@ -1221,22 +1223,37 @@ def _reftable_refs(top: str, common: str, gitdir: str, scan: Scan, rx: re.Patter
     return refs, others
 
 
-# Git state outside refs/ that names commits (review s1 S1-5, operator decision 2026-12-18: FAIL CLOSED).
-# A conflicted `git pull` leaves the incoming commit ONLY in FETCH_HEAD and MERGE_HEAD (and index stage 3);
-# a cherry-pick, revert, rebase, bisect or reset leaves one in the others. Each is a tip.
-PSEUDO_REFS = ("FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
-               "AUTO_MERGE", "BISECT_HEAD")
-# While one of these exists a rebase, `git am` or a cherry-pick/revert sequence is half done: its todo
-# list, its saved heads and its patches name commits this tool does not read: BLIND, finish or abort it.
-IN_PROGRESS = ("rebase-merge", "rebase-apply", "sequencer")
+# Git state outside refs/ that names commits (review s1 S1-5 and review s2 S2-1, S2-2; operator decision
+# 2026-12-18: FAIL CLOSED). The class, by PROPERTY and not by a list of names: every ROOT REF of every git
+# directory (a name of capitals and underscores directly in the git directory: HEAD, FETCH_HEAD, MERGE_HEAD,
+# ORIG_HEAD, MERGE_AUTOSTASH, AUTO_MERGE, CHERRY_PICK_HEAD, REVERT_HEAD, REBASE_HEAD, BISECT_HEAD,
+# BISECT_EXPECTED_REV, NOTES_MERGE_PARTIAL, ... and any name a later git adds). Two readers:
+#   (a) the files of the git directory, whatever the ref format (FETCH_HEAD and MERGE_HEAD are files in BOTH
+#       formats; every root ref is a file in the files format), read by CONTENT: a file whose first word is an
+#       object name names commits;
+#   (b) `git for-each-ref --include-root-refs` as that git directory (git >= 2.48): in the reftable format
+#       every root ref except FETCH_HEAD and MERGE_HEAD lives INSIDE the ref store and has no file (measured,
+#       git 2.53.0: AUTO_MERGE, ORIG_HEAD, MERGE_AUTOSTASH), so this is the ONLY reader that sees them; in the
+#       files format it is the cross-check: a root ref git lists without a file is BLIND.
+# A git too old for (b) is BLIND in a reftable repository and read by (a) alone in a files repository.
+# A capital-letter name that is none of those (not an object name, not a symbolic ref, not a known text file
+# such as COMMIT_EDITMSG) is BLIND, naming it: a root ref this tool does not recognise is never skipped.
+ROOT_REF_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
+ROOT_TEXT_FILES = frozenset({"COMMIT_EDITMSG", "MERGE_MSG", "MERGE_MODE", "MERGE_RR", "SQUASH_MSG", "TAG_EDITMSG",
+                             "BISECT_LOG", "BISECT_START", "BISECT_TERMS", "BISECT_NAMES", "BISECT_ANCESTORS_OK",
+                             "GITGUI_EDITMSG", "GITGUI_MSG", "GITGUI_BCK"})
+# While one of these exists a rebase, `git am`, a cherry-pick/revert sequence or a notes merge is half done:
+# its todo list, its saved heads, its patches and its conflicting notes name commits this tool does not read:
+# BLIND, finish or abort it.
+IN_PROGRESS = ("rebase-merge", "rebase-apply", "sequencer", "NOTES_MERGE_WORKTREE")
 PSEUDO_REF_LIMIT = 1 << 24
 
 
 def _pseudo_ref(top: str, gitdir: str, name: str) -> set:
-    """The object names one pseudo-ref file holds (each line starts with one); an absent file holds
-    none. A link, a file that is not regular, one that cannot be read, a line that does not start with
-    an object name, an all-zero name, an empty file (FETCH_HEAD alone may be empty) or an object this
-    repository does not have is BLIND, naming the file."""
+    """The object names one root-ref file holds (each line starts with one); an absent file holds
+    none, a symbolic ref (`ref: refs/...`) none of its own. A link, a file that is not regular, one that
+    cannot be read, a line that does not start with an object name, an all-zero name, an empty file
+    (FETCH_HEAD alone may be empty) or an object this repository does not have is BLIND, naming the file."""
     path = os.path.join(gitdir, name)
     try:
         st = os.lstat(path)
@@ -1253,6 +1270,8 @@ def _pseudo_ref(top: str, gitdir: str, name: str) -> set:
         raise Blind(f"{show(path)} cannot be read ({e.strerror})") from e
     if len(raw) > PSEUDO_REF_LIMIT:
         raise Blind(f"{show(path)} is larger than {PSEUDO_REF_LIMIT} bytes")
+    if raw.startswith(b"ref:") and raw.count(b"\n") <= 1 and os.fsdecode(raw[4:].strip()).startswith("refs/"):
+        return set()   # a symbolic root ref: the ref it names is read with the refs
     shas: set = set()
     for line in raw.split(b"\n"):
         if not line.strip():
@@ -1260,7 +1279,8 @@ def _pseudo_ref(top: str, gitdir: str, name: str) -> set:
         word = line.split(None, 1)[0].decode("ascii", "replace")
         if not _SHA.fullmatch(word) or not word.strip("0"):
             raise Blind(f"{show(path)} holds a line that does not start with an object name ({line[:60]!r}): "
-                        "it is damaged; finish or abort the operation it belongs to, or remove the file")
+                        "it is damaged or is a root ref this tool does not recognise; finish or abort the "
+                        "operation it belongs to, or remove the file")
         shas.add(word)
     if not shas:
         if name == "FETCH_HEAD":
@@ -1273,19 +1293,71 @@ def _pseudo_ref(top: str, gitdir: str, name: str) -> set:
     return shas
 
 
+def _root_ref_files(gitdir: str) -> list[str]:
+    """Every capital-letter entry directly in the git directory that is not HEAD (read through the
+    worktree list), not a known text file and not an in-progress directory (BLIND before this)."""
+    try:
+        names = os.listdir(gitdir)
+    except OSError as e:
+        raise Blind(f"the git directory {show(gitdir)} cannot be listed ({e.strerror})") from e
+    return sorted(n for n in names if ROOT_REF_NAME.fullmatch(n) and n != "HEAD" and n not in ROOT_TEXT_FILES
+                  and n not in IN_PROGRESS)
+
+
+def root_refs_supported(top: str) -> bool:
+    """True when this git lists root refs (`for-each-ref --include-root-refs`, git >= 2.48)."""
+    proc = subprocess.run(["git", "-C", top, "for-each-ref", "--include-root-refs", "--count=1", "--format=%(refname)"],
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
+    return proc.returncode == 0
+
+
+def _non_first_parents(top: str, shas: set) -> set:
+    """The parents after the first of every commit among `shas`: the index and untracked-files commits
+    of an autostash commit, the other sides of a merge. They are tips as well (their trees are read)."""
+    if not shas:
+        return set()
+    kinds = git(top, "cat-file", "--batch-check=%(objectname) %(objecttype)",
+                input_bytes="".join(f"{x}\n" for x in sorted(shas)).encode())
+    commits = sorted(ln.split()[0] for ln in kinds.decode("ascii", "replace").split("\n")
+                     if ln.endswith(" commit"))
+    if not commits:
+        return set()
+    rows = git(top, "rev-list", "--no-walk=unsorted", "--parents", *commits).decode("ascii").split("\n")
+    out: set = set()
+    for row in rows:
+        out.update(row.split()[2:])
+    return out
+
+
 def git_state_tips(top: str, common: str, gitdir: str) -> set:
-    """The commits named by the pseudo-refs of this worktree, of every registration and of the common
-    directory; BLIND while a rebase, `git am` or a cherry-pick/revert sequence is in progress in any of them."""
+    """The commits named by the root refs of this worktree, of every registration and of the common
+    directory (both readers above); BLIND while a rebase, `git am`, a cherry-pick/revert sequence or a
+    notes merge is in progress in any of them."""
+    fmt = git(top, "rev-parse", "--show-ref-format")
+    supported = root_refs_supported(top)
+    if fmt == b"reftable\n" and not supported:
+        raise Blind("this git cannot list root refs (`for-each-ref --include-root-refs` needs git 2.48): in a "
+                    "reftable repository ORIG_HEAD, MERGE_AUTOSTASH, AUTO_MERGE and the other root refs live in "
+                    "the ref store and cannot be read; upgrade git")
     tips: set = set()
     for d in [gitdir] + _other_worktree_dirs(common, gitdir):
         for name in IN_PROGRESS:
             if os.path.lexists(os.path.join(d, name)):
-                raise Blind(f"a rebase, `git am` or cherry-pick/revert sequence is in progress ({show(os.path.join(d, name))}): "
+                raise Blind(f"a rebase, `git am`, cherry-pick/revert sequence or notes merge is in progress ({show(os.path.join(d, name))}): "
                             "the commits it holds are not read; finish or abort it (`git rebase --continue` or --abort, "
-                            "`git cherry-pick --abort`), then retry")
-        for name in PSEUDO_REFS:
+                            "`git cherry-pick --abort`, `git notes merge --abort`), then retry")
+        names = _root_ref_files(d)
+        for name in names:
             tips |= _pseudo_ref(top, d, name)
-    return tips
+        if supported:
+            for sha, _, name in for_each_ref(top, d, root=True):
+                if "/" in name or name == "HEAD":
+                    continue
+                if fmt == b"files\n" and name not in names:
+                    raise Blind(f"git lists the root ref {show(name)} of {show(d)} but there is no file of that name: "
+                                "what it names cannot be told")
+                tips.add(sha)
+    return tips | _non_first_parents(top, tips)
 
 
 def index_blobs(wt: str, db_path: str) -> dict:
@@ -1309,6 +1381,24 @@ def index_blobs(wt: str, db_path: str) -> dict:
         parts = stages.setdefault(int(stage), [None] * len(paths))
         parts[[os.fsencode(x) for x in paths].index(path)] = sha.decode("ascii")
     return {k: tuple(v) for k, v in stages.items()}
+
+
+def tracked_but_missing(wt: str, db_path: str, label: str) -> None:
+    """A database that the index of worktree `wt` tracks but whose working copy is absent is BLIND (review
+    s2 S2-3: an unmounted volume under a real mount point, a directory moved away, a file deleted and not yet
+    staged: every path component is real, so the absence cannot be told from "it was never there", and the rows
+    only it holds are not read). Not BLIND: a staged deletion (the index no longer tracks it) and a
+    skip-worktree entry (sparse checkout: git itself does not expect the file; the index blob is read)."""
+    out = git(wt, "ls-files", "-t", "-z", "--", db_path)
+    for ent in out.split(b"\0"):
+        if not ent:
+            continue
+        tag, _, path = ent.partition(b" ")
+        if path != os.fsencode(db_path) or len(tag) != 1:
+            raise Blind(f"git ls-files -t: unexpected record {ent[:80]!r} in {show(wt)}")
+        if tag != b"S":
+            raise Blind(f"{label}: git tracks the database but its working copy is absent (a volume that is not "
+                        "mounted? a directory moved away?): restore it, or stage its deletion (`git rm`), then retry")
 
 
 def ref_held(top: str, prefix: str, n: int) -> bool:
@@ -1560,10 +1650,14 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     work_db = os.path.join(top, db_path)
     if db_present(work_db, f"worktree:{db_path}"):
         read_db(work_db, f"worktree:{db_path}", prefix, scan)
+    else:
+        tracked_but_missing(top, db_path, f"worktree:{db_path}")
     for wt in members:
         sib_db = os.path.join(wt, db_path)
         if db_present(sib_db, f"worktree:{show(wt)}:{db_path}"):
             read_db(sib_db, f"worktree:{wt}:{db_path}", prefix, scan)
+        else:
+            tracked_but_missing(wt, db_path, f"worktree:{show(wt)}:{db_path}")
     for extra in extra_dbs:
         if not db_present(extra, f"--db {extra}"):
             raise Blind(f"--db {extra} does not exist")
@@ -2097,16 +2191,27 @@ def stash_commits(top: str, common: str, stash: str | None) -> list[str]:
     git lists are compared with the reflog file, their parents with the commit objects."""
     if stash is None:
         return []
-    entries = set(git(top, "log", "-g", "--format=%H", "refs/stash").decode("ascii").split())
-    try:
-        with open(os.path.join(common, "logs", "refs", "stash"), "rb") as fh:
-            logged = {line.split(b" ")[1].decode("ascii") for line in fh.read().split(b"\n") if line}
-    except FileNotFoundError:
-        logged = set()
-    except (OSError, IndexError, UnicodeDecodeError) as e:
-        raise Blind(f"the stash reflog cannot be read ({e})") from e
-    if entries != logged:
-        raise Blind(f"git log -g lists {len(entries)} stash entries, the stash reflog holds {len(logged)}")
+    listed = git(top, "log", "-g", "--format=%H", "refs/stash").decode("ascii").split()   # newest first
+    entries = set(listed)
+    # second reader, one that works in BOTH ref formats (the reftable store keeps no reflog FILE): the
+    # reflog entries by index, `refs/stash@{N}`, which must equal the list in order, and N = len must not exist
+    # (review s2 S2-4: comparing with the file logs/refs/stash refused every call in a reftable repository)
+    if listed:
+        by_index = git(top, "rev-parse", *[f"refs/stash@{{{i}}}" for i in range(len(listed))]).decode("ascii").split()
+        if by_index != listed:
+            raise Blind(f"git log -g lists {len(listed)} stash entries and refs/stash@{{N}} answers differently")
+    if git(top, "rev-parse", "--verify", "-q", f"refs/stash@{{{len(listed)}}}", check=False).strip():
+        raise Blind(f"git log -g lists {len(listed)} stash entries but refs/stash@{{{len(listed)}}} exists")
+    if git(top, "rev-parse", "--show-ref-format") == b"files\n":
+        try:
+            with open(os.path.join(common, "logs", "refs", "stash"), "rb") as fh:
+                logged = {line.split(b" ")[1].decode("ascii") for line in fh.read().split(b"\n") if line}
+        except FileNotFoundError:
+            logged = set()
+        except (OSError, IndexError, UnicodeDecodeError) as e:
+            raise Blind(f"the stash reflog cannot be read ({e})") from e
+        if entries != logged:
+            raise Blind(f"git log -g lists {len(entries)} stash entries, the stash reflog holds {len(logged)}")
     entries = sorted(entries | {stash})
     parents = {}
     for sha, _, body in read_objects(top, entries, "commit"):

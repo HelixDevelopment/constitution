@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-18 |
 | Last modified | 2026-12-18 |
 | Status | active |
 | Roadmap item | CON-2001 |
 | Tool | `scripts/workable-items/id_allocator.py` |
-| Tests | `V2R3Test`, `V2R4Test`, `V2S1Test`, `V2S1Reftable`, `V2S1Files` in `scripts/workable-items/tests/test_id_allocator.py` |
-| Mutants | `V2R3-*`, `V2R4-*`, `V2R5-*`, `RS1-*`, `V2S1-*` in `scripts/workable-items/tests/id_allocator_mutants.py` |
+| Tests | `V2R3Test`, `V2R4Test`, `V2S1Test`, `V2S1Reftable`, `V2S1Files`, `V2S2Test`, `V2S2Reftable`, `V2S2Files`, `V2S2MatrixReftable`, `V2S2MatrixFiles` in `scripts/workable-items/tests/test_id_allocator.py` |
+| Mutants | `V2R3-*`, `V2R4-*`, `V2R5-*`, `RS1-*`, `V2S1-*`, `NM01-*`, `NM03-*`, `V2S2-*` in `scripts/workable-items/tests/id_allocator_mutants.py` |
 
 ## Why this document exists
 
@@ -80,7 +80,7 @@ makes the point wrong; a mutant marked `RM4-n` is the round-4 reviewer's, adopte
 | D6 | prunable, path present, no `.git` link: "cannot tell" | all | `test_r4_classify_prunable_present_without_git_link_is_unknown` | `V2R4-classify-no-git-link-is-proof` |
 | D7 | not prunable (or locked) with an absent path: "cannot tell" | all | `test_r4_classify_not_prunable_absent_path_is_unknown`, `test_rv_worktree_unexaminable_at_third_read` | `R4-absent-registered-is-not`, `V2R5-locked-absent-is-not`, `V2R5-unlocked-absent-is-not` |
 | D8 | git cannot run in the path: "cannot tell" | all | `test_r4_classify_not_a_repository_is_unknown` | `V2R4-classify-not-a-repository-is-not-member` |
-| D9 | git at the registered path reports another repository: "cannot tell" (never "not a member": the registered working copy may have been moved and something new made there; review s1 S1-1b, operator decision 2026-12-18 fail closed) | all | `test_r4_classify_other_repository_is_not_a_member` (renamed in meaning: it expects `unknown`), `test_s1n_moved_member_new_repository_at_old_path`, `test_s1_classify_never_answers_not_except_bare` | `R3-member-no-common-dir`, `V2S1-classify-other-repo-is-not` |
+| D9 | git at the registered path reports another repository: "cannot tell" (never "not a member": the registered working copy may have been moved and something new made there; review s1 S1-1b, operator decision 2026-12-18 fail closed) | all | `test_r4_classify_other_repository_is_not_a_member` (renamed in meaning: it expects `unknown`), `test_s1n_moved_member_new_repository_at_old_path`, `test_s1_classify_never_answers_not_except_bare` | `R3-member-no-common-dir` (registered again in review s2: `test_s2_19`, `test_s2_19b` kill it), `V2S1-classify-other-repo-is-not` |
 | D10 | its top level is elsewhere (`core.worktree`, also in `config.worktree`): "cannot tell" (the registration's working copy is another directory; review s1 S1-1c) | all | `test_r4_classify_core_worktree_elsewhere_is_not_a_member` (expects `unknown`), `test_s1p_core_worktree_member_copy_elsewhere` | `R3-member-no-toplevel`, `V2S1-core-worktree-elsewhere-is-not` |
 | D11 | an ordinary linked worktree is a member and is read | all | `test_r4_classify_ordinary_linked_worktree_is_a_member`, `V2R3Test` | (every D mutant) |
 | D12 | a "cannot tell" worktree is recorded in `unknown` (BLIND), not read as a member | all | `test_r4_member_link_to_unmounted_volume_is_blind` | `V2R4-unknown-worktree-read-as-member` |
@@ -122,7 +122,7 @@ makes the point wrong; a mutant marked `RM4-n` is the round-4 reviewer's, adopte
 | # | Decision point | Path | Test | Mutant |
 | --- | --- | --- | --- | --- |
 | E1 | two spellings of a reservation name (`CON-8`, `CON-008`) | all | A6, C2 | A6, C2 |
-| E2 | the reftable format is cross-checked, other formats are BLIND | all | existing `Round`/`Visibility` tests (`test_vis_*ref*`); reftable needs a git built with it, not run where unavailable | existing R-mutants |
+| E2 | the reftable format is cross-checked, other formats are BLIND | all | existing `Round`/`Visibility` tests (`test_vis_*ref*`); the reftable tests (`V2S1Reftable`, `V2S2Reftable`, `V2S2MatrixReftable`) run where this git can make a reftable repository and are SKIPPED, not passed, where it cannot (git older than 2.45); reading the root refs of a reftable repository needs git >= 2.48, older git is BLIND (row I2) | existing R-mutants |
 
 ### H. Review s1 (fail closed on any doubt; operator decision 2026-12-18)
 
@@ -142,12 +142,47 @@ the same checks on both ref formats).
 | H7 | a registration entry that is a symbolic link is `unknown` | all | `test_s1j_registration_dir_is_dangling_link`, `test_s1_registration_dir_is_a_live_link` | `V2S1-registration-link-skipped` |
 | H8 | `<common>/worktrees` that is a dangling link is BLIND, not "no registrations" | all | `test_s1s_registrations_directory_is_dangling_link`, `test_s1_registration_dirs_by_property` | `V2S1-registration-dirs-dangling-is-none` |
 | H9 | reftable: the per-worktree refs of EVERY registration and of the common directory are read (not only of the worktrees the tool classed as members) | all | `test_s1m_private_ref_of_a_registration_is_read`, `test_s1m_private_ref_of_a_registration_whose_path_is_another_repository`, `test_s1m_private_ref_read_for_every_registration_by_property` | `RS1-reftable-per-worktree-refs-dropped`, `V2S1-reftable-name-filter-inverted`, `RS1-other-wt-dirs-common-only` |
-| H10 | the pseudo-refs `FETCH_HEAD MERGE_HEAD ORIG_HEAD CHERRY_PICK_HEAD REVERT_HEAD REBASE_HEAD AUTO_MERGE BISECT_HEAD` of this worktree, of every registration and of the common directory are tips; a damaged one, one naming a missing object, a non-regular file is BLIND | all | `test_s1_pseudo_refs_each_name_a_tip`, `test_s1_pseudo_ref_of_a_member_names_a_tip`, `test_s1_fetch_head_not_for_merge_line_is_read`, `test_s1_pseudo_ref_malformed_is_blind`, `test_s1_pseudo_ref_naming_a_missing_object_is_blind`, `test_s1_empty_fetch_head_is_nothing`, `test_s1u_conflicted_pull_from_url_incoming_row` | `V2S1-pseudo-ref-<name>-dropped` (8), `V2S1-pseudo-ref-member-dirs-not-read`, `V2S1-pseudo-ref-read-not-collected`, `V2S1-pseudo-ref-malformed-accepted`, `V2S1-pseudo-ref-missing-object-ignored`, `V2S1-pseudo-ref-empty-accepted`, `V2S1-pseudo-ref-not-regular-accepted`, `V2S1-state-tips-not-merged-into-other-refs` |
+| H10 | (superseded by section I, rows I1 to I3: the fixed list of names was the instance, the property is "every root ref") the pseudo-refs `FETCH_HEAD MERGE_HEAD ORIG_HEAD CHERRY_PICK_HEAD REVERT_HEAD REBASE_HEAD AUTO_MERGE BISECT_HEAD` of this worktree, of every registration and of the common directory are tips; a damaged one, one naming a missing object, a non-regular file is BLIND | all | `test_s1_pseudo_refs_each_name_a_tip`, `test_s1_pseudo_ref_of_a_member_names_a_tip`, `test_s1_fetch_head_not_for_merge_line_is_read`, `test_s1_pseudo_ref_malformed_is_blind`, `test_s1_pseudo_ref_naming_a_missing_object_is_blind`, `test_s1_empty_fetch_head_is_nothing`, `test_s1u_conflicted_pull_from_url_incoming_row` | `V2S1-pseudo-ref-<name>-dropped` (8), `V2S1-pseudo-ref-member-dirs-not-read`, `V2S1-pseudo-ref-read-not-collected`, `V2S1-pseudo-ref-malformed-accepted`, `V2S1-pseudo-ref-missing-object-ignored`, `V2S1-pseudo-ref-empty-accepted`, `V2S1-pseudo-ref-not-regular-accepted`, `V2S1-state-tips-not-merged-into-other-refs` |
 | H11 | the git index of this worktree AND of every member is a source: staged-only rows and the three sides (stages 1 to 3) of a conflicted database | all | `test_s1t_staged_only_row_in_this_worktree`, `test_s1_staged_only_row_in_a_member`, `test_s1_conflicted_index_alone_stage_three` | `V2S1-index-members-dropped`, `V2S1-index-this-worktree-dropped`, `V2S1-index-conflict-stages-dropped`, `V2S1-index-mode-unchecked`, `V2S1-index-parts-file-only` |
 | H12 | a rebase, `git am` or cherry-pick/revert sequence in progress (`rebase-merge`, `rebase-apply`, `sequencer`) in any registration is BLIND | all | `test_s1_rebase_in_progress_is_blind`, `test_s1_sequencer_and_rebase_apply_dirs_are_blind`, `test_s1_rebase_in_a_member_is_blind` | `V2S1-in-progress-<name>-ignored` (3) |
 | H13 | a locked member\'s HEAD commit is a tip (T1) | all | `test_s1q_locked_member_detached_head_commit_is_read`, `test_s1_unlocked_member_detached_head_commit_is_read` | `V2S1-locked-head-not-a-tip-ported` |
 | H14 | `check` and `audit` never say "free"/clean while a worktree cannot be told | check, audit | `test_s1_check_and_audit_never_say_free_when_blind` | `RS1-check-unknown-reads-free` |
 | H15 | a listed prunable registration whose path is absent is BLIND, not "free" | all | `test_s1_listed_prunable_registration_is_blind_not_free` | `V2R5-absent-prunable-reason-lost` |
+
+### I. Review s2 (the source inventory by property, both ref formats; operator decision 2026-12-18: fail closed on any doubt)
+
+The class found by review s2: **a place git can hold an id-bearing commit or blob that the tool did not
+enumerate** (the author had enumerated the reviewer's instances of review s1, not the sources). The inventory
+below is derived BY PROPERTY and each source is exercised under BOTH ref formats (`V2S2MatrixReftable`,
+`V2S2MatrixFiles`; the reviewer's probes `s2_00` to `s2_27` are adopted verbatim in `V2S2Test`, `V2S2Reftable`,
+`V2S2Files`). Where a source is deliberately not read, the row says so.
+
+| # | Source (property) | Reader and fail-closed rule | Test | Mutant |
+| --- | --- | --- | --- | --- |
+| I1 | ref namespaces: heads, tags (lightweight, annotated), remotes, notes, replace, original, custom, `refs/workable-items/*`, per-worktree `refs/bisect/ refs/worktree/ refs/rewritten/` of this worktree and of every registration; loose and packed | `read_refs` / `_reftable_refs` (git lists them; reftable per registration directory) | `test_m01_every_ref_namespace_names_a_tip`, `test_m01b_*`, `test_m01c_*`, `test_m01d_*`, `test_s2_17_bisect_ref_of_a_member` | `NM01-bisect-ns-dropped`, `V2S2-worktree-ns-dropped`, `V2S2-rewritten-ns-dropped` |
+| I2 | root refs and pseudo-refs of this worktree and of every registration (`ORIG_HEAD`, `MERGE_AUTOSTASH`, `AUTO_MERGE`, `CHERRY_PICK_HEAD`, any capital-letter name git adds later): files format = every capital-name file in the git directory that is not a known text file (read by content: an object name is a tip, a symbolic `ref: refs/...` is nothing of its own, anything else is BLIND naming the file); BOTH formats = `git for-each-ref --include-root-refs` listed per registration, in the files format a listed root ref with no file is BLIND; a reftable repository with a git that cannot list root refs (before 2.48) is BLIND; a non-first parent of every such tip (the index and untracked commits of an autostash, the other sides of a merge) is a tip too | `_root_ref_files`, `_pseudo_ref`, `root_refs_supported`, `_non_first_parents`, `git_state_tips` | `test_s2_01`, `test_s2_02`, `test_s2_24` (both formats), `test_m02`, `test_m02b`, `test_m03`, `test_m03b`, `test_m03c`, `test_m04` to `test_m06`, `test_m09`, `test_m09b`, `test_m09c`, `test_m10`, `test_m21`, `test_m22` | `V2S2-root-ref-file-read-not-collected`, `V2S2-root-ref-listing-dropped`, `V2S2-root-ref-listing-sha-not-added`, `V2S2-files-listed-without-file-accepted`, `V2S2-reftable-unsupported-git-accepted`, `V2S2-listing-names-with-slash-not-skipped`, `V2S2-non-first-parents-dropped`, `V2S2-root-ref-name-pattern-no-digits-underscore`, `V2S2-symbolic-root-ref-not-skipped`, `V2S2-text-file-listed-as-root-ref`, `V2S2-unlistable-git-dir-accepted`, `NM03-pseudo-ref-first-line-only`, `V2S1-pseudo-ref-*` |
+| I3 | in-progress operations (`rebase-merge`, `rebase-apply`, `sequencer`, `NOTES_MERGE_WORKTREE`) in any registration: BLIND | `git_state_tips` | `test_m07_rebase_in_progress_is_blind`, `test_m09d_notes_merge_in_progress_is_blind`, `test_s1_*` | `V2S2-notes-merge-worktree-not-in-progress`, `V2S1-in-progress-*` |
+| I4 | the stash (every entry, its index and untracked commits), two independent readers that must agree in BOTH formats: `git log -g` against `refs/stash@{N}` by index, `refs/stash@{len}` must not exist; in the files format also the reflog file | `stash_commits` | `test_s2_25` (both formats), `test_m11`, `test_m23`, `test_m25`, `test_s2_16` | `V2S2-stash-by-index-check-dropped`, `V2S2-stash-beyond-check-dropped`, `V2S2-stash-file-compare-always`, `V2S2-stash-file-compare-never` |
+| I5 | the index of this worktree and of every registration, stages 0 to 3 | `index_blobs` (rows H11) | `test_m12`, `test_m05b` | `V2S1-index-*` |
+| I6 | the working copy of the database: a database the index tracks but whose working copy is absent (unmounted volume under a real mount point, directory moved) is BLIND; a staged deletion and a skip-worktree entry are not | `tracked_but_missing` | `test_s2_06`, `test_s2_07`, `test_m14` to `test_m14d` | `V2S2-tracked-missing-*` (4) |
+| I7 | linked worktrees present, detached HEAD, locked, prunable (its HEAD is still read for `check`), moved, commondir naming another repository | `member_worktrees`, `classify` | `test_s2_19`, `test_s2_19b`, `test_s2_20`, `test_m15`, `test_m16` | `R3-member-no-common-dir`, `R4-prunable-head-not-recorded` (both registered again; review s1 had retired them as equivalent and was wrong) |
+| I8 | object store: alternates read, shallow clone BLIND, replace refs do not hide a tip (`GIT_NO_REPLACE_OBJECTS`) | `read_objects` | `test_m17`, `test_m18`, `test_m01d` | existing R-mutants |
+| I9 | notes text and commit messages name ids | the text scan of `scan_repo` | `test_s2_11_note_text_names_the_id`, `test_m19` | existing R-mutants |
+| I10 | submodule git directories and environment-redirected configuration | `git_env` (environment scrub) and the repository resolution of `main` | `test_s2_10`, `test_s2_05_core_worktree_from_environment`, `test_m24` | existing R-mutants |
+
+Decisions stated, not hidden:
+
+- **Reflogs are NOT read** (operator decision candidate; owed, `id_allocator_followups.md` N11): a commit that only
+  a reflog entry names (a deleted branch, a `reset --hard` older than ORIG_HEAD) is treated like any
+  unreachable old commit, not as a tip. Reading every reflog would make every id of every abandoned branch
+  USED forever; the stash reflog IS read (a stash is a tip by design). A row that exists only in a reflog-only
+  commit can be handed out again; the chance is bounded by git's own expiry (default 90 days) of exactly those commits.
+- **NM02** (`_registration_is` without the `.git` basename) is EQUIVALENT: git derives the path it lists by
+  stripping the trailing `/.git` from the registration's `gitdir` file, so the two spellings name the same
+  directory for every input git itself can produce; the reviewer's proof is accepted and no mutant is registered.
+- Carried from review s2 S2-10: **T4** (`test_r4_classify_*_is_not_a_member` assert `unknown`; the names are kept,
+  the meaning is stated in row D9) and **P2** (the eleven `UNFILED - owed` rows) stay stated, not claimed fixed.
+- Not run: see the report of the round (the full `Round9DbReadTest` cell matrix and the whole mutation run are long; what was run and what was not is counted there, not here).
 
 ## Equivalent mutants, stated
 
