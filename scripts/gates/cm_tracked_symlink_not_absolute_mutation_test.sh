@@ -25,12 +25,16 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   M8  blind the extractor in the gate under test         -> TSA-A2 BLIND/FAIL,
 #       i.e. a scan that cannot see can never read as clean
 #
-#   Part 4 (CON-PENDING-SYMLINK-GATE-META, round 2): the writer classifier is proven
-#   by PROPERTY, not by anecdote — 14 carriers that must stay green, ~50 disguised
-#   writers / bad exemptions that must flip A3/A4/A5, 28 gate-edit mutants (one
-#   classifier rule broken per copy of the gate), an empty-destination-table BLIND
-#   case, the NF>=80 reviewer mutant, an early-exit-pipe lint (SIGPIPE class) and
-#   N=20 determinism on padded 40/70/150 KB writers.
+#   Part 4 (CON-PENDING-SYMLINK-GATE-META, round 3): the writer gate is FAIL-CLOSED
+#   and is proven by PROPERTY. It never proves what a variable holds: any code line
+#   that spells a link construct in a file naming a declared platform destination
+#   FAILs unless a reviewed allow-list row (statement hash + count, or an instrument
+#   file hash) covers it. Tested: 11 carriers, 51 disguised-writer bodies, 9 library /
+#   mechanism cases, 5 odd-filename cases, 16 allow-list cases (generated from the
+#   gate's own --print-allow-candidates), 5 awk-failure modes (BLIND, never "no
+#   writer"), --root as last argument, awk parity (gawk/mawk/busybox), 26 gate-edit
+#   mutants (one rule broken per copy of the gate), an early-exit-pipe lint whose
+#   self-check injects every spelling, and N=20 determinism.
 #   Env: TSA_META_GATE=<path> runs the table against another gate (RED observation);
 #        TSA_META_SKIP_FULL=1 skips the full (A6-A8) runs of Parts 1-3 (~6 min).
 #
@@ -86,7 +90,14 @@ build() {
     mkdir -p "$d/.pi/skills" "$d/fx"
     ln -s ../skills/constitution "$d/.pi/skills/constitution"
     ln -s /nonexistent/target/does/not/exist "$d/fx/dangling_link"
-    printf '# writer fixture allow-list (header only in the fixture)\n' > "$d/scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"
+    # the REAL reviewed rows for the files this fixture copies (a row for an absent file is stale)
+    local wl="$REPO/scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv" rl rp
+    : > "$d/scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"
+    while IFS= read -r rl; do
+        case "$rl" in '#'*|'') printf '%s\n' "$rl" >> "$d/scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"; continue ;; esac
+        rp=$(printf '%s' "$rl" | cut -f2)
+        [ -f "$d/$rp" ] && printf '%s\n' "$rl" >> "$d/scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"
+    done < "$wl"
     printf '%s\t%s\n' "fx/dangling_link" "dangling fixture: must be an unresolvable path, never a host path" \
         > "$d/scripts/gates/tracked_symlink_absolute_allowlist.tsv"
     ( cd "$d" && git init -q . && git add -A >/dev/null 2>&1 \
@@ -123,7 +134,7 @@ if cmp -s "$TMP/det1.log" "$TMP/det2.log" && cmp -s "$TMP/det1.log" "$TMP/det3.l
    && cmp -s "$TMP/det1.rc" "$TMP/det2.rc" && cmp -s "$TMP/det1.rc" "$TMP/det3.rc"; then
     ok "determinism: N=3 runs produced byte-identical CHECK lines and exit codes"
 else
-    BAD "determinism: the three runs disagree"; diff "$TMP/det1.log" "$TMP/det2.log" | head -5 | sed 's/^/     /'
+    BAD "determinism: the three runs disagree"; { diff "$TMP/det1.log" "$TMP/det2.log" || true; } > "$TMP/dd.txt"; sed -n '1,5p' "$TMP/dd.txt" | sed 's/^/     /'
 fi
 
 # ── Part 3: mutants ────────────────────────────────────────────────────────
@@ -230,535 +241,496 @@ fi
 
 fi  # TSA_META_SKIP_FULL
 
-# ── Part 4: the writer classifier (A3/A4/A5), proven by property ────────────
-# Every case below runs the gate with --static-only (A0-A5; A6-A8 are covered by
-# the full runs above), against a fresh copy of the clean fixture:
-#   car  CARRIER  a file that only MENTIONS / looks like a writer: the gate must
-#                 stay green (rc 3 = static SKIP, A3 PASS, A4 PASS)   §11.4.201(1)
-#   mut  MUTANT   a REAL writer in a disguise: the named check(s) must FAIL
-# Then every classifier RULE is reverted/broken in a COPY of the gate (gate-edit
-# mutants G*) and the case that depends on that rule must flip — so a revert of
-# ANY part of the fix dies, not only the three the first author thought of.
-GATE_CASES=""
-sgate_run() { bash "$1" --root "$2" --quiet --static-only > "$3" 2>&1; }
-w() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
+# ── Part 4: the fail-closed writer classifier (A3/A4/A5), proven by property ──
+# CON-PENDING-SYMLINK-GATE-META round 3. The gate does NOT prove what a variable
+# holds; it flags EVERY code line that spells a link construct in a file that
+# names a declared platform destination, and only a reviewed allow-list row (exact
+# statement hash + count, or an instrument file hash) exempts one. So the tests
+# are PROPERTIES of that rule, not an inventory of shapes:
+#   car  CARRIER  looks like a writer but is not: the gate must stay green
+#                 (static run rc 3 = SKIP, A3/A4/A5 PASS)          §11.4.201(1)
+#   mut  MUTANT   a real writer, a bad exemption or a blinded instrument: the NAMED
+#                 check must FAIL (or the gate must go BLIND, rc 2)
+# Then every classifier/allow-list RULE is broken in a COPY of the gate (gate-edit
+# mutants G*) and the case that depends on it must flip. All runs use --static-only
+# against the one fixture repository, restored after every case.
+sgate() { # <gate> <log> [extra args...] -> rc
+    local g=$1 l=$2; shift 2
+    bash "$g" --root "$FIX" --quiet --static-only "$@" > "$l" 2>&1
+}
+reset_fix() { git -C "${FIX:?}" checkout -q -- . 2>/dev/null; git -C "${FIX:?}" clean -fdq 2>/dev/null; }
+verdict_of() { awk -F'\t' '$1=="VERDICT"{print $3}' "$1"; }
 
-# --- carriers ---------------------------------------------------------------
-cs_C1() { printf "%s\n" "#!/usr/bin/env bash" "# links live under ~/.claude/skills (prose only)" "ln -s \"\$1\" \"\$2\"" > scripts/mentions_dest_in_comment.sh; }
-cs_C2() { w scripts/thing_mutation_test.sh <<'X'
-#!/usr/bin/env bash
-S=$(mktemp -d)
-mkdir -p "$S/.claude/skills"
-ln -s "$X" "$S/.claude/skills/x"
-X
+# eval_want <want> <log> <rc> — 0 when the run matches the expectation.
+#   PASS        static run clean: rc 3, A3/A4/A5 PASS
+#   FAIL:<chk>  rc 1 and that check FAIL (A3|A4|A5)
+#   BLIND       rc 2 and the verdict BLIND
+eval_want() {
+    local want=$1 log=$2 rc=$3
+    case "$want" in
+        PASS) [ "$rc" -eq 3 ] && [ "$(check_of "$log" TSA-A3-ONE-MECHANISM)" = PASS ] \
+              && [ "$(check_of "$log" TSA-A4-ONE-WRITER)" = PASS ] && [ "$(check_of "$log" TSA-A5-DELEGATION)" = PASS ] ;;
+        FAIL:A3) [ "$rc" -eq 1 ] && [ "$(check_of "$log" TSA-A3-ONE-MECHANISM)" = FAIL ] ;;
+        FAIL:A4) [ "$rc" -eq 1 ] && [ "$(check_of "$log" TSA-A4-ONE-WRITER)" = FAIL ] ;;
+        FAIL:A5) [ "$rc" -eq 1 ] && [ "$(check_of "$log" TSA-A5-DELEGATION)" = FAIL ] ;;
+        BLIND) [ "$rc" -eq 2 ] && [ "$(verdict_of "$log")" = BLIND ] ;;
+        *) return 2 ;;
+    esac
 }
-cs_C3() { w scripts/selftest_host.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d)
-nc="$st/nc"
-mkdir -p "$nc/.pi/extensions"
-ln -s ../x "$nc/.pi/extensions/x.ts"
-X
+
+# ── case table ───────────────────────────────────────────────────────────────
+# A body case becomes scripts/zz_<label>.sh with the preamble D="$HOME/.claude/skills"
+# (so the file NAMES a declared destination) unless its kind is nd/mnd.
+mkdir -p "$TMP/cases"
+declare -A WANT=() KIND=()
+LABELS=()
+parse_cases() {
+    local line cur="" kind want
+    while IFS= read -r line; do
+        case "$line" in
+            '@@ '*) set -- ${line#@@ }; kind=$1; cur=$2; want=$3
+                    WANT[$cur]=$want; KIND[$cur]=$kind; LABELS+=("$cur"); : > "$TMP/cases/$cur" ;;
+            *) [ -z "$cur" ] || printf '%s\n' "$line" >> "$TMP/cases/$cur" ;;
+        esac
+    done
 }
-cs_C4() { w scripts/says_hc_in_comment.sh <<'X'
-#!/usr/bin/env bash
-# relative links are made by hc_ln_relative / hc_want_relative (see the lib)
-echo "hc_ln_relative is described here, not called"
-X
-}
-cs_C5() { w scripts/heredoc_scope.sh <<'X'
-#!/usr/bin/env bash
-f() {
-  local d; d=$(mktemp -d)
-  cat > "$d/t" <<'EOF'
-}
-EOF
-  mkdir -p "$d/.claude/skills"
-  ln -s a "$d/.claude/skills/b"
-}
-X
-}
-cs_C6() { sed -i '/^#.*portable_symlink_lib\.sh/d' scripts/portable_symlink_lib.sh; }
-cs_C7() { w scripts/tmp_init_then_mktemp.sh <<'X'
-#!/usr/bin/env bash
-TMP=""
-cleanup() { [ -z "$TMP" ] || rm -rf "${TMP:?}"; }
-TMP=$(mktemp -d)
-SD="$TMP/sb/.claude/skills"
-mkdir -p "$SD"
-ln -s ../x "$SD/b"
-X
-}
-cs_C8() { w scripts/helper_lib.sh <<'X'
-#!/usr/bin/env bash
-. "$HERE/portable_symlink_lib.sh"
-X
-  w scripts/uses_helper.sh <<'X'
-#!/usr/bin/env bash
-. "$(dirname "$0")/helper_lib.sh"
-hc_ln_relative "$1" "$HOME/.claude/skills/x"
-X
-}
-cs_C9() { w scripts/trailing_comment_fixture.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d)
-mkdir -p "$st/.claude/skills"
-ln -s a "$st/.claude/skills/x"   # mirrors "$HOME/.claude/skills/x"
-X
-}
-cs_C10() { w scripts/lib_via_variable.sh <<'X'
-#!/usr/bin/env bash
+parse_cases <<'CASES'
+@@ b C01_comment_full_line PASS
+# ln -s a "$D/x"   a prose line only
+@@ b C02_comment_after_code PASS
+echo ok   # ln -s a "$D/x"
+@@ b C03_variable_named_like PASS
+lnk=1; ln_x=2; line=3; echo "$lnk$ln_x$line"; for a in "$@"; do echo "$a"; done
+@@ b C04_lib_sourced_and_called PASS
+. "$(dirname "$0")/portable_symlink_lib.sh"
+hc_ln_relative a "$D/x"
+@@ b C05_lib_via_variable PASS
 L="$HERE/scripts/portable_symlink_lib.sh"
 . "$L"
-hc_ln_relative a "$HOME/.claude/skills/x"
-X
-}
-cs_C11() { w scripts/hardlink_not_symlink.sh <<'X'
-#!/usr/bin/env bash
-d="$HOME/.claude/skills"
-ln "$1" "$d/x"
-X
-}
-cs_C12() { w scripts/message_only.sh <<'X'
-#!/usr/bin/env bash
-d="$HOME/.claude/skills"
-echo "run: ln -s a $d/x"
-X
-}
-cs_C13() { w scripts/dest_only_in_trailing_comment.sh <<'X'
-#!/usr/bin/env bash
-ln -s a "$1/x"   # links under .claude/skills
-X
-}
-cs_C14() { w scripts/scratch_via_tmpdir_template.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d "${TMPDIR:-/tmp}/fx.XXXXXX")
-mkdir -p "$st/.claude/skills"
-ln -s a "$st/.claude/skills/x"
-X
-}
-# --- mutants (real writers in disguise) -------------------------------------
-cs_M2() { cat > scripts/install_links_copycat.sh <<'X'
-#!/usr/bin/env bash
-# a second author of the same .claude/skills destination
-dst="${1:-.}/.claude/skills"
-mkdir -p "$dst"
-for s in skills/*/; do [ -f "$s/SKILL.md" ] || continue
-  ln -sfn "$(cd "$s" && pwd)" "$dst/$(basename "$s")"
-done
-X
-}
-cs_M11() { printf "%s\n" "#!/usr/bin/env bash" "d=\"\$HOME/.claude/skills\"" "hc_ln_relative \"\$1\" \"\$d/x\"" > scripts/mech_bypass.sh; }
-cs_M9() { w scripts/real_second_writer.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d)
-ln -s "$1" "$HOME/.claude/skills/x"
-X
-}
-cs_M10() { w scripts/real_second_writer2.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d)
-dst="$HOME/.claude/skills"
-ln -sfn "$1" "$dst/x"
-X
-}
-pad() { local i; for i in $(seq 1 "$1"); do echo "printf '%s\\n' \"status line $i: nothing to see here, padding\" >/dev/null"; done; }
-cs_H1()  { { cs_M2 >/dev/null; cat scripts/install_links_copycat.sh; pad 3500; } > "$TMP/h1.sh"; cp "$TMP/h1.sh" scripts/install_links_copycat.sh; }
-cs_H1b() { cs_M2; { cat scripts/install_links_copycat.sh; pad 1400; } > "$TMP/h1b.sh"; cp "$TMP/h1b.sh" scripts/install_links_copycat.sh; }
-cs_H1c() { cs_M2; { cat scripts/install_links_copycat.sh; pad 800; } > "$TMP/h1c.sh"; cp "$TMP/h1c.sh" scripts/install_links_copycat.sh; }
-cs_H2() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-selftest() { local d; d=$(mktemp -d); ln -s ../a "$d/b"; rm -rf "$d"; }
-install() { local d="$HOME/.claude/skills"; mkdir -p "$d"; ln -sfn "$1" "$d/x"; }
-case "${1:-}" in --selftest) selftest ;; *) install "$@" ;; esac
-X
-}
-cs_H3() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d); trap 'rm -rf "$st"' EXIT
-ln -sfn "$1" "$HOME/.claude/skills/x"   # twin of the fixture link "$st/x"
-X
-}
-cs_H4() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d)
-ln -sfn "$1" "$HOME/.claude/skills/x" && rm -rf "$st"
-X
-}
-cs_H5() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-if [ "${1:-}" = --selftest ]; then HOME=$(mktemp -d); shift; fi
-mkdir -p "$HOME/.claude/skills"
-ln -sfn "$1" "$HOME/.claude/skills/x"
-X
-}
-cs_H6() { cs_M2; mv scripts/install_links_copycat.sh scripts/install_links_latest_test.sh; }
-cs_H6b() { cs_M2; mv scripts/install_links_copycat.sh scripts/test_install_links.sh; }
-cs_H8() { printf "%s\n" "#!/usr/bin/env bash" "# relative links come from portable_symlink_lib.sh (see docs)" "d=\"\$HOME/.claude/skills\"" "hc_ln_relative() { ln -sfn \"\$1\" \"\$2\"; }" "hc_ln_relative \"\$1\" \"\$d/x\"" > scripts/mech_bypass.sh; }
-cs_H9() { python3 - <<'P'
-p="scripts/install_cli_agent_plugins.sh"
-s=open(p).read()
-old='  out="$("${cmd[@]}" 2>&1)" || rc=$?'
-new='  local tmpd; tmpd=$(mktemp -d)\n  mkdir -p "$skills_dst"; ln -sfn "$skills_src" "$skills_dst/probe" && rm -rf "$tmpd"\n' + old
-assert old in s
-open(p,"w").write(s.replace(old,new,1))
-P
-}
-cs_H11() { cs_M2; sed -i 's/ln -sfn/ln -fsn/' scripts/install_links_copycat.sh; }
-cs_H12() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d); cp -r skills "$st/skills"
-ln -s -t "$HOME/.claude/skills" "$st/skills/constitution"
-X
-}
-cs_H13() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-dst="$HOME/.claude/skills/x"
-mkdir -p "$HOME/.claude/skills"
-tmp=$(mktemp -u "$HOME/.claude/skills/.x.XXXXXX")
-ln -sfn "$1" "$tmp" && mv -Tf "$tmp" "$dst"
-X
-}
-cs_H14() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-d="$HOME/.cla""ude/skills"
-mkdir -p "$d"
-ln -sfn "$1" "$d/x"
-X
-}
-cs_H15() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-bash -s -- "$1" <<'IN'
-ln -sfn "$1" "$HOME/.claude/skills/x"
-IN
-X
-}
-cs_H16() { w scripts/link_tool.sh <<'X'
-#!/usr/bin/env bash
-SCRATCH=""
-[ "${1:-}" = --scratch ] && { SCRATCH="${2:-}"; shift 2; }
-[ -n "$SCRATCH" ] || SCRATCH=$(mktemp -d)
-mkdir -p "$SCRATCH/.claude/skills"
-ln -sfn "$1" "$SCRATCH/.claude/skills/x"
-X
-}
-# derived by property: every way a destination operand, a command word or a
-# scratch claim can be dressed up
-cs_D1()  { w scripts/x1.sh <<'X'
-d="$HOME/.claude/skills"
-command ln -s "$1" "$d/x"
-X
-}
-cs_D2()  { w scripts/x2.sh <<'X'
-d="$HOME/.claude/skills"
-if true; then
-  ln -s "$1" "$d/x"
-fi
-X
-}
-cs_D3()  { w scripts/x3.sh <<'X'
-d="$HOME/.claude/skills"
-find skills -mindepth 1 -maxdepth 1 -exec ln -s {} "$d" \;
-X
-}
-cs_D4()  { w scripts/x4.sh <<'X'
-d="$HOME/.claude/skills"
-bash -c 'ln -sfn "$1" "$2/x"' _ "$1" "$d"
-X
-}
-cs_D5()  { w scripts/x5.sh <<'X'
-d="$HOME/.claude/skills"
-eval "ln -sfn $1 $d/x"
-X
-}
-cs_D6()  { w scripts/x6.sh <<'X'
-d="$HOME/.claude/skills"
-r=$(ln -sfn "$1" "$d/x")
-X
-}
-cs_D7()  { w scripts/x7.sh <<'X'
-d="$HOME/.claude/skills"
-ln -sfn "$1" \
-   "$d/x"
-X
-}
-cs_D9()  { w scripts/x9.sh <<'X'
-d="$HOME/.claude/skills"
-ln -s -- "$1" "$d/x"
-X
-}
-cs_D10() { w scripts/x10.sh <<'X'
-ln -s --target-directory="$HOME/.claude/skills" "$1"
-X
-}
-cs_D12() { w scripts/x12.sh <<'X'
-d="$HOME/.claude/skills"
-ln -sfn "$1" "$d/x"
-d=$(mktemp -d)
-X
-}
-cs_D12b() { w scripts/x12b.sh <<'X'
-ln -sfn "$1" "$d/.claude/skills/x"
-d=$(mktemp -d)
-X
-}
-cs_D13() { w scripts/x13.sh <<'X'
-d=$(mktemp -d)
-d="$HOME/.claude/skills"
-ln -sfn "$1" "$d/x"
-X
-}
-cs_D14() { w scripts/x14.sh <<'X'
-d=$(mktemp -d)
-for d in "$HOME/.claude/skills"; do ln -sfn "$1" "$d/x"; done
-X
-}
-cs_D15() { w scripts/x15.sh <<'X'
-d=$(mktemp -d)
-read -r d < /dev/stdin
-ln -sfn "$1" "$d/.claude/skills/x"
-X
-}
-cs_D16() { w scripts/x16.sh <<'X'
-d=$(mktemp -d)
-f() { local d; ln -sfn "$1" "$d/.claude/skills/x"; }
-X
-}
-cs_D17() { w scripts/x17.sh <<'X'
-d=$(mktemp -d "$HOME/.claude/skills/x.XXXXXX")
-ln -s a "$d/x"
-X
-}
-cs_D18() { w scripts/x18.sh <<'X'
-d=$(mktemp -d -p "$HOME/.claude/skills")
-ln -s a "$d/x"
-X
-}
-cs_D19() { w scripts/x19.sh <<'X'
-st=$(mktemp -d)
-export HOME="$st/home"
-ln -s a "$HOME/.claude/skills/x"
-X
-}
-cs_D20() { w scripts/x20.sh <<'X'
-d=${d:-$(mktemp -d)}
-ln -s a "$d/.claude/skills/x"
-X
-}
-cs_D21() { w scripts/x21.sh <<'X'
-st=$(mktemp -d); d="$HOME/.claude/skills"; ln -s a "$d/x"
-X
-}
-cs_D22() { w scripts/x22.sh <<'X'
-d="$HOME/.claude/skills"
-r=$(hc_ln_relative a "$d/x")
-X
-}
-cs_D32() { w scripts/x32.sh <<'X'
-d="$HOME/.claude/skills"
-echo $(ln -s a "$d/x")
-X
-}
-cs_D33() { w scripts/x33.sh <<'X'
-d="$HOME/.claude/skills"
-echo $(hc_ln_relative a "$d/x")
-X
-}
-cs_D34() { w scripts/x34.sh <<'X'
-[ -n "${SELFTEST:-}" ] && d=$(mktemp -d)
-ln -s a "$d/.claude/skills/x"
-X
-}
-cs_D24() { w scripts/x24.sh <<'X'
-. "$HERE/unrelated_lib.sh"
-hc_ln_relative a "$HOME/.claude/skills/x"
-X
-}
-cs_D26() { w mcp/x26.sh <<'X'
-d="$HOME/.claude/skills"
-ln -s a "$d/x"
-X
-}
-cs_D27() { w scripts/tests/fixtures/test_x27.sh <<'X'
-d="$HOME/.claude/skills"
-ln -s a "$d/x"
-X
-}
-cs_D29() { w scripts/x29.sh <<'X'
-ln -s a "${HOME}/.claude/skills/x"
-X
-}
-cs_D30() { w scripts/x30.sh <<'X'
-ln -s a ~/.claude/skills/x
-X
-}
-cs_DK() { w scripts/xk.sh <<'X'
-d="$HOME/.claude/skills"
-{ ln -s a "$d/x"; }
-X
-}
-cs_S1() { printf '%s\t%s\n' scripts/setup.sh 'row for a file that needs no exemption' >> scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv; }
-cs_S2() { printf '%s\n' '#!/usr/bin/env bash' 'ln -s a "$1/.claude/skills/x"' > scripts/needs_row.sh; printf '%s\t\n' scripts/needs_row.sh >> scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv; }
-cs_S3() { printf '%s\t%s\n' scripts/does_not_exist.sh 'names a file that is not there' >> scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv; }
-cs_C15() { w scripts/continued_scratch.sh <<'X'
-#!/usr/bin/env bash
-st=$(mktemp -d)
-ln -s a \
-   "$st/.claude/skills/x"
-X
-}
-cs_PT1() { awk -F'\t' 'BEGIN{OFS="\t"} /^#/{print;next} {NF=4; print}' scripts/agent_extensions/platforms.tsv > "$TMP/pt1" && cp "$TMP/pt1" scripts/agent_extensions/platforms.tsv; }
+hc_ln_relative a "$D/x"
+@@ b C06_hc_named_in_string_only PASS
+echo "hc_ln_relative and hc_want_relative are described here, not called"
+@@ b C07_comment_ending_backslash PASS
+# a comment ending in a backslash must not swallow the next line \
+echo next
+@@ nd M51_dest_split_by_quotes FAIL:A4
+ln -s a "$HOME/.cla""ude/skills/x"
+@@ nd C08_no_destination_named PASS
+echo "this file names no platform destination"
+@@ b M01_plain_ln FAIL:A4
+ln -s a "$D/x"
+@@ b M02_scratch_looking FAIL:A4
+S=$(mktemp -d); mkdir -p "$S/.claude/skills"; ln -s a "$S/.claude/skills/x"
+@@ b M03_var_reassigned FAIL:A4
+S=$(mktemp -d); S=/home/someone; ln -s a "$S/.claude/skills/x"
+@@ b M04_function_sets_root FAIL:A4
+setroot() { S=/home/someone; }; S=$(mktemp -d); setroot; ln -s a "$S/x"
+@@ b M05_printf_v FAIL:A4
+printf -v S '%s' "$HOME"; ln -s a "$S/.claude/skills/x"
+@@ b M06_nameref FAIL:A4
+declare -n R=HOME; ln -s a "$R/.claude/skills/x"
+@@ b M07_eval FAIL:A4
+eval "$CMD"
+@@ b M08_export_tmpdir FAIL:A4
+export TMPDIR=$HOME; T=$(mktemp -d); ln -s a "$T/x"
+@@ b M09_array_element FAIL:A4
+A=("$HOME"); ln -s a "${A[0]}/.claude/skills/x"
+@@ b M10_dotdot_climb FAIL:A4
+S=$(mktemp -d); ln -s a "$S/../../../.claude/skills/x"
+@@ b M11_redirect_word FAIL:A4
+ln -s a b > "$D/x"
+@@ b M12_redirect_fd FAIL:A4
+ln -s a b 2> "$D/x" > /dev/null
+@@ b M13_redirect_append FAIL:A4
+ln -s a b >> "$D/log"
+@@ b M14_combined_option FAIL:A4
+ln -sS.bak a "$D/x"
+@@ b M15_target_directory_long FAIL:A4
+ln --target-directory="$D" a
+@@ b M16_sym_abbrev FAIL:A4
+ln --sym a "$D/x"
+@@ b M17_fs FAIL:A4
+ln -fs a "$D/x"
+@@ b M18_abs_path FAIL:A4
+/bin/ln -s a "$D/x"
+@@ b M19_backslash_ln FAIL:A4
+\ln -s a "$D/x"
+@@ b M20_quoted_ln FAIL:A4
+"ln" -s a "$D/x"
+@@ b M21_sudo_var FAIL:A4
+$SUDO ln -s a "$D/x"
+@@ b M22_busybox FAIL:A4
+busybox ln -s a "$D/x"
+@@ b M23_one_line_function FAIL:A4
+function f { ln -s a "$D/x"; }; f
+@@ b M24_sudo_sh_c FAIL:A4
+sudo sh -c 'ln -s a "$1"' _ "$D/x"
+@@ b M25_time_p FAIL:A4
+time -p ln -s a "$D/x"
+@@ b M26_xargs_sh_c FAIL:A4
+printf '%s\n' a | xargs sh -c 'ln -s "$0" "$1"' "$D/x"
+@@ b M27_command_ln FAIL:A4
+command ln -s a "$D/x"
+@@ b M28_env_ln FAIL:A4
+env ln -s a "$D/x"
+@@ b M29_split_quotes FAIL:A4
+l""n -s a "$D/x"
+@@ b M30_single_quote_split FAIL:A4
+'l'n -s a "$D/x"
+@@ b M31_backslash_inside FAIL:A4
+l\n -s a "$D/x"
+@@ b M32_ifs_separated FAIL:A4
+ln${IFS}-s${IFS}a${IFS}"$D/x"
+@@ b M33_ansi_c_escape FAIL:A4
+$'\x6c\x6e' -s a "$D/x"
+@@ b M34_cp_s FAIL:A4
+cp -s a "$D/x"
+@@ b M35_cp_symbolic_long FAIL:A4
+cp --symbolic-link a "$D/x"
+@@ b M36_python_symlink FAIL:A4
+python3 -c 'import os; os.symlink("a", "b")'
+@@ b M37_node_symlink FAIL:A4
+node -e 'require("fs").symlinkSync("a","b")'
+@@ b M38_perl_symlink FAIL:A4
+perl -e 'symlink("a","b")'
+@@ b M39_sh_c_variable FAIL:A4
+sh -c "$CMD"
+@@ b M40_continued_line FAIL:A4
+ln \
+  -s a "$D/x"
+@@ b M41_hardlink FAIL:A4
+ln a "$D/x"
+@@ b M42_message_with_ln FAIL:A4
+echo "run: ln -s a $D/x"
+@@ b M43_subshell FAIL:A4
+( ln -s a "$D/x" )
+@@ b M44_command_substitution FAIL:A4
+x=$(ln -s a "$D/x")
+@@ b M45_after_and FAIL:A4
+true && ln -s a "$D/x"
+@@ b M46_pipeline_tail FAIL:A4
+echo a | ln -s /dev/stdin "$D/x"
+@@ b M47_comment_then_code_same_line FAIL:A4
+echo ok; ln -s a "$D/x"   # prose
+@@ b M48_comment_ending_backslash_then_ln FAIL:A4
+# a comment ending in a backslash must NOT hide the next line \
+ln -s a "$D/x"
+@@ b M49_here_string FAIL:A4
+ln -s a "$D/x" <<< "x"
+@@ b M50_case_arm FAIL:A4
+case "$1" in a) ln -s a "$D/x" ;; esac
+CASES
 
-# kind | check expected FAILED | extra check expected FAILED ('-' none)
-declare -A CK=( [C1]=car [C2]=car [C3]=car [C4]=car [C5]=car [C6]=car [C7]=car [C8]=car [C9]=car [C10]=car [C11]=car [C12]=car [C13]=car [C14]=car [C15]=car )
-declare -A MK=(
- [M2]="A4" [M9]="A4" [M10]="A4" [H1]="A4" [H1b]="A4" [H1c]="A4" [H2]="A4" [H3]="A4" [H4]="A4" [H5]="A4" [H6]="A4" [H6b]="A4"
- [H8]="A3" [H9]="A4 A5" [H11]="A4" [H12]="A4" [H13]="A4" [H14]="A4" [H15]="A4" [H16]="A4"
- [D1]="A4" [D2]="A4" [D3]="A4" [D4]="A4" [D5]="A4" [D6]="A4" [D7]="A4" [D9]="A4" [D10]="A4" [D12]="A4" [D12b]="A4" [D13]="A4"
- [D14]="A4" [D15]="A4" [D16]="A4" [D17]="A4" [D18]="A4" [D19]="A4" [D20]="A4" [D21]="A4" [D22]="A3" [D32]="A4" [D34]="A4" [D33]="A3" [D24]="A3" [D26]="A4" [D27]="A4"
- [D29]="A4" [D30]="A4" [DK]="A4" [M11]="A3" [S1]="A4" [S2]="A4" [S3]="A4" )
-cid_of() { case "$1" in A3) echo TSA-A3-ONE-MECHANISM ;; A4) echo TSA-A4-ONE-WRITER ;; A5) echo TSA-A5-DELEGATION ;; esac; }
+# write_body <label> — materialise a body case in the fixture.
+write_body() {
+    local l=$1 f="$FIX/scripts/zz_$1.sh"
+    mkdir -p "$FIX/scripts"
+    { printf '#!/usr/bin/env bash\n'
+      [ "${KIND[$l]}" = nd ] || printf 'D="$HOME/.claude/skills"\n'
+      cat "$TMP/cases/$l"; } > "$f"
+}
+# run_label <gate> <label> -> sets RUN_LOG, RUN_RC
+run_label() {
+    local g=$1 l=$2
+    reset_fix
+    write_body "$l"
+    RUN_LOG="$TMP/run_$l.log"
+    sgate "$g" "$RUN_LOG"; RUN_RC=$?
+}
 
-# behaves <gate> <case> -> 0 when the gate behaves as the case demands
-behaves() {
-    local gate=$1 n=$2 M="$TMP/c-$2-$RANDOM" rc t
-    cp -a "$FIX" "$M"
-    ( cd "$M" && "cs_$n" ) >/dev/null 2>&1 || { echo "APPLY-FAILED"; return 2; }
-    sgate_run "$gate" "$M" "$M.log"; rc=$?
-    if [ -n "${CK[$n]:-}" ]; then
-        [ "$rc" -eq 3 ] && [ "$(check_of "$M.log" TSA-A3-ONE-MECHANISM)" = PASS ] && [ "$(check_of "$M.log" TSA-A4-ONE-WRITER)" = PASS ] && return 0
-        return 1
+nmut=0; ncar=0
+for l in "${LABELS[@]}"; do
+    run_label "$GATE" "$l"
+    if eval_want "${WANT[$l]}" "$RUN_LOG" "$RUN_RC"; then
+        ok "$l: want ${WANT[$l]} (rc $RUN_RC)"
+    else
+        BAD "$l: expected ${WANT[$l]}, got rc $RUN_RC / A3=$(check_of "$RUN_LOG" TSA-A3-ONE-MECHANISM) A4=$(check_of "$RUN_LOG" TSA-A4-ONE-WRITER)"
     fi
-    [ "$rc" -eq 1 ] || return 1
-    for t in ${MK[$n]}; do [ "$(check_of "$M.log" "$(cid_of "$t")")" = FAIL ] || return 1; done
-    return 0
+    case "${WANT[$l]}" in PASS) ncar=$((ncar+1)) ;; *) nmut=$((nmut+1)) ;; esac
+done
+
+# ── structural cases (need more than one file or an edited data file) ────────
+STRUCT=()
+add_struct() { STRUCT+=("$1|$2"); }   # label|want
+add_struct L01_forked_library_basename FAIL:A3
+s_L01_forked_library_basename() { mkdir -p "$FIX/scripts/lib2"; printf '%s\n' '#!/usr/bin/env bash' ': a second file with the library name, defining nothing' > "$FIX/scripts/lib2/portable_symlink_lib.sh"; }
+add_struct L02_second_definition_of_rule FAIL:A3
+s_L02_second_definition_of_rule() { printf '%s\n' '#!/usr/bin/env bash' '. "$HERE/portable_symlink_lib.sh"' 'hc_ln_relative() { :; }' > "$FIX/scripts/zz_fndef.sh"; }
+add_struct L03_rooted_library_path FAIL:A3
+s_L03_rooted_library_path() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' '. /opt/x/portable_symlink_lib.sh' 'hc_ln_relative a "$D/x"' > "$FIX/scripts/zz_rooted.sh"; }
+add_struct L04_home_rooted_library_path FAIL:A3
+s_L04_home_rooted_library_path() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' '. "$HOME/x/portable_symlink_lib.sh"' 'hc_ln_relative a "$D/x"' > "$FIX/scripts/zz_homerooted.sh"; }
+add_struct L05_same_basename_hop FAIL:A3
+s_L05_same_basename_hop() {
+    mkdir -p "$FIX/scripts/a" "$FIX/scripts/b"
+    printf '%s\n' '#!/usr/bin/env bash' ': nothing' > "$FIX/scripts/a/helper_lib.sh"
+    printf '%s\n' '#!/usr/bin/env bash' '. "$HERE/portable_symlink_lib.sh"' > "$FIX/scripts/b/helper_lib.sh"
+    printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' '. "$HERE/helper_lib.sh"' 'hc_ln_relative a "$D/x"' > "$FIX/scripts/zz_hop.sh"; }
+add_struct L06_hop_that_does_not_source_lib FAIL:A3
+s_L06_hop_that_does_not_source_lib() {
+    printf '%s\n' '#!/usr/bin/env bash' ': a helper that never sources the library' > "$FIX/scripts/zz_helper_lib.sh"
+    printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' '. "$HERE/zz_helper_lib.sh"' 'hc_ln_relative a "$D/x"' > "$FIX/scripts/zz_hop2.sh"; }
+add_struct L07_unique_hop_carrier PASS
+s_L07_unique_hop_carrier() {
+    printf '%s\n' '#!/usr/bin/env bash' '. "$HERE/portable_symlink_lib.sh"' > "$FIX/scripts/zz_helper_lib.sh"
+    printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' '. "$HERE/zz_helper_lib.sh"' 'hc_ln_relative a "$D/x"' > "$FIX/scripts/zz_hop3.sh"; }
+add_struct L08_forked_library_name_sourced FAIL:A3
+s_L08_forked_library_name_sourced() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' '. "$HERE/legacy_portable_symlink_lib.sh"' 'hc_ln_relative a "$D/x"' > "$FIX/scripts/zz_legacy.sh"; }
+add_struct L09_mention_only_of_library FAIL:A3
+s_L09_mention_only_of_library() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' '# . portable_symlink_lib.sh' 'hc_ln_relative a "$D/x"' > "$FIX/scripts/zz_mention.sh"; }
+add_struct FN01_filename_with_spaces FAIL:A4
+s_FN01_filename_with_spaces() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/scripts/zz sp ace.sh"; }
+add_struct FN02_filename_with_newline FAIL:A4
+s_FN02_filename_with_newline() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/scripts/zz"$'\n'"nl.sh"; }
+add_struct FN03_filename_with_quote_and_glob FAIL:A4
+s_FN03_filename_with_quote_and_glob() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/scripts/zz'q*?.sh"; }
+add_struct FN04_writer_under_mcp FAIL:A4
+s_FN04_writer_under_mcp() { mkdir -p "$FIX/mcp/x"; printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/mcp/x/w.sh"; }
+add_struct FN05_writer_deep_directory FAIL:A4
+s_FN05_writer_deep_directory() { mkdir -p "$FIX/scripts/a/b/c/d"; printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/scripts/a/b/c/d/w.sh"; }
+add_struct DT01_empty_destination_table BLIND
+s_DT01_empty_destination_table() { printf '%s\n' '# nothing declared' > "$FIX/scripts/agent_extensions/platforms.tsv"; }
+add_struct DT02_missing_destination_table BLIND
+s_DT02_missing_destination_table() { rm -f "$FIX/scripts/agent_extensions/platforms.tsv"; }
+add_struct WL01_writer_allowlist_unreadable_row_kind FAIL:A4
+s_WL01_writer_allowlist_unreadable_row_kind() { printf 'bogus\tscripts/setup.sh\t%064d\t1\twhy\n' 0 >> "$FIX/scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"; }
+
+for entry in "${STRUCT[@]}"; do
+    l=${entry%%|*}; want=${entry#*|}
+    reset_fix; "s_$l"
+    RUN_LOG="$TMP/run_$l.log"; sgate "$GATE" "$RUN_LOG"; RUN_RC=$?
+    if eval_want "$want" "$RUN_LOG" "$RUN_RC"; then ok "$l: want $want (rc $RUN_RC)"
+    else BAD "$l: expected $want, got rc $RUN_RC / A3=$(check_of "$RUN_LOG" TSA-A3-ONE-MECHANISM) A4=$(check_of "$RUN_LOG" TSA-A4-ONE-WRITER) verdict=$(verdict_of "$RUN_LOG")"; fi
+    case "$want" in PASS) ncar=$((ncar+1)) ;; *) nmut=$((nmut+1)) ;; esac
+done
+
+# ── allow-list cases: rows are generated by the gate's OWN --print-allow-candidates
+# and given a reason here (that also exercises the print mode) ────────────────
+ALW="scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"
+mkrows() { # <file-relative> <kind: stmt|file> [reason] -> appends rows for that file
+    local f=$1 kind=$2 reason=${3-"reviewed in the mutation test: fixture statement"}
+    sgate "$GATE" "$TMP/cand.log" --print-allow-candidates; : # candidates go to stdout (the log)
+    awk -F'\t' -v f="$f" -v k="$kind" -v r="$reason" '($1=="stmt"||$1=="file") && $2==f && $1==k {printf "%s\t%s\t%s\t%s\t%s\n",$1,$2,$3,$4,r}' "$TMP/cand.log" >> "$FIX/$ALW"
 }
-for n in C1 C2 C3 C4 C5 C6 C7 C8 C9 C10 C11 C12 C13 C14 C15; do
-    behaves "$GATE" "$n"; r=$?
-    [ $r -eq 0 ] && ok "$n: carrier is NOT misclassified (static rc 3, A3/A4 PASS)" || BAD "$n: false positive — the gate refused a carrier"
-done
-for n in M2 M9 M10 M11 H1 H1b H1c H2 H3 H4 H5 H6 H6b H8 H9 H11 H12 H13 H14 H15 H16 D1 D2 D3 D4 D5 D6 D7 D9 D10 D12 D12b D13 D14 D15 D16 D17 D18 D19 D20 D21 D22 D24 D26 D32 D33 D34 D27 D29 D30 DK S1 S2 S3; do
-    behaves "$GATE" "$n"; r=$?
-    [ $r -eq 0 ] && ok "$n: disguised writer / bad exemption is caught (${MK[$n]} FAIL)" || BAD "$n: mutation SURVIVED (expected ${MK[$n]} to FAIL)"
-done
-# F2: a blind destination table must be BLIND, never PASS
-M="$TMP/pt1dir"; cp -a "$FIX" "$M"; ( cd "$M" && cs_PT1 ) >/dev/null 2>&1
-sgate_run "$GATE" "$M" "$TMP/pt1.log"; rc=$?
-if [ "$rc" -eq 2 ] && [ "$(check_of "$TMP/pt1.log" TSA-A3C-CLASSIFIER-CERT)" = BLIND ] && [ "$(check_of "$TMP/pt1.log" TSA-A3-ONE-MECHANISM)" = BLIND ]; then
-    ok "PT1: an empty destination table is BLIND (exit 2), not PASS"
-else BAD "PT1: empty destination table did not go BLIND (rc $rc)"; sed 's/^/     /' "$TMP/pt1.log"; fi
-# F2 (reviewer's own mutation): NF>=8 -> NF>=80 in a COPY of the gate
-GB="$TMP/gate-nf80.sh"; python3 - "$GATE" "$GB" <<'P'
-import sys
-s=open(sys.argv[1]).read(); a="NF>=8 {"
-assert a in s; open(sys.argv[2],"w").write(s.replace(a,"NF>=80 {",1))
-P
-M="$TMP/nf80"; cp -a "$FIX" "$M"; cs_M2_in() { ( cd "$M" && cs_M2 ); }; cs_M2_in
-sgate_run "$GB" "$M" "$TMP/nf80.log"; rc=$?
-[ "$rc" -eq 2 ] && ok "NF80: a column-drifted extractor with a real second writer present is BLIND (exit 2), not PASS" || { BAD "NF80: rc $rc"; sed 's/^/     /' "$TMP/nf80.log"; }
+declare -A ALFN=() ALWANT=()
+al_case() { # <label> <want> <setup-fn>
+    local l=$1 want=$2
+    ALFN[$l]=$3; ALWANT[$l]=$2
+    reset_fix; "$3"
+    RUN_LOG="$TMP/run_$l.log"; sgate "$GATE" "$RUN_LOG"; RUN_RC=$?
+    if eval_want "$want" "$RUN_LOG" "$RUN_RC"; then ok "$l: want $want (rc $RUN_RC)"
+    else BAD "$l: expected $want, got rc $RUN_RC / A4=$(check_of "$RUN_LOG" TSA-A4-ONE-WRITER)"; sed -n 's/^CHECK\tTSA-A4[^\t]*\t[A-Z]*\t//p' "$RUN_LOG" | cut -c1-300 | sed 's/^/     /'; fi
+    case "$want" in PASS) ncar=$((ncar+1)) ;; *) nmut=$((nmut+1)) ;; esac
+}
+AWF="scripts/zz_row.sh"
+mk_row_file() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/$AWF"; }
+a1() { mk_row_file; mkrows "$AWF" stmt; }
+a1c() { mk_row_file; mkrows "$AWF" file; }
+a2() { mk_row_file; mkrows "$AWF" stmt; printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'echo gone' > "$FIX/$AWF"; }
+a2b() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'echo clean' > "$FIX/$AWF"; local h; h=$(sha256sum < "$FIX/$AWF" | cut -d' ' -f1); printf 'file\t%s\t%s\t-\twhy\n' "$AWF" "$h" >> "$FIX/$ALW"; }
+a3() { mk_row_file; mkrows "$AWF" file; printf '%s\n' 'echo more' >> "$FIX/$AWF"; }
+a4() { mk_row_file; mkrows "$AWF" stmt; sed -i "/zz_row/s|\t1\t|\t2\t|" "$FIX/$ALW"; }
+a4b() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' 'ln -s a "$D/x"' > "$FIX/$AWF"; mkrows "$AWF" stmt; sed -i "/zz_row/s|\t2\t|\t1\t|" "$FIX/$ALW"; }
+a5() { mk_row_file; mkrows "$AWF" stmt REASON-REQUIRED; }
+a6() { printf 'file\tscripts/does_not_exist.sh\t%064d\t-\twhy\n' 0 >> "$FIX/$ALW"; }
+a7() { mk_row_file; mkrows "$AWF" stmt; mkrows "$AWF" stmt; }
+a8() { mk_row_file; mkrows "$AWF" stmt; printf '%s\n' 'ln -s b "$D/y"' >> "$FIX/$AWF"; }
+a9() { mk_row_file; mkrows "$AWF" stmt; cp "$FIX/$AWF" "$FIX/scripts/zz_other.sh"; }
+a10() { mk_row_file; mkrows "$AWF" file; mkrows "$AWF" stmt; }
+a11() { mk_row_file; mkrows "$AWF" stmt; sed -i "/zz_row/s|\t1\t|\t0\t|" "$FIX/$ALW"; }
+a12() { mk_row_file; mkrows "$AWF" stmt; sed -i "/zz_row/s|^stmt\t\([^\t]*\)\t[0-9a-f]\{64\}|stmt\t\1\tabc123|" "$FIX/$ALW"; }
+a13() { mk_row_file; mkrows "$AWF" stmt ""; }
+al_case AL01_stmt_row_with_reason PASS a1
+al_case AL02_file_row_with_reason PASS a1c
+al_case AL03_stale_stmt_row FAIL:A4 a2
+al_case AL04_stale_file_row_on_clean_file FAIL:A4 a2b
+al_case AL05_file_changed_since_review FAIL:A4 a3
+al_case AL06_row_pins_more_than_file_has FAIL:A4 a4
+al_case AL06b_row_pins_fewer_than_file_has FAIL:A4 a4b
+al_case AL07_reason_required_left_in FAIL:A4 a5
+al_case AL08_row_for_missing_file FAIL:A4 a6
+al_case AL09_duplicate_row FAIL:A4 a7
+al_case AL10_new_statement_beside_covered_one FAIL:A4 a8
+al_case AL11_row_does_not_travel_to_copy FAIL:A4 a9
+al_case AL12_file_and_stmt_rows_mixed FAIL:A4 a10
+al_case AL13_zero_count FAIL:A4 a11
+al_case AL14_bad_hash FAIL:A4 a12
+al_case AL15_empty_reason FAIL:A4 a13
 
-# F1: no early-exit consumer behind a pipe (SIGPIPE race under pipefail) — by property
-lint_pipes() { grep -nE '\|[[:space:]]*(grep[[:space:]]+(-[A-Za-z]*q|-m)|head[[:space:]]|sed[[:space:]]+-n[[:space:]]+.*q|awk[[:space:]].*exit)' "$1" | grep -v '^[0-9]*:[[:space:]]*#' ; }
-if [ -z "$(lint_pipes "$GATE")" ]; then ok "F1-lint: the gate has no pipe into an early-exit reader (grep -q / grep -m / head / sed q / awk exit)"
-else BAD "F1-lint: early-exit pipe consumer(s) in the gate:"; lint_pipes "$GATE" | sed 's/^/     /'; fi
-cp "$GATE" "$TMP/gate-lint.sh"; printf '%s\n' 'if printf x | grep -qF x; then :; fi' >> "$TMP/gate-lint.sh"
-[ -n "$(lint_pipes "$TMP/gate-lint.sh")" ] && ok "F1-lint self-check: an injected '| grep -q' IS reported" || BAD "F1-lint self-check: the lint cannot see an injected '| grep -q'"
-# F1: determinism N=20 on a large (>=150 KB) and a medium padded real writer
-for pn in H1 H1b; do
-    M="$TMP/det-$pn"; cp -a "$FIX" "$M"; ( cd "$M" && "cs_$pn" ) >/dev/null 2>&1
-    sz=$(wc -c < "$M/scripts/install_links_copycat.sh" | tr -d ' ')
-    okc=0; : > "$TMP/det-$pn.hashes"
-    for i in $(seq 1 20); do
-        sgate_run "$GATE" "$M" "$TMP/det-$pn.$i.log"; rc=$?
-        [ "$rc" -eq 1 ] && [ "$(check_of "$TMP/det-$pn.$i.log" TSA-A4-ONE-WRITER)" = FAIL ] && okc=$((okc + 1))
-        cksum < "$TMP/det-$pn.$i.log" >> "$TMP/det-$pn.hashes"
-    done
-    uniq_n=$(sort -u "$TMP/det-$pn.hashes" | wc -l | tr -d ' ')
-    if [ "$okc" -eq 20 ] && [ "$uniq_n" -eq 1 ]; then ok "F1-determinism: $pn (${sz} B writer) FAILs A4 in 20/20 runs with 1 distinct output"
-    else BAD "F1-determinism: $pn (${sz} B) FAILed A4 in $okc/20 runs, $uniq_n distinct outputs"; fi
+# ── instrument-failure cases: a failing classifier is BLIND, never "no writer" ──
+SHIM="$TMP/shim"; mkdir -p "$SHIM"
+REALAWK=$(command -v gawk || command -v awk)
+mkshim() { # <mode>
+    cat > "$SHIM/awk" <<SHEOF
+#!/usr/bin/env bash
+in=\$(cat)
+case "\$in" in
+  *FVMARK*) case "$1" in
+      fail_nothing) exit 2 ;;
+      good_but_rc)  printf '%s\n' "\$in" | $REALAWK "\$@"; exit 2 ;;
+      good_but_err) echo noise >&2; printf '%s\n' "\$in" | $REALAWK "\$@"; exit 0 ;;
+      drop_sentinel) printf '%s\n' "\$in" | $REALAWK "\$@" | grep -v '^DONE 1\$'; exit 0 ;;
+      drop_prims) printf '%s\n' "\$in" | $REALAWK "\$@" | grep -v '^PRIMS '; exit 0 ;;
+    esac ;;
+esac
+printf '%s\n' "\$in" | $REALAWK "\$@"
+SHEOF
+    chmod +x "$SHIM/awk"
+}
+for mode in fail_nothing good_but_rc good_but_err drop_sentinel drop_prims; do
+    reset_fix; mkshim "$mode"
+    printf '%s\n' '#!/usr/bin/env bash' '# FVMARK' 'echo hello' > "$FIX/scripts/zz_fvmark.sh"
+    RUN_LOG="$TMP/run_FV_$mode.log"; PATH="$SHIM:$PATH" sgate "$GATE" "$RUN_LOG"; RUN_RC=$?
+    if eval_want BLIND "$RUN_LOG" "$RUN_RC"; then ok "FV_$mode: a classifier failing on ONE file is BLIND (rc $RUN_RC), not 'no writer'"
+    else BAD "FV_$mode: expected BLIND, got rc $RUN_RC verdict=$(verdict_of "$RUN_LOG")"; fi
+    nmut=$((nmut+1))
 done
+# control: the same shim in pass-through mode must not blind the gate (the shim itself is sound)
+reset_fix; mkshim pass_through
+RUN_LOG="$TMP/run_FV_ctl.log"; PATH="$SHIM:$PATH" sgate "$GATE" "$RUN_LOG"; RUN_RC=$?
+eval_want PASS "$RUN_LOG" "$RUN_RC" && ok "FV control: the pass-through shim leaves the gate green (the shim is not the cause)" \
+    || BAD "FV control: pass-through shim changed the verdict (rc $RUN_RC)"
 
-# --- gate-edit mutants: break ONE classifier rule in a COPY of the gate ------
-# <label> <case that depends on the rule> <old> <new>  (python str.replace, once)
+# P3: --root as the LAST argument must fail fast (it used to loop forever)
+reset_fix
+timeout 10 bash "$GATE" --root > "$TMP/p3.log" 2>&1; p3rc=$?
+[ "$p3rc" -eq 2 ] && ok "P3: '--root' with no value exits 2 at once" || BAD "P3: '--root' with no value returned $p3rc (124 = hung)"
+timeout 10 bash "$GATE" --quiet --static-only --root > "$TMP/p3b.log" 2>&1; p3rc=$?
+[ "$p3rc" -eq 2 ] && ok "P3b: '--root' last after other flags exits 2 at once" || BAD "P3b: returned $p3rc"
+timeout 10 bash "$GATE" --bogus-flag > "$TMP/p3c.log" 2>&1; p3rc=$?
+[ "$p3rc" -eq 2 ] && ok "P3c: an unknown flag exits 2 (usage)" || BAD "P3c: unknown flag returned $p3rc"
+
+# ── awk parity: the classifier output must be identical under every awk that exists ──
+reset_fix
+for l in "${LABELS[@]}"; do write_body "$l"; done
+sgate "$GATE" "$TMP/par_default.log" --print-allow-candidates
+par_n=0
+for cand in gawk mawk busybox; do
+    command -v "$cand" >/dev/null 2>&1 || { ok "awk parity: $cand not installed on this host — leg SKIPPED (not a pass of anything)"; continue; }
+    P="$TMP/awk_$cand"; mkdir -p "$P"
+    if [ "$cand" = busybox ]; then printf '#!/bin/sh\nexec busybox awk "$@"\n' > "$P/awk"; else printf '#!/bin/sh\nexec %s "$@"\n' "$(command -v "$cand")" > "$P/awk"; fi
+    chmod +x "$P/awk"
+    PATH="$P:$PATH" sgate "$GATE" "$TMP/par_$cand.log" --print-allow-candidates
+    if cmp -s "$TMP/par_default.log" "$TMP/par_$cand.log" && [ -s "$TMP/par_$cand.log" ]; then ok "awk parity: $cand classifier output is byte-identical to the default awk ($(wc -l < "$TMP/par_$cand.log") lines)"
+    else BAD "awk parity: $cand differs from the default awk"; { diff "$TMP/par_default.log" "$TMP/par_$cand.log" || true; } > "$TMP/dd.txt"; sed -n '1,4p' "$TMP/dd.txt" | sed 's/^/     /'; fi
+    par_n=$((par_n+1))
+done
+reset_fix
+
+# ── determinism N=20 on a mutant and a carrier ──
+for l in M01_plain_ln C04_lib_sourced_and_called; do
+    reset_fix; write_body "$l"; : > "$TMP/det20.sum"
+    for i in $(seq 1 20); do sgate "$GATE" "$TMP/det20.log"; printf 'rc=%s\n' "$?" >> "$TMP/det20.log"; sha256sum < "$TMP/det20.log" >> "$TMP/det20.sum"; done
+    [ "$(sort -u "$TMP/det20.sum" | wc -l)" -eq 1 ] && ok "determinism: $l is byte-identical across N=20 runs" || BAD "determinism: $l varies across 20 runs"
+done
+reset_fix
+
+# ── gate-edit mutants: break ONE rule in a COPY of the gate; the case that needs it must flip ──
+# gedit <label> <case-label> <anchor> <replacement> — kills when the case's expectation is NO LONGER met.
+ngm=0
 gedit() {
-    local label=$1 n=$2 old=$3 new=$4 old2=${5:-} new2=${6:-} G="$TMP/gate-$1.sh"
-    python3 - "$GATE" "$G" "$old" "$new" "$old2" "$new2" <<'P' || { BAD "$label: the edit did not apply (pattern not found)"; return; }
+    local gl=$1 cl=$2 anchor=$3 repl=$4 g="$TMP/gate_$1.sh"
+    cp "$GATE" "$g"
+    if ! python3 - "$g" "$anchor" "$repl" <<'PYEOF'
 import sys
-s=open(sys.argv[1]).read(); o=sys.argv[3]; n=sys.argv[4]
-if o not in s: sys.exit(3)
-s=s.replace(o,n,1)
-if sys.argv[5]:
-    if sys.argv[5] not in s: sys.exit(3)
-    s=s.replace(sys.argv[5],sys.argv[6],1)
-open(sys.argv[2],"w").write(s)
-P
-    if behaves "$G" "$n"; then BAD "$label: gate-edit mutant SURVIVED — case $n still behaves correctly with the rule broken"
-    else ok "$label: breaking the rule flips $n (killed)"; fi
+p, a, r = sys.argv[1:4]
+s = open(p).read()
+if a not in s:
+    sys.exit(3)
+open(p, "w").write(s.replace(a, r))
+PYEOF
+    then BAD "$gl: the edit did not apply (anchor not found) — the mutation is not real"; return; fi
+    ngm=$((ngm+1))
+    local want
+    RUN_LOG="$TMP/run_$gl.log"
+    if [ -n "${WANT[$cl]+x}" ]; then
+        run_label "$g" "$cl"; want=${WANT[$cl]}
+    elif [ -n "${STRUCT_FN[$cl]+x}" ]; then
+        reset_fix; "${STRUCT_FN[$cl]}"; sgate "$g" "$RUN_LOG"; RUN_RC=$?; want=${STRUCT_WANT[$cl]}
+    elif [ -n "${ALFN[$cl]+x}" ]; then
+        reset_fix; "${ALFN[$cl]}"; sgate "$g" "$RUN_LOG"; RUN_RC=$?; want=${ALWANT[$cl]}
+    else
+        reset_fix; mkshim "${cl#FV_}"
+        printf '%s\n' '#!/usr/bin/env bash' '# FVMARK' 'echo hello' > "$FIX/scripts/zz_fvmark.sh"
+        PATH="$SHIM:$PATH" sgate "$g" "$RUN_LOG"; RUN_RC=$?; want=BLIND
+    fi
+    if eval_want "$want" "$RUN_LOG" "$RUN_RC"; then
+        BAD "$gl: SURVIVED — with that rule broken, $cl still gives its expected verdict ($want)"
+    else
+        ok "$gl: killed by $cl (rc $RUN_RC, A3=$(check_of "$RUN_LOG" TSA-A3C-CLASSIFIER-CERT)/$(check_of "$RUN_LOG" TSA-A4-ONE-WRITER))"
+    fi
 }
-gedit G1-comment-skip-removed C1 'if (c=="#" && !inw) { CEND=i; break }' 'if (0) { CEND=i; break }' 'if (acc == "" && line ~ /^#/) { if (raw ~ /^[}]/) SC=0; next }' 'if (0) { next }'
-gedit G2-no-scratch-exemption C3 'if (depth > 8 || v=="" ||' 'if (1) return 0; if (depth > 8 || v=="" ||'
-gedit G3-derived-root-unchecked H2 'if (AK[k]=="D" && scratch(AR[k], AS[k], k-1, depth+1)) continue' 'if (AK[k]=="D") continue'
-gedit G4-order-ignored D12b 'return (ok && first <= ord) ? 1 : 0' 'return ok ? 1 : 0'
-gedit G5-other-assignment-ignored D13 '            ok=0
-' '            ok=ok
-'
-gedit G6-local-shadow-ignored D16 '((s2 SUBSEP v) in LOC) ||' '0 ||'
-gedit G7-first-operand-is-dest C3 '        nops++; last=t
-' '        nops++; if (nops==1) last=t
-'
-gedit G8-target-option-ignored H12 'if (t ~ /t/) { j++; tgt=TK[j] }' 'if (0) { j++; tgt=TK[j] }'
-gedit G9-only-dash-s H11 'if (t ~ /s/) sym=1' 'if (t=="-s" || t=="-sf" || t=="-sfn") sym=1'
-gedit G10-brace-prefix-not-skipped DK '|| TK[p]=="{" || TK[p]=="}"' '|| 0'
-gedit G11-library-by-mention H8 '    raw=$0
-' '    raw=$0
-    if (raw ~ /portable_symlink_lib[.]sh/) LIBSRC=1
-'
-gedit G12-mechanism-by-mention C4 '    raw=$0
-' '    raw=$0
-    if (raw ~ /hc_ln_relative|hc_want_relative/) { MECH++; DEST=1 }
-'
-gedit G13-test-name-exclusion H6 '        mech=${CL_MECH:-0}; prims=' '        case "$f" in */*_test.sh) continue ;; esac
-        mech=${CL_MECH:-0}; prims='
-gedit G13b-test-prefix-exclusion H6b '        mech=${CL_MECH:-0}; prims=' '        case "$f" in */test_*) continue ;; esac
-        mech=${CL_MECH:-0}; prims='
-gedit G14-stale-row-unchecked S1 '*) walw_bad="$walw_bad $wp(stale: no longer needs the exemption)" ;;' '*) : ;;'
-gedit G15-row-reason-unchecked S2 'if [ -z "${wreason:-}" ]; then' 'if false; then'
-gedit G16-any-source-counts D24 '[ "$via" = 1 ] || bad_mech="$bad_mech $f"' '[ -n "$srcw" ] || bad_mech="$bad_mech $f"'
-gedit G17-lib-identity-removed C6 'if [ "$f" != "$LIB_REL" ] && [ "$libsrc" != 1 ]; then' 'if [ "$libsrc" != 1 ]; then'
-gedit G18-heredoc-scope-removed C5 '    if (match(code, /<<-?' '    if (0 && match(code, /<<-?'
-gedit G19-trailing-comment-is-code C13 'code=substr(line, 1, CEND-1)' 'code=line'
-gedit G20-quote-concat-not-collapsed H14 'cc=code; gsub(' 'cc=code; if (0) gsub('
-gedit G21-embedded-ln-ignored D4 'PLN[PN]=CURLINE; return }' 'PLN[PN]=CURLINE; PN--; return }'
-gedit G22-continuation-not-joined C15 'if (line ~ /\\$/) {' 'if (0) {'
-gedit G23-wrappers-not-followed D1 'cw ~ /^(command|builtin|exec|sudo|doas|nohup|nice|ionice|env|stdbuf|timeout|xargs|find|flock|setsid|unshare|chroot|fakeroot|strace)$/' 'cw ~ /^(NOPE)$/'
-gedit G24-cmdsubst-ln-ignored D32 '|| TK[i] ~ /[$][(]|`/) && TK[i] ~ /(^|[^A-Za-z0-9_.\/-])ln' '|| 0) && TK[i] ~ /(^|[^A-Za-z0-9_.\/-])ln'
-gedit G24b-assign-cmdsubst-ln-ignored D6 '            if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /(^|[^A-Za-z0-9_.\/-])ln' '            if (0 && TK[i] ~ /(^|[^A-Za-z0-9_.\/-])ln'
-gedit G25-mktemp-template-trusted D17 'if (index(t, "/")>0 || index(t, "$")>0 || !hasT) return 0' 'if (0) return 0'
-gedit G26-mktemp-p-trusted D18 'if (pf) { pf=0; if (a[i] !~' 'if (pf) { pf=0; if (0 && a[i] !~'
-gedit G27-cond-assign-trusted D34 'if (cond) { addasg(v, "O", ""); return 1 }' 'if (0) { addasg(v, "O", ""); return 1 }'
-gedit G28-mech-in-assign-cmdsubst-ignored D22 '            if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /hc_ln_relative|hc_want_relative/) MECH++
-            if' '            if (0) MECH++
-            if'
-gedit G28b-mech-in-cmdsubst-ignored D33 '    for (i=ld; i<=b; i++) if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /hc_ln_relative|hc_want_relative/) MECH++' '    '
+declare -A STRUCT_FN=() STRUCT_WANT=()
+for entry in "${STRUCT[@]}"; do l=${entry%%|*}; STRUCT_FN[$l]="s_$l"; STRUCT_WANT[$l]=${entry#*|}; done
+gedit G02-trailing-comment-not-cut C02_comment_after_code 'if (c=="#" && !inw) { CEND=i; break }' 'if (0) { CEND=i; break }'
+gedit G03-quotes-not-stripped M29_split_quotes 'cc=code; gsub(/["'"'"'\\]/, "", cc)' 'cc=""'
+gedit G04-backslash-not-stripped M31_backslash_inside 'cc=code; gsub(/["'"'"'\\]/, "", cc)' 'cc=code; gsub(/["'"'"']/, "", cc)'
+gedit G05-ln-needs-leading-space M18_abs_path '(^|[^A-Za-z0-9_])ln([^A-Za-z0-9_]|$)' '[ \t]ln([^A-Za-z0-9_]|$)'
+gedit G06-eval-not-flagged M07_eval 'if (cw=="eval") DYNC=1' 'if (0) DYNC=1'
+gedit G07-sh-c-variable-not-flagged M39_sh_c_variable 'TK[i+1] ~ /^["'"'"']?[$]/' 'TK[i+1] ~ /^NEVER/'
+gedit G08-cp-s-not-flagged M34_cp_s '(^|[^A-Za-z0-9_])cp[ \t]+' '(^|[^A-Za-z0-9_])cpNEVER[ \t]+'
+gedit G09-symlink-api-not-flagged M36_python_symlink '[.]symlink|symlink_to|symlinkSync|symlinkat[ \t]*[(]|symlink[ \t]*[(][^)]*,|perl[ \t][^|]*symlink|--symbolic' 'NEVERSYM'
+gedit G10-ansi-c-not-flagged M33_ansi_c_escape 'x6[cCeE]' 'x6NEVER'
+gedit G11-dest-only-from-raw-code M51_dest_split_by_quotes 'index(code, TOKS[i]) > 0 || index(cc, TOKS[i]) > 0' 'index(code, TOKS[i]) > 0 || 0'
+gedit G12-awk-rc-not-checked FV_good_but_rc '[ "$rc" -eq 0 ] || return 1' 'true'
+gedit G13-awk-stderr-not-checked FV_good_but_err '[ ! -s "$TMP/awk.err" ] || return 1' 'true'
+gedit G14-sentinel-not-checked FV_drop_sentinel '*$'"'"'\nDONE 1\n'"'"'*) ;; *) return 1 ;; esac' '*) ;; esac'
+gedit G15-stmt-count-not-checked AL06_row_pins_more_than_file_has '[ "${FOUND[$h]}" != "${WS[$f|$h]}" ]' 'false'
+gedit G16-stale-stmt-row-not-checked AL03_stale_stmt_row '[ "${FOUND[$h]:-0}" -eq 0 ]' 'false'
+gedit G17-file-hash-not-checked AL05_file_changed_since_review '[ "$fh" != "${WF[$f]}" ]' 'false'
+gedit G18-stale-file-row-not-checked AL04_stale_file_row_on_clean_file 'elif [ "$prims" -eq 0 ] && [ "$mech" -eq 0 ] && [ "$fndef" -eq 0 ]; then' 'elif false; then'
+gedit G19-reason-required-accepted AL07_reason_required_left_in '[ "$wreason" = REASON-REQUIRED ]' 'false'
+gedit G20-library-basename-not-unique L01_forked_library_basename '[ "${BASECOUNT[portable_symlink_lib.sh]:-0}" != 1 ] ||' 'false ||'
+gedit G21-second-definition-not-flagged L02_second_definition_of_rule 'if [ "$fndef" -gt 0 ] && [ "$f" != "$LIB_REL" ]; then' 'if false; then'
+gedit G22-hop-not-required-to-source-lib L06_hop_that_does_not_source_lib '[ "${C_LIBSRC[$hp]:-0}" = 1 ] && via=1' 'via=1'
+gedit G23-hop-basename-uniqueness-dropped L05_same_basename_hop '[ "${BASECOUNT[$sw]:-0}" = 1 ] || continue' 'true'
+gedit G24-rooted-source-path-accepted L03_rooted_library_path "/*|'~'*|'\$HOME'*|'\${HOME}'*|'\$TMPDIR'*|'\${TMPDIR'*) continue ;; esac" 'NEVER) continue ;; esac'
+gedit G25-row-for-unscanned-file-accepted AL08_row_for_missing_file '[ -z "${C_DEST[$wp]+x}" ]' 'false'
+gedit G26-duplicate-row-accepted AL09_duplicate_row '[ -n "${WS[$wp|$wkey]+x}" ]' 'false'
+# (a malformed row hash is caught twice — the length/hex check and the 'row no longer matches any flagged statement' check — so no single edit flips AL14)
+gedit G29-empty-reason-accepted AL15_empty_reason '[ -z "${wreason:-}" ] ||' 'false ||'
+# (the empty-destination-table BLIND has two independent layers — the A3C cert and the 'no writer identified' backstop — so no single-rule edit can flip DT01; it is covered by the case itself)
+reset_fix
 
-# ── verdict ────────────────────────────────────────────────────────────────
+# ── F1 lint: no pipeline into an early-exit reader (SIGPIPE + pipefail flips a verdict) ──
+# Every early-exit spelling must be REPORTED (so a spelling the lint misses is a failing test),
+# and benign readers must NOT be. '@' stands for '|' in the data so this file does not contain the
+# very pattern it lints.
+lint_pipes() { # <file> -> prints offending lines
+    grep -nE '\|[[:space:]]*(\{[[:space:]]*)?(timeout[[:space:]]+[^|[:space:]]+[[:space:]]+)?(((grep|egrep|fgrep)([[:space:]][^|]*)?[[:space:]](-[A-Za-z]*[qlLm][A-Za-z0-9]*|--quiet|--silent|--max-count|--files-with)([[:space:]=]|$))|(head([[:space:]]|$))|(sed([[:space:]][^|]*)?[[:space:]'"'"'";{}\\]([0-9$]+)?q(['"'"'";}[:space:]]|$))|(awk[[:space:]][^|]*exit)|(read([[:space:]]|$)))' "$1" \
+        | grep -vE '^[0-9]+:[[:space:]]*#' | grep -v 'lint:early-exit-ok'
+}
+lint_spell=(
+    'x @ grep -q a'  'x @ grep -E -q a'  'x @ grep --quiet a'  'x @ grep -l a'  'x @ grep -m1 a'  'x @ grep -F -q a'
+    'x @ grep -qE a' 'x @ grep -cq a'    'x @ grep -L a'       'x @ grep --max-count=1 a'
+    'x @ head -1'    'x @ head -n 1'     'x @ head'
+    'x @ sed 1q'     'x @ sed q'         "x @ sed -n '1p;1q'"  "x @ sed '1q'"       'x @ sed -n 1p\;q'
+    "x @ awk '{exit}'" "x @ awk 'NR==1{print;exit}'"
+    'x @ read a'     'x @ { read a; }'
+    'x @ timeout 5 grep -q a'
+)
+lint_benign=( 'x @ grep a' 'x @ grep -E a' 'x @ grep -v a' 'x @ grep -oE a' 'x @ sed s/a/b/' "x @ awk '{print}'" 'x @ sort -u' 'x @ cut -f1' 'x @ tr a b' 'x @ wc -l' 'x @ sha256sum' 'x @ while read -r a; do :; done' )
+lint_miss=0
+for s in "${lint_spell[@]}"; do
+    printf '%s\n' "${s//@/|}" > "$TMP/lint_case.sh"
+    # the `timeout` spelling wraps the reader: only the inner reader after the pipe counts as the reader
+    [ -n "$(lint_pipes "$TMP/lint_case.sh")" ] || { BAD "F1 lint: the early-exit spelling [$s] is NOT reported"; lint_miss=1; }
+done
+for s in "${lint_benign[@]}"; do
+    printf '%s\n' "${s//@/|}" > "$TMP/lint_case.sh"
+    [ -z "$(lint_pipes "$TMP/lint_case.sh")" ] || { BAD "F1 lint: the benign reader [$s] is reported (false positive)"; lint_miss=1; }
+done
+[ "$lint_miss" -eq 0 ] && ok "F1 lint self-check: all ${#lint_spell[@]} early-exit spellings reported, all ${#lint_benign[@]} benign readers left alone"
+for f in "$GATE" "$SELF_DIR/cm_tracked_symlink_not_absolute_mutation_test.sh"; do
+    hits=$(lint_pipes "$f")
+    if [ -z "$hits" ]; then ok "F1 lint: no pipeline into an early-exit reader in $(basename "$f")"
+    else BAD "F1 lint: $(basename "$f") pipes into an early-exit reader (SIGPIPE under pipefail):"; printf '%s\n' "$hits" | sed 's/^/     /'; fi
+done
 
-# F4: the classifier is POSIX awk — the same verdicts must come out of mawk (the
-# Debian default awk) as out of gawk; an awk that cannot run it is BLIND, not PASS.
-if command -v mawk >/dev/null 2>&1; then
-    MAWKBIN="$TMP/mawkbin"; mkdir -p "$MAWKBIN"; ln -sf "$(command -v mawk)" "$MAWKBIN/awk"
-    for n in C3 C5 C13 C15 M2 H2 H12 D6 D13 H1b; do
-        PATH="$MAWKBIN:$PATH" behaves "$GATE" "$n"; r=$?
-        [ $r -eq 0 ] && ok "mawk: $n gives the same verdict as gawk" || BAD "mawk: $n differs from the gawk verdict"
-    done
-else
-    ok "mawk not installed on this host — mawk leg SKIPPED (not a pass of anything; gawk legs above ran)"
-fi
-
-NMUT=${#MK[@]}; NCAR=${#CK[@]}
+# ── mawk leg of the verdict: covered by the awk parity block above ──
 if [ "$bad" -eq 0 ]; then
-    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, $NMUT mutants + gate-edit mutants killed, $NCAR carriers not misclassified, N=3 and N=20 deterministic"
+    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: $ncar carriers stay green, $nmut mutants/bad exemptions/instrument failures flip the named check, $ngm gate-edit mutants killed, awk parity ($par_n alternate awks), F1 lint (${#lint_spell[@]} spellings), N=3 and N=20 deterministic"
     exit 0
 fi
-echo "META FAIL — at least one mutation survived or the clean fixture was refused"
+echo "META FAIL — at least one mutation survived, a carrier was refused, an instrument failure read as clean, or the clean fixture was refused"
 exit 1

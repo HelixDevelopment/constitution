@@ -18,17 +18,19 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #                             that can see nothing reports a clean zero, and a
 #                             blind instrument and a clean artifact return the
 #                             identical quiet nothing (§11.4.201(6)-(7)).
-#   TSA-A3  ONE MECHANISM     every shipped, non-test script that writes agent
-#                             links (calls a link primitive AND names a declared
-#                             platform destination) sources
-#                             scripts/portable_symlink_lib.sh — one relative-path
-#                             rule, never a second copy of it (§11.4.251)
-#   TSA-A4  ONE WRITER        a bare `ln -s*` primitive may exist ONLY in the
-#                             link authority and in the declared relocation
-#                             helper. This is the "two code paths for one
-#                             destination" refusal: the authority is the only
-#                             script that decides a destination's target text
-#                             (CON-655 SC-01).
+#   TSA-A3  ONE MECHANISM     every shipped script that writes agent links (names
+#                             a declared platform destination AND spells a link
+#                             construct, or calls the mechanism) really sources
+#                             scripts/portable_symlink_lib.sh, which must be the
+#                             ONLY file of that name and the ONLY definer of
+#                             hc_ln_relative / hc_want_relative (one relative-path
+#                             rule, never a second copy of it, §11.4.251)
+#   TSA-A4  ONE WRITER        a link construct may exist ONLY in the link authority
+#                             and in the declared relocation helper, or on a
+#                             reviewed allow-list row (see below). This is the "two
+#                             code paths for one destination" refusal: the
+#                             authority is the only script that decides a
+#                             destination's target text (CON-655 SC-01).
 #   TSA-A5  DELEGATION        scripts/install_cli_agent_plugins.sh's
 #                             link_skills() creates NO link itself AND calls the
 #                             authority; the authority is reachable from
@@ -59,66 +61,77 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   link. It is listed here so the exemption is visible rather than implicit,
 #   and the gate FAILs if the named file disappears (a stale exemption rots).
 #
-# ── Honest boundary (§11.4.6) ───────────────────────────────────────────────
-#   A3/A4 are STATIC: they decide which shipped scripts may author a link, from
-#   the presence of a link primitive and a declared destination. They do not
-#   prove the authority's algorithm is right — A6 does that behaviourally, for
-#   the two installers the entry points actually run. A writer reachable only
-#   outside those entry points (a hand-run script) is covered by A3/A4, not A6.
-#
-# ── Writer classifier: what is exempt, and why (written down, §11.4.201(7)) ──
-#   A3/A4/A5 decide "is this script a link writer" from CODE, never from a
-#   mention. The classifier (one awk program, POSIX: gawk, mawk, busybox, nawk)
-#   tokenises every code line (quotes, $( ), backticks) and reads the REAL `ln`
-#   operands. The ONLY exemptions are:
-#     1. comments        a `#` comment line / trailing comment is not code.
-#     2. scratch roots   a symbolic `ln` whose destination operand is rooted in a
-#                        variable proven to hold a mktemp tree. Proven means:
-#                        every non-empty assignment of that variable in the SAME
-#                        function scope (else the global scope) is an un-templated
-#                        or TMPDIR//tmp-templated mktemp, or a "$<scratch>/..."
-#                        derivation of one; the first assignment PRECEDES the
-#                        link; HOME/PWD/TMPDIR are never scratch; a user-supplied
-#                        value (positional, --option), a conditional assignment,
-#                        a loop/read variable, or a `local` shadow all DISQUALIFY.
-#                        A heredoc body is its own scope (no global fallback).
-#     3. the reviewed fixture allow-list (WRITER_ALLOW_REL below): a file whose
-#                        fixture root arrives from a caller (a function parameter)
-#                        and so cannot be proven locally. Each row needs a reason,
-#                        must name an existing file, and must still NEED the
-#                        exemption (a stale row FAILs). The gate and its own
-#                        mutation test are listed: they carry the classifier
-#                        program and the mutant snippets as data. There is NO exemption by
-#                        file name or directory: a writer named *_test.sh or
-#                        test_*.sh, or placed under tests/, fixtures/ or gates/,
-#                        is classified like any other file.
-#   The library file itself is exempt from the "must source the library" test by
-#   IDENTITY (it IS the mechanism). "Sources the library" means a real `source`/`.`
-#   command whose argument names it (directly, through a variable assigned from
-#   it, or one hop through a library that does) — never a mention.
-#   Control needle: TSA-A3C runs 10 synthetic probes through the same classifier;
-#   an awk that cannot parse the program, an empty destination table, or a broken
-#   rule is BLIND, never PASS. No check pipes into an early-exit reader
-#   (`| grep -q`, `| head`) under pipefail: that is a SIGPIPE race (fail-open).
-#   Known limits (honest, §11.4.6): a destination built at run time from data
-#   rather than spelled in code is invisible to the static layer (A6/A8 are the
-#   behavioural net); quoting tricks beyond "" / '' / "'" concatenation are not
-#   modelled; an `eval`/`bash -c` string is scanned only for an embedded `ln -s`;
-#   A5's entry-point reachability is still a mention test (tracked separately).
+# ── Writer classifier: FAIL CLOSED, no proof by scanning variables ──────────
+#   Round 1 and round 2 of the independent review each found a new way to make a
+#   token scan "prove" that a destination was a scratch directory (a variable
+#   reassigned by a function, printf -v, a nameref, eval, TMPDIR, an array
+#   element, ".." climbing, a redirection read as the operand, abbreviated GNU
+#   options, wrapper commands, ...). A static scan of bash CANNOT prove what a
+#   variable holds, so this gate no longer tries. The rule is structural:
+#     * the classifier (one awk program per file) reads CODE only (a comment is
+#       not code; quotes, $( ), backticks and line continuations are tokenised);
+#     * ANY spelling of a link construct in a file that names a declared platform
+#       destination is an UNPROVEN link write and FAILs A4: the word `ln` in any
+#       position (command word, argument, wrapper operand, string, assignment,
+#       /bin/ln, \ln, "ln", l""n), `symlink(`/`.symlink`/`symlink_to`, `cp -s`,
+#       an ANSI-C quoted string that spells l or n by escape ($'\x6c...'), `eval` and a
+#       `sh -c "$var"`. No operand is parsed, so no operand can be disguised;
+#     * there is NO scratch-root exemption, NO exemption by file name or
+#       directory, and NO exemption by option spelling;
+#     * the ONLY exemptions are (a) the authority, the one relocation helper and
+#       the library, by path, and (b) rows of the reviewed allow-list
+#       (WRITER_ALLOW_REL): "stmt" rows pin one flagged statement by the sha256 of
+#       its comment-stripped text plus an exact occurrence count; "file" rows pin a
+#       whole instrument file by its sha256. A row is stale (FAIL) when its path is
+#       gone, its hash or count no longer matches, or the file is not flagged
+#       without it; a changed file therefore needs a reviewed row update, and a
+#       writer added next to an exempt statement is a NEW statement that no row
+#       covers. A stmt row exempts only its own statements — the rest of the file
+#       is still judged by A3/A4. A file row exempts the whole file, which is why
+#       it is limited to the instrument itself (this gate and its mutation test);
+#       use --print-allow-candidates to regenerate rows after a reviewed edit.
+#   Library identity is not decided by a name substring: "sources the library"
+#   means a real `source`/`.` whose first argument (resolved through one plain
+#   variable assignment) ends in /portable_symlink_lib.sh and is not rooted in an
+#   absolute path, ~, $HOME or $TMPDIR; the gate additionally requires that ONE
+#   file of that basename exists under scripts/ and mcp/, and that hc_ln_relative /
+#   hc_want_relative are DEFINED nowhere else. One hop is allowed through a
+#   library whose basename is unique and which itself sources the library.
+#   Instrument failures are BLIND, never PASS: an unreadable file, an awk that
+#   exits non-zero, writes to stderr or does not print its end sentinel, an empty
+#   destination table, a failing find/sort, or a broken allow-list is BLIND for
+#   A3/A4 (naming the cause). No check pipes into an early-exit reader
+#   (`| grep -q`, `| head`, ...) under pipefail: that is a SIGPIPE race (fail-open).
+#   Control needle: TSA-A3C runs synthetic probes through the same classifier
+#   (wrappers, redirections, options, scratch-looking destinations, forks, dynamic
+#   commands, carriers) and must see each positive and decline each carrier.
+#   Known limits (honest, §11.4.6): only *.sh files under scripts/ and mcp/ are
+#   scanned (extension-less hook scripts are not); a command assembled at run time
+#   from fragments that never spell `ln` (printf 'l%s' n | sh; a glob such as
+#   /bin/l?) or a destination built from data rather than spelled in code is
+#   invisible to the static layer (A6/A8 are the behavioural net); a destination
+#   spelled only in a variable that never contains a declared token is not a
+#   "declared platform destination" for this gate; a sourced path rooted in some
+#   other variable is accepted as repository-relative without resolving it; A5's
+#   entry-point reachability is still a mention test (tracked separately).
 #   Under --static-only (meta-test use) A6-A8 are SKIPped and the verdict is SKIP,
 #   never PASS.
 #
 # Usage : cm_tracked_symlink_not_absolute.sh [--root DIR] [--quiet] [--static-only]
+#                                            [--print-allow-candidates]
 # Output: CHECK<TAB><ID><TAB>PASS|FAIL|BLIND|SKIP<TAB><detail>
 #         VERDICT<TAB>CM-TRACKED-SYMLINK-NOT-ABSOLUTE<TAB>PASS|FAIL|BLIND|SKIP
-# Exit  : 0 PASS (nothing FAILed, nothing BLIND) · 1 FAIL · 2 BLIND
+# Exit  : 0 PASS (nothing FAILed, nothing BLIND) · 1 FAIL · 2 BLIND (or usage)
 #         3 SKIP (no git repository / nothing tracked — not a PASS)
-# Deps  : bash, git, mktemp, readlink, cmp, sort. Read-only w.r.t. the repo;
-#         every write happens inside a mktemp fixture with its own HOME.
+# Deps  : bash, git, mktemp, readlink, cmp, sort, sha256sum, find, awk (POSIX:
+#         gawk, mawk and busybox awk give identical classifier output).
+#         Read-only w.r.t. the repo; every write happens inside a mktemp fixture
+#         with its own HOME.
 # Xref  : §11.4.108 (recorded≠runtime) · §11.4.111 (stable relative identity)
-#         · §11.4.201 (guard asserts the real condition; needle) · §11.4.227
-#         (extend-don't-duplicate) · §11.4.251 · §11.4.273 (control needle)
-#         · §11.4.30 (recreatable content is not shared state) · §1.1 (mutation)
+#         · §11.4.201 (guard asserts the real condition; needle; unresolvable =
+#         refuse) · §11.4.227 (extend-don't-duplicate) · §11.4.251 · §11.4.273
+#         (control needle) · §11.4.30 (recreatable content is not shared state)
+#         · §1.1 (mutation)
 # Classification: universal (§11.4.17)
 # =============================================================================
 
@@ -138,12 +151,15 @@ WRITER_ALLOW_REL="scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"
 ROOT=""
 QUIET=0
 STATIC=0
+PRINT_CAND=0
 while [ $# -gt 0 ]; do
     case "$1" in
-        --root) ROOT=${2:-}; shift 2 ;;
+        --root) [ $# -ge 2 ] || { printf '%s\n' 'usage: --root needs a directory' >&2; exit 2; }
+                ROOT=$2; shift 2 ;;
         --quiet) QUIET=1; shift ;;
         --static-only) STATIC=1; shift ;;
-        -h|--help) sed -n '2,60p' "$0"; exit 0 ;;
+        --print-allow-candidates) PRINT_CAND=1; shift ;;
+        -h|--help) sed -n '2,120p' "$0"; exit 0 ;;
         *) printf 'unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
 done
@@ -275,18 +291,25 @@ DEST_TOKENS="$TMP/dests"
 awk -F'\t' '!/^#/ && NF>=8 { for (i=5;i<=8;i++) if ($i != "-" && $i != "") print $i }' \
     "$ROOT/scripts/agent_extensions/platforms.tsv" | sort -u > "$DEST_TOKENS"
 
-# The classifier. ONE awk program, run once per file, no pipe into an early-exit
-# reader (a `| grep -q` under pipefail is a SIGPIPE race: the consumer exits on
-# its first match, the producer dies with 141, and the "names a destination"
-# test reads false on a large file — fail-OPEN). Output: MECH/DEST/PRIMS/LIBSRC/
-# SRCW/PL lines (see the program header).
+
+# ── A3/A4 link writers ──────────────────────────────────────────────────────
+# Declared platform destinations, read from the authority's OWN data table so the
+# gate cannot drift from the wiring (no hardcoded directory list).
+DEST_TOKENS="$TMP/dests"
+dest_err=""
+awk -F'\t' '!/^#/ && NF>=8 { for (i=5;i<=8;i++) if ($i != "-" && $i != "") print $i }' \
+    "$ROOT/scripts/agent_extensions/platforms.tsv" > "$TMP/dests.raw" 2>"$TMP/dests.err" || dest_err=" awk failed on platforms.tsv"
+[ ! -s "$TMP/dests.err" ] || dest_err="$dest_err awk wrote to stderr on platforms.tsv"
+LC_ALL=C sort -u "$TMP/dests.raw" > "$DEST_TOKENS" 2>/dev/null || dest_err="$dest_err sort failed on the destination tokens"
+
+# The classifier (see the program header). Run once per file, input by redirect (a
+# file name is never an awk operand), no pipe into an early-exit reader.
 read -r -d '' CLASSIFY_AWK <<'AWKEOF' || true
-# Per-file link-writer classifier (POSIX awk: gawk, mawk, busybox, nawk).
-# Reads CODE only (a comment is not code); statements are tokenised with quote,
-# $( ) and backtick awareness, so the link destination is the real `ln` operand,
-# never "the last quoted string on the line".
-# Output lines: MECH n | DEST 0/1 | PRIMS n | LIBSRC 0/1 | SRCW base | PL nr:line
-function isid(s) { return (s ~ /^[A-Za-z_][A-Za-z0-9_]*$/) }
+# Per-file link-construct classifier (POSIX awk: gawk, mawk, busybox, nawk).
+# FAIL-CLOSED: it never parses an `ln` operand and never proves a destination.
+# It reports every code line that spells ANY link construct, and the shell side
+# decides what is exempt. Code only: comments are cut by a quote-aware tokenizer.
+# Output lines: MECH n | DEST 0/1 | PRIMS n | FNDEF n | SRC <arg> | PL <nr>:<code> | DONE 1
 function flush() { if (inw) { NT++; TK[NT]=w; TY[NT]="W"; w=""; inw=0 } }
 function push(sp) { flush(); NT++; TK[NT]=sp; TY[NT]="S" }
 function tokenize(s,    i, n, c, nx, q, cd, bt) {
@@ -317,224 +340,134 @@ function tokenize(s,    i, n, c, nx, q, cd, bt) {
     }
     flush()
 }
-function unq(s) { sub(/^["']+/, "", s); return s }
-# root variable of a destination word, "" when it is not provably rooted in one
-function rootvar(d,   r, t) {
-    t=unq(d)
-    if (t !~ /^[$]/) return ""
-    if (t ~ /^[$][(]/ || t ~ /^[$]\{[#!]/) return ""
-    if (t ~ /^[$]\{/) {
-        if (!match(t, /^[$]\{[A-Za-z_][A-Za-z0-9_]*\}/)) return ""
-        r=substr(t, 3, RLENGTH-3); t=substr(t, RLENGTH+1)
-    } else {
-        if (!match(t, /^[$][A-Za-z_][A-Za-z0-9_]*/)) return ""
-        r=substr(t, 2, RLENGTH-1); t=substr(t, RLENGTH+1)
-    }
-    if (t=="" || t ~ /^["'\/]/) return r
-    return ""
-}
-# does the RHS of an assignment make a scratch tree: only an un-templated or
-# TMPDIR//tmp-templated mktemp, never a template that points anywhere else
-function safe_mktemp(rhs,   t, inner, n, a, i, k, pf, hasT) {
-    t=unq(rhs)
-    if (t ~ /^[$][(]mktemp/) { sub(/^[$][(]mktemp/, "", t); k=index(t, ")") }
-    else if (t ~ /^`mktemp/) { sub(/^`mktemp/, "", t); k=index(t, "`") }
-    else return 0
-    if (k==0) return 0
-    inner=substr(t, 1, k-1); n=split(inner, a, /[ \t]+/); pf=0; hasT=0
-    for (i=1; i<=n; i++) {
-        if (a[i]=="") continue
-        if (pf) { pf=0; if (a[i] !~ /^["']?([$]\{TMPDIR(:-\/tmp)?\}|[$]TMPDIR|\/tmp)(\/|["']|$)/) return 0; continue }
-        if (a[i] ~ /^-/) { if (a[i] ~ /^-[A-Za-z]*p$/ || a[i]=="--tmpdir") pf=1; else if (a[i] ~ /^--tmpdir=/) return 0; if (a[i] ~ /^-[A-Za-z]*t/) hasT=1; continue }
-        t=unq(a[i])
-        if (t ~ /^([$]\{TMPDIR(:-\/tmp)?\}|[$]TMPDIR|\/tmp)(\/|$)/) continue
-        if (index(t, "/")>0 || index(t, "$")>0 || !hasT) return 0
-    }
-    return 1
-}
-function addasg(v, kind, root) { NA++; AV[NA]=v; AS[NA]=SC; AK[NA]=kind; AR[NA]=root }
-function asgkind(rhs,   r) {
-    if (safe_mktemp(rhs)) return "M"
-    r=rootvar(rhs)
-    if (r != "" && rhs ~ /^["']?[$]/) return "D"
-    return "O"
-}
-function noteasg(word, cond,   v, rhs, k, r) {
-    if (!match(word, /^[A-Za-z_][A-Za-z0-9_]*\+?=/)) return 0
+function unq(s) { gsub(/["']/, "", s); return s }
+function trailing_bs(s,   n, i) { n=0; i=length(s); while (i>=1 && substr(s, i, 1)=="\\") { n++; i-- } return n % 2 }
+function noteasg(word,   v, rhs) {
+    if (!match(word, /^[A-Za-z_][A-Za-z0-9_]*[+]?=/)) return
     v=substr(word, 1, RLENGTH-1); rhs=substr(word, RLENGTH+1)
-    if (v ~ /[+]$/) { v=substr(v, 1, length(v)-1); addasg(v, "O", ""); return 1 }
-    if (cond) { addasg(v, "O", ""); return 1 }
-    if (rhs=="" || rhs=="\"\"" || rhs=="''") { addasg(v, "E", ""); return 1 }
-    k=asgkind(rhs); r=""
-    if (k=="D") r=rootvar(rhs)
-    addasg(v, k, r)
-    if (rhs ~ /portable_symlink_lib[.]sh/) LIBVAR[v]=1
-    return 1
+    sub(/[+]$/, "", v); VAL[v]=unq(rhs)
 }
-function scratch(v, sc, ord, depth,   k, cnt, first, ok, s2, pass) {
-    if (depth > 8 || v=="" || v=="HOME" || v=="PWD" || v=="OLDPWD" || v=="TMPDIR" || v=="PATH") return 0
-    s2=sc
-    for (pass=1; pass<=2; pass++) {
-        cnt=0; first=0; ok=1
-        for (k=1; k<=NA; k++) if (AV[k]==v && AS[k]==s2 && AK[k] != "E") {
-            cnt++; if (!first) first=k
-            if (AK[k]=="M") continue
-            if (AK[k]=="D" && scratch(AR[k], AS[k], k-1, depth+1)) continue
-            ok=0
-        }
-        if (cnt > 0) return (ok && first <= ord) ? 1 : 0
-        if (s2==0 || ((s2 SUBSEP v) in LOC) || HSC[s2]) return 0
-        s2=0
-    }
-    return 0
-}
-function stmt(a, b, sp,   p, i, cw, ci, cmd, cond, ld, isdecl, ln_i, j, sym, tgt, nops, last, t, opt, nm, k) {
-    p=a; cond=(sp=="&&" || sp=="||")
+function stmt(a, b,   p, ld, cw, i, t, nm) {
+    p=a
     while (p<=b && (TK[p]=="if" || TK[p]=="then" || TK[p]=="do" || TK[p]=="else" || TK[p]=="elif" || TK[p]=="while" || TK[p]=="until" || TK[p]=="!" || TK[p]=="{" || TK[p]=="}" || TK[p]=="time")) p++
     if (p>b) return
-    # leading VAR=value words
     ld=p
-    while (ld<=b && TK[ld] ~ /^[A-Za-z_][A-Za-z0-9_]*\+?=/) ld++
+    while (ld<=b && TK[ld] ~ /^[A-Za-z_][A-Za-z0-9_]*[+]?=/) { noteasg(TK[ld]); ld++ }
     if (ld>b) {
-        for (i=p; i<=b; i++) {
-            noteasg(TK[i], cond)
-            if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /hc_ln_relative|hc_want_relative/) MECH++
-            if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /(^|[^A-Za-z0-9_.\/-])ln[ \t]+(-[A-Za-z]*s|--symbolic)/) { PN++; PRT[PN]=""; PSC[PN]=SC; PORD[PN]=NA; PNR[PN]=CURNR; PLN[PN]=CURLINE }
-        }
+        for (i=p; i<=b; i++) if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /hc_ln_relative|hc_want_relative/) MECH++
         return
     }
-    for (i=p; i<ld; i++) noteasg(TK[i], 1)
-    cw=TK[ld]; ci=ld
-    # declaration builtins
+    cw=TK[ld]
     if (cw=="local" || cw=="declare" || cw=="typeset" || cw=="export" || cw=="readonly") {
-        for (i=ld+1; i<=b; i++) {
-            if (TK[i] ~ /^-/) continue
-            if (cw != "export" && cw != "readonly") { nm=TK[i]; sub(/=.*/, "", nm); if (isid(nm)) LOC[SC SUBSEP nm]=1 }
-            noteasg(TK[i], cond)
-        }
+        for (i=ld+1; i<=b; i++) noteasg(TK[i])
         return
     }
-    if (cw=="for" && ld+1<=b) { addasg(TK[ld+1], "O", ""); return }
-    if (cw=="read" || cw=="mapfile" || cw=="readarray" || cw=="getopts" || cw=="printf" || cw=="unset") {
-        for (i=ld+1; i<=b; i++) if (isid(TK[i])) addasg(TK[i], "O", "")
-        if (cw=="unset" || cw=="printf") return
-        return
-    }
-    # sourcing
     if (cw=="source" || cw==".") {
-        for (i=ld+1; i<=b; i++) {
-            t=TK[i]
-            if (t ~ /portable_symlink_lib[.]sh/) LIBSRC=1
-            else { nm=unq(t); sub(/^[$]\{?/, "", nm); sub(/[}"'].*$/, "", nm); if (nm in LIBVAR) LIBSRC=1 }
-            if (match(t, /[A-Za-z0-9_.-]+[.]sh/)) { SW[++NSW]=substr(t, RSTART, RLENGTH) }
+        i=ld+1
+        while (i<=b && TK[i] ~ /^-/) i++
+        if (i<=b) {
+            t=unq(TK[i])
+            if (t ~ /^[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?$/) { nm=t; gsub(/[${}]/, "", nm); if (nm in VAL) t=VAL[nm] }
+            NSRC++; SRCA[NSRC]=t
         }
         return
     }
-    # mechanism call: command position, or inside a command substitution word
+    if (cw=="eval") DYNC=1
+    for (i=ld; i<b; i++) if (TK[i] ~ /^-[A-Za-z]*c$/ && TK[i+1] ~ /^["']?[$]/) DYNC=1
     if (cw=="hc_ln_relative" || cw=="hc_want_relative") MECH++
     for (i=ld; i<=b; i++) if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /hc_ln_relative|hc_want_relative/) MECH++
-    # locate an ln command in this statement
-    ln_i=0; cmd=0
-    if (cw=="ln") ln_i=ld
-    else if (cw ~ /^(command|builtin|exec|sudo|doas|nohup|nice|ionice|env|stdbuf|timeout|xargs|find|flock|setsid|unshare|chroot|fakeroot|strace)$/) {
-        for (i=ld+1; i<=b; i++) if (TK[i]=="ln") { ln_i=i; break }
-    }
-    if (ln_i==0) {
-        # `ln -s` embedded in a child shell string / command substitution: not parseable -> destination unknown
-        for (i=ld; i<=b; i++) {
-            if ((cw ~ /^(bash|sh|dash|zsh|ksh|eval|ssh|su|sg|runuser|script|watch|parallel)$/ || TK[i] ~ /[$][(]|`/) && TK[i] ~ /(^|[^A-Za-z0-9_.\/-])ln[ \t]+(-[A-Za-z]*s|--symbolic)/) { PN++; PRT[PN]=""; PSC[PN]=SC; PORD[PN]=NA; PNR[PN]=CURNR; PLN[PN]=CURLINE; return }
-        }
-        return
-    }
-    sym=0; tgt=""; nops=0; last=""
-    for (j=ln_i+1; j<=b; j++) {
-        t=TK[j]
-        if (t=="--") { for (j=j+1; j<=b; j++) { nops++; last=TK[j] } break }
-        if (t=="--symbolic") { sym=1; continue }
-        if (t ~ /^--target-directory=/) { tgt=substr(t, 20); continue }
-        if (t=="--target-directory") { j++; tgt=TK[j]; continue }
-        if (t ~ /^--/) continue
-        if (t ~ /^-[A-Za-z]+$/) {
-            if (t ~ /s/) sym=1
-            if (t ~ /t/) { j++; tgt=TK[j] }
-            else if (t ~ /S/) j++
-            continue
-        }
-        nops++; last=t
-    }
-    if (!sym) return
-    PN++; PSC[PN]=SC; PORD[PN]=NA; PNR[PN]=CURNR; PLN[PN]=CURLINE
-    if (tgt != "") PRT[PN]=rootvar(tgt)
-    else if (nops >= 2) PRT[PN]=rootvar(last)
-    else PRT[PN]=""
 }
-function process(line,   i, st, sp, e) {
+function process(line,   i, st, sp, code, cc, hit) {
     tokenize(line)
-    code=substr(line, 1, CEND-1)
-    for (i=1; i<=NTOKS; i++) if (index(code, TOKS[i]) > 0) DEST=1
-    cc=code; gsub(/""|''|"'|'"/, "", cc)
-    for (i=1; i<=NTOKS; i++) if (index(cc, TOKS[i]) > 0) DEST=1
+    code=substr(line, 1, CEND-1); sub(/[ \t]+$/, "", code)
+    if (code == "") return
+    cc=code; gsub(/["'\\]/, "", cc)
+    for (i=1; i<=NTOKS; i++) if (index(code, TOKS[i]) > 0 || index(cc, TOKS[i]) > 0) DEST=1
+    DYNC=0
     st=1; sp=""
-    for (i=1; i<=NT; i++) if (TY[i]=="S") { if (i>st) stmt(st, i-1, sp); st=i+1; sp=TK[i] }
-    if (NT>=st) stmt(st, NT, sp)
+    for (i=1; i<=NT; i++) if (TY[i]=="S") { if (i>st) stmt(st, i-1); st=i+1 }
+    if (NT>=st) stmt(st, NT)
+    if (code ~ /(^|[^A-Za-z0-9_])(function[ \t]+)?hc_(ln_relative|want_relative)[ \t]*[(][ \t]*[)]/ || code ~ /(^|[^A-Za-z0-9_])function[ \t]+hc_(ln_relative|want_relative)/) FNDEF++
+    hit=DYNC
+    if (!hit) hit=(code ~ /(^|[^A-Za-z0-9_])ln([^A-Za-z0-9_]|$)/ || cc ~ /(^|[^A-Za-z0-9_])ln([^A-Za-z0-9_]|$)/)
+    if (!hit) hit=(cc ~ /[.]symlink|symlink_to|symlinkSync|symlinkat[ \t]*[(]|symlink[ \t]*[(][^)]*,|perl[ \t][^|]*symlink|--symbolic/)
+    if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])cp[ \t]+[^;|&]*(-[A-Za-z]*s[A-Za-z]*([ \t]|$)|--symbolic)/)
+    if (!hit) hit=(code ~ /[$]'[^']*\\(x6[cCeE]|15[46]|u006[cCeE])/)
+    if (hit) { PN++; PNR[PN]=CURNR; PCODE[PN]=code }
 }
 BEGIN {
     while ((getline t < toks) > 0) if (t != "") TOKS[++NTOKS]=t
-    close(toks); SC=0; NSC=0; acc=""; accnr=0
+    close(toks); acc=""; accnr=0
 }
 {
-    raw=$0
-    if (HD != "") {
-        t=raw; sub(/^[ \t]+/, "", t)
-        if (t==HD || raw==HD) { HD=""; SC=SVSC; next }
-        if (t ~ /^#/) next
-        SC=HSCID; CURNR=NR; CURLINE=t; process(t); next
+    line=$0; sub(/^[ \t]+/, "", line)
+    if (acc == "" && line ~ /^#/) next
+    if (trailing_bs(line)) {
+        tokenize(line)
+        if (CEND > length(line)) {
+            if (acc == "") accnr=NR
+            acc=acc substr(line, 1, length(line)-1) " "
+            next
+        }
     }
-    if (acc == "") {
-        if (raw ~ /^[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*[(][ \t]*[)]/ || raw ~ /^function[ \t]/) { SC=++NSC; ONE=(raw ~ /[}][ \t]*(#.*)?$/) } else ONE=0
-        if (raw ~ /^[ \t]*[A-Za-z_][A-Za-z0-9_:.-]*[ \t]*[(][ \t]*[)]/ && raw !~ /^[A-Za-z_]/) { SC=++NSC; ONE=0 }
-    }
-    line=raw; sub(/^[ \t]+/, "", line)
-    if (acc == "" && line ~ /^#/) { if (raw ~ /^[}]/) SC=0; next }
-    if (line ~ /\\$/) { if (acc=="") accnr=NR; acc=acc substr(line, 1, length(line)-1) " "; next }
     if (acc != "") { line=acc line; CURNR=accnr; acc="" } else CURNR=NR
-    CURLINE=line
     process(line)
-    if (ONE) { SC=0; ONE=0 }
-    if (match(code, /<<-?[ \t]*["']?[A-Za-z_][A-Za-z0-9_]*/) && substr(code, RSTART+2, 1) != "<" && (RSTART==1 || substr(code, RSTART-1, 1) != "<")) {
-        d=substr(code, RSTART, RLENGTH); sub(/^<<-?[ \t]*["']?/, "", d)
-        HD=d; SVSC=SC; HSCID=++NSC; HSC[HSCID]=1
-    }
-    if (raw ~ /^[}]/) SC=0
 }
 END {
-    np=0
-    for (i=1; i<=PN; i++) if (!scratch(PRT[i], PSC[i], PORD[i], 0)) { np++; PLOUT[np]=PNR[i] ":" PLN[i] }
-    print "MECH " MECH+0; print "DEST " DEST+0; print "PRIMS " np; print "LIBSRC " LIBSRC+0
-    for (i=1; i<=NSW; i++) print "SRCW " SW[i]
-    for (i=1; i<=np; i++) print "PL " PLOUT[i]
+    if (acc != "") { CURNR=accnr; process(acc) }
+    print "MECH " MECH+0; print "DEST " DEST+0; print "PRIMS " PN+0; print "FNDEF " FNDEF+0
+    for (i=1; i<=NSRC; i++) print "SRC " SRCA[i]
+    for (i=1; i<=PN; i++) print "PL " PNR[i] ":" PCODE[i]
+    print "DONE 1"
 }
 AWKEOF
 
-# classify <file> <token-file> — the classifier output for one file.
-classify() { awk -v toks="$2" "$CLASSIFY_AWK" "$1" 2>/dev/null; }
+# classify_file <file> <token-file> — prints the classifier output, returns 0 ONLY
+# when awk exited 0, wrote nothing to stderr, and printed every required line plus
+# the end sentinel. Anything else is an instrument failure (BLIND), never "no writer".
+classify_file() {
+    local out rc k
+    out=$(awk -v toks="$2" "$CLASSIFY_AWK" 2>"$TMP/awk.err" < "$1"); rc=$?
+    [ "$rc" -eq 0 ] || return 1
+    [ ! -s "$TMP/awk.err" ] || return 1
+    case $'\n'"$out"$'\n' in *$'\nDONE 1\n'*) ;; *) return 1 ;; esac
+    for k in MECH DEST PRIMS FNDEF; do
+        case $'\n'"$out" in *$'\n'"$k "[0-9]*) ;; *) return 1 ;; esac
+    done
+    printf '%s\n' "$out"
+}
 
-# link_primitive_lines <file> — "<lineno>:<line>" of every non-comment symbolic
-# `ln` whose destination is not provably a scratch root (used by A5).
-link_primitive_lines() { classify "$1" /dev/null | while IFS= read -r l; do case "$l" in 'PL '*) printf '%s\n' "${l#PL }" ;; esac; done; }
-
-# parse a classifier output (in $1) into CL_MECH CL_DEST CL_PRIMS CL_LIBSRC CL_SRCW
+# parse_cls <classifier output> -> CL_MECH CL_DEST CL_PRIMS CL_FNDEF CL_SRC CL_PL
 parse_cls() {
-    CL_MECH=""; CL_DEST=""; CL_PRIMS=""; CL_LIBSRC=""; CL_SRCW=""
+    CL_MECH=0; CL_DEST=0; CL_PRIMS=0; CL_FNDEF=0; CL_SRC=""; CL_PL=""
     local k v
     while IFS=' ' read -r k v; do
         case "$k" in
-            MECH) CL_MECH=$v ;; DEST) CL_DEST=$v ;; PRIMS) CL_PRIMS=$v ;;
-            LIBSRC) CL_LIBSRC=$v ;; SRCW) CL_SRCW="$CL_SRCW $v" ;;
+            MECH) CL_MECH=$v ;; DEST) CL_DEST=$v ;; PRIMS) CL_PRIMS=$v ;; FNDEF) CL_FNDEF=$v ;;
+            SRC) CL_SRC="$CL_SRC$v"$'\n' ;; PL) CL_PL="$CL_PL$v"$'\n' ;;
         esac
-    done <<EOF
+    done <<EOF2
 $1
-EOF
+EOF2
+}
+
+# src_eval — from CL_SRC derive CL_LIBSRC (a REAL source of the one library: first
+# argument ends in /portable_symlink_lib.sh, not rooted in an absolute path, ~, $HOME
+# or $TMPDIR) and CL_HOPS (basenames of other sourced *.sh files, same root rule).
+src_eval() {
+    CL_LIBSRC=0; CL_HOPS=""
+    local a b
+    while IFS= read -r a; do
+        [ -n "$a" ] || continue
+        case "$a" in /*|'~'*|'$HOME'*|'${HOME}'*|'$TMPDIR'*|'${TMPDIR'*) continue ;; esac
+        b=${a##*/}
+        case "$b" in
+            portable_symlink_lib.sh) CL_LIBSRC=1 ;;
+            *.sh) CL_HOPS="$CL_HOPS $b" ;;
+        esac
+    done <<EOF2
+$CL_SRC
+EOF2
 }
 
 # ── A3C classifier certification (control needle for the writer scan) ────────
@@ -543,77 +476,175 @@ EOF
 # path, that it can see each thing it is asked to see — and that it declines
 # each carrier. An awk that mis-parses the program (mawk vs gawk), an empty
 # destination table, or a regression in any rule is BLIND here, never PASS.
-T1=$(sed -n '1p' "$DEST_TOKENS")
+T1=$(sed -n '1p' "$DEST_TOKENS" 2>/dev/null)
 PROBE="$TMP/probe"; mkdir -p "$PROBE"
 cert_bad=""
-if [ ! -s "$DEST_TOKENS" ] || [ -z "$T1" ]; then
+N_PROBES=0
+if [ -n "$dest_err" ]; then
+    cert_bad=" the destination table could not be read:$dest_err"
+elif [ ! -s "$DEST_TOKENS" ] || [ -z "$T1" ]; then
     cert_bad=" the platform table yielded NO destination tokens (empty or column-drifted platforms.tsv)"
 else
-    pr() { # <name> <expected "MECH DEST PRIMS LIBSRC"> then the probe text on stdin
-        local n=$1 want=$2 got
+    pr() { # <name> <expected "MECH DEST PRIMS FNDEF LIBSRC"> then the probe text on stdin
+        local n=$1 want=$2 got out
         cat > "$PROBE/$n"
-        parse_cls "$(classify "$PROBE/$n" "$DEST_TOKENS")"
-        got="$CL_MECH $CL_DEST $CL_PRIMS $CL_LIBSRC"
+        N_PROBES=$((N_PROBES + 1))
+        if ! out=$(classify_file "$PROBE/$n" "$DEST_TOKENS"); then
+            cert_bad="$cert_bad $n(classifier failed)"; return
+        fi
+        parse_cls "$out"; src_eval
+        got="$CL_MECH $CL_DEST $CL_PRIMS $CL_FNDEF $CL_LIBSRC"
         [ "$got" = "$want" ] || cert_bad="$cert_bad $n(want '$want' got '$got')"
     }
-    printf '%s\n' 'd="$HOME/'"$T1"'"' 'ln -sfn "$1" "$d/x"' | pr p_named_primitive "0 1 1 0"
-    printf '%s\n' '# prose: links live under '"$T1" 'ln -s a b' | pr p_comment_mention "0 0 1 0"
-    printf '%s\n' 'st=$(mktemp -d)' 'ln -s a "$st/'"$T1"'/b"' | pr p_scratch_fixture "0 1 0 0"
-    printf '%s\n' 'ln -s a "$HOME/'"$T1"'/x" && rm -rf "$st"   # "$st/y"' | pr p_tail_ignored "0 1 1 0"
-    printf '%s\n' 'ln -fs "$1" "$HOME/'"$T1"'/a"' 'ln --symbolic "$1" "$HOME/'"$T1"'/b"' \
-        '{ ln -s -t "$HOME/'"$T1"'" "$1"; }' 'if ln -s "$1" "$HOME/'"$T1"'/c"; then :; fi' | pr p_primitive_forms "0 1 4 0"
-    printf '%s\n' 'f1() { local d; d=$(mktemp -d); ln -s a "$d/'"$T1"'/b"; }' \
-        'f2() { local d="$HOME/'"$T1"'"; ln -s a "$d/x"; }' | pr p_scope_order "0 1 1 0"
-    printf '%s\n' 'SC=$(mktemp -d)' '[ -n "${1:-}" ] && SC=$1' 'ln -s a "$SC/'"$T1"'/b"' | pr p_user_controlled "0 1 1 0"
-    printf '%s\n' '. "$d/portable_symlink_lib.sh"' 'hc_ln_relative a b' | pr p_sourced_call "1 0 0 1"
-    printf '%s\n' '# . portable_symlink_lib.sh' 'hc_ln_relative a b' | pr p_mention_only "1 0 0 0"
-    printf '%s\n' 'echo "hc_ln_relative is described here"' | pr p_string_not_call "0 0 0 0"
+    pr p_named_primitive "0 1 1 0 0" < <(printf '%s\n' 'd="$HOME/'"$T1"'"' 'ln -sfn "$1" "$d/x"')
+    pr p_comment_mention "0 0 1 0 0" < <(printf '%s\n' '# prose: links live under '"$T1" 'ln -s a b')
+    pr p_scratch_looking_is_unproven "0 1 1 0 0" < <(printf '%s\n' 'st=$(mktemp -d)' 'ln -s a "$st/'"$T1"'/b"')
+    pr p_tail_ignored "0 1 1 0 0" < <(printf '%s\n' 'ln -s a "$HOME/'"$T1"'/x" && rm -rf "$st"   # "$st/y"')
+    pr p_wrappers "0 1 6 0 0" < <(printf '%s\n' '/bin/ln -s a "$HOME/'"$T1"'/a"' '\ln -s a "$HOME/'"$T1"'/b"' '"ln" -s a "$HOME/'"$T1"'/c"' \
+        '$SUDO ln -s a "$HOME/'"$T1"'/d"' 'busybox ln -s a "$HOME/'"$T1"'/e"' 'l""n -s a "$HOME/'"$T1"'/f"')
+    pr p_redirects_and_options "0 1 4 0 0" < <(printf '%s\n' 'ln -sfn "$1" "$HOME/'"$T1"'/x" > "$st/log"' 'ln -sS.bak "$1" "$HOME/'"$T1"'/y"' \
+        'ln --sym "$1" "$HOME/'"$T1"'/z"' 'ln -s --target "$HOME/'"$T1"'" "$1"')
+    pr p_dynamic_and_other_primitives "0 1 4 0 0" < <(printf '%s\n' 'eval "$X"' 'sh -c "$Y"' 'cp -s a "$HOME/'"$T1"'/z"' \
+        'python3 -c "import os; os.symlink(1,2)"')
+    pr p_sourced_call "1 0 0 0 1" < <(printf '%s\n' '. "$d/portable_symlink_lib.sh"' 'hc_ln_relative a b')
+    pr p_mention_only "1 0 0 0 0" < <(printf '%s\n' '# . portable_symlink_lib.sh' 'hc_ln_relative a b')
+    pr p_string_not_call "0 0 0 0 0" < <(printf '%s\n' 'echo "hc_ln_relative is described here"')
+    pr p_function_definition "1 0 0 1 0" < <(printf '%s\n' 'hc_ln_relative() { :; }')
+    pr p_forked_library_name "1 0 0 0 0" < <(printf '%s\n' '. "$d/legacy_portable_symlink_lib.sh"' 'hc_ln_relative a b')
+    pr p_rooted_library_path "0 0 0 0 0" < <(printf '%s\n' '. /opt/portable_symlink_lib.sh' '. "$HOME/x/portable_symlink_lib.sh"')
+    pr p_library_via_variable "0 0 0 0 1" < <(printf '%s\n' 'L="$HERE/portable_symlink_lib.sh"' '. "$L"')
 fi
 if [ -n "$cert_bad" ]; then
     blind TSA-A3C-CLASSIFIER-CERT "the writer classifier failed its own control probes:$cert_bad — a scan that cannot classify must not read as clean (§11.4.201(7)(b))"
 else
-    pass TSA-A3C-CLASSIFIER-CERT "the writer classifier saw every positive probe and declined every carrier probe (10 probes, $(wc -l < "$DEST_TOKENS" | tr -d ' ') destination token(s))"
+    pass TSA-A3C-CLASSIFIER-CERT "the writer classifier saw every positive probe and declined every carrier probe ($N_PROBES probes, $(wc -l < "$DEST_TOKENS" | tr -d ' ') destination token(s))"
 fi
 
-# Reviewed fixture allow-list: "<path>\t<reason>".
-WALLOW="$TMP/wallow"; : > "$WALLOW"
+# ── scan list + per-file classification (instrument failures are BLIND) ───────
+declare -A C_MECH=() C_DEST=() C_PRIMS=() C_FNDEF=() C_LIBSRC=() C_HOPS=() C_PL=()
+declare -A BASECOUNT=() BASEPATH=()
+SCAN=()
+scan_err=""; cls_bad=""
+if [ -z "$cert_bad" ]; then
+    : > "$TMP/scan0"
+    for sd in scripts mcp; do
+        [ -d "$ROOT/$sd" ] || continue
+        ( cd "$ROOT" && find "$sd" -type f -name '*.sh' -print0 ) >> "$TMP/scan0" 2>"$TMP/find.err" \
+            || scan_err="$scan_err find-failed($sd)"
+        [ ! -s "$TMP/find.err" ] || scan_err="$scan_err find-stderr($sd)"
+    done
+    [ -d "$ROOT/scripts" ] || scan_err="$scan_err no-scripts-dir"
+    LC_ALL=C sort -z "$TMP/scan0" > "$TMP/scan1" 2>/dev/null || scan_err="$scan_err sort-failed"
+    mapfile -d '' -t SCAN < "$TMP/scan1" || scan_err="$scan_err mapfile-failed"
+    for f in "${SCAN[@]}"; do
+        b=${f##*/}
+        BASECOUNT[$b]=$(( ${BASECOUNT[$b]:-0} + 1 )); BASEPATH[$b]=$f
+        if out=$(classify_file "$ROOT/$f" "$DEST_TOKENS"); then
+            parse_cls "$out"; src_eval
+            C_MECH[$f]=$CL_MECH; C_DEST[$f]=$CL_DEST; C_PRIMS[$f]=$CL_PRIMS; C_FNDEF[$f]=$CL_FNDEF
+            C_LIBSRC[$f]=$CL_LIBSRC; C_HOPS[$f]=$CL_HOPS; C_PL[$f]=$CL_PL
+        else
+            cls_bad="$cls_bad $f"
+        fi
+    done
+fi
+
+# --print-allow-candidates: the rows a reviewer would have to write for the files
+# that are flagged right now (authority, relocation helper and library excluded).
+if [ "$PRINT_CAND" -eq 1 ]; then
+    [ -z "$cert_bad$scan_err$cls_bad" ] || { printf 'classifier not usable: %s%s%s\n' "$cert_bad" "$scan_err" "$cls_bad" >&2; exit 2; }
+    for f in "${SCAN[@]}"; do
+        [ "$f" != "$AUTHORITY_REL" ] && [ "$f" != "$RELOCATION_HELPER_REL" ] && [ "$f" != "$LIB_REL" ] || continue
+        { [ "${C_DEST[$f]}" = 1 ] && [ "${C_PRIMS[$f]}" -gt 0 ]; } || continue
+        printf '# %s: %s flagged statement(s)\n' "$f" "${C_PRIMS[$f]}"
+        printf 'file\t%s\t%s\t-\tREASON-REQUIRED\n' "$f" "$(sha256sum < "$ROOT/$f" | cut -d' ' -f1)"
+        while IFS= read -r pl; do
+            [ -n "$pl" ] || continue
+            printf '%s\n' "${pl#*:}"
+        done <<EOF2 | LC_ALL=C sort | uniq -c | while read -r n rest; do printf 'stmt\t%s\t%s\t%s\tREASON-REQUIRED\n' "$f" "$(printf '%s' "$rest" | sha256sum | cut -d' ' -f1)" "$n"; done
+${C_PL[$f]}
+EOF2
+    done
+    exit 0
+fi
+
+# Reviewed allow-list. Row = kind TAB path TAB key TAB count TAB reason
+#   stmt  path  sha256(comment-stripped statement text)  exact-occurrence-count  reason
+#   file  path  sha256(whole file)                       -                       reason
+declare -A WF=() WS=() WSF=()
 walw_bad=""
 if [ -f "$ROOT/$WRITER_ALLOW_REL" ]; then
-    while IFS=$'\t' read -r wp wreason; do
-        case "$wp" in ''|'#'*) continue ;; esac
-        if [ -z "${wreason:-}" ]; then walw_bad="$walw_bad $wp(no-reason)"; continue; fi
-        if [ ! -f "$ROOT/$wp" ]; then walw_bad="$walw_bad $wp(missing)"; continue; fi
-        printf '%s\n' "$wp" >> "$WALLOW"
+    while IFS=$'\t' read -r wk wp wkey wcnt wreason; do
+        case "$wk" in ''|'#'*) continue ;; esac
+        if [ -z "${wreason:-}" ] || [ "$wreason" = REASON-REQUIRED ]; then walw_bad="$walw_bad $wp(no-reason)"; continue; fi
+        if [ -z "${C_DEST[$wp]+x}" ]; then walw_bad="$walw_bad $wp(not-a-scanned-file)"; continue; fi
+        case "$wkey" in *[!0-9a-f]*|'') walw_bad="$walw_bad $wp(bad-hash)"; continue ;; esac
+        [ "${#wkey}" -eq 64 ] || { walw_bad="$walw_bad $wp(bad-hash)"; continue; }
+        case "$wk" in
+            file)
+                if [ -n "${WF[$wp]+x}" ] || [ -n "${WSF[$wp]+x}" ]; then walw_bad="$walw_bad $wp(duplicate-or-mixed-rows)"; continue; fi
+                WF[$wp]=$wkey ;;
+            stmt)
+                case "$wcnt" in ''|*[!0-9]*|0) walw_bad="$walw_bad $wp(bad-count)"; continue ;; esac
+                if [ -n "${WF[$wp]+x}" ] || [ -n "${WS[$wp|$wkey]+x}" ]; then walw_bad="$walw_bad $wp(duplicate-or-mixed-rows)"; continue; fi
+                wsk="$wp|$wkey"; WS[$wsk]=$wcnt; WSF[$wp]="${WSF[$wp]:-} $wkey" ;;
+            *) walw_bad="$walw_bad $wp(unknown-kind:$wk)" ;;
+        esac
     done < "$ROOT/$WRITER_ALLOW_REL"
 fi
 
-writers=""; bad_mech=""; bad_prim=""; walw_used=""
-if [ -z "$cert_bad" ]; then
-    # Candidates: any script that could be a writer or could source the mechanism
-    # (cheap pre-filter; a file with none of these tokens has MECH=PRIMS=LIBSRC=0).
-    CANDS=$(cd "$ROOT" && find scripts mcp -type f -name '*.sh' -print0 2>/dev/null \
-            | xargs -0 grep -lE '(^|[^A-Za-z0-9_])ln[[:space:]]|hc_ln_relative|hc_want_relative|portable_symlink_lib' -- 2>/dev/null \
-            | LC_ALL=C sort)
-    declare -A CLS=()
-    for f in $CANDS; do CLS[$f]=$(classify "$ROOT/$f" "$DEST_TOKENS"); done
-    DIRECT_BASES=""
-    for f in $CANDS; do
-        parse_cls "${CLS[$f]}"
-        [ "${CL_LIBSRC:-0}" = 1 ] && DIRECT_BASES="$DIRECT_BASES $(basename -- "$f")"
-    done
-    for f in $CANDS; do
-        parse_cls "${CLS[$f]}"
-        mech=${CL_MECH:-0}; prims=${CL_PRIMS:-0}; dest=${CL_DEST:-0}; libsrc=${CL_LIBSRC:-0}; srcw=$CL_SRCW
-        # a bare link primitive counts only in a file that names a declared destination in code
+writers=""; bad_mech=""; bad_prim=""; bad_fork=""; walw_used=""
+lib_bad=""
+if [ -z "$cert_bad$scan_err$cls_bad" ]; then
+    if [ "${BASECOUNT[portable_symlink_lib.sh]:-0}" != 1 ] || [ "${BASEPATH[portable_symlink_lib.sh]:-}" != "$LIB_REL" ]; then
+        lib_bad=" the library $LIB_REL must be the ONLY file named portable_symlink_lib.sh under scripts/ and mcp/ (found ${BASECOUNT[portable_symlink_lib.sh]:-0}, last at ${BASEPATH[portable_symlink_lib.sh]:-none})"
+    fi
+    for f in "${SCAN[@]}"; do
+        dest=${C_DEST[$f]}; prims=${C_PRIMS[$f]}; mech=${C_MECH[$f]}; fndef=${C_FNDEF[$f]}
         [ "$dest" = 1 ] || prims=0
+        # a whole-file instrument row: exact file hash, and the file must still need it
+        if [ -n "${WF[$f]+x}" ]; then
+            fh=$(sha256sum < "$ROOT/$f" | cut -d' ' -f1)
+            if [ "$fh" != "${WF[$f]}" ]; then
+                walw_bad="$walw_bad $f(file-changed-since-review: regenerate the row after review)"
+            elif [ "$prims" -eq 0 ] && [ "$mech" -eq 0 ] && [ "$fndef" -eq 0 ]; then
+                walw_bad="$walw_bad $f(stale: not flagged without the row)"; continue
+            else
+                walw_used="$walw_used $f"; continue
+            fi
+        fi
+        # statement rows: exempt exactly the pinned statements, nothing else in the file
+        if [ -n "${WSF[$f]+x}" ]; then
+            declare -A FOUND=()
+            if [ "$dest" = 1 ]; then
+                while IFS= read -r pl; do
+                    [ -n "$pl" ] || continue
+                    h=$(printf '%s' "${pl#*:}" | sha256sum | cut -d' ' -f1)
+                    FOUND[$h]=$(( ${FOUND[$h]:-0} + 1 ))
+                done <<EOF2
+${C_PL[$f]}
+EOF2
+            fi
+            covered=0; rowbad=0
+            for h in ${WSF[$f]}; do
+                if [ "${FOUND[$h]:-0}" -eq 0 ]; then walw_bad="$walw_bad $f(stale-stmt-row: ${h:0:12} is not flagged any more)"; rowbad=1
+                elif [ "${FOUND[$h]}" != "${WS[$f|$h]}" ]; then walw_bad="$walw_bad $f(stmt-count-mismatch ${h:0:12}: file has ${FOUND[$h]}, row pins ${WS[$f|$h]})"; rowbad=1
+                else covered=$((covered + ${WS[$f|$h]})); fi
+            done
+            [ "$covered" -eq 0 ] || walw_used="$walw_used $f"
+            prims=$((prims - covered)); [ "$prims" -ge 0 ] || prims=0
+            unset FOUND
+        fi
+        # a second copy of the relative-path rule: defined anywhere but the library
+        if [ "$fndef" -gt 0 ] && [ "$f" != "$LIB_REL" ]; then bad_fork="$bad_fork $f"; fi
         [ "$prims" -gt 0 ] || [ "$mech" -gt 0 ] || continue
-        # a reviewed fixture/instrument file is not a writer (and its row is checked below)
-        if grep -qxF -- "$f" "$WALLOW"; then walw_used="$walw_used $f"; continue; fi
         writers="$writers $f"
-        if [ "$f" != "$LIB_REL" ] && [ "$libsrc" != 1 ]; then
+        if [ "$f" != "$LIB_REL" ] && [ "${C_LIBSRC[$f]}" != 1 ]; then
             via=0
-            for sw in $srcw; do
-                case " $DIRECT_BASES " in *" $sw "*) [ "$sw" != "$(basename -- "$f")" ] && via=1 ;; esac
+            for sw in ${C_HOPS[$f]}; do
+                [ "${BASECOUNT[$sw]:-0}" = 1 ] || continue
+                hp=${BASEPATH[$sw]}
+                [ "$hp" != "$f" ] && [ "${C_LIBSRC[$hp]:-0}" = 1 ] && via=1
             done
             [ "$via" = 1 ] || bad_mech="$bad_mech $f"
         fi
@@ -621,33 +652,39 @@ if [ -z "$cert_bad" ]; then
             bad_prim="$bad_prim $f"
         fi
     done
-    # a reviewed exemption must still be NEEDED (a stale row rots into a hole)
-    while IFS= read -r wp; do
-        [ -n "$wp" ] || continue
-        case " $walw_used " in *" $wp "*) ;; *) walw_bad="$walw_bad $wp(stale: no longer needs the exemption)" ;; esac
-    done < "$WALLOW"
+    # rows naming a statement hash of a file that no longer exists as flagged are caught above;
+    # rows of files the scan did not reach are caught at parse time (not-a-scanned-file)
 fi
 
+instr_bad="$scan_err$cls_bad"
 if [ -n "$cert_bad" ]; then
     blind TSA-A3-ONE-MECHANISM "writer scan not run: the classifier is uncertified (see TSA-A3C-CLASSIFIER-CERT)"
+elif [ -n "$instr_bad" ]; then
+    blind TSA-A3-ONE-MECHANISM "writer scan incomplete — an unreadable or failed classification is not 'no writer':$(printf '%s' "$instr_bad" | cut -c1-400)"
+elif [ -n "$lib_bad" ]; then
+    fail TSA-A3-ONE-MECHANISM "$lib_bad — a second copy of the relative-path rule is how SC-01 happened"
+elif [ -n "$bad_fork" ]; then
+    fail TSA-A3-ONE-MECHANISM "file(s) that DEFINE hc_ln_relative/hc_want_relative outside $LIB_REL (a forked copy of the rule):$bad_fork"
 elif [ -z "$writers" ]; then
     blind TSA-A3-ONE-MECHANISM "no script was identified as a link writer (destinations: $(tr '\n' ' ' < "$DEST_TOKENS")) — the classifier found nothing, which is not a clean result"
 elif [ -n "$bad_mech" ]; then
-    fail TSA-A3-ONE-MECHANISM "link writer(s) that do NOT source $LIB_REL (a real source/. command, directly or one hop):$bad_mech — a second copy of the relative-path rule is how SC-01 happened"
+    fail TSA-A3-ONE-MECHANISM "link writer(s) that do NOT source $LIB_REL (a real source/. command of the one library, directly or one hop through a unique-named library):$bad_mech — a second copy of the relative-path rule is how SC-01 happened"
 else
     pass TSA-A3-ONE-MECHANISM "every link writer sources the one mechanism ($(printf '%s\n' $writers | wc -l | tr -d ' ') writer(s):$writers)"
 fi
 
 if [ -n "$cert_bad" ]; then
     blind TSA-A4-ONE-WRITER "writer scan not run: the classifier is uncertified (see TSA-A3C-CLASSIFIER-CERT)"
+elif [ -n "$instr_bad" ]; then
+    blind TSA-A4-ONE-WRITER "writer scan incomplete — an unreadable or failed classification is not 'no link construct':$(printf '%s' "$instr_bad" | cut -c1-400)"
 elif [ ! -f "$ROOT/$RELOCATION_HELPER_REL" ]; then
     fail TSA-A4-ONE-WRITER "the declared relocation helper $RELOCATION_HELPER_REL no longer exists — a stale exemption rots into a silent hole; remove its exemption"
 elif [ -n "$walw_bad" ]; then
-    fail TSA-A4-ONE-WRITER "invalid fixture allow-list row(s) in $WRITER_ALLOW_REL:$walw_bad — an exemption must name an existing file, a reason, and still be needed"
+    fail TSA-A4-ONE-WRITER "invalid reviewed allow-list row(s) in $WRITER_ALLOW_REL:$walw_bad — a row must name a scanned file, carry a reason, match the current hash/count, and still be needed"
 elif [ -n "$bad_prim" ]; then
-    fail TSA-A4-ONE-WRITER "bare ln -s primitive(s) outside the authority$bad_prim — one destination must have exactly ONE author of its link text (SC-01; tracked as CON-PENDING-SYMLINK-GATE-META)"
+    fail TSA-A4-ONE-WRITER "unproven link construct(s) (ln in any spelling, symlink call, cp -s, dynamic command) in file(s) naming a declared platform destination, outside the authority:$bad_prim — one destination must have exactly ONE author of its link text (SC-01; tracked as CON-PENDING-SYMLINK-GATE-META)"
 else
-    pass TSA-A4-ONE-WRITER "only $AUTHORITY_REL (and the declared relocation helper) authors link text; no other shipped script hand-rolls a link (reviewed fixture exemptions in use: $(printf '%s\n' $walw_used | wc -l | tr -d ' '))"
+    pass TSA-A4-ONE-WRITER "only $AUTHORITY_REL (and the declared relocation helper) authors link text; every other link construct is a reviewed allow-list row (rows in use: $(printf '%s\n' $walw_used | wc -l | tr -d ' ') file(s))"
 fi
 
 # ── A5 delegation + reachability from the three entry points ────────────────
@@ -657,8 +694,12 @@ if [ -z "$body" ]; then
     deleg_bad="$deleg_bad link_skills()-absent"
 else
     printf '%s\n' "$body" > "$TMP/ls_body"
-    n_prim=$(link_primitive_lines "$TMP/ls_body" | wc -l | tr -d ' ')
-    [ "$n_prim" -eq 0 ] || deleg_bad="$deleg_bad link_skills-creates-links($n_prim)"
+    if pc_out=$(classify_file "$TMP/ls_body" /dev/null); then
+        parse_cls "$pc_out"; n_prim=$CL_PRIMS
+        [ "$n_prim" -eq 0 ] || deleg_bad="$deleg_bad link_skills-creates-links($n_prim)"
+    else
+        deleg_bad="$deleg_bad link_skills-unclassifiable"
+    fi
     grep -qF 'agent_extensions/install_agent_extensions.sh' "$TMP/ls_body" \
         || deleg_bad="$deleg_bad link_skills-does-not-call-authority"
     grep -qF 'hc_want_relative' "$TMP/ls_body" \
