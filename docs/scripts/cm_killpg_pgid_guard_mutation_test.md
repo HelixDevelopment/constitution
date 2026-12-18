@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-16T01:54:33Z |
+| Last modified | 2026-12-17T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -82,6 +82,11 @@ members enumerated and a planted violation (MUST FAIL) plus, where the shape all
   `c30` and `c34`; `c31` (`os.system(f"pkill -g {pg}")`) is no longer reached through that recursion,
   because an f-string with a replacement field is blanked from the shell-operand view and read only
   through its own record. `fs_lone_c31` (the lone record disabled) proves the record is what catches it.
+
+**One verdict judge (review of 91356a6a, F4).** The round-6, joined-record, control-copy and round-7 checks no
+longer compare exit codes. `verdict` answers `0` for a PASS, `1` only for a FAIL that names one of the four site
+findings, and `E<exit>` for everything else, so a mutant that crashes the extractor (`cannot analyse`) or an exit 1
+with no finding line is neither a right verdict nor a kill.
 
 Every fixture is **inert source text** the gate's scanner reads. No real `killpg`/`kill` syscall is
 ever executed.

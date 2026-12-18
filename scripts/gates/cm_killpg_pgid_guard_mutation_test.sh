@@ -66,12 +66,23 @@ expect_fail() { # $1=desc  $2=dir
     elif printf '%s\n' "$out" | grep -Eq 'FAIL — cannot (read|analyse)'; then
         echo "❌ META FAIL: ${desc} — the gate FAILed because a file could not be read or its extractor CRASHED (cannot read/analyse), not because it found the violation"
         rc=1
-    elif ! printf '%s\n' "$out" | grep -Eq 'FAIL — (UNGUARDED process-group signal call|UNGUARDABLE numeric-literal|non-call reference to killpg|string literal naming killpg)'; then
+    elif ! printf '%s\n' "$out" | grep -Eq "$FINDING_RE"; then
         echo "❌ META FAIL: ${desc} — the gate exited 1 with no finding line (a FAIL with nothing found is not a catch)"
         rc=1
     else
         echo "✅ META OK:   ${desc} — gate correctly FAILed on the mutation"
     fi
+}
+# verdict <gate> <dir> : the ONE judge of a case or a mutant (review of 91356a6a, F4). 0 = PASS; 1 = FAIL that names a
+# finding line; anything else is E<exit>: an exit 1 from "cannot read" / "cannot analyse" (a mutant that crashes the
+# extractor) or with no finding line is neither a right verdict nor a kill.
+FINDING_RE='FAIL — (UNGUARDED process-group signal call|UNGUARDABLE numeric-literal|non-call reference to killpg|string literal naming killpg)'
+verdict() {
+    local out r
+    out="$(bash "$1" --root "$2" 2>&1)"; r=$?
+    if [ "$r" -eq 0 ]; then echo 0
+    elif [ "$r" -eq 1 ] && ! grep -Eq 'FAIL — cannot (read|analyse)' <<<"$out" && grep -Eq "$FINDING_RE" <<<"$out"; then echo 1
+    else echo "E$r"; fi
 }
 expect_pass() { # $1=desc  $2=dir
     local desc="$1" dir="$2"
@@ -694,8 +705,8 @@ open(os.environ["DST"], "w").write(s.replace(o, os.environ["NEW"], 1))'; then
     fi
     for id in $ids; do
         n=$(( n + 1 ))
-        bash "$mg" --root "$R6/$id" >/dev/null 2>&1; got=$?
-        if [ "$got" -ne "$wrongrc" ]; then
+        got="$(verdict "$mg" "$R6/$id")"
+        if [ "$got" != "$wrongrc" ]; then
             echo "❌ META FAIL: round-6 mutation ${name} — case ${id} did not change (rc=${got}, expected ${wrongrc} once the fix is reverted)"
             bad=$(( bad + 1 ))
         fi
@@ -1067,9 +1078,8 @@ if [ -z "$CTL" ]; then
     echo "❌ META FAIL: could not build the CONTROL shadow tree"; ctl_bad=1
 else
     for fx in $JR_ALL; do
-        bash "$GATE" --root "$TMP/$fx" >/dev/null 2>&1; want=$?
-        bash "$CTL" --root "$TMP/$fx" >/dev/null 2>&1; got=$?
-        if [ "$got" -ne "$want" ]; then
+        want="$(verdict "$GATE" "$TMP/$fx")"; got="$(verdict "$CTL" "$TMP/$fx")"
+        if [ "$got" != "$want" ]; then
             echo "❌ META FAIL: CONTROL shadow copy differs from the real gate on ${fx} (rc ${want} -> ${got})"; ctl_bad=1
         fi
     done
@@ -1088,9 +1098,8 @@ jr_mut() { # $1=name  $2=old text  $3=new text  $4="fixture:rc ..." | EQUIV
     if [ "$spec" = EQUIV ]; then
         for fx in $JR_ALL; do
             n=$(( n + 1 ))
-            bash "$GATE" --root "$TMP/$fx" >/dev/null 2>&1; want=$?
-            bash "$mg" --root "$TMP/$fx" >/dev/null 2>&1; got=$?
-            if [ "$got" -ne "$want" ]; then
+            want="$(verdict "$GATE" "$TMP/$fx")"; got="$(verdict "$mg" "$TMP/$fx")"
+            if [ "$got" != "$want" ]; then
                 echo "❌ META FAIL: mutation ${name} was recorded EQUIVALENT but fixture ${fx} changed (rc ${want} -> ${got})"
                 bad=$(( bad + 1 ))
             fi
@@ -1100,8 +1109,8 @@ jr_mut() { # $1=name  $2=old text  $3=new text  $4="fixture:rc ..." | EQUIV
         for fx in $spec; do
             n=$(( n + 1 ))
             want="${fx##*:}"; fx="${fx%%:*}"
-            bash "$mg" --root "$TMP/$fx" >/dev/null 2>&1; got=$?
-            if [ "$got" -ne "$want" ]; then
+            got="$(verdict "$mg" "$TMP/$fx")"
+            if [ "$got" != "$want" ]; then
                 echo "❌ META FAIL: mutation ${name} — fixture ${fx} did not change (rc=${got}, expected ${want} under the mutant)"
                 bad=$(( bad + 1 ))
             fi
@@ -1226,8 +1235,8 @@ if [ -f "$R7GEN" ] && command -v python3 >/dev/null 2>&1; then
     while IFS=$'\t' read -r cid crc creq || [ -n "$cid" ]; do
         [ -n "$cid" ] || continue
         r7_n=$(( r7_n + 1 ))
-        bash "$GATE" --root "$R7/$cid" >/dev/null 2>&1; crc_got=$?
-        if [ "$crc_got" -ne "$crc" ]; then
+        crc_got="$(verdict "$GATE" "$R7/$cid")"
+        if [ "$crc_got" != "$crc" ]; then
             echo "❌ META FAIL: round-7 case ${cid} — expected rc=${crc}, got rc=${crc_got}"
             r7_bad=$(( r7_bad + 1 ))
         fi
@@ -1256,9 +1265,9 @@ open(os.environ["DST"], "w").write(s.replace(o, os.environ["NEW"], 1))'; then
     for id in $ids; do
         n=$(( n + 1 ))
         want="$(awk -F'\t' -v i="$id" '$1==i{print $2}' "$R7/MANIFEST.tsv")"
-        bash "$mg" --root "$R7/$id" >/dev/null 2>&1; got=$?
-        if [ "$got" -eq "$want" ]; then
-            echo "❌ META FAIL: round-7 mutation ${name} — case ${id} did not change (rc=${got} is still the right verdict)"
+        got="$(verdict "$mg" "$R7/$id")"
+        if [ "$got" != "$((1 - want))" ]; then
+            echo "❌ META FAIL: round-7 mutation ${name} — case ${id} did not change to the other verdict (got ${got}, want verdict ${want}; E<n> is an error exit, not a kill)"
             bad=$(( bad + 1 ))
         fi
     done
