@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
-| Last modified | 2026-12-17T00:00:00Z |
+| Revision | 8 |
+| Last modified | 2026-12-18T12:00:00Z |
 
 Scope: the four gates named by the conductor (`cm_gate_mutation_class`, `cm_item_obsolete_details`,
 `cm_item_reopened_details`, `cm_reporting_directives`) plus a full sweep of every
@@ -697,7 +697,7 @@ Honest limits:
 - `old_possible` searches a finite set of whitespace fillers. It agrees with the Go oracle on the generated corpus (54880 records); this is not a proof for every input.
 - RBM4 (review round 5, `retrieval_bench`): its definition is not preserved, so it could not be re-run or killed. Seven one-place mutants of the no-`waitid` branch written now are all killed (`rbm_mutants_s1.log`).
 - H70 uses a `git` shim for the listing failure (gate-logic test only, §11.4.289(C)(2)).
-- `scripts/run_full_suite.sh --verify-manifest` reports pre-existing mismatches; the new test has a row, the others are not addressed here.
+- `scripts/run_full_suite.sh --verify-manifest` reports mismatches that exist on `main` (37 "census file without manifest row" problems measured after the round-7 merge of `main` `289c137b`; none concerns a file of this vehicle). Corrected in revision 8: revision 7 said "pre-existing" without a count and two of this vehicle's own tests had no row until round 7 (N7).
 
 Evidence: `/mnt/DATA7TB/claude-tmp/reviews/gates_main_s1/` (`SHA256SUMS`, `DISCLOSURES.txt`, `STATUS.txt`). The final double run on 91356a6a was NOT finished at hand-back: the suite results that exist are in `results_91356a6a_run1_partial.txt` and `results_91356a6a_run2_partial.txt`; there is no final count file.
 
@@ -723,3 +723,44 @@ Not changed by F3, on purpose: `docs/mission/v74/p2_anchor_enforcement_audit.py`
 `docs/research/quality/solutions/poc/` are recorded analyses, not gates; `PAGE1_FORBIDDEN_RE` of
 `generate_status_summary.py` refuses on purpose anything that looks like a name; the catalog-engine parsers read a
 whole delimited token. Tools that search for one given name by substring were not surveyed.
+
+## Review of the r6 round (NO-GO) and the structural fixes (2026-12-18, revision 8)
+
+Review evidence: `/mnt/DATA7TB/claude-tmp/reviews/gates_main_r6/` (report sha256 `1e270e85963c6b1a9efcbe6a8dfaf5f67c888e7787626f05ebac9142ffb07455`). Backup branch `backup/gates-main-r6-pre` = `6d25a118`.
+Worker: a fresh structural fixer (new budget, decision of 2026-12-09). Run evidence: `/mnt/DATA7TB/claude-tmp/r7/`.
+
+| Finding | Class fix | Proof |
+| --- | --- | --- |
+| N1, N2 closability read "either snapshot terminal" | One function `closable_at(base_terminal, earlier)` over the item's ordered earlier rows (closure events make it terminal, `Reopened` clears it, an `Updated` row with `status: A -> B` sets it to `B`; every other row leaves it). The base is the older snapshot's status, the newer one only when the older lacks the item. H99 changed from 0 to 1 on purpose (the old "a later Reopened proves closed" reading is withdrawn). | Table `closable_unit.py`: 1640 row sequences against an independent model, 0 differences. Real-engine table ENGT: bases closed/reopened x prefixes (length 0..3) x suffixes; 47 realisable sequences, each gate verdict equal to the engine's accept/refuse (43 not buildable by the engine). Fixtures RX1, RX1c, RX2, RX3, RVM1, RX4, RX6 to RX8, H99b, H99c; mutants EP13, EP13b, RVM1, EP13d to EP13k and CT1 to CT8 are each killed. |
+| N3 killpg corpus judged by exit code | `finding_ok` (finding line of the gate's own form, no "cannot read/analyse") is applied in the 188-shape loop (through `verdict`) and the round-5/6 baselines. `p24` and `a02` (unreadable odd-quote files) are named in `FAILCLOSED_OK`: their designed outcome is the "cannot analyse" refusal. | RV2 (finding lines stripped, exit still 1) is refused on c01, n06, r05 (the mutant rewrites all four finding forms). |
+| N4 lost-gate script match was a substring | `.sh`/`.py` names match as path tokens with a left and right boundary (`check.sh` is not `check.sh.disabled`). | `test_gate_token_boundary.sh`: 9 path-token cases. |
+| N5, N6, N11 CM- boundary | `LC_ALL=C` at the grep sites (`owed_accounted.sh`, `gate_ledger.sh`, the lost-gate gate); the status-summary lookahead refuses `CM-FOO--BAR`; the guide example is `CM-FOO_x`. | `test_gate_token_boundary.sh` runs the gate under C, C.UTF-8 and en_US.UTF-8; with `LC_ALL=C` removed it reports `NOT ok ... en_US.UTF-8: exit 1`. |
+| N7 manifest rows | Rows for `scripts/codegraph/tests/test_mcp_health_expand.py` and `tests/gates/test_owed_accounted_lib.sh`; guide census regenerated (`--sync-guide`); the excluded ratchet was not raised. | Both tests run: expand 8 cases / 0 failed, owed_accounted 37/37. |
+| N8 main not merged | Merge commit `208681e0` of `main` `289c137b`; `docs/qa/README.md` conflict resolved by union (revision 29, 381 documents / 129 README.md). | CM-DOC-REACHABILITY PASS (2431 of 2431), dir-index PASS 18/0; see the run list. |
+| N12 retrieval policy printed `PASS BLIND` | A BLIND probe prints `CHECK id BLIND`, is not a FAIL, and ends the gate with `VERDICT: BLIND` and exit 2. | Mutation M5b (rc=2, no `PASS BLIND`); the suite ended `TOTAL mutations=7 broken=0`. |
+| N13 round-6 runs without a log | See the run list below (path and sha256 for each). | - |
+| N14 host-load dependent META verdict | Self-test R7 polls (up to 40 s for the snapshot dir, up to 10 s for the trap cleanup), the suite keeps the self-test output and prints only `FAIL`/`BAD` lines. The first round-7 run found the cleanup race itself (`snapshot temp left behind ()`: the EXIT trap finished after `wait` returned). | META PASS on the last run. |
+
+Test cost: the item-history mutation suite re-ran all cases for every mutant (143 cases x 88 mutants, about 7.5 minutes per mutant, about 10 hours). Each mutant now runs its named killer cases plus a control set (`CTRL`, 12 cases); an EQUIVALENT mutant still runs all cases. Measured: 1588 s for the full suite (413 checks) on a host with load average 11 to 16, about 5 s per mutant. The kill power is preserved because every mutant is still checked against every case that must kill it, and the unit table and the engine table are unchanged by the restructure.
+
+Runs on this branch (one at a time, `HOME` a `mktemp` directory, `HELIX_WORK_DIR` set; logs in `/mnt/DATA7TB/claude-tmp/r7/`):
+
+| Run | Result | Log sha256 |
+| --- | --- | --- |
+| `cm_item_history_append_only_mutation_test.sh` (before the merge, same code as the head) | `SUMMARY pass=413 fail=0`, `MUTATION PAIR VALID`, 1588 s | `1bd60aabb2cf116e2653c557a052a592d07f1ab24f3b08362d307d71edda8358` (`cm_item_history_append_only_mutation_test.log`) |
+| `cm_killpg_pgid_guard_mutation_test.sh` | `META PASS`, 333 OK lines, 0 failures, RV2 x3 and scope test OK | `3d831598fde028e0435cab66864649e7db2d1dba93170b6d17ac56dbab0e8de3` (`killpg3.log`) |
+| `cm_code_retrieval_policy_mutation_test.sh` | rc 0, `TOTAL mutations=7 broken=0` | `cm_code_retrieval_policy_mutation_test.log` |
+| `cm_no_gate_lost_on_hook_disconnect_mutation_test.sh` | 9 passed, 0 failed | `cm_no_gate_lost_on_hook_disconnect_mutation_test.log` |
+| `test_gate_token_boundary.sh` | all ok, rc 0 | run in the work session |
+
+Earlier failing runs of this round are kept honestly: the first item-history run ended `pass=413 fail=2` (two killer lists named a case that cannot kill EP13b/EP13f; the lists were corrected, no gate change), the first killpg run ended META FAIL (p24/a02 fail-closed cases, r05 mutant, and the R7 cleanup race).
+
+Not run: the two forbidden manifest tests; the full `run_full_suite.sh` (the manifest verify reports main's 37 missing rows and runs nothing).
+
+### Findings outside this vehicle (`Roadmap-Item: UNFILED - owed`)
+
+- git-env census: two unscrubbed files (`plugins/pi-constitution/pi-constitution.ts`, `scripts/lib/md_links.py`); seven `scripts/jev/systemd/*.in` files and `tests/testing/test_pi_frontmatter_writer.mutants` have extensions outside the closed lists.
+- Six documents without revision headers: `docs/guides/d20_jail_and_verifier.md`, `docs/qa/kimi_live/STRUCTURAL_R1.md` to `STRUCTURAL_R4.md`, `docs/superpowers/plans/2026-12-07-v74-production-release.md`.
+- The README row for `CONTINUATION` says revision 21, the document says 22.
+- `codegraph/Status_Summary.md` has no Revision or Last modified header.
+- `--verify-manifest` reports 37 census files without a manifest row on `main` (pi, opencode, kimi, lumen, multitrack, testing files).
