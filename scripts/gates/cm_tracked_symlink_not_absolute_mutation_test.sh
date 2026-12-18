@@ -331,6 +331,9 @@ n=re.subn(r,"",s)
 if n[1]!=1: sys.exit(3)
 open(f,"w").write(n[0])' "$1" "$2"
 }
+# An EMPTY override file is observable for the three link-wiring tables; the two hooks tables are only
+# observable through a path that does not exist (measured: an empty hooks file changed nothing the gate
+# reads, so dropping its scrub survived — the first attempt at S4/S5 was decoration).
 EMPTYTSV="$TMP/empty-override.tsv"; : > "$EMPTYTSV"
 scrubcase() { # <label> <VAR> <hostile value>
     local label=$1 var=$2 val=$3
@@ -351,8 +354,8 @@ scrubcase() { # <label> <VAR> <hostile value>
 scrubcase S1-scrub-HELIX_AGENT_EXTENSIONS      HELIX_AGENT_EXTENSIONS      off
 scrubcase S2-scrub-HELIX_AGENT_PLATFORMS_FILE  HELIX_AGENT_PLATFORMS_FILE  "$EMPTYTSV"
 scrubcase S3-scrub-HELIX_AGENT_EXTENSIONS_FILE HELIX_AGENT_EXTENSIONS_FILE "$EMPTYTSV"
-scrubcase S4-scrub-HELIX_AGENT_HOOKS_FILE      HELIX_AGENT_HOOKS_FILE      "$EMPTYTSV"
-scrubcase S5-scrub-HELIX_GUARD_HOOKS_FILE      HELIX_GUARD_HOOKS_FILE      "$EMPTYTSV"
+scrubcase S4-scrub-HELIX_AGENT_HOOKS_FILE      HELIX_AGENT_HOOKS_FILE      "$TMP/absent-hooks.tsv"
+scrubcase S5-scrub-HELIX_GUARD_HOOKS_FILE      HELIX_GUARD_HOOKS_FILE      "$TMP/absent-guard-hooks.tsv"
 
 # ── verdict ────────────────────────────────────────────────────────────────
 if [ "$bad" -eq 0 ]; then

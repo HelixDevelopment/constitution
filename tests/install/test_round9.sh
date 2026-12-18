@@ -19,14 +19,16 @@
 T_NAME=round9
 # shellcheck source=lib.sh
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
-. "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+_R9_HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)   # absolute BEFORE new_sandbox changes directory
+. "$_R9_HERE/lib.sh"
 new_sandbox
 # Sandbox the caller's HOME/agent dir/XDG/npm and put guard stubs for pi/claude/kimi/opencode/npm/npx first on
 # PATH, and never run the real pi in the real setup.sh this suite starts (F-R3-6, measured: see
 # docs/scripts/cm_tracked_symlink_not_absolute.md "Fixture callers").
 # shellcheck source=../lib/hermetic_home.sh
-. "$(dirname "${BASH_SOURCE[0]}")/../lib/hermetic_home.sh" || exit 2
+. "$_R9_HERE/../lib/hermetic_home.sh" || exit 2
 hh_init "$SB"
+trap 'hh_release; cleanup_sandbox' EXIT   # safe_rm_rf refuses an ancestor of $HOME
 export PI_REQUIRED_PACKAGES=off
 mkdir -p "$SB/up"; make_upstream "$SB/up" || exit 2
 UP="$SB/up/upstream.git"; V0="$(tagsha "$SB/up" helixconstitution-v999.0)"

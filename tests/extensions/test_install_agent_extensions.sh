@@ -90,6 +90,7 @@ FX=${FX:?}
 . "$(dirname -- "${BASH_SOURCE[0]}")/../lib/hermetic_home.sh" || exit 2
 hh_init "$FX" --no-path-stubs
 cleanup() {
+    hh_release   # the sandbox is an ancestor of the sandboxed HOME: safe_rm_rf would refuse it otherwise
     # Restore write bits before removal; the sandbox path is mktemp-made.
     find "$FX" -type d -perm -u+rx ! -perm -u+w -exec chmod u+w {} + 2>/dev/null || true
     chmod -R u+rwX "$FX" 2>/dev/null || true

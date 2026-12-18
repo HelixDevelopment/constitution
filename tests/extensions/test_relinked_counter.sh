@@ -63,7 +63,7 @@ export SAFE_RM_ALLOWED_ROOTS="$SB"
 # shellcheck source=../lib/hermetic_home.sh
 . "$REPO/tests/lib/hermetic_home.sh" || exit 2
 hh_init "$SB" --no-path-stubs   # sandbox HOME/agent dir/XDG/npm; PATH untouched (platform detection is the subject)
-cleanup() { [ -d "$SB" ] && { chmod -R u+w "$SB" 2>/dev/null || true; safe_rm_rf "$SB"; }; }
+cleanup() { hh_release; [ -d "$SB" ] && { chmod -R u+w "$SB" 2>/dev/null || true; safe_rm_rf "$SB"; }; }
 trap cleanup EXIT
 
 H="$SB/home"

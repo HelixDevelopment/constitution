@@ -84,4 +84,10 @@ hh_init() {
     hh_assert_sandboxed
 }
 
+# hh_release — call at the START of the test's cleanup. safe_rm_rf refuses to delete a directory that is an
+# ancestor of $HOME, and the sandbox is an ancestor of the sandboxed HOME, so without this the sandbox leaks
+# (measured in round 4: relink-test.* and helix-install-test.* were left behind). It points HOME at a path that
+# does not exist; nothing can be written through it.
+hh_release() { export HOME=/nonexistent-hh-released; }
+
 hh_guard_calls() { wc -l < "${HH_SB:?}/guardbin.log" 2>/dev/null | tr -d ' '; }

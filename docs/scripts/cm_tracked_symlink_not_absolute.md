@@ -118,3 +118,20 @@ FAIL 2 (C1 text assert, C3 `installed=13` vs 12), and `tests/extensions/test_lin
 both are in `docs/reports/CON-661_full_suite_failure_classification.md`. The earlier "PASS 14 / FAIL 1" figure
 quoted in a hand-off was wrong. The N3b anchor failure of `cm_gate_env_reads_allowlisted_mutation_test.sh` is also
 pre-existing (the anchor exists in no census source on `main`); `g4` replaces that anchor.
+
+## Fixture callers and the shared sandbox (round 4)
+
+Every test that can reach a CLI owning a per-user config location now starts with the ONE helper
+`tests/lib/hermetic_home.sh` (`hh_init <sandbox>`): HOME, `PI_CODING_AGENT_DIR`, the XDG variables and the npm
+config live inside the test's sandbox, guard stubs for pi/claude/kimi/opencode/npm/npx are first on PATH (exit 97,
+counted), and the run refuses to start when HOME is the account home or any pi path resolves outside the sandbox.
+`tests/lib/test_hermetic_home.sh` proves the refusals. Tests whose subject detects platforms by the CLIs on PATH use
+`--no-path-stubs` and stop the real CLIs another way (`PI_REQUIRED_PACKAGES=off`).
+
+`tests/install/test_round9.sh` runs the real `setup.sh` under a fake HOME. Measured 2026-12-18 on the previous
+version of that test with only the guard stubs added (no `PI_REQUIRED_PACKAGES=off`): the run recorded 0 calls to
+pi, claude, kimi, opencode, npm or npx, so a real pi was not reachable from it in that configuration (`--agent none`).
+The run itself ended 111 passed / 7 failed, all seven being exit 124 (the 600 s budget of the real `setup.sh` cases
+under host load 20 to 30); whether those timeouts predate the stubs is UNCONFIRMED (no run without stubs was made).
+The test now also exports `PI_REQUIRED_PACKAGES=off` and asserts the guard log is empty at the end.
+

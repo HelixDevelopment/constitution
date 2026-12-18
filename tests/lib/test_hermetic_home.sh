@@ -50,5 +50,12 @@ refused "H7 ~/.pi that resolves outside the sandbox is refused" "ln -s '$SB/outs
 # golden-good: the assertion passes on an untouched sandbox
 OUT=$(run 'hh_assert_sandboxed; echo fine' ""); eq "H5 golden-good: an untouched sandbox passes the assertion" "fine" "$OUT"
 
+# H9 the sandbox can be deleted: safe_rm_rf refuses an ancestor of $HOME, so hh_release must lift that (golden-bad: without it, refused)
+SAFE_RM_SRC=$HERE/../../scripts/lib/safe_rm.sh
+OUT=$(run ". '$SAFE_RM_SRC'; export SAFE_RM_ALLOWED_ROOTS=\"\$HH_SB\"; safe_rm_rf \"\$HH_SB\" >/dev/null 2>&1; echo rc=\$? exists=\$([ -d \"\$HH_SB\" ] && echo yes || echo no)" "")
+eq "H9 golden-bad: WITHOUT hh_release safe_rm_rf refuses to delete the sandbox (the leak the helper must prevent)" "rc=2 exists=yes" "$OUT"
+OUT=$(run ". '$SAFE_RM_SRC'; export SAFE_RM_ALLOWED_ROOTS=\"\$HH_SB\"; hh_release; safe_rm_rf \"\$HH_SB\" >/dev/null 2>&1; echo rc=\$? exists=\$([ -d \"\$HH_SB\" ] && echo yes || echo no)" "")
+eq "H9 golden-good: after hh_release safe_rm_rf deletes the sandbox" "rc=0 exists=no" "$OUT"
+
 printf 'test_hermetic_home: PASS %d FAIL %d\n' "$P" "$F"
 [ "$F" -eq 0 ]
