@@ -1398,6 +1398,8 @@ MUTANTS = [
      'rec[:1].islower() or rec[:1] == b"S")', 'rec[:1] == b"h" or rec[:1] == b"S")', ['unit']),
     ('S62', 'CON-537 r4 N1: the next run ignores an unreadable marker target (no target = nothing changed)',
      '    abs_b = os.fsencode(repo.abspath)\n    for p in hidden:\n        if blobs is not None and p in blobs and', '    abs_b = os.fsencode(repo.abspath)\n    if blobs is None:\n        return False\n    for p in hidden:\n        if blobs is not None and p in blobs and', ['unit']),
+    ('S63', 'CON-537 r4 fault run: a hidden-presence read that does not answer still lets the write run',
+     '        if pre_hidden[-1] is None:  # nothing is known', '        if False:  # nothing is known', ['unit']),
     ('S28', 'CON-537 r3: an unset core.ignorecase counts as case folding',
      '    if ic.rc == 1:\n        return False', '    if ic.rc == 1:\n        return True', ['unit']),
     ('S29', 'CON-537 r3: the cat-file attribute path is decoded lossily',

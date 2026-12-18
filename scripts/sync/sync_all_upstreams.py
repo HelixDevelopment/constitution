@@ -3130,6 +3130,9 @@ def write_git(r, repo, op, target):
     gitdir = rec.get("_gitdir") or ""
     if op != "stage-pin":  # the work tree is the write's here: which hidden paths are present, read right before it
         pre_hidden.append(hidden_present_before(r, repo))
+        if pre_hidden[-1] is None:  # nothing is known about them: no write (a fault run showed the write ran blind)
+            rec["actions"].append({"op": "none", "why": "unresolved:hidden-before-write", "for": op})
+            return "no-answer"
     tok, why = begin_write(r, gitdir, op, target)
     if why:
         rec["actions"].append({"op": "none", "why": why, "for": op})

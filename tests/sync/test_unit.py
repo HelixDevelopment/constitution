@@ -5563,7 +5563,7 @@ class Con537RealGitRound4(Con537RealGit):
         self.assertIn("write-marker-cleared:fast-forward-left-nothing", rec.get("notes", []))
         self.assertFalse(os.path.exists(os.path.join(sc[0], ".git", E.WRITE_MARKER)))
 
-    def _failing_ff_engine_run(self, hide, remove_before):
+    def _failing_ff_engine_run(self, hide, remove_before, fail_hidden_read=False):
         """The real engine (--apply --no-fetch) on a clone one commit behind whose target removes local.cfg; git's
         merge is run by a PATH wrapper under a 16 KiB file-size limit, so the index write fails after the work tree
         was rewritten (the failed-write shape of this fix). Returns (report record, marker present afterwards)."""
@@ -5577,7 +5577,7 @@ class Con537RealGitRound4(Con537RealGit):
         os.mkdir(os.path.join(base, "bin"))
         wrapper = os.path.join(base, "bin", "git")
         with open(wrapper, "w") as f:
-            f.write("#!/usr/bin/env bash\nfor a in \"$@\"; do\n  if [ \"$a\" = merge ]; then\n    ( trap '' XFSZ; ulimit -f 16; exec %s \"$@\" ); exit $?\n  fi\ndone\nexec %s \"$@\"\n" % (self.GIT, self.GIT))
+            f.write("#!/usr/bin/env bash\n" + ('case " $* " in *" ls-files -v "*) echo fatal >&2; exit 77;; esac\n' if fail_hidden_read else "") + "for a in \"$@\"; do\n  if [ \"$a\" = merge ]; then\n    ( trap '' XFSZ; ulimit -f 16; exec %s \"$@\" ); exit $?\n  fi\ndone\nexec %s \"$@\"\n" % (self.GIT, self.GIT))
         os.chmod(wrapper, 0o755)
         up, seed, work = (os.path.join(base, n) for n in ("U.git", "seed", "W"))
         self.g(base, "init", "-q", "--bare", "-b", "main", up)
@@ -5606,7 +5606,17 @@ class Con537RealGitRound4(Con537RealGit):
         )
         with open(os.path.join(out, "sync_report.json"), encoding="utf-8") as f:
             rec = json.load(f)["repos"][0]
+        self._last_work = work
         return rec, os.path.exists(os.path.join(work, ".git", E.WRITE_MARKER))
+
+    def test_inv_i37_a_hidden_presence_read_that_does_not_answer_refuses_the_write(self):
+        # round 4 (fault run): the read right before the write gave no answer, so nothing is known: no write at all
+        rec, marker = self._failing_ff_engine_run("S", remove_before=False, fail_hidden_read=True)
+        work = self._last_work
+        self.assertTrue(os.path.exists(os.path.join(work, "local.cfg")))
+        self.assertNotEqual(self.g(work, "rev-parse", "HEAD").strip(), self.g(work, "rev-parse", "origin/main").strip())
+        self.assertFalse(marker)
+        self.assertIn("unresolved:hidden-before-write", json.dumps(rec))
 
     def test_inv_i37_the_engine_blames_a_hidden_file_its_failed_write_removed(self):
         for hide in ("S", "h"):
