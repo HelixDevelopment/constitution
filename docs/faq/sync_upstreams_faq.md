@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 11 |
+| Revision | 12 |
 | Created | 2026-11-12 |
 | Last modified | 2026-12-18T12:00:00Z |
 | Status | draft (pending independent review) |
@@ -134,7 +134,7 @@ updated, then the ref update fails with status 128. Since CON-537 the engine als
 write's target tree (`git ls-tree -r -z`), so a failed write that changed only the WORK TREE is caught too: a
 tracked path that differs from the unchanged index but holds the target tree's content was written by that write
 (`write-left-changes`, marker kept). A path holding the target's content (as git writes it) or a prefix of it, untracked or deleted paths
-included, is blamed; your own different edit stays settled, and nothing is lost either way. The engine keeps its marker so the next run attributes
+included, is blamed; your own different edit stays settled, and what cannot be decided (case-folding repository, changed `.gitattributes`, a configured filter, a name that is not valid UTF-8 in a plain listing) is blamed too, and nothing is lost either way. Limits are listed in the [settle-decision inventory](../findings/con537_settle_decision_inventory.md). The engine keeps its marker so the next run attributes
 the leftovers to that write, not to you. To recover: make sure no git process runs in that repository, look at
 `git status`, save what is there with `git stash push --include-untracked -m helix-sync-write-left-changes`,
 remove the lock only after making sure no git process holds it, then run again. The lock sets the engine

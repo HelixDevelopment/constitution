@@ -403,7 +403,7 @@ case_ C537-R5-READLINK-OUTSIDE 1 py 'def now_utc():' 'def _o():
 
 
 def now_utc():'
-case_ C537-R5-COMPARE-BUILTIN-OPEN 1 py 'status, oid = fs_blob_sha(os.path.join(repo.abspath, p), len(blobs[p]))' 'status, oid = ("ok", open(os.path.join(repo.abspath, p), "rb").read().decode())'
+case_ C537-R5-COMPARE-BUILTIN-OPEN 1 py 'status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blobs[p]))' 'status, oid = ("ok", open(os.path.join(abs_b, p), "rb").read().decode())'
 case_ C537-STATUS-UNTRACKED-NORMAL 1 py '"-z",
     "--ignore-submodules=all",
     "--untracked-files=no",' '"-z",
@@ -458,8 +458,8 @@ case_ C537-R5-METHOD-NAMED-FS 1 py 'def now_utc():' 'class _C:
 
 
 def now_utc():'
-case_ C537-CATFILE-OK128 1 py '["cat-file", "--filters", "--path=" + p, blob],
-        ok=(0,),' '["cat-file", "--filters", "--path=" + p, blob],
+case_ C537-CATFILE-OK128 1 py '["cat-file", "--filters", "--path=" + os.fsdecode(p), blob],
+        ok=(0,),' '["cat-file", "--filters", "--path=" + os.fsdecode(p), blob],
         ok=(0, 128),'
 case_ C537-CONFIG-OK128 1 py 'repo.abspath, ["config", "--get", "core.ignorecase"], ok=(0, 1), final=True' 'repo.abspath, ["config", "--get", "core.ignorecase"], ok=(0, 1, 128), final=True'
 case_ C537-CATFILE-SHAPE-ANY-OBJECT 1 py 'and SHA_RE.fullmatch(rest[2])
@@ -470,8 +470,13 @@ case_ C537-CATFILE-SHAPE-ANY-OBJECT 1 py 'and SHA_RE.fullmatch(rest[2])
             return
         raise GitRefused("cat-file'
 case_ C537-CATFILE-SHAPE-TEXTCONV 1 py 'and rest[0] == "--filters"' 'and rest[0] in ("--filters", "--textconv", "-p")'
+case_ C537-LSFILES-V-OK128 1 py 'r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0,), final=True)' 'r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0, 128), final=True)'
+case_ C537-RENDER-INPUTS-OK128 1 py 'r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)' 'r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1, 128), final=True)'
+case_ C537-LSFILES-V-SHAPE-ANY 1 py '            ["-v", "-z"],
+' '            ["-v", "-z"], ["-v", "-z", "--", "x"],
+'
 case_ C537-CATFILE-IN-WRITE-SET 1 py 'WRITE_SUBCOMMANDS = {"fetch", "merge", "checkout", "add"}' 'WRITE_SUBCOMMANDS = {"fetch", "merge", "checkout", "add", "cat-file"}'
-gcase_ C537-ORACLE-ROW-DROPPED-CATFILE $'    ("blob_relation", "[\'cat-file\', \'--filters\', \'--path=\' + p, blob]", (0,), "-", "blind"),\n' ''
+gcase_ C537-ORACLE-ROW-DROPPED-CATFILE $'    ("blob_relation", "[\'cat-file\', \'--filters\', \'--path=\' + os.fsdecode(p), blob]", (0,), "-", "blind"),\n' ''
 gcase_ C537-ORACLE-ROW-DROPPED '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),
 ' ''
 gcase_ C537-ORACLE-CLASS-WRONG '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),' '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "failed"),'

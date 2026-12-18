@@ -180,8 +180,10 @@ SITES = [
     ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),
     ("work_tree_left_target_content", "['ls-tree', '-r', '-z', obj(target)]", (0,), "-", "blind"),
     # CON-537 round 2: the case-folding check, and the target blob as git writes it (smudge, eol), both final
-    ("work_tree_left_target_content", "['config', '--get', 'core.ignorecase']", (0, 1), "-", "blind"),
-    ("blob_relation", "['cat-file', '--filters', '--path=' + p, blob]", (0,), "-", "blind"),
+    ("ignorecase_folds", "['config', '--get', 'core.ignorecase']", (0, 1), "-", "blind"),
+    ("hidden_index_paths", "['ls-files', '-v', '-z']", (0,), "-", "blind"),
+    ("render_inputs_configured", "['config', '--get-regexp', RENDER_INPUTS_RE]", (0, 1), "-", "blind"),
+    ("blob_relation", "['cat-file', '--filters', '--path=' + os.fsdecode(p), blob]", (0,), "-", "blind"),
     ("write_git", "['merge', '--ff-only', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['checkout', '--quiet', '--detach', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['add', '--', rec['path_in_parent']]", (0, 128), "-", "failed"),
@@ -260,7 +262,7 @@ MODULES = {"argparse", "concurrent.futures", "datetime", "errno", "fcntl", "hash
 ALLOW = {"argparse.ArgumentParser", "concurrent.futures.ThreadPoolExecutor", "datetime.datetime.now",
          "datetime.timezone.utc", "fcntl.LOCK_EX", "fcntl.LOCK_NB", "fcntl.flock", "hashlib.sha1", "hashlib.sha256", "json.dumps",
          "json.load", "json.loads", "os.O_CREAT", "os.O_EXCL", "os.O_NOCTTY", "os.O_NOFOLLOW", "os.O_RDWR", "os.close", "os.cpu_count",
-         "os.environ", "os.environ.get", "os.fdopen", "os.fsync", "os.getcwd", "os.getpgid", "os.getpid", "os.killpg",
+         "os.environ", "os.environ.get", "os.fdopen", "os.fsdecode", "os.fsencode", "os.fsync", "os.getcwd", "os.getpgid", "os.getpid", "os.killpg",
          "os.O_RDONLY", "os.O_WRONLY", "os.O_TRUNC", "os.waitid", "os.P_PID", "os.WEXITED", "os.WNOHANG", "os.WNOWAIT",
          "time.sleep",
          "os.lstat", "os.makedirs", "os.open", "os.path.basename", "os.path.dirname", "os.path.exists",
@@ -807,7 +809,7 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["rev-list", "--left-right", "--count", "HEAD..." + S + "^{commit}", "--"],
           ["rev-list", "--left-right", "--count", S + "^{commit}...HEAD", "--"],
           ["merge-base", "--is-ancestor", S + "^{commit}", "main"],
-          ["ls-files", "--with-tree=main"], ["ls-files", "-s", "-z", "--", "x"], ["status", "--porcelain=v2"],
+          ["ls-files", "--with-tree=main"], ["ls-files", "-s", "-z", "--", "x"], ["ls-files", "-v", "-z", "--", "x"], ["ls-files", "-v"], ["status", "--porcelain=v2"],
           # CON-537: near misses of the one -z status shape (any other option, order or path is refused)
           ["status", "--porcelain=v1", "-z"], CHANGED_WANT[:-1] + ["--untracked-files=normal"],
           CHANGED_WANT[:-1] + ["--untracked-files=all"], CHANGED_WANT + ["--force"], CHANGED_WANT + ["--", "x"],
@@ -825,6 +827,7 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["checkout", "--quiet", "--detach", "--force", S + "^{commit}"]]
 # every shape the engine really uses (one per call site; the control needle)
 ACCEPT = [FA, FT, STATUS, CHANGED, ["cat-file", "--filters", "--path=a b/c d.txt", S], ["config", "--get", "core.ignorecase"],
+          ["ls-files", "-v", "-z"], ["config", "--get-regexp", "^(filter\\..*|core\\.(autocrlf|eol|attributesfile))$"],
           ["merge", "--ff-only", S + "^{commit}"], ["checkout", "--quiet", "--detach", S + "^{commit}"],
           ["add", "--", "libs/a"],
           ["rev-parse", "--verify", "-q", "HEAD^{commit}"], ["rev-parse", "--verify", "-q", S + "^{commit}"],

@@ -1,6 +1,6 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 2
+**Revision:** 3
 **Last modified:** 2026-12-18T12:00:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
@@ -50,8 +50,7 @@ provably equals neither the target as git materialises it nor a prefix of it; ev
   field is skipped (RM3); `fs_blob_sha` has a size cap (`FS_BLOB_CAP`, over it: not comparable, not settled).
 - Corrected counts: of the round-1 reviewer probes, 16 (not 19) were RED on the old engine. The gate's 12 FAIL on
   main's engine and the 6 are main's own gate on main.
-- CF07 is EQUIVALENT after this round: a non-comparable path is answered by two layers (the status test and
-  `blob_relation`'s undecidable result); each layer is killed separately (CF20, CF21, CF22, the FIFO tests).
+- CF07 was recorded EQUIVALENT in round 2; that was wrong (round 3, F6): the status test and `blob_relation` are not interchangeable (a hash status that fails while a later read works). It is restored and killed by `test_rt_j_*`.
 
 Class inventory (every way git can leave a path neither old nor target), each with a real-git test in
 `tests/sync/test_unit.py` class `Con537RealGit`: modified, added-untracked, added-over-user-file, deleted,
@@ -73,3 +72,20 @@ case-folding file systems are covered by unit tests only.
 - Gitlink (submodule) paths are outside the compare. The ENOSPC failure was not produced; EFBIG was used.
 - `fs_blob_sha` opens with `O_NOFOLLOW|O_NONBLOCK` and re-checks with `fstat`, so a swap of the KIND (to a FIFO, a
   link) is closed; a swap to another regular file between the check and the read is a content race and stays open.
+
+## Round 3 (structural; review `sync537_r2`, F1-F8)
+
+Full table: [settle-decision inventory](con537_settle_decision_inventory.md). What changed: names and content are
+bytes end to end (`RawText` keeps git's exact bytes; a plain-text listing with U+FFFD is undecidable); target-added
+paths are found at any depth; a changed or absent non-target path no longer ends the scan; `core.ignorecase` is
+read from git and only unset/false/no/off/0 mean not folding; a changed or untracked `.gitattributes` in the window,
+and any configured filter, autocrlf, eol or attributesfile, make the content compare undecidable (the compare never
+runs a filter program); assume-unchanged and skip-worktree paths are candidates (`ls-files -v -z`). F7 wording fixed
+in the manual and script doc (`ls-tree` runs on every failed write whose status read is clean; the 64 budget counts
+`cat-file` calls). F8 / round-1 M6 disposition: the three owed items stay owed and unfiled by this change (the
+reporting engine is the conductor's); see the inventory.
+
+## UNFILED - owed (round 3, unchanged)
+
+F6 (process-doc note), F8 (commit-time check that a commit touching a gate's mutation-test anchors runs that test),
+P1 (`scripts/setup.sh` pipe-lint, pre-existing).

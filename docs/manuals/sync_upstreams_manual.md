@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 14 |
+| Revision | 15 |
 | Created | 2026-11-12 |
 | Last modified | 2026-12-18T12:00:00Z |
 | Status | draft (pending independent review) |
@@ -399,16 +399,15 @@ an identical hash (§11.4.50); the test suites check this with N=3 runs.
   starts (`blocked:in-progress:<name>`). When a write fails with any status, the engine also compares HEAD
   and the index (`git ls-files -s -z`) with their state before the write. If either changed, it reports
   `write-left-changes:<op>`, FAILED, and keeps the marker (`write-interrupted`). A failed write that changed only
-  the WORK TREE is compared too (CON-537; findings and class inventory: [findings](../findings/con537_sync_engine_forward_fix_2026-12-18.md), [class inventory](../qa/sync_upstreams_2026_12_18_con537/class_inventory.md)): one `git status` read, then `git ls-tree -r -z` of the write's target
-  tree, and every tracked path that differs from the (unchanged) index but holds byte-for-byte the target tree's
+  the WORK TREE is compared too (CON-537; findings and class inventory: [findings](../findings/con537_sync_engine_forward_fix_2026-12-18.md), [class inventory](../qa/sync_upstreams_2026_12_18_con537/class_inventory.md), [settle-decision inventory](../findings/con537_settle_decision_inventory.md)): one `git status` read, then `git ls-tree -r -z` of the write's target
+  tree (on every failed write whose status read is clean, not only when a tracked path changed), and every tracked path that differs from the (unchanged) index but holds byte-for-byte the target tree's
   content was written BY THIS WRITE, so it is reported `write-left-changes:<op>`, FAILED, and the marker is
   kept. Paths the target ADDS (untracked or ignored) and paths the write DELETED are compared too. A path is blamed
   when it holds the target's content as git would write it (compared through `git cat-file --filters`, so eol,
   smudge and ident are honoured) or a prefix of it (a partial write). Content matching neither the index nor the
   target (nor a prefix of it) is your own edit and stays settled (`write-marker-cleared`); anything that cannot be
-  decided (case-folding repository, changed `.gitattributes`, more than 64 candidates, unreadable or too large) is
-  not settled. Cost, stated: one extra
-  `git status` and, only when a tracked path changed, one `git ls-tree` per failed write; a compare that cannot
+  decided is not settled: a case-folding repository (any `core.ignorecase` value except unset or false/no/off/0), a `.gitattributes` changed, added or removed in the window, a configured `filter.*`, `core.autocrlf`, `core.eol` or `core.attributesfile` (the compare never runs a filter program, so such a repository is blamed conservatively), a name that is not valid UTF-8 in a plain-text listing (names are compared as exact bytes), unreadable or too large content, and more than 64 `git cat-file` materialisations (the budget counts calls, not candidates). Assume-unchanged and skip-worktree paths (`git ls-files -v -z`) are candidates too. Stated limits: attribute files outside the work tree (`$GIT_DIR/info/attributes`, XDG and system files) are not read, gitlink paths are outside the compare, an empty `core.ignorecase` value is read as folding, and a swap to another regular file between check and read stays a content race. Cost, stated: one extra
+  `git status`, one `git ls-tree` on every failed write whose status read is clean, one `git ls-files -v -z`, up to three `git config` reads and up to 64 `git cat-file` calls per failed write; a compare that cannot
   be read is not settled (the marker is kept), never a silent settle: a path that is a FIFO, socket, device or directory, a name that cannot be rebuilt, or a path that cannot be read is treated the same way. The content hash is computed by the engine itself (no builtin open, no blocking on a FIFO). Nothing is lost either way (the next run
   reports the tree dirty). The next run then attributes
   the leftovers to the write, never to you. An earlier marker that cannot be removed (for example the git

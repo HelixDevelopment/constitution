@@ -3952,7 +3952,11 @@ class Con537ForwardFix(unittest.TestCase):
         ignorecase="",
         cat=None,
         cat_rc=0,
-        config_rc=0,
+        config_rc=1,
+        hidden="",
+        hidden_rc=0,
+        inputs="",
+        inputs_rc=1,
     ):
         """work_tree_left_target_content with scripted status / ls-tree / config / cat-file answers; returns
         (result, runner). ``index_out`` defaults to an index that has every path of the target tree with another blob
@@ -3970,10 +3974,19 @@ class Con537ForwardFix(unittest.TestCase):
                 return ("exit", status_rc, status_out, "")
             if args[0] == "ls-tree":
                 return ("exit", tree_rc, tree_out, "")
-            if args[0] == "config":
+            if args[0] == "config" and args[1] == "--get":  # core.ignorecase; config_rc 1 = unset
                 return ("exit", config_rc, ignorecase, "")
+            if args[0] == "config" and args[1] == "--get-regexp":  # filter.* / core.autocrlf / eol / attributesfile
+                return ("exit", inputs_rc, inputs, "")
+            if args[0] == "ls-files":  # -v -z: the assume-unchanged / skip-worktree tags
+                return ("exit", hidden_rc, hidden, "")
             if args[0] == "cat-file":
-                return ("exit", cat_rc, (cat or {}).get(args[2][len("--path=") :], ""), "")
+                out = (cat or {}).get(args[2][len("--path=") :], "")
+                if isinstance(out, bytes):  # the exact bytes git wrote: what the real runner returns (RawText)
+                    t = E.RawText(out.decode("utf-8", "replace"))
+                    t.raw = out
+                    out = t
+                return ("exit", cat_rc, out, "")
             raise AssertionError(args)
 
         r = scripted_runner(script)
@@ -4359,6 +4372,347 @@ class Con537ForwardFix(unittest.TestCase):
         res, _ = self.run_cmp(" M bad\ufffdname\0", self.tree_rec("100644", self.hash_obj(b"t"), "x"))
         self.assertTrue(res)
 
+    # ---- CON-537 round 3 (structural): every member of the settle decision, bytes end to end. The member ids (I01 ...)
+    # are the rows of docs/findings/con537_settle_decision_inventory.md; rt_* are the round-2 reviewer's tests, adopted.
+    def rawtext(self, data):
+        """What the real runner returns for git output ``data`` (bytes): lossy text that remembers the exact bytes."""
+        t = E.RawText(data.decode("utf-8", "replace"))
+        t.raw = data
+        return t
+
+    def tree_rec_b(self, mode, oid, name):
+        return b"%s blob %s\t%s\0" % (mode.encode(), oid.encode(), name)
+
+    def put_b(self, name, data):
+        full = os.path.join(os.fsencode(self.tmp), name)
+        with open(full, "wb") as f:
+            f.write(data)
+        return full
+
+    def test_rt_a_target_adds_a_path_in_a_new_directory(self):  # I03 (RV01)
+        os.makedirs(os.path.join(self.tmp, "newdir"))
+        self.put("newdir/fresh.txt", b"new\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"new\n"), "newdir/fresh.txt")
+        self.assertTrue(self.run_cmp("", tree, index_out="")[0])
+
+    def test_rt_b_non_target_changed_path_sorting_first_does_not_end_the_scan(self):  # I04 (RV02)
+        self.put("a.txt", b"a user file\n")  # tracked, changed, not in the target tree
+        self.put("mod.txt", b"target\n")  # the write's content
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "mod.txt")
+        index = "100644 %s 0\ta.txt\x00" % ("1" * 40) + "100644 %s 0\tmod.txt\x00" % ("2" * 40)
+        self.assertTrue(self.run_cmp(" M a.txt\0 M mod.txt\0", tree, index_out=index)[0])
+
+    def test_rt_c_absent_added_path_sorting_first_does_not_end_the_scan(self):  # I05 (RV03)
+        self.put("mod.txt", b"target\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"x\n"), "a_fresh.txt") + self.tree_rec(
+            "100644", self.hash_obj(b"target\n"), "mod.txt"
+        )
+        index = "100644 %s 0\tmod.txt\0" % ("2" * 40)
+        self.assertTrue(self.run_cmp(" M mod.txt\0", tree, index_out=index)[0])
+
+    def test_rt_d_partial_write_of_a_binary_blob(self):  # I06 (RV04): compared as bytes, never as decoded text
+        import random
+
+        rnd = random.Random(537)
+        full = bytes(rnd.randrange(256) for _ in range(40000))
+        self.put("big.bin", full[:16384])
+        tree = self.tree_rec("100644", self.hash_obj(full), "big.bin")
+        self.assertTrue(self.run_cmp(" M big.bin\0", tree, cat={"big.bin": full})[0])
+        self.put("big.bin", full[:16383] + bytes([full[16383] ^ 1]))  # a user's edit that is not a prefix
+        self.assertFalse(self.run_cmp(" M big.bin\0", tree, cat={"big.bin": full})[0])
+
+    def test_rt_e_ignorecase_spellings_that_fold(self):  # I07 (RV05)
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        for v in ("true\n", "yes\n", "on\n", "1\n", "TRUE\n", "Yes\n", "\n", "2\n", "-1\n", "maybe\n", "0x1\n"):
+            self.assertTrue(
+                self.run_cmp(" M README\0", tree, ignorecase=v, config_rc=0, cat={"README": "target\n"})[0], repr(v)
+            )
+
+    def test_inv_i07_ignorecase_read_that_does_not_answer_folds(self):  # I07 (RV12): an unanswered read is never "not folding"
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        for rc in (128, 2, 255):
+            self.assertTrue(self.run_cmp(" M README\0", tree, config_rc=rc, cat={"README": "target\n"})[0], rc)
+            # even if the failed read left a false-looking value on stdout, a read that failed answers nothing
+            self.assertTrue(
+                self.run_cmp(" M README\0", tree, ignorecase="false\n", config_rc=rc, cat={"README": "target\n"})[0], rc
+            )
+
+    def test_rt_e2_ignorecase_spellings_that_do_not_fold(self):  # I07 golden-FALSE: git reads these as false
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        for v in ("false\n", "no\n", "off\n", "0\n", "False\n", "OFF\n"):
+            self.assertFalse(
+                self.run_cmp(" M README\0", tree, ignorecase=v, config_rc=0, cat={"README": "target\n"})[0], repr(v)
+            )
+        # unset (rc 1): git's default, names are exact
+        self.assertFalse(self.run_cmp(" M README\0", tree, config_rc=1, cat={"README": "target\n"})[0])
+
+    def test_rt_f_target_deletes_gitattributes(self):  # I08 (RV06)
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        index = "100644 %s 0\t.gitattributes\x00" % ("3" * 40) + "100644 %s 0\tREADME\x00" % ("1" * 40)
+        self.assertTrue(self.run_cmp(" M README\0", tree, index_out=index, cat={"README": "target\n"})[0])
+
+    def test_rt_h_symlink_with_non_ascii_text_added_by_the_target(self):  # I09 (RV08)
+        os.symlink("caf\u00e9", os.path.join(self.tmp, "lnk"))
+        tree = self.tree_rec("120000", self.hash_obj("caf\u00e9".encode()), "lnk")
+        self.assertTrue(self.run_cmp("", tree, index_out="")[0])
+
+    def test_rt_i_gitattributes_in_a_subdirectory_changes(self):  # I10 (RV09)
+        os.makedirs(os.path.join(self.tmp, "sub"))
+        self.put("sub/README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "sub/README") + self.tree_rec(
+            "100644", self.hash_obj(b"* text eol=crlf\n"), "sub/.gitattributes"
+        )
+        index = "100644 %s 0\tsub/README\0" % ("1" * 40)
+        self.assertTrue(self.run_cmp(" M sub/README\0", tree, index_out=index, cat={"sub/README": "target\n"})[0])
+
+    def test_rt_j_unreadable_hash_status_is_blamed_even_if_a_later_read_works(self):  # I11 (CF07 / RV10)
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        for status in ("unreadable", "too-large", "not-regular:fifo", "not-regular:symlink", "not-regular:dir"):
+            old = E.fs_blob_sha
+            E.fs_blob_sha = lambda path, hexlen, s=status: (s, "")
+            try:
+                self.assertTrue(self.run_cmp(" M README\0", tree, cat={"README": "target\n"})[0], status)
+            finally:
+                E.fs_blob_sha = old
+
+    def test_rt_k_non_utf8_name_added_by_the_target_plain_text(self):  # I12: a lossy listing cannot be decided
+        self.put_b(b"caf\xe9.txt", b"new\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"new\n"), "caf\ufffd.txt")
+        self.assertTrue(self.run_cmp("", tree, index_out="")[0])
+
+    def test_rt_l_budget_spent_is_not_a_user_edit(self):  # I13 (RV13)
+        tree, status = "", ""
+        for i in range(E.BLOB_COMPARE_MAX + 1):
+            n = "f%03d" % i
+            self.put(n, b"user\n")
+            tree += self.tree_rec("100644", self.hash_obj(b"target\n"), n)
+            status += " M %s\0" % n
+        self.assertTrue(self.run_cmp(status, tree, cat=dict(("f%03d" % i, "target\n") for i in range(500)))[0])
+
+    def test_inv_i12_non_utf8_name_added_by_the_target_exact_bytes(self):
+        name = b"caf\xe9.txt"
+        self.put_b(name, b"new\n")
+        tree = self.rawtext(self.tree_rec_b("100644", self.hash_obj(b"new\n"), name))
+        self.assertTrue(self.run_cmp("", tree, index_out="")[0])  # the file at THOSE bytes is the target's
+        self.put_b(name, b"a user file\n")
+        self.assertFalse(self.run_cmp("", tree, index_out="", cat={"caf\ufffd.txt": "new\n"})[0])
+        os.unlink(os.path.join(os.fsencode(self.tmp), name))
+        self.assertFalse(self.run_cmp("", tree, index_out="")[0])  # absent: the write never reached it
+
+    def test_inv_i14_two_non_utf8_names_stay_two_names(self):
+        # the lossy text of both is 'a\ufffd'; as bytes the index has only a\xe9, so a\xea is ADDED by the target
+        self.put_b(b"a\xea", b"new\n")
+        oid = self.hash_obj(b"new\n")
+        tree = self.rawtext(self.tree_rec_b("100644", oid, b"a\xe9") + self.tree_rec_b("100644", oid, b"a\xea"))
+        index = self.rawtext(b"100644 " + (b"1" * 40) + b" 0\ta\xe9\0")
+        self.assertTrue(self.run_cmp("", tree, index_out=index)[0])
+
+    def test_inv_i16_lossy_plain_text_listings_are_not_decided(self):
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        bad_index = "100644 %s 0\tcaf\ufffd\0" % ("1" * 40)
+        self.assertTrue(self.run_cmp(" M README\0", tree, index_out=bad_index, cat={"README": "target\n"})[0])
+        self.assertTrue(self.run_cmp(" M README\0", tree + "100644 blob %s\tx\ufffd\0" % ("2" * 40),
+                                     cat={"README": "target\n"})[0])
+
+    def test_inv_i17_exact_bytes_with_a_real_replacement_character_are_decided(self):
+        name = "caf\ufffd.txt".encode()  # valid UTF-8 for U+FFFD: a name, not a loss
+        self.put_b(name, b"a user file\n")
+        tree = self.rawtext(self.tree_rec_b("100644", self.hash_obj(b"new\n"), name))
+        self.assertFalse(self.run_cmp("", tree, index_out="", cat={"caf\ufffd.txt": "new\n"})[0])
+
+    def test_inv_i18_hidden_listing_that_does_not_answer_or_is_lossy_is_not_settled(self):
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        self.assertTrue(self.run_cmp(" M README\0", tree, hidden_rc=128, cat={"README": "target\n"})[0])
+        self.assertTrue(self.run_cmp(" M README\0", tree, hidden="H x\ufffd\0", cat={"README": "target\n"})[0])
+
+    def test_inv_i19_gitattributes_changed_in_the_work_tree_is_not_decided(self):
+        self.put("README", b"a user edit\n")
+        self.put(".gitattributes", b"* text eol=crlf\n")
+        blob = self.hash_obj(b"* text\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README") + self.tree_rec(
+            "100644", blob, ".gitattributes"
+        )
+        index = "100644 %s 0\tREADME\x00100644 %s 0\t.gitattributes\x00" % ("1" * 40, blob)  # index == target
+        self.assertTrue(self.run_cmp(" M .gitattributes\0 M README\0", tree, index_out=index,
+                                     cat={"README": "target\n"})[0])
+        # golden-FALSE: the same .gitattributes untouched (not in the status): the user edit stays settled
+        self.assertFalse(self.run_cmp(" M README\0", tree, index_out=index, cat={"README": "target\n"})[0])
+
+    def test_inv_i20_untracked_gitattributes_above_the_path_is_not_decided(self):
+        os.makedirs(os.path.join(self.tmp, "sub", "deep"))
+        self.put("sub/deep/README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "sub/deep/README")
+        index = "100644 %s 0\tsub/deep/README\0" % ("1" * 40)
+        args = dict(index_out=index, cat={"sub/deep/README": "target\n"})
+        self.assertFalse(self.run_cmp(" M sub/deep/README\0", tree, **args)[0])
+        for where in (".gitattributes", "sub/.gitattributes", "sub/deep/.gitattributes"):
+            self.put(where, b"* text eol=crlf\n")  # created by the user: untracked, no status line
+            self.assertTrue(self.run_cmp(" M sub/deep/README\0", tree, **args)[0], where)
+            os.unlink(os.path.join(self.tmp, where))
+
+    def test_inv_i21_render_inputs_configured_are_not_decided(self):
+        self.put("README", b"a user edit\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
+        for line in ("filter.lfs.smudge git-lfs smudge\n", "core.autocrlf true\n", "core.eol crlf\n",
+                     "core.attributesfile /x/attrs\n", "filter.nd.clean cat\n"):
+            res, r = self.run_cmp(" M README\0", tree, inputs=line, inputs_rc=0, cat={"README": "target\n"})
+            self.assertTrue(res, line)
+            self.assertEqual([a for _, a in r.seen if a[0] == "cat-file"], [], line)  # no program is run
+        self.assertTrue(self.run_cmp(" M README\0", tree, inputs_rc=128, cat={"README": "target\n"})[0])
+        # golden-FALSE: nothing configured (rc 1): the user edit is told apart from the write's content
+        self.assertFalse(self.run_cmp(" M README\0", tree, inputs_rc=1, cat={"README": "target\n"})[0])
+
+    def test_inv_i21_render_inputs_are_read_once_and_only_when_a_content_compare_needs_them(self):
+        tree = ""
+        status = ""
+        for n in ("a", "b", "c"):
+            self.put(n, b"user\n")
+            tree += self.tree_rec("100644", self.hash_obj(b"target\n"), n)
+            status += " M %s\0" % n
+        _, r = self.run_cmp(status, tree, cat={"a": "target\n", "b": "target\n", "c": "target\n"})
+        self.assertEqual(len([a for _, a in r.seen if a[:2] == ("config", "--get-regexp")]), 1)
+        self.put("raw", b"target\n")  # the raw compare decides: no config read at all
+        _, r2 = self.run_cmp(" M raw\0", self.tree_rec("100644", self.hash_obj(b"target\n"), "raw"))
+        self.assertEqual([a for _, a in r2.seen if a[0] == "config" and a[1] == "--get-regexp"], [])
+
+    def test_inv_i24_hidden_paths(self):
+        # skip-worktree / assume-unchanged paths are not in the status read
+        self.put("mod.txt", b"target\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "mod.txt")
+        index = "100644 %s 0\tmod.txt\0" % ("1" * 40)
+        for tag in ("h ", "S ", "s "):  # assume-unchanged, skip-worktree, both
+            self.assertTrue(self.run_cmp("", tree, index_out=index, hidden=tag + "mod.txt\0")[0], tag)
+        # golden-FALSE: a hidden path the user's content sits at stays settled; the same without the flag is clean
+        self.put("mod.txt", b"a user edit\n")
+        self.assertFalse(self.run_cmp("", tree, index_out=index, hidden="h mod.txt\0",
+                                      cat={"mod.txt": "target\n"})[0])
+        self.assertFalse(self.run_cmp("", tree, index_out=index, hidden="H mod.txt\0")[0])  # an ordinary tag is nothing
+        # a skip-worktree path outside the work tree (a sparse checkout) is not a leftover
+        os.unlink(os.path.join(self.tmp, "mod.txt"))
+        self.assertFalse(self.run_cmp("", tree, index_out=index, hidden="S mod.txt\0")[0])
+
+    def test_inv_i25_assume_unchanged_path_the_target_removes(self):
+        index = "100644 %s 0\tgone.txt\0" % ("1" * 40)
+        self.assertTrue(self.run_cmp("", "", index_out=index, hidden="h gone.txt\0")[0])  # gone: the write may have removed it
+        self.put("gone.txt", b"mine\n")
+        self.assertFalse(self.run_cmp("", "", index_out=index, hidden="h gone.txt\0")[0])  # still there: not the write's
+        os.unlink(os.path.join(self.tmp, "gone.txt"))
+        self.assertFalse(self.run_cmp("", "", index_out=index, hidden="S gone.txt\0")[0])  # skip-worktree: absent is normal
+
+    def test_inv_i28_user_content_with_a_replacement_character_is_a_user_edit(self):
+        self.put("README", b"\xef\xbf\xbd only\n")  # the three bytes of U+FFFD in the file
+        tree = self.tree_rec("100644", self.hash_obj(b"x\n"), "README")
+        self.assertFalse(self.run_cmp(" M README\0", tree, cat={"README": b"x\n"})[0])
+        self.put("README", b"\xe5")  # one byte of a three-byte character, as git's own output starts
+        self.assertTrue(self.run_cmp(" M README\0", tree, cat={"README": "\u5de5".encode()})[0])  # a byte prefix
+        self.put("README", b"\xe5\xb7")  # two bytes, then the output goes on differently: not a prefix
+        self.assertFalse(self.run_cmp(" M README\0", tree, cat={"README": b"\xe5z"})[0])
+
+    def test_inv_i28_lossy_cat_file_text_is_undecidable(self):
+        self.put("README", b"\xff\xfe\n")
+        tree = self.tree_rec("100644", self.hash_obj(b"x\n"), "README")
+        self.assertTrue(self.run_cmp(" M README\0", tree, cat={"README": "\ufffd\ufffd\n"})[0])  # plain text, no bytes
+
+    def test_inv_i29_empty_file_is_a_prefix_of_everything(self):
+        self.put("README", b"")
+        tree = self.tree_rec("100644", self.hash_obj(b"x\n"), "README")
+        self.assertTrue(self.run_cmp(" M README\0", tree, cat={"README": "x\n"})[0])
+
+    def test_inv_i32_directory_where_the_target_has_a_file(self):
+        os.mkdir(os.path.join(self.tmp, "d"))
+        tree = self.tree_rec("100644", self.hash_obj(b"x\n"), "d")
+        self.assertTrue(self.run_cmp(" M d\0", tree)[0])
+        self.assertTrue(self.run_cmp("", tree, index_out="")[0])
+
+    def test_inv_i33_a_file_where_the_target_has_a_directory_is_a_users(self):
+        self.put("d", b"a user file\n")  # the target adds d/f: the write cannot have put a file at d
+        tree = self.tree_rec("100644", self.hash_obj(b"x\n"), "d/f")
+        self.assertFalse(self.run_cmp("", tree, index_out="")[0])
+
+    def test_inv_i26_symlink_text_is_hashed_as_bytes(self):
+        for name, text in (("l1", "caf\u00e9"), ("l2", "\u0441\u0440\u043f"), ("l3", "plain")):
+            os.symlink(text, os.path.join(self.tmp, name))
+        os.symlink(b"\xff\xfe-x", os.path.join(self.tmp, "l4"))
+        for name, text in (("l1", "caf\u00e9".encode()), ("l2", "\u0441\u0440\u043f".encode()), ("l3", b"plain"),
+                           ("l4", b"\xff\xfe-x")):
+            tree = self.tree_rec("120000", self.hash_obj(text), name)
+            self.assertTrue(self.run_cmp("", tree, index_out="")[0], name)
+
+    def test_inv_i26_symlink_with_a_non_ascii_name(self):
+        name = "\u045b\u0438\u0440-caf\u00e9"
+        os.symlink("dest", os.path.join(self.tmp, name))
+        self.assertTrue(self.run_cmp("", self.tree_rec("120000", self.hash_obj(b"dest"), name), index_out="")[0])
+        os.unlink(os.path.join(self.tmp, name))
+        os.symlink("other", os.path.join(self.tmp, name))
+        self.assertFalse(self.run_cmp("", self.tree_rec("120000", self.hash_obj(b"dest"), name), index_out="")[0])
+
+    def test_inv_i26_hash_of_a_file_whose_size_changes_while_it_is_read(self):
+        full = self.put("a.txt", b"0123456789")
+        real = os.read
+        n = []
+
+        def grow(fd, size):
+            n.append(1)
+            return real(fd, size) + (b"extra" if len(n) == 1 else b"")  # more bytes than fstat said
+
+        os.read = grow
+        try:
+            self.assertEqual(E.fs_blob_sha(full, 40), ("unreadable", ""))
+        finally:
+            os.read = real
+
+    def test_inv_i26_readlink_that_fails_is_unreadable(self):
+        os.symlink("dest", os.path.join(self.tmp, "l"))
+        real = os.readlink
+
+        def boom(path):
+            raise FileNotFoundError(path)  # the link was removed between the lstat and the readlink
+
+        os.readlink = boom
+        try:
+            self.assertEqual(E.fs_blob_sha(os.path.join(self.tmp, "l"), 40), ("unreadable", ""))
+        finally:
+            os.readlink = real
+
+    def test_inv_i26_hash_accepts_str_and_bytes_paths(self):
+        full = self.put("a.txt", b"hello\n")
+        self.assertEqual(E.fs_blob_sha(full, 40), E.fs_blob_sha(os.fsencode(full), 40))
+
+    def test_inv_i35_hidden_tag_parser_and_tree_parser_read_bytes(self):
+        self.assertEqual(E.tree_blob_ids(b"100644 blob " + b"a" * 40 + b"\tx\xe9\x00160000 commit " + b"b" * 40 + b"\tsub\0"),
+                         {b"x\xe9": "a" * 40})  # a gitlink is outside the compare
+        self.assertEqual(E.index_blob_map(b"100644 " + b"a" * 40 + b" 0\tx\xe9\0"), {b"x\xe9": ("100644", "a" * 40)})
+
+    def test_inv_i36_render_inputs_regex_matches_the_documented_keys_only(self):
+        import re
+
+        rx = re.compile(E.RENDER_INPUTS_RE)
+        for k in ("filter.lfs.smudge", "filter.x.process", "core.autocrlf", "core.eol", "core.attributesfile"):
+            self.assertTrue(rx.match(k), k)
+        for k in ("core.ignorecase", "core.filemode", "user.name", "filtering.x", "core.autocrlfx", "xcore.eol"):
+            self.assertFalse(rx.match(k), k)
+
+    def test_inv_cat_file_arg_is_the_exact_name(self):
+        self.put_b(b"caf\xe9.txt", b"user\n")
+        name = b"caf\xe9.txt"
+        tree = self.rawtext(self.tree_rec_b("100644", self.hash_obj(b"target\n"), name))
+        _, r = self.run_cmp("", tree, index_out="", cat={})
+        (args,) = [a for _, a in r.seen if a[0] == "cat-file"]
+        self.assertEqual(os.fsencode(args[2][len("--path="):]), name)  # str with surrogate escapes: the same bytes
+
+    def test_inv_ls_files_v_shape_is_allowed_and_closed(self):
+        self.assertTrue(E.check_git_args(["ls-files", "-v", "-z"]))
+        for bad in (["ls-files", "-v"], ["ls-files", "-v", "-z", "--"], ["ls-files", "-t", "-z"], ["ls-files", "-v", "-z", "x"]):
+            with self.assertRaises(E.GitRefused):
+                E.check_git_args(bad)
+
 
 class Con537RealGit(unittest.TestCase):
     """The compare against REAL git (a fresh engine copy, the real spawn point). Every member of the class 'what a
@@ -4454,7 +4808,7 @@ class Con537RealGit(unittest.TestCase):
             stdin=subprocess.DEVNULL,
             preexec_fn=limits,
         )
-        self.assertNotEqual(p.returncode, 0, "the write must fail: " + p.stdout.decode())
+        self.assertNotEqual(p.returncode, 0, "the write must fail: " + p.stdout.decode("utf-8", "replace"))
         self.assertEqual(self.g(repo, "rev-parse", "HEAD").strip(), head, "HEAD must be unchanged")
         self.assertEqual(self.g(repo, "ls-files", "-s", "-z"), idx0, "the index must be unchanged")
         return repo, tid, head, idx0
@@ -4654,6 +5008,144 @@ class Con537RealGit(unittest.TestCase):
         os.unlink(os.path.join(sc[0], "README"))
         os.mkfifo(os.path.join(sc[0], "README"))
         self.assertFalse(self.settled(*sc))
+
+    # ---- CON-537 round 3: the members of docs/findings/con537_settle_decision_inventory.md, each from a REAL failed merge ----
+    def test_real_non_utf8_name_added_by_the_target_is_not_settled(self):  # I12 (round 2, F1)
+        name = os.fsdecode(b"caf\xe9.txt")
+        sc = self.scenario({"keep.txt": b"k\n"}, {name: b"fresh content\n"})
+        self.assertEqual(self.rd(os.path.join(os.fsencode(sc[0]), b"caf\xe9.txt")), b"fresh content\n")
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_non_utf8_name_user_file_at_that_name_is_settled(self):  # I12 golden-FALSE
+        name = os.fsdecode(b"caf\xe9.txt")
+
+        def user_file(repo):
+            with open(os.path.join(os.fsencode(repo), b"caf\xe9.txt"), "wb") as f:
+                f.write(b"mine\n")
+
+        sc = self.scenario({"keep.txt": b"k\n"}, {name: b"fresh content\n"}, before_fail=user_file)
+        self.assertTrue(self.settled(*sc))
+
+    def test_real_target_adds_a_path_in_a_new_directory_is_not_settled(self):  # I03
+        sc = self.scenario({"keep.txt": b"k\n"}, {"newdir/deeper/fresh.txt": b"fresh content\n"})
+        self.assertEqual(self.rd(os.path.join(sc[0], "newdir", "deeper", "fresh.txt")), b"fresh content\n")
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_a_users_recreated_file_sorting_first_does_not_hide_the_writes(self):  # I04
+        sc = self.scenario({"a.txt": b"old a\n", "mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        with open(os.path.join(sc[0], "a.txt"), "w") as f:
+            f.write("the user changed this after the failure\n")
+        self.assertIn(" M a.txt", self.g(sc[0], "status", "--porcelain"))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_an_added_path_the_user_removed_sorting_first_does_not_hide_the_writes(self):  # I05
+        sc = self.scenario({"keep.txt": b"k\n", "mod.txt": b"old\n"}, {"a_fresh.txt": b"fresh\n", "mod.txt": b"new\n"})
+        os.unlink(os.path.join(sc[0], "a_fresh.txt"))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_partial_binary_write_is_not_settled_and_an_edit_of_it_is(self):  # I06
+        import random
+
+        rnd = random.Random(537)
+        full = bytes(rnd.randrange(256) for _ in range(40000))
+        sc = self.scenario({"big.bin": b"a" * 2000}, {"big.bin": full}, fsize=16384, pad=3)
+        have = self.rd(os.path.join(sc[0], "big.bin"))
+        self.assertTrue(0 < len(have) < len(full) and full.startswith(have), len(have))
+        self.assertFalse(self.settled(*sc))
+        with open(os.path.join(sc[0], "big.bin"), "wb") as f:
+            f.write(b"\xff" + have[1:])  # the user overwrote it after the failure
+        self.assertTrue(self.settled(*sc))
+
+    def test_real_ignorecase_spellings_that_git_reads_as_true_are_not_settled(self):  # I07
+        for how in ("yes", "on", "1", "2", "TRUE", "valueless"):
+            sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+            with open(os.path.join(sc[0], "mod.txt"), "w") as f:
+                f.write("a user edit after the failure\n")
+            if how == "valueless":
+                with open(os.path.join(sc[0], ".git", "config"), "a") as f:
+                    f.write("[core]\n\tignorecase\n")
+            else:
+                self.g(sc[0], "config", "core.ignorecase", how)
+            self.assertEqual(self.g(sc[0], "config", "--type=bool", "core.ignorecase").strip(), "true", how)
+            self.assertFalse(self.settled(*sc), how)
+
+    def test_real_ignorecase_spellings_that_git_reads_as_false_are_settled(self):  # I07 golden-FALSE
+        for how in ("false", "no", "off", "0"):
+            sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+            with open(os.path.join(sc[0], "mod.txt"), "w") as f:
+                f.write("a user edit after the failure\n")
+            self.g(sc[0], "config", "core.ignorecase", how)
+            self.assertEqual(self.g(sc[0], "config", "--type=bool", "core.ignorecase").strip(), "false", how)
+            self.assertTrue(self.settled(*sc), how)
+
+    def test_real_gitattributes_edited_after_the_failure_is_not_settled(self):  # I19 (F4)
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, attrs="*.txt text eol=crlf\n")
+        self.assertEqual(self.rd(os.path.join(sc[0], "mod.txt")), b"new\r\n")
+        with open(os.path.join(sc[0], ".gitattributes"), "a") as f:
+            f.write("# edited by the user\n")
+        self.assertIn(" M .gitattributes", self.g(sc[0], "status", "--porcelain"))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_untracked_gitattributes_created_after_the_failure_is_not_settled(self):  # I20
+        sc = self.scenario({"sub/mod.txt": b"old\n"}, {"sub/mod.txt": b"new\n"})
+        with open(os.path.join(sc[0], "sub", ".gitattributes"), "w") as f:
+            f.write("*.txt text eol=crlf\n")
+        with open(os.path.join(sc[0], "sub", "mod.txt"), "wb") as f:
+            f.write(b"new\r\n")  # a user's file that looks like the converted write
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_non_deterministic_smudge_filter_is_not_settled(self):  # I21 (F5)
+        cfg = (("filter.nd.smudge", "sh -c 'cat; date +%s%N'"), ("filter.nd.clean", "sed -E '/^[0-9]{15,}$/d'"))
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, attrs="*.txt filter=nd\n", config=cfg)
+        self.assertTrue(self.rd(os.path.join(sc[0], "mod.txt")).startswith(b"new\n"))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_a_filter_program_is_never_run_by_the_compare(self):  # I21 (F5): the compare itself must not run it
+        import shutil
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="con537f.")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        flag = os.path.join(tmp, "ran")
+        cfg = (("filter.nd.smudge", "sh -c 'cat; touch %s'" % flag), ("filter.nd.clean", "cat"))
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, attrs="*.txt filter=nd\n", config=cfg)
+        self.assertTrue(os.path.exists(flag), "the failed write itself ran the smudge filter")
+        os.unlink(flag)
+        with open(os.path.join(sc[0], "mod.txt"), "w") as f:
+            f.write("a user edit\n")
+        self.settled(*sc)
+        self.assertFalse(os.path.exists(flag), "the compare ran a filter program")
+
+    def test_real_assume_unchanged_path_the_write_rewrote_is_not_settled(self):  # I24
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.g(sc[0], "update-index", "--assume-unchanged", "mod.txt")
+        self.assertEqual(self.g(sc[0], "status", "--porcelain"), "")  # git status cannot see it
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_skip_worktree_path_the_write_rewrote_is_not_settled(self):  # I24
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.g(sc[0], "update-index", "--skip-worktree", "mod.txt")
+        self.assertEqual(self.g(sc[0], "status", "--porcelain"), "")
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_assume_unchanged_path_with_a_users_content_is_settled(self):  # I24 golden-FALSE
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        with open(os.path.join(sc[0], "mod.txt"), "w") as f:
+            f.write("a user edit\n")
+        self.g(sc[0], "update-index", "--assume-unchanged", "mod.txt")
+        self.assertTrue(self.settled(*sc))
+
+    def test_real_symlink_with_non_ascii_name_and_text_added_by_the_target_is_not_settled(self):  # I26
+        sc = self.scenario({"keep.txt": b"k\n"}, {os.fsdecode("\u045b\u0438\u0440-caf\u00e9".encode()): ("L", "caf\u00e9")})
+        self.assertTrue(os.path.islink(os.path.join(sc[0], "\u045b\u0438\u0440-caf\u00e9")))
+        self.assertFalse(self.settled(*sc))
+
+    def test_real_a_users_edit_under_a_configured_filter_is_blamed_conservatively(self):  # I21: the stated cost
+        cfg = (("filter.up.smudge", "tr a-z A-Z"), ("filter.up.clean", "tr A-Z a-z"))
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, attrs="*.txt filter=up\n", config=cfg)
+        with open(os.path.join(sc[0], "mod.txt"), "w") as f:
+            f.write("a user edit\n")
+        self.assertFalse(self.settled(*sc))  # not provable without running the program: not settled
 
 
 if __name__ == "__main__":

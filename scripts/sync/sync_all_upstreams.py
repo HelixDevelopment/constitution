@@ -350,11 +350,12 @@ def check_object_names(sub, rest):
     ):  # review round 13 (RV12-5): the two shapes the engine uses, nothing else
         if rest in (
             ["-s", "-z"],
+            ["-v", "-z"],
             ["-z", "--others", "--ignored", "--exclude-standard"],
         ):
             return
         raise GitRefused(
-            "ls-files: only -s -z, or -z --others --ignored --exclude-standard"
+            "ls-files: only -s -z, -v -z, or -z --others --ignored --exclude-standard"
         )
     if (
         sub == "status"
@@ -824,7 +825,8 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
             err[nl + 1 :] if nl != -1 else bytearray()
         )
     rc = p.returncode
-    o, e = out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
+    o, e = RawText(out.decode("utf-8", "replace")), err.decode("utf-8", "replace")
+    o.raw = bytes(out)
     if rc < 0:
         return "signal", -rc, o, e
     return "exit", rc, o, e
@@ -962,6 +964,14 @@ def git_env(base=None):
     env.update(OBJECT_VISIBILITY_PIN)
     env.update(PATH_LITERAL_PIN)
     return env
+
+
+class RawText(str):
+    """git's standard output as text (a byte that is not valid UTF-8 shows as U+FFFD) that REMEMBERS the exact bytes in
+    ``raw``. Text is for reading; every decision about a NAME or a CONTENT is made on ``raw`` (CON-537 round 3: a
+    decoded name cannot be rebuilt, two different non-UTF-8 names decode to one string)."""
+
+    raw = b""
 
 
 class GitResult:
@@ -1265,6 +1275,7 @@ KIND_OF_MODE = (
 )
 FS_BLOB_CAP = 1 << 30  # fs_blob_sha hashes no file larger than this (time bound; a larger one is not comparable)
 BLOB_TEXT_CAP = 64 * 1024 * 1024  # largest work-tree file compared as text against git's own materialisation
+RENDER_INPUTS_RE = r"^(filter\..*|core\.(autocrlf|eol|attributesfile))$"  # settings that change what cat-file --filters renders
 BLOB_COMPARE_MAX = 64  # most 'cat-file --filters' calls one compare makes; more is undecidable (not settled)
 READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 
@@ -1334,7 +1345,7 @@ def fs_blob_sha(path, hexlen):
     header; the algorithm follows ``hexlen``, the length of the ids git itself printed for this repository: 40 ->
     sha1, 64 -> sha256). status is 'ok' (id is the name), 'absent', 'unreadable', or 'not-regular:<kind>'
     (a directory, FIFO, socket or device is never opened), or 'too-large'. A symlink hashes its link text (git's own rule), taken
-    as raw bytes, so a non-UTF-8 target neither raises nor changes. A regular file is opened with READ_FLAGS and
+    as raw bytes (``path`` may be str or bytes), so a non-UTF-8 target neither raises nor changes. A regular file is opened with READ_FLAGS and
     checked again with fstat on the open descriptor; one that changed size while it was read is 'unreadable'.
     Deliberately no git call (the closed subcommand allow-list has no hash-object) and no builtin open: a FIFO
     would block it for ever (CON-537, review sync_up F1). The digests are identity compares against git's own
@@ -1350,7 +1361,7 @@ def fs_blob_sha(path, hexlen):
     k = path_kind(path)
     if k == "symlink":
         try:
-            data = os.readlink(path).encode("utf-8", "surrogateescape")
+            data = os.fsencode(os.readlink(path))
         except OSError:
             return "unreadable", ""
         h.update(b"blob %d\0" % len(data))
@@ -1869,24 +1880,98 @@ def changed_tracked_paths(out):
     return [p for _, p in recs], clean
 
 
-def index_blob_map(out):
-    """{path: (mode, blob id)} of ``git ls-files -s -z`` output (the entries as they are, stage included)."""
+def raw_text(text):
+    """(bytes, lossy) of a git output: the exact bytes when ``text`` is a RawText (what the runner returns), else the
+    UTF-8 bytes of a plain string, ``lossy`` when that string holds U+FFFD (a decoded byte that is not valid UTF-8: the
+    original is gone, so nothing can be decided from it)."""
+    if isinstance(text, RawText):
+        return text.raw, False
+    return text.encode("utf-8", "surrogateescape"), "\ufffd" in text
+
+
+def tree_blob_ids(raw):
+    """{path (bytes): blob id} of 'git ls-tree -r -z' output as bytes: blobs only (a gitlink is outside the compare)."""
+    ents = {}
+    for rec in raw.split(b"\0"):
+        meta, _, path = rec.partition(b"\t")
+        bits = meta.split()
+        if len(bits) == 3 and bits[1] == b"blob" and path:
+            ents[path] = bits[2].decode("ascii", "replace")
+    return ents
+
+
+def index_blob_map(raw):
+    """{path (bytes): (mode, blob id)} of 'git ls-files -s -z' output as bytes (the entries as they are, stage included)."""
     ent = {}
-    for rec in out.split("\0"):
-        meta, _, path = rec.partition("\t")
+    for rec in raw.split(b"\0"):
+        meta, _, path = rec.partition(b"\t")
         bits = meta.split()
         if len(bits) == 3 and path:
-            ent[path] = (bits[0], bits[1])
+            ent[path] = (bits[0].decode("ascii", "replace"), bits[1].decode("ascii", "replace"))
     return ent
 
 
+def hidden_index_paths(r, repo):
+    """{path (bytes): tag (bytes)} of the index entries that carry assume-unchanged (a lower-case tag) or skip-worktree
+    (S) ('git ls-files -v -z'): git status does not show a change of those paths. None when the read does not answer or
+    a name cannot be rebuilt."""
+    res = r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0,), final=True)
+    if not res.answered:
+        return None
+    raw, lossy = raw_text(res.out)
+    if lossy:
+        return None
+    hidden = {}
+    for rec in raw.split(b"\0"):
+        if len(rec) > 2 and rec[1:2] == b" " and (rec[:1].islower() or rec[:1] == b"S"):
+            hidden[rec[2:]] = rec[:1]
+    return hidden
+
+
+def ignorecase_folds(r, repo):
+    """False only when core.ignorecase is unset (git's default: names are exact) or one of the spellings of 'false' that
+    git itself reads as false. Every other answer (true, yes, on, 1, 2, a valueless key, an empty value, a spelling this
+    code does not know) and every read that does not answer is 'folds': names that fold together cannot be told apart
+    by the path alone. git's own boolean rules are not re-implemented, so an unknown spelling is never read as false."""
+    ic = r.run(repo.abspath, ["config", "--get", "core.ignorecase"], ok=(0, 1), final=True)
+    if not ic.answered:
+        return True
+    if ic.rc == 1:
+        return False
+    return ic.out.strip().lower() not in ("false", "no", "off", "0")
+
+
+def render_inputs_configured(r, repo):
+    """True when a setting that changes what 'git cat-file --filters' renders, or runs a program to render it, exists:
+    any filter.<name>.* key (smudge, clean, process: the compare would RUN the program, and a program may not be
+    deterministic), core.autocrlf, core.eol or core.attributesFile. A read that does not answer counts as configured. The
+    compare then does not render (undecidable, blamed). Not read (stated limit): attribute files outside the work tree
+    ($GIT_DIR/info/attributes, the XDG and system attribute files)."""
+    res = r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)
+    return (not res.answered) or res.rc == 0
+
+
+def attribute_file_unaccounted(abs_b, p, index, blobs):
+    """True when a .gitattributes in the directory of ``p`` or above it is neither an index entry nor a path of the
+    target (a file the user created: untracked, so no status read lists it) or cannot be looked at."""
+    d = p
+    while True:
+        d = os.path.dirname(d)
+        ga = os.path.join(d, b".gitattributes") if d else b".gitattributes"
+        if ga not in index and ga not in blobs and path_kind(os.path.join(abs_b, ga)) != "absent":
+            return True
+        if not d:
+            return False
+
+
 def blob_relation(r, repo, p, blob, budget):
-    """How the work-tree file at ``p`` relates to the blob ``blob`` as git would write it to the work tree (smudge,
-    eol, ident and encoding filters applied: 'git cat-file --filters', read only): 'equal', 'prefix' (what is there is
-    an exact prefix of it, the shape of a write that stopped half-way, EFBIG or ENOSPC), 'other' (neither: not what
-    a write puts there), 'absent', or 'undecidable' (cannot be told: the file or git does not answer, it is too large,
-    it is not a plain file, or ``budget`` of git calls is spent). ``budget`` is a one-element list, counted down."""
-    status, data = fs_read(os.path.join(repo.abspath, p), BLOB_TEXT_CAP)
+    """How the work-tree file at ``p`` (bytes) relates to the blob ``blob`` as git would write it to the work tree
+    (smudge, eol, ident and encoding filters applied: 'git cat-file --filters', read only), compared as BYTES:
+    'equal', 'prefix' (what is there is an exact prefix of it, the shape of a write that stopped half-way, EFBIG or
+    ENOSPC), 'other' (neither: not what a write puts there), 'absent', or 'undecidable' (cannot be told: the file or
+    git does not answer, it is too large, it is not a plain file, git's output cannot be taken as exact bytes, or
+    ``budget`` of git calls is spent). ``budget`` is a one-element list, counted down."""
+    status, data = fs_read(os.path.join(os.fsencode(repo.abspath), p), BLOB_TEXT_CAP)
     if status == "absent":
         return "absent"
     if status == "not-regular:symlink":
@@ -1898,38 +1983,45 @@ def blob_relation(r, repo, p, blob, budget):
     budget[0] -= 1
     res = r.run(
         repo.abspath,
-        ["cat-file", "--filters", "--path=" + p, blob],
+        ["cat-file", "--filters", "--path=" + os.fsdecode(p), blob],
         ok=(0,),
         final=True,
     )
     if not res.answered:
         return "undecidable"
-    have = data.decode("utf-8", "replace")
-    if have == res.out:
+    want, lossy = raw_text(res.out)
+    if lossy:
+        return "undecidable"
+    if data == want:
         return "equal"
-    # a half-written file may end inside a multi-byte character: its trailing replacement marks are not content
-    return "prefix" if res.out.startswith(have.rstrip("\ufffd")) else "other"
+    return "prefix" if want.startswith(data) else "other"
 
 
 def work_tree_left_target_content(r, repo, target, index_out):
     """True when the failed write left a work-tree path in a state the write put there, OR when that cannot be told
-    (CON-537, round 2). HEAD and the index are unchanged (the caller proved it, ``index_out`` is the index read
+    (CON-537, rounds 2 and 3). HEAD and the index are unchanged (the caller proved it, ``index_out`` is the index read
     ('ls-files -s -z' output)), and step 1 of the write proved the tree clean, with no untracked file, right before
     it: so a path that differs from the index, or is a path of the target the index does not have, was changed by
-    the write. Class: a path is cleared (not the write's) only when its state PROVABLY is not one a write leaves;
-    everything else is blamed. Cleared: a path not in the target tree that still has content (a user's); a path of
-    the target that is gone after the status read (a race), or absent although the write never reached it; a path
-    whose content is neither the target's as git materialises it nor a prefix of it (a user's edit: the autostash
-    race). Blamed: a path the status shows deleted (the write removes the old file before it creates the new one);
-    a tracked path, or an untracked or ignored one the target adds, that holds the target's raw blob, or the target's
-    content as git writes it (eol, smudge, ident), or a prefix of either (a partial write); and every path that
-    cannot be compared: a status, ls-tree or cat-file read that does not answer, a name that cannot be rebuilt,
-    a path that cannot be read, is not a file or a link, or is too large, a case-insensitive file system
-    (core.ignorecase), a changed .gitattributes (the filters in force are not those of the target), more than
-    BLOB_COMPARE_MAX paths that need git to materialise them. Limits (stated): a gitlink (submodule) path is outside
-    the compare (--ignore-submodules=all, and the stage-pin logic reads it); a work-tree file at a path of the target
-    that a user edited to exactly the target's content, or to a prefix of it, is blamed too (the coincidence the
-    rule accepts). Reads: status, ls-tree, config, cat-file; nothing is written, nothing blocks."""
+    the write. Class: a path is cleared (not the write's) only when its state PROVABLY is not one a write leaves, and
+    every member of the decision space has its row in docs/findings/con537_settle_decision_inventory.md (a test and
+    a mutant each). Names are bytes end to end: the listings are read as bytes (RawText.raw), the paths are bytes, a
+    name that cannot be rebuilt from lossy text is not decided (not settled).
+    Cleared: a path not in the target tree that still has content (a user's); a path of the target that is gone after
+    the status read (a race), or absent although the write never reached it; a path whose content is neither the
+    target's as git materialises it nor a byte prefix of it (a user's edit: the autostash race).
+    Blamed: a path the status shows deleted (the write removes the old file before it creates the new one); a tracked
+    path, or an untracked or ignored one the target adds, that holds the target's raw blob, or the target's content as
+    git writes it (eol, ident), or a prefix of either (a partial write); an assume-unchanged or skip-worktree path
+    that does the same; and every path that cannot be compared: a status, ls-tree, ls-files, config or cat-file read
+    that does not answer, a name that cannot be rebuilt, a path that cannot be read, is not a file or a link, or is too
+    large, a case-folding repository (core.ignorecase), a .gitattributes that is changed, added or created (the
+    filters in force are not those of the target), a configured filter, core.autocrlf, core.eol or core.attributesFile
+    (what git renders is not decided by the target alone, and a filter program would run), more than BLOB_COMPARE_MAX
+    paths that need git to materialise them. Limits (stated): a gitlink (submodule) path is outside the compare
+    (--ignore-submodules=all, and the stage-pin logic reads it); attribute files outside the work tree are not read; a
+    work-tree file at a path of the target that a user edited to exactly the target's content, or to a prefix of it, is
+    blamed too (the coincidence the rule accepts). Reads: status, ls-tree, ls-files, config, cat-file; nothing is
+    written, nothing blocks."""
     st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
     if not st.answered:
         return True
@@ -1941,43 +2033,53 @@ def work_tree_left_target_content(r, repo, target, index_out):
     )
     if not tree.answered:
         return True
-    blobs = {}
-    for rec in tree.out.split("\0"):
-        meta, _, path = rec.partition("\t")
-        bits = meta.split()
-        if len(bits) == 3 and bits[1] == "blob":
-            blobs[path] = bits[2]
-    index = index_blob_map(index_out)
-    candidates = dict((p, xy) for xy, p in recs)
+    tree_raw, tree_lossy = raw_text(tree.out)
+    index_raw, index_lossy = raw_text(index_out)
+    if tree_lossy or index_lossy:
+        return True
+    blobs = tree_blob_ids(tree_raw)
+    index = index_blob_map(index_raw)
+    hidden = hidden_index_paths(r, repo)
+    if hidden is None:
+        return True
+    abs_b = os.fsencode(repo.abspath)
+    candidates = dict((p.encode("utf-8", "surrogateescape"), xy) for xy, p in recs)
     for p in blobs:
         if p not in index and p not in candidates:  # the target ADDS it: untracked or ignored, not in CHANGED_ARGS
             candidates[p] = "??"
+    for p, tag in hidden.items():  # status shows no change of these: the target's paths are compared like the others
+        if p in blobs and p not in candidates:
+            candidates[p] = "??"
+        elif p not in blobs and tag.islower() and path_kind(os.path.join(abs_b, p)) == "absent":
+            return True  # an assume-unchanged path the target does not have is gone: the write may have removed it
     if not candidates:
         return False
-    for xy, p in sorted((xy, p) for p, xy in candidates.items()):
+    for p, xy in sorted(candidates.items()):
         if "D" in xy:
             return True  # the work tree lost a tracked path after step 1 proved it clean: the write's
-    ic = r.run(
-        repo.abspath, ["config", "--get", "core.ignorecase"], ok=(0, 1), final=True
-    )
-    if not ic.answered or ic.out.strip().lower() in ("true", "yes", "on", "1"):
+    if ignorecase_folds(r, repo):
         return True  # names that fold together cannot be told apart by the path alone
     attrs_moved = any(
-        os.path.basename(p) == ".gitattributes"
-        and (p not in blobs or p not in index or index[p][1] != blobs[p])
-        for p in set(blobs) | set(index)
+        os.path.basename(p) == b".gitattributes"
+        and (p in candidates or p not in blobs or p not in index or index[p][1] != blobs[p])
+        for p in set(blobs) | set(index) | set(candidates)
     )
     budget = [BLOB_COMPARE_MAX]
+    inputs = []  # the render-inputs read, made at most once and only when a content compare needs it
     for p in sorted(candidates):
         if p not in blobs:
             continue
-        status, oid = fs_blob_sha(os.path.join(repo.abspath, p), len(blobs[p]))
+        status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blobs[p]))
         if status == "absent":
             continue  # removed after the status read, or never written: not what the write put there
         if status != "ok" or oid == blobs[p]:
             return True  # the target's content, or a path that cannot be compared
-        if attrs_moved:
+        if attrs_moved or attribute_file_unaccounted(abs_b, p, index, blobs):
             return True  # the filters that decide what git writes are themselves changing: undecidable
+        if not inputs:
+            inputs.append(render_inputs_configured(r, repo))
+        if inputs[0]:
+            return True  # git's rendering depends on more than the target (a filter program would run): undecidable
         rel = blob_relation(r, repo, p, blobs[p], budget)
         if rel in ("equal", "prefix", "undecidable"):
             return True
