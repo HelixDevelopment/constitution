@@ -1,6 +1,6 @@
 # Findings — index
 
-**Revision:** 9
+**Revision:** 10
 **Last modified:** 2026-12-17T00:13:04Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
@@ -9,13 +9,14 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**28 documents.** (Counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
+**29 documents.** (Counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
 this index; each is linked below.)
 
 | Document | What it holds |
 | --- | --- |
 | [`cm_agent_type_label.sh` hangs on a pipe read, blocking its own mutation test](agent_type_label_gate_hang.md) | The gate blocks on an orphaned pipe read: not slow, CANNOT finish. |
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
+| [Fixture commit into the caller's repository — owed items (UNFILED - owed)](fixture_commit_into_caller_followups.md) | Follow-ups of the fixture-isolation branch with no tracker row: the branch itself, three CON-653 tests without a manifest row, the single runner timeout, pre-existing census findings. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |
 | [Generated-artefact churn — causal chains and the single-writer gate](generated_artifacts_churn_2026-12-08.md) | Which of the audit's "generated" files really have a writer, the export-twin churn the audit missed, and the decidable gate that enforces cause-in-the-same-commit. |

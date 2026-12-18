@@ -22,6 +22,7 @@
 # Exit codes: 0 pass, 1 fail, 2 setup failure.
 # Dependencies: bash, git, python3, sha256sum, mktemp.
 set -u -o pipefail
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 export LC_ALL=C
 while IFS= read -r _v; do unset "$_v"; done < <(git rev-parse --local-env-vars 2>/dev/null)
 unset _v
@@ -30,6 +31,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 2
 ROOT="$(cd "${HERE:?}/.." && pwd)" || exit 2
 SUT=scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh
 T="$(mktemp -d)" || exit 2
+T="$(unset CDPATH; cd -- "${T:?}" && pwd -P)" || exit 2   # absolute even for a relative TMPDIR
 trap 'rm -rf -- "${T:?}"' EXIT
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
 export GIT_CEILING_DIRECTORIES="${T:?}"
@@ -99,7 +101,51 @@ open(p, "w", encoding="utf-8").write(s)
 PY
 }
 
-# drive <dir> <F1|F2> <out|in|rel>: run the script of <dir> from that repository's root with the failure
+# trim <file>: cut the cases between the read-only checks and the RM4 section (they hold only clone and
+# commit calls, no definitions), so a case that fails inside rm_fixture is reached after seconds, not
+# minutes; the fixture helpers and layers are untouched. Exit 3 when a marker is missing.
+trim() {
+    python3 -I - "${1:?}" <<'PY'
+import re, sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+a = re.search(r'(?m)^# RO2: ', s)
+b = re.search(r'(?m)^# ---- RM4: ', s)
+if not a or not b or a.start() >= b.start():
+    print("missing trim marker")
+    sys.exit(3)
+open(p, "w", encoding="utf-8").write(s[:a.start()] + s[b.start():])
+PY
+}
+
+# structure <file>: the script's own checks, on the text. Prints the problems, exit 1 when there are any.
+#   S1 every `X="$(clone|rm_fixture|xdg ...)"` substitution is followed by `|| exit 2`;
+#   S2 every call of those three is such a substitution (none escapes S1);
+#   S3 gitc, ginit and runner refuse an empty first argument;
+#   S4 every use of a fixture path variable inside a path is `${F:?}` / `${f:?}`, never bare.
+structure() {
+    python3 -I - "${1:?}" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+bad = []
+subs = list(re.finditer(r'="\$\((?:clone|rm_fixture|xdg)\b[^()\n]*\)"( \|\| exit 2)?', s))
+for m in subs:
+    if not m.group(1):
+        bad.append("S1 no `|| exit 2`: " + s[s.rfind("\n", 0, m.start()) + 1:s.find("\n", m.end())].strip()[:90])
+calls = len(re.findall(r'\$\((?:clone|rm_fixture|xdg)\b', s))
+if calls != len(subs) or calls < 40:
+    bad.append("S2 %d calls, %d checked substitutions" % (calls, len(subs)))
+for h in ("gitc", "ginit", "runner"):
+    if not re.search(r'(?m)^' + h + r'\(\) \{ \[ -n "\$\{1:-\}" \] \|\| setup_bug ', s):
+        bad.append("S3 " + h + " has no empty-argument guard")
+for m in re.finditer(r'"\$\{?([Ff])\}?/', s):
+    bad.append("S4 bare $%s in a path: %s" % (m.group(1), s[s.rfind("\n", 0, m.start()) + 1:s.find("\n", m.end())].strip()[:90]))
+print("\n".join(bad))
+sys.exit(1 if bad else 0)
+PY
+}
+
+# drive <dir> <F1|F2> <out|in|rel> [<seconds>]: run the script of <dir> from that repository's root with the failure
 # injected and TMPDIR outside it, inside it, or given relative to it; sets RC, BEFORE and MARK
 drive() {
     local d="${1:?}" tmp path="$PATH"
@@ -114,7 +160,7 @@ drive() {
     esac
     BEFORE="$(state "$d")" || die "state $d"
     RC=0
-    (cd "$d" && PATH="$path" TMPDIR="$tmp" timeout -k 10 900 bash "$SUT" --quiet) >"$d.log" 2>&1 || RC=$?
+    (cd "$d" && PATH="$path" TMPDIR="$tmp" timeout -k 10 "${4:-600}" bash "$SUT" --quiet) >"$d.log" 2>&1 || RC=$?
     AFTER="$(state "$d")" || die "state $d"
 }
 reached() { if grep -qF -- "$MARK" "$2.log"; then ok "$1: the injected failure was reached"; else ko "$1: the log lacks '$MARK'"; fi; }
@@ -123,35 +169,50 @@ unchanged() { # <label> <dir>
     else ko "$1: the surrounding repository CHANGED: $(g "$2" log --format='%h %s' -3 | tr '\n' ' ')$(diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | grep '^[<>]' | head -n 3 | tr '\n' ' ')"; fi
 }
 
+# ---- the text of the script: every fixture site checked, and the check proven on mutants -----------
+out="$(structure "$ROOT/$SUT")" && ok "structure: every fixture substitution, helper guard and fixture path is guarded" || ko "structure: $out"
+m=0
+for mut in 's/="\$(clone w5)" || exit 2/="$(clone w5)"/' 's/="\$(rm_fixture rm4ok alice bob)" || exit 2/="$(rm_fixture rm4ok alice bob)"/' \
+           's/="\$(xdg a1 attributes \(.*\))" || exit 2/="$(xdg a1 attributes \1)"/' \
+           's/^ginit() { \[ -n "\${1:-}" \] || setup_bug "[^"]*"; /ginit() { /' 's/"\${F:?}\/scripts\/helper_notes/"$F\/scripts\/helper_notes/'; do
+    m=$((m + 1)); cp "$ROOT/$SUT" "$T/mut$m.sh" || die "copy mutant"
+    sed -i "$mut" "$T/mut$m.sh" || die "mutate $m"
+    cmp -s "$ROOT/$SUT" "$T/mut$m.sh" && die "mutant $m changed nothing"
+    if structure "$T/mut$m.sh" >/dev/null; then ko "structure mutant $m survived"; else ok "structure mutant $m is detected"; fi
+done
+
 # ---- the real script ----------------------------------------------------------------------------
 n=0
 for case in "F1 out" "F2 out" "F1 in" "F2 in" "F2 rel"; do
     read -r inj where <<<"$case"; n=$((n + 1)); D="$T/real$n"; label="$inj TMPDIR=$where"
-    surrounding "$D"; drive "$D" "$inj" "$where"
+    surrounding "$D"
+    if [ "$n" != 1 ] && [ "$inj" = F1 ]; then trim "$D/$SUT" && g "$D" commit -q -m trim -- "$SUT" || die "trim $D"; fi
+    drive "$D" "$inj" "$where"
     unchanged "$label" "$D"
     if [ "$RC" = 2 ]; then ok "$label: setup failure (exit 2)"; else ko "$label: exit $RC, want 2 — $(tail -n 3 "$D.log" | tr '\n' ' ')"; fi
     reached "$label" "$D"
 done
 
 # ---- one layer at a time, and the controls -------------------------------------------------------
-prepare() { # <dir> <keep>: surrounding repository holding a variant of the script, committed
+prepare() { # <dir> <keep> <F1|F2>: surrounding repository holding a variant of the script, committed
     surrounding "${1:?}"
     local rc=0 why
     why="$(variant "$1/$SUT" "$2")" || rc=$?
     [ "$rc" = 0 ] || { [ "$rc" = 3 ] && { ko "layers '$2': $why in the script"; return 1; }; die "build variant '$2'"; }
+    if [ "${3:?}" = F1 ]; then trim "$1/$SUT" || die "trim '$2'"; fi
     g "$1" diff --quiet || g "$1" commit -q -m variant -- "$SUT" || die "commit variant '$2'"
 }
 for keep in A B DE; do
     for inj in F1 F2; do
         D="$T/only_${keep}_$inj"; label="layer $keep alone, $inj"
-        prepare "$D" "$keep" || continue
+        prepare "$D" "$keep" "$inj" || continue
         drive "$D" "$inj" in; unchanged "$label" "$D"; reached "$label" "$D"
     done
 done
 for keep in "" D E; do
     D="$T/control_${keep:-none}"; label="control '${keep:-no layer}'"
-    prepare "$D" "$keep" || continue
-    drive "$D" F2 in
+    prepare "$D" "$keep" F2 || continue
+    drive "$D" F2 in 45   # unprotected, the script goes on after the commit: the commit is seconds in, stop it
     if [ "$AFTER" != "$BEFORE" ]; then ok "$label: the surrounding repository is changed (the assertion sees it)"
     else ko "$label: the repository is unchanged, so the cases above prove nothing"; fi
 done
