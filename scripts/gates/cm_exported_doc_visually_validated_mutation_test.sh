@@ -47,6 +47,9 @@ QUIET=0
 [ -f "$GATE_SRC" ] || { echo "mutation test: gate missing at $GATE_SRC" >&2; exit 1; }
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_mut.XXXXXX")" || exit 1
+# Mutant copies of the gate live in a tree shaped like the repository so the gate finds its shared dependency
+# library (scripts/lib/setup_dependencies.sh, CON-PENDING-POPPLER-SETUP-DEP) next to them.
+mkdir -p "$WORK/scripts/gates" && ln -s "$HERE/../lib" "$WORK/scripts/lib" || exit 1
 trap 'rm -rf -- "${WORK:?}"' EXIT
 
 PASSN=0; FAILN=0
@@ -156,7 +159,7 @@ case "$rc" in
 esac
 
 # ── M1 mutant: neuter the H1 comparison → G2 must stop failing ─────────────
-MUT="$WORK/mut_h1.sh"
+MUT="$WORK/scripts/gates/mut_h1.sh"
 python3 - "$GATE_SRC" "$MUT" <<'PY'
 import sys
 src, dst = sys.argv[1], sys.argv[2]
@@ -177,7 +180,7 @@ else
 fi
 
 # ── M2 mutant: remove the byte floor → G3 must stop failing ────────────────
-MUT2="$WORK/mut_floor.sh"
+MUT2="$WORK/scripts/gates/mut_floor.sh"
 python3 - "$GATE_SRC" "$MUT2" <<'PY'
 import sys
 src, dst = sys.argv[1], sys.argv[2]

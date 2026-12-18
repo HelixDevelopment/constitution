@@ -1668,7 +1668,27 @@ hint_installed_hook_drift() {
 # ============================================================================
 # Main
 # ============================================================================
+# Setup-dependency preflight (operator decision 2026-12-18): poppler's pdftotext is REQUIRED whenever STEP 5e
+# runs the full sweep (the default). It runs FIRST, before any step can write, and stops the hook (exit 1)
+# with the per-distro install line; there is no skip-as-pass class. CONSTITUTION_RULES_SWEEP=rules-only|off
+# are the declared partial/opt-out modes (STEP 5e reports them as such) and do not need it.
+require_setup_dependencies() {
+    case "${CONSTITUTION_RULES_SWEEP:-full}" in rules-only|off) return 0 ;; esac
+    if [ -f "$SCRIPT_DIR/lib/setup_dependencies.sh" ]; then
+        # shellcheck source=lib/setup_dependencies.sh
+        . "$SCRIPT_DIR/lib/setup_dependencies.sh"
+        sd_require_pdftotext
+    else
+        # Lone copy of this file (no scripts/lib next to it): same probe, same stop, shorter message.
+        command -v pdftotext >/dev/null 2>&1 || {
+            echo "ERROR: 'pdftotext' (poppler) is a setup dependency and was not found on PATH (Debian/Ubuntu: apt-get install poppler-utils; Fedora: dnf install poppler-utils; macOS: brew install poppler). Nothing was written." >&2
+            return 3
+        }
+    fi
+}
+
 main() {
+    require_setup_dependencies || { error "setup dependency missing — the post-update hook stopped before any step ran"; exit 1; }
     echo ""
     echo -e "${CYAN}=================================================${NC}"
     echo -e "${CYAN}  Constitution Post-Update Auto-Propagation${NC}"

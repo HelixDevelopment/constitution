@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:51:21Z |
+| Last modified | 2026-12-18T12:00:00Z |
 | Status | active |
 Questions users actually ask about `scripts/hooks/`. Reference detail is in
 [`../manuals/hooks_manual.md`](../manuals/hooks_manual.md); walkthroughs in [`../guides/hooks_guide.md`](../guides/hooks_guide.md).
@@ -114,3 +114,12 @@ Run its suite: `test_guard_forbidden_commands.sh`, `test_guard_destructive_paths
 the per-guard `test_guard_*.sh` files. A guard is validated only when it has been **observed failing** on the broken
 artifact (§11.4.115(F)); the bypass suite's still-succeeding entries are intentional, because a named limit is a
 measured fact.
+
+---
+
+**The pull / `setup.sh` stopped with "pdftotext (poppler) is a setup dependency". What do I do?**
+
+Install poppler (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`,
+macOS `brew install poppler`) and re-run. The check runs first and writes nothing, so a stopped run leaves the project unchanged. It applies to the
+default full STEP 5e mode only; `CONSTITUTION_RULES_SWEEP=rules-only|off` are the declared partial / opt-out modes. See
+[`../guides/setup_script.md`](../guides/setup_script.md).

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:51:21Z |
+| Last modified | 2026-12-18T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -187,6 +187,13 @@ execute (§11.4.287(D)).
 
 Fail-closed is deliberate: an uninspected destructive command is never allowed (§11.4.201(4)). The stated cost is
 that a guard defect can block harmless commands until fixed.
+
+### 6.1 Setup-dependency preflight (`post_update_hook.sh`, `setup.sh`)
+
+`scripts/lib/setup_dependencies.sh` is the one place that knows the host tools a pull needs. `sd_require_pdftotext` returns 0 (present) or 3 (absent,
+with the per-distro install lines on stderr). `post_update_hook.sh` (`require_setup_dependencies`, first thing in `main`) and `setup.sh` (step 1b,
+before any write) stop with exit 1 on 3; `scripts/gates/cm_exported_doc_visually_validated.sh` uses the same probe. Skipped only for
+`CONSTITUTION_RULES_SWEEP=rules-only|off`. Test: `tests/deps/test_pdftotext_setup_dependency.sh [--mutants]`.
 
 ## 7. Honest limits
 

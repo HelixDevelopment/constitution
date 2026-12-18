@@ -117,6 +117,10 @@ skipped() { echo "⏭ $GATE: SKIP (exit 3) — $*"; echo "SKIP $GATE — $*"; ex
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 gate_repo="$(cd "$here/../.." && pwd)"
+# ONE shared probe for the poppler dependency (operator decision 2026-12-18).
+[ -r "$here/../lib/setup_dependencies.sh" ] || blind DEPENDENCY-LIB "scripts/lib/setup_dependencies.sh is missing; nothing was measured."
+# shellcheck source=../lib/setup_dependencies.sh
+. "$here/../lib/setup_dependencies.sh"
 root="$gate_repo"; root_given=0; min_bytes=1024; do_pdf=1; quiet=0
 
 while [ $# -gt 0 ]; do
@@ -143,7 +147,7 @@ if [ "$root_given" -eq 1 ]; then
 else
     echo "$GATE: measuring root=$root (default: the tree that owns this gate)"
 fi
-[ "$do_pdf" -eq 1 ] && command -v pdftotext >/dev/null 2>&1 \
+[ "$do_pdf" -eq 1 ] && sd_have_tool pdftotext \
     && echo "$GATE: PDF twins in scope (pdftotext present)" \
     || { [ "$do_pdf" -eq 1 ] && echo "$GATE: PDF twins in scope (pdftotext ABSENT — the PDF arm will refuse)"; }
 [ "$do_pdf" -eq 0 ] && echo "$GATE: PDF twins NOT in scope (--no-pdf): only the HTML arm is measured, and that gap is disclosed rather than hidden"
@@ -171,7 +175,7 @@ h1_of() {
 text_carries() {
     local f="$1" want="$2" kind="$3" txt
     case "$kind" in
-        pdf) command -v pdftotext >/dev/null 2>&1 || return 2
+        pdf) sd_have_tool pdftotext || return 2
              txt="$(pdftotext -q "$f" - 2>/dev/null)" || return 2
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
         *)   [ -r "$f" ] || return 2

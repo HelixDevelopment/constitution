@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-06T16:50:33Z |
+| Last modified | 2026-12-18T12:00:00Z |
 | Status | draft |
 | Status summary | How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
@@ -158,6 +158,25 @@ Offline with a constitution already installed: the update step is skipped, every
 - Original file content is never overwritten: a carrier is written to a temporary file in the same directory and moved into place, with the block first and the original bytes after it.
 - To undo: `git restore --staged CLAUDE.md AGENTS.md QWEN.md GEMINI.md helix-deps.yaml`, remove the added block from a prepended file by hand (it is delimited by the two marker lines), and remove the submodule with `git submodule deinit -f submodules/constitution && git rm -f submodules/constitution`. Setup does none of this for you.
 - Setup itself writes nothing outside the project. The constitution's own hook installer that it delegates to (step 5, `<submodule>/scripts/setup.sh`) does: the independent review of this script observed, in a throwaway `HOME`, writes to `~/.claude-shared/*`, `~/.config/opencode/opencode.json`, a new `~/.config/jev/env`, and `~/.local/share/helix/claude_toolkit/*` (the Jev paths are in the constitution's `scripts/jev/bootstrap.sh`; the full list is that installer's and is not re-verified here, UNCONFIRMED). Use `--skip-hooks` to avoid them. It prints no secret values.
+
+## Setup dependency: poppler (`pdftotext`)
+
+`pdftotext` (the poppler tools) is a setup dependency (operator decision 2026-12-18, `CON-PENDING-POPPLER-SETUP-DEP`).
+`scripts/setup.sh` and `scripts/post_update_hook.sh` check it first, before any write, through one shared library,
+`scripts/lib/setup_dependencies.sh`. When it is missing in the default (full) STEP 5e mode they stop with exit 1 and print the package
+for your distribution; there is no skip-as-pass. Install it and re-run:
+
+| System | Command |
+| --- | --- |
+| Debian / Ubuntu | `sudo apt-get install poppler-utils` |
+| Fedora / RHEL | `sudo dnf install poppler-utils` |
+| Arch | `sudo pacman -S poppler` |
+| openSUSE | `sudo zypper install poppler-tools` |
+| Alpine | `sudo apk add poppler-utils` |
+| macOS (Homebrew) | `brew install poppler` |
+
+`CONSTITUTION_RULES_SWEEP=rules-only` or `=off` are the declared partial and opt-out modes; they do not need poppler and STEP 5e reports
+them as partial. Only the missing tool is named: an unrelated missing tool does not stop the run. Test: `tests/deps/test_pdftotext_setup_dependency.sh`.
 
 ## Troubleshooting
 

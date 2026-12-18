@@ -1895,6 +1895,18 @@ if ! cl_is_constitution_dir "$CONST_DIR"; then
   exit 1
 fi
 
+# ─── 1b. Setup dependencies (poppler's pdftotext; operator decision 2026-12-18) ───
+# Checked BEFORE any write. Same rule as post_update_hook.sh: required unless the declared
+# CONSTITUTION_RULES_SWEEP=rules-only|off mode is chosen. --check-only is read-only: it reports and
+# still fails, so a status probe never reads a host that cannot run the validation as healthy.
+case "${CONSTITUTION_RULES_SWEEP:-full}" in
+  rules-only|off) ;;
+  *)
+    # shellcheck source=lib/setup_dependencies.sh
+    . "$SCRIPT_DIR/lib/setup_dependencies.sh"
+    sd_require_pdftotext || { error "setup dependency missing: nothing was written."; exit 1; } ;;
+esac
+
 # ─── 2. Resolve git dirs, refuse shared hooks dirs ──────────────────
 
 sha_of() { { sha256sum < "$1" || shasum -a 256 < "$1"; } 2>/dev/null | awk '{ print $1 }'; }
