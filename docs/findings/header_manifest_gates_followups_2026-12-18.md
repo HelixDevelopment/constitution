@@ -1,7 +1,7 @@
 # Header and manifest gates: follow-ups and open items (2026-12-18)
 
-**Revision:** 1
-**Last modified:** 2026-12-18T07:13:35Z
+**Revision:** 2
+**Last modified:** 2026-12-18T07:24:59Z
 
 Open items found while making `scripts/gates/cm_doc_revision_header_present.sh` and `scripts/gates/cm_full_suite_manifest_complete.sh`
 honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed fixed; each entry says what is known and what is not.
