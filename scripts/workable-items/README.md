@@ -268,12 +268,37 @@ it walks every table from the schema, so a new column is covered without an edit
 - The reproduction and investigation `*_updated_at` / `*_updated_by` stamps do not
   move: they are part of the body record lines and this verb rewrites text, not
   state.
+- With `--apply` the file must be a tracker database (an `items` table with the
+  columns `atm_id`, `type`, `status`, `title`); any other file is refused before
+  it is opened for writing, so the tracker schema is never created inside it.
+  A dry run only reads and accepts any SQLite file.
+- The plan that is written is read INSIDE the write transaction, which takes the
+  write lock at BEGIN (`_txlock=immediate`), after the migrations ran on their own
+  handle: an edit committed between the first (report-only) read and the write is
+  kept, a name added in that window is masked, and rowids moved by a migration are
+  never reused from an older read.
 - The `validate` checks run inside the writing transaction before and after the
   rewrite; if anything new would be reported (for example an evidence path below a
   directory named after the account), nothing is written and the run exits 1.
 
 Exit: `0` done or dry run; `1` refused, the rewrite wrote nothing; `4` the rewrite
 is committed or was not needed, but the file may still hold the name.
+
+### How `bin/.source.sha256` is computed
+
+The tracked binaries are built with
+`GOEXPERIMENT=nodwarf5 GOPROXY=off go build -trimpath -buildvcs=false -ldflags=-buildid= ./cmd/workable-items`
+(two builds give one hash; the binary holds no account name). `bin/.source.sha256`
+is the hash of the sources they were built from, one hex line:
+
+```
+cd scripts/workable-items && find . -type f \( -name '*.go' -o -name go.mod -o -name go.sum \) \
+  -not -path './bin/*' | LC_ALL=en_US.UTF-8 sort | xargs sha256sum | sha256sum | cut -d' ' -f1
+```
+
+The sort order is locale dependent: the formula needs the `en_US.UTF-8` locale
+(`LC_ALL=C` gives another value). The file must be re-recorded with every source
+change; the formula reproduces the value recorded at the previous commit.
 
 ## created_at (CON-339)
 

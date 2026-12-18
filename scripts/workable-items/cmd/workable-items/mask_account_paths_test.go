@@ -602,3 +602,151 @@ func TestMaskAccountPathsRefusesQueryMarkInDBPath(t *testing.T) {
 		t.Errorf("another file was created: %v", err)
 	}
 }
+
+// CON-584 round 6 (structural v2): every read the rewrite decides on happens in
+// the transaction that writes.
+
+// A concurrent edit committed between the first plan and the write must survive.
+func TestMaskAccountPathsKeepsAConcurrentEdit(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, id := seedNamed(t, root)
+	maskBeforeWrite = func() {
+		maskBeforeWrite = nil
+		maskExec(t, dbPath, `UPDATE items SET body_md = body_md || ? WHERE atm_id=?`, "\nCONCURRENT-EDIT\n", id)
+	}
+	defer func() { maskBeforeWrite = nil }()
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--repo-root", root, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	body := maskQuery(t, dbPath, `SELECT body_md FROM items WHERE atm_id=?`, id)
+	if !strings.Contains(body, "CONCURRENT-EDIT") {
+		t.Fatalf("lost update: the concurrent edit is gone: %q", body)
+	}
+}
+
+// A concurrent edit that ADDS the name between plan and write is masked too.
+func TestMaskAccountPathsMasksNameAddedConcurrently(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, id := seedNamed(t, root)
+	maskBeforeWrite = func() {
+		maskBeforeWrite = nil
+		maskExec(t, dbPath, `UPDATE items SET title = title || ? WHERE atm_id=?`, " /home/"+fakeAccount+"/late", id)
+	}
+	defer func() { maskBeforeWrite = nil }()
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	if rawHoldsName(t, dbPath) {
+		t.Fatalf("the name added in the window is still in the file")
+	}
+}
+
+// A legacy database (pre-representation items table, rowid gap that the
+// migration compacts) must not be rewritten with rowids planned before it.
+func TestMaskAccountPathsLegacyRowidGap(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "legacy.db")
+	raw, err := sql.Open("sqlite3", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = raw.Exec(`CREATE TABLE items (atm_id TEXT NOT NULL, type TEXT NOT NULL, status TEXT NOT NULL,
+		severity TEXT, title TEXT NOT NULL, description TEXT NOT NULL, forensic_anchor TEXT,
+		closure_criteria TEXT, composes_with TEXT, current_location TEXT NOT NULL DEFAULT 'Issues',
+		body_md TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')),
+		last_modified TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (atm_id, current_location));
+	INSERT INTO items(atm_id,type,status,severity,title,description,body_md) VALUES
+	 ('WIT-001','Task','Queued','Low','a','a desc','body of A'),
+	 ('WIT-002','Task','Queued','Low','b','b desc','body of B'),
+	 ('WIT-003','Task','Queued','Low','c','c desc','body of C ran in /home/` + fakeAccount + `/x'),
+	 ('WIT-004','Task','Queued','Low','d','d desc','body of D');
+	DELETE FROM items WHERE atm_id='WIT-002';`)
+	raw.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	if got := maskQuery(t, dbPath, `SELECT body_md FROM items WHERE atm_id='WIT-004'`); got != "body of D" {
+		t.Errorf("WIT-004 body overwritten: %q", got)
+	}
+	if got := maskQuery(t, dbPath, `SELECT body_md FROM items WHERE atm_id='WIT-001'`); got != "body of A" {
+		t.Errorf("WIT-001 body overwritten: %q", got)
+	}
+	if got := maskQuery(t, dbPath, `SELECT body_md FROM items WHERE atm_id='WIT-003'`); strings.Contains(got, fakeAccount) || !strings.Contains(got, "USER") {
+		t.Errorf("WIT-003 not masked: %q", got)
+	}
+}
+
+// A violation that exists before the rewrite and quotes a path below
+// --repo-root is not new after it.
+func TestMaskAccountPathsPreexistingViolationUnderRoot(t *testing.T) {
+	dbPath := seedEveryFamily(t, "ev")
+	root := "/home/" + fakeAccount + "/co"
+	maskExec(t, dbPath, `UPDATE item_history SET evidence_path=? WHERE atm_id='WIT-914' AND event_type='Obsolete'`, root+"/docs/missing.txt")
+	if code := validateCmd([]string{"--db", dbPath}); code == exitOK {
+		t.Fatalf("BLIND: the seeded violation is not reported")
+	}
+	out, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply", "--repo-root", root})
+	if code != exitOK {
+		t.Fatalf("pre-existing violation made the run refuse (exit %d): %s", code, out)
+	}
+}
+
+// A database that is not a tracker is refused before anything touches it.
+func TestMaskAccountPathsRefusesNonTrackerDB(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "other.db")
+	raw, err := sql.Open("sqlite3", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = raw.Exec(`CREATE TABLE notes (t TEXT); INSERT INTO notes VALUES ('/home/` + fakeAccount + `/x')`)
+	raw.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(dbPath)
+	_, code := maskCapture(t, []string{"--db", dbPath, "--account", fakeAccount, "--apply"})
+	if code != exitUsage {
+		t.Fatalf("exit %d, want %d", code, exitUsage)
+	}
+	if after, _ := os.ReadFile(dbPath); !bytes.Equal(before, after) {
+		t.Fatalf("a non-tracker database was modified")
+	}
+	rawdb, err := sql.Open("sqlite3", dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rawdb.Close()
+	var tables string
+	if err := rawdb.QueryRow(`SELECT group_concat(name) FROM sqlite_master WHERE type='table'`).Scan(&tables); err != nil {
+		t.Fatal(err)
+	}
+	if tables != "notes" {
+		t.Fatalf("tracker schema injected: %s", tables)
+	}
+}
+
+// From the plan on, no other writer can commit until the rewrite does.
+func TestMaskAccountPathsHoldsTheWriteLockFromThePlan(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "repo")
+	dbPath, id := seedNamed(t, root)
+	var werr error
+	maskAfterPlan = func() {
+		maskAfterPlan = nil
+		other, err := sql.Open("sqlite3", dbPath+"?_busy_timeout=0")
+		if err != nil {
+			werr = err
+			return
+		}
+		defer other.Close()
+		_, werr = other.Exec(`UPDATE items SET body_md = body_md || 'X' WHERE atm_id=?`, id)
+	}
+	defer func() { maskAfterPlan = nil }()
+	if code := maskAccountPathsCmd([]string{"--db", dbPath, "--account", fakeAccount, "--repo-root", root, "--apply"}); code != exitOK {
+		t.Fatalf("apply exited %d", code)
+	}
+	if werr == nil {
+		t.Fatalf("another writer committed between the plan and the rewrite")
+	}
+}
