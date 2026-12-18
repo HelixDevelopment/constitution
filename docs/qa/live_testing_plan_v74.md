@@ -1,10 +1,12 @@
 # Live testing plan — v74 Constitution against four consumers
 
-**Revision:** 2
-**Last modified:** 2026-12-18T12:40:00Z
+**Revision:** 3
+**Last modified:** 2026-12-18T15:00:00Z
 
 Status: PLAN ONLY. Nothing in this document has been run; no result is claimed (§11.4.6). It was written
-by reading, without running any consumer's suite or script. Roadmap-Item: CON-PENDING-LIVE-TEST-PLAN.
+by reading, without running any consumer's suite or script. Roadmap-Item: CON-PENDING-LIVE-TEST-PLAN (rev 3 commit trailer: CON-PENDING-LIVE-TEST-PLAN).
+Revision 3 applies the operator answers of 2026-12-18 (repo paths, bounded live budget, PR mode and repo
+creation after inventory, poppler as setup-only, no-bwrap exit 77, production plans cross-reference).
 Sibling documents: [v74 manual QA catalogue](v74_manual_qa_catalogue.md) (the operator's §11.4.185 pass,
 run on this repository) and [live power validation](live_power_v74.0/README.md) (an earlier run against
 the LLM Catalog). This plan is the consumer-side counterpart: it says what to run in each consumer, in
@@ -23,6 +25,10 @@ what order and what counts as done.
 9. [Blockers, owners, open gaps](#9-blockers-owners-open-gaps)
 10. [Sequencing and Phase 7 exit criteria](#10-sequencing-and-phase-7-exit-criteria)
 11. [Firebase release plan (after the v74 tag)](#11-firebase-release-plan-after-the-v74-tag)
+12. [Live budget for tonight's real-provider legs](#12-live-budget-for-tonights-real-provider-legs)
+13. [Repository inventory and creation rules](#13-repository-inventory-and-creation-rules)
+14. [Cross-reference to the production plans](#14-cross-reference-to-the-production-plans)
+15. [Revision log](#15-revision-log)
 
 ## 1. Scope, rules and what is read-only
 
@@ -45,21 +51,16 @@ second budget and was NOT obtained; their dirty state is UNKNOWN until measured 
 | # | Consumer | Location | Git repository | HEAD (read) | Constitution pin (read) | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | This parent project | `/home/<U>/Projects/constitution` | yes, upstream `HelixDevelopment/constitution` | `289c137b` on `main` (tree clean at session start) | it IS the constitution; tag candidate `helixconstitution-v74`, latest tag `helixconstitution-v74-pre-2` (commit `69c3ac75`) | `scripts/setup.sh`, `scripts/update.sh`, `scripts/post_update_hook.sh`, `scripts/install.sh` exist |
-| 2 | LLM Catalog | `/mnt/DATA1TB/projects/llm_catalog` | yes, remote `milos85vasic/llm_catalog` (read) | `51b57b2` (2026-12-06) | gitlink `d24ed403e6d4` at `submodules/constitution` | Found by reading the earlier record `live_power_v74.0/README.md`, then confirmed to exist. See below for what was NOT found. |
-| 3 | Helix Terminator | `/mnt/DATA7TB/projects/helix_terminator` | yes, remote `HelixDevelopment/terminator` | `19fe5a7` (2026-11-13) | gitlink `25cd3fd1` at `constitution` (legacy layout, not `submodules/constitution`) | 10 submodules; tracked `helix-deps.yaml`; `scripts/setup-dev.sh`, `scripts/install_git_hooks.sh`, `scripts/testing/`, `tests/`, `test/`; `upstreams/` present |
-| 4 | Naked But | `/mnt/DATA1TB/projects/naked_but` (path given by the operator) | yes, remote `milos85vasic/naked_but`, branch `main` | `b889c86` (2026-12-02) | gitlink `2c0b3ad1` at `submodules/constitution` | Visible top level holds only `submodules/` (2 submodules). No `helix-deps.yaml`, no `scripts/`, no Firebase config found. Working-tree status not measured. |
-| 5 | mistborn.local (optional external macOS host) | network host | n/a | n/a | n/a | Operator-attended. Credentials never written; SSH keys referenced by variable name only. |
+| 2 | LLM Catalog (operator-confirmed 2026-12-18) | `/mnt/DATA1TB/projects/llm_catalog` (data dir `/mnt/DATA7TB/llm_catalog`, read-only checked) | yes, remote `milos85vasic/llm_catalog` (read) | `51b57b2` (2026-12-06) | gitlink `d24ed403e6d4` at `submodules/constitution` | Found by reading the earlier record `live_power_v74.0/README.md`, then confirmed to exist. See below for what was NOT found. |
+| 3 | Helix Terminator (operator-confirmed 2026-12-18) | `/mnt/DATA7TB/projects/helix_terminator` | yes, remote `HelixDevelopment/terminator` | `19fe5a7` (2026-11-13) | gitlink `25cd3fd1` at `constitution` (legacy layout, not `submodules/constitution`) | 10 submodules; tracked `helix-deps.yaml`; `scripts/setup-dev.sh`, `scripts/install_git_hooks.sh`, `scripts/testing/`, `tests/`, `test/`; `upstreams/` present |
+| 4 | Naked But (operator-confirmed; needs a wiring item) | `/mnt/DATA1TB/projects/naked_but` | yes, remote `milos85vasic/naked_but`, branch `main` | `b889c86` (2026-12-02) | gitlink `2c0b3ad1` at `submodules/constitution` | Visible top level holds only `submodules/` (2 submodules). No `helix-deps.yaml`, no `scripts/`, no Firebase config found. Working-tree status not measured. |
+| 5 | mistborn.local (external macOS host) | network host | n/a | n/a | n/a | Operator-attended. SSH key referenced by variable name only; no password anywhere, in any form. |
 
-LLM Catalog discovery, stated precisely: `/mnt/DATA7TB/llm_catalog` is a DATA directory (subdirectories
-`assets`, `backups`, `data`, `gocache`, `logs`, `tmp`, plus `openapi.yaml.bak`) with no `.git`. The
-directory `/home/<U>/Documents/llm_catalog_project` holds only a `logo` directory and no `.git`. The
-repository is `/mnt/DATA1TB/projects/llm_catalog` (DATA1TB, not DATA7TB). Whether `/mnt/DATA7TB/llm_catalog`
-is that repository's runtime data directory is UNCONFIRMED (the layout suggests it; no file read proves
-it). Other repositories seen but NOT assumed to be the LLM Catalog: `/mnt/DATA7TB/projects/catalogizer`
-(remote `vasic-digital/catalogizer`, 70 submodules, gitlink `1dfbb4d1` at `constitution`) and
-`/mnt/DATA7TB/projects/llms_verifier`. The operator should confirm which repository the phrase "LLM
-Catalog" names before Phase 7; this plan assumes the DATA1TB repository because the v74 live-power run
-already used it.
+LLM Catalog identity, settled by the operator on 2026-12-18: the repository is
+`/mnt/DATA1TB/projects/llm_catalog`; `/mnt/DATA7TB/llm_catalog` is its data directory (assets, backups,
+data, gocache, logs, tmp), checked read-only and never written by this plan. Repositories seen earlier
+and NOT part of this plan: `/mnt/DATA7TB/projects/catalogizer` and `/mnt/DATA7TB/projects/llms_verifier`.
+(Former open question G2 is closed by this answer.)
 
 ## 3. Scenarios to run in every consumer
 
@@ -74,8 +75,8 @@ least 3 times (§11.4.50).
 | S-REUPDATE | Run the update a second time | no change, no stash, exit 0 (idempotent) |
 | S-DIRTY | Dirty tracked tree plus an untracked file the update would overwrite; an operation in progress (rebase/merge) | update refuses or skips with the documented reason, user changes preserved byte-identical |
 | S-OFFLINE | Network removed (no route / fetch timeout) | every fetch times out within `--timeout`, result is reported as BLOCKED or UNREACHABLE, never a PASS; no partial state |
-| S-NOPOPPLER | `poppler` tools hidden from `PATH` | the export or PDF step reports an honest SKIP with a closed reason code, not a PASS |
-| S-NOBWRAP | `bwrap` hidden from `PATH` | tests that need the userns containment SKIP with reason `topology_unsupported` and exit 77 (operator decision 2026-12-18); never PASS, never run unsandboxed |
+| S-NOPOPPLER | `poppler` tools (`pdftotext`) hidden from `PATH` | `pdftotext` is a SETUP-ONLY dependency (operator decision 2026-12-18): setup and install must work without it; the one step that needs it (PDF text extraction in export checks) reports an honest SKIP with a closed reason code, never a PASS and never a setup failure |
+| S-NOBWRAP | `bwrap` hidden from `PATH` | a host without `bwrap` SKIPs every test that needs the userns containment with reason `topology_unsupported` and exit status 77 (operator decision 2026-12-18); the exit status is asserted to be exactly 77, never 0, never run unsandboxed |
 | S-AGENTLESS | Fake `HOME`, no real claude, kimi, pi or opencode on `PATH` | per-agent wiring reports `unsupported` or SKIP; nothing in the real `~/.claude*`, `~/.pi`, `~/.kimi`, `~/.config/opencode` is touched |
 | S-NOCOMMIT | After every scenario | `git status --porcelain` of the SOURCE checkout is byte-identical to its pre-run baseline |
 
@@ -94,6 +95,7 @@ least 3 times (§11.4.50).
   manifest; the ones that do run only in the approved window (section 6).
 - Manual: the operator runs `docs/qa/v74_manual_qa_catalogue.md` and returns its result form (§11.4.185).
 - Wired before the tag: see section 8.
+- Delivery: PR mode (section 7).
 
 ### 4.2 Consumer 2 — LLM Catalog (`/mnt/DATA1TB/projects/llm_catalog`)
 
@@ -109,6 +111,7 @@ least 3 times (§11.4.50).
 - Scenarios: S-FRESH through S-AGENTLESS, plus the Phase 7 loop (section 10). The consumer's own live
   suites run against its real binary and real services (its data directory is runtime data; use a COPY or a
   scratch data directory, never the live one, §9.2).
+- Delivery mode: PR (§11.4.297), operator decision 2026-12-18; the reviewer list is read from its configuration.
 - Data directory `/mnt/DATA7TB/llm_catalog` is read-only for this plan. A backup of anything mutated is
   taken first (§9.2).
 
@@ -125,6 +128,7 @@ least 3 times (§11.4.50).
 - Live suites: whatever `Makefile` and `scripts/testing/` declare; services, clients and infrastructure
   require real containers (rootless, via the containers submodule, §11.4.76 / §11.4.161). A service that
   cannot start on this host is a recorded SKIP with the blocker, never a mock.
+- Delivery mode: PR (§11.4.297), operator decision 2026-12-18.
 - The "full installation and update of the Constitution submodule" the operator asked for = S-FRESH plus
   S-PIN plus S-REUPDATE here, with evidence per section 5.
 
@@ -140,14 +144,17 @@ least 3 times (§11.4.50).
   planned further until the project's real artifact is identified; that is a recorded gap, not a guess.
 - Scenarios: S-FRESH through S-AGENTLESS apply to the constitution install; the project's own live suites
   are defined after the wiring item.
+- Delivery mode: PR (§11.4.297), operator decision 2026-12-18. The wiring item is filed as a tracked item
+  (§11.4.202) before anything else here; it is the first task for this consumer.
 - It blocks the Phase 7 exit until done or excluded by a recorded operator decision.
 
 ### 4.5 External macOS host mistborn.local (optional, operator-attended)
 
 - Purpose: prove the installers on macOS (BSD userland: no GNU `readlink -m`, `timeout`, `stat -c`).
 - Access by SSH key only; the key path is read from `MISTBORN_SSH_KEY` and the user from
-  `MISTBORN_SSH_USER`; neither value is ever written to a file, log or evidence record. The operator starts
-  the session; an agent does not hold the key.
+  `MISTBORN_SSH_USER` (variable names only); neither value is ever written to a file, log or evidence
+  record. No password exists anywhere: no password file, no prompt capture, no `sshpass`. The operator
+  starts the session and attends it; an agent does not hold the key.
 - Scenarios: S-FRESH, S-PIN, S-NOPOPPLER (poppler absent on a stock macOS) in a scratch directory on the
   host; no change outside it; the host is not rebooted or suspended (§12). Host unreachable = recorded
   `topology_unsupported` or `hardware_not_present` SKIP, never a pass.
@@ -178,8 +185,8 @@ least 3 times (§11.4.50).
   `~/.pi`, `~/.kimi`, `~/.config/opencode` and the operator's `settings.json` files are never read for
   values or written.
 - No real claude, kimi, pi or opencode is started; per-agent live checks are the operator's own steps
-  (catalogue section 4a). Model calls need a recorded, bounded budget and the operator's decision.
-- Network: none outside an approved window the operator names. Offline scenarios cut it for real (a real
+  (catalogue section 4a). Live legs with real providers and the network are allowed tonight under the bounded budget of section 12; outside that budget no model call is made.
+- Network: only the budgeted legs of section 12 (operator decision 2026-12-18); everything else stays offline. Offline scenarios cut it for real (a real
   network namespace or a blackholed route), never a mocked fetch.
 - Host safety (§12): load average below 25 (stricter if the operator says so) checked before starting each
   scenario and every 60 seconds during long ones; memory under the 60 percent ceiling (§12.6); thread and
@@ -205,9 +212,11 @@ rebase), branch retired only after its head is on `main` on every upstream. Wher
    behind, 2 cannot determine and never a pass) and `scripts/sync/verify_unmerged_have_prs.sh` (§11.4.302).
 3. No force-push anywhere (§11.4.113); a blocked push is reported BLOCKED with the exact error.
 4. Repositories in play: this constitution (`HelixDevelopment/constitution`), LLM Catalog
-   (`milos85vasic/llm_catalog`, delivery mode UNKNOWN until read), Helix Terminator
-   (`HelixDevelopment/terminator`, delivery mode UNKNOWN until read), Naked But (UNKNOWN).
+   (`milos85vasic/llm_catalog`, PR mode), Helix Terminator
+   (`HelixDevelopment/terminator`, PR mode), Naked But (`milos85vasic/naked_but`, PR mode).
    Reviewer accounts are consumer DATA read from each consumer's configuration, not named here.
+5. Operator decision 2026-12-18: the three consumers (LLM Catalog, Helix Terminator, Naked But) use PR mode.
+   Missing repositories are created only after the recorded read-only inventory of section 13.
 
 ## 8. Pre-flight checklist before the v74 tag
 
@@ -239,13 +248,14 @@ Each consumer must show, with evidence, before the tag `helixconstitution-v74` i
 | ID | Item | Owner | State |
 | --- | --- | --- | --- |
 | G1 | Naked But: path known; project looks unwired (no `helix-deps.yaml`, scripts or tests visible), delivery mode and artifact unknown | execution agent reads, operator confirms | OPEN, wiring item to file |
-| G2 | Meaning of "LLM Catalog": DATA1TB repository vs `/mnt/DATA7TB/llm_catalog` data directory vs another repo | operator | UNCONFIRMED; plan assumes `/mnt/DATA1TB/projects/llm_catalog` |
+| G2 | Meaning of "LLM Catalog" | operator | CLOSED 2026-12-18: repo `/mnt/DATA1TB/projects/llm_catalog`, data dir `/mnt/DATA7TB/llm_catalog` |
 | G3 | Working-tree status of LLM Catalog, Helix Terminator, catalogizer not measured (git status over 30 s) | execution agent | UNKNOWN until measured with a longer budget |
-| G4 | Delivery mode (`pr` or `direct`) and reviewer list of each consumer | execution agent reads, operator confirms | UNKNOWN |
-| G5 | mistborn.local credentials, reachability and the macOS userland differences | operator | operator-attended; nothing recorded |
+| G4 | Reviewer list of each consumer (delivery mode is PR, decided 2026-12-18) | execution agent reads, operator confirms | PARTLY CLOSED |
+| G5 | mistborn.local reachability and the macOS userland differences (SSH key by variable name, no password) | operator | operator-attended; nothing recorded |
 | G6 | Resume-plan items 2, 3 (pre-N grammar, S1) must land before the tag | parent track | open per CONTINUATION |
 | G7 | Earlier LLM Catalog findings (CWD-anchored evidence paths, doc reachability exit 3) status unknown | parent track | to be re-read from the tracker |
-| G8 | Network window and any paid model budget for live legs | operator | not granted |
+| G8 | Network window and paid model budget for live legs | operator | GRANTED 2026-12-18 for tonight, minimal and bounded; concrete values still to be filled (section 12) |
+| G9 | Naked But and any other missing repositories: creation after the section 13 inventory | execution agent, operator confirms visibility | OPEN |
 
 ## 10. Sequencing and Phase 7 exit criteria
 
@@ -308,3 +318,81 @@ is started.
   Firebase leg is a release channel or a distribution channel are UNDECIDED and are operator questions.
 
 Honest boundary (§11.4.6): this plan states what to measure; it does not claim any consumer works with v74.
+
+## 12. Live budget for tonight's real-provider legs
+
+Operator decision 2026-12-18: live legs with real providers and the network are allowed TONIGHT, with
+MINIMAL calls and a bounded budget. The budget is consumer DATA (§11.4.35, §11.4.289(G)): every value
+below is a placeholder to be filled in the consumer's tracked budget file BEFORE the first live call; a
+leg whose row still holds a placeholder does not run (it is a SKIP, never a stub). No credential value is
+written anywhere; each is referenced by variable name only and read in a subshell.
+
+| Provider (placeholder) | Credential variable (name only) | Max calls per run | Max calls tonight | Smallest eligible tier (§11.4.301) | Token cap per call | Spend cap tonight |
+| --- | --- | --- | --- | --- | --- | --- |
+| `<provider-1>` | `<PROVIDER_1_API_KEY>` | `<N1>` | `<M1>` | cheap tier (for example a Flash-class model); never a Pro or `fable` tier | `<T1>` input / `<U1>` output | `<S1>` |
+| `<provider-2>` | `<PROVIDER_2_API_KEY>` | `<N2>` | `<M2>` | cheap tier | `<T2>` / `<U2>` | `<S2>` |
+| `<hosted-decision-endpoint>` | `<JEV_KEY_VARIABLE>` | `<N3>` | `<M3>` | cheapest eligible | `<T3>` / `<U3>` | `<S3>` |
+
+Rules:
+
+1. Cost tier: the default is the cheap tier. An expensive tier runs only if `HELIX_ALLOW_EXPENSIVE_MODELS`
+   is exactly `1` (§11.4.301); this plan does not set it, and `fable` is never used.
+2. One short prompt per proof; each call proves one property and its response ids (request id, model id as
+   the provider reports it, usage) are recorded as live-evidence fields (§11.4.289(D)).
+3. Abort rules (any one stops all live legs and records BLOCKED, never a stub): the per-run or per-night
+   call cap is reached; the spend cap is reached or usage cannot be read back; two consecutive non-2xx
+   answers from one provider; a quota or rate-limit signal; a missing credential variable (SKIP with the
+   variable NAME only); host load above the section 6 bound; the operator says stop.
+4. No retry loop: a failed call is recorded, and re-run only after a root-cause note (§11.4.292, §11.4.267).
+5. Network window: tonight only, from the start the operator names; legs run in the background (§11.4.89).
+6. Model-class legs additionally need a fresh `llmctl require-validated` PASS where §11.4.277 applies.
+7. The budget file path, its values and the actual calls made are recorded in the consumer's evidence
+   directory; a run that exceeds a cap is a defect, not a footnote.
+
+## 13. Repository inventory and creation rules
+
+Operator decision 2026-12-18: missing repositories are created ONLY after a recorded, read-only
+inventory. The inventory of the existence and visibility of every upstream URL the production plans
+reference was produced read-only (outside this repository) in the production plans' `repos/` directory
+(`exist.txt`, `urls.txt`, `vis.txt`). Measured there for the plan's own repositories: `HelixDevelopment/constitution`,
+`HelixDevelopment/terminator` and `milos85vasic/llm_catalog` exist and are public; `milos85vasic/naked_but`
+exists and is PRIVATE.
+
+Rules for creation (executed in a later, authorised step; nothing is created by this document):
+
+1. Re-run the inventory immediately before creating anything, read-only, and record its output (path,
+   sha256, time) as evidence; create only what the fresh inventory shows absent.
+2. Visibility: anything that holds or will hold sensitive data is created PRIVATE (§11.4.303): Firebase
+   configuration and secrets submodules, key material, personal data, security-fix work before
+   disclosure. A repository that is only code meant to be public may be public, decided per repository
+   by the operator; when in doubt it is PRIVATE.
+3. After creation, read the visibility back from the hosting platform; only the intended value passes.
+4. Every created repository gets its upstream set recorded, a first push by fast-forward (never force),
+   per-upstream read-back (§11.4.299), PR-mode configuration (§11.4.297) and a tracked
+   `helix-deps.yaml` where it is a consumer or submodule (§11.4.31).
+5. A creation that fails (permission, name taken, rate limit) is reported BLOCKED with the exact error.
+
+## 14. Cross-reference to the production plans
+
+The production plans of 2026-12-18 live outside this repository at
+`/mnt/DATA7TB/claude-tmp/plans/prod_plan_2026_12_18/` and are NOT landed here. They are described, not
+linked, until they are landed; if they are landed later, link them by relative path from this file and
+re-run the reachability gate. Their content, summarised:
+
+- `01_inventory.md`: current state of each project. `02_gap_analysis.md`: closed gap list against
+  §11.4.260, .259, .246, .108, .185, .236 and .298. `03_release_plans.md`: phased plans, tasks,
+  dependencies, test types, release gates and live legs for LLM Catalog (milestones M0 to M4, about
+  five weeks), Helix Terminator (M0 to M5, about twelve weeks) and Naked But as a live consumer, plus
+  cross-project sequencing. `04_web_research.md`: research round with URLs, confidence and UNCONFIRMED
+  flags. `05_constitution_shortcomings.md`: candidate Constitution items. `06_risks.md`: top ten risks.
+- How this plan relates: this document is the consumer-side live-test plan for the v74 Constitution;
+  the production plans are the per-product release plans. Their live legs are bounded by section 12 here.
+  Their ids are `CON-PENDING-*` placeholders until tracked items exist (§11.4.202).
+
+## 15. Revision log
+
+| Rev | Date | Change |
+| --- | --- | --- |
+| 1 | 2026-12-18 | first plan |
+| 2 | 2026-12-18 | Naked But path, Firebase release plan, no-bwrap SKIP |
+| 3 | 2026-12-18 | operator answers: repo paths, live budget section 12, PR mode and repo-creation rules section 13, pdftotext setup-only, no-bwrap exit 77, production-plans cross-reference section 14 |
