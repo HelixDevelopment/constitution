@@ -185,7 +185,13 @@ sys.exit(main(sys.argv[1]) if len(sys.argv) == 2 else 2)
 PY
 NS="$(wc -l <"$SB/sites.tsv")"
 [ "$NS" -ge 20 ] && ok "sites: $NS git call sites enumerated from the AST" || nok "sites: only $NS sites"
-python3 -I - "$SB/sites.tsv" "$CTRL_LOG" >"$SB/coverage.txt" <<'PY'
+# CON-537 (review sync_up F4): the work-tree compare runs only after a FAILED write, which the control run never has. One
+# extra run fails the first merge with a real exit 128 (the writer's answered failure); its log is added to the
+# control's, so every call site the compare reads (CHANGED_ARGS, ls-tree) is reached by a run and recognised.
+WT_AT="$(awk -F'\037' '{split($3,w," "); if (w[1]=="merge") {print $1; exit}}' "$CTRL_LOG")"
+if [ -n "$WT_AT" ]; then fault_run wtcover rc128 "$WT_AT"; [ -e "$F_TREE" ] && safe_rm_rf "${F_TREE:?}"; fi
+cat "$CTRL_LOG" "$SB/log_wtcover" >"$SB/log_cover" 2>/dev/null
+python3 -I - "$SB/sites.tsv" "$SB/log_cover" >"$SB/coverage.txt" <<'PY'
 import sys
 sites = [l.rstrip("\n").split("\t") for l in open(sys.argv[1]) if l.strip()]
 calls = [l.rstrip("\n").split("\x1f") for l in open(sys.argv[2]) if l.strip()]

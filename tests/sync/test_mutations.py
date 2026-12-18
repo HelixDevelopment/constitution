@@ -1244,6 +1244,31 @@ MUTANTS = [
      'x.startswith("refs/remotes/%s/" % n) for n in configured', 'x.startswith("refs/remotes/%s" % n) for n in configured', R14S),
     ('AF07', 'restore_command restores a conflict stage by the stage-0 command',
      '    if stage != "0":\n        return None\n', '', R14S),
+    # CON-537 forward fix (review sync_up 2026-12-18, F4): CF01-CF05, CF07 and CF11 are the review's surviving or
+    # control mutants for the work-tree compare, CF06, CF08-CF10 are the fixer's own. Every one must die.
+    ('CF01', 'CON-537: a CHANGED_ARGS read that does not answer settles the write',
+     '    if not st.answered:\n        return True\n    changed, clean',
+     '    if not st.answered:\n        return False\n    changed, clean', ['unit']),
+    ('CF02', 'CON-537: an ls-tree read that does not answer settles the write',
+     '    if not tree.answered:\n        return True\n', '    if not tree.answered:\n        return False\n', ['unit']),
+    ('CF03', 'CON-537: every repository is hashed as sha1 (a sha256 repository is never blamed)',
+     '    if hexlen == 40:\n        h = hashlib.sha1', '    if hexlen in (40, 64):\n        h = hashlib.sha1', ['unit']),
+    ('CF04', 'CON-537: the symlink branch of fs_blob_sha is off (a link is never hashed as its link text)',
+     '    if k == "symlink":\n        try:\n            data = os.readlink', '    if False:\n        try:\n            data = os.readlink', ['unit']),
+    ('CF05', 'CON-537: the changed-path read lists untracked paths again',
+     '    "--ignore-submodules=all",\n    "--untracked-files=no",\n]\n\n\n', '    "--ignore-submodules=all",\n]\n\n\n', ['unit']),
+    ('CF06', 'CON-537: the source name of a rename entry is read as a record',
+     '            i += 1  # the source name of a rename or copy', '            pass', ['unit']),
+    ('CF07', 'CON-537: a path that cannot be compared (FIFO, unreadable) no longer counts as not settled',
+     '        if status != "ok" or oid == blobs[p]:', '        if status == "ok" and oid == blobs[p]:', ['unit']),
+    ('CF08', 'CON-537: a changed name that cannot be rebuilt (U+FFFD) settles the write',
+     '    if not clean:\n        return True\n    if not changed:', '    if not clean:\n        return False\n    if not changed:', ['unit']),
+    ('CF09', 'CON-537: a path that is gone after the status read counts as the write\'s',
+     '            continue  # removed after the status read: not what the write put there', '            return True', ['unit']),
+    ('CF10', 'CON-537: positive control, the blob compare is inverted (the write\'s content is blamed on a user edit)',
+     'or oid == blobs[p]:', 'or oid != blobs[p]:', ['unit']),
+    ('CF11', 'CON-537: the symlink target is encoded strictly (a non-UTF-8 target raises and aborts the run)',
+     'os.readlink(path).encode("utf-8", "surrogateescape")', 'os.readlink(path).encode("utf-8")', ['unit']),
 ]
 # id -> proof. A mutant listed here may survive; it is reported EQUIVALENT, never KILLED.
 # M59 is no longer listed (round 4): its round-2 proof ended with "head_after = head_before (None)", which stopped
