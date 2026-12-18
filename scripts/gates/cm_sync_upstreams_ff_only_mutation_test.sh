@@ -37,6 +37,9 @@
 #                   (final=final), same meaning
 #   FAIL-expected, the GATE mutated (its oracle is load-bearing in both directions): ORACLE-ROW-DROPPED (a call
 #                   site with no row) · ORACLE-CLASS-WRONG (a row whose exit-128 class contradicts its ok=)
+#   CON-537 forward fix (review sync_up 2026-12-18): C537-R5-* (a builtin open or os.readlink outside the path-access
+#                   layer) · C537-STATUS-* (the -z tracked-only status shape) · C537-STATUS-OK128 / C537-LSTREE-OK128 ·
+#                   C537-CHANGED-REBOUND · C537-HASHLIB-NEW / ISLINK / GETSIZE · C537-ORACLE-* (the gate's own rows)
 #   BLIND-expected (rc 2): SYNTAX (engine unparseable) · MISSING (engine absent)
 # Usage: cm_sync_upstreams_ff_only_mutation_test.sh   Exit: 0 proof holds · 1 misclassified · 2 env error.
 # Side-effects: temp dir under $TMPDIR (trap-cleaned with safe_rm_rf). Dependencies: bash, python3.
@@ -76,11 +79,30 @@ open(p,"w").write(s.replace(o,n))' "$f" "$old" "$new"; then
 first_fail() { local l; while IFS= read -r l; do case "$l" in *FAIL*) l="${l#*— }"; printf '%s' "${l:0:90}"; return 0 ;; esac; done <<<"$1"; }
 case_ GOLDEN 0 none "" ""
 case_ PUSH-IN-WRITE 1 py 'WRITE_SUBCOMMANDS = {"fetch", "merge", "checkout", "add"}' 'WRITE_SUBCOMMANDS = {"fetch", "merge", "checkout", "add", "push"}'
-case_ RESET-IN-READ 1 py '"remote", "config", "symbolic-ref"}' '"remote", "config", "symbolic-ref", "reset"}'
-case_ CATFILE-IN-READ 1 py '"remote", "config", "symbolic-ref"}' '"remote", "config", "symbolic-ref", "cat-file"}'
+case_ RESET-IN-READ 1 py '"remote",
+    "config",
+    "symbolic-ref",
+}' '"remote",
+    "config",
+    "symbolic-ref",
+    "reset",
+}'
+case_ CATFILE-IN-READ 1 py '"remote",
+    "config",
+    "symbolic-ref",
+}' '"remote",
+    "config",
+    "symbolic-ref",
+    "cat-file",
+}'
 case_ NO-PLUS-CHECK 1 py 'if a.startswith("+"):' 'if a.startswith("+") and False:'
 case_ MERGE-ANY 1 py 'if len(rest) != 2 or rest[0] != "--ff-only" or not _exact_obj(rest[1]):' 'if False:'
-case_ CHECKOUT-ANY 1 py 'if len(rest) != 3 or rest[0] != "--quiet" or rest[1] != "--detach" or not _exact_obj(rest[2]):' 'if False:'
+case_ CHECKOUT-ANY 1 py 'if (
+            len(rest) != 3
+            or rest[0] != "--quiet"
+            or rest[1] != "--detach"
+            or not _exact_obj(rest[2])
+        ):' 'if False:'
 case_ SECOND-SPAWN 1 py 'def now_utc():' 'def _x():
     os.system("true")
 
@@ -97,7 +119,9 @@ case_ ARGS-REBOUND 1 py '    checked = check_git_args(args)
 ' '    checked = check_git_args(args)
     args = ["push"]
 '
-case_ ARGV-NOT-GIT-ARGV 1 py 'p = subprocess.Popen(git_argv(git_bin, repo, checked),' 'p = subprocess.Popen([git_bin, "-C", repo] + list(checked),'
+case_ ARGV-NOT-GIT-ARGV 1 py 'p = subprocess.Popen(
+            git_argv(git_bin, repo, checked),' 'p = subprocess.Popen(
+            [git_bin, "-C", repo] + list(checked),'
 case_ NO-PGID-GUARD 1 py 'if isinstance(pgid, int) and pgid > 1 and pgid == p.pid:' 'if isinstance(pgid, int) and pgid == p.pid:'
 case_ NO-ISOLATED-PY 1 sh 'exec python3 -I -B' 'exec python3 -B'
 case_ REFUSE-ALL 1 py '    sub, rest = args[0], list(args[1:])' '    raise GitRefused("all")'
@@ -198,14 +222,25 @@ def now_utc():'
 case_ COMPUTED-ARGS 1 py '["ls-files", "-s", "-z"], ok=(0,), final=final)' 'list(("ls-files", "-s", "-z")), ok=(0,), final=final)'
 case_ NO-OK-DECLARED 1 py '    names = g_out(r, p, ["remote"], ok=(0,))' '    names = g_out(r, p, ["remote"])'
 case_ OK-NOT-LITERAL 1 py '["ls-files", "-s", "-z"], ok=(0,), final=final)' '["ls-files", "-s", "-z"], ok=tuple(range(256)), final=final)'
-case_ POPEN-SHELL-KW 1 py 'start_new_session=True)' 'start_new_session=True, shell=False)'
-case_ NO-HOOKSPATH 1 py '"core.hooksPath=/dev/null", ' ""
-case_ NO-FSMONITOR 1 py '"core.fsmonitor=false", ' ""
+case_ POPEN-SHELL-KW 1 py 'start_new_session=True,
+        )' 'start_new_session=True,
+            shell=False,
+        )'
+case_ NO-HOOKSPATH 1 py '    "core.hooksPath=/dev/null",
+' ''
+case_ NO-FSMONITOR 1 py '    "core.fsmonitor=false",
+' ''
 case_ NO-OPTIONAL-LOCKS 1 py '    return cmd + ["--no-optional-locks"] + list(args)' '    return cmd + list(args)'
-case_ K16-ENV 1 py '"SSH_ASKPASS", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",' '"SSH_ASKPASS", "GIT_CONFIG_COUNT",'
+case_ K16-ENV 1 py '    "GIT_CONFIG_PARAMETERS",
+' ''
 case_ S1-REDACT 1 py '    at = line.rfind("@")' '    at = line.find("@")'
-case_ NO-REFMAP 1 py '"--refmap=", "--", remote' '"--", remote'
-case_ PRUNE-IN-FETCH 1 py '"fetch", "--no-prune", "--no-prune-tags"' '"fetch", "--prune", "--no-prune-tags"'
+case_ NO-REFMAP 1 py '        "--refmap=",
+        "--",
+        remote' '        "--",
+        remote'
+case_ PRUNE-IN-FETCH 1 py '"fetch",
+        "--no-prune",' '"fetch",
+        "--prune",'
 case_ MIRROR-REFSPEC 1 py 'f"+refs/heads/*:refs/remotes/{remote}/*"' '"+refs/heads/*:refs/heads/*"'
 case_ FORCED-TAGS 1 py 'a.append("refs/tags/*:refs/tags/*")' 'a.append("+refs/tags/*:refs/tags/*")'
 case_ X01-STATUS-OK128 1 py '    st = r.run(p, STATUS_ARGS, ok=(0,))
@@ -216,7 +251,10 @@ case_ X02B-DIRECT-MERGE-RECORDED 1 py '                res = write_git(r, repo, 
 case_ X04-OR-TRUE 1 py '    if isinstance(pgid, int) and pgid > 1 and pgid == p.pid:' '    if isinstance(pgid, int) and (pgid > 1 or True):'
 case_ X05-WINDOW-48 1 py '    at = line.rfind("@")' '    at = line.rfind("@", 0, line.find("://") + 48)'
 case_ X06-OK-ALL 1 py '    res = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,), final=final)' "    res = r.run(repo, [\"ls-files\", \"-s\", \"-z\"], ok=($(seq -s ', ' 0 255)), final=final)"
-case_ X07-HOOKS-OVERRIDE 1 py '"fetch.recurseSubmodules=false", "core.askPass=",' '"fetch.recurseSubmodules=false", "core.askPass=", "core.hooksPath=.githooks",'
+case_ X07-HOOKS-OVERRIDE 1 py '    "core.askPass=",
+' '    "core.askPass=",
+    "core.hooksPath=.githooks",
+'
 case_ KILLPG-OR 1 py 'if isinstance(pgid, int) and pgid > 1 and pgid == p.pid:' 'if isinstance(pgid, int) and pgid > 1 or pgid == p.pid:'
 case_ KILLPG-NOT 1 py 'if isinstance(pgid, int) and pgid > 1 and pgid == p.pid:' 'if not (isinstance(pgid, int) and pgid > 1 and pgid == p.pid):'
 case_ KILLPG-GE1 1 py 'if isinstance(pgid, int) and pgid > 1 and pgid == p.pid:' 'if isinstance(pgid, int) and pgid >= 1 and pgid == p.pid:'
@@ -246,12 +284,17 @@ case_ WAITID-OUTSIDE 1 py 'def now_utc():' 'def _w(pid):
 
 
 def now_utc():'
-case_ UPDATE-STRATEGY-OK-128 1 py '    cf = r.run(repo, ["config", "-z", "--get-regexp", r"^submodule\..*\.update$"], ok=(0, 1))' '    cf = r.run(repo, ["config", "-z", "--get-regexp", r"^submodule\..*\.update$"], ok=(0, 1, 128))'
-case_ CONFIG-WRITE-SHAPE 1 py '    cf = r.run(repo, ["config", "-z", "--get-regexp", r"^submodule\..*\.update$"], ok=(0, 1))' '    cf = r.run(repo, ["config", "-z", "--unset-all", r"^submodule\..*\.update$"], ok=(0, 1))'
-case_ NO-NEW-SESSION 1 py 'stderr=subprocess.PIPE, env=env, start_new_session=True)' 'stderr=subprocess.PIPE, env=env, start_new_session=False)'
+case_ UPDATE-STRATEGY-OK-128 1 py 'r"^submodule\..*\.update$"], ok=(0, 1)' 'r"^submodule\..*\.update$"], ok=(0, 1, 128)'
+case_ CONFIG-WRITE-SHAPE 1 py '["config", "-z", "--get-regexp", r"^submodule\..*\.update$"]' '["config", "-z", "--unset-all", r"^submodule\..*\.update$"]'
+case_ NO-NEW-SESSION 1 py 'env=env,
+            start_new_session=True,' 'env=env,
+            start_new_session=False,'
 case_ OK-128-AT-READ 1 py '    res = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,), final=final)' '    res = r.run(repo, ["ls-files", "-s", "-z"], ok=(0, 128), final=final)'
 case_ OK-TWO 1 py '    res = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,), final=final)' '    res = r.run(repo, ["ls-files", "-s", "-z"], ok=(0, 2), final=final)'
-case_ WANT-DROPPED 1 py '["rev-parse", "--verify", "-q", "HEAD^{commit}"], ok=(0, 1), want=SHA_RE, final=final)' '["rev-parse", "--verify", "-q", "HEAD^{commit}"], ok=(0, 1), final=final)'
+case_ WANT-DROPPED 1 py '        want=SHA_RE,
+        final=final,
+' '        final=final,
+'
 case_ FETCH-ELSEWHERE 1 py 'def now_utc():' 'def _f(r, p):
     return r.run(p, fetch_args("origin", False), ok=(0, 1, 128))
 
@@ -265,20 +308,29 @@ def _w(r, p):
 
 
 def now_utc():'
-case_ CFG-CASE-OVERRIDE 1 py '"fetch.recurseSubmodules=false", "core.askPass=",' '"fetch.recurseSubmodules=false", "core.askPass=", "CORE.HOOKSPATH=.githooks",'
-case_ CFG-EXTRA-KEY 1 py '"fetch.recurseSubmodules=false", "core.askPass=",' '"fetch.recurseSubmodules=false", "core.askPass=", "core.sshCommand=sh",'
-case_ TRACE-KEPT 1 py 'if (k in _SCRUB or k.startswith(("GIT_TRACE", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))):' 'if k in _SCRUB:'
-case_ CURL-VERBOSE-KEPT 1 py '"GIT_CURL_VERBOSE", ' ''
-case_ AUTH-NOT-REDACTED 1 py '_AUTH.sub(r"\1[REDACTED]", strip_userinfo(text))' 'strip_userinfo(text)'
-case_ REDACT-URL-LINEWISE 1 py '        u = u[:m.end()] + u[at + 1:]
-' '        pass
+case_ CFG-CASE-OVERRIDE 1 py '    "core.askPass=",
+' '    "core.askPass=",
+    "CORE.HOOKSPATH=.githooks",
 '
+case_ CFG-EXTRA-KEY 1 py '    "core.askPass=",
+' '    "core.askPass=",
+    "core.sshCommand=sh",
+'
+case_ TRACE-KEPT 1 py 'if k in _SCRUB or k.startswith(
+            ("GIT_TRACE", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")
+        ):' 'if k in _SCRUB:'
+case_ CURL-VERBOSE-KEPT 1 py '    "GIT_CURL_VERBOSE",
+' ''
+case_ AUTH-NOT-REDACTED 1 py '_AUTH.sub(r"\1[REDACTED]", strip_userinfo(text))' 'strip_userinfo(text)'
+case_ REDACT-URL-LINEWISE 1 py 'u = u[: m.end()] + u[at + 1 :]' 'pass'
 case_ REPORT-KEY-RAW 1 py '            rk = redact(k)  # a key' '            rk = k  # a key'
 case_ REGISTRY-OFF 1 py '        _KNOWN.update(p for p in pieces if len(p) >= 8)' '        pass'
 case_ ARGPARSE-RAW 1 py 'print(f"{self.prog}: error: {redact(message)}", file=sys.stderr)' 'print(f"{self.prog}: error: {message}", file=sys.stderr)'
 case_ SITE-MOVED 1 py '    names = g_out(r, p, ["remote"], ok=(0,))' '    names = (lambda: g_out(r, p, ["remote"], ok=(0,)))()'
 # round 9: the errno / stat modules added for the path-access layer are allow-listed by exact name only
-case_ STAT-NAME-UNLISTED 1 py '        if not stat.S_ISREG(st.st_mode):' '        if not stat.filemode(st.st_mode):'
+case_ STAT-NAME-UNLISTED 1 py 'if not stat.S_ISREG(st.st_mode):
+            return "not-regular:" + kind_of_mode(st.st_mode), b""' 'if not stat.filemode(st.st_mode):
+            return "not-regular:" + kind_of_mode(st.st_mode), b""'
 case_ ERRNO-ALIASED 1 py 'import errno' 'import errno as e_'
 # the GATE mutated: its oracle must be load-bearing in both directions
 gcase_() {
@@ -317,10 +369,20 @@ case_ R12-MERGE-BARE-ID 1 py '["merge", "--ff-only", obj(target)]' '["merge", "-
 case_ R12-CHECKOUT-BARE-ID 1 py '["checkout", "--quiet", "--detach", obj(target)]' '["checkout", "--quiet", "--detach", target]'
 case_ R12-NO-OBJECT-NAMES 1 py '    check_object_names(sub, rest)
 ' ''
-case_ R12-OBJ-BARE 1 py 'return sha + "^{commit}" if isinstance(sha, str) and SHA_RE.fullmatch(sha) else INVALID_OBJ' 'return sha if isinstance(sha, str) and SHA_RE.fullmatch(sha) else INVALID_OBJ'
-case_ R12-UPSTREAM-DWIM 1 py '        res, sha = resolve_ref_exact(r, p, "refs/remotes/{}/{}".format(rem["_name"], branch), notes)' '        res = r.run(p, ["rev-parse", "--verify", "-q", "refs/remotes/%s/%s^{commit}" % (rem["_name"], branch)], ok=(0, 1), want=SHA_RE)
+case_ R12-OBJ-BARE 1 py 'sha + "^{commit}"
+        if isinstance' 'sha
+        if isinstance'
+case_ R12-UPSTREAM-DWIM 1 py 'res, sha = resolve_ref_exact(
+            r, p, "refs/remotes/{}/{}".format(rem["_name"], branch), notes
+        )' 'res = r.run(
+            p,
+            ["rev-parse", "--verify", "-q", "refs/remotes/%s/%s^{commit}" % (rem["_name"], branch)],
+            ok=(0, 1),
+            want=SHA_RE,
+        )
         sha = res.text()'
-case_ R12-EXACT-ANY-PATTERN 1 py 'and valid_branch_name(ref[len("refs/"):])' ''
+case_ R12-EXACT-ANY-PATTERN 1 py '        and valid_branch_name(ref[len("refs/") :])
+' ''
 case_ R12-NO-PIN 1 py '    env.update(OBJECT_VISIBILITY_PIN)
 ' ''
 # review round 13 (RV12-1, RV12-2, RV12-3): the symref field dropped from either lookup, the literal-path pin
@@ -329,11 +391,54 @@ case_ R13-EXACT-NO-SYMREF 1 py 'FER_EXACT_FORMAT = "%(refname)%00%(symref)%00' '
 case_ R13-CONTAINS-NO-SYMREF 1 py 'FER_CONTAINS_FORMAT = "%(refname)%00%(symref)"' 'FER_CONTAINS_FORMAT = "%(refname)%00%(refname)"'
 case_ R13-NO-LITERAL-PIN 1 py '    env.update(PATH_LITERAL_PIN)
 ' ''
-case_ R13-LITERAL-NOT-SCRUBBED 1 py '"GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS",' ''
+case_ R13-LITERAL-NOT-SCRUBBED 1 py '    "GIT_GLOB_PATHSPECS",
+    "GIT_NOGLOB_PATHSPECS",
+    "GIT_ICASE_PATHSPECS",
+' ''
 case_ R13-REVLIST-NO-DDASH 1 py '["rev-list", "--count", "HEAD", "--"]' '["rev-list", "--count", "HEAD"]'
-case_ R13-CONTAINS-OLD-FORMAT 1 py '["for-each-ref", "--contains", obj(gitlink), "--format=" + FER_CONTAINS_FORMAT, "refs/remotes"]' '["for-each-ref", "--contains", obj(gitlink), "--format=%(refname)", "refs/remotes"]'
+case_ R13-CONTAINS-OLD-FORMAT 1 py '"--format=" + FER_CONTAINS_FORMAT,
+                "refs/remotes",' '"--format=%(refname)",
+                "refs/remotes",'
 # review round 14 (RV13-4, reviewer mutant RV13J): HEAD accepted beside an id in the rev-list range -> the gate FAILs
-case_ R14-REVLIST-HEAD-BESIDE-ID 1 py '                 and all(_exact_obj(x) for x in rng)):' '                 and all(_exact_obj(x) or x == "HEAD" for x in rng)):'
+case_ R14-REVLIST-HEAD-BESIDE-ID 1 py 'and all(_exact_obj(x) for x in rng)' 'and all(_exact_obj(x) or x == "HEAD" for x in rng)'
+# CON-537 forward fix (review sync_up 2026-12-18): the work-tree compare, its status shape and rule R5 (every
+# filesystem access inside the path-access layer) are load-bearing: each mutation below must make the gate FAIL
+case_ C537-R5-BUILTIN-OPEN 1 py 'def now_utc():' 'def _o():
+    return open("x")
+
+
+def now_utc():'
+case_ C537-R5-READLINK-OUTSIDE 1 py 'def now_utc():' 'def _o():
+    return os.readlink("x")
+
+
+def now_utc():'
+case_ C537-R5-COMPARE-BUILTIN-OPEN 1 py 'status, oid = fs_blob_sha(os.path.join(repo.abspath, p), len(blobs[p]))' 'status, oid = ("ok", open(os.path.join(repo.abspath, p), "rb").read().decode())'
+case_ C537-STATUS-UNTRACKED-NORMAL 1 py '"-z",
+    "--ignore-submodules=all",
+    "--untracked-files=no",' '"-z",
+    "--ignore-submodules=all",
+    "--untracked-files=normal",'
+case_ C537-STATUS-NO-Z 1 py '"--porcelain=v1",
+    "-z",
+    "--ignore-submodules=all",
+    "--untracked-files=no",' '"--porcelain=v1",
+    "--ignore-submodules=all",
+    "--untracked-files=no",'
+case_ C537-STATUS-OK128 1 py 'st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)' 'st = r.run(repo.abspath, CHANGED_ARGS, ok=(0, 128), final=True)'
+case_ C537-LSTREE-OK128 1 py 'repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True' 'repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0, 128), final=True'
+case_ C537-CHANGED-REBOUND 1 py 'def now_utc():' 'CHANGED_ARGS = []
+
+
+def now_utc():'
+case_ C537-HASHLIB-NEW 1 py 'h = hashlib.sha256()' 'h = hashlib.new("sha256")'
+case_ C537-ISLINK-IN-LAYER 1 py 'k = path_kind(path)
+    if k == "symlink":' 'k = path_kind(path)
+    if os.path.islink(path):'
+case_ C537-GETSIZE-IN-LAYER 1 py 'h.update(b"blob %d\0" % st.st_size)' 'h.update(b"blob %d\0" % os.path.getsize(path))'
+gcase_ C537-ORACLE-ROW-DROPPED '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),
+' ''
+gcase_ C537-ORACLE-CLASS-WRONG '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),' '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "failed"),'
 case_ SYNTAX 2 py 'def classify(ahead, behind):' 'def classify(ahead, behind'
 case_ MISSING 2 none "" ""
 echo "cases: $n"

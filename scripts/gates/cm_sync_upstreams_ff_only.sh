@@ -174,6 +174,11 @@ SITES = [
     ("evaluate_pin", "['for-each-ref', '--contains', obj(gitlink), '--format=' + FER_CONTAINS_FORMAT, 'refs/remotes']",
      (0,), "-", "blind"),
     ("write_git", "STATUS_ARGS", (0,), "-", "blind"),
+    # CON-537 forward fix (review sync_up 2026-12-18): the work-tree compare after a failed write. Both reads are
+    # final and an unanswered one is NOT settled (class 'blind': 128 is no answer); the paths themselves are read by
+    # fs_blob_sha inside the path-access layer (check k), never by a builtin open
+    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),
+    ("work_tree_left_target_content", "['ls-tree', '-r', '-z', obj(target)]", (0,), "-", "blind"),
     ("write_git", "['merge', '--ff-only', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['checkout', '--quiet', '--detach', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['add', '--', rec['path_in_parent']]", (0, 128), "-", "failed"),
@@ -221,7 +226,7 @@ if print_sites:
     sys.exit(0)
 # the table's own consistency, before it is used as an oracle
 for fn_, argv_, ok_, want_, on128_ in SITES:
-    words = argv_words(argv_, {"STATUS_ARGS": ["status"]}) or []
+    words = argv_words(argv_, {"STATUS_ARGS": ["status"], "CHANGED_ARGS": ["status"]}) or []
     row = "%s %s" % (fn_, argv_)
     if on128_ not in ON128:
         fails.append("oracle row %s: unknown exit-128 class %s" % (row, on128_))
@@ -250,14 +255,14 @@ def dotted(n):
 MODULES = {"argparse", "concurrent.futures", "datetime", "errno", "fcntl", "hashlib", "json", "os", "re", "select",
            "shutil", "signal", "stat", "subprocess", "sys", "tempfile", "threading", "time"}
 ALLOW = {"argparse.ArgumentParser", "concurrent.futures.ThreadPoolExecutor", "datetime.datetime.now",
-         "datetime.timezone.utc", "fcntl.LOCK_EX", "fcntl.LOCK_NB", "fcntl.flock", "hashlib.sha256", "json.dumps",
+         "datetime.timezone.utc", "fcntl.LOCK_EX", "fcntl.LOCK_NB", "fcntl.flock", "hashlib.sha1", "hashlib.sha256", "json.dumps",
          "json.load", "json.loads", "os.O_CREAT", "os.O_EXCL", "os.O_NOCTTY", "os.O_NOFOLLOW", "os.O_RDWR", "os.close", "os.cpu_count",
          "os.environ", "os.environ.get", "os.fdopen", "os.fsync", "os.getcwd", "os.getpgid", "os.getpid", "os.killpg",
          "os.O_RDONLY", "os.O_WRONLY", "os.O_TRUNC", "os.waitid", "os.P_PID", "os.WEXITED", "os.WNOHANG", "os.WNOWAIT",
          "time.sleep",
          "os.lstat", "os.makedirs", "os.open", "os.path.basename", "os.path.dirname", "os.path.exists",
          "os.path.expanduser", "os.path.isabs", "os.path.isdir", "os.path.isfile", "os.path.join", "os.path.lexists",
-         "os.path.realpath", "os.read", "os.replace", "os.sep", "os.unlink", "os.write", "re.compile", "re.match",
+         "os.path.realpath", "os.read", "os.readlink", "os.replace", "os.sep", "os.unlink", "os.write", "re.compile", "re.match",
          "select.select", "shutil.which", "signal.SIGKILL", "signal.SIGHUP", "signal.SIGINT", "signal.SIGTERM",
          "signal.signal", "threading.Event", "subprocess.DEVNULL", "subprocess.PIPE", "subprocess.Popen",
          "subprocess.TimeoutExpired", "sys.argv", "sys.exit", "sys.stderr", "tempfile.mkstemp", "threading.Lock",
@@ -282,7 +287,7 @@ BANNED_NAMES = {"getattr", "setattr", "delattr", "eval", "exec", "compile", "__i
 BANNED_ATTRS = {"kill", "terminate", "send_signal"}
 BIND_ONCE = {"check_git_args", "git_argv", "fetch_args", "proc_run_git", "proc_kill_group", "git_env", "SAFE_CONFIG",
              "proc_on_stop_signals", "on_stop_signal", "STOP_REQUESTED", "HARD_STOP",
-             "STATUS_ARGS", "READ_SUBCOMMANDS", "WRITE_SUBCOMMANDS", "FORBIDDEN_TOKENS", "FORBIDDEN_PREFIXES"}
+             "STATUS_ARGS", "CHANGED_ARGS", "READ_SUBCOMMANDS", "WRITE_SUBCOMMANDS", "FORBIDDEN_TOKENS", "FORBIDDEN_PREFIXES"}
 parent = {}
 for p_ in ast.walk(tree):
     for c in ast.iter_child_nodes(p_):
@@ -431,6 +436,57 @@ def fn(name, cls=None):
     f = [n for n in body if isinstance(n, ast.FunctionDef) and n.name == name]
     return f[0] if f else None
 
+
+# (k) THE PATH-ACCESS LAYER (rule R5 of docs/qa/sync_upstreams_2026_11_15_r9/class_inventory_write_paths.py, run here
+#     so that nothing but this gate has to remember it, review sync_up F5): every filesystem operation is inside
+#     path_kind, kind_of_mode or an fs_* function, because only those open with O_NONBLOCK and check what they
+#     opened (a FIFO with no writer would block a builtin open for ever; SIGINT / SIGTERM cannot end it). The
+#     ALLOW list is global by name, so it cannot say this; this check does. Control needle (section 11.4.201(7)(b)):
+#     at least one os.open inside the layer is seen and the absent name os.openX is not.
+OS_FS = {"open", "unlink", "remove", "rename", "replace", "lstat", "stat", "makedirs", "mkdir", "rmdir", "mkfifo",
+         "listdir", "scandir", "chmod", "access", "symlink", "readlink", "fdopen"}  # exactly rule R5's set (the
+# descriptor operations os.read / os.write / os.close / os.fstat act on a descriptor the layer or a pipe already gave)
+OSPATH_FS = {"exists", "isfile", "isdir", "lexists", "islink", "getsize"}
+
+
+def in_layer(node):
+    cur = node
+    while cur in parent:
+        cur = parent[cur]
+        if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return cur.name in ("path_kind", "kind_of_mode") or cur.name.startswith("fs_")
+    return False
+
+
+def fs_name(node):
+    """The filesystem operation a Name / Attribute node stands for, or None (a use as a value counts too)."""
+    if isinstance(node, ast.Name) and node.id == "open" and isinstance(node.ctx, ast.Load):
+        return "open"
+    if isinstance(node, ast.Attribute):
+        v = node.value
+        if isinstance(v, ast.Name) and v.id == "os" and node.attr in OS_FS | {"openX"}:
+            return "os." + node.attr
+        if (isinstance(v, ast.Attribute) and isinstance(v.value, ast.Name) and v.value.id == "os" and v.attr == "path"
+                and node.attr in OSPATH_FS):
+            return "os.path." + node.attr
+        if isinstance(v, ast.Name) and v.id == "tempfile":
+            return "tempfile." + node.attr
+        if isinstance(v, ast.Name) and v.id == "shutil" and node.attr != "which":
+            return "shutil." + node.attr
+    return None
+
+
+r5_ops = []
+for node in ast.walk(tree):
+    nm_ = fs_name(node)
+    if nm_:
+        r5_ops.append((node.lineno, nm_, in_layer(node)))
+        if nm_ != "os.openX" and not in_layer(node):
+            fails.append("%s used outside the path-access layer (path_kind / kind_of_mode / fs_*), line %d: a builtin "
+                         "or direct filesystem access can block on a FIFO (rule R5)" % (nm_, node.lineno))
+if not [1 for _, n_, il in r5_ops if n_ == "os.open" and il] or [1 for _, n_, _ in r5_ops if n_ == "os.openX"]:
+    print("%s: BLIND — the path-access layer check does not see os.open inside the layer, or sees os.openX" % gate)
+    sys.exit(2)
 
 runner_run, g_out_fn, prg, pkg = fn("run", "Runner"), fn("g_out"), fn("proc_run_git"), fn("proc_kill_group")
 main_fn, pos = fn("main"), fn("proc_on_stop_signals")
@@ -658,6 +714,12 @@ STATUS = list(getattr(E, "STATUS_ARGS", None) or [])  # the gate may use getattr
 if STATUS[:1] != ["status"]:
     fails.append("STATUS_ARGS (the one status shape) is missing or not a status call")
     STATUS = ["status", "--porcelain=v1"]
+CHANGED_WANT = ["status", "--porcelain=v1", "-z", "--ignore-submodules=all", "--untracked-files=no"]
+CHANGED = list(getattr(E, "CHANGED_ARGS", None) or [])
+if CHANGED != CHANGED_WANT:
+    fails.append("CHANGED_ARGS (the tracked-paths status shape of CON-537) is %s, expected exactly %s"
+                 % (CHANGED, CHANGED_WANT))
+    CHANGED = list(CHANGED_WANT)
 for need in ("proc_run_git", "git_env", "redact"):
     if not callable(getattr(E, need, None)):
         fails.append("engine has no %s()" % need)
@@ -729,6 +791,10 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["rev-list", "--left-right", "--count", S + "^{commit}...HEAD", "--"],
           ["merge-base", "--is-ancestor", S + "^{commit}", "main"],
           ["ls-files", "--with-tree=main"], ["ls-files", "-s", "-z", "--", "x"], ["status", "--porcelain=v2"],
+          # CON-537: near misses of the one -z status shape (any other option, order or path is refused)
+          ["status", "--porcelain=v1", "-z"], CHANGED_WANT[:-1] + ["--untracked-files=normal"],
+          CHANGED_WANT[:-1] + ["--untracked-files=all"], CHANGED_WANT + ["--force"], CHANGED_WANT + ["--", "x"],
+          [x for x in CHANGED_WANT if x != "-z"], ["status", "-z"], ["status", "-z", "--untracked-files=no"],
           ["for-each-ref", "--format=" + E.FER_EXACT_FORMAT, "refs/remotes/o/../x"],
           ["for-each-ref", "--format=" + E.FER_EXACT_FORMAT, "refs/tags/dev"],
           ["for-each-ref", "--format=%(objectname)", "refs/remotes/origin/main"],
@@ -741,7 +807,7 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["merge", "--ff-only", "-s", "ours", S + "^{commit}"], ["checkout", "-f", S + "^{commit}"],
           ["checkout", "--quiet", "--detach", "--force", S + "^{commit}"]]
 # every shape the engine really uses (one per call site; the control needle)
-ACCEPT = [FA, FT, STATUS,
+ACCEPT = [FA, FT, STATUS, CHANGED,
           ["merge", "--ff-only", S + "^{commit}"], ["checkout", "--quiet", "--detach", S + "^{commit}"],
           ["add", "--", "libs/a"],
           ["rev-parse", "--verify", "-q", "HEAD^{commit}"], ["rev-parse", "--verify", "-q", S + "^{commit}"],
@@ -905,8 +971,8 @@ if fails:
 print("%s: PASS — imports and module attributes on the allow-list, no dynamic access; one spawn point "
       "(proc_run_git: argv from git_argv(check_git_args(args))) and one guarded signal point (proc_kill_group); "
       "%d git call sites (plus the g_out forwarder) with literal allow-listed argv and bounded answer statuses, "
-      "equal to the %d-row call-site oracle; %d accepted shapes carry the exact safe argv (each safe key once); "
+      "equal to the %d-row call-site oracle; every filesystem access inside the path-access layer (%d seen); %d accepted shapes carry the exact safe argv (each safe key once); "
       "git_env scrubs %d injectors; %d redaction shapes + 4 secret paths; %d/%d forbidden shapes refused; "
-      "control needle %d/%d accepted" % (gate, len(found), len(SITES), accepted, len(INJECT) - 1, len(RED),
+      "control needle %d/%d accepted" % (gate, len(found), len(SITES), len(r5_ops), accepted, len(INJECT) - 1, len(RED),
                                           refused, len(REFUSE), accepted, len(ACCEPT)))
 PY
