@@ -2,13 +2,13 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T20:46:21Z |
+| Last modified | 2026-12-18T21:15:09Z |
 | Status | plan only, nothing run |
 
 Status: PLAN ONLY. Nothing in this document has been run; no result is claimed (§11.4.6). It was written
-by reading, without running any consumer's suite or script. Tracked under the placeholder id CON-PENDING-LIVE-TEST-PLAN (commit trailer; to be replaced when the id allocator lands, §11.4.302(B)).
+by reading, without running any consumer's suite or script. Tracked under the placeholder id CON-PENDING-LIVE-TEST-PLAN (commit trailer; it matches the placeholder form `<KEY>-PENDING-[A-Za-z0-9._-]*` that `scripts/release/land_vehicle.sh` accepts, line 507, and is replaced by a real id when the id allocator lands, §11.4.302(B); items this plan files are written `CON-PENDING<word>`, the single-hyphen form the workable-items engine accepts, `scripts/workable-items/README.md`).
 Revision 3 applied the operator answers of 2026-12-18 (repo paths, bounded live budget, PR mode and repo
 creation after inventory, poppler as setup-only, no-bwrap exit 77, production plans cross-reference).
 Revision 4 applies the independent review of revision 3 (NO-GO: personal data, host-safety instructions,
@@ -17,6 +17,11 @@ Revision 5 applied review round 2 of revision 4. Revision 6 applies review round
 recurred): a STRUCTURAL replacement (§11.4.276(E)(2)). Every network action of the plan is now ONE table in
 section 6.1, derived again from the tools' own code, and sections 3, 4, 8, 10, 11, 12 and 13 refer to its row ids
 and windows only; no section states a network rule of its own.
+Revision 7 applies review round 4 of revision 6 (NO-GO, R6-1 to R6-5; last round of the budget): the table is now
+derived MECHANICALLY (commands and control needles in appendix A, section 16), the hook-fired actions (Jev decision
+layer, agent CLI wiring, upstream sync, DeepWiki, rules sweep, indexing) and the release engine are rows, one run
+mask (section 6.2) removes every ambient key and agent CLI, and the tag gate is restated in the release engine's own
+form (ancestor plus generated paths only; section 8), with all consumer-side changes after the tag.
 Sibling documents: [v74 manual QA catalogue](v74_manual_qa_catalogue.md) (the operator's §11.4.185 pass,
 run on this repository) and [live power validation](live_power_v74.0/README.md) (an earlier run against
 the LLM Catalog). This plan is the consumer-side counterpart: it says what to run in each consumer, in
@@ -36,6 +41,7 @@ what order and what counts as done.
 5. [Live suites, evidence and determinism](#5-live-suites-evidence-and-determinism)
 6. [Hermetic limits and host safety](#6-hermetic-limits-and-host-safety)
    - [6.1 Network action table (single source)](#61-network-action-table-single-source)
+   - [6.2 Run mask (environment every scenario command runs under)](#62-run-mask-environment-every-scenario-command-runs-under)
 7. [PR path to main per repository](#7-pr-path-to-main-per-repository)
 8. [Pre-flight checklist before the v74 tag](#8-pre-flight-checklist-before-the-v74-tag)
 9. [Blockers, owners, open gaps](#9-blockers-owners-open-gaps)
@@ -45,6 +51,7 @@ what order and what counts as done.
 13. [Repository inventory and creation rules](#13-repository-inventory-and-creation-rules)
 14. [Cross-reference to the production plans](#14-cross-reference-to-the-production-plans)
 15. [Revision log](#15-revision-log)
+16. [Appendix A — mechanical derivation of the network table](#16-appendix-a--mechanical-derivation-of-the-network-table)
 
 ## 1. Scope, rules and what is read-only
 
@@ -80,20 +87,20 @@ and NOT part of this plan: `/mnt/DATA7TB/projects/catalogizer` and `/mnt/DATA7TB
 
 ## 3. Scenarios to run in every consumer
 
-Run each scenario in a throwaway clone under `HELIX_WORK_DIR` (section 6; never inside a scratch area and never inside any consumer checkout) with a fake `HOME` (section 6), never in the consumer's live
+Run each scenario in a throwaway clone under `HELIX_WORK_DIR` (section 6; never inside a scratch area and never inside any consumer checkout), every command under the run mask of section 6.2 (fake `HOME`, no ambient key, no agent or indexer CLI on `PATH`), never in the consumer's live
 checkout. Every network action any scenario performs is a row of the table in section 6.1 and runs only in a window and under an authorisation that row names; a scenario step that needs a network action with no row is not run. Scenarios run in two windows: W0, against the CANDIDATE commit before the tag, and W1, against the released tag (section 6.1). Every scenario writes a machine verdict file (§11.4.115(F) shape) and is repeated N of at
 least 3 times (§11.4.50).
 
 | ID | Scenario | What is asserted |
 | --- | --- | --- |
-| S-FRESH | Fresh clone of the consumer (NA-01), recursive submodule init (NA-02), `scripts/setup.sh --project-root <clone>` (NA-03) then `--check-only`, with `AGENT_EXTENSIONS=off` unless NA-06 is being run | exits 0; the pin read back equals the declared pin; hooks installed where git really reads them; second run is a byte-stable no-op |
-| S-PIN | Existing pin, `scripts/update.sh --root <constitution path>` (with `--dry-run` first; a dry run does no fetch, `update.sh` header, so it needs refs already present; the live run fetches, NA-04) | dry run changes nothing (tree hash before = after); live run moves only by fast-forward or verified rebase; snapshot file written (mode 0600); post-update hook runs once |
+| S-FRESH | Fresh clone of the consumer (NA-01), submodule init, one level (NA-02), `scripts/setup.sh --project-root <clone> --non-interactive --no-index` (NA-03, and the hook rows it fires) then `--check-only`; `--no-index` is passed in EVERY real `setup.sh` run (flag at `setup.sh` line 1243), so no indexer is started and none can outlive the clone | exits 0; the pin read back equals the declared pin; hooks installed where git really reads them; second run is a byte-stable no-op |
+| S-PIN | Existing pin, `scripts/update.sh --root <constitution path>` (with `--dry-run` first; a dry run does no fetch, `update.sh` header, so it needs refs already present; the live run fetches, NA-04). In W1 the move to the released TAG is `update_constitution.sh --ref <tag>` (target rule in section 6.1); the `update.sh` run is a separate record against the tip of `main` | dry run changes nothing (tree hash before = after); live run moves only by fast-forward or verified rebase; snapshot file written (mode 0600); post-update hook runs once |
 | S-REUPDATE | Run the update a second time | no change, no stash, exit 0 (idempotent) |
 | S-DIRTY | Dirty tracked tree plus an untracked file the update would overwrite; an operation in progress (rebase/merge). Runs ONLY where the fetch of NA-04 can succeed (a reachable remote or a local mirror): `update.sh` detects the dirty tree and then fetches, so with the remote unreachable it ends `FAILED` before any dirty-tree logic | with a reachable remote: `CONFLICT (untracked files would be overwritten by the update: <file>; nothing changed)` and exit 3, user changes preserved byte-identical. A run with the remote unreachable is recorded as S-OFFLINE, never as an S-DIRTY PASS (measured by the round-3 reviewer: unreachable remote `FAILED`, exit 1; reachable remote one commit ahead, exit 3; 3 of 3 identical each) |
 | S-OFFLINE | Network removed for real (NA-05) | `update.sh` reports `FAILED` for the repository with the git error text, `RESULT: FAILED` and exit 1 (tool header and reviewer probe); a refused connection fails at once and only a blackholed route reaches the `--timeout`; local state unchanged (tree hash before = after); never a PASS and no partial state |
 | S-NOPOPPLER | `poppler` tools (`pdftotext`) hidden from `PATH` | Expectation UNCONFIRMED: the plan's reading of the operator decision of 2026-12-18 is "setup-only dependency: setup and install work without it", but the agent-memory record of that day (not a tracked source) holds two entries that read the other way ("setup dependency, hard error on pull, no partial-skip class"; "do not register the exported-doc gate in the sweep before v74"). Until the operator restates the decision (question G12) the scenario records what the tools actually do and marks the verdict UNCONFIRMED against the expectation, never PASS-by-plan. Observed today by the reviewer: the one `pdftotext` consumer found, `scripts/gates/cm_exported_doc_visually_validated.sh`, refuses its PDF arm with exit 2 when `pdftotext` is absent; if the decision is "setup and install work without it, the PDF step SKIPs with `topology_unsupported`" (§11.4.69 closed set), that refusal is an expected FAIL to be filed, not an oracle to bend |
 | S-NOBWRAP | `bwrap` hidden from `PATH` | a host without `bwrap` SKIPs every test that needs the userns containment with reason `topology_unsupported` and exit status 77 (operator decision 2026-12-18); the exit status is asserted to be exactly 77, never 0, never run unsandboxed |
-| S-AGENTLESS | Fake `HOME`, no real claude, kimi, pi or opencode on `PATH` | per-agent wiring reports `unsupported` or SKIP; nothing in the real `~/.claude*`, `~/.pi`, `~/.kimi`, `~/.config/opencode` is touched |
+| S-AGENTLESS | The run mask of section 6.2 (fake `HOME`; claude, kimi, pi, opencode, codegraph and lumen absent from `PATH`, proved by the mask's own check) | per-agent wiring reports `unsupported` or SKIP; nothing in the real `~/.claude*`, `~/.pi`, `~/.kimi`, `~/.config/opencode` is touched |
 | S-NOCOMMIT | After every scenario | `git status --porcelain` of the SOURCE checkout is byte-identical to its pre-run baseline |
 
 ## 4. Per-consumer plan
@@ -113,7 +120,7 @@ least 3 times (§11.4.50).
   `tests/jev_live/run_matrix.sh` is class `excluded` there (a manual live driver needing provider keys, run
   by hand per `tests/jev_live/MATRIX.md`); it runs only as a section 12 budgeted leg, never as a suite area.
 - Manual: the operator runs `docs/qa/v74_manual_qa_catalogue.md` and returns its result form (§11.4.185).
-- Wired before the tag: see section 8.
+- Tag gate for this repository: section 8.1; its release evidence: section 8.2.
 - Delivery: PR mode (section 7).
 
 ### 4.2 Consumer 2 — LLM Catalog (`/mnt/DATA1TB/projects/llm_catalog`)
@@ -167,8 +174,8 @@ least 3 times (§11.4.50).
 - Scenarios: S-FRESH through S-AGENTLESS apply to the constitution install; the project's own live suites
   are defined after the wiring item.
 - Delivery mode: PR (§11.4.297), operator decision 2026-12-18. The wiring item is filed as a tracked item
-  (§11.4.202) before anything else here; it is the first task for this consumer.
-- It blocks the Phase 7 exit until done or excluded by a recorded operator decision.
+  (§11.4.202) before anything else here (a tracked item only; the wiring itself is a consumer change and happens after the tag, window W1, section 8.2); it is the first task for this consumer.
+- It blocks the Phase 7 exit until done or excluded by a recorded operator decision; it is NOT a precondition of the tag.
 
 ### 4.5 External macOS host mistborn.local (optional, operator-attended)
 
@@ -191,7 +198,7 @@ least 3 times (§11.4.50).
 - Per scenario and per suite, evidence files: command line, exit status captured on its own line
   (§11.4.273(g)), stdout/stderr, `git status --porcelain` before and after, tree hash before and after,
   sha256 of every evidence file, and a machine verdict JSON. Evidence goes to a per-consumer directory under
-  `docs/qa/live_v74/<consumer>/` of the consumer's own repository (path DATA, §11.4.35).
+  `docs/qa/live_v74/<consumer>/` of the consumer's own repository (path DATA, §11.4.35); committing it there is a pull request (row NA-09, window W1), so W0 evidence stays in the raw evidence root outside every checkout, with its sha256 recorded.
 - Masking before commit (§11.4.10, §11.4.303): evidence committed to a public consumer repository is first
   passed through the project mask rule (token `<USER>`, as already used in this repository): the local account name and home paths (`/home/<USER>`) replaced by `<USER>`, URLs with
   embedded credentials reduced to host and path, remote account names replaced by `<owner>`, no personal
@@ -220,8 +227,8 @@ least 3 times (§11.4.50).
   `env HOME="${fh:?}" <command>` (§11.4.287(C)(2), (D)). The real home, `~/.claude*`,
   `~/.pi`, `~/.kimi`, `~/.config/opencode` and the operator's `settings.json` files are never read for
   values or written, except the one sanctioned subshell read of the operator key file by variable name (§11.4.10; read pattern §11.4.279(E); section 11).
-- No real claude, kimi, pi or opencode is started; per-agent live checks are the operator's own steps
-  (catalogue section 4a). Live legs with real providers and the network are allowed tonight under the bounded budget of section 12; outside that budget no model call is made.
+- No real claude, kimi, pi or opencode is started or reachable: the run mask (section 6.2) removes them from `PATH`, so the hook's wiring steps that call them (rows NA-06) find none; per-agent live checks are the operator's own steps
+  (catalogue section 4a). Model and provider calls are row NA-15 only.
 - Network: ONE table, section 6.1. Consumer runs are OFFLINE by default and the hermetic suite runs and S-OFFLINE
   cut the network for real (a network namespace or a blackholed route), never a mocked fetch. A network action
   runs only if it is a row of the table, in a window and under an authorisation that row names, inside the
@@ -232,40 +239,38 @@ least 3 times (§11.4.50).
   suite runs in the background with no synchronous call over about 5 minutes (§11.4.89(G)); no
   suspend, reboot or poweroff ever. Scratch lives on `/mnt/DATA7TB/claude-tmp`, and no
   `git clone` or `git worktree` inside a scratch area, without exception (§12.9(3)): an isolated checkout
-  (S-FRESH and every scenario that needs a clone) goes to the work-data location, with its own byte budget, never under the scratch root. That location is set EXPLICITLY: `HELIX_WORK_DIR` is exported to a dedicated directory on a large volume outside every consumer checkout (on `mistborn.local` likewise, a directory of that host), because the resolver `scripts/lib/helix_work_dir.sh`, with no override, resolves to `<checkout>/.helix/work` (created, and not git-ignored: measured by the round-3 reviewer), which would put the clones inside the live checkout, break S-NOCOMMIT and, for a consumer on `/`, fill the root file system. Before the first clone the run records `helix_work_report` and refuses to start unless its `source` line reads `HELIX_WORK_DIR` and the resolved path is outside every consumer checkout. The scripts under test are run with `TMPDIR` set to a per-run subdirectory of that location (a sibling of the clone, never inside it: `update.sh` refuses a `TMPDIR` inside the root), recorded in the evidence, and inside its byte budget: `update.sh` creates its run directory and, for a rebase or a dirty tree, a temporary linked `git worktree` under `${TMPDIR:-/tmp}`, so without this the worktree lands in `/tmp` on the root file system. That a tool under test creates a worktree in a temp or work area at all is itself a deviation from §12.9(3), filed as an owed item (section 9, G13), not accepted silently. Budgets: `scripts/lib/storage_budget.sh` is the mechanism (§12.9(1), (2)); the scratch byte budget, the work-data byte budget and the free-space floor are operator-declared values recorded before the first run (none is chosen by this plan), and a run REFUSES to start until all three are declared; over-budget is a refusal, not a warning. The same rule applies to the network count and byte budgets of section 6.1: operator-declared, recorded before the first run, refuse until declared.
+  (S-FRESH and every scenario that needs a clone) goes to the work-data location, with its own byte budget, never under the scratch root. That location is set EXPLICITLY: `HELIX_WORK_DIR` is exported to a dedicated directory on a large volume outside every consumer checkout (on `mistborn.local` likewise, a directory of that host), because the resolver `scripts/lib/helix_work_dir.sh`, with no override, resolves to `<checkout>/.helix/work` (created, and not git-ignored: measured by the round-3 reviewer), which would put the clones inside the live checkout, break S-NOCOMMIT and, for a consumer on `/`, fill the root file system. Before the first clone the run calls `helix_work_dir` FIRST, in the same shell (it sets `HELIX_WORK_SOURCE`), then `helix_work_report`, and refuses to start unless the report's `source` line reads `HELIX_WORK_DIR` and the resolved path is outside every consumer checkout; `helix_work_report` alone prints `source : unknown` because it calls `helix_work_dir` inside a command substitution (measured 3/3 by the round-4 reviewer; tool defect G13), so a report taken without the first call always refuses. The scripts under test are run with `TMPDIR` set to a per-run subdirectory of that location (a sibling of the clone, never inside it: `update.sh` refuses a `TMPDIR` inside the root), recorded in the evidence, and inside its byte budget: `update.sh` creates its run directory and, for a rebase or a dirty tree, a temporary linked `git worktree` under `${TMPDIR:-/tmp}`, so without this the worktree lands in `/tmp` on the root file system. That a tool under test creates a worktree in a temp or work area at all is itself a deviation from §12.9(3), filed as an owed item (section 9, G13), not accepted silently. Budgets: `scripts/lib/storage_budget.sh` is the mechanism (§12.9(1), (2)); the scratch byte budget, the work-data byte budget and the free-space floor are operator-declared values recorded before the first run (none is chosen by this plan), and a run REFUSES to start until all three are declared; over-budget is a refusal, not a warning. The same rule applies to the network count and byte budgets of section 6.1: operator-declared, recorded before the first run, refuse until declared.
 - Destructive paths: only `safe_rm_rf` or `${VAR:?}`-guarded deletes inside a created sandbox (§11.4.287).
 - Only processes started by the run are signalled, by pid; never `kill -1` or a pgid of 1 or less
   (§11.4.263).
 
 ### 6.1 Network action table (single source)
 
-Derived again for revision 6 from the tools' own code, read 2026-12-18 at the commit of revision 5 (line numbers are those of that
-commit): `scripts/update.sh`, `scripts/setup.sh`, `scripts/post_update_hook.sh`,
-`scripts/agent_extensions/install_pi_required_packages.sh`, `scripts/lib/helix_work_dir.sh`, plus the plan's own
-steps. This table is the ONLY statement of when the plan touches a network; every other section refers to a row id
-(`NA-nn`). UNCONFIRMED: actions a consumer's own suites or scripts perform, which are read at execution time and
+Derived MECHANICALLY for revision 7 (commands, patterns and control needles in appendix A, section 16) from the tools' own code, read 2026-12-18 at commit `2247bfa1` (line numbers are those of that commit): `scripts/setup.sh`, `scripts/update.sh`, `scripts/update_constitution.sh`, `scripts/post_update_hook.sh` and every helper the hook runs (steps 4b, 4e, 4g, 5c, 5d, 5e), `scripts/release/release_all.sh`, `scripts/release/tag_and_release.sh`, `scripts/lib/helix_work_dir.sh`, plus the plan's own steps. This table is the ONLY statement of when the plan touches a network; every other section refers to a row id
+(`NA-nn`), a window and the run mask (section 6.2). UNCONFIRMED: actions a consumer's own suites or scripts perform, which are read at execution time and
 added as rows before they run (a missing row means the action does not run).
 
 Windows. W0 = before the tag, against the CANDIDATE: a commit of `main` that is present on every upstream
-(read back, §11.4.299), which a candidate pre-release tag (`-pre-N`) may name. Evidence gathered in W0 counts toward the
-tag gate (section 8.1) only if the commit that is finally tagged has the same tree hash as the commit tested; any
-later change to the candidate voids it. W1 = after the tag, against the released tag. Moving a consumer's real pin is a
-W1 pull request; in W0 every pin move happens in a throwaway clone only.
+(read back, §11.4.299), which a candidate pre-release tag (`-pre-N`) may name. T = the tag act itself (row NA-20), operator-attended. W1 = after the tag, against the released tag. Evidence gathered in W0 counts toward the
+tag gate (section 8.1) only if the candidate is an ancestor of the tagged commit and every path changed between them is a generated path (the release engine's own rule, `GENERATED_PATH_RE` and `non_generated_changes`, `scripts/release/release_all.sh` lines 384 and 389-394); a non-generated change after the candidate voids it. A tree-hash rule is NOT used: the engine always commits between the tested commit and the tag (lines 1627 and 1703), so the tag's tree can never equal the tested tree. Moving a consumer's real pin is a
+W1 pull request; in W0 every pin move happens in a throwaway clone only. W0 allows pushes and pull requests only for this repository (row NA-09); nothing in a consumer repository changes before the tag.
+
+W1 target rule (how a W1 run reaches the released tag). `update.sh` fetches only `refs/heads/<UPDATE_BRANCH>` (default `main`; `update.sh` lines 166 and 764) and has no tag target, and the release engine's handover commit (`release_all.sh`, the `handover` call and commit near line 1800) moves `main` past the tag at once, so an `update.sh` run lands on the tip of `main` (tag plus handover plus later work), not on the tag. A W1 run therefore reaches the tag by one of two forms: `scripts/setup.sh --ref <tag>` for a fresh install (`setup.sh` line 1230), or `scripts/update_constitution.sh --project-root <clone> --ref <tag>` for a pin move (fast-forward only; header lines 4-6). After either, the run reads back that the tag commit is an ancestor of the checked-out commit and that `git diff --name-only <tag>..<checked-out commit>` holds only generated paths; otherwise the run is recorded against that commit and NOT as a run against the tag. `setup.sh` itself uses `update.sh` for an update only when no `--ref` is given (`setup.sh` line 1512).
 
 Budget owner for every row: the operator declares the count budget, the byte budget and the per-call `--timeout`
 before the first run, recorded in one tracked budget file (§11.4.35); a row whose budget is undeclared is refused,
 as the storage budgets of section 6 are. Authorisation column: `G12` = a recorded operator decision for that window
 is still owed (open question G12, section 9) and the row is refused until it is recorded; `G8` = the operator decision
-of 2026-12-18 (tonight only, minimal, bounded, section 12); `attended` = the operator runs it; `none` = no network.
+of 2026-12-18 (tonight only, minimal, bounded, section 12); `attended` = the operator runs it; `none` = the row is never run by this plan (its mask in section 6.2 keeps it off).
 
 | ID | Action | Tool and command, from its own code | Used by | Window | Authorisation | Offline alternative |
 | --- | --- | --- | --- | --- | --- | --- |
 | NA-01 | Clone source of the throwaway clone | `git clone` of the consumer from its remote | S-FRESH, every scenario | W0, W1 | G12 | `git clone` from the local live checkout path, read-only to the source (file protocol), then the same scenario; the run records which form was used |
-| NA-02 | Recursive submodule init | `git submodule update --init --recursive` (also run inside `setup.sh` for a declared submodule, line 1359) | S-FRESH | W0, W1 | G12 | `-c url.<mirror>.insteadOf=<remote>` with `-c protocol.file.allow=always` pointing at local mirrors built from objects already on the host, and a NORMAL run (never `--no-fetch`, which skips the fetch the scenario exists to exercise) |
-| NA-03 | `setup.sh` reachability and tag read-back | `hs_probe`: `git ls-remote` bounded by 30 s (line 915); tag check `git ls-remote origin refs/tags/<tag>` (line 819); `git submodule add` only when the constitution is absent (line 1400); the curl bootstrap mode is NOT used (the plan runs `setup.sh` from a file) | S-FRESH | W0, W1 | G12 | the same local-mirror `insteadOf` form; with nothing reachable `setup.sh` reports it and the scenario records the observed outcome |
-| NA-04 | `update.sh` fetch | `git fetch --no-recurse-submodules <remote>` per remote and per branch (lines 751, 764, 888); `--unshallow` or `--deepen` when needed (line 905); a third-party submodule's pinned commit is fetched when absent (lines 1371-1387); `--dry-run` does no fetch | S-PIN, S-REUPDATE, S-DIRTY | W0, W1 | G12 | local mirror via `insteadOf` and a normal run; or `--no-fetch` with remote-tracking refs seeded earlier by a recorded NA-04 fetch. The two forms are never combined in one run |
-| NA-05 | Deliberate absence of network | a network namespace or a blackholed route; not a network action | S-OFFLINE | W0, W1 | none | n/a (it is the offline form) |
-| NA-06 | Agent extension wiring | `pi install <source>` bounded by a timeout (`install_pi_required_packages.sh` line 348), reached from `setup.sh` and `post_update_hook.sh` unless `AGENT_EXTENSIONS=off` | per-agent wiring checks | W1, operator-attended on the real agent | attended | `AGENT_EXTENSIONS=off` in every other run; with a fake `HOME` and no agent on `PATH` the wiring reports `unsupported` and makes no call (S-AGENTLESS) |
+| NA-02 | Submodule init, ONE level | `git submodule update --init -- <path>`: in `setup.sh` through `hs_sub_update` (lines 927 and 929) reached from line 1362 (declared, not checked out) and, for the mandatory nested paths, from line 1570; in `update.sh` line 1621 (also reached with `--no-fetch`; skipped only by `--no-init`, `--dry-run`, third-party and `recursive_init: false` entries). Never `--recursive`: `helix-deps.yaml` marks `llmctl` and `claude_toolkit` `recursive_init: false` (their third-party trees stay uninitialised; `docs/guides/setup_script.md` line 37 says one level) | S-FRESH, S-PIN | W0, W1 | G12 | local mirrors through `insteadOf` in the fake HOME's `.gitconfig` (section 6.2: the environment form is scrubbed by `update.sh`, lines 154-155, measured by the round-4 reviewer 3/3) with `protocol.file.allow=always`, built from objects already on the host, and a NORMAL run |
+| NA-03 | `setup.sh` reachability, tag read-back, update check and submodule add | `hs_probe`: `git ls-remote` bounded by 30 s (line 915); tag check `git ls-remote origin refs/tags/<tag>` (line 819); `fetch --quiet --tags` of the installed constitution (lines 1449 and 1491); `git submodule add` only when the constitution is absent (line 1431); the curl bootstrap mode is NOT used (the plan runs `setup.sh` from a file) | S-FRESH | W0, W1 | G12 | the same local-mirror `insteadOf` form; with nothing reachable `setup.sh` reports it and the scenario records the observed outcome |
+| NA-04 | `update.sh` and `update_constitution.sh` fetch and init | `update.sh`: `git fetch --no-recurse-submodules <remote>` per remote and per branch (lines 751, 764, 888); `--unshallow` or `--deepen` when needed (line 905); a third-party submodule's pinned commit is fetched when absent (line 1376); the `submodule update --init` of NA-02 (line 1621). `update_constitution.sh`: `git fetch --quiet --tags` per remote and `git ls-remote --tags`, also under `--check` and `--dry-run` (header lines 14-22). `update.sh --dry-run` does no fetch | S-PIN, S-REUPDATE, S-DIRTY | W0, W1 | G12 | `update.sh --no-fetch --no-init --no-hook` is the only truly offline `update.sh` form: `--no-fetch` alone still initialises a declared, not checked out submodule (line 1621; measured 3/3 by the round-4 reviewer; the tool's help says "do not contact any remote": defect G13), and the hook runs unless `--no-hook`. A run that must exercise the hook offline uses the NA-05 form, or local mirrors through `insteadOf` and a normal run. The forms are never combined in one run |
+| NA-05 | Deliberate absence of network | the Linux network namespace, `bwrap --unshare-net` (measured on this host: `bwrap --unshare-net --ro-bind / / true` exits 0; the full command with the writable binds of the work directory, the fake HOME and `TMPDIR` is UNCONFIRMED, not run), or a blackholed route; not a network action | S-OFFLINE, and every run that must be offline | W0, W1 | none | n/a (it is the offline form) |
+| NA-06 | Agent CLI and extension wiring | hook step 4b: `claude plugin marketplace add <local path>`, `claude plugin install`, `claude plugin list` whenever `claude` is on `PATH`, independent of `AGENT_EXTENSIONS` (`install_cli_agent_plugins.sh` lines 395-398; their own network use is UNCONFIRMED); hook step 4g: `install_agent_extensions.sh`, and `pi install <source>` bounded by a timeout (`install_pi_required_packages.sh` line 348) when `pi` is present. Reached from `setup.sh` (line 2152) and from the `update.sh` hook run (line 1885) | per-agent wiring checks | W1, operator-attended on the real agent | attended | the run mask (section 6.2) removes `claude`, `kimi`, `pi` and `opencode` from `PATH` and sets `AGENT_EXTENSIONS=off`: step 4b then reports the `claude` CLI absent and makes no call, step 4g makes none (S-AGENTLESS) |
 | NA-07 | A consumer's own live suites reaching real services | declared by each consumer's `Makefile` or suite scripts, read at execution time | section 4.2, 4.3, 4.4 live suites | W0, W1 | G12 | services started locally and rootlessly on the host are LIVE and need no row; a service reachable only over the network is a SKIP with its blocker, never a stub |
 | NA-08 | Container image pulls | the containers submodule's pull (rootless, §11.4.76), as each consumer declares it | section 4.3 and any consumer with containers | W0, W1 | G12; byte budget is the work-data budget | images already present locally; otherwise a SKIP naming the image |
 | NA-09 | Pull-request path | `git push` of a task branch, then the hosting platform's CLI or API for pull request create, review request, review and merge read-back (section 7) | section 7 | W1; in W0 only for the plan's own pull request on this repository | G12 | none; a blocked push is reported BLOCKED with the exact error |
@@ -275,10 +280,34 @@ of 2026-12-18 (tonight only, minimal, bounded, section 12); `attended` = the ope
 | NA-13 | `mistborn.local` session | `ssh` with the key named by `MISTBORN_SSH_KEY`, user by `MISTBORN_SSH_USER` (section 4.5) | section 4.5 | W0, W1 | attended | host unreachable = SKIP `topology_unsupported` or `hardware_not_present` |
 | NA-14 | Firebase CLI calls | `firebase projects:list`, `apps:list`, create and distribute commands (section 11) | section 11 | W1 only, after the consumer's gate state is `RELEASABLE` | G12 | none; BLOCKED with the exact error |
 | NA-15 | Model and provider calls | the provider legs of section 12 | section 12, `tests/jev_live/run_matrix.sh` | W0 tonight only (the section 12 window); no W1 window is granted | G8 for tonight; W1 is owed under G12 | a missing credential or an undeclared cap is an honest SKIP naming the variable only |
+| NA-16 | Jev decision-layer bootstrap (hook step 4e) | `scripts/jev/bootstrap.sh --non-interactive --default-on`, run by `post_update_hook.sh` when a Jev file changed OR a real decision key is present (`jev__real_key_present`; key lookup is environment first, then `JEV_API_KEYS_FILE`, `CMA_KEYS_FILE`, `$HOME/api_keys.sh`: `scripts/jev/lib_keys.sh` lines 9-58). With a real key it sends ONE authenticated HTTPS POST per hosted pin (`https://api.typesafe.ai`, `https://openrouter.ai/api`; `JEV_HOSTED_PROBE` defaults to 1), runs a live `claude-providers sync-jev` (`bootstrap.sh` lines 663-666) and, under default-on, may `git clone` `claude_toolkit` into `JEV_BOOTSTRAP_HOME` (`bootstrap.sh` line 354). `setup.sh` runs this hook without setting the kill switch (line 2152); the `update.sh` hook run defaults `CONSTITUTION_JEV_HOOK` to `off` (line 1882) unless the environment sets it | S-FRESH, S-PIN, S-REUPDATE (every run that fires the hook) | never in a consumer run (the provider legs are row NA-15) | none | the run mask (section 6.2): the decision-key variables `TYPESAFE_API_KEY`, `OPENROUTER_API_KEY` and `LLMCTL_API_KEY` and the key-file variables `JEV_API_KEYS_FILE` and `CMA_KEYS_FILE` are unset with `env -u`, the fake HOME holds no `api_keys.sh`, and `CONSTITUTION_JEV_HOOK=off`, `JEV_HOSTED_PROBE=0` and `JEV_WIRING=off` are set (names verified in `post_update_hook.sh` lines 1043-1149, `bootstrap.sh` lines 25-49 and 471-484, `lib_keys.sh`); the evidence must show the step 4e line `SKIPPED — CONSTITUTION_JEV_HOOK=off` |
+| NA-17 | Hook upstream sync check and DeepWiki badge sync (steps 5c, 5d) | step 5c `scripts/sync/sync_all_upstreams.sh`: default `CONSTITUTION_SYNC_CHECK=offline` (`--check --no-fetch`); `fetch` fetches every remote of the project and of every submodule. Step 5d `scripts/deepwiki/deepwiki.sh sync`: default `DEEPWIKI_BADGE_SYNC=offline`; `dry-run` and `apply` probe a third-party index (`urlopen`, `deepwiki.py` line 670) | S-FRESH, S-PIN, S-REUPDATE | never in a consumer run | none | the run mask sets both to `offline`; `fetch`, `dry-run` and `apply` are never set |
+| NA-18 | Hook rules sweep (step 5e) | `scripts/verify-all-constitution-rules.sh` and the gates it runs. The token grep of appendix A finds one gate with an online mode, `cm_gitlink_on_remote.sh --online` (`git ls-remote`, line 75), that neither the sweep script nor the hook names; whether any other gate reaches a network at run time is UNCONFIRMED (the token scan cannot see a command built in a variable) | S-FRESH, S-PIN, S-REUPDATE | W0, W1 | none | a hook-asserting run is made under the NA-05 form; a gate that reaches a network there reports BLIND or FAIL and the run records it as a finding, never as a PASS |
+| NA-19 | Code indexing (`setup.sh` step 8) | `codegraph_safe.sh init` or `sync` through the writer entry, possibly detached and outliving `setup.sh` (`setup.sh` lines 1176-1194), and `lumen index .` (embedding network use UNCONFIRMED); the hook and `update.sh` do not call either (appendix A) | S-FRESH | never | none | `--no-index` on every real `setup.sh` run, and `codegraph` and `lumen` absent from `PATH` by the run mask; neither is started, so no process can outlive the clone |
+| NA-20 | The tag act (release engine) | `scripts/release/release_all.sh`: `push_all_upstreams.sh`, `tag_and_release.sh` (`git ls-remote` read-backs, `gh` and `glab` calls) and the REST release calls with `curl` to the hosting platforms (`api.github.com`, `gitlab.com`, the Gitea and GitFlic targets; lines 287-288, 1087-1250), credentials by variable name `GITHUB_TOKEN_PR_WRITE`, `GITHUB_TOKEN`, `GH_TOKEN`, `GITLAB_TOKEN` (lines 287, 344-364) | section 10 step 1, run by the operator | T | attended | none; `release_all.sh` is run without `--yes` first (dry run) and by the operator only; it is never part of a consumer scenario |
 
-Class check (§11.4.276(C)). The table is the class "network action"; its members were enumerated from the code and the
-plan steps above, not from the previous list. A new network action found at execution time is first a new row
+Class check (§11.4.276(C)). The table is the class "network action"; its members were enumerated by the commands of appendix A over every script
+reachable from the tools above, then confirmed by reading each hit, not copied from the previous list. A new network action found at execution time is first a new row
 (window, authorisation, offline alternative, budget) and then a step.
+
+### 6.2 Run mask (environment every scenario command runs under)
+
+Written once; every other section refers to it. A scenario command is run as
+
+```
+env -u TYPESAFE_API_KEY -u OPENROUTER_API_KEY -u LLMCTL_API_KEY -u JEV_API_KEYS_FILE -u CMA_KEYS_FILE \
+    -u GITHUB_TOKEN_PR_WRITE -u GITHUB_TOKEN -u GH_TOKEN -u GITLAB_TOKEN \
+    HOME="${fh:?}" PATH="${runpath:?}" TMPDIR="${runtmp:?}" HELIX_WORK_DIR="${hwd:?}" \
+    JEV_HOSTED_PROBE=0 JEV_WIRING=off CONSTITUTION_JEV_HOOK=off \
+    CONSTITUTION_SYNC_CHECK=offline DEEPWIKI_BADGE_SYNC=offline AGENT_EXTENSIONS=off \
+    <command>
+```
+
+- `env -u` options come BEFORE any `NAME=value` (GNU `env` reads an option after the first assignment as the command; measured here: `env -u FOO HOME=/x -u BAR true` exits 127). The names are the ones the code reads (appendix A): the decision keys `TYPESAFE_API_KEY`, `OPENROUTER_API_KEY`, `LLMCTL_API_KEY` (`bootstrap.sh` line 474), the key-file variables `JEV_API_KEYS_FILE` and `CMA_KEYS_FILE` (`lib_keys.sh` line 12), and the release-engine tokens (`release_all.sh` lines 287, 344-364). A consumer's own variables are read at execution time and added before that consumer runs; until then they are UNCONFIRMED.
+- `fh` is the fake home of section 6 (it holds no `api_keys.sh` and no agent configuration); `runtmp` is the per-run `TMPDIR` of section 6; `hwd` is the checked `HELIX_WORK_DIR` of section 6.
+- `runpath` is a per-run directory of symlinks to exactly the tools the scenario needs (git, bash, the coreutils, the project's own build tools), never the host `PATH`. Before the first command the run checks `command -v claude kimi pi opencode codegraph lumen` under that `PATH`: every one must print nothing, with the control that `command -v git` prints a path; otherwise the run refuses. `gh` and `glab` are added only to the steps of rows NA-09 and NA-10.
+- Git configuration is carried ONLY by the fake HOME's `.gitconfig`, written with `git config --file "${fh:?}/.gitconfig"` (for example `url.<mirror>.insteadOf` and `protocol.file.allow=always`). `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` and `GIT_CONFIG_KEY_*` / `GIT_CONFIG_VALUE_*` are removed by `update.sh` (lines 154-155; measured by the round-4 reviewer 3/3: an environment `insteadOf` was ignored and the real remote used, the same rule in the HOME file was honoured); `setup.sh` removes none of them (`grep GIT_CONFIG setup.sh` finds nothing), so the plan never sets them.
+- Where a row's offline form is the NA-05 namespace, the whole mask line runs inside it; local-path clones and mirrors need no network.
 
 ## 7. PR path to main per repository
 
@@ -297,7 +326,7 @@ rebase), branch retired only after its head is on `main` on every upstream. Wher
    (`<owner>/llm_catalog`, PR mode; the owner account is read from the remote at execution time), Helix Terminator
    (`HelixDevelopment/terminator`, PR mode), Naked But (`<owner>/naked_but`, PR mode).
    Reviewer accounts are consumer DATA read from each consumer's configuration, not named here.
-5. First wiring step per consumer: record the 2026-12-18 PR-mode decision in a tracked configuration file
+5. First wiring step per consumer (a W1 pull request, row NA-09): record the 2026-12-18 PR-mode decision in a tracked configuration file
    (`config/delivery.conf`, with the reviewer list; none of the three consumers tracks one yet, so "the reviewer
    list is read from its configuration" has nothing to read until this lands, §11.4.297(A)).
 6. Landing form is per-repository DATA (`ff-only` or `merge-commit`, §11.4.297(A)); the author agent
@@ -308,43 +337,45 @@ rebase), branch retired only after its head is on `main` on every upstream. Wher
 
 ## 8. Pre-flight checklist before the v74 tag
 
-The gate is split by window (section 6.1) so that nothing needed before the tag can exist only after it.
-Items marked "parent" are owned by this repository.
+The gate is split by window (section 6.1) so that nothing needed before the tag can exist only after it, and so
+that every item below can be satisfied while pushes and pull requests are allowed only for this repository (row NA-09,
+window W0). Items marked "parent" are owned by this repository; every consumer-side change is in 8.2.
 
 ### 8.1 Before the tag: candidate-based evidence (window W0)
 
-The candidate is the commit of `main` that will be tagged, present on every upstream, optionally named by a `-pre-N`
-tag. Evidence on the candidate counts only if the tagged commit has the same tree hash.
+The tag gate is the release engine's own rule (`scripts/release/release_all.sh`, `require_full_release_evidence`, line 411, called at step 4 of 8, line 1617): the commit named by each evidence record is an ancestor of the commit being released, and every path changed since is a generated path (`GENERATED_PATH_RE`, line 384; helper `non_generated_changes`, line 389). The candidate is the commit of `main` that will be tagged, present on every upstream, optionally named by a `-pre-N` tag. Consumer evidence gathered on the candidate counts toward the tag only under the same rule: the candidate is an ancestor of the tagged commit and `git diff --name-only <candidate>..<tagged commit>` lists no path outside `GENERATED_PATH_RE`. There is no tree-hash condition.
 
 - [ ] parent: `-pre-N` release grammar landed (resume plan item 2); S1 retest-evidence landed (item 3).
 - [ ] parent: §11.4.40 full-suite retest GREEN on the candidate fingerprint, deterministic, verdict
-  coverage complete (no registered topology-present guard without a verdict, §11.4.135).
-- [ ] parent: §11.4.185 manual QA result form returned by the operator and the confirmation record written
-  by a human.
-- [ ] parent: this plan is linked from `docs/qa/README.md` (the link is in `docs/qa/README.md`, reached through `docs/README.md`) and the reachability and revision
-  header gates are green.
-- [ ] each consumer: read-only inventory complete (status, `.gitmodules`, `helix-deps.yaml`, pin, delivery
-  mode, install/update entry points, declared test commands).
-- [ ] each consumer: a tracked `helix-deps.yaml` listing the constitution and every own-org submodule
-  (§11.4.31), and the scaffold verifier reports PASS for it.
+  coverage complete (no registered topology-present guard without a verdict, §11.4.135); the engine's record
+  `docs/qa/release-evidence/retest-latest.json` names a commit that satisfies the rule above.
+- [ ] parent: §11.4.185 manual QA result form returned by the operator and the confirmation record
+  (`docs/qa/release-evidence/manual-qa-latest.confirmed`) written by a human, naming a commit that satisfies the rule above.
+- [ ] parent: this plan is linked from `docs/qa/README.md` (the link is in `docs/qa/README.md`, reached through `docs/README.md`), the reachability gate is green, and the revision header gate reports 0 missing on the tree to be tagged. It is NOT green today: 6 pre-existing documents lack the header (measured 2026-12-18 at commit `2247bfa1`, `cm_doc_revision_header_present.sh --root <clone>` exit 1; `docs/guides/d20_jail_and_verifier.md`, `docs/qa/kimi_live/STRUCTURAL_R1.md` to `STRUCTURAL_R4.md`, `docs/superpowers/plans/2026-12-07-v74-production-release.md`; neither plan file is listed). They are repaired by tracked item G14 (a pull request on this repository, allowed in W0) before the tag; until G14 lands this item stays open and BLOCKS the tag.
+- [ ] each consumer: read-only inventory complete and recorded (status, `.gitmodules`, `helix-deps.yaml` present or absent, pin, delivery
+  mode, install/update entry points, declared test commands). The inventory RECORDS the state; it does not require a tracked `helix-deps.yaml` or a wired project (those are 8.2).
 - [ ] each consumer: S-FRESH, S-PIN, S-REUPDATE, S-DIRTY, S-OFFLINE, S-NOPOPPLER, S-NOBWRAP, S-AGENTLESS
-  run in W0 against the candidate, in throwaway clones (the consumer's real pin is not moved), evidence stored
-  and judged, using only the section 6.1 rows allowed in W0 with their authorisation recorded. S-NOPOPPLER
-  stays UNCONFIRMED until the operator restates the decision (G12).
-- [ ] each consumer: no secret in tree or history of a public repository (credential scan with a control
-  needle, §11.4.10, §11.4.303).
-- [ ] each consumer: all branches with unique commits have an open PR or a recorded exemption (§11.4.302).
-- [ ] Naked But: wired (`helix-deps.yaml`, setup run, declared test commands) and its real artifact identified.
+  run in W0 against the candidate, in throwaway clones (the consumer's real pin is not moved), under the run mask of section 6.2, evidence stored
+  in the raw evidence root and judged, using only the section 6.1 rows allowed in W0 with their authorisation recorded. S-NOPOPPLER
+  is run and recorded; its verdict stays UNCONFIRMED until the operator restates the decision (G12(c)). For the tag gate an UNCONFIRMED S-NOPOPPLER with its record present is accepted (the scenario ran and what the tools did is recorded) and it satisfies no decision; the Phase 7 exit (section 10) does not accept it.
+- [ ] each consumer: no secret in tree or history of a public repository (read-only credential scan of the throwaway clone with a control
+  needle, §11.4.10, §11.4.303); a hit is a finding and, for a published value, an incident (§11.4.303(H)), not a tag precondition for this repository.
 
-### 8.2 After the tag: release evidence (window W1)
+### 8.2 After the tag: release evidence and consumer changes (window W1)
 
-Not a precondition of the tag. These close Phase 7 (section 10).
+Not a precondition of the tag. These close Phase 7 (section 10); every consumer-side change here is a pull request (row NA-09) against that consumer, because none is allowed in W0.
 
-- [ ] each consumer: the W0 scenarios repeated against the released tag, N of at least 3 identical.
+- [ ] release read-back: `git diff --name-only <evidence commit>..<tag>` lists only generated paths for both evidence records, and the tag is on every upstream (rows NA-10).
+- [ ] each consumer: the W0 scenarios repeated against the released tag by the W1 target rule of section 6.1, N of at least 3 identical.
 - [ ] each consumer: its constitution pin equals the released tag commit (or a recorded reason), moved by a pull
   request and read back from the consumer's `main` on every upstream.
+- [ ] each consumer: a tracked `helix-deps.yaml` listing the constitution and every own-org submodule
+  (§11.4.31), and the scaffold verifier reports PASS for it.
+- [ ] each consumer: all branches with unique commits have an open PR or a recorded exemption (§11.4.302).
+- [ ] Naked But: wired (`helix-deps.yaml`, setup run, declared test commands) and its real artifact identified, or an operator decision to exclude it is recorded (section 10).
 - [ ] the live suites, Firebase leg (section 11) and repository creation (section 13) that section 6.1 allows
   only in W1.
+
 
 ## 9. Blockers, owners, open gaps
 
@@ -362,7 +393,8 @@ Not a precondition of the tag. These close Phase 7 (section 10).
 | G10 | Operator questions: (a) rotate the access credential for mistborn.local that was given in chat (not named here)? (b) record how a first baseline is accepted per product (§11.4.298(D)); (c) name Firebase Hosting as HOSTED-STATIC-FILES if used (§11.4.298(H)) | operator | OPEN |
 | G11 | Operator decisions 2026-12-18 recorded: canonical constitution repository is `HelixDevelopment/constitution`; Firebase configuration and secrets live in two PRIVATE repositories per consumer under `vasic-digital`; Codeberg is removed everywhere | operator | CLOSED (recorded here; execution of the removals is separate work) |
 | G12 | Operator decisions owed for the section 6.1 table: (a) authorise the network rows marked G12 in window W0 and in window W1, with their count and byte budgets and `--timeout`; (b) whether any model or provider window exists after the tag (row NA-15 has none); (c) restate the poppler decision for S-NOPOPPLER (two agent-memory entries read differently); (d) which reason code a missing-credential SKIP carries (see section 10 exit) | operator | OPEN, nothing runs on a G12 row until recorded |
-| G13 | Owed tool items found by the round-3 review, to be filed (§11.4.302): `helix_work_dir.sh` resolves to a project-local path that is not git-ignored; `update.sh` creates a linked worktree under `${TMPDIR:-/tmp}` against §12.9(3); §11.4.289(E) cites `credentials_absent`, which is not in the §11.4.69 closed set | parent track | OPEN, to file |
+| G13 | Owed tool items found by the round-3 and round-4 reviews, to be FILED as tracked items (§11.4.302; not fixed by this plan): `helix_work_dir.sh` resolves to a project-local path that is not git-ignored; `update.sh` creates a linked worktree under `${TMPDIR:-/tmp}` against §12.9(3); §11.4.289(E) cites `credentials_absent`, which is not in the §11.4.69 closed set; `update.sh --no-fetch` still runs `git submodule update --init` (line 1621; its help says "do not contact any remote"); `helix_work_report` loses `HELIX_WORK_SOURCE` because it calls `helix_work_dir` in a command substitution (prints `source : unknown`) | parent track | OPEN, to file |
+| G14 | Six documents lack the §11.4.44 revision header and make the whole-tree gate FAIL (`cm_doc_revision_header_present.sh`, 6 missing, measured 2026-12-18 at `2247bfa1`): `docs/guides/d20_jail_and_verifier.md`, `docs/qa/kimi_live/STRUCTURAL_R1.md` to `STRUCTURAL_R4.md`, `docs/superpowers/plans/2026-12-07-v74-production-release.md`. Repair with the gate's own `--apply`, as a pull request on this repository; blocks the tag (section 8.1) until landed | parent track | OPEN, placeholder item `CON-PENDINGrevhdr6` to file (single-hyphen DB-canonical form; replaced by the allocator's id) |
 
 ## 10. Sequencing and Phase 7 exit criteria
 
@@ -371,13 +403,13 @@ Order, consistent with the resume plan in `docs/CONTINUATION.md`:
 1. Parent lands its tag blockers (G6) and a candidate commit exists on `main` on every upstream (optionally named
    by a `-pre-N` tag). In window W0 the consumers run the scenarios against that candidate (section 8.1,
    throwaway clones, section 6.1 rows). The operator runs the manual QA catalogue, then the tag
-   `helixconstitution-v74` (production class) is cut on that same tree. Evidence from W0 is valid for the tag
-   gate; a `-pre-N` run on a commit whose tree differs from the tagged one is shakedown only.
-2. Phase 7 round 1, window W1: LLM Catalog `update.sh` from the released v74, scenarios S-*, live suites. Helix
+   `helixconstitution-v74` (production class) is cut by the release engine (row NA-20) on a commit that satisfies the section 8.1 rule (candidate and evidence commits are ancestors, only generated paths changed since). Evidence from W0 is valid for the tag
+   gate under that rule; a `-pre-N` run on a commit with a non-generated change before the tagged commit is shakedown only. Everything consumer-side (wiring, pin moves, pull requests) comes after the tag, in 8.2.
+2. Phase 7 round 1, window W1: LLM Catalog moved to the released v74 by the W1 target rule of section 6.1 (`update_constitution.sh --ref <tag>`; `update.sh` follows `main`), scenarios S-*, live suites. Helix
    Terminator in parallel (independent repositories; two agents at a time as a plan choice (§12 sets no number; the bounds of section 6 apply)).
 3. Fix every finding at root cause in the owning repository (this constitution or the consumer), reproduce
    first, regression guard, independent review, PR, per-upstream read-back, then a new round.
-4. Naked But joins after its wiring item; mistborn.local run is optional and
+4. Naked But joins after its wiring item (section 8.2, after the tag; it is not a tag precondition); mistborn.local run is optional and
    operator-attended.
 
 Phase 7 loop exits when, for every consumer in section 2 that has a location:
@@ -388,6 +420,7 @@ Phase 7 loop exits when, for every consumer in section 2 that has a location:
   every upstream (parity table, no `MIRROR-LAG`, no `UNREACHABLE`);
 - every consumer's pin equals the released v74 commit (or a recorded reason), read back from the
   consumer's `main`;
+- no scenario verdict is UNCONFIRMED: S-NOPOPPLER is decided (G12(c)) and re-run;
 - SKIPs are only honest ones with a tracked item, none counted as a PASS: a closed-reason SKIP (§11.4.69), or a
   missing-credential SKIP that carries the marker `no-closed-set-code` and the variable name (§11.4.303(C): the closed
   set has no credential code) and is listed in the findings as a gap, not as coverage;
@@ -423,7 +456,7 @@ is started.
   before any invite is sent.
 - Gate: no release step runs before the consumer's §11.4.298 gate state is `RELEASABLE` and the v74 tag
   exists. Release evidence: per-variant build identity read back from Firebase, install and launch
-  on a real target, machine verdict per §5.
+  on a real target, machine verdict per section 5.
 - First release: a product's first release has no baseline and stays `BLOCKED-NO-BASELINE` until the operator
   records how a first baseline is accepted (§11.4.298(D)); Firebase Hosting, if used, is the §11.4.298(H)
   HOSTED-STATIC-FILES class and needs a recorded operator decision naming it.
@@ -458,7 +491,7 @@ Rules:
 4. No retry loop: a failed call is recorded, and re-run only after a root-cause note (§11.4.292, §11.4.267).
 5. Window: tonight only, from the start the operator names; legs run in the background (§11.4.89). The cap file is the one budget file of section 6.1 (operator-declared, refuse until declared).
 6. Model-class legs additionally need a fresh `llmctl require-validated` PASS under `LLMCTL_VALIDATE_STRICT=1` where §11.4.277 applies.
-7. The cap values are filled only by a recorded operator decision (§11.4.66). Sequencing: tonight's legs are in window W0; they count as candidate evidence only if they run against the candidate commit of section 6.1 (same tree as the tag); run earlier they are shakedown and prove nothing about v74. A provider-backed leg that has no window after the tag is a SKIP in W1 with the variable named, until G12(b) is decided.
+7. The cap values are filled only by a recorded operator decision (§11.4.66). Sequencing: tonight's legs are in window W0; they count as candidate evidence only if they run against the candidate commit of section 6.1 (an ancestor of the tagged commit with only generated paths changed since, section 8.1); run earlier they are shakedown and prove nothing about v74. A provider-backed leg that has no window after the tag (row NA-15, W1) is a closed-reason SKIP with the §11.4.69 code `feature_disabled_by_config` and the leg named, listed as a gap in the findings, until G12(b) is decided; it is not the missing-credential SKIP, which needs a credential variable that is absent.
 8. The budget file path, its values and the actual calls made are recorded in the consumer's evidence
    directory; a run that exceeds a cap is a defect, not a footnote.
 
@@ -513,3 +546,29 @@ re-run the reachability gate. Their content, summarised:
 | 4 | 2026-12-18 | applies the independent review of revision 3: invite addresses and account handle removed (referenced as a private store), HOME handling per §11.4.287, no clone in scratch, manifest has no network column, evidence masking and scan rule, three-point visibility read-back, third earlier LLM Catalog defect, live-record fields, first-baseline and HOSTED-STATIC questions, delivery-config first step, operator decisions recorded |
 | 5 | 2026-12-18 | applies review round 2 of revision 4: scoped network legs N1-N5, work-data location on every host, storage budget rule, separate scan-needle file, mask token `<USER>`, real commit time |
 | 6 | 2026-12-18 | structural replacement after review round 3 (R5-1 to R5-10): one network action table (section 6.1) with windows W0 and W1, authorisation and offline alternative per row, replaces the prose rules; tag gate split into 8.1 (candidate evidence) and 8.2 (release evidence); explicit `HELIX_WORK_DIR` with recorded report; `TMPDIR` for `update.sh`; `insteadOf` no longer paired with `--no-fetch`; S-DIRTY and S-OFFLINE oracles match the tools' real output; S-NOPOPPLER marked UNCONFIRMED; missing-credential SKIP marker; questions G12, owed items G13 |
+| 7 | 2026-12-18 | applies review round 4 of revision 6 (R6-1 to R6-5), the last round of the budget: tag gate restated in the release engine's form (ancestor plus generated paths, no tree-hash rule) with all consumer-side changes after the tag and the six revision-header failures owned (G14); W1 target rule derived from the code; network table rebuilt mechanically (appendix A) with hook-fired, indexing and release-engine rows NA-16 to NA-20; run mask (section 6.2); one-level submodule init; `--no-index`; `helix_work_dir` called first; nits R6-5; owed tool defects listed in G13 |
+
+## 16. Appendix A — mechanical derivation of the network table
+
+Run 2026-12-18 in the worktree of this revision, tree of commit `2247bfa1`, from the repository root, with `HOME` set to a throwaway directory. Pattern (`PAT`, extended regular expression, applied to each file with comment lines removed by `grep -vE '^\s*#'`):
+
+```
+(^|[^a-zA-Z_-])(curl|wget|ssh|scp|rsync|ls-remote|fetch|clone|pull|push|submodule (update|add)|claude plugin|pi install|npm install|pip install|docker pull|podman pull|gh |glab )
+```
+
+Command per file: `grep -vE '^\s*#' <file> | grep -cE "$PAT"`. Counts of non-comment hits, measured:
+
+| File | Hits | File | Hits |
+| --- | --- | --- | --- |
+| `scripts/setup.sh` | 31 | `scripts/jev/bootstrap.sh` | 20 |
+| `scripts/update.sh` | 22 | `scripts/sync/sync_step_lib.sh` | 1 |
+| `scripts/post_update_hook.sh` | 9 | `scripts/sync/sync_all_upstreams.sh` | 0 (front end of `sync_all_upstreams.py`) |
+| `scripts/release/release_all.sh` | 47 | `scripts/deepwiki/deepwiki.sh` | 0 (front end of `deepwiki.py`; `urlopen` hit, line 670) |
+| `scripts/release/tag_and_release.sh` | 56 | `scripts/codegraph/codegraph_safe.sh`, `scripts/verify-all-constitution-rules.sh`, `scripts/lib/helix_work_dir.sh`, `scripts/agent_extensions/install_agent_extensions.sh` | 0 |
+| `scripts/install_cli_agent_plugins.sh` | 10 | `scripts/agent_extensions/install_pi_required_packages.sh` | 1 |
+
+Control needles, through the identical command: positive, a line `a git ls-remote b` matches (count 1); negative, a line `plain text only` does not (count 0); in-tree positive, `claude plugin marketplace add` is found 3 times in `scripts/install_cli_agent_plugins.sh` (the call and two warning texts). The needles run in the same shell as the scans, so a broken pattern or a blind pipeline shows as a failed needle.
+
+Reachability from each hit to a row was read by hand: hits of `setup.sh` give NA-01 to NA-03, NA-19 and the hook run; hits of `update.sh` give NA-02 and NA-04; `post_update_hook.sh` and its helpers give NA-06 (step 4b, 4g), NA-16 (4e), NA-17 (5c, 5d) and NA-18 (5e); `release_all.sh` and `tag_and_release.sh` give NA-20. Gate scripts: `grep -lE "$PAT" scripts/gates/*.sh scripts/verify-all-constitution-rules.sh` lists 24 files, of which one runs a remote command outside text (`cm_gitlink_on_remote.sh`, `--online` only, line 75); the others quote the tokens in text or fixtures.
+
+Honest boundary (§11.4.6). The scan finds textual tokens. It cannot see a command assembled in a variable, a call made through a Python or Go helper whose source was not scanned (only `deepwiki.py`, `scripts/sync/robustness_checks.py` and the `scripts/jev` Python files were searched for `urllib`, `requests.`, `http.client`, `socket.` and `urlopen`; `deepwiki.py` is the one runtime hit), or a network use inside an external CLI (`claude plugin`, `lumen`, `firebase`, `gh`): those are marked UNCONFIRMED in the rows. A row can therefore be missing; the class check of section 6.1 (a new action is a row first) covers that, and each run's evidence under the NA-05 form shows an undiscovered call as a failure.
