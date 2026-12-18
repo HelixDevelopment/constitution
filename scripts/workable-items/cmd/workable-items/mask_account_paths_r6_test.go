@@ -252,7 +252,7 @@ func TestMaskR6Utf16DatabaseIsRefused(t *testing.T) {
 			r := mk3Apply(t, dbPath)
 			mk3Refused(t, r, "a UTF-16 database")
 			r6Contains(t, r, "encoding")
-			if strings.Contains(r.out, "hold no occurrence") {
+			if strings.Contains(r.out, "no occurrence found in the schema text") {
 				t.Errorf("a refused run printed the success line")
 			}
 		})
@@ -270,7 +270,7 @@ func TestMaskR6SchemaTextResidueIsExitFourNeverClean(t *testing.T) {
 	if r.code != wantResidueExit {
 		t.Errorf("exit %d, want %d", r.code, wantResidueExit)
 	}
-	if strings.Contains(r.out, "hold no occurrence") {
+	if strings.Contains(r.out, "no occurrence found in the schema text") {
 		t.Errorf("the success line was printed although the schema text holds the name")
 	}
 }
@@ -291,7 +291,7 @@ func TestMaskR6SchemaTextAcrossOverflowSplit(t *testing.T) {
 		if !contiguous {
 			split++
 		}
-		if r.code != wantResidueExit || strings.Contains(r.out, "hold no occurrence") {
+		if r.code != wantResidueExit || strings.Contains(r.out, "no occurrence found in the schema text") {
 			t.Fatalf("pad %d: exit %d (want %d), contiguous=%v, out=%q", pad, r.code, wantResidueExit, contiguous, strings.ReplaceAll(r.out, fakeAccount, "<U>"))
 		}
 	}
@@ -570,7 +570,7 @@ func TestMaskR6RawBytesSeeWhatTheDecodedCheckCannot(t *testing.T) {
 		if r.code != wantResidueExit {
 			t.Errorf("bigEndian=%v: exit %d, want %d", order, r.code, wantResidueExit)
 		}
-		if strings.Contains(r.out, "hold no occurrence") {
+		if strings.Contains(r.out, "no occurrence found in the schema text") {
 			t.Errorf("bigEndian=%v: the success line was printed with the name in a blob", order)
 		}
 	}

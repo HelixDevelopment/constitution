@@ -19,7 +19,8 @@
 // reproduction/investigation stamps do not: they are part of the body record
 // lines, and this verb rewrites text, not state. A rewrite after which
 // `validate` reports something new is rolled back. The file is then VACUUMed so no freed page keeps the old bytes,
-// and the raw file is checked, also when no cell needed a rewrite. Without
+// and the raw file is checked, also when no cell needed a rewrite (the rebuild
+// is unconditional under --apply). Without
 // --apply the file is opened read-only; each changed line is listed old -> new with the
 // name shown as <U>. A value it cannot rewrite (a blob, a WITHOUT ROWID table,
 // a result that still holds the name) refuses the whole run.
@@ -109,7 +110,7 @@ func maskAccountPathsCmd(args []string) int {
 	if unusableText(name) {
 		return fail("the account name holds a control character or invalid UTF-8")
 	}
-	nameRE = regexp.MustCompile("(?i)" + regexp.QuoteMeta(name))
+	nameRE = maskNameRE(name)
 	if nameRE.MatchString(maskName) {
 		return fail("the account name is part of the replacement %s", maskName)
 	}
@@ -195,26 +196,11 @@ func maskAccountPathsCmd(args []string) int {
 			fmt.Printf("mask-account-paths: %d cell(s) rewritten in one transaction\n", written)
 		}
 	}
-	// The decoded content (schema text, every cell) is read before the raw bytes:
-	// it sees what a raw search cannot (a name split across a page boundary, an
-	// encoding the raw search does not know). Both must pass before the verb says
-	// the file is clean.
-	if written == 0 {
-		// No cell to rewrite, yet freed pages may still hold the name.
-		if where, err := maskLogicalResidue(db, nameRE); err != nil {
-			return residue("%v", err)
-		} else if where != "" {
-			return residue("the name is still present in %s, which this verb does not rewrite", where)
-		}
-		held, err := maskResidue(abs, name)
-		if err != nil {
-			return residue("%v", err)
-		}
-		if held == "" {
-			return exitOK
-		}
-	}
-	// Freed pages and record slack still hold the old bytes until a rebuild.
+	// Always rebuild, whether or not a cell was rewritten: freed pages and record
+	// slack hold old bytes that no search of the live content can rule out, and
+	// whether the raw search can see them depends on the page layout. After the
+	// rebuild the decoded content (schema text, every cell, index shape checked
+	// at the gate) is read first, then the compacted raw bytes.
 	if _, err := db.Exec(`VACUUM`); err != nil {
 		return residue("VACUUM failed, the file may still hold the name: %v", err)
 	}
@@ -226,6 +212,9 @@ func maskAccountPathsCmd(args []string) int {
 	if err := db.Close(); err != nil {
 		return residue("close: %v", err)
 	}
+	if maskAfterRebuild != nil {
+		maskAfterRebuild(abs)
+	}
 	held, err := maskResidue(abs, name)
 	if err != nil {
 		return residue("%v", err)
@@ -233,7 +222,7 @@ func maskAccountPathsCmd(args []string) int {
 	if held != "" {
 		return residue("the name is still present in the bytes of %s", held)
 	}
-	fmt.Println("mask-account-paths: masked, database rebuilt; the schema text, every cell (decoded) and the raw bytes (UTF-8 and UTF-16) hold no occurrence")
+	fmt.Println("mask-account-paths: masked, database rebuilt; no occurrence found in the schema text, in any decoded cell, or in the raw bytes (UTF-8 and UTF-16 either order at any offset, Unicode case folded)")
 	return exitOK
 }
 
@@ -306,6 +295,11 @@ var maskAfterStamps func(*sql.Tx)
 // maskDriver is the database/sql driver name the write handle is opened with
 // (a test registers a counting wrapper under another name).
 var maskDriver = "sqlite3"
+
+// maskAfterRebuild is a test seam: called once after the rebuild and the close,
+// right before the raw search, so a test can leave the name in the raw bytes
+// where the decoded content does not hold it.
+var maskAfterRebuild func(path string)
 
 // maskBeforeCommit is a test seam: called once, right before the commit.
 var maskBeforeCommit func()
@@ -590,28 +584,47 @@ func newViolations(before, after []string, nameRE *regexp.Regexp, roots []string
 	return added
 }
 
-// maskResidue names the database file (or sidecar) whose raw bytes still hold
-// the name, "" when none does. The name is searched as UTF-8 and as UTF-16
-// (both byte orders), in the case it was given, lower and upper case; ASCII
-// letters are folded. A name that a b-tree splits across a page boundary is NOT
-// found here (its two halves are on different pages); maskLogicalResidue reads
-// the decoded content and is the check for that.
-func maskResidue(abs, name string) (string, error) {
-	var pats [][]byte
-	for _, v := range []string{name, strings.ToLower(name), strings.ToUpper(name)} {
-		pats = append(pats, []byte(v))
+// maskNameRE is the one pattern every check of the verb uses: the name, any
+// Unicode case (simple folding).
+func maskNameRE(name string) *regexp.Regexp {
+	return regexp.MustCompile("(?i)" + regexp.QuoteMeta(name))
+}
+
+// maskBytesHold reports whether b holds the name in any encoding the verb knows:
+// UTF-8, and UTF-16 in either byte order read from EITHER byte offset (a name at
+// an odd offset of a blob or a page is not 2-byte aligned), each time with
+// Unicode case folding. Layout independent: it needs the name contiguous in b,
+// and nothing about where b starts.
+func maskBytesHold(b []byte, nameRE *regexp.Regexp) bool {
+	if nameRE.Match(b) {
+		return true
+	}
+	for off := 0; off < 2; off++ {
+		if len(b)-off < 2 {
+			break
+		}
 		for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
-			u := utf16.Encode([]rune(v))
-			b := make([]byte, 2*len(u))
-			for i, c := range u {
-				order.PutUint16(b[2*i:], c)
+			u := make([]uint16, (len(b)-off)/2)
+			for i := range u {
+				u[i] = order.Uint16(b[off+2*i:])
 			}
-			pats = append(pats, b)
+			if nameRE.MatchString(string(utf16.Decode(u))) {
+				return true
+			}
 		}
 	}
-	for i := range pats {
-		pats[i] = foldASCII(pats[i])
-	}
+	return false
+}
+
+// maskResidue names the database file (or sidecar) whose raw bytes still hold
+// the name, "" when none does. The whole file is searched as UTF-8 and as UTF-16
+// (both byte orders, both byte offsets) with Unicode case folding. After the
+// VACUUM the file is compact, but a name that a b-tree splits across a page
+// boundary is still NOT contiguous here; maskLogicalResidue reads the decoded
+// content and is the check for that. Whether the name is split is a property of
+// the page layout, which is why neither check is trusted alone.
+func maskResidue(abs, name string) (string, error) {
+	nameRE := maskNameRE(name)
 	for _, f := range []string{abs, abs + "-wal", abs + "-journal"} {
 		raw, err := os.ReadFile(f)
 		if os.IsNotExist(err) && f != abs {
@@ -620,27 +633,11 @@ func maskResidue(abs, name string) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("cannot re-read %s: %w", filepath.Base(f), err)
 		}
-		raw = foldASCII(raw)
-		for _, p := range pats {
-			if bytes.Contains(raw, p) {
-				return filepath.Base(f), nil
-			}
+		if maskBytesHold(raw, nameRE) {
+			return filepath.Base(f), nil
 		}
 	}
 	return "", nil
-}
-
-// foldASCII lower-cases the ASCII letters of b in a copy, byte by byte (no
-// UTF-8 decoding: the raw file holds anything).
-func foldASCII(b []byte) []byte {
-	out := make([]byte, len(b))
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			c += 'a' - 'A'
-		}
-		out[i] = c
-	}
-	return out
 }
 
 // maskLogicalResidue reads the DECODED content: every column of sqlite_master
@@ -649,23 +646,7 @@ func foldASCII(b []byte) []byte {
 // file search cannot see a name a b-tree splits across a page boundary or an
 // encoding it does not search for; this can (R5-3).
 func maskLogicalResidue(db querier, nameRE *regexp.Regexp) (string, error) {
-	holds := func(b []byte) bool {
-		if nameRE.Match(bytes.ToValidUTF8(b, []byte{0})) {
-			return true
-		}
-		if len(b) >= 2 {
-			for _, order := range []binary.ByteOrder{binary.LittleEndian, binary.BigEndian} {
-				u := make([]uint16, len(b)/2)
-				for i := range u {
-					u[i] = order.Uint16(b[2*i:])
-				}
-				if nameRE.MatchString(string(utf16.Decode(u))) {
-					return true
-				}
-			}
-		}
-		return false
-	}
+	holds := func(b []byte) bool { return maskBytesHold(b, nameRE) }
 	scan := func(where, q string) (string, error) {
 		rows, err := db.Query(q)
 		if err != nil {
@@ -812,6 +793,8 @@ var virtualTableSQL = regexp.MustCompile(`(?is)^\s*create\s+virtual\s+table\b`)
 //     shadow tables, a contentless one cannot be read) and any table SQLite
 //     classifies as virtual or shadow, whatever its name;
 //   - any WITHOUT ROWID table (its rows have no row id to address or track);
+//   - any expression index or partial index (its keys can hold a value no cell
+//     holds; a plain column index only repeats cell values);
 //   - any foreign key (an action can change a cell the verb never named).
 func requireAnalysableDatabase(db querier) error {
 	var enc string
@@ -855,6 +838,31 @@ func requireAnalysableDatabase(db querier) error {
 		return err
 	}
 	rows.Close()
+	// An index key can hold a value no cell and no schema text holds (an
+	// expression builds it; a partial index stores a subset): refuse both. The
+	// tracker's own indexes are plain column indexes, whose keys are cell values
+	// the decoded check reads.
+	var oddIndexes []string
+	irows, err := db.Query(`SELECT m.name FROM sqlite_master m WHERE m.type='index' AND m.sql IS NOT NULL
+		AND (EXISTS (SELECT 1 FROM pragma_index_xinfo(m.name) x WHERE x.cid = -2)
+		  OR EXISTS (SELECT 1 FROM pragma_index_list(m.tbl_name) il WHERE il.name = m.name AND il.partial <> 0))
+		ORDER BY m.name`)
+	if err != nil {
+		return err
+	}
+	for irows.Next() {
+		var n string
+		if err := irows.Scan(&n); err != nil {
+			irows.Close()
+			return err
+		}
+		oddIndexes = append(oddIndexes, n)
+	}
+	if err := irows.Err(); err != nil {
+		irows.Close()
+		return err
+	}
+	irows.Close()
 	var shadows, noRowid, withFK []string
 	for _, name := range plain {
 		var typ string
@@ -884,6 +892,7 @@ func requireAnalysableDatabase(db querier) error {
 	add(triggers, "trigger(s) (a trigger writes outside the plan):")
 	add(views, "view(s) the tracker schema does not declare:")
 	add(virtuals, "virtual table(s) (a full-text or other module table: its stored content and shadow tables cannot be compared, a contentless one cannot be read):")
+	add(oddIndexes, "expression or partial index(es) (the keys can hold a value no cell holds):")
 	add(shadows, "table(s) SQLite classifies as virtual or shadow tables:")
 	add(noRowid, "WITHOUT ROWID table(s) (no row id to address or track):")
 	add(withFK, "table(s) with a foreign key (a foreign-key action can change a cell the verb did not name):")

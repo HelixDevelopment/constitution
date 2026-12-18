@@ -1,6 +1,6 @@
 # Local account name masking — structural replacement
 
-**Revision:** 8
+**Revision:** 9
 **Last modified:** 2026-12-18T13:00:00Z
 
 ## Class
@@ -369,7 +369,7 @@ be closed, and no claim of that kind is made for the replacement either. What ch
 | what the verb accepts | everything not on a list of refused features, then an invariant over what it had enumerated | it REFUSES (exit 1, file untouched, also on a dry run) any database feature it cannot fully analyse: encoding other than UTF-8, trigger, view the tracker schema does not declare, virtual table (decided by `sqlite_master`, not by a pragma type), table SQLite classes as shadow, `WITHOUT ROWID` table, any foreign key, an `item_history` with other columns |
 | what is verified after the writes | the cells outside an allowed set were compared; allowed cells were excluded (R5-1: a stamp's foreign-key action could reset a planned cell after its read-back) | the expected final value of EVERY cell of every table is computed from the snapshot before the first write and the plan alone, and the snapshot after the last write (stamps and audit rows included) must equal it cell by cell; schema hash and table list too |
 | stamp time and audit row | `datetime('now')` inside the statements; id left to AUTOINCREMENT | one time read from SQLite and written as a value; the audit row id decided in Go (`max(id, sequence) + 1`), all ten columns written; the expected `sqlite_sequence` value computed in Go |
-| residue | raw UTF-8 bytes only; a UTF-16 database or a name split across pages gave "raw file holds no occurrence" (R5-3) | decoded check (every column of `sqlite_master`, every cell, blobs also as UTF-16) AND raw bytes (UTF-8, UTF-16LE, UTF-16BE, ASCII case folded) of the file, `-wal` and `-journal`; the success line only when both are clean; a name a b-tree splits across non-adjacent pages is found by the decoded check only |
+| residue | raw UTF-8 bytes only; a UTF-16 database or a name split across pages gave "raw file holds no occurrence" (R5-3) | decoded check (every column of `sqlite_master`, every cell, blobs also as UTF-16 at both byte offsets) AND raw bytes (UTF-8, UTF-16LE, UTF-16BE, both byte offsets, Unicode simple case folding) of the file, `-wal` and `-journal`, after an unconditional `VACUUM`; the success line only when both are clean; a name a b-tree splits across non-adjacent pages is found by the decoded check only (S1: expression and partial indexes are refused because their keys are read by neither check) |
 | `-0.0` (R5-4) | `quote()` prints it as `0.0` | the snapshot also keeps the IEEE bits of every REAL |
 
 Deviation from "refuse any view": the real tracker schema declares one view (`test_diary_summary`), so refusing all
@@ -469,11 +469,59 @@ Survivors, judged:
 - V2 (table list compare): the table list is derived from `sqlite_master`, whose hash is compared separately.
 - S3b (`rootpage` in the schema hash): a changed root page with an equal schema text, names and cells needs
   `writable_schema` and is corruption; no test builds it. Not claimed covered.
-- R1b (upper-case raw pattern): the raw search folds ASCII case, so the lower-case pattern covers it.
+- R1b (upper-case raw pattern): was judged equivalent in round 5 and is NOT equivalent for a non-ASCII name (S1-5, killed by the K4 test). The patterns are gone: one Unicode-folding expression now serves every check, and the mutant that makes it case-sensitive is killed.
 - R2c (`ToValidUTF8` before the name match): the regular expression matches the name in invalid UTF-8 too.
 
 Not covered, stated: a raw-file search cannot find a name split over two non-adjacent pages (the decoded check
-does); a UTF-16 blob read at an odd offset is found by the raw bytes only; a leftover `-wal` is deleted by SQLite
+does, for text cells, schema text and blobs in UTF-8 and in UTF-16 at either byte offset, and it does not read
+index keys, which is why expression and partial indexes are refused); case folding is simple folding, not the
+multi-character folds; a leftover `-wal` is deleted by SQLite
 when the file is opened, so no test reaches a raw hit from a sidecar through the verb (the helper is tested on its
 own); the lost-update class in `update` and `reopen` stays owed
 ([findings](workable_items_lost_update_state_read_outside_tx.md)).
+
+## v2 review round S1 (fresh budget, round 1): the residue class, fixed at the class level
+
+The reviewer found that every residue check searches bytes or cells in particular encodings and at particular
+offsets, and loses to a layout nobody enumerated: S1-1 (a UTF-16 name at an odd byte offset inside a blob that the
+rebuild splits over two pages), S1-2 (an expression index whose keys hold the name while no cell and no schema text
+does), S1-5 (a non-ASCII name: a case variant in a freed page, and the zero-cell path that skipped the rebuild),
+S1-3 and S1-4 (three mutants of the verification code that no test of the suite killed), S1-6 and S1-7 (claims
+beyond the tests, a trailer layout).
+
+| Class member | Replacement |
+| --- | --- |
+| UTF-16 read at offset 0 only | one function, `maskBytesHold`, serves the raw file AND every decoded cell: UTF-8, then UTF-16LE and UTF-16BE read from byte offset 0 and from byte offset 1, each time matched with one Unicode-folding expression (`maskNameRE`) |
+| separate ASCII-folded byte patterns for the raw file | gone; the raw file goes through the same function, so the two checks cannot disagree on encoding or case |
+| index keys unread | an index with an expression column (`pragma_index_xinfo` cid -2) or a `WHERE` clause (`pragma_index_list` partial) is refused with the table list; the tracker's 25 indexes are plain column indexes (checked), whose keys repeat cell values |
+| rebuild only when a cell was rewritten | `--apply` always runs `VACUUM`, then the decoded check, then the raw check |
+| success line claimed "UTF-8 and UTF-16" | "no occurrence found in the schema text, in any decoded cell, or in the raw bytes (UTF-8 and UTF-16 either order at any offset, Unicode case folded)"; the README states what a split name needs |
+
+Adopted tests (`mask_account_paths_s1_test.go`): the reviewer's K1 to K4 and the split-layout probes (S1-1 with
+both byte orders, S1-2 with expression and partial indexes, on a dry run too, S1-5 with four case forms), plus the
+class tests: `maskBytesHold` at every offset, both orders, the shortest name in an exact buffer, negative controls;
+a quoted name; the raw search as the last gate (a seam appends the name after the rebuild: exit 4); a zero-cell run
+leaves `freelist_count` 0.
+
+Mutants of the residue and verification code (each an exact-once replacement, detector: the whole `^TestMask`
+suite with `-failfast`): 34 distinct mutants, 32 killed, 2 not killed and judged:
+
+- RV10 (decoded schema scan reads `sql` only): EQUIVALENT for a database SQLite can open without
+  `writable_schema`: every named `sqlite_master` row whose `sql` is NULL is an `sqlite_autoindex_<table>_N` whose name
+  derives from its table's name, which that table's `sql` holds; `type` is a fixed word; `tbl_name` of an index is in
+  its `sql`; triggers and virtual tables are refused. A test would have to corrupt the schema table by hand.
+- N16 (schema scan, the first draft): the mutant kept the original scan reachable, so it changed nothing (a bad
+  mutant); its replacement N16b (the scan query returns no row) is killed.
+
+Reviewer mutants RV1, RV5, RV12 and R1b are killed by the suite itself; RV1 by `TestMaskS1K1BlobSameLengthSeam`,
+RV5 and RV12 by the `maskBytesHold` test, R1b by the generated-columns suite and the non-ASCII freed-page tests.
+New mutants derived (N1 to N21 in the evidence list): one byte order only, UTF-8 skipped, minimum length, `-wal` or
+`-journal` skipped, no rebuild, either verdict ignored, expression or partial index not seen, index gate narrowed,
+UTF-16 last unit dropped, name not quoted: N9 (raw verdict ignored) first SURVIVED and led to the
+`maskAfterRebuild` seam and its test; N18 (name not quoted) first SURVIVED and led to the quoted-name test; both are
+then killed.
+
+Not covered, stated: an index key the decoded check cannot read is refused rather than read; simple case folding
+only (no multi-character folds); a name split over pages is found by the decoded check, which reads cells, not pages,
+so a copy of the name in a structure that is neither a cell, the schema text nor an index key (none is known for a
+database SQLite opens without `writable_schema`) is seen only if the raw bytes hold it contiguously.

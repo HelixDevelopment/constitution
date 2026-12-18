@@ -261,14 +261,16 @@ it walks every table from the schema, so a new column is covered without an edit
   old -> new with the account name shown as `<U>`.
 - With `--apply` each affected item gets one `Updated` history row (it names the
   columns and the rewritten `item_history` row ids, never the old value),
-  `items.last_modified` of each affected item moves (and `meta.last_modified` of a masked `meta` row, only that row), the file is `VACUUM`ed and then checked
-  twice: the decoded content (every column of `sqlite_master`, every cell of every
-  table, blobs also as UTF-16) and the raw bytes of the file, `-wal` and
-  `-journal` (UTF-8, UTF-16LE and UTF-16BE, ASCII case folded). Both checks also
-  run when no cell needed a rewrite. The success line is printed only when both
-  found nothing. The raw search needs the name contiguous in the file; a name a
-  b-tree splits across two non-adjacent pages is found by the decoded check only,
-  which is why both run.
+  `items.last_modified` of each affected item moves (and `meta.last_modified` of a masked `meta` row, only that row), the file is `VACUUM`ed
+  (always, also when no cell needed a rewrite: a freed page can hold the name, and whether a
+  search could see it depends on the page layout) and then checked twice: the decoded content
+  (every column of `sqlite_master`, every cell of every table, blobs also as UTF-16) and the raw bytes of the
+  file, `-wal` and `-journal`. Every search folds Unicode case (simple folding as Go's `(?i)` does it; a multi-character fold such as `ß` to `SS` is not applied) and looks for the name as UTF-8 and as
+  UTF-16 in both byte orders at EITHER byte offset (a name in a blob or a page need not be 2-byte aligned).
+  The success line is printed only when both found nothing. The raw search needs the name
+  contiguous in the file, so a name a b-tree splits across two non-adjacent pages is found by the
+  decoded check only (both are tested with blobs of both byte orders and with odd and even offsets);
+  index keys are not read, which is why an expression index and a partial index are refused (below).
 - A table without an `atm_id` column (`meta`, `group_paths`, a custom table) and
   a row whose `atm_id` is empty get no history row.
 - The reproduction and investigation `*_updated_at` / `*_updated_by` stamps do not
@@ -292,11 +294,15 @@ it walks every table from the schema, so a new column is covered without an edit
   tracker's own `test_diary_summary` view is allowed, because the real tracker
   has it); any virtual table (full-text included, contentless too) and any table
   SQLite classes as a shadow table; any `WITHOUT ROWID` table; any table with a
-  foreign key (an action can change a cell the verb never named); an
+  foreign key (an action can change a cell the verb never named); any
+  expression index or partial index (its keys can hold a value no cell holds; the plain column indexes of the
+  tracker repeat cell values and are accepted); an
   `item_history` table with columns other than the ten the audit row writes; a
   connection without immediate foreign keys; a cell whose `atm_id` names no item.
-  Refusing is the rule for everything not listed as handled: the verb does not
-  try to reason about features it enumerated.
+  The list is what the verb was written and tested to refuse; it does not claim
+  that no other SQLite feature can hide a copy of the name (a feature nobody
+  listed is not claimed to be handled), and the verb does not try to reason
+  about the ones it enumerated.
 - Each cell is written with `UPDATE OR ABORT` (a table's `ON CONFLICT REPLACE`
   never deletes another row to make room) and read back. The final-state check
   is independent of the writes: before the first write a snapshot holds, for
