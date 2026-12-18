@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:13:20Z |
+| Last modified | 2026-12-18T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -112,10 +112,11 @@ defects and does not pass a certified-nothing instrument.
 - `Constitution.md` §11.4.201, §11.4.273 — the anchors.
 
 ## Last verified
-2026-12-04T19:13:20Z — `bash scripts/gates/cm_control_needle_required.sh` → exit `1` on this checkout (acceptance
-seam absent, therefore `A5` BLIND):
+2026-12-18 — `bash scripts/gates/cm_control_needle_required.sh --reader scripts/lib/critical_blocker_gate.sh` → exit `1`. The acceptance seam is readable and `A5` is a certified FAIL: A5 counts only non-carrier text inside the body of `cbg_validate_waiver` (seam-only needle `cbg_validate_(waiver)(\(|[[:space:]])`, count 2), and the body does not yet emit the refusal codes (owed wiring, `CON-PENDING-NEEDLE-GATES`):
 
 ```text
-CN-VERDICT	CNR-A5-WIRED-AT-SEAM	BLIND	the acceptance seam is unreadable at .../scripts/lib/critical_blocker_gate.sh — the wiring question is UNDECIDED, and undecided is never reported as wired
-CN-SUMMARY	CM-CONTROL-NEEDLE-REQUIRED	PASS=5 FAIL=0 BLIND=1 SKIP=0
+CN-VERDICT	CNR-A5-WIRED-AT-SEAM	FAIL	... (cbg_validate_waiver) never emits control_needle_ABSENT or control_needle_BLIND in non-comment code (0 matches, CERTIFIED by control needle ...)
+CN-SUMMARY	CM-CONTROL-NEEDLE-REQUIRED	PASS=5 FAIL=1 BLIND=0 SKIP=0
 ```
+
+Older run, 2026-12-04, before the seam existed in this tree: `A5` BLIND, `PASS=5 FAIL=0 BLIND=1`.
