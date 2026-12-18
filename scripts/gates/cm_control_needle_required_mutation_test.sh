@@ -116,6 +116,27 @@ res_a3=$(cn_verdict_of "$TMP/res.out" CNR-A3-BLIND-NEEDLE-DISTINCT)
 if [ "$res_a3" = PASS ]; then ok "CNR-A3 restored to PASS — the flip tracks the mutation in both directions"
 else bad "CNR-A3 = $res_a3 after restore; a one-way flip does not demonstrate a pair"; fi
 
+# --- needle-name guard (G3): the A5 control needle must name a symbol that EXISTS in the reader -----
+# Wrong/removed needle name => the gate reports BLIND forever (the original defect: 'open_blocker_gate').
+say '--- needle-name guard: A5 needle must exist in the real reader ---'
+NN_TMP=$(mktemp -d "${TMPDIR:-/tmp}/cm_cnr_nn.XXXXXX") || exit 2
+mkdir -p "$NN_TMP/gates/lib"
+cp "$SELF_DIR/cm_control_needle_required.sh" "$NN_TMP/gates/" && cp "$SELF_DIR"/lib/*.sh "$NN_TMP/gates/lib/"
+printf 'cbg_validate_waiver() { :; }\n' > "$NN_TMP/with_needle.sh"
+printf '# no acceptance function here\n' > "$NN_TMP/no_needle.sh"
+sed "s/'cbg_validate_waiver'/'open_blocker_gate'/" "$NN_TMP/gates/cm_control_needle_required.sh" > "$NN_TMP/gates/mut_gate.sh"
+NN_READER="$SELF_DIR/../lib/critical_blocker_gate.sh"
+nn_v() { bash "$1" --reader "$2" 2>&1 | grep -F "$3" | cut -f3; }
+_r=$(nn_v "$SELF_DIR/cm_control_needle_required.sh" "$NN_READER" CNR-A5-WIRED-AT-SEAM)
+if [ "$_r" != BLIND ] && [ -n "$_r" ]; then ok "real reader: CNR-A5-WIRED-AT-SEAM = $_r (needle sees the file, not BLIND)"; else bad "real reader: CNR-A5-WIRED-AT-SEAM = '$_r' — the needle name does not exist in the reader (BLIND)"; fi
+_r=$(nn_v "$SELF_DIR/cm_control_needle_required.sh" "$NN_TMP/with_needle.sh" CNR-A5-WIRED-AT-SEAM)
+if [ "$_r" = FAIL ]; then ok "fixture reader holding the needle: CNR-A5-WIRED-AT-SEAM = FAIL (seeing, absence real)"; else bad "fixture reader with needle: CNR-A5-WIRED-AT-SEAM = '$_r' (expected FAIL)"; fi
+_r=$(nn_v "$SELF_DIR/cm_control_needle_required.sh" "$NN_TMP/no_needle.sh" CNR-A5-WIRED-AT-SEAM)
+if [ "$_r" = BLIND ]; then ok "fixture reader without the needle: CNR-A5-WIRED-AT-SEAM = BLIND"; else bad "fixture reader without needle: CNR-A5-WIRED-AT-SEAM = '$_r' (expected BLIND)"; fi
+_r=$(nn_v "$NN_TMP/gates/mut_gate.sh" "$NN_READER" CNR-A5-WIRED-AT-SEAM)
+if [ "$_r" = BLIND ]; then ok "MUTANT needle renamed to open_blocker_gate: CNR-A5-WIRED-AT-SEAM = BLIND (wrong name is detected)"; else bad "MUTANT wrong needle name: CNR-A5-WIRED-AT-SEAM = '$_r' (expected BLIND)"; fi
+rm -rf "${NN_TMP:?}"
+
 # --- the tracked library was never touched -----------------------------------
 sum_after=$(sha256sum "$LIB" | cut -d' ' -f1)
 if [ "$sum_before" = "$sum_after" ]; then ok "tracked library unchanged (sha256 $sum_before) — single-resource-owner respected (§11.4.84)"
