@@ -1,6 +1,6 @@
 # Findings — index
 
-**Revision:** 11
+**Revision:** 12
 **Last modified:** 2026-12-18T00:00:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is

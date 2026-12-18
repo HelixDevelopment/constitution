@@ -16,8 +16,29 @@ Purpose
           `${1:?}`, or only pass it whole to a function that does (derived to a fixpoint);
     * S4  every expansion of a variable that holds a creator's result is `${V:?}`, or the whole word as the
           first argument of such a guarded function, or printed;
-    * S0  the instrument is not blind: at least 40 creator sites and the known creators/guards were derived.
-  Modes: check, info, sites, cut, cutcall, funcs (sites/cut/cutcall/funcs feed the injection runs of the test).
+    * S4b every variable that is USED as a place (git -C V, --root V, cd V, an argument of rm/mkdir/chmod/touch/..., the last
+          argument of cp/mv, a redirection target, the target of git init/clone), wherever it came from, must be non-empty by
+          construction (every assignment is a literal, `${V:?}`, a path under such a variable, or a substitution followed by a
+          terminating handler) or be guarded at the use;
+    * S5  closed world: whatever the analysis cannot follow is a finding. eval, alias, source/., builtin, coproc, the `function`
+          keyword, `command` other than -v/-V, `bash -c`, `export -f`, namerefs, `printf -v`, a trap with a command string,
+          process substitution, backticks, a command substitution inside arithmetic or in an unquoted heredoc body, grouping
+          (subshell, brace group) inside a substitution, a command word that is not a plain literal (a backslash, quotes, a
+          variable, a line continuation), a function defined twice, nested, spelled `name ()` or shadowing a command, `set -o
+          pipefail` missing or switched off;
+    * S1b a creator substitution must be ONE command (the status of `clone x; true` is true's) and its assignment must not run in
+          a subshell or a pipeline stage (the variable would be lost to the caller).
+  Modes: check, info, sites, cut, cutcall, funcs (they feed the injection runs of the test) and instrument, census (the run-time
+  census: `instrument` writes a copy whose creator functions log their caller line, `census` compares the log of one unchanged run
+  with the creator calls of the text and demands EQUALITY, so a call the text analysis does not see, or a site the run never made, fails).
+Limits (stated, not hidden)
+  This is a lexical analysis of bash, not a bash interpreter. It does not model: indirect expansion (${!x}), a function body built
+  at run time, a command word produced by a glob or by IFS splitting of an unquoted expansion, `case` patterns inside a subshell
+  (the paren depth is approximate), `declare` forms other than -n/-f, a here-document used as a script (`bash <<EOF`), and any
+  construct this file's closed-world list does not name. What stands behind those gaps is not the lexical analysis: the census
+  of an unchanged run (equality of creator calls with the text), the injection of a failure at every site, and the empty-argument
+  call of every path-taking function, each executed by the test. A construct that evades both the list and the census (it
+  would have to call no creator function at a line the census attributes elsewhere) is NOT claimed to be caught.
 Usage:   fixture_site_property.py <mode> <script> [args]
 Exit:    check: 0 no finding, 1 findings (printed), other modes 0, 2 usage.
 Dependencies: python3 (standard library only). Classification: universal (§11.4.17).
@@ -26,6 +47,8 @@ import re, sys
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
     _ge_os.environ.pop(_ge_v, None)
+
+LEX_FLAGS = set()  # (line, kind): constructs the analysis cannot follow; analyse() turns each into a finding (closed world)
 
 KW_OPEN = {"for", "while", "until", "if", "case", "select"}
 KW_CLOSE = {"done", "fi", "esac"}
@@ -46,6 +69,9 @@ def lex(text, base_line=1):
             c = text[j]
             if c == "(" and text.startswith("()", j) and j > start:
                 j += 2
+                continue
+            if c == "&" and ((j > start and text[j - 1] in "<>") or (j == start and text.startswith("&>", j))):
+                j += 1  # >&2, 2>&1, &>file: part of the redirection word
                 continue
             if c in " \t\n;&|()":
                 break
@@ -77,15 +103,18 @@ def lex(text, base_line=1):
                 j, line = skip_brace(j + 1, line)
                 continue
             if c == "`":
+                LEX_FLAGS.add((line, "backtick command substitution"))
                 k = text.find("`", j + 1)
                 k = n - 1 if k < 0 else k
                 line += text.count("\n", j, k)
                 j = k + 1
                 continue
+            if c in "<>" and j + 1 < n and text[j + 1] == "(":
+                LEX_FLAGS.add((line, "process substitution"))
             if c == "<" and text.startswith("<<", j) and not text.startswith("<<<", j):
                 m = re.match(r"<<-?\s*(['\"]?)([A-Za-z_][\w]*)\1", text[j:])
                 if m:
-                    pend.append(m.group(2))
+                    pend.append((m.group(2), m.group(1) != ""))
             j += 1
         return j, line
 
@@ -105,6 +134,7 @@ def lex(text, base_line=1):
                 j, line = skip_brace(j + 1, line)
                 continue
             if c == "`":
+                LEX_FLAGS.add((line, "backtick command substitution"))
                 k = text.find("`", j + 1)
                 k = n - 1 if k < 0 else k
                 line += text.count("\n", j, k)
@@ -114,6 +144,11 @@ def lex(text, base_line=1):
 
     def skip_paren(j, line):  # text[j] == "("
         depth = 0
+        if text.startswith("((", j):  # arithmetic: a command substitution inside it would never be seen
+            e = text.find("))", j)
+            seg = text[j:(n if e < 0 else e)]
+            if "$(" in seg or "`" in seg:
+                LEX_FLAGS.add((line, "command substitution inside arithmetic"))
         while j < n:
             c = text[j]
             if c == "\n":
@@ -169,7 +204,7 @@ def lex(text, base_line=1):
             line += 1
             i += 1
             if pend:
-                for tag in pend:
+                for tag, quoted in pend:
                     while i < n:
                         e = text.find("\n", i)
                         e = n if e < 0 else e
@@ -178,6 +213,8 @@ def lex(text, base_line=1):
                         line += 1
                         if row.strip() == tag:
                             break
+                        if not quoted and ("$(" in row or "`" in row):
+                            LEX_FLAGS.add((line - 1, "command substitution in an unquoted heredoc body"))
                 pend = []
             continue
         if c in " \t":
@@ -209,27 +246,45 @@ def lex(text, base_line=1):
 
 
 def commands(toks):
-    """split tokens into commands: dict(words, op (the operator after it), line, end)."""
-    out, cur, first = [], [], None
+    """split tokens into commands: dict(words, op (the operator after it), line, end, sub). `sub` > 0 when the command runs in a
+    subshell (inside `( )`, or in a brace group that is a pipeline stage or is backgrounded): its assignments are lost to the caller."""
+    out, cur, first, pd = [], [], None, 0
+    opens = []  # indexes (in out) of the open brace groups
     for kind, t, ln in toks:
         if kind == "W":
             if t in ("{", "}") and (not cur or cur[-1][0].endswith("()")):
                 if cur:
-                    out.append({"words": [w for w, _ in cur], "op": "", "line": first, "end": cur[-1][1]})
+                    out.append({"words": [w for w, _ in cur], "op": "", "line": first, "end": cur[-1][1], "sub": pd})
                     cur = []
-                out.append({"words": [t], "op": "", "line": ln, "end": ln, "brace": True})
+                out.append({"words": [t], "op": "", "line": ln, "end": ln, "brace": True, "sub": pd})
+                if t == "{":
+                    opens.append(len(out) - 1)
+                elif opens:
+                    o = opens.pop()
+                    out[-1]["close_of"] = o
                 continue
             if not cur:
                 first = ln
             cur.append((t, ln))
         else:
+            if t == "(" and not (cur and cur[-1][0].endswith("=")):
+                pd += 1
+            elif t == ")" and pd > 0:
+                pd -= 1
             if cur:
-                out.append({"words": [w for w, _ in cur], "op": t, "line": first, "end": cur[-1][1]})
+                out.append({"words": [w for w, _ in cur], "op": t, "line": first, "end": cur[-1][1], "sub": pd})
                 cur = []
-            elif t in ("&&", "||") and out:
+            elif t in ("&&", "||", "|", "|&", "&") and out:
                 out[-1]["op"] = out[-1]["op"] or t
     if cur:
-        out.append({"words": [w for w, _ in cur], "op": "", "line": first, "end": cur[-1][1]})
+        out.append({"words": [w for w, _ in cur], "op": "", "line": first, "end": cur[-1][1], "sub": pd})
+    # a brace group that is a pipeline stage or is backgrounded runs in a subshell
+    for k, c in enumerate(out):
+        if "close_of" in c:
+            o = c["close_of"]
+            if c["op"] in ("|", "|&", "&") or (o > 0 and out[o - 1]["op"] in ("|", "|&")):
+                for i in range(o, k + 1):
+                    out[i]["sub"] = out[i].get("sub", 0) + 1
     # drop leading shell keywords so the first word is the real command
     for c in out:
         w = c["words"]
@@ -357,10 +412,29 @@ def all_subst(cmds):
     return out
 
 
+def creator_head(inner, creators):
+    """(name, single): the creator called by ANY command of a substitution's text, and whether that text is exactly one command."""
+    cs = commands(lex(inner))
+    heads = []
+    for c in walk(cs):
+        k = cmd_word(c["words"])
+        if k < len(c["words"]) and c["words"][k] in creators:
+            heads.append(c["words"][k])
+    return (heads[0] if heads else ""), len(cs) == 1
+
+
 def cmd_word(w):
     """the command word of a command: the first word that is not a variable assignment."""
-    for i, x in enumerate(w):
-        if not is_assign(x):
+    i = 0
+    while i < len(w):
+        x = w[i]
+        if is_assign(x):
+            i += 1
+        elif re.fullmatch(r"[0-9]*(>>?|<|>\||&>>?|<>)", x):  # a redirection operator with its target as the next word
+            i += 2
+        elif re.match(r"^[0-9]*(>>?|<<?<?|>\||&>>?|<>|>&|<&)\S", x):  # redirection with the target attached
+            i += 1
+        else:
             return i
     return len(w)
 
@@ -382,7 +456,9 @@ def creator_set(cmds, fns):
                 k = cmd_word(w)
                 if k < len(w):
                     h = w[k]
-                    if h in ("mkdir", "ginit") or h in creators or (h == "cp" and any(x.startswith("-") and "a" in x for x in w[k + 1:])) or (h == "git" and "init" in w[k + 1:]):
+                    if (h in ("mkdir", "ginit", "mktemp", "install", "rsync", "tar", "mkfifo") or h in creators
+                            or (h in ("cp", "mv") and any(re.fullmatch(r"-[A-Za-z]*[arRlsT][A-Za-z]*|--(archive|recursive|link|symbolic-link)", x) for x in w[k + 1:]))
+                            or (h == "git" and any(x in ("init", "clone", "worktree") for x in w[k + 1:]))):
                         hit = True
                 for s_, _ in all_subst([c]):
                     if first_cmd_word(s_)[0] in creators:
@@ -393,16 +469,37 @@ def creator_set(cmds, fns):
     return creators
 
 
+def terminator(w):
+    """a command that ends the whole script: `exit <non-zero number>`, `setup_bug`, `die` (`return` only leaves a function)."""
+    if not w:
+        return False
+    if w[0] == "exit":
+        return len(w) == 2 and re.fullmatch(r"[1-9][0-9]*", w[1]) is not None
+    return w[0] in ("setup_bug", "die")
+
+
 def handler_ok(cmds, k):
+    """the statement at k is followed by `|| <handler>` and the handler stops the script: a terminator, or a brace group
+    whose LAST command is a terminator (`|| { echo ...; exit 2; }`); `|| echo`, `|| return`, `|| exit "$v"`, `|| true` are not."""
     c = cmds[k]
     if c["op"] != "||" or k + 1 >= len(cmds):
         return False
     w = cmds[k + 1]["words"]
-    if w[0] == "exit":
-        return len(w) > 1 and w[1] not in ("0", "")
-    if w[0] == "return":
-        return len(w) > 1 and w[1] not in ("0", "")
-    return w[0] in ("setup_bug", "die") or (w[0] == "{" and len(cmds) > k + 2 and cmds[k + 2]["words"][0] in ("setup_bug", "die", "echo", "exit"))
+    if w[0] != "{":
+        return terminator(w) and cmds[k + 1]["op"] not in ("|", "|&", "&")
+    depth, j, last = 0, k + 1, None
+    while j < len(cmds):
+        ws = cmds[j]["words"]
+        if ws[0] == "{":
+            depth += 1
+        elif ws[0] == "}":
+            depth -= 1
+            if depth == 0:
+                break
+        elif depth == 1:
+            last = ws
+        j += 1
+    return j < len(cmds) and last is not None and terminator(last)
 
 
 def expansions(masked, var):
@@ -446,12 +543,229 @@ def pathbearing(words, wi, masked, var):
     return False
 
 
+PLAIN = re.compile(r"[A-Za-z_][A-Za-z0-9_.+-]*")  # a plain literal command word: no quote, backslash, expansion or continuation
+OK_HEADS = {"[", "[[", ":", "{", "}", "((", "!", '"$BASH"', '"${BASH}"'}
+# Only text run by the CURRENT shell can reach a shell function: external wrappers (env, timeout, xargs, nice, ...) cannot call
+# a function that is not exported, and exporting one (export -f) is itself a finding.
+RUNNERS = {"eval", "alias", "unalias", "source", ".", "builtin", "coproc", "function"}
+SHELLS = {"bash", "sh", "dash", "ksh", "zsh", "ash", "busybox", "fish", "csh", "tcsh"}
+SHADOW = {"cd", "git", "cp", "mkdir", "rm", "mv", "command", "test", "printf", "echo", "find", "sed", "grep", "cat", "tee", "touch",
+          "ln", "bash", "sh", "python3", "python", "timeout", "pwd", "dirname", "basename", "mktemp", "sort", "chmod", "read", "local",
+          "export", "unset", "set", "shift", "return", "exit", "true", "false", "wait", "kill", "trap", "readlink", "realpath",
+          "tail", "head", "sha256sum", "stat", "diff", "cmp", "awk", "tr", "wc", "ls", "rmdir", "install", "tar", "rsync", "mapfile"}
+
+
+def walk(cmds):
+    """every command, with the commands of every command substitution at any depth."""
+    pats = case_patterns(cmds)
+    for k, c in enumerate(cmds):
+        if k in pats:
+            continue
+        yield c
+        for w in c["words"]:
+            for s_ in find_subst(w)[1]:
+                yield from walk(commands(lex(s_, c["line"])))
+
+
+def case_patterns(cmds):
+    """indexes of the commands that are case patterns (`a | b)`), not commands."""
+    skip, depth = set(), 0
+    for k, c in enumerate(cmds):
+        if c["words"][0] == "case":
+            depth += 1
+        elif c["words"][0] == "esac":
+            depth -= 1
+        if depth > 0 and c["op"] == ")" and c["words"][0] != "case":
+            skip.add(k)
+            j = k - 1
+            while j >= 0 and cmds[j]["op"] == "|":
+                skip.add(j)
+                j -= 1
+    return skip
+
+
+def kw_depths(cmds):
+    out, d = [], 0
+    for c in cmds:
+        out.append(d)
+        if any(x in ("if", "while", "until") for x in c["lead"]) or c["words"][0] in ("for", "case", "select"):
+            d += 1
+        if c["words"][0] in KW_CLOSE:
+            d -= 1
+    return out
+
+
+def closed_world(cmds, fns, text):
+    """S5: everything the analysis cannot follow is a finding. A creator reached through a spelling or a mechanism the checker does
+    not model would be neither checked here nor injected at run time, so such a construct may not appear at all."""
+    bad = []
+    pats = case_patterns(cmds)
+    names = {}
+    for k, c in enumerate(cmds):
+        w = c["words"]
+        if k in pats or c.get("brace"):
+            continue
+        # function definition spellings
+        if w[0].endswith("()") and len(w[0]) > 2:
+            names.setdefault(w[0][:-2], []).append(k)
+            continue
+        if len(w) >= 3 and w[1] == "()":
+            names.setdefault(w[0], []).append(k)
+            continue
+        if c["op"] == "(" and len(w) == 1 and PLAIN.fullmatch(w[0]) and k + 1 < len(cmds) and cmds[k + 1]["words"][0] == "{":
+            bad.append("S5 function definition spelled `name ()`: line %d" % c["line"])
+    for nm, ks in names.items():
+        if len(ks) > 1:
+            bad.append("S5 function %s is defined %d times (a later definition replaces the one analysed): lines %s" % (nm, len(ks), ",".join(str(cmds[k]["line"]) for k in ks)))
+        if nm in SHADOW:
+            bad.append("S5 function %s shadows a command or builtin: line %d" % (nm, cmds[ks[0]]["line"]))
+    depths = kw_depths(cmds)
+    for nm, ks in names.items():
+        for k in ks:
+            inside = [f for f, (a, b) in fns.items() if f != nm and a <= k <= b]
+            if inside or depths[k] > 0:
+                bad.append("S5 function %s is defined inside %s: line %d" % (nm, "function " + inside[0] if inside else "a compound command", cmds[k]["line"]))
+    for c in walk(cmds):
+        w = c["words"]
+        if c.get("brace"):
+            continue
+        for word in w:
+            for s_ in find_subst(word)[1]:
+                for t in lex(s_, c["line"]):
+                    if (t[0] == "O" and t[1] in "()") or (t[0] == "W" and t[1] in ("{", "}")):
+                        bad.append("S5 grouping inside a command substitution (subshell or brace group): line %d: %s" % (c["line"], s_.strip()[:60]))
+                        break
+        k = cmd_word(w)
+        if k >= len(w):
+            continue
+        h = w[k]
+        if h.endswith("()") or (len(w) > k + 1 and w[k + 1] == "()"):
+            continue
+        if not (PLAIN.fullmatch(h) or h in OK_HEADS):
+            bad.append("S5 command word is not a plain literal (%r): line %d: %s" % (h, c["line"], " ".join(w)[:70]))
+            continue
+        rest = w[k + 1:]
+        if h in RUNNERS:
+            bad.append("S5 %s runs text or another command the check cannot follow: line %d" % (h, c["line"]))
+        if h in SHELLS and any(re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", x) for x in rest):
+            bad.append("S5 %s -c runs a command string the check cannot follow: line %d" % (h, c["line"]))
+        if h == "command" and not (rest and rest[0] in ("-v", "-V")):
+            bad.append("S5 `command` other than -v/-V runs a command the check cannot follow: line %d" % c["line"])
+        if h in ("declare", "typeset", "local", "export", "readonly") and any(re.fullmatch(r"-[A-Za-z]*[nf][A-Za-z]*", x) for x in rest):
+            bad.append("S5 %s -n/-f (nameref or exported function): line %d" % (h, c["line"]))
+        if h == "unset" and "-f" in rest or h == "unset" and "-n" in rest:
+            bad.append("S5 unset -f/-n: line %d" % c["line"])
+        if h == "shopt" and any("alias" in x for x in rest):
+            bad.append("S5 shopt expand_aliases: line %d" % c["line"])
+        if h == "printf" and rest and rest[0] == "-v":
+            bad.append("S5 printf -v assigns a variable the check cannot follow: line %d" % c["line"])
+        if h == "trap" and rest and len(rest) >= 2 and not PLAIN.fullmatch(rest[0].strip("'\"")) and rest[0] not in ("-", "-p", "--"):
+            bad.append("S5 trap with a command string: line %d" % c["line"])
+        if h == "set" and any(re.fullmatch(r"-[A-Za-z]*[a][A-Za-z]*", x) for x in rest):
+            bad.append("S5 set -a: line %d" % c["line"])
+    if not re.search(r"(?m)^\s*set\b[^#\n]*-[A-Za-z]*o\s+pipefail", text) and not re.search(r"(?m)^\s*set\s+-[A-Za-z]*e[A-Za-z]*\s+-o\s+pipefail", text):
+        bad.append("S5 `set -o pipefail` is not enabled: a pipeline in a substitution would hide a creator's status")
+    if re.search(r"set\s+\+[A-Za-z]*o\s+pipefail", text):
+        bad.append("S5 `set +o pipefail` switches the status of pipelines off")
+    for ln, kind in sorted(LEX_FLAGS):
+        bad.append("S5 construct the property check cannot follow (%s): line %d" % (kind, ln))
+    return bad
+
+
+def assignments(cmds):
+    """var -> list of (value word or None for an opaque assignment, command index, command)."""
+    out = {}
+    for k, c in enumerate(cmds):
+        w = c["words"]
+        h = w[0]
+        if h == "for" and len(w) >= 3:
+            vals = w[3:] if len(w) > 3 and w[2] == "in" else None
+            out.setdefault(w[1], []).append(("for", vals, k, c))
+        if h in ("read", "mapfile", "readarray", "getopts"):
+            for x in w[1:]:
+                if PLAIN.fullmatch(x) and not x.startswith("-"):
+                    out.setdefault(x, []).append((None, None, k, c))
+        for x in w:
+            m = re.match(r"^([A-Za-z_]\w*)\+?=(.*)$", x, re.S)
+            if m and (cmd_word(w) >= len(w) or w.index(x) < cmd_word(w) or h in ("local", "export", "declare", "readonly", "typeset")):
+                out.setdefault(m.group(1), []).append(("=", m.group(2), k, c))
+    return out
+
+
+def established(cmds, strict):
+    """variables that are non-empty wherever they are used: EVERY assignment is a literal, `${V:?}`, a path under an established
+    variable, or a command substitution followed by a terminating handler."""
+    asg = assignments(cmds)
+    est, changed = set(), True
+
+    def value_ok(kind, val, k):
+        if kind == "for":
+            return val is not None and all("$" not in x and "`" not in x and x not in ("", '""') for x in val)
+        if kind is None:
+            return False
+        v = val.strip()
+        if v.startswith("$(") or v.startswith('"$('):
+            return handler_ok(cmds, k)
+        if re.match(r'^"?\$\{[A-Za-z_]\w*:\?', v) or re.match(r'^"?\$\{\d+:\?', v):
+            return True
+        m = re.match(r'^"?\$\{?([A-Za-z_]\w*)\}?/', v)
+        if m:
+            return m.group(1) in est
+        return v not in ("", '""', "''") and "$" not in v and "`" not in v
+
+    while changed:
+        changed = False
+        for var, occ in asg.items():
+            if var in est:
+                continue
+            if all(value_ok(kind, val, k) for kind, val, k, _ in occ):
+                est.add(var)
+                changed = True
+    return est
+
+
+WRITERS = {"rm", "mkdir", "rmdir", "chmod", "touch", "tee", "ln", "install", "sed", "find", "mktemp", "truncate", "chown", "shred"}
+
+
+def usepos(words, wi, masked):
+    """the word at wi is a place the command acts on: -C/--root/-d value, cd target, a writer's argument, the last argument of
+    cp/mv (or after -t), a redirection target, the target of `git init`."""
+    prev = words[wi - 1] if wi else ""
+    h = cmdhead(words)
+    a = argno(words, wi)
+    if prev in PATH_FLAGS or (prev == "-t" and h in ("cp", "mv", "install")):
+        return True
+    if re.match(r"^[0-9]*[<>]", masked):
+        return True
+    if h in ("cd", "pushd") and a >= 1:
+        return True
+    if h in WRITERS and a >= 1:
+        return True
+    if h in ("cp", "mv") and wi == len(words) - 1:
+        return True
+    if h == "git" and prev in ("init", "clone"):
+        return True
+    return False
+
+
+def call_sites(cmds, creators):
+    """every call of a creator function (a command, or a command of a substitution): (line, end line, name)."""
+    out = []
+    for c in walk(cmds):
+        w = c["words"]
+        k = cmd_word(w)
+        if k < len(w) and w[k] in creators:
+            out.append((c["line"], c["end"], w[k]))
+    return out
+
+
 def analyse(path):
     text = open(path, encoding="utf-8").read()
+    LEX_FLAGS.clear()
     cmds = commands(lex(text))
     fns = functions(cmds)
     creators = creator_set(cmds, fns)
-    bad = []
+    bad = closed_world(cmds, fns, text)
 
     def loc(c):
         return "line %d: %s" % (c["line"], " ".join(c["words"])[:80])
@@ -463,21 +777,25 @@ def analyse(path):
         for wi, word in enumerate(w):
             masked, inners = find_subst(word)
             for s in inners:
-                head, _ = first_cmd_word(s)
-                if head not in creators:
+                head, single = creator_head(s, creators)
+                if not head:
                     continue
                 sites.append((c["line"], k, head))
                 plain = wi == 0 and len(w) == 1 and is_assign(word) and masked.count("$(S)") == 1
                 if not plain:
                     bad.append("S1 creator substitution that is not a plain assignment (status masked): " + loc(c))
                     continue
+                if not single:
+                    bad.append("S1 creator substitution that is not one single command (the status of the last command is the result): " + loc(c))
+                if c.get("sub", 0) > 0 or (k > 0 and cmds[k - 1]["op"] in ("|", "|&")):
+                    bad.append("S1 creator assignment inside a subshell or a pipeline stage (the variable is lost to the caller): " + loc(c))
                 if not handler_ok(cmds, k):
                     bad.append("S1 creator substitution with no terminating handler (|| exit N / setup_bug): " + loc(c))
                 pathvars.add(word.split("=", 1)[0])
         # nested creator substitutions inside inner commands are reported through all_subst below
     for s, c in all_subst(cmds):
-        head, _ = first_cmd_word(s)
-        if head in creators and not any(x == c["line"] for x, _, _ in sites):
+        head, _ = creator_head(s, creators)
+        if head and not any(x == c["line"] for x, _, _ in sites):
             bad.append("S1 creator substitution not reached by the statement scan: " + loc(c))
     # assignments that alias a path variable propagate the taint
     changed = True
@@ -591,6 +909,22 @@ def analyse(path):
                         if cmdhead(words) in ("[", "[[", "test", "printf", "echo") and whole(masked, v):
                             continue
                         bad.append("S4 unguarded expansion %s of the fixture path variable %s: %s" % (txt, v, loc(cc)))
+    # S4b every variable that is USED as a place (git -C V, cd V, a writer's argument, a redirection target, ...) wherever it
+    # came from, not only the results of recognised creator sites: it must be established (non-empty by construction) or guarded
+    est = established(cmds, pathvars)
+    for c in walk(cmds):
+        words = c["words"]
+        for wi, word in enumerate(words):
+            masked, _ = find_subst(word)
+            for m in sorted(set(re.findall(r"\$\{?([A-Za-z_]\w*)", masked))):
+                if m in pathvars or m in est or not usepos(words, wi, masked):
+                    continue
+                for kind, txt in expansions(masked, m):
+                    if kind == "guard":
+                        continue
+                    if whole(masked, m) and argno(words, wi) == 1 and cmdhead(words) in guarded:
+                        continue
+                    bad.append("S4 path-position expansion %s of %s, which is neither guarded nor non-empty by construction: line %d: %s" % (txt, m, c["line"], " ".join(words)[:70]))
     return {"bad": sorted(set(bad)), "sites": sites, "creators": creators, "pathvars": pathvars,
             "taking": taking, "guarded": guarded, "fns": fns, "cmds": cmds, "text": text}
 
@@ -705,17 +1039,57 @@ def cut(r, stmt, tail_extra=1, call=None):
     return "\n".join(keep) + "\n"
 
 
+def instrument(r):
+    """the script with one log line at the start of every creator function: `<caller line> <name>` appended to $CENSUS_LOG."""
+    lines, cmds = r["text"].split("\n"), r["cmds"]
+    for f in sorted(r["creators"]):
+        a, _ = r["fns"][f]
+        ln = cmds[a - 1]["line"] - 1
+        for off in (0, 1):  # the `{` is on the line of the name, or on the next one
+            m = re.search(r"\b%s\s*\(\)\s*\{" % re.escape(f), lines[ln + off]) if off == 0 else re.match(r"^\s*\{", lines[ln + off])
+            if m:
+                lines[ln + off] = lines[ln + off][:m.end()] + ' printf "%s %s\\n" "${BASH_LINENO[0]}" ' + f + ' >>"${CENSUS_LOG:?}";' + lines[ln + off][m.end():]
+                break
+        else:
+            raise SystemExit("cannot instrument creator %s (no opening brace next to its name)" % f)
+    return "\n".join(lines)
+
+
+def census_compare(r, logpath):
+    """the creator calls of one real run (<line> <name>) must EQUAL the creator calls of the text: no static call the run never
+    made, no run-time call the text does not show."""
+    static = call_sites(r["cmds"], r["creators"])
+    seen = set()
+    for row in open(logpath, encoding="utf-8").read().split("\n"):
+        if row.strip():
+            ln, name = row.split()
+            seen.add((int(ln), name))
+    bad = []
+    for ln, name in sorted(seen):
+        if not any(a <= ln <= b and nm == name for a, b, nm in static):
+            bad.append("run-time creator call %s at line %d is not a call site of the text (a site the analysis does not see)" % (name, ln))
+    for a, b, nm in sorted(set(static)):
+        if not any(a <= ln <= b and name == nm for ln, name in seen):
+            bad.append("call site of %s at line %d was never executed by the unchanged run (the census is not equal)" % (nm, a))
+    return bad, len(set(static)), len(seen)
+
+
 def main():
     mode, path = sys.argv[1], sys.argv[2]
     r = analyse(path)
     if mode == "check":
         bad = list(r["bad"])
-        if len(r["sites"]) < 40:
-            bad.append("S0 only %d creator-substitution sites found (the instrument is blind?)" % len(r["sites"]))
         if "clone" not in r["creators"] or "gitc" not in r["guarded"]:
             bad.append("S0 the creator and guarded functions were not derived")
         print("\n".join(bad))
         sys.exit(1 if bad else 0)
+    if mode == "instrument":  # instrument <script> <out>
+        open(sys.argv[3], "w", encoding="utf-8").write(instrument(r))
+        return
+    if mode == "census":  # census <script> <run-time log>: exit 0 equal, 1 not
+        bad, ns, nr = census_compare(r, sys.argv[3])
+        print("\n".join(bad) if bad else "census equal: %d static creator call sites, %d distinct run-time calls" % (ns, nr))
+        sys.exit(1 if bad or ns == 0 or nr == 0 else 0)
     if mode == "info":
         print("sites=%d creators=%s pathvars=%s taking=%s guarded=%s" % (len(r["sites"]), sorted(r["creators"]), sorted(r["pathvars"]), sorted(r["taking"]), sorted(r["guarded"])))
         return

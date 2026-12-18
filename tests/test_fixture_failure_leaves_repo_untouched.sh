@@ -18,11 +18,23 @@
 #   Controls, which MUST change the surrounding repository: no layer at all; D without E; E without D.
 #   In every copy, `"$F/..."` paths fall back to /dev/null/..., so an empty fixture path never names /.
 #   Everything runs inside a mktemp sandbox repository.
-#   The script text is checked by PROPERTY, not by spelling (scripts/validation/fixture_site_property.py
-#   derives the fixture-creating functions and the guarded helpers from the text), and the property is then
-#   executed: for every creator substitution site a truncated copy is run with that creator made to fail, and for
-#   every function that takes a path argument one call with an empty argument is run; each MUST abort and leave
-#   the surrounding repository unchanged. Mutants the check does not name (reviewer round 3 and own) must be caught.
+#   The script text is checked by PROPERTY, not by spelling (scripts/validation/fixture_site_property.py derives the
+#   fixture-creating functions and the guarded helpers from the text), and the property is then executed: for every
+#   creator substitution site a truncated copy is run with that creator made to fail and the run must REACH that failure
+#   (its marker is in the log), and for every function that takes a path argument one call with an empty argument is run
+#   with only the guards of the functions themselves left, which must refuse with its own message. Each MUST abort and
+#   leave the surrounding repository unchanged.
+#   What is and is not proven, stated plainly:
+#     * the checker is CLOSED-WORLD: eval, alias, source, process substitution, backticks, a command word that is not a
+#       plain literal, grouping inside a substitution, a redefined or nested function and the other forms listed in the
+#       header of the checker are findings, so a call spelling it does not model cannot hide a site;
+#     * the sites are counted TWICE and compared for equality: the checker's static set of creator calls, and a census
+#       of one unchanged real run (every creator function logs its caller line); a site missing from either side fails;
+#     * path variables are found by how they are USED (git -C, cd, writers, redirections), not only from creator sites;
+#     * what stays unproven: the checker is a lexical analysis, not a bash interpreter. A construct that is neither
+#       listed as a finding nor visible to the census (it would have to run no creator function, or run it at a line
+#       the census attributes to a listed call) is not claimed to be caught; the census equality and the injection runs
+#       are the backstop, and the list of mutants below is the evidence of what was tried.
 # Usage: bash tests/test_fixture_failure_leaves_repo_untouched.sh
 # Exit codes: 0 pass, 1 fail, 2 setup failure.
 # Dependencies: bash, git, python3, sha256sum, mktemp, timeout.
@@ -171,8 +183,9 @@ unchanged() { # <label> <dir>
 prop() { python3 -I "$PROP" "$@"; }
 [ -f "$PROP" ] || die "missing $PROP"
 out="$(prop check "$ROOT/$SUT")" && ok "property: every creator substitution is checked, every path argument and fixture path is guarded" || ko "property: $out"
-# Mutants of the script text. The first five are the author's, R8b R9b R10b are round-3 reviewer mutants that the round-3 spelling
-# check missed, the last ones are own and name nothing the check was written around.
+# Mutants of the script text. The first block is sed (the author's, round-3 reviewer R8b R9b R10b, and own); the second block are
+# the round-4 reviewer's call-site escape forms and own members of the same class, each an exact replacement `old@@new`
+# (<NL> is a newline); every one MUST be detected by the property check.
 m=0
 while IFS= read -r mut; do
     [ -n "$mut" ] || continue
@@ -200,6 +213,79 @@ s|>"${f:?}.sg.log"|>"$f.sg.log"|
 s|(cd "${1:?}" \&\&|(cd "$1" \&\&|
 s|^commit() {|newfix() { mkdir -p "$1/x"; }\ncommit() {|
 MUTANTS
+mutate_exact() { # <label> <old> <new>
+    local file="$T/mx$((++m)).sh"
+    cp "$ROOT/$SUT" "$file" || die "copy mutant"
+    python3 -I - "$file" "$2" "$3" <<'PY' || die "mutant '$1' does not apply exactly once"
+import sys
+p, old, new = sys.argv[1], sys.argv[2], sys.argv[3].replace("<NL>", "\n")
+s = open(p, encoding="utf-8").read()
+if s.count(old) != 1:
+    sys.exit(3)
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+PY
+    bash -n "$file" || die "mutant '$1' does not parse"
+    if prop check "$file" >/dev/null; then ko "property mutant '$1' survived"; else ok "property mutant '$1' is detected"; fi
+}
+while IFS= read -r row; do
+    [ -n "$row" ] || continue
+    label="${row%%@@*}"; rest="${row#*@@}"; mutate_exact "$label" "${rest%%@@*}" "${rest#*@@}"
+done <<'MUTANTS2'
+alias@@F="$(clone w5)" || exit 2;@@shopt -s expand_aliases; alias cl=clone; F="$(cl w5)";
+eval@@F="$(clone w6)" || exit 2;@@eval 'F="$(clone w6)"';
+source@@F="$(clone w4)" || exit 2;@@printf 'clonex() { clone "$@"; }<NL>' >"$T/extra.sh"; . "$T/extra.sh"; F="$(clonex w4)";
+backslash command word@@F="$(clone w3)" || exit 2;@@F="$(\clone w3)";
+single-quoted command word@@F="$(clone w2)" || exit 2;@@F="$('clone' w2)";
+double-quoted command word@@F="$(clone w1)" || exit 2;@@F="$("clone" w1)";
+brace group in the substitution@@F="$(clone m2)" || exit 2;@@F="$( { clone m2; } )";
+subshell in the substitution@@F="$(clone m3)" || exit 2;@@F="$( (clone m3) )";
+variable-held command word@@F="$(clone d3)" || exit 2;@@mk=clone; F="$($mk d3)";
+new variable plus raw git (reviewer A10)@@F="$(clone m1)" || exit 2;@@G="$(\clone m1)"; git -C "$G" add -A; F="$G";
+read from a process substitution (A11)@@F="$(clone m1)" || exit 2;@@read -r G < <(clone m1); git -C "$G" add -A; F="$G";
+line continuation before the name (A19)@@F="$(clone w3)" || exit 2;@@F="$(\<NL>  clone w3)";
+backtick substitution@@F="$(clone w4)" || exit 2;@@F=`clone w4`;
+here-string read@@F="$(clone m1)" || exit 2;@@read -r G <<<"$(clone m1)"; git -C "$G" add -A; F="$G";
+command clone@@F="$(clone w5)" || exit 2;@@F="$(command clone w5)";
+builtin clone@@F="$(clone w6)" || exit 2;@@F="$(builtin clone w6)";
+parameter default@@F="$(clone m2)" || exit 2;@@F="${NOPE:-$(clone m2)}";
+array element@@F="$(clone m3)" || exit 2;@@F=($(clone m3)); F="${F[0]}";
+trap string@@F="$(clone d1)" || exit 2;@@trap 'F="$(clone d1)"' EXIT; F="$T/d1";
+bash -c@@F="$(clone d2)" || exit 2;@@bash -c 'F="$(clone d2)"'; F="$T/d2";
+unquoted heredoc body@@F="$(clone d3)" || exit 2;@@cat >"$T/hd" <<EOT<NL>$(clone d3)<NL>EOT<NL>F="$T/d3";
+arithmetic body@@F="$(clone d4)" || exit 2;@@F="$T/d4"; : $(( $(clone d4) ));
+printf -v@@F="$(clone m6)" || exit 2;@@printf -v F '%s' "$(clone m6)";
+nameref@@F="$(clone b1)" || exit 2;@@declare -n F=Z; Z="$(clone b1)";
+export -f@@F="$(clone m7)" || exit 2;@@export -f clone; F="$(clone m7)" || exit 2;
+function defined twice@@clone() { # <name>: a fresh copy@@clone() { :; }<NL>clone() { # <name>: a fresh copy
+function shadows cd@@pass=0; fail=0; runs=0; leak=""@@cd() { builtin cd "$@"; }<NL>pass=0; fail=0; runs=0; leak=""
+function nested in if@@F="$(clone w1)" || exit 2;@@if true; then newclone() { cp -a "$BASE" "$T/$1"; }; fi; F="$(clone w1)" || exit 2;
+function spelled name ()@@ginit() {@@ginit () {
+function keyword@@ginit() {@@function ginit {
+creator by cp -r@@F="$(clone w5)" || exit 2;@@newfix2() { cp -r "$BASE" "$T/$1" && printf '%s' "$T/$1"; }<NL>F="$(newfix2 w5)";
+creator by git clone@@F="$(clone w6)" || exit 2;@@gclone() { git clone -q "$BASE" "$T/$1" && printf '%s' "$T/$1"; }<NL>F="$(gclone w6)";
+handler echo only (A18)@@F="$(clone m4)" || exit 2;@@F="$(clone m4)" || { echo "clone m4 failed"; };
+handler return at top level (A17)@@F="$(clone m3)" || exit 2;@@F="$(clone m3)" || return 1;
+handler exit of a variable (A16)@@F="$(clone m6)" || exit 2;@@F="$(clone m6)" || exit "$pass";
+handler colon@@F="$(clone m2)" || exit 2;@@F="$(clone m2)" || :;
+handler backgrounded@@F="$(clone m5)" || exit 2@@F="$(clone m5)" || exit 2 &
+status of the last command (clone then true)@@F="$(clone w3)" || exit 2;@@F="$(clone w3; true)" || exit 2;
+creator hidden behind a first command@@F="$(clone w4)" || exit 2;@@F="$(true; clone w4)" || exit 2;
+assignment in a pipeline stage@@F="$(clone w5)" || exit 2;@@: | F="$(clone w5)" || exit 2;
+assignment in a subshell@@F="$(clone w6)" || exit 2;@@( F="$(clone w6)" || exit 2 ); F="$T/w6";
+assignment in a backgrounded group@@F="$(clone m2)" || exit 2;@@{ F="$(clone m2)" || exit 2; } & wait; F="$T/m2";
+pipefail off@@set -u -o pipefail@@set -u
+pipefail switched off later@@pass=0; fail=0; runs=0; leak=""@@set +o pipefail; pass=0; fail=0; runs=0; leak=""
+path variable from a non-creator source@@F="$(clone m5)" || exit 2@@G="$(printf '%s' "$T/m5x")"; git -C "$G" add -A; F="$(clone m5)" || exit 2
+path variable from read@@F="$(clone d1)" || exit 2;@@read -r G </dev/null; git -C "$G" status >/dev/null; F="$(clone d1)" || exit 2;
+path variable redirect target@@F="$(clone d2)" || exit 2;@@G="$ZZ"; : >"$G/zzz"; F="$(clone d2)" || exit 2;
+path variable rm target@@F="$(clone d3)" || exit 2;@@G="$ZZ"; rm -rf "$G"; F="$(clone d3)" || exit 2;
+path variable cd target@@F="$(clone d4)" || exit 2;@@G="$ZZ"; cd "$G"; F="$(clone d4)" || exit 2;
+path variable unquoted git -C@@F="$(clone m7)" || exit 2;@@G="$ZZ"; git -C $G add -A; F="$(clone m7)" || exit 2;
+path variable copied from a creator result@@F="$(clone m7)" || exit 2;@@F="$(clone m7)" || exit 2; H="$F"; git -C "$H" add -A;
+reviewer d5 mutant A5d5@@F="$(clone d5)" || exit 2;@@F="$(\clone d5)";
+reviewer d5 mutant A10d5b@@F="$(clone d5)" || exit 2;@@G="$(\clone d5)"; git -C "$G" add -A; git -C "$G" -c user.email=a@b -c user.name=t commit -q -m d5;
+MUTANTS2
+[ "$m" -ge 70 ] || ko "mutants: only $m mutants were run"
 
 # ---- the property, executed ----------------------------------------------------------------------
 # run_cut <label> <script-text-file> <glob> <cp|mkdir> <1|0>: the file replaces the script in a fresh surrounding
@@ -209,11 +295,14 @@ MUTANTS
 mkdir -p "$T/shimcut" || die shimcut
 printf '#!/usr/bin/env bash\n# fails a cp or mkdir that names $CUT_GLOB (CUT_KIND=cp|mkdir)\nme="${0##*/}"\nif [ "$me" = "${CUT_KIND:-}" ]; then for a in "$@"; do case "$a" in $CUT_GLOB) echo "%s refused (injected)" >&2; exit 1 ;; esac; done; fi\nexec "$(PATH="${CUT_REALPATH:?}" command -v "$me")" "$@"\n' "cut" >"$T/shimcut/cp"
 chmod +x "$T/shimcut/cp" && ln -sf cp "$T/shimcut/mkdir" || die "shimcut"
-run_cut_raw() { # sets CUT_RC and CUT_UNCHANGED
-    local label="${1:?}" file="${2:?}" glob="${3:?}" kind="${4:?}" strip="${5:?}" D="$T/cut$((++ncut))" rc=0
+run_cut_raw() { # sets CUT_RC, CUT_UNCHANGED, CUT_LOG and CUT_LAYER_MISSING; strip: 0 no layer stripped, 1 only layer B kept, 2 only the guards (A) kept
+    local label="${1:?}" file="${2:?}" glob="${3:?}" kind="${4:?}" strip="${5:?}" D="$T/cut$((++ncut))" rc=0 keep=B vrc=0
+    CUT_LAYER_MISSING=0; CUT_LOG="$D.log"
     surrounding "$D"
     cp "$file" "$D/$SUT" || die "place $label"
-    [ "$strip" = 0 ] || variant "$D/$SUT" B >/dev/null || die "variant $label"
+    [ "$strip" != 2 ] || keep=A
+    if [ "$strip" != 0 ]; then variant "$D/$SUT" "$keep" >/dev/null || vrc=$?; fi
+    case "$vrc" in 0) ;; 3) CUT_LAYER_MISSING=1; CUT_RC=0; CUT_UNCHANGED=1; return 0 ;; *) die "variant $label" ;; esac
     g "$D" commit -q -m cut -- "$SUT" || die "commit $label"
     mkdir -p "$D/tmpdir" || die tmp
     printf 'caller work in progress\n' >"$D/wip_caller_change.txt" || die "wip $D"   # the stray git add -A and commit of the incident would take it
@@ -224,11 +313,16 @@ run_cut_raw() { # sets CUT_RC and CUT_UNCHANGED
     CUT_RC="$rc"; CUT_UNCHANGED=1; [ "$AFTER" = "$BEFORE" ] || CUT_UNCHANGED=0
 }
 cut_aborted() { [ "$CUT_RC" != 0 ] && [ "$CUT_RC" != 124 ] && [ "$CUT_RC" != 137 ]; }
+# run_cut <label> <file> <glob> <cp|mkdir> <0|1|2> <marker (an extended regular expression the log MUST contain)>: the run must abort,
+# must REACH the injected failure (a run that died earlier for another reason proves nothing about this site) and leave the
+# surrounding repository unchanged.
 run_cut() {
-    run_cut_raw "$@"
-    if ! cut_aborted; then ko "$1: the injected failure did not abort the run (exit $CUT_RC)"
+    run_cut_raw "${@:1:5}"
+    if [ "$CUT_LAYER_MISSING" = 1 ]; then ko "$1: a protection layer the run needs is missing in the copy"
+    elif ! cut_aborted; then ko "$1: the injected failure did not abort the run (exit $CUT_RC)"
+    elif ! grep -qE -- "${6:?}" "$CUT_LOG"; then ko "$1: aborted (exit $CUT_RC) WITHOUT reaching the injected failure (the log lacks '$6'): $(tail -n 2 "$CUT_LOG" | tr '\n' ' ')"
     elif [ "$CUT_UNCHANGED" = 0 ]; then ko "$1: the surrounding repository CHANGED"
-    else ok "$1: aborted (exit $CUT_RC), the surrounding repository is unchanged"; fi
+    else ok "$1: aborted (exit $CUT_RC) at the injected failure, the surrounding repository is unchanged"; fi
 }
 ncut=0
 sites_of() { prop sites "${1:?}"; }
@@ -239,16 +333,16 @@ while IFS=$'\t' read -r idx line glob head; do
     prop cut "$ROOT/$SUT" "$idx" "$T/site.sh" || die "cut site $idx"
     bash -n "$T/site.sh" || die "cut site $idx does not parse"
     kind=cp; pat="*/$glob"; [ "$head" = xdg ] && { kind=mkdir; pat="*/xdg_$glob/*"; }
-    run_cut "site $idx (line $line, $head $glob)" "$T/site.sh" "$pat" "$kind" 1
+    run_cut "site $idx (line $line, $head $glob)" "$T/site.sh" "$pat" "$kind" 1 "cut refused \\(injected\\)"
 done < <(sites_of "$ROOT/$SUT")
-[ "$nsites" -ge 40 ] || ko "sites: only $nsites creator sites were injected (the instrument is blind?)"
+[ "$nsites" -gt 0 ] || ko "sites: no creator site was injected (the instrument is blind)"
 # every function that takes a path argument, called with an empty one
 nfn=0
 for fn in $(prop funcs "$ROOT/$SUT"); do
     nfn=$((nfn + 1))
     prop cutcall "$ROOT/$SUT" "$fn" "$T/fn.sh" || die "cutcall $fn"
     bash -n "$T/fn.sh" || die "cutcall $fn does not parse"
-    run_cut "function $fn called with an empty path argument" "$T/fn.sh" "NEVER" cp 0
+    run_cut "function $fn called with an empty path argument" "$T/fn.sh" "NEVER" cp 2 "empty fixture directory|parameter null or not set"
 done
 [ "$nfn" -ge 8 ] || ko "functions: only $nfn path-taking functions were called (the instrument is blind?)"
 # the injection finds a creator that lost its handler where the spelling check never looked, and the stray commit that follows
@@ -262,6 +356,41 @@ prop cut "$T/m5mut.sh" "$ridx" "$T/site.sh" 3 || die "cut m5 mutant"
 run_cut_raw "m5 mutant (no handler)" "$T/site.sh" "*/m5" cp 1
 if [ "$CUT_UNCHANGED" = 0 ]; then ok "m5 mutant: the injection run sees the missing handler (the stray commit CHANGED the surrounding repository, as in the incident)"
 else ko "m5 mutant survived the injection run (exit $CUT_RC, unchanged=$CUT_UNCHANGED) — $(tail -n 4 "$T/cut${ncut}.log" | tr '\n' ' ')"; fi
+
+# the function leg sees a removed guard: with the empty-argument guard of gitc taken out, `gitc "" a b c d` no longer refuses with
+# its own message (git only complains about the command `a`), so the leg MUST report that the refusal was not reached
+cp "$ROOT/$SUT" "$T/nogitcguard.sh" && sed -i 's|^gitc() { \[ -n "${1:-}" \] \|\| setup_bug "[^"]*"; |gitc() { |' "$T/nogitcguard.sh" || die "gitc mutant"
+cmp -s "$ROOT/$SUT" "$T/nogitcguard.sh" && die "gitc mutant changed nothing"
+prop cutcall "$T/nogitcguard.sh" gitc "$T/fn.sh" || die "cutcall gitc mutant"
+run_cut_raw "gitc without its guard" "$T/fn.sh" "NEVER" cp 2
+if [ "$CUT_LAYER_MISSING" = 0 ] && ! grep -qE -- "empty fixture directory|parameter null or not set" "$CUT_LOG"; then ok "function leg: with the guard of gitc removed the refusal is not reached (the leg reports it)"
+else ko "function leg: a gitc without its empty-argument guard still looked guarded (exit $CUT_RC)"; fi
+
+# ---- census: the creator calls of ONE unchanged real run must equal the creator calls of the text --------
+# Every creator function of an instrumented copy logs `<caller line> <name>`; the run is the real script, unchanged, from the root
+# of a surrounding repository (which it must also leave unchanged). The static set and the run-time set must be EQUAL: a call
+# the analysis does not see (any spelling) shows as an extra run-time call, a site the run never made as a missing one.
+CENSUS="$T/census.log"; : >"$CENSUS" || die "census log"
+D="$T/census_repo"
+surrounding "$D"
+prop instrument "$ROOT/$SUT" "$D/$SUT" || die "instrument"
+bash -n "$D/$SUT" || die "the instrumented copy does not parse"
+g "$D" commit -q -m instrumented -- "$SUT" || die "commit instrumented"
+mkdir -p "$D/tmpdir" || die tmp
+BEFORE="$(state "$D")" || die "state $D"
+RC=0
+(cd "$D" && CENSUS_LOG="$CENSUS" TMPDIR="$D/tmpdir" timeout -k 10 1500 bash "$SUT" --quiet) >"$D.log" 2>&1 || RC=$?
+AFTER="$(state "$D")" || die "state $D"
+if [ "$RC" = 0 ] && grep -qF "MUTATION PAIR VALID" "$D.log"; then ok "census: the unchanged script ran to MUTATION PAIR VALID"; else ko "census: the unchanged script exited $RC — $(tail -n 3 "$D.log" | tr '\n' ' ')"; fi
+[ "$AFTER" = "$BEFORE" ] && ok "census: the unchanged run left the surrounding repository unchanged" || ko "census: the unchanged run changed the surrounding repository"
+out="$(prop census "$ROOT/$SUT" "$CENSUS")" && ok "census: $out" || ko "census: $out"
+# the instrument itself: a log with one site removed, and one with a call the text does not show, must both be refused
+head -n -1 "$CENSUS" >"$T/census_missing.log"
+if prop census "$ROOT/$SUT" "$T/census_missing.log" >"$T/census_missing.out"; then ko "census control: a run-time log without one site was accepted"
+else grep -q "never executed" "$T/census_missing.out" && ok "census control: a site the run never made is reported" || ko "census control: refused for another reason: $(head -n 1 "$T/census_missing.out")"; fi
+{ cat "$CENSUS"; echo "999 clone"; } >"$T/census_extra.log"
+if prop census "$ROOT/$SUT" "$T/census_extra.log" >"$T/census_extra.out"; then ko "census control: a run-time call at a line that is no call site was accepted"
+else grep -q "not a call site" "$T/census_extra.out" && ok "census control: a run-time call the text does not show is reported" || ko "census control: refused for another reason: $(head -n 1 "$T/census_extra.out")"; fi
 
 # ---- the real script ----------------------------------------------------------------------------
 n=0

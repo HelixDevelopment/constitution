@@ -81,8 +81,8 @@ _git_scrub=(GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_INDEX_VERSION GIT_OBJECT_DI
 for _v in "${_git_scrub[@]}"; do unset "$_v"; done
 unset _v
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 2
+ROOT="$(cd "${HERE:?}/../.." && pwd)" || exit 2
 GATE="$HERE/cm_full_suite_manifest_complete.sh"
 QUIET=0
 while [ $# -gt 0 ]; do
@@ -166,7 +166,7 @@ expect() { # <label> <want-rc> <log> [<fixed-string that must appear>]... ; a st
     done
     ok "$label (exit $RC)"
 }
-tree_of() { gitc "$1" rev-parse 'HEAD^{tree}' 2>/dev/null; }
+tree_of() { gitc "$1" rev-parse 'HEAD^{tree}'; }
 committed_changed() { # <fixture>: HEAD must carry the mutation
     local d="${1:?}"
     [ "$(tree_of "$d")" != "$(tree_of "$BASE")" ] || setup_bug "no-op committed mutation in $d"
@@ -415,10 +415,10 @@ expect "X4: no git on PATH (a runner on disk) is BLIND and says why" 2 "$T/x4.lo
 # ---- caller's default git files, layouts, fsmonitor, runner temp (review round 2, N1 N2 N6) -----
 # genv <root> <log> <VAR=value>...: run the gate with extra environment; sets RC (like gate()).
 genv() {
-    local r="${1:?}" log="$2"; shift 2
+    local r="${1:?}" glog="${2:?}"; shift 2
     RC=0; runs=$((runs + 1))
-    env "$@" TMPDIR="$GT" bash "$GATE" --root "$r" >"$log" 2>&1 || RC=$?
-    if [ -z "$leak" ] && [ -n "$(find "$GT" -mindepth 1 -maxdepth 1 -print -quit)" ]; then leak="$log"; fi
+    env "$@" TMPDIR="$GT" bash "$GATE" --root "$r" >"$glog" 2>&1 || RC=$?
+    if [ -z "$leak" ] && [ -n "$(find "$GT" -mindepth 1 -maxdepth 1 -print -quit)" ]; then leak="$glog"; fi
 }
 # xdg <name> <file under git/> <content>: an XDG config home holding one git default file.
 xdg() {

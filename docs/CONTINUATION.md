@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 23 |
+| Revision | 24 |
 | Created | 2026-11-05 |
 | Last modified | 2026-12-18T00:00:00Z |
 | Status | active |
@@ -634,9 +634,8 @@ elsewhere in the log. So MASTER_TODO contributes no countable backlog; the live 
 
 - **Fixture-commit data safety branch `task/fixture-commit-data-safety` (local, unpushed) — owed items with no tracker row.**
   Listed in `docs/findings/fixture_commit_into_caller_followups.md`: the manifest gate FAILs with 37 census files
-  without a row on that branch and on `main` (same set), 115 census files have an unclassified extension (`.norm`
-  among them), and the runner has one timeout for every unit. The branch is at review round 3 (NO-GO, structural
-  round 4 owed after this fix); it is not a tracked item because no id allocator is on `main`.
+  without a row on that branch and on `main` (same set), 115 tracked files outside the census have an unclassified extension (`.norm`
+  among them), and the runner has one timeout for every unit. The branch is at review round 5, the last of its budget (round 4 was NO-GO; round 5 made the proof closed-world; an independent review of it is owed); it is not a tracked item because no id allocator is on `main`.
 - **GitVerse** refuses every publish request at its gateway with HTTP 415, re-measured today. Not a token
   problem (the release commit records the same 415 with and without credentials). The platform is reported
   as a FAIL in every release report until its gateway accepts the request shape.
