@@ -2,13 +2,14 @@
 # 7 rows reported NEW_STALE_DEFERRAL by CM-GATE-RECONCILED-NOT-FAKE-PASSED: each gate has a declaring
 # executable script plus a PAIRED §1.1 mutation test (paired tests re-run 2026-12-18: 5 of 7 fully GREEN):
 #   CM-CODE-INDEX-COMPLETE-BEFORE-READY      -> scripts/gates/cm_code_index_complete_before_ready.sh (was OWED-GATE-097)
-#   CM-LUMEN-SCOPED-FRESH                    -> scripts/gates/cm_lumen_scoped_fresh.sh (was OWED-GATE-099; gate PASSes in the main checkout, its mutation test fails only in a git worktree where the generated .lumenignore differs)
+#   CM-LUMEN-SCOPED-FRESH                    -> scripts/gates/cm_lumen_scoped_fresh.sh (was OWED-GATE-099; the gate PASSes only in the main checkout and FAILS in a fresh non-worktree clone: the committed .lumenignore lists host-only untracked dirs (/.claude/, /.fc_worktrees/, /.pytest_cache/, /.remember/, /.ruff_cache/, /qa-results/) because scripts/lumen/gen_lumenignore.py lists the REAL children of every ancestor of the allowed roots, so its output depends on host state: a false FAIL per §11.4.201(1), OWED - UNFILED, needs a generator change that keeps the Lumen scope identical)
 #   CM-CODEGRAPH-BULK-BY-BACKLOG             -> scripts/gates/cm_codegraph_bulk_by_backlog.sh (was OWED-GATE-104)
 #   CM-EXPORTED-DOC-VISUALLY-VALIDATED       -> scripts/gates/cm_exported_doc_visually_validated.sh (was OWED-GATE-192)
 #   CM-README-DOC-ENTRYPOINT-COMPLETE        -> scripts/gates/cm_readme_doc_entrypoint_complete.sh (was OWED-GATE-192)
-#   CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO -> scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh (was OWED-GATE-192; its mutation case L1 fails while the live repo has CON-651 without Reopens.md: a data defect, separate fix group)
+#   CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO -> scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh (was OWED-GATE-192; its mutation case L1 fails while the live repo has CON-651 without Reopens.md: the live gate FAILs on a data defect: CON-651 has reopen history and no Reopens.md; UNFILED - owed (CON-651 Reopens.md; this repo has no per-item docs dir and no id allocator yet))
 #   CM-WORKABLE-ITEMS-MD-DB-IN-SYNC          -> scripts/gates/cm_workable_items_md_db_in_sync.sh (was OWED-GATE-192)
-# The unimplemented-gate count DECREASES by 7.
+# Metric: zero-findings UNIMPLEMENTED_GATE_DEBT 455 -> 448 (the §11.4.227(A) ledger's own unimplemented count stays 2).
+# Two of the seven (CM-EXPORTED-DOC-VISUALLY-VALIDATED, CM-README-DOC-ENTRYPOINT-COMPLETE) were bound to the sweep in config/constitution_rules_sweep.tsv in the same change, so they have a running seam.
 
 # ── RETIRED 2026-12-07 (§11.4.227(A) implemented-now retirement) ──
 # 5 documentation-integrity names that HAD a registered deferral and now have
