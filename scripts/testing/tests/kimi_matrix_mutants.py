@@ -216,6 +216,9 @@ def run_suite(tree, tier, scratch):
 
 
 def main(argv):
+    if "-h" in argv or "--help" in argv:  # print the usage and stop: never start the mutant set for --help (review R3-15)
+        print(__doc__)
+        return 0
     out = argv[argv.index("--json") + 1] if "--json" in argv else None
     only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
     results, killed, survived, bad = [], 0, [], []
@@ -224,7 +227,7 @@ def main(argv):
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
     sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
     import scratch_root
-    where = scratch_root.make_base("kmbase_", 1 << 29)
+    where = scratch_root.make_or_exit("kmbase_", 1 << 29)
     with tempfile.TemporaryDirectory(prefix="kmmut_", dir=where) as base:
         cdir = pathlib.Path(base, "control")
         tree = copy_tree(cdir)

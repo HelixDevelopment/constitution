@@ -972,7 +972,7 @@ scripts/testing/test_live_claude_matrix_mutations.py	py	entry	heavy	python3	-	au
 scripts/testing/test_summarize_matrix_run.py	py	entry	default	python3	-	auto
 scripts/testing/tests/fixtures/kimi_credential_open_instrument.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/testing/tests/fixtures/kimi_matrix_witness.py	py	fixture	-	-	-	fixture path (not a test entry point)
-scripts/testing/tests/kimi_matrix_mutants.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (the control needle was hidden because the mutant copy lay under the home directory, which the suite masks); fixed 2026-12-18 (copy under /var/tmp): control PASS, O01 and C04 KILLED; full mutant list not run
+scripts/testing/tests/kimi_matrix_mutants.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (the control needle was hidden because the mutant copy lay under the home directory, which the suite masks); since 2026-12-18 the copy lives in the location scripts/lib/scratch_root.sh chooses (TMPDIR when acceptable, else the declared work-data location; BLIND exit 2 when neither); --help prints the usage and starts nothing; control PASS, O01 and C04 KILLED; full mutant list not run
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_kimi_live_matrix.sh	sh	entry	default	bash	-	auto
@@ -1005,8 +1005,8 @@ tests/agents/pi/fixtures/fake_pi.py	py	fixture	-	-	-	fixture path (not a test en
 tests/agents/pi/fixtures/pi_decision_census.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/agents/pi/fixtures/pi_live_matrix.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/agents/pi/test_pi_live_matrix_logic.py	py	member	default	-	tests/agents/pi/test_pi_live_matrix_logic.sh	auto: invoked by tests/agents/pi/test_pi_live_matrix_logic.sh
-tests/agents/pi/test_pi_live_matrix_logic.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL; cause: TMPDIR under the home directory, which the harness refuses; fixed 2026-12-18 (wrapper uses /var/tmp then): 67 of 67 PASS, was 13 of 67
-tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (same cause: temp root under home); fixed 2026-12-18 (temp root under /var/tmp, mutants written to a private copy of the checkout): control 66 of 66 PASS, R1_net_check_dropped KILLED; full mutation list not run
+tests/agents/pi/test_pi_live_matrix_logic.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL; cause: TMPDIR under the home directory, which the harness refuses; fixed 2026-12-18 (the wrapper takes its directory from scripts/lib/scratch_root.sh: TMPDIR when acceptable, else the declared work-data location, BLIND exit 2 when neither): 67 of 67 PASS, was 13 of 67
+tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (same cause: temp root under home); fixed 2026-12-18 (per-run temp roots in the location scripts/lib/scratch_root.sh chooses; the private checkout copy goes to the declared work-data location <work>/copies, never TMPDIR; mutants written to that copy): control PASS, R1-R4 KILLED
 tests/agents/pi/test_pi_live_matrix_mutations_isolation.py	py	entry	default	python3	-	override: one start and kill of the mutation runner, not a mutation run
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
 tests/bench/test_benchmarking_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches 'mutation' but this unit is not heavy — measured 43.8s wall (six cases: two full runs of the real entry point at n=1 / lumen budget 1s, plus the three determinism cases which bypass Lumen and read no file bodies), so the default run executes the §11.4.27 benchmarking type instead of skipping both of its rows as heavy (measured 2026-12-06: 0 of 2 benchmarking rows ran in the default plan); the registered ENTRY point stays heavy because at its declared n=3 / 20 s Lumen budget it measures 450 s, and this row already runs that same entry point twice per run
@@ -1275,7 +1275,9 @@ tests/lib/test_agent_wiring_verdict.sh	sh	entry	default	bash	-	auto
 tests/lib/test_heavy_suite_slot.sh	sh	entry	default	bash	-	auto: measured 13.3s (2026-12-05, one direct run, rc 0)
 tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
 tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
-tests/lib/test_test_tmp_root.sh	sh	entry	default	bash	-	auto
+tests/lib/test_scratch_root.sh	sh	entry	default	bash	-	override: unit test of scripts/lib/scratch_root.sh in one sandbox with a getent shim (a fake passwd home) and a df shim; never touches the real home
+tests/lib/test_scratch_root_mutations.py	py	entry	heavy	python3	-	override: 21 paired mutants of scripts/lib/scratch_root.sh and scratch_root.py, each on its own fixture copy (helper refuses a missing or equal replacement); needs a declared work-data location when TMPDIR is under the home directory
+tests/lib/test_scratch_root_py.py	py	entry	default	python3	-	override: unit test of scripts/lib/scratch_root.py (signal and exit cleanup, child processes stopped, ownership guard, exit codes) in one sandbox with a getent shim
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_sweep_guard.sh	sh	entry	default	bash	-	auto
 tests/net/stub_servers.py	py	excluded	-	-	-	reason: fake: stub HTTP servers the network tests dial; never a test itself

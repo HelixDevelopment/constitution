@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 10
-**Last modified:** 2026-12-18T07:13:54Z
+**Revision:** 11
+**Last modified:** 2026-12-18T10:00:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`

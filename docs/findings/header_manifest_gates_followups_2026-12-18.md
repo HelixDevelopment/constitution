@@ -1,7 +1,7 @@
 # Header and manifest gates: follow-ups and open items (2026-12-18)
 
-**Revision:** 2
-**Last modified:** 2026-12-18T07:24:59Z
+**Revision:** 3
+**Last modified:** 2026-12-18T10:00:00Z
 
 Open items found while making `scripts/gates/cm_doc_revision_header_present.sh` and `scripts/gates/cm_full_suite_manifest_complete.sh`
 honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed fixed; each entry says what is known and what is not.
@@ -23,9 +23,19 @@ honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed f
 - **lumen `writer_wait` failures under load**: 15 of 40 failed under load, 40 of 40 pass when run alone. The test's timing assumption
   is load-sensitive; root cause of the load sensitivity not established.
 - **`tests/test_run_full_suite_mutations.sh` mutants UT1 to UT3** were added but never run (host load).
-- **Space check for runner-created scratch**: `scripts/lib/scratch_root.sh` now gives the pi mutation, pi isolation, pi logic,
-  kimi mutants and live-harness mutants suites a floor and byte budget (section 12.9). Other suites that create their own scratch
-  were not audited.
+- **Scratch location and space check (reworked in round 4)**: `scripts/lib/scratch_root.sh` is now the single authority for where the pi
+  mutation, pi isolation, pi logic, kimi mutants and live-harness mutants suites put their scratch. It refuses (no fallback) a location
+  under the passwd home, under `/tmp` or inside the checkout unless the work-data location was declared (`HELIX_WORK_DIR`,
+  `HELIX_WORK_DIR_FILE`, `HELIX_WORK_VOLUMES`); the floor comes from the environment or `config/scratch_work.conf`; no host path is
+  recorded. A whole-checkout copy (the pi mutation and isolation suites) goes only to `<work>/copies`, never to TMPDIR. Consequence: on a
+  host where TMPDIR is under the home and nothing is declared, those suites report BLIND (exit 2) and say what to declare. Other suites
+  that create their own scratch were not audited.
+- **R2-6 (a nit of round 2, recorded here for the first time)**: the shell model of `run_full_suite.py` records
+  `python3 -I -m unittest tests.x` as invoking `tests/x.py` (the `if py and o == "-m"` branch). Not fixed. An earlier commit message
+  said this was handled in this note; it was not.
+- **Round-3 follow-ups left open**: `tests/test_run_full_suite_mutations.sh` cannot conclude while the CON-678 snapshot failures stay
+  (the reviewer's targeted driver killed UT1 to UT3; this author did not re-run them); trailers use `Roadmap-Item: UNFILED - owed (header
+  manifest gates)` because no item ids were issued for the entries of this note.
 
 ## Observations from the round-2 review (O1 to O5)
 
@@ -35,7 +45,7 @@ honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed f
   `.in` and `.mutants` extensions, `pi-constitution.ts` and `scripts/lib/md_links.py` unscrubbed, others). UNFILED - owed.
 - **O3**: many existing tests make a `git clone --shared` inside a mktemp temp directory (for example `tests/install/test_self_guard.sh`,
   `scripts/release/pr_landing_check.sh`, `scripts/multitrack/test_multitrack_redpin_mutations.sh`), which section 12.9 rule 3 forbids.
-  Fleet-wide; one item. UNFILED - owed.
+  Fleet-wide; one item. UNFILED - owed. This branch no longer adds such a clone inside a scratch area: its two clones moved to the work-data location.
 - **O4** (operator to confirm): the live harness `tests/agents/pi/fixtures/pi_live_matrix.py` is classed `fixture` by the move into a `fixtures/` directory.
   Under section 11.4.289 a fixture never produces evidence, and this file does. The operator chose the move; the class or an
   exception must be confirmed or recorded by the operator.

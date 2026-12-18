@@ -20,7 +20,7 @@ WAIT_S = 300
 sys.path.insert(0, str(REPO / "scripts" / "lib"))
 sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
 import scratch_root
-BASE = scratch_root.make_base("pi_isobase_", 1 << 30)  # floor + byte budget, outside the passwd home and /tmp (section 12.9)
+BASE = scratch_root.make_or_exit("pi_isobase_", 1 << 30, copy=True)  # the checkout copy lives in the work-data location, never TMPDIR (12.9 rule 3); exit 2 = BLIND
 
 
 def git(cwd, *a):
@@ -74,13 +74,13 @@ def rm_box(box):
 def main():
     box = pathlib.Path(os.path.realpath(tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=BASE)))
     try:
-        tree, tmp = box / "checkout", box / "tmp"
-        tmp.mkdir()
+        tree, tmp, work = box / "checkout", box / "tmp", box / "work"
+        tmp.mkdir(); work.mkdir()
         make_checkout(tree)
         before = status(tree)
         log = (box / "runner.log").open("wb")
         p = subprocess.Popen([sys.executable, "-I", str(tree / RUNNER), "--workers", "1"], stdout=log, stderr=log,
-                             env=dict(os.environ, TMPDIR=str(tmp)), start_new_session=True)
+                             env=dict(os.environ, TMPDIR=str(tmp), HELIX_WORK_DIR=str(work)), start_new_session=True)  # the runner's own checkout copy goes to <sandbox>/work/copies
         seen, end = None, time.monotonic() + WAIT_S
         try:
             while seen is None and p.poll() is None and time.monotonic() < end:

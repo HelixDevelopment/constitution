@@ -848,5 +848,17 @@ class TierBEndToEnd(unittest.TestCase):
             C.add_canaries = orig
 
 
+class MutantRunnerHelp(unittest.TestCase):
+    def test_help_prints_usage_and_starts_nothing(self):
+        """kimi_matrix_mutants.py --help must print the usage and stop (review R3-15); a fake HOME and TMPDIR keep it off the real home."""
+        with tempfile.TemporaryDirectory() as fake:
+            r = subprocess.run([sys.executable, "-I", str(pathlib.Path(__file__).resolve().with_name("kimi_matrix_mutants.py")), "--help"],
+                               capture_output=True, text=True, timeout=30, env={"PATH": os.environ["PATH"], "HOME": fake, "TMPDIR": fake})
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("Usage:", r.stdout)
+            self.assertNotIn("control (unmutated", r.stdout)
+            self.assertEqual(os.listdir(fake), [])
+
+
 if __name__ == "__main__":
     unittest.main()

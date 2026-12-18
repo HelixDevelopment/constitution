@@ -101,11 +101,12 @@ MUTATIONS = [
 
 
 # the harness refuses a temp root under the passwd home and a sandbox puts a tmpfs over /tmp: scripts/lib/scratch_root.sh decides
-# (floor + byte budget for the ~237 MB shared clone, section 12.9); the base is removed at exit and on SIGTERM/SIGINT/SIGHUP
+# (floor + byte budget, section 12.9); the whole-checkout copy is NOT made there: it goes to the declared work-data location
+# (make_copy_base, never TMPDIR, §12.9 rule 3). Both bases are removed at exit and on SIGTERM/SIGINT/SIGHUP
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
 import scratch_root
-TMP = scratch_root.make_base("pi_mutbase_", 1 << 30)
+TMP = scratch_root.make_or_exit("pi_mutbase_", 1 << 29)  # exit 2 = BLIND when no acceptable location exists
 ROOT_PREFIX = "pi_mutrun_"
 
 
@@ -176,13 +177,13 @@ def main():
     if a.list:
         print("\n".join(n for n, _, _ in MUTATIONS)); return 0
     src = H.read_text()
-    holder = tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=TMP)
+    holder = scratch_root.make_or_exit("pi_mutcopy_", 1 << 30, copy=True)  # the clone lives in the work-data location
     try:
         tree = pathlib.Path(holder) / "tree"
         make_tree(tree)
         return run_all(a, src, tree)
     finally:
-        rm_root(holder)
+        scratch_root.remove(holder)
 
 
 def run_all(a, src, tree):
