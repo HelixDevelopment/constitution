@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:01:20Z |
+| Last modified | 2026-12-18T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -117,11 +117,8 @@ is not passing by refusing everything.
 - `Constitution.md` §11.4.115, §11.4.108, §11.4.201 — the anchors.
 
 ## Last verified
-2026-12-04T19:01:20Z — `sh scripts/gates/cm_mechanism_observed_refusing.sh` → exit `1` on this checkout
-(registry and seam both absent):
-
-```text
-CN-SUMMARY	CM-MECHANISM-OBSERVED-REFUSING	PASS=3 FAIL=2 BLIND=1 SKIP=0
-```
+2026-12-18 — `bash scripts/gates/cm_mechanism_observed_refusing.sh --reader scripts/lib/critical_blocker_gate.sh` → exit `1` on this checkout (`PASS=3 FAIL=3 BLIND=0 SKIP=0`). `A0` and `A4` FAIL because the consumer-owned registry is absent in the canon layout. `A5` is a certified FAIL: it counts non-carrier text only inside the body of `cbg_validate_waiver` (seam-only needle, count 1), and that body does not yet emit `mechanism_NEVER_OBSERVED_REFUSING` (owed wiring, `CON-PENDING-NEEDLE-GATES`).
 
 A green run requires the consumer-owned registry and seam to exist and is **UNCONFIRMED** from this checkout.
+
+Older run, 2026-12-04, with registry and seam both absent: `PASS=3 FAIL=2 BLIND=1 SKIP=0`.

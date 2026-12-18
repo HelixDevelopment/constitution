@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T04:44:00Z |
+| Last modified | 2026-12-18T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -74,10 +74,16 @@ assertion* a mutation is aimed at.
    path. If they share one, one of them is redundant and that is a finding about the gate.
 3. **`gm_report` reported the tracked file changed** — the mutation wrote in place (§11.4.84 violation).
 
-## A5 guard (control needle, golden cases, carrier)
+## A5 guard (control needle, golden cases, carrier, seam identity)
 
-The A5 guard asserts: the control needle `(cbg_validate_waiver|cbg_init)` names symbols that exist in the real reader `scripts/lib/critical_blocker_gate.sh` (the verdict is not BLIND); a golden-TRUE reader (needle plus a non-comment emitter of the refusal string) yields PASS; a golden-FALSE reader and a golden-FALSE-with-carrier reader (refusal string only in a comment) yield FAIL; a reader whose needle is only in a comment, or has no needle, yields BLIND; and mutants (wrong needle, dead query, BRE dialect, query on a fixed path, carrier-counting certifier, always-pass, no BLIND branch) change the verdict. Verdicts are read with `cn_verdict_of`. The owed wiring of the refusal codes into the waiver validator is tracked as CON-PENDING-NEEDLE-GATES.
+The A5 guard asserts, with verdicts read through `cn_verdict_of`:
 
+- the seam-only needle `cbg_validate_(waiver)(\(|[[:space:]])` is visible in the real reader (the verdict is the exact expected `FAIL` today, not merely "not BLIND");
+- golden-TRUE (emitter inside `cbg_validate_waiver`) PASS; golden-FALSE, comment-carrier, and trailing-comment carrier (k1) FAIL; an emitter in a `*)` case arm (k2) PASS (a real emitter is never read as a comment); an emitter only in `cbg_init` (k3) or a sibling function (k9) FAIL (seam identity); refusal text only in a `: <<'DOC'` block (k4) FAIL; a needle only in a trailing comment (k5) or an absent seam (k7) BLIND;
+- BLIND/SKIP ordering: an unreadable reader is BLIND without `--standalone-canon`, SKIP with it, and a readable reader with the flag still PASSes;
+- mutants (wrong needle, needle naming another function, scope off, dead query, BRE dialect, query on a fixed path, carrier-counting certifier, always-pass, no BLIND branch, unreadable to FAIL, unreadable to SKIP, SKIP ignoring readability, class mismatch and its mismatch-to-PASS variant) each change the verdict. Every mutant must change exactly the declared number of lines. A needle weaker than the seam name is equivalent once the count is scoped to the seam body, which is why it is not a mutant.
+
+The owed wiring of the refusal codes into the waiver validator is tracked as `CON-PENDING-NEEDLE-GATES`. The test chains its cleanup trap with the harness's, so no `gm_pair.*` directory is left behind.
 
 ## Related scripts
 
