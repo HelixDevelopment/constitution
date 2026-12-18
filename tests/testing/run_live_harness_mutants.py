@@ -4,7 +4,10 @@
 PURPOSE   Each mutant is applied to a fresh copy of the tree (exact-once needle replace: a needle that does not
           occur exactly once is reported INVALID, never "survived"), then the three hermetic suites run in that copy.
           KILLED = at least one test fails or errors. Every mutant here MUST be KILLED.
-USAGE     run_live_harness_mutants.py --workdir DIR [--sandbox CMD] [--out FILE] [--jobs N] [MID ...]
+USAGE     run_live_harness_mutants.py [--workdir DIR] [--sandbox CMD] [--out FILE] [--jobs N] [MID ...]
+          Without --workdir a temp directory outside the repository is made and removed again; without --sandbox the
+          mutants run in tests/testing/hermetic_sandbox.sh (work files under the work directory). An explicitly empty
+          --sandbox is refused.
             --workdir  scratch directory OUTSIDE the repository for the mutant copies (required)
             --sandbox  command prefix for each suite run (REQUIRED, P3): tests/testing/hermetic_sandbox.sh ... --
 INPUTS    the current tree (this file's repository); no network, no credentials, no real agent binary.
@@ -30,6 +33,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -320,22 +324,32 @@ def run(workdir: pathlib.Path, sandbox: list[str], only: set[str], jobs: int) ->
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--workdir", required=True)
-    ap.add_argument("--sandbox", default="")
+    ap.add_argument("--workdir")
+    ap.add_argument("--sandbox")
     ap.add_argument("--out")
     ap.add_argument("--jobs", type=int, default=1, help="mutants run in parallel (each in its own copy)")
     ap.add_argument("ids", nargs="*")
     a = ap.parse_args()
-    wd = pathlib.Path(a.workdir).resolve()
+    if a.workdir:
+        return mutate(a, pathlib.Path(a.workdir).resolve())
+    with tempfile.TemporaryDirectory(prefix="lhm_") as made:  # our own directory, so ours to remove
+        return mutate(a, pathlib.Path(made).resolve())
+
+
+def mutate(a: argparse.Namespace, wd: pathlib.Path) -> int:
     if wd == REPO or REPO in wd.parents:
         print("refused: --workdir must be outside the repository", file=sys.stderr)
         return 64
-    if not a.sandbox:  # P3: a mutant that disables a live refusal must never reach the real window state
+    wd.mkdir(parents=True, exist_ok=True)
+    if a.sandbox is None:
+        sb = ["bash", str(REPO / "tests/testing/hermetic_sandbox.sh"), "--tmpdir", str(wd / "tmp"),
+              "--hits", str(wd / "hits/hits.log"), "--"]
+    else:
+        sb = a.sandbox.split()
+    if not sb:  # P3: a mutant that disables a live refusal must never reach the real window state
         print("refused: --sandbox is required (e.g. tests/testing/hermetic_sandbox.sh --tmpdir D --hits F --)",
               file=sys.stderr)
         return 64
-    wd.mkdir(parents=True, exist_ok=True)
-    sb = a.sandbox.split()
     # N2: a kill counts only between two GREEN baselines of the unmutated tree (same copy procedure, same sandbox)
     before = baseline(wd, sb, "before")
     if before["status"] != "GREEN":

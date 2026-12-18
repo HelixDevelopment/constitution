@@ -219,7 +219,13 @@ def main(argv):
     out = argv[argv.index("--json") + 1] if "--json" in argv else None
     only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
     results, killed, survived, bad = [], 0, [], []
-    with tempfile.TemporaryDirectory(prefix="kmmut_") as base:
+    # The suite masks the account home with a bind and puts a tmpfs over /tmp, so a mutant copy under either is invisible
+    # inside its sandbox (the control then reports "trap control needle not observed", measured 2026-12-18): use /var/tmp
+    # when the default temp root is under the home directory or is /tmp.
+    home = os.path.realpath(os.path.expanduser("~"))
+    tmp = os.path.realpath(tempfile.gettempdir())
+    where = "/var/tmp" if tmp == "/tmp" or tmp == home or tmp.startswith(home + os.sep) else tmp
+    with tempfile.TemporaryDirectory(prefix="kmmut_", dir=where) as base:
         cdir = pathlib.Path(base, "control")
         tree = copy_tree(cdir)
         rc, traps, tail = run_suite(tree, "B", cdir)

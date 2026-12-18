@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Paired §1.1 mutations of tests/agents/pi/pi_live_matrix.py, each run through the WHOLE hermetic logic suite.
 
-Each mutation is applied to a COPY written next to the harness (same directory depth, so the copy resolves the same repo,
-helpers and evidence), the full logic suite (minus the git-history case H, which does not read the harness) runs against the
-copy with --failfast, and the copy is removed. The tracked harness is never edited. A mutation is KILLED when a suite case
-fails, SURVIVED otherwise. Mutations run in a small parallel pool (default 4 workers). UNIT-CLASS: no real pi, no model call.
+Nothing is ever written into the checkout this file is run from: a private copy of the repository (a shared clone plus the
+uncommitted files) is made under this run's own temp root, so a killed run leaves at most a stray temp directory. Each mutation
+is applied to a mutant file written next to the harness IN THAT COPY (same directory depth, so it resolves the copy's repo,
+helpers and evidence), the copy's logic suite (minus the git-history case H, which does not read the harness) runs against it
+with --failfast, and the mutant file is removed. A mutation is KILLED when a suite case fails, SURVIVED otherwise. Mutations run in a small parallel pool (default 4 workers). UNIT-CLASS: no real pi, no model call.
 Each run gets its own private temp root (TMPDIR, prefix pi_mutrun_); anything left in it is reported as leaked by that run,
 then the root is removed. A CONTROL run of the unmutated copy goes first: it must pass every case and leak nothing.
 
@@ -21,6 +22,7 @@ for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT
 import argparse, concurrent.futures, os, pathlib, secrets, shutil, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
+REPO = HERE.parents[2]
 H = HERE / "pi_live_matrix.py"
 SUITE = HERE / "test_pi_live_matrix_logic.py"
 SKIP_CASES = ["H_no_auth_hash_evidence_in_branch"]
@@ -99,6 +101,11 @@ MUTATIONS = [
 
 
 TMP = os.path.realpath(tempfile.gettempdir())
+# the harness refuses a temp root inside the home directory, and a sandbox puts a tmpfs over /tmp: use /var/tmp then
+# (the unmutated control run was BLIND on a host whose TMPDIR is under home, measured 2026-12-18)
+_HOME = os.path.realpath(os.path.expanduser("~"))
+if TMP == _HOME or TMP.startswith(_HOME + os.sep):
+    TMP = "/var/tmp"
 ROOT_PREFIX = "pi_mutrun_"
 
 
@@ -117,14 +124,34 @@ def rm_root(root):
     shutil.rmtree(r)
 
 
-def run_one(name, old, new, src):
+def git_names(*a):
+    """NUL-separated path list from the source checkout; GIT_OPTIONAL_LOCKS=0 keeps git from rewriting its index."""
+    r = subprocess.run(["git", "-C", str(REPO), *a], capture_output=True, check=True, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))
+    return [os.fsdecode(n) for n in r.stdout.split(b"\0") if n]
+
+
+def make_tree(dst):
+    """A private copy of this checkout: shared clone (writes nothing to the source) plus modified, staged and untracked files."""
+    subprocess.run(["git", "clone", "-q", "--shared", str(REPO), str(dst)], check=True, capture_output=True)
+    for rel in git_names("diff", "--name-only", "-z", "--no-renames", "HEAD") + git_names("ls-files", "-z", "-o", "--exclude-standard"):
+        s, d = REPO / rel, dst / rel
+        if s.is_symlink() or s.is_file():
+            d.parent.mkdir(parents=True, exist_ok=True)
+            if d.is_symlink() or d.is_file():
+                d.unlink()
+            shutil.copy2(s, d, follow_symlinks=False)
+        elif not s.exists() and (d.is_symlink() or d.is_file()):
+            d.unlink()
+
+
+def run_one(name, old, new, src, tree):
     """Runs the suite against a copy (mutated unless old is None) inside a private temp root, so every sandbox and fixture the
     run creates lands there. Returns (line, killed, leaked): leaked lists whatever the run left in its root."""
-    m = HERE / (".mut_%s_%s.py" % (name, secrets.token_hex(3)))
+    m = tree / HERE.relative_to(REPO) / (".mut_%s_%s.py" % (name, secrets.token_hex(3)))
     root = tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=TMP)
     try:
         m.write_text(src if old is None else src.replace(old, new))
-        args = [sys.executable, "-I", str(SUITE), "--harness", str(m), "--failfast"]
+        args = [sys.executable, "-I", str(tree / SUITE.relative_to(REPO)), "--harness", str(m), "--failfast"]
         for c in SKIP_CASES:
             args += ["--skip", c]
         r = subprocess.run(args, capture_output=True, text=True, timeout=3600, env=dict(os.environ, TMPDIR=root))
@@ -135,7 +162,7 @@ def run_one(name, old, new, src):
             return "KILLED    %s  by %s%s" % (name, fails[0], tail), True, leaked
         return "SURVIVED  %s  rc=%s %s%s" % (name, r.returncode, (r.stdout.strip().splitlines() or [""])[-1], tail), False, leaked
     finally:
-        if m.exists() and m.parent == HERE and m.name.startswith(".mut_"):
+        if m.exists() and m.name.startswith(".mut_"):
             m.unlink()
         rm_root(root)
 
@@ -149,6 +176,16 @@ def main():
     if a.list:
         print("\n".join(n for n, _, _ in MUTATIONS)); return 0
     src = H.read_text()
+    holder = tempfile.mkdtemp(prefix=ROOT_PREFIX, dir=TMP)
+    try:
+        tree = pathlib.Path(holder) / "tree"
+        make_tree(tree)
+        return run_all(a, src, tree)
+    finally:
+        rm_root(holder)
+
+
+def run_all(a, src, tree):
     todo, stale = [], 0
     for name, old, new in MUTATIONS:
         if a.only and name not in a.only:
@@ -158,13 +195,13 @@ def main():
         todo.append((name, old, new))
     # control needle (§11.4.273): the UNMUTATED copy must pass every case and leave nothing behind; a suite that fails for any
     # other reason would otherwise report every mutation as KILLED
-    line, failed, leaked = run_one("CONTROL_unmutated", None, None, src)
+    line, failed, leaked = run_one("CONTROL_unmutated", None, None, src, tree)
     print("CONTROL   %s" % line, flush=True)
     if failed or leaked or not line.startswith("SURVIVED") or " rc=0 " not in line:
         print("BLIND: the unmutated harness did not pass the suite cleanly; no mutation result is meaningful"); return 2
     killed = survived = leaks = 0
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.workers)) as ex:
-        for line, ok, leaked in ex.map(lambda t: run_one(*t, src), todo):
+        for line, ok, leaked in ex.map(lambda t: run_one(*t, src, tree), todo):
             print(line, flush=True)
             killed += ok; survived += not ok; leaks += bool(leaked)
     if H.read_text() != src:

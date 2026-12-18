@@ -459,15 +459,11 @@ class TierAGuards(Env):
         self.assertEqual(sorted(p.name for p in self.t.glob("kmrun_*")), [])  # the mode-000 tree was removed
 
     def test_socket_hook_log_is_blind(self):  # F-D: a socket where a file is expected is refused, not a crash
-        import socket
-
         def plant(kh, rn):
             self.wire(kh, rn, "a")
             log = kh.parent / C.CANARY_HOOK_LOG
             log.unlink(missing_ok=True)
-            sk = socket.socket(socket.AF_UNIX)
-            sk.bind(str(log))
-            sk.close()
+            os.mknod(log, stat.S_IFSOCK | 0o600)  # a socket inode: bind() is capped at 108 bytes of path, mknod is not
         s = self.wire_writer(plant)
         for k in ("K6", "K7"):
             self.assertEqual((s["checks"][k]["verdict"], s["checks"][k]["evidence"]["refused"]), ("BLIND", "not_a_regular_file"), k)

@@ -1,10 +1,10 @@
 # Kimi Code live matrix: structural re-scope, round 2
 
+**Revision:** 1
+**Last modified:** 2026-12-18T05:23:23Z
+
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
-| Created | 2026-12-08 |
-| Last modified | 2026-12-08T23:59:01Z |
 | Vehicle | `wt-kimi-matrix2`, branch `vehicle/kimi-live-matrix2`, new commit on `1d059bd2` (round 1) |
 | Review answered | Independent review round 1, NO-GO (findings F1 to F15, reviewer mutants R01 to R12) |
 | Status | PROVISIONAL. Not reviewed. No GO is claimed by the author. |

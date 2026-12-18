@@ -51,7 +51,7 @@ meta_test_inheritance.sh	sh	excluded	-	-	-	reason: tool: meta-test harness invok
 plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
 plugins/pi-constitution/detect_mutation.test.mjs	js	entry	heavy	node	-	auto
 plugins/pi-constitution/root_resolution.test.mjs	js	entry	default	node	-	auto
-plugins/pi-constitution/root_resolution_differential.test.mjs	js	entry	default	node	-	run 2026-12-17: exit 0, 3917 cases 0 failed, 379 s (over 1200 s once under load); runner reports ERROR unparsed_fail_signal
+plugins/pi-constitution/root_resolution_differential.test.mjs	js	entry	default	node	-	run 2026-12-17: exit 0, 3917 cases 0 failed, 379 s (over 1200 s once under load); the runner read the last line as a bare fail signal (ERROR unparsed_fail_signal); fixed 2026-12-18 by a final `RESULT: differential pass=N fail=M` line, judge_exit0 now returns PASS (p=3917 f=0)
 plugins/pi-context-pruner/prune.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/decision.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/hook.test.mjs	js	entry	default	node	-	auto
@@ -906,10 +906,10 @@ scripts/lib/test_tmp_run_dir.sh	sh	entry	default	bash	-	auto
 scripts/lib/test_user_bus_env.sh	sh	entry	default	sh	-	auto
 scripts/llm-alias-health	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/lumen/tests/fake_ollama.py	py	excluded	-	-	-	reason: fake: unit-class fake server used by test_gen_lumenignore.sh (section 11.4.289(C)(2))
-scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh	sh	entry	heavy	bash	-	override: paired mutation run of the lumen_mcp.sh writer-lock logic; not run 2026-12-17 because its baseline suite test_lumen_mcp_writer_wait.sh FAILs
+scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh	sh	entry	heavy	bash	-	override: paired mutation run of the lumen_mcp.sh writer-lock logic; not run: its baseline suite test_lumen_mcp_writer_wait.sh passes alone (2026-12-18) but failed under load (2026-12-17)
 scripts/lumen/tests/test_gen_lumenignore.sh	sh	entry	default	bash	-	auto
 scripts/lumen/tests/test_lumen_mcp.sh	sh	entry	default	bash	-	auto
-scripts/lumen/tests/test_lumen_mcp_writer_wait.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL, 15 of 40 cases, 658 s under load; cause UNCONFIRMED
+scripts/lumen/tests/test_lumen_mcp_writer_wait.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL 15 of 40 cases at host load 40-55 (658 s); re-run 2026-12-18 alone: 40 of 40 PASS (rc 0); the failing cases are timing-bound, cause under load UNCONFIRMED
 scripts/lumen/tests/test_lumen_verify.sh	sh	entry	default	bash	-	auto
 scripts/mechanical/mutation_harness.sh	sh	excluded	-	-	-	reason: tool: a tool that applies one named mutation; tested by scripts/mechanical/tests/test_mutation_harness.sh and called by gate mutation tests; not a test
 scripts/mechanical/tests/lib/assert.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/mechanical/tests/test_anchor_census.sh
@@ -970,13 +970,13 @@ scripts/testing/test_live_claude_matrix.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_jail.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_mutations.py	py	entry	heavy	python3	-	auto
 scripts/testing/test_summarize_matrix_run.py	py	entry	default	python3	-	auto
-scripts/testing/tests/kimi_matrix_mutants.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2, the unmutated copy does not pass
+scripts/testing/tests/kimi_matrix_mutants.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (the control needle was hidden because the mutant copy lay under the home directory, which the suite masks); fixed 2026-12-18 (copy under /var/tmp): control PASS, O01 and C04 KILLED; full mutant list not run
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_kimi_live_matrix.sh	sh	entry	default	bash	-	auto
-scripts/testing/tests/test_kimi_matrix_cli.py	py	entry	default	python3	-	run 2026-12-17: FAIL, 1 error of 55 (test_socket_hook_log_is_blind); cause UNCONFIRMED
-scripts/testing/tests/test_kimi_matrix_collect.py	py	entry	default	python3	-	auto
-scripts/testing/tests/test_kimi_matrix_oracles.py	py	entry	default	python3	-	auto
+scripts/testing/tests/test_kimi_matrix_cli.py	py	member	default	-	scripts/testing/tests/test_kimi_live_matrix.sh	auto
+scripts/testing/tests/test_kimi_matrix_collect.py	py	member	default	-	scripts/testing/tests/test_kimi_live_matrix.sh	auto
+scripts/testing/tests/test_kimi_matrix_oracles.py	py	member	default	-	scripts/testing/tests/test_kimi_live_matrix.sh	auto
 scripts/upstream_forks/tests/fixtures/checker_test_entry.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/upstream_forks/tests/test_check_upstream_fork_register.py	py	member	default	-	scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	auto: invoked by scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
 scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	sh	entry	default	bash	-	auto
@@ -1000,8 +1000,9 @@ tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
 tests/agents/pi/test_pi_live_matrix_logic.py	py	member	default	-	tests/agents/pi/test_pi_live_matrix_logic.sh	auto: invoked by tests/agents/pi/test_pi_live_matrix_logic.sh
-tests/agents/pi/test_pi_live_matrix_logic.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL, first error bwrap overlay mount Invalid argument; cause UNCONFIRMED
-tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2, the unmutated harness does not pass
+tests/agents/pi/test_pi_live_matrix_logic.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL; cause: TMPDIR under the home directory, which the harness refuses; fixed 2026-12-18 (wrapper uses /var/tmp then): 67 of 67 PASS, was 13 of 67
+tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (same cause: temp root under home); fixed 2026-12-18 (temp root under /var/tmp, mutants written to a private copy of the checkout): control 66 of 66 PASS, R1_net_check_dropped KILLED; full mutation list not run
+tests/agents/pi/test_pi_live_matrix_mutations_isolation.py	py	entry	default	python3	-	override: one start and kill of the mutation runner, not a mutation run
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
 tests/bench/test_benchmarking_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches 'mutation' but this unit is not heavy — measured 43.8s wall (six cases: two full runs of the real entry point at n=1 / lumen budget 1s, plus the three determinism cases which bypass Lumen and read no file bodies), so the default run executes the §11.4.27 benchmarking type instead of skipping both of its rows as heavy (measured 2026-12-06: 0 of 2 benchmarking rows ran in the default plan); the registered ENTRY point stays heavy because at its declared n=3 / 20 s Lumen budget it measures 450 s, and this row already runs that same entry point twice per run
 tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
@@ -1443,7 +1444,7 @@ tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/fixtures/fake_agent_cli.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/fake_curl.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/path_canary.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/testing/run_live_harness_mutants.py	py	entry	heavy	python3	-	run 2026-12-17 with no arguments: exit 2, requires --workdir and --sandbox; needs a wrapper before it can give a verdict here
+tests/testing/run_live_harness_mutants.py	py	entry	heavy	python3	-	needs no arguments since 2026-12-17 (own work directory, hermetic sandbox); full mutant run not measured here
 tests/testing/test_backfill_frontmatter.sh	sh	entry	default	bash	-	auto: new 2026-12-08 (frontmatter-aware backfill + all skills parse)
 tests/testing/test_backfill_md_metadata.sh	sh	entry	default	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
@@ -1455,6 +1456,7 @@ tests/testing/test_live_guard.py	py	entry	default	python3	-	auto
 tests/testing/test_live_model_matrix_guarded.py	py	entry	default	python3	-	auto
 tests/testing/test_pi_frontmatter_writer.sh	sh	entry	heavy	bash	-	auto: new 2026-12-08 (byte-exact frontmatter writer + 32 paired mutants, measured about 7 min, one run)
 tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
+tests/testing/test_run_live_harness_mutants_defaults.py	py	entry	default	python3	-	override: a unit test of the mutation runner's defaults that starts no mutant, about 1 s
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_readme_export.sh	sh	entry	default	bash	-	auto
