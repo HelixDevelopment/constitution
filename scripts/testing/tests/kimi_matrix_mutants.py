@@ -220,11 +220,11 @@ def main(argv):
     only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
     results, killed, survived, bad = [], 0, [], []
     # The suite masks the account home with a bind and puts a tmpfs over /tmp, so a mutant copy under either is invisible inside
-    # its sandbox: scripts/lib/test_tmp_root.sh picks the location (passwd-home predicate, floor, byte budget; section 12.9).
+    # its sandbox: scripts/lib/tmp_root_for_tests.sh picks the location (passwd-home predicate, floor, byte budget; section 12.9).
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
     sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
-    import test_tmp_root
-    where = test_tmp_root.make_base("kmbase_", 1 << 29)
+    import tmp_root_for_tests
+    where = tmp_root_for_tests.make_base("kmbase_", 1 << 29)
     with tempfile.TemporaryDirectory(prefix="kmmut_", dir=where) as base:
         cdir = pathlib.Path(base, "control")
         tree = copy_tree(cdir)

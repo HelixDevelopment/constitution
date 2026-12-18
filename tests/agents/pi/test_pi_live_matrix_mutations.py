@@ -100,12 +100,12 @@ MUTATIONS = [
 ]
 
 
-# the harness refuses a temp root under the passwd home and a sandbox puts a tmpfs over /tmp: scripts/lib/test_tmp_root.sh decides
+# the harness refuses a temp root under the passwd home and a sandbox puts a tmpfs over /tmp: scripts/lib/tmp_root_for_tests.sh decides
 # (floor + byte budget for the ~237 MB shared clone, section 12.9); the base is removed at exit and on SIGTERM/SIGINT/SIGHUP
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts" / "lib"))
 sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
-import test_tmp_root
-TMP = test_tmp_root.make_base("pi_mutbase_", 1 << 30)
+import tmp_root_for_tests
+TMP = tmp_root_for_tests.make_base("pi_mutbase_", 1 << 30)
 ROOT_PREFIX = "pi_mutrun_"
 
 

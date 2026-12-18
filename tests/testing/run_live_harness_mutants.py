@@ -332,15 +332,15 @@ def main() -> int:
     a = ap.parse_args()
     if a.workdir:
         return mutate(a, pathlib.Path(a.workdir).resolve())
-    # our own directory, chosen and removed by scripts/lib/test_tmp_root.py (passwd-home predicate, free-space floor, byte budget, 12.9)
+    # our own directory, chosen and removed by scripts/lib/tmp_root_for_tests.py (passwd-home predicate, free-space floor, byte budget, 12.9)
     sys.path.insert(0, str(REPO / "scripts" / "lib"))
     sys.dont_write_bytecode = True
-    import test_tmp_root
-    made = test_tmp_root.make_base("lhm_", 1 << 29)
+    import tmp_root_for_tests
+    made = tmp_root_for_tests.make_base("lhm_", 1 << 29)
     try:
         return mutate(a, pathlib.Path(made).resolve())
     finally:
-        test_tmp_root.remove(made)
+        tmp_root_for_tests.remove(made)
 
 
 def mutate(a: argparse.Namespace, wd: pathlib.Path) -> int:
