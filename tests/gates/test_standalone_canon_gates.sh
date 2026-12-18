@@ -74,7 +74,7 @@ if ! printf '%s\n' "$OUT" | grep -q 'standalone canon DECLARED'; then ok "[neg] 
 printf 'x\n' > "$sb/data/map.tsv"
 run "$sb/canon" cm_git_hooks_installed --standalone-canon --map "$sb/data/map.tsv"
 if ! printf '%s\n' "$OUT" | grep -q 'standalone canon DECLARED'; then ok "[neg] git_hooks_installed: map present + flag -> evaluated, not skipped"; else bad "[neg] git_hooks_installed skipped although the map exists"; fi
-printf 'open_blocker_gate control_needle_ABSENT\n' > "$sb/data/reader.sh"
+printf 'cbg_validate_waiver() {\n    echo control_needle_ABSENT\n}\n' > "$sb/data/reader.sh"
 run "$sb/canon" cm_control_needle_required --standalone-canon --reader "$sb/data/reader.sh"
 if printf '%s\n' "$OUT" | grep -q 'CNR-A5-WIRED-AT-SEAM.PASS'; then ok "[neg] control_needle_required: reader present + flag -> A5 PASS, not SKIP"; else bad "[neg] control_needle_required A5 not evaluated: $(printf '%s' "$OUT" | grep A5 | cut -c1-120)"; fi
 # security: a hostile ledger NAME containing SKIP text must not be read as a SKIP verdict

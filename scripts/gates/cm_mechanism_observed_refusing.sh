@@ -27,7 +27,7 @@
 #
 # ── Why MOR-A5 may FAIL, honestly ───────────────────────────────────────────
 # §11.4.108: a registry no acceptance seam consults refuses nothing. If A5
-# FAILs, the honest reading is that the reader-seam wiring (feature task T225)
+# FAILs, the honest reading is that the reader-seam wiring (CON-PENDING-NEEDLE-GATES)
 # has not landed — not that this gate is broken.
 #
 # Usage : cm_mechanism_observed_refusing.sh [--registry <path>] [--reader <path>] [--selftest]
@@ -180,21 +180,20 @@ else
 fi
 
 # --- A5 wired at the seam ------------------------------------------------------
-cn_count '-E' 'cbg_validate_waiver' "$READER"
-_needle_hits=$CN_COUNT
+# Absence is certified by cn_certified_absence_noncarrier: the needle shares the query's load-bearing features
+# (class-matched, §11.4.201(7)(b)) and a COMMENT that merely mentions a symbol is a carrier, never a use (§11.4.201(7)(a)).
+_a5_needle='(cbg_validate_waiver|cbg_init)'
 if [ ! -r "$READER" ] && [ "$STANDALONE" -eq 1 ]; then
-    cn_skip MOR-A5-WIRED-AT-SEAM "standalone canon DECLARED (--standalone-canon): the acceptance seam $READER belongs to a consumer (honest SKIP, not a PASS)"
+    cn_skip MOR-A5-WIRED-AT-SEAM "standalone canon DECLARED (--standalone-canon): the acceptance seam $READER belongs to a consumer and does not exist here, so the wiring question is not applicable (honest SKIP, not a PASS)"
 elif [ ! -r "$READER" ]; then
-    cn_blind MOR-A5-WIRED-AT-SEAM "the acceptance seam is unreadable at $READER — the wiring question is UNDECIDED"
-elif [ "${_needle_hits:-0}" -eq 0 ]; then
-    cn_blind MOR-A5-WIRED-AT-SEAM "control needle 'cbg_validate_waiver' returned 0 hits in $READER through the same grep and flags — the instrument cannot see, so its zero says NOTHING (§11.4.201(7)(b))"
+    cn_blind MOR-A5-WIRED-AT-SEAM "the acceptance seam is unreadable at $READER — the wiring question is UNDECIDED, and undecided is never reported as wired"
 else
-    cn_count '-E' 'mechanism_NEVER_OBSERVED_REFUSING' "$READER"
-    if [ "${CN_COUNT:-0}" -gt 0 ]; then
-        cn_pass MOR-A5-WIRED-AT-SEAM "the acceptance seam emits the FR-007 refusal reason (${CN_COUNT} reference(s))"
-    else
-        cn_fail MOR-A5-WIRED-AT-SEAM "the FR-007 rule is implemented here but the acceptance seam $READER never emits mechanism_NEVER_OBSERVED_REFUSING (needle saw the file ${_needle_hits}x, so this absence is REAL). §11.4.108: a registry no seam consults refuses nothing. HONEST READING: the reader-seam wiring (feature task T225) has not landed; this gate is working."
-    fi
+    cn_certified_absence_noncarrier -E "$_a5_needle" 'mechanism_NEVER_OBSERVED_REFUSING' "$READER"
+    case $CN_RESULT in
+        PRESENT) cn_pass MOR-A5-WIRED-AT-SEAM "the acceptance seam emits the FR-007 refusal reason in non-comment code ($CN_DETAIL)" ;;
+        ABSENT) cn_fail MOR-A5-WIRED-AT-SEAM "the rule is implemented in the library but the acceptance seam $READER (cbg_validate_waiver) never emits mechanism_NEVER_OBSERVED_REFUSING in non-comment code ($CN_DETAIL). §11.4.108: source-present is not runtime-active. HONEST READING: wiring these codes into the waiver validator is owed work tracked as CON-PENDING-NEEDLE-GATES (seam identity undecided: wire it, retarget A5, or record an honest SKIP); this gate is working." ;;
+        *) cn_blind MOR-A5-WIRED-AT-SEAM "the absence cannot be certified ($CN_RESULT: $CN_DETAIL) — the instrument cannot see here, so any zero says NOTHING (§11.4.201(7)(b))" ;;
+    esac
 fi
 
 cn_summary "$GATE_ID"

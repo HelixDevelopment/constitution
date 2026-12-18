@@ -74,6 +74,11 @@ assertion* a mutation is aimed at.
    path. If they share one, one of them is redundant and that is a finding about the gate.
 3. **`gm_report` reported the tracked file changed** — the mutation wrote in place (§11.4.84 violation).
 
+## A5 guard (control needle, golden cases, carrier)
+
+The A5 guard asserts: the control needle `(cbg_validate_waiver|cbg_init)` names symbols that exist in the real reader `scripts/lib/critical_blocker_gate.sh` (the verdict is not BLIND); a golden-TRUE reader (needle plus a non-comment emitter of the refusal string) yields PASS; a golden-FALSE reader and a golden-FALSE-with-carrier reader (refusal string only in a comment) yield FAIL; a reader whose needle is only in a comment, or has no needle, yields BLIND; and mutants (wrong needle, dead query, BRE dialect, query on a fixed path, carrier-counting certifier, always-pass, no BLIND branch) change the verdict. Verdicts are read with `cn_verdict_of`. The owed wiring of the refusal codes into the waiver validator is tracked as CON-PENDING-NEEDLE-GATES.
+
+
 ## Related scripts
 
 - `scripts/gates/cm_mechanism_observed_refusing.sh` — the gate.
