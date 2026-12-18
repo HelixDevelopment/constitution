@@ -46,9 +46,12 @@
 #       non-empty regular file or non-empty directory, symlinks followed, a
 #       relative path joined to the database's directory (its parent when that
 #       directory is named `docs`);
-#     - the item is in `items` (a Fixed row wins over an Issues row) with a
-#       terminal status on either side, or a later appended Reopened row shows
-#       it was closed when corrected;
+#     - the item is in `items` (a Fixed row wins over an Issues row) and is
+#       TERMINAL at the audit row's position: closable_at() derives that from the
+#       item's earlier appended rows (closure event, Reopened, `status: A -> B`
+#       of subtask-status and move), else the older database's status; an Updated
+#       row it cannot classify, or a status that changed with no row (sync
+#       md-to-db), is Undecidable and the gate is BLIND (exit 2);
 #     - the reason tail is absent, or ` reason=` plus a non-empty trimmed text;
 #     - the audit row is what recordHistory writes: a YYYY-MM-DD on_date, no
 #       occurred_at, occurred_at_source UNKNOWN or NULL.
@@ -387,21 +390,46 @@ def load_items(path):
 # terminalStatuses() of sync.go: the values of closeStatusMap (crud.go).
 TERMINAL = {"Fixed (\u2192 Fixed.md)", "Implemented (\u2192 Fixed.md)", "Completed (\u2192 Fixed.md)", "Obsolete (\u2192 Fixed.md)"}
 
+class Undecidable(ValueError):
+    """The status of an item at an audit row cannot be derived from the rows. Reported as BLIND (exit 2), never guessed."""
+
+# `Updated` rows whose reason the engine writes WITHOUT changing the item's status or its terminality:
+# update (reproduction/investigation states, or an empty reason), block (operator-blocked / -block-ended: a non-terminal
+# state), `states import`, restore-created-at, and the correct-history-evidence audit row. One prefix per writer.
+UPDATED_NO_STATUS = ("evidence-corrected history_id=", "operator-blocked", "operator-block-ended", "created-at-restored ",
+                     "states import ", "reproduction ", "investigation ")
+# `status: A -> B` (subtask-status) and `status: A -> B | why: <text>` (move): the new status is B.
+STATUS_ROW = re.compile(r"status: (.*?) -> (.*?)(?: \| why: .*)?", re.S)
+
 def closable_at(base_terminal, earlier):
     """The status at an audit row's position. base_terminal: the item's status in the older snapshot (True = terminal).
     earlier: (event_type, reason) of the item's rows below the audit row, in id order. A closure event makes the item
-    terminal, a Reopened row makes it non-terminal, an Updated row `status: A -> B` (subtask.go) sets it to B, every
-    other row leaves it as it was. Returns True when the engine would accept the correction at that point."""
+    terminal, a Reopened row makes it non-terminal, an Updated row `status: A -> B` (subtask-status, move) sets it to
+    B, an Updated row of a writer that never changes the status (UPDATED_NO_STATUS, or an empty reason) leaves it as it
+    was, and any other Updated row is UNDECIDABLE (the engine's `move` of an older release wrote the free --why text,
+    which cannot be told from a status change): Undecidable is raised, never a guess. Returns True when the engine
+    would accept the correction at that point."""
     terminal = bool(base_terminal)
+    unknown = None  # the first row (in id order) after the last status-deciding row that may have changed the status
     for ev, reason in earlier:
         if ev in CLOSURE:
-            terminal = True
+            terminal, unknown = True, None
         elif ev == "Reopened":
-            terminal = False
-        elif ev == "Updated" and isinstance(reason, str):
-            m = re.match(r"status: .* -> (.*)$", reason)
+            terminal, unknown = False, None
+        elif ev == "Updated":
+            if reason is None or (isinstance(reason, str) and reason == ""):
+                continue
+            if type(reason) is not str:
+                unknown = unknown or "an Updated row has a non-text reason"
+                continue
+            m = STATUS_ROW.fullmatch(reason)
             if m:
-                terminal = go_trim(m.group(1)) in TERMINAL
+                terminal, unknown = go_trim(m.group(2)) in TERMINAL, None
+            elif not reason.startswith(UPDATED_NO_STATUS):
+                unknown = unknown or ("an Updated row with the reason %r may have changed the status of the item "
+                                      "(an older `move` wrote its free --why text)" % reason[:60])
+    if unknown:
+        raise Undecidable(unknown + "; its terminality cannot be derived")
     return terminal
 
 def compare(p_path, t_path, evroot):
@@ -451,9 +479,26 @@ def compare(p_path, t_path, evroot):
         if base is None:
             return False
         # `added` is built from the sorted new ids, so it is already in id order
-        earlier = [b for b in added if g(b, "atm_id") == atm and g(b, "id") < g(a, "id")]
-        return closable_at(isinstance(base, str) and go_trim(base) in TERMINAL,
-                           [(g(b, "event_type"), g(b, "reason")) for b in earlier])
+        mine = [b for b in added if g(b, "atm_id") == atm]
+        earlier = [b for b in mine if g(b, "id") < g(a, "id")]
+        base_t = isinstance(base, str) and go_trim(base) in TERMINAL
+        res = closable_at(base_t, [(g(b, "event_type"), g(b, "reason")) for b in earlier])
+        # A status change that wrote NO row (sync md-to-db replaces the items row; a direct edit) is invisible to the
+        # rows: when the older database knows the item, the status the rows predict at the END must equal the newer
+        # database's, otherwise the status at the audit row cannot be derived (review gm_s1 G1, the sync member).
+        # Only a PASS needs this proof: a refusal stands on the absence of proof of closability (the burden is on the
+        # correction), so `res` False is returned as it is.
+        if res and p_items is not None and atm in p_items and t_items is not None and atm in t_items:
+            try:
+                end = closable_at(isinstance(p_items[atm], str) and go_trim(p_items[atm]) in TERMINAL,
+                                  [(g(b, "event_type"), g(b, "reason")) for b in mine])
+            except Undecidable:
+                end = None  # a later row that may have changed the status explains any difference; nothing to compare
+            t_stat = t_items[atm]
+            if end is not None and end != (isinstance(t_stat, str) and go_trim(t_stat) in TERMINAL):
+                raise Undecidable("the status of %s in the newer database (%r) differs from what its appended rows predict: "
+                                  "it changed with no history row (sync md-to-db or a direct edit)" % (atm, t_stat))
+        return res
 
     def is_audit(a, trow_r, prefix, old_ok):
         """True when appended row a is the audit row correct_evidence.go writes for this step: the corrected row's
@@ -628,7 +673,7 @@ def main():
     if len(sys.argv) == 6 and sys.argv[1] == "compare":
         try:
             v, notes = compare(sys.argv[2], sys.argv[3], sys.argv[5])
-        except (sqlite3.Error, ValueError) as e:
+        except (sqlite3.Error, ValueError) as e:  # Undecidable is a ValueError: BLIND, never a verdict
             print("ERR\t%s: %s" % (sys.argv[4], e))
             return 2
         return emit(sys.argv[4], v, notes)

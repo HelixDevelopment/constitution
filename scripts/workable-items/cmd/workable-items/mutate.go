@@ -1066,7 +1066,10 @@ func moveCmd(args []string) int {
 			return exitUsage
 		}
 	}
-	if err := recordHistory(tx, *id, "Updated", "AI", *why, strings.TrimSpace(*evidence)); err != nil {
+	// CON-PENDING-GATES-MAIN (review gm_s1 G1): the row names the status change as `status: A -> B`, the form
+	// subtask-status writes, so that cm_item_history_append_only.sh can derive the item's terminality at any row.
+	// The operator's --why follows after ` | why: ` and is never part of the status.
+	if err := recordHistory(tx, *id, "Updated", "AI", moveHistoryReason(cur.Status, newStatus, *why), strings.TrimSpace(*evidence)); err != nil {
 		fmt.Fprintf(os.Stderr, "move: history: %v\n", err)
 		return exitUsage
 	}
@@ -1349,4 +1352,14 @@ func hasEnumeratedUnblockChoices(s string) bool {
 		}
 	}
 	return bullets >= 2
+}
+
+// moveHistoryReason is the item_history reason of a `move`: `status: <old> -> <new>` plus, when --why is given,
+// ` | why: <why>`. The gate cm_item_history_append_only.sh parses the status part (closable_at).
+func moveHistoryReason(oldStatus, newStatus, why string) string {
+	r := "status: " + oldStatus + " -> " + newStatus
+	if w := strings.TrimSpace(why); w != "" {
+		r += " | why: " + w
+	}
+	return r
 }

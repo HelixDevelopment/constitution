@@ -117,6 +117,9 @@ case_run B1 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `xCM-FOO` only.\n'
 case_run B2 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `_CM-FOO` only.\n'
 case_run B3 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `CM-FOOx` only.\n'
 case_run B4 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `CM-FOO_v2` only.\n'
+# OL1 (review gm_s1 G4, kills OA1: owed_token_in without LC_ALL=C): a non-ASCII letter next to the name is a boundary by bytes under every locale.
+LC_ALL=en_US.UTF-8 case_run OL1 0 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate éCM-FOO and CM-FOOé here.\n'
+LC_ALL=C case_run OL1c 0 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate éCM-FOO and CM-FOOé here.\n'
 case_run B5 0 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate (CM-FOO), and CM-FOO.\n'
 case_run B6 1 'CM-FOO\tOWED-GATE-900\tx\n' 'Gate `a-CM-FOO` only.\n'
 case_run B7 1 "$RET" 'Gate `CM-FOO`.\n' cm_foo.sh 'GATE="CM-FOO_v2"\n' 1

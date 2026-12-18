@@ -88,6 +88,23 @@ nolost "path: run through a variable root" 0 'bash scripts/gates/check.sh' 'bash
 nolost "path: run through ./" 0 'bash scripts/gates/check.sh' 'bash ./scripts/gates/check.sh'
 nolost "path: followed by a semicolon" 0 'bash scripts/gates/check.sh' 'bash scripts/gates/check.sh; true'
 nolost "path: followed by a full stop in prose" 0 'bash scripts/gates/check.sh' 'echo run scripts/gates/check.sh. now'
+# review gm_s1 G2: a path written behind the repository root is the SAME repo-relative check (510 tracked scripts use "$ROOT/scripts/..."),
+# in the stage script AND in the hook; a LITERAL directory before it (constitution/, ~/) is another file.
+nolost "path: \"\$ROOT/...\" in the script" 0 'bash scripts/gates/check.sh' 'bash "$ROOT/scripts/gates/check.sh"'
+nolost "path: \$ROOT/... unquoted in the script" 0 'bash scripts/gates/check.sh' 'bash $ROOT/scripts/gates/check.sh'
+nolost "path: \"\${ROOT}/...\" in the script" 0 'bash scripts/gates/check.sh' 'bash "${ROOT}/scripts/gates/check.sh"'
+nolost "path: \"\$ROOT\"/... in the script" 0 'bash scripts/gates/check.sh' 'bash "$ROOT"/scripts/gates/check.sh'
+nolost "path: \"\$(git rev-parse --show-toplevel)/...\" in the script" 0 'bash scripts/gates/check.sh' 'bash "$(git rev-parse --show-toplevel)/scripts/gates/check.sh"'
+nolost "path: \$(pwd)/... in the script" 0 'bash scripts/gates/check.sh' 'bash $(pwd)/scripts/gates/check.sh'
+nolost "path: \"\$ROOT/run_tests.sh\" for ./run_tests.sh" 0 './run_tests.sh' 'bash "$ROOT/run_tests.sh"'
+nolost "path: python through \"\$ROOT/...\"" 0 'python3 scripts/gates/check.py' 'python3 "$ROOT/scripts/gates/check.py"'
+nolost "path, hook side: \"\$ROOT/...\" in the hook, plain in the script" 0 'bash "$ROOT/scripts/gates/check.sh"' 'bash scripts/gates/check.sh'
+nolost "path, hook side: \${ROOT}/... in the hook, \"\$ROOT/...\" in the script" 0 'bash ${ROOT}/scripts/gates/check.sh' 'bash "$ROOT/scripts/gates/check.sh"'
+nolost "path: ~/scripts/... is another file" 1 'bash scripts/gates/check.sh' 'bash ~/scripts/gates/check.sh'
+nolost "path: \"\$ROOT/constitution/scripts/...\" is another file" 1 'bash scripts/gates/check.sh' 'bash "$ROOT/constitution/scripts/gates/check.sh"'
+nolost "path: \"\$ROOT/scripts/....sh.disabled\" is another file" 1 'bash scripts/gates/check.sh' 'bash "$ROOT/scripts/gates/check.sh.disabled"'
+nolost "path: \$(dirname \"\$0\")/gates/... names no repo-relative path" 1 'bash scripts/gates/check.sh' 'bash "$(dirname "$0")/gates/check.sh"'
+nolost "path: a lost check behind \"\$ROOT/\" in the hook is still lost" 1 'bash "$ROOT/scripts/gates/check.sh"' 'true'
 # locale: the same non-ASCII neighbour must give the same answer under en_US.UTF-8 and C (a name touched by a letter is not that name)
 for loc in C C.UTF-8 en_US.UTF-8; do
     for txt in "éCM-AB" "CM-ABé" "ÉCM-AB"; do
@@ -104,6 +121,29 @@ nolost_loc() { # the gate itself under each locale
     done
 }
 nolost_loc
+# G3 (review gm_s1): the HOOK-side extraction is locale independent too: `éCM-AB` in the hook is no check under C, so a lost check
+# is reported (or not) the same under every locale. Hook `gate éCM-AB` names no CM- check (glued on the left): exit 0 under all.
+nolost_hook_loc() {
+    local loc d="$TMP/nh"; mkdir -p "$d/scripts/hooks"
+    printf '#!/bin/sh\ngate éCM-AB gate CM-CD\n' > "$d/scripts/hooks/pre-push"; printf '#!/bin/sh\ntrue\n' > "$d/scripts/commit-push-all.sh"
+    for loc in C C.UTF-8 en_US.UTF-8; do
+        out="$(LC_ALL="$loc" bash "$R/scripts/gates/cm_no_gate_lost_on_hook_disconnect.sh" --root "$d" 2>&1)"; got=$?
+        # CM-CD is lost under every locale; éCM-AB must not be reported (as a bytes-boundary name it IS CM-AB: reported as lost too)
+        if [ "$got" = 1 ] && grep -q "'CM-AB'" <<<"$out" && grep -q "'CM-CD'" <<<"$out"; then echo "ok   no_gate_lost hook side under $loc: éCM-AB and CM-CD both reported lost"
+        else echo "NOT ok no_gate_lost hook side under $loc: exit $got: $(tr '\n' ' ' <<<"$out" | cut -c1-300)"; rc=1; fi
+    done
+}
+nolost_hook_loc
+# G4 (review gm_s1, kills NG1: the script-side PATH lookup without LC_ALL=C): a non-ASCII letter before the path is a boundary by bytes
+nolost_path_loc() {
+    local loc d="$TMP/np"; mkdir -p "$d/scripts/hooks"
+    printf '#!/bin/sh\nbash scripts/gates/check.sh\n' > "$d/scripts/hooks/pre-push"; printf '#!/bin/sh\nbash éscripts/gates/check.sh\n' > "$d/scripts/commit-push-all.sh"
+    for loc in C C.UTF-8 en_US.UTF-8; do
+        LC_ALL="$loc" bash "$R/scripts/gates/cm_no_gate_lost_on_hook_disconnect.sh" --root "$d" >/dev/null 2>&1; got=$?
+        if [ "$got" = 0 ]; then echo "ok   no_gate_lost path under $loc: a non-ASCII left neighbour of a path is a boundary"; else echo "NOT ok no_gate_lost path under $loc: exit $got"; rc=1; fi
+    done
+}
+nolost_path_loc
 # status summary: CM-AB is not named by CM-AB--x
 python3 - "$R" <<'PY' || rc=1
 import importlib.util, sys

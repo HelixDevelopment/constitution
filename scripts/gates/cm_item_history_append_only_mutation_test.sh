@@ -686,7 +686,7 @@ rxrow() { fx row "$F/$1/$DB" "$2" FX-1 "$3" AI "${4:-x}" docs/qa/r.txt; }
 rxfix() { fx corrid "$F/$1/$DB" "$2" 2 Fixed docs/qa/old.txt docs/qa/new.txt; }
 rxend() { [ -z "${2:-}" ] || fx setstatus "$F/$1/$DB" FX-1 "$2" "$3"; commit "$F/$1" c; }
 rxcase H99b Queued Issues; rxrow H99b 7 Fixed closed; rxfix H99b 8; rxrow H99b 9 Reopened captured-evidence-contradicts; rxend H99b           # closed, corrected, reopened: engine can write it
-rxcase H99c Queued Issues; rxrow H99c 7 Fixed closed; rxrow H99c 8 Reopened captured-evidence-contradicts; rxrow H99c 9 Fixed closed; rxfix H99c 10; rxend H99c   # reopened and closed again, then corrected
+rxcase H99c Queued Issues; rxrow H99c 7 Fixed closed; rxrow H99c 8 Reopened captured-evidence-contradicts; rxrow H99c 9 Fixed closed; rxfix H99c 10; rxend H99c "$FX" Fixed   # reopened and closed again, then corrected
 rxcase RX1 "$FX" Fixed; rxrow RX1 7 Reopened captured-evidence-contradicts; rxfix RX1 8; rxend RX1 Reopened Issues      # reopened THEN corrected: engine refuses
 rxcase RX1c "$FX" Fixed; rxfix RX1c 7; rxrow RX1c 8 Reopened captured-evidence-contradicts; rxend RX1c Reopened Issues # corrected THEN reopened: engine can write it
 rxcase RX2 Queued Issues; rxrow RX2 7 Fixed closed; rxrow RX2 8 Reopened captured-evidence-contradicts; rxfix RX2 9; rxend RX2 Reopened Issues
@@ -694,7 +694,16 @@ rxcase RX3 Queued Issues; rxrow RX3 7 Fixed closed; rxrow RX3 8 Reopened capture
 rxcase RX4 Queued Issues; rxfix RX4 7; rxend RX4 "$FX" Fixed                                  # T terminal, P not, no earlier row: P decides
 rxcase RX6 "$FX" Fixed; rxrow RX6 7 Updated "status: $FX -> Queued"; rxfix RX6 8; rxend RX6         # a status-changing Updated row reopens
 rxcase RX8 "$FX" Fixed; fx row "$F/RX8/$DB" 7 FX-2 Reopened AI captured-evidence-contradicts docs/qa/r.txt; rxfix RX8 8; rxend RX8   # another item's Reopened row is not this item's
-rxcase RX7 Queued Issues; rxrow RX7 7 Updated "status: Queued -> $FX"; rxfix RX7 8; rxend RX7       # and one can close
+rxcase RX7 Queued Issues; rxrow RX7 7 Updated "status: Queued -> $FX"; rxfix RX7 8; rxend RX7 "$FX" Fixed       # and one can close
+# Review gm_s1 G1: `move` writes `status: A -> B | why: <text>`; an older release wrote the free --why text (undecidable: BLIND);
+# a status change that wrote no row at all (sync md-to-db) is BLIND when a PASS would depend on it.
+rxcase MV1 "$FX" Fixed; rxrow MV1 7 Updated "status: $FX -> In progress | why: resume work"; rxfix MV1 8; rxend MV1 "In progress" Issues   # engine refuses (moved out of Fixed)
+rxcase MV2 Reopened Issues; rxrow MV2 7 Updated "status: Reopened -> $FX | why: done again"; rxfix MV2 8; rxend MV2 "$FX" Fixed           # engine accepts (moved to Fixed)
+rxcase MV3 "$FX" Fixed; rxrow MV3 7 Updated "resume work"; rxfix MV3 8; rxend MV3 "In progress" Issues                                   # older move: free text, BLIND
+rxcase MV4 Queued Issues; rxrow MV4 7 Updated "resume work"; rxrow MV4 8 Fixed closed; rxfix MV4 9; rxend MV4 "$FX" Fixed               # a later closure decides: accepted
+rxcase MV5 "$FX" Fixed; rxfix MV5 7; rxrow MV5 8 Updated "resume work"; rxend MV5 "In progress" Issues                                   # free-text row AFTER the audit row: not earlier
+rxcase SY1 Queued Issues; rxrow SY1 7 Fixed closed; rxfix SY1 8; rxend SY1 Reopened Issues                                              # rows say terminal, T says not: silent change, BLIND
+rxcase SY2 "$FX" Fixed; rxfix SY2 7; rxend SY2 "In progress" Issues                                                                      # the audit row's own position is decided by the base (terminal) but T disagrees with the rows: BLIND
 itemcase H100 FX-1 Queued Issues FX-1 "$FX" Fixed; commit "$F/H100" c       # loadItem takes the Fixed row first
 itemcase H101 FX-1 "$FX" Issues FX-1 Queued Fixed; commit "$F/H101" c
 # a database outside docs/: evidence resolves against the database's own directory, not the project root
@@ -749,6 +758,7 @@ CASES=(
     "H80 1 H80" "H81 1 H81" "H82 1 H82" "H83 1 H83" "H84 1 H84" "H85 1 H85" "H86 0 H86" "H87 0 H87" "H88 1 H88"
     "H89 1 H89" "H90 1 H90" "H91 1 H91" "H92 1 H92" "H93 1 H93" "H94 1 H94" "H95 0 H95"
     "H96 1 H96" "H97 0 H97" "H98 1 H98" "H99 1 H99" "H99b 0 H99b" "H99c 0 H99c" "RX1 1 RX1" "RX1c 0 RX1c" "RX2 1 RX2" "RX3 1 RX3" "RX4 1 RX4" "RX6 1 RX6" "RX7 0 RX7" "RX8 0 RX8" "H100 0 H100" "H101 1 H101"
+    "MV1 1 MV1" "MV2 0 MV2" "MV3 2 MV3" "MV4 0 MV4" "MV5 0 MV5" "SY1 2 SY1" "SY2 2 SY2"
     "H102 0 H102 --db data/wi.db" "H103 1 H103 --db data/wi.db"
     "H104 1 H104" "H105 2 H105" "H106 2 H106" "H107 2 H107" "H108 2 H108" "H109 2 H109" "H110 1 H110" "H111 2 H111"
     "H112 2 H112" "H113 2 H113" "H114 2 H114"
@@ -829,8 +839,8 @@ if command -v go >/dev/null 2>&1; then
         if [ "$rc" = 1 ]; then ok "ENG2 the same pair forged to erase the evidence FAILs"; else bad "ENG2 expected 1, got $rc"; fi
 
         # ── ENGT (round 7, review r6 N1/N2): the closability decision against the REAL engine, over a table ──────────
-        # Every sequence prefix over {C close, R reopen} (length 0..3), then the correction K, then a suffix over
-        # {none, C, R}, on two bases (item closed in P; item reopened in P). The engine decides: when it accepts K the
+        # Every sequence prefix over {C close, R reopen, M move to Issues, F move to Fixed}, then the correction K, then a suffix over
+        # {none, C, R, M, F}, on two bases (item closed in P; item reopened in P). The engine decides: when it accepts K the
         # rows it wrote must pass the gate; when it refuses K the exact rows it would have written are forged and the
         # gate must FAIL. A sequence whose C/R/suffix step the engine itself refuses cannot be built and is not counted.
         mkbase() { # mkbase <dir> <closed|reopened>
@@ -847,14 +857,19 @@ if command -v go >/dev/null 2>&1; then
             case "$2" in
                 C) wi close TBL-001 --db "$DB" --status fixed --evidence docs/qa/first.txt ;;
                 R) wi reopen --db "$DB" --id TBL-001 --why test-failed --who AI --when 2026-12-18 --incident docs/qa/r.txt ;;
+                M) wi move --db "$DB" --id TBL-001 --to Issues --status 'In progress' --why 'resume work' ;;
+                F) wi move --db "$DB" --id TBL-001 --to Fixed --status completed --why 'done again' --evidence docs/qa/first.txt ;;
             esac
         }
         ENGT_N=0; ENGT_SKIP=0
         for base in closed reopened; do
             mkbase "$F/ENGT_$base" "$base"
             E="$F/ENGT_$base"; HIDT="$(sq "select id from item_history where event_type='Fixed' order by id limit 1")"
-            for pre in "" C R CC CR RC RR CCC CCR CRC CRR RCC RCR RRC RRR; do
-                for suf in "" C R; do
+            # round 8 (review gm_s1 G1): M = move to Issues (non-terminal), F = move to Fixed (terminal); every prefix of
+            # length <= 2 over {C,R,M,F} plus the old length-3 C/R prefixes; M/F suffixes after prefixes of length <= 2.
+            for pre in "" C R M F CC CR RC RR CM CF RM RF MC MR MM MF FC FR FM FF CCC CCR CRC CRR RCC RCR RRC RRR; do
+                for suf in "" C R M F; do
+                    case "$suf" in M|F) [ "${#pre}" -le 2 ] || continue ;; esac
                     d="$F/ENGT_${base}_${pre:-n}_${suf:-n}"; cp -a "$F/ENGT_$base" "$d"; G "$d" checkout -q -b vehicle
                     E="$d"; built=1
                     for ((i = 0; i < ${#pre}; i++)); do engop "$d" "${pre:i:1}" >/dev/null 2>&1 || { built=0; break; }; done
@@ -880,7 +895,20 @@ PY
                 done
             done
         done
-        [ "$ENGT_N" -ge 20 ] && ok "ENGT table covered $ENGT_N realizable sequences ($ENGT_SKIP not buildable by the engine)" || bad "ENGT table covered only $ENGT_N sequences"
+        # ENGM: the real engine's `move` row has the form the gate parses; the same row as an OLDER release wrote it (free --why
+        # text) cannot be classified: the gate is BLIND (2), never a guess.
+        d="$F/ENGT_legacy"; cp -a "$F/ENGT_reopened" "$d"; G "$d" checkout -q -b vehicle; E="$d"
+        if engop "$d" F >/dev/null 2>&1 && wi correct-history-evidence --db "$DB" --atm-id TBL-001 --history-id "$HIDT" --evidence-path docs/qa/second.txt --reason fixture; then
+            mv_reason="$(sq "select reason from item_history where reason like 'status: %' order by id desc limit 1")"
+            if [ "$mv_reason" = 'status: Reopened -> Completed (→ Fixed.md) | why: done again' ]; then ok "ENGM1 the engine's move row is '$mv_reason'"
+            else bad "ENGM1 the engine's move row is '$mv_reason' (the gate parses status: A -> B | why: ..)"; fi
+            commit "$d" seq; bash "$GATE" --root "$d" --quiet >/dev/null 2>&1; rc=$?
+            if [ "$rc" = 0 ]; then ok "ENGM2 the engine's own move + correction passes"; else bad "ENGM2 expected 0, got $rc"; fi
+            sq "update item_history set reason='done again' where reason like 'status: % | why: done again'" >/dev/null
+            commit "$d" legacy; bash "$GATE" --root "$d" --quiet >/dev/null 2>&1; rc=$?
+            if [ "$rc" = 2 ]; then ok "ENGM3 the same move row as an older release wrote it (free --why) is BLIND"; else bad "ENGM3 expected 2, got $rc"; fi
+        else bad "ENGM the engine did not build the move + correction sequence"; fi
+        [ "$ENGT_N" -ge 60 ] && ok "ENGT table covered $ENGT_N realizable sequences ($ENGT_SKIP not buildable by the engine)" || bad "ENGT table covered only $ENGT_N sequences"
     fi
 else
     echo "SKIPPED: the real-engine cases ENG1/ENG2 — no go toolchain on this host (named, not passed)"
@@ -1025,20 +1053,24 @@ check_mutant EP11 1 'if not item_was_closable(added[steps[-1]]):' 'if False:' H9
 check_mutant EP12 1 'rank = (0 if loc == "Fixed" else 1,' 'rank = (0 if loc == "Issues" else 1,' H100 H101
 # round 7: the closability decision is closable_at() over the item's earlier rows (mutants derived from the table)
 check_mutant EP13 1 '        elif ev == "Reopened":
-            terminal = False' '        elif False:
-            terminal = False' RX1 RX2 RX3
+            terminal, unknown = False, None' '        elif False:
+            terminal, unknown = False, None' RX1 RX2 RX3
 check_mutant EP13b 1 '        if ev in CLOSURE:
-            terminal = True' '        if False:
-            terminal = True' H99b H99c
-check_mutant RVM1 1 'if g(b, "atm_id") == atm and g(b, "id") < g(a, "id")]' 'if g(b, "atm_id") == atm]' RX1c H99b
-check_mutant EP13d 1 'if g(b, "atm_id") == atm and g(b, "id") < g(a, "id")]' 'if g(b, "id") < g(a, "id")]' RX8
+            terminal, unknown = True, None' '        if False:
+            terminal, unknown = True, None' H99b H99c
+check_mutant RVM1 1 'earlier = [b for b in mine if g(b, "id") < g(a, "id")]' 'earlier = [b for b in mine]' RX1c H99b
+check_mutant EP13d 1 'mine = [b for b in added if g(b, "atm_id") == atm]' 'mine = [b for b in added]' RX8
 check_mutant EP13e 1 '    terminal = bool(base_terminal)' '    terminal = True' H96 RX4
 check_mutant EP13f 1 '    terminal = bool(base_terminal)' '    terminal = False' H97 RX1c
 check_mutant EP13g 1 '        for m in (p_items, t_items):' '        for m in (t_items, p_items):' RX4
-check_mutant EP13h 1 'terminal = go_trim(m.group(1)) in TERMINAL' 'terminal = True' RX6
-check_mutant EP13i 1 'terminal = go_trim(m.group(1)) in TERMINAL' 'terminal = False' RX7
+check_mutant EP13h 1 'terminal, unknown = go_trim(m.group(2)) in TERMINAL, None' 'terminal, unknown = True, None' RX6 MV1
+check_mutant EP13i 1 'terminal, unknown = go_trim(m.group(2)) in TERMINAL, None' 'terminal, unknown = False, None' RX7 MV2
 check_mutant EP13j 1 '    for ev, reason in earlier:' '    for ev, reason in reversed(earlier):' RX2 RX3
 check_mutant EP13k 1 'if m is not None and atm in m:' 'if m is not None and atm in m and False:' H97
+check_mutant FC1 1 '        if res and p_items is not None and atm in p_items' '        if False and p_items is not None and atm in p_items' SY1 SY2
+check_mutant FC2 1 '            if end is not None and end != (isinstance(t_stat, str)' '            if False and end != (isinstance(t_stat, str)' SY1 SY2
+check_mutant FC4 1 '                end = None  # a later row' '                end = True  # a later row' MV5
+check_mutant FC3 1 '        if res and p_items is not None and atm in p_items' '        if p_items is not None and atm in p_items' RX4
 check_mutant EP14 0 'if [ "${EVDIR##*/}" = docs ]; then' 'if false; then' H5
 
 # F2: one mutant per sign of a partial ref read
@@ -1230,26 +1262,46 @@ import importlib.util, itertools, sys
 spec = importlib.util.spec_from_file_location("cmpmod", sys.argv[1])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 T = "Fixed (\u2192 Fixed.md)"
-EV = [("Opened", ""), ("Fixed", ""), ("Obsolete", "r"), ("Reopened", "x"), ("Updated", "note"), ("Updated", None),
+# Decision-point table of every engine verb that writes an item_history row (review gm_s1 G1): the row each writes and
+# what the model says about the status. U = Updated row that never changes the status; S(x) = sets status x; ? = the
+# status cannot be derived (the gate raises Undecidable).
+#   add: Opened (none)           close: closure event (terminal)      reopen: Reopened (non-terminal)
+#   subtask-status: `status: A -> B` S(B)       move: `status: A -> B | why: ..` S(B)      move (older release): free why ?
+#   update: empty or `reproduction/investigation ..` U     block: operator-blocked / -block-ended U
+#   states import / restore-created-at / correct-history-evidence: U         sync md-to-db: no row (gate_final check)
+EV = [("Opened", ""), ("Fixed", ""), ("Obsolete", "r"), ("Reopened", "x"), ("Updated", None), ("Updated", ""),
       ("Updated", "status: Queued -> " + T), ("Updated", "status: " + T + " -> Queued"),
-      ("Updated", 'evidence-corrected history_id=2 event=Fixed old="a"')]
+      ("Updated", "status: Queued -> " + T + " | why: done again"), ("Updated", "status: " + T + " -> In progress | why: a -> b | why: c"),
+      ("Updated", "status: " + T + " -> In progress | why: " + T),
+      ("Updated", "operator-blocked"), ("Updated", "reproduction UNSET -> reproduced-live"),
+      ("Updated", 'evidence-corrected history_id=2 event=Fixed old="a"'),
+      ("Updated", "resume work"), ("Updated", "note"), ("Updated", 7)]
+UNK = {"resume work", "note", 7}
 def model(base, seq):
     for ev, reason in reversed(seq):
+        if ev == "Updated" and reason in UNK:
+            return "UNDECIDABLE"
         if ev in ("Fixed", "Implemented", "Completed", "Obsolete"):
             return True
         if ev == "Reopened":
             return False
         if ev == "Updated" and isinstance(reason, str) and reason.startswith("status: "):
-            return reason.rsplit(" -> ", 1)[1] == T
+            tail = reason.split(" -> ", 1)[1].split(" | why: ", 1)[0]
+            return tail == T
     return base
+def got(base, seq):
+    try:
+        return m.closable_at(base, list(seq))
+    except ValueError:
+        return "UNDECIDABLE"
 bad = n = 0
 for base in (True, False):
     for k in range(4):
         for seq in itertools.product(EV, repeat=k):
             n += 1
-            if m.closable_at(base, list(seq)) != model(base, seq):
+            if got(base, seq) != model(base, seq):
                 bad += 1
-                if bad < 6: print("CLOSABLE-DIFF base=%s seq=%s" % (base, seq))
+                if bad < 6: print("CLOSABLE-DIFF base=%s seq=%s got=%s" % (base, seq, got(base, seq)))
 print("closable_at table: %d sequences, %d differ" % (n, bad))
 sys.exit(1 if bad else 0)
 PY
@@ -1265,19 +1317,28 @@ ct_mutant() { # ct_mutant <name> <old> <new> : the closable_at table must FAIL o
     if closable_unit "$g"; then bad "$1 NOT killed by the closable_at table"; else ok "$1 killed by the closable_at table"; fi
 }
 ct_mutant CT1 '        elif ev == "Reopened":
-            terminal = False' '        elif False:
-            terminal = False'
+            terminal, unknown = False, None' '        elif False:
+            terminal, unknown = False, None'
 ct_mutant CT2 '        if ev in CLOSURE:
-            terminal = True' '        if False:
-            terminal = True'
+            terminal, unknown = True, None' '        if False:
+            terminal, unknown = True, None'
 ct_mutant CT3 '            if m:
-                terminal = go_trim(m.group(1)) in TERMINAL' '            if m:
-                terminal = True'
+                terminal, unknown = go_trim(m.group(2)) in TERMINAL, None' '            if m:
+                terminal, unknown = True, None'
 ct_mutant CT4 '    terminal = bool(base_terminal)' '    terminal = True'
 ct_mutant CT5 '    for ev, reason in earlier:' '    for ev, reason in reversed(earlier):'
-ct_mutant CT6 'm = re.match(r"status: .* -> (.*)$", reason)' 'm = None'
+ct_mutant CT6 'm = STATUS_ROW.fullmatch(reason)' 'm = None'
 ct_mutant CT7 '        elif ev == "Reopened":' '        elif ev in ("Reopened", "Opened"):'
 ct_mutant CT8 '        if ev in CLOSURE:' '        if ev in ("Fixed",):'
+ct_mutant CT9 '    if unknown:
+        raise Undecidable(' '    if False:
+        raise Undecidable('
+ct_mutant CT10 '(?: \| why: .*)?", re.S)' '", re.S)'
+ct_mutant CT11 '            elif not reason.startswith(UPDATED_NO_STATUS):' '            elif False:'
+ct_mutant CT12 '            terminal, unknown = True, None
+        elif ev == "Reopened":' '            terminal = True
+        elif ev == "Reopened":'
+ct_mutant CT13 '                unknown = unknown or "an Updated row has a non-text reason"' '                pass'
 
 unit_mutant() { # unit_mutant <name> <old> <new> : the Go oracle section must FAIL on a one-place copy
     local g

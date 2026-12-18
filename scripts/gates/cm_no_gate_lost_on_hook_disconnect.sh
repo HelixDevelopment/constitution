@@ -97,12 +97,18 @@ NEEDLE
 # `CM-AB-LONG`, `CM-AB_v2`, `PRE-CM-AB` are not CM-AB. Written out so a lone copy of this gate still works;
 # scripts/fastcycle/tests/test_gate_token_boundary.sh compares the behaviour with the library.
 NAME_CLASS='A-Za-z0-9_-'
+# A path written behind the repository root in the stage script or the hook (`"$ROOT/scripts/x.sh"`, `${ROOT}/scripts/x.sh`,
+# `"$(git rev-parse --show-toplevel)/scripts/x.sh"`, `$(pwd)/scripts/x.sh`) names the SAME repo-relative check as `scripts/x.sh`
+# (review gm_s1 G2: 510 tracked scripts of the reference tree use `"$ROOT/scripts/..."`). Any variable is taken to be the root:
+# a text instrument cannot tell `$ROOT` from `$HOME` (declared boundary); a LITERAL directory before the path
+# (`constitution/scripts/x.sh`, `~/scripts/x.sh`) is another file and stays a different check.
+ROOT_PREFIX_SED='s#\$\{[A-Za-z_][A-Za-z0-9_]*\}"?/##g; s#\$[A-Za-z_][A-Za-z0-9_]*"?/##g; s#\$\(git rev-parse --show-toplevel\)"?/##g; s#\$\(pwd\)"?/##g'
 extract() {  # extract <file> -> one check token per line, sorted unique
     local code
-    code="$(grep -vE '^[[:space:]]*#' "$1" 2>/dev/null)"
+    code="$(grep -vE '^[[:space:]]*#' "$1" 2>/dev/null | sed -E "$ROOT_PREFIX_SED")"
     {
-        printf '%s\n' "$code" | grep -oE '[A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|py)'
-        printf '%s\n' "$code" | grep -oE "(\\\\[nrt])?[$NAME_CLASS]+" | sed -E 's/^\\[nrt]//' | grep -xE 'CM-[A-Z0-9][A-Z0-9-]*'
+        printf '%s\n' "$code" | LC_ALL=C grep -oE '[A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|py)'
+        printf '%s\n' "$code" | LC_ALL=C grep -oE "(\\\\[nrt])?[$NAME_CLASS]+" | sed -E 's/^\\[nrt]//' | grep -xE 'CM-[A-Z0-9][A-Z0-9-]*'
         true   # an empty half is not a failure (pipefail)
     } | sort -u
 }
@@ -117,7 +123,7 @@ names() {  # names <check> : filter stdin to the lines that name exactly this ch
             # Right: end, a char outside [A-Za-z0-9_.-], or a `.` that does not start an extension (`x.sh.` in prose).
             local re
             re="$(printf '%s' "$1" | sed -E 's/[][\\.^$*+?(){}|/]/\\&/g')"
-            LC_ALL=C grep -E -- "(^|[^A-Za-z0-9_./-]|\\./|[}\"'][/])${re}(\$|[^A-Za-z0-9_.-]|\\.([^A-Za-z0-9_]|\$))" ;;
+            LC_ALL=C grep -E -- "(^|[^A-Za-z0-9_./-]|\\./|[}\"'][/]|\\\$[A-Za-z_][A-Za-z0-9_]*[/]|show-toplevel\\)\"?[/]|\\\$\\(pwd\\)\"?[/])${re}(\$|[^A-Za-z0-9_.-]|\\.([^A-Za-z0-9_]|\$))" ;;
         *) grep -F -- "$1" ;;
     esac
 }

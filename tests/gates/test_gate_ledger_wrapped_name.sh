@@ -192,6 +192,10 @@ run_case B8 'Row WV-001\\tCM-ZQN\\tx names it.\n' '' '' CM-ZQN=UNIMPLEMENTED
 run_case B9 'Row WV-001\\tCM-ZQN-\n  WIRED ok\n' '' '' CM-ZQN-WIRED=UNIMPLEMENTED CM-ZQN=ABSENT
 run_case B5 'Gates CM-ZQMx and CM-ZQN_v2 and xCM-ZQO are written here.\n' '' '' CM-ZQM=ABSENT CM-ZQMX=ABSENT CM-ZQN=ABSENT CM-ZQO=ABSENT
 run_case B6 'See (CM-ZQM), then CM-ZQN. And "CM-ZQO".\n' '' '' CM-ZQM=UNIMPLEMENTED CM-ZQN=UNIMPLEMENTED CM-ZQO=UNIMPLEMENTED
+# L1 (review gm_s1 G4, kills GL1: the gate-site grep without LC_ALL=C): a non-ASCII letter next to the name is a boundary BY BYTES
+# (the boundary class is ASCII); under a UTF-8 locale a locale-dependent grep would read it as a name character and miss the site.
+CASE_SITE_FILE=cm_zqm_impl.sh LC_ALL=en_US.UTF-8 run_case L1 'Gate `CM-ZQM` is named here.\n' 'éCM-ZQM' '' CM-ZQM=IMPLEMENTED
+CASE_SITE_FILE=cm_zqm_impl.sh LC_ALL=C run_case L1c 'Gate `CM-ZQM` is named here.\n' 'éCM-ZQM' '' CM-ZQM=IMPLEMENTED
 # B10: a numeric-variant group followed by a class character is no expansion (the TOKEN boundary applies to EXPAND too:
 # review r5 own mutant GLM7); B10g golden-FALSE: the same group followed by a boundary expands.
 run_case B10 'Gate CM-ZQ-1/2-ENDx here.\n' '' '' CM-ZQ-1=UNIMPLEMENTED CM-ZQ-1-END=ABSENT CM-ZQ-2-END=ABSENT
