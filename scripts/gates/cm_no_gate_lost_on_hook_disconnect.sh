@@ -48,6 +48,14 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   invisible to a text instrument: the declared NOT-CHECKED gap. It also cannot
 #   prove the deferred target actually runs the check — presence of a NAMED
 #   target is what the anchor requires, and truth of that target stays review.
+#   Declared boundaries of the TEXT match (review gm_s3 F3/F4; both are decisions,
+#   not accidents): (1) an echo, printf or heredoc carrier that merely MENTIONS a
+#   script path (`echo "skipping $ROOT/scripts/gates/x.sh"`) counts as kept, as a
+#   mention is indistinguishable from a run without parsing shell. (2) `..` segments
+#   are NOT folded: `"$ROOT"/other/../scripts/gates/x.sh` is reported LOST
+#   although it names the same file; this errs on the refusing side, and the fix is
+#   to write the plain path. `./` segments after a root form ARE folded
+#   (`"$ROOT"/./scripts/gates/x.sh` is kept).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
 #   bash, coreutils
@@ -139,11 +147,13 @@ names() {  # names <check> : filter stdin to the lines that name exactly this ch
         *.sh|*.py)
             # a script path is matched as a PATH TOKEN (round 7, review r6 N4): `check.sh` is not `check.sh.disabled`,
             # `scripts/gates/check.sh` is not `constitution/scripts/gates/check.sh`, `run_tests.sh` is not `pre_run_tests.sh`.
-            # Left: start, a char outside [A-Za-z0-9_./-], `./`, or a quote/brace before `/` (`"$R"/x.sh`, `${R}/x.sh`).
+            # Left: start, a char outside [A-Za-z0-9_./-], `./`, or a quote/brace/variable before `/` (`"$R"/x.sh`, `${R}/x.sh`),
+            # each of those root forms also followed by any number of `./` (`"$R"/./x.sh`, review gm_s3 F3); a bare `/` before
+            # `./` is NOT a left context (`other/./x.sh` is another file).
             # Right: end, a char outside [A-Za-z0-9_.-], or a `.` that does not start an extension (`x.sh.` in prose).
             local re
             re="$(printf '%s' "$1" | sed -E 's/[][\\.^$*+?(){}|/]/\\&/g')"
-            LC_ALL=C grep -E -- "(^|[^A-Za-z0-9_./-]|^\\./|[^.A-Za-z0-9_/-]\\./|[}\"'][/]|\\\$[A-Za-z_][A-Za-z0-9_]*[/]|show-toplevel\\)\"?[/]|\\\$\\(pwd\\)\"?[/])${re}(\$|[^A-Za-z0-9_.-]|\\.([^A-Za-z0-9_]|\$))" ;;
+            LC_ALL=C grep -E -- "(^|[^A-Za-z0-9_./-]|^\\./|[^.A-Za-z0-9_/-]\\./|[}\"'][/](\\./)*|\\\$[A-Za-z_][A-Za-z0-9_]*[/](\\./)*|show-toplevel\\)\"?[/](\\./)*|\\\$\\(pwd\\)\"?[/](\\./)*)${re}(\$|[^A-Za-z0-9_.-]|\\.([^A-Za-z0-9_]|\$))" ;;
         *) grep -F -- "$1" ;;
     esac
 }

@@ -97,6 +97,19 @@ run 1 "mutation id — a CM- gate id invoked only by the hook is lost" "$t7"
 printf 'CM-DEMO-GATE\n' >> "$t7/scripts/commit-push-all.sh"
 run 0 "restore — the CM- gate id now runs in the script" "$t7"
 
+# 8. F3/F4 (review gm_s3): `./` after a root form is folded; `other/./` is another file;
+#    `..` is a declared boundary (LOST); an echo carrier counts as kept (declared boundary).
+mk_h1() { mkdir -p "$1/scripts/hooks"; printf '#!/bin/sh\nbash scripts/gates/cm_alpha.sh\n' > "$1/scripts/hooks/pre-push"; }
+t8="$scratch/t8"; mk_h1 "$t8"; mkdir -p "$t8/scripts"
+printf '#!/usr/bin/env bash\nbash "$ROOT"/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "L27 — \"\$ROOT\"/./scripts/gates/x.sh is the same file: kept" "$t8"
+printf '#!/usr/bin/env bash\nbash "$ROOT"/other/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 1 "X2 — other/./scripts/gates/x.sh is another file: LOST" "$t8"
+printf '#!/usr/bin/env bash\nbash "$ROOT"/other/../scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 1 "L29 — declared boundary: .. is not folded, reported LOST" "$t8"
+printf '#!/usr/bin/env bash\necho "skipping scripts/gates/cm_alpha.sh"\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "L31 — declared boundary: an echo carrier counts as kept" "$t8"
+
 echo "-----"
 echo "mutation test: ${pass} passed, ${fail} failed"
 [ "$fail" -eq 0 ] || exit 1

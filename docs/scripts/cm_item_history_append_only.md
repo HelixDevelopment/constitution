@@ -135,6 +135,12 @@ bash scripts/gates/cm_item_history_append_only.sh --root /path/to/project --no-w
 ```
 
 ## Edge cases
+- **The effects table is an argument, never the environment (review gm_s3 F1).** The table
+  `scripts/workable-items/cmd/workable-items/history_effects.json` (the same file the engine embeds) is read from
+  `--effects PATH`, default the tracked file. `CM_HISTORY_EFFECTS` in the environment is ignored, so a stray variable
+  cannot soften a verdict. A caller-supplied table prints a `NOTE` line naming it; a missing file exits 2.
+  The table also carries `correction_audit_prefix`, the audit grammar of `correct-history-evidence` (one `%d`, one `%s`),
+  which the engine formats and this gate parses: renaming it in one place only turns the gate BLIND, never green.
 - **No database at HEAD, in the working tree or at the base** → exit 3 SKIP.
 - **A vehicle that removes the database** (tracked at the base, absent at HEAD and in the working tree)
   → FAIL. The base is resolved before the SKIP decision; the first version of this gate decided SKIP

@@ -213,10 +213,13 @@ for dep in git python3 mktemp cmp; do
 done
 [ -f "$GATE" ] || { echo "BLIND: gate not found at $GATE" >&2; exit 2; }
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
-# the engine's table of what each item_history row says about the item's status (the gate reads it too; mutant copies of
-# the gate live in the scratch dir and need the path)
-export CM_HISTORY_EFFECTS="$REPO/scripts/workable-items/cmd/workable-items/history_effects.json"
-[ -f "$CM_HISTORY_EFFECTS" ] || { echo "BLIND: the engine table is missing: $CM_HISTORY_EFFECTS" >&2; exit 2; }
+# the engine's table of what each item_history row says about the item's status and of the audit-row grammar (the gate
+# reads it too). The gate takes it from its own location or from --effects, never from the environment (review gm_s3
+# F1); mutant copies of the gate live in the scratch dir, so mutant() writes this absolute path into the copy's default.
+EFFECTS_TBL="$REPO/scripts/workable-items/cmd/workable-items/history_effects.json"
+[ -f "$EFFECTS_TBL" ] || { echo "BLIND: the engine table is missing: $EFFECTS_TBL" >&2; exit 2; }
+unset CM_HISTORY_EFFECTS
+EFFECTS_DEFAULT_LINE='EFFECTS_DEFAULT="$HERE/../workable-items/cmd/workable-items/history_effects.json"'
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_item_history_mut.XXXXXX")" || exit 2
 trap 'chmod -R u+rwX -- "${TMP:?}" 2>/dev/null; rm -rf -- "${TMP:?}"' EXIT   # H74/H75/H79 take permissions away
@@ -805,7 +808,7 @@ if [ "$got" = 2 ] && grep -q 'for-each-ref' "$TMP/out_r510.txt"; then ok "H70 fa
 # polarity: without the shim the same repo is judged normally (not 2)
 PATH="$PATH" bash "$GATE" --root "$F/H70" --quiet >/dev/null 2>&1; g2=$?
 if [ "$g2" != 2 ]; then ok "H70 control: same repo without the shim is not BLIND (exit $g2)"; else bad "H70 control: expected non-2 without shim"; fi
-sed 's/if \[ "\$rc" -ne 0 \] || \[ -s "\$errf" \]; then/if false; then/' "$GATE" > "$TMP/mut_r510.sh"
+sed 's/if \[ "\$rc" -ne 0 \] || \[ -s "\$errf" \]; then/if false; then/' "$GATE" | sed "s|^EFFECTS_DEFAULT=.*|EFFECTS_DEFAULT=\"$EFFECTS_TBL\"|" > "$TMP/mut_r510.sh"
 cmp -s "$GATE" "$TMP/mut_r510.sh" && bad "R510 mutant identical to gate (needle missing)"
 got="$(r510 "$TMP/mut_r510.sh")"
 if [ "$got" != 2 ]; then ok "R510 mutant (for-each-ref status ignored) killed by H70 (exit $got)"; else bad "R510 mutant SURVIVED"; fi
@@ -837,6 +840,44 @@ if command -v go >/dev/null 2>&1; then
         out="$(bash "$GATE" --root "$E" 2>&1)"; rc=$?
         if [ "$rc" = 0 ] && grep -q 'correct-history-evidence correction' <<<"$out"; then ok "ENG1 the engine's own padded correction passes"
         else bad "ENG1 the engine's own correction: exit $rc: $(tr '\n' ' ' <<<"$out" | cut -c1-600)"; fi
+        # ── ENGW (review gm_s3 F5): the audit-row grammar is ONE field of the shared table. The engine formats its audit row
+        # with it and the gate parses with it, so a mutant of the field (or of the grammar the gate would otherwise hold
+        # itself) changes what the gate says about the REAL engine's own correction row above.
+        if [ "$(grep -c 'evidence-corrected history_id=%d' "$REPO/scripts/workable-items/cmd/workable-items/correct_evidence.go")" = 0 ] \
+            && [ "$(grep -c 'evidence-corrected history_id=%d' "$GATE")" = 0 ]; then ok "ENGW0 neither the engine's writer nor the gate holds a second copy of the audit-row grammar"
+        else bad "ENGW0 a second copy of the audit-row grammar exists outside the shared table"; fi
+        bash "$GATE" --root "$E" --quiet --effects "$EFFECTS_TBL" >/dev/null 2>&1; rc=$?
+        if [ "$rc" = 0 ]; then ok "ENGW1 --effects with the tracked table: the engine's correction passes"; else bad "ENGW1 expected 0, got $rc"; fi
+        pfx_mutant() { # pfx_mutant <name> <python expression over p giving the mutated correction_audit_prefix>
+            local f="$TMP/pfx_$1.json"
+            python3 -I - "$EFFECTS_TBL" "$f" "$2" <<'PY' || envfail "prefix mutant $1 did not apply"
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+p = d["correction_audit_prefix"]
+q = eval(sys.argv[3])
+if q == p:
+    sys.exit(3)
+d["correction_audit_prefix"] = q
+json.dump(d, open(sys.argv[2], "w", encoding="utf-8"))
+PY
+            bash "$GATE" --root "$E" --quiet --effects "$f" >/dev/null 2>&1; rc=$?
+            if [ "$rc" != 0 ]; then ok "$1 killed: the gate no longer accepts the engine's own correction (exit $rc)"; else bad "$1 SURVIVED the real engine's correction"; fi
+        }
+        pfx_mutant PX1 'p.replace("old=", "prev=")'
+        pfx_mutant PX2 'p.replace("history_id=%d event=%s", "event=%s history_id=%d")'
+        pfx_mutant PX3 'p.replace(" event=%s", "")'
+        pfx_mutant PX4 'p.replace("evidence-corrected", "evidence-fixed")'
+        pfx_mutant PX5 'p.replace(" old=", " ")'
+        pfx_mutant PX6 'p.replace("history_id=", "id=")'
+        pfx_mutant PX7 'p.replace("event=", "evt=")'
+        pfx_mutant PX8 'p + "%s"'
+        # the table path comes from the command line only: a missing file is BLIND, a stray environment variable is ignored
+        bash "$GATE" --root "$E" --quiet --effects "$TMP/does_not_exist.json" >/dev/null 2>&1; rc=$?
+        if [ "$rc" = 2 ]; then ok "ENGW2 a missing --effects file is BLIND (2)"; else bad "ENGW2 expected 2, got $rc"; fi
+        CM_HISTORY_EFFECTS="$TMP/does_not_exist.json" bash "$GATE" --root "$E" --quiet >/dev/null 2>&1; rc=$?
+        if [ "$rc" = 0 ]; then ok "ENGW3 a stray CM_HISTORY_EFFECTS naming a missing file is ignored"; else bad "ENGW3 expected 0, got $rc"; fi
+        out="$(bash "$GATE" --root "$E" --effects "$TMP/pfx_PX1.json" 2>&1)"
+        if grep -q 'caller-supplied file' <<<"$out"; then ok "ENGW4 a non-default table is announced in a NOTE line"; else bad "ENGW4 no announcement of the caller-supplied table"; fi
         sq "update item_history set evidence_path='' where id=$HID" >/dev/null
         sq "update item_history set evidence_path='' where reason like 'evidence-corrected%'" >/dev/null
         bash "$GATE" --root "$E" >/dev/null 2>&1; rc=$?
@@ -912,6 +953,73 @@ PY
             commit "$d" legacy; bash "$GATE" --root "$d" --quiet >/dev/null 2>&1; rc=$?
             if [ "$rc" = 2 ]; then ok "ENGM3 the same move row as an older release wrote it (free --why) is BLIND"; else bad "ENGM3 expected 2, got $rc"; fi
         else bad "ENGM the engine did not build the move + correction sequence"; fi
+        # ── ENVSEAM (review gm_s3 F1): a stray CM_HISTORY_EFFECTS in the environment must not change any verdict ─────
+        # permissive table: Updated and Reopened count as closure events, so every engine-REFUSED correction would pass
+        permissive="$TMP/permissive_effects.json"
+        python3 -I - "$EFFECTS_TBL" "$permissive" <<'PY' || envfail "permissive table"
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+d["closure_events"] = d["closure_events"] + ["Updated", "Reopened"]
+json.dump(d, open(sys.argv[2], "w", encoding="utf-8"))
+PY
+        forge_corr() { # forge_corr <dir> <history id> : the exact rows correct_evidence.go would have written had it accepted
+            python3 -I - "$1/$DB" "$2" <<'PY' || envfail "ENVSEAM forge"
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1]); hid = int(sys.argv[2])
+c.execute("update item_history set evidence_path=? where id=?", ("docs/qa/second.txt", hid))
+c.execute("insert into item_history (atm_id, event_type, by, on_date, reason, evidence_path, occurred_at, occurred_at_source) values (?,?,?,date('now'),?,?,NULL,'UNKNOWN')",
+          ("TBL-001", "Updated", "AI", 'evidence-corrected history_id=%d event=Fixed old="docs/qa/first.txt" reason=fixture' % hid, "docs/qa/second.txt"))
+c.commit()
+PY
+        }
+        for scen in move block; do
+            d="$F/ENVSEAM_$scen"; mkbase "$d" closed; G "$d" checkout -q -b vehicle; E="$d"
+            HIDS="$(sq "select id from item_history where event_type='Fixed' order by id limit 1")"
+            case "$scen" in
+                move) engop "$d" M >/dev/null 2>&1 || envfail "ENVSEAM move" ;;
+                block) wi block --db "$DB" --id TBL-001 --details "needs a decision" --why y --unblock "[A] a" --who o || envfail "ENVSEAM block" ;;
+            esac
+            if wi correct-history-evidence --db "$DB" --atm-id TBL-001 --history-id "$HIDS" --evidence-path docs/qa/second.txt --reason fixture; then
+                bad "ENVSEAM $scen: the engine ACCEPTED the correction (the scenario no longer refuses)"; continue
+            fi
+            forge_corr "$d" "$HIDS"; commit "$d" seq
+            bash "$GATE" --root "$d" --quiet >"$TMP/env_plain.txt" 2>&1; rc0=$?
+            CM_HISTORY_EFFECTS="$permissive" bash "$GATE" --root "$d" --quiet >"$TMP/env_stray.txt" 2>&1; rc1=$?
+            bash "$GATE" --root "$d" --quiet --effects "$permissive" >/dev/null 2>&1; rc2=$?
+            if [ "$rc0" = 1 ] && [ "$rc1" = 1 ] && cmp -s "$TMP/env_plain.txt" "$TMP/env_stray.txt"; then ok "ENVSEAM $scen: a stray CM_HISTORY_EFFECTS changes neither the exit code (1) nor a byte of the output"
+            else bad "ENVSEAM $scen: plain rc=$rc0, with the stray variable rc=$rc1 (both must be 1 with identical output)"; fi
+            if [ "$rc2" != 1 ]; then ok "ENVSEAM $scen control: the same permissive table through --effects DOES flip the verdict (exit $rc2), so the test could see an override"
+            else bad "ENVSEAM $scen control: the permissive table through --effects did not change the verdict"; fi
+        done
+        # ── ENGW5 (review gm_s3 F5, reviewer mutant GM3): an engine whose writer drifts from the gate's grammar is caught ──
+        # A copy of the engine with the table's correction_audit_prefix changed (the shared field the writer formats with):
+        # the gate with the TRACKED table must refuse the rows that engine writes; with the SAME changed table through
+        # --effects the pair agrees again, which is the proof that writer and reader share one source.
+        W="$TMP/wi_gm3"; mkdir -p "$W/cmd" || envfail "mkdir $W"
+        cp -a "$REPO/scripts/workable-items/go.mod" "$REPO/scripts/workable-items/go.sum" "$W/" || envfail "copy go.mod"
+        cp -a "$REPO/scripts/workable-items/cmd/workable-items" "$W/cmd/" || envfail "copy engine"
+        python3 -I - "$W/cmd/workable-items/history_effects.json" <<'PY' || envfail "gm3 mutate"
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p, encoding="utf-8"))
+d["correction_audit_prefix"] = d["correction_audit_prefix"].replace("old=", "previous=")
+json.dump(d, open(p, "w", encoding="utf-8"))
+PY
+        if ( cd "$W" && GOPROXY=off go build -o "$TMP/wi_gm3_bin" ./cmd/workable-items ) 2>"$TMP/wi_gm3.err"; then
+            d="$F/ENGW5"; mkdir -p "$d/docs/qa"; G "$d" init -q -b main
+            printf 'a\n' > "$d/docs/qa/first.txt"; printf 'b\n' > "$d/docs/qa/second.txt"
+            wi3() { ( cd "$d" && env -u WORKABLE_ITEMS_EVIDENCE_ROOT "$TMP/wi_gm3_bin" "$@" ) >>"$TMP/wi.log" 2>&1; }
+            wi3 add Bug Low --db "$DB" --title "Drift fixture" --description "An item for the writer-drift mutant of the audit grammar." --prefix TBL || envfail "gm3 add"
+            wi3 close TBL-001 --db "$DB" --status fixed --evidence docs/qa/first.txt || envfail "gm3 close"
+            commit "$d" closed; vehicle "$d"
+            hidg="$(python3 -I -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("select id from item_history where event_type=\"Fixed\"").fetchone()[0])' "$d/$DB")"
+            wi3 correct-history-evidence --db "$DB" --atm-id TBL-001 --history-id "$hidg" --evidence-path docs/qa/second.txt --reason fixture || envfail "gm3 correct"
+            commit "$d" corrected
+            bash "$GATE" --root "$d" --quiet >/dev/null 2>&1; rc=$?
+            if [ "$rc" = 1 ]; then ok "ENGW5 GM3: an engine writing a different audit grammar is refused by the gate holding the tracked table (exit 1)"; else bad "ENGW5 GM3 expected 1, got $rc"; fi
+            bash "$GATE" --root "$d" --quiet --effects "$W/cmd/workable-items/history_effects.json" >/dev/null 2>&1; rc=$?
+            if [ "$rc" = 0 ]; then ok "ENGW6 the same engine and the same table through --effects agree again (writer and reader share one source)"; else bad "ENGW6 expected 0, got $rc"; fi
+        else bad "ENGW5 the drifted engine copy did not build: $(head -c 300 "$TMP/wi_gm3.err")"; fi
         [ "$ENGT_N" -ge 60 ] && ok "ENGT table covered $ENGT_N realizable sequences ($ENGT_SKIP not buildable by the engine)" || bad "ENGT table covered only $ENGT_N sequences"
     fi
 else
@@ -924,13 +1032,14 @@ fi
 mutant() {
     local name="$1" noff="$2" dir="$TMP/mut/$1"
     mkdir -p "$dir" || envfail "mkdir $dir"
-    MUT_OLD="$3" MUT_NEW="$4" MUT_OLD2="${X_OLD2:-}" MUT_NEW2="${X_NEW2:-}" MUT_NOFF="$noff" \
+    MUT_OLD="$3" MUT_NEW="$4" MUT_OLD2="${X_OLD2:-}" MUT_NEW2="${X_NEW2:-}" MUT_NOFF="$noff" MUT_EFF_OLD="$EFFECTS_DEFAULT_LINE" MUT_EFF_NEW="EFFECTS_DEFAULT=\"$EFFECTS_TBL\"" \
         python3 -I - "$GATE" "$dir/gate.sh" <<'PY' || envfail "mutant $name: the replacement text does not occur exactly once"
 import os, sys
 s = open(sys.argv[1]).read()
 for old, new in ((os.environ["MUT_OLD"], os.environ["MUT_NEW"]),
                  (os.environ["MUT_OLD2"], os.environ["MUT_NEW2"]),
-                 (("needle_rc=$?", "needle_rc=0") if os.environ["MUT_NOFF"] == "1" else ("", ""))):
+                 (("needle_rc=$?", "needle_rc=0") if os.environ["MUT_NOFF"] == "1" else ("", "")),
+                 (os.environ["MUT_EFF_OLD"], os.environ["MUT_EFF_NEW"])):
     if not old:
         continue
     if s.count(old) != 1:
@@ -1268,6 +1377,7 @@ cat > "$TMP/closable_unit.py" <<'PY'
 import importlib.util, itertools, json, os, sys
 spec = importlib.util.spec_from_file_location("cmpmod", sys.argv[1])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.EFFECTS_PATH = sys.argv[2]   # the table under test, passed explicitly (never read from the environment)
 T = "Fixed (\u2192 Fixed.md)"
 TI, TC, TO = "Implemented (\u2192 Fixed.md)", "Completed (\u2192 Fixed.md)", "Obsolete (\u2192 Fixed.md)"
 GOWS = " \t\n\v\f\r\x85\xa0\u1680" + "".join(chr(c) for c in range(0x2000, 0x200B)) + "\u2028\u2029\u202f\u205f\u3000"
@@ -1334,7 +1444,7 @@ def got(base, seq):
     except ValueError:
         return "UNDECIDABLE"
 # completeness: every writer grammar of the shared table has a representative row in EV (a new writer must be modelled)
-tbl = json.load(open(os.environ["CM_HISTORY_EFFECTS"], encoding="utf-8"))
+tbl = json.load(open(sys.argv[2], encoding="utf-8"))
 import re
 for r in tbl["updated_rows"]:
     if not any(isinstance(rs, str) and re.fullmatch(r["pattern"], rs, re.S) for ev, rs in EV):
@@ -1350,9 +1460,9 @@ for base in (True, False):
 print("closable_at table: %d sequences, %d differ" % (n, bad))
 sys.exit(1 if bad else 0)
 PY
-closable_unit() { # closable_unit <gate> : 0 when closable_at() agrees with the model on the whole table
+closable_unit() { # closable_unit <gate> [table] : 0 when closable_at() agrees with the model on the whole table
     extract_cmp "$1" "$TMP/closable_$$.py" && [ -s "$TMP/closable_$$.py" ] || return 2
-    python3 -I "$TMP/closable_unit.py" "$TMP/closable_$$.py" > "$TMP/closable_$$.log" 2>&1
+    python3 -I "$TMP/closable_unit.py" "$TMP/closable_$$.py" "${2:-$EFFECTS_TBL}" > "$TMP/closable_$$.log" 2>&1
     local rc=$?; rm -f -- "${TMP:?}/closable_$$.py"; return "$rc"
 }
 if closable_unit "$GATE"; then ok "CT $(head -1 "$TMP/closable_$$.log")"; else bad "CT closable_at disagrees with the model: $(head -c 500 "$TMP/closable_$$.log")"; fi
@@ -1363,7 +1473,7 @@ ct_mutant() { # ct_mutant <name> <old> <new> : the closable_at table must FAIL o
 }
 ct_json_mutant() { # ct_json_mutant <name> <python statements changing the table dict d> : same, for a copy of the shared table
     local f="$TMP/jmut_$1.json"
-    python3 -I - "$CM_HISTORY_EFFECTS" "$f" "$2" <<'PY' || envfail "json mutant $1 did not apply"
+    python3 -I - "$EFFECTS_TBL" "$f" "$2" <<'PY' || envfail "json mutant $1 did not apply"
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 before = json.dumps(d, sort_keys=True)
@@ -1372,7 +1482,7 @@ if json.dumps(d, sort_keys=True) == before:
     sys.exit(3)
 json.dump(d, open(sys.argv[2], "w", encoding="utf-8"))
 PY
-    if CM_HISTORY_EFFECTS="$f" closable_unit "$GATE"; then bad "$1 NOT killed by the closable_at table"; else ok "$1 killed by the closable_at table"; fi
+    if closable_unit "$GATE" "$f"; then bad "$1 NOT killed by the closable_at table"; else ok "$1 killed by the closable_at table"; fi
 }
 ct_mutant CT1 '        elif ev in reopen:
             terminal, unknown = False, None' '        elif False:

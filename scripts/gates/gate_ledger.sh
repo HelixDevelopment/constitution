@@ -234,7 +234,7 @@ nongate_entries() {
             echo "BLIND: GATE_LEDGER_NONGATE_FILE=${GATE_LEDGER_NONGATE_FILE} is unreadable — refusing rather than counting with an empty non-gate registry (§11.4.252/§11.4.6)" >&2
             exit 2
         fi
-        grep -v '^[[:space:]]*#' -- "$GATE_LEDGER_NONGATE_FILE" | sed '/^[[:space:]]*$/d'
+        LC_ALL=C grep -v '^[[:space:]]*#' -- "$GATE_LEDGER_NONGATE_FILE" | sed '/^[[:space:]]*$/d'
         return 0
     fi
     printf '%s\n' "$NONGATE_DEFAULT"
@@ -307,10 +307,25 @@ resolve_tracked_set() {
 
     IMPL_PREFIX="$(git -C "$_rts_impl" rev-parse --show-prefix 2>/dev/null)" || IMPL_PREFIX=""
 
-    if ! _rts_list="$(git -C "$_rts_impl" ls-files --full-name -- . 2>/dev/null)"; then
+    # -z + core.quotePath=false: a name with a non-ASCII byte is listed as its raw bytes (the default quoting would write it
+    # as "caf\303\251.sh" and no grep hit would ever equal it: a tracked gate would read as untracked, review gm_s3 F2).
+    # NUL separators are turned into newlines; a name that itself holds a newline cannot be told from two names, so such a
+    # tracked set is unresolvable and refused (BLIND), never guessed.
+    _rts_z="$(mktemp)" || { echo "BLIND: mktemp failed" >&2; exit 2; }
+    if ! git -C "$_rts_impl" -c core.quotePath=false ls-files -z --full-name -- . >"$_rts_z" 2>/dev/null; then
+        rm -f -- "${_rts_z:?}"
         echo "BLIND: \`git ls-files\` failed for ${_rts_impl} (repository ${IMPL_TOP}) — the tracked set is unresolvable and this tool refuses to guess it, §11.4.6" >&2
         exit 2
     fi
+    _rts_nul="$(tr -cd '\0' < "$_rts_z" | wc -c)"
+    _rts_nln="$(tr '\0' '\n' < "$_rts_z" | wc -l)"
+    if [ "$_rts_nul" != "$_rts_nln" ]; then
+        rm -f -- "${_rts_z:?}"
+        echo "BLIND: a tracked path under ${_rts_impl} holds a newline: the tracked set cannot be listed unambiguously — refusing rather than guessing (§11.4.6)" >&2
+        exit 2
+    fi
+    _rts_list="$(tr '\0' '\n' < "$_rts_z")"
+    rm -f -- "${_rts_z:?}"
 
     # Control needle (§11.4.201(7)(b)) — a NULL is not evidence until the
     # instrument is proven able to see through the SAME path.
@@ -610,7 +625,7 @@ EOF2
         # such as \t before it is also a boundary), so the spurious bare `CM-COVENANT-114-<NNN>`
         # can never match inside its own strictly-longer, correctly-suffixed
         # `CM-COVENANT-114-<NNN>-PROPAGATION` sibling.
-        hits="$(LC_ALL=C grep -rlE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null | grep -v '_mutation_test\.sh$')"
+        hits="$(LC_ALL=C grep -rlE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null | LC_ALL=C grep -v '_mutation_test\.sh$')"
         # §11.4.227(A) denominator: drop REGISTERED NON-GATE entries
         # (libraries / generators / pointer-carriers). They MENTION the token,
         # they do not IMPLEMENT it — counting one is the §11.4.201(7)(a)
@@ -660,7 +675,17 @@ EOF
             _alias="$(printf '%s' "$_row" | cut -f1)"
             _canon="$(printf '%s' "$_row" | cut -f2)"
             [ -n "$_alias" ] && [ -n "$_canon" ] || continue
-            _hit="$(LC_ALL=C grep -rlE "$(gate_name_ere "$_canon")" "$IMPL" --include='*.sh' 2>/dev/null | head -1)"
+            # the same filters as the primary pass (review gm_s3 F2): a mutation test, a registered non-gate file and an
+            # untracked file are not an implementation of the canonical name, so an alias is not credited by them either
+            _hit=""
+            while IFS= read -r _h; do
+                [ -n "$_h" ] || continue
+                is_nongate "$_h" && continue
+                is_tracked "$_h" || continue
+                _hit="$_h"; break
+            done <<EOF3
+$(LC_ALL=C grep -rlE "$(gate_name_ere "$_canon")" "$IMPL" --include='*.sh' 2>/dev/null | LC_ALL=C grep -v '_mutation_test\.sh$')
+EOF3
             [ -n "$_hit" ] && printf '%s\t%s\n' "$_alias" "$_canon" >> "$_implf"
         done < "$ALIASES"
         if [ -s "$_implf" ]; then
@@ -695,7 +720,7 @@ check)
     count="$(awk -F'\t' '$2=="UNIMPLEMENTED"{n++} END{print n+0}' "$LEDGER")"
     baseline_raw="$(cat -- "$BASE")"
     baseline="$(printf '%s' "$baseline_raw" | tr -d '[:space:]')"
-    if ! printf '%s' "$baseline" | grep -qE '^[0-9]+$'; then
+    if ! printf '%s' "$baseline" | LC_ALL=C grep -qE '^[0-9]+$'; then
         echo "LEDGER-FAIL: baseline file $BASE does not contain a bare non-negative integer (got: '${baseline_raw}')"
         fails=$((fails + 1))
         baseline=0
@@ -766,7 +791,7 @@ selfcheck)
     needle_corpus="$tmp/needle_corpus.md"
     printf 'Prose citing gate `CM-NEEDLE-CONTROL-TEST` inside a sentence, never a block-start.\n' > "$needle_corpus"
     needle_names="$(extract_names < "$needle_corpus")"
-    if ! printf '%s\n' "$needle_names" | grep -qx 'CM-NEEDLE-CONTROL-TEST'; then
+    if ! printf '%s\n' "$needle_names" | LC_ALL=C grep -qx 'CM-NEEDLE-CONTROL-TEST'; then
         echo "SELFCHECK-FAIL: control needle CM-NEEDLE-CONTROL-TEST was NOT extracted — the token extractor itself is BLIND" >&2
         exit 2
     fi
@@ -785,7 +810,7 @@ SH
     good_corpus="$tmp/good_corpus.md"
     printf 'Gate `CM-SELFTEST-GOOD` protects the good path.\n' > "$good_corpus"
     good_out="$("$SELF" generate "$good_impl" "$good_def" "$good_corpus")"
-    if ! printf '%s\n' "$good_out" | grep -qE '^CM-SELFTEST-GOOD[[:space:]]+IMPLEMENTED'; then
+    if ! printf '%s\n' "$good_out" | LC_ALL=C grep -qE '^CM-SELFTEST-GOOD[[:space:]]+IMPLEMENTED'; then
         echo "SELFCHECK-FAIL: golden-good gate CM-SELFTEST-GOOD (real .sh site present) was NOT classified IMPLEMENTED" >&2
         printf '%s\n' "$good_out" >&2
         exit 1
@@ -801,7 +826,7 @@ SH
     bad_corpus="$tmp/bad_corpus.md"
     printf 'Gate `CM-SELFTEST-BAD` protects the bad path.\n' > "$bad_corpus"
     bad_out="$("$SELF" generate "$bad_impl" "$bad_def" "$bad_corpus")"
-    if ! printf '%s\n' "$bad_out" | grep -qE '^CM-SELFTEST-BAD[[:space:]]+UNIMPLEMENTED'; then
+    if ! printf '%s\n' "$bad_out" | LC_ALL=C grep -qE '^CM-SELFTEST-BAD[[:space:]]+UNIMPLEMENTED'; then
         echo "SELFCHECK-FAIL: golden-bad gate CM-SELFTEST-BAD (prose-only carrier, zero real .sh sites) was NOT classified UNIMPLEMENTED — a carrier is being counted as an implementation (§11.4.201(7)(a) violated)" >&2
         printf '%s\n' "$bad_out" >&2
         exit 1
@@ -822,7 +847,7 @@ SH
     mut_corpus="$tmp/mut_corpus.md"
     printf 'Gate `CM-SELFTEST-MUTONLY` protects the mutation-only path.\n' > "$mut_corpus"
     mut_out="$("$SELF" generate "$mut_impl" "$mut_def" "$mut_corpus")"
-    if ! printf '%s\n' "$mut_out" | grep -qE '^CM-SELFTEST-MUTONLY[[:space:]]+UNIMPLEMENTED'; then
+    if ! printf '%s\n' "$mut_out" | LC_ALL=C grep -qE '^CM-SELFTEST-MUTONLY[[:space:]]+UNIMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a gate present ONLY inside its own *_mutation_test.sh (no real implementation) was NOT classified UNIMPLEMENTED" >&2
         printf '%s\n' "$mut_out" >&2
         exit 1
@@ -836,7 +861,7 @@ SH
     defr_corpus="$tmp/defr_corpus.md"
     printf 'Gate `CM-SELFTEST-DEFERRED` protects the deferred path.\n' > "$defr_corpus"
     defr_out="$("$SELF" generate "$defr_impl" "$defr_def" "$defr_corpus")"
-    if ! printf '%s\n' "$defr_out" | grep -qE '^CM-SELFTEST-DEFERRED[[:space:]]+DEFERRED'; then
+    if ! printf '%s\n' "$defr_out" | LC_ALL=C grep -qE '^CM-SELFTEST-DEFERRED[[:space:]]+DEFERRED'; then
         echo "SELFCHECK-FAIL: a gate with a registered deferral (no implementation) was NOT classified DEFERRED" >&2
         printf '%s\n' "$defr_out" >&2
         exit 1
@@ -859,7 +884,7 @@ SH
     ng_corpus="$tmp/ng_corpus.md"
     printf 'Gate `CM-SELFTEST-NONGATE-ONLY` is named in the corpus.\n' > "$ng_corpus"
     ng_out="$("$SELF" generate "$ng_impl" "$ng_def" "$ng_corpus")"
-    if ! printf '%s\n' "$ng_out" | grep -qE '^CM-SELFTEST-NONGATE-ONLY[[:space:]]+UNIMPLEMENTED'; then
+    if ! printf '%s\n' "$ng_out" | LC_ALL=C grep -qE '^CM-SELFTEST-NONGATE-ONLY[[:space:]]+UNIMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a gate token present ONLY inside a REGISTERED non-gate entry (gates/lib/pointer_carrier.sh) was NOT classified UNIMPLEMENTED — a library/generator carrier is inflating the implemented count (§11.4.227(A) denominator wrong)" >&2
         printf '%s\n' "$ng_out" >&2
         exit 1
@@ -887,12 +912,12 @@ SH
     ng2_corpus="$tmp/ng2_corpus.md"
     printf 'Gate `CM-SELFTEST-NONGATE-BOTH` is named in the corpus.\n' > "$ng2_corpus"
     ng2_out="$("$SELF" generate "$ng2_impl" "$ng2_def" "$ng2_corpus")"
-    if ! printf '%s\n' "$ng2_out" | grep -qE '^CM-SELFTEST-NONGATE-BOTH[[:space:]]+IMPLEMENTED'; then
+    if ! printf '%s\n' "$ng2_out" | LC_ALL=C grep -qE '^CM-SELFTEST-NONGATE-BOTH[[:space:]]+IMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a gate token WITH a real gate site was classified non-IMPLEMENTED because a registered non-gate entry also mentions it — the exclusion is over-firing (§11.4.201(1) false-positive refusal)" >&2
         printf '%s\n' "$ng2_out" >&2
         exit 1
     fi
-    if ! printf '%s\n' "$ng2_out" | grep -qE 'cm_selftest_nongate_both\.sh$'; then
+    if ! printf '%s\n' "$ng2_out" | LC_ALL=C grep -qE 'cm_selftest_nongate_both\.sh$'; then
         echo "SELFCHECK-FAIL: the IMPLEMENTED evidence path for CM-SELFTEST-NONGATE-BOTH is not the real gate site — the non-gate entry is still being cited as evidence" >&2
         printf '%s\n' "$ng2_out" >&2
         exit 1
@@ -916,7 +941,7 @@ SH
     ut_corpus="$tmp/ut_corpus.md"
     printf 'Gate `CM-SELFTEST-UNTRACKED` is named in the corpus.\n' > "$ut_corpus"
     ut_out="$("$SELF" generate "$ut_impl" "$ut_def" "$ut_corpus")"
-    if ! printf '%s\n' "$ut_out" | grep -qE '^CM-SELFTEST-UNTRACKED[[:space:]]+UNIMPLEMENTED'; then
+    if ! printf '%s\n' "$ut_out" | LC_ALL=C grep -qE '^CM-SELFTEST-UNTRACKED[[:space:]]+UNIMPLEMENTED'; then
         echo "SELFCHECK-FAIL: an UNTRACKED .sh gate site was counted as IMPLEMENTED — a fresh clone does not contain it, so the §11.4.227(A) ratchet would advance on unreproducible local-only state (phantom advance)" >&2
         printf '%s\n' "$ut_out" >&2
         exit 1
@@ -936,7 +961,7 @@ SH
     chmod +x "$tr_impl/cm_selftest_untracked.sh"
     _sc_repo "$tr_impl"                   # SAME file, staged
     tr_out="$("$SELF" generate "$tr_impl" "$ut_def" "$ut_corpus")"
-    if ! printf '%s\n' "$tr_out" | grep -qE '^CM-SELFTEST-UNTRACKED[[:space:]]+IMPLEMENTED'; then
+    if ! printf '%s\n' "$tr_out" | LC_ALL=C grep -qE '^CM-SELFTEST-UNTRACKED[[:space:]]+IMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a TRACKED .sh gate site (byte-identical to the untracked fixture, differing only by \`git add\`) was NOT classified IMPLEMENTED — the tracked-ness filter is over-firing (§11.4.201(1) false-positive refusal)" >&2
         printf '%s\n' "$tr_out" >&2
         exit 1
@@ -960,7 +985,7 @@ SH
     md_corpus="$tmp/md_corpus.md"
     printf 'Gate `CM-SELFTEST-MODIFIED` is named in the corpus.\n' > "$md_corpus"
     md_out="$("$SELF" generate "$md_impl" "$md_def" "$md_corpus")"
-    if ! printf '%s\n' "$md_out" | grep -qE '^CM-SELFTEST-MODIFIED[[:space:]]+IMPLEMENTED'; then
+    if ! printf '%s\n' "$md_out" | LC_ALL=C grep -qE '^CM-SELFTEST-MODIFIED[[:space:]]+IMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a TRACKED-but-MODIFIED .sh gate site was NOT classified IMPLEMENTED — only genuinely untracked files may be dropped (§11.4.201(1))" >&2
         printf '%s\n' "$md_out" >&2
         exit 1

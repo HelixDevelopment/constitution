@@ -1,5 +1,5 @@
 {
-  "comment": "SINGLE SOURCE OF TRUTH for what an item_history row says about the item's status. Read by the engine (history_effects.go, which also tests it against the real writers) and by scripts/gates/cm_item_history_append_only.sh. Patterns use the syntax common to Go RE2 and Python re, matched over the WHOLE reason with dot-matches-newline. A row of an Updated event whose reason matches no pattern is UNDECIDABLE for the gate (never guessed).",
+  "comment": "SINGLE SOURCE OF TRUTH for what an item_history row says about the item's status. Read by the engine (history_effects.go, which also tests it against the real writers) and by scripts/gates/cm_item_history_append_only.sh. Patterns use the syntax common to Go RE2 and Python re, matched over the WHOLE reason with dot-matches-newline. correction_audit_prefix is the printf format (one %d for the corrected row id, one %s for its event) of the start of the audit row correct-history-evidence writes; the engine formats it, the gate parses it, the old value follows as a Go %q string. A row of an Updated event whose reason matches no pattern is UNDECIDABLE for the gate (never guessed).",
   "version": 1,
   "terminal_statuses": [
     "Fixed (\u2192 Fixed.md)",
@@ -10,6 +10,7 @@
   "closure_events": ["Fixed", "Implemented", "Completed", "Obsolete"],
   "reopen_events": ["Reopened"],
   "empty_updated_reason": "none",
+  "correction_audit_prefix": "evidence-corrected history_id=%d event=%s old=",
   "updated_rows": [
     {"writer": "move, update, subtask-status", "effect": "status-b",
      "pattern": "status: ([^>]*) -> (.*?)(?: \\| why: .*)?"},

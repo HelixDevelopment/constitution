@@ -151,17 +151,23 @@
 # ── Usage ───────────────────────────────────────────────────────────────────
 #   cm_item_history_append_only.sh [--root DIR] [--db RELPATH] [--base REV]
 #                                  [--trunk REF] [--no-worktree] [--quiet]
+#                                  [--effects PATH]
 #     --db RELPATH    the workable-items database (default docs/workable_items.db)
 #     --base REV      judge the net change BASE -> HEAD (overrides --trunk)
 #     --trunk REF     trunk ref for the merge-base (default main)
 #     --no-worktree   do not compare HEAD with the working tree
 #     --quiet         suppress PASS and NOTE lines
+#     --effects PATH  the engine's table of what each item_history row says about the item's status and of the audit-row
+#                     grammar (default: scripts/workable-items/cmd/workable-items/history_effects.json, the file the
+#                     engine embeds). Used by the mutation test to judge mutated copies of the table; a path other than
+#                     the default is announced in a NOTE line so a verdict never rests on it silently. The table is
+#                     NEVER read from the environment (review gm_s3 F1).
 #     -h|--help       print this header
 #
 # ── Inputs ─────────────────────────────────────────────────────────────────
-#   The git repository at --root and the database blobs it holds. No
-#   environment variable affects the verdict (TMPDIR only picks the scratch
-#   directory; git's repository-locating variables are cleared first).
+#   The git repository at --root, the database blobs it holds and the effects table (--effects, or the tracked default).
+#   No environment variable affects the verdict (TMPDIR only picks the scratch directory; git's repository-locating
+#   variables are cleared first; a stray CM_HISTORY_EFFECTS is ignored, which the mutation test proves).
 #
 # ── Outputs ────────────────────────────────────────────────────────────────
 #   `✅ PASS` / `❌ FAIL` / `NOTE` lines, then a one-line verdict.
@@ -191,8 +197,10 @@ set -uo pipefail
 GATE="CM-ITEM-HISTORY-APPEND-ONLY"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-# The engine's table of what each item_history row says about the item's status (single source of truth, review gm_s2 R3).
-export CM_HISTORY_EFFECTS="${CM_HISTORY_EFFECTS:-$HERE/../workable-items/cmd/workable-items/history_effects.json}"
+# The engine's table of what each item_history row says about the item's status and of the audit-row grammar (single
+# source of truth, review gm_s2 R3). EFFECTS_DEFAULT is the tracked file; only --effects changes it, never the environment.
+EFFECTS_DEFAULT="$HERE/../workable-items/cmd/workable-items/history_effects.json"
+EFFECTS="$EFFECTS_DEFAULT"
 DB_REL="docs/workable_items.db"
 BASE_REV=""
 TRUNK="main"
@@ -204,9 +212,10 @@ while [ $# -gt 0 ]; do
         --db) [ $# -ge 2 ] || { echo "${GATE}: --db needs a value" >&2; exit 64; }; DB_REL="$2"; shift 2 ;;
         --base) [ $# -ge 2 ] || { echo "${GATE}: --base needs a value" >&2; exit 64; }; BASE_REV="$2"; shift 2 ;;
         --trunk) [ $# -ge 2 ] || { echo "${GATE}: --trunk needs a value" >&2; exit 64; }; TRUNK="$2"; shift 2 ;;
+        --effects) [ $# -ge 2 ] || { echo "${GATE}: --effects needs a value" >&2; exit 64; }; EFFECTS="$2"; shift 2 ;;
         --no-worktree) WORKTREE=0; shift ;;
         --quiet) QUIET=1; shift ;;
-        -h|--help) sed -n '2,176p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,/^# Classification/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "${GATE}: unknown arg '$1'" >&2; exit 64 ;;
     esac
 done
@@ -401,16 +410,19 @@ class Undecidable(ValueError):
     """The status of an item at an audit row cannot be derived from the rows. Reported as BLIND (exit 2), never guessed."""
 
 # What an item_history row says about the item's status is NOT decided here. It is read from the engine's own table,
-# scripts/workable-items/cmd/workable-items/history_effects.json (path in CM_HISTORY_EFFECTS), the file the engine
-# embeds and tests against every real writer (history_effects_test.go). This gate holds no parallel copy of the rules
+# scripts/workable-items/cmd/workable-items/history_effects.json (path: --effects, default the tracked file), the file
+# the engine embeds (correct-history-evidence formats its audit row with the table's correction_audit_prefix) and
+# tests against every real writer (history_effects_test.go, history_effects_writers_test.go). This gate holds no parallel copy of the rules
 # (review gm_s2 R3: a hand-written table here had pinned the wrong rule for `update` and `block`). A table that cannot
 # be read or is malformed is Undecidable (BLIND), never a default.
 _EFFECTS = None
+EFFECTS_PATH = ""   # set by main() from the command line (--effects); never from the environment
+CORRECTION_PREFIX = ""
 def effects():
-    global _EFFECTS, CLOSURE, TERMINAL
+    global _EFFECTS, CLOSURE, TERMINAL, CORRECTION_PREFIX
     if _EFFECTS is not None:
         return _EFFECTS
-    path = os.environ.get("CM_HISTORY_EFFECTS", "")
+    path = EFFECTS_PATH
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
@@ -421,9 +433,13 @@ def effects():
         empty = data["empty_updated_reason"]
         if not closure or not terminal or empty != "none" or not all(e in ("none", "set-nonterminal", "status-b") for _, e in rows):
             raise ValueError("the table is empty or carries an unknown effect")
+        prefix = data["correction_audit_prefix"]
+        if not isinstance(prefix, str) or prefix.count("%d") != 1 or prefix.count("%s") != 1 or prefix.index("%d") > prefix.index("%s") \
+                or "%" in prefix.replace("%d", "").replace("%s", ""):
+            raise ValueError("correction_audit_prefix must hold exactly one %d then one %s and no other verb")
     except (OSError, ValueError, KeyError, TypeError, re.error) as exc:
         raise Undecidable("the history effects table %r cannot be read (%s: %s)" % (path, type(exc).__name__, exc))
-    CLOSURE, TERMINAL = closure, terminal
+    CLOSURE, TERMINAL, CORRECTION_PREFIX = closure, terminal, prefix
     _EFFECTS = (closure, reopen, terminal, rows)
     return _EFFECTS
 
@@ -604,7 +620,8 @@ def compare(p_path, t_path, evroot):
         for k, a in enumerate(added):
             if k in used:
                 continue
-            prefix = "evidence-corrected history_id=%d event=%s old=" % (rid, ev)
+            effects()
+            prefix = CORRECTION_PREFIX % (rid, ev)  # the grammar comes from the shared table the engine formats it with
             exact, first, cur_now = snippet(cur or ""), not steps, cur
             if is_audit(a, trow_r, prefix, lambda b: old_matches(b, exact, first, cur_now)):
                 steps.append(k)
@@ -701,25 +718,31 @@ def selftest(d):
     return 1 if bad else 0
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "selftest":
+    global EFFECTS_PATH
+    if len(sys.argv) == 4 and sys.argv[1] == "selftest":
+        EFFECTS_PATH = sys.argv[3]
         return selftest(sys.argv[2])
-    if len(sys.argv) == 6 and sys.argv[1] == "compare":
+    if len(sys.argv) == 7 and sys.argv[1] == "compare":
+        EFFECTS_PATH = sys.argv[6]
         try:
             v, notes = compare(sys.argv[2], sys.argv[3], sys.argv[5])
         except (sqlite3.Error, ValueError) as e:  # Undecidable is a ValueError: BLIND, never a verdict
             print("ERR\t%s: %s" % (sys.argv[4], e))
             return 2
         return emit(sys.argv[4], v, notes)
-    print("ERR\tusage: cmp.py selftest DIR | compare P T LABEL EVIDENCE_ROOT")
+    print("ERR\tusage: cmp.py selftest DIR | compare P T LABEL EVIDENCE_ROOT EFFECTS | selftest DIR EFFECTS")
     return 2
 
 if __name__ == "__main__":
     sys.exit(main())
 PY
 
+if [ "$EFFECTS" != "$EFFECTS_DEFAULT" ]; then
+    echo "NOTE     the effects table is the caller-supplied file ${EFFECTS}, not the tracked ${EFFECTS_DEFAULT}"
+fi
 # ── C0: control needle ─────────────────────────────────────────────────────
 mkdir -p "$WORK/needle" || blind "cannot create the needle dir"
-needle_out="$(python3 -I "$WORK/cmp.py" selftest "$WORK/needle" 2>&1)"
+needle_out="$(python3 -I "$WORK/cmp.py" selftest "$WORK/needle" "$EFFECTS" 2>&1)"
 needle_rc=$?
 if [ "$needle_rc" -ne 0 ]; then
     printf '%s\n' "$needle_out" >&2
@@ -911,7 +934,7 @@ COMPARED=0
 # judge <older-db> <newer-db> <label>
 judge() {
     local out rc
-    out="$(python3 -I "$WORK/cmp.py" compare "$1" "$2" "$3" "$EVROOT" 2>&1)"
+    out="$(python3 -I "$WORK/cmp.py" compare "$1" "$2" "$3" "$EVROOT" "$EFFECTS" 2>&1)"
     rc=$?
     COMPARED=$((COMPARED + 1))
     case "$rc" in

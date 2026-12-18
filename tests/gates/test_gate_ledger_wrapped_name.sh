@@ -212,5 +212,19 @@ run_case B10g 'Gate CM-ZQ-1/2-END here.\n' '' '' CM-ZQ-1-END=UNIMPLEMENTED CM-ZQ
 # boundary would not hold only changes WHICH lines are joined, and the TOKEN/EXPAND extraction that reads the joined
 # text applies the same start boundary, so no name is gained or lost; J1/J1b pin the guard that does matter (a CM- start).
 
+# Review gm_s3 F2: every grep of the ledger engine is byte-wise (LC_ALL=C), the tracked set is read NUL-separated, and the alias fold
+# applies the primary pass filters. F2a/F2a-en: a site whose line holds an INVALID UTF-8 byte before the name (a lone 0xE9) is a site under
+# C and under en_US.UTF-8 alike (a locale grep would call the file binary). F2b: a tracked non-ASCII FILE NAME is a tracked gate file
+# (a quoted path from `ls-files` without -z and core.quotePath=false would never match). F2c: an alias is NOT credited by an UNTRACKED
+# declaration of the canonical name; F2d: nor by a registered non-gate file; F2e golden-FALSE: a tracked declaration credits it.
+for _loc in C en_US.UTF-8; do
+    LC_ALL="$_loc" CASE_SITE_FILE=cm_zqm_bad.sh run_case "F2a_${_loc%%.*}" 'Gate `CM-ZQM` is named here.\n' "$(printf '\351')CM-ZQM" '' CM-ZQM=IMPLEMENTED
+    LC_ALL="$_loc" CASE_SITE_FILE="cm_zqm_$(printf '\351').sh" run_case "F2f_${_loc%%.*}" 'Gate `CM-ZQM` is named here.\n' CM-ZQM '' CM-ZQM=IMPLEMENTED   # a non-UTF-8 FILE NAME: the filter greps run on it too
+    LC_ALL="$_loc" CASE_SITE_FILE="cm_zqm_$(printf '\303\251').sh" run_case "F2b_${_loc%%.*}" 'Gate `CM-ZQM` is named here.\n' CM-ZQM '' CM-ZQM=IMPLEMENTED
+done
+CASE_UNTRACKED_SITE=CM-ZQM CASE_ALIAS="$(printf 'CM-ZQM-ALIAS\tCM-ZQM')" run_case F2c 'Gate `CM-ZQM-ALIAS` is named here.\n' '' '' CM-ZQM-ALIAS=UNIMPLEMENTED
+CASE_NONGATE=gates/cm_zqm_alias.sh CASE_SITE_FILE=cm_zqm_alias.sh CASE_ALIAS="$(printf 'CM-ZQM-ALIAS\tCM-ZQM')" run_case F2d 'Gate `CM-ZQM-ALIAS` is named here.\n' CM-ZQM '' CM-ZQM-ALIAS=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zqm_alias.sh CASE_ALIAS="$(printf 'CM-ZQM-ALIAS\tCM-ZQM')" run_case F2e 'Gate `CM-ZQM-ALIAS` is named here.\n' CM-ZQM '' CM-ZQM-ALIAS=IMPLEMENTED
+
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1
