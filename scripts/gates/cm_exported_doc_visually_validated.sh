@@ -32,14 +32,23 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #                from a different source, or the twin is stale beyond its mtime
 #   (STALE is ADVISORY, not a FAIL: mtime parity is §11.4.60, owned by the composite gate.)
 #   PDF-EMPTY    the PDF yields no extractable text
+#   PDF-UNREADABLE  the extractor is PROVEN able to see (control probe below) yet exits
+#                non-zero on THIS file — the file is corrupt or truncated (G6-R3-1)
+#   UNREADABLE   the HTML twin cannot be read
+# VERDICT PRECEDENCE (same as scripts/verify-all-constitution-rules.sh, FAIL over BLIND):
+# a defect PROVEN by an arm that could run is a FAIL even when another arm (the PDF
+# extractor) could not run; the unmeasured arm is DISCLOSED in the FAIL line, never hidden.
 #
 # ── What it reports BLIND (exit 2) on, and why that is not a FAIL ────────────
 # The false-null (§11.4.201(6)) is the defect class this gate must not reproduce: a
 # broken extractor and a clean corpus return the same silence.
 #   USAGE        bad argument, unmeasurable --root
-#   UNVERIFIED   (also) pdftotext is absent while a PDF twin is in scope (flag
-#                --require-pdf-extract was never implemented: the BLIND is unconditional)
-#   UNVERIFIED   a twin is unreadable, or the enumeration itself failed
+#   UNVERIFIED   the PDF extractor cannot see while a PDF twin is in scope AND no defect
+#                was proven elsewhere: `pdftotext` is ABSENT (command -v fails), or it is
+#                present but BROKEN (it fails on the control probe, a known PDF that
+#                must extract to a known string). Per-file failure of a proven-good
+#                extractor is NOT this case: it is PDF-UNREADABLE, a FAIL.
+#   UNVERIFIED   the enumeration itself failed
 #   BLIND        zero exported pairs found (a wrong --root and a tree with no export
 #                pipeline are indistinguishable), or the control needle failed
 #
@@ -144,9 +153,6 @@ if [ "$root_given" -eq 1 ]; then
 else
     echo "$GATE: measuring root=$root (default: the tree that owns this gate)"
 fi
-[ "$do_pdf" -eq 1 ] && command -v pdftotext >/dev/null 2>&1 \
-    && echo "$GATE: PDF twins in scope (pdftotext present)" \
-    || { [ "$do_pdf" -eq 1 ] && echo "$GATE: PDF twins in scope (pdftotext ABSENT — the PDF arm will refuse)"; }
 [ "$do_pdf" -eq 0 ] && echo "$GATE: PDF twins NOT in scope (--no-pdf): only the HTML arm is measured, and that gap is disclosed rather than hidden"
 
 # ── the two extraction primitives; ONE implementation, used by the gate and the needle ──
@@ -168,12 +174,12 @@ h1_of() {
     awk '/^# /{ sub(/^# +/, ""); print; exit }' "$1" | norm
 }
 # text_carries <file> <normalised-h1> [html|pdf] — does the rendered bytes carry that H1?
-# Prints yes / no; exit 2 = the extractor is unavailable, 3 = nothing extractable.
+# Prints yes / no; exit 2 = HTML unreadable, 3 = PDF with no extractable text,
+# 4 = the PDF extractor failed on this file (the caller has already proven it can see).
 text_carries() {
     local f="$1" want="$2" kind="$3" txt
     case "$kind" in
-        pdf) command -v pdftotext >/dev/null 2>&1 || return 2
-             txt="$(pdftotext -q "$f" - 2>/dev/null)" || return 2
+        pdf) txt="$(pdftotext -q "$f" - 2>/dev/null)" || return 4
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
         *)   [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;
@@ -190,8 +196,8 @@ text_carries() {
 # signal and taught operators to bypass the gate (§11.4.201(1)). The fence is DATA
 # and is printed, so an exclusion is never silent.
 EXCLUDE_GLOBS='*/.git/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/docs/qa/*|*/.codegraph/*|*/.fc_worktrees/*'
+needle_dir="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_needle.XXXXXX")" || blind USAGE "mktemp failed; nothing was measured."
 pairs_file="$(mktemp "${TMPDIR:-/tmp}/cmxdvv_pairs.XXXXXX")" || blind USAGE "mktemp failed; nothing was measured."
-needle_dir=""
 cleanup() { [ -n "${pairs_file:-}" ] && rm -f -- "$pairs_file"; [ -n "${needle_dir:-}" ] && [ -d "$needle_dir" ] && rm -rf -- "${needle_dir:?}"; }
 trap cleanup EXIT
 
@@ -203,6 +209,28 @@ find "$root" -name '*.md' -type f -not -path '*/.git/*' -not -path '*/docs/qa/*'
 total_md="$(wc -l < "$pairs_file" | tr -d ' ')"
 echo "$GATE: exclusion fence — $EXCLUDE_GLOBS (third-party and captured-evidence trees are not this project's documents)"
 
+# ── the PDF extractor state, decided ONCE with a control needle (§11.4.273) ──────────────
+# absent  = `command -v pdftotext` fails; broken = present but it cannot extract a known
+# PDF (a hand-written minimal PDF whose text is known); ok = the probe came back. Only an
+# `ok` extractor may judge a file: after that, a failure on one file is that FILE's defect.
+pdf_state="not-in-scope"; pdf_state_why=""
+if [ "$do_pdf" -eq 1 ]; then
+    if ! command -v pdftotext >/dev/null 2>&1; then
+        pdf_state=absent; pdf_state_why="pdftotext (poppler) is absent (command -v failed)"
+    else
+        printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 52>>stream\nBT /F1 12 Tf 10 50 Td (Control Probe Phrase) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' > "$needle_dir/probe.pdf"
+        probe_out="$(pdftotext -q "$needle_dir/probe.pdf" - 2>/dev/null)"; probe_rc=$?
+        if [ "$probe_rc" -eq 0 ] && printf '%s' "$probe_out" | norm | grep -Fq -- "control probe phrase"; then
+            pdf_state=ok
+        else
+            pdf_state=broken; pdf_state_why="pdftotext is present but BROKEN: it exited $probe_rc on the control probe PDF and did not return its known text"
+        fi
+    fi
+    case "$pdf_state" in
+        ok)  echo "$GATE: PDF twins in scope (pdftotext present; control probe extracted its known text)" ;;
+        *)   echo "$GATE: PDF twins in scope but the PDF arm CANNOT run — $pdf_state_why" ;;
+    esac
+fi
 n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""
 while IFS= read -r md; do
     html="${md%.md}.html"
@@ -237,20 +265,18 @@ while IFS= read -r md; do
         pdf="${md%.md}.pdf"
         psz="$(stat -c %s "$pdf" 2>/dev/null || echo 0)"
         [ "$psz" -ge "$min_bytes" ] || record_fail "$pdf" "DEGENERATE ($psz bytes < floor $min_bytes) (§11.4.168)"
-        pc_out="$(text_carries "$pdf" "$h1" pdf)"; prc=$?
-        case "$prc" in
-            0) [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
-            2) no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf" ;;
-            3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
-            *) record_fail "$pdf" "UNVERIFIED — the PDF could not be read; its content is UNCONFIRMED" ;;
-        esac
+        if [ "$pdf_state" != ok ]; then
+            no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf"
+        else
+            pc_out="$(text_carries "$pdf" "$h1" pdf)"; prc=$?
+            case "$prc" in
+                0) [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
+                3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
+                *) record_fail "$pdf" "PDF-UNREADABLE — pdftotext (proven able to extract by the control probe) failed on this file, so it is corrupt or truncated (§11.4.168)" ;;
+            esac
+        fi
     fi
 done <"$pairs_file"
-
-# A missing extractor is an instrument that cannot see, not a defect of the tree (§11.4.201(1)/(6)): BLIND, never FAIL.
-if [ "$no_extract" -eq 1 ]; then
-    blind UNVERIFIED "pdftotext (poppler) is absent, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree"
-fi
 
 echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdown file(s) under root=$root"
 
@@ -262,11 +288,18 @@ fi
 if [ "$n_fail" -gt 0 ]; then
     printf '%s' "$fail_lines" | head -20
     [ "$n_fail" -gt 20 ] && echo "   ... and $((n_fail - 20)) more"
-    failed "§$ANCHOR: $n_fail defect(s) across $n_pairs exported pair(s) under root=$root. Each twin MUST open and carry its own source's H1 (regenerate with the declared export pipeline; never hand-edit a twin)."
+    disclosure=""
+    [ "$no_extract" -eq 1 ] && disclosure=" DISCLOSURE: the PDF arm was NOT measured ($pdf_state_why; first unmeasured PDF: $no_extract_first), so only the defects above are proven, not the PDFs' state."
+    failed "§$ANCHOR: $n_fail defect(s) across $n_pairs exported pair(s) under root=$root. Each twin MUST open and carry its own source's H1 (regenerate with the declared export pipeline; never hand-edit a twin).$disclosure"
+fi
+
+# FAIL has precedence over BLIND (the sweep runner's own rule); only a defect-free tree whose
+# PDF arm could not run reaches here: an instrument that cannot see, not a defect of the tree.
+if [ "$no_extract" -eq 1 ]; then
+    blind UNVERIFIED "$pdf_state_why, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install a working poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree"
 fi
 
 # ── PASS path: prove the extraction primitives can SEE a planted miss ────────
-needle_dir="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_needle.XXXXXX")" || blind USAGE "mktemp failed; a PASS cannot be justified without the needle."
 printf '# Needle Document Title\n\nbody\n' > "$needle_dir/needle.md"
 printf '<html><body><h1>A Different Title Entirely</h1><p>%s</p></body></html>\n' "$(head -c 2000 /dev/zero | tr '\0' 'x')" > "$needle_dir/needle.html"
 needle_h1="$(h1_of "$needle_dir/needle.md")"

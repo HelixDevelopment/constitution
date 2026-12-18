@@ -62,3 +62,4 @@
 scripts/verify-all-constitution-rules.sh	../../config/constitution_rules_sweep.tsv	4	scripts/gates/		
 scripts/gates/covenant_propagation_suite.sh	covenant_propagation_anchors.tsv	2	11.4.	cm_covenant_114_	_propagation.sh
 scripts/gates/covenant_propagation_suite.sh	covenant_propagation_anchors.tsv	2	11.4.	cm_covenant_114_	_propagation_mutation_test.sh
+scripts/verify-all-constitution-rules.sh	../../config/constitution_rules_sweep_ondemand.tsv	4	scripts/gates/		

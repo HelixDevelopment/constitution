@@ -19,9 +19,19 @@
 #   G6 no-twins         a tree with Markdown but no exports                 => exit 3 SKIP
 #   G7 extra-doc        two pairs, one broken                                => exit 1 (both counted)
 #   G8 no-h1            a source with no H1                                  => exit 1, named
+#   G5b/G5c             PDF twin, pdftotext ABSENT: clean HTML => 2 BLIND; HTML defect => 1 FAIL
+#   P1 golden PDF       hand-written PDF carrying its H1                     => exit 0
+#   P2 pdf-empty        hand-written PDF with no text (every host)           => exit 1 PDF-EMPTY
+#   A  mixed            HTML H1-absent + PDF twin + pdftotext absent         => exit 1 (FAIL beats BLIND), disclosure
+#   B  corrupt PDF      3000 junk bytes, poppler present                     => exit 1 PDF-UNREADABLE, never "absent"
+#   C  mid-run crash    extractor ok on the probe + 1st file, then exit 139  => exit 1 PDF-UNREADABLE
+#   C2 broken tool      pdftotext present but exits 127                      => exit 2 BLIND "BROKEN", never "absent"
 #   L1 LIVE             the real repository                                 => exit 0
 #   M1 gate mutant      H1 comparison neutered; G2 must stop failing        => mutant killed
 #   M2 gate mutant      the byte floor removed; G3 must stop failing        => mutant killed
+#   M3..M7, RMB, RMC    see the mutant block: each mutant is asserted DIFFERENT from the
+#                       original, run on its OWN explicit fixture (never a stale global)
+#                       and required to change that fixture's exit code (G6-R3-2/-3)
 #
 # ── Usage / Side-effects ────────────────────────────────────────────────────
 #   cm_exported_doc_visually_validated_mutation_test.sh [--quiet]
@@ -41,7 +51,7 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-GATE_SRC="$HERE/cm_exported_doc_visually_validated.sh"
+GATE_SRC="${CMXDVV_GATE_UNDER_TEST:-$HERE/cm_exported_doc_visually_validated.sh}"  # override only to replay the RED against an older gate
 QUIET=0
 [ "${1:-}" = "--quiet" ] && QUIET=1
 [ -f "$GATE_SRC" ] || { echo "mutation test: gate missing at $GATE_SRC" >&2; exit 1; }
@@ -121,10 +131,8 @@ if command -v pdftotext >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; th
 fi
 [ "$pdf_ok" -eq 0 ] && ok "G5 skipped-with-reason: no zero-text PDF could be produced on this host (ps2pdf writes nothing), so the PDF arm is not exercised here (§11.4.3)"
 
-# ── G5b PDF twin present but pdftotext ABSENT => BLIND (exit 2), never FAIL ──
-# G6-R2-1: a missing optional extractor is an instrument that cannot see, not a defect of
-# the tree (§11.4.201(1) false-positive refusal / (6) false-null). The PATH shim below holds
-# every executable of /usr/bin and /bin except pdftotext, so the gate runs on a poppler-free host.
+# ── PATH shims (hand-made executables; the real pdftotext is never mocked as evidence) ──
+# no-poppler shim: every executable of /usr/local/bin, /bin, /usr/bin except pdftotext.
 SHIM="$WORK/shim_nopdf"; mkdir -p "$SHIM"
 for d in /usr/local/bin /bin /usr/bin; do
     [ -d "$d" ] || continue
@@ -134,18 +142,85 @@ for d in /usr/local/bin /bin /usr/bin; do
     done
 done
 nopdf_probe="$(PATH="$SHIM" command -v pdftotext 2>/dev/null || true)"
-R="$WORK/g5b"; make_pair "$R" 'Alpha Report' 'Alpha Report'
-head -c 3000 /dev/zero | tr '\0' 'p' > "$R/docs/doc.pdf"
-run_nopdf() { local gate="${1:-$GATE_SRC}" rc=0; PATH="$SHIM" "$gate" --root "$R" --quiet >"$WORK/out8.txt" 2>&1 || rc=$?; echo "$rc"; }
+REAL_PDFTOTEXT="$(command -v pdftotext 2>/dev/null || true)"
+have_pdftotext=0; [ -n "$REAL_PDFTOTEXT" ] && have_pdftotext=1
+
+# mkpdf <file> <text-or-empty>: a hand-written minimal PDF (no Ghostscript needed), padded
+# past the 1024-byte floor with a comment so only the PDF text decides the verdict.
+mkpdf() {
+    local f="$1" txt="$2" content
+    if [ -n "$txt" ]; then content="BT /F1 12 Tf 10 50 Td ($txt) Tj ET"; else content=" "; fi
+    { printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+      printf '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n'
+      printf '4 0 obj<</Length %s>>stream\n%s\nendstream endobj\n' "${#content}" "$content"
+      printf '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n'
+      printf '%%'; head -c 1300 /dev/zero | tr '\0' 'x'; printf '\n'
+      printf 'trailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n'; } > "$f"
+}
+
+# run_on <root> [gate] [PATH-prefix-dir]: prints the exit code, output in $WORK/out_run.txt
+run_on() {
+    local root="$1" gate="${2:-$GATE_SRC}" pfx="${3:-}" rc=0
+    if [ -n "$pfx" ]; then PATH="$pfx:$PATH" "$gate" --root "$root" --quiet >"$WORK/out_run.txt" 2>&1 || rc=$?
+    else "$gate" --root "$root" --quiet >"$WORK/out_run.txt" 2>&1 || rc=$?; fi
+    echo "$rc"
+}
+run_nopdf() { # <root> [gate]
+    local root="$1" gate="${2:-$GATE_SRC}" rc=0
+    PATH="$SHIM" "$gate" --root "$root" --quiet >"$WORK/out_run.txt" 2>&1 || rc=$?; echo "$rc"
+}
+
+# ── G5b PDF twin present, pdftotext ABSENT, clean HTML => BLIND (2), never FAIL ──
+# G6-R2-1: a missing optional extractor is an instrument that cannot see (§11.4.201(1)/(6)).
+R_G5B="$WORK/g5b"; make_pair "$R_G5B" 'Alpha Report' 'Alpha Report'
+head -c 3000 /dev/zero | tr '\0' 'p' > "$R_G5B/docs/doc.pdf"
+R_A="$WORK/caseA"; make_pair "$R_A" 'Alpha Report' 'Wrong Heading'; mkpdf "$R_A/docs/doc.pdf" 'Alpha Report'
 if [ -n "$nopdf_probe" ]; then
-    ok "G5b skipped-with-reason: could not hide pdftotext on this host (shim still finds it), so the missing-extractor path is not exercised (§11.4.3)"
+    ok "G5b/G5c/A skipped-with-reason: could not hide pdftotext on this host (shim still finds it) (§11.4.3)"
 else
-    rc="$(run_nopdf)"
-    [ "$rc" = 2 ] && ok "G5b missing extractor: a PDF twin with pdftotext absent => exit 2 BLIND, not FAIL"         || bad "G5b missing extractor: exited ${rc}, expected 2 (BLIND) — a missing tool reads as a defect of the tree"
-    grep -q "BLIND" "$WORK/out8.txt" && ok "G5b names BLIND and the missing tool in its verdict line" || bad "G5b printed no BLIND verdict"
-    R9="$WORK/g5c"; make_pair "$R9" 'Alpha Report' 'Wrong Heading'
-    rc9=0; PATH="$SHIM" "$GATE_SRC" --root "$R9" --quiet >"$WORK/out8b.txt" 2>&1 || rc9=$?
-    [ "$rc9" = 1 ] && ok "G5c polarity: a real HTML defect with no PDF twin still FAILs (exit 1) on a poppler-free host"         || bad "G5c polarity: exited ${rc9}, expected 1"
+    rc="$(run_nopdf "$R_G5B")"
+    [ "$rc" = 2 ] && ok "G5b missing extractor, clean HTML: exit 2 BLIND, not FAIL" || bad "G5b exited ${rc}, expected 2 (BLIND)"
+    grep -q "BLIND" "$WORK/out_run.txt" && ok "G5b names BLIND in its verdict line" || bad "G5b printed no BLIND verdict"
+    grep -q "absent" "$WORK/out_run.txt" && ok "G5b names the true reason (absent)" || bad "G5b did not say the tool is absent"
+    R_G5C="$WORK/g5c"; make_pair "$R_G5C" 'Alpha Report' 'Wrong Heading'
+    rc="$(run_nopdf "$R_G5C")"
+    [ "$rc" = 1 ] && ok "G5c an HTML defect with no PDF twin still FAILs on a poppler-free host" || bad "G5c exited ${rc}, expected 1"
+    # A (G6-R3-1): defect + PDF twin + extractor absent => FAIL, defect printed even with --quiet, arm disclosed
+    rc="$(run_nopdf "$R_A")"
+    [ "$rc" = 1 ] && ok "A mixed: HTML H1-ABSENT + PDF twin + pdftotext absent => exit 1 (FAIL wins over BLIND)" || bad "A exited ${rc}, expected 1 — a proven defect was masked as BLIND"
+    grep -q "H1-ABSENT" "$WORK/out_run.txt" && ok "A prints the defect even with --quiet" || bad "A hid the defect line"
+    grep -q "DISCLOSURE" "$WORK/out_run.txt" && ok "A discloses that the PDF arm was not measured" || bad "A did not disclose the unmeasured PDF arm"
+fi
+
+CS="$WORK/shim_crash"; BS="$WORK/shim_broken"
+if [ "$have_pdftotext" -eq 1 ]; then
+    R_P1="$WORK/p1"; make_pair "$R_P1" 'Alpha Report' 'Alpha Report'; mkpdf "$R_P1/docs/doc.pdf" 'Alpha Report'
+    rc="$(run_on "$R_P1")"; [ "$rc" = 0 ] && ok "P1 golden PDF: a hand-written PDF carrying its H1 => exit 0" || bad "P1 exited ${rc}, expected 0"
+    R_P2="$WORK/p2"; make_pair "$R_P2" 'Alpha Report' 'Alpha Report'; mkpdf "$R_P2/docs/doc.pdf" ''
+    rc="$(run_on "$R_P2")"; [ "$rc" = 1 ] && ok "P2 pdf-empty: a hand-written zero-text PDF => exit 1" || bad "P2 exited ${rc}, expected 1"
+    grep -q "PDF-EMPTY" "$WORK/out_run.txt" && ok "P2 names PDF-EMPTY" || bad "P2 did not name PDF-EMPTY"
+    R_B="$WORK/caseB"; make_pair "$R_B" 'Alpha Report' 'Alpha Report'; head -c 3000 /dev/zero | tr '\0' 'p' > "$R_B/docs/doc.pdf"
+    rc="$(run_on "$R_B")"
+    [ "$rc" = 1 ] && ok "B corrupt PDF, poppler present => exit 1" || bad "B exited ${rc}, expected 1 — a corrupt twin was not a FAIL"
+    grep -q "PDF-UNREADABLE" "$WORK/out_run.txt" && ok "B names PDF-UNREADABLE" || bad "B did not name PDF-UNREADABLE"
+    grep -qi "is absent" "$WORK/out_run.txt" && bad "B misreports 'absent' on a host that has the tool" || ok "B never claims the tool is absent"
+    mkdir -p "$CS"
+    printf '#!/bin/sh\nn=$(cat "%s/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/count"\nif [ "$n" -le 2 ]; then exec "%s" "$@"; fi\nexit 139\n' "$CS" "$CS" "$REAL_PDFTOTEXT" > "$CS/pdftotext"; chmod +x "$CS/pdftotext"
+    R_C="$WORK/caseC"; make_pair "$R_C" 'Alpha Report' 'Alpha Report'; mkpdf "$R_C/docs/doc.pdf" 'Alpha Report'
+    mkdir -p "$R_C/docs2"; printf '# Beta Note\n\nbody\n' > "$R_C/docs2/b.md"
+    printf '<html><body><h1>Beta Note</h1>%s</body></html>\n' "$(head -c 2000 /dev/zero | tr '\0' 'b')" > "$R_C/docs2/b.html"; mkpdf "$R_C/docs2/b.pdf" 'Beta Note'
+    rc="$(run_on "$R_C" "$GATE_SRC" "$CS")"
+    [ "$rc" = 1 ] && ok "C extractor crashes (139) after a good probe and first file => exit 1" || bad "C exited ${rc}, expected 1"
+    grep -q "PDF-UNREADABLE" "$WORK/out_run.txt" && ok "C names PDF-UNREADABLE" || bad "C did not name PDF-UNREADABLE"
+    grep -qi "is absent" "$WORK/out_run.txt" && bad "C misreports 'absent'" || ok "C never claims the tool is absent"
+    mkdir -p "$BS"; printf '#!/bin/sh\nexit 127\n' > "$BS/pdftotext"; chmod +x "$BS/pdftotext"
+    R_C2="$WORK/caseC2"; make_pair "$R_C2" 'Alpha Report' 'Alpha Report'; mkpdf "$R_C2/docs/doc.pdf" 'Alpha Report'
+    rc="$(run_on "$R_C2" "$GATE_SRC" "$BS")"
+    [ "$rc" = 2 ] && ok "C2 pdftotext present but broken (exit 127), clean HTML => exit 2 BLIND" || bad "C2 exited ${rc}, expected 2"
+    grep -q "BROKEN" "$WORK/out_run.txt" && ok "C2 says BROKEN (proven by the control probe)" || bad "C2 did not say BROKEN"
+    grep -qi "is absent" "$WORK/out_run.txt" && bad "C2 misreports 'absent'" || ok "C2 never claims the tool is absent"
+else
+    ok "P1/P2/B/C/C2 skipped-with-reason: pdftotext is not installed on this host, so the poppler-present arm is not exercised (§11.4.3)"
 fi
 
 # ── G6 no twins at all => SKIP, never a vacuous PASS ───────────────────────
@@ -182,60 +257,73 @@ case "$rc" in
     *) bad "L1 live: the real repository exited ${rc}, expected 0 or 3" ;;
 esac
 
-# ── M1 mutant: neuter the H1 comparison → G2 must stop failing ─────────────
-MUT="$WORK/mut_h1.sh"
-python3 - "$GATE_SRC" "$MUT" <<'PY'
+# ── Mutants of the gate (each asserted DIFFERENT from the original: a mutant equal to the original is a broken instrument, §11.4.273) ──
+mkmut() { # <name> <old> <new>  -> $MUTPATH; rc 0 only when the old text existed and the mutant differs
+    MUTPATH="$WORK/mut_$1.sh"
+    python3 - "$GATE_SRC" "$MUTPATH" "$2" "$3" <<'PY' || return 1
 import sys
-src, dst = sys.argv[1], sys.argv[2]
+src, dst, old, new = sys.argv[1:5]
 s = open(src).read()
-s = s.replace('''printf '%s' "$txt" | norm | grep -Fq -- "$want" && echo yes || echo no''',
-              '''echo yes''')
-open(dst, "w").write(s)
+if old not in s or old == new:
+    sys.exit(1)
+open(dst, "w").write(s.replace(old, new))
 PY
-chmod +x "$MUT"
-R="$WORK/g2"
-rc="$(run_gate "$R" "$MUT")"
-if [ "$rc" = 0 ]; then
-    ok "M1 gate mutant killed: neutering the H1 comparison makes the broken pair pass (exit 0), so case G2 detects it"
-elif [ "$rc" = 2 ]; then
-    ok "M1 gate mutant killed: neutering the H1 comparison trips the gate's own control needle (exit 2 BLIND)"
-else
-    bad "M1 gate mutant: expected exit 0 or 2, got ${rc} — the harness would not notice a broken gate"
-fi
+    chmod +x "$MUTPATH"; cmp -s "$GATE_SRC" "$MUTPATH" && return 1
+    return 0
+}
+mutant_case() { # <id> <label> <old> <new> <fixture-root> <plain|nopdf|crash|broken> <expected-rc>
+    local id="$1" label="$2" old="$3" new="$4" root="$5" kind="$6" want="$7" rc
+    if ! mkmut "$id" "$old" "$new"; then bad "$id mutant could not be built: the replaced text is absent from the gate or equals its replacement (broken instrument)"; return; fi
+    case "$kind" in
+        nopdf)  rc="$(run_nopdf "$root" "$MUTPATH")" ;;
+        crash)  rc="$(run_on "$root" "$MUTPATH" "$CS")" ;;
+        broken) rc="$(run_on "$root" "$MUTPATH" "$BS")" ;;
+        *)      rc="$(run_on "$root" "$MUTPATH")" ;;
+    esac
+    if [ "$rc" = "$want" ]; then ok "$id mutant killed: $label (own fixture exit $rc)"
+    else bad "$id mutant SURVIVED: $label — expected exit $want on its own fixture, got $rc"; fi
+}
 
-# ── M2 mutant: remove the byte floor → G3 must stop failing ────────────────
-MUT2="$WORK/mut_floor.sh"
-python3 - "$GATE_SRC" "$MUT2" <<'PY'
-import sys
-src, dst = sys.argv[1], sys.argv[2]
-s = open(src).read()
-s = s.replace('min_bytes=1024', 'min_bytes=0')
-open(dst, "w").write(s)
-PY
-chmod +x "$MUT2"
-R="$WORK/g3"
-rc="$(run_gate "$R" "$MUT2")"
-if [ "$rc" = 0 ]; then
-    ok "M2 gate mutant killed: removing the byte floor makes the degenerate twin pass (exit 0), so case G3 detects it"
-else
-    bad "M2 gate mutant: with the floor removed the degenerate twin still exited ${rc}, expected 0 — G3 is not load-bearing"
-fi
+# M1: H1 comparison neutered (fixture g2)
+if mkmut M1 'printf '"'"'%s'"'"' "$txt" | norm | grep -Fq -- "$want" && echo yes || echo no' 'echo yes'; then
+    rc="$(run_on "$WORK/g2" "$MUTPATH")"
+    case "$rc" in
+        0) ok "M1 gate mutant killed: neutering the H1 comparison makes the broken pair pass (exit 0)" ;;
+        2) ok "M1 gate mutant killed: neutering the H1 comparison trips the control needle (exit 2 BLIND)" ;;
+        *) bad "M1 gate mutant: expected exit 0 or 2, got ${rc}" ;;
+    esac
+else bad "M1 mutant could not be built (broken instrument)"; fi
+# M2: byte floor removed (fixture g3)
+mutant_case M2 "removing the byte floor makes the degenerate twin pass" 'min_bytes=1024' 'min_bytes=0' "$WORK/g3" plain 0
 
-# ── M3 mutant: the missing-extractor path reverts to record_fail → G5b must stop seeing BLIND ──
-MUT3="$WORK/mut_noblind.sh"
-python3 - "$GATE_SRC" "$MUT3" <<'PY'
-import sys,re
-src, dst = sys.argv[1], sys.argv[2]
-s = open(src).read()
-s = s.replace('no_extract=1', 'no_extract=0')
-open(dst, "w").write(s)
-PY
-chmod +x "$MUT3"
 if [ -z "$nopdf_probe" ]; then
-    rc="$(run_nopdf "$MUT3")"
-    [ "$rc" = 1 ] && ok "M3 gate mutant killed: disabling the missing-extractor flag turns BLIND back into FAIL (exit 1), so G5b detects it"         || bad "M3 gate mutant: exited ${rc}, expected 1 — G5b is not load-bearing"
+    # M3: unmeasured-arm flag disabled; explicit fixture g5b, where the intact gate gives 2 and the mutant a silent 0
+    mutant_case M3 "disabling the unmeasured-arm flag turns BLIND into a silent PASS on g5b" 'no_extract=1; [ -n "$no_extract_first" ] ||' 'no_extract=0; [ -n "$no_extract_first" ] ||' "$R_G5B" nopdf 0
+    # RMC: BLIND decided before FAIL (the round-2 order) => case A flips 1 -> 2
+    mutant_case RMC "BLIND decided before FAIL masks the mixed defect (case A)" 'if [ "$n_fail" -gt 0 ]; then
+    printf' 'if [ "$no_extract" -eq 1 ]; then blind UNVERIFIED "masked"; fi
+if [ "$n_fail" -gt 0 ]; then
+    printf' "$R_A" nopdf 2
+    # M7: the disclosure removed
+    if mkmut M7 'DISCLOSURE: the PDF arm was NOT measured' 'NOTE: pdf'; then
+        run_nopdf "$R_A" "$MUTPATH" >/dev/null
+        grep -q DISCLOSURE "$WORK/out_run.txt" && bad "M7 mutant SURVIVED: the disclosure is still printed" || ok "M7 mutant killed: dropping the disclosure removes it from the FAIL line (case A pins it)"
+    else bad "M7 mutant could not be built"; fi
+    # vacuity guard (G6-R3-2): the intact gate must NOT behave like M3's mutant on its fixture
+    rc="$(run_nopdf "$R_G5B")"; [ "$rc" = 2 ] && ok "M3 vacuity guard: the intact gate gives 2 on g5b, so a mutant exit of 0 there is a real difference" || bad "M3 vacuity guard: intact gate exited ${rc} on g5b"
 else
-    ok "M3 skipped-with-reason: G5b was not exercised on this host (§11.4.3)"
+    ok "M3/RMC/M7 skipped-with-reason: pdftotext could not be hidden on this host (§11.4.3)"
+fi
+
+if [ "$have_pdftotext" -eq 1 ]; then
+    mutant_case RMB "PDF-EMPTY folded away (case P2)" 'record_fail "$pdf" "PDF-EMPTY' ': "$pdf" "PDF-EMPTY' "$R_P2" plain 0
+    mutant_case M4 "per-file extractor failure mapped to BLIND instead of PDF-UNREADABLE (case B)" '*) record_fail "$pdf" "PDF-UNREADABLE' '*) no_extract=1; no_extract_first="$pdf"; : "PDF-UNREADABLE' "$R_B" plain 2
+    mutant_case M5 "control probe disabled so a broken tool is trusted (case C2)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if true || printf' "$R_C2" broken 1
+    R_M6="$WORK/m6"; make_pair "$R_M6" 'Alpha Report' 'Alpha Report'; mkpdf "$R_M6/docs/doc.pdf" 'Some Other Document'
+    rc="$(run_on "$R_M6")"; [ "$rc" = 1 ] && ok "M6 base: a PDF rendered from a different document => exit 1" || bad "M6 base exited ${rc}, expected 1"
+    mutant_case M6 "PDF H1-ABSENT arm neutered" '[ "$pc_out" = "yes" ] || record_fail' '[ "$pc_out" = "yes" ] || : record_fail' "$R_M6" plain 0
+else
+    ok "RMB/M4/M5/M6 skipped-with-reason: pdftotext not installed (§11.4.3)"
 fi
 
 echo

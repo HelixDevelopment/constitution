@@ -1,0 +1,17 @@
+# config/constitution_rules_sweep_ondemand.tsv — the ON-DEMAND check set of the §11.4.32 sweep.
+#
+# Same seven-field layout as config/constitution_rules_sweep.tsv (read its header). These checks are
+# DELIBERATELY NOT in the default sweep (the one that runs on every consumer pull) because they are too
+# slow for it; they are real checks with a real seam, run on demand by pointing the sweep runner at this file:
+#
+#   bash scripts/verify-all-constitution-rules.sh --registry config/constitution_rules_sweep_ondemand.tsv
+#
+# Why a registry file and not an "unregistered, too-slow-for-sweep" row: the unregistered file
+# (config/constitution_rules_sweep_unregistered.tsv) declares gates that NO seam runs, so the wiring census
+# (CM-UNREFERENCED-GATE-BOUND-OR-RETIRED) reports them UNBOUND. A row here is reached by the sweep runner
+# (declared in scripts/gates/wiring_data_dispatch.tsv), so the gate keeps a running seam. The coverage audit
+# (gate_coverage) and the reconciliation gate (CM-GATE-RECONCILED-NOT-FAKE-PASSED) read this file too.
+# A check id may appear in only ONE of the two registries (duplicate ids are refused).
+#
+# check_id	rule	kind	runner	paired_test	notes	args
+CM-README-DOC-ENTRYPOINT-COMPLETE	§11.4.212	gate	scripts/gates/cm_readme_doc_entrypoint_complete.sh	scripts/gates/cm_readme_doc_entrypoint_complete_mutation_test.sh	Bound 2026-12-18 (triage group 6, review F1): the gate was left with no running seam when its OWED-GATE-192 deferral row was retired. SLOW (PASS in 6m24s measured on a loaded host, 0 orphans of 2417, link-graph walk of the whole tree; 500s under load 24-42), so it is run ON DEMAND from this registry, not in the default sweep (operator decision 2026-12-18); the fast CM-DOC-REACHABILITY covers the same §11.4.212 condition in the default sweep. Default baseline-ratchet mode.	-
