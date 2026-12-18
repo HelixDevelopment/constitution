@@ -180,14 +180,14 @@ else
 fi
 
 # --- A5 wired at the seam ------------------------------------------------------
-cn_count '-E' 'open_blocker_gate' "$READER"
+cn_count '-E' 'cbg_validate_waiver' "$READER"
 _needle_hits=$CN_COUNT
 if [ ! -r "$READER" ] && [ "$STANDALONE" -eq 1 ]; then
     cn_skip MOR-A5-WIRED-AT-SEAM "standalone canon DECLARED (--standalone-canon): the acceptance seam $READER belongs to a consumer (honest SKIP, not a PASS)"
 elif [ ! -r "$READER" ]; then
     cn_blind MOR-A5-WIRED-AT-SEAM "the acceptance seam is unreadable at $READER — the wiring question is UNDECIDED"
 elif [ "${_needle_hits:-0}" -eq 0 ]; then
-    cn_blind MOR-A5-WIRED-AT-SEAM "control needle 'open_blocker_gate' returned 0 hits in $READER through the same grep and flags — the instrument cannot see, so its zero says NOTHING (§11.4.201(7)(b))"
+    cn_blind MOR-A5-WIRED-AT-SEAM "control needle 'cbg_validate_waiver' returned 0 hits in $READER through the same grep and flags — the instrument cannot see, so its zero says NOTHING (§11.4.201(7)(b))"
 else
     cn_count '-E' 'mechanism_NEVER_OBSERVED_REFUSING' "$READER"
     if [ "${CN_COUNT:-0}" -gt 0 ]; then

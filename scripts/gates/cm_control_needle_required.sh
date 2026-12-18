@@ -142,14 +142,14 @@ fi
 
 # --- A5 the rule is wired at the acceptance seam -------------------------------
 # Certify the grep can see this file at all before reporting any absence.
-cn_count '-E' 'open_blocker_gate' "$READER"
+cn_count '-E' 'cbg_validate_waiver' "$READER"
 _needle_hits=$CN_COUNT
 if [ ! -r "$READER" ] && [ "$STANDALONE" -eq 1 ]; then
     cn_skip CNR-A5-WIRED-AT-SEAM "standalone canon DECLARED (--standalone-canon): the acceptance seam $READER belongs to a consumer and does not exist here, so the wiring question is not applicable (honest SKIP, not a PASS; A1-A4 above still ran)"
 elif [ ! -r "$READER" ]; then
     cn_blind CNR-A5-WIRED-AT-SEAM "the acceptance seam is unreadable at $READER — the wiring question is UNDECIDED, and undecided is never reported as wired"
 elif [ "${_needle_hits:-0}" -eq 0 ]; then
-    cn_blind CNR-A5-WIRED-AT-SEAM "control needle 'open_blocker_gate' returned 0 hits in $READER through the same grep and flags — the instrument cannot see, so any zero it reports for the rule says NOTHING (§11.4.201(7)(b))"
+    cn_blind CNR-A5-WIRED-AT-SEAM "control needle 'cbg_validate_waiver' returned 0 hits in $READER through the same grep and flags — the instrument cannot see, so any zero it reports for the rule says NOTHING (§11.4.201(7)(b))"
 else
     cn_count '-E' 'control_needle_(ABSENT|BLIND)' "$READER"
     if [ "${CN_COUNT:-0}" -gt 0 ]; then
