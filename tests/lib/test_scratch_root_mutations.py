@@ -281,7 +281,7 @@ def run_tests(libdir, env, stop_on_kill=False):
         if stop_on_kill and rc and rc[-1][0] != 0:
             rc.append((-1, ["not run: already killed"])); continue
         try:
-            p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=dict(env, SR_LIB_DIR=str(libdir)))
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, cwd=str(libdir), env=dict(env, SR_LIB_DIR=str(libdir)))  # cwd = the mutant's own copy: a mutant that removes '' or a relative path can never reach the checkout
             rc.append((p.returncode, [l for l in p.stdout.splitlines() if l.startswith("FAIL")][:2]))
         except subprocess.TimeoutExpired:  # a mutant that hangs a test is killed by it; only the direct child was stopped: reap the rest
             rc.append((124, ["FAIL timeout"]))

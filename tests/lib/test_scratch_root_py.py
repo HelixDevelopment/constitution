@@ -358,11 +358,27 @@ def main():
         sib = pathlib.Path(parent) / "sibling_dir"; sib.mkdir(); (sib / "k").write_text("x")
         named = pathlib.Path(m2 + "x"); named.mkdir(); (named / "k").write_text("x")
         (pathlib.Path(m2) / "inner").mkdir(); (pathlib.Path(m2) / "inner" / "k").write_text("x")
-        for victim in (parent, str(sib), str(named), os.path.join(m2, "inner"), os.path.join(m2, "..", os.path.basename(m2) + "x"), "", "/"):
+        for victim in (parent, str(sib), str(named), os.path.join(m2, "inner"), os.path.join(m2, "..", os.path.basename(m2) + "x")):
             try:
                 sr.remove(victim)
             except Exception:
                 pass
+        # '' resolves to the working directory and '/' to the root: with the ownership guard mutated away a REAL removal would delete the
+        # checkout (measured: the P3 mutant deleted the worktree it ran from, twice) or walk the root, so every destructive call is
+        # replaced by a recorder for these two victims; an intact guard returns before any of them
+        rm_calls = []; real = (sr.os.walk, sr.os.chmod, sr.shutil.rmtree)
+        sr.os.walk = lambda *a, **k: (rm_calls.append(("walk", a)), iter(()))[1]
+        sr.os.chmod = lambda *a, **k: rm_calls.append(("chmod", a))
+        sr.shutil.rmtree = lambda *a, **k: rm_calls.append(("rmtree", a))
+        try:
+            for victim in ("", "/"):
+                try:
+                    sr.remove(victim)
+                except Exception:
+                    pass
+        finally:
+            sr.os.walk, sr.os.chmod, sr.shutil.rmtree = real
+        ok(not rm_calls, "remove('') and remove('/') never reach the removal (recorded, not run)")
         ok(os.path.isfile(os.path.join(parent, "operator_file")) and (sib / "k").exists() and (named / "k").exists()
            and os.path.isfile(os.path.join(m2, "inner", "k")) and os.path.isdir(m2),
            "remove() of the parent, a sibling, a same-prefix name, a subdirectory, '' or '/' deletes nothing (R5-2, V9)")
