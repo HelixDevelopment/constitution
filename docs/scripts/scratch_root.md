@@ -126,6 +126,8 @@ Containment of the mutation run (review S2-3, section 11.4.263 effect class): th
 
 A mutation run starts many test processes. The runner gives every mutant its own `TMPDIR` and `SR_TAG`, reaps (SIGKILL, single pids) every process that carries the tag after each test file, on SIGTERM, SIGINT, SIGHUP and at exit, and ends with `LEFTOVER processes tagged by this run: 0` (exit 3 otherwise); `test_scratch_root_py.py` asserts the same for its own processes.
 
+Last recorded runs: one full run of the 234 mutants on commit `c1791c23` (`--jobs 3`, sacrificial clone): killed 227, equivalent 6, survived 1 (`D14`, repaired by a test in `6ece6d18` and re-run: killed), leftover processes 0; the set was not re-run as one single full run on the final commit. Details: `docs/findings/scratch_root_decision_inventory_2026-12-18.md`.
+
 The judged-equivalent mutants and their reasons are listed in the `EQUIV` table of that file and, with the evidence, in the inventory.
 
 ## Related scripts
