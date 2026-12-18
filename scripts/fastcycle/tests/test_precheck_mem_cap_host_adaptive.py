@@ -291,6 +291,52 @@ with tempfile.TemporaryDirectory() as td:
     check("no 0:: line (cgroup v1 only) -> None, exactly", g._cgroup_mem_limit_kb(cg, os.path.join(td, "proc_v1")), None)
     _w(os.path.join(td, "proc_empty_rel"), "0::\n")
     check("0:: line with an empty path -> None, exactly", g._cgroup_mem_limit_kb(cg, os.path.join(td, "proc_empty_rel")), None)
+    # review dynlim_r1 F2 (reviewer mutants RV-P4, RV-P14): a degenerate limit value is never read as "no limit". For each
+    # of memory.max and memory.high: empty, newline-only, whitespace, negative and malformed RAISE ValueError; zero is a
+    # REAL limit (0 kB) and binds; `max` is no limit. The zero limit then yields the 1 MiB floor cap through
+    # default_mem_cap_mib (RV-P14: `if cg:` instead of `if cg is not None:` would return the 8192 MiB clamp).
+    pz = os.path.join(td, "proc_z")
+    _w(pz, "0::/a/b\n")
+    for zf in ("memory.max", "memory.high"):
+        zroot = os.path.join(td, "cgz_" + zf)
+        for val, label in (("", "empty"), ("\n", "newline only"), ("   ", "whitespace only"), ("-5\n", "negative"), ("garbage\n", "malformed"), ("1.5\n", "decimal")):
+            _w(os.path.join(zroot, "a", "b", zf), val)
+            check(f"F2 {zf} {label} -> ValueError, never no-limit", _outcome(g._cgroup_mem_limit_kb, zroot, pz), "raised ValueError")
+        _w(os.path.join(zroot, "a", "b", zf), "max\n")
+        check(f"F2 {zf} max -> None (no limit)", g._cgroup_mem_limit_kb(zroot, pz), None)
+        _w(os.path.join(zroot, "a", "b", zf), "0\n")
+        check(f"F2 {zf} 0 -> 0 kB (a real limit)", g._cgroup_mem_limit_kb(zroot, pz), 0)
+        _w(os.path.join(zroot, "a", "b", zf), "4096\n")   # host-limit: test-fixture simulated 4 KiB limit
+        check(f"F2 {zf} 4096 -> 4 kB", g._cgroup_mem_limit_kb(zroot, pz), 4)
+        # the degenerate value on an ANCESTOR, a valid limit deeper: still refused, never skipped
+        _w(os.path.join(zroot, "a", "b", zf), "max\n")
+        _w(os.path.join(zroot, "a", zf), "")
+        check(f"F2 an empty {zf} on an ancestor level -> ValueError", _outcome(g._cgroup_mem_limit_kb, zroot, pz), "raised ValueError")
+        _w(os.path.join(zroot, "a", zf), "0\n")
+        check(f"F2 a zero {zf} on an ancestor level binds (0)", g._cgroup_mem_limit_kb(zroot, pz), 0)
+    _saved_cg = g._cgroup_mem_limit_kb
+    g._cgroup_mem_limit_kb = lambda *a_, **k_: 0
+    try:
+        check("F2 RV-P14 a zero cgroup limit gives the 1 MiB floor cap, never the 8192 MiB clamp", g.default_mem_cap_mib(), 1)
+    finally:
+        g._cgroup_mem_limit_kb = _saved_cg
+    # review dynlim_r1 F9 twin: an own cgroup level that does not exist, or a . / .. segment (a process outside its
+    # cgroup namespace root: `0::/../..`), is unmeasurable, never "no limit"
+    for rel_bad, label in (("/missing", "own level absent"), ("/a/missing", "own level absent under an existing ancestor"),
+                           ("/a/..", "a trailing .."), ("/a/../a", "a middle .."), ("/../../outside", "namespace path"), ("/..", "bare .."), ("/a/.", "a . segment")):
+        _w(pz, "0::" + rel_bad + "\n")
+        check(f"F9 {label} ({rel_bad}) -> raises, never None", str(_outcome(g._cgroup_mem_limit_kb, os.path.join(td, "cgz_memory.max"), pz)).startswith("raised"), True)
+    # a zero on the DEEPER level with a larger ancestor limit: the zero binds (min), it is not replaced by the ancestor
+    zr = os.path.join(td, "cgz_zero_min")
+    _w(os.path.join(zr, "a", "memory.max"), "4096\n")   # host-limit: test-fixture simulated 4 KiB ancestor limit
+    _w(os.path.join(zr, "a", "b", "memory.max"), "0\n")
+    _w(pz, "0::/a/b\n")
+    check("F2 a zero on the deepest level binds over a larger ancestor limit", g._cgroup_mem_limit_kb(zr, pz), 0)
+    _w(os.path.join(zr, "f"), "x")
+    _w(pz, "0::/f\n")
+    check("F9 an own level that is a file, not a directory -> raises", str(_outcome(g._cgroup_mem_limit_kb, zr, pz)).startswith("raised"), True)
+    _w(pz, "0::/a/b\n")
+    check("F9 control: the existing own level still walks", g._cgroup_mem_limit_kb(os.path.join(td, "cgz_memory.max"), pz), 0)
     _w(os.path.join(cg, "app.slice", "memory.max"), str(4 * GIB) + "\n")  # host-limit: test-fixture simulated cgroup limit (restored)
     # review r5 (P-1 / P-2): THREE limited levels, the DEEPEST smallest, and memory.high below memory.max on that
     # level. A walk where the last level read wins returns the outermost value (16 GiB); one that ignores memory.high

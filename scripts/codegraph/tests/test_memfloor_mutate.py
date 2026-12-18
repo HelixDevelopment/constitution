@@ -108,6 +108,10 @@ M = [
     ("H37", [('cores="$(hc_measure_cores 2>/dev/null)" || cores=""', 'cores=1')], "U86", "review r8 F1: the preflight core count is a constant 1 instead of the measured one"),
     ("H38", [('hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null', 'hc_derive_thread_reserve "$tl" 1 2>/dev/null')], "U86", "review r8 F1: the thread reserve ignores the measured cores"),
     ("H39", [('hc_derive_pids_binding "$cores" "$pids" "$rh"', 'hc_derive_pids_binding 1 "$pids" "$rh"')], "U86", "review r8 F1: the pids-binding level ignores the measured cores"),
+    ("H40", [('if used="$(hc_measure_threads_used 2>/dev/null)" && case "$used" in \'\'|*[!0-9]*) false ;; *) true ;; esac; then :; else', 'if used="$(ps -L --no-headers -u "$(id -u)" 2>/dev/null | wc -l)"; then :; else')], "U87", "review dynlim_r1 F7: the thread census is the inline `ps | wc -l` again (a failing ps reads as 0 threads used)"),
+    ("H41", [('if used="$(hc_measure_threads_used 2>/dev/null)" && case "$used" in \'\'|*[!0-9]*) false ;; *) true ;; esac; then :; else', 'if used="$(hc_measure_threads_used 2>/dev/null)"; then :; else')], "U87", "review dynlim_r1 F7: a non-numeric census answer is accepted"),
+    ("H42", [('used=0; used_shown=unreadable', 'used=0')], "U87", "review dynlim_r1 F7: a failed census is shown as threads_used=0 instead of unreadable"),
+    ("H43", [('(ps failed or printed nothing) - refusing, never read as 0 threads used"; ok=1', '(ps failed or printed nothing) - refusing, never read as 0 threads used"; ok=0')], "U87", "review dynlim_r1 F7: a failed census FAIL line does not fail the preflight"),
     ("R25", [("[ \"$tl\" != \"unlimited\" ]", "[ \"$tl\" != \"unlimited\" ]")], "NONE", "NEGATIVE CONTROL (identity edit): every case stays green"),
 ]
 

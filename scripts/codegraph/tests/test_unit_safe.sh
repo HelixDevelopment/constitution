@@ -1351,4 +1351,21 @@ if t_want U86; then setup u86; rich_setup
     t_check U86 "measured core count (stub nproc 48) reaches the thread reserve (3072) and the pids-binding reserve (3072): 1400 free FAILs, exit 6" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'headroom|pids|FAIL' | tr '\n' ' ' | cut -c1-400)"
 fi
 
+# U87 (review dynlim_r1 F7): the preflight thread census is the library's hc_measure_threads_used (one implementation of the
+# measurement): a `ps` that fails, or that prints nothing, is its own FAIL threads line (exit 6) and `threads_used=unreadable`,
+# never zero threads used (which handed the §12.12 headroom check the whole RLIMIT_NPROC). A `ps` that works (3 threads) is
+# the control: it PASSes the same preflight with `threads_used=3`.
+if t_want U87; then setup u87; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    mkdir -p "$W/psf" "$W/pse" "$W/psok"
+    printf '#!/bin/sh\nexit 1\n' > "$W/psf/ps"; printf '#!/bin/sh\nexit 0\n' > "$W/pse/ps"
+    printf '#!/bin/sh\nprintf "  1\\n  2\\n  3\\n"\n' > "$W/psok/ps"; chmod +x "$W/psf/ps" "$W/pse/ps" "$W/psok/ps"
+    u87() { rich_pf_host $((64 * GK)) $((60 * GK)) PATH="$1:$RICH_DIR/bin:$PATH"; }
+    u87 "$W/psf"; r1=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && ! has_txt 'PREFLIGHT PASS' && no_shell_noise && r1=0; o1="$OUT"
+    u87 "$W/pse"; r2=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && no_shell_noise && r2=0; o2="$OUT"
+    u87 "$W/psok"; r3=1; [ "$(pf_val threads_used)" = 3 ] && ! has_txt 'thread census unreadable' && no_shell_noise && r3=0
+    OUT="$o1$o2$OUT"
+    t_check U87 "a failing ps and an empty ps are FAIL threads (census unreadable, exit 6, threads_used=unreadable); a working ps (3 threads) is read as threads_used=3" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
+fi
+
 t_finish

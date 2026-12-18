@@ -718,7 +718,15 @@ def _cgroup_mem_limit_kb(root="/sys/fs/cgroup", proc="/proc/self/cgroup"):
         return None
     if not os.path.isdir(root):
         raise FileNotFoundError(f"{root}: no cgroup root directory")
+    if any(seg in (".", "..") for seg in rel.split("/")):   # review dynlim_r1 F9: `0::/../..` = outside the cgroup namespace root
+        raise ValueError(f"cgroup path {rel!r} has a . or .. segment (outside the cgroup namespace root?): unmeasurable")
     lim, d = None, os.path.join(root, rel.lstrip("/"))
+    try:
+        own = os.stat(d)   # the process's OWN level must exist, else its real limit is never read (review dynlim_r1 F9); EACCES escapes
+    except FileNotFoundError as exc:
+        raise FileNotFoundError(f"{d}: own cgroup level does not exist; unmeasurable, never read as no limit") from exc
+    if not stat.S_ISDIR(own.st_mode):
+        raise NotADirectoryError(f"{d}: own cgroup level is not a directory")
     while True:
         for f in ("memory.max", "memory.high"):
             fp = os.path.join(d, f)

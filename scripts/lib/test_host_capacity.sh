@@ -773,5 +773,88 @@ done
 ( HELIX_TIMEOUT_SCALE=200 hc_timeout_scale_pct >/dev/null 2>"$r8n/e" ); eq "r8 F9 a valid HELIX_TIMEOUT_SCALE prints no notice" "$(grep -c 'HELIX_TIMEOUT_SCALE=' "$r8n/e")" 0  # host-limit: test-fixture override value set to provoke the invalid-override notice
 rm -f "${r8n:?}/e"; rmdir "${r8n:?}"
 
+# ---- review dynlim_r1 F1/F10: the class "a degenerate limit-file value is never read as no limit", all four files ----
+# For EACH of memory.max, memory.high, pids.max and cpu.max: an empty file (zero bytes and newline-only), a zero, `max`
+# and a malformed value each have an exact expected result. Empty and malformed are refused (rc=2, never a measurement);
+# zero is a REAL limit and binds; `max` is no limit. Reviewer mutants R31-R34 (empty read as no limit, zero ignored) die here.
+fz() {   # fz <file> <bytes>: rewrite one limit file of the fixture level /a, then walk it
+  printf '%s' "$2" > "$fi_root/a/$1"; fi_walk none /a
+}
+for fz_f in memory.max memory.high pids.max cpu.max; do
+  fi_make
+  eq "r1 F1 $fz_f empty (zero bytes) -> exit 2, never no-limit" "$(fz "$fz_f" '')" "rc=2 out="
+  eq "r1 F1 $fz_f newline only -> exit 2" "$(fz "$fz_f" "
+")" "rc=2 out="
+  eq "r1 F1 $fz_f malformed -> exit 2" "$(fz "$fz_f" 'garbage')" "rc=2 out="
+  eq "r1 F1 $fz_f negative -> exit 2" "$(fz "$fz_f" '-5')" "rc=2 out="
+  eq "r1 F1 $fz_f whitespace only -> exit 2" "$(fz "$fz_f" '   ')" "rc=2 out="
+done
+fi_make; eq "r1 F1 memory.max = 0 is a real limit: limit 0, free 0" "$(fz memory.max 0)" "rc=0 out=0 0 2 90:100"
+fi_make; eq "r1 F1 memory.high = 0 (memory.max 4 GiB) is a real limit: limit 0, free 0" "$(fz memory.high 0)" "rc=0 out=0 0 2 90:100"
+fi_make; eq "r1 F1 memory.max = max, memory.high = max -> no memory limit" "$(fz memory.max max)" "rc=0 out=max max 2 90:100"
+fi_make; eq "r1 F1 memory.high = max (memory.max 4 GiB) -> the memory.max limit binds" "$(fz memory.high max)" "$fi_full"
+fi_make; eq "r1 F1 pids.max = 0 is a real limit: free 0" "$(fz pids.max 0)" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) 2 0:0"
+fi_make; eq "r1 F1 pids.max = max -> no pids limit" "$(fz pids.max max)" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) 2 max"
+fi_make; eq "r1 F1 cpu.max quota 0 is a real limit floored at 1 CPU" "$(fz cpu.max '0 100000')" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) 1 90:100"
+fi_make; eq "r1 F1 cpu.max = 'max 100000' -> no cpu limit" "$(fz cpu.max 'max 100000')" "rc=0 out=$((4*GIB_KB)) $((3*GIB_KB)) max 90:100"
+# F10: a `max` quota with a malformed rest is refused like any other malformed line
+for fz_v in 'max' 'max junk' 'max 100000 extra' 'max 0' 'max -1' '100000' '200000 0' '200000 100000 extra' 'a b'; do
+  fi_make; eq "r1 F10 cpu.max '$fz_v' -> exit 2" "$(fz cpu.max "$fz_v")" "rc=2 out="
+done
+# the same degenerate values on an ANCESTOR level: a deeper valid level must not hide a malformed ancestor
+fi_make; mkdir -p "$fi_root/p/q"; printf 'max\n' > "$fi_root/p/q/memory.max"; printf '' > "$fi_root/p/memory.max"
+eq "r1 F1 an empty memory.max on an ANCESTOR level is refused too" "$(fi_walk none /p/q)" "rc=2 out="
+fi_make; mkdir -p "$fi_root/p/q"; printf '' > "$fi_root/p/q/pids.max"
+eq "r1 F1 an empty pids.max on the deepest level is refused" "$(fi_walk none /p/q)" "rc=2 out="
+# property: every selector refuses its own empty file and ignores the other controllers' degenerate files
+for fz_sel in memory:memory.max memory:memory.high cpu:cpu.max pids:pids.max; do
+  fi_make; printf '' > "$fi_root/a/${fz_sel#*:}"
+  o=$(bash -c '. "$1"; o=$(hc_cg_walk "$2" /a "$3"); echo "rc=$? out=$o"' _ "$lib" "$fi_root" "${fz_sel%%:*}" 2>/dev/null)
+  eq "r1 F1 selector ${fz_sel%%:*} refuses an empty ${fz_sel#*:}" "$o" "rc=2 out="
+  fi_make; printf '' > "$fi_root/a/${fz_sel#*:}"
+  for fz_other in memory cpu pids; do
+    [ "$fz_other" = "${fz_sel%%:*}" ] && continue
+    o=$(bash -c '. "$1"; o=$(hc_cg_walk "$2" /a "$3"); echo "rc=$?"' _ "$lib" "$fi_root" "$fz_other" 2>/dev/null)
+    eq "r1 F1 selector $fz_other ignores an empty ${fz_sel#*:} of another controller" "$o" "rc=0"
+  done
+done
+# ---- review dynlim_r1 F9: an unresolvable own cgroup path / a `..` namespace path is unmeasurable, never "no limit" ----
+fi_make
+eq "r1 F9 the process's own level directory is absent -> exit 2 (it used to print max max)" "$(fi_walk none /missing)" "rc=2 out="
+eq "r1 F9 the own level is absent under an existing ancestor -> exit 2" "$(fi_walk none /a/missing)" "rc=2 out="
+eq "r1 F9 a path ending in /.. -> exit 2" "$(fi_walk none /a/..)" "rc=2 out="
+eq "r1 F9 a path with a /../ segment -> exit 2" "$(fi_walk none /a/../a)" "rc=2 out="
+eq "r1 F9 a namespace path /../../outside -> exit 2" "$(fi_walk none /../../outside)" "rc=2 out="
+eq "r1 F9 a bare .. path -> exit 2" "$(fi_walk none /..)" "rc=2 out="
+eq "r1 F9 control: the existing own level still walks" "$(fi_walk none /a)" "$fi_full"
+eq "r1 F9 a . segment is refused too (it would double-count the level)" "$(fi_walk none /a/.)" "rc=2 out="
+eq "r1 F9 control: the root itself is still measurable" "$(fi_walk none /)" "rc=0 out=max max max max"
+fi_pf="$cg/fi_proc"
+printf '0::/missing\n' > "$fi_pf"; eq "r1 F9 _hc_cg_live_at: a v2 path absent under the root -> exit 2" "$(fi_live "$fi_pf" "$fi_root")" " rc=2"
+printf '0::/../../outside\n' > "$fi_pf"; eq "r1 F9 _hc_cg_live_at: a 0::/../.. namespace line -> exit 2" "$(fi_live "$fi_pf" "$fi_root")" " rc=2"
+printf '0::/a\n' > "$fi_pf"; eq "r1 F9 _hc_cg_live_at: control, an existing path walks" "$(fi_live "$fi_pf" "$fi_root")" "${fi_full#rc=0 out=} rc=0"
+fz_n=$(fi_walk none /missing 2>&1 >/dev/null | head -c 0; bash -c '. "$1"; hc_cg_walk "$2" /missing 2>&1 >/dev/null' _ "$lib" "$fi_root")
+case $fz_n in *"host_capacity: NOTICE"*"/missing"*) ok ;; *) bad "r1 F9 the refusal carries advice naming the path: '$fz_n'" ;; esac
+# ---- review dynlim_r1 F3: the §12.6 60% boundary of hc_derive_mem_floor_kb, exact on both sides (R27, R35, R36) ----
+fb() { o=$(hc_derive_mem_floor_kb "$1" "$2"); echo "$o rc=$?"; }   # fb <need> <total>: "<value> rc=<exit>"
+eq "r1 F3 total 1000000 (ceiling 600000): need ceiling-1 passes unchanged" "$(fb 599999 1000000)" "599999 rc=0"   # host-limit: test-fixture §12.6 boundary values
+eq "r1 F3 total 1000000: need == ceiling passes (equality is NOT over the ceiling)" "$(fb 600000 1000000)" "600000 rc=0"   # host-limit: test-fixture §12.6 boundary values
+eq "r1 F3 total 1000000: need ceiling+1 KiB is capped at the ceiling, exit 3" "$(fb 600001 1000000)" "600000 rc=3"   # host-limit: test-fixture §12.6 boundary values
+eq "r1 F3 total 1000000: need 62% (ceiling + 3%) is capped, exit 3" "$(fb 620000 1000000)" "600000 rc=3"   # host-limit: test-fixture §12.6 boundary values
+eq "r1 F3 total 1000000: need 65% is capped, exit 3" "$(fb 650000 1000000)" "600000 rc=3"   # host-limit: test-fixture §12.6 boundary values
+eq "r1 F3 total 1000000: need 66% (ceiling + 10%) is capped, exit 3" "$(fb 660000 1000000)" "600000 rc=3"   # host-limit: test-fixture §12.6 boundary values
+eq "r1 F3 total 1000000: need 66% + 1 KiB is capped, exit 3" "$(fb 660001 1000000)" "600000 rc=3"   # host-limit: test-fixture §12.6 boundary values
+eq "r1 F3 total 1000000: need == total is capped, exit 3" "$(fb 1000000 1000000)" "600000 rc=3"   # host-limit: test-fixture §12.6 boundary values
+eq "r1 F3 total 1000000: need 0 passes" "$(fb 0 1000000)" "0 rc=0"   # host-limit: test-fixture §12.6 boundary values
+# the same three-point boundary at several totals, including the ones that straddle 32 GiB (the old property loop never drew them)
+for fb_t in 1 99 100 101 1000001 1666666 1666667 1666668 $((4*GIB_KB)) $((32*GIB_KB*100/60)) $((32*GIB_KB*100/60 + 1)) $((32*GIB_KB*100/60 - 1)) $((1024*GIB_KB)); do   # host-limit: test-fixture synthetic totals
+  fb_c=$(hc_derive_ceiling_kb "$fb_t")
+  le "r1 F3 total $fb_t: the ceiling is at most 60%" $((fb_c*100)) $((fb_t*60))
+  ge "r1 F3 total $fb_t: the ceiling is within one KiB of 60%" $((fb_c*100 + 100)) $((fb_t*60))
+  [ "$fb_c" -ge 1 ] && eq "r1 F3 total $fb_t: need ceiling-1 passes" "$(fb $((fb_c-1)) "$fb_t")" "$((fb_c-1)) rc=0"
+  eq "r1 F3 total $fb_t: need == ceiling passes" "$(fb "$fb_c" "$fb_t")" "$fb_c rc=0"
+  eq "r1 F3 total $fb_t: need ceiling+1 is capped" "$(fb $((fb_c+1)) "$fb_t")" "$fb_c rc=3"
+  eq "r1 F3 total $fb_t: need ceiling+10% is capped (or +1 for a tiny ceiling)" "$(fb $((fb_c + fb_c/10 + 1)) "$fb_t")" "$fb_c rc=3"
+done
 echo "host_capacity: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

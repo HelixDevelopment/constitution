@@ -83,7 +83,8 @@ Usage
             malformed and not EXACTLY the legacy 3-column format, or a baselined file at the
             ref is a tree, a short or unexpected cat-file answer, or over 1 MB and changed;
        PASS (0) otherwise; the PASS line names what was and was not checked. Files over 1 MB
-            and text past column 600 are listed as GAP lines.
+            is listed as a GAP line. A line over 20000 chars is a `truncated` GAP and FAILs the gate
+            (review r1 F8: text past the cap was never scanned, so a literal there passed).
   scan_host_literals.py --selftest   run the in-memory needle fixtures only.
 
 Exit codes: 0 PASS / table written, 1 FAIL, 2 BLIND (also: any unexpected scanner error), 64 usage.
@@ -282,6 +283,7 @@ def derived_in(seg: str, base: int = 0, ariths=(), shell: bool = False, frames=N
 OVERRIDE = re.compile(
     r"\$\{\w+:-|\$\{\w+-\d|os\.environ\.get\(|getenv\(|environ\[\s*['\"]\w+['\"]\s*\]\s*if|"
     r"default\s*=\s*\d|\.get\(\s*['\"]\w+['\"]\s*,\s*\d|cm_gate_env_set|: \"\$\{\w+:=", re.I)
+LINE_CAP = 20000   # review r1 F8: was 600, so a literal after column 600 passed; a line over this cap is a truncated GAP and the gate FAILs
 ANNOT = re.compile(r"host-limit:\s*(derived|override|constant|test-fixture)(?=\s|$)\s*(\S.*)?")   # closed set, exact (r6)
 
 C_LIKE = (".js", ".mjs", ".ts", ".go")
@@ -773,7 +775,7 @@ def fallback_spans(path: str, lines: list, gaps: list | None = None) -> dict:
     else:
         coded = []
         for i, raw in enumerate(text, 1):
-            line = raw[:600]
+            line = raw[:LINE_CAP]
             if lang == "c":
                 code, _n, comment = split_code(line, lang)
                 if line.strip().startswith(("*", "/*")):
@@ -865,9 +867,9 @@ def scan_lines(path: str, lines: list[str], gaps: list | None = None):
             if (full.lstrip("\t") if tabs else full) == word:
                 heredocs.pop(0)
             carry = None if heredocs else saved
-        if len(full) > 600 and gaps is not None:
-            gaps.append(f"GAP\ttruncated\t{path}:{i}\t{len(full)} chars, scanned to column 600")
-        line = full[:600]  # long lines are data/minified; bounded regex cost (listed as a GAP above)
+        if len(full) > LINE_CAP and gaps is not None:
+            gaps.append(f"GAP\ttruncated\t{path}:{i}\t{len(full)} chars, scanned to column {LINE_CAP}")
+        line = full[:LINE_CAP]  # a line over the cap is a GAP and the gate FAILs on it (review r1 F8)
         s = line.strip()
         if not s:
             prev_comment = ""
@@ -971,6 +973,14 @@ NEEDLE_POS = [  # (text, expected kind, expected class) -- host-limit: test-fixt
     ('sleep 5  # host-limit: constant protocol backoff', "sleep", "annotated:constant"),  # host-limit: test-fixture control needle text
     ('sleep 5  # host-limit: constant', "sleep", "literal"),  # host-limit: test-fixture control needle text
     ('sleep 5  # host-limit: constant x', "sleep", "literal"),  # host-limit: test-fixture one-word reason refused
+    # review r1 F4: the annotation class set is CLOSED; an invented class is no exemption (RV-S2 adds `reviewed` to ANNOT)
+    ('timeout 4321 curl x  # host-limit: reviewed looks fine', "timeout", "literal"),  # host-limit: test-fixture F4 invented class reviewed
+    ('timeout 4321 curl x  # host-limit: approved looks fine', "timeout", "literal"),  # host-limit: test-fixture F4 invented class approved
+    ('timeout 4321 curl x  # host-limit: Constant looks fine', "timeout", "literal"),  # host-limit: test-fixture F4 class is case sensitive
+    ('timeout 4321 curl x  # host-limit: constant-ish looks fine', "timeout", "literal"),  # host-limit: test-fixture F4 class must be exact
+    # review r1 F8: a literal after column 600 is seen (the old scan cut every line at column 600 and passed it)
+    ("echo " + "x" * 700 + "; timeout 4321 curl x", "timeout", "literal"),  # host-limit: test-fixture F8 literal after column 600
+    ("echo " + "x" * 19900 + "; timeout 4321 curl x", "timeout", "literal"),  # host-limit: test-fixture F8 literal near the cap
     ('min_free=$((60 * GIB))', "disk", "literal"),  # host-limit: test-fixture control needle text
     ('minh="${CG_SAFE_MIN_THREAD_HEADROOM:-1024}"', "threads", "override"),  # host-limit: test-fixture control needle text
     ('timeout 30 curl x  # nproc', "timeout", "literal"),  # host-limit: test-fixture bypass F6 trailing token
@@ -1615,6 +1625,33 @@ class _Usage(argparse.ArgumentParser):
         sys.exit(64)
 
 
+def exempt_new(root: str, ref: str, hits):
+    """Review r1 F11: the exemptions (derived, override, annotated) a change ADDS, as lines. They never fail the gate (a derivation
+    or an annotation is the sanctioned way out), but a reviewer sees every one, because an exemption is where a literal hides.
+    Returns (lines, note); `note` is non-empty when the answer is UNCONFIRMED (git could not say what changed)."""
+    ex = [h for h in hits if h["class"] != "literal" and h["comment"] == "code"]
+    if not ex:
+        return [], ""
+    env = git_env()
+    ch = subprocess.run(["git", "-C", root, "diff", "--name-only", "-z", ref, "--"], capture_output=True, check=False, env=env)
+    un = subprocess.run(["git", "-C", root, "ls-files", "--others", "--exclude-standard", "-z"], capture_output=True, check=False, env=env)
+    if ch.returncode != 0 or un.returncode != 0:
+        return [], f"UNCONFIRMED: git could not list the files changed since {ref}"
+    changed = {x.decode("utf-8", "surrogateescape") for x in (ch.stdout + b"\0" + un.stdout).split(b"\0") if x}
+    base_lines = {}
+    out = []
+    for h in sorted(ex, key=lambda h: (h["path"], h["line"], h["kind"])):
+        if h["path"] not in changed:
+            continue
+        if h["path"] not in base_lines:
+            show = subprocess.run(["git", "-C", root, "show", f"{ref}:{h['path']}"], capture_output=True, check=False, env=env)
+            base_lines[h["path"]] = (None if show.returncode != 0 else
+                                     {norm(l) for l in show.stdout.decode("utf-8", "replace").splitlines()})
+        if base_lines[h["path"]] is None or h["text"] not in base_lines[h["path"]]:
+            out.append(f"EXEMPT-NEW\t{h['path']}:{h['line']}\t{h['kind']}\t{h['class']}\t{h['text']}")
+    return out, ""
+
+
 def gate(a, files, hits, gaps, unreadable) -> int:
     from collections import Counter
     if unreadable:
@@ -1636,6 +1673,10 @@ def gate(a, files, hits, gaps, unreadable) -> int:
         return 2
     cur = Counter(key(h) for h in hits if h["class"] == "literal" and h["comment"] == "code")
     fails = 0
+    for g in gaps or []:
+        if g.startswith("GAP\ttruncated\t"):
+            print("TRUNCATED-LINE\t" + g.split("\t", 2)[2] + "\t(text past the cap was not scanned; a literal there would pass)")
+            fails += 1
     first = {}
     for h in hits:
         if h["class"] == "literal" and h["comment"] == "code":
@@ -1705,6 +1746,14 @@ def gate(a, files, hits, gaps, unreadable) -> int:
     else:
         print("BASE: no --base-ref: growth and pre-existence NOT checked")
     print(f"BASELINE: {len(base)} keys / {sum(base.values())} occurrences; current literal code lines: {sum(cur.values())}")
+    if a.base_ref:
+        lines, note = exempt_new(a.root, a.base_ref, hits)
+        for ln in lines:
+            print(ln)
+        print(f"EXEMPT-NEW: {len(lines)} exemption line(s) added since {a.base_ref} (derived, override or annotated; listed for review, "
+              f"never a failure)" + (f"; {note}" if note else ""))
+    else:
+        print("EXEMPT-NEW: NOT checked (no --base-ref)")
     if fails:
         print(f"VERDICT: FAIL ({fails} ratchet violation(s): new literal, extra copy, stale row, grown baseline or "
               f"baselined line not present at the base)")

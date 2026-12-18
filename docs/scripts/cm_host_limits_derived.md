@@ -113,7 +113,7 @@ never a pass. The gate believes the scanner only when it exits 0 with exactly on
 exactly one `VERDICT: FAIL` line; any other exit (64 included: the scanner's arguments come from the gate, so its usage
 error is a gate defect), a missing, doubled or contradicting verdict is BLIND (review r6 G-1, G-6).
 
-Not scanned, and listed rather than counted as clean: lines past column 600 (`GAP truncated`), files over the size
+Not scanned, and listed rather than counted as clean: lines over 20000 characters (`GAP truncated`, which also FAILs the gate as `TRUNCATED-LINE`, review r1 F8: the old cap of 600 let a literal after column 600 pass), files over the size
 cap (`GAP oversize`) and tracked symbolic links (`GAP symlink`).
 
 The instrument is `scripts/host_limits/scan_host_literals.py`. It runs its own control needles
@@ -244,8 +244,8 @@ on the next line starts a fresh frame at column 0 of that line, so statements an
 line. Known false negatives and false positives left: a derivation on ANOTHER line of the same multi-line construct
 or list is not credited (the conservative direction: a derived line is reported literal); YAML / TOML / unit files
 and Python never carry any state (a multi-line string there can hide a derivation token, a false NEGATIVE, or expose
-string text as code, a false positive); a line past column 600 is cut, so its carried state is taken from the first
-600 columns only; a heredoc delimiter written inside an unusual construct may be missed; a `case` pattern `)` inside
+string text as code, a false positive); a line over 20000 characters is cut (and FAILs the gate), so its carried state is taken from the first
+20000 columns only; a heredoc delimiter written inside an unusual construct may be missed; a `case` pattern `)` inside
 `$( )` closes that frame early (the rest of the construct, on later lines too, is read at the top level); and `&&` or `||` inside `[[ ]]`
 splits a statement (fewer credits, more literals). Known false positives found in review r7 and left (owed,
 `docs/findings/dynamic_limits_r2_unfiled_2026-12-15.md` item 18): a positional parameter or a digit inside a variable
@@ -266,3 +266,14 @@ grammar to tool-specific options (`curl --max-time`/`-m`, `wget -T`, `read -t`, 
 worker-count options); a branch of any of them without a needle makes the selftest BLIND. The baseline records current
 debt; it does not claim every baselined line is wrong.
 The full enumeration with a per-row class is `docs/host_limits/enumeration.tsv`.
+
+## Review r1 additions (F4, F8, F11)
+
+- Annotation classes are a CLOSED set: `derived`, `override`, `constant`, `test-fixture`, lower case, exactly, with a reason of
+  at least two words. `reviewed`, `approved`, `Constant` or `constant-ish` are no class and leave the literal reported (G72).
+- The scanner reads each line up to 20000 characters. A literal after column 600 is reported (G73); a line over the cap prints
+  `TRUNCATED-LINE` and FAILs the gate (G74); a 19000-character clean line passes (G75).
+- With `--base-ref` the gate prints one `EXEMPT-NEW` line for each derived, override or annotated exemption a change adds, and
+  a count line, in PASS and FAIL output alike (G76, G77). These lines never fail the gate; they put every new exemption in
+  front of the reviewer. Honest gap: a literal is credited `derived` when a capacity variable NAME sits in the same statement;
+  that name test is not tightened here (it is listed by `EXEMPT-NEW`, so the reviewer sees it, but it is not refused).

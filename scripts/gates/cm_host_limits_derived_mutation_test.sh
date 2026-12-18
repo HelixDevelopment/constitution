@@ -82,6 +82,12 @@
 #   G65 r8 F3         a mirror remote at HEAD, origin lagging                       -> FAIL (1): the octopus base is the oldest
 #   G66 r8 F3         HEAD published + an UNCOMMITTED second literal                -> FAIL (1): only the uncommitted one
 #   G67 r8 F3         the remote trunk is called master                             -> FAIL (1)
+#   G72 r1 F4         a literal annotated `# host-limit: reviewed looks fine` (no such class)       -> FAIL (1), NEW-LITERAL
+#   G73 r1 F8         a literal after column 700 of a line                                          -> FAIL (1), NEW-LITERAL
+#   G74 r1 F8         a line of 20100 chars (over the scan cap)                                     -> FAIL (1), TRUNCATED-LINE
+#   G75 r1 F8         a 19000-char clean line (under the cap)                                       -> PASS (0)
+#   G76 r1 F11        a change adds an annotated literal                                            -> PASS (0), EXEMPT-NEW line names it
+#   G77 r1 F11        the annotated literal pre-existed at the base                                 -> PASS (0), EXEMPT-NEW: 0
 #   STUBS r6 G-1/G-6  stub scanners: only exit 0 + ONE `VERDICT: PASS` and exit 1 + ONE `VERDICT: FAIL` are believed;
 #                     exit 64, a contradicting or a doubled verdict, a crash are BLIND (2); a probe scanner sees no
 #                     caller GIT_* variable (G-3)
@@ -181,6 +187,17 @@ mkfix "$sb/f39" "$clean
 $tl | nproc >/dev/null"
 mkfix "$sb/f40" "$clean
 $tl \"a; nproc\""
+# G72-G75 (review r1 F4 / F8): the annotation class set is closed (`reviewed` is no class); a literal after column 600 is
+# still a literal; a line over the scan cap is a GAP that FAILs the gate; a long clean line under the cap passes
+pad700="$(printf 'x%.0s' $(seq 1 700))"; pad19k="$(printf 'x%.0s' $(seq 1 19000))"; pad20k="$(printf 'x%.0s' $(seq 1 20100))"
+mkfix "$sb/f72" "$clean
+$tl  # host-limit: reviewed looks fine"
+mkfix "$sb/f73" "$clean
+echo $pad700; $tl"
+mkfix "$sb/f74" "$clean
+echo $pad20k"
+mkfix "$sb/f75" "$clean
+echo $pad19k"
 mkfix "$sb/f15" "$clean" no-control
 mkfix "$sb/f16" "$clean"; printf 'x\n' > "$sb/f16/scripts/z.sh"; gc "$sb/f16" add -A; gc "$sb/f16" commit -qm z; chmod 000 "$sb/f16/scripts/z.sh"
 # G13: the base commit has an empty baseline; HEAD adds a literal AND a matching baseline row
@@ -238,6 +255,14 @@ mkhist() { # mkhist <dir> <base a.sh> <base baseline|ABSENT> <head a.sh> <head b
   gc "$1" add -A; gc "$1" commit -qm head
 }
 r1="scripts/a.sh${T}timeout${T}$tl"   # the key of the $tl line in scripts/a.sh
+# G76/G77 (review r1 F11): an exemption a change ADDS is listed (never a failure); one that pre-existed is not
+ann76="$tl  # host-limit: constant external service deadline"   # host-limit: test-fixture G76 fixture text
+mkhist "$sb/f76" "$clean" ABSENT "$clean
+$ann76" ""
+mkhist "$sb/f77" "$clean
+$ann76" ABSENT "$clean
+$ann76
+# an unrelated edit" ""
 mkhist "$sb/f41" "$clean
 $tl
 $tl" "$r1${T}1
@@ -434,9 +459,15 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have m
   CONSTITUTION_UPDATE_OLD_REF="$base62" bash "$g" --root "$sb/f69" > "$sb/g69.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g69.out" && o="${o}j"
   env -u CONSTITUTION_UPDATE_OLD_REF bash "$g" --root "$sb/f70" > "$sb/g70.out" 2>&1; o="$o $?"; grep -q '^BASE-IS-HEAD:' "$sb/g70.out" && o="${o}k"
   env -u CONSTITUTION_UPDATE_OLD_REF bash "$g" --root "$sb/f71" > "$sb/g71.out" 2>&1; o="$o $?"; grep -q 'no common ancestor of HEAD' "$sb/g71.out" && o="${o}a"
+  h 72 c '^NEW-LITERAL.*scripts/a.sh:6' --no-base-ref --root "$sb/f72" --baseline "$sb/empty.tsv"
+  h 73 d '^NEW-LITERAL.*scripts/a.sh:6' --no-base-ref --root "$sb/f73" --baseline "$sb/empty.tsv"
+  h 74 e '^TRUNCATED-LINE.scripts/a.sh:6' --no-base-ref --root "$sb/f74" --baseline "$sb/empty.tsv"
+  h 75 f '^VERDICT: PASS' --no-base-ref --root "$sb/f75" --baseline "$sb/empty.tsv"
+  h 76 g '^EXEMPT-NEW.scripts/a.sh:6.timeout.annotated:constant' --root "$sb/f76" --base-ref HEAD~1
+  h 77 j '^EXEMPT-NEW: 0 exemption line' --root "$sb/f77" --base-ref HEAD~1
   printf '%s' "${o# }"
 }
-want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 2p 1o 1u 1w 1i 1j 2k 2a"
+want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 2p 1o 1u 1w 1i 1j 2k 2a 1c 1d 1e 0f 0g 0j"
 mkgate "$sb/gold"; got="$(run_cases "$sb/gold")"
 fail=0
 if [ "$got" = "$want" ] && grep -q 'NEW-LITERAL.*scripts/a.sh:6.*timeout' "$sb/g2.out"; then echo "GOLD  cases=$got (want $want), G2 names the line"
@@ -456,6 +487,23 @@ RS4_OLD = r'''    ("timeout", re.compile(r"(?<![\w-])timeout\s+(?:(?:-[A-Za-z]\s
 RS4_NEW = r'''    ("timeout", re.compile(r"(?<![\w-])timeout\s+"
 '''
 SCAN = [
+    ("r1 F11 a new exemption is not listed",
+     [('        for ln in lines:\n            print(ln)\n', '        for ln in lines:\n            pass\n')]),
+    ("r1 F11 an exemption that pre-existed is listed as new",
+     [('h["text"] not in base_lines[h["path"]]:', 'True:')]),
+    # review r1 F4/F8 (RV-S2 adopted verbatim: `reviewed` joins the closed annotation set)
+    ("r1 RV-S2 an invented annotation class `reviewed` is accepted",
+     [('host-limit:\\s*(derived|override|constant|test-fixture)(?=', 'host-limit:\\s*(derived|override|constant|test-fixture|reviewed)(?=')]),
+    ("r1 F4 the annotation class match is case-insensitive",
+     [('ANNOT = re.compile(r"host-limit:\\s*(derived|override|constant|test-fixture)(?=\\s|$)\\s*(\\S.*)?")', 'ANNOT = re.compile(r"host-limit:\\s*(derived|override|constant|test-fixture)(?=\\s|$)\\s*(\\S.*)?", re.I)')]),
+    ("r1 F8 the scan cap is back at column 600",
+     [('LINE_CAP = 20000 ', 'LINE_CAP = 600 ')]),
+    ("r1 F8 the scan cap is far over the real limit (a long line is never a gap)",
+     [('LINE_CAP = 20000 ', 'LINE_CAP = 10**9 ')]),
+    ("r1 F8 the gate ignores a truncated GAP",
+     [('        if g.startswith("GAP\\ttruncated\\t"):\n', '        if False and g.startswith("GAP\\ttruncated\\t"):\n')]),
+    ("r1 F8 a truncated GAP is printed but not counted",
+     [('(text past the cap was not scanned; a literal there would pass)")\n            fails += 1\n', '(text past the cap was not scanned; a literal there would pass)")\n            fails += 0\n')]),
     ("r6 S-2 a blank line keeps the annotation",
      [('        if not s:\n            prev_comment = ""\n', '        if not s:\n')]),
     ("r6 S-2 a code line keeps the annotation",

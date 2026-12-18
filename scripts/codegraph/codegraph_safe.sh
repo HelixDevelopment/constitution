@@ -473,7 +473,14 @@ preflight() {
         fi
     fi
     tl="$(ulimit -u)"
-    used="$(ps -L --no-headers -u "$(id -u)" 2>/dev/null | wc -l)"
+    # review dynlim_r1 F7: the thread census is the library's one implementation (hc_measure_threads_used, exit 2 when `ps`
+    # fails or prints nothing). A failed census is its own FAIL, never zero threads used (that handed the §12.12 headroom
+    # check the whole RLIMIT_NPROC, §11.4.201(4)).
+    used_shown=""
+    if used="$(hc_measure_threads_used 2>/dev/null)" && case "$used" in ''|*[!0-9]*) false ;; *) true ;; esac; then :; else
+        echo "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing) - refusing, never read as 0 threads used"; ok=1
+        used=0; used_shown=unreadable
+    fi
     ov="${CG_SAFE_TEST_THREADS_USED:-}"
     case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -gt "$used" ] && used="$ov" ;; esac
     # default thread headroom DERIVED (hc_derive_thread_reserve <limit> <cores>): max(1024, 64 x cores, 5% of the limit),
@@ -503,7 +510,7 @@ preflight() {
            else rh="$rv"; fi ;;
     esac
     [ "$minh" = unresolved ] || { [ "$rh" -gt "$minh" ] && minh="$rh"; }
-    echo "thread_limit=$tl"; echo "threads_used=$used"; echo "min_thread_headroom=$minh"
+    echo "thread_limit=$tl"; echo "threads_used=${used_shown:-$used}"; echo "min_thread_headroom=$minh"
     if [ "$tl" != "unlimited" ] && [ "$tl" != unreadable ]; then
         head=$((tl - used))
         [ "$head" -ge "$minh" ] || { echo "PREFLIGHT FAIL threads: headroom $head < $minh (ulimit -u $tl, used $used) — §12.12"; ok=1; }

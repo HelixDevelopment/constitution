@@ -117,7 +117,13 @@ hc_cg_walk() (
   [ -n "$_root" ] && [ -d "$_root" ] || return 2
   case $_rel in /*|'') ;; *) return 2 ;; esac
   case $_sel in all|memory|cpu|pids) ;; *) return 2 ;; esac
+  # review dynlim_r1 F9: a `.` or `..` segment (the kernel prints `0::/../..` for a process outside its cgroup namespace
+  #   root) cannot be walked textually: it is unmeasurable, never "no limit"
+  case /${_rel#/}/ in */../*|*/./*) _hc_notice "hc_cg_walk: cgroup path '$_rel' has a . or .. segment (outside the cgroup namespace root?); unmeasurable, refused"; return 2 ;; esac
   _d="$_root${_rel%/}"; _lim=max; _free=max; _cpu=max; _pids=max   # `/` is the root itself (read once, review r4)
+  # the process's OWN level must exist: when it does not, no limit of its real cgroup is ever read, and the walk would
+  #   climb to the root and print "no limit" (review dynlim_r1 F9). The ancestors of an existing level always exist on v2.
+  [ -d "$_d" ] || { _hc_notice "hc_cg_walk: own cgroup level '$_rel' does not exist under $_root; unmeasurable, refused (never read as no limit)"; return 2; }
   while :; do
     # review r3 I: a level directory that exists but cannot be searched hides its limit files (`[ -e ]` is false): refused
     if [ -d "$_d" ] && [ ! -x "$_d" ]; then return 2; fi
@@ -152,9 +158,12 @@ hc_cg_walk() (
         case $_cm in *"
 "*) return 2 ;; esac
         set -f; set -- $_cm; _q=${1-}; _p=${2-}; _x=${3-}
+        # review dynlim_r1 F10: the period and "no extra field" are validated for a `max` quota too (a bare `max` is malformed)
+        [ -z "$_x" ] && _hc_isnum "$_p" || return 2
+        _p=$(_hc_norm "$_p"); [ "$_p" -gt 0 ] || return 2
         if [ "$_q" != max ]; then
-          [ -z "$_x" ] && _hc_isnum "$_q" && _hc_isnum "$_p" || return 2
-          _q=$(_hc_norm "$_q"); _p=$(_hc_norm "$_p"); [ "$_p" -gt 0 ] || return 2
+          _hc_isnum "$_q" || return 2
+          _q=$(_hc_norm "$_q")
           _c=$(( (_q + _p - 1) / _p )); [ "$_c" -ge 1 ] || _c=1
           if [ "$_cpu" = max ]; then _cpu=$_c; else _cpu=$(_hc_min "$_cpu" "$_c"); fi
         fi

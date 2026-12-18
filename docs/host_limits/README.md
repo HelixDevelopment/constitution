@@ -26,7 +26,7 @@ field (0 lost, 773 added; r7 evidence, `census/diff_c5b.txt`). Columns: `path:li
 
 ### Listed gaps (never counted as clean)
 
-- 77 lines longer than 600 characters: only the first 600 are scanned; each is printed as a `GAP truncated` line.
+- 77 lines longer than 600 characters (longest 3480): since review r1 F8 the scan cap is 20000 characters, so all 77 are scanned in full and none is a gap; a line over 20000 characters is a `GAP truncated` line and FAILs the gate as `TRUNCATED-LINE`.
 - 2 files larger than the size cap and 2 tracked symbolic links: not read, printed as `GAP oversize` / `GAP symlink`.
 - 386 tracked code files outside the scanned directories are not scanned at all: `docs/qa` 347, `docs/research` 20,
   `.specify` 8, `docs/mission` 4, `.pi` 2, `docs/findings` 2, others 3 (re-measured 2026-12-16, review r7, with
