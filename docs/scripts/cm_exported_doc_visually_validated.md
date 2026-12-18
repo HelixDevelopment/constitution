@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T12:08:00Z |
+| Last modified | 2026-12-18T14:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -62,7 +62,9 @@ complete. See [the mutation test guide](cm_exported_doc_visually_validated_mutat
 - The extractor state is decided once with a control probe (a known PDF). One probe proves the extractor can read
   the probe file only; an extractor that passes it and then misreads a valid PDF yields a false PDF `H1-ABSENT`.
 - Files are walked in `LC_ALL=C sort` order, so FAIL lines and the first unmeasured PDF do not depend on the caller's locale (the verdict never did).
-- `CMXDVV_PDFTOTEXT_TIMEOUT` of `0` (which would switch the limit off) or with a leading zero is refused as BLIND USAGE. The limit is `timeout -k 2 N`; on uutils coreutils 0.10.0 the kill-after reaches only the direct child, so a grandchild that ignores TERM can outlive it, and the gate itself then blocks for that grandchild's whole life (measured: a 2 s limit and a 15 s grandchild kept the gate blocked 15.6 s; the output is read through a command substitution that waits for end-of-file on the pipe the grandchild holds). Not independently audited for other implementations; `pdftotext` honours TERM and spawns none. Case C8 pins the verdict and that the wait ends with the grandchild.
+- `CMXDVV_PDFTOTEXT_TIMEOUT` of `0` (which would switch the limit off) or with a leading zero is refused as BLIND USAGE; the default is 20 s. The limit is `timeout -k 2 N`. Since round 4 the extractor writes to a FILE inside the gate's single 0700 scratch directory (`cmxdvv_needle.<pid>.<random>`), never into a command substitution, so a TERM-ignoring grandchild that outlives the kill-after no longer holds the gate's output pipe: the gate returns at the limit with PDF-UNREADABLE ('timed out'). Case C8 pins that (25 s grandchild, return within 12 s). Not independently audited for other implementations.
+- The walk reads the pair list into an array (`mapfile -d ''`, bash >= 4.4 required) and every external call carries `</dev/null`, so no extractor can consume the list; after the loop the gate asserts it saw every listed pair (`n_seen == total`), else BLIND UNVERIFIED. `find -H` follows a symlinked `--root`; sizes and mtimes use `stat -L` (a symlinked twin is measured by its target); directory names with a newline are measured, not passed.
+- A source `.md` that cannot be read is UNVERIFIED (not NO-H1). The scratch directory and the EXIT trap are set up before any `mktemp`/`mkdir`, so a TERM during setup leaves nothing in TMPDIR.
 - `PDF-UNREADABLE` means a proven-good extractor failed or timed out on that file; the cause is not determined.
 - A document exported only to PDF (no HTML sibling) is not discovered.
 - Only H1 identity is checked: a twin truncated after its H1 passes. Pixel fidelity is outside this gate.

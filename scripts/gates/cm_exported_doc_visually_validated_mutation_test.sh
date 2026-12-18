@@ -46,6 +46,19 @@
 #                       text; plus twelve sibling directories in a scrambled creation order (the sort cannot pass by volume luck).
 #                       The reviewer's 23 pair-order / leak mutants (PO1-PO10, LKX1-LKX12, UV1) are killed by these cells or the
 #                       matrix, in both locales. CMXDVV_NO_POS_CELLS=1 replays the RED (the mutants against the matrix alone).
+#   WALK                (G6S-R3-1/-2, round 4) ONE generated tree of ~50 pairs: the 14 defect classes (the 8 of POS plus SU unreadable source, HDX
+#                       tiny HTML with a wrong H1, PDX tiny PDF with wrong text, PX unreadable PDF, PZ 0-byte PDF, R127 an extractor status of 127)
+#                       in order, reversed and rotated by five, with clean companions between the blocks (a late-H1 HTML, a symlinked HTML twin),
+#                       directory names with a space, in upper case and 80 characters long, a case-tie pair, two Markdown files without a twin, and
+#                       an extractor stand-in that DRAINS stdin. Expected output (every live and final FAIL line in order, the '... and K more'
+#                       line, the verdict line, the census, the attribution text) is DERIVED from the class table. WALK-ABSENT repeats it with the
+#                       extractor absent. RL (a symlinked --root), NL (a newline in a directory name) and TERM (a TERM during the scratch
+#                       creation, by a mkdir stand-in that sleeps) are named cells. EVERY gate run gets its own TMPDIR and a closed stdin, and
+#                       the scratch directory must be gone afterwards (kills the review's TL1 and the pair-list leaks).
+#                       The review's 19 round-3 mutants (P4U P4D P4N P4A C4 C20 MO1 W1 W2 SP1 SY1 UR1 UR2 Z0P DN1 HG1 A127 TL1 CF1) and its
+#                       3 controls (K1 K2 K3) are all adopted and killed by these cells; SP1/SP1b restate the stdin leak for the array walk;
+#                       NLN1 RS1 STL1 TRP1 UNR1 PIPE1 are mutants of the round-4 changes; EQ1 and EQ2 are documented equivalents that must SURVIVE.
+#                       The default extractor limit of every cell is 20 s (G6S-R3-3); only the timeout-state cells, C6, C7, C8 and T1 set 2 s.
 #   C8                  a TERM-ignoring grandchild that holds the pipe: still PDF-UNREADABLE 'timed out'; the wait is bounded by its life
 #   T1, DV, NP, Z, FN, ND, LO, C7, N2   time-limit value, --decide validation, --no-pdf, 0-byte HTML twin, the 7 fenced trees, the
 #                       control needle with a blind extractor, locale-independent order, a TERM-ignoring extractor, no timeout(1)
@@ -82,6 +95,18 @@ export LC_ALL="${CMXDVV_TEST_LOCALE:-C}"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_mut.XXXXXX")" || exit 1
 trap 'rm -rf -- "${WORK:?}"' EXIT
 
+# Every gate run gets its OWN private TMPDIR and a closed stdin (G6S-R3-1, R3-2: TL1, PO6). The gate's scratch directory
+# must be gone after every run, whatever the verdict, and nothing the gate runs may read this test's stdin.
+GTMP="$WORK/gtmp"; mkdir -p "$GTMP"; export TMPDIR="$GTMP"
+scratch_after() { # silent: records what a run left in $GTMP in the FILE $WORK/cell_leak (cell_run runs inside $(...)) and removes it
+    local l e
+    l="$(ls -A "$GTMP" 2>/dev/null)"
+    [ -n "$l" ] || return 0
+    printf '%s' "$l" > "$WORK/cell_leak"
+    for e in "$GTMP"/* "$GTMP"/.[!.]*; do [ -e "$e" ] && rm -rf -- "${e:?}"; done
+    return 0
+}
+
 PASSN=0; FAILN=0; SKIPN=0
 ok()  { PASSN=$((PASSN + 1)); [ "$QUIET" -eq 1 ] || echo "  ✅ $1"; }
 skp() { SKIPN=$((SKIPN + 1)); echo "  ⏭ $1"; }   # an honest skip-with-reason: printed always, never counted as a pass (G6S-R1-6)
@@ -99,7 +124,8 @@ make_pair() {
 
 run_gate() { # <root> [gate-path]
     local root="$1" gate="${2:-$GATE_SRC}" rc=0
-    "$gate" --root "$root" --quiet >"$WORK/out.txt" 2>&1 || rc=$?
+    "$gate" --root "$root" --quiet </dev/null >"$WORK/out.txt" 2>&1 || rc=$?
+    scratch_after
     echo "$rc"
 }
 
@@ -177,13 +203,14 @@ have_pdftotext=0; [ -n "$REAL_PDFTOTEXT" ] && have_pdftotext=1
 # run_on <root> [gate] [PATH-prefix-dir]: prints the exit code, output in $WORK/out_run.txt
 run_on() {
     local root="$1" gate="${2:-$GATE_SRC}" pfx="${3:-}" rc=0
-    if [ -n "$pfx" ]; then PATH="$pfx:$PATH" "$gate" --root "$root" --quiet >"$WORK/out_run.txt" 2>&1 || rc=$?
-    else "$gate" --root "$root" --quiet >"$WORK/out_run.txt" 2>&1 || rc=$?; fi
+    if [ -n "$pfx" ]; then PATH="$pfx:$PATH" "$gate" --root "$root" --quiet </dev/null >"$WORK/out_run.txt" 2>&1 || rc=$?
+    else "$gate" --root "$root" --quiet </dev/null >"$WORK/out_run.txt" 2>&1 || rc=$?; fi
+    scratch_after
     echo "$rc"
 }
 run_nopdf() { # <root> [gate]
     local root="$1" gate="${2:-$GATE_SRC}" rc=0
-    PATH="$SHIM" "$gate" --root "$root" --quiet >"$WORK/out_run.txt" 2>&1 || rc=$?; echo "$rc"
+    PATH="$SHIM" "$gate" --root "$root" --quiet </dev/null >"$WORK/out_run.txt" 2>&1 || rc=$?; scratch_after; echo "$rc"
 }
 
 # ── G5b PDF twin present, pdftotext ABSENT, clean HTML => BLIND (2), never FAIL ──
@@ -281,7 +308,7 @@ grep -q "NO-H1" "$WORK/out.txt" && ok "G8 names the violation class (NO-H1)" || 
 
 # ── L1 the real repository ─────────────────────────────────────────────────
 rc=0
-"$GATE_SRC" --root "$REPO" --quiet >"$WORK/live.txt" 2>&1 || rc=$?
+"$GATE_SRC" --root "$REPO" --quiet </dev/null >"$WORK/live.txt" 2>&1 || rc=$?
 case "$rc" in
     0) ok "L1 live: the real repository PASSes (every exported twin opened and carried its H1)" ;;
     3) ok "L1 live: the real repository SKIPs (no exported twins) — an honest SKIP, not a PASS" ;;
@@ -352,7 +379,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
     rc="$(run_on "$R_M6")"; [ "$rc" = 1 ] && ok "M6 base: a PDF rendered from a different document => exit 1" || bad "M6 base exited ${rc}, expected 1"
     mutant_case RV1b "probe text check removed, exit-status check kept (case C3)" 'grep -Fq -- "control probe phrase"' "grep -q ''" "$R_C3" garbage 1
     mutant_case RV8 "probe text check weakened to any output (case C3)" 'grep -Fq -- "control probe phrase"' 'grep -q .' "$R_C3" garbage 1
-    mutant_case RV2b "probe exit-status check removed, text check kept (case C4)" '2>/dev/null)"; probe_rc=$?' '2>/dev/null)"; probe_rc=0' "$R_C4" failrc 1
+    mutant_case RV2b "probe exit-status check removed, text check kept (case C4)" '; probe_rc=$?' '; probe_rc=0' "$R_C4" failrc 1
     mutant_case M6 "PDF H1-ABSENT arm neutered" '[ "$pc_out" = "yes" ] || record_fail' '[ "$pc_out" = "yes" ] || : record_fail' "$R_M6" plain 0
 else
     skp "RMB/M4/M5/M6/RV1b/RV8/RV2b skipped-with-reason: pdftotext not installed (§11.4.3)"
@@ -361,7 +388,7 @@ fi
 # ══ THE MATRIX (structural round, G6-R5): every cell of {extractor state} x {HTML outcome} x
 # {PDF outcome} x {pair count} against ONE table, scripts/gates/cm_exported_doc_visually_validated_matrix.tsv ══
 MATRIX="${CMXDVV_MATRIX:-$HERE/cm_exported_doc_visually_validated_matrix.tsv}"
-export CMXDVV_PDFTOTEXT_TIMEOUT=2
+export CMXDVV_PDFTOTEXT_TIMEOUT=20   # G6S-R3-3: 20 s for every cell; the timeout-state cells (cell_run) and C6/C7/C8/T1 set 2 explicitly
 V_STATES="ok absent broken-127 broken-garbage broken-failrc exit0-empty probe-partial timeout"
 V_HTML="clean defect"; V_PDF="valid defective missing unreadable"
 
@@ -448,12 +475,15 @@ build_cell() { # <dir> <html> <pdf> <pairs> <order>
 }
 
 cell_run() { # <gate> <state> <root> -> exit code on stdout, output in $WORK/cell_out.txt (outer 40 s guard: a hang is a deviation)
-    local gate="$1" st="$2" root="$3" rc=0
+    local gate="$1" st="$2" root="$3" rc=0 tl=20
+    [ "$st" = timeout ] && tl=2   # only the timeout state needs a short limit (G6S-R3-3); every other cell uses 20 s so host load cannot cause a spurious timeout
+    rm -f "$WORK/cell_leak"
     case "$st" in
-        ok)     timeout 40 "$gate" --root "$root" --quiet >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
-        absent) PATH="$SHIM" timeout 40 "$gate" --root "$root" --quiet >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
-        *)      PATH="$WORK/sh_$st:$PATH" timeout 40 "$gate" --root "$root" --quiet >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
+        ok)     CMXDVV_PDFTOTEXT_TIMEOUT="$tl" timeout 40 "$gate" --root "$root" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
+        absent) PATH="$SHIM" CMXDVV_PDFTOTEXT_TIMEOUT="$tl" timeout 40 "$gate" --root "$root" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
+        *)      PATH="$WORK/sh_$st:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT="$tl" timeout 40 "$gate" --root "$root" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
     esac
+    scratch_after
     echo "$rc"
 }
 
@@ -465,6 +495,7 @@ cell_check() {
     [ -d "$dir" ] || { mkdir -p "$dir"; build_cell "$dir" "$h" "$p" "$n" "$order"; }
     rules_of "$st" "$h" "$p" "$n" "$order"
     rc="$(cell_run "$gate" "$st" "$dir")"
+    [ ! -s "$WORK/cell_leak" ] || { echo "the gate left scratch in TMPDIR: $(cat "$WORK/cell_leak")" > "$WORK/cell_why"; return 1; }
     [ "$rc" = "$ex" ] || { echo "exit $rc, table says $ex" > "$WORK/cell_why"; return 1; }
     mline="^$tok CM-EXPORTED-DOC-VISUALLY-VALIDATED"
     [ "$tok" = BLIND ] && mline="^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED UNVERIFIED "   # the machine line names its subclass (G6S-R1-3, R6b)
@@ -544,6 +575,7 @@ pos_check() {
         case "$c" in HA|PA) extra="${extra}not rendered from s$i/doc.md"$'\n' ;; esac
     done
     rc="$(cell_run "$gate" ok "$dir")"
+    [ ! -s "$WORK/cell_leak" ] || { echo "the gate left scratch in TMPDIR: $(cat "$WORK/cell_leak")" > "$WORK/cell_why"; return 1; }
     [ "$rc" = 1 ] || { echo "exit $rc, expected 1" > "$WORK/cell_why"; return 1; }
     grep -q '^FAIL CM-EXPORTED-DOC-VISUALLY-VALIDATED' "$WORK/cell_out.txt" || { echo "no machine FAIL line" > "$WORK/cell_why"; return 1; }
     grep -Fq -- "census — 3 exported pair(s) discovered" "$WORK/cell_out.txt" || { echo "census does not say 3 pair(s)" > "$WORK/cell_why"; return 1; }
@@ -583,29 +615,223 @@ ord_check() { # <gate> -> 0 when the three FAIL lines are in C order and (state 
     local gate="$1" dir="$WORK/ord" rc got
     [ -d "$dir" ] || ord_build "$dir"
     rc="$(cell_run "$gate" ok "$dir")"
+    [ ! -s "$WORK/cell_leak" ] || { echo "the gate left scratch in TMPDIR: $(cat "$WORK/cell_leak")" > "$WORK/cell_why"; return 1; }
     [ "$rc" = 1 ] || { echo "exit $rc, expected 1" > "$WORK/cell_why"; return 1; }
     got="$(grep '^FAIL: ' "$WORK/cell_out.txt" | sed -E 's#^FAIL: [^ ]*/([A-Za-z0-9]+)/[^ /]+ ([A-Z0-9-]+).*#\1 \2#' | tr '\n' ',')"
     [ "$got" = "d02 H1-ABSENT,d06 H1-ABSENT,d11 H1-ABSENT," ] || { echo "FAIL lines were [$got], expected the three H1-ABSENT lines in C order d02,d06,d11" > "$WORK/cell_why"; return 1; }
     if state_available absent >/dev/null; then
         rc="$(cell_run "$gate" absent "$dir")"
+        [ ! -s "$WORK/cell_leak" ] || { echo "the gate left scratch in TMPDIR: $(cat "$WORK/cell_leak")" > "$WORK/cell_why"; return 1; }
         [ "$rc" = 1 ] && grep -Fq -- "first unmeasured PDF: $dir/d01/doc.pdf)" "$WORK/cell_out.txt" || { echo "absent state: exit $rc, the first unmeasured PDF is not d01/doc.pdf" > "$WORK/cell_why"; return 1; }
     fi
+    return 0
+}
+
+
+# ══ THE WALK, ROOT-LINK, NEWLINE AND TERM CELLS (G6S-R3-1, -2, -4, -7, -8). The walk is ONE generated tree of ~50 pairs: the 14 defect
+# classes in order, in reverse and rotated by five (so every class sits early, late and in the middle), clean companions (a late-H1 HTML,
+# a symlinked HTML twin) between the blocks, directory names with a space, upper case and 80 characters, a case-tie pair (90_Bx before
+# 90_ax in C order, the other way under `sort -f`), two Markdown files without a twin, and ONE extractor stand-in that DRAINS stdin and
+# answers 127 for one class. Expected output is derived from the class table by the rules below, never typed per cell. ══
+WALK_ALL="HA PA PU HD NH HU PD PE SU HDX PDX PX PZ R127"
+walk_spec() { # <class> -> "<ext> <TOKEN>[|<ext> <TOKEN>...]" in the order the gate records them for one pair
+    case "$1" in
+        HA) echo "html H1-ABSENT" ;; PA) echo "pdf H1-ABSENT" ;; PU) echo "pdf PDF-UNREADABLE" ;; HD) echo "html DEGENERATE" ;;
+        NH) echo "md NO-H1" ;; HU) echo "html UNVERIFIED" ;; PD) echo "pdf DEGENERATE" ;; PE) echo "pdf PDF-EMPTY" ;;
+        SU) echo "md UNVERIFIED" ;; HDX) echo "html DEGENERATE|html H1-ABSENT" ;; PDX) echo "pdf DEGENERATE|pdf H1-ABSENT" ;;
+        PX) echo "pdf PDF-UNREADABLE" ;; PZ) echo "pdf DEGENERATE|pdf PDF-UNREADABLE" ;; R127) echo "pdf PDF-UNREADABLE" ;;
+        *) echo "" ;;
+    esac
+}
+walk_avail() { local c; for c in $WALK_ALL; do case "$c" in HU|SU|PX) [ "$POS_HU_OK" = 1 ] || continue ;; esac; printf '%s ' "$c"; done; }
+walk_kinds() { # one kind per line in walk order: block 1, K HL, block 2 (reversed), SYC K, block 3 (rotated by 5), HL K
+    local -a a=($(walk_avail)) r=() b3=()
+    local i n=${#a[@]}
+    for ((i = n - 1; i >= 0; i--)); do r+=("${a[i]}"); done
+    for ((i = 0; i < n; i++)); do b3+=("${a[(i + 5) % n]}"); done
+    printf '%s\n' "${a[@]}" K HL "${r[@]}" SYC K "${b3[@]}" HL K
+}
+walk_pair() { # <slot-dir> <kind>
+    local sl="$1" k="$2"
+    mkdir -p "$sl"
+    printf '# Alpha Report\n\nA tracked document.\n' > "$sl/doc.md"; write_html "$sl/doc.html" 'Alpha Report' x; mkpdf "$sl/doc.pdf" 'Alpha Report'
+    case "$k" in
+        HA)  write_html "$sl/doc.html" 'Wrong Heading' x ;;
+        PA)  mkpdf "$sl/doc.pdf" 'Some Other Document' ;;
+        PU)  head -c 3000 /dev/zero | tr '\0' 'p' > "$sl/doc.pdf" ;;
+        HD)  printf '<html><body><h1>Alpha Report</h1></body></html>\n' > "$sl/doc.html" ;;
+        NH)  printf 'no heading here\n' > "$sl/doc.md" ;;
+        HU)  chmod 000 "$sl/doc.html" ;;
+        PD)  mkpdf_small "$sl/doc.pdf" 'Alpha Report' ;;
+        PE)  mkpdf "$sl/doc.pdf" '' ;;
+        SU)  chmod 000 "$sl/doc.md" ;;
+        HDX) printf '<html><body><h1>Wrong Heading</h1></body></html>\n' > "$sl/doc.html" ;;
+        PDX) mkpdf_small "$sl/doc.pdf" 'Some Other Document' ;;
+        PX)  chmod 000 "$sl/doc.pdf" ;;
+        PZ)  : > "$sl/doc.pdf" ;;
+        HL)  { printf '<html><body><p>'; head -c 6000 /dev/zero | tr '\0' 'q'; printf '</p><h1>Alpha Report</h1></body></html>\n'; } > "$sl/doc.html" ;;
+        SYC) rm -f -- "$sl/doc.html"; ln -s "$WORK/walk_targets/real.html" "$sl/doc.html" ;;
+        K)   printf '# Beta Note\n\nbody\n' > "$sl/doc.md"; write_html "$sl/doc.html" 'Beta Note' b; mkpdf "$sl/doc.pdf" 'Beta Note' ;;
+    esac
+}
+walk_plan() { # <dir>: fills WALK_NAMES ("<kind>|<dirname>"), WALK_EXP ("<dirname>|<file>|<TOKEN>"), WALK_ATTR, WALK_PAIRS, WALK_MD, WALK_FIRSTPDF
+    local i=0 k name sfx spec ent x tk
+    local -a ents
+    WALK_NAMES=(); WALK_EXP=(); WALK_ATTR=(); WALK_PAIRS=0; WALK_MD=0; WALK_FIRSTPDF=""
+    while IFS= read -r k; do
+        i=$((i + 1))
+        case $((i % 4)) in 0) sfx="" ;; 1) sfx=" sp ace" ;; 2) sfx="_UPPER" ;; 3) sfx="_$(printf 'L%.0s' $(seq 1 80))" ;; esac
+        name="$(printf '%02d' "$i")_cls-$k$sfx"
+        WALK_NAMES+=("$k|$name"); WALK_PAIRS=$((WALK_PAIRS + 1))
+        spec="$(walk_spec "$k")"
+        if [ -n "$spec" ]; then
+            IFS='|' read -ra ents <<<"$spec"
+            for ent in "${ents[@]}"; do
+                x="${ent%% *}"; tk="${ent#* }"
+                WALK_EXP+=("$name|doc.$x|$tk")
+                case "$tk" in H1-ABSENT) WALK_ATTR+=("not rendered from $name/doc.md") ;; esac
+            done
+        fi
+        [ -n "$WALK_FIRSTPDF" ] || case "$k" in NH|SU) ;; *) WALK_FIRSTPDF="$name" ;; esac
+    done < <(walk_kinds)
+    WALK_NAMES+=("HA|90_Bx" "PA|90_ax"); WALK_PAIRS=$((WALK_PAIRS + 2))
+    WALK_EXP+=("90_Bx|doc.html|H1-ABSENT" "90_ax|doc.pdf|H1-ABSENT")
+    WALK_ATTR+=("not rendered from 90_Bx/doc.md" "not rendered from 90_ax/doc.md")
+    WALK_MD=$((WALK_PAIRS + 2))
+}
+walk_build() { # <dir>
+    local dir="$1" e k name
+    mkdir -p "$WORK/walk_targets"; write_html "$WORK/walk_targets/real.html" 'Alpha Report' r
+    for e in "${WALK_NAMES[@]}"; do k="${e%%|*}"; name="${e#*|}"; walk_pair "$dir/$name" "$k"; done
+    mkdir -p "$dir/00_lone" "$dir/91_lone"; printf '# Lone Note\n' > "$dir/00_lone/note.md"; printf '# Lone Note\n' > "$dir/91_lone/note.md"
+}
+if [ "$have_pdftotext" -eq 1 ]; then
+    mkdir -p "$WORK/sh_walk"
+    printf '#!/bin/sh\ncat >/dev/null\ncase "$*" in *cls-R127*) exit 127 ;; esac\nexec "%s" "$@"\n' "$REAL_PDFTOTEXT" > "$WORK/sh_walk/pdftotext"; chmod +x "$WORK/sh_walk/pdftotext"
+fi
+walk_check() { # <gate> <ok|absent>: 0 when the gate's whole output on the walk tree equals the expectation derived from the class table
+    local gate="$1" st="$2" dir="$WORK/walk" rc=0 e nm file tok i n m pre
+    local -a exp=() live=() final=()
+    walk_plan "$dir"; [ -d "$dir" ] || walk_build "$dir"
+    for e in "${WALK_EXP[@]}"; do
+        IFS='|' read -r nm file tok <<<"$e"
+        if [ "$st" = absent ]; then case "$file" in *.pdf) [ "$tok" = DEGENERATE ] || continue ;; esac; fi
+        exp+=("$e")
+    done
+    n=${#exp[@]}
+    rm -f "$WORK/cell_leak"
+    if [ "$st" = absent ]; then PATH="$SHIM" timeout 120 "$gate" --root "$dir" </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?
+    else PATH="$WORK/sh_walk:$PATH" timeout 120 "$gate" --root "$dir" </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?; fi
+    scratch_after
+    [ "$rc" = 1 ] || { echo "walk($st): exit $rc, expected 1" > "$WORK/cell_why"; return 1; }
+    [ ! -s "$WORK/cell_leak" ] || { echo "walk($st): the gate left scratch in TMPDIR: $(cat "$WORK/cell_leak")" > "$WORK/cell_why"; return 1; }
+    mapfile -t live < <(grep '^   FAIL: ' "$WORK/cell_out.txt")
+    [ "${#live[@]}" -eq "$n" ] || { echo "walk($st): ${#live[@]} live FAIL lines, expected $n" > "$WORK/cell_why"; return 1; }
+    for ((i = 0; i < n; i++)); do
+        IFS='|' read -r nm file tok <<<"${exp[i]}"
+        pre="   FAIL: $dir/$nm/$file $tok "
+        case "${live[i]}" in "$pre"*) ;; *) echo "walk($st): live FAIL line $((i + 1)) is [${live[i]:0:160}], expected it to start [${pre:0:160}]" > "$WORK/cell_why"; return 1 ;; esac
+    done
+    m=$n; [ "$m" -le 20 ] || m=20
+    mapfile -t final < <(grep '^FAIL: ' "$WORK/cell_out.txt")
+    [ "${#final[@]}" -eq "$m" ] || { echo "walk($st): the final FAIL block has ${#final[@]} lines, expected $m (the first 20 of $n)" > "$WORK/cell_why"; return 1; }
+    for ((i = 0; i < m; i++)); do
+        IFS='|' read -r nm file tok <<<"${exp[i]}"
+        pre="FAIL: $dir/$nm/$file $tok "
+        case "${final[i]}" in "$pre"*) ;; *) echo "walk($st): final FAIL line $((i + 1)) is [${final[i]:0:160}], expected it to start [${pre:0:160}]" > "$WORK/cell_why"; return 1 ;; esac
+    done
+    if [ "$n" -gt 20 ]; then grep -Fxq -- "   ... and $((n - 20)) more" "$WORK/cell_out.txt" || { echo "walk($st): no exact '... and $((n - 20)) more' line" > "$WORK/cell_why"; return 1; }
+    else grep -q -- '\.\.\. and [0-9]* more' "$WORK/cell_out.txt" && { echo "walk($st): a '... and K more' line with only $n defects" > "$WORK/cell_why"; return 1; }; fi
+    grep -Fq -- "$n defect(s) across $WALK_PAIRS exported pair(s)" "$WORK/cell_out.txt" || { echo "walk($st): the verdict line lacks '$n defect(s) across $WALK_PAIRS exported pair(s)'" > "$WORK/cell_why"; return 1; }
+    grep -Fq -- "census — $WALK_PAIRS exported pair(s) discovered of $WALK_MD Markdown file(s)" "$WORK/cell_out.txt" || { echo "walk($st): the census does not say $WALK_PAIRS pairs of $WALK_MD Markdown files" > "$WORK/cell_why"; return 1; }
+    if [ "$st" = absent ]; then
+        grep -Fq -- "first unmeasured PDF: $dir/$WALK_FIRSTPDF/doc.pdf)" "$WORK/cell_out.txt" || { echo "walk($st): the DISCLOSURE does not name $WALK_FIRSTPDF/doc.pdf as the first unmeasured PDF" > "$WORK/cell_why"; return 1; }
+    else
+        grep -q 'DISCLOSURE' "$WORK/cell_out.txt" && { echo "walk($st): a DISCLOSURE appeared with a working extractor" > "$WORK/cell_why"; return 1; }
+        for e in "${WALK_ATTR[@]}"; do grep -Fq -- "$e" "$WORK/cell_out.txt" || { echo "walk($st): output lacks '$e'" > "$WORK/cell_why"; return 1; }; done
+    fi
+    return 0
+}
+# a symlinked --root must be walked (G6S-R3-4): a defective pair under it is a FAIL (1), never a SKIP (3) with 0 files
+rootlink_check() { # <gate>
+    local gate="$1" rc=0 base="$WORK/rl"
+    if [ ! -d "$base" ]; then mkdir -p "$base/real/docs"; printf '# Alpha Report\n\nbody\n' > "$base/real/docs/doc.md"; write_html "$base/real/docs/doc.html" 'Wrong Heading' x; ln -s real "$base/link"; fi
+    rm -f "$WORK/cell_leak"
+    timeout 60 "$gate" --root "$base/link" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?
+    scratch_after
+    [ "$rc" = 1 ] || { echo "symlinked --root: exit $rc, expected 1 (a defective pair under it), not a SKIP with 0 files" > "$WORK/cell_why"; return 1; }
+    grep -Fq -- "census — 1 exported pair(s) discovered of 1 Markdown file(s)" "$WORK/cell_out.txt" || { echo "symlinked --root: the census does not say 1 pair of 1 file" > "$WORK/cell_why"; return 1; }
+    [ ! -s "$WORK/cell_leak" ] || { echo "symlinked --root: scratch left: $(cat "$WORK/cell_leak")" > "$WORK/cell_why"; return 1; }
+    return 0
+}
+# a newline in a directory name must not split a path (G6S-R3-8): the pair under it is measured and counted
+nl_check() { # <gate>
+    local gate="$1" rc=0 base="$WORK/nl" d
+    d="$base/a"$'\n'"b"
+    if [ ! -d "$base" ]; then
+        mkdir -p "$d" "$base/z"
+        printf '# Alpha Report\n\nbody\n' > "$d/doc.md"; write_html "$d/doc.html" 'Wrong Heading' x
+        printf '# Alpha Report\n\nbody\n' > "$base/z/doc.md"; write_html "$base/z/doc.html" 'Alpha Report' x
+    fi
+    rm -f "$WORK/cell_leak"
+    timeout 60 "$gate" --root "$base" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?
+    scratch_after
+    [ "$rc" = 1 ] || { echo "newline in a directory name: exit $rc, expected 1" > "$WORK/cell_why"; return 1; }
+    grep -Fq -- "census — 2 exported pair(s) discovered of 2 Markdown file(s)" "$WORK/cell_out.txt" || { echo "newline in a directory name: the census does not say 2 pairs of 2 files (a pair was split or dropped)" > "$WORK/cell_why"; return 1; }
+    grep -Fq -- "1 defect(s) across 2 exported pair(s)" "$WORK/cell_out.txt" || { echo "newline in a directory name: the verdict line lacks '1 defect(s) across 2 exported pair(s)'" > "$WORK/cell_why"; return 1; }
+    grep -Fq -- "H1-ABSENT" "$WORK/cell_out.txt" || { echo "newline in a directory name: the defective pair under it was not reported" > "$WORK/cell_why"; return 1; }
+    [ ! -s "$WORK/cell_leak" ] || { echo "newline in a directory name: scratch left: $(cat "$WORK/cell_leak")" > "$WORK/cell_why"; return 1; }
+    return 0
+}
+# a TERM at ANY instant must leave no scratch (G6S-R3-7): a mkdir stand-in sleeps right after the real mkdir, the TERM lands in that window
+REAL_MKDIR="$(command -v mkdir 2>/dev/null || true)"
+term_check() { # <gate>
+    local gate="$1" t="$WORK/termcell" tmp="$WORK/termtmp" gp i seen=0 left e
+    if [ ! -d "$t" ]; then
+        mkdir -p "$t/shim" "$t/tree/d" "$tmp"
+        printf '#!/bin/sh\n%s "$@"; rc=$?\nsleep 3\nexit $rc\n' "$REAL_MKDIR" > "$t/shim/mkdir"; chmod +x "$t/shim/mkdir"
+        printf '# Alpha Report\n\nbody\n' > "$t/tree/d/doc.md"; write_html "$t/tree/d/doc.html" 'Alpha Report' x
+    fi
+    for e in "$tmp"/* "$tmp"/.[!.]*; do [ -e "$e" ] && rm -rf -- "${e:?}"; done
+    PATH="$t/shim:$PATH" TMPDIR="$tmp" "$gate" --root "$t/tree" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 &
+    gp=$!
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
+        [ -n "$(ls -A "$tmp" 2>/dev/null)" ] && { seen=1; break; }; sleep 0.2
+    done
+    kill -TERM "$gp" 2>/dev/null; wait "$gp" 2>/dev/null
+    [ "$seen" -eq 1 ] || { echo "TERM cell: the gate never created its scratch directory in 5 s" > "$WORK/cell_why"; return 1; }
+    left="$(ls -A "$tmp" 2>/dev/null)"
+    if [ -n "$left" ]; then
+        for e in "$tmp"/* "$tmp"/.[!.]*; do [ -e "$e" ] && rm -rf -- "${e:?}"; done
+        echo "TERM cell: a TERM during the scratch creation left '$left' behind (the trap was not set first)" > "$WORK/cell_why"; return 1
+    fi
+    return 0
+}
+xcell_kill() { # sets XC_KILLER to the first walk / root-link / newline / TERM cell the gate at $MUTPATH deviates on; empty when none
+    XC_KILLER=""
+    [ "${CMXDVV_NO_POS_CELLS:-0}" = 1 ] && return 0
+    [ "$have_pdftotext" -eq 1 ] || return 0
+    walk_check "$MUTPATH" ok || { XC_KILLER="cell walk ($(cat "$WORK/cell_why"))"; return 0; }
+    if state_available absent >/dev/null; then walk_check "$MUTPATH" absent || { XC_KILLER="cell walk-absent ($(cat "$WORK/cell_why"))"; return 0; }; fi
+    rootlink_check "$MUTPATH" || { XC_KILLER="cell rootlink ($(cat "$WORK/cell_why"))"; return 0; }
+    nl_check "$MUTPATH" || { XC_KILLER="cell newline ($(cat "$WORK/cell_why"))"; return 0; }
+    term_check "$MUTPATH" || { XC_KILLER="cell term ($(cat "$WORK/cell_why"))"; return 0; }
     return 0
 }
 
 # ── T1 time-limit value (G6S-R1-2, R3): 0 would switch the limit off, 007 is ambiguous, abc / 1.5 are not integers ──
 t1_bad=0
 for v in 0 007 abc 1.5 -3; do
-    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT="$v" "$GATE_SRC" --root "$WORK/g1" --quiet >"$WORK/out_t1.txt" 2>&1 || rc=$?
+    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT="$v" "$GATE_SRC" --root "$WORK/g1" --quiet </dev/null >"$WORK/out_t1.txt" 2>&1 || rc=$?
     { [ "$rc" = 2 ] && grep -q "^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED USAGE" "$WORK/out_t1.txt"; } || { t1_bad=1; echo "    CMXDVV_PDFTOTEXT_TIMEOUT=$v gave exit $rc, expected 2 BLIND USAGE"; }
 done
-rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=5 "$GATE_SRC" --root "$WORK/g1" --quiet >"$WORK/out_t1.txt" 2>&1 || rc=$?
+rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=5 "$GATE_SRC" --root "$WORK/g1" --quiet </dev/null >"$WORK/out_t1.txt" 2>&1 || rc=$?
 [ "$t1_bad" -eq 0 ] && [ "$rc" = 0 ] && ok "T1 time-limit value: 0, 007, abc, 1.5 and -3 are refused as BLIND USAGE; 5 is accepted" || bad "T1 time-limit value validation (rc for 5: $rc)"
 
 # ── DV --decide argument validation (G6S-R1-3, R20) ──
 dv_bad=0
 for args in "1 x 0" "1 -1 0" "a b c" "1 1" "1" "" "1.5 0 0"; do
-    rc=0; "$GATE_SRC" --decide $args >"$WORK/out_dv.txt" 2>&1 || rc=$?
+    rc=0; "$GATE_SRC" --decide $args </dev/null >"$WORK/out_dv.txt" 2>&1 || rc=$?
     { [ "$rc" = 2 ] && grep -q "^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED USAGE" "$WORK/out_dv.txt" && ! grep -Eq '^[0-3] [A-Z]+$' "$WORK/out_dv.txt"; } || { dv_bad=1; echo "    --decide $args gave exit $rc, expected 2 BLIND USAGE and no verdict"; }
 done
 rc=0; got="$("$GATE_SRC" --decide 1 0 0 2>&1)" || rc=$?
@@ -613,7 +839,7 @@ rc=0; got="$("$GATE_SRC" --decide 1 0 0 2>&1)" || rc=$?
 
 # ── NP --no-pdf (G6S-R1-3, R19 / R19b) ──
 R_NP="$WORK/np"; make_pair "$R_NP" 'Alpha Report' 'Alpha Report'; mkpdf "$R_NP/docs/doc.pdf" 'Some Other Document'
-rc=0; "$GATE_SRC" --root "$R_NP" --quiet --no-pdf >"$WORK/out_np.txt" 2>&1 || rc=$?
+rc=0; "$GATE_SRC" --root "$R_NP" --quiet --no-pdf </dev/null >"$WORK/out_np.txt" 2>&1 || rc=$?
 [ "$rc" = 0 ] && ok "NP --no-pdf: a tree with a defective PDF twin passes when PDFs are declared out of scope" || bad "NP --no-pdf exited ${rc}, expected 0"
 grep -q "PDF-CHECKED=0 (PDF arm out of scope by --no-pdf)" "$WORK/out_np.txt" && grep -q "PDF twins NOT in scope" "$WORK/out_np.txt" \
     && ok "NP --no-pdf says so on its scope line and its PASS note (PDF-CHECKED=0)" || bad "NP --no-pdf did not disclose the scope gap"
@@ -637,7 +863,7 @@ rc="$(run_gate "$R_FN")"
 
 # ── ND the control needle (G6S-R1-3, R9): an instrument whose grep says yes to everything must be BLIND, never PASS ──
 mkdir -p "$WORK/sh_grepyes"; printf '#!/bin/sh\ncat >/dev/null\nexit 0\n' > "$WORK/sh_grepyes/grep"; chmod +x "$WORK/sh_grepyes/grep"
-nd_run() { local gate="$1" rc=0; PATH="$WORK/sh_grepyes:$PATH" "$gate" --root "$WORK/g1" --quiet --no-pdf >"$WORK/out_nd.txt" 2>&1 || rc=$?; echo "$rc"; }
+nd_run() { local gate="$1" rc=0; PATH="$WORK/sh_grepyes:$PATH" "$gate" --root "$WORK/g1" --quiet --no-pdf </dev/null >"$WORK/out_nd.txt" 2>&1 || rc=$?; echo "$rc"; }
 rc="$(nd_run "$GATE_SRC")"
 [ "$rc" = 2 ] && grep -q "^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED BLIND " "$WORK/out_nd.txt" && grep -q "control needle FAILED" "$WORK/out_nd.txt" \
     && ok "ND a blind extractor (grep answers yes to everything) => exit 2 BLIND, control needle FAILED, never PASS" || bad "ND blind extractor exited ${rc}, expected 2 BLIND (control needle)"
@@ -647,7 +873,7 @@ R_LO="$WORK/locale"
 for d in docs docs2; do mkdir -p "$R_LO/$d"; printf '# Alpha Report\n' > "$R_LO/$d/f.md"; write_html "$R_LO/$d/f.html" 'Wrong Heading' x; done
 lo_order() { # <gate> -> 0 when docs/f.html is reported before docs2/f.html under the host's UTF-8 locale
     local gate="$1" a b
-    LC_ALL="$LO_LOCALE" "$gate" --root "$R_LO" >"$WORK/out_lo.txt" 2>&1
+    LC_ALL="$LO_LOCALE" "$gate" --root "$R_LO" </dev/null >"$WORK/out_lo.txt" 2>&1
     a="$(grep -n 'docs/f.html H1-ABSENT' "$WORK/out_lo.txt" | head -1 | cut -d: -f1)"; b="$(grep -n 'docs2/f.html H1-ABSENT' "$WORK/out_lo.txt" | head -1 | cut -d: -f1)"
     [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
 }
@@ -662,26 +888,30 @@ else skp "LO skipped-with-reason: no en_US UTF-8 locale is installed on this hos
 mkdir -p "$WORK/sh_ignterm"
 printf '#!/bin/sh\nn=$(cat "%s/sh_ignterm/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_ignterm/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\ntrap "" TERM\ni=0; while [ $i -lt 15 ]; do sleep 1; i=$((i+1)); done\n' "$WORK" "$WORK" > "$WORK/sh_ignterm/pdftotext"; chmod +x "$WORK/sh_ignterm/pdftotext"
 R_C7="$WORK/c7"; build_cell "$R_C7" clean valid 1 -
-c7_run() { local gate="$1" rc=0 t0=$SECONDS; rm -f "$WORK/sh_ignterm/count"; PATH="$WORK/sh_ignterm:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$gate" --root "$R_C7" --quiet >"$WORK/out_c7.txt" 2>&1 || rc=$?; C7_SECS=$((SECONDS - t0)); C7_RC=$rc; }
+c7_run() { local gate="$1" rc=0 t0=$SECONDS; rm -f "$WORK/sh_ignterm/count"; PATH="$WORK/sh_ignterm:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$gate" --root "$R_C7" --quiet </dev/null >"$WORK/out_c7.txt" 2>&1 || rc=$?; C7_SECS=$((SECONDS - t0)); C7_RC=$rc; }
 c7_run "$GATE_SRC"; rc="$C7_RC"
 if [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/out_c7.txt" && grep -q "timed out" "$WORK/out_c7.txt" && [ "$C7_SECS" -le 11 ]; then
     ok "C7 a TERM-ignoring extractor is killed after the kill-after and reported 'timed out' (${C7_SECS}s <= 11s; without the kill-after it would run 15s)"
 else bad "C7 a TERM-ignoring extractor: exit ${rc}, ${C7_SECS}s, expected exit 1 PDF-UNREADABLE 'timed out' within 11s"; fi
 
-# ── C8 a TERM-ignoring GRANDCHILD that keeps the pipe open (G6S-R2-2): the gate's own wait lasts as long as that process ──
-# MEASURED (review G6S-R2): with a 2 s limit and a 15 s grandchild the gate stayed blocked 15.6 s, because the command substitution
-# waits for end-of-file on a pipe the grandchild still holds, and `-k 2` reaches only the direct child. This case pins what the
-# header and the guide now say: the verdict is still PDF-UNREADABLE 'timed out', and the wait ends when the grandchild ends
-# (bounded by its own life: 6 s here, so <= 11 s). It passes whether or not a later fix stops the gate waiting; it only requires the wait to end.
+# ── C8 a TERM-ignoring GRANDCHILD that outlives the limit (G6S-R2-2, tightened G6S-R3-5) ──
+# MEASURED (review G6S-R3): with the extractor's output read through a pipe, a 15 s TERM-ignoring grandchild held the gate 15.4 s
+# standalone (6.8 s inside a 6 s outer limit). The gate now writes the extractor output to a FILE, so nothing it waits on stays open:
+# it returns at the limit plus the kill-after (2 + 2 s here) while the 25 s grandchild lives on. The case requires exit 1
+# PDF-UNREADABLE 'timed out' AND a return within 12 s, so the pipe form (25 s) is killed (mutant PIPE1).
 mkdir -p "$WORK/sh_gchild"
-printf '#!/bin/sh\nn=$(cat "%s/sh_gchild/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_gchild/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\ntrap "" TERM\nsleep 6\n' "$WORK" "$WORK" > "$WORK/sh_gchild/pdftotext"; chmod +x "$WORK/sh_gchild/pdftotext"
+printf '#!/bin/sh\nn=$(cat "%s/sh_gchild/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_gchild/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\ntrap "" TERM\nsleep 25\n' "$WORK" "$WORK" > "$WORK/sh_gchild/pdftotext"; chmod +x "$WORK/sh_gchild/pdftotext"
+c8_check() { # <gate>: 0 when the gate still reports 'timed out' and returns within 12 s; sets C8_SECS, C8_RC
+    local gate="$1" rc=0 t0
+    rm -f "$WORK/sh_gchild/count" "$WORK/cell_leak"; t0=$SECONDS
+    PATH="$WORK/sh_gchild:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 60 "$gate" --root "$R_C7" --quiet </dev/null >"$WORK/out_c8.txt" 2>&1 || rc=$?
+    C8_SECS=$((SECONDS - t0)); C8_RC=$rc; scratch_after
+    [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/out_c8.txt" && grep -q "timed out" "$WORK/out_c8.txt" && [ "$C8_SECS" -le 12 ]
+}
 if [ "$have_pdftotext" -eq 1 ]; then
-    rm -f "$WORK/sh_gchild/count"; c8_t0=$SECONDS; rc=0
-    PATH="$WORK/sh_gchild:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$GATE_SRC" --root "$R_C7" --quiet >"$WORK/out_c8.txt" 2>&1 || rc=$?
-    c8_secs=$((SECONDS - c8_t0))
-    if [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/out_c8.txt" && grep -q "timed out" "$WORK/out_c8.txt" && [ "$c8_secs" -le 11 ]; then
-        ok "C8 a TERM-ignoring grandchild holding the pipe: exit 1 PDF-UNREADABLE 'timed out', the wait ended with the grandchild (${c8_secs}s <= 11s; documented limit)"
-    else bad "C8 grandchild case: exit ${rc}, ${c8_secs}s, expected exit 1 PDF-UNREADABLE 'timed out' within 11s"; fi
+    if c8_check "$GATE_SRC"; then
+        ok "C8 a TERM-ignoring grandchild (25 s) outliving the limit: exit 1 PDF-UNREADABLE 'timed out', and the gate returned in ${C8_SECS}s <= 12s (output goes to a file, no pipe is held)"
+    else bad "C8 grandchild case: exit ${C8_RC}, ${C8_SECS}s, expected exit 1 PDF-UNREADABLE 'timed out' within 12s"; fi
 else skp "C8 skipped-with-reason: pdftotext is not installed (§11.4.3)"; fi
 
 # ── N2 no timeout(1) binary: the notice is printed once and the PDF arm still runs (G6S-R1-2, R4) ──
@@ -693,7 +923,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
     done
     R_N2="$WORK/n2"; make_pair "$R_N2" 'Alpha Report' 'Alpha Report'; mkpdf "$R_N2/docs/doc.pdf" 'Alpha Report'
     if [ -z "$(PATH="$SHIM_NT" command -v timeout 2>/dev/null)" ]; then
-        rc=0; PATH="$SHIM_NT" "$GATE_SRC" --root "$R_N2" --quiet >"$WORK/out_n2.txt" 2>&1 || rc=$?
+        rc=0; PATH="$SHIM_NT" "$GATE_SRC" --root "$R_N2" --quiet </dev/null >"$WORK/out_n2.txt" 2>&1 || rc=$?
         [ "$rc" = 0 ] && grep -c "no timeout(1) binary" "$WORK/out_n2.txt" | grep -qx 1 && ok "N2 no timeout(1): the gate says so once and still opens the PDF (exit 0)" || bad "N2 no timeout(1): exit ${rc}, expected 0 with the notice exactly once"
     else skp "N2 skipped-with-reason: timeout(1) could not be hidden on this host (§11.4.3)"; fi
     rc="$(run_on "$R_N2")"; { [ "$rc" = 0 ] && ! grep -q "no timeout(1) binary" "$WORK/out_run.txt"; } && ok "N2 base: with timeout(1) present there is no such notice" || bad "N2 base printed the notice with timeout present (exit ${rc})"
@@ -752,11 +982,24 @@ if [ "$have_pdftotext" -eq 1 ]; then
     else bad "ORD sibling order: $(cat "$WORK/cell_why")"; fi
 else skp "POS/ORD skipped-with-reason: pdftotext is not installed (§11.4.3)"; fi
 
+# (3c) the walk, root-link, newline and TERM cells, on the intact gate (G6S-R3-1, -2, -4, -7, -8)
+if [ "$have_pdftotext" -eq 1 ]; then
+    if walk_check "$GATE_SRC" ok; then ok "WALK ${WALK_PAIRS} pairs / ${#WALK_EXP[@]} defect lines (14 classes in order, reversed and rotated; space, upper-case and 80-character names; a late-H1 and a symlinked HTML twin; a case-tie pair; a stdin-draining extractor; one class answering 127): every live and final FAIL line, the '... and K more' line, the verdict line, the census and the attribution text matched the class table; no scratch left"
+    else bad "WALK: $(cat "$WORK/cell_why")"; fi
+    if state_available absent >/dev/null; then
+        if walk_check "$GATE_SRC" absent; then ok "WALK-ABSENT the same tree with the extractor absent: only the HTML defects and the PDF byte-floor defects are proven, the first unmeasured PDF is named (NH/SU pairs skip the PDF arm)"
+        else bad "WALK-ABSENT: $(cat "$WORK/cell_why")"; fi
+    else skp "WALK-ABSENT skipped-with-reason: pdftotext cannot be hidden on this host (§11.4.3)"; fi
+    if rootlink_check "$GATE_SRC"; then ok "RL a symlinked --root is walked: a defective pair under it is exit 1, not a SKIP with 0 files"; else bad "RL: $(cat "$WORK/cell_why")"; fi
+    if nl_check "$GATE_SRC"; then ok "NL a directory name with a newline: both pairs are discovered and the defect under it is reported"; else bad "NL: $(cat "$WORK/cell_why")"; fi
+    if term_check "$GATE_SRC"; then ok "TERM a TERM during the scratch creation leaves nothing in TMPDIR (the trap is set before the first mktemp-class call)"; else bad "TERM: $(cat "$WORK/cell_why")"; fi
+else skp "WALK/RL/NL/TERM skipped-with-reason: pdftotext is not installed (§11.4.3)"; fi
+
 # (4) per-file hang: extractor fine on the probe and on nothing after (probe then sleep) => FAIL PDF-UNREADABLE "timed out"
 mkdir -p "$WORK/sh_hang1"
 printf '#!/bin/sh\nn=$(cat "%s/sh_hang1/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_hang1/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\nexec sleep 60\n' "$WORK" "$WORK" > "$WORK/sh_hang1/pdftotext"; chmod +x "$WORK/sh_hang1/pdftotext"
 R_H="$WORK/hang1"; build_cell "$R_H" clean valid 1 -; rm -f "$WORK/sh_hang1/count"
-rc="$(PATH="$WORK/sh_hang1:$PATH" timeout 40 "$GATE_SRC" --root "$R_H" --quiet >"$WORK/cell_out.txt" 2>&1; echo $?)"
+rc="$(PATH="$WORK/sh_hang1:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$GATE_SRC" --root "$R_H" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1; echo $?)"
 [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/cell_out.txt" && grep -q "timed out" "$WORK/cell_out.txt" \
     && ok "C6 per-file hang after a good probe => exit 1 PDF-UNREADABLE, 'timed out' stated" || bad "C6 per-file hang: exit ${rc}, expected 1 PDF-UNREADABLE timed out"
 
@@ -789,6 +1032,7 @@ pos_kill() { # sets POS_KILLER to the first class x position cell (or ORD) the m
     POS_KILLER=""
     [ "${CMXDVV_NO_POS_CELLS:-0}" = 1 ] && return 0   # only to replay the RED (the mutants against the matrix alone)
     [ "$have_pdftotext" -eq 1 ] || return 0
+    xcell_kill; [ -z "$XC_KILLER" ] || { POS_KILLER="$XC_KILLER"; return 0; }
     while IFS= read -r row; do
         pos_usable "$row" || continue
         id="${row%% *}"
@@ -879,7 +1123,7 @@ leak_mutant LK6 "the first unmeasured PDF is overwritten by each later one" 'no_
 leak_mutant LK7 "the first pair's H1 is reused for every later pair" '    h1="$(h1_of "$md")"' '    [ -n "${h1:-}" ] || h1="$(h1_of "$md")"'
 leak_mutant LK8 "the PDF-checked count is set to 1 instead of incremented" 'n_pdf_checked=$((n_pdf_checked + 1))' 'n_pdf_checked=1'
 leak_mutant LK9 "the pair count is set to 1 instead of incremented" 'n_pairs=$((n_pairs + 1))' 'n_pairs=1'
-leak_mutant LK10 "the PDF arm is switched off after the first PDF twin was handled" 'psz="$(stat -c %s "$pdf" 2>/dev/null || echo 0)"' 'psz="$(stat -c %s "$pdf" 2>/dev/null || echo 0)"; do_pdf=2'
+leak_mutant LK10 "the PDF arm is switched off after the first PDF twin was handled" 'psz="$(stat -L -c %s "$pdf" 2>/dev/null || echo 0)"' 'psz="$(stat -L -c %s "$pdf" 2>/dev/null || echo 0)"; do_pdf=2'
 leak_mutant LK11 "a proven defect makes the extractor unmeasured for later pairs" 'record_fail() { n_fail=$((n_fail + 1));' 'record_fail() { pdf_state=broken; n_fail=$((n_fail + 1));'
 leak_mutant LK12 "an unmeasured flag is only set while no defect is recorded yet" 'no_extract=1; [ -n "$no_extract_first" ] ||' '[ "$n_fail" -eq 0 ] && no_extract=1; [ -n "$no_extract_first" ] ||'
 
@@ -895,15 +1139,15 @@ leak_mutant PO2 "the NO-H1 check applies to the first pair only" '    if [ -z "$
 leak_mutant PO3 "the PDF byte floor applies to the first PDF only" '        [ "$psz" -ge "$min_bytes" ] || '"$PDEG" '        [ -n "${po3_seen:-}" ] || [ "$psz" -ge "$min_bytes" ] || '"$PDEG"'; po3_seen=1'
 leak_mutant PO4 "PDF-EMPTY is recorded for the first pair only" '3) record_fail "$pdf" "PDF-EMPTY' '3) [ "$n_pairs" -gt 1 ] || record_fail "$pdf" "PDF-EMPTY'
 leak_mutant PO5 "the HTML H1 check is skipped from the third pair on" "$TXTH" '    [ "$n_pairs" -ge 3 ] || case "$(text_carries "$html" "$h1" html)" in'
-leak_mutant PO6 "the walk order is reversed" 'total_md="$(wc -l < "$pairs_file" | tr -d '"' '"')"' '{ tac "$pairs_file" >"$pairs_file.r" && cat "$pairs_file.r" >"$pairs_file"; }'"$NL"'total_md="$(wc -l < "$pairs_file" | tr -d '"' '"')"'
-leak_mutant PO7 "the walk order is the raw directory order (the sort removed)" '-print 2>/dev/null | LC_ALL=C sort >"$pairs_file" \' '-print 2>/dev/null >"$pairs_file" \'
+leak_mutant PO6 "the walk order is reversed" 'total_md="${#pairs_arr[@]}"' 'total_md="${#pairs_arr[@]}"'"$NL"'po6_r=(); for ((po6_i = ${#pairs_arr[@]} - 1; po6_i >= 0; po6_i--)); do po6_r+=("${pairs_arr[po6_i]}"); done; pairs_arr=("${po6_r[@]}")'
+leak_mutant PO7 "the walk order is the raw directory order (the sort removed)" '-print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \' '-print0 2>/dev/null >"$pairs_file" \'
 leak_mutant PO8 "the HTML check is skipped for the second pair" "$TXTH" '    [ "$n_pairs" -eq 2 ] || case "$(text_carries "$html" "$h1" html)" in'
 leak_mutant PO9 "the PDF arm runs for the first two pairs only" '    if [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then' '    if [ "$n_pairs" -le 2 ] && [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then'
 leak_mutant PO10 "a per-file PDF failure from the third pair on counts as checked" "$TXTP" "$TXTP$NL"'            [ "$n_pairs" -ge 3 ] && [ "$prc" -ne 0 ] && { prc=0; pc_out=yes; }'
 leak_mutant LKX1 "a later HTML H1-ABSENT is not recorded after the first" 'no)  record_fail "$html" "'"$H1SRC"' ;;' 'no)  [ -n "${lkx1:-}" ] || record_fail "$html" "'"$H1SRC"'; lkx1=1 ;;'
 leak_mutant LKX2 "after the first per-file PDF failure later failing PDFs count as checked" "$TXTP" "$TXTP$NL"'            case "$prc" in 0) ;; *) [ -n "${lkx2:-}" ] && { prc=0; pc_out=yes; }; lkx2=1 ;; esac'
-leak_mutant LKX3 "the first pair's HTML size is reused for later pairs" '    sz="$(stat -c %s "$html" 2>/dev/null || echo 0)"' '    sz="${sz:-$(stat -c %s "$html" 2>/dev/null || echo 0)}"'
-leak_mutant LKX4 "the first PDF's size is reused for later PDFs" '        psz="$(stat -c %s "$pdf" 2>/dev/null || echo 0)"' '        psz="$(stat -c %s "$pdf" 2>/dev/null || echo 0)"; psz="${lkx4_psz:-$psz}"; lkx4_psz="$psz"'
+leak_mutant LKX3 "the first pair's HTML size is reused for later pairs" '    sz="$(stat -L -c %s "$html" 2>/dev/null || echo 0)"' '    sz="${sz:-$(stat -L -c %s "$html" 2>/dev/null || echo 0)}"'
+leak_mutant LKX4 "the first PDF's size is reused for later PDFs" '        psz="$(stat -L -c %s "$pdf" 2>/dev/null || echo 0)"' '        psz="$(stat -L -c %s "$pdf" 2>/dev/null || echo 0)"; psz="${lkx4_psz:-$psz}"; lkx4_psz="$psz"'
 leak_mutant LKX5 "a source without an H1 stops the walk" 'so no twin can be validated against it"'"$NL"'        continue' 'so no twin can be validated against it"'"$NL"'        break'
 leak_mutant LKX6 "after a DEGENERATE HTML twin the byte floor is off" '    [ "$sz" -ge "$min_bytes" ] || record_fail "$html" "DEGENERATE ($sz bytes < floor $min_bytes) — the twin is empty or an error page, so it carries nothing (§11.4.168)"' '    [ "$sz" -ge "$min_bytes" ] || { min_bytes=0; record_fail "$html" "DEGENERATE ($sz bytes < floor $min_bytes) — the twin is empty or an error page, so it carries nothing (§11.4.168)"; }'
 leak_mutant LKX7 "the FAIL lines keep only the last one" 'fail_lines="${fail_lines}FAIL: $1 $2"' 'fail_lines="FAIL: $1 $2"'
@@ -916,21 +1160,115 @@ if [ "$POS_HU_OK" -eq 1 ]; then
     leak_mutant UV1 "an unreadable HTML twin is not recorded" '*)   record_fail "$html" "UNVERIFIED' '*)   : record_fail "$html" "UNVERIFIED'
 else skp "UV1 skipped-with-reason: this host cannot make an unreadable file (running as root), so the HU class cells cannot run (§11.4.3)"; fi
 
+# (5b3) THE REVIEWER'S ROUND-3 MUTANTS (G6S-R3-2): all 19 (P4U P4D P4N P4A C4 C20 MO1 W1 W2 SP1 SY1 UR1 UR2 Z0P DN1 HG1 A127 TL1 CF1) and
+# the three controls (K1 K2 K3), re-expressed against the round-4 gate text, plus the mutants of the round-4 changes (LEAK1/LEAK2 = the
+# review's SP1 restated for the array walk, NLN1, RS1, STL1, TRP1, UNR1, PIPE1). Each is killed by a CELL: the walk (the late-position and
+# the long-list mutants), a pos/matrix cell, the root-link / newline / TERM cells or the tightened C8. The ones that cannot be killed are
+# listed as EQ* and CONFIRMED equivalent: they must SURVIVE every cell, otherwise the equivalence claim is wrong and the case fails.
+mkmutn() { # <name> <old1> <new1> [<old2> <new2> ...] -> $MUTPATH; rc 0 only when every old text existed exactly once and the mutant differs
+    local name="$1"; shift
+    MUTPATH="$WORK/mut_${name//[^A-Za-z0-9_.-]/_}.sh"
+    python3 - "$GATE_SRC" "$MUTPATH" "$@" <<'PY' || return 1
+import sys
+src, dst = sys.argv[1:3]
+args = sys.argv[3:]
+s = open(src).read()
+for i in range(0, len(args), 2):
+    old, new = args[i], args[i + 1]
+    if s.count(old) != 1 or old == new:
+        sys.exit(1)
+    s = s.replace(old, new)
+open(dst, "w").write(s)
+PY
+    chmod +x "$MUTPATH"; cmp -s "$GATE_SRC" "$MUTPATH" && return 1
+    return 0
+}
+leak_mutantn() { # <id> <label> <old1> <new1> ...: any number of edits
+    local id="$1" label="$2"; shift 2
+    if ! mkmutn "$id" "$@"; then bad "$id mutant could not be built: an old text is absent, occurs more than once, or equals its replacement (broken instrument)"; return; fi
+    leak_run "$id" "$label"
+}
+equiv_mutant() { # <id> <label> <old1> <new1> ...: must SURVIVE the walk and the named cells (a documented equivalent), otherwise the claim is false
+    local id="$1" label="$2"; shift 2
+    if ! mkmutn "$id" "$@"; then bad "$id equivalent mutant could not be built (broken instrument)"; return; fi
+    xcell_kill
+    if [ -n "$XC_KILLER" ]; then bad "$id was documented as EQUIVALENT ($label) but a cell KILLED it — $XC_KILLER — so the equivalence claim is wrong"
+    else ok "$id confirmed EQUIVALENT: $label — it survives the walk with a stdin-draining extractor and every named cell, as the design predicts"; fi
+}
+HTMLDEG='    [ "$sz" -ge "$min_bytes" ] || record_fail "$html" "DEGENERATE ($sz bytes < floor $min_bytes) — the twin is empty or an error page, so it carries nothing (§11.4.168)"'
+PDFDEG='        [ "$psz" -ge "$min_bytes" ] || record_fail "$pdf" "DEGENERATE ($psz bytes < floor $min_bytes) (§11.4.168)"'
+PDFA='[ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT'
+HTMLSKIP='    [ -f "$html" ] || continue'
+PDFIF='    if [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then'
+PDFUNR_TAIL='(corrupt, truncated, or an extractor fault; the cause is not determined here) (§11.4.168)" ;;'
+leak_mutant P4U "a per-file PDF failure from the fourth pair on counts as checked (review P4U)" "$TXTP" "$TXTP$NL"'            [ "$n_pairs" -ge 4 ] && [ "$prc" -ne 0 ] && { prc=0; pc_out=yes; }'
+leak_mutant P4D "the HTML byte floor is off from the fourth pair on (review P4D)" "$HTMLDEG" '    [ "$n_pairs" -ge 4 ] || [ "$sz" -ge "$min_bytes" ] || record_fail "$html" "DEGENERATE ($sz bytes < floor $min_bytes) — the twin is empty or an error page, so it carries nothing (§11.4.168)"'
+leak_mutant P4N "the NO-H1 check is off from the fourth pair on (review P4N)" '    if [ -z "$h1" ]; then' '    if [ -z "$h1" ] && [ "$n_pairs" -lt 4 ]; then'
+leak_mutant P4A "a PDF H1-ABSENT is not recorded from the fourth pair on (review P4A)" "$PDFA" '[ "$pc_out" = "yes" ] || [ "$n_pairs" -ge 4 ] || record_fail "$pdf" "H1-ABSENT'
+leak_mutant C4 "no more than three defects are recorded (review C4)" 'record_fail() { n_fail=$((n_fail + 1));' 'record_fail() { [ "$n_fail" -ge 3 ] && return 0; n_fail=$((n_fail + 1));'
+leak_mutant C20 "the final FAIL block is cut at three lines (review C20)" "printf '%s' \"\$fail_lines\" | head -20" "printf '%s' \"\$fail_lines\" | head -3"
+leak_mutant MO1 "the '... and K more' count is off by one (review MO1)" 'echo "   ... and $((n_fail - 20)) more"' 'echo "   ... and $((n_fail - 19)) more"'
+leak_mutant W1 "a DEGENERATE HTML twin ends the pair, so its H1 is never checked (review W1)" "$HTMLDEG" '    [ "$sz" -ge "$min_bytes" ] || { record_fail "$html" "DEGENERATE ($sz bytes < floor $min_bytes) — the twin is empty or an error page, so it carries nothing (§11.4.168)"; continue; }'
+leak_mutant W2 "a DEGENERATE PDF twin ends the pair, so its H1 is never checked (review W2)" "$PDFDEG" '        [ "$psz" -ge "$min_bytes" ] || { record_fail "$pdf" "DEGENERATE ($psz bytes < floor $min_bytes) (§11.4.168)"; continue; }'
+leak_mutantn SP1 "the walk reads its list on stdin again and the extractor and the loop are no longer shielded (the review's SP1, restated: the loop is the old read loop)" \
+    'for md in "${pairs_arr[@]}"; do' "while IFS= read -r -d '' md; do" 'done </dev/null' 'done <"$pairs_file"' \
+    '"$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@" </dev/null; else pdftotext "$@" </dev/null; fi' '"$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@"; else pdftotext "$@"; fi'
+leak_mutantn SP1b "the same, and the visited-count assertion is removed too (the stdin leak then silently measures fewer pairs)" \
+    'for md in "${pairs_arr[@]}"; do' "while IFS= read -r -d '' md; do" 'done </dev/null' 'done <"$pairs_file"' \
+    '"$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@" </dev/null; else pdftotext "$@" </dev/null; fi' '"$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@"; else pdftotext "$@"; fi' \
+    '[ "$n_seen" -eq "$total_md" ] || blind' ': blind'
+leak_mutant SY1 "a symlinked HTML twin is not discovered (review SY1)" "$HTMLSKIP" '    { [ -f "$html" ] && [ ! -L "$html" ]; } || continue'
+leak_mutant UR1 "a pair whose source is unreadable is not discovered (review UR1)" "$HTMLSKIP" '    { [ -f "$html" ] && [ -r "$md" ]; } || continue'
+leak_mutant UR2 "an unreadable PDF twin is not looked at (review UR2)" "$PDFIF" '    if [ "$do_pdf" -eq 1 ] && [ -r "${md%.md}.pdf" ]; then'
+leak_mutant Z0P "a 0-byte PDF twin is not looked at (review Z0P)" "$PDFIF" '    if [ "$do_pdf" -eq 1 ] && [ -s "${md%.md}.pdf" ]; then'
+leak_mutant DN1 "pairs with a file name already seen are dropped (review DN1, restated for the array walk)" '    h1="$(h1_of "$md")"' '    case "|${dn1:-}|" in *"|${md##*/}|"*) continue ;; esac; dn1="${dn1:-}|${md##*/}"'"$NL"'    h1="$(h1_of "$md")"'
+leak_mutant HG1 "only the first 4096 bytes of an HTML twin are read (review HG1)" 'txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;' 'txt="$(head -c 4096 -- "$f" 2>/dev/null)" || return 2 ;;'
+leak_mutantn A127 "a per-file extractor status of 127 is read as an unmeasured arm instead of PDF-UNREADABLE (review A127)" \
+    '*) record_fail "$pdf" "PDF-UNREADABLE' '*) if [ "${pc_out:-}" = 127 ]; then no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf"; else record_fail "$pdf" "PDF-UNREADABLE' \
+    "$PDFUNR_TAIL" "${PDFUNR_TAIL% ;;}; fi ;;"
+leak_mutant TL1 "the exit trap is removed, so the scratch directory is left behind (review TL1)" 'trap cleanup EXIT' 'trap - EXIT'
+leak_mutant CF1 "the walk order is case-folded (review CF1)" '-print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \' '-print0 2>/dev/null | LC_ALL=C sort -z -f >"$pairs_file" \'
+leak_mutant K1 "pairs whose H1 was already seen are dropped (review control K1)" '    h1="$(h1_of "$md")"' '    h1="$(h1_of "$md")"; case "|${k1_seen:-}|" in *"|$h1|"*) continue ;; esac; k1_seen="${k1_seen:-}|$h1"'
+leak_mutant K2 "a PDF whose text is only line breaks counts as having text (review control K2)" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d '[:space:]')\" ] || return 3 ;;" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d ' ')\" ] || return 3 ;;"
+leak_mutant K3 "an unreadable HTML twin is not discovered (review control K3)" "$HTMLSKIP" '    [ -r "$html" ] || continue'
+# the round-4 changes, each a mutant
+leak_mutantn NLN1 "the walk list is newline-delimited again, so a newline in a directory name splits a path (R3-8)" \
+    '-print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \' '-print 2>/dev/null | LC_ALL=C sort >"$pairs_file" \' "mapfile -d '' -t pairs_arr" 'mapfile -t pairs_arr'
+leak_mutant RS1 "find does not follow a --root that is itself a symlink (R3-4)" 'find -H "$root" -name' 'find "$root" -name'
+leak_mutant STL1 "a symlinked HTML twin is measured by its link size (R3-6)" 'sz="$(stat -L -c %s "$html" 2>/dev/null || echo 0)"' 'sz="$(stat -c %s "$html" 2>/dev/null || echo 0)"'
+leak_mutantn TRP1 "the exit trap is set only AFTER the scratch directory is created (R3-7)" \
+    'trap cleanup EXIT
+needle_dir=' 'needle_dir=' 'blind USAGE "could not create the scratch directory; nothing was measured."; fi
+' 'blind USAGE "could not create the scratch directory; nothing was measured."; fi
+trap cleanup EXIT
+'
+leak_mutant UNR1 "an unreadable source is not told apart from a source with no H1 (R3-10)" 'if [ "$src_unreadable" -eq 1 ]; then' 'if false; then'
+# PIPE1: the extractor output goes through a pipe the gate waits on again (G6S-R3-5): killed by the tightened C8
+if [ "$have_pdftotext" -eq 1 ]; then
+    if mkmut PIPE1 'pdf_run -q "$f" - >"$needle_dir/extract.txt" 2>/dev/null; xrc=$?' 'pdf_run -q "$f" - 2>/dev/null | cat >"$needle_dir/extract.txt"; xrc=${PIPESTATUS[0]}'; then
+        if c8_check "$MUTPATH"; then bad "PIPE1 mutant SURVIVED: with the extractor output back on a pipe C8 still returned in ${C8_SECS}s"
+        else ok "PIPE1 mutant killed by C8: with the output back on a pipe the gate waited ${C8_SECS}s (exit ${C8_RC}) for the grandchild, the intact gate returns in about 4 s"; fi
+    else bad "PIPE1 mutant could not be built"; fi
+fi
+# documented equivalents (must survive): the loop's own `done </dev/null` shields the extractor, and the array walk reads no stdin at all
+equiv_mutant EQ1 "removing </dev/null from pdf_run alone changes nothing: the loop's own redirect still closes stdin for everything it runs" '"$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@" </dev/null; else pdftotext "$@" </dev/null; fi' '"$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@"; else pdftotext "$@"; fi'
+equiv_mutant EQ2 "removing the loop's </dev/null alone changes nothing: the pair list is an array, and pdf_run still closes the extractor's stdin" 'done </dev/null' 'done'
+
 # (5c) mutants of the named cases added for G6S-R1-2/-3/-5/-6
 if mkmut R3 "case \"\$pdf_timeout\" in ''|*[!0-9]*|0*) blind" "case \"\$pdf_timeout\" in ''|*[!0-9]*) blind"; then
-    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=0 timeout 40 "$MUTPATH" --root "$WORK/g1" --quiet >"$WORK/out_t1.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R3 mutant SURVIVED: a time limit of 0 is still refused" || ok "R3 mutant killed: without the value check a limit of 0 is accepted (exit $rc, the intact gate says 2)"
+    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=0 timeout 40 "$MUTPATH" --root "$WORK/g1" --quiet </dev/null >"$WORK/out_t1.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R3 mutant SURVIVED: a time limit of 0 is still refused" || ok "R3 mutant killed: without the value check a limit of 0 is accepted (exit $rc, the intact gate says 2)"
 else bad "R3 mutant could not be built"; fi
 if mkmut R3b "''|*[!0-9]*|0*) blind USAGE \"CMXDVV" "''|*[!0-9]*|00*) blind USAGE \"CMXDVV"; then
-    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=0 timeout 40 "$MUTPATH" --root "$WORK/g1" --quiet >"$WORK/out_t1.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R3b mutant SURVIVED: a limit of 0 is still refused" || ok "R3b mutant killed: with a weakened leading-zero rule a limit of 0 is accepted (exit $rc)"
+    rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=0 timeout 40 "$MUTPATH" --root "$WORK/g1" --quiet </dev/null >"$WORK/out_t1.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R3b mutant SURVIVED: a limit of 0 is still refused" || ok "R3b mutant killed: with a weakened leading-zero rule a limit of 0 is accepted (exit $rc)"
 else bad "R3b mutant could not be built"; fi
 if mkmut R20 "case \"\${2:-}\${3:-}\${4:-}\" in ''|*[!0-9]*) blind USAGE" "case \"\${2:-}\${3:-}\${4:-}\" in '') blind USAGE"; then
-    rc=0; "$MUTPATH" --decide 1 x 0 >"$WORK/out_dv.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R20 mutant SURVIVED: --decide still refuses a non-integer" || ok "R20 mutant killed: without the digit check '--decide 1 x 0' no longer gives BLIND USAGE (exit $rc)"
+    rc=0; "$MUTPATH" --decide 1 x 0 </dev/null >"$WORK/out_dv.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R20 mutant SURVIVED: --decide still refuses a non-integer" || ok "R20 mutant killed: without the digit check '--decide 1 x 0' no longer gives BLIND USAGE (exit $rc)"
 else bad "R20 mutant could not be built"; fi
 mutant_case R5b "the HTML twin discovery requires non-empty instead of existing (Z)" '[ -f "$html" ] || continue' '[ -s "$html" ] || continue' "$R_Z" plain 3
 if mkmut R9 'if [ "$needle_h1" != "needle document title" ] || [ "$needle_seen" != "no" ]; then' 'if false; then'; then
     rc="$(nd_run "$MUTPATH")"; [ "$rc" = 0 ] && ok "R9 mutant killed on ND: with the needle off a blind extractor PASSes (exit 0), the intact gate says exit 2" || bad "R9 mutant SURVIVED on ND (exit $rc)"
 else bad "R9 mutant could not be built"; fi
-np_run() { local gate="$1" rc=0; timeout 40 "$gate" --root "$R_NP" --quiet --no-pdf >"$WORK/out_np.txt" 2>&1 || rc=$?; echo "$rc"; }
+np_run() { local gate="$1" rc=0; timeout 40 "$gate" --root "$R_NP" --quiet --no-pdf </dev/null >"$WORK/out_np.txt" 2>&1 || rc=$?; echo "$rc"; }
 if mkmut R19 '--no-pdf)    do_pdf=0; shift ;;' '--no-pdf)    shift ;;'; then
     rc="$(np_run "$MUTPATH")"; [ "$rc" = 0 ] && bad "R19 mutant SURVIVED: --no-pdf still passes a defective-PDF tree" || ok "R19 mutant killed: with --no-pdf ignored the defective PDF twin is judged (exit $rc, the intact gate says 0)"
 else bad "R19 mutant could not be built"; fi
@@ -944,7 +1282,7 @@ for f in .git/ docs/qa/ submodules/ node_modules/ third_party/ .codegraph/ .fc_w
     mutant_case "FNm[$f]" "the fence for */$f* dropped (FN)" "-not -path '*/${f}*'" "-true" "$R_FN" plain 1
 done
 if [ -n "$LO_LOCALE" ]; then
-    if mkmut LOm '| LC_ALL=C sort >"$pairs_file"' '| sort >"$pairs_file"'; then
+    if mkmut LOm '| LC_ALL=C sort -z >"$pairs_file"' '| sort -z >"$pairs_file"'; then
         lo_order "$MUTPATH" && bad "LOm mutant SURVIVED: the file order follows the locale and the test did not see it" || ok "LOm mutant killed: without the LC_ALL=C pin docs2/ is reported before docs/ under $LO_LOCALE"
     else bad "LOm mutant could not be built"; fi
 fi

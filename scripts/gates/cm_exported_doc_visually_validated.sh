@@ -89,7 +89,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #                    unmeasured PDF arm, as `<exit> <TOKEN>`, and exit 0; measures nothing
 #   --no-pdf         skip the PDF twins (HTML only); WITHOUT this flag a tree whose
 #                    PDFs cannot be text-extracted is a BLIND, never a silent pass
-#   --quiet          suppress the per-pair PASS lines; FAIL and BLIND lines never
+#   --quiet          suppress the live per-defect lines and the needle line; the final FAIL
+#                    block still prints the first 20 defects, then `... and N more`, and the
+#                    verdict line always carries the full count (G6S-R3-9)
 #   --help           print this whole block
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
@@ -108,11 +110,11 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #
 # ── Side-effects ─────────────────────────────────────────────────────────────
 #   READ-ONLY with respect to the measured tree: it opens files and never rewrites
-#   an export. Scratch space is one mktemp'd directory this run creates and removes
+#   an export. Scratch space is one 0700 directory (cmxdvv_needle.<pid>.<random>) this run creates and removes
 #   on every exit path (§11.4.287(C)(3)).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
-#   bash, find, sort, awk, mktemp, stat, timeout (coreutils; without it the PDF extractor
+#   bash >= 4.4 (mapfile -d), find, sort, awk, stat, cat, timeout (coreutils; without it the PDF extractor
 #   is unbounded and the gate says so); `pdftotext` (poppler) only for the PDF arm, and
 #   only when PDFs are in scope. No python3, no network.
 #
@@ -127,13 +129,14 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #     <= 1, §11.4.263). MEASURED on uutils coreutils 0.10.0: the TERM reaches the group, but
 #     the kill-after KILL reaches only the DIRECT child, so a grandchild that ignores TERM can
 #     outlive the limit (pdftotext honours TERM and spawns none; not independently audited
-#     for other timeout implementations). THE GATE ITSELF BLOCKS for that grandchild's whole
-#     life: the extractor's output is read through a command substitution, which waits for
-#     end-of-file on a pipe the grandchild still holds (MEASURED, review G6S-R2: a 2 s limit and a
-#     15 s grandchild kept the gate blocked 15.6 s, then it reported 'timed out'). The sweep's own
-#     outer timeout still bounds it. A fix (write the extractor's output to a file) is not done,
-#     because every extractor stand-in of the paired test prints to stdout; case C8 pins that the
-#     verdict is still PDF-UNREADABLE 'timed out' and that the wait ends with the grandchild. Without a `timeout` binary the run is unbounded; the
+#     for other timeout implementations). The extractor's output goes to a FILE in the scratch
+#     directory, never through a pipe the gate waits on, so a grandchild that outlives the limit no
+#     longer holds the gate (G6S-R3-5; MEASURED in review G6S-R3: a 15 s TERM-ignoring grandchild held
+#     the older, pipe-reading gate 15.4 s standalone and 6.8 s inside a 6 s outer limit, and the
+#     file-output form returned at the 2 s limit). The grandchild itself lives on until it ends; the gate
+#     neither signals nor waits for it. Case C8 pins the verdict (PDF-UNREADABLE 'timed out') and that
+#     the gate returns in about limit + kill-after, long before the grandchild ends.
+#     Without a `timeout` binary the run is unbounded; the
 #     gate says so in one notice printed right after the PDF-scope line (before the census).
 #   * Files are walked in `LC_ALL=C sort` order, so FAIL lines and the 'first unmeasured PDF'
 #     do not depend on the caller's locale (G6S-R1-5); the verdict never depended on it.
@@ -226,15 +229,17 @@ norm() {
 }
 # h1_of <md> — the source's H1 text, normalised.
 h1_of() {
-    awk '/^# /{ sub(/^# +/, ""); print; exit }' "$1" | norm
+    awk '/^# /{ sub(/^# +/, ""); print; exit }' "$1" 2>/dev/null | norm
 }
 # text_carries <file> <normalised-h1> [html|pdf] — does the rendered bytes carry that H1?
 # Prints yes / no; exit 2 = HTML unreadable, 3 = PDF with no extractable text,
 # 4 = the PDF extractor failed on this file (the caller has already proven it can see).
 text_carries() {
-    local f="$1" want="$2" kind="$3" txt
+    local f="$1" want="$2" kind="$3" txt xrc
     case "$kind" in
-        pdf) txt="$(pdf_run -q "$f" - 2>/dev/null)" || { echo "$?"; return 4; }
+        pdf) pdf_run -q "$f" - >"$needle_dir/extract.txt" 2>/dev/null; xrc=$?
+             [ "$xrc" -eq 0 ] || { echo "$xrc"; return 4; }
+             txt="$(cat -- "$needle_dir/extract.txt" 2>/dev/null)"
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
         *)   [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;
@@ -251,17 +256,25 @@ text_carries() {
 # signal and taught operators to bypass the gate (§11.4.201(1)). The fence is DATA
 # and is printed, so an exclusion is never silent.
 EXCLUDE_GLOBS='*/.git/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/docs/qa/*|*/.codegraph/*|*/.fc_worktrees/*'
-needle_dir="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_needle.XXXXXX")" || blind USAGE "mktemp failed; nothing was measured."
-pairs_file="$(mktemp "${TMPDIR:-/tmp}/cmxdvv_pairs.XXXXXX")" || blind USAGE "mktemp failed; nothing was measured."
-cleanup() { [ -n "${pairs_file:-}" ] && rm -f -- "$pairs_file"; [ -n "${needle_dir:-}" ] && [ -d "$needle_dir" ] && rm -rf -- "${needle_dir:?}"; }
+# ONE scratch directory, its name chosen BEFORE it is created and the trap set FIRST, so a TERM at any
+# instant leaves nothing behind (G6S-R3-7); the pair list lives inside it, so one removal covers both.
+needle_dir=""
+cleanup() { [ -n "${needle_dir:-}" ] && [ -d "$needle_dir" ] && rm -rf -- "${needle_dir:?}"; return 0; }
 trap cleanup EXIT
+needle_dir="${TMPDIR:-/tmp}/cmxdvv_needle.$$.${RANDOM}${RANDOM}"
+if [ -e "$needle_dir" ] || ! ( umask 077; mkdir -- "$needle_dir" ) 2>/dev/null; then needle_dir=""; blind USAGE "could not create the scratch directory; nothing was measured."; fi
+pairs_file="$needle_dir/pairs.list"
 
-find "$root" -name '*.md' -type f -not -path '*/.git/*' -not -path '*/docs/qa/*' \
+# NUL-delimited, so a newline (or a space) in a directory name cannot split a path (G6S-R3-8); `find -H` descends a
+# --root that is itself a symlink (G6S-R3-4). The whole list is read into an array BEFORE the walk and the walk's stdin is
+# /dev/null, so nothing the walk runs can consume the list (G6S-R3-1).
+find -H "$root" -name '*.md' -type f -not -path '*/.git/*' -not -path '*/docs/qa/*' \
      -not -path '*/submodules/*' -not -path '*/node_modules/*' -not -path '*/third_party/*' \
      -not -path '*/.codegraph/*' -not -path '*/.fc_worktrees/*' \
-     -print 2>/dev/null | LC_ALL=C sort >"$pairs_file" \
+     -print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \
     || blind UNVERIFIED "the document walk failed for root=$root; nothing was measured."
-total_md="$(wc -l < "$pairs_file" | tr -d ' ')"
+mapfile -d '' -t pairs_arr <"$pairs_file" || blind UNVERIFIED "the pair list could not be read back for root=$root; nothing was measured."
+total_md="${#pairs_arr[@]}"
 echo "$GATE: exclusion fence — $EXCLUDE_GLOBS (third-party and captured-evidence trees are not this project's documents)"
 
 pdf_timeout="${CMXDVV_PDFTOTEXT_TIMEOUT:-20}"
@@ -271,7 +284,7 @@ timeout_bin="$(command -v timeout 2>/dev/null || true)"
 # pdf_run <args...> — pdftotext under a time limit. `timeout` makes its own process group and
 # signals only that, so no group id of ours (or 0/1) is ever signalled (§11.4.263).
 pdf_run() {
-    if [ -n "$timeout_bin" ]; then "$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@"; else pdftotext "$@"; fi
+    if [ -n "$timeout_bin" ]; then "$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@" </dev/null; else pdftotext "$@" </dev/null; fi
 }
 rc_text() { case "$1" in 124|137) echo "timed out after ${pdf_timeout}s (status $1)" ;; *) echo "exited $1" ;; esac; }
 
@@ -285,7 +298,8 @@ if [ "$do_pdf" -eq 1 ]; then
         pdf_state=absent; pdf_state_why="pdftotext (poppler) is absent (command -v failed)"
     else
         printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 52>>stream\nBT /F1 12 Tf 10 50 Td (Control Probe Phrase) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' > "$needle_dir/probe.pdf"
-        probe_out="$(pdf_run -q "$needle_dir/probe.pdf" - 2>/dev/null)"; probe_rc=$?
+        pdf_run -q "$needle_dir/probe.pdf" - >"$needle_dir/probe.out" 2>/dev/null; probe_rc=$?
+        probe_out="$(cat -- "$needle_dir/probe.out" 2>/dev/null)"
         if [ "$probe_rc" -eq 0 ] && printf '%s' "$probe_out" | norm | grep -Fq -- "control probe phrase"; then
             pdf_state=ok
         else
@@ -298,17 +312,23 @@ if [ "$do_pdf" -eq 1 ]; then
     esac
     [ -n "$timeout_bin" ] || echo "$GATE: no timeout(1) binary — the PDF extractor runs without a time limit"
 fi
-n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0
-while IFS= read -r md; do
+n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0; n_seen=0
+for md in "${pairs_arr[@]}"; do
+    n_seen=$((n_seen + 1))
     html="${md%.md}.html"
     [ -f "$html" ] || continue
     n_pairs=$((n_pairs + 1))
     rel="${md#$root/}"
     h1="$(h1_of "$md")"
-    sz="$(stat -c %s "$html" 2>/dev/null || echo 0)"
+    sz="$(stat -L -c %s "$html" 2>/dev/null || echo 0)"
+    src_unreadable=0; [ -r "$md" ] || src_unreadable=1
     record_fail() { n_fail=$((n_fail + 1)); fail_lines="${fail_lines}FAIL: $1 $2"$'\n'; [ "$quiet" -eq 1 ] || echo "   FAIL: $1 $2"; }
 
     [ "$sz" -ge "$min_bytes" ] || record_fail "$html" "DEGENERATE ($sz bytes < floor $min_bytes) — the twin is empty or an error page, so it carries nothing (§11.4.168)"
+    if [ "$src_unreadable" -eq 1 ]; then
+        record_fail "$md" "UNVERIFIED — the source could not be read, so its H1 and its twins are UNCONFIRMED (§11.4.168)"
+        continue
+    fi
     if [ -z "$h1" ]; then
         record_fail "$md" "NO-H1 — the source has no H1, so no twin can be validated against it"
         continue
@@ -325,12 +345,12 @@ while IFS= read -r md; do
     # concurrent writer touched 5 Markdown sources, so this gate reported 5 STALE FAILs for
     # a moment — noise that belongs to the composite gate, not here). It is still PRINTED so
     # the operator sees it, and the guide records that it is not this gate's verdict.
-    if [ "$(stat -c %Y "$html" 2>/dev/null || echo 0)" -lt "$(stat -c %Y "$md" 2>/dev/null || echo 0)" ]; then
+    if [ "$(stat -L -c %Y "$html" 2>/dev/null || echo 0)" -lt "$(stat -L -c %Y "$md" 2>/dev/null || echo 0)" ]; then
         echo "   ADVISORY: $html predates its source $rel — mtime parity is §11.4.60's, owned by CM-DOCS-COMPOSITE-SYNC, not a FAIL here"
     fi
     if [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then
         pdf="${md%.md}.pdf"
-        psz="$(stat -c %s "$pdf" 2>/dev/null || echo 0)"
+        psz="$(stat -L -c %s "$pdf" 2>/dev/null || echo 0)"
         [ "$psz" -ge "$min_bytes" ] || record_fail "$pdf" "DEGENERATE ($psz bytes < floor $min_bytes) (§11.4.168)"
         if [ "$pdf_state" != ok ]; then
             no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf"
@@ -343,7 +363,9 @@ while IFS= read -r md; do
             esac
         fi
     fi
-done <"$pairs_file"
+done </dev/null
+# the walk must have visited EVERY listed file: a loop that ends early must never read as a pass (G6S-R3-1)
+[ "$n_seen" -eq "$total_md" ] || blind UNVERIFIED "the walk visited $n_seen of the $total_md listed Markdown file(s); the rest were never measured, so no verdict is given."
 
 echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdown file(s) under root=$root"
 

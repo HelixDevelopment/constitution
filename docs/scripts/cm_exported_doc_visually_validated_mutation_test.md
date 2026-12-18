@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T12:08:00Z |
+| Last modified | 2026-12-18T14:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -65,3 +65,10 @@ and reported separately, never counted as a pass.
 - Case G5 uses a hand-written zero-text PDF (no Ghostscript), so it needs only `pdftotext`.
 - The HTML-unreadable class needs a file the user cannot read; as root those cells (and mutant UV1) skip with a printed reason.
 - One mutant is recorded as equivalent, not killed: FAIL-before-SKIP, because zero pairs cannot carry a defect.
+
+## Round 4 additions (structural)
+
+- WALK tree of 14 classes (in order, reversed, rotated; long, spaced and upper-case directory names; case-tie pair; lone md dirs) checked for the exact ordered FAIL lines, with a draining extractor shim that kills any stdin leak; RL (symlinked root), NL (newline directory name) and TERM (TERM during a slow mkdir leaves TMPDIR empty) cells.
+- Every cell runs with `CMXDVV_PDFTOTEXT_TIMEOUT=20` (the timeout cells set their own) and checks TMPDIR for leaked scratch (TL1).
+- All 19 reviewer mutants of review G6S-R3 plus controls K1-K3 and round-4 mutants NLN1, RS1, STL1, TRP1, UNR1, PIPE1 are adopted; each must die in a named cell.
+- EQ1 (remove `</dev/null` in `pdf_run` only) and EQ2 (remove the loop's `done </dev/null` only) are documented EQUIVALENTS: each is covered by the other, so the test requires them to survive and fails if either dies.

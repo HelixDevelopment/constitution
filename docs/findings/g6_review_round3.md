@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T12:10:00Z |
+| Last modified | 2026-12-18T14:00:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger` (local, unpushed) |
 | Round | The doc records rounds 4 and 5 (§11.4.276; round 4 a STRUCTURAL round, §11.4.276(E)) and the structural replacement that opened after the round-5 NO-GO: round 1 of a fresh 5-round budget (standing operator decision of 2026-12-09, reported to the operator afterwards) |
@@ -109,3 +109,22 @@ Review G6S-R2 (head `6092c458`, NO-GO, `/mnt/DATA7TB/claude-tmp/reviews/g6s_r2/r
 - The Roadmap-Item trailer value `UNFILED - owed (triage group 6)` is NOT a valid id and does NOT match the placeholder grammar of `scripts/release/land_vehicle.sh` (`^(<KEY>-050|<KEY>-PENDING-[A-Za-z0-9._-]*|<TO-BE-MINTED[^>]*>)$`, default key `CON`). It is not an allowed interim form; the four earlier commits of this branch carry it and must be re-stated with an accepted placeholder (for example `CON-PENDING-TRIAGE-G6`) or a real id before any push (G6-R4-5, owed to the conductor).
 - G6-R4-4 (UNFILED - owed): the PDF `DEGENERATE` record (RV3), the HTML "could not be read" FAIL arm (RV4) and the `... and N more` line (RV9) are not pinned by the mutation test (RV3 and RV4 predate this branch). The disclosure reason (RV5) is pinned since round 5.
 - G6-R4-7 (UNFILED - owed): the on-demand registry has no automatic trigger (run it before a release tag); the `pdftotext` timeout part is closed in the structural replacement above; after a merge with g1 the runner test has two sets of cases labelled A21 to A23, whichever branch lands second should renumber.
+
+## Review G6S-R3 and its fix (structural round 4, branch `task/triage-g6-ledger-r4`)
+
+| Finding | Disposition |
+| --- | --- |
+| R3-1 stdin leak from the pair loop (blocking) | Closed by property: array walk, `</dev/null` on every external call, `n_seen == total` assertion. |
+| R3-2 test reach (blocking) | Closed: WALK tree of 14 classes x 3 orders, long/spaced/mixed-case names, RL/NL/TERM cells, TMPDIR-leak check, 19 reviewer mutants + K1-K3 + 6 new, each killed by a named cell. |
+| R3-3 timeout in cells | Closed: every cell pins 20 s except the explicit timeout cells. |
+| R3-4 symlinked root | Closed: `find -H`, RL cell. |
+| R3-5 (R2-2 re-judged) | Honest re-judgement: the earlier "documented, not fixed" disposition was wrong; the extractor now writes to a file, so the gate no longer blocks for the grandchild's life (C8). |
+| R3-6 symlinked twin size | Closed: `stat -L`. |
+| R3-7 trap before mktemp | Closed: trap first, one scratch dir, TERM cell. |
+| R3-8 newline in directory name | Closed: NUL-delimited walk, NL cell. |
+| R3-9 `--quiet` header | Closed. |
+| R3-10 unreadable source reported NO-H1 | Closed: UNVERIFIED. |
+| R3-11 no-pdftotext SKIP wording nit | NOT done. |
+| R3-12 trailers | New commits carry `Roadmap-Item: CON-PENDING-TRIAGE-G6` directly above `Co-Authored-By`. Old commits not rewritten; trailers to restate before any push: `180d87a2`, `854da404`, `137cc111`, `942f2af2` (`UNFILED - owed (triage group 6)`), `6709f823`, `6092c458` (`Roadmap-Item` in the body, not a trailer). |
+
+Documented equivalents: EQ1 and EQ2 (each of the two `</dev/null` guards is redundant while the other is present); the test requires both to survive.
