@@ -177,29 +177,170 @@ cn_count() {
     return 0
 }
 
+# ---------------------------------------------------------------------------
+# Carrier-vs-code decision table (§11.4.201(7)(a), closed by PROPERTY not by
+# instance, §11.4.276(C)). A match counts ONLY if it survives the stripper; the
+# stripper removes exactly the text that is not executable/runtime content:
+#
+#   shape                                   shell      Go
+#   --------------------------------------  ---------  ---------
+#   whole-line comment (# or //)            carrier    carrier
+#   TRAILING comment after real code        carrier    carrier   (code kept)
+#   comment marker inside '...' "..." `...` code       code      (quoted data)
+#   '#' not at a word start ($# ${#x} a#b)  code       n/a
+#   block comment /* ... */ (any lines)     n/a        carrier
+#   line starting with '*' (case arm *) ,   code       code      (NOT a comment
+#     deref *p = f(), glob)                                       unless inside /* */)
+#   heredoc body introduced by ':' / 'true' carrier    n/a       (no-op doc block)
+#   any other heredoc body (cat <<EOF ...)  code       n/a       (emitted data)
+#
+# Language: CN_LANG=sh|go, else *.go -> go, everything else -> sh.
+# Scope:    CN_SCOPE_FUNC=<name> (shell only) restricts BOTH the needle and the
+#           query to that function's body (header line included), so a seam's
+#           identity is part of the instrument: an emitter in a sibling function
+#           never satisfies it, and an absent function yields a needle count of 0
+#           (INSTRUMENT_BLIND), never a certified absence.
+# ---------------------------------------------------------------------------
+_cn_strip_awk='
+function strip_sh(line,   n,i,c,out,prev,j,d,q,t,k,w,strip) {
+    n = length(line); out = ""; i = 1; opens = 0; closes = 0
+    while (i <= n) {
+        c = substr(line, i, 1)
+        if (sq) { out = out c; if (c == Q) sq = 0; i++; continue }
+        if (dq) {
+            if (c == "\\") { out = out substr(line, i, 2); i += 2; continue }
+            out = out c; if (c == "\"") dq = 0; i++; continue
+        }
+        if (c == "\\") { out = out substr(line, i, 2); i += 2; continue }
+        if (c == Q) { sq = 1; out = out c; i++; continue }
+        if (c == "\"") { dq = 1; out = out c; i++; continue }
+        if (c == "#") {
+            prev = (i > 1) ? substr(line, i - 1, 1) : " "
+            if (prev ~ /[ \t;|&(]/) break
+        }
+        if (c == "<" && substr(line, i, 2) == "<<" && substr(line, i, 3) != "<<<") {
+            j = i + 2; strip = 0
+            if (substr(line, j, 1) == "-") { strip = 1; j++ }
+            while (substr(line, j, 1) ~ /[ \t]/) j++
+            q = substr(line, j, 1); d = ""
+            if (q == Q || q == "\"") {
+                k = j + 1
+                while (k <= n && substr(line, k, 1) != q) { d = d substr(line, k, 1); k++ }
+                j = k + 1
+            } else {
+                if (q == "\\") j++
+                if (substr(line, j, 1) ~ /[A-Za-z_]/) {
+                    while (j <= n && substr(line, j, 1) ~ /[A-Za-z0-9_.-]/) { d = d substr(line, j, 1); j++ }
+                }
+            }
+            if (d != "") {
+                hd = d; hdstrip = strip
+                t = out; sub(/^[ \t]+/, "", t); sub(/[ \t].*$/, "", t)
+                hdcar = (t == ":" || t == "true") ? 1 : 0
+                out = out substr(line, i, j - i); i = j; continue
+            }
+        }
+        if (c == "{") opens++
+        if (c == "}") closes++
+        out = out c; i++
+    }
+    return out
+}
+function strip_go(line,   n,i,c,out,e) {
+    n = length(line); out = ""; i = 1
+    while (i <= n) {
+        c = substr(line, i, 1)
+        if (blk) {
+            if (c == "*" && substr(line, i + 1, 1) == "/") { blk = 0; i += 2; out = out " "; continue }
+            i++; continue
+        }
+        if (raw) { out = out c; if (c == "`") raw = 0; i++; continue }
+        if (c == "/" && substr(line, i + 1, 1) == "/") break
+        if (c == "/" && substr(line, i + 1, 1) == "*") { blk = 1; i += 2; continue }
+        if (c == "`") { raw = 1; out = out c; i++; continue }
+        if (c == "\"" || c == Q) {
+            e = c; out = out c; i++
+            while (i <= n) {
+                c = substr(line, i, 1)
+                if (c == "\\") { out = out substr(line, i, 2); i += 2; continue }
+                out = out c; i++
+                if (c == e) break
+            }
+            continue
+        }
+        out = out c; i++
+    }
+    return out
+}
+BEGIN { Q = sprintf("%c", 39) }
+{
+    line = $0
+    if (lang == "go") out = strip_go(line)
+    else if (hd != "") {
+        t = line
+        if (hdstrip) sub(/^\t+/, "", t)
+        if (t == hd) { hd = ""; out = "" }
+        else out = hdcar ? "" : line
+        opens = 0; closes = 0
+    } else out = strip_sh(line)
+    if (scope == "" || lang == "go") { print out; next }
+    if (!insc) {
+        if (out ~ ("^[ \t]*(function[ \t]+)?" scope "[ \t]*\\(\\)") || out ~ ("^[ \t]*function[ \t]+" scope "([ \t{]|$)")) {
+            insc = 1; depth = 0; started = 0
+        }
+    }
+    if (insc) {
+        print out
+        depth += opens - closes
+        if (opens > 0) started = 1
+        if (started && depth <= 0) insc = 0
+    } else print ""
+}
+'
+
+# _cn_strip_file <file> — prints the file with carriers removed (see table).
+_cn_strip_file() {
+    _cn_sl=${CN_LANG:-}
+    if [ -z "$_cn_sl" ]; then
+        case $1 in *.go) _cn_sl=go ;; *) _cn_sl=sh ;; esac
+    fi
+    awk -v lang="$_cn_sl" -v scope="${CN_SCOPE_FUNC:-}" "$_cn_strip_awk" "$1"
+}
+
 # cn_count_noncarrier <flags> <pattern> <target...>
-#   As cn_count, but a match on a COMMENT line does not count. A comment that
-#   MENTIONS a symbol is a CARRIER, not a use of it (§11.4.201(7)(a)) — this is
-#   the difference between "the classifier is called" and "the classifier is
-#   described in a doc comment".
+#   As cn_count, but only text that survives the carrier stripper is searched
+#   (see the decision table above). File SELECTION (-R, --include, --exclude)
+#   is done by grep -l over the raw targets; the counting is done on the
+#   stripped stream with the selection flags removed.
 cn_count_noncarrier() {
     _cn_flags=$1; shift
     _cn_pat=$1;   shift
+    _cn_cflags=''
+    for _cn_w in $_cn_flags; do
+        case $_cn_w in
+            -R|-r|--include=*|--exclude=*|--exclude-dir=*|--include-dir=*) ;;
+            *) _cn_cflags="$_cn_cflags $_cn_w" ;;
+        esac
+    done
     # shellcheck disable=SC2086
-    _cn_out=$(grep $_cn_flags -h -e "$_cn_pat" "$@" 2>/dev/null)
-    CN_RC=$?
-    CN_COUNT=$(printf '%s\n' "$_cn_out" | awk '
-        {
-            line = $0
-            sub(/^[ \t]+/, "", line)
-            if (line == "")            next
-            if (line ~ /^\/\//)        next   # Go / C++ line comment
-            if (line ~ /^#/)           next   # shell / YAML comment
-            if (line ~ /^\*/)          next   # continuation of a block comment
-            if (line ~ /^\/\*/)        next   # block-comment opener
-            n++
-        }
-        END { print n + 0 }')
+    _cn_files=$(grep $_cn_flags -l -e '' "$@" 2>/dev/null)
+    _cn_lrc=$?
+    CN_COUNT=0
+    if [ "$_cn_lrc" -ge 2 ]; then CN_RC=$_cn_lrc; return 0; fi
+    _cn_total=0
+    _cn_ifs=$IFS
+    IFS='
+'
+    for _cn_f in $_cn_files; do
+        IFS=$_cn_ifs
+        _cn_s=$(_cn_strip_file "$_cn_f")
+        # shellcheck disable=SC2086
+        _cn_c=$(printf '%s\n' "$_cn_s" | grep $_cn_cflags -c -e "$_cn_pat" 2>/dev/null)
+        _cn_total=$((_cn_total + ${_cn_c:-0}))
+    done
+    IFS=$_cn_ifs
+    CN_COUNT=$_cn_total
+    if [ "$_cn_total" -gt 0 ]; then CN_RC=0; else CN_RC=1; fi
     return 0
 }
 
@@ -394,6 +535,53 @@ cn_selftest() {
     { cn_pass ALPHA 'a'; cn_fail BETA 'b'; } > "$_st_dir/verdicts.out"
     _st VER-1-named-read FAIL "$(cn_verdict_of "$_st_dir/verdicts.out" BETA)" 'reads the named assertion'
     _st VER-2-unknown-id ABSENT_ID "$(cn_verdict_of "$_st_dir/verdicts.out" NOSUCH)" 'unknown id is ABSENT_ID, not empty'
+
+    # CAR-*: the carrier class, enumerated by PROPERTY (decision table above).
+    # Each fixture holds the token T = RealTok in exactly one shape.
+    _car() { # _car <id> <expected PRESENT|ABSENT> <lang> <file-content-printf-arg> <note>
+        printf '%b' "$4" > "$_st_dir/car_fix"
+        CN_LANG=$3 cn_certified_absence_noncarrier '-E' 'Anchor' 'RealTok' "$_st_dir/car_fix"
+        _st "$1" "$2" "$CN_RESULT" "$5"
+        unset CN_LANG
+    }
+    _car CAR-sh-code PRESENT sh 'Anchor\nRealTok\n' 'plain code line counts'
+    _car CAR-sh-wholeline ABSENT sh 'Anchor\n# RealTok\n' 'whole-line # comment is a carrier'
+    _car CAR-sh-indented-comment ABSENT sh 'Anchor\n    # RealTok\n' 'indented comment is a carrier'
+    _car CAR-sh-trailing ABSENT sh 'Anchor\nfoo # RealTok\n' 'TRAILING comment on real code is a carrier'
+    _car CAR-sh-trailing-keeps-code PRESENT sh 'Anchor\nRealTok # note\n' 'code before a trailing comment still counts'
+    _car CAR-sh-hash-in-dq PRESENT sh 'Anchor\necho "# RealTok"\n' '# inside double quotes is data, not a comment'
+    _car CAR-sh-hash-in-sq PRESENT sh "Anchor\\necho '# RealTok'\\n" '# inside single quotes is data, not a comment'
+    _car CAR-sh-hash-nonword PRESENT sh 'Anchor\necho ${#x} RealTok\n' '${#x} is not a comment start'
+    _car CAR-sh-colon-heredoc ABSENT sh "Anchor\\n: <<'DOC'\\nRealTok\\nDOC\\n" 'body of a : <<DOC doc block is a carrier'
+    _car CAR-sh-cat-heredoc PRESENT sh 'Anchor\ncat <<EOF\nRealTok\nEOF\n' 'body of a cat <<EOF is emitted data (code)'
+    _car CAR-sh-after-heredoc PRESENT sh "Anchor\\n: <<'DOC'\\nx\\nDOC\\nRealTok\\n" 'code after a doc block counts again'
+    _car CAR-sh-case-star-arm PRESENT sh 'Anchor\ncase $x in\n  *) echo RealTok ;;\nesac\n' 'a *) case arm is code, not a comment'
+    _car CAR-sh-case-star-arm-flush PRESENT sh 'Anchor\n*) RealTok ;;\n' 'flush-left *) is code'
+    _car CAR-sh-sq-holds-dq ABSENT sh "Anchor\\necho '\"' # RealTok\\n" 'a " inside single quotes does not open a double-quoted span; the trailing comment is still a carrier'
+    _car CAR-sh-multiline-dq PRESENT sh 'Anchor\necho "a\n# RealTok"\n' 'a # at line start INSIDE a multi-line double-quoted string is data'
+    _car CAR-go-rawstring-slashes PRESENT go 'Anchor\ns := `\n// RealTok\n`\n' '// on a raw-string body line is data, not a comment'
+    _car CAR-go-code PRESENT go 'Anchor\nx := RealTok(c)\n' 'plain Go code counts'
+    _car CAR-go-wholeline ABSENT go 'Anchor\n// RealTok\n' 'whole-line // is a carrier'
+    _car CAR-go-trailing ABSENT go 'Anchor\nfoo() // RealTok\n' 'trailing // is a carrier'
+    _car CAR-go-block-oneline ABSENT go 'Anchor\n/* RealTok */\n' 'one-line block comment is a carrier'
+    _car CAR-go-block-body ABSENT go 'Anchor\n/*\n RealTok\n*/\n' 'unprefixed block-comment body is a carrier'
+    _car CAR-go-block-then-code PRESENT go 'Anchor\n/* c */ RealTok(c)\n' 'code after a block comment counts'
+    _car CAR-go-deref PRESENT go 'Anchor\n*p = RealTok(c)\n' 'a *-prefixed deref line is code'
+    _car CAR-go-string PRESENT go 'Anchor\ns := "// RealTok"\n' '// inside a string literal is data'
+    _car CAR-go-rawstring PRESENT go 'Anchor\ns := `\nRealTok\n`\n' 'raw string body is data'
+
+    # SCOPE-*: seam identity (CN_SCOPE_FUNC) is part of the instrument.
+    _scp() { # _scp <id> <expected> <file-content> <note>
+        printf '%b' "$3" > "$_st_dir/scp_fix"
+        CN_SCOPE_FUNC=seam cn_certified_absence_noncarrier '-E' 'seam(\(|[[:space:]])' 'RealTok|RealTok2' "$_st_dir/scp_fix"
+        _st "$1" "$2" "$CN_RESULT" "$4"
+        unset CN_SCOPE_FUNC
+    }
+    _scp SCOPE-in-body PRESENT 'seam() {\n  echo RealTok\n}\n' 'emitter inside the seam body is found'
+    _scp SCOPE-sibling-only ABSENT 'seam() { :; }\nother() {\n  echo RealTok\n}\n' 'emitter only in a sibling function is NOT the seam'
+    _scp SCOPE-seam-absent INSTRUMENT_BLIND 'other() {\n  echo RealTok\n}\n' 'absent seam is BLIND, never a certified absence'
+    _scp SCOPE-brace-next-line PRESENT 'seam()\n{\n  echo RealTok\n}\n' 'brace on the next line'
+    _scp SCOPE-nested-braces ABSENT 'seam() {\n  x=${y}\n  if a; then { :; }; fi\n}\nother() { echo RealTok; }\n' 'nested braces do not leak past the seam end'
 
     printf 'SELFTEST-SUMMARY%sbad=%s\n' "$CN_TAB" "$_st_fail"
     [ "$_st_fail" -eq 0 ] || return 1

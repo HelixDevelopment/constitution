@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T05:32:00Z |
+| Last modified | 2026-12-18T00:00:00Z |
 | Status | active |
 
 ## Table of contents
 
 - [Overview](#overview)
 - [Why a bare-literal needle is not enough — three measured traps](#why-a-bare-literal-needle-is-not-enough-three-measured-traps)
+- [Carrier decision table and seam scope](#carrier-decision-table-and-seam-scope)
 - [Public API](#public-api)
 - [Consumed by](#consumed-by)
 - [What a wrong result means](#what-a-wrong-result-means)
@@ -42,6 +43,10 @@ each of which a literal needle sails straight through while the real query dies:
 
 This is why the same file must provide both a live needle runner (`cn_count`) and the class-matching
 predicates (`cn_pattern_class`, `cn_needle_covers`) rather than a single "does the needle match" helper.
+
+## Carrier decision table and seam scope
+
+`cn_count_noncarrier` strips carriers per property, for shell and Go, before counting (`CN_LANG=sh|go`, default by `*.go`). Whole-line and trailing comments, `/* */` bodies and `: <<'DOC'` / `true <<` doc blocks are carriers; text in quotes or raw strings, `${#x}`, `*)` case arms, `*p = f()` dereferences and bodies of other heredocs are code. `CN_SCOPE_FUNC=<name>` limits both needle and query to that shell function's body, so seam identity is part of the instrument and an absent seam is `INSTRUMENT_BLIND`. The self-test carries a fixture for each shape (`CAR-*`, `SCOPE-*`).
 
 ## Public API
 
