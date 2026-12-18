@@ -3957,6 +3957,7 @@ class Con537ForwardFix(unittest.TestCase):
         hidden_rc=0,
         inputs="",
         inputs_rc=1,
+        pre_hidden=None,
     ):
         """work_tree_left_target_content with scripted status / ls-tree / config / cat-file answers; returns
         (result, runner). ``index_out`` defaults to an index that has every path of the target tree with another blob
@@ -3991,7 +3992,7 @@ class Con537ForwardFix(unittest.TestCase):
 
         r = scripted_runner(script)
         repo = E.Repo(root, ".", 0, None)
-        return E.work_tree_left_target_content(r, repo, SHA, index_out), r
+        return E.work_tree_left_target_content(r, repo, SHA, index_out, pre_hidden), r
 
     def put(self, name, data):
         full = os.path.join(self.tmp, name)
@@ -4560,11 +4561,16 @@ class Con537ForwardFix(unittest.TestCase):
     def test_inv_i21_render_inputs_configured_are_not_decided(self):
         self.put("README", b"a user edit\n")
         tree = self.tree_rec("100644", self.hash_obj(b"target\n"), "README")
-        for line in ("filter.lfs.smudge git-lfs smudge\n", "core.autocrlf true\n", "core.eol crlf\n",
-                     "core.attributesfile /x/attrs\n", "filter.nd.clean cat\n"):
+        for line in ("filter.lfs.smudge git-lfs smudge\n", "filter.lfs.process git-lfs filter-process\n", "core.autocrlf true\n",
+                     "core.autocrlf\n", "core.eol crlf\n", "core.eol native\n", "core.attributesfile /x/attrs\n",
+                     "core.autocrlf false\ncore.autocrlf true\n"):
             res, r = self.run_cmp(" M README\0", tree, inputs=line, inputs_rc=0, cat={"README": "target\n"})
             self.assertTrue(res, line)
             self.assertEqual([a for _, a in r.seen if a[0] == "cat-file"], [], line)  # no program is run
+        # round 4 (N3): settings whose effective value renders nothing do not blame a user's edit
+        for line in ("filter.nd.clean cat\n", "filter.nd.required true\n", "core.autocrlf false\n", "core.autocrlf input\n",
+                     "core.eol lf\n", "core.autocrlf true\ncore.autocrlf false\n"):
+            self.assertFalse(self.run_cmp(" M README\0", tree, inputs=line, inputs_rc=0, cat={"README": "target\n"})[0], line)
         self.assertTrue(self.run_cmp(" M README\0", tree, inputs_rc=128, cat={"README": "target\n"})[0])
         # golden-FALSE: nothing configured (rc 1): the user edit is told apart from the write's content
         self.assertFalse(self.run_cmp(" M README\0", tree, inputs_rc=1, cat={"README": "target\n"})[0])
@@ -4594,9 +4600,15 @@ class Con537ForwardFix(unittest.TestCase):
         self.assertFalse(self.run_cmp("", tree, index_out=index, hidden="h mod.txt\0",
                                       cat={"mod.txt": "target\n"})[0])
         self.assertFalse(self.run_cmp("", tree, index_out=index, hidden="H mod.txt\0")[0])  # an ordinary tag is nothing
-        # a skip-worktree path outside the work tree (a sparse checkout) is not a leftover
+        # a skip-worktree path that the target changes and that is absent: the state before the write is not recorded,
+        # so it may have been removed by the write: blamed (round 4, N1; stated cost for a sparse checkout)
         os.unlink(os.path.join(self.tmp, "mod.txt"))
-        self.assertFalse(self.run_cmp("", tree, index_out=index, hidden="S mod.txt\0")[0])
+        self.assertTrue(self.run_cmp("", tree, index_out=index, hidden="S mod.txt\0")[0])
+        # a hidden path the target leaves alone (same blob) is never a candidate, absent or not (round 4, N4)
+        same = "100644 %s 0\tmod.txt\0" % self.hash_obj(b"target\n")
+        self.assertFalse(self.run_cmp("", tree, index_out=same, hidden="S mod.txt\0")[0])
+        self.put("mod.txt", b"target\n")
+        self.assertFalse(self.run_cmp("", tree, index_out=same, hidden="h mod.txt\0")[0])
 
     def test_inv_i25_assume_unchanged_path_the_target_removes(self):
         index = "100644 %s 0\tgone.txt\0" % ("1" * 40)
@@ -4604,7 +4616,39 @@ class Con537ForwardFix(unittest.TestCase):
         self.put("gone.txt", b"mine\n")
         self.assertFalse(self.run_cmp("", "", index_out=index, hidden="h gone.txt\0")[0])  # still there: not the write's
         os.unlink(os.path.join(self.tmp, "gone.txt"))
-        self.assertFalse(self.run_cmp("", "", index_out=index, hidden="S gone.txt\0")[0])  # skip-worktree: absent is normal
+        self.assertTrue(self.run_cmp("", "", index_out=index, hidden="S gone.txt\0")[0])  # round 4 (N1): skip-worktree too
+
+    def test_inv_i37_every_lower_case_tag_is_a_hidden_path(self):  # R03: not only the tag h; R02: one byte is a name
+        index = "100644 %s 0\tx\0" % ("1" * 40)
+        for tag in ("h", "s", "f", "z", "S"):
+            self.assertTrue(self.run_cmp("", "", index_out=index, hidden=tag + " x\0")[0], tag)  # gone: blamed (unknown before)
+        self.assertFalse(self.run_cmp("", "", index_out=index, hidden="H x\0")[0])  # an ordinary tag is nothing
+        self.assertFalse(self.run_cmp("", "", index_out=index, hidden="h x\0", pre_hidden=frozenset())[0])  # absent before
+
+    def test_inv_i42_ignored_clobber_names_that_decode_alike_only_ever_add_a_hit(self):
+        # the decoded-names class, safe direction: an ignored file and a target path that differ only in undecodable
+        # bytes compare equal as text: a (false) hit that blocks the move, never a missed one
+        def raw(b):
+            x = E.RawText(b.decode("utf-8", "replace"))
+            x.raw = b
+            return x
+
+        def script(repo, args):
+            if args[0] == "ls-files":
+                return ("exit", 0, raw(b"a\xe9\0"), "")
+            if args[0] == "ls-tree":
+                return ("exit", 0, raw(b"a\xe8\0"), "")
+            raise AssertionError(args)
+
+        self.assertEqual(len(E.ignored_clobbers(scripted_runner(script), self.tmp, SHA)), 1)
+
+    def test_inv_i39_next_run_hidden_read_that_does_not_answer_keeps_the_marker(self):
+        def script(repo, args):
+            if args[0] == "ls-files" and args[1] == "-v":
+                return ("exit", 128, "", "boom")
+            raise AssertionError(args)
+
+        self.assertTrue(E.earlier_write_left_hidden(scripted_runner(script), E.Repo(self.tmp, ".", 0, None), "fast-forward", self.tmp))
 
     def test_inv_i28_user_content_with_a_replacement_character_is_a_user_edit(self):
         self.put("README", b"\xef\xbf\xbd only\n")  # the three bytes of U+FFFD in the file
@@ -4723,6 +4767,23 @@ class Con537RealGit(unittest.TestCase):
 
     GIT = __import__("shutil").which("git")
 
+    def setUp(self):
+        # CON-537 round 4 (N3): a real-git member must not depend on the host's global or system git configuration
+        # (core.autocrlf, git-lfs filter.* ...): the golden-FALSE members hold only on a host whose config carries none
+        self._pre_hidden = {}
+        saved = dict((k, os.environ.get(k)) for k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"))
+        os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+        os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+        self.addCleanup(self._restore_env, saved)
+
+    @staticmethod
+    def _restore_env(saved):
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
     def g(self, repo, *a, inp=None, check=True):
         import subprocess
 
@@ -4796,6 +4857,8 @@ class Con537RealGit(unittest.TestCase):
             before_fail(repo)
         head = self.g(repo, "rev-parse", "HEAD").strip()
         idx0 = self.g(repo, "ls-files", "-s", "-z")
+        e0 = fresh_engine("con537_pre_hidden")  # what the engine reads right before a write (hidden_present_before)
+        self._pre_hidden[repo] = e0.hidden_present_before(e0.Runner(self.GIT, 30, e0.time.monotonic() + 600), e0.Repo(repo, ".", 0, None))
 
         def limits():
             signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
@@ -4818,7 +4881,8 @@ class Con537RealGit(unittest.TestCase):
         r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
         rp = e2.Repo(repo, ".", 0, None)
         rp.rec["head_before"] = head
-        return e2.write_settled(r, rp, "fast-forward", tid, e2.GitResult(True, 128, "", "", None), idx0)
+        return e2.write_settled(r, rp, "fast-forward", tid, e2.GitResult(True, 128, "", "", None), idx0,
+                                self._pre_hidden.get(repo))
 
     # -- the members; each asserts the state git left and then the verdict (False = a half-done write is shown) --
     def test_real_modified_path_holding_the_target_is_not_settled(self):
@@ -5146,6 +5210,416 @@ class Con537RealGit(unittest.TestCase):
         with open(os.path.join(sc[0], "mod.txt"), "w") as f:
             f.write("a user edit\n")
         self.assertFalse(self.settled(*sc))  # not provable without running the program: not settled
+
+
+class Con537RealGitRound4(Con537RealGit):
+    """CON-537 round 4 (review round 3, N1 to N5): the hidden-path class (index tag x what the target does x work-tree
+    state before and after x the next run's marker decision), the decoded-names class, and the render-inputs rule.
+    Reviewer tests of round 3 (harness/reviewer_tests_r3.py) are adopted here as test_rv3_*."""
+
+    USER = b"a user edit made in the window\n"
+
+    def put(self, repo, rel, data):
+        with open(os.path.join(repo, rel), "wb") as f:
+            f.write(data)
+
+    def hide(self, tag, name):
+        flags = {"h": ["--assume-unchanged"], "S": ["--skip-worktree"], "s": ["--assume-unchanged", "--skip-worktree"]}[tag]
+        return lambda r: self.g(r, "update-index", *flags, name)
+
+    # ---- N1: hidden path x target removes it x present before the write (tags h, S, s) ----
+    def test_rv3_RED_n1_skip_worktree_file_the_write_removed_is_not_settled(self):
+        sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"committed defaults\n"}, {"local.cfg": None},
+                           before_fail=self.hide("S", "local.cfg"))
+        self.assertFalse(os.path.lexists(os.path.join(sc[0], "local.cfg")), "the failed write removed the file")
+        self.assertEqual(self.g(sc[0], "status", "--porcelain"), "", "status shows nothing (skip-worktree)")
+        self.assertFalse(self.settled(*sc))
+
+    def test_inv_i37_hidden_path_removed_by_the_write_is_blamed_for_every_tag(self):
+        for tag in ("h", "S", "s"):
+            sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"committed defaults\n"}, {"local.cfg": None},
+                               before_fail=self.hide(tag, "local.cfg"))
+            self.assertFalse(os.path.lexists(os.path.join(sc[0], "local.cfg")), tag)
+            self.assertFalse(self.settled(*sc), tag)
+
+    def test_inv_i37_hidden_path_the_target_removes_and_the_user_modified_is_settled(self):
+        # golden-FALSE: with local content git refuses the merge at once (nothing removed): the file is the user's
+        for tag in ("h", "S"):
+            def mod(r, tag=tag):
+                self.put(r, "local.cfg", b"my local settings\n")
+                self.hide(tag, "local.cfg")(r)
+
+            sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"committed defaults\n"}, {"local.cfg": None}, before_fail=mod)
+            self.assertEqual(self.rd(os.path.join(sc[0], "local.cfg")), b"my local settings\n", tag)
+            self.assertTrue(self.settled(*sc), tag)
+
+    def test_inv_i37_hidden_path_absent_before_the_write_is_not_the_writes(self):
+        # golden-FALSE (a sparse checkout): absent BEFORE the write (read right before it), the write had nothing to
+        # remove; when the state before is unknown (None) the path is blamed (fail closed)
+        def sparse(r):
+            self.g(r, "update-index", "--skip-worktree", "local.cfg")
+            os.unlink(os.path.join(r, "local.cfg"))
+
+        sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"committed defaults\n"}, {"local.cfg": None}, before_fail=sparse)
+        self.assertEqual(self._pre_hidden[sc[0]], frozenset())
+        self.assertTrue(self.settled(*sc))
+        self._pre_hidden[sc[0]] = None
+        self.assertFalse(self.settled(*sc))
+
+    def test_inv_i37_hidden_path_the_target_changes_and_that_is_gone_is_blamed(self):
+        # a changed hidden path: the write removes the old file before it creates the new one
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, before_fail=self.hide("S", "mod.txt"))
+        os.unlink(os.path.join(sc[0], "mod.txt"))
+        self.assertFalse(self.settled(*sc))
+
+    def test_inv_i37_one_byte_hidden_path_is_a_hidden_path(self):  # R02: a one-byte name is a name
+        sc = self.scenario({"x": b"committed\n", "keep.txt": b"k\n"}, {"x": None}, before_fail=self.hide("h", "x"))
+        self.assertFalse(os.path.lexists(os.path.join(sc[0], "x")))
+        self.assertFalse(self.settled(*sc))
+
+    # ---- N4: a hidden path the target does not change is never a candidate ----
+    def test_rv3_RED_n4_untouched_assume_unchanged_file_does_not_blame_a_users_edit(self):
+        sc = self.scenario({"mod.txt": b"old\n", "au.txt": b"au content\n"}, {"mod.txt": b"new\n"},
+                           before_fail=self.hide("h", "au.txt"))
+        self.assertEqual(self.rd(os.path.join(sc[0], "mod.txt")), b"new\n")
+        self.put(sc[0], "mod.txt", self.USER)
+        self.assertTrue(self.settled(*sc))
+
+    def test_inv_i38_untouched_hidden_path_never_blames_a_users_edit_every_tag(self):
+        for tag in ("h", "S", "s"):
+            sc = self.scenario({"mod.txt": b"old\n", "au.txt": b"au content\n"}, {"mod.txt": b"new\n"},
+                               before_fail=self.hide(tag, "au.txt"))
+            self.put(sc[0], "mod.txt", self.USER)
+            self.assertTrue(self.settled(*sc), tag)
+
+    def test_inv_i38_untouched_hidden_path_does_not_hide_a_real_write_leftover(self):
+        sc = self.scenario({"mod.txt": b"old\n", "au.txt": b"au content\n"}, {"mod.txt": b"new\n"},
+                           before_fail=self.hide("h", "au.txt"))
+        self.assertEqual(self.rd(os.path.join(sc[0], "mod.txt")), b"new\n")
+        self.assertFalse(self.settled(*sc))  # the target's content is still there: the write's
+
+    def test_rv3_ctl_n4_users_edit_without_hidden_file_is_settled(self):
+        sc = self.scenario({"mod.txt": b"old\n", "au.txt": b"au content\n"}, {"mod.txt": b"new\n"})
+        self.put(sc[0], "mod.txt", self.USER)
+        self.assertTrue(self.settled(*sc))
+
+    # ---- N1 second half: the next run's marker decision reads the hidden paths too ----
+    def _marker(self, repo, target, op="fast-forward"):
+        e2 = fresh_engine("con537_r4")
+        r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
+        rp = e2.Repo(repo, ".", 0, None)
+        gd = os.path.join(repo, ".git")
+        e2.write_marker(gd, op, target, "run", "run:1:1")
+        return e2, r, rp, gd
+
+    def test_inv_i39_next_run_keeps_a_marker_for_a_hidden_path_the_write_removed(self):
+        for tag in ("h", "S"):
+            sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"committed defaults\n"}, {"local.cfg": None},
+                               before_fail=self.hide(tag, "local.cfg"))
+            self.assertEqual(self.g(sc[0], "status", "--porcelain"), "")  # what the old next-run rule read: clean
+            e2, r, rp, gd = self._marker(sc[0], sc[1])
+            self.assertTrue(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd), tag)
+
+    def test_inv_i39_next_run_clears_when_no_hidden_path_is_involved(self):
+        sc = self.scenario({"mod.txt": b"old\n", "au.txt": b"au\n"}, {"mod.txt": b"new\n"}, before_fail=self.hide("h", "au.txt"))
+        self.put(sc[0], "mod.txt", b"old\n")  # the user restored the file
+        e2, r, rp, gd = self._marker(sc[0], sc[1])
+        self.assertFalse(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))  # au.txt: the target leaves it alone
+
+    def test_inv_i39_next_run_keeps_a_marker_for_a_hidden_path_holding_the_targets_content(self):
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, before_fail=self.hide("h", "mod.txt"))
+        self.assertEqual(self.rd(os.path.join(sc[0], "mod.txt")), b"new\n")
+        e2, r, rp, gd = self._marker(sc[0], sc[1])
+        self.assertTrue(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))
+
+    def test_inv_i39_next_run_without_a_hidden_path_or_for_a_stage_pin_is_not_kept(self):
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.put(sc[0], "mod.txt", b"old\n")
+        e2, r, rp, gd = self._marker(sc[0], sc[1])
+        self.assertFalse(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))
+        self.assertFalse(e2.earlier_write_left_hidden(r, rp, "stage-pin", gd))
+
+    def test_inv_i39_a_stage_pin_marker_has_no_hidden_path_of_its_own(self):
+        sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"d\n"}, {"local.cfg": None}, before_fail=self.hide("S", "local.cfg"))
+        e2, r, rp, gd = self._marker(sc[0], sc[1], "stage-pin")
+        self.assertTrue(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))
+        self.assertFalse(e2.earlier_write_left_hidden(r, rp, "stage-pin", gd))
+
+    def test_inv_i39_unreadable_marker_target_is_conservative_for_a_hidden_path(self):
+        sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"d\n"}, {"local.cfg": None}, before_fail=self.hide("S", "local.cfg"))
+        e2, r, rp, gd = self._marker(sc[0], "not-a-sha")
+        self.assertTrue(e2.earlier_write_left_hidden(r, rp, "unknown", gd))
+
+    # ---- N3: render inputs by effective value ----
+    def test_rv3_RED_n3_autocrlf_false_does_not_blame_a_users_edit(self):
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, config=(("core.autocrlf", "false"),))
+        self.put(sc[0], "mod.txt", self.USER)
+        self.assertTrue(self.settled(*sc))
+
+    def test_rv3_RED_n3_global_autocrlf_input_does_not_blame_a_users_edit(self):
+        import tempfile
+
+        fd, cfg = tempfile.mkstemp(prefix="gcfg.")
+        os.write(fd, b"[core]\n\tautocrlf = input\n")
+        os.close(fd)
+        self.addCleanup(os.unlink, cfg)
+        os.environ["GIT_CONFIG_GLOBAL"] = cfg  # restored by setUp's cleanup
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.put(sc[0], "mod.txt", self.USER)
+        self.assertTrue(self.settled(*sc))
+
+    def _render_inputs(self, *pairs):
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        for k, v in pairs:
+            self.g(sc[0], "config", k, v)
+        e2 = fresh_engine("con537_ri")
+        r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
+        return e2.render_inputs_configured(r, e2.Repo(sc[0], ".", 0, None))
+
+    def test_inv_i40_render_inputs_by_effective_value(self):
+        self.assertFalse(self._render_inputs())
+        for v in ("false", "no", "off", "0", "FALSE", "input", "Input"):
+            self.assertFalse(self._render_inputs(("core.autocrlf", v)), v)
+        for v in ("true", "yes", "on", "1", "weird", ""):
+            self.assertTrue(self._render_inputs(("core.autocrlf", v)), v)
+        self.assertFalse(self._render_inputs(("core.eol", "lf")))
+        for v in ("crlf", "native", "x"):
+            self.assertTrue(self._render_inputs(("core.eol", v)), v)
+        self.assertTrue(self._render_inputs(("core.attributesfile", "/nowhere")))
+        self.assertTrue(self._render_inputs(("filter.lfs.smudge", "git-lfs smudge")))
+        self.assertTrue(self._render_inputs(("filter.x.process", "prog")))
+        self.assertFalse(self._render_inputs(("filter.x.clean", "cat")))  # a clean filter does not render
+        self.assertFalse(self._render_inputs(("filter.x.required", "true")))
+
+    def test_inv_i40_last_value_of_autocrlf_wins(self):
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.g(sc[0], "config", "--add", "core.autocrlf", "true")
+        self.g(sc[0], "config", "--add", "core.autocrlf", "false")
+        e2 = fresh_engine("con537_ri2")
+        r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
+        self.assertFalse(e2.render_inputs_configured(r, e2.Repo(sc[0], ".", 0, None)))
+        self.g(sc[0], "config", "--add", "core.autocrlf", "true")
+        self.assertTrue(e2.render_inputs_configured(r, e2.Repo(sc[0], ".", 0, None)))
+
+    def test_inv_i40_suite_is_hermetic_against_the_hosts_global_config(self):
+        import tempfile
+
+        self.assertEqual(os.environ.get("GIT_CONFIG_NOSYSTEM"), "1")
+        self.assertEqual(os.environ.get("GIT_CONFIG_GLOBAL"), os.devnull)
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.assertEqual(self.g(sc[0], "config", "--show-scope", "--get-regexp", "^core\\.autocrlf$", check=False), "")
+
+    # ---- N2: the decoded-names class ----
+    def _gitlink_rename(self, a, b):
+        import shutil
+        import subprocess
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="con537r4.")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        repo = os.path.join(tmp, "r")
+        os.mkdir(repo)
+        self.g(repo, "init", "-q", "-b", "main")
+        self.put(repo, "keep.txt", b"k\n")
+        self.g(repo, "add", "-A")
+        self.g(repo, "commit", "-qm", "c0")
+        c0 = self.g(repo, "rev-parse", "HEAD").strip()
+        self.g(repo, "update-index", "--add", "--cacheinfo", "160000,%s,%s" % (c0, os.fsdecode(a)))
+        self.g(repo, "commit", "-qm", "base")
+        self.g(repo, "rm", "-q", "--cached", os.fsdecode(a))
+        self.g(repo, "update-index", "--add", "--cacheinfo", "160000,%s,%s" % (c0, os.fsdecode(b)))
+        self.g(repo, "commit", "-qm", "target")
+        tid = self.g(repo, "rev-parse", "HEAD").strip()
+        self.g(repo, "reset", "-q", "--hard", "HEAD~1")
+        os.makedirs(os.path.join(os.fsencode(repo), a), exist_ok=True)
+        head = self.g(repo, "rev-parse", "HEAD").strip()
+        idx0 = subprocess.run([self.GIT, "-C", repo, "ls-files", "-s", "-z"], stdout=subprocess.PIPE, check=True).stdout
+        lock = os.path.join(repo, ".git", "refs", "heads", "main.lock")
+        with open(lock, "x"):
+            pass
+        p = subprocess.run([self.GIT, "-C", repo, "-c", "core.hooksPath=/dev/null", "merge", "--ff-only", tid],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        os.unlink(lock)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual(self.g(repo, "rev-parse", "HEAD").strip(), head)
+        idx1 = subprocess.run([self.GIT, "-C", repo, "ls-files", "-s", "-z"], stdout=subprocess.PIPE, check=True).stdout
+        self.assertNotEqual(idx1, idx0, "the failed write changed the index bytes")
+        e2 = fresh_engine("con537_r4n2")
+        r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
+        return repo, tid, head, idx0, idx1, e2, r
+
+    def _settled_pre(self, repo, tid, head, idx0, e2, r):
+        pre = e2.RawText(idx0.decode("utf-8", "replace"))
+        pre.raw = idx0
+        rp = e2.Repo(repo, ".", 0, None)
+        rp.rec["head_before"] = head
+        return e2.write_settled(r, rp, "fast-forward", tid, e2.GitResult(True, 128, "", "", None), pre)
+
+    def test_rv3_RED_n2_index_changed_only_in_undecodable_bytes_is_not_settled(self):
+        repo, tid, head, idx0, idx1, e2, r = self._gitlink_rename(b"sub\xe9", b"sub\xe8")
+        self.assertEqual(idx1.decode("utf-8", "replace"), idx0.decode("utf-8", "replace"), "same decoded text")
+        self.assertFalse(self._settled_pre(repo, tid, head, idx0, e2, r))
+
+    def test_rv3_ctl_n2_ascii_gitlink_rename_is_not_settled(self):
+        repo, tid, head, idx0, idx1, e2, r = self._gitlink_rename(b"suba", b"subb")
+        self.assertFalse(self._settled_pre(repo, tid, head, idx0, e2, r))
+
+    def test_inv_i41_a_plain_text_pre_index_with_a_replacement_character_is_not_settled(self):
+        repo, tid, head, idx0, idx1, e2, r = self._gitlink_rename(b"suba", b"subb")
+        self.assertFalse(e2.write_settled(r, e2.Repo(repo, ".", 0, None), "fast-forward", tid,
+                                          e2.GitResult(True, 128, "", "", None), idx0.decode("utf-8", "replace") + "\ufffd"))
+
+    def test_inv_i41_two_equal_plain_text_index_listings_with_a_replacement_character_are_not_settled(self):
+        # plain text (no exact bytes) on BOTH sides, equal: equal lossy text proves nothing about the bytes
+        repo, tid, head, idx0, idx1, e2, r = self._gitlink_rename(b"suba", b"subb")
+        plain = "160000 %s 0\tsub\ufffd\0" % ("1" * 40)
+
+        class Fake(e2.Runner):
+            def run(self, cwd, args, **kw):
+                if args[:3] == ["ls-files", "-s", "-z"]:
+                    return e2.GitResult(True, 0, plain, "", None)
+                return e2.Runner.run(self, cwd, args, **kw)
+
+        r2 = Fake(self.GIT, 30, e2.time.monotonic() + 600)
+        rp = e2.Repo(repo, ".", 0, None)
+        rp.rec["head_before"] = head
+        self.assertFalse(e2.write_settled(r2, rp, "fast-forward", tid, e2.GitResult(True, 128, "", "", None), plain))
+
+    def test_inv_i41_two_gitlinks_whose_names_decode_alike_are_unresolved_not_merged(self):
+        import subprocess
+
+        sc = self.scenario({"keep.txt": b"k\n"}, {"keep.txt": b"k2\n"})
+        c0 = self.g(sc[0], "rev-parse", "HEAD").strip()
+        for n in (b"sub\xe9", b"sub\xe8"):
+            self.g(sc[0], "update-index", "--add", "--cacheinfo", "160000,%s,%s" % (c0, os.fsdecode(n)))
+        e2 = fresh_engine("con537_r4c")
+        r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
+        self.assertIsNone(e2.index_gitlinks(r, sc[0]))  # two names, one decoded key: no answer, never one entry
+        subprocess.run([self.GIT, "-C", sc[0], "update-index", "--force-remove", os.fsdecode(b"sub\xe9"), os.fsdecode(b"sub\xe8")], check=True)
+        self.assertEqual(e2.index_gitlinks(r, sc[0]), {})
+
+    def test_inv_i41_head_and_target_gitlink_reads_refuse_colliding_names(self):
+        sc = self.scenario({"keep.txt": b"k\n"}, {"keep.txt": b"k2\n"})
+        c0 = self.g(sc[0], "rev-parse", "HEAD").strip()
+        for n in (b"sub\xe9", b"sub\xe8"):
+            self.g(sc[0], "update-index", "--add", "--cacheinfo", "160000,%s,%s" % (c0, os.fsdecode(n)))
+        self.g(sc[0], "commit", "-qm", "two gitlinks")
+        e2 = fresh_engine("con537_r4d")
+        r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
+        self.assertIsNone(e2.head_gitlinks(r, sc[0]))
+        self.assertIsNone(e2.tree_gitlinks(r, sc[0], self.g(sc[0], "rev-parse", "HEAD").strip()))
+
+    def test_inv_i41_stage_pin_with_a_lossy_path_is_not_settled(self):
+        sc = self.scenario({"keep.txt": b"k\n"}, {"keep.txt": b"k2\n"})
+        e2 = fresh_engine("con537_r4e")
+        r = e2.Runner(self.GIT, 30, e2.time.monotonic() + 600)
+        parent = e2.Repo(sc[0], ".", 0, None)
+        child = e2.Repo(os.path.join(sc[0], "c"), "c", 1, parent)
+        child.rec["path_in_parent"] = "sub\ufffd"
+        child.rec["recorded_gitlink"] = None
+        self.assertFalse(e2.write_settled(r, child, "stage-pin", "x", e2.GitResult(True, 128, "", "", None), None))
+
+    # ---- N1 second half, through the real engine: the marker of an earlier write, the run's own decision ----
+    def _engine_run(self, mode, repo, home):
+        import subprocess
+        import tempfile
+
+        out = tempfile.mkdtemp(prefix="con537o.")
+        self.addCleanup(__import__("shutil").rmtree, out, True)
+        p = subprocess.run(
+            ["env", "HOME=" + home, "python3", "-I", E.__file__, mode, "--no-fetch", "--jobs", "1", "--root", repo,
+             "--out", os.path.join(out, "r"), "--run-id", "t"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=300,
+        )
+        with open(os.path.join(out, "r", "sync_report.json"), encoding="utf-8") as f:
+            return p.returncode, json.load(f)["repos"][0]
+
+    def _earlier_marker_repo(self, hide):
+        import tempfile
+
+        home = tempfile.mkdtemp(prefix="con537h.")
+        self.addCleanup(__import__("shutil").rmtree, home, True)
+        sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"committed defaults\n"}, {"local.cfg": None},
+                           before_fail=self.hide(hide, "local.cfg") if hide else None)
+        e2 = fresh_engine("con537_r4m")
+        e2.write_marker(os.path.join(sc[0], ".git"), "fast-forward", sc[1], "run", "run:1:1")
+        return sc, home
+
+    def test_inv_i39_the_engine_keeps_the_marker_of_a_write_that_removed_a_hidden_path(self):
+        for mode in ("--apply", "--dry-run"):
+            for hide in ("S", "h"):
+                sc, home = self._earlier_marker_repo(hide)
+                self.assertEqual(self.g(sc[0], "status", "--porcelain"), "")
+                rc, rec = self._engine_run(mode, sc[0], home)
+                self.assertIn("write-marker-kept:hidden-paths-of-fast-forward", rec.get("notes", []), (mode, hide))
+                self.assertTrue(os.path.exists(os.path.join(sc[0], ".git", E.WRITE_MARKER)), (mode, hide))
+                self.assertIn("write-interrupted-earlier:fast-forward", json.dumps(rec), (mode, hide))
+
+    def test_inv_i39_the_engine_clears_the_marker_when_the_target_removed_nothing_hidden(self):
+        sc, home = self._earlier_marker_repo(None)  # no hidden path: the old rule (status clean) stands
+        os.makedirs(os.path.join(sc[0], "x"), exist_ok=True)
+        self.put(sc[0], "local.cfg", b"committed defaults\n")  # the user has the file again; status clean
+        rc, rec = self._engine_run("--apply", sc[0], home)
+        self.assertIn("write-marker-cleared:fast-forward-left-nothing", rec.get("notes", []))
+        self.assertFalse(os.path.exists(os.path.join(sc[0], ".git", E.WRITE_MARKER)))
+
+    def _failing_ff_engine_run(self, hide, remove_before):
+        """The real engine (--apply --no-fetch) on a clone one commit behind whose target removes local.cfg; git's
+        merge is run by a PATH wrapper under a 16 KiB file-size limit, so the index write fails after the work tree
+        was rewritten (the failed-write shape of this fix). Returns (report record, marker present afterwards)."""
+        import subprocess
+        import tempfile
+
+        base = tempfile.mkdtemp(prefix="con537e.")
+        self.addCleanup(__import__("shutil").rmtree, base, True)
+        home = os.path.join(base, "home")
+        os.mkdir(home)
+        os.mkdir(os.path.join(base, "bin"))
+        wrapper = os.path.join(base, "bin", "git")
+        with open(wrapper, "w") as f:
+            f.write("#!/usr/bin/env bash\nfor a in \"$@\"; do\n  if [ \"$a\" = merge ]; then\n    ( trap '' XFSZ; ulimit -f 16; exec %s \"$@\" ); exit $?\n  fi\ndone\nexec %s \"$@\"\n" % (self.GIT, self.GIT))
+        os.chmod(wrapper, 0o755)
+        up, seed, work = (os.path.join(base, n) for n in ("U.git", "seed", "W"))
+        self.g(base, "init", "-q", "--bare", "-b", "main", up)
+        subprocess.run([self.GIT, "clone", "-q", up, seed], check=True, stderr=subprocess.DEVNULL)
+        for i in range(400):
+            self.put(seed, "pad_%03d.txt" % i, b"pad %d\n" % i)
+        self.put(seed, "keep.txt", b"k\n")
+        self.put(seed, "local.cfg", b"committed defaults\n")
+        self.g(seed, "add", "-A")
+        self.g(seed, "commit", "-qm", "base")
+        self.g(seed, "push", "-q", "origin", "main")
+        self.g(seed, "rm", "-q", "local.cfg")
+        self.g(seed, "commit", "-qm", "target")
+        self.g(seed, "push", "-q", "origin", "main")
+        subprocess.run([self.GIT, "clone", "-q", up, work], check=True, stderr=subprocess.DEVNULL)
+        self.g(work, "reset", "-q", "--hard", "HEAD~1")
+        if hide:
+            self.hide(hide, "local.cfg")(work)
+        if remove_before:
+            os.unlink(os.path.join(work, "local.cfg"))
+        out = os.path.join(base, "out")
+        subprocess.run(
+            ["env", "HOME=" + home, "PATH=" + os.path.join(base, "bin") + ":" + os.environ["PATH"], "python3", "-I",
+             E.__file__, "--apply", "--no-fetch", "--jobs", "1", "--timeout", "30", "--root", work, "--out", out, "--run-id", "t"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=300,
+        )
+        with open(os.path.join(out, "sync_report.json"), encoding="utf-8") as f:
+            rec = json.load(f)["repos"][0]
+        return rec, os.path.exists(os.path.join(work, ".git", E.WRITE_MARKER))
+
+    def test_inv_i37_the_engine_blames_a_hidden_file_its_failed_write_removed(self):
+        for hide in ("S", "h"):
+            rec, marker = self._failing_ff_engine_run(hide, remove_before=False)
+            whys = [a.get("why") for a in rec.get("actions", [])]
+            self.assertIn("write-left-changes:fast-forward", whys, (hide, whys))
+            self.assertTrue(marker, hide)
+
+    def test_inv_i37_the_engine_settles_a_hidden_path_that_was_absent_before_its_failed_write(self):
+        rec, marker = self._failing_ff_engine_run("S", remove_before=True)  # a sparse-checkout path: never there
+        whys = [a.get("why") for a in rec.get("actions", [])]
+        self.assertNotIn("write-left-changes:fast-forward", whys, whys)
+        self.assertFalse(marker)
 
 
 if __name__ == "__main__":

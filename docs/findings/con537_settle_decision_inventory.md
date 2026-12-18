@@ -37,11 +37,11 @@ mutants, `S15..S36` and `CF*` are ours. A mutant "dies" when the named suite fai
 | I18 | hidden-paths listing that does not answer or is lossy | not settled | `test_inv_i18_*` | S15 |
 | I19 | `.gitattributes` itself changed or added in the work tree | not decided | `test_inv_i19_*`, `test_real_gitattributes_edited_*` | S26 |
 | I20 | untracked `.gitattributes` in an ancestor directory | not decided | `test_inv_i20_*`, `test_real_untracked_gitattributes_*` | S24, S25 |
-| I21 | filter / autocrlf / eol / attributesfile configured, or the read did not answer; read once and lazily; non-deterministic smudge; the compare never runs a filter program | content compare undecidable (blamed) | `test_inv_i21_*`, `test_real_non_deterministic_smudge_*`, `test_real_a_filter_program_is_never_run_*`, `test_real_a_users_edit_under_a_configured_filter_*` | S21, S22, S23 |
+| I21 | render inputs BY VALUE (round 4): a `filter.<d>.smudge`/`.process` (any scope), any `core.attributesfile`, `core.autocrlf` whose last value is not false/no/off/0/input (valueless = on), `core.eol` other than `lf` blame; `filter.<d>.clean`/`required`, autocrlf false/input, eol lf do not; or the read did not answer; read once and lazily; non-deterministic smudge; the compare never runs a filter program | content compare undecidable (blamed) | `test_inv_i21_*`, `test_real_non_deterministic_smudge_*`, `test_real_a_filter_program_is_never_run_*`, `test_real_a_users_edit_under_a_configured_filter_*` | S21, S22, S23, S45-S50 |
 | I22 | eol=crlf / ident / smudge path written by the target | blamed (conservative) | `test_real_eol_filter_*`, `test_real_ident_*`, `test_real_smudge_*` | CF14 |
-| I23 | user edit under an eol filter | settled in the round-2 setup; blamed under a configured filter (stated cost, I21) | `test_real_user_edit_under_an_eol_filter_is_settled` | none (golden-FALSE row) |
-| I24 | assume-unchanged / skip-worktree paths | candidates when in the target; hidden path the write removed is blamed; user content settled | `test_inv_i24_*`, three real-git tests | S16, S34 |
-| I25 | assume-unchanged path the target removes and that is absent on disk | blamed | `test_inv_i25_*` | S17 |
+| I23 | user edit under an eol filter | settled in the round-2 setup; blamed under a configured filter (stated cost, I21) | `test_real_user_edit_under_an_eol_filter_is_settled` | R06 (the review's mutant kills it); golden-FALSE row |
+| I24 | assume-unchanged / skip-worktree paths (tag irrelevant: every lower-case tag and `S`) | candidates when in the target; a path PRESENT before the write and ABSENT after is blamed; a path absent before is the user's (sparse cone); user content settled | `test_inv_i24_*`, `test_inv_i37_*`, three real-git tests | S16, S34, S58-S61 |
+| I25 | hidden path the target removes and that is absent on disk | blamed when present before (or when presence-before is unknown) | `test_inv_i25_*` | S17, S58, S59 |
 | I26 | symlinks: non-ASCII name, readlink failure, ELOOP swap, size change between stat and read, str or bytes path | blamed / unreadable = blamed | `test_inv_i26_*` (five tests), FIFO and symlink swap tests | CF04, RV08, CF22 |
 | I27 | FIFO swapped in | not settled and returns | `test_real_fifo_swapped_in_*` | CF20..22, RM1, RM2 |
 | I28 | user content containing a real replacement character; lossy `cat-file` text | user edit; lossy undecidable | `test_inv_i28_*` | RV04, S29 |
@@ -49,10 +49,22 @@ mutants, `S15..S36` and `CF*` are ours. A mutant "dies" when the named suite fai
 | I30 | partial write (prefix) text | blamed | `test_real_partial_write_*` | CF13 |
 | I31 | directory replaced by a file / file by a directory | blamed | `test_real_directory_*`, `test_real_file_replaced_*` | CF20, CF21 |
 | I32 | directory where the target has a file | blamed | `test_inv_i32_*` | CF20 |
-| I33 | a file where the target has a directory | a user's, settled | `test_inv_i33_*` | none (user's path stays settled; golden-FALSE) |
+| I33 | a file where the target has a directory | a user's, settled | `test_inv_i33_*` | R20 (the review's mutant kills it); golden-FALSE |
 | I34 | gitlink (submodule) paths | OUTSIDE the compare (stated limit) | `test_real_new_submodule_path_*` | S36 |
 | I35 | tree and hidden-tag parsers read bytes | exact | `test_inv_i35_*` | S18, S19, S20 |
 | I36 | render-inputs regexp covers the documented keys only | exact | `test_inv_i36_*` | S23 |
+| I37 | hidden path (any tag) removed by a failed ff: present before, absent after | blamed (N1) | `test_inv_i37_*`, `test_rv3_*` | S17, S58, S59 |
+| I38 | hidden path the write never touched: present, content equal to the index entry, or not in the target | settled, never blamed (N4) | `test_inv_i38_*` | S37, S38 |
+| I39 | next-run marker clear with hidden paths (assume-unchanged / skip-worktree) the earlier write left | marker kept, `write-marker-kept:hidden-paths-of-<op>`; a hidden read that does not answer keeps it; a stage-pin earlier write is never kept for this | `test_inv_i39_*` | S51-S56, S62 |
+| I40 | render inputs by value, see I21 | exact | `test_inv_i40_*` | S45-S50 |
+| I41 | decoded names: index compared as raw bytes; two names that decode alike collide; stage-pin `path_in_parent` with U+FFFD | undecided = not settled | `test_inv_i41_*` | S39-S44 |
+| I42 | `ignored_clobbers`: names that decode alike only ever add a hit | safe direction (a hit blames) | `test_inv_i42_*` | none (safe direction) |
+
+## Class enumeration by property (section 276(C))
+
+Hidden-path class, every cell: index tag {h, s, f, z, S (git shows `h` for both assume-unchanged and skip-worktree on this git, so a scripted run covers every tag)} x target action {leaves alone, changes, removes} x work tree before {present equal, present modified, absent} x after {same, removed, rewritten} x next-run marker decision. Decision rule: equal-to-index and not changed by the target: settled (I38); present-before and absent-after: blamed (I37); absent-before: the user's (sparse cone), settled; target changes it and it is absent or equals the target blob: blamed; modified by the user to something else: settled. The next run reads the hidden paths again (`earlier_write_left_hidden`, I39) with the same rule against the marker's recorded target; an unanswered read keeps the marker. Stated cost: a sparse checkout whose target removes an absent skip-worktree path keeps the marker until the operator removes it.
+
+Decoded-names class, every equality, membership or dictionary key on decoded git output: `parse_ls_tree` (collision = None), `index_gitlinks` (collision = None), `write_settled` index compare (raw bytes, lossy on either side = not settled), stage-pin `path_in_parent` (U+FFFD = not settled), hidden-path listing (lossy = not settled), `ignored_clobbers` (collision only adds a hit). Each has a row above (I35, I41, I42).
 
 The round-2 mutants `CF01`..`CF22` and `RM1`..`RM7` are re-anchored and re-run in this round.
 

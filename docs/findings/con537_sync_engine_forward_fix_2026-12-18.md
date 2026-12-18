@@ -85,6 +85,16 @@ in the manual and script doc (`ls-tree` runs on every failed write whose status 
 `cat-file` calls). F8 / round-1 M6 disposition: the three owed items stay owed and unfiled by this change (the
 reporting engine is the conductor's); see the inventory.
 
+## Round 4 (review `sync537_r3`, N1-N7)
+
+N1: a hidden (assume-unchanged / skip-worktree) path present before a failed ff and absent after is blamed, and the next run keeps the marker while such a path is left (new `hidden_present_before`, `earlier_write_left_hidden`). N2: the index is compared as raw bytes (lossy on either side is not settled). N3: render inputs are judged by value (smudge/process, attributesfile, autocrlf not false/no/off/0/input, eol not lf); the real-git tests are isolated from global config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`). N4: an untouched hidden path is never blamed. N5: mutants S37-S62 (S57 is equivalent and not added) cover R02/R03 and the new decisions. N6: doc claims fixed (the config-read count, the mutant-id claims, the I23/I33 mutant columns). The hidden-path and decoded-names classes are enumerated by property in the inventory. The only call-site change is `ls-tree` moving to `read_target_tree` (gate row renamed).
+
+## UNFILED - owed (round 4)
+
+F6 (process-doc note), F8 (commit-time check that a commit touching a gate's mutation-test anchors runs that test),
+M6 and P1 (`scripts/setup.sh` pipe-lint, pre-existing). The reporting engine and the project's item database are the
+conductor's, so they are recorded here, not filed (N7 disposition: not filed, named, nothing dropped).
+
 ## UNFILED - owed (round 3, unchanged)
 
 F6 (process-doc note), F8 (commit-time check that a commit touching a gate's mutation-test anchors runs that test),

@@ -1595,7 +1595,27 @@ def probe_child(r, path):
     return "repo"
 
 
+def names_collide(out):
+    """True when two different names in the NUL-separated listing ``out`` ('ls-files -s -z' or 'ls-tree -r -z') decode
+    to one string (two names that differ only in bytes that are not valid UTF-8): a dict keyed by the decoded name
+    would then hold one entry for two paths (CON-537 round 4, N2, the decoded-names class). A plain string cannot
+    be told (no bytes): False."""
+    if not isinstance(out, RawText):
+        return False
+    seen = {}
+    for rec in out.raw.split(b"\0"):
+        raw_name = rec.partition(b"\t")[2]
+        if not raw_name:
+            continue
+        key = raw_name.decode("utf-8", "replace")
+        if seen.setdefault(key, raw_name) != raw_name:
+            return True
+    return False
+
+
 def parse_ls_tree(out):
+    if names_collide(out):
+        return None
     res = {}
     for x in out.split("\0"):
         if not x:
@@ -1611,7 +1631,7 @@ def index_gitlinks(r, repo, final=False, raw=None):
     """{path: sha} of the gitlinks recorded in the index, or None when git gave no answer (recorded). ``raw``, a
     list, receives the whole 'ls-files -s -z' output (write_settled compares it after a failed write)."""
     res = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,), final=final)
-    if not res.answered:
+    if not res.answered or names_collide(res.out):
         return None
     if raw is not None:
         raw.append(res.out)
@@ -1725,6 +1745,22 @@ def marker_write_id(gitdir):
     except (ValueError, AttributeError):
         return None
     return wid if isinstance(wid, str) and wid else None
+
+
+def marker_target(gitdir):
+    """The target id recorded in ``gitdir``'s marker, read now; None when there is no marker, it cannot be read, or
+    the value is not an object id (CON-537 round 4: the next run's hidden-path decision names the write's target)."""
+    path = marker_path(gitdir)
+    if not path:
+        return None
+    status, data = fs_read(path, 4096)
+    if status != "ok":
+        return None
+    try:
+        tgt = json.loads(data.decode("utf-8", "replace")).get("target")
+    except (ValueError, AttributeError):
+        return None
+    return tgt if isinstance(tgt, str) and SHA_RE.fullmatch(tgt) else None
 
 
 def write_marker(gitdir, op, target, run_id, write_id=""):
@@ -1911,11 +1947,23 @@ def index_blob_map(raw):
     return ent
 
 
-def hidden_index_paths(r, repo):
+def hidden_present_before(r, repo):
+    """frozenset of the assume-unchanged / skip-worktree paths (bytes) that are PRESENT in the work tree now; None when
+    that cannot be told (the read does not answer, or a name cannot be rebuilt). Read right before a write
+    (CON-537 round 4, N1): after a failed write, a hidden path the target changes and that is gone is the write's only
+    when it was there before; a sparse-checkout path that was never there is not."""
+    hidden = hidden_index_paths(r, repo, final=False)
+    if hidden is None:
+        return None
+    abs_b = os.fsencode(repo.abspath)
+    return frozenset(p for p in hidden if path_kind(os.path.join(abs_b, p)) != "absent")
+
+
+def hidden_index_paths(r, repo, final=True):
     """{path (bytes): tag (bytes)} of the index entries that carry assume-unchanged (a lower-case tag) or skip-worktree
     (S) ('git ls-files -v -z'): git status does not show a change of those paths. None when the read does not answer or
     a name cannot be rebuilt."""
-    res = r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0,), final=True)
+    res = r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0,), final=final)
     if not res.answered:
         return None
     raw, lossy = raw_text(res.out)
@@ -1942,13 +1990,34 @@ def ignorecase_folds(r, repo):
 
 
 def render_inputs_configured(r, repo):
-    """True when a setting that changes what 'git cat-file --filters' renders, or runs a program to render it, exists:
-    any filter.<name>.* key (smudge, clean, process: the compare would RUN the program, and a program may not be
-    deterministic), core.autocrlf, core.eol or core.attributesFile. A read that does not answer counts as configured. The
-    compare then does not render (undecidable, blamed). Not read (stated limit): attribute files outside the work tree
-    ($GIT_DIR/info/attributes, the XDG and system attribute files)."""
+    """True when a setting that CHANGES what 'git cat-file --filters' renders, or runs a program to render it, is in
+    force (any scope: system, global, repository, worktree), by its EFFECTIVE value (the last one wins; CON-537 round
+    4, N3): core.autocrlf is 'false' or 'input' (spellings of false and input never convert on checkout) -> nothing; any
+    other value, a valueless key or an unknown spelling -> configured; core.eol 'lf' -> nothing, any other value ->
+    configured; core.attributesFile with any value -> configured (the file may name filters or eol rules); filter.<d>.smudge
+    or filter.<d>.process -> configured (the compare would RUN the program, which may not be deterministic; stated cost:
+    a driver that no attribute applies to the path, as git-lfs installs globally, is blamed too, because telling needs the
+    attribute files, which are not all read); other filter.<d>.* keys (clean, required, ...) render nothing. A read that
+    does not answer counts as configured: the compare then does not render (undecidable, blamed). Not read (stated limit):
+    attribute files outside the work tree ($GIT_DIR/info/attributes, the XDG and system attribute files)."""
     res = r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)
-    return (not res.answered) or res.rc == 0
+    if not res.answered:
+        return True
+    if res.rc == 1:
+        return False
+    last = {}
+    for line in res.out.split("\n"):
+        key, has_value, value = line.partition(" ")
+        if key.startswith("filter."):
+            if key.endswith((".smudge", ".process")):
+                return True
+        elif key in ("core.autocrlf", "core.eol", "core.attributesfile"):
+            last[key] = value.strip().lower() if has_value else None
+    if "core.attributesfile" in last:
+        return True
+    if "core.autocrlf" in last and last["core.autocrlf"] not in ("false", "no", "off", "0", "input"):
+        return True
+    return "core.eol" in last and last["core.eol"] != "lf"
 
 
 def attribute_file_unaccounted(abs_b, p, index, blobs):
@@ -1997,7 +2066,17 @@ def blob_relation(r, repo, p, blob, budget):
     return "prefix" if want.startswith(data) else "other"
 
 
-def work_tree_left_target_content(r, repo, target, index_out):
+def read_target_tree(r, repo, target):
+    """The exact bytes of 'git ls-tree -r -z <target>', or None when git does not answer or a name in it cannot be
+    rebuilt from lossy text (nothing can be decided then)."""
+    tree = r.run(repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True)
+    if not tree.answered:
+        return None
+    raw, lossy = raw_text(tree.out)
+    return None if lossy else raw
+
+
+def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
     """True when the failed write left a work-tree path in a state the write put there, OR when that cannot be told
     (CON-537, rounds 2 and 3). HEAD and the index are unchanged (the caller proved it, ``index_out`` is the index read
     ('ls-files -s -z' output)), and step 1 of the write proved the tree clean, with no untracked file, right before
@@ -2028,14 +2107,9 @@ def work_tree_left_target_content(r, repo, target, index_out):
     recs, clean = changed_tracked_records(st.out)
     if not clean:
         return True
-    tree = r.run(
-        repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True
-    )
-    if not tree.answered:
-        return True
-    tree_raw, tree_lossy = raw_text(tree.out)
+    tree_raw = read_target_tree(r, repo, target)
     index_raw, index_lossy = raw_text(index_out)
-    if tree_lossy or index_lossy:
+    if tree_raw is None or index_lossy:
         return True
     blobs = tree_blob_ids(tree_raw)
     index = index_blob_map(index_raw)
@@ -2047,11 +2121,14 @@ def work_tree_left_target_content(r, repo, target, index_out):
     for p in blobs:
         if p not in index and p not in candidates:  # the target ADDS it: untracked or ignored, not in CHANGED_ARGS
             candidates[p] = "??"
-    for p, tag in hidden.items():  # status shows no change of these: the target's paths are compared like the others
+    for p in hidden:  # status shows no change of these (assume-unchanged, skip-worktree); the tag does not matter here
+        if p in blobs and index.get(p, (None, None))[1] == blobs[p]:
+            continue  # the target leaves it alone: the write cannot have put anything there (CON-537 round 4, N4)
+        if path_kind(os.path.join(abs_b, p)) == "absent" and (pre_hidden is None or p in pre_hidden):
+            return True  # the target removes or changes it and it is gone although it was there before the write
+            #            (``pre_hidden``, read right before it): the write removed it (N1). Unknown (None): blamed.
         if p in blobs and p not in candidates:
-            candidates[p] = "??"
-        elif p not in blobs and tag.islower() and path_kind(os.path.join(abs_b, p)) == "absent":
-            return True  # an assume-unchanged path the target does not have is gone: the write may have removed it
+            candidates[p] = "??"  # changed by the target and present: compared like the others
     if not candidates:
         return False
     for p, xy in sorted(candidates.items()):
@@ -2086,7 +2163,50 @@ def work_tree_left_target_content(r, repo, target, index_out):
     return False
 
 
-def write_settled(r, repo, op, target, res, pre_index):
+def earlier_write_left_hidden(r, repo, earlier, gitdir):
+    """True when the marker of an earlier write may stand for work-tree changes that 'git status' cannot show: an
+    assume-unchanged or skip-worktree path (ls-files -v) that the earlier write's target changes or removes (its blob is
+    not the index blob, or it is not in the target) and that is gone from the work tree now, or holds the target's raw
+    blob, or cannot be read; a read that does not answer; a marker whose target cannot be read (then every hidden
+    path counts as changed by the target). The next run's decision 'the repository shows nothing, clear the marker'
+    reads only 'git status', which hides exactly these paths (CON-537 round 4, N1); a marker kept for one stays kept
+    (stated: a sparse checkout whose skip-worktree path the target removes keeps it, the operator removes the marker). A
+    stage-pin marker (the index of the parent only) has no hidden path of its own. Reads only."""
+    if earlier == "stage-pin":
+        return False
+    hidden = hidden_index_paths(r, repo)
+    if hidden is None:
+        return True
+    if not hidden:
+        return False
+    target = marker_target(gitdir)
+    index_listing = []
+    if index_gitlinks(r, repo.abspath, final=True, raw=index_listing) is None or not index_listing:
+        return True
+    index_raw, lossy = raw_text(index_listing[0])
+    if lossy:
+        return True
+    index = index_blob_map(index_raw)
+    blobs = None
+    if target is not None:
+        tree_raw = read_target_tree(r, repo, target)
+        if tree_raw is None:
+            return True
+        blobs = tree_blob_ids(tree_raw)
+    abs_b = os.fsencode(repo.abspath)
+    for p in hidden:
+        if blobs is not None and p in blobs and index.get(p, (None, None))[1] == blobs[p]:
+            continue  # the target leaves it alone
+        if path_kind(os.path.join(abs_b, p)) == "absent":
+            return True
+        if blobs is not None and p in blobs:
+            status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blobs[p]))
+            if status != "ok" or oid == blobs[p]:
+                return True
+    return False
+
+
+def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
     """True when the write ``op`` that git answered with ``res`` left the repository showing nothing of a half-done
     write (review round 9, RV8-1; ground truth: a merge or checkout that meets a held HEAD.lock or branch ref lock
     rewrites the index and work tree, then exits 128). Exit 0: git completed the write (step 6 verifies where HEAD
@@ -2105,7 +2225,9 @@ def write_settled(r, repo, op, target, res, pre_index):
     if res.rc == 0:
         return True
     if op == "stage-pin":
-        links = index_gitlinks(r, repo.parent.abspath, final=True)
+        if "\ufffd" in rec["path_in_parent"]:
+            return False  # a name that cannot be rebuilt from lossy text is not decided (CON-537 round 4, N2)
+        links = index_gitlinks(r, repo.parent.abspath, final=True)  # None too when two names decode alike
         return links is not None and links.get(rec["path_in_parent"]) == rec.get(
             "recorded_gitlink"
         )
@@ -2113,9 +2235,13 @@ def write_settled(r, repo, op, target, res, pre_index):
     if head is None or head != rec.get("head_before"):
         return False
     now = r.run(repo.abspath, ["ls-files", "-s", "-z"], ok=(0,), final=True)
-    if not (now.answered and pre_index is not None and now.out == pre_index):
+    if not (now.answered and pre_index is not None):
         return False
-    return not work_tree_left_target_content(r, repo, target, now.out)
+    now_raw, now_lossy = raw_text(now.out)  # the index is compared as BYTES, never as decoded text (round 4, N2)
+    pre_raw, pre_lossy = raw_text(pre_index)
+    if now_lossy or pre_lossy or now_raw != pre_raw:
+        return False
+    return not work_tree_left_target_content(r, repo, target, now.out, pre_hidden)
 
 
 # ───────────────────────────── per-repository work ─────────────────────────────
@@ -2550,7 +2676,9 @@ def reasons_for(rec, strict_pins, branch):
     if rec.get("kept_on_branch"):
         reasons.append("kept-on-branch:" + rec["kept_on_branch"])
     earlier = rec.get("write_interrupted_earlier")
-    leftovers = bool(rec.get("dirty") or rec.get("in_progress"))
+    leftovers = bool(
+        rec.get("dirty") or rec.get("in_progress") or rec.get("write_hidden_leftovers")
+    )
     if (
         earlier and leftovers
     ):  # what the tree shows is attributed to that write, never blamed on the user (RV5-1)
@@ -2943,6 +3071,7 @@ def write_git(r, repo, op, target):
     #    move would change is never overwritten: blocked before git (review round 6, RV5-3; git itself would refuse
     #    the merge only half-way, as a failure)
     pre_index = []
+    pre_hidden = []  # the hidden paths present before the write (see hidden_present_before), read just before it
     links = index_gitlinks(r, p, raw=pre_index)
     if links is None:
         rec["actions"].append(
@@ -2999,6 +3128,8 @@ def write_git(r, repo, op, target):
     #    with an unresolved earlier write, a marker or a lock gets no write; the marker is created exclusively and
     #    only end_write of the write that created it removes it.
     gitdir = rec.get("_gitdir") or ""
+    if op != "stage-pin":  # the work tree is the write's here: which hidden paths are present, read right before it
+        pre_hidden.append(hidden_present_before(r, repo))
     tok, why = begin_write(r, gitdir, op, target)
     if why:
         rec["actions"].append({"op": "none", "why": why, "for": op})
@@ -3024,7 +3155,10 @@ def write_git(r, repo, op, target):
         redact(res.err).strip()[-300:] if (res.rc or not res.answered) else ""
     )
     settled = (
-        write_settled(r, repo, op, target, res, pre_index[0] if pre_index else None)
+        write_settled(
+            r, repo, op, target, res, pre_index[0] if pre_index else None,
+            pre_hidden[0] if pre_hidden else None,
+        )
         if res.answered
         else True
     )
@@ -3840,6 +3974,14 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
         if x.rec.get("dirty") or x.rec.get("in_progress"):
             x.rec.setdefault("notes", []).append(
                 f"write-marker-kept:leftovers-of-{earlier}"
+            )
+            if gd:
+                r.gd_move(gd, GD_EARLIER)
+        elif earlier_write_left_hidden(r, x, earlier, gd):
+            # git status shows nothing, but a hidden path (assume-unchanged, skip-worktree) may be the write's (N1)
+            x.rec["write_hidden_leftovers"] = True
+            x.rec.setdefault("notes", []).append(
+                f"write-marker-kept:hidden-paths-of-{earlier}"
             )
             if gd:
                 r.gd_move(gd, GD_EARLIER)

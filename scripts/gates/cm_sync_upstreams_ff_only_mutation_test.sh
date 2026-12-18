@@ -403,7 +403,9 @@ case_ C537-R5-READLINK-OUTSIDE 1 py 'def now_utc():' 'def _o():
 
 
 def now_utc():'
-case_ C537-R5-COMPARE-BUILTIN-OPEN 1 py 'status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blobs[p]))' 'status, oid = ("ok", open(os.path.join(abs_b, p), "rb").read().decode())'
+case_ C537-R5-COMPARE-BUILTIN-OPEN 1 py '        status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blobs[p]))
+        if status == "absent":' '        status, oid = ("ok", open(os.path.join(abs_b, p), "rb").read().decode())
+        if status == "absent":'
 case_ C537-STATUS-UNTRACKED-NORMAL 1 py '"-z",
     "--ignore-submodules=all",
     "--untracked-files=no",' '"-z",
@@ -470,7 +472,7 @@ case_ C537-CATFILE-SHAPE-ANY-OBJECT 1 py 'and SHA_RE.fullmatch(rest[2])
             return
         raise GitRefused("cat-file'
 case_ C537-CATFILE-SHAPE-TEXTCONV 1 py 'and rest[0] == "--filters"' 'and rest[0] in ("--filters", "--textconv", "-p")'
-case_ C537-LSFILES-V-OK128 1 py 'r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0,), final=True)' 'r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0, 128), final=True)'
+case_ C537-LSFILES-V-OK128 1 py 'r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0,), final=final)' 'r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0, 128), final=final)'
 case_ C537-RENDER-INPUTS-OK128 1 py 'r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)' 'r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1, 128), final=True)'
 case_ C537-LSFILES-V-SHAPE-ANY 1 py '            ["-v", "-z"],
 ' '            ["-v", "-z"], ["-v", "-z", "--", "x"],
