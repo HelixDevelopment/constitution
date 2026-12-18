@@ -25,11 +25,14 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   M8  blind the extractor in the gate under test         -> TSA-A2 BLIND/FAIL,
 #       i.e. a scan that cannot see can never read as clean
 #
-#   Part 4 (CON-PENDING-SYMLINK-GATE-META, round 3): the writer gate is FAIL-CLOSED
-#   and is proven by PROPERTY. It never proves what a variable holds: any code line
-#   that spells a link construct in a file naming a declared platform destination
-#   FAILs unless a reviewed allow-list row (statement hash + count, or an instrument
-#   file hash) covers it. Tested: 11 carriers, 51 disguised-writer bodies, 9 library /
+#   Part 4 (round 4, structural): the writer gate is FAIL-CLOSED and bash's OWN parser
+#   is the tokenizer (no hand-written quote tracking). It never proves what a variable
+#   holds: any code line that spells a link construct in a file naming a declared platform
+#   destination FAILs unless a reviewed allow-list row (statement hash + count + whole-file
+#   pin, or an instrument file hash, instrument paths only) covers it. Every reviewer mutant
+#   of rounds 1-3 is a permanent case here.
+#   Part 5 (round 4): the RESULT SCAN. Writers are EXECUTED in a sandbox HOME and the gate's
+#   --result-scan mode must find the absolute link they left behind, whatever spelling made it. Tested: 11 carriers, 51 disguised-writer bodies, 9 library /
 #   mechanism cases, 5 odd-filename cases, 16 allow-list cases (generated from the
 #   gate's own --print-allow-candidates), 5 awk-failure modes (BLIND, never "no
 #   writer"), --root as last argument, awk parity (gawk/mawk/busybox), 26 gate-edit
@@ -221,7 +224,7 @@ s = open(p).read()
 want = 'case "$t" in /*) printf'
 if want not in s:
     sys.exit(3)
-open(p, "w").write(s.replace(want, 'case "$t" in "/never/") printf', 1))
+open(p, "w").write(s.replace(want, 'case "$t" in "/never/") printf'))  # every extractor copy (A1 and the A9 result scan)
 EOF
 if [ $? -ne 0 ]; then
     BAD "M8-blind-extractor: could not blind the extractor (pattern not found) — the mutation did not apply"
@@ -242,7 +245,7 @@ fi
 fi  # TSA_META_SKIP_FULL
 
 # ── Part 4: the fail-closed writer classifier (A3/A4/A5), proven by property ──
-# CON-PENDING-SYMLINK-GATE-META round 3. The gate does NOT prove what a variable
+# round 3/4. The gate does NOT prove what a variable
 # holds; it flags EVERY code line that spells a link construct in a file that
 # names a declared platform destination, and only a reviewed allow-list row (exact
 # statement hash + count, or an instrument file hash) exempts one. So the tests
@@ -419,6 +422,58 @@ ln -s a "$D/x"
 ln -s a "$D/x" <<< "x"
 @@ b M50_case_arm FAIL:A4
 case "$1" in a) ln -s a "$D/x" ;; esac
+@@ b M52_r01_multiline_string_hides_ln FAIL:A4
+: '
+# '; ln -sfn /abs/src "$D/x"
+@@ b M53_r02_dollar_paren_quote_desync FAIL:A4
+y=$(echo ")" " #"); ln -sfn /abs/src "$D/x"
+@@ b M54_r03_ansi_c_escaped_quote FAIL:A4
+x=$'it\'s  # '; ln -sfn /abs/src "$D/x"
+@@ b M55_r04_backslash_newline_inside_ln FAIL:A4
+l\
+n -sfn /abs/src "$D/x"
+@@ nd M56_r06_double_slash_destination FAIL:A4
+ln -sfn /abs/src "$HOME/.claude//skills/x"
+@@ nd M57_r06b_dot_segment_destination FAIL:A4
+ln -sfn /abs/src "$HOME/.claude/./skills/x"
+@@ b M58_r10_cp_a_copies_links FAIL:A4
+cp -a "$PWD/.pi/skills/." "$D/"
+@@ b M59_r10b_rsync_a FAIL:A4
+rsync -a "$PWD/links/" "$D/"
+@@ b M60_r10c_tar_extract FAIL:A4
+tar -xf links.tar -C "$D"
+@@ b M61_r11_bash_c_dashdash_var FAIL:A4
+bash -c -- "$CMD" _ "$D/x"
+@@ b M62_r11b_sh_c_prefixed_var FAIL:A4
+sh -c ": ; $CMD" _ "$D/x"
+@@ b M63_r11c_source_process_substitution FAIL:A4
+source <(printf '%s\n' "$CMD")
+@@ b M64_early_brace_escape FAIL:A4
+}
+ln -s a "$D/x"
+f() { :
+@@ b M65_python_c_variable FAIL:A4
+python3 -c "$CODE"
+@@ b M66_cp_long_archive FAIL:A4
+cp --archive "$PWD/links/." "$D/"
+@@ b M70_cp_preserve_links FAIL:A4
+cp --preserve=links "$PWD/links/x" "$D/x"
+@@ b M71_raw_ansi_c_ln FAIL:A4
+if true; then $'\x6c\x6e' -s a "$D/x"
+@@ b M67_cp_no_dereference FAIL:A4
+cp --no-dereference "$PWD/links/x" "$D/x"
+@@ b M68_unparsable_file_with_ln FAIL:A4
+if true; then ln -s a "$D/x"
+@@ b M69_heredoc_body_text_is_flagged_failclosed FAIL:A4
+cat <<'TXT'
+ln -s a b is only text in a heredoc body here
+TXT
+@@ b C09_reads_links_only PASS
+printf 'link count: %s\n' "$(find "$D" -type l | wc -l)"
+@@ b C10_word_unlinked_in_comment PASS
+echo "unlinked: $D"   # an 'unlink' mention and 'ln' in prose
+@@ b C11_ln_as_dash_suffix_is_flagged_failclosed FAIL:A4
+printf '%s\n' "a-ln-b" "x.ln"
 CASES
 
 # write_body <label> — materialise a body case in the fixture.
@@ -488,6 +543,35 @@ add_struct FN04_writer_under_mcp FAIL:A4
 s_FN04_writer_under_mcp() { mkdir -p "$FIX/mcp/x"; printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/mcp/x/w.sh"; }
 add_struct FN05_writer_deep_directory FAIL:A4
 s_FN05_writer_deep_directory() { mkdir -p "$FIX/scripts/a/b/c/d"; printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/scripts/a/b/c/d/w.sh"; }
+add_struct L10_r05_cross_file_helper FAIL:A4
+s_L10_r05_cross_file_helper() {
+    mkdir -p "$FIX/scripts/lib"
+    printf '%s\n' '#!/usr/bin/env bash' 'mklink() { ln -sfn "$1" "$2"; }' > "$FIX/scripts/lib/zz_fsutil.sh"
+    printf '%s\n' '#!/usr/bin/env bash' '. "$(dirname "$0")/lib/zz_fsutil.sh"' 'mklink "$PWD/skills/constitution" "$HOME/.claude/skills/constitution"' > "$FIX/scripts/zz_r05.sh"; }
+add_struct L11_r08_forked_library_under_plugins FAIL:A3
+s_L11_r08_forked_library_under_plugins() {
+    mkdir -p "$FIX/plugins/zz"
+    printf '%s\n' '#!/usr/bin/env bash' 'hc_ln_relative() { ln -sfn "$(readlink -f "$1")" "$2"; }' 'hc_want_relative() { readlink -f "$1"; }' > "$FIX/plugins/zz/portable_symlink_lib.sh"
+    printf '%s\n' '#!/usr/bin/env bash' 'HERE=$(cd "$(dirname "$0")" && pwd)' 'D="$HOME/.claude/skills"' '. "$HERE/../plugins/zz/portable_symlink_lib.sh"' 'hc_ln_relative "$PWD/skills/constitution" "$D/constitution"' > "$FIX/scripts/zz_r08.sh"; }
+add_struct L12_r08b_forked_library_at_repo_root FAIL:A3
+s_L12_r08b_forked_library_at_repo_root() {
+    printf '%s\n' '#!/usr/bin/env bash' 'hc_ln_relative() { ln -sfn "$(readlink -f "$1")" "$2"; }' > "$FIX/portable_symlink_lib.sh"
+    printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' '. "$(dirname "$0")/../portable_symlink_lib.sh"' 'hc_ln_relative "$PWD/skills/constitution" "$D/constitution"' > "$FIX/scripts/zz_r08b.sh"; }
+add_struct L13_r13_helper_link_then_mv FAIL:A4
+s_L13_r13_helper_link_then_mv() {
+    mkdir -p "$FIX/scripts/lib"
+    printf '%s\n' '#!/usr/bin/env bash' 'mk_tmp_link() { local t; t=$(mktemp -u); ln -s "$1" "$t"; printf "%s\n" "$t"; }' > "$FIX/scripts/lib/zz_mk.sh"
+    printf '%s\n' '#!/usr/bin/env bash' '. "$(dirname "$0")/lib/zz_mk.sh"' 'mv "$(mk_tmp_link /abs/src)" "$HOME/.claude/skills/x"' > "$FIX/scripts/zz_r13.sh"; }
+add_struct L14_library_content_changed_since_review FAIL:A3
+s_L14_library_content_changed_since_review() { printf '%s\n' ': an unreviewed edit of the one library' >> "$FIX/scripts/portable_symlink_lib.sh"; }
+add_struct L15_library_pin_row_removed FAIL:A3
+s_L15_library_pin_row_removed() { sed -i '/^lib\t/d' "$FIX/scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"; }
+add_struct L16_helper_two_hops_deep FAIL:A4
+s_L16_helper_two_hops_deep() {
+    mkdir -p "$FIX/scripts/lib"
+    printf '%s\n' '#!/usr/bin/env bash' 'mklink() { ln -sfn "$1" "$2"; }' > "$FIX/scripts/lib/zz_leaf.sh"
+    printf '%s\n' '#!/usr/bin/env bash' '. "$(dirname "$0")/zz_leaf.sh"' > "$FIX/scripts/lib/zz_mid.sh"
+    printf '%s\n' '#!/usr/bin/env bash' '. "$(dirname "$0")/lib/zz_mid.sh"' 'mklink a "$HOME/.claude/skills/x"' > "$FIX/scripts/zz_two.sh"; }
 add_struct DT01_empty_destination_table BLIND
 s_DT01_empty_destination_table() { printf '%s\n' '# nothing declared' > "$FIX/scripts/agent_extensions/platforms.tsv"; }
 add_struct DT02_missing_destination_table BLIND
@@ -507,10 +591,10 @@ done
 # ── allow-list cases: rows are generated by the gate's OWN --print-allow-candidates
 # and given a reason here (that also exercises the print mode) ────────────────
 ALW="scripts/gates/tracked_symlink_writer_fixture_allowlist.tsv"
-mkrows() { # <file-relative> <kind: stmt|file> [reason] -> appends rows for that file
+mkrows() { # <file-relative> <kind: stmt|file> [reason] -> appends rows for that file (stmt also appends its pin row)
     local f=$1 kind=$2 reason=${3-"reviewed in the mutation test: fixture statement"}
     sgate "$GATE" "$TMP/cand.log" --print-allow-candidates; : # candidates go to stdout (the log)
-    awk -F'\t' -v f="$f" -v k="$kind" -v r="$reason" '($1=="stmt"||$1=="file") && $2==f && $1==k {printf "%s\t%s\t%s\t%s\t%s\n",$1,$2,$3,$4,r}' "$TMP/cand.log" >> "$FIX/$ALW"
+    awk -F'\t' -v f="$f" -v k="$kind" -v r="$reason" '($1=="stmt"||$1=="file"||$1=="pin") && $2==f && ($1==k || ($1=="pin" && k=="stmt")) {printf "%s\t%s\t%s\t%s\t%s\n",$1,$2,$3,$4,r}' "$TMP/cand.log" >> "$FIX/$ALW"
 }
 declare -A ALFN=() ALWANT=()
 al_case() { # <label> <want> <setup-fn>
@@ -525,23 +609,34 @@ al_case() { # <label> <want> <setup-fn>
 AWF="scripts/zz_row.sh"
 mk_row_file() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/$AWF"; }
 a1() { mk_row_file; mkrows "$AWF" stmt; }
-a1c() { mk_row_file; mkrows "$AWF" file; }
+AIF="scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh"   # an INSTRUMENT path: the only place a whole-file row is legal
+mk_inst_file() { mkdir -p "$FIX/scripts/gates"; printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' > "$FIX/$AIF"; }
+a1c() { mk_inst_file; mkrows "$AIF" file; }
+a1d() { mk_row_file; mkrows "$AWF" file; }
 a2() { mk_row_file; mkrows "$AWF" stmt; printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'echo gone' > "$FIX/$AWF"; }
-a2b() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'echo clean' > "$FIX/$AWF"; local h; h=$(sha256sum < "$FIX/$AWF" | cut -d' ' -f1); printf 'file\t%s\t%s\t-\twhy\n' "$AWF" "$h" >> "$FIX/$ALW"; }
-a3() { mk_row_file; mkrows "$AWF" file; printf '%s\n' 'echo more' >> "$FIX/$AWF"; }
+a2b() { mkdir -p "$FIX/scripts/gates"; printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'echo clean' > "$FIX/$AIF"; local h; h=$(sha256sum < "$FIX/$AIF" | cut -d' ' -f1); printf 'file\t%s\t%s\t-\twhy\n' "$AIF" "$h" >> "$FIX/$ALW"; }
+a3() { mk_inst_file; mkrows "$AIF" file; printf '%s\n' 'echo more' >> "$FIX/$AIF"; }
 a4() { mk_row_file; mkrows "$AWF" stmt; sed -i "/zz_row/s|\t1\t|\t2\t|" "$FIX/$ALW"; }
 a4b() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'ln -s a "$D/x"' 'ln -s a "$D/x"' > "$FIX/$AWF"; mkrows "$AWF" stmt; sed -i "/zz_row/s|\t2\t|\t1\t|" "$FIX/$ALW"; }
 a5() { mk_row_file; mkrows "$AWF" stmt REASON-REQUIRED; }
-a6() { printf 'file\tscripts/does_not_exist.sh\t%064d\t-\twhy\n' 0 >> "$FIX/$ALW"; }
+a6() { printf 'stmt\tscripts/does_not_exist.sh\t%064d\t1\twhy\n' 0 >> "$FIX/$ALW"; }
 a7() { mk_row_file; mkrows "$AWF" stmt; mkrows "$AWF" stmt; }
 a8() { mk_row_file; mkrows "$AWF" stmt; printf '%s\n' 'ln -s b "$D/y"' >> "$FIX/$AWF"; }
 a9() { mk_row_file; mkrows "$AWF" stmt; cp "$FIX/$AWF" "$FIX/scripts/zz_other.sh"; }
-a10() { mk_row_file; mkrows "$AWF" file; mkrows "$AWF" stmt; }
+a10() { mk_inst_file; mkrows "$AIF" file; mkrows "$AIF" stmt; }
+a14() { mk_row_file; mkrows "$AWF" stmt; sed -i 's|^sb=.*$||; s|^D="\$HOME/.claude/skills"$|D="$HOME/.claude/skills" # edited after review|' "$FIX/$AWF"; }
+a15() { mk_row_file; mkrows "$AWF" stmt; sed -i '/^pin\t/d' "$FIX/$ALW"; }
+a16() { printf '%s\n' '#!/usr/bin/env bash' 'D="$HOME/.claude/skills"' 'echo clean' > "$FIX/$AWF"; printf 'pin\t%s\t%s\t-\twhy\n' "$AWF" "$(sha256sum < "$FIX/$AWF" | cut -d' ' -f1)" >> "$FIX/$ALW"; }
+a17() { # R09b: a stmt row pins statement text; then ONLY the (unflagged) destination assignment changes
+    printf '%s\n' '#!/usr/bin/env bash' '# fixture: names .claude/skills in a message only' 'sb=$(mktemp -d)' 'echo "building a .claude/skills fixture"' 'ln -sfn ../skills/x "$sb/x"' > "$FIX/$AWF"
+    mkrows "$AWF" stmt
+    sed -i 's|^sb=$(mktemp -d)$|sb="$HOME/.claude/skills"|' "$FIX/$AWF"; }
 a11() { mk_row_file; mkrows "$AWF" stmt; sed -i "/zz_row/s|\t1\t|\t0\t|" "$FIX/$ALW"; }
 a12() { mk_row_file; mkrows "$AWF" stmt; sed -i "/zz_row/s|^stmt\t\([^\t]*\)\t[0-9a-f]\{64\}|stmt\t\1\tabc123|" "$FIX/$ALW"; }
 a13() { mk_row_file; mkrows "$AWF" stmt ""; }
 al_case AL01_stmt_row_with_reason PASS a1
-al_case AL02_file_row_with_reason PASS a1c
+al_case AL02_file_row_on_instrument_path_with_reason PASS a1c
+al_case AL02b_file_row_on_ordinary_writer_x01 FAIL:A4 a1d
 al_case AL03_stale_stmt_row FAIL:A4 a2
 al_case AL04_stale_file_row_on_clean_file FAIL:A4 a2b
 al_case AL05_file_changed_since_review FAIL:A4 a3
@@ -556,6 +651,10 @@ al_case AL12_file_and_stmt_rows_mixed FAIL:A4 a10
 al_case AL13_zero_count FAIL:A4 a11
 al_case AL14_bad_hash FAIL:A4 a12
 al_case AL15_empty_reason FAIL:A4 a13
+al_case AL16_whole_file_edit_after_review_f04 FAIL:A4 a14
+al_case AL17_stmt_rows_without_pin_row FAIL:A4 a15
+al_case AL18_pin_row_without_stmt_rows FAIL:A4 a16
+al_case AL19_r09b_destination_line_changed_row_stays_but_pin_goes_stale FAIL:A4 a17
 
 # ── instrument-failure cases: a failing classifier is BLIND, never "no writer" ──
 SHIM="$TMP/shim"; mkdir -p "$SHIM"
@@ -579,7 +678,7 @@ SHEOF
 }
 for mode in fail_nothing good_but_rc good_but_err drop_sentinel drop_prims; do
     reset_fix; mkshim "$mode"
-    printf '%s\n' '#!/usr/bin/env bash' '# FVMARK' 'echo hello' > "$FIX/scripts/zz_fvmark.sh"
+    printf '%s\n' '#!/usr/bin/env bash' ': FVMARK' 'echo hello' > "$FIX/scripts/zz_fvmark.sh"
     RUN_LOG="$TMP/run_FV_$mode.log"; PATH="$SHIM:$PATH" sgate "$GATE" "$RUN_LOG"; RUN_RC=$?
     if eval_want BLIND "$RUN_LOG" "$RUN_RC"; then ok "FV_$mode: a classifier failing on ONE file is BLIND (rc $RUN_RC), not 'no writer'"
     else BAD "FV_$mode: expected BLIND, got rc $RUN_RC verdict=$(verdict_of "$RUN_LOG")"; fi
@@ -597,6 +696,8 @@ timeout 10 bash "$GATE" --root > "$TMP/p3.log" 2>&1; p3rc=$?
 [ "$p3rc" -eq 2 ] && ok "P3: '--root' with no value exits 2 at once" || BAD "P3: '--root' with no value returned $p3rc (124 = hung)"
 timeout 10 bash "$GATE" --quiet --static-only --root > "$TMP/p3b.log" 2>&1; p3rc=$?
 [ "$p3rc" -eq 2 ] && ok "P3b: '--root' last after other flags exits 2 at once" || BAD "P3b: returned $p3rc"
+( cd "$FIX" && timeout 10 bash "$GATE" --root "" --quiet --static-only ) > "$TMP/p3d.log" 2>&1; p3rc=$?
+[ "$p3rc" -eq 2 ] && ok "P3d (F06): an EMPTY --root is a usage error (exit 2), never a silent check of another tree" || BAD "P3d: --root '' returned $p3rc"
 timeout 10 bash "$GATE" --bogus-flag > "$TMP/p3c.log" 2>&1; p3rc=$?
 [ "$p3rc" -eq 2 ] && ok "P3c: an unknown flag exits 2 (usage)" || BAD "P3c: unknown flag returned $p3rc"
 
@@ -629,15 +730,20 @@ reset_fix
 # gedit <label> <case-label> <anchor> <replacement> — kills when the case's expectation is NO LONGER met.
 ngm=0
 gedit() {
-    local gl=$1 cl=$2 anchor=$3 repl=$4 g="$TMP/gate_$1.sh"
+    local gl=$1 cl=$2 g="$TMP/gate_$1.sh"
+    shift 2
     cp "$GATE" "$g"
-    if ! python3 - "$g" "$anchor" "$repl" <<'PYEOF'
+    if ! python3 - "$g" "$@" <<'PYEOF'
 import sys
-p, a, r = sys.argv[1:4]
+p = sys.argv[1]
+pairs = sys.argv[2:]
 s = open(p).read()
-if a not in s:
-    sys.exit(3)
-open(p, "w").write(s.replace(a, r))
+for i in range(0, len(pairs), 2):
+    a, r = pairs[i], pairs[i + 1]
+    if a not in s:
+        sys.exit(3)
+    s = s.replace(a, r)
+open(p, "w").write(s)
 PYEOF
     then BAD "$gl: the edit did not apply (anchor not found) — the mutation is not real"; return; fi
     ngm=$((ngm+1))
@@ -651,7 +757,7 @@ PYEOF
         reset_fix; "${ALFN[$cl]}"; sgate "$g" "$RUN_LOG"; RUN_RC=$?; want=${ALWANT[$cl]}
     else
         reset_fix; mkshim "${cl#FV_}"
-        printf '%s\n' '#!/usr/bin/env bash' '# FVMARK' 'echo hello' > "$FIX/scripts/zz_fvmark.sh"
+        printf '%s\n' '#!/usr/bin/env bash' ': FVMARK' 'echo hello' > "$FIX/scripts/zz_fvmark.sh"
         PATH="$SHIM:$PATH" sgate "$g" "$RUN_LOG"; RUN_RC=$?; want=BLIND
     fi
     if eval_want "$want" "$RUN_LOG" "$RUN_RC"; then
@@ -662,16 +768,26 @@ PYEOF
 }
 declare -A STRUCT_FN=() STRUCT_WANT=()
 for entry in "${STRUCT[@]}"; do l=${entry%%|*}; STRUCT_FN[$l]="s_$l"; STRUCT_WANT[$l]=${entry#*|}; done
-gedit G02-trailing-comment-not-cut C02_comment_after_code 'if (c=="#" && !inw) { CEND=i; break }' 'if (0) { CEND=i; break }'
+gedit G02-normaliser-never-used C01_comment_full_line '       && env -i HOME=/nonexistent PATH= "$BASH_BIN" --norc' '       && false && env -i HOME=/nonexistent PATH= "$BASH_BIN" --norc'
+gedit G02b-census-of-wrapper-escape-dropped M64_early_brace_escape '[ "$tsa_a" = 2 ] || exit 4;' ':;'
 gedit G03-quotes-not-stripped M29_split_quotes 'cc=code; gsub(/["'"'"'\\]/, "", cc)' 'cc=""'
 gedit G04-backslash-not-stripped M31_backslash_inside 'cc=code; gsub(/["'"'"'\\]/, "", cc)' 'cc=code; gsub(/["'"'"']/, "", cc)'
 gedit G05-ln-needs-leading-space M18_abs_path '(^|[^A-Za-z0-9_])ln([^A-Za-z0-9_]|$)' '[ \t]ln([^A-Za-z0-9_]|$)'
-gedit G06-eval-not-flagged M07_eval 'if (cw=="eval") DYNC=1' 'if (0) DYNC=1'
-gedit G07-sh-c-variable-not-flagged M39_sh_c_variable 'TK[i+1] ~ /^["'"'"']?[$]/' 'TK[i+1] ~ /^NEVER/'
-gedit G08-cp-s-not-flagged M34_cp_s '(^|[^A-Za-z0-9_])cp[ \t]+' '(^|[^A-Za-z0-9_])cpNEVER[ \t]+'
+gedit G06-eval-not-flagged M07_eval 'if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])eval([^A-Za-z0-9_]|$)/)' 'if (0) hit=0'
+gedit G07-sh-c-variable-not-flagged M39_sh_c_variable '(sh|bash|dash|zsh|ksh|ash|fish|busybox)[ \t]+(.*[ \t])?-[A-Za-z]*c[ \t].*([$]|`)' 'NEVERSHELLC'
+gedit G07b-interpreter-c-variable-not-flagged M65_python_c_variable '(python[0-9.]*|perl|node|ruby)[ \t]+(.*[ \t])?-[A-Za-z]*[ce][ \t]+([$]|`)' 'NEVERINTERP'
+gedit G07c-source-process-substitution-not-flagged M63_r11c_source_process_substitution '(source|[.])[ \t]+[^;|&]*<[(]' 'NEVERSRCPS'
+gedit G08-cp-s-not-flagged M34_cp_s '(^|[^A-Za-z0-9_])cp[ \t]+[^;|&]*(-[A-Za-z]*s[A-Za-z]*([ \t]|$)|--symbolic)' '(^|[^A-Za-z0-9_])cpNEVER[ \t]'
+gedit G08b-cp-archive-short-not-flagged M58_r10_cp_a_copies_links '(-[A-Za-z]*[adP][A-Za-z]*([ \t]|$)|--archive|--no-dereference|--preserve)' '(NEVERCPA)'
+# (the '--archive' and '--no-dereference' alternatives are subsumed by the short-option rule '-[A-Za-z]*[adP]...' applied to the text after the first dash: removing them changes no verdict — equivalent mutants, proof: M66/M67 still flag with the alternatives deleted)
+gedit G08f-cp-preserve-not-flagged M70_cp_preserve_links '|--archive|--no-dereference|--preserve)' '|--archive|--no-dereference)'
+gedit G08d-rsync-not-flagged M59_r10b_rsync_a '(^|[^A-Za-z0-9_])rsync([^A-Za-z0-9_]|$)' 'NEVERRSYNC'
+gedit G08e-tar-extract-not-flagged M60_r10c_tar_extract '(-[A-Za-z]*x|--extract|--get)' '(NEVERTAR)'
 gedit G09-symlink-api-not-flagged M36_python_symlink '[.]symlink|symlink_to|symlinkSync|symlinkat[ \t]*[(]|symlink[ \t]*[(][^)]*,|perl[ \t][^|]*symlink|--symbolic' 'NEVERSYM'
-gedit G10-ansi-c-not-flagged M33_ansi_c_escape 'x6[cCeE]' 'x6NEVER'
-gedit G11-dest-only-from-raw-code M51_dest_split_by_quotes 'index(code, TOKS[i]) > 0 || index(cc, TOKS[i]) > 0' 'index(code, TOKS[i]) > 0 || 0'
+gedit G10-ansi-c-not-flagged M71_raw_ansi_c_ln 'x6[cCeE]' 'x6NEVER'
+gedit G11-dest-only-from-raw-code M51_dest_split_by_quotes 'index(code, TOKS[i]) > 0 || index(cc, TOKS[i]) > 0 || index(cn, TOKS[i]) > 0' 'index(code, TOKS[i]) > 0 || 0 || 0'
+gedit G11b-double-slash-not-collapsed M56_r06_double_slash_destination 'cn=cc; gsub(/\/+/, "/", cn);' 'cn=cc;'
+gedit G11c-dot-segment-not-collapsed M57_r06b_dot_segment_destination 'while (cn ~ /\/\.\//) gsub(/\/\.\//, "/", cn)' 'cn=cn'
 gedit G12-awk-rc-not-checked FV_good_but_rc '[ "$rc" -eq 0 ] || return 1' 'true'
 gedit G13-awk-stderr-not-checked FV_good_but_err '[ ! -s "$TMP/awk.err" ] || return 1' 'true'
 gedit G14-sentinel-not-checked FV_drop_sentinel '*$'"'"'\nDONE 1\n'"'"'*) ;; *) return 1 ;; esac' '*) ;; esac'
@@ -680,16 +796,177 @@ gedit G16-stale-stmt-row-not-checked AL03_stale_stmt_row '[ "${FOUND[$h]:-0}" -e
 gedit G17-file-hash-not-checked AL05_file_changed_since_review '[ "$fh" != "${WF[$f]}" ]' 'false'
 gedit G18-stale-file-row-not-checked AL04_stale_file_row_on_clean_file 'elif [ "$prims" -eq 0 ] && [ "$mech" -eq 0 ] && [ "$fndef" -eq 0 ]; then' 'elif false; then'
 gedit G19-reason-required-accepted AL07_reason_required_left_in '[ "$wreason" = REASON-REQUIRED ]' 'false'
-gedit G20-library-basename-not-unique L01_forked_library_basename '[ "${BASECOUNT[portable_symlink_lib.sh]:-0}" != 1 ] ||' 'false ||'
-gedit G21-second-definition-not-flagged L02_second_definition_of_rule 'if [ "$fndef" -gt 0 ] && [ "$f" != "$LIB_REL" ]; then' 'if false; then'
+gedit G20-library-name-not-unique-in-whole-tree L01_forked_library_basename 'if [ "$nlib" != 1 ] || [ "$(sed -n '"'"'1p'"'"' "$TMP/libfiles")" != "$ROOT/$LIB_REL" ]; then' 'if false; then'
+gedit G21-second-definition-not-flagged L02_second_definition_of_rule 'if [ "$fndef" -gt 0 ] && [ "$f" != "$LIB_REL" ]; then' 'if false; then' 'stray="$stray ${df#"$ROOT"/}"' ':'
 gedit G22-hop-not-required-to-source-lib L06_hop_that_does_not_source_lib '[ "${C_LIBSRC[$hp]:-0}" = 1 ] && via=1' 'via=1'
 gedit G23-hop-basename-uniqueness-dropped L05_same_basename_hop '[ "${BASECOUNT[$sw]:-0}" = 1 ] || continue' 'true'
 gedit G24-rooted-source-path-accepted L03_rooted_library_path "/*|'~'*|'\$HOME'*|'\${HOME}'*|'\$TMPDIR'*|'\${TMPDIR'*) continue ;; esac" 'NEVER) continue ;; esac'
 gedit G25-row-for-unscanned-file-accepted AL08_row_for_missing_file '[ -z "${C_DEST[$wp]+x}" ]' 'false'
-gedit G26-duplicate-row-accepted AL09_duplicate_row '[ -n "${WS[$wp|$wkey]+x}" ]' 'false'
+gedit G26-duplicate-row-accepted AL09_duplicate_row '[ -n "${WS[$wp|$wkey]+x}" ]' 'false' 'if [ -n "${WF[$wp]+x}" ] || [ -n "${WPIN[$wp]+x}" ]; then walw_bad' 'if false; then walw_bad'
 # (a malformed row hash is caught twice — the length/hex check and the 'row no longer matches any flagged statement' check — so no single edit flips AL14)
 gedit G29-empty-reason-accepted AL15_empty_reason '[ -z "${wreason:-}" ] ||' 'false ||'
+gedit G30-library-pin-not-checked L14_library_content_changed_since_review 'elif [ "$lh" != "$LIB_PIN" ]; then' 'elif false; then'
+gedit G30b-library-pin-row-not-required L15_library_pin_row_removed 'if [ -z "$LIB_PIN" ]; then lib_bad=' 'if false; then lib_bad=' 'elif [ "$lh" != "$LIB_PIN" ]; then' 'elif false; then'
+gedit G31-helper-closure-dropped L10_r05_cross_file_helper '[ -z "$hh" ] || bad_helper="$bad_helper $f(sources:$hh)"' ':'
+gedit G31b-helper-closure-one-hop-only L16_helper_two_hops_deep '[ "$depth" -lt 4 ]' '[ "$depth" -lt 1 ]'
+gedit G32-stmt-rows-without-pin-accepted AL17_stmt_rows_without_pin_row 'if [ -z "${WPIN[$f]+x}" ]; then' 'if false; then'
+gedit G33-pin-hash-not-checked AL16_whole_file_edit_after_review_f04 'elif [ "$fh" != "${WPIN[$f]}" ]; then' 'elif false; then'
+gedit G33b-pin-without-stmt-rows-accepted AL18_pin_row_without_stmt_rows 'walw_bad="$walw_bad $f(pin-row-without-stmt-rows: stale)"' ':'
+gedit G34-file-row-on-ordinary-file-accepted AL02b_file_row_on_ordinary_writer_x01 '*" $wp "*) ;; *) walw_bad="$walw_bad $wp(file-row-for-a-file-that-is-not-the-instrument' '*) ;; *) walw_bad="$walw_bad $wp(file-row-for-a-file-that-is-not-the-instrument'
 # (the empty-destination-table BLIND has two independent layers — the A3C cert and the 'no writer identified' backstop — so no single-rule edit can flip DT01; it is covered by the case itself)
+reset_fix
+
+# ── Part 5: the RESULT SCAN, proven by EXECUTING writers (round 4) ───────────────────────────
+# The lexical classifier above is a cheap pre-filter. The PROPERTY (no absolute link is left in a
+# platform destination) is checked on what the writers actually PRODUCED: each writer below is run
+# in a sandbox HOME and the gate's --result-scan mode must report the absolute link it left
+# behind, whatever construct spelled it. A writer that spells the link in a way no pattern knows
+# is still caught here; that is the point of the structural layer.
+RSB="$TMP/rs"; mkdir -p "$RSB"
+nrs=0; nrs_ctl=0; nrs_skip=0
+rs_sandbox() { # -> sets SB
+    SB=$(mktemp -d "$RSB/sb.XXXXXX")
+    mkdir -p "$SB/home/.claude/skills" "$SB/tmp" "$SB/w/skills/constitution" "$SB/w/links" "$SB/w/scripts/lib" "$SB/w/plugins/zz"
+    ln -s "$SB/w/skills/constitution" "$SB/w/links/x"; ln -s "$SB/w/skills/constitution" "$SB/w/links/y"
+    ( cd "$SB/w/links" && tar -cf ../links.tar x y )
+}
+rs_exec() { ( cd "$SB/w" && env -i HOME="$SB/home" PATH="$PATH" TMPDIR="$SB/tmp" bash writer.sh ) > "$SB/exec.log" 2>&1; }
+rs_gate() { # <gate> -> rc of the result scan on the sandbox destination
+    bash "$1" --root "$FIX" --quiet --result-scan "$SB/home/.claude/skills" > "$SB/gate.log" 2>&1; return $?
+}
+rs_links() { find "$SB/home/.claude/skills" -type l 2>/dev/null | wc -l | tr -d ' '; }
+# rs_case <label> <expect: FAIL|PASS> — the writer text is on stdin; $RS_EXTRA (a function name) may create helper files in $SB/w
+rs_case() {
+    local l=$1 want=$2 g=${3:-$GATE} rc n
+    rs_sandbox
+    { printf '#!/usr/bin/env bash\nD="$HOME/.claude/skills"\n'; cat; } > "$SB/w/writer.sh"
+    [ -z "${RS_EXTRA:-}" ] || "$RS_EXTRA"
+    rs_exec; n=$(rs_links)
+    if [ "$n" -lt 1 ]; then BAD "RS $l: the writer produced NO link in the sandbox — the case itself is broken (exec log: $(head -c 200 "$SB/exec.log"))"; return; fi
+    rs_gate "$g"; rc=$?
+    if { [ "$want" = FAIL ] && [ "$rc" -eq 1 ] && [ "$(check_of "$SB/gate.log" TSA-A9-RESULT-SCAN)" = FAIL ]; } \
+       || { [ "$want" = PASS ] && [ "$rc" -eq 0 ] && [ "$(check_of "$SB/gate.log" TSA-A9-RESULT-SCAN)" = PASS ]; }; then
+        ok "RS $l: the result scan says $want after the writer ran ($n link(s) produced, rc $rc)"
+    else
+        BAD "RS $l: expected $want from the result scan, got rc $rc A9=$(check_of "$SB/gate.log" TSA-A9-RESULT-SCAN)"
+    fi
+    case "$want" in FAIL) nrs=$((nrs+1)) ;; *) nrs_ctl=$((nrs_ctl+1)) ;; esac
+}
+RS_EXTRA=""
+rs_case R01_multiline_string FAIL <<'EOF'
+: '
+# '; ln -sfn "$PWD/skills/constitution" "$D/x"
+EOF
+rs_case R02_dollar_paren_desync FAIL <<'EOF'
+y=$(echo ")" " #"); ln -sfn "$PWD/skills/constitution" "$D/x"
+EOF
+rs_case R03_ansi_c_escaped_quote FAIL <<'EOF'
+x=$'it\'s  # '; ln -sfn "$PWD/skills/constitution" "$D/x"
+EOF
+rs_case R04_backslash_newline_in_word FAIL <<'EOF'
+l\
+n -sfn "$PWD/skills/constitution" "$D/x"
+EOF
+rs_extra_r05() { printf '%s\n' 'mklink() { ln -sfn "$1" "$2"; }' > "$SB/w/scripts/lib/zz_fsutil.sh"; }
+RS_EXTRA=rs_extra_r05 rs_case R05_cross_file_helper FAIL <<'EOF'
+. "$PWD/scripts/lib/zz_fsutil.sh"
+mklink "$PWD/skills/constitution" "$D/x"
+EOF
+rs_extra_r08() { printf '%s\n' 'hc_ln_relative() { ln -sfn "$(readlink -f "$1")" "$2"; }' > "$SB/w/plugins/zz/portable_symlink_lib.sh"; cp "$SB/w/plugins/zz/portable_symlink_lib.sh" "$SB/w/portable_symlink_lib.sh"; }
+RS_EXTRA=rs_extra_r08 rs_case R08_forked_library_under_plugins FAIL <<'EOF'
+. "$PWD/plugins/zz/portable_symlink_lib.sh"
+hc_ln_relative "$PWD/skills/constitution" "$D/x"
+EOF
+RS_EXTRA=rs_extra_r08 rs_case R08b_forked_library_at_root FAIL <<'EOF'
+. "$PWD/portable_symlink_lib.sh"
+hc_ln_relative "$PWD/skills/constitution" "$D/x"
+EOF
+rs_case R09b_destination_assigned_from_unflagged_line FAIL <<'EOF'
+sb=$(mktemp -d)
+ln -sfn "$PWD/skills/constitution" "$sb/x"
+sb="$D"
+ln -sfn "$PWD/skills/constitution" "$sb/x"
+EOF
+rs_extra_r13() { printf '%s\n' 'mk_tmp_link() { local t; t=$(mktemp -u); ln -s "$1" "$t"; printf "%s\n" "$t"; }' > "$SB/w/scripts/lib/zz_mk.sh"; }
+RS_EXTRA=rs_extra_r13 rs_case R13_helper_link_then_mv FAIL <<'EOF'
+. "$PWD/scripts/lib/zz_mk.sh"
+mv "$(mk_tmp_link "$PWD/skills/constitution")" "$D/x"
+EOF
+rs_case cp_a_copies_absolute_links FAIL <<'EOF'
+cp -a links/. "$D/"
+EOF
+rs_case cp_R_copies_absolute_links FAIL <<'EOF'
+cp -R links/. "$D/"
+EOF
+rs_case cp_s_makes_a_link FAIL <<'EOF'
+cp -s "$PWD/links.tar" "$D/x"
+EOF
+if command -v rsync >/dev/null 2>&1; then
+    rs_case rsync_a_copies_absolute_links FAIL <<'EOF'
+rsync -a links/ "$D/"
+EOF
+else ok "RS rsync_a: rsync is not installed on this host — leg SKIPPED (not a pass of anything)"; nrs_skip=$((nrs_skip+1)); fi
+rs_case tar_x_extracts_absolute_links FAIL <<'EOF'
+tar -xf links.tar -C "$D"
+EOF
+rs_case python_os_symlink FAIL <<'EOF'
+python3 -c 'import os,sys; os.symlink(sys.argv[1], sys.argv[2])' "$PWD/skills/constitution" "$D/x"
+EOF
+rs_case python_copytree_symlinks_true FAIL <<'EOF'
+python3 -c 'import shutil,sys; shutil.copytree(sys.argv[1], sys.argv[2], symlinks=True, dirs_exist_ok=True)' links "$D"
+EOF
+rs_case mv_from_scratch FAIL <<'EOF'
+t=$(mktemp -d); ln -s "$PWD/skills/constitution" "$t/x"; mv "$t/x" "$D/x"
+EOF
+rs_case command_word_from_variable FAIL <<'EOF'
+L=l; ${L}n -sfn "$PWD/skills/constitution" "$D/x"
+EOF
+rs_case absolute_path_ln FAIL <<'EOF'
+/bin/ln -sfn "$PWD/skills/constitution" "$D/x"
+EOF
+rs_case perl_symlink FAIL <<'EOF'
+perl -e 'symlink($ARGV[0], $ARGV[1])' "$PWD/skills/constitution" "$D/x"
+EOF
+# controls: the same machinery must say PASS for a RELATIVE link and for an empty destination
+rs_case ctl_relative_link_writer PASS <<'EOF'
+ln -sfn ../../w/skills/constitution "$D/x"
+EOF
+rs_sandbox; rs_gate "$GATE"; rc=$?
+if [ "$rc" -eq 0 ]; then ok "RS ctl_empty_destination: no link, the result scan PASSes (it does not refuse the empty state)"; else BAD "RS ctl_empty_destination: rc $rc"; fi
+nrs_ctl=$((nrs_ctl+1))
+rs_sandbox; bash "$GATE" --root "$FIX" --quiet --result-scan "$SB/does-not-exist" > "$SB/gate.log" 2>&1; rc=$?
+if [ "$rc" -eq 2 ]; then ok "RS ctl_unreadable_destination: an unreadable result directory is BLIND (rc 2), never clean"; else BAD "RS ctl_unreadable_destination: rc $rc"; fi
+nrs_ctl=$((nrs_ctl+1))
+# instrument mutants of the result scan itself, each run against writer R01: the scan must stop reporting
+# (and the control needle must turn the blind scan into BLIND, never into a clean PASS).
+rsedit() { # <label> <anchor> <replacement> [<anchor2> <replacement2>] [expect-rc-not-1 is the kill condition]
+    local gl=$1 g="$TMP/gate_$1.sh" rc
+    cp "$GATE" "$g"
+    if ! python3 - "$g" "${@:2}" <<'PYEOF'
+import sys
+p = sys.argv[1]; pairs = sys.argv[2:]
+s = open(p).read()
+for i in range(0, len(pairs), 2):
+    if pairs[i] not in s:
+        sys.exit(3)
+    s = s.replace(pairs[i], pairs[i+1])
+open(p, "w").write(s)
+PYEOF
+    then BAD "$gl: the edit did not apply (anchor not found) — the mutation is not real"; return; fi
+    ngm=$((ngm+1))
+    rs_sandbox; printf '#!/usr/bin/env bash\nD="$HOME/.claude/skills"\nln -sfn "$PWD/skills/constitution" "$D/x"\n' > "$SB/w/writer.sh"; rs_exec
+    rs_gate "$g"; rc=$?
+    if [ "$rc" -eq 1 ]; then BAD "$gl: SURVIVED — the result scan still reports the absolute link with that rule broken"
+    else ok "$gl: killed (result scan rc $rc instead of 1; A9=$(check_of "$SB/gate.log" TSA-A9-RESULT-SCAN))"; fi
+}
+RSBLIND_A="case \"\$t\" in /*) printf '%s\\t%s\\n' \"\$l\" \"\$t\" ;; esac"
+RSBLIND_R="case \"\$t\" in \"/never/\") printf '%s\\t%s\\n' \"\$l\" \"\$t\" ;; esac"
+RSNEEDLE_A='case "$got" in *abs_needle*) ;; *) echo "the result scan did NOT report its own absolute needle link"; return 1 ;; esac'
+rsedit G50-result-scan-sees-no-absolute-link "$RSBLIND_A" "$RSBLIND_R"
+# the needle is what turns the blind scan above into BLIND (rc 2); remove it as well and the blind scan reads CLEAN (rc 0):
+rsedit G51-blind-scan-plus-needle-check-removed "$RSBLIND_A" "$RSBLIND_R" "$RSNEEDLE_A" ':'
+rsedit G53-result-scan-find-not-recursive 'find "$d" -type l -print0' 'find "$d" -maxdepth 0 -type l -print0'
+rsedit G54-result-scan-relative-targets-also-reported "case \"\$t\" in /*) printf '%s\\t%s\\n' \"\$l\" \"\$t\" ;; esac" "case \"\$t\" in *) printf '%s\\t%s\\n' \"\$l\" \"\$t\" ;; esac"
 reset_fix
 
 # ── F1 lint: no pipeline into an early-exit reader (SIGPIPE + pipefail flips a verdict) ──
@@ -729,7 +1006,7 @@ done
 
 # ── mawk leg of the verdict: covered by the awk parity block above ──
 if [ "$bad" -eq 0 ]; then
-    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: $ncar carriers stay green, $nmut mutants/bad exemptions/instrument failures flip the named check, $ngm gate-edit mutants killed, awk parity ($par_n alternate awks), F1 lint (${#lint_spell[@]} spellings), N=3 and N=20 deterministic"
+    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: $ncar carriers stay green, $nmut mutants/bad exemptions/instrument failures flip the named check, $nrs executed writers are caught by the RESULT scan ($nrs_ctl controls, $nrs_skip skipped), $ngm gate-edit mutants killed, awk parity ($par_n alternate awks), F1 lint (${#lint_spell[@]} spellings), N=3 and N=20 deterministic"
     exit 0
 fi
 echo "META FAIL — at least one mutation survived, a carrier was refused, an instrument failure read as clean, or the clean fixture was refused"

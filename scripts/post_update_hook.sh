@@ -417,6 +417,16 @@ install_skills() {
     local project_skills_dir="${PROJECT_ROOT}/skills"
     mkdir -p "$project_skills_dir"
 
+    # The link text is decided by the ONE relative-path rule (CON-655 SC-01/SC-10): a link
+    # written into a consuming project must be relocation-proof, never the absolute path of
+    # this checkout. Never re-implement it here.
+    # shellcheck source=portable_symlink_lib.sh
+    if ! . "${SCRIPT_DIR}/portable_symlink_lib.sh"; then
+        error "  -> cannot load ${SCRIPT_DIR}/portable_symlink_lib.sh — no skill link can be written portably"
+        ERRORS+=("skills: portable symlink library not loadable")
+        return 1
+    fi
+
     for skill_name in "${CHANGED_SKILLS[@]}"; do
         local src="${CONST_DIR}/skills/${skill_name}"
         local dst="${project_skills_dir}/${skill_name}"
@@ -435,7 +445,7 @@ install_skills() {
         if [ -L "$dst" ] || [ ! -e "$dst" ]; then
             # every changed skill is attempted; each failure is an ERROR
             # (re-review 3 finding 6 — step 4 classifies a failed hook copy alike)
-            if rm -f "$dst" && ln -s "$src" "$dst"; then   # MUT:skillerr
+            if rm -f "$dst" && hc_ln_relative "$src" "$dst"; then   # MUT:skillerr
                 info "  -> Linked: $dst -> $src"
             else
                 error "  -> skill '${skill_name}': link failed ($dst)"
