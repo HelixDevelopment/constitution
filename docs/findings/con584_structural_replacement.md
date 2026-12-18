@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 10
-**Last modified:** 2026-12-18T17:00:00Z
+**Revision:** 11
+**Last modified:** 2026-12-18T21:00:00Z
 
 ## Class
 
@@ -523,8 +523,9 @@ then killed.
 
 Not covered, stated: the decoded check does not read index keys (expression and partial indexes are refused, and a database whose integrity check does not report ok is refused, round S2); simple case folding
 only (no multi-character folds); a name split over pages is found by the decoded check, which reads cells, not pages,
-so a copy of the name in a structure that is neither a cell, the schema text nor an index key (none is known for a
-database SQLite opens without `writable_schema`) is seen only if the raw bytes hold it contiguously.
+so a copy of the name in a structure that is neither a cell, the schema text nor an index key is seen only if the raw
+bytes hold it contiguously. (Round S3 REFUTED the earlier sentence "none is known for a database SQLite opens without
+`writable_schema`": a record field no declared column reads is such a structure, S3-1; see the round 4 section.)
 
 ## v2 review round S2 (fresh budget, round 2): integrity first, every decoded scan pinned
 
@@ -571,3 +572,45 @@ conditions apart.
 
 Not covered, stated: a consistent database with a structure nobody listed (unchanged); the integrity check proves the
 database is consistent, not that no other structure holds the name; the costs are one full integrity pass per run.
+
+## Round 4 (structural), answering round S3
+
+Round S3 refuted the claim of round 3 that the checks cover what the file holds. It found six things; the table gives
+what was done. The class is "the checks read what somebody listed, the file holds what SQLite stores", so the fix is a
+rebuild plus a reader of the stored structure instead of one more listed place.
+
+| Finding | Class | Replacement |
+| --- | --- | --- |
+| S3-1 a record field no declared column reads survives VACUUM (PX1 narrowed declaration, PX2 stored column re-declared VIRTUAL) | the check reads declared columns only | before the final-state check every record of every table is rewritten from its declared columns (`UPDATE OR ABORT t SET firstcol=firstcol`) and `REINDEX` runs, inside the masking transaction; a database with triggers, a WITHOUT ROWID table or a view/virtual table is refused (exit 1, nothing written) |
+| S3-2 in WAL mode with another connection open the rewrite stays in the `-wal`; the main file, the only file git stores, keeps the old pages | the check read the logical database, not the file | after VACUUM, `PRAGMA wal_checkpoint(TRUNCATE)`; busy or frames left means exit 4 naming the other connection |
+| S3-3 post-commit errors (residue read, VACUUM, decoded check, close) ended exit 1 (mutants N1 to N4) | many error sites | one stage loop (vacuum, checkpoint, decoded-check, close, raw-search, btree-gate) with ONE error site returning exit 4; a seam per stage |
+| S3-4 a TEXT cell holding the name in UTF-16 was accepted on the dry run | decoded only after the commit | refused up front (exit 1, nothing written) on the dry run and on `--apply` |
+| S3-5 header, success line, README and this document claimed more than was checked | claims not tied to checks | rewritten: the success line names exactly what was searched and the header says no check proves the file free of structures nobody listed |
+| S3-6 older commits (97c286ba, 577c78a6, d750c836, 669d9ff7) have broken trailers | history | not changed (no history rewrite); named in the pull request description |
+
+The new independent gate (`mask_btree_gate.go`) reads the rebuilt main file and not the database: it parses the b-tree
+pages from page 1 and from every root in the schema table, reassembles each table and index payload across overflow
+chains (local sizes from the page size and the reserved bytes), searches every payload, the unused bytes of every page
+(including the tail of overflow pages) and fails on a free page, on a page no tree reaches, on a page reached twice and
+on anything it cannot parse (exit 4). It searches with the same name rule as the other stages (UTF-8 and UTF-16 either
+order at any offset, Unicode case folded).
+
+Tests: `mask_account_paths_s3_test.go`. Mutants (each one exact-once replacement, detector the named S3 tests, `-failfast`,
+results in `mutants.txt` of the round): KILLED A1 (record rebuild off in the cells-to-mask path), A2 (off in the zero-cell
+path), A4 (trigger refusal), B1 (checkpoint off), B2 (PASSIVE instead of TRUNCATE; needed a test that the `-wal` is empty
+after the run), B3 (busy ignored), C1 (b-tree stage off), C2 and C3 (error or finding mapped to exit 1), C4 (hook
+ignored), C5 (VACUUM error ignored; needed the seam `maskVacuumFault` and its test), D1 and D2 (UTF-16 text refusal off),
+E1 to E3, E5 to E13 (page-level properties of the reader, including E6 overflow-page tail and E8 interior index cells,
+each needing a test written after the first run showed the mutant alive), F1 to F3 (WITHOUT ROWID refusal, first-column
+choice, raw-search stage). SURVIVORS, judged equivalent or not coverable: A3 (`REINDEX` removed: `VACUUM` rebuilds every
+index, so the file is the same), B4 (frames-left check ignored: with `TRUNCATE` the same condition always reports busy),
+E14 and E15 (zeroing the pointer array or the cell regions before the unused-byte search: only removes duplicates of
+searches that already happen), E16 (early return after the first finding). E4 (the lock-byte page of a file over 1 GiB)
+is NOT covered by any test and stays a known gap.
+
+Not covered, stated: a consistent database whose structure nobody listed AND the reader does not parse (the reader
+parses b-tree pages, free-list and overflow; pointer-map pages and the lock-byte page are skipped by number, an
+auto_vacuum database was probed only through the reader, not through the verb); page sizes other than 4096 were tested
+through the reader (512, 4096, 65536), not through the verb; a first column that is a hidden or generated column is
+not rewritten (the rewrite uses the first ordinary column); the gate proves the main file holds no occurrence in the
+structures it walks, not that no other structure exists.

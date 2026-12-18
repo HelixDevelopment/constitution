@@ -128,8 +128,8 @@ func TestMaskS2KM2MainFileGoneIsNotClean(t *testing.T) {
 	defer func() { maskAfterRebuild = nil }()
 	out, code := s2Apply(t, dbPath)
 	t.Logf("FACT K-M2 exit=%d out=%q", code, strings.ReplaceAll(out, fakeAccount, "<U>"))
-	if code == exitOK || strings.Contains(out, s1Success) {
-		t.Errorf("exit %d with the success line while the database file it claims to have searched is gone", code)
+	if code != exitMaskResidue || strings.Contains(out, s1Success) {
+		t.Errorf("exit %d (want %d, the rewrite is committed) while the database file it claims to have searched is gone", code, exitMaskResidue)
 	}
 }
 
@@ -150,8 +150,8 @@ func TestMaskS2KM3UnreadableSidecarIsNotClean(t *testing.T) {
 	defer func() { maskAfterRebuild = nil }()
 	out, code := s2Apply(t, dbPath)
 	t.Logf("FACT K-M3 exit=%d out=%q", code, strings.ReplaceAll(out, fakeAccount, "<U>"))
-	if code == exitOK || strings.Contains(out, s1Success) {
-		t.Errorf("exit %d with the success line while an unreadable -journal holds the name", code)
+	if code != exitMaskResidue || strings.Contains(out, s1Success) {
+		t.Errorf("exit %d (want %d, the rewrite is committed) while an unreadable -journal holds the name", code, exitMaskResidue)
 	}
 }
 
@@ -307,8 +307,8 @@ func TestMaskS2KM41SchemaTextPastChar4000Split(t *testing.T) {
 }
 
 // A TEXT cell whose bytes are a UTF-16 name is not a match for the plan (it reads the
-// text as UTF-8, the name is not there) and is not refused up front; it reaches the
-// decoded check through the verb, which must end exit 4 and never the success line, at
+// text as UTF-8, the name is not there); since round 4 (S3-4) the verb refuses it up
+// front with exit 1 and writes nothing, never the success line, at
 // the size points of a cell (below the overflow band, and 64 KiB and more) and with the
 // name split over a page boundary of the rebuilt file. Every listed layout is split
 // (control); the tails come from the same payload arithmetic as the stat1 layouts, with
@@ -340,8 +340,10 @@ func TestMaskS2TextCellHoldingUTF16Decoded(t *testing.T) {
 			if !cont {
 				splits++
 			}
-			if r.code != exitMaskResidue || strings.Contains(r.out, s1Success) {
-				t.Errorf("%s tail=%d contiguous=%v: exit %d, want %d and no success line", tc.tag, tail, cont, r.code, exitMaskResidue)
+			// S3-4: refused up front since round 4 (exit 1, nothing written), not left to the
+			// decoded check after the commit.
+			if r.code != exitUsage || strings.Contains(r.out, s1Success) || !strings.Contains(r.out, "in UTF-16 inside a text cell") {
+				t.Errorf("%s tail=%d contiguous=%v: exit %d, want %d (refused up front) and no success line", tc.tag, tail, cont, r.code, exitUsage)
 			}
 		}
 		if splits < 2 {

@@ -18,13 +18,22 @@
 // rows), never the value that was there, and its last_modified moves. The
 // reproduction/investigation stamps do not: they are part of the body record
 // lines, and this verb rewrites text, not state. A rewrite after which
-// `validate` reports something new is rolled back. The file is then VACUUMed so no freed page keeps the old bytes,
-// and the raw file is checked, also when no cell needed a rewrite (the rebuild
-// is unconditional under --apply). Without
+// `validate` reports something new is rolled back. Inside the same transaction
+// every record is rebuilt from its declared columns and every index from its table
+// (a field no declared column reads would otherwise be copied by VACUUM). The file
+// is then VACUUMed, and the rebuilt pages are moved from the -wal into the main
+// file (the file git stores) by a TRUNCATE checkpoint; when another connection
+// stops that, the verb says so (exit 4). The main file is then checked: the
+// decoded content, its raw bytes, and every b-tree payload read from the pages
+// (overflow chains reassembled, every field of every record, index keys included),
+// also when no cell needed a rewrite (the rebuild is unconditional under --apply).
+// None of these checks proves the file free of the name in a structure nobody
+// listed; they are the ones the verb was written and tested for. Without
 // --apply the file is opened read-only; each changed line is listed old -> new with the
-// name shown as <U>. A value it cannot rewrite (a blob that holds the name in UTF-8 or
-// UTF-16, a WITHOUT ROWID table, a result that still holds the name) refuses the
-// whole run, and so does a database whose integrity check does not report ok.
+// name shown as <U>. A value it cannot rewrite (a blob or a text cell that holds the
+// name in UTF-8 or UTF-16 beyond what a UTF-8 rewrite removes, a WITHOUT ROWID table,
+// a result that still holds the name) refuses the whole run, and so does a database
+// whose integrity check does not report ok.
 //
 // Exit: 0 done (or dry run); 1 refused, nothing written by the rewrite;
 // 4 the rewrite is committed or was not needed, but the file may still hold the
@@ -164,65 +173,93 @@ func maskAccountPathsCmd(args []string) int {
 	if err := ro.Close(); err != nil {
 		return fail("close: %v", err)
 	}
-	var db *sql.DB
-	if len(changes) == 0 {
-		// Nothing to rewrite: a plain handle, so VACUUM is the only write. A
-		// name that appears after this read is caught by the residue check.
-		db, err = sql.Open(maskDriver, abs)
-	} else {
-		// Migrations run first and on their own handle; whatever they move is
-		// read again inside the write transaction.
-		var mig *sql.DB
-		if mig, err = openDB(abs); err == nil {
+	// One write handle for both cases. With nothing to rewrite there is no migration
+	// (openDB would create what is missing); with cells to rewrite the migrations
+	// run first and on their own handle, and whatever they move is read again inside
+	// the write transaction. _txlock=immediate: the write lock is taken at BEGIN, so
+	// nothing can commit between the plan inside the transaction and its write.
+	if len(changes) > 0 {
+		mig, err := openDB(abs)
+		if err == nil {
 			err = mig.Close()
 		}
-		if err == nil {
-			// _txlock=immediate: the write lock is taken at BEGIN, so nothing
-			// can commit between the plan inside the transaction and its write.
-			db, err = sql.Open(maskDriver, abs+"?_foreign_keys=on&_txlock=immediate")
+		if err != nil {
+			return fail("%v", err)
 		}
 	}
+	db, err := sql.Open(maskDriver, abs+"?_foreign_keys=on&_txlock=immediate")
 	if err != nil {
 		return fail("%v", err)
 	}
 	defer db.Close()
-	written := 0
-	if len(changes) > 0 {
-		var code int
-		if written, code = writeMask(db, abs, nameRE, roots, fail); code != exitOK {
-			return code
+	// ONE transaction, also when no cell needs a rewrite: the records are rebuilt
+	// from their declared columns (S3-1) before the rebuild below, and a refusal
+	// there leaves the file as it was.
+	written, code := writeMask(db, abs, nameRE, roots, fail)
+	if code != exitOK {
+		return code
+	}
+	if written > 0 {
+		fmt.Printf("mask-account-paths: %d cell(s) rewritten in one transaction\n", written)
+	}
+	// Everything from here on happens AFTER the commit: whatever goes wrong, the
+	// rewrite is on disk, so the answer is exit 4 and never exit 1 (S3-3). The stages
+	// run through ONE loop with ONE error site, so no stage can answer differently.
+	// The file git stores is what is certified: the rebuild, then the checkpoint that
+	// moves the rebuilt pages from the -wal into the main file (S3-2), then the
+	// decoded content, then the main file's raw bytes and its b-tree payloads.
+	for _, st := range []struct {
+		name string
+		run  func() (found string, err error)
+	}{
+		{"vacuum", func() (string, error) {
+			_, err := db.Exec(`VACUUM`)
+			if maskVacuumFault != nil {
+				err = maskVacuumFault()
+			}
+			if err != nil {
+				return "", fmt.Errorf("VACUUM failed, the file may still hold the name: %w", err)
+			}
+			return "", nil
+		}},
+		{"checkpoint", func() (string, error) { return maskCheckpoint(db) }},
+		{"decoded-check", func() (string, error) {
+			where, err := maskLogicalResidue(db, nameRE)
+			if where != "" && err == nil {
+				where = "the name is still present in " + where + ", which this verb does not rewrite"
+			}
+			return where, err
+		}},
+		{"close", func() (string, error) {
+			if err := db.Close(); err != nil {
+				return "", fmt.Errorf("close: %w", err)
+			}
+			return "", nil
+		}},
+		{"raw-search", func() (string, error) {
+			if maskAfterRebuild != nil {
+				maskAfterRebuild(abs)
+			}
+			held, err := maskResidue(abs, name)
+			if held != "" && err == nil {
+				held = "the name is still present in the bytes of " + held
+			}
+			return held, err
+		}},
+		{"btree-gate", func() (string, error) { return maskBtreeResidue(abs, nameRE) }},
+	} {
+		found, err := st.run()
+		if err == nil && maskStageHook != nil {
+			err = maskStageHook(st.name)
 		}
-		if written > 0 {
-			fmt.Printf("mask-account-paths: %d cell(s) rewritten in one transaction\n", written)
+		if err != nil {
+			return residue("%s: %v", st.name, err)
+		}
+		if found != "" {
+			return residue("%s: %s", st.name, found)
 		}
 	}
-	// Always rebuild, whether or not a cell was rewritten: freed pages and record
-	// slack hold old bytes that no search of the live content can rule out, and
-	// whether the raw search can see them depends on the page layout. After the
-	// rebuild the decoded content (schema text, every cell, index shape checked
-	// at the gate) is read first, then the compacted raw bytes.
-	if _, err := db.Exec(`VACUUM`); err != nil {
-		return residue("VACUUM failed, the file may still hold the name: %v", err)
-	}
-	if where, err := maskLogicalResidue(db, nameRE); err != nil {
-		return residue("%v", err)
-	} else if where != "" {
-		return residue("the name is still present in %s, which this verb does not rewrite", where)
-	}
-	if err := db.Close(); err != nil {
-		return residue("close: %v", err)
-	}
-	if maskAfterRebuild != nil {
-		maskAfterRebuild(abs)
-	}
-	held, err := maskResidue(abs, name)
-	if err != nil {
-		return residue("%v", err)
-	}
-	if held != "" {
-		return residue("the name is still present in the bytes of %s", held)
-	}
-	fmt.Println("mask-account-paths: masked, database rebuilt; no occurrence found in the schema text, in any decoded cell, or in the raw bytes (UTF-8 and UTF-16 either order at any offset, Unicode case folded)")
+	fmt.Println("mask-account-paths: masked, database rebuilt and checkpointed; no occurrence found in the schema text, in any decoded cell, in any b-tree payload of the main file (overflow chains reassembled, index keys included) or in its raw bytes (UTF-8 and UTF-16 either order at any offset, Unicode case folded)")
 	return exitOK
 }
 
@@ -301,6 +338,15 @@ var maskDriver = "sqlite3"
 // where the decoded content does not hold it.
 var maskAfterRebuild func(path string)
 
+// maskStageHook is a test seam: called after each stage that follows the commit
+// (vacuum, checkpoint, decoded-check, close, raw-search, btree-gate) with its name;
+// an error it returns is treated as that stage's own failure.
+var maskStageHook func(stage string) error
+
+// maskVacuumFault, when set, replaces the result of the VACUUM statement (a tests' seam:
+// a VACUUM that really fails, as on a full disk, must end exit 4 as well).
+var maskVacuumFault func() error
+
 // maskBeforeCommit is a test seam: called once, right before the commit.
 var maskBeforeCommit func()
 
@@ -323,10 +369,7 @@ func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string,
 	if err != nil {
 		return 0, fail("%v", err)
 	}
-	if n == 0 {
-		return 0, exitOK
-	}
-	if maskBeforeCommit != nil {
+	if maskBeforeCommit != nil && n > 0 {
 		maskBeforeCommit()
 	}
 	if err := tx.Commit(); err != nil {
@@ -343,6 +386,25 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 		return 0, fmt.Errorf("plan: %w", err)
 	}
 	if len(changes) == 0 {
+		// No cell to rewrite: the records are still rebuilt from their declared
+		// columns, and the cells must come out exactly as they went in.
+		if err := requireForeignKeysOn(tx); err != nil {
+			return 0, err
+		}
+		snap, err := snapshotCells(tx)
+		if err != nil {
+			return 0, fmt.Errorf("snapshot before the rebuild: %w", err)
+		}
+		if err := reencodeRecords(tx); err != nil {
+			return 0, err
+		}
+		after, err := snapshotCells(tx)
+		if err != nil {
+			return 0, fmt.Errorf("snapshot after the rebuild: %w", err)
+		}
+		if err := verifyFinalState(snap, after); err != nil {
+			return 0, err
+		}
 		return 0, nil
 	}
 	if maskAfterPlan != nil {
@@ -441,6 +503,12 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 	}
 	if maskAfterStamps != nil {
 		maskAfterStamps(tx)
+	}
+	// The last write: every record is rebuilt from its declared columns and every
+	// index from its table, BEFORE the final-state check, so what VACUUM copies is
+	// what that check compared (S3-1).
+	if err := reencodeRecords(tx); err != nil {
+		return 0, err
 	}
 	snapAfter, err := snapshotCells(tx)
 	if err != nil {
@@ -1474,6 +1542,11 @@ func planTable(db querier, tb maskTable, nameRE *regexp.Regexp, roots []string) 
 				}
 			case string:
 				if !nameRE.MatchString(v) {
+					// The bytes of a TEXT cell can hold the name in UTF-16 (S3-4): refused
+					// on the dry run too, like a blob.
+					if maskBytesHold([]byte(v), nameRE) {
+						return nil, fmt.Errorf("column %s holds the name in UTF-16 inside a text cell; this verb rewrites UTF-8 text only", cols[i])
+					}
 					continue
 				}
 				if tb.noRowid {
@@ -1482,6 +1555,9 @@ func planTable(db querier, tb maskTable, nameRE *regexp.Regexp, roots []string) 
 				masked := maskValue(v, nameRE, roots)
 				if nameRE.MatchString(masked) {
 					return nil, fmt.Errorf("column %s would still hold the name after the rewrite", cols[i])
+				}
+				if maskBytesHold([]byte(masked), nameRE) {
+					return nil, fmt.Errorf("column %s holds the name in UTF-16 inside a text cell; this verb rewrites UTF-8 text only", cols[i])
 				}
 				changes = append(changes, maskChange{table, cols[i], atmID, v, masked, rowid, rid})
 			}
@@ -1586,4 +1662,61 @@ func countList(m map[string]int) string {
 		parts = append(parts, fmt.Sprintf("%s=%d", k, m[k]))
 	}
 	return " (" + strings.Join(parts, ", ") + ")"
+}
+
+// reencodeRecords rebuilds every record of every table from its declared columns
+// and every index from its table. SQLite's VACUUM copies table and index records
+// as they are, so a record field that no declared column reads (a declaration
+// narrowed or changed to VIRTUAL after the row was written) would be carried into
+// the rebuilt file, where neither the integrity check nor any decoded check sees
+// it (S3-1). An UPDATE of a column to itself makes SQLite build the whole record
+// again from the declared columns and keeps the row id; REINDEX does the same for
+// every index entry. It runs inside the caller's transaction and writes nothing a
+// cell compare can see. A trigger would fire on the UPDATE: refused.
+func reencodeRecords(tx *sql.Tx) error {
+	var triggers int
+	if err := tx.QueryRow(`SELECT count(*) FROM sqlite_master WHERE type='trigger'`).Scan(&triggers); err != nil {
+		return fmt.Errorf("refused, nothing written: %w", err)
+	}
+	if triggers > 0 {
+		return fmt.Errorf("refused, nothing written: the database holds %d trigger(s); rebuilding the records would fire them", triggers)
+	}
+	tables, err := listTables(tx)
+	if err != nil {
+		return fmt.Errorf("refused, nothing written: %w", err)
+	}
+	for _, t := range tables {
+		if t.kind != "table" || t.noRowid {
+			return fmt.Errorf("refused, nothing written: table %s (%s) cannot be rebuilt record by record", t.name, t.kind)
+		}
+		var col string
+		if err := tx.QueryRow(`SELECT name FROM pragma_table_xinfo(?) WHERE hidden=0 ORDER BY cid LIMIT 1`, t.name).Scan(&col); err != nil {
+			return fmt.Errorf("refused, nothing written: table %s has no column to rebuild its records through: %w", t.name, err)
+		}
+		if _, err := tx.Exec(`UPDATE OR ABORT ` + quoteIdent(t.name) + ` SET ` + quoteIdent(col) + `=` + quoteIdent(col)); err != nil {
+			return fmt.Errorf("refused, nothing written: rebuilding the records of %s: %w", t.name, err)
+		}
+	}
+	if _, err := tx.Exec(`REINDEX`); err != nil {
+		return fmt.Errorf("refused, nothing written: rebuilding the indexes: %w", err)
+	}
+	return nil
+}
+
+// maskCheckpoint moves the rebuilt pages from the -wal into the main file, the
+// only file git stores (S3-2). In WAL mode a connection that is not the last one
+// cannot checkpoint when it closes, so with another connection open the rebuild
+// would stay in the -wal and the main file would keep every page it had. TRUNCATE
+// either completes (busy 0, log back to 0) or says it could not; any other answer
+// is reported as the name possibly still being in the file. A database that is not
+// in WAL mode answers 0, -1, -1.
+func maskCheckpoint(db *sql.DB) (string, error) {
+	var busy, logFrames, done int
+	if err := db.QueryRow(`PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &done); err != nil {
+		return "", fmt.Errorf("checkpoint failed, the main file may still hold pages from before the rebuild: %w", err)
+	}
+	if busy != 0 || (logFrames > 0 && logFrames != done) {
+		return fmt.Sprintf("another connection holds the database open; the main file still holds pages from before the rebuild (checkpoint busy=%d, log=%d, checkpointed=%d)", busy, logFrames, done), nil
+	}
+	return "", nil
 }

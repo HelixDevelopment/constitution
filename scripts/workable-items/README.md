@@ -261,16 +261,21 @@ it walks every table from the schema, so a new column is covered without an edit
   old -> new with the account name shown as `<U>`.
 - With `--apply` each affected item gets one `Updated` history row (it names the
   columns and the rewritten `item_history` row ids, never the old value),
-  `items.last_modified` of each affected item moves (and `meta.last_modified` of a masked `meta` row, only that row), the file is `VACUUM`ed
+  `items.last_modified` of each affected item moves (and `meta.last_modified` of a masked `meta` row, only that row). Inside the same transaction every record is rebuilt from its declared columns and every index from its table (`UPDATE t SET c=c`, `REINDEX`; a database with a trigger is refused), so a record field that no declared column reads cannot be copied into the rebuilt file. The file is then `VACUUM`ed
   (always, also when no cell needed a rewrite: a freed page can hold the name, and whether a
-  search could see it depends on the page layout) and then checked twice: the decoded content
-  (every column of `sqlite_master`, every cell of every table, blobs also as UTF-16) and the raw bytes of the
-  file, `-wal` and `-journal`. Every search folds Unicode case (simple folding as Go's `(?i)` does it; a multi-character fold such as `ß` to `SS` is not applied) and looks for the name as UTF-8 and as
+  search could see it depends on the page layout) and checkpointed (`PRAGMA wal_checkpoint(TRUNCATE)`): the tracker runs in WAL mode, and while
+  another connection holds the database open a close cannot checkpoint, so the rebuild could stay in the `-wal`
+  while the main file, the only file git stores, kept every old page. If the checkpoint cannot complete the verb exits 4 and names the other connection.
+  Then four checks run, in this order: the decoded content
+  (every column of `sqlite_master`, every cell of every table, blobs also as UTF-16), the raw bytes of the
+  file, `-wal` and `-journal`, and a b-tree gate that reads the pages of the main file itself (each b-tree from every root page the schema lists, every cell
+  payload reassembled across its overflow chain and searched whole, so undeclared record fields and index keys are read, and every unused byte of a page; a page no tree reaches, or a free page, is refused). Every search folds Unicode case (simple folding as Go's `(?i)` does it; a multi-character fold such as `ß` to `SS` is not applied) and looks for the name as UTF-8 and as
   UTF-16 in both byte orders at EITHER byte offset (a name in a blob or a page need not be 2-byte aligned).
-  The success line is printed only when both found nothing. The raw search needs the name
-  contiguous in the file, so a name a b-tree splits across two non-adjacent pages is found by the
-  decoded check only (both are tested with blobs of both byte orders and with odd and even offsets);
-  index keys are not read, which is why an expression index and a partial index are refused (below).
+  Every stage after the commit answers exit 4 when it fails or finds the name (one error site); exit 1 is only for a run that wrote nothing.
+  The success line is printed only when all of them found nothing. It says what was searched; it does not claim that no structure nobody listed holds the name.
+  The raw search needs the name contiguous in the file, so a name a b-tree splits across two non-adjacent pages is found by the
+  decoded check and by the b-tree gate only (tested with blobs of both byte orders and with odd and even offsets).
+  A TEXT cell whose bytes hold the name in UTF-16 is refused on the dry run too, like a blob.
 - A table without an `atm_id` column (`meta`, `group_paths`, a custom table) and
   a row whose `atm_id` is empty get no history row.
 - The reproduction and investigation `*_updated_at` / `*_updated_by` stamps do not
