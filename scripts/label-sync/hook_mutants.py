@@ -113,7 +113,7 @@ M = {
  "skills_stop_at_first_failure": (POST, "                ERRORS+=(\"skill '${skill_name}': link failed ($dst)\")\n                continue",
     "                ERRORS+=(\"skill '${skill_name}': link failed ($dst)\")\n                break",
     "R3.6: every changed skill is attempted; each failure recorded"),
- "skill_link_failure_ignored": (POST, '            if rm -f "$dst" && ln -s "$src" "$dst"; then   # MUT:skillerr', '            if rm -f "$dst" && { ln -s "$src" "$dst" || true; }; then   # MUT:skillerr',
+ "skill_link_failure_ignored": (POST, '            if rm -f "$dst" && hc_ln_relative "$src" "$dst"; then   # MUT:skillerr', '            if rm -f "$dst" && { hc_ln_relative "$src" "$dst" || true; }; then   # MUT:skillerr',
     "R1 (reviewer R06): a failed ln is never reported as Linked"),
  "step_warnings_lost": (POST, """    { [ ${#WARNINGS[@]} -eq 0 ] || printf '%s\\0' "${WARNINGS[@]}"; } >"$1/w" 2>/dev/null || :""", '    :',
     "reviewer R01: a step's WARNINGS survive its subshell into the summary"),
