@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """fixture_site_property.py - the property check of scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh
 
+STATUS (round 7, review S1): a SECONDARY TRIPWIRE, not a proof and not the protection. It reads text; spellings it
+  does not list (sed `e`, env -S, bash /dev/stdin, python spawn, a git argument after the first, CDPATH) pass it.
+  The protection is physical containment (scripts/lib/fixture_contain.sh), proven by tests/test_fixture_containment.sh.
+
 Purpose
   The mutation test builds throwaway fixture repositories. A fixture that failed inside $(...) left an empty
   path, and an empty path reaching `git -C ""`, `cd ""` or `"$F/..."` acts on the caller's repository. This
@@ -1207,6 +1211,19 @@ def site_table(r):
     return table, sts
 
 
+def heredoc_end(lines, ln):
+    """the last line of every here-document that starts on lines[ln-1] (the line itself when there is none)"""
+    end = ln
+    for m in re.finditer(r"<<(-?)\s*(?:'([^']*)'|\"([^\"]*)\"|\\?([A-Za-z_][A-Za-z0-9_]*))", lines[ln - 1]):
+        delim = m.group(2) or m.group(3) or m.group(4)
+        for k in range(ln, len(lines)):
+            cand = lines[k].lstrip("\t") if m.group(1) else lines[k]
+            if cand == delim:
+                end = max(end, k + 1)
+                break
+    return end
+
+
 def cut(r, stmt, tail_extra=1, call=None):
     """the script reduced to its header, a stub fixture base, every function, the plain assignments and the statement(s)
     to run; `call` replaces the statements by one line."""
@@ -1224,7 +1241,7 @@ def cut(r, stmt, tail_extra=1, call=None):
         if c["line"] > base_line and st["first"] == st["last"] and len(c["words"]) == 1 and is_assign(c["words"][0]) and "$(" not in " ".join(c["words"]) and not (st["first"] > 0 and cmds[st["first"] - 1].get("op") in ("||", "&&", "|")):
             keep.append(" ".join(c["words"]))  # the assignment alone, never the rest of its source line
     # a stub fixture base WITH a commit: `git add -A` of a caller that has this directory inside it must be able to succeed
-    keep.append('BASE="$T/base"; mkdir -p "$BASE" && ginit "$BASE" && : >"$BASE/seed" && gitc "$BASE" add -A && gitc "$BASE" commit -q -m seed || exit 2')
+    keep.append('BASE="$T/base"; mkdir -p "$BASE/config" && ginit "$BASE" && : >"$BASE/seed" && : >"$BASE/config/seed" && gitc "$BASE" add -A && gitc "$BASE" commit -q -m seed || exit 2')
     if call is not None:
         keep.append(call)
     else:
@@ -1232,6 +1249,7 @@ def cut(r, stmt, tail_extra=1, call=None):
         taken = set()
         for j in range(stmt, min(stmt + 1 + tail_extra, len(sts))):
             first, last = cmds[sts[j]["first"]]["line"], cmds[sts[j]["last"]]["end"]
+            last = heredoc_end(lines, last)   # a here-document's body lines belong to the statement (round 7, S1-7)
             for ln in range(first, last + 1):
                 if ln not in taken:
                     taken.add(ln)
@@ -1315,6 +1333,22 @@ def main():
         table, sts = site_table(r)
         e = table[int(sys.argv[3])]
         open(sys.argv[4], "w", encoding="utf-8").write(cut(r, e["stmt"], int(sys.argv[5]) if len(sys.argv) > 5 else 1))
+        return
+    if mode == "cutd5":  # cutd5 <script> <out>: the script cut at the site `d5` through the line that commits it (a speed tool of the containment test)
+        table, sts = site_table(r)
+        e = [x for x in table if x["name"] == "d5"]
+        if len(e) != 1:
+            print("cutd5: %d sites named d5" % len(e))
+            sys.exit(3)
+        lines = r["text"].split("\n")
+        endl = next((i for i, l in enumerate(lines, 1) if 'commit "$F" d5; committed_changed "$F"' in l), None)
+        if endl is None:
+            print("cutd5: end marker not found")
+            sys.exit(3)
+        j = next(j for j, st in enumerate(sts) if r["cmds"][st["first"]]["line"] <= endl <= r["cmds"][st["last"]]["end"])
+        while j + 1 < len(sts) and r["cmds"][sts[j + 1]["first"]]["line"] <= endl:
+            j += 1
+        open(sys.argv[3], "w", encoding="utf-8").write(cut(r, e[0]["stmt"], j - e[0]["stmt"]))
         return
     if mode == "funcs":
         print("\n".join(sorted(f for f in r["taking"] if f not in ("clone", "mkfix", "rm_fixture", "fixdir"))))

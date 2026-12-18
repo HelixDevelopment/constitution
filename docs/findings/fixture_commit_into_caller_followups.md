@@ -1,13 +1,13 @@
 # Fixture commit into the caller's repository — owed items (UNFILED - owed)
 
-**Revision:** 4
+**Revision:** 5
 **Last modified:** 2026-12-18T00:00:00Z
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 4 |
+| **Revision** | 5 |
 | **Last modified** | 2026-12-18T00:00:00Z |
-| **Scope** | follow-ups of the branch `task/fixture-commit-data-safety` (review rounds 1 to 5) |
+| **Scope** | follow-ups of the branch `task/fixture-commit-data-safety` (review rounds 1 to 7) |
 | **Status** | active |
 
 No tracker item exists for this work and there is no id allocator on `main` yet, so no id is invented
@@ -25,6 +25,13 @@ Each entry below is to be filed as its own item once the allocator lands (§11.4
    derives the fixture creators and the guarded helpers from the script text, and the test injects a failure at
    every creator-substitution site and calls every path-taking function with an empty argument, asserting the
    surrounding repository is unchanged (a stdlib-only lexical analyzer; its header states what it does not model). Round 5 added a named list of constructs the analyzer treats as findings and a run-time census of creator call lines. The independent review of round 5 showed that this chases SOURCES and loses to new spellings (the fourth recurrence of one class), so the structural replacement round closes the SINKS instead: git, cd and pushd are spelled only inside four guarded helpers, every path-taking helper calls `fixdir` (the resolved path, and for git the repository top level, must lie under the scratch dir; an empty path never passes), string-evaluation sinks (`${!x}`, `${x@P}`, `mapfile -C`, `command_not_found_handle`, PS4, `bash -s`, `xargs sh -c`, `find -exec`, wrappers) are findings, and the proof runs the first hidden-creator mutants with only that sink guard left. The lexical analysis is NOT claimed to find every spelling; the test file itself runs git and cd outside the proof. The residual limits are listed in the analyzer header and are not claimed to be caught.
+   **Round 7 (review S1, fresh budget).** The lexical layers did not stop eight spellings of git (sed `e`, `env -S`, `bash /dev/stdin`,
+   `bash /dev/fd/0`, python `posix_spawnp`, readonly CDPATH, `exec git` in sed `e`, a backgrounded sed `e`) nor a git argument after the
+   first. The protection is now physical: the script re-runs itself in a bubblewrap read-only view (`scripts/lib/fixture_contain.sh`),
+   exit 2 without it, and `tests/test_fixture_containment.sh` proves it by observing the caller, a decoy, the parent directory and the
+   fake HOME from outside, with 75 mutants (reviewer N01..N25, own X01..X34) each also run without the sandbox as a control. The
+   lexical checker, `fixdir`, `gitc`, `cdt` and the old test are kept as secondary tripwires and say so. Inventory:
+   `fixture_containment_inventory.md`. The old test's census covers creator functions only.
 2. **The manifest gate FAILs, on this branch and on `main` alike.** `bash scripts/gates/cm_full_suite_manifest_complete.sh --root .`
    (read-only; measured 2026-12-18 in a throwaway clone of each) reports **37 census files without a
    manifest row on the branch tip and on `main`, and the two sorted lists of paths are identical**

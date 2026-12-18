@@ -65,7 +65,9 @@
 #   and committed with no global or system git configuration and an empty hooks directory, so an
 #   ambient GIT_DIR / GIT_INDEX_FILE (a pre-commit hook passes both) cannot send a fixture commit
 #   into another repository.
-# Dependencies: bash, git, python3, grep, sed, cp, find, sha256sum, mktemp. Classification: universal (§11.4.17).
+# Dependencies: bash, git, python3, grep, sed, cp, find, sha256sum, mktemp, and bubblewrap (bwrap) with user namespaces: without a
+#   working bwrap this script exits 2 ("refusing to run without containment"); there is no switch to run unprotected.
+#   Classification: universal (§11.4.17).
 set -u -o pipefail
 export LC_ALL=C
 
@@ -81,6 +83,13 @@ _git_scrub=(GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_INDEX_VERSION GIT_OBJECT_DI
 for _v in "${_git_scrub[@]}"; do unset "$_v"; done
 unset _v
 
+# ---- layer C: physical containment (scripts/lib/fixture_contain.sh); the first thing this script does, before it reads any argument ----
+# Started normally, it re-runs ITSELF (a private copy) in a sandbox where the whole file system but its scratch dir is read-only, so
+# no spelling of git, cd or any interpreter in this file can change the caller's repository; started inside the sandbox it first proves
+# from inside that the root mount is read-only (probe) and exits 2 if not.
+if [ "${HELIX_FIXTURE_CONTAINED:-}" != 1 ]; then bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" run "${BASH_SOURCE[0]}" "$@"; exit $?; fi
+bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" probe || exit 2
+# ---- end layer C ----
 HERE="$(realpath -e -- "$(dirname -- "${BASH_SOURCE[0]}")")" || exit 2
 ROOT="$(realpath -e -- "${HERE:?}/../..")" || exit 2
 GATE="$HERE/cm_full_suite_manifest_complete.sh"
@@ -101,10 +110,10 @@ for _f in "$GATE" "$ROOT/scripts/run_full_suite.sh" "$ROOT/scripts/full_suite/ru
 done
 
 # a relative TMPDIR gives a relative path: the scratch dir is resolved (absolute, symlinks followed) once, here, before anything changes directory
-T="$(realpath -e -- "$(mktemp -d)")" || { echo "[mutation:manifest-complete] setup: cannot create or resolve the scratch dir" >&2; exit 2; }
+T="$(realpath -e -- "${HELIX_FIXTURE_T:-$(mktemp -d)}")" || { echo "[mutation:manifest-complete] setup: cannot create or resolve the scratch dir" >&2; exit 2; }
 readonly T
 # shellcheck disable=SC2329  # invoked by the EXIT trap below
-cleanup() { [ -n "${T:-}" ] && [ -d "${T:?}" ] && rm -rf -- "${T:?}"; }
+cleanup() { [ -z "${HELIX_FIXTURE_CONTAINED:-}" ] && [ -n "${T:-}" ] && [ -d "${T:?}" ] && rm -rf -- "${T:?}"; }  # contained: the helper that made the scratch dir removes it
 trap cleanup EXIT
 GT="$T/gate_tmp"; RT="$T/runner_tmp"; NOHOOKS="$T/nohooks"
 mkdir -p "$GT" "$RT" "$NOHOOKS" || { echo "[mutation:manifest-complete] setup: mkdir failed" >&2; exit 2; }
@@ -114,10 +123,15 @@ mkdir -p "$GT" "$RT" "$NOHOOKS" || { echo "[mutation:manifest-complete] setup: m
 #   - every $(fixture) substitution is checked (B);
 #   - the current directory is moved into the scratch dir (D), and git may not look above the scratch dir
 #     (TMPDIR may lie inside a repository) (E);
-#   - SINKS (G): this script runs git, cd and the gate or runner only through helpers that call fixdir, which refuses a path
-#     that does not resolve (symlinks followed) to the scratch dir or below it, and for git also a repository whose top level
-#     is not there. The checker (scripts/validation/fixture_site_property.py) forbids a raw git, cd or pushd anywhere else,
-#     so a fixture that is made by a spelling nobody listed still cannot send git or cd to the caller's repository.
+#   - SINKS (G), secondary: this script runs git, cd and the gate or runner through helpers that call fixdir, which refuses a
+#     path that does not resolve (symlinks followed) to the scratch dir or below it, and for git also a repository whose top
+#     level is not there. The checker (scripts/validation/fixture_site_property.py) forbids a raw git, cd or pushd elsewhere.
+#     Both are TRIPWIRES over text: they do not stop a spelling nobody listed (sed `e`, env -S, python spawn, a git
+#     argument after the first, CDPATH). They are not the protection.
+#   - THE PROTECTION is layer C above: the whole run is inside a read-only file system view (bubblewrap) where only the
+#     scratch dir is writable, so a fixture or a mutant that runs git into the caller's repository gets EROFS whatever
+#     spelling it used. Proven by observing the caller from outside (tests/test_fixture_containment.sh), not by reading
+#     this text. It stops WRITES; it does not stop reads or use of CPU and memory.
 export GIT_CEILING_DIRECTORIES="${T%/*}${GIT_CEILING_DIRECTORIES:+:$GIT_CEILING_DIRECTORIES}"
 [[ "$GATE" == /* ]] || GATE="$PWD/$GATE"
 
@@ -135,10 +149,17 @@ fixdir() {
     [ "${2:-}" = repo ] || return 0
     top="$(GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C "$1" rev-parse --show-toplevel)" || return 1
     top="$(realpath -m -- "$top")" || return 1
-    case "$top" in "${T:?}" | "${T:?}"/*) return 0 ;; *) return 1 ;; esac
+    case "$top" in "${T:?}" | "${T:?}"/*) ;; *) return 1 ;; esac
+    # secondary (round 7, S1-2): the git dir and the common dir must be under T as well, so a core.worktree or a gitfile that
+    # points elsewhere is refused; physical containment (layer C) is the protection, this is a cheap extra
+    for top in "$(GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C "$1" rev-parse --absolute-git-dir)" \
+               "$(GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C "$1" rev-parse --path-format=absolute --git-common-dir)"; do
+        top="$(realpath -m -- "${top:-/nonexistent}")" || return 1
+        case "$top" in "${T:?}"/* | "${T:?}") ;; *) return 1 ;; esac
+    done
 }
 # cdt <dir>: the only cd of this script.
-cdt() { [ -n "${1:-}" ] || setup_bug "cdt: empty directory"; fixdir "${1:-}" path || setup_bug "cdt: '$1' is not under the scratch dir"; unset CDPATH; cd -P -- "$1" || setup_bug "cdt: cannot enter '$1'"; }
+cdt() { [ -n "${1:-}" ] || setup_bug "cdt: empty directory"; fixdir "${1:-}" path || setup_bug "cdt: '$1' is not under the scratch dir"; unset CDPATH || setup_bug "cdt: CDPATH cannot be unset"; cd -P -- "$1" || setup_bug "cdt: cannot enter '$1'"; }
 cdt "${T:?}" || { echo "[mutation:manifest-complete] setup: cd to the scratch dir failed" >&2; exit 2; }
 # gitc <dir> ...: git on a fixture repository, no global/system config, no hooks, literal pathspecs.
 gitc() { [ -n "${1:-}" ] || setup_bug "gitc: empty fixture directory, refusing to run git in the current directory"; fixdir "${1:-}" repo || setup_bug "gitc: '$1' is not inside a repository under the scratch dir"; GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git --literal-pathspecs -C "$1" -c user.email=a@b -c user.name=t -c core.hooksPath="$NOHOOKS" "${@:2}"; }

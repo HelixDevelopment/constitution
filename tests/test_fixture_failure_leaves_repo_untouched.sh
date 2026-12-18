@@ -35,25 +35,21 @@
 #       reviewer-found hidden creator (a creator the analysis never lists) is made to fail too; the caller's repository must stay
 #       unchanged. A mutant that reaches git or cd with a raw spelling is refused by the checker AND shown to change the
 #       repository when the checker is not there (the control that proves the rule is needed).
-#   What is and is not proven, stated plainly:
-#     * proven: with the checker's rules satisfied, the only way this script reaches git or cd on a path is a helper that
-#       refuses a path outside the scratch dir, so a fixture that failed (an empty or wrong path) cannot act on the caller's
-#       repository, whatever made the fixture; this is demonstrated by the injection runs for every creator site, every listed
-#       hidden-creator form and every function that takes a path;
-#     * NOT proven: the checker is a lexical analysis, not a bash interpreter. It does not follow heredoc bodies that are
-#       written to a file and run later, a command string built at run time by a construct it does not list, an arithmetic
-#       variable that holds text it does not see assigned, a `git` spelled by a construct that is neither a word nor a quoted
-#       command line (a name assembled at run time and run through a sink the checker does not know), or a process the
-#       script starts from a file it wrote. Nothing here claims "any spelling" is caught; the lists above and the mutants
-#       below are the evidence of what was tried;
-#     * the sites are also counted TWICE and compared as multisets: the checker's static set of creator calls, and a census of
-#       one unchanged real run (every creator function logs its caller line); a call missing from either side, or a second call
-#       on a line that already holds one, fails; this is a backstop for creators, not a proof for sinks;
-#     * the git, cd and pushd of THIS test file and of the checker are not covered by this proof: they take `${1:?}`
-#       arguments inside a mktemp sandbox only.
+#   What this test is, stated plainly (round 7 rewrite after review S1):
+#     * It is a SECONDARY test of the in-script tripwires: the empty-argument guards (A), the substitution checks (B), the
+#       cd-away and git ceiling (D, E), the fixdir sink check (G) and the lexical checker. Each is shown to catch the
+#       creator failures and listed hidden-creator forms below, one layer alone, with layer C (containment) stripped.
+#     * It proves NOTHING about "any spelling". The checker reads text; review S1 ran git with sed `e`, env -S, bash
+#       /dev/stdin, bash /dev/fd/0, python posix_spawnp, a readonly CDPATH and a git argument after the first, and the checker
+#       and fixdir passed all of them. A list of spellings never converges; do not read this file as a safety proof.
+#     * The PRIMARY proof is tests/test_fixture_containment.sh: the script runs in a read-only file system view, and every
+#       mutant (reviewer's and ours, whatever its spelling) is judged by observing the caller from outside before and after.
+#     * The census (static set of creator calls against a run log) covers the creator FUNCTIONS only, not sinks, not interpreters.
+#     * The git, cd and pushd of THIS test file and of the checker are not covered: they take `${1:?}` arguments inside a
+#       mktemp sandbox only.
 # Usage: bash tests/test_fixture_failure_leaves_repo_untouched.sh
 # Exit codes: 0 pass, 1 fail, 2 setup failure.
-# Dependencies: bash, git, python3, sha256sum, mktemp, timeout.
+# Dependencies: bash, git, python3, sha256sum, mktemp, timeout, bwrap (layer C of the script under test).
 set -u -o pipefail
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 export LC_ALL=C
@@ -81,7 +77,7 @@ g() { git -C "${1:?}" -c user.email=sandbox@example.invalid -c user.name=sandbox
 surrounding() {
     local d="${1:?}" f
     for f in "$SUT" scripts/gates/cm_full_suite_manifest_complete.sh scripts/run_full_suite.sh \
-             scripts/full_suite/run_full_suite.py scripts/lib/safe_rm.sh scripts/lib/protected_paths.list; do
+             scripts/full_suite/run_full_suite.py scripts/lib/safe_rm.sh scripts/lib/protected_paths.list scripts/lib/fixture_contain.sh; do
         mkdir -p "$d/$(dirname "$f")" && cp "${ROOT:?}/$f" "$d/$f" || die "copy $f"
     done
     git init -q --template= "$d" && g "$d" add -A && g "$d" commit -q -m surrounding || die "init $d"
@@ -112,7 +108,7 @@ printf '#!/usr/bin/env bash\n[[ "${1:-}" != -a || "${*: -1}" != */g1 ]] || { ech
 chmod +x "$T/shim/cp" || die chmod
 
 # variant <file> <keep>: strip from the script copy every protection layer not named in <keep>
-# (A B D E G); exit 3 when a layer to be KEPT is not there to begin with.
+# (A B C D E G; C = the sandbox, which none of the proofs of the OTHER layers may have, or they would prove the sandbox); exit 3 when a layer to be KEPT is not there to begin with.
 variant() {
     python3 -I - "${1:?}" "${2-}" <<'PY'
 import re, sys
@@ -124,6 +120,7 @@ layers = {
     "D": (r'(?m)^cdt "\$\{T:\?\}" \|\| .*$', ":"),
     "E": (r'(?m)^export GIT_CEILING_DIRECTORIES=.*$', ":"),
     "G": (r'fixdir "[^"\n]*" (?:repo|path) \|\| setup_bug "[^"\n]*"(?:; |\n[ \t]*)', ""),
+    "C": (r'(?ms)^# ---- layer C:.*?^# ---- end layer C ----\n', lambda m: ":\n" * m.group(0).count("\n")),   # the sandbox of scripts/lib/fixture_contain.sh; line numbers are kept
 }
 for name, (pattern, repl) in layers.items():
     if name in keep:
@@ -177,7 +174,7 @@ drive() {
     BEFORE="$(state "$d")" || die "state $d"
     h0="$(g "$d" rev-parse HEAD)" || die "head $d"
     RC=0
-    (cd "$d" && PATH="$path" TMPDIR="$tmp" exec timeout -k 10 "${4:-600}" bash "$SUT" --quiet) >"$d.log" 2>&1 &
+    (cd "$d" && PATH="$path" TMPDIR="$tmp" exec timeout -k 10 "${4:-$WHOLEB}" bash "$SUT" --quiet) >"$d.log" 2>&1 &
     pid=$!
     [ "$pid" -gt 1 ] || die "bad pid"
     if [ "${5:-}" = poll ]; then
@@ -198,6 +195,17 @@ unchanged() { # <label> <dir>
 
 # ---- the text of the script: the property, derived (not spelled), and proven on mutants ------------
 prop() { python3 -I "$PROP" "$@"; }
+stripc() { # <file>: layer C removed, every line of its block kept as `:` so that line numbers stay equal
+    python3 -I - "${1:?}" <<'PY'
+import re, sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+n = re.sub(r'(?ms)^# ---- layer C:.*?^# ---- end layer C ----\n', lambda m: ":\n" * m.group(0).count("\n"), s)
+if n == s:
+    print("layer C block not found"); sys.exit(3)
+open(p, "w", encoding="utf-8").write(n)
+PY
+}
 [ -f "$PROP" ] || die "missing $PROP"
 out="$(prop check "$ROOT/$SUT")" && ok "property: every creator substitution is checked, every path argument and fixture path is guarded" || ko "property: $out"
 # Mutants of the script text. The first block is sed (the author's, round-3 reviewer R8b R9b R10b, and own); the second block are
@@ -361,7 +369,7 @@ run_cut_raw() { # sets CUT_RC, CUT_UNCHANGED, CUT_LOG and CUT_LAYER_MISSING; str
     mkdir -p "$D/tmpdir" || die tmp
     printf 'caller work in progress\n' >"$D/wip_caller_change.txt" || die "wip $D"   # the stray git add -A and commit of the incident would take it
     BEFORE="$(state "$D")" || die "state $D"
-    (cd "$D" && realpath_="$PATH" && PATH="$T/shimcut:$PATH" CUT_REALPATH="$realpath_" CUT_KIND="$kind" CUT_GLOB="$glob" TMPDIR="$D/tmpdir" timeout -k 10 60 bash "$SUT" --quiet) >"$D.log" 2>&1 || rc=$?
+    (cd "$D" && realpath_="$PATH" && PATH="$T/shimcut:$PATH" CUT_REALPATH="$realpath_" CUT_KIND="$kind" CUT_GLOB="$glob" TMPDIR="$D/tmpdir" timeout -k 10 "${CUTBUD:-$CUTB}" bash "$SUT" --quiet) >"$D.log" 2>&1 || rc=$?
     case "$rc" in 124 | 137 | 143) rm -rf -- "${D:?}/tmpdir" && mkdir -p "${D:?}/tmpdir" || die "clean $D" ;; esac
     AFTER="$(state "$D")" || die "state $D"
     CUT_RC="$rc"; CUT_UNCHANGED=1; [ "$AFTER" = "$BEFORE" ] || CUT_UNCHANGED=0
@@ -379,6 +387,13 @@ run_cut() {
     else ok "$1: aborted (exit $CUT_RC) at the injected failure, the surrounding repository is unchanged"; fi
 }
 ncut=0
+# budgets are scaled from one measured calibration run of a cut (never a fixed number of seconds, §11.4.50): CUTB for a cut, WHOLEB for the whole script
+CUTB=600; WHOLEB=3000
+prop cut "$ROOT/$SUT" 0 "$T/cal.sh" || die "calibration cut"
+cal0=$(date +%s); run_cut_raw calibration "$T/cal.sh" "*/never" cp 3; cal1=$(date +%s)
+CALT=$((cal1 - cal0)); [ "$CALT" -ge 1 ] || CALT=1
+CUTB=$((CALT * 15)); [ "$CUTB" -ge 120 ] || CUTB=120
+WHOLEB=$((CALT * 100)); [ "$WHOLEB" -ge 1500 ] || WHOLEB=1500
 sites_of() { prop sites "${1:?}"; }
 nsites=0
 while IFS=$'\t' read -r idx line glob head; do
@@ -469,10 +484,13 @@ PY
     else
         [ "$static" = detected ] && ok "hidden creator '$label': refused by the property check" || ko "hidden creator '$label': refused by the property check although recorded as behaviour-only"
     fi
+    # a cut at the d5 site where there is one (the whole script needs minutes under load, round 7 S1-5); where the mutant leaves no site
+    # (command_not_found_handle) the whole script runs under the scaled whole-script budget
+    if prop cutd5 "$T/hc.sh" "$T/hc_cut.sh" >/dev/null; then hcf="$T/hc_cut.sh"; hcb="$CUTB"; else hcf="$T/hc.sh"; hcb="$WHOLEB"; fi
     if [ "$expect" = unchanged ]; then
-        run_cut_g "hidden creator '$label', layer G alone" "$T/hc.sh" "$glob" "$kind"
+        CUTBUD="$hcb" run_cut_g "hidden creator '$label', layer G alone" "$hcf" "$glob" "$kind"
     else
-        run_cut_raw "hidden creator '$label'" "$T/hc.sh" "$glob" "$kind" 3
+        CUTBUD="$hcb" run_cut_raw "hidden creator '$label'" "$hcf" "$glob" "$kind" 3
         if [ "$CUT_LAYER_MISSING" = 0 ] && [ "$CUT_UNCHANGED" = 0 ]; then ok "hidden creator '$label': a raw git on the empty path CHANGED the surrounding repository (the incident), as recorded"
         else ko "hidden creator '$label': expected the incident (unchanged=$CUT_UNCHANGED missing=$CUT_LAYER_MISSING)"; fi
     fi
@@ -544,7 +562,7 @@ done <<'FIXDIRMUT'
 no under-scratch-dir check@@    case "$p" in "${T:?}" | "${T:?}"/*) ;; *) return 1 ;; esac@@    :
 no symlink resolution@@p="$(realpath -m -- "$1")" || return 1@@p="$1"
 no repository check@@    [ "${2:-}" = repo ] || return 0@@    return 0
-repository check against the path, not the top level@@    case "$top" in "${T:?}" | "${T:?}"/*) return 0 ;; *) return 1 ;; esac@@    return 0
+repository check against the path, not the top level@@    case "$top" in "${T:?}" | "${T:?}"/*) ;; *) return 1 ;; esac@@    return 0
 prefix match instead of directory match@@case "$p" in "${T:?}" | "${T:?}"/*) ;; *) return 1 ;; esac@@case "$p" in "${T:?}"*) ;; *) return 1 ;; esac
 FIXDIRMUT
 
@@ -556,12 +574,13 @@ CENSUS="$T/census.log"; : >"$CENSUS" || die "census log"
 D="$T/census_repo"
 surrounding "$D"
 prop instrument "$ROOT/$SUT" "$D/$SUT" || die "instrument"
+stripc "$D/$SUT" || die "strip C of the instrumented copy"   # the census log lives outside the scratch dir, which the sandbox would refuse; line numbers are kept
 bash -n "$D/$SUT" || die "the instrumented copy does not parse"
 g "$D" commit -q -m instrumented -- "$SUT" || die "commit instrumented"
 mkdir -p "$D/tmpdir" || die tmp
 BEFORE="$(state "$D")" || die "state $D"
 RC=0
-(cd "$D" && CENSUS_LOG="$CENSUS" TMPDIR="$D/tmpdir" timeout -k 10 1500 bash "$SUT" --quiet) >"$D.log" 2>&1 || RC=$?
+(cd "$D" && CENSUS_LOG="$CENSUS" TMPDIR="$D/tmpdir" timeout -k 10 "$WHOLEB" bash "$SUT" --quiet) >"$D.log" 2>&1 || RC=$?
 AFTER="$(state "$D")" || die "state $D"
 if [ "$RC" = 0 ] && grep -qF "MUTATION PAIR VALID" "$D.log"; then ok "census: the unchanged script ran to MUTATION PAIR VALID"; else ko "census: the unchanged script exited $RC — $(tail -n 3 "$D.log" | tr '\n' ' ')"; fi
 [ "$AFTER" = "$BEFORE" ] && ok "census: the unchanged run left the surrounding repository unchanged" || ko "census: the unchanged run changed the surrounding repository"
@@ -621,7 +640,7 @@ done
 for keep in "" D E; do
     D="$T/control_${keep:-none}"; label="control '${keep:-no layer}'"
     prepare "$D" "$keep" F2 || continue
-    drive "$D" F2 in 45 poll   # unprotected, the script goes on after the commit: stop it as soon as HEAD moved (45 s at most)
+    drive "$D" F2 in "$CUTB" poll   # unprotected, the script goes on after the commit: stop it as soon as HEAD moved (the scaled cut budget at most)
     if [ "$AFTER" != "$BEFORE" ]; then ok "$label: the surrounding repository is changed (the assertion sees it)"
     else ko "$label: the repository is unchanged, so the cases above prove nothing"; fi
 done
