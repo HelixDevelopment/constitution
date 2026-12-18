@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
-| Last modified | 2026-12-16T04:58:17Z |
+| Revision | 7 |
+| Last modified | 2026-12-17T00:00:00Z |
 
 Scope: the four gates named by the conductor (`cm_gate_mutation_class`, `cm_item_obsolete_details`,
 `cm_item_reopened_details`, `cm_reporting_directives`) plus a full sweep of every
@@ -683,8 +683,9 @@ Findings F1 to F10 of review round 4. Full logs, RED runs and `SHA256SUMS` are o
 | R5-03 `%q` escape mutants survived | one fixture per escape and per decoder branch | EA..EN3, UOE1-UOE14 |
 | R5-04 killpg pipeline mutants survived | `killpg_round7_cases.py`, 46 cases | MK1, MK2, MK6 and the former R-KR5F (now KR5F) killed |
 | R5-05 `expect_fail` accepted a non-finding exit 1 | a finding line is required; "cannot read" / "cannot analyse" refused; helper self-check | old helper RED on an unreadable file |
+| R5-06 evidence integrity (the RBM4 claim in row F6 of round 5) | row F6 says RBM4 SURVIVED. NOT fully closed: measured 2026-12-17, 2 of the 33 files of `gates_main_r5/SHA256SUMS` do not verify (`green_test_fastcycle_real_db.sh.log`, `DISCLOSURES.txt`) and three `green_` logs there hold failure lines; that evidence directory is left as it is | `sha256sum -c` on the directory |
 | R5-07 `test_fastcycle_real_db.sh` RED | mutation anchor re-anchored (the lint batch removed the comment it matched) | `RESULT: PASS` |
-| R5-08 three `CM-` tokenizers without the shared boundary | all three use it; wrap join never enters a following `CM-` name | `test_gate_token_boundary.sh`, RED on the old files |
+| R5-08 three `CM-` tokenizers without the shared boundary | all three used the left side only (corrected 2026-12-17, see F3 below); wrap join never enters a following `CM-` name | `test_gate_token_boundary.sh`, RED on the old files |
 | R5-09 stale comment | corrected | - |
 | R5-10 `for-each-ref` status ignored | BLIND (exit 2) | fixture H70, mutant R510 |
 
@@ -692,11 +693,33 @@ Honest limits:
 - The killpg string pipeline was not swept line by line with generated mutants; a survivor outside the named mutants may exist.
 - Recorded equivalents in the Go oracle section: UOC1, UOC2, UOC9 (the 80-byte cut erases a change at byte 119 or later), UOP2, UOP3.
 - The first final double run (head c5f1154f) ended pass=253 fail=2 in the item-history mutation suite: OM2 and OM6 were not killed by FA10, because the two untrimmed-audit-value checks mask each other there. Fixed in 5ccc7ff9: fixture FA14 kills OM6; OM2 is recorded equivalent at gate level and the same edit is killed as unit mutant UOP1.
-- Three suites are not green, on this vehicle and on its base 5d3bd942 alike: `test_fc_supervisor_v4r5_findings.sh` (F3, pass=112 fail=1), `cm_gate_env_reads_allowlisted_mutation_test.sh` (META FAIL: 7 cases; the env gate itself reports stale=3), and `test_select_sample_r5_regression.sh` is a SKIP (rc 77, no consumer layout). None is fixed here: owed work.
+- Six suites exit non-zero (corrected 2026-12-17; an earlier revision listed three). Each failure is also on the base 5d3bd942. `test_fc_supervisor_v4r5_findings.sh` (F3, pass=112 fail=1); `cm_gate_env_reads_allowlisted_mutation_test.sh` (META FAIL, 7 cases; the env gate itself reports stale=3; in the review it also hit its 1800 s cap); `test_select_sample_r5_regression.sh` is a SKIP (rc 77, `topology_unsupported`, no consumer layout); and, as measured by the review of 91356a6a and not re-run here, `tests/install/test_round8.sh` (rc 1, 93 passed 2 failed, an inner 300 s timeout), `tests/install/test_setup_script.sh` (rc 1, 608 passed 20 failed) and `tests/sync/test_mutations.py` (rc 124, 96 lines "anchor occurs 0 times"). None is fixed here: owed work.
 - `old_possible` searches a finite set of whitespace fillers. It agrees with the Go oracle on the generated corpus (54880 records); this is not a proof for every input.
 - RBM4 (review round 5, `retrieval_bench`): its definition is not preserved, so it could not be re-run or killed. Seven one-place mutants of the no-`waitid` branch written now are all killed (`rbm_mutants_s1.log`).
 - H70 uses a `git` shim for the listing failure (gate-logic test only, §11.4.289(C)(2)).
 - `scripts/run_full_suite.sh --verify-manifest` reports pre-existing mismatches; the new test has a row, the others are not addressed here.
 
-Evidence: `/mnt/DATA7TB/claude-tmp/reviews/gates_main_s1/` (`SHA256SUMS`, `DISCLOSURES.txt`; suite counts in `final_counts.txt`).
+Evidence: `/mnt/DATA7TB/claude-tmp/reviews/gates_main_s1/` (`SHA256SUMS`, `DISCLOSURES.txt`, `STATUS.txt`). The final double run on 91356a6a was NOT finished at hand-back: the suite results that exist are in `results_91356a6a_run1_partial.txt` and `results_91356a6a_run2_partial.txt`; there is no final count file.
 
+## Review of 91356a6a (NO-GO) and the fixes (2026-12-17)
+
+Review evidence: `/mnt/DATA7TB/claude-tmp/reviews/gm_s1_review.ArEP/` on the host that ran it.
+
+| Finding | Change | Proof (red on 91356a6a, then green) |
+| --- | --- | --- |
+| F1 append-only gate accepted history the engine cannot write (empty, blank, NULL or missing evidence path, NUL, empty or untrimmed reason, bad audit columns, non-terminal item) | the comparator checks every precondition of `correct_evidence.go` that the two databases and the evidence root show | fixtures H80-H103, real-engine cases ENG1/ENG2, mutants EP1-EP14 |
+| F2 a partial ref read left `for-each-ref` at exit 0 and the deletion was missed | broken, unreadable or unresolvable refs and reflogs are BLIND (exit 2) | fixtures H104-H114, mutants PR1-PR5 |
+| F3 the `CM-` boundary class was not closed | every tokenizer checks both sides and the printf escape; the lost-check gate compares whole names | `test_gate_token_boundary.sh` |
+| F4 killpg mutation checks judged exit codes only | one `verdict` function: a FAIL counts only with a finding line; "cannot analyse" is neither a verdict nor a kill | the review's mutant RV1 |
+| F5 README claims | this revision | - |
+| F6 timing-dependent reap mutant of `retrieval_bench` | the test delivers every kill late | the five `p.wait()` mutants fail 3 of 3 runs |
+
+Runs (2026-12-18, one at a time): `cm_item_history_append_only_mutation_test.sh` pass=329 fail=0 (MUTATION PAIR VALID);
+the real gate on this repository PASS; `cm_killpg_pgid_guard_mutation_test.sh` META PASS on the fixed gate and, with the
+review's RV1 gate copy swapped in, META FAIL on the round-7 and joined-record cases (rc=1), so the finding-line rule
+catches it. The F1 red run was against the 91356a6a gate (H80-H114 failed).
+
+Not changed by F3, on purpose: `docs/mission/v74/p2_anchor_enforcement_audit.py` and the proof-of-concept under
+`docs/research/quality/solutions/poc/` are recorded analyses, not gates; `PAGE1_FORBIDDEN_RE` of
+`generate_status_summary.py` refuses on purpose anything that looks like a name; the catalog-engine parsers read a
+whole delimited token. Tools that search for one given name by substring were not surveyed.
