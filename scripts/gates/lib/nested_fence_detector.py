@@ -76,6 +76,10 @@ import re  # noqa: E402, RUF100
 import sys  # noqa: E402, RUF100
 
 FENCE_RE = re.compile(r'^( {0,3})(`{3,}|~{3,})(.*)$')
+# The single-word directives (gantt, mindmap, timeline, pie) are ordinary English
+# words, so they count as a leaked directive only in their own shapes (alone on the
+# line, or followed by the directive's own keyword), never as the first word of a
+# sentence (triage 2026-12-17: "timeline. A PASS that lacks ..." was a false positive).
 DIRECTIVE_RE = re.compile(
     r'^\s*('
     r'graph\s+(TD|TB|LR|RL|BT)\b|'
@@ -84,11 +88,11 @@ DIRECTIVE_RE = re.compile(
     r'stateDiagram(-v2)?\b|'
     r'classDiagram\b|'
     r'erDiagram\b|'
-    r'gantt\b|'
+    r'gantt\s*$|gantt\s+(title|dateFormat)\b|'
     r'xychart-beta\b|'
-    r'mindmap\b|'
-    r'timeline\b|'
-    r'pie\b|'
+    r'mindmap\s*$|'
+    r'timeline\s*$|timeline\s+title\b|'
+    r'pie\s*$|pie\s+(title|showData)\b|'
     r'gitGraph\b'
     r')'
 )

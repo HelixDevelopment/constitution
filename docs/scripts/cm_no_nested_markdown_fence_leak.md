@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:00Z |
+| Last modified | 2026-12-18T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -61,7 +61,7 @@ bash scripts/gates/cm_no_nested_markdown_fence_leak.sh docs/guides/a.md docs/man
 # findings only
 bash scripts/gates/cm_no_nested_markdown_fence_leak.sh --root . --quiet
 ```
-Flags: `--root <dir>`, `--quiet`, `-h|--help`, plus optional positional `*.md` files. An unknown `-`-prefixed
+Flags: `--root <dir>`, `--quiet`, `--tracked-exports`, `-h|--help`, plus optional positional `*.md` files. `--tracked-exports` scans this repository's exported documents (git-tracked `*.md` with a tracked `.html` or `.pdf` twin; root defaults to the repository holding the script; an empty corpus or unreadable root is exit 2). It is the mode the §11.4.32 sweep row uses. The single-word directives `timeline`, `pie`, `gantt` and `mindmap` count as a leaked directive only in their own shapes, never as the first word of a sentence. An unknown `-`-prefixed
 argument exits 2.
 
 ## Exit codes

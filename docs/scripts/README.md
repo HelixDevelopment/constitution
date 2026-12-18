@@ -1874,6 +1874,7 @@ it to a curated section — never edit this block.
 | [`cm_wrapper_stale_lock_auto_reap`](cm_wrapper_stale_lock_auto_reap.md) | `CM-WRAPPER-STALE-LOCK-AUTO-REAP` asserts the three properties that make an owner/checkout lock usable rather than a project-wide stall. §11.4.180 requires a … |
 | [`cm_wrapper_stale_lock_auto_reap_mutation_test`](cm_wrapper_stale_lock_auto_reap_mutation_test.md) | Paired §1.1 mutation suite for `CM-WRAPPER-STALE-LOCK-AUTO-REAP` (§11.4.180). §1.1 forbids a gate that cannot fail and §11.4.115(F) forbids trusting a guard … |
 | [`cm_zero_findings_sweep_selftest`](cm_zero_findings_sweep_selftest.md) | Runs `scripts/audit/zero_findings_sweep.sh --selftest` and FAILS if the sweep cannot distinguish a clean tree from a dirty one. |
+| [cm_zero_findings_sweep_selftest_mutation_test.md](cm_zero_findings_sweep_selftest_mutation_test.md) | script guide |
 | [`con015_census_jq_indirection_live`](con015_census_jq_indirection_live.md) | LIVE regression guard for **CON-015** (env census F-EC1): the gate env census disarmed a quoted region whenever the word `jq` appeared anywhere in the file, so … |
 | [`con018_codegraph_guard_variable_subcommand_live`](con018_codegraph_guard_variable_subcommand_live.md) | A **LIVE regression guard** for CON-018. |
 | [`con020_live_target`](con020_live_target.md) | A **live deployment target** of the shape §11.4.289(D) names: a real, long-lived process that owns a deployment root, installs an artifact into it on request … |

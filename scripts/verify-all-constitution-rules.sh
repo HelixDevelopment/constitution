@@ -177,6 +177,20 @@ run_check() {
     return "$rc"
 }
 
+# args_accepted <runner> <args>: true only when EVERY space-separated token of the
+# registry `args` value is a case label of the runner script (`token)` or `a|token)`),
+# the shape every gate here uses to parse its arguments. A token the runner never
+# names is either prose pasted into the wrong column or an argument of another gate.
+args_accepted() {
+    local runner="$1" args="$2" target tok
+    case "$runner" in /*) target="$runner" ;; *) target="$ROOT/$runner" ;; esac
+    [ -f "$target" ] || return 0   # an absent runner is reported BLIND by run_check
+    for tok in $args; do
+        grep -Eq "(^|[[:space:]|(])${tok}[|)]" "$target" 2>/dev/null || return 1
+    done
+    return 0
+}
+
 # Map a check's exit status to a verdict. Deliberately explicit: `timeout`'s 124
 # and any unexpected status are FAIL, never a silent PASS.
 verdict_of() {
@@ -266,8 +280,16 @@ while IFS=$'\t' read -r id rule kind runner paired notes args; do
     [ "${args:--}" = "-" ] && args=""
 
     n_checks=$((n_checks + 1))
-    run_check "$kind" "$runner" "$args"
-    rc=$?
+    # An `args` value the runner does not accept would make the gate exit on
+    # "unknown argument" and check nothing (triage 2026-12-17: 24 rows). Refuse to
+    # run such a row: BLIND, never a pass and never a mis-argumented execution.
+    if [ "$kind" = "gate" ] && [ -n "$args" ] && ! args_accepted "$runner" "$args"; then
+        LAST_OUT="BLIND registry row $id: args [$args] are not accepted by $runner (the args column holds runner arguments only; notes belong in column 6)"
+        rc=2
+    else
+        run_check "$kind" "$runner" "$args"
+        rc=$?
+    fi
     verdict="$(verdict_of "$kind" "$rc")"
     detail="$(printf '%s\n' "$LAST_OUT" | grep -E '^(PASS|FAIL|BLIND|SKIP|RUNNER-ABSENT) ' | tail -1)"
     [ -n "$detail" ] || detail="rc=$rc"

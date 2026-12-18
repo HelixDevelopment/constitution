@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:52:00Z |
+| Last modified | 2026-12-18T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -142,7 +142,7 @@ and any unexpected status map to FAIL.
 2. Probe 1 — registry readable, ≥1 row, every row's kind is `gate` or `builtin`.
 3. Probes 2–3 — execute synthetic PASS / FAIL / absent runners through the real
    `run_check` + `verdict_of` pair and assert the mapping.
-4. For each declared row (filtered by `--only`): run it with `timeout`, map the
+4. For each declared row (filtered by `--only`): a gate row whose `args` column holds a token the runner does not name as a case label is BLIND and is not executed (the column holds runner arguments only; prose belongs in `notes`). Otherwise run it with `timeout`, map the
    exit status, print the row + the check's own lines, accumulate counts.
 5. Aggregate, print `SWEEP-RESULT`, write the JSON artifact when asked, print a
    per-verdict remediation paragraph.

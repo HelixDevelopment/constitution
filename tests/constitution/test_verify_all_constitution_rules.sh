@@ -250,7 +250,72 @@ expect_eq "A19 unknown coverage class -> exit 4 (configuration error)" "$RC" "4"
 # audit was written for (252 of 372 gates unregistered before, 0 unclassified after)
 OUT="$(bash "$LIB" gate_coverage --root "$ROOT" --quiet 2>&1)"; RC=$?
 expect_eq "A20 the real tree has every gate bound -> exit 0" "$RC" "0"
-case "$OUT" in *'AUDIT|gate_coverage|PASS|0|372'*) ok "A20 passes over all 372 gate scripts" ;; *) bad "A20 unexpected census: $(printf '%s' "$OUT" | tail -1)" ;; esac
+n_cov="$(printf '%s' "$OUT" | sed -n 's/^AUDIT|gate_coverage|PASS|0|\([0-9][0-9]*\)$/\1/p' | tail -1)"
+if [ -n "$n_cov" ] && [ "$n_cov" -ge 372 ]; then ok "A20 passes over every gate script (=$n_cov, floor 372)"; else bad "A20 unexpected census: $(printf '%s' "$OUT" | tail -1)"; fi
+
+# ── A21-A24: the registry `args` column must hold real runner arguments ─────
+# Root cause (triage 2026-12-17, group 1): 20 rows carried the word `gates`
+# (an argument only the governance-cascade suite accepts) and 4 rows carried
+# prose in the args column. Every such gate exited on "unknown argument" (rc 64
+# or rc 2) and so never checked anything, while the sweep still counted the row
+# as registered. A row whose args the runner does not accept is BLIND, never run.
+# A21: the REAL registry — every non-"-" arg token is a case label of its runner.
+bad_rows=0
+while IFS=$'\t' read -r id rule kind runner paired notes args; do
+    case "${id:-}" in ''|\#*) continue ;; esac
+    [ "$kind" = "gate" ] || continue
+    [ "${args:--}" = "-" ] && continue
+    for tok in $args; do
+        if ! grep -Eq "(^|[[:space:]|(])${tok}[|)]" "$ROOT/$runner" 2>/dev/null; then
+            bad "A21 $id: arg token [$tok] is not accepted by $runner"; bad_rows=$((bad_rows + 1)); break
+        fi
+    done
+done < "$ROOT/config/constitution_rules_sweep.tsv"
+[ "$bad_rows" -eq 0 ] && ok "A21 every real registry row's args are accepted by its runner"
+
+# A22 (§1.1 plant): a runner that does not accept the declared arg must be BLIND
+# and must NOT be executed with it.
+printf '#!/usr/bin/env bash\ntouch "%s/ran-a22"\nexit 0\n' "$tmpd" > "$tmpd/noargs.sh"
+printf 'check_id\trule\tkind\trunner\tpaired\tnotes\targs\nZZ-A22\t§x\tgate\t%s\t-\tfixture\tgates\n' "$tmpd/noargs.sh" > "$tmpd/r-a22.tsv"
+sweep "$tmpd/r-a22.tsv"
+expect_eq "A22 an unaccepted arg -> exit 2 (BLIND)" "$RC" "2"
+if [ -e "$tmpd/ran-a22" ]; then bad "A22 the runner was executed despite an unaccepted arg"; else ok "A22 the runner was not executed"; fi
+
+# A23: prose in the args column is refused the same way (the 4 CON-* rows' shape)
+printf 'check_id\trule\tkind\trunner\tpaired\tnotes\targs\nZZ-A23\t§x\tgate\t%s\t-\tfixture\tLanded with a paired test 11/11 GREEN\n' "$tmpd/noargs.sh" > "$tmpd/r-a23.tsv"
+sweep "$tmpd/r-a23.tsv"
+expect_eq "A23 prose in args -> exit 2 (BLIND)" "$RC" "2"
+
+# A24 (golden-FALSE): an accepted arg still runs and passes
+printf '#!/usr/bin/env bash\ncase "${1:-}" in\n    gates) exit 0 ;;\n    *) exit 64 ;;\nesac\n' > "$tmpd/withargs.sh"
+printf 'check_id\trule\tkind\trunner\tpaired\tnotes\targs\nZZ-A24\t§x\tgate\t%s\t-\tfixture\tgates\n' "$tmpd/withargs.sh" > "$tmpd/r-a24.tsv"
+sweep "$tmpd/r-a24.tsv"
+expect_eq "A24 an accepted arg runs and passes -> exit 0" "$RC" "0"
+
+# ── A25-A28: the real-tree rows triage 2026-12-17 found hiding or failing (group 1) ──
+# Each runs the REAL registry row through the sweep. Each was RED before the fix
+# (CONST-053 tracked ledger with no exception; CONST-035 row with paired "-";
+# fence-leak row BLIND on its default corpus; print_compact_excerpts unbound).
+for rid in CONST-053-gitignore CONST-035-anti-bluff-smoke CM-NO-NESTED-MARKDOWN-FENCE-LEAK CM-ZERO-FINDINGS-SWEEP-SELFTEST; do
+    OUT="$(bash "$SWEEP" --root "$ROOT" --only "$rid" --quiet 2>&1)"; RC=$?
+    expect_eq "A25 real row $rid -> PASS (exit 0)" "$RC" "0"
+done
+OUT="$(bash "$LIB" gate_coverage --root "$ROOT" --quiet 2>&1)"; RC=$?
+expect_eq "A26 gate_coverage on the real tree (print_compact_excerpts bound) -> exit 0" "$RC" "0"
+# A27: no sweep-registry row names a paired test of "-" for a gate row (CONST-035 by construction)
+nopair="$(awk -F'\t' '!/^[[:space:]]*#/ && NF>=6 && $3=="gate" && $5=="-"{print $1}' "$ROOT/config/constitution_rules_sweep.tsv")"
+if [ -z "$nopair" ]; then ok "A27 no gate row declares paired_test '-'"; else bad "A27 gate rows with no paired test: $nopair"; fi
+
+# A28 (§1.1 mutant of the sweep itself): with the args_accepted check neutralised the
+# A22 plant MUST get through to the runner (and so A22 would fail) — proving A22 is
+# load-bearing and not satisfied by something else.
+mkdir -p "$tmpd/m/scripts"; ln -s "$ROOT/scripts/lib" "$tmpd/m/scripts/lib"
+sed 's/! args_accepted "\$runner" "\$args"/false/' "$SWEEP" > "$tmpd/m/scripts/verify.sh"
+if cmp -s "$SWEEP" "$tmpd/m/scripts/verify.sh"; then bad "A28 mutation did not apply (stale anchor)"; else
+    rm -f "$tmpd/ran-a22"
+    bash "$tmpd/m/scripts/verify.sh" --root "$ROOT" --registry "$tmpd/r-a22.tsv" --quiet >/dev/null 2>&1; mrc=$?
+    if [ -e "$tmpd/ran-a22" ] && [ "$mrc" -ne 2 ]; then ok "A28 mutant sweep (check removed) executes the mis-argumented runner -> A22 would catch it"; else bad "A28 mutant survived: ran=$([ -e "$tmpd/ran-a22" ] && echo y || echo n) rc=$mrc"; fi
+fi
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1

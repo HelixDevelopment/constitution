@@ -208,9 +208,72 @@ else
 	sed 's/^/         /' "$TMP/last_gate.out" >&2
 fi
 
+# ── NEGATIVE CONTROL 2 — prose that merely STARTS with a directive-like English word ──
+# Triage 2026-12-17: Constitution.md lines starting "timeline. A PASS that lacks"
+# were reported as leaked diagram directives (a false-positive refusal). A line
+# whose first word is `timeline`, `pie`, `gantt` or `mindmap` is a directive only
+# when it has the directive's own shape, not when it is the start of a sentence.
+cat > "$TMP/negative_control_2.md" <<'FIXTURE'
+# Prose that starts with a diagram word
+
+be cross-checked by the analyzer against the recording + action
+timeline. A PASS that lacks at least one matched timeline event in
+the analyzer findings is treated as a PASS-bluff.
+
+timeline — at least one matched event in the analyzer findings.
+
+pie charts are common in reports, and a gantt of the plan is useful.
+
+mindmap tools help brainstorming.
+FIXTURE
+rc=$(run_gate "$TMP/negative_control_2.md")
+if [ "$rc" -eq 0 ]; then
+	ok "negative control 2: sentences starting with timeline/pie/gantt/mindmap → gate PASSes (rc=$rc)"
+else
+	bad "negative control 2: prose starting with a diagram word was refused (rc=$rc) — false positive (§11.4.201(1)); output:"
+	sed 's/^/         /' "$TMP/last_gate.out" >&2
+fi
+
+# ── GOLDEN-BAD-4 — the real single-word directive shapes still leak-detected ──
+for shape in 'timeline
+    title History of the project' 'pie title Pets adopted' 'gantt
+    dateFormat YYYY-MM-DD' 'mindmap
+  root((x))' 'timeline'; do
+	printf '# Unfenced directive\n\n%s\n' "$shape" > "$TMP/golden_bad_4.md"
+	rc=$(run_gate "$TMP/golden_bad_4.md")
+	if [ "$rc" -ne 0 ] && grep -q ' S2 ' "$TMP/last_gate.out"; then
+		ok "golden-bad-4: unfenced [$(printf '%s' "$shape" | head -1)] directive → gate FAILs (rc=$rc), reporting S2"
+	else
+		bad "golden-bad-4: unfenced [$(printf '%s' "$shape" | head -1)] directive was NOT detected (rc=$rc)"
+	fi
+done
+
+# ── --tracked-exports: the sweep's own corpus (a tracked .md with a tracked .html/.pdf twin) ──
+# Root cause (triage 2026-12-17): the registry row passed no arguments, so the gate
+# used its consumer-layout default corpus under a parent directory that does not
+# exist here and was BLIND on every run. --tracked-exports scans this repository's
+# real exported documents, the §11.4.168 scope.
+mkrepo() { # <dir>
+	mkdir -p "$1" && git -C "$1" init -q . && git -C "$1" config user.email t@t.invalid && git -C "$1" config user.name t
+}
+R="$TMP/repo_te"; mkrepo "$R"
+printf '# Good\n\n```mermaid\ngraph TD\n  A --> B\n```\n' > "$R/good.md"; : > "$R/good.html"
+printf '# Bad\n\n```\nouter\n\n```mermaid\ngraph TD\n```\n\nafter\n```\n' > "$R/bad_noexport.md"
+git -C "$R" add -A && git -C "$R" commit -qm fixture
+out=$(bash "$GATE" --quiet --root "$R" --tracked-exports 2>&1); rc=$?
+if [ "$rc" -eq 0 ]; then ok "tracked-exports: the defective doc WITHOUT an export twin is out of scope → PASS (rc=$rc)"; else bad "tracked-exports: clean exported corpus did not pass (rc=$rc): $out"; fi
+: > "$R/bad_noexport.pdf"; git -C "$R" add -A && git -C "$R" commit -qm twin
+out=$(bash "$GATE" --quiet --root "$R" --tracked-exports 2>&1); rc=$?
+if [ "$rc" -eq 1 ]; then ok "tracked-exports: the same defective doc WITH a tracked twin → gate FAILs (rc=$rc)"; else bad "tracked-exports: exported defective doc not detected (rc=$rc): $out"; fi
+R2="$TMP/repo_te_empty"; mkrepo "$R2"; printf '# x\n' > "$R2/a.md"; git -C "$R2" add -A && git -C "$R2" commit -qm f
+out=$(bash "$GATE" --quiet --root "$R2" --tracked-exports 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then ok "tracked-exports: no exported document at all → BLIND (rc=$rc), never PASS"; else bad "tracked-exports: empty corpus gave rc=$rc, want 2"; fi
+out=$(bash "$GATE" --quiet --root "$TMP/not_a_repo_dir" --tracked-exports 2>&1); rc=$?
+if [ "$rc" -eq 2 ]; then ok "tracked-exports: unreadable root → BLIND (rc=$rc)"; else bad "tracked-exports: unreadable root gave rc=$rc, want 2"; fi
+
 # ── verdict ──────────────────────────────────────────────────────────────────
 if [ "$FAILS" -eq 0 ]; then
-	say "== $NAME: PASS (5/5 cases) =="
+	say "== $NAME: PASS (all cases) =="
 	exit 0
 fi
 printf '== %s: FAIL (%s failing case(s)) ==\n' "$NAME" "$FAILS" >&2

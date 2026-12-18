@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 # cm_no_nested_markdown_fence_leak.sh — CM-NO-NESTED-MARKDOWN-FENCE-LEAK gate
 # (HXC-159 T-P9.03 F-19: promote the round-1/round-3 fence auditor into a
 # permanent §11.4.135 regression guard).
@@ -36,6 +37,11 @@
 #             constitution/, partly under the outer repo, per the round-3
 #             validated file list).
 #   --quiet   suppress PASS-line chatter; FAIL detail still prints.
+#   --tracked-exports  scan THIS repository's exported documents instead of the consumer-
+#             layout default corpus: every git-tracked *.md that also has a tracked .html
+#             or .pdf twin (the §11.4.168 scope). ROOT defaults to the repository that
+#             holds this script. No exported document, or an unreadable root, is BLIND
+#             (exit 2), never a PASS. This is the mode the §11.4.32 sweep registry row uses.
 #   <file.md> one or more explicit files to scan INSTEAD of the default
 #             corpus. Used by the paired §1.1 mutation test to point the
 #             gate at sandboxed fixtures (§11.4.84 — the real tree is never
@@ -97,12 +103,15 @@ SELF_DIR=$(cd "$(dirname "$0")" >/dev/null 2>&1 && pwd)
 ROOT=$(cd "$SELF_DIR/../../.." >/dev/null 2>&1 && pwd)
 DETECTOR="$SELF_DIR/lib/nested_fence_detector.py"
 QUIET=0
+TRACKED=0
+ROOT_EXPLICIT=0
 
 # Parse leading options only; the first non-option argument (or a bare `--`)
 # ends option parsing and everything remaining is the explicit file list.
 while [ $# -gt 0 ]; do
 	case "$1" in
-		--root) ROOT="$2"; shift 2 ;;
+		--root) ROOT="$2"; ROOT_EXPLICIT=1; shift 2 ;;
+		--tracked-exports) TRACKED=1; shift ;;
 		--quiet) QUIET=1; shift ;;
 		-h|--help) sed -n '2,90p' "$0"; exit 0 ;;
 		--) shift; break ;;
@@ -127,8 +136,34 @@ if [ ! -f "$DETECTOR" ]; then
 	exit 2
 fi
 
+# ── --tracked-exports corpus: tracked *.md with a tracked .html/.pdf twin ───────
+if [ "$TRACKED" -eq 1 ]; then
+	[ "$ROOT_EXPLICIT" -eq 1 ] || ROOT=$(cd "$SELF_DIR/../.." >/dev/null 2>&1 && pwd)
+	if ! tracked_list=$(git -C "$ROOT" ls-files -z 2>/dev/null | tr '\0' '\n'); then
+		fail "cannot list tracked files under $ROOT — refusing (conservative, §11.4.201)"
+		exit 2
+	fi
+	FILES=()
+	declare -A is_tracked=()
+	while IFS= read -r f; do is_tracked["$f"]=1; done <<EOF_LIST
+$tracked_list
+EOF_LIST
+	for f in "${!is_tracked[@]}"; do
+		case "$f" in *.md) ;; *) continue ;; esac
+		b="${f%.md}"
+		if [ -n "${is_tracked[$b.html]:-}" ] || [ -n "${is_tracked[$b.pdf]:-}" ]; then
+			FILES+=("$ROOT/$f")
+		fi
+	done
+	if [ "${#FILES[@]}" -eq 0 ]; then
+		fail "no tracked exported document under $ROOT (a .md with a tracked .html/.pdf twin) — nothing to certify, refusing (conservative, §11.4.201)"
+		exit 2
+	fi
+	RESOLVE_AGAINST_ROOT=0
+fi
+
 # ── Default corpus (round-3 two-instrument-validated 18-file list) ──────────
-if [ "${#FILES[@]}" -eq 0 ]; then
+if [ "${#FILES[@]}" -eq 0 ] && [ "$TRACKED" -eq 0 ]; then
 	FILES=(
 		"constitution/docs/research/extensions/speckit_superpowers/implementation/README.md"
 		"constitution/docs/research/extensions/speckit_superpowers/implementation/IMPLEMENTATION_PLAN.md"
