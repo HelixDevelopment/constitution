@@ -17,11 +17,10 @@ REPO = pathlib.Path(__file__).resolve().parents[3]
 RUNNER = "tests/agents/pi/test_pi_live_matrix_mutations.py"
 ROOT_PREFIX = "pi_mutiso_"
 WAIT_S = 300
-# the runner under test refuses a temp root inside home (it then uses /var/tmp, outside the sandbox), so the sandbox lives outside home too
-_H = os.path.realpath(os.path.expanduser("~"))
-BASE = os.path.realpath(tempfile.gettempdir())
-if BASE == _H or BASE.startswith(_H + os.sep):
-    BASE = "/var/tmp"
+sys.path.insert(0, str(REPO / "scripts" / "lib"))
+sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
+import test_tmp_root
+BASE = test_tmp_root.make_base("pi_isobase_", 1 << 30)  # floor + byte budget, outside the passwd home and /tmp (section 12.9)
 
 
 def git(cwd, *a):

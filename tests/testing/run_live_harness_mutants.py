@@ -8,8 +8,8 @@ USAGE     run_live_harness_mutants.py [--workdir DIR] [--sandbox CMD] [--out FIL
           Without --workdir a temp directory outside the repository is made and removed again; without --sandbox the
           mutants run in tests/testing/fixtures/hermetic_sandbox.sh (work files under the work directory). An explicitly empty
           --sandbox is refused.
-            --workdir  scratch directory OUTSIDE the repository for the mutant copies (required)
-            --sandbox  command prefix for each suite run (REQUIRED, P3): tests/testing/fixtures/hermetic_sandbox.sh ... --
+            --workdir  scratch directory OUTSIDE the repository for the mutant copies (optional)
+            --sandbox  command prefix for each suite run (optional; default tests/testing/fixtures/hermetic_sandbox.sh ... --; an empty value is refused, P3)
 INPUTS    the current tree (this file's repository); no network, no credentials, no real agent binary.
 OUTPUTS   one JSON object per mutant on stdout; --out writes the whole result map.
           A baseline run of the UNMUTATED copy is made before and after the mutants; a kill counts only between two
@@ -332,8 +332,15 @@ def main() -> int:
     a = ap.parse_args()
     if a.workdir:
         return mutate(a, pathlib.Path(a.workdir).resolve())
-    with tempfile.TemporaryDirectory(prefix="lhm_") as made:  # our own directory, so ours to remove
+    # our own directory, chosen and removed by scripts/lib/test_tmp_root.py (passwd-home predicate, free-space floor, byte budget, 12.9)
+    sys.path.insert(0, str(REPO / "scripts" / "lib"))
+    sys.dont_write_bytecode = True
+    import test_tmp_root
+    made = test_tmp_root.make_base("lhm_", 1 << 29)
+    try:
         return mutate(a, pathlib.Path(made).resolve())
+    finally:
+        test_tmp_root.remove(made)
 
 
 def mutate(a: argparse.Namespace, wd: pathlib.Path) -> int:

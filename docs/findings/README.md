@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 9
-**Last modified:** 2026-12-17T00:13:04Z
+**Revision:** 10
+**Last modified:** 2026-12-18T07:13:54Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,8 +9,8 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**28 documents.** (Counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
-this index; each is linked below.)
+**29 documents.** (28 counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
+this index; 2026-12-18 adds the header and manifest gates follow-ups; each is linked below.)
 
 | Document | What it holds |
 | --- | --- |
@@ -18,6 +18,7 @@ this index; each is linked below.)
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |
+| [Header and manifest gates: follow-ups and open items (2026-12-18)](header_manifest_gates_followups_2026-12-18.md) | CON-678 link, the `doc_revision_bump.sh` trailing-text defect, owed load failures and review observations O1 to O5. |
 | [Generated-artefact churn — causal chains and the single-writer gate](generated_artifacts_churn_2026-12-08.md) | Which of the audit's "generated" files really have a writer, the export-twin churn the audit missed, and the decidable gate that enforces cause-in-the-same-commit. |
 | [GitVerse HTTP 415 — root cause, measured 13 ways](gitverse_415_root_cause.md) | The measured root cause of the GitVerse HTTP 415 response, established by 13 independent probes. |
 | [HelixQA incorporation gap — 6 of 8 `replace` targets missing, and no QA bank runs](helixqa_gap.md) | The `HelixQA` test type (§11.4.27(B)) as incorporated at `submodules/helixqa`: the incorporation gap and the absent bank runs. |

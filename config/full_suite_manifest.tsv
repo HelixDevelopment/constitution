@@ -1452,7 +1452,7 @@ tests/testing/fixtures/fake_curl.py	py	fixture	-	-	-	fixture path (not a test en
 tests/testing/fixtures/hermetic_sandbox.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/live_testkit.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/path_canary.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
-tests/testing/run_live_harness_mutants.py	py	entry	heavy	python3	-	needs no arguments since 2026-12-17 (own work directory, hermetic sandbox); full mutant run not measured here
+tests/testing/run_live_harness_mutants.py	py	entry	heavy	python3	-	needs no arguments since 2026-12-18 (own work directory, hermetic sandbox); full mutant run not measured here
 tests/testing/test_backfill_frontmatter.sh	sh	entry	default	bash	-	auto: new 2026-12-08 (frontmatter-aware backfill + all skills parse)
 tests/testing/test_backfill_md_metadata.sh	sh	entry	default	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto

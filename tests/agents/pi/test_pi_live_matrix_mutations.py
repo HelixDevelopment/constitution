@@ -100,12 +100,12 @@ MUTATIONS = [
 ]
 
 
-TMP = os.path.realpath(tempfile.gettempdir())
-# the harness refuses a temp root inside the home directory, and a sandbox puts a tmpfs over /tmp: use /var/tmp then
-# (the unmutated control run was BLIND on a host whose TMPDIR is under home, measured 2026-12-18)
-_HOME = os.path.realpath(os.path.expanduser("~"))
-if TMP == _HOME or TMP.startswith(_HOME + os.sep):
-    TMP = "/var/tmp"
+# the harness refuses a temp root under the passwd home and a sandbox puts a tmpfs over /tmp: scripts/lib/test_tmp_root.sh decides
+# (floor + byte budget for the ~237 MB shared clone, section 12.9); the base is removed at exit and on SIGTERM/SIGINT/SIGHUP
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3] / "scripts" / "lib"))
+sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
+import test_tmp_root
+TMP = test_tmp_root.make_base("pi_mutbase_", 1 << 30)
 ROOT_PREFIX = "pi_mutrun_"
 
 

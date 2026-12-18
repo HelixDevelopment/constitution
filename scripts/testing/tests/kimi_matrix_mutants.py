@@ -219,12 +219,12 @@ def main(argv):
     out = argv[argv.index("--json") + 1] if "--json" in argv else None
     only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
     results, killed, survived, bad = [], 0, [], []
-    # The suite masks the account home with a bind and puts a tmpfs over /tmp, so a mutant copy under either is invisible
-    # inside its sandbox (the control then reports "trap control needle not observed", measured 2026-12-18): use /var/tmp
-    # when the default temp root is under the home directory or is /tmp.
-    home = os.path.realpath(os.path.expanduser("~"))
-    tmp = os.path.realpath(tempfile.gettempdir())
-    where = "/var/tmp" if tmp == "/tmp" or tmp == home or tmp.startswith(home + os.sep) else tmp
+    # The suite masks the account home with a bind and puts a tmpfs over /tmp, so a mutant copy under either is invisible inside
+    # its sandbox: scripts/lib/test_tmp_root.sh picks the location (passwd-home predicate, floor, byte budget; section 12.9).
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
+    sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
+    import test_tmp_root
+    where = test_tmp_root.make_base("kmbase_", 1 << 29)
     with tempfile.TemporaryDirectory(prefix="kmmut_", dir=where) as base:
         cdir = pathlib.Path(base, "control")
         tree = copy_tree(cdir)

@@ -1,20 +1,11 @@
 #!/usr/bin/env bash
 # Hermetic logic suite of the pi live matrix (UNIT-CLASS; never evidence about pi). See the .py docstring.
-# The harness refuses a temp root inside the home directory (its sandbox overlays home), and a host whose TMPDIR is
-# there (for example ~/.cache/<tool>) made 54 of 67 cases fail with "no sandbox: the temp root ... is inside the home
-# directory" (measured 2026-12-18). So when TMPDIR resolves under $HOME this wrapper runs the suite in a private
-# directory under /var/tmp instead (not /tmp: the sandbox puts a tmpfs over /tmp, which hides the fixtures); a TMPDIR outside home is used unchanged.
-here="$(dirname "${BASH_SOURCE[0]}")"
-t="$(realpath -m -- "${TMPDIR:-/tmp}")"
-h="$(realpath -m -- "${HOME:-/nonexistent}")"
-case "$t/" in
-  "$h"/*)
-    own="$(mktemp -d /var/tmp/pi_logic_tmp.XXXXXX)" || exit 2
-    # remove only the directory just made above (a non-empty, mktemp-made path directly under /var/tmp)
-    cleanup() { [ -n "${own:-}" ] && [ "$(dirname -- "$own")" = /var/tmp ] && rm -rf -- "${own:?}"; }
-    trap cleanup EXIT
-    TMPDIR="$own" python3 -I "$here/test_pi_live_matrix_logic.py" "$@"
-    exit $?
-    ;;
-esac
-exec python3 -I "$here/test_pi_live_matrix_logic.py" "$@"
+# The harness refuses a temp root under the account's PASSWD home. When TMPDIR is there (or is /tmp), this wrapper runs
+# the suite in a private directory chosen by scripts/lib/test_tmp_root.sh (the operator's TMPDIR when it is fine, else the
+# sanctioned work-data location, after a free-space floor and byte budget check); removed on exit, also on a signal.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+own="$(bash "$here/../../../scripts/lib/test_tmp_root.sh" pi_logic_tmp. 268435456)" || exit 2
+cleanup() { [ -n "${own:-}" ] && [ -d "$own" ] && case "$own" in */pi_logic_tmp.*) rm -rf -- "${own:?}";; esac; }
+trap cleanup EXIT
+trap 'exit 143' INT TERM HUP
+TMPDIR="$own" python3 -I "$here/test_pi_live_matrix_logic.py" "$@"
