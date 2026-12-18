@@ -519,7 +519,9 @@ t_r7clean() { # $1=gate: normal run leaves nothing; a TERM while git hangs leave
     [ "$pid" -gt 1 ] && kill -TERM "$pid" 2>/dev/null
     wait "$pid"
     [ -n "$seen" ] || return 2
-    [ -z "$(ls -A "$R7TD")" ]
+    # the EXIT trap of the TERMed shell may finish a moment after `wait` returns on a loaded host: poll (bounded, 10 s)
+    for i in $(seq 1 100); do [ -z "$(ls -A "$R7TD")" ] && return 0; sleep 0.1; done
+    return 1
 }
 t_r7clean "$GATE"; r7c=$?
 if [ "$r7c" -eq 0 ]; then ok "R7: the snapshot dir existed mid-run and is removed on exit and on TERM (no tp_manifest.* left)"

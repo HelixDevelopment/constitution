@@ -88,9 +88,15 @@ verdict() {
 # when the output carries a finding line of the gate's own form (FINDING_RE) and no "cannot read/analyse" refusal; a case
 # whose required substrings name such a refusal ("cannot ") is judged by those substrings instead. So a gate that keeps
 # exit 1 but loses its finding lines (reviewer mutant RV2) no longer passes the corpus and the baseline loops.
+# FAILCLOSED_OK: case ids whose designed outcome is the refusal "FAIL — cannot analyse <file>" (an unterminated or
+# odd-quote file the tokenizer cannot read; the gate refuses it instead of calling it clean, §11.4.201(4)). They are named
+# here, not inferred, so no other case may hide behind a cannot-read line.
+FAILCLOSED_OK=" p24 a02 "
+failclosed_ok() { case "$FAILCLOSED_OK" in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 finding_ok() {
-    local r="$1" out="$2" req="$3"
+    local r="$1" out="$2" req="$3" cid="${4:-}"
     [ "$r" -eq 1 ] || return 0
+    if [ -n "$cid" ] && failclosed_ok "$cid"; then grep -Eq 'FAIL — cannot analyse' <<<"$out"; return; fi
     case "$req" in *"cannot "*) return 0 ;; esac
     ! grep -Eq 'FAIL.* — cannot (read|analyse)' <<<"$out" && grep -Eq "$FINDING_RE" <<<"$out"
 }
@@ -605,6 +611,8 @@ if [ -f "$CORPUS_GEN" ] && command -v python3 >/dev/null 2>&1; then
         if [ "$cv" = 0 ]; then
             echo "❌ META FAIL: reviewer corpus shape ${cid} — gate PASSed on a dangerous shape (false negative)"
             corpus_bad=$(( corpus_bad + 1 ))
+        elif [ "$cv" = E1 ] && failclosed_ok "${cid%.*}" && grep -Eq 'FAIL — cannot analyse' <<<"$(bash "$GATE" --root "$cd_" 2>&1)"; then
+            :
         elif [ "$cv" != 1 ]; then
             echo "❌ META FAIL: reviewer corpus shape ${cid} — verdict ${cv}: the gate exited non-zero WITHOUT a finding line (not a catch)"
             corpus_bad=$(( corpus_bad + 1 ))
@@ -640,7 +648,7 @@ if [ -f "$R5GEN" ] && command -v python3 >/dev/null 2>&1; then
             echo "❌ META FAIL: round-5 case ${cid} — expected rc=${crc}, got rc=${crc_got}"
             r5_bad=$(( r5_bad + 1 )); continue
         fi
-        if ! finding_ok "$crc_got" "$cout" "$creq"; then
+        if ! finding_ok "$crc_got" "$cout" "$creq" "$cid"; then
             echo "❌ META FAIL: round-5 case ${cid} — exit 1 without a finding line of the gate's own form (or with a cannot-read refusal)"
             r5_bad=$(( r5_bad + 1 )); continue
         fi
@@ -682,7 +690,7 @@ if [ -f "$R6GEN" ] && command -v python3 >/dev/null 2>&1; then
             echo "❌ META FAIL: round-6 case ${cid} — expected rc=${crc}, got rc=${crc_got}"
             r6_bad=$(( r6_bad + 1 )); continue
         fi
-        if ! finding_ok "$crc_got" "$cout" "$creq"; then
+        if ! finding_ok "$crc_got" "$cout" "$creq" "$cid"; then
             echo "❌ META FAIL: round-6 case ${cid} — exit 1 without a finding line of the gate's own form (or with a cannot-read refusal)"
             r6_bad=$(( r6_bad + 1 )); continue
         fi
@@ -746,10 +754,13 @@ RV2G="$TMP/mut_rv2.sh"
 if SRC="$GATE" DST="$RV2G" python3 -I -c '
 import os
 s = open(os.environ["SRC"]).read()
-o = ": FAIL — UNGUARDED process-group signal call at"
-if s.count(o) < 1:
+n = 0
+for o in (": FAIL — UNGUARDED process-group signal call at", ": FAIL — UNGUARDABLE numeric-literal", ": FAIL — non-call reference to killpg", ": FAIL — string literal naming killpg"):
+    n += s.count(o)
+    s = s.replace(o, o.replace("FAIL —", "FAIL (c) —"))
+if n < 1:
     raise SystemExit(3)
-open(os.environ["DST"], "w").write(s.replace(o, ": FAIL (c) — UNGUARDED process-group signal call at"))'; then
+open(os.environ["DST"], "w").write(s)'; then
     for rv in "$CORPUS/c01" "$R5/n06" "$R6/r05"; do
         [ -d "$rv" ] || { echo "❌ META FAIL: RV2 control case ${rv##*/tmp/} is missing (the instrument cannot see it)"; rc=1; continue; }
         for g in "$GATE" "$RV2G"; do
@@ -1342,7 +1353,7 @@ if bash "$(dirname "${BASH_SOURCE[0]}")/cm_killpg_pgid_guard_scope_selftest.sh" 
     echo "✅ META OK:   scope test (cm_killpg_pgid_guard_scope_selftest.sh) passes"
 else
     echo "❌ META FAIL: scope test (cm_killpg_pgid_guard_scope_selftest.sh) failed; its failing lines:"
-    grep -E 'FAIL|not ok|❌|R[0-9]+:' "$SST_OUT" | head -20 | sed 's/^/    | /'; rc=1
+    grep -E '^(FAIL|BAD|not ok)|❌' "$SST_OUT" | head -20 | sed 's/^/    | /'; rc=1
 fi
 echo "======================================================================"
 if [ "$rc" -eq 0 ]; then
