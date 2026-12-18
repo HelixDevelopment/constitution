@@ -29,6 +29,11 @@ hh_resolve() { readlink -m -- "$1" 2>/dev/null || printf '%s' "$1"; }
 
 hh_assert_sandboxed() {
     local sb phome v val r
+    # F-R4-7: without hh_init the ${HH_SB:?} below fires inside a command substitution, which only fails the
+    # assignment and lets the function carry on; refuse explicitly instead.
+    if [ -z "${HH_SB:-}" ] || [ -z "${HH_PASSWD_HOME:-}" ]; then
+        printf 'hermetic_home: REFUSING: hh_init was not called (no sandbox is in force)\n' >&2; exit 2
+    fi
     sb=$(hh_resolve "${HH_SB:?hh_init not called}")
     phome=$(hh_resolve "${HH_PASSWD_HOME:?}")
     r=$(hh_resolve "${HOME:-}")

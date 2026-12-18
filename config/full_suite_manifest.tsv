@@ -1251,10 +1251,13 @@ tests/layout/test_round7_ambient.sh	sh	member	default	-	tests/layout/run_all.sh	
 tests/layout/test_round8_git_env.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/layout/test_setup_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
 tests/layout/test_templates_layout.sh	sh	member	default	-	tests/layout/run_all.sh	auto: run by tests/layout/run_all.sh
+tests/lib/hermetic_home.sh	sh	excluded	-	-	-	reason: library: shared hermetic sandbox helper (hh_init) sourced by tests
 tests/lib/make_fixture_tracker.sh	sh	excluded	-	-	-	reason: library: fixture-tracker builder library used by tests/gates tests
 tests/lib/test_agent_wiring_verdict.sh	sh	entry	default	bash	-	auto
 tests/lib/test_heavy_suite_slot.sh	sh	entry	default	bash	-	auto: measured 13.3s (2026-12-05, one direct run, rc 0)
 tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
+tests/lib/test_hermetic_census.sh	sh	entry	default	bash	-	auto
+tests/lib/test_hermetic_home.sh	sh	entry	default	bash	-	auto
 tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_sweep_guard.sh	sh	entry	default	bash	-	auto

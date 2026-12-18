@@ -270,5 +270,10 @@ P="$SB/h2d"; new_project "$P"; s0="$(project_state "$P")"
 OUT="$(cd "$P" && bash "$INSTALLER" --non-interactive --agent none --dry-run --upstream-url "$UP" 2>&1)"; RC=$?
 eq "dry run exit 0" 0 "$RC"; check "plan names helix-deps.yaml" grep -q 'helix-deps.yaml' <<<"$OUT"; eq "dry run changed nothing" "$s0" "$(project_state "$P")"
 fi
-eq "sandbox held: no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx)" "0" "$(hh_guard_calls)"
+# F-R4-9: the 0 holds today because PI_REQUIRED_PACKAGES=off, not because the stand-ins were exercised, so prove
+# the stand-ins log (a null needs a needle, §11.4.273) and name what the 0 does and does not show.
+_g0=$(hh_guard_calls)
+eq "sandbox held: no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx)" "0" "$_g0"
+pi needle >/dev/null 2>&1
+eq "needle: a guard stub called on purpose is counted (the 0 above is an observation, held by PI_REQUIRED_PACKAGES=off)" "$((_g0 + 1))" "$(hh_guard_calls)"
 finish

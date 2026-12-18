@@ -307,6 +307,18 @@ assert old in s, "MISSING anchor not found (harness control)"
 open(p, "w").write(s.replace(old, "x", 1))
 PY
 
+# F-R4-4 controls. WTARGET reuses M5 (kills T6) but CLAIMS T11 as its target: a harness whose target filter
+# accepts any FAIL (reviewer mutant HX1) would count it killed. CALLERW writes into the stand-in caller through
+# HH_CALLER_CANARY: a harness whose caller-unchanged check is forced to yes (HX2) would not flag it.
+write_mutator CALLERW <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'set -uo pipefail\n'
+assert old in s, "CALLERW anchor not found"
+open(p, "w").write(s.replace(old, old + 'printf leak > "${HH_CALLER_CANARY:?}/.pi/agent/canary-written-by-mutant"\n', 1))
+PY
+
 # ── the mutation tree ──────────────────────────────────────────────────────
 # mk_tree <label> — a copy of everything the suite needs, laid out as in the repository, so the COPIED
 # suite resolves the COPIED engine, gate and declaration exactly as it does in place.
@@ -328,14 +340,16 @@ mk_caller() {
     printf '{"packages": ["caller-owned"]}\n' > "$c/.pi/agent/settings.json"
     printf '%s' "$c"
 }
-tree_sig() { ( cd "$1" && find . -print0 | LC_ALL=C sort -z | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1 ); }
+# F-R4-4: the signature covers type, mode, link target and every entry (empty dirs, dangling symlinks) plus the
+# content hash of every regular file; contents-only hashing was blind to a new empty dir, a dangling link, a chmod.
+tree_sig() { ( cd "$1" && { find . -printf '%y %m %p -> %l\n' | LC_ALL=C sort; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum 2>/dev/null; } | sha256sum | cut -d' ' -f1 ); }
 
 # run_suite <tree> <label> -> sets SUITE_RC, CALLER_SAME (yes|no); log in $SB/<label>.log
 run_suite() {
     local t=$1 label=$2 c sig0
     c=$(mk_caller "$label") || return 1
     sig0=$(tree_sig "$c")
-    env HOME="$c" PI_CODING_AGENT_DIR="$c/.pi/agent" TMPDIR="$SB/tmp" \
+    env HOME="$c" PI_CODING_AGENT_DIR="$c/.pi/agent" HH_CALLER_CANARY="$c" TMPDIR="$SB/tmp" \
         timeout 900 bash "$t/tests/extensions/test_pi_required_packages.sh" >"$SB/$label.log" 2>&1
     SUITE_RC=$?
     [ "$(tree_sig "$c")" = "$sig0" ] && CALLER_SAME=yes || CALLER_SAME=no
@@ -358,8 +372,8 @@ fi
 #   killed = the suite FAILS and at least one failing case matches the target regex (killed for the
 #   reason claimed, not incidentally); an unapplied / no-op / missing-anchor mutation is an ERROR.
 mutant() {
-    local label=$1 rel=$2 target=$3
-    local mut=$SB/$label.py t f orig
+    local label=$1 rel=$2 target=$3 prog=${4:-$1}
+    local mut=$SB/$prog.py t f orig
     [ -f "$mut" ] || { nok "$label has no mutation program"; return; }
     t=$(mk_tree "$label") || { nok "$label tree copy failed"; return; }
     f=$t/$rel
@@ -386,9 +400,9 @@ mutant() {
 }
 
 # harness controls: both must be REFUSED by the harness itself
-ctl_refused() { # <label> <rel> <expected message fragment>
-    local label=$1 rel=$2 frag=$3 out
-    out=$( { mutant "$label" "$rel" 'T0'; } 2>&1 )   # a subshell: its FAIL line does not count against this file
+ctl_refused() { # <label> <rel> <expected message fragment> [target regex] [program]
+    local label=$1 rel=$2 frag=$3 tgt=${4:-T0} prog=${5:-$1} out
+    out=$( { mutant "$label" "$rel" "$tgt" "$prog"; } 2>&1 )   # a subshell: its FAIL line does not count against this file
     case "$out" in
         *"$frag"*) ok "harness control $label: refused as required ($frag)" ;;
         *) nok "harness control $label: NOT refused ($out)" ;;
@@ -421,8 +435,24 @@ mutant E6  $ENG 'T18|T19|T20'
 # The two harness controls run LAST and are counted separately from the kills.
 ctl_refused NOOP    $ENG 'IDENTICAL to the original'
 ctl_refused MISSING $ENG 'could not be applied'
+ctl_refused WTARGET $ENG 'NOT on its target' 'T11' M5
+ctl_refused CALLERW $ENG 'REACHED the stand-in' 'T0' CALLERW
 
-printf '%s\n' "$KILLED mutants killed on their target (19 expected), control tree green, 2 harness controls refused"
+# tree_sig self-test: every kind of caller-tree change it must see, with a golden-good (unchanged -> same).
+sigcase() { # <label> <command run inside the tree>
+    local d=$SB/sig-$1; rm -rf -- "${d:?}"; mkdir -p "$d/.pi/agent"; printf '{}\n' > "$d/.pi/agent/settings.json"
+    local s0 s1; s0=$(tree_sig "$d"); ( cd "$d" && eval "$2" ); s1=$(tree_sig "$d")
+    if [ "$1" = same ]; then [ "$s0" = "$s1" ] && ok "tree_sig golden-good: an untouched tree has the same signature" || nok "tree_sig changed without a change"
+    else [ "$s0" != "$s1" ] && ok "tree_sig sees: $1" || nok "tree_sig is BLIND to: $1"; fi
+}
+sigcase same ':'
+sigcase "a new empty directory" 'mkdir .pi/newdir'
+sigcase "a dangling symlink" 'ln -s /nonexistent-target .pi/dangling'
+sigcase "a chmod" 'chmod 600 .pi/agent/settings.json'
+sigcase "a new symlink" 'ln -s /a .pi/l'
+sigcase "a changed file" 'printf x >> .pi/agent/settings.json'
+
+printf '%s\n' "$KILLED mutants killed on their target (19 expected), control tree green, 4 harness controls refused"
 [ "$KILLED" -eq 19 ] || nok "expected 19 mutants killed, got $KILLED"
 
 finish

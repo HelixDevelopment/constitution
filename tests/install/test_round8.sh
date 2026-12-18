@@ -14,7 +14,16 @@ T_NAME=round8
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+_R8_HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)   # absolute BEFORE new_sandbox changes directory
 new_sandbox
+# F-R4-12: M-1 runs the REAL installer and the committed setup.sh, which reaches the pi engine (post_update_hook
+# STEP 5e and the extensions installer). Sandbox the caller's HOME/agent dir/XDG/npm, put guard stubs for
+# pi/claude/kimi/opencode/npm/npx first on PATH, and turn the pi package step off, exactly as test_round9 does.
+# shellcheck source=../lib/hermetic_home.sh
+. "$_R8_HERE/../lib/hermetic_home.sh" || exit 2
+hh_init "$SB"
+trap 'hh_release; cleanup_sandbox' EXIT   # safe_rm_rf refuses an ancestor of $HOME
+export PI_REQUIRED_PACKAGES=off
 mkdir -p "$SB/up"; make_upstream "$SB/up" || exit 2
 UP="$SB/up/upstream.git"; V0="$(tagsha "$SB/up" helixconstitution-v999.0)"
 BASE=(--non-interactive --agent none --run-setup off --upstream-url "$UP")
@@ -312,6 +321,12 @@ OUT="$(cd "$P" && HOME="${SB:?}/fakehome" timeout 300 nice -n 15 bash "$INSTALLE
 eq "default-setup install exit 0" 0 "$RC"; [ "$RC" = 0 ] || printf '%s\n' "$OUT" | tail -8
 check "setup.sh was run by default" grep -q 'running submodules/constitution/scripts/setup.sh' <<<"$OUT"
 check "setup.sh effect: git hooks installed in the project (control: not there before)" eval 'ls "$P/.git/hooks" | grep -qv "\.sample$"'
+# Needle (§11.4.273): a guard stub called on purpose IS counted, so the 0 below is an observation; and no case
+# (M-1 included) may have reached a guard-stub CLI.
+_g0=$(hh_guard_calls)
+eq "sandbox held through M-1: no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx)" "0" "$_g0"
+pi needle >/dev/null 2>&1
+eq "needle: a guard stub called on purpose is counted" "$((_g0 + 1))" "$(hh_guard_calls)"
 echo "# UNCONFIRMED: this used the setup.sh committed at the sandbox clone's HEAD; the working-tree setup.sh is being changed by another stream and was not exercised here."
 
 fi

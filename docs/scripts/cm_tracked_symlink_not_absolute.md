@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T04:10:00Z |
+| Last modified | 2026-12-18T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -121,17 +121,32 @@ pre-existing (the anchor exists in no census source on `main`); `g4` replaces th
 
 ## Fixture callers and the shared sandbox (round 4)
 
-Every test that can reach a CLI owning a per-user config location now starts with the ONE helper
-`tests/lib/hermetic_home.sh` (`hh_init <sandbox>`): HOME, `PI_CODING_AGENT_DIR`, the XDG variables and the npm
-config live inside the test's sandbox, guard stubs for pi/claude/kimi/opencode/npm/npx are first on PATH (exit 97,
-counted), and the run refuses to start when HOME is the account home or any pi path resolves outside the sandbox.
-`tests/lib/test_hermetic_home.sh` proves the refusals. Tests whose subject detects platforms by the CLIs on PATH use
-`--no-path-stubs` and stop the real CLIs another way (`PI_REQUIRED_PACKAGES=off`).
+Tests that can reach a CLI owning a per-user config location use the ONE helper `tests/lib/hermetic_home.sh`
+(`hh_init <sandbox>`): HOME, `PI_CODING_AGENT_DIR`, the XDG variables and the npm config live inside the test's
+sandbox, guard stubs for pi/claude/kimi/opencode/npm/npx are first on PATH (exit 97, counted), and the run refuses to
+start when HOME is the account home or any pi path resolves outside the sandbox. `tests/lib/test_hermetic_home.sh` proves
+the refusals, with recording decoys for every guarded CLI on PATH before `hh_init` so a regression of the helper cannot
+reach a real CLI. Tests whose subject detects platforms by the CLIs on PATH use `--no-path-stubs` and stop the real CLIs
+another way (`PI_REQUIRED_PACKAGES=off`).
+
+This is NOT yet true of every script. Round 4 found three that did not use it (the M9 family of the gate's mutation test,
+fixed in round 5, and `tests/install/test_round8.sh` M-1, fixed in round 5). The class is now tracked by a census,
+`tests/lib/hermetic_census.py` with the data file `tests/lib/hermetic_census.tsv`: every shell test, gate or mutation
+script whose code lines name an entry point (`setup.sh`, `post_update_hook`, the installers) or run pi/claude/kimi/
+opencode/npm/npx needs one row, class `HH` (verified from text: it sources the helper and calls `hh_init`), `INERT`
+(reviewed, pinned by sha256) or `OWED` (not yet sandboxed). A new script without a row, an `HH` file that lost
+`hh_init`, an `INERT` file that changed and an `OWED` count above the `#OWED_MAX` ratchet all FAIL
+(`tests/lib/test_hermetic_census.sh`, 35 checks including a mutant per HH family). At the time of writing 124 scripts are
+`OWED`: that is a static, over-inclusive list (a line that names `setup.sh` counts), not a measured list of scripts that
+reach a real CLI; adopting the helper in them is tracked as `CON-PENDING-G3-HERMETIC-ADOPT` and only lowers the ratchet.
 
 `tests/install/test_round9.sh` runs the real `setup.sh` under a fake HOME. Measured 2026-12-18 on the previous
 version of that test with only the guard stubs added (no `PI_REQUIRED_PACKAGES=off`): the run recorded 0 calls to
-pi, claude, kimi, opencode, npm or npx, so a real pi was not reachable from it in that configuration (`--agent none`).
+pi, claude, kimi, opencode, npm or npx (logging stand-ins, `--agent none`).
 The run itself ended 111 passed / 7 failed, all seven being exit 124 (the 600 s budget of the real `setup.sh` cases
 under host load 20 to 30); whether those timeouts predate the stubs is UNCONFIRMED (no run without stubs was made).
-The test now also exports `PI_REQUIRED_PACKAGES=off` and asserts the guard log is empty at the end.
+That run therefore does not show that a real pi was unreachable: it never got past the slow step, and a 0 without a
+positive control is not evidence (§11.4.273). The test now exports `PI_REQUIRED_PACKAGES=off` (which is what holds
+today), asserts the guard log is empty at the end and adds a needle (a guard stub called on purpose IS counted).
+`tests/install/test_round8.sh` M-1 got the same treatment.
 

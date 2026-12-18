@@ -68,8 +68,16 @@ cleanup() {
     rm -rf -- "${TMP:?}"
 }
 trap cleanup EXIT INT TERM
-export HOME="$TMP/home"
-mkdir -p "$HOME"
+# F-R4-1: the shared hermetic sandbox first (HOME, agent dir, XDG, npm config all inside $TMP; guard stubs for
+# pi/claude/npm first on PATH). The M9 stub pi resolves its agent dir as ${PI_CODING_AGENT_DIR:-$HOME/.pi/agent},
+# so a caller-exported PI_CODING_AGENT_DIR would have been written by every leakcase that does not pass its own.
+. "$REPO/tests/lib/hermetic_home.sh" || exit 2
+hh_init "$TMP"
+# A sentinel caller agent dir, exported like a real caller would: every leakcase must leave it byte-identical.
+CALLER_AGENT="$TMP/callerhome/.pi/agent"
+mkdir -p "$CALLER_AGENT"; printf '{"packages":["caller-sentinel"]}\n' > "$CALLER_AGENT/settings.json"
+export PI_CODING_AGENT_DIR="$CALLER_AGENT"
+SENT_SHA=$(sha256sum "$CALLER_AGENT/settings.json" | cut -d' ' -f1)
 
 bad=0
 KILLED=0    # mutants that were actually run and killed (a SKIP is never added)
@@ -296,10 +304,10 @@ leakcase() { # <label> <expected A9 status> <decoy agent dir or -> <mode> [tmpdi
     if [ "$applied" -ne 1 ]; then BAD "$label: mutation did not apply (anchor not found)"; return; fi
     bash -n "$g" 2>/dev/null || { BAD "$label: mutated gate does not parse"; return; }
     if [ "$decoy" = "-" ]; then
-        env "${leak_env[@]}" PI_STUB_ABS="$([ "$mode" = pins-abs ] && echo 1 || echo 0)" PATH="$STUBPI:$PATH" HOME="$lh" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
+        env -u PI_CODING_AGENT_DIR -u CLAUDE_CONFIG_DIR "${leak_env[@]}" PI_STUB_ABS="$([ "$mode" = pins-abs ] && echo 1 || echo 0)" PATH="$STUBPI:$PATH" HOME="$lh" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
     else
         mkdir -p "$decoy"
-        env "${leak_env[@]}" PI_STUB_ABS="$([ "$mode" = pins-abs ] && echo 1 || echo 0)" PATH="$STUBPI:$PATH" HOME="$lh" PI_CODING_AGENT_DIR="$decoy" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
+        env -u CLAUDE_CONFIG_DIR "${leak_env[@]}" PI_STUB_ABS="$([ "$mode" = pins-abs ] && echo 1 || echo 0)" PATH="$STUBPI:$PATH" HOME="$lh" PI_CODING_AGENT_DIR="$decoy" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
     fi
     local got; got=$(check_of "$TMP/$label.log" TSA-A9-NO-HOME-LEAK)
     if [ "$got" = "$want" ] && { [ "$want" != FAIL ] || [ "$mrc" -ne 0 ]; }; then
@@ -356,6 +364,19 @@ scrubcase S2-scrub-HELIX_AGENT_PLATFORMS_FILE  HELIX_AGENT_PLATFORMS_FILE  "$EMP
 scrubcase S3-scrub-HELIX_AGENT_EXTENSIONS_FILE HELIX_AGENT_EXTENSIONS_FILE "$EMPTYTSV"
 scrubcase S4-scrub-HELIX_AGENT_HOOKS_FILE      HELIX_AGENT_HOOKS_FILE      "$TMP/absent-hooks.tsv"
 scrubcase S5-scrub-HELIX_GUARD_HOOKS_FILE      HELIX_GUARD_HOOKS_FILE      "$TMP/absent-guard-hooks.tsv"
+
+# ── caller-protection guard (F-R4-1) ───────────────────────────────────────────
+# Every case above ran with PI_CODING_AGENT_DIR exported to a sentinel caller dir. (1) the sentinel must be
+# byte-identical now; (2) CONTROL (golden-bad): the same stub pi run WITHOUT the unset DOES write the sentinel,
+# so the check above is not vacuous.
+if [ "$(sha256sum "$CALLER_AGENT/settings.json" | cut -d' ' -f1)" = "$SENT_SHA" ]; then
+    ok "caller PI_CODING_AGENT_DIR sentinel unchanged after every case"
+else BAD "a case wrote the caller's exported PI_CODING_AGENT_DIR/settings.json (F-R4-1 class)"; fi
+mkdir -p "$TMP/ctl-pkg"
+env PATH="$STUBPI:$PATH" "$STUBPI/pi" install "$TMP/ctl-pkg" >/dev/null 2>&1
+if [ "$(sha256sum "$CALLER_AGENT/settings.json" | cut -d' ' -f1)" != "$SENT_SHA" ]; then
+    ok "control: the stub pi without the unset DOES write the caller dir (the sentinel check is load-bearing)"
+else BAD "control: the stub pi did not write the sentinel; the caller-protection check is vacuous"; fi
 
 # ── verdict ────────────────────────────────────────────────────────────────
 if [ "$bad" -eq 0 ]; then

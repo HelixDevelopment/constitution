@@ -450,6 +450,8 @@ grep -q 'RESULT	gemini	codegraph	installed' "$FX/t13.log" || \
 grep -q 'RESULT	gemini	codegraph	unsupported' "$FX/t13.log" && { t18=1; bad "T18 gemini MCP wrongly reported unsupported"; }
 [ "$t18" -eq 0 ] && ok "T18 HONEST GAP: gemini gets MCP + instructions, and its unprobed skills axis is an explicit unsupported row"
 
+# F-R4-7: counted case — a test that lost its hh_init FAILS here instead of passing on the other guards.
+if [ -n "${HH_SB:-}" ] && [ "$HH_SB" = "$(readlink -m "$FX")" ] && [ "$(readlink -m "$HOME")" = "$HH_SB/callerhome" ] && [ -z "${PI_CODING_AGENT_DIR:-}" ]; then ok "T0 the hermetic sandbox (hh_init) is in force for this run"; else bad "T0 hh_init sandbox NOT in force (HH_SB=[${HH_SB:-}] HOME=[$HOME])"; fi
 # ── totals ──────────────────────────────────────────────────────────────────
 printf '\nTOTAL: %d passed, %d failed, %d skipped (installer: %s)\n' "$PASS" "$FAILS" "$SKIPS" "$INST"
 [ "$FAILS" -eq 0 ] || exit 1

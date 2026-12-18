@@ -392,7 +392,7 @@ cat > "$MODELDIR/pi" <<'STUB'
 #!/usr/bin/env bash
 agent=${PI_CODING_AGENT_DIR:-${HOME:?}/.pi/agent}
 settings="$agent/settings.json"
-printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$agent" "${npm_config_logs_dir:-}" "${NPM_CONFIG_LOGS_DIR:-}" "${NODE_DISABLE_COMPILE_CACHE:-}" "${XDG_CONFIG_HOME:-}${XDG_DATA_HOME:-}${XDG_CACHE_HOME:-}${XDG_STATE_HOME:-}" >> "${PI_MODEL_LOG:?}"
+printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$agent" "$(env | grep -i '^npm_config_' | cut -d= -f1 | LC_ALL=C sort | paste -sd, -)" "${NPM_CONFIG_LOGS_DIR:-}" "${NODE_DISABLE_COMPILE_CACHE:-}" "${XDG_CONFIG_HOME:-}${XDG_DATA_HOME:-}${XDG_CACHE_HOME:-}${XDG_STATE_HOME:-}" >> "${PI_MODEL_LOG:?}"
 case "${1:-}" in
   list) [ -r "$settings" ] || exit 0
         python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); [print("  "+p) for p in d.get("packages",[]) if isinstance(p,str)]' "$settings" ;;
@@ -404,7 +404,8 @@ chmod +x "$MODELDIR/pi"
 new_home h19
 DECOYAGENT=$SB/decoyagent; mkdir -p "$DECOYAGENT"
 MLOG=$SB/h19_model.log; : > "$MLOG"
-OUT=$(PI_CODING_AGENT_DIR="$DECOYAGENT" npm_config_logs_dir=decoy-npm-logs NPM_CONFIG_LOGS_DIR=decoy-NPM-logs PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG" \
+OUT=$(PI_CODING_AGENT_DIR="$DECOYAGENT" npm_config_logs_dir=decoy-npm-logs NPM_CONFIG_LOGS_DIR=decoy-NPM-logs \
+      npm_config_cache=decoy-cache npm_config_userconfig=decoy-rc npm_config_prefix=decoy-prefix Npm_Config_Mixed=decoy-mixed PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG" \
       bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
 CALLS=$(wc -l < "$MLOG" | tr -d ' ')
 [ "${CALLS:-0}" -ge 2 ] && ok "T19 the modelled pi was called ($CALLS time(s))" || nok "T19 modelled pi never called ($CALLS)"
@@ -414,7 +415,9 @@ eq "T19 the decoy agent dir stayed empty" "0" "$(find "$DECOYAGENT" -mindepth 1 
 
 # EVERY call is checked (a first-call-only check lets a per-call regression through; F-R3-3), and every
 # case variant of the npm_config class is covered (E2), the compile-cache pin (E3) and the XDG class (E4).
-eq "T19 fixture mode: the caller's lowercase npm_config_* is unset on EVERY pi call" "" "$(cut -f3 "$MLOG" | grep -v '^$' | tr '\n' ' ')"
+# F-R4-2: column 3 is the NAME of EVERY variable matching ^npm_config_ (case-insensitive) that the pi call saw,
+# so narrowing the scrub to one name (reviewer mutant EM2) leaves names behind and FAILs here.
+eq "T19 fixture mode: EVERY npm_config_* name (any case: cache, userconfig, prefix, logs_dir, mixed) is unset on EVERY pi call" "" "$(cut -f3 "$MLOG" | grep -v '^$' | tr '\n' ' ')"
 eq "T19 fixture mode: the caller's UPPERCASE NPM_CONFIG_* is unset on EVERY pi call (every case-variant)" "" "$(cut -f4 "$MLOG" | grep -v '^$' | tr '\n' ' ')"
 eq "T19 NODE_DISABLE_COMPILE_CACHE=1 on EVERY pi call (node writes no compile cache under TMPDIR)" "" "$(cut -f5 "$MLOG" | grep -vx '1' | tr '\n' ' ')"
 eq "T19 fixture mode: the sandbox's XDG_* location variables are unset on EVERY pi call" "" "$(cut -f6 "$MLOG" | grep -v '^$' | tr '\n' ' ')"
@@ -434,11 +437,24 @@ MLOG3=$SB/h21_model.log; : > "$MLOG3"
 OUT=$(HOME="$H" npm_config_logs_dir=keep-me PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG3" bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
 CALLS3=$(wc -l < "$MLOG3" | tr -d ' ')
 [ "${CALLS3:-0}" -ge 2 ] && ok "T21 the modelled pi was called ($CALLS3 time(s))" || nok "T21 pi never called ($CALLS3)"
-eq "T21 real mode keeps the caller's npm_config_* settings on EVERY pi call" "" "$(cut -f3 "$MLOG3" | grep -vxF 'keep-me' | tr '\n' ' ')"
+eq "T21 real mode keeps the caller's npm_config_* settings on EVERY pi call" "" "$(cut -f3 "$MLOG3" | grep -v 'npm_config_logs_dir' | tr '\n' ' ')"
 eq "T21 real mode keeps the caller's XDG_* settings on EVERY pi call (the sandbox's four, none stripped)" "" "$(cut -f6 "$MLOG3" | grep -vxF "$XDG_CONFIG_HOME$XDG_DATA_HOME$XDG_CACHE_HOME$XDG_STATE_HOME" | tr '\n' ' ')"
+
+# T21b (F-R4-5, reviewer mutant EM1): real mode is decided on the RESOLVED home, so a HOME given as a symlink
+# or with a trailing slash that resolves to --home is still real mode (the operator's npm settings kept).
+for variant in link slash; do
+    new_home h21$variant
+    case "$variant" in link) ln -s "$H" "$SB/homelink21"; HV="$SB/homelink21" ;; slash) HV="$H/" ;; esac
+    MLOGV=$SB/h21$variant.log; : > "$MLOGV"
+    OUT=$(HOME="$HV" npm_config_logs_dir=keep-me PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOGV" bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
+    [ "$(wc -l < "$MLOGV" | tr -d ' ')" -ge 2 ] && ok "T21b($variant) the modelled pi was called" || nok "T21b($variant) pi never called"
+    eq "T21b($variant) HOME that resolves to --home is real mode: npm_config_* kept on EVERY call" "" "$(cut -f3 "$MLOGV" | grep -v 'npm_config_logs_dir' | tr '\n' ' ')"
+done
 
 # ── T22 the sandbox itself held: nothing reached a guard stub, and no case gave the caller-home a .pi ──
 eq "T22 no case reached a guard-stub CLI (pi/claude/kimi/opencode/npm/npx) — the sandbox PATH held" "0" "$(hh_guard_calls)"
+case "$PATH" in "$HH_SB/guardbin:"*) ok "T22 the guard stubs are still first on PATH (an order regression would otherwise make the 0 above trivial)" ;; *) nok "T22 guardbin is not first on PATH" ;; esac
+eq "T22 needle: a guard stub invoked on purpose IS counted (so 0 above is an observation)" "$(( $(hh_guard_calls) + 1 ))" "$( pi needle >/dev/null 2>&1; hh_guard_calls )"
 eq "T22 no case created a .pi tree in the sandboxed caller home" "no" "$([ -e "$SB/callerhome/.pi" ] && echo yes || echo no)"
 
 finish

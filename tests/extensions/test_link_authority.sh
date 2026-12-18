@@ -60,6 +60,9 @@ hh_init "$TMP" --no-path-stubs   # agent dir / XDG / npm sandboxed too; PATH unt
 export HOME="$TMP/home"
 mkdir -p "$HOME/.claude" "$HOME/.pi/agent" "$HOME/.config/opencode"
 hh_assert_sandboxed   # HOME is the test's own, and ~/.pi resolves inside the sandbox
+# Counted case (F-R4-7): a test that lost its hh_init FAILS here, rather than surviving because the other
+# guards (PI_REQUIRED_PACKAGES=off, --home) happen to hold.
+_HH_OK=no; [ -n "${HH_SB:-}" ] && [ "$HH_SB" = "$(readlink -m "$TMP")" ] && [ -z "${PI_CODING_AGENT_DIR:-}" ] && _HH_OK=yes
 
 pass_n=0; fail_n=0; skip_n=0
 P() { pass_n=$((pass_n + 1)); printf 'PASS  %s\n' "$*"; }
@@ -178,6 +181,7 @@ else
     F "LA-T6 .claude/ is NOT gitignored — a project-scope agent link could be committed"
 fi
 
+if [ "$_HH_OK" = yes ]; then P "LA-T0 the hermetic sandbox (hh_init) is in force for this run"; else F "LA-T0 hh_init sandbox NOT in force (HH_SB=[${HH_SB:-}])"; fi
 printf '\n== link-authority: PASS=%s FAIL=%s SKIP=%s ==\n' "$pass_n" "$fail_n" "$skip_n"
 [ "$fail_n" -eq 0 ] || exit 1
 exit 0

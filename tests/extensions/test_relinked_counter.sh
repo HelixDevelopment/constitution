@@ -63,7 +63,9 @@ export SAFE_RM_ALLOWED_ROOTS="$SB"
 # shellcheck source=../lib/hermetic_home.sh
 . "$REPO/tests/lib/hermetic_home.sh" || exit 2
 hh_init "$SB" --no-path-stubs   # sandbox HOME/agent dir/XDG/npm; PATH untouched (platform detection is the subject)
-cleanup() { hh_release; [ -d "$SB" ] && { chmod -R u+w "$SB" 2>/dev/null || true; safe_rm_rf "$SB"; }; }
+# F-R4-7: a sandbox left in TMPDIR (hh_release dropped, so safe_rm_rf refuses an ancestor of $HOME) is a FAILURE.
+cleanup() { hh_release; [ -d "$SB" ] && { chmod -R u+w "$SB" 2>/dev/null || true; safe_rm_rf "$SB"; }
+            if [ -d "$SB" ]; then printf 'FAIL sandbox left behind in TMPDIR: %s\n' "$SB" >&2; exit 1; fi; }
 trap cleanup EXIT
 
 H="$SB/home"
@@ -137,5 +139,6 @@ done
 if [ "$s1" = "$s2" ] && [ "$s2" = "$s3" ]; then ok "C4 three relink summaries are identical"; else nok "C4 relink summary is non-deterministic"; fi
 has "C4 the deterministic summary counts the relink" "relinked=1" "$s1"
 
+if [ -n "${HH_SB:-}" ] && [ "$HH_SB" = "$SB" ] && [ "$(readlink -m "$HOME")" = "$SB/callerhome" ]; then ok "C0 the hermetic sandbox (hh_init) is in force for this run"; else nok "C0 hh_init sandbox NOT in force (HH_SB=[${HH_SB:-}] HOME=[$HOME])"; fi
 printf 'test_relinked_counter: PASS %d FAIL %d\n' "$T_PASS" "$T_FAIL"
 [ "$T_FAIL" -eq 0 ]

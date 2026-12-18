@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T04:10:00Z |
+| Last modified | 2026-12-18T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -41,6 +41,25 @@ then injects one defect per check and asserts that check — **named by id, not 
 | `M9e-writes-relative-spelling` | the real tools' RELATIVE spelling (relative package path, relative link) is written into the watched dirs; `TMPDIR` is under the fake `HOME` | `TSA-A9-NO-HOME-LEAK` |
 | `M9f-verbatim-stub-control` | M9 with a stub pi that stores the path verbatim (the earlier model) | `TSA-A9-NO-HOME-LEAK` |
 | `M9g-no-common-prefix-tmpdir` | M9 with `TMPDIR` sharing no prefix with `HOME` (`/dev/shm`) | `TSA-A9-NO-HOME-LEAK` |
+
+Scrub cases (F-R3-3, round 3): the gate's `fx_env` must scrub every override a caller can export. Each case runs the
+UNMUTATED gate with the hostile value exported (control: must PASS) and a copy with that one `-u VAR` removed (must NOT
+pass); a control that fails or a mutant that survives is a BAD.
+
+| Case | Variable dropped from the scrub | Hostile value |
+| --- | --- | --- |
+| `S1-scrub-HELIX_AGENT_EXTENSIONS` | `HELIX_AGENT_EXTENSIONS` | `off` |
+| `S2-scrub-HELIX_AGENT_PLATFORMS_FILE` | `HELIX_AGENT_PLATFORMS_FILE` | an empty override file |
+| `S3-scrub-HELIX_AGENT_EXTENSIONS_FILE` | `HELIX_AGENT_EXTENSIONS_FILE` | an empty override file |
+| `S4-scrub-HELIX_AGENT_HOOKS_FILE` | `HELIX_AGENT_HOOKS_FILE` | a path that does not exist |
+| `S5-scrub-HELIX_GUARD_HOOKS_FILE` | `HELIX_GUARD_HOOKS_FILE` | a path that does not exist |
+
+Caller protection (F-R4-1, round 5): the test starts with the shared sandbox (`tests/lib/hermetic_home.sh`) and exports
+`PI_CODING_AGENT_DIR` to a sentinel caller agent dir. Every M9 case that passes no agent dir of its own runs with
+`env -u PI_CODING_AGENT_DIR`, so the stub pi writes only the case's fake home. After all cases the sentinel must be
+byte-identical, and a CONTROL runs the stub pi without the unset and requires the sentinel to CHANGE (a protection that
+cannot be seen working is decoration). Before this the M9 family wrote the caller's exported agent dir (24 entries
+measured by the round-4 review).
 
 `M8` is the one that matters most: with the extractor blinded, `TSA-A1` reports its vacuous PASS ("no absolute
 links") and only the control needle A2 stops that zero from reading as clean. The gate exits 2 on it.
