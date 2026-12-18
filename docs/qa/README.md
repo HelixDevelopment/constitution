@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 26
-**Last modified:** 2026-12-17T00:13:04Z
+**Revision:** 27
+**Last modified:** 2026-12-17T01:43:31Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**378 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 127 are such README.md
-files, leaving 251 content documents. 2026-12-17 (merge of `main` `a420d8c7` into the doc-links branch):
+**379 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 128 are such README.md
+files, leaving 251 content documents. 2026-12-17 (CON-653 landing): +1 for `con653_round3/README.md`, 379 / 128. 2026-12-17 (merge of `main` `a420d8c7` into the doc-links branch):
 re-measured with the rule above on the merged tree (378 `.md` / 127 README.md). The two records below are the
 earlier per-branch measurements. 2026-12-15 (CON-2022 review round 4, branch `task/retest-evidence-head-length`): re-measured with the rule above; commit `4f1b441b` and `github/main` `839ba8a9` each held 376 `.md` files, 126 of them paths ending `/README.md` (this index included), so the 367 stated here was 9 low on `main` already; +1 for `con2022_retest_head_review_r4_2026_12_15/README.md` gives 377 / 127; control needles: `v74_manual_qa_catalogue.md` counted 1, a fabricated name counted 0. Doc-links branch record (2026-12-09 doc-links round 3: +1, the follow-ups list below). 2026-12-09 (doc-links round 2): re-measured on the tree of commit
 `6582df3e` with the rule above, 375 `.md` / 126 README.md; the 367 / 124 stated before were stale; control
@@ -958,3 +958,4 @@ Each of these was unreachable from this index (no link path from it). The link t
 - [custody/CUSTODY_4ITEM_HANDOFF.md](custody/CUSTODY_4ITEM_HANDOFF.md) — custody runtime-class closure: 4-item handoff (measured, not closed)
 - [custody/CUSTODY_runtime_batch_CON436.md](custody/CUSTODY_runtime_batch_CON436.md) — custody runtime batch: CON-436 (measured, NOT closed)
 - [custody/CON-env-reads-blind-backlog/root_cause.md](custody/CON-env-reads-blind-backlog/root_cause.md) — root cause: `cm_gate_env_reads_allowlisted.sh` was BLIND 2026-12-05 .. 2026-12-07
+- [con653_round3/README.md](con653_round3/README.md) — CON-653 round 3 evidence: wrapper, hook, migrator and class-suite runs (hermetic)

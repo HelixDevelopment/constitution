@@ -17,7 +17,7 @@ Usage:
   `python3 -m issue_sync.cli <cmd> [--config PATH] [--db PATH] --owner-repo HOST/OWNER/REPO
   [--target HOST/OWNER/REPO ...] [--db-repo HOST/OWNER/REPO] [--private-corpus FILE ...]
   [--apply] [--only-open] [--limit N] [--json] [--ack-lossy-capture] [--write]
-  [--out-dir DIR]`. `--target` and `--owner-repo` are required for every command except
+  [--out-dir DIR] [--repo-root DIR --git-dir DIR]`. `--target` and `--owner-repo` are required for every command except
   `status`. Exit 0 ok, 1 drift/refused/failure, 2 cannot determine (never a pass)
   a
   missing or disabled config prints `disabled (default OFF)` and exits 0.
@@ -49,6 +49,9 @@ Cross-references:
   docs/scripts/visibility.md
   Constitution.md 11.4.300, 11.4.293, 11.4.10.
 """
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
+    _ge_os.environ.pop(_ge_v, None)
 import argparse
 import datetime
 import json
@@ -86,20 +89,30 @@ def _transport_factory(token_vars, host):
     return HttpTransport(tok if st == "found" else None, auth_header=registry.transport_auth(host))
 
 
-def _decision_problem(cfg_path, decision):
+def _decision_problem(cfg_path, decision, repo_root=None, git_dir=None):
     """None when `decision` (the config's apply_decision) is an existing, non-empty, git-TRACKED regular file inside the repository that holds the
     config
-    else a short reason. A string in a YAML file is not a recorded operator decision."""
+    else a short reason. A string in a YAML file is not a recorded operator decision.
+    `repo_root` + `git_dir` name the repository when it cannot be rediscovered from disk (a git hook run with
+    --git-dir/--work-tree: the work tree has no .git entry and this module clears the inherited GIT_* variables);
+    the config must then lie inside `repo_root`."""
     base = os.path.dirname(os.path.abspath(cfg_path))
     try:
-        top = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30, check=False)
-        if top.returncode != 0:
-            return "config is not inside a git repository"
-        top = os.path.realpath(top.stdout.strip())
+        if repo_root:
+            top = os.path.realpath(repo_root)
+            if not os.path.realpath(cfg_path).startswith(top + os.sep):
+                return "config is not inside the named repository"
+            git = ["git", "-C", top, "--git-dir", os.path.abspath(git_dir), "--work-tree", top]
+        else:
+            found = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30, check=False)
+            if found.returncode != 0:
+                return "config is not inside a git repository"
+            top = os.path.realpath(found.stdout.strip())
+            git = ["git", "-C", top]
         p = os.path.realpath(os.path.join(top, decision))
         if not p.startswith(top + os.sep) or not os.path.isfile(p) or os.path.getsize(p) == 0:
             return "file missing, empty or outside the repository"
-        tr = subprocess.run(["git", "-C", top, "ls-files", "--error-unmatch", "--", os.path.relpath(p, top)], capture_output=True, timeout=30, check=False)
+        tr = subprocess.run(git + ["ls-files", "--error-unmatch", "--", os.path.relpath(p, top)], capture_output=True, timeout=30, check=False)
         return None if tr.returncode == 0 else "file is not tracked by git"
     except (OSError, subprocess.SubprocessError):
         return "could not verify the decision file"
@@ -128,6 +141,8 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
     ap.add_argument("--db-repo", help="HOST/OWNER/REPO whose DB this is (owner of prefixes with no repo of their own); default --owner-repo")
     ap.add_argument("--private-corpus", action="append", default=[], help="file whose 8-word shingles must never leave (repeatable; also ISSUE_SYNC_PRIVATE_CORPUS, path-separated)")
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--repo-root", help="work tree holding the config, for a caller whose repository cannot be rediscovered from disk (git hooks); needs --git-dir")
+    ap.add_argument("--git-dir", help="git directory of --repo-root; needs --repo-root")
     ap.add_argument("--only-open", action="store_true", help="tier 1: skip items in a closed status")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--json", action="store_true")
@@ -135,6 +150,9 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
     ap.add_argument("--write", action="store_true", help="pull: write the proposal files (default: dry-run, nothing written)")
     ap.add_argument("--out-dir", help="pull/apply: proposals directory (default: docs/issues_sync/inbound next to the config)")
     a = ap.parse_args(argv)
+    if bool(a.repo_root) != bool(a.git_dir):
+        print("cannot determine: --repo-root and --git-dir must be given together", file=out)
+        return 2
     cfg, errs = cfgmod.load(a.config)
     if errs:
         print("CONFIG-INVALID: " + "; ".join(errs), file=out)
@@ -146,7 +164,7 @@ def run(argv, transport_factory=_transport_factory, out=sys.stdout, proven_hosts
         print("apply refused: needs --apply AND mode: apply with a recorded apply_decision in the config (dry-run default)", file=out)
         return 2
     if a.cmd == "apply":
-        why = _decision_problem(a.config, cfg["apply_decision"])
+        why = _decision_problem(a.config, cfg["apply_decision"], a.repo_root, a.git_dir)
         if why:
             print("apply refused: apply_decision {} ({})".format(cfg["apply_decision"], why), file=out)
             return 2
