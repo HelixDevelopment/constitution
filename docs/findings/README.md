@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 11
-**Last modified:** 2026-12-18T08:45:17Z
+**Revision:** 12
+**Last modified:** 2026-12-18T09:48:31Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -34,7 +34,7 @@ this index; each is linked below.)
 | [Claude API failure — root cause: no slot is published, so every route returns 401](claude-api-failure-root-cause.md) | First diagnosis of the operator's Claude API failure (no slot published, every route 401); corrected by `live-model-verification.md`. |
 | [CON-653 — git-env class scrub, `scripts/gates/` slice (attempt 3)](con653_git_env_scrub_scripts_gates.md) | Census of 324 unscrubbed git-env files, the `scripts/gates/` slice scrubbed (104 files), 220 remaining after. |
 | [Triage group 6 — review round 2 follow-ups](g6_review_round2.md) | Options for the duplicate §11.4.212 checks (undecided), census-ratchet follow-up, BLIND-vs-FAIL note for the exported-doc gate. |
-| [Triage group 6 — review round 3 findings, structural round 4 and pending questions](g6_review_round3.md) | The verdict rule that replaced BLIND-over-FAIL in the exported-doc gate, the pending STEP 5e poppler question, the recorded decision on the two §11.4.212 gates, pre-existing items (UNFILED - owed). |
+| [Triage group 6 — review round 3 findings, structural round 4 and pending questions](g6_review_round3.md) | The verdict rule that replaced BLIND-over-FAIL in the exported-doc gate, the verdict matrix that replaced point-fixing after the round-5 NO-GO, the pending STEP 5e poppler question, the recorded decision on the two §11.4.212 gates, pre-existing items (UNFILED - owed). |
 | [TUI sluggishness — host oversubscription, measured, self-inflicted](host_saturation_from_oversubscription.md) | The measured cause of the sluggish TUI: the host was oversubscribed by the session's own load. |
 | [Kimi: the region was never the problem — the subscription has hit its weekly limit](kimi-quota-exhausted-not-region.md) | Decisive: the Kimi login worked and the subscription is at its weekly quota; replaces the region hypothesis. |
 | [Kimi region is HARDCODED to the mainland endpoint — the operator's subscriptions are global](kimi-region-hardcoded-wrong.md) | Upstream defect: the region is hardcoded to the mainland endpoint while the subscriptions are on kimi.ai; a workaround was applied. |

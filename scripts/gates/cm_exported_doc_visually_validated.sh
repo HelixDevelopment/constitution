@@ -33,11 +33,26 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   (STALE is ADVISORY, not a FAIL: mtime parity is §11.4.60, owned by the composite gate.)
 #   PDF-EMPTY    the PDF yields no extractable text
 #   PDF-UNREADABLE  the extractor is PROVEN able to see (control probe below) yet exits
-#                non-zero on THIS file — the file is corrupt or truncated (G6-R3-1)
+#                non-zero (or times out) on THIS file; the cause (corrupt file, truncated
+#                file, extractor fault, hang) is NOT determined here (G6-R3-1, G6-R5-3)
 #   UNVERIFIED   the HTML twin cannot be read (a FAIL line; its content is UNCONFIRMED)
 # VERDICT PRECEDENCE (same as scripts/verify-all-constitution-rules.sh, FAIL over BLIND):
 # a defect PROVEN by an arm that could run is a FAIL even when another arm (the PDF
 # extractor) could not run; the unmeasured arm is DISCLOSED in the FAIL line, never hidden.
+#
+# ── ONE precedence function, ONE expected-verdict table (structural round, G6-R5) ──
+# Every verdict comes out of the single function decide() (below), from three facts:
+# pairs found, defects proven, PDF arm unmeasured. `--decide P F U` prints its answer
+# (`<exit> <TOKEN>`) without measuring anything. The expected verdict of EVERY cell of
+# {extractor state} x {HTML outcome} x {PDF outcome} x {pair count} is stated ONCE, in
+# scripts/gates/cm_exported_doc_visually_validated_matrix.tsv; the paired test builds each
+# cell as a real fixture, runs the gate, and checks exit code, header token and
+# disclosure text against that table, checks decide() against the table's fact columns,
+# and checks the table is complete (the cross product of the vocabularies, no cell
+# missing, none twice). Extractor states: ok, absent, broken-127 (exits 127),
+# broken-garbage (exit 0, wrong text), broken-failrc (real text, then exit 1),
+# exit0-empty (exit 0, no text), probe-partial (exit 0, only part of the probe phrase),
+# timeout (hangs past the time limit). Everything but ok and absent is reported BROKEN.
 #
 # ── What it reports BLIND (exit 2) on, and why that is not a FAIL ────────────
 # The false-null (§11.4.201(6)) is the defect class this gate must not reproduce: a
@@ -45,9 +60,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   USAGE        bad argument, unmeasurable --root
 #   UNVERIFIED   the PDF extractor cannot see while a PDF twin is in scope AND no defect
 #                was proven elsewhere: `pdftotext` is ABSENT (command -v fails), or it is
-#                present but BROKEN (it fails on the control probe, a known PDF that
-#                must extract to a known string). Per-file failure of a proven-good
-#                extractor is NOT this case: it is PDF-UNREADABLE, a FAIL.
+#                present but BROKEN (it fails, times out, or returns other than the known
+#                string on the control probe, a known PDF). Per-file failure of a
+#                proven-good extractor is NOT this case: it is PDF-UNREADABLE, a FAIL.
 #   UNVERIFIED   the enumeration itself failed
 #   BLIND        the control needle failed
 #   (zero exported pairs found is NOT a BLIND: it is a SKIP, exit 3, reported below and never
@@ -70,6 +85,8 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # ── Inputs ───────────────────────────────────────────────────────────────────
 #   --root DIR       the tree to MEASURE (default: the tree that owns this gate)
 #   --min-bytes N    the non-degeneracy floor for a twin (default 1024)
+#   --decide P F U   print the verdict decide() gives for P pairs, F defects, U (0/1)
+#                    unmeasured PDF arm, as `<exit> <TOKEN>`, and exit 0; measures nothing
 #   --no-pdf         skip the PDF twins (HTML only); WITHOUT this flag a tree whose
 #                    PDFs cannot be text-extracted is a BLIND, never a silent pass
 #   --quiet          suppress the per-pair PASS lines; FAIL and BLIND lines never
@@ -99,6 +116,13 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   only when PDFs are in scope. No python3, no network.
 #
 # ── Honest boundaries (§11.4.6) ─────────────────────────────────────────────
+#   * ONE control probe decides the extractor state. It proves the extractor can read the
+#     probe file; an extractor that passes it and then misreads a valid PDF still produces
+#     a false PDF H1-ABSENT FAIL (single-probe limit, G6-R5-3).
+#   * The extractor runs under `timeout` (CMXDVV_PDFTOTEXT_TIMEOUT seconds, default 20,
+#     then a kill after 2 more). `timeout` signals only the process group it created for
+#     the child, never a group it did not make; without a `timeout` binary the run is
+#     unbounded and the gate says so on its census line.
 #   * It proves each twin OPENS, is non-degenerate and CARRIES ITS SOURCE'S H1. It
 #     does NOT prove pixel-level fidelity, layout, CSS, fonts or colour: that is
 #     §11.4.168's visual proof and needs a rendered screenshot oracle, which this
@@ -116,6 +140,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   §11.4.201(6)-(7) false-null; §11.4.273 measuring-instrument verification
 #   §11.4.227(A) a named gate must be implemented or carry a registered deferral
 #   scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh — the paired §1.1 test
+#   scripts/gates/cm_exported_doc_visually_validated_matrix.tsv — the expected-verdict table
 #   docs/scripts/cm_exported_doc_visually_validated.md — the operator guide
 set -uo pipefail
 
@@ -127,6 +152,16 @@ failed()  { echo "❌ $GATE: FAIL — $*"; echo "FAIL $GATE — $*"; exit 1; }
 passed()  { echo "✅ $GATE: PASS — $*"; echo "PASS $GATE — $*"; exit 0; }
 skipped() { echo "⏭ $GATE: SKIP (exit 3) — $*"; echo "SKIP $GATE — $*"; exit 3; }
 
+# THE precedence function (the only place a verdict is chosen). Order: no pairs is a SKIP;
+# a proven defect is a FAIL even when a PDF arm could not run; only a defect-free tree with
+# an unmeasured PDF arm is BLIND; otherwise PASS. Prints `<exit> <TOKEN>`.
+decide() { # <pairs> <defects> <unmeasured 0|1>
+    if   [ "$1" -eq 0 ]; then echo "3 SKIP"
+    elif [ "$2" -gt 0 ]; then echo "1 FAIL"
+    elif [ "$3" -eq 1 ]; then echo "2 BLIND"
+    else echo "0 PASS"; fi
+}
+
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 gate_repo="$(cd "$here/../.." && pwd)"
 root="$gate_repo"; root_given=0; min_bytes=1024; do_pdf=1; quiet=0
@@ -135,6 +170,10 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --root)      root="${2:-}"; root_given=1; shift 2 ;;
         --min-bytes) min_bytes="${2:-}"; shift 2 ;;
+        --decide)
+            case "${2:-}${3:-}${4:-}" in ''|*[!0-9]*) blind USAGE "--decide takes three non-negative integers (pairs defects unmeasured); nothing was measured." ;; esac
+            [ -n "${2:-}" ] && [ -n "${3:-}" ] && [ -n "${4:-}" ] || blind USAGE "--decide takes three integers; nothing was measured."
+            decide "$2" "$3" "$4"; exit 0 ;;
         --no-pdf)    do_pdf=0; shift ;;
         --quiet)     quiet=1; shift ;;
         -h|--help)
@@ -181,7 +220,7 @@ h1_of() {
 text_carries() {
     local f="$1" want="$2" kind="$3" txt
     case "$kind" in
-        pdf) txt="$(pdftotext -q "$f" - 2>/dev/null)" || { echo "$?"; return 4; }
+        pdf) txt="$(pdf_run -q "$f" - 2>/dev/null)" || { echo "$?"; return 4; }
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
         *)   [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;
@@ -211,6 +250,16 @@ find "$root" -name '*.md' -type f -not -path '*/.git/*' -not -path '*/docs/qa/*'
 total_md="$(wc -l < "$pairs_file" | tr -d ' ')"
 echo "$GATE: exclusion fence — $EXCLUDE_GLOBS (third-party and captured-evidence trees are not this project's documents)"
 
+pdf_timeout="${CMXDVV_PDFTOTEXT_TIMEOUT:-20}"
+case "$pdf_timeout" in ''|*[!0-9]*) blind USAGE "CMXDVV_PDFTOTEXT_TIMEOUT '$pdf_timeout' is not a non-negative integer; nothing was measured." ;; esac
+timeout_bin="$(command -v timeout 2>/dev/null || true)"
+# pdf_run <args...> — pdftotext under a time limit. `timeout` makes its own process group and
+# signals only that, so no group id of ours (or 0/1) is ever signalled (§11.4.263).
+pdf_run() {
+    if [ -n "$timeout_bin" ]; then "$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@"; else pdftotext "$@"; fi
+}
+rc_text() { case "$1" in 124|137) echo "timed out after ${pdf_timeout}s (status $1)" ;; *) echo "exited $1" ;; esac; }
+
 # ── the PDF extractor state, decided ONCE with a control needle (§11.4.273) ──────────────
 # absent  = `command -v pdftotext` fails; broken = present but it cannot extract a known
 # PDF (a hand-written minimal PDF whose text is known); ok = the probe came back. Only an
@@ -221,19 +270,20 @@ if [ "$do_pdf" -eq 1 ]; then
         pdf_state=absent; pdf_state_why="pdftotext (poppler) is absent (command -v failed)"
     else
         printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 52>>stream\nBT /F1 12 Tf 10 50 Td (Control Probe Phrase) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' > "$needle_dir/probe.pdf"
-        probe_out="$(pdftotext -q "$needle_dir/probe.pdf" - 2>/dev/null)"; probe_rc=$?
+        probe_out="$(pdf_run -q "$needle_dir/probe.pdf" - 2>/dev/null)"; probe_rc=$?
         if [ "$probe_rc" -eq 0 ] && printf '%s' "$probe_out" | norm | grep -Fq -- "control probe phrase"; then
             pdf_state=ok
         else
-            pdf_state=broken; pdf_state_why="pdftotext is present but BROKEN: it exited $probe_rc on the control probe PDF and did not return its known text"
+            pdf_state=broken; pdf_state_why="pdftotext is present but BROKEN: it $(rc_text "$probe_rc") on the control probe PDF and did not return its known text"
         fi
     fi
     case "$pdf_state" in
         ok)  echo "$GATE: PDF twins in scope (pdftotext present; control probe extracted its known text)" ;;
         *)   echo "$GATE: PDF twins in scope but the PDF arm CANNOT run — $pdf_state_why" ;;
     esac
+    [ -n "$timeout_bin" ] || echo "$GATE: no timeout(1) binary — the PDF extractor runs without a time limit"
 fi
-n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""
+n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0
 while IFS= read -r md; do
     html="${md%.md}.html"
     [ -f "$html" ] || continue
@@ -272,9 +322,9 @@ while IFS= read -r md; do
         else
             pc_out="$(text_carries "$pdf" "$h1" pdf)"; prc=$?
             case "$prc" in
-                0) [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
+                0) n_pdf_checked=$((n_pdf_checked + 1)); [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
                 3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
-                *) record_fail "$pdf" "PDF-UNREADABLE — pdftotext (proven able to extract by the control probe) exited ${pc_out:-?} on this file, so it could not be read (corrupt, truncated, or an extractor fault; the cause is not determined here) (§11.4.168)" ;;
+                *) record_fail "$pdf" "PDF-UNREADABLE — pdftotext (proven able to extract by the control probe) $(rc_text "${pc_out:-?}") on this file, so it could not be read (corrupt, truncated, or an extractor fault; the cause is not determined here) (§11.4.168)" ;;
             esac
         fi
     fi
@@ -282,24 +332,20 @@ done <"$pairs_file"
 
 echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdown file(s) under root=$root"
 
-# ── THE FALSE-NULL GUARD: zero pairs is BLIND-as-SKIP, never a silent PASS ───
-if [ "$n_pairs" -eq 0 ]; then
-    skipped "root=$root declares NO exported .html twin for any Markdown document (of $total_md walked), so §11.4.168 owes nothing there; reason code feature_disabled_by_config. A wrong --root and a tree with no export pipeline are indistinguishable, so this is NOT a PASS."
-fi
-
-if [ "$n_fail" -gt 0 ]; then
+# ── THE VERDICT: one precedence function, decide() (see the header) ──────────
+read -r v_exit v_tok <<<"$(decide "$n_pairs" "$n_fail" "$no_extract")"
+case "$v_tok" in
+SKIP)
+    skipped "root=$root declares NO exported .html twin for any Markdown document (of $total_md walked), so §11.4.168 owes nothing there; reason code feature_disabled_by_config. A wrong --root and a tree with no export pipeline are indistinguishable, so this is NOT a PASS." ;;
+FAIL)
     printf '%s' "$fail_lines" | head -20
     [ "$n_fail" -gt 20 ] && echo "   ... and $((n_fail - 20)) more"
     disclosure=""
     [ "$no_extract" -eq 1 ] && disclosure=" DISCLOSURE: the PDF arm was NOT measured ($pdf_state_why; first unmeasured PDF: $no_extract_first), so only the defects above are proven, not the PDFs' state."
-    failed "§$ANCHOR: $n_fail defect(s) across $n_pairs exported pair(s) under root=$root. Each twin MUST open and carry its own source's H1 (regenerate with the declared export pipeline; never hand-edit a twin).$disclosure"
-fi
-
-# FAIL has precedence over BLIND (the sweep runner's own rule); only a defect-free tree whose
-# PDF arm could not run reaches here: an instrument that cannot see, not a defect of the tree.
-if [ "$no_extract" -eq 1 ]; then
-    blind UNVERIFIED "$pdf_state_why, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install a working poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree"
-fi
+    failed "§$ANCHOR: $n_fail defect(s) across $n_pairs exported pair(s) under root=$root. Each twin MUST open and carry its own source's H1 (regenerate with the declared export pipeline; never hand-edit a twin).$disclosure" ;;
+BLIND)
+    blind UNVERIFIED "$pdf_state_why, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install a working poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree" ;;
+esac
 
 # ── PASS path: prove the extraction primitives can SEE a planted miss ────────
 printf '# Needle Document Title\n\nbody\n' > "$needle_dir/needle.md"
@@ -312,4 +358,5 @@ if [ "$needle_h1" != "needle document title" ] || [ "$needle_seen" != "no" ]; th
 fi
 
 [ "$quiet" -eq 0 ] && echo "   needle: a planted source-H1 miss was detected — the extractor can see a violation"
-passed "§$ANCHOR satisfied across root=$root — $n_pairs exported pair(s) opened; every twin is non-degenerate and $([ "$do_pdf" -eq 1 ] && echo 'both the HTML and the PDF' || echo 'the HTML') twin carries its source's H1 (mtime parity stays §11.4.60's, owned by the composite gate). Control needle: a planted H1 miss was reported, so this is a measurement and not a blind instrument."
+if [ "$do_pdf" -eq 1 ]; then pdf_note="PDF-CHECKED=$n_pdf_checked (PDF twins opened and compared; 0 means the tree has none)"; else pdf_note="PDF-CHECKED=0 (PDF arm out of scope by --no-pdf)"; fi
+passed "§$ANCHOR satisfied across root=$root — $n_pairs exported pair(s) opened; every HTML twin is non-degenerate and carries its source's H1; $pdf_note (mtime parity stays §11.4.60's, owned by the composite gate). Control needle: a planted H1 miss was reported, so this is a measurement and not a blind instrument."

@@ -31,7 +31,12 @@
 #   L1 LIVE             the real repository                                 => exit 0
 #   M1 gate mutant      H1 comparison neutered; G2 must stop failing        => mutant killed
 #   M2 gate mutant      the byte floor removed; G3 must stop failing        => mutant killed
-#   M3..M7, RMB, RMC, RV1b, RV2b, RV8   see the mutant block: each mutant is asserted DIFFERENT from the
+#   C6 hung file        extractor ok on the probe, then hangs                => exit 1 PDF-UNREADABLE 'timed out'
+#   MATRIX              every cell of {extractor state} x {HTML} x {PDF} x {pairs}: the table is complete and consistent,
+#                       decide() equals it, each cell is run by behaviour; ~35 table-derived mutants (VF*, PRC*, PRS1,
+#                       PB1-PB9, UM1-UM6: verdict flips, precedence, probe halves, time limit, disclosure) must each be
+#                       killed by a deviating cell or decide() row (the reviewer mutants N1-N6, N5e, RV1b, RV8, RV2b are among them)
+#   M3..M7, RMB, RV1b, RV2b, RV8   see the mutant block: each mutant is asserted DIFFERENT from the
 #                       original, run on its OWN explicit fixture (never a stale global)
 #                       and required to change that fixture's exit code (G6-R3-2/-3)
 #
@@ -237,7 +242,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
     grep -q "BROKEN" "$WORK/out_run.txt" && ok "C4 says BROKEN" || bad "C4 did not say BROKEN"
     grep -q "PDF-UNREADABLE" "$WORK/out_run.txt" && bad "C4 reported a false PDF-UNREADABLE defect from a failing extractor" || ok "C4 reports no false defect"
 else
-    ok "P1/P2/B/C/C2 skipped-with-reason: pdftotext is not installed on this host, so the poppler-present arm is not exercised (§11.4.3)"
+    ok "P1/P2/B/C/C2/C3/C4 skipped-with-reason: pdftotext is not installed on this host, so the poppler-present arm is not exercised (§11.4.3)"
 fi
 
 # ── G6 no twins at all => SKIP, never a vacuous PASS ───────────────────────
@@ -288,7 +293,7 @@ PY
     chmod +x "$MUTPATH"; cmp -s "$GATE_SRC" "$MUTPATH" && return 1
     return 0
 }
-mutant_case() { # <id> <label> <old> <new> <fixture-root> <plain|nopdf|crash|broken> <expected-rc>
+mutant_case() { # <id> <label> <old> <new> <fixture-root> <plain|nopdf|crash|broken|garbage|failrc> <expected-rc>
     local id="$1" label="$2" old="$3" new="$4" root="$5" kind="$6" want="$7" rc
     if ! mkmut "$id" "$old" "$new"; then bad "$id mutant could not be built: the replaced text is absent from the gate or equals its replacement (broken instrument)"; return; fi
     case "$kind" in
@@ -318,11 +323,7 @@ mutant_case M2 "removing the byte floor makes the degenerate twin pass" 'min_byt
 if [ -z "$nopdf_probe" ]; then
     # M3: unmeasured-arm flag disabled; explicit fixture g5b, where the intact gate gives 2 and the mutant a silent 0
     mutant_case M3 "disabling the unmeasured-arm flag turns BLIND into a silent PASS on g5b" 'no_extract=1; [ -n "$no_extract_first" ] ||' 'no_extract=0; [ -n "$no_extract_first" ] ||' "$R_G5B" nopdf 0
-    # RMC: BLIND decided before FAIL (the round-2 order) => case A flips 1 -> 2
-    mutant_case RMC "BLIND decided before FAIL masks the mixed defect (case A)" 'if [ "$n_fail" -gt 0 ]; then
-    printf' 'if [ "$no_extract" -eq 1 ]; then blind UNVERIFIED "masked"; fi
-if [ "$n_fail" -gt 0 ]; then
-    printf' "$R_A" nopdf 2
+    # RMC (BLIND decided before FAIL) is now the table-derived mutant PRS1, run on every cell below
     # M7: the disclosure removed
     if mkmut M7 'DISCLOSURE: the PDF arm was NOT measured' 'NOTE: pdf'; then
         run_nopdf "$R_A" "$MUTPATH" >/dev/null
@@ -331,7 +332,7 @@ if [ "$n_fail" -gt 0 ]; then
     # vacuity guard (G6-R3-2): the intact gate must NOT behave like M3's mutant on its fixture
     rc="$(run_nopdf "$R_G5B")"; [ "$rc" = 2 ] && ok "M3 vacuity guard: the intact gate gives 2 on g5b, so a mutant exit of 0 there is a real difference" || bad "M3 vacuity guard: intact gate exited ${rc} on g5b"
 else
-    ok "M3/RMC/M7 skipped-with-reason: pdftotext could not be hidden on this host (§11.4.3)"
+    ok "M3/M7 skipped-with-reason: pdftotext could not be hidden on this host (§11.4.3)"
 fi
 
 if [ "$have_pdftotext" -eq 1 ]; then
@@ -345,8 +346,184 @@ if [ "$have_pdftotext" -eq 1 ]; then
     mutant_case RV2b "probe exit-status check removed, text check kept (case C4)" '2>/dev/null)"; probe_rc=$?' '2>/dev/null)"; probe_rc=0' "$R_C4" failrc 1
     mutant_case M6 "PDF H1-ABSENT arm neutered" '[ "$pc_out" = "yes" ] || record_fail' '[ "$pc_out" = "yes" ] || : record_fail' "$R_M6" plain 0
 else
-    ok "RMB/M4/M5/M6 skipped-with-reason: pdftotext not installed (§11.4.3)"
+    ok "RMB/M4/M5/M6/RV1b/RV8/RV2b skipped-with-reason: pdftotext not installed (§11.4.3)"
 fi
+
+# ══ THE MATRIX (structural round, G6-R5): every cell of {extractor state} x {HTML outcome} x
+# {PDF outcome} x {pair count} against ONE table, scripts/gates/cm_exported_doc_visually_validated_matrix.tsv ══
+MATRIX="${CMXDVV_MATRIX:-$HERE/cm_exported_doc_visually_validated_matrix.tsv}"
+export CMXDVV_PDFTOTEXT_TIMEOUT=2
+V_STATES="ok absent broken-127 broken-garbage broken-failrc exit0-empty probe-partial timeout"
+V_HTML="clean defect"; V_PDF="valid defective missing unreadable"
+
+# shims for the states that are a PATH-prefix directory (absent is the stripped PATH; ok is the real tool)
+mkdir -p "$WORK/sh_broken-127" "$WORK/sh_broken-garbage" "$WORK/sh_broken-failrc" "$WORK/sh_exit0-empty" "$WORK/sh_probe-partial" "$WORK/sh_timeout"
+printf '#!/bin/sh\nexit 127\n' > "$WORK/sh_broken-127/pdftotext"
+printf '#!/bin/sh\necho zzz\nexit 0\n' > "$WORK/sh_broken-garbage/pdftotext"
+[ "$have_pdftotext" -eq 1 ] && printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "$REAL_PDFTOTEXT" > "$WORK/sh_broken-failrc/pdftotext"
+printf '#!/bin/sh\nexit 0\n' > "$WORK/sh_exit0-empty/pdftotext"
+printf '#!/bin/sh\necho "Control Probe"\nexit 0\n' > "$WORK/sh_probe-partial/pdftotext"
+printf '#!/bin/sh\nexec sleep 60\n' > "$WORK/sh_timeout/pdftotext"
+chmod +x "$WORK"/sh_*/pdftotext 2>/dev/null
+
+state_available() { # <state>: 0 when the host can build this state, else 1 (reason in $WORK/why)
+    case "$1" in
+        ok)            [ "$have_pdftotext" -eq 1 ] || { echo "pdftotext is not installed"; return 1; } ;;
+        absent)        [ -z "$nopdf_probe" ] || { echo "pdftotext cannot be hidden on this host"; return 1; } ;;
+        broken-failrc) [ "$have_pdftotext" -eq 1 ] || { echo "the fail-rc shim wraps the real pdftotext, which is not installed"; return 1; } ;;
+    esac
+    return 0
+}
+
+build_cell() { # <dir> <html> <pdf> <pairs>
+    local dir="$1" h="$2" p="$3" n="$4" twin='Alpha Report'
+    if [ "$n" = 0 ]; then mkdir -p "$dir/docs"; printf '# Alpha Report\n' > "$dir/docs/doc.md"; return; fi
+    [ "$h" = defect ] && twin='Wrong Heading'
+    make_pair "$dir" 'Alpha Report' "$twin"
+    case "$p" in
+        valid)      mkpdf "$dir/docs/doc.pdf" 'Alpha Report' ;;
+        defective)  mkpdf "$dir/docs/doc.pdf" 'Some Other Document' ;;
+        unreadable) head -c 3000 /dev/zero | tr '\0' 'p' > "$dir/docs/doc.pdf" ;;
+    esac
+    if [ "$n" = 2 ]; then
+        mkdir -p "$dir/docs2"; printf '# Beta Note\n\nbody\n' > "$dir/docs2/b.md"
+        printf '<html><body><h1>Beta Note</h1>%s</body></html>\n' "$(head -c 2000 /dev/zero | tr '\0' 'b')" > "$dir/docs2/b.html"
+        mkpdf "$dir/docs2/b.pdf" 'Beta Note'
+    fi
+}
+
+cell_run() { # <gate> <state> <root> -> exit code on stdout, output in $WORK/cell_out.txt (outer 40 s guard: a hang is a deviation)
+    local gate="$1" st="$2" root="$3" rc=0
+    case "$st" in
+        ok)     timeout 40 "$gate" --root "$root" --quiet >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
+        absent) PATH="$SHIM" timeout 40 "$gate" --root "$root" --quiet >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
+        *)      PATH="$WORK/sh_$st:$PATH" timeout 40 "$gate" --root "$root" --quiet >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
+    esac
+    echo "$rc"
+}
+
+# cell_check <gate> <row>: 0 when the gate's behaviour on that cell equals the table row; reason in $WORK/cell_why
+cell_check() {
+    local gate="$1" row="$2" cell st h p n fd fu ex tok mc mn rc s dir
+    IFS=$'\t' read -r cell st h p n fd fu ex tok mc mn <<<"$row"
+    dir="$WORK/cells/$cell"
+    [ -d "$dir" ] || { mkdir -p "$dir"; build_cell "$dir" "$h" "$p" "$n"; }
+    rc="$(cell_run "$gate" "$st" "$dir")"
+    [ "$rc" = "$ex" ] || { echo "exit $rc, table says $ex" > "$WORK/cell_why"; return 1; }
+    grep -q "^$tok CM-EXPORTED-DOC-VISUALLY-VALIDATED" "$WORK/cell_out.txt" || { echo "machine verdict line is not '$tok'" > "$WORK/cell_why"; return 1; }
+    local IFS_SAVE="$IFS"; IFS='|'
+    for s in $mc; do [ "$s" = "-" ] && continue; grep -Fq -- "$s" "$WORK/cell_out.txt" || { IFS="$IFS_SAVE"; echo "output lacks '$s'" > "$WORK/cell_why"; return 1; }; done
+    for s in $mn; do [ "$s" = "-" ] && continue; if grep -Fq -- "$s" "$WORK/cell_out.txt"; then IFS="$IFS_SAVE"; echo "output carries forbidden '$s'" > "$WORK/cell_why"; return 1; fi; done
+    IFS="$IFS_SAVE"
+    return 0
+}
+
+matrix_rows() { grep -v '^#' "$MATRIX" | grep -v '^$'; }
+
+# (1) the table is COMPLETE: exactly the cross product of the vocabularies, none missing, none twice
+want_ids="$( { for st in $V_STATES; do echo "$st.-.-.0"; for h in $V_HTML; do for p in $V_PDF; do echo "$st.$h.$p.1"; echo "$st.$h.$p.2"; done; done; done; } | sort)"
+have_ids="$(matrix_rows | cut -f1 | sort)"
+[ -f "$MATRIX" ] && [ "$want_ids" = "$have_ids" ] && ok "MATRIX complete: the table holds exactly the $(echo "$want_ids" | wc -l) cells of the cross product, none missing, none twice" \
+    || bad "MATRIX incomplete or inconsistent: table cells differ from the cross product of the vocabularies"
+bad_row=0
+while IFS=$'\t' read -r cell st h p n fd fu ex tok mc mn; do
+    [ "$cell" = "$st.$h.$p.$n" ] || { bad_row=1; echo "    row id $cell does not match its fields"; }
+    case "$tok:$ex" in PASS:0|FAIL:1|BLIND:2|SKIP:3) ;; *) bad_row=1; echo "    row $cell: token $tok and exit $ex disagree" ;; esac
+done < <(matrix_rows)
+[ "$bad_row" -eq 0 ] && ok "MATRIX rows internally consistent (id equals fields; token equals exit)" || bad "MATRIX has inconsistent rows"
+
+# (2) the gate's precedence function agrees with the table's fact columns, for every row
+dec_bad=0
+while IFS=$'\t' read -r cell st h p n fd fu ex tok mc mn; do
+    got="$("$GATE_SRC" --decide "$n" "$fd" "$fu" 2>/dev/null)"
+    [ "$got" = "$ex $tok" ] || { dec_bad=1; echo "    decide $n $fd $fu gave '$got', table row $cell says '$ex $tok'"; }
+done < <(matrix_rows)
+[ "$dec_bad" -eq 0 ] && ok "MATRIX decide(): the gate's precedence function equals the table on every row (FAIL beats BLIND, SKIP first)" || bad "MATRIX decide() disagrees with the table"
+
+# (3) every cell, by behaviour: a real fixture, a real run, exit + header token + text checked against its row
+declare -A SKIPPED_STATE
+n_run=0; n_cell_bad=0
+while IFS= read -r row; do
+    cell="${row%%$'\t'*}"; st="$(cut -f2 <<<"$row")"
+    if reason="$(state_available "$st")"; then
+        n_run=$((n_run + 1))
+        if ! cell_check "$GATE_SRC" "$row"; then n_cell_bad=$((n_cell_bad + 1)); bad "MATRIX cell $cell: $(cat "$WORK/cell_why")"; fi
+    else SKIPPED_STATE[$st]="$reason"; fi
+done < <(matrix_rows)
+[ "$n_cell_bad" -eq 0 ] && ok "MATRIX behaviour: $n_run cells built as real fixtures and run, every one matched its row (exit, header token, text)"
+echo "  ⏱ matrix sections so far: ${SECONDS}s"
+for st in "${!SKIPPED_STATE[@]}"; do ok "MATRIX state '$st' skipped-with-reason: ${SKIPPED_STATE[$st]} (§11.4.3)"; done
+
+# (4) per-file hang: extractor fine on the probe and on nothing after (probe then sleep) => FAIL PDF-UNREADABLE "timed out"
+mkdir -p "$WORK/sh_hang1"
+printf '#!/bin/sh\nn=$(cat "%s/sh_hang1/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_hang1/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\nexec sleep 60\n' "$WORK" "$WORK" > "$WORK/sh_hang1/pdftotext"; chmod +x "$WORK/sh_hang1/pdftotext"
+R_H="$WORK/hang1"; build_cell "$R_H" clean valid 1; rm -f "$WORK/sh_hang1/count"
+rc="$(PATH="$WORK/sh_hang1:$PATH" timeout 40 "$GATE_SRC" --root "$R_H" --quiet >"$WORK/cell_out.txt" 2>&1; echo $?)"
+[ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/cell_out.txt" && grep -q "timed out" "$WORK/cell_out.txt" \
+    && ok "C6 per-file hang after a good probe => exit 1 PDF-UNREADABLE, 'timed out' stated" || bad "C6 per-file hang: exit ${rc}, expected 1 PDF-UNREADABLE timed out"
+
+echo "  ⏱ before mutants: ${SECONDS}s"
+# (5) MECHANICAL MUTANTS, derived from the table: every verdict decide() can give is flipped to every other, every
+# condition of the precedence order is dropped or swapped, and every part of the probe decision is removed or weakened
+# (the reviewer mutants N1, N1b, N2, N3, N4, N5, N5e, N6, RV1b, RV8, RV2b are among them). A mutant survives only
+# if EVERY cell and the decide() check still match their rows; the first deviating cell is the kill source.
+matrix_kill() { # <id> <label> : MUTPATH already built
+    local id="$1" label="$2" row cell got killer=""
+    while IFS=$'\t' read -r cell st h p n fd fu ex tok mc mn; do
+        got="$("$MUTPATH" --decide "$n" "$fd" "$fu" 2>/dev/null)"
+        [ "$got" = "$ex $tok" ] || { killer="decide() on row $cell"; break; }
+    done < <(matrix_rows)
+    if [ -z "$killer" ]; then
+        while IFS= read -r row; do
+            cell="${row%%$'\t'*}"; st="$(cut -f2 <<<"$row")"
+            state_available "$st" >/dev/null || continue
+            cell_check "$MUTPATH" "$row" || { killer="cell $cell ($(cat "$WORK/cell_why"))"; break; }
+        done < <(matrix_rows)
+    fi
+    if [ -n "$killer" ]; then ok "$id mutant killed: $label — by $killer"
+    else bad "$id mutant SURVIVED: $label — every cell and decide() still matched the table"; fi
+}
+matrix_mutant() { # <id> <label> <old> <new>
+    if mkmut "$1" "$3" "$4"; then matrix_kill "$1" "$2"; else bad "$1 mutant could not be built: the replaced text is absent or equals its replacement (broken instrument)"; fi
+}
+# verdict flips, derived from the four outputs of decide()
+VERDICTS='3 SKIP|0 PASS|1 FAIL|2 BLIND'
+dec_line_of() { case "$1" in "3 SKIP") echo 'if   [ "$1" -eq 0 ]; then echo "3 SKIP"';; "1 FAIL") echo 'elif [ "$2" -gt 0 ]; then echo "1 FAIL"';; "2 BLIND") echo 'elif [ "$3" -eq 1 ]; then echo "2 BLIND"';; "0 PASS") echo 'else echo "0 PASS"';; esac; }
+IFS='|' read -ra VL <<<"$VERDICTS"
+for from in "${VL[@]}"; do
+    for to in "${VL[@]}"; do
+        [ "$from" = "$to" ] && continue
+        old="$(dec_line_of "$from")"; new="${old/\"$from\"/\"$to\"}"
+        matrix_mutant "VF[${from// /-}->${to// /-}]" "decide() answers '$to' where the table says '$from'" "$old" "$new"
+    done
+done
+# precedence: drop or swap conditions
+matrix_mutant PRC1 "decide() ignores zero pairs" 'if   [ "$1" -eq 0 ]; then echo "3 SKIP"' 'if   false; then echo "3 SKIP"'
+matrix_mutant PRC2 "decide() ignores proven defects" 'elif [ "$2" -gt 0 ]; then echo "1 FAIL"' 'elif false; then echo "1 FAIL"'
+matrix_mutant PRC3 "decide() ignores the unmeasured arm" 'elif [ "$3" -eq 1 ]; then echo "2 BLIND"' 'elif false; then echo "2 BLIND"'
+matrix_mutant PRS1 "BLIND beats FAIL (the G6-R3-1 order)" 'elif [ "$2" -gt 0 ]; then echo "1 FAIL"
+    elif [ "$3" -eq 1 ]; then echo "2 BLIND"' 'elif [ "$3" -eq 1 ]; then echo "2 BLIND"
+    elif [ "$2" -gt 0 ]; then echo "1 FAIL"'
+# (FAIL-beats-SKIP is not a mutant: zero pairs cannot carry a defect, so swapping those two conditions changes no reachable verdict; recorded as an equivalent mutant, never counted as killed)
+# probe decision: remove or weaken each half
+PROBE='if [ "$probe_rc" -eq 0 ] && printf '"'"'%s'"'"' "$probe_out" | norm | grep -Fq -- "control probe phrase"; then'
+matrix_mutant PB1 "probe exit status ignored (RV2b-class)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if true && printf'
+matrix_mutant PB2 "probe text ignored (RV1b)" 'grep -Fq -- "control probe phrase"' "grep -q ''"
+matrix_mutant PB3 "probe text weakened to any output (RV8)" 'grep -Fq -- "control probe phrase"' 'grep -q .'
+matrix_mutant PB4 "probe text weakened to a partial phrase (N1b, G6-R5-2)" 'grep -Fq -- "control probe phrase"' 'grep -Fq -- "control probe"'
+matrix_mutant PB5 "probe text weakened to one word (N1)" 'grep -Fq -- "control probe phrase"' 'grep -Fq -- "control"'
+matrix_mutant PB6 "probe output not normalised (N2)" 'printf '"'"'%s'"'"' "$probe_out" | norm | grep -Fq' 'printf '"'"'%s'"'"' "$probe_out" | grep -Fq'
+matrix_mutant PB7 "probe status test loosened to -le 1 (N3)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if [ "$probe_rc" -le 1 ] && printf'
+matrix_mutant PB8 "probe halves joined with OR (N4)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if [ "$probe_rc" -eq 0 ] || printf'
+matrix_mutant PB9 "no time limit on the extractor" 'if [ -n "$timeout_bin" ]; then "$timeout_bin"' 'if false; then "$timeout_bin"'
+# unmeasured-arm handling
+matrix_mutant UM1 "BLIND pre-empts FAIL when the tool is broken (N5)" 'read -r v_exit v_tok <<<' '[ "$pdf_state" = broken ] && [ "$no_extract" -eq 1 ] && blind UNVERIFIED "$pdf_state_why"
+read -r v_exit v_tok <<<'
+matrix_mutant UM2 "BLIND at the moment the state is set to broken (N5e)" 'on the control probe PDF and did not return its known text"' 'on the control probe PDF and did not return its known text"; blind UNVERIFIED "$pdf_state_why"'
+matrix_mutant UM3 "disclosure only for an absent tool (N6)" '[ "$no_extract" -eq 1 ] && disclosure=' '[ "$no_extract" -eq 1 ] && [ "$pdf_state" = absent ] && disclosure='
+matrix_mutant UM4 "disclosure dropped entirely" '[ "$no_extract" -eq 1 ] && disclosure=' '[ "$no_extract" -eq 99 ] && disclosure='
+matrix_mutant UM5 "a PDF twin never counts as unmeasured" 'no_extract=1; [ -n "$no_extract_first" ] ||' 'no_extract=0; [ -n "$no_extract_first" ] ||'
+matrix_mutant UM6 "PASS message claims a PDF check it did not make" 'PDF-CHECKED=$n_pdf_checked' 'PDF-CHECKED=$n_pairs'
 
 echo
 if [ "$FAILN" -eq 0 ]; then
