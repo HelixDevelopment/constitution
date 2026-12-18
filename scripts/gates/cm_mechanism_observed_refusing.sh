@@ -182,15 +182,13 @@ fi
 # --- A5 wired at the seam ------------------------------------------------------
 # Absence is certified by cn_certified_absence_noncarrier: the needle shares the query's load-bearing features
 # (class-matched, §11.4.201(7)(b)) and a COMMENT that merely mentions a symbol is a carrier, never a use (§11.4.201(7)(a)).
-_a5_needle='cbg_validate_(waiver)(\(|[[:space:]])'   # seam-only needle: names cbg_validate_waiver and nothing else
+_a5_needle='cbg_validate_(waiver)(\(|[[:space:]]|$)'   # seam-only needle: names cbg_validate_waiver and nothing else
 if [ ! -r "$READER" ] && [ "$STANDALONE" -eq 1 ]; then
     cn_skip MOR-A5-WIRED-AT-SEAM "standalone canon DECLARED (--standalone-canon): the acceptance seam $READER belongs to a consumer and does not exist here, so the wiring question is not applicable (honest SKIP, not a PASS)"
 elif [ ! -r "$READER" ]; then
     cn_blind MOR-A5-WIRED-AT-SEAM "the acceptance seam is unreadable at $READER — the wiring question is UNDECIDED, and undecided is never reported as wired"
 else
-    CN_SCOPE_FUNC=cbg_validate_waiver
-    cn_certified_absence_noncarrier -E "$_a5_needle" 'mechanism_NEVER_OBSERVED_REFUSING' "$READER"
-    CN_SCOPE_FUNC=
+    cn_certified_absence_noncarrier_scoped cbg_validate_waiver -E "$_a5_needle" 'mechanism_NEVER_OBSERVED_REFUSING' "$READER"
     case $CN_RESULT in
         PRESENT) cn_pass MOR-A5-WIRED-AT-SEAM "the acceptance seam emits the FR-007 refusal reason in non-comment code inside the cbg_validate_waiver body ($CN_DETAIL)" ;;
         ABSENT) cn_fail MOR-A5-WIRED-AT-SEAM "the rule is implemented in the library but the acceptance seam $READER (cbg_validate_waiver) never emits mechanism_NEVER_OBSERVED_REFUSING in non-comment code ($CN_DETAIL). §11.4.108: source-present is not runtime-active. HONEST READING: wiring these codes into the waiver validator is owed work tracked as CON-PENDING-NEEDLE-GATES (seam identity DECIDED: cbg_validate_waiver, body-scoped; wire the codes into it); this gate is working." ;;

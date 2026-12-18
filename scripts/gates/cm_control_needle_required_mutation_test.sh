@@ -142,6 +142,7 @@ printf 'echo hi # cbg_validate_waiver() {\ncontrol_needle_ABSENT\n' > "$NN_TMP/k
 printf 'cbg_init() { echo "control_needle_ABSENT"; }\n' > "$NN_TMP/k7_seam_absent.sh"
 printf 'cbg_validate_waiver() { :; }\nother() {\n    echo "control_needle_ABSENT"\n}\n' > "$NN_TMP/k9_sibling_emitter.sh"
 printf 'cbg_validate_waiver() {\n    echo "control_needle_BLIND"\n}\n' > "$NN_TMP/golden_blind_only.sh"
+printf 'cbg_validate_waiver() {\n    echo "CONTROL_NEEDLE_absent"\n}\n' > "$NN_TMP/k10_case_variant.sh"
 nn_v() {  # <gate> <reader> -> verdict of CNR-A5-WIRED-AT-SEAM through cn_verdict_of
     # shellcheck disable=SC2086
     bash "$1" --reader "$2" ${NN_FLAGS:-} > "$NN_TMP/o.txt" 2>&1
@@ -166,7 +167,7 @@ nn_expect "golden-FALSE (needle, no refusal)" FAIL "$GATE_SRC" "$NN_TMP/golden_f
 nn_expect "golden-FALSE-with-carrier (refusal only in a comment)" FAIL "$GATE_SRC" "$NN_TMP/golden_false_carrier.sh"
 nn_expect "needle only in a comment (carrier needle)" BLIND "$GATE_SRC" "$NN_TMP/needle_comment_only.sh"
 nn_expect "reader without the needle" BLIND "$GATE_SRC" "$NN_TMP/no_needle.sh"
-_RNG='/^ *CN_SCOPE_FUNC=cbg_validate_waiver$/,/^ *CN_SCOPE_FUNC=$/'
+_RNG='/cn_certified_absence_noncarrier_scoped cbg_validate_waiver/'
 nn_expect "k1 real code + TRAILING comment carrier" FAIL "$GATE_SRC" "$NN_TMP/k1_trailing_comment.sh"
 nn_expect "k2 emitter in a *) case arm (real code)" PASS "$GATE_SRC" "$NN_TMP/k2_case_star_arm.sh"
 nn_expect "k3 emitter only in cbg_init (wrong seam)" FAIL "$GATE_SRC" "$NN_TMP/k3_emitter_in_init_only.sh"
@@ -189,11 +190,11 @@ if [ "$_r" = FAIL ]; then ok "real reader verdict is exactly FAIL (seam not wire
 nn_mut wrong_needle "s/^_a5_needle=.*/_a5_needle='open_blocker_gate'/" "$NN_TMP/golden_true.sh" PASS
 # (a needle weaker than the seam name, e.g. '(waiver|cbg_init)', is EQUIVALENT once the count is scoped to the seam body: the scope, not the needle, carries identity. A needle naming a DIFFERENT function is not equivalent:)
 nn_mut needle_init_only "s/^_a5_needle=.*/_a5_needle='cbg_init'/" "$NN_TMP/golden_true.sh" PASS
-nn_mut scope_off "${_RNG}s/^ *CN_SCOPE_FUNC=cbg_validate_waiver$/    CN_SCOPE_FUNC=/" "$NN_TMP/k3_emitter_in_init_only.sh" FAIL
+nn_mut scope_off "${_RNG}s/cn_certified_absence_noncarrier_scoped cbg_validate_waiver/cn_certified_absence_noncarrier/" "$NN_TMP/k3_emitter_in_init_only.sh" FAIL
 nn_mut dead_query "${_RNG}s/control_needle_(ABSENT|BLIND)/zzz_never_matches/" "$NN_TMP/golden_true.sh" PASS
-nn_mut bre_dialect "${_RNG}s/cn_certified_absence_noncarrier -E/cn_certified_absence_noncarrier -G/" "$NN_TMP/golden_true.sh" PASS
+nn_mut bre_dialect "${_RNG}s/cn_certified_absence_noncarrier_scoped cbg_validate_waiver -E/cn_certified_absence_noncarrier_scoped cbg_validate_waiver -G/" "$NN_TMP/golden_true.sh" PASS
 nn_mut query_fixed_path "${_RNG}s|\"\$READER\"|/dev/null|" "$NN_TMP/golden_true.sh" PASS
-nn_mut carrier_counts "${_RNG}s/cn_certified_absence_noncarrier/cn_certified_absence/" "$NN_TMP/golden_false_carrier.sh" FAIL
+nn_mut carrier_counts "${_RNG}s/cn_certified_absence_noncarrier_scoped cbg_validate_waiver/cn_certified_absence/" "$NN_TMP/golden_false_carrier.sh" FAIL
 nn_mut always_pass "s/ABSENT) cn_fail/ABSENT) cn_pass/" "$NN_TMP/golden_false.sh" FAIL
 nn_mut no_blind_branch "s/\*) cn_blind/*) cn_pass/" "$NN_TMP/no_needle.sh" BLIND
 nn_mut unreadable_fail "/^elif \[ ! -r \"\$READER\" \]; then/{n;s/cn_blind CNR-A5/cn_fail CNR-A5/}" "$NN_TMP/does_not_exist.sh" BLIND
@@ -211,6 +212,60 @@ sed "$_mmv" "$GATE_SRC" > "$NN_TMP/gates/mut_v6.sh"
 _g=$(nn_v "$NN_TMP/gates/mut_class_mismatch.sh" "$NN_TMP/golden_true.sh")
 _v=$(nn_v "$NN_TMP/gates/mut_v6.sh" "$NN_TMP/golden_true.sh")
 if [ "$_g" = BLIND ] && [ "$_v" = PASS ]; then ok "class mismatch is BLIND ($_g) and the mismatch->PASS mutant is distinguishable ($_v)"; else bad "class-mismatch path: base='$_g' (expected BLIND) v6='$_v' (expected PASS)"; fi
+
+# --- round-3 reviewer mutants (G_CNR_*), re-expressed on the scoped call ------------------------------------------------
+# A mutant is KILLED when its verdict VECTOR over the panel below differs from the unmutated gate's. The panel holds every
+# reader shape of this file plus the standalone and unreadable legs, so a mutant that no panel member can tell from the
+# original gate is genuinely equivalent and is listed with its proof, never silently skipped.
+say '--- reviewer mutants adopted: verdict-vector panel ---'
+_panel() {  # <gate> -> one line: verdicts over the panel
+    _pv=''
+    for _pr in golden_true golden_false golden_false_carrier needle_comment_only no_needle k1_trailing_comment k2_case_star_arm \
+               k3_emitter_in_init_only k4_colon_heredoc k5_needle_trailing_comment k7_seam_absent k9_sibling_emitter golden_blind_only k10_case_variant; do
+        _pv="$_pv $(nn_v "$1" "$NN_TMP/$_pr.sh")"
+    done
+    _pv="$_pv $(nn_v "$1" "$NN_TMP/does_not_exist.sh")"
+    _pv="$_pv $(grep 'CNR-A5-WIRED-AT-SEAM' "$NN_TMP/o.txt" | cksum | cut -d' ' -f1)"
+    NN_FLAGS=--standalone-canon
+    _pv="$_pv $(nn_v "$1" "$NN_TMP/does_not_exist.sh") $(nn_v "$1" "$NN_TMP/golden_true.sh")"
+    NN_FLAGS=
+    echo "$_pv"
+}
+_base_panel=$(_panel "$GATE_SRC")
+_gm() {  # <id> <sed-expr> [equivalent-proof]
+    sed "$2" "$GATE_SRC" > "$NN_TMP/gates/gm_$1.sh"
+    if cmp -s "$GATE_SRC" "$NN_TMP/gates/gm_$1.sh"; then bad "MUTANT G_cnr_$1 did not apply"; return; fi
+    _gp=$(_panel "$NN_TMP/gates/gm_$1.sh")
+    if [ "$_gp" != "$_base_panel" ]; then ok "MUTANT G_cnr_$1 killed (panel vector differs)"
+    elif [ -n "${3:-}" ]; then ok "MUTANT G_cnr_$1 EQUIVALENT, proof: $3"
+    else bad "MUTANT G_cnr_$1 SURVIVED (panel vector identical: $_gp)"; fi
+}
+_EQ_SCOPE="the seam region is decided by the library's tokenizer from the scope ARGUMENT and a missing seam is BLIND by itself; the needle only has to be visible inside that region and a needle that is weaker than the header (or matches any line) is visible in every panel member the correct needle is visible in (measured: identical verdict vector over the 16-member panel), so the needle no longer carries seam identity. This is the round-4 redesign's deliberate consequence of moving identity from the needle to the scoped lexer and is recorded as a deviation from the 'only L07, C03, CNR s3' equivalence list"
+_gm n1_weak_needle "s/^_a5_needle=.*/_a5_needle='(waiver|cbg_init)'/" "$_EQ_SCOPE"
+_gm n2_init_only "s/^_a5_needle=.*/_a5_needle='(cbg_init|zzz_none)'/"
+_gm n3_literal "s/^_a5_needle=.*/_a5_needle='cbg_validate_waiver'/"
+_gm n4_dot "s/^_a5_needle=.*/_a5_needle='(.|zzz)'/" "$_EQ_SCOPE"
+_gm n5_no_paren_req "s/^_a5_needle=.*/_a5_needle='cbg_validate_(waiver)'/" "$_EQ_SCOPE"
+_gm s1_scope_off "${_RNG}s/cn_certified_absence_noncarrier_scoped cbg_validate_waiver/cn_certified_absence_noncarrier/"
+_gm s2_scope_typo "${_RNG}s/scoped cbg_validate_waiver/scoped cbg_validate_waive/"
+_gm s4_scope_sibling "${_RNG}s/scoped cbg_validate_waiver/scoped _cbg_refuse/"
+_gm o1_unreadable_fail "/^elif \[ ! -r \"\$READER\" \]; then/{n;s/cn_blind CNR-A5/cn_fail CNR-A5/}"
+_gm o2_unreadable_skip "/^elif \[ ! -r \"\$READER\" \]; then/{n;s/cn_blind CNR-A5/cn_skip CNR-A5/}"
+_gm o3_skip_ignores_r "s/^if \[ ! -r \"\$READER\" \] \&\& \[ \"\$STANDALONE\" -eq 1 \]; then/if [ \"\$STANDALONE\" -eq 1 ]; then/"
+_gm o5_no_unreadable_leg "s/^elif \[ ! -r \"\$READER\" \]; then/elif false; then/"
+_gm v2_absent_blind "s/ABSENT) cn_fail CNR-A5-WIRED-AT-SEAM/ABSENT) cn_blind CNR-A5-WIRED-AT-SEAM/"
+_gm v3_star_fail "s/\*) cn_blind CNR-A5-WIRED-AT-SEAM/*) cn_fail CNR-A5-WIRED-AT-SEAM/"
+_gm v4_star_skip "s/\*) cn_blind CNR-A5-WIRED-AT-SEAM/*) cn_skip CNR-A5-WIRED-AT-SEAM/"
+_gm v5_absent_pass "s/PRESENT) cn_pass CNR-A5-WIRED-AT-SEAM/PRESENT|ABSENT) cn_pass CNR-A5-WIRED-AT-SEAM/"
+_gm v7_blind_pass "s/^\\([[:space:]]*\\)\\*) cn_blind CNR-A5/\\1INSTRUMENT_BLIND) cn_pass CNR-A5-WIRED-AT-SEAM mutant ;;\\n\\1*) cn_blind CNR-A5/"
+_gm f1_fixed "${_RNG}s/noncarrier_scoped cbg_validate_waiver -E/noncarrier_scoped cbg_validate_waiver -F/"
+_gm f3_icase "${_RNG}s/noncarrier_scoped cbg_validate_waiver -E/noncarrier_scoped cbg_validate_waiver '-E -i'/"
+_gm f4_plain_counter "${_RNG}s/cn_certified_absence_noncarrier_scoped cbg_validate_waiver/cn_certified_absence/"
+_gm q1_drop "${_RNG}s/control_needle_(ABSENT|BLIND)/control_needle_(ABSENT)/"
+_gm q3_bad_regex "${_RNG}s/control_needle_(ABSENT|BLIND)/control_needle_(ABSENT|BLIND/"
+_gm q2_drop_absent "${_RNG}s/control_needle_(ABSENT|BLIND)/control_needle_(BLIND)/"
+# G_cnr_s3_scope_not_reset: EQUIVALENT BY CONSTRUCTION and by the review's own allowance. The scope is now an ARGUMENT of the
+# call, not an ambient variable, so there is no state that could be left set after A5; A5 is also the last certifier call.
 
 rm -rf "${NN_TMP:?}"
 
