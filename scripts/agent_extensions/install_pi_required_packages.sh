@@ -156,6 +156,16 @@ fi
 # project-scoped file); only its DIRECTORY is created when an install is about
 # to write, never the file itself.
 SETTINGS_DIR=$(dirname -- "$SETTINGS_PATH")
+SETTINGS_DIR=$(readlink -m -- "$SETTINGS_DIR" 2>/dev/null || printf '%s' "$SETTINGS_DIR")
+
+# pi_env — the ONE place that decides where a pi call may write (§11.4.276(C) class-exhaustive).
+# pi picks its agent dir from PI_CODING_AGENT_DIR before HOME, and its package manager and cache
+# honour the XDG and npm location variables, so ALL of them are pinned or unset here: the agent
+# dir is the directory that holds the asserted settings.json, HOME is the resolved home.
+pi_env() { env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
+        -u NPM_CONFIG_PREFIX -u npm_config_prefix -u NPM_CONFIG_USERCONFIG -u npm_config_userconfig \
+        -u NPM_CONFIG_CACHE -u npm_config_cache -u NPM_CONFIG_GLOBALCONFIG -u npm_config_globalconfig \
+        HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"; }
 
 [ -r "$DATA_FILE" ] || die_usage "declared-set data file not readable: $DATA_FILE"
 
@@ -241,7 +251,7 @@ pi_list() {
     PI_LIST_RC=1
     [ "$HAVE_PI" -eq 1 ] || return 0
     local out
-    if out=$(HOME="$HOME_DIR" timeout "$LIST_TIMEOUT" pi list </dev/null 2>/dev/null); then
+    if out=$(pi_env timeout "$LIST_TIMEOUT" pi list </dev/null 2>/dev/null); then
         PI_LIST=$out; PI_LIST_RC=0
     fi
 }
@@ -345,9 +355,9 @@ install_one() { # install_one <declared-source> — 0 installed+verified, 1 skip
     if [ ! -d "$SETTINGS_DIR" ]; then
         mkdir -p "$SETTINGS_DIR" 2>/dev/null || return 1
     fi
-    # HOME is pinned to the resolved home: the pi CLI reads and WRITES its own config under $HOME,
-    # so without this a --home fixture run still wrote into the operator's real ~/.pi (CON triage g3).
-    out=$(HOME="$HOME_DIR" timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1); rc=$?
+    # pi_env pins HOME and PI_CODING_AGENT_DIR (and unsets the XDG/npm location variables): the pi CLI
+    # reads and WRITES its own config, so without this a --home fixture run wrote into the real ~/.pi.
+    out=$(pi_env timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1); rc=$?
     if [ "$rc" -ne 0 ]; then
         emit "$decl" skipped "install-failed(rc=$rc) — recorded, not fatal (§11.4.3): $(printf '%s' "$out" | tail -n 1 | cut -c1-160)"
         N_SKIPPED=$((N_SKIPPED + 1))

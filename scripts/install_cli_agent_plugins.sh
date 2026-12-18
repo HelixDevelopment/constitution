@@ -38,8 +38,11 @@
 #     --skill NAME   link just this one skill (implies --skills-only)
 #     --no-plugin    skip the marketplace/plugin install step
 #     --check        report state, change nothing (exit 0 = fully wired)
-#     --home DIR     forwarded to the link authority: resolve every home-relative
-#                    path under DIR (test fixtures; the run cannot touch the real home)
+#     --home DIR     test fixtures: forwarded to the link authority, which then resolves
+#                    its home-relative paths under DIR; it also implies --no-plugin,
+#                    because the `claude` CLI owns a config location this script cannot
+#                    redirect. The project-side steps write inside the project root
+#                    (symlink-contained); this flag does not sandbox anything else
 #
 # ── Inputs ───────────────────────────────────────────────────────────────────
 #   $HELIX_ACTION_REGISTRY  optional registry override (forwarded to generator)
@@ -118,13 +121,13 @@ while [ $# -gt 0 ]; do
     --check)       check_only=1 ;;
     --home)
       if [ $# -lt 2 ] || [ -z "${2:-}" ]; then echo "[install-plugins] --home needs a directory" >&2; exit 2; fi
-      home_dir="$2"; shift ;;
+      home_dir="$2"; do_plugin=0; shift ;;   # --home implies --no-plugin (the claude CLI's config cannot be redirected)
     --project-root)
       if [ $# -lt 2 ] || [ -z "${2:-}" ]; then echo "[install-plugins] --project-root needs a directory" >&2; exit 2; fi
       project_root="$2"; shift ;;
     --project-root=*) project_root="${1#--project-root=}"
       [ -n "$project_root" ] || { echo "[install-plugins] --project-root= needs a directory" >&2; exit 2; } ;;
-    -h|--help)     sed -n '3,36p' "$0"; exit 0 ;;
+    -h|--help)     sed -n '3,45p' "$0"; exit 0 ;;
     *)             [ -n "$project_root" ] || project_root="$1" ;;
   esac
   shift || true

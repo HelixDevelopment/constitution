@@ -103,6 +103,12 @@ bash constitution/scripts/install_cli_agent_plugins.sh --skill action-prefix-sys
 
 # On a host with no `claude` CLI
 bash constitution/scripts/install_cli_agent_plugins.sh --no-plugin
+
+# Test fixtures only: resolve the link authority's home-relative paths under DIR.
+# --home implies --no-plugin (the `claude` CLI's own config cannot be redirected by
+# this script); the project-side steps write inside the project root. It does not
+# sandbox anything else.
+bash constitution/scripts/install_cli_agent_plugins.sh --skills-only --home "$FIXTURE_HOME"
 ```
 
 Real full-install output:

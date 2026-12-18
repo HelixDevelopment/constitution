@@ -34,6 +34,10 @@ then injects one defect per check and asserts that check — **named by id, not 
 | `M6-delegation-call-deleted` | the delegation call is renamed away | `TSA-A5-DELEGATION` |
 | `M7-stale-allowlist-row` | an exemption naming a path nobody tracks | `TSA-A1-NO-ABSOLUTE-LINK` |
 | `M8-blind-extractor` | the gate's own extractor is blinded (instrument mutant) | `TSA-A2-CONTROL-NEEDLE` → BLIND |
+| `M9-home-leak` | the pre-fix shape: no HOME redirect, no `--home`, no engine pins; a stub `pi` models pi's `PI_CODING_AGENT_DIR`-before-`HOME` rule | `TSA-A9-NO-HOME-LEAK` |
+| `M9b-writes-user-scope` | the fixture run writes `~/.claude/skills/<x>` and `~/.pi/agent/mcp.json` naming the fixture root | `TSA-A9-NO-HOME-LEAK` |
+| `M9c-decoy-agent-dir` | as M9, plus a decoy `PI_CODING_AGENT_DIR` | `TSA-A9-NO-HOME-LEAK` |
+| `M9d-unattributed-writer` | an unrelated writer touches the watched tree; its content never names the fixture root | `TSA-A9-NO-HOME-LEAK` → BLIND, never a false FAIL |
 
 `M8` is the one that matters most: with the extractor blinded, `TSA-A1` reports its vacuous PASS ("no absolute
 links") and only the control needle A2 stops that zero from reading as clean. The gate exits 2 on it.

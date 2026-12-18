@@ -43,6 +43,17 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #                             "identical" verdict is an observation, not a
 #                             constant (an always-equal comparator proves
 #                             nothing).
+#   TSA-A8  FIXTURE LINKS     every link the fixture runs wrote stores exactly the
+#           PORTABLE          portable target text the shared mechanism computes
+#   TSA-A9  NO HOME LEAK      the fixture runs wrote nothing outside the fixture.
+#                             Measured: a before/after content/target snapshot of
+#                             the user-scope paths platforms.tsv declares (cols
+#                             6/8/11), the fixed config files, and PI_CODING_AGENT_DIR
+#                             / CLAUDE_CONFIG_DIR when exported; plus a search of
+#                             those paths for the fixture root. A file naming the
+#                             fixture root = FAIL; a change that does not = BLIND
+#                             (unattributed, probably a concurrent writer). Not
+#                             measured: any path outside the watch list.
 #
 # ── Why A1 is checked in the INDEX, not the working tree ────────────────────
 #   What a fresh clone gets is the RECORDED blob. Reading the working tree would
@@ -320,19 +331,61 @@ manifest() { # <out> — every symlink under the fixture project, path<TAB>store
 # Both runs get an explicit --home AND a redirected $HOME (belt and braces): a run
 # of this gate must never write outside its fixture (it once wrote fixture paths
 # into the operator's real ~/.pi/agent/settings.json). Verified by TSA-A9.
-run_A() { env HOME="$FXH" bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }
-run_B() { env HOME="$FXH" bash "$FX/scripts/agent_extensions/install_agent_extensions.sh" \
+# gate_run_env: HOME pinned to the fixture; every variable the installers or the CLIs they could
+# call use to choose where to write is unset or pinned (PI_CODING_AGENT_DIR beats HOME in pi);
+# PI_REQUIRED_PACKAGES=off so the fixture run never runs a pi install at all (A6-A8 need none).
+fx_env() { env -u PI_CODING_AGENT_DIR -u CLAUDE_CONFIG_DIR -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME \
+        -u XDG_STATE_HOME -u OPENCODE_CONFIG -u OPENCODE_CONFIG_DIR -u CODEX_HOME -u GEMINI_CLI_HOME \
+        -u NPM_CONFIG_PREFIX -u npm_config_prefix -u NPM_CONFIG_USERCONFIG -u NPM_CONFIG_CACHE \
+        HOME="$FXH" PI_REQUIRED_PACKAGES=off "$@"; }
+run_A() { fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }
+run_B() { fx_env bash "$FX/scripts/agent_extensions/install_agent_extensions.sh" \
             --project-root "$FXP" --home "$FXH" --scope project --non-interactive --quiet >/dev/null 2>&1; }
-# before/after snapshot of the REAL home's user-config files the installers can write
-REAL_HOME_SNAP_FILES=(".pi/agent/settings.json" ".pi/agent/provider-failover.json" ".claude/settings.json" ".config/opencode/opencode.json")
-real_home_snap() {
-    local f
-    for f in "${REAL_HOME_SNAP_FILES[@]}"; do
-        if [ -e "${REAL_HOME:-/nonexistent}/$f" ]; then printf '%s\t%s\n' "$f" "$(sha256sum < "$REAL_HOME/$f" | cut -d' ' -f1)"
-        else printf '%s\tabsent\n' "$f"; fi
+# ── A9 instrument: the user-scope destinations ANY of the installers can write ──
+# REAL_HOME is assigned before use and has no default: an empty home makes A9 BLIND.
+REAL_HOME=$HOME
+# Watched = the fixed config files + every user-scope destination platforms.tsv declares
+# (columns 6/8/11) + the pi agent dir and claude config dir when the caller exports them.
+# Reading order: the declared table is the authority, the fixed list is the floor.
+WATCH=()
+add_watch() { case "$1" in ''|-) ;; *) WATCH+=("$1") ;; esac; }
+for f in .pi/agent/settings.json .pi/agent/provider-failover.json .pi/agent/mcp.json .claude/settings.json .claude/skills .config/opencode/opencode.json; do
+    add_watch "$REAL_HOME/$f"
+done
+PLAT_TSV="$ROOT/scripts/agent_extensions/platforms.tsv"
+[ -r "$PLAT_TSV" ] || PLAT_TSV="$SELF_DIR/../agent_extensions/platforms.tsv"
+if [ -r "$PLAT_TSV" ]; then
+    while IFS=$'\t' read -r _p _c2 _c3 _c4 _c5 u_skills _c7 u_ext _c9 _c10 u_mcp _rest; do
+        case "$_p" in ''|\#*) continue ;; esac
+        for _u in "$u_skills" "$u_ext" "$u_mcp"; do
+            _u=${_u#\~/}
+            case "$_u" in ''|-) continue ;; /*) add_watch "$_u" ;; *) add_watch "$REAL_HOME/$_u" ;; esac
+        done
+    done < "$PLAT_TSV"
+fi
+for _d in "${PI_CODING_AGENT_DIR:-}" ; do
+    [ -z "$_d" ] || for f in settings.json provider-failover.json mcp.json extensions skills; do add_watch "$_d/$f"; done
+done
+[ -z "${CLAUDE_CONFIG_DIR:-}" ] || for f in settings.json skills plugins; do add_watch "$CLAUDE_CONFIG_DIR/$f"; done
+real_home_snap() { # path<TAB>kind<TAB>content-id for every file/link under every watched path
+    local p f
+    for p in "${WATCH[@]}"; do
+        if [ ! -e "$p" ] && [ ! -L "$p" ]; then printf '%s\tabsent\t-\n' "$p"; continue; fi
+        find "$p" -maxdepth 3 \( -type f -o -type l \) -print0 2>/dev/null | sort -z | while IFS= read -r -d '' f; do
+            if [ -L "$f" ]; then printf '%s\tL\t%s\n' "$f" "$(readlink -- "$f")"
+            elif [ "$(stat -c %s -- "$f" 2>/dev/null || echo 0)" -gt 8388608 ]; then printf '%s\tF\tsize:%s\n' "$f" "$(stat -c %s -- "$f")"
+            else printf '%s\tF\t%s\n' "$f" "$(sha256sum < "$f" 2>/dev/null | cut -d' ' -f1)"; fi
+        done
     done
 }
-REAL_HOME=${HOME:-}
+real_home_mentions() { # every watched file/link whose CONTENT or TARGET names the fixture root
+    local p
+    for p in "${WATCH[@]}"; do
+        [ -e "$p" ] || [ -L "$p" ] || continue
+        find "$p" -maxdepth 3 -type f -size -8192k -exec grep -lIF -- "$TMP" {} + 2>/dev/null
+        find "$p" -maxdepth 3 -type l -lname "*$TMP*" -print 2>/dev/null
+    done | LC_ALL=C sort -u
+}
 real_snap_before=$(real_home_snap)
 
 if [ "$fx_ok" -ne 1 ]; then
@@ -402,15 +455,21 @@ else
 fi
 fi
 
-# A9: the fixture runs must not have written outside the fixture. A leak is a FAIL
-# (the gate itself mutated user configuration), a changed real file is named.
+# A9: the fixture runs must not have written outside the fixture. Attribution is by
+# CONTENT, not by timing: a changed watched file is blamed on the fixture only when it
+# names the fixture root; a change that does not is reported as unattributed (a concurrent
+# writer on the host), BLIND, never a false FAIL (the gate cannot tell who wrote it).
 real_snap_after=$(real_home_snap)
+a9_mentions=$(real_home_mentions)
+a9_changed=$(diff <(printf '%s\n' "$real_snap_before") <(printf '%s\n' "$real_snap_after") | sed -n 's/^[<>] \([^\t]*\)\t.*/\1/p' | LC_ALL=C sort -u)
 if [ -z "$REAL_HOME" ]; then
     blind TSA-A9-NO-HOME-LEAK "HOME is empty: the real-home snapshot cannot be taken"
-elif [ "$real_snap_before" = "$real_snap_after" ]; then
-    pass TSA-A9-NO-HOME-LEAK "${#REAL_HOME_SNAP_FILES[@]} user-config file(s) under the real home are byte-identical before and after the fixture runs (the fixture only wrote under its own temp root)"
+elif [ -n "$a9_mentions" ]; then
+    fail TSA-A9-NO-HOME-LEAK "a user-scope file outside the fixture NAMES the fixture root (the fixture runs wrote it): $(printf '%s' "$a9_mentions" | head -n 3 | tr '\n' ' ')"
+elif [ -n "$a9_changed" ]; then
+    blind TSA-A9-NO-HOME-LEAK "UNATTRIBUTED change under the watched user-scope paths (none names the fixture root, so it is probably a concurrent writer, not this gate): $(printf '%s' "$a9_changed" | head -n 3 | tr '\n' ' ')"
 else
-    fail TSA-A9-NO-HOME-LEAK "the fixture runs CHANGED the real home's user config: $(diff <(printf '%s\n' "$real_snap_before") <(printf '%s\n' "$real_snap_after") | grep '^[<>]' | cut -c1-200 | head -n 4 | tr '\n' ' ')"
+    pass TSA-A9-NO-HOME-LEAK "${#WATCH[@]} watched user-scope path(s) (platforms.tsv user dirs/MCP configs + fixed config files + PI_CODING_AGENT_DIR/CLAUDE_CONFIG_DIR when exported) are unchanged by content/target, and none contains the fixture root; NOT measured: any path outside that watch list"
 fi
 
 # ── verdict ─────────────────────────────────────────────────────────────────

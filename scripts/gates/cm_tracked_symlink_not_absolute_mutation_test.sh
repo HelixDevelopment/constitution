@@ -22,9 +22,13 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #       defect itself: relative vs absolute)               -> TSA-A6 FAIL
 #   M6  delete the delegation call                         -> TSA-A5 FAIL
 #   M7  leave a STALE allow-list row (path not tracked)    -> TSA-A1 FAIL
-#   M9  run_A without --home / HOME redirect (the real-~/.pi
-#       leak: the gate wrote fixture paths into the operator's config)
-#                                                          -> TSA-A9 FAIL
+#   M9  the pre-fix shape: no HOME redirect, no --home, no engine pins
+#       (a stub pi models pi's PI_CODING_AGENT_DIR-before-HOME rule)   -> TSA-A9 FAIL
+#   M9b the fixture run writes ~/.claude/skills/<x> and ~/.pi/agent/mcp.json
+#       naming the fixture root                            -> TSA-A9 FAIL
+#   M9c same as M9 plus a decoy PI_CODING_AGENT_DIR       -> TSA-A9 FAIL
+#   M9d an unrelated writer touches the watched tree (content never names
+#       the fixture root) -> TSA-A9 BLIND, never a false FAIL
 #   M8  blind the extractor in the gate under test         -> TSA-A2 BLIND/FAIL,
 #       i.e. a scan that cannot see can never read as clean
 #
@@ -220,50 +224,71 @@ else
     fi
 fi
 
-# M9 — THE HOME LEAK: the real-~/.pi leak needs TWO defects at once now (the pi
-# engine pins HOME for its pi calls, and the gate redirects HOME + passes --home).
-# Revert both in a COPY of the fixture and of the gate, run it with a throwaway
-# HOME that already has a pi settings file (the operator's shape), and A9 must
-# catch the change. The real gate/engine are never edited.
-GATE_LEAK="$TMP/gate-leak.sh"
-cp "$GATE" "$GATE_LEAK"
-M9FIX="$TMP/mut-M9fix"
-cp -a "$FIX" "$M9FIX"
-python3 - "$GATE_LEAK" "$M9FIX/scripts/agent_extensions/install_pi_required_packages.sh" <<'EOF'
-import sys
-g, e = sys.argv[1], sys.argv[2]
-s = open(g).read()
-wa = 'run_A() { env HOME="$FXH" bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }'
-wb = 'run_B() { env HOME="$FXH" bash'
-if wa not in s or wb not in s:
-    sys.exit(3)
-s = s.replace(wa, 'run_A() { bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only >/dev/null 2>&1; }', 1)
-s = s.replace(wb, 'run_B() { bash', 1)
-open(g, "w").write(s)
-t = open(e).read()
-o1 = 'out=$(HOME="$HOME_DIR" timeout "$INSTALL_TIMEOUT" pi install'
-o2 = 'if out=$(HOME="$HOME_DIR" timeout "$LIST_TIMEOUT" pi list'
-if o1 not in t or o2 not in t:
-    sys.exit(4)
-t = t.replace(o1, 'out=$(timeout "$INSTALL_TIMEOUT" pi install', 1).replace(o2, 'if out=$(timeout "$LIST_TIMEOUT" pi list', 1)
-open(e, "w").write(t)
-EOF
-if [ $? -ne 0 ]; then
-    BAD "M9-home-leak: could not revert the home pinning (pattern not found) — the mutation did not apply"
-else
-    LEAKH="$TMP/leakhome"; mkdir -p "$LEAKH/.pi/agent"; printf '{}\n' > "$LEAKH/.pi/agent/settings.json"
-    env HOME="$LEAKH" bash "$GATE_LEAK" --root "$M9FIX" --quiet > "$TMP/M9.log" 2>&1; m9rc=$?
-    m9got=$(check_of "$TMP/M9.log" TSA-A9-NO-HOME-LEAK)
-    if [ "$m9rc" -ne 0 ] && [ "$m9got" = FAIL ]; then
-        ok "M9-home-leak: TSA-A9 -> FAIL (gate exit $m9rc) — a gate that writes outside its fixture is caught"
+# M9 family — THE HOME LEAK. A stub pi that models the real CLI's precedence (agent dir =
+# PI_CODING_AGENT_DIR, else $HOME/.pi/agent) is first on PATH for every case, so no real
+# pi/claude is ever run. Each case edits COPIES of the gate/engine only.
+subst() { # <file> <old> <new> — exactly one occurrence must exist, else the mutation did not apply
+    python3 -I -c 'import sys
+f,o,n=sys.argv[1:4]
+s=open(f).read()
+if s.count(o)!=1: sys.exit(3)
+open(f,"w").write(s.replace(o,n,1))' "$1" "$2" "$3"
+}
+STUBPI="$TMP/stubpi"; mkdir -p "$STUBPI"
+cat > "$STUBPI/pi" <<'STUB'
+#!/usr/bin/env bash
+agent=${PI_CODING_AGENT_DIR:-${HOME:?}/.pi/agent}
+settings="$agent/settings.json"
+case "${1:-}" in
+  list) [ -r "$settings" ] || exit 0
+        python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); [print("  "+p) for p in d.get("packages",[]) if isinstance(p,str)]' "$settings" ;;
+  install) mkdir -p "$agent"; [ -f "$settings" ] || printf '{}\n' > "$settings"
+        python3 -I -c 'import json,sys; f=sys.argv[1]; d=json.load(open(f)); d.setdefault("packages",[]).append(sys.argv[2]); json.dump(d,open(f,"w"))' "$settings" "$2" ;;
+esac
+STUB
+chmod +x "$STUBPI/pi"
+GATE_FX_A='run_A() { fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }'
+leakcase() { # <label> <expected A9 status> <decoy agent dir or -> <mode> — mode: pins | writes | concurrent
+    local label=$1 want=$2 decoy=$3 mode=$4
+    local g="$TMP/gate-$label.sh" fx="$TMP/mut-$label-fix" lh="$TMP/leakhome-$label" applied=0
+    cp "$GATE" "$g"; cp -a "$FIX" "$fx"
+    mkdir -p "$lh/.pi/agent" "$lh/.claude/skills"; printf '{}\n' > "$lh/.pi/agent/settings.json"
+    case "$mode" in
+      pins)  # drop the gate's whole redirection AND the engine's pins: the pre-fix shape
+        subst "$g" "$GATE_FX_A" 'run_A() { bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only >/dev/null 2>&1; }' \
+          && subst "$g" 'run_B() { fx_env bash' 'run_B() { bash' \
+          && subst "$fx/scripts/agent_extensions/install_pi_required_packages.sh" 'HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"' '"$@"' \
+          && applied=1 ;;
+      writes)  # the fixture run itself writes two user-scope files that name the fixture root
+        subst "$g" "$GATE_FX_A" 'run_A() { mkdir -p "$HOME/.claude/skills/review-leak" "$HOME/.pi/agent"; printf "%s\n" "$FXH" > "$HOME/.claude/skills/review-leak/SKILL.md"; printf "%s\n" "$FXH" > "$HOME/.pi/agent/mcp.json"; fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }' \
+          && applied=1 ;;
+      concurrent)  # an unrelated writer touches the watched tree; its content never names the fixture root
+        subst "$g" "$GATE_FX_A" 'run_A() { printf "unrelated\n" > "$HOME/.claude/skills/unrelated-writer.txt"; fx_env bash "$FX/$OTHER_INSTALLER_REL" "$FXP" --skills-only --home "$FXH" >/dev/null 2>&1; }' \
+          && applied=1 ;;
+    esac
+    if [ "$applied" -ne 1 ]; then BAD "$label: mutation did not apply (anchor not found)"; return; fi
+    bash -n "$g" 2>/dev/null || { BAD "$label: mutated gate does not parse"; return; }
+    if [ "$decoy" = "-" ]; then
+        env PATH="$STUBPI:$PATH" HOME="$lh" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
     else
-        BAD "M9-home-leak: A9=$m9got (exit $m9rc) — expected FAIL"; sed 's/^/     /' "$TMP/M9.log"
+        mkdir -p "$decoy"
+        env PATH="$STUBPI:$PATH" HOME="$lh" PI_CODING_AGENT_DIR="$decoy" bash "$g" --root "$fx" --quiet > "$TMP/$label.log" 2>&1; mrc=$?
     fi
-fi
+    local got; got=$(check_of "$TMP/$label.log" TSA-A9-NO-HOME-LEAK)
+    if [ "$got" = "$want" ] && { [ "$want" != FAIL ] || [ "$mrc" -ne 0 ]; }; then
+        ok "$label: TSA-A9 -> $got (gate exit $mrc) as required"
+    else
+        BAD "$label: A9=$got (exit $mrc) — expected $want"; sed 's/^/     /' "$TMP/$label.log" | head -n 8
+    fi
+}
+leakcase M9-home-leak FAIL - pins
+leakcase M9b-writes-user-scope FAIL - writes
+leakcase M9c-decoy-agent-dir FAIL "$TMP/decoyagent" pins
+leakcase M9d-unattributed-writer BLIND - concurrent
 
 # ── verdict ────────────────────────────────────────────────────────────────
 if [ "$bad" -eq 0 ]; then
-    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 9 mutants killed, N=3 deterministic"
+    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 12 mutants killed, N=3 deterministic"
     exit 0
 fi
 echo "META FAIL — at least one mutation survived or the clean fixture was refused"

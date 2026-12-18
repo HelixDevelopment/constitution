@@ -376,4 +376,33 @@ CALLS=$(wc -l < "$HLOG" | tr -d ' ')
 BADH=$(grep -vxF "$H" "$HLOG" | head -n 2 | tr '\n' ' ')
 eq "T18 every pi call saw HOME=<--home dir>, never the caller's HOME" "" "$BADH"
 
+# ── T19 PI_CODING_AGENT_DIR is pinned too (the second real-home leak) ──────
+#    pi picks its agent dir from PI_CODING_AGENT_DIR BEFORE HOME. This stub models that
+#    precedence (agent dir = $PI_CODING_AGENT_DIR else $HOME/.pi/agent) and records it, so a
+#    decoy PI_CODING_AGENT_DIR in the caller's environment must NOT be the dir pi writes to.
+MODELDIR=$SB/modelbin; mkdir -p "$MODELDIR"
+cat > "$MODELDIR/pi" <<'STUB'
+#!/usr/bin/env bash
+agent=${PI_CODING_AGENT_DIR:-${HOME:?}/.pi/agent}
+settings="$agent/settings.json"
+printf '%s\t%s\n' "$1" "$agent" >> "${PI_MODEL_LOG:?}"
+case "${1:-}" in
+  list) [ -r "$settings" ] || exit 0
+        python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); [print("  "+p) for p in d.get("packages",[]) if isinstance(p,str)]' "$settings" ;;
+  install) mkdir -p "$agent"; [ -f "$settings" ] || printf '{}\n' > "$settings"
+        python3 -I -c 'import json,sys; f=sys.argv[1]; d=json.load(open(f)); d.setdefault("packages",[]).append(sys.argv[2]); json.dump(d,open(f,"w"))' "$settings" "$2" ;;
+esac
+STUB
+chmod +x "$MODELDIR/pi"
+new_home h19
+DECOYAGENT=$SB/decoyagent; mkdir -p "$DECOYAGENT"
+MLOG=$SB/h19_model.log; : > "$MLOG"
+OUT=$(PI_CODING_AGENT_DIR="$DECOYAGENT" XDG_CONFIG_HOME="$SB/decoyxdg" PATH="$MODELDIR:$PATH" PI_MODEL_LOG="$MLOG" \
+      bash "$ENGINE" --home "$H" </dev/null 2>&1); RC=$?
+CALLS=$(wc -l < "$MLOG" | tr -d ' ')
+[ "${CALLS:-0}" -ge 2 ] && ok "T19 the modelled pi was called ($CALLS time(s))" || nok "T19 modelled pi never called ($CALLS)"
+BADA=$(cut -f2 "$MLOG" | grep -vxF "$H/.pi/agent" | head -n 2 | tr '\n' ' ')
+eq "T19 every pi call used the asserted agent dir, never the caller's PI_CODING_AGENT_DIR" "" "$BADA"
+eq "T19 the decoy agent dir stayed empty" "0" "$(find "$DECOYAGENT" -mindepth 1 | wc -l | tr -d ' ')"
+
 finish

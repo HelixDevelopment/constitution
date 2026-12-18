@@ -170,7 +170,7 @@ write_mutator M7 <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = '    out=$(HOME="$HOME_DIR" timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1); rc=$?'
+old = '    out=$(pi_env timeout "$INSTALL_TIMEOUT" pi install "$src" </dev/null 2>&1); rc=$?'
 new = (
     '    python3 - "$SETTINGS_PATH" "$src" <<\'JSONEOF\' 2>/dev/null\n'
     'import json, sys\n'
@@ -186,12 +186,18 @@ write_mutator M10 <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = 'out=$(HOME="$HOME_DIR" timeout "$INSTALL_TIMEOUT" pi install'
-new = 'out=$(timeout "$INSTALL_TIMEOUT" pi install'
-old2 = 'if out=$(HOME="$HOME_DIR" timeout "$LIST_TIMEOUT" pi list'
-new2 = 'if out=$(timeout "$LIST_TIMEOUT" pi list'
-assert old in s and old2 in s, "M10 anchor not found"
-open(p, "w").write(s.replace(old, new, 1).replace(old2, new2, 1))
+old = 'HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"'
+assert old in s, "M10 anchor not found"
+open(p, "w").write(s.replace(old, 'PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"', 1))
+PY
+
+write_mutator M11 <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'HOME="$HOME_DIR" PI_CODING_AGENT_DIR="$SETTINGS_DIR" "$@"'
+assert old in s, "M11 anchor not found"
+open(p, "w").write(s.replace(old, 'HOME="$HOME_DIR" "$@"', 1))
 PY
 
 # Baseline: the unmutated tree must be GREEN, or every "killed" verdict below is
@@ -233,5 +239,6 @@ mutant M7 CONSTITUTION_PI_ENGINE "$ENGINE"
 mutant M8 CONSTITUTION_PI_ENGINE "$ENGINE"
 mutant M9 CONSTITUTION_PI_ENGINE "$ENGINE"
 mutant M10 CONSTITUTION_PI_ENGINE "$ENGINE"
+mutant M11 CONSTITUTION_PI_ENGINE "$ENGINE"
 
 finish
