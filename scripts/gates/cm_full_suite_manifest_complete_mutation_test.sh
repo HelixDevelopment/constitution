@@ -151,7 +151,7 @@ mkfix() {
 # gate <root> <log>: run the gate under test; sets RC; any file left in its TMPDIR is a leak.
 gate() {
     RC=0; runs=$((runs + 1))
-    TMPDIR="$GT" bash "$GATE" --root "$1" >"$2" 2>&1 || RC=$?
+    TMPDIR="$GT" bash "$GATE" --root "${1:?}" >"$2" 2>&1 || RC=$?
     if [ -z "$leak" ] && [ -n "$(find "$GT" -mindepth 1 -maxdepth 1 -print -quit)" ]; then leak="$2"; fi
 }
 expect() { # <label> <want-rc> <log> [<fixed-string that must appear>]... ; a string starting with '!' must NOT appear
@@ -168,15 +168,17 @@ expect() { # <label> <want-rc> <log> [<fixed-string that must appear>]... ; a st
 }
 tree_of() { gitc "$1" rev-parse 'HEAD^{tree}' 2>/dev/null; }
 committed_changed() { # <fixture>: HEAD must carry the mutation
-    [ "$(tree_of "$1")" != "$(tree_of "$BASE")" ] || setup_bug "no-op committed mutation in $1"
+    local d="${1:?}"
+    [ "$(tree_of "$d")" != "$(tree_of "$BASE")" ] || setup_bug "no-op committed mutation in $d"
 }
 wt_changed() { # <fixture>: the work tree or index changed, HEAD did not
-    [ "$(tree_of "$1")" = "$(tree_of "$BASE")" ] || setup_bug "work-tree mutation in $1 changed HEAD"
-    if diff -rq -x .git "$1" "$BASE" >/dev/null 2>&1 && [ "$(gitc "$1" ls-files -s)" = "$(gitc "$BASE" ls-files -s)" ]; then
-        setup_bug "no-op work-tree mutation in $1"
+    local d="${1:?}"
+    [ "$(tree_of "$d")" = "$(tree_of "$BASE")" ] || setup_bug "work-tree mutation in $d changed HEAD"
+    if diff -rq -x .git "$d" "$BASE" >/dev/null 2>&1 && [ "$(gitc "$d" ls-files -s)" = "$(gitc "$BASE" ls-files -s)" ]; then
+        setup_bug "no-op work-tree mutation in $d"
     fi
 }
-fingerprint() { (cd "$1" && find . -printf '%p\t%y\t%s\t%T@\t%m\t%i\n' | sort | sha256sum); }
+fingerprint() { (cd "${1:?}" && find . -printf '%p\t%y\t%s\t%T@\t%m\t%i\n' | sort | sha256sum); }
 
 BASE="$T/base"; mkfix "$BASE"
 clone() { # <name>: a fresh copy of the base fixture; prints its path
@@ -198,14 +200,14 @@ else:
     sys.exit(3)
 if s2 == s:
     sys.exit(3)
-open(p, "w", encoding="utf-8").write(s2)' "$1/config/full_suite_manifest.tsv" "${@:2}" || setup_bug "manifest edit in $1"
+open(p, "w", encoding="utf-8").write(s2)' "${1:?}/config/full_suite_manifest.tsv" "${@:2}" || setup_bug "manifest edit in $1"
 }
 ROW_ONE=$'tests/a/test_one.sh\tsh\tentry\tdefault\tbash\t-\tauto\n'
 ROW_TWO=$'tests/a/test_two.sh\tsh\tentry\tdefault\tbash\t-\tauto\n'
 # mkstub <fixture> <mode> [<arg>] : replace the runner by a shim that answers some calls itself
 # and runs the real engine for the others; modes are listed in the shim. Committed.
 mkstub() {
-    local d="$1"
+    local d="${1:?}"
     cat >"$d/scripts/run_full_suite.sh" <<'SHIM'
 #!/usr/bin/env bash
 # test shim of cm_full_suite_manifest_complete_mutation_test.sh: answers some calls itself
@@ -347,8 +349,8 @@ rm_fixture() {
     { echo '# id<TAB>who'; for ids in "$@"; do printf '%s\toperator %s\n' "$ids" "$ids"; done; } >"${f:?}/config/full_suite_operators.roster"
     edit_manifest "$f" replace "$ROW_TWO" $'tests/a/test_two.sh\tsh\texcluded\t-\t-\t-\toverride: reason: tool: rm4 fixture\n'
     commit "$f" "rm4 roster + excluded row" || setup_bug "commit $name roster"
-    runner "$f" --sync-guide >"$f.sg.log" 2>&1 || setup_bug "$name sync-guide: $(tail -n 2 "$f.sg.log")"
-    runner "$f" --verify-manifest --accept-excluded-change "$1" >"$f.acc.log" 2>&1 || setup_bug "$name accept: $(tail -n 3 "$f.acc.log")"
+    runner "$f" --sync-guide >"${f:?}.sg.log" 2>&1 || setup_bug "$name sync-guide: $(tail -n 2 "${f:?}.sg.log")"
+    runner "$f" --verify-manifest --accept-excluded-change "$1" >"${f:?}.acc.log" 2>&1 || setup_bug "$name accept: $(tail -n 3 "${f:?}.acc.log")"
     commit "$f" "rm4 accepted by $1" || setup_bug "commit $name acceptance"
     printf '%s' "$f"
 }
@@ -413,7 +415,7 @@ expect "X4: no git on PATH (a runner on disk) is BLIND and says why" 2 "$T/x4.lo
 # ---- caller's default git files, layouts, fsmonitor, runner temp (review round 2, N1 N2 N6) -----
 # genv <root> <log> <VAR=value>...: run the gate with extra environment; sets RC (like gate()).
 genv() {
-    local r="$1" log="$2"; shift 2
+    local r="${1:?}" log="$2"; shift 2
     RC=0; runs=$((runs + 1))
     env "$@" TMPDIR="$GT" bash "$GATE" --root "$r" >"$log" 2>&1 || RC=$?
     if [ -z "$leak" ] && [ -n "$(find "$GT" -mindepth 1 -maxdepth 1 -print -quit)" ]; then leak="$log"; fi
@@ -426,13 +428,13 @@ xdg() {
     printf '%s' "$d"
 }
 F="$(clone a1)" || exit 2; XA="$(xdg a1 attributes '* text eol=crlf')" || exit 2
-genv "$F" "$T/a1.log" XDG_CONFIG_HOME="$XA"; expect "A1: a caller's default attributes file with eol=crlf does not change the verdict" 0 "$T/a1.log" "PASS"
+genv "$F" "$T/a1.log" XDG_CONFIG_HOME="${XA:?}"; expect "A1: a caller's default attributes file with eol=crlf does not change the verdict" 0 "$T/a1.log" "PASS"
 F="$(clone a2)" || exit 2; XA="$(xdg a2 attributes '*.tsv text working-tree-encoding=UTF-16LE')" || exit 2
-genv "$F" "$T/a2.log" XDG_CONFIG_HOME="$XA"; expect "A2: a caller's default attributes file with working-tree-encoding does not make a correct HEAD FAIL" 0 "$T/a2.log" "PASS"
+genv "$F" "$T/a2.log" XDG_CONFIG_HOME="${XA:?}"; expect "A2: a caller's default attributes file with working-tree-encoding does not make a correct HEAD FAIL" 0 "$T/a2.log" "PASS"
 F="$(clone a3)" || exit 2; XA="$(xdg a3 ignore 'tests/')" || exit 2
-genv "$F" "$T/a3.log" XDG_CONFIG_HOME="$XA"; expect "A3: a caller's default ignore file does not blind the needle" 0 "$T/a3.log" "PASS" "control needle seen"
+genv "$F" "$T/a3.log" XDG_CONFIG_HOME="${XA:?}"; expect "A3: a caller's default ignore file does not blind the needle" 0 "$T/a3.log" "PASS" "control needle seen"
 F="$(clone a4)" || exit 2; XA="$(xdg a4 attributes '* text eol=crlf')" || exit 2; edit_manifest "$F" append "$(printf 'tests/a/test_gone.sh\tsh\tentry\tdefault\tbash\t-\tauto')"$'\n'; commit "$F" a4 || setup_bug "commit a4"; committed_changed "$F"
-genv "$F" "$T/a4.log" XDG_CONFIG_HOME="$XA"; expect "A4: with that attributes file a stale committed row still FAILs" 1 "$T/a4.log" "stale manifest row" "test_gone.sh"
+genv "$F" "$T/a4.log" XDG_CONFIG_HOME="${XA:?}"; expect "A4: with that attributes file a stale committed row still FAILs" 1 "$T/a4.log" "stale manifest row" "test_gone.sh"
 
 F="$(clone l1)" || exit 2; gitc "$F" rm -q --cached config/full_suite_manifest.tsv || setup_bug "rm l1"
 rm -f -- "${F:?}/config/full_suite_manifest.tsv"; ln -s no_such_manifest.tsv "${F:?}/config/full_suite_manifest.tsv"; commit "$F" l1 || setup_bug "commit l1"; committed_changed "$F"

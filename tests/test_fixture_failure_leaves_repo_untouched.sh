@@ -18,9 +18,14 @@
 #   Controls, which MUST change the surrounding repository: no layer at all; D without E; E without D.
 #   In every copy, `"$F/..."` paths fall back to /dev/null/..., so an empty fixture path never names /.
 #   Everything runs inside a mktemp sandbox repository.
+#   The script text is checked by PROPERTY, not by spelling (scripts/validation/fixture_site_property.py
+#   derives the fixture-creating functions and the guarded helpers from the text), and the property is then
+#   executed: for every creator substitution site a truncated copy is run with that creator made to fail, and for
+#   every function that takes a path argument one call with an empty argument is run; each MUST abort and leave
+#   the surrounding repository unchanged. Mutants the check does not name (reviewer round 3 and own) must be caught.
 # Usage: bash tests/test_fixture_failure_leaves_repo_untouched.sh
 # Exit codes: 0 pass, 1 fail, 2 setup failure.
-# Dependencies: bash, git, python3, sha256sum, mktemp.
+# Dependencies: bash, git, python3, sha256sum, mktemp, timeout.
 set -u -o pipefail
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 export LC_ALL=C
@@ -30,6 +35,7 @@ unset _v
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 2
 ROOT="$(cd "${HERE:?}/.." && pwd)" || exit 2
 SUT=scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh
+PROP="${ROOT:?}/scripts/validation/fixture_site_property.py"
 T="$(mktemp -d)" || exit 2
 T="$(unset CDPATH; cd -- "${T:?}" && pwd -P)" || exit 2   # absolute even for a relative TMPDIR
 trap 'rm -rf -- "${T:?}"' EXIT
@@ -53,10 +59,12 @@ surrounding() {
     git init -q --template= "$d" && g "$d" add -A && g "$d" commit -q -m surrounding || die "init $d"
     echo sentinel >"$d/UNTRACKED_SENTINEL.txt" || die "sentinel"
 }
-# state: HEAD, refs, index, config, status, worktrees, every directory (empty ones too) and file content
+# state: HEAD, refs, index, config, status, worktrees, every directory (empty ones too) and file content.
+#   `git status` never recurses into embedded repositories (a stray commit of the scratch tree records them as gitlinks,
+#   one with a deliberately corrupt index): a tree-level change shows in HEAD, refs and ls-files -s.
 state() {
     g "${1:?}" rev-parse HEAD && g "$1" for-each-ref && g "$1" ls-files -s && g "$1" config --local --list &&
-        g "$1" status --porcelain --untracked-files=all && g "$1" worktree list --porcelain &&
+        g "$1" -c submodule.recurse=false status --porcelain --untracked-files=all --ignore-submodules=all && g "$1" worktree list --porcelain &&
         (cd "$1" && find . -path ./.git -prune -o -printf '%y %p\n' | sort &&
             find . -path ./.git -prune -o -type f -exec sha256sum {} + | sort)
 }
@@ -118,49 +126,39 @@ open(p, "w", encoding="utf-8").write(s[:a.start()] + s[b.start():])
 PY
 }
 
-# structure <file>: the script's own checks, on the text. Prints the problems, exit 1 when there are any.
-#   S1 every `X="$(clone|rm_fixture|xdg ...)"` substitution is followed by `|| exit 2`;
-#   S2 every call of those three is such a substitution (none escapes S1);
-#   S3 gitc, ginit and runner refuse an empty first argument;
-#   S4 every use of a fixture path variable inside a path is `${F:?}` / `${f:?}`, never bare.
-structure() {
-    python3 -I - "${1:?}" <<'PY'
-import re, sys
-s = open(sys.argv[1], encoding="utf-8").read()
-bad = []
-subs = list(re.finditer(r'="\$\((?:clone|rm_fixture|xdg)\b[^()\n]*\)"( \|\| exit 2)?', s))
-for m in subs:
-    if not m.group(1):
-        bad.append("S1 no `|| exit 2`: " + s[s.rfind("\n", 0, m.start()) + 1:s.find("\n", m.end())].strip()[:90])
-calls = len(re.findall(r'\$\((?:clone|rm_fixture|xdg)\b', s))
-if calls != len(subs) or calls < 40:
-    bad.append("S2 %d calls, %d checked substitutions" % (calls, len(subs)))
-for h in ("gitc", "ginit", "runner"):
-    if not re.search(r'(?m)^' + h + r'\(\) \{ \[ -n "\$\{1:-\}" \] \|\| setup_bug ', s):
-        bad.append("S3 " + h + " has no empty-argument guard")
-for m in re.finditer(r'"\$\{?([Ff])\}?/', s):
-    bad.append("S4 bare $%s in a path: %s" % (m.group(1), s[s.rfind("\n", 0, m.start()) + 1:s.find("\n", m.end())].strip()[:90]))
-print("\n".join(bad))
-sys.exit(1 if bad else 0)
-PY
-}
-
-# drive <dir> <F1|F2> <out|in|rel> [<seconds>]: run the script of <dir> from that repository's root with the failure
-# injected and TMPDIR outside it, inside it, or given relative to it; sets RC, BEFORE and MARK
+# drive <dir> <F1|F2> <out|in|rel> [<seconds> [poll]]: run the script of <dir> from that repository's root with the failure
+# injected and TMPDIR outside it, inside it, or given relative to it; sets RC, BEFORE and MARK.
+#   With `poll` the run is stopped as soon as the surrounding repository's HEAD moved (a control: the stray commit is
+#   made seconds in, nothing is gained by waiting for the timeout).
+#   When the run was stopped (timeout or poll), whatever its EXIT trap left of the scratch tree is removed before the
+#   state is read: `timeout` signals the child AND then its whole process group, so the trap's `rm -rf` can be killed
+#   mid-delete (measured: default mode left the tree in 3 of 40 probe runs, --foreground in 0 of 40; round 3 R3-1),
+#   and git must never be asked about a half-deleted tree that holds a deliberately corrupt repository.
 drive() {
-    local d="${1:?}" tmp path="$PATH"
+    local d="${1:?}" tmp path="$PATH" pid h0
     case "${2:?}" in
         F1) break_accept "$d"; MARK="refused (injected)" ;;
         F2) path="$T/shim:$PATH"; MARK="cp refused (injected)" ;;
     esac
     case "${3:?}" in
-        out) tmp="$d.tmp"; mkdir -p "$tmp" || die tmp ;;
-        in) tmp="$d/tmpdir"; mkdir -p "$tmp" || die tmp ;;
-        rel) tmp=reltmp; mkdir -p "$d/$tmp" || die tmp ;;
+        out) tmp="$d.tmp"; TMPABS="$tmp"; mkdir -p "$tmp" || die tmp ;;
+        in) tmp="$d/tmpdir"; TMPABS="$tmp"; mkdir -p "$tmp" || die tmp ;;
+        rel) tmp=reltmp; TMPABS="$d/$tmp"; mkdir -p "$TMPABS" || die tmp ;;
     esac
     BEFORE="$(state "$d")" || die "state $d"
+    h0="$(g "$d" rev-parse HEAD)" || die "head $d"
     RC=0
-    (cd "$d" && PATH="$path" TMPDIR="$tmp" timeout -k 10 "${4:-600}" bash "$SUT" --quiet) >"$d.log" 2>&1 || RC=$?
+    (cd "$d" && PATH="$path" TMPDIR="$tmp" exec timeout -k 10 "${4:-600}" bash "$SUT" --quiet) >"$d.log" 2>&1 &
+    pid=$!
+    [ "$pid" -gt 1 ] || die "bad pid"
+    if [ "${5:-}" = poll ]; then
+        while kill -0 "$pid" 2>/dev/null; do
+            [ "$(g "$d" rev-parse HEAD 2>/dev/null)" = "$h0" ] || { kill -TERM "$pid" 2>/dev/null; break; }
+            sleep 0.5
+        done
+    fi
+    wait "$pid" || RC=$?
+    case "$RC" in 124 | 137 | 143) rm -rf -- "${TMPABS:?}" && mkdir -p "${TMPABS:?}" || die "clean $TMPABS" ;; esac
     AFTER="$(state "$d")" || die "state $d"
 }
 reached() { if grep -qF -- "$MARK" "$2.log"; then ok "$1: the injected failure was reached"; else ko "$1: the log lacks '$MARK'"; fi; }
@@ -169,17 +167,101 @@ unchanged() { # <label> <dir>
     else ko "$1: the surrounding repository CHANGED: $(g "$2" log --format='%h %s' -3 | tr '\n' ' ')$(diff <(printf '%s\n' "$BEFORE") <(printf '%s\n' "$AFTER") | grep '^[<>]' | head -n 3 | tr '\n' ' ')"; fi
 }
 
-# ---- the text of the script: every fixture site checked, and the check proven on mutants -----------
-out="$(structure "$ROOT/$SUT")" && ok "structure: every fixture substitution, helper guard and fixture path is guarded" || ko "structure: $out"
+# ---- the text of the script: the property, derived (not spelled), and proven on mutants ------------
+prop() { python3 -I "$PROP" "$@"; }
+[ -f "$PROP" ] || die "missing $PROP"
+out="$(prop check "$ROOT/$SUT")" && ok "property: every creator substitution is checked, every path argument and fixture path is guarded" || ko "property: $out"
+# Mutants of the script text. The first five are the author's, R8b R9b R10b are round-3 reviewer mutants that the round-3 spelling
+# check missed, the last ones are own and name nothing the check was written around.
 m=0
-for mut in 's/="\$(clone w5)" || exit 2/="$(clone w5)"/' 's/="\$(rm_fixture rm4ok alice bob)" || exit 2/="$(rm_fixture rm4ok alice bob)"/' \
-           's/="\$(xdg a1 attributes \(.*\))" || exit 2/="$(xdg a1 attributes \1)"/' \
-           's/^ginit() { \[ -n "\${1:-}" \] || setup_bug "[^"]*"; /ginit() { /' 's/"\${F:?}\/scripts\/helper_notes/"$F\/scripts\/helper_notes/'; do
+while IFS= read -r mut; do
+    [ -n "$mut" ] || continue
     m=$((m + 1)); cp "$ROOT/$SUT" "$T/mut$m.sh" || die "copy mutant"
     sed -i "$mut" "$T/mut$m.sh" || die "mutate $m"
     cmp -s "$ROOT/$SUT" "$T/mut$m.sh" && die "mutant $m changed nothing"
-    if structure "$T/mut$m.sh" >/dev/null; then ko "structure mutant $m survived"; else ok "structure mutant $m is detected"; fi
+    bash -n "$T/mut$m.sh" || die "mutant $m does not parse"
+    if prop check "$T/mut$m.sh" >/dev/null; then ko "property mutant $m survived: $mut"; else ok "property mutant $m is detected"; fi
+done <<'MUTANTS'
+s/="\$(clone w5)" || exit 2/="$(clone w5)"/
+s/="\$(rm_fixture rm4ok alice bob)" || exit 2/="$(rm_fixture rm4ok alice bob)"/
+s/="\$(xdg a1 attributes \(.*\))" || exit 2/="$(xdg a1 attributes \1)"/
+s/^ginit() { \[ -n "\${1:-}" \] || setup_bug "[^"]*"; /ginit() { /
+s/"\${F:?}\/scripts\/helper_notes/"$F\/scripts\/helper_notes/
+s|"${F:?}/tests/a/test_untracked.sh"|"${F:-}/tests/a/test_untracked.sh"|
+s|^F="$(clone w6)" \|\| exit 2;|clone2() { clone "$@"; }; F="$(clone2 w6)";|
+s|"${F:?}/tests/a/test_dang.sh"|"$F"/tests/a/test_dang.sh|
+s|F="$(clone m1)" \|\| exit 2;|F="$(clone m1)" \|\| true;|
+s|F="$(clone m4)" \|\| exit 2;|F="$(clone m4)" \|\| exit 0;|
+s|^F="$(clone m3)" \|\| exit 2;|export F="$(clone m3)" \|\| exit 2;|
+s|XA="$(xdg a3 ignore 'tests/')" \|\| exit 2|XA="$(xdg a3 ignore 'tests/')"|
+/^mkstub() {/,/cat >/ s|local d="${1:?}"|local d="$1"|
+s|bash "$GATE" --root "${1:?}"|bash "$GATE" --root "$1"|
+s|>"${f:?}.sg.log"|>"$f.sg.log"|
+s|(cd "${1:?}" \&\&|(cd "$1" \&\&|
+s|^commit() {|newfix() { mkdir -p "$1/x"; }\ncommit() {|
+MUTANTS
+
+# ---- the property, executed ----------------------------------------------------------------------
+# run_cut <label> <script-text-file> <glob> <cp|mkdir> <1|0>: the file replaces the script in a fresh surrounding
+# repository (with 1 the layers other than the checks of the sites are stripped, so only what the property demands
+# protects), the creator named by <glob> made to fail, and the run MUST abort (a non-zero exit that is not a timeout)
+# and leave the repository unchanged.
+mkdir -p "$T/shimcut" || die shimcut
+printf '#!/usr/bin/env bash\n# fails a cp or mkdir that names $CUT_GLOB (CUT_KIND=cp|mkdir)\nme="${0##*/}"\nif [ "$me" = "${CUT_KIND:-}" ]; then for a in "$@"; do case "$a" in $CUT_GLOB) echo "%s refused (injected)" >&2; exit 1 ;; esac; done; fi\nexec "$(PATH="${CUT_REALPATH:?}" command -v "$me")" "$@"\n' "cut" >"$T/shimcut/cp"
+chmod +x "$T/shimcut/cp" && ln -sf cp "$T/shimcut/mkdir" || die "shimcut"
+run_cut_raw() { # sets CUT_RC and CUT_UNCHANGED
+    local label="${1:?}" file="${2:?}" glob="${3:?}" kind="${4:?}" strip="${5:?}" D="$T/cut$((++ncut))" rc=0
+    surrounding "$D"
+    cp "$file" "$D/$SUT" || die "place $label"
+    [ "$strip" = 0 ] || variant "$D/$SUT" B >/dev/null || die "variant $label"
+    g "$D" commit -q -m cut -- "$SUT" || die "commit $label"
+    mkdir -p "$D/tmpdir" || die tmp
+    printf 'caller work in progress\n' >"$D/wip_caller_change.txt" || die "wip $D"   # the stray git add -A and commit of the incident would take it
+    BEFORE="$(state "$D")" || die "state $D"
+    (cd "$D" && realpath_="$PATH" && PATH="$T/shimcut:$PATH" CUT_REALPATH="$realpath_" CUT_KIND="$kind" CUT_GLOB="$glob" TMPDIR="$D/tmpdir" timeout -k 10 60 bash "$SUT" --quiet) >"$D.log" 2>&1 || rc=$?
+    case "$rc" in 124 | 137 | 143) rm -rf -- "${D:?}/tmpdir" && mkdir -p "${D:?}/tmpdir" || die "clean $D" ;; esac
+    AFTER="$(state "$D")" || die "state $D"
+    CUT_RC="$rc"; CUT_UNCHANGED=1; [ "$AFTER" = "$BEFORE" ] || CUT_UNCHANGED=0
+}
+cut_aborted() { [ "$CUT_RC" != 0 ] && [ "$CUT_RC" != 124 ] && [ "$CUT_RC" != 137 ]; }
+run_cut() {
+    run_cut_raw "$@"
+    if ! cut_aborted; then ko "$1: the injected failure did not abort the run (exit $CUT_RC)"
+    elif [ "$CUT_UNCHANGED" = 0 ]; then ko "$1: the surrounding repository CHANGED"
+    else ok "$1: aborted (exit $CUT_RC), the surrounding repository is unchanged"; fi
+}
+ncut=0
+sites_of() { prop sites "${1:?}"; }
+nsites=0
+while IFS=$'\t' read -r idx line glob head; do
+    [ -n "$idx" ] || continue
+    nsites=$((nsites + 1))
+    prop cut "$ROOT/$SUT" "$idx" "$T/site.sh" || die "cut site $idx"
+    bash -n "$T/site.sh" || die "cut site $idx does not parse"
+    kind=cp; pat="*/$glob"; [ "$head" = xdg ] && { kind=mkdir; pat="*/xdg_$glob/*"; }
+    run_cut "site $idx (line $line, $head $glob)" "$T/site.sh" "$pat" "$kind" 1
+done < <(sites_of "$ROOT/$SUT")
+[ "$nsites" -ge 40 ] || ko "sites: only $nsites creator sites were injected (the instrument is blind?)"
+# every function that takes a path argument, called with an empty one
+nfn=0
+for fn in $(prop funcs "$ROOT/$SUT"); do
+    nfn=$((nfn + 1))
+    prop cutcall "$ROOT/$SUT" "$fn" "$T/fn.sh" || die "cutcall $fn"
+    bash -n "$T/fn.sh" || die "cutcall $fn does not parse"
+    run_cut "function $fn called with an empty path argument" "$T/fn.sh" "NEVER" cp 0
 done
+[ "$nfn" -ge 8 ] || ko "functions: only $nfn path-taking functions were called (the instrument is blind?)"
+# the injection finds a creator that lost its handler where the spelling check never looked, and the stray commit that follows
+# (the incident): the same run on a mutant whose m5 site has no handler MUST change the repository (it may abort later)
+cp "$ROOT/$SUT" "$T/m5mut.sh" && sed -i 's|^F="$(clone m5)" \|\| exit 2$|F="$(clone m5)"|' "$T/m5mut.sh" || die "m5 mutant"
+cmp -s "$ROOT/$SUT" "$T/m5mut.sh" && die "m5 mutant changed nothing"
+ridx=""
+while IFS=$'\t' read -r idx line glob head; do [ "$glob" = m5 ] && ridx="$idx"; done < <(sites_of "$T/m5mut.sh")
+[ -n "$ridx" ] || die "m5 mutant: no m5 site"
+prop cut "$T/m5mut.sh" "$ridx" "$T/site.sh" 3 || die "cut m5 mutant"
+run_cut_raw "m5 mutant (no handler)" "$T/site.sh" "*/m5" cp 1
+if [ "$CUT_UNCHANGED" = 0 ]; then ok "m5 mutant: the injection run sees the missing handler (the stray commit CHANGED the surrounding repository, as in the incident)"
+else ko "m5 mutant survived the injection run (exit $CUT_RC, unchanged=$CUT_UNCHANGED) — $(tail -n 4 "$T/cut${ncut}.log" | tr '\n' ' ')"; fi
 
 # ---- the real script ----------------------------------------------------------------------------
 n=0
@@ -212,7 +294,7 @@ done
 for keep in "" D E; do
     D="$T/control_${keep:-none}"; label="control '${keep:-no layer}'"
     prepare "$D" "$keep" F2 || continue
-    drive "$D" F2 in 45   # unprotected, the script goes on after the commit: the commit is seconds in, stop it
+    drive "$D" F2 in 45 poll   # unprotected, the script goes on after the commit: stop it as soon as HEAD moved (45 s at most)
     if [ "$AFTER" != "$BEFORE" ]; then ok "$label: the surrounding repository is changed (the assertion sees it)"
     else ko "$label: the repository is unchanged, so the cases above prove nothing"; fi
 done
