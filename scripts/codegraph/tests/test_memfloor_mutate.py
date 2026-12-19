@@ -112,6 +112,15 @@ M = [
     ("H41", [('if used="$(hc_measure_threads_used 2>/dev/null)" && case "$used" in \'\'|*[!0-9]*) false ;; *) true ;; esac; then :; else', 'if used="$(hc_measure_threads_used 2>/dev/null)"; then :; else')], "U87", "review dynlim_r1 F7: a non-numeric census answer is accepted"),
     ("H42", [('used=0; used_shown=unreadable', 'used=0')], "U87", "review dynlim_r1 F7: a failed census is shown as threads_used=0 instead of unreadable"),
     ("H43", [('(ps failed or printed nothing) - refusing, never read as 0 threads used"; ok=1', '(ps failed or printed nothing) - refusing, never read as 0 threads used"; ok=0')], "U87", "review dynlim_r1 F7: a failed census FAIL line does not fail the preflight"),
+    ("H44", [('*) [ "$ov" -lt "$total_kb" ] && total_kb="$ov" ;; esac', '*) total_kb="$ov" ;; esac')], 'U88', 'review dynlim_r3 RC1: test knob CG_SAFE_TEST_MEMTOTAL_KB may RAISE the total (heap cap)'),
+    ("H45", [('*) [ "$ov" -lt "$mem" ] && mem="$ov" ;; esac', '*) mem="$ov" ;; esac')], 'U88', 'review dynlim_r3 RC2: test knob CG_SAFE_TEST_MEMAVAIL_KB may RAISE MemAvailable'),
+    ("H46", [('*) [ "$ov" -gt "$used" ] && used="$ov" ;; esac', '*) used="$ov" ;; esac')], 'U88', 'review dynlim_r3 RC3: test knob CG_SAFE_TEST_THREADS_USED may LOWER threads used'),
+    ("H47", [('[ "$head" -ge "$minh" ] ||', '[ "$((head + 1))" -ge "$minh" ] ||')], 'U89', 'review dynlim_r3 RC4: thread headroom off by one (head+1 >= reserve)'),
+    ("H48", [('[ "$pf" -ge "$minp" ] ||', '[ "$((pf + 1))" -ge "$minp" ] ||')], 'U89', 'review dynlim_r3 RC5: cgroup pids headroom off by one'),
+    ("H49", [('if [ "$mem" -lt "$FLOOR_KB" ]; then', 'if [ "$((mem + 1))" -lt "$FLOOR_KB" ]; then')], 'U89', 'review dynlim_r3 RC6: MemAvailable floor off by one kB'),
+    ("H50", [('[ "$free" -ge "$min_free" ] ||', '[ "$((free + 1))" -ge "$min_free" ] ||')], 'U89', 'review dynlim_r3 RC7: disk floor off by one byte'),
+    ("H51", [('[ "$minh" = unresolved ] || { [ "$rh" -gt "$minh" ] && minh="$rh"; }', '[ "$minh" = unresolved ] || { [ "$rh" -gt 0 ] && minh="$rh"; }')], 'U88', 'review dynlim_r3 RC12: raise knob replaces the derived reserve (lowers it)'),
+    ("H52", [('case "$meas_total_kb" in \'\'|*[!0-9]*) echo "mem_total_kb=unreadable"; echo "PREFLIGHT FAIL memory: total memory unreadable (meminfo or cgroup chain)"; return 1 ;; esac', 'case "$meas_total_kb" in \'\'|*[!0-9]*) meas_total_kb=$((mem * 2)) ;; esac')], 'U89', 'review dynlim_r3 RC15: unreadable total memory falls back to 2 x available (the pre-change behaviour)'),
     ("R25", [("[ \"$tl\" != \"unlimited\" ]", "[ \"$tl\" != \"unlimited\" ]")], "NONE", "NEGATIVE CONTROL (identity edit): every case stays green"),
 ]
 

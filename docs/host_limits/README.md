@@ -188,7 +188,10 @@ disclosures of what went wrong while producing it): [`evidence/r8_2026-12-16/`](
 2. mermaid job default, baseline_replay floors, sonarqube mem_limit (above).
 3. `CG_SAFE_TEST_MEMTOTAL_KB` is a test hook that may only make the host look SCARCER: it can lower the heap cap,
    never raise it, and it never lowers a safety floor (the floors are derived from the measured total only).
-   Pinned by U72.
+   Pinned in BOTH directions by U88 (a knob ABOVE the measurement is ignored, one below is taken; reviewer mutants RC1,
+   RC2, RC3, RC12 = H44, H45, H46, H51 in `test_memfloor_mutate.py`) and in the lowering direction by U72. The
+   earlier text claimed "pinned by U72" alone; U72 only drives a LOWER total, which a raising mutant also satisfies
+   (review dynlim_r3 F1).
 4. UNCONFIRMED (review r1 F2): no live, supervised bulk index run on a 30 GiB-class host (or under a capped agent
    slice) has been recorded with the derived floors. The derivation now reads the effective cgroup limit (on the
    reference host the session's chain resolves to a 16 GiB limit, so the derived floor is 8 GiB and the heap cap

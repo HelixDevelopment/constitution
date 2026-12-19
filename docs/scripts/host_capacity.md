@@ -144,7 +144,7 @@ round 1 listed and no code ever read).
 - `scripts/lib/test_host_capacity.sh`: weak / medium / strong / tiny-ulimit profiles, exact formula pins, a cgroup
   fixture tree (memory, cpu and pids on several levels), bad input, stubbed live wrappers, live control needles.
 - `scripts/lib/test_host_capacity_mutation.sh`: paired §1.1 mutations, every one must be killed. Revision 5 (review
-  r7): 119 mutants, of which the exact-text ones come from `scripts/lib/test_host_capacity_xmuts.py` (the reviewer's RH
+  r7): 119 mutants at the r7 tree (the harness now holds 135: 87 sed-style + 48 exact-text), of which the exact-text ones come from `scripts/lib/test_host_capacity_xmuts.py` (the reviewer's RH
   mutants adopted verbatim or adapted, and the round-7 R7-H mutants; R7-H15 to R7-H24 pin the fallback and error paths
   of the r7 branch table). Result on the r7 tree before commit (2026-12-16, 2899 s, bound 110 s per mutant): 119
   killed, 0 survived, 0 broken, 0 hung. Each mutant run is bounded by five times the slower of two timed runs of the

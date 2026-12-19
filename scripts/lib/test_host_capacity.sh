@@ -601,6 +601,8 @@ printf "%s|%s" "$(hc_cg_walk "$2" / cpu)" "$(_hc_pct 1000 50)"' _ "$lib" "$sb_r7
     eq "r7 N2 $r7sh caller IFS=$r7ifs: direct hc_cg_walk splits cpu.max, _hc_pct quoted" "$r7got" "- - 2 -|500"
   done
 done
+# review dynlim_r3 F5: _hc_pct really is overflow-free (the comment claims it): an 18-digit input gives the exact 60%
+eq "dynlim_r3 F5 _hc_pct 60% of an 18-digit value is exact (no x*pct overflow)" "$(_hc_pct 999999999999999999 60)" 599999999999999999   # host-limit: test-fixture 18-digit input at the int64 edge
 # RH-5 / N9: cores unmeasurable -> scale exactly 100 (the reference budget, never longer or shorter) AND a stderr notice
 r7f=$(bash -c '. "$1"; eval "$2"; hc_measure_cores() { return 2; }; hc_timeout_scale_pct 2>"$3"; printf "rc=%s" "$?"' _ "$lib" "$r7stubs" "$sb_r7/n1")
 eq "r7 RH-5 scale with cores unmeasurable is exactly 100, rc 0" "$(printf '%s' "$r7f" | tr '\n' ' ')" "100 rc=0"

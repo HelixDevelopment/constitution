@@ -742,7 +742,7 @@ if t_want U46; then setup u46
     # heap_mb ceiling is 60% of MemTotal (§12.6), computed fresh — NEVER a
     # fixed number (operator mandate 2026-09-25: "do not set caps for
     # codegraph and lumen"). CG_SAFE_TEST_MEMAVAIL_KB can only LOWER the real
-    # measurement (U15), so this cannot inflate "available" to force the
+    # measurement (U88 pins both directions; U15 pins the same for the disk knob), so this cannot inflate "available" to force the
     # clamp against a real-sized total; instead it shrinks BOTH overrides so
     # the floor (8192) fires first (5 GiB avail -> half=2560 < 8192 ->
     # floored to 8192), then a smaller-still 60%-of-total cap (10 GiB total
@@ -1371,6 +1371,71 @@ if t_want U87; then setup u87; rich_setup
     u87 "$W/psnn"; r4=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && no_shell_noise && r4=0; o4="$OUT"
     OUT="$o1$o2$o4$OUT"
     t_check U87 "a failing ps and an empty ps are FAIL threads (census unreadable, exit 6, threads_used=unreadable); a non-numeric census answer is the same; a working ps (3 threads) is read as threads_used=3" $((r1 + r2 + r3 + r4)) "r1=$r1 r2=$r2 r3=$r3 r4=$r4 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
+fi
+
+# U88 (review dynlim_r3 F1; reviewer mutants RC1, RC2, RC3, RC12): every test/operator knob of the preflight is pinned in BOTH
+# directions. The scarcer-only knobs (CG_SAFE_TEST_MEMAVAIL_KB = min, CG_SAFE_TEST_MEMTOTAL_KB = min, CG_SAFE_TEST_THREADS_USED
+# = max) must never make the host look ROOMIER than measured (an env var that bypasses the memory floor, the section 12.6 heap
+# ceiling or the section 12.12 thread check); the raise-only reserve knob CG_SAFE_MIN_THREAD_HEADROOM must never LOWER the derived
+# reserve. Each leg also drives the allowed direction, so a mutant that ignores the knob dies too.
+if t_want U88; then setup u88; rich_setup
+    mkdir -p "$W/ps3"; printf '#!/bin/sh\nprintf "  1\\n  2\\n  3\\n"\n' > "$W/ps3/ps"; chmod +x "$W/ps3/ps"   # host-limit: test-fixture ps stand-in printing a census of 3 threads
+    # a) MEMAVAIL knob ABOVE the measurement (50 GiB on 10 GiB measured): the measurement is kept, the floor still refuses
+    rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMAVAIL_KB=$((50 * GK))   # host-limit: test-fixture simulated host sizes for a direction test
+    r1=1; [ "$(pf_val mem_avail_kb)" = $((10 * GK)) ] && has_txt 'PREFLIGHT FAIL memory' && ! has_txt 'PREFLIGHT PASS' && [ "$RC" -eq 6 ] && r1=0; o1="$OUT"
+    #    ... and BELOW the measurement it is taken (5 GiB on 10 GiB measured)
+    rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMAVAIL_KB=$((5 * GK))   # host-limit: test-fixture simulated host sizes for a direction test
+    r1b=1; [ "$(pf_val mem_avail_kb)" = $((5 * GK)) ] && r1b=0; o1b="$OUT"
+    # b) MEMTOTAL knob ABOVE the measurement (1 TiB on 64 GiB): the heap ceiling stays 60% of the MEASURED total (39321 MiB)
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_SAFE_TEST_MEMTOTAL_KB=$((1024 * GK))   # host-limit: test-fixture simulated host sizes for a direction test
+    r2=1; [ "$(pf_val heap_cap_mb)" = 39321 ] && [ "$(pf_val mem_total_kb)" = $((64 * GK)) ] && r2=0; o2="$OUT"   # host-limit: test-fixture expected 60% of 64 GiB in MiB
+    # c) THREADS_USED knob BELOW the census (0 on a census of 3): the census is kept; ABOVE it (100) the knob raises it
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_SAFE_TEST_THREADS_USED=0 PATH="$W/ps3:$RICH_DIR/bin:$PATH"
+    r3=1; [ "$(pf_val threads_used)" = 3 ] && r3=0; o3="$OUT"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_SAFE_TEST_THREADS_USED=100 PATH="$W/ps3:$RICH_DIR/bin:$PATH"   # host-limit: test-fixture knob value above the census
+    r3b=1; [ "$(pf_val threads_used)" = 100 ] && r3b=0; o3b="$OUT"
+    # d) the raise-only reserve knob BETWEEN 1 and the derived reserve (ulimit -u 4096 -> 1024): the derived reserve is kept
+    u88t() { OUT="$(env PATH="$W/ps3:$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM="$1" \
+        taskset -c 0 bash -c 'ulimit -Su 4096; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; RC=$?; }  # host-limit: test-fixture pins the preflight to CPU 0 and RLIMIT_NPROC to 4096 so the derived reserve is deterministic
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    u88t 1; r4=1; [ "$(pf_val min_thread_headroom)" = 1024 ] && r4=0; o4="$OUT"   # host-limit: test-fixture derived reserve for a 4096 RLIMIT_NPROC on one core
+    u88t 1025; r4b=1; [ "$(pf_val min_thread_headroom)" = 1025 ] && r4b=0   # host-limit: test-fixture raise just above the derived reserve
+    OUT="$o1$o1b$o2$o3$o3b$o4$OUT"
+    t_check U88 "knob directions: MEMAVAIL above measured is ignored (FAIL stays) and below is taken; MEMTOTAL above measured leaves the heap cap at 60% of measured; THREADS_USED below the census is ignored and above raises; MIN_THREAD_HEADROOM below the derived reserve keeps it and above raises it" $((r1 + r1b + r2 + r3 + r3b + r4 + r4b)) "r1=$r1 r1b=$r1b r2=$r2 r3=$r3 r3b=$r3b r4=$r4 r4b=$r4b out=$(printf '%s' "$OUT" | grep -E 'mem|heap|thread|FAIL' | tr '\n' ' ' | cut -c1-400)"
+fi
+
+# U89 (review dynlim_r3 F1b; reviewer mutants RC4-RC7, RC15): each floor comparison of the preflight is pinned at value == floor - 1
+# (refused) AND at value == floor (accepted), for the thread headroom, the cgroup pids headroom, MemAvailable and the disk floor;
+# and an unreadable TOTAL memory (meminfo without MemTotal while MemAvailable reads) is its own FAIL with exit 6, never the
+# old "2 x available" guess.
+if t_want U89; then setup u89; rich_setup
+    mkdir -p "$W/ps3"; printf '#!/bin/sh\nprintf "  1\\n  2\\n  3\\n"\n' > "$W/ps3/ps"; chmod +x "$W/ps3/ps"   # host-limit: test-fixture ps stand-in printing a census of 3 threads
+    # thread headroom: ulimit -u 4096, one core => reserve 1024; used 3073 => head 1023 (FAIL), used 3072 => head 1024 (PASS)
+    u89t() { OUT="$(env PATH="$W/ps3:$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 CG_SAFE_TEST_THREADS_USED="$1" \
+        taskset -c 0 bash -c 'ulimit -Su 4096; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; RC=$?; }  # host-limit: test-fixture pins the preflight to CPU 0 and RLIMIT_NPROC to 4096
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    u89t 3073; r1=1; has_line "PREFLIGHT FAIL threads: headroom 1023 < 1024 (ulimit -u 4096, used 3073) — §12.12" && [ "$RC" -eq 6 ] && r1=0; o1="$OUT"   # host-limit: test-fixture one thread below the derived reserve
+    u89t 3072; r2=1; ! has_txt 'PREFLIGHT FAIL threads' && r2=0; o2="$OUT"   # host-limit: test-fixture exactly the derived reserve
+    # cgroup pids headroom: slice free = reserve - 1 (1023) FAILs; free == reserve (1024) PASSES (u78_cg: scope pids.max 6000)
+    u78_cg 4977 max 0   # host-limit: test-fixture free 1023, one below the reserve 1024
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1
+    r3=1; [ "$(pf_val cgroup_pids_free)" = 1023 ] && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 1023 < 1024 (pids.max 6000) — §12.12" && [ "$RC" -eq 6 ] && r3=0; o3="$OUT"
+    # MemAvailable floor (32 GiB on a 64 GiB host): floor - 1 kB FAILs, == floor PASSES the memory check
+    rich_pf_host $((64 * GK)) $((32 * GK - 1))   # host-limit: test-fixture one kB below the derived 32 GiB floor
+    r4=1; has_line "PREFLIGHT FAIL memory: MemAvailable $((32 * GK - 1)) kB < 32 GiB" && [ "$RC" -eq 6 ] && r4=0; o4="$OUT"
+    rich_pf_host $((64 * GK)) $((32 * GK))   # host-limit: test-fixture exactly the derived 32 GiB floor
+    r5=1; ! has_txt 'PREFLIGHT FAIL memory' && r5=0; o5="$OUT"
+    # disk floor (40 GiB volume, 20 GiB tripwire, 2 GiB allowance = 22 GiB): floor - 1 byte FAILs, == floor PASSES the disk check
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((22 * 1073741824 - 1))   # host-limit: test-fixture one byte below the 22 GiB floor
+    r6=1; has_txt "PREFLIGHT FAIL disk: free $((22 * 1073741824 - 1)) < required $((22 * 1073741824))" && [ "$RC" -eq 6 ] && r6=0; o6="$OUT"   # host-limit: test-fixture 22 GiB floor on a 40 GiB volume
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((22 * 1073741824))   # host-limit: test-fixture exactly the 22 GiB floor
+    r7=1; ! has_txt 'PREFLIGHT FAIL disk' && r7=0; o7="$OUT"
+    # total memory unreadable (no MemTotal line) while MemAvailable reads: FAIL with its own line, exit 6, never a guess
+    printf 'MemAvailable: %s kB\n' $((60 * GK)) > "$W/mi_nototal"   # host-limit: test-fixture meminfo without MemTotal
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_MEMINFO="$W/mi_nototal"
+    r8=1; [ "$(pf_val mem_total_kb)" = unreadable ] && has_txt 'PREFLIGHT FAIL memory: total memory unreadable' && ! has_txt 'PREFLIGHT PASS' && [ "$RC" -eq 6 ] && r8=0
+    OUT="$o1$o2$o3$o4$o5$o6$o7$OUT"
+    t_check U89 "floor boundaries: thread headroom, cgroup pids headroom, MemAvailable and disk each FAIL at floor-1 and are accepted at the floor; a meminfo without MemTotal is FAIL 'total memory unreadable' (exit 6)" $((r1 + r2 + r3 + r4 + r5 + r6 + r7 + r8)) "r1=$r1 r2=$r2 r3=$r3 r4=$r4 r5=$r5 r6=$r6 r7=$r7 r8=$r8 out=$(printf '%s' "$OUT" | grep -E 'FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
 fi
 
 t_finish
