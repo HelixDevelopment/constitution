@@ -1409,6 +1409,7 @@ tests/test_fixture_launch_filter.sh	sh	entry	default	bash	-	auto
 tests/test_fixture_output_sanitizer.sh	sh	entry	default	bash	-	auto
 tests/fixtures/bpf_model_check.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/fixtures/ds6_probes.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/fixtures/ds9_probes.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/fixtures/review_s3_probes.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/test_fixture_failure_leaves_repo_untouched.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto

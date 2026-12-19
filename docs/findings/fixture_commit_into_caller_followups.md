@@ -1,12 +1,12 @@
 # Fixture commit into the caller's repository — owed items (UNFILED - owed)
 
-**Revision:** 5
-**Last modified:** 2026-12-18T00:00:00Z
+**Revision:** 6
+**Last modified:** 2026-12-19T12:00:00Z
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 5 |
-| **Last modified** | 2026-12-18T00:00:00Z |
+| **Revision** | 6 |
+| **Last modified** | 2026-12-19T12:00:00Z |
 | **Scope** | follow-ups of the branch `task/fixture-commit-data-safety` (review rounds 1 to 7) |
 | **Status** | active |
 
@@ -56,7 +56,7 @@ Each entry below is to be filed as its own item once the allocator lands (§11.4
 
 ## Round 5 notes
 
-- Trailers: new commits on this branch carry `Roadmap-Item: CON-PENDING-FIXTURE-DATASAFETY`; the earlier commits carry
+- Trailers: new commits on this branch carry `Roadmap-Item: CON-PENDING-FIXTURE-DATA-SAFETY` (corrected spelling, review ds_s8 F8-5c); the earlier commits carry
   `UNFILED - owed (fixture-commit data safety)`. The two must be reconciled before any push (review item R4-8).
 - The message of commit 6e1adf29 names the wrong path for the analyzer; the file is
   `scripts/validation/fixture_site_property.py`. A pushed history is not rewritten (§11.4.113); this note is the correction.

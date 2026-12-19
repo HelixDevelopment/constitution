@@ -1,14 +1,14 @@
-# Fixture containment: channel classes, decision points, tests and mutants (reviews S1 to ds_s7)
+# Fixture containment: channel classes, decision points, tests and mutants (reviews S1 to ds_s8)
 
-**Revision:** 7
-**Last modified:** 2026-12-19T03:00:00Z
+**Revision:** 8
+**Last modified:** 2026-12-19T12:00:00Z
 
 The bold pair above is read by `cm_doc_revision_header_present`; the table below is the §11.4.61 form; both carry the same values.
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 7 |
-| **Last modified** | 2026-12-19T03:00:00Z |
+| **Revision** | 8 |
+| **Last modified** | 2026-12-19T12:00:00Z |
 | **Scope** | `scripts/lib/fixture_contain.sh`, `scripts/lib/fixture_launch.py`, `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh`, `tests/test_fixture_containment.sh`, `tests/test_fixture_containment_channels.sh` and `tests/test_fixture_launch_filter.sh` (review rounds S2 and S3, findings S2-1 to S2-11 and S3-1 to S3-10) |
 | **Status** | active |
 
@@ -32,7 +32,7 @@ It is not a claim that no other channel exists. Each row says how it is closed a
 | Signals | killing or signalling host processes | new pid namespace, `--die-with-parent`, `--cap-drop ALL` | process-leak scan; pid namespace in the probe |
 | Lifetime | a sandbox process that outlives a helper killed with SIGKILL | `--die-with-parent` | channels: SIGKILL of the helper this test started, no sandbox process within 5 s (control: processes alive before the kill); mutant `hd_no_die_with_parent` leaves them (review ds_s7 F7-2) |
 | Process count | a fork bomb exhausts the host user's pids budget | `/usr/bin/prlimit --nproc=1024` as the sandbox's first step (inside the user namespace, so it counts only the sandbox) | the probe reads the limit; channels: the fork leg stops at EAGAIN below 1024; mutants `hd_nproc_unset`, `hd_nproc_huge` (ds_s7 F7-3) |
-| Mounts and namespaces | a writable bind of the caller, a remount, a new mount | every mountinfo entry is read-only except the scratch dir, `/dev`, `/proc`, `/tmp`, `/run`; the scratch dir is its own mount; `--cap-drop ALL`; the probe scans every entry | probe legs, spoof legs, helper mutant "extra rw bind of caller" |
+| Mounts and namespaces | a writable bind of the caller, a remount, a new mount | the probe checks the WHOLE mount table against an explicit allowlist (ds_s8 F8-1): `/` (tmpfs, read-only), `/usr`, `/etc`, merged-/usr directories and the caller's ROBIND entries (read-only), `/proc`, `/dev` (read-only), the six `--dev` nodes and `/dev/pts`, `/tmp` `/run` `/dev/shm` (size-capped tmpfs) and the scratch dir (one writable mount, file system not ramfs or hugetlbfs, a tmpfs only up to 1 GiB, and its device and inode equal the directory the helper created, which is not the caller's tree or `.git`); no mount point appears twice and none lies strictly below the scratch dir; `--cap-drop ALL` | probe legs, spoof legs, helper mutants `hd_tmpfs_under_t`, `hd_sized_tmpfs_under_t`, `hd_caller_under_t`, `hd_caller_ro_under_t`, `hd_caller_over_t`, `hd_tmpfs_over_t`, `hd_tmpfs_over_run`, "extra rw bind of caller" |
 | Delayed effects | a background process that writes after the script exits | the process cannot reach the caller at all; the test snapshots again after a pause (75 s for the `LATE_` labels) | `LATE_S2_*`, `LATE_S3_24_*` |
 | The helper itself | trap quoting (S2-3), cleanup failure (S2-5), PATH-shadowed `bwrap` (S2-4), relative `--gate` (S2-9), missing `bwrap` (S2-8) | `EXIT` trap with quoted `${t:?}`, non-zero exit when cleanup fails, absolute `/usr/bin/bwrap`, the gate path resolved against the caller's cwd, exit 77 `topology_unsupported` | helper legs in `tests/test_fixture_containment.sh` |
 
@@ -75,7 +75,7 @@ protocol, closed descriptors, scanned directories); a denylist remains only for 
 | F4-4 a socket below an unlistable directory passed the ROBIND scan | `find` status and stderr are checked (any error refuses), `/usr/bin/find` is used, the vetted resolved path is what is bound | channels: `rb_hidden` (0111 subdirectory, refused) and the mutant that ignores the scan status (accepted again) |
 | F4-13 the retry path of the containment suite could not work | every attempt starts from a fresh case directory under the test's scratch dir | containment suite: two self-tests (the same label twice; a forced timeout whose retry succeeds) |
 | F4-8 descriptors from 4096 up reached the sandbox | `close_fds` closes up to the soft `RLIMIT_NOFILE`, then whatever `/proc/self/fd` lists | channels: the leg leaks fd 5000; mutants `ln_fd_leak`, `ln_fd_above_4096` |
-| F4-12 no size on the tmpfs mounts | `/tmp` 256 MiB, `/run` 64 MiB, and since ds_s7 F7-1 `/dev/shm` 32 MiB with `/dev` itself read-only | the probe reads the size of every writable tmpfs with `statvfs` and refuses a writable tmpfs that is not in its table; channels: mutants `hd_tmp_nosize`, `hd_run_nosize`, `hd_shm_nosize`, `hd_tmp_size_huge`, `hd_run_size_huge`, `hd_shm_size_huge`, `hd_dev_rw`, `hd_shm_absent`, `hd_shm_absent_dev_rw`, `hd_extra_tmpfs_nosize`, `hd_extra_tmpfs_sized`, and an effect leg that writes to `/dev/shm` and `/run` until ENOSPC |
+| F4-12 no size on the tmpfs mounts | `/tmp` 256 MiB, `/run` 64 MiB, and since ds_s7 F7-1 `/dev/shm` 32 MiB with `/dev` itself read-only | the probe reads the size of every writable tmpfs with `statvfs` and refuses a writable tmpfs that is not in its table; channels: mutants `hd_tmp_nosize`, `hd_run_nosize`, `hd_shm_nosize`, `hd_tmp_size_huge`, `hd_run_size_huge`, `hd_shm_size_huge`, `hd_dev_rw`, `hd_shm_absent`, `hd_extra_tmpfs_nosize`, `hd_extra_tmpfs_sized`, and an effect leg that writes to `/dev/shm` and `/run` until ENOSPC |
 
 The earlier uncontained run of round 3 is restated here (F4-2): besides the `/dev/shm` marker it also ran the `keyring` mode, so two keys
 reached the operator's session keyring and a `request_key` debug upcall was made. The keys are `ds_s3_marker_t1` (serial 512937375) and
@@ -383,3 +383,30 @@ the level trie neighbours, and the fcntl denylist.
 
 **N-1 to N-5.** Stale "kill -KILL -1" wording corrected; the manifest census line regenerated (the guide revision was NOT bumped then: review ds_s7 F7-5; it is revision 20 since round 3 of ds_s7); the placeholder `CON-PENDING-FIXTURE-DATA-SAFETY` is kept (no id
 minted); this document uses the `Revision` / `Last modified` pair.
+
+## Revision 8 (review ds_s8, round 4 of the fresh budget, STRUCTURAL round): the whole mount table and the tmpfs-class memory channels as a class
+
+The recurring class of the last rounds was "a host-exhaustion or escape channel found one at a time" (a writable `/dev`, then an unsized `/dev/shm`, then a mount below the scratch dir, then memfd and SysV shm). This round does not add the three reviewer instances only; it closes the class by property.
+
+**F8-1 (the probe skipped every mount below the scratch dir).** The probe no longer skips anything: every `mountinfo` entry is checked against an explicit allowlist (see the "Mounts and namespaces" row), a mount point listed twice is refused (an over-mount hides the first entry), any mount strictly below the scratch dir is refused, the scratch dir must be the directory the helper created (device:inode passed in `HELIX_FIXTURE_T_ID`, compared with the caller's and its `.git` identity in `HELIX_FIXTURE_CALLER_ID`) and the root must be the sandbox's own tmpfs. Reviewer mutants `--tmpfs $t/fast` (unsized) and `--bind $root $t/caller` (read-write) are the mutants `hd_tmpfs_under_t` and `hd_caller_under_t` of the channel suite, together with sized, read-only, over-the-scratch-dir and over-`/run` variants; each must be refused by the probe.
+
+**F8-2 (tmpfs-class memory as a class).** Pages of tmpfs, memfd and SysV shared memory belong to no process's RSS, so the OOM killer cannot pick the writer. Per path:
+
+| Path | Outcome | How |
+| --- | --- | --- |
+| scratch dir on a tmpfs TMPDIR | CLOSED | the helper refuses a scratch dir on ramfs, hugetlbfs or a tmpfs above 1 GiB and falls back to `HELIX_FIXTURE_SCRATCH_FALLBACK` (default `/var/tmp`), else exit 77; the probe re-reads the scratch mount's fstype and size from inside; live leg with a TMPDIR on the host `/dev/shm` (no byte written into it); mutant `hd_scratch_tmpfs_ok` |
+| `memfd_create`, `memfd_secret` | CLOSED | seccomp class `anonymous-shared-memory` (EPERM); nothing the sandbox needs uses them (measured: the whole channel suite and the stub bodies run); mutants `ln_memfd_create_allowed`, `ln_memfd_secret_allowed` |
+| SysV shared memory (`shmget`, `shmat`, `shmctl`, `shmdt`) | CLOSED | same class; mutants `ln_shmget_allowed`, `ln_shmat_allowed` |
+| POSIX shared memory | BOUNDED | a file in `/dev/shm`, 32 MiB tmpfs; the live `closed` leg shows it still works |
+| any other memory no process owns (tmpfs files the sandbox writes, pipe buffers, anything unnamed) | BOUNDED when the host has a systemd user scope | the sandbox runs in its own transient scope with `MemoryMax` (default 2048 MiB, `HELIX_FIXTURE_MEMMAX_MIB`) and `MemorySwapMax=0`, verified by reading `memory.max` and `memory.swap.max` back from a process started the same way; effect leg: a 48 MiB cap kills a 64 MiB write into the sandbox's `/tmp`; mutant `hd_no_memscope`. Without a usable scope the helper says so on stderr (exit 77 with `HELIX_FIXTURE_REQUIRE_MEMSCOPE=1`) and only the per-tmpfs caps bound the sandbox: that is stated, not hidden |
+| hugetlb (`mmap(MAP_HUGETLB)`) | OPEN-HOST (UNCONFIRMED beyond this host) | not filtered; it fails here only because `vm.nr_hugepages` is 0 (observed by the `closed` leg); on a host with a pool the memory scope bounds it where one exists |
+| userfaultfd | not a memory channel by itself (it makes a fault handler, no pages); not measured here, not claimed closed | listed in `KNOWN_UNCOVERED` by class only |
+| pipes | UNCONFIRMED (unchanged): pipe pages are charged to the per-user soft limit, not provoked | `CLOSED_SHARED` |
+
+**F8-3.** pseudo-terminals are named in `KNOWN_UNCOVERED` (`/dev/pts` has no `max=`, the host-wide `kernel.pty.nr` is shared by all devpts instances; bubblewrap offers no option).
+
+**F8-4.** The crash leg no longer compares the global line count of the apport log: it counts only lines appended during the leg that carry the leg's own crashing command line, and the filter has its own golden-good and golden-bad fixtures.
+
+**F8-5, F8-6, F8-7.** The F4-12 row no longer lists the non-existent mutant `hd_shm_absent_dev_rw`; the stale "Mounts and namespaces" row is rewritten; the follow-up document spells the trailer `CON-PENDING-FIXTURE-DATA-SAFETY`; the MEASURED rows of `CLOSED_SHARED` cite `docs/qa/fixture_containment_ds9/facts.txt`, written by the live leg `facts` (`HELIX_TEST_WRITE_EVIDENCE=1`), instead of a review id; this round's commit uses the same author identity as the earlier `Claude Sonnet 5.5` commits (the previous commit's identity cannot be changed without rewriting history, §11.4.113). F7-8 (the unfiled Roadmap-Item) remains owed.
+
+Honest boundary: the memory scope was measured on this host only (systemd 259, cgroup v2, user scope with a memory controller); a host without one falls back to the per-tmpfs caps. The 2 GiB default is a choice, not a measurement of what the SUT needs.

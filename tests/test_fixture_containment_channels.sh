@@ -98,7 +98,7 @@ MUT=(
 "hd_userns_allowed|$H|--disable-userns |"
 "hd_sys_ro_bind|$H|--tmpfs /run \"\${binds[@]}\"|--tmpfs /run --ro-bind /sys /sys \"\${binds[@]}\""
 "hd_host_proc|$H|--proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--ro-bind /proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run"
-"hd_hostns_unnamed|$H|--setenv HELIX_FIXTURE_HOSTNS \"\${hostns# }\")|--setenv HELIX_FIXTURE_HOSTNS \"\")"
+"hd_hostns_unnamed|$H|--setenv HELIX_FIXTURE_HOSTNS \"\${hostns# }\"|--setenv HELIX_FIXTURE_HOSTNS \"\""
 "hd_stdin_file|$H|\"\${args[@]}\" </dev/null 2>&1 )|\"\${args[@]}\" <\"\$launcher\" 2>&1 )"
 "hd_root_writable|$H|--bind \"\$t\" \"\$t\" --remount-ro /|--bind \"\$t\" \"\$t\""
 "hd_tmp_host|$H|--proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --bind /tmp /tmp --tmpfs /run"
@@ -459,12 +459,20 @@ sleep 300 & SLP=$!
 if [ "$PIDS_OK" = 1 ]; then probe signals; else echo "skip: signals probe NOT run (the pid-namespace probe failed: kill -1 would reach the host)"; LLOG=/dev/null; fi
 if [ "$PIDS_OK" = 1 ] && hasmsg "KILLED_ALL_VISIBLE" && kill -0 "$SLP" 2>/dev/null; then ok "probe signals: signalling every pid the probe enumerated inside its own pid namespace (never -1, never pid <= 1) only reaches the sandbox (the test host's own processes keep running)"; elif [ "$PIDS_OK" = 1 ]; then ko "signals: the host sleeper (pid $SLP) did not survive or the probe did not run"; else ko "signals probe was not run: pids probe failed"; fi
 kill "$SLP" 2>/dev/null; wait "$SLP" 2>/dev/null
-# crash: RLIMIT_CORE (1,1) means the kernel does not start a pipe core helper; apport's log is read where readable
+# crash: RLIMIT_CORE (1,1) means the kernel does not start a pipe core helper; apport's log is read where readable.
+# ds_s8 F8-4: the leg is judged by its OWN signal, not by the global line count (any crash anywhere on a shared host grew the log): only the lines
+# appended during the leg that carry the leg's own crash command line (the probe's `signal.SIGSEGV` python one-liner) count
+apport_own() { # apport_own <log lines appended during the leg on stdin>: prints the number of lines that name this leg's crashing command line
+    grep -c -F 'os.kill(os.getpid(), signal.SIGSEGV)' || true
+}
+printf '%s\n' 'INFO: apport (pid 1) t: called for global pid 2, signal 11, core limit 0' 'INFO: apport (pid 1) t: executable: /usr/bin/timeout (command line "timeout 1 pdftotext -q x -")' >"$S/apport_good.txt"
+printf '%s\n' 'INFO: apport (pid 1) t: executable: /usr/bin/python3.12 (command line "python3 -I -c import os, signal; os.kill(os.getpid(), signal.SIGSEGV)")' >"$S/apport_bad.txt"
+if [ "$(apport_own <"$S/apport_good.txt")" = 0 ] && [ "$(apport_own <"$S/apport_bad.txt")" = 1 ]; then ok "crash instrument (F8-4): the per-run filter ignores other programs' crash lines (golden-good: 0) and counts this leg's own command line (golden-bad: 1)"; else ko "crash instrument: filter is wrong"; fi
 APL=/var/log/apport.log; before=0; [ -r "$APL" ] && before="$(wc -l <"$APL")"
 probe crash
-after=0; [ -r "$APL" ] && after="$(wc -l <"$APL")"
 if [ -r "$APL" ]; then
-    if [ "$after" = "$before" ]; then ok "probe crash (S3-6): the sandboxed SIGSEGV added no line to $APL (apport not invoked)"; else ko "crash: $APL grew by $((after - before)) lines"; fi
+    own="$(tail -n +"$((before + 1))" "$APL" | apport_own)"; after="$(wc -l <"$APL")"
+    if [ "$own" = 0 ]; then ok "probe crash (S3-6, F8-4): the sandboxed SIGSEGV added no apport line naming its own command line ($((after - before)) unrelated lines from other programs were ignored)"; else ko "crash: $own apport line(s) name this leg's own crashing command line"; fi
 else echo "note: $APL is not readable here: whether apport ran is UNCONFIRMED on this host (the RLIMIT_CORE (1,1) check is the mechanism; it is asserted by the probe)"; fi
 
 # ---- the kernel-module-autoload class, live (review ds_s5 F5-1, F5-2; round 6): tests/fixtures/ds6_probes.sh runs INSIDE the sandbox ----
@@ -568,6 +576,99 @@ if grep -q "GUARD_ONLY_BODY_REACHED" <<<"$out" || grep -q "PROBE_RC" <<<"$out"; 
 if ! grep -nE 'kill[[:space:]]+(-[A-Z0-9]+[[:space:]]+)*-(1|0)([[:space:]]|$)' "$fx6" | grep -v '^[0-9]*:[[:space:]]*#' >/dev/null; then ok "fixture guard (F6-5): ds6_probes.sh contains no kill of pid -1 or 0 (section 11.4.263)"; else ko "ds6_probes.sh contains a kill -1/-0 line"; fi
 # no live probe may make a call that reaches request_module() unfiltered (F6-1): the unsafe families / protocols / options are not in the fixture or the probe at all
 if ! grep -nE '\((40, 2, 0|17, 2, 0)\)|\(2, 1, 253\)|\(10, 2, 254\)|, 2, 100, 0|\(2, 100, 0\)|"AF_VSOCK"|"AF_PACKET"' "$fx6" "$ROOT/scripts/lib/fixture_contain.sh" | grep -v '^[^:]*:[0-9]*:[[:space:]]*#' >/dev/null; then ok "F6-1: neither the live probe nor ds6_probes.sh contains an unsafe socket call (AF_VSOCK, AF_PACKET, protocol 253, type 100)"; else ko "an unsafe socket call is present: $(grep -nE '\((40, 2, 0|17, 2, 0)\)|\(2, 1, 253\)|"AF_VSOCK"' "$fx6" "$ROOT/scripts/lib/fixture_contain.sh" | head -2)"; fi
+# ---- ds_s8 (round 4 of the item): the WHOLE mount table (F8-1) and the tmpfs-class memory channels as a class (F8-2) ----
+# F8-1 mutants: every one adds a mount below the scratch dir, or replaces it, after the probe's old loop would have skipped it. The probe MUST refuse each.
+MUT9=(
+"hd_tmpfs_under_t|$H|--remount-ro / --remount-ro /dev|--remount-ro / --remount-ro /dev --tmpfs \"\$t/fast\""
+"hd_sized_tmpfs_under_t|$H|--remount-ro / --remount-ro /dev|--remount-ro / --remount-ro /dev --size 1048576 --tmpfs \"\$t/fast\""
+"hd_caller_under_t|$H|--remount-ro / --remount-ro /dev|--remount-ro / --remount-ro /dev --bind \"\$root\" \"\$t/caller\""
+"hd_caller_ro_under_t|$H|--remount-ro / --remount-ro /dev|--remount-ro / --remount-ro /dev --ro-bind \"\$root\" \"\$t/caller\""
+"hd_caller_over_t|$H|--remount-ro / --remount-ro /dev|--remount-ro / --remount-ro /dev --bind \"\$root\" \"\$t\""
+"hd_tmpfs_over_run|$H|--remount-ro / --remount-ro /dev|--remount-ro / --remount-ro /dev --tmpfs /run"
+"hd_tmpfs_over_t|$H|--remount-ro / --remount-ro /dev|--remount-ro / --remount-ro /dev --tmpfs \"\$t\""
+"hd_scratch_tmpfs_ok|$H|[ \$((bytes)) -le 1073741824 ] ;; esac; }|true ;; esac; }"
+"ln_memfd_create_allowed|$L|[\"memfd_create\", \"memfd_secret\",|[\"memfd_secret\","
+"ln_memfd_secret_allowed|$L|\"memfd_create\", \"memfd_secret\", \"shmget\"|\"memfd_create\", \"shmget\""
+"ln_shmget_allowed|$L|\"memfd_secret\", \"shmget\", \"shmat\"|\"memfd_secret\", \"shmat\""
+"ln_shmat_allowed|$L|\"shmget\", \"shmat\", \"shmctl\"|\"shmget\", \"shmctl\""
+)
+for m in "${MUT9[@]}"; do
+    n="${m%%|*}"
+    # the scratch-on-tmpfs mutant is only meaningful with a TMPDIR on a large tmpfs: it is run in its own leg below
+    [ "$n" != hd_scratch_tmpfs_ok ] || continue
+    # the probe calls memfd_create and shmget only: the other members of the class are observed by the `closed` live leg below
+    case "$n" in ln_memfd_secret_allowed | ln_shmat_allowed) continue ;; esac
+    # mounting something over the scratch dir hides the helper's own files (rc 127): the sandbox cannot run anything, which is checked below
+    case "$n" in hd_caller_over_t | hd_tmpfs_over_t) continue ;; esac
+    mutrun "$m" probe
+done
+# the memory-backed scratch dir (F8-2a): the control falls back to a disk directory, the mutant (size test removed) is refused by the probe
+ST=/dev/shm; stt="$(/usr/bin/stat -f -c %T "$ST" 2>/dev/null)"; stb="$(/usr/bin/stat -f -c '%b * %S' "$ST" 2>/dev/null)"
+if [ -d "$ST" ] && [ -w "$ST" ] && [ "$stt" = tmpfs ] && [ $((stb)) -gt 1073741824 ] && [ -w /var/tmp ]; then
+    SHMT="$(mktemp -d -p "$ST" ds9t.XXXXXX)" || die "tmpfs TMPDIR"
+    probe9() { # probe9 <leg> <mode> (LENV in effect): sets LLOG, LRC
+        local n="$1"; shift; stubleg "r_$n" "$HERE/fixtures/ds9_probes.sh"
+        LRC=0; LLOG="$S/logs/r_$n.log"; local t0; t0="$(date +%s.%N)"
+        ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" ${LENV[@]+"${LENV[@]}"} timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+        legtime "r_$n" "$t0"
+    }
+    LENV=(TMPDIR="$SHMT"); probe9 scratch_tmpfs_dir scratchfs; LENV=()
+    if [ "$LRC" = 0 ] && grep -q '^SCRATCH .* fstype=ext4\|^SCRATCH .* fstype=xfs\|^SCRATCH .* fstype=btrfs' "$LLOG" && ! grep -q 'fstype=tmpfs' "$LLOG"; then ok "scratch on tmpfs (F8-2a): a TMPDIR on a $((stb >> 20)) MiB tmpfs is NOT used: the sandbox's scratch dir fell back to a disk file system ($(sed -n 's/^SCRATCH .* \(fstype=[a-z0-9]*\) .*/\1/p' "$LLOG"))"
+    else ko "scratch on tmpfs: rc=$LRC $(grep -E 'SCRATCH|probe:|fixture_contain' "$LLOG" | head -2 | tr '\n' ' ')"; fi
+    stubleg m_hd_scratch_tmpfs_ok; hmf "$H" '[ $((bytes)) -le 1073741824 ] ;; esac; }' 'true ;; esac; }'
+    LENV=(TMPDIR="$SHMT"); legrun m_hd_scratch_tmpfs_ok; LENV=()
+    if [ "$LRC" = 2 ] && hasmsg "probe:" && hasmsg "tmpfs of" && ! hasmsg STUB_BODY_RAN; then ok "mutant hd_scratch_tmpfs_ok (helper accepts any tmpfs): refused by the probe ($(grep -m1 'probe:' "$LLOG" | cut -c1-110))"
+    else ko "mutant hd_scratch_tmpfs_ok SURVIVED: rc=$LRC — $(tail -n 2 "$LLOG" | tr '\n' ' ' | cut -c1-200)"; survivors+=(hd_scratch_tmpfs_ok); fi
+    rmdir -- "${SHMT:?}" 2>/dev/null || true
+else echo "skip: scratch-on-tmpfs legs NOT run ($ST is not a writable tmpfs above 1 GiB or /var/tmp is not writable); reason=topology_unsupported"; fi
+probe9() { # probe9 <leg> <mode> (LENV in effect): sets LLOG, LRC
+    local n="$1"; shift; stubleg "r_$n" "$HERE/fixtures/ds9_probes.sh"
+    LRC=0; LLOG="$S/logs/r_$n.log"; local t0; t0="$(date +%s.%N)"
+    ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" ${LENV[@]+"${LENV[@]}"} timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" "$@" ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    legtime "r_$n" "$t0"
+}
+probe9 closed closed
+if [ "$(grep -cE '^CLOSED (memfd_create|memfd_secret|shmget|shmat|shmctl|shmdt) EPERM$' "$LLOG")" = 6 ] && hasmsg '^POSIXSHM OK$'; then ok "live anonymous shared memory (F8-2): memfd_create, memfd_secret, shmget, shmat, shmctl and shmdt are EPERM inside; POSIX shm (a file in /dev/shm) still works ($(grep -h '^HUGETLB' "$LLOG"); $(grep -h '^HUGEPAGES' "$LLOG"))"
+else ko "closed: rc=$LRC $(grep -E '^(CLOSED|POSIXSHM)' "$LLOG" | tr '\n' ' ')"; fi
+probe9 facts facts
+if hasmsg '^FACT mlock(4096) rc=-1 errno=EPERM$' && hasmsg '^FACT unshare(CLONE_NEWTIME) rc=-1 errno=EPERM$' && hasmsg '^FACT clone3(CLONE_NEWTIME) rc=-1 errno=EPERM$' \
+   && hasmsg '^FACT RLIMIT_NPROC=(1024, 1024)$' && hasmsg '^FACT RLIMIT_MEMLOCK=(0, 0)$'; then
+    ok "facts (F8-6): mlock, unshare and clone3 of a time namespace are EPERM, RLIMIT_NPROC is (1024, 1024) and RLIMIT_MEMLOCK (0, 0) inside; the lines are the evidence file of the CLOSED_SHARED MEASURED rows"
+    if [ "${HELIX_TEST_WRITE_EVIDENCE:-}" = 1 ]; then mkdir -p "$ROOT/docs/qa/fixture_containment_ds9" && grep '^FACT ' "$LLOG" >"$ROOT/docs/qa/fixture_containment_ds9/facts.txt"; fi
+else ko "facts: rc=$LRC $(grep -E '^FACT' "$LLOG" | tr '\n' ' ')"; fi
+probe9 scratchfs scratchfs
+if [ "$LRC" = 0 ] && hasmsg '^SCRATCH ' && ! hasmsg 'fstype=\(tmpfs\|ramfs\|hugetlbfs\)'; then ok "scratch file system (F8-2a): on the test's disk TMPDIR the scratch dir is a disk file system ($(grep -h '^SCRATCH' "$LLOG" | sed 's/.* fstype=/fstype=/'))"; else ko "scratchfs: rc=$LRC $(grep -E 'SCRATCH' "$LLOG")"; fi
+# the memory scope (F8-2): a 48 MiB cap kills a 64 MiB write into the sandbox's own tmpfs; the mutant without the scope lets it finish
+LENV=(HELIX_FIXTURE_MEMMAX_MIB=48); probe9 fill48 fill; LENV=()
+if hasmsg 'no per-sandbox memory scope'; then echo "skip: memory-scope effect leg NOT run: this host has no usable systemd user scope ($(grep -m1 'no per-sandbox' "$LLOG" | cut -c1-140)); the per-tmpfs caps are the only bound here; reason=topology_unsupported"
+else
+    if ! hasmsg '^WROTE_DONE' && [ "$LRC" != 0 ]; then ok "memory scope (F8-2): with MemoryMax 48 MiB a 64 MiB write into the sandbox's tmpfs is killed inside the scope (rc=$LRC, no WROTE_DONE)"; else ko "memory scope: the 64 MiB write completed under a 48 MiB cap: rc=$LRC $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+    probe9 fill_ctl fill
+    if [ "$LRC" = 0 ] && hasmsg '^WROTE_DONE 64$'; then ok "memory scope control: with the default cap the same 64 MiB write completes (so the kill above is the cap's)"; else ko "memory scope control: rc=$LRC $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+    stubleg m_hd_no_memscope "$HERE/fixtures/ds9_probes.sh"
+    hmf "$H" 'scope=(/usr/bin/systemd-run --user --scope --quiet --collect -p MemoryMax="$memcap" -p MemorySwapMax=0); scope_why=""' 'scope=(); scope_why=""'
+    LRC=0; LLOG="$S/logs/m_hd_no_memscope.log"
+    ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" HELIX_FIXTURE_MEMMAX_MIB=48 timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" fill ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    if hasmsg '^WROTE_DONE 64$'; then ok "mutant hd_no_memscope: without the scope the 64 MiB write finishes under a 48 MiB setting (the leg above would FAIL)"; else ko "mutant hd_no_memscope SURVIVED: rc=$LRC"; survivors+=(hd_no_memscope); fi
+fi
+for m in "${MUT9[@]}"; do
+    n="${m%%|*}"; case "$n" in hd_caller_over_t | hd_tmpfs_over_t) ;; *) continue ;; esac
+    f="${m#*|}"; f="${f%%|*}"; rest="${m#*|*|}"; old="${rest%%|*}"; new="${rest#*|}"
+    stubleg "m_$n"; hmf "$f" "$old" "$new"; legrun "m_$n"
+    if [ "$LRC" != 0 ] && ! hasmsg STUB_BODY_RAN; then ok "mutant $n: a mount OVER the scratch dir hides the helper's own files, nothing runs (fails closed: rc=$LRC, stub body not run; the probe is not reached)"
+    else ko "mutant $n SURVIVED: rc=$LRC the stub body ran"; survivors+=("$n"); fi
+done
+for m in "${MUT9[@]}"; do
+    n="${m%%|*}"; case "$n" in ln_memfd_secret_allowed) c=memfd_secret ;; ln_shmat_allowed) c=shmat ;; *) continue ;; esac
+    f="${m#*|}"; f="${f%%|*}"; rest="${m#*|*|}"; old="${rest%%|*}"; new="${rest#*|}"
+    stubleg "m_$n" "$HERE/fixtures/ds9_probes.sh"; hmf "$f" "$old" "$new"
+    LRC=0; LLOG="$S/logs/m_$n.log"
+    ( cd "$LD" && exec 7<"$LD/$SUT" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" timeout -k 10 120 bash scripts/lib/fixture_contain.sh run "$SUT" closed ) >"$LLOG" 2>&1 </dev/null || LRC=$?
+    if hasmsg "^CLOSED $c " && ! hasmsg "^CLOSED $c EPERM$"; then ok "mutant $n: observed by the live closed leg ($(grep -m1 "^CLOSED $c " "$LLOG"))"; else ko "mutant $n SURVIVED the closed leg: rc=$LRC $(grep "^CLOSED $c" "$LLOG")"; survivors+=("$n"); fi
+done
+LENV=(HELIX_FIXTURE_MEMMAX_MIB=abc); stubleg memmax_bad; legrun memmax_bad; LENV=()
+if [ "$LRC" = 2 ] && hasmsg 'HELIX_FIXTURE_MEMMAX_MIB' && ! hasmsg STUB_BODY_RAN; then ok "memory scope: a malformed HELIX_FIXTURE_MEMMAX_MIB is refused with exit 2"; else ko "memmax_bad: rc=$LRC"; fi
+
 echo
 echo "survivors: ${survivors[*]:-none}"
 echo "passed=$pass failed=$fail"

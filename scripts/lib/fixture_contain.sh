@@ -132,15 +132,20 @@ try:
     with open("/proc/1/comm", encoding="utf-8") as f: pid1 = f.read().strip()
 except OSError as e: bad("cannot read /proc/1/comm: %s" % e)
 if pid1 != "bwrap": bad("pid 1 is %r, not bwrap: this is not a private pid namespace" % pid1)
-# 1. mounts. Every mount is read-only except the scratch dir (and below), /tmp and /run (private tmpfs), /dev and /proc, which are
-#    checked EXACTLY: below /dev only what `--dev` creates, below /proc nothing, and a bind of anything else is refused
+# 1. mounts. THE WHOLE MOUNT TABLE is checked against an explicit allowlist, every entry (ds_s8 F8-1: an earlier version skipped the mounts
+#    below the scratch dir, so an unsized tmpfs or the caller's tree mounted there passed). Allowed, and nothing else: "/" (tmpfs, read-only),
+#    /usr and /etc and the merged-/usr directories and the caller's ROBIND entries (read-only), /proc (proc), /dev (tmpfs, read-only), the six
+#    --dev nodes and /dev/pts, /tmp /run /dev/shm (tmpfs, writable, each with its byte cap), and the scratch dir itself (one writable mount,
+#    whose file system is not ramfs / hugetlbfs and, when a tmpfs, no larger than SCRATCH_TMPFS_MAX). No mount point is mounted twice, none
+#    lies strictly below the scratch dir, none below /proc
 dev_nodes = {"null": (1, 3), "zero": (1, 5), "full": (1, 7), "random": (1, 8), "urandom": (1, 9), "tty": (5, 0)}
 seen_t, seen_dev, seen_pts, seen_proc, dev_binds = False, False, False, False, set()
 # EVERY writable tmpfs of the sandbox and its byte cap (ds_s7 F7-1: /dev and /dev/shm were one unsized tmpfs; the table is the property, the loop below
 # refuses a writable tmpfs that is not in it, and the size of each is read with statvfs)
 TMPFS_CAPS = {"/tmp": 268435456, "/run": 67108864, "/dev/shm": 33554432}
 NPROC_CAP = 1024
-seen_tmpfs = set()
+SCRATCH_TMPFS_MAX = 1 << 30
+seen_tmpfs, seen_mps = set(), set()
 # the read-only mount points the helper creates: the root, /usr, /etc, the merged-/usr compatibility directories that are real directories
 # on this host, and the entries the CALLER of the helper named in HELIX_FIXTURE_ROBIND or --gate (listed in HELIX_FIXTURE_MOUNTS)
 expected_ro = {"/", "/usr", "/etc"} | set(m for m in ("/bin", "/lib", "/lib64", "/sbin") if os.path.isdir(m) and not os.path.islink(m)) \
@@ -152,8 +157,18 @@ with open("/proc/self/mountinfo", encoding="utf-8") as f:
         if len(a) < 6 or len(b) < 3: bad("cannot parse mountinfo: " + line.strip())
         root, mp, opts, fstype, sopts = unesc(a[3]), unesc(a[4]), a[5].split(","), b[0], b[2].split(",")
         ro = "ro" in opts or "ro" in sopts
-        if mp == t: seen_t = True
-        if under(mp, t): continue
+        if mp in seen_mps: bad("mount point %s is mounted twice (an over-mount hides the first entry)" % mp)
+        seen_mps.add(mp)
+        if mp == t:
+            seen_t = True
+            if ro: bad("the scratch dir is mounted read-only")
+            if fstype in ("ramfs", "hugetlbfs"): bad("the scratch dir is on a %s file system: its pages are memory the OOM killer cannot attribute (ds_s8 F8-2a)" % fstype)
+            if fstype == "tmpfs":
+                svt = os.statvfs(t)
+                if svt.f_blocks * svt.f_frsize > SCRATCH_TMPFS_MAX:
+                    bad("the scratch dir is on a tmpfs of %d bytes, above the %d byte cap: the sandbox could fill the host's RAM (ds_s8 F8-2a)" % (svt.f_blocks * svt.f_frsize, SCRATCH_TMPFS_MAX))
+            continue
+        if under(mp, t): bad("mount %s (%s) lies strictly below the scratch dir: no mount may be there (ds_s8 F8-1)" % (mp, fstype))
         if mp == "/proc":
             if fstype != "proc": bad("/proc is a %s mount, not proc" % fstype)
             seen_proc = True; continue
@@ -177,13 +192,21 @@ with open("/proc/self/mountinfo", encoding="utf-8") as f:
                 bad("/dev/%s is not the character device it must be" % name)
             dev_binds.add(name); continue
         if not ro: bad("mount %s (%s) is not read-only (a writable tmpfs must be in TMPFS_CAPS, with a size cap)" % (mp, fstype))
+        if mp == "/" and fstype != "tmpfs": bad("the root is a %s mount, not the sandbox's own tmpfs" % fstype)
         if mp not in expected_ro: bad("mount %s (%s) is not one the helper binds: only %s are expected" % (mp, fstype, ",".join(sorted(expected_ro))))
 if not seen_t: bad("the scratch dir is not a mount of its own: this is not the sandbox")
+if "/" not in seen_mps: bad("the root of the mount table is not listed")
 if seen_tmpfs != set(TMPFS_CAPS): bad("the size-capped tmpfs mounts are %s, expected %s" % (sorted(seen_tmpfs), sorted(TMPFS_CAPS)))
 if not (seen_dev and seen_pts and seen_proc) or dev_binds != set(dev_nodes): bad("/dev or /proc is not the mount set `--dev` and `--proc` create")
 allowed_dev = set(dev_nodes) | {"core", "fd", "ptmx", "pts", "shm", "stderr", "stdin", "stdout"}
 extra_dev = sorted(set(os.listdir("/dev")) - allowed_dev)
 if extra_dev: bad("unexpected entries in /dev: " + ",".join(extra_dev[:5]))
+# 3b. the scratch dir is the directory the helper created, not another tree bound there (ds_s8 F8-1(b)), and it is not the caller's tree or its .git
+tid, cid = os.environ.get("HELIX_FIXTURE_T_ID", ""), os.environ.get("HELIX_FIXTURE_CALLER_ID", "")
+if not tid or not cid: bad("HELIX_FIXTURE_T_ID or HELIX_FIXTURE_CALLER_ID is not set (there is no default: the helper names the identities)")
+st_t = os.stat(t); got = "%d:%d" % (st_t.st_dev, st_t.st_ino)
+if got != tid: bad("the scratch dir is %s, not the directory the helper created (%s): something else is mounted there" % (got, tid))
+if got in cid.split(","): bad("the scratch dir is the caller's tree (or its .git)")
 # 2. the caller (and its .git) must not be writable from here (it is not even mounted); /usr and /etc likewise
 for d in (caller, caller + "/.git", "/usr", "/etc", "/dev"):
     p = d + "/.fixture_probe_%d" % os.getpid()
@@ -280,6 +303,14 @@ must_eperm("request_key", sc(L(249), b"user", b"fixture_probe", None, L(-3)))
 r = sc(L(294), L(0))  # inotify_init1
 if r >= 0: os.close(r)
 must_eperm("inotify_init1", r)
+# anonymous shared memory (ds_s8 F8-2): an unfiltered memfd_create returns an fd, an unfiltered shmget a one-byte segment in this PRIVATE ipc namespace
+# (both vanish with the sandbox); the filtered answer is EPERM
+r = sc(L(319), b"fixture_probe", L(0))  # memfd_create
+if r >= 0: os.close(r)
+must_eperm("memfd_create", r)
+r = sc(L(29), L(0), L(1), L(0o1600))  # shmget(IPC_PRIVATE, 1, IPC_CREAT | 0600)
+if r >= 0: sc(L(31), L(r), L(0), L(0))  # shmctl(IPC_RMID)
+must_eperm("shmget", r)
 # EVERY call below is KERNEL-SAFE: it cannot reach request_module() even if the filter were missing or mutated (family >= NPROTO and a type nibble
 # >= SOCK_MAX fail in __sock_create before any module lookup; AF_UNIX never loads a module; AF_NETLINK/route and AF_INET protocol 0 are built in).
 # The calls that WOULD run the host's modprobe when unfiltered (AF_VSOCK, AF_PACKET, AF_ALG, AF_INET protocol 253, type 100 ...) are NOT made here:
@@ -377,7 +408,38 @@ run)
     # merged-/usr layout is not supported, as the /bin and /lib symlinks above already assume)
     bashreal="$(realpath -e -- /usr/bin/bash 2>/dev/null)" && [ -x "$bashreal" ] && case "$bashreal" in /usr/*) true ;; *) false ;; esac \
         || unsupported "/usr/bin/bash is missing or resolves outside /usr (the merged-/usr layout is required)"
+    # the memory scope (ds_s8 F8-2): the sandbox runs in its own transient systemd user scope with a memory cap, so tmpfs-class pages (in no
+    # process's RSS, invisible to the OOM killer) are charged to THAT scope and a runaway is killed inside it. The cap is VERIFIED by reading
+    # memory.max and memory.swap.max back from a process started the same way; a host without a usable user scope is reported, not hidden
+    memmax="${HELIX_FIXTURE_MEMMAX_MIB:-2048}"
+    case "$memmax" in ''|*[!0-9]*|0*) die "HELIX_FIXTURE_MEMMAX_MIB='$memmax' is not a positive integer" ;; esac
+    [ "$memmax" -ge 32 ] && [ "$memmax" -le 1048576 ] || die "HELIX_FIXTURE_MEMMAX_MIB=$memmax is outside 32..1048576"
+    memcap=$((memmax * 1048576)); scope=(); scope_why="/usr/bin/systemd-run is missing"
+    if [ -x /usr/bin/systemd-run ]; then
+        scope_why="a transient user scope with MemoryMax=$memcap could not be created and read back"
+        got="$( ( exec /usr/bin/systemd-run --user --scope --quiet --collect -p MemoryMax="$memcap" -p MemorySwapMax=0 /usr/bin/bash -c \
+                  'g=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); cat "$g/memory.max" "$g/memory.swap.max"' ) </dev/null 2>/dev/null | tr '\n' ' ')"
+        if [ "$got" = "$memcap 0 " ]; then
+            scope=(/usr/bin/systemd-run --user --scope --quiet --collect -p MemoryMax="$memcap" -p MemorySwapMax=0); scope_why=""
+        fi
+    fi
+    if [ -n "$scope_why" ]; then
+        [ "${HELIX_FIXTURE_REQUIRE_MEMSCOPE:-}" != 1 ] || unsupported "no per-sandbox memory scope ($scope_why) and HELIX_FIXTURE_REQUIRE_MEMSCOPE=1"
+        echo "fixture_contain: note: no per-sandbox memory scope ($scope_why); only the per-tmpfs caps bound the sandbox's memory" >&2
+    fi
+    # the scratch dir must not be memory-backed beyond a small cap (ds_s8 F8-2a): on a ramfs, hugetlbfs or a tmpfs above 1 GiB (the default /tmp
+    # of many hosts) it would be an unsized tmpfs, so a disk-backed fallback is used (HELIX_FIXTURE_SCRATCH_FALLBACK, default /var/tmp), else 77
+    scratch_ok() { local ty bytes; ty="$(/usr/bin/stat -f -c %T -- "${1:?}")" || return 1
+        case "$ty" in ramfs | hugetlbfs) return 1 ;;
+            tmpfs) bytes="$(/usr/bin/stat -f -c '%b * %S' -- "$1")" || return 1; [ $((bytes)) -le 1073741824 ] ;; esac; }
     t="$(realpath -e -- "$(mktemp -d)")" || die "cannot create the scratch dir"
+    if ! scratch_ok "$t"; then
+        rmdir -- "${t:?}" || die "cannot remove the rejected scratch dir"
+        fb="${HELIX_FIXTURE_SCRATCH_FALLBACK:-/var/tmp}"
+        [ -d "$fb" ] && [ -w "$fb" ] || unsupported "the scratch dir would be memory-backed and the fallback '$fb' is not usable"
+        t="$(realpath -e -- "$(mktemp -d -p "$fb")")" || die "cannot create the scratch dir in $fb"
+        scratch_ok "$t" || { rmdir -- "${t:?}"; unsupported "the scratch dir would be memory-backed in the TMPDIR and in '$fb'"; }
+    fi
     # the scratch dir is removed on exit, TERM, INT and HUP (not on SIGKILL); the path is expanded when the function RUNS (review S2-3)
     scrub() { chmod -R u+rwX -- "${t:?}" 2>/dev/null; rm -rf -- "${t:?}" 2>/dev/null; [ ! -e "${t:?}" ] || { echo "fixture_contain: the scratch dir $t could not be removed" >&2; return 1; }; }
     trap 'scrub' EXIT
@@ -394,7 +456,8 @@ run)
     # the explicit environment of the sandbox: nothing else is inherited
     envargs=(--setenv PATH /usr/bin:/bin --setenv HOME "$t/home" --setenv TMPDIR "$t" --setenv LC_ALL C
              --setenv HELIX_FIXTURE_CONTAINED 1 --setenv HELIX_FIXTURE_T "$t" --setenv HELIX_FIXTURE_CALLER "$root"
-             --setenv HELIX_FIXTURE_HOSTNS "${hostns# }")
+             --setenv HELIX_FIXTURE_HOSTNS "${hostns# }"
+             --setenv HELIX_FIXTURE_T_ID "$(/usr/bin/stat -c '%d:%i' -- "$t")" --setenv HELIX_FIXTURE_CALLER_ID "$(/usr/bin/stat -c '%d:%i' -- "$root"),$(/usr/bin/stat -c '%d:%i' -- "$root/.git" 2>/dev/null || echo 0:0)")
     passnames=""
     for n in ${HELIX_FIXTURE_PASSENV:-}; do
         [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || die "HELIX_FIXTURE_PASSENV: bad name '$n'"
@@ -438,7 +501,7 @@ run)
     fi
     # run: stdin /dev/null; stdout and stderr one pipe; the launcher closes every fd above 2. The output reaches the caller's terminal
     # only through the filter: every byte that is not tab, newline or printable ASCII becomes '?' (no escape sequence, review S3-3)
-    ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/prlimit --nproc=1024 -- /usr/bin/bash "$priv/scripts/gates/$name" "${args[@]}" </dev/null 2>&1 ) | sanitize
+    ( exec ${scope[@]+"${scope[@]}"} /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/prlimit --nproc=1024 -- /usr/bin/bash "$priv/scripts/gates/$name" "${args[@]}" </dev/null 2>&1 ) | sanitize
     rc="${PIPESTATUS[0]}"
     trap - EXIT
     scrub || { [ "$rc" != 0 ] || rc=2; }

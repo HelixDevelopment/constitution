@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T03:00:00Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -69,3 +69,9 @@ unit test with the compiled-program model check and 25 mutants), `tests/test_fix
   itself is read-only. The helper needs `/usr/bin/prlimit` (util-linux; absent means exit 77) and runs the SUT under `prlimit --nproc=1024`, set inside the sandbox.
 - New tests in `tests/test_fixture_containment_channels.sh`: the effect of each cap, the process cap, `--die-with-parent` (SIGKILL the helper, no sandbox process remains) and `--new-session` (a pty leg), each with mutants.
 - `fixture_launch.py dump` also prints `CLOSED_SHARED`. See the inventory, revision 7.
+
+## Round 4 of review ds_s8 (revision 5)
+
+* The probe checks the whole mount table (no skipped subtree) and the identity of the scratch dir; see the inventory, Revision 8.
+* New environment variables of `run`: `HELIX_FIXTURE_MEMMAX_MIB` (default 2048, range 32 to 1048576: the `MemoryMax` of the sandbox's transient user scope), `HELIX_FIXTURE_REQUIRE_MEMSCOPE=1` (exit 77 instead of a stderr note when no scope can be created), `HELIX_FIXTURE_SCRATCH_FALLBACK` (default `/var/tmp`: used when the TMPDIR is a ramfs, hugetlbfs or a tmpfs above 1 GiB).
+* `memfd_create`, `memfd_secret` and the SysV shm calls are denied (class `anonymous-shared-memory`).
