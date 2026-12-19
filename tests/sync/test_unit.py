@@ -3975,6 +3975,8 @@ class Con537ForwardFix(unittest.TestCase):
                 return ("exit", status_rc, status_out, "")
             if args[0] == "ls-tree":
                 return ("exit", tree_rc, tree_out, "")
+            if args[0] == "rev-parse":  # the object probe after an ls-tree that failed (R5-G): the object is present
+                return ("exit", 0, SHA + "\n", "")
             if args[0] == "config" and args[1] == "--get":  # core.ignorecase; config_rc 1 = unset
                 return ("exit", config_rc, ignorecase, "")
             if args[0] == "config" and list(args[1:3]) == ["-z", "--get-regexp"]:  # filter.* / core.autocrlf / eol / attributesfile
@@ -5372,6 +5374,55 @@ class Con537RealGitRound4(RealGitMixin, unittest.TestCase):
         e2, r, rp, gd = self._marker(sc[0], "not-a-sha")
         self.assertTrue(e2.earlier_write_left_hidden(r, rp, "unknown", gd))
 
+    # ---- CON-537 v2, R5-G: a marker whose target field is readable but whose OBJECT is absent ----
+    ABSENT_IDS = ("0" * 40, "ab" * 20)
+
+    def test_r5g_absent_target_object_with_no_hidden_path_decides_nothing(self):
+        # the round-5 engine answered True (blind, exit 6, every run); the base engine and the rule: nothing to decide
+        for tgt in self.ABSENT_IDS:
+            sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+            self.put(sc[0], "mod.txt", b"old\n")
+            e2, r, rp, gd = self._marker(sc[0], tgt)
+            self.assertFalse(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd), tgt)
+
+    def test_r5g_absent_target_object_with_a_present_hidden_path_keeps_the_marker(self):
+        for tgt in self.ABSENT_IDS:
+            sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"d\n"}, {"local.cfg": None},
+                               before_fail=self.hide("S", "local.cfg"))
+            e2, r, rp, gd = self._marker(sc[0], tgt)
+            self.assertTrue(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd), tgt)
+
+    def test_r5g_absent_target_object_with_a_hidden_path_the_write_removed_keeps_the_marker(self):
+        sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"d\n"}, {"local.cfg": None},
+                           before_fail=self.hide("h", "local.cfg"))
+        e2, r, rp, gd = self._marker(sc[0], "0" * 40)
+        self.assertFalse(os.path.lexists(os.path.join(sc[0], "local.cfg")))
+        self.assertTrue(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))
+
+    def test_r5g_controls_head_as_target_and_empty_pre_hidden_clear(self):
+        sc = self.scenario({"mod.txt": b"old\n", "au.txt": b"au\n"}, {"mod.txt": b"new\n"},
+                           before_fail=self.hide("h", "au.txt"))
+        self.put(sc[0], "mod.txt", b"old\n")
+        head = self.g(sc[0], "rev-parse", "HEAD").strip()
+        e2, r, rp, gd = self._marker(sc[0], head)
+        self.assertFalse(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))
+
+    def test_r5g_an_unanswered_object_probe_is_not_settled(self):
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.put(sc[0], "mod.txt", b"old\n")
+        absent = "ab" * 20
+        e2, r, rp, gd = self._marker(sc[0], absent)
+        self.assertFalse(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))  # the probe answers: absent, no hidden path
+        real = r.run
+
+        def deaf(cwd, args, *a, **k):
+            if args[:3] == ["rev-parse", "--verify", "-q"] and absent in args[3]:
+                return real(cwd, ["version-that-does-not-exist-x"], *a, **k)
+            return real(cwd, args, *a, **k)
+
+        r.run = deaf
+        self.assertTrue(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))
+
     # ---- N3: render inputs by effective value ----
     def test_rv3_RED_n3_autocrlf_false_does_not_blame_a_users_edit(self):
         sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, config=(("core.autocrlf", "false"),))
@@ -5663,7 +5714,8 @@ class Con537Round5Matrix(unittest.TestCase):
     write (the run()'s order: git status shows changes -> kept; else earlier_marker_verdict). The property every cell
     must hold: with a clean status the next run keeps the marker exactly when the immediate decision said not settled.
     The reviewer's round-4 scenarios (harness/probe4.py) and mutants RV4A..RV4AD are adopted here; the expected verdict of
-    every cell is derived by hand from the state model in hidden_path_verdict, not from the engine's answer."""
+    every cell is derived by hand from the invariants in hidden_path_verdict, not from the engine's answer; the verdict table itself is
+    tested, with mechanically derived mutants, by Con537V2Verdict (an oracle that does not read the table)."""
 
     GIT = __import__("shutil").which("git")
     AU, SW = "--assume-unchanged", "--skip-worktree"
@@ -5876,8 +5928,48 @@ class Con537Round5Matrix(unittest.TestCase):
             mk("ignored_add_user_content", {".gitignore": b"gen/\n"}, {"gen/out.txt": b"generated by target\n"}, True, (),
                force=("gen/out.txt",), fk={"fsize": 0, "indexlock": True},
                before=lambda self, r: (os.makedirs(self.full(r, "gen"), exist_ok=True), self.put(r, "gen/out.txt", b"MINE\n"))[0]),
+            # CON-537 v2 (R5-A, R5-E): the write changed the TYPE of a hidden path and then failed (git unlinks the file, makes
+            # the directory, the first create fails): HEAD and the index are as before, the status shows nothing, the path
+            # is an empty directory. Reproduced as the end state (the failed write is the held index.lock, the after-hook
+            # makes the state git leaves); the strace-injected version of the same state was measured by the round-5 reviewer, ev/probe5_file_to_dir.txt).
+            mk("v2_file_to_empty_dir_sw", {"a": b"x\n"}, {"a": None, "a/x": b"y\n"}, False, [(SW, "a")],
+               fk={"fsize": 0, "indexlock": True}, after=cls._file_to_dir("a")),
+            mk("v2_file_to_empty_dir_au", {"a": b"x\n"}, {"a": None, "a/x": b"y\n"}, False, [(AU, "a")],
+               fk={"fsize": 0, "indexlock": True}, after=cls._file_to_dir("a")),
+            mk("v2_symlink_to_empty_dir_sw", {"lnk": ("l", b"keep.txt")}, {"lnk": None, "lnk/x": b"y\n"}, False, [(SW, "lnk")],
+               fk={"fsize": 0, "indexlock": True}, after=cls._file_to_dir("lnk")),
+            mk("v2_nonascii_subdir_file_to_empty_dir_sw", {"sub/\u00e7a\u00f1": b"x\n"},
+               {"sub/\u00e7a\u00f1": None, "sub/\u00e7a\u00f1/x": b"y\n"}, False, [(SW, "sub/\u00e7a\u00f1")],
+               fk={"fsize": 0, "indexlock": True}, after=cls._file_to_dir("sub/\u00e7a\u00f1")),
+            mk("v2_nonutf8_name_file_to_empty_dir_au", {b"d\xe9": b"x\n"}, {b"d\xe9": None, b"d\xe9/x": b"y\n"}, False, [(AU, b"d\xe9")],
+               fk={"fsize": 0, "indexlock": True}, after=cls._file_to_dir(b"d\xe9")),
+            # golden-FALSE (the write never reached the hidden path: same class as before, the target removes it): settled
+            mk("v2_removed_hidden_untouched_sw", {"local.cfg": b"defaults\n"}, {"local.cfg": None}, True, [(SW, "local.cfg")],
+               fk={"fsize": 0, "indexlock": True}),
+            mk("v2_removed_hidden_symlink_untouched_au", {"lnk": ("l", b"keep.txt")}, {"lnk": None}, True, [(AU, "lnk")],
+               fk={"fsize": 0, "indexlock": True}),
+            # a path that cannot be looked at is the write's, whether the target removes it or not (R5-E: one rule)
+            mk("v2_unreadable_hidden_removed_sw", {"sub/x": b"x\n"}, {"sub/x": None}, False, [(SW, "sub/x")],
+               fk={"fsize": 0, "indexlock": True}, before=cls._unreadable_dir("sub")),
         ]
         return cells
+
+    @staticmethod
+    def _file_to_dir(rel):
+        def f(self, repo):
+            self.put(repo, rel, None)
+            os.makedirs(self.full(repo, rel))
+
+        return f
+
+    @staticmethod
+    def _unreadable_dir(rel):
+        def f(self, repo):
+            d = self.full(repo, rel)
+            os.chmod(d, 0)
+            self.addCleanup(os.chmod, d, 0o755)
+
+        return f
 
     def test_matrix_every_cell_immediate_and_next_run_agree(self):
         failures = []
@@ -5916,43 +6008,6 @@ class Con537Round5Matrix(unittest.TestCase):
         cell = [c for c in self.cells() if c["name"] == "sparse_absent_removed_sw"][0]
         _, keep, dirty, verdict = self.run_cell(cell, "fast-forward", "merge", marker_pre=None)
         self.assertTrue(keep, verdict)
-
-    def test_matrix_verdict_table_is_total_and_hand_derived(self):
-        import itertools
-
-        e = fresh_engine("con537_r5_table")
-        blob_a, blob_b = "a" * 40, "b" * 40
-        ents = [None, ("100644", blob_a), ("100755", blob_a), ("120000", blob_a), ("100644", blob_b)]
-        n = 0
-        for w, i, t, was in itertools.product("afxldou", ents, ents, (None, "a", "f", "x", "l")):
-            v = e.hidden_path_verdict(w, i, t, was)
-            n += 1
-            self.assertIn(v, ("leave", "blame", "compare"))
-            if t is not None and i == t:
-                want = "leave"
-            elif w == "a":
-                want = "blame" if was != "a" else "leave"
-            elif t is None:
-                want = "leave"
-            elif i is not None and i[1] == t[1]:
-                if w not in "fxl":
-                    want = "blame"
-                else:
-                    tc = {"100644": "f", "100755": "x", "120000": "l"}[t[0]]
-                    ic = {"100644": "f", "100755": "x", "120000": "l"}[i[0]]
-                    want = "blame" if (w == tc and w != ic and was != w) else "leave"
-            else:
-                want = "compare"
-            self.assertEqual(v, want, (w, i, t, was))
-        self.assertEqual(n, 7 * 5 * 5 * 5)
-        # a few rows by name
-        self.assertEqual(e.hidden_path_verdict("a", ("100644", blob_a), None, "f"), "blame")
-        self.assertEqual(e.hidden_path_verdict("a", ("100644", blob_a), None, "a"), "leave")
-        self.assertEqual(e.hidden_path_verdict("a", ("100644", blob_a), None, None), "blame")
-        self.assertEqual(e.hidden_path_verdict("x", ("100644", blob_a), ("100755", blob_a), "f"), "blame")
-        self.assertEqual(e.hidden_path_verdict("x", ("100644", blob_a), ("100755", blob_a), "x"), "leave")
-        self.assertEqual(e.hidden_path_verdict("d", ("100644", blob_a), ("100755", blob_a), "f"), "blame")
-        self.assertEqual(e.hidden_path_verdict("f", ("100644", blob_a), ("100644", blob_b), "f"), "compare")
 
     def test_matrix_pre_hidden_marker_round_trip(self):
         e = fresh_engine("con537_r5_rt")
@@ -6160,6 +6215,442 @@ class Con537Round5Matrix(unittest.TestCase):
         self.assertEqual(marks, [True, True])
         self.assertIn("write-marker-kept:hidden-paths-of-fast-forward", recs[1].get("notes", []))
 
+
+class Con537V2Verdict(unittest.TestCase):
+    """CON-537 v2 (R5-C): ``hidden_path_verdict`` against an ORACLE THAT DOES NOT READ ITS TABLE. The round-5 test copied the
+    implementation's if/elif chain line by line (producer = oracle, so it confirmed the hole in row 3 instead of testing it).
+    Here the expected verdicts come from STATED INVARIANTS over a behavioural model of what a failed git write can leave at a
+    path (``outcomes``), checked over the FULL state space (was x i x t x w), and then the engine's table is attacked with
+    mutants derived MECHANICALLY from its own syntax tree (every returned verdict, every comparison, every boolean operator,
+    every ``if`` test, every tuple element): a mutant that changes the table over the domain and still passes the oracle
+    is a failure. Equivalence of a mutant is never claimed by hand: it is 'identical output over the whole domain'."""
+
+    BA, BB = "a" * 40, "b" * 40
+    ENTS = (None, ("100644", BA), ("100755", BA), ("120000", BA), ("100644", BB), ("100664", BA))  # 100664: a legacy mode
+    WS = "afxldou"
+    WAS = (None,) + tuple("afxldou")
+    MODE = {"100644": "f", "100755": "x", "120000": "l"}
+
+    @classmethod
+    def outcomes(cls, i, t):
+        """The path classes a write that is stopped at any point can leave at a hidden path whose index entry is ``i``
+        and which the target gives as ``t``: set of classes (the 'nothing happened' outcome is not a class). Model of git:
+        no change when the target equals the index; otherwise it may have unlinked the file ('a'), then created it with
+        the target's mode (the target's class; 'o' for a mode this model does not name) or, when the target has no blob
+        there (it removes the path, or puts a directory or a submodule), made a directory ('d')."""
+        if t is not None and i == t:
+            return set()
+        if t is None:
+            return {"a", "d"}
+        return {"a", cls.MODE.get(t[0], "o")}
+
+    @classmethod
+    def allowed(cls, w, i, t, was):
+        """The verdicts every stated invariant allows for one state (an intersection; the domain test requires exactly one)."""
+        ok = {"leave", "blame", "compare"}
+        blob_differs = t is not None and (i is None or i[1] != t[1])
+        out = cls.outcomes(i, t)
+        if t is not None and i == t:  # P-EQ: the target leaves the path alone
+            ok &= {"leave"}
+            return ok
+        if w == "a":  # P-ABS: gone now: the write's when it was there before or that is unknown
+            ok &= {"leave"} if was == "a" else {"blame"}
+            return ok
+        if w in "dou":  # P-FC: a directory, a special file, a path nobody can look at: fail closed, whatever else is true
+            ok &= {"blame"}
+            return ok
+        # from here w is a file, an executable file or a link
+        if blob_differs:  # P-COMP: the content decides (equal, a prefix, rendered: blame; the user's: leave)
+            ok &= {"compare"}
+            return ok
+        if t is not None:  # the same blob, another mode
+            if cls.MODE.get(t[0]) is None or (i is not None and cls.MODE.get(i[0]) is None):
+                ok &= {"blame"}  # P-NC: a mode that cannot be compared: fail closed
+                return ok
+            if was is not None and w == was:  # P-SAME: the class it had before the write: the write did not change it
+                ok &= {"leave"}
+            if w not in out:  # P-LIVE: the write cannot leave this class here: the user's
+                ok &= {"leave"}
+            if w in out and (was is None or was != w):  # P-SAFE: a class the write can leave, not the one it had
+                ok &= {"blame"}
+            return ok
+        # t is None: the write cannot leave a file, a link or an executable file here (it removes the path or makes a directory)
+        if w not in out:
+            ok &= {"leave"}  # P-LIVE
+        return ok
+
+    def test_oracle_is_total_and_unambiguous_over_the_whole_state_space(self):
+        n = 0
+        for w in self.WS:
+            for i in self.ENTS:
+                for t in self.ENTS:
+                    for was in self.WAS:
+                        n += 1
+                        a = self.allowed(w, i, t, was)
+                        self.assertEqual(len(a), 1, ("the invariants must decide exactly one verdict", w, i, t, was, a))
+        self.assertEqual(n, 7 * 6 * 6 * 8)
+
+    def test_engine_verdicts_satisfy_every_invariant_over_the_whole_state_space(self):
+        e = fresh_engine("con537_v2_verdict")
+        bad = []
+        for w in self.WS:
+            for i in self.ENTS:
+                for t in self.ENTS:
+                    for was in self.WAS:
+                        v = e.hidden_path_verdict(w, i, t, was)
+                        if v not in self.allowed(w, i, t, was):
+                            bad.append((w, i, t, was, v))
+        self.assertEqual(bad, [], "%d states violate an invariant, first %s" % (len(bad), bad[:5]))
+
+    def test_the_two_named_holes_of_round_5(self):
+        e = fresh_engine("con537_v2_named")
+        f_a = ("100644", self.BA)
+        # R5-A: a hidden file or symlink replaced by an (empty) directory after a failed write is the write's
+        for was in ("f", "x", "l", None):
+            self.assertEqual(e.hidden_path_verdict("d", f_a, None, was), "blame", was)
+        # R5-E: a path nobody can look at is the write's whether the target removes it or changes it, whatever was known
+        for t in (None, ("100755", self.BA), ("100644", self.BB)):
+            for was in ("u", "f", None):
+                self.assertEqual(e.hidden_path_verdict("u", f_a, t, was), "blame", (t, was))
+        # golden-FALSE: the write never reached a hidden file the target removes
+        self.assertEqual(e.hidden_path_verdict("f", f_a, None, "f"), "leave")
+        self.assertEqual(e.hidden_path_verdict("l", ("120000", self.BA), None, "l"), "leave")
+
+    # -- mutants derived from the engine's own syntax tree --
+    @staticmethod
+    def mutants(src):
+        """(label, mutated function source) for every single-point mutation of one function."""
+        import ast
+        import copy
+
+        tree = ast.parse(src)
+        fn = tree.body[0]
+        flips = {ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.Is: ast.IsNot, ast.IsNot: ast.Is, ast.In: ast.NotIn, ast.NotIn: ast.In}
+        out = []
+        nodes = [n for n in ast.walk(fn)]
+        for idx, n in enumerate(nodes):
+            def mutate(f, label):
+                tr = copy.deepcopy(tree)
+                m = [x for x in ast.walk(tr.body[0])][idx]
+                f(m)
+                ast.fix_missing_locations(tr)
+                out.append((label + "@%d" % idx, ast.unparse(tr)))
+            if isinstance(n, ast.Return) and isinstance(n.value, ast.Constant) and n.value.value in ("leave", "blame", "compare"):
+                for other in ("leave", "blame", "compare"):
+                    if other != n.value.value:
+                        mutate(lambda m, o=other: setattr(m.value, "value", o), "return %s->%s" % (n.value.value, other))
+            if isinstance(n, ast.Compare):
+                for k, op in enumerate(n.ops):
+                    if type(op) in flips:
+                        mutate(lambda m, k=k: m.ops.__setitem__(k, flips[type(m.ops[k])]()), "cmp-flip")
+            if isinstance(n, ast.BoolOp):
+                mutate(lambda m: setattr(m, "op", ast.Or() if isinstance(m.op, ast.And) else ast.And()), "boolop")
+            if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+                mutate(lambda m: setattr(m, "op", ast.UAdd()), "not-removed")
+            if isinstance(n, (ast.If, ast.IfExp)):
+                mutate(lambda m: setattr(m, "test", ast.Constant(True)), "test-true")
+                mutate(lambda m: setattr(m, "test", ast.Constant(False)), "test-false")
+            if isinstance(n, ast.Tuple) and n.elts and all(isinstance(x, ast.Constant) for x in n.elts):
+                for k in range(len(n.elts)):
+                    mutate(lambda m, k=k: m.elts.pop(k), "tuple-drop")
+            if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value in "afxldou" and len(n.value) == 1:
+                for other in "afxldou":
+                    if other != n.value:
+                        mutate(lambda m, o=other: setattr(m, "value", o), "class %s->%s" % (n.value, other))
+        return out
+
+    def test_every_mechanically_derived_mutant_of_the_table_is_killed_or_proven_equivalent_over_the_domain(self):
+        import inspect
+
+        e = fresh_engine("con537_v2_mut")
+        src = inspect.getsource(e.hidden_path_verdict)
+        mut = self.mutants(src)
+        self.assertGreaterEqual(len(mut), 60, "the derivation must cover the table (returns, comparisons, tests, tuples, classes)")
+        domain = [(w, i, t, was) for w in self.WS for i in self.ENTS for t in self.ENTS for was in self.WAS]
+        base = dict((d, e.hidden_path_verdict(*d)) for d in domain)
+        survivors, equivalent, killed = [], 0, 0
+        for label, msrc in mut:
+            ns = {"mode_class": e.mode_class}
+            exec(compile(msrc, "<mutant>", "exec"), ns)
+            f = ns["hidden_path_verdict"]
+            def run_(d):
+                try:
+                    return f(*d)
+                except Exception:  # a mutant that crashes is not a table: its output is not an allowed verdict
+                    return "CRASH"
+
+            diff = [d for d in domain if run_(d) != base[d]]
+            if not diff:
+                equivalent += 1  # identical output over the whole domain: nothing the oracle could tell apart
+            elif any(run_(d) not in self.allowed(*d) for d in diff):
+                killed += 1
+            else:
+                survivors.append((label, diff[:2]))
+        self.assertEqual(survivors, [], "mutants the invariants cannot tell from the table: %s" % survivors[:5])
+        self.assertGreater(killed, 0)
+        # the equivalents are few and are not hand-picked: the count is pinned so a change that makes a mutant dead code shows
+        self.assertLessEqual(equivalent, killed // 3, (equivalent, killed))
+
+    def test_the_mutant_derivation_is_not_vacuous_it_reintroduces_the_round_5_hole(self):
+        # the round-5 table, written out, must be one of the shapes the oracle refuses (the hole is a known bad)
+        e = fresh_engine("con537_v2_hole")
+        f_a = ("100644", self.BA)
+
+        def round5(w, i, t, was):
+            if t is not None and i == t:
+                return "leave"
+            if w == "a":
+                return "blame" if was is None or was != "a" else "leave"
+            if t is None:
+                return "leave"
+            if i is not None and i[1] == t[1]:
+                if w not in ("f", "x", "l"):
+                    return "blame"
+                tc, ic = e.mode_class(t[0]), e.mode_class(i[0])
+                if tc is None or ic is None:
+                    return "blame"
+                return "blame" if w == tc and w != ic and was != w else "leave"
+            return "compare"
+
+        self.assertNotIn(round5("d", f_a, None, "f"), self.allowed("d", f_a, None, "f"))
+        self.assertNotIn(round5("u", f_a, None, "f"), self.allowed("u", f_a, None, "f"))
+
+
+class Con537V2Settle(unittest.TestCase):
+    """CON-537 v2 (R5-B): an exit status of 0 is not proof that git completed the write. 'git checkout --quiet --detach'
+    exits 0 after 'error: unable to create file' (measured by the round-5 reviewer, git 2.53.0): HEAD moves, the file is
+    missing, the tracked tree shows ' D'. The settle decision reads the state back (a status of the tracked tree) instead of
+    trusting the exit status."""
+
+    GIT = Con537Round5Matrix.GIT
+    g = Con537Round5Matrix.g
+    full = staticmethod(Con537Round5Matrix.full)
+    put = Con537Round5Matrix.put
+    build = Con537Round5Matrix.build
+    setUp = Con537Round5Matrix.setUp
+
+    def _ro_repo(self, readonly, name="ro/new.txt"):
+        repo, tid = self.build({"ro/keep.txt": b"k\n", "other.txt": b"o\n"}, {name: b"new\n"})
+        self.g(repo, "checkout", "-q", "--detach")
+        if readonly:
+            d = self.full(repo, "ro")
+            os.chmod(d, 0o555)
+            self.addCleanup(os.chmod, d, 0o755)
+        return repo, tid
+
+    def _write_git(self, op, readonly):
+        e = fresh_engine("con537_v2_settle")
+        repo, tid = self._ro_repo(readonly)
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        e.inspect_local(r, rp, "main")
+        res = e.write_git(r, rp, op, tid)
+        mk = os.path.join(repo, ".git", e.WRITE_MARKER)
+        return e, repo, res, rp.rec, os.path.exists(mk)
+
+    def test_git_itself_exits_zero_after_failing_to_create_a_file(self):  # the premise, measured here, not assumed
+        import subprocess
+
+        repo, tid = self._ro_repo(True)
+        p = subprocess.run([self.GIT, "-C", repo, "checkout", "--quiet", "--detach", tid], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(b"unable to create file", p.stderr)
+        self.assertFalse(os.path.exists(self.full(repo, "ro/new.txt")))
+
+    def test_a_follow_pin_checkout_that_exits_zero_after_a_failed_create_is_not_settled_and_keeps_the_marker(self):
+        for op in ("follow-pin",):  # advance-pin needs a parent repository; the same writer, see the decision test below
+            e, repo, res, rec, marker = self._write_git(op, True)
+            whys = [a.get("why") for a in rec.get("actions", [])]
+            self.assertEqual(res, "failed", (op, whys))
+            self.assertIn("write-left-changes:" + op, whys, (op, whys))
+            self.assertTrue(marker, "the marker of a write that left the tree changed is kept")
+
+    def test_write_settled_reads_the_state_back_after_exit_zero_for_every_write_op(self):
+        for op in ("fast-forward", "follow-pin", "advance-pin"):
+            e = fresh_engine("con537_v2_settle2")
+            repo, tid = self._ro_repo(True)
+            r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+            rp = e.Repo(repo, ".", 0, None)
+            pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,))
+            import subprocess
+
+            subprocess.run([self.GIT, "-C", repo, "checkout", "--quiet", "--detach", tid], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            rp.rec["head_before"] = self.g(repo, "rev-parse", "HEAD~0").decode().strip()
+            settled = e.write_settled(r, rp, op, tid, e.GitResult(True, 0, "", "", None), pre.out, {})
+            self.assertFalse(settled, op)
+
+    def test_exit_zero_with_a_path_name_that_cannot_be_rebuilt_is_not_settled(self):
+        # the missing file has a non-UTF-8 name: the status record cannot be decoded, so it is not listed as a record; the
+        # read-back must still refuse to settle (a record that cannot be read is not 'clean')
+        import subprocess
+
+        e = fresh_engine("con537_v2_settle5")
+        repo, tid = self._ro_repo(True, name=b"ro/d\xe9.txt")
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,))
+        p = subprocess.run([self.GIT, "-C", repo, "checkout", "--quiet", "--detach", tid], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertFalse(e.write_settled(r, rp, "follow-pin", tid, e.GitResult(True, 0, "", "", None), pre.out, {}))
+
+    def test_golden_false_a_write_that_really_completed_is_settled_and_clears_its_marker(self):
+        for op in ("follow-pin",):
+            e, repo, res, rec, marker = self._write_git(op, False)
+            self.assertEqual(res, "done", (op, [a.get("why") for a in rec.get("actions", [])]))
+            self.assertFalse(marker)
+            self.assertTrue(os.path.exists(self.full(repo, "ro/new.txt")))
+
+    def test_golden_false_exit_zero_with_a_status_that_does_not_answer_is_not_settled_fail_closed(self):
+        e = fresh_engine("con537_v2_settle3")
+        repo, tid = self._ro_repo(False)
+        r = e.Runner("/nonexistent-git-for-this-test", 30, e.time.monotonic() + 60)
+        rp = e.Repo(repo, ".", 0, None)
+        self.assertFalse(e.write_settled(r, rp, "follow-pin", tid, e.GitResult(True, 0, "", "", None), b"", {}))
+
+    def test_stage_pin_exit_zero_is_still_settled_without_a_work_tree_read(self):
+        e = fresh_engine("con537_v2_settle4")
+        repo, tid = self._ro_repo(False)
+        r = e.Runner("/nonexistent-git-for-this-test", 30, e.time.monotonic() + 60)
+        rp = e.Repo(repo, ".", 0, None)
+        self.assertTrue(e.write_settled(r, rp, "stage-pin", tid, e.GitResult(True, 0, "", "", None), None))
+
+
+class Con537V2Anchors(unittest.TestCase):
+    """CON-537 v2 (R5-D): every mutant of tests/sync/test_mutations.py must still match the engine exactly once; a mutant whose
+    anchor no longer matches is a harness error that makes the whole mutation suite exit 1, and a stale mutant tests nothing.
+    The 151 anchors that were already stale on main before CON-537 are the frozen OWED list (docs/findings, R5-F); the set
+    can only shrink: a NEW stale anchor, or RV6B / RV13G (made stale by CON-537 itself and re-anchored here), fails."""
+
+    OWED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "owed_stale_mutant_anchors.txt")
+
+    @staticmethod
+    def stale():
+        sp = importlib.util.spec_from_file_location("con537_v2_tm", os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_mutations.py"))
+        assert sp is not None and sp.loader is not None
+        m = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        with open(m.ENGINE, encoding="utf-8") as f:
+            src = f.read()
+        return [x[0] for x in m.MUTANTS if src.count(x[2]) != 1], len(m.MUTANTS)
+
+    def test_no_mutant_anchor_became_stale_beyond_the_frozen_owed_list(self):
+        stale, total = self.stale()
+        with open(self.OWED, encoding="utf-8") as f:
+            owed = [x.strip() for x in f if x.strip() and not x.startswith("#")]
+        self.assertEqual(len(owed), len(set(owed)))
+        self.assertEqual([x for x in stale if x not in owed], [], "new stale mutant anchors: re-anchor them")
+        self.assertGreater(total, 500)
+
+    def test_the_two_anchors_made_stale_by_con537_match_exactly_once(self):
+        stale, _ = self.stale()
+        self.assertNotIn("RV6B", stale)
+        self.assertNotIn("RV13G", stale)
+
+    def test_the_owed_list_only_names_mutants_that_exist_and_are_still_stale(self):
+        stale, _ = self.stale()
+        with open(self.OWED, encoding="utf-8") as f:
+            owed = [x.strip() for x in f if x.strip() and not x.startswith("#")]
+        self.assertEqual([x for x in owed if x not in stale], [], "re-anchored since: remove it from the owed list")
+
+
+
+class Con537V2PathClass(unittest.TestCase):
+    """CON-537 v2 (R5-K, R5-J): the path class reads the OWNER execute bit (git's 100755), and the pre-write record
+    names an unreadable hidden path. Real files, real git."""
+
+    GIT = Con537Round5Matrix.GIT
+    g = Con537Round5Matrix.g
+    setUp = Con537Round5Matrix.setUp
+
+    def _tmp(self):
+        import shutil
+        import tempfile
+
+        d = tempfile.mkdtemp(prefix="v2pc-")
+        self.addCleanup(shutil.rmtree, d, True)
+        return d
+
+    def test_owner_execute_bit_decides_x_under_umask_077(self):
+        # git writes a 100755 file as 0700 under umask 077: owner x set, group x not (the reviewer's mutant MR09b read
+        # the group bit 0o010 and called it 'f')
+        e = fresh_engine("con537_v2_pc1")
+        d = self._tmp()
+        old = os.umask(0o077)
+        try:
+            import subprocess
+
+            subprocess.run([self.GIT, "init", "-q", d], check=True)
+            with open(os.path.join(d, "run.sh"), "wb") as f:
+                f.write(b"#!/bin/sh\n")
+            self.g(d, "add", "run.sh")
+            self.g(d, "update-index", "--chmod=+x", "run.sh")
+            self.g(d, "commit", "-q", "-m", "x")
+            os.unlink(os.path.join(d, "run.sh"))
+            self.g(d, "checkout", "-q", "--", "run.sh")
+        finally:
+            os.umask(old)
+        mode = os.lstat(os.path.join(d, "run.sh")).st_mode & 0o777
+        self.assertEqual(mode, 0o700, oct(mode))
+        self.assertEqual(e.fs_path_class(os.path.join(d, "run.sh").encode()), "x")
+
+    def test_group_or_other_execute_without_owner_execute_is_not_x(self):
+        e = fresh_engine("con537_v2_pc2")
+        d = self._tmp()
+        for mode in (0o010, 0o001, 0o011, 0o644):
+            f = os.path.join(d, "f%o" % mode)
+            with open(f, "wb") as h:
+                h.write(b"x")
+            os.chmod(f, mode)
+            self.assertEqual(e.fs_path_class(f.encode()), "f", oct(mode))
+        f = os.path.join(d, "own")
+        with open(f, "wb") as h:
+            h.write(b"x")
+        os.chmod(f, 0o100)
+        self.assertEqual(e.fs_path_class(f.encode()), "x")
+
+    def test_an_unreadable_present_hidden_path_is_recorded_before_the_write(self):
+        # R5-J (reviewer mutant MR18): a hidden path that cannot be looked at ('u') is PRESENT; the marker must say so
+        e = fresh_engine("con537_v2_pc3")
+        d = self._tmp()
+        import subprocess
+
+        subprocess.run([self.GIT, "init", "-q", d], check=True)
+        os.makedirs(os.path.join(d, "sub"))
+        for n in ("sub/h.txt", "ok.txt"):
+            with open(os.path.join(d, n), "wb") as f:
+                f.write(b"c\n")
+        self.g(d, "add", ".")
+        self.g(d, "commit", "-q", "-m", "x")
+        self.g(d, "update-index", "--skip-worktree", "sub/h.txt", "ok.txt")
+        os.chmod(os.path.join(d, "sub"), 0)
+        self.addCleanup(os.chmod, os.path.join(d, "sub"), 0o755)
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        pre = e.hidden_present_before(r, e.Repo(d, ".", 0, None))
+        self.assertEqual(pre, {b"ok.txt": "f", b"sub/h.txt": "u"})
+        enc = e.encode_pre_hidden(pre)
+        self.assertEqual(e.decode_pre_hidden(enc), pre)
+
+
+class Con537V2Harness(unittest.TestCase):
+    """CON-537 v2 (R5-I): a suite that hits its time limit is NOT a kill of the mutant."""
+
+    def _mod(self):
+        spec = importlib.util.spec_from_file_location("sync_mutations_v2", os.path.join(os.path.dirname(os.path.abspath(__file__)), "test_mutations.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+
+    def test_a_timeout_is_inconclusive_not_killed(self):
+        m = self._mod()
+        self.assertEqual(m.verdict_of("timeout", "AH01"), "INCONCLUSIVE")
+        self.assertEqual(m.verdict_of(1, "AH01"), "KILLED")
+        self.assertEqual(m.verdict_of(0, "AH01"), "SURVIVED")
+        eq = next(iter(m.EQUIVALENT))
+        self.assertEqual(m.verdict_of(0, eq), "EQUIVALENT")
+
+    def test_the_faults_limit_has_headroom_over_the_measured_run(self):
+        m = self._mod()
+        self.assertGreaterEqual(m.LIMIT["faults"], 3000)  # the round-5 run took 2398 s of a 2400 s limit under load
 
 if __name__ == "__main__":
     r = unittest.main(exit=False, verbosity=1).result

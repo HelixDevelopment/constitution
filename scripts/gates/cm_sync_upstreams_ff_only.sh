@@ -178,6 +178,8 @@ SITES = [
     # final and an unanswered one is NOT settled (class 'blind': 128 is no answer); the paths themselves are read by
     # fs_blob_sha inside the path-access layer (check k), never by a builtin open
     ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),
+    # CON-537 v2 (R5-B): the read-back after a write git answered with exit 0 (exit 0 is not the state); final, unanswered = NOT settled
+    ("write_settled", "CHANGED_ARGS", (0,), "-", "blind"),
     ("read_target_tree", "['ls-tree', '-r', '-z', obj(target)]", (0,), "-", "blind"),
     # CON-537 round 2: the case-folding check, and the target blob as git writes it (smudge, eol), both final
     ("ignorecase_folds", "['config', '--get', 'core.ignorecase']", (0, 1), "-", "blind"),

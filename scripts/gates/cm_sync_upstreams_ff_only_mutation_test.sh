@@ -482,6 +482,9 @@ gcase_ C537-ORACLE-ROW-DROPPED-CATFILE $'    ("blob_relation", "[\'cat-file\', \
 gcase_ C537-ORACLE-ROW-DROPPED '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),
 ' ''
 gcase_ C537-ORACLE-CLASS-WRONG '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "blind"),' '    ("work_tree_left_target_content", "CHANGED_ARGS", (0,), "-", "failed"),'
+gcase_ C537-ORACLE-ROW-DROPPED-WRITE-SETTLED '    ("write_settled", "CHANGED_ARGS", (0,), "-", "blind"),
+' ''
+gcase_ C537-ORACLE-CLASS-WRONG-WRITE-SETTLED '    ("write_settled", "CHANGED_ARGS", (0,), "-", "blind"),' '    ("write_settled", "CHANGED_ARGS", (0,), "-", "failed"),'
 case_ SYNTAX 2 py 'def classify(ahead, behind):' 'def classify(ahead, behind'
 case_ MISSING 2 none "" ""
 echo "cases: $n"

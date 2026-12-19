@@ -2170,33 +2170,56 @@ def hidden_path_verdict(w, i, t, was):
     (mode, blob) or None (the target does not have it as a blob: it removes it, or it is a gitlink), ``was`` its class
     right before the write ('a' absent) or None (unknown). Returns 'leave' (the write put nothing there), 'blame'
     (the write's, or it cannot be told: fail closed) or 'compare' (its content must be compared with the target's).
-    The state model, total over (w, i, t, was):
-      t is a blob equal to i (same mode, same blob)    -> leave   (the target leaves it alone)
-      w absent                                         -> blame when it was present before the write or ``was`` is
+    The state model, total over (w, i, t, was) (CON-537 v2: stated as invariants, each tested by a model that does not
+    read this function, tests/sync/test_unit.py Con537V2Verdict):
+      I1 t is a blob equal to i (same mode, same blob)  -> leave   (the target leaves the path alone)
+      I2 w absent                                       -> blame when it was present before the write or ``was`` is
                                                           unknown (the write removed it); leave when it was absent
                                                           before (a sparse checkout never had it)
-      t is None, w present                             -> leave   (the target removes it and it is still there: not
-                                                          removed by the write; its content is the user's)
-      t has the same blob as i, the mode differs       -> w is not a file, symlink or executable file (a directory,
-                                                          special file, unreadable): blame; w is the class t names
-                                                          and not the class i names, and it was not so before: blame
-                                                          (mode or type change by the write); else leave
-      t differs from i in the blob (any mode)          -> compare (equal, prefix or rendered content: blame; a
-                                                          user's content, or a path that cannot be read: see compare)"""
+      I3 w is a directory, a special file or cannot be
+         looked at (d, o, u)                            -> blame   (fail closed, whatever the target does: the write
+                                                          may have made the type change, and nothing here can read it)
+      I4 w is a file, symlink or executable file, and:
+         t has a different blob than i (any mode)       -> compare (equal, prefix or rendered content: blame; a user's
+                                                          content, or a path that cannot be read: see compare)
+         t has the same blob, the mode differs          -> the class t names is not the class i names, and w is the class
+                                                          t names, and it was not so before: blame (mode or type
+                                                          change by the write); else leave
+         t is None (the target removes the path or puts
+         a directory or gitlink there)                  -> leave (a file, link or executable file is not what a
+                                                          write leaves at a path the target does not have as a blob:
+                                                          it removes it or makes a directory, I2 and I3 cover those;
+                                                          what is there is the user's)"""
     if t is not None and i == t:
         return "leave"
     if w == "a":
         return "blame" if was is None or was != "a" else "leave"
+    if w not in ("f", "x", "l"):
+        return "blame"
     if t is None:
         return "leave"
     if i is not None and i[1] == t[1]:
-        if w not in ("f", "x", "l"):
-            return "blame"
         tc, ic = mode_class(t[0]), mode_class(i[0])
         if tc is None or ic is None:
             return "blame"
         return "blame" if w == tc and w != ic and was != w else "leave"
     return "compare"
+
+
+def hidden_only_decision(r, repo, pre_hidden):
+    """The decision when nothing of the target is known (its id cannot be read, or its object is absent: CON-537 v2,
+    R5-G): every hidden path that is present counts as the write's, one that is gone does when it was present before or
+    ``pre_hidden`` is unknown; no hidden path decides nothing (False). A read that does not answer is True."""
+    abs_b = os.fsencode(repo.abspath)
+    hidden = hidden_index_paths(r, repo)
+    if hidden is None:
+        return True
+    for p in hidden:
+        if fs_path_class(os.path.join(abs_b, p)) != "a":
+            return True  # present, and nothing of the target is known: it may be the write's
+        if pre_hidden is None or pre_hidden.get(p, "a") != "a":
+            return True  # gone, and it was there before the write (or that is unknown): the write removed it
+    return False
 
 
 def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
@@ -2233,15 +2256,7 @@ def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
     written, nothing blocks."""
     abs_b = os.fsencode(repo.abspath)
     if target is None:
-        hidden = hidden_index_paths(r, repo)
-        if hidden is None:
-            return True
-        for p in hidden:
-            if fs_path_class(os.path.join(abs_b, p)) != "a":
-                return True  # present, and nothing of the target is known: it may be the write's
-            if pre_hidden is None or pre_hidden.get(p, "a") != "a":
-                return True  # gone, and it was there before the write (or that is unknown): the write removed it
-        return False
+        return hidden_only_decision(r, repo, pre_hidden)
     st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
     if not st.answered:
         return True
@@ -2249,6 +2264,10 @@ def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
     if not clean:
         return True
     tree_raw = read_target_tree(r, repo, target)
+    if tree_raw is None and commit_present(r, repo.abspath, target) is False:
+        # CON-537 v2, R5-G: a well-formed id whose object is not in this repository is the same case as an unreadable
+        # field: nothing of the target is known. A probe that does not answer stays not settled.
+        return hidden_only_decision(r, repo, pre_hidden)
     index_raw, index_lossy = raw_text(index_out)
     if tree_raw is None or index_lossy:
         return True
@@ -2338,8 +2357,8 @@ def earlier_marker_verdict(r, repo, earlier, gd):
 def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
     """True when the write ``op`` that git answered with ``res`` left the repository showing nothing of a half-done
     write (review round 9, RV8-1; ground truth: a merge or checkout that meets a held HEAD.lock or branch ref lock
-    rewrites the index and work tree, then exits 128). Exit 0: git completed the write (step 6 verifies where HEAD
-    is; a move by someone else is reported there, never attributed to this write). A FAILURE (exit != 0): HEAD is
+    rewrites the index and work tree, then exits 128). Exit 0: read back, never trusted alone (CON-537 v2, R5-B: see
+    the body); step 6 verifies where HEAD is; a move by someone else is reported there, never attributed to this write. A FAILURE (exit != 0): HEAD is
     unchanged and the index is byte-for-byte what it was before the write (``pre_index``, the 'ls-files -s -z'
     output read in step 3b); a failed stage-pin: the gitlink at its path is still the recorded one. Lock files are
     NOT read here: git removes its own locks before it answers, so a lock present now is another process's, and the
@@ -2352,7 +2371,18 @@ def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
     settled."""
     rec = repo.rec
     if res.rc == 0:
-        return True
+        # CON-537 v2 (R5-B): an exit status of 0 is git's word, not the state: 'git checkout --detach' exits 0 after 'error:
+        # unable to create file' (HEAD moves, the file is missing). The write is settled only when the tracked tree reads
+        # back as the index (status -z, tracked paths: any record means a path the write did not finish); a read that does
+        # not answer is not settled. A stage-pin has no work tree of its own. Hidden paths (assume-unchanged, skip-worktree)
+        # are not shown by that read: a limit (stated), on the owed list.
+        if op == "stage-pin":
+            return True
+        back = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
+        if not back.answered:
+            return False
+        recs, clean = changed_tracked_records(back.out)
+        return clean and not recs
     if op == "stage-pin":
         if "\ufffd" in rec["path_in_parent"]:
             return False  # a name that cannot be rebuilt from lossy text is not decided (CON-537 round 4, N2)
@@ -4120,6 +4150,13 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
             x.rec.setdefault("notes", []).append(
                 f"write-marker-kept:hidden-paths-of-{earlier}"
             )
+            tgt = marker_target(gd) if gd else None
+            if tgt and commit_present(r, x.abspath, tgt) is False:
+                # R5-G: say WHY the target could not be compared; clear it by fetching the object, or by removing the
+                # marker (the manual) once the hidden paths are checked by hand
+                x.rec["notes"].append(
+                    f"write-marker-kept:target-object-absent:{tgt}"
+                )
             if gd:
                 r.gd_move(gd, GD_EARLIER)
         elif mode == "apply":

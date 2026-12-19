@@ -699,8 +699,8 @@ MUTANTS = [
      'elif mode == "apply":',
      'elif True:', ['unit', 'robustness:refused_marker,refused_stage,marker_lock,flock_error', 'robustness:write_deadline,write_timeout,write_kill,marker_success,marker_inspect,stale_marker,staged_root,lock_open,update_none,sigterm_pin,ctrl_c,interrupted_labels', 'hardening', 'integration']),
     ('RV6B', 'an in-progress operation is not a leftover of an interrupted write (labels)',
-     'leftovers = bool(rec.get("dirty") or rec.get("in_progress"))',
-     'leftovers = bool(rec.get("dirty"))', ['unit', 'robustness:refused_marker,refused_stage,marker_lock,flock_error', 'robustness:write_deadline,write_timeout,write_kill,marker_success,marker_inspect,stale_marker,staged_root,lock_open,update_none,sigterm_pin,ctrl_c,interrupted_labels', 'hardening', 'integration']),
+     'leftovers = bool(\n        rec.get("dirty") or rec.get("in_progress") or rec.get("write_hidden_leftovers")\n    )',
+     'leftovers = bool(\n        rec.get("dirty") or rec.get("write_hidden_leftovers")\n    )', ['unit', 'robustness:refused_marker,refused_stage,marker_lock,flock_error', 'robustness:write_deadline,write_timeout,write_kill,marker_success,marker_inspect,stale_marker,staged_root,lock_open,update_none,sigterm_pin,ctrl_c,interrupted_labels', 'hardening', 'integration']),
     ('RV6C', 'proc_kill_group reaps the child while waiting (WNOWAIT dropped: pid/pgid may be reused before SIGKILL)',
      'os.WEXITED | os.WNOHANG | os.WNOWAIT',
      'os.WEXITED | os.WNOHANG', ['unit', 'robustness:refused_marker,refused_stage,marker_lock,flock_error', 'robustness:write_deadline,write_timeout,write_kill,marker_success,marker_inspect,stale_marker,staged_root,lock_open,update_none,sigterm_pin,ctrl_c,interrupted_labels', 'hardening', 'integration']),
@@ -1212,8 +1212,8 @@ MUTANTS = [
      '            repo.parent.rec["stage_pin_not_exact"] = verdict\n            repo.parent.rec["failed"] = True\n            rec["failed"] = True\n            return "failed"',
      '            repo.parent.rec["stage_pin_not_exact"] = verdict\n            return "done"', R14S),
     ('RV13G', 'status shape: any argument list starting with --porcelain=v1 accepted (a pathspec reaches status)',
-     '        if rest in (STATUS_ARGS[1:], []):',
-     '        if rest[:1] == STATUS_ARGS[1:2] or rest == []:', R14S),
+     '        if rest in (STATUS_ARGS[1:], CHANGED_ARGS[1:], []):',
+     '        if rest[:1] == STATUS_ARGS[1:2] or rest == CHANGED_ARGS[1:] or rest == []:', R14S),
     ('RV13H', 'index_entries ignores the stage number (a conflict entry collapses onto stage 0)',
      '        out[(path, f[2] if len(f) == 3 else "?")] = tuple(f)',
      '        out[(path, "0")] = tuple(f)', R14S),
@@ -1328,7 +1328,7 @@ MUTANTS = [
     ('S16', 'CON-537 r3: assume-unchanged and skip-worktree paths are never candidates',
      '    for p in hidden:  # status shows no change', '    for p in ():  # status shows no change', ['unit']),
     ('S17', 'CON-537 r5: a hidden path present before the write and gone after it is not blamed (unreadable marker target)',
-     '            if pre_hidden is None or pre_hidden.get(p, "a") != "a":\n                return True  # gone', '            if pre_hidden is None:\n                return True  # gone', ['unit']),
+     '        if pre_hidden is None or pre_hidden.get(p, "a") != "a":\n            return True  # gone', '        if pre_hidden is None:\n            return True  # gone', ['unit']),
     ('S18', 'CON-537 r3: lossy ls-tree / ls-files text is decided',
      '    if tree_raw is None or index_lossy:\n        return True', '    if tree_raw is None:\n        tree_raw = b""\n    if index_lossy:\n        return True', ['unit']),
     ('S19', 'CON-537 r3: a lossy index listing is decided',
@@ -1394,7 +1394,7 @@ MUTANTS = [
     ('S61', 'CON-537 r4 N5: only the tag h is an assume-unchanged path',
      'rec[:1].islower() or rec[:1] == b"S")', 'rec[:1] == b"h" or rec[:1] == b"S")', ['unit']),
     ('S62', 'CON-537 r5: the next run ignores an unreadable marker target (no target = nothing changed)',
-     '    if target is None:\n        hidden = hidden_index_paths(r, repo)', '    if target is None:\n        return False\n        hidden = hidden_index_paths(r, repo)', ['unit']),
+     '    if target is None:\n        return hidden_only_decision(r, repo, pre_hidden)', '    if target is None:\n        return False', ['unit']),
     ('S63', 'CON-537 r4 fault run: a hidden-presence read that does not answer still lets the write run',
      '        if got is None:  # nothing is known about them: no write', '        if False:  # nothing is known about them: no write', ['unit']),
     ('S28', 'CON-537 r3: an unset core.ignorecase counts as case folding',
@@ -1426,6 +1426,7 @@ MUTANTS = [
 ]
 # CON-537 round 5: the round-4 reviewer's RV4* mutants re-expressed on the one-predicate code, and the fixer's own AG* mutants
 RV = ['unit:Con537Round5Matrix,Con537RealGit,Con537RealGitRound4']
+V2 = ['unit:Con537V2Verdict,Con537V2Settle,Con537Round5Matrix,Con537V2PathClass,Con537RealGitRound4']
 MUTANTS += [
     ('RV4A', 'CON-537 r5 (round-4 reviewer RV4A): presence before the write is read at the BASENAME of a hidden path (a sub-directory path looks absent)',
      '        c = fs_path_class(os.path.join(abs_b, p))\n        if c != "a":', '        c = fs_path_class(os.path.join(abs_b, os.path.basename(p)))\n        if c != "a":', RV),
@@ -1475,7 +1476,7 @@ MUTANTS += [
     ('AG05', 'CON-537 r5: a mode change to the target class is the write\'s even when the path was that class before it',
      '        return "blame" if w == tc and w != ic and was != w else "leave"', '        return "blame" if w == tc and w != ic else "leave"', RV),
     ('AG06', 'CON-537 r5: a hidden path that is not a file, link or executable (a directory, special, unreadable) is left',
-     '        if w not in ("f", "x", "l"):\n            return "blame"', '        if False:\n            return "blame"', RV),
+     '    if w not in ("f", "x", "l"):\n        return "blame"', '    if False:\n        return "blame"', RV),
     ('AG07', 'CON-537 r5: a hidden path the target removes and that is still there (the user\'s) is the write\'s',
      '    if t is None:\n        return "leave"', '    if t is None:\n        return "blame"', RV),
     ('AG08', 'CON-537 r5: the execute bit is not part of a path class',
@@ -1489,20 +1490,46 @@ MUTANTS += [
     ('AG12', 'CON-537 r5: the immediate decision reads the list as read, not as the marker records it',
      '        pre_hidden.append(decode_pre_hidden(pre_enc))', '        pre_hidden.append(got)', RV),
     ('AG13', 'CON-537 r5: with an unreadable marker target a present hidden path does not keep the marker',
-     '            if fs_path_class(os.path.join(abs_b, p)) != "a":\n                return True  # present, and nothing of the target is known: it may be the write\'s',
-     '            if fs_path_class(os.path.join(abs_b, p)) != "a":\n                continue  # present, and nothing of the target is known: it may be the write\'s', RV),
+     '        if fs_path_class(os.path.join(abs_b, p)) != "a":\n            return True  # present, and nothing of the target is known: it may be the write\'s',
+     '        if fs_path_class(os.path.join(abs_b, p)) != "a":\n            continue  # present, and nothing of the target is known: it may be the write\'s', RV),
     ('AG14', 'CON-537 r5: with an unreadable marker target and no hidden path the marker is kept',
-     '                return True  # gone, and it was there before the write (or that is unknown): the write removed it\n        return False\n',
-     '                return True  # gone, and it was there before the write (or that is unknown): the write removed it\n        return True\n', RV),
+     '            return True  # gone, and it was there before the write (or that is unknown): the write removed it\n    return False\n',
+     '            return True  # gone, and it was there before the write (or that is unknown): the write removed it\n    return True\n', RV),
     ('AG15', 'CON-537 r5: a pre_hidden class outside the known classes is accepted',
      '        if not (isinstance(ent, list) and len(ent) == 2 and isinstance(ent[0], str) and ent[1] in PATH_CLASSES):',
      '        if not (isinstance(ent, list) and len(ent) == 2 and isinstance(ent[0], str)):', RV),
     ('AG16', 'CON-537 r5: a changed hidden path with a different blob is left, not compared',
-     '    return "compare"\n\n\ndef work_tree_left_target_content', '    return "leave"\n\n\ndef work_tree_left_target_content', RV),
+     '    return "compare"\n\n\ndef hidden_only_decision', '    return "leave"\n\n\ndef hidden_only_decision', RV),
     ('AG17', 'CON-537 r5: the same-blob test of the mode branch compares modes, not blobs',
      '    if i is not None and i[1] == t[1]:', '    if i is not None and i[0] == t[0]:', RV),
     ('AG18', 'CON-537 r5 (R4-I): config values are read as lines, not NUL records',
      '        key, has_value, value = line.partition("\\n")', '        key, has_value, value = line.partition(" ")', RV),
+    # CON-537 v2 (structural round): R5-A, R5-B, R5-E and the table's own invariants
+    ('AH01', 'CON-537 v2 (R5-B): an exit status of 0 settles the write without reading the tree back',
+     '        return clean and not recs', '        return True', V2),
+    ('AH02', 'CON-537 v2 (R5-B): a read-back that does not answer after exit 0 is settled',
+     '        if not back.answered:\n            return False\n        recs, clean = changed_tracked_records(back.out)',
+     '        if not back.answered:\n            return True\n        recs, clean = changed_tracked_records(back.out)', V2),
+    ('AH03', 'CON-537 v2 (R5-B): the read-back ignores a status record whose path is not clean text',
+     '        return clean and not recs', '        return not recs', V2),
+    ('AH04', 'CON-537 v2 (R5-A): a hidden path that is gone and was there before the write is the user\'s',
+     '        return "blame" if was is None or was != "a" else "leave"', '        return "leave"', V2),
+    ('AH05', 'CON-537 v2 (R5-A): a hidden path whose class is not known to be one a write leaves is left when the target has no blob',
+     '    if w not in ("f", "x", "l"):\n        return "blame"\n    if t is None:', '    if t is None:\n        return "leave"\n    if w not in ("f", "x", "l"):\n        return "blame"\n    if t is None:', V2),
+    ('AH06', 'CON-537 v2 (R5-E): an unreadable path is left when the target has the same blob',
+     '    if w not in ("f", "x", "l"):\n        return "blame"', '    if w not in ("f", "x", "l") and w != "u":\n        return "blame"', V2),
+    ('AH07', 'CON-537 v2: the write is judged settled when the index entry equals the target even for another mode',
+     '    if t is not None and i == t:\n        return "leave"\n    if w == "a":', '    if t is not None and i[1] == t[1]:\n        return "leave"\n    if w == "a":', V2),
+    ('AH08', 'CON-537 v2: the mode of a hidden path is not compared at all (a class the write sets is left)',
+     '        return "blame" if w == tc and w != ic and was != w else "leave"', '        return "leave"', V2),
+    ('AH09', 'CON-537 v2 (R5-K): the path class reads the GROUP execute bit instead of the owner bit',
+     '        return "x" if st.st_mode & stat.S_IXUSR else "f"', '        return "x" if st.st_mode & 0o010 else "f"', V2),
+    ('AH10', 'CON-537 v2 (R5-J): an unreadable present hidden path is not recorded as present before the write',
+     '        if c != "a":\n            pre[p] = c', '        if c not in ("a", "u"):\n            pre[p] = c', V2),
+    ('AH11', 'CON-537 v2 (R5-G): a marker whose target object is absent is not-settled instead of hidden-paths-only',
+     '        return hidden_only_decision(r, repo, pre_hidden)\n    index_raw', '        return True\n    index_raw', V2),
+    ('AH12', 'CON-537 v2 (R5-G): an object probe that does not answer is read as absent',
+     'commit_present(r, repo.abspath, target) is False:', 'commit_present(r, repo.abspath, target) is not True:', V2),
 ]
 
 # id -> proof. A mutant listed here may survive; it is reported EQUIVALENT, never KILLED.
@@ -1555,7 +1582,20 @@ SUITES = {s: os.path.join(HERE, f"test_{s}.sh") for s in
           ("integration", "security", "chaos", "ui", "e2e", "determinism", "perf", "full_automation", "faults",
            "hardening", "robustness")}
 GATE = os.path.join(REPO, "scripts", "gates", "cm_sync_upstreams_ff_only.sh")
-LIMIT = {"faults": 2400, "robustness": 1500, "unit": 1800}
+# CON-537 v2 (R5-I): the faults suite took 2398 s against a 2400 s limit in the round-5 review (a timeout read as a kill).
+# The limit is raised, and a timeout is no longer a kill (see verdict_of).
+LIMIT = {"faults": 3600, "robustness": 1500, "unit": 1800}
+
+
+def verdict_of(rc, mid):
+    """The verdict of one mutant from the status of the suite that stopped the run (0: every suite passed). 'timeout'
+    is INCONCLUSIVE: the mutant was not shown to fail anything, so it is neither KILLED nor a survivor; it is a harness
+    error (the run exits non-zero). A non-zero status is KILLED; an all-pass run is EQUIVALENT only by proof."""
+    if rc == "timeout":
+        return "INCONCLUSIVE"
+    if rc != 0:
+        return "KILLED"
+    return "EQUIVALENT" if mid in EQUIVALENT else "SURVIVED"
 
 
 def run(cmd, env, timeout):
@@ -1643,13 +1683,12 @@ def main(argv):
                 if rc != 0:
                     by = suite + ("(timeout)" if rc == "timeout" else "")
                     break
-            if rc != 0:
+            verdict = verdict_of(rc, mid)
+            if verdict == "KILLED":
                 killed += 1
-                verdict = "KILLED"
-            elif mid in EQUIVALENT:
-                verdict = "EQUIVALENT"
-            else:
-                verdict = "SURVIVED"
+            elif verdict == "INCONCLUSIVE":
+                errors.append(f"{mid}: {by} timed out: not a kill (raise LIMIT or split the suite)")
+            elif verdict == "SURVIVED":
                 survivors.append(mid)
             rows.append((mid, verdict, by, f"{dur:.1f}", what))
             print("{:<4} {:<10} by {:<12} {:>6}s  {}".format(*rows[-1]), flush=True)
