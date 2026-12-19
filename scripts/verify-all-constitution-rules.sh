@@ -50,6 +50,9 @@
 #     --timeout SECS      per-check timeout (default 900; the cascade family is
 #                         the slow member — measured ~7.5 min on this tree)
 #     --max-offenders N   offenders printed per built-in audit (default 25)
+#     --timing-store F|off  per-check timing JSONL (default <root>/.gate_timing/gate_timing.jsonl,
+#                         gitignored, append-only; `off` disables it explicitly). A store that cannot
+#                         be written is BLIND, never silently skipped. Report: scripts/gates/gate_timing_report.sh
 #     --json-out FILE     write the machine-readable verdict artifact
 #     --list              print the declared check ids and exit
 #     --quiet             suppress the human table (machine lines still print)
@@ -59,7 +62,8 @@
 #   Human:  one `<check-id>  <VERDICT>  <detail>` row per check + a RESULT line.
 #   Machine:
 #     SWEEP|<check_id>|<verdict>|<rc>|<rule>            one per check
-#     SWEEP-RESULT|<verdict>|checks=<n>|pass=<n>|fail=<n>|blind=<n>|skip=<n>
+#     SWEEP-RESULT|<verdict>|checks=<n>|pass=<n>|fail=<n>|blind=<n>|skip=<n>|timeout=<n>|store_fail=<n>
+#     A check that exceeds --timeout gets the explicit verdict TIMEOUT (counts toward RESULT FAIL, never PASS).
 #     plus the delegated gate's / built-in audit's own `AUDIT|…` lines, echoed
 #     verbatim so nothing the check said is lost.
 #
@@ -104,6 +108,8 @@ MAX_OFFENDERS=25
 JSON_OUT=""
 QUIET=0
 LIB="$SELF_DIR/lib/constitution_rule_audits.sh"
+TIMING_LIB="$SELF_DIR/lib/gate_timing_store.sh"
+TIMING_STORE=""
 
 die_usage() { printf 'verify-all-constitution-rules: %s\n' "$*" >&2; exit 4; }
 
@@ -115,6 +121,7 @@ while [ $# -gt 0 ]; do
         --only)          [ $# -ge 2 ] || die_usage "--only needs a value"; ONLY="$2"; shift 2 ;;
         --timeout)       [ $# -ge 2 ] || die_usage "--timeout needs a value"; TIMEOUT="$2"; shift 2 ;;
         --max-offenders) [ $# -ge 2 ] || die_usage "--max-offenders needs a value"; MAX_OFFENDERS="$2"; shift 2 ;;
+        --timing-store)  [ $# -ge 2 ] || die_usage "--timing-store needs a value"; TIMING_STORE="$2"; shift 2 ;;
         --json-out)      [ $# -ge 2 ] || die_usage "--json-out needs a value"; JSON_OUT="$2"; shift 2 ;;
         --quiet)         QUIET=1; shift ;;
         --list)          LIST_ONLY=1; shift ;;
@@ -152,14 +159,9 @@ fi
 # (config/constitution_rules_sweep.tsv), so no per-runner argument can close this
 # for future rows: the ignore is set before the timer instead.
 run_check() {
-    local kind="$1" runner="$2" args="$3" target out rc
-    if [ "$kind" = "builtin" ]; then
-        target="$LIB"
-        # shellcheck disable=SC2086
-        out="$(trap '' TTIN TTOU; CRA_REGISTRY="$REGISTRY" timeout "$TIMEOUT" bash "$target" "$runner" \
-                 --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" 2>&1)"
-        rc=$?
-    else
+    local kind="$1" runner="$2" args="$3" target rc cap
+    LAST_OUT=""
+    if [ "$kind" != "builtin" ]; then
         case "$runner" in
             /*) target="$runner" ;;
             *)  target="$ROOT/$runner" ;;
@@ -169,16 +171,30 @@ run_check() {
             LAST_OUT="RUNNER-ABSENT $runner"
             return 2
         fi
+    fi
+    # Output goes to a FILE, never through $(...): a grandchild that inherits a capture
+    # pipe's write end and outlives the check would hold the read open until it dies
+    # (footgun I7, docs/guides/shell_instrument_footguns.md). timeout(1) is the only
+    # signaller and it signals its own group; --kill-after bounds a TERM-ignoring check.
+    cap="$(mktemp "$CAPDIR/cap.XXXXXX")" || { LAST_OUT="BLIND capture file could not be created"; return 2; }
+    if [ "$kind" = "builtin" ]; then
         # shellcheck disable=SC2086
-        out="$(trap '' TTIN TTOU; cd "$ROOT" && timeout "$TIMEOUT" bash "$target" $args 2>&1)"
+        ( trap '' TTIN TTOU; CRA_REGISTRY="$REGISTRY" exec timeout --kill-after=5 "$TIMEOUT" bash "$LIB" "$runner" \
+              --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1 </dev/null
+        rc=$?
+    else
+        # shellcheck disable=SC2086
+        ( trap '' TTIN TTOU; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null
         rc=$?
     fi
-    LAST_OUT="$out"
+    LAST_OUT="$(cat -- "$cap")"
+    rm -f -- "$cap"
     return "$rc"
 }
 
-# Map a check's exit status to a verdict. Deliberately explicit: `timeout`'s 124
-# and any unexpected status are FAIL, never a silent PASS.
+# Map a check's exit status to a verdict. Deliberately explicit: `timeout`'s 124 is
+# TIMEOUT (137 too, decided in the loop by elapsed time), any unexpected status is FAIL,
+# never a silent PASS.
 verdict_of() {
     local kind="$1" rc="$2"
     case "$rc" in
@@ -187,7 +203,7 @@ verdict_of() {
         2)   printf 'BLIND' ;;
         3)   printf 'SKIP' ;;
         4)   if [ "$kind" = "builtin" ]; then printf 'BLIND'; else printf 'SKIP'; fi ;;
-        124) printf 'FAIL' ;;
+        124) printf 'TIMEOUT' ;;
         *)   printf 'FAIL' ;;
     esac
 }
@@ -230,6 +246,25 @@ probe_executor() {
     return 0
 }
 
+CAPDIR="$(mktemp -d)" || { printf 'BLIND verify-all-constitution-rules — mktemp failed\n'; exit 2; }
+[ -n "$CAPDIR" ] && [ -d "$CAPDIR" ] || { printf 'BLIND verify-all-constitution-rules — mktemp gave no directory\n'; exit 2; }
+trap 'rm -rf -- "${CAPDIR:?}"' EXIT
+
+# the timing store: resolved + proven writable BEFORE any check runs (a dead instrument is BLIND)
+STORE_ON=0
+if [ "$TIMING_STORE" != "off" ]; then
+    [ -r "$TIMING_LIB" ] || { printf 'BLIND verify-all-constitution-rules — timing library missing: %s\n' "$TIMING_LIB"; exit 2; }
+    # shellcheck source=lib/gate_timing_store.sh
+    . "$TIMING_LIB"
+    [ -n "$TIMING_STORE" ] || TIMING_STORE="$ROOT/.gate_timing/gate_timing.jsonl"
+    if ! gts_probe "$TIMING_STORE"; then
+        printf 'BLIND verify-all-constitution-rules — timing store not writable: %s (pass --timing-store off to disable explicitly)\n' "$TIMING_STORE"
+        printf 'SWEEP-RESULT|BLIND|checks=0|pass=0|fail=0|blind=0|skip=0|timeout=0|store_fail=0\n'
+        exit 2
+    fi
+    STORE_ON=1
+fi
+
 PROBE_FAIL=""
 if ! probe_registry; then
     printf 'BLIND verify-all-constitution-rules — instrument probe 1 failed: %s\n' "$PROBE_FAIL"
@@ -244,9 +279,10 @@ fi
 
 # ── run the declared checks ─────────────────────────────────────────────────
 HEAD="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-n_pass=0; n_fail=0; n_blind=0; n_skip=0; n_checks=0
+n_pass=0; n_fail=0; n_blind=0; n_skip=0; n_checks=0; n_timeout=0; n_storefail=0
 json_rows=""
 LAST_OUT=""
+now_ms() { if [ -n "${EPOCHREALTIME:-}" ]; then local t="${EPOCHREALTIME/[.,]/}"; printf '%s' "$((t / 1000))"; else printf '%s' "$(( $(date +%s%N) / 1000000 ))"; fi; }
 
 [ "$QUIET" -eq 1 ] || {
     printf 'verify-all-constitution-rules (§11.4.32) — root=%s head=%s\n' "$ROOT" "$HEAD"
@@ -266,9 +302,13 @@ while IFS=$'\t' read -r id rule kind runner paired notes args; do
     [ "${args:--}" = "-" ] && args=""
 
     n_checks=$((n_checks + 1))
+    t0_ms="$(now_ms)"
     run_check "$kind" "$runner" "$args"
     rc=$?
+    wall_ms=$(( $(now_ms) - t0_ms ))
     verdict="$(verdict_of "$kind" "$rc")"
+    # 137 = timeout(1) had to KILL the check: a timeout only when the budget really elapsed
+    if [ "$rc" -eq 137 ] && [ "$wall_ms" -ge $((TIMEOUT * 1000)) ]; then verdict="TIMEOUT"; fi
     detail="$(printf '%s\n' "$LAST_OUT" | grep -E '^(PASS|FAIL|BLIND|SKIP|RUNNER-ABSENT) ' | tail -1)"
     [ -n "$detail" ] || detail="rc=$rc"
     detail="$(printf '%s' "$detail" | cut -c1-150)"
@@ -278,7 +318,15 @@ while IFS=$'\t' read -r id rule kind runner paired notes args; do
         FAIL)  n_fail=$((n_fail + 1)) ;;
         BLIND) n_blind=$((n_blind + 1)) ;;
         SKIP)  n_skip=$((n_skip + 1)) ;;
+        TIMEOUT) n_timeout=$((n_timeout + 1)) ;;
     esac
+    if [ "$STORE_ON" -eq 1 ]; then
+        if ! gts_append "$TIMING_STORE" "$id" "$kind" "$runner" "$(gts_tier "$ROOT" "$runner" "$paired")" \
+                "$verdict" "$rc" "$wall_ms" "$TIMEOUT" "$HEAD"; then
+            n_storefail=$((n_storefail + 1))
+            printf 'STORE-WRITE-FAILED|%s|%s\n' "$id" "$TIMING_STORE" >&2
+        fi
+    fi
 
     [ "$QUIET" -eq 1 ] || printf '%-34s %-6s %s\n' "$id" "$verdict" "$detail"
     printf 'SWEEP|%s|%s|%s|%s\n' "$id" "$verdict" "$rc" "$rule"
@@ -306,8 +354,10 @@ if [ "$n_checks" -eq 0 ]; then
     exit 2
 fi
 
-if [ "$n_fail" -gt 0 ]; then
+if [ "$n_fail" -gt 0 ] || [ "$n_timeout" -gt 0 ]; then
     RESULT="FAIL"; rc_out=1
+elif [ "$n_storefail" -gt 0 ]; then
+    RESULT="BLIND"; rc_out=2   # the timing instrument lost records: never a PASS
 elif [ "$n_blind" -gt 0 ]; then
     RESULT="BLIND"; rc_out=2
 elif [ "$n_skip" -gt 0 ]; then
@@ -317,8 +367,8 @@ else
 fi
 
 [ "$QUIET" -eq 1 ] || printf '\n'
-printf 'SWEEP-RESULT|%s|checks=%d|pass=%d|fail=%d|blind=%d|skip=%d\n' \
-    "$RESULT" "$n_checks" "$n_pass" "$n_fail" "$n_blind" "$n_skip"
+printf 'SWEEP-RESULT|%s|checks=%d|pass=%d|fail=%d|blind=%d|skip=%d|timeout=%d|store_fail=%d\n' \
+    "$RESULT" "$n_checks" "$n_pass" "$n_fail" "$n_blind" "$n_skip" "$n_timeout" "$n_storefail"
 
 if [ -n "$JSON_OUT" ]; then
     {
@@ -329,8 +379,8 @@ if [ -n "$JSON_OUT" ]; then
         printf '  "head": "%s",\n' "$HEAD"
         printf '  "registry": "%s",\n' "$(printf '%s' "$REGISTRY" | sed 's/"/\\"/g')"
         printf '  "result": "%s",\n' "$RESULT"
-        printf '  "counts": {"checks": %d, "pass": %d, "fail": %d, "blind": %d, "skip": %d},\n' \
-            "$n_checks" "$n_pass" "$n_fail" "$n_blind" "$n_skip"
+        printf '  "counts": {"checks": %d, "pass": %d, "fail": %d, "blind": %d, "skip": %d, "timeout": %d},\n' \
+            "$n_checks" "$n_pass" "$n_fail" "$n_blind" "$n_skip" "$n_timeout"
         printf '  "checks": [%s\n  ]\n' "$json_rows"
         printf '}\n'
     } > "$JSON_OUT" 2>/dev/null || printf 'WARN verify-all-constitution-rules — could not write %s\n' "$JSON_OUT" >&2
@@ -338,7 +388,8 @@ fi
 
 case "$RESULT" in
     FAIL)
-        printf '\nFAIL — %d of %d check(s) failed. Per §11.4.32(4) each FAIL populates the\n' "$n_fail" "$n_checks"
+        [ "$n_timeout" -eq 0 ] || printf '\nTIMEOUT — %d check(s) exceeded %ss and were killed (never a PASS).\n' "$n_timeout" "$TIMEOUT"
+        printf '\nFAIL — %d of %d check(s) failed. Per §11.4.32(4) each FAIL populates the\n' "$((n_fail + n_timeout))" "$n_checks"
         printf 'tracker as Status Reopened / Type Bug, and the new constitution HEAD MUST NOT be\n'
         printf 'treated as canonical until every one is resolved with positive evidence.\n' ;;
     BLIND)

@@ -1,7 +1,7 @@
 # Root cause — `cm_agent_type_label.sh` hangs on a pipe read, blocking its own mutation test
 
-**Revision:** 1
-**Last modified:** 2026-12-07T13:46:49Z
+**Revision:** 2
+**Last modified:** 2026-12-19T14:21:20Z
 
 | Field | Value |
 | --- | --- |
@@ -51,3 +51,7 @@ The hang is proven by `/proc` state and the blocked fd. Which exact command subs
 ## Second defect found while fixing this one
 
 The first cleanup attempt used `pgrep -f 'cm_agent_type_label_mutation_test'` and **killed the calling shell**, exit 143. The pattern matched the shell's own command line, which merely *mentioned* the string. That is the §11.4.196(D) carrier footgun, documented in this same repository and repeated here anyway. A process cleanup must identify processes by their real command line and exclude self/parent, never by a bare `pgrep -f` substring.
+
+## Update 2026-12-19 (CON-PENDING-GATE-TIMING-STORE)
+
+The current tree has no watchdog subshell, `sleep`, `kill` or `timeout` in `cm_agent_type_label.sh` or in the generator, installer, hook and checker it drives (census by grep), and one run on 2026-12-19 finished PASS in 127 s wall (`rc=0`), so the owning substitution was not found and the gate was not edited. The class is closed in the runner instead: the sweep captures every check to a file and bounds it with `timeout --kill-after`, so a recurrence ends as an explicit `TIMEOUT` verdict (see `docs/scripts/gate_timing_store.md`). The mutation test of this gate was not re-run here.

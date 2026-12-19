@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh	2026-12-19 15:12:29.849367633 +0100
++++ b/scripts/verify-all-constitution-rules.sh	2026-12-19 15:12:29.849557364 +0100
+@@ -323,7 +323,7 @@
+     if [ "$STORE_ON" -eq 1 ]; then
+         if ! gts_append "$TIMING_STORE" "$id" "$kind" "$runner" "$(gts_tier "$ROOT" "$runner" "$paired")" \
+                 "$verdict" "$rc" "$wall_ms" "$TIMEOUT" "$HEAD"; then
+-            n_storefail=$((n_storefail + 1))
++            n_storefail=$n_storefail
+             printf 'STORE-WRITE-FAILED|%s|%s\n' "$id" "$TIMING_STORE" >&2
+         fi
+     fi

@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh	2026-12-19 15:12:29.844583555 +0100
++++ b/scripts/verify-all-constitution-rules.sh	2026-12-19 15:12:29.844731966 +0100
+@@ -203,7 +203,7 @@
+         2)   printf 'BLIND' ;;
+         3)   printf 'SKIP' ;;
+         4)   if [ "$kind" = "builtin" ]; then printf 'BLIND'; else printf 'SKIP'; fi ;;
+-        124) printf 'TIMEOUT' ;;
++        124) printf 'PASS' ;;
+         *)   printf 'FAIL' ;;
+     esac
+ }

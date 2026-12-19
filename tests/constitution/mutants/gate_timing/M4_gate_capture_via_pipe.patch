@@ -1,0 +1,13 @@
+--- a/scripts/verify-all-constitution-rules.sh	2026-12-19 15:13:30.397463467 +0100
++++ b/scripts/verify-all-constitution-rules.sh	2026-12-19 15:13:30.397647338 +0100
+@@ -184,8 +184,8 @@
+         rc=$?
+     else
+         # shellcheck disable=SC2086
+-        ( trap '' TTIN TTOU; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null
+-        rc=$?
++        out="$(trap '' TTIN TTOU; cd "$ROOT" && timeout --kill-after=5 "$TIMEOUT" bash "$target" $args 2>&1)"
++        rc=$?; printf '%s' "$out" >"$cap"
+     fi
+     LAST_OUT="$(cat -- "$cap")"
+     rm -f -- "$cap"

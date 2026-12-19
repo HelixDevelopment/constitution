@@ -70,3 +70,4 @@ docs/qa/**/*.db-journal
 .pi-lens-probe-home/*.log
 re
 .fc_worktrees/
+.gate_timing/

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:52:00Z |
+| Last modified | 2026-12-19T14:21:19Z |
 | Status | active |
 
 ## Table of contents
@@ -146,6 +146,10 @@ and any unexpected status map to FAIL.
    exit status, print the row + the check's own lines, accumulate counts.
 5. Aggregate, print `SWEEP-RESULT`, write the JSON artifact when asked, print a
    per-verdict remediation paragraph.
+
+## Timing store and TIMEOUT verdict
+
+Each check's wall time, verdict and tier is appended to a JSONL store (`--timing-store FILE|off`); a check over `--timeout` gets the verdict `TIMEOUT` (sweep result FAIL, never PASS) and checks are captured to a file so a background grandchild cannot stall the sweep. `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. Details: `docs/scripts/gate_timing_store.md`.
 
 ## Related scripts
 
