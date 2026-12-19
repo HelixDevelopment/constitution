@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 11
-**Last modified:** 2026-12-18T10:00:00Z
+**Revision:** 12
+**Last modified:** 2026-12-19T02:10:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**29 documents.** (28 counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
+**30 documents.** (28 counted 2026-12-17 on the merge of `main` into the doc-links branch: 29 `.md` files minus
 this index; 2026-12-18 adds the header and manifest gates follow-ups; each is linked below.)
 
 | Document | What it holds |
@@ -43,6 +43,7 @@ this index; 2026-12-18 adds the header and manifest gates follow-ups; each is li
 | [`pi-msub` identity hash is secret-derived — false PASS on Kimi re-login](msub-identity-defect.md) | Defect: the identity hash was derived from a secret and gave a false PASS on re-login; FIXED 2026-12-07, identity now from a stable account claim. |
 | [TUI glitchiness — measured cause and the only real fix](tui_glitch_root_cause_measured.md) | The measured cause of the glitchy TUI when active-agent counts change, and the only real fix. |
 | [Warning triage — every warning emitted this cycle, classified](warning-triage.md) | Every warning emitted during the cycle, each classified (real and misdirecting, real and informational, cosmetic, false, or pre-existing advisory). |
+| [Scratch-root library: decision inventory](scratch_root_decision_inventory_2026-12-18.md) | The decisions, mutant count and mutation-run evidence behind `scratch_root.sh` / `scratch_root.py` and the signal-guarded mutation runner. |
 
 
 ## Machine-readable companions

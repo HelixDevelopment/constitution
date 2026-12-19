@@ -119,9 +119,14 @@ for _v in "${STORAGE_FLOOR_MIN_BYTES:-}" "${STORAGE_FLOOR_PCT:-}"; do
 done
 . "$HERE/storage_budget.sh" || { echo "scratch_root: cannot load storage_budget.sh from $HERE" >&2; exit 2; }
 if [ -z "${STORAGE_FLOOR_MIN_BYTES:-}" ] && [ -n "${STORAGE_FLOOR_PCT:-}" ]; then
-  # a percentage floor multiplies the volume total by up to 99: a total above 2^63/99 would wrap and could yield a small floor
+  # a percentage floor multiplies the volume total by the percentage: a total above 2^63/pct would wrap and could yield a small floor.
+  # The bound is exact for the declared percentage (review hdr_s4 F6); a percentage outside 1..99 is refused by storage_floor_bytes below.
   tot="$(storage_volume_total_bytes "$base")" || { echo "scratch_root: cannot measure the volume size of $base" >&2; exit 2; }
-  sr_u63 "$tot" && [ "$((10#$tot))" -le $(( 9223372036854775807 / 99 )) ] || { echo "scratch_root: the volume size '$tot' is not usable for a percentage floor" >&2; exit 2; }
+  sr_u63 "$tot" || { echo "scratch_root: the volume size '$tot' is not usable for a percentage floor" >&2; exit 2; }
+  pp=$((10#${STORAGE_FLOOR_PCT}))
+  if [ "$pp" -ge 1 ] && [ "$pp" -le 99 ] && [ "$((10#$tot))" -gt $(( 9223372036854775807 / pp )) ]; then
+    echo "scratch_root: the volume size '$tot' is not usable for a percentage floor" >&2; exit 2
+  fi
 fi
 floor="$(storage_floor_bytes "$base")"; frc=$?
 [ "$frc" = 0 ] || { echo "scratch_root: no usable declared floor (STORAGE_FLOOR_MIN_BYTES / STORAGE_FLOOR_PCT, rc $frc)" >&2; exit 2; }

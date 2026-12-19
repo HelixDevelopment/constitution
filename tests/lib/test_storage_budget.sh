@@ -364,6 +364,13 @@ eq "T11 pct 08 of total 1000 is 80"                      "$(fx FAKE_DF_SIZE=1000
 for bad in 18446744073709551666 100 0 000 -1 ' 5' 0x5; do
     eq "T11 pct [$bad] is a configuration error (2)" "$(mk 'storage_floor_bytes /' FAKE_DF_SIZE=1000 "STORAGE_FLOOR_PCT=$bad")" 2
 done
+# review hdr_s4 F6: the bound is 2^63/pct for the declared percentage (integer division), checked on both sides of the edge
+eq "T11 pct 99 at total 2^63/99 is accepted"            "$(mk 'storage_floor_bytes /' FAKE_DF_SIZE=93165374109644200 STORAGE_FLOOR_PCT=99)" 0
+eq "T11 pct 99 at total 2^63/99 + 1 is cannot-determine" "$(mk 'storage_floor_bytes /' FAKE_DF_SIZE=93165374109644201 STORAGE_FLOOR_PCT=99)" 3
+eq "T11 pct 5 at a total above 2^63/99 is accepted (the bound is not the worst case)" "$(mk 'storage_floor_bytes /' FAKE_DF_SIZE=93165374109644201 STORAGE_FLOOR_PCT=5)" 0
+eq "T11 pct 50 at total 2^63/50 is accepted and exact" "$(fx FAKE_DF_SIZE=184467440737095516 STORAGE_FLOOR_PCT=50 -- 'storage_floor_bytes /' 2>/dev/null)" 92233720368547758
+eq "T11 pct 50 at total 2^63/50 + 1 is cannot-determine" "$(mk 'storage_floor_bytes /' FAKE_DF_SIZE=184467440737095517 STORAGE_FLOOR_PCT=50)" 3
+eq "T11 review hdr_s4 F5: pct 5 of a 1e17-byte volume is exactly 5e15 (the gate oracle formula)" "$(fx FAKE_DF_SIZE=100000000000000000 STORAGE_FLOOR_PCT=5 -- 'storage_floor_bytes /' 2>/dev/null)" 5000000000000000
 eq "T11 pct 99 of an overflowing total is cannot-determine (3), never a wrapped floor" "$(mk 'storage_floor_bytes /' FAKE_DF_SIZE=999999999999999999 STORAGE_FLOOR_PCT=99)" 3
 # df fields: padded and overlong values
 eq "T11 df avail with 20 digits is cannot-determine (3)" "$(mk 'storage_free_bytes /' FAKE_DF_AVAIL=99999999999999999999 FAKE_DF_KAVAIL=x)" 3

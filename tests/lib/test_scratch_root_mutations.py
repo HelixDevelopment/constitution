@@ -3,9 +3,12 @@
 
 Each mutant applies EXACTLY ONE textual replacement to its OWN fixture copy of the library (never the real files): the helper
 refuses a replacement whose old text does not occur exactly once and a mutant equal to the original. A mutant is KILLED when
-tests/lib/test_scratch_root.sh or tests/lib/test_scratch_root_py.py (run with SR_LIB_DIR = the mutant copy) fails. The unmutated
+tests/lib/test_scratch_root.sh, tests/lib/test_scratch_root_py.py or tests/lib/test_storage_budget.sh (run with SR_LIB_DIR = the mutant copy; the
+third only when the first two did not already kill it) fails. The unmutated
 copy runs first as the control needle and must pass. A fake HOME is passed to every child; nothing runs against the real home.
-Usage: test_scratch_root_mutations.py [--only ID,ID] [--list]    Exit: 0 all killed | 1 a mutant survived | 2 BLIND (control fails)
+Usage: test_scratch_root_mutations.py [--only ID,ID] [--jobs N] [--list] [--count] [--check-doc]
+       test_scratch_root_mutations.py --selftest-{subreaper,sigkill,serial,tmpclean,guardtag,guardwiring,verdicts}
+Exit: 0 all killed | 1 a mutant survived | 2 BLIND (control fails) | 3 a mutant is invalid, a tagged process was left, a selftest failed or a copy lacks the guard
 """
 import atexit, ctypes, os, pathlib, shutil, signal, subprocess, sys, threading, time
 
@@ -83,6 +86,24 @@ _sr_install_guard()
 def with_guard(text):
     """The mutated or control scratch_root.py text plus the containment guard (appended, so no mutation target text or line number moves)."""
     return text + GUARD_PROLOGUE
+
+
+class GuardMissing(Exception):
+    """A copy about to be tested does not end with the containment guard: the run must stop (review hdr_s4 F1), never test it."""
+
+
+def require_guard(libdir):
+    """F1: every copy handed to run_tests (the control and every mutant) must carry the guard prologue at the end of its scratch_root.py. This is
+    the pin of the R3-1 containment on the REAL copies: a runner that stops calling prepare_copy() (or writes a copy without it) fails here."""
+    if not (pathlib.Path(libdir) / PY).read_text().endswith(GUARD_PROLOGUE):
+        raise GuardMissing("%s does not end with the containment guard (GUARD_PROLOGUE): refusing to run tests against it" % (pathlib.Path(libdir) / PY))
+
+
+def prepare_copy(d):
+    """The ONE place that makes a copy of the library for the control and for every mutant: the three files, and the guard on scratch_root.py."""
+    for n in (SH, PY, SB):
+        shutil.copy2(LIB / n, d / n)
+    (d / PY).write_text(with_guard((d / PY).read_text()))  # appended before any mutation, which never touches the appended text
 
 
 def check_serial(serial=None):
@@ -270,12 +291,13 @@ def sigkill_scenario(base, guard, tag):
         reap_adopted()
 
 
-def selftest_sigkill(base):
+def selftest_sigkill(base, scenario=None):
     """R3-1 pin. With the guard: the outsider lives, every non-tagged target of the RP5 walk is recorded as refused (and there is at least one:
     the scenario is not vacuous), and no real signal went to a non-tagged pid. Negative control without the guard: the outsider is signalled
     (so the walk does reach it and the instrument can see). Returns (ok, message)."""
+    scenario = scenario or sigkill_scenario
     tag = "srsk.%d" % os.getpid()
-    ok1, m1, lines, o_alive = sigkill_scenario(base, True, tag)
+    ok1, m1, lines, o_alive = scenario(base, True, tag)
     if not ok1:
         return False, "guarded scenario: " + m1
     refused = [l for l in lines if l.startswith("refused ")]
@@ -283,7 +305,7 @@ def selftest_sigkill(base):
         return False, "guarded scenario: the outsider was signalled"
     if not refused:
         return False, "guarded scenario is vacuous: the walk recorded no refused target (%d lines)" % len(lines)
-    ok2, m2, _l2, o_alive2 = sigkill_scenario(base, False, tag + ".n")
+    ok2, m2, _l2, o_alive2 = scenario(base, False, tag + ".n")
     if not ok2:
         return False, "negative control: " + m2
     if o_alive2:
@@ -291,15 +313,131 @@ def selftest_sigkill(base):
     return True, "runner SIGKILLed mid-RP5: outsider untouched, %d targets recorded as refused; without the guard the outsider is signalled" % len(refused)
 
 
+GUARD_TAG_NEEDLE = '.read_bytes().split(b"\\0")'
+
+
+def guardtag_run(prologue, base):
+    """F2: runs the guard `prologue` in a child with SR_TAG=T and SIGTERMs four processes WE start (canaries): one whose environment carries exactly
+    SR_TAG=T, and three near misses (SR_TAG=T+'9', a variable called XSR_TAG=T, a value that quotes SR_TAG=T). Returns (ok, message): ok only when
+    the exact one is signalled (recorded real) and the three near misses are untouched and recorded refused. Only our own Popen children are signalled."""
+    tag = "srgt.%d" % os.getpid()
+    rec = pathlib.Path(base, "guardtag.rec"); rec.write_text("")
+    pf = pathlib.Path(base, "guardtag_prologue.py"); pf.write_text(prologue)
+    canary = {}
+    try:
+        for name, kv in (("exact", ("SR_TAG", tag)), ("longer", ("SR_TAG", tag + "9")), ("xname", ("XSR_TAG", tag)), ("quoted", ("NOTE", "SR_TAG=" + tag))):
+            canary[name] = subprocess.Popen(["sleep", "120"], env={"PATH": os.environ["PATH"], kv[0]: kv[1]})
+        time.sleep(0.2)
+        code = "import os,sys\nexec(open(sys.argv[1]).read())\nfor a in sys.argv[2:]:\n    os.kill(int(a), 15)\n"
+        pids = [str(c.pid) for c in canary.values()]
+        p = subprocess.run([sys.executable, "-I", "-c", code, str(pf)] + pids, env={"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)},
+                           capture_output=True, text=True, timeout=60)
+        if p.returncode != 0:
+            return False, "the guard child failed (rc %d): %s" % (p.returncode, p.stderr.strip()[-200:])
+        try:
+            canary["exact"].wait(5)
+        except subprocess.TimeoutExpired:
+            return False, "the exactly tagged canary was not signalled"
+        lines = rec.read_text().splitlines()
+        if "real pid=%d sig=15" % canary["exact"].pid not in lines:
+            return False, "the exactly tagged canary was not recorded as a real signal (%s)" % lines
+        for n in ("longer", "xname", "quoted"):
+            c = canary[n]
+            if c.poll() is not None:
+                return False, "the near miss '%s' was signalled (the tag is matched by substring)" % n
+            if "refused pid=%d sig=15" % c.pid not in lines:
+                return False, "the near miss '%s' was not recorded as refused (%s)" % (n, lines)
+        return True, "exact tag signalled, three near misses refused and untouched"
+    finally:
+        for c in canary.values():
+            try:
+                if c.poll() is None:
+                    c.kill()
+                c.wait(5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+
+
+def selftest_guardtag(base, run=None):
+    """F2 pin: the guard's tagged() matches one whole NUL-separated entry. The shipped guard passes; a copy with the substring match (negative control) fails."""
+    run = run or guardtag_run
+    ok1, m1 = run(GUARD_PROLOGUE, base)
+    if not ok1:
+        return False, "shipped guard: " + m1
+    if GUARD_PROLOGUE.count(GUARD_TAG_NEEDLE) != 1:
+        return False, "cannot build the negative control: the guard text no longer holds the exact-match expression once"
+    ok2, m2 = run(GUARD_PROLOGUE.replace(GUARD_TAG_NEEDLE, ".read_bytes()"), base)
+    if ok2:
+        return False, "negative control: a substring-matching guard passed the check, so it cannot see the defect"
+    return True, "guard matches the tag exactly (%s); a substring guard fails the check (%s)" % (m1, m2)
+
+
+def selftest_guardwiring(base):
+    """F1 pin: run_tests refuses a copy without the guard (and accepts one made by prepare_copy). The run is never started for the unguarded copy."""
+    good, bad = pathlib.Path(base, "gw_good"), pathlib.Path(base, "gw_bad")
+    good.mkdir(); bad.mkdir()
+    prepare_copy(good)
+    for n in (SH, PY, SB):
+        shutil.copy2(LIB / n, bad / n)  # a copy WITHOUT the guard
+    try:
+        require_guard(good)
+    except GuardMissing as e:
+        return False, "a copy made by prepare_copy was refused: %s" % e
+    for fn, what in ((require_guard, "require_guard"), (lambda d: run_tests(d, {}), "run_tests")):
+        try:
+            fn(bad)
+        except GuardMissing:
+            continue
+        return False, "%s accepted a copy without the guard" % what
+    return True, "an unguarded copy is refused by require_guard and by run_tests; a prepared copy passes"
+
+
+def final_exit(invalid, left, surv):
+    """The run's exit code: 3 when a mutant was invalid or a tagged process was left, else 1 when a mutant survived, else 0."""
+    return 3 if (invalid or left) else (1 if surv else 0)
+
+
+def control_blind(res):
+    """True when the unmutated control copy fails any test file (the run is BLIND: its results would mean nothing)."""
+    return any(r[0] != 0 for r in res)
+
+
+def selftest_verdicts():
+    """Review hdr_s4 F14: the run's own verdict logic, pinned by fault injection. A leftover or an invalid mutant gives exit 3, a survivor 1, a clean
+    run 0; a control with one failing test file is BLIND, an all-green one is not; selftest_sigkill reports a failure for each of three injected
+    scenario faults (outsider signalled, vacuous scenario, negative control that cannot see an escape) and passes the good scenario."""
+    cases = [((0, 1, 0), 3), ((1, 0, 0), 3), ((0, 0, 1), 1), ((0, 0, 0), 0)]
+    for (inv, left, surv), want in cases:
+        if final_exit(inv, left, surv) != want:
+            return False, "final_exit(invalid=%s, left=%s, survivors=%s) is not %s" % (inv, left, surv, want)
+    if not control_blind([(0, []), (1, []), (0, [])]) or control_blind([(0, []), (0, []), (0, [])]):
+        return False, "control_blind does not tell a failing control from a green one"
+    lines_ok = ["refused pid=5 sig=15", "real pid=6 sig=15"]
+    fakes = {"good": (lambda b, g, t: (True, "", lines_ok, True) if g else (True, "", [], False), True),
+             "outsider signalled": (lambda b, g, t: (True, "", lines_ok, False) if g else (True, "", [], False), False),
+             "vacuous scenario": (lambda b, g, t: (True, "", ["real pid=6 sig=15"], True) if g else (True, "", [], False), False),
+             "blind negative control": (lambda b, g, t: (True, "", lines_ok, True) if g else (True, "", [], True), False)}
+    for name, (fn, want) in fakes.items():
+        got, _m = selftest_sigkill("/nonexistent", fn)
+        if got != want:
+            return False, "selftest_sigkill with the '%s' scenario returned %s, expected %s" % (name, got, want)
+    if selftest_guardtag("/nonexistent", lambda prologue, base: (True, "injected"))[0]:  # a check that passes even the substring guard cannot see the defect
+        return False, "selftest_guardtag passed although its negative control (the substring guard) passed the check"
+    if not selftest_guardtag("/nonexistent", lambda prologue, base: (prologue is GUARD_PROLOGUE, "injected"))[0]:
+        return False, "selftest_guardtag failed although the shipped guard passed and the substring guard failed"
+    return True, "exit codes and the BLIND decision are pinned; selftest_sigkill rejects an outsider signal, a vacuous scenario and a blind negative control; selftest_guardtag rejects a negative control that passes"
+
+
 def selftest_serial():
     """R3-8: SERIAL holds every walk-root mutant, and the check can see a missing one (negative control: RP5 removed)."""
     miss = check_serial()
-    neg = check_serial(SERIAL - {"RP5_walk_parent_tree"})
     if miss:
         return False, "SERIAL lacks %s" % miss
-    if neg != ["RP5_walk_parent_tree"]:
-        return False, "negative control: SERIAL without RP5 is not reported (got %s)" % neg
-    return True, "SERIAL holds every walk-root mutant; a SERIAL without RP5 is reported"
+    for mid in ("RP5_walk_parent_tree", "D3_self_not_excluded", "N51_py_k_gt_0"):  # review hdr_s4 F14: RP5 is found by its walk text, D3 and N51 only by the explicit set
+        neg = check_serial(SERIAL - {mid})
+        if neg != [mid]:
+            return False, "negative control: SERIAL without %s is not reported (got %s)" % (mid, neg)
+    return True, "SERIAL holds every walk-root mutant; a SERIAL without RP5, D3 or N51 is reported"
 
 
 def selftest_tmpclean():
@@ -399,8 +537,15 @@ MUTANTS = [
     ("SBF2_pct_octal", SB, '        pct="$( _storage_norm "$pct" )" ||', '        _storage_is_uint "$pct" ||', "S2-1: STORAGE_FLOOR_PCT=050 read as octal 40 (fail open)"),
     ("SBF3_pct_lo_zero", SB, '[ "$pct" -lt 1 ]', '[ "$pct" -lt 0 ]', "a percentage of 0 declares a floor of 0"),
     ("SBF4_pct_hi_100", SB, '[ "$pct" -gt 99 ]', '[ "$pct" -gt 100 ]', "a percentage of 100 accepted"),
-    ("SBF5_pct_overflow_unguarded", SB, '        [ "$total" -le $(( 9223372036854775807 / 99 )) ] || { _storage_diag "storage_floor_bytes: volume total \'$total\' too large for a percentage floor"; return "$STORAGE_UNKNOWN"; }\n', '', "R3-7: total x pct wraps into a small floor"),
-    ("SBF6_pct_overflow_100", SB, '9223372036854775807 / 99 ))', '9223372036854775807 / 100 ))', "overflow bound computed for 100 percent"),
+    ("SBF5_pct_overflow_unguarded", SB, '        [ "$total" -le $(( 9223372036854775807 / pct )) ] || { _storage_diag "storage_floor_bytes: volume total \'$total\' too large for a percentage floor"; return "$STORAGE_UNKNOWN"; }\n', '', "R3-7: total x pct wraps into a small floor"),
+    ("SBF6_pct_overflow_100", SB, '9223372036854775807 / pct ))', '9223372036854775807 / 100 ))', "overflow bound computed for 100 percent (over-refuses a volume that fits)"),
+    ("SBF7_pct_bound_worst_case", SB, '9223372036854775807 / pct ))', '9223372036854775807 / 99 ))', "review hdr_s4 F6: the bound is the worst case 99, not the declared percentage"),
+    ("SBF8_pct_bound_plus_one", SB, '9223372036854775807 / pct ))', '9223372036854775807 / pct + 1 ))', "review hdr_s4 F6: the bound is one above the exact value (the product wraps by one step)"),
+    ("SRB1_sr_pct_bound_worst_case", SH, '9223372036854775807 / pp ))', '9223372036854775807 / 99 ))', "review hdr_s4 F6: scratch_root.sh bound is the worst case 99"),
+    ("SRB3_sr_pct_bound_dropped", SH, '  if [ "$pp" -ge 1 ] && [ "$pp" -le 99 ] && [ "$((10#$tot))" -gt $(( 9223372036854775807 / pp )) ]; then\n    echo "scratch_root: the volume size \'$tot\' is not usable for a percentage floor" >&2; exit 2\n  fi\n', '', "review hdr_s4 F6: scratch_root.sh pre-check dropped (the message-asserting stub test sees it)"),
+    ("PJ1_bool_accepted", PY, '    if isinstance(need_bytes, int) and not isinstance(need_bytes, bool):\n        need = str(need_bytes)', '    if isinstance(need_bytes, int):\n        need = str(int(need_bytes))', "review hdr_s4 F12: True is read as the integer 1 (str(True) alone is not digits, so the condition alone is equivalent)"),
+    ("PJ2_float_truncated", PY, '    elif isinstance(need_bytes, float) and need_bytes.is_integer():', '    elif isinstance(need_bytes, float):', "review hdr_s4 F12: 5.9 is truncated to 5 (and nan/inf raise a bare ValueError)"),
+    ("PJ3_nonascii_digit_accepted", PY, 'need.isascii() and need.isdigit()', 'need.isdigit()', "review hdr_s4 F12: a non-ASCII digit passes the Python front end"),
     ("SBC1_floor_le", SB, '    if [ "$free" -lt "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$path\'', '    if [ "$free" -le "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$path\'', "equality violates the floor"),
     ("SBC2_floor_arith_compare", SB, '    if [ "$free" -lt "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$path\'', '    if (( free < floor )); then\n        _storage_diag "free-space floor VIOLATED for \'$path\'', "R3-3 (reviewer): the floor compared with (( )) on the normalised operands"),
     ("SBB1_budget_ge", SB, '    if [ "$used" -gt "$cap" ]; then', '    if [ "$used" -ge "$cap" ]; then', "usage equal to the budget is over"),
@@ -419,7 +564,7 @@ MUTANTS = [
     ("R3_05_budget_ignores_floor", SH, 'if [ "$need" -gt $(( free - floor )) ]; then', 'if [ "$need" -gt $(( free )) ]; then', "reviewer R3_05: budget compared with free, not with free above the floor"),
     ("R3_15_leaf_755", SH, 'chmod 700 -- "$d" ||', 'chmod 755 -- "$d" ||', "reviewer R3_15: leaf chmodded 0755"),
     ("R3_17_all_dot_prefix_refused", SH, '|*/*|-*|..*) echo', '|*/*|-*|.*) echo', "reviewer R3_17: every dot prefix refused (over-refusal)"),
-    ("R3_18_overflow_unmapped", PY, 'except (ValueError, TypeError, OverflowError):  # nan', 'except (ValueError, TypeError):  # nan', "reviewer R3_18 (R3-5): need_bytes=inf raises a bare OverflowError"),
+    ("R3_18_overflow_unmapped", PY, '    elif isinstance(need_bytes, float) and need_bytes.is_integer():', '    elif isinstance(need_bytes, float) and need_bytes == need_bytes:', "reviewer R3_18 (R3-5): need_bytes=inf reaches int() and raises a bare OverflowError (re-expressed for the strict front end)"),
     ("V10_no_relist", PY, '    for sig in (signal.SIGTERM, signal.SIGKILL):\n        pids = _descendants(os.getpid())\n', '    first = _descendants(os.getpid())\n    for sig in (signal.SIGTERM, signal.SIGKILL):\n        pids = first\n', "SIGKILL pass reuses the SIGTERM list (R5-3)"),
     ("V11_no_uid_filter", PY, '            if os.stat("/proc/%s" % n).st_uid != me:\n                continue\n', '', "descendant walk without the uid filter (R5-15)"),
     # --- derived by this author across the inventory (docs/findings/scratch_root_decision_inventory_2026-12-18.md)
@@ -459,7 +604,7 @@ MUTANTS = [
     ("N39_py_hup_dropped", PY, 'for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):', 'for s in (signal.SIGTERM, signal.SIGINT):', "SIGHUP not handled"),
     ("N40_py_rindex", PY, 's.rindex(")")', 's.index(")")', "stat parsed from the first ')'"),
     ("N41_py_ppid_field", PY, 'ppid = int(rest[1])', 'ppid = int(rest[2])', "process group read as the parent"),
-    ("S27_py_need_valueerror_unmapped", PY, 'except (ValueError, TypeError, OverflowError):  # nan', 'except ZeroDivisionError:  # nan', "a non-integer NEED_BYTES raises a bare ValueError (S2-7)"),
+    ("S27_py_need_valueerror_unmapped", PY, '        raise ScratchBlind("need_bytes %r is not a non-negative integer" % (need_bytes,))', '        raise ValueError("need_bytes %r is not a non-negative integer" % (need_bytes,))', "a non-integer NEED_BYTES raises a bare ValueError instead of ScratchBlind (S2-7)"),
     ("N42_py_float_need", PY, 'str(int(need_bytes))', 'str(need_bytes)', "NEED_BYTES passed without int()"),
     ("N43_py_args_swapped", PY, '*args, prefix, need]', '*args, need, prefix]', "PREFIX and NEED_BYTES swapped"),
     ("N44_py_no_capture", PY, 'capture_output=True, text=True)', 'text=True)', "library output not captured"),
@@ -518,10 +663,10 @@ MUTANTS = [
     ("NM5_floor_not_validated", SH, 'sr_u63 "$floor" && sr_u63 "$free" ||', 'sr_u63 "$free" ||', "the floor read from the floor library not validated"),
     ("NM6_octal_floor", SH, 'floor=$((10#$floor)); free=$((10#$free))', 'floor=$((floor)); free=$((10#$free))', "a floor with leading zeros read as octal"),
     ("NM7_octal_free", SH, 'floor=$((10#$floor)); free=$((10#$free))', 'floor=$((10#$floor)); free=$((free))', "free space with leading zeros read as octal"),
-    ("NM8_tot_not_validated", SH, 'sr_u63 "$tot" && [ "$((10#$tot))"', '[ "$((10#$tot))"', "the volume size not validated for a percentage floor"),
-    ("NM9_tot_bound_lt", SH, '[ "$((10#$tot))" -le $(( 9223372036854775807 / 99 )) ]', '[ "$((10#$tot))" -lt $(( 9223372036854775807 / 99 )) ]', "volume size exactly at the wrap bound refused"),
-    ("NM10_tot_bound_100", SH, '9223372036854775807 / 99 ))', '9223372036854775807 / 100 ))', "wrap bound computed for 100 percent"),
-    ("NM11_tot_bound_98", SH, '9223372036854775807 / 99 ))', '9223372036854775807 / 98 ))', "wrap bound too large"),
+    ("NM8_tot_not_validated", SH, '  sr_u63 "$tot" || { echo "scratch_root: the volume size \'$tot\' is not usable for a percentage floor" >&2; exit 2; }\n', '', "the volume size not validated for a percentage floor"),
+    ("NM9_tot_bound_lt", SH, '[ "$((10#$tot))" -gt $(( 9223372036854775807 / pp )) ]', '[ "$((10#$tot))" -ge $(( 9223372036854775807 / pp )) ]', "volume size exactly at the wrap bound refused"),
+    ("NM10_tot_bound_100", SH, '9223372036854775807 / pp ))', '9223372036854775807 / 100 ))', "wrap bound computed for 100 percent"),
+    ("NM11_tot_bound_pp_minus_1", SH, '9223372036854775807 / pp ))', '9223372036854775807 / (pp - 1) ))', "wrap bound one percentage point too large"),
     ("NM12_tot_check_always", SH, 'if [ -z "${STORAGE_FLOOR_MIN_BYTES:-}" ] && [ -n "${STORAGE_FLOOR_PCT:-}" ]; then', 'if [ -n "${STORAGE_FLOOR_PCT:-}" ]; then', "volume size checked although an absolute floor decides"),
     ("NM13_tot_check_dropped", SH, 'if [ -z "${STORAGE_FLOOR_MIN_BYTES:-}" ] && [ -n "${STORAGE_FLOOR_PCT:-}" ]; then', 'if false; then', "the percentage-floor size check dropped"),
     ("NM14_floor_env_not_validated", SH, '[ -z "$_v" ] || sr_u63 "$_v" ||', '[ -z "$_v" ] ||', "the declared floor values not validated before use"),
@@ -573,7 +718,7 @@ EQUIV = {
     "SBB2_budget_arith_compare": "same proof as SBC2: used and cap are normalised decimals below 2^63, so `(( used > cap ))` equals `[ used -gt cap ]`",
     "SBP2_pre_floor_arith": "same proof as SBC2: free and floor are printed by the normalising producers",
     "SBP4_pre_budget_arith": "same proof as SBC2: used and budget are normalised decimals below 2^63, so `(( used > budget ))` equals `[ used -gt budget ]`",
-    "SBE1_depth_raw": "the validation is identical (is_uint is the same parser); the only difference is leading zeros in the value handed to `find -maxdepth`, which the host find (bfs) reads as decimal (measured: `find . -maxdepth 0002` runs and walks to depth 2); GNU find was not available to measure here (UNCONFIRMED), its depth argument is documented as a decimal number",
+    "SBE1_depth_raw": "the validation is identical (is_uint is the same parser); the only difference is leading zeros in the value handed to `find -maxdepth`, which both finds on this host read as decimal (measured 2026-12-19: bfs 4.1.1 and GNU findutils 4.10.0 at /usr/bin/find, `find . -maxdepth 0002` walks to depth 2 and `0008` lists the whole 4-level tree); a find that read a leading zero as octal is not known on this host (UNCONFIRMED elsewhere), the depth argument is documented as a decimal number",
     "N51_py_k_gt_0": "pid 1 can be listed only as a child of a pid already in the todo list; init's parent is 0 and the walk starts at this process's own pid (above 1), so pid 1 is never reachable",
 }
 
@@ -644,6 +789,7 @@ def rm_tag_tmp(tag):
 def run_tests(libdir, env, stop_on_kill=False):
     """The three test files (the floor library's own suite kills the floor-library mutants), each in its own session (setsid -w: a process-group signal from a mutant cannot reach this runner).
     With stop_on_kill the second file is skipped once the first one failed (the mutant is already killed)."""
+    require_guard(libdir)  # F1
     rc = []
     tag = env.get("SR_TAG")
     for cmd in (["setsid", "-w", "bash", str(HERE / "test_scratch_root.sh")], ["setsid", "-w", sys.executable, "-I", str(HERE / "test_scratch_root_py.py")], ["setsid", "-w", "bash", str(HERE / "test_storage_budget.sh")]):
@@ -709,6 +855,15 @@ def main(argv):
         okk, msg = selftest_tmpclean(); print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
     if "--selftest-serial" in argv:
         okk, msg = selftest_serial(); print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
+    if "--selftest-verdicts" in argv:
+        okk, msg = selftest_verdicts(); print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
+    if "--selftest-guardtag" in argv or "--selftest-guardwiring" in argv:
+        base = scratch_root.make_or_exit("srgt_", 1 << 24)
+        try:
+            okk, msg = (selftest_guardtag if "--selftest-guardtag" in argv else selftest_guardwiring)(base)
+        finally:
+            scratch_root.remove(base)
+        print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
     if "--selftest-sigkill" in argv:
         base = scratch_root.make_or_exit("srsk_", 1 << 24)
         try:
@@ -731,12 +886,21 @@ def main(argv):
     print("TMPCLEAN " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
     if not okk:
         return 3
+    okk, msg = selftest_verdicts()
+    print("VERDICTS " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
+    if not okk:
+        return 3
     okk, msg = selftest_serial()
     print("SERIAL " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
     if not okk:
         return 3
     base = scratch_root.make_or_exit("srmut_", 1 << 26)
     fake = pathlib.Path(base, "fakehome"); fake.mkdir()
+    for nm, fn in (("GUARD-TAG", selftest_guardtag), ("GUARD-WIRING", selftest_guardwiring)):  # F1, F2: the containment is pinned before any mutant runs
+        okk, msg = fn(base)
+        print(nm + (" OK: " if okk else " FAIL: ") + msg, flush=True)
+        if not okk:
+            scratch_root.remove(base); return 3
     okk, msg = selftest_sigkill(base)  # R3-1: refuse to run mutants when the containment cannot be shown with the runner SIGKILLed
     print("SIGKILL-CONTAINMENT " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
     if not okk:
@@ -763,24 +927,20 @@ def main(argv):
         """Per-run private TMPDIR under this run's base plus the SR_TAG every spawned process inherits."""
         TAGS.append(tag)
         t = pathlib.Path(base, tag + ".tmp"); t.mkdir()
-        return dict(env, TMPDIR=str(t), SR_TAG=tag)
+        return dict(env, TMPDIR=str(t), SR_TAG=tag, SR_KILLREC=str(pathlib.Path(base, tag + ".killrec")))  # F3: one record file per tag, written by the guard
     try:
         ctl = pathlib.Path(base, "control"); ctl.mkdir()
-        for n in (SH, PY, SB):
-            shutil.copy2(LIB / n, ctl / n)
-        (ctl / PY).write_text(with_guard((ctl / PY).read_text()))  # the control carries the same guard as every mutant
+        prepare_copy(ctl)  # the control carries the same guard as every mutant
         res = run_tests(ctl, tag_env("srmut_control.%d" % os.getpid()))
         print("CONTROL  shell rc=%d  python rc=%d  storage_budget rc=%d" % (res[0][0], res[1][0], res[2][0]))
-        if any(r[0] != 0 for r in res):
+        if control_blind(res):
             print("BLIND: the unmutated copy fails; mutation results would mean nothing", res); return 2
         surv, invalid, rows = [], [], []
 
         def one(m):
             mid, f, old, new, why = m
             d = pathlib.Path(base, mid); d.mkdir()
-            for n in (SH, PY, SB):
-                shutil.copy2(LIB / n, d / n)
-            (d / PY).write_text(with_guard((d / PY).read_text()))  # R3-1: appended before the mutation, which never touches the appended text
+            prepare_copy(d)  # R3-1: the guard is appended before the mutation, which never touches the appended text
             extra = {}
             if f == CAL:
                 (d / "caller.sh").write_text(mutate(CALLER_PATH.read_text(), old, new)); target, kind = d / "caller.sh", "sh"
@@ -811,9 +971,13 @@ def main(argv):
                 record(*one(m))
         print("total=%d killed=%d equivalent=%d survived=%d invalid=%d" % (len(rows), rows.count("KILLED"), rows.count("EQUIVALENT"), len(surv), len(invalid)))
         print("survived=%d %s" % (len(surv), surv))
+        recs = [l for t in TAGS for l in (pathlib.Path(base, t + ".killrec").read_text().splitlines() if pathlib.Path(base, t + ".killrec").exists() else [])]
+        print("KILLREC lines recorded by the guard: real=%d refused=%d (the shell test starts no signalling code and has no record)" % (sum(l.startswith("real ") for l in recs), sum(l.startswith("refused") for l in recs)))
         left = sum(len(tagged_pids(t)) for t in TAGS)  # every test file was reaped after its run: this proves it, it is not hidden by it
         print("LEFTOVER processes tagged by this run: %d" % left)
-        return 3 if (invalid or left) else (1 if surv else 0)
+        return final_exit(invalid, left, surv)
+    except GuardMissing as e:
+        print("BLIND: " + str(e)); return 3
     finally:
         scratch_root.remove(base)
 

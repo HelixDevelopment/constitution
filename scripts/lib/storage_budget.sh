@@ -93,8 +93,10 @@ _storage_say()  { [ "${STORAGE_VERBOSE:-0}" = "1" ] && printf 'storage_budget: %
 # not fit in 2^63 wraps in $(( )) and errors in `[ ]`, which reads as false and fails open: review R3-3/R3-4/R3-7, section 11.4.201(4)).
 # Leading zeros are accepted and read as DECIMAL (bash reads 050 as octal 40 in $(( )) and 08 as an error; review S2-1/S2-13), so every
 # value is normalised here BEFORE any comparison or arithmetic; no caller does arithmetic on a raw value. The producers
-# (_storage_df_field, storage_dir_bytes, storage_floor_bytes) print only normalised values, so every comparison below reads two
-# normalised decimals: a leading zero or an overlong number can reach a comparison only through _storage_norm.
+# (_storage_df_field, storage_dir_bytes, storage_floor_bytes) print only values that are plain decimals below 2^63 (a 19-digit value
+# that _storage_k_to_bytes can print, for example 9223372036854774784, is such a value although _storage_norm itself refuses more than
+# 18 digits: review hdr_s4 F7), so every comparison below reads two plain decimals: a leading zero or an overlong raw number can reach a
+# comparison only through _storage_norm.
 _storage_norm() {
     case "${1:-}" in ''|*[!0-9]*) return 1 ;; esac
     local s="${1#"${1%%[!0]*}"}"
@@ -239,8 +241,9 @@ storage_floor_bytes() {
         fi
         total="$( storage_volume_total_bytes "$path" )"; rc=$?
         [ "$rc" -eq 0 ] || return "$rc"
-        # total x pct (pct <= 99) must not wrap: above 2^63/99 the product is not a measurement
-        [ "$total" -le $(( 9223372036854775807 / 99 )) ] || { _storage_diag "storage_floor_bytes: volume total '$total' too large for a percentage floor"; return "$STORAGE_UNKNOWN"; }
+        # total x pct must not wrap: above 2^63/pct the product is not a measurement (pct is 1..99 here, so the division is safe, and
+        # the bound is exact for THIS percentage, not the worst case of 99: review hdr_s4 F6)
+        [ "$total" -le $(( 9223372036854775807 / pct )) ] || { _storage_diag "storage_floor_bytes: volume total '$total' too large for a percentage floor"; return "$STORAGE_UNKNOWN"; }
         printf '%s\n' "$(( total * pct / 100 ))"
         return 0
     fi
@@ -365,7 +368,6 @@ storage_preflight() {
             budget="$( _storage_norm "$budget" )" || { _storage_diag "storage_preflight: budget must be a plain non-negative decimal integer of at most 18 digits (got '$budget')"; return "$STORAGE_USAGE"; }
         fi
     fi
-
 
     printf 'volume        = %s\n' "$vol"
     printf 'free_bytes    = %s\n' "$free"

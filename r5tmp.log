@@ -1,0 +1,18 @@
+## bash tests/lib/test_storage_budget.sh
+ok   T11 _storage_norm refuses [1234567890123456789]
+ok   T11 _storage_norm refuses [abc]
+
+RESULT: test_storage_budget pass=146 fail=0
+rc=0
+## bash tests/lib/test_scratch_root.sh
+ok   twin: [5 ] refused by both
+ok   twin: [abc] refused by both
+ok   fixture isolation: HOME dir never created
+pass=196 fail=0
+rc=0
+## python3 tests/lib/test_scratch_root_py.py
+ok   floor not met: exit 1 with REFUSED, got 1
+ok   make_copy_base: under <work>/copies, not TMPDIR
+ok   no process started by this suite is left running (0 tagged left)
+pass=98 fail=0
+rc=0

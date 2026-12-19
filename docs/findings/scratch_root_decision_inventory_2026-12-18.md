@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T21:00:00Z (revision 4: structural round 4, review hdr_s3: one numeric parser, signal guard in the mutation run; revision 3: structural round 3, review hdr_s2) |
+| Last modified | 2026-12-19T02:10:00Z (revision 5: structural round 5, review hdr_s4: exact tag match, guard wiring, exact percentage bound, runner mutants; revision 4: structural round 4, review hdr_s3: one numeric parser, signal guard in the mutation run; revision 3: structural round 3, review hdr_s2) |
 | Status | active |
 | Scope | `scripts/lib/scratch_root.sh`, `scripts/lib/scratch_root.py`, the caller `tests/agents/pi/test_pi_live_matrix_logic.sh` |
 | Item | `CON-PENDING-HDR-MANIFEST` (placeholder, not an issued id) |
@@ -159,7 +159,7 @@ Process hygiene (S1-3): every process a test or the mutation runner starts carri
 does not hold the same line. The run itself prints `total=... killed=... equivalent=... survived=... invalid=...`. See
 [`../scripts/scratch_root.md`](../scripts/scratch_root.md) for the current line and the evidence below.
 
-Count line in `scratch_root.md`: `Mutants: 270 (208 hand-written, 62 derived mechanically, 11 judged equivalent)` (structural round 3). Round-3 runs (sacrificial clone under an empty `mktemp -d` parent, `--jobs 3`, fake HOME, `TMPDIR` and `HELIX_WORK_DIR` outside the checkout): ONE full run on commit `c1791c23`: `total=234 killed=227 equivalent=6 survived=1 invalid=0`, `LEFTOVER 0`, `SUBREAPER OK`; the one survivor, `D14_slash_prefix_accepted`, was caused by the new S2-9 pattern (`../esc_` is now refused by the `..*` arm too, so the old test no longer separated the slash arm); a test with a slash NOT at the start of PREFIX was added in `6ece6d18` and `D14`, `AR3`, `AR4` were re-run on that commit: `total=3 killed=3 survived=0`, `LEFTOVER 0`. The set was therefore NOT re-run as one single full run on the final commit `6ece6d18` (the later commit only adds the three test cases and this documentation). The earlier line below stays as the round-2 record. Older (round-2) line: `Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)`. The reviewer full run on `c9a879b3` (review hdr_s2, `--jobs 3`): `total=224 killed=218 equivalent=6 survived=0 invalid=0`. Runs (`--jobs 4`, fake HOME): full run on commit `c1d91efd`: `total=224 killed=213 equivalent=6 survived=5 invalid=0`; the five survivors (N7, N12, N37, D13, RS11: the 18-digit check made the older shape check redundant in exit code, and the mode-000 config file and the rmtree call contract were unpinned) were then killed by new tests in commit `6d296620` and re-run on that commit: `total=5 killed=5 survived=0` (`LEFTOVER ... 0` in both). The round-2 set was not re-run as one full run on that commit by its author; the independent review did (above).
+Count line in `scratch_root.md` at structural round 5: `Mutants: 280 (215 hand-written, 65 derived mechanically, 11 judged equivalent)`; the round-3 line was `Mutants: 270 (208 hand-written, 62 derived mechanically, 11 judged equivalent)`. Round-3 runs (sacrificial clone under an empty `mktemp -d` parent, `--jobs 3`, fake HOME, `TMPDIR` and `HELIX_WORK_DIR` outside the checkout): ONE full run on commit `c1791c23`: `total=234 killed=227 equivalent=6 survived=1 invalid=0`, `LEFTOVER 0`, `SUBREAPER OK`; the one survivor, `D14_slash_prefix_accepted`, was caused by the new S2-9 pattern (`../esc_` is now refused by the `..*` arm too, so the old test no longer separated the slash arm); a test with a slash NOT at the start of PREFIX was added in `6ece6d18` and `D14`, `AR3`, `AR4` were re-run on that commit: `total=3 killed=3 survived=0`, `LEFTOVER 0`. The set was therefore NOT re-run as one single full run on the final commit `6ece6d18` (the later commit only adds the three test cases and this documentation). The earlier line below stays as the round-2 record. Older (round-2) line: `Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)`. The reviewer full run on `c9a879b3` (review hdr_s2, `--jobs 3`): `total=224 killed=218 equivalent=6 survived=0 invalid=0`. Runs (`--jobs 4`, fake HOME): full run on commit `c1d91efd`: `total=224 killed=213 equivalent=6 survived=5 invalid=0`; the five survivors (N7, N12, N37, D13, RS11: the 18-digit check made the older shape check redundant in exit code, and the mode-000 config file and the rmtree call contract were unpinned) were then killed by new tests in commit `6d296620` and re-run on that commit: `total=5 killed=5 survived=0` (`LEFTOVER ... 0` in both). The round-2 set was not re-run as one full run on that commit by its author; the independent review did (above).
 
 Hazard found while running it: the existing `remove('')` / `remove('/')` victims became real removals under the `P3_ownership_check_removed` mutant and deleted the checkout the runner ran from (twice). The two victims now run against recorders and the runner starts every test with cwd = the mutant's own copy.
 
@@ -170,3 +170,10 @@ Hazard found while running it: the existing `remove('')` / `remove('/')` victims
 - A SIGKILL of the owning process leaves its bases in the work-data area (never in the checkout).
 - Inode exhaustion or quota on the declared volume as a cause of a failing `mkdir` (UNCONFIRMED, not measured).
 - `/dev/shm` and `/var/tmp` are accepted for scratch mode (R4-4, unchanged).
+
+## Landing note (review hdr_s4 F8)
+
+Nine commits of the branch carry `Roadmap-Item: UNFILED - owed (...)` and two carry none; history is not rewritten. `scripts/release/land_vehicle.sh prepare`
+treats `UNFILED - owed (...)` as neither a placeholder nor an id under its default patterns, so landing needs
+`--placeholder-re '^(CON-050|CON-PENDING-[A-Za-z0-9._-]*|<TO-BE-MINTED[^>]*>|UNFILED - owed .*)$'` (the option exists; the default stays strict) and a minted id for the item.
+The spotted failures named in `74e9cb6e` (SNAPSHOT x5, opencode no-verdict, 8 helper rows) are still NOT tracked items (§11.4.302(B)): they need `ISSUE` records by the conductor.

@@ -203,6 +203,8 @@ def main():
         tag = os.environ.get("SR_TAG") or box.name  # every process this suite starts inherits SR_TAG: tagged leftovers are reaped and counted (S1-3)
         env = {"PATH": "%s:%s" % (shim, os.environ["PATH"]), "HOME": str(box / "fakehome"), "TMPDIR": str(okd),
                "HELIX_WORK_DIR": str(work), "STORAGE_FLOOR_MIN_BYTES": "1024", "SR_TAG": tag}
+        if os.environ.get("SR_KILLREC"):  # review hdr_s4 F3: the mutation runner's record file, so a guarded mutant's signals to the probes are recorded
+            env["SR_KILLREC"] = os.environ["SR_KILLREC"]
 
         def start(mode, **over):
             e = dict(env, **over)
@@ -227,6 +229,17 @@ def main():
         untagged = subprocess.Popen(["sleep", "30"], env={"PATH": os.environ["PATH"]}, start_new_session=True)
         ok(untagged.pid not in tagged_pids(tag) and (reap(tag) == 0) and alive(untagged.pid), "reaper: a process without the tag is left alone")
         untagged.terminate(); untagged.wait(5)
+        # review hdr_s4 F2 (G14): the tag is matched EXACTLY, as one whole NUL-separated entry. A process whose tag only STARTS with this run's
+        # tag (SR_TAG=<tag>9: another run whose pid extends this one), or that carries the text in another variable, is not ours and is never reaped
+        decoys = [subprocess.Popen(["sleep", "30"], env={"PATH": os.environ["PATH"], k: v}, start_new_session=True)
+                  for k, v in (("SR_TAG", tag + "9"), ("XSR_TAG", tag), ("NOTE", "SR_TAG=" + tag))]
+        time.sleep(0.2)
+        try:
+            ok(not any(d.pid in tagged_pids(tag) for d in decoys), "tag match is exact: a longer tag, a longer variable name and a tag quoted in another value are not found")
+            ok(reap(tag) == 0 and all(alive(d.pid) for d in decoys), "reaper leaves every near-miss decoy alive")
+        finally:
+            for d in decoys:
+                d.terminate(); d.wait(5)
         # P1 signal cleanup: TERM, INT, HUP each remove the base and exit 128+signo
         for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             p = start("sleep"); b = line(p); time.sleep(0.2); p.send_signal(sig); rc = p.wait(15)
@@ -423,7 +436,7 @@ def main():
         os.environ["STUB_OUT"] = str(real0 := box / "stubreal0"); real0.mkdir(); os.environ["STUB_RC"] = "0"
         ok(st.make_base("p_", 1024.0) == str(real0), "NEED_BYTES given as a float is passed as an integer")
         st._made.clear()
-        for bad in (float("nan"), float("inf"), float("-inf"), "abc", None):  # S2-7: not an integer: ScratchBlind (exit 2 through make_or_exit), never a bare ValueError
+        for bad in (float("nan"), float("inf"), float("-inf"), "abc", None, True, 5.9, "1_000", " 5", "5 ", "\u0663", -5, "", b"5"):  # S2-7: not an integer: ScratchBlind (exit 2 through make_or_exit), never a bare ValueError
             try:
                 st.make_base("p_", bad); got = None
             except st.ScratchBlind as e:
@@ -431,6 +444,16 @@ def main():
             except Exception as e:
                 got = type(e).__name__
             ok(isinstance(got, st.ScratchBlind) and not st._made, "make_base(need_bytes=%r): ScratchBlind and nothing registered (S2-7)" % (bad,))
+        # F12: the Python front end must refuse on its own: with a library stub that accepts ANY argument the bad values still never reach it
+        (stub / "scripts" / "lib" / "scratch_root.sh").write_text("#!/usr/bin/env bash\n[ -n \"${STUB_OUT:-}\" ] && echo \"$STUB_OUT\"; exit ${STUB_RC:-0}\n")
+        for bad in (True, "\u0663", "5 ", -5, 5.9, float("nan")):
+            try:
+                st.make_base("p_", bad); got = None
+            except st.ScratchBlind as e:
+                got = e
+            except Exception as e:
+                got = type(e).__name__
+            ok(isinstance(got, st.ScratchBlind) and not st._made, "make_base(need_bytes=%r) against a library that accepts anything: ScratchBlind from the Python front end (F12)" % (bad,))
         os.environ.pop("STUB_OUT", None)
         try:
             st.make_base("p_", 1); got = None

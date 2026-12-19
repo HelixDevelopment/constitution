@@ -153,10 +153,16 @@ def _install_signals():
 
 def _make(args, prefix, need_bytes):
     global _owner
-    try:
+    # nan, "abc", None, True, 5.9, "1_000", " 5", a non-ASCII digit, a negative number: BLIND (nothing was measured), never int()'s lenient reading
+    # and never a traceback with the exit code of "refused" (S2-7, review hdr_s4 F12). Only a non-negative int, a whole-number float or a string of ASCII digits is accepted;
+    # the shell re-validates the value (digits only, at most 18 significant digits).
+    need = need_bytes
+    if isinstance(need_bytes, int) and not isinstance(need_bytes, bool):
+        need = str(need_bytes)
+    elif isinstance(need_bytes, float) and need_bytes.is_integer():  # 1024.0 is the integer 1024; 5.9, nan and inf are not
         need = str(int(need_bytes))
-    except (ValueError, TypeError, OverflowError):  # nan, "abc", None: BLIND (nothing was measured), not a traceback with the exit code of "refused" (S2-7)
-        raise ScratchBlind("need_bytes %r is not an integer" % (need_bytes,))
+    if not (isinstance(need, str) and need.isascii() and need.isdigit()):
+        raise ScratchBlind("need_bytes %r is not a non-negative integer" % (need_bytes,))
     p = subprocess.run(["bash", str(_LIB), *args, prefix, need], capture_output=True, text=True)
     if p.returncode != 0 or not p.stdout.strip():
         cls = ScratchRefused if p.returncode == 1 else ScratchSkip if p.returncode == 77 else ScratchBlind

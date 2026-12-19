@@ -327,10 +327,14 @@ d="$(run TMPDIR="$OKD" DF_AVAIL=99999999999999999999 DF_SIZE=2000000 STORAGE_FLO
 [ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && ok "free space of 20 digits: exit 2 (not a usable measurement), nothing made" || ko "free overflow ($rc,$d)"
 d="$(run TMPDIR="$OKD" DF_AVAIL=1500000 DF_SIZE=99999999999999999999 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?
 [ $rc = 2 ] && [ -z "$d" ] && [ "$(nmade)" = "$n0" ] && ok "volume size of 20 digits with a percentage floor: exit 2, nothing made" || ko "size overflow ($rc,$d)"
-d="$(run TMPDIR="$OKD" DF_AVAIL=1500000 DF_SIZE=93165374109644201 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?
-[ $rc = 2 ] && [ -z "$d" ] && ok "volume size 1 above 2^63/99 with a percentage floor: exit 2 (the product would wrap)" || ko "size wrap ($rc,$d)"
-d="$(run TMPDIR="$OKD" DF_AVAIL=90000000000000000 DF_SIZE=93165374109644200 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?
-[ $rc = 0 ] && [ -d "$d" ] && ok "volume size exactly 2^63/99 with a percentage floor: accepted" || ko "size edge ($rc,$d)"
+# review hdr_s4 F6: the overflow bound is exact for the DECLARED percentage, 2^63/pct, not the worst case of 99 (2^63/99 = 93165374109644200,
+# 2^63/50 = 184467440737095516 as integer divisions)
+for spec in "99 93165374109644200 0" "99 93165374109644201 2" "50 93165374109644201 0" "50 184467440737095516 0" "50 184467440737095517 2"; do
+  set -- $spec; pct=$1; sz=$2; want=$3
+  d="$(run TMPDIR="$OKD" DF_AVAIL=999999999999999999 DF_SIZE=$sz STORAGE_FLOOR_PCT=$pct -- tst_ 1)"; rc=$?
+  if [ "$want" = 0 ]; then [ $rc = 0 ] && [ -d "$d" ] && ok "percentage $pct, volume size $sz (within 2^63/$pct): accepted" || ko "size edge $spec ($rc,$d)"
+  else [ $rc = 2 ] && [ -z "$d" ] && ok "percentage $pct, volume size $sz (above 2^63/$pct): exit 2 (the product would wrap)" || ko "size wrap $spec ($rc,$d)"; fi
+done
 SRPATH=""
 # 39 [S1-5 kills the trailing-argument mutants] only [--copy] [--skip-undeclared] PREFIX NEED_BYTES: anything else is exit 2 and nothing is made
 n0="$(nmade)"
@@ -419,8 +423,15 @@ for bad in "99999999999999999999" "abc" "-1" ""; do
 done
 d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=99999999999999999999 -- tst_ 1)"; rc=$?
 [ $rc = 2 ] && [ -z "$d" ] && ok "a 20-digit volume total with a percentage floor: exit 2" || ko "stub total ($rc,$d)"
-d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=93165374109644201 -- tst_ 1)"; rc=$?
-[ $rc = 2 ] && [ -z "$d" ] && grep -q "not usable for a percentage floor" "$BOX/err" && ok "a volume total 1 above 2^63/99 is refused by scratch_root itself, whatever the floor library says (the wrap bound is 99, not 98)" || ko "stub total wrap bound ($rc,$d)"
+for spec in "99 93165374109644201 2" "99 93165374109644200 0" "50 184467440737095517 2" "50 93165374109644201 0"; do
+  set -- $spec; pct=$1; tt=$2; want=$3
+  d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=$pct STUB_TOTAL=$tt -- tst_ 1)"; rc=$?
+  if [ "$want" = 2 ]; then
+    [ $rc = 2 ] && [ -z "$d" ] && grep -q "not usable for a percentage floor" "$BOX/err" && ok "a volume total $tt above 2^63/$pct is refused by scratch_root itself, whatever the floor library says (review hdr_s4 F6: the bound is exact for the percentage)" || ko "stub total wrap bound $spec ($rc,$d)"
+  else
+    [ $rc = 0 ] && [ -d "$d" ] && ok "a volume total $tt within 2^63/$pct is not refused by the scratch_root pre-check" || ko "stub total within bound $spec ($rc,$d)"
+  fi
+done
 d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=93165374109644200 -- tst_ 1)"; rc=$?
 [ $rc = 0 ] && [ -d "$d" ] && ok "a volume total exactly 2^63/99 is accepted" || ko "stub total at the bound ($rc,$d)"
 d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=abc -- tst_ 1)"; rc=$?
