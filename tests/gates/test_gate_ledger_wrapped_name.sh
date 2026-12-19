@@ -94,7 +94,14 @@ run_case() {
     if [ -n "$defer" ]; then printf '%s\tOWED-GATE-999\tfixture\n' "$defer"; fi > "$d/scripts/gates/gate_ledger_deferrals.tsv"
     printf '%b' "$text" > "$d/Constitution.md"
     if [ -n "${CASE_ALIAS:-}" ]; then printf '%s\n' "$CASE_ALIAS" > "$d/scripts/gates/gate_ledger_aliases.tsv"; fi
+    if [ -n "${CASE_TRACKED_NL:-}" ]; then mkdir -p "$d/scripts/tnl" && printf 'x\n' > "$d/scripts/tnl/a"$'\n'"b.txt" || return 2; fi
     git -C "$d" add -A >/dev/null 2>&1 || return 2
+    if [ -n "${CASE_NL_FORGE:-}" ]; then
+        # an UNTRACKED directory whose name holds a newline followed by the absolute path of a TRACKED file that never
+        # names the token (review gm_s4 N3): under a newline-split grep list that second line is a "tracked hit"
+        local fd; fd="$d/scripts/u"$'\n'"$d/scripts/gates"
+        mkdir -p "$fd" && printf '#!/usr/bin/env bash\nGATE="%s"\necho "$GATE"\n' "$CASE_NL_FORGE" > "$fd/unrelated.sh" || return 2
+    fi
     if [ -n "${CASE_UNTRACKED_SITE:-}" ]; then
         local ufn; ufn="cm_$(printf '%s' "${CASE_UNTRACKED_SITE#CM-}" | tr 'A-Z-' 'a-z_').sh"
         printf '#!/usr/bin/env bash\nGATE="%s"\necho "$GATE"\n' "$CASE_UNTRACKED_SITE" > "$d/scripts/gates/${ufn}"
@@ -108,7 +115,9 @@ run_case() {
     fi
     for a in "$@"; do
         name="${a%%=*}"; state="${a#*=}"
-        if [ "$state" = ABSENT ]; then
+        if [ "$name" = BLIND ]; then   # BLIND=PRESENT: the engine refused (a BLIND message) rather than answering
+            printf '%s\n' "$out" | grep -q 'BLIND' || ok=0
+        elif [ "$state" = ABSENT ]; then
             printf '%s\n' "$out" | grep -qP "^\Q${name}\E\t" && ok=0
         else
             printf '%s\n' "$out" | grep -qP "^\Q${name}\E\t${state}\t" || ok=0
@@ -225,6 +234,22 @@ done
 CASE_UNTRACKED_SITE=CM-ZQM CASE_ALIAS="$(printf 'CM-ZQM-ALIAS\tCM-ZQM')" run_case F2c 'Gate `CM-ZQM-ALIAS` is named here.\n' '' '' CM-ZQM-ALIAS=UNIMPLEMENTED
 CASE_NONGATE=gates/cm_zqm_alias.sh CASE_SITE_FILE=cm_zqm_alias.sh CASE_ALIAS="$(printf 'CM-ZQM-ALIAS\tCM-ZQM')" run_case F2d 'Gate `CM-ZQM-ALIAS` is named here.\n' CM-ZQM '' CM-ZQM-ALIAS=UNIMPLEMENTED
 CASE_SITE_FILE=cm_zqm_alias.sh CASE_ALIAS="$(printf 'CM-ZQM-ALIAS\tCM-ZQM')" run_case F2e 'Gate `CM-ZQM-ALIAS` is named here.\n' CM-ZQM '' CM-ZQM-ALIAS=IMPLEMENTED
+# Review gm_s4 F2-M / N3: the survivors of the reviewer's mutants Ma and Mb, and the newline phantom.
+# F2g (kills Ma, the newline BLIND check deleted): a TRACKED path holding a newline makes the tracked set unlistable; the engine must
+# refuse (BLIND), and an untracked cm_zph.sh declaring CM-ZPH must not be credited meanwhile. F2g-ctl golden-FALSE: the same fixture
+# without the newline path credits nothing either (untracked) but does not refuse.
+CASE_TRACKED_NL=1 CASE_UNTRACKED_SITE=CM-ZPH run_case F2g 'Gate `CM-ZPH` is named here.\n' '' '' BLIND=PRESENT CM-ZPH=ABSENT
+CASE_UNTRACKED_SITE=CM-ZPH run_case F2g_ctl 'Gate `CM-ZPH` is named here.\n' '' '' CM-ZPH=UNIMPLEMENTED
+# F2h (kills Mb, the alias fold's _mutation_test filter dropped): the canonical name is declared ONLY inside a mutation test.
+CASE_SITE_FILE=cm_zal_mutation_test.sh CASE_ALIAS="$(printf 'CM-ZAL2\tCM-ZAL')" run_case F2h 'Gate `CM-ZAL2` is named here.\n' CM-ZAL '' CM-ZAL2=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zal.sh CASE_ALIAS="$(printf 'CM-ZAL2\tCM-ZAL')" run_case F2h_ctl 'Gate `CM-ZAL2` is named here.\n' CM-ZAL '' CM-ZAL2=IMPLEMENTED
+# F2h2 (kills Mb1, the PRIMARY pass's _mutation_test filter dropped): the gate itself is declared ONLY inside a mutation test.
+CASE_SITE_FILE=cm_zpr_mutation_test.sh run_case F2h2 'Gate `CM-ZPR` is named here.\n' CM-ZPR '' CM-ZPR=UNIMPLEMENTED
+CASE_SITE_FILE=cm_zpr.sh run_case F2h2_ctl 'Gate `CM-ZPR` is named here.\n' CM-ZPR '' CM-ZPR=IMPLEMENTED
+# F2i (N3, kills the newline-split hit list): the forging path of the reviewer's probe; CM-ZFORGE has no implementation.
+CASE_NL_FORGE=CM-ZFORGE run_case F2i 'Gates `CM-ZQA` and `CM-ZFORGE` are named here.\n' CM-ZQA '' CM-ZQA=IMPLEMENTED CM-ZFORGE=UNIMPLEMENTED
+CASE_NL_FORGE=CM-ZFORGE run_case F2j 'Gates `CM-ZFORGE-ALIAS` and `CM-ZQA` are named here.\n' CM-ZQA '' CM-ZQA=IMPLEMENTED CM-ZFORGE-ALIAS=UNIMPLEMENTED
+CASE_NL_FORGE=CM-ZFORGE CASE_ALIAS="$(printf 'CM-ZFORGE-ALIAS\tCM-ZFORGE')" run_case F2k 'Gates `CM-ZFORGE-ALIAS` and `CM-ZQA` are named here.\n' CM-ZQA '' CM-ZQA=IMPLEMENTED CM-ZFORGE-ALIAS=UNIMPLEMENTED
 
 if [ "$fails" -eq 0 ]; then echo "RESULT: PASS (${total}/${total})"; exit 0; fi
 echo "RESULT: FAIL ($fails of ${total})"; exit 1

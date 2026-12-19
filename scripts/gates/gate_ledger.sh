@@ -307,8 +307,9 @@ resolve_tracked_set() {
 
     IMPL_PREFIX="$(git -C "$_rts_impl" rev-parse --show-prefix 2>/dev/null)" || IMPL_PREFIX=""
 
-    # -z + core.quotePath=false: a name with a non-ASCII byte is listed as its raw bytes (the default quoting would write it
-    # as "caf\303\251.sh" and no grep hit would ever equal it: a tracked gate would read as untracked, review gm_s3 F2).
+    # -z: git prints every name as its raw bytes (the default quoting, "caf\303\251.sh", applies only without -z, and no
+    # grep hit would equal it: review gm_s3 F2). The -c core.quotePath=false that stays changes no output with -z
+    # (reviewer mutant Me, gm_s4: equivalent); it is belt and braces.
     # NUL separators are turned into newlines; a name that itself holds a newline cannot be told from two names, so such a
     # tracked set is unresolvable and refused (BLIND), never guessed.
     _rts_z="$(mktemp)" || { echo "BLIND: mktemp failed" >&2; exit 2; }
@@ -625,14 +626,17 @@ EOF2
         # such as \t before it is also a boundary), so the spurious bare `CM-COVENANT-114-<NNN>`
         # can never match inside its own strictly-longer, correctly-suffixed
         # `CM-COVENANT-114-<NNN>-PROPAGATION` sibling.
-        hits="$(LC_ALL=C grep -rlE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null | LC_ALL=C grep -v '_mutation_test\.sh$')"
         # §11.4.227(A) denominator: drop REGISTERED NON-GATE entries
         # (libraries / generators / pointer-carriers). They MENTION the token,
         # they do not IMPLEMENT it — counting one is the §11.4.201(7)(a)
         # carrier miscount. Registered != retired: the files stay live.
+        # The hit list is NUL-separated (grep -Z): a path with a newline in its name (an UNTRACKED directory is enough)
+        # would split into two "hits" under a newline read and the second half, a tracked file that never names the
+        # token, would be credited (review gm_s4 N3, measured: a phantom IMPLEMENTED).
         gate_hits=""
-        while IFS= read -r _h; do
+        while IFS= read -r -d '' _h; do
             [ -n "$_h" ] || continue
+            case "$_h" in *_mutation_test.sh) continue ;; esac
             is_nongate "$_h" && continue
             # Tracked-ness (git-awareness): an untracked working-tree file is
             # not an implementation site — a fresh clone does not have it, so
@@ -641,9 +645,7 @@ EOF2
             is_tracked "$_h" || continue
             gate_hits="${gate_hits}${_h}
 "
-        done <<EOF
-$hits
-EOF
+        done < <(LC_ALL=C grep -rlZE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null)
         hit="$(printf '%s\n' "$gate_hits" | head -1)"
         if [ -n "$hit" ]; then
             printf '%s\tIMPLEMENTED\t%s\n' "$g" "$hit"
@@ -678,14 +680,13 @@ EOF
             # the same filters as the primary pass (review gm_s3 F2): a mutation test, a registered non-gate file and an
             # untracked file are not an implementation of the canonical name, so an alias is not credited by them either
             _hit=""
-            while IFS= read -r _h; do
+            while IFS= read -r -d '' _h; do
                 [ -n "$_h" ] || continue
+                case "$_h" in *_mutation_test.sh) continue ;; esac
                 is_nongate "$_h" && continue
                 is_tracked "$_h" || continue
                 _hit="$_h"; break
-            done <<EOF3
-$(LC_ALL=C grep -rlE "$(gate_name_ere "$_canon")" "$IMPL" --include='*.sh' 2>/dev/null | LC_ALL=C grep -v '_mutation_test\.sh$')
-EOF3
+            done < <(LC_ALL=C grep -rlZE "$(gate_name_ere "$_canon")" "$IMPL" --include='*.sh' 2>/dev/null)
             [ -n "$_hit" ] && printf '%s\t%s\n' "$_alias" "$_canon" >> "$_implf"
         done < "$ALIASES"
         if [ -s "$_implf" ]; then
