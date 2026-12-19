@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-12-19T13:05:54.345676+00:00'
+generated_at: '2026-12-19T13:19:44.850701+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: 289c137b9a89c437705ee59d21136badd8330685
-  source_sha256: 71aba9b05c73d54ba394116a2ecaca0b596f789e75c8ee7c3b1593b886483c4a
+  commit: e96384384583636444c1d35f0877c693cd39e03a
+  source_sha256: 0773f012e1f4c264055a22b85fbf973c0fe6e4c1fd7afc2a94efb36c94c6fd5b
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md
@@ -2996,6 +2996,7 @@ anchors:
   - 11.4.5
   - 11.4.50
   - 11.4.6
+  - 11.4.66
   - 11.4.69
 - id: 11.4.135
   title: — Standing regression-guard suite + every-fixed-defect-gets-a-permanent-regression-test
@@ -7292,6 +7293,7 @@ anchors:
   - 11.4.276
   - 11.4.287
   - 11.4.288
+  - 11.4.302
   - 11.4.35
   - 11.4.40
   - 11.4.6
