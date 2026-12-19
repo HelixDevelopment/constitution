@@ -90,6 +90,13 @@ Decoded-names class, every equality, membership or dictionary key on decoded git
 
 The round-2 mutants `CF01`..`CF22` and `RM1`..`RM7` are re-anchored and re-run in this round.
 
+Exit-0 read-back (fix round 2, RG-2), `exit_zero_write_unfinished`: rows, each a test of `Con537V2FixRound2` and a mutant.
+E1 record of a path not in the target: not the write's (AI06). E2 ` D` of a path of the target: the write's (AI04).
+E3 file equals the target's raw blob (CRLF phantom): complete (AI05). E4 file is a byte prefix of the rendered content
+(cut short, empty): the write's (AI03). E5 other content, staged edit, staged new file: the user's (AI02). E6 gone again,
+directory or special file at the path: not a partial file write, leave. E7 unreadable, too large, configured filter,
+unaccounted attribute file, compare budget spent, tree not readable: not settled (fail closed).
+
 ## Stated limits (not proven, not claimed)
 
 - Attribute files outside the work tree (`$GIT_DIR/info/attributes`, the XDG and system files) are not read.

@@ -6531,6 +6531,245 @@ class Con537V2Settle(unittest.TestCase):
         self.assertTrue(e.write_settled(r, rp, "stage-pin", tid, e.GitResult(True, 0, "", "", None), None))
 
 
+class Con537V2FixRound2(unittest.TestCase):
+    """CON-537 v2 fix round 2 (review round 2): RG-1 (the object probe of the settle decision is a final read) and RG-2
+    (an exit-0 write is blamed only for the shapes a write leaves, not for a user's edit or a renormalisation), plus
+    the two unpinned branches of hidden_only_decision (OM03, OM09). Real git, real files."""
+
+    GIT = Con537Round5Matrix.GIT
+    g = Con537Round5Matrix.g
+    full = staticmethod(Con537Round5Matrix.full)
+    put = Con537Round5Matrix.put
+    build = Con537Round5Matrix.build
+    setUp = Con537Round5Matrix.setUp
+
+    def drive(self, repo, tid, op, after, before=None):
+        """write_git(op) on a real repository; ``before`` runs just before git starts and ``after`` right after git
+        answered (both inside the write: the window a stop signal, a deadline or a user's edit falls into)."""
+        e = fresh_engine("con537_v2_r2_" + op.replace("-", "_"))
+        self.addCleanup(e.STOP_REQUESTED.clear)
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        e.inspect_local(r, rp, "main")
+        real = r.run
+
+        def run(cwd, args, *a, **k):
+            if args and args[0] in ("merge", "checkout") and k.get("write"):
+                if before:
+                    before()
+                res = real(cwd, args, *a, **k)
+                after(e, r)
+                return res
+            return real(cwd, args, *a, **k)
+
+        r.run = run
+        out = e.write_git(r, rp, op, tid)
+        mk = os.path.exists(os.path.join(repo, ".git", e.WRITE_MARKER))
+        return e, r, rp, out, mk
+
+    def head(self, repo):
+        return self.g(repo, "rev-parse", "HEAD").decode().strip()
+
+    def build_crlf(self):
+        """A repository that stores a.txt with CRLF, and a target that only ADDS '*.txt text' (a.txt is not in its diff, so
+        its blob stays CRLF): the classic phantom modification."""
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="con537r2.")
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        repo = os.path.join(tmp, "r")
+        os.mkdir(repo)
+        self.g(repo, "init", "-q", "-b", "main")
+        self.put(repo, "README", b"r\n")
+        self.put(repo, "a.txt", b"l1\r\nl2\r\n")
+        self.g(repo, "add", "-A")
+        self.g(repo, "commit", "-qm", "base")
+        self.put(repo, ".gitattributes", b"*.txt text\n")
+        self.put(repo, "CHANGES", b"added\n")
+        self.g(repo, "add", ".gitattributes", "CHANGES")
+        self.g(repo, "commit", "-qm", "target")
+        tid = self.head(repo)
+        self.g(repo, "reset", "-q", "--hard", "HEAD~1")
+        return repo, tid
+
+    # ---- RG-1: the probe is final ----
+    def test_a_write_git_refused_cleanly_is_failed_not_left_changes_when_a_stop_or_the_deadline_arrives_during_it(self):
+        for variant in ("control", "stop", "deadline"):
+            for hidden in (False, True):
+                repo, tid = self.build({"keep.txt": b"k\n"}, {"CHANGES": b"added\n"})
+                if hidden:
+                    self.g(repo, "update-index", "--skip-worktree", "keep.txt")
+                lock = os.path.join(repo, ".git", "index.lock")
+
+                def before(lock=lock):
+                    os.close(os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644))  # another process holds the index
+
+                def after(e, r, variant=variant, lock=lock):
+                    os.unlink(lock)
+                    if variant == "stop":
+                        e.STOP_REQUESTED.set()
+                    elif variant == "deadline":
+                        r.deadline = e.time.monotonic() - 1
+
+                e, r, rp, out, marker = self.drive(repo, tid, "fast-forward", after, before)
+                tag = (variant, hidden)
+                whys = [a.get("why") for a in rp.rec.get("actions", [])]
+                self.assertEqual(out, "failed", (tag, whys))
+                self.assertEqual([w for w in whys if w], [], tag)
+                self.assertIsNone(rp.rec.get("write_left_changes"), tag)
+                self.assertFalse(marker, tag)
+                self.assertFalse(r.unresolved_for(repo), tag)
+                self.assertNotEqual(self.head(repo), tid, tag)
+
+    def test_commit_present_final_answers_after_a_stop_and_the_default_does_not(self):
+        e = fresh_engine("con537_v2_r2_cp")
+        self.addCleanup(e.STOP_REQUESTED.clear)
+        repo, tid = self.build({"keep.txt": b"k\n"}, {"CHANGES": b"added\n"})
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        self.assertTrue(e.commit_present(r, repo, tid))
+        e.STOP_REQUESTED.set()
+        self.assertTrue(e.commit_present(r, repo, tid, final=True))
+        self.assertIsNone(e.commit_present(r, repo, tid))
+
+    # ---- RG-2: a completed write is not blamed for state it did not leave ----
+    def _completed(self, op, tamper, files=None, tgt=None, crlf=False):
+        repo, tid = self.build_crlf() if crlf else self.build(files or {"keep.txt": b"k\n"}, tgt or {"CHANGES": b"added\n"})
+        if op != "fast-forward":
+            self.g(repo, "checkout", "-q", "--detach")
+        e, r, rp, out, marker = self.drive(repo, tid, op, lambda e_, r_: tamper(repo))
+        return repo, tid, rp, out, marker
+
+    def test_golden_false_a_completed_write_with_a_users_edit_or_staged_file_in_the_window_is_done(self):
+        def edit(repo):
+            self.put(repo, "keep.txt", b"a user edit made in the window\n")
+
+        def staged(repo):
+            edit(repo)
+            self.g(repo, "add", "--", "keep.txt")
+
+        def staged_new(repo):
+            self.put(repo, "mine.txt", b"mine\n")
+            self.g(repo, "add", "--", "mine.txt")
+
+        for op in ("fast-forward", "follow-pin"):
+            for name, tamper in (("edit", edit), ("staged", staged), ("staged-new", staged_new)):
+                repo, tid, rp, out, marker = self._completed(op, tamper)
+                whys = [a.get("why") for a in rp.rec.get("actions", [])]
+                self.assertEqual(out, "done", (op, name, whys))
+                self.assertFalse(marker, (op, name))
+                self.assertEqual(self.head(repo), tid, (op, name))
+
+    def test_golden_false_a_completed_write_that_leaves_a_crlf_file_modified_by_a_new_text_attribute_is_done(self):
+        for op in ("fast-forward", "follow-pin"):
+            def renorm(repo):
+                p = os.path.join(repo, "a.txt")
+                os.utime(p, (os.stat(p).st_atime + 10, os.stat(p).st_mtime + 10))  # racy-clean made stat-dirty, deterministically
+                st = self.g(repo, "status", "--porcelain=v1").decode()
+                self.assertIn(" M a.txt", st, "premise: the target's text attribute leaves a.txt modified")
+
+            repo, tid, rp, out, marker = self._completed(op, renorm, crlf=True)
+            whys = [a.get("why") for a in rp.rec.get("actions", [])]
+            self.assertEqual(out, "done", (op, whys))
+            self.assertFalse(marker, op)
+
+    def test_golden_false_the_raw_blob_of_the_target_is_complete_even_when_a_filter_is_configured(self):
+        # the shortcut 'the file IS the target's blob' needs no render: with core.autocrlf=true the compare would be
+        # undecidable (blamed), but the path is complete
+        repo, tid = self.build_crlf()
+        self.g(repo, "config", "core.autocrlf", "true")
+        e = fresh_engine("con537_v2_r2_raw")
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        self.g(repo, "merge", "-q", "--ff-only", tid)
+        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "a.txt")]))
+
+    def test_golden_true_an_exit_zero_write_that_left_a_target_path_missing_or_cut_short_is_not_settled(self):
+        def delete(repo):
+            os.unlink(os.path.join(repo, "CHANGES"))
+
+        def cut(repo):
+            self.put(repo, "CHANGES", b"adde")  # a byte prefix of the content git writes
+
+        def empty(repo):
+            self.put(repo, "CHANGES", b"")
+
+        for op in ("fast-forward", "follow-pin"):
+            for name, tamper in (("deleted", delete), ("prefix", cut), ("empty", empty)):
+                repo, tid, rp, out, marker = self._completed(op, tamper, tgt={"CHANGES": b"added by the target\n"})
+                whys = [a.get("why") for a in rp.rec.get("actions", [])]
+                self.assertEqual(out, "failed", (op, name, whys))
+                self.assertIn("write-left-changes:" + op, whys, (op, name))
+                self.assertTrue(marker, (op, name))
+
+    def test_an_exit_zero_read_that_cannot_be_told_is_not_settled(self):
+        repo, tid = self.build({"keep.txt": b"k\n"}, {"CHANGES": b"added\n"})
+        e = fresh_engine("con537_v2_r2_unans")
+        r = e.Runner("/nonexistent-git-for-this-test", 30, e.time.monotonic() + 60)
+        rp = e.Repo(repo, ".", 0, None)
+        self.assertTrue(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")]))
+
+    # ---- OM03 / OM09: hidden_only_decision, the two branches no test pinned ----
+    def _hidden(self, replace):
+        repo, tid = self.build({"sub/h.txt": b"h\n", "keep.txt": b"k\n"}, {"CHANGES": b"added\n"})
+        self.g(repo, "update-index", "--skip-worktree", "sub/h.txt")
+        replace(repo)
+        e = fresh_engine("con537_v2_r2_hid")
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        return e, r, rp
+
+    def test_target_unknown_a_present_hidden_path_of_any_class_counts_as_the_writes(self):
+        h = os.path.join
+
+        def as_link(repo):
+            os.unlink(h(repo, "sub", "h.txt"))
+            os.symlink("keep.txt", h(repo, "sub", "h.txt"))
+
+        def as_exec(repo):
+            os.chmod(h(repo, "sub", "h.txt"), 0o755)
+
+        def as_dir(repo):
+            os.unlink(h(repo, "sub", "h.txt"))
+            os.mkdir(h(repo, "sub", "h.txt"))
+
+        def as_file(repo):
+            pass
+
+        for name, rep in (("regular", as_file), ("link", as_link), ("exec", as_exec), ("dir", as_dir)):
+            e, r, rp = self._hidden(rep)
+            for pre in ({b"sub/h.txt": "f"}, {}, None):  # a present path counts whatever the record says
+                self.assertTrue(e.hidden_only_decision(r, rp, pre), (name, pre))
+
+    def test_target_unknown_an_unreadable_present_hidden_path_counts_as_the_writes(self):
+        if os.geteuid() == 0:
+            self.skipTest("root can look at every path")
+
+        def lock(repo):
+            os.chmod(os.path.join(repo, "sub"), 0)
+            self.addCleanup(os.chmod, os.path.join(repo, "sub"), 0o755)
+
+        e, r, rp = self._hidden(lock)
+        for pre in ({b"sub/h.txt": "u"}, {}, None):
+            self.assertTrue(e.hidden_only_decision(r, rp, pre), pre)
+
+    def test_target_unknown_a_gone_hidden_path_is_the_writes_only_when_it_was_there_before_or_unknown(self):
+        def gone(repo):
+            os.unlink(os.path.join(repo, "sub", "h.txt"))
+
+        e, r, rp = self._hidden(gone)
+        for was, want in (("f", True), ("x", True), ("l", True), ("u", True), ("d", True), ("a", False)):
+            self.assertEqual(e.hidden_only_decision(r, rp, {b"sub/h.txt": was}), want, was)
+        self.assertFalse(e.hidden_only_decision(r, rp, {}), "never there: a sparse checkout")
+        self.assertTrue(e.hidden_only_decision(r, rp, None), "unknown before: fail closed")
+
+    def test_target_unknown_with_no_hidden_path_nothing_is_decided(self):
+        repo, tid = self.build({"keep.txt": b"k\n"}, {"CHANGES": b"added\n"})
+        e = fresh_engine("con537_v2_r2_none")
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        self.assertFalse(e.hidden_only_decision(r, rp, {}))
+
+
 class Con537V2Anchors(unittest.TestCase):
     """CON-537 v2 (R5-D): every mutant of tests/sync/test_mutations.py must still match the engine exactly once; a mutant whose
     anchor no longer matches is a harness error that makes the whole mutation suite exit 1, and a stale mutant tests nothing.
@@ -6561,6 +6800,12 @@ class Con537V2Anchors(unittest.TestCase):
         stale, _ = self.stale()
         self.assertNotIn("RV6B", stale)
         self.assertNotIn("RV13G", stale)
+
+    def test_the_owed_list_cannot_grow_by_naming_a_new_stale_anchor(self):
+        # FU-3: the list is frozen at 151 entries; a name ADDED to it would hide a stale anchor from the test above
+        with open(self.OWED, encoding="utf-8") as f:
+            owed = [x.strip() for x in f if x.strip() and not x.startswith("#")]
+        self.assertLessEqual(len(owed), 151, "the owed list may only shrink")
 
     def test_the_owed_list_only_names_mutants_that_exist_and_are_still_stale(self):
         stale, _ = self.stale()

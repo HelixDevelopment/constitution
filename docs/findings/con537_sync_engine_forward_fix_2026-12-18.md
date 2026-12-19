@@ -190,7 +190,7 @@ Further findings of the full round-5 report (R5-G .. R5-K), same round:
 - R5-I (closed): the `faults` limit was 2400 s against a measured 2398 s; it is 3600 s, and a timeout is no longer a kill: the
   verdict is INCONCLUSIVE, counted as a harness error (`verdict_of`, tested in `Con537V2Harness`).
 - R5-J (closed for MR18): `Con537V2PathClass` pins that an unreadable present hidden path is recorded as `u` in `pre_hidden`
-  (mutant AH10). MR17 (legacy mode left) stays equivalent-by-reasoning; no test claims otherwise.
+  (mutant AH10). MR17 (legacy mode left) was claimed equivalent-by-reasoning; the round-2 review replayed it and the unit V2 subset KILLS it, so that claim is withdrawn (it is a kill, not an equivalent).
 - R5-K (closed): `fs_path_class` reading the group execute bit (`0o010`) is killed by a `umask 077` real-git test (mode 0700 on
   disk, class `x`) and by files with only group/other execute (class `f`); mutant AH09.
 
@@ -221,3 +221,24 @@ target-None body, moved unchanged) and one probe call.
   status read-back; a read-back of the target's blobs at hidden paths is the follow-up.
 - R5-A limit: the `strace`-injected end-to-end run of the engine (three runs, both flags) is the reviewer's evidence; the repository's
   tests reproduce the end state, not the injection, so no test depends on `strace`.
+
+## Fix round 2 (review round 2, protocol v2)
+
+Review report: NO-GO on two regressions of the gate-verdict surface; both fixed by class, not by instance.
+
+- RG-1 (closed): `commit_present` gained `final=False`; the settle decision (`work_tree_left_target_content`) and the
+  next run's target-object note pass `final=True`. Class audit of every read in `write_settled` and
+  `work_tree_left_target_content`: `read_head`, `ls-files -s`, `CHANGED_ARGS`, `read_target_tree`,
+  `hidden_index_paths`, `ignorecase_folds`, `render_inputs_configured` and `blob_relation` were already `final=True`;
+  `commit_present` was the only one that was not. Tests: stop and deadline arriving during a write that fails cleanly
+  (index.lock), with and without a hidden path (`Con537V2FixRound2`); mutant AI01.
+- RG-2 (closed): the exit-0 read-back no longer blames every tracked status record. `exit_zero_write_unfinished`
+  blames only a path of the target that is gone (` D`) or holds a byte prefix of the content git writes, and anything
+  that cannot be told (fail closed); the target's own blob, a user's edit or staged file, a path outside the target and
+  a directory or special file at a path are not the write's. Case (b) (CRLF file modified by a new `text` attribute)
+  is FIXED, not kept as a cost: the file equals the target's raw blob, so the path is complete. Stated cost kept in
+  the manual: a user deleting, or cutting to a prefix, a path of the target inside the window is blamed.
+- OM10 adopted as AI03; OM03 as AI07; OM09 as AI08; the other new mutants are AI02, AI04, AI05, AI06.
+- FU-2 docstring and hint text, FU-3 count pin (151), FU-4 (above), FU-5 docstring: done. FU-1 closes with the tests.
+- Not closed: the note site of the next run (`commit_present(..., final=True)` at the target-object-absent note) has no
+  test that drives a stop signal through the whole run; the change is a one-argument pass-through.

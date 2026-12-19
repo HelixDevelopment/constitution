@@ -1231,9 +1231,11 @@ def count_range(r, repo, a, b):
     return int(parts[0]), int(parts[1])
 
 
-def commit_present(r, repo, sha):
-    """True / False (rev-parse --verify -q exits 0 / 1), or None when it gave no answer (recorded)."""
-    res = r.run(repo, ["rev-parse", "--verify", "-q", obj(sha)], ok=(0, 1), want=SHA_RE)
+def commit_present(r, repo, sha, final=False):
+    """True / False (rev-parse --verify -q exits 0 / 1), or None when it gave no answer (recorded). ``final``: a read
+    of the state a write left (the settle decision, the next run's note) runs after a stop signal and past the run
+    deadline too (CON-537 v2 fix round 2, RG-1)."""
+    res = r.run(repo, ["rev-parse", "--verify", "-q", obj(sha)], ok=(0, 1), want=SHA_RE, final=final)
     return (res.rc == 0) if res.answered else None
 
 
@@ -2266,7 +2268,7 @@ def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
     # CON-537 v2, R5-G: a well-formed id whose object is not in this repository is the same case as an unreadable field:
     # nothing of the target is known. The probe comes BEFORE the ls-tree read, because a failed read is recorded as an
     # unanswered one (blind, exit 6, every run). A probe that does not answer is not settled.
-    there = commit_present(r, repo.abspath, target)
+    there = commit_present(r, repo.abspath, target, final=True)
     if there is None:
         return True
     if not there:
@@ -2358,6 +2360,61 @@ def earlier_marker_verdict(r, repo, earlier, gd):
     return "nothing"
 
 
+def exit_zero_write_unfinished(r, repo, target, recs):
+    """True when, after a write git ended with exit 0 (HEAD at the target, the index the target's), one of the tracked
+    status records ``recs`` [(XY, path)] is a path the write left unfinished, or that cannot be told. CON-537 v2 fix
+    round 2 (RG-2): a status record alone is not proof (a user's edit or a staged file between step 1 and the
+    read-back, or a path that stays modified by a rule of the target, are not the write's). Only a path OF THE TARGET
+    counts, and only in the shapes a write that stopped half-way leaves: the work-tree file is gone (' D': 'unable to
+    create file'), or holds a byte prefix of the content git writes (a partial write: the same compare as the failed-
+    write decision, blob_relation). Its raw blob or the rendered content is a completed path (the CRLF file a new
+    'text' attribute leaves modified); other content is the user's. Cannot be told: the tree, a path or git does not
+    answer, an unreadable or too large file, a configured filter, an attribute file the index does not know, more
+    than BLOB_COMPARE_MAX compares: unfinished (fail closed). Stated cost: a path of the target that a user deletes,
+    or truncates to a prefix of its new content, between step 1 and the read-back is blamed too. Reads: ls-tree,
+    config, cat-file; all final."""
+    tree_raw = read_target_tree(r, repo, target)
+    if tree_raw is None:
+        return True
+    blobs = dict((p, e[1]) for p, e in tree_entries(tree_raw).items())
+    index_listing = []
+    listed = index_gitlinks(r, repo.abspath, final=True, raw=index_listing)
+    if listed is None or not index_listing:
+        return True
+    index_raw, index_lossy = raw_text(index_listing[0])
+    if index_lossy:
+        return True
+    index = index_blob_map(index_raw)
+    abs_b = os.fsencode(repo.abspath)
+    todo = []
+    for xy, p in recs:
+        pb = p.encode("utf-8", "surrogateescape")
+        if pb not in blobs:
+            continue  # not a path of the target: not the write's
+        if xy[1] == "D":
+            return True  # the file the write had to create is not there
+        todo.append(pb)
+    budget = [BLOB_COMPARE_MAX]
+    inputs = []
+    for pb in sorted(todo):
+        status, oid = fs_blob_sha(os.path.join(abs_b, pb), len(blobs[pb]))
+        if status == "absent" or status.startswith("not-regular"):
+            continue  # gone again, or a directory or special file at the path: not a partial write of a file
+        if status != "ok":
+            return True  # unreadable or too large: cannot be told
+        if oid == blobs[pb]:
+            continue  # the target's own blob: the path is complete (it stays modified by a rule of the target)
+        if attribute_file_unaccounted(abs_b, pb, index, blobs):
+            return True
+        if not inputs:
+            inputs.append(render_inputs_configured(r, repo))
+        if inputs[0] is not False:
+            return True
+        if blob_relation(r, repo, pb, blobs[pb], budget) in ("prefix", "undecidable"):
+            return True
+    return False
+
+
 def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
     """True when the write ``op`` that git answered with ``res`` left the repository showing nothing of a half-done
     write (review round 9, RV8-1; ground truth: a merge or checkout that meets a held HEAD.lock or branch ref lock
@@ -2368,7 +2425,8 @@ def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
     NOT read here: git removes its own locks before it answers, so a lock present now is another process's, and the
     next run's in_progress reports it either way. Every read is final; one that does not answer is NOT settled.
     Limit (stated; review round 10 tried and withdrew a 'git status must stay empty' check: it blamed the autostash
-    race fixture, a user's edit made between step 1 and the write). Since CON-537 the work tree is compared too
+    race fixture, a user's edit made between step 1 and the write; the exit-0 read-back repeated that mistake in CON-537
+    v2 and now blames only the shapes a write leaves, exit_zero_write_unfinished). Since CON-537 the work tree is compared too
     (work_tree_left_target_content): a path whose state is one a write leaves (the target's content, as git writes
     it, or a prefix of it; a path the write deleted or added) -> not settled (write-left-changes, the marker is
     kept); a path that cannot be compared -> not settled; content that is neither is a user's edit and stays
@@ -2376,9 +2434,10 @@ def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
     rec = repo.rec
     if res.rc == 0:
         # CON-537 v2 (R5-B): an exit status of 0 is git's word, not the state: 'git checkout --detach' exits 0 after 'error:
-        # unable to create file' (HEAD moves, the file is missing). The write is settled only when the tracked tree reads
-        # back as the index (status -z, tracked paths: any record means a path the write did not finish); a read that does
-        # not answer is not settled. A stage-pin has no work tree of its own. Hidden paths (assume-unchanged, skip-worktree)
+        # unable to create file' (HEAD moves, the file is missing). The tracked tree is read back (status -z, tracked
+        # paths). A record there is the write's only when it is a path the write could have left unfinished
+        # (exit_zero_write_unfinished); a user's edit or staged file, or a status that stays modified by a rule of
+        # the target (a renormalisation), is not (fix round 2, RG-2); a read that does not answer is not settled. A stage-pin has no work tree of its own. Hidden paths (assume-unchanged, skip-worktree)
         # are not shown by that read: a limit (stated), on the owed list.
         if op == "stage-pin":
             return True
@@ -2386,7 +2445,9 @@ def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
         if not back.answered:
             return False
         recs, clean = changed_tracked_records(back.out)
-        return clean and not recs
+        if not clean:
+            return False
+        return not recs or not exit_zero_write_unfinished(r, repo, target, recs)
     if op == "stage-pin":
         if "\ufffd" in rec["path_in_parent"]:
             return False  # a name that cannot be rebuilt from lossy text is not decided (CON-537 round 4, N2)
@@ -4155,7 +4216,7 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
                 f"write-marker-kept:hidden-paths-of-{earlier}"
             )
             tgt = marker_target(gd) if gd else None
-            if tgt and commit_present(r, x.abspath, tgt) is False:
+            if tgt and commit_present(r, x.abspath, tgt, final=True) is False:
                 # R5-G: say WHY the target could not be compared; clear it by fetching the object, or by removing the
                 # marker (the manual) once the hidden paths are checked by hand
                 x.rec["notes"].append(
@@ -4284,7 +4345,7 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
             "write_left_changes"
         ):  # git answered a write that it had half-applied (round 9, RV8-1)
             hints.append(
-                "write-left-changes recovery for {}: git ended a {} with an error after it changed the "
+                "write-left-changes recovery for {}: git ended a {} without finishing it (an error exit, or exit 0 after an error such as 'unable to create file') after it changed the "
                 "repository; inspect 'git -C {} status'; keep any leftovers with 'git -C {} stash push "
                 "--include-untracked -m helix-sync-write-left-changes'; remove a lock file only after making "
                 "sure no git process runs; the marker {} stays until a later --apply finds the tree clean".format(

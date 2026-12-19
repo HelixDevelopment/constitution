@@ -1427,6 +1427,7 @@ MUTANTS = [
 # CON-537 round 5: the round-4 reviewer's RV4* mutants re-expressed on the one-predicate code, and the fixer's own AG* mutants
 RV = ['unit:Con537Round5Matrix,Con537RealGit,Con537RealGitRound4']
 V2 = ['unit:Con537V2Verdict,Con537V2Settle,Con537Round5Matrix,Con537V2PathClass,Con537RealGitRound4']
+V2R2 = ['unit:Con537V2FixRound2,Con537V2Settle']
 MUTANTS += [
     ('RV4A', 'CON-537 r5 (round-4 reviewer RV4A): presence before the write is read at the BASENAME of a hidden path (a sub-directory path looks absent)',
      '        c = fs_path_class(os.path.join(abs_b, p))\n        if c != "a":', '        c = fs_path_class(os.path.join(abs_b, os.path.basename(p)))\n        if c != "a":', RV),
@@ -1506,12 +1507,12 @@ MUTANTS += [
      '        key, has_value, value = line.partition("\\n")', '        key, has_value, value = line.partition(" ")', RV),
     # CON-537 v2 (structural round): R5-A, R5-B, R5-E and the table's own invariants
     ('AH01', 'CON-537 v2 (R5-B): an exit status of 0 settles the write without reading the tree back',
-     '        return clean and not recs', '        return True', V2),
+     '        return not recs or not exit_zero_write_unfinished(r, repo, target, recs)', '        return True', V2),
     ('AH02', 'CON-537 v2 (R5-B): a read-back that does not answer after exit 0 is settled',
      '        if not back.answered:\n            return False\n        recs, clean = changed_tracked_records(back.out)',
      '        if not back.answered:\n            return True\n        recs, clean = changed_tracked_records(back.out)', V2),
     ('AH03', 'CON-537 v2 (R5-B): the read-back ignores a status record whose path is not clean text',
-     '        return clean and not recs', '        return not recs', V2),
+     '        if not clean:\n            return False\n        return not recs or not exit_zero', '        return not recs or not exit_zero', V2),
     ('AH04', 'CON-537 v2 (R5-A): a hidden path that is gone and was there before the write is the user\'s',
      '        return "blame" if was is None or was != "a" else "leave"', '        return "leave"', V2),
     ('AH05', 'CON-537 v2 (R5-A): a hidden path whose class is not known to be one a write leaves is left when the target has no blob',
@@ -1530,6 +1531,25 @@ MUTANTS += [
      '    if not there:\n        return hidden_only_decision(r, repo, pre_hidden)', '    if not there:\n        return True', V2),
     ('AH12', 'CON-537 v2 (R5-G): an object probe that does not answer is read as present',
      '    if there is None:\n        return True\n    if not there:', '    if there is None:\n        there = True\n    if not there:', V2),
+    # CON-537 v2 fix round 2 (review round 2): RG-1, RG-2, OM03, OM09, OM10
+    ('AI01', 'CON-537 v2 r2 (RG-1, reviewer OM04 class): the object probe of the settle decision is not a final read',
+     '    there = commit_present(r, repo.abspath, target, final=True)', '    there = commit_present(r, repo.abspath, target)', V2R2),
+    ('AI02', 'CON-537 v2 r2 (RG-2): an exit-0 write is blamed for every tracked record of a path of the target',
+     '        todo.append(pb)', '        return True', V2R2),
+    ('AI03', 'CON-537 v2 r2 (RG-2, reviewer OM10): an exit-0 write is blamed only for a deleted path, never for a cut-short one',
+     '        if blob_relation(r, repo, pb, blobs[pb], budget) in ("prefix", "undecidable"):\n            return True\n    return False',
+     '        pass\n    return False', V2R2),
+    ('AI04', 'CON-537 v2 r2 (RG-2): a deleted path of the target after exit 0 is not the write\'s',
+     '        if xy[1] == "D":\n            return True  # the file the write had to create is not there', '        if False:\n            return True', V2R2),
+    ('AI05', 'CON-537 v2 r2 (RG-2): a work-tree file equal to the target\'s blob is compared again (a configured filter blames it)',
+     '        if oid == blobs[pb]:\n            continue  # the target\'s own blob: the path is complete (it stays modified by a rule of the target)', '        if False:\n            continue', V2R2),
+    ('AI06', 'CON-537 v2 r2 (RG-2): every record is blamed, also a path that is not a path of the target',
+     '        if pb not in blobs:\n            continue  # not a path of the target: not the write\'s', '        if False:\n            continue', V2R2),
+    ('AI07', 'CON-537 v2 r2 (OM03): target unknown: only a present regular hidden file counts as the write\'s',
+     '        if fs_path_class(os.path.join(abs_b, p)) != "a":\n            return True  # present, and nothing of the target',
+     '        if fs_path_class(os.path.join(abs_b, p)) in ("f", "x"):\n            return True  # present, and nothing of the target', V2R2),
+    ('AI08', 'CON-537 v2 r2 (OM09): target unknown: a hidden path that was unreadable before the write and is gone is not the write\'s',
+     '        if pre_hidden is None or pre_hidden.get(p, "a") != "a":', '        if pre_hidden is None or pre_hidden.get(p, "a") not in ("a", "u"):', V2R2),
 ]
 
 # id -> proof. A mutant listed here may survive; it is reported EQUIVALENT, never KILLED.
@@ -1600,7 +1620,7 @@ def verdict_of(rc, mid):
 
 def run(cmd, env, timeout):
     """Runs one suite in its own session; on timeout the whole group is killed (no orphaned git or engine
-    process survives a hanging mutant) and the status "timeout" is returned, reported as a kill BY TIMEOUT."""
+    process survives a hanging mutant) and the status "timeout" is returned; verdict_of reads it as INCONCLUSIVE (a harness error), never as a kill."""
     t = time.monotonic()
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
     try:
