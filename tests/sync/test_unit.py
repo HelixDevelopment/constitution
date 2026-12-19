@@ -5423,6 +5423,22 @@ class Con537RealGitRound4(RealGitMixin, unittest.TestCase):
         r.run = deaf
         self.assertTrue(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))
 
+    def test_r5g_an_unanswered_probe_of_a_present_target_is_not_settled(self):
+        # the compare would answer False for this clean tree; only the unanswered probe makes it True
+        sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"})
+        self.put(sc[0], "mod.txt", b"old\n")
+        head = self.g(sc[0], "rev-parse", "HEAD").strip()
+        e2, r, rp, gd = self._marker(sc[0], head)
+        real = r.run
+
+        def deaf(cwd, args, *a, **k):
+            if args[:3] == ["rev-parse", "--verify", "-q"] and head in args[3]:
+                return real(cwd, ["version-that-does-not-exist-x"], *a, **k)
+            return real(cwd, args, *a, **k)
+
+        r.run = deaf
+        self.assertTrue(e2.earlier_write_left_hidden(r, rp, "fast-forward", gd))
+
     # ---- N3: render inputs by effective value ----
     def test_rv3_RED_n3_autocrlf_false_does_not_blame_a_users_edit(self):
         sc = self.scenario({"mod.txt": b"old\n"}, {"mod.txt": b"new\n"}, config=(("core.autocrlf", "false"),))
