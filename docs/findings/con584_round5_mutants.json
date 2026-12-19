@@ -1,0 +1,72 @@
+[
+ {
+  "id": "M1",
+  "file": "mask_account_paths.go",
+  "old": "\tif _, err := tx.Exec(`REINDEX`); err != nil {\n\t\treturn fmt.Errorf(\"refused, nothing written: rebuilding the indexes: %w\", err)\n\t}\n",
+  "new": "",
+  "tests": "^TestMaskS4IndexRecordExtraField$"
+ },
+ {
+  "id": "M2",
+  "file": "mask_account_paths.go",
+  "old": "\t\tif err := verifyFinalState(snap, after); err != nil {\n\t\t\treturn 0, err\n\t\t}\n\t\tif held",
+  "new": "\t\t_, _ = snap, after\n\t\tif held",
+  "tests": "^TestMaskS4AffinityLosslessReal$"
+ },
+ {
+  "id": "M3",
+  "file": "mask_account_paths.go",
+  "old": "if busy == 0 && (logFrames <= 0 || logFrames == done) {",
+  "new": "if (logFrames <= 0 || logFrames == done) {",
+  "tests": "^TestMaskS4(CheckpointVerdictTable|BusyOnlyCheckpoint)$"
+ },
+ {
+  "id": "M3b",
+  "file": "mask_account_paths.go",
+  "old": "if busy == 0 && (logFrames <= 0 || logFrames == done) {",
+  "new": "if busy == 0 {",
+  "tests": "^TestMaskS4CheckpointVerdictTable$"
+ },
+ {
+  "id": "M6",
+  "file": "mask_btree_gate.go",
+  "old": "per := usable/5 + 1\n\tvar out",
+  "new": "per := ps/5 + 1\n\tvar out",
+  "tests": "^TestMaskS4Ptrmap"
+ },
+ {
+  "id": "M7",
+  "file": "mask_account_paths.go",
+  "old": "\t\t\treturn where, err\n\t\t}},\n\t\t{\"close\"",
+  "new": "\t\t\t_ = where\n\t\t\treturn \"\", err\n\t\t}},\n\t\t{\"close\"",
+  "tests": "^TestMaskS4DryRunAndApplyAgree"
+ },
+ {
+  "id": "M8",
+  "file": "mask_btree_gate.go",
+  "old": "\t\t\tp++\n",
+  "new": "",
+  "tests": "^TestMaskS4PtrmapPagesArithmetic$"
+ },
+ {
+  "id": "M9",
+  "file": "mask_account_paths.go",
+  "old": "\t\tif held, err := storedGeneratedHoldName(tx, nameRE); err != nil {\n\t\t\treturn 0, err\n\t\t} else if held != \"\" {\n\t\t\treturn 0, fmt.Errorf(\"refused, nothing written: stored generated column %s holds the name and no rewrite",
+  "new": "\t\tif held, err := \"\", error(nil); err != nil {\n\t\t\treturn 0, err\n\t\t} else if held != \"\" {\n\t\t\treturn 0, fmt.Errorf(\"refused, nothing written: stored generated column %s holds the name and no rewrite",
+  "tests": "^TestMaskS4DryRunAndApplyAgree"
+ },
+ {
+  "id": "M10",
+  "file": "mask_account_paths.go",
+  "old": "if !stored {\n\t\t\t\t\tcontinue\n\t\t\t\t}",
+  "new": "if !stored || true {\n\t\t\t\t\tcontinue\n\t\t\t\t}",
+  "tests": "^TestMaskS4StaleStoredGeneratedRefused$"
+ },
+ {
+  "id": "M11",
+  "file": "mask_account_paths.go",
+  "old": "if requireTrackerSchema(ro) == nil {\n\t\t\tif code, msg",
+  "new": "if false {\n\t\t\tif code, msg",
+  "tests": "^TestMaskS4DryRunAndApplyAgree"
+ }
+]

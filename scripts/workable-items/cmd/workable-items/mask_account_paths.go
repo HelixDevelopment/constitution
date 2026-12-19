@@ -154,12 +154,12 @@ func maskAccountPathsCmd(args []string) int {
 	defer ro.Close()
 	if *apply { // a dry run only reads, whatever the file is
 		if err := requireTrackerSchema(ro); err != nil {
-			return fail("--db %s: %v", *dbPath, err)
+			return fail("--db %s: %v%s", *dbPath, err, maskHotJournalHint(abs, err))
 		}
 	}
 	changes, err := planMask(ro, nameRE, roots)
 	if err != nil {
-		return fail("%v", err)
+		return fail("%v%s", err, maskHotJournalHint(abs, err))
 	}
 	perColumn, perItem := maskCounts(changes)
 	fmt.Printf("mask-account-paths: %d cell(s) in %d item(s) hold the account name%s\n",
@@ -167,6 +167,14 @@ func maskAccountPathsCmd(args []string) int {
 	if !*apply {
 		for _, c := range changes {
 			printMaskChange(c, nameRE)
+		}
+		// The same verdict as --apply (S3-4 class, R4-5): the write is run on a
+		// transaction that is always rolled back, and the decoded check runs on what
+		// it would leave. Only for a tracker schema, the only one --apply accepts.
+		if requireTrackerSchema(ro) == nil {
+			if code, msg := maskSimulate(abs, nameRE, roots); code != exitOK {
+				return report(code, "dry run, the same would happen with --apply: %s", msg)
+			}
 		}
 		return exitOK
 	}
@@ -378,6 +386,48 @@ func writeMask(db *sql.DB, abs string, nameRE *regexp.Regexp, roots []string,
 	return n, exitOK
 }
 
+// maskHotJournalHint names the cause when a read fails with "readonly database"
+// and a rollback journal is next to the file: a writer died before it finished and
+// the journal must be played back by a writer (after a backup, §9.2) before this
+// verb can read the file. It changes nothing.
+func maskHotJournalHint(abs string, err error) string {
+	if err == nil || !strings.Contains(err.Error(), "readonly database") {
+		return ""
+	}
+	if st, e := os.Stat(abs + "-journal"); e == nil && st.Size() > 0 {
+		return " (a rollback journal " + filepath.Base(abs) + "-journal is next to the file: an earlier writer did not finish; back the file up, then open it once with a writer so the journal is played back)"
+	}
+	return ""
+}
+
+// maskSimulate runs what --apply does up to and including the decoded check, in a
+// write transaction that is ALWAYS rolled back, so the dry run and --apply give the
+// same verdict for a name that no rewrite removes (a generated column that builds
+// it, a schema DEFAULT). A file it cannot open for writing is not simulated.
+func maskSimulate(abs string, nameRE *regexp.Regexp, roots []string) (int, string) {
+	db, err := sql.Open(maskDriver, abs+"?_foreign_keys=on&_txlock=immediate")
+	if err != nil {
+		return exitOK, ""
+	}
+	defer db.Close()
+	tx, err := db.Begin()
+	if err != nil {
+		return exitOK, "" // read-only file or another writer: nothing to simulate on
+	}
+	defer tx.Rollback()
+	if _, err := applyMask(tx, abs, nameRE, roots); err != nil {
+		return exitUsage, err.Error()
+	}
+	where, err := maskLogicalResidue(tx, nameRE)
+	if err != nil {
+		return exitMaskResidue, "decoded-check: " + err.Error()
+	}
+	if where != "" {
+		return exitMaskResidue, "decoded-check: the name is still present in " + where + ", which this verb does not rewrite"
+	}
+	return exitOK, ""
+}
+
 // applyMask plans, writes, audits and validates inside tx, which it neither
 // commits nor replaces. Every value the rewrite is decided on is read here.
 func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (int, error) {
@@ -404,6 +454,11 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 		}
 		if err := verifyFinalState(snap, after); err != nil {
 			return 0, err
+		}
+		if held, err := storedGeneratedHoldName(tx, nameRE); err != nil {
+			return 0, err
+		} else if held != "" {
+			return 0, fmt.Errorf("refused, nothing written: stored generated column %s holds the name and no rewrite of a cell removes it", held)
 		}
 		return 0, nil
 	}
@@ -1005,13 +1060,18 @@ type cellKey struct{ table, row, col string }
 
 func (k cellKey) String() string { return k.table + " row " + k.row + " column " + k.col }
 
-// cellSnap holds the fingerprint of EVERY cell of every table (generated columns
-// excepted: they follow their base columns), the table list and a hash of the
+// cellSnap holds the fingerprint of EVERY cell of every table (VIRTUAL generated
+// columns excepted: they hold nothing in the file; STORED ones are included), the table list and a hash of the
 // schema.
 type cellSnap struct {
 	cells  map[cellKey][32]byte
 	tables []string
 	schema [32]byte
+	// stored lists the STORED generated columns per table: their values are in the
+	// file, so they are in the snapshot (R4-4). free holds cells whose value follows
+	// a base column the verb itself writes; they are not compared.
+	stored map[string][]string
+	free   map[cellKey]bool
 }
 
 func fpHash(s string) [32]byte { return sha256.Sum256([]byte(s)) }
@@ -1033,7 +1093,7 @@ func snapshotCells(db querier) (*cellSnap, error) {
 	if err != nil {
 		return nil, err
 	}
-	snap := &cellSnap{cells: map[cellKey][32]byte{}}
+	snap := &cellSnap{cells: map[cellKey][32]byte{}, stored: map[string][]string{}}
 	for _, t := range tables {
 		if t.kind != "table" || t.noRowid {
 			return nil, fmt.Errorf("table %s cannot be tracked (%s)", t.name, t.kind)
@@ -1058,8 +1118,11 @@ func snapshotCells(db querier) (*cellSnap, error) {
 		}
 		sel, kept := []string{rid}, []string{}
 		for _, n := range names {
-			if _, g := gen[n]; g {
-				continue
+			if stored, g := gen[n]; g {
+				if !stored {
+					continue
+				}
+				snap.stored[t.name] = append(snap.stored[t.name], n)
 			}
 			// Two expressions per column: the fingerprint, and the REAL itself, whose
 			// bits carry what no SQL text shows (the sign of a zero, R5-4).
@@ -1306,7 +1369,8 @@ func historyPlan(db querier) (historyInfo, error) {
 // item_history sequence row (the last audit id).
 func expectedFinalState(before *cellSnap, changes []maskChange, stampRows map[string][]int64, hist historyInfo,
 	audits []auditRow, stamp string) (*cellSnap, error) {
-	exp := &cellSnap{cells: make(map[cellKey][32]byte, len(before.cells)), tables: before.tables, schema: before.schema}
+	exp := &cellSnap{cells: make(map[cellKey][32]byte, len(before.cells)), tables: before.tables, schema: before.schema,
+		stored: before.stored, free: map[cellKey]bool{}}
 	for k, v := range before.cells {
 		exp.cells[k] = v
 	}
@@ -1318,7 +1382,15 @@ func expectedFinalState(before *cellSnap, changes []maskChange, stampRows map[st
 		return nil
 	}
 	rowKey := func(n int64) string { return strconv.FormatInt(n, 10) }
+	// A STORED generated column of a row the verb writes follows its base column; its
+	// value is not predicted here, and storedGeneratedHoldName checks it separately.
+	freeRow := func(table, row string) {
+		for _, col := range before.stored[table] {
+			exp.free[cellKey{table, row, col}] = true
+		}
+	}
 	for _, c := range changes {
+		freeRow(c.table, rowKey(c.rowid))
 		if err := set(cellKey{c.table, rowKey(c.rowid), c.column}, fpTextOf(c.value), true); err != nil {
 			return nil, err
 		}
@@ -1330,11 +1402,13 @@ func expectedFinalState(before *cellSnap, changes []maskChange, stampRows map[st
 	}
 	for _, a := range audits {
 		for _, r := range stampRows[a.atmID] {
+			freeRow("items", rowKey(r))
 			if err := set(cellKey{"items", rowKey(r), "last_modified"}, fpTextOf(stamp), true); err != nil {
 				return nil, err
 			}
 		}
 		row := rowKey(a.id)
+		freeRow("item_history", row)
 		for col, v := range map[string][32]byte{"id": fpIntOf(a.id), "atm_id": fpTextOf(a.atmID), "event_type": fpTextOf("Updated"),
 			"by": fpTextOf("AI"), "on_date": fpTextOf(stamp[:10]), "reason": fpTextOf(a.reason), "evidence_path": fpNull,
 			"occurred_at": fpNull, "occurred_at_source": fpTextOf("UNKNOWN"), "created_at": fpTextOf(stamp)} {
@@ -1382,6 +1456,9 @@ func verifyFinalState(expected, after *cellSnap) error {
 		bad = append(bad, "the table list changed")
 	}
 	for k, v := range expected.cells {
+		if expected.free[k] {
+			continue
+		}
 		switch a, ok := after.cells[k]; {
 		case !ok:
 			bad = append(bad, k.String()+": deleted")
@@ -1390,7 +1467,7 @@ func verifyFinalState(expected, after *cellSnap) error {
 		}
 	}
 	for k := range after.cells {
-		if _, ok := expected.cells[k]; !ok {
+		if _, ok := expected.cells[k]; !ok && !expected.free[k] {
 			bad = append(bad, k.String()+": added")
 		}
 	}
@@ -1715,8 +1792,18 @@ func maskCheckpoint(db *sql.DB) (string, error) {
 	if err := db.QueryRow(`PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logFrames, &done); err != nil {
 		return "", fmt.Errorf("checkpoint failed, the main file may still hold pages from before the rebuild: %w", err)
 	}
-	if busy != 0 || (logFrames > 0 && logFrames != done) {
-		return fmt.Sprintf("another connection holds the database open; the main file still holds pages from before the rebuild (checkpoint busy=%d, log=%d, checkpointed=%d)", busy, logFrames, done), nil
+	return checkpointVerdict(busy, logFrames, done), nil
+}
+
+// checkpointVerdict is "" when the checkpoint completed (busy 0 and every frame of the
+// log moved), otherwise the reason it did not, saying whether frames remain.
+func checkpointVerdict(busy, logFrames, done int) string {
+	if busy == 0 && (logFrames <= 0 || logFrames == done) {
+		return ""
 	}
-	return "", nil
+	rest := "every frame was checkpointed, but another connection still blocks the end of the checkpoint"
+	if logFrames > 0 && logFrames != done {
+		rest = "the main file still holds pages from before the rebuild"
+	}
+	return fmt.Sprintf("another connection holds the database open; %s (checkpoint busy=%d, log=%d, checkpointed=%d)", rest, busy, logFrames, done)
 }

@@ -598,15 +598,34 @@ order at any offset, Unicode case folded).
 Tests: `mask_account_paths_s3_test.go`. Mutants (each one exact-once replacement, detector the named S3 tests, `-failfast`,
 results in `mutants.txt` of the round): KILLED A1 (record rebuild off in the cells-to-mask path), A2 (off in the zero-cell
 path), A4 (trigger refusal), B1 (checkpoint off), B2 (PASSIVE instead of TRUNCATE; needed a test that the `-wal` is empty
-after the run), B3 (busy ignored), C1 (b-tree stage off), C2 and C3 (error or finding mapped to exit 1), C4 (hook
+after the run), B3 (`if false {`: the whole checkpoint verdict off; it is NOT "busy ignored", a label this document had wrong), C1 (b-tree stage off), C2 and C3 (error or finding mapped to exit 1), C4 (hook
 ignored), C5 (VACUUM error ignored; needed the seam `maskVacuumFault` and its test), D1 and D2 (UTF-16 text refusal off),
 E1 to E3, E5 to E13 (page-level properties of the reader, including E6 overflow-page tail and E8 interior index cells,
 each needing a test written after the first run showed the mutant alive), F1 to F3 (WITHOUT ROWID refusal, first-column
-choice, raw-search stage). SURVIVORS, judged equivalent or not coverable: A3 (`REINDEX` removed: `VACUUM` rebuilds every
-index, so the file is the same), B4 (frames-left check ignored: with `TRUNCATE` the same condition always reports busy),
-E14 and E15 (zeroing the pointer array or the cell regions before the unused-byte search: only removes duplicates of
-searches that already happen), E16 (early return after the first finding). E4 (the lock-byte page of a file over 1 GiB)
-is NOT covered by any test and stays a known gap.
+choice, raw-search stage). SURVIVORS of the round-4 suite, judged equivalent or not coverable: B4 (frames-left check ignored; since round 5 killed
+by `TestMaskS4CheckpointVerdictTable`), E14 and E15 (zeroing the pointer array or the cell regions before the unused-byte
+search: only removes duplicates of searches that already happen), E16 (early return after the first finding). The
+round-4 claim that A3 (`REINDEX` removed) is equivalent was FALSE: `VACUUM` copies index records as they are, so an index
+narrowed after its records were written keeps an undeclared field (reviewer finding R4-2); round 5 kills it with
+`TestMaskS4IndexRecordExtraField`. E4 (the lock-byte page of a file over 1 GiB) is covered since round 5 only by the unit
+test of the pointer-map arithmetic (`TestMaskS4PtrmapPagesArithmetic`), not by a file over 1 GiB.
+
+Round 5 (review round S4, findings R4-1 to R4-12; reviewer mutants killed by the new `mask_account_paths_s4_test.go`):
+M1 REINDEX removed (`TestMaskS4IndexRecordExtraField`), M2 final-state check of the zero-cell path removed
+(`TestMaskS4AffinityLosslessReal`), M3 checkpoint `busy` ignored (`TestMaskS4BusyOnlyCheckpoint`,
+`TestMaskS4CheckpointVerdictTable`), M6 pointer-map spacing from the page size (`TestMaskS4PtrmapWithReservedBytes`,
+`TestMaskS4PtrmapPagesArithmetic`), M7 decoded-check finding dropped
+(`TestMaskS4DryRunAndApplyAgreeOnNamesNoRewriteRemoves`). The mutant list of round 5 is tracked in
+`docs/findings/con584_round5_mutants.json` (run by `docs/findings/con584_round5_run_mutants.py`). The earlier `mutants.txt` and `mut.py` of the author were never tracked; the
+counts of the earlier tally (28 killed, 5 survivors, E4 = 34 distinct mutants) cannot be audited from the branch and are not
+repeated here.
+
+Not covered, stated: a consistent database whose structure nobody listed AND the reader does not parse (the reader
+parses b-tree pages, free-list and overflow; pointer-map pages and the lock-byte page are skipped by number, following
+SQLite's `ptrmapPageno` including its lock-byte shift); auto_vacuum and page sizes 512, 1024, 4096 and 65536 are now
+exercised through the verb (`TestMaskS4PtrmapWithReservedBytes`, reviewer probe P4); a first column that is a hidden or
+generated column is not rewritten (the rewrite uses the first ordinary column); the gate proves the main file holds no
+occurrence in the structures it walks, not that no other structure exists; a file over 1 GiB was not run.
 
 Not covered, stated: a consistent database whose structure nobody listed AND the reader does not parse (the reader
 parses b-tree pages, free-list and overflow; pointer-map pages and the lock-byte page are skipped by number, an

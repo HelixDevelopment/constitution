@@ -269,7 +269,7 @@ it walks every table from the schema, so a new column is covered without an edit
   Then four checks run, in this order: the decoded content
   (every column of `sqlite_master`, every cell of every table, blobs also as UTF-16), the raw bytes of the
   file, `-wal` and `-journal`, and a b-tree gate that reads the pages of the main file itself (each b-tree from every root page the schema lists, every cell
-  payload reassembled across its overflow chain and searched whole, so undeclared record fields and index keys are read, and every unused byte of a page; a page no tree reaches, or a free page, is refused). Every search folds Unicode case (simple folding as Go's `(?i)` does it; a multi-character fold such as `ß` to `SS` is not applied) and looks for the name as UTF-8 and as
+  payload reassembled across its overflow chain and searched whole, so undeclared record fields and index keys are read, and the unused bytes of every b-tree, overflow and free-list page it reads (pointer-map pages and the lock-byte page are skipped by number, as SQLite places them); a page no tree reaches, or a free page, is refused). Every search folds Unicode case (simple folding as Go's `(?i)` does it; a multi-character fold such as `ß` to `SS` is not applied) and looks for the name as UTF-8 and as
   UTF-16 in both byte orders at EITHER byte offset (a name in a blob or a page need not be 2-byte aligned).
   Every stage after the commit answers exit 4 when it fails or finds the name (one error site); exit 1 is only for a run that wrote nothing.
   The success line is printed only when all of them found nothing. It says what was searched; it does not claim that no structure nobody listed holds the name.
@@ -284,7 +284,11 @@ it walks every table from the schema, so a new column is covered without an edit
 - With `--apply` the file must be a tracker database (an `items` table with the
   columns `atm_id`, `type`, `status`, `title`); any other file is refused before
   it is opened for writing, so the tracker schema is never created inside it.
-  A dry run only reads and accepts any SQLite file.
+  A dry run accepts any SQLite file. It never changes the file, but it is not a pure read: for a tracker schema
+  it runs the whole `--apply` write in a transaction that is always rolled back and reports the same verdict
+  (exit 1 or 4) that `--apply` would end with, so a name that no cell rewrite removes (a generated column that builds it,
+  a schema `DEFAULT`) is reported on the dry run too; and on a WAL database it can leave `-wal` and `-shm` files
+  beside the main file (their sizes were not measured). A hot rollback journal next to the file is named in the refusal.
 - A column declared `DATE`, `DATETIME` or `TIMESTAMP` is read as text like any other
   (every column is read through an expression), so a dry run and `--apply` see the
   same cells. A relative `--db` is made absolute even when `PWD` is unset.
@@ -315,7 +319,7 @@ it walks every table from the schema, so a new column is covered without an edit
 - Each cell is written with `UPDATE OR ABORT` (a table's `ON CONFLICT REPLACE`
   never deletes another row to make room) and read back. The final-state check
   is independent of the writes: before the first write a snapshot holds, for
-  EVERY cell of every table (the `sqlite_*` tables included), a hash of its
+  EVERY cell of every table (the `sqlite_*` tables and STORED generated columns included; VIRTUAL generated columns hold nothing in the file and are not), a hash of its
   storage class and exact bytes (`hex()`, because `quote()` stops at a NUL byte;
   a REAL also adds its IEEE bits, because SQLite prints `-0.0` as `0.0`), and
   the expected final value of every cell is computed from that snapshot and the

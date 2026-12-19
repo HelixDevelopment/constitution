@@ -105,12 +105,11 @@ func btreeResidue(raw []byte, nameRE *regexp.Regexp) (string, error) {
 	// Every page must be read: tree pages and overflow pages above, plus the pages
 	// that hold no data (pointer map, lock-byte page).
 	if binary.BigEndian.Uint32(raw[52:56]) != 0 {
-		per := f.usable/5 + 1
-		for p := 2; p <= f.npages; p += per {
+		for _, p := range ptrmapPages(f.npages, f.usable, f.ps) {
 			f.reached[p] = true
 		}
 	}
-	if lb := 1073741824/f.ps + 1; lb <= f.npages {
+	if lb := lockBytePage(f.ps); lb <= f.npages {
 		f.reached[lb] = true
 	}
 	for p := 1; p <= f.npages; p++ {
@@ -373,4 +372,30 @@ func masterRoot(rec []byte) (uint32, error) {
 		return uint32(v), nil
 	}
 	return 0, fmt.Errorf("schema record root page column has type %d", t)
+}
+
+// lockBytePage is the page that holds SQLite's lock byte (PENDING_BYTE, offset
+// 2^30): it holds no data and no b-tree reaches it.
+func lockBytePage(ps int) int { return 1073741824/ps + 1 }
+
+// ptrmapPages lists the pointer-map pages of an auto_vacuum file of npages pages,
+// following SQLite's ptrmapPageno: every usable/5+1 pages from page 2, and a
+// pointer-map page that would fall on the lock-byte page moves to the next page
+// (the lock-byte page itself is then not a pointer-map page). The spacing uses the
+// USABLE size (page size minus the reserved bytes), not the page size.
+func ptrmapPages(npages, usable, ps int) []int {
+	per := usable/5 + 1
+	var out []int
+	for k := 0; ; k++ {
+		p := 2 + k*per
+		if p > npages {
+			return out
+		}
+		if p == lockBytePage(ps) {
+			p++
+		}
+		if p <= npages {
+			out = append(out, p)
+		}
+	}
 }
