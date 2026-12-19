@@ -73,6 +73,12 @@ expect G5 2 'BLIND-OR-EMPTY' bash "$engine" generate "$r/scripts" "$r/def.tsv" "
 expect G6 0 '^CM-ZA	IMPLEMENTED	' bash "$engine" generate "$r/scripts" "$r/def.tsv" "$r/corpus.md"
 # G13: an unreadable non-gate registry refuses (both the exit in the subshell and the caller's `|| exit`)
 expect G13 2 'BLIND: GATE_LEDGER_NONGATE_FILE' env GATE_LEDGER_NONGATE_FILE="$r/nosuch.list" bash "$engine" generate "$r/scripts" "$r/def.tsv" "$r/corpus.md"
+# G16: a registered non-gate entry matches by `/`+suffix (the `*/entry` branch of is_nongate; review gm_s5 census L260)
+mkdir -p "$r/scripts/gates/sub" "${root:?}/ngd"
+printf '#!/usr/bin/env bash\nGATE="CM-ZC"\n' > "$r/scripts/gates/sub/cm_zc.sh"; printf 'Gate `CM-ZC` is named here.\n' >> "$r/corpus.md"
+git -C "$r" add -A >/dev/null 2>&1
+printf 'cm_zc.sh\n' > "${root:?}/ngd/ng.list"
+expect G16a 0 '^CM-ZC	UNIMPLEMENTED' env GATE_LEDGER_NONGATE_FILE="${root:?}/ngd/ng.list" bash "$engine" generate "$r/scripts" "$r/def.tsv" "$r/corpus.md"
 # G7: PATH without git
 stubbin="${root:?}/nogit"; mkdir -p "$stubbin"
 for t in bash cat dirname tr wc mktemp find sort head cut grep sed awk rm mv printf env realpath readlink; do
