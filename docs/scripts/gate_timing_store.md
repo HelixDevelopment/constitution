@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-19 |
 | Last modified | 2026-12-19T16:00:00Z |
 | Status | active |
@@ -38,7 +38,7 @@ Default store: `${XDG_STATE_HOME:-$HOME/.local/state}/helix-constitution/gate_ti
 
 ## Verdicts and exit codes
 
-A check that exits 124 (`timeout(1)` fired) or 137 (it had to KILL the check after the 5 s grace) gets the verdict `TIMEOUT` only when its wall time reached the budget (200 ms slack); a gate's own inner timeout or a SIGKILL before the budget is `FAIL`. The sweep result is then `FAIL` (exit 1); `TIMEOUT` is never `PASS`. `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. PASS needs the number of checks run to equal the number of rows the registry declares (a check that reads the registry through an inherited stdin, a last row with no trailing newline, or a row with an empty column cannot be skipped unnoticed: the BLIND message says "N of M declared check(s) ran"), AND every declared check to have passed. A declared count that cannot be computed is BLIND, never a guess; a lost record (`store_fail`) makes the sweep `BLIND` (exit 2) unless a `FAIL` already decided it. The report exits 2 for an absent, unreadable, empty or partly malformed store.
+A check that exits 124 (`timeout(1)` fired) or 137 (it had to KILL the check after the 5 s grace) gets the verdict `TIMEOUT` only when its wall time reached the budget (200 ms slack); a gate's own inner timeout or a SIGKILL before the budget is `FAIL`. The sweep result is then `FAIL` (exit 1); `TIMEOUT` is never `PASS`. `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. PASS needs the set of checks that ran to equal the set the registry declares. The registry is parsed once (awk, empty fields kept) into a snapshot that the run loop reads, so the declared set and the run set come from one parser; a malformed row (empty id, rule, kind or runner, fewer than 4 columns) is run as a BLIND check and an unterminated last row is run like any other. The ids that ran are compared with the declared ids, and any difference (a check that consumed or edited the snapshot) is BLIND (the message says "N check(s) ran of M declared" or "the ids that ran differ from the declared ids"), AND every declared check to have passed. A declared count that cannot be computed is BLIND, never a guess; a lost record (`store_fail`) makes the sweep `BLIND` (exit 2) unless a `FAIL` already decided it. The report exits 2 for an absent, unreadable, empty or partly malformed store.
 
 ## Edge cases
 

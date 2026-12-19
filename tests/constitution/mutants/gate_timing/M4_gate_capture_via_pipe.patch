@@ -4,8 +4,8 @@
          wait "$LAST_PGID"; rc=$?
      else
          # shellcheck disable=SC2086
--        ( trap '' TTIN TTOU; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null &
-+        ( trap '' TTIN TTOU; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) 2>&1 </dev/null | cat >"$cap" &
+-        ( trap '' TTIN TTOU; trap - INT QUIT; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null &
++        ( trap '' TTIN TTOU; trap - INT QUIT; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) 2>&1 </dev/null | cat >"$cap" &
          LAST_PGID=$!
          wait "$LAST_PGID"; rc=$?
      fi

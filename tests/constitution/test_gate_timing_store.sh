@@ -85,6 +85,13 @@ run() { # <registry> [extra...] -> OUT, RC, WALL (seconds)
     OUT="$(bash "$SWEEP" --root "$ROOT" --registry "$1" --quiet "${@:2}" 2>&1 </dev/null)"; RC=$?
     t1=$(date +%s); WALL=$((t1 - t0))
 }
+run_dfl() { # like run, but the sweep starts with SIGINT/SIGQUIT at their defaults (a nohup/background launcher would
+    # hand them down ignored, and signals ignored at shell entry cannot be reset by `trap -`)
+    OUT="$(python3 -I -c 'import signal,subprocess,sys
+signal.signal(signal.SIGINT, signal.SIG_DFL); signal.signal(signal.SIGQUIT, signal.SIG_DFL)
+r=subprocess.run(["bash",sys.argv[1],"--root",sys.argv[2],"--registry",sys.argv[3],"--quiet"]+sys.argv[4:],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+sys.stdout.write(r.stdout.decode()); sys.exit(r.returncode)' "$SWEEP" "$ROOT" "$1" "${@:2}")"; RC=$?
+}
 jq_py() { python3 -I -c "$1" "$STORE"; }
 
 # ── T1 ────────────────────────────────────────────────────────────────────
@@ -317,12 +324,25 @@ expect_eq "T13 every line is valid JSON" "$(python3 -I -c 'import json,sys;print
 hdr14='check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\n'
 { printf "$hdr14"; printf 'ZZ-A\t§t\tgate\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; printf 'ZZ-B\t§t\tgate\t%s\t-\tn\t-' "$tmpd/failing.sh"; } > "$tmpd/r-nonl.tsv"
 run "$tmpd/r-nonl.tsv" --timing-store off
-expect_eq "T14 unterminated last row (a FAILING gate) -> BLIND exit 2, not PASS" "$RC" "2"
-case "$OUT" in *'SWEEP-RESULT|BLIND|'*) ok "T14 SWEEP-RESULT is BLIND" ;; *) bad "T14 result: $(printf '%s' "$OUT" | grep SWEEP-RESULT)" ;; esac
-case "$OUT" in *'1 of 2 declared check(s) ran'*) ok "T14 the message says how many declared checks ran" ;; *) bad "T14 message: $(printf '%s' "$OUT" | tail -3)" ;; esac
+expect_eq "T14 unterminated last row (a FAILING gate) is RUN -> FAIL exit 1, never PASS" "$RC" "1"
+case "$OUT" in *'SWEEP|ZZ-B|FAIL|'*) ok "T14 the unterminated last row ran and failed" ;; *) bad "T14 ZZ-B did not run: $(printf '%s' "$OUT" | head -3)" ;; esac
 { printf "$hdr14"; printf 'ZZ-A\t§t\tgate\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; printf 'ZZ-E\t\tgate\t%s\t-\tn\t-\n' "$tmpd/failing.sh"; } > "$tmpd/r-emptycol.tsv"
 run "$tmpd/r-emptycol.tsv" --timing-store off
 expect_eq "T14 a row with an empty column (fields shift) -> BLIND exit 2, not PASS" "$RC" "2"
+
+# T14b: two malformations that used to cancel out in a count comparison (round-2 GT-R2-1, RV3)
+mkf() { printf '#!/usr/bin/env bash\necho "%s"; exit %s\n' "$2" "$3" > "$tmpd/$1"; }
+{ printf "$hdr14"; printf 'ZZ-A\t§t\tgate\t\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; printf 'ZZ-B\t§t\tgate\t%s\t-\tn\t-' "$tmpd/failing.sh"; } > "$tmpd/r-comp.tsv"
+run "$tmpd/r-comp.tsv" --timing-store off
+if [ "$RC" -ne 0 ] && case "$OUT" in *'SWEEP-RESULT|PASS'*) false ;; *) true ;; esac; then ok "T14b empty runner + unterminated FAILING row: not PASS (rc $RC)"; else bad "T14b compensating rows read as PASS: $(printf '%s' "$OUT" | head -3)"; fi
+case "$OUT" in *'SWEEP|ZZ-B|FAIL|'*) ok "T14b the FAILING gate ran" ;; *) bad "T14b ZZ-B never ran" ;; esac
+{ printf "$hdr14"; printf '\tZZ-C\tgate\tgate\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; printf 'ZZ-B\t§t\tgate\t%s\t-\tn\t-' "$tmpd/failing.sh"; } > "$tmpd/r-comp2.tsv"
+run "$tmpd/r-comp2.tsv" --timing-store off
+if [ "$RC" -ne 0 ] && case "$OUT" in *'SWEEP-RESULT|PASS'*) false ;; *) true ;; esac; then ok "T14b shifted leading column + unterminated FAILING row: not PASS (rc $RC)"; else bad "T14b r-comp2 read as PASS: $(printf '%s' "$OUT" | head -3)"; fi
+{ printf "$hdr14"; printf 'ZZ-A\t§t\tgate\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; printf 'ZZ-R\t§t\tgate\t\t-\tn\t-\n'; } > "$tmpd/r-emptyrunner.tsv"
+run "$tmpd/r-emptyrunner.tsv" --timing-store off
+expect_eq "T14b a terminated registry with one empty-runner row -> BLIND exit 2, not PASS" "$RC" "2"
+case "$OUT" in *'SWEEP|ZZ-R|BLIND|2|malformed registry row'*) ok "T14b the empty-runner row is reported as a malformed row" ;; *) bad "T14b no malformed-row line: $(printf '%s' "$OUT" | head -4)" ;; esac
 
 # ── T15: a lost record outranks SKIP (GT-B1: RV04) ─────────────────────────
 mkdir -p "$tmpd/sab3"
@@ -379,6 +399,71 @@ printf '#!/bin/bash\ncase "$*" in *"only="*) echo garbage; exit 0 ;; esac\nexec 
 PATH="$tmpd/awkbin:$PATH" run "$tmpd/r-ok.tsv" --timing-store off
 expect_eq "T20 a non-numeric declared count -> BLIND exit 2, not PASS" "$RC" "2"
 case "$OUT" in *'declared check count could not be computed'*) ok "T20 the message names the cause" ;; *) bad "T20 message: $(printf '%s' "$OUT" | head -3)" ;; esac
+
+mk skip3b.sh 'echo "SKIP c"; exit 3'
+{ printf "$hdr14"; printf 'ZZ-S\t§t\tgate\t%s\t-\tn\t-\n' "$tmpd/skip3b.sh"; printf 'ZZ-R\t§t\tgate\t\t-\tn\t-\n'; } > "$tmpd/r-skipbad.tsv"
+run "$tmpd/r-skipbad.tsv" --timing-store off
+expect_eq "T14b a SKIP plus a malformed row -> BLIND exit 2, not PARTIAL-SKIP 4" "$RC" "2"
+
+# ── T14c: the loop and the declared set disagree (a check that edits the registry snapshot) ──
+# Fault injection: a check finds the sweep's snapshot (same TMPDIR) and (1) appends a further row = MORE ran
+# than declared, (2) rewrites a later row's id in place = same count, different ids. Both must be BLIND.
+mk cmore.sh 'for f in "${TMPDIR:?}"/tmp.*/registry.snap; do [ -f "$f" ] && [ ! -e "$f.done" ] && : > "$f.done" && printf "OK\037ZZ-X\037§t\037gate\037%s\037-\037n\037-\037.\n" "'"$tmpd"'/fast.sh" >> "$f"; done; echo "PASS ok"; exit 0'
+reg "$tmpd/r-more.tsv" "ZZ-A:$tmpd/cmore.sh" "ZZ-B:$tmpd/fast.sh"
+TMPDIR="$tmpd" run "$tmpd/r-more.tsv" --timing-store off
+expect_eq "T14c more checks ran than declared -> BLIND exit 2" "$RC" "2"
+case "$OUT" in *'the ids that ran differ'*) bad "T14c count mismatch reported as an id mismatch" ;; *'3 check(s) ran of 2 declared'*) ok "T14c the count mismatch is named (and is not the id-set message)" ;; *) bad "T14c message: $(printf '%s' "$OUT" | tail -4 | tr '\n' ' ')" ;; esac
+mk cswap.sh 'for f in "${TMPDIR:?}"/tmp.*/registry.snap; do [ -f "$f" ] && python3 -I -c "import sys; p=sys.argv[1]; b=open(p,\"rb\").read(); open(p,\"wb\").write(b.replace(b\"ZZ-B\",b\"ZZ-Q\"))" "$f"; done; echo "PASS ok"; exit 0'
+reg "$tmpd/r-swap.tsv" "ZZ-A:$tmpd/cswap.sh" "ZZ-B:$tmpd/fast.sh"
+TMPDIR="$tmpd" run "$tmpd/r-swap.tsv" --timing-store off
+expect_eq "T14c same count but different ids -> BLIND exit 2" "$RC" "2"
+case "$OUT" in *'the ids that ran differ from the declared ids'*) ok "T14c the id mismatch is named" ;; *) bad "T14c id message: $(printf '%s' "$OUT" | tail -4 | tr '\n' ' ')" ;; esac
+
+# ── T21: checks must not start with SIGINT ignored (GT-R2-2) ─────────────────
+mk sigign.sh 'python3 -I -c "import subprocess,signal,sys; p=subprocess.Popen([\"sleep\",\"5\"]); p.send_signal(signal.SIGINT); sys.exit(0 if p.wait()==-signal.SIGINT else 1)"; r=$?; [ "$r" -eq 0 ] && echo "PASS child took SIGINT" || echo "FAIL child ignored SIGINT"; exit "$r"'
+reg "$tmpd/r-sigign.tsv" "ZZ-SIGIGN:$tmpd/sigign.sh"
+run_dfl "$tmpd/r-sigign.tsv" --timing-store off
+expect_eq "T21 a gate that SIGINTs its own child PASSes (as on main)" "$RC" "0"
+mk sigmask.sh 'm="$(awk "/^SigIgn/{print \$2}" /proc/$$/status)"; if [ $(( 0x$m & 2 )) -eq 0 ]; then echo "PASS INT not ignored ($m)"; exit 0; else echo "FAIL INT ignored ($m)"; exit 1; fi'
+reg "$tmpd/r-sigmask.tsv" "ZZ-SIGMASK:$tmpd/sigmask.sh"
+run_dfl "$tmpd/r-sigmask.tsv" --timing-store off
+expect_eq "T21 the check's SigIgn mask does not include SIGINT" "$RC" "0"
+
+# ── T22: INT and TERM to the sweep reap the running check and exit 130 (GT-R2-4) ──
+mk longcheck.sh 'echo $$ > "${PIDF:?}"; sleep 60; exit 0'
+reg "$tmpd/r-long.tsv" "ZZ-LONG:$tmpd/longcheck.sh"
+for sig in INT TERM; do
+    export PIDF="$tmpd/long.pid"; rm -f -- "${PIDF:?}"
+    res="$(python3 -I - "$SWEEP" "$ROOT" "$tmpd/r-long.tsv" "$sig" "$PIDF" <<'PY'
+import os, signal, subprocess, sys, time
+sweep, root, reg, sig, pidf = sys.argv[1:6]
+p = subprocess.Popen(["bash", sweep, "--root", root, "--registry", reg, "--quiet", "--timing-store", "off"],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                     preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+for _ in range(100):
+    if os.path.exists(pidf) and open(pidf).read().strip(): break
+    time.sleep(0.1)
+cpid = int(open(pidf).read().strip()) if os.path.exists(pidf) else 0
+time.sleep(0.5)
+p.send_signal(getattr(signal, "SIG" + sig))
+try:
+    rc = p.wait(timeout=20)
+except subprocess.TimeoutExpired:
+    p.kill(); rc = -999
+time.sleep(1)
+alive = 1
+try:
+    os.kill(cpid, 0)
+except OSError:
+    alive = 0
+if alive and cpid > 1:
+    os.kill(cpid, 9)
+print("rc=%d check_alive=%d" % (rc, alive))
+PY
+)"
+    expect_eq "T22 $sig to the sweep: exit 130, the check is gone" "$res" "rc=130 check_alive=0"
+done
+unset PIDF
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1

@@ -4,7 +4,7 @@
 #
 # ── Purpose ──────────────────────────────────────────────────────────────────
 # Replays every REPLAYABLE mutant patch in tests/constitution/mutants/gate_timing/*.patch
-# (M1-M6 the author's, RM01-RM11 the round-1 reviewer's, RM12-RM17 for the input-class fixes, RM18-RM26 for the round-2 fixes: declared count, reap of the process group and its pgid guards, report verdict set, escape cap;
+# (M1-M6 the author's, RM01-RM11 the round-1 reviewer's, RM12-RM17 for the input-class fixes, RM18-RM27 for the round-2 fixes: declared count, reap of the process group and its pgid guards, report verdict set, escape cap; RV1, RV3 and RM28-RM32 for round 3: count and id-set comparison, empty runner, signal reset, signal handler, bad rows;
 # timeout removed or kill-after dropped on either path, stdin not /dev/null, TIMEOUT counted as
 # PASS, store failure swallowed or outranking FAIL, escaping/tier/validation removed, default store
 # in the tree, the report accepting malformed input) onto a private copy of the sweep, the store
@@ -18,7 +18,7 @@
 #   GT_MUTANTS="RM01 M3" restricts the run to the named patches (baseline always runs).
 #   `[ok]`/`[FAIL]` per mutant + `RESULT tests=N failures=N`. 0 all killed, 1 a mutant survived.
 # ── Side-effects / Dependencies ──────────────────────────────────────────────
-#   mktemp copy removed on exit (guarded); a `.gate_timing/` that a mutant (RM14) created in the real root is removed too. bash, patch, coreutils. About 45 s per mutant
+#   mktemp copy removed on exit (guarded); the suite runs from a scratch copy so a mutant's stray `.gate_timing/` (RM14) lands in scratch, never in the real checkout. bash, patch, coreutils. About 45 s per mutant
 #   (the suite has hang cases), so the full list takes a quarter of an hour.
 # ── Cross-references ─────────────────────────────────────────────────────────
 #   §1.1, §11.4.115(F), docs/scripts/gate_timing_store.md
@@ -36,19 +36,21 @@ bad() { fail=$((fail + 1)); total=$((total + 1)); printf '[FAIL] %s\n' "$1"; }
 
 tmpd="$(mktemp -d)" || { echo "[FAIL] mktemp"; exit 1; }
 [ -n "$tmpd" ] && [ -d "$tmpd" ] || { echo "[FAIL] mktemp gave no dir"; exit 1; }
-pre_existing_gt=0; [ -e "$ROOT/.gate_timing" ] && pre_existing_gt=1
-# a mutant that writes its store INTO the swept root (RM14) would dirty the real checkout: remove what the run created
-trap 'rm -rf -- "${tmpd:?}"; [ "$pre_existing_gt" -eq 1 ] || rm -rf -- "${ROOT:?}/.gate_timing"' EXIT
+# the suite runs from a COPY under $tmpd/<name>/tests/constitution, so its ROOT is the scratch tree: a mutant
+# that writes its store INTO the swept root (RM14) writes into scratch, never into the real checkout.
+trap 'rm -rf -- "${tmpd:?}"' EXIT
 
 fresh() { # <name> -> copy the files under test into $tmpd/<name>/scripts
     mkdir -p "$tmpd/$1/scripts/lib" "$tmpd/$1/scripts/gates"
     cp "$ROOT/scripts/verify-all-constitution-rules.sh" "$tmpd/$1/scripts/"
     cp "$ROOT/scripts/lib/gate_timing_store.sh" "$ROOT/scripts/lib/constitution_rule_audits.sh" "$tmpd/$1/scripts/lib/"
     cp "$ROOT/scripts/gates/gate_timing_report.sh" "$ROOT/scripts/gates/gate_timing_report.py" "$tmpd/$1/scripts/gates/"
+    mkdir -p "$tmpd/$1/tests/constitution"
+    cp "$SUITE" "$tmpd/$1/tests/constitution/"
 }
 run_suite() {
     SWEEP_UNDER_TEST="$tmpd/$1/scripts/verify-all-constitution-rules.sh" REPORT_UNDER_TEST="$tmpd/$1/scripts/gates/gate_timing_report.sh" \
-        timeout 300 bash "$SUITE" >"$tmpd/$1.out" 2>&1
+        timeout 300 bash "$tmpd/$1/tests/constitution/test_gate_timing_store.sh" >"$tmpd/$1.out" 2>&1
 }
 same_as_baseline() { # <name>
     local f
@@ -59,7 +61,7 @@ same_as_baseline() { # <name>
 }
 
 fresh baseline
-if run_suite baseline; then ok "baseline: the unmutated copy passes the suite"; else bad "baseline: unmutated copy fails: $(tail -3 "$tmpd/baseline.out" | tr '\n' ' ')"; fi
+if run_suite baseline; then ok "baseline: the unmutated copy passes the suite"; else bad "baseline: unmutated copy fails: $(grep '^\[FAIL\]' "$tmpd/baseline.out" | head -5 | cut -c1-200 | tr '\n' ' ')"; fi
 
 n=0
 for p in "$MUTANTS"/*.patch; do
@@ -72,7 +74,7 @@ for p in "$MUTANTS"/*.patch; do
     if same_as_baseline "$name"; then bad "$name: patch changed nothing"; continue; fi
     if run_suite "$name"; then bad "$name: SURVIVED (the suite still passes)"; else ok "$name: killed ($(grep -c '^\[FAIL\]' "$tmpd/$name.out") failing case(s))"; fi
 done
-if [ -z "${GT_MUTANTS:-}" ]; then [ "$n" -ge 32 ] || bad "fewer than 32 mutant patch files found ($n)"; fi
+if [ -z "${GT_MUTANTS:-}" ]; then [ "$n" -ge 39 ] || bad "fewer than 39 mutant patch files found ($n)"; fi
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1

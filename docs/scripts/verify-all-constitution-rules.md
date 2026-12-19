@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-19T16:00:00Z |
 | Status | active |
@@ -113,8 +113,10 @@ so nothing a check said is swallowed.
 | --- | --- | --- |
 | 0 | `PASS` | every declared check ran and passed |
 | 1 | `FAIL` | at least one check failed — §11.4.32(3)/(4): each FAIL is a directed entry and a Reopened/Bug tracker item |
-| 2 | `BLIND` | a check could not be decided, a requested timing store could not be written (or lost a record), fewer checks ran than the registry declares (an unterminated last row, an empty column), or an instrument probe failed; includes an empty registry, an unreadable one, an unresolvable `--only`, and a broken audit configuration. **Never a pass.** |
+| 1 | `TIMEOUT` | a check exceeded `--timeout` (exit 124/137 after the budget really elapsed): the check's verdict is `TIMEOUT` and the sweep exits 1, like a FAIL; never a pass |
+| 2 | `BLIND` | a check could not be decided, a requested timing store could not be written (or lost a record), the checks that ran differ from the registry's declared set (a malformed row — empty id, rule, kind or runner, fewer than 4 columns — is a BLIND check, never skipped), or an instrument probe failed; includes an empty registry, an unreadable one, an unresolvable `--only`, and a broken audit configuration. **Never a pass.** |
 | 4 | `PARTIAL-SKIP` | nothing failed, but at least one check was skipped for absent topology (e.g. no hub engine checked out). A partial sweep, never a §11.4.32 PASS. |
+| 130 | interrupted | INT or TERM reached the sweep: the running check's process group was killed and the sweep exited without a verdict |
 
 A built-in audit's exit 4 (configuration error) maps to BLIND; a delegated
 gate's exit 4 maps to SKIP (the house meaning of 4 for gates). `timeout`'s 124
@@ -152,7 +154,7 @@ A usage error (for example an invalid `--timeout`) exits 4 before any check runs
 
 ## Timing store and TIMEOUT verdict
 
-Each check's wall time, verdict and tier is appended to a per-user JSONL store outside the audited tree (`--timing-store FILE|off`); `--timeout` must be a whole number of seconds (anything else is a usage error). A check over `--timeout` gets the verdict `TIMEOUT` (sweep result FAIL, never PASS) and checks are captured to a file so a background grandchild cannot stall the sweep. PASS is affirmative (the sweep must run as many checks as the registry declares, and every one must pass). `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. Details: `docs/scripts/gate_timing_store.md`.
+Each check's wall time, verdict and tier is appended to a per-user JSONL store outside the audited tree (`--timing-store FILE|off`); `--timeout` must be a whole number of seconds (anything else is a usage error). A check over `--timeout` gets the verdict `TIMEOUT` (sweep result FAIL, never PASS) and checks are captured to a file so a background grandchild cannot stall the sweep. PASS is affirmative (the checks that ran must be exactly the checks the registry declares, both taken from one parse of the registry, and every one must pass). `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. Details: `docs/scripts/gate_timing_store.md`.
 
 ## Related scripts
 
@@ -194,9 +196,4 @@ runtime bound, 13 lack their §1.1 paired test, 12 need device/network topology,
 
 ## Last verified
 
-2026-12-05 — `tests/constitution/test_verify_all_constitution_rules.sh` 336/336
-(was 156/155 before this change: one pre-existing RED, assertion A1, which froze
-the registry size at "six" and had been failing since the registry grew), and
-`gate_coverage` alone: PASS over 372 gate scripts in ~2.9 s. The earlier 36/36 +
-17/17 figures and the `checks=6` full-tree run describe the pre-remediation
-sweep and are kept as the historical baseline.
+2026-12-19 — `tests/constitution/test_verify_all_constitution_rules.sh` 338 cases, 2 failures (both assertion A20, `gate_coverage` over the real tree reports FAIL 377; the same two failures occur on main before this item, not caused by it); `tests/constitution/test_gate_timing_store.sh` 132/0; `tests/constitution/test_gate_timing_no_leak.sh` 5/0; `tests/constitution/test_gate_timing_store_mutation.sh` 39 patches, all killed.

@@ -1,11 +1,11 @@
 --- a/scripts/verify-all-constitution-rules.sh
 +++ b/scripts/verify-all-constitution-rules.sh
-@@ -436,7 +436,7 @@
-     RESULT="FAIL"; rc_out=1
- elif [ "$n_storefail" -gt 0 ]; then
-     RESULT="BLIND"; rc_out=2   # the timing instrument lost records: never a PASS
--elif [ "$n_blind" -gt 0 ] || [ "$n_checks" -ne "$declared" ]; then
-+elif [ "$n_blind" -gt 0 ]; then
-     RESULT="BLIND"; rc_out=2   # fewer checks ran than the registry declares: BLIND whatever the counters say
- elif [ "$n_skip" -gt 0 ]; then
-     RESULT="PARTIAL-SKIP"; rc_out=4
+@@ -449,7 +449,7 @@
+ # NOTE: the declared id set and the ids that ran are compared below; a loop that ended early or a check that
+ # consumed the snapshot leaves the sets different, which is BLIND.
+ MISMATCH=""
+-if [ "$n_checks" -ne "$declared" ]; then MISMATCH="count"
++if false; then MISMATCH="count"
+ elif ! LC_ALL=C sort "$RAN_IDS" | cmp -s - "$DECL_IDS"; then MISMATCH="ids"; fi
+ 
+ # --only naming an undeclared check is a BLIND (a typo must not read as a pass)
