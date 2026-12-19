@@ -114,11 +114,19 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   on every exit path (§11.4.287(C)(3)).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
-#   bash >= 4.4 (mapfile -d), find, sort, awk, stat, cat, timeout (coreutils; without it the PDF extractor
+#   bash >= 4.4 (mapfile -d), find, sort, awk, stat, cat, mktemp, timeout (coreutils; without it the PDF extractor
 #   is unbounded and the gate says so); `pdftotext` (poppler) only for the PDF arm, and
 #   only when PDFs are in scope. No python3, no network.
 #
 # ── Honest boundaries (§11.4.6) ─────────────────────────────────────────────
+#   * Round 5 (G6S-R4): EVERY extractor invocation reads stdin from /dev/null (the earlier claim that the loop's
+#     the loop stdin redirect made the probe's guard redundant was false: the probe runs outside the loop). Each extraction writes
+#     to its OWN mktemp file in the 0700 scratch directory, removed after reading (no file: BLIND), so a writer left behind
+#     by one extraction cannot reach another pair. Discovery uses `find -H`: symlinked directories and symlinked `.md` files
+#     inside the root are NOT followed. The path fence matches the root-relative path, so a --root under .fc_worktrees/ or
+#     submodules/ is measured. A dangling or special-file twin (a link to /dev/stdin, a FIFO) is a defect or UNVERIFIED and is
+#     never opened. A TERM/INT/HUP during scratch creation sets a flag and exits once the cleanup trap is armed. A path with a
+#     newline is printed with the two characters `\n`.
 #   * ONE control probe decides the extractor state. It proves the extractor can read the
 #     probe file; an extractor that passes it and then misreads a valid PDF still produces
 #     a false PDF H1-ABSENT FAIL (single-probe limit, G6-R5-3).
@@ -194,9 +202,10 @@ while [ $# -gt 0 ]; do
         --no-pdf)    do_pdf=0; shift ;;
         --quiet)     quiet=1; shift ;;
         -h|--help)
-            awk 'NR>1 && /^#/ { sub(/^# ?/, ""); print; seen=1; next }
-                 NR>1 && /^$/ { if (seen) exit; next }
-                 NR>1 { exit }' "${BASH_SOURCE[0]}"
+            awk 'NR<=2 { next }
+                 /^#/ { sub(/^# ?/, ""); print; seen=1; next }
+                 /^$/ { if (seen) exit; next }
+                 { exit }' "${BASH_SOURCE[0]}"
             exit 0 ;;
         *) blind USAGE "unknown argument '$1'; nothing was measured." ;;
     esac
@@ -233,15 +242,20 @@ h1_of() {
 }
 # text_carries <file> <normalised-h1> [html|pdf] — does the rendered bytes carry that H1?
 # Prints yes / no; exit 2 = HTML unreadable, 3 = PDF with no extractable text,
-# 4 = the PDF extractor failed on this file (the caller has already proven it can see).
+# 4 = the PDF extractor failed on this file (the caller has already proven it can see),
+# 5 = no scratch file for the extractor output could be made.
+# EVERY extraction writes to its OWN fresh file (mktemp) that is removed as soon as it was read (G6S-R4-3): a process an
+# extractor left behind holds only ITS file (already removed), so it can never write into the next pair's output.
 text_carries() {
-    local f="$1" want="$2" kind="$3" txt xrc
+    local f="$1" want="$2" kind="$3" txt xrc xf
     case "$kind" in
-        pdf) pdf_run -q "$f" - >"$needle_dir/extract.txt" 2>/dev/null; xrc=$?
+        pdf) xf="$(mktemp -- "$needle_dir/extract.XXXXXX" 2>/dev/null)" || { echo 1; return 5; }
+             pdf_run -q "$f" - >"$xf" 2>/dev/null; xrc=$?
+             txt=""; [ "$xrc" -ne 0 ] || txt="$(cat -- "$xf" 2>/dev/null)"
+             rm -f -- "$xf"
              [ "$xrc" -eq 0 ] || { echo "$xrc"; return 4; }
-             txt="$(cat -- "$needle_dir/extract.txt" 2>/dev/null)"
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
-        *)   [ -r "$f" ] || return 2
+        *)   [ -f "$f" ] && [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;
     esac
     printf '%s' "$txt" | norm | grep -Fq -- "$want" && echo yes || echo no
@@ -256,24 +270,45 @@ text_carries() {
 # signal and taught operators to bypass the gate (§11.4.201(1)). The fence is DATA
 # and is printed, so an exclusion is never silent.
 EXCLUDE_GLOBS='*/.git/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/docs/qa/*|*/.codegraph/*|*/.fc_worktrees/*'
-# ONE scratch directory, its name chosen BEFORE it is created and the trap set FIRST, so a TERM at any
-# instant leaves nothing behind (G6S-R3-7); the pair list lives inside it, so one removal covers both.
-needle_dir=""
+# ONE scratch directory, its name chosen BEFORE it is created and the trap set FIRST, so a TERM after the trap leaves nothing behind
+# (G6S-R3-7). While the directory is being created TERM, INT and HUP only set a flag: the shell waits for the creating child to end,
+# then leaves through the EXIT trap, which removes what the child made (G6S-R4-8: a TERM that ends the shell BEFORE its child's mkdir
+# returns would run the cleanup on a directory that does not exist yet, and the child would then create it). The pair list lives
+# inside the directory, so one removal covers both. The name carries the pid and two random numbers: two runs sharing one TMPDIR do
+# not collide (G6S-R4-9; the collision of two simultaneous runs is made improbable by RANDOM, not impossible, and is not asserted).
+needle_dir=""; term_seen=""
 cleanup() { [ -n "${needle_dir:-}" ] && [ -d "$needle_dir" ] && rm -rf -- "${needle_dir:?}"; return 0; }
 trap cleanup EXIT
+trap 'term_seen=129' HUP; trap 'term_seen=130' INT; trap 'term_seen=143' TERM
 needle_dir="${TMPDIR:-/tmp}/cmxdvv_needle.$$.${RANDOM}${RANDOM}"
-if [ -e "$needle_dir" ] || ! ( umask 077; mkdir -- "$needle_dir" ) 2>/dev/null; then needle_dir=""; blind USAGE "could not create the scratch directory; nothing was measured."; fi
+if [ -e "$needle_dir" ] || ! ( umask 077; mkdir -- "$needle_dir" ) 2>/dev/null; then
+    needle_dir=""   # an existing entry of that name is not ours, a failed mkdir made nothing: neither may be removed
+    [ -z "$term_seen" ] || exit "$term_seen"
+    blind USAGE "could not create the scratch directory; nothing was measured."
+fi
+trap - HUP INT TERM
+[ -z "$term_seen" ] || exit "$term_seen"
+# every scratch file is made 0600 whatever the caller umask is: created here under umask 077, later writes only truncate them
+( umask 077; : > "$needle_dir/pairs.list"; : > "$needle_dir/probe.pdf"; : > "$needle_dir/probe.out"; : > "$needle_dir/needle.md"; : > "$needle_dir/needle.html" ) 2>/dev/null
 pairs_file="$needle_dir/pairs.list"
 
-# NUL-delimited, so a newline (or a space) in a directory name cannot split a path (G6S-R3-8); `find -H` descends a
-# --root that is itself a symlink (G6S-R3-4). The whole list is read into an array BEFORE the walk and the walk's stdin is
-# /dev/null, so nothing the walk runs can consume the list (G6S-R3-1).
-find -H "$root" -name '*.md' -type f -not -path '*/.git/*' -not -path '*/docs/qa/*' \
-     -not -path '*/submodules/*' -not -path '*/node_modules/*' -not -path '*/third_party/*' \
-     -not -path '*/.codegraph/*' -not -path '*/.fc_worktrees/*' \
-     -print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \
+# NUL-delimited, so a newline (or a space) in a directory name cannot split a path (G6S-R3-8); `find -H` descends a --root that is
+# itself a symlink (G6S-R3-4) and descends NOTHING else that is a symlink: a symlinked directory inside the tree is not entered and a
+# symlinked `.md` is not a document of this tree (`-type f`), a boundary stated in the header (G6S-R4-6). The whole list is read into
+# an array BEFORE the walk and the walk's stdin is /dev/null, so nothing the walk runs can consume the list (G6S-R3-1).
+find -H "$root" -name '*.md' -type f -print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \
     || blind UNVERIFIED "the document walk failed for root=$root; nothing was measured."
-mapfile -d '' -t pairs_arr <"$pairs_file" || blind UNVERIFIED "the pair list could not be read back for root=$root; nothing was measured."
+mapfile -d '' -t all_md <"$pairs_file" || blind UNVERIFIED "the pair list could not be read back for root=$root; nothing was measured."
+# The fence is matched against each path RELATIVE TO the root (with a leading slash), never against the absolute path: a --root that
+# itself lies below a fenced name (the project's own `.fc_worktrees/` vehicles, a vendored `submodules/` checkout) is measured, not
+# silently emptied (G6S-R4-11). Only directories BELOW the root are fenced.
+pairs_arr=()
+for _p in "${all_md[@]}"; do
+    case "/${_p#"$root"/}" in
+        */.git/*|*/docs/qa/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/.codegraph/*|*/.fc_worktrees/*) ;;
+        *) pairs_arr+=("$_p") ;;
+    esac
+done
 total_md="${#pairs_arr[@]}"
 echo "$GATE: exclusion fence — $EXCLUDE_GLOBS (third-party and captured-evidence trees are not this project's documents)"
 
@@ -316,15 +351,18 @@ n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_che
 for md in "${pairs_arr[@]}"; do
     n_seen=$((n_seen + 1))
     html="${md%.md}.html"
-    [ -f "$html" ] || continue
+    # a twin ENTRY that exists but is not a regular file (a dangling link, a directory, a device, /dev/stdin) is a twin whose content
+    # cannot be read: the pair is discovered and the twin is a defect, never a silently undiscovered pair (G6S-R4-10)
+    { [ -e "$html" ] || [ -L "$html" ]; } || continue
     n_pairs=$((n_pairs + 1))
     rel="${md#$root/}"
     h1="$(h1_of "$md")"
     sz="$(stat -L -c %s "$html" 2>/dev/null || echo 0)"
     src_unreadable=0; [ -r "$md" ] || src_unreadable=1
-    record_fail() { n_fail=$((n_fail + 1)); fail_lines="${fail_lines}FAIL: $1 $2"$'\n'; [ "$quiet" -eq 1 ] || echo "   FAIL: $1 $2"; }
+    # a path with a newline would print over two lines: it is shown with the two characters \n (G6S-R4-12)
+    record_fail() { local p="${1//$'\n'/\\n}" m="${2//$'\n'/\\n}"; n_fail=$((n_fail + 1)); fail_lines="${fail_lines}FAIL: $p $m"$'\n'; [ "$quiet" -eq 1 ] || echo "   FAIL: $p $m"; }
 
-    [ "$sz" -ge "$min_bytes" ] || record_fail "$html" "DEGENERATE ($sz bytes < floor $min_bytes) — the twin is empty or an error page, so it carries nothing (§11.4.168)"
+    [ ! -f "$html" ] || [ "$sz" -ge "$min_bytes" ] || record_fail "$html" "DEGENERATE ($sz bytes < floor $min_bytes) — the twin is empty or an error page, so it carries nothing (§11.4.168)"
     if [ "$src_unreadable" -eq 1 ]; then
         record_fail "$md" "UNVERIFIED — the source could not be read, so its H1 and its twins are UNCONFIRMED (§11.4.168)"
         continue
@@ -336,7 +374,7 @@ for md in "${pairs_arr[@]}"; do
     case "$(text_carries "$html" "$h1" html)" in
         yes) : ;;
         no)  record_fail "$html" "H1-ABSENT — the source H1 '$h1' does not appear in the rendered bytes, so this twin was not rendered from $rel (§11.4.168)" ;;
-        *)   record_fail "$html" "UNVERIFIED — the HTML could not be read; its content is UNCONFIRMED" ;;
+        *)   record_fail "$html" "UNVERIFIED — the HTML twin could not be read (unreadable, a dangling link, or not a regular file); its content is UNCONFIRMED" ;;
     esac
     # STALE is ADVISORY here, never a FAIL: mtime parity is §11.4.60's mandate and it is
     # already owned by cm_docs_composite_sync.sh + cm_universal_markdown_export_sync.sh.
@@ -348,9 +386,13 @@ for md in "${pairs_arr[@]}"; do
     if [ "$(stat -L -c %Y "$html" 2>/dev/null || echo 0)" -lt "$(stat -L -c %Y "$md" 2>/dev/null || echo 0)" ]; then
         echo "   ADVISORY: $html predates its source $rel — mtime parity is §11.4.60's, owned by CM-DOCS-COMPOSITE-SYNC, not a FAIL here"
     fi
-    if [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then
+    if [ "$do_pdf" -eq 1 ] && { [ -e "${md%.md}.pdf" ] || [ -L "${md%.md}.pdf" ]; }; then
         pdf="${md%.md}.pdf"
         psz="$(stat -L -c %s "$pdf" 2>/dev/null || echo 0)"
+        if [ ! -f "$pdf" ]; then
+            record_fail "$pdf" "UNVERIFIED — the PDF twin could not be read (a dangling link, or not a regular file); its content is UNCONFIRMED (§11.4.168)"
+            continue
+        fi
         [ "$psz" -ge "$min_bytes" ] || record_fail "$pdf" "DEGENERATE ($psz bytes < floor $min_bytes) (§11.4.168)"
         if [ "$pdf_state" != ok ]; then
             no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf"
@@ -359,6 +401,7 @@ for md in "${pairs_arr[@]}"; do
             case "$prc" in
                 0) n_pdf_checked=$((n_pdf_checked + 1)); [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
                 3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
+                5) blind UNVERIFIED "no scratch file could be made for the extractor output, so the PDF twin $pdf could not be measured; nothing further was measured." ;;
                 *) record_fail "$pdf" "PDF-UNREADABLE — pdftotext (proven able to extract by the control probe) $(rc_text "${pc_out:-?}") on this file, so it could not be read (corrupt, truncated, or an extractor fault; the cause is not determined here) (§11.4.168)" ;;
             esac
         fi

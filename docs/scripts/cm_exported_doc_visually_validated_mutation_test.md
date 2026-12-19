@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-18 |
 | Last modified | 2026-12-18T14:00:00Z |
 | Status | active |
@@ -71,4 +71,8 @@ and reported separately, never counted as a pass.
 - WALK tree of 14 classes (in order, reversed, rotated; long, spaced and upper-case directory names; case-tie pair; lone md dirs) checked for the exact ordered FAIL lines, with a draining extractor shim that kills any stdin leak; RL (symlinked root), NL (newline directory name) and TERM (TERM during a slow mkdir leaves TMPDIR empty) cells.
 - Every cell runs with `CMXDVV_PDFTOTEXT_TIMEOUT=20` (the timeout cells set their own) and checks TMPDIR for leaked scratch (TL1).
 - All 19 reviewer mutants of review G6S-R3 plus controls K1-K3 and round-4 mutants NLN1, RS1, STL1, TRP1, UNR1, PIPE1 are adopted; each must die in a named cell.
-- EQ1 (remove `</dev/null` in `pdf_run` only) and EQ2 (remove the loop's `done </dev/null` only) are documented EQUIVALENTS: each is covered by the other, so the test requires them to survive and fails if either dies.
+- EQ1, EQ2 and EQ12 (stdin guards) were wrongly documented as equivalents in revision 3; round 5 kills them with the stdin-state cell (closed, open pipe, finite file). Documented equivalents added in round 5: TRP1 (the creation-time signal handlers only set a flag, so arming the EXIT trap just after clearing them changes no reachable state) and RA8 (`-eq` to `-ge` on `n_seen`/`total_md`: n_seen is incremented once per array element, so it can never exceed total_md).
+
+## Round-5 axes (G6S-R4)
+
+The WALK class table gained axes (cells derive from the axis, not from single defects): defect combinations within one pair (S x H x P triples, forward and reversed order); the symlink kind of each twin (HTML, PDF, dangling, symlinked directories and `.md` files inside the root); near-miss H1 twins (prefix, suffix, case, mid-word); caller stdin state (closed, open pipe, finite file); an extractor that leaves a writer behind (including a TERM-ignoring session-detached grandchild); extractor-output file creation failure; scratch mode under `umask 022`; unique scratch names for concurrent runs; TERM during scratch creation; `--root` under `.fc_worktrees/` or `submodules/`; `--help`; a path with a newline in a FAIL line. `CMXDVV_LIGHT=1` skips the 456-cell matrix and the old-mutant kill checks (it still builds every mutant); it is a fast iteration aid, not a proof. A run without `pdftotext` reports PDF-needing mutants as skipped, not SURVIVED.

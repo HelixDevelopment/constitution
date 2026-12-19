@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-18 |
 | Last modified | 2026-12-18T14:00:00Z |
 | Status | active |
@@ -74,3 +74,12 @@ complete. See [the mutation test guide](cm_exported_doc_visually_validated_mutat
 
 - [`cm_exported_doc_visually_validated_mutation_test`](cm_exported_doc_visually_validated_mutation_test.md) — the paired §1.1 test
 - `scripts/gates/cm_docs_composite_sync.sh` — owns modification-time parity (§11.4.60)
+
+## Round-5 behaviour notes (G6S-R4)
+
+- Every extractor invocation reads stdin from /dev/null; each PDF extraction writes to its own `mktemp` file in the 0700 scratch directory (removed after reading), so a writer left behind by one extraction cannot reach another pair's output. No scratch file means BLIND.
+- Discovery uses `find -H`; symlinked directories and symlinked `.md` files inside the root are not followed. The path fence is applied to the root-relative path, so a `--root` that itself lies under `.fc_worktrees/` or `submodules/` is measured.
+- A dangling or non-regular twin (symlink to /dev/stdin, FIFO) is a defect or UNVERIFIED, never skipped. A tiny HTML twin is DEGENERATE even when its source has no H1 or is unreadable.
+- A path containing a newline is printed with the newline as the two characters `\n`.
+- TERM/INT/HUP during scratch creation set a flag and exit after the trap is armed; nothing is left in TMPDIR.
+- `--help` prints the header block.

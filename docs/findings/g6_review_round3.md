@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-18 |
 | Last modified | 2026-12-18T14:00:00Z |
 | Status | active |
@@ -127,4 +127,4 @@ Review G6S-R2 (head `6092c458`, NO-GO, `/mnt/DATA7TB/claude-tmp/reviews/g6s_r2/r
 | R3-11 no-pdftotext SKIP wording nit | NOT done. |
 | R3-12 trailers | New commits carry `Roadmap-Item: CON-PENDING-TRIAGE-G6` directly above `Co-Authored-By`. Old commits not rewritten; trailers to restate before any push: `180d87a2`, `854da404`, `137cc111`, `942f2af2` (`UNFILED - owed (triage group 6)`), `6709f823`, `6092c458` (`Roadmap-Item` in the body, not a trailer). |
 
-Documented equivalents: EQ1 and EQ2 (each of the two `</dev/null` guards is redundant while the other is present); the test requires both to survive.
+CORRECTION (round 5, G6S-R4-1/R4-2): EQ1 and EQ2 were claimed equivalent here and are NOT: the control-probe extraction runs outside the loop, so the loop's `done </dev/null` never protected it, and an HTML twin that is a symlink to /dev/stdin reads the caller's stdin. They are now killed by the stdin-state cell; see `g6_review_round4.md`.
