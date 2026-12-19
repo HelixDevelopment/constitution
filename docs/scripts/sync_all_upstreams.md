@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-18T12:00:00Z |
+| Last modified | 2026-12-18T23:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -58,7 +58,7 @@ nothing about that repository, never changes it, and reports `BLIND` (exit 6) or
   target tree's content is reported `write-left-changes:<op>` (FAILED, marker kept) rather than read as settled
   (CON-537). Untracked and deleted paths are compared too, through `git cat-file --filters` (eol, smudge, ident); a
   prefix of the target is a partial write and is blamed. Content equal to none of these is a user's edit and stays
-  settled; what cannot be decided is not settled. Names are compared as exact bytes; case folding, a changed `.gitattributes`, a configured smudge or process filter, an `autocrlf` or `eol` that converts, and an undecodable listing are not decided (blamed); an assume-unchanged or skip-worktree path (`git status` cannot show them) is judged by whether it was there before the write, and the next run keeps the marker for one the write may have removed. Cost: one extra `git status`, one `git ls-tree` on every failed write whose status read is clean, one `git ls-files -v -z` (plus one right before every merge or checkout), up to two `git config` reads and up to 64 `git cat-file` calls ([inventory](../findings/con537_settle_decision_inventory.md)).
+  settled; what cannot be decided is not settled. Names are compared as exact bytes; case folding, a changed `.gitattributes`, a configured smudge or process filter, an `autocrlf` or `eol` that converts, and an undecodable listing are not decided (blamed); an assume-unchanged or skip-worktree path, and an ignored file the target adds (`git status` cannot show them), is judged by ONE rule (`hidden_path_verdict`: its state now, its index and target entries, its state before the write, so a removal, a half-written or rendered content, and a mode or type change by the write are the write's, and a user's edit or a path the write never reached is not), and the next run asks the same function the same question on the marker's recorded target and recorded pre-write state, so the two decisions cannot differ. Cost: one extra `git status`, one `git ls-tree` on every failed write whose status read is clean, one `git ls-files -v -z` (plus one right before every merge or checkout), up to two `git config` reads and up to 64 `git cat-file` calls; on the next run the same reads plus one `git ls-files -s -z` for every earlier-write marker whose status is clean, also one that is then cleared ([inventory](../findings/con537_settle_decision_inventory.md)).
 - **No terminal prompt and no askpass program** (`GIT_ASKPASS` and `core.askPass` emptied, no terminal). A
   credential helper or an ssh program *you* configured still runs — that is your configuration, not the engine's.
 

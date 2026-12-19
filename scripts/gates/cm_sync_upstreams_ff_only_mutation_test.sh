@@ -473,7 +473,7 @@ case_ C537-CATFILE-SHAPE-ANY-OBJECT 1 py 'and SHA_RE.fullmatch(rest[2])
         raise GitRefused("cat-file'
 case_ C537-CATFILE-SHAPE-TEXTCONV 1 py 'and rest[0] == "--filters"' 'and rest[0] in ("--filters", "--textconv", "-p")'
 case_ C537-LSFILES-V-OK128 1 py 'r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0,), final=final)' 'r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0, 128), final=final)'
-case_ C537-RENDER-INPUTS-OK128 1 py 'r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)' 'r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1, 128), final=True)'
+case_ C537-RENDER-INPUTS-OK128 1 py 'r.run(repo.abspath, ["config", "-z", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)' 'r.run(repo.abspath, ["config", "-z", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1, 128), final=True)'
 case_ C537-LSFILES-V-SHAPE-ANY 1 py '            ["-v", "-z"],
 ' '            ["-v", "-z"], ["-v", "-z", "--", "x"],
 '

@@ -2882,8 +2882,8 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
     ):  # RV9-2 / Z11: a too-large or unreadable marker is 'unknown', never None
         mp = os.path.join(self.d, E.WRITE_MARKER)
         with open(mp, "w") as f:
-            f.write(json.dumps({"op": "fast-forward", "pad": "x" * 5000}))
-        self.assertEqual(E.fs_read(mp, 4096)[0], "too-large")
+            f.write(json.dumps({"op": "fast-forward", "pad": "x" * (E.MARKER_READ_CAP + 10)}))
+        self.assertEqual(E.fs_read(mp, E.MARKER_READ_CAP)[0], "too-large")
         self.assertEqual(E.read_marker(self.d), "unknown")
         os.unlink(mp)
         with open(mp, "w") as f:
@@ -3977,8 +3977,13 @@ class Con537ForwardFix(unittest.TestCase):
                 return ("exit", tree_rc, tree_out, "")
             if args[0] == "config" and args[1] == "--get":  # core.ignorecase; config_rc 1 = unset
                 return ("exit", config_rc, ignorecase, "")
-            if args[0] == "config" and args[1] == "--get-regexp":  # filter.* / core.autocrlf / eol / attributesfile
-                return ("exit", inputs_rc, inputs, "")
+            if args[0] == "config" and list(args[1:3]) == ["-z", "--get-regexp"]:  # filter.* / core.autocrlf / eol / attributesfile
+                z = ""  # ``inputs`` is written as 'key value' lines; the real answer under -z is 'key NL value NUL'
+                for ln in inputs.split("\n"):
+                    if ln:
+                        k, sp, v = ln.partition(" ")
+                        z += k + ("\n" + v if sp else "") + "\0"
+                return ("exit", inputs_rc, z, "")
             if args[0] == "ls-files":  # -v -z: the assume-unchanged / skip-worktree tags
                 return ("exit", hidden_rc, hidden, "")
             if args[0] == "cat-file":
@@ -4583,10 +4588,10 @@ class Con537ForwardFix(unittest.TestCase):
             tree += self.tree_rec("100644", self.hash_obj(b"target\n"), n)
             status += " M %s\0" % n
         _, r = self.run_cmp(status, tree, cat={"a": "target\n", "b": "target\n", "c": "target\n"})
-        self.assertEqual(len([a for _, a in r.seen if a[:2] == ("config", "--get-regexp")]), 1)
+        self.assertEqual(len([a for _, a in r.seen if a[:3] == ("config", "-z", "--get-regexp")]), 1)
         self.put("raw", b"target\n")  # the raw compare decides: no config read at all
         _, r2 = self.run_cmp(" M raw\0", self.tree_rec("100644", self.hash_obj(b"target\n"), "raw"))
-        self.assertEqual([a for _, a in r2.seen if a[0] == "config" and a[1] == "--get-regexp"], [])
+        self.assertEqual([a for _, a in r2.seen if a[0] == "config" and a[1:3] == ("-z", "--get-regexp")], [])
 
     def test_inv_i24_hidden_paths(self):
         # skip-worktree / assume-unchanged paths are not in the status read
@@ -4623,7 +4628,7 @@ class Con537ForwardFix(unittest.TestCase):
         for tag in ("h", "s", "f", "z", "S"):
             self.assertTrue(self.run_cmp("", "", index_out=index, hidden=tag + " x\0")[0], tag)  # gone: blamed (unknown before)
         self.assertFalse(self.run_cmp("", "", index_out=index, hidden="H x\0")[0])  # an ordinary tag is nothing
-        self.assertFalse(self.run_cmp("", "", index_out=index, hidden="h x\0", pre_hidden=frozenset())[0])  # absent before
+        self.assertFalse(self.run_cmp("", "", index_out=index, hidden="h x\0", pre_hidden={})[0])  # absent before
 
     def test_inv_i42_ignored_clobber_names_that_decode_alike_only_ever_add_a_hit(self):
         # the decoded-names class, safe direction: an ignored file and a target path that differ only in undecodable
@@ -4644,7 +4649,19 @@ class Con537ForwardFix(unittest.TestCase):
 
     def test_inv_i39_next_run_hidden_read_that_does_not_answer_keeps_the_marker(self):
         def script(repo, args):
+            if args[0] == "ls-files" and args[1] == "-s":
+                empty = E.RawText("")
+                empty.raw = b""
+                return ("exit", 0, empty, "")
             if args[0] == "ls-files" and args[1] == "-v":
+                return ("exit", 128, "", "boom")
+            raise AssertionError(args)
+
+        self.assertTrue(E.earlier_write_left_hidden(scripted_runner(script), E.Repo(self.tmp, ".", 0, None), "fast-forward", self.tmp))
+
+    def test_inv_i39_next_run_index_read_that_does_not_answer_keeps_the_marker(self):
+        def script(repo, args):
+            if args[0] == "ls-files" and args[1] == "-s":
                 return ("exit", 128, "", "boom")
             raise AssertionError(args)
 
@@ -4758,12 +4775,9 @@ class Con537ForwardFix(unittest.TestCase):
                 E.check_git_args(bad)
 
 
-class Con537RealGit(unittest.TestCase):
-    """The compare against REAL git (a fresh engine copy, the real spawn point). Every member of the class 'what a
-    failed git write can leave in the work tree' is made by a REAL failed ``git merge --ff-only``: the file-size limit
-    (RLIMIT_FSIZE, SIGXFSZ ignored, the EFBIG shape of a full disk) hits the new index (index.lock) or a work-tree
-    file, after the work tree was changed; HEAD and the index are left unchanged. The oracle is the state git left
-    (read by the test with git itself), the object under test is write_settled."""
+class RealGitMixin:
+    """Helpers shared by the real-git classes (CON-537 round 5, R4-G: a subclass of a test class re-ran every parent test,
+    39 tests ran twice): a fake-HOME git environment, ``scenario`` (a real failed ff-only merge) and ``settled``."""
 
     GIT = __import__("shutil").which("git")
 
@@ -4883,6 +4897,14 @@ class Con537RealGit(unittest.TestCase):
         rp.rec["head_before"] = head
         return e2.write_settled(r, rp, "fast-forward", tid, e2.GitResult(True, 128, "", "", None), idx0,
                                 self._pre_hidden.get(repo))
+
+
+class Con537RealGit(RealGitMixin, unittest.TestCase):
+    """The compare against REAL git (a fresh engine copy, the real spawn point). Every member of the class 'what a
+    failed git write can leave in the work tree' is made by a REAL failed ``git merge --ff-only``: the file-size limit
+    (RLIMIT_FSIZE, SIGXFSZ ignored, the EFBIG shape of a full disk) hits the new index (index.lock) or a work-tree
+    file, after the work tree was changed; HEAD and the index are left unchanged. The oracle is the state git left
+    (read by the test with git itself), the object under test is write_settled."""
 
     # -- the members; each asserts the state git left and then the verdict (False = a half-done write is shown) --
     def test_real_modified_path_holding_the_target_is_not_settled(self):
@@ -5212,7 +5234,7 @@ class Con537RealGit(unittest.TestCase):
         self.assertFalse(self.settled(*sc))  # not provable without running the program: not settled
 
 
-class Con537RealGitRound4(Con537RealGit):
+class Con537RealGitRound4(RealGitMixin, unittest.TestCase):
     """CON-537 round 4 (review round 3, N1 to N5): the hidden-path class (index tag x what the target does x work-tree
     state before and after x the next run's marker decision), the decoded-names class, and the render-inputs rule.
     Reviewer tests of round 3 (harness/reviewer_tests_r3.py) are adopted here as test_rv3_*."""
@@ -5261,7 +5283,7 @@ class Con537RealGitRound4(Con537RealGit):
             os.unlink(os.path.join(r, "local.cfg"))
 
         sc = self.scenario({"keep.txt": b"k\n", "local.cfg": b"committed defaults\n"}, {"local.cfg": None}, before_fail=sparse)
-        self.assertEqual(self._pre_hidden[sc[0]], frozenset())
+        self.assertEqual(self._pre_hidden[sc[0]], {})
         self.assertTrue(self.settled(*sc))
         self._pre_hidden[sc[0]] = None
         self.assertFalse(self.settled(*sc))
@@ -5630,6 +5652,513 @@ class Con537RealGitRound4(Con537RealGit):
         whys = [a.get("why") for a in rec.get("actions", [])]
         self.assertNotIn("write-left-changes:fast-forward", whys, whys)
         self.assertFalse(marker)
+
+
+class Con537Round5Matrix(unittest.TestCase):
+    """CON-537 round 5: the state x operation x immediate/next-run matrix of the ONE hidden-path predicate. Every cell is
+    run end to end with real git in a throwaway repository: a real failed write (``git merge --ff-only`` for a
+    fast-forward, ``git checkout --detach`` for follow-pin and advance-pin; EFBIG via RLIMIT_FSIZE with SIGXFSZ ignored,
+    or a held index.lock), then (1) the immediate decision (write_settled, with the hidden paths read before the write
+    and passed through the marker's own encoding) and (2) the NEXT run's decision, made on a marker written for that
+    write (the run()'s order: git status shows changes -> kept; else earlier_marker_verdict). The property every cell
+    must hold: with a clean status the next run keeps the marker exactly when the immediate decision said not settled.
+    The reviewer's round-4 scenarios (harness/probe4.py) and mutants RV4A..RV4AD are adopted here; the expected verdict of
+    every cell is derived by hand from the state model in hidden_path_verdict, not from the engine's answer."""
+
+    GIT = __import__("shutil").which("git")
+    AU, SW = "--assume-unchanged", "--skip-worktree"
+    USER = b"a user edit made in the window\n"
+    OPS = (("fast-forward", "merge"), ("follow-pin", "checkout"), ("advance-pin", "checkout"))
+
+    def setUp(self):
+        saved = dict((k, os.environ.get(k)) for k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM"))
+        os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+        os.environ["GIT_CONFIG_NOSYSTEM"] = "1"
+        self.addCleanup(RealGitMixin._restore_env, saved)
+
+    # -- helpers (bytes end to end: a name need not be UTF-8) --
+    def g(self, repo, *a, check=True):
+        import subprocess
+
+        p = subprocess.run([self.GIT, "-C", repo, "-c", "user.email=t@e", "-c", "user.name=t", "-c", "commit.gpgsign=false", *a],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=check)
+        return p.stdout
+
+    @staticmethod
+    def full(repo, rel):
+        return os.path.join(os.fsencode(repo), rel if isinstance(rel, bytes) else os.fsencode(rel))
+
+    def put(self, repo, rel, spec):
+        import shutil
+
+        f = self.full(repo, rel)
+        if os.path.lexists(f):
+            if os.path.isdir(f) and not os.path.islink(f):
+                shutil.rmtree(f)
+            else:
+                os.unlink(f)
+        if spec is None:
+            return
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        if isinstance(spec, tuple) and spec[0] == "l":
+            os.symlink(spec[1], f)
+            return
+        with open(f, "wb") as fh:
+            fh.write(spec[1] if isinstance(spec, tuple) else spec)
+        os.chmod(f, 0o755 if isinstance(spec, tuple) and spec[0] == "x" else 0o644)
+
+    def hide(self, repo, *flag_paths):
+        for flag, rel in flag_paths:
+            self.g(repo, "update-index", flag, "--", os.fsdecode(rel))
+
+    def build(self, base, tgt, force=()):
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="con537m.")
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        repo = os.path.join(tmp, "r")
+        os.mkdir(repo)
+        self.g(repo, "init", "-q", "-b", "main")
+        for i in range(400):
+            self.put(repo, "pad_%03d.txt" % i, b"pad %d\n" % i)
+        for rel, spec in base.items():
+            self.put(repo, rel, spec)
+        self.g(repo, "add", "-A")
+        for rel in force:
+            if os.path.lexists(self.full(repo, rel)):
+                self.g(repo, "add", "-f", "--", os.fsdecode(rel))
+        self.g(repo, "commit", "-qm", "base")
+        for rel, spec in tgt.items():
+            self.put(repo, rel, spec)
+        self.g(repo, "add", "-A")
+        for rel in force:
+            if os.path.lexists(self.full(repo, rel)):
+                self.g(repo, "add", "-f", "--", os.fsdecode(rel))
+        self.g(repo, "commit", "-qm", "target")
+        tid = self.g(repo, "rev-parse", "HEAD").decode().strip()
+        self.g(repo, "reset", "-q", "--hard", "HEAD~1")
+        return repo, tid
+
+    def fail_write(self, repo, tid, how, fsize=8192, indexlock=False):
+        import resource
+        import signal
+        import subprocess
+
+        def lim():
+            if fsize:
+                signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+                resource.setrlimit(resource.RLIMIT_FSIZE, (fsize, fsize))
+
+        ilock = os.path.join(repo, ".git", "index.lock")
+        if indexlock:
+            with open(ilock, "x"):
+                pass
+        args = ["merge", "--ff-only", tid] if how == "merge" else ["checkout", "--detach", tid]
+        p = subprocess.run([self.GIT, "-C", repo, "-c", "core.hooksPath=/dev/null", *args], stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, preexec_fn=lim)
+        if indexlock:
+            os.unlink(ilock)
+        return p.returncode
+
+    def run_cell(self, cell, op, how, marker_target="sha", marker_pre="recorded"):
+        """Returns (immediate settled, next run keeps the marker, status dirty). Asserts the failed-write shape: git
+        failed, HEAD and the index are as before."""
+        base, tgt = cell["base"], cell["tgt"]
+        repo, tid = self.build(base, tgt, force=cell.get("force", ()))
+        if cell.get("before"):
+            cell["before"](self, repo)
+        self.hide(repo, *cell.get("hide", ()))
+        e = fresh_engine("con537_r5_matrix")
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        head = self.g(repo, "rev-parse", "HEAD").decode().strip()
+        pre_idx = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,))
+        self.assertTrue(pre_idx.answered)
+        pre = e.hidden_present_before(r, rp)
+        enc = e.encode_pre_hidden(pre)
+        pre_dec = e.decode_pre_hidden(enc)
+        rc = self.fail_write(repo, tid, how, **cell.get("fk", {}))
+        self.assertNotEqual(rc, 0, (cell["name"], op, "the write must fail"))
+        if cell.get("after"):
+            cell["after"](self, repo)
+        self.assertEqual(self.g(repo, "rev-parse", "HEAD").decode().strip(), head, (cell["name"], op, "HEAD moved"))
+        self.assertEqual(self.g(repo, "ls-files", "-s", "-z"), pre_idx.out.raw, (cell["name"], op, "index changed"))
+        rp.rec["head_before"] = head
+        settled = e.write_settled(r, rp, op, tid, e.GitResult(True, rc, "", "", None), pre_idx.out, pre_dec)
+        gd = os.path.join(repo, ".git")
+        tgt_id = tid if marker_target == "sha" else "not-a-sha"
+        e.write_marker(gd, op, tgt_id, "probe", "probe:1:1", enc if marker_pre == "recorded" else None)
+        r2 = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp2 = e.Repo(repo, ".", 0, None)
+        stn = r2.run(repo, e.STATUS_ARGS, ok=(0,))
+        dirty = (not stn.answered) or bool(stn.out.strip())
+        rp2.rec["dirty"] = dirty
+        rp2.rec["in_progress"] = e.in_progress(gd, gd, "main")
+        verdict = e.earlier_marker_verdict(r2, rp2, op, gd)
+        return settled, verdict != "nothing", dirty, verdict
+
+    # -- the cells: (state x what the target does x what happens after) --
+    @classmethod
+    def cells(cls):
+        AU, SW = cls.AU, cls.SW
+        U = cls.USER
+        K = {"keep.txt": b"k\n"}
+
+        def mk(name, base, tgt, imm, hide=(), **kw):
+            c = dict(name=name, base={**K, **base}, tgt=tgt, hide=hide, imm=imm)
+            c.update(kw)
+            return c
+
+        def sparse(self, repo):
+            self.g(repo, "update-index", SW, "--", "sparse/x.txt")
+            os.unlink(self.full(repo, "sparse/x.txt"))
+
+        def local_edit_hidden(self, repo):
+            self.put(repo, "tool.sh", b"echo MY LOCAL EDIT\n")
+
+        cells = [
+            # removed by the write
+            mk("removed_sw", {"local.cfg": b"defaults\n"}, {"local.cfg": None}, False, [(SW, "local.cfg")]),
+            mk("removed_au", {"local.cfg": b"defaults\n"}, {"local.cfg": None}, False, [(AU, "local.cfg")]),
+            mk("removed_subdir_sw", {"conf/local.cfg": b"defaults\n"}, {"conf/local.cfg": None}, False, [(SW, "conf/local.cfg")]),
+            mk("removed_symlink_sw", {"lnk": ("l", b"keep.txt")}, {"lnk": None}, False, [(SW, "lnk")]),
+            mk("removed_nonutf8_name_sw", {b"caf\xe9.cfg": b"defaults\n"}, {b"caf\xe9.cfg": None}, False, [(SW, b"caf\xe9.cfg")]),
+            mk("removed_dir_to_file_sw", {"d/f": b"inner\n"}, {"d/f": None, "d": b"now a file\n"}, False, [(SW, "d/f")]),
+            # changed by the target: whole, partial, rendered, edited after
+            mk("full_target_sw", {"conf.txt": b"old\n"}, {"conf.txt": b"new content\n"}, False, [(SW, "conf.txt")]),
+            mk("full_target_au", {"conf.txt": b"old\n"}, {"conf.txt": b"new content\n"}, False, [(AU, "conf.txt")]),
+            mk("partial_sw", {"big.dat": b"old\n"}, {"big.dat": b"B" * 20000 + b"\n"}, False, [(SW, "big.dat")]),
+            mk("partial_au", {"big.dat": b"old\n"}, {"big.dat": b"B" * 20000 + b"\n"}, False, [(AU, "big.dat")]),
+            mk("partial_subdir_sw", {"data/big.dat": b"old\n"}, {"data/big.dat": b"B" * 20000 + b"\n"}, False, [(SW, "data/big.dat")]),
+            mk("rendered_crlf_au", {".gitattributes": b"*.txt text eol=crlf\n", "mod.txt": b"old\n"},
+               {"mod.txt": b"new line one\nnew line two\n"}, False, [(AU, "mod.txt")]),
+            mk("user_edit_over_target_sw", {"conf.txt": b"old\n"}, {"conf.txt": b"new content\n"}, True, [(SW, "conf.txt")],
+               after=lambda self, r: self.put(r, "conf.txt", cls.USER)),
+            mk("unreadable_after_sw", {"s.cfg": b"old\n"}, {"s.cfg": b"new from target\n"}, False, [(SW, "s.cfg")],
+               after=lambda self, r: os.chmod(self.full(r, "s.cfg"), 0)),
+            mk("nonutf8_name_full_target_sw", {b"d\xe9.cfg": b"old\n"}, {b"d\xe9.cfg": b"new content\n"}, False, [(SW, b"d\xe9.cfg")]),
+            # mode and type
+            mk("mode_only_sw", {"tool.sh": b"echo hi\n"}, {"tool.sh": ("x", b"echo hi\n")}, False, [(SW, "tool.sh")]),
+            mk("mode_only_au", {"tool.sh": b"echo hi\n"}, {"tool.sh": ("x", b"echo hi\n")}, False, [(AU, "tool.sh")]),
+            mk("mode_only_plain", {"tool.sh": b"echo hi\n"}, {"tool.sh": ("x", b"echo hi\n")}, False),
+            mk("mode_only_au_local_edit", {"tool.sh": b"echo hi\n"}, {"tool.sh": ("x", b"echo hi\n")}, True, [(AU, "tool.sh")],  # the write never reached it (model: w is the index class, left alone)
+               before=local_edit_hidden),
+            mk("typechange_au", {"conf": b"elsewhere"}, {"conf": ("l", b"elsewhere")}, False, [(AU, "conf")]),
+            mk("typechange_sw", {"conf": b"elsewhere"}, {"conf": ("l", b"elsewhere")}, False, [(SW, "conf")]),
+            # not the write's
+            mk("untouched_au_plus_user_edit", {"README": b"old\n", "big.cfg": b"same\n"}, {"README": b"new\n"}, True, [(AU, "big.cfg")],
+               after=lambda self, r: self.put(r, "README", cls.USER)),
+            mk("untouched_nonutf8_plus_user_edit", {"README": b"old\n", b"b\xe9g.cfg": b"same\n"}, {"README": b"new\n"}, True,
+               [(AU, b"b\xe9g.cfg")], after=lambda self, r: self.put(r, "README", cls.USER)),
+            mk("two_hidden_one_edited_one_removed", {"a.txt": b"a0\n", "b.txt": b"b0\n"}, {"a.txt": b"a1\n", "b.txt": None}, False,
+               [(SW, "a.txt"), (SW, "b.txt")], after=lambda self, r: self.put(r, "a.txt", cls.USER)),
+            mk("sparse_absent_changed_sw", {"sparse/x.txt": b"x\n"}, {"sparse/x.txt": b"y\n"}, True, (), before=sparse,
+               fk={"fsize": 0, "indexlock": True}),
+            mk("sparse_absent_removed_sw", {"sparse/x.txt": b"x\n"}, {"sparse/x.txt": None}, True, (), before=sparse,
+               fk={"fsize": 0, "indexlock": True}),
+            mk("user_edit_plain", {"README": b"old\n"}, {"README": b"new\n"}, True, (),
+               after=lambda self, r: self.put(r, "README", cls.USER)),
+            mk("mode_only_x_to_f_sw", {"tool.sh": ("x", b"echo hi\n")}, {"tool.sh": b"echo hi\n"}, False, [(SW, "tool.sh")]),
+            mk("mode_preset_to_target_class_sw", {"tool.sh": b"echo hi\n"}, {"tool.sh": ("x", b"echo hi\n")}, True, [(SW, "tool.sh")],
+               before=lambda self, r: os.chmod(self.full(r, "tool.sh"), 0o755)),
+            mk("mode_only_replaced_by_dir_sw", {"tool.sh": b"echo hi\n"}, {"tool.sh": ("x", b"echo hi\n")}, False, [(SW, "tool.sh")],
+               after=lambda self, r: (os.unlink(self.full(r, "tool.sh")), os.mkdir(self.full(r, "tool.sh")))[0]),
+            mk("removed_user_edit_sw", {"local.cfg": b"defaults\n"}, {"local.cfg": None}, True, [(SW, "local.cfg")],
+               before=lambda self, r: self.put(r, "local.cfg", b"my local settings\n")),
+            mk("unreadable_hidden_sw", {"conf.txt": b"old\n"}, {"conf.txt": b"new content\n"}, False, [(SW, "conf.txt")],
+               after=lambda self, r: os.chmod(self.full(r, "conf.txt"), 0)),
+            mk("plain_unicode_name_target_content", {"\u65e5\u672c.txt": b"old\n"}, {"\u65e5\u672c.txt": b"new content\n"}, False, ()),
+            mk("plain_nonutf8_target_content", {b"d\xe9.txt": b"old\n"}, {b"d\xe9.txt": b"new content\n"}, False, ()),
+            mk("nothing_hidden_nothing_written", {"a.txt": b"a\n"}, {"a.txt": b"b\n"}, True, (), fk={"fsize": 0, "indexlock": True}),
+            # an ignored path the target adds (not hidden: it is not in the index)
+            mk("ignored_add", {".gitignore": b"gen/\n"}, {"gen/out.txt": b"generated by target\n"}, False, (),
+               force=("gen/out.txt",)),
+            mk("ignored_add_user_content", {".gitignore": b"gen/\n"}, {"gen/out.txt": b"generated by target\n"}, True, (),
+               force=("gen/out.txt",), fk={"fsize": 0, "indexlock": True},
+               before=lambda self, r: (os.makedirs(self.full(r, "gen"), exist_ok=True), self.put(r, "gen/out.txt", b"MINE\n"))[0]),
+        ]
+        return cells
+
+    def test_matrix_every_cell_immediate_and_next_run_agree(self):
+        failures = []
+        n = 0
+        for cell in self.cells():
+            for op, how in self.OPS:
+                n += 1
+                imm, keep, dirty, verdict = self.run_cell(cell, op, how)
+                want = cell.get("imm_" + how, cell["imm"])
+                if imm != want:
+                    failures.append("%s/%s immediate settled=%s want %s" % (cell["name"], op, imm, want))
+                if not dirty and keep != (not imm):
+                    failures.append("%s/%s next run keep=%s but immediate settled=%s (%s)" % (cell["name"], op, keep, imm, verdict))
+        self.assertEqual(failures, [], "\n".join(failures))
+        self.assertEqual(n, 3 * len(self.cells()))  # every cell x fast-forward, follow-pin, advance-pin
+
+    def test_matrix_unreadable_marker_target_keeps_a_present_hidden_path(self):  # R4-E
+        for name in ("full_target_sw", "partial_au", "mode_only_sw", "removed_sw"):
+            cell = [c for c in self.cells() if c["name"] == name][0]
+            _, keep, dirty, verdict = self.run_cell(cell, "fast-forward", "merge", marker_target="bad")
+            self.assertTrue(keep, (name, verdict))
+
+    def test_matrix_unreadable_marker_target_a_hidden_path_gone_but_never_there_is_left(self):
+        cell = [c for c in self.cells() if c["name"] == "sparse_absent_removed_sw"][0]
+        _, keep, dirty, verdict = self.run_cell(cell, "fast-forward", "merge", marker_target="bad")
+        self.assertFalse(keep, verdict)
+        _, keep, dirty, verdict = self.run_cell(cell, "fast-forward", "merge", marker_target="bad", marker_pre=None)
+        self.assertTrue(keep, verdict)  # the state before the write is unknown: fail closed
+
+    def test_matrix_unreadable_marker_target_with_no_hidden_path_decides_nothing(self):  # stated limit, not a claim
+        cell = [c for c in self.cells() if c["name"] == "nothing_hidden_nothing_written"][0]
+        settled, keep, dirty, verdict = self.run_cell(cell, "fast-forward", "merge", marker_target="bad")
+        self.assertEqual((settled, keep, dirty, verdict), (True, False, False, "nothing"))
+
+    def test_matrix_old_marker_without_pre_hidden_counts_a_gone_hidden_path_as_the_writes(self):
+        cell = [c for c in self.cells() if c["name"] == "sparse_absent_removed_sw"][0]
+        _, keep, dirty, verdict = self.run_cell(cell, "fast-forward", "merge", marker_pre=None)
+        self.assertTrue(keep, verdict)
+
+    def test_matrix_verdict_table_is_total_and_hand_derived(self):
+        import itertools
+
+        e = fresh_engine("con537_r5_table")
+        blob_a, blob_b = "a" * 40, "b" * 40
+        ents = [None, ("100644", blob_a), ("100755", blob_a), ("120000", blob_a), ("100644", blob_b)]
+        n = 0
+        for w, i, t, was in itertools.product("afxldou", ents, ents, (None, "a", "f", "x", "l")):
+            v = e.hidden_path_verdict(w, i, t, was)
+            n += 1
+            self.assertIn(v, ("leave", "blame", "compare"))
+            if t is not None and i == t:
+                want = "leave"
+            elif w == "a":
+                want = "blame" if was != "a" else "leave"
+            elif t is None:
+                want = "leave"
+            elif i is not None and i[1] == t[1]:
+                if w not in "fxl":
+                    want = "blame"
+                else:
+                    tc = {"100644": "f", "100755": "x", "120000": "l"}[t[0]]
+                    ic = {"100644": "f", "100755": "x", "120000": "l"}[i[0]]
+                    want = "blame" if (w == tc and w != ic and was != w) else "leave"
+            else:
+                want = "compare"
+            self.assertEqual(v, want, (w, i, t, was))
+        self.assertEqual(n, 7 * 5 * 5 * 5)
+        # a few rows by name
+        self.assertEqual(e.hidden_path_verdict("a", ("100644", blob_a), None, "f"), "blame")
+        self.assertEqual(e.hidden_path_verdict("a", ("100644", blob_a), None, "a"), "leave")
+        self.assertEqual(e.hidden_path_verdict("a", ("100644", blob_a), None, None), "blame")
+        self.assertEqual(e.hidden_path_verdict("x", ("100644", blob_a), ("100755", blob_a), "f"), "blame")
+        self.assertEqual(e.hidden_path_verdict("x", ("100644", blob_a), ("100755", blob_a), "x"), "leave")
+        self.assertEqual(e.hidden_path_verdict("d", ("100644", blob_a), ("100755", blob_a), "f"), "blame")
+        self.assertEqual(e.hidden_path_verdict("f", ("100644", blob_a), ("100644", blob_b), "f"), "compare")
+
+    def test_matrix_pre_hidden_marker_round_trip(self):
+        e = fresh_engine("con537_r5_rt")
+        pre = {b"a.txt": "f", b"caf\xe9": "x", b"d/l": "l"}
+        enc = e.encode_pre_hidden(pre)
+        self.assertEqual(e.decode_pre_hidden(json.loads(json.dumps(enc))), pre)
+        self.assertEqual(e.decode_pre_hidden(e.encode_pre_hidden({})), {})
+        self.assertIsNone(e.encode_pre_hidden(None))
+        self.assertIsNone(e.decode_pre_hidden(None))
+        self.assertIsNone(e.decode_pre_hidden([["zz", "f"]]))  # not hex
+        self.assertIsNone(e.decode_pre_hidden([["61", "q"]]))  # not a class
+        self.assertIsNone(e.decode_pre_hidden([["61"]]))
+        big = dict((("p%06d" % i).encode(), "f") for i in range(20000))
+        self.assertIsNone(e.encode_pre_hidden(big), "a list over the marker cap is unknown, for both decisions")
+
+    def test_matrix_marker_carries_pre_hidden_and_a_too_large_marker_target_still_reads(self):
+        import tempfile
+
+        e = fresh_engine("con537_r5_marker")
+        d = tempfile.mkdtemp(prefix="con537m.")
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        pre = e.encode_pre_hidden(dict((("p%05d" % i).encode(), "f") for i in range(3000)))
+        self.assertIsNotNone(pre)
+        e.write_marker(d, "fast-forward", "a" * 40, "r", "r:1:1", pre)
+        self.assertEqual(e.marker_target(d), "a" * 40)
+        self.assertEqual(e.marker_pre_hidden(d), e.decode_pre_hidden(pre))
+        self.assertEqual(e.marker_write_id(d), "r:1:1")
+
+    def test_matrix_the_two_decisions_call_one_predicate(self):
+        import inspect
+
+        e = fresh_engine("con537_r5_one")
+        self.assertIn("work_tree_left_target_content(", inspect.getsource(e.earlier_write_left_hidden))
+        self.assertIn("work_tree_left_target_content(", inspect.getsource(e.write_settled))
+        self.assertNotIn("hidden_path_verdict(", inspect.getsource(e.earlier_write_left_hidden))
+
+    def test_matrix_s40_a_lossy_pre_index_listing_is_not_settled_by_write_settled_itself(self):
+        # R4-F / S40, function level (the reviewer's probe_s40): a pre-write index listing given as PLAIN text that holds a
+        # genuine U+FFFD (a name with the bytes EF BF BD) is never compared as bytes; whatever else is true, it is not
+        # settled. (The work-tree predicate never sees pre_index, so only write_settled's own check can refuse it.)
+        e = fresh_engine("con537_r5_s40")
+        repo, tid = self.build({"README": b"old\n", "x\ufffd.txt": b"genuine U+FFFD in the name\n"}, {"README": b"new\n"})
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        rp.rec["head_before"] = self.g(repo, "rev-parse", "HEAD").decode().strip()
+        pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,))
+        plain = str(pre.out)
+        self.assertIn("\ufffd", plain)
+        self.assertEqual(plain.encode("utf-8"), pre.out.raw, "the plain text spells the same bytes: only the lossy flag differs")
+        rc = self.fail_write(repo, tid, "merge")
+        self.assertNotEqual(rc, 0)
+        self.put(repo, "README", self.USER)  # a user's edit: the work tree alone would be settled
+        self.assertTrue(e.write_settled(r, rp, "fast-forward", tid, e.GitResult(True, rc, "", "", None), pre.out, {}))
+        self.assertFalse(e.write_settled(r, rp, "fast-forward", tid, e.GitResult(True, rc, "", "", None), plain, {}))
+
+    def _two_run_engine(self, base, tgt, hide=(), force=(), before=None):
+        """The real engine (--apply --no-fetch) twice: run 1 under a PATH git whose merge runs with a 16 KiB file-size
+        limit (the index write fails after the work tree was rewritten); run 2 on what that left. Returns the two
+        report records, the work dir and whether the marker exists after each run."""
+        import subprocess
+        import tempfile
+
+        tmp = tempfile.mkdtemp(prefix="con537e2.")
+        self.addCleanup(__import__("shutil").rmtree, tmp, True)
+        home = os.path.join(tmp, "home")
+        os.mkdir(home)
+        os.mkdir(os.path.join(tmp, "bin"))
+        wrapper = os.path.join(tmp, "bin", "git")
+        with open(wrapper, "w") as f:
+            f.write("#!/usr/bin/env bash\nfor a in \"$@\"; do\n  if [ \"$a\" = merge ]; then\n    ( trap '' XFSZ; ulimit -f 16; exec %s \"$@\" ); exit $?\n  fi\ndone\nexec %s \"$@\"\n" % (self.GIT, self.GIT))
+        os.chmod(wrapper, 0o755)
+        up, seed, work = (os.path.join(tmp, n) for n in ("U.git", "seed", "W"))
+        self.g(tmp, "init", "-q", "--bare", "-b", "main", up)
+        subprocess.run([self.GIT, "clone", "-q", up, seed], check=True, stderr=subprocess.DEVNULL)
+        for i in range(400):
+            self.put(seed, "pad_%03d.txt" % i, b"pad %d\n" % i)
+        for rel, spec in base.items():
+            self.put(seed, rel, spec)
+        self.g(seed, "add", "-A")
+        for rel in force:
+            if os.path.lexists(self.full(seed, rel)):
+                self.g(seed, "add", "-f", "--", os.fsdecode(rel))
+        self.g(seed, "commit", "-qm", "base")
+        self.g(seed, "push", "-q", "origin", "main")
+        for rel, spec in tgt.items():
+            self.put(seed, rel, spec)
+        self.g(seed, "add", "-A")
+        for rel in force:
+            if os.path.lexists(self.full(seed, rel)):
+                self.g(seed, "add", "-f", "--", os.fsdecode(rel))
+        self.g(seed, "commit", "-qm", "target")
+        self.g(seed, "push", "-q", "origin", "main")
+        subprocess.run([self.GIT, "clone", "-q", up, work], check=True, stderr=subprocess.DEVNULL)
+        self.g(work, "reset", "-q", "--hard", "HEAD~1")
+        self.hide(work, *hide)
+        if before:
+            before(self, work)
+        out = []
+        marker = os.path.join(work, ".git", E.WRITE_MARKER)
+        recs, marks = [], []
+        for n in (1, 2):
+            o = os.path.join(tmp, "out%d" % n)
+            subprocess.run(
+                ["env", "HOME=" + home, "GIT_CONFIG_NOSYSTEM=1", "PATH=" + os.path.join(tmp, "bin") + ":" + os.environ["PATH"],
+                 "python3", "-I", E.__file__, "--apply", "--no-fetch", "--jobs", "1", "--timeout", "30", "--root", work,
+                 "--out", o, "--run-id", "t%d" % n],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=300)
+            with open(os.path.join(o, "sync_report.json"), encoding="utf-8") as fh:
+                recs.append(json.load(fh)["repos"][0])
+            marks.append(os.path.exists(marker))
+        return recs, marks, work
+
+    def _write_git_failing(self, op, detach):
+        """The engine's own write_git on a real repository whose git (the Runner's binary: a wrapper) runs merge and
+        checkout under a 16 KiB file-size limit. Returns (write_git result, record, marker JSON or None)."""
+        import tempfile
+
+        e = fresh_engine("con537_r5_wg")
+        repo, tid = self.build({"local.cfg": b"defaults\n", "keep.txt": b"k\n"}, {"local.cfg": None})
+        self.hide(repo, (self.SW, "local.cfg"))
+        if detach:
+            self.g(repo, "checkout", "-q", "--detach")
+        wrap = os.path.join(os.path.dirname(repo), "gitw")
+        with open(wrap, "w") as f:
+            f.write('#!/usr/bin/env bash\nfor a in "$@"; do if [ "$a" = checkout ] || [ "$a" = merge ]; then '
+                    '( trap "" XFSZ; ulimit -f 16; exec %s "$@" ); exit $?; fi; done\nexec %s "$@"\n' % (self.GIT, self.GIT))
+        os.chmod(wrap, 0o755)
+        r = e.Runner(wrap, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        e.inspect_local(r, rp, "main")
+        res = e.write_git(r, rp, op, tid)
+        mk = os.path.join(repo, ".git", e.WRITE_MARKER)
+        marker = None
+        if os.path.exists(mk):
+            with open(mk, encoding="utf-8") as f:
+                marker = json.load(f)
+        return res, rp.rec, marker
+
+    def test_matrix_write_git_blames_a_hidden_file_removed_by_a_failed_checkout_and_records_pre_hidden(self):  # RV4F
+        for op, detach in (("fast-forward", False), ("follow-pin", True)):
+            res, rec, marker = self._write_git_failing(op, detach)
+            whys = [a.get("why") for a in rec.get("actions", [])]
+            self.assertEqual(res, "failed", (op, whys))
+            self.assertIn("write-left-changes:" + op, whys, (op, whys))
+            self.assertIsNotNone(marker, op)
+            self.assertEqual(marker["pre_hidden"], [["6c6f63616c2e636667", "f"]], op)
+
+    def test_matrix_a_pre_hidden_list_over_the_marker_cap_is_unknown_for_the_decision_too(self):
+        # the marker cannot record more than PRE_HIDDEN_MARKER_MAX bytes of hidden-path names; the immediate decision then
+        # reads the same unknown (a hidden path that is gone counts as the write's): one rule for both decisions
+        e = fresh_engine("con537_r5_cap")
+        base = {"local.cfg": b"d\n", "keep.txt": b"k\n"}
+        base.update(dict(("h/f%05d.txt" % i, b"x\n") for i in range(7000)))
+        repo, tid = self.build(base, {"local.cfg": None})
+        names = [("h/f%05d.txt" % i) for i in range(7000)]
+        self.g(repo, "update-index", "--skip-worktree", "--", "local.cfg", *names)
+        os.unlink(self.full(repo, "local.cfg"))  # absent before the write: with the list known, leave; unknown, blame
+        wrap = os.path.join(os.path.dirname(repo), "gitw")
+        with open(wrap, "w") as f:
+            f.write('#!/usr/bin/env bash\nfor a in "$@"; do if [ "$a" = merge ]; then ( trap "" XFSZ; ulimit -f 16; exec %s "$@" ); exit $?; fi; done\nexec %s "$@"\n' % (self.GIT, self.GIT))
+        os.chmod(wrap, 0o755)
+        r = e.Runner(wrap, 60, e.time.monotonic() + 900)
+        rp = e.Repo(repo, ".", 0, None)
+        e.inspect_local(r, rp, "main")
+        self.assertIsNone(e.encode_pre_hidden(e.hidden_present_before(r, rp)))
+        res = e.write_git(r, rp, "fast-forward", tid)
+        whys = [a.get("why") for a in rp.rec.get("actions", [])]
+        self.assertEqual(res, "failed", whys)
+        self.assertIn("write-left-changes:fast-forward", whys, whys)
+
+    def test_matrix_render_inputs_value_with_a_newline_is_not_another_setting(self):  # R4-I
+        e = fresh_engine("con537_r5_z")
+        repo, _tid = self.build({"a.txt": b"a\n"}, {"a.txt": b"b\n"})
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 60)
+        rp = e.Repo(repo, ".", 0, None)
+        self.g(repo, "config", "filter.a.clean", "x\ncore.autocrlf true")  # one filter.clean value; renders nothing
+        self.assertFalse(e.render_inputs_configured(r, rp))
+        self.g(repo, "config", "core.autocrlf", "true")
+        self.assertTrue(e.render_inputs_configured(r, rp))
+
+    def _whys(self, rec):
+        return [a.get("why") for a in rec.get("actions", [])]
+
+    def test_matrix_engine_two_runs_a_hidden_leftover_is_kept_by_run_two(self):
+        AU, SW = self.AU, self.SW
+        cases = [
+            ("removed_sw", {"local.cfg": b"d\n"}, {"local.cfg": None}, [(SW, "local.cfg")]),
+            ("partial_sw", {"big.dat": b"old\n"}, {"big.dat": b"B" * 20000 + b"\n"}, [(SW, "big.dat")]),
+            ("partial_au", {"big.dat": b"old\n"}, {"big.dat": b"B" * 20000 + b"\n"}, [(AU, "big.dat")]),
+            ("mode_only_sw", {"tool.sh": b"echo hi\n"}, {"tool.sh": ("x", b"echo hi\n")}, [(SW, "tool.sh")]),
+        ]
+        for name, base, tgt, hide in cases:
+            recs, marks, work = self._two_run_engine({**base, "keep.txt": b"k\n"}, tgt, hide=hide)
+            self.assertIn("write-left-changes:fast-forward", self._whys(recs[0]), (name, self._whys(recs[0])))
+            self.assertEqual(marks, [True, True], name)
+            notes = recs[1].get("notes", [])
+            self.assertIn("write-marker-kept:hidden-paths-of-fast-forward", notes, (name, notes))
+            self.assertFalse([n for n in notes if n.startswith("write-marker-cleared")], (name, notes))
+            self.assertIn("write-interrupted-earlier:fast-forward", json.dumps(recs[1]), name)
+
+    def test_matrix_engine_two_runs_ignored_file_the_target_adds_is_kept_by_run_two(self):  # R4-B
+        recs, marks, work = self._two_run_engine({".gitignore": b"gen/\n", "keep.txt": b"k\n"}, {"gen/out.txt": b"generated by target\n"},
+                                                 force=("gen/out.txt",))
+        self.assertIn("write-left-changes:fast-forward", self._whys(recs[0]), self._whys(recs[0]))
+        self.assertEqual(marks, [True, True])
+        self.assertIn("write-marker-kept:hidden-paths-of-fast-forward", recs[1].get("notes", []))
 
 
 if __name__ == "__main__":

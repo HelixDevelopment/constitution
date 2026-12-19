@@ -182,7 +182,7 @@ SITES = [
     # CON-537 round 2: the case-folding check, and the target blob as git writes it (smudge, eol), both final
     ("ignorecase_folds", "['config', '--get', 'core.ignorecase']", (0, 1), "-", "blind"),
     ("hidden_index_paths", "['ls-files', '-v', '-z']", (0,), "-", "blind"),
-    ("render_inputs_configured", "['config', '--get-regexp', RENDER_INPUTS_RE]", (0, 1), "-", "blind"),
+    ("render_inputs_configured", "['config', '-z', '--get-regexp', RENDER_INPUTS_RE]", (0, 1), "-", "blind"),
     ("blob_relation", "['cat-file', '--filters', '--path=' + os.fsdecode(p), blob]", (0,), "-", "blind"),
     ("write_git", "['merge', '--ff-only', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['checkout', '--quiet', '--detach', obj(target)]", (0, 1, 128), "-", "failed"),
@@ -273,7 +273,7 @@ ALLOW = {"argparse.ArgumentParser", "concurrent.futures.ThreadPoolExecutor", "da
          "subprocess.TimeoutExpired", "sys.argv", "sys.exit", "sys.stderr", "tempfile.mkstemp", "threading.Lock",
          "time.monotonic",
          # review round 9 (RV8-2, RV8-4): the path-access layer opens non-blocking and checks the open descriptor
-         "os.O_CLOEXEC", "os.O_NONBLOCK", "os.fstat", "errno.errorcode", "errno.errorcode.get", "stat.S_ISREG", "stat.S_ISDIR",
+         "os.O_CLOEXEC", "os.O_NONBLOCK", "os.fstat", "errno.errorcode", "errno.errorcode.get", "stat.S_ISREG", "stat.S_ISDIR", "stat.S_IXUSR",
          "stat.S_ISLNK", "stat.S_ISFIFO", "stat.S_ISSOCK", "stat.S_ISCHR", "stat.S_ISBLK"}
 # the ONE spawn point and the ONE signal point: these names may appear only inside the named function
 SCOPED = {"subprocess.Popen": "proc_run_git", "subprocess.DEVNULL": "proc_run_git", "subprocess.PIPE": "proc_run_git",
@@ -827,7 +827,7 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["checkout", "--quiet", "--detach", "--force", S + "^{commit}"]]
 # every shape the engine really uses (one per call site; the control needle)
 ACCEPT = [FA, FT, STATUS, CHANGED, ["cat-file", "--filters", "--path=a b/c d.txt", S], ["config", "--get", "core.ignorecase"],
-          ["ls-files", "-v", "-z"], ["config", "--get-regexp", "^(filter\\..*|core\\.(autocrlf|eol|attributesfile))$"],
+          ["ls-files", "-v", "-z"], ["config", "-z", "--get-regexp", "^(filter\\..*|core\\.(autocrlf|eol|attributesfile))$"],
           ["merge", "--ff-only", S + "^{commit}"], ["checkout", "--quiet", "--detach", S + "^{commit}"],
           ["add", "--", "libs/a"],
           ["rev-parse", "--verify", "-q", "HEAD^{commit}"], ["rev-parse", "--verify", "-q", S + "^{commit}"],

@@ -141,6 +141,8 @@ GD_MOVES = {
     GD_INTERRUPTED: (),
 }
 MARKER_WRITTEN, MARKER_EXISTS, MARKER_UNWRITABLE = "written", "exists", "unwritable"
+MARKER_READ_CAP = 1024 * 1024  # a marker is read whole up to this size (it holds the pre_hidden list, below)
+PRE_HIDDEN_MARKER_MAX = 200000  # most bytes of the pre_hidden list a marker records; more: recorded as unknown
 TOKEN_REFUSALS = ("no-write-token", "write-token-stale", "write-marker-not-ours")
 # Lock files a killed write may leave (checked and listed in the report, never removed by the engine)
 # The lock files git itself takes for each engine write (review round 9, RV8-1; ground truth: git 2.53, strace of
@@ -1712,7 +1714,7 @@ def read_marker(gitdir):
     path = marker_path(gitdir)
     if not path:
         return None
-    status, data = fs_read(path, 4096)
+    status, data = fs_read(path, MARKER_READ_CAP)
     if status == "absent" or status.startswith(
         "not-regular:"
     ):  # not a marker: in_progress reports it (RV8-2/4)
@@ -1736,7 +1738,7 @@ def marker_write_id(gitdir):
     if not path:
         return None
     status, data = fs_read(
-        path, 4096
+        path, MARKER_READ_CAP
     )  # never blocks (RV8-2): a FIFO here is "not ours", never waited on
     if status != "ok":
         return None
@@ -1753,7 +1755,7 @@ def marker_target(gitdir):
     path = marker_path(gitdir)
     if not path:
         return None
-    status, data = fs_read(path, 4096)
+    status, data = fs_read(path, MARKER_READ_CAP)
     if status != "ok":
         return None
     try:
@@ -1763,7 +1765,25 @@ def marker_target(gitdir):
     return tgt if isinstance(tgt, str) and SHA_RE.fullmatch(tgt) else None
 
 
-def write_marker(gitdir, op, target, run_id, write_id=""):
+def marker_pre_hidden(gitdir):
+    """The hidden paths (and their kind) that were present before the write, as the marker recorded them
+    (decode_pre_hidden); None when there is no marker, it cannot be read, or it recorded nothing (an older marker, a stage-pin,
+    a list over PRE_HIDDEN_MARKER_MAX): 'unknown', which the one decision reads as 'a hidden path that is gone was
+    there' (blamed)."""
+    path = marker_path(gitdir)
+    if not path:
+        return None
+    status, data = fs_read(path, MARKER_READ_CAP)
+    if status != "ok":
+        return None
+    try:
+        enc = json.loads(data.decode("utf-8", "replace")).get("pre_hidden")
+    except (ValueError, AttributeError):
+        return None
+    return decode_pre_hidden(enc)
+
+
+def write_marker(gitdir, op, target, run_id, write_id="", pre_hidden=None):
     """CREATE the write-in-progress marker, exclusively (review round 8, RV7-1): MARKER_WRITTEN; MARKER_EXISTS when
     a marker (or anything else) is already at its path, which is never opened, overwritten or removed; or
     MARKER_UNWRITABLE. Only a file this call created is removed again when it cannot be written (a half marker
@@ -1779,6 +1799,7 @@ def write_marker(gitdir, op, target, run_id, write_id=""):
                 "target": target,
                 "run_id": run_id,
                 "write_id": write_id,
+                "pre_hidden": pre_hidden,
                 "started": now_utc(),
             }
         ).encode(),
@@ -1824,7 +1845,7 @@ def gitdir_write_block(r, gitdir):
     return None
 
 
-def begin_write(r, gitdir, op, target, final=False):
+def begin_write(r, gitdir, op, target, final=False, pre_hidden=None):
     """The ONE way a write gets its marker (review round 8, RV7-1). Returns (token, None) when the marker was
     created for this write, else (None, why): why None means run() refuses the write right now (a stop signal, the
     deadline; it then reports the refusal itself); 'blocked:...' means the git dir must not receive this write."""
@@ -1836,7 +1857,7 @@ def begin_write(r, gitdir, op, target, final=False):
     with r.lock:
         r.writes += 1
         write_id = f"{r.run_id}:{os.getpid()}:{r.writes}"
-    got = write_marker(gitdir, op, target, r.run_id, write_id)
+    got = write_marker(gitdir, op, target, r.run_id, write_id, pre_hidden)
     if got == MARKER_EXISTS:
         return None, "blocked:write-marker-present"
     if got != MARKER_WRITTEN:
@@ -1925,15 +1946,21 @@ def raw_text(text):
     return text.encode("utf-8", "surrogateescape"), "\ufffd" in text
 
 
-def tree_blob_ids(raw):
-    """{path (bytes): blob id} of 'git ls-tree -r -z' output as bytes: blobs only (a gitlink is outside the compare)."""
+def tree_entries(raw):
+    """{path (bytes): (mode, blob id)} of 'git ls-tree -r -z' output as bytes: blobs only (a gitlink is outside the
+    compare)."""
     ents = {}
     for rec in raw.split(b"\0"):
         meta, _, path = rec.partition(b"\t")
         bits = meta.split()
         if len(bits) == 3 and bits[1] == b"blob" and path:
-            ents[path] = bits[2].decode("ascii", "replace")
+            ents[path] = (bits[0].decode("ascii", "replace"), bits[2].decode("ascii", "replace"))
     return ents
+
+
+def tree_blob_ids(raw):
+    """{path (bytes): blob id} of 'git ls-tree -r -z' output as bytes: blobs only (a gitlink is outside the compare)."""
+    return dict((p, e[1]) for p, e in tree_entries(raw).items())
 
 
 def index_blob_map(raw):
@@ -1947,16 +1974,73 @@ def index_blob_map(raw):
     return ent
 
 
+PATH_CLASSES = "afxldou"  # a absent, f regular file, x executable file, l symlink, d directory, o other, u unreadable
+
+
+def fs_path_class(path):
+    """One letter for what is at ``path`` now (``PATH_CLASSES``), from ONE lstat: the kind and, for a regular file,
+    whether its owner-execute bit is set (git records 100755 for it, 100644 otherwise)."""
+    try:
+        st = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return "a"
+    except OSError:
+        return "u"
+    k = kind_of_mode(st.st_mode)
+    if k == "regular":
+        return "x" if st.st_mode & stat.S_IXUSR else "f"
+    return {"symlink": "l", "dir": "d"}.get(k, "o")
+
+
+def mode_class(mode):
+    """The path class a git file mode names: 100644 f, 100755 x, 120000 l; None for any other mode (not compared)."""
+    return {"100644": "f", "100755": "x", "120000": "l"}.get(mode)
+
+
 def hidden_present_before(r, repo):
-    """frozenset of the assume-unchanged / skip-worktree paths (bytes) that are PRESENT in the work tree now; None when
-    that cannot be told (the read does not answer, or a name cannot be rebuilt). Read right before a write
-    (CON-537 round 4, N1): after a failed write, a hidden path the target changes and that is gone is the write's only
-    when it was there before; a sparse-checkout path that was never there is not."""
+    """{path (bytes): class letter} of the assume-unchanged / skip-worktree paths that are PRESENT in the work tree now
+    (the class is ``fs_path_class``: what the path was before the write, so a mode or type change by the write can be
+    told from a user's); None when that cannot be told (the read does not answer, or a name cannot be rebuilt). Read
+    right before a write (CON-537 round 4, N1): after a failed write, a hidden path the target changes and that is gone
+    is the write's only when it was there before; a sparse-checkout path that was never there is not."""
     hidden = hidden_index_paths(r, repo, final=False)
     if hidden is None:
         return None
     abs_b = os.fsencode(repo.abspath)
-    return frozenset(p for p in hidden if path_kind(os.path.join(abs_b, p)) != "absent")
+    pre = {}
+    for p in hidden:
+        c = fs_path_class(os.path.join(abs_b, p))
+        if c != "a":
+            pre[p] = c
+    return pre
+
+
+def encode_pre_hidden(pre):
+    """The marker's form of ``hidden_present_before``'s answer: a sorted list of [hex name, class]; None when ``pre``
+    is None (unknown) or the list is longer than PRE_HIDDEN_MARKER_MAX bytes (then it is unknown for the
+    decision too: write_git decides on decode_pre_hidden(encode_pre_hidden(...)), so the immediate decision and the
+    next run read exactly the same facts)."""
+    if pre is None:
+        return None
+    enc = [[p.hex(), c] for p, c in sorted(pre.items())]
+    if len(json.dumps(enc)) > PRE_HIDDEN_MARKER_MAX:
+        return None
+    return enc
+
+
+def decode_pre_hidden(enc):
+    """The dict ``encode_pre_hidden`` made; None (unknown) for anything that is not exactly that form."""
+    if not isinstance(enc, list):
+        return None
+    pre = {}
+    for ent in enc:
+        if not (isinstance(ent, list) and len(ent) == 2 and isinstance(ent[0], str) and ent[1] in PATH_CLASSES):
+            return None
+        try:
+            pre[bytes.fromhex(ent[0])] = ent[1]
+        except ValueError:
+            return None
+    return pre
 
 
 def hidden_index_paths(r, repo, final=True):
@@ -2000,14 +2084,16 @@ def render_inputs_configured(r, repo):
     attribute files, which are not all read); other filter.<d>.* keys (clean, required, ...) render nothing. A read that
     does not answer counts as configured: the compare then does not render (undecidable, blamed). Not read (stated limit):
     attribute files outside the work tree ($GIT_DIR/info/attributes, the XDG and system attribute files)."""
-    res = r.run(repo.abspath, ["config", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)
+    res = r.run(repo.abspath, ["config", "-z", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)
     if not res.answered:
         return True
     if res.rc == 1:
         return False
     last = {}
-    for line in res.out.split("\n"):
-        key, has_value, value = line.partition(" ")
+    for line in res.out.split("\0"):  # -z: 'key NL value NUL'; a value may hold a newline (CON-537 round 5, R4-I)
+        key, has_value, value = line.partition("\n")
+        if not key:
+            continue
         if key.startswith("filter."):
             if key.endswith((".smudge", ".process")):
                 return True
@@ -2076,13 +2162,53 @@ def read_target_tree(r, repo, target):
     return None if lossy else raw
 
 
+def hidden_path_verdict(w, i, t, was):
+    """The ONE rule for a path that 'git status' cannot show (assume-unchanged or skip-worktree: ``hidden``), used by the
+    immediate decision after a failed write and by the next run's decision about the marker of an earlier write
+    (CON-537 round 5: two rules for one write were the recurring defect). Inputs, all facts the caller read:
+    ``w`` the path class now (PATH_CLASSES), ``i`` its index entry (mode, blob) or None, ``t`` the target's entry
+    (mode, blob) or None (the target does not have it as a blob: it removes it, or it is a gitlink), ``was`` its class
+    right before the write ('a' absent) or None (unknown). Returns 'leave' (the write put nothing there), 'blame'
+    (the write's, or it cannot be told: fail closed) or 'compare' (its content must be compared with the target's).
+    The state model, total over (w, i, t, was):
+      t is a blob equal to i (same mode, same blob)    -> leave   (the target leaves it alone)
+      w absent                                         -> blame when it was present before the write or ``was`` is
+                                                          unknown (the write removed it); leave when it was absent
+                                                          before (a sparse checkout never had it)
+      t is None, w present                             -> leave   (the target removes it and it is still there: not
+                                                          removed by the write; its content is the user's)
+      t has the same blob as i, the mode differs       -> w is not a file, symlink or executable file (a directory,
+                                                          special file, unreadable): blame; w is the class t names
+                                                          and not the class i names, and it was not so before: blame
+                                                          (mode or type change by the write); else leave
+      t differs from i in the blob (any mode)          -> compare (equal, prefix or rendered content: blame; a
+                                                          user's content, or a path that cannot be read: see compare)"""
+    if t is not None and i == t:
+        return "leave"
+    if w == "a":
+        return "blame" if was is None or was != "a" else "leave"
+    if t is None:
+        return "leave"
+    if i is not None and i[1] == t[1]:
+        if w not in ("f", "x", "l"):
+            return "blame"
+        tc, ic = mode_class(t[0]), mode_class(i[0])
+        if tc is None or ic is None:
+            return "blame"
+        return "blame" if w == tc and w != ic and was != w else "leave"
+    return "compare"
+
+
 def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
     """True when the failed write left a work-tree path in a state the write put there, OR when that cannot be told
-    (CON-537, rounds 2 and 3). HEAD and the index are unchanged (the caller proved it, ``index_out`` is the index read
+    (CON-537, rounds 2 to 5). HEAD and the index are unchanged (the caller proved it; ``index_out`` is the index read
     ('ls-files -s -z' output)), and step 1 of the write proved the tree clean, with no untracked file, right before
     it: so a path that differs from the index, or is a path of the target the index does not have, was changed by
-    the write. Class: a path is cleared (not the write's) only when its state PROVABLY is not one a write leaves, and
-    every member of the decision space has its row in docs/findings/con537_settle_decision_inventory.md (a test and
+    the write. THE ONE PREDICATE: write_settled (right after the write) and earlier_write_left_hidden (the next run,
+    on the marker of that write) both call this function, with the target and ``pre_hidden`` the marker recorded, so
+    the two cannot disagree about one write. ``pre_hidden`` is {path: class} of the hidden paths present before the
+    write (hidden_present_before), or None (unknown: a hidden path that is gone counts as the write's).
+    Every member of the decision space has its row in docs/findings/con537_settle_decision_inventory.md (a test and
     a mutant each). Names are bytes end to end: the listings are read as bytes (RawText.raw), the paths are bytes, a
     name that cannot be rebuilt from lossy text is not decided (not settled).
     Cleared: a path not in the target tree that still has content (a user's); a path of the target that is gone after
@@ -2090,17 +2216,32 @@ def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
     target's as git materialises it nor a byte prefix of it (a user's edit: the autostash race).
     Blamed: a path the status shows deleted (the write removes the old file before it creates the new one); a tracked
     path, or an untracked or ignored one the target adds, that holds the target's raw blob, or the target's content as
-    git writes it (eol, ident), or a prefix of either (a partial write); an assume-unchanged or skip-worktree path
-    that does the same; and every path that cannot be compared: a status, ls-tree, ls-files, config or cat-file read
-    that does not answer, a name that cannot be rebuilt, a path that cannot be read, is not a file or a link, or is too
-    large, a case-folding repository (core.ignorecase), a .gitattributes that is changed, added or created (the
-    filters in force are not those of the target), a configured filter, core.autocrlf, core.eol or core.attributesFile
-    (what git renders is not decided by the target alone, and a filter program would run), more than BLOB_COMPARE_MAX
-    paths that need git to materialise them. Limits (stated): a gitlink (submodule) path is outside the compare
+    git writes it (eol, ident), or a prefix of either (a partial write); a hidden path (assume-unchanged or
+    skip-worktree, ``hidden_path_verdict``: the table of its states) that does the same, that the write removed, or
+    whose mode or type the write changed; and every path that cannot be compared: a status, ls-tree, ls-files, config
+    or cat-file read that does not answer, a name that cannot be rebuilt, a path that cannot be read, is not a file or
+    a link, or is too large, a case-folding repository (core.ignorecase), a .gitattributes that is changed, added or
+    created (the filters in force are not those of the target), a configured filter, core.autocrlf, core.eol or
+    core.attributesFile (what git renders is not decided by the target alone, and a filter program would run), more
+    than BLOB_COMPARE_MAX paths that need git to materialise them. ``target`` None (the marker's target cannot be
+    read): nothing of the target is known, so every hidden path that is present counts as the write's, and one that is
+    gone does when it was present before or ``pre_hidden`` is unknown; with no hidden path nothing is decided and the
+    answer is False (stated). Limits (stated): a gitlink (submodule) path is outside the compare
     (--ignore-submodules=all, and the stage-pin logic reads it); attribute files outside the work tree are not read; a
     work-tree file at a path of the target that a user edited to exactly the target's content, or to a prefix of it, is
     blamed too (the coincidence the rule accepts). Reads: status, ls-tree, ls-files, config, cat-file; nothing is
     written, nothing blocks."""
+    abs_b = os.fsencode(repo.abspath)
+    if target is None:
+        hidden = hidden_index_paths(r, repo)
+        if hidden is None:
+            return True
+        for p in hidden:
+            if fs_path_class(os.path.join(abs_b, p)) != "a":
+                return True  # present, and nothing of the target is known: it may be the write's
+            if pre_hidden is None or pre_hidden.get(p, "a") != "a":
+                return True  # gone, and it was there before the write (or that is unknown): the write removed it
+        return False
     st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
     if not st.answered:
         return True
@@ -2111,23 +2252,22 @@ def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
     index_raw, index_lossy = raw_text(index_out)
     if tree_raw is None or index_lossy:
         return True
-    blobs = tree_blob_ids(tree_raw)
+    entries = tree_entries(tree_raw)
+    blobs = dict((p, e[1]) for p, e in entries.items())
     index = index_blob_map(index_raw)
     hidden = hidden_index_paths(r, repo)
     if hidden is None:
         return True
-    abs_b = os.fsencode(repo.abspath)
     candidates = dict((p.encode("utf-8", "surrogateescape"), xy) for xy, p in recs)
     for p in blobs:
         if p not in index and p not in candidates:  # the target ADDS it: untracked or ignored, not in CHANGED_ARGS
             candidates[p] = "??"
     for p in hidden:  # status shows no change of these (assume-unchanged, skip-worktree); the tag does not matter here
-        if p in blobs and index.get(p, (None, None))[1] == blobs[p]:
-            continue  # the target leaves it alone: the write cannot have put anything there (CON-537 round 4, N4)
-        if path_kind(os.path.join(abs_b, p)) == "absent" and (pre_hidden is None or p in pre_hidden):
-            return True  # the target removes or changes it and it is gone although it was there before the write
-            #            (``pre_hidden``, read right before it): the write removed it (N1). Unknown (None): blamed.
-        if p in blobs and p not in candidates:
+        was = None if pre_hidden is None else pre_hidden.get(p, "a")
+        v = hidden_path_verdict(fs_path_class(os.path.join(abs_b, p)), index.get(p), entries.get(p), was)
+        if v == "blame":
+            return True
+        if v == "compare" and p not in candidates:
             candidates[p] = "??"  # changed by the target and present: compared like the others
     if not candidates:
         return False
@@ -2165,45 +2305,34 @@ def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
 
 def earlier_write_left_hidden(r, repo, earlier, gitdir):
     """True when the marker of an earlier write may stand for work-tree changes that 'git status' cannot show: an
-    assume-unchanged or skip-worktree path (ls-files -v) that the earlier write's target changes or removes (its blob is
-    not the index blob, or it is not in the target) and that is gone from the work tree now, or holds the target's raw
-    blob, or cannot be read; a read that does not answer; a marker whose target cannot be read (then every hidden
-    path counts as changed by the target). The next run's decision 'the repository shows nothing, clear the marker'
-    reads only 'git status', which hides exactly these paths (CON-537 round 4, N1); a marker kept for one stays kept
-    (stated: a sparse checkout whose skip-worktree path the target removes keeps it, the operator removes the marker). A
-    stage-pin marker (the index of the parent only) has no hidden path of its own. Reads only."""
+    assume-unchanged or skip-worktree path, or an ignored file the target adds. The next run's decision 'the
+    repository shows nothing, clear the marker' reads only 'git status', which hides exactly these. It is the SAME
+    decision as the one right after the write (CON-537 round 5): work_tree_left_target_content, called with the
+    marker's target and the ``pre_hidden`` the marker recorded; a read that does not answer is True. A marker whose
+    target cannot be read: see that function (a present hidden path keeps the marker). A stage-pin marker (the index of
+    the parent only) has no work-tree path of its own. Reads only: ls-files -s, ls-files -v, ls-tree, status, config
+    and, per path to compare, cat-file; they run for every earlier-write marker whose status is clean, before the
+    keep-or-clear decision."""
     if earlier == "stage-pin":
         return False
-    hidden = hidden_index_paths(r, repo)
-    if hidden is None:
-        return True
-    if not hidden:
-        return False
-    target = marker_target(gitdir)
     index_listing = []
     if index_gitlinks(r, repo.abspath, final=True, raw=index_listing) is None or not index_listing:
         return True
-    index_raw, lossy = raw_text(index_listing[0])
-    if lossy:
-        return True
-    index = index_blob_map(index_raw)
-    blobs = None
-    if target is not None:
-        tree_raw = read_target_tree(r, repo, target)
-        if tree_raw is None:
-            return True
-        blobs = tree_blob_ids(tree_raw)
-    abs_b = os.fsencode(repo.abspath)
-    for p in hidden:
-        if blobs is not None and p in blobs and index.get(p, (None, None))[1] == blobs[p]:
-            continue  # the target leaves it alone
-        if path_kind(os.path.join(abs_b, p)) == "absent":
-            return True
-        if blobs is not None and p in blobs:
-            status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blobs[p]))
-            if status != "ok" or oid == blobs[p]:
-                return True
-    return False
+    return work_tree_left_target_content(
+        r, repo, marker_target(gitdir), index_listing[0], marker_pre_hidden(gitdir)
+    )
+
+
+def earlier_marker_verdict(r, repo, earlier, gd):
+    """What the next run does with the marker of an earlier write (``earlier`` = its op): 'leftovers' (git status
+    shows changes or an operation is in progress: the repository is blocked and they are attributed to that write),
+    'hidden' (git status shows nothing, but the one predicate work_tree_left_target_content says the write left a path
+    it cannot show: kept), or 'nothing' (the marker may be cleared in --apply)."""
+    if repo.rec.get("dirty") or repo.rec.get("in_progress"):
+        return "leftovers"
+    if earlier_write_left_hidden(r, repo, earlier, gd):
+        return "hidden"
+    return "nothing"
 
 
 def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
@@ -3072,6 +3201,7 @@ def write_git(r, repo, op, target):
     #    the merge only half-way, as a failure)
     pre_index = []
     pre_hidden = []  # the hidden paths present before the write (see hidden_present_before), read just before it
+    pre_enc = None  # the same, in the marker's form (encode_pre_hidden); a stage-pin has no work tree: none
     links = index_gitlinks(r, p, raw=pre_index)
     if links is None:
         rec["actions"].append(
@@ -3129,11 +3259,13 @@ def write_git(r, repo, op, target):
     #    only end_write of the write that created it removes it.
     gitdir = rec.get("_gitdir") or ""
     if op != "stage-pin":  # the work tree is the write's here: which hidden paths are present, read right before it
-        pre_hidden.append(hidden_present_before(r, repo))
-        if pre_hidden[-1] is None:  # nothing is known about them: no write (a fault run showed the write ran blind)
+        got = hidden_present_before(r, repo)
+        if got is None:  # nothing is known about them: no write (a fault run showed the write ran blind)
             rec["actions"].append({"op": "none", "why": "unresolved:hidden-before-write", "for": op})
             return "no-answer"
-    tok, why = begin_write(r, gitdir, op, target)
+        pre_enc = encode_pre_hidden(got)  # what the marker records, and what the decision below reads: the same facts
+        pre_hidden.append(decode_pre_hidden(pre_enc))
+    tok, why = begin_write(r, gitdir, op, target, pre_hidden=pre_enc)
     if why:
         rec["actions"].append({"op": "none", "why": why, "for": op})
         return "blocked"
@@ -3974,14 +4106,16 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
         if not earlier:
             continue
         gd = x.rec.get("_gitdir") or ""
-        if x.rec.get("dirty") or x.rec.get("in_progress"):
+        verdict = earlier_marker_verdict(r, x, earlier, gd)
+        if verdict == "leftovers":
             x.rec.setdefault("notes", []).append(
                 f"write-marker-kept:leftovers-of-{earlier}"
             )
             if gd:
                 r.gd_move(gd, GD_EARLIER)
-        elif earlier_write_left_hidden(r, x, earlier, gd):
-            # git status shows nothing, but a hidden path (assume-unchanged, skip-worktree) may be the write's (N1)
+        elif verdict == "hidden":
+            # git status shows nothing, but a hidden path (assume-unchanged, skip-worktree) or an ignored file the target
+            # adds may be the write's (N1, R4-B): the same decision as right after the write
             x.rec["write_hidden_leftovers"] = True
             x.rec.setdefault("notes", []).append(
                 f"write-marker-kept:hidden-paths-of-{earlier}"
