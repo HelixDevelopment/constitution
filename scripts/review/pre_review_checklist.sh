@@ -165,6 +165,8 @@ user_names() { # distinct, non-empty local names: id -un first, then USER and LO
     case " $list " in *" $x "*) ;; *) list="$list $x";; esac
   done
   printf '%s\n' "${list# }"; }
+red() { # red TEXT: TEXT with every local account name replaced by <U> (output never carries the name)
+  local s=$1 n; for n in $(user_names); do s=${s//"$n"/<U>}; done; printf '%s' "$s"; }
 
 chk_e() { local w=$1 names u out all=""
   names=$(user_names)
@@ -354,7 +356,7 @@ n_g_in() { mkdir -p "$r/sub"; echo 1 >"$r/sub/g.txt"; nc "x$NTR"; printf 'sub/\n
 needle_case() {
   local chk=$1 want=$2 fn=$3 save_m=$MANIFEST save_h=$HOME_VAL id got
   nrepo "$fn" || { echo "BLIND needle $fn setup failed"; NBAD=1; return; }
-  "$fn" >/dev/null 2>&1 || true
+  MANIFEST=""; "$fn" >/dev/null 2>&1 || true
   run_all "$r" nb HEAD "$TMPBASE/needle/w_$fn"
   for id in $CHECKS; do
     [ "$id" = g-manifest ] && [ -z "$MANIFEST" ] && continue
@@ -362,7 +364,7 @@ needle_case() {
       got=$(printf '%s\n' "${DETAIL[$id]}" | awk -F'\t' 'NF>=2{print $2}' | sort -u | paste -sd, -)
       [ "${RES[$id]}" = FAIL ] && [ "$got" = "$want" ] || { echo "BLIND needle $chk rule $want ($fn): got ${RES[$id]} rules '${got}'"; NBAD=1; }
     else
-      [ "${RES[$id]}" = PASS ] || { echo "BLIND needle $fn: check $id expected PASS, got ${RES[$id]}: ${DETAIL[$id]:0:90}"; NBAD=1; }
+      [ "${RES[$id]}" = PASS ] || { echo "BLIND needle $fn: check $id expected PASS, got ${RES[$id]}: $(red "${DETAIL[$id]:0:90}")"; NBAD=1; }
     fi
   done
   MANIFEST=$save_m; HOME_VAL=$save_h
@@ -399,14 +401,14 @@ for id in $CHECKS; do
   st=${RES[$id]}
   if [ "$id" = c-unfiled ] && [ "$st" = FAIL ] && [ "$STRICT_UNF" -eq 0 ]; then
     echo "CHECK $id ADVISE"
-    while IFS=$'\t' read -r where rule why; do [ -n "$where$why" ] && echo "ADVISE $id $where $rule: $why"; done <<<"${DETAIL[$id]}"
+    while IFS=$'\t' read -r where rule why; do [ -n "$where$why" ] && echo "ADVISE $id $(red "$where") $rule: $(red "$why")"; done <<<"${DETAIL[$id]}"
     continue
   fi
   echo "CHECK $id $st"
   case $st in
     FAIL) [ "$verdict" = BLIND ] || verdict=FAIL
-          while IFS=$'\t' read -r where rule why; do [ -n "$where$why" ] && echo "FAIL $id $where $rule: $why"; done <<<"${DETAIL[$id]}";;
-    BLIND) verdict=BLIND; echo "BLIND $id ${DETAIL[$id]%%$'\n'*}";;
+          while IFS=$'\t' read -r where rule why; do [ -n "$where$why" ] && echo "FAIL $id $(red "$where") $rule: $(red "$why")"; done <<<"${DETAIL[$id]}";;
+    BLIND) verdict=BLIND; echo "BLIND $id $(red "${DETAIL[$id]%%$'\n'*}")";;
   esac
 done
 echo "VERDICT: $verdict"

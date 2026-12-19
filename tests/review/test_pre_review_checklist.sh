@@ -121,6 +121,10 @@ scen() {
   mk needle-good; echo y >"$R/n.txt"; cm "x$TR"
   OUT=$(env HOME="$T/home" bash "${S:-$SUT}" --repo "$R" --base base 2>&1); RC=$?
   { [ "$RC" -eq 0 ] && grep -q '^NEEDLE all rules discriminate' <<<"$OUT"; } && ok || ko "needle on a good repo (rc=$RC)"
+  printf 'n.txt\n' >"$T/manneedle"; OUT=$(env HOME="$T/home" bash "${S:-$SUT}" --repo "$R" --base base --manifest "$T/manneedle" 2>&1); RC=$?
+  { [ "$RC" -eq 0 ] && grep -q '^NEEDLE all rules discriminate' <<<"$OUT" && grep -q '^CHECK g-manifest PASS' <<<"$OUT"; } && ok || ko "needle with a user --manifest must not go BLIND (rc=$RC)"
+  mk redact; echo ok >"$R/x_${U}_y.txt"; cm "x$TR"; printf 'other\n' >"$T/manred"; run --manifest "$T/manred"
+  grep -q "$U" <<<"$OUT" && ko "a changed path carrying the account name was printed unredacted" || ok
   nfp="$T/nfp"; mkdir -p "$nfp/scripts/review"; ln -s "$ROOT/scripts/lib" "$nfp/scripts/lib"; ln -s "$ROOT/scripts/testing" "$nfp/scripts/testing"
   sed 's/\[ -n "\$e" \] || printf/true || printf/' "${S:-$SUT}" >"$nfp/scripts/review/pre_review_checklist.sh"
   if cmp -s "${S:-$SUT}" "$nfp/scripts/review/pre_review_checklist.sh"; then ko "needle-failure-path: layered rule break did not apply"
