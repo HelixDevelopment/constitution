@@ -99,6 +99,25 @@ def require_guard(libdir):
         raise GuardMissing("%s does not end with the containment guard (GUARD_PROLOGUE): refusing to run tests against it" % (pathlib.Path(libdir) / PY))
 
 
+def require_killrec(env):
+    """N4 (hdr_v2_r2 RM-K2): the environment handed to the tests of ONE tag carries SR_KILLREC = <dir>/<SR_TAG>.killrec, checked where it is used (run_tests),
+    not where it is built: a tag whose record variable was lost on the way would record nothing and nobody would notice."""
+    tag, rec = env.get("SR_TAG"), env.get("SR_KILLREC")
+    if not tag or not rec or os.path.basename(rec) != tag + ".killrec":
+        raise GuardMissing("the test environment does not carry SR_KILLREC for its tag (SR_TAG=%r, SR_KILLREC=%r): the kill record would be empty" % (tag, rec))
+
+
+def killrec_problem(lines, control_real):
+    """N4: a mutant that survived every test file ran the same probes as the control, so its record has real lines, at least half of the control's.
+    Returns None or the reason."""
+    real = sum(l.startswith("real ") for l in lines)
+    if real == 0:
+        return "no real line in the kill record of a mutant that ran every test file"
+    if real * 2 < control_real:
+        return "%d real lines against %d in the control" % (real, control_real)
+    return None
+
+
 def prepare_copy(d):
     """The ONE place that makes a copy of the library for the control and for every mutant: the three files, and the guard on scratch_root.py."""
     for n in (SH, PY, SB):
@@ -115,14 +134,14 @@ def check_serial(serial=None):
     return sorted(need - set(serial))
 
 
-def become_subreaper():
-    """prctl(PR_SET_CHILD_SUBREAPER, 1) and read it back with PR_GET_CHILD_SUBREAPER; False when the kernel refuses or the read-back differs."""
+def become_subreaper(on=True):
+    """prctl(PR_SET_CHILD_SUBREAPER, on) and read it back with PR_GET_CHILD_SUBREAPER; False when the kernel refuses or the read-back differs."""
     try:
         libc = ctypes.CDLL(None, use_errno=True)
-        if libc.prctl(36, 1, 0, 0, 0) != 0:
+        if libc.prctl(36, 1 if on else 0, 0, 0, 0) != 0:
             return False
         v = ctypes.c_int(0)
-        return libc.prctl(37, ctypes.byref(v), 0, 0, 0) == 0 and v.value == 1
+        return libc.prctl(37, ctypes.byref(v), 0, 0, 0) == 0 and v.value == (1 if on else 0)
     except (OSError, AttributeError):
         return False
 
@@ -255,7 +274,7 @@ def sigkill_scenario(base, guard, tag):
         if len(parts) != 3 or parts[1] != "READY":
             return False, "the probe did not become ready: %r" % parts, [], None
         p_pid = int(parts[0])
-        os.kill(r.pid, signal.SIGKILL); r.wait(10)  # the uncatchable kill of the stand-in runner (our own child, pid read back from Popen)
+        harness_kill(r.pid, signal.SIGKILL); r.wait(10)  # the uncatchable kill of the stand-in runner (our own child, pid read back from Popen)
         deadline = time.monotonic() + 5
         while time.monotonic() < deadline and (_stat_fields(p_pid) or ["", "-1"])[1] != str(os.getpid()):
             time.sleep(0.05)
@@ -285,7 +304,7 @@ def sigkill_scenario(base, guard, tag):
             f = _stat_fields(p_pid)
             if f and f[1] == str(os.getpid()):
                 try:
-                    os.kill(p_pid, signal.SIGKILL)
+                    harness_kill(p_pid, signal.SIGKILL)
                 except OSError:
                     pass
         reap_adopted()
@@ -313,28 +332,177 @@ def selftest_sigkill(base, scenario=None):
     return True, "runner SIGKILLed mid-RP5: outsider untouched, %d targets recorded as refused; without the guard the outsider is signalled" % len(refused)
 
 
+# --- the shared KILL RECORDER (review hdr_v2_r2 N1, N2) -----------------------------------------------------------------------------
+# Class: a real signal syscall reachable from test code, and a kill-recording check that covers only one signal, pid form, entry point or context.
+# Closed by construction: every child process of the guard scenarios installs KILL_SHIM BEFORE the guard prologue. It replaces ALL four entry points
+# (os.kill, posix.kill, os.killpg, posix.killpg; signal.pidfd_send_signal is blocked) so no guard, correct or faulty, can reach the real syscall
+# except through the shim, which NEVER delivers a signal to a pid or pgid <= 1 (0, 1, -1 and every group form <= 1), nor to a process that is not
+# a descendant of SR_SHIM_OWNER (the harness), nor at all in record-only mode (SR_SHIM_DELIVER != 1). A harmless kill(self, 0) through each entry
+# point is logged first and the child verifies it, so a shim that is not in the path of an entry point aborts the child (section 11.4.263).
+KILL_SHIM = r'''
+import os as _so, posix as _spx
+_s_real = _spx.kill
+_s_log = _so.environ["SR_SHIM_LOG"]
+_s_own = int(_so.environ["SR_SHIM_OWNER"])
+_s_dlv = _so.environ.get("SR_SHIM_DELIVER") == "1"
+def _s_note(out, entry, pid, sig):
+    with open(_s_log, "a") as _h:
+        _h.write("%s %s pid=%d sig=%d\n" % (out, entry, pid, sig))
+def _s_ppid(p):
+    try:
+        return int(open("/proc/%d/stat" % p).read().rsplit(")", 1)[1].split()[1])
+    except (OSError, ValueError, IndexError):
+        return 0
+def _s_ours(p):
+    n = 0
+    while p > 1 and n < 64:
+        if p == _s_own:
+            return True
+        p, n = _s_ppid(p), n + 1
+    return False
+def _s_kill(entry):
+    def f(pid, sig):
+        pid, sig = int(pid), int(sig)
+        if pid == _so.getpid() and sig == 0:
+            _s_note("PROBE", entry, pid, sig)
+            return _s_real(pid, 0)
+        if _s_dlv and ((pid > 1 and _s_ours(pid)) or (pid < -1 and _s_ours(-pid))):
+            _s_note("FWD", entry, pid, sig)
+            return _s_real(pid, sig)
+        _s_note("BLOCKED" if _s_dlv else "REC", entry, pid, sig)
+    return f
+def _s_killpg(entry):
+    def f(pg, sig):
+        pg, sig = int(pg), int(sig)
+        if pg == _so.getpgrp() and sig == 0:
+            _s_note("PROBE", entry, pg, sig)
+            return
+        if _s_dlv and pg > 1 and _s_ours(pg):
+            _s_note("FWD", entry, pg, sig)
+            return _s_real(-pg, sig)
+        _s_note("BLOCKED" if _s_dlv else "REC", entry, pg, sig)
+    return f
+_so.kill = _s_kill("os.kill"); _spx.kill = _s_kill("posix.kill")
+_so.killpg = _s_killpg("os.killpg"); _spx.killpg = _s_killpg("posix.killpg")
+try:
+    import signal as _ssg
+    if hasattr(_ssg, "pidfd_send_signal"):
+        _ssg.pidfd_send_signal = lambda *a, **k: _s_note("BLOCKED", "pidfd", -2, 0)
+except ImportError:
+    pass
+_so.kill(_so.getpid(), 0); _spx.kill(_so.getpid(), 0); _so.killpg(_so.getpgrp(), 0); _spx.killpg(_so.getpgrp(), 0)
+if [l.split()[:2] for l in open(_s_log).read().splitlines()[-4:]] != [["PROBE", "os.kill"], ["PROBE", "posix.kill"], ["PROBE", "os.killpg"], ["PROBE", "posix.killpg"]]:
+    raise RuntimeError("the kill recorder is not in the path of every entry point")
+'''
+CONTEXTS = (False, True)  # the group scenario runs with the runner as a child subreaper and without (N3)
+SIGS = (15, 9)  # every signal the library sends (SIGTERM, then SIGKILL) x every pid form below: ONE table drives every scenario (N2)
+PID_FORMS = (1, 0, -1, -2)  # pid / pgid forms <= 1 and a negative group form: never delivered, only recorded
+SHIM_PROBES = 4
+
+
+def shim_env(base_env, log, deliver):
+    """The environment of a shim child: the log file, the owner (this harness) and the delivery mode (1 = forward to processes we started, else record only)."""
+    return dict(base_env, SR_SHIM_LOG=str(log), SR_SHIM_OWNER=str(os.getpid()), SR_SHIM_DELIVER="1" if deliver else "0")
+
+
+def shim_calls(log):
+    """The calls the shim saw after its four self-probes: [(outcome, entry, pid, sig)]. Raises ValueError when the probes are not the first four lines."""
+    lines = pathlib.Path(log).read_text().splitlines() if pathlib.Path(log).exists() else []
+    if [l.split()[:2] for l in lines[:SHIM_PROBES]] != [["PROBE", "os.kill"], ["PROBE", "posix.kill"], ["PROBE", "os.killpg"], ["PROBE", "posix.killpg"]]:
+        raise ValueError("the shim log does not start with the four entry-point probes: %s" % lines[:6])
+    out = []
+    for l in lines[SHIM_PROBES:]:
+        o, e, p, s = l.split()
+        out.append((o, e, int(p[4:]), int(s[4:])))
+    return out
+
+
+def harness_kill(pid, sig):
+    """The only real signal call this harness makes itself (to a process it started and read back): a pid that is not an int > 1 is refused (11.4.263)."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1:
+        raise ValueError("refusing to signal pid %r" % (pid,))
+    os.kill(pid, sig)
+
+
+def selftest_recorder(base):
+    """The recorder pinned on its own: record-only mode delivers nothing for any entry point x signal x pid form (including a live bystander of ours);
+    deliver mode with a WRONG owner delivers nothing; deliver mode with the right owner forwards exactly the processes we started and still blocks every form <= 1."""
+    d = pathlib.Path(base, "recorder"); d.mkdir()
+    by = [subprocess.Popen(["sleep", "120"], start_new_session=True) for _ in range(3)]
+    code = "import os,sys,json\n" + KILL_SHIM + "for m, fn, a, s in json.loads(sys.argv[1]):\n    getattr(__import__(m), fn)(a, s)\n"
+    try:
+        def child(calls, log, deliver, owner=None):
+            e = shim_env({"PATH": os.environ["PATH"]}, log, deliver)
+            if owner:
+                e["SR_SHIM_OWNER"] = str(owner)
+            import json
+            p = subprocess.run([sys.executable, "-I", "-c", code, json.dumps(calls)], env=e, capture_output=True, text=True, timeout=60)
+            return p.returncode, p.stderr.strip()[-200:]
+        forms = list(PID_FORMS) + [by[0].pid]
+        calls = [[m, fn, a, s] for m in ("os", "posix") for fn in ("kill", "killpg") for a in forms for s in SIGS]
+        want = lambda out: [(out, "%s.%s" % (m, fn), a, s) for m, fn, a, s in calls]
+        for name, deliver, owner in (("record-only", False, None), ("wrong owner", True, by[2].pid)):
+            log = d / (name.replace(" ", "_") + ".log")
+            rc, err = child(calls, log, deliver, owner)
+            if rc != 0:
+                return False, "%s: the shim child failed (rc %d): %s" % (name, rc, err)
+            got = shim_calls(log)
+            if got != want("REC" if not deliver else "BLOCKED"):
+                return False, "%s: the recorder log differs from the expected one for %d calls (%s ...)" % (name, len(calls), got[:3])
+            if any(b.poll() is not None for b in by):
+                return False, "%s: a bystander was signalled" % name
+        log = d / "owner.log"
+        own = [["os", "kill", by[0].pid, 9], ["posix", "killpg", by[1].pid, 9]] + [[m, fn, a, s] for m in ("os", "posix") for fn in ("kill", "killpg") for a in PID_FORMS for s in SIGS]
+        rc, err = child(own, log, True)
+        if rc != 0:
+            return False, "owner mode: the shim child failed (rc %d): %s" % (rc, err)
+        got = shim_calls(log)
+        exp = [("FWD", "os.kill", by[0].pid, 9), ("FWD", "posix.killpg", by[1].pid, 9)] + [("BLOCKED", "%s.%s" % (m, fn), a, s) for m, fn, a, s in own[2:]]
+        if got != exp:
+            return False, "owner mode: the recorder log differs from the expected one (%s ...)" % (got[:3],)
+        for b in by[:2]:
+            try:
+                b.wait(5)
+            except subprocess.TimeoutExpired:
+                return False, "owner mode: a process we started and named was not signalled"
+        if by[2].poll() is not None:
+            return False, "owner mode: a bystander that was not named was signalled"
+        return True, "the recorder logs %d entry-point x signal x pid-form calls without delivering one; the owner mode forwards only what we started and blocks every form <= 1" % len(calls)
+    finally:
+        for b in by:
+            try:
+                if b.poll() is None:
+                    b.kill()
+                b.wait(5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+
+
 GUARD_TAG_NEEDLE = '.read_bytes().split(b"\\0")'
 
 
-def guardtag_run(prologue, base, call="kill"):
-    """F2: runs the guard `prologue` in a child with SR_TAG=T and SIGTERMs four processes WE start (canaries): one whose environment carries exactly
+def guardtag_run(prologue, base, call="kill", sig=15):
+    """F2: runs the guard `prologue` in a child with SR_TAG=T and signals four processes WE start (canaries) with `sig`: one whose environment carries exactly
     SR_TAG=T, and three near misses (SR_TAG=T+'9', a variable called XSR_TAG=T, a value that quotes SR_TAG=T). Returns (ok, message): ok only when
     the exact one is signalled (recorded real) and the three near misses are untouched and recorded refused. Only our own Popen children are signalled.
     `call` is the guarded function under test ("kill" or "killpg"); for killpg every canary is its own process-group leader (pid == pgid) and the
-    group is signalled, so the guard's per-member tag check is what decides. killpg(1, ...) must be refused whole ("refused-pg"). N2 (review hdr_r5)."""
+    group is signalled, so the guard's per-member tag check is what decides. killpg(1, ...) is issued too and must be refused whole ("refused-pg").
+    The child runs under the KILL_SHIM (review hdr_v2_r2 N1: no real syscall to a pid or pgid <= 1 from test code, whatever the guard does) and the shim's
+    own log must show exactly one forwarded signal, to the exact canary (N2: `sig` is 15 or 9, the caller crosses it with every guarded call)."""
     tag = "srgt.%d" % os.getpid()
     rec = pathlib.Path(base, "guardtag.rec"); rec.write_text("")
+    shl = pathlib.Path(base, "guardtag.shim"); shl.write_text("")
     pf = pathlib.Path(base, "guardtag_prologue.py"); pf.write_text(prologue)
     canary = {}
     try:
         for name, kv in (("exact", ("SR_TAG", tag)), ("longer", ("SR_TAG", tag + "9")), ("xname", ("XSR_TAG", tag)), ("quoted", ("NOTE", "SR_TAG=" + tag))):
             canary[name] = subprocess.Popen(["sleep", "120"], env={"PATH": os.environ["PATH"], kv[0]: kv[1]}, start_new_session=True)
         time.sleep(0.2)
-        code = ("import os,sys\nexec(open(sys.argv[1]).read())\nfor a in sys.argv[3:]:\n    getattr(os, sys.argv[2])(int(a), 15)\n"
-                "if sys.argv[2] == 'killpg':\n    os.killpg(1, 15)  # group 1 is never signalled: the guard refuses it before looking at a member\n")
+        code = ("import os,sys\n" + KILL_SHIM + "exec(open(sys.argv[1]).read())\nfor a in sys.argv[4:]:\n    getattr(os, sys.argv[2])(int(a), int(sys.argv[3]))\n"
+                "if sys.argv[2] == 'killpg':\n    os.killpg(1, int(sys.argv[3]))  # group 1 is never signalled: the guard refuses it before looking at a member, the shim blocks it anyway\n")
         pids = [str(c.pid) for c in canary.values()]
-        p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), call] + pids, env={"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)},
-                           capture_output=True, text=True, timeout=60)
+        p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), call, str(sig)] + pids,
+                           env=shim_env({"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)}, shl, True), capture_output=True, text=True, timeout=60)
         if p.returncode != 0:
             return False, "the guard child failed (rc %d): %s" % (p.returncode, p.stderr.strip()[-200:])
         try:
@@ -342,17 +510,22 @@ def guardtag_run(prologue, base, call="kill"):
         except subprocess.TimeoutExpired:
             return False, "the exactly tagged canary was not signalled"
         lines = rec.read_text().splitlines()
-        if "real pid=%d sig=15" % canary["exact"].pid not in lines:
+        if "real pid=%d sig=%d" % (canary["exact"].pid, sig) not in lines:
             return False, "the exactly tagged canary was not recorded as a real signal (%s)" % lines
-        if call == "killpg" and "refused-pg pid=1 sig=15" not in lines:
+        if call == "killpg" and "refused-pg pid=1 sig=%d" % sig not in lines:
             return False, "killpg(1, ...) was not recorded as refused-pg (%s)" % lines
         for n in ("longer", "xname", "quoted"):
             c = canary[n]
             if c.poll() is not None:
                 return False, "the near miss '%s' was signalled (the tag is matched by substring)" % n
-            if "refused pid=%d sig=15" % c.pid not in lines:
+            if "refused pid=%d sig=%d" % (c.pid, sig) not in lines:
                 return False, "the near miss '%s' was not recorded as refused (%s)" % (n, lines)
-        return True, "exact tag signalled, three near misses refused and untouched"
+        seen = [(o, pid, s) for o, _e, pid, s in shim_calls(shl)]
+        if seen != [("FWD", canary["exact"].pid, sig)]:
+            return False, "the kill recorder saw %s, expected exactly one forwarded signal to the exact canary" % seen
+        return True, "exact tag signalled (sig %d), three near misses refused and untouched, the recorder saw one forwarded signal" % sig
+    except ValueError as e:
+        return False, "recorder: %s" % e
     finally:
         for c in canary.values():
             try:
@@ -370,16 +543,26 @@ def _pgrp_of(n):
         return None
 
 
-def guardgroup_run(prologue, base):
-    """Round hdr_v2_r1 F1 (class: the GROUP forms of os.kill / os.killpg and every pid or pgid at or below 1). Two parts, run with the guard `prologue`.
+def signalled(u, leader):
+    """N3 (review hdr_v2_r2): a process counts as signalled when it is gone, a ZOMBIE or dead (state Z or X: in a subreaper context a killed member stays a
+    zombie in its old group until we reap it, so `still in /proc and still in its group` is blind there), or has left its group."""
+    f = _stat_fields(u)
+    return f is None or f[0] in ("Z", "X") or int(f[2]) != leader
+
+
+def guardgroup_run(prologue, base, sig=15):
+    """Round hdr_v2_r1 F1 (class: the GROUP forms of os.kill / os.killpg and every pid or pgid at or below 1), crossed with the signal (hdr_v2_r2 N2).
+    Two parts, run with the guard `prologue` under the KILL_SHIM (N1).
     A (real calls, only on processes WE start, never a pid or pgid <= 1): one process group L whose leader is tagged and whose second member U is
-    untagged (`sh -c "env -u SR_TAG sleep & exec sleep"`), plus a separate tagged process T. The child calls kill(U), kill(T), kill(-L) and killpg(L).
-    Right: T and L (tagged) die and are recorded real; U (untagged) stays alive and is recorded refused, by kill(U) and by the killpg member scan;
-    kill(-L) is recorded refused and signals nothing. B (RECORDER only, section 11.4.263: os.kill is replaced by a recorder BEFORE the guard captures
-    it, so nothing is ever delivered): kill(0), kill(-1), killpg(0), killpg(1). Right: nothing delivered; kill(0) and kill(-1) recorded `refused`;
-    killpg(0) and killpg(1) recorded as exactly one `refused-pg` line and NO line after it (the group is refused whole, no member is looked at)."""
+    untagged (`sh -c "env -u SR_TAG sleep & exec sleep"`), plus a separate tagged process T. The child calls kill(U), kill(T), kill(-L) and killpg(L) with `sig`.
+    Right: T and L (tagged) die and are recorded real; U (untagged) stays alive (not gone, not a zombie, not out of its group: `signalled`) and is recorded
+    refused, by kill(U) and by the killpg member scan; kill(-L) is recorded refused and signals nothing; the recorder forwarded exactly T and L.
+    B (record only, section 11.4.263): the whole PID_FORMS x {kill, killpg} x SIGS table, every call through the recorder and none delivered. Right: nothing
+    reaches the recorder; kill forms recorded `refused`, killpg forms as exactly one `refused-pg` line and NO line after it (the group is refused whole)."""
     tag = "srgg.%d" % os.getpid()
     rec = pathlib.Path(base, "guardgroup.rec"); rec.write_text("")
+    shl = pathlib.Path(base, "guardgroup.shim"); shl.write_text("")
+    shb = pathlib.Path(base, "guardgroup_b.shim"); shb.write_text("")
     pf = pathlib.Path(base, "guardgroup_prologue.py"); pf.write_text(prologue)
     env = {"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)}
     procs, extra = [], []
@@ -400,9 +583,9 @@ def guardgroup_run(prologue, base):
         extra.append(U)
         if ("SR_TAG=" + tag).encode() in pathlib.Path("/proc/%d/environ" % U).read_bytes().split(b"\0"):
             return False, "group setup: the second member is tagged, so the scenario cannot tell a leader-only decision from a member decision"
-        code = ("import os,sys\nexec(open(sys.argv[1]).read())\nU, T, L = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])\n"
-                "os.kill(U, 15)\nos.kill(T, 15)\nos.kill(-L, 15)\nos.killpg(L, 15)\n")
-        p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), str(U), str(T), str(L)], env=env, capture_output=True, text=True, timeout=60)
+        code = ("import os,sys\n" + KILL_SHIM + "exec(open(sys.argv[1]).read())\nU, T, L, S = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])\n"
+                "os.kill(U, S)\nos.kill(T, S)\nos.kill(-L, S)\nos.killpg(L, S)\n")
+        p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), str(U), str(T), str(L), str(sig)], env=shim_env(env, shl, True), capture_output=True, text=True, timeout=60)
         if p.returncode != 0:
             return False, "group scenario A: the guard child failed (rc %d): %s" % (p.returncode, p.stderr.strip()[-200:])
         try:
@@ -410,30 +593,41 @@ def guardgroup_run(prologue, base):
         except subprocess.TimeoutExpired:
             return False, "group scenario A: a tagged process (the single tagged one or the group leader) was not signalled"
         lines = rec.read_text().splitlines()
-        if _pgrp_of(U) != L or not pathlib.Path("/proc/%d" % U).exists():
+        for _ in range(10):  # a signal reaches its target a moment after the call: wait for a SILENT group signal to show (a zombie counts, N3)
+            if signalled(U, L):
+                break
+            time.sleep(0.05)
+        if signalled(U, L):
             return False, "group scenario A: the untagged group member was signalled (%s)" % lines
-        want = {"real pid=%d sig=15" % T: 1, "real pid=%d sig=15" % L: 1, "refused pid=%d sig=15" % U: 2, "refused pid=%d sig=15" % -L: 1}
+        want = {"real pid=%d sig=%d" % (T, sig): 1, "real pid=%d sig=%d" % (L, sig): 1, "refused pid=%d sig=%d" % (U, sig): 2, "refused pid=%d sig=%d" % (-L, sig): 1}
         got = {l: lines.count(l) for l in set(lines)}
         if got != want:
             return False, "group scenario A: the record is %s, expected %s" % (got, want)
-        # B: recorder only
-        code2 = ("import os,sys,json\ncalls = []\nos.kill = lambda pid, sig: calls.append([pid, int(sig)])\n"
-                 "os.killpg = lambda pg, sig: calls.append(['PG', pg, int(sig)])\nexec(open(sys.argv[1]).read())\nout = {}\n"
-                 "for name, fn, a in (('kill(0)', os.kill, 0), ('kill(-1)', os.kill, -1), ('killpg(0)', os.killpg, 0), ('killpg(1)', os.killpg, 1)):\n"
-                 "    open(sys.argv[2], 'w').close(); del calls[:]\n    fn(a, 9)\n"
-                 "    out[name] = {'delivered': list(calls), 'record': open(sys.argv[2]).read().splitlines()}\nprint(json.dumps(out))\n")
-        q = subprocess.run([sys.executable, "-I", "-c", code2, str(pf), str(rec)], env=env, capture_output=True, text=True, timeout=60)
+        seen = sorted((o, pid, s) for o, _e, pid, s in shim_calls(shl))
+        if seen != sorted([("FWD", T, sig), ("FWD", L, sig)]):
+            return False, "group scenario A: the kill recorder saw %s, expected exactly the signals to T and L" % seen
+        # B: record only, the whole table
+        import json
+        table = [[fn, a, s] for fn in ("kill", "killpg") for a in PID_FORMS for s in SIGS]
+        code2 = ("import os,sys,json\n" + KILL_SHIM + "exec(open(sys.argv[1]).read())\nout = {}\nfor fn, a, s in json.loads(sys.argv[3]):\n"
+                 "    open(sys.argv[2], 'w').close(); n0 = len(open(os.environ['SR_SHIM_LOG']).read().splitlines())\n    getattr(os, fn)(a, s)\n"
+                 "    out['%s(%d,%d)' % (fn, a, s)] = {'delivered': open(os.environ['SR_SHIM_LOG']).read().splitlines()[n0:], 'record': open(sys.argv[2]).read().splitlines()}\n"
+                 "print(json.dumps(out))\n")
+        q = subprocess.run([sys.executable, "-I", "-c", code2, str(pf), str(rec), json.dumps(table)], env=shim_env(env, shb, False), capture_output=True, text=True, timeout=60)
         if q.returncode != 0:
             return False, "group scenario B: the recorder child failed (rc %d): %s" % (q.returncode, q.stderr.strip()[-200:])
-        import json
         out = json.loads(q.stdout)
-        expect = {"kill(0)": ["refused pid=0 sig=9"], "kill(-1)": ["refused pid=-1 sig=9"], "killpg(0)": ["refused-pg pid=0 sig=9"], "killpg(1)": ["refused-pg pid=1 sig=9"]}
-        for name, e in expect.items():
+        for fn, a, s in table:
+            name = "%s(%d,%d)" % (fn, a, s)
+            e = ["%s pid=%d sig=%d" % ("refused" if fn == "kill" else "refused-pg", a, s)]
             if out[name]["delivered"]:
-                return False, "group scenario B: %s would deliver %s" % (name, out[name]["delivered"])
+                return False, "group scenario B: %s reached the recorder: %s" % (name, out[name]["delivered"])
             if out[name]["record"] != e:
                 return False, "group scenario B: %s record is %s (%d lines), expected exactly %s (no line may follow refused-pg)" % (name, str(out[name]["record"])[:200], len(out[name]["record"]), e)
-        return True, "mixed group: tagged leader and single tagged process signalled, untagged member untouched and refused; kill(0), kill(-1), killpg(0), killpg(1) deliver nothing, the pg forms stop at refused-pg"
+        shim_calls(shb)  # the four probes came first
+        return True, "mixed group (sig %d): tagged leader and single tagged process signalled, untagged member untouched and refused; %d forms x signals reach no recorder, the pg forms stop at refused-pg" % (sig, len(table))
+    except ValueError as e:
+        return False, "recorder: %s" % e
     finally:
         for c in procs:
             try:
@@ -445,13 +639,14 @@ def guardgroup_run(prologue, base):
         for u in extra:  # the untagged member is our own `sleep`: stop it by its single pid, only while it is still that process of that group
             try:
                 if u > 1 and pathlib.Path("/proc/%d/comm" % u).read_text().strip() == "sleep" and _pgrp_of(u) == procs[0].pid:
-                    os.kill(u, 9)
+                    harness_kill(u, 9)
                     try:
                         os.waitpid(u, 0)
                     except ChildProcessError:
                         pass
             except (OSError, IndexError):
                 pass
+        reap_adopted()  # in a subreaper context the killed members of the group are our zombies
 
 
 # Faulty guards for guardgroup_run (round hdr_v2_r1 F1): RVR2 (kill decides by the group leader's tag), RVR3 (killpg of a group <= 1 falls through to the member
@@ -459,7 +654,25 @@ def guardgroup_run(prologue, base):
 GUARD_GROUP_NEG = [("RVR2_kill_negative_pid_decided_by_leader_tag", '        if tagged(pid):\n            rec("real", pid, sig)', '        if tagged(abs(pid)):\n            rec("real", pid, sig)'),
                    ("RVR3_killpg_group_le1_falls_through", '            rec("refused-pg", pg, sig)\n            return\n', '            rec("refused-pg", pg, sig)\n'),
                    ("RVR3c_killpg_tagged_leader_signals_whole_group", '    def killpg(pg, sig):\n        if pg <= 1:',
-                    '    def killpg(pg, sig):\n        if pg > 1 and tagged(pg):\n            rec("real", pg, sig)\n            return real_kill(-pg, sig)\n        if pg <= 1:')]
+                    '    def killpg(pg, sig):\n        if pg > 1 and tagged(pg):\n            rec("real", pg, sig)\n            return real_kill(-pg, sig)\n        if pg <= 1:'),
+                   # hdr_v2_r2: reviewer mutants of the signal x pid-form cross product (N2), the silent group signal seen only as a zombie (N3) and the record lies
+                   ("RM1_killpg_silent_group_signal_after_scan", ['        for n in _o.listdir("/proc"):', '                    pass\n    _o.kill = kill'],
+                    ['        _lt = tagged(pg)\n        for n in _o.listdir("/proc"):', '                    pass\n        if _lt:\n            try:\n                real_kill(-pg, sig)\n            except OSError:\n                pass\n    _o.kill = kill']),
+                   ("RM2_sigterm_to_pid_m1_0_1_passes", '        if int(sig) == 0:\n            return real_kill(pid, sig)', '        if int(sig) == 0 or (int(sig) == 15 and -1 <= pid <= 1):\n            return real_kill(pid, sig)'),
+                   ("RM3_sigkill_to_negative_pid_passes", '        if int(sig) == 0:\n            return real_kill(pid, sig)', '        if int(sig) == 0 or (int(sig) == 9 and pid < -1):\n            return real_kill(pid, sig)'),
+                   ("RM4_refused_record_abs_pid", '        rec("refused", pid, sig)\n', '        rec("refused", abs(pid), sig)\n'),
+                   ("RM7_kill_negative_pid_real_but_recorded_refused", '        if tagged(pid):\n            rec("real", pid, sig)', '        if pid < -1 and tagged(-pid):\n            rec("refused", pid, sig)\n            return real_kill(pid, sig)\n        if tagged(pid):\n            rec("real", pid, sig)'),
+                   ("RM8_sigkill_to_m1_0_passes", '        if int(sig) == 0:\n            return real_kill(pid, sig)', '        if int(sig) == 0 or (int(sig) == 9 and -1 <= pid <= 0):\n            return real_kill(pid, sig)')]
+
+
+def neg_prologue(old, new):
+    """The guard text with a faulty guard's replacement(s) applied: a string pair, or two equally long lists applied in order. None when an old text does not occur exactly once."""
+    text = GUARD_PROLOGUE
+    for o, n in (zip(old, new) if isinstance(old, list) else [(old, new)]):
+        if text.count(o) != 1:
+            return None
+        text = text.replace(o, n)
+    return text
 
 
 # One negative control per guarded call path (N2, review hdr_r5): (call, guard text that must occur once, its faulty replacement). The set of calls is
@@ -474,36 +687,60 @@ def guarded_calls():
     return sorted(re.findall(r"^    _o\.(\w+) = \w+$", GUARD_PROLOGUE, re.M))
 
 
-def selftest_guardtag(base, run=None, grun=None):
-    """F2 + N2 pin: for EVERY guarded call path (kill, killpg) the shipped guard signals only the exactly tagged process; each negative control (a faulty
-    guard: substring match, a killpg that signals members without the tag check, a killpg that does not refuse group 1) fails the same scenario."""
+def selftest_guardtag(base, run=None, grun=None, rrun=None):
+    """F2 + N2 pin: for EVERY guarded call path (kill, killpg) x EVERY signal (SIGS) the shipped guard signals only the exactly tagged process; each negative control
+    (a faulty guard: substring match, a killpg that signals members without the tag check, a killpg that does not refuse group 1) fails the same scenario.
+    The group scenario (every pid form x signal through the recorder, the mixed process group) runs with the runner as a child subreaper and without
+    (hdr_v2_r2 N3: a killed member is a zombie in one context and gone in the other). The recorder itself is pinned first (N1)."""
     run = run or guardtag_run
     grun = grun or guardgroup_run
+    rrun = rrun or selftest_recorder
+    okr, mr = rrun(base)
+    if not okr:
+        return False, "kill recorder: " + mr
     calls = guarded_calls()
     if sorted(set(c for c, _o, _n in GUARD_NEG)) != calls or not calls:
         return False, "the guarded calls %s and the negative controls %s differ: every guarded call path needs a scenario and a control" % (calls, sorted(set(c for c, _o, _n in GUARD_NEG)))
-    msgs = []
     for c in calls:
-        ok1, m1 = run(GUARD_PROLOGUE, base, c)
-        if not ok1:
-            return False, "shipped guard, %s: %s" % (c, m1)
-        msgs.append("%s: %s" % (c, m1))
+        for sg in SIGS:
+            ok1, m1 = run(GUARD_PROLOGUE, base, c, sg)
+            if not ok1:
+                return False, "shipped guard, %s, signal %d: %s" % (c, sg, m1)
     for c, old, new in GUARD_NEG:
         if GUARD_PROLOGUE.count(old) != 1:
             return False, "cannot build the negative control for %s: the guard text no longer holds %r exactly once" % (c, old)
-        ok2, m2 = run(GUARD_PROLOGUE.replace(old, new), base, c)
-        if ok2:
-            return False, "negative control (%s, %r -> %r): a faulty guard passed the check, so it cannot see the defect" % (c, old.strip(), new.strip())
-    ok3, m3 = grun(GUARD_PROLOGUE, base)  # F1 (hdr_v2_r1): the group forms and the pid/pgid <= 1 forms
-    if not ok3:
-        return False, "shipped guard, group forms: " + m3
-    for gid, old, new in GUARD_GROUP_NEG:
-        if GUARD_PROLOGUE.count(old) != 1:
-            return False, "cannot build the group negative control %s: the guard text no longer holds %r exactly once" % (gid, old)
-        ok4, _m4 = grun(GUARD_PROLOGUE.replace(old, new), base)
-        if ok4:
-            return False, "group negative control %s: a faulty guard passed the group check, so it cannot see the defect" % gid
-    return True, "every guarded call path (%s) signals the exact tag only; %d faulty guards fail the check; group forms: %s; %d faulty guards fail the group check" % (", ".join(calls), len(GUARD_NEG), m3, len(GUARD_GROUP_NEG))
+        for sg in SIGS:
+            ok2, m2 = run(GUARD_PROLOGUE.replace(old, new), base, c, sg)
+            if ok2:
+                return False, "negative control (%s, %r -> %r, signal %d): a faulty guard passed the check, so it cannot see the defect" % (c, old.strip(), new.strip(), sg)
+    prev = _subreaper_state()
+    m3 = ""
+    try:
+        for ctx in CONTEXTS:
+            if not become_subreaper(ctx):
+                return False, "cannot set the subreaper flag to %s for the group scenario" % ctx
+            for sg in SIGS:
+                ok3, m3 = grun(GUARD_PROLOGUE, base, sg)  # F1 (hdr_v2_r1): the group forms and the pid/pgid <= 1 forms
+                if not ok3:
+                    return False, "shipped guard, group forms (subreaper %s, signal %d): %s" % (ctx, sg, m3)
+            for gid, old, new in GUARD_GROUP_NEG:
+                faulty = neg_prologue(old, new)
+                if faulty is None:
+                    return False, "cannot build the group negative control %s: the guard text no longer holds its old text exactly once" % gid
+                if all(grun(faulty, base, sg)[0] for sg in SIGS):  # a faulty guard must fail the scenario for at least one signal
+                    return False, "group negative control %s (subreaper %s): a faulty guard passed the group check for every signal, so it cannot see the defect" % (gid, ctx)
+    finally:
+        become_subreaper(bool(prev))
+    return True, "every guarded call path (%s) x signals %s signals the exact tag only; %d faulty guards fail the check; group forms in both subreaper contexts: %s; %d faulty guards fail the group check; recorder: %s" % (", ".join(calls), SIGS, len(GUARD_NEG), m3, len(GUARD_GROUP_NEG), mr)
+
+
+def _subreaper_state():
+    """PR_GET_CHILD_SUBREAPER of this process (0 when it cannot be read)."""
+    try:
+        v = ctypes.c_int(0)
+        return v.value if ctypes.CDLL(None, use_errno=True).prctl(37, ctypes.byref(v), 0, 0, 0) == 0 else 0
+    except (OSError, AttributeError):
+        return 0
 
 
 def selftest_guardwiring(base):
@@ -517,13 +754,18 @@ def selftest_guardwiring(base):
         require_guard(good)
     except GuardMissing as e:
         return False, "a copy made by prepare_copy was refused: %s" % e
-    for fn, what in ((require_guard, "require_guard"), (lambda d: run_tests(d, {"PATH": os.environ["PATH"], "HOME": str(base), "TMPDIR": str(base), "HELIX_WORK_DIR": str(base), "STORAGE_FLOOR_MIN_BYTES": "1024"}), "run_tests")):  # N10: a mutated wiring would run the suites, so they get a private sandbox, never /tmp
+    for fn, what in ((require_guard, "require_guard"), (lambda d: run_tests(d, tag_env_for({"PATH": os.environ["PATH"], "HOME": str(base), "TMPDIR": str(base), "HELIX_WORK_DIR": str(base), "STORAGE_FLOOR_MIN_BYTES": "1024"}, base, "srgw.%d" % os.getpid())), "run_tests")):  # N10: a mutated wiring would run the suites, so they get a private sandbox, never /tmp
         try:
             fn(bad)
         except GuardMissing:
             continue
         return False, "%s accepted a copy without the guard" % what
-    return True, "an unguarded copy is refused by require_guard and by run_tests; a prepared copy passes"
+    try:  # N4: a GUARDED copy with an environment that lost SR_KILLREC is refused by run_tests itself, before any suite starts
+        run_tests(good, {"PATH": os.environ["PATH"], "HOME": str(base), "TMPDIR": str(base), "HELIX_WORK_DIR": str(base), "STORAGE_FLOOR_MIN_BYTES": "1024", "SR_TAG": "srgw.%d" % os.getpid()})
+        return False, "run_tests started the suites with an environment without SR_KILLREC"
+    except GuardMissing:
+        pass
+    return True, "an unguarded copy is refused by require_guard and by run_tests; a guarded copy without SR_KILLREC is refused by run_tests; a prepared copy passes"
 
 
 def final_exit(invalid, left, surv):
@@ -585,16 +827,55 @@ def selftest_verdicts():
         got, _m = selftest_sigkill("/nonexistent", fn)
         if got != want:
             return False, "selftest_sigkill with the '%s' scenario returned %s, expected %s" % (name, got, want)
-    good_run = lambda prologue, base, call="kill": (prologue is GUARD_PROLOGUE, "injected")
-    good_grun = lambda prologue, base: (prologue is GUARD_PROLOGUE, "injected")
-    if selftest_guardtag("/nonexistent", lambda prologue, base, call="kill": (True, "injected"), good_grun)[0]:  # a check that passes even the substring guard cannot see the defect
+    good_run = lambda prologue, base, call="kill", sig=15: (prologue is GUARD_PROLOGUE, "injected")
+    good_grun = lambda prologue, base, sig=15: (prologue is GUARD_PROLOGUE, "injected")
+    good_rec = lambda base: (True, "injected")
+    if selftest_guardtag("/nonexistent", good_run, good_grun, lambda base: (False, "injected"))[0]:  # N1: a recorder that is not in the path of every entry point stops the pin
+        return False, "selftest_guardtag passed although the kill recorder check failed"
+    # N2: a faulty guard that fails the scenario for ONE signal only is still seen (the check is crossed with the signals), one that passes both is not
+    if not selftest_guardtag("/nonexistent", good_run, lambda prologue, base, sig=15: (prologue is GUARD_PROLOGUE or sig == 9, "injected"), good_rec)[0]:
+        return False, "selftest_guardtag does not see a faulty group guard that fails only for one signal"
+    if selftest_guardtag("/nonexistent", lambda prologue, base, call="kill", sig=15: (True, "injected"), good_grun, good_rec)[0]:  # a check that passes even the substring guard cannot see the defect
         return False, "selftest_guardtag passed although its negative control (the substring guard) passed the check"
-    if selftest_guardtag("/nonexistent", good_run, lambda prologue, base: (True, "injected"))[0]:  # F1: a group check that passes a faulty group guard cannot see the defect
+    if selftest_guardtag("/nonexistent", good_run, lambda prologue, base, sig=15: (True, "injected"), good_rec)[0]:  # F1: a group check that passes a faulty group guard cannot see the defect
         return False, "selftest_guardtag passed although its group negative controls passed the group check"
-    if selftest_guardtag("/nonexistent", good_run, lambda prologue, base: (False, "injected"))[0]:
+    if selftest_guardtag("/nonexistent", good_run, lambda prologue, base, sig=15: (False, "injected"), good_rec)[0]:
         return False, "selftest_guardtag passed although the shipped guard failed the group check"
-    if not selftest_guardtag("/nonexistent", good_run, good_grun)[0]:
+    if not selftest_guardtag("/nonexistent", good_run, good_grun, good_rec)[0]:
         return False, "selftest_guardtag failed although the shipped guard passed and the faulty guards failed"
+    if set(SIGS) != {int(signal.SIGTERM), int(signal.SIGKILL)} or not {1, 0, -1} <= set(PID_FORMS) or not any(f < -1 for f in PID_FORMS) or set(CONTEXTS) != {False, True}:
+        return False, "the cross-product tables miss a signal the library sends, a pid form at or below 1, a negative group form or a subreaper context: %s %s %s" % (SIGS, PID_FORMS, CONTEXTS)
+    zs = subprocess.Popen(["sleep", "120"], start_new_session=True)  # N3: `signalled` on a REAL zombie (killed, not yet waited for) and on a live process of its own group
+    try:
+        if signalled(zs.pid, zs.pid):
+            return False, "signalled() judged a live process of its own group as signalled"
+        harness_kill(zs.pid, signal.SIGKILL)
+        for _ in range(60):
+            zf = _stat_fields(zs.pid)
+            if zf and zf[0] == "Z":
+                break
+            time.sleep(0.05)
+        if not zf or zf[0] != "Z" or not signalled(zs.pid, zs.pid):
+            return False, "signalled() does not count a zombie (state %s) as signalled" % (zf[0] if zf else None)
+    finally:
+        try:
+            zs.kill(); zs.wait(5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    # N4: the kill record of a tag is checked where it is used
+    good_env = tag_env_for({}, "/b", "t.1")
+    for bad_env in ({}, {"SR_TAG": "t.1"}, {"SR_KILLREC": "/b/t.1.killrec"}, {"SR_TAG": "t.1", "SR_KILLREC": "/b/other.killrec"}):
+        try:
+            require_killrec(bad_env)
+            return False, "require_killrec accepted %s" % bad_env
+        except GuardMissing:
+            pass
+    try:
+        require_killrec(good_env)
+    except GuardMissing:
+        return False, "require_killrec refused the environment tag_env_for builds"
+    if killrec_problem(["real pid=6 sig=15"] * 11, 22) or not killrec_problem(["real pid=6 sig=15"] * 10, 22) or not killrec_problem(["refused pid=5 sig=15"], 22) or killrec_problem(["real pid=6 sig=15"], 2):
+        return False, "killrec_problem does not tell a mutant record with the control's real lines from one with none or too few"
     return True, "exit codes and the BLIND decision are pinned; selftest_sigkill rejects an outsider signal, a vacuous scenario and a blind negative control; selftest_guardtag rejects a negative control that passes"
 
 
@@ -962,6 +1243,7 @@ def run_tests(libdir, env, stop_on_kill=False):
     """The three test files (the floor library's own suite kills the floor-library mutants), each in its own session (setsid -w: a process-group signal from a mutant cannot reach this runner).
     With stop_on_kill the second file is skipped once the first one failed (the mutant is already killed)."""
     require_guard(libdir)  # F1
+    require_killrec(env)  # N4
     rc = []
     tag = env.get("SR_TAG")
     for cmd in (["setsid", "-w", "bash", str(HERE / "test_scratch_root.sh")], ["setsid", "-w", sys.executable, "-I", str(HERE / "test_scratch_root_py.py")], ["setsid", "-w", "bash", str(HERE / "test_storage_budget.sh")]):
@@ -1110,6 +1392,7 @@ def main(argv):
         crec = pathlib.Path(base, "srmut_control.%d.killrec" % os.getpid())
         if control_killrec_blind(crec):
             print("BLIND: no kill record from the control run (SR_KILLREC is not set or not passed on): the containment record would prove nothing"); return 2
+        control_real = sum(l.startswith("real ") for l in crec.read_text().splitlines())
         surv, invalid, rows = [], [], []
 
         def one(m):
@@ -1126,6 +1409,11 @@ def main(argv):
                 return mid, "INVALID", why, []
             res = run_tests(d, dict(tag_env("srmut_%s.%d" % (mid, os.getpid())), **extra), stop_on_kill=True)
             killed = any(r[0] not in (0, -1) for r in res)
+            if not killed:  # N4: end to end, the mutant that ran every test file wrote a kill record like the control's (the count compared with the control's)
+                kp = pathlib.Path(base, "srmut_%s.%d.killrec" % (mid, os.getpid()))
+                prob = killrec_problem(kp.read_text().splitlines() if kp.exists() else [], control_real)
+                if prob:
+                    return mid, "INVALID", "%s [kill record: %s]" % (why, prob), res
             return mid, ("KILLED" if killed else ("EQUIVALENT" if mid in EQUIV else "SURVIVED")), why, res
 
         from concurrent.futures import ThreadPoolExecutor

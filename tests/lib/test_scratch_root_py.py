@@ -211,6 +211,8 @@ def main():
             e = dict(env, **over)
             for k in [k for k, v in e.items() if v is None]:
                 del e[k]
+            if e.get("SR_KILLREC") != (os.environ.get("SR_KILLREC") or None):  # review hdr_v2_r2 N4 (RM-K1): checked where it is USED, on every probe start
+                raise AssertionError("a probe is started without the SR_KILLREC of this run: its signals would go unrecorded")
             return subprocess.Popen([sys.executable, "-I", str(box / "probe.py"), str(lib), mode], stdout=subprocess.PIPE,
                                     stderr=subprocess.PIPE, text=True, env=e)
 
