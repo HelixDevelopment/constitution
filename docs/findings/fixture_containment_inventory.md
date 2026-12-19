@@ -1,9 +1,12 @@
 # Fixture containment: channel classes, decision points, tests and mutants (review S1 and S2)
 
+**Revision:** 6
+**Last modified:** 2026-12-19T01:30:00Z
+
 | Field | Value |
 | --- | --- |
-| **Revision** | 5 |
-| **Last modified** | 2026-12-18T23:59:00Z |
+| **Revision** | 6 |
+| **Last modified** | 2026-12-19T01:30:00Z |
 | **Scope** | `scripts/lib/fixture_contain.sh`, `scripts/lib/fixture_launch.py`, `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh`, `tests/test_fixture_containment.sh`, `tests/test_fixture_containment_channels.sh` and `tests/test_fixture_launch_filter.sh` (review rounds S2 and S3, findings S2-1 to S2-11 and S3-1 to S3-10) |
 | **Status** | active |
 
@@ -315,3 +318,44 @@ containment (review S2-11 corrected the earlier "killed by containment" wording 
 * Determinism over three runs (§11.4.50) was not measured for the full table in round 4 (one run per leg; host load 30 to 40).
 * The seccomp filter is a denylist; see KNOWN-UNCOVERED above. No sentence in this document claims that every channel is closed.
 * Trailers (S2-10): older commits carry `Roadmap-Item: UNFILED - owed (fixture-commit data safety)` and `CON-PENDING-FIXTURE-DATASAFETY`; this round uses `CON-PENDING-FIXTURE-DATA-SAFETY`, followed on the next line by the `Co-Authored-By` line. History is not rewritten (§11.4.113); the spellings name the same item. Every spelling in use on this branch (F4-11): none (commits `2546de91`, `adc0730b`: only `Co-Authored-By`), `UNFILED - owed (test commits into caller repo)` (`967a4c30`, `c7f4e289`), `UNFILED - owed (fixture-commit data safety)` (`6e1adf29`), `CON-PENDING-FIXTURE-DATASAFETY` (`10ea4056`), `CON-PENDING-FIXTURE-DATA-SAFETY` (all later commits, the one spelling to use from now on); the merge commit `d8d22ce7` has no trailers. All name the one owed item; it is not yet filed as a tracked item (section 11.4.202 follow-up).
+
+
+## Revision 6 (round 2 of review ds_s6): safe probes, enumerated shared channels, request_module ioctls
+
+Findings F6-1 to F6-7 and N-1 to N-5 of `ds_s6`. Fixed by CLASS.
+
+**F6-1 (no test makes the host run modprobe).** Property: every call a test, probe or `child-test` makes is KERNEL-SAFE, meaning the kernel rejects it (or answers it
+without a module lookup) even when the seccomp filter is absent or mutated. Inventory of the paths that make a deliberately-unfiltered syscall, by property: (a)
+`fixture_launch.py child-test` (and its `--control` run): the unsafe cases (AF_VSOCK, AF_PACKET, AF_ALG, AF_INET protocol 253/254, type 100) were removed; what is left
+is AF_UNIX, family 255 / 0x10001, types 11 and 15, AF_NETLINK/route and AF_INET protocol 0; the tests run it inside a plain bubblewrap with every capability dropped;
+(b) the in-sandbox probe in `fixture_contain.sh` (same replacement); (c) `tests/fixtures/ds6_probes.sh` (`sockets` grid restricted to families >= 64 and AF_UNIX,
+`sp_inet253` replaced by `sp_family70`, `tcpao` never issues the setsockopt after a successful AF_INET socket, `ldisc` uses 200 (>= NR_LDISCS) instead of 29,
+`fscrypt_verity` uses version 2 (EINVAL before any hash allocation), `binfmt` runs only on kernel major >= 7); (d) launcher mutants that let AF_VSOCK / AF_PACKET /
+protocol 253 through: moved OUT of the live channels test into the model check (`af_vsock_allowed`, `af_packet_allowed`, `protocol_253_allowed`), where the compiled
+program is interpreted and nothing is executed. The unsafe cases are asserted only by `tests/fixtures/bpf_model_check.py` ("named-module-reaching": 20 socket cases).
+Source basis: torvalds/linux master `net/socket.c` (`__sock_create`: family >= NPROTO is EAFNOSUPPORT, type nibble >= SOCK_MAX is EINVAL, both before any module lookup)
+and `net/ipv4/af_inet.c`. NOT read: the source of the host's Ubuntu 7.0.0-48 build (UNCONFIRMED for that exact build).
+
+**F6-2 (shared channels, enumerated).** Derived from the kernel's accounting objects (`struct user_struct`, `struct ucounts`, the counters under `/proc/sys/fs`) and the
+inodes the sandbox shares with the host, not typed from memory. See `CLOSED_SHARED` and `KNOWN_UNCOVERED` in `fixture_launch.py` (printed by `dump`).
+Closed now: system-wide AIO (`io_setup` family denied), POSIX mq (`mq_*` denied, RLIMIT_MSGQUEUE 0), flock (denied), fcntl record locks / OFD locks / leases / dnotify
+(`FCNTL_DENIED`, a denylist policy on the command), RLIMIT_MEMLOCK 0, RLIMIT_SIGPENDING 1024. MEASURED (2026-12-19): the pending-signal counter is hierarchical: 300 real-time
+signals queued inside the sandbox raised the host user's `SigQ` from 6 to 305 (a probe's own `SigQ` showed 300), so the cap is real work, not decoration; with the cap a
+sandboxed process queues at most ~1024 (leg `sigpend`). NOT measured, listed as UNCONFIRMED residuals: pipe buffer pages (the soft limit is 16384 pages on this host and
+exceeding it degrades the host user's own pipes, so it was not provoked), epoll watches (7049282 on this host), SCM_RIGHTS in-flight descriptors, and RLIMIT_NPROC (open:
+it cannot be lowered without breaking `fork`). The inotify and fanotify counters, namespaces and `fs.aio-nr` are closed by the classes above. Not claimed closed: anything
+not in the lists.
+
+**F6-3 (request_module ioctls).** Derived by reading `sock_ioctl`: `SIOCGIFBR` 0x8940, `SIOCSIFBR` 0x8941, `SIOCBRADDBR` 0x89A0, `SIOCBRDELBR` 0x89A1, `SIOCBRADDIF` 0x89A2,
+`SIOCBRDELIF` 0x89A3 (bridge) and `SIOCGIFVLAN` 0x8982, `SIOCSIFVLAN` 0x8983 (8021q) run `request_module()` with NO capability check on any socket; the `dev_load()` members
+(interface-name ioctls) run it only behind `capable(CAP_NET_ADMIN)` / `capable(CAP_SYS_MODULE)`. The old text "guarded by CAP_NET_ADMIN" was true only for the second group
+(row T07 corrected, row T07b added). Tests: the model check sweeps ioctl 0..0xFFFF plus the named commands; launcher mutants `ioctl_siocgifbr_allowed`, `_siocgifvlan_allowed`,
+`_siocbraddbr_allowed`; `child-test` asserts EPERM filtered and ENOTTY unfiltered (on /dev/null) for each.
+
+**F6-4, F6-5, F6-6, F6-7.** stderr escape bytes (stub writes `ESC` on stderr; mutant `hd_stderr_raw`), the `/tmp` and `/run` size caps (mutants `hd_tmp_nosize`,
+`hd_run_nosize`, and a statvfs check in the probe), the `HELIX_FIXTURE_PASSENV` refuse list (one leg per family and one mutant per token), the guard of `ds6_probes.sh`
+(guard-only copy, as for the S3 fixture), the overclaims in the launcher and helper headers, and the model check extended with a literal copy of every syscall in every class,
+the level trie neighbours, and the fcntl denylist.
+
+**N-1 to N-5.** Stale "kill -KILL -1" wording corrected; the manifest census line and guide revision bumped; the placeholder `CON-PENDING-FIXTURE-DATA-SAFETY` is kept (no id
+minted); this document uses the `Revision` / `Last modified` pair.

@@ -7,7 +7,7 @@
 #   ran the script under a read-only view of the whole host; review S2 showed channels that are not a write to a mounted path.
 #   Round 8 built the sandbox from an EMPTY root; review S3 showed kernel facilities that are not mounts at all (the kernel
 #   keyring, core-dump helpers, terminal output) and a probe that did not check namespaces or /dev. This version closes those
-#   by PROPERTY of the facility (see "Channels") and lists what it does not close (see "Known uncovered").
+#   by PROPERTY of the facility (see "Channels") where the property could be enumerated, and lists what it does not close (see "Known uncovered").
 #     run <script> [args...]   copy the files the script needs into a private root inside a fresh scratch dir, then run the copy
 #                              in a bubblewrap sandbox started through scripts/lib/fixture_launch.py (keyring, core limit, seccomp);
 #                              wait, remove the scratch dir, and exit with the script's status (2 if the scratch dir could not be removed);
@@ -29,7 +29,9 @@
 #   facilities         memory access, open-by-handle, fanotify and inotify, namespace and mount changes, machine administration,
 #                      the terminal ioctls TIOCSTI, TIOCLINUX and TIOCCONS, and DEFAULT-DENY argument policies (review ds_s5, round 6):
 #                      socket and socketpair allow only AF_UNIX stream, dgram or seqpacket with protocol 0; setsockopt and getsockopt
-#                      allow only SOL_SOCKET and a short list of options; ioctl allows only a short list of terminal and file commands.
+#                      allow only SOL_SOCKET and a short list of options; ioctl allows only a short list of terminal and file commands;
+#                      the async-io, POSIX-mq and flock syscalls and the fcntl lock / lease / dnotify commands are denied (shared budgets and
+#                      shared-inode locks, ds_s6).
 #                      Everything else, known or not, is EPERM, because the kernel's request_module() runs the HOST's modprobe as root
 #                      (a network namespace does not prevent it: measured). Probe: seccomp mode 2 and a sample of these calls fail with
 #                      EPERM (the whole compiled program is checked against an independent spec by tests/test_fixture_launch_filter.sh);
@@ -50,8 +52,9 @@
 #   the helper itself  the EXIT trap expands the scratch dir when it RUNS; a failed cleanup is a non-zero exit (also on the exit-77
 #                      path); bwrap is /usr/bin/bwrap, never found through PATH; a relative `--gate` path is resolved against the
 #                      caller's cwd before entering; an argument regression is exit 2, not a SKIP.
-# Known uncovered: the AUTHORITATIVE closed list is KNOWN_UNCOVERED in scripts/lib/fixture_launch.py (printed by `fixture_launch.py dump`);
-# the inventory (docs/findings/fixture_containment_inventory.md) repeats it. The items below are the helper-side ones.
+# Known uncovered: the AUTHORITATIVE list is KNOWN_UNCOVERED (and CLOSED_SHARED) in scripts/lib/fixture_launch.py (printed by `fixture_launch.py dump`);
+# it was derived by enumerating the kernel's shared accounting objects, not typed from memory, and each member is closed, measured-open or
+# UNCONFIRMED there. The inventory (docs/findings/fixture_containment_inventory.md) repeats it. The items below are the helper-side ones.
 #   * any syscall that is not in a deny class (the filter is a denylist); a kernel, bubblewrap, libseccomp or userns vulnerability;
 #   * per-user kernel limits shared with the host: process count, open files, memory, CPU, disk space of the scratch volume
 #     (the sandbox's own /tmp and /run tmpfs are size-capped: 256 MiB and 64 MiB; the scratch dir itself is on the caller's TMPDIR);
@@ -240,6 +243,9 @@ with open("/proc/self/status", encoding="ascii") as f:
 if int(st.get("CapEff", "1"), 16) != 0 or int(st.get("CapBnd", "1"), 16) != 0: bad("capabilities are not dropped (CapEff %s, CapBnd %s)" % (st.get("CapEff"), st.get("CapBnd")))
 if st.get("NoNewPrivs") != "1": bad("no_new_privs is not set")
 if st.get("Seccomp") != "2": bad("no seccomp filter is installed (Seccomp: %s)" % st.get("Seccomp"))
+for rn, rv in (("RLIMIT_SIGPENDING", 1024), ("RLIMIT_MEMLOCK", 0), ("RLIMIT_MSGQUEUE", 0)):
+    got = resource.getrlimit(getattr(resource, rn))
+    if got[0] > rv or got[1] > rv: bad("%s is %s, above %d: the sandbox could consume the caller's per-user budget (ds_s6 F6-2)" % (rn, got, rv))
 if resource.getrlimit(resource.RLIMIT_CORE) != (1, 1): bad("RLIMIT_CORE is %s, not (1, 1): a core dump could run a host helper" % (resource.getrlimit(resource.RLIMIT_CORE),))
 libc = ctypes.CDLL(None, use_errno=True); libc.syscall.restype = ctypes.c_long; sc = libc.syscall
 def L(x): return ctypes.c_long(x)
@@ -253,24 +259,39 @@ must_eperm("request_key", sc(L(249), b"user", b"fixture_probe", None, L(-3)))
 r = sc(L(294), L(0))  # inotify_init1
 if r >= 0: os.close(r)
 must_eperm("inotify_init1", r)
-for fam, nm in ((16, "AF_NETLINK"), (40, "AF_VSOCK"), (17, "AF_PACKET")):
-    r = sc(L(41), L(fam), L(2), L(0))
-    if r >= 0: os.close(r)
-    must_eperm("socket(%s)" % nm, r)
-# an unknown protocol or type on an allowed family runs the HOST's modprobe: the policy denies it before the kernel looks (review ds_s4 F4-3);
-# 253 is an experimentation protocol number and type 100 is no type: no module answers to either
-for nm, a in (("socket(AF_INET, STREAM, 253)", (2, 1, 253)), ("socket(AF_INET6, DGRAM, 254)", (10, 2, 254)), ("socket(AF_INET, type 100, 0)", (2, 100, 0)),
+# EVERY call below is KERNEL-SAFE: it cannot reach request_module() even if the filter were missing or mutated (family >= NPROTO and a type nibble
+# >= SOCK_MAX fail in __sock_create before any module lookup; AF_UNIX never loads a module; AF_NETLINK/route and AF_INET protocol 0 are built in).
+# The calls that WOULD run the host's modprobe when unfiltered (AF_VSOCK, AF_PACKET, AF_ALG, AF_INET protocol 253, type 100 ...) are NOT made here:
+# they are asserted against the compiled program by tests/fixtures/bpf_model_check.py (review ds_s6 F6-1: a live probe that makes them is a
+# host-side modprobe the moment a mutant or a regression lets one through).
+for nm, a in (("socket(AF_NETLINK, RAW, 0)", (16, 2, 0)), ("socket(family 255)", (255, 1, 0)), ("socket(family 0x10001)", (0x10001, 1, 0)),
               ("socket(AF_INET, STREAM, 0)", (2, 1, 0)), ("socket(AF_UNIX, STREAM, 253)", (1, 1, 253)), ("socket(AF_UNIX, type 10, 0)", (1, 10, 0)),
-              ("socket(AF_UNIX, type 3 RAW, 0)", (1, 3, 0))):
+              ("socket(AF_UNIX, type 3 RAW, 0)", (1, 3, 0)), ("socket(AF_UNIX, type 11, 0)", (1, 11, 0)), ("socket(AF_UNIX, type 15, 0)", (1, 15, 0))):
     r = sc(L(41), L(a[0]), L(a[1]), L(a[2]))
     if r >= 0: os.close(r)
     must_eperm(nm, r)
 # socketpair has the same policy (review ds_s5 F5-2): the same values must be refused
-for nm, a in (("socketpair(AF_INET, STREAM, 253)", (2, 1, 253)), ("socketpair(AF_UNIX, STREAM, 253)", (1, 1, 253)), ("socketpair(AF_NETLINK, RAW, 0)", (16, 3, 0))):
+for nm, a in (("socketpair(family 255)", (255, 1, 0)), ("socketpair(AF_UNIX, STREAM, 253)", (1, 1, 253)), ("socketpair(AF_NETLINK, RAW, 0)", (16, 3, 0)),
+              ("socketpair(AF_UNIX, type 11)", (1, 11, 0))):
     sv = (ctypes.c_int * 2)()
     r = sc(L(53), L(a[0]), L(a[1]), L(a[2]), ctypes.byref(sv))
     if r >= 0: os.close(sv[0]); os.close(sv[1])
     must_eperm(nm, r)
+# the budgets and shared-inode channels (review ds_s6 F6-2), each with a call that is a RELEASE or an invalid-argument form: unfiltered the kernel
+# answers EINVAL / EFAULT / 0 and creates nothing, so the call is harmless even when the filter is missing
+must_eperm("io_setup(0)", sc(L(206), L(0), L(0)))
+must_eperm("mq_open(NULL)", sc(L(240), L(0), L(0), L(0), L(0)))
+must_eperm("mq_unlink(NULL)", sc(L(241), L(0)))
+gf = os.open("/dev/null", os.O_RDWR)
+must_eperm("flock(LOCK_UN)", sc(L(73), L(gf), L(8)))
+for nm, cmd, arg in (("F_SETLK(NULL)", 6, 0), ("F_GETLK(NULL)", 5, 0), ("F_OFD_SETLK(NULL)", 37, 0), ("F_SETLEASE(F_UNLCK)", 1024, 2), ("F_NOTIFY(0)", 1026, 0)):
+    must_eperm("fcntl(%s)" % nm, sc(L(72), L(gf), L(cmd), L(arg)))
+if sc(L(72), L(gf), L(1), L(0)) < 0: bad("fcntl(F_GETFD) is refused: the allowed fcntl commands are not usable")
+os.close(gf)
+# the tmpfs sizes of /tmp and /run are capped (a sandbox that writes without limit fills the host's RAM and swap)
+for mp, cap in (("/tmp", 268435456), ("/run", 67108864)):
+    sv_ = os.statvfs(mp)
+    if sv_.f_blocks * sv_.f_frsize > cap: bad("%s is %d bytes, above its cap of %d: the --size option is missing" % (mp, sv_.f_blocks * sv_.f_frsize, cap))
 # the allowed members must WORK (a policy that refuses everything would pass the checks above): AF_UNIX stream / dgram / seqpacket, protocol 0
 for t in (1, 2, 5):
     sv = (ctypes.c_int * 2)()
@@ -287,7 +308,8 @@ for t in (1, 2, 5):
 fd = os.open("/dev/null", os.O_RDWR)
 libc.ioctl.restype = ctypes.c_int; libc.ioctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_void_p]
 must_eperm("ioctl(TIOCSTI)", libc.ioctl(fd, 0x5412, None))
-for nm, c in (("TIOCSETD", 0x5423), ("TIOCLINUX", 0x541C), ("FS_IOC_ENABLE_VERITY", 0x40806685), ("SIOCGIFINDEX", 0x8933)):
+for nm, c in (("TIOCSETD", 0x5423), ("TIOCLINUX", 0x541C), ("FS_IOC_ENABLE_VERITY", 0x40806685), ("SIOCGIFINDEX", 0x8933),
+              ("SIOCGIFBR", 0x8940), ("SIOCBRADDBR", 0x89A0), ("SIOCGIFVLAN", 0x8982), ("SIOCSIFVLAN", 0x8983)):
     must_eperm("ioctl(%s)" % nm, libc.ioctl(fd, c, None))
 if libc.ioctl(fd, 0x5413, None) < 0 and ctypes.get_errno() == errno.EPERM: bad("ioctl(TIOCGWINSZ) is refused with EPERM: the allowed commands are not usable")
 os.close(fd)

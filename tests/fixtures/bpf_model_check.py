@@ -14,7 +14,7 @@ AUDIT_ARCH_X86_64 = 0xC000003E
 AUDIT_ARCH_I386 = 0x40000003
 RET_ALLOW = 0x7FFF0000
 EPERM_RET = 0x00050001
-NR = {"ioctl": 16, "socket": 41, "socketpair": 53, "setsockopt": 54, "getsockopt": 55}
+NR = {"fcntl": 72, "ioctl": 16, "socket": 41, "socketpair": 53, "setsockopt": 54, "getsockopt": 55}
 
 def read_prog(path):
     raw = open(path, "rb").read()
@@ -127,6 +127,20 @@ def spec_ioctl(cmd):
     return (cmd & 0xFFFFFFFF) in IOCTL_OK
 
 
+# fcntl: a DENYLIST (literal commands, not read from the launcher): the record-lock, open-file-description-lock, lease and dnotify commands.
+FCNTL_DENY = (5, 6, 7, 36, 37, 38, 1024, 1026)
+FCNTL_ALLOW = (0, 1, 2, 3, 4, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1025, 1027, 1030, 1031, 1032, 1033)
+
+
+def spec_fcntl(fd, cmd, arg=0):
+    return (cmd & 0xFFFFFFFF) not in FCNTL_DENY   # True = allowed
+
+
+# ioctls that make the kernel run request_module() with no capability check (net/socket.c sock_ioctl) or behind CAP_NET_ADMIN (dev_load): literal.
+IOCTL_MODULE_REACHING = (0x8940, 0x8941, 0x89A0, 0x89A1, 0x89A2, 0x89A3, 0x8982, 0x8983,   # bridge, 8021q
+                         0x8927, 0x8913, 0x8914, 0x8921, 0x8946, 0x8947, 0x8923, 0x8912, 0x8933, 0x8910, 0x8915, 0x8916, 0x8917)
+
+
 def flip_neighbours(v, width=32):
     out = {v}
     for i in range(width):
@@ -204,11 +218,30 @@ def main():
                 extra.append((5, 1 | (1 << 32), oo))
                 extra.append((5, 1 ^ 2, oo))
         bad += section(nm + "-near", extra, prog, NR[nm], lambda fd, l, o, sp=sp: sp(l, o))
-    cmds = list(range(0x5400, 0x5460)) + [0, 1, 0x4000, 0x8000, 0x8900, 0x8933, 0xFFFF] + list(IOCTL_OK) + [0x40049409 ^ 1, 0xC0000000, 0xFFFFFFFF, 0x5412, 0x541C, 0x541D, 0x5423, 0x800C6613, 0x40806685, 0x8933]
+    cmds = list(range(0x0, 0x10000)) + list(IOCTL_MODULE_REACHING) + [c | h for c in IOCTL_MODULE_REACHING for h in (1 << 32, 0x40000000, 0x80000000)] + list(range(0x5400, 0x5460)) + [0, 1, 0x4000, 0x8000, 0x8900, 0x8933, 0xFFFF] + list(IOCTL_OK) + [0x40049409 ^ 1, 0xC0000000, 0xFFFFFFFF, 0x5412, 0x541C, 0x541D, 0x5423, 0x800C6613, 0x40806685, 0x8933]
     for c in IOCTL_OK:
         cmds += list(flip_neighbours(c))
         cmds += hi(c)
     bad += section("ioctl", [(3, c, 0) for c in cmds], prog, NR["ioctl"], lambda fd, c, a: spec_ioctl(c))
+    named = [(3, c, 0) for c in IOCTL_MODULE_REACHING]
+    miss = [hex(a[1]) for a in named if verdict_of(prog, NR["ioctl"], a) != EPERM_RET]
+    print("ioctl-named-module-reaching MISMATCH %d %s" % (len(miss), miss)); bad += len(miss)
+    # level-trie neighbours: every single bit flip of the allowed level (1) with a valid option, on both option syscalls
+    for nm, sp in (("setsockopt", spec_setsockopt), ("getsockopt", spec_getsockopt)):
+        lv = sorted(flip_neighbours(1) | set(hi(1)))
+        bad += section(nm + "-levels", [(5, l, 2) for l in lv], prog, NR[nm], lambda fd, l, o, sp=sp: sp(l, o))
+    # fcntl: denylist
+    fc = [(3, c, 0) for c in FCNTL_DENY + FCNTL_ALLOW] + [(3, c | h, 0) for c in FCNTL_DENY + FCNTL_ALLOW for h in (1 << 32, 0xFFFFFFFF << 32)]
+    fc += [(3, c, 0) for c in range(0, 0x500)] + [(3, c, a) for c in FCNTL_DENY for a in (0, 1, 2, 1 << 40)]
+    bad += section("fcntl", fc, prog, NR["fcntl"], spec_fcntl)
+    # the socket cases that WOULD run the host's modprobe if they reached the kernel: asserted ONLY here, against the compiled program, never made
+    unsafe = (("AF_VSOCK", (40, 2, 0)), ("AF_PACKET", (17, 2, 0)), ("AF_ALG", (38, 5, 0)), ("AF_INET/253", (2, 1, 253)), ("AF_INET/254", (2, 1, 254)),
+              ("AF_INET6/253", (10, 2, 253)), ("type100", (2, 100, 0)), ("AF_INET|hi32/253", (2 | (1 << 32), 1, 253)), ("AF_INET6", (10, 1, 0)),
+              ("AF_INET/6", (2, 1, 6)), ("family0", (0, 1, 0)), ("AF_NETLINK/ROUTE", (16, 3, 0)), ("AF_NETLINK/crypto", (16, 3, 21)), ("AF_BLUETOOTH", (31, 1, 0)),
+              ("AF_TIPC", (30, 2, 0)), ("AF_CAN", (29, 3, 1)), ("AF_KEY", (15, 3, 2)), ("AF_X25", (9, 5, 0)), ("AF_AX25", (3, 5, 0)), ("AF_PPPOX", (24, 1, 0)))
+    for nm in ("socket", "socketpair"):
+        miss = [n for n, a in unsafe if verdict_of(prog, NR[nm], a) != EPERM_RET]
+        print("%-12s named-module-reaching MISMATCH %d %s" % (nm, len(miss), miss)); bad += len(miss)
     # arguments the policy must NOT look at: the fd of ioctl/setsockopt and the value pointer
     ok = all(verdict_of(prog, NR["ioctl"], (fd, 0x5413, v)) == RET_ALLOW for fd in (0, 3, 1 << 40) for v in (0, 1 << 40))
     print("ioctl-other-args ALLOW-for-allowed-cmd %s" % ("ok" if ok else "MISMATCH")); bad += 0 if ok else 1
@@ -222,7 +255,14 @@ def main():
     lib = ctypes.CDLL("libseccomp.so.2"); lib.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
     must = ("keyctl", "add_key", "request_key", "bpf", "ptrace", "mount", "umount2", "unshare", "setns", "init_module", "finit_module",
             "delete_module", "kexec_load", "reboot", "perf_event_open", "userfaultfd", "open_by_handle_at", "io_uring_setup", "pivot_root",
-            "chroot", "swapon", "acct", "quotactl", "fanotify_init", "process_vm_writev", "move_mount", "fsopen", "fsmount")
+            "chroot", "swapon", "acct", "quotactl", "fanotify_init", "process_vm_writev", "move_mount", "fsopen", "fsmount",
+            # every other member of every launcher class, written out here (review ds_s6 F6-7: a class member dropped from the launcher must be seen)
+            "pidfd_getfd", "mount_setattr", "quotactl_fd", "open_tree", "fspick", "fsconfig", "process_madvise", "kcmp", "name_to_handle_at",
+            "inotify_init", "inotify_init1", "inotify_add_watch", "inotify_rm_watch", "fanotify_mark", "io_uring_enter", "io_uring_register",
+            "lookup_dcookie", "syslog", "swapoff", "sethostname", "setdomainname", "settimeofday", "adjtimex", "clock_settime", "iopl", "ioperm",
+            "vhangup", "uselib", "nfsservctl", "clock_adjtime", "process_vm_readv", "kexec_file_load", "_sysctl",
+            "io_setup", "io_destroy", "io_getevents", "io_submit", "io_cancel", "io_pgetevents", "mq_open", "mq_unlink", "mq_timedsend",
+            "mq_timedreceive", "mq_notify", "mq_getsetattr", "flock")
     miss = []
     for n in must:
         nr = lib.seccomp_syscall_resolve_name(n.encode())

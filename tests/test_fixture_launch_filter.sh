@@ -9,6 +9,9 @@
 #      and the named whole-syscall classes. Launcher MUTANTS (below) must each make the checker FAIL.
 #   2. child-test: the filter is loaded into a throwaway CHILD process that makes every denied call; `--control` makes the harmless
 #      calls without the filter. A call is proven filtered only when it answers EPERM with the filter AND something else without it.
+#      BOTH runs happen INSIDE a plain bubblewrap (no seccomp, every capability dropped, all namespaces new) and every call child-test makes
+#      is KERNEL-SAFE (it cannot reach request_module() even without the filter); the calls that could make the host run modprobe are asserted
+#      by the model check only (review ds_s6 F6-1). Nothing in this file makes a deliberately unfiltered unsafe call, on the host or inside.
 #   3. the class table (REQUEST_MODULE_TRIGGERS): every CLOSED row names a mechanism that exists in the launcher; the dump prints the table.
 # What is proven, and what is not (section 11.4.6): the program decides as the spec says for the grid points; whether bubblewrap passes the
 #   filter on is proven by tests/test_fixture_containment_channels.sh. Syscalls outside the classes and the five policies are allowed
@@ -28,8 +31,12 @@ MC="${HERE:?}/fixtures/bpf_model_check.py"
 pass=0; fail=0
 ok() { pass=$((pass + 1)); echo "ok   $1"; }
 ko() { fail=$((fail + 1)); echo "FAIL $1"; }
-F="$(/usr/bin/python3 -I "$L" child-test)" || { echo "setup: child-test failed"; exit 2; }
-C="$(/usr/bin/python3 -I "$L" child-test --control)" || { echo "setup: child-test --control failed"; exit 2; }
+BW="$(command -v bwrap)" || { echo "setup: bwrap missing; nothing was run; reason=topology_unsupported"; exit 77; }
+# a plain sandbox for child-test: NO seccomp (so --control stays unfiltered), no capability, every namespace new, nothing of the host but /usr
+CT() { "$BW" --unshare-all --cap-drop ALL --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --ro-bind "$L" /fl.py --proc /proc --dev /dev --tmpfs /tmp --setenv PATH /usr/bin /usr/bin/python3 -I /fl.py "$@"; }
+F="$(CT child-test)" || { echo "setup: child-test failed"; exit 2; }
+C="$(CT child-test --control)" || { echo "setup: child-test --control failed"; exit 2; }
 D="$(/usr/bin/python3 -I "$L" dump)" || exit 2
 nden="$(grep -c '^  DENY ' <<<"$D")"
 [ "$nden" -ge 60 ] && ok "dump: $nden syscalls are denied" || ko "dump: only $nden syscalls resolved (60 required)"
@@ -39,7 +46,7 @@ MCOUT="$(/usr/bin/python3 -I "$MC" "$L" 2>&1)"; mrc=$?
 if [ "$mrc" = 0 ] && grep -q '^RESULT ok$' <<<"$MCOUT"; then
     ok "model check: the compiled program equals the spec ($(grep -c 'MISMATCH 0 ' <<<"$MCOUT") sections with 0 mismatches; socket $(sed -n 's/^socket  *N \([0-9]*\) .*/\1/p' <<<"$MCOUT") grid points)"
 else ko "model check: rc=$mrc $(grep -E 'MISMATCH [1-9]|RESULT|setup' <<<"$MCOUT" | head -3 | tr '\n' ' ')"; fi
-for sec in socket socketpair setsockopt getsockopt ioctl; do
+for sec in socket socketpair setsockopt getsockopt ioctl fcntl; do
     grep -qE "^$sec  *N [0-9]+ ALLOW [1-9][0-9]* MISMATCH 0 " <<<"$MCOUT" && ok "model check: section $sec has allowed AND denied grid points and no mismatch" || ko "model check: section $sec is missing, empty or mismatching"
 done
 MD="$(mktemp -d)" || exit 2
@@ -70,7 +77,7 @@ mutate socketpair_unfiltered "    return {\"socket\": sock, \"socketpair\": sock
 mutate setsockopt_unfiltered "\"setsockopt\": sockopt_rules(SETSOCKOPT_ALLOWED),
             " ""
 mutate getsockopt_unfiltered "\"getsockopt\": sockopt_rules(GETSOCKOPT_ALLOWED), " ""
-mutate ioctl_unfiltered ", \"ioctl\": ioctl_rules()}" "}"
+mutate ioctl_unfiltered "\"ioctl\": ioctl_rules(), " ""
 mutate level_tcp_allowed "    for mask, datum in complement_rules((SOL_SOCKET,), 32):" "    for mask, datum in complement_rules((SOL_SOCKET, 6), 32):"
 mutate level_rules_dropped "    for mask, datum in complement_rules((SOL_SOCKET,), 32):" "    for mask, datum in []:"
 mutate option_bindtodevice_allowed "(\"SO_REUSEADDR\", 2), (\"SO_SNDBUF\", 7)" "(\"SO_REUSEADDR\", 2), (\"SO_BINDTODEVICE\", 25), (\"SO_SNDBUF\", 7)"
@@ -81,6 +88,25 @@ mutate ioctl_tiocsti_allowed "(\"TIOCGSID\", 0x5429), " "(\"TIOCGSID\", 0x5429),
 mutate ioctl_verity_allowed "(\"TIOCGSID\", 0x5429), " "(\"TIOCGSID\", 0x5429), (\"FS_IOC_ENABLE_VERITY\", 0x40806685), "
 mutate ioctl_rules_16bit "    return [((1, M, mask, datum),) for mask, datum in complement_rules([c for _n, c in IOCTL_ALLOWED], 32)]" "    return [((1, M, mask, datum),) for mask, datum in complement_rules([c for _n, c in IOCTL_ALLOWED], 16)]"
 mutate ioctl_command_arg0 "    return [((1, M, mask, datum),) for mask, datum in complement_rules([c for _n, c in IOCTL_ALLOWED], 32)]" "    return [((0, M, mask, datum),) for mask, datum in complement_rules([c for _n, c in IOCTL_ALLOWED], 32)]"
+mutate ioctl_siocgifbr_allowed "(\"TIOCGSID\", 0x5429), " "(\"TIOCGSID\", 0x5429), (\"SIOCGIFBR\", 0x8940), "
+mutate ioctl_siocgifvlan_allowed "(\"TIOCGSID\", 0x5429), " "(\"TIOCGSID\", 0x5429), (\"SIOCGIFVLAN\", 0x8982), "
+mutate ioctl_siocbraddbr_allowed "(\"TIOCGSID\", 0x5429), " "(\"TIOCGSID\", 0x5429), (\"SIOCBRADDBR\", 0x89A0), "
+mutate level_rules_31bit "    for mask, datum in complement_rules((SOL_SOCKET,), 32):" "    for mask, datum in complement_rules((SOL_SOCKET,), 31):"
+mutate af_vsock_allowed "SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX,)" "SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX, 40)"
+mutate af_packet_allowed "SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX,)" "SOCKET_ALLOWED_FAMILIES = (SOCKET_UNIX, 17)"
+mutate protocol_253_allowed "SOCKET_ALLOWED_PROTOCOLS = (0,)" "SOCKET_ALLOWED_PROTOCOLS = (0, 253)"
+mutate pidfd_getfd_dropped "\"process_madvise\", \"pidfd_getfd\"]" "\"process_madvise\"]"
+mutate mount_setattr_dropped "\"fspick\", \"mount_setattr\"]" "\"fspick\"]"
+mutate quotactl_fd_dropped "\"quotactl\", \"quotactl_fd\", \"syslog\"" "\"quotactl\", \"syslog\""
+mutate kcmp_class_dropped "\"lookup_dcookie\", \"kcmp\"]" "\"lookup_dcookie\"]"
+mutate flock_dropped "[\"flock\"]" "[]"
+mutate io_setup_dropped "[\"io_setup\", \"io_destroy\"," "[\"io_destroy\","
+mutate mq_open_dropped $'"mq_open", "mq_unlink", "mq_timedsend",\n      "mq_timedreceive"' $'"mq_unlink", "mq_timedsend",\n      "mq_timedreceive"'
+mutate fcntl_policy_dropped "\"fcntl\": fcntl_rules()" "\"fcntl\": fcntl_rules()[:0]"
+mutate fcntl_setlease_allowed "(\"F_SETLEASE\", 1024), " ""
+mutate fcntl_notify_allowed "(\"F_NOTIFY\", 1026))" "(\"F_NOTIFY_OFF\", 1))"
+mutate fcntl_ofd_setlk_allowed "(\"F_OFD_SETLK\", 37), " ""
+mutate fcntl_setlk_allowed "(\"F_SETLK\", 6), " ""
 mutate keyring_class_dropped "[\"add_key\", \"request_key\", \"keyctl\"]" "[\"add_key\", \"request_key\"]"
 mutate bpf_class_dropped "\"perf_event_open\", \"bpf\", \"userfaultfd\", \"io_uring_setup\", \"io_uring_enter\", \"io_uring_register\", \"lookup_dcookie\"" "\"perf_event_open\", \"userfaultfd\", \"io_uring_setup\", \"io_uring_enter\", \"io_uring_register\", \"lookup_dcookie\""
 wait
@@ -92,30 +118,41 @@ for m in "${MUTS[@]}"; do
 done
 
 # ---- layer 2: child-test (the filter loaded into a child) ----
-bad="$(awk 'NF==2 && $1 !~ /^(socket|socketpair|setsockopt|getsockopt|ioctl)\(/ && $2 != "EPERM" {print $1"="$2}' <<<"$F" | tr '\n' ' ')"
+bad="$(awk 'NF==2 && $1 !~ /^(socket|socketpair|setsockopt|getsockopt|ioctl|fcntl)\(/ && $2 != "EPERM" {print $1"="$2}' <<<"$F" | tr '\n' ' ')"
 [ -z "$bad" ] && ok "filtered: every denied syscall answers EPERM" || ko "filtered: not EPERM: $bad"
 disc=0; nodisc=""
 while read -r n e; do
     [ "$e" != SKIPPED ] || continue
-    case "$n" in socket* | ioctl* | setsockopt* | getsockopt*) continue ;; esac
+    case "$n" in socket* | ioctl* | setsockopt* | getsockopt* | fcntl*) continue ;; esac
     f="$(awk -v n="$n" '$1==n{print $2}' <<<"$F")"
     if [ "$f" = EPERM ] && [ "$e" != EPERM ]; then disc=$((disc + 1)); else nodisc="$nodisc $n($e)"; fi
 done <<<"$C"
 [ "$disc" -ge 25 ] && ok "control: $disc calls answer EPERM only because of the filter (the unfiltered answer differs)" || ko "control: only $disc discriminating"
 [ -z "$nodisc" ] || echo "note: NOT DISCRIMINATING on this host (the unfiltered kernel already answers EPERM, so these names are defence in depth and are NOT counted as proven):$nodisc"
 res() { awk -v k="$2" 'index($0, k " ") == 1 {print $NF}' <<<"$1"; }  # result word of the line that starts with "<call> "
+for fc in F_GETLK F_SETLK F_SETLKW F_OFD_GETLK F_OFD_SETLK F_OFD_SETLKW F_SETLEASE F_NOTIFY; do
+    [ "$(res "$F" "fcntl($fc)")" = EPERM ] && ok "fcntl($fc) is denied" || ko "fcntl($fc) is not denied: $(grep -F "fcntl($fc)" <<<"$F")"
+    [ -n "$(res "$C" "fcntl($fc)")" ] && [ "$(res "$C" "fcntl($fc)")" != EPERM ] && ok "control: fcntl($fc) is not EPERM without the filter (discriminating: $(res "$C" "fcntl($fc)"))" || ko "control: fcntl($fc) is EPERM or missing without the filter"
+done
+for fc in F_GETFD F_GETFL F_SETFD F_GETPIPE_SZ F_DUPFD_CLOEXEC; do
+    r="$(res "$F" "fcntl($fc)")"; case "$r" in EPERM | "") ko "fcntl($fc) is not allowed: '$r'" ;; *) ok "fcntl($fc) is allowed ($r)" ;; esac
+done
+for io in SIOCGIFBR SIOCSIFBR SIOCBRADDBR SIOCBRDELBR SIOCBRADDIF SIOCBRDELIF SIOCGIFVLAN SIOCSIFVLAN SIOCGIFHWADDR SIOCETHTOOL SIOCGIFCONF; do
+    [ "$(res "$F" "ioctl($io)")" = EPERM ] && ok "ioctl($io) is denied (reaches request_module)" || ko "ioctl($io) is not denied: $(grep -F "ioctl($io)" <<<"$F")"
+    r="$(res "$C" "ioctl($io)")"; [ -n "$r" ] && [ "$r" != EPERM ] && ok "control: ioctl($io) is $r without the filter (discriminating)" || ko "control: ioctl($io) '$r'"
+done
 for call in socket socketpair; do
-    for fam in AF_NETLINK AF_VSOCK AF_PACKET AF_ALG AF_INET "AF_NETLINK|hi32"; do
+    for fam in AF_INET "AF_NETLINK|hi32" family255 family0x10001; do
         [ "$(res "$F" "$call($fam)")" = EPERM ] && ok "$call($fam) is denied" || ko "$call($fam) is not denied: $(grep -F "$call($fam)" <<<"$F")"
     done
     for c in "AF_UNIX" "AF_UNIX,DGRAM" "AF_UNIX,SEQPACKET" "AF_UNIX,STREAM|CLOEXEC|NONBLOCK"; do
         [ "$(res "$F" "$call($c)")" = OK ] && ok "$call($c) is allowed" || ko "$call($c) is not allowed: $(grep -F "$call($c)" <<<"$F")"
     done
-    for c in "AF_UNIX,STREAM,253" "AF_UNIX,type10,0" "AF_INET,STREAM,253"; do
+    for c in "AF_UNIX,STREAM,253" "AF_UNIX,type10,0" "AF_UNIX,type11"; do
         [ "$(res "$F" "$call($c)")" = EPERM ] && ok "$call($c) is denied (an unknown protocol or type would run the host's modprobe)" || ko "$call($c) is not denied: $(grep -F "$call($c)" <<<"$F")"
     done
 done
-for fam in AF_NETLINK AF_INET; do
+for fam in AF_NETLINK AF_INET family255; do
     [ "$(res "$C" "socket($fam)")" = EPERM ] && ko "control: socket($fam) is EPERM without the filter (not discriminating)" || ok "control: socket($fam) is allowed without the filter (so the denial above is the filter's)"
 done
 for c in SO_REUSEADDR SO_SNDBUF SO_KEEPALIVE; do

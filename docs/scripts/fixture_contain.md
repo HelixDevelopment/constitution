@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T23:59:00Z |
+| Last modified | 2026-12-19T01:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -54,3 +54,11 @@ list). The seccomp filter is a denylist of whole syscalls plus default-deny argu
 `tests/test_fixture_containment.sh` (the SUT cannot change its caller; 100+ mutants), `tests/test_fixture_containment_channels.sh`
 (per-channel helper and launcher mutants and the reviewer probes, with a stub SUT), `tests/test_fixture_launch_filter.sh` (the filter
 unit test with the compiled-program model check and 25 mutants), `tests/test_fixture_output_sanitizer.sh` (the output filter for all 256 byte values and 21 mutants); helper files `tests/fixtures/bpf_model_check.py`, `tests/fixtures/ds6_probes.sh` (runs only inside the sandbox) and `tests/fixtures/review_s3_probes.sh`.
+
+## Round 2 of review ds_s6 (revision 3)
+
+- The seccomp filter now also denies the async-io and POSIX mq syscalls, `flock`, and the fcntl lock, lease and directory-notification commands
+  (`FCNTL_DENIED`, a denylist policy), and the bridge and 8021q `SIOC*` ioctls (they reach `request_module()` with no capability check).
+- The launcher sets `RLIMIT_SIGPENDING` 1024, `RLIMIT_MEMLOCK` 0 and `RLIMIT_MSGQUEUE` 0 (the probe asserts them).
+- Every call a probe or `child-test` makes is kernel-safe (cannot reach `request_module()` even without the filter); the unsafe socket cases are checked only by the
+  model check. `child-test` is run inside a plain bubblewrap by the tests. See the inventory, revision 6.

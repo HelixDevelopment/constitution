@@ -16,11 +16,13 @@ Purpose
        sandbox with the caller's uid, so whatever environment it was started with is readable at /proc/1/environ (review ds_s4 F4-1);
        `--clearenv` only clears the child's. The caller's environment must therefore never reach bubblewrap at all.
   The syscall filter is a DENYLIST of whole syscalls plus FIVE DEFAULT-DENY ARGUMENT POLICIES (socket, socketpair, setsockopt,
-  getsockopt, ioctl): for those syscalls everything not named in an allow-list below is refused with EPERM, whatever the arguments are,
+  getsockopt, ioctl) and ONE DENYLIST ARGUMENT POLICY (fcntl: the lock, lease and directory-notification commands): for the five
+  everything not named in an allow-list below is refused with EPERM, whatever the arguments are,
   known or not. They are exactly the syscalls through which an unprivileged process can hand the kernel a NAME or a NUMBER that the
   kernel resolves with request_module() (that is, runs the HOST's /sbin/modprobe as root, in the host's namespaces, and may load a
-  module into the host kernel). REQUEST_MODULE_TRIGGERS below enumerates that class from the host's own module alias table
-  (review ds_s4 F4-3, ds_s5 F5-1, structural round ds_s6); a syscall that is in no class and no policy is allowed (KNOWN_UNCOVERED).
+  module into the host kernel). REQUEST_MODULE_TRIGGERS below enumerates that class from the host's own module alias table AND from the kernel's call sites
+  (review ds_s4 F4-3, ds_s5 F5-1, structural round ds_s6, ds_s6 F6-3); a syscall that is in no class and no policy is allowed
+  (KNOWN_UNCOVERED, which is derived from the kernel's per-user and system-wide counters, not typed from memory).
 
 Usage
   fixture_launch.py run [--bwrap <absolute path>] -- <bwrap arguments...>
@@ -32,8 +34,13 @@ Usage
                                                      protocol grid, from the rule data alone (NO system call is made; safe anywhere)
   fixture_launch.py dump                             print the classes, the resolved syscall numbers and the known-uncovered list
   fixture_launch.py child-test [--control]           apply the filter to THIS process (or not: --control) and print the errno of
-                                                     each denied call (zero arguments, AF_UNIX sockets, /dev/null: nothing that can reach
-                                                     request_module even unfiltered); refuses to run with capabilities
+                                                     each denied call. EVERY call it makes is KERNEL-SAFE (see KERNEL_SAFE below): one the
+                                                     kernel answers WITHOUT a module lookup and without a host-visible side effect even
+                                                     when NO filter is loaded, so a regression of the filter cannot make this command run
+                                                     the host's modprobe. Calls that are only safe because the filter denies them (an
+                                                     unregistered family, protocol or ioctl that names a module) are NOT made here: the
+                                                     pure model check (tests/fixtures/bpf_model_check.py) covers them. Refuses to run with
+                                                     capabilities; the tests run it inside bubblewrap anyway (defence in depth)
 Exit: 0 ok (selfcheck, dump, child-test), 2 setup failure, 77 no usable libseccomp on this host.
 Dependencies: python3 (stdlib only), libseccomp.so.2 through ctypes. Classification: universal (section 11.4.17).
 """
@@ -64,6 +71,11 @@ CLASSES = [
      ["open_by_handle_at", "name_to_handle_at"]),
     ("fs-notification", "fanotify marks mounts; inotify instances and watches are a per-user kernel quota shared with the host",
      ["fanotify_init", "fanotify_mark", "inotify_init", "inotify_init1", "inotify_add_watch", "inotify_rm_watch"]),
+    ("async-io-and-mq-budgets", "a SYSTEM-WIDE counter (fs.aio-nr: io_setup contexts) and a PER-USER byte budget (RLIMIT_MSGQUEUE: POSIX message queues, accounted to the user even across ipc namespaces) that the host's own processes draw on (ds_s6 F6-2, measured)",
+     ["io_setup", "io_destroy", "io_getevents", "io_submit", "io_cancel", "io_pgetevents", "mq_open", "mq_unlink", "mq_timedsend",
+      "mq_timedreceive", "mq_notify", "mq_getsetattr"]),
+    ("shared-inode-locks", "an advisory lock on an inode the sandbox shares with the host (every file bound from the host, the caller's gate file, /usr, /etc) blocks or signals the host's own processes; flock is the whole-syscall member, the fcntl lock, lease and directory-notification commands are in FCNTL_DENIED (ds_s6 F6-2, measured)",
+     ["flock"]),
     ("namespace-and-mount", "creating or entering namespaces, and changing the mount tree, are not needed after the sandbox is built",
      ["unshare", "setns", "mount", "umount2", "pivot_root", "chroot", "move_mount", "open_tree", "fsopen", "fsconfig", "fsmount",
       "fspick", "mount_setattr"]),
@@ -72,9 +84,11 @@ CLASSES = [
       "quotactl", "quotactl_fd", "syslog", "settimeofday", "clock_settime", "clock_adjtime", "adjtimex", "sethostname",
       "setdomainname", "iopl", "ioperm", "vhangup", "nfsservctl", "_sysctl", "uselib"]),
 ]
-# DEFAULT-DENY ARGUMENT POLICIES (the class "a contained process makes the host run modprobe", closed by PROPERTY). A call is refused with
-# EPERM unless its arguments are in the allow-list; a value that is not named can never slip through a gap (complement_rules builds the deny
-# rules as the exact complement of the allowed set over the 32 bits the kernel reads). What the SUT's fixtures need was MEASURED, not assumed
+# DEFAULT-DENY ARGUMENT POLICIES (the class "a contained process makes the host run modprobe"). For the five syscalls below a call is refused
+# with EPERM unless its arguments are in the allow-list; a value that is not named can never slip through a gap (complement_rules builds the
+# deny rules as the exact complement of the allowed set over the 32 bits the kernel reads). What this closes is the SET OF ARGUMENT VALUES of
+# those five syscalls; it does not make the filter default-deny over syscalls (see R1) and it proves nothing about a request_module call site
+# that is reached through a syscall outside the five (the table below lists the call sites that were found, T17 is the rest). What the SUT's fixtures need was MEASURED, not assumed
 # (strace -f of the whole contained run, docs/findings/fixture_containment_inventory.md): AF_UNIX stream sockets (the resolver's nscd probe),
 # the terminal queries TCGETS2, TIOCGWINSZ and TIOCGPGRP, FIOCLEX, FIONBIO, FIONCLEX and FICLONE (cp's reflink attempt). AF_INET datagram sockets
 # (glibc's resolver, which cannot reach anything in the empty network namespace) are NOT needed: git falls back to the host name; the call is
@@ -103,12 +117,29 @@ IOCTL_ALLOWED = (  # (name, command): queries and flags that cannot select a mod
     ("TIOCGSID", 0x5429), ("FIONREAD", 0x541B), ("FIONBIO", 0x5421), ("FIONCLEX", 0x5450), ("FIOCLEX", 0x5451), ("FICLONE", 0x40049409))
 # commands that are named in the tests and docs because each one is a known member of the class (all refused: they are in no allow-list)
 IOCTL_NAMED_DENIED = (("TIOCSTI", 0x5412), ("TIOCLINUX", 0x541C), ("TIOCCONS", 0x541D), ("TIOCSETD", 0x5423),
-                      ("FS_IOC_SET_ENCRYPTION_POLICY", 0x800C6613), ("FS_IOC_ENABLE_VERITY", 0x40806685), ("SIOCGIFINDEX", 0x8933))
+                      ("FS_IOC_SET_ENCRYPTION_POLICY", 0x800C6613), ("FS_IOC_ENABLE_VERITY", 0x40806685), ("SIOCGIFINDEX", 0x8933),
+                      # the ioctls whose kernel path calls request_module() WITH NO CAPABILITY CHECK, on any socket including AF_UNIX
+                      # (torvalds/linux master net/socket.c sock_ioctl: br_ioctl_call -> request_module("bridge"), SIOCGIFVLAN/SIOCSIFVLAN ->
+                      # request_module("8021q")); derived by reading that function, not from the alias table (ds_s6 F6-3)
+                      ("SIOCGIFBR", 0x8940), ("SIOCSIFBR", 0x8941), ("SIOCBRADDBR", 0x89A0), ("SIOCBRDELBR", 0x89A1), ("SIOCBRADDIF", 0x89A2),
+                      ("SIOCBRDELIF", 0x89A3), ("SIOCGIFVLAN", 0x8982), ("SIOCSIFVLAN", 0x8983),
+                      # the interface-name ioctls that reach dev_load() (netdev-NAME / MODNAME) behind capable(CAP_NET_ADMIN / CAP_SYS_MODULE)
+                      ("SIOCGIFHWADDR", 0x8927), ("SIOCGIFFLAGS", 0x8913), ("SIOCSIFFLAGS", 0x8914), ("SIOCGIFMTU", 0x8921), ("SIOCETHTOOL", 0x8946),
+                      ("SIOCGMIIPHY", 0x8947), ("SIOCSIFNAME", 0x8923), ("SIOCGIFCONF", 0x8912))
+# fcntl: a DENYLIST of commands (fcntl has many harmless commands that libc and every tool use, so a default-deny policy is not applied here).
+# The members are the commands that act on an inode or directory the sandbox SHARES with the host (ds_s6 F6-2, measured: a host `flock -n` failed
+# and a host O_NONBLOCK open got EAGAIN while the sandbox held a lease; dnotify delivered 6 events although inotify is denied).
+SIGPENDING_CAP = 1024   # pending signals the sandbox may add to the caller's per-user count (the host default is ~123000)
+FCNTL_DENIED = (("F_GETLK", 5), ("F_SETLK", 6), ("F_SETLKW", 7), ("F_OFD_GETLK", 36), ("F_OFD_SETLK", 37), ("F_OFD_SETLKW", 38),
+                ("F_SETLEASE", 1024), ("F_NOTIFY", 1026))
 
-# THE CLASS, ENUMERATED (review ds_s5 F5-1: a class decision, not another instance rule). `request_module()` is the ONLY way an unprivileged
-# process makes the kernel run the host's modprobe. The strings it is called with are the alias prefixes in the host's module alias table
-# (measured: awk '/^alias/{print $2}' /lib/modules/$(uname -r)/modules.alias | sed 's/[-_:*0-9a-fA-F]*$//'). A prefix is reachable only through a
-# syscall that carries a name or a number. Each row: (id, alias prefix, how an unprivileged process reaches it, state, the mechanism that closes it).
+# THE CLASS, ENUMERATED TWO WAYS (review ds_s5 F5-1, ds_s6 F6-3). `request_module()` is the ONLY way an unprivileged process makes the kernel run
+# the host's modprobe. (1) FROM THE ALIAS TABLE: most of the strings it is called with are the alias prefixes in the host's module alias table
+# (measured: awk '/^alias/{print $2}' /lib/modules/$(uname -r)/modules.alias | sed 's/[-_:*0-9a-fA-F]*$//'); a prefix is reachable only through a
+# syscall that carries a name or a number. (2) FROM THE CALL SITES: some call sites pass a LITERAL module name that is in no alias prefix
+# (request_module("bridge") in br_ioctl_call, request_module("8021q") in sock_ioctl) or pass a name that is not an alias at all; the alias table
+# cannot see them, so they were enumerated by reading the kernel source of the syscall path (torvalds/linux master net/socket.c, net/core/dev_ioctl.c;
+# the Ubuntu 7.0.0-48 source of this host was NOT read: UNCONFIRMED for that exact build). Each row: (id, alias prefix, how an unprivileged process reaches it, state, the mechanism that closes it).
 # state CLOSED = a mechanism of this stage refuses the call (CLASS / POLICY / CAPABILITY name a mechanism that the tests assert exists);
 # state OPEN-HOST = reachable only on a host configured in a particular way; state RESIDUAL = not closed, accepted explicitly (see RESIDUAL_ACCEPTANCE).
 REQUEST_MODULE_TRIGGERS = [
@@ -118,7 +149,8 @@ REQUEST_MODULE_TRIGGERS = [
     ("T04", "crypto-ALG, key-type", "add_key / request_key / keyctl with a type or algorithm", "CLOSED", "CLASS keyring"),
     ("T05", "crypto-ALG", "FS_IOC_SET_ENCRYPTION_POLICY, FS_IOC_ADD_ENCRYPTION_KEY, FS_IOC_ENABLE_VERITY on a file system that has the feature", "CLOSED", "POLICY ioctl"),
     ("T06", "tty-ldisc-N", "ioctl TIOCSETD on the sandbox's own pty (where dev.tty.ldisc_autoload=1, the kernel default)", "CLOSED", "POLICY ioctl"),
-    ("T07", "netdev-NAME, MODNAME", "SIOC* interface ioctls and SO_BINDTODEVICE (dev_load; guarded by CAP_NET_ADMIN / CAP_SYS_MODULE, also refused here)", "CLOSED", "POLICY ioctl+setsockopt"),
+    ("T07", "netdev-NAME, MODNAME", "SIOC* interface-name ioctls (dev_load(): request_module only behind capable(CAP_NET_ADMIN) / capable(CAP_SYS_MODULE) in the INITIAL user namespace, which this process never holds; refused here as well) and SO_BINDTODEVICE", "CLOSED", "POLICY ioctl+setsockopt"),
+    ("T07b", "bridge, 8021q (literal names, in no alias prefix)", "SIOCGIFBR, SIOCSIFBR, SIOCBRADDBR, SIOCBRDELBR, SIOCBRADDIF, SIOCBRDELIF (bridge) and SIOCGIFVLAN, SIOCSIFVLAN (8021q) on ANY socket including AF_UNIX: sock_ioctl calls request_module with NO capability check", "CLOSED", "POLICY ioctl"),
     ("T08", "ipt_X, ip6t_X, xt_X, nf-*, nft-*, nfct-*", "netfilter get/setsockopt on an IP socket or nfnetlink", "CLOSED", "POLICY socket+setsockopt"),
     ("T09", "rtnl-*, genl-*, net-pf-16-*", "AF_NETLINK sockets and messages (tc, link, xfrm, crypto_user)", "CLOSED", "POLICY socket"),
     ("T10", "tcp-ulp-NAME", "setsockopt TCP_ULP (tls, mptcp); needs a TCP socket", "CLOSED", "POLICY socket+setsockopt"),
@@ -128,7 +160,7 @@ REQUEST_MODULE_TRIGGERS = [
     ("T14", "(module load by name)", "init_module / finit_module / delete_module", "CLOSED", "CLASS system-administration"),
     ("T15", "(bpf program types, perf PMUs, io_uring, userfaultfd)", "bpf / perf_event_open / io_uring_* / userfaultfd", "CLOSED", "CLASS kernel-instrumentation"),
     ("T16", "binfmt-XXXX", "execve of a file whose first bytes are no known format (measured on this kernel: ENOEXEC, 0 modprobe runs)", "OPEN-HOST", "none: a host kernel that still autoloads binfmt would run modprobe; see RESIDUAL_ACCEPTANCE R2"),
-    ("T17", "(any other request_module call site in a syscall that is in no class and no policy)", "a syscall the tables above do not know", "RESIDUAL", "none: see RESIDUAL_ACCEPTANCE R1"),
+    ("T17", "(any other request_module call site in a syscall that is in no class and no policy)", "a syscall the tables above do not know; an fscrypt/verity-style OPEN of an already-encrypted file that needs a not-yet-loaded algorithm is a member (the open is not filterable by argument)", "RESIDUAL", "none: see RESIDUAL_ACCEPTANCE R1"),
 ]
 RESIDUAL_ACCEPTANCE = [
     ("R1", "the filter is a denylist of whole syscalls: a syscall outside CLASSES and the five policies is allowed, and this table cannot prove that none of them has a request_module call site; "
@@ -137,11 +169,31 @@ RESIDUAL_ACCEPTANCE = [
 ]
 MECHANISMS = ("CLASS", "POLICY", "CAPABILITY")  # the words a CLOSED row may name; the tests assert each named class and policy exists
 
-# What this stage does NOT cover (closed list; the inventory repeats it). Everything not in a class above is allowed.
+# What this stage does NOT cover. DERIVED BY ENUMERATION, not typed from memory (ds_s6 F6-2): (a) the kernel's accounting objects that a sandboxed
+# process shares with the host are the fields of struct user_struct / struct ucounts (processes, sigpending, epoll_watches, mq_bytes, locked_shm,
+# unix_inflight, pipe_bufs, the inotify and fanotify counts, the namespace counts) plus the system-wide counters under /proc/sys/fs (aio-nr,
+# file-nr, inode-nr, nr_open ...); (b) the inodes the sandbox shares with the host (every bound path). Each member is either CLOSED (named
+# here with its mechanism), OPEN (named in KNOWN_UNCOVERED with its measurement) or UNCONFIRMED (named, not measured). Everything not in a class
+# above is allowed. The list is closed only in the sense that every member of (a) and (b) above appears in CLOSED_SHARED or KNOWN_UNCOVERED.
+CLOSED_SHARED = [
+    ("inotify instances and watches (ucounts)", "CLASS fs-notification"),
+    ("fanotify listeners and marks", "CLASS fs-notification"),
+    ("dnotify directory registrations (fcntl F_NOTIFY)", "FCNTL_DENIED"),
+    ("namespace counts (user, pid, uts, ipc, net, mnt, cgroup)", "--unshare-all and --disable-userns; clone/unshare/setns are denied"),
+    ("POSIX message-queue bytes (RLIMIT_MSGQUEUE, mq_bytes)", "CLASS async-io-and-mq-budgets"),
+    ("system-wide AIO contexts (fs.aio-nr)", "CLASS async-io-and-mq-budgets"),
+    ("advisory locks, leases and record locks on shared inodes", "CLASS shared-inode-locks + FCNTL_DENIED"),
+    ("io_uring, perf and bpf kernel objects", "CLASS kernel-instrumentation"),
+    ("pending signals (RLIMIT_SIGPENDING, ucounts, hierarchical: MEASURED shared, sandbox raised the host user's SigQ 6 -> 305)", "setrlimit SIGPENDING_CAP in run_launch (bounds what the sandbox can add)"),
+    ("locked memory (RLIMIT_MEMLOCK) and POSIX-mq bytes (RLIMIT_MSGQUEUE)", "setrlimit 0 in run_launch (and the mq syscalls are denied)"),
+]
 KNOWN_UNCOVERED = [
-    "any syscall that is not in a class above and not one of the five default-deny policies (the filter is a denylist of whole syscalls; a syscall added by a newer kernel is allowed; RESIDUAL_ACCEPTANCE R1)",
-    "execve autoload of a binary format (binfmt-XXXX): not a trigger on the measured kernel, not filterable by file content (RESIDUAL_ACCEPTANCE R2)",
-    "per-user kernel limits shared with the host: process count (RLIMIT_NPROC), open files, memory, CPU, and the disk space of the scratch volume",
+    "any syscall that is not in a class above and not one of the six argument policies (the filter is a denylist of whole syscalls; a syscall added by a newer kernel is allowed; RESIDUAL_ACCEPTANCE R1)",
+    "execve autoload of a binary format (binfmt-XXXX): not a trigger on the measured kernel (and upstream fs/exec.c has no request_module for it), not filterable by file content (RESIDUAL_ACCEPTANCE R2)",
+    "per-user kernel counters shared with the host that this stage does NOT close: process count (RLIMIT_NPROC), open files (nofile), memory and CPU, the disk space of the scratch volume, "
+    "pipe buffer pages (user_struct.pipe_bufs against fs.pipe-user-pages-soft = 16384 pages on this host: shared per kuid, NOT measured by experiment because exceeding it would degrade the host user's own pipes: UNCONFIRMED), "
+    "epoll watches (user_struct.epoll_watches against fs.epoll.max_user_watches = 7049282 on this host: UNCONFIRMED, not measured), "
+    "file descriptors in flight in SCM_RIGHTS messages (user_struct.unix_inflight: UNCONFIRMED), and the process count (RLIMIT_NPROC, ucounts, hierarchical: OPEN, cannot be lowered without breaking fork)",
     "reads of host information through /proc and /etc (readable by the user): /proc/keys and /proc/key-users list the host's keyrings (visible, not usable: keyctl is denied); the sandbox's own /proc/*/environ holds only the minimal environment",
     "a socket created later inside a HELIX_FIXTURE_ROBIND directory (the vetting is a one-time scan of live content)",
     "network egress by a host that gives a new network namespace a route (the namespace is empty; no interface but lo)",
@@ -223,11 +275,16 @@ def ioctl_rules():
     return [((1, M, mask, datum),) for mask, datum in complement_rules([c for _n, c in IOCTL_ALLOWED], 32)]
 
 
+def fcntl_rules():
+    """fcntl: the command (arg 1, the low 32 bits) must NOT be one of FCNTL_DENIED (a denylist: each rule is one exact command)."""
+    return [((1, M, FULL32, cmd),) for _n, cmd in FCNTL_DENIED]
+
+
 def policies():
-    """syscall name -> deny rules (a call that matches no rule is allowed). Five syscalls; the data is what the model check reads."""
+    """syscall name -> deny rules (a call that matches no rule is allowed). Six syscalls; the data is what the model check reads."""
     sock = socket_rules()
     return {"socket": sock, "socketpair": sock, "setsockopt": sockopt_rules(SETSOCKOPT_ALLOWED),
-            "getsockopt": sockopt_rules(GETSOCKOPT_ALLOWED), "ioctl": ioctl_rules()}
+            "getsockopt": sockopt_rules(GETSOCKOPT_ALLOWED), "ioctl": ioctl_rules(), "fcntl": fcntl_rules()}
 
 
 def model_denied(rules, args):
@@ -333,6 +390,17 @@ def cmd_run(args):
         resource.setrlimit(resource.RLIMIT_CORE, (1, 1))
     except (OSError, ValueError) as e:
         _die("cannot set RLIMIT_CORE: %s" % e)
+    # 3b: the per-USER counters that a user namespace does NOT separate (ucounts are hierarchical: MEASURED 2026-12-19, 300 queued real-time signals
+    #     in the sandbox raised the HOST user's SigQ from 6 to 305). The kernel compares the whole user's count with the calling task's limit, so a low
+    #     limit bounds what the sandbox can ADD. RLIMIT_NPROC cannot be lowered the same way (the user's existing process count is already above any
+    #     useful value, so fork would fail): it stays an open residual (KNOWN_UNCOVERED).
+    try:
+        for res, val in ((resource.RLIMIT_SIGPENDING, SIGPENDING_CAP), (resource.RLIMIT_MEMLOCK, 0), (resource.RLIMIT_MSGQUEUE, 0)):
+            cur_soft, cur_hard = resource.getrlimit(res)
+            new = min(val, cur_hard) if cur_hard != resource.RLIM_INFINITY else val
+            resource.setrlimit(res, (new, new))
+    except (OSError, ValueError) as e:
+        _die("cannot lower a per-user rlimit: %s" % e)
     # 4: the filter, in a memfd that bubblewrap reads
     try:
         ctx, _resolved, _absent = build(lib)
@@ -385,6 +453,7 @@ def cmd_dump(_args):
     print("POLICY socket :: DEFAULT-DENY: AF_UNIX only, protocol 0, type STREAM|DGRAM|SEQPACKET; everything else EPERM (%d rules; also socketpair)" % len(pol["socket"]))
     print("POLICY setsockopt :: DEFAULT-DENY: level SOL_SOCKET and one of " + " ".join("%s=%d" % x for x in SETSOCKOPT_ALLOWED) + "; everything else EPERM (%d rules)" % len(pol["setsockopt"]))
     print("POLICY getsockopt :: DEFAULT-DENY: level SOL_SOCKET and one of " + " ".join("%s=%d" % x for x in GETSOCKOPT_ALLOWED) + "; everything else EPERM (%d rules)" % len(pol["getsockopt"]))
+    print("POLICY fcntl :: DENYLIST: " + " ".join("%s=%d" % x for x in FCNTL_DENIED) + "; every other command is allowed (%d rules)" % len(pol["fcntl"]))
     print("POLICY ioctl :: DEFAULT-DENY: only " + " ".join("%s=0x%x" % x for x in IOCTL_ALLOWED) + "; everything else EPERM (%d rules)" % len(pol["ioctl"]))
     for r in REQUEST_MODULE_TRIGGERS:
         print("TRIGGER %s %s :: %s :: %s :: %s" % (r[0], r[3], r[1], r[2], r[4]))
@@ -480,16 +549,18 @@ def cmd_child_test(args):
                 os.close(fd)
         print("%s(%s) %s" % (("socket" if nr == nrs["socket"] else "socketpair"), nm, _res(r, e)))
 
-    # (name, (family, type, protocol), harmless-when-unfiltered). The unsafe ones are skipped in the control run: unfiltered the kernel would
-    # run the host's modprobe (253 and 254 are experimentation protocol numbers and type 100 is no type: no module answers, but modprobe runs)
-    cases = (("AF_NETLINK", (16, 2, 0), True), ("AF_VSOCK", (40, 2, 0), False), ("AF_PACKET", (17, 2, 0), False), ("AF_ALG", (38, 5, 0), False),
-             ("AF_UNIX", (1, 1, 0), True), ("AF_UNIX,DGRAM", (1, 2, 0), True), ("AF_UNIX,SEQPACKET", (1, 5, 0), True),
+    # (name, (family, type, protocol), safe). EVERY case here is KERNEL-SAFE: it cannot reach request_module() even when the filter is absent or
+    # mutated (family >= NPROTO and a type nibble >= SOCK_MAX fail before any module lookup; AF_UNIX never loads a module; AF_NETLINK/route and
+    # AF_INET protocol 0 are built in). The cases that WOULD run the host's modprobe when unfiltered (AF_VSOCK, AF_PACKET, AF_ALG, AF_INET with
+    # protocol 253/254, type 100 ...) are NOT made here at all: they are asserted only against the compiled program by tests/fixtures/bpf_model_check.py
+    # (review ds_s6 F6-1). Which cases are in this list is therefore a property of the list, not of a flag.
+    cases = (("AF_NETLINK", (16, 2, 0), True), ("AF_UNIX", (1, 1, 0), True), ("AF_UNIX,DGRAM", (1, 2, 0), True), ("AF_UNIX,SEQPACKET", (1, 5, 0), True),
              ("AF_UNIX,STREAM|CLOEXEC|NONBLOCK", (1, 1 | 0x80000 | 0x800, 0), True),
-             ("AF_INET", (2, 1, 0), True), ("AF_INET6", (10, 1, 0), True), ("AF_INET,DGRAM,UDP", (2, 2, 17), True),
-             ("AF_INET,STREAM,253", (2, 1, 253), False), ("AF_INET,STREAM,254", (2, 1, 254), False), ("AF_INET6,DGRAM,253", (10, 2, 253), False),
-             ("AF_INET,type100,0", (2, 100, 0), False), ("AF_UNIX,STREAM,253", (1, 1, 253), True), ("AF_UNIX,STREAM,1", (1, 1, 1), True),
+             ("AF_INET", (2, 1, 0), True), ("AF_INET,DGRAM,0", (2, 2, 0), True),
+             ("AF_UNIX,STREAM,253", (1, 1, 253), True), ("AF_UNIX,STREAM,1", (1, 1, 1), True),
              ("AF_UNIX,RAW,0", (1, 3, 0), True), ("AF_UNIX,type10,0", (1, 10, 0), True),
-             ("AF_NETLINK|hi32", (16 | (1 << 32), 2, 0), True), ("AF_INET|hi32", (2 | (1 << 32), 1, 253), False))
+             ("family255", (255, 1, 0), True), ("family0x10001", (0x10001, 1, 0), True), ("AF_UNIX,type11", (1, 11, 0), True), ("AF_UNIX,type15", (1, 15, 0), True),
+             ("AF_NETLINK|hi32", (16 | (1 << 32), 2, 0), True))
     for nm, a, safe in cases:
         sk(nm, nrs["socket"], a, safe)
     for nm, a, safe in cases:  # socketpair gets the SAME policy (review ds_s5 F5-2: it had no caller anywhere)
@@ -524,6 +595,19 @@ def cmd_child_test(args):
             r = ioctl(fd, ctypes.c_ulong(cmd | hi), ctypes.c_void_p(0))  # a null argument: even unfiltered, /dev/null answers ENOTTY, never a module
             e = ctypes.get_errno() if r < 0 else 0
             print("ioctl(%s%s) %s" % (nm, "|hi32" if hi else "", _res(r, e)))
+    # fcntl on /dev/null: the commands in FCNTL_DENIED answer EPERM from the filter; with a null / release argument the kernel itself answers
+    # EFAULT / EINVAL / 0 without creating a lock, a lease or a registration, so the control run is harmless too.
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.fcntl.restype = ctypes.c_int
+    libc.fcntl.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
+    for nm, cmd in FCNTL_DENIED + (("F_GETFD", 1), ("F_GETFL", 3), ("F_SETFD", 2), ("F_GETPIPE_SZ", 1032), ("F_DUPFD_CLOEXEC", 1030)):
+        for hi in (0, 1 << 32):
+            r = libc.fcntl(fd, cmd, ctypes.c_void_p(2 if cmd == 1024 else 0))  # F_SETLEASE gets F_UNLCK (2): a release, never a grant
+            e = ctypes.get_errno() if r < 0 else 0
+            if r >= 0 and cmd == 1030:
+                os.close(r)
+            print("fcntl(%s%s) %s" % (nm, "|hi32" if hi else "", _res(r, e, "OK")))
+            break  # the 32-bit-truncation leg is covered by the model check: libc.fcntl takes an int, so the upper bits cannot be passed here
     os.close(fd)
     return 0
 
@@ -533,7 +617,10 @@ SAFE_UNFILTERED = {"add_key", "request_key", "keyctl", "inotify_init", "inotify_
                    "io_uring_setup", "io_uring_enter", "io_uring_register", "perf_event_open", "bpf", "userfaultfd", "kcmp",
                    "fanotify_init", "fanotify_mark", "open_by_handle_at", "name_to_handle_at", "process_vm_readv",
                    "process_vm_writev", "pidfd_getfd", "process_madvise", "unshare", "setns", "umount2", "mount",
-                   "chroot", "pivot_root", "lookup_dcookie", "syslog", "open_tree", "fsopen", "fspick", "move_mount"}
+                   "chroot", "pivot_root", "lookup_dcookie", "syslog", "open_tree", "fsopen", "fspick", "move_mount",
+                   # zero-argument forms answer EINVAL / EFAULT / EBADF without creating any object
+                   "flock", "mq_getsetattr", "mq_notify", "mq_timedreceive", "mq_timedsend", "mq_unlink", "mq_open", "io_pgetevents", "io_cancel",
+                   "io_submit", "io_getevents", "io_destroy", "io_setup"}
 
 
 def lib_ioctl():
