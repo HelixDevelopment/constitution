@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 24
-**Last modified:** 2026-12-15T13:30:00Z
+**Revision:** 27
+**Last modified:** 2026-12-17T01:43:31Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,13 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**377 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 127 are such README.md
-files, leaving 250 content documents. 2026-12-15 (CON-2022 review round 4, branch `task/retest-evidence-head-length`): re-measured with the rule above; commit `4f1b441b` and `github/main` `839ba8a9` each held 376 `.md` files, 126 of them paths ending `/README.md` (this index included), so the 367 stated here was 9 low on `main` already; +1 for `con2022_retest_head_review_r4_2026_12_15/README.md` gives 377 / 127; control needles: `v74_manual_qa_catalogue.md` counted 1, a fabricated name counted 0. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
+**379 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 128 are such README.md
+files, leaving 251 content documents. 2026-12-17 (CON-653 landing): +1 for `con653_round3/README.md`, 379 / 128. 2026-12-17 (merge of `main` `a420d8c7` into the doc-links branch):
+re-measured with the rule above on the merged tree (378 `.md` / 127 README.md). The two records below are the
+earlier per-branch measurements. 2026-12-15 (CON-2022 review round 4, branch `task/retest-evidence-head-length`): re-measured with the rule above; commit `4f1b441b` and `github/main` `839ba8a9` each held 376 `.md` files, 126 of them paths ending `/README.md` (this index included), so the 367 stated here was 9 low on `main` already; +1 for `con2022_retest_head_review_r4_2026_12_15/README.md` gives 377 / 127; control needles: `v74_manual_qa_catalogue.md` counted 1, a fabricated name counted 0. Doc-links branch record (2026-12-09 doc-links round 3: +1, the follow-ups list below). 2026-12-09 (doc-links round 2): re-measured on the tree of commit
+`6582df3e` with the rule above, 375 `.md` / 126 README.md; the 367 / 124 stated before were stale; control
+needle: a fabricated name counted 0. 2026-12-09 (v74 pre-release integration merge of main `a0766483` and
 the skill-frontmatter vehicle): re-measured with the rule above on the merged tree; main held 366 `.md` / 124
 README.md (the 365 stated here was 1 low after the third-party register merge), the vehicle adds
 `skill_frontmatter_structural_scope_note.md`; control needles: that file counted 1, a fabricated name counted 0.
@@ -905,6 +909,34 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 - [Apply steps](codegraph_lumen_2026-12-05/APPLY.md)
 - [Measurements](codegraph_lumen_2026-12-05/MEASUREMENTS.md)
 
+## Doc-links vehicle follow-ups
+
+- [Doc-links vehicle: follow-ups to file (review rounds 1 to 4)](doclinks_followups_2026_12_09.md)
+
+## Documents not reached from this index before 2026-12-09
+
+Each of these was unreachable from this index (no link path from it). The link text is the document's own H1.
+
+- [Claude live matrix: D20 threat boundary](claude_live/THREAT_BOUNDARY.md)
+- [CON-312 verification — RED on the pre-fix artifact, GREEN at HEAD, host-only](con-312/VERIFICATION.md)
+- [CON-314 verification — RED then GREEN captured in-session](con-314/VERIFICATION.md)
+- [CON-379 verification — superseded by work that landed](con-379/VERIFICATION.md)
+- [CON-599 verification — superseded by work that landed](con-599/VERIFICATION.md)
+- [CON-450 — the safepath census could never PASS (evidence)](con450_census_fstring_fix/README.md)
+- [CON-653 / CON-654 — re-measured, both REPRODUCE, neither fixed in this pass](con653_654_remeasured/README.md)
+- [CON-653 scoping — git-env unscrubbed members](con653_scope_2026_12_07/README.md)
+- [CON-669 re-measurement — can the §11.4.40 retest be produced on this tree?](con669_retest_producibility_2026_12_07/MEASUREMENTS.md)
+- [Kimi Code live matrix: structural re-scope, round 1](kimi_live/STRUCTURAL_R1.md)
+- [Kimi Code live matrix: structural re-scope, round 2](kimi_live/STRUCTURAL_R2.md)
+- [Kimi Code live matrix: structural round 3](kimi_live/STRUCTURAL_R3.md)
+- [Kimi Code live matrix: structural round 4](kimi_live/STRUCTURAL_R4.md)
+- [Lumen MCP writer wait — round 4 evidence](lumen_mcp_writer_wait_r4/README.md)
+- [OpenCode live matrix: round-5 structural re-scope](opencode_live/ROUND5_RESCOPE.md)
+- [Pi live matrix evidence](pi_live/README.md)
+- [`docs/qa/release-evidence/` — what the FULL release gate reads](release-evidence/README.md)
+- [Revert evidence — CON-423, CON-425, CON-453 (secret scanners)](secret_scanner_reverts_2026_12_07/README.md)
+- [Evidence: third-party upstream fork register (CON-2012, rounds 1 to 5 and the structural replacement)](third_party_register_2026_12_07/README.md)
+
 ## Related indexes
 
 - [Reports (generated analysis, not evidence packs)](../reports/README.md)
@@ -926,3 +958,4 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 - [custody/CUSTODY_4ITEM_HANDOFF.md](custody/CUSTODY_4ITEM_HANDOFF.md) — custody runtime-class closure: 4-item handoff (measured, not closed)
 - [custody/CUSTODY_runtime_batch_CON436.md](custody/CUSTODY_runtime_batch_CON436.md) — custody runtime batch: CON-436 (measured, NOT closed)
 - [custody/CON-env-reads-blind-backlog/root_cause.md](custody/CON-env-reads-blind-backlog/root_cause.md) — root cause: `cm_gate_env_reads_allowlisted.sh` was BLIND 2026-12-05 .. 2026-12-07
+- [con653_round3/README.md](con653_round3/README.md) — CON-653 round 3 evidence: wrapper, hook, migrator and class-suite runs (hermetic)

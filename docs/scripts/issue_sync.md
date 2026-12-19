@@ -100,6 +100,7 @@ Subcommands accepted by the implementation (`scripts/issue_sync/cli.py`): `plan`
 | `--target H/O/R` | Tracker leg, **repeatable** |
 | `--private-corpus FILE` | File whose 8-word shingles must never leave (repeatable; also `ISSUE_SYNC_PRIVATE_CORPUS`, path-separated) |
 | `--apply` | Permit writes (still requires config mode) |
+| `--repo-root D` + `--git-dir G` | The repository holding the config, for a caller whose work tree has no `.git` entry (a git hook run with `--git-dir`/`--work-tree`); given together, else exit `2`. The config must lie inside `D`; `apply_decision` must be tracked in `G` |
 | `--only-open` | Skip items in a closed status |
 | `--limit N` | Cap the number of items |
 | `--json` | Machine-readable output |

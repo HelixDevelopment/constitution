@@ -5,6 +5,9 @@ in-sandbox resolver's parsing (R2-04), remove_tree (N13), and the sandbox-probe 
 Tier B (KM_TIER_B=1, real bwrap, FAKE kimi script): the sandbox really hides the host, closes the side channels,
 resolves server tokens inside itself, and a FAKE kimi's planted symlinks are never followed by the host.
 No test runs a real kimi binary."""
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
+    _ge_os.environ.pop(_ge_v, None)
 import dataclasses
 import errno
 import json
