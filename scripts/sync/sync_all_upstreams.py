@@ -2263,11 +2263,15 @@ def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
     recs, clean = changed_tracked_records(st.out)
     if not clean:
         return True
-    tree_raw = read_target_tree(r, repo, target)
-    if tree_raw is None and commit_present(r, repo.abspath, target) is False:
-        # CON-537 v2, R5-G: a well-formed id whose object is not in this repository is the same case as an unreadable
-        # field: nothing of the target is known. A probe that does not answer stays not settled.
+    # CON-537 v2, R5-G: a well-formed id whose object is not in this repository is the same case as an unreadable field:
+    # nothing of the target is known. The probe comes BEFORE the ls-tree read, because a failed read is recorded as an
+    # unanswered one (blind, exit 6, every run). A probe that does not answer is not settled.
+    there = commit_present(r, repo.abspath, target)
+    if there is None:
+        return True
+    if not there:
         return hidden_only_decision(r, repo, pre_hidden)
+    tree_raw = read_target_tree(r, repo, target)
     index_raw, index_lossy = raw_text(index_out)
     if tree_raw is None or index_lossy:
         return True

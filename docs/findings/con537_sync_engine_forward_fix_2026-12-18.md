@@ -177,7 +177,7 @@ Further findings of the full round-5 report (R5-G .. R5-K), same round:
 
 - R5-G (closed; a regression of round 5): a marker whose target is a well-formed id whose object is absent (40 zeros, or any id
   this repository does not hold) put a clean repository with no hidden path into `blind` (exit 6) on every run, with the note
-  naming hidden paths that did not exist. Cause: `marker_target` returns the id, so the "target unreadable" branch was not taken
+  naming hidden paths that did not exist. The probe (`rev-parse --verify -q <id>^{commit}`) runs before the ls-tree read, because a failed read is itself recorded as an unanswered one (a first draft that probed only after the failure still reported `blind`; caught by `marker_foreign`). Cause: `marker_target` returns the id, so the "target unreadable" branch was not taken
   and `ls-tree` failed (rc 128). Rule (inventory I51): an absent target object is the same case as an unreadable field: nothing
   of the target is known, so no hidden path decides nothing, a hidden path keeps the marker, and the note now names the absent
   target (`write-marker-kept:target-object-absent:<id>`). An object probe that does not answer is not settled. RED: the unit
@@ -185,9 +185,8 @@ Further findings of the full round-5 report (R5-G .. R5-K), same round:
   without a hidden path). Documented way to clear: fetch the object, or check the hidden paths by hand and remove the marker.
 - R5-H (closed): `scripts/sync/inproc_driver.py` wrapped `begin_write` without `pre_hidden` (16 `marker_pre` plant cases raised
   `TypeError`); it now forwards any keyword. The other 18 failures were R5-G plus a stale fixture: the `marker_read.too_large`
-  marker was 5000 bytes, which round 5 made readable (cap 4096 -> 1 MiB); the fixture is now over the cap. The robustness groups
-  `stale_marker earlier_lock marker_unremovable marker_read marker_foreign marker_pre marker_absent_target` pass (see the result
-  list below for what ran).
+  marker was 5000 bytes, which round 5 made readable (cap 4096 -> 1 MiB); the fixture is now over the cap. The WHOLE robustness suite passes
+  (PASS 1432 / FAIL 0 on the final engine).
 - R5-I (closed): the `faults` limit was 2400 s against a measured 2398 s; it is 3600 s, and a timeout is no longer a kill: the
   verdict is INCONCLUSIVE, counted as a harness error (`verdict_of`, tested in `Con537V2Harness`).
 - R5-J (closed for MR18): `Con537V2PathClass` pins that an unreadable present hidden path is recorded as `u` in `pre_hidden`

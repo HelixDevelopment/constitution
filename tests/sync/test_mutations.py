@@ -1263,7 +1263,7 @@ MUTANTS = [
     # CF07 is NOT equivalent (round-2 review F6): when the hash read answers 'unreadable' (a swap to a symlink, a size
     # change, a link removed between lstat and readlink) and the later fs_read succeeds, blob_relation can clear the path.
     ('CF08', 'CON-537: a changed name that cannot be rebuilt (U+FFFD) settles the write',
-     '    if not clean:\n        return True\n    tree_raw = read_target_tree(', '    if not clean:\n        return False\n    tree_raw = read_target_tree(', ['unit']),
+     '    if not clean:\n        return True\n    # CON-537 v2, R5-G', '    if not clean:\n        return False\n    # CON-537 v2, R5-G', ['unit']),
     ('CF09', 'CON-537: a path that is gone after the status read counts as the write\'s',
      '            continue  # removed after the status read, or never written: not what the write put there', '            return True', ['unit']),
     ('CF10', 'CON-537: positive control, the blob compare is inverted (the write\'s content is blamed on a user edit)',
@@ -1527,9 +1527,9 @@ MUTANTS += [
     ('AH10', 'CON-537 v2 (R5-J): an unreadable present hidden path is not recorded as present before the write',
      '        if c != "a":\n            pre[p] = c', '        if c not in ("a", "u"):\n            pre[p] = c', V2),
     ('AH11', 'CON-537 v2 (R5-G): a marker whose target object is absent is not-settled instead of hidden-paths-only',
-     '        return hidden_only_decision(r, repo, pre_hidden)\n    index_raw', '        return True\n    index_raw', V2),
-    ('AH12', 'CON-537 v2 (R5-G): an object probe that does not answer is read as absent',
-     'commit_present(r, repo.abspath, target) is False:', 'commit_present(r, repo.abspath, target) is not True:', V2),
+     '    if not there:\n        return hidden_only_decision(r, repo, pre_hidden)', '    if not there:\n        return True', V2),
+    ('AH12', 'CON-537 v2 (R5-G): an object probe that does not answer is read as present',
+     '    if there is None:\n        return True\n    if not there:', '    if there is None:\n        there = True\n    if not there:', V2),
 ]
 
 # id -> proof. A mutant listed here may survive; it is reported EQUIVALENT, never KILLED.
