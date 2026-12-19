@@ -7,3 +7,7 @@ Each `*.sed` file is one replayable mutation: `sed -f <file> scripts/review/pre_
   script): each MUST be killed by a scenario.
 - `N*` review round 2 mutants N01..N10 (N07 and N10 are positive controls): each MUST be killed.
 - `E*` equivalent (comment-only) control: MUST survive. If it is reported killed, the kill accounting is broken.
+- `X*` review round 3 mutants X01..X05 (needle rule-set comparison, bad-case isolation, e8 case list, g-manifest
+  coverage, e8 boundary class): each MUST be killed. X04 is adapted to the round-4 form of its target line. `E02`
+  is the round-3 equivalent mutant X06 (spacing only): MUST survive. The suite also GENERATES per-rule scenarios
+  from the script header, so a new rule without a needle case, or a needle that stops covering a rule, fails.

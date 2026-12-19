@@ -346,6 +346,9 @@ n_e5() { echo "mail $NU@example.invalid" >"$r/e.txt"; nc "x$NTR"; }
 n_e6() { echo "see ~$NU/x" >"$r/e.txt"; nc "x$NTR"; }
 n_e7() { printf 'see C:\\Users\\%s\\x\n' "$NU" >"$r/e.txt"; nc "x$NTR"; }
 n_e8() { echo ok >"$r/x_${NU}_y.txt"; nc "x$NTR"; }
+n_e8_dot() { echo ok >"$r/${NU}.pub"; nc "x$NTR"; }
+n_e8_dash() { echo ok >"$r/${NU}-notes.txt"; nc "x$NTR"; }
+n_good_e8path() { echo ok >"$r/a${NU}b.txt"; nc "x$NTR"; }
 n_f1() { printf '%s a\n' "$(printf '<%.0s' 1 2 3 4 5 6 7)" >"$r/f.txt"; nc "x$NTR"; }
 n_f2() { printf '%s b\n' "$(printf '>%.0s' 1 2 3 4 5 6 7)" >"$r/f.txt"; nc "x$NTR"; }
 n_f3() { printf '%s\n' "$(printf '|%.0s' 1 2 3 4 5 6 7)" >"$r/f.txt"; nc "x$NTR"; }
@@ -359,7 +362,7 @@ needle_case() {
   MANIFEST=""; "$fn" >/dev/null 2>&1 || true
   run_all "$r" nb HEAD "$TMPBASE/needle/w_$fn"
   for id in $CHECKS; do
-    [ "$id" = g-manifest ] && [ -z "$MANIFEST" ] && continue
+    [ "$id" = g-manifest ] && [ "$chk" != g-manifest ] && [ -z "$MANIFEST" ] && continue
     if [ "$id" = "$chk" ] && [ "$want" != PASS ]; then
       got=$(printf '%s\n' "${DETAIL[$id]}" | awk -F'\t' 'NF>=2{print $2}' | sort -u | paste -sd, -)
       [ "${RES[$id]}" = FAIL ] && [ "$got" = "$want" ] || { echo "BLIND needle $chk rule $want ($fn): got ${RES[$id]} rules '${got}'"; NBAD=1; }
@@ -374,13 +377,14 @@ needle() {
   NTR=$'\n\nRoadmap-Item: '"$KEY"$'-PENDING-NEEDLE\nCo-Authored-By: Needle <n@example.invalid>'
   mkdir -p "$TMPBASE/needle" || return 2
   local save_h=$HOME_VAL c; HOME_VAL=""
-  for c in n_good_basic n_good_merge n_good_lower n_good_boundary n_good_setext n_good_spaced n_good_bumped n_good_tmphome; do needle_case none PASS $c; done
+  for c in n_good_basic n_good_merge n_good_lower n_good_boundary n_good_setext n_good_spaced n_good_bumped n_good_tmphome n_good_e8path; do needle_case none PASS $c; done
   needle_case a-email a1 n_a1
   for c in b1 b2 b3 b4 b5 b6 b7; do needle_case b-trailer $c n_$c; done
   for c in c1 c2; do needle_case c-unfiled $c n_$c; done
   for c in d1 d2 d3; do needle_case d-docrev $c n_$c; done
   needle_case d-docrev d3,d4 n_d4
   for c in e1 e2 e3 e4 e5 e6 e7 e8; do needle_case e-userpath $c n_$c; done
+  needle_case e-userpath e8 n_e8_dot; needle_case e-userpath e8 n_e8_dash
   for c in f1 f2 f3; do needle_case f-conflict $c n_$c; done
   needle_case f-conflict f1,f4 n_f4
   needle_case g-manifest g1 n_g1

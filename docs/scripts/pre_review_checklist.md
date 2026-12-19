@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-19T19:00:00Z |
+| Last modified | 2026-12-19T22:00:00Z |
 | Status | PROVISIONAL (nothing dispatches a review through it yet) |
 
 ## Table of contents
@@ -16,6 +16,7 @@
 - [Control needle](#control-needle)
 - [Tests](#tests)
 - [Limits](#limits)
+- [Known follow-ups (placeholder ids, not yet filed in a tracker)](#known-follow-ups-placeholder-ids-not-yet-filed-in-a-tracker)
 
 ## Overview
 
@@ -54,7 +55,7 @@ Before each real run, every rule gets its own throwaway repository (fresh per ca
 
 ## Tests
 
-`tests/test_pre_review_checklist.sh` runs baseline scenarios, then replays every mutant in `tests/review/mutants/` (M01..M19, R01..R15 from review round 1, N01..N10 from review round 2, each in a fresh tree; the suite lives in `tests/` so the §11.4.274 gate finds it) and prints a kill table. E01 is an equivalent mutant (comment only) and must SURVIVE; a kill would mean the suite is unsound. See `tests/review/mutants/README.md`.
+`tests/test_pre_review_checklist.sh` runs baseline scenarios, then replays every mutant in `tests/review/mutants/` (M01..M19, R01..R15 from review round 1, N01..N10 from review round 2, X01..X05 and the equivalent E02 from review round 3, each in a fresh tree; the suite also generates one needle-neutering scenario per rule id of the script header plus extra-rule and isolation scenarios per check, and an e8 boundary table; the suite lives in `tests/` so the §11.4.274 gate finds it) and prints a kill table. E01 is an equivalent mutant (comment only) and must SURVIVE; a kill would mean the suite is unsound. See `tests/review/mutants/README.md`.
 
 ## Limits
 

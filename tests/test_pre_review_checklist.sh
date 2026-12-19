@@ -3,7 +3,9 @@
 # Part 1: scenarios (good PASS, bad FAIL with the exact rule id, BLIND). Every run of the scenarios gets a FRESH
 #   temp tree and every scenario a fresh repo (mk refuses an existing directory).
 # Part 2: replayable mutants tests/review/mutants/*.sed applied to a copy of the script. M* (own) and R* (review
-#   round 1) must be KILLED by a scenario, and the needle-failure-path scenario kills a dead control needle.
+#   round 1), N* (round 2) and X* (round 3) must be KILLED by a scenario. scen_needle GENERATES one needle-neutering
+#   scenario per rule id of the script header and one extra-rule/isolation scenario per check. A layered edit that
+#   does not apply is not-applicable in mutant mode (never a kill) and a failure on the real script.
 #   E* are equivalent (comment-only) mutants that MUST SURVIVE: a control proving the kill accounting can fail.
 #   A per-mutant kill table is printed.
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic
@@ -33,6 +35,8 @@ mk() { # mk <name>: a FRESH repo $R (never reused) with docs/old.md (bold rev 3)
   echo x >"$R/f.txt"; G add -A; G commit -q -m base; G tag base; }
 cm() { G add -A; G commit -q --allow-empty-message -m "$1" "${@:2}"; }
 run() { OUT=$(env "${XUNSET[@]}" HOME="$T/home" "${XENV[@]}" bash "${S:-$SUT}" --repo "$R" --base base --no-needle "$@" 2>&1); RC=$?; XENV=(); XUNSET=(); }
+layer_na() { # a layered edit that did not apply: a failure on the real script, NOT-APPLICABLE (never a kill) in mutant mode
+  if [ "$FASTFAIL" = 1 ]; then echo "LAYER-NA: $*"; else ko "$*"; fi; }
 want() { # want <label> <rc> <check> <status> [rule]: after run
   local label=$1 rc=$2 chk=$3 st=$4 rule=${5:-}
   [ "$RC" -eq "$rc" ] || { ko "$label: rc=$RC want $rc"; return; }
@@ -88,6 +92,16 @@ scen() {
   mk e-boundary; echo "/home/${U}2/p" >"$R/n.txt"; cm "x$TR"; run; want e-boundary 0 e-userpath PASS
   mk e5-left-boundary; echo "mail x${U}@example.invalid" >"$R/n.txt"; cm "x$TR"; run; want e5-left-boundary 0 e-userpath PASS
   mk e8-boundary; echo ok >"$R/x${U}y.txt"; cm "x$TR"; run; want e8-boundary 0 e-userpath PASS
+  # e8 boundary table: every boundary kind (path start, path end, '/', '.', '-', '_') is a bad case, alphanumerics are good
+  local bl br bn=0
+  for bl in "" a. a- a_; do for br in "" .b -b _b; do
+    bn=$((bn+1)); mk "e8t$bn"; mkdir -p "$R/d"; echo ok >"$R/d/$bl$U$br"; cm "x$TR"; run; want "e8-table-$bn" 1 e-userpath FAIL e8
+  done; done
+  for bl in a 1; do for br in b 1; do
+    bn=$((bn+1)); mk "e8g$bn"; mkdir -p "$R/d"; echo ok >"$R/d/$bl$U$br"; cm "x$TR"; run; want "e8-good-$bn" 0 e-userpath PASS
+  done; done
+  mk e8-start; echo ok >"$R/$U.pub"; cm "x$TR"; run; want e8-start 1 e-userpath FAIL e8
+  mk e8-dash; echo ok >"$R/$U-notes.txt"; cm "x$TR"; run; want e8-dash 1 e-userpath FAIL e8
   mk b-coauth-mixed; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-PENDING-X\nCo-Authored-by: T <t@example.invalid>'; run; want b-coauth-mixed 0 b-trailer PASS
   mk b-coauth-upper; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-PENDING-X\nCO-AUTHORED-BY: T <t@example.invalid>'; run; want b-coauth-upper 0 b-trailer PASS
   mk b-merge-subject; echo y >"$R/n.txt"; cm "Merge branch 'x' of nowhere"; run; want b-merge-subject 1 b-trailer FAIL b1
@@ -135,7 +149,7 @@ scen() {
     local nm=$1; shift; local d="$T/lay_$nm"; mkdir -p "$d/scripts/review"; ln -s "$ROOT/scripts/lib" "$d/scripts/lib"; ln -s "$ROOT/scripts/testing" "$d/scripts/testing"
     local e; local args=(); for e in "$@"; do args+=(-e "$e"); done
     sed "${args[@]}" "${S:-$SUT}" >"$d/scripts/review/pre_review_checklist.sh"
-    if cmp -s "${S:-$SUT}" "$d/scripts/review/pre_review_checklist.sh"; then ko "needle-$nm: layered sed did not apply"; return 1; fi
+    if cmp -s "${S:-$SUT}" "$d/scripts/review/pre_review_checklist.sh"; then layer_na "needle-$nm: layered sed did not apply"; return 1; fi
     OUT=$(env HOME="$T/home" bash "$d/scripts/review/pre_review_checklist.sh" --repo "$R" --base base 2>&1); RC=$?; return 0; }
   mk nl-good; echo y >"$R/n.txt"; cm "x$TR"
   if nlay goodfail 's/(!rb||bc(post,"\[A-Za-z0-9_-\]"))/1/'; then
@@ -148,14 +162,41 @@ scen() {
   grep -q "$U" <<<"$OUT" && ko "a changed path carrying the account name was printed unredacted" || ok
   nfp="$T/nfp"; mkdir -p "$nfp/scripts/review"; ln -s "$ROOT/scripts/lib" "$nfp/scripts/lib"; ln -s "$ROOT/scripts/testing" "$nfp/scripts/testing"
   sed 's/\[ -n "\$e" \] || printf/true || printf/' "${S:-$SUT}" >"$nfp/scripts/review/pre_review_checklist.sh"
-  if cmp -s "${S:-$SUT}" "$nfp/scripts/review/pre_review_checklist.sh"; then ko "needle-failure-path: layered rule break did not apply"
+  if cmp -s "${S:-$SUT}" "$nfp/scripts/review/pre_review_checklist.sh"; then layer_na "needle-failure-path: layered rule break did not apply"
   else OUT=$(env HOME="$T/home" bash "$nfp/scripts/review/pre_review_checklist.sh" --repo "$R" --base base 2>&1); RC=$?
     { [ "$RC" -eq 2 ] && grep -q '^BLIND needle a-email rule a1' <<<"$OUT" && grep -qx 'VERDICT: BLIND' <<<"$OUT"; } && ok || ko "needle-failure-path: a broken rule must give BLIND rc 2 (rc=$RC)"; fi
+}
+# generated from the script's own rule list (header block "Checks and rule ids"): the class is closed, not per mutant
+rule_ids() { sed -n '/^# Checks and rule ids/,/^# Outputs/p' "$SUT" | grep -oE '\b[a-g][0-9]\b' | sort -u; }
+inj_expr() { # inj_expr <check id>: the check also reports an extra rule (zz) on every bad needle case
+  local e; e=$(cat <<'EOF'
+s#else RES\[\$id\]=PASS; DETAIL\[\$id\]=""; fi#&; [ "$id" = CHK ] \&\& [[ "$w" == */needle/w_n_[a-g][0-9] ]] \&\& { RES[$id]=FAIL; DETAIL[$id]="${DETAIL[$id]}"$'\\n'"$(printf "inj\\tzz\\tinjected")"; }#
+EOF
+); printf '%s' "${e//CHK/$1}"; }
+scen_needle() {
+  mkdir -p "$T/home"; local rules rid c sx
+  rules=$(rule_ids)
+  [ "$(printf '%s\n' "$rules" | wc -l)" -ge 27 ] && ok || ko "rule list derived from the script header is too short"
+  for rid in $(grep -oE '^n_[a-g][0-9]\(\)' "$SUT" | sed 's/^n_//; s/()//'); do
+    grep -qx "$rid" <<<"$rules" && ok || ko "needle case n_$rid has no rule $rid in the header list"; done
+  mk nl-gen; echo y >"$R/n.txt"; cm "x$TR"
+  for rid in $rules; do
+    if ! grep -q "^n_$rid() " "$SUT"; then ko "rule $rid has no needle case function n_$rid"; continue; fi
+    sx=$(printf 's#^n_%s() {.*$#n_%s() { echo ok >"$r/ok.txt"; nc "chore: x$NTR"; }#' "$rid" "$rid")
+    if nlay "neut-$rid" "$sx"; then
+      { [ "$RC" -eq 2 ] && grep -qF "(n_$rid):" <<<"$OUT" && grep -qx 'VERDICT: BLIND' <<<"$OUT"; } && ok || ko "needle-neut-$rid: a needle case that no longer fails must give BLIND naming n_$rid (rc=$RC)"; fi
+  done
+  for c in a-email b-trailer c-unfiled d-docrev e-userpath f-conflict g-manifest; do
+    if nlay "inj-$c" "$(inj_expr "$c")"; then
+      { [ "$RC" -eq 2 ] && grep -Eq "^BLIND needle .* rule .*: got FAIL rules '[^']*zz'" <<<"$OUT"; } && ok || ko "needle-inj-$c: an extra rule id on a bad case must give BLIND (exact rule set) (rc=$RC)"
+      if [ "$c" != g-manifest ]; then grep -q "check $c expected PASS" <<<"$OUT" && ok || ko "needle-inj-$c: another check firing on a bad case must give BLIND (isolation)"; fi
+    fi
+  done
 }
 new_tree() { T=$(mktemp -d "$TB/run.XXXXXX"); }
 # ---- part 1: baseline ----
 new_tree; FASTFAIL=0; S="$SUT"
-( scen ) >"$TB/baseline.log" 2>&1
+( scen; scen_needle ) >"$TB/baseline.log" 2>&1
 BASE_OK=$(grep -c '^OK$' "$TB/baseline.log"); BASE_FAIL=$(grep -c '^TEST-FAIL' "$TB/baseline.log")
 grep '^TEST-FAIL' "$TB/baseline.log" || true
 echo "baseline scenarios passed: $BASE_OK ; failed: $BASE_FAIL"
@@ -171,7 +212,7 @@ for m in "$ROOT/tests/review/mutants"/*.sed; do
   if cmp -s "$SUT" "$MT/scripts/review/pre_review_checklist.sh"; then echo "TEST-FAIL: mutant $name does not change the script"; FAILN=$((FAILN+1)); continue; fi
   bash -n "$MT/scripts/review/pre_review_checklist.sh" 2>/dev/null || { echo "TEST-FAIL: mutant $name is not valid bash"; FAILN=$((FAILN+1)); continue; }
   new_tree; FASTFAIL=1; S="$MT/scripts/review/pre_review_checklist.sh"
-  ( scen ) >"$TB/mut_$name.log" 2>&1
+  ( scen; scen_needle ) >"$TB/mut_$name.log" 2>&1
   by=$(grep -m1 '^TEST-FAIL' "$TB/mut_$name.log" | cut -c1-70)
   FASTFAIL=0; S="$SUT"
   if [ -n "$by" ]; then res=KILLED; by="scenario: ${by#TEST-FAIL: }"; else res=SURVIVED; by="-"; fi
