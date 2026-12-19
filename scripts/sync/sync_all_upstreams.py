@@ -2360,7 +2360,7 @@ def earlier_marker_verdict(r, repo, earlier, gd):
     return "nothing"
 
 
-def exit_zero_write_unfinished(r, repo, target, recs):
+def exit_zero_write_unfinished(r, repo, target, recs, pre_index):
     """True when, after a write git ended with exit 0 (HEAD at the target, the index the target's), one of the tracked
     status records ``recs`` [(XY, path)] is a path the write left unfinished, or that cannot be told. CON-537 v2 fix
     round 2 (RG-2): a status record alone is not proof (a user's edit or a staged file between step 1 and the
@@ -2370,13 +2370,31 @@ def exit_zero_write_unfinished(r, repo, target, recs):
     write decision, blob_relation). Its raw blob or the rendered content is a completed path (the CRLF file a new
     'text' attribute leaves modified); other content is the user's. Cannot be told: the tree, a path or git does not
     answer, an unreadable or too large file, a configured filter, an attribute file the index does not know, more
-    than BLOB_COMPARE_MAX compares: unfinished (fail closed). Stated cost: a path of the target that a user deletes,
-    or truncates to a prefix of its new content, between step 1 and the read-back is blamed too. Reads: ls-tree,
+    than BLOB_COMPARE_MAX compares: unfinished (fail closed). CON-537 v2 fix round 4 (RG3-1, PRE-2): the OLD state
+    left in place is the third shape. git unlinks the old file before it writes the new one, so 'unable to unlink
+    old' (a read-only directory) ends 'checkout --detach' with exit 0 and the old content, mode or type still there.
+    ``pre_index`` (the 'ls-files -s -z' output read before the write) is the reference: a path whose work-tree blob
+    AND mode class equal its PRE-write entry while the target's entry differs from it is the write's (also a path
+    the target removes, left behind: untracked, so no status record lists it; every path of the pre-write index
+    that is not in the target tree is looked at, with or without ``recs``). Cannot be told (pre-write index not
+    readable): unfinished. Stated cost: a path of the target that a user deletes, or truncates to a prefix of its
+    new content, or reverts to exactly its pre-write state, between step 1 and the read-back is blamed too; the
+    CRLF file (pre-write entry equals the target's) and any other content stay the user's. Reads: ls-tree,
     config, cat-file; all final."""
     tree_raw = read_target_tree(r, repo, target)
     if tree_raw is None:
         return True
-    blobs = dict((p, e[1]) for p, e in tree_entries(tree_raw).items())
+    ents = tree_entries(tree_raw)
+    blobs = dict((p, e[1]) for p, e in ents.items())
+    if pre_index is None:
+        return True  # the reference state is unknown: cannot be told
+    pre_raw, pre_lossy = raw_text(pre_index)
+    if pre_lossy:
+        return True
+    pre = index_blob_map(pre_raw)
+    tree_paths = set()
+    for rec in tree_raw.split(b"\0"):
+        tree_paths.add(rec.partition(b"\t")[2])
     index_listing = []
     listed = index_gitlinks(r, repo.abspath, final=True, raw=index_listing)
     if listed is None or not index_listing:
@@ -2386,6 +2404,20 @@ def exit_zero_write_unfinished(r, repo, target, recs):
         return True
     index = index_blob_map(index_raw)
     abs_b = os.fsencode(repo.abspath)
+    budget = [BLOB_COMPARE_MAX]
+    # A path the target removes: git unlinks it; where it could not, the old file stays (untracked after exit 0).
+    for pb in sorted(pre):
+        pmode, pblob = pre[pb]
+        pcls = mode_class(pmode)
+        if pcls is None or pb in tree_paths:
+            continue
+        status, oid = fs_blob_sha(os.path.join(abs_b, pb), len(pblob))
+        if status == "absent" or status.startswith("not-regular"):
+            continue
+        if status != "ok":
+            return True
+        if oid == pblob and fs_path_class(os.path.join(abs_b, pb)) == pcls:
+            return True  # the old file the write had to remove is still there
     todo = []
     for xy, p in recs:
         pb = p.encode("utf-8", "surrogateescape")
@@ -2394,7 +2426,6 @@ def exit_zero_write_unfinished(r, repo, target, recs):
         if xy[1] == "D":
             return True  # the file the write had to create is not there
         todo.append(pb)
-    budget = [BLOB_COMPARE_MAX]
     inputs = []
     for pb in sorted(todo):
         status, oid = fs_blob_sha(os.path.join(abs_b, pb), len(blobs[pb]))
@@ -2402,6 +2433,12 @@ def exit_zero_write_unfinished(r, repo, target, recs):
             continue  # gone again, or a directory or special file at the path: not a partial write of a file
         if status != "ok":
             return True  # unreadable or too large: cannot be told
+        pre_ent = pre.get(pb)
+        if pre_ent is not None and mode_class(pre_ent[0]) is not None:
+            tcls = mode_class(ents[pb][0])
+            if (pre_ent[1], mode_class(pre_ent[0])) != (blobs[pb], tcls):
+                if oid == pre_ent[1] and fs_path_class(os.path.join(abs_b, pb)) == mode_class(pre_ent[0]):
+                    return True  # the OLD state left in place (unable to unlink old): content, mode or type
         if oid == blobs[pb]:
             continue  # the target's own blob: the path is complete (it stays modified by a rule of the target)
         if attribute_file_unaccounted(abs_b, pb, index, blobs):
@@ -2447,7 +2484,7 @@ def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
         recs, clean = changed_tracked_records(back.out)
         if not clean:
             return False
-        return not recs or not exit_zero_write_unfinished(r, repo, target, recs)
+        return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)
     if op == "stage-pin":
         if "\ufffd" in rec["path_in_parent"]:
             return False  # a name that cannot be rebuilt from lossy text is not decided (CON-537 round 4, N2)
@@ -3397,6 +3434,8 @@ def write_git(r, repo, op, target):
         res.answered and not settled
     ):  # git answered, the repository shows a half-done write (RV8-1): marker kept
         act["why"] = "write-left-changes:" + op
+        if not act["error"]:  # exit 0: git's own words about the error it ended with are the evidence (FU-R3-5)
+            act["error"] = redact(res.err).strip()[-300:]
         act["locks_left"] = locks_left(
             gitdir, rec.get("branch"), rec.get("_common_dir"), OP_GIT[op]
         )

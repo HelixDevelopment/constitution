@@ -1428,6 +1428,7 @@ MUTANTS = [
 RV = ['unit:Con537Round5Matrix,Con537RealGit,Con537RealGitRound4']
 V2 = ['unit:Con537V2Verdict,Con537V2Settle,Con537Round5Matrix,Con537V2PathClass,Con537RealGitRound4']
 V2R2 = ['unit:Con537V2FixRound2,Con537V2Settle']
+V2R4 = ['unit:Con537V2FixRound4,Con537V2FixRound2']
 MUTANTS += [
     ('RV4A', 'CON-537 r5 (round-4 reviewer RV4A): presence before the write is read at the BASENAME of a hidden path (a sub-directory path looks absent)',
      '        c = fs_path_class(os.path.join(abs_b, p))\n        if c != "a":', '        c = fs_path_class(os.path.join(abs_b, os.path.basename(p)))\n        if c != "a":', RV),
@@ -1507,12 +1508,12 @@ MUTANTS += [
      '        key, has_value, value = line.partition("\\n")', '        key, has_value, value = line.partition(" ")', RV),
     # CON-537 v2 (structural round): R5-A, R5-B, R5-E and the table's own invariants
     ('AH01', 'CON-537 v2 (R5-B): an exit status of 0 settles the write without reading the tree back',
-     '        return not recs or not exit_zero_write_unfinished(r, repo, target, recs)', '        return True', V2),
+     '        return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)', '        return True', V2),
     ('AH02', 'CON-537 v2 (R5-B): a read-back that does not answer after exit 0 is settled',
      '        if not back.answered:\n            return False\n        recs, clean = changed_tracked_records(back.out)',
      '        if not back.answered:\n            return True\n        recs, clean = changed_tracked_records(back.out)', V2),
     ('AH03', 'CON-537 v2 (R5-B): the read-back ignores a status record whose path is not clean text',
-     '        if not clean:\n            return False\n        return not recs or not exit_zero', '        return not recs or not exit_zero', V2),
+     '        if not clean:\n            return False\n        return not exit_zero', '        return not exit_zero', V2),
     ('AH04', 'CON-537 v2 (R5-A): a hidden path that is gone and was there before the write is the user\'s',
      '        return "blame" if was is None or was != "a" else "leave"', '        return "leave"', V2),
     ('AH05', 'CON-537 v2 (R5-A): a hidden path whose class is not known to be one a write leaves is left when the target has no blob',
@@ -1550,6 +1551,33 @@ MUTANTS += [
      '        if fs_path_class(os.path.join(abs_b, p)) in ("f", "x"):\n            return True  # present, and nothing of the target', V2R2),
     ('AI08', 'CON-537 v2 r2 (OM09): target unknown: a hidden path that was unreadable before the write and is gone is not the write\'s',
      '        if pre_hidden is None or pre_hidden.get(p, "a") != "a":', '        if pre_hidden is None or pre_hidden.get(p, "a") not in ("a", "u"):', V2R2),
+    # CON-537 v2 fix round 4 (review round 3): RG3-1, PRE-2, E6, E7
+    ('AJ01', 'CON-537 v2 r4 (RG3-1): the old state left in place after exit 0 (blob AND class equal the pre-write entry) is not the write\'s',
+     '                if oid == pre_ent[1] and fs_path_class(os.path.join(abs_b, pb)) == mode_class(pre_ent[0]):',
+     '                if False:', V2R4),
+    ('AJ02', 'CON-537 v2 r4 (RG3-1): the old state is told by the blob only (a mode-only change left in place is settled)',
+     '            if (pre_ent[1], mode_class(pre_ent[0])) != (blobs[pb], tcls):', '            if pre_ent[1] != blobs[pb]:', V2R4),
+    ('AJ03', 'CON-537 v2 r4 (RG3-1): the old state is told by the blob only, the class of the work-tree path is not compared',
+     '                if oid == pre_ent[1] and fs_path_class(os.path.join(abs_b, pb)) == mode_class(pre_ent[0]):',
+     '                if oid == pre_ent[1]:', V2R4),
+    ('AJ04', 'CON-537 v2 r4 (PRE-2): a file the target removes that is still there after exit 0 is not looked at',
+     '        if pcls is None or pb in tree_paths:\n            continue\n        status, oid',
+     '        continue\n        status, oid', V2R4),
+    ('AJ05', 'CON-537 v2 r4 (E6, reviewer RM02): an undecidable compare after exit 0 is settled',
+     '        if blob_relation(r, repo, pb, blobs[pb], budget) in ("prefix", "undecidable"):\n            return True\n    return False',
+     '        if blob_relation(r, repo, pb, blobs[pb], budget) == "prefix":\n            return True\n    return False', V2R4),
+    ('AJ06', 'CON-537 v2 r4 (E7, reviewer RM03): an attribute file the index does not know is ignored in the exit-0 compare',
+     '        if attribute_file_unaccounted(abs_b, pb, index, blobs):\n            return True\n        if not inputs:',
+     '        if not inputs:', V2R4),
+    ('AJ07', 'CON-537 v2 r4: a pre-write index that cannot be rebuilt from text does not make the exit-0 read-back unsettled',
+     '    if pre_lossy:\n        return True\n    pre = index_blob_map(pre_raw)', '    pre = index_blob_map(pre_raw)', V2R4),
+    ('AJ08', 'CON-537 v2 r4: an unknown pre-write index does not make the exit-0 read-back unsettled',
+     '    if pre_index is None:\n        return True  # the reference state is unknown: cannot be told', '    if pre_index is None:\n        pre_index = b""', V2R4),
+    ('AJ09', 'CON-537 v2 r4 (PRE-2): the exit-0 read-back is skipped when git status lists no record',
+     '        return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)',
+     '        return not recs or not exit_zero_write_unfinished(r, repo, target, recs, pre_index)', V2R4),
+    ('AJ10', 'CON-537 v2 r4 (FU-R3-5): git\'s words are not recorded for an exit-0 write left unfinished',
+     '        if not act["error"]:  # exit 0: git\'s own words', '        if False:  # exit 0: git\'s own words', V2R4),
 ]
 
 # id -> proof. A mutant listed here may survive; it is reported EQUIVALENT, never KILLED.

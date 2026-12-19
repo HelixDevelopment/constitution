@@ -6680,8 +6680,9 @@ class Con537V2FixRound2(unittest.TestCase):
         e = fresh_engine("con537_v2_r2_raw")
         r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
         rp = e.Repo(repo, ".", 0, None)
+        pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,)).out
         self.g(repo, "merge", "-q", "--ff-only", tid)
-        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "a.txt")]))
+        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "a.txt")], pre))
 
     def test_golden_true_an_exit_zero_write_that_left_a_target_path_missing_or_cut_short_is_not_settled(self):
         def delete(repo):
@@ -6706,7 +6707,7 @@ class Con537V2FixRound2(unittest.TestCase):
         e = fresh_engine("con537_v2_r2_unans")
         r = e.Runner("/nonexistent-git-for-this-test", 30, e.time.monotonic() + 60)
         rp = e.Repo(repo, ".", 0, None)
-        self.assertTrue(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")]))
+        self.assertTrue(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")], b""))
 
     # ---- OM03 / OM09: hidden_only_decision, the two branches no test pinned ----
     def _hidden(self, replace):
@@ -6806,6 +6807,20 @@ class Con537V2Anchors(unittest.TestCase):
         with open(self.OWED, encoding="utf-8") as f:
             owed = [x.strip() for x in f if x.strip() and not x.startswith("#")]
         self.assertLessEqual(len(owed), 151, "the owed list may only shrink")
+        # FU-R3-4: the NAME SET is pinned too (a count lets one fixed name be swapped for a new stale one)
+        self.assertEqual(sorted(set(owed) - self.OWED_FROZEN), [], "a name that was not owed when the list was frozen")
+
+    OWED_FROZEN = frozenset(
+        """
+AA02 AA04 AA05 AA10 AA12 AB02 AB03 AB04 AB09 AB10 AB11 AB13 AB14 AC01 AC03 AC04 AC06 AC07 AC09 AD01 AD03 AD06
+AD07 AD11 AE04 AE05 AE08 AE11 AF01 AF03 AF05 AF06 K05 K08 K12 K15 K16 M05 M08 M11 M15 M17 M21 M25 M29 M31 M35
+M37b M39 M41 M42 M43 M44 M46 M47 M52 M54 M55 M58 M59 M60 M61 M65 M67 M69 M72 N08 N11 N12 N19 N20 N21 N24 P02
+P03 P04 P05 P07 P08 P11 P17 P18 P19 P21 P22 P23 P25 P29 P30 P31 Q11 Q14 Q16 R5 R6 RR14 RR16 RR27 RR36 RR37
+RR38 RV12B RV12C RV12D RV12E RV12G RV12H RV12I RV13E RV13I RV13J RV6G RV7A RV7H RV7K S02 S06 S07 S08 T07 T11
+T12 T14 T15 U02 U03 U09 U12 U13 U16 U18 V01 V02 V03 V05 V06 V08 V09 V11 V15 V16 V21 V22 W08 X01 X07 Y05 Y09
+Z01 Z07 Z11
+        """.split()
+    )
 
     def test_the_owed_list_only_names_mutants_that_exist_and_are_still_stale(self):
         stale, _ = self.stale()
@@ -6813,6 +6828,176 @@ class Con537V2Anchors(unittest.TestCase):
             owed = [x.strip() for x in f if x.strip() and not x.startswith("#")]
         self.assertEqual([x for x in owed if x not in stale], [], "re-anchored since: remove it from the owed list")
 
+
+
+class Con537V2FixRound4(unittest.TestCase):
+    """CON-537 v2 fix round 4 (review round 3): RG3-1 (the OLD state left in place after exit 0: 'unable to unlink old'),
+    PRE-2 (a file the target removes that git could not unlink), and the pins E6 / E7. Real git 2.x, real read-only
+    directories; the premise (git exits 0) is measured in the test, never assumed."""
+
+    GIT = Con537Round5Matrix.GIT
+    g = Con537Round5Matrix.g
+    full = staticmethod(Con537Round5Matrix.full)
+    put = Con537Round5Matrix.put
+    build = Con537Round5Matrix.build
+    setUp = Con537Round5Matrix.setUp
+
+    KINDS = {
+        "content": ({"ro/f.txt": b"old content\n", "other.txt": b"o\n"}, {"ro/f.txt": b"new content from the target\n"}),
+        "mode": ({"ro/f.txt": b"same\n", "other.txt": b"o\n"}, {"ro/f.txt": ("x", b"same\n")}),
+        "type": ({"ro/f.txt": ("l", "../other.txt"), "other.txt": b"o\n"}, {"ro/f.txt": b"now a file\n"}),
+        "removed": ({"ro/f.txt": b"old content\n", "other.txt": b"o\n"}, {"ro/f.txt": None}),
+    }
+
+    def _repo(self, kind, readonly):
+        base, tgt = self.KINDS[kind]
+        repo, tid = self.build(base, tgt)
+        self.g(repo, "checkout", "-q", "--detach")
+        if readonly:
+            d = self.full(repo, "ro")
+            os.chmod(d, 0o555)
+            self.addCleanup(os.chmod, d, 0o755)
+        return repo, tid
+
+    def _git_direct(self, repo, tid):
+        import subprocess
+
+        return subprocess.run([self.GIT, "-C", repo, "checkout", "--quiet", "--detach", tid], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def _write_git(self, kind, readonly):
+        e = fresh_engine("con537_v2_r4_wg")
+        repo, tid = self._repo(kind, readonly)
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        e.inspect_local(r, rp, "main")
+        res = e.write_git(r, rp, "follow-pin", tid)
+        mk = os.path.exists(os.path.join(repo, ".git", e.WRITE_MARKER))
+        self.last_errors = [a.get("error", "") for a in rp.rec.get("actions", [])]
+        return res, [a.get("why") for a in rp.rec.get("actions", [])], mk
+
+    def _premise(self, kind):
+        repo, tid = self._repo(kind, True)
+        p = self._git_direct(repo, tid)
+        self.assertEqual(p.returncode, 0, (kind, p.stderr))
+        self.assertIn(b"unable to unlink old", p.stderr, kind) if kind != "removed" else None
+        return repo, tid
+
+    def test_premise_git_exits_zero_and_leaves_the_old_state_in_a_read_only_directory(self):
+        for kind in ("content", "mode", "type", "removed"):
+            repo, tid = self._premise(kind)
+            st = self.g(repo, "status", "--porcelain=v1", "--untracked-files=all").decode()
+            self.assertIn("ro/f.txt", st, (kind, st))
+
+    def test_golden_true_the_old_content_mode_or_type_left_in_place_after_exit_zero_is_not_settled(self):
+        for kind in ("content", "mode", "type"):
+            res, whys, marker = self._write_git(kind, True)
+            self.assertEqual(res, "failed", (kind, whys))
+            self.assertIn("write-left-changes:follow-pin", whys, kind)
+            self.assertTrue(marker, kind)
+            self.assertTrue(any("unable to unlink old" in x for x in self.last_errors), (kind, self.last_errors))
+
+    def test_golden_true_advance_pin_decision_blames_the_old_state_too(self):
+        # advance-pin runs the same checkout in a child repository; its decision is write_settled(op='advance-pin')
+        for kind in ("content", "mode", "type", "removed"):
+            e = fresh_engine("con537_v2_r4_adv")
+            repo, tid = self._repo(kind, True)
+            r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+            rp = e.Repo(repo, ".", 0, None)
+            pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,))
+            p = self._git_direct(repo, tid)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            rp.rec["head_before"] = self.g(repo, "rev-parse", "HEAD").decode().strip()
+            self.assertFalse(e.write_settled(r, rp, "advance-pin", tid, e.GitResult(True, 0, "", "", None), pre.out, {}), kind)
+
+    def test_golden_true_a_file_the_target_removes_and_git_could_not_unlink_is_not_settled(self):
+        res, whys, marker = self._write_git("removed", True)
+        self.assertEqual(res, "failed", whys)
+        self.assertIn("write-left-changes:follow-pin", whys)
+        self.assertTrue(marker)
+
+    def test_golden_false_without_a_read_only_directory_every_kind_is_done_and_clears_the_marker(self):
+        for kind in ("content", "mode", "type", "removed"):
+            res, whys, marker = self._write_git(kind, False)
+            self.assertEqual(res, "done", (kind, whys))
+            self.assertFalse(marker, kind)
+
+    def test_golden_false_a_users_content_where_the_target_removed_the_file_is_the_users(self):
+        e = fresh_engine("con537_v2_r4_user")
+        repo, tid = self._repo("removed", False)
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,)).out
+        self._git_direct(repo, tid)
+        self.put(repo, "ro/f.txt", b"the user created this file after the write\n")
+        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [], pre))
+
+    def test_golden_false_old_content_with_the_targets_mode_class_is_not_the_old_state(self):
+        # target: new content AND mode x. The work tree holds the OLD blob but already with the target's class: not the
+        # pre-write state (blob AND class must both equal it)
+        base = {"ro/f.txt": b"old content\n", "other.txt": b"o\n"}
+        repo, tid = self.build(base, {"ro/f.txt": ("x", b"new content\n")})
+        self.g(repo, "checkout", "-q", "--detach")
+        e = fresh_engine("con537_v2_r4_cls")
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,)).out
+        self._git_direct(repo, tid)
+        self.put(repo, "ro/f.txt", ("x", b"old content\n"))
+        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "ro/f.txt")], pre))
+
+    def test_golden_false_a_users_edit_is_still_the_users_with_the_pre_write_index(self):
+        e = fresh_engine("con537_v2_r4_edit")
+        repo, tid = self._repo("content", False)
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,)).out
+        self._git_direct(repo, tid)
+        self.put(repo, "ro/f.txt", b"a user edit, neither old nor new\n")
+        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "ro/f.txt")], pre))
+
+    def test_a_pre_write_index_that_is_unknown_or_cannot_be_rebuilt_is_not_settled(self):
+        e = fresh_engine("con537_v2_r4_pre")
+        repo, tid = self._repo("content", False)
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        self._git_direct(repo, tid)
+        self.assertTrue(e.exit_zero_write_unfinished(r, rp, tid, [], None))
+        self.assertTrue(e.exit_zero_write_unfinished(r, rp, tid, [], "100644 " + "a" * 40 + " 0\tx\ufffd\0"))
+
+    # ---- E6 / E7 pins (reviewer mutants RM02, RM03) ----
+    def _target_path_with(self, content):
+        base = {"keep.txt": b"k\n"}
+        repo, tid = self.build(base, {"CHANGES": b"added by the target\n"})
+        e = fresh_engine("con537_v2_r4_e")
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        rp = e.Repo(repo, ".", 0, None)
+        pre = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,)).out
+        self.g(repo, "merge", "-q", "--ff-only", tid)
+        self.put(repo, "CHANGES", content)
+        return e, r, rp, repo, tid, pre
+
+    def test_e6_an_undecidable_compare_is_not_settled(self):
+        # content the compare cannot decide: a configured smudge filter makes the rendered content unknowable
+        e, r, rp, repo, tid, pre = self._target_path_with(b"user text\n")
+        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")], pre), "control: decidable, the user's")
+        self.g(repo, "config", "filter.x.smudge", "cat")
+        self.put(repo, ".gitattributes", None)
+        self.assertTrue(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")], pre), "a configured filter: undecidable")
+
+    def test_e6_undecidable_relation_from_blob_relation_is_not_settled(self):
+        e, r, rp, repo, tid, pre = self._target_path_with(b"user text\n")
+        orig = e.blob_relation
+        e.blob_relation = lambda *a, **k: "undecidable"
+        self.addCleanup(setattr, e, "blob_relation", orig)
+        self.assertTrue(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")], pre))
+        e.blob_relation = lambda *a, **k: "other"
+        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")], pre))
+
+    def test_e7_an_attribute_file_the_index_does_not_know_is_not_settled(self):
+        e, r, rp, repo, tid, pre = self._target_path_with(b"user text\n")
+        self.assertFalse(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")], pre), "control: none")
+        self.put(repo, ".gitattributes", b"*.txt text\n")  # created by the user: untracked
+        self.assertTrue(e.exit_zero_write_unfinished(r, rp, tid, [(" M", "CHANGES")], pre))
 
 
 class Con537V2PathClass(unittest.TestCase):

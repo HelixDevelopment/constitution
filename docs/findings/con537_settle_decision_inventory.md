@@ -90,12 +90,22 @@ Decoded-names class, every equality, membership or dictionary key on decoded git
 
 The round-2 mutants `CF01`..`CF22` and `RM1`..`RM7` are re-anchored and re-run in this round.
 
-Exit-0 read-back (fix round 2, RG-2), `exit_zero_write_unfinished`: rows, each a test of `Con537V2FixRound2` and a mutant.
+Exit-0 read-back (fix rounds 2 and 4), `exit_zero_write_unfinished(r, repo, target, recs, pre_index)`. Rows; each names its test (class `Con537V2FixRound2` or `Con537V2FixRound4`) and mutant (`tests/sync/test_mutations.py`).
 E1 record of a path not in the target: not the write's (AI06). E2 ` D` of a path of the target: the write's (AI04).
 E3 file equals the target's raw blob (CRLF phantom): complete (AI05). E4 file is a byte prefix of the rendered content
 (cut short, empty): the write's (AI03). E5 other content, staged edit, staged new file: the user's (AI02). E6 gone again,
-directory or special file at the path: not a partial file write, leave. E7 unreadable, too large, configured filter,
-unaccounted attribute file, compare budget spent, tree not readable: not settled (fail closed).
+directory or special file at the path: not a partial file write, leave; a compare that is `undecidable` (rendered content
+cannot be read) is not settled (test `test_e6_*`, mutant AJ05). E7 unreadable, too large, configured filter, unaccounted
+attribute file (a `.gitattributes` the user created: untracked, in neither the index nor the target; test `test_e7_*`,
+mutant AJ06), compare budget spent, tree or pre-write index not readable: not settled (fail closed; E7 tree/index: AJ07).
+E8 (round 4, RG3-1) OLD state left in place: a path of the target whose work-tree blob AND mode class equal its PRE-write
+index entry while the target's entry (blob or mode class) differs: the write's (`git checkout --detach` exits 0 after
+`unable to unlink old`; content, mode, type; tests `test_golden_true_old_*`, mutants AJ01-AJ03). The CRLF file (pre-write
+entry equals the target's) and a user's other content stay unblamed. E9 (round 4, PRE-2) a path of the pre-write index
+that is not in the target tree and is still there with its pre-write blob and class (git could not unlink what the target
+removes; untracked after exit 0, so `recs` may be empty): the write's (tests `test_golden_true_removed_*`, mutant AJ04);
+absent, a directory or other content there: leave. Stated cost of E8/E9: a user who puts a path back to exactly its
+pre-write state in the window is blamed (marker kept, nothing lost).
 
 ## Stated limits (not proven, not claimed)
 
