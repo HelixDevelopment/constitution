@@ -29,13 +29,15 @@
 // also when no cell needed a rewrite (the rebuild is unconditional under --apply).
 // None of these checks proves the file free of the name in a structure nobody
 // listed; they are the ones the verb was written and tested for. Without
-// --apply the file is opened read-only; each changed line is listed old -> new with the
+// --apply the real file is never opened through SQLite: the dry run copies it into a private
+// scratch directory and runs the whole --apply path on the copy; each changed line is listed old -> new with the
 // name shown as <U>. A value it cannot rewrite (a blob or a text cell that holds the
 // name in UTF-8 or UTF-16 beyond what a UTF-8 rewrite removes, a WITHOUT ROWID table,
 // a result that still holds the name) refuses the whole run, and so does a database
 // whose integrity check does not report ok.
 //
 // Exit: 0 done (or dry run); 1 refused, nothing written by the rewrite;
+// 5 (dry run only) the simulation could not run, only the plan was made;
 // 4 the rewrite is committed or was not needed, but the file may still hold the
 // name.
 package main
@@ -47,15 +49,19 @@ import (
 	"encoding/hex"
 	"flag"
 	"fmt"
+	"io"
 	"math"
 	"net/url"
 	"os"
+	"os/signal"
 	"os/user"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -147,7 +153,24 @@ func maskAccountPathsCmd(args []string) int {
 	// a dry run and a refused run must never reach it. This plan only reports
 	// and decides whether there is anything to do; the plan that is WRITTEN is
 	// made again inside the write transaction (see writeMask).
-	ro, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", Path: abs}).String()+"?mode=ro")
+	// A dry run never opens the real file through SQLite at all (R5-1): even a
+	// read-only open of a WAL database creates its -wal and -shm files beside it. It
+	// copies the file (and its -wal) into a private scratch directory and plans and
+	// simulates on the copy.
+	dbFile := abs
+	var scratchDone func() error
+	if !*apply {
+		cp, done, code, msg := maskDryCopy(abs)
+		if code != exitOK {
+			if code == exitMaskNotSimulated {
+				return report(code, "dry run NOT simulated, nothing was checked: %s", msg)
+			}
+			return report(code, "%s", msg)
+		}
+		dbFile, scratchDone = cp, done
+		defer done()
+	}
+	ro, err := sql.Open("sqlite3", (&url.URL{Scheme: "file", Path: dbFile}).String()+"?mode=ro")
 	if err != nil {
 		return fail("%v", err)
 	}
@@ -168,25 +191,44 @@ func maskAccountPathsCmd(args []string) int {
 		for _, c := range changes {
 			printMaskChange(c, nameRE)
 		}
-		// The same verdict as --apply (S3-4 class, R4-5): the write is run on a
-		// transaction that is always rolled back, and the decoded check runs on what
-		// it would leave. Only for a tracker schema, the only one --apply accepts.
+		// The same verdict as --apply (S3-4 class, R4-5, R5-1): the WHOLE apply path
+		// runs on the private copy, never on the file itself, so no SQLite behaviour
+		// (cache spill, journal, lock, migration, VACUUM, checkpoint) can reach the real
+		// file. Only for a tracker schema, the only one --apply accepts.
+		code, msg := exitOK, ""
 		if requireTrackerSchema(ro) == nil {
-			if code, msg := maskSimulate(abs, nameRE, roots); code != exitOK {
-				return report(code, "dry run, the same would happen with --apply: %s", msg)
-			}
+			ro.Close()
+			code, msg = maskDryRun(dbFile, nameRE, roots, name, len(changes))
 		}
-		return exitOK
+		if derr := scratchDone(); derr != nil && code == exitOK {
+			code, msg = exitMaskNotSimulated, "the scratch copy could not be deleted: "+derr.Error()
+		}
+		switch code {
+		case exitOK:
+			return exitOK
+		case exitMaskNotSimulated:
+			return report(code, "dry run NOT simulated, only the plan above was made: %s", msg)
+		}
+		return report(code, "dry run, the same would happen with --apply: %s", msg)
 	}
 	if err := ro.Close(); err != nil {
 		return fail("close: %v", err)
 	}
+	return maskExecute(abs, name, nameRE, roots, len(changes), func(s string) { fmt.Println(s) }, fail, residue)
+}
+
+// maskExecute is the whole --apply path from the migrations to the last check.
+// --apply runs it on the file, the dry run on a private copy, so both are the same
+// code and cannot answer differently. out receives the progress lines, fail and
+// residue the refusals (exit 1) and the after-commit findings (exit 4).
+func maskExecute(abs, name string, nameRE *regexp.Regexp, roots []string, nChanges int,
+	out func(string), fail, residue func(string, ...any) int) int {
 	// One write handle for both cases. With nothing to rewrite there is no migration
 	// (openDB would create what is missing); with cells to rewrite the migrations
 	// run first and on their own handle, and whatever they move is read again inside
 	// the write transaction. _txlock=immediate: the write lock is taken at BEGIN, so
 	// nothing can commit between the plan inside the transaction and its write.
-	if len(changes) > 0 {
+	if nChanges > 0 {
 		mig, err := openDB(abs)
 		if err == nil {
 			err = mig.Close()
@@ -208,7 +250,7 @@ func maskAccountPathsCmd(args []string) int {
 		return code
 	}
 	if written > 0 {
-		fmt.Printf("mask-account-paths: %d cell(s) rewritten in one transaction\n", written)
+		out(fmt.Sprintf("mask-account-paths: %d cell(s) rewritten in one transaction", written))
 	}
 	// Everything from here on happens AFTER the commit: whatever goes wrong, the
 	// rewrite is on disk, so the answer is exit 4 and never exit 1 (S3-3). The stages
@@ -267,7 +309,7 @@ func maskAccountPathsCmd(args []string) int {
 			return residue("%s: %s", st.name, found)
 		}
 	}
-	fmt.Println("mask-account-paths: masked, database rebuilt and checkpointed; no occurrence found in the schema text, in any decoded cell, in any b-tree payload of the main file (overflow chains reassembled, index keys included) or in its raw bytes (UTF-8 and UTF-16 either order at any offset, Unicode case folded)")
+	out("mask-account-paths: masked, database rebuilt and checkpointed; no occurrence found in the schema text, in any decoded cell, in any b-tree payload of the main file (overflow chains reassembled, index keys included) or in its raw bytes (UTF-8 and UTF-16 either order at any offset, Unicode case folded)")
 	return exitOK
 }
 
@@ -400,30 +442,161 @@ func maskHotJournalHint(abs string, err error) string {
 	return ""
 }
 
-// maskSimulate runs what --apply does up to and including the decoded check, in a
-// write transaction that is ALWAYS rolled back, so the dry run and --apply give the
-// same verdict for a name that no rewrite removes (a generated column that builds
-// it, a schema DEFAULT). A file it cannot open for writing is not simulated.
-func maskSimulate(abs string, nameRE *regexp.Regexp, roots []string) (int, string) {
-	db, err := sql.Open(maskDriver, abs+"?_foreign_keys=on&_txlock=immediate")
+// exitMaskNotSimulated: the dry run could not run the apply path on a copy (no
+// room, the copy failed, a writer holds the file). Only the plan was made; this
+// is never the same answer as "nothing to report" (R5-3).
+const exitMaskNotSimulated = 5
+
+// maskDryRunHook is a test seam: called once with the scratch copy's path after
+// the copy is made and before the apply path runs on it.
+var maskDryRunHook func(copyPath string)
+
+// maskScratchPrefix names every scratch directory the dry run creates.
+const maskScratchPrefix = "mask-dry-"
+
+// maskScratchBase is where the copy is made: HELIX_MASK_SCRATCH, else the
+// system temp directory.
+func maskScratchBase() string {
+	if d := os.Getenv("HELIX_MASK_SCRATCH"); d != "" {
+		return d
+	}
+	return os.TempDir()
+}
+
+// maskFreeBytes is the free space of the volume holding dir (a seam for tests).
+var maskFreeBytes = func(dir string) (uint64, error) {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(dir, &st); err != nil {
+		return 0, err
+	}
+	return uint64(st.Bavail) * uint64(st.Bsize), nil
+}
+
+// maskRemoveScratch deletes a scratch directory this process made and nothing
+// else: the path must be absolute, a direct child of the scratch base, and carry
+// the scratch prefix; anything else is left alone (the same discipline as
+// safe_rm_rf of the shell side, §11.4.287).
+func maskRemoveScratch(dir, base string) error {
+	if dir == "" || !filepath.IsAbs(dir) || filepath.Clean(dir) != dir {
+		return fmt.Errorf("refusing to delete %q: not a clean absolute path", dir)
+	}
+	if filepath.Dir(dir) != filepath.Clean(base) || !strings.HasPrefix(filepath.Base(dir), maskScratchPrefix) {
+		return fmt.Errorf("refusing to delete %q: not a scratch directory of this verb", dir)
+	}
+	return os.RemoveAll(dir)
+}
+
+// maskCopyFn is a test seam for the copy step.
+var maskCopyFn = maskCopyFile
+
+// maskCopyFile copies src to dst byte for byte.
+func maskCopyFile(src, dst string) error {
+	in, err := os.Open(src)
 	if err != nil {
-		return exitOK, ""
+		return err
 	}
-	defer db.Close()
-	tx, err := db.Begin()
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return exitOK, "" // read-only file or another writer: nothing to simulate on
+		return err
 	}
-	defer tx.Rollback()
-	if _, err := applyMask(tx, abs, nameRE, roots); err != nil {
-		return exitUsage, err.Error()
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
 	}
-	where, err := maskLogicalResidue(tx, nameRE)
+	return out.Close()
+}
+
+// maskDryCopy makes the private copy a dry run works on: the database file and its
+// -wal, copied after the free space of the scratch volume was checked, into a
+// 0700 directory made for this run. done deletes the directory (and stops the
+// interrupt handler); an interrupted run (SIGINT, SIGTERM) deletes it too. A hot
+// rollback journal is refused as before (exit 1, named); a file whose size or
+// time changed while it was copied is not simulated.
+func maskDryCopy(abs string) (cp string, done func() error, code int, msg string) {
+	if st, err := os.Stat(abs + "-journal"); err == nil && st.Size() > 0 {
+		return "", nil, exitUsage, "--db " + filepath.Base(abs) + ": " + strings.Trim(maskHotJournalHint(abs, fmt.Errorf("readonly database")), " ()")
+	}
+	base := maskScratchBase()
+	stat := func() (string, int64) {
+		var sig strings.Builder
+		var need int64
+		for _, sfx := range []string{"", "-wal"} {
+			if st, err := os.Stat(abs + sfx); err == nil {
+				fmt.Fprintf(&sig, "%s:%d:%d;", sfx, st.Size(), st.ModTime().UnixNano())
+				need += st.Size()
+			}
+		}
+		return sig.String(), need
+	}
+	sig0, size := stat()
+	// the copy, VACUUM's temporary file and the rebuilt pages: three times the size, plus room
+	need := size*3 + 64<<20
+	free, err := maskFreeBytes(base)
 	if err != nil {
-		return exitMaskResidue, "decoded-check: " + err.Error()
+		return "", nil, exitMaskNotSimulated, fmt.Sprintf("cannot read the free space of %s: %v", base, err)
 	}
-	if where != "" {
-		return exitMaskResidue, "decoded-check: the name is still present in " + where + ", which this verb does not rewrite"
+	if free < uint64(need) {
+		return "", nil, exitMaskNotSimulated, fmt.Sprintf("%s has %d bytes free, the copy needs %d; set HELIX_MASK_SCRATCH to a volume with room", base, free, need)
+	}
+	dir, err := os.MkdirTemp(base, maskScratchPrefix)
+	if err != nil {
+		return "", nil, exitMaskNotSimulated, fmt.Sprintf("cannot make a scratch directory: %v", err)
+	}
+	stop := make(chan struct{})
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	go func() { // an interrupted dry run leaves no copy behind; the real file was never opened
+		select {
+		case <-sig:
+			maskRemoveScratch(dir, base)
+			os.Exit(130)
+		case <-stop:
+		}
+	}()
+	var once sync.Once
+	done = func() (err error) {
+		once.Do(func() {
+			signal.Stop(sig)
+			close(stop)
+			err = maskRemoveScratch(dir, base)
+		})
+		return err
+	}
+	cp = filepath.Join(dir, filepath.Base(abs))
+	if strings.Contains(cp, "?") {
+		done()
+		return "", nil, exitMaskNotSimulated, "the scratch path holds \"?\""
+	}
+	for _, sfx := range []string{"", "-wal"} {
+		if _, err := os.Stat(abs + sfx); err != nil {
+			continue
+		}
+		if err := maskCopyFn(abs+sfx, cp+sfx); err != nil {
+			done()
+			return "", nil, exitMaskNotSimulated, "copy of the database failed: " + err.Error()
+		}
+	}
+	if sig1, _ := stat(); sig1 != sig0 {
+		done()
+		return "", nil, exitMaskNotSimulated, "the database changed while it was copied (another writer is active); run again when it is quiet"
+	}
+	return cp, done, exitOK, ""
+}
+
+// maskDryRun answers what --apply would answer: it runs the apply path on the private
+// copy cp (made by maskDryCopy).
+func maskDryRun(cp string, nameRE *regexp.Regexp, roots []string, name string, nChanges int) (int, string) {
+	if maskDryRunHook != nil {
+		maskDryRunHook(cp)
+	}
+	var out string
+	set := func(c int) func(string, ...any) int {
+		return func(format string, a ...any) int { out = fmt.Sprintf(format, a...); return c }
+	}
+	code := maskExecute(cp, name, nameRE, roots, nChanges, func(string) {}, set(exitUsage), set(exitMaskResidue))
+	if code != exitOK {
+		return code, strings.ReplaceAll(out, filepath.Dir(cp)+string(filepath.Separator), "")
 	}
 	return exitOK, ""
 }
@@ -464,6 +637,29 @@ func applyMask(tx *sql.Tx, abs string, nameRE *regexp.Regexp, roots []string) (i
 	}
 	if maskAfterPlan != nil {
 		maskAfterPlan()
+	}
+	// A stored generated value that is stale BEFORE the verb writes anything is
+	// refused in every row, written or not (R5-2, R4-4): the records are rebuilt
+	// once without any masking and every cell is compared with its value before;
+	// whatever a stored generated column recomputes to differently is stale. Only
+	// after that does the plan's own expectation free the generated columns of the
+	// rows it writes, and what it frees is then known to be the plan's doing.
+	if err := requireForeignKeysOn(tx); err != nil {
+		return 0, err
+	}
+	preSnap, err := snapshotCells(tx)
+	if err != nil {
+		return 0, fmt.Errorf("snapshot before the no-op rebuild: %w", err)
+	}
+	if err := reencodeRecords(tx); err != nil {
+		return 0, err
+	}
+	preAfter, err := snapshotCells(tx)
+	if err != nil {
+		return 0, fmt.Errorf("snapshot after the no-op rebuild: %w", err)
+	}
+	if err := verifyFinalState(preSnap, preAfter); err != nil {
+		return 0, err
 	}
 	// The database features the verb cannot fully analyse were refused by
 	// planMask (requireAnalysableDatabase): no foreign key, trigger, virtual or

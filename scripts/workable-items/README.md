@@ -284,11 +284,26 @@ it walks every table from the schema, so a new column is covered without an edit
 - With `--apply` the file must be a tracker database (an `items` table with the
   columns `atm_id`, `type`, `status`, `title`); any other file is refused before
   it is opened for writing, so the tracker schema is never created inside it.
-  A dry run accepts any SQLite file. It never changes the file, but it is not a pure read: for a tracker schema
-  it runs the whole `--apply` write in a transaction that is always rolled back and reports the same verdict
-  (exit 1 or 4) that `--apply` would end with, so a name that no cell rewrite removes (a generated column that builds it,
-  a schema `DEFAULT`) is reported on the dry run too; and on a WAL database it can leave `-wal` and `-shm` files
-  beside the main file (their sizes were not measured). A hot rollback journal next to the file is named in the refusal.
+  A dry run accepts any SQLite file for the plan. It never opens the real file through SQLite, and it
+  never writes beside it: it copies the file (and its `-wal`) byte for byte into a private `0700` directory
+  `mask-dry-*` under `$HELIX_MASK_SCRATCH` (default: the system temp directory), after checking that the
+  volume has three times the file's size plus 64 MiB free, plans on that copy, and for a tracker schema runs
+  the WHOLE `--apply` path on it (migrations, the write transaction, VACUUM, checkpoint, decoded check, raw
+  search, b-tree gate), then deletes the copy. So the dry run and `--apply` run the same code and give the
+  same exit (1 or 4) for a name that no cell rewrite removes; a stored generated column that is stale in ANY row
+  (written or not) is refused on both; an unmigrated tracker is migrated on the copy by the dry run and on the
+  file by `--apply`, and both succeed. What a dry run does NOT see: a lock another process holds on the real
+  file (taking it would mean opening the file for writing; `--apply` then says "database is locked"), and
+  anything that changes between the dry run and `--apply`. A copy that cannot be made (no room, no scratch
+  directory, a copy error, the file or its `-wal` changed while it was copied, the copy not deletable) ends with
+  exit 5 and "dry run NOT simulated": only the plan was made, never the same answer as a finished simulation.
+  A hot rollback journal next to the file is named in the refusal (exit 1) and nothing is copied. SIGINT and
+  SIGTERM remove the copy; SIGKILL cannot, so a `mask-dry-*` directory (0700, holding a copy of the data) may
+  stay under the scratch directory and is the operator's to delete. The file's bytes, size and modification time
+  and the directory around it were compared before and after (rollback-journal and WAL databases larger
+  than SQLite's default page cache, also with SIGINT and SIGKILL in the middle of the simulation) in
+  `TestMaskS5DryRunLeavesOriginalIdentical` and `TestMaskS5InterruptedDryRun`; reading the file can still move its
+  access time, which is not compared.
 - A column declared `DATE`, `DATETIME` or `TIMESTAMP` is read as text like any other
   (every column is read through an expression), so a dry run and `--apply` see the
   same cells. A relative `--db` is made absolute even when `PWD` is unset.
@@ -319,7 +334,7 @@ it walks every table from the schema, so a new column is covered without an edit
 - Each cell is written with `UPDATE OR ABORT` (a table's `ON CONFLICT REPLACE`
   never deletes another row to make room) and read back. The final-state check
   is independent of the writes: before the first write a snapshot holds, for
-  EVERY cell of every table (the `sqlite_*` tables and STORED generated columns included; VIRTUAL generated columns hold nothing in the file and are not), a hash of its
+  EVERY cell of every table (the `sqlite_*` tables and STORED generated columns included; VIRTUAL generated columns hold nothing in the file and are not; before any masking the records are rebuilt once and a stored generated value that changes is refused as stale, so only values the plan itself changes are expected to move), a hash of its
   storage class and exact bytes (`hex()`, because `quote()` stops at a NUL byte;
   a REAL also adds its IEEE bits, because SQLite prints `-0.0` as `0.0`), and
   the expected final value of every cell is computed from that snapshot and the
@@ -340,7 +355,7 @@ it walks every table from the schema, so a new column is covered without an edit
   rewrite; if anything new would be reported (for example an evidence path below a
   directory named after the account), nothing is written and the run exits 1.
 
-Exit: `0` done or dry run; `1` refused, the rewrite wrote nothing; `4` the rewrite
+Exit: `0` done or dry run; `1` refused, the rewrite wrote nothing; `5` (dry run only) not simulated, only the plan was made; `4` the rewrite
 is committed or was not needed, but the file may still hold the name.
 
 ### How `bin/.source.sha256` is computed

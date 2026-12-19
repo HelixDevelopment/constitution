@@ -411,8 +411,11 @@ func TestMaskS4HotJournalIsNamed(t *testing.T) {
 	_, _ = c.ExecContext(ctx, `ROLLBACK`)
 	c.Close()
 	db.Close()
-	_, dcode, dch := s4Dry(t, cp)
+	dout, dcode, dch := s4Dry(t, cp)
 	r := mk3Apply(t, cp)
+	if !strings.Contains(dout, "rollback journal") { // the dry run names it too (it copies nothing: a copy would not carry the journal)
+		t.Errorf("the dry run must name the journal: %q", dout)
+	}
 	if _, jerr := os.Stat(cp + "-journal"); jerr != nil {
 		t.Errorf("the journal must stay: %v", jerr)
 	}
