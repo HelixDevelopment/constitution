@@ -1,5 +1,5 @@
 {
-  "comment": "SINGLE SOURCE OF TRUTH for what an item_history row says about the item's status. Read by the engine (history_effects.go, which also tests it against the real writers) and by scripts/gates/cm_item_history_append_only.sh. Patterns use the syntax common to Go RE2 and Python re, matched over the WHOLE reason with dot-matches-newline. correction_audit_prefix is the printf format (one %d for the corrected row id, one %s for its event) of the start of the audit row correct-history-evidence writes; the engine formats it, the gate parses it, the old value follows as a Go %q string. A row of an Updated event whose reason matches no pattern is UNDECIDABLE for the gate (never guessed).",
+  "comment": "SINGLE SOURCE OF TRUTH for what an item_history row says about the item's status. Read by the engine (history_effects.go, which also tests it against the real writers) and by scripts/gates/cm_item_history_append_only.sh. Patterns use the syntax common to Go RE2 and Python re, matched over the WHOLE reason with dot-matches-newline. correction_audit_prefix is the printf format (one %d for the corrected row id, one %s for its event) of the start of the audit row correct-history-evidence writes; the engine formats it, the gate parses it, the old value follows as a Go %q string. In an updated_rows pattern the token {correction_audit_prefix} stands for the regex form of correction_audit_prefix (its text escaped, %d as [0-9]+, %s as [^ ]+), so the audit grammar lives once. A row of an Updated event whose reason matches no pattern is UNDECIDABLE for the gate (never guessed).",
   "version": 1,
   "terminal_statuses": [
     "Fixed (\u2192 Fixed.md)",
@@ -25,6 +25,6 @@
     {"writer": "restore-created-at", "effect": "none",
      "pattern": "created-at-restored old=.*reason=.*"},
     {"writer": "correct-history-evidence", "effect": "none",
-     "pattern": "evidence-corrected history_id=[0-9]+ event=[^ ]+ old=.*"}
+     "pattern": "{correction_audit_prefix}.*"}
   ]
 }

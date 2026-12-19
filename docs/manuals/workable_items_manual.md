@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T17:24:48Z |
+| Last modified | 2026-12-19T00:00:00Z |
 | Status | active |
 **Status summary:** Reference manual for `scripts/workable-items/`: the mental model, the data model with its closed vocabularies, every subcommand with its real flags, and the exit codes.
 **Authority:** Constitution §11.4.93 (SQLite SSoT) and the anchors it composes (§11.4.15, §11.4.16, §11.4.19, §11.4.21, §11.4.33, §11.4.34, §11.4.54, §11.4.90, §11.4.149, §11.4.176, §11.4.226, §11.4.292). Where this manual and the code disagree, the code governs — and the disagreement is a defect in this manual.
@@ -56,6 +56,8 @@ Verify which binary you are actually invoking:
 ls -l scripts/workable-items/bin/workable-items scripts/workable-items/bin/workable-items-linux
 cat  scripts/workable-items/bin/.source.sha256
 ```
+
+The digest covers every `*.go`, `go.mod`, `go.sum` and `cmd/workable-items/schema_embed.sql` (the `go:embed` input); `scripts/workable-items/source_hash.sh --check` recomputes it and says `OK` or `STALE` ([guide](../scripts/source_hash.md)).
 
 ## 3. The data model
 

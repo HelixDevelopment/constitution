@@ -42,8 +42,12 @@ func parseHistoryEffects(raw []byte) (*historyEffectTable, error) {
 	if err := json.Unmarshal(raw, &t); err != nil {
 		return nil, err
 	}
+	if !validCorrectionPrefix(t.CorrectionPrefix) {
+		return nil, fmt.Errorf("history_effects.json: correction_audit_prefix %q must hold exactly one %%d then one %%s and no other verb", t.CorrectionPrefix)
+	}
+	prefixRx := correctionPrefixRegex(t.CorrectionPrefix)
 	for i := range t.UpdatedRows {
-		re, err := regexp.Compile(`(?s)^(?:` + t.UpdatedRows[i].Pattern + `)$`)
+		re, err := regexp.Compile(`(?s)^(?:` + strings.ReplaceAll(t.UpdatedRows[i].Pattern, correctionPrefixToken, prefixRx) + `)$`)
 		if err != nil {
 			return nil, err
 		}
@@ -52,10 +56,17 @@ func parseHistoryEffects(raw []byte) (*historyEffectTable, error) {
 		}
 		t.UpdatedRows[i].re = re
 	}
-	if !validCorrectionPrefix(t.CorrectionPrefix) {
-		return nil, fmt.Errorf("history_effects.json: correction_audit_prefix %q must hold exactly one %%d then one %%s and no other verb", t.CorrectionPrefix)
-	}
 	return &t, nil
+}
+
+// correctionPrefixToken stands, in an updated_rows pattern, for the regex form of correction_audit_prefix, so the audit
+// grammar is written once (review gm_s4 F5-G). The gate expands it the same way (correction_prefix_regex).
+const correctionPrefixToken = "{correction_audit_prefix}"
+
+// correctionPrefixRegex: the prefix's text quoted, %d as [0-9]+ and %s as [^ ]+. The prefix is valid (validCorrectionPrefix).
+func correctionPrefixRegex(p string) string {
+	i, j := strings.Index(p, "%d"), strings.Index(p, "%s")
+	return regexp.QuoteMeta(p[:i]) + "[0-9]+" + regexp.QuoteMeta(p[i+2:j]) + "[^ ]+" + regexp.QuoteMeta(p[j+2:])
 }
 
 // validCorrectionPrefix: exactly "%d" then "%s", no other verb (a literal percent sign is not allowed in the prefix).

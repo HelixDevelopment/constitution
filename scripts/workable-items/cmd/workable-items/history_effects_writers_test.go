@@ -314,14 +314,14 @@ func TestHistoryEffects_TableMutantsAreKilled(t *testing.T) {
 		"states import pattern broken":        rep(`"states import [^:]*: .*"`, `"states-import [^:]*: .*"`),
 		"restore pattern broken":              rep(`created-at-restored old=.*reason=.*`, `created-at-restored prev=.*reason=.*`),
 		"restore effect set-nonterminal":      rep(`"writer": "restore-created-at", "effect": "none"`, `"writer": "restore-created-at", "effect": "set-nonterminal"`),
-		"correction pattern broken":           rep(`evidence-corrected history_id=[0-9]+ event=[^ ]+ old=.*`, `evidence-corrected history_id=[0-9]+ event=[^ ]+ prev=.*`),
+		"correction pattern broken":           rep(`"pattern": "{correction_audit_prefix}.*"`, `"pattern": "evidence-corrected history_id=[0-9]+ event=[^ ]+ prev=.*"`),
 		"correction effect set-nonterminal":   rep(`"writer": "correct-history-evidence", "effect": "none"`, `"writer": "correct-history-evidence", "effect": "set-nonterminal"`),
 		"a row removed (states import)":       rep(`    {"writer": "states import", "effect": "none",
      "pattern": "states import [^:]*: .*"},
 `, ``),
 		"a row removed (correction)":          rep(`,
     {"writer": "correct-history-evidence", "effect": "none",
-     "pattern": "evidence-corrected history_id=[0-9]+ event=[^ ]+ old=.*"}`, ``),
+     "pattern": "{correction_audit_prefix}.*"}`, ``),
 	}
 	if len(mutants) < 20 {
 		t.Fatalf("only %d mutants", len(mutants))
