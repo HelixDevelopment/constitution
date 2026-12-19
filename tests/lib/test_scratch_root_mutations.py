@@ -363,6 +363,105 @@ def guardtag_run(prologue, base, call="kill"):
                 pass
 
 
+def _pgrp_of(n):
+    try:
+        return int(pathlib.Path("/proc/%s/stat" % n).read_text().rsplit(")", 1)[1].split()[2])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def guardgroup_run(prologue, base):
+    """Round hdr_v2_r1 F1 (class: the GROUP forms of os.kill / os.killpg and every pid or pgid at or below 1). Two parts, run with the guard `prologue`.
+    A (real calls, only on processes WE start, never a pid or pgid <= 1): one process group L whose leader is tagged and whose second member U is
+    untagged (`sh -c "env -u SR_TAG sleep & exec sleep"`), plus a separate tagged process T. The child calls kill(U), kill(T), kill(-L) and killpg(L).
+    Right: T and L (tagged) die and are recorded real; U (untagged) stays alive and is recorded refused, by kill(U) and by the killpg member scan;
+    kill(-L) is recorded refused and signals nothing. B (RECORDER only, section 11.4.263: os.kill is replaced by a recorder BEFORE the guard captures
+    it, so nothing is ever delivered): kill(0), kill(-1), killpg(0), killpg(1). Right: nothing delivered; kill(0) and kill(-1) recorded `refused`;
+    killpg(0) and killpg(1) recorded as exactly one `refused-pg` line and NO line after it (the group is refused whole, no member is looked at)."""
+    tag = "srgg.%d" % os.getpid()
+    rec = pathlib.Path(base, "guardgroup.rec"); rec.write_text("")
+    pf = pathlib.Path(base, "guardgroup_prologue.py"); pf.write_text(prologue)
+    env = {"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)}
+    procs, extra = [], []
+    try:
+        lead = subprocess.Popen(["sh", "-c", "env -u SR_TAG sleep 120 & exec sleep 120"], env={"PATH": os.environ["PATH"], "SR_TAG": tag}, start_new_session=True)
+        tagged_one = subprocess.Popen(["sleep", "120"], env={"PATH": os.environ["PATH"], "SR_TAG": tag}, start_new_session=True)
+        procs += [lead, tagged_one]
+        L, T = lead.pid, tagged_one.pid
+        members = []
+        for _ in range(50):  # the shell forks the untagged sleep a moment after start
+            members = [int(n) for n in os.listdir("/proc") if n.isdigit() and int(n) != L and _pgrp_of(n) == L]
+            if members:
+                break
+            time.sleep(0.1)
+        if len(members) != 1:
+            return False, "group setup: expected one untagged member next to the leader, found %s" % members
+        U = members[0]
+        extra.append(U)
+        if ("SR_TAG=" + tag).encode() in pathlib.Path("/proc/%d/environ" % U).read_bytes().split(b"\0"):
+            return False, "group setup: the second member is tagged, so the scenario cannot tell a leader-only decision from a member decision"
+        code = ("import os,sys\nexec(open(sys.argv[1]).read())\nU, T, L = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])\n"
+                "os.kill(U, 15)\nos.kill(T, 15)\nos.kill(-L, 15)\nos.killpg(L, 15)\n")
+        p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), str(U), str(T), str(L)], env=env, capture_output=True, text=True, timeout=60)
+        if p.returncode != 0:
+            return False, "group scenario A: the guard child failed (rc %d): %s" % (p.returncode, p.stderr.strip()[-200:])
+        try:
+            tagged_one.wait(5); lead.wait(5)
+        except subprocess.TimeoutExpired:
+            return False, "group scenario A: a tagged process (the single tagged one or the group leader) was not signalled"
+        lines = rec.read_text().splitlines()
+        if _pgrp_of(U) != L or not pathlib.Path("/proc/%d" % U).exists():
+            return False, "group scenario A: the untagged group member was signalled (%s)" % lines
+        want = {"real pid=%d sig=15" % T: 1, "real pid=%d sig=15" % L: 1, "refused pid=%d sig=15" % U: 2, "refused pid=%d sig=15" % -L: 1}
+        got = {l: lines.count(l) for l in set(lines)}
+        if got != want:
+            return False, "group scenario A: the record is %s, expected %s" % (got, want)
+        # B: recorder only
+        code2 = ("import os,sys,json\ncalls = []\nos.kill = lambda pid, sig: calls.append([pid, int(sig)])\n"
+                 "os.killpg = lambda pg, sig: calls.append(['PG', pg, int(sig)])\nexec(open(sys.argv[1]).read())\nout = {}\n"
+                 "for name, fn, a in (('kill(0)', os.kill, 0), ('kill(-1)', os.kill, -1), ('killpg(0)', os.killpg, 0), ('killpg(1)', os.killpg, 1)):\n"
+                 "    open(sys.argv[2], 'w').close(); del calls[:]\n    fn(a, 9)\n"
+                 "    out[name] = {'delivered': list(calls), 'record': open(sys.argv[2]).read().splitlines()}\nprint(json.dumps(out))\n")
+        q = subprocess.run([sys.executable, "-I", "-c", code2, str(pf), str(rec)], env=env, capture_output=True, text=True, timeout=60)
+        if q.returncode != 0:
+            return False, "group scenario B: the recorder child failed (rc %d): %s" % (q.returncode, q.stderr.strip()[-200:])
+        import json
+        out = json.loads(q.stdout)
+        expect = {"kill(0)": ["refused pid=0 sig=9"], "kill(-1)": ["refused pid=-1 sig=9"], "killpg(0)": ["refused-pg pid=0 sig=9"], "killpg(1)": ["refused-pg pid=1 sig=9"]}
+        for name, e in expect.items():
+            if out[name]["delivered"]:
+                return False, "group scenario B: %s would deliver %s" % (name, out[name]["delivered"])
+            if out[name]["record"] != e:
+                return False, "group scenario B: %s record is %s (%d lines), expected exactly %s (no line may follow refused-pg)" % (name, str(out[name]["record"])[:200], len(out[name]["record"]), e)
+        return True, "mixed group: tagged leader and single tagged process signalled, untagged member untouched and refused; kill(0), kill(-1), killpg(0), killpg(1) deliver nothing, the pg forms stop at refused-pg"
+    finally:
+        for c in procs:
+            try:
+                if c.poll() is None:
+                    c.kill()
+                c.wait(5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        for u in extra:  # the untagged member is our own `sleep`: stop it by its single pid, only while it is still that process of that group
+            try:
+                if u > 1 and pathlib.Path("/proc/%d/comm" % u).read_text().strip() == "sleep" and _pgrp_of(u) == procs[0].pid:
+                    os.kill(u, 9)
+                    try:
+                        os.waitpid(u, 0)
+                    except ChildProcessError:
+                        pass
+            except (OSError, IndexError):
+                pass
+
+
+# Faulty guards for guardgroup_run (round hdr_v2_r1 F1): RVR2 (kill decides by the group leader's tag), RVR3 (killpg of a group <= 1 falls through to the member
+# scan), RVR3c (killpg of a tagged leader signals the whole group). RVR10 (`pid <= 1` -> `pid == 1`) is judged EQUIVALENT, see docs/scripts/scratch_root.md.
+GUARD_GROUP_NEG = [("RVR2_kill_negative_pid_decided_by_leader_tag", '        if tagged(pid):\n            rec("real", pid, sig)', '        if tagged(abs(pid)):\n            rec("real", pid, sig)'),
+                   ("RVR3_killpg_group_le1_falls_through", '            rec("refused-pg", pg, sig)\n            return\n', '            rec("refused-pg", pg, sig)\n'),
+                   ("RVR3c_killpg_tagged_leader_signals_whole_group", '    def killpg(pg, sig):\n        if pg <= 1:',
+                    '    def killpg(pg, sig):\n        if pg > 1 and tagged(pg):\n            rec("real", pg, sig)\n            return real_kill(-pg, sig)\n        if pg <= 1:')]
+
+
 # One negative control per guarded call path (N2, review hdr_r5): (call, guard text that must occur once, its faulty replacement). The set of calls is
 # DERIVED from the prologue (every `_o.NAME = NAME` assignment), so a new guarded function without a scenario and a control fails selftest_guardtag.
 GUARD_NEG = [("kill", GUARD_TAG_NEEDLE, ".read_bytes()"),
@@ -375,10 +474,11 @@ def guarded_calls():
     return sorted(re.findall(r"^    _o\.(\w+) = \w+$", GUARD_PROLOGUE, re.M))
 
 
-def selftest_guardtag(base, run=None):
+def selftest_guardtag(base, run=None, grun=None):
     """F2 + N2 pin: for EVERY guarded call path (kill, killpg) the shipped guard signals only the exactly tagged process; each negative control (a faulty
     guard: substring match, a killpg that signals members without the tag check, a killpg that does not refuse group 1) fails the same scenario."""
     run = run or guardtag_run
+    grun = grun or guardgroup_run
     calls = guarded_calls()
     if sorted(set(c for c, _o, _n in GUARD_NEG)) != calls or not calls:
         return False, "the guarded calls %s and the negative controls %s differ: every guarded call path needs a scenario and a control" % (calls, sorted(set(c for c, _o, _n in GUARD_NEG)))
@@ -394,7 +494,16 @@ def selftest_guardtag(base, run=None):
         ok2, m2 = run(GUARD_PROLOGUE.replace(old, new), base, c)
         if ok2:
             return False, "negative control (%s, %r -> %r): a faulty guard passed the check, so it cannot see the defect" % (c, old.strip(), new.strip())
-    return True, "every guarded call path (%s) signals the exact tag only; %d faulty guards fail the check" % (", ".join(calls), len(GUARD_NEG))
+    ok3, m3 = grun(GUARD_PROLOGUE, base)  # F1 (hdr_v2_r1): the group forms and the pid/pgid <= 1 forms
+    if not ok3:
+        return False, "shipped guard, group forms: " + m3
+    for gid, old, new in GUARD_GROUP_NEG:
+        if GUARD_PROLOGUE.count(old) != 1:
+            return False, "cannot build the group negative control %s: the guard text no longer holds %r exactly once" % (gid, old)
+        ok4, _m4 = grun(GUARD_PROLOGUE.replace(old, new), base)
+        if ok4:
+            return False, "group negative control %s: a faulty guard passed the group check, so it cannot see the defect" % gid
+    return True, "every guarded call path (%s) signals the exact tag only; %d faulty guards fail the check; group forms: %s; %d faulty guards fail the group check" % (", ".join(calls), len(GUARD_NEG), m3, len(GUARD_GROUP_NEG))
 
 
 def selftest_guardwiring(base):
@@ -434,6 +543,12 @@ def killrec_blind(lines):
     return not any(l.startswith("real ") for l in lines)
 
 
+def control_killrec_blind(path):
+    """Review hdr_v2_r1 F2 (RVR7): the control run's record FILE. A file that does not exist is as blind as an empty one (the wiring never created it)."""
+    path = pathlib.Path(path)
+    return killrec_blind(path.read_text().splitlines() if path.exists() else [])
+
+
 def control_blind(res):
     """True when the unmutated control copy fails any test file (the run is BLIND: its results would mean nothing)."""
     return any(r[0] != 0 for r in res)
@@ -454,6 +569,13 @@ def selftest_verdicts():
         return False, "tag_env_for does not set SR_TAG and SR_KILLREC (the guard would record nothing): %s" % te
     if not killrec_blind([]) or not killrec_blind(["refused pid=5 sig=15"]) or killrec_blind(["real pid=6 sig=15"]):
         return False, "killrec_blind does not tell a record without a real line from a working one"
+    kd = pathlib.Path(scratch_root.make_or_exit("srkr_", 1 << 20))  # F2 (RVR7): the control record FILE: missing = blind, refused-only = blind, a real line = not blind
+    try:
+        (kd / "real").write_text("real pid=6 sig=15\n"); (kd / "refused").write_text("refused pid=5 sig=15\n")
+        if not control_killrec_blind(kd / "missing") or not control_killrec_blind(kd / "refused") or control_killrec_blind(kd / "real"):
+            return False, "control_killrec_blind does not tell a missing or real-less record file from a working one"
+    finally:
+        scratch_root.remove(kd)
     lines_ok = ["refused pid=5 sig=15", "real pid=6 sig=15"]
     fakes = {"good": (lambda b, g, t: (True, "", lines_ok, True) if g else (True, "", [], False), True),
              "outsider signalled": (lambda b, g, t: (True, "", lines_ok, False) if g else (True, "", [], False), False),
@@ -463,10 +585,16 @@ def selftest_verdicts():
         got, _m = selftest_sigkill("/nonexistent", fn)
         if got != want:
             return False, "selftest_sigkill with the '%s' scenario returned %s, expected %s" % (name, got, want)
-    if selftest_guardtag("/nonexistent", lambda prologue, base, call="kill": (True, "injected"))[0]:  # a check that passes even the substring guard cannot see the defect
+    good_run = lambda prologue, base, call="kill": (prologue is GUARD_PROLOGUE, "injected")
+    good_grun = lambda prologue, base: (prologue is GUARD_PROLOGUE, "injected")
+    if selftest_guardtag("/nonexistent", lambda prologue, base, call="kill": (True, "injected"), good_grun)[0]:  # a check that passes even the substring guard cannot see the defect
         return False, "selftest_guardtag passed although its negative control (the substring guard) passed the check"
-    if not selftest_guardtag("/nonexistent", lambda prologue, base, call="kill": (prologue is GUARD_PROLOGUE, "injected"))[0]:
-        return False, "selftest_guardtag failed although the shipped guard passed and the substring guard failed"
+    if selftest_guardtag("/nonexistent", good_run, lambda prologue, base: (True, "injected"))[0]:  # F1: a group check that passes a faulty group guard cannot see the defect
+        return False, "selftest_guardtag passed although its group negative controls passed the group check"
+    if selftest_guardtag("/nonexistent", good_run, lambda prologue, base: (False, "injected"))[0]:
+        return False, "selftest_guardtag passed although the shipped guard failed the group check"
+    if not selftest_guardtag("/nonexistent", good_run, good_grun)[0]:
+        return False, "selftest_guardtag failed although the shipped guard passed and the faulty guards failed"
     return True, "exit codes and the BLIND decision are pinned; selftest_sigkill rejects an outsider signal, a vacuous scenario and a blind negative control; selftest_guardtag rejects a negative control that passes"
 
 
@@ -980,7 +1108,7 @@ def main(argv):
         if control_blind(res):
             print("BLIND: the unmutated copy fails; mutation results would mean nothing", res); return 2
         crec = pathlib.Path(base, "srmut_control.%d.killrec" % os.getpid())
-        if killrec_blind(crec.read_text().splitlines() if crec.exists() else []):
+        if control_killrec_blind(crec):
             print("BLIND: no kill record from the control run (SR_KILLREC is not set or not passed on): the containment record would prove nothing"); return 2
         surv, invalid, rows = [], [], []
 

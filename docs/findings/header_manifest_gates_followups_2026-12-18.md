@@ -1,7 +1,7 @@
 # Header and manifest gates: follow-ups and open items (2026-12-18)
 
-**Revision:** 6
-**Last modified:** 2026-12-19T13:00:00Z (revision 6: fix-item briefs for the spotted failures, review hdr_r5 N5 and N9; revision 5: 2026-12-18T15:00:00Z)
+**Revision:** 7
+**Last modified:** 2026-12-19T15:00:00Z (revision 7: N5 sentence corrected, review hdr_v2_r1 F4; revision 6: fix-item briefs for the spotted failures, review hdr_r5 N5 and N9; revision 5: 2026-12-18T15:00:00Z)
 
 Open items found while making `scripts/gates/cm_doc_revision_header_present.sh` and `scripts/gates/cm_full_suite_manifest_complete.sh`
 honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed fixed; each entry says what is known and what is not.
@@ -99,4 +99,8 @@ O4 (the class of `pi_live_matrix.py`) stays an operator decision, not a brief.
 
 **Out-of-scope note for the F10 edit (review hdr_r5 N5).** The `README.md` row edit of commit `090a9477` (the CONTINUATION row, revision 21 to the
 current one) is outside the item's scope; its reason in the section 11.4.293 closed list is `fix-gate-or-test` (it makes `CM-README-DOC-LINK-FRESHNESS`
-pass). That commit has no `Out-of-scope:` trailer and history is not rewritten; the trailer is carried by the commit that adds this note.
+pass). That commit has no `Out-of-scope:` trailer and history is not rewritten. No commit on this branch carries the README line: the two
+`Out-of-scope:` lines of `a4766166` name other paths and sit in a body paragraph, so `git interpret-trailers --parse` does not return them as trailers
+(section 11.4.293(A) says trailer). New commits of this branch put every `Out-of-scope:` line in the trailer block (the last paragraph, directly before
+`Roadmap-Item`). The README line is OWED to the landing commit or the pull request description:
+`Out-of-scope: README.md — fix-gate-or-test — CONTINUATION row of the README link-freshness gate (commit 090a9477)`.

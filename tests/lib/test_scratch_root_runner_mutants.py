@@ -8,10 +8,11 @@ never touched) and runs the runner's own selftests on it. A mutant is KILLED whe
 full-run mutants: they change which copy is tested and are killed only by a real (single-mutant) run ending in BLIND exit 3. One mutant changes the
 suite's tagged_pids() and is killed when tests/lib/test_scratch_root_py.py fails against the real library.
 Usage: test_scratch_root_runner_mutants.py [--only ID,ID] [--list] [--skip-full] [--check-census]      Exit: 0 all killed | 1 a mutant survived | 2 a control is blind | 3 invalid mutant
-(--check-census: the guide census equals the manifest, exit 0 or 1; run it after every manifest row change.)
+(--check-census: the guide census equals the manifest, exit 0 or 1; a MANUAL check, no automatic caller: run it after every manifest row change.)
 Judged equivalent or not pinned, stated and never hidden (see docs/scripts/scratch_root.md): G5, G6, G17 (equivalent for a non-root runner),
 G19 (the adoption check of selftest_subreaper cannot be made to differ without a kernel that does not adopt), G10 (shows only in a real run as a
 storage-budget survivor).
+RVR10 (hdr_v2_r1: `pid <= 1` -> `pid == 1` in tagged(); equivalent, /proc/0/environ and /proc/-1/environ do not exist so tagged() is still False, pid 1 is refused either way).
 """
 import os, pathlib, shutil, subprocess, sys, tempfile
 
@@ -50,6 +51,15 @@ M = [
     ("RV10c_killrec_blind_disabled", R, '    return not any(l.startswith("real ") for l in lines)', '    return False', "selftest"),
     ("RV10F_tag_env_without_killrec_in_run", R, 'return dict(tag_env_for(env, base, tag), TMPDIR=str(t))', 'return dict(env, SR_TAG=tag, TMPDIR=str(t))', "fullrun"),
     ("RV11_py_killrec_passthrough_dropped", T, '            env["SR_KILLREC"] = os.environ["SR_KILLREC"]', '            pass', "fullrun"),
+    # round hdr_v2_r1 F1: the group forms of the guard (os.kill of a negative pid, os.killpg of a tagged leader, os.killpg of a group <= 1)
+    ("RVR2_kill_negative_pid_decided_by_leader_tag", R, '        if tagged(pid):\n            rec("real", pid, sig)', '        if tagged(abs(pid)):\n            rec("real", pid, sig)', "selftest"),
+    ("RVR3_killpg_group_le1_falls_through_to_member_scan", R, '            rec("refused-pg", pg, sig)\n            return\n', '            rec("refused-pg", pg, sig)\n', "selftest"),
+    ("RVR3c_killpg_tagged_leader_signals_whole_group", R, '    def killpg(pg, sig):\n        if pg <= 1:',
+     '    def killpg(pg, sig):\n        if pg > 1 and tagged(pg):\n            rec("real", pg, sig)\n            return real_kill(-pg, sig)\n        if pg <= 1:', "selftest"),
+    # round hdr_v2_r1 F2: the VALUE of SR_KILLREC passed to the probes, and the control record FILE (missing = blind)
+    ("RVR4_py_killrec_wrong_value", T, '            env["SR_KILLREC"] = os.environ["SR_KILLREC"]', '            env["SR_KILLREC"] = os.environ["SR_KILLREC"] + ".x"', "fullrun"),
+    ("RVR7_control_record_missing_is_not_blind", R, '    return killrec_blind(path.read_text().splitlines() if path.exists() else [])',
+     '    return path.exists() and killrec_blind(path.read_text().splitlines())', "selftest"),
     ("G14_suite_tagged_pids_substring", T, 'if needle in pathlib.Path("/proc/%s/environ" % n).read_bytes().split(b"\\0"):', 'if needle in pathlib.Path("/proc/%s/environ" % n).read_bytes():', "pytest"),
 ]
 
@@ -61,7 +71,12 @@ FULL_ORACLE = {
     "G8_control_unguarded": (3, "does not end with the containment guard"),
     "RV10F_tag_env_without_killrec_in_run": (2, "BLIND: no kill record from the control run"),
     "RV11_py_killrec_passthrough_dropped": (2, "BLIND: the unmutated copy fails"),  # the python suite asserts the pass-through itself
+    "RVR4_py_killrec_wrong_value": (2, "BLIND: the unmutated copy fails"),  # the python suite asserts the VALUE of the pass-through (hdr_v2_r1 F2)
 }
+# F3 (hdr_v2_r1): a DECOY runner mutant that ends rc 3 for a reason other than GuardMissing (the tmpclean preflight forced to fail). The shipped oracle
+# (rc AND text) must judge it SURVIVED; an oracle on the rc alone would call it KILLED (reviewer mutant RVR9). Judged as an unmutated control of FULL_ORACLE.
+DECOY = ("DECOY_rc3_tmpclean_forced", R, '    okk, msg = selftest_tmpclean()\n    print("TMPCLEAN "', '    okk, msg = False, "decoy: tmpclean forced to fail"\n    print("TMPCLEAN "', "fullrun")
+FULL_ORACLE[DECOY[0]] = FULL_ORACLE["G7_one_copy_unguarded"]
 
 
 def mirror(base):
@@ -99,6 +114,10 @@ def control_needles(m, base, kinds):
         if p.returncode != 0 or "total=1 killed=1" not in p.stdout or any(t in p.stdout for _r, t in FULL_ORACLE.values()):
             return "the unmutated single-mutant run is not clean (rc %d): %s" % (p.returncode, p.stdout.strip()[-300:])
         print("CONTROL: the unmutated single-mutant run ends rc 0, mutant killed, none of the oracle texts", flush=True)
+        v, why = run_one(m, base, *DECOY)  # F3: the decoy must NOT be judged KILLED by FULL_ORACLE (rc 3 for another reason)
+        if v != "SURVIVED":
+            return "the FULL_ORACLE is not specific: the decoy (rc 3 for a reason other than GuardMissing) was judged %s (%s)" % (v, why)
+        print("CONTROL: FULL_ORACLE rejects the decoy (rc 3 from a forced tmpclean failure is not GuardMissing): %s" % why[:120], flush=True)
     return None
 
 
@@ -134,7 +153,8 @@ def run_one(m, base, mid, f, old, new, kind):
 def check_census():
     """Class (b) of the structural replacement round: the generated census block of the full-suite guide must equal the manifest. Every change of a
     manifest row of this item (a new test file, a changed row) must be followed by `run_full_suite.sh --sync-guide`; this check makes a stale census
-    fail HERE, in the item's own test run, not only in CM-FULL-SUITE-MANIFEST-COMPLETE (review hdr_r5 N1: the round added a file and a row and skipped the sync)."""
+    fail when someone RUNS it. It has no automatic caller (review hdr_v2_r1 F5): a stale census is caught automatically by CM-FULL-SUITE-MANIFEST-COMPLETE and by
+    `run_full_suite.sh --verify-manifest`; this is the manual check for the item's own run (review hdr_r5 N1: the round added a file and a row and skipped the sync)."""
     h = pathlib.Path(tempfile.mkdtemp(prefix="g_"))
     try:
         p = subprocess.run(["bash", str(ROOT / "scripts" / "run_full_suite.sh"), "--verify-manifest"], capture_output=True, text=True,
