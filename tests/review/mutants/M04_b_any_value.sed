@@ -1,1 +1,1 @@
-s/v !~ idre \&\& v !~ phre/0/
+s/if ! { \[\[ \$v =~ \$ID_RE \]\] || \[\[ \$v =~ \$PLACEHOLDER_RE \]\]; }; then printf/if false; then printf/

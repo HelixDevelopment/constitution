@@ -1,77 +1,164 @@
 #!/usr/bin/env bash
-# Test suite for scripts/review/pre_review_checklist.sh: real git repos in a mktemp dir, no git mocks.
-# Part 1 scenarios (good PASS / bad FAIL / BLIND). Part 2 paired mutants: tests/review/mutants/M*.sed are
-# replayable sed scripts applied to a copy of the script; every mutant must be killed by part 1 or by the needle.
+# Test suite for scripts/review/pre_review_checklist.sh: real git repos, no git mocks, no reuse.
+# Part 1: scenarios (good PASS, bad FAIL with the exact rule id, BLIND). Every run of the scenarios gets a FRESH
+#   temp tree and every scenario a fresh repo (mk refuses an existing directory).
+# Part 2: replayable mutants tests/review/mutants/*.sed applied to a copy of the script. M* (own) and R* (review
+#   round 1) must be KILLED by a scenario, and the needle-failure-path scenario kills a dead control needle.
+#   E* are equivalent (comment-only) mutants that MUST SURVIVE: a control proving the kill accounting can fail.
+#   A per-mutant kill table is printed.
+for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$HERE/../.." && pwd -P)"
 SUT="$ROOT/scripts/review/pre_review_checklist.sh"
 . "$ROOT/scripts/lib/safe_rm.sh"
-T=$(mktemp -d "${TMPDIR:-/tmp}/prechk-test.XXXXXX") || exit 2
-trap 'SAFE_RM_ALLOWED_ROOTS="${TMPDIR:-/tmp}" safe_rm_rf "$T"' EXIT
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
+TB=$(mktemp -d "${TMPDIR:-/tmp}/prechk-test.XXXXXX") || exit 2
+TBROOT=$(cd "$(dirname "$TB")" && pwd -P)
+trap 'SAFE_RM_ALLOWED_ROOTS="$TBROOT" safe_rm_rf "$TB"' EXIT
 U=$(id -un)
-PASS=0; FAILN=0
-ok() { PASS=$((PASS+1)); }
-ko() { FAILN=$((FAILN+1)); echo "TEST-FAIL: $*"; }
-UNF="UNFI""LED"; MO="<<<""<<<<"; MC=">>>"">>>>"; MM="==""====="
+UNF="UNFI""LED"
+seven() { printf "$1%.0s" 1 2 3 4 5 6 7; }
+MO=$(seven '<'); MC=$(seven '>'); MD=$(seven '|'); MM=$(seven '=')
 TR=$'\n\nRoadmap-Item: CON-PENDING-REVIEW-CHECKLIST\nCo-Authored-By: T <t@example.invalid>'
+FASTFAIL=0; XENV=(); XUNSET=()
+ok() { echo OK; }
+ko() { echo "TEST-FAIL: $*"; if [ "$FASTFAIL" = 1 ]; then exit 1; fi; return 0; }
 G() { git -C "$R" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
-mk() { # mk <name>: new repo $R with a base commit holding docs/old.md (rev 3) and base tag
-  R="$T/$1"; mkdir -p "$R/docs"; git -C "$R" init -q; printf '# O\n\n**Revision:** 3\n**Last modified:** 2026-01-01T00:00:00Z\n' >"$R/docs/old.md"
+mk() { # mk <name>: a FRESH repo $R (never reused) with docs/old.md (bold rev 3), docs/oldt.md (table rev 3), tag base
+  R="$T/$1"; [ ! -e "$R" ] || { ko "scenario repo reused: $1"; return 1; }
+  mkdir -p "$R/docs"; git -C "$R" init -q
+  printf '# O\n\n**Revision:** 3\n**Last modified:** 2026-01-01T00:00:00Z\n' >"$R/docs/old.md"
+  printf '# O\n\n| Field | Value |\n| --- | --- |\n| Revision | 3 |\n| Last modified | 2026-01-01T00:00:00Z |\n' >"$R/docs/oldt.md"
   echo x >"$R/f.txt"; G add -A; G commit -q -m base; G tag base; }
 cm() { G add -A; G commit -q --allow-empty-message -m "$1" "${@:2}"; }
-run() { # run <script> [args]: sets OUT, RC
-  OUT=$(bash "${S:-$SUT}" --repo "$R" --base base --no-needle "$@" 2>&1); RC=$?; }
-expect() { # expect <label> <rc> <check-line>
-  run "${@:4}"; if [ "$RC" -eq "$2" ] && grep -qx "$3" <<<"$OUT"; then ok; else ko "$1 (rc=$RC, want $2, line '$3')"; fi; }
-scen() { # scen <script-under-test-name>: all scenarios
-  mk g; echo y >"$R/n.txt"; cm "chore: ok$TR"; expect good-all 0 "CHECK b-trailer PASS"
+run() { OUT=$(env "${XUNSET[@]}" HOME="$T/home" "${XENV[@]}" bash "${S:-$SUT}" --repo "$R" --base base --no-needle "$@" 2>&1); RC=$?; XENV=(); XUNSET=(); }
+want() { # want <label> <rc> <check> <status> [rule]: after run
+  local label=$1 rc=$2 chk=$3 st=$4 rule=${5:-}
+  [ "$RC" -eq "$rc" ] || { ko "$label: rc=$RC want $rc"; return; }
+  grep -qx "CHECK $chk $st" <<<"$OUT" || { ko "$label: no line 'CHECK $chk $st'"; return; }
+  if [ -n "$rule" ]; then
+    grep -Eq "^(FAIL|ADVISE) $chk .* $rule: " <<<"$OUT" || { ko "$label: no finding with rule $rule"; return; }
+    [ "$(grep -Ec "^(FAIL|ADVISE) $chk " <<<"$OUT")" -eq 1 ] || { ko "$label: more than one finding line"; return; }
+  fi
+  ok; }
+scen() {
+  mkdir -p "$T/home"
+  mk good; echo y >"$R/n.txt"; cm "chore: ok$TR"; run; want good-all 0 b-trailer PASS
   grep -qx "VERDICT: PASS" <<<"$OUT" && ok || ko "good verdict"
-  mk a; echo y >"$R/n.txt"; G add -A; G -c user.email= commit -q -m "x$TR" 2>/dev/null; expect a-email 1 "CHECK a-email FAIL"
-  mk b1; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: nonsense\nCo-Authored-By: T <t@example.invalid>'; expect b-badvalue 1 "CHECK b-trailer FAIL"
-  mk b2; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-PENDING-X\n\nCo-Authored-By: T <t@example.invalid>'; expect b-blank-between 1 "CHECK b-trailer FAIL"
-  mk b3; echo y >"$R/n.txt"; cm "x"$'\nRoadmap-Item: CON-PENDING-X\nCo-Authored-By: T <t@example.invalid>'; expect b-no-blank-before 1 "CHECK b-trailer FAIL"
-  mk b4; echo y >"$R/n.txt"; cm "x"$'\n\nCo-Authored-By: T <t@example.invalid>\nRoadmap-Item: CON-PENDING-X'; expect b-wrong-order 1 "CHECK b-trailer FAIL"
-  mk b5; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-123\nCo-Authored-By: T <t@example.invalid>'; expect b-real-id 0 "CHECK b-trailer PASS"
-  mk c1; echo "$UNF" >"$R/n.txt"; cm "x$TR"; expect c-added 1 "CHECK c-unfiled FAIL"
-  mk c2; echo y >"$R/n.txt"; cm "x $UNF$TR"; expect c-message 1 "CHECK c-unfiled FAIL"
-  mk d1; printf '# O\n\n**Revision:** 3\n**Last modified:** 2026-02-01T00:00:00Z\n\nz\n' >"$R/docs/old.md"; cm "x$TR"; expect d-notbumped 1 "CHECK d-docrev FAIL"
-  mk d2; printf '# O\n\n**Revision:** 4\n**Last modified:** 2026-02-01T00:00:00Z\n\nz\n' >"$R/docs/old.md"; cm "x$TR"; expect d-bumped 0 "CHECK d-docrev PASS"
-  mk d3; printf '# New\n\nno header\n' >"$R/docs/new.md"; cm "x$TR"; expect d-newnoheader 1 "CHECK d-docrev FAIL"
-  mk e1; echo "/home/$U/p" >"$R/n.txt"; cm "x$TR"; expect e-home 1 "CHECK e-userpath FAIL"
-  grep -q "$U" <<<"$OUT" && ko "e leaked the username in output" || ok
-  mk e2; echo "/home/${U}2/p" >"$R/n.txt"; cm "x$TR"; expect e-boundary 0 "CHECK e-userpath PASS"
-  mk e3; echo "${HOME}/p" >"$R/n.txt"; cm "x$TR"; expect e-homevalue 1 "CHECK e-userpath FAIL"
-  mk f1; printf '%s a\n' "$MO" >"$R/n.txt"; cm "x$TR"; expect f-open-only 1 "CHECK f-conflict FAIL"
-  mk f2; printf '%s\nx\n%s\n' "$MM" "$MC" >"$R/n.txt"; cm "x$TR"; expect f-close 1 "CHECK f-conflict FAIL"
-  mk f3; printf 'Title\n%s\n' "$MM" >"$R/n.md"; cm "x$TR"; expect f-setext-sep-only-ok 0 "CHECK f-conflict PASS"
-  mk g1; echo y >"$R/n.txt"; cm "x$TR"; printf 'docs/\n' >"$T/man1"; expect g-outside 1 "CHECK g-manifest FAIL" --manifest "$T/man1"
-  printf 'n.txt\n# c\n' >"$T/man2"; expect g-inside 0 "CHECK g-manifest PASS" --manifest "$T/man2"
-  expect g-unreadable 2 "CHECK g-manifest BLIND" --manifest "$T/nope"
-  mk z; expect empty-range-blind 2 "VERDICT: BLIND"
-  run --head nonexistent; [ "$RC" -eq 2 ] && ok || ko "bad head ref must be BLIND (rc=$RC)"
+  mk a1; echo y >"$R/n.txt"; G add -A; GIT_COMMITTER_EMAIL=c@example.invalid G -c user.email= commit -q -m "x$TR" 2>/dev/null; run; want a1 1 a-email FAIL a1
+  mk b1; echo y >"$R/n.txt"; cm "x"$'\nRoadmap-Item: CON-PENDING-X\nCo-Authored-By: T <t@example.invalid>'; run; want b1 1 b-trailer FAIL b1
+  mk b2; echo y >"$R/n.txt"; cm "x$TR"$'\nfree text'; run; want b2 1 b-trailer FAIL b2
+  mk b3; echo y >"$R/n.txt"; cm "x"$'\n\nCo-Authored-By: T <t@example.invalid>'; run; want b3 1 b-trailer FAIL b3
+  mk b4; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-PENDING-X\nRoadmap-Item: CON-PENDING-Y\nCo-Authored-By: T <t@example.invalid>'; run; want b4 1 b-trailer FAIL b4
+  mk b5; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: nonsense\nCo-Authored-By: T <t@example.invalid>'; run; want b5 1 b-trailer FAIL b5
+  mk b6; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-PENDING-X\nSigned-off-by: T <t@example.invalid>\nCo-Authored-By: T <t@example.invalid>'; run; want b6 1 b-trailer FAIL b6
+  mk b7; echo y >"$R/n.txt"; cm "x"$'\n\nCo-Authored-By: T <t@example.invalid>\nRoadmap-Item: CON-PENDING-X'; run; want b7 1 b-trailer FAIL b7
+  mk b-realid; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-123\nCo-Authored-By: T <t@example.invalid>'; run; want b-realid 0 b-trailer PASS
+  mk b-lower; echo y >"$R/n.txt"; cm "x"$'\n\nroadmap-item:CON-123\nco-authored-by: T <t@example.invalid>'; run; want b-lower 0 b-trailer PASS
+  mk b-merge; G checkout -q -b feat; echo y >"$R/n.txt"; cm "x$TR"; G checkout -q -; echo z >"$R/m.txt"; cm "y$TR"
+  G merge -q --no-ff -m "merge feat" feat 2>/dev/null; run; want b-merge 0 b-trailer PASS
+  mk c-advisory; echo "$UNF" >"$R/n.txt"; cm "x$TR"; run; want c-advisory 0 c-unfiled ADVISE c1
+  mk c1; echo "$UNF" >"$R/n.txt"; cm "x$TR"; run --strict-unfiled; want c1 1 c-unfiled FAIL c1
+  mk c2; echo y >"$R/n.txt"; cm "x $UNF$TR"; run --strict-unfiled; want c2 1 c-unfiled FAIL c2
+  mk d1; printf '# O\n\n**Revision:** 3\n**Last modified:** 2026-02-01T00:00:00Z\n\nz\n' >"$R/docs/old.md"; cm "x$TR"; run; want d1 1 d-docrev FAIL d1
+  mk d2; printf '# O\n\n| Field | Value |\n| --- | --- |\n| Revision | 3 |\n| Last modified | 2026-02-01T00:00:00Z |\n\nz\n' >"$R/docs/oldt.md"; cm "x$TR"; run; want d2 1 d-docrev FAIL d2
+  mk d3; printf '# New\n\nno header\n' >"$R/docs/new.md"; cm "x$TR"; run; want d3 1 d-docrev FAIL d3
+  mk d4; printf '# O\n\nbody only\n' >"$R/docs/old.md"; cm "x$TR"; run
+  { [ "$RC" -eq 1 ] && grep -Eq '^FAIL d-docrev .* d3: ' <<<"$OUT" && grep -Eq '^FAIL d-docrev .* d4: ' <<<"$OUT"; } && ok || ko "d4: want d3 and d4 findings (rc=$RC)"
+  mk d-bumped-bold; printf '# O\n\n**Revision:** 4\n**Last modified:** 2026-02-01T00:00:00Z\n\nz\n' >"$R/docs/old.md"; cm "x$TR"; run; want d-bumped-bold 0 d-docrev PASS
+  mk d-bumped-table; printf '# O\n\n| Field | Value |\n| --- | --- |\n| Revision | 4 |\n| Last modified | 2026-02-01T00:00:00Z |\n\nz\n' >"$R/docs/oldt.md"; cm "x$TR"; run; want d-bumped-table 0 d-docrev PASS
+  mk rename; G mv docs/old.md docs/renamed.md; printf '# O\n\n**Revision:** 4\n**Last modified:** 2026-02-01T00:00:00Z\n\nz\n' >"$R/docs/renamed.md"; cm "x$TR"; run; want rename 0 d-docrev PASS
+  mk rename-pure; echo "same content" >"$R/old name.txt"; cm "x1$TR"; G tag -f base >/dev/null; G mv "old name.txt" "new name.txt"; cm "x2$TR"; printf 'old name.txt\n' >"$T/manr"; run --manifest "$T/manr"; want rename-pure 1 g-manifest FAIL g1
+  mk blind-wins; echo "<<<<<<< x" >"$R/c.txt"; printf '# D\n\nbody\n' >"$R/docs/nohdr.md"; cm "x$TR"
+  S0="${S:-$SUT}"; BS="$T/blindscript"; mkdir -p "$BS/scripts/review"; ln -s "$ROOT/scripts/lib" "$BS/scripts/lib"; ln -s "$ROOT/scripts/testing" "$BS/scripts/testing"
+  sed 's#^SCAFFOLD=.*#SCAFFOLD=/nonexistent/scaffold.py#' "$S0" >"$BS/scripts/review/pre_review_checklist.sh"
+  S="$BS/scripts/review/pre_review_checklist.sh"; run
+  { [ "$RC" -eq 2 ] && grep -q '^VERDICT: BLIND' <<<"$OUT" && grep -q '^FAIL f-conflict' <<<"$OUT"; } && ok || ko "blind-wins: want rc 2, VERDICT BLIND and the f-conflict finding still shown (rc=$RC)"
+  S="$S0"
+  mk e1; echo "/home/$U/p" >"$R/n.txt"; cm "x$TR"; run; want e1 1 e-userpath FAIL e1
+  grep -q "$U" <<<"$OUT" && ko "e1 leaked the username in the output" || ok
+  mk e2; echo "/Users/$U/p" >"$R/n.txt"; cm "x$TR"; run; want e2 1 e-userpath FAIL e2
+  mk e3; echo "/srv/h/$U/p" >"$R/n.txt"; cm "x$TR"; XENV=(HOME="/srv/h/$U"); run; want e3 1 e-userpath FAIL e3
+  mk e4; echo y >"$R/n.txt"; cm "x see /home/$U/p$TR"; run; want e4 1 e-userpath FAIL e4
+  mk e5; echo "mail $U@example.invalid" >"$R/n.txt"; cm "x$TR"; run; want e5 1 e-userpath FAIL e5
+  mk e6; echo "see ~$U/x" >"$R/n.txt"; cm "x$TR"; run; want e6 1 e-userpath FAIL e6
+  mk e7; printf 'see C:\\Users\\%s\\x\n' "$U" >"$R/n.txt"; cm "x$TR"; run; want e7 1 e-userpath FAIL e7
+  mk e8; echo ok >"$R/x_${U}_y.txt"; cm "x$TR"; run; want e8 1 e-userpath FAIL e8
+  mk e-boundary; echo "/home/${U}2/p" >"$R/n.txt"; cm "x$TR"; run; want e-boundary 0 e-userpath PASS
+  mk e-user-override; echo "/home/$U/p" >"$R/n.txt"; cm "x$TR"; XENV=(USER=someoneelse LOGNAME=someoneelse); run; want e-user-override 1 e-userpath FAIL e1
+  mk e-user-unset; echo "/home/$U/p" >"$R/n.txt"; cm "x$TR"; XUNSET=(-u USER -u LOGNAME); run; want e-user-unset 1 e-userpath FAIL e1
+  mk e-tmp-home; echo "files go to /tmp/scratch" >"$R/n.txt"; cm "x$TR"; XENV=(HOME=/tmp); run; want e-tmp-home 0 e-userpath PASS
+  mk f1; printf '%s a\n' "$MO" >"$R/n.txt"; cm "x$TR"; run; want f1 1 f-conflict FAIL f1
+  mk f2; printf '%s b\n' "$MC" >"$R/n.txt"; cm "x$TR"; run; want f2 1 f-conflict FAIL f2
+  mk f3; printf '%s\n' "$MD" >"$R/n.txt"; cm "x$TR"; run; want f3 1 f-conflict FAIL f3
+  mk f4; printf '%s a\n%s\n' "$MO" "$MM" >"$R/n.txt"; cm "x$TR"; run
+  { [ "$RC" -eq 1 ] && grep -Eq '^FAIL f-conflict .* f1: ' <<<"$OUT" && grep -Eq '^FAIL f-conflict .* f4: ' <<<"$OUT"; } && ok || ko "f4: want f1 and f4 findings (rc=$RC)"
+  mk f-setext; printf 'Title\n%s\n' "$MM" >"$R/n.md"; cm "x$TR"; run; want f-setext 0 f-conflict PASS
+  mk f-eight; printf '<%s a\n' "$MO" >"$R/n.txt"; cm "x$TR"; run; want f-eight 1 f-conflict FAIL f1
+  mk f-crlf; printf '%s\r\n' "$MO" >"$R/n.txt"; cm "x$TR"; run; want f-crlf 1 f-conflict FAIL f1
+  mk f-spaced; mkdir -p "$R/my dir"; printf '%s a\n' "$MO" >"$R/my dir/my notes.txt"; cm "x$TR"; run; want f-spaced 1 f-conflict FAIL f1
+  grep -q 'my dir/my notes.txt:1 ' <<<"$OUT" && ok || ko "f-spaced: path or line number missing in the finding"
+  mk f-bpath; mkdir -p "$R/b"; printf '%s\n' "$MM" >"$R/b/x.txt"; printf '%s a\n' "$MO" >"$R/x.txt"; cm "x$TR"; run; want f-bpath 1 f-conflict FAIL f1
+  if grep -q ' f4: ' <<<"$OUT"; then ko "f-bpath: b/x.txt was merged into x.txt (double prefix strip)"; else ok; fi
+  mk g1; echo y >"$R/n.txt"; cm "x$TR"; printf 'docs/\n' >"$T/man1"; run --manifest "$T/man1"; want g1 1 g-manifest FAIL g1
+  mk g-inside; echo y >"$R/n.txt"; cm "x$TR"; printf 'n.txt\n# c\n' >"$T/man2"; run --manifest "$T/man2"; want g-inside 0 g-manifest PASS
+  mk g-dirprefix; mkdir -p "$R/sub"; echo y >"$R/sub/a.txt"; cm "x$TR"; printf 'sub/\n' >"$T/man3"; run --manifest "$T/man3"; want g-dirprefix 0 g-manifest PASS
+  mk g-unreadable; echo y >"$R/n.txt"; cm "x$TR"; run --manifest "$T/nope"; want g-unreadable 2 g-manifest BLIND
+  mk blind-over-fail; echo y >"$R/n.txt"; G add -A; GIT_COMMITTER_EMAIL=c@example.invalid G -c user.email= commit -q -m "x$TR" 2>/dev/null
+  run --manifest "$T/nope"; want blind-over-fail 2 a-email FAIL a1
+  grep -qx "VERDICT: BLIND" <<<"$OUT" && ok || ko "blind-over-fail: verdict is not BLIND"
+  mk empty; run; want empty-range 2 a-email BLIND
+  mk badhead; run --head nonexistent; [ "$RC" -eq 2 ] && ok || ko "bad head ref must be BLIND (rc=$RC)"
   R="$T/notrepo"; mkdir -p "$R"; run; [ "$RC" -eq 2 ] && ok || ko "non repo must be BLIND (rc=$RC)"
+  OUT=$(bash "${S:-$SUT}" --base 2>&1); RC=$?; { [ "$RC" -eq 2 ] && grep -qx "VERDICT: BLIND" <<<"$OUT"; } && ok || ko "usage error must print a BLIND verdict (rc=$RC)"
+  OUT=$(bash "${S:-$SUT}" --help 2>&1); RC=$?
+  { [ "$RC" -eq 0 ] && grep -q 'Checks and rule ids' <<<"$OUT" && ! grep -q 'git-env-hermetic' <<<"$OUT"; } && ok || ko "--help must print the header and no code"
+  mk tmprel; echo y >"$R/n.txt"; cm "x$TR"; mkdir -p "$T/reltmp"
+  OUT=$(cd "$T" && env HOME="$T/home" TMPDIR=reltmp bash "${S:-$SUT}" --repo "$R" --base base --no-needle 2>&1); RC=$?
+  { [ "$RC" -eq 0 ] && [ -z "$(ls "$T/reltmp")" ]; } && ok || ko "relative TMPDIR: rc=$RC or a temp dir leaked"
+  # the needle on a FRESH known-good repo must pass; a script with one broken rule must turn BLIND (kills a dead needle)
+  mk needle-good; echo y >"$R/n.txt"; cm "x$TR"
+  OUT=$(env HOME="$T/home" bash "${S:-$SUT}" --repo "$R" --base base 2>&1); RC=$?
+  { [ "$RC" -eq 0 ] && grep -q '^NEEDLE all rules discriminate' <<<"$OUT"; } && ok || ko "needle on a good repo (rc=$RC)"
+  nfp="$T/nfp"; mkdir -p "$nfp/scripts/review"; ln -s "$ROOT/scripts/lib" "$nfp/scripts/lib"; ln -s "$ROOT/scripts/testing" "$nfp/scripts/testing"
+  sed 's/\[ -n "\$e" \] || printf/true || printf/' "${S:-$SUT}" >"$nfp/scripts/review/pre_review_checklist.sh"
+  if cmp -s "${S:-$SUT}" "$nfp/scripts/review/pre_review_checklist.sh"; then ko "needle-failure-path: layered rule break did not apply"
+  else OUT=$(env HOME="$T/home" bash "$nfp/scripts/review/pre_review_checklist.sh" --repo "$R" --base base 2>&1); RC=$?
+    { [ "$RC" -eq 2 ] && grep -q '^BLIND needle a-email rule a1' <<<"$OUT" && grep -qx 'VERDICT: BLIND' <<<"$OUT"; } && ok || ko "needle-failure-path: a broken rule must give BLIND rc 2 (rc=$RC)"; fi
 }
-S="$SUT"; scen
-# needle on, real run on a good repo: must print NEEDLE line and exit 0
-mk ng; echo y >"$R/n.txt"; cm "x$TR"
-OUT=$(bash "$SUT" --repo "$R" --base base 2>&1); RC=$?
-{ [ $RC -eq 0 ] && grep -q '^NEEDLE all checks discriminate' <<<"$OUT"; } && ok || ko "needle run (rc=$RC)"
-# paired mutants
-KILLED=0; TOTAL=0
-for m in "$HERE"/mutants/M*.sed; do
-  [ -e "$m" ] || continue; TOTAL=$((TOTAL+1)); name=$(basename "$m" .sed)
-  MT="$T/mut_$name"; mkdir -p "$MT/scripts/review"; ln -s "$ROOT/scripts/lib" "$MT/scripts/lib"; ln -s "$ROOT/scripts/testing" "$MT/scripts/testing"
+new_tree() { T=$(mktemp -d "$TB/run.XXXXXX"); }
+# ---- part 1: baseline ----
+new_tree; FASTFAIL=0; S="$SUT"
+( scen ) >"$TB/baseline.log" 2>&1
+BASE_OK=$(grep -c '^OK$' "$TB/baseline.log"); BASE_FAIL=$(grep -c '^TEST-FAIL' "$TB/baseline.log")
+grep '^TEST-FAIL' "$TB/baseline.log" || true
+echo "baseline scenarios passed: $BASE_OK ; failed: $BASE_FAIL"
+FAILN=$BASE_FAIL
+# ---- part 2: mutants ----
+KILLED=0; TOTAL=0; SURV_OK=0; SURV_TOTAL=0
+echo "mutant kill table (name | expected | result | killed by)"
+for m in "$HERE"/mutants/*.sed; do
+  [ -e "$m" ] || continue; name=$(basename "$m" .sed)
+  case "$name" in E*) exp=survive;; *) exp=kill;; esac
+  MT="$TB/mut_$name"; mkdir -p "$MT/scripts/review"; ln -s "$ROOT/scripts/lib" "$MT/scripts/lib"; ln -s "$ROOT/scripts/testing" "$MT/scripts/testing"
   sed -f "$m" "$SUT" >"$MT/scripts/review/pre_review_checklist.sh"
-  if cmp -s "$SUT" "$MT/scripts/review/pre_review_checklist.sh"; then ko "mutant $name does not change the script"; continue; fi
-  bash -n "$MT/scripts/review/pre_review_checklist.sh" 2>/dev/null || { ko "mutant $name is not valid bash"; continue; }
-  before=$FAILN; S="$MT/scripts/review/pre_review_checklist.sh"; scen >"$T/mut_$name.log" 2>&1
-  nf=$(grep -c '^TEST-FAIL' "$T/mut_$name.log")
-  # also the needle: a mutant that the needle turns BLIND counts as killed
-  nrc=0; bash "$S" --repo "$R" --base base >/dev/null 2>&1 || nrc=$?
-  if [ "$nf" -gt 0 ] || [ "$nrc" -eq 2 ]; then KILLED=$((KILLED+1)); echo "mutant $name killed (scenario failures $nf, needle rc $nrc)"; else ko "mutant $name SURVIVED"; fi
-  FAILN=$before
+  if cmp -s "$SUT" "$MT/scripts/review/pre_review_checklist.sh"; then echo "TEST-FAIL: mutant $name does not change the script"; FAILN=$((FAILN+1)); continue; fi
+  bash -n "$MT/scripts/review/pre_review_checklist.sh" 2>/dev/null || { echo "TEST-FAIL: mutant $name is not valid bash"; FAILN=$((FAILN+1)); continue; }
+  new_tree; FASTFAIL=1; S="$MT/scripts/review/pre_review_checklist.sh"
+  ( scen ) >"$TB/mut_$name.log" 2>&1
+  by=$(grep -m1 '^TEST-FAIL' "$TB/mut_$name.log" | cut -c1-70)
+  FASTFAIL=0; S="$SUT"
+  if [ -n "$by" ]; then res=KILLED; by="scenario: ${by#TEST-FAIL: }"; else res=SURVIVED; by="-"; fi
+  if [ "$exp" = kill ]; then
+    TOTAL=$((TOTAL+1))
+    if [ "$res" = KILLED ]; then KILLED=$((KILLED+1)); else echo "TEST-FAIL: mutant $name SURVIVED"; FAILN=$((FAILN+1)); fi
+  else
+    SURV_TOTAL=$((SURV_TOTAL+1))
+    if [ "$res" = SURVIVED ]; then SURV_OK=$((SURV_OK+1)); else echo "TEST-FAIL: equivalent mutant $name was reported KILLED"; FAILN=$((FAILN+1)); fi
+  fi
+  echo "  $name | $exp | $res | $by"
 done
-[ "$KILLED" -eq "$TOTAL" ] || FAILN=$((FAILN+1))
-echo "scenarios passed: $PASS ; failed: $FAILN ; mutants killed: $KILLED/$TOTAL"
+echo "real mutants killed: $KILLED/$TOTAL ; equivalent controls surviving: $SURV_OK/$SURV_TOTAL"
+[ "$TOTAL" -gt 0 ] && [ "$SURV_TOTAL" -gt 0 ] || { echo "TEST-FAIL: no mutants or no equivalent control found"; FAILN=$((FAILN+1)); }
 [ "$FAILN" -eq 0 ] && { echo "RESULT: PASS"; exit 0; } || { echo "RESULT: FAIL"; exit 1; }

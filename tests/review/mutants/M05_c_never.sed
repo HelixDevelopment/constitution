@@ -1,1 +1,1 @@
-s/if(index(t,u))/if(0)/
+s/if(index(t,u)) printf/if(0) printf/

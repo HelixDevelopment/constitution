@@ -1,1 +1,1 @@
-s/FAIL) exit 1/FAIL) exit 0/
+s/FAIL) exit 1;;/FAIL) exit 0;;/

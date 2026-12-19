@@ -1,1 +1,1 @@
-s/if(length(h)<2) continue/continue/
+s/useh = (length(h)>=2 \&\& occ(h,u,1,1))/useh = 0/

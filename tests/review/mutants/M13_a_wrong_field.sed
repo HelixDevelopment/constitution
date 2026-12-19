@@ -1,1 +1,1 @@
-s/%ae "\$c"/%an "$c"/
+s/--format=%ae/--format=%an/
