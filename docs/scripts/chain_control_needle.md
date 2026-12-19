@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 5 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-18T00:00:00Z |
+| Last modified | 2026-12-19T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -13,7 +13,7 @@
 - [Why a bare-literal needle is not enough — three measured traps](#why-a-bare-literal-needle-is-not-enough-three-measured-traps)
 - [Carrier decision table and seam scope](#carrier-decision-table-and-seam-scope)
 - [Public API](#public-api)
-- [The runtime oracle (round 5)](#the-runtime-oracle-round-5)
+- [The runtime oracle (round 5)](#the-runtime-oracle-structural-replacement-v3)
 - [Consumed by](#consumed-by)
 - [What a wrong result means](#what-a-wrong-result-means)
 - [Related scripts](#related-scripts)
@@ -64,21 +64,22 @@ predicates (`cn_pattern_class`, `cn_needle_covers`) rather than a single "does t
 The direct-status rule is load-bearing: `cn_count` is the one place in the chain gates where a pipeline's
 status cannot be mistaken for the command's.
 
-## The runtime oracle (round 5)
+## The runtime oracle (structural replacement, v3)
 
 A lexical scan of arbitrary bash cannot decide what the code does at run time. Round 4 drove 162 reviewer fixtures through the carrier stripper and found 17 false PASS and 7 false FAIL, and the class is unbounded (discarded heredocs, dead branches, `eval`, `unset -f`, embedded programs). So the verdict of a gate that certifies a **reader's seam** (the A5 assertions of `cm_control_needle_required.sh` and `cm_mechanism_observed_refusing.sh`) is decided by running it, with the lexical stripper kept only as a cheap pre-filter.
 
 | Oracle | Lexical pre-filter | Result |
 | --- | --- | --- |
-| BLIND (cannot source, budget exceeded, poisoned tool called, unparsable, seam absent, an oracle control failed) | any | `INSTRUMENT_BLIND` |
-| EMIT | PRESENT or BLIND | `PRESENT` |
-| EMIT | ABSENT | `INSTRUMENT_BLIND` (run time and source disagree) |
+| BLIND (no isolation, cannot source, budget exceeded, poisoned tool called, unparsable, seam absent, repetitions disagree, an oracle control or the per-reader canary failed) | any | `INSTRUMENT_BLIND` |
+| EMIT | any | `PRESENT` (an observed emission is not vetoed by a source scan) |
 | NOEMIT | ABSENT | `ABSENT` |
 | NOEMIT | PRESENT or BLIND | `INSTRUMENT_BLIND` |
 
-Neither half decides PASS alone. The sandbox: a fake `HOME` and `TMPDIR` inside a private scratch directory, `env -i`, a `PATH` that starts with a poison directory (curl wget nc ssh scp git sudo docker podman systemctl), stdin `/dev/null`, a wall-clock budget under `timeout`, and, when `bwrap` works on the host (probed with a write-must-fail control), a read-only view of the file system, no network and its own pid and ipc namespaces. Without `bwrap` the detail prints `isolation=none`. Output produced while the reader is being **sourced** is discarded; only what the seam prints when **called** counts. The oracle proves itself on every process start through the same path (positive control on stdout and stderr, negative control, a source-time-only emitter, an absent seam).
+**Isolation (a class, not a list).** Each drive runs in its own bubblewrap sandbox whose root is built up from `/usr`, `/etc` and the usual symlinks, read-only; there is no `/run`, `/var`, `/home` or runtime directory, so no D-Bus or other host service socket exists. All namespaces are unshared (user, ipc, pid, net, uts, cgroup), capabilities are dropped, the environment is cleared, and the only writable place is `/work`. Network clients, privilege tools and the host-service tools (`systemd-run`, `busctl`, `dbus-send`, `gdbus` and others) are poisoned by mounting a stub over the real binary and first on `PATH`, so an absolute path reaches the stub too; calling one makes the result BLIND. The isolation probe proves this by trying it from inside (write outside the scratch directory, find a socket, reach a host loopback listener, run `systemd-run`/`busctl`/`dbus-send`, compare namespace ids, call a poisoned absolute path); the word `bwrap` on `PATH` proves nothing. When the probe fails the detail says `isolation=none` with the reason and **the reader is never run**: the verdict is `INSTRUMENT_BLIND`.
 
-**Residuals, stated honestly.** (1) A verdict holds for the probe drives only (`scripts/gates/lib/cbg_seam_drives.sh`, seven drives for `cbg_validate_waiver`); a seam that emits under another input is reported NOEMIT, which is never PASS. (2) A reader that behaves differently when sourced by the oracle than by its real gate defeats it. (3) The poison directory is a `PATH` poison: an absolute path such as `/usr/bin/curl` is not intercepted, only the network namespace stops it, and only when `bwrap` works. (4) The oracle proves "printed under these drives", not that the printing is the right behaviour: §11.4.108 still owes the end-to-end run. (5) A NOEMIT reader whose source mentions the code (a dead branch, a comment-adjacent construct) is BLIND, not FAIL: 31 of the 105 NOEMIT fixtures of the permanent corpus are BLIND for that reason; that is conservative, never a false PASS. Measured on the 209-fixture corpus: 96 EMIT all PASS, 74 NOEMIT FAIL, 31 NOEMIT BLIND, 8 not callable BLIND; no false PASS and no false FAIL.
+**The verdict is decided outside the reader's shell.** There is no marker file, transcript file or positional parameter the reader can reach. The sandboxed bash prints a fixed `CN-BEGIN` line after the reader was sourced; the parent counts only what follows on stdout and stderr, which the sandbox does not mount. After sourcing, the harness enters POSIX mode, unsets every function named like a bash builtin and `command_not_found_handle`, clears traps and xtrace, and only then tests the seam with `declare -F`. Bash's own diagnostics (`file: line N: ...`, `command not found`, `numeric argument required`) and xtrace lines are not the seam talking and are dropped before counting. A per-reader canary (an undefined seam name through the same path) must report absent and print nothing. Every drive is repeated three times (`CN_ORC_REPS`) and the repetitions must agree: a seam that depends on `$RANDOM` or the clock is BLIND. After the first drive that does not run cleanly the remaining drives are skipped. The oracle proves itself on every process start through the same path with synthetic readers (positive control on stdout and stderr, negative control, source-time output on stdout and stderr, bash diagnostics, xtrace, a reader that shadows the shell's own commands, an absent seam).
+
+**Residuals, stated honestly.** (1) A verdict holds for the probe drives only (`scripts/gates/lib/cbg_seam_drives.sh`, seven drives for `cbg_validate_waiver`); a seam that emits under another input is reported NOEMIT, which is never PASS. (2) A reader that detects the sandbox itself (the fake HOME, the namespaces, `/proc/1/comm`) can behave differently there than in its real gate and defeats the oracle; the library no longer adds a tag of its own. (3) A reader written to defeat this oracle (it shadows `set` and `unset` after turning POSIX mode off, or kills the harness) is out of scope: the run is confined and never PASS by default, but not proven impossible. (4) The oracle proves "printed under these drives", not that the printing is the right behaviour: §11.4.108 still owes the end-to-end run. (5) A NOEMIT reader whose source mentions the code is BLIND, not FAIL: conservative, never a false PASS. A seam wired through a `printf` format or a helper outside its body is decided by what it prints at run time (EMIT, any lexical result, is PRESENT). (6) The poison list is data (`_cn_orc_poison_tools`); a tool not on it is not intercepted, but its reach is limited by the sandbox, not by the list.
 
 ## Consumed by
 
@@ -108,4 +109,4 @@ No tracker id exists yet; commits carry the placeholder `Roadmap-Item: CON-PENDI
 
 ## Last verified
 
-2026-12-19 (round 5) — executed in `/mnt/DATA7TB/helix-work/wt-needle5`: selftest under `sh`, `dash` and `bash` each `SELFTEST-SUMMARY bad=0`; `chain_control_needle_fixtures_test.sh` `FIXTURES-SUMMARY ok=362 bad=0`; `chain_control_needle_oracle_test.sh` `ORACLE-SUMMARY ok=243 bad=0 isolation=bwrap`; `chain_control_needle_mutation_test.sh` 88 mutants, 86 killed, 2 documented equivalent, 0 survived.
+2026-12-19 (v3, worktree wt-needle6) — executed: selftest under `sh`, `dash` and `bash` each `SELFTEST-SUMMARY bad=0`; `chain_control_needle_fixtures_test.sh` `FIXTURES-SUMMARY ok=362 bad=0`; oracle and mutation results are in their own docs. Not run: the standalone canon gates test and a replay of every reviewer reader against v3 (owed).

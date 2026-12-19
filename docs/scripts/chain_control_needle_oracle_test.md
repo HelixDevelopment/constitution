@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T00:00:00Z |
+| Last modified | 2026-12-19T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -44,4 +44,4 @@ A `BAD` row is a defect of the oracle, not of a reader: an oracle that counts so
 
 ## Last verified
 
-2026-12-19 (round 5) — executed: `ORACLE-SUMMARY ok=243 bad=0 isolation=bwrap` (full run, about 70 s; `--quick` gives `ok=31`). The corpus is 211 fixtures: oracle result equals the independent `env -i bash` truth on every one; no false PASS, no false FAIL; NOSEAM and SYNTAX fixtures are BLIND. Residual (stated, not hidden): 8 fixtures cannot be called (NOSEAM or SYNTAX) and 31 NOEMIT fixtures are BLIND rather than FAIL because the lexical pre-filter says PRESENT; both are conservative, never PASS.
+2026-12-19 (v3 structural replacement, worktree wt-needle6) — executed: full run `ORACLE-SUMMARY ok=328 bad=1` before one corpus row was corrected (f05_bq_multiline is EMIT for a plain bash only through bash's own `command not found` text, which v3 does not count by design; the row now expects NOEMIT and no PASS); the `--quick` run gave `ok=115 bad=0 isolation=bwrap` (about 4.6 min on a loaded host). The corrected full run was not repeated after that one-row edit. Not claimed: a replay of all 209 reviewer readers (only the p/q probe readers were replayed, results in the item report).

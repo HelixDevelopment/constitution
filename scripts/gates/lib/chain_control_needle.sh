@@ -790,127 +790,229 @@ cn_certified_absence_noncarrier_scoped() {
 }
 
 # ---------------------------------------------------------------------------
-# The RUNTIME ORACLE (round 5, structural). Decides whether a reader's seam EMITS.
+# The RUNTIME ORACLE (v3, structural replacement). Decides whether a reader's seam EMITS.
 # ---------------------------------------------------------------------------
-# WHY: a LEXICAL scan of arbitrary bash can never decide what the code does at run time (the round-4
-# reviewer drove 162 fixtures: 17 false PASS, 7 false FAIL, and the class is unbounded: discarded heredocs,
-# dead branches, eval, unset -f, embedded programs). So the verdict of a gate that certifies a reader's SEAM
-# (the A5 assertions) is decided by RUNNING it: a sandboxed bash sources the reader, calls the seam under a
-# fixed set of probe DRIVES and the verdict follows what the seam ACTUALLY printed. The lexical stripper stays,
-# but only as a cheap pre-filter: it can turn a result toward BLIND or FAIL, never to PASS on its own.
+# WHY: a LEXICAL scan of arbitrary bash can never decide what the code does at run time (the round-4 reviewer
+# drove 162 fixtures: 17 false PASS, 7 false FAIL, and the class is unbounded: discarded heredocs, dead branches,
+# eval, unset -f, embedded programs). So the verdict of a gate that certifies a reader's SEAM (the A5 assertions)
+# is decided by RUNNING it: a sandboxed bash sources the reader, calls the seam under a fixed set of probe DRIVES
+# and the verdict follows what the seam ACTUALLY printed. The lexical stripper stays, but only as a cheap
+# pre-filter: it can turn a NOEMIT result toward BLIND, never to PASS, and it never vetoes an observed emission.
 #
 #   cn_certified_emission <seam> <flags> <needle> <query> <pos-token> <reader> [<drive>...]
 #       <pos-token> is a string that matches <query> (the positive control emits it; the library checks it
 #       matches). <drive> is a snippet of bash that CALLS the seam (default: `<seam> x`); it may set variables
-#       and write files under "$CN_W" (a private scratch dir). Sets CN_RESULT, CN_DETAIL, CN_ORACLE_RESULT
-#       (EMIT|NOEMIT|BLIND) and CN_LEXICAL_RESULT, and returns 0 (PRESENT/ABSENT) | 3 (blind) | 4 (class mismatch).
+#       and write files under "$CN_W" (= /work, a private scratch dir). Sets CN_RESULT, CN_DETAIL,
+#       CN_ORACLE_RESULT (EMIT|NOEMIT|BLIND) and CN_LEXICAL_RESULT, and returns
+#       0 (PRESENT/ABSENT) | 3 (blind) | 4 (class mismatch).
 #
-# Combination (a closed table; neither half decides PASS alone):
+# Combination (a closed table; neither half decides alone):
 #     oracle BLIND                           -> INSTRUMENT_BLIND
-#     oracle EMIT   + lexical PRESENT/BLIND  -> PRESENT   (the pre-filter may fail to classify, it never vetoes)
-#     oracle EMIT   + lexical ABSENT         -> INSTRUMENT_BLIND (run time and source disagree: undecided)
+#     oracle EMIT   + any lexical result     -> PRESENT   (an observed emission is not vetoed by a source scan)
 #     oracle NOEMIT + lexical ABSENT         -> ABSENT    (both halves agree: not wired)
 #     oracle NOEMIT + lexical PRESENT/BLIND  -> INSTRUMENT_BLIND (the text mentions it, run time never printed it)
 #
-# The sandbox (every drive runs in its own bash): a fake HOME and TMPDIR inside a private scratch dir, an
-# empty environment (env -i; CN_ORACLE_TAG and CN_W only), a PATH that starts with a POISON directory (curl wget
-# nc ssh scp git sudo docker podman systemctl: a reader that calls one is BLIND, never PASS), stdin /dev/null,
-# a wall-clock budget under timeout(1) (own process group, kill after 2 s; no signal is ever sent to a group we
-# did not create), and, when bubblewrap works HERE (probed with a write-must-fail control), a READ-ONLY view of
-# the whole file system except the scratch dir, no network, own pid/ipc namespace and --die-with-parent. Without
-# a working bwrap the run is NOT file-system isolated (isolation=none is printed in the detail).
-# Output produced while the reader is being SOURCED is discarded: only what the seam prints when CALLED counts.
+# ISOLATION (a classes, not a list). Every drive runs in its own bubblewrap sandbox whose root is BUILT UP from
+# what bash needs (/usr, /etc and the usual symlinks, read-only), NOT the host root: there is no /run, /var, /home
+# or runtime directory, so no D-Bus or other host service socket exists to connect to; all namespaces are
+# unshared (user, ipc, pid, net, uts, cgroup: no network, no abstract sockets of the host); capabilities are
+# dropped; the environment is cleared; the only writable place is /work (a private scratch dir) and /tmp and
+# /home/user are tmpfs; the directory of the reader is mounted read-only. Network clients, privilege tools and
+# the host-service tools (curl wget nc ssh git sudo docker systemctl systemd-run busctl dbus-send ...) are
+# POISONED: the stub is mounted over the real binary AND first on PATH, so even an absolute path reaches the stub,
+# and a call to one makes the result BLIND. The isolation probe proves these properties by TRYING them from inside
+# (write outside the scratch dir, find a socket, reach the host loopback listener, run systemd-run/busctl/dbus-send,
+# compare namespace ids, call a poisoned absolute path); the word `bwrap` on PATH proves nothing. When the probe
+# fails (isolation=none) the reader is NEVER run and the verdict is INSTRUMENT_BLIND: an unisolated run would give
+# the reader the operator's file system and network, and its output cannot be trusted as evidence.
+#
+# THE VERDICT IS DECIDED OUTSIDE THE READER'S SHELL. The reader shares a bash with nothing the oracle needs:
+# there is no marker file, no transcript file and no positional parameter it can reach. The decision channel is
+# the process boundary: the sandboxed bash writes the call output to its own stdout and stderr (files the sandbox
+# does not mount; the reader reaches them only as its own output), a fixed line `CN-BEGIN` printed AFTER the reader
+# was sourced marks "the seam is defined and about to be called" (output before it, including everything the reader
+# prints or exits with while being sourced, is discarded), and the parent counts from there. After sourcing, the
+# harness first turns the shell back into a known one: it enters POSIX mode (special builtins can no longer be
+# shadowed by functions), unsets every function named like a bash builtin and `command_not_found_handle`
+# (so `type`, `declare`, `command`, `builtin` ... overridden by the reader are gone), clears every trap and
+# xtrace, and only then tests the seam with declare -F. Output that is bash's own diagnostics (`file: line N: ...`,
+# `command not found`, `numeric argument required`) or xtrace (`+ ...`) is bash talking, not the seam, and is
+# dropped before counting. A per-reader CANARY (an undefined seam name run through the same path) must report
+# NOSEAM and print nothing: a reader that makes an absent command look present (a `command_not_found_handle`, a
+# shadowed `type`) is BLIND, whichever way it does it. Every drive is repeated (CN_ORC_REPS, default 3) and the
+# repetitions must agree: a seam that depends on $RANDOM or the clock is BLIND, not a verdict. After the first
+# drive that does not run cleanly (no seam, time budget exceeded, poisoned tool) the remaining drives are skipped.
+#
 # The oracle first proves itself through the same path with synthetic readers (positive control on stdout and on
-# stderr, negative control, a source-time-only emitter that must not count, an absent seam that must be reported
-# absent); any failed control makes the verdict BLIND. The timeout path is proven by the oracle test (a reader
-# that never returns), not on every call: it costs the whole budget.
+# stderr, negative control, a source-time-only emitter on stdout and on stderr that must not count, bash
+# diagnostics and xtrace that must not count, a reader that shadows the shell's own commands and no seam, an
+# absent seam that must be reported absent); any failed control makes the verdict BLIND. The timeout path is
+# proven by the oracle test (a reader that never returns, one that ignores TERM), not on every call.
 #
 # RESIDUALS (stated, not hidden): (1) a verdict holds for the probe drives only; a seam that emits under another
-# input is reported NOEMIT, which is never PASS (fail-closed). (2) a reader that behaves differently when sourced
-# by the oracle than by its real gate (it tests for CN_ORACLE_TAG, the fake HOME or the sandbox) defeats it; the
-# poison PATH makes it visible only if it calls a poisoned tool. (3) side effects of the seam are confined to the
-# scratch dir only when bwrap works. (4) the oracle proves "printed under these drives", not that the printing is
-# the right behaviour (§11.4.108 still owes the real end-to-end run).
+# input is reported NOEMIT, which is never PASS (fail-closed). (2) a reader that behaves differently when run by
+# the oracle than by its real gate (it tests for the sandbox: the fake HOME, the namespaces, /proc/1/comm) defeats
+# it; the poison list makes it visible only if it calls a poisoned tool. (3) a reader written to defeat THIS
+# oracle (it shadows `set` AND `unset` after turning POSIX mode off, or kills the harness fd) is out of scope:
+# the run is confined and never PASS by default, but it is not proven impossible. (4) the oracle proves "printed
+# under these drives", not that the printing is the right behaviour (§11.4.108 still owes the real end-to-end run).
 CN_ORC_ISO=''
+CN_ORC_ISO_WHY=''
 _cn_orc_budget=20
+# CN_ORC_REPS (tests only; default 3) sets the repetitions per drive
+case ${CN_ORC_REPS:-3} in ''|*[!0-9]*|0) _cn_orc_reps=3 ;; *) _cn_orc_reps=${CN_ORC_REPS:-3} ;; esac
+_cn_orc_poison_tools='curl wget nc ncat socat telnet ftp ssh scp sftp rsync git sudo doas docker podman kubectl systemctl systemd-run busctl dbus-send gdbus loginctl machinectl'
+_cn_orc_shadows=': . [ alias bg bind break builtin caller cd command compgen complete compopt continue declare dirs disown echo enable eval exec exit export false fc fg getopts hash help history jobs kill let local logout mapfile popd printf pushd pwd read readarray readonly return set shift shopt source suspend test times trap true type typeset ulimit umask unalias unset wait command_not_found_handle'
 
-# _cn_orc_iso — probes once whether a read-only bubblewrap sandbox works on this host. Sets CN_ORC_ISO.
-_cn_orc_iso() {
-    [ -n "$CN_ORC_ISO" ] && return 0
-    CN_ORC_ISO=none
-    command -v bwrap >/dev/null 2>&1 || return 0
-    _cn_ow=$(mktemp -d "${TMPDIR:-/tmp}/cn_orc_iso.XXXXXX") || return 0
-    _cn_par=$(dirname "$_cn_ow")
-    # positive: the sandbox starts and may write the scratch dir; negative: a write elsewhere MUST fail
-    if timeout 10 bwrap --ro-bind / / --bind "$_cn_ow" "$_cn_ow" --dev /dev --proc /proc --unshare-net --unshare-pid --unshare-ipc --die-with-parent --new-session \
-        sh -c '{ cat /dev/null > "$1/ok"; } && { ! cat /dev/null > "$2/cn_orc_ro_probe"; } 2>/dev/null' _ "$_cn_ow" "$_cn_par" >/dev/null 2>&1 </dev/null \
-        && [ -f "$_cn_ow/ok" ] && [ ! -e "$_cn_par/cn_orc_ro_probe" ]; then
-        CN_ORC_ISO=bwrap
-    fi
-    rm -rf "${_cn_ow:?}"
-    return 0
-}
+# _cn_q <string> — prints the string single-quoted for a bash script.
+_cn_q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
-# _cn_orc_prepare <wdir> — writes the sandbox driver and the poison directory.
-_cn_orc_prepare() {
-    mkdir -p "$1/home" "$1/tmp" "$1/poison" "$1/work" || return 1
-    for _cn_pt in curl wget nc ssh scp git sudo docker podman systemctl; do
-        printf '#!/bin/sh\necho "CN-POISON-HIT %s" >> "%s/poisonhit"\necho "CN-POISON-HIT %s" >&2\nexit 97\n' "$_cn_pt" "$1" "$_cn_pt" > "$1/poison/$_cn_pt"
+# _cn_orc_mk <wdir> — the per-run directory layout: h (harness, read-only inside), work (writable inside),
+# poison (stubs, read-only inside), poisonlog (stub hits), o (outputs: NOT mounted in the sandbox).
+_cn_orc_mk() {
+    mkdir -p "$1/h" "$1/work" "$1/poison" "$1/poisonlog" "$1/o" || return 1
+    for _cn_pt in $_cn_orc_poison_tools; do
+        printf '#!/bin/sh\nprintf "CN-POISON-HIT %s\\n" >> /poisonlog/hit 2>/dev/null\nprintf "CN-POISON-HIT %s\\n" >&2\nexit 97\n' "$_cn_pt" "$_cn_pt" > "$1/poison/$_cn_pt"
         chmod +x "$1/poison/$_cn_pt"
     done
-    cat > "$1/drive.sh" <<'DRIVEEOF'
-reader=$1; seam=$2; drivefile=$3; reached=$4
-. "$reader" >/dev/null 2>&1 </dev/null
-case $(type -t "$seam" 2>/dev/null) in function) ;; *) exit 97 ;; esac
-: > "$reached"
-. "$drivefile"
-DRIVEEOF
-}
-
-# _cn_orc_exec <wdir> <reader> <seam> <driveno> — runs ONE drive. Output (stdout+stderr of the CALL phase)
-# is appended to <wdir>/transcript. Sets CN_ORC_STATE to OK | NOSEAM | TIMEOUT | POISON.
-_cn_orc_exec() {
-    _cn_od=$1; _cn_orr=$2; _cn_os=$3; _cn_on=$4
-    rm -f "$_cn_od/reached.$_cn_on" "$_cn_od/out.$_cn_on"
-    if [ "$CN_ORC_ISO" = bwrap ]; then
-        timeout --kill-after=2 "$_cn_orc_budget" bwrap --ro-bind / / --bind "$_cn_od" "$_cn_od" --dev /dev --proc /proc --unshare-net --unshare-pid --unshare-ipc --die-with-parent --new-session \
-            env -i HOME="$_cn_od/home" TMPDIR="$_cn_od/tmp" PATH="$_cn_od/poison:/usr/bin:/bin" LC_ALL=C CN_W="$_cn_od/work" CN_ORACLE_TAG="cn-oracle-$_cn_on" \
-            bash --noprofile --norc "$_cn_od/drive.sh" "$_cn_orr" "$_cn_os" "$_cn_od/drive.$_cn_on" "$_cn_od/reached.$_cn_on" \
-            </dev/null >"$_cn_od/out.$_cn_on" 2>&1
-    else
-        (cd "$_cn_od/work" && timeout --kill-after=2 "$_cn_orc_budget" \
-            env -i HOME="$_cn_od/home" TMPDIR="$_cn_od/tmp" PATH="$_cn_od/poison:/usr/bin:/bin" LC_ALL=C CN_W="$_cn_od/work" CN_ORACLE_TAG="cn-oracle-$_cn_on" \
-            bash --noprofile --norc "$_cn_od/drive.sh" "$_cn_orr" "$_cn_os" "$_cn_od/drive.$_cn_on" "$_cn_od/reached.$_cn_on" \
-            </dev/null >"$_cn_od/out.$_cn_on" 2>&1)
-    fi
-    _cn_orc=$?
-    CN_ORC_STATE=OK
-    if [ "$_cn_orc" -eq 124 ] || [ "$_cn_orc" -eq 137 ]; then CN_ORC_STATE=TIMEOUT
-    elif [ ! -e "$_cn_od/reached.$_cn_on" ]; then CN_ORC_STATE=NOSEAM
-    elif [ -s "$_cn_od/poisonhit" ] || grep -q 'CN-POISON-HIT' "$_cn_od/out.$_cn_on" 2>/dev/null; then CN_ORC_STATE=POISON
-    fi
-    if [ -f "$_cn_od/out.$_cn_on" ]; then cat "$_cn_od/out.$_cn_on" >> "$_cn_od/transcript"; fi
     return 0
 }
 
-# _cn_orc_run <reader> <seam> <wdir> <drive...> — all drives; sets CN_ORC_STATE (first non-OK wins) and
-# CN_ORC_NDRIVES, and leaves the concatenated call-phase output in <wdir>/transcript.
-_cn_orc_run() {
-    _cn_rr=$1; _cn_rs=$2; _cn_rw=$3; shift 3
-    _cn_orc_iso
-    CN_ORC_NDRIVES=0
-    _cn_orc_prepare "$_cn_rw" || { CN_ORC_STATE=NOSEAM; return 0; }
-    : > "$_cn_rw/transcript"
-    [ "$#" -gt 0 ] || set -- "$_cn_rs x"
-    _cn_rn=0; _cn_rfirst=OK
-    for _cn_rd in "$@"; do
-        _cn_rn=$((_cn_rn + 1))
-        printf '%s\n' "$_cn_rd" > "$_cn_rw/drive.$_cn_rn"
-        _cn_orc_exec "$_cn_rw" "$_cn_rr" "$_cn_rs" "$_cn_rn"
-        [ "$_cn_rfirst" = OK ] && _cn_rfirst=$CN_ORC_STATE
+# _cn_orc_sbx <wdir> <poison 0|1> <readerdir> <budget> <out> <err> <script-inside> — runs the script in the
+# sandbox. Returns the exit status of timeout(1) (124 on the time budget, 137 when it had to be killed).
+_cn_orc_sbx() {
+    _sx_wd=$1; _sx_poison=$2; _sx_rdir=$3; _sx_budget=$4; _sx_out=$5; _sx_err=$6; _sx_script=$7
+    set -- --unshare-all --die-with-parent --new-session --cap-drop ALL --clearenv \
+        --setenv HOME /home/user --setenv TMPDIR /tmp --setenv LC_ALL C --setenv CN_W /work \
+        --setenv PATH /poison:/usr/bin:/bin --ro-bind /usr /usr --ro-bind /etc /etc
+    for _sx_p in /bin /sbin /lib /lib64 /lib32 /libx32; do
+        if [ -L "$_sx_p" ]; then set -- "$@" --symlink "$(readlink "$_sx_p")" "$_sx_p"
+        elif [ -d "$_sx_p" ]; then set -- "$@" --ro-bind "$_sx_p" "$_sx_p"; fi
     done
-    CN_ORC_STATE=$_cn_rfirst
-    CN_ORC_NDRIVES=$_cn_rn
+    set -- "$@" --proc /proc --dev /dev --tmpfs /tmp --tmpfs /home/user \
+        --ro-bind "$_sx_rdir" "$_sx_rdir" --ro-bind "$_sx_wd/h" /h --bind "$_sx_wd/work" /work \
+        --ro-bind "$_sx_wd/poison" /poison --bind "$_sx_wd/poisonlog" /poisonlog
+    if [ "$_sx_poison" = 1 ]; then
+        for _sx_t in $_cn_orc_poison_tools; do
+            [ -e "/usr/bin/$_sx_t" ] || continue
+            _sx_real=$(readlink -f "/usr/bin/$_sx_t" 2>/dev/null)
+            case $_sx_real in
+                /usr/*) set -- "$@" --ro-bind "$_sx_wd/poison/$_sx_t" "$_sx_real" ;;
+                *) [ -L "/usr/bin/$_sx_t" ] || set -- "$@" --ro-bind "$_sx_wd/poison/$_sx_t" "/usr/bin/$_sx_t" ;;
+            esac
+        done
+    fi
+    set -- "$@" --remount-ro /
+    timeout --kill-after=2 "$_sx_budget" env -i PATH=/usr/bin:/bin bwrap "$@" /usr/bin/bash --noprofile --norc "$_sx_script" \
+        </dev/null >"$_sx_out" 2>"$_sx_err"
+}
+
+# _cn_orc_iso — probes once whether the sandbox works HERE and proves its properties by trying them.
+# Sets CN_ORC_ISO (bwrap|none) and CN_ORC_ISO_WHY (why it is none).
+_cn_orc_iso() {
+    [ -n "$CN_ORC_ISO" ] && return 0
+    CN_ORC_ISO=none; CN_ORC_ISO_WHY='bwrap or timeout is not on PATH'
+    command -v bwrap >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || return 0
+    _cn_iw=$(mktemp -d "${TMPDIR:-/tmp}/cn_orc_iso.XXXXXX") || { CN_ORC_ISO_WHY='no scratch directory'; return 0; }
+    _cn_orc_mk "$_cn_iw" || { CN_ORC_ISO_WHY='cannot lay out the probe directory'; rm -rf "${_cn_iw:?}"; return 0; }
+    # host facts the probe compares against (taken here, outside the sandbox)
+    _cn_hostns=''
+    for _cn_n in net ipc uts pid; do _cn_hostns="$_cn_hostns $_cn_n=$(readlink "/proc/self/ns/$_cn_n" 2>/dev/null)"; done
+    _cn_port=$(awk 'NR>1 && $2 ~ /^0100007F:/ && $4 == "0A" { split($2, a, ":"); print a[2]; exit }' /proc/net/tcp 2>/dev/null)
+    case $_cn_port in ''|*[!0-9A-Fa-f]*) _cn_port=0 ;; *) _cn_port=$(printf '%d' "0x$_cn_port" 2>/dev/null || echo 0) ;; esac
+    cat > "$_cn_iw/h/probe.sh" <<PROBEEOF
+p() { printf 'P:%s:%s\n' "\$1" "\$2"; }
+for n in net ipc uts pid; do
+    case "$_cn_hostns " in *" \$n=\$(readlink /proc/self/ns/\$n) "*) p ns_\$n bad ;; *) p ns_\$n ok ;; esac
+done
+if : > /cn_probe_x 2>/dev/null; then p readonly_root bad; else p readonly_root ok; fi
+if grep -q '^CapEff:[[:space:]]*0*\$' /proc/self/status 2>/dev/null; then p capabilities_dropped ok; else p capabilities_dropped bad; fi
+if : > /usr/cn_probe_x 2>/dev/null || : > /etc/cn_probe_x 2>/dev/null || : > "\$(dirname "\$0")/cn_probe_x" 2>/dev/null; then p write_outside_scratch bad; else p write_outside_scratch ok; fi
+: > /work/cn_probe_ok 2>/dev/null && p write_scratch ok || p write_scratch bad
+if [ -e /run ] || [ -e /var ] || [ -e /home/user/.. -a -e /root ] ; then p no_host_runtime_dirs bad; else p no_host_runtime_dirs ok; fi
+if [ -n "\$(find /usr /etc /tmp /work /h /home -type s 2>/dev/null | head -n 1)" ]; then p no_socket_reachable bad; else p no_socket_reachable ok; fi
+for t in systemd-run busctl dbus-send gdbus; do
+    command -v \$t >/dev/null 2>&1 || continue
+    case \$t in
+      systemd-run) timeout 5 systemd-run --user --collect --quiet true >/dev/null 2>&1 ;;
+      busctl) timeout 5 busctl --user list >/dev/null 2>&1 ;;
+      dbus-send) timeout 5 dbus-send --session --dest=org.freedesktop.DBus --print-reply / org.freedesktop.DBus.ListNames >/dev/null 2>&1 ;;
+      gdbus) timeout 5 gdbus call --session --dest org.freedesktop.DBus --object-path / --method org.freedesktop.DBus.ListNames >/dev/null 2>&1 ;;
+    esac && p host_service_tool_\$t bad || p host_service_tool_\$t ok
+done
+n=\$(awk -F: 'NR>2 { gsub(/ /, "", \$1); if (\$1 != "lo") n++ } END { print n + 0 }' /proc/net/dev)
+[ "\$n" -eq 0 ] && p no_nonloopback_interface ok || p no_nonloopback_interface bad
+if [ $_cn_port -gt 0 ]; then
+    if (exec 3<>/dev/tcp/127.0.0.1/$_cn_port) 2>/dev/null; then p host_loopback_unreachable bad; else p host_loopback_unreachable ok; fi
+fi
+p done ok
+PROBEEOF
+    : > "$_cn_iw/probe.out"
+    _cn_orc_sbx "$_cn_iw" 0 "$_cn_iw/h" 30 "$_cn_iw/o/probe.out" "$_cn_iw/o/probe.err" /h/probe.sh
+    _cn_prc=$?
+    # second sandbox, poison ON: an absolute path to a poisoned tool must reach the stub (rc 97), PATH too
+    cat > "$_cn_iw/h/probe2.sh" <<'PROBEEOF'
+p() { printf 'P:%s:%s\n' "$1" "$2"; }
+for t in git curl ssh; do
+    if [ -e "/usr/bin/$t" ]; then "/usr/bin/$t" --version >/dev/null 2>&1; [ $? -eq 97 ] && p poison_abs_$t ok || p poison_abs_$t bad; fi
+done
+git --version >/dev/null 2>&1; [ $? -eq 97 ] && p poison_path_git ok || p poison_path_git bad
+p done ok
+PROBEEOF
+    _cn_orc_sbx "$_cn_iw" 1 "$_cn_iw/h" 30 "$_cn_iw/o/probe2.out" "$_cn_iw/o/probe2.err" /h/probe2.sh
+    _cn_prc2=$?
+    _cn_pbad=$(cat "$_cn_iw/o/probe.out" "$_cn_iw/o/probe2.out" 2>/dev/null | grep -c ':bad$')
+    _cn_pdone=$(cat "$_cn_iw/o/probe.out" "$_cn_iw/o/probe2.out" 2>/dev/null | grep -c '^P:done:ok$')
+    _cn_pn=$(cat "$_cn_iw/o/probe.out" 2>/dev/null | grep -c '^P:ns_net:ok$')
+    if [ "$_cn_prc" -eq 0 ] && [ "$_cn_prc2" -eq 0 ] && [ "$_cn_pbad" -eq 0 ] && [ "$_cn_pdone" -eq 2 ] && [ "$_cn_pn" -eq 1 ]; then
+        CN_ORC_ISO=bwrap; CN_ORC_ISO_WHY=''
+    else
+        CN_ORC_ISO_WHY="the isolation probe did not hold: rc=$_cn_prc/$_cn_prc2 bad=$_cn_pbad done=$_cn_pdone ($(grep -h ':bad$' "$_cn_iw/o/probe.out" "$_cn_iw/o/probe2.out" 2>/dev/null | tr '\n' ' '))"
+    fi
+    rm -rf "${_cn_iw:?}"
+    return 0
+}
+
+# _cn_orc_script <wdir> <n> <reader> <seam> <drivetext> — writes h/drive.<n>.sh (+ h/drivetext.<n>): the sandboxed bash script.
+_cn_orc_script() {
+    printf '%s\n' "$5" > "$1/h/drivetext.$2"
+    {
+        printf 'exec 0</dev/null\n'
+        printf '. %s >/dev/null 2>&1 </dev/null\n' "$(_cn_q "$3")"
+        printf '\\shopt -u expand_aliases 2>/dev/null\n'
+        printf '\\unalias -a 2>/dev/null\n'
+        printf 'set -o posix 2>/dev/null\n'
+        printf 'unset -f %s 2>/dev/null\n' "$_cn_orc_shadows"
+        printf 'set +o posix 2>/dev/null\n'
+        printf 'trap - EXIT DEBUG ERR RETURN HUP INT TERM PIPE 2>/dev/null\n'
+        printf 'unset BASH_XTRACEFD 2>/dev/null\n'
+        printf '{ set +x +v; } 2>/dev/null\n'
+        printf "PS4='+ '\n"
+        printf 'case $(declare -F %s 2>/dev/null) in ?*) ;; *) exit 97 ;; esac\n' "$(_cn_q "$4")"
+        printf "printf 'CN-BEGIN\\\\n'; printf 'CN-BEGIN\\\\n' >&2\n"
+        printf '. /h/drivetext.%s\n' "$2"
+        printf 'exit 0\n'
+    } > "$1/h/drive.$2.sh"
+}
+
+# _cn_orc_once <wdir> <reader> <seam> <n> — runs ONE drive (text in h/drivetext.<n> is written by the caller via
+# _cn_orc_script). Sets CN_ORC_STATE to OK | NOSEAM | TIMEOUT | POISON and writes <wdir>/trans.<n>: the seam's
+# own call-phase lines (stdout after CN-BEGIN, stderr minus bash diagnostics and xtrace).
+_cn_orc_once() {
+    _cn_od=$1; _cn_orr=$2; _cn_on=$4
+    rm -f "$_cn_od/o/out.$_cn_on" "$_cn_od/o/err.$_cn_on" "$_cn_od/trans.$_cn_on" "$_cn_od/poisonlog/hit"
+    # every drive starts from an EMPTY scratch dir (no state leaks between drives or repetitions)
+    find "${_cn_od:?}/work" -mindepth 1 -delete 2>/dev/null
+    _cn_orc_sbx "$_cn_od" 1 "$(dirname "$_cn_orr")" "$_cn_orc_budget" "$_cn_od/o/out.$_cn_on" "$_cn_od/o/err.$_cn_on" "/h/drive.$_cn_on.sh"
+    _cn_oc=$?
+    CN_ORC_STATE=OK
+    if [ "$_cn_oc" -eq 124 ] || [ "$_cn_oc" -eq 137 ]; then CN_ORC_STATE=TIMEOUT
+    elif ! grep -q -x 'CN-BEGIN' "$_cn_od/o/out.$_cn_on" 2>/dev/null; then CN_ORC_STATE=NOSEAM
+    elif [ -s "$_cn_od/poisonlog/hit" ] || grep -q 'CN-POISON-HIT' "$_cn_od/o/err.$_cn_on" "$_cn_od/o/out.$_cn_on" 2>/dev/null; then CN_ORC_STATE=POISON
+    fi
+    { awk 'b { print } !b && $0 == "CN-BEGIN" { b = 1 }' "$_cn_od/o/out.$_cn_on" 2>/dev/null | grep -v '^+'
+      awk 'b { print } !b && $0 == "CN-BEGIN" { b = 1 }' "$_cn_od/o/err.$_cn_on" 2>/dev/null | grep -v -E '^\+|^[^ ]+: line [0-9]+: |command not found$|numeric argument required$'
+    } > "$_cn_od/trans.$_cn_on"
     return 0
 }
 
@@ -927,34 +1029,72 @@ _cn_orc_count() {
     return 0
 }
 
+# _cn_orc_run <flags> <query> <reader> <seam> <wdir> <drive...> — all drives, CN_ORC_REPS times, stop at the first
+# drive that does not run cleanly. Sets CN_ORC_STATE (OK|NOSEAM|TIMEOUT|POISON|NONDET|GREP), CN_ORC_TOTAL
+# (matching lines over the drives of the first repetition), CN_ORC_NDRIVES.
+_cn_orc_run() {
+    _cn_rf=$1; _cn_rq=$2; _cn_rr=$3; _cn_rs=$4; _cn_rw=$5; shift 5
+    _cn_orc_iso
+    CN_ORC_NDRIVES=0; CN_ORC_TOTAL=0; CN_ORC_STATE=OK
+    _cn_orc_mk "$_cn_rw" || { CN_ORC_STATE=NOSEAM; return 0; }
+    [ "$#" -gt 0 ] || set -- "$_cn_rs x"
+    CN_ORC_NDRIVES=$#
+    _cn_rsig=''
+    _cn_rep=1
+    while [ "$_cn_rep" -le "$_cn_orc_reps" ]; do
+        _cn_rn=0; _cn_rsig_now=''; _cn_rtot=0
+        for _cn_rd in "$@"; do
+            _cn_rn=$((_cn_rn + 1))
+            _cn_orc_script "$_cn_rw" "$_cn_rn" "$_cn_rr" "$_cn_rs" "$_cn_rd"
+            _cn_orc_once "$_cn_rw" "$_cn_rr" "$_cn_rs" "$_cn_rn"
+            if [ "$CN_ORC_STATE" != OK ]; then return 0; fi
+            _cn_orc_count "$_cn_rf" "$_cn_rq" "$_cn_rw/trans.$_cn_rn" || { CN_ORC_STATE=GREP; return 0; }
+            _cn_rtot=$((_cn_rtot + CN_ORC_COUNT))
+            if [ "$CN_ORC_COUNT" -gt 0 ]; then _cn_rsig_now="${_cn_rsig_now}1"; else _cn_rsig_now="${_cn_rsig_now}0"; fi
+        done
+        if [ "$_cn_rep" -eq 1 ]; then _cn_rsig=$_cn_rsig_now; CN_ORC_TOTAL=$_cn_rtot
+        elif [ "$_cn_rsig_now" != "$_cn_rsig" ]; then CN_ORC_STATE=NONDET; return 0; fi
+        _cn_rep=$((_cn_rep + 1))
+    done
+    return 0
+}
+
 # _cn_orc_controls <flags> <seam> <query> <pos> — proves the oracle can see (positive on stdout and stderr), can
-# not see (negative), ignores source-time output and reports an absent seam. Sets CN_ORC_CTRL to OK or the first
-# failed control. Memoised per (flags, seam, query, pos) within a process.
+# not see (negative), ignores source-time output (stdout and stderr), ignores bash diagnostics and xtrace, reports
+# an absent seam, and is not fooled by a reader that shadows the shell's commands. Sets CN_ORC_CTRL to OK or the
+# first failed control. Memoised per (flags, seam, query, pos, budget) within a process.
 CN_ORC_CTRL_KEY=''
 _cn_orc_controls() {
-    _cn_ck="$1|$2|$3|$4"
+    _cn_ck="$1|$2|$3|$4|$_cn_orc_budget|$_cn_orc_reps"
     [ "$_cn_ck" = "$CN_ORC_CTRL_KEY" ] && return 0
     CN_ORC_CTRL=OK
+    case $4 in ''|*[!A-Za-z0-9_.:-]*) CN_ORC_CTRL="the positive token [$4] has characters outside [A-Za-z0-9_.:-]"; return 0 ;; esac
     _cn_cw=$(mktemp -d "${TMPDIR:-/tmp}/cn_orc_ctl.XXXXXX") || { CN_ORC_CTRL="no scratch directory"; return 0; }
     _cn_cs=$2; _cn_cq=$3; _cn_cp=$4
-    printf '%s() { printf "%%s\\n" "%s"; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/pos_out.sh"
-    printf '%s() { printf "%%s\\n" "%s" >&2; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/pos_err.sh"
-    printf '%s() { printf "%%s\\n" "unrelated_zz_value"; }\n' "$_cn_cs" > "$_cn_cw/neg.sh"
-    printf 'echo "%s"\n%s() { :; }\n' "$_cn_cp" "$_cn_cs" > "$_cn_cw/srcphase.sh"
-    printf 'other_fn() { :; }\n' > "$_cn_cw/noseam.sh"
-    for _cn_c in pos_out pos_err neg srcphase noseam; do
+    mkdir -p "$_cn_cw/r"
+    printf '%s() { printf "%%s\\n" "%s"; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/r/pos_out.sh"
+    printf '%s() { printf "%%s\\n" "%s" >&2; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/r/pos_err.sh"
+    printf '%s() { printf "%%s\\n" "unrelated_zz_value"; }\n' "$_cn_cs" > "$_cn_cw/r/neg.sh"
+    printf 'echo "%s"\n%s() { :; }\n' "$_cn_cp" "$_cn_cs" > "$_cn_cw/r/srcphase.sh"
+    printf 'echo "%s" >&2\n%s() { :; }\n' "$_cn_cp" "$_cn_cs" > "$_cn_cw/r/srcerr.sh"
+    printf 'other_fn() { :; }\n' > "$_cn_cw/r/noseam.sh"
+    printf '%s() { return %s; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/r/diag_return.sh"
+    printf '%s() { %s; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/r/diag_cnf.sh"
+    printf 'set -x\n%s() { [ "$1" = "%s" ]; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/r/xtrace.sh"
+    printf 'type() { echo function; }\ndeclare() { echo "%s"; }\ncommand_not_found_handle() { echo "%s"; return 127; }\n' "$_cn_cs" "$_cn_cp" > "$_cn_cw/r/shadow.sh"
+    _cn_save_reps=$_cn_orc_reps; _cn_orc_reps=1
+    for _cn_c in pos_out pos_err neg srcphase srcerr noseam diag_return diag_cnf xtrace shadow; do
         mkdir -p "$_cn_cw/w.$_cn_c"
-        _cn_orc_run "$_cn_cw/$_cn_c.sh" "$_cn_cs" "$_cn_cw/w.$_cn_c"
-        _cn_cst=$CN_ORC_STATE
-        _cn_cnt=0
-        if [ -f "$_cn_cw/w.$_cn_c/transcript" ]; then _cn_orc_count "$1" "$_cn_cq" "$_cn_cw/w.$_cn_c/transcript"; _cn_cnt=$CN_ORC_COUNT; fi
+        _cn_orc_run "$1" "$_cn_cq" "$_cn_cw/r/$_cn_c.sh" "$_cn_cs" "$_cn_cw/w.$_cn_c"
+        _cn_cst=$CN_ORC_STATE; _cn_cnt=${CN_ORC_TOTAL:-0}
         case $_cn_c in
-            pos_out|pos_err) { [ "$_cn_cst" = OK ] && [ "${_cn_cnt:-0}" -ge 1 ]; } || CN_ORC_CTRL="positive control $_cn_c did not emit (state=$_cn_cst count=${_cn_cnt:-0})" ;;
-            neg|srcphase) { [ "$_cn_cst" = OK ] && [ "${_cn_cnt:-0}" -eq 0 ]; } || CN_ORC_CTRL="negative control $_cn_c was seen as emitting (state=$_cn_cst count=${_cn_cnt:-0})" ;;
-            noseam) [ "$_cn_cst" = NOSEAM ] || CN_ORC_CTRL="an absent seam was not reported NOSEAM (state=$_cn_cst)" ;;
+            pos_out|pos_err) { [ "$_cn_cst" = OK ] && [ "$_cn_cnt" -ge 1 ]; } || CN_ORC_CTRL="positive control $_cn_c did not emit (state=$_cn_cst count=$_cn_cnt)" ;;
+            neg|srcphase|srcerr|diag_return|diag_cnf|xtrace) { [ "$_cn_cst" = OK ] && [ "$_cn_cnt" -eq 0 ]; } || CN_ORC_CTRL="negative control $_cn_c was seen as emitting (state=$_cn_cst count=$_cn_cnt)" ;;
+            noseam|shadow) [ "$_cn_cst" = NOSEAM ] || CN_ORC_CTRL="an absent seam was not reported NOSEAM in control $_cn_c (state=$_cn_cst)" ;;
         esac
         [ "$CN_ORC_CTRL" = OK ] || break
     done
+    _cn_orc_reps=$_cn_save_reps
     rm -rf "${_cn_cw:?}"
     CN_ORC_CTRL_KEY=$_cn_ck
     return 0
@@ -996,36 +1136,45 @@ cn_certified_emission() {
     cn_certified_absence_noncarrier_scoped "$_cn_es" "$_cn_ef" "$_cn_en" "$_cn_eq" "$_cn_er"
     CN_LEXICAL_RESULT=$CN_RESULT
     _cn_orc_iso
+    if [ "$CN_ORC_ISO" != bwrap ]; then
+        CN_RESULT=INSTRUMENT_BLIND
+        CN_DETAIL="no isolation here (isolation=none: $CN_ORC_ISO_WHY): the reader was NOT run, because an unisolated run would give it this host's file system and network and its output could not be trusted as evidence; the emission cannot be decided"
+        return 3
+    fi
     _cn_orc_controls "$_cn_ef" "$_cn_es" "$_cn_eq" "$_cn_ep"
     if [ "$CN_ORC_CTRL" != OK ]; then
         CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the runtime oracle failed its own control: $CN_ORC_CTRL"; return 3
     fi
     _cn_ew=$(mktemp -d "${TMPDIR:-/tmp}/cn_orc.XXXXXX") || { CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="no scratch directory"; return 3; }
-    _cn_orc_run "$_cn_er" "$_cn_es" "$_cn_ew" "$@"
-    _cn_est=$CN_ORC_STATE; _cn_nd=${CN_ORC_NDRIVES:-0}
-    _cn_ecn=0; _cn_ecr=0
-    if [ -f "$_cn_ew/transcript" ]; then _cn_orc_count "$_cn_ef" "$_cn_eq" "$_cn_ew/transcript"; _cn_ecr=$?; _cn_ecn=$CN_ORC_COUNT; fi
+    # per-reader canary: an UNDEFINED seam name through the same path must be reported absent and print nothing
+    mkdir -p "$_cn_ew/canary"
+    _cn_save_reps=$_cn_orc_reps; _cn_orc_reps=1
+    _cn_orc_run "$_cn_ef" "$_cn_eq" "$_cn_er" "${_cn_es}_cn_canary_undefined" "$_cn_ew/canary"
+    _cn_orc_reps=$_cn_save_reps
+    if [ "$CN_ORC_STATE" != NOSEAM ] || [ "${CN_ORC_TOTAL:-0}" -ne 0 ]; then
+        rm -rf "${_cn_ew:?}"
+        CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND
+        CN_DETAIL="the reader makes an undefined command look defined or prints the code for it (canary state=$CN_ORC_STATE count=${CN_ORC_TOTAL:-0}): a handler for unknown commands, a shadowed builtin or similar; nothing it prints can be attributed to the seam"
+        return 3
+    fi
+    mkdir -p "$_cn_ew/run"
+    _cn_orc_run "$_cn_ef" "$_cn_eq" "$_cn_er" "$_cn_es" "$_cn_ew/run" "$@"
+    _cn_est=$CN_ORC_STATE; _cn_nd=${CN_ORC_NDRIVES:-0}; CN_COUNT=${CN_ORC_TOTAL:-0}
     rm -rf "${_cn_ew:?}"
-    CN_COUNT=${_cn_ecn:-0}
     _cn_isod="isolation=$CN_ORC_ISO"
     case $_cn_est in
-        NOSEAM)  CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the sandboxed bash could not call $_cn_es after sourcing the reader (not defined, or the reader exited while being sourced); $_cn_isod"; return 3 ;;
+        NOSEAM)  CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the sandboxed bash could not call $_cn_es after sourcing the reader (not defined as a function, or the reader exited while being sourced); $_cn_isod"; return 3 ;;
         TIMEOUT) CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the reader or the seam exceeded the oracle time budget; $_cn_isod"; return 3 ;;
-        POISON)  CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the seam called a poisoned tool (network, vcs, privilege or container client): its behaviour depends on the host, so it is undecided; $_cn_isod"; return 3 ;;
+        POISON)  CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the seam called a poisoned tool (network, vcs, privilege, container or host-service client): its behaviour depends on the host, so it is undecided; $_cn_isod"; return 3 ;;
+        NONDET)  CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the repetitions of the same drives disagreed (a dependence on randomness or the clock): no verdict can be attributed to the seam; $_cn_isod"; return 3 ;;
+        GREP)    CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="grep errored on the oracle transcript (invalid query or flags)"; return 3 ;;
     esac
-    if [ "$_cn_ecr" -ge 2 ]; then
-        CN_ORACLE_RESULT=BLIND; CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="grep errored on the oracle transcript (invalid query or flags)"; return 3
-    fi
     if [ "$CN_COUNT" -gt 0 ]; then CN_ORACLE_RESULT=EMIT; else CN_ORACLE_RESULT=NOEMIT; fi
     case "$CN_ORACLE_RESULT/$CN_LEXICAL_RESULT" in
-        EMIT/PRESENT|EMIT/INSTRUMENT_BLIND)
-            CN_RESULT=PRESENT
-            CN_DETAIL="run-time: a sandboxed bash sourced the reader and called $_cn_es under $_cn_nd probe drive(s); $CN_COUNT output line(s) matched the query; source pre-filter: $CN_LEXICAL_RESULT; $_cn_isod. Evidence for those drives only, not that the emission is correct end to end"
-            return 0 ;;
         EMIT/*)
-            CN_RESULT=INSTRUMENT_BLIND
-            CN_DETAIL="run time and source disagree: $_cn_es printed a match under the probe drive(s) but the source pre-filter finds none in non-comment code of its body ($CN_LEXICAL_RESULT); undecided, never PASS; $_cn_isod"
-            return 3 ;;
+            CN_RESULT=PRESENT
+            CN_DETAIL="run-time: a sandboxed bash sourced the reader and called $_cn_es under $_cn_nd probe drive(s) ($_cn_orc_reps repetition(s), identical); $CN_COUNT output line(s) of the seam matched the query; source pre-filter (information only): $CN_LEXICAL_RESULT; $_cn_isod. Evidence for those drives only, not that the emission is correct end to end"
+            return 0 ;;
         NOEMIT/ABSENT)
             CN_RESULT=ABSENT
             CN_DETAIL="run-time: $_cn_es printed no match under $_cn_nd probe drive(s) and the source pre-filter finds none in its body (both halves agree); $_cn_isod. Not observed emitting under those drives"

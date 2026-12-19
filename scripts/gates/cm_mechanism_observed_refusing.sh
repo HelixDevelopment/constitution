@@ -200,13 +200,21 @@ elif [ ! -r "$READER" ]; then
 else
     # shellcheck disable=SC1091
     . "$SELF_DIR/lib/cbg_seam_drives.sh"
-    cn_certified_emission cbg_validate_waiver -E "$_a5_needle" 'mechanism_NEVER_OBSERVED_REFUSING' mechanism_NEVER_OBSERVED_REFUSING "$READER" \
-        "$CBG_D1" "$CBG_D2" "$CBG_D3" "$CBG_D4" "$CBG_D5" "$CBG_D6" "$CBG_D7"
-    case $CN_RESULT in
-        PRESENT) cn_pass MOR-A5-WIRED-AT-SEAM "the cbg_validate_waiver seam printed the FR-007 refusal reason when called in a sandbox ($CN_DETAIL)" ;;
-        ABSENT) cn_fail MOR-A5-WIRED-AT-SEAM "cbg_validate_waiver in $READER was not observed printing mechanism_NEVER_OBSERVED_REFUSING: it printed no match when a sandboxed bash called it under the probe drives, and non-comment code of its body has none ($CN_DETAIL). §11.4.108: source-present is not runtime-active. HONEST READING: wiring these codes into the waiver validator is owed work tracked as CON-PENDING-NEEDLE-GATES (seam identity DECIDED: cbg_validate_waiver; wire the codes into it); this gate is working." ;;
-        *) cn_blind MOR-A5-WIRED-AT-SEAM "the emission cannot be decided ($CN_RESULT: $CN_DETAIL) — the instrument cannot decide here, so any zero says NOTHING (§11.4.201(7)(b))" ;;
-    esac
+    # the drive set is PINNED: exactly CBG_DRIVE_COUNT (7) non-empty drives; a lib that drops, empties or adds a drive is BLIND
+    set -- "$CBG_D1" "$CBG_D2" "$CBG_D3" "$CBG_D4" "$CBG_D5" "$CBG_D6" "$CBG_D7"
+    _a5_dok=1; [ "$#" -eq 7 ] && [ "${CBG_DRIVE_COUNT:-0}" = 7 ] || _a5_dok=0
+    for _a5_d in "$@"; do [ -n "$_a5_d" ] || _a5_dok=0; done
+    if [ "$_a5_dok" -ne 1 ]; then
+        cn_blind MOR-A5-WIRED-AT-SEAM "the probe drive set is not the pinned 7 non-empty drives (count=$# CBG_DRIVE_COUNT=${CBG_DRIVE_COUNT:-unset}): lib/cbg_seam_drives.sh was changed — the emission cannot be decided"
+    else
+        cn_certified_emission cbg_validate_waiver -E "$_a5_needle" 'mechanism_NEVER_OBSERVED_REFUSING' mechanism_NEVER_OBSERVED_REFUSING "$READER" \
+            "$@"
+        case $CN_RESULT in
+            PRESENT) cn_pass MOR-A5-WIRED-AT-SEAM "the cbg_validate_waiver seam printed the FR-007 refusal reason when called in a sandbox ($CN_DETAIL)" ;;
+            ABSENT) cn_fail MOR-A5-WIRED-AT-SEAM "cbg_validate_waiver in $READER was not observed printing mechanism_NEVER_OBSERVED_REFUSING: it printed no match when a sandboxed bash called it under the probe drives, and non-comment code of its body has none ($CN_DETAIL). §11.4.108: source-present is not runtime-active. HONEST READING: wiring these codes into the waiver validator is owed work tracked as CON-PENDING-NEEDLE-GATES (seam identity DECIDED: cbg_validate_waiver; wire the codes into it); this gate is working." ;;
+            *) cn_blind MOR-A5-WIRED-AT-SEAM "the emission cannot be decided ($CN_RESULT: $CN_DETAIL) — the instrument cannot decide here, so any zero says NOTHING (§11.4.201(7)(b))" ;;
+        esac
+    fi
 fi
 
 cn_summary "$GATE_ID"

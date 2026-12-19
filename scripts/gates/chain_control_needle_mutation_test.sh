@@ -100,21 +100,71 @@ M = [
  ("RM19_scope_check_lenient", 'if ! _cn_scope_ok "$_cn_scope"; then', 'if false; then'),
  ("RM20_um_scan_from_line1", 'for (i = UML; i <= N; i++) {', 'for (i = N; i <= N; i++) {'),
  # --- round-5 runtime oracle (cn_certified_emission): each mutant attacks one property of the oracle
- ("O01_emit_lexabsent_is_pass", 'EMIT/PRESENT|EMIT/INSTRUMENT_BLIND)', 'EMIT/PRESENT|EMIT/INSTRUMENT_BLIND|EMIT/ABSENT)'),
+ ("O01_emit_lexabsent_not_pass", '        EMIT/*)\n', '        EMIT/PRESENT)\n'),
  ("O02_noemit_lexpresent_is_fail", 'NOEMIT/ABSENT)', 'NOEMIT/ABSENT|NOEMIT/PRESENT)'),
- ("O03_timeout_ignored", 'if [ "$_cn_orc" -eq 124 ] || [ "$_cn_orc" -eq 137 ]; then CN_ORC_STATE=TIMEOUT', 'if [ "$_cn_orc" -eq 9999 ]; then CN_ORC_STATE=TIMEOUT'),
- ("O04_source_phase_output_counted", '. "$reader" >/dev/null 2>&1 </dev/null', '. "$reader" </dev/null'),
- ("O05_poison_ignored", 'elif [ -s "$_cn_od/poisonhit" ] || grep -q', 'elif false && grep -q'),
- ("O06_noseam_not_checked", 'elif [ ! -e "$_cn_od/reached.$_cn_on" ]; then CN_ORC_STATE=NOSEAM', 'elif false; then CN_ORC_STATE=NOSEAM'),
+ ("O03_timeout_ignored", 'if [ "$_cn_oc" -eq 124 ] || [ "$_cn_oc" -eq 137 ]; then CN_ORC_STATE=TIMEOUT', 'if [ "$_cn_oc" -eq 9999 ]; then CN_ORC_STATE=TIMEOUT'),
+ ("O04_source_phase_stderr_counted", "'. %s >/dev/null 2>&1 </dev/null\\n'", "'. %s </dev/null\\n'"),
+ ("O05_poison_ignored", "elif [ -s \"$_cn_od/poisonlog/hit\" ] || grep -q 'CN-POISON-HIT'", "elif false && grep -q 'CN-POISON-HIT'"),
+ ("O06_noseam_not_checked", "elif ! grep -q -x 'CN-BEGIN' \"$_cn_od/o/out.$_cn_on\" 2>/dev/null; then CN_ORC_STATE=NOSEAM", "elif false; then CN_ORC_STATE=NOSEAM"),
  ("O07_controls_skipped", 'if [ "$CN_ORC_CTRL" != OK ]; then\n        CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the runtime oracle failed its own control', 'if false; then\n        CN_RESULT=INSTRUMENT_BLIND; CN_DETAIL="the runtime oracle failed its own control'),
- ("O08_negative_control_dropped", 'neg|srcphase) { [ "$_cn_cst" = OK ] &&', 'neg|srcphase) true || { [ "$_cn_cst" = OK ] &&'),
+ ("O08_negative_control_dropped", 'neg|srcphase|srcerr|diag_return|diag_cnf|xtrace) { [ "$_cn_cst" = OK ] &&', 'neg|srcphase|srcerr|diag_return|diag_cnf|xtrace) true || { [ "$_cn_cst" = OK ] &&'),
  ("O09_positive_control_dropped", 'pos_out|pos_err) { [ "$_cn_cst" = OK ] &&', 'pos_out|pos_err) true || { [ "$_cn_cst" = OK ] &&'),
- ("O10_network_not_unshared", '"$_cn_orc_budget" bwrap --ro-bind / / --bind "$_cn_od" "$_cn_od" --dev /dev --proc /proc --unshare-net --unshare-pid', '"$_cn_orc_budget" bwrap --ro-bind / / --bind "$_cn_od" "$_cn_od" --dev /dev --proc /proc --unshare-pid'),
- ("O11_root_writable", 'bwrap --ro-bind / / --bind "$_cn_od" "$_cn_od" --dev', 'bwrap --bind / / --bind "$_cn_od" "$_cn_od" --dev'),
+ ("O10_network_not_unshared", '--unshare-all --die-with-parent', '--unshare-user --unshare-pid --unshare-ipc --unshare-uts --unshare-cgroup --die-with-parent'),
+ ("O11_root_not_remounted_ro", '    set -- "$@" --remount-ro /\n', ''),
  ("O12_source_pre_filter_dropped", 'cn_certified_absence_noncarrier_scoped "$_cn_es" "$_cn_ef" "$_cn_en" "$_cn_eq" "$_cn_er"\n    CN_LEXICAL_RESULT=$CN_RESULT', 'CN_RESULT=PRESENT\n    CN_LEXICAL_RESULT=$CN_RESULT'),
- ("O13_stdin_not_devnull", 'bash --noprofile --norc "$_cn_od/drive.sh" "$_cn_orr" "$_cn_os" "$_cn_od/drive.$_cn_on" "$_cn_od/reached.$_cn_on" \\\n            </dev/null >"$_cn_od/out.$_cn_on" 2>&1\n    else', 'bash --noprofile --norc "$_cn_od/drive.sh" "$_cn_orr" "$_cn_os" "$_cn_od/drive.$_cn_on" "$_cn_od/reached.$_cn_on" \\\n            >"$_cn_od/out.$_cn_on" 2>&1\n    else'),
+ ("O13_stdin_and_exec_stdin_open", [' </dev/null >"$_sx_out" 2>"$_sx_err"', "printf 'exec 0</dev/null\\n'\n"], [' >"$_sx_out" 2>"$_sx_err"', ":\n"]),
  ("O14_parse_check_dropped", 'if ! bash -n "$_cn_er" 2>/dev/null; then', 'if false; then'),
- ("O15_env_not_cleared", 'bwrap --ro-bind / / --bind "$_cn_od" "$_cn_od" --dev /dev --proc /proc --unshare-net --unshare-pid --unshare-ipc --die-with-parent --new-session \\\n            env -i HOME', 'bwrap --ro-bind / / --bind "$_cn_od" "$_cn_od" --dev /dev --proc /proc --unshare-net --unshare-pid --unshare-ipc --die-with-parent --new-session \\\n            env HOME'),
+ ("O15_env_not_cleared", ['env -i PATH=/usr/bin:/bin bwrap "$@"', '--clearenv '], ['bwrap "$@"', '']),
+ # --- v3 structural-replacement mutants: the 30 reviewer library mutants RV01..RV30 re-expressed on the v3 text, plus new ones
+ ("RV01_no_die_with_parent", ' --die-with-parent', ''),
+ ("RV02_no_pid_namespace", '--unshare-all --die-with-parent', '--unshare-user --unshare-ipc --unshare-uts --unshare-net --unshare-cgroup --die-with-parent'),
+ ("RV03_no_new_session", ' --new-session', ''),
+ ("RV04_no_ipc_namespace", '--unshare-all --die-with-parent', '--unshare-user --unshare-pid --unshare-uts --unshare-net --unshare-cgroup --die-with-parent'),
+ ("RV05_isolation_none_runs_reader", 'if [ "$CN_ORC_ISO" != bwrap ]; then\n        CN_RESULT=INSTRUMENT_BLIND\n        CN_DETAIL="no isolation here', 'if false; then\n        CN_RESULT=INSTRUMENT_BLIND\n        CN_DETAIL="no isolation here'),
+ ("RV06_timeout_124_only", 'if [ "$_cn_oc" -eq 124 ] || [ "$_cn_oc" -eq 137 ]; then', 'if [ "$_cn_oc" -eq 124 ]; then'),
+ ("RV07_timeout_137_only", 'if [ "$_cn_oc" -eq 124 ] || [ "$_cn_oc" -eq 137 ]; then', 'if [ "$_cn_oc" -eq 137 ]; then'),
+ ("RV08_no_kill_after", 'timeout --kill-after=2 "$_sx_budget"', 'timeout "$_sx_budget"'),
+ ("RV09_last_state_wins", '            if [ "$CN_ORC_STATE" != OK ]; then return 0; fi\n', '            :\n'),
+ ("RV10_first_drive_only", 'for _cn_rd in "$@"; do', 'for _cn_rd in "$1"; do'),
+ ("RV11_poison_file_leg_dropped", '[ -s "$_cn_od/poisonlog/hit" ] || grep', 'false || grep'),
+ ("RV12_poison_stderr_leg_dropped", "grep -q 'CN-POISON-HIT' \"$_cn_od/o/err.$_cn_on\" \"$_cn_od/o/out.$_cn_on\" 2>/dev/null; then CN_ORC_STATE=POISON", "false; then CN_ORC_STATE=POISON"),
+ ("RV13_poison_list_no_git", 'curl wget nc ncat socat telnet ftp ssh scp sftp rsync git sudo', 'curl wget nc ncat socat telnet ftp ssh scp sftp rsync sudo'),
+ ("RV14_poison_list_no_ssh", ' ssh scp sftp rsync', ' scp sftp rsync'),
+ ("RV15_pos_err_control_dropped", 'pos_out|pos_err) { [ "$_cn_cst" = OK ] && [ "$_cn_cnt" -ge 1 ]; }', 'pos_out) { [ "$_cn_cst" = OK ] && [ "$_cn_cnt" -ge 1 ]; }'),
+ ("RV16_srcphase_control_dropped", 'neg|srcphase|srcerr', 'neg|srcerr'),
+ ("RV17_noseam_control_dropped", 'noseam|shadow) [ "$_cn_cst" = NOSEAM ]', 'shadow) [ "$_cn_cst" = NOSEAM ]'),
+ ("RV18_neg_control_dropped", 'neg|srcphase|srcerr', 'srcphase|srcerr'),
+ ("RV19_ctrl_memo_key_without_seam", '_cn_ck="$1|$2|$3|$4|$_cn_orc_budget|$_cn_orc_reps"', '_cn_ck="$1|$3|$4|$_cn_orc_budget|$_cn_orc_reps"'),
+ ("RV20_noseam_control_accepts_ok", 'noseam|shadow) [ "$_cn_cst" = NOSEAM ]', 'noseam|shadow) [ "$_cn_cst" = NOSEAM ] || [ "$_cn_cst" = OK ]'),
+ ("RV21_emit_needs_two_lines", 'if [ "$CN_COUNT" -gt 0 ]; then CN_ORACLE_RESULT=EMIT', 'if [ "$CN_COUNT" -gt 1 ]; then CN_ORACLE_RESULT=EMIT'),
+ ("RV22_grep_error_ignored", 'if [ "$_cn_ocr" -ge 2 ]; then CN_ORC_COUNT=0; return 2; fi', 'if false; then CN_ORC_COUNT=0; return 2; fi'),
+ ("RV23_negative_token_check_dropped", '[ "${_cn_nn:-0}" -ne 0 ]', 'false'),
+ ("RV24_positive_token_check_dropped", '[ "${_cn_pn:-0}" -lt 1 ] ||', 'false ||'),
+ ("RV25_noemit_lexblind_is_fail", 'NOEMIT/ABSENT)', 'NOEMIT/ABSENT|NOEMIT/INSTRUMENT_BLIND)'),
+ ("RV26_emit_lexblind_is_blind", '        EMIT/*)\n', '        EMIT/PRESENT|EMIT/ABSENT)\n'),
+ ("RV27_noseam_needs_status_97", "case $(declare -F %s 2>/dev/null) in ?*) ;; *) exit 97 ;; esac", "case $(declare -F %s 2>/dev/null) in ?*) ;; *) : ;; esac"),
+ ("RV28_source_phase_stdout_counted", "awk 'b { print } !b && $0 == \"CN-BEGIN\" { b = 1 }' \"$_cn_od/o/out.$_cn_on\"", "awk '{ print }' \"$_cn_od/o/out.$_cn_on\""),
+ ("RV29_call_phase_stderr_not_counted", "awk 'b { print } !b && $0 == \"CN-BEGIN\" { b = 1 }' \"$_cn_od/o/err.$_cn_on\" 2>/dev/null | grep -v -E '^\\+|^[^ ]+: line [0-9]+: |command not found$|numeric argument required$'", "true"),
+ ("RV30_budget_one_second", '_cn_orc_budget=20', '_cn_orc_budget=1'),
+ ("O16_diag_lines_counted", "|^[^ ]+: line [0-9]+: |command not found$|numeric argument required$'", "'"),
+ ("O17_xtrace_stderr_counted", "grep -v -E '^\\+|", "grep -v -E '"),
+ ("O18_xtrace_stdout_counted", "' \"$_cn_od/o/out.$_cn_on\" 2>/dev/null | grep -v '^+'", "' \"$_cn_od/o/out.$_cn_on\" 2>/dev/null"),
+ ("O19_canary_dropped", 'if [ "$CN_ORC_STATE" != NOSEAM ] || [ "${CN_ORC_TOTAL:-0}" -ne 0 ]; then', 'if false; then'),
+ ("O20_determinism_check_dropped", 'elif [ "$_cn_rsig_now" != "$_cn_rsig" ]; then CN_ORC_STATE=NONDET; return 0; fi', 'fi'),
+ ("O21_one_repetition", 'case ${CN_ORC_REPS:-3} in \'\'|*[!0-9]*|0) _cn_orc_reps=3 ;;', 'case ${CN_ORC_REPS:-3} in \'\'|*[!0-9]*|0) _cn_orc_reps=1 ;;'),
+ ("O22_no_capability_drop", ' --cap-drop ALL', ''),
+ ("O23_no_tmpfs_home", ' --tmpfs /home/user', ''),
+ ("O24_reader_dir_writable", '--ro-bind "$_sx_rdir" "$_sx_rdir"', '--bind "$_sx_rdir" "$_sx_rdir"'),
+ ("O25_work_dir_readonly", '--bind "$_sx_wd/work" /work', '--ro-bind "$_sx_wd/work" /work'),
+ ("O26_abs_path_poison_dropped", 'if [ "$_sx_poison" = 1 ]; then', 'if [ "$_sx_poison" = 9 ]; then'),
+ ("O27_drive_state_leaks", '    find "${_cn_od:?}/work" -mindepth 1 -delete 2>/dev/null\n', ''),
+ ("O28_alias_hardening_dropped", "        printf '\\\\shopt -u expand_aliases 2>/dev/null\\n'\n        printf '\\\\unalias -a 2>/dev/null\\n'\n", ""),
+ ("O29_shadow_unset_dropped", "        printf 'unset -f %s 2>/dev/null\\n' \"$_cn_orc_shadows\"\n", ""),
+ ("O30_posix_mode_dropped", "        printf 'set -o posix 2>/dev/null\\n'\n", ""),
+ ("O31_trap_clear_dropped", "        printf 'trap - EXIT DEBUG ERR RETURN HUP INT TERM PIPE 2>/dev/null\\n'\n", ""),
+ ("O32_xtrace_off_dropped", "        printf 'unset BASH_XTRACEFD 2>/dev/null\\n'\n        printf '{ set +x +v; } 2>/dev/null\\n'\n", ""),
+ ("O34_stderr_pre_begin_counted", 'awk \'b { print } !b && $0 == "CN-BEGIN" { b = 1 }\' "$_cn_od/o/err.$_cn_on" 2>/dev/null |', 'cat "$_cn_od/o/err.$_cn_on" 2>/dev/null |'),
+ ("O33_pid1_reap_isolated_dropped_proc", ' --proc /proc', ''),
  # --- round-5 lexer properties (R4-1, R4-2, R4-3, R4-7)
  ("R5-1_function_name_brace_not_counted", 'begin_candidate(FNSC, FNSL); cmdpos = 0 }\n        else cmdpos = 1', 'begin_candidate(FNSC, FNSL); cmdpos = 0 }\n        else cmdpos = 0'),
  ("R5-2_arith_for_not_recognised", '(cmdpos || cmdw == "for" || cmdw == "select") && scst == 0', '(cmdpos) && scst == 0'),
@@ -127,11 +177,16 @@ M = [
  ("R3-1_procsub_redirect_pending", 'redirpend = 0; push("C", 0, ""); cmdpos = 1; return }\n        if (c2 == ">"', 'push("C", 0, ""); cmdpos = 1; return }\n        if (c2 == ">"'),
 ]
 for i, (mid, old, new) in enumerate(M):
-    n = lib.count(old)
-    if n != 1:
-        open(os.path.join(out, mid + ".INAPPLICABLE"), "w").write("old text occurs %d times\n" % n)
+    olds = old if isinstance(old, list) else [old]
+    news = new if isinstance(new, list) else [new]
+    bad = [(o, lib.count(o)) for o in olds if lib.count(o) != 1]
+    if bad:
+        open(os.path.join(out, mid + ".INAPPLICABLE"), "w").write("old text occurs %s times (site %r)\n" % (bad[0][1], bad[0][0][:60]))
         continue
-    open(os.path.join(out, mid + ".lib"), "w").write(lib.replace(old, new))
+    mut = lib
+    for o, nw in zip(olds, news):
+        mut = mut.replace(o, nw)
+    open(os.path.join(out, mid + ".lib"), "w").write(mut)
 PYEOF
 python3 -I "$W/mk.py" "$LIBSRC" "$W" || { echo "HARNESS-ERROR mutant generation failed"; exit 2; }
 inap=$(ls "$W"/*.INAPPLICABLE 2>/dev/null | wc -l)
@@ -157,7 +212,14 @@ run_one() { # run_one <id>
         echo "KILLED  $m by fixtures ($(grep -c '^BAD' "$W/$m.fx") BAD rows)" > "$W/$m.res"; return
     fi
     if ! sh "$L" --selftest > "$W/$m.st" 2>&1; then echo "KILLED  $m by selftest" > "$W/$m.res"; return; fi
-    if ! timeout 300 bash "$ORAC" --lib "$L" --quick > "$W/$m.or" 2>&1; then echo "KILLED  $m by the oracle test ($(grep -c '^BAD' "$W/$m.or") BAD rows)" > "$W/$m.res"; return; fi
+    timeout 900 bash "$ORAC" --lib "$L" --quick --stop-on-bad > "$W/$m.or" 2>&1
+    _rc=$?
+    if [ "$_rc" -ne 0 ]; then
+        # a kill needs an observed BAD row; a timeout or a crash without one is NOT counted (it would reward slowness or a broken harness)
+        if grep -q '^BAD' "$W/$m.or"; then echo "KILLED  $m by the oracle test ($(grep -c '^BAD' "$W/$m.or") BAD rows)" > "$W/$m.res"
+        else echo "SURVIVED $m (oracle test failed with rc=$_rc but printed no BAD row: not a proven kill)" > "$W/$m.res"; fi
+        return
+    fi
     echo "SURVIVED $m" > "$W/$m.res"
 }
 if [ -n "${CN_MUT_ONLY:-}" ]; then   # developer filter: only mutants whose id matches this extended regex
@@ -180,6 +242,7 @@ eq_proof() { # eq_proof <id> -> prints the proof text for a mutant proved equiva
     case $1 in
       RM01_fnkw_brace_counted) printf '%s' 'the mutated assignment (cmdpos after the scope name in a "function NAME" header) is dead: begin_candidate() sets scst=1 and the next word_event takes the scst branch, which assigns cmdpos=1 itself or ends in um(); every operator character assigns cmdpos on its own. Measured, not proved by exhaustion: 12 header variants (brace on the next line, ";", "&", "|", "( )", comment, double blank line, quoted word) and all 211 corpus fixtures give identical lexical and oracle results on the mutant and the original.' ;;
       RM16_esac_any_frame) printf '%s' 'the two conditions differ only when a command-position "esac" sits in a frame that has no open case; bash rejects that text ("syntax error near unexpected token esac"), and cn_certified_emission runs bash -n before the lexical half, so the difference is unreachable through the gates. An "esac" in pattern position (c1..c3 probes) is INSTRUMENT_BLIND for both. Argued from the grammar plus measured on the probes; not an exhaustive proof.' ;;
+      O28_alias_hardening_dropped) printf '%s' 'the two removed lines (shopt -u expand_aliases, unalias -a) are redundant defence in depth: the generated script runs `set -o posix` then `set +o posix` before any harness line is parsed, and leaving posix mode turns expand_aliases off in a non-interactive bash, so no alias a reader defined can expand afterwards. Measured on this bash: a reader that sets expand_aliases and alias printf=true, followed by set -o posix / set +o posix, leaves a later printf unexpanded, while without the posix toggle the same printf is swallowed; O30 (posix toggle dropped) is killed. Measured, not proved from the bash source: a bash that keeps expand_aliases across that toggle would make the mutant non-equivalent, and row OC-alias-on-printf-seam-still-found would then kill it' ;;
     esac
 }
 for m in $ids; do

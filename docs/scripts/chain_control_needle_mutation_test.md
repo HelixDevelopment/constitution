@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T00:00:00Z |
+| Last modified | 2026-12-19T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -40,4 +40,4 @@ A survivor is a lexer branch no fixture row observes: add a fixture row that dis
 
 ## Last verified
 
-2026-12-19 (round 5) — executed: `MUTATION-SUMMARY mutants=88 killed=86 survived=0 invalid=0 equivalent_documented=2`. The two documented EQUIVALENT mutants are RM01 (a dead `cmdpos` assignment after the scope name of a `function NAME` header) and RM16 (`esac` closing any frame; the differing inputs are rejected by `bash -n`, which runs before the lexical half); the proofs are printed by the test and are argued from the code plus measured on 12 header variants and the 211-fixture corpus, not exhaustive. R3-1 and RM17 are killed by HANG (the fixture suite exceeds 300 s). `CN_MUT_ONLY=<regex>` runs a subset.
+2026-12-19 (v3 structural replacement) — executed: the first full run over 136 mutants gave `killed=115 survived=19 equivalent_documented=2`. After the fixes and new oracle rows, targeted re-runs of every survivor plus the new mutants gave `killed=25 survived=1` (RV28), then `killed=18 survived=2` (O28, O32) under the stricter kill rule (a kill needs an observed BAD row; a timeout or crash without one is a survivor), then RV28 killed by row OC-source-phase-saved-stdout-ignored, O32 killed by OC-verbose-mode-echo-not-seam-output, and O28 documented EQUIVALENT (the posix-mode toggle already turns expand_aliases off; proof text in eq_proof). The full 136-mutant run was NOT repeated after these changes.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T00:00:00Z |
+| Last modified | 2026-12-19T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -42,4 +42,4 @@ A `BAD` row is a lexer or API regression against a reviewer-found fixture. Read 
 
 ## Last verified
 
-2026-12-18 — executed: `FIXTURES-SUMMARY ok=360 bad=0 (round 5, SIGTERM leaves no cn_fx.* directory)`.
+2026-12-19 — executed against the v3 library: `FIXTURES-SUMMARY ok=362 bad=0`.

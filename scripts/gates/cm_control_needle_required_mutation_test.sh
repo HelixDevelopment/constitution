@@ -143,6 +143,20 @@ printf 'cbg_init() { echo "control_needle_ABSENT"; }\n' > "$NN_TMP/k7_seam_absen
 printf 'cbg_validate_waiver() { :; }\nother() {\n    echo "control_needle_ABSENT"\n}\n' > "$NN_TMP/k9_sibling_emitter.sh"
 printf 'cbg_validate_waiver() {\n    echo "control_needle_BLIND"\n}\n' > "$NN_TMP/golden_blind_only.sh"
 printf 'cbg_validate_waiver() {\n    echo "CONTROL_NEEDLE_absent"\n}\n' > "$NN_TMP/k10_case_variant.sh"
+# v3 panel reader (S5-5): emits ONLY under the fully valid drive (D7: id given, register + roster bound, authoriser rostered,
+# expiry in the future), so a gate that drops, empties or alters a pinned drive changes the verdict vector
+cat > "$NN_TMP/d7only.sh" <<'RDR'
+cbg_validate_waiver() {
+  [ -n "${1:-}" ] || return 0
+  [ -r "${CBG_REGISTER:-}" ] && [ -r "${CBG_ROSTER:-}" ] || return 0
+  a=$(awk -F'\t' -v id="$1" '$1==id{print $3; exit}' "$CBG_REGISTER")
+  e=$(awk -F'\t' -v id="$1" '$1==id{print $4; exit}' "$CBG_REGISTER")
+  [ -n "$a" ] || return 0
+  awk -F'\t' -v a="$a" '$1==a{f=1} END{exit !f}' "$CBG_ROSTER" || return 0
+  [ "$e" \> "2026-12-31" ] || return 0
+  echo control_needle_ABSENT
+}
+RDR
 # round-5 panel readers (R4-4): the reviewer inputs that refuted the old EQUIVALENT claims, copied from the permanent corpus
 for _rf in x01_split_redefinition_no_um x28_split_header_dead_branch g06_header_split_by_continuation g07_header_fnkw_redirect x05_realistic_stub_installer x06_emitting_seam_then_noop_stub_fn; do
     cp "$SELF_DIR/fixtures/needle_a5/oracle/$_rf.fx" "$NN_TMP/r4_$_rf.sh"
@@ -224,7 +238,7 @@ say '--- reviewer mutants adopted: verdict-vector panel ---'
 _panel() {  # <gate> -> one line: verdicts over the panel
     _pv=''
     for _pr in golden_true golden_false golden_false_carrier needle_comment_only no_needle k1_trailing_comment k2_case_star_arm \
-               k3_emitter_in_init_only k4_colon_heredoc k5_needle_trailing_comment k7_seam_absent k9_sibling_emitter golden_blind_only k10_case_variant r4_x01_split_redefinition_no_um r4_x28_split_header_dead_branch r4_g06_header_split_by_continuation r4_g07_header_fnkw_redirect r4_x05_realistic_stub_installer r4_x06_emitting_seam_then_noop_stub_fn; do
+               k3_emitter_in_init_only k4_colon_heredoc k5_needle_trailing_comment k7_seam_absent k9_sibling_emitter golden_blind_only k10_case_variant d7only r4_x01_split_redefinition_no_um r4_x28_split_header_dead_branch r4_g06_header_split_by_continuation r4_g07_header_fnkw_redirect r4_x05_realistic_stub_installer r4_x06_emitting_seam_then_noop_stub_fn; do
         _pv="$_pv $(nn_v "$1" "$NN_TMP/$_pr.sh")"
     done
     _pv="$_pv $(nn_v "$1" "$NN_TMP/does_not_exist.sh")"
@@ -243,7 +257,7 @@ _gm() {  # <id> <sed-expr> [equivalent-proof]
     elif [ -n "${3:-}" ]; then ok "MUTANT G_cnr_$1 EQUIVALENT, proof: $3"
     else bad "MUTANT G_cnr_$1 SURVIVED (panel vector identical: $_gp)"; fi
 }
-_EQ_NEEDLE="PROVED over all inputs, not sampled: the needle is consulted only by the LEXICAL pre-filter, which cn_certified_emission runs only AFTER 'bash -n' accepted the reader (an unparsable reader is BLIND before the needle is read). In a reader bash accepts, every code-position header the tokenizer recognises as the seam is 'NAME (' / 'NAME()' / 'function NAME' followed by white space, '(' or end of line, because bash rejects every other terminator (measured: 14 candidate suffixes, ';' '&' '|' '<' '>' ')' '&>' '<<<' ' ;' '>/dev/null ' are syntax errors, '#' and '}' do not name the function); the scoped region starts AT that header, so the real needle matches it and a weaker needle can only match MORE, never change the boolean 'needle visible in the region' the pre-filter uses. The only input on which the two needles differ is the unparsable g07 (function NAME>/dev/null {); the library-level row 'NEEDLE-g07' of chain_control_needle_fixtures_test.sh pins that difference and the gate-level panel holds g07 (BLIND under both)."
+_EQ_NEEDLE="Argued from the control flow (not machine-proved over all inputs): the needle is consulted only by the LEXICAL pre-filter, which cn_certified_emission runs only AFTER 'bash -n' accepted the reader (an unparsable reader is BLIND before the needle is read). In a reader bash accepts, every code-position header the tokenizer recognises as the seam is 'NAME (' / 'NAME()' / 'function NAME' followed by white space, '(' or end of line, because bash rejects every other terminator (measured: 14 candidate suffixes, ';' '&' '|' '<' '>' ')' '&>' '<<<' ' ;' '>/dev/null ' are syntax errors, '#' and '}' do not name the function); the scoped region starts AT that header, so the real needle matches it and a weaker needle can only match MORE, never change the boolean 'needle visible in the region' the pre-filter uses. The only input on which the two needles differ is the unparsable g07 (function NAME>/dev/null {); the library-level row 'NEEDLE-g07' of chain_control_needle_fixtures_test.sh pins that difference and the gate-level panel holds g07 (BLIND under both)."
 _gm n1_weak_needle "s/^_a5_needle=.*/_a5_needle='(waiver|cbg_init)'/" "$_EQ_NEEDLE"
 _gm n2_init_only "s/^_a5_needle=.*/_a5_needle='(cbg_init|zzz_none)'/"
 _gm n3_literal "s/^_a5_needle=.*/_a5_needle='cbg_validate_waiver'/"
@@ -268,6 +282,24 @@ _gm q3_bad_regex "${_RNG}s/control_needle_(ABSENT|BLIND)/control_needle_(ABSENT|
 _gm q2_drop_absent "${_RNG}s/control_needle_(ABSENT|BLIND)/control_needle_(BLIND)/"
 # G_cnr_s3_scope_not_reset: EQUIVALENT BY CONSTRUCTION and by the review's own allowance. The scope is now an ARGUMENT of the
 # call, not an ambient variable, so there is no state that could be left set after A5; A5 is also the last certifier call.
+
+# --- v3: pinned-drive gate mutants (G1-G3) and drive-file mutants (D1-D4), judged by the panel vector (S5-5) ---
+_gm G1_drop_D7 's/ "\$CBG_D6" "\$CBG_D7"$/ "$CBG_D6"/'
+_gm G2_only_D1 's/^\( *\)set -- .*$/\1set -- "$CBG_D1"/'
+_gm G3_no_drives 's/^\( *\)set -- "\$CBG_D1".*$/\1set --/'
+_gm G4_pin_check_dropped 's/_a5_dok=1; \[ "\$#" -eq 7 \] \&\& \[ "\${CBG_DRIVE_COUNT:-0}" = 7 \] || _a5_dok=0/_a5_dok=1/'
+_dm() {  # <id> <sed-expr>  drive-file mutant: a gate dir whose lib/cbg_seam_drives.sh is mutated
+    mkdir -p "$NN_TMP/d_$1/lib" && cp "$GATE_SRC" "$NN_TMP/d_$1/" && cp "$SELF_DIR"/lib/*.sh "$NN_TMP/d_$1/lib/"
+    sed "$2" "$SELF_DIR/lib/cbg_seam_drives.sh" > "$NN_TMP/d_$1/lib/cbg_seam_drives.sh"
+    if cmp -s "$SELF_DIR/lib/cbg_seam_drives.sh" "$NN_TMP/d_$1/lib/cbg_seam_drives.sh"; then bad "MUTANT D_$1 did not apply"; return; fi
+    _gp=$(_panel "$NN_TMP/d_$1/cm_control_needle_required.sh")
+    if [ "$_gp" != "$_base_panel" ]; then ok "MUTANT D_$1 killed (panel vector differs)"; else bad "MUTANT D_$1 SURVIVED (panel vector identical)"; fi
+}
+_dm D1_valid_row_expired 's/2999-01-01/1999-01-01/'
+_dm D2_all_drives_are_D1 "s/^CBG_D\\([2-7]\\)=.*/CBG_D\\1='cbg_validate_waiver w1'/"
+_dm D3_drives_without_id 's/cbg_validate_waiver w1/cbg_validate_waiver/g'
+_dm D4_authoriser_not_rostered 's/alice\\tAlice\\tlead/carol\\tCarol\\tlead/'
+_dm D5_count_lowered 's/^CBG_DRIVE_COUNT=7/CBG_DRIVE_COUNT=6/'
 
 rm -rf "${NN_TMP:?}"
 
