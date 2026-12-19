@@ -212,6 +212,7 @@ import binascii
 import bz2
 import errno
 import functools
+import importlib.util
 import hashlib
 import io
 import json
@@ -1619,6 +1620,15 @@ def _reflog_walk(gitdir: str, own: "tuple[str, str] | None", rec: _Rec) -> set:
     return found
 
 
+def _git_reflog_names(top: str, d: str) -> list:
+    """The object names `git rev-list --no-walk --reflog` gives for one git directory (`--stdin` with no input keeps git from refusing an empty answer)."""
+    out = git(top, f"--git-dir={d}", "rev-list", "--no-walk=unsorted", "--reflog", "--stdin", input_bytes=b"")
+    names = out.decode("ascii", "replace").split()
+    if any(not _SHA.fullmatch(x) for x in names):
+        raise Blind("git rev-list --reflog answered something that is not an object name")
+    return names
+
+
 def reflog_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
     """Every commit that a reflog names, `old` and `new` of each entry, of EVERY git directory (this worktree's, each
     registration's and the common one: the reflogs of HEAD, of every branch, of the stash, of per-worktree refs).
@@ -1633,11 +1643,7 @@ def reflog_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, 
     files = git(top, "rev-parse", "--show-ref-format") == b"files\n"
     cand: set = set()
     for d in [gitdir] + _other_worktree_dirs(common, gitdir):
-        out = git(top, f"--git-dir={d}", "rev-list", "--no-walk=unsorted", "--reflog", "--stdin", input_bytes=b"")
-        names = out.decode("ascii", "replace").split()
-        if any(not _SHA.fullmatch(x) for x in names):
-            raise Blind("git rev-list --reflog answered something that is not an object name")
-        cand.update(names)
+        cand.update(_git_reflog_names(top, d))
         if files:
             cand |= _reflog_file_names(d, own)
     have = _have_objects(top, cand)
@@ -1646,16 +1652,39 @@ def reflog_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, 
     return have
 
 
-def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
-    """The commits named by the root refs of this worktree, of every registration and of the common
-    directory (both readers above), and by every reflog (reflog_tips); BLIND while a rebase, `git am`, a
-    cherry-pick/revert sequence or a notes merge is in progress in any of them."""
+def _ref_format_supported(top: str) -> tuple:
+    """(the ref format as git prints it, whether git lists root refs); BLIND for a reftable repository whose git cannot list them."""
     fmt = git(top, "rev-parse", "--show-ref-format")
     supported = root_refs_supported(top)
     if fmt == b"reftable\n" and not supported:
         raise Blind("this git cannot list root refs (`for-each-ref --include-root-refs` needs git 2.45): in a "
                     "reftable repository ORIG_HEAD, MERGE_AUTOSTASH, AUTO_MERGE and the other root refs live in "
                     "the ref store and cannot be read; upgrade git")
+    return fmt, supported
+
+
+def _root_listing_tips(top: str, d: str, fmt: bytes, names: list) -> set:
+    """The objects git lists for the root refs of one git directory; BLIND for one it lists without a file (files format) or without the object."""
+    listing = _root_ref_listing(top, d)
+    for sha, name in listing:
+        if fmt == b"files\n" and name not in names:
+            raise Blind(f"git lists the root ref {show(name)} of {show(d)} but there is no file of that name: "
+                        "what it names cannot be told")
+    listed = {sha for sha, _ in listing}
+    have = _have_objects(top, listed)
+    for sha, name in listing:
+        if sha not in have:
+            raise Blind(f"the root ref {show(name)} of {show(d)} names an object this repository does not have: "
+                        f"it may be stale or the object was pruned; remove it with `git --git-dir={d} "
+                        f"update-ref -d {name}` and retry")
+    return listed
+
+
+def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
+    """The commits named by the root refs of this worktree, of every registration and of the common
+    directory (both readers above), and by every reflog (reflog_tips); BLIND while a rebase, `git am`, a
+    cherry-pick/revert sequence or a notes merge is in progress in any of them."""
+    fmt, supported = _ref_format_supported(top)
     tips: set = set()
     for d in [gitdir] + _other_worktree_dirs(common, gitdir):
         for name in IN_PROGRESS:
@@ -1669,21 +1698,192 @@ def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = Non
             tips |= got
         tips |= _git_dir_names(top, d)
         if supported:
-            listing = _root_ref_listing(top, d)
-            for sha, name in listing:
-                if fmt == b"files\n" and name not in names:
-                    raise Blind(f"git lists the root ref {show(name)} of {show(d)} but there is no file of that name: "
-                                "what it names cannot be told")
-            listed = {sha for sha, _ in listing}
-            have = _have_objects(top, listed)
-            for sha, name in listing:
-                if sha not in have:
-                    raise Blind(f"the root ref {show(name)} of {show(d)} names an object this repository does not have: "
-                                f"it may be stale or the object was pruned; remove it with `git --git-dir={d} "
-                                f"update-ref -d {name}` and retry")
-            tips |= listed
+            tips |= _root_listing_tips(top, d, fmt, names)
     tips |= reflog_tips(top, common, gitdir, scan, own)
     return tips | _non_first_parents(top, tips)
+
+
+_PLACES = None
+_shadow_trace = None   # a test sets a list: every handler the dispatch runs is appended to it
+
+
+def _places():
+    """The places table module (id_allocator_places.py next to this file; ID_ALLOCATOR_PLACES overrides the path, for tests), loaded once."""
+    global _PLACES
+    if _PLACES is None:
+        path = os.environ.get("ID_ALLOCATOR_PLACES") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "id_allocator_places.py")
+        spec = importlib.util.spec_from_file_location("id_allocator_places_loaded", path)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = mod
+        spec.loader.exec_module(mod)
+        _PLACES = mod
+    return _PLACES
+
+
+_PRUNE_PLACES = frozenset({"P12", "P8", "P14c"})            # out of scope for every kind: not descended into (counted)
+_READ_ELSEWHERE = frozenset({"P3f", "P3r", "P5", "P6"})     # refs/, logs/, reftable/: read_refs, _reflog_file_names and git itself
+_TEXT_READERS = frozenset({"R_TEXT", "R_PACKED"})            # a file whose place names one of these is read for object names
+
+
+def _table_walk(d: str, fmt: str, is_reg: bool, P, plan: dict, rec: _Rec) -> set:
+    """One walk of one git directory, driven by the places table (design note v3 section 3 steps 1 to 4): every entry is classified
+    against the anchored place patterns; the walk prunes only the subtrees whose every cell is O (objects/, git directories under
+    modules/, the tool's own cache) or that other readers own (refs/, logs/, reftable/, the registrations under worktrees/);
+    `plan` collects what each handler is to read: root capital-name files, text files, unclassified files."""
+    plan.update(root=[], text=[], generic=[], names=[], oos=0)
+    pre = "worktrees/_/" if is_reg else ""
+
+    def is_git_dir(r):
+        return os.path.isfile(os.path.join(d, r, "HEAD")) and os.path.isdir(os.path.join(d, r, "objects")) and os.path.isdir(os.path.join(d, r, "refs"))
+    stack = [(d, "")]
+    while stack:
+        base, relb = stack.pop()
+        try:
+            with os.scandir(base) as it:
+                entries = sorted(it, key=lambda e: e.name)
+        except _VANISHED as e:
+            if not relb:
+                raise Blind(f"the git directory {show(base)} cannot be listed ({e.strerror})") from e
+            rec.vanished(base)
+            continue
+        except OSError as e:
+            raise Blind(f"the git directory {show(base)} cannot be listed ({e.strerror})") from e
+        for ent in entries:
+            rel = relb + ent.name
+            full = os.path.join(base, ent.name)
+            if not is_reg and rel == "worktrees":
+                continue   # each registration is a git directory of its own
+            try:
+                st = os.lstat(full)
+                isdir = stat.S_ISDIR(st.st_mode)
+                if not relb and ROOT_REF_NAME.fullmatch(ent.name) and ent.name != "HEAD" and ent.name not in IN_PROGRESS:
+                    plan["names"].append(ent.name)
+                place = P.classify(pre + (rel + "/x" if isdir else rel), fmt, is_git_dir)
+                if place == "P9":
+                    if rel == "NOTES_MERGE_WORKTREE" and isdir and not os.listdir(full):
+                        rec.add(full, st)   # git's own test: an empty notes-merge directory is not a merge in progress
+                        continue
+                    raise Blind(f"a rebase, `git am`, cherry-pick/revert sequence or notes merge is in progress ({show(full)}): "
+                                f"{P.BLIND_ADVICE[('P9', 'in-progress')]}")
+                if isdir and (place in _PRUNE_PLACES or place in _READ_ELSEWHERE):
+                    plan["oos"] += place in _PRUNE_PLACES
+                    continue
+                rec.add(full, st)
+                if isdir:
+                    stack.append((full, rel + "/"))
+                    continue
+                cells = [P.TABLE.cells[(place, k)] for k in P.KINDS] if place else []
+                readers = {c.reader for c in cells if c.status == "S"}
+                if place is None:
+                    plan["generic"].append(rel)
+                elif place in _READ_ELSEWHERE or place == "P13" or not readers:
+                    plan["oos"] += 1
+                elif not relb and ROOT_REF_NAME.fullmatch(ent.name) and ent.name != "HEAD":
+                    plan["root"].append(ent.name)
+                elif readers & _TEXT_READERS:
+                    plan["text"].append(rel)
+            except _VANISHED:
+                rec.vanished(full)
+            except OSError as e:
+                raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
+    return set()
+
+
+def _read_text_files(d: str, rels: list, rec: _Rec) -> set:
+    """Every object-name token of the given files (a link: its own text; a socket: nothing; a file that is not regular is BLIND)."""
+    found: set = set()
+    for rel in rels:
+        full = os.path.join(d, rel)
+        try:
+            st = os.lstat(full)
+            rec.add(full, st)
+            if stat.S_ISSOCK(st.st_mode):
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                found |= _object_tokens(os.fsencode(os.readlink(full)))
+            else:
+                with _open_regular(full) as fh:
+                    found |= _stream_tokens(fh)
+        except _NotRegular:
+            raise Blind(f"{show(full)} is not a regular file: what it holds cannot be told") from None
+        except _VANISHED:
+            rec.vanished(full)
+        except OSError as e:
+            raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
+    return found
+
+
+def _h_strict(c) -> None:   # K1 root refs (strict by name inside _root_file) and the capital-name text files
+    for name in c["plan"]["root"]:
+        c["acc"] |= _root_file(c["top"], c["d"], name)[0]
+
+
+def _h_text(c) -> None:
+    for key in ("text", "generic"):   # R_TEXT and R_GENERIC differ only in how the walk got there
+        if c["h"] == ("R_TEXT" if key == "text" else "R_GENERIC") and c["plan"][key]:
+            c["acc"] |= _stable_walk(lambda rec: _read_text_files(c["d"], c["plan"][key], rec), c["d"])
+
+
+def _h_reflog_files(c) -> None:
+    if c["fmt"] == b"files\n":
+        c["cand"] |= _reflog_file_names(c["d"], c["own"])
+
+
+def _h_git_reflog(c) -> None:
+    c["cand"].update(_git_reflog_names(c["top"], c["d"]))
+
+
+def _h_listing(c) -> None:   # G:R_GIT_REFS and S:R_GIT_LISTING are one reading: git's own list of the root refs, once per git directory
+    if c["supported"] and not c["plan"].get("listed"):
+        c["plan"]["listed"] = True
+        c["acc"] |= _root_listing_tips(c["top"], c["d"], c["fmt"], c["plan"]["names"])
+
+
+_HANDLERS = {"R_STRICT_REF": _h_strict, "R_TEXT": _h_text, "R_GENERIC": _h_text, "R_REFLOG": _h_reflog_files, "R_GIT_REFLOG": _h_git_reflog,
+             "R_GIT_REFS": _h_listing, "R_GIT_LISTING": _h_listing}   # the rest (R_PACKED, R_GITDIR_RECURSE, R_INDEX) are read by read_refs, the walk and index_blobs
+
+
+def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
+    """Slice 4a (shadow, nothing calls it in production): git_state_tips driven by the places table. The walk classifies every entry of every
+    git directory; the handlers then run in the table's SOURCE_ORDER, each over what the walk handed it; R_ORDER (the non-first parents) is
+    last. Differences from git_state_tips, all in the superset direction or documented: an EMPTY NOTES_MERGE_WORKTREE is not in progress (git's
+    own test); the registration files `gitdir` and `commondir` (paths, P7a) are not read; modules/ text files, HEAD, `.pack`-suffixed names and
+    lfs/ are read (unclassified files go to the generic reader and are counted in scan.sources["gitdir_unclassified"])."""
+    P = _places()
+    fmt, supported = _ref_format_supported(top)
+    reg_root = os.path.realpath(os.path.join(common, "worktrees"))
+    dirs = [gitdir] + _other_worktree_dirs(common, gitdir)
+    ctx = []
+    for d in dirs:
+        plan: dict = {}
+        is_reg = os.path.realpath(os.path.dirname(d)) == reg_root
+        _stable_walk(lambda rec: _table_walk(d, fmt.decode().strip(), is_reg, P, plan, rec), d)
+        ctx.append({"top": top, "d": d, "fmt": fmt, "supported": supported, "plan": plan, "own": own, "acc": set(), "cand": set()})
+        if scan is not None:
+            scan.count("gitdir_unclassified", len(plan["generic"]))
+            scan.count("gitdir_out_of_scope", plan["oos"])
+    tips: set = set()
+    cand: set = set()
+    for h in P.SOURCE_ORDER:
+        for c in ctx if h != "R_ORDER" else ():
+            if _shadow_trace is not None:
+                _shadow_trace.append(h)
+            c["h"] = h
+            if h in _HANDLERS:
+                _HANDLERS[h](c)
+            tips |= c["acc"] & _have_objects(top, c["acc"]) if c["acc"] else set()
+            c["acc"] = set()
+            cand |= c["cand"]
+            c["cand"] = set()
+        if h == "R_ORDER":
+            if _shadow_trace is not None:
+                _shadow_trace.append(h)
+            have = _have_objects(top, cand)
+            if scan is not None:
+                scan.count("reflog_pruned", len(cand - have))
+            tips |= have
+            tips |= _non_first_parents(top, tips)
+    return tips
 
 
 def index_blobs(wt: str, db_path: str) -> dict:

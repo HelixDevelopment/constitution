@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Paired mutation proof (section 1.1) for the table-driven scan in SHADOW (slice 4a) of scripts/workable-items/id_allocator.py.
+
+Each mutant is (name, find, replace): the find text must occur exactly once in the tool; copies of the tool, the places module and the
+exclusion file go into a TemporaryDirectory, ONE textual change is applied to the tool and test_id_allocator_shadow.py runs against the
+copy (ID_ALLOCATOR). KILLED only when that run printed 'Ran N tests' with N > 0 and ended in FAIL/ERROR. The unmutated copy must pass first.
+Exit 0: baseline green and every mutant killed; 1: a survivor or a no-run; 2: setup error. Use a scratch HOME and TMPDIR.
+Run: python3 scripts/workable-items/tests/id_allocator_shadow_mutation.py [--only NAME ...] [--shard I/N]
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WI = os.path.dirname(HERE)
+SRC = os.path.join(WI, "id_allocator.py")
+TEST = os.path.join(HERE, "test_id_allocator_shadow.py")
+MUTANTS = [
+    ("order-sorted-not-table", "    for h in P.SOURCE_ORDER:\n        for c in ctx", "    for h in sorted(P.SOURCE_ORDER):\n        for c in ctx"),
+    ("order-never-trace-r-order", "        if h == \"R_ORDER\":\n            if _shadow_trace is not None:\n                _shadow_trace.append(h)\n", "        if h == \"R_ORDER\":\n"),
+    ("empty-notes-merge-is-blind", 'if rel == "NOTES_MERGE_WORKTREE" and isdir and not os.listdir(full):', "if False:"),
+    ("full-notes-merge-is-fine", 'if rel == "NOTES_MERGE_WORKTREE" and isdir and not os.listdir(full):', 'if rel == "NOTES_MERGE_WORKTREE" and isdir:'),
+    ("in-progress-not-blind", '                if place == "P9":', "                if False:"),
+    ("unclassified-not-read", 'plan["generic"].append(rel)', "pass"),
+    ("text-places-not-read", 'plan["text"].append(rel)', "pass"),
+    ("root-files-not-read", 'plan["root"].append(ent.name)', "pass"),
+    ("objects-not-pruned", '_PRUNE_PLACES = frozenset({"P12", "P8", "P14c"})', '_PRUNE_PLACES = frozenset({"P8", "P14c"})'),
+    ("other-repositories-read", '_PRUNE_PLACES = frozenset({"P12", "P8", "P14c"})', '_PRUNE_PLACES = frozenset({"P12", "P14c"})'),
+    ("own-cache-read", '_PRUNE_PLACES = frozenset({"P12", "P8", "P14c"})', '_PRUNE_PLACES = frozenset({"P12", "P8"})'),
+    ("refs-read-as-text", '_READ_ELSEWHERE = frozenset({"P3f", "P3r", "P5", "P6"})', '_READ_ELSEWHERE = frozenset({"P5", "P6"})'),
+    ("reftable-dir-read-as-text", '_READ_ELSEWHERE = frozenset({"P3f", "P3r", "P5", "P6"})', '_READ_ELSEWHERE = frozenset({"P3f", "P3r", "P5"})'),
+    ("packed-refs-not-text", '_TEXT_READERS = frozenset({"R_TEXT", "R_PACKED"})', '_TEXT_READERS = frozenset({"R_TEXT"})'),
+    ("root-capital-files-are-text", 'elif not relb and ROOT_REF_NAME.fullmatch(ent.name) and ent.name != "HEAD":', "elif False:"),
+    ("root-listing-skipped", 'if c["supported"] and not c["plan"].get("listed"):', "if False:"),
+    ("git-reflog-skipped", 'c["cand"].update(_git_reflog_names(c["top"], c["d"]))', "pass"),
+    ("reflog-files-skipped", 'if c["fmt"] == b"files\\n":\n        c["cand"] |=', 'if False:\n        c["cand"] |='),
+    ("non-first-parents-skipped", "            tips |= _non_first_parents(top, tips)\n    return tips\n\n\ndef index_blobs", "    return tips\n\n\ndef index_blobs"),
+    ("names-not-filtered-by-objects", 'tips |= c["acc"] & _have_objects(top, c["acc"]) if c["acc"] else set()', 'tips |= c["acc"]'),
+    ("pruned-reflog-not-counted", 'scan.count("reflog_pruned", len(cand - have))\n            tips |= have', "pass\n            tips |= have"),
+    ("unclassified-not-counted", 'scan.count("gitdir_unclassified", len(plan["generic"]))', "pass"),
+    ("out-of-scope-not-counted", 'scan.count("gitdir_out_of_scope", plan["oos"])', "pass"),
+    ("registration-prefix-lost", 'pre = "worktrees/_/" if is_reg else ""', 'pre = ""'),
+    ("registration-never-detected", "is_reg = os.path.realpath(os.path.dirname(d)) == reg_root", "is_reg = False"),
+    ("root-names-not-collected", 'plan["names"].append(ent.name)', "pass"),
+    ("link-text-not-read", "                found |= _object_tokens(os.fsencode(os.readlink(full)))\n            else:\n                with _open_regular(full) as fh:\n                    found |= _stream_tokens(fh)\n        except _NotRegular:", "                pass\n            else:\n                with _open_regular(full) as fh:\n                    found |= _stream_tokens(fh)\n        except _NotRegular:"),
+    ("fifo-not-blind", "        except _NotRegular:\n            raise Blind(f\"{show(full)} is not a regular file: what it holds cannot be told\") from None\n        except _VANISHED:\n            rec.vanished(full)\n        except OSError as e:\n            raise Blind(f\"{show(full)} cannot be read ({e.strerror})\") from e\n    return found\n\n\ndef _h_strict", "        except _NotRegular:\n            continue\n        except _VANISHED:\n            rec.vanished(full)\n        except OSError as e:\n            raise Blind(f\"{show(full)} cannot be read ({e.strerror})\") from e\n    return found\n\n\ndef _h_strict"),
+    ("socket-read-as-file", "            rec.add(full, st)\n            if stat.S_ISSOCK(st.st_mode):\n                continue\n            if stat.S_ISLNK(st.st_mode):\n                found |= _object_tokens(os.fsencode(os.readlink(full)))\n            else:\n                with _open_regular(full) as fh:\n                    found |= _stream_tokens(fh)\n        except _NotRegular:", "            rec.add(full, st)\n            if stat.S_ISLNK(st.st_mode):\n                found |= _object_tokens(os.fsencode(os.readlink(full)))\n            else:\n                with _open_regular(full) as fh:\n                    found |= _stream_tokens(fh)\n        except _NotRegular:"),
+    ("walk-entries-not-listed", "                rec.add(full, st)\n                if isdir:", "                if isdir:"),
+    ("walk-not-repeated", "        _stable_walk(lambda rec: _table_walk(d, fmt.decode().strip(), is_reg, P, plan, rec), d)", "        _table_walk(d, fmt.decode().strip(), is_reg, P, plan, _Rec(d))"),
+]
+
+
+def run(tool: str):
+    env = dict(os.environ, ID_ALLOCATOR=tool, PYTHONDONTWRITEBYTECODE="1")
+    p = subprocess.run([sys.executable, TEST], env=env, capture_output=True, text=True)
+    out = p.stdout + p.stderr
+    m = re.search(r"Ran (\d+) tests?", out)
+    return p.returncode, int(m.group(1)) if m else 0, out
+
+
+def main() -> int:
+    only = sys.argv[sys.argv.index("--only") + 1:] if "--only" in sys.argv else None
+    shard = None
+    if "--shard" in sys.argv:
+        i, n = sys.argv[sys.argv.index("--shard") + 1].split("/")
+        shard = (int(i), int(n))
+    src = open(SRC, encoding="utf-8").read()
+    names = [m[0] for m in MUTANTS]
+    if len(set(names)) != len(names):
+        print("duplicate mutant names"); return 2
+    with tempfile.TemporaryDirectory(prefix="idalloc-shadow-mut.") as box:
+        for f in ("id_allocator_places.py", "id_allocator_exclusions.tsv"):
+            shutil.copy(os.path.join(WI, f), box)
+        path = os.path.join(box, "id_allocator.py")
+        shutil.copy(SRC, path)
+        if not only and (shard is None or shard[0] == 0):
+            rc, n, out = run(path)
+            if rc != 0 or n == 0:
+                print("baseline not green:\n" + out[-800:]); return 1
+            print(f"baseline OK ({n} tests)", flush=True)
+        bad = total = 0
+        for idx, (name, find, repl) in enumerate(MUTANTS):
+            if only and name not in only:
+                continue
+            if shard and idx % shard[1] != shard[0]:
+                continue
+            total += 1
+            if src.count(find) != 1:
+                print(f"SETUP-ERROR {name}: find text occurs {src.count(find)} times"); return 2
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(src.replace(find, repl))
+            rc, n, out = run(path)
+            killed = n > 0 and rc != 0 and ("FAIL:" in out or "ERROR:" in out)
+            print(("KILLED   " if killed else "SURVIVED ") + name + ("  (NO-RUN)" if n == 0 else ""), flush=True)
+            bad += 0 if killed else 1
+    print(f"{total - bad}/{total} killed")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

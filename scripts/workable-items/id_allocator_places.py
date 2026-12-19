@@ -27,6 +27,10 @@ REASON_PLACE = {"object-store-reached-through-git": "P12", "other-repository": "
 BLIND_ADVICE = {("P9", "in-progress"): "finish or abort the rebase, am, cherry-pick, revert or notes merge in this git directory, then retry"}
 STRICT_ROOT_NAMES = ("FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "AUTO_MERGE",
                      "BISECT_HEAD", "MERGE_AUTOSTASH", "BISECT_EXPECTED_REV", "NOTES_MERGE_PARTIAL", "NOTES_MERGE_REF")
+# The order the dispatch of id_allocator.git_state_tips_table ITERATES (design note v3 section 3 step 6): a permutation of every reader name
+# plus the generic reader of unclassified files; R_ORDER (K12, the non-first parents, octopus included) is last because it reads what the others found.
+SOURCE_ORDER = ("R_STRICT_REF", "R_PACKED", "R_REFLOG", "R_GIT_REFLOG", "R_TEXT", "R_GENERIC", "R_GITDIR_RECURSE", "R_GIT_REFS",
+                "R_GIT_LISTING", "R_INDEX", "R_ORDER")
 CENSUS_GIT_VERSION = "2.53.0"   # the git the census (tests/census_battery.py, test_id_allocator_census.py) measured; the test prints the host's
 CENSUS_PENDING = False   # the proof check is ON: an O cell that needs proof and has none refuses the load (N2)
 # Battery operations (census_battery.py STEPS) that wrote at least one path classified to the place, in the four configurations
@@ -266,6 +270,16 @@ def render_guide_section(table: Table, exclusions) -> str:
     return "\n".join(L) + "\n"
 
 
+def check_source_order(order=None) -> None:
+    order = SOURCE_ORDER if order is None else order
+    want = set(S_READERS) | set(G_READERS) | {"R_GENERIC"}
+    if len(set(order)) != len(order) or set(order) != want:
+        raise TableError(f"SOURCE_ORDER is not a permutation of the readers: missing {sorted(want - set(order))}, extra {sorted(set(order) - want)}")
+    if order[-1] != "R_ORDER":
+        raise TableError("SOURCE_ORDER must end with R_ORDER (K12 reads what the others found)")
+
+
+check_source_order()
 TABLE = build_table(PLACES, ROWS, require_census=not CENSUS_PENDING, census_proof=CENSUS_PROOF)
 EXCLUSIONS = load_exclusions()
 

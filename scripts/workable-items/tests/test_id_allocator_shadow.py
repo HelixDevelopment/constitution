@@ -1,0 +1,454 @@
+#!/usr/bin/env python3
+"""Slice 4a of the id allocator structural replacement (design note v3, sections 3, 7.4 and 8): the table-driven scan of a git
+directory's state (`git_state_tips_table`) runs in SHADOW beside today's (`git_state_tips`); nothing in production calls it yet.
+The differential: tips(new) is a superset of tips(old), BLIND(new) is a subset of BLIND(old), plus the documented cases.
+The tool under test may be overridden with ID_ALLOCATOR, the table with ID_ALLOCATOR_PLACES (mutation runner).
+Run: python3 scripts/workable-items/tests/test_id_allocator_shadow.py   (use a scratch HOME and TMPDIR)
+"""
+from __future__ import annotations
+
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first
+
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905
+    _ge_os.environ.pop(_ge_v, None)
+import concurrent.futures
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import test_id_allocator as T  # noqa: E402
+
+TOOL = T.TOOL
+BATTERY = os.path.join(HERE, "census_battery.py")
+CONFIGS = ("sha1_files", "sha1_reftable", "sha256_files", "sha256_reftable")
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("idalloc_shadow", TOOL)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    mod._stable_sleep = lambda s: None
+    return mod
+
+
+class Repo:
+    """A throwaway repository (files or reftable, sha1) with an orphan-commit factory and both scans."""
+
+    def __init__(self, root: str, fmt: str, of: str = "sha1"):
+        self.env = T.make_env(root)
+        self.repo = os.path.join(root, "repo")
+        os.makedirs(self.repo)
+        self.g("init", "-q", "-b", "main", f"--object-format={of}", f"--ref-format={fmt}")
+        os.makedirs(os.path.join(self.repo, "docs"))
+        T.write_db(os.path.join(self.repo, "docs", "workable_items.db"), [("CON-001", "one", "t1")])
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "base")
+        self.gd = os.path.join(self.repo, ".git")
+        self.m = load()
+        self.top = self.m.one_path(self.m.git(self.repo, "rev-parse", "--show-toplevel"), "top")
+        self.n = 0
+
+    def g(self, *a, check=True):
+        return T.run(["git", *a], self.repo, self.env, check=check).stdout.strip()
+
+    def orphan(self) -> str:
+        """A commit no ref, reflog or index names: only the file a test writes it into holds it."""
+        self.n += 1
+        tree = self.g("hash-object", "-t", "tree", "-w", "--stdin") if False else self.g("mktree")
+        return self.g("commit-tree", tree, "-m", f"orphan {self.n}")
+
+    def put(self, rel: str, text: str, base: "str | None" = None) -> str:
+        p = os.path.join(base or self.gd, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w") as fh:
+            fh.write(text)
+        return p
+
+    def scans(self, gitdir: "str | None" = None):
+        """((tips | None, blind | None) of today's scan, the same of the table-driven one)."""
+        gitdir = gitdir or self.gd
+        common = self.m._git_path(self.top, "--git-common-dir", "common directory")
+        out = []
+        for fn in (self.m.git_state_tips, self.m.git_state_tips_table):
+            try:
+                out.append((fn(self.top, common, gitdir, self.m.Scan(prefix="CON")), None))
+            except self.m.Blind as e:
+                out.append((None, str(e)))
+        return out
+
+
+class _Common:
+    FMT = "files"
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory(prefix="idalloc-test-")
+        self.r = Repo(self._td.name, self.FMT)
+
+    def tearDown(self):
+        self._td.cleanup()
+
+    def both(self, sha=None, used_new=True, used_old=True):
+        old, new = self.r.scans()
+        if sha is not None:
+            if used_new:
+                self.assertIn(sha, new[0] or (), f"new scan: {new[1]}")
+            else:
+                self.assertNotIn(sha, new[0] or ())
+            if used_old:
+                self.assertIn(sha, old[0] or (), f"old scan: {old[1]}")
+        return old, new
+
+    def assertDifferential(self, old, new):
+        if new[1] is not None:
+            self.assertIsNotNone(old[1], f"new is BLIND where old is not: {new[1]}")
+        elif old[1] is None:
+            self.assertTrue(set(old[0]) <= set(new[0]), f"tips lost: {set(old[0]) - set(new[0])}")
+
+    # -- the differential on constructed states ---------------------------------------------------------
+    def test_quiet_repository_agrees(self):
+        old, new = self.r.scans()
+        self.assertIsNone(old[1]), self.assertIsNone(new[1])
+        self.assertDifferential(old, new)
+
+    def test_text_places_hold_a_name_in_both(self):
+        for rel in ("MERGE_MSG", "info/exclude", "rr-cache/ab/preimage", "lost-found/commit/x", "subtree-cache/c/x", "ZZ_NEW_ROOT",
+                    "BISECT_START", "description", "config.worktree", "info/last.rev", "unknown/thing", "mytool/state.idx", "x.pack", "packed-refs.new", "ORIG_HEAD.lock"):
+            sha = self.r.orphan()
+            p = self.r.put(rel, f"see {sha}\n")
+            self.both(sha, used_old=not rel.endswith((".pack", ".idx", ".rev")))
+            os.unlink(p)
+
+    def test_strict_root_ref_with_two_lines_and_text_root_file_with_garbage(self):
+        a, b = self.r.orphan(), self.r.orphan()
+        self.r.put("FETCH_HEAD", f"{a}\t\tbranch 'x' of u\n{b}\tnot-for-merge\tbranch 'y' of u\n")
+        old, new = self.both(a)
+        self.assertIn(b, new[0])
+        self.r.put("ZZ_NEW_ROOT", "not a ref at all \x00 garbage\n")
+        old, new = self.r.scans()
+        self.assertIsNone(new[1])
+        self.assertDifferential(old, new)
+
+    def test_damaged_strict_root_ref_is_blind_in_both(self):
+        self.r.put("ORIG_HEAD", "this is not an object name\n")
+        old, new = self.r.scans()
+        self.assertIsNotNone(old[1])
+        self.assertIsNotNone(new[1])
+        self.assertIn("ORIG_HEAD", new[1])
+
+    def test_n1_bisect_in_progress_gives_exit_0_and_a_name_in_bisect_start_is_used(self):
+        self.r.g("commit", "-q", "--allow-empty", "-m", "two")
+        self.r.g("commit", "-q", "--allow-empty", "-m", "three")
+        self.r.g("bisect", "start")
+        self.r.g("bisect", "bad", "HEAD")
+        self.r.g("bisect", "good", "HEAD~2")
+        for n in ("BISECT_START", "BISECT_TERMS", "BISECT_NAMES", "BISECT_LOG"):
+            self.assertTrue(os.path.exists(os.path.join(self.r.gd, n)), n)
+        p = T.run([sys.executable, TOOL, "next"], self.r.repo, self.r.env, check=False)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        old, new = self.r.scans()
+        self.assertIsNone(old[1])
+        self.assertIsNone(new[1])
+        self.assertDifferential(old, new)
+        sha = self.r.orphan()
+        self.r.put("BISECT_START", f"{sha}\n")
+        self.both(sha)
+
+    def test_n4_user_text_in_config_and_registration_files_is_used(self):
+        sha = self.r.orphan()
+        self.r.g("config", "user.note", sha)
+        self.both(sha)
+        sha2 = self.r.orphan()
+        self.r.put("description", f"{sha2}\n")
+        self.both(sha2)
+        wt = os.path.join(self._td.name, "wt")
+        self.r.g("worktree", "add", "-q", "--detach", wt)
+        sha3 = self.r.orphan()
+        self.r.g("worktree", "lock", "--reason", sha3, wt)
+        reg = os.path.join(self.r.gd, "worktrees", "wt")
+        self.assertTrue(os.path.exists(os.path.join(reg, "locked")))
+        self.both(sha3)
+        sha4 = self.r.orphan()
+        self.r.put("config.worktree", f"[x]\n\tn = {sha4}\n", base=reg)
+        self.both(sha4)
+        # the pinned limit: a name in `gitdir` or `commondir` of a registration is not read by the table (they hold paths: P7a)
+        sha5 = self.r.orphan()
+        self.r.put("gitdir", f"/tmp/{sha5}\n", base=reg)
+        old, new = self.r.scans()
+        self.assertIn(sha5, old[0], "today's walk reads it")
+        self.assertNotIn(sha5, new[0], "documented case: P7a names no object")
+
+    def test_a_worktree_registration_is_scanned_as_a_git_directory_of_its_own(self):
+        wt = os.path.join(self._td.name, "wt")
+        self.r.g("worktree", "add", "-q", "--detach", wt)
+        reg = os.path.join(self.r.gd, "worktrees", "wt")
+        sha = self.r.orphan()
+        self.r.put("MERGE_HEAD", f"{sha}\n", base=reg)
+        self.both(sha)
+
+    def test_modules_text_file_is_read_and_another_repository_is_not(self):
+        sha, other = self.r.orphan(), self.r.orphan()
+        self.r.put("modules/notes.txt", f"{sha}\n")
+        for f in ("HEAD", "config"):
+            self.r.put(f"modules/sub/{f}", f"{other}\n")
+        os.makedirs(os.path.join(self.r.gd, "modules/sub/objects"))
+        os.makedirs(os.path.join(self.r.gd, "modules/sub/refs"))
+        old, new = self.r.scans()
+        self.assertIn(sha, new[0], "a text file under modules/ is read (N2)")
+        self.assertNotIn(other, new[0], "a git directory under modules/ is another repository")
+        self.assertNotIn(sha, old[0], "today's walk skips modules/ altogether: documented superset")
+
+    def test_in_progress_states(self):
+        for name in ("rebase-merge", "rebase-apply", "sequencer"):
+            os.makedirs(os.path.join(self.r.gd, name))
+            old, new = self.r.scans()
+            self.assertIsNotNone(old[1], name)
+            self.assertIsNotNone(new[1], name)
+            self.assertIn("in progress", new[1])
+            os.rmdir(os.path.join(self.r.gd, name))
+
+    def test_empty_notes_merge_worktree_is_not_in_progress_but_a_full_one_is(self):
+        d = os.path.join(self.r.gd, "NOTES_MERGE_WORKTREE")
+        os.makedirs(d)
+        old, new = self.r.scans()
+        self.assertIsNotNone(old[1], "today's rule: the name alone")
+        self.assertIsNone(new[1], "documented case: git's own criterion (F5)")
+        self.r.put("x", "y\n", base=d)
+        old, new = self.r.scans()
+        self.assertIsNotNone(old[1])
+        self.assertIsNotNone(new[1])
+
+    def test_reflog_only_commit_is_a_tip_in_both(self):
+        self.r.g("commit", "-q", "--allow-empty", "-m", "gone")
+        sha = self.r.g("rev-parse", "HEAD")
+        self.r.g("reset", "-q", "--hard", "HEAD~1")
+        old, new = self.r.scans()
+        self.assertIn(sha, old[0])
+        self.assertIn(sha, new[0])
+
+    def test_a_merge_parent_after_the_first_is_a_tip_last(self):
+        self.r.g("checkout", "-q", "-b", "side")
+        self.r.g("commit", "-q", "--allow-empty", "-m", "side")
+        side = self.r.g("rev-parse", "HEAD")
+        self.r.g("checkout", "-q", "main")
+        self.r.g("commit", "-q", "--allow-empty", "-m", "main2")
+        merge = self.r.g("commit-tree", self.r.g("rev-parse", "HEAD^{tree}"), "-p", "HEAD", "-p", side, "-m", "m")
+        self.r.put("ORIG_HEAD", f"{merge}\n")
+        old, new = self.both(merge)
+        self.assertIn(side, new[0])
+
+    # -- what is NOT read, and what only one reader can see ----------------------------------------------
+    def test_pruned_and_read_elsewhere_places_are_not_read_as_text(self):
+        for rel in ("objects/zz/note", "workable-items-scan-cache/x", "refs/zz/note"):
+            sha = self.r.orphan()
+            p = self.r.put(rel, f"see {sha}\n")
+            old, new = self.r.scans()
+            self.assertNotIn(sha, new[0] if new[0] is not None else (), rel)
+            self.assertNotIn(sha, old[0] if old[0] is not None else (), rel)
+            os.unlink(p)
+        if self.FMT == "reftable":
+            sha = self.r.orphan()
+            self.r.put("reftable/zz", f"see {sha}\n")
+            old, new = self.r.scans()
+            self.assertNotIn(sha, new[0])
+
+    def test_a_fake_name_is_no_tip(self):
+        fake = "0123456789abcdef0123456789abcdef01234567"
+        self.r.put("BISECT_START", f"{fake}\n")
+        self.r.put("mytool/x", f"{fake}\n")
+        old, new = self.r.scans()
+        self.assertNotIn(fake, new[0])
+
+    def test_a_root_ref_only_git_lists_is_a_tip(self):
+        sha = self.r.orphan()
+        self.r.g("update-ref", "ORIG_HEAD", sha)
+        old, new = self.both(sha)
+        self.assertIsNone(new[1])
+
+    def test_a_reflog_file_git_ignores_is_read_and_a_pruned_name_is_counted(self):
+        if self.FMT != "files":
+            self.skipTest("logs/ is a files-format place")
+        sha = self.r.orphan()
+        fake = "89abcdef0123456789abcdef0123456789abcdef"
+        self.r.put("logs/foo", f"{fake} {sha} t <t@t> 1 +0000\tx\n")
+        scan = self.r.m.Scan(prefix="CON")
+        common = self.r.m._git_path(self.r.top, "--git-common-dir", "common directory")
+        got = self.r.m.git_state_tips_table(self.r.top, common, self.r.gd, scan)
+        self.assertIn(sha, got)
+        self.assertGreaterEqual(scan.sources.get("reflog_pruned", 0), 1)
+
+    def test_a_link_is_read_as_its_own_text_a_fifo_is_blind_a_socket_is_nothing(self):
+        import socket
+        sha = self.r.orphan()
+        os.symlink(f"target-{sha}", os.path.join(self.r.gd, "mylink"))
+        self.both(sha)
+        os.unlink(os.path.join(self.r.gd, "mylink"))
+        sock = socket.socket(socket.AF_UNIX)
+        sock.bind(os.path.join(self.r.gd, "mysock"))
+        try:
+            old, new = self.r.scans()
+            self.assertIsNone(old[1]), self.assertIsNone(new[1])
+        finally:
+            sock.close()
+            os.unlink(os.path.join(self.r.gd, "mysock"))
+        os.mkfifo(os.path.join(self.r.gd, "myfifo"))
+        old, new = self.r.scans()
+        self.assertIsNotNone(old[1])
+        self.assertIsNotNone(new[1])
+        self.assertIn("not a regular file", new[1])
+
+    def test_the_table_walk_is_repeated_until_two_walks_agree(self):
+        m = self.r.m
+        calls = []
+        real = m._table_walk
+
+        def spy(d, fmt, is_reg, P, plan, rec):
+            out = real(d, fmt, is_reg, P, plan, rec)
+            calls.append(d)
+            if len(calls) == 1:
+                self.r.put("mytool/late", "x\n")   # appears after the first listing was taken
+            return out
+        m._table_walk = spy
+        common = m._git_path(self.r.top, "--git-common-dir", "common directory")
+        m.git_state_tips_table(self.r.top, common, self.r.gd, m.Scan(prefix="CON"))
+        self.assertGreaterEqual(len(calls), 3)
+
+    def _oos(self):
+        scan = self.r.m.Scan(prefix="CON")
+        common = self.r.m._git_path(self.r.top, "--git-common-dir", "common directory")
+        self.r.m.git_state_tips_table(self.r.top, common, self.r.gd, scan)
+        return scan.sources.get("gitdir_out_of_scope", 0)
+
+    def test_a_pruned_subtree_counts_once_not_per_file(self):
+        before = self._oos()
+        for f in ("a", "b", "c"):
+            self.r.put(f"workable-items-scan-cache/{f}", "x\n")
+        self.assertEqual(self._oos() - before, 1, "the tool's own cache directory")
+        for f in ("HEAD", "x", "y"):
+            self.r.put(f"modules/sub/{f}", "x\n")
+        os.makedirs(os.path.join(self.r.gd, "modules/sub/objects"))
+        os.makedirs(os.path.join(self.r.gd, "modules/sub/refs"))
+        self.assertEqual(self._oos() - before, 2, "a git directory under modules/")
+        self.r.put("objects/zz/a", "x\n")
+        self.r.put("objects/zz/b", "x\n")
+        self.assertEqual(self._oos() - before, 2, "objects/ was already one pruned subtree")
+
+    def test_dispatch_iterates_the_table_source_order(self):
+        P = self.r.m._places()
+        trace = []
+        self.r.m._shadow_trace = trace
+        self.r.scans()
+        ran = [x for x in trace]
+        self.assertEqual(ran, [x for x in P.SOURCE_ORDER if x in set(ran)], "the handlers ran in table order")
+        self.assertEqual(ran[-1], "R_ORDER")
+        self.assertGreater(len(ran), 4)
+        # the order is the table's: swapping two entries swaps the calls
+        order = list(P.SOURCE_ORDER)
+        i, j = order.index("R_STRICT_REF"), order.index("R_TEXT")
+        order[i], order[j] = order[j], order[i]
+        P.SOURCE_ORDER = tuple(order)
+        try:
+            del trace[:]
+            self.r.scans()
+        finally:
+            P.SOURCE_ORDER = tuple(order[:i] + ["R_STRICT_REF"] + order[i + 1:j] + ["R_TEXT"] + order[j + 1:]) if False else P.SOURCE_ORDER
+        self.assertLess(trace.index("R_TEXT"), trace.index("R_STRICT_REF"))
+
+    def test_scan_counts_what_it_did_not_read_and_what_the_generic_reader_read(self):
+        self.r.put("mytool/seen", "x\n")
+        scan = self.r.m.Scan(prefix="CON")
+        common = self.r.m._git_path(self.r.top, "--git-common-dir", "common directory")
+        self.r.m.git_state_tips_table(self.r.top, common, self.r.gd, scan)
+        self.assertGreaterEqual(scan.sources.get("gitdir_unclassified", 0), 1)
+        self.assertGreaterEqual(scan.sources.get("gitdir_out_of_scope", 0), 1)
+
+
+class ShadowFiles(_Common, unittest.TestCase):
+    FMT = "files"
+
+
+class ShadowReftable(_Common, unittest.TestCase):
+    FMT = "reftable"
+
+
+class ShadowBattery(unittest.TestCase):
+    """The census repositories: the differential after every step of the battery, in all four configurations."""
+
+    @classmethod
+    def setUpClass(cls):
+        d = os.environ.get("ID_ALLOCATOR_SHADOW_DIR")
+        cls.tmp = None
+        if not d:
+            cls.tmp = tempfile.TemporaryDirectory(prefix="idalloc-shadow.")
+            d = cls.tmp.name
+            env = {"PATH": "/usr/bin:/bin", "HOME": os.path.join(d, "home"), "TMPDIR": os.path.join(d, "tmp"), "LANG": "C.UTF-8",
+                   "CENSUS_SHADOW_TOOL": TOOL}
+            os.makedirs(env["HOME"])
+            os.makedirs(env["TMPDIR"])
+            if os.environ.get("ID_ALLOCATOR_PLACES"):
+                env["ID_ALLOCATOR_PLACES"] = os.environ["ID_ALLOCATOR_PLACES"]
+
+            def one(cfg):
+                of, rf = cfg.split("_")
+                e = dict(env, CENSUS_SHADOW_OUT=os.path.join(d, cfg + ".shadow.jsonl"))
+                p = subprocess.run([sys.executable, BATTERY, os.path.join(d, "w", cfg), of, rf, os.path.join(d, cfg + ".jsonl")],
+                                   env=e, capture_output=True, text=True)
+                if p.returncode != 0:
+                    raise RuntimeError(f"battery {cfg}: {p.stderr[-400:]}")
+            with concurrent.futures.ThreadPoolExecutor(4) as ex:
+                list(ex.map(one, CONFIGS))
+        cls.recs = {}
+        for c in CONFIGS:
+            with open(os.path.join(d, c + ".shadow.jsonl"), encoding="utf-8") as fh:
+                cls.recs[c] = [json.loads(x) for x in fh]
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.tmp:
+            cls.tmp.cleanup()
+
+    def test_every_step_of_every_configuration_was_probed(self):
+        import census_battery as B
+        names = [n for n, _ in B.STEPS]
+        for c, recs in self.recs.items():
+            self.assertEqual([r["step"] for r in recs], names, c)
+
+    def test_new_tips_are_a_superset_and_new_blind_is_a_subset(self):
+        bad = []
+        for c, recs in self.recs.items():
+            for r in recs:
+                old, new = r["old"], r["new"]
+                if "blind" in new and "blind" not in old:
+                    bad.append((c, r["step"], "new BLIND only", new["blind"][:120]))
+                if "tips" in old and "tips" in new and not set(old["tips"]) <= set(new["tips"]):
+                    bad.append((c, r["step"], "tips lost", sorted(set(old["tips"]) - set(new["tips"]))))
+        self.assertEqual(bad, [])
+
+    def test_positive_control_the_scans_found_something_in_every_configuration(self):
+        for c, recs in self.recs.items():
+            self.assertTrue(any("tips" in r["old"] and r["old"]["tips"] for r in recs), c)
+            self.assertTrue(any("tips" in r["new"] and r["new"]["tips"] for r in recs), c)
+
+    def test_in_progress_steps_are_blind_in_both_and_quiet_steps_are_not(self):
+        by = {c: {r["step"]: r for r in recs} for c, recs in self.recs.items()}
+        for c in CONFIGS:
+            for step in ("cherry_pick_seq", "rebase_i_edit", "rebase_conflict", "rebase_apply_conflict", "am_conflict", "notes"):
+                self.assertIn("blind", by[c][step]["old"], (c, step))
+                self.assertIn("blind", by[c][step]["new"], (c, step))
+            self.assertIn("tips", by[c]["commit"]["new"], c)
+
+    def test_documented_case_empty_notes_merge_worktree_left_by_an_abort(self):
+        by = {c: {r["step"]: r for r in recs} for c, recs in self.recs.items()}
+        for c in CONFIGS:
+            self.assertIn("blind", by[c]["notes_abort"]["old"], c)   # today's rule: the directory name alone
+            self.assertIn("tips", by[c]["notes_abort"]["new"], c)    # git's own: an empty directory is no merge in progress
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

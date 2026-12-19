@@ -8793,6 +8793,15 @@ READ_SITES: dict = {
     "git_state_tips": ("tested", ["test_s1_pseudo_refs_each_name_a_tip", "test_s1_rebase_in_progress_is_blind",
                                   "test_s1_sequencer_and_rebase_apply_dirs_are_blind"]),
     "_root_ref_files": ("tested", ["test_m09_root_ref_unknown_name_by_content", "test_m09b_root_ref_unknown_name_garbage_is_blind"]),
+    "_git_reflog_names": ("tested", ["test_s3_r1_reset_twice_leaves_the_minted_row_only_in_the_reflog",
+                                     "test_s3_reflog_of_another_worktree_head_holds_its_ids"]),
+    "_ref_format_supported": ("tested", ["test_m22_a_git_without_root_ref_listing_is_blind_in_reftable_and_files_only_in_files"]),
+    # slice 4a (design note v3 section 8): the table-driven scan runs in SHADOW only; nothing in production calls these. Their tests are
+    # test_id_allocator_shadow.py (the differential against git_state_tips on fixtures and on the census battery) and its mutation runner.
+    "git_state_tips_table": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
+    "_table_walk": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
+    "_read_text_files": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
+    "is_git_dir": ("out", "slice 4a shadow scan (nested in _table_walk): git's own git-directory test for modules/<name>; same coverage"),
     "root_refs_supported": ("tested", ["test_m22_a_git_without_root_ref_listing_is_blind_in_reftable_and_files_only_in_files"]),
     "_non_first_parents": ("tested", ["test_m03c_merge_autostash_row_only_in_the_index_commit"]),
     "tracked_but_missing": ("tested", ["test_m14_database_tracked_but_missing_is_blind", "test_m14d_staged_deletion_and_skip_worktree_are_not_blind"]),

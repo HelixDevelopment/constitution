@@ -210,6 +210,9 @@ def snapshot(step):
     for call, rel in created_this_step:
         emit({"step": step, "path": rel, "created_by": call, "present": os.path.lexists(os.path.join(GD, rel))})
     created_this_step.clear()
+    if os.environ.get("CENSUS_SHADOW_OUT"):   # slice 4a: the differential of the two scans on this very state (off in the census run)
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "shadow_probe.py"), os.environ["CENSUS_SHADOW_TOOL"], R,
+                        os.environ["CENSUS_SHADOW_OUT"], step], env=dict(BASE_ENV, PYTHONDONTWRITEBYTECODE="1"), check=False)
 
 
 def write(path, text, cwd=None):

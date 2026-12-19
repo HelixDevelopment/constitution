@@ -2576,6 +2576,26 @@ _EQUIVALENT_S4 = {'V2S4-S4M09-reviewer-s4': 'git resolves the 40-digit prefix of
                   'V2S4-token-case-folding-dropped': 'git accepts upper-case names (measured)'}
 
 
+# Slice 4a (design note v3 section 8) extracted `_git_reflog_names`, `_ref_format_supported` and `_root_listing_tips` out of reflog_tips and
+# git_state_tips: the mutants whose find text sat in that code are PORTED to the same defect at its new site (same name, same tests).
+_LOOP = '    for d in [gitdir] + _other_worktree_dirs(common, gitdir):\n        cand.update(_git_reflog_names(top, d))'
+_PORTED_4A = {
+    'V2S2-files-listed-without-file-accepted': ('        if fmt == b"files\\n" and name not in names:', '        if False:'),
+    'V2S3-S3M17-reviewer-s3': ('        if fmt == b"files\\n" and name not in names:\n', '        if False:\n'),
+    'V2S3-S3M06-reviewer-s3': ('            tips |= _root_listing_tips(top, d, fmt, names)', '            tips |= _root_listing_tips(top, gitdir, fmt, names)'),
+    'V2S3-reflog-git-reader-names-dropped': ('        cand.update(_git_reflog_names(top, d))\n', '        pass\n'),
+    'V2S3-reflog-this-git-dir-only': (_LOOP, '    for d in [gitdir]:\n        cand.update(_git_reflog_names(top, d))'),
+    'V2S4-S4M01-reviewer-s4': (_LOOP, '    for d in [gitdir]:\n        cand.update(_git_reflog_names(top, d))'),
+    'V2S4-S4M02-reviewer-s4': (_LOOP, '    for d in [gitdir] + [x for x in _other_worktree_dirs(common, gitdir) if os.path.realpath(x) != os.path.realpath(common)]:\n        cand.update(_git_reflog_names(top, d))'),
+    'V2S4-S4M03-reviewer-s4': (_LOOP, '    for d in [gitdir] + [x for x in _other_worktree_dirs(common, gitdir) if os.path.realpath(x) == os.path.realpath(common)]:\n        cand.update(_git_reflog_names(top, d))'),
+    'V2S3-reflog-pruned-not-counted': ('    if scan is not None:\n        scan.count("reflog_pruned", len(cand - have))', '    if scan is not None:\n        scan.count("reflog_pruned", 0)'),
+    'V2S3-root-ref-listing-dropped': ('        if supported:\n            tips |= _root_listing_tips(top, d, fmt, names)', '        if False:\n            tips |= _root_listing_tips(top, d, fmt, names)'),
+    'V2S3-root-ref-listing-sha-not-added': ('                        f"update-ref -d {name}` and retry")\n    return listed\n', '                        f"update-ref -d {name}` and retry")\n    return set()\n'),
+    'V2S3-root-ref-listing-missing-object-not-blind': ('        if sha not in have:\n            raise Blind(f"the root ref', '        if False:\n            raise Blind(f"the root ref'),
+}
+MUTANTS = [((m[0], *_PORTED_4A[m[0]], m[3]) if m[0] in _PORTED_4A else m) for m in MUTANTS]
+
+
 if __name__ == "__main__":
     import sys
     apply_all(sys.argv[1], sys.argv[2])

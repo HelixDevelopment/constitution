@@ -236,6 +236,41 @@ class ClassifyTests(unittest.TestCase):
                 self.assertEqual(P.classify(s, fmt, is_git_dir=lambda r: True), pl.id, (pl.id, s))
 
 
+class SourceOrderTests(unittest.TestCase):
+    """Slice 4a: the order the dispatch iterates (design note section 3 step 6)."""
+
+    def test_is_a_permutation_of_every_reader_ending_in_r_order(self):
+        want = set(P.S_READERS) | set(P.G_READERS) | {"R_GENERIC"}
+        self.assertEqual(set(P.SOURCE_ORDER), want)
+        self.assertEqual(len(P.SOURCE_ORDER), len(want))
+        self.assertEqual(P.SOURCE_ORDER[-1], "R_ORDER")
+
+    def test_the_loader_refuses_a_bad_order(self):
+        good = list(P.SOURCE_ORDER)
+        P.check_source_order(good)
+        for bad in (good[:-1], good + ["R_TEXT"], good + ["R_NEW"], ["R_ORDER"] + good[:-1], good[:3] + good[4:] + ["R_TEXT"],
+                    [x for x in good if x != "R_GENERIC"] + ["R_GENERIC"],
+                    good[:-1] + ["R_TEXT", "R_ORDER"], good[:-1] + ["R_NEW", "R_ORDER"], [x for x in good if x != "R_TEXT"]):
+            with self.assertRaises(P.TableError, msg=str(bad)):
+                P.check_source_order(bad)
+
+    def test_the_module_checks_its_own_order_at_load(self):
+        import shutil
+        import tempfile
+        text = open(MOD, encoding="utf-8").read()
+        old = '"R_ORDER")\nCENSUS_GIT_VERSION'
+        self.assertEqual(text.count(old), 1)
+        with tempfile.TemporaryDirectory(prefix="idalloc-order.") as box:
+            shutil.copy(os.path.join(WI, "id_allocator_exclusions.tsv"), box)
+            path = os.path.join(box, "id_allocator_places.py")
+            open(path, "w", encoding="utf-8").write(text.replace(old, '"R_ORDER", "R_TEXT")\nCENSUS_GIT_VERSION'))
+            with self.assertRaises(Exception) as ctx:
+                _load(path, "idalloc_places_badorder")
+            self.assertEqual(type(ctx.exception).__name__, "TableError")   # the copy's own class
+            open(path, "w", encoding="utf-8").write(text)
+            _load(path, "idalloc_places_goodorder")   # control: the same copy, unchanged, loads
+
+
 class ExclusionTests(unittest.TestCase):
     def test_lfs_pending_not_excluded(self):
         e = {x.path: x for x in P.EXCLUSIONS}
