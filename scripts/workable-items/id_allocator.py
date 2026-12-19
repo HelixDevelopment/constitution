@@ -1327,7 +1327,69 @@ def _stream_tokens(fh) -> set:
     return found
 
 
+STABLE_LIMIT = 6   # walks of one git directory before it is BLIND ("keeps changing")
+_stable_sleep = time.sleep   # a name of its own so a test can watch the waits
+
+
+class _Rec:
+    """What one walk of a git directory READ (design note v3 S5-2, step 1): the listing is the sorted rows
+    (path relative to the directory, kind, size, mtime_ns, inode, ctime_ns, device) of every entry read, and `gone` the
+    entries that vanished between being named and being read. The tool's own cache directory, the sample hooks and
+    the reservation's own reflog are not listed: they are not read, or are the tool's own write."""
+
+    def __init__(self, base: str, own_rel: "str | None" = None):
+        self.base, self.own_rel, self.rows, self.gone = base, own_rel, [], []
+
+    def add(self, path: str, st) -> None:
+        rel = os.path.relpath(path, self.base).replace(os.sep, "/")
+        if (rel == CACHE_DIR or rel.startswith(CACHE_DIR + "/") or rel == self.own_rel
+                or (rel.startswith("hooks/") and rel.endswith(".sample") and rel.count("/") == 1)):
+            return
+        self.rows.append((rel, stat.S_IFMT(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns, st.st_dev))
+
+    def vanished(self, path: str) -> None:
+        self.gone.append(os.path.relpath(path, self.base))
+
+    def listing(self) -> tuple:
+        return tuple(sorted(self.rows))
+
+
+_VANISHED = (FileNotFoundError, NotADirectoryError)
+
+
+def _stable_walk(fn, base: str, own_rel: "str | None" = None, limit: int = STABLE_LIMIT) -> set:
+    """Run `fn(rec)` (one walk; returns the names it found) until two consecutive walks read the same listing and
+    neither lost an entry; the result is the union of the names of every walk. A pause (LOCK_DELAYS, growing) separates the
+    walks. `limit` unsettled walks are BLIND. Any other error of `fn` (Blind, EACCES ...) ends it at once. Honest limit:
+    equal listings do not prove that nothing changed in between (mtime granularity, a rename over a file; the inode and
+    ctime narrow it)."""
+    prev = None
+    union: set = set()
+    for i in range(limit):
+        if i:
+            _stable_sleep(LOCK_DELAYS[min(i - 1, len(LOCK_DELAYS) - 1)])
+        rec = _Rec(base, own_rel)
+        union |= fn(rec)
+        cur = rec.listing()
+        if not rec.gone and prev is not None and cur == prev:
+            return union
+        prev = None if rec.gone else cur
+    raise Blind(f"the git directory {show(base)} keeps changing (files appear and vanish while it is read): "
+                "retry in a moment, or stop the programs that write to it")
+
+
 def _root_file(top: str, gitdir: str, name: str) -> tuple[set, bool]:
+    """_root_file_once, read until two walks agree (a file that vanishes between lstat and open is a re-read)."""
+    is_ref: list = [False]
+
+    def one(rec):
+        got, is_ref[0] = _root_file_once(top, gitdir, name, rec)
+        return got
+    got = _stable_walk(one, gitdir)
+    return got, is_ref[0]
+
+
+def _root_file_once(top: str, gitdir: str, name: str, rec: _Rec) -> tuple[set, bool]:
     """(the object names one capital-name file of a git directory holds, whether it is a ref). An absent
     file holds none. A link, a file that is not regular, one that cannot be read or is too large is BLIND
     (what it holds cannot be told). A symbolic ref (`ref: refs/...`) holds none of its own. A file named in
@@ -1339,8 +1401,8 @@ def _root_file(top: str, gitdir: str, name: str) -> tuple[set, bool]:
     burn an id, never lose one."""
     path = os.path.join(gitdir, name)
     try:
-        os.lstat(path)
-    except (FileNotFoundError, NotADirectoryError):
+        rec.add(path, os.lstat(path))
+    except _VANISHED:
         return set(), False
     except OSError as e:
         raise Blind(f"{show(path)} cannot be examined ({e.strerror})") from e
@@ -1349,6 +1411,9 @@ def _root_file(top: str, gitdir: str, name: str) -> tuple[set, bool]:
             raw = fh.read(PSEUDO_REF_LIMIT + 1)
     except _NotRegular:
         raise Blind(f"{show(path)} is not a regular file: what it names cannot be told") from None
+    except _VANISHED:
+        rec.vanished(path)
+        return set(), False
     except OSError as e:
         raise Blind(f"{show(path)} cannot be read ({e.strerror})") from e
     if len(raw) > PSEUDO_REF_LIMIT:
@@ -1395,7 +1460,12 @@ def _git_dir_names(top: str, gitdir: str) -> set:
     """Review s4, class A: every object name that ANY other file of one git directory holds (lowercase-name files, hooks,
     info/, rr-cache/, any nested directory, whatever it is called and however it is laid out) that this repository has.
     A link contributes its own text (not followed); a socket holds nothing; a FIFO or device, a file or directory that
-    cannot be read or listed is BLIND."""
+    cannot be read or listed is BLIND. The walk is repeated until two walks agree (_stable_walk): an entry that vanishes
+    between being listed and being read is a re-walk, not an error."""
+    return _stable_walk(lambda rec: _git_dir_walk(top, gitdir, rec), gitdir)
+
+
+def _git_dir_walk(top: str, gitdir: str, rec: _Rec) -> set:
     found: set = set()
     stack = [(gitdir, True)]
     while stack:
@@ -1403,6 +1473,11 @@ def _git_dir_names(top: str, gitdir: str) -> set:
         try:
             with os.scandir(base) as it:
                 entries = sorted(it, key=lambda e: e.name)
+        except _VANISHED as e:
+            if top_level:
+                raise Blind(f"the git directory {show(base)} cannot be listed ({e.strerror})") from e
+            rec.vanished(base)
+            continue
         except OSError as e:
             raise Blind(f"the git directory {show(base)} cannot be listed ({e.strerror})") from e
         for ent in entries:
@@ -1413,18 +1488,21 @@ def _git_dir_names(top: str, gitdir: str) -> set:
                 continue
             full = os.path.join(base, name)
             try:
-                if ent.is_symlink():
+                st = os.lstat(full)
+                if stat.S_ISSOCK(st.st_mode):
+                    continue
+                rec.add(full, st)
+                if stat.S_ISLNK(st.st_mode):
                     found |= _object_tokens(os.fsencode(os.readlink(full)))
-                elif ent.is_dir(follow_symlinks=False):
+                elif stat.S_ISDIR(st.st_mode):
                     stack.append((full, False))
                 else:
-                    mode = os.lstat(full).st_mode
-                    if stat.S_ISSOCK(mode):
-                        continue
                     with _open_regular(full) as fh:
                         found |= _stream_tokens(fh)
             except _NotRegular:
                 raise Blind(f"{show(full)} is not a regular file: what it holds cannot be told") from None
+            except _VANISHED:
+                rec.vanished(full)
             except OSError as e:
                 raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
     return found & _have_objects(top, found)
@@ -1491,10 +1569,18 @@ def _reflog_file_names(gitdir: str, own: "tuple[str, str] | None" = None) -> set
     every object name ANYWHERE on a line (the message too: `reset: moving to <name>`) is held as well (review s4, class A).
     `own` = (ref name, object): the reservation this call just made, whose own reflog (core.logAllRefUpdates=always)
     names the note blob it wrote; that one name, in that one file, is not a use of the id (review s4 S4-2)."""
+    own_rel = ("logs/" + own[0]) if own is not None else None
+    return _stable_walk(lambda rec: _reflog_walk(gitdir, own, rec), gitdir, own_rel)
+
+
+def _reflog_walk(gitdir: str, own: "tuple[str, str] | None", rec: _Rec) -> set:
     root = os.path.join(gitdir, "logs")
     found: set = set()
 
     def fail(e):
+        if isinstance(e, _VANISHED):
+            rec.vanished(e.filename or root)
+            return
         raise Blind(f"the reflog directory {show(e.filename or root)} cannot be listed ({e.strerror})")
     if not os.path.lexists(root):
         return found
@@ -1507,10 +1593,14 @@ def _reflog_file_names(gitdir: str, own: "tuple[str, str] | None" = None) -> set
         for f in files:
             full = os.path.join(base, f)
             try:
+                rec.add(full, os.lstat(full))
                 with _open_regular(full) as fh:
                     raw = fh.read()
             except _NotRegular:
                 raise Blind(f"{show(full)} is not a regular file: the reflog cannot be read") from None
+            except _VANISHED:
+                rec.vanished(full)
+                continue
             except OSError as e:
                 raise Blind(f"the reflog {show(full)} cannot be read ({e.strerror})") from e
             mine: set = set()
