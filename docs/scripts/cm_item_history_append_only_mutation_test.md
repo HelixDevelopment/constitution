@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-15 |
-| Last modified | 2026-12-17T00:00:00Z |
+| Last modified | 2026-12-19T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -251,3 +251,17 @@ repository discovery above the scratch directory. Every fixture and mutant copy 
 
 **Last verified:** 2026-12-16 (revision 2) — see the round-4 evidence in
 `docs/qa/gates_main_7d2677ed_2026-12-09/README.md`.
+
+## Needle preflight (review gm_s4 F5-STALE)
+Before any fixture is built the test reads its own mutant statements (`check_mutant`, `ct_mutant`, `ct_json_mutant`, `unit_mutant`,
+`unit_equiv`, `seam_mut`; the shell's quoting rules decide where a statement ends) and checks every needle against its target: the
+`old` text, the second replacement of `X_OLD2`, the `needle_rc=$?` marker of a needle-off mutant and the default-table line must each
+occur exactly once in the gate, and a JSON snippet must change the shared table. Every stale needle is printed at once as
+`FAIL: needle preflight: <mutant>: ...` and the run ends with exit 1 before a fixture exists. A needle that drifted from the code it
+guards can therefore no longer abort the run half-way or hide as a mutant that tests nothing.
+
+## `--effects` seam cases (GG6 to GG14)
+`seam_mut` runs the real gate and a one-place mutant on the same root and the same changed table: the exits must differ. Cases:
+GG6 (comparator reads the default table), GG7 (selftest reads the default table), GG8 (empty-reason check), GG9 (unknown-effect
+check), GG11 (empty closure or terminal set); GG13 (`startswith(prefix)`, case H120) and GG14 (`ev not in CLOSURE`, case H121) are
+case-based mutants. The PX prefix mutants assert the exact exit (1 or 2), not any non-zero exit.

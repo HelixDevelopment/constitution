@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-15 |
-| Last modified | 2026-12-17T00:00:00Z |
+| Last modified | 2026-12-19T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -44,7 +44,7 @@ Rules, checked on the rows that exist at the older side of each comparison:
 The one sanctioned in-place edit is the pair written by `workable-items correct-history-evidence`: the
 `evidence_path` of a closure row (Fixed, Implemented, Completed or Obsolete) changes, and the newer side
 holds an appended `Updated` row by `AI` whose reason is exactly
-`evidence-corrected history_id=<id> event=<event> old=<Go %q of the old value's snippet>` (optionally
+the table's `correction_audit_prefix` (today `evidence-corrected history_id=<id> event=<event> old=`; the gate and the engine both read it from `history_effects.json`, the `updated_rows` pattern uses the token `{correction_audit_prefix}`) followed by `<Go %q of the old value's snippet>` (optionally
 followed by ` reason=<text>`) and whose `evidence_path` is the new value. Every condition is checked on
 its own: the audit row belongs to the corrected row's item, is an `Updated` row, is by `AI`, carries the
 expected reason exactly, is appended (above the older side's highest id), and the pair changes

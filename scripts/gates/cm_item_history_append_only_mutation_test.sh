@@ -228,6 +228,120 @@ ok()  { PASS=$((PASS + 1)); echo "PASS: $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }
 envfail() { echo "BLIND: $1" >&2; exit 2; }
 
+# ── needle preflight (review gm_s4 F5-STALE) ────────────────────────────────
+# Every mutant of this file is a text replacement in the gate (or the table). A needle that no longer occurs exactly once
+# makes a mutant silently stop testing anything, and mutant() used to abort the whole run only when it was reached,
+# after the fixtures were built. This pass reads the test's own mutant statements BEFORE any fixture is built, checks
+# every needle (old, the second replacement, the noff marker, the default-table line, each JSON snippet) against its
+# target, and lists ALL stale ones at once, named. The statement reader is the shell's own quoting rules (shlex).
+preflight_needles() {
+    python3 -I - "${BASH_SOURCE[0]}" "$GATE" "$EFFECTS_TBL" "$EFFECTS_DEFAULT_LINE" <<'PYPF'
+import json, shlex, sys
+test, gate, tbl, eff_line = sys.argv[1:5]
+src = open(gate).read()
+d0 = json.load(open(tbl, encoding="utf-8"))
+before = json.dumps(d0, sort_keys=True)
+lines = open(test).read().split("\n")
+CALLS = ("check_mutant", "ct_mutant", "ct_json_mutant", "unit_mutant", "unit_equiv", "seam_mut")
+bad, seen, var, x_old2, n = [], 0, {}, "", 0
+i = 0
+while i < len(lines):
+    ln = lines[i].lstrip()
+    head = ln.split(" ", 1)[0]
+    is_call = head in CALLS
+    is_asg = ln.startswith(("E=", "X_OLD2="))
+    if not (is_call or is_asg):
+        i += 1
+        continue
+    chunk, j = ln, i
+    while True:
+        try:
+            words = shlex.split(chunk, posix=True)
+            break
+        except ValueError:
+            j += 1
+            if j >= len(lines):
+                bad.append("%s:%d unparsable statement" % (test, i + 1)); words = []; break
+            chunk += "\n" + lines[j]
+    i = j + 1
+    if is_asg:
+        for w in words:
+            k, _, v = w.partition("=")
+            if k == "E":
+                var["E"] = v
+            elif k == "X_OLD2":
+                x_old2 = v
+        continue
+    if not words:
+        continue
+    call, name = words[0], (words[1] if len(words) > 1 else "?")
+    n += 1
+    def sub(t):
+        return var.get("E", "") if t == "$E" else t
+    if call == "ct_json_mutant":
+        d = json.loads(before)
+        try:
+            exec(words[2], {"d": d})
+        except Exception as e:
+            bad.append("%s: JSON snippet raises %s" % (name, type(e).__name__)); continue
+        if json.dumps(d, sort_keys=True) == before:
+            bad.append("%s: JSON snippet changes nothing in the shared table" % name)
+        continue
+    if call == "seam_mut":
+        noff, old = "0", sub(words[5])
+    elif call == "check_mutant":
+        noff, old = words[2], sub(words[3])
+    else:
+        noff, old = "0", sub(words[2])
+    needs = []
+    if old:
+        needs.append(("old", old))
+    if call == "check_mutant" and x_old2:
+        needs.append(("old2", x_old2))
+    if noff == "1":
+        needs.append(("needle_rc", "needle_rc=$?"))
+    needs.append(("default-table line", eff_line))
+    for kind, t in needs:
+        c = src.count(t)
+        if c != 1:
+            bad.append("%s: %s needle occurs %d times in the gate (want 1): %r" % (name, kind, c, t[:70]))
+print("MUTANTS %d" % n)
+for b in bad:
+    print("STALE " + b)
+sys.exit(1 if bad else 0)
+PYPF
+}
+PF_OUT="$(preflight_needles 2>&1)"; PF_RC=$?
+if [ "$PF_RC" -ne 0 ]; then
+    printf '%s\n' "$PF_OUT" | grep '^STALE ' | sed 's/^STALE /FAIL: needle preflight: /'
+    echo "FAIL: needle preflight: $(printf '%s\n' "$PF_OUT" | grep -c '^STALE ') stale needle(s); no fixture was built" >&2
+    exit 1
+fi
+echo "PASS: needle preflight: $(printf '%s\n' "$PF_OUT" | head -1) — every needle occurs exactly once in its target"
+
+# mutant <name> <needle-off 0|1> <old> <new> : write a one-place copy, refuse unless <old> occurs exactly once.
+# X_OLD2/X_NEW2, when set by the caller, add a second one-place replacement (a two-place mutant, GM2324).
+mutant() {
+    local name="$1" noff="$2" dir="$TMP/mut/$1"
+    mkdir -p "$dir" || envfail "mkdir $dir"
+    MUT_OLD="$3" MUT_NEW="$4" MUT_OLD2="${X_OLD2:-}" MUT_NEW2="${X_NEW2:-}" MUT_NOFF="$noff" MUT_EFF_OLD="$EFFECTS_DEFAULT_LINE" MUT_EFF_NEW="EFFECTS_DEFAULT=\"$EFFECTS_TBL\"" \
+        python3 -I - "$GATE" "$dir/gate.sh" <<'PY' || envfail "mutant $name: the replacement text does not occur exactly once"
+import os, sys
+s = open(sys.argv[1]).read()
+for old, new in ((os.environ["MUT_OLD"], os.environ["MUT_NEW"]),
+                 (os.environ["MUT_OLD2"], os.environ["MUT_NEW2"]),
+                 (("needle_rc=$?", "needle_rc=0") if os.environ["MUT_NOFF"] == "1" else ("", "")),
+                 (os.environ["MUT_EFF_OLD"], os.environ["MUT_EFF_NEW"])):
+    if not old:
+        continue
+    if s.count(old) != 1:
+        sys.exit(3)
+    s = s.replace(old, new, 1)
+open(sys.argv[2], "w").write(s)
+PY
+    echo "$dir/gate.sh"
+}
+
 # ── fixture database tool ──────────────────────────────────────────────────
 cat > "$TMP/fx.py" <<'PY'
 import os, shutil, sqlite3, sys
@@ -460,6 +574,15 @@ corr_case H32 FX-1 Opened AI "$R reason=fixture" docs/qa/new.txt         # audit
 corr_case H33 FX-1 Updated AI "${R}X" docs/qa/new.txt                    # reason runs on past the prefix (no " reason=")
 corr_case H34 FX-1 Updated AI "${R/event=Fixed/event=Implemented} reason=fixture" docs/qa/new.txt  # wrong event named
 corr_case H36 FX-1 Updated AI "${R/history_id=2/history_id=3} reason=fixture" docs/qa/new.txt     # another row named
+# review gm_s4 GG-SEAM: the two checks no earlier case isolated.
+# H120: the audit reason has the SAME LENGTH as the expected prefix but another grammar word (`odd=` for `old=`), so the text after
+#   the prefix length is a valid quoted value; only the startswith(prefix) test refuses it (reviewer mutant GG13).
+corr_case H120 FX-1 Updated AI "${R/old=/odd=} reason=fixture" docs/qa/new.txt
+# H121: the corrected row is a `Reopened` row (not a closure event) of an item that is terminal at the audit row (a Fixed row is
+#   appended first); the audit names it exactly. Only the `ev not in CLOSURE` test refuses it (reviewer mutant GG14).
+newrepo "$F/H121"; vehicle "$F/H121"; fx set "$F/H121/$DB" 3 evidence_path docs/qa/new.txt
+fx row "$F/H121/$DB" 7 FX-1 Fixed AI "x" docs/qa/old.txt; fx row "$F/H121/$DB" 8 FX-1 Updated AI "evidence-corrected history_id=3 event=Reopened old=\"docs/qa/r.txt\" reason=fixture" docs/qa/new.txt
+commit "$F/H121" corr
 # H30: the base ALREADY holds a matching audit row; the vehicle edits the row and appends none (AHR5)
 newrepo "$F/H30"; fx row "$F/H30/$DB" 7 FX-1 Updated AI "$R reason=fixture" docs/qa/new.txt; commit "$F/H30" preexisting
 vehicle "$F/H30"; fx set "$F/H30/$DB" 2 evidence_path docs/qa/new.txt; commit "$F/H30" edit
@@ -768,7 +891,7 @@ CASES=(
     "MV1 1 MV1" "MV2 0 MV2" "MV3 2 MV3" "MV4 0 MV4" "MV5 0 MV5" "SY1 2 SY1" "SY2 2 SY2"
     "H102 0 H102 --db data/wi.db" "H103 1 H103 --db data/wi.db"
     "H104 1 H104" "H105 2 H105" "H106 2 H106" "H107 2 H107" "H108 2 H108" "H109 2 H109" "H110 1 H110" "H111 2 H111"
-    "H112 2 H112" "H113 2 H113" "H114 2 H114"
+    "H112 2 H112" "H113 2 H113" "H114 2 H114" "H120 1 H120" "H121 1 H121"
 )
 [ "$REAL_OK" -eq 1 ] && CASES+=("H17 1 H17" "H17b 0 H17b")
 
@@ -843,14 +966,17 @@ if command -v go >/dev/null 2>&1; then
         # ── ENGW (review gm_s3 F5): the audit-row grammar is ONE field of the shared table. The engine formats its audit row
         # with it and the gate parses with it, so a mutant of the field (or of the grammar the gate would otherwise hold
         # itself) changes what the gate says about the REAL engine's own correction row above.
-        if [ "$(grep -c 'evidence-corrected history_id=%d' "$REPO/scripts/workable-items/cmd/workable-items/correct_evidence.go")" = 0 ] \
-            && [ "$(grep -c 'evidence-corrected history_id=%d' "$GATE")" = 0 ]; then ok "ENGW0 neither the engine's writer nor the gate holds a second copy of the audit-row grammar"
+        # the literal is DERIVED from the table's own prefix (review gm_s4 nit): its text before the first %d, plus the %d
+        AUDLIT="$(python3 -I -c 'import json,sys; p=json.load(open(sys.argv[1],encoding="utf-8"))["correction_audit_prefix"]; print(p.split("%d")[0]+"%d")' "$EFFECTS_TBL")" || envfail "ENGW0 cannot read the prefix"
+        [ -n "$AUDLIT" ] && [ "$AUDLIT" != "%d" ] || envfail "ENGW0 the derived grammar literal is empty"
+        if [ "$(grep -cF -- "$AUDLIT" "$REPO/scripts/workable-items/cmd/workable-items/correct_evidence.go")" = 0 ] \
+            && [ "$(grep -cF -- "$AUDLIT" "$GATE")" = 0 ]; then ok "ENGW0 neither the engine's writer nor the gate holds a second copy of the audit-row grammar ($AUDLIT)"
         else bad "ENGW0 a second copy of the audit-row grammar exists outside the shared table"; fi
         bash "$GATE" --root "$E" --quiet --effects "$EFFECTS_TBL" >/dev/null 2>&1; rc=$?
         if [ "$rc" = 0 ]; then ok "ENGW1 --effects with the tracked table: the engine's correction passes"; else bad "ENGW1 expected 0, got $rc"; fi
-        pfx_mutant() { # pfx_mutant <name> <python expression over p giving the mutated correction_audit_prefix>
+        pfx_mutant() { # pfx_mutant <name> <want exit: 1 = refused as a FAIL, 2 = prefix rejected as BLIND> <python expression over p giving the mutated correction_audit_prefix>
             local f="$TMP/pfx_$1.json"
-            python3 -I - "$EFFECTS_TBL" "$f" "$2" <<'PY' || envfail "prefix mutant $1 did not apply"
+            python3 -I - "$EFFECTS_TBL" "$f" "$3" <<'PY' || envfail "prefix mutant $1 did not apply"
 import json, sys
 d = json.load(open(sys.argv[1], encoding="utf-8"))
 p = d["correction_audit_prefix"]
@@ -861,16 +987,46 @@ d["correction_audit_prefix"] = q
 json.dump(d, open(sys.argv[2], "w", encoding="utf-8"))
 PY
             bash "$GATE" --root "$E" --quiet --effects "$f" >/dev/null 2>&1; rc=$?
-            if [ "$rc" != 0 ]; then ok "$1 killed: the gate no longer accepts the engine's own correction (exit $rc)"; else bad "$1 SURVIVED the real engine's correction"; fi
+            # the exact exit is asserted (review gm_s4 nit): any non-zero used to count, so a FAIL (1) and a BLIND (2) were one result
+            if [ "$rc" = "$2" ]; then ok "$1 killed: the gate no longer accepts the engine's own correction (exit $rc, as declared)"; else bad "$1 expected exit $2, got $rc"; fi
         }
-        pfx_mutant PX1 'p.replace("old=", "prev=")'
-        pfx_mutant PX2 'p.replace("history_id=%d event=%s", "event=%s history_id=%d")'
-        pfx_mutant PX3 'p.replace(" event=%s", "")'
-        pfx_mutant PX4 'p.replace("evidence-corrected", "evidence-fixed")'
-        pfx_mutant PX5 'p.replace(" old=", " ")'
-        pfx_mutant PX6 'p.replace("history_id=", "id=")'
-        pfx_mutant PX7 'p.replace("event=", "evt=")'
-        pfx_mutant PX8 'p + "%s"'
+        pfx_mutant PX1 1 'p.replace("old=", "prev=")'
+        pfx_mutant PX2 2 'p.replace("history_id=%d event=%s", "event=%s history_id=%d")'
+        pfx_mutant PX3 2 'p.replace(" event=%s", "")'
+        pfx_mutant PX4 1 'p.replace("evidence-corrected", "evidence-fixed")'
+        pfx_mutant PX5 1 'p.replace(" old=", " ")'
+        pfx_mutant PX6 1 'p.replace("history_id=", "id=")'
+        pfx_mutant PX7 1 'p.replace("event=", "evt=")'
+        pfx_mutant PX8 2 'p + "%s"'
+        # ── review gm_s4 GG-SEAM: the gate's rules that only the --effects seam can show. seam_mut runs the real gate and a
+        # one-place mutant of it on the same root and the same table: the real gate must give <want>, the mutant must differ.
+        seam_mut() { # seam_mut <name> <root> <effects file> <want rc of the real gate> <old> <new>
+            local g rr rm
+            bash "$GATE" --root "$2" --quiet --effects "$3" >/dev/null 2>&1; rr=$?
+            [ "$rr" = "$4" ] || { bad "$1 control: the real gate gave exit $rr on this table, expected $4"; return; }
+            g="$(mutant "$1" 0 "$5" "$6")" || exit 2
+            bash "$g" --root "$2" --quiet --effects "$3" >/dev/null 2>&1; rm=$?
+            if [ "$rm" != "$rr" ]; then ok "$1 killed through --effects (real exit $rr, mutant exit $rm)"; else bad "$1 SURVIVED the --effects table (both exit $rr)"; fi
+        }
+        seam_tbl() { # seam_tbl <name> <python statements over the table dict d> : write a changed copy, refuse a no-op change
+            python3 -I - "$EFFECTS_TBL" "$TMP/seam_$1.json" "$2" <<'PY' || envfail "seam table $1 did not apply"
+import json, sys
+d = json.load(open(sys.argv[1], encoding="utf-8"))
+before = json.dumps(d, sort_keys=True)
+exec(sys.argv[3])
+if json.dumps(d, sort_keys=True) == before:
+    sys.exit(3)
+json.dump(d, open(sys.argv[2], "w", encoding="utf-8"))
+PY
+        }
+        seam_tbl SEAM7 'd["closure_events"] = [e for e in d["closure_events"] if e != "Fixed"]'
+        seam_mut GG7 "$E" "$TMP/seam_SEAM7.json" 2 'selftest "$WORK/needle" "$EFFECTS"' 'selftest "$WORK/needle" "$EFFECTS_DEFAULT"'
+        seam_tbl SEAM8 'd["empty_updated_reason"] = "x"'
+        seam_mut GG8 "$E" "$TMP/seam_SEAM8.json" 2 'or empty != "none" ' ''
+        seam_tbl SEAM9 'd["updated_rows"][0]["effect"] = "bogus"'
+        seam_mut GG9 "$E" "$TMP/seam_SEAM9.json" 2 ' or not all(e in ("none", "set-nonterminal", "status-b") for _, e in rows)' ''
+        seam_tbl SEAM11 'd["terminal_statuses"] = []'
+        seam_mut GG11 "$E" "$TMP/seam_SEAM11.json" 2 'if not closure or not terminal or ' 'if '
         # the table path comes from the command line only: a missing file is BLIND, a stray environment variable is ignored
         bash "$GATE" --root "$E" --quiet --effects "$TMP/does_not_exist.json" >/dev/null 2>&1; rc=$?
         if [ "$rc" = 2 ]; then ok "ENGW2 a missing --effects file is BLIND (2)"; else bad "ENGW2 expected 2, got $rc"; fi
@@ -977,7 +1133,10 @@ PY
             HIDS="$(sq "select id from item_history where event_type='Fixed' order by id limit 1")"
             case "$scen" in
                 move) engop "$d" M >/dev/null 2>&1 || envfail "ENVSEAM move" ;;
-                block) wi block --db "$DB" --id TBL-001 --details "needs a decision" --why y --unblock "[A] a" --who o || envfail "ENVSEAM block" ;;
+                # block works on an OPEN item only (blockCmd: "not found in Issues" for a closed one), so the item is reopened first;
+                # the correction is then refused because the item is not terminal at the audit row (review gm_s4: this scenario never ran)
+                block) engop "$d" R >/dev/null 2>&1 || envfail "ENVSEAM reopen before block"
+                       wi block --db "$DB" --id TBL-001 --details "needs a decision" --why y --unblock "[A] a" --who o || envfail "ENVSEAM block" ;;
             esac
             if wi correct-history-evidence --db "$DB" --atm-id TBL-001 --history-id "$HIDS" --evidence-path docs/qa/second.txt --reason fixture; then
                 bad "ENVSEAM $scen: the engine ACCEPTED the correction (the scenario no longer refuses)"; continue
@@ -1002,7 +1161,10 @@ PY
 import json, sys
 p = sys.argv[1]
 d = json.load(open(p, encoding="utf-8"))
-d["correction_audit_prefix"] = d["correction_audit_prefix"].replace("old=", "previous=")
+old_prefix = d["correction_audit_prefix"]
+d["correction_audit_prefix"] = old_prefix.replace("old=", "previous=")
+if d["correction_audit_prefix"] == old_prefix:
+    sys.exit(3)   # the mutation must change the prefix (review gm_s4: a needle that no longer occurs is BLIND, not a pass)
 json.dump(d, open(p, "w", encoding="utf-8"))
 PY
         if ( cd "$W" && GOPROXY=off go build -o "$TMP/wi_gm3_bin" ./cmd/workable-items ) 2>"$TMP/wi_gm3.err"; then
@@ -1019,6 +1181,8 @@ PY
             if [ "$rc" = 1 ]; then ok "ENGW5 GM3: an engine writing a different audit grammar is refused by the gate holding the tracked table (exit 1)"; else bad "ENGW5 GM3 expected 1, got $rc"; fi
             bash "$GATE" --root "$d" --quiet --effects "$W/cmd/workable-items/history_effects.json" >/dev/null 2>&1; rc=$?
             if [ "$rc" = 0 ]; then ok "ENGW6 the same engine and the same table through --effects agree again (writer and reader share one source)"; else bad "ENGW6 expected 0, got $rc"; fi
+            # review gm_s4 GG6: a comparator that reads the DEFAULT table instead of --effects refuses the same rows ENGW6 accepts
+            seam_mut GG6 "$d" "$W/cmd/workable-items/history_effects.json" 0 'compare "$1" "$2" "$3" "$EVROOT" "$EFFECTS"' 'compare "$1" "$2" "$3" "$EVROOT" "$EFFECTS_DEFAULT"'
         else bad "ENGW5 the drifted engine copy did not build: $(head -c 300 "$TMP/wi_gm3.err")"; fi
         [ "$ENGT_N" -ge 60 ] && ok "ENGT table covered $ENGT_N realizable sequences ($ENGT_SKIP not buildable by the engine)" || bad "ENGT table covered only $ENGT_N sequences"
     fi
@@ -1027,29 +1191,6 @@ else
 fi
 
 # ── 2. mutants ─────────────────────────────────────────────────────────────
-# mutant <name> <needle-off 0|1> <old> <new> : write a one-place copy, refuse unless <old> occurs exactly once.
-# X_OLD2/X_NEW2, when set by the caller, add a second one-place replacement (a two-place mutant, GM2324).
-mutant() {
-    local name="$1" noff="$2" dir="$TMP/mut/$1"
-    mkdir -p "$dir" || envfail "mkdir $dir"
-    MUT_OLD="$3" MUT_NEW="$4" MUT_OLD2="${X_OLD2:-}" MUT_NEW2="${X_NEW2:-}" MUT_NOFF="$noff" MUT_EFF_OLD="$EFFECTS_DEFAULT_LINE" MUT_EFF_NEW="EFFECTS_DEFAULT=\"$EFFECTS_TBL\"" \
-        python3 -I - "$GATE" "$dir/gate.sh" <<'PY' || envfail "mutant $name: the replacement text does not occur exactly once"
-import os, sys
-s = open(sys.argv[1]).read()
-for old, new in ((os.environ["MUT_OLD"], os.environ["MUT_NEW"]),
-                 (os.environ["MUT_OLD2"], os.environ["MUT_NEW2"]),
-                 (("needle_rc=$?", "needle_rc=0") if os.environ["MUT_NOFF"] == "1" else ("", "")),
-                 (os.environ["MUT_EFF_OLD"], os.environ["MUT_EFF_NEW"])):
-    if not old:
-        continue
-    if s.count(old) != 1:
-        sys.exit(3)
-    s = s.replace(old, new, 1)
-open(sys.argv[2], "w").write(s)
-PY
-    echo "$dir/gate.sh"
-}
-
 # changed_ids <tag> : print every case id whose exit code differs from the real gate's
 changed_ids() {
     local spec id want dir rest
@@ -1134,10 +1275,16 @@ check_mutant AHR6N 1 'if diffs == ["evidence_path"] and sanctioned(rid, pr, tr):
 check_mutant AHM1N 1 '                and g(a, "event_type") == "Updated"
 ' '' H32
 check_mutant AHM2N 1 'return r != "" and go_trim(r) == r' 'return go_trim(r) == r' H89
-check_mutant AHM3N 1 'old=" % (rid, ev)' 'old=" % (rid, "Fixed")' H35a H35b H35c
-check_mutant AHM7N 1 'event=%s old=" % (rid, ev)' 'event=Implemented old=" % (rid,)' H34 H5
-check_mutant AHM4N 1 'CLOSURE = {"Fixed", "Implemented", "Completed", "Obsolete"}' 'CLOSURE = {"Fixed", "Implemented", "Completed"}' H35c
-check_mutant AHM5N 1 'old=" % (rid, ev)' 'old=" % (3, ev)' H36 H5
+check_mutant AHM3N 1 'CORRECTION_PREFIX % (rid, ev)  #' 'CORRECTION_PREFIX % (rid, "Fixed")  #' H35a H35b H35c
+check_mutant AHM7N 1 'CORRECTION_PREFIX % (rid, ev)  #' 'CORRECTION_PREFIX % (rid, "Implemented")  #' H34 H5
+check_mutant AHM4N 1 'if ev not in CLOSURE:' 'if ev not in (CLOSURE - {"Obsolete"}):' H35c
+check_mutant AHM5N 1 'CORRECTION_PREFIX % (rid, ev)  #' 'CORRECTION_PREFIX % (3, ev)  #' H36 H5
+check_mutant GG13 0 '        if not reason.startswith(prefix):
+            return False
+' '' H120
+check_mutant GG14 0 '        if ev not in CLOSURE:
+            return False
+' '' H121
 check_mutant CW2N 1 '                cur = g(a, "evidence_path")
 ' '' H5 H37
 check_mutant CW3N 1 'if steps and (cur or "") == go_trim(target or ""):' 'if (cur or "") == go_trim(target or ""):' H39
@@ -1165,10 +1312,10 @@ check_mutant EP10 1 'and st.st_size > 0' '' H84
 check_mutant EP11 1 'if not item_was_closable(added[steps[-1]]):' 'if False:' H96 H98 H101
 check_mutant EP12 1 'rank = (0 if loc == "Fixed" else 1,' 'rank = (0 if loc == "Issues" else 1,' H100 H101
 # round 7: the closability decision is closable_at() over the item's earlier rows (mutants derived from the table)
-check_mutant EP13 1 '        elif ev == "Reopened":
+check_mutant EP13 1 '        elif ev in reopen:
             terminal, unknown = False, None' '        elif False:
             terminal, unknown = False, None' RX1 RX2 RX3
-check_mutant EP13b 1 '        if ev in CLOSURE:
+check_mutant EP13b 1 '        if ev in closure:
             terminal, unknown = True, None' '        if False:
             terminal, unknown = True, None' H99b H99c
 check_mutant RVM1 1 'earlier = [b for b in mine if g(b, "id") < g(a, "id")]' 'earlier = [b for b in mine]' RX1c H99b
@@ -1176,8 +1323,8 @@ check_mutant EP13d 1 'mine = [b for b in added if g(b, "atm_id") == atm]' 'mine 
 check_mutant EP13e 1 '    terminal = bool(base_terminal)' '    terminal = True' H96 RX4
 check_mutant EP13f 1 '    terminal = bool(base_terminal)' '    terminal = False' H97 RX1c
 check_mutant EP13g 1 '        for m in (p_items, t_items):' '        for m in (t_items, p_items):' RX4
-check_mutant EP13h 1 'terminal, unknown = go_trim(m.group(2)) in TERMINAL, None' 'terminal, unknown = True, None' RX6 MV1
-check_mutant EP13i 1 'terminal, unknown = go_trim(m.group(2)) in TERMINAL, None' 'terminal, unknown = False, None' RX7 MV2
+check_mutant EP13h 1 'terminal, unknown = go_trim(m.group(2)) in terminal_set, None' 'terminal, unknown = True, None' RX6 MV1
+check_mutant EP13i 1 'terminal, unknown = go_trim(m.group(2)) in terminal_set, None' 'terminal, unknown = False, None' RX7 MV2
 check_mutant EP13j 1 '    for ev, reason in earlier:' '    for ev, reason in reversed(earlier):' RX2 RX3
 check_mutant EP13k 1 'if m is not None and atm in m:' 'if m is not None and atm in m and False:' H97
 check_mutant FC1 1 '        if res and p_items is not None and atm in p_items' '        if False and p_items is not None and atm in p_items' SY1 SY2
@@ -1404,9 +1551,11 @@ EV = [("Opened", ""), ("Fixed", ""), ("Implemented", ""), ("Completed", "x"), ("
       ("Updated", 'evidence-corrected history_id=2 event=Fixed old="a"'),
       ("Updated", "resume work"), ("Updated", "investigation continues"), ("Updated", "reproduction foo"),
       ("Updated", "operator-blocked-forever"), ("Updated", "operator-block-ended!"), ("Updated", "created-at-restored"),
-      ("Updated", "states import"), ("Updated", "evidence-corrected history_id=x"), ("Updated", 7)]
+      ("Updated", "states import"), ("Updated", "evidence-corrected history_id=x"), ("Updated", 7),
+      ("Updated", 'evidence-corrected history_id=2 event=Fixed extra old="a"')]
 UNK = {"resume work", "investigation continues", "reproduction foo", "operator-blocked-forever", "operator-block-ended!",
-       "created-at-restored", "states import", "evidence-corrected history_id=x", 7}
+       "created-at-restored", "states import", "evidence-corrected history_id=x", 7,
+       'evidence-corrected history_id=2 event=Fixed extra old="a"'}
 STATE = ("reproduction ", "investigation ")
 def kind(ev, reason):
     """('closure' | 'reopen' | ('set', terminal) | 'none' | 'unknown')"""
@@ -1446,8 +1595,14 @@ def got(base, seq):
 # completeness: every writer grammar of the shared table has a representative row in EV (a new writer must be modelled)
 tbl = json.load(open(sys.argv[2], encoding="utf-8"))
 import re
+# the {correction_audit_prefix} token is expanded here by an independent derivation (not the gate's own helper): the text
+# before %d, the digits, the text between, the event word, the tail
+_pf = tbl["correction_audit_prefix"]
+_pre, _rest = _pf.split("%d", 1)
+_mid, _tail = _rest.split("%s", 1)
+PFX_RX = re.escape(_pre) + "[0-9]+" + re.escape(_mid) + "[^ ]+" + re.escape(_tail)
 for r in tbl["updated_rows"]:
-    if not any(isinstance(rs, str) and re.fullmatch(r["pattern"], rs, re.S) for ev, rs in EV):
+    if not any(isinstance(rs, str) and re.fullmatch(r["pattern"].replace("{correction_audit_prefix}", PFX_RX), rs, re.S) for ev, rs in EV):
         print("MODEL-INCOMPLETE: no EV row for the writer %r" % r["writer"]); sys.exit(1)
 bad = n = 0
 for base in (True, False):
@@ -1507,9 +1662,11 @@ ct_mutant CT12 '            terminal, unknown = True, None
         elif ev in reopen:'
 ct_mutant CT13 '                unknown = unknown or "an Updated row has a non-text reason"' '                pass'
 ct_mutant RC12 'go_trim(m.group(2)) in terminal_set' 'm.group(2) in terminal_set'
-ct_mutant RC16 'rows = [(re.compile(r["pattern"], re.S), r["effect"])' 'rows = [(re.compile(r["pattern"]), r["effect"])'
-ct_mutant RC17 'm = pat.fullmatch(reason)' 'm = pat.search(reason)'
-ct_mutant RC18 '                elif eff == "set-nonterminal":' '                elif False:'
+ct_mutant RC16 'rows = [(re.compile(r["pattern"].replace(PREFIX_TOKEN, prefix_rx), re.S), r["effect"])' 'rows = [(re.compile(r["pattern"].replace(PREFIX_TOKEN, prefix_rx)), r["effect"])'
+ct_mutant RC17 'r["pattern"].replace(PREFIX_TOKEN, prefix_rx)' 'r["pattern"]'
+ct_mutant RC18 '+ "[^ ]+" + re.escape(prefix[j + 2:])' '+ ".+" + re.escape(prefix[j + 2:])'
+ct_mutant RC20 'm = pat.fullmatch(reason)' 'm = pat.search(reason)'
+ct_mutant RC21 '                elif eff == "set-nonterminal":' '                elif False:'
 ct_mutant RC19 '                break
             else:' '                pass
             else:'
@@ -1540,8 +1697,11 @@ ct_json_mutant JP2 'for r in d["updated_rows"]:
     if r["pattern"] == "operator-block-ended":
         r["pattern"] = "operator-block-ended.*"'
 ct_json_mutant JP3 'for r in d["updated_rows"]:
-    if r["pattern"].startswith("evidence-corrected"):
+    if r["pattern"].startswith("{correction_audit_prefix}"):
         r["pattern"] = "evidence-corrected.*"'
+ct_json_mutant JP3b 'for r in d["updated_rows"]:
+    if r["pattern"].startswith("{correction_audit_prefix}"):
+        r["pattern"] = "{correction_audit_prefix}"'
 ct_json_mutant JP4 'for r in d["updated_rows"]:
     if r["pattern"].startswith("states import"):
         r["pattern"] = "states import.*"'

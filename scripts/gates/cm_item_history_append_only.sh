@@ -26,8 +26,8 @@
 #   evidence` command (scripts/workable-items/cmd/workable-items/
 #   correct_evidence.go): it changes evidence_path of a closure row (Fixed,
 #   Implemented, Completed, Obsolete) and appends, in the same transaction, an
-#   `Updated` row by `AI` whose reason is `evidence-corrected history_id=<id>
-#   event=<event> old=<Go %q of the old value's snippet>` and whose
+#   `Updated` row by `AI` whose reason starts with the table's correction_audit_prefix
+#   (today `evidence-corrected history_id=<id> event=<event> old=`; the gate reads the prefix, it holds no copy) followed by <Go %q of the old value's snippet>, and whose
 #   evidence_path is the new value. A difference in evidence_path ONLY, on a
 #   closure row, with such audit rows appended in T, is accepted; any other
 #   difference is not. Several corrections of one row inside the judged range
@@ -415,6 +415,20 @@ class Undecidable(ValueError):
 # tests against every real writer (history_effects_test.go, history_effects_writers_test.go). This gate holds no parallel copy of the rules
 # (review gm_s2 R3: a hand-written table here had pinned the wrong rule for `update` and `block`). A table that cannot
 # be read or is malformed is Undecidable (BLIND), never a default.
+PREFIX_TOKEN = "{correction_audit_prefix}"  # in an updated_rows pattern: replaced by the regex form of correction_audit_prefix
+
+def correction_prefix_regex(prefix):
+    """The regex that matches what the engine writes for correction_audit_prefix (one %d, then one %s). Mirrors Go's
+    validCorrectionPrefix exactly: '%d' found, '%s' found after it, no other '%' anywhere (so '%%ds%s' is refused, as in
+    Go; review gm_s4 N4), and the text is then verified by formatting it, so a refusal names the real cause."""
+    if not isinstance(prefix, str):
+        raise ValueError("correction_audit_prefix must be a string")
+    i, j = prefix.find("%d"), prefix.find("%s")
+    if i < 0 or j < i + 2 or "%" in prefix[:i] + prefix[i + 2:j] + prefix[j + 2:] or prefix.count("%d") != 1 or prefix.count("%s") != 1:
+        raise ValueError("correction_audit_prefix must hold exactly one %d then one %s and no other verb or percent sign")
+    prefix % (1, "x")  # cannot fail after the checks above; a failure here would be named, not reported as a broken instrument
+    return re.escape(prefix[:i]) + "[0-9]+" + re.escape(prefix[i + 2:j]) + "[^ ]+" + re.escape(prefix[j + 2:])
+
 _EFFECTS = None
 EFFECTS_PATH = ""   # set by main() from the command line (--effects); never from the environment
 CORRECTION_PREFIX = ""
@@ -429,14 +443,12 @@ def effects():
         closure = frozenset(data["closure_events"])
         reopen = frozenset(data["reopen_events"])
         terminal = frozenset(data["terminal_statuses"])
-        rows = [(re.compile(r["pattern"], re.S), r["effect"]) for r in data["updated_rows"]]
+        prefix = data["correction_audit_prefix"]
+        prefix_rx = correction_prefix_regex(prefix)  # the SAME rule as validCorrectionPrefix in history_effects.go (one %d then one %s)
+        rows = [(re.compile(r["pattern"].replace(PREFIX_TOKEN, prefix_rx), re.S), r["effect"]) for r in data["updated_rows"]]
         empty = data["empty_updated_reason"]
         if not closure or not terminal or empty != "none" or not all(e in ("none", "set-nonterminal", "status-b") for _, e in rows):
             raise ValueError("the table is empty or carries an unknown effect")
-        prefix = data["correction_audit_prefix"]
-        if not isinstance(prefix, str) or prefix.count("%d") != 1 or prefix.count("%s") != 1 or prefix.index("%d") > prefix.index("%s") \
-                or "%" in prefix.replace("%d", "").replace("%s", ""):
-            raise ValueError("correction_audit_prefix must hold exactly one %d then one %s and no other verb")
     except (OSError, ValueError, KeyError, TypeError, re.error) as exc:
         raise Undecidable("the history effects table %r cannot be read (%s: %s)" % (path, type(exc).__name__, exc))
     CLOSURE, TERMINAL, CORRECTION_PREFIX = closure, terminal, prefix
@@ -680,7 +692,10 @@ def mkdb(path, rows, schema=SCHEMA):
 
 def selftest(d):
     """Control needle (§11.4.273): the comparator must see each violation shape and accept the legal ones."""
-    corr = 'evidence-corrected history_id=2 event=Fixed old="docs/qa/old.txt"'
+    effects()  # loads CORRECTION_PREFIX; an unreadable table is Undecidable (BLIND) here, named, before any case runs
+    # the synthetic audit row is built from the table's own prefix, exactly as the engine formats it (review gm_s4 F5-G):
+    # a coherent change of correction_audit_prefix must not make the control needle itself BLIND
+    corr = CORRECTION_PREFIX % (2, "Fixed") + '"docs/qa/old.txt"'
     app = (5, "X-1", "Updated", "AI", "2026-01-04", "note", None, "2026-01-04 00:00:00")
     cases = {
         "clean-append": (BASE_ROWS + [app], 0),
@@ -721,7 +736,11 @@ def main():
     global EFFECTS_PATH
     if len(sys.argv) == 4 and sys.argv[1] == "selftest":
         EFFECTS_PATH = sys.argv[3]
-        return selftest(sys.argv[2])
+        try:
+            return selftest(sys.argv[2])
+        except ValueError as e:  # Undecidable: the table cannot be read; name the cause, never "the instrument is broken"
+            print("ERR\tthe effects table cannot be used by the control needle: %s" % e)
+            return 2
     if len(sys.argv) == 7 and sys.argv[1] == "compare":
         EFFECTS_PATH = sys.argv[6]
         try:
@@ -738,7 +757,7 @@ if __name__ == "__main__":
 PY
 
 if [ "$EFFECTS" != "$EFFECTS_DEFAULT" ]; then
-    echo "NOTE     the effects table is the caller-supplied file ${EFFECTS}, not the tracked ${EFFECTS_DEFAULT}"
+    note "the effects table is the caller-supplied file ${EFFECTS}, not the tracked ${EFFECTS_DEFAULT}"
 fi
 # ── C0: control needle ─────────────────────────────────────────────────────
 mkdir -p "$WORK/needle" || blind "cannot create the needle dir"
