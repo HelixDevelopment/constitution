@@ -448,6 +448,14 @@ for pv in 50 050 0000000000000000050 099; do
 done
 d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=1000000 STORAGE_FLOOR_PCT=08 -- tst_ 1024)"; rc=$?
 [ $rc = 0 ] && [ -d "$d" ] && ok "STORAGE_FLOOR_PCT=08 is 8 percent, not an invalid octal number: a base is made" || ko "pct 08 ($rc,$d)"
+# N8 (review hdr_r5): the pre-check must not even TRY an invalid arithmetic expression: 08/09 read as octal and a 0 divisor write an error to stderr
+# (the exit code is the same, because storage_floor_bytes applies its own exact bound, so the noise is the only observable)
+for pv in 09 0000000000000000008; do
+  d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=1000000 STORAGE_FLOOR_PCT="$pv" -- tst_ 1024)"; rc=$?
+  [ $rc = 0 ] && [ -d "$d" ] && ! grep -qE "too great|division by 0|syntax error|arithmetic" "$BOX/err" && ok "STORAGE_FLOOR_PCT=$pv: decimal, nothing on stderr" || ko "pct $pv stderr ($rc,$d,$(head -c 120 "$BOX/err"))"
+done
+d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=1000000 STORAGE_FLOOR_PCT=0 -- tst_ 1024)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && ! grep -qE "too great|division by 0|syntax error|arithmetic" "$BOX/err" && ok "STORAGE_FLOOR_PCT=0 is refused (exit 2) without an arithmetic error on stderr" || ko "pct 0 stderr ($rc,$d,$(head -c 120 "$BOX/err"))"
 # a zero-padded volume size is decimal too (S2-13)
 d="$(run TMPDIR="$OKD" DF_AVAIL=450000 DF_SIZE=0001000000 STORAGE_FLOOR_PCT=50 -- tst_ 1024)"; rc=$?
 [ $rc = 1 ] && [ -z "$d" ] && ok "DF_SIZE=0001000000 is decimal one million: the 50 percent floor refuses (exit 1)" || ko "padded size ($rc,$d)"

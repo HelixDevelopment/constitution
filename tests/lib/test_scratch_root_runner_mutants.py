@@ -7,7 +7,8 @@ textual replacement to a copy of the runner inside a private MIRROR of the tree 
 never touched) and runs the runner's own selftests on it. A mutant is KILLED when at least one selftest (or --check-doc) fails. Two mutants are
 full-run mutants: they change which copy is tested and are killed only by a real (single-mutant) run ending in BLIND exit 3. One mutant changes the
 suite's tagged_pids() and is killed when tests/lib/test_scratch_root_py.py fails against the real library.
-Usage: test_scratch_root_runner_mutants.py [--only ID,ID] [--list] [--skip-full]      Exit: 0 all killed | 1 a mutant survived | 3 invalid mutant
+Usage: test_scratch_root_runner_mutants.py [--only ID,ID] [--list] [--skip-full] [--check-census]      Exit: 0 all killed | 1 a mutant survived | 2 a control is blind | 3 invalid mutant
+(--check-census: the guide census equals the manifest, exit 0 or 1; run it after every manifest row change.)
 Judged equivalent or not pinned, stated and never hidden (see docs/scripts/scratch_root.md): G5, G6, G17 (equivalent for a non-root runner),
 G19 (the adoption check of selftest_subreaper cannot be made to differ without a kernel that does not adopt), G10 (shows only in a real run as a
 storage-budget survivor).
@@ -42,8 +43,25 @@ M = [
     ("G20_run_tests_guard_check_dropped", R, '    require_guard(libdir)  # F1\n', '', "selftest"),
     ("G21_prepare_copy_without_guard", R, '    (d / PY).write_text(with_guard((d / PY).read_text()))  # appended before any mutation', '    pass  # appended before any mutation', "selftest"),
     ("G22_guardtag_negctl_dropped", R, '    if ok2:\n        return False, "negative control: a substring-matching guard', '    if False:\n        return False, "negative control: a substring-matching guard', "selftest"),
+    ("RV3_killpg_bypasses_tag", R, '                        kill(int(n), sig)\n', '                        real_kill(int(n), sig)\n', "selftest"),
+    ("RV3b_killpg_group1_not_refused", R, '        if pg <= 1:\n', '        if pg < 0:\n', "selftest"),
+    ("RV10_killrec_not_set", R, 'return dict(env, SR_TAG=tag, SR_KILLREC=str(pathlib.Path(base, tag + ".killrec")))', 'return dict(env, SR_TAG=tag)', "selftest"),
+    ("RV10b_tag_not_set", R, 'return dict(env, SR_TAG=tag, SR_KILLREC=str(pathlib.Path(base, tag + ".killrec")))', 'return dict(env, SR_KILLREC=str(pathlib.Path(base, tag + ".killrec")))', "selftest"),
+    ("RV10c_killrec_blind_disabled", R, '    return not any(l.startswith("real ") for l in lines)', '    return False', "selftest"),
+    ("RV10F_tag_env_without_killrec_in_run", R, 'return dict(tag_env_for(env, base, tag), TMPDIR=str(t))', 'return dict(env, SR_TAG=tag, TMPDIR=str(t))', "fullrun"),
+    ("RV11_py_killrec_passthrough_dropped", T, '            env["SR_KILLREC"] = os.environ["SR_KILLREC"]', '            pass', "fullrun"),
     ("G14_suite_tagged_pids_substring", T, 'if needle in pathlib.Path("/proc/%s/environ" % n).read_bytes().split(b"\\0"):', 'if needle in pathlib.Path("/proc/%s/environ" % n).read_bytes():', "pytest"),
 ]
+
+
+# N6 (review hdr_r5): a full-run mutant is KILLED only by THIS exit code and THIS text, never by "some BLIND line": every run that passes the
+# preflight prints "VERDICTS OK: ... the BLIND decision ...", so a bare "BLIND" test is always true.
+FULL_ORACLE = {
+    "G7_one_copy_unguarded": (3, "does not end with the containment guard"),
+    "G8_control_unguarded": (3, "does not end with the containment guard"),
+    "RV10F_tag_env_without_killrec_in_run": (2, "BLIND: no kill record from the control run"),
+    "RV11_py_killrec_passthrough_dropped": (2, "BLIND: no kill record from the control run"),
+}
 
 
 def mirror(base):
@@ -60,6 +78,30 @@ def env_for(h):
     return {"PATH": os.environ["PATH"], "HOME": str(h), "TMPDIR": str(h), "HELIX_WORK_DIR": str(h), "STORAGE_FLOOR_MIN_BYTES": "1024"}
 
 
+def fullrun(m, h):
+    """A real single-mutant run of the runner in the mirror (the cheapest real mutant, M3)."""
+    return subprocess.run([sys.executable, "-I", str(m / R), "--only", "M3_budget_off_by_one", "--jobs", "1"], capture_output=True, text=True,
+                          env=env_for(h), timeout=1800, cwd=str(h))
+
+
+def control_needles(m, base, kinds):
+    """N7: an unmutated control for EVERY kind that is about to be judged, else a kill proves nothing (a suite that fails by itself kills G14).
+    pytest: the python suite on the unmutated mirror passes. fullrun: an unmutated single-mutant run ends rc 0 with the mutant killed and none of the
+    oracle texts. Returns None or a message."""
+    if "pytest" in kinds:
+        h = pathlib.Path(tempfile.mkdtemp(prefix="g_", dir=base)); e = env_for(h)
+        p = subprocess.run([sys.executable, "-I", str(m / T)], capture_output=True, text=True, env=e, timeout=900, cwd=str(h))
+        if p.returncode != 0:
+            return "the unmutated python suite fails (rc %d): %s" % (p.returncode, p.stdout.strip()[-200:])
+        print("CONTROL: the unmutated python suite passes", flush=True)
+    if "fullrun" in kinds:
+        h = pathlib.Path(tempfile.mkdtemp(prefix="g_", dir=base)); p = fullrun(m, h)
+        if p.returncode != 0 or "total=1 killed=1" not in p.stdout or any(t in p.stdout for _r, t in FULL_ORACLE.values()):
+            return "the unmutated single-mutant run is not clean (rc %d): %s" % (p.returncode, p.stdout.strip()[-300:])
+        print("CONTROL: the unmutated single-mutant run ends rc 0, mutant killed, none of the oracle texts", flush=True)
+    return None
+
+
 def run_one(m, base, mid, f, old, new, kind):
     path = m / f
     orig = path.read_text()
@@ -74,10 +116,10 @@ def run_one(m, base, mid, f, old, new, kind):
             return ("KILLED" if p.returncode != 0 else "SURVIVED"), "python suite rc %d" % p.returncode
         run = m / R
         if kind == "fullrun":
-            p = subprocess.run([sys.executable, "-I", str(run), "--only", "M3_budget_off_by_one", "--jobs", "1"], capture_output=True, text=True,
-                               env=env_for(h), timeout=1800, cwd=str(h))
-            blind = p.returncode == 3 and "BLIND" in p.stdout
-            return ("KILLED" if blind else "SURVIVED"), "single-mutant run rc %d%s: %s" % (p.returncode, " BLIND" if blind else "", " | ".join(p.stdout.strip().splitlines()[-3:])[:300])
+            p = fullrun(m, h)
+            want_rc, want_txt = FULL_ORACLE[mid]
+            hit = p.returncode == want_rc and want_txt in p.stdout
+            return ("KILLED" if hit else "SURVIVED"), "single-mutant run rc %d%s: %s" % (p.returncode, " (the expected rc and text)" if hit else "", " | ".join(p.stdout.strip().splitlines()[-3:])[:300])
         res = []
         for flag in SELFTESTS:
             p = subprocess.run([sys.executable, "-I", str(run), flag], capture_output=True, text=True, env=env_for(h), timeout=300, cwd=str(h))
@@ -89,7 +131,24 @@ def run_one(m, base, mid, f, old, new, kind):
         path.write_text(orig)
 
 
+def check_census():
+    """Class (b) of the structural replacement round: the generated census block of the full-suite guide must equal the manifest. Every change of a
+    manifest row of this item (a new test file, a changed row) must be followed by `run_full_suite.sh --sync-guide`; this check makes a stale census
+    fail HERE, in the item's own test run, not only in CM-FULL-SUITE-MANIFEST-COMPLETE (review hdr_r5 N1: the round added a file and a row and skipped the sync)."""
+    h = pathlib.Path(tempfile.mkdtemp(prefix="g_"))
+    try:
+        p = subprocess.run(["bash", str(ROOT / "scripts" / "run_full_suite.sh"), "--verify-manifest"], capture_output=True, text=True,
+                           env={"PATH": os.environ["PATH"], "HOME": str(h), "TMPDIR": str(h), "HELIX_WORK_DIR": str(h)}, cwd=str(ROOT), timeout=300)
+        stale = "census block is stale" in p.stdout + p.stderr
+        print("%s (rc %d): %s" % ("STALE CENSUS" if stale else ("CENSUS OK" if p.returncode == 0 else "MANIFEST NOT CLEAN"), p.returncode, (p.stdout + p.stderr).strip().splitlines()[-1][:200] if (p.stdout + p.stderr).strip() else ""))
+        return 0 if p.returncode == 0 and not stale else 1
+    finally:
+        scratch_root.remove(h)
+
+
 def main(argv):
+    if "--check-census" in argv:
+        return check_census()
     if "--list" in argv:
         print("\n".join(x[0] for x in M)); return 0
     only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
@@ -103,6 +162,10 @@ def main(argv):
             if p.returncode != 0:
                 print("BLIND: the unmutated runner fails %s (rc %d): %s" % (flag, p.returncode, p.stdout.strip()[-200:])); return 2
         print("CONTROL: the unmutated runner passes %d selftests" % len(SELFTESTS), flush=True)
+        sel = [x for x in M if (not only or x[0] in only) and not (x[4] == "fullrun" and "--skip-full" in argv)]
+        bad = control_needles(m, base, {x[4] for x in sel})
+        if bad:
+            print("BLIND: " + bad); return 2
         surv, inv, n = [], [], 0
         for mid, f, old, new, kind in M:
             if (only and mid not in only) or (kind == "fullrun" and "--skip-full" in argv):

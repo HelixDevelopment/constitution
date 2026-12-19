@@ -10,7 +10,7 @@ Usage: test_scratch_root_mutations.py [--only ID,ID] [--jobs N] [--list] [--coun
        test_scratch_root_mutations.py --selftest-{subreaper,sigkill,serial,tmpclean,guardtag,guardwiring,verdicts}
 Exit: 0 all killed | 1 a mutant survived | 2 BLIND (control fails) | 3 a mutant is invalid, a tagged process was left, a selftest failed or a copy lacks the guard
 """
-import atexit, ctypes, os, pathlib, shutil, signal, subprocess, sys, threading, time
+import atexit, ctypes, os, pathlib, re, shutil, signal, subprocess, sys, threading, time
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
@@ -316,21 +316,24 @@ def selftest_sigkill(base, scenario=None):
 GUARD_TAG_NEEDLE = '.read_bytes().split(b"\\0")'
 
 
-def guardtag_run(prologue, base):
+def guardtag_run(prologue, base, call="kill"):
     """F2: runs the guard `prologue` in a child with SR_TAG=T and SIGTERMs four processes WE start (canaries): one whose environment carries exactly
     SR_TAG=T, and three near misses (SR_TAG=T+'9', a variable called XSR_TAG=T, a value that quotes SR_TAG=T). Returns (ok, message): ok only when
-    the exact one is signalled (recorded real) and the three near misses are untouched and recorded refused. Only our own Popen children are signalled."""
+    the exact one is signalled (recorded real) and the three near misses are untouched and recorded refused. Only our own Popen children are signalled.
+    `call` is the guarded function under test ("kill" or "killpg"); for killpg every canary is its own process-group leader (pid == pgid) and the
+    group is signalled, so the guard's per-member tag check is what decides. killpg(1, ...) must be refused whole ("refused-pg"). N2 (review hdr_r5)."""
     tag = "srgt.%d" % os.getpid()
     rec = pathlib.Path(base, "guardtag.rec"); rec.write_text("")
     pf = pathlib.Path(base, "guardtag_prologue.py"); pf.write_text(prologue)
     canary = {}
     try:
         for name, kv in (("exact", ("SR_TAG", tag)), ("longer", ("SR_TAG", tag + "9")), ("xname", ("XSR_TAG", tag)), ("quoted", ("NOTE", "SR_TAG=" + tag))):
-            canary[name] = subprocess.Popen(["sleep", "120"], env={"PATH": os.environ["PATH"], kv[0]: kv[1]})
+            canary[name] = subprocess.Popen(["sleep", "120"], env={"PATH": os.environ["PATH"], kv[0]: kv[1]}, start_new_session=True)
         time.sleep(0.2)
-        code = "import os,sys\nexec(open(sys.argv[1]).read())\nfor a in sys.argv[2:]:\n    os.kill(int(a), 15)\n"
+        code = ("import os,sys\nexec(open(sys.argv[1]).read())\nfor a in sys.argv[3:]:\n    getattr(os, sys.argv[2])(int(a), 15)\n"
+                "if sys.argv[2] == 'killpg':\n    os.killpg(1, 15)  # group 1 is never signalled: the guard refuses it before looking at a member\n")
         pids = [str(c.pid) for c in canary.values()]
-        p = subprocess.run([sys.executable, "-I", "-c", code, str(pf)] + pids, env={"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)},
+        p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), call] + pids, env={"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)},
                            capture_output=True, text=True, timeout=60)
         if p.returncode != 0:
             return False, "the guard child failed (rc %d): %s" % (p.returncode, p.stderr.strip()[-200:])
@@ -341,6 +344,8 @@ def guardtag_run(prologue, base):
         lines = rec.read_text().splitlines()
         if "real pid=%d sig=15" % canary["exact"].pid not in lines:
             return False, "the exactly tagged canary was not recorded as a real signal (%s)" % lines
+        if call == "killpg" and "refused-pg pid=1 sig=15" not in lines:
+            return False, "killpg(1, ...) was not recorded as refused-pg (%s)" % lines
         for n in ("longer", "xname", "quoted"):
             c = canary[n]
             if c.poll() is not None:
@@ -358,18 +363,38 @@ def guardtag_run(prologue, base):
                 pass
 
 
+# One negative control per guarded call path (N2, review hdr_r5): (call, guard text that must occur once, its faulty replacement). The set of calls is
+# DERIVED from the prologue (every `_o.NAME = NAME` assignment), so a new guarded function without a scenario and a control fails selftest_guardtag.
+GUARD_NEG = [("kill", GUARD_TAG_NEEDLE, ".read_bytes()"),
+             ("killpg", "                        kill(int(n), sig)\n", "                        real_kill(int(n), sig)\n"),
+             ("killpg", "        if pg <= 1:\n", "        if pg < 0:\n")]
+
+
+def guarded_calls():
+    """The functions the guard installs on os, read from the prologue text."""
+    return sorted(re.findall(r"^    _o\.(\w+) = \w+$", GUARD_PROLOGUE, re.M))
+
+
 def selftest_guardtag(base, run=None):
-    """F2 pin: the guard's tagged() matches one whole NUL-separated entry. The shipped guard passes; a copy with the substring match (negative control) fails."""
+    """F2 + N2 pin: for EVERY guarded call path (kill, killpg) the shipped guard signals only the exactly tagged process; each negative control (a faulty
+    guard: substring match, a killpg that signals members without the tag check, a killpg that does not refuse group 1) fails the same scenario."""
     run = run or guardtag_run
-    ok1, m1 = run(GUARD_PROLOGUE, base)
-    if not ok1:
-        return False, "shipped guard: " + m1
-    if GUARD_PROLOGUE.count(GUARD_TAG_NEEDLE) != 1:
-        return False, "cannot build the negative control: the guard text no longer holds the exact-match expression once"
-    ok2, m2 = run(GUARD_PROLOGUE.replace(GUARD_TAG_NEEDLE, ".read_bytes()"), base)
-    if ok2:
-        return False, "negative control: a substring-matching guard passed the check, so it cannot see the defect"
-    return True, "guard matches the tag exactly (%s); a substring guard fails the check (%s)" % (m1, m2)
+    calls = guarded_calls()
+    if sorted(set(c for c, _o, _n in GUARD_NEG)) != calls or not calls:
+        return False, "the guarded calls %s and the negative controls %s differ: every guarded call path needs a scenario and a control" % (calls, sorted(set(c for c, _o, _n in GUARD_NEG)))
+    msgs = []
+    for c in calls:
+        ok1, m1 = run(GUARD_PROLOGUE, base, c)
+        if not ok1:
+            return False, "shipped guard, %s: %s" % (c, m1)
+        msgs.append("%s: %s" % (c, m1))
+    for c, old, new in GUARD_NEG:
+        if GUARD_PROLOGUE.count(old) != 1:
+            return False, "cannot build the negative control for %s: the guard text no longer holds %r exactly once" % (c, old)
+        ok2, m2 = run(GUARD_PROLOGUE.replace(old, new), base, c)
+        if ok2:
+            return False, "negative control (%s, %r -> %r): a faulty guard passed the check, so it cannot see the defect" % (c, old.strip(), new.strip())
+    return True, "every guarded call path (%s) signals the exact tag only; %d faulty guards fail the check" % (", ".join(calls), len(GUARD_NEG))
 
 
 def selftest_guardwiring(base):
@@ -383,7 +408,7 @@ def selftest_guardwiring(base):
         require_guard(good)
     except GuardMissing as e:
         return False, "a copy made by prepare_copy was refused: %s" % e
-    for fn, what in ((require_guard, "require_guard"), (lambda d: run_tests(d, {}), "run_tests")):
+    for fn, what in ((require_guard, "require_guard"), (lambda d: run_tests(d, {"PATH": os.environ["PATH"], "HOME": str(base), "TMPDIR": str(base), "HELIX_WORK_DIR": str(base), "STORAGE_FLOOR_MIN_BYTES": "1024"}), "run_tests")):  # N10: a mutated wiring would run the suites, so they get a private sandbox, never /tmp
         try:
             fn(bad)
         except GuardMissing:
@@ -395,6 +420,18 @@ def selftest_guardwiring(base):
 def final_exit(invalid, left, surv):
     """The run's exit code: 3 when a mutant was invalid or a tagged process was left, else 1 when a mutant survived, else 0."""
     return 3 if (invalid or left) else (1 if surv else 0)
+
+
+def tag_env_for(env, base, tag):
+    """The environment of one run: the per-run SR_TAG every spawned process inherits and the SR_KILLREC file the guard writes (F3, N3: pinned by
+    selftest_verdicts, because a run without SR_KILLREC records nothing and nobody would notice)."""
+    return dict(env, SR_TAG=tag, SR_KILLREC=str(pathlib.Path(base, tag + ".killrec")))
+
+
+def killrec_blind(lines):
+    """N3: the control copy runs the python suite, which starts tagged probes and stops them through the guard, so a working record has at least one
+    `real` line. None means the record wiring is broken (SR_KILLREC not set, or not passed on by the suite): the run is BLIND."""
+    return not any(l.startswith("real ") for l in lines)
 
 
 def control_blind(res):
@@ -412,6 +449,11 @@ def selftest_verdicts():
             return False, "final_exit(invalid=%s, left=%s, survivors=%s) is not %s" % (inv, left, surv, want)
     if not control_blind([(0, []), (1, []), (0, [])]) or control_blind([(0, []), (0, []), (0, [])]):
         return False, "control_blind does not tell a failing control from a green one"
+    te = tag_env_for({"A": "1"}, "/b", "t.1")
+    if te.get("SR_TAG") != "t.1" or te.get("SR_KILLREC") != "/b/t.1.killrec" or te.get("A") != "1":
+        return False, "tag_env_for does not set SR_TAG and SR_KILLREC (the guard would record nothing): %s" % te
+    if not killrec_blind([]) or not killrec_blind(["refused pid=5 sig=15"]) or killrec_blind(["real pid=6 sig=15"]):
+        return False, "killrec_blind does not tell a record without a real line from a working one"
     lines_ok = ["refused pid=5 sig=15", "real pid=6 sig=15"]
     fakes = {"good": (lambda b, g, t: (True, "", lines_ok, True) if g else (True, "", [], False), True),
              "outsider signalled": (lambda b, g, t: (True, "", lines_ok, False) if g else (True, "", [], False), False),
@@ -421,9 +463,9 @@ def selftest_verdicts():
         got, _m = selftest_sigkill("/nonexistent", fn)
         if got != want:
             return False, "selftest_sigkill with the '%s' scenario returned %s, expected %s" % (name, got, want)
-    if selftest_guardtag("/nonexistent", lambda prologue, base: (True, "injected"))[0]:  # a check that passes even the substring guard cannot see the defect
+    if selftest_guardtag("/nonexistent", lambda prologue, base, call="kill": (True, "injected"))[0]:  # a check that passes even the substring guard cannot see the defect
         return False, "selftest_guardtag passed although its negative control (the substring guard) passed the check"
-    if not selftest_guardtag("/nonexistent", lambda prologue, base: (prologue is GUARD_PROLOGUE, "injected"))[0]:
+    if not selftest_guardtag("/nonexistent", lambda prologue, base, call="kill": (prologue is GUARD_PROLOGUE, "injected"))[0]:
         return False, "selftest_guardtag failed although the shipped guard passed and the substring guard failed"
     return True, "exit codes and the BLIND decision are pinned; selftest_sigkill rejects an outsider signal, a vacuous scenario and a blind negative control; selftest_guardtag rejects a negative control that passes"
 
@@ -543,6 +585,8 @@ MUTANTS = [
     ("SBF8_pct_bound_plus_one", SB, '9223372036854775807 / pct ))', '9223372036854775807 / pct + 1 ))', "review hdr_s4 F6: the bound is one above the exact value (the product wraps by one step)"),
     ("SRB1_sr_pct_bound_worst_case", SH, '9223372036854775807 / pp ))', '9223372036854775807 / 99 ))', "review hdr_s4 F6: scratch_root.sh bound is the worst case 99"),
     ("SRB3_sr_pct_bound_dropped", SH, '  if [ "$pp" -ge 1 ] && [ "$pp" -le 99 ] && [ "$((10#$tot))" -gt $(( 9223372036854775807 / pp )) ]; then\n    echo "scratch_root: the volume size \'$tot\' is not usable for a percentage floor" >&2; exit 2\n  fi\n', '', "review hdr_s4 F6: scratch_root.sh pre-check dropped (the message-asserting stub test sees it)"),
+    ("SRB4_sr_pct_gate_ge0", SH, '  if [ "$pp" -ge 1 ] && [ "$pp" -le 99 ] && [ "$((10#$tot))"', '  if [ "$pp" -ge 0 ] && [ "$pp" -le 99 ] && [ "$((10#$tot))"', "N8 review hdr_r5: the pre-check divides by a zero percentage (stderr noise only; the exit code is the same)"),
+    ("SRB5_sr_pct_octal", SH, '  pp=$((10#${STORAGE_FLOOR_PCT}))', '  pp=$((${STORAGE_FLOOR_PCT}))', "N8 review hdr_r5: 08 and 09 read as invalid octal in the pre-check (stderr noise only)"),
     ("PJ1_bool_accepted", PY, '    if isinstance(need_bytes, int) and not isinstance(need_bytes, bool):\n        need = str(need_bytes)', '    if isinstance(need_bytes, int):\n        need = str(int(need_bytes))', "review hdr_s4 F12: True is read as the integer 1 (str(True) alone is not digits, so the condition alone is equivalent)"),
     ("PJ2_float_truncated", PY, '    elif isinstance(need_bytes, float) and need_bytes.is_integer():', '    elif isinstance(need_bytes, float):', "review hdr_s4 F12: 5.9 is truncated to 5 (and nan/inf raise a bare ValueError)"),
     ("PJ3_nonascii_digit_accepted", PY, 'need.isascii() and need.isdigit()', 'need.isdigit()', "review hdr_s4 F12: a non-ASCII digit passes the Python front end"),
@@ -927,7 +971,7 @@ def main(argv):
         """Per-run private TMPDIR under this run's base plus the SR_TAG every spawned process inherits."""
         TAGS.append(tag)
         t = pathlib.Path(base, tag + ".tmp"); t.mkdir()
-        return dict(env, TMPDIR=str(t), SR_TAG=tag, SR_KILLREC=str(pathlib.Path(base, tag + ".killrec")))  # F3: one record file per tag, written by the guard
+        return dict(tag_env_for(env, base, tag), TMPDIR=str(t))  # F3, N3: one record file per tag, written by the guard
     try:
         ctl = pathlib.Path(base, "control"); ctl.mkdir()
         prepare_copy(ctl)  # the control carries the same guard as every mutant
@@ -935,6 +979,9 @@ def main(argv):
         print("CONTROL  shell rc=%d  python rc=%d  storage_budget rc=%d" % (res[0][0], res[1][0], res[2][0]))
         if control_blind(res):
             print("BLIND: the unmutated copy fails; mutation results would mean nothing", res); return 2
+        crec = pathlib.Path(base, "srmut_control.%d.killrec" % os.getpid())
+        if killrec_blind(crec.read_text().splitlines() if crec.exists() else []):
+            print("BLIND: no kill record from the control run (SR_KILLREC is not set or not passed on): the containment record would prove nothing"); return 2
         surv, invalid, rows = [], [], []
 
         def one(m):

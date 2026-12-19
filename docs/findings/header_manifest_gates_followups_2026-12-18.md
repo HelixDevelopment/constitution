@@ -1,7 +1,7 @@
 # Header and manifest gates: follow-ups and open items (2026-12-18)
 
-**Revision:** 5
-**Last modified:** 2026-12-18T15:00:00Z
+**Revision:** 6
+**Last modified:** 2026-12-19T13:00:00Z (revision 6: fix-item briefs for the spotted failures, review hdr_r5 N5 and N9; revision 5: 2026-12-18T15:00:00Z)
 
 Open items found while making `scripts/gates/cm_doc_revision_header_present.sh` and `scripts/gates/cm_full_suite_manifest_complete.sh`
 honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed fixed; each entry says what is known and what is not.
@@ -72,3 +72,31 @@ honest and green (branch `fix/header-manifest-gates`). Nothing here is claimed f
   exception must be confirmed or recorded by the operator.
 - **O5**: loading the moved helpers with `exec_module` leaves ignored `__pycache__` directories inside the `fixtures/` directories
   (behaviour that existed before the move). UNFILED - owed.
+
+## Fix-item briefs for the conductor (review hdr_r5 N9; no ids are minted here)
+
+Each row is a brief for one `ISSUE` or `BUG` record (section 11.4.302(B)); the conductor files it, links it (section 11.4.214: CON-678 already
+exists for the SNAPSHOT rows) and puts the minted id into the landing trailers (`--placeholder-re` of the landing note in
+[`scratch_root_decision_inventory_2026-12-18.md`](scratch_root_decision_inventory_2026-12-18.md)). Type is the proposed section 11.4.16 type. The first
+step for every row is the section 11.4.292 reproduction on the recorded command; nothing below is a root cause.
+
+| Brief | Type | What was observed (evidence) | First step | Acceptance |
+| --- | --- | --- | --- | --- |
+| SNAPSHOT x5 in `tests/test_run_full_suite.sh` | Bug (link to CON-678, do not mint) | five failures identical at base `837cf60a`; the test exports `FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999` and does not restore it (read from the test, not re-run) | run the test at the base commit, confirm the five names | the five cases pass in one run and the export is scoped to the case that needs it |
+| opencode live matrix and `unit_mutants` return no verdict under load | Bug | no verdict at load average about 25; not re-measured idle; cause UNCONFIRMED (load or a real hang) | run each alone on an idle host, then at load, with a wall-clock cap | either a verdict in both conditions or a recorded honest SKIP code; cause stated as fact |
+| lumen `writer_wait`: 15 of 40 cases fail under load, 40 of 40 alone | Bug | `scripts/lumen/tests/test_lumen_mcp_writer_wait.sh`, host load 40-55, 658 s | repeat under a controlled load generator | timing assumption replaced by a condition wait, or the load limit declared in the manifest row |
+| UT1 to UT3 of `tests/test_run_full_suite_mutations.sh` never run | Task | added in round 3, blocked by CON-678 | run after the SNAPSHOT rows are fixed | the three mutants are killed or judged equivalent with a reason |
+| `doc_revision_bump.sh` keeps old trailing text under the new timestamp | Bug | measured on `docs/guides/full_suite_runner_guide.md` | rerun on a copy | a new leading entry is added and every older entry keeps its own timestamp |
+| shell model of `run_full_suite.py` reads `python3 -I -m unittest tests.x` as invoking `tests/x.py` (R2-6) | Bug | the `if py and o == "-m"` branch | run the model on that command line | the module is mapped to its file or reported as unmodelled |
+| `test_pi_live_matrix_mutations.py --only R1` matches nothing and exits 0 with `mutations=0` (R4-7, also on `main`) | Bug | vacuous pass | run with a non-existent id | a selector that matches nothing exits non-zero |
+| descendant stop cannot reach an earlier-reparented process and has a pid-reuse window (R4-8) | Bug | recorded, not reproduced | build the reparent scenario from the structural-round selftests | a stated limit or a closed window with a test |
+| O1 `cm_status_summary_revision_header.sh` fails on `docs/codegraph/Status_Summary.md` | Bug | same on `main` | run the gate | gate accepts the table-form header or the file is converted |
+| O2 `git_env_class_census.py --root .` reports 117 problems on `main` and on this branch | Task | unclassified `.in` and `.mutants` extensions, two unscrubbed files | run the census | zero problems or each classified |
+| O3 `git clone --shared` inside mktemp temp directories (fleet-wide; section 12.9 rule 3) | Task | named tests in the note above | list them with the census | clones moved to the work-data location |
+| O5 ignored `__pycache__` inside `fixtures/` after `exec_module` | Task | behaviour that existed before the move | load a helper and list the tree | `sys.dont_write_bytecode` set or the load path changed |
+
+O4 (the class of `pi_live_matrix.py`) stays an operator decision, not a brief.
+
+**Out-of-scope note for the F10 edit (review hdr_r5 N5).** The `README.md` row edit of commit `090a9477` (the CONTINUATION row, revision 21 to the
+current one) is outside the item's scope; its reason in the section 11.4.293 closed list is `fix-gate-or-test` (it makes `CM-README-DOC-LINK-FRESHNESS`
+pass). That commit has no `Out-of-scope:` trailer and history is not rewritten; the trailer is carried by the commit that adds this note.
