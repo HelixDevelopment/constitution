@@ -1,7 +1,7 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 3
-**Last modified:** 2026-12-18T12:00:00Z
+**Revision:** 4
+**Last modified:** 2026-12-18T23:30:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
 2026-12-18: review the engine first, then the oracle rows ("Way A").
@@ -87,7 +87,37 @@ reporting engine is the conductor's); see the inventory.
 
 ## Round 4 (review `sync537_r3`, N1-N7)
 
-N1: a hidden (assume-unchanged / skip-worktree) path present before a failed ff and absent after is blamed, and the next run keeps the marker while such a path is left (new `hidden_present_before`, `earlier_write_left_hidden`). N2: the index is compared as raw bytes (lossy on either side is not settled). N3: render inputs are judged by value (smudge/process, attributesfile, autocrlf not false/no/off/0/input, eol not lf); the real-git tests are isolated from global config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`). N4: an untouched hidden path is never blamed. N5: mutants S37-S62 (S57 is equivalent and not added) cover R02/R03 and the new decisions. N6: doc claims fixed (the config-read count, the mutant-id claims, the I23/I33 mutant columns). The hidden-path and decoded-names classes are enumerated by property in the inventory. The only call-site change is `ls-tree` moving to `read_target_tree` (gate row renamed).
+N1: a hidden (assume-unchanged / skip-worktree) path present before a failed ff and absent after is blamed, and the next run keeps the marker while such a path is left (new `hidden_present_before`, `earlier_write_left_hidden`). N2: the index is compared as raw bytes (lossy on either side is not settled). N3: render inputs are judged by value (smudge/process, attributesfile, autocrlf not false/no/off/0/input, eol not lf); the real-git tests are isolated from global config (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`). N4: an untouched hidden path is never blamed. N5: mutants S37-S63 cover R02/R03 and the new decisions (naming, corrected in round 5: S57 was described in this text but never added to the table; S40 was listed EQUIVALENT with a proof that was wrong at function level, it is now a mutant killed by `test_matrix_s40_*`; S63, the hidden-presence-read refusal, was in the table but not in this text). N6: doc claims fixed (the config-read count, the mutant-id claims, the I23/I33 mutant columns). The hidden-path and decoded-names classes are enumerated by property in the inventory. The only call-site change is `ls-tree` moving to `read_target_tree` (gate row renamed).
+
+## Round 5 (review `sync537_r4`, R4-A .. R4-K; structural round, last of the budget)
+
+Root cause of the recurrence (class N1 again): the decision right after a failed write (`write_settled`) and the next run's
+decision about the marker of that write (`earlier_write_left_hidden`) were two functions with two predicates, so the
+next run was weaker (prefix, rendered content, ignored files, mode and type, an unreadable marker target). Fix, by
+construction: ONE predicate, `work_tree_left_target_content`, used by both; the per-path rule is the total table
+`hidden_path_verdict(w, i, t, was)`; the marker records `pre_hidden` ({name: class before the write}, hex names, over
+200000 bytes = unknown), and `write_git` decides on the decoded form of what the marker records, so both decisions read the same facts.
+R4-A (prefix, rendered content the next run cleared): closed by construction, matrix cells `partial_*`, `rendered_crlf_au`, `full_target_*`.
+R4-B (ignored file the target adds): a path of the target the index lacks is a candidate in the one predicate; cells `ignored_add*`, the engine run `test_matrix_engine_two_runs_ignored_*`.
+R4-C (mode / type change reported settled): rows 4 and 5 of the table; it is "failed" (`write-left-changes`) with the marker kept, and run 2 reports `write-marker-kept:hidden-paths-of-<op>` and is not stuck in a loop (it keeps the same marker, reason `write-interrupted-earlier:<op>`); cells `mode_only_*`, `typechange_*`, `mode_preset_to_target_class_sw`, `mode_only_replaced_by_dir_sw`.
+R4-E (unreadable marker target ignored a present hidden path): a present hidden path keeps the marker; stated limit: with no hidden path nothing is decided (False).
+R4-F (documentation): the S57/S40/S63 naming, row I41 (S40 now killed, no longer wrongly listed), the "same rule" claim (now true by construction and stated as that), the "nothing is lost" claim (now: what the engine can tell is never lost; what it cannot tell is kept), the next-run read cost (every earlier-write marker whose status is clean, also cleared ones: one `ls-files -s`, then status, ls-tree, ls-files -v, config and cat-file as needed) and the sparse-checkout cost (only for a marker without a record).
+R4-G (test count): the 39 tests that ran twice (a subclass of a test class) no longer do; `RealGitMixin` holds the helpers.
+R4-I: `git config -z --get-regexp`, parsed as NUL-separated `key NL value` records (a value with a newline is one value); gate oracle row and gate mutation anchors updated.
+R4-K (reviewer mutants): RV4A, RV4B, RV4D, RV4E, RV4F, RV4R, RV4S, RV4X, RV4Z, RV4H, RV4I, RV4K, RV4AA-RV4AD are adopted (re-expressed on the one-predicate code; RV4C, the next-run copies of the loops, no longer exists as separate code: one predicate) and killed by the matrix, the table test and the two-run engine tests.
+R4-H (trailer placement): commits `dcd7e640` and `24dc400a` carry `Roadmap-Item:` in the body, not in the trailer block. History is not rewritten (§11.4.113); the round-5 commits carry it in the trailer block.
+R4-J (not changed here): the pre-existing `graftFileDeprecated` hint in git's stderr on this host (the engine sets `GIT_GRAFT_FILE=/dev/null`): fix is `-c advice.graftFileDeprecated=false`; to be filed.
+
+Mutation harness (found in round 5, pre-existing at `0a9b8952`): 153 of the 495 mutants of `tests/sync/test_mutations.py` had an anchor that no longer occurs exactly once in the engine (the engine was reformatted after they were written); the harness reports those as errors. They are NOT re-anchored here (listed in the report as an item to file); the 17 that this round broke itself are re-anchored or replaced.
+
+## UNFILED - owed (round 5; texts for the conductor, no ids minted)
+
+- F6: process-doc note in the delivery record (unchanged).
+- F8: commit-time check that a commit touching a gate's mutation-test anchor files runs that mutation test (unchanged).
+- M6 and P1: `scripts/setup.sh` pipe-lint, pre-existing (unchanged).
+- R4-J: `graftFileDeprecated` advice line in the engine's git stderr: pass `-c advice.graftFileDeprecated=false`.
+- 153 stale mutant anchors in `tests/sync/test_mutations.py` (pre-existing): re-anchor, or make the harness refuse to run with an anchor that does not occur once as a gate.
+- git-lfs filter narrowing: a globally installed smudge filter blames a user's edit (stated conservative cost); narrowing needs the attribute files, which are not all read.
 
 ## UNFILED - owed (round 4)
 
@@ -99,3 +129,13 @@ conductor's, so they are recorded here, not filed (N7 disposition: not filed, na
 
 F6 (process-doc note), F8 (commit-time check that a commit touching a gate's mutation-test anchors runs that test),
 P1 (`scripts/setup.sh` pipe-lint, pre-existing).
+
+### Round 5 mutation result
+
+55 mutants (all `RV4*`, `AG01`-`AG18`, and the re-anchored `S15`, `S17`, `S37`-`S44`, `S51`, `S52`, `S54`-`S56`,
+`S58`-`S63`) were run against the unit classes `Con537Round5Matrix`, `Con537RealGit`, `Con537RealGitRound4`,
+`Con537ForwardFix`. 53 killed on the first pass; `RV4H` survived (no cell had a valid non-Latin-1 name), a cell
+`plain_unicode_name_target_content` was added and the mutant is then killed; `RV4E` survived and is equivalent
+(recorded in `EQUIVALENT`: every status other than ok or absent is answered undecidable by the next call). `S40`
+is killed at function level. The 153 mutants with stale anchors that existed before this round are not part of
+this count (see the owed list above).

@@ -1,19 +1,19 @@
 # CON-537 settle-decision inventory: every member of the "is this path provably not the write's" decision space
 
-**Revision:** 1
-**Last modified:** 2026-12-18T14:00:00Z
+**Revision:** 2
+**Last modified:** 2026-12-18T23:30:00Z
 
 Part of the CON-537 forward fix ([findings](con537_sync_engine_forward_fix_2026-12-18.md)). This table is the class
 inventory of review round 3: after a failed `git merge --ff-only` (HEAD and index unchanged) the engine decides, per
 path, whether the work-tree content is provably NOT the write's ("settled"). The function is
 `work_tree_left_target_content` in `scripts/sync/sync_all_upstreams.py`. Rule: every member below has an expected
 decision, a test that proves it by behaviour and a mutant that breaks it; everything undecidable fails closed
-(NOT settled, the marker is kept, nothing is lost).
+(NOT settled, the marker is kept; nothing the engine could tell is lost, and what it cannot tell is kept, not cleared).
 
 Reading the columns: "blamed" = not settled (write marker kept, `write-left-changes`); "settled" = the content is
 provably not the write's. Tests are in `tests/sync/test_unit.py` (`Con537ForwardFix` = scripted git answers,
 `Con537RealGit` = a real repository). Mutants are in `tests/sync/test_mutations.py`; `RV*` are the round-2 reviewer
-mutants, `S15..S36` and `CF*` are ours. A mutant "dies" when the named suite fails with it applied.
+mutants, `RV4*` the round-4 reviewer's (re-expressed on the one-predicate code), `AG*` the round-5 fixer's, `S15..S63` and `CF*` earlier fixers'. A mutant "dies" when the named suite fails with it applied.
 
 | Id | Member of the decision space | Expected | Proving test(s) | Breaking mutant(s) |
 | --- | --- | --- | --- | --- |
@@ -53,16 +53,35 @@ mutants, `S15..S36` and `CF*` are ours. A mutant "dies" when the named suite fai
 | I34 | gitlink (submodule) paths | OUTSIDE the compare (stated limit) | `test_real_new_submodule_path_*` | S36 |
 | I35 | tree and hidden-tag parsers read bytes | exact | `test_inv_i35_*` | S18, S19, S20 |
 | I36 | render-inputs regexp covers the documented keys only | exact | `test_inv_i36_*` | S23 |
-| I37 | hidden path (any tag) removed by a failed ff: present before, absent after | blamed (N1) | `test_inv_i37_*`, `test_rv3_*` | S17, S58, S59 |
-| I38 | hidden path the write never touched: present, content equal to the index entry, or not in the target | settled, never blamed (N4) | `test_inv_i38_*` | S37, S38 |
-| I39 | next-run marker clear with hidden paths (assume-unchanged / skip-worktree) the earlier write left | marker kept, `write-marker-kept:hidden-paths-of-<op>`; a hidden read that does not answer keeps it; a stage-pin earlier write is never kept for this | `test_inv_i39_*` | S51-S56, S62 |
+| I37 | hidden path (any tag) removed by a failed ff: present before, absent after | blamed (N1) | `test_inv_i37_*`, `test_rv3_*`, matrix cells `removed_*` | S17, S54, S58, S59, RV4A, RV4F, RV4R, RV4S, AG04, AG12 |
+| I38 | hidden path the write never touched: present, content equal to the index entry, or not in the target | settled, never blamed (N4) | `test_inv_i38_*`, matrix cells `untouched_*` | S37, S38 |
+| I39 | next-run marker clear with hidden paths (assume-unchanged / skip-worktree) the earlier write left | marker kept, `write-marker-kept:hidden-paths-of-<op>`; a hidden read that does not answer keeps it; a stage-pin earlier write is never kept for this | `test_inv_i39_*`, `Con537Round5Matrix` (every cell, next run) | S51, S52, S54-S56, S62, AG01, AG02, AG03, RV4Z |
 | I40 | render inputs by value, see I21 | exact | `test_inv_i40_*` | S45-S50 |
-| I41 | decoded names: index compared as raw bytes; two names that decode alike collide; stage-pin `path_in_parent` with U+FFFD | undecided = not settled | `test_inv_i41_*` | S39-S44 |
+| I41 | decoded names: index compared as raw bytes; two names that decode alike collide; stage-pin `path_in_parent` with U+FFFD | undecided = not settled | `test_inv_i41_*`, `test_matrix_s40_*` | S39, S40, S41-S44 |
 | I42 | `ignored_clobbers`: names that decode alike only ever add a hit | safe direction (a hit blames) | `test_inv_i42_*` | none (safe direction) |
+| I43 | hidden path whose MODE or TYPE the write changed (same blob, other mode; file to symlink; a directory, special file or unreadable path in its place) | blamed (R4-C); a path already in the target's class before the write, or never reached, settled | matrix cells `mode_only_*`, `typechange_*`, `mode_preset_to_target_class_sw`, `mode_only_replaced_by_dir_sw` | S37, AG05, AG06, AG08, AG17 |
+| I44 | ignored file the target adds (not in the index, not shown by `git status`) | compared like a visible path: the target's content or a prefix is blamed (R4-B); a user's content settled | matrix cells `ignored_add*`, `test_matrix_engine_two_runs_ignored_*` | AG09 |
+| I45 | marker whose target cannot be read, with a hidden path | present: kept; gone but present before (or unknown): kept; gone and absent before: left; no hidden path: decides nothing, False (stated limit) (R4-E) | `test_matrix_unreadable_marker_target_*` | S62, S17, AG13, AG14 |
+| I46 | the state before the write is recorded in the marker (`pre_hidden`: name, class) and read back; over 200000 bytes or unreadable: unknown, for BOTH decisions | one predicate, one set of facts | `test_matrix_pre_hidden_marker_round_trip`, `test_matrix_marker_carries_*`, `test_matrix_a_pre_hidden_list_over_the_marker_cap_*` | AG03, AG04, AG10, AG11, AG12, AG15 |
+| I47 | the two decisions (right after the write, and the next run on its marker) over state x operation (`fast-forward`, `follow-pin`, `advance-pin`) | the next run keeps the marker exactly when the immediate decision said not settled (clean status) | `test_matrix_every_cell_immediate_and_next_run_agree` (29+ cells x 3 operations, a real failed merge or checkout each) | RV4A-RV4F, RV4R, RV4S, RV4X, RV4Z, AG01-AG17 |
+| I48 | the total state table of a hidden path (`hidden_path_verdict`, every combination of path class x index entry x target entry x class before the write) | leave / blame / compare as derived by hand | `test_matrix_verdict_table_is_total_and_hand_derived` | S37, S38, S54, AG05, AG06, AG07, AG16, AG17, RV4S |
+| I49 | `git config -z`: a config value holding a newline is one value, not another setting (R4-I) | exact | `test_matrix_render_inputs_value_with_a_newline_*` | AG18 |
 
 ## Class enumeration by property (section 276(C))
 
-Hidden-path class, every cell: index tag {h, s, f, z, S (git shows `h` for both assume-unchanged and skip-worktree on this git, so a scripted run covers every tag)} x target action {leaves alone, changes, removes} x work tree before {present equal, present modified, absent} x after {same, removed, rewritten} x next-run marker decision. Decision rule: equal-to-index and not changed by the target: settled (I38); present-before and absent-after: blamed (I37); absent-before: the user's (sparse cone), settled; target changes it and it is absent or equals the target blob: blamed; modified by the user to something else: settled. The next run reads the hidden paths again (`earlier_write_left_hidden`, I39) with the same rule against the marker's recorded target; an unanswered read keeps the marker. Stated cost: a sparse checkout whose target removes an absent skip-worktree path keeps the marker until the operator removes it.
+Hidden-path class (round 5: ONE predicate for both decisions). A hidden path is one `git status` cannot show: assume-unchanged (lowercase tag) or skip-worktree (`S`), and an ignored file the target adds. The decision after a failed write and the next run's decision about the marker of an earlier write are the same function, `work_tree_left_target_content`, called with the same target and the same record of the paths present before the write (`pre_hidden`, in the marker); the per-path rule is `hidden_path_verdict(w, i, t, was)`, total over: `w` the path class now (absent, regular file, executable file, symlink, directory, other, unreadable), `i` its index entry, `t` the target's entry (None: the target removes it, or it is a gitlink), `was` its class right before the write (None: unknown).
+
+| Row | State | Verdict |
+| --- | --- | --- |
+| 1 | `t` equals `i` (same mode and blob) | leave (the target leaves it alone) |
+| 2 | `w` absent | blame if it was present before the write or `was` is unknown; leave if it was absent before (a sparse checkout) |
+| 3 | `t` None, `w` present | leave (the user's) |
+| 4 | same blob, other mode, `w` a directory, special file or unreadable | blame |
+| 5 | same blob, other mode, `w` is the target's class, not the index's, and was not so before the write | blame (mode or type changed by the write) |
+| 6 | same blob, other mode, any other | leave |
+| 7 | the blob differs | compare content: the target's content as git writes it, or a prefix of it: blame; neither: the user's, leave; unreadable, too large, filtered: blame |
+
+Marker target unreadable: a present hidden path keeps the marker; a gone one does when it was present before or the record is unknown; no hidden path: nothing is decided (False, stated). Verified by the matrix of `Con537Round5Matrix` (state x operation x immediate / next run, each cell a real failed write in a throwaway repository) and the table test. Stated cost: a marker without a record (older marker, or over 200000 bytes) treats a gone hidden path as the write's, so a sparse checkout keeps such a marker until the operator removes it.
 
 Decoded-names class, every equality, membership or dictionary key on decoded git output: `parse_ls_tree` (collision = None), `index_gitlinks` (collision = None), `write_settled` index compare (raw bytes, lossy on either side = not settled), stage-pin `path_in_parent` (U+FFFD = not settled), hidden-path listing (lossy = not settled), `ignored_clobbers` (collision only adds a hit). Each has a row above (I35, I41, I42).
 
