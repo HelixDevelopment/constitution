@@ -1,7 +1,7 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 4
-**Last modified:** 2026-12-18T23:30:00Z
+**Revision:** 6
+**Last modified:** 2026-12-19T15:00:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
 2026-12-18: review the engine first, then the oracle rows ("Way A").
@@ -108,7 +108,7 @@ R4-K (reviewer mutants): RV4A, RV4B, RV4D, RV4E, RV4F, RV4R, RV4S, RV4X, RV4Z, R
 R4-H (trailer placement): commits `dcd7e640` and `24dc400a` carry `Roadmap-Item:` in the body, not in the trailer block. History is not rewritten (§11.4.113); the round-5 commits carry it in the trailer block.
 R4-J (not changed here): the pre-existing `graftFileDeprecated` hint in git's stderr on this host (the engine sets `GIT_GRAFT_FILE=/dev/null`): fix is `-c advice.graftFileDeprecated=false`; to be filed.
 
-Mutation harness (found in round 5, pre-existing at `0a9b8952`): 153 of the 495 mutants of `tests/sync/test_mutations.py` had an anchor that no longer occurs exactly once in the engine (the engine was reformatted after they were written); the harness reports those as errors. They are NOT re-anchored here (listed in the report as an item to file); the 17 that this round broke itself are re-anchored or replaced.
+Mutation harness (found in round 5, pre-existing at `0a9b8952`): 153 of the 495 mutants of `tests/sync/test_mutations.py` had an anchor that no longer occurs exactly once in the engine (CORRECTED in round 6: 151 were already stale on `main` `289c137b` before CON-537 and are the owed list; `RV13G` was made stale by CON-537 round 1 and `RV6B` by round 4; the sentence "the engine was reformatted" holds for the 151 only); the harness reports those as errors. They are NOT re-anchored here (listed in the report as an item to file); the 17 that this round broke itself are re-anchored or replaced.
 
 ## UNFILED - owed (round 5; texts for the conductor, no ids minted)
 
@@ -139,3 +139,86 @@ P1 (`scripts/setup.sh` pipe-lint, pre-existing).
 (recorded in `EQUIVALENT`: every status other than ok or absent is answered undecidable by the next call). `S40`
 is killed at function level. The 153 mutants with stale anchors that existed before this round are not part of
 this count (see the owed list above).
+
+## Round 6 (structural replacement `task/con537-sync-engine-v2`, review `con537_s5` R5-A .. R5-F; fresh 5-round budget)
+
+Class diagnosis (before any fix). Two members of one class: (1) the engine's NEXT-RUN decision was weaker than its IMMEDIATE
+decision (round 4), and, after round 5 made them one predicate, the ONE predicate's state table still had a row that did not
+read a fact it was given (R5-A: row 3 ignored `was`); (2) the verdict rows were pinned by a hand-copied table (R5-C: the test
+copied the if/elif chain line by line, so producer = oracle and the hole was confirmed instead of found). The same producer =
+oracle shape recurred one level up in the mutation harness (R5-D: anchors written against text that moved) and in the settle
+seam (R5-B: the exit status of git taken as the state of the repository). Closure per item:
+
+- R5-A, R5-E (closed): `hidden_path_verdict` is re-stated as invariants I1-I4 and re-derived. A present directory, special file
+  or unreadable path (`d`, `o`, `u`) is blamed whatever the target does (fail closed; the path type changed, or cannot be read);
+  a file, link or executable file at a path the target has no blob for is left (a write does not leave a file there). Real-git
+  cells `v2_*` (hidden file, hidden symlink, non-ASCII sub-directory name, non-UTF-8 name, both flags, three operations) were
+  RED on `b4746fcc` and GREEN now; golden-FALSE cells (the write never reached the hidden path) stay settled. The failed write is
+  reproduced as its END STATE (held `index.lock` plus the state git leaves: an empty directory), not with `strace`; the reviewer's
+  `strace` measurement (`ev/probe5_file_to_dir.txt`) is the evidence that the state is real.
+- R5-B (closed in CON-537, not filed as its own item): `write_settled` no longer takes exit 0 as the state. After exit 0 the tracked
+  tree is read back (`status -z --untracked-files=no`); any record, or a read that does not answer, is NOT settled
+  (`write-left-changes`, marker kept). `Con537V2Settle` reproduces the premise on real git (exit 0 and `unable to create file`),
+  runs the engine's own `write_git` follow-pin on it (RED on `b4746fcc`: `done`), and keeps the golden-FALSE (a completed write is
+  `done`, marker removed). LIMIT (stated): hidden paths (assume-unchanged, skip-worktree) are not shown by that read, so a hidden
+  path that a checkout failed to create after exit 0 is not caught; owed below.
+- R5-C (closed): the table copy test is removed. `Con537V2Verdict` holds an oracle that does not read the table: a model of what a
+  failed write can leave at a path (`outcomes`) and eight stated properties (`allowed`), checked over the full space (was x i x t x w,
+  2016 states, exactly one allowed verdict each, a test of its own), then the table's syntax tree is mutated mechanically (every
+  returned verdict, comparison, boolean operator, `if` test, tuple element and class letter: 78 mutants); a mutant that changes the
+  table and that the oracle accepts fails the test, equivalence is "identical output over the whole space" and is not claimed by
+  hand (0 equivalent). The round-5 table, written out in the test, is refused by the oracle (the test is not vacuous).
+- R5-D (closed for the two CON-537-made anchors, the rest frozen): `RV6B`, `RV13G` re-anchored (and `AG06`, which this change moved);
+  `tests/sync/test_unit.py` `Con537V2Anchors` fails when any mutant anchor stops matching exactly once unless it is on the frozen
+  owed list `tests/sync/owed_stale_mutant_anchors.txt` (151 names: exactly the 151 stale on `main` before CON-537); the list can
+  only shrink (a test fails when a listed name is no longer stale). Eight new mutants `AH01`-`AH08` pin R5-A, R5-B and the table.
+
+Further findings of the full round-5 report (R5-G .. R5-K), same round:
+
+- R5-G (closed; a regression of round 5): a marker whose target is a well-formed id whose object is absent (40 zeros, or any id
+  this repository does not hold) put a clean repository with no hidden path into `blind` (exit 6) on every run, with the note
+  naming hidden paths that did not exist. Cause: `marker_target` returns the id, so the "target unreadable" branch was not taken
+  and `ls-tree` failed (rc 128). Rule (inventory I51): an absent target object is the same case as an unreadable field: nothing
+  of the target is known, so no hidden path decides nothing, a hidden path keeps the marker, and the note now names the absent
+  target (`write-marker-kept:target-object-absent:<id>`). An object probe that does not answer is not settled. RED: the unit
+  test failed on the engine without the rule; real CLI runs in robustness group `marker_absent_target` (both modes, with and
+  without a hidden path). Documented way to clear: fetch the object, or check the hidden paths by hand and remove the marker.
+- R5-H (closed): `scripts/sync/inproc_driver.py` wrapped `begin_write` without `pre_hidden` (16 `marker_pre` plant cases raised
+  `TypeError`); it now forwards any keyword. The other 18 failures were R5-G plus a stale fixture: the `marker_read.too_large`
+  marker was 5000 bytes, which round 5 made readable (cap 4096 -> 1 MiB); the fixture is now over the cap. The robustness groups
+  `stale_marker earlier_lock marker_unremovable marker_read marker_foreign marker_pre marker_absent_target` pass (see the result
+  list below for what ran).
+- R5-I (closed): the `faults` limit was 2400 s against a measured 2398 s; it is 3600 s, and a timeout is no longer a kill: the
+  verdict is INCONCLUSIVE, counted as a harness error (`verdict_of`, tested in `Con537V2Harness`).
+- R5-J (closed for MR18): `Con537V2PathClass` pins that an unreadable present hidden path is recorded as `u` in `pre_hidden`
+  (mutant AH10). MR17 (legacy mode left) stays equivalent-by-reasoning; no test claims otherwise.
+- R5-K (closed): `fs_path_class` reading the group execute bit (`0o010`) is killed by a `umask 077` real-git test (mode 0700 on
+  disk, class `x`) and by files with only group/other execute (class `f`); mutant AH09.
+
+Scope manifest and class inventory (frozen at the end of round 6; review protocol v2, round 0). Files in scope:
+`scripts/sync/sync_all_upstreams.py` (`hidden_path_verdict`, `hidden_only_decision`, `work_tree_left_target_content`, `write_settled`,
+`earlier_marker_verdict` note), `scripts/sync/inproc_driver.py`, `scripts/sync/robustness_checks.py` (fixtures and the group
+`marker_absent_target`), `scripts/gates/cm_sync_upstreams_ff_only*.sh` (one oracle row), `tests/sync/test_unit.py`,
+`tests/sync/test_mutations.py`, `tests/sync/owed_stale_mutant_anchors.txt`, and the four docs. Classes closed: (1) next-run decision weaker
+than the immediate one (I43-I48, I51); (2) verdict rows pinned by a copy of the code (I48, oracle plus 78 mechanical mutants);
+(3) an exit status read as state (I50); (4) a marker field read as "readable" while its object is absent (I51); (5) a mutation
+anchor that no longer matches (frozen list, test); (6) a timeout counted as a kill (`verdict_of`). Threat boundary: a failed git
+write on a checkout the run holds locked; no network, no secrets. No new construct beyond `hidden_only_decision` (the old
+target-None body, moved unchanged) and one probe call.
+
+## UNFILED - owed (round 6; follow-up briefs for the conductor, no ids minted; every item here is also on the lists above)
+
+- F6 (process-doc): note in the delivery record that a live mutant sat on `main` for about 8 minutes and that the revert plus the engine
+  edit sit under an unrelated commit subject. No code change.
+- F8 (process): commit-time check that a commit touching a gate's mutation-test anchor files runs that mutation test.
+- M6 and P1 (pre-existing): `scripts/setup.sh` pipe-lint.
+- R4-J: `graftFileDeprecated` advice line in git's stderr on this host; the engine sets `GIT_GRAFT_FILE=/dev/null`; fix is `-c advice.graftFileDeprecated=false`.
+- 151 stale mutant anchors in `tests/sync/test_mutations.py` (the frozen list `tests/sync/owed_stale_mutant_anchors.txt`): re-anchor, or make
+  the harness refuse to start when an anchor does not match exactly once (today it reports a harness error per mutant and exits 1). Done
+  here only for `RV6B`, `RV13G` and `AG06`.
+- git-lfs filter narrowing: a globally installed smudge filter blames a user's edit (stated conservative cost); narrowing needs the
+  attribute files, which are not all read.
+- R5-B limit: after exit 0, a hidden (assume-unchanged or skip-worktree) path the write failed to create is not seen by the
+  status read-back; a read-back of the target's blobs at hidden paths is the follow-up.
+- R5-A limit: the `strace`-injected end-to-end run of the engine (three runs, both flags) is the reviewer's evidence; the repository's
+  tests reproduce the end state, not the injection, so no test depends on `strace`.
