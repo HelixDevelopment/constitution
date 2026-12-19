@@ -44,9 +44,12 @@ def make_env(root: str) -> dict:
     return env
 
 
+RUN_TIMEOUT = 600   # a mutant that hangs the tool (a read that opens a fifo) must FAIL the test, never hang the suite
+
+
 def run(cmd, cwd, env, check=True, input=None):
     p = subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       text=True, input=input)
+                       text=True, input=input, timeout=RUN_TIMEOUT)
     if check and p.returncode != 0:
         raise AssertionError(f"{cmd} -> {p.returncode}\n{p.stdout}\n{p.stderr}")
     return p
@@ -166,6 +169,8 @@ class IdAllocatorTest(unittest.TestCase):
         # A copy whose title only gained a trailing "(implemented, PROVISIONAL-DONE)" note and a
         # different created_at is the same item (measured shape: CON-015/016/043 on real refs).
         run(["git", "branch", "-D", "vehicle/a"], self.fx.repo, self.fx.env)
+        # a deleted branch is still named by the reflogs (review s3); expire them so the copy is really gone
+        run(["git", "reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all"], self.fx.repo, self.fx.env)
         def g(*a):
             return run(["git", *a], self.fx.repo, self.fx.env)
         g("checkout", "-q", "-b", "noted")
@@ -182,6 +187,8 @@ class IdAllocatorTest(unittest.TestCase):
 
     def test_audit_clean_repo_passes(self):
         run(["git", "branch", "-D", "vehicle/a"], self.fx.repo, self.fx.env)
+        # a deleted branch is still named by the reflogs (review s3); expire them so the copy is really gone
+        run(["git", "reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all"], self.fx.repo, self.fx.env)
         p = self.fx.tool("audit")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
@@ -336,6 +343,8 @@ class IdAllocatorTest(unittest.TestCase):
     def test_audit_same_created_at_is_same_item(self):
         # RM4: rows with one created_at are one item even when the title was rewritten.
         run(["git", "branch", "-D", "vehicle/a"], self.fx.repo, self.fx.env)
+        # a deleted branch is still named by the reflogs (review s3); expire them so the copy is really gone
+        run(["git", "reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all"], self.fx.repo, self.fx.env)
         def g(*a):
             return run(["git", *a], self.fx.repo, self.fx.env)
         g("checkout", "-q", "-b", "renamed")
@@ -707,7 +716,7 @@ class IdAllocatorTest(unittest.TestCase):
 def run_b(cmd, cwd, env, input=None):
     """run() in bytes mode, for paths and output that are not UTF-8."""
     return subprocess.run(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          input=input)
+                          input=input, timeout=RUN_TIMEOUT)
 
 
 class Round4Test(unittest.TestCase):
@@ -754,6 +763,7 @@ class Round4Test(unittest.TestCase):
                          [os.path.realpath(wt)])
         self.assertEqual(self.fx.tool("audit").returncode, 1)             # a collision is found
         self.g("branch", "-D", "vehicle/a")
+        self.g("reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")   # reflogs name it too (review s3)
         self.assertEqual(self.fx.tool("audit").returncode, 2)             # none found: UNKNOWN
         p = self.fx.tool("reserve")
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
@@ -1271,6 +1281,7 @@ class Round5Test(unittest.TestCase):
         self.assertEqual([u["path"] for u in j["contents_unreadable"]], ["tree:bad.gz"])
         self.assertEqual(self.fx.tool("audit").returncode, 1)   # a collision is still found
         self.g("branch", "-D", "vehicle/a")
+        self.g("reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")   # reflogs name it too (review s3)
         self.assertEqual(self.fx.tool("audit").returncode, 2)   # none found: UNKNOWN
 
     def test_r5_unsupported_archive_is_partial(self):
@@ -1851,6 +1862,8 @@ class Round7Test(unittest.TestCase):
         # one more copy of CON-002 on branch "noted" whose title is `title`, with a different
         # created_at so the merge can rest only on the title rule
         self.g("branch", "-D", "vehicle/a")
+        # a deleted branch is still named by the reflogs (review s3); expire them
+        self.g("reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
         self.g("checkout", "-q", "-b", "noted")
         con = sqlite3.connect(self.fx.db)
         con.execute("UPDATE items SET title=?, created_at=? WHERE atm_id='CON-002'", (title, created))
@@ -2206,7 +2219,7 @@ def _r10_store_rules():
                        _writer(_JOURNAL_WRITER, f"CON-{n}"), _hot_journal_check(f"CON-{n}")),
                 {n: "items"}, {}))
     out.append(("not_created", "DB01: a copy that does not exist is not created (--db: BLIND)",
-                _remove, {}, {"blind": ("dbopt",)}))
+                _remove, {}, {"blind": ("dbopt", "own", "sibling")}))   # own/sibling: git tracks it, the file is gone (dd5f1078: BLIND)
     n = next(_R10_IDS)
     out.append(("ddl_bytes", "F6: CREATE text that is not UTF-8: no BLIND, the table is read",
                 _ddl_bytes(n), {n: "table:notes"}, {}))
@@ -5054,10 +5067,13 @@ class VisibilityTest(unittest.TestCase):
         mod._show_ref = lambda top: []
         self.assertRefuses(mod, "show-ref")
         self.g("symbolic-ref", "refs/workable-items/reserved/CON-002", "refs/workable-items/held", cwd=repo)
+        # S3-4 (review s3): the dangling symbolic reservation ref is BLIND in next, check and reserve (it was USED in check
+        # and skipped in next: the three disagreed)
         rc, out, err = self.main(self._module(), "next")
-        self.assertEqual((rc, out.strip()), (0, "CON-003"), err)
+        self.assertEqual((rc, out.strip()), (2, ""), err)
+        self.assertIn("symbolic-ref -d", err)
         rc, out, err = self.main(self._module(), "check", "CON-002")
-        self.assertEqual(rc, 1, out + err)
+        self.assertEqual(rc, 2, out + err)
 
     def test_vis_ref_format_unknown_or_echoed(self):
         for answer in (b"--show-ref-format\n", b"newformat\n", b""):
@@ -5080,8 +5096,10 @@ class VisibilityTest(unittest.TestCase):
         mod = self._module()
         scan = self._with_env(lambda: mod.scan_repo(self.fx.repo, "CON", "docs/workable_items.db", []))
         self.g("symbolic-ref", "refs/workable-items/reserved/CON-008", "refs/workable-items/held-elsewhere")
-        n, info = self._with_env(lambda: mod.reserve(self.fx.repo, scan, "p", None))
-        self.assertEqual(n, 9, info)
+        # S3-4 (review s3): reserve now refuses a dangling reservation symref before it writes anything (BLIND), where it
+        # used to skip the number; either way nothing is written through the symbolic ref
+        with self.assertRaises(mod.Blind):
+            self._with_env(lambda: mod.reserve(self.fx.repo, scan, "p", None))
         self.assertNotIn("held-elsewhere", self.g("for-each-ref", "--format=%(refname)"))
 
     def test_vis_broken_loose_ref(self):
@@ -5336,7 +5354,8 @@ class VisibilityTest(unittest.TestCase):
                 mod = self._module()
                 patch(mod)
                 self.assertRefuses(mod, what)
-        for answer in (b"git version 2.43.9\n", b"", b"git version unknown\n"):
+        self.assertEqual(self._module().GIT_FLOOR, (2, 45), "S3-11: the declared floor is the measured one")
+        for answer in (b"git version 2.44.9\n", b"git version 2.43.9\n", b"", b"git version unknown\n"):
             with self.subTest(git=answer):
                 mod = self._module()
                 self.patch_git(mod, lambda a: a == ("version",), lambda out, x=answer: x)
@@ -5366,7 +5385,7 @@ class VisibilityTest(unittest.TestCase):
         self.assertNotIn("parse_digits", found, "control needle: the scan does not list a pure function")
         self.assertEqual(found, set(READ_SITES), "undeclared or stale read site")
         tests = {t for c in (VisibilityTest, Round13Test, Round12Test, Round11Test, Round10Test, IdAllocatorTest, V2R1Test,
-                                                 V2S1Test, V2S2Test, V2S2Reftable, V2S2MatrixFiles)
+                                                 V2S1Test, V2S2Test, V2S2Reftable, V2S2MatrixFiles, V2S3MatrixFiles)
                  for t in dir(c)}
         for site, (kind, what) in READ_SITES.items():
             if kind == "tested":
@@ -7674,10 +7693,16 @@ class _S2Matrix(_S2Common):
         self._expect("m09 unknown root ref holding an object name")
 
     def test_m09b_root_ref_unknown_name_garbage_is_blind(self):
+        """S3-2: an unknown capital-name file is classified by what it holds. Garbage with no object name names
+        nothing (git's own EDIT_DESCRIPTION, a third party's draft file): not BLIND. A STRICT root ref name
+        (MERGE_HEAD) holding garbage is a damaged ref: BLIND."""
         _s2_write(os.path.join(self._git_d(), "SOME_NEW_REF"), "this is not an object name\n")
         p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-003"), p.stderr)
+        _s2_write(os.path.join(self._git_d(), "MERGE_HEAD"), "this is not an object name\n")
+        p = self.run_tool("next")
         self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
-        self.assertIn("SOME_NEW_REF", p.stderr)
+        self.assertIn("MERGE_HEAD", p.stderr)
 
     def test_m09c_known_text_files_and_symbolic_root_refs_are_not_refs(self):
         _s2_write(os.path.join(self._git_d(), "MERGE_MSG"), "Merge branch x\n")
@@ -7865,9 +7890,9 @@ class _S2Matrix(_S2Common):
         mod = self._mod()
         saved = self._env_scope()
         try:
-            real = mod.for_each_ref
+            real = mod._root_ref_listing
             top, common, gitdir = self._paths(mod)
-            mod.for_each_ref = lambda t, g=None, root=False: real(t, g, root) + ([("a" * 40, "commit", "GHOST_REF")] if root else [])
+            mod._root_ref_listing = lambda t, g: real(t, g) + [("a" * 40, "GHOST_REF")]
             with self.assertRaises(mod.Blind) as cm:
                 mod.git_state_tips(top, common, gitdir)
             self.assertIn("GHOST_REF", str(cm.exception))
@@ -7884,7 +7909,7 @@ class _S2Matrix(_S2Common):
             if self.FMT == "reftable":
                 with self.assertRaises(mod.Blind) as cm:
                     mod.git_state_tips(top, common, gitdir)
-                self.assertIn("2.48", str(cm.exception))
+                self.assertIn("2.45", str(cm.exception))
             else:
                 self.assertIsInstance(mod.git_state_tips(top, common, gitdir), set)
         finally:
@@ -8008,14 +8033,322 @@ class V2S2MatrixFiles(_S2Matrix, unittest.TestCase):
     FMT = "files"
 
 
+# -- review s3 (round 3), the decision of 2026-12-19: reflogs are read; root refs are classified by property -------
+class _S3Matrix(_S2Common):
+    """Review s3 of the id allocator (dd5f1078), ported: probes p1, p2b, p3 (reviewer, `probe_s3b`), r1, r2, r3, f1 to f6
+    and s1 (reviewer, `probe_s3`) as permanent tests, both ref formats. Fixture of _S2Matrix: CON-001, CON-002 on main;
+    branch `other`; next = CON-003. The helpers are _S2Matrix's (borrowed, so its tests are not run again)."""
+    setUp = _S2Matrix.setUp
+    tearDown = _S2Matrix.tearDown
+    g = _S2Matrix.g
+    run_tool = _S2Matrix.run_tool
+    FMT = "files"
+    RID = "CON-003"
+    WANT = "CON-004"
+    _git_d = _S2Matrix._git_d
+    _expect = _S2Matrix._expect
+    _blind = _S2Matrix._blind
+    _hidden = _S2Matrix._hidden
+    _member = _S2Matrix._member
+    _commit_file = _S2Matrix._commit_file
+
+    def _gd(self, cwd):
+        return self.g("rev-parse", "--absolute-git-dir", cwd=cwd).strip()
+
+    def _commit_row(self, rid=None, cwd=None, msg="mint"):
+        _s2_row(cwd or self.fx.repo, rid or self.RID)
+        self.g("add", "-A", cwd=cwd)
+        self.g("commit", "-q", "-m", msg, cwd=cwd)
+        return self.g("rev-parse", "HEAD", cwd=cwd).strip()
+
+    def _detached_commit_with_row(self, cwd=None, rid=None, parents=None, msg="mint"):
+        """A commit whose database holds `rid`, made with commit-tree: no reflog, no ref names it; the worktree is put
+        back clean."""
+        cwd = cwd or self.fx.repo
+        _s2_row(cwd, rid or self.RID)
+        self.g("add", "-A", cwd=cwd)
+        tree = self.g("write-tree", cwd=cwd).strip()
+        ps = []
+        for p in (parents or ["HEAD"]):
+            ps += ["-p", p]
+        sha = self.g("commit-tree", tree, *ps, "-m", msg, cwd=cwd).strip()
+        self.g("reset", "-q", "--hard", cwd=cwd)
+        return sha
+
+    def _only_in_reflog(self, sha):
+        self.assertEqual(self.g("for-each-ref", "--contains", sha).strip(), "", "precondition: no ref names it")
+        for n in ("ORIG_HEAD", "FETCH_HEAD", "MERGE_HEAD", "AUTO_MERGE"):
+            r = run(["git", "rev-parse", "-q", "--verify", n], self.fx.repo, self.fx.env, check=False)
+            self.assertNotEqual(r.stdout.strip(), sha, f"precondition: {n} names it")
+        self.assertIn(sha, self.g("rev-list", "--reflog").split(), "precondition: a reflog names it")
+
+    # ---- S3-1: a commit named only by a reflog holds its ids ---------------------------------------
+    def test_s3_r1_reset_twice_leaves_the_minted_row_only_in_the_reflog(self):
+        c3 = self._commit_row()
+        self.g("reset", "-q", "--hard", "HEAD~1")
+        self.g("reset", "-q", "--hard", "HEAD")          # a later op that overwrites ORIG_HEAD
+        self._only_in_reflog(c3)
+        self._expect("r1 reflog-only commit")
+        r = self.run_tool("reserve", "--purpose", "second")
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, self.WANT), r.stderr)
+
+    def test_s3_r2_deleted_branch_leaves_the_minted_row_only_in_the_head_reflog(self):
+        self.g("checkout", "-q", "-b", "feat")
+        c3 = self._commit_row()
+        self.g("checkout", "-q", "main")
+        self.g("branch", "-q", "-D", "feat")
+        self._only_in_reflog(c3)
+        self._expect("r2 deleted branch")
+
+    def test_s3_r3_a_reserved_id_survives_the_reset(self):
+        r = self.run_tool("reserve", "--purpose", "first")
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, self.RID), r.stderr)
+        c3 = self._commit_row()
+        self.g("reset", "-q", "--hard", "HEAD~1")
+        self.g("reset", "-q", "--hard", "HEAD")
+        self._only_in_reflog(c3)
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, self.WANT), p.stderr)
+
+    def test_s3_reflog_of_another_worktree_head_holds_its_ids(self):
+        wt2 = self._member("wt2", "other")
+        c3 = self._commit_row(cwd=wt2)
+        self.g("reset", "-q", "--hard", "HEAD~1", cwd=wt2)
+        self.g("reset", "-q", "--hard", "HEAD", cwd=wt2)
+        self.assertEqual(self.g("for-each-ref", "--contains", c3).strip(), "", "precondition")
+        self._expect("member HEAD reflog, run from main")
+        self._expect("member HEAD reflog, run from the member", cwd=wt2)
+
+    def test_s3_pruned_reflog_object_is_counted_not_blind(self):
+        self._commit_row(rid="CON-050")
+        self.g("reset", "-q", "--hard", "HEAD~1")
+        self.g("update-ref", "-d", "ORIG_HEAD")   # (a stale ORIG_HEAD is the f5 case: BLIND with advice)
+        self.g("reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
+        self.g("gc", "-q", "--prune=now")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, self.RID), p.stderr)   # a lost-and-collected commit cannot be seen
+
+    def test_s3_reflog_file_pruned_object_is_ignored_and_counted(self):
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        zero = "0" * 40
+        ghost = "1" * 40
+        _s2_write(os.path.join(self._git_d(), "logs", "refs", "heads", "ghost"),
+                  f"{zero} {ghost} T <t@e> 1 +0000\tbranch: gone\n")
+        p = self.run_tool("next", "--json")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn('"reflog_pruned": 1', p.stdout.replace('":1', '": 1'))
+
+    def test_s3_reflog_file_with_an_invalid_ref_name_still_holds_its_ids(self):
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        sha = self._hidden()
+        _s2_write(os.path.join(self._git_d(), "logs", "refs", "heads", "a..b"),
+                  f"{'0' * 40} {sha} T <t@e> 1 +0000\tbranch: odd name\n")
+        self.assertEqual(self.g("rev-list", "--reflog").split().count(sha), 0, "precondition: git ignores that file")
+        self._expect("reflog file with a name git ignores")
+
+    def test_s3_damaged_reflog_line_is_blind(self):
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        _s2_write(os.path.join(self._git_d(), "logs", "refs", "heads", "other"), "this is not a reflog line\n")
+        self._blind("damaged reflog")
+
+    def test_s3_reflog_directory_symlink_is_blind(self):
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        elsewhere = os.path.join(self.fx.root, "elsewhere")
+        os.makedirs(elsewhere)
+        os.symlink(elsewhere, os.path.join(self._git_d(), "logs", "refs", "heads", "linked"))
+        self._blind("a symbolic link inside logs/")
+
+    def test_s3_reflog_file_that_is_not_regular_is_blind(self):
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        os.mkfifo(os.path.join(self._git_d(), "logs", "refs", "heads", "fifo"))
+        self._blind("a fifo inside logs/")
+
+    def test_s3_logs_directory_replaced_by_a_symlink_is_blind(self):
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        logs = os.path.join(self._git_d(), "logs")
+        moved = os.path.join(self.fx.root, "logs-moved")
+        os.rename(logs, moved)
+        os.symlink(moved, logs)
+        self._blind("logs/ is a symbolic link")
+
+    # ---- S3-13: reviewer probes p1, p2b, p3 -------------------------------------------------------
+    def test_s3_p1_orig_head_of_the_common_git_dir_seen_from_a_member(self):
+        c3 = self._detached_commit_with_row()
+        self.g("update-ref", "ORIG_HEAD", c3)
+        wt2 = self._member("wt2", "other")
+        self._expect("p1 ORIG_HEAD of the main git dir, run from a member", cwd=wt2)
+
+    def test_s3_p2b_worktree_ref_of_main_seen_from_a_member(self):
+        c3 = self._detached_commit_with_row()
+        self.g("update-ref", "refs/worktree/keep", c3)
+        wt2 = self._member("wt2", "other")
+        self.assertNotIn(c3, self.g("for-each-ref", "--format=%(objectname)", cwd=wt2), "precondition")
+        self._expect("p2b refs/worktree/keep of main, run from a member", cwd=wt2)
+
+    def test_s3_p3_orig_head_octopus_third_parent(self):
+        base = self.g("rev-parse", "HEAD").strip()
+        tree = self.g("rev-parse", "HEAD^{tree}").strip()
+        s1 = self.g("commit-tree", tree, "-p", base, "-m", "side one").strip()
+        c3 = self._detached_commit_with_row()
+        octo = self.g("commit-tree", tree, "-p", base, "-p", s1, "-p", c3, "-m", "octopus").strip()
+        self.g("update-ref", "ORIG_HEAD", octo)
+        self._expect("p3 ORIG_HEAD = octopus, row only in the third parent")
+
+    def test_s3_p3b_orig_head_octopus_third_parent_seen_from_a_member(self):
+        base = self.g("rev-parse", "HEAD").strip()
+        tree = self.g("rev-parse", "HEAD^{tree}").strip()
+        s1 = self.g("commit-tree", tree, "-p", base, "-m", "side one").strip()
+        c3 = self._detached_commit_with_row()
+        octo = self.g("commit-tree", tree, "-p", base, "-p", s1, "-p", c3, "-m", "octopus").strip()
+        self.g("update-ref", "ORIG_HEAD", octo)
+        wt2 = self._member("wt2", "other")
+        self._expect("p3b octopus ORIG_HEAD of main, from a member", cwd=wt2)
+
+    def test_s3_p5_rebase_stopped_in_a_member_is_blind_from_main(self):
+        wt2 = self._member("wt2", "other")
+        self._commit_file("q.txt", "member\n", cwd=wt2)
+        self._commit_file("q.txt", "main\n")
+        r = run(["git", "rebase", "main"], wt2, self.fx.env, check=False)
+        self.assertNotEqual(r.returncode, 0, "precondition: the rebase stops on the conflict")
+        try:
+            self._blind("p5 rebase stopped in a member, run from main")
+            self._blind("p5 rebase stopped in a member, run from the member", cwd=wt2)
+        finally:
+            run(["git", "rebase", "--abort"], wt2, self.fx.env, check=False)
+
+    # ---- S3-2: git's own capital-name files are not a refusal ---------------------------------------
+    def test_s3_f1_edit_description_file_is_not_blind(self):
+        _s2_write(os.path.join(self._git_d(), "EDIT_DESCRIPTION"), "a branch description\n")
+        self._next_is_free("f1")
+
+    def test_s3_f3_bisect_first_parent_file_is_not_blind(self):
+        _s2_write(os.path.join(self._git_d(), "BISECT_FIRST_PARENT"), "")
+        self._next_is_free("f3")
+
+    def test_s3_f4_bisect_run_file_is_not_blind(self):
+        _s2_write(os.path.join(self._git_d(), "BISECT_RUN"), "sh -c 'grep -q v0 b.txt'\n")
+        self._next_is_free("f4")
+
+    def test_s3_f6_third_party_message_file_is_not_blind(self):
+        _s2_write(os.path.join(self._git_d(), "GIT_COLA_MSG"), "a commit message draft\n")
+        self._next_is_free("f6")
+
+    def test_s3_real_bisect_and_notes_edit_do_not_refuse(self):
+        for i in range(3):
+            self._commit_file("b.txt", f"v{i}\n")
+        run(["git", "bisect", "start", "--first-parent", "HEAD", "HEAD~3"], self.fx.repo, self.fx.env)
+        try:
+            self._next_is_free("f3 real bisect")
+        finally:
+            run(["git", "bisect", "reset", "-q"], self.fx.repo, self.fx.env, check=False)
+
+    def _next_is_free(self, tag):
+        p = self.run_tool("next")
+        c = self.run_tool("check", self.RID)
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, self.RID), f"{tag}: FALSE REFUSAL: {p.stderr}")
+        self.assertEqual(c.returncode, 0, f"{tag}: check {self.RID} must say FREE: {c.stdout}")
+
+    def test_s3_unknown_capital_file_with_an_object_name_is_a_tip(self):
+        sha = self._hidden()
+        _s2_write(os.path.join(self._git_d(), "SOME_DRAFT_FILE"), f"draft for {sha} (the commit)\n")
+        self._expect("an unknown file naming a commit")
+
+    def test_s3_unknown_capital_file_naming_a_missing_object_is_not_blind(self):
+        _s2_write(os.path.join(self._git_d(), "SOME_DRAFT_FILE"), f"draft for {'2' * 40}\n")
+        self._next_is_free("unknown file, missing object")
+
+    def test_s3_strict_root_ref_garbage_stays_blind(self):
+        for name in ("MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "MERGE_AUTOSTASH"):
+            with self.subTest(name=name):
+                path = os.path.join(self._git_d(), name)
+                _s2_write(path, "not an object name\n")
+                try:
+                    p = self.run_tool("next")
+                    self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+                    self.assertIn(name, p.stderr)
+                finally:
+                    os.unlink(path)
+
+    # ---- S3-3: a pruned ORIG_HEAD is BLIND with advice, not a raw git error ----------------------
+    def test_s3_f5_orig_head_whose_commit_was_pruned_is_blind_with_advice(self):
+        self._commit_file("b.txt", "no id here\n")
+        c = self.g("rev-parse", "HEAD").strip()
+        self.g("reset", "-q", "--hard", "HEAD~1")
+        self.g("reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
+        self.g("gc", "-q", "--prune=now")
+        if run(["git", "cat-file", "-e", c], self.fx.repo, self.fx.env, check=False).returncode == 0:
+            self.skipTest("gc kept the commit: shape not reached")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        self.assertIn("ORIG_HEAD", p.stderr)
+        self.assertNotIn("fatal: missing object", p.stderr, "a raw git error")
+        self.assertIn("update-ref -d" if self.FMT == "reftable" else "remove the file", p.stderr)
+
+    # ---- S3-4: a dangling reservation symref is BLIND everywhere ------------------------------------
+    def test_s3_s1_dangling_reservation_symref_both_spellings(self):
+        for name in (self.RES + self.RID, self.RES + "CON-3"):
+            with self.subTest(name=name):
+                self.g("symbolic-ref", name, "refs/heads/nowhere")
+                try:
+                    n = self.run_tool("next")
+                    c = self.run_tool("check", self.RID)
+                    r = self.run_tool("reserve", "--purpose", "p")
+                    for what, p in (("next", n), ("check", c), ("reserve", r)):
+                        self.assertEqual(p.returncode, 2, f"{what}: {p.stdout} {p.stderr}")
+                        self.assertEqual(p.stdout, "", what)
+                        self.assertIn("symbolic-ref -d", p.stderr, what)
+                    self.assertEqual(self.g("for-each-ref", "--format=%(refname)", self.RES).split(), [],
+                                     "no reservation was made")
+                finally:
+                    self.g("symbolic-ref", "-d", name)
+
+    # ---- S3-12: the reftable lock advice ------------------------------------------------------
+    def test_s3_reserve_lock_advice_names_the_lock_that_exists(self):
+        d = self.g("rev-parse", "--git-common-dir").strip()
+        d = d if os.path.isabs(d) else os.path.join(self.fx.repo, d)
+        lock = os.path.join(d, "reftable", "tables.list.lock") if self.FMT == "reftable" \
+            else os.path.join(d, self.RES + self.RID + ".lock")
+        os.makedirs(os.path.dirname(lock), exist_ok=True)
+        _s2_write(lock, "")
+        try:
+            p = self.run_tool("reserve", "--purpose", "p")
+            self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+            self.assertIn(os.path.basename(lock), p.stderr)
+        finally:
+            os.unlink(lock)
+
+
+class V2S3MatrixReftable(_S3Matrix, unittest.TestCase):
+    FMT = "reftable"
+
+
+class V2S3MatrixFiles(_S3Matrix, unittest.TestCase):
+    FMT = "files"
+
+
 READ_SITES: dict = {
     "_absent_proof": ("tested", ["test_s1_stat_present_by_property", "test_s1_unexaminable_parent_is_blind"]),
     "_dotgit_target": ("tested", ["test_s1_gitfile_names_another_registration",
                                   "test_s1_classify_never_answers_not_except_bare"]),
     "_registration_is": ("tested", ["test_s1_gitfile_names_another_registration",
                                     "test_s1_classify_advice_names_the_repair"]),
-    "_pseudo_ref": ("tested", ["test_s1_pseudo_ref_malformed_is_blind", "test_s1_empty_fetch_head_is_nothing",
-                               "test_s1_pseudo_ref_naming_a_missing_object_is_blind"]),
+    "_root_file": ("tested", ["test_m09_root_ref_unknown_name_by_content", "test_m09b_root_ref_unknown_name_garbage_is_blind",
+                              "test_s3_f1_edit_description_file_is_not_blind", "test_s3_strict_root_ref_garbage_stays_blind"]),
+    "_have_objects": ("tested", ["test_s3_unknown_capital_file_naming_a_missing_object_is_not_blind",
+                                 "test_s1_pseudo_ref_naming_a_missing_object_is_blind"]),
+    "_root_ref_listing": ("tested", ["test_m21_git_lists_a_root_ref_with_no_file_is_blind_in_the_files_format",
+                                     "test_s3_f5_orig_head_whose_commit_was_pruned_is_blind_with_advice"]),
+    "_reflog_file_names": ("tested", ["test_s3_damaged_reflog_line_is_blind",
+                                      "test_s3_reflog_file_with_an_invalid_ref_name_still_holds_its_ids"]),
+    "reflog_tips": ("tested", ["test_s3_r1_reset_twice_leaves_the_minted_row_only_in_the_reflog",
+                               "test_s3_reflog_of_another_worktree_head_holds_its_ids"]),
+    "refuse_dangling_reservation": ("tested", ["test_s3_s1_dangling_reservation_symref_both_spellings"]),
     "git_state_tips": ("tested", ["test_s1_pseudo_refs_each_name_a_tip", "test_s1_rebase_in_progress_is_blind",
                                   "test_s1_sequencer_and_rebase_apply_dirs_are_blind"]),
     "_root_ref_files": ("tested", ["test_m09_root_ref_unknown_name_by_content", "test_m09b_root_ref_unknown_name_garbage_is_blind"]),

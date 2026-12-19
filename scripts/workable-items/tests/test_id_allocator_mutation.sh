@@ -92,6 +92,13 @@ if ! python3 "$here/id_allocator_mutants.py" "$tool" "$sandbox" >"$sandbox/list.
   echo "BLIND: mutants could not be applied"; exit 2
 fi
 
+# MUTANT_FILTER (an extended regular expression on the mutant name) runs only the mutants it matches: a partial run
+# for a fix round, never a substitute for the whole run (the summary line says "filtered").
+if [ -n "${MUTANT_FILTER:-}" ]; then
+  grep -E -- "${MUTANT_FILTER}" "$sandbox/list.tsv" >"$sandbox/list.f" || { echo "BLIND: MUTANT_FILTER matches no mutant"; exit 2; }
+  mv "$sandbox/list.f" "$sandbox/list.tsv"
+  echo "filtered: $(wc -l <"$sandbox/list.tsv") mutants match MUTANT_FILTER"
+fi
 all_tests="$(cut -f2 "$sandbox/list.tsv" | tr ',' '\n' | sort -u)"
 # every test name must select at least one test (unittest -k: '*name*' on the full test name)
 if ! (cd "$here" && python3 - "$sandbox/list.tsv" <<'PYEOF'

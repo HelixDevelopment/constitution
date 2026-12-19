@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 16 |
+| Revision | 17 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-18 |
+| Last modified | 2026-12-19 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
 | Tool | `scripts/workable-items/id_allocator.py` |
 | Item | D-27 of the 2026-12-09 filing list; the tracker id is minted by this tool once it lands |
@@ -23,6 +23,7 @@
 - [Departures from the D-27 text](#departures-from-the-d-27-text)
 - [Tests](#tests)
 - [Limits](#limits)
+- [Reflogs](#reflogs-review-s3)
 
 ## Why
 
@@ -42,7 +43,8 @@ while candidate is MENTIONED anywhere: candidate += 1
 
 Tips: the object of every ref (branches, remote-tracking refs, tags, notes; each tip is peeled, so
 an annotated tag counts, and a ref or tag that names a tree or a blob is read as text), every
-stash entry (the whole `refs/stash` reflog, with each entry's index and untracked commits), and
+stash entry (the whole `refs/stash` reflog, with each entry's index and untracked commits), every commit that a
+reflog of any git directory names (`old` and `new` of each entry: see [Reflogs](#reflogs-review-s3)), and
 the HEAD of every registered worktree, this one included, also when the worktree is `prunable` or
 `locked` (a detached HEAD is on no ref; revision 4, review round 3 F1b).
 Database copies: `docs/workable_items.db` (or `--db-path`) in the tree of every tip that names a
@@ -494,8 +496,11 @@ or has another prefix is counted in `sources.database_rows_without_id`.
 ## Platform floors and reader controls
 
 The tool refuses (exit 2) below these floors: sqlite 3.37.0 (`PRAGMA table_list` exists from that
-version; an older sqlite ignores an unknown pragma and returns no row and no error), git 2.44
-(`GIT_NO_LAZY_FETCH`) and Python 3.11.
+version; an older sqlite ignores an unknown pragma and returns no row and no error), git 2.45
+(`rev-parse --show-ref-format` and the reftable backend; `GIT_NO_LAZY_FETCH` itself is 2.44) and Python 3.11. The git floor
+was 2.44 up to review s3 (S3-11): the tool calls `rev-parse --show-ref-format` and `for-each-ref --include-root-refs`,
+which the local release notes place in 2.45.0 (the exact introduction of the second option is UNCONFIRMED: no older git
+is installed on the host to run).
 
 A version number alone proves nothing, so no empty or partial answer of a reader is trusted without
 a control that shows the reader can see:
@@ -511,7 +516,7 @@ a control that shows the reader can see:
 | reservation of the candidate id | looked up by name; `reserve` writes with `--no-deref` and reads back |
 | commit, tag, blob objects | hashed to their names; history closed under parents |
 | trees | the walk equals `git ls-tree` |
-| stash | the reflog file equals `git log -g`; parents equal `git rev-list --parents` |
+| stash | `git log -g` equals `refs/stash@{N}` by index and `refs/stash@{count}` must not exist (both ref formats); in the FILES format only, the reflog file equals `git log -g`; parents equal `git rev-list --parents` |
 | worktrees | this one and every registration directory are in `git worktree list` |
 | database copies | at least one was read |
 
@@ -655,7 +660,8 @@ Shapes still NOT read (an id that lives only there can be issued again):
 
 - text or a database in a tree that is in no tip (a file deleted before the current tips; older
   blobs of a file);
-- commits reachable only from a reflog other than `refs/stash` (for example a reset branch);
+- a commit that only a reflog named and that git has since expired AND collected (the object no longer exists, so it
+  cannot be read by this or any tool; see [Reflogs](#reflogs-review-s3));
 - unreachable (dangling) objects;
 - a database copy that is in no tip, in no member worktree and not passed with `--db` (for example
   in a separate clone), and reservations of another clone (not pushed or fetched);
@@ -829,10 +835,10 @@ On reftable repositories the per-worktree refs of EVERY registration are asked f
 Root refs are no longer a fixed list of names: in BOTH ref formats every root ref of this worktree and of every
 registration is a tip (`ORIG_HEAD`, `MERGE_AUTOSTASH`, `AUTO_MERGE`, `CHERRY_PICK_HEAD`, any capital-letter name
 git adds later), together with the non-first parents of each (an autostash keeps the uncommitted rows in its INDEX
-commit). The files format is read from the git directory (a capital-name file that holds an object name is a tip, a
-symbolic `ref: refs/...` is nothing of its own, any other content is BLIND naming the file) and cross-checked with
+commit). The files format is read from the git directory (a capital-name file whose every line starts with an object name is a ref and a tip, a
+symbolic `ref: refs/...` is nothing of its own; any other file is classified by what it holds, see [Reflogs](#reflogs-review-s3)) and cross-checked with
 `git for-each-ref --include-root-refs`; in a reftable repository those refs live in the ref store and have no file,
-so the listing is the only reader and it needs **git 2.48 or newer**: with an older git a reftable repository is
+so the listing is the only reader and it needs **git 2.45 or newer**: with an older git a reftable repository is
 BLIND (upgrade git). `FETCH_HEAD` and `MERGE_HEAD` are files in both formats and every line of them is read.
 A `NOTES_MERGE_WORKTREE` directory (a notes merge in progress) is BLIND like a rebase.
 
@@ -843,5 +849,53 @@ A database that the git index tracks but whose working copy is absent (an unmoun
 point, a directory moved away, a file deleted and not yet staged) is BLIND: restore it, or stage its deletion
 (`git rm`); a staged deletion and a skip-worktree entry (sparse checkout) are not BLIND.
 
-Reflogs are deliberately not read (a commit only a reflog names is an old unreachable commit); this is recorded as an
-open decision in `docs/findings/id_allocator_decision_points.md` section I.
+Reflogs ARE read since review s3 (decision of 2026-12-19, below). The earlier text, that they are deliberately not
+read, is withdrawn.
+
+## Reflogs (review s3)
+
+Operator decision of 2026-12-19, taken under the standing order that an id burns rather than repeats: **every commit that
+any reflog names holds its ids.** After `git reset --hard`, `git branch -D`, an amend or a rebase the old commit is named
+only by a reflog; the allocator reads it as a tip (its database copy, its tree text, its commit message), so `next` and
+`reserve` do not issue its ids again and `check` answers USED.
+
+- Which reflogs: of EVERY git directory (this worktree's, each registration's, the common one): the reflog of `HEAD`,
+  of every branch, of the stash, of per-worktree refs. Both entries `old` and `new` count.
+- How: two readers, union. `git --git-dir=<dir> rev-list --no-walk=unsorted --reflog --stdin` (empty input: without it
+  git prints usage when no entry exists), which works in both ref formats; and in the files format also the reflog
+  FILES under `logs/` (git ignores a reflog whose file name is not a valid ref name, for example `logs/refs/heads/a..b`;
+  an id such a file holds is still held). A line of a reflog file that does not start with two object names, a link, or a
+  file that is not regular is BLIND.
+- What cannot be seen: git's default is to expire reflog entries after 90 days (entries whose commit a ref still
+  reaches) or 30 days (entries no ref reaches), and only when `git gc` or `git reflog expire` runs; `gc.reflogExpire*`
+  may say `never`. The earlier note that the chance is "bounded by git's own expiry of 90 days" was wrong: the unreachable
+  figure is 30 days. A commit whose reflog entry expired and whose object was then collected no longer exists, and **a
+  commit that was lost and collected cannot be seen by this or any tool**; an id that lived only there can be issued again.
+  A reflog entry whose object is gone is not an error: it is ignored and counted (`--json`: `sources.reflog_pruned`).
+- Cost: every id that was ever on an abandoned branch stays USED while its reflog entry lives. That is the price of the
+  decision and is the intended direction (gaps in the numbering, never a duplicate).
+
+### Root-ref files are classified by what they hold (S3-2, S3-3)
+
+A capital-letter file directly in a git directory is read by PROPERTY, not by a list of names: a file whose every line
+starts with an object name is a ref (a missing object is BLIND with the advice to remove the file, or, for a ref git
+lists, `git update-ref -d <NAME>`); a symbolic `ref:` is nothing of its own; any other file is text: every full-length
+object name in it that the repository has is a tip, and a file with no object name names nothing (git's own
+`EDIT_DESCRIPTION`, `BISECT_FIRST_PARENT`, `BISECT_RUN`, third-party `GIT_COLA_MSG`: not a refusal). Only the names git
+itself uses as refs (`FETCH_HEAD` may be empty; `MERGE_HEAD`, `ORIG_HEAD`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`,
+`REBASE_HEAD`, `AUTO_MERGE`, `BISECT_HEAD`, `MERGE_AUTOSTASH`, `BISECT_EXPECTED_REV`, `NOTES_MERGE_PARTIAL`,
+`NOTES_MERGE_REF`) stay BLIND when damaged or empty. A pruned `ORIG_HEAD` object is BLIND with advice in both formats
+(files: remove the file; reftable: `git update-ref -d ORIG_HEAD`).
+
+### Dangling reservation symref (S3-4) and lock advice (S3-12)
+
+`next`, `check` and `reserve` all refuse (BLIND, advice `git symbolic-ref -d <name>`) when the reservation ref of the
+candidate id, in either spelling, is a symbolic ref that names no object, in both formats; none makes a reservation then.
+The `reserve` lock advice names `<ref>.lock` (files) or `reftable/tables.list.lock` (reftable), whichever exists.
+
+### Test and mutant counts (S3-5, S3-6)
+
+Measured on this vehicle by loading the suite (`unittest.defaultTestLoader.loadTestsFromModule`): 1162 tests; the
+mutant registry (`id_allocator_mutants.MUTANTS`) holds 532 registered mutants, of which 75 are `V2S3-*` (this round)
+after 12 older ones were retired to their `V2S3-*` ports (`_RETIRED_S3` in the registry names each successor). The
+reviewer of round 3 counted 1108 tests and 469 mutants at `dd5f1078`.

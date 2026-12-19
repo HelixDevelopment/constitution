@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 19
-**Last modified:** 2026-12-18
+**Revision:** 20
+**Last modified:** 2026-12-19
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -25,6 +25,7 @@ below is linked once.)
 | [Id allocator: fix round after review r6 of revision 10 (revision 11)](id_allocator_convergence_round11.md) | Review r6 (round 1 of the new budget) returned NO-GO: revision 10 trusted a table's NAME (`<name>_content` listed as `shadow`) and named a contentless table's ids free; revision 11 reads every full-text table through the table, counts a NULL only when a rolled-back sentinel write proves it stored, reads a symlinked copy's parts at the target, opens parts without waiting, caps their size and makes a super-journal BLIND. |
 | [Id allocator: structural round after review r7 of revision 11 (revision 12)](id_allocator_convergence_round12.md) | Review r7 (round 2 of the budget) returned NO-GO: the stored-NULL proof's own write fired a trigger the database defines and named a contentless table's id free; revision 12 runs the proof on a connection with triggers and foreign keys off (read back), refuses a shadow table that has any trigger, cross-checks that the rows did not change, adds sqlite's whole-file b-tree check, and enumerates the class member by member. |
 | [Id allocator: fix round after review r8 of revision 12 (revision 13)](id_allocator_convergence_round13.md) | The record of revision 13: never resolve a name or read SQL the database supplies. |
+| [Id allocator: answer to review s3 of the structural replacement v2 (reflogs read)](id_allocator_review_s3_fixes.md) | Review s3 returned NO-GO; the operator decided to read the reflogs: what each finding S3-1 to S3-14 became, the reflog expiry facts, the git floor 2.45 and the list of earlier commits without a parseable trailer. |
 | [Id allocator review convergence: round 3 (structural round)](id_allocator_convergence_round3.md) | Round-1 E8 and round-2 S2 are one class (membership of the database-copy source set) and F5 reappeared; revision 3 closes both class-wide. |
 | [Id allocator review convergence: round 4 (structural round)](id_allocator_convergence_round4.md) | Classes (a) membership and (b) the int64 id domain reappeared for the third time; revision 4 replaces them with a three-outcome membership predicate, one bounded digit parser and NUL- or length-framed git output. |
 | [Id allocator review convergence: round 5 (last round of the budget)](id_allocator_convergence_round5.md) | N1 is the first member of the class "content a source skips"; revision 5 reads every blob in every view it can decode, an unexpandable container is CANNOT READ, and the class is enumerated member by member. |

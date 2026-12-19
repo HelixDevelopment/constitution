@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18 |
+| Last modified | 2026-12-19 |
 | Status | active |
 | Roadmap item | CON-2001 |
 | Tool | `scripts/workable-items/id_allocator.py` |
-| Tests | `V2R3Test`, `V2R4Test`, `V2S1Test`, `V2S1Reftable`, `V2S1Files`, `V2S2Test`, `V2S2Reftable`, `V2S2Files`, `V2S2MatrixReftable`, `V2S2MatrixFiles` in `scripts/workable-items/tests/test_id_allocator.py` |
-| Mutants | `V2R3-*`, `V2R4-*`, `V2R5-*`, `RS1-*`, `V2S1-*`, `NM01-*`, `NM03-*`, `V2S2-*` in `scripts/workable-items/tests/id_allocator_mutants.py` |
+| Tests | `V2R3Test`, `V2R4Test`, `V2S1Test`, `V2S1Reftable`, `V2S1Files`, `V2S2Test`, `V2S2Reftable`, `V2S2Files`, `V2S2MatrixReftable`, `V2S2MatrixFiles`, `V2S3MatrixReftable`, `V2S3MatrixFiles` in `scripts/workable-items/tests/test_id_allocator.py` |
+| Mutants | `V2R3-*`, `V2R4-*`, `V2R5-*`, `RS1-*`, `V2S1-*`, `NM01-*`, `NM03-*`, `V2S2-*`, `V2S3-*` in `scripts/workable-items/tests/id_allocator_mutants.py` |
 
 ## Why this document exists
 
@@ -169,14 +169,19 @@ below is derived BY PROPERTY and each source is exercised under BOTH ref formats
 | I8 | object store: alternates read, shallow clone BLIND, replace refs do not hide a tip (`GIT_NO_REPLACE_OBJECTS`) | `read_objects` | `test_m17`, `test_m18`, `test_m01d` | existing R-mutants |
 | I9 | notes text and commit messages name ids | the text scan of `scan_repo` | `test_s2_11_note_text_names_the_id`, `test_m19` | existing R-mutants |
 | I10 | submodule git directories and environment-redirected configuration | `git_env` (environment scrub) and the repository resolution of `main` | `test_s2_10`, `test_s2_05_core_worktree_from_environment`, `test_m24` | existing R-mutants |
+| I11 | commits that only a reflog names (reset, branch -D, amend, rebase) | `reflog_tips`, `_reflog_file_names` | `test_s3_r1_*`, `test_s3_r2_*`, `test_s3_r3_*`, `test_s3_reflog_of_another_worktree_head_holds_its_ids`, `test_s3_reflog_file_*`, `test_s3_damaged_reflog_line_is_blind`, `test_s3_pruned_reflog_object_is_counted_not_blind` | `V2S3-reflog-*` |
+| I12 | root-ref files of any name (git's own, third party, future) | `_root_file`, `_root_ref_files`, `_root_ref_listing` | `test_s3_f1_*`, `test_s3_f3_*`, `test_s3_f4_*`, `test_s3_f6_*`, `test_s3_unknown_capital_file_*`, `test_s3_strict_root_ref_garbage_stays_blind`, `test_s3_f5_*`, `test_s3_p1_*`, `test_s3_p2b_*`, `test_s3_p3_*` | `V2S3-root-file-*`, `V2S3-root-ref-*`, `V2S3-S3M*-reviewer-s3` |
+| I13 | a symbolic reservation ref that names no object, either spelling, both formats; the reserve lock advice | `refuse_dangling_reservation`, `create_ref` | `test_s3_s1_dangling_reservation_symref_both_spellings`, `test_s3_reserve_lock_advice_names_the_lock_that_exists` | `V2S3-dangling-reservation-*`, `V2S3-lock-*` |
 
 Decisions stated, not hidden:
 
-- **Reflogs are NOT read** (operator decision candidate; owed, `id_allocator_followups.md` N11): a commit that only
-  a reflog entry names (a deleted branch, a `reset --hard` older than ORIG_HEAD) is treated like any
-  unreachable old commit, not as a tip. Reading every reflog would make every id of every abandoned branch
-  USED forever; the stash reflog IS read (a stash is a tip by design). A row that exists only in a reflog-only
-  commit can be handed out again; the chance is bounded by git's own expiry (default 90 days) of exactly those commits.
+- **Reflogs ARE read** (operator decision of 2026-12-19, review s3 S3-1; replaces the earlier "not read" decision, which
+  was never put to the operator): a commit that only a reflog entry names (a deleted branch, a `reset --hard`
+  older than ORIG_HEAD) is a tip and holds its ids. The cost is that every id of an abandoned branch stays USED
+  while its entry lives; that is accepted (an id burns rather than repeats). The limit: git expires entries after
+  30 days (no ref reaches the commit) or 90 days (a ref does) when `gc` or `reflog expire` runs, and a commit
+  that is lost and collected cannot be seen by any tool. The earlier text bounded the chance by "90 days"; that
+  figure was wrong for unreachable commits. Rows I11 to I13 below; guide section "Reflogs".
 - **NM02** (`_registration_is` without the `.git` basename) is EQUIVALENT: git derives the path it lists by
   stripping the trailing `/.git` from the registration's `gitdir` file, so the two spellings name the same
   directory for every input git itself can produce; the reviewer's proof is accepted and no mutant is registered.

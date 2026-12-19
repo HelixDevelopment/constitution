@@ -73,7 +73,7 @@ SOURCES (no row is written; see READ SIDE EFFECTS)
   - reservations: refs named exactly refs/workable-items/reserved/<PREFIX>-<N>.
 
 PLATFORM AND VISIBILITY  Floors: sqlite >= 3.37.0 (PRAGMA table_list; an older one ignores it and
-  answers with no row and no error), git >= 2.44 (GIT_NO_LAZY_FETCH), Python >= 3.11; below a floor
+  answers with no row and no error), git >= 2.45 (`rev-parse --show-ref-format`; GIT_NO_LAZY_FETCH is 2.44), Python >= 3.11; below a floor
   every command is BLIND. A version is not proof, so every reader is checked before an empty or a
   partial answer is trusted, and what cannot be checked is BLIND (exit 2): the table list against
   main.sqlite_schema in both directions; the rows of a table against its count(*); the columns of
@@ -244,7 +244,9 @@ _MEMINFO = "/proc/meminfo"
 # Platform floors: below one of these a reader can answer with nothing and no error (BLIND, exit 2).
 SQLITE_FLOOR = (3, 37, 0)          # PRAGMA table_list; an older sqlite ignores an unknown pragma silently
 PYTHON_FLOOR = (3, 11)
-GIT_FLOOR = (2, 44)                # GIT_NO_LAZY_FETCH
+GIT_FLOOR = (2, 45)                # `rev-parse --show-ref-format` and the reftable backend (git 2.45.0; the local RelNotes
+                                   # 2.45.0.adoc name the backend and `for-each-ref --include-root-refs`; the option itself is in no
+                                   # local RelNote, UNCONFIRMED below 2.45 on this host: no older git to run); GIT_NO_LAZY_FETCH 2.44
 # ref namespaces that belong to one worktree: for-each-ref lists only those of the worktree it runs in
 PER_WORKTREE_NS = ("refs/bisect/", "refs/worktree/", "refs/rewritten/")
 REF_TRIES = 3
@@ -330,7 +332,7 @@ class Scan:
 
 def git_env() -> dict:
     """The environment of every git call: a read never fetches a missing object of a partial clone
-    (GIT_NO_LAZY_FETCH, git >= 2.44), and a path argument is never a pathspec pattern."""
+    (GIT_NO_LAZY_FETCH, git >= 2.44; the tool as a whole needs 2.45), and a path argument is never a pathspec pattern."""
     env = dict(os.environ)
     env.update(GIT_NO_LAZY_FETCH="1", GIT_LITERAL_PATHSPECS="1",
                GIT_NO_REPLACE_OBJECTS="1")   # a replacement ref never hides the object it replaces
@@ -1109,7 +1111,7 @@ def for_each_ref(top: str, gitdir: str | None = None, root: bool = False) -> lis
     """(object, type, name) of every ref. NUL-terminated records, names decoded with
     os.fsdecode (a ref name need not be UTF-8). `gitdir`: the refs as that git directory (a
     registration, or the common directory) sees them. `root`: also the root refs of that git
-    directory (HEAD, ORIG_HEAD, MERGE_AUTOSTASH, ...: names without a slash; git >= 2.48)."""
+    directory (HEAD, ORIG_HEAD, MERGE_AUTOSTASH, ...: names without a slash; git >= 2.45)."""
     where = [f"--git-dir={gitdir}"] if gitdir else []
     flag = ["--include-root-refs"] if root else []
     out = git(top, *where, "for-each-ref", *flag, "--format=%(objectname) %(objecttype) %(refname)%00")
@@ -1231,7 +1233,7 @@ def _reftable_refs(top: str, common: str, gitdir: str, scan: Scan, rx: re.Patter
 #   (a) the files of the git directory, whatever the ref format (FETCH_HEAD and MERGE_HEAD are files in BOTH
 #       formats; every root ref is a file in the files format), read by CONTENT: a file whose first word is an
 #       object name names commits;
-#   (b) `git for-each-ref --include-root-refs` as that git directory (git >= 2.48): in the reftable format
+#   (b) `git for-each-ref --include-root-refs` as that git directory (git >= 2.45): in the reftable format
 #       every root ref except FETCH_HEAD and MERGE_HEAD lives INSIDE the ref store and has no file (measured,
 #       git 2.53.0: AUTO_MERGE, ORIG_HEAD, MERGE_AUTOSTASH), so this is the ONLY reader that sees them; in the
 #       files format it is the cross-check: a root ref git lists without a file is BLIND.
@@ -1239,9 +1241,16 @@ def _reftable_refs(top: str, common: str, gitdir: str, scan: Scan, rx: re.Patter
 # A capital-letter name that is none of those (not an object name, not a symbolic ref, not a known text file
 # such as COMMIT_EDITMSG) is BLIND, naming it: a root ref this tool does not recognise is never skipped.
 ROOT_REF_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
-ROOT_TEXT_FILES = frozenset({"COMMIT_EDITMSG", "MERGE_MSG", "MERGE_MODE", "MERGE_RR", "SQUASH_MSG", "TAG_EDITMSG",
-                             "BISECT_LOG", "BISECT_START", "BISECT_TERMS", "BISECT_NAMES", "BISECT_ANCESTORS_OK",
-                             "GITGUI_EDITMSG", "GITGUI_MSG", "GITGUI_BCK"})
+# Root-ref files that are STRICT: git writes an object name first on every line, so a line that does not is a damaged
+# ref and BLIND (review s1/s2). Any OTHER capital-name file is classified by PROPERTY (review s3 S3-2): when every line
+# starts with an object name it is read as a ref (strictly); otherwise it is text (git's EDIT_DESCRIPTION,
+# BISECT_FIRST_PARENT, BISECT_RUN, BISECT_LOG, COMMIT_EDITMSG, SQUASH_MSG, a third-party GIT_COLA_MSG, ...) and every
+# full-length object name written anywhere in it that this repository has is a tip (an id is burned rather than
+# duplicated); a name it does not have is ignored (nothing to read); a file without one names nothing and is not BLIND.
+STRICT_ROOT_REFS = frozenset({"FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
+                              "AUTO_MERGE", "BISECT_HEAD", "MERGE_AUTOSTASH", "BISECT_EXPECTED_REV", "NOTES_MERGE_PARTIAL",
+                              "NOTES_MERGE_REF"})
+_HEX_NAME = re.compile(rb"(?<![0-9A-Fa-f])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![0-9A-Fa-f])")
 # While one of these exists a rebase, `git am`, a cherry-pick/revert sequence or a notes merge is half done:
 # its todo list, its saved heads, its patches and its conflicting notes name commits this tool does not read:
 # BLIND, finish or abort it.
@@ -1249,16 +1258,33 @@ IN_PROGRESS = ("rebase-merge", "rebase-apply", "sequencer", "NOTES_MERGE_WORKTRE
 PSEUDO_REF_LIMIT = 1 << 24
 
 
-def _pseudo_ref(top: str, gitdir: str, name: str) -> set:
-    """The object names one root-ref file holds (each line starts with one); an absent file holds
-    none, a symbolic ref (`ref: refs/...`) none of its own. A link, a file that is not regular, one that
-    cannot be read, a line that does not start with an object name, an all-zero name, an empty file
-    (FETCH_HEAD alone may be empty) or an object this repository does not have is BLIND, naming the file."""
+def _have_objects(top: str, shas) -> set:
+    """The subset of `shas` that this repository has (one cat-file --batch-check)."""
+    want = sorted(shas)
+    if not want:
+        return set()
+    answer = git(top, "cat-file", "--batch-check", input_bytes="".join(f"{x}\n" for x in want).encode())
+    rows = answer.decode("ascii", "replace").split("\n")
+    if rows and rows[-1] == "":
+        rows.pop()
+    if len(rows) != len(want):
+        raise Blind("git cat-file --batch-check answered a different number of lines than it was asked")
+    return {x for x, row in zip(want, rows, strict=True) if not row.endswith(" missing")}
+
+
+def _root_file(top: str, gitdir: str, name: str) -> tuple[set, bool]:
+    """(the object names one capital-name file of a git directory holds, whether it is a ref). An absent
+    file holds none. A link, a file that is not regular, one that cannot be read or is too large is BLIND
+    (what it holds cannot be told). A symbolic ref (`ref: refs/...`) holds none of its own. A file whose every
+    line starts with an object name is a ref: an all-zero name, or an object this repository does not have, is
+    BLIND naming the file and the command that removes it (stale, or the object was pruned). A file that is a STRICT
+    root ref name (STRICT_ROOT_REFS) and is not that is BLIND (a damaged ref). Any other file is text: every
+    full-length object name in it that this repository has is a tip (class by property, S3-2)."""
     path = os.path.join(gitdir, name)
     try:
         st = os.lstat(path)
     except (FileNotFoundError, NotADirectoryError):
-        return set()
+        return set(), False
     except OSError as e:
         raise Blind(f"{show(path)} cannot be examined ({e.strerror})") from e
     if not stat.S_ISREG(st.st_mode):
@@ -1271,44 +1297,65 @@ def _pseudo_ref(top: str, gitdir: str, name: str) -> set:
     if len(raw) > PSEUDO_REF_LIMIT:
         raise Blind(f"{show(path)} is larger than {PSEUDO_REF_LIMIT} bytes")
     if raw.startswith(b"ref:") and raw.count(b"\n") <= 1 and os.fsdecode(raw[4:].strip()).startswith("refs/"):
-        return set()   # a symbolic root ref: the ref it names is read with the refs
+        return set(), True   # a symbolic root ref: the ref it names is read with the refs
+    lines = [ln for ln in raw.split(b"\n") if ln.strip()]
     shas: set = set()
-    for line in raw.split(b"\n"):
-        if not line.strip():
-            continue
+    shaped = bool(lines)
+    for line in lines:
         word = line.split(None, 1)[0].decode("ascii", "replace")
-        if not _SHA.fullmatch(word) or not word.strip("0"):
-            raise Blind(f"{show(path)} holds a line that does not start with an object name ({line[:60]!r}): "
-                        "it is damaged or is a root ref this tool does not recognise; finish or abort the "
-                        "operation it belongs to, or remove the file")
-        shas.add(word)
-    if not shas:
-        if name == "FETCH_HEAD":
-            return set()
-        raise Blind(f"{show(path)} is empty: finish or abort the operation it belongs to, or remove the file")
-    answer = git(top, "cat-file", "--batch-check", input_bytes="".join(f"{x}\n" for x in sorted(shas)).encode())
-    if answer.count(b"\n") != len(shas) or b" missing" in answer:
-        raise Blind(f"{show(path)} names an object this repository does not have: it may be stale (remove the file) "
-                    "or the object was pruned")
-    return shas
+        if _SHA.fullmatch(word) and word.strip("0"):
+            shas.add(word)
+        else:
+            shaped = False
+    if shaped:
+        if not shas <= _have_objects(top, shas):
+            raise Blind(f"{show(path)} names an object this repository does not have: it may be stale (remove the "
+                        "file) or the object was pruned")
+        return shas, True
+    if name in STRICT_ROOT_REFS:
+        if not lines:
+            if name == "FETCH_HEAD":
+                return set(), True   # an empty FETCH_HEAD is legitimate (a fetch that fetched nothing)
+            raise Blind(f"{show(path)} is empty: finish or abort the operation it belongs to, or remove the file")
+        raise Blind(f"{show(path)} holds a line that does not start with an object name ({lines[0][:60]!r}): "
+                    "it is damaged; finish or abort the operation it belongs to, or remove the file")
+    found = {m.group(0).decode("ascii") for m in _HEX_NAME.finditer(raw)}
+    return found & _have_objects(top, found), False
 
 
 def _root_ref_files(gitdir: str) -> list[str]:
     """Every capital-letter entry directly in the git directory that is not HEAD (read through the
-    worktree list), not a known text file and not an in-progress directory (BLIND before this)."""
+    worktree list) and not an in-progress directory (checked first)."""
     try:
         names = os.listdir(gitdir)
     except OSError as e:
         raise Blind(f"the git directory {show(gitdir)} cannot be listed ({e.strerror})") from e
-    return sorted(n for n in names if ROOT_REF_NAME.fullmatch(n) and n != "HEAD" and n not in ROOT_TEXT_FILES
-                  and n not in IN_PROGRESS)
+    return sorted(n for n in names if ROOT_REF_NAME.fullmatch(n) and n != "HEAD" and n not in IN_PROGRESS)
 
 
 def root_refs_supported(top: str) -> bool:
-    """True when this git lists root refs (`for-each-ref --include-root-refs`, git >= 2.48)."""
+    """True when this git lists root refs (`for-each-ref --include-root-refs`, git >= 2.45)."""
     proc = subprocess.run(["git", "-C", top, "for-each-ref", "--include-root-refs", "--count=1", "--format=%(refname)"],
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=git_env())
     return proc.returncode == 0
+
+
+def _root_ref_listing(top: str, gitdir: str) -> list[tuple[str, str]]:
+    """(object, name) of every root ref git lists for that git directory. The format names no object type, so a
+    ref whose object was pruned is LISTED (and refused below with advice) instead of failing git with a raw
+    `fatal: missing object` (review s3 S3-3)."""
+    out = git(top, f"--git-dir={gitdir}", "for-each-ref", "--include-root-refs", "--format=%(objectname) %(refname)%00")
+    rows = []
+    for rec in out.split(b"\0\n"):
+        if not rec:
+            continue
+        parts = rec.split(b" ", 1)
+        if len(parts) != 2 or not _SHA.fullmatch(parts[0].decode("ascii", "replace")):
+            raise Blind(f"git for-each-ref: unexpected record {rec[:80]!r}")
+        name = os.fsdecode(parts[1])
+        if "/" not in name and name != "HEAD":
+            rows.append((parts[0].decode("ascii"), name))
+    return rows
 
 
 def _non_first_parents(top: str, shas: set) -> set:
@@ -1329,14 +1376,80 @@ def _non_first_parents(top: str, shas: set) -> set:
     return out
 
 
-def git_state_tips(top: str, common: str, gitdir: str) -> set:
+def _reflog_file_names(gitdir: str) -> set:
+    """Every object name that the reflog FILES of one git directory hold (files format): the whole tree under
+    `logs/`, whatever the file is called (git itself skips a reflog whose name is not a valid ref name, measured:
+    `logs/refs/heads/a..b`, `logs/foo`, `logs/refs/heads/x.lock`; an id such a file holds is still held). A line that
+    is not `<old> <new> ...` is BLIND (a reflog that cannot be read)."""
+    root = os.path.join(gitdir, "logs")
+    found: set = set()
+
+    def fail(e):
+        raise Blind(f"the reflog directory {show(e.filename or root)} cannot be listed ({e.strerror})")
+    if not os.path.lexists(root):
+        return found
+    if os.path.islink(root) or not os.path.isdir(root):
+        raise Blind(f"{show(root)} is not a directory: the reflogs under it cannot be read")
+    for base, dirs, files in os.walk(root, onerror=fail):
+        for d in dirs:
+            if os.path.islink(os.path.join(base, d)):
+                raise Blind(f"the reflog directory {show(os.path.join(base, d))} is a symbolic link")
+        for f in files:
+            full = os.path.join(base, f)
+            try:
+                if not stat.S_ISREG(os.lstat(full).st_mode):
+                    raise Blind(f"{show(full)} is not a regular file: the reflog cannot be read")
+                with open(full, "rb") as fh:
+                    raw = fh.read()
+            except OSError as e:
+                raise Blind(f"the reflog {show(full)} cannot be read ({e.strerror})") from e
+            for line in raw.split(b"\n"):
+                if not line:
+                    continue
+                head = line.split(b"\t", 1)[0].split(b" ")
+                if len(head) < 2 or not (_SHA.fullmatch(head[0].decode("ascii", "replace"))
+                                         and _SHA.fullmatch(head[1].decode("ascii", "replace"))):
+                    raise Blind(f"the reflog {show(full)} holds a line that does not start with two object names "
+                                f"({line[:60]!r}): it cannot be read; repair or remove it")
+                found.update(x.decode("ascii") for x in head[:2] if x.strip(b"0"))
+    return found
+
+
+def reflog_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None) -> set:
+    """Every commit that a reflog names, `old` and `new` of each entry, of EVERY git directory (this worktree's, each
+    registration's and the common one: the reflogs of HEAD, of every branch, of the stash, of per-worktree refs).
+    Operator decision 2026-12-19 (review s3 S3-1, FAIL CLOSED: an id burns rather than repeats): a commit that only a
+    reflog names (after `git reset --hard`, `git branch -D`, a rebase or an amend) holds its ids. Two readers, union:
+    `git rev-list --no-walk --reflog` as each git directory (both ref formats; `--stdin` with no input keeps git from
+    refusing an empty answer) and, in the files format, the reflog FILES themselves. An object that no longer exists
+    (git expired the entry and `git gc` pruned the commit; the default is 30 days for an entry that no ref reaches,
+    90 for one that is reachable, and only when gc or `git reflog expire` runs; `gc.reflogExpire*` may say `never`) is
+    not readable and is counted in scan.sources["reflog_pruned"]: a commit that was lost and collected cannot be
+    seen by this or any tool."""
+    files = git(top, "rev-parse", "--show-ref-format") == b"files\n"
+    cand: set = set()
+    for d in [gitdir] + _other_worktree_dirs(common, gitdir):
+        out = git(top, f"--git-dir={d}", "rev-list", "--no-walk=unsorted", "--reflog", "--stdin", input_bytes=b"")
+        names = out.decode("ascii", "replace").split()
+        if any(not _SHA.fullmatch(x) for x in names):
+            raise Blind("git rev-list --reflog answered something that is not an object name")
+        cand.update(names)
+        if files:
+            cand |= _reflog_file_names(d)
+    have = _have_objects(top, cand)
+    if scan is not None:
+        scan.count("reflog_pruned", len(cand - have))
+    return have
+
+
+def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None) -> set:
     """The commits named by the root refs of this worktree, of every registration and of the common
-    directory (both readers above); BLIND while a rebase, `git am`, a cherry-pick/revert sequence or a
-    notes merge is in progress in any of them."""
+    directory (both readers above), and by every reflog (reflog_tips); BLIND while a rebase, `git am`, a
+    cherry-pick/revert sequence or a notes merge is in progress in any of them."""
     fmt = git(top, "rev-parse", "--show-ref-format")
     supported = root_refs_supported(top)
     if fmt == b"reftable\n" and not supported:
-        raise Blind("this git cannot list root refs (`for-each-ref --include-root-refs` needs git 2.48): in a "
+        raise Blind("this git cannot list root refs (`for-each-ref --include-root-refs` needs git 2.45): in a "
                     "reftable repository ORIG_HEAD, MERGE_AUTOSTASH, AUTO_MERGE and the other root refs live in "
                     "the ref store and cannot be read; upgrade git")
     tips: set = set()
@@ -1348,15 +1461,23 @@ def git_state_tips(top: str, common: str, gitdir: str) -> set:
                             "`git cherry-pick --abort`, `git notes merge --abort`), then retry")
         names = _root_ref_files(d)
         for name in names:
-            tips |= _pseudo_ref(top, d, name)
+            got, _ = _root_file(top, d, name)
+            tips |= got
         if supported:
-            for sha, _, name in for_each_ref(top, d, root=True):
-                if "/" in name or name == "HEAD":
-                    continue
+            listing = _root_ref_listing(top, d)
+            for sha, name in listing:
                 if fmt == b"files\n" and name not in names:
                     raise Blind(f"git lists the root ref {show(name)} of {show(d)} but there is no file of that name: "
                                 "what it names cannot be told")
-                tips.add(sha)
+            listed = {sha for sha, _ in listing}
+            have = _have_objects(top, listed)
+            for sha, name in listing:
+                if sha not in have:
+                    raise Blind(f"the root ref {show(name)} of {show(d)} names an object this repository does not have: "
+                                f"it may be stale or the object was pruned; remove it with `git --git-dir={d} "
+                                f"update-ref -d {name}` and retry")
+            tips |= listed
+    tips |= reflog_tips(top, common, gitdir, scan)
     return tips | _non_first_parents(top, tips)
 
 
@@ -1401,10 +1522,28 @@ def tracked_but_missing(wt: str, db_path: str, label: str) -> None:
                         "mounted? a directory moved away?): restore it, or stage its deletion (`git rm`), then retry")
 
 
+def reservation_names(prefix: str, n: int) -> list[str]:
+    """Both spellings of the reservation ref of one id (the canonical one and the unpadded one)."""
+    return sorted({RESERVED_NS + fmt(prefix, n), f"{RESERVED_NS}{prefix}-{n}"})
+
+
+def refuse_dangling_reservation(top: str, prefix: str, n: int) -> None:
+    """A symbolic reservation ref that names no object, in either spelling, is BLIND (review s3 S3-4): the files
+    format already refuses it in the ref scan; in the reftable format no listing shows it, so next, check and
+    reserve ask for each candidate by name and all three refuse it, with the command that removes it."""
+    for name in reservation_names(prefix, n):
+        target = git(top, "symbolic-ref", "-q", name, check=False)
+        if target and not git(top, "rev-parse", "-q", "--verify", name, check=False):
+            raise Blind(f"{show(name)} is a symbolic ref that names no object (to "
+                        f"{show(target.decode(errors='replace').strip())}): no listing shows it, and whether the id is "
+                        f"taken cannot be told; remove it with `git symbolic-ref -d {name}` or point it at an object")
+
+
 def ref_held(top: str, prefix: str, n: int) -> bool:
     """A direct lookup of the reservation ref of one id, by both of its spellings: a symbolic ref
-    that names no object is in no listing."""
-    for name in {RESERVED_NS + fmt(prefix, n), f"{RESERVED_NS}{prefix}-{n}"}:
+    that names no object is in no listing (and is BLIND, refuse_dangling_reservation)."""
+    refuse_dangling_reservation(top, prefix, n)
+    for name in reservation_names(prefix, n):
         if (git(top, "symbolic-ref", "-q", name, check=False)
                 or git(top, "rev-parse", "-q", "--verify", name, check=False)):
             return True
@@ -1446,7 +1585,8 @@ def read_refs(top: str, common: str, gitdir: str, rx: re.Pattern, scan: Scan) ->
     for name, target in dangling:
         if name.startswith(RESERVED_NS):
             raise Blind(f"{show(name)} is a symbolic ref that names no object (to {show(target)}): "
-                        "for-each-ref does not list it, and whether the id is taken cannot be told")
+                        "for-each-ref does not list it, and whether the id is taken cannot be told; remove it "
+                        f"with `git symbolic-ref -d {name}` or point it at an object")
         for text in (name, target):
             for m in rx.finditer(os.fsencode(text)):
                 scan.note_mention(m.group(1), "ref:" + show(name))
@@ -1590,7 +1730,7 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     common, gitdir = (_git_path(top, "--git-common-dir", "common directory"),
                       _git_path(top, "--git-dir", "git directory"))
     refs, other_refs = read_refs(top, common, gitdir, rx, scan)
-    state_tips = git_state_tips(top, common, gitdir)
+    state_tips = git_state_tips(top, common, gitdir, scan)
     scan.sources["git_state_tips"] = len(state_tips)
     other_refs = set(other_refs) | state_tips
     refs = [r for r in refs if r[2] != own_ref]
@@ -3053,11 +3193,13 @@ def create_ref(top: str, ref: str, blob: str) -> tuple[bool, str]:
         if (git(top, "rev-parse", "-q", "--verify", ref, check=False)
                 or git(top, "symbolic-ref", "-q", ref, check=False)):
             return True, err
-    lock = os.path.join(_git_path(top, "--git-common-dir", "common directory"), ref + ".lock")
-    if os.path.lexists(lock):
-        raise Blind(f"git update-ref cannot create {ref}: the lock file {show(lock)} is in the way and "
-                    f"{ref} does not exist (a writer that was killed leaves such a file; remove it only "
-                    "when no git process runs)")
+    common = _git_path(top, "--git-common-dir", "common directory")
+    locks = [os.path.join(common, ref + ".lock"), os.path.join(common, "reftable", "tables.list.lock")]   # files; reftable
+    for lock in locks:
+        if os.path.lexists(lock):
+            raise Blind(f"git update-ref cannot create {ref}: the lock file {show(lock)} is in the way and "
+                        f"{ref} does not exist (a writer that was killed leaves such a file; remove it only "
+                        "when no git process runs)")
     raise Blind(f"git update-ref failed and {ref} does not exist: {err[:200]}")
 
 
@@ -3107,6 +3249,7 @@ def reserve(repo: str, scan: Scan, purpose: str, want: int | None) -> tuple[int 
         if not _SHA.fullmatch(blob):
             raise Blind(f"git hash-object answered {blob[:60]!r}, not an object name")
         ref = RESERVED_NS + fmt(scan.prefix, n)
+        refuse_dangling_reservation(top, scan.prefix, n)   # in no listing in the reftable format (S3-4)
         taken, err = create_ref(top, ref, blob)
         if not taken:
             return n, ref
@@ -3370,7 +3513,11 @@ def main(argv: list[str]) -> int:
             print(fmt(a.prefix, n) + partial)
         return EXIT_OK
     if a.command == "check":
-        where = scan.used(want)
+        try:
+            where = scan.used(want)
+        except Blind as e:   # the reservation probe cannot tell (a dangling symbolic reservation ref, S3-4)
+            print(f"BLIND: {e}", file=sys.stderr)
+            return EXIT_BLIND
         # a number not found while a source was not read is UNKNOWN, never "free" (exit 2)
         unknown_part = a.no_tree_scan or scan.incomplete()
         verdict = f"USED ({where})" if where else ("not found in the scanned sources; UNKNOWN"
