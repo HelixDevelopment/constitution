@@ -57,7 +57,7 @@ ls -l scripts/workable-items/bin/workable-items scripts/workable-items/bin/worka
 cat  scripts/workable-items/bin/.source.sha256
 ```
 
-The digest covers every `*.go`, `go.mod`, `go.sum` and `cmd/workable-items/schema_embed.sql` (the `go:embed` input); `scripts/workable-items/source_hash.sh --check` recomputes it and says `OK` or `STALE` ([guide](../scripts/source_hash.md)).
+The digest covers every `*.go`, `go.mod`, `go.sum` and every `go:embed` input (derived from the `//go:embed` directives: today `schema_embed.sql` and `history_effects.json`); `scripts/workable-items/source_hash.sh --check` recomputes it and says `OK` or `STALE` ([guide](../scripts/source_hash.md)).
 
 ## 3. The data model
 

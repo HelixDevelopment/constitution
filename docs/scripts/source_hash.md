@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-19 |
 | Last modified | 2026-12-19T00:00:00Z |
 | Status | active |
@@ -17,7 +17,7 @@
 - [Related scripts](#related-scripts)
 
 ## Overview
-The one formula of `scripts/workable-items/bin/.source.sha256` (review gm_s4 N2). It hashes every `*.go`, `go.mod`, `go.sum` and `cmd/workable-items/schema_embed.sql` (the file `db.go` embeds with `go:embed`; the earlier formula missed it) under `scripts/workable-items`, with `bin/` excluded and files sorted under `LC_ALL=C`.
+The one formula of `scripts/workable-items/bin/.source.sha256` (review gm_s4 N2). It hashes every `*.go`, `go.mod`, `go.sum` and every `go:embed` input, under `scripts/workable-items`, with `bin/` excluded and files sorted under `LC_ALL=C`. The embed inputs are DERIVED from the `//go:embed` directives of the `.go` files (globs and directories expanded; a pattern that matches nothing, or a quoted pattern, is exit 2), never listed by hand. Today they are `cmd/workable-items/schema_embed.sql` (`db.go`) and `cmd/workable-items/history_effects.json` (`history_effects.go`; review gm_s5 N2-R found the earlier formula missed it). An input file that cannot be read is exit 2 (SH-UNREAD). Test: `tests/gates/test_source_hash.sh`.
 
 ## Prerequisites
 bash, find, sort, sha256sum.

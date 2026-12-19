@@ -1552,10 +1552,16 @@ EV = [("Opened", ""), ("Fixed", ""), ("Implemented", ""), ("Completed", "x"), ("
       ("Updated", "resume work"), ("Updated", "investigation continues"), ("Updated", "reproduction foo"),
       ("Updated", "operator-blocked-forever"), ("Updated", "operator-block-ended!"), ("Updated", "created-at-restored"),
       ("Updated", "states import"), ("Updated", "evidence-corrected history_id=x"), ("Updated", 7),
-      ("Updated", 'evidence-corrected history_id=2 event=Fixed extra old="a"')]
+      ("Updated", 'evidence-corrected history_id=2 event=Fixed extra old="a"'),
+      # review gm_s5 PFX-EMPTY: the edges of the two classes of the audit-row grammar ([0-9]+ and [^ ]+): an EMPTY id and an EMPTY event
+      # (a free-text row of an older `move` can have this shape) are undecidable; a two-digit id is a valid audit row
+      ("Updated", 'evidence-corrected history_id= event=Fixed old="zz"'), ("Updated", 'evidence-corrected history_id=2 event= old="zz"'),
+      ("Updated", 'evidence-corrected history_id=2x event=Fixed old="a"'), ("Updated", 'evidence-corrected history_id=12 event=Fixed old="a"')]
 UNK = {"resume work", "investigation continues", "reproduction foo", "operator-blocked-forever", "operator-block-ended!",
        "created-at-restored", "states import", "evidence-corrected history_id=x", 7,
-       'evidence-corrected history_id=2 event=Fixed extra old="a"'}
+       'evidence-corrected history_id=2 event=Fixed extra old="a"',
+       'evidence-corrected history_id= event=Fixed old="zz"', 'evidence-corrected history_id=2 event= old="zz"',
+       'evidence-corrected history_id=2x event=Fixed old="a"'}
 STATE = ("reproduction ", "investigation ")
 def kind(ev, reason):
     """('closure' | 'reopen' | ('set', terminal) | 'none' | 'unknown')"""
@@ -1664,6 +1670,16 @@ ct_mutant CT13 '                unknown = unknown or "an Updated row has a non-t
 ct_mutant RC12 'go_trim(m.group(2)) in terminal_set' 'm.group(2) in terminal_set'
 ct_mutant RC16 'rows = [(re.compile(r["pattern"].replace(PREFIX_TOKEN, prefix_rx), re.S), r["effect"])' 'rows = [(re.compile(r["pattern"].replace(PREFIX_TOKEN, prefix_rx)), r["effect"])'
 ct_mutant RC17 'r["pattern"].replace(PREFIX_TOKEN, prefix_rx)' 'r["pattern"]'
+# review gm_s5 PFX-EMPTY class: an empty id
+ct_mutant P1 '"[0-9]+" + re.escape(prefix[i + 2:j])' '"[0-9]*" + re.escape(prefix[i + 2:j])'
+# review gm_s5 PFX-EMPTY class: empty event
+ct_mutant P2 '+ "[^ ]+" + re.escape(prefix[j + 2:])' '+ "[^ ]*" + re.escape(prefix[j + 2:])'
+# review gm_s5 PFX-EMPTY class: a single-digit id only
+ct_mutant P6 '"[0-9]+" + re.escape(prefix[i + 2:j])' '"[0-9]" + re.escape(prefix[i + 2:j])'
+# review gm_s5 PFX-EMPTY class: a single-character event only
+ct_mutant P7 '+ "[^ ]+" + re.escape(prefix[j + 2:])' '+ "[^ ]" + re.escape(prefix[j + 2:])'
+# review gm_s5 PFX-EMPTY class: a non-digit id
+ct_mutant P8 '"[0-9]+" + re.escape(prefix[i + 2:j])' '"[0-9a-z]+" + re.escape(prefix[i + 2:j])'
 ct_mutant RC18 '+ "[^ ]+" + re.escape(prefix[j + 2:])' '+ ".+" + re.escape(prefix[j + 2:])'
 ct_mutant RC20 'm = pat.fullmatch(reason)' 'm = pat.search(reason)'
 ct_mutant RC21 '                elif eff == "set-nonterminal":' '                elif False:'
