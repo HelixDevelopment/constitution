@@ -1,12 +1,14 @@
-# Fixture containment: channel classes, decision points, tests and mutants (review S1 and S2)
+# Fixture containment: channel classes, decision points, tests and mutants (reviews S1 to ds_s7)
 
-**Revision:** 6
-**Last modified:** 2026-12-19T01:30:00Z
+**Revision:** 7
+**Last modified:** 2026-12-19T03:00:00Z
+
+The bold pair above is read by `cm_doc_revision_header_present`; the table below is the §11.4.61 form; both carry the same values.
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 6 |
-| **Last modified** | 2026-12-19T01:30:00Z |
+| **Revision** | 7 |
+| **Last modified** | 2026-12-19T03:00:00Z |
 | **Scope** | `scripts/lib/fixture_contain.sh`, `scripts/lib/fixture_launch.py`, `scripts/gates/cm_full_suite_manifest_complete_mutation_test.sh`, `tests/test_fixture_containment.sh`, `tests/test_fixture_containment_channels.sh` and `tests/test_fixture_launch_filter.sh` (review rounds S2 and S3, findings S2-1 to S2-11 and S3-1 to S3-10) |
 | **Status** | active |
 
@@ -26,8 +28,10 @@ It is not a claim that no other channel exists. Each row says how it is closed a
 | Inherited fds | an open directory or writable file fd of the caller, or stdin reopened through `/proc/self/fd` | the helper closes every fd above 2, stdin is `/dev/null`, stdout and stderr go through a pipe; the probe lists `/proc/self/fd` | `FD7_*`, `FD8_*`, `FD9_*`, `STDIN_*` mutants; helper mutant "fds not closed" |
 | Environment | `GIT_*`, `BASH_ENV`, `ENV`, `LD_*`, `HOME`, `TMPDIR`, bus and agent variables | bubblewrap itself is exec'd with a minimal environment (round 5), then `--clearenv` plus an explicit minimal set; the pass-through list is host-side only and refuses the names above | helper mutant "no clearenv"; probe checks bus and agent variables |
 | `/proc` | `/proc/<pid>/root`, `/proc/<pid>/cwd` of host processes | `--unshare-all` includes a new pid namespace, `--proc /proc` mounts the sandbox's own | whole-SUT leg; `S2_*` mutants |
-| Terminal | TIOCSTI or writes to the controlling tty | `--new-session` (no controlling terminal), no tty fd | pty legs: real versus without `--new-session` (only `/dev/tty` reachability is tested, not an injected keystroke) |
+| Terminal | TIOCSTI or writes to the controlling tty | `--new-session` (no controlling terminal), no tty fd | pty legs: real versus without `--new-session` (only `/dev/tty` reachability is tested, not an injected keystroke); channels: the pty leg and the mutant `hd_no_new_session` |
 | Signals | killing or signalling host processes | new pid namespace, `--die-with-parent`, `--cap-drop ALL` | process-leak scan; pid namespace in the probe |
+| Lifetime | a sandbox process that outlives a helper killed with SIGKILL | `--die-with-parent` | channels: SIGKILL of the helper this test started, no sandbox process within 5 s (control: processes alive before the kill); mutant `hd_no_die_with_parent` leaves them (review ds_s7 F7-2) |
+| Process count | a fork bomb exhausts the host user's pids budget | `/usr/bin/prlimit --nproc=1024` as the sandbox's first step (inside the user namespace, so it counts only the sandbox) | the probe reads the limit; channels: the fork leg stops at EAGAIN below 1024; mutants `hd_nproc_unset`, `hd_nproc_huge` (ds_s7 F7-3) |
 | Mounts and namespaces | a writable bind of the caller, a remount, a new mount | every mountinfo entry is read-only except the scratch dir, `/dev`, `/proc`, `/tmp`, `/run`; the scratch dir is its own mount; `--cap-drop ALL`; the probe scans every entry | probe legs, spoof legs, helper mutant "extra rw bind of caller" |
 | Delayed effects | a background process that writes after the script exits | the process cannot reach the caller at all; the test snapshots again after a pause (75 s for the `LATE_` labels) | `LATE_S2_*`, `LATE_S3_24_*` |
 | The helper itself | trap quoting (S2-3), cleanup failure (S2-5), PATH-shadowed `bwrap` (S2-4), relative `--gate` (S2-9), missing `bwrap` (S2-8) | `EXIT` trap with quoted `${t:?}`, non-zero exit when cleanup fails, absolute `/usr/bin/bwrap`, the gate path resolved against the caller's cwd, exit 77 `topology_unsupported` | helper legs in `tests/test_fixture_containment.sh` |
@@ -71,7 +75,7 @@ protocol, closed descriptors, scanned directories); a denylist remains only for 
 | F4-4 a socket below an unlistable directory passed the ROBIND scan | `find` status and stderr are checked (any error refuses), `/usr/bin/find` is used, the vetted resolved path is what is bound | channels: `rb_hidden` (0111 subdirectory, refused) and the mutant that ignores the scan status (accepted again) |
 | F4-13 the retry path of the containment suite could not work | every attempt starts from a fresh case directory under the test's scratch dir | containment suite: two self-tests (the same label twice; a forced timeout whose retry succeeds) |
 | F4-8 descriptors from 4096 up reached the sandbox | `close_fds` closes up to the soft `RLIMIT_NOFILE`, then whatever `/proc/self/fd` lists | channels: the leg leaks fd 5000; mutants `ln_fd_leak`, `ln_fd_above_4096` |
-| F4-12 no size on the tmpfs mounts | `/tmp` 256 MiB, `/run` 64 MiB | (not separately tested; the probe still passes on the sized mounts) |
+| F4-12 no size on the tmpfs mounts | `/tmp` 256 MiB, `/run` 64 MiB, and since ds_s7 F7-1 `/dev/shm` 32 MiB with `/dev` itself read-only | the probe reads the size of every writable tmpfs with `statvfs` and refuses a writable tmpfs that is not in its table; channels: mutants `hd_tmp_nosize`, `hd_run_nosize`, `hd_shm_nosize`, `hd_tmp_size_huge`, `hd_run_size_huge`, `hd_shm_size_huge`, `hd_dev_rw`, `hd_shm_absent`, `hd_shm_absent_dev_rw`, `hd_extra_tmpfs_nosize`, `hd_extra_tmpfs_sized`, and an effect leg that writes to `/dev/shm` and `/run` until ENOSPC |
 
 The earlier uncontained run of round 3 is restated here (F4-2): besides the `/dev/shm` marker it also ran the `keyring` mode, so two keys
 reached the operator's session keyring and a `request_key` debug upcall was made. The keys are `ds_s3_marker_t1` (serial 512937375) and
@@ -83,10 +87,29 @@ and mount checks; UNCONFIRMED, left as defence in depth, not claimed as tested);
 visible, not usable; it is in KNOWN-UNCOVERED, not masked); F4-10 (the round-4 `FC_LEARN` paragraph has no committed log and is
 UNCONFIRMED; the per-row reason sentence is the existing one); the hardcoded `/usr/bin/bash` (F4-12) remains.
 
+## Revision 7 (review ds_s7, round 3 of the fresh budget)
+
+Mutants by property over the helper's argument line (round 3 sweep): every token of the `base` array and the `prlimit` wrapper was removed or changed one at a time and run through the probe alone. Probe-only survivors were then checked against the other legs: `--die-with-parent` (lifetime leg), `--new-session` (terminal leg), cwd, HOME, TMPDIR, PATH, caller, mounts, pass-list, hostname and the `/etc` bind (the new environment leg, nine mutants, all observed). Documented equivalents: `--cap-drop ALL` (the user namespace already leaves no capabilities), `--clearenv` (bubblewrap is started with the minimal environment), and a SMALLER `--size` for `/tmp` (stricter, not weaker). The full channels suite ends at passed=163 failed=0 under the host-side watcher (modules_bin_opens=0, modprobe_procs=0).
+
+
+* **F7-1 (important).** `--dev /dev` makes `/dev` an UNSIZED tmpfs (half of RAM, 15487 MiB here) and `/dev/shm` is a directory in it. Enumerated by property: the writable tmpfs mounts of the
+  sandbox, read from `/proc/self/mountinfo` inside a contained probe, are `/tmp`, `/run` and `/dev` (and `/` is a tmpfs remounted read-only). Now `/dev/shm` is its own 32 MiB tmpfs, `/dev` is
+  remounted read-only, and the probe holds ONE table (`TMPFS_CAPS`): every mount in the table must be a writable tmpfs of at most its cap (`statvfs`), no other writable mount may exist, and creating a file
+  in `/dev` must fail. tmpfs pages are in no process's RSS and are charged to the caller's memory cgroup, so the OOM killer cannot choose the writer and the cap is the only protection;
+  `RLIMIT_AS` does not count tmpfs and `RLIMIT_FSIZE` bounds one file, so neither helps; a per-sandbox memory cgroup needs a delegated cgroup (UNCONFIRMED here). Mutants per mount: see the F4-12 row.
+* **F7-2 (important).** `--die-with-parent` had no test (mutant H06 survived). Now: SIGKILL of the helper the test started, then no sandbox process within 5 s; control needle: the scan sees the processes before the kill;
+  mutant `hd_no_die_with_parent` leaves them. Every other lifecycle claim of the helper header has a test and a mutant (see the Terminal, Signals, Lifetime and Process count rows).
+* **F7-3.** RLIMIT_NPROC inside the sandbox works (the sandbox has its own ucount level); the cap is 1024 via `/usr/bin/prlimit`. The host's `pids.max` is still shared with the caller's shell.
+* **F7-4.** `CLOSED_SHARED` gained rows for the time namespace, `locked_vm`, `locked_shm`, keyring watch queues and the process count; the false "clone is denied" text is corrected (plain `clone` is allowed; a nested
+  user namespace fails: `clone3` ENOSPC / EPERM, measured). MEASURED inside the sandbox: `mlock` EPERM, `clone3(CLONE_NEWTIME)` EPERM, `unshare(CLONE_NEWTIME)` EPERM. The filter test checks that every accounting
+  member named in a literal list is in `CLOSED_SHARED` or `KNOWN_UNCOVERED`. `nr_watches` and `locked_shm` are closed by reading only (UNCONFIRMED by experiment).
+* **F7-5, F7-6, F7-7.** Guide revision 20; the model check covers `fcntl` commands with bits 16..31 set (mutant N06 killed); `dump` prints `CLOSED_SHARED`; the `child-test` docstring and this document are corrected.
+* **F7-8.** The placeholder `CON-PENDING-FIXTURE-DATA-SAFETY` is kept; no id is minted here (an item is filed by the conductor).
+
 ### KNOWN-UNCOVERED (closed list; the seccomp filter is a denylist, so anything not named above is allowed)
 
 * Calls and facilities not named in a class of `fixture_launch.py` (a new kernel interface is allowed until named).
-* Per-user kernel quotas and limits (processes, memory locks, mqueue bytes, pipe buffers): a sandboxed process can exhaust the user's share.
+* Per-user kernel quotas and limits (open files, anonymous memory, pipe buffers, in-flight descriptors, epoll watches; the process count is capped at 1024 inside the sandbox but the host pids budget is shared): a sandboxed process can exhaust the user's share.
 * CPU, memory, disk and network use inside what the sandbox allows; reads of `/usr`, `/etc` and the files bound in.
 * `/proc` and `/sys` knobs that are readable (information disclosure); writable knobs are refused only because the sandbox is not root. `/proc/keys` and `/proc/key-users` list the host's keyrings (visible, not usable: `keyctl` is denied).
 * A socket created later inside a `HELIX_FIXTURE_ROBIND` directory (the vetting is a one-time scan of live content).
@@ -342,20 +365,21 @@ Closed now: system-wide AIO (`io_setup` family denied), POSIX mq (`mq_*` denied,
 (`FCNTL_DENIED`, a denylist policy on the command), RLIMIT_MEMLOCK 0, RLIMIT_SIGPENDING 1024. MEASURED (2026-12-19): the pending-signal counter is hierarchical: 300 real-time
 signals queued inside the sandbox raised the host user's `SigQ` from 6 to 305 (a probe's own `SigQ` showed 300), so the cap is real work, not decoration; with the cap a
 sandboxed process queues at most ~1024 (leg `sigpend`). NOT measured, listed as UNCONFIRMED residuals: pipe buffer pages (the soft limit is 16384 pages on this host and
-exceeding it degrades the host user's own pipes, so it was not provoked), epoll watches (7049282 on this host), SCM_RIGHTS in-flight descriptors, and RLIMIT_NPROC (open:
-it cannot be lowered without breaking `fork`). The inotify and fanotify counters, namespaces and `fs.aio-nr` are closed by the classes above. Not claimed closed: anything
+exceeding it degrades the host user's own pipes, so it was not provoked), epoll watches (7049282 on this host) and SCM_RIGHTS in-flight descriptors. RLIMIT_NPROC: the earlier text said
+it "cannot be lowered without breaking `fork`"; that is true only for a limit set BEFORE bubblewrap. Set INSIDE the sandbox it works (review ds_s7 measured 62 forks for a limit of 64; this
+round measured 1021 forks for the cap of 1024), so it is now closed (see Revision 7). The inotify and fanotify counters, namespaces and `fs.aio-nr` are closed by the classes above. Not claimed closed: anything
 not in the lists.
 
 **F6-3 (request_module ioctls).** Derived by reading `sock_ioctl`: `SIOCGIFBR` 0x8940, `SIOCSIFBR` 0x8941, `SIOCBRADDBR` 0x89A0, `SIOCBRDELBR` 0x89A1, `SIOCBRADDIF` 0x89A2,
 `SIOCBRDELIF` 0x89A3 (bridge) and `SIOCGIFVLAN` 0x8982, `SIOCSIFVLAN` 0x8983 (8021q) run `request_module()` with NO capability check on any socket; the `dev_load()` members
 (interface-name ioctls) run it only behind `capable(CAP_NET_ADMIN)` / `capable(CAP_SYS_MODULE)`. The old text "guarded by CAP_NET_ADMIN" was true only for the second group
 (row T07 corrected, row T07b added). Tests: the model check sweeps ioctl 0..0xFFFF plus the named commands; launcher mutants `ioctl_siocgifbr_allowed`, `_siocgifvlan_allowed`,
-`_siocbraddbr_allowed`; `child-test` asserts EPERM filtered and ENOTTY unfiltered (on /dev/null) for each.
+`_siocbraddbr_allowed`; `child-test` asserts EPERM when filtered and "not EPERM and not empty" for the unfiltered control run (on /dev/null).
 
 **F6-4, F6-5, F6-6, F6-7.** stderr escape bytes (stub writes `ESC` on stderr; mutant `hd_stderr_raw`), the `/tmp` and `/run` size caps (mutants `hd_tmp_nosize`,
 `hd_run_nosize`, and a statvfs check in the probe), the `HELIX_FIXTURE_PASSENV` refuse list (one leg per family and one mutant per token), the guard of `ds6_probes.sh`
 (guard-only copy, as for the S3 fixture), the overclaims in the launcher and helper headers, and the model check extended with a literal copy of every syscall in every class,
 the level trie neighbours, and the fcntl denylist.
 
-**N-1 to N-5.** Stale "kill -KILL -1" wording corrected; the manifest census line and guide revision bumped; the placeholder `CON-PENDING-FIXTURE-DATA-SAFETY` is kept (no id
+**N-1 to N-5.** Stale "kill -KILL -1" wording corrected; the manifest census line regenerated (the guide revision was NOT bumped then: review ds_s7 F7-5; it is revision 20 since round 3 of ds_s7); the placeholder `CON-PENDING-FIXTURE-DATA-SAFETY` is kept (no id
 minted); this document uses the `Revision` / `Last modified` pair.

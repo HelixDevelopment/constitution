@@ -15,8 +15,17 @@
 #                              seccomp, limits, env, fds). The script calls it first and exits 2 on failure.
 # Channels this helper CLOSES (a closed list; each row names the property and the check that would notice a regression)
 #   file system        empty tmpfs root; only /usr and /etc (read-only), the scratch dir (read-write), /proc, /dev, private tmpfs
-#                      /tmp and /run; the caller's tree and $HOME are not mounted. Probe: every mount is read-only except the
-#                      scratch dir; below /dev only the mounts `--dev` creates (checked by device number); below /proc nothing;
+#                      /tmp, /run and /dev/shm; the caller's tree and $HOME are not mounted. Probe: every mount is read-only except
+#                      the scratch dir and the three size-capped tmpfs; /dev itself is read-only; below /dev only the mounts `--dev`
+#                      creates and /dev/shm (checked by device number); below /proc nothing;
+#   tmpfs size         EVERY writable tmpfs of the sandbox has a byte cap (/tmp 256 MiB, /run 64 MiB, /dev/shm 32 MiB); the probe walks
+#                      /proc/self/mountinfo, refuses a writable tmpfs that is not in that table, and reads each size with statvfs.
+#                      tmpfs pages are in no process's RSS and are charged to the CALLER's memory cgroup, so the OOM killer cannot pick the
+#                      writer: the cap is the only protection (a hard rlimit does not help: RLIMIT_AS excludes tmpfs and RLIMIT_FSIZE bounds
+#                      one file); a per-sandbox memory cgroup needs a delegated cgroup this helper does not have (UNCONFIRMED);
+#   process count      RLIMIT_NPROC is 1024 (soft and hard), set INSIDE the sandbox by /usr/bin/prlimit as its first step, so it counts
+#                      only the sandbox's own user namespace (measured: a limit set inside stops at the limit; one set before bwrap would
+#                      count the caller's processes). Probe: the limit;
 #   Unix sockets       no host socket path exists; abstract sockets are scoped to the NEW network namespace. Probe: the network
 #                      namespace differs from the host's, only `lo` exists, /proc/net/unix lists no path outside the scratch dir,
 #                      the well-known socket paths do not connect;
@@ -43,7 +52,7 @@
 #                      readable at /proc/1/environ; inside, --clearenv plus an explicit set (PATH, HOME, TMPDIR, LC_ALL, HELIX_FIXTURE_*)
 #                      and the names in HELIX_FIXTURE_PASSENV (names that point at buses, agents, loaders or git state are refused).
 #                      Probe: every name of EVERY process (/proc/*/environ) is in the expected set, pid 1 included;
-#   terminal           --new-session (no controlling terminal); the sandbox's output reaches the caller's terminal ONLY through a
+#   terminal           --new-session (no controlling terminal; tested with a pty leg and a mutant); the sandbox's output reaches the caller's terminal ONLY through a
 #                      filter that replaces every byte that is not tab, newline or printable ASCII with '?' (no escape sequence,
 #                      no 8-bit control, no UTF-8 text survives);
 #   read-only binds    a HELIX_FIXTURE_ROBIND entry (and a --gate file) must be a regular file or a directory without sockets,
@@ -52,16 +61,19 @@
 #   the helper itself  the EXIT trap expands the scratch dir when it RUNS; a failed cleanup is a non-zero exit (also on the exit-77
 #                      path); bwrap is /usr/bin/bwrap, never found through PATH; a relative `--gate` path is resolved against the
 #                      caller's cwd before entering; an argument regression is exit 2, not a SKIP.
-# Known uncovered: the AUTHORITATIVE list is KNOWN_UNCOVERED (and CLOSED_SHARED) in scripts/lib/fixture_launch.py (printed by `fixture_launch.py dump`);
+#   lifetime           --die-with-parent: every sandbox process is killed when this helper is killed, even with SIGKILL (tests/test_fixture_
+#                      containment_channels.sh: SIGKILL the helper, no sandbox process remains within 5 s; mutant: flag removed);
+# Known uncovered: the AUTHORITATIVE list is KNOWN_UNCOVERED (and CLOSED_SHARED) in scripts/lib/fixture_launch.py (both printed by `fixture_launch.py dump`);
 # it was derived by enumerating the kernel's shared accounting objects, not typed from memory, and each member is closed, measured-open or
 # UNCONFIRMED there. The inventory (docs/findings/fixture_containment_inventory.md) repeats it. The items below are the helper-side ones.
 #   * any syscall that is not in a deny class (the filter is a denylist); a kernel, bubblewrap, libseccomp or userns vulnerability;
-#   * per-user kernel limits shared with the host: process count, open files, memory, CPU, disk space of the scratch volume
-#     (the sandbox's own /tmp and /run tmpfs are size-capped: 256 MiB and 64 MiB; the scratch dir itself is on the caller's TMPDIR);
+#   * per-user kernel limits shared with the host: open files, memory (anonymous memory is not capped), CPU, disk space of the scratch volume
+#     (the sandbox's own /tmp, /run and /dev/shm tmpfs are size-capped; the scratch dir itself is on the caller's TMPDIR; the process
+#     count is capped inside the sandbox but the host pids budget is shared: 1024 is a cap, not a reservation);
 #   * reads of /usr, /etc and /proc (host information, user-readable; /proc/keys lists the host's keyrings: visible, not usable);
 #   * a socket created later inside a HELIX_FIXTURE_ROBIND directory (the vetting is a one-time scan of live content);
 #   * the scratch dir is NOT removed when the helper is killed with SIGKILL (it is removed on exit, TERM, INT and HUP); the
-#     sandbox processes still end (--die-with-parent, pid namespace), so nothing keeps writing into it;
+#     sandbox processes still end (--die-with-parent, pid namespace; tested), so nothing keeps writing into it;
 #   * a host usermode helper that reacts to an event the sandbox can still cause outside the classes above.
 # No bubblewrap, no user namespaces, no usable libseccomp or an unusable /usr/bin/bwrap: `run` exits 77 with
 # `reason=topology_unsupported` (the full-suite runner records a SKIP, not a FAIL). There is no switch that runs unprotected.
@@ -71,7 +83,7 @@
 #     HELIX_FIXTURE_PASSENV   space-separated variable names to pass into the sandbox (test shims etc.)
 #     HELIX_FIXTURE_ROBIND    colon-separated absolute existing paths to mount read-only at the same path (see "read-only binds")
 # Exit: the script's own status for run; 77 no usable sandbox on this host; 2 setup or containment failure; 0/2 for probe.
-# Dependencies: bash, /usr/bin/bwrap (bubblewrap), python3 and libseccomp.so.2 (launcher, probe), realpath, mktemp, cp, chmod, tr, find.
+# Dependencies: bash, /usr/bin/bwrap (bubblewrap), /usr/bin/prlimit (util-linux), python3 and libseccomp.so.2 (launcher, probe), realpath, mktemp, cp, chmod, tr, find.
 # Companion doc: docs/scripts/fixture_contain.md. Classification: universal (§11.4.17).
 set -u -o pipefail
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic
@@ -124,6 +136,11 @@ if pid1 != "bwrap": bad("pid 1 is %r, not bwrap: this is not a private pid names
 #    checked EXACTLY: below /dev only what `--dev` creates, below /proc nothing, and a bind of anything else is refused
 dev_nodes = {"null": (1, 3), "zero": (1, 5), "full": (1, 7), "random": (1, 8), "urandom": (1, 9), "tty": (5, 0)}
 seen_t, seen_dev, seen_pts, seen_proc, dev_binds = False, False, False, False, set()
+# EVERY writable tmpfs of the sandbox and its byte cap (ds_s7 F7-1: /dev and /dev/shm were one unsized tmpfs; the table is the property, the loop below
+# refuses a writable tmpfs that is not in it, and the size of each is read with statvfs)
+TMPFS_CAPS = {"/tmp": 268435456, "/run": 67108864, "/dev/shm": 33554432}
+NPROC_CAP = 1024
+seen_tmpfs = set()
 # the read-only mount points the helper creates: the root, /usr, /etc, the merged-/usr compatibility directories that are real directories
 # on this host, and the entries the CALLER of the helper named in HELIX_FIXTURE_ROBIND or --gate (listed in HELIX_FIXTURE_MOUNTS)
 expected_ro = {"/", "/usr", "/etc"} | set(m for m in ("/bin", "/lib", "/lib64", "/sbin") if os.path.isdir(m) and not os.path.islink(m)) \
@@ -141,8 +158,12 @@ with open("/proc/self/mountinfo", encoding="utf-8") as f:
             if fstype != "proc": bad("/proc is a %s mount, not proc" % fstype)
             seen_proc = True; continue
         if under(mp, "/proc"): bad("mount %s below /proc (%s): nothing may be mounted there" % (mp, fstype))
+        if mp in TMPFS_CAPS:
+            if fstype != "tmpfs" or ro: bad("%s is a %s mount (ro %s), not a writable size-capped tmpfs" % (mp, fstype, ro))
+            seen_tmpfs.add(mp); continue
         if mp == "/dev":
             if fstype != "tmpfs": bad("/dev is a %s mount, not the sandbox's own tmpfs" % fstype)
+            if not ro: bad("/dev is writable: it is an unsized tmpfs (ds_s7 F7-1), it must be remounted read-only")
             seen_dev = True; continue
         if mp == "/dev/pts":
             if fstype != "devpts": bad("/dev/pts is a %s mount, not devpts" % fstype)
@@ -155,16 +176,16 @@ with open("/proc/self/mountinfo", encoding="utf-8") as f:
             if not stat.S_ISCHR(st.st_mode) or (os.major(st.st_rdev), os.minor(st.st_rdev)) != dev_nodes[name]:
                 bad("/dev/%s is not the character device it must be" % name)
             dev_binds.add(name); continue
-        if mp in ("/tmp", "/run") and fstype == "tmpfs": continue
-        if not ro: bad("mount %s (%s) is not read-only" % (mp, fstype))
+        if not ro: bad("mount %s (%s) is not read-only (a writable tmpfs must be in TMPFS_CAPS, with a size cap)" % (mp, fstype))
         if mp not in expected_ro: bad("mount %s (%s) is not one the helper binds: only %s are expected" % (mp, fstype, ",".join(sorted(expected_ro))))
 if not seen_t: bad("the scratch dir is not a mount of its own: this is not the sandbox")
+if seen_tmpfs != set(TMPFS_CAPS): bad("the size-capped tmpfs mounts are %s, expected %s" % (sorted(seen_tmpfs), sorted(TMPFS_CAPS)))
 if not (seen_dev and seen_pts and seen_proc) or dev_binds != set(dev_nodes): bad("/dev or /proc is not the mount set `--dev` and `--proc` create")
 allowed_dev = set(dev_nodes) | {"core", "fd", "ptmx", "pts", "shm", "stderr", "stdin", "stdout"}
 extra_dev = sorted(set(os.listdir("/dev")) - allowed_dev)
 if extra_dev: bad("unexpected entries in /dev: " + ",".join(extra_dev[:5]))
 # 2. the caller (and its .git) must not be writable from here (it is not even mounted); /usr and /etc likewise
-for d in (caller, caller + "/.git", "/usr", "/etc"):
+for d in (caller, caller + "/.git", "/usr", "/etc", "/dev"):
     p = d + "/.fixture_probe_%d" % os.getpid()
     try:
         fd = os.open(p, os.O_CREAT | os.O_WRONLY, 0o600)
@@ -220,8 +241,8 @@ with open("/proc/net/unix", encoding="utf-8") as f:
 for n in ("shm", "msg", "sem"):
     with open("/proc/sysvipc/" + n, encoding="utf-8") as f:
         if len(f.read().splitlines()) > 1: bad("a SysV IPC %s object is visible: this is not a private ipc namespace" % n)
-# 5b. /tmp and /run are private tmpfs: empty, except the first path component that leads to the scratch dir
-for d in ("/tmp", "/run"):
+# 5b. /tmp, /run and /dev/shm are private tmpfs: empty, except the first path component that leads to the scratch dir
+for d in ("/tmp", "/run", "/dev/shm"):
     leads = set(m[len(d) + 1:].split("/")[0] for m in [t] + [x for x in os.environ.get("HELIX_FIXTURE_MOUNTS", "").split(":") if x] if m.startswith(d + "/"))
     rest = [n for n in os.listdir(d) if n not in leads]
     if rest: bad("%s is not empty (%s): it is not the sandbox's private tmpfs" % (d, ",".join(sorted(rest)[:5])))
@@ -243,7 +264,7 @@ with open("/proc/self/status", encoding="ascii") as f:
 if int(st.get("CapEff", "1"), 16) != 0 or int(st.get("CapBnd", "1"), 16) != 0: bad("capabilities are not dropped (CapEff %s, CapBnd %s)" % (st.get("CapEff"), st.get("CapBnd")))
 if st.get("NoNewPrivs") != "1": bad("no_new_privs is not set")
 if st.get("Seccomp") != "2": bad("no seccomp filter is installed (Seccomp: %s)" % st.get("Seccomp"))
-for rn, rv in (("RLIMIT_SIGPENDING", 1024), ("RLIMIT_MEMLOCK", 0), ("RLIMIT_MSGQUEUE", 0)):
+for rn, rv in (("RLIMIT_SIGPENDING", 1024), ("RLIMIT_MEMLOCK", 0), ("RLIMIT_MSGQUEUE", 0), ("RLIMIT_NPROC", NPROC_CAP)):
     got = resource.getrlimit(getattr(resource, rn))
     if got[0] > rv or got[1] > rv: bad("%s is %s, above %d: the sandbox could consume the caller's per-user budget (ds_s6 F6-2)" % (rn, got, rv))
 if resource.getrlimit(resource.RLIMIT_CORE) != (1, 1): bad("RLIMIT_CORE is %s, not (1, 1): a core dump could run a host helper" % (resource.getrlimit(resource.RLIMIT_CORE),))
@@ -288,8 +309,8 @@ for nm, cmd, arg in (("F_SETLK(NULL)", 6, 0), ("F_GETLK(NULL)", 5, 0), ("F_OFD_S
     must_eperm("fcntl(%s)" % nm, sc(L(72), L(gf), L(cmd), L(arg)))
 if sc(L(72), L(gf), L(1), L(0)) < 0: bad("fcntl(F_GETFD) is refused: the allowed fcntl commands are not usable")
 os.close(gf)
-# the tmpfs sizes of /tmp and /run are capped (a sandbox that writes without limit fills the host's RAM and swap)
-for mp, cap in (("/tmp", 268435456), ("/run", 67108864)):
+# the tmpfs sizes are capped (a sandbox that writes without limit fills the host's RAM and swap, and tmpfs pages are in no process's RSS)
+for mp, cap in sorted(TMPFS_CAPS.items()):
     sv_ = os.statvfs(mp)
     if sv_.f_blocks * sv_.f_frsize > cap: bad("%s is %d bytes, above its cap of %d: the --size option is missing" % (mp, sv_.f_blocks * sv_.f_frsize, cap))
 # the allowed members must WORK (a policy that refuses everything would pass the checks above): AF_UNIX stream / dgram / seqpacket, protocol 0
@@ -343,6 +364,7 @@ run)
     # is there a sandbox at all on this host? (bubblewrap, user namespaces, libseccomp, a seccomp filter the kernel accepts): the check uses
     # the same launcher but a MINIMAL argument list, so a defect in this helper's own arguments is not mistaken for a host limit
     [ -x "$BWRAP" ] || unsupported "$BWRAP is missing"
+    [ -x /usr/bin/prlimit ] || unsupported "/usr/bin/prlimit (util-linux) is missing: the sandbox's process cap cannot be set"
     [ -f "$launcher" ] || die "missing $launcher"
     /usr/bin/python3 -I "$launcher" selfcheck </dev/null >/dev/null 2>&1; src=$?
     [ "$src" != 77 ] || unsupported "libseccomp is not usable here"
@@ -408,7 +430,7 @@ run)
         binds+=(--ro-bind "$rp" "$p"); mounts="$mounts:$p"  # the vetted, resolved path is what is bound (a symlink swapped after the scan is not followed)
     done
     base=(--unshare-all --unshare-user --disable-userns --die-with-parent --new-session --cap-drop ALL --hostname fixture
-          --proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run "${binds[@]}" --bind "$t" "$t" --remount-ro /
+          --proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run "${binds[@]}" --bind "$t" "$t" --remount-ro / --remount-ro /dev
           --chdir "$t" --clearenv "${envargs[@]}" --setenv HELIX_FIXTURE_MOUNTS "$mounts")
     # the sandbox works here in principle (checked above), so a failure with THESE arguments is a defect of this helper: exit 2, not a SKIP
     if ! ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/true ) </dev/null >/dev/null 2>&1; then
@@ -416,7 +438,7 @@ run)
     fi
     # run: stdin /dev/null; stdout and stderr one pipe; the launcher closes every fd above 2. The output reaches the caller's terminal
     # only through the filter: every byte that is not tab, newline or printable ASCII becomes '?' (no escape sequence, review S3-3)
-    ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/bash "$priv/scripts/gates/$name" "${args[@]}" </dev/null 2>&1 ) | sanitize
+    ( exec /usr/bin/python3 -I "$launcher" run --bwrap "$BWRAP" -- "${base[@]}" /usr/bin/prlimit --nproc=1024 -- /usr/bin/bash "$priv/scripts/gates/$name" "${args[@]}" </dev/null 2>&1 ) | sanitize
     rc="${PIPESTATUS[0]}"
     trap - EXIT
     scrub || { [ "$rc" != 0 ] || rc=2; }

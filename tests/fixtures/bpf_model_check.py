@@ -232,6 +232,8 @@ def main():
         bad += section(nm + "-levels", [(5, l, 2) for l in lv], prog, NR[nm], lambda fd, l, o, sp=sp: sp(l, o))
     # fcntl: denylist
     fc = [(3, c, 0) for c in FCNTL_DENY + FCNTL_ALLOW] + [(3, c | h, 0) for c in FCNTL_DENY + FCNTL_ALLOW for h in (1 << 32, 0xFFFFFFFF << 32)]
+    # bits 16..31 of the 32-bit command (ds_s7 F7-6: a filter that matched only the low 16 bits denied F_SETLK|0x10000 and survived the check)
+    fc += [(3, c | h, 0) for c in FCNTL_DENY + FCNTL_ALLOW for h in (1 << 16, 1 << 24, 1 << 31, 0xFFFF0000, 0x80010000)]
     fc += [(3, c, 0) for c in range(0, 0x500)] + [(3, c, a) for c in FCNTL_DENY for a in (0, 1, 2, 1 << 40)]
     bad += section("fcntl", fc, prog, NR["fcntl"], spec_fcntl)
     # the socket cases that WOULD run the host's modprobe if they reached the kernel: asserted ONLY here, against the compiled program, never made

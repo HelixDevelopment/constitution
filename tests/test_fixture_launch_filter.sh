@@ -174,6 +174,12 @@ done
 
 # ---- layer 3: the class table ----
 grep -q '^KNOWN_UNCOVERED ' <<<"$D" && ok "dump prints the KNOWN_UNCOVERED list" || ko "dump has no KNOWN_UNCOVERED list"
+# ds_s7 F7-4/F7-7: the dump prints CLOSED_SHARED too, and every member of the kernel's per-user accounting (struct user_struct / struct ucounts, the fields
+# the launcher says it enumerated) is NAMED in CLOSED_SHARED or KNOWN_UNCOVERED (a literal list in this test, not read from the launcher)
+grep -q '^CLOSED_SHARED ' <<<"$D" && ok "dump prints the CLOSED_SHARED list" || ko "dump has no CLOSED_SHARED list"
+for tok in "process count" sigpending epoll_watches mq_bytes locked_shm locked_vm unix_inflight pipe_bufs nr_watches inotify fanotify RLIMIT_NPROC RLIMIT_MEMLOCK TIME_NAMESPACES "namespace counts" aio-nr; do
+    if grep -E '^(CLOSED_SHARED|KNOWN_UNCOVERED) ' <<<"$D" | grep -qi -- "$tok"; then ok "accounting member '$tok' is named in CLOSED_SHARED or KNOWN_UNCOVERED"; else ko "accounting member '$tok' is in neither CLOSED_SHARED nor KNOWN_UNCOVERED"; fi
+done
 nt="$(grep -c '^TRIGGER ' <<<"$D")"; nr="$(grep -c '^RESIDUAL ' <<<"$D")"
 [ "$nt" -ge 17 ] && [ "$nr" -ge 2 ] && ok "dump prints the class enumeration ($nt trigger rows, $nr residual acceptances)" || ko "dump: $nt trigger rows, $nr residual rows"
 nclosed="$(grep -c '^TRIGGER .* CLOSED ' <<<"$D")"

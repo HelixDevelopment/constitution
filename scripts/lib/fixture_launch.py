@@ -174,12 +174,18 @@ MECHANISMS = ("CLASS", "POLICY", "CAPABILITY")  # the words a CLOSED row may nam
 # unix_inflight, pipe_bufs, the inotify and fanotify counts, the namespace counts) plus the system-wide counters under /proc/sys/fs (aio-nr,
 # file-nr, inode-nr, nr_open ...); (b) the inodes the sandbox shares with the host (every bound path). Each member is either CLOSED (named
 # here with its mechanism), OPEN (named in KNOWN_UNCOVERED with its measurement) or UNCONFIRMED (named, not measured). Everything not in a class
-# above is allowed. The list is closed only in the sense that every member of (a) and (b) above appears in CLOSED_SHARED or KNOWN_UNCOVERED.
+# above is allowed. The list is closed only in the sense that every member of (a) and (b) above that this file's author enumerated appears in
+# CLOSED_SHARED or KNOWN_UNCOVERED (ds_s7 F7-4: three members were missing from the first version; they are rows below, each with its status).
 CLOSED_SHARED = [
     ("inotify instances and watches (ucounts)", "CLASS fs-notification"),
     ("fanotify listeners and marks", "CLASS fs-notification"),
     ("dnotify directory registrations (fcntl F_NOTIFY)", "FCNTL_DENIED"),
-    ("namespace counts (user, pid, uts, ipc, net, mnt, cgroup)", "--unshare-all and --disable-userns; clone/unshare/setns are denied"),
+    ("namespace counts (user, pid, uts, ipc, net, mnt, cgroup)", "--unshare-all and --disable-userns (a nested user namespace: clone3 and clone(CLONE_NEWUSER) fail, MEASURED); unshare and setns are denied by CLASS; plain clone / fork is ALLOWED"),
+    ("time namespaces (UCOUNT_TIME_NAMESPACES)", "no capability inside the sandbox: unshare(CLONE_NEWTIME) is denied by CLASS and clone3(CLONE_NEWTIME) fails with EPERM (MEASURED 2026-12-19, ds_s8)"),
+    ("locked memory (user_struct.locked_vm)", "RLIMIT_MEMLOCK 0 and no capability: mlock of one page fails with EPERM (MEASURED 2026-12-19, ds_s8); perf and bpf are denied by CLASS"),
+    ("locked SysV shared memory (user_struct.locked_shm)", "private ipc namespace, RLIMIT_MEMLOCK 0 and no capability (shmctl SHM_LOCK is refused): closed by reading, UNCONFIRMED by experiment"),
+    ("keyring watch queues (user_struct.nr_watches)", "reachable only through keyctl(KEYCTL_WATCH_KEY), which is denied by CLASS keyring: closed by reading, UNCONFIRMED by experiment"),
+    ("process count (RLIMIT_NPROC, ucounts)", "fixture_contain.sh runs the sandbox under /usr/bin/prlimit --nproc=1024: set INSIDE the sandbox, where it counts only the sandbox's own user namespace (MEASURED: 1021 forks, then EAGAIN; a limit of 64 allowed 62); the probe checks the limit. The host's pids budget is still SHARED: 1024 bounds, it does not reserve"),
     ("POSIX message-queue bytes (RLIMIT_MSGQUEUE, mq_bytes)", "CLASS async-io-and-mq-budgets"),
     ("system-wide AIO contexts (fs.aio-nr)", "CLASS async-io-and-mq-budgets"),
     ("advisory locks, leases and record locks on shared inodes", "CLASS shared-inode-locks + FCNTL_DENIED"),
@@ -190,10 +196,10 @@ CLOSED_SHARED = [
 KNOWN_UNCOVERED = [
     "any syscall that is not in a class above and not one of the six argument policies (the filter is a denylist of whole syscalls; a syscall added by a newer kernel is allowed; RESIDUAL_ACCEPTANCE R1)",
     "execve autoload of a binary format (binfmt-XXXX): not a trigger on the measured kernel (and upstream fs/exec.c has no request_module for it), not filterable by file content (RESIDUAL_ACCEPTANCE R2)",
-    "per-user kernel counters shared with the host that this stage does NOT close: process count (RLIMIT_NPROC), open files (nofile), memory and CPU, the disk space of the scratch volume, "
+    "per-user kernel counters shared with the host that this stage does NOT close: open files (nofile), anonymous memory and CPU, the disk space of the scratch volume (a tmpfs the sandbox writes is capped: /tmp, /run and /dev/shm each have a size; the scratch dir is on the caller's TMPDIR), "
     "pipe buffer pages (user_struct.pipe_bufs against fs.pipe-user-pages-soft = 16384 pages on this host: shared per kuid, NOT measured by experiment because exceeding it would degrade the host user's own pipes: UNCONFIRMED), "
     "epoll watches (user_struct.epoll_watches against fs.epoll.max_user_watches = 7049282 on this host: UNCONFIRMED, not measured), "
-    "file descriptors in flight in SCM_RIGHTS messages (user_struct.unix_inflight: UNCONFIRMED), and the process count (RLIMIT_NPROC, ucounts, hierarchical: OPEN, cannot be lowered without breaking fork)",
+    "file descriptors in flight in SCM_RIGHTS messages (user_struct.unix_inflight: UNCONFIRMED), and the system-wide pids budget (RLIMIT_NPROC is capped at 1024 INSIDE the sandbox, see CLOSED_SHARED; the host's pids.max is shared with the caller's shell)",
     "reads of host information through /proc and /etc (readable by the user): /proc/keys and /proc/key-users list the host's keyrings (visible, not usable: keyctl is denied); the sandbox's own /proc/*/environ holds only the minimal environment",
     "a socket created later inside a HELIX_FIXTURE_ROBIND directory (the vetting is a one-time scan of live content)",
     "network egress by a host that gives a new network namespace a route (the namespace is empty; no interface but lo)",
@@ -392,8 +398,9 @@ def cmd_run(args):
         _die("cannot set RLIMIT_CORE: %s" % e)
     # 3b: the per-USER counters that a user namespace does NOT separate (ucounts are hierarchical: MEASURED 2026-12-19, 300 queued real-time signals
     #     in the sandbox raised the HOST user's SigQ from 6 to 305). The kernel compares the whole user's count with the calling task's limit, so a low
-    #     limit bounds what the sandbox can ADD. RLIMIT_NPROC cannot be lowered the same way (the user's existing process count is already above any
-    #     useful value, so fork would fail): it stays an open residual (KNOWN_UNCOVERED).
+    #     limit bounds what the sandbox can ADD. RLIMIT_NPROC cannot be lowered HERE (before bwrap: the user's existing process count is already above any
+    #     useful value, so fork would fail); it is set INSIDE the sandbox instead, by fixture_contain.sh (prlimit --nproc, ds_s7 F7-3: measured, the
+    #     sandbox has its own ucount level, so a limit of 64 allowed 62 forks).
     try:
         for res, val in ((resource.RLIMIT_SIGPENDING, SIGPENDING_CAP), (resource.RLIMIT_MEMLOCK, 0), (resource.RLIMIT_MSGQUEUE, 0)):
             cur_soft, cur_hard = resource.getrlimit(res)
@@ -459,6 +466,8 @@ def cmd_dump(_args):
         print("TRIGGER %s %s :: %s :: %s :: %s" % (r[0], r[3], r[1], r[2], r[4]))
     for r in RESIDUAL_ACCEPTANCE:
         print("RESIDUAL %s %s" % r)
+    for k, v in CLOSED_SHARED:
+        print("CLOSED_SHARED %s :: %s" % (k, v))
     for k in KNOWN_UNCOVERED:
         print("KNOWN_UNCOVERED " + k)
     return 0
@@ -512,7 +521,8 @@ def _res(r, e, ok="OK"):
 
 def cmd_child_test(args):
     """Make each denied call and print `NAME result`. Every call is one that cannot reach request_module even UNFILTERED: zero arguments
-    for the whole-syscall classes, AF_UNIX sockets only, ioctls on /dev/null. Refuses to run with any capability: run it inside
+    for the whole-syscall classes, sockets of the AF_UNIX, AF_INET (protocol 0), AF_NETLINK (route), family 255 and family 0x10001 kinds
+    (each harmless with the filter off), ioctls on /dev/null. Refuses to run with any capability: run it inside
     `bwrap --cap-drop ALL`, or as an ordinary user. `--control` makes the same calls without the filter (the calls that could reach a module
     when unfiltered are skipped) so a result is shown to come from the filter and not from the kernel."""
     if _capeff() != 0 or os.geteuid() == 0:

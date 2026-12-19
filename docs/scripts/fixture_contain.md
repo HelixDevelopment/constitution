@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T01:30:00Z |
+| Last modified | 2026-12-19T03:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -62,3 +62,10 @@ unit test with the compiled-program model check and 25 mutants), `tests/test_fix
 - The launcher sets `RLIMIT_SIGPENDING` 1024, `RLIMIT_MEMLOCK` 0 and `RLIMIT_MSGQUEUE` 0 (the probe asserts them).
 - Every call a probe or `child-test` makes is kernel-safe (cannot reach `request_module()` even without the filter); the unsafe socket cases are checked only by the
   model check. `child-test` is run inside a plain bubblewrap by the tests. See the inventory, revision 6.
+
+## Round 3 of review ds_s7 (revision 4)
+
+- Every writable tmpfs of the sandbox now has a size cap and the probe checks all of them with `statvfs`: `/tmp` 256 MiB, `/run` 64 MiB, `/dev/shm` 32 MiB (a tmpfs of its own over the `--dev` mount); `/dev`
+  itself is read-only. The helper needs `/usr/bin/prlimit` (util-linux; absent means exit 77) and runs the SUT under `prlimit --nproc=1024`, set inside the sandbox.
+- New tests in `tests/test_fixture_containment_channels.sh`: the effect of each cap, the process cap, `--die-with-parent` (SIGKILL the helper, no sandbox process remains) and `--new-session` (a pty leg), each with mutants.
+- `fixture_launch.py dump` also prints `CLOSED_SHARED`. See the inventory, revision 7.

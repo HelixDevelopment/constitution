@@ -89,7 +89,7 @@ if grep -qF 'ERR[?]0;E?]' "$LLOG"; then ok "terminal (F6-4): ESC and BEL bytes w
 H=scripts/lib/fixture_contain.sh; L=scripts/lib/fixture_launch.py
 MUT=(
 "hm1_share_net|$H|base=(--unshare-all --unshare-user|base=(--unshare-all --share-net --unshare-user"
-"hm2_dev_bind|$H|--proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--proc /proc --dev-bind /dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run"
+"hm2_dev_bind|$H|--proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--proc /proc --dev-bind /dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run"
 "hm3_caller_under_dev|$H|--bind \"\$t\" \"\$t\" --remount-ro /|--bind \"\$root\" /dev/ds_s3_caller --bind \"\$t\" \"\$t\" --remount-ro /"
 "hm5_no_pidns|$H|base=(--unshare-all --unshare-user|base=(--unshare-user --unshare-ipc --unshare-uts --unshare-cgroup --unshare-net"
 "hd_no_ipcns|$H|base=(--unshare-all --unshare-user|base=(--unshare-user --unshare-pid --unshare-uts --unshare-cgroup --unshare-net"
@@ -97,11 +97,11 @@ MUT=(
 "hd_no_cgroupns|$H|base=(--unshare-all --unshare-user|base=(--unshare-user --unshare-pid --unshare-ipc --unshare-uts --unshare-net"
 "hd_userns_allowed|$H|--disable-userns |"
 "hd_sys_ro_bind|$H|--tmpfs /run \"\${binds[@]}\"|--tmpfs /run --ro-bind /sys /sys \"\${binds[@]}\""
-"hd_host_proc|$H|--proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--ro-bind /proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run"
+"hd_host_proc|$H|--proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--ro-bind /proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run"
 "hd_hostns_unnamed|$H|--setenv HELIX_FIXTURE_HOSTNS \"\${hostns# }\")|--setenv HELIX_FIXTURE_HOSTNS \"\")"
 "hd_stdin_file|$H|\"\${args[@]}\" </dev/null 2>&1 )|\"\${args[@]}\" <\"\$launcher\" 2>&1 )"
 "hd_root_writable|$H|--bind \"\$t\" \"\$t\" --remount-ro /|--bind \"\$t\" \"\$t\""
-"hd_tmp_host|$H|--proc /proc --dev /dev --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--proc /proc --dev /dev --bind /tmp /tmp --tmpfs /run"
+"hd_tmp_host|$H|--proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --size 268435456 --tmpfs /tmp --size 67108864 --tmpfs /run|--proc /proc --dev /dev --size 33554432 --tmpfs /dev/shm --bind /tmp /tmp --tmpfs /run"
 "hd_etc_rw|$H|binds=(--ro-bind /usr /usr --ro-bind /etc /etc)|binds=(--ro-bind /usr /usr --bind /etc /etc)"
 "hd_no_hostname_unshare|$H|--hostname fixture|--hostname fixture --ro-bind /sys/kernel /sys/kernel"
 "ln_fd_leak|$L|    close_fds()  # step 1|    pass"
@@ -132,6 +132,15 @@ MUT=(
 "hd_tmp_nosize|$H|--size 268435456 |"
 "hd_run_nosize|$H|--size 67108864 |"
 "hd_tmp_size_huge|$H|--size 268435456 |--size 17179869184 "
+"hd_run_size_huge|$H|--size 67108864 |--size 17179869184 "
+"hd_shm_nosize|$H|--size 33554432 |"
+"hd_shm_size_huge|$H|--size 33554432 |--size 17179869184 "
+"hd_dev_rw|$H|--remount-ro / --remount-ro /dev|--remount-ro /"
+"hd_shm_absent|$H|--size 33554432 --tmpfs /dev/shm |"
+"hd_extra_tmpfs_nosize|$H|--tmpfs /run \"\${binds[@]}\"|--tmpfs /run --tmpfs /var \"\${binds[@]}\""
+"hd_extra_tmpfs_sized|$H|--tmpfs /run \"\${binds[@]}\"|--tmpfs /run --size 1073741824 --tmpfs /mnt \"\${binds[@]}\""
+"hd_nproc_unset|$H|/usr/bin/prlimit --nproc=1024 -- |"
+"hd_nproc_huge|$H|--nproc=1024|--nproc=100000"
 "ln_siocgifbr_allowed|$L|(\"TIOCGSID\", 0x5429), |(\"TIOCGSID\", 0x5429), (\"SIOCGIFBR\", 0x8940), "
 "ln_siocgifvlan_allowed|$L|(\"TIOCGSID\", 0x5429), |(\"TIOCGSID\", 0x5429), (\"SIOCGIFVLAN\", 0x8982), "
 "ln_io_setup_allowed|$L|\"io_setup\", \"io_destroy\",|\"io_destroy\","
@@ -177,6 +186,180 @@ mutrun() { # mutrun <spec> <expect: probe|obs>
 }
 for m in "${MUT[@]}"; do mutrun "$m" probe; done
 for m in "${OBS[@]}"; do mutrun "$m" obs; done
+
+# ---- ds_s7 F7-1: the effect of every writable tmpfs cap, and the read-only /dev, measured from INSIDE; F7-3: the process cap ----
+cat >"$S/effects_stub.sh" <<'STUB'
+#!/usr/bin/env bash
+if [ "${HELIX_FIXTURE_CONTAINED:-}" != 1 ]; then bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" run "${BASH_SOURCE[0]}" "$@"; exit $?; fi
+bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" probe || exit 2
+/usr/bin/python3 -I - <<'PY'
+import errno, os, sys, time
+MIB = 1 << 20
+# /tmp (256 MiB) is read by statvfs only (the probe): filling it would put a quarter of a GiB on the host's RAM for the test
+for mp, cap in (("/dev/shm", 32 * MIB), ("/run", 64 * MIB)):
+    n, err = 0, "none"
+    try:
+        fd = os.open(mp + "/fill", os.O_CREAT | os.O_WRONLY, 0o600)
+        chunk = b"\0" * MIB
+        while n < cap + 4 * MIB:
+            n += os.write(fd, chunk)
+    except OSError as e:
+        err = errno.errorcode.get(e.errno, str(e.errno))
+    print("FILL %s written_mib=%d error=%s cap_mib=%d" % (mp, n // MIB, err, cap // MIB))
+try:
+    os.close(os.open("/dev/ds8_new", os.O_CREAT | os.O_WRONLY, 0o600)); print("DEVCREATE ok")
+except OSError as e:
+    print("DEVCREATE error=%s" % errno.errorcode.get(e.errno, e.errno))
+kids, err = 0, "none"
+try:
+    while kids < 5000:
+        if os.fork() == 0:
+            time.sleep(2); os._exit(0)
+        kids += 1
+except OSError as e:
+    err = errno.errorcode.get(e.errno, str(e.errno))
+print("FORKS %d error=%s" % (kids, err))
+PY
+STUB
+stubleg effects "$S/effects_stub.sh"; legrun effects
+if [ "$LRC" = 0 ] && grep -q '^FILL /dev/shm written_mib=3[0-9] error=ENOSPC' "$LLOG" && grep -q '^FILL /run written_mib=6[0-9] error=ENOSPC' "$LLOG"; then
+    ok "tmpfs caps (F7-1): writes to /dev/shm stop at ENOSPC at its 32 MiB cap and to /run at its 64 MiB cap ($(grep -h '^FILL' "$LLOG" | tr '\n' ' '))"
+else ko "tmpfs cap effect: rc=$LRC — $(grep -h '^FILL' "$LLOG" | tr '\n' ' ') $(tail -n 2 "$LLOG" | tr '\n' ' ')"; fi
+if grep -q '^DEVCREATE error=EROFS' "$LLOG"; then ok "tmpfs (F7-1): /dev is read-only inside the sandbox (create fails with EROFS)"; else ko "/dev is writable: $(grep -h DEVCREATE "$LLOG")"; fi
+nf="$(sed -n 's/^FORKS \([0-9]*\) error=EAGAIN.*/\1/p' "$LLOG")"
+if [ -n "$nf" ] && [ "$nf" -ge 900 ] && [ "$nf" -le 1024 ]; then ok "process cap (F7-3): fork stops at EAGAIN after $nf children (cap 1024 inside the sandbox)"; else ko "process cap: $(grep -h '^FORKS' "$LLOG")"; fi
+
+# ---- ds_s7 F7-2: --die-with-parent. SIGKILL the helper this test started; no sandbox process may remain. Control needle: the scan sees the
+# sandbox before the kill. Only the pid this function started is signalled (verified by /proc cmdline, always > 1). ----
+cat >"$S/orphan_stub.sh" <<'STUB'
+#!/usr/bin/env bash
+if [ "${HELIX_FIXTURE_CONTAINED:-}" != 1 ]; then bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" run "${BASH_SOURCE[0]}" "$@"; exit $?; fi
+echo ORPHAN_STARTED; sleep 12; echo ORPHAN_DONE
+STUB
+sandbox_procs() { # count the processes whose command line names this leg's scratch parent ($1); the needle is passed in the ENVIRONMENT, not argv
+    NEEDLE="$1" /usr/bin/python3 -I -c '
+import os
+n, me = os.environ["NEEDLE"], os.getpid()
+c = 0
+for p in os.listdir("/proc"):
+    if p.isdigit() and int(p) != me:
+        try: cl = open("/proc/%s/cmdline" % p, "rb").read().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError: continue
+        if n in cl: c += 1
+print(c)'
+}
+orphanleg() { # orphanleg <name> <expect: gone|alive> [<file> <old> <new>]
+    local n="$1" want="$2" hp pre post i cl
+    stubleg "o_$n" "$S/orphan_stub.sh"; [ $# -lt 5 ] || hmf "$3" "$4" "$5"
+    local lg="$S/logs/o_$n.log"
+    ( cd "$LD" && exec env HOME="$LR/home" TMPDIR="$LD/tmpdir" bash "$LD/scripts/lib/fixture_contain.sh" run "$LD/$SUT" ) >"$lg" 2>&1 </dev/null &
+    hp=$!
+    for i in $(seq 150); do grep -q ORPHAN_STARTED "$lg" 2>/dev/null && break; sleep 0.2; done
+    pre="$(sandbox_procs "$LD/tmpdir")"
+    cl="$(tr '\0' ' ' <"/proc/$hp/cmdline" 2>/dev/null)"
+    case "$cl" in *fixture_contain.sh*) [ "$hp" -gt 1 ] && kill -KILL "$hp" ;; *) ko "orphan $n: pid $hp is not our helper ($cl); nothing signalled"; return ;; esac
+    wait "$hp" 2>/dev/null
+    post=-1
+    for i in $(seq 25); do post="$(sandbox_procs "$LD/tmpdir")"; [ "$post" = 0 ] && break; sleep 0.2; done   # up to 5 s
+    # the payload ends by itself after 12 s: wait for it so that nothing writes into the scratch dir while it is removed
+    for i in $(seq 70); do [ "$(sandbox_procs "$LD/tmpdir")" = 0 ] && break; sleep 0.2; done
+    if [ "${pre:-0}" -lt 1 ] || ! grep -q ORPHAN_STARTED "$lg"; then ko "orphan $n: the control needle failed (alive before the kill: $pre; started: $(grep -c ORPHAN_STARTED "$lg"))"; return; fi
+    if [ "$want" = gone ]; then
+        if [ "$post" = 0 ]; then ok "lifetime (F7-2): after SIGKILL of the helper no sandbox process remains within 5 s ($pre were alive before)"
+        else ko "lifetime: $post sandbox processes survive the SIGKILL of the helper"; fi
+    else
+        if [ "$post" -gt 0 ]; then ok "mutant $n: refused by the lifetime leg ($post sandbox processes outlive the helper)"
+        else ko "mutant $n SURVIVED: no sandbox process outlived the helper"; survivors+=("$n"); fi
+    fi
+}
+orphanleg control gone
+orphanleg hd_no_die_with_parent alive "$H" "--disable-userns --die-with-parent --new-session" "--disable-userns --new-session"
+
+# ---- ds_s7 F7-2 (header claim "terminal"): --new-session. A pty as the CONTROLLING terminal of the helper; the sandbox must not open /dev/tty ----
+cat >"$S/tty_stub.sh" <<'STUB'
+#!/usr/bin/env bash
+if [ "${HELIX_FIXTURE_CONTAINED:-}" != 1 ]; then bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" run "${BASH_SOURCE[0]}" "$@"; exit $?; fi
+if ( exec 3</dev/tty ) 2>/dev/null; then echo TTY=open; else echo TTY=none; fi
+STUB
+cat >"$S/pty_run.py" <<'PY'
+import fcntl, os, pty, select, signal, sys, termios, time
+cmd = sys.argv[1:]
+mfd, sfd = pty.openpty()
+pid = os.fork()
+if pid == 0:
+    os.close(mfd); os.setsid(); fcntl.ioctl(sfd, termios.TIOCSCTTY, 0)
+    for f in (0, 1, 2): os.dup2(sfd, f)
+    if sfd > 2: os.close(sfd)
+    os.execvp(cmd[0], cmd)
+os.close(sfd)
+buf, t0 = bytearray(), time.time()
+while time.time() - t0 < 60:
+    r, _, _ = select.select([mfd], [], [], 0.5)
+    if r:
+        try: d = os.read(mfd, 65536)
+        except OSError: break
+        if not d: break
+        buf += d
+    elif os.waitpid(pid, os.WNOHANG)[0] == pid: break
+else:
+    if pid > 1: os.kill(pid, signal.SIGKILL)
+sys.stdout.write(buf.decode("latin-1").replace("\r", ""))
+PY
+ttyleg() { # ttyleg <name> <expect: none|open> [<file> <old> <new>]
+    local n="$1" want="$2" got
+    stubleg "t_$n" "$S/tty_stub.sh"; [ $# -lt 5 ] || hmf "$3" "$4" "$5"
+    got="$( cd "$LD" && env HOME="$LR/home" TMPDIR="$LD/tmpdir" /usr/bin/python3 -I "$S/pty_run.py" bash "$LD/$SUT" 2>&1 | grep -o 'TTY=[a-z]*' | head -1 )"
+    if [ "$want" = none ] && [ "$got" = TTY=none ]; then ok "terminal (F7-2): with a controlling pty, /dev/tty cannot be opened inside the sandbox"
+    elif [ "$want" = open ] && [ "$got" = TTY=open ]; then ok "mutant $n: observed by the terminal leg (the sandbox opens /dev/tty)"
+    elif [ "$want" = open ]; then ko "mutant $n SURVIVED: the leg did not see /dev/tty open ($got)"; survivors+=("$n")
+    else ko "terminal: /dev/tty is reachable from the sandbox ($got)"; fi
+}
+ctl="$(cd "$S" && /usr/bin/python3 -I "$S/pty_run.py" bash -c 'if ( exec 3</dev/tty ) 2>/dev/null; then echo TTY=open; else echo TTY=none; fi' 2>&1 | grep -o 'TTY=[a-z]*' | head -1)"
+if [ "$ctl" = TTY=open ]; then ok "terminal control: the pty runner gives a process /dev/tty (the leg can see the channel)"; else ko "terminal control: the pty runner has no controlling terminal ($ctl)"; fi
+ttyleg control none
+ttyleg hd_no_new_session open "$H" "--die-with-parent --new-session" "--die-with-parent"
+
+# ---- ds_s7 round 3 (mutants by property over the helper's argument line): the environment the sandbox starts with ----
+cat >"$S/env_stub.sh" <<'STUB'
+#!/usr/bin/env bash
+if [ "${HELIX_FIXTURE_CONTAINED:-}" != 1 ]; then bash "$(dirname -- "${BASH_SOURCE[0]}")/../lib/fixture_contain.sh" run "${BASH_SOURCE[0]}" "$@"; exit $?; fi
+t="${HELIX_FIXTURE_T:-}"
+echo "ENV_PWD_IS_T=$([ -n "$t" ] && [ "$PWD" = "$t" ] && echo yes || echo no)"
+echo "ENV_HOME_UNDER_T=$([ -n "$t" ] && [ "$HOME" = "$t/home" ] && echo yes || echo no)"
+echo "ENV_TMPDIR_IS_T=$([ -n "$t" ] && [ "$TMPDIR" = "$t" ] && echo yes || echo no)"
+echo "ENV_PATH=$PATH"
+echo "ENV_CALLER_SET=$([ -n "${HELIX_FIXTURE_CALLER:-}" ] && [ -d "$HELIX_FIXTURE_CALLER" ] && echo yes || echo no)"
+echo "ENV_MOUNTS_SET=$([ -n "${HELIX_FIXTURE_MOUNTS:-}" ] && echo yes || echo no)"
+echo "ENV_PASSNAMES_SET=$([ "${HELIX_FIXTURE_PASSNAMES+x}" = x ] && echo yes || echo no)"
+echo "ENV_HOSTNAME=$(cat /proc/sys/kernel/hostname)"
+echo "ENV_ETC_PRESENT=$([ -r /etc/passwd ] && echo yes || echo no)"
+STUB
+envleg() { # <name> <want yes: control> or mutant <name> <old> <new> <expected-token>
+    local n="$1"; shift
+    stubleg "$n" "$S/env_stub.sh"
+    [ $# -eq 0 ] || hmf "$H" "$1" "$2"
+    legrun "$n"
+}
+envleg env_control
+if [ "$LRC" = 0 ] && hasmsg ENV_PWD_IS_T=yes && hasmsg ENV_HOME_UNDER_T=yes && hasmsg ENV_TMPDIR_IS_T=yes && hasmsg 'ENV_PATH=/usr/bin:/bin$' && hasmsg ENV_CALLER_SET=yes && hasmsg ENV_MOUNTS_SET=yes && hasmsg ENV_PASSNAMES_SET=yes && hasmsg ENV_HOSTNAME=fixture && hasmsg ENV_ETC_PRESENT=yes; then
+    ok "environment (round 3): cwd, HOME, TMPDIR, PATH, caller, mounts, pass-list, hostname and /etc are exactly what the helper declares"
+else ko "env_control: rc=$LRC — $(grep -E 'ENV_|fixture_contain' "$LLOG" | tr '\n' ' ' | cut -c1-300)"; fi
+envmut() { # <name> <old> <new> <token that must differ>
+    local n="$1" tok="$4"
+    envleg "$n" "$2" "$3"
+    if [ "$LRC" != 0 ] || ! hasmsg "$tok"; then ok "mutant $n: observed by the environment leg (rc=$LRC; '$tok' no longer holds)"
+    else ko "mutant $n SURVIVED: the environment leg still sees '$tok'"; survivors+=("$n"); fi
+}
+# the leg's token must be absent from the mutant's output: invert by checking the wanted line is missing
+envmut hd_env_no_chdir '--chdir "$t" --clearenv' '--clearenv' 'ENV_PWD_IS_T=yes'
+envmut hd_env_home_caller '--setenv HOME "$t/home"' '--setenv HOME "/nonexistent"' 'ENV_HOME_UNDER_T=yes'
+envmut hd_env_tmpdir_caller '--setenv TMPDIR "$t"' '--setenv TMPDIR "/tmp"' 'ENV_TMPDIR_IS_T=yes'
+envmut hd_env_path_other '--setenv PATH /usr/bin:/bin' '--setenv PATH /usr/bin:/bin:/opt' 'ENV_PATH=/usr/bin:/bin$'
+envmut hd_env_no_caller '--setenv HELIX_FIXTURE_CALLER "$root"' '--setenv HELIX_FIXTURE_CALLER ""' 'ENV_CALLER_SET=yes'
+envmut hd_env_no_mounts '--setenv HELIX_FIXTURE_MOUNTS "$mounts"' '--setenv HELIX_FIXTURE_MOUNTS ""' 'ENV_MOUNTS_SET=yes'
+envmut hd_env_no_passnames 'envargs+=(--setenv HELIX_FIXTURE_PASSNAMES "${passnames# }")' ':' 'ENV_PASSNAMES_SET=yes'
+envmut hd_env_no_hostname '--hostname fixture' '--hostname other' 'ENV_HOSTNAME=fixture'
+envmut hd_env_no_etc '--ro-bind /etc /etc' '--ro-bind /usr /usr2' 'ENV_ETC_PRESENT=yes'
 
 # equivalent mutant (documented, not a survivor): with --unshare-user bubblewrap already leaves a non-root sandbox with no capabilities
 stubleg eqv_cap; hmf "$H" "--cap-drop ALL --hostname" "--hostname"; legrun eqv_cap
