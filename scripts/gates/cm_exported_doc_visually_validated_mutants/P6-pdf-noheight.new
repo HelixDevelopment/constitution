@@ -1,1 +1,1 @@
-print (ok ? "yes" : "no")
+if (1) { print

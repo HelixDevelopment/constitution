@@ -1,1 +1,0 @@
-printf '%s' "$txt" | html_titles | head -n 1 | norm | grep -Fx -- "$want" >/dev/null

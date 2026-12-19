@@ -81,7 +81,7 @@ mkfx_pdfchecked(){ mkpair "$FX/pdfchecked/a" "Alpha Report" "Alpha Report" "Alph
 mkfx_pdftrust() { mkpair "$FX/pdftrust/a" "Alpha Report" "Alpha Report" "Something Else Entirely"; }
 mkfx_otherdoc() { mkpair "$FX/otherdoc/a" "Notes" "Footnotes and Errata"; }
 mkfx_pandoctitle(){ mkdir -p "$FX/pandoctitle/a"; printf '# Alpha Report\n\nbody\n' > "$FX/pandoctitle/a/doc.md"
-    { printf '<html><body><h1 class="title">doc</h1>\n<h1>Introduction</h1><h1 id="alpha-report">Alpha Report</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/pandoctitle/a/doc.html"; }
+    { printf '<html><body><h1 class="title">doc</h1>\n<h1 id="alpha-report">Alpha Report</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/pandoctitle/a/doc.html"; }
 mkfx_nonascii() { mkdir -p "$FX/nonascii/a" "$FX/nonascii/b"; printf '# Заголовок\n\nbody\n' > "$FX/nonascii/a/doc.md"; write_html "$FX/nonascii/a/doc.html" 'Заголовок'
     printf '# Заголовок Notes\n\nbody\n' > "$FX/nonascii/b/doc.md"; write_html "$FX/nonascii/b/doc.html" 'Другое Notes'; }
 mkfx_pdfsub()   { mkpair "$FX/pdfsub/a" "Notes" "Notes" "Footnotes and Errata"; }
@@ -99,7 +99,7 @@ mkfx_f_tab()    { mkdoc f_tab '#\tAlpha Report\n\nbody\n'; }
 mkfx_f_indent() { mkdoc f_indent '    # Code Line\n\n# Alpha Report\n\nbody\n'; }
 mkfx_f_h1case() { mkdir -p "$FX/f_h1case/a"; printf '# Alpha Report\n\nbody\n' > "$FX/f_h1case/a/doc.md"; { printf '<html><body><H1 ID=x>Alpha Report</H1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/f_h1case/a/doc.html"; }
 mkfx_f_nument() { mkdoc f_nument '# Alpha \xe2\x80\x94 Beta\n\nbody\n' 'Alpha &#8212; Beta'; }
-mkfx_f_second() { mkdir -p "$FX/f_second/a"; printf '# Alpha Report\n\n# Shared Heading\n' > "$FX/f_second/a/doc.md"; { printf '<html><body><h1>Other Document</h1><h1>Shared Heading</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/f_second/a/doc.html"; }
+mkfx_f_second() { mkdir -p "$FX/f_second/a"; printf '# Alpha Report\n\n# Shared Heading\n' > "$FX/f_second/a/doc.md"; { printf '<html><body><h1>Shared Heading</h1><h1>Other Document</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/f_second/a/doc.html"; }
 mkfx_f_crlf()   { mkdoc f_crlf 'Alpha Report\r\n============\r\n\r\nbody\r\n'; mkdir -p "$FX/f_crlf/b"; printf -- '---\r\n# yaml comment\r\n---\r\n# Alpha Report\r\n\r\nbody\r\n' > "$FX/f_crlf/b/doc.md"; write_html "$FX/f_crlf/b/doc.html" 'Alpha Report'; }
 mkfx_shift2()   { :; }
 mkfx_sigpipe()  { mkdir -p "$FX/sigpipe/a"; printf '# Alpha Report\n\nbody\n' > "$FX/sigpipe/a/doc.md"
@@ -125,12 +125,24 @@ mkfx_e_long()  { mkexp e_long doc '# A Very Long Document Title That Certainly W
 mkfx_e_wrapsib(){ mkexp e_wrapsib Status '# CodeGraph — Status\n\nbody\n'; other_twin e_wrapsib Status '# CodeGraph — Status Summarisation\n\nbody\n' pdf; }
 mkfx_e_samename_html(){ mkexp e_samename_html Status '# Status\n\nbody\n'; other_twin e_samename_html Status '# Feature B Status\n\nbody\n' html; }
 mkfx_e_samename_pdf(){ mkexp e_samename_pdf Status '# Status\n\nbody\n'; other_twin e_samename_pdf Status '# Feature B Status\n\nbody\n' pdf; }
-mkfx_e_bodyblock(){ mkexp e_bodyblock Fixed '# Fixed\n\nbody\n'; other_twin e_bodyblock Fixed '# Other Doc\n\nFixed\n\nbody\n' pdf; }
+mkfx_e_bodyblock(){ mkexp e_bodyblock Fixed '# Fixed\n\nbody\n'; other_twin e_bodyblock Fixed '# Other Doc\n\nbody\n\nFixed\n' pdf; }
+mkfx_e_bodyfirst(){ mkexp e_bodyfirst Fixed '# Fixed\n\nbody\n'; other_twin e_bodyfirst Fixed 'Fixed\n\n# Other Doc\n\nbody\n' pdf; }
+mkfx_e_laterh1_pdf(){ mkexp e_laterh1_pdf Fixed '# Fixed\n\nbody\n'; other_twin e_laterh1_pdf Fixed '# Release Notes\n\nOne.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n\nSix.\n\n# Fixed\n\nbody\n' pdf; }
+mkfx_e_laterh1_html(){ mkexp e_laterh1_html Fixed '# Fixed\n\nbody\n'; other_twin e_laterh1_html Fixed '# Release Notes\n\nOne.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n\nSix.\n\n# Fixed\n\nbody\n' html; }
+mkfx_e_h2only(){ mkexp e_h2only Status '# Status\n\nbody\n'; other_twin e_h2only Status '## Status\n\nbody\n' pdf; }
+mkfx_e_paronly(){ mkexp e_paronly Notes '# Plan\n\nbody\n'; other_twin e_paronly Notes 'Plan\n\nbody text here\n' pdf; }
+filler() { local i; for i in $(seq 1 "$1"); do printf 'Filler paragraph number %s of the document.\\n\\n' "$i"; done; }
+mkfx_e_lateh1(){ mkexp e_lateh1 Status '# Status\n\nbody\n'; other_twin e_lateh1 Status "## Status\\n\\n$(filler 170)# Status\\n" pdf; }
+mkfx_e_page2(){ mkexp e_page2 doc "$(filler 30)# Alpha Report\\n\\nbody\\n"; }
+mkfx_f_titleid(){ mkdir -p "$FX/f_titleid/a"; printf '# Alpha Report\n\nbody\n' > "$FX/f_titleid/a/doc.md"
+    { printf '<html><body><!--'; head -c 2000 /dev/zero | tr '\0' x; printf -- '--><h1 class="title">doc</h1>\n<h1 id="title-case">Alpha Report</h1></body></html>\n'; } > "$FX/f_titleid/a/doc.html"; }
+mkfx_f_unterm(){ mkdir -p "$FX/f_unterm/a"; printf '# Alpha Report\n\nbody\n' > "$FX/f_unterm/a/doc.md"
+    { printf '<html><body><!--'; head -c 2000 /dev/zero | tr '\0' x; printf -- '--><h1 class="title">Alpha Report\n'; } > "$FX/f_unterm/a/doc.html"; }
 mkfx_f_fenceind(){ mkdoc f_fenceind '  ```\n# Code Line\n  ```\n# Alpha Report\n\nbody\n'; }
 mkfx_f_fmanywhere(){ mkdoc f_fmanywhere 'An introduction paragraph.\n\n---\n\n# Alpha Report\n\nbody\n'; }
-for _p in f_fenceind f_fmanywhere f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_h1case f_nument f_second f_crlf shift2 sigpipe entity code digit htmlfloor pdffloor walkfail qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc pandoctitle nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
+for _p in f_fenceind f_fmanywhere f_titleid f_unterm f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_h1case f_nument f_second f_crlf shift2 sigpipe entity code digit htmlfloor pdffloor walkfail qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc pandoctitle nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
 unset _p
-if [ "$have_exp" -eq 1 ]; then for _p in e_ok e_fm e_notice e_long e_wrapsib e_samename_html e_samename_pdf e_bodyblock; do mk_once "$_p"; done; fi
+if [ "$have_exp" -eq 1 ]; then for _p in e_ok e_fm e_notice e_long e_wrapsib e_samename_html e_samename_pdf e_bodyblock e_bodyfirst e_laterh1_pdf e_laterh1_html e_h2only e_paronly e_lateh1 e_page2; do mk_once "$_p"; done; fi
 unset _p
 
 # a bash gate copy that sends TERM to itself just before the statement matching $2 (a deterministic signal injection)
@@ -154,9 +166,9 @@ probe() { # <probe> <gate> -> prints the outcome line
         scratchdefect) PATH="$FX/scratchdefect/shim:$PATH" run "$g" --root "$FX/scratchdefect" --quiet; res ;;
         shift) RUN_TO=8 run "$g" --no-pdf --root; res ;;
         shift2) RUN_TO=8 run "$g" --no-pdf --min-bytes; res ;;
-        f_setext|f_fenceind|f_fmanywhere|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_second) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
+        f_setext|f_fenceind|f_fmanywhere|f_titleid|f_unterm|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_second) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
         f_crlf) run "$g" --root "$FX/f_crlf" --no-pdf --quiet; res ;;
-        e_ok|e_fm|e_notice|e_long|e_wrapsib|e_samename_pdf|e_bodyblock) run "$g" --root "$FX/$p" --quiet; res ;;
+        e_ok|e_fm|e_notice|e_long|e_wrapsib|e_samename_pdf|e_bodyblock|e_bodyfirst|e_laterh1_pdf|e_laterh1_html|e_h2only|e_paronly|e_lateh1|e_page2) run "$g" --root "$FX/$p" --quiet; res ;;
         e_samename_html) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
         sigpipe) local i npass=0; for i in $(seq 1 20); do run "$g" --root "$FX/sigpipe" --no-pdf --quiet; [ "$TOK" = PASS ] && npass=$((npass + 1)); done; echo "pass-of-20=$npass" ;;
         termwalk) inject_copy "$g" "mapfile" "$WORK/inj_walk.sh"; run "$WORK/inj_walk.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
@@ -179,8 +191,8 @@ probe() { # <probe> <gate> -> prints the outcome line
 }
 # the documented outcome of each probe on the INTACT gate
 expect() { case "$1" in
-    entity|code|h2first|pandoctitle|htmlfloor|pdffloor|pdftrust_unused|f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_crlf|f_fenceind|f_fmanywhere|e_ok|e_fm|e_notice|e_long) echo 'rc=0 tok=PASS' ;;
-    f_second|e_wrapsib|e_samename_html|e_samename_pdf|e_bodyblock) echo 'rc=1 tok=FAIL' ;;
+    entity|code|h2first|pandoctitle|htmlfloor|pdffloor|pdftrust_unused|f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_crlf|f_fenceind|f_fmanywhere|f_titleid|e_page2|e_ok|e_fm|e_notice|e_long) echo 'rc=0 tok=PASS' ;;
+    f_second|f_unterm|e_wrapsib|e_samename_html|e_samename_pdf|e_bodyblock|e_bodyfirst|e_laterh1_pdf|e_laterh1_html|e_h2only|e_paronly|e_lateh1) echo 'rc=1 tok=FAIL' ;;
     shift2) echo 'rc=2 tok=BLIND' ;;
     sigpipe) echo 'pass-of-20=20' ;;
     digit|otherdoc|qareports|github|pdfsub|pdftrust) echo 'rc=1 tok=FAIL' ;;
@@ -199,8 +211,9 @@ expect() { case "$1" in
 esac; }
 needs() { # <probe> -> prints a reason when this host cannot run it
     case "$1" in
-        pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect|e_ok|e_fm|e_notice|e_long|e_wrapsib|e_samename_pdf|e_bodyblock) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
-        e_samename_html) [ "$have_exp" -eq 1 ] || echo "pandoc, weasyprint or python3 is absent" ;;
+        e_samename_html|e_laterh1_html) [ "$have_exp" -eq 1 ] || echo "pandoc, weasyprint or python3 is absent" ;;
+        pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
+        e_*) { [ "$have_pdf" -eq 1 ] && [ "$have_exp" -eq 1 ]; } || echo "pdftotext, pandoc, weasyprint or python3 is absent (the exporter probes need all four)" ;;
         walkfail) [ "$is_root" -eq 0 ] || echo "running as root: chmod 000 does not make a directory unreadable" ;;
         groupterm) command -v setsid >/dev/null 2>&1 || echo "setsid is absent" ;;
     esac; }
@@ -248,7 +261,7 @@ else
         n_self_bad=0; n_cross_bad=0; n_cross=0; x=0
         for a in "${RP[@]}"; do for b in "${RP[@]}"; do
             x=$((x + 1)); d="$WORK/cx/$x"; mkdir -p "$d"
-            cp -- "$REPO/$a.md" "$d/doc.md"; cp -- "$REPO/$a.html" "$d/doc.html"; cp -- "$REPO/$b.pdf" "$d/doc.pdf"
+            sa="$(basename -- "$a")"; cp -- "$REPO/$a.md" "$d/$sa.md"; cp -- "$REPO/$a.html" "$d/$sa.html"; cp -- "$REPO/$b.pdf" "$d/$sa.pdf"
             run "$GATE" --root "$d" --quiet
             if [ "$a" = "$b" ]; then [ "$TOK" = PASS ] || { n_self_bad=$((n_self_bad + 1)); echo "     self pair $a: $(res)"; }
             else n_cross=$((n_cross + 1)); [ "$TOK" = FAIL ] || { n_cross_bad=$((n_cross_bad + 1)); echo "     ACCEPTED: source+html of $a with the PDF of $b: $(res)"; }; fi

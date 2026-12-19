@@ -19,8 +19,6 @@ V2-pdfchecked	pdfchecked	PDF-CHECKED counter never incremented
 V4-keepname	otherdir	a failed mkdir no longer clears needle_dir (cleanup deletes another party's entry)
 V5-anyhash	h2first	H1 taken from the first line starting with #
 V6-pdf-trusts-html	pdftrust	PDF arm accepted when the HTML twin carries the H1
-N1-anywhere	otherdoc	HTML twin compared by searching the phrase anywhere in its text
-N2-first-h1	pandoctitle	only the first <h1> element is compared
 N3-asciionly	nonascii	normaliser drops every non-ASCII byte again
 N4-shiftguard	shift	a missing value after --root is not refused
 N5-childtrap	groupterm	the creating child no longer ignores HUP INT TERM
@@ -37,15 +35,28 @@ X11-fm-dots-off	f_fmdots	front matter closed only by ---
 X12-numeric-entity-off	f_nument	numeric entities no longer folded
 X13-h1-all-headings	f_second	every # heading taken as the H1 (false PASS)
 X14-control-substring-h1	otherdoc	HTML identity by substring
-S1-sigpipe-q	sigpipe	early-exiting grep -q under pipefail (SIGPIPE 141: false H1-ABSENT)
 C1-crlf-off	f_crlf	CRLF not stripped in h1_of
 F1-fence-anyclose	f_fencemix	a fence closes on any fence line
-N6-pdfwhole	e_wrapsib	PDF compared by searching the phrase anywhere inside a block (a longer sibling title accepted)
-RB04-pdf-blockprefix	e_wrapsib	PDF block accepted when the H1 is only a prefix of it (reviewer mutant RB04)
-P2-stem-not-skipped	e_samename_pdf	the stem-title block of the PDF counts as identity
 P3-h1title-not-skipped	e_samename_html	the pandoc <h1 class="title"> stem element counts as identity
-P4-pdf-leadwindow	e_notice	PDF identity searched only in the first 2 blocks (a lead window; replaces reviewer mutants RB01/RB02)
 P5-pdf-nojoin	e_long	words of a PDF layout block not joined into one string
 RB08-fence-unindent	f_fenceind	an indented fence opener no longer recognised (reviewer mutant RB08)
 RB10-fm-anywhere	f_fmanywhere	front matter opened by a --- anywhere before the first heading (reviewer mutant RB10)
-P6-pdf-noheight	e_bodyblock	PDF block accepted although it is not set in the largest type (a body cell equal to the H1)
+S1-sigpipe-head	sigpipe	early-exiting head -n 1 in the HTML arm under pipefail (SIGPIPE 141: false H1-ABSENT)
+N1-anywhere	otherdoc	HTML twin compared by searching the phrase anywhere in its text
+N2-any-h1	e_laterh1_html	HTML identity accepted from ANY non-title <h1>, not only the first (a later H1 of another document passes)
+N6-pdfwhole	e_wrapsib	PDF compared by searching the phrase anywhere inside the first largest block (a longer sibling title accepted)
+RB04-pdf-blockprefix	e_wrapsib	PDF block accepted when the H1 is only a prefix of it (reviewer mutant RB04)
+P2-stem-not-skipped	e_samename_pdf	the title-metadata block of the PDF is never skipped for matching
+P4-pdf-leadwindow	e_notice	PDF identity searched only in the first 2 blocks (a lead window)
+P6-pdf-noheight	e_bodyfirst	PDF identity taken from any block, not the largest type (a body cell equal to the H1)
+P7-pdf-firstblock-only	e_fm	PDF identity taken only from the first block after the title block (material above the H1 breaks a correct twin)
+RM01-pages1	e_page2	PDF window narrowed to page 1 (reviewer mutant RM01)
+RM02-htmlskip-anytitle	f_titleid	HTML title-metadata skip broadened to any <h1> tag mentioning title (reviewer mutant RM02)
+RM03-halfsize	e_h2only	largest-type rule relaxed to half the largest type (reviewer mutant RM03)
+RM05-stem-anywhere	e_ok	every block equal to the file stem is skipped, not only the title block (reviewer mutant RM05)
+RM06-stem-raw	e_h2only	file stem compared un-normalised (reviewer mutant RM06)
+RM07-top-without-title	e_h2only	the largest type is measured without the title-metadata block (reviewer mutant RM07 and finding C-2, restated for the new matcher)
+RM09-flow-unit	e_long	layout unit is the flow, not the block (reviewer mutant RM09)
+RM10-ymax-height	e_bodyblock	block height read as the line yMax position (reviewer mutant RM10)
+RM11-ok-without-top	e_h2only	largest-type rule waived for three blocks or fewer (reviewer mutant RM11)
+RM12-skip-ignores-unterminated	f_unterm	an unterminated title-metadata <h1 class=title> is printed (reviewer mutant RM12)

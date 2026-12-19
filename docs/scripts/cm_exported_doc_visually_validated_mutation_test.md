@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T18:39:01Z |
+| Last modified | 2026-12-19T21:15:00Z |
 | Status | active |
 
 ## Table of contents
@@ -82,3 +82,5 @@ The WALK class table gained axes (cells derive from the axis, not from single de
 `cm_exported_doc_visually_validated_reviewer_mutants_test.sh` replays the 19 mutants of review G6S-R5, 8 mutants of the round-6 changes and 18 of fix round 1 (the 14 reviewer mutants of review G6V2-R1 plus 4 more), and a cross-pair matrix over the real documents, from `scripts/gates/cm_exported_doc_visually_validated_mutants/` (`NAME.old` replaced by `NAME.new` once in the gate; `index.tsv` names each mutant's probe). A probe runs a small real tree through the real gate; the intact gate must give its documented outcome and the mutant a different one. A probe needing `pdftotext`, a non-root user or `setsid` is skipped with a printed reason, never counted as a pass. The RA8 visited-count check (`n_seen` against `total_md`) can only catch a loop that ends early; it cannot see a loop that visits too many files, which cannot happen because `n_seen` gets one increment per array element.
 
 Fix round 2 (review G6V2-B): the PDF arm now reads `pdftotext -bbox-layout -l 2` and decides identity from layout blocks, so every hand-made extractor in this test emits the same block markup (`<block>`, `<line>`, `<word>` on their own lines) instead of plain text; the PIPE1 mutant text was re-pointed to the new extractor call. Real PDFs made with the test's own PDF writer are one block each and need no change. The review control K2 (a PDF whose text is only line breaks) is now a documented equivalent confirmed to survive every cell: block extraction never yields whitespace-only text. Result: 229 of 229 cases GREEN.
+
+Fix round 4 (review G6V2-C): M1 is re-pointed to the first-`<h1>` (`sed -n 1p`) text; RM04 (UTF-8 entity folding of `&lt;`/`&gt;`) is added as a documented equivalent next to K2, because the extractor output never carries those entities after the exporter's escaping.

@@ -1,1 +1,1 @@
-                 NR == 1 && $0 == stem { next }
+if (n > 0 && H[1] == top && (T[1] == stem || nt > 1)) first = 2

@@ -266,7 +266,7 @@ h1_of() {
 # html_titles — the text of EVERY <h1> element of the HTML on stdin, one per line (a twin is compared with its OWN headings, never
 # searched for the phrase anywhere in its text: G6S-R5-2). A renderer may emit a title-metadata <h1> (pandoc: `<h1 class="title">`,
 # made from the FILE NAME) before the document's own H1: that element is NOT identity (G6V2-B-2: two documents with one file name would
-# pass as each other's twin), so it is skipped, and the H1 must equal ANY other heading-1 element, not only the first. Case-insensitive tag
+# pass as each other's twin), so it is skipped; the document's own H1 is the FIRST remaining heading-1 element and the caller compares only that one (G6V2-C-1: a later H1 of another document is not identity). Case-insensitive tag
 # name, attributes allowed, may span lines.
 html_titles() {
     LC_ALL=C tr '\n\r' '  ' | LC_ALL=C awk '{
@@ -295,13 +295,15 @@ pdf_blocks() {
 }
 # text_carries <file> <normalised-h1> [html|pdf] — is the rendered twin made from that H1? Prints yes / no; exit 2 = HTML unreadable,
 # 3 = PDF with no extractable text, 4 = the PDF extractor failed on this file (the caller has already proven it can see),
-# 5 = no scratch file for the extractor output could be made. HTML: the normalised text of some <h1> element EQUALS the H1. PDF: some LAYOUT BLOCK
-# of the first PDF_PAGES pages (see pdf_blocks), normalised, EQUALS the H1 (a wrapped title is one block of several lines) AND is set in the largest type of those pages (a body cell reading "Fixed" is not the heading), except the first
-# block when it equals the file stem (the pandoc title-metadata block, never identity).
+# 5 = no scratch file for the extractor output could be made. HTML: the normalised text of the FIRST non-title <h1> element EQUALS the H1. PDF: the
+# largest type is measured over EVERY block of the first PDF_PAGES pages (see pdf_blocks), the title-metadata block included (G6V2-C-2); block 1 is skipped for
+# matching when it is the largest type and either equals the file stem or another largest-type block exists (the pandoc title-metadata block, never identity);
+# the identity is the FIRST remaining largest-type block and it must EQUAL the H1, normalised (a wrapped title is one block of several lines; a later H1,
+# an H2 or a body block is never identity: G6V2-C-1, C-2).
 # EVERY extraction writes to its OWN fresh file (mktemp) that is removed as soon as it was read (G6S-R4-3): a process an
 # extractor left behind holds only ITS file (already removed), so it can never write into the next pair's output.
 text_carries() {
-    local f="$1" want="$2" kind="$3" txt xrc xf
+    local f="$1" want="$2" kind="$3" txt xrc xf stem
     case "$kind" in
         pdf) xf="$(mktemp -- "$needle_dir/extract.XXXXXX" 2>/dev/null)" || { echo 1; return 5; }
              pdf_run -q -bbox-layout -l "$PDF_PAGES" "$f" - >"$xf" 2>/dev/null; xrc=$?
@@ -312,14 +314,15 @@ text_carries() {
              [ -n "$want" ] || { echo no; return 0; }
              stem="$(basename -- "${f%.pdf}" | norm)"
              printf '%s\n' "$txt" | norm | LC_ALL=C awk -v want="$want" -v stem="$stem" '
-                 { h = $1; sub(/^[^ ]* ?/, "") }
-                 NR == 1 && $0 == stem { next }
-                 { if (h + 0 > top) top = h + 0; if ($0 == want) { if (!ok || h + 0 > oh) oh = h + 0; ok = 1 } }
-                 END { print (ok && oh >= top ? "yes" : "no") }' ;;
+                 { h = $1; sub(/^[^ ]* ?/, ""); n++; H[n] = h + 0; T[n] = $0; if (h + 0 > top) top = h + 0 }
+                 END { nt = 0; for (i = 1; i <= n; i++) if (H[i] == top) nt++
+                       first = 1; if (n > 0 && H[1] == top && (T[1] == stem || nt > 1)) first = 2
+                       for (i = first; i <= n; i++) if (H[i] == top) { print (T[i] == want ? "yes" : "no"); exit }
+                       print "no" }' ;;
         *)   [ -f "$f" ] && [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2
              [ -n "$want" ] || { echo no; return 0; }
-             printf '%s' "$txt" | html_titles | norm | grep -Fx -- "$want" >/dev/null && echo yes || echo no ;;
+             printf '%s' "$txt" | html_titles | sed -n 1p | norm | grep -Fx -- "$want" >/dev/null && echo yes || echo no ;;
     esac
 }
 

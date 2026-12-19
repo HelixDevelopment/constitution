@@ -1,1 +1,1 @@
-print (ok && oh >= top ? "yes" : "no")
+if (H[i] == top) { print

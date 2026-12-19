@@ -1,1 +1,0 @@
-| grep -Fxq -- "$want" && echo yes

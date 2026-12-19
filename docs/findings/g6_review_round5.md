@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-19T18:30:00Z |
+| Last modified | 2026-12-19T21:15:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger-v2` (local, unpushed), from `cfc75871`; backup ref `backup/g6-s5-pre` |
 | Round | One class-based round under review protocol v2, fresh budget (replaces a round 6 of the old approach) |
@@ -71,7 +71,7 @@ Class: PDF identity was decided by line counts and containment, and the file-nam
 | Id | Finding and fix |
 | --- | --- |
 | G6V2-B-1 | Regression: the 4-line lead window failed correct twins (YAML front matter, a three-line notice above the H1; the exporter reads `-f markdown-yaml_metadata_block`, so the front matter is rendered as text). The window is deleted. A PDF twin is read through `pdftotext -bbox-layout`; its H1 must equal a whole layout block. |
-| G6V2-B-2 | False PASS: pandoc's `<h1 class="title">` (built from the file name) and the first PDF block (the same stem) counted as identity, so two documents with one file name (the §11.4.153 Status files) passed as each other's twin. Both are now excluded from identity. |
+| G6V2-B-2 | False PASS: pandoc's `<h1 class="title">` (built from the file name) and the first PDF block (the same stem) counted as identity, so two documents with one file name (the §11.4.153 Status files) passed as each other's twin. Both are excluded from identity; round 4 (G6V2-C-1, C-2) corrected the first claim that this made the twin case impossible: the stem block now counts in the largest-type measurement, so a document with no larger heading on pages 1-2 FAILs, but a document whose first largest-type block is its own H1 still has to match. |
 | G6V2-B-3 | False PASS: a whole line that is a prefix of a longer wrapped title was accepted. Equality with a whole block replaces line runs; a wrapped title is one block. |
 | G6V2-B-5 | The first 20 s extraction limit bit on long documents: only the first 2 pages are extracted (`-l 2`). |
 | G6V2-B-6 | Lead and branch fixtures pinned by exporter-rendered documents `e_ok`, `e_fm`, `e_notice`, `e_long`, `e_wrapsib`, `e_samename_html`, `e_samename_pdf`, `e_bodyblock` and the plain fixtures `f_fenceind`, `f_fmanywhere`. |
@@ -81,3 +81,14 @@ Class: PDF identity was decided by line counts and containment, and the file-nam
 Reviewer mutants: RB04, RB08 and RB10 are adopted and killed (RB04-pdf-blockprefix, RB08-fence-unindent, RB10-fm-anywhere). RB01 and RB02 (lead window 5 and 2) target a constant that no longer exists; P4 (a lead window of 2 blocks) takes their place. New mutants P2, P3, P5, P6. Obsolete and deleted: X07, X08, A1; N6 re-pointed.
 
 Follow-ups, placeholder names, no ids minted (allocator not landed): B-4 inline Markdown in the H1 joins `CON-PENDING-G6-R1-7-LINK-IN-H1`; B-8 (follow-ups carry no real id, owner or deadline: R5-12); nits: a setext H1 over a multi-line paragraph, a BOM at the start of a source, CJK wrap joining, no runtime negative control of the PDF matcher (`CON-PENDING-G6-V2-PDF-MATCHER-NEEDLE`), `$root` unquoted in the `${md#$root/}` pattern.
+
+## Round 4 (review G6V2-C, operator-authorised 2026-12-19)
+
+| Id | Finding and fix |
+| --- | --- |
+| G6V2-C-1 | The PDF largest type was measured without block 1 and the HTML arm compared every `<h1>`, so a later H1 or a multi-H1 document passed as a twin. Now: largest type over all blocks, identity = first remaining largest-type block, HTML compares only the first non-title `<h1>` (`sed -n 1p`). The pandoctitle fixture that asserted a multi-H1 PASS is reverted; N2-first-h1 is replaced by N2-any-h1 and S1-sigpipe-q by S1-sigpipe-head. |
+| G6V2-C-2 | Same-named documents with no H1 on pages 1-2 (h2 only, paragraph only, late H1) passed. The title block now counts in the measurement; fixtures e_h2only, e_paronly, e_lateh1 FAIL. The guide sentence and the line 74 claim are corrected. |
+| G6V2-C-3 | Reviewer mutants RM01..RM12 adopted: RM01-RM03, RM05-RM07, RM09-RM12 killed by the replay test; RM04 is a documented equivalent in the mutation test; RM08 is obsolete (identity is the first largest-type block). The matrix now copies each PDF to its own stem so the stem rule is exercised; e_ok and e_fm run from index.tsv. Replay: 61 mutant files. |
+| C-5 | Stale counts fixed (README, replay guide timing, manifest row). |
+
+Follow-ups, placeholder names, no ids minted: C-4 `CON-PENDING-G6-R4-NEEDS-PER-FIXTURE` (partly fixed: e_* fixtures check their tools); C-6 stem local (fixed); C-7 `CON-PENDING-G6-R4-C7`; C-8 `CON-PENDING-G6-R4-C8`; C-9 `CON-PENDING-G6-R4-C9`.

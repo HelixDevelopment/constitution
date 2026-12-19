@@ -1,1 +1,1 @@
-printf '%s' "$txt" | html_titles | norm | grep -Fx -- "$want" >/dev/null
+printf '%s' "$txt" | html_titles | sed -n 1p | norm | grep -Fx -- "$want" >/dev/null

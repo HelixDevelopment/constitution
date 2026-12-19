@@ -354,7 +354,7 @@ mutant_case() { # <id> <label> <old> <new> <fixture-root> <plain|nopdf|crash|bro
 }
 
 # M1: H1 comparison neutered (fixture g2)
-if mkmut M1 'printf '"'"'%s'"'"' "$txt" | html_titles | norm | grep -Fx -- "$want" >/dev/null && echo yes || echo no' 'echo yes'; then
+if mkmut M1 'printf '"'"'%s'"'"' "$txt" | html_titles | sed -n 1p | norm | grep -Fx -- "$want" >/dev/null && echo yes || echo no' 'echo yes'; then
     rc="$(run_on "$WORK/g2" "$MUTPATH")"
     case "$rc" in
         0) ok "M1 gate mutant killed: neutering the H1 comparison makes the broken pair pass (exit 0)" ;;
@@ -1581,6 +1581,10 @@ leak_mutant K1 "pairs whose H1 was already seen are dropped (review control K1)"
 # K2 was killed by a PDF whose plain text was only line breaks. Since fix round 2 the extractor output is block markup and a text-less PDF has NO block, so the text is the empty string
 # and this whitespace test is reached with nothing to strip: the two forms accept the same states. Documented equivalent, confirmed to SURVIVE every cell.
 equiv_mutant K2 "the text-present test strips only spaces: block extraction never yields whitespace-only text, only an empty string (review control K2, restated for fix round 2)" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d '[:space:]')\" ] || return 3" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d ' ')\" ] || return 3"
+
+# RM04 (review G6V2-C): dropping the &lt; / &gt; decoding of PDF words is a documented equivalent. A title containing `<` or `>` is a defect of the HTML arm first
+# (the tag-stripping normaliser removes the span between the two characters, so the HTML twin never carries it), so the pair FAILs before the PDF arm decides anything.
+equiv_mutant RM04 "the PDF words keep &lt; and &gt; encoded: a source H1 with angle brackets already FAILs on the HTML arm (reviewer mutant RM04, documented equivalent)" 'gsub(/&lt;/, "<", w); gsub(/&gt;/, ">", w); ' ''
 leak_mutant K3 "an unreadable HTML twin is not discovered (review control K3)" "$HTMLSKIP" '    [ -r "$html" ] || continue'
 # the round-4 changes, each a mutant
 leak_mutantn NLN1 "the walk list is newline-delimited again, so a newline in a directory name splits a path (R3-8)" \
