@@ -1,6 +1,6 @@
 # Findings — index
 
-**Revision:** 12
+**Revision:** 13
 **Last modified:** 2026-12-19
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**29 documents.** (Counted 2026-12-19 on the HLBA-2 amendment branch: 30 `.md` files minus
+**32 documents.** (Counted 2026-12-19 on the HLBA-2 amendment branch: 33 `.md` files minus
 this index; each is linked below.)
 
 | Document | What it holds |
@@ -30,6 +30,9 @@ this index; each is linked below.)
 | [Wave-36 gate audit — 18 named, 18 REAL, but the class claim covered only 2 of them](wave_gate_audit_2026-12-03.md) | The wave-36 gate audit: 18 gates named, 18 real, and the class claim that covered only 2 of them. |
 | [Verification of four agent-reported findings — v76](verification_v76.md) | Verification of four agent-reported findings in v76: what each claim was measured to be. |
 | [Proposal — HLBA-2 local build assurance (amendment note to §11.4.246)](hlba2_proposal.md) | Draft amendment text for §11.4.246 after the 2026-12-18 decision that CON-641 is the HLBA-2 control; revision 3 after two NO-GO rounds, split from the server class and scanner text; a proposal, not landed. |
+| [Proposal — SERVER-SOFTWARE release class (new clause (I) of §11.4.298)](server_software_release_class_proposal.md) | Draft clause text for a server-software release class, split from the HLBA-2 proposal; states which clauses of §11.4.298 it changes and amends OWED-GATE-185; a proposal, not landed. |
+| [Proposal — scanner exit status is not a verdict (extension of §11.4.184(I))](scanner_exit_parsing_proposal.md) | Draft extension text for §11.4.184(I) on parsing scanner output instead of reading its exit status; a proposal, not landed. |
+| [Fix brief — `trivy_run_scan.sh` can print PASS with zero findings read](p1_trivy_run_scan_false_pass_fix_brief.md) | Fix-item brief (UNFILED - owed) for the Trivy wrapper false PASS found in the HLBA-2 review; not part of any proposal. |
 | [Agent brief sizing — an entire wave was lost to over-scoped briefs](agent-brief-sizing.md) | A wave of 10 parallel agents was lost to over-scoped briefs; the document records what happened and the sizing lesson. |
 | [Anthropic subscriptions cannot be distinguished by credential — the guarantee must be honest](anthropic-identity-impossible.md) | The stored `anthropic` credential carries exactly four fields, none identifying the account, so the distinct-subscription guarantee must be stated honestly (a design constraint, not a bug). |
 | [Claude API failure — root cause: no slot is published, so every route returns 401](claude-api-failure-root-cause.md) | First diagnosis of the operator's Claude API failure (no slot published, every route 401); corrected by `live-model-verification.md`. |
