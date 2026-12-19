@@ -30,7 +30,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #                             reviewed allow-list row (see below). This is the "two
 #                             code paths for one destination" refusal: the
 #                             authority is the only script that decides a
-#                             destination's target text (CON-655 SC-01).
+#                             destination's target text (SC-01).
 #   TSA-A5  DELEGATION        scripts/install_cli_agent_plugins.sh's
 #                             link_skills() creates NO link itself AND calls the
 #                             authority; the authority is reachable from
@@ -47,6 +47,31 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #                             "identical" verdict is an observation, not a
 #                             constant (an always-equal comparator proves
 #                             nothing).
+#   TSA-A8  FIXTURE LINKS     every link the behavioural fixture ends with is a
+#                             relative, portable one.
+#   TSA-A9  RESULT SCAN       the executed writers (both installers A->B->A->B, and
+#                             post_update_hook's install_skills including every
+#                             skills/*/register.sh) are RUN against a fixture and the
+#                             links they actually left in the platform directories
+#                             are scanned: no absolute target, none dangling. This
+#                             is the net for every writer shape the static layer
+#                             cannot see (it judges what was produced, not how).
+#                             `--result-scan DIR` runs just this scan on a directory.
+#
+# ── Threat boundary (fixed; stated so nobody reads more into a PASS than it holds) ─
+#   GUARANTEED: a tracked or shipped script that writes an absolute link into a
+#   declared platform destination by ANY known or accidental shape is refused —
+#   `ln` in any spelling, `cp -r/-R/-a/--archive...` and other link-preserving
+#   copies, archive/patch extractors, `rsync`, interpreter symlink calls, `eval`,
+#   `sh -c "$var"`, `sh <<`, `bash <(...)`, ANSI-C numeric escapes, a (re)definition
+#   of any library function; and A9 catches, by its RESULT, any writer that is
+#   executed by the installers or the hook, whatever its source looks like.
+#   NOT GUARANTEED (adversarial shell obfuscation, listed as residuals in
+#   docs/guides/tracked_symlink_gate_design.md): a writer assembled at run time from
+#   fragments that never spell a link construct, a helper outside the scanned file
+#   set that is never executed by A9, a `mv` of an already-prepared absolute link,
+#   a helper chain deeper than the closure bound. A reviewer attacking these is
+#   attacking the stated boundary, not finding a regression.
 #
 # ── Why A1 is checked in the INDEX, not the working tree ────────────────────
 #   What a fresh clone gets is the RECORDED blob. Reading the working tree would
@@ -62,14 +87,18 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   and the gate FAILs if the named file disappears (a stale exemption rots).
 #
 # ── Writer classifier: FAIL CLOSED, no proof by scanning variables ──────────
+#   (bash's own parser is the tokenizer: the file must parse STANDALONE under
+#   `bash -n`, is then wrapped in a function body, and `declare -f` prints the
+#   canonical program that the awk classifier reads; a file bash cannot parse is
+#   scanned RAW, a superset.)
 #   Round 1 and round 2 of the independent review each found a new way to make a
 #   token scan "prove" that a destination was a scratch directory (a variable
 #   reassigned by a function, printf -v, a nameref, eval, TMPDIR, an array
 #   element, ".." climbing, a redirection read as the operand, abbreviated GNU
 #   options, wrapper commands, ...). A static scan of bash CANNOT prove what a
 #   variable holds, so this gate no longer tries. The rule is structural:
-#     * the classifier (one awk program per file) reads CODE only (a comment is
-#       not code; quotes, $( ), backticks and line continuations are tokenised);
+#     * the classifier (one awk program per file) reads the bash-normalised code
+#       (comments are removed by bash itself, never by a hand-written rule);
 #     * ANY spelling of a link construct in a file that names a declared platform
 #       destination is an UNPROVEN link write and FAILs A4: the word `ln` in any
 #       position (command word, argument, wrapper operand, string, assignment,
@@ -94,8 +123,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   means a real `source`/`.` whose first argument (resolved through one plain
 #   variable assignment) ends in /portable_symlink_lib.sh and is not rooted in an
 #   absolute path, ~, $HOME or $TMPDIR; the gate additionally requires that ONE
-#   file of that basename exists under scripts/ and mcp/, and that hc_ln_relative /
-#   hc_want_relative are DEFINED nowhere else. One hop is allowed through a
+#   file of that basename exists ANYWHERE in the tracked tree, and that no function
+#   the library defines (the names are derived from the library itself) is
+#   (re)defined anywhere else. One hop is allowed through a
 #   library whose basename is unique and which itself sources the library.
 #   Instrument failures are BLIND, never PASS: an unreadable file, an awk that
 #   exits non-zero, writes to stderr or does not print its end sentinel, an empty
@@ -114,15 +144,16 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   "declared platform destination" for this gate; a sourced path rooted in some
 #   other variable is accepted as repository-relative without resolving it; A5's
 #   entry-point reachability is still a mention test (tracked separately).
-#   Under --static-only (meta-test use) A6-A8 are SKIPped and the verdict is SKIP,
+#   Under --static-only (meta-test use) A6-A9 are SKIPped and the verdict is SKIP,
 #   never PASS.
 #
 # Usage : cm_tracked_symlink_not_absolute.sh [--root DIR] [--quiet] [--static-only]
-#                                            [--print-allow-candidates]
+#                                            [--print-allow-candidates] [--result-scan DIR]
 # Output: CHECK<TAB><ID><TAB>PASS|FAIL|BLIND|SKIP<TAB><detail>
 #         VERDICT<TAB>CM-TRACKED-SYMLINK-NOT-ABSOLUTE<TAB>PASS|FAIL|BLIND|SKIP
-# Exit  : 0 PASS (nothing FAILed, nothing BLIND) · 1 FAIL · 2 BLIND (or usage)
-#         3 SKIP (no git repository / nothing tracked — not a PASS)
+# Exit  : 0 PASS (nothing FAILed, nothing BLIND) · 1 FAIL · 2 BLIND (or usage, or a
+#         root that is not a git repository) · 3 SKIP (--static-only or nothing
+#         passed — never a PASS)
 # Deps  : bash, git, mktemp, readlink, cmp, sort, sha256sum, find, awk (POSIX:
 #         gawk, mawk and busybox awk give identical classifier output).
 #         Read-only w.r.t. the repo; every write happens inside a mktemp fixture
@@ -164,7 +195,7 @@ while [ $# -gt 0 ]; do
         --quiet) QUIET=1; shift ;;
         --static-only) STATIC=1; shift ;;
         --print-allow-candidates) PRINT_CAND=1; shift ;;
-        -h|--help) sed -n '2,120p' "$0"; exit 0 ;;
+        -h|--help) sed -n '3,/^# Classification:/p' "$0"; exit 0 ;;
         *) printf 'unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
 done
@@ -205,7 +236,7 @@ result_scan_dir() {
     find "$d" -type l -print0 2>"$TMP/rs.err" > "$TMP/rs.list" || return 1
     [ ! -s "$TMP/rs.err" ] || return 1
     while IFS= read -r -d '' l; do
-        t=$(readlink -- "$l" 2>/dev/null) || continue
+        t=$(readlink -- "$l" 2>/dev/null) || return 1   # a link the scan cannot read is BLIND, never skipped
         case "$t" in /*) printf '%s\t%s\n' "$l" "$t" ;; esac
     done < "$TMP/rs.list"
     return 0
@@ -287,6 +318,18 @@ if [ -n "$missing" ]; then
     printf 'VERDICT%s%s%sBLIND\n' "$TAB" "$GATE" "$TAB"
     exit 2
 fi
+# the function names the ONE library defines are DERIVED from it (not hard-coded): a re-definition of ANY of them
+# elsewhere is a fork of the rule (R4-02: overriding hc_relpath after sourcing the pinned library is the same attack
+# as re-defining hc_ln_relative).  Both rule functions must exist or the gate cannot tell a fork from the original.
+LIBFNS="$TMP/libfns"
+grep -oE '^[[:space:]]*(function[[:space:]]+)?[A-Za-z_][A-Za-z0-9_]*[[:space:]]*[(][[:space:]]*[)]' "$ROOT/$LIB_REL" 2>/dev/null \
+    | sed -E 's/^[[:space:]]*(function[[:space:]]+)?//; s/[[:space:]]*[(].*$//' | LC_ALL=C sort -u > "$LIBFNS"
+if ! grep -qx hc_ln_relative "$LIBFNS" || ! grep -qx hc_want_relative "$LIBFNS"; then
+    blind TSA-A0-INSTRUMENTS "cannot derive the library's function names ($LIB_REL must define hc_ln_relative and hc_want_relative)"
+    printf 'VERDICT%s%s%sBLIND\n' "$TAB" "$GATE" "$TAB"
+    exit 2
+fi
+LIBFN_ALT=$(paste -sd'|' "$LIBFNS")
 pass TSA-A0-INSTRUMENTS "authority + other installer + portable-link library + both data tables are readable under $ROOT"
 
 # ── A1 no tracked absolute link ─────────────────────────────────────────────
@@ -361,8 +404,8 @@ LC_ALL=C sort -u "$TMP/dests.raw" > "$DEST_TOKENS" 2>/dev/null || dest_err="$des
 # Round 3 found four ways a hand-written tokenizer loses quote state (multi-line quoted
 # string, quotes inside $( ), ANSI-C escaped quote, backslash-newline inside a word) and
 # so cuts the `ln` line as a "comment". The structural answer is to stop tokenising shell
-# ourselves: the file is wrapped in a function body and bash parses it (restricted shell,
-# empty PATH, a DEBUG-trap census proving nothing but the one definition ran), and
+# ourselves: the file must parse standalone (bash -n), is wrapped in a function body and
+# bash parses it (restricted shell, empty PATH; evaluating a function definition runs nothing), and
 # `declare -f` prints the canonical program: comments gone, continuation lines joined,
 # $'..' escapes decoded, every command on its own line. A file bash cannot parse (or one
 # that escapes the wrapper) is scanned RAW with NO comment handling at all, which is a
@@ -371,9 +414,14 @@ BASH_BIN=$(command -v bash) || BASH_BIN=/bin/bash
 # norm_file <src> <dst> — writes the text to classify to <dst>; prints "norm" or "raw".
 norm_file() {
     local w="$TMP/norm.wrap"
-    if { printf 'tsa_wrapped_body() {\n'; cat -- "$1"; printf '\n}\n'; } > "$w" 2>/dev/null \
+    # The file must parse STANDALONE (`bash -n`, nothing runs): a top-level `}` or an unfinished `f() {` that could
+    # close or extend the wrapper is a syntax error there, so a file that passes can never escape the wrapper or
+    # define a function (e.g. `declare`) that falsifies the printout (R4-01). Evaluating the wrapped text then only
+    # DEFINES the one function (a function definition runs nothing), and `declare -f` prints it.
+    if env -i HOME=/nonexistent PATH= "$BASH_BIN" --norc --noprofile -n "$1" >/dev/null 2>&1 \
+       && { printf 'tsa_wrapped_body() {\n'; cat -- "$1"; printf '\n}\n'; } > "$w" 2>/dev/null \
        && env -i HOME=/nonexistent PATH= "$BASH_BIN" --norc --noprofile -r -c \
-            'IFS= read -r -d "" T || true; tsa_n=0; trap "tsa_n=\$((tsa_n+1))" DEBUG; eval "$T" || exit 3; tsa_a=$tsa_n; trap - DEBUG; [ "$tsa_a" = 2 ] || exit 4; declare -f' \
+            'IFS= read -r -d "" T || true; eval "$T" || exit 3; declare -f' \
             < "$w" > "$2" 2>/dev/null && [ -s "$2" ]; then
         printf 'norm'
     else
@@ -429,7 +477,7 @@ function noteasg(word,   v, rhs) {
     v=substr(word, 1, RLENGTH-1); rhs=substr(word, RLENGTH+1)
     sub(/[+]$/, "", v); VAL[v]=unq(rhs)
 }
-function stmt(a, b,   p, ld, cw, i, t, nm) {
+function stmt(a, b,   p, ld, cw, i, t, nm, ew, cwb, nops) {
     p=a
     while (p<=b && (TK[p]=="if" || TK[p]=="then" || TK[p]=="do" || TK[p]=="else" || TK[p]=="elif" || TK[p]=="while" || TK[p]=="until" || TK[p]=="!" || TK[p]=="{" || TK[p]=="}" || TK[p]=="time")) p++
     if (p>b) return
@@ -438,6 +486,23 @@ function stmt(a, b,   p, ld, cw, i, t, nm) {
     if (ld>b) {
         for (i=p; i<=b; i++) if (TK[i] ~ /[$][(]|`/ && TK[i] ~ /hc_ln_relative|hc_want_relative/) MECH++
         return
+    }
+    # wrapper words (sudo env command exec nohup nice time builtin stdbuf) are looked through for the effective command word
+    ew=ld
+    while (ew<=b) {
+        cwb=unq(TK[ew]); sub(/^.*\//, "", cwb)
+        if (cwb ~ /^(sudo|env|command|exec|nohup|nice|time|builtin|stdbuf|doas)$/) { ew++; while (ew<=b && (TK[ew] ~ /^-/ || TK[ew] ~ /^[A-Za-z_][A-Za-z0-9_]*=/)) ew++; continue }
+        break
+    }
+    if (ew<=b && TK[ld] !~ /^#!/) {
+        cwb=unq(TK[ew]); sub(/^.*\//, "", cwb)
+        # (a shebang line inside a here-document body is data, not a command)
+        # a shell with NO script/command operand reads its program from stdin (a pipe, a here-document, a here-string): unknowable
+        if (cwb ~ /^(sh|bash|dash|zsh|ksh|ash|fish)$/) {
+            nops=0
+            for (i=ew+1; i<=b; i++) { t=TK[i]; if (t ~ /^-/ || t ~ /^[0-9]*[<>]/ || t=="<<" || t=="<<<") continue; nops++ }
+            if (nops==0) STH++
+        }
     }
     cw=TK[ld]
     if (cw=="local" || cw=="declare" || cw=="typeset" || cw=="export" || cw=="readonly") {
@@ -466,30 +531,42 @@ function process(line,   i, st, code, cc, cn, hit) {
     cc=code; gsub(/["'\\]/, "", cc)
     cn=cc; gsub(/\/+/, "/", cn); while (cn ~ /\/\.\//) gsub(/\/\.\//, "/", cn)
     for (i=1; i<=NTOKS; i++) if (index(code, TOKS[i]) > 0 || index(cc, TOKS[i]) > 0 || index(cn, TOKS[i]) > 0) DEST=1
-    st=1
+    st=1; STH=0
     for (i=1; i<=NT; i++) if (TY[i]=="S") { if (i>st) stmt(st, i-1); st=i+1 }
     if (NT>=st) stmt(st, NT)
-    if (code ~ /(^|[^A-Za-z0-9_])(function[ \t]+)?hc_(ln_relative|want_relative)[ \t]*[(][ \t]*[)]/ || code ~ /(^|[^A-Za-z0-9_])function[ \t]+hc_(ln_relative|want_relative)/) FNDEF++
-    hit=(code ~ /(^|[^A-Za-z0-9_])ln([^A-Za-z0-9_]|$)/ || cc ~ /(^|[^A-Za-z0-9_])ln([^A-Za-z0-9_]|$)/)
+    # a (re)definition of ANY function the one library defines (names come from the library itself, TSA_FNS), in any spelling
+    for (i=1; i<=NFN; i++) if (code ~ ("(^|[;&|{(`][ \t]*)(function[ \t]+" FNA[i] "([ \t(;{]|$)|" FNA[i] "[ \t]*[(][ \t]*[)])")) { FNDEF++; break }
+    hit=(STH>0 || code ~ /(^|[^A-Za-z0-9_])ln([^A-Za-z0-9_]|$)/ || cc ~ /(^|[^A-Za-z0-9_])ln([^A-Za-z0-9_]|$)/)
     # dynamic commands: eval, an interpreter -c with any expansion, a sourced process substitution
     if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])eval([^A-Za-z0-9_]|$)/)
-    if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])(sh|bash|dash|zsh|ksh|ash|fish|busybox)[ \t]+(.*[ \t])?-[A-Za-z]*c[ \t].*([$]|`)/)
+    if (!hit) hit=(cc ~ /(^|[ \t;&|(\/`]|[$][(])(sh|bash|dash|zsh|ksh|ash|fish|busybox)[ \t]+(.*[ \t])?-[A-Za-z]*c[ \t].*([$]|`)/)
     if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])(python[0-9.]*|perl|node|ruby)[ \t]+(.*[ \t])?-[A-Za-z]*[ce][ \t]+([$]|`)/)
     if (!hit) hit=(cc ~ /(^|[ \t;&|(])(source|[.])[ \t]+[^;|&]*<[(]/)
+    if (!hit) hit=(cc ~ /(^|[ \t;&|(])[$][{]?[A-Za-z_][A-Za-z0-9_]*[}]?[ \t]+([^;|&]*[ \t])?-[A-Za-z]*c[ \t]/)
+    if (!hit) hit=(cc ~ /(^|[ \t;&|(\/`]|[$][(])(sh|bash|dash|zsh|ksh|ash|fish|busybox)([ \t][^;|&]*)?(<<|<[(])/)
     # other link-making primitives
     if (!hit) hit=(cc ~ /[.]symlink|symlink_to|symlinkSync|symlinkat[ \t]*[(]|symlink[ \t]*[(][^)]*,|perl[ \t][^|]*symlink|--symbolic/)
-    if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])cp[ \t]+[^;|&]*(-[A-Za-z]*s[A-Za-z]*([ \t]|$)|--symbolic)/)
-    if (!hit) hit=(code ~ /[$]'[^']*\\(x6[cCeE]|15[46]|u006[cCeE])/)
+    # an ANSI-C string with ANY numeric escape ($'\x6c', $'\154', $'\u6c', $'\U0000006c') can spell a command word
+    if (!hit) hit=(code ~ /[$]'[^']*\\(x[0-9A-Fa-f]|[0-7]|u[0-9A-Fa-f]|U[0-9A-Fa-f])/)
     # link-PRESERVING transfers (the result scan is the real net; this is the cheap pre-filter)
     if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])rsync([^A-Za-z0-9_]|$)/)
-    if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])tar[ \t]+[^;|&]*(-[A-Za-z]*x|--extract|--get)/)
-    if (!hit) hit=(cc ~ /(^|[^A-Za-z0-9_])cp[ \t]+[^;|&]*(-[A-Za-z]*[adP][A-Za-z]*([ \t]|$)|--archive|--no-dereference|--preserve)/)
+    # the link-preserving COPY / EXTRACT / APPLY class (§11.4.276(C): the class, not its first members). cp: ANY option outside the safe set
+    # (-f -v -i -u -x -b -n -T -t -p -Z -S -L and the long forms that cannot keep a link) is flagged, in any spelling or glued to an expansion
+    if (!hit) {
+        cx=cc; gsub(/[ \t]--(force|verbose|interactive|update|no-clobber|target-directory|no-target-directory|backup|one-file-system|debug|remove-destination|strip-trailing-slashes|dereference)([=][^ \t]*)?/, " ", cx)
+        hit=(cx ~ /(^|[^A-Za-z0-9_])cp[ \t]+([^;|&]*[ \t])?(-[fviuxbnTtpZSL]*[^fviuxbnTtpZSL \t-]|--[A-Za-z])/)
+    }
+    # archive extractors and other tools that write the links stored inside an archive, a patch or a unit file: any use is flagged
+    if (!hit) hit=(cc ~ /(^|[;&|(`]|[$][(]|xargs|-exec|exec|then|do|else)[ \t]*((sudo|env|command|nohup|nice|time|stdbuf|doas)[ \t]+(-[^ \t]+[ \t]+|[A-Za-z_][A-Za-z0-9_]*=[^ \t]*[ \t]+)*)?([^ \t;&|(]*[\/])?(tar|gtar|bsdtar|cpio|bsdcpio|unzip|7z|7za|7zr|pax|ditto|unar|rpm2cpio|patch|systemd-tmpfiles)([ \t;&|)]|$)/ || cc ~ /checkout-index/ || cc ~ /(^|[^A-Za-z0-9_])git[ \t]+([^;|&]*[ \t])?(apply|am|read-tree)([^A-Za-z0-9_-]|$)/)
     if (hit) { PN++; PNR[PN]=CURNR; PCODE[PN]=code }
 }
 BEGIN {
     toks=ENVIRON["TSA_TOKS"]
     while ((getline t < toks) > 0) if (t != "") TOKS[++NTOKS]=t
     close(toks); acc=""; accnr=0
+    fns=ENVIRON["TSA_FNS"]
+    while ((getline t < fns) > 0) if (t != "") FNA[++NFN]=t
+    close(fns)
 }
 {
     line=$0
@@ -518,7 +595,7 @@ classify_file() {
     mode=$(norm_file "$1" "$TMP/norm.body") || return 1
     CL_MODE=$mode
     [ "$mode" = raw ] && rawflag=1
-    out=$(LC_ALL=C TSA_TOKS="$2" awk -v raw="$rawflag" "$CLASSIFY_AWK" 2>"$TMP/awk.err" < "$TMP/norm.body"); rc=$?
+    out=$(LC_ALL=C TSA_TOKS="$2" TSA_FNS="$LIBFNS" awk -v raw="$rawflag" "$CLASSIFY_AWK" 2>"$TMP/awk.err" < "$TMP/norm.body"); rc=$?
     [ "$rc" -eq 0 ] || return 1
     [ ! -s "$TMP/awk.err" ] || return 1
     case $'\n'"$out"$'\n' in *$'\nDONE 1\n'*) ;; *) return 1 ;; esac
@@ -597,6 +674,19 @@ else
         'ln --sym "$1" "$HOME/'"$T1"'/z"' 'ln -s --target "$HOME/'"$T1"'" "$1"')
     pr p_dynamic_and_other_primitives "0 1 4 0 0" < <(printf '%s\n' 'eval "$X"' 'sh -c "$Y"' 'cp -s a "$HOME/'"$T1"'/z"' \
         'python3 -c "import os; os.symlink(1,2)"')
+    # the link-preserving copy / extract / apply / dynamic-shell CLASS (R4-03): every member is flagged, and the carriers are not
+    pr p_copy_class "0 1 7 0 0" < <(printf '%s\n' 'cp -R "$1" "$HOME/'"$T1"'/a"' 'cp --recursive "$1" "$HOME/'"$T1"'/b"' 'cp -a"$E" "$1" "$HOME/'"$T1"'/c"' \
+        'cp --archive"$E" "$1" "$HOME/'"$T1"'/d"' 'cp --no-dereference "$1" "$HOME/'"$T1"'/e"' 'cp -rf "$1" "$HOME/'"$T1"'/f"' 'cp -d "$1" "$HOME/'"$T1"'/g"')
+    pr p_extractor_class "0 1 8 0 0" < <(printf '%s\n' 'tar xf "$1" -C "$HOME/'"$T1"'"' 'cpio -id < "$1"' 'unzip "$1" -d "$HOME/'"$T1"'"' \
+        'git checkout-index -a --prefix="$HOME/'"$T1"'/"' 'systemd-tmpfiles --create "$1"' 'bsdtar -xf "$1"' 'patch -p1 < "$1"' 'git apply "$1"')
+    pr p_dynamic_shell_class "0 0 6 0 0" < <(printf '%s\n' '$SHELL -c "$1"' 'bash <<< "$1"' 'bash <(printf %s "$1")' 'echo "$1" | bash' 'sh <<EOT' \
+        '"$BASHX" -ec "$1"')
+    pr p_interpreter_heredoc_body "0 0 1 0 0" < <(printf '%s\n' 'python3 - "$1" <<EOT' '  os.symlink(sys.argv[1], sys.argv[2])' 'EOT')
+    pr p_ansic_numeric_escape "0 1 1 0 0" < <(printf '%s\n' "\$'\\x6c\\x6e' -s a \"\$HOME/$T1/z\"")
+    pr p_copy_carriers "0 1 0 0 0" < <(printf '%s\n' 'cp -f "$1" "$HOME/'"$T1"'/a"' 'cp -pv "$1" "$HOME/'"$T1"'/b"' 'cp -- "$1" "$HOME/'"$T1"'/c"' \
+        'echo "tar xf cpio unzip is prose"' 'echo "$1" > "$HOME/'"$T1"'/d"' 'cp --force --verbose "$1" "$HOME/'"$T1"'/e"' 'install -d "$HOME/'"$T1"'/f"' 'cat > "$1/clean.sh" <<EOF' '#!/usr/bin/env bash' 'EOF' 'python3 - "$1" <<EOT' 'print(1)' 'EOT' 'printf %s "$a" | tr -c a-z ?')
+    pr p_redefined_library_function "0 0 0 1 0" < <(printf '%s\n' 'hc_relpath() { :; }')
+    pr p_redefined_library_function_kw "0 0 0 1 0" < <(printf '%s\n' 'function hc_relpath { :; }')
     pr p_sourced_call "1 0 0 0 1" < <(printf '%s\n' '. "$d/portable_symlink_lib.sh"' 'hc_ln_relative a b')
     pr p_mention_only "1 0 0 0 0" < <(printf '%s\n' '# . portable_symlink_lib.sh' 'hc_ln_relative a b')
     pr p_string_not_call "0 0 0 0 0" < <(printf '%s\n' 'echo "hc_ln_relative is described here"')
@@ -712,14 +802,14 @@ if [ -z "$cert_bad$scan_err$cls_bad" ]; then
     # then the definition regex only over the files that mention either name at all.
     # Scope: every shell-like file in the tree (*.sh/*.bash/*.zsh/*.ksh and extensionless files); prose and data
     # files cannot define a function the shell runs, and scanning them made the gate minutes slow.
-    find "$ROOT" -path "$ROOT/.git" -prune -o -type f \( -name '*.sh' -o -name '*.bash' -o -name '*.zsh' -o -name '*.ksh' -o ! -name '*.*' \) -print0 2>"$TMP/fndefs.err" \
-        | xargs -0 -r grep -IlF -e hc_ln_relative -e hc_want_relative > "$TMP/fnmention" 2>>"$TMP/fndefs.err"
+    find "$ROOT" -path "$ROOT/.git" -prune -o -type f \( -name '*.sh' -o -name '*.bash' -o -name '*.zsh' -o -name '*.ksh' -o -name '*.inc' -o -name '*.lib' -o ! -name '*.*' \) -print0 2>"$TMP/fndefs.err" \
+        | xargs -0 -r grep -IlF -f "$LIBFNS" > "$TMP/fnmention" 2>>"$TMP/fndefs.err"
     fd_rc=${PIPESTATUS[1]}
     if [ "$fd_rc" -le 1 ] && [ ! -s "$TMP/fndefs.err" ]; then
         : > "$TMP/fndefs"
         while IFS= read -r mf; do
             [ -n "$mf" ] || continue
-            grep -qE '^[[:space:]]*(function[[:space:]]+)?hc_(ln_relative|want_relative)[[:space:]]*([(][[:space:]]*[)]|[{])' "$mf" 2>>"$TMP/fndefs.err" && printf '%s\n' "$mf" >> "$TMP/fndefs"
+            grep -qE "(^|[;&|{(\`][[:space:]]*)(function[[:space:]]+($LIBFN_ALT)([[:space:](;{]|\$)|($LIBFN_ALT)[[:space:]]*[(][[:space:]]*[)])" "$mf" 2>>"$TMP/fndefs.err" && printf '%s\n' "$mf" >> "$TMP/fndefs"
         done < "$TMP/fnmention"
     fi
     { [ "$fd_rc" -le 1 ] && [ ! -s "$TMP/fndefs.err" ]; } || lib_bad="$lib_bad whole-tree-grep-failed"
@@ -943,7 +1033,7 @@ run_B; manifest "$TMP/m4"
 
 # m2 is the first FULLY-WIRED state (A wires one platform, B wires every
 # detected one). 'No flip' means: once fully wired, NO later run of EITHER
-# installer changes a single link. Under the pre-CON-655 code m3 differed from
+# installer changes a single link. Under the pre-fix code m3 differed from
 # m2 every time, because A rewrote B's absolute .claude links relatively and B
 # re-baked them absolutely — the ping-pong.
 if [ ! -s "$TMP/m2" ]; then

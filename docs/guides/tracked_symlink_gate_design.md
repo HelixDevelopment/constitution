@@ -1,9 +1,10 @@
-# CM-TRACKED-SYMLINK-NOT-ABSOLUTE: design (round 4, structural)
+# CM-TRACKED-SYMLINK-NOT-ABSOLUTE: design (round 5, structural)
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-18 |
+| Last modified | 2026-12-19T14:00:00Z |
 | Status | active |
 | Gate | `scripts/gates/cm_tracked_symlink_not_absolute.sh` |
 | Meta-test | `scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh` |
@@ -42,18 +43,27 @@ claims the property holds.
    `skills/*/register.sh`) in a throwaway HOME and scans every tree they wrote.
 2. **Bash's own parser is the tokenizer.** The text scan no longer parses shell
    by hand. Each file is wrapped in a function body and parsed by a restricted
-   bash (empty PATH, a DEBUG-trap census proves only the definition ran);
+   bash (empty PATH). The file must first pass a STANDALONE `bash -n`; this is
+   the single defense against a top-level `}` that would close the wrapper early
+   (the earlier census and first-line checks were removed because a function
+   definition or `declare` override could still defeat them);
    `declare -f` prints the canonical program: comments removed, continuations
    joined, `$'\x6c'` decoded, one command per line. A file bash cannot parse is
    scanned raw with no comment handling (a superset: fail closed).
 3. **The lexical layer is only a pre-filter.** In a file that names a declared
    destination, any line that spells a link construct (`ln`, `eval`, a
    shell/interpreter `-c` with an expansion, `source <( )`, symlink APIs,
-   `cp -s`, link-preserving `cp -a`/`rsync`/`tar -x`) FAILs unless a reviewed
+   `cp -s`, link-preserving `cp -a`/`-r`/`-R`/`--recursive`/`--archive`/
+   `--no-dereference`/`--preserve`, `rsync`, the extractor class `tar gtar
+   bsdtar cpio bsdcpio unzip 7z 7za 7zr pax ditto unar rpm2cpio patch
+   systemd-tmpfiles`, `git checkout-index|apply|am|read-tree`, a shell given a
+   program on stdin or via `<<<`/`<( )`/`"$SHELL" -c`) FAILs unless a reviewed
    allow-list row covers it. A file that names a destination and sources a
    helper (up to four hops) holding an unreviewed construct FAILs (split
    writers). The one approved library is identified by CONTENT (single file in
-   the whole tree, sha256 pinned), not by file name.
+   the whole tree, sha256 pinned), not by file name. The library's function
+   names are DERIVED from the library file; redefining any of them anywhere in
+   the tree (for example `hc_relpath` after sourcing the library) is flagged.
 4. **Allow-list rows are bound to the whole file.** A `stmt` row (statement
    hash + count) needs a `pin` row (whole-file sha256): changing even the
    unflagged line that sets the destination makes the rows stale. `file` rows
@@ -62,6 +72,14 @@ claims the property holds.
 Rejected: PATH shims (`ln`, `cp`) record only what goes through them, are
 bypassed by `/bin/ln`, python or `mv`, and the result scan makes them
 unnecessary.
+
+## Threat boundary (fixed)
+
+GUARANTEED: any writer whose text bash can parse standalone and that names a
+declared destination, in the shapes above; every link actually left by the
+executed installers and hook (result scan). NOT GUARANTEED (residuals below):
+the writer is not executed by the gate and its text is built outside every
+recognised shape.
 
 ## What the meta-test proves
 
@@ -74,6 +92,22 @@ absolute link. The scan itself is mutation-tested (blinded scan, needle check
 removed, non-recursive find).
 
 ## Residuals (documented, not claimed)
+
+- Round-4 review shapes that stay open and are stated, not claimed closed:
+  N04 reverse split (helper writes, caller names the destination, helper in a
+  file the caller does not source by a recognised path), N05 helper outside the
+  scan scope, N06 helper sourced from a loop, N07 helper with a `.inc` or
+  non-`.sh` name, N08c a helper chain of five hops (limit is four), N20b/N23
+  shapes that compute the command word entirely at run time, N24 a `mv` of a
+  prepared link. All are caught only if the writer is executed by the gate.
+- NC1: `cp -r` of an ordinary directory (for example a docs copy) in a file
+  that names a destination is a fail-closed FALSE REFUSAL; it needs a reviewed
+  allow-list row (four such rows were added in round 5). Accepted on purpose
+  (section 11.4.201(1) trade-off, link-preserving copy cannot be told apart
+  from a plain copy lexically).
+- Classes enumerated with a control-needled instrument in round 5: the copy
+  class (`cp` option spellings), the extractor class, and the dynamic-shell
+  class. Writers outside those lists are listed here as residual.
 
 - Only writers the gate EXECUTES are covered by the result scan: the two
   installers and the post-update hook skill step. Another script that writes a

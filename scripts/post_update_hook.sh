@@ -446,7 +446,7 @@ install_skills() {
             # every changed skill is attempted; each failure is an ERROR
             # (re-review 3 finding 6 — step 4 classifies a failed hook copy alike)
             if rm -f "$dst" && hc_ln_relative "$src" "$dst"; then   # MUT:skillerr
-                info "  -> Linked: $dst -> $src"
+                info "  -> Linked: $dst -> $(readlink "$dst" 2>/dev/null || printf '%s' "$src")"   # the STORED (relative) target, not the absolute source
             else
                 error "  -> skill '${skill_name}': link failed ($dst)"
                 ERRORS+=("skill '${skill_name}': link failed ($dst)")

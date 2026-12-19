@@ -69,7 +69,8 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/label_sync_hookmut.XXXXXX")" || exit 2
 trap 'rm -rf "${TMP:?}"' EXIT
 
 copy_root() { # dest
-  mkdir -p "$1/scripts/multitrack" "$1/scripts/hooks" "$1/scripts/label-sync" || return 1
+  mkdir -p "$1/scripts/multitrack" "$1/scripts/hooks" "$1/scripts/label-sync" "$1/scripts/lib" || return 1
+  cp "$CROOT/scripts/lib/gate_env_override.sh" "$1/scripts/lib/" || return 1   # the suite sources it (HELIX_TEST_MODE guarded overrides); without it the CONTROL run failed in a scratch copy
   cp -R "$CROOT/scripts/label-sync/." "$1/scripts/label-sync/" || return 1
   cp "$CROOT/scripts/multitrack/track_branch_label.sh" "$1/scripts/multitrack/" || return 1
   cp "$CROOT/scripts/hooks/test_label_sync_hooks.sh" "$1/scripts/hooks/" || return 1
