@@ -1,0 +1,25 @@
+{
+ "why": "V2-01a: attempts 2 but line hides it",
+ "want": [
+  0,
+  0,
+  1
+ ],
+ "commit": "1111111111111111111111111111111111111111",
+ "files": [
+  {
+   "name": "0.hlba2.json",
+   "content": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": null, \"result\": \"not-claimed\", \"reason_code\": \"rebuild-failed\", \"attempt\": 1}"
+  },
+  {
+   "name": "1.hlba2.json",
+   "content": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"result\": \"match\", \"reason_code\": null, \"attempt\": 2}"
+  }
+ ],
+ "note": [
+  "Local build assurance (HLBA-2), A: rebuild comparison: match yes"
+ ],
+ "declared": true,
+ "window_ancestors": [],
+ "valid_waiver_gates": []
+}

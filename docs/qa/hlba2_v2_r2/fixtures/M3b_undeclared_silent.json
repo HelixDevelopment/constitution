@@ -1,0 +1,16 @@
+{
+ "why": "non-adopter: SKIP",
+ "want": [
+  3,
+  3,
+  3
+ ],
+ "declared": false,
+ "commit": "1111111111111111111111111111111111111111",
+ "files": [],
+ "note": [
+  "plain release note"
+ ],
+ "window_ancestors": [],
+ "valid_waiver_gates": []
+}

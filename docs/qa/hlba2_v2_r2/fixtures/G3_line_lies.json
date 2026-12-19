@@ -1,0 +1,21 @@
+{
+ "why": "gate 3 golden-TRUE: mismatch record whose line says match yes",
+ "want": [
+  0,
+  1,
+  1
+ ],
+ "commit": "1111111111111111111111111111111111111111",
+ "files": [
+  {
+   "name": "0.hlba2.json",
+   "content": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa\", \"result\": \"mismatch\", \"reason_code\": null, \"attempt\": 1}"
+  }
+ ],
+ "note": [
+  "Local build assurance (HLBA-2), A: rebuild comparison: match yes"
+ ],
+ "declared": true,
+ "window_ancestors": [],
+ "valid_waiver_gates": []
+}
