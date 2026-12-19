@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 17 |
+| Revision | 18 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-19 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -24,6 +24,7 @@
 - [Tests](#tests)
 - [Limits](#limits)
 - [Reflogs](#reflogs-review-s3)
+- [Review s4](#review-s4-class-rules-sha-256-the-tools-own-reservation)
 
 ## Why
 
@@ -871,7 +872,9 @@ only by a reflog; the allocator reads it as a tip (its database copy, its tree t
   may say `never`. The earlier note that the chance is "bounded by git's own expiry of 90 days" was wrong: the unreachable
   figure is 30 days. A commit whose reflog entry expired and whose object was then collected no longer exists, and **a
   commit that was lost and collected cannot be seen by this or any tool**; an id that lived only there can be issued again.
-  A reflog entry whose object is gone is not an error: it is ignored and counted (`--json`: `sources.reflog_pruned`).
+  A reflog entry whose object is gone is not an error: it is ignored and counted (`--json`: `sources.reflog_pruned`). The
+  count covers the entries of the union: in the files format both readers feed it; in the reftable format only git's
+  reader exists and git itself skips an entry whose object is gone, so the count is 0 there (review s4 S4-4).
 - Cost: every id that was ever on an abandoned branch stays USED while its reflog entry lives. That is the price of the
   decision and is the intended direction (gaps in the numbering, never a duplicate).
 
@@ -899,3 +902,34 @@ Measured on this vehicle by loading the suite (`unittest.defaultTestLoader.loadT
 mutant registry (`id_allocator_mutants.MUTANTS`) holds 532 registered mutants, of which 75 are `V2S3-*` (this round)
 after 12 older ones were retired to their `V2S3-*` ports (`_RETIRED_S3` in the registry names each successor). The
 reviewer of round 3 counted 1108 tests and 469 mutants at `dd5f1078`.
+
+## Review s4 (class rules, SHA-256, the tool's own reservation)
+
+Review s4 (NO-GO on `a537c778`) showed that the s3 fixes listed sources by instance. The class rules that replaced them:
+
+- **Every object name anywhere counts (S4-3, S4-9).** `_object_tokens` takes EVERY run of exactly 40 or 64 hex digits (any
+  case, any word, any line) of a file, and inside a longer run its first and last 40 and 64 digits. The repository decides
+  whether a token is an object (`_have_objects`); an all-zero name is no object. A candidate that is no object holds
+  nothing and refuses nothing. Only the names git itself reads as refs (`STRICT_ROOT_REFS`) have ref semantics (BLIND
+  when damaged, when empty, or when the object is gone); every other capital-letter file is text, so a file shaped like
+  a ref but written by another program (a second column, rerere's `MERGE_RR`) can burn an id, never lose one and never
+  produce the advice "remove the file".
+- **Every other file of a git directory is read (class A).** `_git_dir_names` walks the git directory and reads every file
+  not on a named skip list: skipped are `objects`, `modules`, `worktrees`, `reftable`, `lfs`, `refs`, `packed-refs`,
+  `logs`, `index`, `HEAD`, the tool's cache directory, the binary object-store suffixes (`.pack .idx .rev .bitmap
+  .mtimes`) and the capital-letter files of the top level (read as root files). A symbolic link contributes its own text
+  and is not followed; a socket (fsmonitor) holds nothing; a FIFO, a device, a file that cannot be read or a directory
+  that cannot be listed is BLIND. Files are read in 1 MiB pieces with a carried tail, so a name split across two pieces is
+  found.
+- **Reflog files (class B).** Every file under `logs/` of EVERY git directory (the common one, each registration) is read,
+  whatever its name; besides the two leading names, every object name anywhere on the line (the message) is held. Files
+  and descriptors are checked on the opened descriptor (`O_NONBLOCK`, `O_NOFOLLOW`, `fstat`), so a FIFO cannot block the
+  open (S4-8). The parent walk (`_non_first_parents`) runs after the reflog union (S4-1: a merge reached only through a
+  reflog holds the ids of its second parent).
+- **The tool's own reservation is not a use (S4-2).** With `core.logAllRefUpdates=always` in the files format, git writes
+  a reflog line for the reservation ref that names the note blob `reserve` just wrote. That one object, in that one
+  reflog file, is excluded; the same object in any other file, or any other object in that file, still counts.
+- **SHA-256 repositories are supported (S4-10).** Names of 64 digits are recognised everywhere a name of 40 digits is, in
+  both ref formats; the tests build `--object-format=sha256` repositories for the same cells as SHA-1 ones. Mixed-length
+  names in one file are both read.
+- **Mutation runs (S4-7).** A kill by a hung run (`TimeoutExpired`) is printed as `KILLED(TIMEOUT)` and counted separately.

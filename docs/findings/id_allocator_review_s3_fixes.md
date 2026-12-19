@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-19 |
 | Last modified | 2026-12-19 |
 | Status | active |
@@ -20,7 +20,7 @@ became. Test and mutant names are in `id_allocator_decision_points.md` rows I11 
 | S3-2 git's own capital-name files made every call BLIND | `_root_file` classifies by property; strict names stay BLIND when damaged. |
 | S3-3 pruned `ORIG_HEAD` in reftable: raw git error | `_root_ref_listing` asks no object type; BLIND with advice (`git update-ref -d`). |
 | S3-4 dangling reservation symref: next, check, reserve disagreed | `refuse_dangling_reservation` in `ref_held` and `reserve`; BLIND with advice in both formats. |
-| S3-5, S3-6 stash row and counts | guide corrected; measured 1162 tests, 532 registered mutants (reviewer: 1108 and 469 at `dd5f1078`). |
+| S3-5, S3-6 stash row and counts | guide corrected; measured at `a537c778`: 1172 tests collected, 526 mutants applied after the retirements (the earlier figures 1162 and 532 were not the measured ones; review s4 S4-6). |
 | S3-7 11 registry mutants deleted without a port | recorded in `_RETIRED_S1_DELETED_BY_DD5F1078` and `_RETIRED_S3`; `S3M03`, `S3M04`, `S3M33` registered. |
 | S3-8 `Last modified` missing | added to `id_allocator_convergence_round13.md` and every page touched. |
 | S3-9 trailers of earlier commits | restated below; history is not rewritten. |
@@ -44,6 +44,7 @@ Measured with `git log -1 --format=%B <commit> | git interpret-trailers --parse`
 
 Commits of this round carry the trailer block (blank line, `Roadmap-Item: CON-2001`, then the `Co-Authored-By` line).
 The author e-mail of the vehicle commits is non-empty (`git log --format=%ae`).
+Review s4 (S4-5) found that the statement above is about the round's INTENT: the commit `a537c778` has the trailer block `Roadmap-Item: CON-2001`, which is an item id of the vehicle, not of the tracker; the commit of the s4 answer restates the trailer as `Roadmap-Item: CON-PENDING-ID-ALLOCATOR` (no item id is minted by this vehicle).
 
 ## Two corrections found while re-running the suite (round 4 resume)
 
@@ -66,6 +67,6 @@ A filtered run (`MUTANT_FILTER=V2S3`, 70 mutants) first left survivors; each is 
   `test_s3_reflog_of_a_per_worktree_ref_of_a_member_holds_its_ids`. The m21 test now uses an existing object name so
   only the missing-file rule can fire; the lock-advice test also asserts "is in the way"; the one-word damaged reflog
   line is asserted to be refused by the line check (not by an IndexError), which kills `reflog-file-line-check-dropped`.
-- Recorded EQUIVALENT in `_EQUIVALENT_S3` with measured reasons: `S3M07`, `S3M09`, `S3M23`, `S3M24`, `S3M34`,
-  `reflog-this-git-dir-only`. S3M09: the member detached HEAD commit is also a start of `rev-list --all` (which
+- Recorded EQUIVALENT in `_EQUIVALENT_S3` with measured reasons: `S3M07`, `S3M09`, `S3M23`, `S3M24`, `S3M34`.
+  (`reflog-this-git-dir-only` was listed here too; review s4 S4-1 showed it is NOT equivalent, it is live again, see `id_allocator_review_s4_fixes.md`.) S3M09: the member detached HEAD commit is also a start of `rev-list --all` (which
   includes every worktree HEAD), so removing it from the message walk changes no answer.

@@ -128,7 +128,7 @@ else
   echo "baseline: green on $(echo "$all_tests" | wc -l) tests"
 fi
 
-killed=0 survived=0 norun=0
+killed=0 survived=0 norun=0 timeouts=0
 while IFS=$'\t' read -r name tlist; do
   # shellcheck disable=SC2046
   run_tests "$sandbox/$name.py" $(echo "$tlist" | tr ',' ' ')
@@ -139,11 +139,15 @@ while IFS=$'\t' read -r name tlist; do
   elif [ "$rc" -eq 0 ]; then
     echo "SURVIVED $name"; survived=$((survived + 1))
   elif grep -qE '^(FAIL|ERROR):' "$sandbox/last.log"; then
-    echo "KILLED   $name by: $(grep -E '^(FAIL|ERROR):' "$sandbox/last.log" | sed 's/ (__main__.*//' | sort -u | tr '\n' ' ')"
+    mark="KILLED  "
+    if grep -q 'TimeoutExpired' "$sandbox/last.log"; then   # review s4 S4-7: a kill by a hung run is said to be one
+      mark="KILLED(TIMEOUT)"; timeouts=$((timeouts + 1))
+    fi
+    echo "$mark $name by: $(grep -E '^(FAIL|ERROR):' "$sandbox/last.log" | sed 's/ (__main__.*//' | sort -u | tr '\n' ' ')"
     killed=$((killed + 1))
   else
     echo "NO-RUN   $name (exit $rc, Ran $ran, no FAIL or ERROR line)"; norun=$((norun + 1))
   fi
 done <"$sandbox/list.tsv"
-echo "mutants: killed=$killed survived=$survived no-run=$norun"
+echo "mutants: killed=$killed (of which by timeout: $timeouts) survived=$survived no-run=$norun"
 [ "$survived" -eq 0 ] && [ "$norun" -eq 0 ] && [ "$killed" -gt 0 ]

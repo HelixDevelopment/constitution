@@ -5385,7 +5385,7 @@ class VisibilityTest(unittest.TestCase):
         self.assertNotIn("parse_digits", found, "control needle: the scan does not list a pure function")
         self.assertEqual(found, set(READ_SITES), "undeclared or stale read site")
         tests = {t for c in (VisibilityTest, Round13Test, Round12Test, Round11Test, Round10Test, IdAllocatorTest, V2R1Test,
-                                                 V2S1Test, V2S2Test, V2S2Reftable, V2S2MatrixFiles, V2S3MatrixFiles)
+                                                 V2S1Test, V2S2Test, V2S2Reftable, V2S2MatrixFiles, V2S3MatrixFiles, V2S4MatrixFiles)
                  for t in dir(c)}
         for site, (kind, what) in READ_SITES.items():
             if kind == "tested":
@@ -7735,7 +7735,8 @@ class _S2Matrix(_S2Common):
         run(["git", "clone", "-q", "--no-local", self.fx.repo, other], self.fx.root, self.fx.env)
         self.g("branch", "-D", "held")
         run(["git", "fetch", "-q", other, "main", "refs/remotes/origin/held"], self.fx.repo, self.fx.env)
-        lines = open(os.path.join(self._git_d(), "FETCH_HEAD")).read().splitlines()
+        with open(os.path.join(self._git_d(), "FETCH_HEAD")) as fh:
+            lines = fh.read().splitlines()
         self.assertEqual(len(lines), 2, "precondition")
         self.assertEqual(self.g("for-each-ref", "--contains", sha).strip(), "", "precondition: no ref names it")
         self._expect("m10b real FETCH_HEAD")
@@ -8401,6 +8402,373 @@ class V2S3MatrixFiles(_S3Matrix, unittest.TestCase):
     FMT = "files"
 
 
+# ---- review s4 (answer, fixer round s5): the three classes of docs/findings/id_allocator_review_s4_fixes.md ------------
+# Class A  "a place that can hold an object name was enumerated by instance": every file of a git directory is read for
+#          EVERY object-name token (PLACES below, both hash lengths, every location).
+# Class B  "reflog and parent-walk order, member coverage": reflog location x runner x entry kind (KINDS below).
+# Class C  "hash-length parity": the same cells in a SHA-256 repository (`git init --object-format=sha256`).
+# One fresh repository per cell (a cell must not be satisfied by the entry an earlier cell left in a reflog), so each cell
+# is its own test method, generated below. Fixture of _S2Matrix: CON-001, CON-002 on main; branch `other`; next = CON-003.
+class _S4Matrix(_S2Common):
+    FMT = "files"
+    OBJ = "sha1"
+    RID = "CON-003"
+    WANT = "CON-004"
+    run_tool = V2R1Test.run_tool
+    g = V2S1Reftable.g
+    tearDown = V2S1Reftable.tearDown
+    _git_d = _S2Matrix._git_d
+    _expect = _S2Matrix._expect
+    _blind = _S2Matrix._blind
+    _hidden = _S2Matrix._hidden
+    _member = _S2Matrix._member
+    _commit_file = _S2Matrix._commit_file
+    _conflict_branch = _S2Matrix._conflict_branch
+    _gd = _S3Matrix._gd
+    _commit_row = _S3Matrix._commit_row
+    _detached_commit_with_row = _S3Matrix._detached_commit_with_row
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory(prefix="idalloc-test-")
+        root = self._td.name
+        self.fx = type("F", (), {})()
+        self.fx.root = root
+        self.fx.env = make_env(root)
+        self.fx.repo = os.path.join(root, "repo")
+        os.makedirs(os.path.join(self.fx.repo, "docs"))
+        r = run(["git", "init", "-q", "--ref-format=" + self.FMT, "--object-format=" + self.OBJ],
+                self.fx.repo, self.fx.env, check=False)
+        if r.returncode != 0:
+            self.skipTest("this git cannot make a " + self.FMT + "/" + self.OBJ + " repository: " + r.stderr)
+        write_db(os.path.join(self.fx.repo, "docs", "workable_items.db"),
+                 [("CON-001", "one", "t1"), ("CON-002", "two", "t2")])
+        self.g("add", "-A")
+        self.g("commit", "-q", "-m", "base")
+        self.g("branch", "other")
+
+    # -- where things are ---------------------------------------------------------------------------
+    def _common(self):
+        return os.path.join(self.fx.repo, ".git")
+
+    def _dirs(self):
+        """name -> (worktree, git dir) of main and of one member."""
+        sib = self._member("sib", "other")
+        return {"main": (self.fx.repo, self._common()),
+                "common": (self.fx.repo, self._common()),
+                "member": (sib, os.path.join(self._common(), "worktrees", "sib"))}
+
+    def _zero(self):
+        return "0" * (64 if self.OBJ == "sha256" else 40)
+
+    def _g_env(self, env, *a, cwd=None):
+        return run(["git", *a], cwd or self.fx.repo, env).stdout
+
+    # -- reflog-only entries made inside ONE worktree: only its own HEAD reflog (a detached HEAD) names them ------
+    def _detach(self, w):
+        br = self.g("rev-parse", "--abbrev-ref", "HEAD", cwd=w).strip()
+        self.g("checkout", "-q", "--detach", cwd=w)
+        return br
+
+    def _mk_ordinary(self, w):
+        br = self._detach(w)
+        sha = self._commit_row(cwd=w)
+        self.g("checkout", "-q", br, cwd=w)
+        return sha
+
+    def _mk_epoch0(self, w):
+        """A reproducible-build setting: every date is the epoch. git's own reflog reader skips such a line."""
+        env0 = dict(self.fx.env, GIT_COMMITTER_DATE="@0 +0000", GIT_AUTHOR_DATE="@0 +0000")
+        br = self._detach(w)
+        _s2_row(w, self.RID)
+        self._g_env(env0, "add", "-A", cwd=w)
+        self._g_env(env0, "commit", "-q", "-m", "row at the epoch", cwd=w)
+        sha = self.g("rev-parse", "HEAD", cwd=w).strip()
+        self._g_env(env0, "checkout", "-q", br, cwd=w)
+        return sha
+
+    def _mk_merge(self, w):
+        """The id is only in the SECOND parent of a merge that only a reflog names."""
+        br = self._detach(w)
+        side = self._detached_commit_with_row(cwd=w)
+        self.g("merge", "-q", "--no-ff", "-s", "ours", "-m", "m", side, cwd=w)
+        self.g("reset", "-q", "--hard", "HEAD~1", cwd=w)
+        run(["git", "update-ref", "-d", "ORIG_HEAD"], w, self.fx.env, check=False)
+        self.g("checkout", "-q", br, cwd=w)
+        return side
+
+    KINDS = ("ordinary", "epoch0", "merge")
+
+    def _check_unreferenced(self, sha, w):
+        self.assertEqual(self.g("for-each-ref", "--contains", sha, cwd=w).strip(), "", "precondition: no ref names it")
+
+    def _kind_cell(self, kind, wname, runner):
+        dirs = self._dirs()
+        w = dirs[wname][0]
+        sha = getattr(self, "_mk_" + kind)(w)
+        self._check_unreferenced(sha, dirs["main"][0])
+        self._expect(f"s4 {kind} made in {wname}, run from {runner}", cwd=dirs[runner][0])
+        return sha
+
+    # -- a reflog FILE git does not read (an invalid ref name), in any git directory ------------------------------
+    def _invalid_name_cell(self, name, where, runner):
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        dirs = self._dirs()
+        sha = self._hidden()
+        gd = dirs[where][1]
+        os.makedirs(os.path.join(gd, "logs", "refs", "heads"), exist_ok=True)
+        _s2_write(os.path.join(gd, "logs", "refs", "heads", name),
+                  f"{self._zero()} {sha} T <t@e> 1700000000 +0000\tbranch: x\n")
+        self._expect(f"s4 reflog file {name} in {where}, run from {runner}", cwd=dirs[runner][0])
+
+    # -- a file of ANY shape in a git directory that names the orphan commit, anywhere on a line ------------------
+    def _place_cell(self, place, where, runner):
+        dirs = self._dirs()
+        sha = self._hidden()
+        gd = dirs[where][1]
+        head = self.g("rev-parse", "HEAD").strip()
+        zero = self._zero()
+        shapes = {
+            "root_text": ("GIT_COLA_MSG", f"note {sha}\n"),
+            "root_pairs_second_column": ("GIT_PAIRS", f"{head} {sha}\n"),
+            "root_upper_case": ("GIT_UPPER", f"x {sha.upper()}\n"),
+            "root_longer_hex_run": ("GIT_RUN", f"{sha}ab\n"),
+            "root_longer_hex_run_front": ("GIT_RUN2", f"ab{sha}\n"),
+            "root_binary_noise": ("GIT_BIN", b"\x00\xff" + f" {sha} ".encode() + b"\x01"),
+            "strict_ref_third_column": ("FETCH_HEAD", f"{head}\t\t'main' of {sha}\n"),
+            "reflog_message_token": (os.path.join("logs", "refs", "heads", "msgonly"),
+                                     f"{zero} {head} T <t@e> 1 +0000\treset: moving to {sha}\n"),
+            "info_file": (os.path.join("info", "extra-names"), f"{sha}\n"),
+            "nested_file": (os.path.join("rr-cache", "ab", "notes"), f"see {sha}\n"),
+            "lowercase_root_file": ("other.txt", f"x {sha} y\n"),
+        }
+        rel, text = shapes[place]
+        if place == "reflog_message_token" and self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        path = os.path.join(gd, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(text if isinstance(text, bytes) else text.encode())
+        self._expect(f"s4 {place} in {where}, run from {runner}", cwd=dirs[runner][0])
+
+    PLACES = ("root_text", "root_pairs_second_column", "root_upper_case", "root_longer_hex_run", "root_longer_hex_run_front", "root_binary_noise",
+              "strict_ref_third_column", "reflog_message_token", "info_file", "nested_file", "lowercase_root_file")
+    # (git directory the file is put into, worktree the tool is run from)
+    LOCATIONS = (("common", "main"), ("common", "member"), ("member", "main"))
+
+    # -- controls and the odd files ---------------------------------------------------------------------------
+    def test_s4_m00_format_precondition_and_control(self):
+        self.assertEqual(self.g("rev-parse", "--show-ref-format").strip(), self.FMT)
+        self.assertEqual(self.g("rev-parse", "--show-object-format").strip(), self.OBJ)
+        sha = self._hidden()
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, self.RID), "control: an unreferenced commit named nowhere is not seen: " + p.stderr)
+        self.assertEqual(len(sha), 64 if self.OBJ == "sha256" else 40)
+
+    def test_s4_names_that_are_no_object_hold_nothing_and_are_not_blind(self):
+        """Negative control of the token rule: a file full of object-shaped names that name no object of this repository
+        (and MERGE_RR-like conflict ids) burns nothing and refuses nothing."""
+        n = 64 if self.OBJ == "sha256" else 40
+        for rel, text in (("GIT_NOTHING", f"{'a' * n} {'b' * n}\t{'c' * (n + 3)}\n"), ("MERGE_RR", f"{'d' * n}\tdocs/x\0"),
+                          (os.path.join("info", "nothing"), "e" * n + "\n")):
+            path = os.path.join(self._common(), rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            _s2_write(path, text)
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, self.RID), p.stderr)
+
+    def test_s4_fifo_in_the_git_dir_is_blind_and_does_not_hang(self):
+        dirs = self._dirs()
+        for where, rel in (("common", os.path.join("info", "pipe")), ("common", os.path.join("logs", "refs", "heads", "pipe")),
+                           ("common", "GIT_PIPE"), ("member", os.path.join("info", "pipe"))):
+            if rel.startswith("logs") and self.FMT != "files":
+                continue  # no reflog file reader in the reftable format
+            gd = dirs[where][1]
+            path = os.path.join(gd, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            os.mkfifo(path)
+            try:
+                with self.subTest(where=where, rel=rel):
+                    t0 = time.time()
+                    p = self.run_tool("next")
+                    self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+                    self.assertLess(time.time() - t0, 60, "a FIFO must be refused, not waited for")
+            finally:
+                os.unlink(path)
+
+    def test_s4_unreadable_file_in_the_git_dir_is_blind(self):
+        path = os.path.join(self._common(), "info", "secret")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _s2_write(path, "x\n")
+        os.chmod(path, 0)
+        try:
+            if os.access(path, os.R_OK):
+                self.skipTest("this user can read a mode-000 file")
+            p = self.run_tool("next")
+            self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+        finally:
+            os.chmod(path, 0o600)
+
+    def test_s4_socket_holds_nothing_and_a_symlink_holds_its_text(self):
+        import socket
+        sock = os.path.join(self._common(), "daemon.sock")
+        s = socket.socket(socket.AF_UNIX)
+        try:
+            s.bind(sock)
+            p = self.run_tool("next")
+            self.assertEqual((p.returncode, p.stdout.strip()), (0, self.RID), "a socket (fsmonitor) is no refusal: " + p.stderr)
+        finally:
+            s.close()
+            if os.path.lexists(sock):
+                os.unlink(sock)
+        sha = self._hidden()
+        os.makedirs(os.path.join(self._common(), "info"), exist_ok=True)
+        os.symlink("/nonexistent/" + sha, os.path.join(self._common(), "info", "ln"))
+        self._expect("s4 symlink text")
+
+    def test_s4_token_straddling_a_chunk_boundary_is_found(self):
+        """A name that begins in one 1 MiB piece and ends in the next (the tail of each piece is carried)."""
+        sha = self._hidden()
+        n = len(sha)
+        for k in (1, n // 2, n - 1):
+            path = os.path.join(self._common(), "info", "big")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(b"x" * ((1 << 20) - k) + sha.encode() + b"\n")
+            with self.subTest(split=k):
+                self._expect(f"s4 name split {k} bytes before a chunk end")
+            os.unlink(path)
+
+    # -- S4-2: the tool's own reservation must not count as a use ----------------------------------------------
+    def test_s4_reserve_with_log_all_ref_updates_always(self):
+        self.g("config", "core.logAllRefUpdates", "always")
+        got = []
+        for i in range(3):
+            p = self.run_tool("reserve", "--purpose", f"p{i}")
+            got.append((p.returncode, p.stdout.strip()))
+            self.assertEqual(p.returncode, 0, f"reserve {i} refused: {p.stderr}")
+        self.assertEqual(got, [(0, "CON-003"), (0, "CON-004"), (0, "CON-005")])
+        c = self.run_tool("check", "CON-003")
+        self.assertEqual(c.returncode, 1, "the reserved id stays used")
+        self.assertEqual(self.run_tool("next").stdout.strip(), "CON-006")
+
+    def test_s4_own_reservation_exclusion_is_narrow(self):
+        """Only the own note blob in the own ref's log is dropped: a REAL commit named in that very reflog file still holds
+        its ids (files format)."""
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        self.g("config", "core.logAllRefUpdates", "always")
+        sha4 = self._hidden("CON-004")
+        p = self.run_tool("reserve", "--purpose", "x")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, "CON-003"), p.stderr)
+        log = os.path.join(self._common(), "logs", "refs", "workable-items", "reserved", "CON-003")
+        self.assertTrue(os.path.isfile(log), "precondition: git wrote the reflog of the reservation")
+        with open(log, "a") as fh:
+            fh.write(f"{self._zero()} {sha4} T <t@e> 1700000000 +0000\treset: x\n")
+        self._expect("s4 real commit in the reservation's reflog", want="CON-005", held="CON-004")
+
+    def test_s4_own_exclusion_unit_one_object_in_one_file_only(self):
+        """_reflog_file_names(gitdir, own): ONLY `own` object in ONLY the file named by `own` is dropped (S4-2). Called
+        directly on hand-made reflog files (git's own reader cannot see an epoch-0 or invalid-name entry, so only this reader
+        decides). Not a git run: the unit boundary of the exclusion."""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("id_allocator_unit_s4", TOOL)
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["id_allocator_unit_s4"] = mod
+        spec.loader.exec_module(mod)
+        n = 64 if self.OBJ == "sha256" else 40
+        b1, b2, b3, b4 = ("1" * n, "2" * n, "3" * n, "4" * n)
+        zero = "0" * n
+        with tempfile.TemporaryDirectory(prefix="idalloc-test-") as td:
+            gd = os.path.join(td, "gd")
+            os.makedirs(os.path.join(gd, "logs", "refs", "a"))
+            os.makedirs(os.path.join(gd, "logs", "refs", "z"))
+            _s2_write(os.path.join(gd, "logs", "refs", "a", "own"), f"{zero} {b1} T <t@e> 0 +0000\tx\n{zero} {b4} T <t@e> 0 +0000\ty\n")
+            _s2_write(os.path.join(gd, "logs", "refs", "z", "other"), f"{zero} {b1} T <t@e> 0 +0000\tx\n{zero} {b3} T <t@e> 0 +0000\ty\n")
+            got = mod._reflog_file_names(gd, ("refs/a/own", b1))
+            self.assertEqual(got, {b1, b3, b4}, "b1 stays held through the OTHER file; b4 stays held in the own file")
+            self.assertEqual(mod._reflog_file_names(gd), {b1, b3, b4}, "without `own` nothing is excluded")
+            _s2_write(os.path.join(gd, "logs", "refs", "z", "other"), f"{zero} {b3} T <t@e> 0 +0000\ty\n")
+            self.assertEqual(mod._reflog_file_names(gd, ("refs/a/own", b1)), {b3, b4}, "b1 only in the own file: dropped")
+
+    # -- S4-3: rerere's MERGE_RR in the middle of a conflicted merge ---------------------------------------------
+    def test_s4_rerere_merge_rr_during_a_conflict_is_not_blind(self):
+        self.g("config", "rerere.enabled", "true")
+        self._conflict_branch()
+        r = run(["git", "merge", "-q", "c"], self.fx.repo, self.fx.env, check=False)
+        self.assertNotEqual(r.returncode, 0, "precondition: the merge conflicts")
+        self.assertTrue(os.path.exists(os.path.join(self._common(), "MERGE_RR")), "precondition: rerere wrote MERGE_RR")
+        p = self.run_tool("next")
+        self.assertEqual((p.returncode, p.stdout.strip()), (0, self.RID), p.stderr)
+
+    # -- S4-4: what reflog_pruned counts ----------------------------------------------------------------------------
+    def test_s4_reflog_pruned_counts_the_files_reader_only(self):
+        c = self._commit_row(rid="CON-050")
+        self.g("reset", "-q", "--hard", "HEAD~1")
+        run(["git", "update-ref", "-d", "ORIG_HEAD"], self.fx.repo, self.fx.env, check=False)
+        loose = os.path.join(self._common(), "objects", c[:2], c[2:])
+        self.assertTrue(os.path.isfile(loose), "precondition: a loose commit")
+        os.unlink(loose)
+        p = self.run_tool("next", "--json")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        got = json.loads(p.stdout)["sources"]["reflog_pruned"]
+        if self.FMT == "files":
+            self.assertGreaterEqual(got, 1, "the files reader names the entry and counts it")
+        else:
+            self.assertEqual(got, 0, "git's own walk drops the entry; there is no file reader in this format")
+
+    def test_s4_reflog_message_token_to_a_missing_object_is_ignored(self):
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        n = 64 if self.OBJ == "sha256" else 40
+        _s2_write(os.path.join(self._common(), "logs", "refs", "heads", "m"),
+                  f"{self._zero()} {self.g('rev-parse', 'HEAD').strip()} T <t@e> 1 +0000\tx {'7' * n}\n")
+        p = self.run_tool("next", "--json")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout)["next"], self.RID)
+
+
+def _s4_add_cells(cls):
+    for kind in cls.KINDS:
+        for wname in ("main", "member"):
+            for runner in ("main", "member"):
+                def t(self, kind=kind, wname=wname, runner=runner):
+                    self._kind_cell(kind, wname, runner)
+                setattr(cls, f"test_s4_kind_{kind}_made_in_{wname}_run_from_{runner}", t)
+    for name in ("a..b", "x.lock"):
+        for where, runner in cls.LOCATIONS:
+            def t(self, name=name, where=where, runner=runner):
+                self._invalid_name_cell(name, where, runner)
+            setattr(cls, f"test_s4_reflog_file_{name.replace('.', '_')}_in_{where}_run_from_{runner}", t)
+    for place in cls.PLACES:
+        for where, runner in cls.LOCATIONS:
+            def t(self, place=place, where=where, runner=runner):
+                self._place_cell(place, where, runner)
+            setattr(cls, f"test_s4_place_{place}_in_{where}_run_from_{runner}", t)
+
+
+class V2S4MatrixFiles(_S4Matrix, unittest.TestCase):
+    FMT = "files"
+
+
+class V2S4MatrixReftable(_S4Matrix, unittest.TestCase):
+    FMT = "reftable"
+
+
+class V2S4Sha256Files(_S4Matrix, unittest.TestCase):
+    FMT = "files"
+    OBJ = "sha256"
+
+
+class V2S4Sha256Reftable(_S4Matrix, unittest.TestCase):
+    FMT = "reftable"
+    OBJ = "sha256"
+
+
+for _c in (V2S4MatrixFiles, V2S4MatrixReftable, V2S4Sha256Files, V2S4Sha256Reftable):
+    _s4_add_cells(_c)
+
+
 READ_SITES: dict = {
     "_absent_proof": ("tested", ["test_s1_stat_present_by_property", "test_s1_unexaminable_parent_is_blind"]),
     "_dotgit_target": ("tested", ["test_s1_gitfile_names_another_registration",
@@ -8413,6 +8781,10 @@ READ_SITES: dict = {
                                  "test_s1_pseudo_ref_naming_a_missing_object_is_blind"]),
     "_root_ref_listing": ("tested", ["test_m21_git_lists_a_root_ref_with_no_file_is_blind_in_the_files_format",
                                      "test_s3_f5_orig_head_whose_commit_was_pruned_is_blind_with_advice"]),
+    "_open_regular": ("tested", ["test_s4_fifo_in_the_git_dir_is_blind_and_does_not_hang",
+                                 "test_s3_reflog_file_that_is_not_regular_is_blind"]),
+    "_git_dir_names": ("tested", ["test_s4_place_info_file_in_common_run_from_main", "test_s4_unreadable_file_in_the_git_dir_is_blind",
+                                  "test_s4_socket_holds_nothing_and_a_symlink_holds_its_text"]),
     "_reflog_file_names": ("tested", ["test_s3_damaged_reflog_line_is_blind",
                                       "test_s3_reflog_file_with_an_invalid_ref_name_still_holds_its_ids"]),
     "reflog_tips": ("tested", ["test_s3_r1_reset_twice_leaves_the_minted_row_only_in_the_reflog",

@@ -210,6 +210,7 @@ import argparse
 import base64
 import binascii
 import bz2
+import errno
 import functools
 import hashlib
 import io
@@ -1242,15 +1243,13 @@ def _reftable_refs(top: str, common: str, gitdir: str, scan: Scan, rx: re.Patter
 # such as COMMIT_EDITMSG) is BLIND, naming it: a root ref this tool does not recognise is never skipped.
 ROOT_REF_NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 # Root-ref files that are STRICT: git writes an object name first on every line, so a line that does not is a damaged
-# ref and BLIND (review s1/s2). Any OTHER capital-name file is classified by PROPERTY (review s3 S3-2): when every line
-# starts with an object name it is read as a ref (strictly); otherwise it is text (git's EDIT_DESCRIPTION,
-# BISECT_FIRST_PARENT, BISECT_RUN, BISECT_LOG, COMMIT_EDITMSG, SQUASH_MSG, a third-party GIT_COLA_MSG, ...) and every
-# full-length object name written anywhere in it that this repository has is a tip (an id is burned rather than
-# duplicated); a name it does not have is ignored (nothing to read); a file without one names nothing and is not BLIND.
+# ref and BLIND (review s1/s2). EVERY OTHER capital-name file is text (review s4, class A: never ref semantics, never
+# BLIND): every object name written anywhere in it that this repository has is a tip (an id is burned rather than
+# duplicated; git's EDIT_DESCRIPTION, BISECT_LOG, COMMIT_EDITMSG, SQUASH_MSG, MERGE_RR, a third-party GIT_COLA_MSG or a
+# file of pairs ...); a name it does not have is ignored (nothing to read); a file without one names nothing.
 STRICT_ROOT_REFS = frozenset({"FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD",
                               "AUTO_MERGE", "BISECT_HEAD", "MERGE_AUTOSTASH", "BISECT_EXPECTED_REV", "NOTES_MERGE_PARTIAL",
                               "NOTES_MERGE_REF"})
-_HEX_NAME = re.compile(rb"(?<![0-9A-Fa-f])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![0-9A-Fa-f])")
 # While one of these exists a rebase, `git am`, a cherry-pick/revert sequence or a notes merge is half done:
 # its todo list, its saved heads, its patches and its conflicting notes name commits this tool does not read:
 # BLIND, finish or abort it.
@@ -1272,32 +1271,93 @@ def _have_objects(top: str, shas) -> set:
     return {x for x, row in zip(want, rows, strict=True) if not row.endswith(" missing")}
 
 
+class _NotRegular(Exception):
+    """The path is a link, a FIFO, a device or a directory: what it holds cannot be told."""
+
+
+def _open_regular(path: str):
+    """The file opened for reading WITHOUT blocking and WITHOUT following a link, and checked on the DESCRIPTOR (review s4
+    S4-8: lstat then open lets a FIFO swapped in between block the open). A link or a non-regular file is _NotRegular."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+    except OSError as e:
+        if e.errno == errno.ELOOP:
+            raise _NotRegular() from e
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise _NotRegular()
+    except BaseException:
+        os.close(fd)
+        raise
+    return os.fdopen(fd, "rb")
+
+
+_HEX_RUN = re.compile(rb"[0-9A-Fa-f]{40,}")
+TOKEN_OVERLAP = 127   # bytes carried between two chunks: more than the longest object name (64) twice
+
+
+def _object_tokens(raw: bytes) -> set:
+    """EVERY object-name-shaped token of `raw`, as lowercase text: a run of 40 or 64 hex digits (any case, any place on any
+    line, any word), and, inside a longer run, its first and last 40 and 64 digits. A candidate only: whether it names an
+    object is decided by the repository (_have_objects). The CLASS rule of review s4 (A): a file shape this tool does not
+    know can then not hide a use (S4-3, S4-9)."""
+    out: set = set()
+    for m in _HEX_RUN.finditer(raw):
+        run = m.group(0).decode("ascii").lower()
+        n = len(run)
+        for tok in ((run,) if n in (40, 64) else
+                    tuple(run[:k] for k in (40, 64) if n > k) + tuple(run[-k:] for k in (40, 64) if n > k)):
+            if tok.strip("0"):   # the all-zero name is no object
+                out.add(tok)
+    return out
+
+
+def _stream_tokens(fh) -> set:
+    """_object_tokens of a whole file read in 1 MiB pieces (a file of any size is read; the tail of each piece is carried)."""
+    found: set = set()
+    tail = b""
+    while True:
+        piece = fh.read(1 << 20)
+        if not piece:
+            break
+        data = tail + piece
+        found |= _object_tokens(data)
+        tail = data[-TOKEN_OVERLAP:]
+    return found
+
+
 def _root_file(top: str, gitdir: str, name: str) -> tuple[set, bool]:
     """(the object names one capital-name file of a git directory holds, whether it is a ref). An absent
     file holds none. A link, a file that is not regular, one that cannot be read or is too large is BLIND
-    (what it holds cannot be told). A symbolic ref (`ref: refs/...`) holds none of its own. A file whose every
-    line starts with an object name is a ref: an all-zero name, or an object this repository does not have, is
-    BLIND naming the file and the command that removes it (stale, or the object was pruned). A file that is a STRICT
-    root ref name (STRICT_ROOT_REFS) and is not that is BLIND (a damaged ref). Any other file is text: every
-    full-length object name in it that this repository has is a tip (class by property, S3-2)."""
+    (what it holds cannot be told). A symbolic ref (`ref: refs/...`) holds none of its own. A file named in
+    STRICT_ROOT_REFS is a ref: every line starts with an object name, an all-zero name or an object this repository
+    does not have is BLIND naming the file and the command that removes it (stale, or the object was pruned), and a
+    line that does not is BLIND (a damaged ref). EVERY other file is text and is never given ref semantics (review s4
+    S4-3, S4-9): every object name anywhere in it (any word, any line, either length) that this repository has is a tip,
+    so a file shaped like a ref but written by another program (a second column, MERGE_RR's conflict ids) can only
+    burn an id, never lose one."""
     path = os.path.join(gitdir, name)
     try:
-        st = os.lstat(path)
+        os.lstat(path)
     except (FileNotFoundError, NotADirectoryError):
         return set(), False
     except OSError as e:
         raise Blind(f"{show(path)} cannot be examined ({e.strerror})") from e
-    if not stat.S_ISREG(st.st_mode):
-        raise Blind(f"{show(path)} is not a regular file: what it names cannot be told")
     try:
-        with open(path, "rb") as fh:
+        with _open_regular(path) as fh:
             raw = fh.read(PSEUDO_REF_LIMIT + 1)
+    except _NotRegular:
+        raise Blind(f"{show(path)} is not a regular file: what it names cannot be told") from None
     except OSError as e:
         raise Blind(f"{show(path)} cannot be read ({e.strerror})") from e
     if len(raw) > PSEUDO_REF_LIMIT:
         raise Blind(f"{show(path)} is larger than {PSEUDO_REF_LIMIT} bytes")
     if raw.startswith(b"ref:") and raw.count(b"\n") <= 1 and os.fsdecode(raw[4:].strip()).startswith("refs/"):
         return set(), True   # a symbolic root ref: the ref it names is read with the refs
+    extra = _object_tokens(raw)
+    if name not in STRICT_ROOT_REFS:
+        return extra & _have_objects(top, extra), False
     lines = [ln for ln in raw.split(b"\n") if ln.strip()]
     shas: set = set()
     shaped = bool(lines)
@@ -1311,16 +1371,63 @@ def _root_file(top: str, gitdir: str, name: str) -> tuple[set, bool]:
         if not shas <= _have_objects(top, shas):
             raise Blind(f"{show(path)} names an object this repository does not have: it may be stale (remove the "
                         "file) or the object was pruned")
-        return shas, True
-    if name in STRICT_ROOT_REFS:
-        if not lines:
-            if name == "FETCH_HEAD":
-                return set(), True   # an empty FETCH_HEAD is legitimate (a fetch that fetched nothing)
-            raise Blind(f"{show(path)} is empty: finish or abort the operation it belongs to, or remove the file")
-        raise Blind(f"{show(path)} holds a line that does not start with an object name ({lines[0][:60]!r}): "
-                    "it is damaged; finish or abort the operation it belongs to, or remove the file")
-    found = {m.group(0).decode("ascii") for m in _HEX_NAME.finditer(raw)}
-    return found & _have_objects(top, found), False
+        more = extra - shas
+        return shas | (more & _have_objects(top, more)), True
+    if not lines:
+        if name == "FETCH_HEAD":
+            return set(), True   # an empty FETCH_HEAD is legitimate (a fetch that fetched nothing)
+        raise Blind(f"{show(path)} is empty: finish or abort the operation it belongs to, or remove the file")
+    raise Blind(f"{show(path)} holds a line that does not start with an object name ({lines[0][:60]!r}): "
+                "it is damaged; finish or abort the operation it belongs to, or remove the file")
+
+
+# Names under a git directory that the all-files walk (_git_dir_names) does not read, each with its reason: `objects` and
+# the pack-side files are the object store (binary; its names are what the other readers ask git for); `index` is binary
+# with raw names; `modules` holds OTHER repositories; `worktrees` registrations are walked as git directories of their
+# own; `reftable` is read by git; `lfs` holds large binary content; `refs`, `packed-refs` and `logs` have their own
+# strict readers (_ref_files, _reflog_file_names); the capital-name files of the top level are _root_file's.
+_WALK_SKIP_TOP = frozenset({"objects", "modules", "worktrees", "reftable", "lfs", "refs", "packed-refs", "logs", "index",
+                            "HEAD", CACHE_DIR})
+_WALK_SKIP_SUFFIX = (".pack", ".idx", ".rev", ".bitmap", ".mtimes")
+
+
+def _git_dir_names(top: str, gitdir: str) -> set:
+    """Review s4, class A: every object name that ANY other file of one git directory holds (lowercase-name files, hooks,
+    info/, rr-cache/, any nested directory, whatever it is called and however it is laid out) that this repository has.
+    A link contributes its own text (not followed); a socket holds nothing; a FIFO or device, a file or directory that
+    cannot be read or listed is BLIND."""
+    found: set = set()
+    stack = [(gitdir, True)]
+    while stack:
+        base, top_level = stack.pop()
+        try:
+            with os.scandir(base) as it:
+                entries = sorted(it, key=lambda e: e.name)
+        except OSError as e:
+            raise Blind(f"the git directory {show(base)} cannot be listed ({e.strerror})") from e
+        for ent in entries:
+            name = ent.name
+            if top_level and (name in _WALK_SKIP_TOP or (ROOT_REF_NAME.fullmatch(name) and not ent.is_dir(follow_symlinks=False))):
+                continue
+            if name.endswith(_WALK_SKIP_SUFFIX):
+                continue
+            full = os.path.join(base, name)
+            try:
+                if ent.is_symlink():
+                    found |= _object_tokens(os.fsencode(os.readlink(full)))
+                elif ent.is_dir(follow_symlinks=False):
+                    stack.append((full, False))
+                else:
+                    mode = os.lstat(full).st_mode
+                    if stat.S_ISSOCK(mode):
+                        continue
+                    with _open_regular(full) as fh:
+                        found |= _stream_tokens(fh)
+            except _NotRegular:
+                raise Blind(f"{show(full)} is not a regular file: what it holds cannot be told") from None
+            except OSError as e:
+                raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
+    return found & _have_objects(top, found)
 
 
 def _root_ref_files(gitdir: str) -> list[str]:
@@ -1376,11 +1483,14 @@ def _non_first_parents(top: str, shas: set) -> set:
     return out
 
 
-def _reflog_file_names(gitdir: str) -> set:
+def _reflog_file_names(gitdir: str, own: "tuple[str, str] | None" = None) -> set:
     """Every object name that the reflog FILES of one git directory hold (files format): the whole tree under
     `logs/`, whatever the file is called (git itself skips a reflog whose name is not a valid ref name, measured:
-    `logs/refs/heads/a..b`, `logs/foo`, `logs/refs/heads/x.lock`; an id such a file holds is still held). A line that
-    is not `<old> <new> ...` is BLIND (a reflog that cannot be read)."""
+    `logs/refs/heads/a..b`, `logs/foo`, `logs/refs/heads/x.lock`; an id such a file holds is still held). The first two
+    words of a line must be object names (a line that is not `<old> <new> ...` is BLIND: a reflog that cannot be read);
+    every object name ANYWHERE on a line (the message too: `reset: moving to <name>`) is held as well (review s4, class A).
+    `own` = (ref name, object): the reservation this call just made, whose own reflog (core.logAllRefUpdates=always)
+    names the note blob it wrote; that one name, in that one file, is not a use of the id (review s4 S4-2)."""
     root = os.path.join(gitdir, "logs")
     found: set = set()
 
@@ -1397,12 +1507,13 @@ def _reflog_file_names(gitdir: str) -> set:
         for f in files:
             full = os.path.join(base, f)
             try:
-                if not stat.S_ISREG(os.lstat(full).st_mode):
-                    raise Blind(f"{show(full)} is not a regular file: the reflog cannot be read")
-                with open(full, "rb") as fh:
+                with _open_regular(full) as fh:
                     raw = fh.read()
+            except _NotRegular:
+                raise Blind(f"{show(full)} is not a regular file: the reflog cannot be read") from None
             except OSError as e:
                 raise Blind(f"the reflog {show(full)} cannot be read ({e.strerror})") from e
+            mine: set = set()
             for line in raw.split(b"\n"):
                 if not line:
                     continue
@@ -1411,11 +1522,14 @@ def _reflog_file_names(gitdir: str) -> set:
                                          and _SHA.fullmatch(head[1].decode("ascii", "replace"))):
                     raise Blind(f"the reflog {show(full)} holds a line that does not start with two object names "
                                 f"({line[:60]!r}): it cannot be read; repair or remove it")
-                found.update(x.decode("ascii") for x in head[:2] if x.strip(b"0"))
+                mine |= _object_tokens(line)   # the two names, and every name of the message
+            if own is not None and os.path.relpath(full, root).replace(os.sep, "/") == own[0]:
+                mine.discard(own[1])
+            found |= mine
     return found
 
 
-def reflog_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None) -> set:
+def reflog_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
     """Every commit that a reflog names, `old` and `new` of each entry, of EVERY git directory (this worktree's, each
     registration's and the common one: the reflogs of HEAD, of every branch, of the stash, of per-worktree refs).
     Operator decision 2026-12-19 (review s3 S3-1, FAIL CLOSED: an id burns rather than repeats): a commit that only a
@@ -1435,14 +1549,14 @@ def reflog_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None) 
             raise Blind("git rev-list --reflog answered something that is not an object name")
         cand.update(names)
         if files:
-            cand |= _reflog_file_names(d)
+            cand |= _reflog_file_names(d, own)
     have = _have_objects(top, cand)
     if scan is not None:
         scan.count("reflog_pruned", len(cand - have))
     return have
 
 
-def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None) -> set:
+def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
     """The commits named by the root refs of this worktree, of every registration and of the common
     directory (both readers above), and by every reflog (reflog_tips); BLIND while a rebase, `git am`, a
     cherry-pick/revert sequence or a notes merge is in progress in any of them."""
@@ -1463,6 +1577,7 @@ def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = Non
         for name in names:
             got, _ = _root_file(top, d, name)
             tips |= got
+        tips |= _git_dir_names(top, d)
         if supported:
             listing = _root_ref_listing(top, d)
             for sha, name in listing:
@@ -1477,7 +1592,7 @@ def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = Non
                                 f"it may be stale or the object was pruned; remove it with `git --git-dir={d} "
                                 f"update-ref -d {name}` and retry")
             tips |= listed
-    tips |= reflog_tips(top, common, gitdir, scan)
+    tips |= reflog_tips(top, common, gitdir, scan, own)
     return tips | _non_first_parents(top, tips)
 
 
@@ -1730,7 +1845,8 @@ def scan_repo(repo: str, prefix: str, db_path: str, extra_dbs: list[str],
     common, gitdir = (_git_path(top, "--git-common-dir", "common directory"),
                       _git_path(top, "--git-dir", "git directory"))
     refs, other_refs = read_refs(top, common, gitdir, rx, scan)
-    state_tips = git_state_tips(top, common, gitdir, scan)
+    own = next(((own_ref, sha) for sha, _, name in refs if name == own_ref), None) if own_ref else None
+    state_tips = git_state_tips(top, common, gitdir, scan, own)
     scan.sources["git_state_tips"] = len(state_tips)
     other_refs = set(other_refs) | state_tips
     refs = [r for r in refs if r[2] != own_ref]

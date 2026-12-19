@@ -1122,7 +1122,7 @@ _REVIEW_R6 = [
 _R11 = [
     ("R11-part-open-blocks", _OPEN_PART, "        fd = os.open(path, os.O_RDONLY | os.O_CLOEXEC)\n",
      ["test_r11_special_file_part_is_blind_and_never_waits"]),
-    ("R11-part-type-unchecked", "        if not stat.S_ISREG(os.fstat(fd).st_mode):\n", "        if False:\n",
+    ("R11-part-type-unchecked", "        if not stat.S_ISREG(os.fstat(fd).st_mode):\n            raise Blind(f\"database copy", "        if False:\n            raise Blind(f\"database copy",
      ["test_r11_special_file_part_is_blind_and_never_waits"]),
     ("R11-part-limit-never-reached", "    if len(data) > limit:\n", "    if len(data) > limit + 1:\n",
      ["test_r11_part_size_limit"]),
@@ -2427,9 +2427,6 @@ _EQUIVALENT_S3 = {
     'V2S3-S3M34-reviewer-s3': 'IN_PROGRESS names are refused earlier in git_state_tips (BLIND) before the root-file listing; the '
                               'exclusion in _root_ref_files is never reached with such a name',
     'V2S3-S3M09-reviewer-s3': 'the member detached HEAD commit is also a start of `git rev-list --all --stdin` (--all includes the HEAD of every worktree) and of the reflog tip walk; measured with test_s3_member_detached_head_commit_message_names_the_id: passes with and without the `heads` term; the tip itself (test_s3_member_detached_head_without_a_reflog_is_a_tip) is killed through the S3M28 mutant',
-    'V2S3-reflog-this-git-dir-only': 'git rev-list --reflog already walks the reflogs of every worktree, per-worktree refs included '
-                                     '(measured with test_s3_reflog_of_a_per_worktree_ref_of_a_member_holds_its_ids: killed by no '
-                                     'test because main\'s own git sees them); the per-registration loop is defence in depth',
 }
 MUTANTS = [((m[0], *_PORTED_V2[m[0]], m[3]) if m[0] in _PORTED_V2 else m) for m in MUTANTS] + _V2 + _V2R4 + _V2R5 + _V2S1 + _V2S2 + _V2S3
 MUTANTS = [((m[0], *_PORTED_S1[m[0]], m[3]) if m[0] in _PORTED_S1 else m) for m in MUTANTS if m[0] not in _RETIRED_S1 and m[0] not in _RETIRED_S3 and m[0] not in _EQUIVALENT_S3]
@@ -2455,6 +2452,128 @@ def apply_all(tool: str, sandbox: str) -> None:
         with open(os.path.join(sandbox, name + ".py"), "w") as fh:
             fh.write(out)
         print(name + "\t" + ",".join(tests))
+
+# Review s4 (round 5 of the id allocator): the mutants whose site moved when the root-file / reflog-file readers were rebuilt
+# on one token rule and one git-directory walk are PORTED (same input dropped or same check removed on the code that now does
+# that job); V2S3-reflog-this-git-dir-only is LIVE again (review s4 S4-1: it is not equivalent: S4M01 gave a duplicate id) and
+# the reviewer's S4M01-S4M10 are adopted as files (S4M05, S4M06, S4M09 ported: their sites moved).
+_ISREG = '    try:\n        if not stat.S_ISREG(os.fstat(fd).st_mode):\n            raise _NotRegular()'
+_PORTED_S4 = {
+    'V2S1-pseudo-ref-not-regular-accepted': ('os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)', 'os.O_RDONLY | os.O_NONBLOCK)'),
+    'V2S3-S3M13-reviewer-s3': ('        raise Blind(f"{show(path)} is empty: finish or abort the operation it belongs to, or remove the file")\n',
+                               '        return set(), False\n'),
+    'V2S3-S3M13b-reviewer-s3': ('        raise Blind(f"{show(path)} is empty: finish or abort the operation it belongs to, or remove the file")\n',
+                                '        return set(), False\n'),
+    'V2S3-S3M15-reviewer-s3': ('    raise Blind(f"{show(path)} holds a line that does not start with an object name ({lines[0][:60]!r}): "\n',
+                               '    return set(), False\n    raise Blind(f"{show(path)} holds a line that does not start with an object name ({lines[0][:60]!r}): "\n'),
+    'V2S3-S3M15b-reviewer-s3': ('    raise Blind(f"{show(path)} holds a line that does not start with an object name ({lines[0][:60]!r}): "\n',
+                                '    return set(), False\n    raise Blind(f"{show(path)} holds a line that does not start with an object name ({lines[0][:60]!r}): "\n'),
+    'V2S3-reflog-files-reader-dropped': ('            cand |= _reflog_file_names(d, own)\n', '            pass\n'),
+    'V2S3-reflog-files-reader-not-in-files-format': ('        if files:\n            cand |= _reflog_file_names(d, own)',
+                                                     '        if False:\n            cand |= _reflog_file_names(d, own)'),
+    'V2S3-reflog-call-dropped': ('    tips |= reflog_tips(top, common, gitdir, scan, own)\n', '    pass\n'),
+    'V2S3-reflog-file-only-first-name': ('                mine |= _object_tokens(line)   # the two names, and every name of the message\n',
+                                         '                mine.update(x.decode("ascii") for x in head[1:2] if x.strip(b"0"))\n'),
+    'V2S3-reflog-file-nonregular-accepted': (
+        '            except _NotRegular:\n                raise Blind(f"{show(full)} is not a regular file: the reflog cannot be read") from None\n',
+        '            except _NotRegular:\n                continue\n'),
+    'V2S3-root-file-text-missing-object-kept': ('        return extra & _have_objects(top, extra), False\n', '        return extra, False\n'),
+    'V2S3-root-file-text-names-ignored': ('    extra = _object_tokens(raw)\n    if name not in STRICT_ROOT_REFS:',
+                                          '    extra = set()\n    if name not in STRICT_ROOT_REFS:'),
+    'V2S3-root-file-strict-check-dropped': ('    if name not in STRICT_ROOT_REFS:\n        return extra & _have_objects(top, extra), False\n',
+                                            '    if True:\n        return extra & _have_objects(top, extra), False\n'),
+    'V2S3-root-file-fetch-head-empty-refused': ('        if name == "FETCH_HEAD":\n            return set(), True',
+                                                '        if False:\n            return set(), True'),
+    'V2S3-root-file-first-line-only': ('    lines = [ln for ln in raw.split(b"\\n") if ln.strip()]\n    shas: set = set()',
+                                       '    lines = [ln for ln in raw.split(b"\\n") if ln.strip()][:1]\n    extra = set()\n    shas: set = set()'),
+    'V2S3-root-file-ref-lines-not-collected': ('        return shas | (more & _have_objects(top, more)), True\n', '        return set(), True\n'),
+}
+MUTANTS = [((m[0], *_PORTED_S4[m[0]], m[3]) if m[0] in _PORTED_S4 else m) for m in MUTANTS]
+_REFLOG_LOOP = ('    for d in [gitdir] + _other_worktree_dirs(common, gitdir):\n'
+                '        out = git(top, f"--git-dir={d}", "rev-list", "--no-walk=unsorted", "--reflog"')
+_KIND = ['test_s4_kind_']
+_V2S4 = [
+    # the reviewer's S4M01-S4M10 (find/repl as in /mnt/DATA7TB/claude-tmp/reviews/alloc_s4/ev/probes/mutants/*.find|repl)
+    ('V2S4-S4M01-reviewer-s4', _REFLOG_LOOP, '    for d in [gitdir]:\n        out = git(top, f"--git-dir={d}", "rev-list", "--no-walk=unsorted", "--reflog"',
+     ['test_s4_kind_epoch0_made_in_member_run_from_main', 'test_s4_kind_merge_made_in_member_run_from_main']),
+    ('V2S4-S4M02-reviewer-s4', _REFLOG_LOOP,
+     '    for d in [gitdir] + [x for x in _other_worktree_dirs(common, gitdir) if os.path.realpath(x) != os.path.realpath(common)]:\n'
+     '        out = git(top, f"--git-dir={d}", "rev-list", "--no-walk=unsorted", "--reflog"',
+     ['test_s4_kind_epoch0_made_in_main_run_from_member', 'test_s4_reflog_file_a__b_in_common_run_from_member']),
+    ('V2S4-S4M03-reviewer-s4', _REFLOG_LOOP,
+     '    for d in [gitdir] + [x for x in _other_worktree_dirs(common, gitdir) if os.path.realpath(x) == os.path.realpath(common)]:\n'
+     '        out = git(top, f"--git-dir={d}", "rev-list", "--no-walk=unsorted", "--reflog"',
+     ['test_s4_kind_epoch0_made_in_member_run_from_main', 'test_s4_reflog_file_a__b_in_member_run_from_main']),
+    ('V2S4-S4M04-reviewer-s4', '    files = git(top, "rev-parse", "--show-ref-format") == b"files\\n"\n    cand: set = set()',
+     '    files = git(top, "rev-parse", "--show-ref-format") != b"files\\n"\n    cand: set = set()',
+     ['test_s4_reflog_file_a__b_in_common_run_from_main', 'test_s4_kind_epoch0_made_in_main_run_from_main']),
+    ('V2S4-S4M05-reviewer-s4', '                mine |= _object_tokens(line)   # the two names, and every name of the message\n',
+     '                mine.update(x.decode("ascii") for x in head[1:2] if x.strip(b"0"))\n',
+     ['test_s4_kind_epoch0_made_in_main_run_from_main', 'test_s4_reflog_file_a__b_in_common_run_from_main',
+      'test_s3_reflog_file_entry_that_deleted_a_ref_holds_its_old_name']),
+    ('V2S4-S4M06-reviewer-s4', _ISREG, _ISREG.replace('if not stat.S_ISREG(os.fstat(fd).st_mode):', 'if False:'),
+     ['test_s4_fifo_in_the_git_dir_is_blind_and_does_not_hang', 'test_s3_reflog_file_that_is_not_regular_is_blind']),
+    ('V2S4-S4M07-reviewer-s4', '    tips |= reflog_tips(top, common, gitdir, scan, own)\n    return tips | _non_first_parents(top, tips)',
+     '    npf = _non_first_parents(top, tips)\n    tips |= reflog_tips(top, common, gitdir, scan, own)\n    return tips | npf',
+     ['test_s4_kind_merge_made_in_main_run_from_main', 'test_s4_kind_merge_made_in_member_run_from_main']),
+    ('V2S4-S4M08-reviewer-s4',
+     '                    raise Blind(f"the reflog {show(full)} holds a line that does not start with two object names "\n'
+     '                                f"({line[:60]!r}): it cannot be read; repair or remove it")',
+     '                    continue',
+     ['test_s3_damaged_reflog_line_is_blind']),
+    ('V2S4-S4M10-reviewer-s4', '_SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")', '_SHA = re.compile(r"[0-9a-f]{40}")',
+     ['test_s4_m00_format_precondition_and_control', 'test_s4_kind_ordinary_made_in_main_run_from_main']),
+    # the author's: S4-2 (own reservation), class A (token rule, walk), class C (hash length), S4-8 (type on the descriptor)
+    ('V2S4-own-reservation-exclusion-dropped', '                mine.discard(own[1])\n', '                pass\n',
+     ['test_s4_reserve_with_log_all_ref_updates_always']),
+    ('V2S4-own-reservation-exclusion-any-file', 'if own is not None and os.path.relpath(full, root).replace(os.sep, "/") == own[0]:',
+     'if own is not None:', ['test_s4_own_exclusion_unit_one_object_in_one_file_only']),
+    ('V2S4-own-reservation-exclusion-whole-file', '                mine.discard(own[1])\n', '                mine.clear()\n',
+     ['test_s4_own_exclusion_unit_one_object_in_one_file_only']),
+    ('V2S4-git-dir-walk-not-called', '        tips |= _git_dir_names(top, d)\n', '        pass\n',
+     ['test_s4_place_info_file_in_common_run_from_main', 'test_s4_place_nested_file_in_common_run_from_main']),
+    ('V2S4-walk-nested-directories-skipped', '                    stack.append((full, False))\n', '                    pass\n',
+     ['test_s4_place_nested_file_in_common_run_from_main']),
+    ('V2S4-walk-symlink-text-dropped', '                    found |= _object_tokens(os.fsencode(os.readlink(full)))\n', '                    pass\n',
+     ['test_s4_socket_holds_nothing_and_a_symlink_holds_its_text']),
+    ('V2S4-walk-socket-refused', '                    if stat.S_ISSOCK(mode):\n                        continue\n',
+     '                    if False:\n                        continue\n', ['test_s4_socket_holds_nothing_and_a_symlink_holds_its_text']),
+    ('V2S4-walk-unreadable-skipped', '            except OSError as e:\n                raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e\n    return found & _have_objects(top, found)',
+     '            except OSError:\n                continue\n    return found & _have_objects(top, found)',
+     ['test_s4_unreadable_file_in_the_git_dir_is_blind']),
+    ('V2S4-non-strict-root-file-read-as-ref', '    if name not in STRICT_ROOT_REFS:\n        return extra & _have_objects(top, extra), False\n',
+     '    if False:\n        return extra & _have_objects(top, extra), False\n',
+     ['test_s4_place_root_pairs_second_column_in_common_run_from_main', 'test_s4_names_that_are_no_object_hold_nothing_and_are_not_blind',
+      'test_s4_rerere_merge_rr_during_a_conflict_is_not_blind']),
+    ('V2S4-zero-name-counted-as-token', '            if tok.strip("0"):   # the all-zero name is no object', '            if True:',
+     ['test_s3_reflog_file_pruned_object_is_ignored_and_counted']),
+    ('V2S4-token-last-window-dropped', ' + tuple(run[-k:] for k in (40, 64) if n > k)):', '):',
+     ['test_s4_place_root_longer_hex_run_front_in_common_run_from_main']),
+    ('V2S4-token-first-window-dropped', 'tuple(run[:k] for k in (40, 64) if n > k) + tuple(run[-k:] for k in (40, 64) if n > k)):',
+     'tuple(run[-k:] for k in (40, 64) if n > k)):', ['test_s4_place_root_longer_hex_run_in_common_run_from_main']),
+    ('V2S4-chunk-tail-not-carried', '        tail = data[-TOKEN_OVERLAP:]\n', '        tail = b""\n',
+     ['test_s4_token_straddling_a_chunk_boundary_is_found']),
+    ('V2S4-reflog-message-tokens-dropped', '                mine |= _object_tokens(line)   # the two names, and every name of the message\n',
+     '                mine.update(x.decode("ascii") for x in head[:2] if x.strip(b"0"))\n',
+     ['test_s4_place_reflog_message_token_in_common_run_from_main']),
+    ('V2S4-open-regular-follows-links', 'os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)', 'os.O_RDONLY | os.O_NONBLOCK)',
+     ['test_s4_socket_holds_nothing_and_a_symlink_holds_its_text', 'test_s1_pseudo_ref_that_is_a_link_or_a_directory_is_blind']),
+]
+# The killers of the re-registered mutant are the review-s4 matrix cells (S4-1): the old single test was killed by nothing.
+MUTANTS = [((m[0], m[1], m[2], ['test_s4_kind_epoch0_made_in_member_run_from_main', 'test_s4_kind_merge_made_in_member_run_from_main']) if m[0] == 'V2S3-reflog-this-git-dir-only' else m) for m in MUTANTS]
+# Retired (review s4 round): survived at the previous revision as well (measured on `a537c778`): the locked member's detached
+# HEAD commit is now also named by that member's HEAD reflog; the test that removes the reflog first
+# (test_s3_member_detached_head_without_a_reflog_is_a_tip) kills the S3M28 mutant, which is the same input.
+_RETIRED_S4 = {'V2S1-locked-head-not-a-tip-ported': 'V2S3-S3M28-reviewer-s3 (same input, reflog removed first)'}
+MUTANTS = [m for m in MUTANTS if m[0] not in _RETIRED_S4]
+MUTANTS = MUTANTS + _V2S4
+# EQUIVALENT (measured, git 2.53, both object formats, `git cat-file --batch-check` on stdin): git resolves an UPPER-CASE name
+# and a 40-digit prefix of a 64-digit name (sha256) to the object, so dropping the case fold (`V2S4-token-case-folding-dropped`)
+# or the 64-digit branch of the token rule (S4M09, whose old site `_HEX_NAME` had no windows) changes no answer: the
+# windows of a 64-digit run still yield a 40-digit prefix that git resolves. Kept in the tool as defence (the tool does not
+# rely on git's leniency for its own string comparisons) and recorded here, never silently dropped.
+_EQUIVALENT_S4 = {'V2S4-S4M09-reviewer-s4': 'git resolves the 40-digit prefix of a 64-digit name (measured)',
+                  'V2S4-token-case-folding-dropped': 'git accepts upper-case names (measured)'}
 
 
 if __name__ == "__main__":
