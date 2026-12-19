@@ -37,6 +37,15 @@
 # 91 pre-existing lines were reported for the first time and are baselined (they exist at the base ref, so the NOT-PRE-EXISTING check holds);
 # none is mass-annotated. Their host dependence has NOT been reviewed one by one (review r9 J); they stay baselined, never grown.
 # Review r9 C (2026-12-16): 43 rows of kind `fallback` added for PRE-EXISTING lines that the new fallback rules report (the gate checks that each exists at the base ref). Not reviewed one by one; the rules over-report (exit codes, count defaults).
+# Round-9 regeneration (review dynlim_r3 F3, 2026-12-19), written justification: merge of main 289c137b into the vehicle.
+# ADDED, 11 rows / 11 occurrences, all literals that landed on main after the vehicle's base a420d8c7 and are NOT lines this
+# vehicle wrote (each exists at --base-ref 289c137b, which the gate's pre-existence check confirms): 7 `timeout N` lines in
+# scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh, 2 `timeout=30` lines in scripts/issue_sync/cli.py (replacing the
+# two stale rows below), and the `sleep 0.2` / `seq 1 150` wait loop in tests/test_issue_sync_hook_git_env.sh (kinds sleep and
+# timeout). Annotating main's files here would put edits to code owned by other changes into this vehicle, so they are baselined
+# as debt to remove, not accepted values. REMOVED, 2 rows: the two scripts/issue_sync/cli.py `timeout=30` rows whose source
+# lines main rewrote (`top =` became `found =`; `["git", "-C", top, ...]` became `git + [...]`); their replacements are among
+# the 11 added rows. The vehicle's own new test line (U89, one kB below the 32 GiB floor) is annotated in the code, not baselined.
 plugins/pi-constitution/detect.test.mjs	timeout	const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })	1
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	["RV8 (reviewer r5) the canonical-corpus threshold 500 lowered to 1 (p12)", [["const DETECT_ANCHOR_MIN = 500", "const DETECT_ANCHOR_MIN = 1"]]],	2
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	timeout: 300000,	1
@@ -1113,6 +1122,13 @@ scripts/gates/cm_device_lock_deadlock_free.sh	sleep	sleep 2	1
 scripts/gates/cm_device_lock_deadlock_free.sh	timeout	QUIET=0; TIMEOUT=5	1
 scripts/gates/cm_device_lock_deadlock_free_mutation_test.sh	sleep	if [ -n "\$devices" ]; then sleep 6; echo "EBUSY" >&2; exit 3; fi	1
 scripts/gates/cm_device_lock_deadlock_free_mutation_test.sh	sleep	if grep -q "^\${dev:-d1}|" "\$SNAP"; then sleep 6; echo "EBUSY" >&2; exit 3; fi	1
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	timeout	if timeout 600 bash "$here/cm_dir_index_lists_every_doc_mutation_test.sh" --cases-only --gate "$m/scripts/gates/cm_dir_index_lists_every_doc.sh" >"$m/log" 2>&1; then	1
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	timeout	run_gate(){ local r="$1"; shift; timeout 20 bash "$gate" --root "$r" "$@" >"$tmp/out" 2>"$tmp/err"; rc=$?; }	1
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	timeout	timeout 120 python3 -I "$difft" --lib "$gate_lib" --static-only >"$tmp/out" 2>"$tmp/err"; rc=$?	1
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	timeout	timeout 5 bash "$gate" --bogus >"$tmp/out" 2>"$tmp/err"; rc=$?	1
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	timeout	timeout 5 bash "$gate" --root "" >"$tmp/out" 2>"$tmp/err"; rc=$?	1
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	timeout	timeout 5 bash "$gate" --root "$R" stray >"$tmp/out" 2>"$tmp/err"; rc=$?	1
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	timeout	timeout 5 bash "$gate" --root >"$tmp/out" 2>"$tmp/err"; rc=$?	1
 scripts/gates/cm_doc_color_grouping_discipline_mutation_test.sh	timeout	timeout 120 bash "$gate" "$@" >"${scratch}/out" 2>&1	1
 scripts/gates/cm_extracted_tool_documented_and_tested_mutation_test.sh	timeout	timeout 120 bash "$gate" "$@" >"${scratch}/out" 2>&1	1
 scripts/gates/cm_fixed_summary_sync.sh	sleep	printf 'needle\n' > "$D/m1"; sleep 1; printf 'needle newer\n' > "$D/m2"	1
@@ -1308,8 +1324,8 @@ scripts/issue_sync/adapters/base.py	sleep	can write. `HttpTransport(token, min_i
 scripts/issue_sync/adapters/base.py	sleep	min_interval=1.0,	1
 scripts/issue_sync/adapters/base.py	timeout	can write. `HttpTransport(token, min_interval=1.0, max_retries=4, timeout=30,	1
 scripts/issue_sync/adapters/base.py	timeout	timeout=30,	1
-scripts/issue_sync/cli.py	timeout	top = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30, check=False)	1
-scripts/issue_sync/cli.py	timeout	tr = subprocess.run(["git", "-C", top, "ls-files", "--error-unmatch", "--", os.path.relpath(p, top)], capture_output=True, timeout=30, check=False)	1
+scripts/issue_sync/cli.py	timeout	found = subprocess.run(["git", "-C", base, "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30, check=False)	1
+scripts/issue_sync/cli.py	timeout	tr = subprocess.run(git + ["ls-files", "--error-unmatch", "--", os.path.relpath(p, top)], capture_output=True, timeout=30, check=False)	1
 scripts/issue_sync/live_probe.py	sleep	tr = HttpTransport(tok if st == "found" else None, min_interval=0.5, auth_header=registry.transport_auth(host))	1
 scripts/issue_sync/tests/test_adapters.py	sleep	tr = base.HttpTransport("tok-abcdefgh", min_interval=0, sleep=lambda s: None)	1
 scripts/issue_sync/tests/test_adapters.py	timeout	page1: list[dict] = [dict(GH, number=i) for i in range(100)]	1
@@ -2991,6 +3007,8 @@ tests/test_git_env_census_differential.sh	timeout	subprocess.run(cmd, capture_ou
 tests/test_git_env_class.sh	timeout	LONGLS="$(pyx "total 8\n$(python3 -I -c 'import sys; sys.stdout.write("".join("-rw-rw-r-- 1 u u 1 Nov 13 18:38 f%04d\\n" % i for i in range(200)))')")"	1
 tests/test_git_env_class.sh	timeout	rc=0; ( cd "$encl/tmp/run" && GIT_CEILING_DIRECTORIES="$encl/tmp" timeout 120 bash "$ROOT/scripts/install_constitution.sh" \	1
 tests/test_git_env_class.sh	timeout	rc=0; ( cd "$iu" && env "${env_[@]}" GIT_CONFIG_GLOBAL=/dev/null timeout 120 bash ./install_upstreams.sh ) </dev/null >"$T/iu_$mode.log" 2>&1 || rc=$?	1
+tests/test_issue_sync_hook_git_env.sh	sleep	local i; for i in $(seq 1 150); do grep -q "$1" "$X/issue-sync.log" 2>/dev/null && return 0; sleep 0.2; done; return 1	1
+tests/test_issue_sync_hook_git_env.sh	timeout	local i; for i in $(seq 1 150); do grep -q "$1" "$X/issue-sync.log" 2>/dev/null && return 0; sleep 0.2; done; return 1	1
 tests/test_run_full_suite.sh	disk	export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=1	1
 tests/test_run_full_suite.sh	disk	export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999	1
 tests/test_run_full_suite.sh	memory	'REFUSED \(section 12\.9\): [0-9]+ MiB free on .*, the declared floor is 999999999 MiB' "$T/o_s1h.log"	1

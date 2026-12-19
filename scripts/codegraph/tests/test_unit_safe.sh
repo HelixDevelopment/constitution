@@ -1422,7 +1422,7 @@ if t_want U89; then setup u89; rich_setup
     r3=1; [ "$(pf_val cgroup_pids_free)" = 1023 ] && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 1023 < 1024 (pids.max 6000) — §12.12" && [ "$RC" -eq 6 ] && r3=0; o3="$OUT"
     # MemAvailable floor (32 GiB on a 64 GiB host): floor - 1 kB FAILs, == floor PASSES the memory check
     rich_pf_host $((64 * GK)) $((32 * GK - 1))   # host-limit: test-fixture one kB below the derived 32 GiB floor
-    r4=1; has_line "PREFLIGHT FAIL memory: MemAvailable $((32 * GK - 1)) kB < 32 GiB" && [ "$RC" -eq 6 ] && r4=0; o4="$OUT"
+    r4=1; has_line "PREFLIGHT FAIL memory: MemAvailable $((32 * GK - 1)) kB < 32 GiB" && [ "$RC" -eq 6 ] && r4=0; o4="$OUT"   # host-limit: test-fixture one kB below the derived 32 GiB floor in the expected FAIL text
     rich_pf_host $((64 * GK)) $((32 * GK))   # host-limit: test-fixture exactly the derived 32 GiB floor
     r5=1; ! has_txt 'PREFLIGHT FAIL memory' && r5=0; o5="$OUT"
     # disk floor (40 GiB volume, 20 GiB tripwire, 2 GiB allowance = 22 GiB): floor - 1 byte FAILs, == floor PASSES the disk check
