@@ -4,7 +4,7 @@
 #
 # ── Purpose ──────────────────────────────────────────────────────────────────
 # Replays every REPLAYABLE mutant patch in tests/constitution/mutants/gate_timing/*.patch
-# (M1-M6 the author's, RM01-RM11 the round-1 reviewer's, RM12-RM17 for the input-class fixes, RM18-RM27 for the round-2 fixes: declared count, reap of the process group and its pgid guards, report verdict set, escape cap; RV1, RV3 and RM28-RM32 for round 3: count and id-set comparison, empty runner, signal reset, signal handler, bad rows;
+# (M1-M6 the author's, RM01-RM11 the round-1 reviewer's, RM12-RM17 for the input-class fixes, RM18-RM27 for the round-2 fixes: declared count, reap of the process group and its pgid guards, report verdict set, escape cap; RV1, RV3 and RM28-RM32 for round 3, RV8, RV9 and RM33-RM36 for round 4 (snapshot truncation, inherited LAST_PGID and LIST_ONLY): count and id-set comparison, empty runner, signal reset, signal handler, bad rows;
 # timeout removed or kill-after dropped on either path, stdin not /dev/null, TIMEOUT counted as
 # PASS, store failure swallowed or outranking FAIL, escaping/tier/validation removed, default store
 # in the tree, the report accepting malformed input) onto a private copy of the sweep, the store
@@ -74,7 +74,7 @@ for p in "$MUTANTS"/*.patch; do
     if same_as_baseline "$name"; then bad "$name: patch changed nothing"; continue; fi
     if run_suite "$name"; then bad "$name: SURVIVED (the suite still passes)"; else ok "$name: killed ($(grep -c '^\[FAIL\]' "$tmpd/$name.out") failing case(s))"; fi
 done
-if [ -z "${GT_MUTANTS:-}" ]; then [ "$n" -ge 39 ] || bad "fewer than 39 mutant patch files found ($n)"; fi
+if [ -z "${GT_MUTANTS:-}" ]; then [ "$n" -ge 45 ] || bad "fewer than 45 mutant patch files found ($n)"; fi
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1

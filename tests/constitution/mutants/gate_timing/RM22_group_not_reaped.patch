@@ -1,10 +1,10 @@
 --- a/scripts/verify-all-constitution-rules.sh
 +++ b/scripts/verify-all-constitution-rules.sh
-@@ -379,7 +379,7 @@
+@@ -416,7 +416,7 @@
      # elapsed (200 ms clock slack); else it was the gate's own inner timeout / a real SIGKILL = FAIL.
      case "$rc" in 124|137) [ "$wall_ms" -lt $((TIMEOUT * 1000 - 200)) ] || verdict="TIMEOUT" ;; esac
      if [ "$verdict" = "TIMEOUT" ]; then
--        if reap_group "$LAST_PGID"; then
+-        if reap_group "$REAP_PGID"; then
 +        if false; then
              printf 'NOTE %s exceeded %ss (rc=%s): leftover processes of its group were killed\n' "$id" "$TIMEOUT" "$rc" >&2
          else

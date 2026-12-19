@@ -1,11 +1,11 @@
 --- a/scripts/verify-all-constitution-rules.sh
 +++ b/scripts/verify-all-constitution-rules.sh
-@@ -352,7 +352,7 @@
+@@ -356,7 +356,7 @@
          print "BAD" US NR US $1 US r; next }
      $3!="gate" && $3!="builtin" {next}
-     {print "OK" US $1 US $2 US $3 US $4 US $5 US $6 US $7 US "."}' "$REGISTRY" > "$SNAP" 2>/dev/null
+     {print "OK" US $1 US $2 US $3 US $4 US $5 US $6 US $7 US "."}' "$REGISTRY" > "$SNAP" 2>"$CAPDIR/awk.err" || : > "$CAPDIR/awk.failed"
 -declared="$(grep -c '' "$SNAP" 2>/dev/null)"
 +declared="$(grep -c '' "$SNAP" 2>/dev/null)"; declared=""
+ # a failed or killed awk (resource limit, full disk, read error) leaves a short snapshot that would agree with itself
+ [ ! -e "$CAPDIR/awk.failed" ] || declared=""
  case "$declared" in
-     ''|*[!0-9]*) declared="" ;;
- esac

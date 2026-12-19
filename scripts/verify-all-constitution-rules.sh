@@ -82,16 +82,16 @@
 #   (default under the user's state directory, outside the audited tree; --timing-store off or FILE).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
-#   bash 4+, coreutils (timeout/mktemp), git (for HEAD identity), awk.
+#   bash 4+, coreutils (timeout/mktemp/cmp), git (for HEAD identity), awk.
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
 #   0 PASS          every declared check passed
-#   1 FAIL          at least one check FAILED (this is the §11.4.32(3) signal:
+#   1 FAIL          at least one check FAILED or TIMED OUT (this is the §11.4.32(3) signal:
 #                   the fails populate the tracker as Reopened/Bug)
 #   2 BLIND         a check could not be run or an instrument probe failed —
 #                   NEVER a pass; includes "registry empty", "executor
-#                   untrusted", fewer checks run than the registry declares
-#                   (an unterminated last row, an empty column), a lost timing
+#                   untrusted", the checks that ran differ from the declared set
+#                   (a malformed row, a cut-short registry snapshot), a lost timing
 #                   record (unless a FAIL already decided) and an unwritable
 #                   explicit --timing-store
 #   4 PARTIAL-SKIP  no check failed, but at least one was SKIPped (topology
@@ -120,6 +120,8 @@ TIMEOUT=900
 MAX_OFFENDERS=25
 JSON_OUT=""
 QUIET=0
+LIST_ONLY=0   # set only by --list; never read from the environment (GT-R3-2)
+LAST_PGID=""; REAP_PGID=""
 LIB="$SELF_DIR/lib/constitution_rule_audits.sh"
 TIMING_LIB="$SELF_DIR/lib/gate_timing_store.sh"
 TIMING_STORE=""
@@ -178,7 +180,7 @@ fi
 # for future rows: the ignore is set before the timer instead.
 run_check() {
     local kind="$1" runner="$2" args="$3" target rc cap
-    LAST_OUT=""; LAST_PGID=""
+    LAST_OUT=""; LAST_PGID=""; REAP_PGID=""
     if [ "$kind" != "builtin" ]; then
         case "$runner" in
             /*) target="$runner" ;;
@@ -203,12 +205,12 @@ run_check() {
         ( trap '' TTIN TTOU; trap - INT QUIT; CRA_REGISTRY="$REGISTRY" exec timeout --kill-after=5 "$TIMEOUT" bash "$LIB" "$runner" \
               --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1 </dev/null &
         LAST_PGID=$!
-        wait "$LAST_PGID"; rc=$?
+        wait "$LAST_PGID"; rc=$?; REAP_PGID="$LAST_PGID"; LAST_PGID=""
     else
         # shellcheck disable=SC2086
         ( trap '' TTIN TTOU; trap - INT QUIT; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null &
         LAST_PGID=$!
-        wait "$LAST_PGID"; rc=$?
+        wait "$LAST_PGID"; rc=$?; REAP_PGID="$LAST_PGID"; LAST_PGID=""
     fi
     LAST_OUT="$(cat -- "$cap")"
     rm -f -- "$cap"
@@ -295,6 +297,7 @@ on_signal() {
     printf 'NOTE sweep interrupted: the running check group was killed\n' >&2
     exit 130
 }
+LAST_PGID=""   # never inherited from the environment: on_signal signals this group (GT-R3-2)
 trap on_signal INT TERM
 
 # the timing store: resolved + proven writable BEFORE any check runs.
@@ -352,15 +355,17 @@ awk -F'\t' -v only="$ONLY" 'BEGIN{n=split(only,a,","); for(i=1;i<=n;i++) o[a[i]]
         r = (NF<4) ? "fewer than 4 columns" : ($1=="" ? "empty check_id" : ($2=="" ? "empty rule" : ($3=="" ? "empty kind" : "empty runner")))
         print "BAD" US NR US $1 US r; next }
     $3!="gate" && $3!="builtin" {next}
-    {print "OK" US $1 US $2 US $3 US $4 US $5 US $6 US $7 US "."}' "$REGISTRY" > "$SNAP" 2>/dev/null
+    {print "OK" US $1 US $2 US $3 US $4 US $5 US $6 US $7 US "."}' "$REGISTRY" > "$SNAP" 2>"$CAPDIR/awk.err" || : > "$CAPDIR/awk.failed"
 declared="$(grep -c '' "$SNAP" 2>/dev/null)"
+# a failed or killed awk (resource limit, full disk, read error) leaves a short snapshot that would agree with itself
+[ ! -e "$CAPDIR/awk.failed" ] || declared=""
 case "$declared" in
     ''|*[!0-9]*) declared="" ;;
 esac
 # every snapshot line must be a well-formed OK/BAD record; anything else (a broken awk) = not computable
 if [ -n "$declared" ] && [ "$(LC_ALL=C grep -c -E "^(OK|BAD)$(printf '\037')" "$SNAP")" != "$declared" ]; then declared=""; fi
 if [ -z "$declared" ]; then
-    printf 'BLIND verify-all-constitution-rules — the declared check count could not be computed\n'
+    printf 'BLIND verify-all-constitution-rules — the declared check count could not be computed%s\n' "$([ ! -s "$CAPDIR/awk.err" ] || printf ' (awk: %s)' "$(head -c 200 "$CAPDIR/awk.err" | tr '\n' ' ')")"
     printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"
     exit 2
 fi
@@ -387,6 +392,8 @@ now_ms() {
 }
 
 while IFS=$(printf '\037') read -r tag id rule kind runner paired notes args _dot || [ -n "${tag:-}" ]; do
+    # a record without the end marker was cut short: run it as a malformed row, never with partial fields
+    if [ "$tag" = "OK" ] && [ "${_dot:-}" != "." ]; then tag="BAD"; id="$(grep -c '' "$RAN_IDS" 2>/dev/null || echo 0)"; rule=""; kind="snapshot record cut short"; fi
     if [ "$tag" = "BAD" ]; then
         # BAD record: id=line number, rule=the row's check_id (may be empty), kind=reason
         n_checks=$((n_checks + 1)); n_blind=$((n_blind + 1))
@@ -409,7 +416,7 @@ while IFS=$(printf '\037') read -r tag id rule kind runner paired notes args _do
     # elapsed (200 ms clock slack); else it was the gate's own inner timeout / a real SIGKILL = FAIL.
     case "$rc" in 124|137) [ "$wall_ms" -lt $((TIMEOUT * 1000 - 200)) ] || verdict="TIMEOUT" ;; esac
     if [ "$verdict" = "TIMEOUT" ]; then
-        if reap_group "$LAST_PGID"; then
+        if reap_group "$REAP_PGID"; then
             printf 'NOTE %s exceeded %ss (rc=%s): leftover processes of its group were killed\n' "$id" "$TIMEOUT" "$rc" >&2
         else
             printf 'NOTE %s exceeded %ss (rc=%s): its process group had no survivors (or could not be signalled safely)\n' "$id" "$TIMEOUT" "$rc" >&2

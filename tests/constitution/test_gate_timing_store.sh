@@ -90,7 +90,7 @@ run_dfl() { # like run, but the sweep starts with SIGINT/SIGQUIT at their defaul
     OUT="$(python3 -I -c 'import signal,subprocess,sys
 signal.signal(signal.SIGINT, signal.SIG_DFL); signal.signal(signal.SIGQUIT, signal.SIG_DFL)
 r=subprocess.run(["bash",sys.argv[1],"--root",sys.argv[2],"--registry",sys.argv[3],"--quiet"]+sys.argv[4:],stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-sys.stdout.write(r.stdout.decode()); sys.exit(r.returncode)' "$SWEEP" "$ROOT" "$1" "${@:2}")"; RC=$?
+sys.stdout.write(r.stdout.decode()); sys.exit(r.returncode)' "${DFL_SWEEP:-$SWEEP}" "${DFL_ROOT:-$ROOT}" "$1" "${@:2}")"; RC=$?
 }
 jq_py() { python3 -I -c "$1" "$STORE"; }
 
@@ -230,6 +230,7 @@ case "${1:-}" in
     hang)    sleep 20; exit 0 ;;
     termproof) trap '' TERM; sleep 20; exit 0 ;;
     readstdin) cat >/dev/null; echo "PASS readstdin ended"; exit 0 ;;
+    sigmask) m="$(awk '/^SigIgn/{print $2}' /proc/$$/status)"; if [ $(( 0x$m & 2 )) -eq 0 ]; then echo "PASS INT not ignored"; exit 0; else echo "FAIL INT ignored"; exit 1; fi ;;
     *)       echo "PASS $1"; exit 0 ;;
 esac
 STUB
@@ -464,6 +465,81 @@ PY
     expect_eq "T22 $sig to the sweep: exit 130, the check is gone" "$res" "rc=130 check_alive=0"
 done
 unset PIDF
+
+# ── T23: a cut-short registry snapshot is never a PASS (GT-R3-1) ──────────────
+# 16 passing rows whose snapshot records are exactly 64 bytes, then one FAILING row; the sweep runs under
+# `ulimit -f 1` (the snapshot is cut at 1024 bytes). The failing row must not be lost into a PASS.
+printf '#!/usr/bin/env bash\necho "PASS fast"; exit 0\n' > "$tmpd/f.sh"; printf '#!/usr/bin/env bash\necho "FAIL: failing"; exit 1\n' > "$tmpd/x.sh"
+{ printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\n'
+  for i in $(seq -w 1 16); do printf 'P%s%s\t§t\tgate\t%s\t-\tn\t-\n' "$i" "$(printf 'p%.0s' $(seq 1 35))" "f.sh"; done
+  printf 'ZZ-LAST%s\t§t\tgate\t%s\t-\tn\t-\n' "$(printf 'q%.0s' $(seq 1 24))" "x.sh"; } > "$tmpd/r-trunc.tsv"
+for n in 1 2 3; do
+    OUT="$( ( ulimit -f 1; bash "$SWEEP" --root "$tmpd" --registry "$tmpd/r-trunc.tsv" --quiet --timing-store off 2>&1 </dev/null ) )"; RC=$?
+    if [ "$RC" -ne 0 ] && case "$OUT" in *'SWEEP-RESULT|PASS'*) false ;; *) true ;; esac; then ok "T23 snapshot cut by ulimit -f 1 is not PASS (run $n, rc $RC)"; else bad "T23 truncated snapshot read as PASS (run $n): $(printf '%s' "$OUT" | tail -2)"; fi
+done
+# an awk that exits 2 after one row (fault injection; the registry's last row fails)
+printf '#!/bin/bash\ncase "$*" in *"only="*) %s "$@" | head -n 1; exit 2 ;; esac\nexec %s "$@"\n' "$realawk" "$realawk" > "$tmpd/awkbin/awk"; chmod +x "$tmpd/awkbin/awk"
+reg "$tmpd/r-awk2.tsv" "ZZ-A:$tmpd/fast.sh" "ZZ-B:$tmpd/failing.sh"
+PATH="$tmpd/awkbin:$PATH" run "$tmpd/r-awk2.tsv" --timing-store off
+expect_eq "T23 an awk that fails partway -> BLIND exit 2, not PASS" "$RC" "2"
+
+# an awk that exits 0 but loses the end marker of the last record (a cut inside the record)
+printf '#!/bin/bash\ncase "$*" in *"only="*) %s "$@" | sed '"'"'$ s/\x1f\.$//'"'"'; exit 0 ;; esac\nexec %s "$@"\n' "$realawk" "$realawk" > "$tmpd/awkbin/awk"; chmod +x "$tmpd/awkbin/awk"
+PATH="$tmpd/awkbin:$PATH" run "$tmpd/r-awk2.tsv" --timing-store off
+expect_eq "T23 a snapshot record without its end marker -> BLIND exit 2 (the cut record is not run)" "$RC" "2"
+case "$OUT" in *'SWEEP|ZZ-B|FAIL|'*) bad "T23 the cut record was run" ;; *) ok "T23 the cut record did not run" ;; esac
+
+# ── T24: environment must not steer the sweep (GT-R3-2) ──────────────────────
+# a sentinel in its own session; LAST_PGID exported with its pgid; TERM shortly after start. It must survive.
+mk longcheck2.sh 'sleep 30; exit 0'
+reg "$tmpd/r-long2.tsv" "ZZ-LONG2:$tmpd/longcheck2.sh"
+res24="$(python3 -I - "$SWEEP" "$ROOT" "$tmpd/r-long2.tsv" <<'PY'
+import os, signal, subprocess, sys, time
+sweep, root, reg = sys.argv[1:4]
+out = []
+for delay in (0.02, 0.03, 0.02, 0.03, 0.025):
+    s = subprocess.Popen(["sleep", "40"], start_new_session=True)
+    env = dict(os.environ, LAST_PGID=str(s.pid))
+    p = subprocess.Popen(["bash", sweep, "--root", root, "--registry", reg, "--quiet", "--timing-store", "off"], env=env,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+    # signal the moment the sweep has installed its TERM handler (SigCgt bit 14), before its first check starts
+    t_end = time.time() + 10
+    while time.time() < t_end:
+        try:
+            m = [l for l in open("/proc/%d/status" % p.pid) if l.startswith("SigCgt")][0].split()[1]
+        except Exception:
+            m = "0"
+        if int(m, 16) & 0x4000: break
+        time.sleep(0.001)
+    time.sleep(delay / 10)
+    p.send_signal(signal.SIGTERM)
+    try: p.wait(timeout=20)
+    except subprocess.TimeoutExpired: p.kill(); p.wait()
+    time.sleep(0.3)
+    out.append("alive" if s.poll() is None else "KILLED")
+    if s.poll() is None: s.kill(); s.wait()
+print(" ".join(out))
+PY
+)"
+expect_eq "T24 an inherited LAST_PGID is never signalled (5 runs)" "$res24" "alive alive alive alive alive"
+mk okq.sh 'echo "PASS q"; exit 0'
+reg "$tmpd/r-lo.tsv" "ZZ-LO:$tmpd/okq.sh"
+OUT="$(LIST_ONLY=1 bash "$SWEEP" --root "$ROOT" --registry "$tmpd/r-lo.tsv" --quiet --timing-store off 2>&1 </dev/null)"; RC=$?
+case "$OUT" in *'SWEEP|ZZ-LO|PASS|'*) ok "T24 an exported LIST_ONLY=1 does not skip the checks" ;; *) bad "T24 LIST_ONLY steered the sweep: $(printf '%s' "$OUT" | head -3)" ;; esac
+# --list still works
+OUT="$(bash "$SWEEP" --root "$ROOT" --registry "$tmpd/r-lo.tsv" --list 2>&1 </dev/null)"
+expect_eq "T24 --list still lists the ids" "$OUT" "ZZ-LO"
+
+# ── T25: reviewer mutants RV8 / RV9 (GT-R3-3) ──────────────────────────────────
+# RV8: the builtin path starts checks with SIGINT at its default too
+printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\nBI-SIG\t§t\tbuiltin\tsigmask\t-\tn\t-\n' > "$tmpd/bi-sig.tsv"
+DFL_SWEEP="$bsweep" DFL_ROOT="$tmpd/bi" run_dfl "$tmpd/bi-sig.tsv" --timing-store off
+expect_eq "T25 builtin check does not start with SIGINT ignored" "$RC" "0"
+# RV9: --only must not hide a malformed row with an empty id (it cannot be matched by id)
+{ printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\n'; printf 'ZZ-A\t§t\tgate\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; printf '\t§t\tgate\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; } > "$tmpd/r-onlybad.tsv"
+run "$tmpd/r-onlybad.tsv" --only ZZ-A --timing-store off
+expect_eq "T25 --only plus a malformed empty-id row -> BLIND exit 2" "$RC" "2"
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1
