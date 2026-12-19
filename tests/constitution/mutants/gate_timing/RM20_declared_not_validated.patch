@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -335,7 +335,7 @@
+     only!="" && !($1 in o) {next}
+     {c++} END{print c+0}' "$REGISTRY")"
+ case "$declared" in
+-    ''|*[!0-9]*)
++    XX_NEVER)
+         printf 'BLIND verify-all-constitution-rules — the declared check count could not be computed (got "%s")\n' "$declared"
+         printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"
+         exit 2 ;;

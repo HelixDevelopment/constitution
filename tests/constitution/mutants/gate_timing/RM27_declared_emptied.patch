@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -333,7 +333,7 @@
+     $1=="" || $1 ~ /^#/ || $1=="check_id" || $4=="" {next}
+     $3!="gate" && $3!="builtin" {next}
+     only!="" && !($1 in o) {next}
+-    {c++} END{print c+0}' "$REGISTRY")"
++    {c++} END{print c+0}' "$REGISTRY")"; declared=""
+ case "$declared" in
+     ''|*[!0-9]*)
+         printf 'BLIND verify-all-constitution-rules — the declared check count could not be computed (got "%s")\n' "$declared"

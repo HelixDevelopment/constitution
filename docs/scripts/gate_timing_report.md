@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-19 |
 | Last modified | 2026-12-19T16:00:00Z |
 | Status | active |
@@ -44,7 +44,7 @@ Without `--store` the per-user default store for this repository is used (the sa
 ## Edge cases
 
 - A truncated or merged line (a writer killed mid-record) is BLIND, never silently dropped: a dropped record could be a TIMEOUT.
-- Invalid UTF-8, `null` or non-string `verdict`/`tier`/`check_id`, a boolean or negative `wall_ms`, and a scalar JSON line are all reported as malformed, never a traceback.
+- A `verdict` outside `TIMEOUT`/`FAIL`/`BLIND`/`SKIP`/`PASS` is reported as malformed (exit 2), never ranked. Invalid UTF-8, `null` or non-string `verdict`/`tier`/`check_id`, a boolean or negative `wall_ms`, and a scalar JSON line are all reported as malformed, never a traceback.
 - No default store directory (no `HOME`, no `XDG_STATE_HOME`) with no `--store` is BLIND.
 
 ## Related scripts

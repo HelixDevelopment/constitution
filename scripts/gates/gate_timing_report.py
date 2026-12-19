@@ -33,6 +33,8 @@ def check(r):
     for k in STR:
         if not isinstance(r.get(k), str) or not r[k]:
             return "field %s missing or not a non-empty string" % k
+    if r["verdict"] not in SEV:
+        return "verdict %r is not one of %s" % (r["verdict"][:40], "/".join(SEV))
     if not is_int(r.get("wall_ms")) or r["wall_ms"] < 0:
         return "wall_ms missing or not a non-negative integer"
     return None
@@ -88,7 +90,7 @@ def main(argv):
     ranked = sorted(per.items(), key=lambda kv: (-max(x["wall_ms"] for x in kv[1]), kv[0]))
     for n, (cid, xs) in enumerate(ranked[:top], 1):
         ms = [x["wall_ms"] for x in xs]
-        worst = min((x["verdict"] for x in xs), key=lambda v: SEV.index(v) if v in SEV else -1)
+        worst = min((x["verdict"] for x in xs), key=SEV.index)
         print("SLOWEST|%d|%s|%d|%d|%d|%s" % (n, cid, max(ms), sum(ms) // len(ms), len(xs), worst))
     tiers = {}
     for r in rows:

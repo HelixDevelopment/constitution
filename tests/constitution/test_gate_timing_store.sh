@@ -19,6 +19,9 @@
 #   T9 builtin path: hang -> TIMEOUT, stdin is /dev/null, TERM-ignoring -> killed after the grace
 #   T10 report fail-closed on every malformed shape; worst verdict; T11 inner-124 / SIGKILL are FAIL
 #   T12 GNU timeout and uutils timeout behave alike; T13 concurrent sweeps on one store
+#   T14 declared-count PASS (unterminated last row, empty column); T15 lost record outranks SKIP
+#   T16 report rejects unknown verdicts; T17 escape cap; T18 TIMEOUT reaps the check's process group
+#   (TERM-ignoring grandchild); T20 declared count not numeric -> BLIND; T19 reap_group never signals pgid <= 1 / own group / non-numbers
 #
 # ── Usage / Inputs / Outputs ─────────────────────────────────────────────────
 #   bash tests/constitution/test_gate_timing_store.sh        (no inputs)
@@ -309,6 +312,73 @@ pids=""; for k in 1 2 3 4; do bash "$SWEEP" --root "$ROOT" --registry "$tmpd/r-m
 for pp in $pids; do wait "$pp"; done
 expect_eq "T13 4 sweeps x 20 checks = 80 lines" "$(wc -l < "$STORE")" "80"
 expect_eq "T13 every line is valid JSON" "$(python3 -I -c 'import json,sys;print(sum(1 for l in open(sys.argv[1]) if json.loads(l)))' "$STORE" 2>&1)" "80"
+
+# ── T14: PASS needs every declared check to have run (GT-B1: RV01, RV02) ────
+hdr14='check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\n'
+{ printf "$hdr14"; printf 'ZZ-A\t§t\tgate\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; printf 'ZZ-B\t§t\tgate\t%s\t-\tn\t-' "$tmpd/failing.sh"; } > "$tmpd/r-nonl.tsv"
+run "$tmpd/r-nonl.tsv" --timing-store off
+expect_eq "T14 unterminated last row (a FAILING gate) -> BLIND exit 2, not PASS" "$RC" "2"
+case "$OUT" in *'SWEEP-RESULT|BLIND|'*) ok "T14 SWEEP-RESULT is BLIND" ;; *) bad "T14 result: $(printf '%s' "$OUT" | grep SWEEP-RESULT)" ;; esac
+case "$OUT" in *'1 of 2 declared check(s) ran'*) ok "T14 the message says how many declared checks ran" ;; *) bad "T14 message: $(printf '%s' "$OUT" | tail -3)" ;; esac
+{ printf "$hdr14"; printf 'ZZ-A\t§t\tgate\t%s\t-\tn\t-\n' "$tmpd/fast.sh"; printf 'ZZ-E\t\tgate\t%s\t-\tn\t-\n' "$tmpd/failing.sh"; } > "$tmpd/r-emptycol.tsv"
+run "$tmpd/r-emptycol.tsv" --timing-store off
+expect_eq "T14 a row with an empty column (fields shift) -> BLIND exit 2, not PASS" "$RC" "2"
+
+# ── T15: a lost record outranks SKIP (GT-B1: RV04) ─────────────────────────
+mkdir -p "$tmpd/sab3"
+mk skip3.sh 'echo "SKIP c"; exit 3'
+reg "$tmpd/r-sab3.tsv" "ZZ-SAB:$tmpd/sabotage.sh" "ZZ-SKIP:$tmpd/skip3.sh"
+SABDIR="$tmpd/sab3" run "$tmpd/r-sab3.tsv" --timing-store "$tmpd/sab3/s.jsonl"
+expect_eq "T15 SKIP plus a lost record -> BLIND exit 2 (not PARTIAL-SKIP 4)" "$RC" "2"
+
+# ── T16: report refuses verdicts outside the closed set (GT-B6) ─────────────
+printf '%s\n{"check_id":"U","tier":"t","verdict":"BOGUS","wall_ms":5}\n' "$good" > "$tmpd/m.jsonl"
+rep="$(bash "$REPORT" --store "$tmpd/m.jsonl" 2>&1)"; rrc=$?
+expect_eq "T16 an unknown verdict -> exit 2" "$rrc" "2"
+case "$rep" in *'BAD|line=2|'*) ok "T16 the bad line is named" ;; *) bad "T16 no BAD line: $rep" ;; esac
+
+# ── T17: the escape length cap (GT-B5: RV07) ────────────────────────────────
+long="$(printf 'L%.0s' $(seq 1 300))"
+bash -c '. "$1"; gts_append "$2" "$3" gate r untiered PASS 0 1 600 h' _ "$SWEEP_DIR/lib/gate_timing_store.sh" "$tmpd/len.jsonl" "$long"
+expect_eq "T17 a 300-character id is stored capped at 200" "$(python3 -I -c 'import json,sys; print(len(json.loads(open(sys.argv[1]).readline())["check_id"]))' "$tmpd/len.jsonl")" "200"
+
+# ── T18: a TIMEOUT kills what the check left in its process group (GT-B3) ────
+# the gate exits on TERM, its background child ignores TERM; timeout(1) returns when the gate is gone
+mk survivor.sh '( trap "" TERM; exec sleep 40 ) & echo $! > "${PIDF:?}"; sleep 40'
+reg "$tmpd/r-surv.tsv" "ZZ-SURV:$tmpd/survivor.sh"
+export PIDF="$tmpd/surv.pid"; rm -f -- "${PIDF:?}"
+run "$tmpd/r-surv.tsv" --timeout 1 --timing-store off
+spid="$(cat "$PIDF" 2>/dev/null)"
+case "$OUT" in *'ZZ-SURV|TIMEOUT|'*) ok "T18 the gate reads TIMEOUT" ;; *) bad "T18 verdict: $(printf '%s' "$OUT" | head -2)" ;; esac
+case "$OUT" in *'NOTE ZZ-SURV exceeded 1s'*) ok "T18 a NOTE names the timed-out check" ;; *) bad "T18 no NOTE: $(printf '%s' "$OUT" | head -3)" ;; esac
+sleep 1
+if [ -n "$spid" ] && [ "$spid" -gt 1 ] 2>/dev/null; then
+    if kill -0 "$spid" 2>/dev/null; then bad "T18 the TERM-ignoring grandchild ($spid) survived the sweep"; kill -KILL "$spid" 2>/dev/null; else ok "T18 the TERM-ignoring grandchild was killed"; fi
+else bad "T18 no grandchild pid recorded ($spid)"; fi
+unset PIDF
+
+# ── T19: reap_group never signals pgid <= 1, the sweep's own group, or non-numbers (§11.4.263) ──
+fn="$(sed -n '/^reap_group() {/,/^}/p' "$SWEEP")"
+[ -n "$fn" ] || bad "T19 reap_group not found in the sweep"
+rg_calls() { # <pgid> <self-pgid> -> prints the kill calls made
+    bash -c 'calls=""; kill() { printf "%s " "$*"; }; SELF_PGID="$2"; '"$fn"'; reap_group "$1"; echo "rc=$?"' _ "$1" "$2"
+}
+for bad_id in "" 0 1 abc -5 "1 2" 4242; do
+    r="$(rg_calls "$bad_id" 4242)"
+    case "$r" in *KILL*) bad "T19 reap_group [$bad_id] signalled: $r" ;; *) ok "T19 reap_group [$bad_id] sends no signal" ;; esac
+done
+r="$(rg_calls 999999 4242)"
+case "$r" in *'-KILL -- -999999'*) ok "T19 a valid foreign pgid is signalled (positive control)" ;; *) bad "T19 positive control failed: $r" ;; esac
+r="$(rg_calls 999999 "")"
+case "$r" in *KILL*) bad "T19 unknown own pgid still signalled: $r" ;; *) ok "T19 unknown own pgid -> no signal" ;; esac
+
+# ── T20: a declared count that cannot be computed is BLIND (GT-B1 numeric guard) ─
+# fault injection: an awk wrapper that answers garbage for the declared-count call only (-v only=...)
+mkdir -p "$tmpd/awkbin"; realawk="$(command -v awk)"
+printf '#!/bin/bash\ncase "$*" in *"only="*) echo garbage; exit 0 ;; esac\nexec %s "$@"\n' "$realawk" > "$tmpd/awkbin/awk"; chmod +x "$tmpd/awkbin/awk"
+PATH="$tmpd/awkbin:$PATH" run "$tmpd/r-ok.tsv" --timing-store off
+expect_eq "T20 a non-numeric declared count -> BLIND exit 2, not PASS" "$RC" "2"
+case "$OUT" in *'declared check count could not be computed'*) ok "T20 the message names the cause" ;; *) bad "T20 message: $(printf '%s' "$OUT" | head -3)" ;; esac
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1

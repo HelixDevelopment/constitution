@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-19 |
 | Last modified | 2026-12-19T16:00:00Z |
 | Status | active |
@@ -38,12 +38,13 @@ Default store: `${XDG_STATE_HOME:-$HOME/.local/state}/helix-constitution/gate_ti
 
 ## Verdicts and exit codes
 
-A check that exits 124 (`timeout(1)` fired) or 137 (it had to KILL the check after the 5 s grace) gets the verdict `TIMEOUT` only when its wall time reached the budget (200 ms slack); a gate's own inner timeout or a SIGKILL before the budget is `FAIL`. The sweep result is then `FAIL` (exit 1); `TIMEOUT` is never `PASS`. `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. PASS needs the registry loop to have run to its end, the number of checks run to equal the number of rows the registry declares (a check that reads the registry through an inherited stdin cannot swallow later rows unnoticed), AND every declared check to have passed; a lost record (`store_fail`) makes the sweep `BLIND` (exit 2) unless a `FAIL` already decided it. The report exits 2 for an absent, unreadable, empty or partly malformed store.
+A check that exits 124 (`timeout(1)` fired) or 137 (it had to KILL the check after the 5 s grace) gets the verdict `TIMEOUT` only when its wall time reached the budget (200 ms slack); a gate's own inner timeout or a SIGKILL before the budget is `FAIL`. The sweep result is then `FAIL` (exit 1); `TIMEOUT` is never `PASS`. `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. PASS needs the number of checks run to equal the number of rows the registry declares (a check that reads the registry through an inherited stdin, a last row with no trailing newline, or a row with an empty column cannot be skipped unnoticed: the BLIND message says "N of M declared check(s) ran"), AND every declared check to have passed. A declared count that cannot be computed is BLIND, never a guess; a lost record (`store_fail`) makes the sweep `BLIND` (exit 2) unless a `FAIL` already decided it. The report exits 2 for an absent, unreadable, empty or partly malformed store.
 
 ## Edge cases
 
 - Checks run with stdin `/dev/null` and stdout/stderr redirected to a file, for built-in audits as well as gates. A background grandchild that inherits the output no longer holds the sweep open (footgun I7 of `docs/guides/shell_instrument_footguns.md`); it keeps running until it ends by itself and is not reaped (a follow-up could report such leftovers read-only from `/proc`).
-- `timeout(1)` is the only signaller (it signals its own group). The sweep adds no `kill`, `pkill` or `pgrep`. Tested with uutils coreutils `timeout` and GNU `timeout`.
+- `timeout(1)` signals its own group, but returns as soon as its DIRECT child is gone, so a grandchild that ignores TERM can outlive it (`--kill-after` bounds the direct child only). After a `TIMEOUT` verdict the sweep therefore kills the leftover members of that process group (the group id is `timeout`'s own pid), only when the id is numeric, greater than 1 and different from the sweep's own group (§11.4.263), and prints a `NOTE <id> exceeded <N>s (rc=...)` line on stderr. A check that detaches into its own session or group is out of reach and is not touched. No `pkill` or `pgrep` is used. Tested with uutils coreutils `timeout` and GNU `timeout`.
+- Default store lost at start: the store is OFF with a NOTE (verdict unaffected). Lost mid-run (a record cannot be appended): `store_fail` and BLIND unless a FAIL already decided. The store grows without bound (one record per check per run; the per-root file is the unit to rotate or delete by hand). Tests that run the sweep with fixture registries must set `XDG_STATE_HOME` into their temp dir; `tests/constitution/test_gate_timing_no_leak.sh` fails if the two existing sweep tests write to the default store.
 - Two sweeps appending to one store: each record is one write under `flock` where `flock` exists (else one `O_APPEND` write of a record well under 4 KiB); tested with parallel sweeps.
 - The `cm_agent_type_label` hang (`docs/findings/agent_type_label_gate_hang.md`) is NOT closed by this item: that hang was in `cm_agent_type_label_mutation_test.sh`, which `scripts/run_full_suite.sh` runs, not the sweep; `cm_agent_type_label.sh` itself is declared `too-slow-for-sweep` and the sweep never runs it. A guard in the full-suite runner is the tracked follow-up `CON-PENDING-FULLSUITE-HANG-GUARD`.
 

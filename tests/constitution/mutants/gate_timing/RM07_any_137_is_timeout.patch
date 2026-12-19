@@ -1,11 +1,11 @@
 --- a/scripts/verify-all-constitution-rules.sh
 +++ b/scripts/verify-all-constitution-rules.sh
-@@ -345,7 +345,7 @@
+@@ -377,7 +377,7 @@
      verdict="$(verdict_of "$kind" "$rc")"
      # 124 = timeout(1) fired, 137 = it had to KILL the check: TIMEOUT only when the budget really
      # elapsed (200 ms clock slack); else it was the gate's own inner timeout / a real SIGKILL = FAIL.
 -    case "$rc" in 124|137) [ "$wall_ms" -lt $((TIMEOUT * 1000 - 200)) ] || verdict="TIMEOUT" ;; esac
 +    case "$rc" in 124|137) verdict="TIMEOUT" ;; esac
-     detail="$(printf '%s\n' "$LAST_OUT" | grep -E '^(PASS|FAIL|BLIND|SKIP|RUNNER-ABSENT) ' | tail -1)"
-     [ -n "$detail" ] || detail="rc=$rc"
-     detail="$(printf '%s' "$detail" | cut -c1-150)"
+     if [ "$verdict" = "TIMEOUT" ]; then
+         if reap_group "$LAST_PGID"; then
+             printf 'NOTE %s exceeded %ss (rc=%s): leftover processes of its group were killed\n' "$id" "$TIMEOUT" "$rc" >&2

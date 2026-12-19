@@ -1,11 +1,11 @@
 --- a/scripts/verify-all-constitution-rules.sh
 +++ b/scripts/verify-all-constitution-rules.sh
-@@ -196,7 +196,7 @@
-         rc=$?
+@@ -205,7 +205,7 @@
+         wait "$LAST_PGID"; rc=$?
      else
          # shellcheck disable=SC2086
--        ( trap '' TTIN TTOU; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null
-+        ( trap '' TTIN TTOU; cd "$ROOT" && exec bash "$target" $args ) >"$cap" 2>&1 </dev/null
-         rc=$?
+-        ( trap '' TTIN TTOU; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null &
++        ( trap '' TTIN TTOU; cd "$ROOT" && exec bash "$target" $args ) >"$cap" 2>&1 </dev/null &
+         LAST_PGID=$!
+         wait "$LAST_PGID"; rc=$?
      fi
-     LAST_OUT="$(cat -- "$cap")"

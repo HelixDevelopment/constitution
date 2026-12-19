@@ -68,9 +68,11 @@
 #   Machine:
 #     SWEEP|<check_id>|<verdict>|<rc>|<rule>            one per check
 #     SWEEP-RESULT|<verdict>|checks=<n>|pass=<n>|fail=<n>|blind=<n>|skip=<n>|timeout=<n>|store_fail=<n>
-#     A check that exceeds --timeout gets the explicit verdict TIMEOUT (counts toward RESULT FAIL, never PASS).
-#     PASS is affirmative: every declared check ran to a verdict AND all of them passed; a registry
-#     loop that ended early is BLIND.
+#     A check that exceeds --timeout gets the explicit verdict TIMEOUT (counts toward RESULT FAIL, never PASS);
+#     processes it left in its process group are then killed (never pgid <= 1 or the sweep's own group) and a
+#     `NOTE <id> exceeded <N>s ...` line goes to stderr.
+#     PASS is affirmative: every declared check ran to a verdict AND all of them passed; fewer
+#     checks run than the registry declares is BLIND.
 #     plus the delegated gate's / built-in audit's own `AUDIT|…` lines, echoed
 #     verbatim so nothing the check said is lost.
 #
@@ -86,8 +88,11 @@
 #   1 FAIL          at least one check FAILED (this is the §11.4.32(3) signal:
 #                   the fails populate the tracker as Reopened/Bug)
 #   2 BLIND         a check could not be run or an instrument probe failed —
-#                   NEVER a pass; includes "registry empty" and "executor
-#                   untrusted"
+#                   NEVER a pass; includes "registry empty", "executor
+#                   untrusted", fewer checks run than the registry declares
+#                   (an unterminated last row, an empty column), a lost timing
+#                   record (unless a FAIL already decided) and an unwritable
+#                   explicit --timing-store
 #   4 PARTIAL-SKIP  no check failed, but at least one was SKIPped (topology
 #                   absent, e.g. no hub engine checked out) — a partial sweep,
 #                   never a §11.4.32 PASS
@@ -132,7 +137,7 @@ while [ $# -gt 0 ]; do
         --json-out)      [ $# -ge 2 ] || die_usage "--json-out needs a value"; JSON_OUT="$2"; shift 2 ;;
         --quiet)         QUIET=1; shift ;;
         --list)          LIST_ONLY=1; shift ;;
-        --help|-h)       sed -n '2,90p' "${BASH_SOURCE[0]:-$0}"; exit 0 ;;
+        --help|-h)       awk 'NR>1 && /^#/ {sub(/^# ?/,""); print; next} NR>1 {exit}' "${BASH_SOURCE[0]:-$0}"; exit 0 ;;
         *)               die_usage "unknown argument: $1" ;;
     esac
 done
@@ -172,7 +177,7 @@ fi
 # for future rows: the ignore is set before the timer instead.
 run_check() {
     local kind="$1" runner="$2" args="$3" target rc cap
-    LAST_OUT=""
+    LAST_OUT=""; LAST_PGID=""
     if [ "$kind" != "builtin" ]; then
         case "$runner" in
             /*) target="$runner" ;;
@@ -186,22 +191,43 @@ run_check() {
     fi
     # Output goes to a FILE, never through $(...): a grandchild that inherits a capture
     # pipe's write end and outlives the check would hold the read open until it dies
-    # (footgun I7, docs/guides/shell_instrument_footguns.md). timeout(1) is the only
-    # signaller and it signals its own group; --kill-after bounds a TERM-ignoring check.
+    # (footgun I7, docs/guides/shell_instrument_footguns.md). timeout(1) signals its own
+    # group; --kill-after bounds the DIRECT child only: timeout returns as soon as that child
+    # is gone, so a grandchild that ignores TERM can outlive it. timeout runs in the background
+    # so its pid (= its own process-group id, it calls setpgid(0,0)) is known, and reap_group()
+    # kills that group after a TIMEOUT verdict (guarded: pgid > 1 and not the sweep's own, §11.4.263).
     cap="$(mktemp "$CAPDIR/cap.XXXXXX")" || { LAST_OUT="BLIND capture file could not be created"; return 2; }
     if [ "$kind" = "builtin" ]; then
         # shellcheck disable=SC2086
         ( trap '' TTIN TTOU; CRA_REGISTRY="$REGISTRY" exec timeout --kill-after=5 "$TIMEOUT" bash "$LIB" "$runner" \
-              --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1 </dev/null
-        rc=$?
+              --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1 </dev/null &
+        LAST_PGID=$!
+        wait "$LAST_PGID"; rc=$?
     else
         # shellcheck disable=SC2086
-        ( trap '' TTIN TTOU; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null
-        rc=$?
+        ( trap '' TTIN TTOU; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null &
+        LAST_PGID=$!
+        wait "$LAST_PGID"; rc=$?
     fi
     LAST_OUT="$(cat -- "$cap")"
     rm -f -- "$cap"
     return "$rc"
+}
+
+# After a TIMEOUT verdict: kill what the timed-out check left behind in timeout's own process group
+# (the group id is timeout's pid). Only a numeric id > 1 that is not the sweep's own group is ever
+# signalled (§11.4.263: never pgid <= 1); an empty group is a harmless ESRCH. Prints a NOTE either way.
+SELF_PGID="$(sed 's/^.*) //' "/proc/$$/stat" 2>/dev/null | cut -d' ' -f3)"
+[ -n "$SELF_PGID" ] || SELF_PGID="$(ps -o pgid= -p $$ 2>/dev/null | tr -d ' ')"
+reap_group() {
+    local pg="${1:-}"
+    case "$pg" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$pg" -gt 1 ] || return 1
+    case "$SELF_PGID" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$pg" -ne "$SELF_PGID" ] || return 1
+    [ "$pg" -ne "$$" ] || return 1
+    kill -KILL -- "-$pg" 2>/dev/null || return 1
+    return 0
 }
 
 # Map a check's exit status to a verdict. Deliberately explicit: any unexpected status is
@@ -300,7 +326,7 @@ fi
 
 # ── run the declared checks ─────────────────────────────────────────────────
 HEAD="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-n_pass=0; n_fail=0; n_blind=0; n_skip=0; n_checks=0; n_timeout=0; n_storefail=0; loop_done=0
+n_pass=0; n_fail=0; n_blind=0; n_skip=0; n_checks=0; n_timeout=0; n_storefail=0
 # how many rows the loop below must run (same filter as the loop): a loop that consumed or lost rows
 # (a check reading the registry through an inherited stdin, an aborted loop) can then never read as PASS
 declared="$(awk -F'\t' -v only="$ONLY" 'BEGIN{n=split(only,a,","); for(i=1;i<=n;i++) o[a[i]]=1}
@@ -308,6 +334,12 @@ declared="$(awk -F'\t' -v only="$ONLY" 'BEGIN{n=split(only,a,","); for(i=1;i<=n;
     $3!="gate" && $3!="builtin" {next}
     only!="" && !($1 in o) {next}
     {c++} END{print c+0}' "$REGISTRY")"
+case "$declared" in
+    ''|*[!0-9]*)
+        printf 'BLIND verify-all-constitution-rules — the declared check count could not be computed (got "%s")\n' "$declared"
+        printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"
+        exit 2 ;;
+esac
 json_rows=""
 LAST_OUT=""
 # monotonic ms: /proc/uptime (CLOCK_BOOTTIME, 10 ms steps) so a wall-clock step cannot skew a duration;
@@ -346,6 +378,13 @@ while IFS=$'\t' read -r id rule kind runner paired notes args; do
     # 124 = timeout(1) fired, 137 = it had to KILL the check: TIMEOUT only when the budget really
     # elapsed (200 ms clock slack); else it was the gate's own inner timeout / a real SIGKILL = FAIL.
     case "$rc" in 124|137) [ "$wall_ms" -lt $((TIMEOUT * 1000 - 200)) ] || verdict="TIMEOUT" ;; esac
+    if [ "$verdict" = "TIMEOUT" ]; then
+        if reap_group "$LAST_PGID"; then
+            printf 'NOTE %s exceeded %ss (rc=%s): leftover processes of its group were killed\n' "$id" "$TIMEOUT" "$rc" >&2
+        else
+            printf 'NOTE %s exceeded %ss (rc=%s): its process group had no survivors (or could not be signalled safely)\n' "$id" "$TIMEOUT" "$rc" >&2
+        fi
+    fi
     detail="$(printf '%s\n' "$LAST_OUT" | grep -E '^(PASS|FAIL|BLIND|SKIP|RUNNER-ABSENT) ' | tail -1)"
     [ -n "$detail" ] || detail="rc=$rc"
     detail="$(printf '%s' "$detail" | cut -c1-150)"
@@ -378,7 +417,8 @@ while IFS=$'\t' read -r id rule kind runner paired notes args; do
     json_rows="$json_rows
     {\"id\":\"$id\",\"rule\":\"$esc_rule\",\"kind\":\"$kind\",\"verdict\":\"$verdict\",\"rc\":$rc,\"detail\":\"$esc_detail\"}"
 done < "$REGISTRY"
-loop_done=1   # set only when the registry loop ran to its end (an aborted loop must never read as PASS)
+# NOTE: a registry loop that ended early (an unterminated last row, an empty column that shifts the
+# fields, a check that consumed the registry) leaves n_checks < declared, which is BLIND below.
 
 # --only naming an undeclared check is a BLIND (a typo must not read as a pass)
 if [ -n "$ONLY" ] && [ "$n_checks" -eq 0 ]; then
@@ -396,12 +436,12 @@ if [ "$n_fail" -gt 0 ] || [ "$n_timeout" -gt 0 ]; then
     RESULT="FAIL"; rc_out=1
 elif [ "$n_storefail" -gt 0 ]; then
     RESULT="BLIND"; rc_out=2   # the timing instrument lost records: never a PASS
-elif [ "$n_blind" -gt 0 ] || [ "$loop_done" -ne 1 ] || [ "$n_checks" -lt "$declared" ]; then
-    RESULT="BLIND"; rc_out=2   # a loop that ended early is BLIND whatever the counters say
+elif [ "$n_blind" -gt 0 ] || [ "$n_checks" -ne "$declared" ]; then
+    RESULT="BLIND"; rc_out=2   # fewer checks ran than the registry declares: BLIND whatever the counters say
 elif [ "$n_skip" -gt 0 ]; then
     RESULT="PARTIAL-SKIP"; rc_out=4
-elif [ "$n_pass" -ne "$n_checks" ] || [ "$n_checks" -ne "$declared" ]; then
-    RESULT="BLIND"; rc_out=2   # PASS is affirmative: every declared check ran (declared=$declared) AND passed
+elif [ "$n_pass" -ne "$n_checks" ]; then
+    RESULT="BLIND"; rc_out=2   # PASS is affirmative: every check passed (the declared count was checked above)
 else
     RESULT="PASS"; rc_out=0
 fi
@@ -433,7 +473,7 @@ case "$RESULT" in
         printf 'tracker as Status Reopened / Type Bug, and the new constitution HEAD MUST NOT be\n'
         printf 'treated as canonical until every one is resolved with positive evidence.\n' ;;
     BLIND)
-        printf '\nBLIND — %d of %d check(s) could not be decided (%d lost timing record(s), loop_done=%d, declared=%d). A BLIND is never a PASS:\n' "$((n_blind + n_storefail))" "$n_checks" "$n_storefail" "$loop_done" "$declared"
+        printf '\nBLIND — %d of %d declared check(s) ran (%d reported BLIND, %d lost timing record(s)). A BLIND is never a PASS:\n' "$n_checks" "$declared" "$n_blind" "$n_storefail"
         printf 'fix the instrument (missing gate, unreadable input, failed probe) and re-run.\n' ;;
     PARTIAL-SKIP)
         printf '\nPARTIAL-SKIP — %d check(s) skipped for absent topology (nothing to inspect).\n' "$n_skip"

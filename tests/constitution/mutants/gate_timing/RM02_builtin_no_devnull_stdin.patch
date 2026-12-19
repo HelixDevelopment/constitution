@@ -1,11 +1,11 @@
 --- a/scripts/verify-all-constitution-rules.sh
 +++ b/scripts/verify-all-constitution-rules.sh
-@@ -192,7 +192,7 @@
+@@ -200,7 +200,7 @@
      if [ "$kind" = "builtin" ]; then
          # shellcheck disable=SC2086
          ( trap '' TTIN TTOU; CRA_REGISTRY="$REGISTRY" exec timeout --kill-after=5 "$TIMEOUT" bash "$LIB" "$runner" \
--              --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1 </dev/null
-+              --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1
-         rc=$?
+-              --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1 </dev/null &
++              --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1 &
+         LAST_PGID=$!
+         wait "$LAST_PGID"; rc=$?
      else
-         # shellcheck disable=SC2086
