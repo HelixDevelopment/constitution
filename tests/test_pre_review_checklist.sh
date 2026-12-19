@@ -9,7 +9,7 @@
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-ROOT="$(cd "$HERE/../.." && pwd -P)"
+ROOT="$(cd "$HERE/.." && pwd -P)"
 SUT="$ROOT/scripts/review/pre_review_checklist.sh"
 . "$ROOT/scripts/lib/safe_rm.sh"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -86,6 +86,13 @@ scen() {
   mk e7; printf 'see C:\\Users\\%s\\x\n' "$U" >"$R/n.txt"; cm "x$TR"; run; want e7 1 e-userpath FAIL e7
   mk e8; echo ok >"$R/x_${U}_y.txt"; cm "x$TR"; run; want e8 1 e-userpath FAIL e8
   mk e-boundary; echo "/home/${U}2/p" >"$R/n.txt"; cm "x$TR"; run; want e-boundary 0 e-userpath PASS
+  mk e5-left-boundary; echo "mail x${U}@example.invalid" >"$R/n.txt"; cm "x$TR"; run; want e5-left-boundary 0 e-userpath PASS
+  mk e8-boundary; echo ok >"$R/x${U}y.txt"; cm "x$TR"; run; want e8-boundary 0 e-userpath PASS
+  mk b-coauth-mixed; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-PENDING-X\nCo-Authored-by: T <t@example.invalid>'; run; want b-coauth-mixed 0 b-trailer PASS
+  mk b-coauth-upper; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-PENDING-X\nCO-AUTHORED-BY: T <t@example.invalid>'; run; want b-coauth-upper 0 b-trailer PASS
+  mk b-merge-subject; echo y >"$R/n.txt"; cm "Merge branch 'x' of nowhere"; run; want b-merge-subject 1 b-trailer FAIL b1
+  mk f-tabname; printf '%s a\n' "$MO" >"$R/a"$'\t'"b.txt"; cm "x$TR"; run; want f-tabname 1 f-conflict FAIL f1
+  mk f-lfname; printf '%s a\n' "$MO" >"$R/a"$'\n'"b.txt"; cm "x$TR"; run; want f-lfname 1 f-conflict FAIL f1
   mk e-user-override; echo "/home/$U/p" >"$R/n.txt"; cm "x$TR"; XENV=(USER=someoneelse LOGNAME=someoneelse); run; want e-user-override 1 e-userpath FAIL e1
   mk e-user-unset; echo "/home/$U/p" >"$R/n.txt"; cm "x$TR"; XUNSET=(-u USER -u LOGNAME); run; want e-user-unset 1 e-userpath FAIL e1
   mk e-tmp-home; echo "files go to /tmp/scratch" >"$R/n.txt"; cm "x$TR"; XENV=(HOME=/tmp); run; want e-tmp-home 0 e-userpath PASS
@@ -123,6 +130,20 @@ scen() {
   { [ "$RC" -eq 0 ] && grep -q '^NEEDLE all rules discriminate' <<<"$OUT"; } && ok || ko "needle on a good repo (rc=$RC)"
   printf 'n.txt\n' >"$T/manneedle"; OUT=$(env HOME="$T/home" bash "${S:-$SUT}" --repo "$R" --base base --manifest "$T/manneedle" 2>&1); RC=$?
   { [ "$RC" -eq 0 ] && grep -q '^NEEDLE all rules discriminate' <<<"$OUT" && grep -q '^CHECK g-manifest PASS' <<<"$OUT"; } && ok || ko "needle with a user --manifest must not go BLIND (rc=$RC)"
+  # needle internals (layered mutations of the script copy): a failing good case, a wrong rule, a failed case setup
+  nlay() { # nlay <name> <sed expr...>: layered copy of the script, then the needle run on a good repo
+    local nm=$1; shift; local d="$T/lay_$nm"; mkdir -p "$d/scripts/review"; ln -s "$ROOT/scripts/lib" "$d/scripts/lib"; ln -s "$ROOT/scripts/testing" "$d/scripts/testing"
+    local e; local args=(); for e in "$@"; do args+=(-e "$e"); done
+    sed "${args[@]}" "${S:-$SUT}" >"$d/scripts/review/pre_review_checklist.sh"
+    if cmp -s "${S:-$SUT}" "$d/scripts/review/pre_review_checklist.sh"; then ko "needle-$nm: layered sed did not apply"; return 1; fi
+    OUT=$(env HOME="$T/home" bash "$d/scripts/review/pre_review_checklist.sh" --repo "$R" --base base 2>&1); RC=$?; return 0; }
+  mk nl-good; echo y >"$R/n.txt"; cm "x$TR"
+  if nlay goodfail 's/(!rb||bc(post,"\[A-Za-z0-9_-\]"))/1/'; then
+    { [ "$RC" -eq 2 ] && grep -q '^BLIND needle n_good_boundary' <<<"$OUT"; } && ok || ko "needle-goodfail: a broken rule must give BLIND rc 2 (rc=$RC)"; fi
+  if nlay setupfail 's#git -C "\$r" init -q 2>/dev/null || return 1#git -C "$r" init --no-such-flag-x 2>/dev/null || return 1#'; then
+    { [ "$RC" -eq 2 ] && grep -q '^BLIND needle .* setup failed' <<<"$OUT"; } && ok || ko "needle-setupfail: a failed case setup must give BLIND rc 2 (rc=$RC)"; fi
+  if nlay wrongrule 's/if \[ "\$n" -eq 0 \] || \[ "\$s" -eq 0 \]; then printf/if [ "$n" -eq 0 ]; then printf/'; then
+    { [ "$RC" -eq 2 ] && grep -q '^BLIND needle b-trailer rule b1' <<<"$OUT"; } && ok || ko "needle-wrongrule: a wrong rule id must give BLIND rc 2 (rc=$RC)"; fi
   mk redact; echo ok >"$R/x_${U}_y.txt"; cm "x$TR"; printf 'other\n' >"$T/manred"; run --manifest "$T/manred"
   grep -q "$U" <<<"$OUT" && ko "a changed path carrying the account name was printed unredacted" || ok
   nfp="$T/nfp"; mkdir -p "$nfp/scripts/review"; ln -s "$ROOT/scripts/lib" "$nfp/scripts/lib"; ln -s "$ROOT/scripts/testing" "$nfp/scripts/testing"
@@ -142,7 +163,7 @@ FAILN=$BASE_FAIL
 # ---- part 2: mutants ----
 KILLED=0; TOTAL=0; SURV_OK=0; SURV_TOTAL=0
 echo "mutant kill table (name | expected | result | killed by)"
-for m in "$HERE"/mutants/*.sed; do
+for m in "$ROOT/tests/review/mutants"/*.sed; do
   [ -e "$m" ] || continue; name=$(basename "$m" .sed)
   case "$name" in E*) exp=survive;; *) exp=kill;; esac
   MT="$TB/mut_$name"; mkdir -p "$MT/scripts/review"; ln -s "$ROOT/scripts/lib" "$MT/scripts/lib"; ln -s "$ROOT/scripts/testing" "$MT/scripts/testing"

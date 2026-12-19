@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 1 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-19T18:00:00Z |
+| Last modified | 2026-12-19T19:00:00Z |
 | Status | PROVISIONAL (nothing dispatches a review through it yet) |
 
 ## Table of contents
@@ -54,11 +54,22 @@ Before each real run, every rule gets its own throwaway repository (fresh per ca
 
 ## Tests
 
-`tests/review/test_pre_review_checklist.sh` runs baseline scenarios, then replays every mutant in `tests/review/mutants/` (M01..M17, R01..R15 from the first review, each in a fresh tree) and prints a kill table. E01 is an equivalent mutant (comment only) and must SURVIVE; a kill would mean the suite is unsound. See `tests/review/mutants/README.md`.
+`tests/test_pre_review_checklist.sh` runs baseline scenarios, then replays every mutant in `tests/review/mutants/` (M01..M19, R01..R15 from review round 1, N01..N10 from review round 2, each in a fresh tree; the suite lives in `tests/` so the §11.4.274 gate finds it) and prints a kill table. E01 is an equivalent mutant (comment only) and must SURVIVE; a kill would mean the suite is unsound. See `tests/review/mutants/README.md`.
 
 ## Limits
 
 - Mechanical only: no check says the change is correct.
-- A1 member 3 (counts quoted in documents match) is not implemented: no census source or claim syntax exists to compare against. Tracked as `CON-PENDING-PRECHK-DOC-COUNTS`; this guide quotes no counts for that reason.
+- A1 member 3 (counts quoted in documents match) is not implemented: no census source or claim syntax exists to compare against. Follow-up item `CON-PENDING-PRECHK-DOC-COUNTS` (placeholder id: no tracker row exists yet; to be filed); this guide quotes no counts for that reason.
+- A file that git treats as binary is not scanned for markers or account names, and a pure rename is not checked for a revision bump.
 - The usernames come from the running account; other accounts' names are not known to it.
-- No review is dispatched through this script yet (dispatch seam owed); status stays PROVISIONAL.
+- No review is dispatched through this script yet (dispatch seam owed, follow-up `CON-PENDING-PRECHK-DISPATCH-SEAM`, placeholder id, not yet filed); status stays PROVISIONAL.
+
+## Known follow-ups (placeholder ids, not yet filed in a tracker)
+
+- `CON-PENDING-PRECHK-ENV-IDENTITY`: identity environment variables such as `GIT_AUTHOR_EMAIL` are not unset (the needle can go BLIND, which fails safe).
+- `CON-PENDING-PRECHK-HOME-SLASH`: a HOME with a trailing slash is not matched by rule e3.
+- `CON-PENDING-PRECHK-REV-DIGITS`: a revision written in non-ASCII digits reaches the integer comparison.
+- `CON-PENDING-PRECHK-REGEX-LOCKSTEP`: the id and placeholder regexps are copied from `land_vehicle.sh` without a lockstep test.
+- `CON-PENDING-PRECHK-UNKNOWN-ARG-REDACT`: the unknown-argument echo and the cleanup warning are not redacted.
+- `CON-PENDING-PRECHK-PRIVATE-ENGINE-NAMES`: check d depends on private names of `doc_header_scaffold.py`.
+- `CON-PENDING-EXTRACTED-TOOL-GLOB`: widen the default test glob of `cm_extracted_tool_documented_and_tested.sh` to `tests/*/*.sh` as its own item, with a mutation-test case and a ratchet.
