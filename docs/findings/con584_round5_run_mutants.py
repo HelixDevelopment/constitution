@@ -4,11 +4,14 @@ scripts/workable-items (never in the tree), one exact-once replacement at a time
 prints KILLED/SURVIVED per mutant. usage: run_mutants.py <copy-dir> <test-runner-script>
 The runner is called as: <runner> ./cmd/workable-items -run <regexp> -count=1 -failfast
 with the copy as its working tree (see the runner's own HOME/TMPDIR handling)."""
-import json, shutil, subprocess, sys, pathlib
+import json, os, shutil, subprocess, sys, pathlib
 copy, runner = pathlib.Path(sys.argv[1]), sys.argv[2]
 specs = json.load(open(pathlib.Path(__file__).with_suffix('.json').with_name('con584_round5_mutants.json')))
 d = copy / 'cmd' / 'workable-items'
+only = os.environ.get('MUT_IDS')  # optional: comma-separated ids to run
 for m in specs:
+    if only and m['id'] not in only.split(','):
+        continue
     f = d / m['file']
     orig = f.read_text()
     assert orig.count(m['old']) == 1, (m['id'], orig.count(m['old']))

@@ -1,7 +1,7 @@
 # Local account name masking — structural replacement
 
-**Revision:** 11
-**Last modified:** 2026-12-18T21:00:00Z
+**Revision:** 12
+**Last modified:** 2026-12-19T14:30:00Z
 
 ## Class
 
@@ -622,12 +622,48 @@ repeated here.
 
 Not covered, stated: a consistent database whose structure nobody listed AND the reader does not parse (the reader
 parses b-tree pages, free-list and overflow; pointer-map pages and the lock-byte page are skipped by number, following
-SQLite's `ptrmapPageno` including its lock-byte shift); auto_vacuum and page sizes 512, 1024, 4096 and 65536 are now
-exercised through the verb (`TestMaskS4PtrmapWithReservedBytes`, reviewer probe P4); a first column that is a hidden or
+SQLite's `ptrmapPageno` including its lock-byte shift); auto_vacuum and page sizes 512 and 1024 are exercised
+through the verb (`TestMaskS4PtrmapWithReservedBytes`); 512, 4096 and 65536 only through the gate
+(`TestMaskS3GateCleanFilesAreNotFlagged`); a run of the verb on a 65536-byte-page file is not in the suite (it rested on a round-4
+reviewer probe that was not adopted, so it is no claim of this document); a first column that is a hidden or
 generated column is not rewritten (the rewrite uses the first ordinary column); the gate proves the main file holds no
 occurrence in the structures it walks, not that no other structure exists; a file over 1 GiB was not run.
 
 Trailer note (review S4, R4-12; S3-6 continued): git parses no `Roadmap-Item` trailer in `97c286ba`, `d750c836`, `577c78a6`
 and `669d9ff7`, and the commits `433f0677` and `793b3646` carry `Roadmap-Item: UNFILED - owed ...`, which is not an item
-id. History is not rewritten (§11.4.113). The pull request description for this vehicle names all six; landing needs
-either `--placeholder-re` handling of `UNFILED` in the trailer check or a restatement naming item CON-584 for them.
+id. History is not rewritten (§11.4.113). No pull request exists for this vehicle yet; the description of the pull request opened for it will have to name all six.
+Landing needs either `--placeholder-re` handling of `UNFILED` in the trailer check or a restatement naming item CON-584 for them.
+
+## Round 6 (structural), answering round S5 (R5-1 to R5-8)
+
+Class diagnosis. The round-5 dry run was a simulation on the real file: the whole write ran in a transaction that was
+rolled back. Any SQLite behaviour is then a write channel to the real file: a cache spill writes dirty pages to the
+main file of a rollback-journal database, a hot journal and a lock appear beside it, a migration or a lock failure
+changes the verdict, and an interrupt (SIGINT, SIGKILL) skips the rollback. A second member of the same family:
+`expectedFinalState` freed every STORED generated column of a written row, so a stale stored value there was
+recomputed without a word. The round removes the channel instead of closing members.
+
+| Id | Class member | Closure |
+| --- | --- | --- |
+| R5-1 | the dry run writes the real file (cache spill, journal) | the dry run never opens the real file through SQLite. `maskDryCopy` copies the file and its `-wal` into a private `0700` `mask-dry-*` directory (after a free-space check of three times the size plus 64 MiB on the scratch volume), plans on the copy, and `maskExecute` (the same function `--apply` runs on the file) runs the whole apply path on it; the copy is then deleted by `maskRemoveScratch` (absolute, clean, a direct child of the scratch base, `mask-dry-` prefix, else refused). Reading the file with a read-only SQLite handle was rejected: it creates `-wal` and `-shm` beside a WAL database (measured by `TestMaskS5CouldNotSimulateIsItsOwnExit` before the change). Tests: `TestMaskS5DryRunLeavesOriginalIdentical` (rollback-journal and WAL, 4 MB+ databases that exceed the 2000 KiB default page cache; sha256, size, mtime and the directory listing compared), `TestMaskS5InterruptedDryRun` (SIGINT and SIGKILL to the tool's own child in the middle of the simulation; the original byte-identical, no `-journal`, SIGINT removes the copy). |
+| R5-2 | a stale STORED generated value in a written row changes silently | before any write, in the same transaction, the records are rebuilt once without masking and every cell is compared with its value before (`verifyFinalState(preSnap, preAfter)`); a stored generated value that moves is stale and refused, in every row. `TestMaskS5StaleStoredGeneratedInWrittenRowRefused` (the column follows a masked cell, and the column's inputs are not written; both refused, nothing written, dry run and `--apply` agree; golden-FALSE: a fresh value passes). |
+| R5-3 | "could not simulate" printed the same as "nothing to report" | exit 5 "dry run NOT simulated": no room, free space unreadable, no scratch directory, a copy error, the file or its `-wal` changed while copied, the copy not deletable. `TestMaskS5CouldNotSimulateIsItsOwnExit`, `TestMaskS5FileChangedWhileCopiedIsNotSimulated`, `TestMaskS5ScratchNotDeletableIsNotSimulated`. Not covered, stated: a lock another process holds on the real file is not seen by the dry run (taking it would open the file for writing). |
+| R5-4 | dry run exit 1, `--apply` exit 0 on a tracker missing a migrated column | chosen: both migrate (the dry run on its copy, `--apply` on the file); one function, so they cannot differ. `TestMaskS5UnmigratedTrackerDryRunAndApplyAgree` (the real file stays unmigrated and byte-identical after the dry run). |
+| R5-5 | README and findings overclaims | README paragraph rewritten to what is tested; the 65536 page-size claim removed (the verb is tested at 512 and 1024; 512, 4096 and 65536 only through the gate). |
+| R5-6 | the `.html`, `.pdf` and `.docx` siblings of the two summaries lacked the revision header | `Issues_Summary` and `Fixed_Summary` regenerated from their `.md` (`scripts/testing/export_docs_formats.sh` for `.html` and `.pdf`, run in a scratch root with only these two documents; `pandoc` for `.docx`); the revision lines of the `.md` (10 and 6) are in the `.html` and `.pdf`; in the `.docx` the string "Revision:" is present. |
+| R5-7 | the landing note described a pull request that does not exist | reworded above (round 4 trailer note). |
+| R5-8 | two error branches of the simulation untested; no large-database dry-run test | `TestMaskS5SimulationErrorBranches` (a write transaction that cannot begin, a decoded-check error), the large-database tests above. |
+
+Mutants. The round-5 list (`con584_round5_mutants.json`, M1 to M11; the `old` text of M11 was moved to the new place of the same
+line, since the dry-run call moved) and the round-6 list (`con584_round6_mutants.json`, S5a to S5m, 12 mutants; run by
+`con584_round6_run_mutants.py`, `MUT_IDS=S5c,S5f` runs a subset). Every one was KILLED on this tree. Three of the first
+runs were not: S5c (a not-simulated result read as success; needed the test for a copy that cannot be deleted), S5f (the
+first form of the mutant did not compile, so its kill was not a kill; rewritten and killed by the stale-value test) and S5j (the hot-journal refusal
+of the dry run was only checked for `--apply`; `TestMaskS4HotJournalIsNamed` now checks the dry run's message).
+Honest limits: SIGKILL leaves the 0700 scratch copy of the data (documented in the README); the
+free-space check is a point measurement; the dry run copies the file while a writer may be active (the size and time
+comparison catches most, not every, such change).
+
+Ran on this tree (one sequential run, `go test ./cmd/workable-items -run '^TestMask' -p 1 -count=1`): 199 PASS, 0 FAIL, 1 SKIP
+(`TestMaskS5Child`, the helper process of the interrupt test), 227 s. Not run: the other test sets of the package, the
+repository's gate sweep, a real tracker (the tool never ran on one), a database over 1 GiB.

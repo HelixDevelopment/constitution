@@ -65,8 +65,8 @@
  {
   "id": "M11",
   "file": "mask_account_paths.go",
-  "old": "if requireTrackerSchema(ro) == nil {\n\t\t\tif code, msg",
-  "new": "if false {\n\t\t\tif code, msg",
+  "old": "if requireTrackerSchema(ro) == nil {\n\t\t\tro.Close()\n\t\t\tcode, msg =",
+  "new": "if false {\n\t\t\tro.Close()\n\t\t\tcode, msg =",
   "tests": "^TestMaskS4DryRunAndApplyAgree"
  }
 ]

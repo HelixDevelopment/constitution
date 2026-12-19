@@ -1,0 +1,98 @@
+[
+ {
+  "id": "S5a",
+  "file": "mask_account_paths.go",
+  "old": "code, msg = maskDryRun(dbFile, nameRE, roots, name, len(changes))",
+  "new": "code, msg = maskDryRun(abs, nameRE, roots, name, len(changes))",
+  "tests": "^TestMaskS5DryRunLeavesOriginalIdentical$",
+  "note": "R5-1: the apply path runs on the real file"
+ },
+ {
+  "id": "S5b",
+  "file": "mask_account_paths.go",
+  "old": "url.URL{Scheme: \"file\", Path: dbFile}",
+  "new": "url.URL{Scheme: \"file\", Path: abs}",
+  "tests": "^TestMaskS5DryRunLeavesOriginalIdentical$",
+  "note": "R5-1: the plan opens the real file (creates -wal/-shm)"
+ },
+ {
+  "id": "S5c",
+  "file": "mask_account_paths.go",
+  "old": "return report(code, \"dry run NOT simulated, only the plan above was made: %s\", msg)",
+  "new": "return exitOK",
+  "tests": "^TestMaskS5(ScratchNotDeletableIsNotSimulated)$",
+  "note": "R5-3: a not-simulated result (copy not deletable) reads as success"
+ },
+ {
+  "id": "S5d",
+  "file": "mask_account_paths.go",
+  "old": "if free < uint64(need) {",
+  "new": "if false {",
+  "tests": "^TestMaskS5CouldNotSimulateIsItsOwnExit$",
+  "note": "free-space check removed"
+ },
+ {
+  "id": "S5e",
+  "file": "mask_account_paths.go",
+  "old": "err = maskRemoveScratch(dir, base)\n\t\t})",
+  "new": "err = nil\n\t\t})",
+  "tests": "^TestMaskS5DryRunLeavesOriginalIdentical$",
+  "note": "the copy is not deleted"
+ },
+ {
+  "id": "S5f",
+  "file": "mask_account_paths.go",
+  "old": "if err := verifyFinalState(preSnap, preAfter); err != nil {",
+  "new": "_ = preAfter\n\tif err := verifyFinalState(preSnap, preSnap); err != nil {",
+  "tests": "^TestMaskS5StaleStoredGeneratedInWrittenRowRefused$",
+  "note": "R5-2: the no-op rebuild comparison is dropped"
+ },
+ {
+  "id": "S5g",
+  "file": "mask_account_paths.go",
+  "old": "\t\t\tmaskRemoveScratch(dir, base)\n\t\t\tos.Exit(130)",
+  "new": "\t\t\tos.Exit(130)",
+  "tests": "^TestMaskS5InterruptedDryRun$",
+  "note": "SIGINT leaves the copy"
+ },
+ {
+  "id": "S5h",
+  "file": "mask_account_paths.go",
+  "old": "\tcode := maskExecute(cp, name, nameRE, roots, nChanges, func(string) {}, set(exitUsage), set(exitMaskResidue))\n\tif code != exitOK {",
+  "new": "\tcode := maskExecute(cp, name, nameRE, roots, nChanges, func(string) {}, set(exitUsage), set(exitMaskResidue))\n\tif code != exitOK && code != exitUsage {",
+  "tests": "^TestMaskS5SimulationErrorBranches$",
+  "note": "R5-8 N4f analogue: a refusal on the copy reads as success"
+ },
+ {
+  "id": "S5i",
+  "file": "mask_account_paths.go",
+  "old": "\tcode := maskExecute(cp, name, nameRE, roots, nChanges, func(string) {}, set(exitUsage), set(exitMaskResidue))\n\tif code != exitOK {",
+  "new": "\tcode := maskExecute(cp, name, nameRE, roots, nChanges, func(string) {}, set(exitUsage), set(exitMaskResidue))\n\tif code != exitOK && code != exitMaskResidue {",
+  "tests": "^TestMaskS5SimulationErrorBranches$",
+  "note": "R5-8 N4g analogue: a decoded-check finding on the copy reads as success"
+ },
+ {
+  "id": "S5j",
+  "file": "mask_account_paths.go",
+  "old": "err == nil && st.Size() > 0 {\n\t\treturn \"\", nil, exitUsage",
+  "new": "err == nil && st.Size() < 0 {\n\t\treturn \"\", nil, exitUsage",
+  "tests": "^TestMaskS4HotJournalIsNamed$",
+  "note": "hot journal no longer refused"
+ },
+ {
+  "id": "S5k",
+  "file": "mask_account_paths.go",
+  "old": "if sig1, _ := stat(); sig1 != sig0 {",
+  "new": "if sig1, _ := stat(); false && sig1 != sig0 {",
+  "tests": "^TestMaskS5FileChangedWhileCopiedIsNotSimulated$",
+  "note": "changed-while-copied check removed"
+ },
+ {
+  "id": "S5m",
+  "file": "mask_account_paths.go",
+  "old": "code, msg = maskDryRun(dbFile, nameRE, roots, name, len(changes))",
+  "new": "code, msg = maskDryRun(dbFile, nameRE, roots, name, 0)",
+  "tests": "^TestMaskS5UnmigratedTrackerDryRunAndApplyAgree$",
+  "note": "R5-4: the dry run skips the migrations"
+ }
+]
