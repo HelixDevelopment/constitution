@@ -2110,7 +2110,7 @@ _V2S3 = [('V2S3-S3M01-reviewer-s3',
   '    walk = sorted(set(stash) | {',
   ['test_m15_member_detached_head_commit_is_a_tip',
    'test_s1q_locked_member_detached_head_commit_is_read',
-   'test_m19_note_text_and_commit_message_name_the_id']),
+   'test_m19_note_text_and_commit_message_name_the_id', 'test_s3_member_detached_head_without_a_reflog_is_a_tip']),
  ('V2S3-S3M10-reviewer-s3',
   '        if sha not in have:\n            raise Blind(f"git rev-list does not list the tip commit',
   '        if False:\n            raise Blind(f"git rev-list does not list the tip commit',
@@ -2128,7 +2128,7 @@ _V2S3 = [('V2S3-S3M01-reviewer-s3',
   '            return set(), False\n',
   ['test_m09_root_ref_unknown_name_by_content',
    'test_m09b_root_ref_unknown_name_garbage_is_blind',
-   'test_s1_empty_fetch_head_is_nothing']),
+   'test_s1_empty_fetch_head_is_nothing', 'test_s3_empty_strict_root_ref_is_blind']),
  ('V2S3-S3M14-reviewer-s3',
   '        if not shas <= _have_objects(top, shas):\n',
   '        if False:\n',
@@ -2196,7 +2196,7 @@ _V2S3 = [('V2S3-S3M01-reviewer-s3',
  ('V2S3-S3M28-reviewer-s3',
   '            if head.strip("0"):   # an unborn branch has the all-zero HEAD\n                scan.heads.add(head)\n',
   '            if head.strip("0"):   # an unborn branch has the all-zero HEAD\n                pass\n',
-  ['test_m15_member_detached_head_commit_is_a_tip', 'test_s1q_locked_member_detached_head_commit_is_read']),
+  ['test_m15_member_detached_head_commit_is_a_tip', 'test_s1q_locked_member_detached_head_commit_is_read', 'test_s3_member_detached_head_without_a_reflog_is_a_tip']),
  ('V2S3-S3M29-reviewer-s3',
   '               GIT_NO_REPLACE_OBJECTS="1")',
   '               GIT_NO_REPLACE_OBJECTS_OFF="1")',
@@ -2255,7 +2255,7 @@ _V2S3 = [('V2S3-S3M01-reviewer-s3',
  ('V2S3-reflog-missing-object-kept-as-tip',
   '    have = _have_objects(top, cand)\n    if scan is not None:',
   '    have = cand\n    if scan is not None:',
-  ['test_s3_pruned_reflog_object_is_counted_not_blind']),
+  ['test_s3_pruned_reflog_object_is_counted_not_blind', 'test_s3_reflog_file_pruned_object_is_ignored_and_counted']),
  ('V2S3-reflog-pruned-not-counted',
   'scan.count("reflog_pruned", len(cand - have))',
   'scan.count("reflog_pruned", 0)',
@@ -2276,7 +2276,7 @@ _V2S3 = [('V2S3-S3M01-reviewer-s3',
   'found.update(x.decode("ascii") for x in head[:2] if x.strip(b"0"))',
   'found.update(x.decode("ascii") for x in head[1:2] if x.strip(b"0"))',
   ['test_s3_reflog_file_with_an_invalid_ref_name_still_holds_its_ids',
-   'test_s3_reflog_file_pruned_object_is_ignored_and_counted']),
+   'test_s3_reflog_file_pruned_object_is_ignored_and_counted', 'test_s3_reflog_file_entry_that_deleted_a_ref_holds_its_old_name']),
  ('V2S3-reflog-file-symlinked-dir-accepted',
   '            if os.path.islink(os.path.join(base, d)):\n                raise Blind(f"the reflog directory',
   '            if False:\n                raise Blind(f"the reflog directory',
@@ -2337,7 +2337,7 @@ _V2S3 = [('V2S3-S3M01-reviewer-s3',
  ('V2S3-root-ref-listing-sha-not-added',
   '            tips |= listed\n',
   '            pass\n',
-  ['test_s2_24_reset_leaves_the_commit_in_orig_head', 'test_s2_01_merge_autostash_conflict_this_worktree']),
+  ['test_s2_24_reset_leaves_the_commit_in_orig_head', 'test_s2_01_merge_autostash_conflict_this_worktree', 'test_s3_p1_orig_head_of_the_common_git_dir_seen_from_a_member', 'test_s3_p3_orig_head_octopus_third_parent']),
  ('V2S3-root-ref-listing-names-with-slash-not-skipped',
   '        if "/" not in name and name != "HEAD":\n',
   '        if name != "HEAD":\n',
@@ -2415,8 +2415,24 @@ _RETIRED_S3 = {
 # V2S1-in-progress-<dir>-ignored (rebase-merge, rebase-apply, sequencer; ported as V2S3-S3M33/S3M03/S3M04-reviewer-s3).
 _RETIRED_S1_DELETED_BY_DD5F1078 = {'V2S1-pseudo-ref-*-dropped': 8, 'V2S1-in-progress-*-ignored': 3}
 
+# EQUIVALENT after this round (review s3 reviewer mutants and one author mutant): each survives every test of the suite and
+# is not registered, because the mutated code is redundant by construction. Measured (git 2.53, both ref formats):
+_EQUIVALENT_S3 = {
+    'V2S3-S3M07-reviewer-s3': 'ref_held: after S3-4 `refuse_dangling_reservation` runs first, so the `symbolic-ref` arm only ever '
+                              'sees a symref that names an object, which `rev-parse --verify` also answers; 224 tests, broad run: survived',
+    'V2S3-S3M23-reviewer-s3': 'stash parents [1:3] -> [1:2]: the untracked-files commit is also reached by _non_first_parents over '
+                              'every tip, and every stash entry is a reflog tip; the stash reader is the second, agreeing reader',
+    'V2S3-S3M24-reviewer-s3': 'stash entries | {stash} -> {stash}: every entry of refs/stash is a reflog tip; the comparison of the '
+                              'two stash readers still runs',
+    'V2S3-S3M34-reviewer-s3': 'IN_PROGRESS names are refused earlier in git_state_tips (BLIND) before the root-file listing; the '
+                              'exclusion in _root_ref_files is never reached with such a name',
+    'V2S3-S3M09-reviewer-s3': 'the member detached HEAD commit is also a start of `git rev-list --all --stdin` (--all includes the HEAD of every worktree) and of the reflog tip walk; measured with test_s3_member_detached_head_commit_message_names_the_id: passes with and without the `heads` term; the tip itself (test_s3_member_detached_head_without_a_reflog_is_a_tip) is killed through the S3M28 mutant',
+    'V2S3-reflog-this-git-dir-only': 'git rev-list --reflog already walks the reflogs of every worktree, per-worktree refs included '
+                                     '(measured with test_s3_reflog_of_a_per_worktree_ref_of_a_member_holds_its_ids: killed by no '
+                                     'test because main\'s own git sees them); the per-registration loop is defence in depth',
+}
 MUTANTS = [((m[0], *_PORTED_V2[m[0]], m[3]) if m[0] in _PORTED_V2 else m) for m in MUTANTS] + _V2 + _V2R4 + _V2R5 + _V2S1 + _V2S2 + _V2S3
-MUTANTS = [((m[0], *_PORTED_S1[m[0]], m[3]) if m[0] in _PORTED_S1 else m) for m in MUTANTS if m[0] not in _RETIRED_S1 and m[0] not in _RETIRED_S3]
+MUTANTS = [((m[0], *_PORTED_S1[m[0]], m[3]) if m[0] in _PORTED_S1 else m) for m in MUTANTS if m[0] not in _RETIRED_S1 and m[0] not in _RETIRED_S3 and m[0] not in _EQUIVALENT_S3]
 _S2_KILLERS = {'R3-member-no-common-dir': ['test_s2_19_registration_whose_commondir_names_another_repository',
                                            'test_s2_19b_commit_made_through_it_lands_in_the_other_repository'],
                'R4-prunable-head-not-recorded': ['test_s2_20_prunable_registration_head_is_still_read_for_check']}

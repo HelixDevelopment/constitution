@@ -52,5 +52,20 @@ The author e-mail of the vehicle commits is non-empty (`git log --format=%ae`).
   `dd5f1078` a tracked database whose working copy is gone is BLIND (`tracked_but_missing`), and the cell still
   expected UNKNOWN. The rule now names `own` and `sibling` as BLIND sources; the tool is unchanged.
 - A mutant that drops the regular-file check of a reflog file opens a FIFO and hangs the suite for good (a mutation
-  run was found hung after 7 hours). `run()` and `run_b()` in the test module now pass `timeout=600`, so a hung tool
+  run was found hung after 7 hours). `run()` and `run_b()` in the test module now pass `timeout=180` (`RUN_TIMEOUT`), so a hung tool
   FAILS the test and the mutant is KILLED instead of stalling the run.
+
+## Second mutation round (round 4 resume)
+
+A filtered run (`MUTANT_FILTER=V2S3`, 70 mutants) first left survivors; each is resolved:
+
+- New or strengthened tests: `test_s3_reflog_file_entry_that_deleted_a_ref_holds_its_old_name`,
+  `test_s3_empty_strict_root_ref_is_blind`, `test_s3_member_detached_head_without_a_reflog_is_a_tip` (the member's
+  `ORIG_HEAD` and reflog are removed first, because `git worktree add --detach` leaves `ORIG_HEAD` behind and a second
+  path then reads the commit), `test_s3_member_detached_head_commit_message_names_the_id`,
+  `test_s3_reflog_of_a_per_worktree_ref_of_a_member_holds_its_ids`. The m21 test now uses an existing object name so
+  only the missing-file rule can fire; the lock-advice test also asserts "is in the way"; the one-word damaged reflog
+  line is asserted to be refused by the line check (not by an IndexError), which kills `reflog-file-line-check-dropped`.
+- Recorded EQUIVALENT in `_EQUIVALENT_S3` with measured reasons: `S3M07`, `S3M09`, `S3M23`, `S3M24`, `S3M34`,
+  `reflog-this-git-dir-only`. S3M09: the member detached HEAD commit is also a start of `rev-list --all` (which
+  includes every worktree HEAD), so removing it from the message walk changes no answer.

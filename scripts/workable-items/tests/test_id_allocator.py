@@ -44,7 +44,7 @@ def make_env(root: str) -> dict:
     return env
 
 
-RUN_TIMEOUT = 600   # a mutant that hangs the tool (a read that opens a fifo) must FAIL the test, never hang the suite
+RUN_TIMEOUT = 180   # a mutant that hangs the tool (a read that opens a fifo) must FAIL the test, never hang the suite
 
 
 def run(cmd, cwd, env, check=True, input=None):
@@ -7892,7 +7892,8 @@ class _S2Matrix(_S2Common):
         try:
             real = mod._root_ref_listing
             top, common, gitdir = self._paths(mod)
-            mod._root_ref_listing = lambda t, g: real(t, g) + [("a" * 40, "GHOST_REF")]
+            have = self.g("rev-parse", "HEAD").strip()   # an object this repository HAS: only the missing file refuses
+            mod._root_ref_listing = lambda t, g: real(t, g) + [(have, "GHOST_REF")]
             with self.assertRaises(mod.Blind) as cm:
                 mod.git_state_tips(top, common, gitdir)
             self.assertIn("GHOST_REF", str(cm.exception))
@@ -8119,6 +8120,18 @@ class _S3Matrix(_S2Common):
         self._expect("member HEAD reflog, run from main")
         self._expect("member HEAD reflog, run from the member", cwd=wt2)
 
+    def test_s3_reflog_of_a_per_worktree_ref_of_a_member_holds_its_ids(self):
+        """The reflog of a per-worktree ref (refs/worktree/*) of a member holds its ids. (Measured, git 2.53: git's own
+        `rev-list --reflog` already walks the reflogs of every worktree, so the per-registration loop of reflog_tips is
+        defence in depth and its mutant is recorded as equivalent, _EQUIVALENT_S3.)"""
+        wt2 = self._member("wt2", "other")
+        base = self.g("rev-parse", "HEAD", cwd=wt2).strip()
+        c3 = self._detached_commit_with_row(cwd=wt2, parents=[base])
+        self.g("update-ref", "--create-reflog", "refs/worktree/k", c3, cwd=wt2)
+        self.g("update-ref", "refs/worktree/k", base, cwd=wt2)
+        self.assertEqual(self.g("for-each-ref", "--contains", c3, cwd=wt2).strip(), "", "precondition: no ref names it")
+        self._expect("per-worktree ref reflog of a member, run from main")
+
     def test_s3_pruned_reflog_object_is_counted_not_blind(self):
         self._commit_row(rid="CON-050")
         self.g("reset", "-q", "--hard", "HEAD~1")
@@ -8153,6 +8166,61 @@ class _S3Matrix(_S2Common):
             self.skipTest("reflog files exist in the files format only")
         _s2_write(os.path.join(self._git_d(), "logs", "refs", "heads", "other"), "this is not a reflog line\n")
         self._blind("damaged reflog")
+        _s2_write(os.path.join(self._git_d(), "logs", "refs", "heads", "other"), f"{'1' * 40}\n")   # an object name and nothing else
+        self._blind("damaged reflog, one word")
+        self.assertIn("does not start with two object names", self.run_tool("next").stderr,
+                      "a one-word line is refused by the line check, not by an IndexError")
+
+    def test_s3_reflog_file_entry_that_deleted_a_ref_holds_its_old_name(self):
+        """A reflog line `<old> 0000 ...` (the ref was deleted) holds `old`; both names of a line count."""
+        if self.FMT != "files":
+            self.skipTest("reflog files exist in the files format only")
+        sha = self._hidden()
+        _s2_write(os.path.join(self._git_d(), "logs", "refs", "heads", "a..b"),
+                  f"{sha} {'0' * 40} T <t@e> 1 +0000\tbranch: deleted\n")
+        self.assertEqual(self.g("rev-list", "--reflog").split().count(sha), 0, "precondition: git ignores that file")
+        self._expect("reflog file whose entry deleted the ref")
+
+    def test_s3_empty_strict_root_ref_is_blind(self):
+        for name in ("MERGE_HEAD", "CHERRY_PICK_HEAD"):
+            with self.subTest(name=name):
+                path = os.path.join(self._git_d(), name)
+                _s2_write(path, "")
+                try:
+                    p = self.run_tool("next")
+                    self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
+                    self.assertIn(name, p.stderr)
+                finally:
+                    os.unlink(path)
+
+    def test_s3_member_detached_head_without_a_reflog_is_a_tip(self):
+        """A member detached at a commit that no ref and no reflog names (its HEAD reflog expired): its HEAD holds the ids."""
+        c3 = self._detached_commit_with_row()
+        sib = os.path.join(self.fx.root, "sib")
+        base = self.g("rev-parse", "HEAD").strip()
+        self.g("worktree", "add", "-q", "--detach", sib, c3)
+        # HEAD stays at c3, but the member's index and working copy hold the old database: only HEAD names the row
+        self.g("restore", f"--source={base}", "--staged", "--worktree", "--", "docs/workable_items.db", cwd=sib)
+        self.g("update-ref", "-d", "ORIG_HEAD", cwd=sib)   # `worktree add --detach` leaves ORIG_HEAD = the same commit
+        self.g("reflog", "expire", "--expire=now", "--all", cwd=sib)
+        self.g("reflog", "expire", "--expire=now", "--all")
+        self.assertEqual(self.g("for-each-ref", "--contains", c3).strip(), "", "precondition: no ref names it")
+        seen = run(["git", "rev-list", "--no-walk", "--reflog", "--stdin"], self.fx.repo, self.fx.env, input="").stdout
+        self.assertNotIn(c3, seen.split(), "precondition: no reflog names it")
+        self._expect("member detached HEAD, no reflog")
+
+    def test_s3_member_detached_head_commit_message_names_the_id(self):
+        """The message walk reads the member's detached HEAD too: a commit whose MESSAGE (not its database) names the id."""
+        base = self.g("rev-parse", "HEAD").strip()
+        tree = self.g("rev-parse", "HEAD^{tree}").strip()
+        c3 = self.g("commit-tree", tree, "-p", base, "-m", f"mint {self.RID} for the importer").strip()
+        sib = os.path.join(self.fx.root, "sib")
+        self.g("worktree", "add", "-q", "--detach", sib, c3)
+        self.g("update-ref", "-d", "ORIG_HEAD", cwd=sib)
+        self.g("reflog", "expire", "--expire=now", "--all", cwd=sib)
+        self.g("reflog", "expire", "--expire=now", "--all")
+        self.assertEqual(self.g("for-each-ref", "--contains", c3).strip(), "", "precondition: no ref names it")
+        self._expect("member detached HEAD, id in the message only")
 
     def test_s3_reflog_directory_symlink_is_blind(self):
         if self.FMT != "files":
@@ -8320,6 +8388,7 @@ class _S3Matrix(_S2Common):
             p = self.run_tool("reserve", "--purpose", "p")
             self.assertEqual((p.returncode, p.stdout), (2, ""), p.stderr)
             self.assertIn(os.path.basename(lock), p.stderr)
+            self.assertIn("is in the way", p.stderr)   # the lock advice, not git's own error text that also names the file
         finally:
             os.unlink(lock)
 
