@@ -27,8 +27,19 @@ REASON_PLACE = {"object-store-reached-through-git": "P12", "other-repository": "
 BLIND_ADVICE = {("P9", "in-progress"): "finish or abort the rebase, am, cherry-pick, revert or notes merge in this git directory, then retry"}
 STRICT_ROOT_NAMES = ("FETCH_HEAD", "MERGE_HEAD", "ORIG_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "REBASE_HEAD", "AUTO_MERGE",
                      "BISECT_HEAD", "MERGE_AUTOSTASH", "BISECT_EXPECTED_REV", "NOTES_MERGE_PARTIAL", "NOTES_MERGE_REF")
-CENSUS_PENDING = True      # slice 2 fills CENSUS_PROOF from the git census and flips this; until then the proof check is OFF, said here
-CENSUS_PROOF: dict = {}    # (place, kind) -> tuple of battery operation names that wrote that path
+CENSUS_GIT_VERSION = "2.53.0"   # the git the census (tests/census_battery.py, test_id_allocator_census.py) measured; the test prints the host's
+CENSUS_PENDING = False   # the proof check is ON: an O cell that needs proof and has none refuses the load (N2)
+# Battery operations (census_battery.py STEPS) that wrote at least one path classified to the place, in the four configurations
+# (sha1/sha256 x files/reftable). The census test checks every name here against what git really did; a place the battery never wrote
+# has no entry and so no proof (P12, P8, P14c need none: their reasons are scoped).
+PLACE_WRITERS = {
+    "P1f": ("init", "worktree"), "P1r": ("init", "worktree"), "P2s": ("commit", "fetch"), "P2t": ("bisect_run", "worktree"),
+    "P3f": ("branch_D", "branch_amend"), "P3r": ("init", "worktree"), "P4": ("commit", "gc"), "P5": ("branch_D", "branch_amend"),
+    "P6": ("am_conflict", "bisect_main"), "P7a": ("worktree",), "P7b": ("worktree", "worktree2"), "P9": ("am_conflict", "notes"),
+    "P10": ("commit", "cherry_pick_conflict"), "P11": ("gc", "lost_found"), "P13": ("commit", "stash"), "P14a": ("init",),
+    "P14b": ("init", "sparse"),
+}
+CENSUS_PROOF = {(p, k): ops for p, ops in PLACE_WRITERS.items() for k in KINDS}   # (place, kind) -> operations that wrote that place
 EXCLUSION_FILE = os.path.join(HERE, "id_allocator_exclusions.tsv")
 EXCLUSION_STATUS = ("decided", "needs-operator-decision")
 GUIDE_BEGIN = "<!-- BEGIN GENERATED: id_allocator_places -->"
@@ -113,7 +124,7 @@ ROWS = {  #        K1              K2         K3              K4              K5
     "P3r": _R("n", "-", "-", "-", "-", "-", "-", "n", "-", "n", "-", "-"),
     "P4": _R("-", "S:R_PACKED", "-", "-", "-", "-", "-", "-", "-", "-", "S:R_PACKED", _O),
     "P5": _R("-", "-", "S:R_REFLOG", "S:R_REFLOG", "-", "-", "S:R_REFLOG", "-", "-", _GL, _L, _O),
-    "P6": _R("G:R_GIT_REFS", "G:R_GIT_REFS", "G:R_GIT_REFLOG", "G:R_GIT_REFLOG", "-", "-", "-", "-", "G:R_GIT_REFS", "G:R_GIT_REFS", _L, "G:R_GIT_REFS"),
+    "P6": _R("G:R_GIT_REFS", "G:R_GIT_REFS", "G:R_GIT_REFLOG", "G:R_GIT_REFLOG", "-", "-", "G:R_GIT_REFLOG", "-", "G:R_GIT_REFS", "G:R_GIT_REFS", _L, "G:R_GIT_REFS"),
     "P7a": _R(*["n"] * 12),
     "P7b": _R("-", "-", "-", "-", _T, "-", _T, "-", "-", "n", "-", "-"),
     "P8": _R(*["O:other-repository"] * 12),
@@ -123,7 +134,7 @@ ROWS = {  #        K1              K2         K3              K4              K5
     "P12": _R(*["g"] * 12),
     "P13": _R("-", "-", "-", "-", "-", "-", "-", "-", "G:R_INDEX", "-", "G:R_INDEX", "-"),
     "P14a": _R(*["n"] * 12),
-    "P14b": _R("-", "-", "-", "-", _T, "-", _T, "-", "-", "n", "-", "-"),
+    "P14b": _R("-", "-", "-", "-", _T, "-", _T, "-", "-", "n", _L, "-"),
     "P14c": _R(*["O:own-tool-state"] * 12),
 }
 
@@ -242,8 +253,9 @@ def render_guide_section(table: Table, exclusions) -> str:
          "(`python3 scripts/workable-items/id_allocator_places.py --write-guide docs/guides/id_allocator_guide.md`). "
          "The scan does NOT use this table yet (a later slice switches it over).", "",
          f"{len(table.places)} places x {len(KINDS)} kinds = {len(table.cells)} cells: {n['S']} S (file reader), {n['G']} G (read through git), "
-         f"{n['O']} O (out of scope, with a closed reason), {n['B']} B (blind). Census proof of the O cells: "
-         + ("PENDING (slice 2)." if CENSUS_PENDING else "required and present."), "",
+         f"{n['O']} O (out of scope, with a closed reason), {n['B']} B (blind). Every O cell that needs proof has census proof "
+         f"(`tests/test_id_allocator_census.py`, measured with git {CENSUS_GIT_VERSION}, sha1 and sha256, files and reftable), "
+         f"checked {'at load' if not CENSUS_PENDING else 'NOT YET (pending)'}.", "",
          "| Place | Description | Format | Scope | " + " | ".join(KINDS) + " |", "| --- | --- | --- | --- | " + " | ".join("---" for _ in KINDS) + " |"]
     for p in table.places:
         L.append(f"| {p.id} | {p.name} | {p.fmt} | {p.scope} | " + " | ".join(table.cells[(p.id, k)].describe().replace("|", "/") for k in KINDS) + " |")

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 19 |
+| Revision | 20 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-19 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -941,7 +941,7 @@ Review s4 (NO-GO on `a537c778`) showed that the s3 fixes listed sources by insta
 
 Generated from `scripts/workable-items/id_allocator_places.py` and `id_allocator_exclusions.tsv`; do not edit by hand (`python3 scripts/workable-items/id_allocator_places.py --write-guide docs/guides/id_allocator_guide.md`). The scan does NOT use this table yet (a later slice switches it over).
 
-20 places x 12 kinds = 240 cells: 36 S (file reader), 10 G (read through git), 182 O (out of scope, with a closed reason), 12 B (blind). Census proof of the O cells: PENDING (slice 2).
+20 places x 12 kinds = 240 cells: 37 S (file reader), 11 G (read through git), 180 O (out of scope, with a closed reason), 12 B (blind). Every O cell that needs proof has census proof (`tests/test_id_allocator_census.py`, measured with git 2.53.0, sha1 and sha256, files and reftable), checked at load.
 
 | Place | Description | Format | Scope | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 | K9 | K10 | K11 | K12 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -953,7 +953,7 @@ Generated from `scripts/workable-items/id_allocator_places.py` and `id_allocator
 | P3r | refs/** (reftable stubs) | reftable | both | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here |
 | P4 | packed-refs, packed-refs.new | both | gitdir | O:git-never-writes-this-kind-here | S:R_PACKED | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_PACKED | S:R_ORDER |
 | P5 | logs/** (files only) | files | both | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_REFLOG | S:R_REFLOG | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_REFLOG | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_GIT_LISTING | S:R_TEXT | S:R_ORDER |
-| P6 | reftable/* (tables, tables.list) | reftable | both | G:R_GIT_REFS | G:R_GIT_REFS | G:R_GIT_REFLOG | G:R_GIT_REFLOG | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | G:R_GIT_REFS | G:R_GIT_REFS | S:R_TEXT | G:R_GIT_REFS |
+| P6 | reftable/* (tables, tables.list) | reftable | both | G:R_GIT_REFS | G:R_GIT_REFS | G:R_GIT_REFLOG | G:R_GIT_REFLOG | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | G:R_GIT_REFLOG | O:git-never-writes-this-kind-here | G:R_GIT_REFS | G:R_GIT_REFS | S:R_TEXT | G:R_GIT_REFS |
 | P7a | worktrees/<id>/gitdir, commondir (paths) | both | gitdir | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object |
 | P7b | worktrees/<id>/locked, config.worktree (user text) | both | gitdir | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here |
 | P8 | modules/<name>/** where git sees a git directory | both | gitdir | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository |
@@ -963,7 +963,7 @@ Generated from `scripts/workable-items/id_allocator_places.py` and `id_allocator
 | P12 | objects/** | both | gitdir | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git |
 | P13 | index, index.stash.<pid>, sharedindex.* | both | both | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | G:R_INDEX | O:git-never-writes-this-kind-here | G:R_INDEX | O:git-never-writes-this-kind-here |
 | P14a | hooks/*.sample | both | gitdir | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object |
-| P14b | config, description (user text) | both | gitdir | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here |
+| P14b | config, description (user text) | both | gitdir | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | S:R_TEXT | O:git-never-writes-this-kind-here |
 | P14c | the tool's own cache directory | both | gitdir | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state |
 
 Closed O reasons: `git-never-writes-this-kind-here`, `names-no-object`, `object-store-reached-through-git`, `other-repository`, `blob-or-tree-names-only`, `own-tool-state`.

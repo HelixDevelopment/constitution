@@ -134,10 +134,13 @@ class LoaderRefusalTests(unittest.TestCase):
             if c.status == "O" and c.reason not in P.NEEDS_PROOF:
                 self.assertNotIn(k, proofs)
 
-    def test_census_pending_is_explicit(self):
-        # Slice 2 fills CENSUS_PROOF and flips CENSUS_PENDING; until then the module says so itself.
-        self.assertTrue(P.CENSUS_PENDING)
-        self.assertEqual(P.CENSUS_PROOF, {})
+    def test_census_proof_is_on_and_filled(self):
+        # Slice 2: the census test (test_id_allocator_census.py) checks PLACE_WRITERS against git; here the loader side.
+        self.assertFalse(P.CENSUS_PENDING)
+        needing = [k for k, c in P.TABLE.cells.items() if c.status == "O" and c.reason in P.NEEDS_PROOF]
+        self.assertTrue(needing)
+        for k in needing:
+            self.assertTrue(P.CENSUS_PROOF.get(k), k)
 
 
 class ClassifyTests(unittest.TestCase):

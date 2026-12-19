@@ -9,6 +9,7 @@ Run: python3 scripts/workable-items/tests/id_allocator_places_mutation.py
 """
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import shutil
@@ -19,12 +20,12 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 WI = os.path.dirname(HERE)
 SRC = os.path.join(WI, "id_allocator_places.py")
-TEST = os.path.join(HERE, "test_id_allocator_places.py")
+TESTS = [os.path.join(HERE, "test_id_allocator_places.py"), os.path.join(HERE, "test_id_allocator_census.py")]
+BATTERY_RUNNER = os.path.join(HERE, "test_id_allocator_census.py")
 MUTANTS = [
     ("reason-place-limit-off", "if want and want != pid:", "if False:"),
     ("census-check-off", "if require_census and c.status", "if False and c.status"),
     ("census-proof-optional", "and not (census_proof or {}).get((pid, kind)):", "and False:"),
-    ("census-flag-flipped", "CENSUS_PENDING = True ", "CENSUS_PENDING = False "),
     ("row-length-unchecked", "if len(rows[pid]) != len(KINDS):", "if False:"),
     ("row-set-unchecked", "if set(rows) != set(ids):", "if False:"),
     ("duplicate-place-id-allowed", "if len(set(ids)) != len(ids):", "if False:"),
@@ -53,7 +54,19 @@ MUTANTS = [
     ("exclusion-field-count-off", "if len(f) != 4:", "if False:"),
     ("exclusion-duplicate-allowed", "or path in seen or", "or"),
     ("exclusion-status-open", "or status not in EXCLUSION_STATUS or", "or"),
-    ("render-drops-pending-note", '"PENDING (slice 2)."', '"required and present."'),
+    ("render-drops-git-version", "measured with git {CENSUS_GIT_VERSION}", "measured with git"),
+    ("census-flag-back-to-pending", "CENSUS_PENDING = False ", "CENSUS_PENDING = True "),
+    ("p6-k7-back-to-dash", '"G:R_GIT_REFLOG", "G:R_GIT_REFLOG", "-", "-", "G:R_GIT_REFLOG",', '"G:R_GIT_REFLOG", "G:R_GIT_REFLOG", "-", "-", "-",'),
+    ("p14b-k11-back-to-dash", '"P14b": _R("-", "-", "-", "-", _T, "-", _T, "-", "-", "n", _L, "-")', '"P14b": _R("-", "-", "-", "-", _T, "-", _T, "-", "-", "n", "-", "-")'),
+    ("writers-p13-claim-false", '"P13": ("commit", "stash")', '"P13": ("commit", "worktree3")'),
+    ("writers-p9-dropped", '"P9": ("am_conflict", "notes"),', ""),
+    ("writers-p14a-emptied", '"P14a": ("init",)', '"P14a": ()'),
+    ("proof-all-kinds-dropped", "for k in KINDS}   # (place, kind)", "for k in KINDS[:3]}   # (place, kind)"),
+    ("p3f-k1-not-read", '"P3f": _R("S:R_STRICT_REF",', '"P3f": _R("-",'),
+    ("p5-k3-not-read", '"P5": _R("-", "-", "S:R_REFLOG", "S:R_REFLOG", "-", "-", "S:R_REFLOG", "-", "-", _GL, _L, _O)', '"P5": _R("-", "-", "-", "-", "-", "-", "-", "-", "-", _GL, _L, _O)'),
+    ("p4-k2-not-read", '"P4": _R("-", "S:R_PACKED",', '"P4": _R("-", "-",'),
+    ("p2s-k1-not-read", '"P2s": _R("S:R_STRICT_REF",', '"P2s": _R("-",'),
+    ("p13-k9-not-read", '"P13": _R("-", "-", "-", "-", "-", "-", "-", "-", "G:R_INDEX",', '"P13": _R("-", "-", "-", "-", "-", "-", "-", "-", "-",'),
     ("render-nondeterministic-order", "for p in table.places:\n        L.append", "for p in reversed(table.places):\n        L.append"),
     ("p9-not-blind", '"P9": _R(*["B:in-progress"] * 12)', '"P9": _R(*["-"] * 12)'),
     ("p12-read", '"P12": _R(*["g"] * 12)', '"P12": _R(*["S:R_TEXT"] * 12)'),
@@ -64,12 +77,18 @@ MUTANTS = [
 ]
 
 
-def run(module_path: str):
-    env = dict(os.environ, ID_ALLOCATOR_PLACES=module_path, PYTHONDONTWRITEBYTECODE="1")  # no stale .pyc between same-size mutants
-    p = subprocess.run([sys.executable, TEST], env=env, capture_output=True, text=True)
-    out = p.stdout + p.stderr
-    m = re.search(r"Ran (\d+) tests?", out)
-    return p.returncode, int(m.group(1)) if m else 0, out
+def run(module_path: str, census_dir: str):
+    """Both test files against the module copy; the census data is generated once (the battery does not depend on the module)."""
+    env = dict(os.environ, ID_ALLOCATOR_PLACES=module_path, ID_ALLOCATOR_CENSUS_DIR=census_dir, PYTHONDONTWRITEBYTECODE="1")
+    rc, n, out = 0, 0, ""
+    for t in TESTS:
+        p = subprocess.run([sys.executable, t], env=env, capture_output=True, text=True)
+        o = p.stdout + p.stderr
+        m = re.search(r"Ran (\d+) tests?", o)
+        rc, n, out = rc or p.returncode, n + (int(m.group(1)) if m else 0), out + o
+        if p.returncode != 0:
+            break      # a failing file already decides this mutant
+    return rc, n, out
 
 
 def main() -> int:
@@ -81,7 +100,12 @@ def main() -> int:
         shutil.copy(os.path.join(WI, "id_allocator_exclusions.tsv"), box)
         path = os.path.join(box, "id_allocator_places.py")
         shutil.copy(SRC, path)
-        rc, n, out = run(path)
+        census = os.path.join(box, "census")
+        os.makedirs(census)
+        spec = importlib.util.spec_from_file_location("census_runner", BATTERY_RUNNER)
+        cr = importlib.util.module_from_spec(spec); sys.modules["census_runner"] = cr; spec.loader.exec_module(cr)  # noqa: E702
+        cr.run_battery(census)
+        rc, n, out = run(path, census)
         if rc != 0 or n == 0:
             print("baseline not green:\n" + out[-800:]); return 1
         print(f"baseline OK ({n} tests)")
@@ -90,7 +114,7 @@ def main() -> int:
             if src.count(find) != 1:
                 print(f"SETUP-ERROR {name}: find text occurs {src.count(find)} times"); return 2
             open(path, "w", encoding="utf-8").write(src.replace(find, repl))
-            rc, n, out = run(path)
+            rc, n, out = run(path, census)
             at_load = n == 0 and rc != 0 and "TableError" in out   # the module itself refused to load: the loader is the check
             killed = at_load or (n > 0 and rc != 0 and ("FAIL:" in out or "ERROR:" in out))
             print(("KILLED   " if killed else "SURVIVED ") + name + ("  (load refusal)" if at_load else "") + ("  (NO-RUN)" if n == 0 and not at_load else ""))
