@@ -371,6 +371,13 @@ is_tracked() {
     _it_sub="${_it_p#"$IMPL_NOSLASH"}"
     _it_sub="${_it_sub#/}"
     _it_rel="${IMPL_PREFIX}${_it_sub}"
+    # A hit path that itself holds a newline is never "tracked": the tracked set is a newline-joined list (and refuses, in
+    # resolve_tracked_set, any tracked path with a newline), so a substring test would match two CONSECUTIVE tracked names
+    # joined by that newline (review gm_s5 N3-R, measured: a phantom IMPLEMENTED). Refusing the hit closes the class; no
+    # genuine tracked path can contain a newline here.
+    case "$_it_rel" in
+        *"$TRACKED_NL"*) return 1 ;;
+    esac
     case "$TRACKED_SET" in
         *"${TRACKED_NL}${_it_rel}${TRACKED_NL}"*) return 0 ;;
     esac
@@ -715,6 +722,13 @@ check)
     for f in "$LEDGER" "$BASE" "$PREV"; do
         [ -r "$f" ] || { echo "BLIND: cannot read $f" >&2; exit 2; }
     done
+
+    # CONTROL NEEDLE (§11.4.201(7)(b), review gm_s5 CHK-EMPTY): a ledger with no row at all is an instrument that saw
+    # nothing, not a clean corpus. Without this, an empty ledger against an empty prev-names file exited 0 (PASS).
+    if ! LC_ALL=C grep -q '[^[:space:]]' -- "$LEDGER"; then
+        echo "BLIND: ledger $LEDGER holds no row at all — an empty ledger is an instrument that saw nothing, never a clean corpus (§11.4.201(7)(b)/§11.4.6)" >&2
+        exit 2
+    fi
 
     fails=0
 
