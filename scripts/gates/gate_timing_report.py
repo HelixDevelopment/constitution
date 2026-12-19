@@ -3,20 +3,39 @@
 
 Purpose: list the slowest N checks and the totals per tier and per verdict.
 Usage:   gate_timing_report.py --store FILE [--top N]
-Output:  machine lines  REPORT|records=N|malformed=M|store=FILE
+Output:  machine lines  REPORT|records=N|store=FILE
                         SLOWEST|rank|check_id|max_ms|mean_ms|runs|worst_verdict
                         TIER|tier|records|total_ms
                         VERDICTS|PASS=n|FAIL=n|TIMEOUT=n|...
-Exit:    0 report printed, 2 store absent/unreadable/no valid record (never a zero-second success),
+Exit:    0 report printed from a fully valid store;
+         2 BLIND: store absent/unreadable/undecodable/empty, OR any record line malformed
+           (the report then prints `BAD|line=N|reason` for each and NOTHING ranked: a truncated
+           TIMEOUT record must never be silently dropped from the ranking);
          4 bad usage.
-Side-effects: read-only. Cross-refs: scripts/lib/gate_timing_store.sh, docs/scripts/gate_timing_store.md,
-         §11.4.201(6) (an empty store is BLIND, not "fast").
+Side-effects: read-only. Cross-refs: scripts/lib/gate_timing_store.sh, docs/scripts/gate_timing_report.md,
+         §11.4.201(6) (an empty or partly unreadable store is BLIND, not "fast").
 """
 import json
 import sys
 
-REQ = {"check_id", "tier", "verdict", "wall_ms"}
+STR = ("check_id", "tier", "verdict")
 SEV = ["TIMEOUT", "FAIL", "BLIND", "SKIP", "PASS"]
+
+
+def is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def check(r):
+    """Return None when the record is valid, else a short reason."""
+    if not isinstance(r, dict):
+        return "not a JSON object"
+    for k in STR:
+        if not isinstance(r.get(k), str) or not r[k]:
+            return "field %s missing or not a non-empty string" % k
+    if not is_int(r.get("wall_ms")) or r["wall_ms"] < 0:
+        return "wall_ms missing or not a non-negative integer"
+    return None
 
 
 def main(argv):
@@ -37,24 +56,32 @@ def main(argv):
             print("usage: gate_timing_report.py --store FILE [--top N]", file=sys.stderr); return 4
     if not store:
         print("gate_timing_report: --store is required", file=sys.stderr); return 4
-    rows, bad = [], 0
+    rows, bad = [], []
     try:
-        with open(store, encoding="utf-8") as fh:
-            for line in fh:
-                if not line.strip():
-                    continue
-                try:
-                    r = json.loads(line)
-                    if not REQ <= set(r) or not isinstance(r["wall_ms"], int):
-                        raise ValueError
-                    rows.append(r)
-                except ValueError:
-                    bad += 1
+        with open(store, "rb") as fh:
+            raw = fh.read()
     except OSError as e:
         print("BLIND gate_timing_report — store unreadable: %s (%s)" % (store, e.strerror)); return 2
+    for n, chunk in enumerate(raw.split(b"\n"), 1):
+        if not chunk.strip():
+            continue
+        try:
+            r = json.loads(chunk.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError, RecursionError):
+            bad.append((n, "not valid UTF-8 JSON")); continue
+        why = check(r)
+        if why:
+            bad.append((n, why)); continue
+        rows.append(r)
+    if bad:
+        for n, why in bad[:50]:
+            print("BAD|line=%d|%s" % (n, why))
+        print("BLIND gate_timing_report — %d malformed record line(s) in %s; nothing ranked "
+              "(a dropped record could be a TIMEOUT). Repair or move the store." % (len(bad), store))
+        return 2
     if not rows:
-        print("BLIND gate_timing_report — no valid record in %s (malformed=%d); an empty store is not a fast one" % (store, bad)); return 2
-    print("REPORT|records=%d|malformed=%d|store=%s" % (len(rows), bad, store))
+        print("BLIND gate_timing_report — no record in %s; an empty store is not a fast one" % store); return 2
+    print("REPORT|records=%d|store=%s" % (len(rows), store))
     per = {}
     for r in rows:
         per.setdefault(r["check_id"], []).append(r)

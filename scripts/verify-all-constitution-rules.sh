@@ -47,12 +47,17 @@
 #     --exceptions FILE   exception file for the built-in audits
 #                         (default: <root>/config/constitution_rules_sweep_exceptions.tsv)
 #     --only ID[,ID…]     run only the named check id(s) — the meta-test's hook
-#     --timeout SECS      per-check timeout (default 900; the cascade family is
-#                         the slow member — measured ~7.5 min on this tree)
+#     --timeout SECS      per-check timeout in WHOLE seconds, 1..9999999 (default 900; the
+#                         cascade family is the slow member — measured ~7.5 min on this
+#                         tree). Anything else (1.5, 08, 1e2, 2s, 0, -1, empty) is a usage
+#                         error (exit 4) before any check runs.
 #     --max-offenders N   offenders printed per built-in audit (default 25)
-#     --timing-store F|off  per-check timing JSONL (default <root>/.gate_timing/gate_timing.jsonl,
-#                         gitignored, append-only; `off` disables it explicitly). A store that cannot
-#                         be written is BLIND, never silently skipped. Report: scripts/gates/gate_timing_report.sh
+#     --timing-store F|off  per-check timing JSONL, append-only. Default: a per-user file OUTSIDE the
+#                         audited tree (${XDG_STATE_HOME:-$HOME/.local/state}/helix-constitution/gate_timing/);
+#                         when that default cannot be prepared the store is OFF with a visible
+#                         `NOTE timing store off (<reason>)` and the verdict is unaffected. An EXPLICIT
+#                         FILE that cannot be written is BLIND. `off` disables it. Report:
+#                         scripts/gates/gate_timing_report.sh
 #     --json-out FILE     write the machine-readable verdict artifact
 #     --list              print the declared check ids and exit
 #     --quiet             suppress the human table (machine lines still print)
@@ -64,6 +69,8 @@
 #     SWEEP|<check_id>|<verdict>|<rc>|<rule>            one per check
 #     SWEEP-RESULT|<verdict>|checks=<n>|pass=<n>|fail=<n>|blind=<n>|skip=<n>|timeout=<n>|store_fail=<n>
 #     A check that exceeds --timeout gets the explicit verdict TIMEOUT (counts toward RESULT FAIL, never PASS).
+#     PASS is affirmative: every declared check ran to a verdict AND all of them passed; a registry
+#     loop that ended early is BLIND.
 #     plus the delegated gate's / built-in audit's own `AUDIT|…` lines, echoed
 #     verbatim so nothing the check said is lost.
 #
@@ -130,6 +137,11 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# --timeout is validated ONCE: a whole number of seconds, so no later arithmetic or printf
+# ever sees unvalidated text (a fractional value once aborted the registry loop into PASS).
+case "$TIMEOUT" in ''|*[!0-9]*|0*) die_usage "--timeout must be a whole number of seconds 1..9999999 (got '$TIMEOUT')" ;; esac
+[ "${#TIMEOUT}" -le 7 ] || die_usage "--timeout must be a whole number of seconds 1..9999999 (got '$TIMEOUT')"
+
 [ -d "$ROOT" ] || { printf 'BLIND verify-all-constitution-rules — root is not a directory: %s\n' "$ROOT"; exit 2; }
 [ -n "$REGISTRY" ] || REGISTRY="$ROOT/config/constitution_rules_sweep.tsv"
 [ -n "$EXCEPTIONS" ] || EXCEPTIONS="$ROOT/config/constitution_rules_sweep_exceptions.tsv"
@@ -192,9 +204,9 @@ run_check() {
     return "$rc"
 }
 
-# Map a check's exit status to a verdict. Deliberately explicit: `timeout`'s 124 is
-# TIMEOUT (137 too, decided in the loop by elapsed time), any unexpected status is FAIL,
-# never a silent PASS.
+# Map a check's exit status to a verdict. Deliberately explicit: any unexpected status is
+# FAIL, never a silent PASS. `timeout`'s own 124 and its --kill-after 137 become TIMEOUT only
+# in the loop, when the budget really elapsed (a gate's inner timeout also exits 124).
 verdict_of() {
     local kind="$1" rc="$2"
     case "$rc" in
@@ -203,7 +215,6 @@ verdict_of() {
         2)   printf 'BLIND' ;;
         3)   printf 'SKIP' ;;
         4)   if [ "$kind" = "builtin" ]; then printf 'BLIND'; else printf 'SKIP'; fi ;;
-        124) printf 'TIMEOUT' ;;
         *)   printf 'FAIL' ;;
     esac
 }
@@ -250,39 +261,57 @@ CAPDIR="$(mktemp -d)" || { printf 'BLIND verify-all-constitution-rules — mktem
 [ -n "$CAPDIR" ] && [ -d "$CAPDIR" ] || { printf 'BLIND verify-all-constitution-rules — mktemp gave no directory\n'; exit 2; }
 trap 'rm -rf -- "${CAPDIR:?}"' EXIT
 
-# the timing store: resolved + proven writable BEFORE any check runs (a dead instrument is BLIND)
-STORE_ON=0
+# the timing store: resolved + proven writable BEFORE any check runs.
+# EXPLICIT file unwritable = BLIND (a requested instrument is dead). The DEFAULT store lives outside the
+# audited tree; if it cannot be prepared (no state dir, read-only home) it is OFF with a visible NOTE and
+# the verdict is unaffected — an unavailable convenience must not turn PASS into BLIND (§11.4.201(1)).
+ZERO_COUNTS='checks=0|pass=0|fail=0|blind=0|skip=0|timeout=0|store_fail=0'
+STORE_ON=0; STORE_NOTE=""
 if [ "$TIMING_STORE" != "off" ]; then
-    [ -r "$TIMING_LIB" ] || { printf 'BLIND verify-all-constitution-rules — timing library missing: %s\n' "$TIMING_LIB"; exit 2; }
+    [ -r "$TIMING_LIB" ] || { printf 'BLIND verify-all-constitution-rules — timing library missing: %s\n' "$TIMING_LIB"; printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"; exit 2; }
     # shellcheck source=lib/gate_timing_store.sh
     . "$TIMING_LIB"
-    [ -n "$TIMING_STORE" ] || TIMING_STORE="$ROOT/.gate_timing/gate_timing.jsonl"
-    if ! gts_probe "$TIMING_STORE"; then
-        printf 'BLIND verify-all-constitution-rules — timing store not writable: %s (pass --timing-store off to disable explicitly)\n' "$TIMING_STORE"
-        printf 'SWEEP-RESULT|BLIND|checks=0|pass=0|fail=0|blind=0|skip=0|timeout=0|store_fail=0\n'
-        exit 2
+    if [ -n "$TIMING_STORE" ]; then
+        if ! gts_probe "$TIMING_STORE"; then
+            printf 'BLIND verify-all-constitution-rules — timing store not writable: %s (pass --timing-store off to disable explicitly)\n' "$TIMING_STORE"
+            printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"
+            exit 2
+        fi
+        STORE_ON=1
+    elif TIMING_STORE="$(gts_default_store "$ROOT")" && gts_probe "$TIMING_STORE"; then
+        STORE_ON=1
+    else
+        STORE_NOTE="default per-user store unavailable (no usable state directory)"
+        printf 'NOTE timing store off (%s); pass --timing-store FILE to require one\n' "$STORE_NOTE" >&2
     fi
-    STORE_ON=1
 fi
 
 PROBE_FAIL=""
 if ! probe_registry; then
     printf 'BLIND verify-all-constitution-rules — instrument probe 1 failed: %s\n' "$PROBE_FAIL"
-    printf 'SWEEP-RESULT|BLIND|checks=0|pass=0|fail=0|blind=0|skip=0\n'
+    printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"
     exit 2
 fi
 if ! probe_executor; then
     printf 'BLIND verify-all-constitution-rules — instrument probe 2/3 failed: %s\n' "$PROBE_FAIL"
-    printf 'SWEEP-RESULT|BLIND|checks=0|pass=0|fail=0|blind=0|skip=0\n'
+    printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"
     exit 2
 fi
 
 # ── run the declared checks ─────────────────────────────────────────────────
 HEAD="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
-n_pass=0; n_fail=0; n_blind=0; n_skip=0; n_checks=0; n_timeout=0; n_storefail=0
+n_pass=0; n_fail=0; n_blind=0; n_skip=0; n_checks=0; n_timeout=0; n_storefail=0; loop_done=0
 json_rows=""
 LAST_OUT=""
-now_ms() { if [ -n "${EPOCHREALTIME:-}" ]; then local t="${EPOCHREALTIME/[.,]/}"; printf '%s' "$((t / 1000))"; else printf '%s' "$(( $(date +%s%N) / 1000000 ))"; fi; }
+# monotonic ms: /proc/uptime (CLOCK_BOOTTIME, 10 ms steps) so a wall-clock step cannot skew a duration;
+# falls back to the wall clock where /proc is absent. Durations are clamped to >= 0.
+now_ms() {
+    local u
+    if [ -r /proc/uptime ] && read -r u _ < /proc/uptime && [ -n "$u" ]; then
+        printf '%s' "$(( 10#${u%.*} * 1000 + 10#${u#*.} * 10 ))"
+    elif [ -n "${EPOCHREALTIME:-}" ]; then local t="${EPOCHREALTIME/[.,]/}"; printf '%s' "$((t / 1000))"
+    else printf '%s' "$(( $(date +%s%N) / 1000000 ))"; fi
+}
 
 [ "$QUIET" -eq 1 ] || {
     printf 'verify-all-constitution-rules (§11.4.32) — root=%s head=%s\n' "$ROOT" "$HEAD"
@@ -305,10 +334,11 @@ while IFS=$'\t' read -r id rule kind runner paired notes args; do
     t0_ms="$(now_ms)"
     run_check "$kind" "$runner" "$args"
     rc=$?
-    wall_ms=$(( $(now_ms) - t0_ms ))
+    wall_ms=$(( $(now_ms) - t0_ms )); [ "$wall_ms" -ge 0 ] || wall_ms=0
     verdict="$(verdict_of "$kind" "$rc")"
-    # 137 = timeout(1) had to KILL the check: a timeout only when the budget really elapsed
-    if [ "$rc" -eq 137 ] && [ "$wall_ms" -ge $((TIMEOUT * 1000)) ]; then verdict="TIMEOUT"; fi
+    # 124 = timeout(1) fired, 137 = it had to KILL the check: TIMEOUT only when the budget really
+    # elapsed (200 ms clock slack); else it was the gate's own inner timeout / a real SIGKILL = FAIL.
+    case "$rc" in 124|137) [ "$wall_ms" -lt $((TIMEOUT * 1000 - 200)) ] || verdict="TIMEOUT" ;; esac
     detail="$(printf '%s\n' "$LAST_OUT" | grep -E '^(PASS|FAIL|BLIND|SKIP|RUNNER-ABSENT) ' | tail -1)"
     [ -n "$detail" ] || detail="rc=$rc"
     detail="$(printf '%s' "$detail" | cut -c1-150)"
@@ -321,7 +351,7 @@ while IFS=$'\t' read -r id rule kind runner paired notes args; do
         TIMEOUT) n_timeout=$((n_timeout + 1)) ;;
     esac
     if [ "$STORE_ON" -eq 1 ]; then
-        if ! gts_append "$TIMING_STORE" "$id" "$kind" "$runner" "$(gts_tier "$ROOT" "$runner" "$paired")" \
+        if ! gts_append "$TIMING_STORE" "$id" "$kind" "$runner" "$(gts_tier "$ROOT" "$runner")" \
                 "$verdict" "$rc" "$wall_ms" "$TIMEOUT" "$HEAD"; then
             n_storefail=$((n_storefail + 1))
             printf 'STORE-WRITE-FAILED|%s|%s\n' "$id" "$TIMING_STORE" >&2
@@ -341,16 +371,17 @@ while IFS=$'\t' read -r id rule kind runner paired notes args; do
     json_rows="$json_rows
     {\"id\":\"$id\",\"rule\":\"$esc_rule\",\"kind\":\"$kind\",\"verdict\":\"$verdict\",\"rc\":$rc,\"detail\":\"$esc_detail\"}"
 done < "$REGISTRY"
+loop_done=1   # set only when the registry loop ran to its end (an aborted loop must never read as PASS)
 
 # --only naming an undeclared check is a BLIND (a typo must not read as a pass)
 if [ -n "$ONLY" ] && [ "$n_checks" -eq 0 ]; then
     printf 'BLIND verify-all-constitution-rules — --only %s matched no declared check\n' "$ONLY"
-    printf 'SWEEP-RESULT|BLIND|checks=0|pass=0|fail=0|blind=0|skip=0\n'
+    printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"
     exit 2
 fi
 if [ "$n_checks" -eq 0 ]; then
     printf 'BLIND verify-all-constitution-rules — no check ran; an empty run is not a clean sweep\n'
-    printf 'SWEEP-RESULT|BLIND|checks=0|pass=0|fail=0|blind=0|skip=0\n'
+    printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"
     exit 2
 fi
 
@@ -358,10 +389,12 @@ if [ "$n_fail" -gt 0 ] || [ "$n_timeout" -gt 0 ]; then
     RESULT="FAIL"; rc_out=1
 elif [ "$n_storefail" -gt 0 ]; then
     RESULT="BLIND"; rc_out=2   # the timing instrument lost records: never a PASS
-elif [ "$n_blind" -gt 0 ]; then
-    RESULT="BLIND"; rc_out=2
+elif [ "$n_blind" -gt 0 ] || [ "$loop_done" -ne 1 ]; then
+    RESULT="BLIND"; rc_out=2   # a loop that ended early is BLIND whatever the counters say
 elif [ "$n_skip" -gt 0 ]; then
     RESULT="PARTIAL-SKIP"; rc_out=4
+elif [ "$n_pass" -ne "$n_checks" ]; then
+    RESULT="BLIND"; rc_out=2   # PASS is affirmative: every declared check ran AND passed
 else
     RESULT="PASS"; rc_out=0
 fi
@@ -379,8 +412,8 @@ if [ -n "$JSON_OUT" ]; then
         printf '  "head": "%s",\n' "$HEAD"
         printf '  "registry": "%s",\n' "$(printf '%s' "$REGISTRY" | sed 's/"/\\"/g')"
         printf '  "result": "%s",\n' "$RESULT"
-        printf '  "counts": {"checks": %d, "pass": %d, "fail": %d, "blind": %d, "skip": %d, "timeout": %d},\n' \
-            "$n_checks" "$n_pass" "$n_fail" "$n_blind" "$n_skip" "$n_timeout"
+        printf '  "counts": {"checks": %d, "pass": %d, "fail": %d, "blind": %d, "skip": %d, "timeout": %d, "store_fail": %d},\n' \
+            "$n_checks" "$n_pass" "$n_fail" "$n_blind" "$n_skip" "$n_timeout" "$n_storefail"
         printf '  "checks": [%s\n  ]\n' "$json_rows"
         printf '}\n'
     } > "$JSON_OUT" 2>/dev/null || printf 'WARN verify-all-constitution-rules — could not write %s\n' "$JSON_OUT" >&2
@@ -393,7 +426,7 @@ case "$RESULT" in
         printf 'tracker as Status Reopened / Type Bug, and the new constitution HEAD MUST NOT be\n'
         printf 'treated as canonical until every one is resolved with positive evidence.\n' ;;
     BLIND)
-        printf '\nBLIND — %d of %d check(s) could not be decided. A BLIND is never a PASS:\n' "$n_blind" "$n_checks"
+        printf '\nBLIND — %d of %d check(s) could not be decided (%d lost timing record(s), loop_done=%d). A BLIND is never a PASS:\n' "$((n_blind + n_storefail))" "$n_checks" "$n_storefail" "$loop_done"
         printf 'fix the instrument (missing gate, unreadable input, failed probe) and re-run.\n' ;;
     PARTIAL-SKIP)
         printf '\nPARTIAL-SKIP — %d check(s) skipped for absent topology (nothing to inspect).\n' "$n_skip"

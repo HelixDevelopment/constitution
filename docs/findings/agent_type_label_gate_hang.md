@@ -1,12 +1,12 @@
 # Root cause — `cm_agent_type_label.sh` hangs on a pipe read, blocking its own mutation test
 
 **Revision:** 2
-**Last modified:** 2026-12-19T14:21:20Z
+**Last modified:** 2026-12-19T16:00:00Z
 
 | Field | Value |
 | --- | --- |
-| **Revision** | 1 |
-| **Last modified** | 2026-12-08T00:00:00Z |
+| **Revision** | 2 |
+| **Last modified** | 2026-12-19T16:00:00Z |
 | **Status** | active |
 
 ## Symptom
@@ -54,4 +54,4 @@ The first cleanup attempt used `pgrep -f 'cm_agent_type_label_mutation_test'` an
 
 ## Update 2026-12-19 (CON-PENDING-GATE-TIMING-STORE)
 
-The current tree has no watchdog subshell, `sleep`, `kill` or `timeout` in `cm_agent_type_label.sh` or in the generator, installer, hook and checker it drives (census by grep), and one run on 2026-12-19 finished PASS in 127 s wall (`rc=0`), so the owning substitution was not found and the gate was not edited. The class is closed in the runner instead: the sweep captures every check to a file and bounds it with `timeout --kill-after`, so a recurrence ends as an explicit `TIMEOUT` verdict (see `docs/scripts/gate_timing_store.md`). The mutation test of this gate was not re-run here.
+The current tree has no watchdog subshell, `sleep`, `kill` or `timeout` in `cm_agent_type_label.sh` or in the generator, installer, hook and checker it drives (census by grep), and one run on 2026-12-19 finished PASS in 127 s wall (`rc=0`), so the owning substitution was not found and the gate was not edited. The hang was observed in `cm_agent_type_label_mutation_test.sh`, which `scripts/run_full_suite.sh` runs; the §11.4.32 sweep does not run `cm_agent_type_label.sh` at all (it is declared `too-slow-for-sweep` in `config/constitution_rules_sweep_unregistered.tsv`). The sweep guard added by this item therefore does NOT close this hang class: it bounds only the checks the sweep runs. A guard at the full-suite runner is the tracked follow-up `CON-PENDING-FULLSUITE-HANG-GUARD` (open, not started). The mutation test of this gate was not re-run here.
