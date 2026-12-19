@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -139,7 +139,7 @@
+ 
+ # --timeout is validated ONCE: a whole number of seconds, so no later arithmetic or printf
+ # ever sees unvalidated text (a fractional value once aborted the registry loop into PASS).
+-case "$TIMEOUT" in ''|*[!0-9]*|0*) die_usage "--timeout must be a whole number of seconds 1..9999999 (got '$TIMEOUT')" ;; esac
++case "$TIMEOUT" in '') die_usage "--timeout must be a whole number of seconds 1..9999999 (got '$TIMEOUT')" ;; esac
+ [ "${#TIMEOUT}" -le 7 ] || die_usage "--timeout must be a whole number of seconds 1..9999999 (got '$TIMEOUT')"
+ 
+ [ -d "$ROOT" ] || { printf 'BLIND verify-all-constitution-rules — root is not a directory: %s\n' "$ROOT"; exit 2; }

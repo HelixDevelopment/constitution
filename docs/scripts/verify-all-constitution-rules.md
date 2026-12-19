@@ -152,7 +152,7 @@ A usage error (for example an invalid `--timeout`) exits 4 before any check runs
 
 ## Timing store and TIMEOUT verdict
 
-Each check's wall time, verdict and tier is appended to a per-user JSONL store outside the audited tree (`--timing-store FILE|off`); `--timeout` must be a whole number of seconds (anything else is a usage error). A check over `--timeout` gets the verdict `TIMEOUT` (sweep result FAIL, never PASS) and checks are captured to a file so a background grandchild cannot stall the sweep. PASS is affirmative (the registry loop must run to its end and every declared check must pass). `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. Details: `docs/scripts/gate_timing_store.md`.
+Each check's wall time, verdict and tier is appended to a per-user JSONL store outside the audited tree (`--timing-store FILE|off`); `--timeout` must be a whole number of seconds (anything else is a usage error). A check over `--timeout` gets the verdict `TIMEOUT` (sweep result FAIL, never PASS) and checks are captured to a file so a background grandchild cannot stall the sweep. PASS is affirmative (the registry loop must run to its end, run as many checks as the registry declares, and every one must pass). `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. Details: `docs/scripts/gate_timing_store.md`.
 
 ## Related scripts
 

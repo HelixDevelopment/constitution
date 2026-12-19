@@ -301,6 +301,13 @@ fi
 # ── run the declared checks ─────────────────────────────────────────────────
 HEAD="$(git -C "$ROOT" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
 n_pass=0; n_fail=0; n_blind=0; n_skip=0; n_checks=0; n_timeout=0; n_storefail=0; loop_done=0
+# how many rows the loop below must run (same filter as the loop): a loop that consumed or lost rows
+# (a check reading the registry through an inherited stdin, an aborted loop) can then never read as PASS
+declared="$(awk -F'\t' -v only="$ONLY" 'BEGIN{n=split(only,a,","); for(i=1;i<=n;i++) o[a[i]]=1}
+    $1=="" || $1 ~ /^#/ || $1=="check_id" || $4=="" {next}
+    $3!="gate" && $3!="builtin" {next}
+    only!="" && !($1 in o) {next}
+    {c++} END{print c+0}' "$REGISTRY")"
 json_rows=""
 LAST_OUT=""
 # monotonic ms: /proc/uptime (CLOCK_BOOTTIME, 10 ms steps) so a wall-clock step cannot skew a duration;
@@ -389,12 +396,12 @@ if [ "$n_fail" -gt 0 ] || [ "$n_timeout" -gt 0 ]; then
     RESULT="FAIL"; rc_out=1
 elif [ "$n_storefail" -gt 0 ]; then
     RESULT="BLIND"; rc_out=2   # the timing instrument lost records: never a PASS
-elif [ "$n_blind" -gt 0 ] || [ "$loop_done" -ne 1 ]; then
+elif [ "$n_blind" -gt 0 ] || [ "$loop_done" -ne 1 ] || [ "$n_checks" -lt "$declared" ]; then
     RESULT="BLIND"; rc_out=2   # a loop that ended early is BLIND whatever the counters say
 elif [ "$n_skip" -gt 0 ]; then
     RESULT="PARTIAL-SKIP"; rc_out=4
-elif [ "$n_pass" -ne "$n_checks" ]; then
-    RESULT="BLIND"; rc_out=2   # PASS is affirmative: every declared check ran AND passed
+elif [ "$n_pass" -ne "$n_checks" ] || [ "$n_checks" -ne "$declared" ]; then
+    RESULT="BLIND"; rc_out=2   # PASS is affirmative: every declared check ran (declared=$declared) AND passed
 else
     RESULT="PASS"; rc_out=0
 fi
@@ -426,7 +433,7 @@ case "$RESULT" in
         printf 'tracker as Status Reopened / Type Bug, and the new constitution HEAD MUST NOT be\n'
         printf 'treated as canonical until every one is resolved with positive evidence.\n' ;;
     BLIND)
-        printf '\nBLIND — %d of %d check(s) could not be decided (%d lost timing record(s), loop_done=%d). A BLIND is never a PASS:\n' "$((n_blind + n_storefail))" "$n_checks" "$n_storefail" "$loop_done"
+        printf '\nBLIND — %d of %d check(s) could not be decided (%d lost timing record(s), loop_done=%d, declared=%d). A BLIND is never a PASS:\n' "$((n_blind + n_storefail))" "$n_checks" "$n_storefail" "$loop_done" "$declared"
         printf 'fix the instrument (missing gate, unreadable input, failed probe) and re-run.\n' ;;
     PARTIAL-SKIP)
         printf '\nPARTIAL-SKIP — %d check(s) skipped for absent topology (nothing to inspect).\n' "$n_skip"

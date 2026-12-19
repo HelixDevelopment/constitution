@@ -1,6 +1,6 @@
---- a/scripts/verify-all-constitution-rules.sh	2026-12-19 15:12:29.837123647 +0100
-+++ b/scripts/verify-all-constitution-rules.sh	2026-12-19 15:12:29.837277478 +0100
-@@ -184,7 +184,7 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -196,7 +196,7 @@
          rc=$?
      else
          # shellcheck disable=SC2086

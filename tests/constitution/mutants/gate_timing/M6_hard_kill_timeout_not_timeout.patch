@@ -1,11 +1,11 @@
---- a/scripts/verify-all-constitution-rules.sh	2026-12-19 15:12:29.862225562 +0100
-+++ b/scripts/verify-all-constitution-rules.sh	2026-12-19 15:12:29.862324682 +0100
-@@ -308,7 +308,7 @@
-     wall_ms=$(( $(now_ms) - t0_ms ))
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -345,7 +345,7 @@
      verdict="$(verdict_of "$kind" "$rc")"
-     # 137 = timeout(1) had to KILL the check: a timeout only when the budget really elapsed
--    if [ "$rc" -eq 137 ] && [ "$wall_ms" -ge $((TIMEOUT * 1000)) ]; then verdict="TIMEOUT"; fi
-+    if [ "$rc" -eq 137 ] && [ "$wall_ms" -ge 99999999 ]; then verdict="TIMEOUT"; fi
+     # 124 = timeout(1) fired, 137 = it had to KILL the check: TIMEOUT only when the budget really
+     # elapsed (200 ms clock slack); else it was the gate's own inner timeout / a real SIGKILL = FAIL.
+-    case "$rc" in 124|137) [ "$wall_ms" -lt $((TIMEOUT * 1000 - 200)) ] || verdict="TIMEOUT" ;; esac
++    case "$rc" in 124) [ "$wall_ms" -lt $((TIMEOUT * 1000 - 200)) ] || verdict="TIMEOUT" ;; esac
      detail="$(printf '%s\n' "$LAST_OUT" | grep -E '^(PASS|FAIL|BLIND|SKIP|RUNNER-ABSENT) ' | tail -1)"
      [ -n "$detail" ] || detail="rc=$rc"
      detail="$(printf '%s' "$detail" | cut -c1-150)"

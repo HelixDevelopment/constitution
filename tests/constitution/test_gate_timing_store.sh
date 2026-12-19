@@ -13,14 +13,21 @@
 #   T3 a gate whose background grandchild holds stdout does not stall the sweep
 #   T4 an unwritable store is BLIND (exit 2), never PASS; `--timing-store off` is explicit
 #   T5 the report script lists the slowest N and per-tier totals; absent store is exit 2
+#   T6 --timeout input class: every non-whole-number shape is a usage error (exit 4), never PASS
+#   T7 default store lives OUTSIDE the swept root; read-only root and no state dir stay PASS
+#   T8 tier honesty (own entry row only), JSON escaping, store field exactness
+#   T9 builtin path: hang -> TIMEOUT, stdin is /dev/null, TERM-ignoring -> killed after the grace
+#   T10 report fail-closed on every malformed shape; worst verdict; T11 inner-124 / SIGKILL are FAIL
+#   T12 GNU timeout and uutils timeout behave alike; T13 concurrent sweeps on one store
 #
 # ── Usage / Inputs / Outputs ─────────────────────────────────────────────────
 #   bash tests/constitution/test_gate_timing_store.sh        (no inputs)
 #   One [ok]/[FAIL] line per case + `RESULT tests=N failures=N`.
-#   SWEEP_UNDER_TEST / REPORT_UNDER_TEST / SWEEP_LIB_UNDER_TEST: path overrides used
-#   only by the paired mutation test to replay a mutant copy.
+#   SWEEP_UNDER_TEST / REPORT_UNDER_TEST: path overrides used only by the paired
+#   mutation test to replay a mutant copy (the copy carries scripts/lib and scripts/gates).
 # ── Side-effects ─────────────────────────────────────────────────────────────
-#   mktemp fixtures only, removed on exit (guarded delete). Leftover `sleep` grandchildren
+#   mktemp fixtures only, removed on exit (guarded delete); every run uses a fake HOME inside the
+#   fixture so no per-user state is written. Leftover `sleep` grandchildren
 #   of T3 end by themselves within 6 s.
 # ── Dependencies / Exit codes ────────────────────────────────────────────────
 #   bash 4+, coreutils, python3. 0 all passed, 1 a case failed.
@@ -45,6 +52,9 @@ expect_eq() { if [ "$2" = "$3" ]; then ok "$1 (= $2)"; else bad "$1: expected [$
 tmpd="$(mktemp -d)" || { printf '[FAIL] mktemp failed\n'; exit 1; }
 [ -n "$tmpd" ] && [ -d "$tmpd" ] || { printf '[FAIL] mktemp gave no dir\n'; exit 1; }
 trap 'rm -rf -- "${tmpd:?}"' EXIT
+mkdir -p "$tmpd/home"
+export HOME="$tmpd/home"; unset XDG_STATE_HOME    # fake HOME for every run (never the operator's)
+SWEEP_DIR="$(cd "$(dirname "$SWEEP")" && pwd)"
 
 mk() { printf '#!/usr/bin/env bash\n%s\n' "$2" > "$tmpd/$1"; }
 mk fast.sh   'printf "PASS fast\n"; exit 0'
@@ -147,6 +157,160 @@ expect_eq "T5 the slowest entry is first" "$first" "ZZ-HANG"
 bash "$REPORT" --store "$tmpd/none.jsonl" >/dev/null 2>&1; expect_eq "T5 absent store -> exit 2 (not an empty success)" "$?" "2"
 : > "$tmpd/empty.jsonl"; bash "$REPORT" --store "$tmpd/empty.jsonl" >/dev/null 2>&1; expect_eq "T5 empty store -> exit 2" "$?" "2"
 
+# ── T6: the --timeout input class (C1/I1/M5) ──────────────────────────────
+mk termproof2.sh 'trap "" TERM; sleep 20; exit 0'
+reg "$tmpd/r-c1.tsv" "ZZ-TERM:$tmpd/termproof2.sh" "ZZ-FAILING:$tmpd/failing.sh"
+for v in 1.5 08 1e2 "" -1 0 99999999 "1 " 2s 0x10 +3; do
+    run "$tmpd/r-c1.tsv" --timeout "$v" --timing-store off
+    expect_eq "T6 --timeout [$v] is a usage error (exit 4)" "$RC" "4"
+    case "$OUT" in *'SWEEP|'*|*'SWEEP-RESULT|PASS'*) bad "T6 [$v] ran checks / reported PASS: $(printf '%s' "$OUT" | head -2)" ;; *) ok "T6 [$v] ran no check" ;; esac
+done
+rm -f -- "${STORE:?}"
+reg "$tmpd/r-ok.tsv" "ZZ-FAST:$tmpd/fast.sh"
+run "$tmpd/r-ok.tsv" --timeout 77 --timing-store "$STORE"
+expect_eq "T6 a plain integer is accepted (exit 0)" "$RC" "0"
+expect_eq "T6 stored timeout_s equals the given value" "$(jq_py 'import json,sys;print(json.loads(open(sys.argv[1]).readline())["timeout_s"])')" "77"
+
+# ── T7: default store location and read-only roots (I2) ─────────────────────
+mkdir -p "$tmpd/ro_root"; chmod 555 "$tmpd/ro_root"
+HOME="$tmpd/home7" ; mkdir -p "$HOME"
+REPROOT="$(cd "$(dirname "$REPORT")/../.." && pwd)"   # the report derives its default store from ITS root
+OUT="$(bash "$SWEEP" --root "$REPROOT" --registry "$tmpd/r-ok.tsv" --quiet 2>&1 </dev/null)"; RC=$?
+expect_eq "T7 default store: PASS exit 0" "$RC" "0"
+nf="$(find "$HOME/.local/state/helix-constitution/gate_timing" -name '*.jsonl' 2>/dev/null | wc -l)"
+expect_eq "T7 one default store file under the per-user state dir" "$nf" "1"
+[ -e "$REPROOT/.gate_timing" ] && bad "T7 the swept root gained .gate_timing/" || ok "T7 nothing written inside the swept root"
+if [ "$(id -u)" -ne 0 ]; then
+    OUT="$(bash "$SWEEP" --root "$tmpd/ro_root" --registry "$tmpd/r-ok.tsv" --quiet 2>&1 </dev/null)"; RC=$?
+    expect_eq "T7 read-only root with the default store: still PASS, not BLIND" "$RC" "0"
+    [ -z "$(ls -A "$tmpd/ro_root")" ] && ok "T7 the read-only root stayed empty" || bad "T7 something was written into the read-only root"
+else ok "T7 read-only root case skipped (running as root; honest SKIP)"; fi
+chmod 755 "$tmpd/ro_root"
+HOME=/nonexistent_home_for_test
+run "$tmpd/r-ok.tsv"
+expect_eq "T7 no usable state dir: store off, verdict unaffected (exit 0)" "$RC" "0"
+case "$OUT" in *'timing store off'*) ok "T7 the NOTE says the store is off" ;; *) bad "T7 no NOTE about the off store: $OUT" ;; esac
+HOME="$tmpd/home"
+rep="$(HOME="$tmpd/home7" bash "$REPORT" 2>&1)"; expect_eq "T7 report with no --store finds the default store" "$?" "0"
+case "$rep" in *'REPORT|records=1|'*) ok "T7 report read the default store" ;; *) bad "T7 report output: $rep" ;; esac
+
+# ── T8: tier honesty, escaping, fields (I9, M4) ─────────────────────────────
+mkdir -p "$tmpd/tr/config" "$tmpd/tr/gates"
+printf '#!/usr/bin/env bash\necho PASS\n' > "$tmpd/tr/gates/own.sh"; cp "$tmpd/tr/gates/own.sh" "$tmpd/tr/gates/paired_only.sh"; cp "$tmpd/tr/gates/own.sh" "$tmpd/tr/gates/excl.sh"
+cp "$tmpd/tr/gates/own.sh" "$tmpd/tr/gates/q\"b\\s.sh"
+printf 'gates/own.sh\tsh\tentry\theavy\tbash\t-\tauto\ngates/paired_test.sh\tsh\tentry\theavy\tbash\t-\tauto\ngates/excl.sh\tsh\texcluded\t-\t-\t-\treason\n' > "$tmpd/tr/config/full_suite_manifest.tsv"
+printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\nZZ-OWN\tx\tgate\tgates/own.sh\t-\tn\t-\nZZ-PAIRED\tx\tgate\tgates/paired_only.sh\tgates/paired_test.sh\tn\t-\nZZ-EXCL\tx\tgate\tgates/excl.sh\t-\tn\t-\nZZ-QUOTE\tx\tgate\tgates/q"b\\s.sh\t-\tn\t-\n' > "$tmpd/tr.tsv"
+rm -f -- "${STORE:?}"
+OUT="$(bash "$SWEEP" --root "$tmpd/tr" --registry "$tmpd/tr.tsv" --quiet --timing-store "$STORE" 2>&1 </dev/null)"; RC=$?
+expect_eq "T8 four fixture gates pass" "$RC" "0"
+tiers="$(jq_py 'import json,sys
+m={json.loads(l)["check_id"]:json.loads(l) for l in open(sys.argv[1])}
+print(m["ZZ-OWN"]["tier"],m["ZZ-PAIRED"]["tier"],m["ZZ-EXCL"]["tier"],m["ZZ-QUOTE"]["runner"])' 2>&1)"
+expect_eq "T8 own entry row -> heavy; paired test's tier NOT borrowed; excluded '-' -> untiered; quote/backslash survive escaping" "$tiers" 'heavy untiered untiered gates/q"b\s.sh'
+esc="$(bash -c '. "$1"; printf "{\"a\":\"%s\"}" "$(gts_json_escape "$2")"' _ "$SWEEP_DIR/lib/gate_timing_store.sh" $'t\tab\x01"q\\' | python3 -I -c 'import json,sys;print(json.loads(sys.stdin.read())["a"].encode("unicode_escape").decode())')"
+expect_eq "T8 control characters are escaped, not deleted" "$esc" 't\tab\x01"q\\'
+bash -c '. "$1"; gts_append /dev/null a b c d e 1.5 2 3 h' _ "$SWEEP_DIR/lib/gate_timing_store.sh" 2>/dev/null; expect_eq "T8 gts_append refuses non-numeric rc (no printf guess)" "$?" "1"
+
+# ── T9: builtin path (RM01, RM02, RM11) via a copied runner + stub audits library ──
+mkdir -p "$tmpd/bi/scripts/lib" "$tmpd/bi/config"
+cp "$SWEEP" "$tmpd/bi/scripts/"; cp "$SWEEP_DIR/lib/gate_timing_store.sh" "$tmpd/bi/scripts/lib/"
+cat > "$tmpd/bi/scripts/lib/constitution_rule_audits.sh" <<'STUB'
+#!/usr/bin/env bash
+case "${1:-}" in
+    hang)    sleep 20; exit 0 ;;
+    termproof) trap '' TERM; sleep 20; exit 0 ;;
+    readstdin) cat >/dev/null; echo "PASS readstdin ended"; exit 0 ;;
+    *)       echo "PASS $1"; exit 0 ;;
+esac
+STUB
+bsweep="$tmpd/bi/scripts/verify-all-constitution-rules.sh"
+printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\nBI-HANG\t§t\tbuiltin\thang\t-\tn\t-\n' > "$tmpd/bi-hang.tsv"
+printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\nBI-TERM\t§t\tbuiltin\ttermproof\t-\tn\t-\n' > "$tmpd/bi-term.tsv"
+t0=$(date +%s); OUT="$(bash "$bsweep" --root "$tmpd/bi" --registry "$tmpd/bi-hang.tsv" --quiet --timeout 1 --timing-store off 2>&1 </dev/null)"; RC=$?; WALL=$(( $(date +%s) - t0 ))
+expect_eq "T9 hanging builtin -> exit 1" "$RC" "1"
+case "$OUT" in *'BI-HANG|TIMEOUT|'*) ok "T9 hanging builtin reads TIMEOUT" ;; *) bad "T9 builtin verdict: $(printf '%s' "$OUT" | head -2)" ;; esac
+[ "$WALL" -le 10 ] && ok "T9 builtin hang bounded (${WALL}s)" || bad "T9 builtin hang took ${WALL}s"
+t0=$(date +%s); OUT="$(bash "$bsweep" --root "$tmpd/bi" --registry "$tmpd/bi-term.tsv" --quiet --timeout 1 --timing-store off 2>&1 </dev/null)"; RC=$?; WALL=$(( $(date +%s) - t0 ))
+case "$OUT" in *'BI-TERM|TIMEOUT|'*) ok "T9 TERM-ignoring builtin killed after the grace period -> TIMEOUT" ;; *) bad "T9 TERM-proof builtin: $(printf '%s' "$OUT" | head -2)" ;; esac
+[ "$WALL" -le 12 ] && ok "T9 TERM-proof builtin bounded (${WALL}s)" || bad "T9 TERM-proof builtin took ${WALL}s (kill-after missing?)"
+# stdin: the registry loop reads the registry on its stdin, so a check that inherits it and reads
+# stdin swallows the remaining rows (RM02/RM03). Both kinds must keep every later row running.
+printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\nBI-STDIN\t§t\tbuiltin\treadstdin\t-\tn\t-\nBI-NEXT\t§t\tbuiltin\tnext\t-\tn\t-\n' > "$tmpd/bi-stdin.tsv"
+OUT="$(bash "$bsweep" --root "$tmpd/bi" --registry "$tmpd/bi-stdin.tsv" --quiet --timing-store off 2>&1 </dev/null)"; RC=$?
+case "$OUT" in *'SWEEP|BI-NEXT|PASS|'*) ok "T9 a builtin reading stdin did not swallow the next registry row" ;; *) bad "T9 builtin swallowed the registry: $(printf '%s' "$OUT" | head -3)" ;; esac
+expect_eq "T9 both builtin rows ran: exit 0" "$RC" "0"
+mk stdinreader.sh 'cat >/dev/null; echo "PASS stdin ended"; exit 0'
+reg "$tmpd/r-stdin.tsv" "ZZ-STDIN:$tmpd/stdinreader.sh" "ZZ-FAST:$tmpd/fast.sh"
+run "$tmpd/r-stdin.tsv" --timing-store off
+case "$OUT" in *'SWEEP|ZZ-FAST|PASS|'*) ok "T9 a gate reading stdin did not swallow the next registry row" ;; *) bad "T9 gate swallowed the registry: $(printf '%s' "$OUT" | head -3)" ;; esac
+expect_eq "T9 both gate rows ran: exit 0" "$RC" "0"
+
+# ── T10: report fail-closed (I6) and worst verdict (RM08/RM10) ──────────────
+good='{"ts":"t","check_id":"A","kind":"gate","runner":"r","tier":"untiered","verdict":"PASS","rc":0,"wall_ms":5,"timeout_s":9,"head":"h"}'
+slow='{"ts":"t","check_id":"B","kind":"gate","runner":"r","tier":"heavy","verdict":"TIMEOUT","rc":124,"wall_ms":900000,"timeout_s":900,"head":"h"}'
+rcase() { # <label> <printf-format-of-file>
+    printf "$2" "${@:3}" > "$tmpd/m.jsonl"
+    rep="$(bash "$REPORT" --store "$tmpd/m.jsonl" 2>&1)"; rrc=$?
+    expect_eq "T10 $1 -> exit 2 (BLIND)" "$rrc" "2"
+    case "$rep" in *SLOWEST*) bad "T10 $1 still ranked records: $rep" ;; *) ok "T10 $1 ranked nothing" ;; esac
+}
+rcase "truncated TIMEOUT line" '%s\n%s' "$good" "${slow:0:60}"; 
+printf '%s\n%s' "$good" "${slow:0:60}" > "$tmpd/m.jsonl"; rep="$(bash "$REPORT" --store "$tmpd/m.jsonl" 2>&1)"
+case "$rep" in *'BAD|line=2|'*) ok "T10 the malformed line is named" ;; *) bad "T10 no BAD line: $rep" ;; esac
+rcase "invalid UTF-8" '%s\n\377\376\n' "$good"
+rcase "null verdict" '%s\n{"check_id":"X","tier":"t","verdict":null,"wall_ms":1}\n' "$good"
+rcase "scalar JSON line" '%s\n5\n' "$good"
+rcase "boolean wall_ms" '%s\n{"check_id":"X","tier":"t","verdict":"PASS","wall_ms":true}\n' "$good"
+rcase "unhashable check_id" '%s\n{"check_id":["a"],"tier":"t","verdict":"PASS","wall_ms":1}\n' "$good"
+rcase "negative wall_ms" '%s\n{"check_id":"X","tier":"t","verdict":"PASS","wall_ms":-3}\n' "$good"
+good2='{"ts":"t","check_id":"A","kind":"gate","runner":"r","tier":"untiered","verdict":"PASS","rc":0,"wall_ms":7,"timeout_s":9,"head":"h"}'
+printf '%s\n%s\n%s\n' "$good" "$slow" "$good2" > "$tmpd/m.jsonl"
+rep="$(bash "$REPORT" --store "$tmpd/m.jsonl" 2>&1)"; rrc=$?
+expect_eq "T10 a fully valid store reports (exit 0)" "$rrc" "0"
+good3='{"ts":"t","check_id":"A","kind":"gate","runner":"r","tier":"untiered","verdict":"TIMEOUT","rc":124,"wall_ms":9,"timeout_s":9,"head":"h"}'
+printf '%s\n%s\n' "$good" "$good3" > "$tmpd/m.jsonl"
+w="$(bash "$REPORT" --store "$tmpd/m.jsonl" 2>&1 | awk -F'|' '/^SLOWEST\|/{print $7}')"
+expect_eq "T10 worst verdict of an id is the worst, not the best" "$w" "TIMEOUT"
+sort_ok="$(printf '%s\n%s\n' "$good" "$slow" > "$tmpd/m.jsonl"; bash "$REPORT" --store "$tmpd/m.jsonl" 2>&1 | awk -F'|' '/^SLOWEST\|1\|/{print $3}')"
+expect_eq "T10 slowest first" "$sort_ok" "B"
+
+# ── T11: 124/137 only count as TIMEOUT when the budget really elapsed (M1, RM07) ──
+mk inner124.sh 'timeout 0.2 sleep 5; exit $?'
+mk selfkill.sh 'kill -KILL $$'
+reg "$tmpd/r-i124.tsv" "ZZ-INNER:$tmpd/inner124.sh" ; reg "$tmpd/r-sk.tsv" "ZZ-SELFKILL:$tmpd/selfkill.sh"
+run "$tmpd/r-i124.tsv" --timeout 30 --timing-store off
+case "$OUT" in *'ZZ-INNER|FAIL|'*) ok "T11 a gate's own inner timeout (124 after 0.2 s) is FAIL, not TIMEOUT" ;; *) bad "T11 inner 124: $(printf '%s' "$OUT" | head -2)" ;; esac
+run "$tmpd/r-sk.tsv" --timeout 30 --timing-store off
+case "$OUT" in *'ZZ-SELFKILL|FAIL|137'*) ok "T11 a SIGKILLed gate (137 at once) is FAIL, not TIMEOUT" ;; *) bad "T11 self-kill: $(printf '%s' "$OUT" | head -2)" ;; esac
+
+# ── T11b: FAIL outranks a lost record (RM04) ────────────────────────────────
+mkdir -p "$tmpd/sab2"
+reg "$tmpd/r-sab2.tsv" "ZZ-SAB:$tmpd/sabotage.sh" "ZZ-FAILING:$tmpd/failing.sh"
+SABDIR="$tmpd/sab2" run "$tmpd/r-sab2.tsv" --timing-store "$tmpd/sab2/s.jsonl"
+expect_eq "T11b a FAIL plus a lost record is FAIL (exit 1), not BLIND" "$RC" "1"
+
+# ── T12: GNU timeout vs uutils (the host default may be either) ─────────────
+gt="$(command -v gnutimeout 2>/dev/null || true)"
+if [ -n "$gt" ] && [ -x "$gt" ]; then
+    mkdir -p "$tmpd/gnubin"; ln -sf "$gt" "$tmpd/gnubin/timeout"
+    "$tmpd/gnubin/timeout" --version 2>&1 | head -1 | grep -q 'GNU coreutils' && gnu=1 || gnu=0
+    if [ "$gnu" -eq 1 ]; then
+        PATH="$tmpd/gnubin:$PATH" run "$tmpd/r-hang.tsv" --timeout 1 --timing-store off
+        case "$OUT" in *'ZZ-HANG|TIMEOUT|'*) ok "T12 GNU timeout: hang -> TIMEOUT" ;; *) bad "T12 GNU hang: $(printf '%s' "$OUT" | head -2)" ;; esac
+        PATH="$tmpd/gnubin:$PATH" run "$tmpd/r-term.tsv" --timeout 1 --timing-store off
+        case "$OUT" in *'ZZ-TERM|TIMEOUT|'*) ok "T12 GNU timeout: TERM-ignoring -> TIMEOUT" ;; *) bad "T12 GNU term: $(printf '%s' "$OUT" | head -2)" ;; esac
+    else ok "T12 SKIPPED (gnutimeout is not GNU coreutils here; honest SKIP, not a pass of the GNU path)"; fi
+else ok "T12 SKIPPED (no gnutimeout on this host; honest SKIP, not a pass of the GNU path)"; fi
+
+# ── T13: concurrent sweeps on one store, no torn or lost record ─────────────
+{ printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\n'; i=0; while [ $i -lt 20 ]; do printf 'ZZ-C%02d\t§t\tgate\t%s\t-\tn\t-\n' "$i" "$tmpd/fast.sh"; i=$((i + 1)); done; } > "$tmpd/r-many.tsv"
+rm -f -- "${STORE:?}"
+pids=""; for k in 1 2 3 4; do bash "$SWEEP" --root "$ROOT" --registry "$tmpd/r-many.tsv" --quiet --timing-store "$STORE" >/dev/null 2>&1 </dev/null & pids="$pids $!"; done
+for pp in $pids; do wait "$pp"; done
+expect_eq "T13 4 sweeps x 20 checks = 80 lines" "$(wc -l < "$STORE")" "80"
+expect_eq "T13 every line is valid JSON" "$(python3 -I -c 'import json,sys;print(sum(1 for l in open(sys.argv[1]) if json.loads(l)))' "$STORE" 2>&1)" "80"
+
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1
 exit 0
+

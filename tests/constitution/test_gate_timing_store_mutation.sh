@@ -4,18 +4,22 @@
 #
 # ── Purpose ──────────────────────────────────────────────────────────────────
 # Replays every REPLAYABLE mutant patch in tests/constitution/mutants/gate_timing/*.patch
-# (timeout removed, TIMEOUT counted as PASS, store write failure swallowed, gate capture
-# through a pipe, store probe disabled, hard-killed gate not TIMEOUT) onto a private copy of
-# the sweep + store library, runs tests/constitution/test_gate_timing_store.sh against the
+# (M1-M6 the author's, RM01-RM11 the round-1 reviewer's, RM12-RM17 for the input-class fixes:
+# timeout removed or kill-after dropped on either path, stdin not /dev/null, TIMEOUT counted as
+# PASS, store failure swallowed or outranking FAIL, escaping/tier/validation removed, default store
+# in the tree, the report accepting malformed input) onto a private copy of the sweep, the store
+# library and the report scripts, runs tests/constitution/test_gate_timing_store.sh against the
 # mutant through the real runner (SWEEP_UNDER_TEST), and requires it to FAIL. The unmutated
 # copy must PASS first (baseline), so a red result is attributable to the mutant.
 # Mutants are plain unified diffs: the same files replay in any later review round.
 #
 # ── Usage / Outputs / Exit codes ─────────────────────────────────────────────
 #   bash tests/constitution/test_gate_timing_store_mutation.sh
+#   GT_MUTANTS="RM01 M3" restricts the run to the named patches (baseline always runs).
 #   `[ok]`/`[FAIL]` per mutant + `RESULT tests=N failures=N`. 0 all killed, 1 a mutant survived.
 # ── Side-effects / Dependencies ──────────────────────────────────────────────
-#   mktemp copy removed on exit (guarded). bash, patch, coreutils. ~1-2 min (hang cases).
+#   mktemp copy removed on exit (guarded). bash, patch, coreutils. About 45 s per mutant
+#   (the suite has hang cases), so the full list takes a quarter of an hour.
 # ── Cross-references ─────────────────────────────────────────────────────────
 #   §1.1, §11.4.115(F), docs/scripts/gate_timing_store.md
 # Classification: universal (§11.4.17).
@@ -34,12 +38,23 @@ tmpd="$(mktemp -d)" || { echo "[FAIL] mktemp"; exit 1; }
 [ -n "$tmpd" ] && [ -d "$tmpd" ] || { echo "[FAIL] mktemp gave no dir"; exit 1; }
 trap 'rm -rf -- "${tmpd:?}"' EXIT
 
-fresh() { # <name> -> copy the two files under test into $tmpd/<name>/scripts
-    mkdir -p "$tmpd/$1/scripts/lib"
+fresh() { # <name> -> copy the files under test into $tmpd/<name>/scripts
+    mkdir -p "$tmpd/$1/scripts/lib" "$tmpd/$1/scripts/gates"
     cp "$ROOT/scripts/verify-all-constitution-rules.sh" "$tmpd/$1/scripts/"
     cp "$ROOT/scripts/lib/gate_timing_store.sh" "$ROOT/scripts/lib/constitution_rule_audits.sh" "$tmpd/$1/scripts/lib/"
+    cp "$ROOT/scripts/gates/gate_timing_report.sh" "$ROOT/scripts/gates/gate_timing_report.py" "$tmpd/$1/scripts/gates/"
 }
-run_suite() { SWEEP_UNDER_TEST="$tmpd/$1/scripts/verify-all-constitution-rules.sh" timeout 300 bash "$SUITE" >"$tmpd/$1.out" 2>&1; }
+run_suite() {
+    SWEEP_UNDER_TEST="$tmpd/$1/scripts/verify-all-constitution-rules.sh" REPORT_UNDER_TEST="$tmpd/$1/scripts/gates/gate_timing_report.sh" \
+        timeout 300 bash "$SUITE" >"$tmpd/$1.out" 2>&1
+}
+same_as_baseline() { # <name>
+    local f
+    for f in verify-all-constitution-rules.sh lib/gate_timing_store.sh gates/gate_timing_report.py gates/gate_timing_report.sh; do
+        cmp -s "$tmpd/$1/scripts/$f" "$tmpd/baseline/scripts/$f" || return 1
+    done
+    return 0
+}
 
 fresh baseline
 if run_suite baseline; then ok "baseline: the unmutated copy passes the suite"; else bad "baseline: unmutated copy fails: $(tail -3 "$tmpd/baseline.out" | tr '\n' ' ')"; fi
@@ -47,14 +62,15 @@ if run_suite baseline; then ok "baseline: the unmutated copy passes the suite"; 
 n=0
 for p in "$MUTANTS"/*.patch; do
     [ -f "$p" ] || continue
-    n=$((n + 1)); name="$(basename "$p" .patch)"
+    name="$(basename "$p" .patch)"
+    if [ -n "${GT_MUTANTS:-}" ]; then case " $GT_MUTANTS " in *" ${name%%_*} "*) ;; *) continue ;; esac; fi
+    n=$((n + 1))
     fresh "$name"
     if ! ( cd "$tmpd/$name" && patch -p1 -s < "$p" >/dev/null 2>&1 ); then bad "$name: patch does not apply (stale mutant)"; continue; fi
-    if cmp -s "$tmpd/$name/scripts/verify-all-constitution-rules.sh" "$tmpd/baseline/scripts/verify-all-constitution-rules.sh" \
-       && cmp -s "$tmpd/$name/scripts/lib/gate_timing_store.sh" "$tmpd/baseline/scripts/lib/gate_timing_store.sh"; then bad "$name: patch changed nothing"; continue; fi
+    if same_as_baseline "$name"; then bad "$name: patch changed nothing"; continue; fi
     if run_suite "$name"; then bad "$name: SURVIVED (the suite still passes)"; else ok "$name: killed ($(grep -c '^\[FAIL\]' "$tmpd/$name.out") failing case(s))"; fi
 done
-[ "$n" -ge 6 ] || bad "fewer than 6 mutant patch files found ($n)"
+if [ -z "${GT_MUTANTS:-}" ]; then [ "$n" -ge 23 ] || bad "fewer than 23 mutant patch files found ($n)"; fi
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1
