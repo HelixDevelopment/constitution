@@ -520,6 +520,7 @@ def check_git_args(args):
         if (
             not (rest and rest[0] in ("--get", "--get-regexp"))
             and not (len(rest) == 3 and rest[:2] == ["-z", "--get-regexp"])
+            and not (len(rest) == 4 and rest[:3] == ["-z", "--type=bool", "--get-regexp"])  # config_class_map (CON-537 exit-0 S1)
             and not (
                 len(rest) == 5
                 and rest[:4] == ["--file", ".gitmodules", "-z", "--get-regexp"]
@@ -1948,15 +1949,18 @@ def raw_text(text):
     return text.encode("utf-8", "surrogateescape"), "\ufffd" in text
 
 
-def tree_entries(raw):
-    """{path (bytes): (mode, blob id)} of 'git ls-tree -r -z' output as bytes: blobs only (a gitlink is outside the
-    compare)."""
+def tree_entries(raw, gitlinks=False):
+    """{path (bytes): (mode, object id)} of 'git ls-tree -r -z' output as bytes: blobs only (a gitlink is outside the
+    compare), or, with ``gitlinks`` (CON-537 exit-0 S1), the gitlinks ('commit' entries) too."""
     ents = {}
     for rec in raw.split(b"\0"):
         meta, _, path = rec.partition(b"\t")
         bits = meta.split()
         if len(bits) == 3 and bits[1] == b"blob" and path:
             ents[path] = (bits[0].decode("ascii", "replace"), bits[2].decode("ascii", "replace"))
+        elif gitlinks and len(bits) == 3 and bits[1] == b"commit" and path:
+            mode, oid = bits[0].decode("ascii", "replace"), bits[2].decode("ascii", "replace")
+            ents[path] = (mode, oid)
     return ents
 
 
@@ -1997,6 +2001,138 @@ def fs_path_class(path):
 def mode_class(mode):
     """The path class a git file mode names: 100644 f, 100755 x, 120000 l; None for any other mode (not compared)."""
     return {"100644": "f", "100755": "x", "120000": "l"}.get(mode)
+
+
+SNAPSHOT_MAX = 200000  # most affected paths a pre-write snapshot takes; more: the snapshot is unavailable (CON-537 exit-0 S1)
+RACY_WINDOW_NS = 2 * 10**9  # a pre-write leaf younger than this (newer of mtime and ctime) is racy: identity cannot be trusted
+CLASS_MAP_KEYS_RE = r"^core\.(filemode|symlinks)$"  # the two settings that change what a mode or a link means to git
+
+
+def entry_class(mode, cmap):
+    """The path class a git entry mode names under the class map ``cmap`` = (core.fileMode, core.symlinks): 100644 f,
+    100755 x, 120000 l, 160000 g (gitlink); None for any other mode. fileMode false: x is read as f (git does not
+    track the bit); symlinks false: l is read as f (git writes a link as a regular file)."""
+    c = {"100644": "f", "100755": "x", "120000": "l", "160000": "g"}.get(mode)
+    if c == "x" and not cmap[0]:
+        c = "f"
+    if c == "l" and not cmap[1]:
+        c = "f"
+    return c
+
+
+def config_class_map(r, repo):
+    """(core.fileMode, core.symlinks) as git reads them (git's own boolean rules, ``--type=bool``; an unset key is true,
+    git's default); None when the read does not answer (an invalid value included): the mapping is then unknown and
+    no default is safe both ways."""
+    res = r.run(repo.abspath, ["config", "-z", "--type=bool", "--get-regexp", CLASS_MAP_KEYS_RE], ok=(0, 1), final=False)
+    if not res.answered:
+        return None
+    vals = {"core.filemode": True, "core.symlinks": True}
+    for rec in res.out.split("\0"):
+        k, _, v = rec.partition("\n")
+        if k in vals:
+            if v.strip() not in ("true", "false"):
+                return None
+            vals[k] = v.strip() == "true"
+    return (vals["core.filemode"], vals["core.symlinks"])
+
+
+def affected_paths(index_map, tree_ents, cmap):
+    """Sorted paths (bytes) whose pre-write index entry and target tree entry differ: the class under ``cmap`` (an
+    unknown mode compares as its own text), the object, or one side missing. A mode difference git does not track
+    (core.fileMode false) does not put a path here. ``index_map`` is index_blob_map's, ``tree_ents`` tree_entries'
+    with gitlinks."""
+    def key(ent):
+        return None if ent is None else (entry_class(ent[0], cmap) or ent[0], ent[1])
+    return sorted(p for p in set(index_map) | set(tree_ents) if key(index_map.get(p)) != key(tree_ents.get(p)))
+
+
+def now_ns():
+    """Wall-clock nanoseconds since the epoch from ``datetime`` (never time.time: the gate's check b)."""
+    d = datetime.datetime.now(datetime.timezone.utc)  # noqa: UP017 -- the gate allow-lists datetime.timezone.utc by name
+    return int(d.timestamp()) * 10**9 + d.microsecond * 1000
+
+
+def pre_age_ns(mtime_ns, ctime_ns, now):
+    """Age of a leaf before the write: ``now`` minus the newer of its mtime and ctime. Negative (a future stamp) is
+    possible and counts as young (``is_racy``). ctime enters ONLY here, never the identity."""
+    return now - max(mtime_ns, ctime_ns)
+
+
+def is_racy(age_ns):
+    return age_ns < RACY_WINDOW_NS
+
+
+def timestamps_usable(mtime_ns, ctime_ns):
+    """False for a zero or negative stamp (a file system that keeps none): identity is then unreliable."""
+    return mtime_ns > 0 and ctime_ns > 0
+
+
+def fs_identity(st):
+    """(kind, ino, mtime_ns, size, mode) of an lstat result: the identity of a leaf. ctime is not part of it (a
+    metadata-only touch moves only ctime; the leaf is still the old one)."""
+    return (kind_of_mode(st.st_mode), st.st_ino, st.st_mtime_ns, st.st_size, st.st_mode)
+
+
+def fs_snapshot_path(abs_repo, rel):
+    """One path read by a NO-FOLLOW walk of its parents and ONE lstat of the leaf (bytes names). {"q": parent chain,
+    "leaf": identity tuple | "absent" | "unreadable" | "blocked", "ctime_ns": int | None}. ``q``: real (every parent
+    a real directory), symlink / nondir (a parent is one: the leaf is never read through it, leaf "blocked"),
+    missing (a parent is absent, leaf "absent"), unreadable (a parent cannot be read, leaf "blocked")."""
+    cur = abs_repo
+    parts = [x for x in rel.split(b"/") if x]
+    for comp in parts[:-1]:
+        cur = os.path.join(cur, comp)
+        try:
+            st = os.lstat(cur)
+        except (FileNotFoundError, NotADirectoryError):
+            return {"q": "missing", "leaf": "absent", "ctime_ns": None}
+        except OSError:
+            return {"q": "unreadable", "leaf": "blocked", "ctime_ns": None}
+        k = kind_of_mode(st.st_mode)
+        if k != "dir":
+            return {"q": "symlink" if k == "symlink" else "nondir", "leaf": "blocked", "ctime_ns": None}
+    try:
+        st = os.lstat(os.path.join(cur, parts[-1]) if parts else cur)
+    except (FileNotFoundError, NotADirectoryError):
+        return {"q": "real", "leaf": "absent", "ctime_ns": None}
+    except OSError:
+        return {"q": "real", "leaf": "unreadable", "ctime_ns": None}
+    return {"q": "real", "leaf": fs_identity(st), "ctime_ns": st.st_ctime_ns}
+
+
+def snapshot_before_write(r, repo, pre_index_raw, target):
+    """The pre-write snapshot (CON-537 exit-0 S1; VERDICT-NEUTRAL: nothing reads it yet): {"map", "now_ns",
+    "affected" (the sorted paths that differ), "paths": {path: fs_snapshot_path + age_ns, racy, usable}} for every
+    affected path that is in the pre-write index. None (unavailable) when the class map or the target tree cannot be
+    read, a name cannot be rebuilt, or more than SNAPSHOT_MAX paths are affected."""
+    cmap = config_class_map(r, repo)
+    raw = read_target_tree(r, repo, target)
+    if cmap is None or raw is None:
+        return None
+    if isinstance(pre_index_raw, bytes):
+        idx_raw, lossy = pre_index_raw, False
+    else:
+        idx_raw, lossy = raw_text(pre_index_raw)
+    if lossy:
+        return None
+    index_map = index_blob_map(idx_raw)
+    affected = affected_paths(index_map, tree_entries(raw, gitlinks=True), cmap)
+    present = [p for p in affected if p in index_map]
+    if len(present) > SNAPSHOT_MAX:
+        return None
+    now = now_ns()
+    abs_b = os.fsencode(repo.abspath)
+    paths = {}
+    for p in present:
+        s = fs_snapshot_path(abs_b, p)
+        leaf = s["leaf"]
+        if isinstance(leaf, tuple):
+            s["usable"] = timestamps_usable(leaf[2], s["ctime_ns"])
+            s["age_ns"] = pre_age_ns(leaf[2], s["ctime_ns"], now)
+            s["racy"] = is_racy(s["age_ns"])
+        paths[p] = s
+    return {"map": cmap, "now_ns": now, "affected": affected, "paths": paths}
 
 
 def hidden_present_before(r, repo):
@@ -2452,7 +2588,7 @@ def exit_zero_write_unfinished(r, repo, target, recs, pre_index):
     return False
 
 
-def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None):
+def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None, pre_snap=None):
     """True when the write ``op`` that git answered with ``res`` left the repository showing nothing of a half-done
     write (review round 9, RV8-1; ground truth: a merge or checkout that meets a held HEAD.lock or branch ref lock
     rewrites the index and work tree, then exits 128). Exit 0: read back, never trusted alone (CON-537 v2, R5-B: see
@@ -3333,6 +3469,7 @@ def write_git(r, repo, op, target):
     #    the merge only half-way, as a failure)
     pre_index = []
     pre_hidden = []  # the hidden paths present before the write (see hidden_present_before), read just before it
+    pre_snap = []  # CON-537 exit-0 S1: the identity snapshot of the affected paths (snapshot_before_write); not read by any verdict yet
     pre_enc = None  # the same, in the marker's form (encode_pre_hidden); a stage-pin has no work tree: none
     links = index_gitlinks(r, p, raw=pre_index)
     if links is None:
@@ -3397,6 +3534,7 @@ def write_git(r, repo, op, target):
             return "no-answer"
         pre_enc = encode_pre_hidden(got)  # what the marker records, and what the decision below reads: the same facts
         pre_hidden.append(decode_pre_hidden(pre_enc))
+        pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else "", target))  # S1: read by no verdict yet
     tok, why = begin_write(r, gitdir, op, target, pre_hidden=pre_enc)
     if why:
         rec["actions"].append({"op": "none", "why": why, "for": op})
@@ -3425,6 +3563,7 @@ def write_git(r, repo, op, target):
         write_settled(
             r, repo, op, target, res, pre_index[0] if pre_index else None,
             pre_hidden[0] if pre_hidden else None,
+            pre_snap[0] if pre_snap else None,
         )
         if res.answered
         else True

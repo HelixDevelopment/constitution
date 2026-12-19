@@ -184,6 +184,9 @@ SITES = [
     # CON-537 round 2: the case-folding check, and the target blob as git writes it (smudge, eol), both final
     ("ignorecase_folds", "['config', '--get', 'core.ignorecase']", (0, 1), "-", "blind"),
     ("hidden_index_paths", "['ls-files', '-v', '-z']", (0,), "-", "blind"),
+    # CON-537 exit-0 S1 (DN2-05): core.fileMode / core.symlinks as git reads them (--type=bool: git's own boolean rules),
+    # read right before a write; an unanswered read makes the pre-write snapshot unavailable (no default is safe both ways)
+    ("config_class_map", "['config', '-z', '--type=bool', '--get-regexp', CLASS_MAP_KEYS_RE]", (0, 1), "-", "blind"),
     ("render_inputs_configured", "['config', '-z', '--get-regexp', RENDER_INPUTS_RE]", (0, 1), "-", "blind"),
     ("blob_relation", "['cat-file', '--filters', '--path=' + os.fsdecode(p), blob]", (0,), "-", "blind"),
     ("write_git", "['merge', '--ff-only', obj(target)]", (0, 1, 128), "-", "failed"),

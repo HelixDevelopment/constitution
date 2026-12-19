@@ -15,6 +15,8 @@ command -v python3 >/dev/null 2>&1 || { echo "RUN_ALL: BLIND — python3 missing
 failed=()
 echo "=== test_unit"
 if python3 -I "$here/test_unit.py"; then echo "=== test_unit OK"; else failed+=(test_unit); fi
+echo "=== test_exit0_s1"
+if python3 -I "$here/test_exit0_s1.py"; then echo "=== test_exit0_s1 OK"; else failed+=(test_exit0_s1); fi
 suites=(test_integration test_e2e test_full_automation test_security test_determinism test_ui test_hardening)
 [ "$quick" = 1 ] || suites+=(test_chaos test_perf test_faults test_robustness)
 for s in "${suites[@]}"; do
@@ -28,6 +30,8 @@ if [ "$quick" = 0 ]; then
   bash "$gates/cm_sync_upstreams_ff_only_mutation_test.sh" || failed+=(cm_sync_upstreams_ff_only_mutation_test)
   echo "=== test_mutations"
   python3 -I "$here/test_mutations.py" || failed+=(test_mutations)
+  echo "=== test_exit0_s1_mutations"
+  python3 -I "$here/test_exit0_s1_mutations.py" || failed+=(test_exit0_s1_mutations)
 fi
 if [ "${#failed[@]}" -eq 0 ]; then echo "RUN_ALL: PASS"; exit 0; fi
 echo "RUN_ALL: FAIL (${failed[*]})"; exit 1
