@@ -627,9 +627,7 @@ exercised through the verb (`TestMaskS4PtrmapWithReservedBytes`, reviewer probe 
 generated column is not rewritten (the rewrite uses the first ordinary column); the gate proves the main file holds no
 occurrence in the structures it walks, not that no other structure exists; a file over 1 GiB was not run.
 
-Not covered, stated: a consistent database whose structure nobody listed AND the reader does not parse (the reader
-parses b-tree pages, free-list and overflow; pointer-map pages and the lock-byte page are skipped by number, an
-auto_vacuum database was probed only through the reader, not through the verb); page sizes other than 4096 were tested
-through the reader (512, 4096, 65536), not through the verb; a first column that is a hidden or generated column is
-not rewritten (the rewrite uses the first ordinary column); the gate proves the main file holds no occurrence in the
-structures it walks, not that no other structure exists.
+Trailer note (review S4, R4-12; S3-6 continued): git parses no `Roadmap-Item` trailer in `97c286ba`, `d750c836`, `577c78a6`
+and `669d9ff7`, and the commits `433f0677` and `793b3646` carry `Roadmap-Item: UNFILED - owed ...`, which is not an item
+id. History is not rewritten (§11.4.113). The pull request description for this vehicle names all six; landing needs
+either `--placeholder-re` handling of `UNFILED` in the trailer check or a restatement naming item CON-584 for them.
