@@ -31,6 +31,8 @@ while :; do
     *) break;;
   esac
 done
+# sr_u63 is the twin of storage_budget.sh _storage_norm (R3: one rule, pinned to agree by test_scratch_root.sh section 47). It is NOT shared on purpose: the
+# floor library's ANSWERS are validated here again, so a library that prints a padded or overlong number can never reach the arithmetic below.
 # sr_u63 VALUE -- 0 when VALUE is a decimal integer of at most 18 significant digits (fits a signed 64-bit shell integer)
 sr_u63() { case "$1" in ""|*[!0-9]*) return 1;; esac; local s="${1#"${1%%[!0]*}"}"; [ "${#s}" -le 18 ]; }
 [ "$#" -le 2 ] || { echo "scratch_root: unexpected argument '$3' (usage: [--copy] [--skip-undeclared] PREFIX NEED_BYTES)" >&2; exit 2; }

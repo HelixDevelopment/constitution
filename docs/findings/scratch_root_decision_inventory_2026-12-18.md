@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T21:00:00Z (revision 3: structural round 3, review hdr_s2) |
+| Last modified | 2026-12-18T21:00:00Z (revision 4: structural round 4, review hdr_s3: one numeric parser, signal guard in the mutation run; revision 3: structural round 3, review hdr_s2) |
 | Status | active |
 | Scope | `scripts/lib/scratch_root.sh`, `scripts/lib/scratch_root.py`, the caller `tests/agents/pi/test_pi_live_matrix_logic.sh` |
 | Item | `CON-PENDING-HDR-MANIFEST` (placeholder, not an issued id) |
@@ -104,13 +104,29 @@ Class inventories first, then the tests and mutants (all mutants below are kille
 | Id | Decision | Proving test | Mutants |
 | --- | --- | --- | --- |
 | AG1 | at most `[--copy] [--skip-undeclared] PREFIX NEED_BYTES`: a third positional argument or a misplaced flag is exit 2, nothing made (S1-5) | S: `p 1024 --copy`, `--bogus`, `-x` | AR1, AR2, RS15 |
-| AG2 | a prefix starting with a dash is refused | S: `-x` prefix | AR3, D14 |
+| AG2 | a prefix starting with a dash is refused | S: `-x` prefix | AR3 |
 | MO1 | a created base, declared root, its missing parents, `tmp/` and `copies/` are mode 0700 under umask 000; an existing directory keeps its mode (S1-4) | S: umask-000 creation cases | MD1 to MD3 |
 | CF1 | `HELIX_WORK_DIR_FILE` set but unreadable (missing, a directory, no permission) is a configuration error, exit 2, also with `--skip-undeclared`, WHEN NO OTHER declared location is usable; a usable lower-priority `HELIX_WORK_VOLUMES` root is then used (rc 0, the unreadable file is passed over; review S2-6, the chosen root is still validated and floor-checked); an empty variable is "nothing declared" (S1-8) | S: unreadable and directory cases, empty variable gives 77, no filename leak | FB1 to FB4, D10 |
 | CF2 | duplicate key in `config/scratch_work.conf`: the first line wins | S: duplicate key | derived mutants of the config reader |
 | CF3 | a `HELIX_WORK_VOLUMES` entry containing a blank is not split silently | S: blank entry | derived |
 | CF4 | the message names the reason: all declared locations refused versus nothing declared (S1-12) | S: message cases | FB3 |
 | CF5 | a declared root that is a symlink loop is skipped and the next root used (the `realpath -m` failure on the loop is the only reachable `return 1` of the validator; the former equivalent judgement was wrong) | S: loop-root case (conditional on `realpath -m` failing on the loop on this host) | `A_sh_ret1->0` of the validator line |
+
+### Round 4 decisions (review hdr_s3)
+
+| Id | Decision | Proving test | Mutants |
+| --- | --- | --- | --- |
+| NP1 | `storage_budget.sh` has ONE parser for every number from outside, `_storage_norm`: digits only, leading zeros stripped (never octal), at most 18 significant digits, else refusal (usage 2 for an argument or environment value, UNKNOWN 3 for a measurement); `df -Pk` and `du -sk` values are bounded at 9007199254740991 before the x1024 (R3-3, R3-4, R3-7) | `test_storage_budget.sh` T11 matrix: `050`, `08`, `000`, 19 and 20 digits, negatives, blanks, hex, `1e3`, pct 18446744073709551666, padded and overlong df/du values | SBN1-5, SBK1-3, SBD1-4, SBU1-3, SBF1-6, SBC1-2, SBB1-3, SBE1, SBP1-5 |
+| NP2 | an all-digit `df -B1` answer that the parser refuses is NOT retried through `df -Pk` (an unusable measurement is never turned into a usable one) | T11 overlong-not-rescued; scratch_root "free overflow" / "size overflow" | SBD4 |
+| NP3 | `scratch_root.sh` keeps its own `sr_u63`, deliberately not shared (stub libraries must be judged independently); the two parsers are pinned equal by a twin table | `test_scratch_root.sh` section 47 | NM1-3 |
+| NP4 | the gate `cm_storage_floor_and_scratch_budget.sh` oracle reads the volume size with `10#` and skips honestly above 18 digits (R3-7 direct caller) | gate and its mutation test | gate mutants |
+| NP5 | floor tests use a fixed df/du shim, no dependence on real free space (R3-6, equality asserted) | T1, T2, T3, T10 | SBC1-2 |
+| RM1 | `remove()` never changes the mode of a sibling, the base's parent or a twin parent (R3-2) | `test_scratch_root_py.py` mode-preservation case | R3_01 (adopted) |
+| RM2 | `inf` and `-inf` as `need_bytes` are Blind (R3-5) | `test_scratch_root_py.py` bad-value loop | derived |
+| SG1 | the runner appends a guard prologue to every mutated copy of `scratch_root.py`: `os.kill` and `os.killpg` signal only processes whose `/proc/PID/environ` carries this run's `SR_TAG`; any other target is recorded as refused in `SR_KILLREC` and never signalled. A SIGKILLed runner leaves an orphan adopted by `systemd --user`; the subreaper alone cannot prevent that, the guard does (R3-1) | `--selftest-sigkill` (stand-in runner SIGKILLed mid-RP5, outsider untouched; negative control: without the guard the outsider is signalled) | RP5, D3, N51 (all run with the guard) |
+| SG2 | the walk-root set `SERIAL` is pinned: a missing member is reported (R3-8) | `--selftest-serial` | n/a |
+| TM1 | the temp directory of test 19 is `/tmp/sr_t.$SR_TAG`, swept by the runner after every file and at reap (S2-5) | `--selftest-tmpclean` | n/a |
+| RV1 | adopted reviewer mutants R3_01, R3_02, R3_03, R3_05, R3_15, R3_17, R3_18 | the tests named above | those ids |
 
 ### Cleanup-path os calls (S1-2, S1-9, S1-10, S1-11)
 
@@ -143,7 +159,7 @@ Process hygiene (S1-3): every process a test or the mutation runner starts carri
 does not hold the same line. The run itself prints `total=... killed=... equivalent=... survived=... invalid=...`. See
 [`../scripts/scratch_root.md`](../scripts/scratch_root.md) for the current line and the evidence below.
 
-Count line in `scratch_root.md`: `Mutants: 234 (172 hand-written, 62 derived mechanically, 6 judged equivalent)` (structural round 3). Round-3 runs (sacrificial clone under an empty `mktemp -d` parent, `--jobs 3`, fake HOME, `TMPDIR` and `HELIX_WORK_DIR` outside the checkout): ONE full run on commit `c1791c23`: `total=234 killed=227 equivalent=6 survived=1 invalid=0`, `LEFTOVER 0`, `SUBREAPER OK`; the one survivor, `D14_slash_prefix_accepted`, was caused by the new S2-9 pattern (`../esc_` is now refused by the `..*` arm too, so the old test no longer separated the slash arm); a test with a slash NOT at the start of PREFIX was added in `6ece6d18` and `D14`, `AR3`, `AR4` were re-run on that commit: `total=3 killed=3 survived=0`, `LEFTOVER 0`. The set was therefore NOT re-run as one single full run on the final commit `6ece6d18` (the later commit only adds the three test cases and this documentation). The earlier line below stays as the round-2 record. Older (round-2) line: `Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)`. The reviewer full run on `c9a879b3` (review hdr_s2, `--jobs 3`): `total=224 killed=218 equivalent=6 survived=0 invalid=0`. Runs (`--jobs 4`, fake HOME): full run on commit `c1d91efd`: `total=224 killed=213 equivalent=6 survived=5 invalid=0`; the five survivors (N7, N12, N37, D13, RS11: the 18-digit check made the older shape check redundant in exit code, and the mode-000 config file and the rmtree call contract were unpinned) were then killed by new tests in commit `6d296620` and re-run on that commit: `total=5 killed=5 survived=0` (`LEFTOVER ... 0` in both). The round-2 set was not re-run as one full run on that commit by its author; the independent review did (above).
+Count line in `scratch_root.md`: `Mutants: 270 (208 hand-written, 62 derived mechanically, 11 judged equivalent)` (structural round 3). Round-3 runs (sacrificial clone under an empty `mktemp -d` parent, `--jobs 3`, fake HOME, `TMPDIR` and `HELIX_WORK_DIR` outside the checkout): ONE full run on commit `c1791c23`: `total=234 killed=227 equivalent=6 survived=1 invalid=0`, `LEFTOVER 0`, `SUBREAPER OK`; the one survivor, `D14_slash_prefix_accepted`, was caused by the new S2-9 pattern (`../esc_` is now refused by the `..*` arm too, so the old test no longer separated the slash arm); a test with a slash NOT at the start of PREFIX was added in `6ece6d18` and `D14`, `AR3`, `AR4` were re-run on that commit: `total=3 killed=3 survived=0`, `LEFTOVER 0`. The set was therefore NOT re-run as one single full run on the final commit `6ece6d18` (the later commit only adds the three test cases and this documentation). The earlier line below stays as the round-2 record. Older (round-2) line: `Mutants: 224 (165 hand-written, 59 derived mechanically, 6 judged equivalent)`. The reviewer full run on `c9a879b3` (review hdr_s2, `--jobs 3`): `total=224 killed=218 equivalent=6 survived=0 invalid=0`. Runs (`--jobs 4`, fake HOME): full run on commit `c1d91efd`: `total=224 killed=213 equivalent=6 survived=5 invalid=0`; the five survivors (N7, N12, N37, D13, RS11: the 18-digit check made the older shape check redundant in exit code, and the mode-000 config file and the rmtree call contract were unpinned) were then killed by new tests in commit `6d296620` and re-run on that commit: `total=5 killed=5 survived=0` (`LEFTOVER ... 0` in both). The round-2 set was not re-run as one full run on that commit by its author; the independent review did (above).
 
 Hazard found while running it: the existing `remove('')` / `remove('/')` victims became real removals under the `P3_ownership_check_removed` mutant and deleted the checkout the runner ran from (twice). The two victims now run against recorders and the runner starts every test with cwd = the mutant's own copy.
 

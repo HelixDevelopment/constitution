@@ -87,15 +87,29 @@ STORAGE_UNKNOWN=3
 _storage_diag() { printf 'storage_budget: %s\n' "$*" >&2; }
 _storage_say()  { [ "${STORAGE_VERBOSE:-0}" = "1" ] && printf 'storage_budget: %s\n' "$*" >&2 || true; }
 
-# _storage_is_uint VALUE -> 0 when VALUE is a non-negative decimal integer (leading zeros are accepted: every arithmetic use below
-# normalises with 10#, because bash reads a leading-zero number in $(( )) as OCTAL: 050 is 40, 08 is an error; review S2-1/S2-13).
-_storage_is_uint() {
-    case "${1:-}" in
-        ''|*[!0-9]*) return 1 ;;
-        *[!0]*)      return 0 ;;   # some non-zero digit present: no leading-zero form
-        0)           return 0 ;;
-        *)           return 1 ;;
-    esac
+# _storage_norm VALUE -> the ONE validated parser for every number this library takes from outside (an environment value, a df or du
+# field, a caller argument). Prints VALUE as a plain decimal integer with leading zeros stripped and returns 0; returns 1, printing
+# nothing, for anything else: empty, a sign, whitespace, hex or any non-digit, and more than 18 significant digits (a value that does
+# not fit in 2^63 wraps in $(( )) and errors in `[ ]`, which reads as false and fails open: review R3-3/R3-4/R3-7, section 11.4.201(4)).
+# Leading zeros are accepted and read as DECIMAL (bash reads 050 as octal 40 in $(( )) and 08 as an error; review S2-1/S2-13), so every
+# value is normalised here BEFORE any comparison or arithmetic; no caller does arithmetic on a raw value. The producers
+# (_storage_df_field, storage_dir_bytes, storage_floor_bytes) print only normalised values, so every comparison below reads two
+# normalised decimals: a leading zero or an overlong number can reach a comparison only through _storage_norm.
+_storage_norm() {
+    case "${1:-}" in ''|*[!0-9]*) return 1 ;; esac
+    local s="${1#"${1%%[!0]*}"}"
+    [ -n "$s" ] || s=0
+    [ "${#s}" -le 18 ] || return 1
+    printf '%s\n' "$s"
+}
+# _storage_is_uint VALUE -> 0 when VALUE passes _storage_norm
+_storage_is_uint() { _storage_norm "${1:-}" >/dev/null; }
+# _storage_k_to_bytes VALUE -> VALUE (1024-byte blocks) as bytes; 1 when VALUE is invalid or x1024 would exceed 2^63
+_storage_k_to_bytes() {
+    local n
+    n="$( _storage_norm "${1:-}" )" || return 1
+    [ "$n" -le 9007199254740991 ] || return 1
+    printf '%s\n' "$(( n * 1024 ))"
 }
 
 # _storage_existing_ancestor PATH -> nearest existing directory, absolute and
@@ -116,12 +130,15 @@ _storage_existing_ancestor() {
 # GNU coreutils `df -B1 --output=<field>` first (exact bytes); POSIX `df -Pk`
 # (1024-byte blocks) as the fallback. Returns 1 when neither yields an integer.
 _storage_df_field() {
-    local what="${1:-}" path="${2:-}" col v rc
+    local what="${1:-}" path="${2:-}" col v n rc
     case "$what" in avail) col=4 ;; size) col=2 ;; *) return 1 ;; esac
     v="$( df -B1 --output="$what" -- "$path" 2>/dev/null | awk 'NR==2{print $1}' | tr -d '[:space:]' )"
-    if _storage_is_uint "$v"; then printf '%s\n' "$v"; return 0; fi
+    if n="$( _storage_norm "$v" )"; then printf '%s\n' "$n"; return 0; fi
+    # an all-digit answer that the parser refuses (more than 18 digits) is a number this library cannot use: no second opinion is asked
+    # from the POSIX form, which would turn an unusable measurement into a usable one (fail closed)
+    case "$v" in ''|*[!0-9]*) : ;; *) return 1 ;; esac
     v="$( df -Pk -- "$path" 2>/dev/null | awk -v c="$col" 'NR==2{print $c}' | tr -d '[:space:]' )"
-    if _storage_is_uint "$v"; then printf '%s\n' "$(( 10#$v * 1024 ))"; return 0; fi
+    if v="$( _storage_k_to_bytes "$v" )"; then printf '%s\n' "$v"; return 0; fi
     rc=1; return "$rc"
 }
 
@@ -184,7 +201,7 @@ storage_dir_bytes() {
     fi
     if [ "$rc" -eq 0 ]; then
         v="$( printf '%s\n' "$raw" | awk 'NR==1{print $1}' | tr -d '[:space:]' )"
-        if _storage_is_uint "$v"; then printf '%s\n' "$v"; return 0; fi
+        if v="$( _storage_norm "$v" )"; then printf '%s\n' "$v"; return 0; fi
         _storage_diag "storage_dir_bytes: du produced no usable total for '$dir' — cannot determine its usage"
         return "$STORAGE_UNKNOWN"
     fi
@@ -198,7 +215,7 @@ storage_dir_bytes() {
         return "$STORAGE_UNKNOWN"
     fi
     v="$( printf '%s\n' "$raw" | awk 'NR==1{print $1}' | tr -d '[:space:]' )"
-    if _storage_is_uint "$v"; then printf '%s\n' "$(( 10#$v * 1024 ))"; return 0; fi
+    if v="$( _storage_k_to_bytes "$v" )"; then printf '%s\n' "$v"; return 0; fi
     _storage_diag "storage_dir_bytes: du produced no usable total for '$dir' — cannot determine its usage"
     return "$STORAGE_UNKNOWN"
 }
@@ -210,20 +227,21 @@ storage_floor_bytes() {
     local path="${1:-}" abs="${STORAGE_FLOOR_MIN_BYTES:-}" pct="${STORAGE_FLOOR_PCT:-}" total rc
     [ -n "$path" ] || { _storage_diag "storage_floor_bytes: path argument required"; return "$STORAGE_USAGE"; }
     if [ -n "$abs" ]; then
-        _storage_is_uint "$abs" || { _storage_diag "STORAGE_FLOOR_MIN_BYTES must be a non-negative integer number of bytes (got '$abs')"; return "$STORAGE_USAGE"; }
+        abs="$( _storage_norm "$abs" )" || { _storage_diag "STORAGE_FLOOR_MIN_BYTES must be a plain non-negative decimal integer of at most 18 digits (got '$abs')"; return "$STORAGE_USAGE"; }
         printf '%s\n' "$abs"
         return 0
     fi
     if [ -n "$pct" ]; then
-        _storage_is_uint "$pct" || { _storage_diag "STORAGE_FLOOR_PCT must be an integer percentage (got '$pct')"; return "$STORAGE_USAGE"; }
+        pct="$( _storage_norm "$pct" )" || { _storage_diag "STORAGE_FLOOR_PCT must be a plain integer percentage (got '$pct')"; return "$STORAGE_USAGE"; }
         if [ "$pct" -lt 1 ] || [ "$pct" -gt 99 ]; then
             _storage_diag "STORAGE_FLOOR_PCT must be 1..99 (got '$pct'): 0 declares no floor and 100% free is unsatisfiable"
             return "$STORAGE_USAGE"
         fi
         total="$( storage_volume_total_bytes "$path" )"; rc=$?
         [ "$rc" -eq 0 ] || return "$rc"
-        _storage_is_uint "$total" || { _storage_diag "storage_floor_bytes: volume total unreadable for '$path'"; return "$STORAGE_UNKNOWN"; }
-        printf '%s\n' "$(( 10#$total * 10#$pct / 100 ))"
+        # total x pct (pct <= 99) must not wrap: above 2^63/99 the product is not a measurement
+        [ "$total" -le $(( 9223372036854775807 / 99 )) ] || { _storage_diag "storage_floor_bytes: volume total '$total' too large for a percentage floor"; return "$STORAGE_UNKNOWN"; }
+        printf '%s\n' "$(( total * pct / 100 ))"
         return 0
     fi
     _storage_diag "no free-space floor declared: set STORAGE_FLOOR_MIN_BYTES or STORAGE_FLOOR_PCT (this library invents no threshold)"
@@ -238,7 +256,7 @@ storage_check_floor() {
     free="$( storage_free_bytes "$path" )"; rc=$?
     [ "$rc" -eq 0 ] || return "$rc"
     if [ "$free" -lt "$floor" ]; then
-        _storage_diag "free-space floor VIOLATED for '$path': free=$free bytes, floor=$floor bytes, short by $(( 10#$floor - 10#$free )) bytes"
+        _storage_diag "free-space floor VIOLATED for '$path': free=$free bytes, floor=$floor bytes, short by $(( floor - free )) bytes"
         return "$STORAGE_FAIL"
     fi
     _storage_say "free-space floor satisfied for '$path': free=$free bytes, floor=$floor bytes"
@@ -250,11 +268,11 @@ storage_check_floor() {
 storage_check_budget() {
     local dir="${1:-}" cap="${2:-}" used rc
     [ -n "$dir" ] || { _storage_diag "storage_check_budget: directory argument required"; return "$STORAGE_USAGE"; }
-    _storage_is_uint "$cap" || { _storage_diag "storage_check_budget: budget must be a non-negative integer number of bytes (got '$cap')"; return "$STORAGE_USAGE"; }
+    cap="$( _storage_norm "$cap" )" || { _storage_diag "storage_check_budget: budget must be a plain non-negative decimal integer of at most 18 digits (got '$cap')"; return "$STORAGE_USAGE"; }
     used="$( storage_dir_bytes "$dir" )"; rc=$?
     [ "$rc" -eq 0 ] || return "$rc"
     if [ "$used" -gt "$cap" ]; then
-        _storage_diag "scratch byte budget EXCEEDED for '$dir': used=$used bytes, budget=$cap bytes, over by $(( 10#$used - 10#$cap )) bytes"
+        _storage_diag "scratch byte budget EXCEEDED for '$dir': used=$used bytes, budget=$cap bytes, over by $(( used - cap )) bytes"
         return "$STORAGE_FAIL"
     fi
     _storage_say "scratch byte budget satisfied for '$dir': used=$used bytes, budget=$cap bytes"
@@ -286,7 +304,7 @@ _storage_is_clone_root() {
 storage_check_no_clone() {
     local root="${1:-}" depth="${STORAGE_SCRATCH_SCAN_DEPTH:-2}" p found=0 scan="" src=0
     [ -n "$root" ] || { _storage_diag "storage_check_no_clone: scratch root argument required"; return "$STORAGE_USAGE"; }
-    _storage_is_uint "$depth" || { _storage_diag "STORAGE_SCRATCH_SCAN_DEPTH must be a non-negative integer (got '$depth')"; return "$STORAGE_USAGE"; }
+    depth="$( _storage_norm "$depth" )" || { _storage_diag "STORAGE_SCRATCH_SCAN_DEPTH must be a plain non-negative decimal integer of at most 18 digits (got '$depth')"; return "$STORAGE_USAGE"; }
     shift || true
 
     if [ "$#" -gt 0 ]; then
@@ -344,9 +362,10 @@ storage_preflight() {
         [ "$rc" -eq 0 ] || { _storage_diag "storage_preflight: cannot measure scratch usage for '$scratch'"; return "$rc"; }
         budget="${cap:-${STORAGE_SCRATCH_MAX_BYTES:-}}"
         if [ -n "$budget" ]; then
-            _storage_is_uint "$budget" || { _storage_diag "storage_preflight: budget must be a non-negative integer number of bytes (got '$budget')"; return "$STORAGE_USAGE"; }
+            budget="$( _storage_norm "$budget" )" || { _storage_diag "storage_preflight: budget must be a plain non-negative decimal integer of at most 18 digits (got '$budget')"; return "$STORAGE_USAGE"; }
         fi
     fi
+
 
     printf 'volume        = %s\n' "$vol"
     printf 'free_bytes    = %s\n' "$free"

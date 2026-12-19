@@ -138,7 +138,10 @@ d="$(run TMPDIR="$PW/t" $F -- tst_ 1024)"; rc=$?
 d="$(run TMPDIR="$BOX/pwlink/t" HELIX_WORK_DIR="$WORK" $F -- tst_ 1024)"; rc=$?
 [ $rc = 0 ] && under "$d" "$WORK/tmp" && ok "symlinked passwd home: TMPDIR spelled through the link is redirected" || ko "RM1b ($rc,$d)"
 # 19 [kills RM2] a symlink that leads into /tmp is judged by its target (R4-1): never a directory in /tmp
-TT="$(mktemp -d /tmp/sr_t.XXXXXX)"; ln -sfn "$TT" "$BOX/lnk_tmp"
+# S2-5: the directory is named after this run's SR_TAG (or this pid), so the mutation runner, which owns the tag, removes it by that exact literal name
+# after every test file, also when this test was SIGKILLed and its EXIT trap never ran; a stale one of the same name is removed first
+TT="/tmp/sr_t.${SR_TAG:-nt$$}"; case "$TT" in /tmp/sr_t.*[!A-Za-z0-9._-]*|/tmp/sr_t.) echo "unsafe tag"; exit 1;; esac
+rm -rf -- "${TT:?}"; mkdir -m 700 -- "$TT" || { ko "cannot create $TT"; exit 1; }; ln -sfn "$TT" "$BOX/lnk_tmp"
 SRPATH=""
 d="$(run TMPDIR="$BOX/lnk_tmp" $F -- tst_ 1024)"; rc=$?
 [ $rc = 2 ] && [ -z "$d" ] && [ -z "$(ls -A "$TT")" ] && ok "symlink into /tmp: refused, nothing made in /tmp" || ko "RM2 ($rc,$d)"
@@ -416,6 +419,10 @@ for bad in "99999999999999999999" "abc" "-1" ""; do
 done
 d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=99999999999999999999 -- tst_ 1)"; rc=$?
 [ $rc = 2 ] && [ -z "$d" ] && ok "a 20-digit volume total with a percentage floor: exit 2" || ko "stub total ($rc,$d)"
+d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=93165374109644201 -- tst_ 1)"; rc=$?
+[ $rc = 2 ] && [ -z "$d" ] && grep -q "not usable for a percentage floor" "$BOX/err" && ok "a volume total 1 above 2^63/99 is refused by scratch_root itself, whatever the floor library says (the wrap bound is 99, not 98)" || ko "stub total wrap bound ($rc,$d)"
+d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=93165374109644200 -- tst_ 1)"; rc=$?
+[ $rc = 0 ] && [ -d "$d" ] && ok "a volume total exactly 2^63/99 is accepted" || ko "stub total at the bound ($rc,$d)"
 d="$(runstub STUB_FLOOR=1 STUB_FREE=1000 STORAGE_FLOOR_PCT=50 STUB_TOTAL=abc -- tst_ 1)"; rc=$?
 [ $rc = 2 ] && [ -z "$d" ] && ok "a non-numeric volume total with a percentage floor: exit 2" || ko "stub total abc ($rc,$d)"
 SRPATH="$DFS:$SHIM:$PATH"
@@ -453,6 +460,18 @@ SRPATH="$BOX/chshim:$SHIM:$PATH"; d="$(run TMPDIR="$OKD" $F -- tst_ 1024)"; rc=$
 [ $rc = 2 ] && [ -z "$d" ] && grep -q "cannot set mode 0700" "$BOX/err" && ok "a failing chmod of the leaf: exit 2, nothing printed (S2-10)" || ko "chmod failure ($rc,$d)"
 d="$( umask 0777; run TMPDIR="$OKD" $F -- tst_ 1024 )"; rc=$?
 [ $rc = 0 ] && [ -d "$d" ] && [ "$(stat -c %a "$d")" = 700 ] && ok "leaf mode is 0700 under umask 0777 (S2-10)" || ko "umask 0777 leaf ($rc,$d)"
+# 47 [R3-3/R3-4/R3-7 one parser] scratch_root.sh keeps its own number check (sr_u63) because it must validate what a floor library ANSWERS (the stub
+# tests above); it is a twin of storage_budget.sh _storage_norm, so the two are pinned to agree: for each value the stub floor is refused (exit 2)
+# exactly when _storage_is_uint refuses it, and a value both accept is read as decimal.
+( . "$LIBSRC/storage_budget.sh" || exit 9
+  for v in 0 00 7 007 050 08 123456789012345678 0000000000000000000000000012 999999999999999999 1000000000000000000 99999999999999999999 "" -1 +1 0x10 1e3 " 5" "5 " abc; do
+    if _storage_is_uint "$v"; then want_ok=1; else want_ok=0; fi
+    d="$(runstub STUB_FLOOR="$v" STUB_FREE=999999999999999999 -- tst_ 1)"; rc=$?
+    if [ "$want_ok" = 1 ]; then [ "$rc" != 2 ] && echo "ok   twin: [$v] accepted by both (rc $rc)" || echo "FAIL twin: [$v] accepted by _storage_norm, refused by sr_u63"
+    else [ "$rc" = 2 ] && echo "ok   twin: [$v] refused by both" || echo "FAIL twin: [$v] refused by _storage_norm, accepted by sr_u63 (rc $rc)"; fi
+  done ) >"$BOX/twin.out"
+cat "$BOX/twin.out"; pass=$((pass+$(grep -c '^ok' "$BOX/twin.out"))); fail=$((fail+$(grep -c '^FAIL' "$BOX/twin.out")))
+[ -s "$BOX/twin.out" ] || ko "twin table produced nothing"
 # 17 the real passwd home is not what is tested: the fixture passwd home is a shim, a real home path is never created here
 [ ! -e "$BOX/fakehome" ] && ok "fixture isolation: HOME dir never created" || ko "fakehome created"
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]

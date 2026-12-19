@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T21:00:00Z (revision 4: structural round 3: leading-zero percentage and sizes are decimal, subreaper containment of the mutation run, S2 follow-ups; revision 3: revision 3: structural round 1: numeric inputs validated, strict arguments, private created directories, never-raising cleanup, unreadable `HELIX_WORK_DIR_FILE` is a configuration error) |
+| Last modified | 2026-12-18T21:00:00Z (revision 5: structural round 4: one validated numeric parser in storage_budget.sh, signal guard in the mutation run; revision 4: structural round 3: leading-zero percentage and sizes are decimal, subreaper containment of the mutation run, S2 follow-ups; revision 3: structural round 1: numeric inputs validated, strict arguments, private created directories, never-raising cleanup, unreadable `HELIX_WORK_DIR_FILE` is a configuration error) |
 | Status | active |
 
 ## Table of contents
@@ -120,13 +120,13 @@ equivalent with a reason fails the run). The runner applies each mutant to a pri
 exit 3, never counted as a kill) and takes `--jobs N` for parallel mutants, `--count` and `--check-doc`. The caller wrapper of the pi logic
 suite is mutated as well. The count below is checked by `python3 tests/lib/test_scratch_root_mutations.py --check-doc`:
 
-Mutants: 234 (172 hand-written, 62 derived mechanically, 6 judged equivalent)
+Mutants: 270 (208 hand-written, 62 derived mechanically, 11 judged equivalent)
 
-Containment of the mutation run (review S2-3, section 11.4.263 effect class): the runner marks itself a child subreaper (`prctl(PR_SET_CHILD_SUBREAPER)`) and proves it with a real orphan before the first mutant (`SUBREAPER OK: ...`; `--selftest-subreaper` runs only that check; exit 3 when it fails), so a process orphaned by a killed test is adopted by the runner, never by `systemd --user`, and a mutant that walks its parent's tree (RP5) stays inside the runner's own tree. The runner reaps the adopted zombies itself (never one it is waiting for), and the walk-root mutants (RP5, D3, N51) run alone, after the parallel pool. A SIGTERM, SIGINT or SIGHUP to the runner also removes its own `srmut_` base (S2-4).
+Containment of the mutation run (review S2-3 and R3-1, section 11.4.263 effect class): two layers, and only the second is structural. (1) The runner marks itself a child subreaper (`prctl(PR_SET_CHILD_SUBREAPER)`) and proves it with a real orphan before the first mutant (`SUBREAPER OK: ...`; `--selftest-subreaper`), so a process orphaned by a test is adopted by the runner while the runner lives. Measured truth: when the runner itself is SIGKILLed, an orphaned test is adopted by `systemd --user` (or init), so the subreaper does NOT protect that case. (2) Every mutated and control copy of `scratch_root.py` gets an injected guard prologue that replaces `os.kill` and `os.killpg`: a real signal goes only to a process whose `/proc/PID/environ` carries this run's `SR_TAG`; any other target is written to the `SR_KILLREC` record as refused and is never signalled, whatever mutant (RP5, D3, N51) walks outside the tree. `--selftest-sigkill` proves it with a stand-in runner SIGKILLed mid-RP5 (the outsider stays untouched; with the guard off it is signalled), `--selftest-serial` pins the walk-root set that runs alone after the parallel pool, and `--selftest-tmpclean` pins the sweep of `/tmp/sr_t.<tag>`. A SIGTERM, SIGINT or SIGHUP to the runner also removes its own `srmut_` base (S2-4).
 
 A mutation run starts many test processes. The runner gives every mutant its own `TMPDIR` and `SR_TAG`, reaps (SIGKILL, single pids) every process that carries the tag after each test file, on SIGTERM, SIGINT, SIGHUP and at exit, and ends with `LEFTOVER processes tagged by this run: 0` (exit 3 otherwise); `test_scratch_root_py.py` asserts the same for its own processes.
 
-Last recorded runs: one full run of the 234 mutants on commit `c1791c23` (`--jobs 3`, sacrificial clone): killed 227, equivalent 6, survived 1 (`D14`, repaired by a test in `6ece6d18` and re-run: killed), leftover processes 0; the set was not re-run as one single full run on the final commit. Details: `docs/findings/scratch_root_decision_inventory_2026-12-18.md`.
+Last recorded runs (structural round 4, `--jobs 3`, fake HOME, `TMPDIR` and `HELIX_WORK_DIR` outside the checkout): one full run of the 270 mutants on the round-4 tree: killed 257, equivalent 10, survived 3 (`SBP4`, `SBP5`, `NM11`), leftover processes 0. The three were handled afterwards (`SBP4` judged equivalent with a proof, a test added for `SBP5` and for `NM11`) and the affected mutants re-run on the final tree: killed 8 of 9 selected, `SBP4` equivalent, survived 0; the final 270 were NOT re-run as one single full run after those last test additions. The mutation runner now also runs `tests/lib/test_storage_budget.sh` against every mutant copy (the floor library's own suite kills the floor-library mutants). Details: `docs/findings/scratch_root_decision_inventory_2026-12-18.md`.
 
 The judged-equivalent mutants and their reasons are listed in the `EQUIV` table of that file and, with the evidence, in the inventory.
 

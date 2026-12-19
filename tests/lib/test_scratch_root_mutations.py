@@ -15,12 +15,83 @@ LIB = HERE.parents[1] / "scripts" / "lib"
 sys.path.insert(0, str(LIB)); sys.path.insert(0, str(HERE))
 import scratch_root
 from test_scratch_root_py import tagged_pids, reap  # one reaper for the suite and for this runner (S1-3)
-# S2-3 (review hdr_s2, section 11.4.263 effect class): a mutant that widens the descendant walk (RP5: the parent's tree) must never reach the
-# user's session. A process orphaned while a probe of such a mutant still runs is re-parented to the nearest child SUBREAPER, so this runner
-# marks itself one: the orphan's parent is then this runner, and the walk stays inside this runner's own tree (never `systemd --user`).
+# S2-3 / R3-1 (reviews hdr_s2, hdr_s3, section 11.4.263 effect class): a mutant that widens the descendant walk (RP5: the parent's tree)
+# must never deliver a real signal to a process outside this run. Two layers, the second one is the structural one:
+#  1. while the runner lives it is a child SUBREAPER, so a process orphaned by a probe is adopted by the runner, not by `systemd --user`
+#     (a SIGKILL of the runner cannot be caught, so this layer alone is NOT enough: measured, review hdr_s3 R3-1);
+#  2. every mutated library copy carries a runner-injected GUARD (GUARD_PROLOGUE): os.kill and os.killpg of the mutated copy deliver a
+#     real signal ONLY to a process whose environment carries this run's SR_TAG (a process the tests started); any other target is
+#     recorded in SR_KILLREC and never signalled. So even an orphaned mutated cleanup that walks the whole user session signals nothing
+#     outside the tagged children. selftest_sigkill() proves it on a stand-in with the runner SIGKILLed mid-test, with a negative control.
 # The runner reaps the adopted zombies itself, but only the ones that are not a child it is waiting for (_CHILD_LOCK / _ACTIVE).
 _CHILD_LOCK = threading.Lock(); _ACTIVE = set()
 SERIAL = {"RP5_walk_parent_tree", "D3_self_not_excluded", "N51_py_k_gt_0"}  # walk-root mutants: run alone, after the parallel pool (they can see sibling mutants' tests)
+
+# Appended to the END of every mutated (and control) copy of scratch_root.py by with_guard(); never part of the shipped library.
+GUARD_PROLOGUE = r'''
+
+# --- runner-injected containment (review hdr_s3 R3-1) ------------------------------------------------------------------------------
+def _sr_install_guard():
+    import os as _o, pathlib as _p
+    real_kill = _o.kill
+
+    def tagged(pid):
+        tag = _o.environ.get("SR_TAG")
+        if not tag or pid <= 1:
+            return False
+        try:
+            return ("SR_TAG=" + tag).encode() in _p.Path("/proc/%d/environ" % pid).read_bytes().split(b"\0")
+        except OSError:
+            return False
+
+    def rec(kind, pid, sig):
+        f = _o.environ.get("SR_KILLREC")
+        if f:
+            try:
+                with open(f, "a") as h:
+                    h.write("%s pid=%d sig=%d\n" % (kind, pid, int(sig)))
+            except OSError:
+                pass
+
+    def kill(pid, sig):
+        if int(sig) == 0:
+            return real_kill(pid, sig)
+        if tagged(pid):
+            rec("real", pid, sig)
+            return real_kill(pid, sig)
+        rec("refused", pid, sig)
+
+    def killpg(pg, sig):
+        if pg <= 1:
+            rec("refused-pg", pg, sig)
+            return
+        for n in _o.listdir("/proc"):
+            if n.isdigit():
+                try:
+                    if int(_p.Path("/proc/%s/stat" % n).read_text().rsplit(")", 1)[1].split()[2]) == pg:
+                        kill(int(n), sig)
+                except (OSError, ValueError, IndexError):
+                    pass
+    _o.kill = kill
+    _o.killpg = killpg
+
+
+_sr_install_guard()
+'''
+
+
+def with_guard(text):
+    """The mutated or control scratch_root.py text plus the containment guard (appended, so no mutation target text or line number moves)."""
+    return text + GUARD_PROLOGUE
+
+
+def check_serial(serial=None):
+    """R3-8: every walk-root mutant (its replacement text walks from the parent or a non-self root, or is the D3/N51 self-exclusion ones)
+    must be in SERIAL. Returns the ids that are missing; [] when SERIAL is complete."""
+    serial = SERIAL if serial is None else serial
+    need = {m[0] for m in MUTANTS if m[1] == PY and m[3] and ("getppid" in str(m[3]) and "_descendants" in str(m[3]))}
+    need |= {"RP5_walk_parent_tree", "D3_self_not_excluded", "N51_py_k_gt_0"}
+    return sorted(need - set(serial))
 
 
 def become_subreaper():
@@ -110,6 +181,148 @@ def selftest_subreaper():
             pass
 
 
+SK_RUNNER = r'''
+import os, subprocess, sys, time
+p = subprocess.Popen([sys.executable, "-I", "-c", sys.argv[1], sys.argv[2]], stdin=sys.stdin, stdout=subprocess.PIPE, text=True)
+print(p.pid, p.stdout.readline().strip(), flush=True)
+time.sleep(600)
+'''
+SK_PROBE = r'''
+import sys
+sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
+import scratch_root
+b = scratch_root.make_base("sk_", 1024)
+print("READY " + b, flush=True)
+sys.stdin.read()
+'''
+
+
+def _stat_fields(pid):
+    try:
+        st = pathlib.Path("/proc", str(pid), "stat").read_text()
+        return st[st.rindex(")") + 2:].split()
+    except (OSError, ValueError):
+        return None
+
+
+def sigkill_scenario(base, guard, tag):
+    """R3-1: the runner is SIGKILLed while a probe of the RP5 mutant (cleanup walks the PARENT's tree) is alive. Stand-in tree, all of it ours:
+    S (this process, made a child subreaper = the stand-in for `systemd --user`) -> R (stand-in runner) -> P (probe with the RP5-mutated library),
+    plus O, an untagged sleep that is S's child (a process outside the tagged tree that the walk can see). R is SIGKILLed, P is adopted by S, then
+    P exits and its atexit cleanup walks S's tree. Returns (ok, message, record_lines, o_alive). With the guard, O must live and be recorded as
+    refused; without it (the negative control) O must be signalled: otherwise the walk never reached O and the scenario proved nothing.
+    Safety: P is released to exit only after its adoption by S is READ BACK; if S is not its parent, P is SIGKILLed (no atexit) instead."""
+    if not become_subreaper():
+        return False, "this process could not become a child subreaper", [], None
+    d = pathlib.Path(base, "sk_" + ("g" if guard else "n")); d.mkdir()
+    lib = d / "repo" / "scripts" / "lib"; lib.mkdir(parents=True); (d / "repo" / "config").mkdir()
+    work = d / "work"; work.mkdir(); pw = d / "pw"; pw.mkdir(); shim = d / "shim"; shim.mkdir(); (d / "home").mkdir()
+    for n in (SH, PY, SB):
+        shutil.copy2(LIB / n, lib / n)
+    (shim / "getent").write_text('#!/bin/sh\necho "x:x:$(id -u):$(id -g)::%s:/bin/sh"\n' % pw); (shim / "getent").chmod(0o755)
+    rp5 = [m for m in MUTANTS if m[0] == "RP5_walk_parent_tree"][0]
+    text = mutate((lib / PY).read_text(), rp5[2], rp5[3])
+    (lib / PY).write_text(with_guard(text) if guard else text)
+    rec = d / "killrec"
+    env = {"PATH": "%s:%s" % (shim, os.environ["PATH"]), "HOME": str(d / "home"), "TMPDIR": str(work), "HELIX_WORK_DIR": str(work),
+           "STORAGE_FLOOR_MIN_BYTES": "1024", "SR_TAG": tag, "SR_KILLREC": str(rec)}
+    outsider = subprocess.Popen(["sleep", "600"], env={"PATH": os.environ["PATH"]}, start_new_session=True)
+    r = subprocess.Popen([sys.executable, "-I", "-c", SK_RUNNER, SK_PROBE, str(lib)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
+    p_pid = None
+    try:
+        parts = r.stdout.readline().split()
+        if len(parts) != 3 or parts[1] != "READY":
+            return False, "the probe did not become ready: %r" % parts, [], None
+        p_pid = int(parts[0])
+        os.kill(r.pid, signal.SIGKILL); r.wait(10)  # the uncatchable kill of the stand-in runner (our own child, pid read back from Popen)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and (_stat_fields(p_pid) or ["", "-1"])[1] != str(os.getpid()):
+            time.sleep(0.05)
+        f = _stat_fields(p_pid)
+        if not f or f[1] != str(os.getpid()):
+            return False, "the orphaned probe was not adopted by this process (ppid %s): refusing to release it" % (f[1] if f else None), [], None
+        r.stdin.close()  # EOF on the probe's stdin: it exits and its atexit cleanup (the RP5 walk from its new parent, this process) runs
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline and pathlib.Path("/proc", str(p_pid)).exists():
+            reap_adopted(); time.sleep(0.05)
+        reap_adopted()
+        gone = not pathlib.Path("/proc", str(p_pid)).exists()
+        lines = rec.read_text().splitlines() if rec.exists() else []
+        o_alive = outsider.poll() is None
+        if not gone:
+            return False, "the probe did not exit", lines, o_alive
+        return True, "probe adopted by this process, exited; %d record lines" % len(lines), lines, o_alive
+    finally:
+        for q in (r, outsider):
+            try:
+                if q.poll() is None:
+                    q.kill()
+                q.wait(5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        if p_pid and pathlib.Path("/proc", str(p_pid)).exists():
+            f = _stat_fields(p_pid)
+            if f and f[1] == str(os.getpid()):
+                try:
+                    os.kill(p_pid, signal.SIGKILL)
+                except OSError:
+                    pass
+        reap_adopted()
+
+
+def selftest_sigkill(base):
+    """R3-1 pin. With the guard: the outsider lives, every non-tagged target of the RP5 walk is recorded as refused (and there is at least one:
+    the scenario is not vacuous), and no real signal went to a non-tagged pid. Negative control without the guard: the outsider is signalled
+    (so the walk does reach it and the instrument can see). Returns (ok, message)."""
+    tag = "srsk.%d" % os.getpid()
+    ok1, m1, lines, o_alive = sigkill_scenario(base, True, tag)
+    if not ok1:
+        return False, "guarded scenario: " + m1
+    refused = [l for l in lines if l.startswith("refused ")]
+    if not o_alive:
+        return False, "guarded scenario: the outsider was signalled"
+    if not refused:
+        return False, "guarded scenario is vacuous: the walk recorded no refused target (%d lines)" % len(lines)
+    ok2, m2, _l2, o_alive2 = sigkill_scenario(base, False, tag + ".n")
+    if not ok2:
+        return False, "negative control: " + m2
+    if o_alive2:
+        return False, "negative control: without the guard the outsider was NOT signalled, so this scenario cannot see an escape"
+    return True, "runner SIGKILLed mid-RP5: outsider untouched, %d targets recorded as refused; without the guard the outsider is signalled" % len(refused)
+
+
+def selftest_serial():
+    """R3-8: SERIAL holds every walk-root mutant, and the check can see a missing one (negative control: RP5 removed)."""
+    miss = check_serial()
+    neg = check_serial(SERIAL - {"RP5_walk_parent_tree"})
+    if miss:
+        return False, "SERIAL lacks %s" % miss
+    if neg != ["RP5_walk_parent_tree"]:
+        return False, "negative control: SERIAL without RP5 is not reported (got %s)" % neg
+    return True, "SERIAL holds every walk-root mutant; a SERIAL without RP5 is reported"
+
+
+def selftest_tmpclean():
+    """S2-5 pin: rm_tag_tmp removes /tmp/sr_t.<tag> by its exact name, leaves a same-prefix sibling and refuses a tag that is not a plain name."""
+    tag = "srtc.%d" % os.getpid()
+    mine, other = pathlib.Path("/tmp", "sr_t." + tag), pathlib.Path("/tmp", "sr_t." + tag + "x")
+    try:
+        mine.mkdir(); other.mkdir()
+        rm_tag_tmp(tag + "/../" + tag)  # not a plain name: nothing happens
+        if not (mine.is_dir() and other.is_dir()):
+            return False, "a tag that is not a plain name removed something"
+        rm_tag_tmp(tag)
+        if mine.exists():
+            return False, "the tagged directory was not removed"
+        if not other.is_dir():
+            return False, "a same-prefix sibling was removed"
+        return True, "rm_tag_tmp removes exactly /tmp/sr_t.<tag>"
+    finally:
+        for q in (mine, other):
+            if q.is_dir() and not q.is_symlink():
+                shutil.rmtree(q, ignore_errors=True)
+
+
 TAGS = []  # every SR_TAG this run handed out: reaped after each mutant, on a signal and at exit, and counted at the end
 
 SH, PY = "scratch_root.sh", "scratch_root.py"
@@ -166,9 +379,47 @@ MUTANTS = [
     ("V7_fixed_name", SH, 'd="$(mktemp -d -- "$base/${prefix}XXXXXXXX")"', 'd="$(mkdir -p -- "$base/${prefix}shared" && echo "$base/${prefix}shared")"', "fixed directory name, two callers share it (R5-5)"),
     ("V9_prefix_ownership", PY, ' or r not in _made:', ' or not any(r.startswith(m) for m in _made):', "ownership guard by string prefix (R5-2)"),
     ("R2_01_basename_ownership", PY, ' or r not in _made:', ' or os.path.basename(r) not in [os.path.basename(m) for m in _made]:', "reviewer R2_01 (S2-2): ownership judged by basename only"),
-    ("SB1_pct_total_octal", SB, '$(( 10#$total * 10#$pct / 100 ))', '$(( total * pct / 100 ))', "S2-1: percentage floor and volume size read as octal when zero-padded"),
-    ("SB2_pct_octal", SB, '$(( 10#$total * 10#$pct / 100 ))', '$(( 10#$total * pct / 100 ))', "S2-1: STORAGE_FLOOR_PCT=050 read as octal 40 (fail open)"),
-    ("SB3_total_octal", SB, '$(( 10#$total * 10#$pct / 100 ))', '$(( total * 10#$pct / 100 ))', "S2-13: a zero-padded volume size read as octal"),
+    # --- storage_budget.sh: ONE validated parser, every comparison reads normalised decimals (review hdr_s3 R3-3/R3-4/R3-7). One mutant per parse and comparison site.
+    ("SBN1_cap_19_digits", SB, '    [ "${#s}" -le 18 ] || return 1\n', '    [ "${#s}" -le 19 ] || return 1\n', "R3-7: the digit cap raised to 19 (a 19-digit value wraps)"),
+    ("SBN2_leading_zeros_kept", SB, '    local s="${1#"${1%%[!0]*}"}"\n    [ -n "$s" ] || s=0\n', '    local s="$1"\n    [ -n "$s" ] || s=0\n', "S2-1: leading zeros not stripped (050 stays 050 and is read as octal downstream)"),
+    ("SBN3_zero_fallback_dropped", SB, '    [ -n "$s" ] || s=0\n', '', "000 normalises to the empty string"),
+    ("SBN4_empty_accepted", SB, "    case \"${1:-}\" in ''|*[!0-9]*) return 1 ;; esac\n    local s=", "    case \"${1:-}\" in *[!0-9]*) return 1 ;; esac\n    local s=", "an empty value passes the parser"),
+    ("SBN5_nondigit_accepted", SB, "    case \"${1:-}\" in ''|*[!0-9]*) return 1 ;; esac\n    local s=", "    case \"${1:-}\" in '') return 1 ;; esac\n    local s=", "hex, a sign, whitespace pass the parser"),
+    ("SBK1_kbound_raised", SB, '[ "$n" -le 9007199254740991 ] || return 1', '[ "$n" -le 9223372036854775807 ] || return 1', "R3-7: the x1024 overflow bound raised to 2^63"),
+    ("SBK2_kbound_dropped", SB, '    [ "$n" -le 9007199254740991 ] || return 1\n', '', "R3-7: no overflow bound before x1024"),
+    ("SBK3_k_raw_value", SB, '    n="$( _storage_norm "${1:-}" )" || return 1\n', '    n="${1:-}"\n', "the 1024-block value used unparsed"),
+    ("SBD1_df_gnu_raw", SB, '    if n="$( _storage_norm "$v" )"; then printf \'%s\\n\' "$n"; return 0; fi\n    # an all-digit', '    if _storage_is_uint "$v"; then printf \'%s\\n\' "$v"; return 0; fi\n    # an all-digit', "df -B1 value printed as read (a padded value keeps its zeros)"),
+    ("SBD4_df_overlong_rescued", SB, '    case "$v" in \'\'|*[!0-9]*) : ;; *) return 1 ;; esac\n', '', "R3-7: an overlong df -B1 number is replaced by the POSIX form's answer"),
+    ("SBD2_dfPk_octal", SB, '    if v="$( _storage_k_to_bytes "$v" )"; then printf \'%s\\n\' "$v"; return 0; fi\n    rc=1', '    if _storage_is_uint "$v"; then printf \'%s\\n\' "$(( v * 1024 ))"; return 0; fi\n    rc=1', "R3-4 (reviewer R3_07): df -Pk fallback read as octal"),
+    ("SBD3_dfPk_no_bound", SB, '    if v="$( _storage_k_to_bytes "$v" )"; then printf \'%s\\n\' "$v"; return 0; fi\n    rc=1', '    if _storage_is_uint "$v"; then printf \'%s\\n\' "$(( 10#$v * 1024 ))"; return 0; fi\n    rc=1', "R3-7: df -Pk fallback multiplied without the overflow bound"),
+    ("SBU1_du_gnu_raw", SB, '        if v="$( _storage_norm "$v" )"; then printf \'%s\\n\' "$v"; return 0; fi\n', '        if _storage_is_uint "$v"; then printf \'%s\\n\' "$v"; return 0; fi\n', "du total printed as read"),
+    ("SBU2_dusk_octal", SB, '    if v="$( _storage_k_to_bytes "$v" )"; then printf \'%s\\n\' "$v"; return 0; fi\n    _storage_diag', '    if _storage_is_uint "$v"; then printf \'%s\\n\' "$(( v * 1024 ))"; return 0; fi\n    _storage_diag', "R3-4 (reviewer R3_19): du -sk fallback read as octal"),
+    ("SBU3_dusk_no_bound", SB, '    if v="$( _storage_k_to_bytes "$v" )"; then printf \'%s\\n\' "$v"; return 0; fi\n    _storage_diag', '    if _storage_is_uint "$v"; then printf \'%s\\n\' "$(( 10#$v * 1024 ))"; return 0; fi\n    _storage_diag', "R3-7: du -sk fallback multiplied without the overflow bound"),
+    ("SBF1_abs_raw", SB, '        abs="$( _storage_norm "$abs" )" ||', '        _storage_is_uint "$abs" ||', "the absolute floor printed as read"),
+    ("SBF2_pct_octal", SB, '        pct="$( _storage_norm "$pct" )" ||', '        _storage_is_uint "$pct" ||', "S2-1: STORAGE_FLOOR_PCT=050 read as octal 40 (fail open)"),
+    ("SBF3_pct_lo_zero", SB, '[ "$pct" -lt 1 ]', '[ "$pct" -lt 0 ]', "a percentage of 0 declares a floor of 0"),
+    ("SBF4_pct_hi_100", SB, '[ "$pct" -gt 99 ]', '[ "$pct" -gt 100 ]', "a percentage of 100 accepted"),
+    ("SBF5_pct_overflow_unguarded", SB, '        [ "$total" -le $(( 9223372036854775807 / 99 )) ] || { _storage_diag "storage_floor_bytes: volume total \'$total\' too large for a percentage floor"; return "$STORAGE_UNKNOWN"; }\n', '', "R3-7: total x pct wraps into a small floor"),
+    ("SBF6_pct_overflow_100", SB, '9223372036854775807 / 99 ))', '9223372036854775807 / 100 ))', "overflow bound computed for 100 percent"),
+    ("SBC1_floor_le", SB, '    if [ "$free" -lt "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$path\'', '    if [ "$free" -le "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$path\'', "equality violates the floor"),
+    ("SBC2_floor_arith_compare", SB, '    if [ "$free" -lt "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$path\'', '    if (( free < floor )); then\n        _storage_diag "free-space floor VIOLATED for \'$path\'', "R3-3 (reviewer): the floor compared with (( )) on the normalised operands"),
+    ("SBB1_budget_ge", SB, '    if [ "$used" -gt "$cap" ]; then', '    if [ "$used" -ge "$cap" ]; then', "usage equal to the budget is over"),
+    ("SBB2_budget_arith_compare", SB, '    if [ "$used" -gt "$cap" ]; then', '    if (( used > cap )); then', "the budget compared with (( )) on the normalised operands"),
+    ("SBB3_cap_raw", SB, '    cap="$( _storage_norm "$cap" )" ||', '    _storage_is_uint "$cap" ||', "the budget cap compared as read"),
+    ("SBE1_depth_raw", SB, '    depth="$( _storage_norm "$depth" )" ||', '    _storage_is_uint "$depth" ||', "the scan depth passed to find as read"),
+    ("SBP1_pre_floor_le", SB, '    if [ "$free" -lt "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$vol\'', '    if [ "$free" -le "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$vol\'', "preflight: equality violates the floor"),
+    ("SBP2_pre_floor_arith", SB, '    if [ "$free" -lt "$floor" ]; then\n        _storage_diag "free-space floor VIOLATED for \'$vol\'', '    if (( free < floor )); then\n        _storage_diag "free-space floor VIOLATED for \'$vol\'', "preflight: the floor compared with (( )) on the normalised operands"),
+    ("SBP3_pre_budget_ge", SB, '[ "$used" -gt "$budget" ]', '[ "$used" -ge "$budget" ]', "preflight: usage equal to the budget is over"),
+    ("SBP4_pre_budget_arith", SB, '[ "$used" -gt "$budget" ]', '(( used > budget ))', "preflight: the budget compared with (( )) on the normalised operands"),
+    ("SBP5_pre_budget_raw", SB, '            budget="$( _storage_norm "$budget" )" ||', '            _storage_is_uint "$budget" ||', "preflight: the budget used as read"),
+    # --- reviewer-authored mutants of review round 3 (hdr_s3), adopted verbatim; the SB ones are re-expressed above for the new parser
+    ("R3_01_walk_parent_chmod", PY, 'for dp, dn, _ in os.walk(r):', 'for dp, dn, _ in os.walk(os.path.dirname(r)):', "reviewer R3_01 (R3-2): cleanup chmod-walks the PARENT of the base (modes of foreign dirs changed)"),
+    ("R3_02_chmod_parent", PY, 'os.chmod(r, 0o700)  # the base itself', 'os.chmod(os.path.dirname(r), 0o700)  # the base itself', "reviewer R3_02: the parent of the base is chmodded instead of the base"),
+    ("R3_03_rmtree_parent", PY, 'shutil.rmtree(r, ignore_errors=True)', 'shutil.rmtree(os.path.dirname(r), ignore_errors=True)', "reviewer R3_03: deletion root is the PARENT of the base"),
+    ("R3_05_budget_ignores_floor", SH, 'if [ "$need" -gt $(( free - floor )) ]; then', 'if [ "$need" -gt $(( free )) ]; then', "reviewer R3_05: budget compared with free, not with free above the floor"),
+    ("R3_15_leaf_755", SH, 'chmod 700 -- "$d" ||', 'chmod 755 -- "$d" ||', "reviewer R3_15: leaf chmodded 0755"),
+    ("R3_17_all_dot_prefix_refused", SH, '|*/*|-*|..*) echo', '|*/*|-*|.*) echo', "reviewer R3_17: every dot prefix refused (over-refusal)"),
+    ("R3_18_overflow_unmapped", PY, 'except (ValueError, TypeError, OverflowError):  # nan', 'except (ValueError, TypeError):  # nan', "reviewer R3_18 (R3-5): need_bytes=inf raises a bare OverflowError"),
     ("V10_no_relist", PY, '    for sig in (signal.SIGTERM, signal.SIGKILL):\n        pids = _descendants(os.getpid())\n', '    first = _descendants(os.getpid())\n    for sig in (signal.SIGTERM, signal.SIGKILL):\n        pids = first\n', "SIGKILL pass reuses the SIGTERM list (R5-3)"),
     ("V11_no_uid_filter", PY, '            if os.stat("/proc/%s" % n).st_uid != me:\n                continue\n', '', "descendant walk without the uid filter (R5-15)"),
     # --- derived by this author across the inventory (docs/findings/scratch_root_decision_inventory_2026-12-18.md)
@@ -318,6 +569,11 @@ EQUIV = {
     "V1b_checkout_declared_unresolved": "the loop resolves each declared candidate (`c=$(realpath -m ...)`) BEFORE sr_validate, so `$r` and `$p` are the same string for a declared root; the R5-1 mutant is not reachable on this line (the undeclared line is V1, killed; the resolved-candidate cases are killed by N16)",
     "N17_ancestor_stop_dropped": "`/` always exists, so `[ ! -e \"$a\" ]` is false there and the walk ends without the second condition",
     "N50_py_sigterm_wait_only_if_pids": "with an empty list the wait loop tests `_descendants()` once, finds it empty and ends at once: the same result without the guard",
+    "SBC2_floor_arith_compare": "both operands are the output of _storage_norm (decimal, no leading zero, at most 18 digits, so below 2^63): `(( a < b ))` and `[ a -lt b ]` read the same two decimals and give the same answer; the diagnostic text is unchanged",
+    "SBB2_budget_arith_compare": "same proof as SBC2: used and cap are normalised decimals below 2^63, so `(( used > cap ))` equals `[ used -gt cap ]`",
+    "SBP2_pre_floor_arith": "same proof as SBC2: free and floor are printed by the normalising producers",
+    "SBP4_pre_budget_arith": "same proof as SBC2: used and budget are normalised decimals below 2^63, so `(( used > budget ))` equals `[ used -gt budget ]`",
+    "SBE1_depth_raw": "the validation is identical (is_uint is the same parser); the only difference is leading zeros in the value handed to `find -maxdepth`, which the host find (bfs) reads as decimal (measured: `find . -maxdepth 0002` runs and walks to depth 2); GNU find was not available to measure here (UNCONFIRMED), its depth argument is documented as a decimal number",
     "N51_py_k_gt_0": "pid 1 can be listed only as a child of a pid already in the todo list; init's parent is 0 and the walk starts at this process's own pid (above 1), so pid 1 is never reachable",
 }
 
@@ -375,12 +631,22 @@ def valid_syntax(path, kind):
     return subprocess.run(["bash", "-n", str(path)], capture_output=True).returncode == 0
 
 
+def rm_tag_tmp(tag):
+    """S2-5: test_scratch_root.sh makes /tmp/sr_t.<SR_TAG> (a directory in /tmp is the one thing a refusal test needs); a SIGKILLed test never removes it, so the
+    runner does, by that exact name, after each test file, on a signal and at exit. The tag is checked to be a plain name first; a symlink is never followed."""
+    if not tag or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-" for c in tag):
+        return
+    d = pathlib.Path("/tmp", "sr_t." + tag)
+    if d.is_dir() and not d.is_symlink():
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def run_tests(libdir, env, stop_on_kill=False):
-    """Both test files, each in its own session (setsid -w: a process-group signal from a mutant cannot reach this runner).
+    """The three test files (the floor library's own suite kills the floor-library mutants), each in its own session (setsid -w: a process-group signal from a mutant cannot reach this runner).
     With stop_on_kill the second file is skipped once the first one failed (the mutant is already killed)."""
     rc = []
     tag = env.get("SR_TAG")
-    for cmd in (["setsid", "-w", "bash", str(HERE / "test_scratch_root.sh")], ["setsid", "-w", sys.executable, "-I", str(HERE / "test_scratch_root_py.py")]):
+    for cmd in (["setsid", "-w", "bash", str(HERE / "test_scratch_root.sh")], ["setsid", "-w", sys.executable, "-I", str(HERE / "test_scratch_root_py.py")], ["setsid", "-w", "bash", str(HERE / "test_storage_budget.sh")]):
         if stop_on_kill and rc and rc[-1][0] != 0:
             rc.append((-1, ["not run: already killed"])); continue
         try:
@@ -390,6 +656,7 @@ def run_tests(libdir, env, stop_on_kill=False):
             rc.append((124, ["FAIL timeout"]))
         finally:
             if tag:
+                rm_tag_tmp(tag)
                 reap(tag)  # S1-3: after EVERY test file, whatever a broken stop logic or a hung probe left running (own session, orphan)
                 time.sleep(0.2); reap_adopted()  # S2-3: the killed orphans are zombies of this runner (subreaper) until reaped
     return rc
@@ -438,6 +705,17 @@ def main(argv):
             ok = line in DOC.read_text()
             print("docs/scripts/scratch_root.md %s the exact line above" % ("holds" if ok else "does NOT hold")); return 0 if ok else 1
         return 0
+    if "--selftest-tmpclean" in argv:
+        okk, msg = selftest_tmpclean(); print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
+    if "--selftest-serial" in argv:
+        okk, msg = selftest_serial(); print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
+    if "--selftest-sigkill" in argv:
+        base = scratch_root.make_or_exit("srsk_", 1 << 24)
+        try:
+            okk, msg = selftest_sigkill(base)
+        finally:
+            scratch_root.remove(base)
+        print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
     if "--selftest-subreaper" in argv:
         okk, msg = selftest_subreaper(); print(("SELFTEST OK: " if okk else "SELFTEST FAIL: ") + msg); return 0 if okk else 3
     bad = preflight()
@@ -449,13 +727,26 @@ def main(argv):
     print("SUBREAPER " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
     if not okk:
         return 3
+    okk, msg = selftest_tmpclean()
+    print("TMPCLEAN " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
+    if not okk:
+        return 3
+    okk, msg = selftest_serial()
+    print("SERIAL " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
+    if not okk:
+        return 3
     base = scratch_root.make_or_exit("srmut_", 1 << 26)
     fake = pathlib.Path(base, "fakehome"); fake.mkdir()
+    okk, msg = selftest_sigkill(base)  # R3-1: refuse to run mutants when the containment cannot be shown with the runner SIGKILLed
+    print("SIGKILL-CONTAINMENT " + ("OK: " if okk else "FAIL: ") + msg, flush=True)
+    if not okk:
+        scratch_root.remove(base); return 3
     env = dict(os.environ, HOME=str(fake), TMPDIR=base)
 
     def reap_all(*_):
         for t in TAGS:
             reap(t)
+            rm_tag_tmp(t)
         reap_adopted()
 
     def on_signal(n, f):  # a killed runner leaves nothing behind (S1-3), its own srmut_ base included (S2-4)
@@ -475,10 +766,11 @@ def main(argv):
         return dict(env, TMPDIR=str(t), SR_TAG=tag)
     try:
         ctl = pathlib.Path(base, "control"); ctl.mkdir()
-        for n in (SH, PY, "storage_budget.sh"):
+        for n in (SH, PY, SB):
             shutil.copy2(LIB / n, ctl / n)
+        (ctl / PY).write_text(with_guard((ctl / PY).read_text()))  # the control carries the same guard as every mutant
         res = run_tests(ctl, tag_env("srmut_control.%d" % os.getpid()))
-        print("CONTROL  shell rc=%d  python rc=%d" % (res[0][0], res[1][0]))
+        print("CONTROL  shell rc=%d  python rc=%d  storage_budget rc=%d" % (res[0][0], res[1][0], res[2][0]))
         if any(r[0] != 0 for r in res):
             print("BLIND: the unmutated copy fails; mutation results would mean nothing", res); return 2
         surv, invalid, rows = [], [], []
@@ -486,8 +778,9 @@ def main(argv):
         def one(m):
             mid, f, old, new, why = m
             d = pathlib.Path(base, mid); d.mkdir()
-            for n in (SH, PY, "storage_budget.sh"):
+            for n in (SH, PY, SB):
                 shutil.copy2(LIB / n, d / n)
+            (d / PY).write_text(with_guard((d / PY).read_text()))  # R3-1: appended before the mutation, which never touches the appended text
             extra = {}
             if f == CAL:
                 (d / "caller.sh").write_text(mutate(CALLER_PATH.read_text(), old, new)); target, kind = d / "caller.sh", "sh"

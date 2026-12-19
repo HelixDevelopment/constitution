@@ -7,7 +7,7 @@ runner tests/lib/test_scratch_root_mutations.py uses it). Cases: cleanup at norm
 processes of the probe are stopped (a child in its own session must not recreate files), unrelated processes are left alone, the
 ownership guard of the removal, the exit-code mapping (2 = BLIND, 1 = refused) and the copy base. Exit 0 all pass | 1 a case failed.
 """
-import os, pathlib, shutil, signal, subprocess, sys, tempfile, time
+import os, pathlib, shutil, signal, stat, subprocess, sys, tempfile, time
 
 sys.dont_write_bytecode = True
 HERE = pathlib.Path(__file__).resolve().parent
@@ -356,7 +356,7 @@ def main():
         os.environ.update(env)
         os.chmod(foreign, 0o700)
         m2 = sr.make_base("own2_", 1024); parent = os.path.dirname(m2); (pathlib.Path(parent) / "operator_file").write_text("x")
-        sib = pathlib.Path(parent) / "sibling_dir"; sib.mkdir(); (sib / "k").write_text("x")
+        sib = pathlib.Path(parent) / "sibling_dir"; sib.mkdir(); (sib / "k").write_text("x"); os.chmod(sib, 0o755)
         named = pathlib.Path(m2 + "x"); named.mkdir(); (named / "k").write_text("x")
         (pathlib.Path(m2) / "inner").mkdir(); (pathlib.Path(m2) / "inner" / "k").write_text("x")
         # S2-2: a directory with the SAME basename as a made base in a DIFFERENT parent is not owned (ownership is the whole resolved path)
@@ -386,8 +386,12 @@ def main():
            and os.path.isfile(os.path.join(m2, "inner", "k")) and os.path.isdir(m2),
            "remove() of the parent, a sibling, a same-prefix name, a subdirectory, '' or '/' deletes nothing (R5-2, V9)")
         ok(os.path.isfile(twin / "canary"), "remove() of a same-basename directory in another parent deletes nothing (S2-2, R2_01)")
+        modes0 = {str(q): stat.S_IMODE(os.stat(q).st_mode) for q in (sib, named, twin_parent, parent)}
         sr.remove(m2)
         ok(not os.path.exists(m2) and m2 not in sr._made, "remove() of a base it made removes it and forgets it")
+        # R3-2 (reviewer mutant R3_01): the removal's mode-fixing walk covers the base only; the modes of its siblings, of a same-prefix
+        # directory and of the parent are exactly what they were (a walk of the parent would chmod every own directory in the work area to 0700)
+        ok(modes0[str(sib)] == 0o755 and {k: stat.S_IMODE(os.stat(k).st_mode) for k in modes0} == modes0, "remove() changes no mode outside the base (sibling 0755 stays 0755, R3-2)")
         m3 = sr.make_base("own3_", 1024)
         sr.remove(m3 + "/.")
         ok(not os.path.exists(m3) and m3 not in sr._made, "remove() judges the resolved path: another spelling of a made base removes it")
@@ -419,7 +423,7 @@ def main():
         os.environ["STUB_OUT"] = str(real0 := box / "stubreal0"); real0.mkdir(); os.environ["STUB_RC"] = "0"
         ok(st.make_base("p_", 1024.0) == str(real0), "NEED_BYTES given as a float is passed as an integer")
         st._made.clear()
-        for bad in (float("nan"), "abc", None):  # S2-7: not an integer: ScratchBlind (exit 2 through make_or_exit), never a bare ValueError
+        for bad in (float("nan"), float("inf"), float("-inf"), "abc", None):  # S2-7: not an integer: ScratchBlind (exit 2 through make_or_exit), never a bare ValueError
             try:
                 st.make_base("p_", bad); got = None
             except st.ScratchBlind as e:
