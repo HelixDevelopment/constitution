@@ -42,7 +42,7 @@ M = [
     ("G18_outsider_untagged_check_dropped", R, '    if not o_alive:\n        return False, "guarded scenario: the outsider was signalled"', '    if False:\n        return False, "guarded scenario: the outsider was signalled"', "selftest"),
     ("G20_run_tests_guard_check_dropped", R, '    require_guard(libdir)  # F1\n', '', "selftest"),
     ("G21_prepare_copy_without_guard", R, '    (d / PY).write_text(with_guard((d / PY).read_text()))  # appended before any mutation', '    pass  # appended before any mutation', "selftest"),
-    ("G22_guardtag_negctl_dropped", R, '    if ok2:\n        return False, "negative control: a substring-matching guard', '    if False:\n        return False, "negative control: a substring-matching guard', "selftest"),
+    ("G22_guardtag_negctl_dropped", R, '        if ok2:\n            return False, "negative control (%s, %r', '        if False:\n            return False, "negative control (%s, %r', "selftest"),
     ("RV3_killpg_bypasses_tag", R, '                        kill(int(n), sig)\n', '                        real_kill(int(n), sig)\n', "selftest"),
     ("RV3b_killpg_group1_not_refused", R, '        if pg <= 1:\n', '        if pg < 0:\n', "selftest"),
     ("RV10_killrec_not_set", R, 'return dict(env, SR_TAG=tag, SR_KILLREC=str(pathlib.Path(base, tag + ".killrec")))', 'return dict(env, SR_TAG=tag)', "selftest"),
@@ -60,7 +60,7 @@ FULL_ORACLE = {
     "G7_one_copy_unguarded": (3, "does not end with the containment guard"),
     "G8_control_unguarded": (3, "does not end with the containment guard"),
     "RV10F_tag_env_without_killrec_in_run": (2, "BLIND: no kill record from the control run"),
-    "RV11_py_killrec_passthrough_dropped": (2, "BLIND: no kill record from the control run"),
+    "RV11_py_killrec_passthrough_dropped": (2, "BLIND: the unmutated copy fails"),  # the python suite asserts the pass-through itself
 }
 
 

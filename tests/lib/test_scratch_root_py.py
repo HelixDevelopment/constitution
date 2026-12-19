@@ -205,6 +205,7 @@ def main():
                "HELIX_WORK_DIR": str(work), "STORAGE_FLOOR_MIN_BYTES": "1024", "SR_TAG": tag}
         if os.environ.get("SR_KILLREC"):  # review hdr_s4 F3: the mutation runner's record file, so a guarded mutant's signals to the probes are recorded
             env["SR_KILLREC"] = os.environ["SR_KILLREC"]
+        ok(("SR_KILLREC" in env) == bool(os.environ.get("SR_KILLREC")), "the probe environment carries SR_KILLREC exactly when the runner set it (review hdr_r5 N3)")
 
         def start(mode, **over):
             e = dict(env, **over)

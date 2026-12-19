@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T02:10:00Z (revision 5: structural round 5, review hdr_s4: exact tag match, guard wiring, exact percentage bound, runner mutants; revision 4: structural round 4, review hdr_s3: one numeric parser, signal guard in the mutation run; revision 3: structural round 3, review hdr_s2) |
+| Last modified | 2026-12-19T13:00:00Z (revision 6: structural replacement round, review hdr_r5: class inventory, N8 decision, mutant count 282); 2026-12-19T02:10:00Z (revision 5: structural round 5, review hdr_s4: exact tag match, guard wiring, exact percentage bound, runner mutants; revision 4: structural round 4, review hdr_s3: one numeric parser, signal guard in the mutation run; revision 3: structural round 3, review hdr_s2) |
 | Status | active |
 | Scope | `scripts/lib/scratch_root.sh`, `scripts/lib/scratch_root.py`, the caller `tests/agents/pi/test_pi_live_matrix_logic.sh` |
 | Item | `CON-PENDING-HDR-MANIFEST` (placeholder, not an issued id) |
@@ -170,6 +170,24 @@ Hazard found while running it: the existing `remove('')` / `remove('/')` victims
 - A SIGKILL of the owning process leaves its bases in the work-data area (never in the checkout).
 - Inode exhaustion or quota on the declared volume as a cause of a failing `mkdir` (UNCONFIRMED, not measured).
 - `/dev/shm` and `/var/tmp` are accepted for scratch mode (R4-4, unchanged).
+
+## Structural replacement round (review hdr_r5)
+
+Class inventory (a property the doc claims that no test pins), answered by classes, not instances:
+
+| Class | Closed by |
+| --- | --- |
+| a guard on every CALL PATH of the guarded function list (`os.kill`, `os.killpg`) | `guarded_calls()` reads the list from the guard text; `--selftest-guardtag` runs one scenario and one negative control per path and fails when a path has none (N2: RV3, RV3b) |
+| the kill record is wired end to end | `tag_env_for()` pinned in `--selftest-verdicts`; a control run with no `real` line is BLIND (exit 2); the python suite asserts its own pass-through (N3: RV10, RV10b, RV10c, RV10F, RV11) |
+| the generated guide census follows every manifest row change | `test_scratch_root_runner_mutants.py --check-census` (exit 0 or 1) next to `--sync-guide` (N1) |
+| an oracle that can be true for the wrong reason | full-run mutants are judged by an exact exit code plus text per mutant (N6) |
+| a kill that proves nothing without a clean control | every mutant kind has an unmutated control that runs first (N7) |
+| stray log or scratch files in a commit | `r5tmp.log` removed (N4); runs write to the work-data location only |
+
+N8 (the percentage pre-check): decided as PINNED, not equivalent. The exit code is the same without the pre-check's decimal reading, but the
+run writes `value too great for base` or `division by 0` to stderr, so three shell cases assert a clean stderr for `09`, `0000000000000000008` and `0`, and the library
+mutants SRB4 (`-ge 0`) and SRB5 (`10#` dropped) are killed by them (real run, both KILLED). `010` and `050` read as octal in the pre-check give no stderr and the same exit code
+because `storage_floor_bytes` applies its own exact bound: that single reading stays equivalent, measured by the reviewer, and is not given a mutant of its own.
 
 ## Landing note (review hdr_s4 F8)
 
