@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-19T17:00:00Z |
+| Last modified | 2026-12-19T18:30:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger-v2` (local, unpushed), from `cfc75871`; backup ref `backup/g6-s5-pre` |
 | Round | One class-based round under review protocol v2, fresh budget (replaces a round 6 of the old approach) |
@@ -21,7 +21,7 @@
 | Id | Disposition |
 | --- | --- |
 | G6S-R5-1 | A failure to make the extractor-output file is an unmeasured PDF arm routed through `decide()`: a proven defect stays a FAIL (disclosed), a defect-free tree is BLIND. The post-loop "walk ended early" arm takes the same route. Pinned by probe `scratchdefect` and mutant V1. |
-| G6S-R5-2 | The twin is compared with its own title: an HTML twin must have an `<h1>` element whose normalised text equals the source H1 (any `<h1>`, because pandoc emits a title-metadata `<h1>` first); a PDF twin must have a run of whole lines equal to it that STARTS within the first 4 non-empty lines of its text (round 6 fix round 1, G6V2-R1-2; before that the run was accepted anywhere, so 21 of 182 cross pairs of the real PDFs passed). The normaliser keeps non-ASCII letters (UTF-8 punctuation folded). Pinned by probes `otherdoc`, `pandoctitle`, `nonascii`, `pdfsub` and mutants N1, N2, N3, N6. |
+| G6S-R5-2 | The twin is compared with its own title: an HTML twin must have an `<h1>` element whose normalised text equals the source H1 (any `<h1>`, because pandoc emits a title-metadata `<h1>` first); a PDF twin must have a layout block (`pdftotext -bbox-layout`, first 2 pages) equal to it, set in the largest type (fix round 2, G6V2-B; fix round 1 used a lead window of 4 text lines, which failed correct twins with front matter; before that the run was accepted anywhere, so 21 of 182 cross pairs of the real PDFs passed). The normaliser keeps non-ASCII letters (UTF-8 punctuation folded). Pinned by probes `otherdoc`, `pandoctitle`, `nonascii`, `pdfsub` and mutants N1, N2, N3, N6. |
 | G6S-R5-3 | All 19 reviewer mutants are replayable files in `scripts/gates/cm_exported_doc_visually_validated_mutants/`, each with a probe, replayed by `cm_exported_doc_visually_validated_reviewer_mutants_test.sh`; 27 mutants of the round-6 changes are in the index (the 19 plus 8 more), and fix round 1 adds 18 (see [Fix round 1](#fix-round-1-review-g6v2-r1)). |
 | G6S-R5-4 | TRP1 is killed by signal injection (probe `termtrap`); the false equivalence claim was removed. |
 | G6S-R5-5 | An equivalence is reported only when a cell really ran (`XC_RAN`). |
@@ -58,8 +58,26 @@ Review of `3cb92e11` gave NO-GO (backup ref `backup/g6-r1-pre`). Class fixes:
 | G6V2-R1-12 | The replay test has a row in `config/full_suite_manifest.tsv` and a row in `config/constitution_rules_sweep.tsv`. |
 | G6V2-R1-14 | The second `UM1` is renamed `UM7`. |
 
-Not fixed here (follow-ups, placeholder names, no ids minted): R1-4 (PDF join and position are now pinned by fixtures `p_pdfwrap` and `p_pdftitle2`, so only the live-tree dependence note remains: closed), R1-7 (a link or image in the H1: `CON-PENDING-G6-R1-7-LINK-IN-H1`), R1-8 (`<h1>` inside an HTML comment: `CON-PENDING-G6-R1-8-HTML-COMMENT`), R1-10 (header definition of NO-H1 and the "must appear in the rendered bytes" message text: `CON-PENDING-G6-R1-10-GATE-WORDING`), R1-13 (replay probes compare exit code and token only: `CON-PENDING-G6-R1-13-PROBE-TEXT`). Known limit: the PDF lead window of 4 lines is a measured choice (all 14 real PDFs start within 2), not a proof for every renderer.
+Not fixed here (follow-ups, placeholder names, no ids minted): R1-4 (PDF join and position are now pinned by fixtures `p_pdfwrap` and `p_pdftitle2`, so only the live-tree dependence note remains: closed), R1-7 (a link or image in the H1: `CON-PENDING-G6-R1-7-LINK-IN-H1`), R1-8 (`<h1>` inside an HTML comment: `CON-PENDING-G6-R1-8-HTML-COMMENT`), R1-10 (header definition of NO-H1 and the "must appear in the rendered bytes" message text: `CON-PENDING-G6-R1-10-GATE-WORDING`), R1-13 (replay probes compare exit code and token only: `CON-PENDING-G6-R1-13-PROBE-TEXT`). The lead window of 4 lines named in G6V2-R1-2 was replaced in fix round 2.
 
 ## Trailer restatement (R5-14)
 
 History is not rewritten. Commits `180d87a2`, `854da404`, `137cc111`, `942f2af2` carry `Roadmap-Item: UNFILED - owed (triage group 6)` and `6709f823`, `6092c458` carry no `Roadmap-Item` trailer; all six belong to `Roadmap-Item: CON-PENDING-TRIAGE-G6`, restated here and in the trailer of this round's commits.
+
+## Fix round 2 (review G6V2-B, second independent reviewer, NO-GO on `ca7f2625`)
+
+Class: PDF identity was decided by line counts and containment, and the file-name title counted as identity. Fixed by class, not by instance: the PDF identity is now structural.
+
+| Id | Finding and fix |
+| --- | --- |
+| G6V2-B-1 | Regression: the 4-line lead window failed correct twins (YAML front matter, a three-line notice above the H1; the exporter reads `-f markdown-yaml_metadata_block`, so the front matter is rendered as text). The window is deleted. A PDF twin is read through `pdftotext -bbox-layout`; its H1 must equal a whole layout block. |
+| G6V2-B-2 | False PASS: pandoc's `<h1 class="title">` (built from the file name) and the first PDF block (the same stem) counted as identity, so two documents with one file name (the §11.4.153 Status files) passed as each other's twin. Both are now excluded from identity. |
+| G6V2-B-3 | False PASS: a whole line that is a prefix of a longer wrapped title was accepted. Equality with a whole block replaces line runs; a wrapped title is one block. |
+| G6V2-B-5 | The first 20 s extraction limit bit on long documents: only the first 2 pages are extracted (`-l 2`). |
+| G6V2-B-6 | Lead and branch fixtures pinned by exporter-rendered documents `e_ok`, `e_fm`, `e_notice`, `e_long`, `e_wrapsib`, `e_samename_html`, `e_samename_pdf`, `e_bodyblock` and the plain fixtures `f_fenceind`, `f_fmanywhere`. |
+| G6V2-B-7 | Guide claims corrected in `docs/scripts/cm_exported_doc_visually_validated.md`. |
+| own | The first version of the block rule accepted 12 of 182 cross pairs of the real documents (a body block reading `Fixed` or `Issues` equals the H1 of the documents with that name). Found by the cross-pair matrix; closed by requiring the matching block to be set in the largest type of the first 2 pages (mutant P6, probe `e_bodyblock`). |
+
+Reviewer mutants: RB04, RB08 and RB10 are adopted and killed (RB04-pdf-blockprefix, RB08-fence-unindent, RB10-fm-anywhere). RB01 and RB02 (lead window 5 and 2) target a constant that no longer exists; P4 (a lead window of 2 blocks) takes their place. New mutants P2, P3, P5, P6. Obsolete and deleted: X07, X08, A1; N6 re-pointed.
+
+Follow-ups, placeholder names, no ids minted (allocator not landed): B-4 inline Markdown in the H1 joins `CON-PENDING-G6-R1-7-LINK-IN-H1`; B-8 (follow-ups carry no real id, owner or deadline: R5-12); nits: a setext H1 over a multi-line paragraph, a BOM at the start of a source, CJK wrap joining, no runtime negative control of the PDF matcher (`CON-PENDING-G6-V2-PDF-MATCHER-NEEDLE`), `$root` unquoted in the `${md#$root/}` pattern.

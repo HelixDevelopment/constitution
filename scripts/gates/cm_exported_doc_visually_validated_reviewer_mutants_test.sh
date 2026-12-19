@@ -81,7 +81,7 @@ mkfx_pdfchecked(){ mkpair "$FX/pdfchecked/a" "Alpha Report" "Alpha Report" "Alph
 mkfx_pdftrust() { mkpair "$FX/pdftrust/a" "Alpha Report" "Alpha Report" "Something Else Entirely"; }
 mkfx_otherdoc() { mkpair "$FX/otherdoc/a" "Notes" "Footnotes and Errata"; }
 mkfx_pandoctitle(){ mkdir -p "$FX/pandoctitle/a"; printf '# Alpha Report\n\nbody\n' > "$FX/pandoctitle/a/doc.md"
-    { printf '<html><body><h1 class="title">doc</h1>\n<h1 id="alpha-report">Alpha Report</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/pandoctitle/a/doc.html"; }
+    { printf '<html><body><h1 class="title">doc</h1>\n<h1>Introduction</h1><h1 id="alpha-report">Alpha Report</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/pandoctitle/a/doc.html"; }
 mkfx_nonascii() { mkdir -p "$FX/nonascii/a" "$FX/nonascii/b"; printf '# Заголовок\n\nbody\n' > "$FX/nonascii/a/doc.md"; write_html "$FX/nonascii/a/doc.html" 'Заголовок'
     printf '# Заголовок Notes\n\nbody\n' > "$FX/nonascii/b/doc.md"; write_html "$FX/nonascii/b/doc.html" 'Другое Notes'; }
 mkfx_pdfsub()   { mkpair "$FX/pdfsub/a" "Notes" "Notes" "Footnotes and Errata"; }
@@ -104,19 +104,33 @@ mkfx_f_crlf()   { mkdoc f_crlf 'Alpha Report\r\n============\r\n\r\nbody\r\n'; m
 mkfx_shift2()   { :; }
 mkfx_sigpipe()  { mkdir -p "$FX/sigpipe/a"; printf '# Alpha Report\n\nbody\n' > "$FX/sigpipe/a/doc.md"
     { printf '<html><body><h1 id="alpha-report">Alpha Report</h1>\n'; local i; for i in $(seq 1 1200); do printf '<h1>Section %05d</h1>\n' "$i"; done; printf '</body></html>\n'; } > "$FX/sigpipe/a/doc.html"; }
-# a PDF with several text lines (top to bottom); the title lines of a pandoc PDF come first
-mkpdfn() { local f="$1"; shift; local content="BT /F1 12 Tf 10 380 Td 14 TL" l
-    for l in "$@"; do content="$content ($l) '"; done; content="$content ET"
-    { printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
-      printf '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n'
-      printf '4 0 obj<</Length %s>>stream\n%s\nendstream endobj\n' "${#content}" "$content"
-      printf '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n'
-      printf '%%'; head -c 1300 /dev/zero | tr '\0' 'x'; printf '\n'
-      printf 'trailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n'; } > "$f"; }
-mkfx_p_pdflead()  { mkpair "$FX/p_pdflead/a" "Alpha Report" "Alpha Report"; mkpdfn "$FX/p_pdflead/a/doc.pdf" "README" "Helix Constitution" "intro" "more" "text" "Alpha Report" "tail"; }
-mkfx_p_pdftitle2(){ mkpair "$FX/p_pdftitle2/a" "Alpha Report" "Alpha Report"; mkpdfn "$FX/p_pdftitle2/a/doc.pdf" "doc" "Alpha Report" "body text"; }
-mkfx_p_pdfwrap()  { mkpair "$FX/p_pdfwrap/a" "Alpha Report" "Alpha Report"; mkpdfn "$FX/p_pdfwrap/a/doc.pdf" "doc" "Alpha" "Report" "body text"; }
-for _p in f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_h1case f_nument f_second f_crlf shift2 sigpipe p_pdflead p_pdftitle2 p_pdfwrap entity code digit htmlfloor pdffloor walkfail qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc pandoctitle nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
+# documents rendered by the repository exporter's own commands (pandoc -> sanitizer -> weasyprint; scripts/testing/export_docs_formats.sh), so the
+# PDF block structure under test is the one the real exporter makes (G6V2-B-1..B-3)
+have_exp=0; SANITIZER="$HERE/../testing/escape_unknown_html_tags.py"
+{ command -v pandoc && command -v weasyprint && command -v python3; } >/dev/null 2>&1 && [ -f "$SANITIZER" ] && have_exp=1
+export_as() { # <source.md> <destination without extension>: the .html and .pdf twins, titled with the DESTINATION's file stem
+    local src="$1" dest="$2" t="$WORK/exp.$RANDOM$RANDOM"; mkdir -p "$t"
+    pandoc --standalone -f markdown-yaml_metadata_block -t html5 --metadata "title=$(basename "$dest")" -o "$t/raw.html" "$src" 2>/dev/null \
+        && python3 "$SANITIZER" "$t/raw.html" >"$t/out.html" 2>/dev/null && weasyprint "$t/out.html" "$t/out.pdf" 2>/dev/null \
+        && cp -- "$t/out.html" "$dest.html" && cp -- "$t/out.pdf" "$dest.pdf"
+    local rc=$?; rm -rf -- "${t:?}"; return $rc; }
+mkexp() { # <fixture> <stem> <markdown text>: Stem.md and its exported twins
+    local d="$FX/$1"; mkdir -p "$d"; printf -- '%b' "$3" > "$d/$2.md"; export_as "$d/$2.md" "$d/$2"; }
+# other_twin <fixture> <stem> <other markdown> <html|pdf>: replace one twin of the fixture by the twin of ANOTHER document with the same file name
+other_twin() { local d="$FX/$1" o="$FX/$1/o"; mkdir -p "$o"; printf -- '%b' "$3" > "$o/$2.md"; export_as "$o/$2.md" "$o/$2"; cp -- "$o/$2.$4" "$d/$2.$4"; rm -rf -- "${o:?}"; }
+mkfx_e_ok()    { mkexp e_ok Status '# Status\n\nbody\n'; }
+mkfx_e_fm()    { mkexp e_fm doc '---\nlayout: page\ntitle: Alpha Report\nnav_order: 3\npermalink: /alpha/\n---\n# Alpha Report\n\nBody text here.\n'; }
+mkfx_e_notice(){ mkexp e_notice doc '> Generated file. Do not edit by hand.\n> Regenerate it with the exporter script of the project.\n> Source of truth: the tracker database.\n\n# Alpha Report\n\nBody text here.\n'; }
+mkfx_e_long()  { mkexp e_long doc '# A Very Long Document Title That Certainly Wraps Across Several Lines In The Rendered Portable Document Format Output\n\nbody\n'; }
+mkfx_e_wrapsib(){ mkexp e_wrapsib Status '# CodeGraph — Status\n\nbody\n'; other_twin e_wrapsib Status '# CodeGraph — Status Summarisation\n\nbody\n' pdf; }
+mkfx_e_samename_html(){ mkexp e_samename_html Status '# Status\n\nbody\n'; other_twin e_samename_html Status '# Feature B Status\n\nbody\n' html; }
+mkfx_e_samename_pdf(){ mkexp e_samename_pdf Status '# Status\n\nbody\n'; other_twin e_samename_pdf Status '# Feature B Status\n\nbody\n' pdf; }
+mkfx_e_bodyblock(){ mkexp e_bodyblock Fixed '# Fixed\n\nbody\n'; other_twin e_bodyblock Fixed '# Other Doc\n\nFixed\n\nbody\n' pdf; }
+mkfx_f_fenceind(){ mkdoc f_fenceind '  ```\n# Code Line\n  ```\n# Alpha Report\n\nbody\n'; }
+mkfx_f_fmanywhere(){ mkdoc f_fmanywhere 'An introduction paragraph.\n\n---\n\n# Alpha Report\n\nbody\n'; }
+for _p in f_fenceind f_fmanywhere f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_h1case f_nument f_second f_crlf shift2 sigpipe entity code digit htmlfloor pdffloor walkfail qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc pandoctitle nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
+unset _p
+if [ "$have_exp" -eq 1 ]; then for _p in e_ok e_fm e_notice e_long e_wrapsib e_samename_html e_samename_pdf e_bodyblock; do mk_once "$_p"; done; fi
 unset _p
 
 # a bash gate copy that sends TERM to itself just before the statement matching $2 (a deterministic signal injection)
@@ -140,9 +154,10 @@ probe() { # <probe> <gate> -> prints the outcome line
         scratchdefect) PATH="$FX/scratchdefect/shim:$PATH" run "$g" --root "$FX/scratchdefect" --quiet; res ;;
         shift) RUN_TO=8 run "$g" --no-pdf --root; res ;;
         shift2) RUN_TO=8 run "$g" --no-pdf --min-bytes; res ;;
-        f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_second) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
+        f_setext|f_fenceind|f_fmanywhere|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_second) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
         f_crlf) run "$g" --root "$FX/f_crlf" --no-pdf --quiet; res ;;
-        p_pdflead|p_pdftitle2|p_pdfwrap) run "$g" --root "$FX/$p" --quiet; res ;;
+        e_ok|e_fm|e_notice|e_long|e_wrapsib|e_samename_pdf|e_bodyblock) run "$g" --root "$FX/$p" --quiet; res ;;
+        e_samename_html) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
         sigpipe) local i npass=0; for i in $(seq 1 20); do run "$g" --root "$FX/sigpipe" --no-pdf --quiet; [ "$TOK" = PASS ] && npass=$((npass + 1)); done; echo "pass-of-20=$npass" ;;
         termwalk) inject_copy "$g" "mapfile" "$WORK/inj_walk.sh"; run "$WORK/inj_walk.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
         termtrap) inject_copy "$g" "trap cleanup EXIT" "$WORK/inj_trap.sh"; run "$WORK/inj_trap.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
@@ -164,8 +179,8 @@ probe() { # <probe> <gate> -> prints the outcome line
 }
 # the documented outcome of each probe on the INTACT gate
 expect() { case "$1" in
-    entity|code|h2first|pandoctitle|htmlfloor|pdffloor|pdftrust_unused|f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_crlf|p_pdftitle2|p_pdfwrap) echo 'rc=0 tok=PASS' ;;
-    f_second|p_pdflead) echo 'rc=1 tok=FAIL' ;;
+    entity|code|h2first|pandoctitle|htmlfloor|pdffloor|pdftrust_unused|f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_crlf|f_fenceind|f_fmanywhere|e_ok|e_fm|e_notice|e_long) echo 'rc=0 tok=PASS' ;;
+    f_second|e_wrapsib|e_samename_html|e_samename_pdf|e_bodyblock) echo 'rc=1 tok=FAIL' ;;
     shift2) echo 'rc=2 tok=BLIND' ;;
     sigpipe) echo 'pass-of-20=20' ;;
     digit|otherdoc|qareports|github|pdfsub|pdftrust) echo 'rc=1 tok=FAIL' ;;
@@ -184,7 +199,8 @@ expect() { case "$1" in
 esac; }
 needs() { # <probe> -> prints a reason when this host cannot run it
     case "$1" in
-        pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect|p_pdflead|p_pdftitle2|p_pdfwrap) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
+        pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect|e_ok|e_fm|e_notice|e_long|e_wrapsib|e_samename_pdf|e_bodyblock) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
+        e_samename_html) [ "$have_exp" -eq 1 ] || echo "pandoc, weasyprint or python3 is absent" ;;
         walkfail) [ "$is_root" -eq 0 ] || echo "running as root: chmod 000 does not make a directory unreadable" ;;
         groupterm) command -v setsid >/dev/null 2>&1 || echo "setsid is absent" ;;
     esac; }

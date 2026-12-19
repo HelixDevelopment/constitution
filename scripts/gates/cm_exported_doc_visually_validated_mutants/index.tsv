@@ -24,7 +24,6 @@ N2-first-h1	pandoctitle	only the first <h1> element is compared
 N3-asciionly	nonascii	normaliser drops every non-ASCII byte again
 N4-shiftguard	shift	a missing value after --root is not refused
 N5-childtrap	groupterm	the creating child no longer ignores HUP INT TERM
-N6-pdfwhole	pdfsub	PDF compared by searching the phrase anywhere in its flat text
 TRP1-lateexittrap	termtrap	exit trap armed after the creation-time handlers are cleared (a TERM in that window leaves the scratch directory; the round-5 'equivalent' that is not)
 X01-setext-off	f_setext	setext H1 no longer read
 X02-frontmatter-off	f_fm	front matter no longer skipped
@@ -32,8 +31,6 @@ X03-fence-off	f_fence	fenced code lines no longer skipped
 X04-tab-off	f_tab	'#<TAB>' H1 no longer read
 X05-indent-any	f_indent	any indentation accepted for an ATX H1
 X06-minbytes-noguard	shift2	--min-bytes shift guard removed (the gate hangs)
-X07-pdf-nojoin	p_pdfwrap	PDF wrapped title no longer joined from lines
-X08-pdf-firstline	p_pdftitle2	PDF run only from the first line
 X09-h1tag-casesens	f_h1case	<h1> tag match case-sensitive
 X10-genpunct-fold-off	entity	UTF-8 punctuation fold dropped
 X11-fm-dots-off	f_fmdots	front matter closed only by ---
@@ -41,6 +38,14 @@ X12-numeric-entity-off	f_nument	numeric entities no longer folded
 X13-h1-all-headings	f_second	every # heading taken as the H1 (false PASS)
 X14-control-substring-h1	otherdoc	HTML identity by substring
 S1-sigpipe-q	sigpipe	early-exiting grep -q under pipefail (SIGPIPE 141: false H1-ABSENT)
-A1-pdf-noanchor	p_pdflead	PDF run accepted anywhere in the text again
 C1-crlf-off	f_crlf	CRLF not stripped in h1_of
 F1-fence-anyclose	f_fencemix	a fence closes on any fence line
+N6-pdfwhole	e_wrapsib	PDF compared by searching the phrase anywhere inside a block (a longer sibling title accepted)
+RB04-pdf-blockprefix	e_wrapsib	PDF block accepted when the H1 is only a prefix of it (reviewer mutant RB04)
+P2-stem-not-skipped	e_samename_pdf	the stem-title block of the PDF counts as identity
+P3-h1title-not-skipped	e_samename_html	the pandoc <h1 class="title"> stem element counts as identity
+P4-pdf-leadwindow	e_notice	PDF identity searched only in the first 2 blocks (a lead window; replaces reviewer mutants RB01/RB02)
+P5-pdf-nojoin	e_long	words of a PDF layout block not joined into one string
+RB08-fence-unindent	f_fenceind	an indented fence opener no longer recognised (reviewer mutant RB08)
+RB10-fm-anywhere	f_fmanywhere	front matter opened by a --- anywhere before the first heading (reviewer mutant RB10)
+P6-pdf-noheight	e_bodyblock	PDF block accepted although it is not set in the largest type (a body cell equal to the H1)

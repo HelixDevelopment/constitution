@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T17:00:00Z |
+| Last modified | 2026-12-19T18:27:02Z |
 | Status | active |
 
 ## Table of contents
@@ -87,7 +87,7 @@ complete. See [the mutation test guide](cm_exported_doc_visually_validated_mutat
 ## Round-6 behaviour notes (review protocol v2, G6S-R5)
 
 - Every exit that can follow a recorded defect goes through `decide()`. A scratch file that cannot be made for the extractor output, or a walk that ends early, is an unmeasured arm: with a proven defect the verdict is FAIL (the unmeasured arm is disclosed), without one it is BLIND.
-- Identity: an HTML twin passes only when some `<h1>` element's normalised text equals the source H1 (the title-metadata `<h1>` pandoc emits first does not hide the document's own); a PDF twin passes only when a run of whole extracted lines equals it AND that run starts within the first 4 non-empty lines of the extracted text (`PDF_LEAD_LINES`: a pandoc PDF opens with the file-stem title, then the H1). A twin of another document whose text merely contains the phrase, anywhere, FAILs. A longer twin that only contains the H1 is a defect (H1-ABSENT). Letters outside ASCII are compared; UTF-8 punctuation is folded like ASCII punctuation.
+- Identity: an HTML twin passes only when some `<h1>` element equals the source H1 after normalisation; the `<h1 class="title">` element pandoc builds from the FILE NAME is skipped, it is never identity. A PDF twin passes only when some LAYOUT BLOCK of its first 2 pages (`pdftotext -bbox-layout`; a wrapped title is one block of several lines) equals the H1 whole AND that block is set in the largest type of those pages (a body cell reading the same words is not the heading). The first block, when it equals the file stem (pandoc's title-metadata block), is skipped. There is no line count, lead window, prefix or containment rule: front matter or a notice above the H1 does not change the verdict (G6V2-B-1), a longer sibling title that merely begins with the H1 FAILs (B-3), and two documents sharing one file name do not pass as each other's twin (B-2). Letters outside ASCII are compared; UTF-8 punctuation is folded like ASCII punctuation.
 - The source H1 is read as `# T`, `#<TAB>T`, up to three leading spaces, or a setext line; YAML front matter and fenced code are skipped.
 - `--root` or `--min-bytes` as the last argument is BLIND USAGE (it used to loop forever). The scratch-creating child ignores HUP, INT and TERM, so a signal sent to the whole process group (Ctrl-C) leaves nothing in TMPDIR.
-- Known limits, unchanged: letters written as entities other than the five ASCII ones are folded to a space on the twin side; a PDF whose first lines carry a running header is compared by whole-line runs that must start within the first 4 non-empty lines, so a title that begins later than that is a false FAIL (a renderer with a longer header block needs `PDF_LEAD_LINES` raised). The `grep` stages of the gate never exit early inside a pipeline (SIGPIPE under `pipefail`, G6V2-R1-1).
+- Known limits: letters written as entities other than the five ASCII ones are folded to a space on the twin side; only the first 2 pages are read, so a title that begins after page 2 is a false FAIL; the largest-type rule assumes the H1 is the largest type of the first 2 pages (true for the exporter's stylesheet, a different stylesheet is UNCONFIRMED); a CJK title that wraps is joined with a space and so may differ from the source (UNCONFIRMED, not measured); a source heading carrying inline Markdown (a link, emphasis) is compared as written after the same normalisation and may differ from the rendered text (follow-up `CON-PENDING-G6-R1-7-LINK-IN-H1`). The `grep` stages of the gate never exit early inside a pipeline (SIGPIPE under `pipefail`, G6V2-R1-1); the `grep ... >/dev/null` form relies on GNU grep 2.27 or later reading all of its input. There is no runtime negative control of the PDF matcher itself (only the extractor probe); that is a follow-up (`CON-PENDING-G6-V2-PDF-MATCHER-NEEDLE`).

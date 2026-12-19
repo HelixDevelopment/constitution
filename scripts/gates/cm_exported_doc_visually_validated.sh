@@ -170,9 +170,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -uo pipefail
 
 GATE="CM-EXPORTED-DOC-VISUALLY-VALIDATED"
-# PDF identity is positional: the H1 (a run of whole extracted lines) must START within the first PDF_LEAD_LINES non-empty lines of the
-# extracted text (a pandoc PDF opens with the file-stem title line, then the document's own H1). G6V2-R1-2.
-PDF_LEAD_LINES=4
+# PDF identity is STRUCTURAL (round 6, fix round 2: G6V2-B-1..B-3): the H1 must EQUAL one whole layout block of the PDF's first two pages
+# (`pdftotext -bbox-layout`; a wrapped title is one block of several lines), and the file-stem title block that pandoc puts first
+# (`--metadata title=<stem>`) is not identity. No line count, no containment, no prefix.
+PDF_PAGES=2
 ANCHOR="11.4.168"
 
 blind()   { local sub="$1"; shift; echo "⚠ $GATE: BLIND (exit 2, $sub) — $*"; echo "BLIND $GATE $sub — $*"; exit 2; }
@@ -264,7 +265,8 @@ h1_of() {
 }
 # html_titles — the text of EVERY <h1> element of the HTML on stdin, one per line (a twin is compared with its OWN headings, never
 # searched for the phrase anywhere in its text: G6S-R5-2). A renderer may emit a title-metadata <h1> (pandoc: `<h1 class="title">`,
-# from the file name) before the document's own H1, so the H1 must equal ANY heading-1 element, not only the first. Case-insensitive tag
+# made from the FILE NAME) before the document's own H1: that element is NOT identity (G6V2-B-2: two documents with one file name would
+# pass as each other's twin), so it is skipped, and the H1 must equal ANY other heading-1 element, not only the first. Case-insensitive tag
 # name, attributes allowed, may span lines.
 html_titles() {
     LC_ALL=C tr '\n\r' '  ' | LC_ALL=C awk '{
@@ -272,35 +274,48 @@ html_titles() {
         while (match(substr(l, pos), /<h1[ \t>\/]/)) {
             i = pos + RSTART - 1; rest = substr($0, i); j = index(rest, ">")
             if (j == 0) break
+            tag = tolower(substr(rest, 1, j)); skip = (tag ~ /class=[^>]*[^a-z0-9_-]title([^a-z0-9_-]|$)/)
             rest = substr(rest, j + 1); k = index(tolower(rest), "</h1")
-            if (k == 0) { print rest; break }
-            print substr(rest, 1, k - 1); pos = i + j + k
+            if (k == 0) { if (!skip) print rest; break }
+            if (!skip) print substr(rest, 1, k - 1)
+            pos = i + j + k
         } }'
+}
+# pdf_blocks — one line per layout block of a `pdftotext -bbox-layout` document on stdin: the height of the block's first line in tenths of a
+# point (a digits-only field, so `norm` keeps it), a space, then the words of the block joined by a space (the lines of a wrapped title
+# are one block). XML entities are decoded so the text equals the plain-text extraction.
+pdf_blocks() {
+    LC_ALL=C awk '
+        /<block[ >]/ { inb = 1; t = ""; h = -1; next }
+        /<\/block>/ { if (inb) print int(h * 10 + 0.5), t; inb = 0; next }
+        inb && h < 0 && /<line[ >]/ { y0 = $0; sub(/^.*yMin="/, "", y0); sub(/".*$/, "", y0); y1 = $0; sub(/^.*yMax="/, "", y1); sub(/".*$/, "", y1); h = y1 - y0 }
+        inb && /<word[ >]/ { w = $0; sub(/^[^>]*>/, "", w); sub(/<\/word>.*$/, "", w)
+            gsub(/&lt;/, "<", w); gsub(/&gt;/, ">", w); gsub(/&quot;/, "\"", w); gsub(/&apos;/, "\047", w); gsub(/&amp;/, "\\&", w)
+            t = t (t == "" ? "" : " ") w }'
 }
 # text_carries <file> <normalised-h1> [html|pdf] — is the rendered twin made from that H1? Prints yes / no; exit 2 = HTML unreadable,
 # 3 = PDF with no extractable text, 4 = the PDF extractor failed on this file (the caller has already proven it can see),
-# 5 = no scratch file for the extractor output could be made. HTML: the normalised text of some <h1> element EQUALS the H1. PDF: some run
-# of WHOLE extracted lines, normalised and joined by a space, EQUALS the H1 (a PDF has no element structure; a wrapped title is a run of lines).
+# 5 = no scratch file for the extractor output could be made. HTML: the normalised text of some <h1> element EQUALS the H1. PDF: some LAYOUT BLOCK
+# of the first PDF_PAGES pages (see pdf_blocks), normalised, EQUALS the H1 (a wrapped title is one block of several lines) AND is set in the largest type of those pages (a body cell reading "Fixed" is not the heading), except the first
+# block when it equals the file stem (the pandoc title-metadata block, never identity).
 # EVERY extraction writes to its OWN fresh file (mktemp) that is removed as soon as it was read (G6S-R4-3): a process an
 # extractor left behind holds only ITS file (already removed), so it can never write into the next pair's output.
 text_carries() {
     local f="$1" want="$2" kind="$3" txt xrc xf
     case "$kind" in
         pdf) xf="$(mktemp -- "$needle_dir/extract.XXXXXX" 2>/dev/null)" || { echo 1; return 5; }
-             pdf_run -q "$f" - >"$xf" 2>/dev/null; xrc=$?
-             txt=""; [ "$xrc" -ne 0 ] || txt="$(cat -- "$xf" 2>/dev/null)"
+             pdf_run -q -bbox-layout -l "$PDF_PAGES" "$f" - >"$xf" 2>/dev/null; xrc=$?
+             txt=""; [ "$xrc" -ne 0 ] || txt="$(pdf_blocks <"$xf" 2>/dev/null)"
              rm -f -- "$xf"
              [ "$xrc" -eq 0 ] || { echo "$xrc"; return 4; }
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3
              [ -n "$want" ] || { echo no; return 0; }
-             printf '%s\n' "$txt" | norm | LC_ALL=C awk -v want="$want" -v lead="$PDF_LEAD_LINES" '
-                 NF { n++; L[n] = $0 }
-                 END { ok = 0
-                       for (i = 1; i <= n && i <= lead && !ok; i++) { s = ""
-                           for (j = i; j <= n; j++) { s = (s == "" ? "" : s " ") L[j]
-                               if (s == want) { ok = 1; break }
-                               if (length(s) >= length(want)) break } }
-                       print (ok ? "yes" : "no") }' ;;
+             stem="$(basename -- "${f%.pdf}" | norm)"
+             printf '%s\n' "$txt" | norm | LC_ALL=C awk -v want="$want" -v stem="$stem" '
+                 { h = $1; sub(/^[^ ]* ?/, "") }
+                 NR == 1 && $0 == stem { next }
+                 { if (h + 0 > top) top = h + 0; if ($0 == want) { if (!ok || h + 0 > oh) oh = h + 0; ok = 1 } }
+                 END { print (ok && oh >= top ? "yes" : "no") }' ;;
         *)   [ -f "$f" ] && [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2
              [ -n "$want" ] || { echo no; return 0; }
@@ -382,8 +397,8 @@ if [ "$do_pdf" -eq 1 ]; then
         pdf_state=absent; pdf_state_why="pdftotext (poppler) is absent (command -v failed)"
     else
         printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 52>>stream\nBT /F1 12 Tf 10 50 Td (Control Probe Phrase) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' > "$needle_dir/probe.pdf"
-        pdf_run -q "$needle_dir/probe.pdf" - >"$needle_dir/probe.out" 2>/dev/null; probe_rc=$?
-        probe_out="$(cat -- "$needle_dir/probe.out" 2>/dev/null)"
+        pdf_run -q -bbox-layout -l "$PDF_PAGES" "$needle_dir/probe.pdf" - >"$needle_dir/probe.out" 2>/dev/null; probe_rc=$?
+        probe_out="$(pdf_blocks <"$needle_dir/probe.out" 2>/dev/null)"
         if [ "$probe_rc" -eq 0 ] && printf '%s' "$probe_out" | norm | grep -F -- "control probe phrase" >/dev/null; then
             pdf_state=ok
         else

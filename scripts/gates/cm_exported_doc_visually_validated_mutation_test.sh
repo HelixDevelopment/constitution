@@ -56,7 +56,7 @@
 #                       creation, by a mkdir stand-in that sleeps) are named cells. EVERY gate run gets its own TMPDIR and a closed stdin, and
 #                       the scratch directory must be gone afterwards (kills the review's TL1 and the pair-list leaks).
 #                       The review's 19 round-3 mutants (P4U P4D P4N P4A C4 C20 MO1 W1 W2 SP1 SY1 UR1 UR2 Z0P DN1 HG1 A127 TL1 CF1) and its
-#                       3 controls (K1 K2 K3) are all adopted and killed by these cells; SP1/SP1b restate the stdin leak for the array walk;
+#                       3 controls (K1 K2 K3) are adopted: K1 and K3 are killed by these cells, K2 became a documented equivalent in fix round 2 (block extraction never yields whitespace-only text); SP1/SP1b restate the stdin leak for the array walk;
 #                       NLN1 RS1 STL1 TRP1 UNR1 PIPE1 are mutants of the round-4 changes; EQ1 and EQ2 were claimed equivalent in round 4 and are NOT: the stdin axis cell kills them (R4-1, R4-2).
 #   AX (round 5)        axes added to the class table, not single cells: defect combinations inside one pair (S x H x P triples, forward and
 #                       reversed), the symlink kind of each twin (link, dangling, special, symlinked dir / .md inside the root), near-miss H1 twins,
@@ -274,7 +274,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
     grep -qi "is absent" "$WORK/out_run.txt" && bad "C2 misreports 'absent'" || ok "C2 never claims the tool is absent"
     # C3: exits 0 but returns garbage (known-text half of the probe); C4: real text, then exit 1 (exit-status half)
     mkdir -p "$GS" "$FS"
-    printf '#!/bin/sh\necho zzz\nexit 0\n' > "$GS/pdftotext"; chmod +x "$GS/pdftotext"
+    printf '#!/bin/sh\nprintf "<block>\\n<line>\\n<word>zzz</word>\\n</line>\\n</block>\\n"\nexit 0\n' > "$GS/pdftotext"; chmod +x "$GS/pdftotext"
     printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "$REAL_PDFTOTEXT" > "$FS/pdftotext"; chmod +x "$FS/pdftotext"
     R_C3="$WORK/caseC3"; make_pair "$R_C3" 'Alpha Report' 'Alpha Report'; mkpdf "$R_C3/docs/doc.pdf" 'Alpha Report'
     rc="$(run_on "$R_C3" "$GATE_SRC" "$GS")"
@@ -404,10 +404,10 @@ V_HTML="clean defect"; V_PDF="valid defective missing unreadable"
 # shims for the states that are a PATH-prefix directory (absent is the stripped PATH; ok is the real tool)
 mkdir -p "$WORK/sh_broken-127" "$WORK/sh_broken-garbage" "$WORK/sh_broken-failrc" "$WORK/sh_exit0-empty" "$WORK/sh_probe-partial" "$WORK/sh_timeout"
 printf '#!/bin/sh\nexit 127\n' > "$WORK/sh_broken-127/pdftotext"
-printf '#!/bin/sh\necho zzz\nexit 0\n' > "$WORK/sh_broken-garbage/pdftotext"
+printf '#!/bin/sh\nprintf "<block>\\n<line>\\n<word>zzz</word>\\n</line>\\n</block>\\n"\nexit 0\n' > "$WORK/sh_broken-garbage/pdftotext"
 [ "$have_pdftotext" -eq 1 ] && printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "$REAL_PDFTOTEXT" > "$WORK/sh_broken-failrc/pdftotext"
 printf '#!/bin/sh\nexit 0\n' > "$WORK/sh_exit0-empty/pdftotext"
-printf '#!/bin/sh\necho "Control Probe"\nexit 0\n' > "$WORK/sh_probe-partial/pdftotext"
+printf '#!/bin/sh\nprintf "<block>\\n<line>\\n<word>Control Probe</word>\\n</line>\\n</block>\\n"\nexit 0\n' > "$WORK/sh_probe-partial/pdftotext"
 printf '#!/bin/sh\nexec sleep 60\n' > "$WORK/sh_timeout/pdftotext"
 chmod +x "$WORK"/sh_*/pdftotext 2>/dev/null
 
@@ -1037,11 +1037,11 @@ left_check() { # <gate>
             printf '# Beta Note Title\n\nbody\n' > "$d/$t/b/doc.md"; write_html "$d/$t/b/doc.html" 'Beta Note Title' x; mkpdf "$d/$t/b/doc.pdf" 'Beta Note Title'
         done
         # b1: A's extraction leaves a writer that fires 1 s later; B's extraction is slow and then prints something short
-        printf '#!/bin/sh\nc="%s/sh1/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) echo "Control Probe Phrase" ;; 2) echo "Alpha Report"; ( sleep 1; echo "Beta Note Title" ) & ;; *) sleep 3; echo "W" ;; esac\nexit 0\n' "$d" > "$d/sh1/pdftotext"
+        printf '#!/bin/sh\nc="%s/sh1/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n" ;; 2) printf "<block>\\n<line>\\n<word>Alpha Report</word>\\n</line>\\n</block>\\n"; ( sleep 1; printf "<block>\\n<line>\\n<word>Beta Note Title</word>\\n</line>\\n</block>\\n" ) & ;; *) sleep 3; printf "<block>\\n<line>\\n<word>W</word>\\n</line>\\n</block>\\n" ;; esac\nexit 0\n' "$d" > "$d/sh1/pdftotext"
         # b2: A's extraction ignores TERM and leaves a session-detached writer that fires after the limit; B is slow
-        printf '#!/bin/sh\nc="%s/sh2/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) echo "Control Probe Phrase" ;; 2) trap "" TERM; setsid sh -c '"'"'sleep 7; echo "xx Beta Note Title"'"'"' & while :; do sleep 1; done ;; *) sleep 3; echo "W" ;; esac\nexit 0\n' "$d" > "$d/sh2/pdftotext"
+        printf '#!/bin/sh\nc="%s/sh2/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n" ;; 2) trap "" TERM; setsid sh -c '"'"'sleep 7; printf "<block>\\n<line>\\n<word>xx Beta Note Title</word>\\n</line>\\n</block>\\n"'"'"' & while :; do sleep 1; done ;; *) sleep 3; printf "<block>\\n<line>\\n<word>W</word>\\n</line>\\n</block>\\n" ;; esac\nexit 0\n' "$d" > "$d/sh2/pdftotext"
         # growth: the number of entries in the gate's scratch directory must be the same at every extraction
-        printf '#!/bin/sh\nc="%s/sh3/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) echo "Control Probe Phrase" ;; *) o=$(readlink /proc/$$/fd/1 2>/dev/null); [ -f "$o" ] && ls -A "$(dirname "$o")" | wc -l >> "%s/sh3/counts"; echo "Alpha Report" ;; esac\nexit 0\n' "$d" "$d" > "$d/sh3/pdftotext"
+        printf '#!/bin/sh\nc="%s/sh3/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n" ;; *) o=$(readlink /proc/$$/fd/1 2>/dev/null); [ -f "$o" ] && ls -A "$(dirname "$o")" | wc -l >> "%s/sh3/counts"; printf "<block>\\n<line>\\n<word>Alpha Report</word>\\n</line>\\n</block>\\n" ;; esac\nexit 0\n' "$d" "$d" > "$d/sh3/pdftotext"
         chmod +x "$d/sh1/pdftotext" "$d/sh2/pdftotext" "$d/sh3/pdftotext"
         mkdir -p "$d/b3/a" "$d/b3/b" "$d/b3/c"
         for t in a b c; do printf '# Alpha Report\n\nbody\n' > "$d/b3/$t/doc.md"; write_html "$d/b3/$t/doc.html" 'Alpha Report' x; mkpdf "$d/b3/$t/doc.pdf" 'Alpha Report'; done
@@ -1226,7 +1226,7 @@ else skp "LO skipped-with-reason: no en_US UTF-8 locale is installed on this hos
 
 # ── C7 an extractor that IGNORES TERM is still bounded by the kill-after (G6S-R1-2, R15 / R23): status 137 is reported as timed out ──
 mkdir -p "$WORK/sh_ignterm"
-printf '#!/bin/sh\nn=$(cat "%s/sh_ignterm/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_ignterm/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\ntrap "" TERM\ni=0; while [ $i -lt 15 ]; do sleep 1; i=$((i+1)); done\n' "$WORK" "$WORK" > "$WORK/sh_ignterm/pdftotext"; chmod +x "$WORK/sh_ignterm/pdftotext"
+printf '#!/bin/sh\nn=$(cat "%s/sh_ignterm/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_ignterm/count"\nif [ "$n" -le 1 ]; then printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n"; exit 0; fi\ntrap "" TERM\ni=0; while [ $i -lt 15 ]; do sleep 1; i=$((i+1)); done\n' "$WORK" "$WORK" > "$WORK/sh_ignterm/pdftotext"; chmod +x "$WORK/sh_ignterm/pdftotext"
 R_C7="$WORK/c7"; build_cell "$R_C7" clean valid 1 -
 c7_run() { local gate="$1" rc=0 t0=$SECONDS; rm -f "$WORK/sh_ignterm/count"; PATH="$WORK/sh_ignterm:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$gate" --root "$R_C7" --quiet </dev/null >"$WORK/out_c7.txt" 2>&1 || rc=$?; C7_SECS=$((SECONDS - t0)); C7_RC=$rc; }
 c7_run "$GATE_SRC"; rc="$C7_RC"
@@ -1240,7 +1240,7 @@ else bad "C7 a TERM-ignoring extractor: exit ${rc}, ${C7_SECS}s, expected exit 1
 # it returns at the limit plus the kill-after (2 + 2 s here) while the 25 s grandchild lives on. The case requires exit 1
 # PDF-UNREADABLE 'timed out' AND a return within 12 s, so the pipe form (25 s) is killed (mutant PIPE1).
 mkdir -p "$WORK/sh_gchild"
-printf '#!/bin/sh\nn=$(cat "%s/sh_gchild/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_gchild/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\ntrap "" TERM\nsleep 25\n' "$WORK" "$WORK" > "$WORK/sh_gchild/pdftotext"; chmod +x "$WORK/sh_gchild/pdftotext"
+printf '#!/bin/sh\nn=$(cat "%s/sh_gchild/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_gchild/count"\nif [ "$n" -le 1 ]; then printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n"; exit 0; fi\ntrap "" TERM\nsleep 25\n' "$WORK" "$WORK" > "$WORK/sh_gchild/pdftotext"; chmod +x "$WORK/sh_gchild/pdftotext"
 c8_check() { # <gate>: 0 when the gate still reports 'timed out' and returns within 12 s; sets C8_SECS, C8_RC
     local gate="$1" rc=0 t0
     rm -f "$WORK/sh_gchild/count" "$WORK/cell_leak"; t0=$SECONDS
@@ -1341,7 +1341,7 @@ else skp "WALK/RL/NL/TERM/AXES skipped-with-reason: pdftotext is not installed (
 
 # (4) per-file hang: extractor fine on the probe and on nothing after (probe then sleep) => FAIL PDF-UNREADABLE "timed out"
 mkdir -p "$WORK/sh_hang1"
-printf '#!/bin/sh\nn=$(cat "%s/sh_hang1/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_hang1/count"\nif [ "$n" -le 1 ]; then echo "Control Probe Phrase"; exit 0; fi\nexec sleep 60\n' "$WORK" "$WORK" > "$WORK/sh_hang1/pdftotext"; chmod +x "$WORK/sh_hang1/pdftotext"
+printf '#!/bin/sh\nn=$(cat "%s/sh_hang1/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_hang1/count"\nif [ "$n" -le 1 ]; then printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n"; exit 0; fi\nexec sleep 60\n' "$WORK" "$WORK" > "$WORK/sh_hang1/pdftotext"; chmod +x "$WORK/sh_hang1/pdftotext"
 R_H="$WORK/hang1"; build_cell "$R_H" clean valid 1 -; rm -f "$WORK/sh_hang1/count"
 rc="$(PATH="$WORK/sh_hang1:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$GATE_SRC" --root "$R_H" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1; echo $?)"
 [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/cell_out.txt" && grep -q "timed out" "$WORK/cell_out.txt" \
@@ -1578,7 +1578,9 @@ leak_mutantn A127 "a per-file extractor status of 127 is read as an unmeasured a
 leak_mutant TL1 "the exit trap is removed, so the scratch directory is left behind (review TL1)" 'trap cleanup EXIT' 'trap - EXIT'
 leak_mutant CF1 "the walk order is case-folded (review CF1)" '-print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \' '-print0 2>/dev/null | LC_ALL=C sort -z -f >"$pairs_file" \'
 leak_mutant K1 "pairs whose H1 was already seen are dropped (review control K1)" '    h1="$(h1_of "$md")"' '    h1="$(h1_of "$md")"; case "|${k1_seen:-}|" in *"|$h1|"*) continue ;; esac; k1_seen="${k1_seen:-}|$h1"'
-leak_mutant K2 "a PDF whose text is only line breaks counts as having text (review control K2)" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d '[:space:]')\" ] || return 3" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d ' ')\" ] || return 3"
+# K2 was killed by a PDF whose plain text was only line breaks. Since fix round 2 the extractor output is block markup and a text-less PDF has NO block, so the text is the empty string
+# and this whitespace test is reached with nothing to strip: the two forms accept the same states. Documented equivalent, confirmed to SURVIVE every cell.
+equiv_mutant K2 "the text-present test strips only spaces: block extraction never yields whitespace-only text, only an empty string (review control K2, restated for fix round 2)" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d '[:space:]')\" ] || return 3" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d ' ')\" ] || return 3"
 leak_mutant K3 "an unreadable HTML twin is not discovered (review control K3)" "$HTMLSKIP" '    [ -r "$html" ] || continue'
 # the round-4 changes, each a mutant
 leak_mutantn NLN1 "the walk list is newline-delimited again, so a newline in a directory name splits a path (R3-8)" \
@@ -1591,7 +1593,7 @@ leak_mutant STL1 "a symlinked HTML twin is measured by its link size (R3-6)" 'sz
 leak_mutant UNR1 "an unreadable source is not told apart from a source with no H1 (R3-10)" 'if [ "$src_unreadable" -eq 1 ]; then' 'if false; then'
 # PIPE1: the extractor output goes through a pipe the gate waits on again (G6S-R3-5): killed by the tightened C8
 if [ "$have_pdftotext" -eq 1 ]; then
-    if mkmut PIPE1 'pdf_run -q "$f" - >"$xf" 2>/dev/null; xrc=$?' 'pdf_run -q "$f" - 2>/dev/null | cat >"$xf"; xrc=${PIPESTATUS[0]}'; then
+    if mkmut PIPE1 'pdf_run -q -bbox-layout -l "$PDF_PAGES" "$f" - >"$xf" 2>/dev/null; xrc=$?' 'pdf_run -q -bbox-layout -l "$PDF_PAGES" "$f" - 2>/dev/null | cat >"$xf"; xrc=${PIPESTATUS[0]}'; then
         if c8_check "$MUTPATH"; then bad "PIPE1 mutant SURVIVED: with the extractor output back on a pipe C8 still returned in ${C8_SECS}s"
         else ok "PIPE1 mutant killed by C8: with the output back on a pipe the gate waited ${C8_SECS}s (exit ${C8_RC}) for the grandchild, the intact gate returns in about 4 s"; fi
     else bad "PIPE1 mutant could not be built"; fi
