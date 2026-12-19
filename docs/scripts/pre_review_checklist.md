@@ -1,9 +1,23 @@
 # `pre_review_checklist.sh` — user guide
 
-**Revision:** 2
-**Last modified:** 2026-12-19T14:14:43Z
+| Field | Value |
+| --- | --- |
+| Revision | 3 |
+| Created | 2026-12-19 |
+| Last modified | 2026-12-19T18:00:00Z |
+| Status | PROVISIONAL (nothing dispatches a review through it yet) |
 
-## Purpose
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Checks and rules](#checks-and-rules)
+- [BLIND conditions](#blind-conditions)
+- [Control needle](#control-needle)
+- [Tests](#tests)
+- [Limits](#limits)
+
+## Overview
 
 `scripts/review/pre_review_checklist.sh` is the mechanical pre-review gate of review protocol v2 (§11.4.276(H), addition A1). An author runs it over `base..head` before requesting any independent review, so the reviewer's round is not spent on mechanics. It proves only the mechanical properties below; it is not a review and says nothing about correctness.
 
@@ -11,35 +25,40 @@
 
 ```
 scripts/review/pre_review_checklist.sh --base REF [--head REF] [--repo DIR] [--key KEY]
-    [--placeholder-re ERE] [--manifest FILE] [--no-needle]
+    [--placeholder-re ERE] [--manifest FILE] [--strict-unfiled] [--no-needle]
 ```
 
-Exit 0 PASS, 1 FAIL, 2 BLIND (cannot determine; usage errors too). BLIND wins over FAIL. Output is machine readable: `CHECK <id> PASS|FAIL|BLIND|SKIP`, `FAIL <id> <where> <reason>`, `BLIND <id> <reason>`, `VERDICT: ...`.
+Exit 0 PASS, 1 FAIL, 2 BLIND (cannot determine; usage errors too). BLIND wins over FAIL. Output is machine readable: `CHECK <id> PASS|FAIL|BLIND|ADVISE|SKIP`, `FAIL <id> <where> <rule>: <reason>`, `BLIND <id> <reason>`, `VERDICT: ...`.
 
-## Checks
+## Checks and rules
 
-| id | what it proves |
+| id | rules |
 | --- | --- |
-| a-email | every commit has a non-empty author email |
-| b-trailer | each non-merge commit ends in a trailer block after a blank line, with exactly one `Roadmap-Item:` (id or placeholder, same regexps as `scripts/release/land_vehicle.sh`, default key `CON`) directly above `Co-Authored-By:` |
-| c-unfiled | no upper-case unfiled-placeholder word in added lines or commit messages |
-| d-docrev | changed `docs/**/*.md` carry a header (delegated by reference to `scripts/testing/doc_header_scaffold.py --check` on a temp tree holding only the changed docs) and a Revision greater than at the merge base |
-| e-userpath | no `/home/<U>`, `/Users/<U>` or `$HOME` value in added lines or messages; `<U>` is read at run time and never printed |
-| f-conflict | no conflict markers in added lines (a separator line counts only in a file that also has an angle marker) |
-| g-manifest | with `--manifest FILE`, changed paths outside it fail (bash globs, `*` crosses `/`, trailing `/` is a directory prefix, `#` comments) |
+| a-email | a1 every commit has a non-empty author email |
+| b-trailer | b1 blank line before the last paragraph; b2 it is a pure trailer block; b3/b4 exactly one `Roadmap-Item:`; b5 its value is an id or placeholder (same regexps as `scripts/release/land_vehicle.sh`, default key `CON`); b6 directly above `Co-Authored-By:`; b7 not the last line |
+| c-unfiled | c1 added line, c2 commit message: the upper-case unfiled-placeholder word. ADVISORY: reported `ADVISE`, never changes the verdict, because the repository's documented practice allows an "owed" marker; `--strict-unfiled` makes it a FAIL |
+| d-docrev | changed `docs/**/*.md`: d3 header problems (delegated by reference to `scripts/testing/doc_header_scaffold.py --check`); d1 revision not bumped (bold form); d2 same, table form; d4 head revision unparseable while base had one |
+| e-userpath | the account name from `id -un` (then `USER`, `LOGNAME`), never printed: e1 `/home/<U>`, e2 `/Users/<U>`, e7 `C:\Users\<U>`, e6 `~<U>`, e5 `<U>@host`, e3 the HOME value (only when HOME holds the name as a component) in added lines; e4 any of these in a commit message; e8 the name as a changed path component |
+| f-conflict | f1 open marker, f2 close marker, f3 diff3 base marker (7 or more characters, CRLF ok); f4 a separator line in a file that also has one of those |
+| g-manifest | g1 with `--manifest FILE`, changed paths matched by no line fail (bash globs, `*` crosses `/`, trailing `/` is a directory prefix, `#` comments) |
+
+Changed files are read with `-z`, so names with spaces or tabs are handled; added lines are the hunk bodies only.
 
 ## BLIND conditions
 
-Not a repository, unresolvable refs, empty range, git failure, unreadable manifest, python3 or the header engine missing while docs changed, and any control-needle failure. An unmeasured tree is never reported clean.
+Not a repository, unresolvable refs, empty range, git failure, unreadable manifest, python3 or the header engine missing while docs changed, an invalid placeholder regexp, and any control-needle failure. An unmeasured tree is never reported clean.
 
 ## Control needle
 
-Before each real run a throwaway repository (mktemp, removed with `safe_rm_rf`) receives one known-good commit and one known-bad commit per check. Every check must PASS on the good one and FAIL on the bad one, otherwise the whole run is BLIND. `--no-needle` skips this and exists for the test suite only.
+Before each real run, every rule gets its own throwaway repository (fresh per case, removed with `safe_rm_rf`): good boundary cases must PASS, and one known-bad commit per rule must FAIL with exactly that rule while every other check stays PASS; otherwise the whole run is BLIND. `--no-needle` skips this and exists for the test suite only.
 
 ## Tests
 
-`tests/review/test_pre_review_checklist.sh` runs real-git scenarios and 13 paired mutants (`tests/review/mutants/M*.sed`, replayable sed scripts applied to a copy of the script); each mutant must be killed by a scenario or by the needle.
+`tests/review/test_pre_review_checklist.sh` runs baseline scenarios, then replays every mutant in `tests/review/mutants/` (M01..M17, R01..R15 from the first review, each in a fresh tree) and prints a kill table. E01 is an equivalent mutant (comment only) and must SURVIVE; a kill would mean the suite is unsound. See `tests/review/mutants/README.md`.
 
 ## Limits
 
-Merge commits are exempt from the trailer check. The trailer rule covers the last paragraph only. Header presence for check d depends on the header engine's own scope rules.
+- Mechanical only: no check says the change is correct.
+- A1 member 3 (counts quoted in documents match) is not implemented: no census source or claim syntax exists to compare against. Tracked as `CON-PENDING-PRECHK-DOC-COUNTS`; this guide quotes no counts for that reason.
+- The usernames come from the running account; other accounts' names are not known to it.
+- No review is dispatched through this script yet (dispatch seam owed); status stays PROVISIONAL.
