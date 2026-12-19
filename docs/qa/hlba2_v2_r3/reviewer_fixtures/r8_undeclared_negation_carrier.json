@@ -1,0 +1,23 @@
+{
+ "difference": "",
+ "fires": [
+  "P3"
+ ],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "reviewer_want": [
+  3,
+  3,
+  3
+ ],
+ "tree": {
+  "RELEASE_NOTES.md": "# Release notes\n\n## v2\nThis project does not adopt HLBA-2.\n\n## v1\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n"
+ },
+ "valid_waivers": [],
+ "want": [
+  3,
+  3,
+  3
+ ],
+ "why": "non-adopter whose note says it does not adopt HLBA-2"
+}

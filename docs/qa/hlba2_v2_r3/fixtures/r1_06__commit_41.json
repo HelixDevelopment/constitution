@@ -1,0 +1,20 @@
+{
+ "fires": [
+  "R1-06"
+ ],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "tree": {
+  "RELEASE_NOTES.md": "# Release notes\n\n## v2\nLocal build assurance (HLBA-2), A: rebuild comparison: match yes\n\n## v1\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n",
+  "config/hlba2.conf": "reserved\n",
+  "records/a.hlba2.json": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"result\": \"match\", \"reason_code\": null}",
+  "records/bad.hlba2.json": "{\"subject_name\": \"B\", \"subject_sha256\": \"df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c\", \"source_commit\": \"11111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c\", \"rebuild_digest\": \"df7e70e5021544f4834bbee64a9e3789febc4be81470df629cad6ddb03320a5c\", \"result\": \"match\", \"reason_code\": null}"
+ },
+ "valid_waivers": [],
+ "want": [
+  1,
+  0,
+  0
+ ],
+ "why": "R1-06 trigger: `source_commit` is not 40 or 64 lowercase hex"
+}

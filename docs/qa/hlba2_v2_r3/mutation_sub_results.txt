@@ -1,0 +1,8 @@
+KILLED   H64 accepts upper case                       1 fixtures wrong
+KILLED   commit id 40 only                            1 fixtures wrong
+KILLED   commit id any case                           3 fixtures wrong
+KILLED   name charset without dot                     1 fixtures wrong
+KILLED   name charset any non-space                   1 fixtures wrong
+KILLED   forbidden spelling without Level             1 fixtures wrong
+KILLED   forbidden spelling without Build             1 fixtures wrong
+KILLED   forbidden spelling case-sensitive upper      10 fixtures wrong

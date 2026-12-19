@@ -1,0 +1,24 @@
+{
+ "difference": "",
+ "fires": [],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "reviewer_want": [
+  0,
+  0,
+  0
+ ],
+ "tree": {
+  "RELEASE_NOTES.md": "# Release notes\n\n## v2\nLocal build assurance (HLBA-2), A: rebuild comparison: match yes (records 2)\n\n## v1\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n",
+  "config/hlba2.conf": "reserved\n",
+  "records/a.hlba2.json": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": null, \"result\": \"not-claimed\", \"reason_code\": \"rebuild-failed\"}",
+  "records/b.hlba2.json": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"2222222222222222222222222222222222222222\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"result\": \"match\", \"reason_code\": null}"
+ },
+ "valid_waivers": [],
+ "want": [
+  0,
+  0,
+  0
+ ],
+ "why": "relabel of a mismatch as rebuild-failed (UNENFORCED, listed)"
+}

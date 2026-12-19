@@ -1,0 +1,26 @@
+{
+ "difference": "a subject_name is a writer-chosen label, not a file name; the refusal is lawful because a different label satisfies the rule (r10b)",
+ "fires": [
+  "R1-08",
+  "R3-01"
+ ],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "reviewer_want": [
+  0,
+  0,
+  0
+ ],
+ "tree": {
+  "RELEASE_NOTES.md": "# Release notes\n\n## v2\nLocal build assurance (HLBA-2), slsa-l2-attestor.bin: rebuild comparison: match yes\n\n## v1\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n",
+  "config/hlba2.conf": "reserved\n",
+  "records/a.hlba2.json": "{\"subject_name\": \"slsa-l2-attestor.bin\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"result\": \"match\", \"reason_code\": null}"
+ },
+ "valid_waivers": [],
+ "want": [
+  1,
+  0,
+  1
+ ],
+ "why": "subject_name that matches the forbidden spelling"
+}

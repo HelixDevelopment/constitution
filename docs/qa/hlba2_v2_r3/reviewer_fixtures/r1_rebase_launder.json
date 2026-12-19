@@ -1,0 +1,27 @@
+{
+ "difference": "gate 3 now reads all records of the subject, so the lie in the note is also refused; gate 2 matches the reviewer",
+ "fires": [
+  "R2-02",
+  "R3-05"
+ ],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "reviewer_want": [
+  0,
+  1,
+  0
+ ],
+ "tree": {
+  "RELEASE_NOTES.md": "# Release notes\n\n## v2\nLocal build assurance (HLBA-2), A: rebuild comparison: match yes\n\n## v1\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n",
+  "config/hlba2.conf": "reserved\n",
+  "records/a.hlba2.json": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa\", \"result\": \"mismatch\", \"reason_code\": null}",
+  "records/b.hlba2.json": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"3333333333333333333333333333333333333333\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"result\": \"match\", \"reason_code\": null}"
+ },
+ "valid_waivers": [],
+ "want": [
+  0,
+  1,
+  1
+ ],
+ "why": "mismatch, then a match at another commit; the note says match yes"
+}

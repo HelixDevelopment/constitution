@@ -1,0 +1,18 @@
+{
+ "fires": [
+  "R2-01"
+ ],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "tree": {
+  "RELEASE_NOTES.md": "# Release notes\n\n## v2\nplain release note\n\n## v1\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n",
+  "config/hlba2.conf": "reserved\n"
+ },
+ "valid_waivers": [],
+ "want": [
+  0,
+  2,
+  0
+ ],
+ "why": "R2-01 trigger: no tracked file name ends in `.hlba2.json`"
+}

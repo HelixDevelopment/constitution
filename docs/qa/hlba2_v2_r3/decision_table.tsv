@@ -1,0 +1,32 @@
+id	gate	exit	scope	condition	trigger	near	also
+P1a	all	2	none	the release note file is not tracked in the release commit's tree	note_missing	note_no_heading_arg	
+P1b	all	2	none	a heading argument is given and it does not start with `#`, or its exact line occurs zero times or more than once in the note	heading_missing,heading_dup,heading_not_hash	heading_picks_other_section	
+P2	all	1	none	no `config/hlba2.conf` is tracked and the section holds a claim line	undeclared_claim,undeclared_claim_bullet	undeclared_negation_carrier,undeclared_claim_fenced	
+P3	all	3	none	no `config/hlba2.conf` is tracked and the section holds no claim line	undeclared_silent	declared_base	
+R1-01	1	1	path	a record file is not a JSON object	rec_unparsable,rec_array	prose_file_not_suffix	
+R1-02	1	1	path	a record's key set is not exactly the 10 fields	rec_missing_field,rec_extra_field		
+R1-03	1	1	path	`build_type` is not a non-empty string	build_type_empty		
+R1-04	1	1	path	`external_parameters` is not a JSON object	ext_params_string		
+R1-05	1	1	path	`builder_id_declared` is not a non-empty string	builder_empty		
+R1-06	1	1	path	`source_commit` is not 40 or 64 lowercase hex	commit_upper,commit_41	commit_64_lower	
+R1-07	1	1	path	`subject_name` is neither `(none)` nor 1 to 128 characters of `[A-Za-z0-9_./-]`	name_space,name_star	name_dir_dot	
+R1-08	1	1	path	`subject_name` matches the forbidden-spelling rule	name_slsa	name_conformance	
+R1-09	1	1	path	`result` is not `match`, `mismatch` or `not-claimed`	result_pass		
+R1-10	1	1	path	result is match/mismatch and a digest field is not 64 lowercase hex	digest_malformed,digest_upper		
+R1-11	1	1	path	result is match/mismatch, digests well formed, and `build_digest` differs from `subject_sha256`	build_ne_subject		
+R1-12	1	1	path	result is match/mismatch, digests well formed, and `result` is not `match` exactly when `build_digest` equals `rebuild_digest`	result_ne_digests		
+R1-13	1	1	path	result is match/mismatch and `reason_code` is not null	reason_on_match		
+R1-14	1	1	path	result is `not-claimed` and `reason_code` is not one of the three codes	code_unknown		
+R1-15	1	1	path	`not-claimed` with `rebuild-failed` or `not-attempted`: `subject_sha256` or `build_digest` is not 64 lowercase hex, or they differ	nc_digest_bad		
+R1-16	1	1	path	`not-claimed` with `rebuild-failed` or `not-attempted`: `rebuild_digest` is not null	nc_rebuild_set		
+R1-17	1	1	path	`not-claimed` with `no-built-artifact`: `subject_name` is not `(none)` or one of the three digest fields is not null	d_name_a,d_digest_set		
+R1-18	1	1	path	`subject_name` is `(none)` in a shape other than `no-built-artifact`	none_name_on_b		
+R1-19	1	1	store	one `subject_name` has two `subject_sha256` values, or one `subject_sha256` has two names	one_name_two_sha,one_sha_two_names	same_sha_two_files	
+R1-20	1	1	store	a `no-built-artifact` record and a match/mismatch/rebuild-failed/not-attempted record share a `source_commit`	d_beside_match	d_other_commit	
+R2-01	2	2	none	no tracked file name ends in `.hlba2.json`	no_records		
+R2-02	2	1	sha	a `subject_sha256` has at least one record with `result` `mismatch`	mismatch_alone,mismatch_then_match	other_subject_match	
+R3-01	3	1	note	an unfenced line of the section matches the forbidden-spelling rule	slsa_l2,slsa_level_2,slsa_dash,slsa_build,slsa_negation	slsa_fenced,slsa_paraphrase	
+R3-02	3	1	note	a claim line has no `: ` after its name	claim_no_colon		
+R3-03	3	1	name	a claim line names a `subject_name` that no record carries	forged_plain,forged_bullet,forged_indented,forged_indented_bullet,forged_numbered,forged_quote	forged_fenced,forged_other_section,omit_line,prose_mentions_hlba2	
+R3-04	3	1	name	two claim lines name the same subject	two_lines		
+R3-05	3	1	name	a claim line's text after the name differs from the rendering of that subject's outcome	line_lies,line_no_records_suffix,line_wrong_code	line_equals_rendering	

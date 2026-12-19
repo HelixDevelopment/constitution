@@ -1,0 +1,19 @@
+r1_rebase_launder                  new_want=[0, 1, 1] got=[0, 1, 1] fires=['R2-02', 'R3-05'] OK | DIFFERS from reviewer [0, 1, 0] : gate 3 now reads all records of the subject, so the lie in the note is also refused; gate 2 matches the reviewer
+r2_records_dir_switch              new_want=[0, 1, 1] got=[0, 1, 1] fires=['R2-02', 'R3-05'] OK | DIFFERS from reviewer [0, 1, 0] : there is no records_dir: every tracked *.hlba2.json is read, so the switch is closed; gate 3 refuses the note line
+r3_withdrawal                      new_want=[3, 3, 3] got=[3, 3, 3] fires=['P3'] OK | DIFFERS from reviewer [0, 0, 0] : withdrawal by deleting the declaration is UNENFORCED (no git history is read); the reviewer wanted the waived triple
+r4_old_gap                         new_want=[0, 0, 0] got=[0, 0, 0] fires=[] OK | same as reviewer
+r5_bullet_forged_line              new_want=[0, 0, 1] got=[0, 0, 1] fires=['R3-03'] OK | same as reviewer
+r5b_indented_forged_line           new_want=[0, 0, 1] got=[0, 0, 1] fires=['R3-03'] OK | same as reviewer
+r6_uppercase_source_commit         new_want=[1, 1, 1] got=[1, 1, 1] fires=['R1-06', 'R2-02', 'R3-05'] OK | DIFFERS from reviewer [0, 1, 0] : upper case is refused by gate 1 (lowercase decided once); gate 2 still blocks; gate 3 refuses the lying line
+r7_shape_b_unconstrained           new_want=[1, 0, 0] got=[1, 0, 0] fires=['R1-15'] OK | same as reviewer
+r8_undeclared_negation_carrier     new_want=[3, 3, 3] got=[3, 3, 3] fires=['P3'] OK | same as reviewer
+r9_cumulative_changelog            new_want=[0, 0, 0] got=[0, 0, 0] fires=[] OK | same as reviewer
+r10_name_carries_spelling          new_want=[1, 0, 1] got=[1, 0, 1] fires=['R1-08', 'R3-01'] OK | DIFFERS from reviewer [0, 0, 0] : a subject_name is a writer-chosen label, not a file name; the refusal is lawful because a different label satisfies the rule (r10b)
+r10b_label_without_spelling        new_want=[0, 0, 0] got=[0, 0, 0] fires=[] OK | same as reviewer
+r11a_honest_negation               new_want=[0, 0, 1] got=[0, 0, 1] fires=['R3-01'] OK | same as reviewer
+r11b_paraphrase_claim              new_want=[0, 0, 1] got=[0, 0, 1] fires=['R3-01'] OK | DIFFERS from reviewer [0, 0, 0] : decided once: 'SLSA Level 2' IS one of the refused spellings now (the reviewer read the old regex); only other paraphrases are UNENFORCED
+r12_json_array_record              new_want=[1, 0, 0] got=[1, 0, 0] fires=['R1-01'] OK | same as reviewer
+r13_two_subjects_one_name          new_want=[1, 0, 0] got=[1, 0, 0] fires=['R1-19'] OK | DIFFERS from reviewer [0, 0, 0] : decided: one name per subject digest and one digest per name (R1-19)
+r14_relabel_listed                 new_want=[0, 0, 0] got=[0, 0, 0] fires=[] OK | same as reviewer
+r15_no_artifact_and_artifact       new_want=[1, 0, 0] got=[1, 0, 0] fires=['R1-20'] OK | same as reviewer
+18 reviewer fixtures, 18 give the revision-3 wanted result

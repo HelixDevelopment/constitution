@@ -1,0 +1,21 @@
+{
+ "fires": [
+  "R2-02"
+ ],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "tree": {
+  "RELEASE_NOTES.md": "# Release notes\n\n## v2\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n\n## v1\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n",
+  "config/hlba2.conf": "reserved\n",
+  "records/a.hlba2.json": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"d9298a10d1b0735837dc4bd85dac641b0f3cef27a47e5d53a54f2f3f5b2fcffa\", \"result\": \"mismatch\", \"reason_code\": null}"
+ },
+ "valid_waivers": [
+  "CM-HLBA2-MISMATCH-BLOCKS-RELEASE:559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd"
+ ],
+ "want": [
+  0,
+  0,
+  0
+ ],
+ "why": "R2-02 trigger with a waived waiver"
+}

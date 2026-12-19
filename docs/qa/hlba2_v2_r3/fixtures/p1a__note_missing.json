@@ -1,0 +1,18 @@
+{
+ "fires": [
+  "P1a"
+ ],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "tree": {
+  "config/hlba2.conf": "reserved\n",
+  "records/a.hlba2.json": "{\"subject_name\": \"A\", \"subject_sha256\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"source_commit\": \"1111111111111111111111111111111111111111\", \"build_type\": \"https://example.invalid/bt\", \"external_parameters\": {}, \"builder_id_declared\": \"local\", \"build_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"rebuild_digest\": \"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd\", \"result\": \"match\", \"reason_code\": null}"
+ },
+ "valid_waivers": [],
+ "want": [
+  2,
+  2,
+  2
+ ],
+ "why": "P1a trigger: the release note file is not tracked in the release commit's tree"
+}

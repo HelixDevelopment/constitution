@@ -1,0 +1,23 @@
+{
+ "difference": "withdrawal by deleting the declaration is UNENFORCED (no git history is read); the reviewer wanted the waived triple",
+ "fires": [
+  "P3"
+ ],
+ "heading": "## v2",
+ "note_path": "RELEASE_NOTES.md",
+ "reviewer_want": [
+  0,
+  0,
+  0
+ ],
+ "tree": {
+  "RELEASE_NOTES.md": "# Release notes\n\n## v2\nplain release note\n\n## v1\nLocal build assurance (HLBA-2), A: rebuild comparison: match no\n"
+ },
+ "valid_waivers": [],
+ "want": [
+  3,
+  3,
+  3
+ ],
+ "why": "declaration removed, nothing claimed"
+}
