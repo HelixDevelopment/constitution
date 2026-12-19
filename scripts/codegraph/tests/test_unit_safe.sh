@@ -1364,8 +1364,13 @@ if t_want U87; then setup u87; rich_setup
     u87 "$W/psf"; r1=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && ! has_txt 'PREFLIGHT PASS' && no_shell_noise && r1=0; o1="$OUT"
     u87 "$W/pse"; r2=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && no_shell_noise && r2=0; o2="$OUT"
     u87 "$W/psok"; r3=1; [ "$(pf_val threads_used)" = 3 ] && ! has_txt 'thread census unreadable' && no_shell_noise && r3=0
-    OUT="$o1$o2$OUT"
-    t_check U87 "a failing ps and an empty ps are FAIL threads (census unreadable, exit 6, threads_used=unreadable); a working ps (3 threads) is read as threads_used=3" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
+    # r4 (class: the census answer is validated, not only the exit status): ps works but the line count comes back non-numeric
+    # (a grep stand-in answers `-c ''` with text, exit 0): the census is unreadable, never a number that is not one.
+    mkdir -p "$W/psnn"; cp "$W/psok/ps" "$W/psnn/ps"
+    printf '#!/bin/sh\nif [ "$1" = "-c" ] && [ -z "$2" ]; then echo abc; exit 0; fi\nexec %s "$@"\n' "$(command -v grep)" > "$W/psnn/grep"; chmod +x "$W/psnn/ps" "$W/psnn/grep"
+    u87 "$W/psnn"; r4=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && no_shell_noise && r4=0; o4="$OUT"
+    OUT="$o1$o2$o4$OUT"
+    t_check U87 "a failing ps and an empty ps are FAIL threads (census unreadable, exit 6, threads_used=unreadable); a non-numeric census answer is the same; a working ps (3 threads) is read as threads_used=3" $((r1 + r2 + r3 + r4)) "r1=$r1 r2=$r2 r3=$r3 r4=$r4 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
 fi
 
 t_finish

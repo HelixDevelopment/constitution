@@ -270,6 +270,23 @@ with tempfile.TemporaryDirectory() as td:
           _outcome(g._cgroup_mem_limit_kb, cg, os.path.join(td, "no-such-proc-file")), "raised FileNotFoundError")
     check("a v2 line without the cgroup root directory -> raises", _outcome(g._cgroup_mem_limit_kb, os.path.join(td, "no-cg"), proc),
           "raised FileNotFoundError")
+    # r4 (R9-I2 / R9-I3, class-wide): without the root check a missing root raised the same type from the later stat, so the
+    # type alone cannot tell the checks apart. (a) a root that is a FILE (isdir false) must be refused as "no cgroup root
+    # directory" (without the check the stat of root/<rel> raises NotADirectoryError); the message names the cause.
+    froot = os.path.join(td, "cg-is-a-file"); _w(froot, "x")
+    check("R9-I2 a cgroup root that is a file -> FileNotFoundError", _outcome(g._cgroup_mem_limit_kb, froot, proc), "raised FileNotFoundError")
+    try:
+        g._cgroup_mem_limit_kb(os.path.join(td, "no-cg"), proc); _msg = ""
+    except Exception as exc_:
+        _msg = str(exc_)
+    check("R9-I2 a missing root names the cause (no cgroup root directory)", "no cgroup root directory" in _msg, True)
+    # (b) only a MISSING limit file means "this level sets no such limit": every other open error (here IsADirectoryError, which
+    # needs no privilege, so it also runs as root) escapes, on memory.max and on memory.high alike. R9-I3 widens the except to OSError.
+    for lf in ("memory.max", "memory.high"):
+        eroot = os.path.join(td, "cge_" + lf); os.makedirs(os.path.join(eroot, "a", lf))
+        _w(os.path.join(td, "proc_e"), "0::/a\n")
+        check(f"R9-I3 a {lf} that cannot be opened (a directory) -> raises, never skipped as no limit",
+              _outcome(g._cgroup_mem_limit_kb, eroot, os.path.join(td, "proc_e")), "raised IsADirectoryError")
     if os.geteuid() != 0:
         os.chmod(os.path.join(cg, "app.slice"), 0o600)   # readable, not searchable: the limit files cannot be stat-ed
         try:

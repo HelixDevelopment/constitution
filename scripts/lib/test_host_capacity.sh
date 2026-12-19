@@ -416,6 +416,12 @@ printf '01073741824\n' > "$cg/z.slice/memory.current"                   # 1 GiB,
 printf 'anon 1\ninactive_file 0536870912\n' > "$cg/z.slice/memory.stat"  # 512 MiB, leading zero
 printf '0200000 0100000' > "$cg/z.slice/cpu.max"                         # 2 cpus, leading zeros, NO trailing newline
 eq "leading zeros in memory.current / inactive_file / cpu.max are decimal; cpu.max without a newline is read" "$(hc_cg_walk "$cg" /z.slice)" "$((4*GIB_KB)) $((4*GIB_KB - GIB_KB + 512*1024)) 2 max"
+# r4 (class: the quota and the period are normalised INDEPENDENTLY; equal-ratio octal pairs hid a missing normalisation):
+# quota alone with a leading zero (0150000 = 150000 decimal, 53248 octal -> 2 vs 1 cpus), period alone (300000/0100000 -> 3 vs 10)
+printf '0150000 100000\n' > "$cg/z.slice/cpu.max"
+eq "cpu.max quota with a leading zero is decimal (2 cpus, not the octal 1)" "$(hc_cg_walk "$cg" /z.slice cpu)" "- - 2 -"
+printf '300000 0100000\n' > "$cg/z.slice/cpu.max"
+eq "cpu.max period with a leading zero is decimal (3 cpus, not the octal 10)" "$(hc_cg_walk "$cg" /z.slice cpu)" "- - 3 -"
 printf '100000 100000\njunk\n' > "$cg/z.slice/cpu.max"; hc_cg_walk "$cg" /z.slice cpu >/dev/null 2>&1
 eq "cpu.max with a second line is malformed -> exit 2" "$?" 2
 printf '100000 100000\n \n' > "$cg/z.slice/cpu.max"; hc_cg_walk "$cg" /z.slice cpu >/dev/null 2>&1
