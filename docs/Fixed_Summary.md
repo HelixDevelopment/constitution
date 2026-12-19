@@ -1,5 +1,8 @@
 # Fixed_Summary
 
+**Revision:** 6
+**Last modified:** 2026-12-19T10:29:02Z
+
 Closed workable items (current_location = Fixed), regenerated from the SQLite single-source-of-truth (§11.4.53).
 
 ## Counts by Type × Status
