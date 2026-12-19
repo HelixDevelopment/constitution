@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 11 |
+| Revision | 12 |
 | Created | 2026-10-29 |
 | Last modified | 2026-12-05T01:33:01Z |
 | Status | draft |
-| Status summary | Questions and answers about the one-command installer. Reconciled with the scripts (--help and source) on 2026-10-30 (round 11: marker format, symlink refusal, fingerprint tool rule); not verified by a live end-to-end install. |
+| Status summary | R12 2026-12-19: the poppler dependency answer added (review r2 P2-6). Questions and answers about the one-command installer. Reconciled with the scripts (--help and source) on 2026-10-30 (round 11: marker format, symlink refusal, fingerprint tool rule); not verified by a live end-to-end install. |
 | Authority | Tool documentation for `scripts/install_constitution.sh` and `scripts/update_constitution.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Anyone installing or updating the constitution. |
 | Issues | none |
@@ -111,6 +111,8 @@ Answers describe the behavior of `install_constitution.sh 1.0.0`. Read the scrip
 **27. Is the latest tag always used?** By default the newest `helixconstitution-v*` tag, else `main`; override with `--ref`.
 
 ## Troubleshooting by exit code
+
+**27a. Exit 3 with "'pdftotext' (poppler) is a setup dependency".** Install poppler (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora/RHEL `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`, openSUSE `sudo zypper install poppler-tools`, Alpine `sudo apk add poppler-utils`, macOS (Homebrew) `brew install poppler`) and re-run; the check runs first, `--dry-run` included, so nothing was written. See the [setup guide](../guides/setup_script.md#setup-dependency-poppler-pdftotext).
 
 **28. Exit 2.** Usage error or no TTY: add `--non-interactive` or fix the flag.
 

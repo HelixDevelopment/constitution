@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
 | Last modified | 2026-12-18T19:18:03Z |
 | Status | active |
@@ -119,4 +119,4 @@ measured fact.
 
 **The pull / `setup.sh` stopped with "pdftotext (poppler) is a setup dependency". What do I do?**
 
-Install poppler (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora/RHEL `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`, openSUSE `sudo zypper install poppler-tools`, Alpine `sudo apk add poppler-utils`, macOS (Homebrew) `brew install poppler`) and re-run. The check runs first on every path (the curl installer and `install.sh`, `setup.sh`, the post-update hook) and writes nothing, so a stopped run leaves the project unchanged; `setup.sh --check-only` runs its drift check first and exits 4 (not 1) when only the tool is missing. It applies to the default full mode only; `CONSTITUTION_RULES_SWEEP=rules-only|off` are the declared partial / opt-out modes, where the tool is not checked and its absence is not reported. See [`../guides/setup_script.md`](../guides/setup_script.md).
+Install poppler (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora/RHEL `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`, openSUSE `sudo zypper install poppler-tools`, Alpine `sudo apk add poppler-utils`, macOS (Homebrew) `brew install poppler`) and re-run. The check runs first on the install paths (the curl installer `install_constitution.sh`, exit 3, `--dry-run` included; `install.sh`, `setup.sh`, the post-update hook, exit 1) and they write nothing, so a stopped run leaves the project unchanged; `update_constitution.sh` has already updated the constitution when the hook stops (exit 1, update kept), and `update.sh` only warns. A `pdftotext` that cannot extract a test PDF counts as missing; `setup.sh --check-only` runs its drift check first and exits 4 (not 1) when only the tool is missing. It applies to the default full mode only; `CONSTITUTION_RULES_SWEEP=rules-only|off` are the declared partial / opt-out modes, where the tool is not checked and its absence is not reported. See [`../guides/setup_script.md`](../guides/setup_script.md).

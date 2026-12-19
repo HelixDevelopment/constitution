@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-10-29 |
 | Last modified | 2026-12-05T01:33:01Z |
 | Status | draft |
-| Status summary | Reference for the installer and updater. Reconciled with the scripts (--help and source) on 2026-10-29 (R4: unrestricted-agent flag, deny list, no-push check, report fields); not verified by a live end-to-end install. |
+| Status summary | R8 2026-12-19: the poppler `pdftotext` requirement is documented (review r2 P2-6). Reference for the installer and updater. Reconciled with the scripts (--help and source) on 2026-10-29 (R4: unrestricted-agent flag, deny list, no-push check, report fields); not verified by a live end-to-end install. |
 | Authority | Tool documentation for `scripts/install_constitution.sh` and `scripts/update_constitution.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Operators and CI authors. |
 | Issues | none |
@@ -45,7 +45,7 @@ install_constitution.sh [--project-root DIR] [--upstream KEY] [--upstream-url UR
     [--version] [--help]
 ```
 
-Requires bash 4.4 or newer and git (exit 3 otherwise). Version of the script documented here: `install_constitution.sh 1.0.0` (`--version`).
+Requires bash 4.4 or newer and git (exit 3 otherwise), and poppler's `pdftotext` is a hard setup dependency (see the [setup guide](../guides/setup_script.md#setup-dependency-poppler-pdftotext)): the installer checks it first, before a lock, a backup, a clone or any other write, `--dry-run` included, and stops with exit 3 and the install line for your system (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora/RHEL `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`, openSUSE `sudo zypper install poppler-tools`, Alpine `sudo apk add poppler-utils`, macOS (Homebrew) `brew install poppler`). `CONSTITUTION_RULES_SWEEP=rules-only` and `off` are not checked. Version of the script documented here: `install_constitution.sh 1.0.0` (`--version`).
 
 ## Flags
 

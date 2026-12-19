@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # test_pdftotext_setup_dependency.sh — poppler's pdftotext is a SETUP DEPENDENCY (operator decision 2026-12-18).
-# Revision: 2 | Created: 2026-12-18 | Roadmap-Item: CON-PENDING-POPPLER-SETUP-DEP
+# Revision: 3 | Created: 2026-12-18 | Roadmap-Item: named by the Roadmap-Item trailer of the commit that added this file
 #
 # Proves, through the REAL invocation paths (scripts/post_update_hook.sh, scripts/setup.sh and the shared
 # scripts/lib/setup_dependencies.sh), in a hermetic sandbox (fake HOME, throwaway constitution + project):
@@ -9,11 +9,22 @@
 #                         STEP 5e never reached, and NOTHING in the sandbox changed (no side effects)
 #   absent (rules-only / off, the declared partial / opt-out modes) -> no dependency stop
 #   golden-FALSE       -> an unrelated missing tool (pandoc) is never blamed and never stops the run
-# Every ENTRY PATH is covered (class inventory, review R1 finding F1): the post-update hook (own scripts/lib and
-# lone copy), setup.sh hook mode (default, rules-only, off, --check-only), setup.sh bootstrap (direct, through
-# scripts/install.sh, piped on stdin as `curl | bash` does), and scripts/update.sh (which runs the hook).
-# Bootstrap/hook/setup absent runs fingerprint the whole sandbox INCLUDING the fake HOME before and after.
-# Classification: gate-logic unit test (§11.4.289(C)(2)); the stub `pdftotext` only has to EXIST on PATH.
+# ENTRY-PATH INVENTORY (class by property, §11.4.276(C); review R1 F1, R2 P2-2): every script that installs, updates or
+# bootstraps the constitution and so can write to a project or HOME is listed here with its absent-tool behaviour:
+#   scripts/post_update_hook.sh        hook (own scripts/lib and lone copy): stops first, exit 1, nothing written
+#   scripts/setup.sh (hook mode)       step 1b: exit 1; --check-only: drift first, exit 4 when only the tool is missing
+#   scripts/setup.sh --bootstrap       inline probe before any write: exit 1 (direct, via install.sh, piped as curl|bash, --dry-run too)
+#   scripts/install.sh                 forwarder to the bootstrap above
+#   scripts/install_constitution.sh    preflight before any lock/backup/clone, --dry-run too: exit 3, nothing written
+#   scripts/update_constitution.sh     the update is made, the hook stops: exit 1, update kept, gitlink staged, hook wrote nothing
+#   scripts/update.sh                  fleet updater: runs the hook, the stop is a warning, exit 0 (documented contract)
+# Found by grep for post_update_hook.sh / setup.sh callers; the other callers (jev, agent_extensions, label-sync, multitrack,
+# fastcycle) only call setup.sh pieces from inside an already-set-up constitution and cannot be an entry path.
+# A tool counts as present ONLY when it extracts a per-run random token from a tiny embedded PDF (P2-1): stubs that print nothing,
+# print another text, exit 1/2/99/126/127, segfault, hang, or only answer -v are absent. The "present" stub of this suite extracts
+# the token from the PDF it is given (a test double of the TOOL: gate-logic test, §11.4.289(C)(2)); the real tool is exercised
+# when the host has one (honest SKIP otherwise). All copies of the probe are compared by sha256.
+# Classification: gate-logic unit test (§11.4.289(C)(2)).
 # Usage: test_pdftotext_setup_dependency.sh [--mutants]   (mutants: each MUST be killed; exit 1 if one survives)
 set -u
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE; do unset "$_v"; done
@@ -29,6 +40,10 @@ HT="$TMP/home"; mkdir -p "${HT:?}"
 pass=0; fail=0
 ok(){ pass=$((pass+1)); echo "  PASS  $*"; }
 no(){ fail=$((fail+1)); echo "  FAIL  $*"; }
+skip(){ echo "  SKIP  $* (not counted as a pass)"; }
+export SD_PROBE_TIMEOUT="${SD_PROBE_TIMEOUT:-5}"   # the hang cases wait this long; the real tool needs milliseconds
+newhome() { HT="$TMP/home_$((++HN))"; mkdir -p "${HT:?}"; }   # a FRESH fake HOME per absent case: a write is never hidden by an earlier case
+HN=0
 
 # PATH WITHOUT pdftotext: symlink every executable of the system bin dirs except pdftotext* (and pandoc, for the
 # golden-FALSE case, so "an unrelated tool is missing" is real in every run).
@@ -42,7 +57,16 @@ for d in /usr/bin /bin /usr/local/bin; do
 	done
 done
 HAVE="$TMP/bin_have"; mkdir -p "$HAVE"
-printf '#!/bin/sh\nexit 0\n' > "$HAVE/pdftotext"; chmod +x "$HAVE/pdftotext"
+# the "present" stub: a minimal extractor: prints the text token found in the PDF it is given (`pdftotext -q FILE -`)
+cat > "$HAVE/pdftotext" <<'STUB'
+#!/bin/sh
+[ "$1" = "-v" ] && { echo "pdftotext stub 1.0" >&2; exit 0; }
+f="$2"; [ -r "$f" ] || exit 1
+sed -n 's/.*(\(HLX[0-9A-Za-z]*\)).*/\1/p' "$f"
+exit 0
+STUB
+chmod +x "$HAVE/pdftotext"
+REALPT="$(PATH="$PATH" command -v pdftotext 2>/dev/null || true)"   # the host's own pdftotext, if any (real-tool case)
 PATH_ABSENT="$NOPDF"
 PATH_PRESENT="$HAVE:$NOPDF"
 if PATH="$PATH_ABSENT" command -v pdftotext >/dev/null 2>&1 || PATH="$PATH_PRESENT" command -v pandoc >/dev/null 2>&1; then
@@ -63,7 +87,7 @@ build() { # build <dir>: sandbox constitution + project from the tree under test
 snap() { # deterministic fingerprint of every file (content+mode) and directory under every given dir, .git included
 	local d
 	for d in "$@"; do
-		( cd "$d" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum; find . | LC_ALL=C sort )
+		( cd "$d" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum; find . -printf '%m %p\n' | LC_ALL=C sort )
 	done | sha256sum | cut -d' ' -f1
 }
 hook() { # hook <dir> <PATH> [env...]  -> merged output + RC
@@ -85,7 +109,7 @@ has_six() { # has_six <text>: all six install lines, verbatim and complete to th
 	done
 	[ "$n" = 6 ]
 }
-# gone <text>: the stop is genuinely the dependency stop (not an unrelated early failure)
+# named <text>: the stop is genuinely the dependency stop (not an unrelated early failure)
 named() { case "$1" in *"pdftotext"*"setup dependency"*|*"setup dependency"*"pdftotext"*) return 0 ;; esac; return 1; }
 
 mk_project() { mkdir -p "$1"; git -C "$1" init -q -b main; }
@@ -102,11 +126,13 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 
 	# ── 2. hook: absent (default full mode) -> hard stop first, actionable, nothing written ──
 	build "$TMP/$1_abs" 2>/dev/null; D2="$TMP/$1_abs"
+	newhome
 	before="$(snap "$D2" "$HT")"
 	out="$(hook "$D2" "$PATH_ABSENT")"; rc="$(rc_of "$out")"
 	after="$(snap "$D2" "$HT")"
 	[ "${rc:-0}" = 1 ] && ok "$1: hook, pdftotext absent -> exit 1" || no "$1: hook absent exited $rc (want 1)"
 	has_six "$out" && named "$out" && ok "$1: hook message names the dependency and carries all six install lines" || no "$1: hook message lacks the dependency/six install lines"
+	printf '%s' "$out" | grep -q 'nothing was written' && ok "$1: hook message says 'nothing was written' (and the fingerprint below proves it)" || no "$1: hook message lacks 'nothing was written'"
 	printf '%s' "$out" | grep -q 'STEP [0-9]\|Post-Update Auto-Propagation' && no "$1: a step or the banner ran before the stop (preflight is not first)" || ok "$1: hook stops before any step or banner (preflight is first)"
 	[ "$before" = "$after" ] && ok "$1: hook stop wrote nothing (sandbox + HOME fingerprint unchanged)" || no "$1: the hook stop wrote something"
 	printf '%s' "$out" | grep -qi 'pandoc' && no "$1: an unrelated tool (pandoc) was blamed" || ok "$1: golden-FALSE: pandoc missing too, never blamed"
@@ -126,19 +152,25 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 
 	# ── 3. hook: lone copy (no scripts/lib next to it) uses the same probe, stop and six lines ──
 	local L="$TMP/$1_lone"; mkdir -p "$L/scripts" "$L/proj"; cp "$ROOT/scripts/post_update_hook.sh" "$L/scripts/"; echo "# c" > "$L/Constitution.md"; echo "# c" > "$L/CLAUDE.md"
+	newhome
 	before="$(snap "$L" "$HT")"
 	out="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$HT" bash "$L/scripts/post_update_hook.sh" 2>&1 ); echo "RC=$?" )"
 	after="$(snap "$L" "$HT")"
 	[ "$(rc_of "$out")" = 1 ] && has_six "$out" && named "$out" && ok "$1: lone-copy hook, absent -> exit 1, dependency named, six install lines" || no "$1: lone-copy absent: rc=$(rc_of "$out") $(printf '%s' "$out" | tail -2)"
 	printf '%s' "$out" | grep -q 'stopped before any step ran' && ! printf '%s' "$out" | grep -q 'STEP [0-9]\|Post-Update Auto-Propagation' && ok "$1: lone-copy hook stopped before any step (it did not continue past the message)" || no "$1: lone-copy hook continued past the missing dependency"
 	[ "$before" = "$after" ] && ok "$1: lone-copy stop wrote nothing" || no "$1: lone-copy stop wrote something"
+	printf '%s' "$out" | grep -q 'nothing was written' && ok "$1: lone-copy message says 'nothing was written'" || no "$1: lone-copy message lacks 'nothing was written'"
+	o2="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$HT" bash "$L/scripts/post_update_hook.sh" 2>/dev/null ) )"
+	printf '%s' "$o2" | grep -qi 'poppler\|pdftotext' && no "$1: the lone-copy error went to stdout" || ok "$1: lone-copy error goes to stderr, stdout clean"
 	out="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_PRESENT" HOME="$HT" bash "$L/scripts/post_update_hook.sh" 2>&1 ); echo "RC=$?" )"
 	named "$out" && no "$1: lone-copy hook stopped although pdftotext is present" || ok "$1: lone-copy hook, present -> no dependency stop"
 
 	# ── 4. setup.sh hook mode ─────────────────────────────────────────────────
 	build "$TMP/$1_set" 2>/dev/null; D3="$TMP/$1_set"
+	newhome
 	before="$(snap "$D3" "$HT")"
 	out="$(setup "$D3" "$PATH_ABSENT" --)"; rc="$(rc_of "$out")"; after="$(snap "$D3" "$HT")"
+	printf '%s' "$out" | grep -q 'nothing was written' && ok "$1: setup.sh message says 'nothing was written'" || no "$1: setup.sh message lacks 'nothing was written'"
 	[ "$rc" = 1 ] && has_six "$out" && ok "$1: setup.sh absent -> exit 1 with all six install lines" || no "$1: setup.sh absent: rc=$rc $(printf '%s' "$out" | tail -2)"
 	[ "$before" = "$after" ] && ok "$1: setup.sh stop wrote nothing (sandbox + HOME)" || no "$1: setup.sh stop wrote something"
 	for m in OFF none garbage; do
@@ -190,6 +222,11 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	out="$( ( cat "$ROOT/scripts/install.sh" | env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$TMP/$1_boot/home" HELIX_SETUP_BASE_URL="file://$ROOT/scripts" bash -s -- "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
 	[ "$(rc_of "$out")" = 1 ] && named "$out" && ok "$1: install.sh piped on stdin (curl|bash, setup.sh downloaded) absent -> exit 1" || no "$1: piped install.sh absent: rc=$(rc_of "$out") $(printf '%s' "$out" | tail -2)"
 	[ "$before" = "$(snap "$TMP/$1_boot")" ] && ok "$1: none of the bootstrap entry paths wrote anything" || no "$1: a bootstrap entry path wrote something"
+	for m in OFF Off none garbage; do
+		out="$( ( env PATH="$PATH_ABSENT" HOME="$TMP/$1_boot/home" CONSTITUTION_RULES_SWEEP="$m" bash "$ROOT/scripts/setup.sh" --bootstrap "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 1 ] && named "$out" && ok "$1: bootstrap mode '$m' + absent -> stopped (not an exemption)" || no "$1: bootstrap mode '$m' not stopped (rc=$(rc_of "$out"))"
+	done
+	[ "$before" = "$(snap "$TMP/$1_boot")" ] && ok "$1: the odd-mode bootstrap stops wrote nothing" || no "$1: an odd-mode bootstrap stop wrote something"
 	# present / declared partial modes: no dependency stop (the run fails or dry-runs later for its own reasons)
 	out="$( ( env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_PRESENT" HOME="$TMP/$1_boot/home" bash "$ROOT/scripts/setup.sh" --bootstrap --dry-run "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
 	named "$out" && no "$1: bootstrap stopped although pdftotext is present" || ok "$1: bootstrap present -> no dependency stop"
@@ -204,13 +241,13 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	local U="$TMP/$1_upd"; mkdir -p "$U"
 	( cd "$U" && git init -q -b main seed && cp -a "$D/const/scripts" seed/scripts && echo "# c" > seed/Constitution.md && echo "# c" > seed/CLAUDE.md \
 	    && git -C seed add -A && git -C seed -c user.email=t@example.invalid -c user.name=t commit -qm c1 \
-	    && git clone -q --bare seed remote.git && git clone -q remote.git work \
-	    && git -C seed commit -q --allow-empty -m c2 -c user.email=t@example.invalid 2>/dev/null; true )
+	    && git clone -q --bare seed remote.git \
+	    && git clone -q remote.git work ) >/dev/null 2>&1
 	( cd "$U/seed" && git -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m c2 && git push -q "$U/remote.git" HEAD:main ) 2>/dev/null
 	out="$( ( cd "$U/work" && env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$HT" GIT_CONFIG_GLOBAL=/dev/null UPDATE_STATE_DIR="$U/state" CONSTITUTION_JEV_HOOK=off bash "$ROOT/scripts/update.sh" --root "$U/work" --no-color 2>&1 </dev/null ); echo "RC=$?" )"
 	if printf '%s' "$out" | grep -q 'running scripts/post_update_hook.sh'; then
 		printf '%s' "$out" | grep -q 'post_update_hook.sh exited 1' && named "$out" && has_six "$out" && ok "$1: update.sh ran the hook; the hook stopped on the missing dependency (warning, six install lines)" || no "$1: update.sh/hook absent: $(printf '%s' "$out" | tail -4)"
-		[ "$(rc_of "$out")" = 0 ] && ok "$1: update.sh keeps the update and exits 0 (the stop is a warning)" || no "$1: update.sh rc=$(rc_of "$out")"
+		[ "$(rc_of "$out")" = 0 ] && ok "$1: update.sh keeps the update and exits 0 (documented contract: a failing hook never fails the fleet update; update_constitution.sh exits 1, see docs/guides/setup_script.md)" || no "$1: update.sh rc=$(rc_of "$out")"
 	else no "$1: update.sh did not reach the hook in the sandbox: $(printf '%s' "$out" | tail -4)"; fi
 
 	# ── 7. the shared library directly: exit codes and what counts as 'present' ──
@@ -228,7 +265,7 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	: > "$X/nonexec/pdftotext"; chmod 644 "$X/nonexec/pdftotext"
 	ln -s "$X/does-not-exist" "$X/dangling/pdftotext"
 	printf '#!/bin/sh\nexit 127\n' > "$X/shim127/pdftotext"; chmod +x "$X/shim127/pdftotext"
-	printf '#!/bin/sh\nexit 0\n' > "$X/good/pdftotext"; chmod +x "$X/good/pdftotext"
+	cp "$HAVE/pdftotext" "$X/good/pdftotext"
 	for want in nonexec:3 dir:3 dangling:3 shim127:3 good:0; do
 		( PATH="$X/${want%%:*}:$PATH_ABSENT"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext >/dev/null 2>&1; echo "$?" ) | grep -qx "${want##*:}" \
 			&& ok "$1: probe '${want%%:*}' -> ${want##*:}" || no "$1: probe '${want%%:*}' did not give ${want##*:}"
@@ -245,6 +282,110 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	# the lib message: all six lines, same text as the inline copies (identical lists everywhere)
 	out="$( PATH="$PATH_ABSENT"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext 2>&1 )"
 	has_six "$out" && ok "$1: library message carries the six install lines verbatim" || no "$1: library message lacks a hint line"
+	( PATH="$PATH_ABSENT"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext 2>/dev/null ) | grep -q . && no "$1: the library message went to stdout" || ok "$1: library message goes to stderr, stdout clean"
+	printf '%s' "$out" | grep -q 'nothing was written' && ok "$1: library message says 'nothing was written'" || no "$1: library message lacks 'nothing was written'"
+
+	# ── 8. content-verified probe (P2-1): every fake/failing/crashing/hanging pdftotext is ABSENT on EVERY entry path ──
+	mkdir -p "$TMP/$1_ic"; local ICP="$TMP/$1_ic/proj" ICH="$TMP/$1_ic/home" v SB S8 SL
+	mk_project "$ICP"; mkdir -p "$ICH"; git -C "$ICP" -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m init
+	local -a ICARGS=(--project-root "$ICP" --upstream-url "$TMP/$1_remote.git" --ref main --non-interactive --agent none --yes)
+	SB="$TMP/$1_bad"; mkdir -p "$SB"
+	# name:body  (body of /bin/sh stub; "link:" = symlink to a real coreutils binary)
+	for v in 'silent:exit 0' 'vonly:[ "$1" = "-v" ] && echo v >&2; exit 0' 'exit1:exit 1' 'exit2:exit 2' 'exit99:exit 99' 'exit126:exit 126' 'exit127:exit 127' \
+	         'segv:kill -SEGV $$' 'wrong:echo WRONGTEXT; exit 0' 'fixedtok:echo HLX1234567; exit 0' 'tokexit1:sed -n "s/.*(\\(HLX[0-9A-Za-z]*\\)).*/\\1/p" "$2"; exit 1' 'stderronly:sed -n "s/.*(\(HLX[0-9A-Za-z]*\)).*/\1/p" "$2" >&2; exit 0' \
+	         'hang:sleep 60' 'link:true' 'link:false'; do
+		local vn="${v%%:*}" vb="${v#*:}"
+		if [ "$vn" = link ]; then vn="link_$vb"; mkdir -p "$SB/$vn"; ln -sf "$(PATH="$NOPDF" command -v "$vb")" "$SB/$vn/pdftotext"
+		else mkdir -p "$SB/$vn"; printf '#!/bin/sh\n%s\n' "$vb" > "$SB/$vn/pdftotext"; chmod +x "$SB/$vn/pdftotext"; fi
+		S8="$SB/$vn:$PATH_ABSENT"
+		( PATH="$S8"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext >/dev/null 2>&1; echo "$?" ) | grep -qx 3 \
+			&& ok "$1: probe[$vn] lib -> absent (3)" || no "$1: probe[$vn] lib did not give 3"
+		newhome; before="$(snap "$L" "$HT")"
+		out="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$S8" HOME="$HT" bash "$L/scripts/post_update_hook.sh" 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 1 ] && named "$out" && [ "$before" = "$(snap "$L" "$HT")" ] && ok "$1: probe[$vn] lone-copy hook -> stopped, nothing written" || no "$1: probe[$vn] lone-copy hook not stopped (rc=$(rc_of "$out"))"
+		newhome; before="$(snap "$D2" "$HT")"
+		out="$(hook "$D2" "$S8")"
+		[ "$(rc_of "$out")" = 1 ] && named "$out" && [ "$before" = "$(snap "$D2" "$HT")" ] && ok "$1: probe[$vn] hook (library) -> stopped, nothing written" || no "$1: probe[$vn] hook (library) not stopped (rc=$(rc_of "$out"))"
+		out="$(setup "$D3" "$S8" --)"
+		[ "$(rc_of "$out")" = 1 ] && ok "$1: probe[$vn] setup.sh -> stopped" || no "$1: probe[$vn] setup.sh not stopped (rc=$(rc_of "$out"))"
+		before="$(snap "$TMP/$1_boot")"
+		out="$( ( env -u CONSTITUTION_RULES_SWEEP PATH="$S8" HOME="$TMP/$1_boot/home" bash "$ROOT/scripts/setup.sh" --bootstrap "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 1 ] && named "$out" && [ "$before" = "$(snap "$TMP/$1_boot")" ] && ok "$1: probe[$vn] bootstrap -> stopped, nothing written" || no "$1: probe[$vn] bootstrap not stopped (rc=$(rc_of "$out"))"
+		before="$(snap "$ICP" "$ICH")"
+		out="$( ( cd "$ICP" && env -u CONSTITUTION_RULES_SWEEP -i PATH="$S8" HOME="$ICH" TERM=dumb SD_PROBE_TIMEOUT="$SD_PROBE_TIMEOUT" bash "$ROOT/scripts/install_constitution.sh" "${ICARGS[@]}" --dry-run 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 3 ] && named "$out" && [ "$before" = "$(snap "$ICP" "$ICH")" ] && ok "$1: probe[$vn] install_constitution.sh --dry-run -> exit 3, nothing written" || no "$1: probe[$vn] installer not stopped (rc=$(rc_of "$out"))"
+	done
+	( PATH="$PATH_PRESENT"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext >/dev/null 2>&1; echo "$?" ) | grep -qx 0 \
+		&& ok "$1: probe[good extractor stub] lib -> present (0)" || no "$1: the good extractor stub was refused"
+	# the probe leaves no temp directory behind, on success, failure and timeout
+	SL="$TMP/$1_leak"; mkdir -p "$SL"
+	( TMPDIR="$SL"; PATH="$PATH_PRESENT"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable; PATH="$SB/hang:$PATH_ABSENT"; sd_pdftotext_usable; PATH="$SB/segv:$PATH_ABSENT"; sd_pdftotext_usable ) >/dev/null 2>&1
+	[ -z "$(ls -A "$SL")" ] && ok "$1: the probe removes its temp directory on success, timeout and crash" || no "$1: the probe left $(ls -A "$SL")"
+	# the time bound: a hanging tool is cut off at SD_PROBE_TIMEOUT, not waited for
+	local t0 t1; t0=$SECONDS; ( PATH="$SB/hang:$PATH_ABSENT"; SD_PROBE_TIMEOUT=2; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable ) >/dev/null 2>&1; t1=$((SECONDS - t0))
+	[ "$t1" -lt 15 ] && ok "$1: a hanging pdftotext is cut off by the time bound (${t1}s, bound 2s)" || no "$1: the hang took ${t1}s"
+
+	# ── 9. ONE probe source: the four copies are byte-identical (the bootstrap and the installer run before the library exists) ──
+	local f h0="" h1c okc=1 blkf
+	for f in scripts/lib/setup_dependencies.sh scripts/post_update_hook.sh scripts/setup.sh scripts/install_constitution.sh; do
+		blkf="$(awk '/^# >>> SD_PDFTOTEXT_PROBE/{p=1} p{print} /^# <<< SD_PDFTOTEXT_PROBE/{p=0}' "$ROOT/$f")"
+		[ -n "$blkf" ] || { okc=0; no "$1: $f carries no SD_PDFTOTEXT_PROBE block"; continue; }
+		h1c="$(printf '%s\n' "$blkf" | sha256sum | cut -d' ' -f1)"
+		[ -n "$h0" ] || h0="$h1c"
+		[ "$h1c" = "$h0" ] || { okc=0; no "$1: the probe block in $f differs from the library's (sha256)"; }
+	done
+	[ "$okc" = 1 ] && ok "$1: the SD_PDFTOTEXT_PROBE block is byte-identical in all four files (sha256 ${h0:0:12})" || :
+
+	# ── 10. scripts/install_constitution.sh: preflight before any write, --dry-run included (P2-2) ──
+	local ICP2="$TMP/$1_ic/proj2"; mk_project "$ICP2"; git -C "$ICP2" -c user.email=t@example.invalid -c user.name=t commit -q --allow-empty -m init
+	local -a ICARGS2=(--project-root "$ICP2" --upstream-url "$TMP/$1_remote.git" --ref main --non-interactive --agent none --yes)
+	for v in "" --dry-run; do
+		before="$(snap "$ICP2" "$ICH")"
+		out="$( ( cd "$ICP2" && env -i PATH="$PATH_ABSENT" HOME="$ICH" TERM=dumb bash "$ROOT/scripts/install_constitution.sh" "${ICARGS2[@]}" ${v:+"$v"} 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 3 ] && named "$out" && has_six "$out" && ok "$1: install_constitution.sh ${v:-(real run)} absent -> exit 3, dependency named, six lines" || no "$1: installer ${v:-real} absent rc=$(rc_of "$out") $(printf '%s' "$out" | tail -2)"
+		printf '%s' "$out" | grep -q 'Nothing was changed' && ok "$1: install_constitution.sh ${v:-(real run)} says 'Nothing was changed' (and it is true, below)" || no "$1: installer message lacks 'Nothing was changed'"
+		[ "$before" = "$(snap "$ICP2" "$ICH")" ] && ok "$1: install_constitution.sh ${v:-(real run)} stop wrote nothing (project + HOME fingerprint, modes included)" || no "$1: the installer stop wrote something (${v:-real})"
+		[ -z "$(git -C "$ICP2" status --porcelain)" ] && [ ! -e "$ICP2/.gitmodules" ] && [ ! -e "$ICP2/.constitution-install-backup" ] && ok "$1: installer stop: no staged entries, no .gitmodules, no backup directory" || no "$1: installer left staged entries or a backup directory"
+	done
+	out="$( ( cd "$ICP2" && cat "$ROOT/scripts/install_constitution.sh" | env -i PATH="$PATH_ABSENT" HOME="$ICH" TERM=dumb bash -s -- "${ICARGS2[@]}" 2>&1 ); echo "RC=$?" )"
+	[ "$(rc_of "$out")" = 3 ] && named "$out" && ok "$1: install_constitution.sh piped on stdin (curl|bash) absent -> exit 3" || no "$1: piped installer rc=$(rc_of "$out") $(printf '%s' "$out" | tail -2)"
+	for m in OFF none garbage; do
+		out="$( ( cd "$ICP2" && env -i PATH="$PATH_ABSENT" HOME="$ICH" TERM=dumb CONSTITUTION_RULES_SWEEP="$m" bash "$ROOT/scripts/install_constitution.sh" "${ICARGS2[@]}" --dry-run 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 3 ] && named "$out" && ok "$1: installer mode '$m' + absent -> stopped (not an exemption)" || no "$1: installer mode '$m' not stopped (rc=$(rc_of "$out"))"
+	done
+	for m in rules-only off; do
+		out="$( ( cd "$ICP2" && env -i PATH="$PATH_ABSENT" HOME="$ICH" TERM=dumb CONSTITUTION_RULES_SWEEP="$m" bash "$ROOT/scripts/install_constitution.sh" "${ICARGS2[@]}" --dry-run 2>&1 ); echo "RC=$?" )"
+		named "$out" && no "$1: installer mode $m was stopped" || ok "$1: installer absent + $m -> no dependency stop"
+	done
+	out="$( ( cd "$ICP2" && env -i PATH="$PATH_PRESENT" HOME="$ICH" TERM=dumb bash "$ROOT/scripts/install_constitution.sh" "${ICARGS2[@]}" --dry-run 2>&1 ); echo "RC=$?" )"
+	named "$out" && no "$1: installer stopped although a working pdftotext is present" || ok "$1: install_constitution.sh --dry-run, working pdftotext -> no dependency stop (rc=$(rc_of "$out"))"
+
+	# ── 11. scripts/update_constitution.sh: the update is made, the hook stops on the dependency: exit 1, update kept, hook wrote nothing ──
+	local UC="$TMP/$1_uc" G
+	G=(git -c user.email=t@example.invalid -c user.name=t -c protocol.file.allow=always)
+	mkdir -p "$UC/seed/scripts/lib" "$UC/home"
+	cp "$ROOT/scripts/post_update_hook.sh" "$ROOT/scripts/setup.sh" "$ROOT/scripts/update_constitution.sh" "$UC/seed/scripts/"
+	cp "$ROOT"/scripts/lib/*.sh "$ROOT/scripts/lib/protected_paths.list" "$UC/seed/scripts/lib/" 2>/dev/null
+	echo "# c" > "$UC/seed/Constitution.md"; echo "# c" > "$UC/seed/CLAUDE.md"
+	( cd "$UC" && git init -q -b main seed && "${G[@]}" -C seed add -A && "${G[@]}" -C seed commit -qm c1 && git clone -q --bare seed remote.git \
+	    && git init -q -b main proj && "${G[@]}" -C proj commit -q --allow-empty -m i && "${G[@]}" -C proj submodule add -q "$UC/remote.git" submodules/constitution \
+	    && "${G[@]}" -C proj commit -qm sub && "${G[@]}" -C seed commit -q --allow-empty -m c2 && git -C seed push -q ../remote.git HEAD:main ) >/dev/null 2>&1
+	before="$(snap "$UC/home")"
+	out="$( ( cd "$UC/proj/submodules/constitution" && env -i HOME="$UC/home" PATH="$PATH_ABSENT" GIT_CONFIG_GLOBAL=/dev/null TERM=dumb bash scripts/update_constitution.sh --project-root "$UC/proj" 2>&1 ); echo "RC=$?" )"
+	[ "$(rc_of "$out")" = 1 ] && named "$out" && has_six "$out" && ok "$1: update_constitution.sh absent -> exit 1, hook stopped on the dependency, six install lines" || no "$1: update_constitution.sh absent rc=$(rc_of "$out") $(printf '%s' "$out" | tail -3)"
+	[ "$(git -C "$UC/proj" status --porcelain)" = "M  submodules/constitution" ] && ok "$1: update_constitution.sh kept the update: only the gitlink is staged, nothing else written" || no "$1: update_constitution.sh project state: $(git -C "$UC/proj" status --porcelain | head -3)"
+	[ "$before" = "$(snap "$UC/home")" ] && ok "$1: update_constitution.sh stop: HOME unchanged (the hook wrote nothing)" || no "$1: update_constitution.sh stop wrote into HOME"
+
+	# ── 12. the host's REAL pdftotext (honest SKIP when the host has none) ──
+	if [ -n "$REALPT" ]; then
+		mkdir -p "$TMP/$1_real"; ln -sf "$REALPT" "$TMP/$1_real/pdftotext"
+		( PATH="$TMP/$1_real:$PATH_ABSENT"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext >/dev/null 2>&1; echo "$?" ) | grep -qx 0 \
+			&& ok "$1: the host's real pdftotext ($REALPT) is accepted by the content probe" || no "$1: the host's real pdftotext was REFUSED by the probe"
+		out="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$TMP/$1_real:$PATH_ABSENT" HOME="$HT" bash "$L/scripts/post_update_hook.sh" 2>&1 ); echo "RC=$?" )"
+		named "$out" && no "$1: lone-copy hook stopped with the real tool" || ok "$1: lone-copy hook, real pdftotext -> no dependency stop"
+		out="$( ( env -u CONSTITUTION_RULES_SWEEP PATH="$TMP/$1_real:$PATH_ABSENT" HOME="$TMP/$1_boot/home" bash "$ROOT/scripts/setup.sh" --bootstrap --dry-run "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
+		named "$out" && no "$1: bootstrap stopped with the real tool" || ok "$1: bootstrap, real pdftotext -> no dependency stop"
+	else skip "$1: this host has no pdftotext, so the real-tool case did not run"; fi
 }
 
 if [ "$MODE" != "--mutants" ]; then
@@ -255,14 +396,16 @@ fi
 # ── mutants: each is applied to a COPY of the files the suite uses; the suite MUST fail on it ──
 # The copy holds only scripts the suite runs (not the 69 MB scripts tree) and is removed right after its run.
 survivors=0; killed=0
-run_mutant() { # run_mutant <name> <file-rel> <python statements editing the string s>
-	local name="$1" f="$2" code="$3" M="$TMP/mut_$1" out rc
+run_mutant() { # run_mutant <name> <file-rel[ file-rel...]> <python statements editing the string s> (the SAME edit is applied to every listed file)
+	local name="$1" files="$2" code="$3" M="$TMP/mut_$1" out rc f
 	# MUT_ONLY (optional regex): run only the mutants whose name matches, for a quick re-check of a few
 	if [ -n "${MUT_ONLY:-}" ] && ! printf '%s' "$name" | grep -Eq "$MUT_ONLY"; then return 0; fi
 	mkdir -p "$M/scripts" "$M/tests/deps"
-	cp "$ROOT"/scripts/post_update_hook.sh "$ROOT"/scripts/setup.sh "$ROOT"/scripts/install.sh "$ROOT"/scripts/update.sh "$M/scripts/"
+	cp "$ROOT"/scripts/post_update_hook.sh "$ROOT"/scripts/setup.sh "$ROOT"/scripts/install.sh "$ROOT"/scripts/update.sh "$ROOT"/scripts/install_constitution.sh "$ROOT"/scripts/update_constitution.sh "$M/scripts/"
 	cp -a "$ROOT/scripts/lib" "$M/scripts/lib"; cp -a "$ROOT/scripts/hooks" "$M/scripts/hooks"; cp "$0" "$M/tests/deps/t.sh"
-	python3 - "$M/$f" "$code" <<'PY'
+	rc=0
+	for f in $files; do
+		python3 - "$M/$f" "$code" <<'PY' || rc=1
 import sys
 p, code = sys.argv[1], sys.argv[2]
 s = open(p).read(); o = s
@@ -270,22 +413,37 @@ exec(code)
 open(p, "w").write(s)
 sys.exit(0 if s != o else 3)
 PY
-	if [ "$?" -ne 0 ]; then echo "  MUTANT $name: did not apply"; survivors=$((survivors+1)); safe_rm_rf "${M:?}"; return; fi
-	out="$(bash "$M/tests/deps/t.sh" 2>&1)"; rc=$?
-	if [ "$rc" -ne 0 ]; then killed=$((killed+1)); echo "  KILLED   $name ($(printf '%s' "$out" | grep -c '  FAIL') failing assertions)"
+	done
+	if [ "$rc" -ne 0 ]; then echo "  MUTANT $name: did not apply"; survivors=$((survivors+1)); safe_rm_rf "${M:?}"; return; fi
+	out="$(SD_PROBE_TIMEOUT=2 bash "$M/tests/deps/t.sh" 2>&1)"; rc=$?
+	if [ "$rc" -ne 0 ]; then killed=$((killed+1)); echo "  KILLED   $name ($(printf '%s' "$out" | grep -c '  FAIL') failing assertions; first: $(printf '%s' "$out" | grep -m1 '  FAIL' | cut -c1-110))"
 	else survivors=$((survivors+1)); echo "  SURVIVED $name"; fi
 	safe_rm_rf "${M:?}"
 }
-LIB=scripts/lib/setup_dependencies.sh; HK=scripts/post_update_hook.sh; ST=scripts/setup.sh
-run_mutant M1-lib-always-ok        $LIB 's=s.replace("if sd_runs pdftotext; then return 0; fi","return 0")'
+LIB=scripts/lib/setup_dependencies.sh; HK=scripts/post_update_hook.sh; ST=scripts/setup.sh; IC=scripts/install_constitution.sh
+ALL4="$LIB $HK $ST $IC"
+# --- the probe, mutated IDENTICALLY in all four copies (so the byte-identity test cannot be what kills it) ---
+run_mutant P1-no-content-check     "$ALL4" 's=s.replace("if [ \"$rc\" = 0 ]; then grep -qF -- \"$tok\" \"$o\" 2>/dev/null || rc=1; fi",":")'
+run_mutant P2-nonzero-exit-ok      "$ALL4" 's=s.replace("if [ \"$rc\" = 0 ]; then grep -qF","rc=0; if [ \"$rc\" = 0 ]; then grep -qF")'
+run_mutant P3-fixed-token          "$ALL4" 's=s.replace("tok=\"HLX${RANDOM}${RANDOM}${RANDOM}X$$\"","tok=\"HLX1234567\"")'
+run_mutant P4-no-time-bound        "$ALL4" 's=s.replace("{ \"$tm\" -k 1 \"$t\" \"$pt\" -q","{ \"$pt\" -q")'
+run_mutant P5-temp-dir-leaked      "$ALL4" 's=s.replace("rm -f -- \"${pdf:?}\" \"${o:?}\" 2>/dev/null; rmdir -- \"${tmp:?}\" 2>/dev/null",":")'
+run_mutant P6-stderr-counts        "$ALL4" 's=s.replace("- >\"$o\" 2>/dev/null </dev/null; } 2>/dev/null || rc=$?","- >\"$o\" 2>&1 </dev/null; } 2>/dev/null || rc=$?")'
+run_mutant P7-inverted-file-check  "$ALL4" 's=s.replace("{ [ -n \"$pt\" ] && [ -f \"$pt\" ] && [ -x \"$pt\" ]; } || return 1","{ [ -n \"$pt\" ] && [ -f \"$pt\" ] && [ -x \"$pt\" ]; } && return 1")'
+run_mutant P8-presence-only        "$ALL4" 's=s.replace("sd_pdftotext_usable() {","sd_pdftotext_usable() { type -P pdftotext >/dev/null 2>&1; return $?; }\nsd_pdftotext_usable_orig() {",1)'
+run_mutant P9-timeout-kills-nothing "$ALL4" 's=s.replace("\"$tm\" -k 1 \"$t\"","\"$tm\" -k 1 600")'
+# --- one copy only (the byte-identity test and/or the behaviour test must kill it) ---
+run_mutant D1-hook-copy-drifts     $HK  's=s.replace("tok=\"HLX${RANDOM}${RANDOM}${RANDOM}X$$\"","tok=\"HLX${RANDOM}${RANDOM}${RANDOM}Y$$\"")'
+run_mutant D2-installer-copy-drifts $IC 's=s.replace("local pt tmp tok body pdf o rc=0","local pt tmp tok body pdf o rc=0 zz=1")'
+# --- the library, the hook, setup.sh ---
+run_mutant M1-lib-always-ok        $LIB 's=s.replace("if sd_pdftotext_usable; then return 0; fi","return 0")'
 run_mutant M2-lib-wrong-rc         $LIB 's=s.replace("    return 3\n}","    return 1\n}")'
 run_mutant M3-hook-no-preflight    $HK  's=s.replace("    require_setup_dependencies || {","    : || {")'
 run_mutant M4-hook-error-ignored   $HK  'import re; s=re.sub(r"require_setup_dependencies \|\| \{ error \"setup dependency missing[^}]*exit 1; \}","require_setup_dependencies || true",s)'
 run_mutant M5-hook-partial-modes-required $HK 's=s.replace("rules-only|off) return 0 ;; esac","NEVER) return 0 ;; esac")'
 run_mutant M6-lib-no-package-name  $LIB 's=s.replace("poppler-utils","the-package")'
 run_mutant M7-setup-no-preflight   $ST  's=s.replace("else error \"setup dependency missing: nothing was written.\"; exit 1; fi","else :; fi")'
-run_mutant M8-lib-inverted-probe   $LIB 's=s.replace("[ -n \"$p\" ] && [ -f \"$p\" ] && [ -x \"$p\" ]","! { [ -n \"$p\" ] && [ -f \"$p\" ] && [ -x \"$p\" ]; }")'
-run_mutant M9-lib-blames-pandoc    $LIB 's=s.replace("was not found on PATH.\"","was not found on PATH (also pandoc).\"")'
+run_mutant M9-lib-blames-pandoc    $LIB 's=s.replace("did not extract text from a test PDF.\"","did not extract text from a test PDF (also pandoc).\"")'
 run_mutant R01-setup-partial-modes-required $ST 's=s.replace("case \"${CONSTITUTION_RULES_SWEEP:-full}\" in\n  rules-only|off) ;;\n  *)\n    # shellcheck source=lib/setup_dependencies.sh","case \"${CONSTITUTION_RULES_SWEEP:-full}\" in\n  NEVER) ;;\n  *)\n    # shellcheck source=lib/setup_dependencies.sh")'
 run_mutant R02-hook-lonecopy-passes $HK 's=s.replace("        } >&2\n        return 3\n","        } >&2\n        return 0\n")'
 run_mutant R03-hook-preflight-after-banner $HK 's=s.replace("    require_setup_dependencies || { error \"setup dependency missing — the post-update hook stopped before any step ran\"; exit 1; }\n    echo \"\"\n","    echo \"\"\n    echo \"STEP 1 before the stop\"\n    require_setup_dependencies || { error \"setup dependency missing — the post-update hook stopped before any step ran\"; exit 1; }\n",1)'
@@ -296,11 +454,24 @@ run_mutant R10-setup-checkonly-exempt $ST 's=s.replace("if [ \"$CHECK_ONLY\" -eq
 run_mutant R11-hook-OFF-exempt     $HK  's=s.replace("rules-only|off) return 0 ;; esac","rules-only|off|OFF|none) return 0 ;; esac")'
 run_mutant R14-lib-wrong-debian-pkg $LIB 's=s.replace("sudo apt-get install poppler-utils","sudo apt-get install poppler")'
 run_mutant R15-lib-wrong-macos-formula $LIB 's=s.replace("brew install poppler","brew install poppler-utils")'
-run_mutant B1-bootstrap-no-preflight $ST 's=s.replace("    rules-only|off) ;;\n    *)\n      local hs_pt hs_prc=0","    *) ;;\n    NEVER)\n      local hs_pt hs_prc=0")'
+run_mutant B1-bootstrap-no-preflight $ST 's=s.replace("    rules-only|off) ;;\n    *)\n      if ! sd_pdftotext_usable; then","    *) ;;\n    NEVER)\n      if ! sd_pdftotext_usable; then")'
 run_mutant B2-bootstrap-exit-0     $ST  's=s.replace("        hs_err \"  macOS (Homebrew): brew install poppler\"\n        return 1","        hs_err \"  macOS (Homebrew): brew install poppler\"\n        return 0")'
-run_mutant B3-bootstrap-after-write $ST 's=s.replace("  case \"${CONSTITUTION_RULES_SWEEP:-full}\" in\n    rules-only|off) ;;\n    *)\n      local hs_pt","  [ \"$HS_DRY\" = 1 ] || { : > \"${DIR:-$PWD}/.gitmodules\"; }\n  case \"${CONSTITUTION_RULES_SWEEP:-full}\" in\n    rules-only|off) ;;\n    *)\n      local hs_pt")'
-run_mutant F6-probe-presence-only  $LIB 's=s.replace("    p=\"$(type -P -- \"${1:-}\" 2>/dev/null)\" || return 1\n    [ -n \"$p\" ] && [ -f \"$p\" ] && [ -x \"$p\" ]","    command -v \"${1:-}\" >/dev/null 2>&1")'
-run_mutant F6-shim-127-accepted    $LIB 's=s.replace("[ \"$rc\" -ne 126 ] && [ \"$rc\" -ne 127 ]","true")'
+run_mutant B3-bootstrap-after-write $ST 's=s.replace("  case \"${CONSTITUTION_RULES_SWEEP:-full}\" in\n    rules-only|off) ;;\n    *)\n      if ! sd_pdftotext_usable; then","  [ \"$HS_DRY\" = 1 ] || { : > \"${DIR:-$PWD}/.gitmodules\"; }\n  case \"${CONSTITUTION_RULES_SWEEP:-full}\" in\n    rules-only|off) ;;\n    *)\n      if ! sd_pdftotext_usable; then")'
+run_mutant B4-bootstrap-OFF-exempt $ST  's=s.replace("    rules-only|off) ;;\n    *)\n      if ! sd_pdftotext_usable; then","    rules-only|off|OFF|none|garbage) ;;\n    *)\n      if ! sd_pdftotext_usable; then")'
+run_mutant R16-hook-lone-msg-stdout $HK 's=s.replace("        } >&2\n        return 3\n","        }\n        return 3\n")'
+run_mutant R17-lib-no-nothing-written $LIB 's=s.replace("nothing was written.","all done.")'
+run_mutant R18-hook-writes-home-first $HK 's=s.replace("require_setup_dependencies() {\n","require_setup_dependencies() {\n    mkdir -p \"$HOME/.sdprobe_w\" && : > \"$HOME/.sdprobe_w/f\"\n",1)'
+run_mutant R19-hook-exit-0-on-stop $HK  's=s.replace("stopped before any step ran\"; exit 1; }","stopped before any step ran\"; exit 0; }")'
+run_mutant R20-setup-hookmode-exit-0 $ST 's=s.replace("else error \"setup dependency missing: nothing was written.\"; exit 1; fi","else error \"setup dependency missing: nothing was written.\"; exit 0; fi")'
+# --- install_constitution.sh ---
+run_mutant I1-installer-no-preflight $IC 's=s.replace("  hi_require_pdftotext || exit 3 ","  : ")'
+run_mutant I2-installer-exit-0     $IC  's=s.replace("  hi_require_pdftotext || exit 3 ","  hi_require_pdftotext || exit 0 ")'
+run_mutant I3-installer-dryrun-exempt $IC 's=s.replace("hi_require_pdftotext() {\n","hi_require_pdftotext() {\n  [ \"${O_DRY:-0}\" = 1 ] && return 0\n",1)'
+run_mutant I4-installer-OFF-exempt $IC  's=s.replace("  case \"${CONSTITUTION_RULES_SWEEP:-full}\" in rules-only|off) return 0 ;; esac\n  sd_pdftotext_usable","  case \"${CONSTITUTION_RULES_SWEEP:-full}\" in rules-only|off|OFF|none|garbage) return 0 ;; esac\n  sd_pdftotext_usable")'
+run_mutant I5-installer-msg-false-claim $IC 's=s.replace("Nothing was changed.","Nothing was written to your home.")' 
+# --- update.sh / update_constitution.sh ---
 run_mutant U1-update-hook-skipped  scripts/update.sh 's=s.replace("bash \"$cdir/scripts/post_update_hook.sh\" ${hargs[@]+\"${hargs[@]}\"}",":")'
+run_mutant U2-updconst-hook-skipped scripts/update_constitution.sh 's=s.replace("bash \"$SUB/scripts/post_update_hook.sh\" \\\n      ${hook_args[@]+\"${hook_args[@]}\"}) >&2","true) >&2")'
+run_mutant U3-updconst-hook-failure-swallowed scripts/update_constitution.sh 's=s.replace("[ \"$rc\" = 0 ] || exit 1\nexit 0","exit 0")'
 echo "MUTANTS: killed=$killed survived=$survivors"
 [ "$survivors" -eq 0 ]

@@ -147,9 +147,13 @@ if [ "$root_given" -eq 1 ]; then
 else
     echo "$GATE: measuring root=$root (default: the tree that owns this gate)"
 fi
-[ "$do_pdf" -eq 1 ] && sd_have_tool pdftotext \
-    && echo "$GATE: PDF twins in scope (pdftotext present)" \
-    || { [ "$do_pdf" -eq 1 ] && echo "$GATE: PDF twins in scope (pdftotext ABSENT — the PDF arm will refuse)"; }
+# The instrument is PROVEN usable once (a control extraction of a tiny embedded PDF), never assumed from presence: a tool
+# that is present but cannot extract is a BLIND instrument, and must not be read as a verdict on the document (§11.4.201).
+pdf_tool_ok=0; pdf_tool_blind=0
+if [ "$do_pdf" -eq 1 ]; then
+    if sd_pdftotext_usable; then pdf_tool_ok=1; echo "$GATE: PDF twins in scope (pdftotext present and extracting, control extraction OK)"
+    else echo "$GATE: PDF twins in scope (pdftotext ABSENT or failing its control extraction — the instrument is blind for the PDF arm)"; fi
+fi
 [ "$do_pdf" -eq 0 ] && echo "$GATE: PDF twins NOT in scope (--no-pdf): only the HTML arm is measured, and that gap is disclosed rather than hidden"
 
 # ── the two extraction primitives; ONE implementation, used by the gate and the needle ──
@@ -175,8 +179,8 @@ h1_of() {
 text_carries() {
     local f="$1" want="$2" kind="$3" txt
     case "$kind" in
-        pdf) sd_have_tool pdftotext || return 2
-             txt="$(pdftotext -q "$f" - 2>/dev/null)" || return 2
+        pdf) [ "$pdf_tool_ok" -eq 1 ] || return 2
+             txt="$(pdftotext -q "$f" - 2>/dev/null)" || return 4
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
         *)   [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;
@@ -243,7 +247,8 @@ while IFS= read -r md; do
         pc_out="$(text_carries "$pdf" "$h1" pdf)"; prc=$?
         case "$prc" in
             0) [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
-            2) record_fail "$pdf" "UNVERIFIED — pdftotext absent, so the PDF arm could not run; pass --no-pdf to declare PDFs out of scope" ;;
+            2) pdf_tool_blind=1; record_fail "$pdf" "UNVERIFIED — pdftotext is absent or failed its control extraction, so the PDF arm could not run (an instrument problem, not a verdict on this document); pass --no-pdf to declare PDFs out of scope" ;;
+            4) record_fail "$pdf" "UNVERIFIED — pdftotext is working (control extraction OK) but exited non-zero on this file, so its content is UNCONFIRMED" ;;
             3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
             *) record_fail "$pdf" "UNVERIFIED — the PDF could not be read; its content is UNCONFIRMED" ;;
         esac
@@ -251,6 +256,11 @@ while IFS= read -r md; do
 done <"$pairs_file"
 
 echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdown file(s) under root=$root"
+
+# A blind instrument is BLIND (exit 2), never FAIL: the document was not judged (§11.4.201(1), P2-9).
+if [ "$pdf_tool_blind" -eq 1 ]; then
+    blind PDF-TOOL "pdftotext is absent or failed its control extraction, so the PDF twins could not be read and $n_fail recorded line(s) are not verdicts on the documents; install poppler (see scripts/lib/setup_dependencies.sh) or pass --no-pdf."
+fi
 
 # ── THE FALSE-NULL GUARD: zero pairs is BLIND-as-SKIP, never a silent PASS ───
 if [ "$n_pairs" -eq 0 ]; then

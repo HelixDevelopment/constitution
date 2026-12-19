@@ -2104,6 +2104,58 @@ hi_print_plan() {
   printf 'push: never\nbackups: %s/%s/<stamp>/\n=== end of plan ===\n\n' "$O_ROOT" "$HI_BACKUP_ROOT"
 }
 
+# >>> SD_PDFTOTEXT_PROBE v1 (byte-identical in every copy: scripts/lib/setup_dependencies.sh, scripts/post_update_hook.sh,
+# scripts/setup.sh, scripts/install_constitution.sh; tests/deps/test_pdftotext_setup_dependency.sh compares their sha256)
+# sd_pdftotext_usable: exit 0 only when `pdftotext` is an executable regular file on PATH that EXTRACTS a per-run random
+# token from a tiny embedded PDF within SD_PROBE_TIMEOUT seconds (default 10). Nothing else counts: a stub that prints
+# nothing, prints another text, exits non-zero, crashes, hangs, or only answers `-v` is absent (§11.4.201(11), §11.4.289).
+# Only its own temporary directory is written (and removed on every path); a timeout kills only the probe's own child.
+sd_pdftotext_usable() {
+    local pt tmp tok body pdf o rc=0 t="${SD_PROBE_TIMEOUT:-10}" tm n pid
+    pt="$(type -P -- pdftotext 2>/dev/null)" || return 1
+    { [ -n "$pt" ] && [ -f "$pt" ] && [ -x "$pt" ]; } || return 1
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/sdprobe.XXXXXX" 2>/dev/null)" || return 1
+    [ -d "$tmp" ] || return 1
+    tok="HLX${RANDOM}${RANDOM}${RANDOM}X$$"
+    body="BT /F1 12 Tf 72 700 Td ($tok) Tj ET"
+    pdf="$tmp/p.pdf"; o="$tmp/o.txt"
+    printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length %d>>stream\n%s\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' "${#body}" "$body" > "$pdf" 2>/dev/null || rc=1
+    if [ "$rc" = 0 ]; then
+        tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""
+        if [ -n "$tm" ]; then
+            { "$tm" -k 1 "$t" "$pt" -q "$pdf" - >"$o" 2>/dev/null </dev/null; } 2>/dev/null || rc=$?
+        else
+            { "$pt" -q "$pdf" - >"$o" 2>/dev/null </dev/null & } 2>/dev/null; pid=$!
+            n=0; while kill -0 "$pid" 2>/dev/null && [ "$n" -lt $((t * 5)) ]; do sleep 0.2; n=$((n + 1)); done
+            if kill -0 "$pid" 2>/dev/null; then { [ "$pid" -gt 1 ] && kill -9 "$pid"; } 2>/dev/null; rc=124; fi
+            { wait "$pid"; } 2>/dev/null || { [ "$rc" = 0 ] && rc=$?; }
+        fi
+    fi
+    if [ "$rc" = 0 ]; then grep -qF -- "$tok" "$o" 2>/dev/null || rc=1; fi
+    rm -f -- "${pdf:?}" "${o:?}" 2>/dev/null; rmdir -- "${tmp:?}" 2>/dev/null
+    [ "$rc" = 0 ]
+}
+# <<< SD_PDFTOTEXT_PROBE v1
+
+# hi_require_pdftotext: poppler's pdftotext is a hard setup dependency (recorded operator decision 2026-12-18: error on
+# pull). The installer runs setup.sh / the updater, and both stop on it, so it is checked here FIRST, before a lock, a backup,
+# a clone or any other write, and in --dry-run too (a dry run must not call a host ready that the real run would stop on).
+# Same declared modes as setup.sh (CONSTITUTION_RULES_SWEEP=rules-only|off are not checked; this implementation's reading,
+# not a recorded decision) and the same six install lines. Exit 3 here = the installer's preflight class.
+hi_require_pdftotext() {
+  case "${CONSTITUTION_RULES_SWEEP:-full}" in rules-only|off) return 0 ;; esac
+  sd_pdftotext_usable && return 0
+  hi_err "'pdftotext' (poppler) is a setup dependency of the constitution and was not found on PATH, or it did not extract text from a test PDF. Nothing was changed."
+  hi_err "  The document-export validation (§11.4.168) reads PDF exports with it. Install the package that provides it, then re-run:"
+  hi_err "  Debian / Ubuntu : sudo apt-get install poppler-utils"
+  hi_err "  Fedora / RHEL   : sudo dnf install poppler-utils"
+  hi_err "  Arch            : sudo pacman -S poppler"
+  hi_err "  openSUSE        : sudo zypper install poppler-tools"
+  hi_err "  Alpine          : sudo apk add poppler-utils"
+  hi_err "  macOS (Homebrew): brew install poppler"
+  return 3
+}
+
 # ───────────────────────────── main ─────────────────────────────
 main() {
   if [ "${HELIX_INSTALLER_LIB_MODE:-}" = 1 ]; then   # test switch: only a SOURCED copy stops here
@@ -2156,6 +2208,7 @@ main() {
     detect-layout) hi_layout "$O_ROOT"; exit 0 ;;
     restore) hi_restore; exit $? ;;
   esac
+  hi_require_pdftotext || exit 3   # before any lock, backup, clone or write; --dry-run included
   # Private by default: backups, agent transcripts and reports are readable by the user only. Work on
   # project content (clone, checkout, setup.sh, the agent) runs with the user's own umask (hi_user_umask).
   HI_UMASK0="$(umask)"; umask 077

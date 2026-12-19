@@ -1217,6 +1217,39 @@ hs_on_signal() {
   printf '\nsetup.sh: interrupted; nothing was rolled back (re-run is safe and idempotent)\n' >&2; exit "$1"
 }
 
+# >>> SD_PDFTOTEXT_PROBE v1 (byte-identical in every copy: scripts/lib/setup_dependencies.sh, scripts/post_update_hook.sh,
+# scripts/setup.sh, scripts/install_constitution.sh; tests/deps/test_pdftotext_setup_dependency.sh compares their sha256)
+# sd_pdftotext_usable: exit 0 only when `pdftotext` is an executable regular file on PATH that EXTRACTS a per-run random
+# token from a tiny embedded PDF within SD_PROBE_TIMEOUT seconds (default 10). Nothing else counts: a stub that prints
+# nothing, prints another text, exits non-zero, crashes, hangs, or only answers `-v` is absent (§11.4.201(11), §11.4.289).
+# Only its own temporary directory is written (and removed on every path); a timeout kills only the probe's own child.
+sd_pdftotext_usable() {
+    local pt tmp tok body pdf o rc=0 t="${SD_PROBE_TIMEOUT:-10}" tm n pid
+    pt="$(type -P -- pdftotext 2>/dev/null)" || return 1
+    { [ -n "$pt" ] && [ -f "$pt" ] && [ -x "$pt" ]; } || return 1
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/sdprobe.XXXXXX" 2>/dev/null)" || return 1
+    [ -d "$tmp" ] || return 1
+    tok="HLX${RANDOM}${RANDOM}${RANDOM}X$$"
+    body="BT /F1 12 Tf 72 700 Td ($tok) Tj ET"
+    pdf="$tmp/p.pdf"; o="$tmp/o.txt"
+    printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length %d>>stream\n%s\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' "${#body}" "$body" > "$pdf" 2>/dev/null || rc=1
+    if [ "$rc" = 0 ]; then
+        tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""
+        if [ -n "$tm" ]; then
+            { "$tm" -k 1 "$t" "$pt" -q "$pdf" - >"$o" 2>/dev/null </dev/null; } 2>/dev/null || rc=$?
+        else
+            { "$pt" -q "$pdf" - >"$o" 2>/dev/null </dev/null & } 2>/dev/null; pid=$!
+            n=0; while kill -0 "$pid" 2>/dev/null && [ "$n" -lt $((t * 5)) ]; do sleep 0.2; n=$((n + 1)); done
+            if kill -0 "$pid" 2>/dev/null; then { [ "$pid" -gt 1 ] && kill -9 "$pid"; } 2>/dev/null; rc=124; fi
+            { wait "$pid"; } 2>/dev/null || { [ "$rc" = 0 ] && rc=$?; }
+        fi
+    fi
+    if [ "$rc" = 0 ]; then grep -qF -- "$tok" "$o" 2>/dev/null || rc=1; fi
+    rm -f -- "${pdf:?}" "${o:?}" 2>/dev/null; rmdir -- "${tmp:?}" 2>/dev/null
+    [ "$rc" = 0 ]
+}
+# <<< SD_PDFTOTEXT_PROBE v1
+
 hs_main() {
   [ "${1:-}" = "$HS_SENTINEL" ] || { printf 'setup.sh: refusing to run without the entry sentinel (truncated or misused script); nothing was done\n' >&2; return 64; }
   shift
@@ -1325,18 +1358,16 @@ hs_main() {
   # ── 1. preflight ───────────────────────────────────────────────────────
   hs_step "Preflight"
   command -v git >/dev/null 2>&1 || { hs_err "git is required and was not found on PATH"; return 3; }
-  # Setup dependency (operator decision 2026-12-18): poppler's pdftotext. INLINE on purpose: the constitution
-  # (and so scripts/lib/setup_dependencies.sh) is not on disk yet, and this must stop BEFORE anything is written
-  # (no .gitmodules, no clone, no carriers, no staging). Same probe as the library (an executable regular file
-  # that starts), same exemption (CONSTITUTION_RULES_SWEEP=rules-only|off), same six install lines. Exit 1.
+  # Setup dependency (recorded operator decision 2026-12-18: hard dependency, error on pull): poppler's pdftotext.
+  # INLINE on purpose: the constitution (and so scripts/lib/setup_dependencies.sh) is not on disk yet, and this must stop
+  # BEFORE anything is written (no .gitmodules, no clone, no carriers, no staging). Same content-verified probe as the
+  # library (sd_pdftotext_usable, byte-identical block above hs_main), same declared modes
+  # (CONSTITUTION_RULES_SWEEP=rules-only|off are not checked: this implementation's reading, see post_update_hook.sh), same six install lines. Exit 1.
   case "${CONSTITUTION_RULES_SWEEP:-full}" in
     rules-only|off) ;;
     *)
-      local hs_pt hs_prc=0
-      hs_pt="$(type -P pdftotext 2>/dev/null)" || hs_pt=""
-      if [ -n "$hs_pt" ] && [ -f "$hs_pt" ] && [ -x "$hs_pt" ]; then "$hs_pt" -v >/dev/null 2>&1 </dev/null || hs_prc=$?; else hs_prc=127; fi
-      if [ "$hs_prc" = 126 ] || [ "$hs_prc" = 127 ]; then
-        hs_err "'pdftotext' (poppler) is a setup dependency of the constitution and was not found on PATH. Nothing was written."
+      if ! sd_pdftotext_usable; then
+        hs_err "'pdftotext' (poppler) is a setup dependency of the constitution and was not found on PATH, or it did not extract text from a test PDF. Nothing was written."
         hs_err "  The document-export validation (§11.4.168) reads PDF exports with it. Install the package that provides it, then re-run:"
         hs_err "  Debian / Ubuntu : sudo apt-get install poppler-utils"
         hs_err "  Fedora / RHEL   : sudo dnf install poppler-utils"
@@ -1926,7 +1957,7 @@ fi
 
 # ─── 1b. Setup dependencies (poppler's pdftotext; operator decision 2026-12-18) ───
 # Checked BEFORE any write. Same rule as post_update_hook.sh: required unless the declared
-# CONSTITUTION_RULES_SWEEP=rules-only|off mode is chosen (that exemption stands by operator decision; in those
+# CONSTITUTION_RULES_SWEEP=rules-only|off mode is chosen (this implementation's reading, not a recorded decision; in those
 # two modes the dependency is not checked and its absence is not reported). --check-only is read-only: it runs
 # the drift check FIRST, then reports a missing dependency as its own result (exit 4), so exit 1 keeps meaning
 # "drift" only and a status probe never reads a host that cannot run the validation as healthy.

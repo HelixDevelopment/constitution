@@ -48,7 +48,7 @@ QUIET=0
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_mut.XXXXXX")" || exit 1
 # Mutant copies of the gate live in a tree shaped like the repository so the gate finds its shared dependency
-# library (scripts/lib/setup_dependencies.sh, CON-PENDING-POPPLER-SETUP-DEP) next to them.
+# library (scripts/lib/setup_dependencies.sh, named by the Roadmap-Item trailer of the commit that added this file) next to them.
 trap 'rm -rf -- "${WORK:?}"' EXIT
 mkdir -p "$WORK/scripts/gates" && ln -s "$HERE/../lib" "$WORK/scripts/lib" || exit 1
 
@@ -145,6 +145,28 @@ for d in /usr/bin /bin /usr/local/bin; do [ -d "$d" ] || continue; for f in "$d"
 rc="$(PATH="$NOP" run_gate "$R")"
 if [ "$rc" = 1 ] || [ "$rc" = 2 ]; then ok "G5b dependency: a PDF twin on a host without pdftotext => exit ${rc} (refuses, never PASS)"
 else bad "G5b dependency: a PDF twin without pdftotext exited ${rc}, expected a refusal (1 or 2)"; fi
+
+# G5e the instrument is blind, the document is fine (P2-9): a `pdftotext` that is PRESENT but extracts nothing (an exit-0 stub that
+# prints nothing, an exit-1 stub) must give exit 2 BLIND and must NOT blame the document ("PDF-EMPTY" / "H1-ABSENT" are verdicts on the
+# document). Each stub is a test double of the TOOL fed to the real gate (gate-logic test, §11.4.289(C)(2)); never evidence about poppler.
+for stub in 'exit 0' 'exit 1' 'echo WRONGTEXT; exit 0'; do
+    R="$WORK/g5e"; rm -rf -- "${R:?}"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+    head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' > "$R/docs/doc.pdf"
+    SB="$WORK/stub_bin"; rm -rf -- "${SB:?}"; mkdir -p "$SB"; printf '#!/bin/sh\n%s\n' "$stub" > "$SB/pdftotext"; chmod +x "$SB/pdftotext"
+    rc="$(PATH="$SB:$PATH" run_gate "$R")"
+    if [ "$rc" = 2 ] && ! grep -q 'PDF-EMPTY\|H1-ABSENT' "$WORK/out.txt"; then ok "G5e blind instrument ('$stub'): exit 2 BLIND, the document is not blamed"
+    else bad "G5e blind instrument ('$stub'): exit ${rc}; output: $(head -c 300 "$WORK/out.txt")"; fi
+done
+
+# G5f the instrument works on the control but fails on THIS file: the gate must say "pdftotext exited non-zero" (UNVERIFIED, exit 1),
+# never "PDF-EMPTY" (a verdict on the document) (reviewer mutant G5: an extraction failure read as empty text).
+R="$WORK/g5f"; rm -rf -- "${R:?}"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' > "$R/docs/doc.pdf"
+SB="$WORK/stub_bin_f"; rm -rf -- "${SB:?}"; mkdir -p "$SB"
+printf '#!/bin/sh\ngrep -q "(HLX" "$2" 2>/dev/null || exit 1\nsed -n "s/.*(\\(HLX[0-9A-Za-z]*\\)).*/\\1/p" "$2"\n' > "$SB/pdftotext"; chmod +x "$SB/pdftotext"
+rc="$(PATH="$SB:$PATH" run_gate "$R")"
+if [ "$rc" = 1 ] && grep -q 'exited non-zero' "$WORK/out.txt" && ! grep -q 'PDF-EMPTY' "$WORK/out.txt"; then ok "G5f extraction fails on this file only: exit 1 UNVERIFIED (non-zero exit), the document is not called empty"
+else bad "G5f extraction failure on one file: exit ${rc}; output: $(head -c 300 "$WORK/out.txt")"; fi
 
 # G5d golden-good PDF arm: a PDF twin that CARRIES the source's H1 text must PASS (this is what proves the probe lets a present tool through)
 pdf_good=0
@@ -244,6 +266,40 @@ if [ "$rc" = 0 ]; then
 else
     bad "M2 gate mutant: with the floor removed the degenerate twin still exited ${rc}, expected 0 — G3 is not load-bearing"
 fi
+
+
+# ── M3 mutant: an extraction failure on a file is read as "empty text" → G5f must stop passing ──
+MUT3="$WORK/scripts/gates/mut_blame.sh"
+python3 - "$GATE_SRC" "$MUT3" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src).read()
+n = s.count('2>/dev/null)" || return 4')
+assert n == 1, n
+open(dst, "w").write(s.replace('2>/dev/null)" || return 4', '2>/dev/null)" || true'))
+PY
+chmod +x "$MUT3"
+rc="$(PATH="$WORK/stub_bin_f:$PATH" run_gate "$WORK/g5f" "$MUT3")"
+if [ "$rc" = 1 ] && grep -q 'PDF-EMPTY' "$WORK/out.txt"; then ok "M3 gate mutant killed: reading an extraction failure as empty text blames the document (PDF-EMPTY), so case G5f detects it"
+else bad "M3 gate mutant: expected exit 1 with PDF-EMPTY, got ${rc} — G5f is not load-bearing"; fi
+
+# ── M4 mutant: the control extraction is not asked (presence is enough) → G5e must stop being BLIND ──
+MUT4="$WORK/scripts/gates/mut_presence.sh"
+python3 - "$GATE_SRC" "$MUT4" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src).read()
+n = s.count('    if sd_pdftotext_usable; then pdf_tool_ok=1;')
+assert n == 1, n
+open(dst, "w").write(s.replace('    if sd_pdftotext_usable; then pdf_tool_ok=1;', '    if sd_have_tool pdftotext; then pdf_tool_ok=1;'))
+PY
+chmod +x "$MUT4"
+R="$WORK/g5e"; rm -rf -- "${R:?}"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' > "$R/docs/doc.pdf"
+SB="$WORK/stub_bin"; rm -rf -- "${SB:?}"; mkdir -p "$SB"; printf '#!/bin/sh\nexit 0\n' > "$SB/pdftotext"; chmod +x "$SB/pdftotext"
+rc="$(PATH="$SB:$PATH" run_gate "$R" "$MUT4")"
+if [ "$rc" = 1 ] && grep -q 'PDF-EMPTY' "$WORK/out.txt"; then ok "M4 gate mutant killed: presence-only probing lets a blind tool blame the document (PDF-EMPTY), so case G5e detects it"
+else bad "M4 gate mutant: expected exit 1 with PDF-EMPTY, got ${rc} — G5e is not load-bearing"; fi
 
 echo
 if [ "$FAILN" -eq 0 ]; then

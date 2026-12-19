@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 8 |
+| Revision | 9 |
 | Created | 2026-12-01 |
 | Last modified | 2026-12-18T19:18:03Z |
 | Status | draft |
-| Status summary | Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (63 assertions, every entry path). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
+| Status summary | Revision 9 (review r2, round 3): content-verified probe in all entry paths incl. the installer, 190 assertions, open decisions listed. Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (190 assertions). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Any git project that wants to inherit the Helix Constitution. |
 | Issues | none |
@@ -162,19 +162,31 @@ Offline with a constitution already installed: the update step is skipped, every
 
 ## Setup dependency: poppler (`pdftotext`)
 
-`pdftotext` (the poppler tools) is a setup dependency (operator decision 2026-12-18, `CON-PENDING-POPPLER-SETUP-DEP`). It is checked
-first, before anything is written, on EVERY entry path, and in the default (full) mode each of them stops with exit 1 and prints the
-package for your distribution (there is no skip-as-pass):
+Recorded operator decision (2026-12-18): a missing poppler is a hard setup dependency and is an error on pull; `pdftotext` stays a
+setup-only dependency; the exported-document gate is NOT registered in the sweep before v74. Nothing else is claimed to be a recorded
+decision here. The tool is checked first, before the entry path writes anything, and in the default (full) mode the check stops and prints the package
+for your distribution (there is no skip-as-pass).
 
-| Entry path | Where the check lives | On a host without `pdftotext` |
+What counts as present: a `pdftotext` found through `PATH` that, run with a time bound (`SD_PROBE_TIMEOUT`, default 10 seconds, the probe's own
+process group only), extracts a tiny embedded test PDF that holds a per-run random token and prints that token with exit 0. A stub that prints
+nothing, prints other text, exits non-zero (1, 2, 99, 126, 127), crashes, hangs, or is `/bin/true` or `/bin/false` counts as absent. The probe is
+one block between the markers `SD_PDFTOTEXT_PROBE v1`, kept byte-identical in four files (`scripts/lib/setup_dependencies.sh`,
+`scripts/post_update_hook.sh`, `scripts/setup.sh`, `scripts/install_constitution.sh`, the last three because they can run before the library
+is on disk); the suite compares the four by sha256.
+
+| Entry path | Where the check lives | On a host without a usable `pdftotext` |
 | --- | --- | --- |
-| `curl ... \| bash`, `setup.sh --bootstrap`, `scripts/install.sh` (bootstrap) | inline in `hs_main`, right after the git check, because the constitution is not on disk yet | exit 1; no `.gitmodules`, no clone, no carriers, nothing staged. A `--dry-run` also exits 1 |
+| `curl ... \| bash`, `setup.sh --bootstrap`, `scripts/install.sh` (bootstrap) | inline in `hs_main`, right after the git check | exit 1; no `.gitmodules`, no clone, no carriers, nothing staged. A `--dry-run` also exits 1 |
+| `scripts/install_constitution.sh` (curl installer, incl. `--dry-run`) | `hi_require_pdftotext`, before umask, lock, backup or clone | exit 3, "Nothing was changed" (true: the project holds nothing new) |
+| `scripts/update_constitution.sh` | the update itself is made, then `post_update_hook.sh` stops | exit 1; the update is kept and the gitlink is staged; nothing else changes |
 | `setup.sh` in hook mode (inside a constitution checkout) | step 1b, through `scripts/lib/setup_dependencies.sh` | exit 1, nothing written |
 | `setup.sh --check-only` | step 1b | the drift check runs first; exit 1 means drift, exit **4** means the hook files are in sync but the tool is missing |
-| `scripts/post_update_hook.sh` (git hooks, `update.sh` after the constitution moved) | `require_setup_dependencies`, first thing in `main`; a lone copy without `scripts/lib` carries the same probe inline | exit 1 before any step; `update.sh` shows it as a warning and keeps the update |
+| `scripts/post_update_hook.sh` (git hooks) | `require_setup_dependencies`, first thing in `main`; a lone copy carries the probe inline | exit 1 before any step |
+| `scripts/update.sh` (fleet updater) | runs the hook after the constitution moved | warns, keeps the update and exits 0: its documented contract is that a failing hook never fails the update |
+| `scripts/gates/cm_exported_doc_visually_validated.sh` | the same probe, once per run | exit 2 (BLIND), never a verdict on the document |
 
-What counts as present: an executable regular file named `pdftotext` that is found through `PATH` and starts (`pdftotext -v` is not
-exit 126 or 127). A shell function, a directory, a dangling link, a non-executable file and a shim that cannot run do not count.
+The inventory above was made by entry property (anything that can start a setup, update or pull of the constitution), not by file name.
+
 Install it and re-run:
 
 | System | Command |
@@ -186,41 +198,19 @@ Install it and re-run:
 | Alpine | `sudo apk add poppler-utils` |
 | macOS (Homebrew) | `brew install poppler` |
 
-`CONSTITUTION_RULES_SWEEP=rules-only` or `=off` are the declared partial and opt-out modes (operator decision: this exemption stands).
-In those two modes the tool is not checked and its absence is NOT reported, in every path above (an unknown or upper-case value such as `OFF`
-is treated as the full mode and stops). The reason is host-readiness policy, not that STEP 5e needs the tool: nothing in setup or pull runs
-the exported-document gate, which is the one script that reads PDFs. Only the missing tool is named: an unrelated missing tool does not
-stop the run. Test: `tests/deps/test_pdftotext_setup_dependency.sh [--mutants]`.
+`CONSTITUTION_RULES_SWEEP=rules-only` and `=off` are not checked, in every path above (an unknown or upper-case value such as `OFF` is treated
+as the full mode and stops). This is the implementation's reading, NOT a recorded operator decision (see the open decisions below). Only the
+missing tool is named: an unrelated missing tool does not stop the run. Test: `tests/deps/test_pdftotext_setup_dependency.sh [--mutants]`
+(190 assertions; a real-tool case runs when the host has poppler and is reported SKIP when it has none).
 
-## Troubleshooting
+### Open decisions and findings carried forward (review round 2)
 
-| Symptom | Cause and fix |
-| --- | --- |
-| `is not inside a git repository` (exit 3) | Run it inside your project, or pass `--init-git`. |
-| `refusing to run without the entry sentinel` (exit 64) | The download was cut. Download again and check the last line is `# __HELIX_SETUP_SH_END__`. |
-| Clone fails on every mirror (exit 1) | No network or the hosts are blocked. Give a reachable URL with `--repo-url`, or use `--ssh` if you have keys. |
-| `SETUP VERDICT: FAILED` (exit 5) | The line above it names the failing check. The most common: the constitution's own post-update gates report a problem in the commit you installed. Fix that, then re-run; the re-run is idempotent. |
-| Update blocked (exit 3) | The update step did not reach the target (the script exited non-zero, or exited 0 and moved nothing; the message names which). Look at the output above it, fix the cause, re-run. |
-| `checkout and upstream have diverged; not touched` (warning) | The submodule has local commits the upstream does not have. Setup never rebases or forces it: resolve by hand, then re-run. |
-| `hook installer failed (exit 1)` (exit 5) | The constitution's own hook installer or its post-update gates failed; the lines above it name the gate. The separate line "installed hook files match/differ from the constitution's sources" judges only the installed files, not the installer's own gates. |
-| `... is a vendored copy` (warning) | The submodule path is a plain directory, not a repository of its own: setup does not update it. Replace it with a real submodule if you want updates. |
-| `refusing a URL that carries credentials` (exit 2) | Remove the token from the URL; use ssh keys or a credential helper. |
-| A carrier is a symlink and is SKIPPED | It points to a carrier that already inherits; nothing is wrong. A link to any other file fails: replace it with a real file or point it at a carrier. |
-| `submodules/constitution already exists ... and is not the Helix Constitution` (exit 3) | Something else lives at that path; setup never adds over it and never touches it. Move or rename it, or install the constitution at another path first with `git submodule add <url> <path>` (setup finds it at any path). A **provably empty** directory is the one exception: no entry at all (hidden ones included) means there is nothing to protect, and setup removes it with `rmdir` and uses the path — if you see this message, the path held at least one entry. |
-| `... its usage does not list --wait ... NOT verified ... not claimed finished` (warning) | The installed constitution's `codegraph_safe.sh` is older than `--wait`: it detaches the run and returns at once, so setup cannot observe its result. Indexing is not claimed to have worked. Update the constitution, then read `.codegraph/index_runs/run_<id>.result` or re-run `bash <constitution>/scripts/codegraph/codegraph_safe.sh --project . init` by hand. |
-| `is not the Helix Constitution` (exit 3) | The URL or ref served a different repository; none of its scripts was run and the install this run made was undone. Check `--repo-url`. |
-| `gave up WAITING` / `lumen index NOT started` (warnings) | The detached codegraph indexer outlived `--index-timeout` or an earlier run is still going; wait for its `.codegraph/index_runs/run_<id>.result`, then run `lumen index .` by hand. |
-| Indexing warning | `codegraph` or `lumen` failed; the project is set up anyway. Run the printed command by hand. |
-
-## FAQ
-
-**Does it replace `install_constitution.sh`?** No. That script keeps its documented behaviour (see `docs/guides/installer_user_guide.md`); this one is the shorter path and reuses its mirror table and the constitution's own scripts.
-
-**Will it overwrite my CLAUDE.md?** No. The block is added at the top and your text follows it unchanged.
-
-**Does it commit?** No. It stages the files it created or changed.
-
-**Is it safe to run twice?** Yes; the second run reports every step as unchanged.
+- Should `rules-only` / `off` skip the check? Implemented as skip; the operator has not decided it.
+- `update.sh` exits 0 on the hook stop and `update_constitution.sh` exits 1; this is deliberate (the first one's contract), whether to unify is the operator's call.
+- F8: the hook-invoking tests in other suites that restrict `PATH` fail en masse on a host without `pdftotext`; needs a tracked item.
+- The commit message of `7d86b237` claims more than that commit delivered (it said every entry path was covered; `install_constitution.sh` and the content probe came later). Recorded here as a correction.
+- P2-9: the exported-document gate used to blame the document for a broken tool; it now exits 2 (BLIND) on a tool that cannot extract and reports "UNVERIFIED" when extraction fails on the file.
+- The tracked item for this work has no id yet; the commits name it only in the `Roadmap-Item` trailer.
 
 **Why no indexing sometimes?** Indexing runs only after a successful verdict, only when the tool is installed, and never with `--no-index` or `--dry-run`.
 

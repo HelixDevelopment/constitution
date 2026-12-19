@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-10-29 |
 | Last modified | 2026-10-31T11:30:00Z |
 | Status | draft |
-| Status summary | One-page path from nothing to an installed, checked constitution. Reconciled with `install_constitution.sh --help` on 2026-10-29; not verified by a live end-to-end install. |
+| Status summary | R3 2026-12-19: the poppler `pdftotext` requirement added (review r2 P2-6). One-page path from nothing to an installed, checked constitution. Reconciled with `install_constitution.sh --help` on 2026-10-29; not verified by a live end-to-end install. |
 | Authority | Tool documentation for `scripts/install_constitution.sh` and `scripts/update_constitution.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Anyone adding the Helix Constitution to a git project. |
 | Issues | none |
@@ -20,10 +20,12 @@
 - [If something goes wrong](#if-something-goes-wrong)
 
 
+poppler's `pdftotext` is a hard setup dependency; install it first or the installer stops with exit 3 before writing anything (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora/RHEL `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`, openSUSE `sudo zypper install poppler-tools`, Alpine `sudo apk add poppler-utils`, macOS (Homebrew) `brew install poppler`; see the [setup guide](setup_script.md#setup-dependency-poppler-pdftotext)).
+
 ## 1. Preview
 
 ```bash
-cd your-project        # a git repository (bash 4.4+ and git required)
+cd your-project        # a git repository (bash 4.4+, git and poppler's pdftotext required)
 curl -fsSL 'https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/install_constitution.sh' -o install_constitution.sh
 less install_constitution.sh            # read it: curl | bash trusts the server
 bash install_constitution.sh --dry-run  # prints the plan, writes nothing
