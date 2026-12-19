@@ -103,6 +103,16 @@ mk_h1() { mkdir -p "$1/scripts/hooks"; printf '#!/bin/sh\nbash scripts/gates/cm_
 t8="$scratch/t8"; mk_h1 "$t8"; mkdir -p "$t8/scripts"
 printf '#!/usr/bin/env bash\nbash "$ROOT"/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
 run 0 "L27 — \"\$ROOT\"/./scripts/gates/x.sh is the same file: kept" "$t8"
+# review gm_s4 F34-M: one case per root form that the `./` fold covers (names() mutants N2 = `$VAR/`, N3 = `show-toplevel)/`,
+# N4 = `$(pwd)/` each drop that fold), with the `./` written after the root form
+printf '#!/usr/bin/env bash\nbash $ROOT/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "N2 — \$ROOT/./scripts/gates/x.sh (unquoted variable root, then ./): kept" "$t8"
+printf '#!/usr/bin/env bash\nbash "$(git rev-parse --show-toplevel)/./scripts/gates/cm_alpha.sh"\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "N3 — \"\$(git rev-parse --show-toplevel)/./scripts/gates/x.sh\" (then ./): kept" "$t8"
+printf '#!/usr/bin/env bash\nbash $(pwd)/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "N4 — \$(pwd)/./scripts/gates/x.sh (then ./): kept" "$t8"
+printf '#!/usr/bin/env bash\nbash $(pwd)/other/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 1 "N4c — \$(pwd)/other/./scripts/gates/x.sh is another file: LOST" "$t8"
 printf '#!/usr/bin/env bash\nbash "$ROOT"/other/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
 run 1 "X2 — other/./scripts/gates/x.sh is another file: LOST" "$t8"
 printf '#!/usr/bin/env bash\nbash "$ROOT"/other/../scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"

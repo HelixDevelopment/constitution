@@ -96,6 +96,11 @@ nolost "path: \"\${ROOT}/...\" in the script" 0 'bash scripts/gates/check.sh' 'b
 nolost "path: \"\$ROOT\"/... in the script" 0 'bash scripts/gates/check.sh' 'bash "$ROOT"/scripts/gates/check.sh'
 nolost "path: \"\$(git rev-parse --show-toplevel)/...\" in the script" 0 'bash scripts/gates/check.sh' 'bash "$(git rev-parse --show-toplevel)/scripts/gates/check.sh"'
 nolost "path: \$(pwd)/... in the script" 0 'bash scripts/gates/check.sh' 'bash $(pwd)/scripts/gates/check.sh'
+# review gm_s4 F34-M: the `./` fold after each root form (one case per form), and the control that other/./ is another file
+nolost "path: \$ROOT/./... (variable root, then ./)" 0 'bash scripts/gates/check.sh' 'bash $ROOT/./scripts/gates/check.sh'
+nolost "path: \"\$(git rev-parse --show-toplevel)/./...\" (then ./)" 0 'bash scripts/gates/check.sh' 'bash "$(git rev-parse --show-toplevel)/./scripts/gates/check.sh"'
+nolost "path: \$(pwd)/./... (then ./)" 0 'bash scripts/gates/check.sh' 'bash $(pwd)/./scripts/gates/check.sh'
+nolost "path: \$(pwd)/other/./... is another file" 1 'bash scripts/gates/check.sh' 'bash $(pwd)/other/./scripts/gates/check.sh'
 nolost "path: \"\$ROOT/run_tests.sh\" for ./run_tests.sh" 0 './run_tests.sh' 'bash "$ROOT/run_tests.sh"'
 nolost "path: python through \"\$ROOT/...\"" 0 'python3 scripts/gates/check.py' 'python3 "$ROOT/scripts/gates/check.py"'
 nolost "path, hook side: \"\$ROOT/...\" in the hook, plain in the script" 0 'bash "$ROOT/scripts/gates/check.sh"' 'bash scripts/gates/check.sh'
