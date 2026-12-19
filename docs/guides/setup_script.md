@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-18T19:18:03Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | draft |
-| Status summary | Revision 9 (review r2, round 3): content-verified probe in all entry paths incl. the installer, 190 assertions, open decisions listed. Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (190 assertions). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
+| Status summary | Revision 10 (review r3, round 4): the probe's no-`timeout` branch reads the tool's exit status, kills the child's whole process group and accepts a fractional `SD_PROBE_TIMEOUT`; an invalid `SD_PROBE_TIMEOUT` or an unusable `TMPDIR` is refused with its own message (never "install poppler"); the setup.sh step-1b stop is proved by its message and a before/after fingerprint; suite 259 assertions, fallback and configuration cases added. Revision 9 (review r2, round 3): content-verified probe in all entry paths incl. the installer, 190 assertions, open decisions listed. Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (63 assertions, every entry path, as recorded at that revision). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Any git project that wants to inherit the Helix Constitution. |
 | Issues | none |
@@ -167,10 +167,17 @@ setup-only dependency; the exported-document gate is NOT registered in the sweep
 decision here. The tool is checked first, before the entry path writes anything, and in the default (full) mode the check stops and prints the package
 for your distribution (there is no skip-as-pass).
 
-What counts as present: a `pdftotext` found through `PATH` that, run with a time bound (`SD_PROBE_TIMEOUT`, default 10 seconds, the probe's own
-process group only), extracts a tiny embedded test PDF that holds a per-run random token and prints that token with exit 0. A stub that prints
-nothing, prints other text, exits non-zero (1, 2, 99, 126, 127), crashes, hangs, or is `/bin/true` or `/bin/false` counts as absent. The probe is
-one block between the markers `SD_PDFTOTEXT_PROBE v1`, kept byte-identical in four files (`scripts/lib/setup_dependencies.sh`,
+What counts as present: a `pdftotext` found through `PATH` that, run with a time bound (`SD_PROBE_TIMEOUT`, a positive number of seconds, fractions
+allowed, default 10), extracts a tiny embedded test PDF that holds a per-run random token and prints that token with exit 0. A stub that prints
+nothing, prints other text, exits non-zero (1, 2, 99, 126, 127), crashes, hangs, or is `/bin/true` or `/bin/false` counts as absent. On a time-out the
+probe kills its own child: with GNU `timeout` (or `gtimeout`) that is `timeout -k 1`, which signals the child and then kills it after one second,
+even if it ignores TERM (measured 2026-12-19: a tool that ignores TERM and execs `sleep` is killed; a grandchild left behind by a wrapper that ignores
+TERM can survive on this branch); on a host with neither, the probe starts the tool in its own job-control process
+group and kills that whole group (never a group id of 1 or less), and reads the tool's exit status directly. A check that cannot run is not a verdict on
+the tool: an `SD_PROBE_TIMEOUT` that is not a positive number (`abc`, `-1`, `0`, which would disable the bound) or a `TMPDIR` that is missing or not
+writable is refused with its own message ("the setup dependency check for 'pdftotext' could not run: <cause>", exit as for a missing tool, nothing
+written), without install advice. The probe is
+one block between the markers `SD_PDFTOTEXT_PROBE v2`, kept byte-identical in four files (`scripts/lib/setup_dependencies.sh`,
 `scripts/post_update_hook.sh`, `scripts/setup.sh`, `scripts/install_constitution.sh`, the last three because they can run before the library
 is on disk); the suite compares the four by sha256.
 
@@ -201,7 +208,7 @@ Install it and re-run:
 `CONSTITUTION_RULES_SWEEP=rules-only` and `=off` are not checked, in every path above (an unknown or upper-case value such as `OFF` is treated
 as the full mode and stops). This is the implementation's reading, NOT a recorded operator decision (see the open decisions below). Only the
 missing tool is named: an unrelated missing tool does not stop the run. Test: `tests/deps/test_pdftotext_setup_dependency.sh [--mutants]`
-(190 assertions; a real-tool case runs when the host has poppler and is reported SKIP when it has none).
+(259 assertions; a real-tool case runs when the host has poppler and is reported SKIP when it has none).
 
 ### Open decisions and findings carried forward (review round 2)
 
@@ -211,6 +218,25 @@ missing tool is named: an unrelated missing tool does not stop the run. Test: `t
 - The commit message of `7d86b237` claims more than that commit delivered (it said every entry path was covered; `install_constitution.sh` and the content probe came later). Recorded here as a correction.
 - P2-9: the exported-document gate used to blame the document for a broken tool; it now exits 2 (BLIND) on a tool that cannot extract and reports "UNVERIFIED" when extraction fails on the file.
 - The tracked item for this work has no id yet; the commits name it only in the `Roadmap-Item` trailer.
+
+#### Follow-up briefs from review round 3 (no ids minted here; each needs its own tracked item)
+
+- **R3-C (minor, source-defect), gate precedence.** `scripts/gates/cm_exported_doc_visually_validated.sh` returns BLIND (exit 2, `PDF-TOOL`) before it
+  judges the FAIL list, so a real HTML `H1-ABSENT` defect recorded in the same run is reported as "not a verdict", and with `--quiet` it is never
+  printed. Brief: when a non-PDF-tool FAIL exists, return FAIL (exit 1) and print it as a verdict; keep exit 2 only when the PDF arm alone is blind;
+  add a mixed case (blind PDF tool plus a real HTML defect) to the mutation test, with a paired mutant (a real FAIL takes precedence over BLIND).
+  The gate header now states the current behaviour honestly.
+- **R3-E (minor, source-defect), what the content check proves.** The token sits as plain text in an uncompressed content stream, so any program that
+  copies or greps the raw file (`cat`, `strings`) passes the probe. Brief: write the token as a hex string (`<...> Tj`) or inside a Flate stream so that
+  only a PDF text extractor recovers it, and change the suite's "present" stub to something that does not copy raw bytes (the stub is a test double;
+  the real tool case is the proof). Until then the probe does not prove PDF parsing (§11.4.201(11)).
+- **R3-I (minor, process-doc), open decisions are not tracked.** Needed: (1) a §11.4.66 question to the operator on the `rules-only`/`off`
+  exemption; (2) the `update.sh` (exit 0) versus `update_constitution.sh` (exit 1) unification decision; (3) F8 / P2-8: hook-invoking suites with a
+  restricted `PATH` fail on a host without `pdftotext` (round-1 measurement, not re-measured); (4) the guides that the gate header used to name,
+  `docs/scripts/cm_exported_doc_visually_validated.md` and its `_mutation_test.md`, do not exist (§11.4.18); (5) the tracked item for this work itself
+  (the commits carry the placeholder `CON-PENDING-POPPLER-SETUP-DEP`, which the lander rewrites). The older commit `156d4dac` has a blank line between
+  its `Roadmap-Item` and `Co-Authored-By` lines, so a trailer parser sees only the second; it stays as it is (no history rewrite) and the lander must
+  handle it by hand; the commits after it carry both lines in one block.
 
 **Why no indexing sometimes?** Indexing runs only after a successful verdict, only when the tool is installed, and never with `--no-index` or `--dry-run`.
 

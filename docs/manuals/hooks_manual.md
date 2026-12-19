@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-18T19:18:03Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -193,7 +193,7 @@ that a guard defect can block harmless commands until fixed.
 
 `scripts/lib/setup_dependencies.sh` is the one place that knows the host tools a pull needs. `sd_have_tool` is true only for an executable regular
 file found through `PATH` (not a function, directory, dangling link or non-executable file); `sd_require_pdftotext` calls `sd_pdftotext_usable`, which extracts a tiny embedded test PDF holding a per-run token under a time bound
-(`SD_PROBE_TIMEOUT`) and requires the token in the output (silent, failing, crashing, hanging stubs, `/bin/true` and `/bin/false` are absent), and returns 0 (present) or 3 (absent, with the six per-distro install lines on stderr). `post_update_hook.sh` (`require_setup_dependencies`, first
+(`SD_PROBE_TIMEOUT`, a positive number of seconds, default 10) and requires the token in the output (silent, failing, crashing, hanging stubs, `/bin/true` and `/bin/false` are absent; on a host without `timeout`/`gtimeout` the probe reads the exit status itself and kills the child's whole process group), and returns 0 (present) or 3 (absent, with the six per-distro install lines on stderr; an invalid `SD_PROBE_TIMEOUT` or an unusable `TMPDIR` is also 3 but with its own message and no install lines, because the check could not run). `post_update_hook.sh` (`require_setup_dependencies`, first
 thing in `main`; a lone copy with no `scripts/lib` carries the same probe and lines inline), `setup.sh` hook mode (step 1b, before any write) and `setup.sh`
 bootstrap (inline in `hs_main`, because the constitution is not on disk yet; also reached through `install.sh` and `curl | bash`) stop with exit 1.
 `setup.sh --check-only` runs its drift check first: exit 1 = drift, exit 4 = in sync but the tool is missing. `scripts/install_constitution.sh` checks first (exit 3, before any write, `--dry-run` included); `scripts/update_constitution.sh` updates and then stops with exit 1 (update kept); `scripts/update.sh` warns and exits 0. `scripts/gates/cm_exported_doc_visually_validated.sh`

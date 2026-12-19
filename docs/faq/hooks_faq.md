@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-18T19:18:03Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | active |
 Questions users actually ask about `scripts/hooks/`. Reference detail is in
 [`../manuals/hooks_manual.md`](../manuals/hooks_manual.md); walkthroughs in [`../guides/hooks_guide.md`](../guides/hooks_guide.md).

@@ -188,6 +188,23 @@ else
     skip "G5d: pdftotext absent or could not read the hand-written text PDF fixture, so the golden-good PDF case did not run; not counted as GREEN"
 fi
 
+# G5g PDF H1-ABSENT (R3-G): a PDF twin rendered from a DIFFERENT document (readable text, but not the source's H1) must FAIL
+# and name the PDF; the HTML twin of the same pair is correct, so only the PDF arm can detect it (kills a neutered PDF H1 comparison).
+if [ "$pdf_good" -eq 1 ]; then
+    R="$WORK/g5g"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+    printf '%s\n' '%PDF-1.4' '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj' '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj' \
+        '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj' \
+        '4 0 obj<</Length 44>>stream' 'BT /F1 18 Tf 20 200 Td (Zeta Other)  Tj ET' 'endstream endobj' \
+        '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj' 'trailer<</Root 1 0 R/Size 6>>' '%%EOF' > "$R/docs/doc.pdf"
+    head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' >> "$R/docs/doc.pdf"; printf '\n' >> "$R/docs/doc.pdf"
+    rc="$(run_gate "$R")"
+    if [ "$rc" = 1 ] && grep -q 'doc.pdf H1-ABSENT' "$WORK/out.txt" && ! grep -q 'doc.html' "$WORK/out.txt"; then
+        ok "G5g mutation: a PDF twin of a different document => exit 1, H1-ABSENT names doc.pdf (the HTML twin is not blamed)"
+    else bad "G5g PDF H1-ABSENT: exit ${rc}; output: $(head -c 300 "$WORK/out.txt")"; fi
+else
+    skip "G5g: pdftotext absent or the text PDF fixture unreadable, so the PDF H1-ABSENT case did not run; not counted as GREEN"
+fi
+
 # G5c the shared dependency library missing next to the gate => BLIND (exit 2), never a PASS
 mkdir -p "$WORK/nolib/scripts/gates"; cp "$GATE_SRC" "$WORK/nolib/scripts/gates/gate.sh"
 R="$WORK/g5c"; make_pair "$R" 'Alpha Report' 'Alpha Report'

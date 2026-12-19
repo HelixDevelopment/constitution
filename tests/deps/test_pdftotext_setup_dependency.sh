@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # test_pdftotext_setup_dependency.sh — poppler's pdftotext is a SETUP DEPENDENCY (operator decision 2026-12-18).
-# Revision: 3 | Created: 2026-12-18 | Roadmap-Item: named by the Roadmap-Item trailer of the commit that added this file
+# Revision: 4 | Created: 2026-12-18 | Roadmap-Item: named by the Roadmap-Item trailer of the commit that added this file
 #
 # Proves, through the REAL invocation paths (scripts/post_update_hook.sh, scripts/setup.sh and the shared
 # scripts/lib/setup_dependencies.sh), in a hermetic sandbox (fake HOME, throwaway constitution + project):
@@ -56,6 +56,9 @@ for d in /usr/bin /bin /usr/local/bin; do
 		[ -e "$NOPDF/$b" ] || ln -s "$f" "$NOPDF/$b" 2>/dev/null || :
 	done
 done
+# PATH WITHOUT timeout/gtimeout either (the probe's fallback branch: macOS without coreutils, BusyBox without timeout)
+NOTM="$TMP/bin_notm"; mkdir -p "$NOTM"
+for f in "$NOPDF"/*; do b="${f##*/}"; case "$b" in timeout|gtimeout) continue ;; esac; ln -s "$(readlink "$f")" "$NOTM/$b" 2>/dev/null || :; done
 HAVE="$TMP/bin_have"; mkdir -p "$HAVE"
 # the "present" stub: a minimal extractor: prints the text token found in the PDF it is given (`pdftotext -q FILE -`)
 cat > "$HAVE/pdftotext" <<'STUB'
@@ -69,6 +72,9 @@ chmod +x "$HAVE/pdftotext"
 REALPT="$(PATH="$PATH" command -v pdftotext 2>/dev/null || true)"   # the host's own pdftotext, if any (real-tool case)
 PATH_ABSENT="$NOPDF"
 PATH_PRESENT="$HAVE:$NOPDF"
+if PATH="$NOTM" command -v timeout >/dev/null 2>&1 || PATH="$NOTM" command -v gtimeout >/dev/null 2>&1; then
+	echo "BLIND: the no-timeout PATH still finds timeout"; exit 2
+fi
 if PATH="$PATH_ABSENT" command -v pdftotext >/dev/null 2>&1 || PATH="$PATH_PRESENT" command -v pandoc >/dev/null 2>&1; then
 	echo "BLIND: sandbox PATH construction failed"; exit 2
 fi
@@ -137,7 +143,7 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	[ "$before" = "$after" ] && ok "$1: hook stop wrote nothing (sandbox + HOME fingerprint unchanged)" || no "$1: the hook stop wrote something"
 	printf '%s' "$out" | grep -qi 'pandoc' && no "$1: an unrelated tool (pandoc) was blamed" || ok "$1: golden-FALSE: pandoc missing too, never blamed"
 	o2="$( ( cd "$D2/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$HT" CONST_DIR="$D2/const" PROJECT_ROOT="$D2/proj" bash "$D2/const/scripts/post_update_hook.sh" 2>/dev/null ) )"
-	printf '%s' "$o2" | grep -qi 'poppler' && no "$1: the hook error went to stdout" || ok "$1: the hook error goes to stderr, stdout is clean"
+	printf '%s' "$o2" | grep -qi 'setup dependency of the constitution\|apt-get install poppler-utils' && no "$1: the hook error went to stdout" || ok "$1: the hook error goes to stderr, stdout is clean"
 
 	# unusual values are treated as full (only the exact rules-only|off are exempt)
 	for m in OFF Off none FULL garbage ''; do
@@ -161,7 +167,7 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	[ "$before" = "$after" ] && ok "$1: lone-copy stop wrote nothing" || no "$1: lone-copy stop wrote something"
 	printf '%s' "$out" | grep -q 'nothing was written' && ok "$1: lone-copy message says 'nothing was written'" || no "$1: lone-copy message lacks 'nothing was written'"
 	o2="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$HT" bash "$L/scripts/post_update_hook.sh" 2>/dev/null ) )"
-	printf '%s' "$o2" | grep -qi 'poppler\|pdftotext' && no "$1: the lone-copy error went to stdout" || ok "$1: lone-copy error goes to stderr, stdout clean"
+	printf '%s' "$o2" | grep -qi 'setup dependency of the constitution\|apt-get install poppler-utils' && no "$1: the lone-copy error went to stdout" || ok "$1: lone-copy error goes to stderr, stdout clean"
 	out="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_PRESENT" HOME="$HT" bash "$L/scripts/post_update_hook.sh" 2>&1 ); echo "RC=$?" )"
 	named "$out" && no "$1: lone-copy hook stopped although pdftotext is present" || ok "$1: lone-copy hook, present -> no dependency stop"
 
@@ -213,7 +219,7 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	[ ! -e "$P1/.gitmodules" ] && [ ! -e "$P1/CLAUDE.md" ] && [ ! -e "$P1/submodules" ] && [ -z "$(git -C "$P1" status --porcelain)" ] && ok "$1: bootstrap stop: no .gitmodules, no carriers, nothing staged" || no "$1: bootstrap left files or staged entries"
 	printf '%s' "$out" | grep -qi 'nothing was written' && ok "$1: bootstrap says 'Nothing was written' and it is true" || no "$1: bootstrap lacks the nothing-written statement"
 	e2="$( ( env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$TMP/$1_boot/home" bash "$ROOT/scripts/setup.sh" --bootstrap "${BARGS[@]}" 2>/dev/null ) )"
-	printf '%s' "$e2" | grep -qi 'poppler' && no "$1: the bootstrap error went to stdout" || ok "$1: bootstrap error goes to stderr"
+	printf '%s' "$e2" | grep -qi 'setup dependency of the constitution\|apt-get install poppler-utils' && no "$1: the bootstrap error went to stdout" || ok "$1: bootstrap error goes to stderr"
 	# through scripts/install.sh (forwarder) and piped on stdin (curl | bash -s --)
 	out="$( ( env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$TMP/$1_boot/home" bash "$ROOT/scripts/install.sh" "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
 	[ "$(rc_of "$out")" = 1 ] && named "$out" && ok "$1: scripts/install.sh absent -> exit 1 (same stop)" || no "$1: install.sh absent: rc=$(rc_of "$out") $(printf '%s' "$out" | tail -2)"
@@ -300,14 +306,22 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 		S8="$SB/$vn:$PATH_ABSENT"
 		( PATH="$S8"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext >/dev/null 2>&1; echo "$?" ) | grep -qx 3 \
 			&& ok "$1: probe[$vn] lib -> absent (3)" || no "$1: probe[$vn] lib did not give 3"
+		out="$( PATH="$S8"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext 2>&1 )"
+		printf '%s' "$out" | grep -q 'did not extract text from a test PDF' && ! printf '%s' "$out" | grep -q 'could not run' \
+			&& ok "$1: probe[$vn] lib message says the tool did not extract text (present-but-broken is named as such)" || no "$1: probe[$vn] lib message lacks 'did not extract text from a test PDF'"
 		newhome; before="$(snap "$L" "$HT")"
 		out="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$S8" HOME="$HT" bash "$L/scripts/post_update_hook.sh" 2>&1 ); echo "RC=$?" )"
 		[ "$(rc_of "$out")" = 1 ] && named "$out" && [ "$before" = "$(snap "$L" "$HT")" ] && ok "$1: probe[$vn] lone-copy hook -> stopped, nothing written" || no "$1: probe[$vn] lone-copy hook not stopped (rc=$(rc_of "$out"))"
 		newhome; before="$(snap "$D2" "$HT")"
 		out="$(hook "$D2" "$S8")"
 		[ "$(rc_of "$out")" = 1 ] && named "$out" && [ "$before" = "$(snap "$D2" "$HT")" ] && ok "$1: probe[$vn] hook (library) -> stopped, nothing written" || no "$1: probe[$vn] hook (library) not stopped (rc=$(rc_of "$out"))"
-		out="$(setup "$D3" "$S8" --)"
-		[ "$(rc_of "$out")" = 1 ] && ok "$1: probe[$vn] setup.sh -> stopped" || no "$1: probe[$vn] setup.sh not stopped (rc=$(rc_of "$out"))"
+		# step 1b of setup.sh hook mode (R3-A): the stop must BE step 1b ("nothing was written") and the sandbox fingerprint
+		# must be unchanged; a bare exit 1 is not proof (a good tool also exits 1 here later, the sweep is absent in the sandbox)
+		build "$TMP/$1_s8_$vn" 2>/dev/null; newhome; before="$(snap "$TMP/$1_s8_$vn" "$HT")"
+		out="$(setup "$TMP/$1_s8_$vn" "$S8" --)"
+		[ "$(rc_of "$out")" = 1 ] && printf '%s' "$out" | grep -q 'setup dependency missing: nothing was written' && [ "$before" = "$(snap "$TMP/$1_s8_$vn" "$HT")" ] \
+			&& ok "$1: probe[$vn] setup.sh step 1b -> stopped with its message, nothing written (fingerprint)" || no "$1: probe[$vn] setup.sh not stopped at step 1b (rc=$(rc_of "$out"))"
+		safe_rm_rf "${TMP:?}/$1_s8_$vn"
 		before="$(snap "$TMP/$1_boot")"
 		out="$( ( env -u CONSTITUTION_RULES_SWEEP PATH="$S8" HOME="$TMP/$1_boot/home" bash "$ROOT/scripts/setup.sh" --bootstrap "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
 		[ "$(rc_of "$out")" = 1 ] && named "$out" && [ "$before" = "$(snap "$TMP/$1_boot")" ] && ok "$1: probe[$vn] bootstrap -> stopped, nothing written" || no "$1: probe[$vn] bootstrap not stopped (rc=$(rc_of "$out"))"
@@ -324,6 +338,82 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	# the time bound: a hanging tool is cut off at SD_PROBE_TIMEOUT, not waited for
 	local t0 t1; t0=$SECONDS; ( PATH="$SB/hang:$PATH_ABSENT"; SD_PROBE_TIMEOUT=2; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable ) >/dev/null 2>&1; t1=$((SECONDS - t0))
 	[ "$t1" -lt 15 ] && ok "$1: a hanging pdftotext is cut off by the time bound (${t1}s, bound 2s)" || no "$1: the hang took ${t1}s"
+
+	# ── 8b. the probe's fallback branch (PATH without timeout/gtimeout), process group, time bound, configuration (R3-B, R3-D, R3-F) ──
+	local FB="$TMP/$1_fb" fv fbn fbb pidf gcf t2 t3 lp
+	mkdir -p "$FB"; pidf="$FB/pid"; gcf="$FB/gcpid"
+	for fv in 'tokexit1:sed -n "s/.*(\\(HLX[0-9A-Za-z]*\\)).*/\\1/p" "$2"; exit 1' 'segv:sed -n "s/.*(\\(HLX[0-9A-Za-z]*\\)).*/\\1/p" "$2"; kill -SEGV $$' \
+	          'silent:exit 0' 'exit127:exit 127' 'hang:echo $$ > "$SD_TEST_PIDF"; exec sleep 40' 'grandchild:sleep 41 & echo $! > "$SD_TEST_GCF"; wait'; do
+		fbn="${fv%%:*}"; fbb="${fv#*:}"; mkdir -p "$FB/$fbn"; printf '#!/bin/sh\n%s\n' "$fbb" > "$FB/$fbn/pdftotext"; chmod +x "$FB/$fbn/pdftotext"
+		rm -f "$pidf" "$gcf"
+		t2=$SECONDS
+		( PATH="$FB/$fbn:$NOTM"; export SD_TEST_PIDF="$pidf" SD_TEST_GCF="$gcf"; SD_PROBE_TIMEOUT=2; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable; echo "$?" ) 2>/dev/null | grep -qx 1 \
+			&& ok "$1: fallback[$fbn] (no timeout/gtimeout) lib -> absent, caller alive" || no "$1: fallback[$fbn] was not refused or the caller aborted"
+		t3=$((SECONDS - t2))
+		[ "$t3" -lt 12 ] && ok "$1: fallback[$fbn] returned within the bound (${t3}s)" || no "$1: fallback[$fbn] took ${t3}s"
+		if [ -s "$pidf" ]; then   # the probe's own child must be gone (killed on time-out)
+			lp="$(cat "$pidf")"; sleep 0.5
+			if kill -0 "$lp" 2>/dev/null; then no "$1: fallback[$fbn] left the timed-out child $lp running"; { [ "$lp" -gt 1 ] && kill -9 "$lp"; } 2>/dev/null; else ok "$1: fallback[$fbn] killed the timed-out child"; fi
+		fi
+		if [ -s "$gcf" ]; then   # a wrapper's grandchild must die with the child's process group
+			lp="$(cat "$gcf")"; sleep 0.5
+			if kill -0 "$lp" 2>/dev/null; then no "$1: fallback[$fbn] left the grandchild $lp running (process group not killed)"; { [ "$lp" -gt 1 ] && kill -9 "$lp"; } 2>/dev/null; else ok "$1: fallback[$fbn] killed the grandchild with the process group"; fi
+		fi
+	done
+	# the same fallback on one entry path (lone-copy hook): stopped, nothing written
+	for fbn in tokexit1 segv hang; do
+		newhome; before="$(snap "$L" "$HT")"
+		out="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$FB/$fbn:$NOTM" HOME="$HT" SD_TEST_PIDF="$pidf" bash "$L/scripts/post_update_hook.sh" 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 1 ] && named "$out" && [ "$before" = "$(snap "$L" "$HT")" ] && ok "$1: fallback[$fbn] lone-copy hook -> stopped, nothing written" || no "$1: fallback[$fbn] lone-copy hook not stopped (rc=$(rc_of "$out"))"
+	done
+	{ [ -s "$pidf" ] && [ "$(cat "$pidf")" -gt 1 ] && kill -9 "$(cat "$pidf")"; } 2>/dev/null || :
+	mkdir -p "$FB/good"; cp "$HAVE/pdftotext" "$FB/good/pdftotext"
+	( PATH="$FB/good:$NOTM"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable; echo "$?" ) | grep -qx 0 \
+		&& ok "$1: fallback[good extractor] -> present" || no "$1: the good extractor was refused on the fallback branch"
+	# a fractional SD_PROBE_TIMEOUT is tolerated on both branches (the caller does not abort) and still bounds a hang
+	for lp in "$NOTM" "$NOPDF"; do
+		( PATH="$FB/good:$lp"; SD_PROBE_TIMEOUT=1.5; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable; echo "after rc=$?" ) 2>&1 | grep -qx 'after rc=0' \
+			&& ok "$1: SD_PROBE_TIMEOUT=1.5 accepted, caller continues (PATH ${lp##*/})" || no "$1: SD_PROBE_TIMEOUT=1.5 broke the probe or the caller (PATH ${lp##*/})"
+		t2=$SECONDS; ( PATH="$SB/hang:$lp"; SD_PROBE_TIMEOUT=1.5; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable; echo "after rc=$?" ) 2>&1 | grep -qx 'after rc=1' \
+			&& ok "$1: a hang is cut at SD_PROBE_TIMEOUT=1.5 in $(( SECONDS - t2 ))s (PATH ${lp##*/})" || no "$1: fractional timeout did not bound the hang (PATH ${lp##*/})"
+	done
+	# a tool that ignores TERM is killed after the grace period (timeout -k): the hang class for TERM-ignoring tools
+	mkdir -p "$FB/termign"; printf '#!/bin/sh\ntrap "" TERM\nexec sleep 30\n' > "$FB/termign/pdftotext"; chmod +x "$FB/termign/pdftotext"
+	t2=$SECONDS; ( PATH="$FB/termign:$NOPDF"; SD_PROBE_TIMEOUT=2; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable ) >/dev/null 2>&1; t3=$((SECONDS - t2))
+	[ "$t3" -lt 15 ] && ok "$1: a TERM-ignoring pdftotext is killed after the grace period (${t3}s, bound 2s)" || no "$1: a TERM-ignoring pdftotext held the probe for ${t3}s"
+	# the token is random per run: two separate runs must extract two different tokens
+	mkdir -p "$FB/rec"; printf '#!/bin/sh\nt="$(sed -n "s/.*(\\(HLX[0-9A-Za-z]*\\)).*/\\1/p" "$2")"; echo "$t" >> "$SD_TEST_REC"; echo "$t"\n' > "$FB/rec/pdftotext"; chmod +x "$FB/rec/pdftotext"
+	rm -f "$FB/rec.log"
+	for lp in 1 2; do ( PATH="$FB/rec:$NOPDF"; export SD_TEST_REC="$FB/rec.log"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable ) >/dev/null 2>&1; done
+	[ "$(sort -u "$FB/rec.log" 2>/dev/null | grep -c '^HLX')" = 2 ] && ok "$1: the probe token differs between two runs (per-run random)" || no "$1: the probe token was not random per run: $(tr '\n' ' ' < "$FB/rec.log" 2>/dev/null)"
+	# configuration/environment problems are their own refusal (R3-D): not "not found, install poppler", never a pass
+	local cf cname
+	for cf in 'TMPDIR=/nonexistent/sd-probe-dir' 'SD_PROBE_TIMEOUT=abc' 'SD_PROBE_TIMEOUT=-1' 'SD_PROBE_TIMEOUT=0' 'SD_PROBE_TIMEOUT=0.0' 'SD_PROBE_TIMEOUT=1.2.3'; do
+		cname="${cf%%=*}"
+		# library
+		out="$( PATH="$PATH_PRESENT"; export "$cf"; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_require_pdftotext 2>&1; echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 3 ] && printf '%s' "$out" | grep -q 'could not run' && printf '%s' "$out" | grep -q "$cname" \
+			&& ! printf '%s' "$out" | grep -q 'was not found on PATH\|apt-get install' \
+			&& ok "$1: $cf -> lib refuses with its own message (names $cname, no install advice)" || no "$1: $cf lib refusal wrong (rc=$(rc_of "$out")): $(printf '%s' "$out" | head -2 | tr '\n' ' ')"
+		# lone-copy hook, bootstrap, installer, setup.sh hook mode: refused, nothing written
+		newhome; before="$(snap "$L" "$HT")"
+		out="$( ( cd "$L/proj" && env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_PRESENT" HOME="$HT" "$cf" bash "$L/scripts/post_update_hook.sh" 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 1 ] && printf '%s' "$out" | grep -q 'could not run' && ! printf '%s' "$out" | grep -q 'was not found on PATH' && [ "$before" = "$(snap "$L" "$HT")" ] \
+			&& ok "$1: $cf -> lone-copy hook refuses with its own message, nothing written" || no "$1: $cf lone-copy hook wrong (rc=$(rc_of "$out"))"
+		before="$(snap "$TMP/$1_boot")"
+		out="$( ( env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_PRESENT" HOME="$TMP/$1_boot/home" "$cf" bash "$ROOT/scripts/setup.sh" --bootstrap "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 1 ] && printf '%s' "$out" | grep -q 'could not run' && ! printf '%s' "$out" | grep -q 'was not found on PATH' && [ "$before" = "$(snap "$TMP/$1_boot")" ] \
+			&& ok "$1: $cf -> bootstrap refuses with its own message, nothing written" || no "$1: $cf bootstrap wrong (rc=$(rc_of "$out"))"
+		before="$(snap "$ICP" "$ICH")"
+		out="$( ( cd "$ICP" && env -u CONSTITUTION_RULES_SWEEP -i PATH="$PATH_PRESENT" HOME="$ICH" TERM=dumb "$cf" bash "$ROOT/scripts/install_constitution.sh" "${ICARGS[@]}" --dry-run 2>&1 ); echo "RC=$?" )"
+		[ "$(rc_of "$out")" = 3 ] && printf '%s' "$out" | grep -q 'could not run' && ! printf '%s' "$out" | grep -q 'was not found on PATH' && [ "$before" = "$(snap "$ICP" "$ICH")" ] \
+			&& ok "$1: $cf -> install_constitution.sh refuses with its own message, nothing written" || no "$1: $cf installer wrong (rc=$(rc_of "$out"))"
+		build "$TMP/$1_cf" 2>/dev/null; newhome; before="$(snap "$TMP/$1_cf" "$HT")"
+		out="$(setup "$TMP/$1_cf" "$PATH_PRESENT" "$cf" --)"
+		[ "$(rc_of "$out")" = 1 ] && printf '%s' "$out" | grep -q 'setup dependency missing: nothing was written' && printf '%s' "$out" | grep -q 'could not run' && [ "$before" = "$(snap "$TMP/$1_cf" "$HT")" ] \
+			&& ok "$1: $cf -> setup.sh step 1b refuses with its own message, nothing written" || no "$1: $cf setup.sh wrong (rc=$(rc_of "$out"))"
+		safe_rm_rf "${TMP:?}/$1_cf"
+	done
 
 	# ── 9. ONE probe source: the four copies are byte-identical (the bootstrap and the installer run before the library exists) ──
 	local f h0="" h1c okc=1 blkf
@@ -432,6 +522,18 @@ run_mutant P6-stderr-counts        "$ALL4" 's=s.replace("- >\"$o\" 2>/dev/null <
 run_mutant P7-inverted-file-check  "$ALL4" 's=s.replace("{ [ -n \"$pt\" ] && [ -f \"$pt\" ] && [ -x \"$pt\" ]; } || return 1","{ [ -n \"$pt\" ] && [ -f \"$pt\" ] && [ -x \"$pt\" ]; } && return 1")'
 run_mutant P8-presence-only        "$ALL4" 's=s.replace("sd_pdftotext_usable() {","sd_pdftotext_usable() { type -P pdftotext >/dev/null 2>&1; return $?; }\nsd_pdftotext_usable_orig() {",1)'
 run_mutant P9-timeout-kills-nothing "$ALL4" 's=s.replace("\"$tm\" -k 1 \"$t\"","\"$tm\" -k 1 600")'
+# --- review round 3 (R3-A, R3-B, R3-D, R3-F): reviewer mutants adopted, each applied identically to the four copies where it is in the probe ---
+run_mutant R3-09-setup-1b-presence-only $ST 's=s.replace("if ! sd_require_pdftotext; then","if ! { sd_have_tool pdftotext || sd_require_pdftotext; }; then")'
+run_mutant R3-01-fallback-no-kill  "$ALL4" 's=s.replace("if [ \"$pid\" -gt 1 ]; then kill -9 -- \"-$pid\" 2>/dev/null || kill -9 \"$pid\" 2>/dev/null; fi",":")'
+run_mutant R3-02-fallback-success-without-tool "$ALL4" 's=s.replace("\"$pt\" -q \"$pdf\" - >\"$o\" 2>/dev/null </dev/null & pid=$!","printf \"%s\\n\" \"$tok\" >\"$o\" & pid=$!")'
+run_mutant R3-14-fallback-status-ignored "$ALL4" 's=s.replace("wait \"$pid\"; w=$?; exit \"$w\" )","wait \"$pid\"; exit 0 )")'
+run_mutant R3-15-fallback-kills-child-only "$ALL4" 's=s.replace("kill -9 -- \"-$pid\" 2>/dev/null || kill -9 \"$pid\" 2>/dev/null","kill -9 \"$pid\" 2>/dev/null")'
+run_mutant R3-16-fallback-no-set-m  "$ALL4" 's=s.replace("( set -m; \"$pt\"","( \"$pt\"")'
+run_mutant R3-03-mktemp-fail-open  "$ALL4" 's=s.replace("|| { SD_PROBE_WHY=\"cannot create a temporary directory under \x27${TMPDIR:-/tmp}\x27 (TMPDIR missing or not writable)\"; return 2; }","|| return 0")'
+run_mutant R3-17-timeout-not-validated "$ALL4" 's=s.replace("if [ -z \"$lim\" ] || [ \"$lim\" -lt 1 ] 2>/dev/null; then","if false; then")'
+run_mutant R3-05-constant-token    "$ALL4" 's=s.replace("tok=\"HLX${RANDOM}${RANDOM}${RANDOM}X$$\"","tok=\"HLXFIXEDX1\"")'
+run_mutant R3-06-no-kill-grace     "$ALL4" 's=s.replace("\"$tm\" -k 1 \"$t\"","\"$tm\" \"$t\"")'
+run_mutant R3-12-message-drops-extraction "$ALL4" 's=s.replace(", or it did not extract text from a test PDF","")'
 # --- one copy only (the byte-identity test and/or the behaviour test must kill it) ---
 run_mutant D1-hook-copy-drifts     $HK  's=s.replace("tok=\"HLX${RANDOM}${RANDOM}${RANDOM}X$$\"","tok=\"HLX${RANDOM}${RANDOM}${RANDOM}Y$$\"")'
 run_mutant D2-installer-copy-drifts $IC 's=s.replace("local pt tmp tok body pdf o rc=0","local pt tmp tok body pdf o rc=0 zz=1")'

@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 10 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-03T21:55:00Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | draft (pending independent review) |
 | Status summary | R10 2026-12-19: the poppler `pdftotext` requirement and the exit-code difference to `update_constitution.sh` documented (review r2 P2-4/P2-6). Task-oriented guide for `scripts/update.sh`: what it does, flags, exit codes, examples, conflict handling, recovery, FAQ, overlap with the other update tools. |
 | Authority | Constitution §11.4.113 (no force, no push), §9.2 (no change lost), §11.4.287 (no recursive delete), §11.4.288 (own-org on main), §11.4.74 / §11.4.227 (reuse, no duplicate). The canonical text wins where this guide and the constitution disagree. |

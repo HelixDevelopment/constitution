@@ -31,16 +31,23 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   H1-ABSENT    the source's H1 text is not in the twin — the export was rendered
 #                from a different source, or the twin is stale beyond its mtime
 #   (STALE is ADVISORY, not a FAIL: mtime parity is §11.4.60, owned by the composite gate.)
-#   PDF-EMPTY    the PDF yields no extractable text
+#   PDF-EMPTY    the PDF yields no extractable text (pdftotext worked and printed nothing)
+#   UNVERIFIED   (a FAIL, exit 1; it is a verdict that the content is UNCONFIRMED, never a pass) pdftotext is working
+#                (its control extraction passed) but exited non-zero on THIS PDF, or the PDF could not be read
 #
 # ── What it reports BLIND (exit 2) on, and why that is not a FAIL ────────────
 # The false-null (§11.4.201(6)) is the defect class this gate must not reproduce: a
 # broken extractor and a clean corpus return the same silence.
-#   USAGE        bad argument, unmeasurable --root, missing pdftotext when PDFs are
-#                in scope and --require-pdf-extract is set
-#   UNVERIFIED   a twin is unreadable, or the enumeration itself failed
-#   BLIND        zero exported pairs found (a wrong --root and a tree with no export
-#                pipeline are indistinguishable), or the control needle failed
+#   USAGE        bad argument, unmeasurable --root, mktemp failed
+#   DEPENDENCY-LIB  scripts/lib/setup_dependencies.sh is missing next to the gate
+#   PDF-TOOL     PDF twins are in scope and pdftotext is absent or fails the shared probe's control extraction
+#                (sd_pdftotext_usable): the instrument is blind, the documents were not judged. This exit comes
+#                BEFORE the FAIL list is judged, so any other FAIL recorded in the same run (for example an HTML
+#                H1-ABSENT) is NOT printed as a verdict and --quiet hides it too (known gap R3-C, tracked as a
+#                follow-up); pass --no-pdf to measure the HTML arm alone, or install poppler
+#   UNVERIFIED   the document walk (the enumeration) itself failed
+#   BLIND        the control needle failed (the extractor cannot see a planted miss)
+# Zero exported pairs is NOT blind: it is SKIP (exit 3, below).
 #
 # ── The control needle (§11.4.273, §11.4.201(6)-(7)) ────────────────────────
 # Before ANY PASS the SAME extraction functions are run over a scratch pair whose
@@ -60,7 +67,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   --min-bytes N    the non-degeneracy floor for a twin (default 1024)
 #   --no-pdf         skip the PDF twins (HTML only); WITHOUT this flag a tree whose
 #                    PDFs cannot be text-extracted is a BLIND, never a silent pass
-#   --quiet          suppress the per-pair PASS lines; FAIL and BLIND lines never
+#   --quiet          suppress the per-pair PASS lines and the immediate FAIL lines; the FAIL lines are printed
+#                    again in the final list on a FAIL exit, and BLIND lines never; but in the PDF-TOOL case above
+#                    the recorded FAIL lines are not printed at all (known gap R3-C)
 #   --help           print this whole block
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
@@ -104,7 +113,8 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   §11.4.201(6)-(7) false-null; §11.4.273 measuring-instrument verification
 #   §11.4.227(A) a named gate must be implemented or carry a registered deferral
 #   scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh — the paired §1.1 test
-#   docs/scripts/cm_exported_doc_visually_validated.md — the operator guide
+#   NOTE (R3-H, pre-existing): this header used to name `docs/scripts/cm_exported_doc_visually_validated.md` and
+#   `..._mutation_test.md` as the guides. Neither file exists in this tree (§11.4.18 gap, tracked as a follow-up).
 set -uo pipefail
 
 GATE="CM-EXPORTED-DOC-VISUALLY-VALIDATED"

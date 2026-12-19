@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 12 |
 | Created | 2026-10-29 |
-| Last modified | 2026-12-05T01:33:01Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | draft |
 | Status summary | R12 2026-12-19: the poppler dependency answer added (review r2 P2-6). Questions and answers about the one-command installer. Reconciled with the scripts (--help and source) on 2026-10-30 (round 11: marker format, symlink refusal, fingerprint tool rule); not verified by a live end-to-end install. |
 | Authority | Tool documentation for `scripts/install_constitution.sh` and `scripts/update_constitution.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
