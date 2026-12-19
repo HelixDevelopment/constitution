@@ -1,0 +1,3 @@
+# path	status	decision	reason
+# status: decided (needs a decision id) | needs-operator-decision (read by the generic reader until decided)
+lfs/	needs-operator-decision		Written by git-lfs, not by git; the design note does not decide whether it is excluded

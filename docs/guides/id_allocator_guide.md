@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 18 |
+| Revision | 19 |
 | Created | 2026-12-09 |
 | Last modified | 2026-12-19 |
 | Status | active (PROVISIONAL: not yet wired into the engine or `report_item.sh`) |
@@ -25,6 +25,7 @@
 - [Limits](#limits)
 - [Reflogs](#reflogs-review-s3)
 - [Review s4](#review-s4-class-rules-sha-256-the-tools-own-reservation)
+- [Coverage table (generated)](#coverage-table-generated)
 
 ## Why
 
@@ -933,3 +934,44 @@ Review s4 (NO-GO on `a537c778`) showed that the s3 fixes listed sources by insta
   both ref formats; the tests build `--object-format=sha256` repositories for the same cells as SHA-1 ones. Mixed-length
   names in one file are both read.
 - **Mutation runs (S4-7).** A kill by a hung run (`TimeoutExpired`) is printed as `KILLED(TIMEOUT)` and counted separately.
+
+<!-- BEGIN GENERATED: id_allocator_places -->
+
+### Coverage table (generated)
+
+Generated from `scripts/workable-items/id_allocator_places.py` and `id_allocator_exclusions.tsv`; do not edit by hand (`python3 scripts/workable-items/id_allocator_places.py --write-guide docs/guides/id_allocator_guide.md`). The scan does NOT use this table yet (a later slice switches it over).
+
+20 places x 12 kinds = 240 cells: 36 S (file reader), 10 G (read through git), 182 O (out of scope, with a closed reason), 12 B (blind). Census proof of the O cells: PENDING (slice 2).
+
+| Place | Description | Format | Scope | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 | K9 | K10 | K11 | K12 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| P1f | HEAD (files) | files | both | S:R_STRICT_REF | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | S:R_ORDER |
+| P1r | HEAD (reftable stub) | reftable | both | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | G:R_GIT_REFS |
+| P2s | root refs, strict (the twelve exact names) | both | both | S:R_STRICT_REF | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | S:R_ORDER |
+| P2t | root refs, text (every other [A-Z][A-Z0-9_]* file) | both | both | S:R_TEXT | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | S:R_TEXT | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | S:R_ORDER |
+| P3f | refs/** (files) | files | both | S:R_STRICT_REF | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | S:R_GIT_LISTING | S:R_TEXT | S:R_ORDER |
+| P3r | refs/** (reftable stubs) | reftable | both | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here |
+| P4 | packed-refs, packed-refs.new | both | gitdir | O:git-never-writes-this-kind-here | S:R_PACKED | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_PACKED | S:R_ORDER |
+| P5 | logs/** (files only) | files | both | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_REFLOG | S:R_REFLOG | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_REFLOG | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_GIT_LISTING | S:R_TEXT | S:R_ORDER |
+| P6 | reftable/* (tables, tables.list) | reftable | both | G:R_GIT_REFS | G:R_GIT_REFS | G:R_GIT_REFLOG | G:R_GIT_REFLOG | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | G:R_GIT_REFS | G:R_GIT_REFS | S:R_TEXT | G:R_GIT_REFS |
+| P7a | worktrees/<id>/gitdir, commondir (paths) | both | gitdir | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object |
+| P7b | worktrees/<id>/locked, config.worktree (user text) | both | gitdir | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here |
+| P8 | modules/<name>/** where git sees a git directory | both | gitdir | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository | O:other-repository |
+| P9 | in-progress state (rebase, am, sequencer, notes merge) | both | both | B:in-progress | B:in-progress | B:in-progress | B:in-progress | B:in-progress | B:in-progress | B:in-progress | B:in-progress | B:in-progress | B:in-progress | B:in-progress | B:in-progress |
+| P10 | text state (MERGE_MSG, rr-cache, shallow, info, lost-found, subtree-cache) | both | both | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_GIT_LISTING | S:R_TEXT | S:R_ORDER |
+| P11 | pending-value file (any unclassified name + .lock) | both | both | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here |
+| P12 | objects/** | both | gitdir | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git | O:object-store-reached-through-git |
+| P13 | index, index.stash.<pid>, sharedindex.* | both | both | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | G:R_INDEX | O:git-never-writes-this-kind-here | G:R_INDEX | O:git-never-writes-this-kind-here |
+| P14a | hooks/*.sample | both | gitdir | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object | O:names-no-object |
+| P14b | config, description (user text) | both | gitdir | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | S:R_TEXT | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here | O:names-no-object | O:git-never-writes-this-kind-here | O:git-never-writes-this-kind-here |
+| P14c | the tool's own cache directory | both | gitdir | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state | O:own-tool-state |
+
+Closed O reasons: `git-never-writes-this-kind-here`, `names-no-object`, `object-store-reached-through-git`, `other-repository`, `blob-or-tree-names-only`, `own-tool-state`.
+
+Operator-recorded exclusion list:
+
+- `lfs/`: needs-operator-decision: Written by git-lfs, not by git; the design note does not decide whether it is excluded
+
+Paths read only by the generic reader are those no place matches. Not read at all: the O places and the decided exclusions (none decided).
+
+<!-- END GENERATED: id_allocator_places -->
