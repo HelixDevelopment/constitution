@@ -36,7 +36,7 @@
 #                       first, last and in the middle of 1 to 3 pairs (3:first and 3:last added in G6S-R2), in a FIXED walk order (the gate sorts with LC_ALL=C); the
 #                       table is complete and consistent, its RULES are executed against every row, decide() equals it, each cell
 #                       is run by behaviour (exit, token, machine line, counts, first unmeasured PDF, text). The table-derived
-#                       mutants (verdict flips, precedence, probe halves, time limit, disclosure: VF*, PRC*, PRS1, PB1-PB9, UM1-UM6;
+#                       mutants (verdict flips, precedence, probe halves, time limit, disclosure: VF*, PRC*, PRS1, PB1-PB9, UM1-UM7;
 #                       the reviewer mutants N1-N6, N5e, RV1b, RV8, RV2b are among them) are killed by a deviating cell or a
 #                       decide() row; the cross-pair state-leak mutants (LKR*, R1b, R1c, R27, R1f, LK5-LK12) only by a CELL
 #   POS, ORD            the class x position dimension (G6S-R2-1): each of the 8 per-pair FAIL classes (HTML H1-ABSENT, PDF H1-ABSENT,
@@ -354,7 +354,7 @@ mutant_case() { # <id> <label> <old> <new> <fixture-root> <plain|nopdf|crash|bro
 }
 
 # M1: H1 comparison neutered (fixture g2)
-if mkmut M1 'printf '"'"'%s'"'"' "$txt" | html_titles | norm | grep -Fxq -- "$want" && echo yes || echo no' 'echo yes'; then
+if mkmut M1 'printf '"'"'%s'"'"' "$txt" | html_titles | norm | grep -Fx -- "$want" >/dev/null && echo yes || echo no' 'echo yes'; then
     rc="$(run_on "$WORK/g2" "$MUTPATH")"
     case "$rc" in
         0) ok "M1 gate mutant killed: neutering the H1 comparison makes the broken pair pass (exit 0)" ;;
@@ -386,8 +386,8 @@ if [ "$have_pdftotext" -eq 1 ]; then
     mutant_case M5 "control probe disabled so a broken tool is trusted (case C2)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if true || printf' "$R_C2" broken 1
     R_M6="$WORK/m6"; make_pair "$R_M6" 'Alpha Report' 'Alpha Report'; mkpdf "$R_M6/docs/doc.pdf" 'Some Other Document'
     rc="$(run_on "$R_M6")"; [ "$rc" = 1 ] && ok "M6 base: a PDF rendered from a different document => exit 1" || bad "M6 base exited ${rc}, expected 1"
-    mutant_case RV1b "probe text check removed, exit-status check kept (case C3)" 'grep -Fq -- "control probe phrase"' "grep -q ''" "$R_C3" garbage 1
-    mutant_case RV8 "probe text check weakened to any output (case C3)" 'grep -Fq -- "control probe phrase"' 'grep -q .' "$R_C3" garbage 1
+    mutant_case RV1b "probe text check removed, exit-status check kept (case C3)" 'grep -F -- "control probe phrase" >/dev/null' "grep -q ''" "$R_C3" garbage 1
+    mutant_case RV8 "probe text check weakened to any output (case C3)" 'grep -F -- "control probe phrase" >/dev/null' 'grep -q .' "$R_C3" garbage 1
     mutant_case RV2b "probe exit-status check removed, text check kept (case C4)" '; probe_rc=$?' '; probe_rc=0' "$R_C4" failrc 1
     mutant_case M6 "PDF H1-ABSENT arm neutered" '[ "$pc_out" = "yes" ] || record_fail' '[ "$pc_out" = "yes" ] || : record_fail' "$R_M6" plain 0
 else
@@ -1434,13 +1434,13 @@ matrix_mutant PRS1 "BLIND beats FAIL (the G6-R3-1 order)" 'elif [ "$2" -gt 0 ]; 
     elif [ "$2" -gt 0 ]; then echo "1 FAIL"'
 # (FAIL-beats-SKIP is not a mutant: zero pairs cannot carry a defect, so swapping those two conditions changes no reachable verdict; recorded as an equivalent mutant, never counted as killed)
 # probe decision: remove or weaken each half
-PROBE='if [ "$probe_rc" -eq 0 ] && printf '"'"'%s'"'"' "$probe_out" | norm | grep -Fq -- "control probe phrase"; then'
+PROBE='if [ "$probe_rc" -eq 0 ] && printf '"'"'%s'"'"' "$probe_out" | norm | grep -F -- "control probe phrase" >/dev/null; then'
 matrix_mutant PB1 "probe exit status ignored (RV2b-class)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if true && printf'
-matrix_mutant PB2 "probe text ignored (RV1b)" 'grep -Fq -- "control probe phrase"' "grep -q ''"
-matrix_mutant PB3 "probe text weakened to any output (RV8)" 'grep -Fq -- "control probe phrase"' 'grep -q .'
-matrix_mutant PB4 "probe text weakened to a partial phrase (N1b, G6-R5-2)" 'grep -Fq -- "control probe phrase"' 'grep -Fq -- "control probe"'
-matrix_mutant PB5 "probe text weakened to one word (N1)" 'grep -Fq -- "control probe phrase"' 'grep -Fq -- "control"'
-matrix_mutant PB6 "probe output not normalised (N2)" 'printf '"'"'%s'"'"' "$probe_out" | norm | grep -Fq' 'printf '"'"'%s'"'"' "$probe_out" | grep -Fq'
+matrix_mutant PB2 "probe text ignored (RV1b)" 'grep -F -- "control probe phrase" >/dev/null' "grep -q ''"
+matrix_mutant PB3 "probe text weakened to any output (RV8)" 'grep -F -- "control probe phrase" >/dev/null' 'grep -q .'
+matrix_mutant PB4 "probe text weakened to a partial phrase (N1b, G6-R5-2)" 'grep -F -- "control probe phrase" >/dev/null' 'grep -F -- "control probe" >/dev/null'
+matrix_mutant PB5 "probe text weakened to one word (N1)" 'grep -F -- "control probe phrase" >/dev/null' 'grep -F -- "control" >/dev/null'
+matrix_mutant PB6 "probe output not normalised (N2)" 'printf '"'"'%s'"'"' "$probe_out" | norm | grep -F --' 'printf '"'"'%s'"'"' "$probe_out" | grep -F --'
 matrix_mutant PB7 "probe status test loosened to -le 1 (N3)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if [ "$probe_rc" -le 1 ] && printf'
 matrix_mutant PB8 "probe halves joined with OR (N4)" 'if [ "$probe_rc" -eq 0 ] && printf' 'if [ "$probe_rc" -eq 0 ] || printf'
 matrix_mutant PB9 "no time limit on the extractor" 'if [ -n "$timeout_bin" ]; then "$timeout_bin"' 'if false; then "$timeout_bin"'
@@ -1671,12 +1671,12 @@ xmutant DG4 "an HTML twin that cannot be read as a regular file is read anyway" 
 xmutant CB1 "a source with no H1 does not end its pair (the twins are judged anyway)" ax 'so no twin can be validated against it"'"$NL"'        continue' 'so no twin can be validated against it"'"$NL"'        :'
 xmutant CB2 "an unreadable source does not end its pair" ax '(§11.4.168)"'"$NL"'        continue' '(§11.4.168)"'"$NL"'        :'
 # --- axis: near-miss H1 twins (R4-5) ---
-NMOLD='grep -Fxq -- "$want" && echo yes || echo no'
-xmutant RB5a "only the first 12 characters of the H1 are compared" ax "$NMOLD" 'grep -Fq -- "${want:0:12}" && echo yes || echo no'
-xmutant RB5b "only the last 12 characters of the H1 are compared" ax "$NMOLD" 'grep -Fq -- "${want: -12}" && echo yes || echo no'
-xmutant RB5c "only the middle of the H1 is compared" ax "$NMOLD" 'grep -Fq -- "${want:6:12}" && echo yes || echo no'
-xmutant RB5d "only the first word of the H1 is compared" ax "$NMOLD" 'grep -Fq -- "${want%% *}" && echo yes || echo no'
-xmutant RB5e "only the last word of the H1 is compared" ax "$NMOLD" 'grep -Fq -- "${want##* }" && echo yes || echo no'
+NMOLD='grep -Fx -- "$want" >/dev/null && echo yes || echo no'
+xmutant RB5a "only the first 12 characters of the H1 are compared" ax "$NMOLD" 'grep -F -- "${want:0:12}" >/dev/null && echo yes || echo no'
+xmutant RB5b "only the last 12 characters of the H1 are compared" ax "$NMOLD" 'grep -F -- "${want: -12}" >/dev/null && echo yes || echo no'
+xmutant RB5c "only the middle of the H1 is compared" ax "$NMOLD" 'grep -F -- "${want:6:12}" >/dev/null && echo yes || echo no'
+xmutant RB5d "only the first word of the H1 is compared" ax "$NMOLD" 'grep -F -- "${want%% *}" >/dev/null && echo yes || echo no'
+xmutant RB5e "only the last word of the H1 is compared" ax "$NMOLD" 'grep -F -- "${want##* }" >/dev/null && echo yes || echo no'
 # --- axis: symlinks inside the root, the fence under a fenced root (R4-6, R4-11) ---
 xmutant RA7a "find follows every symlink (-L, not -H)" symdir 'find -H "$root" -name' 'find -L "$root" -name'
 xmutant RA7b "a symlinked .md counts as a document (-type l allowed)" symdir "-name '*.md' -type f -print0" "-name '*.md' \\( -type f -o -type l \\) -print0"
@@ -1687,7 +1687,7 @@ xmutant LW2 "the per-extraction file is made but never removed (the scratch grow
 xmutant LW3 "a shared extractor-output file, removed after each read (no mktemp: the failure to make a file is never seen)" mkt 'xf="$(mktemp -- "$needle_dir/extract.XXXXXX" 2>/dev/null)" || { echo 1; return 5; }' 'xf="$needle_dir/extract.out"'
 xmutant LW4 "a failure to make the extractor-output file is read as 'no text' (the case arm for status 5 is gone)" mkt '5) [ -n "$unm_scratch" ] || unm_scratch="no scratch file' '5) record_fail "$pdf" "PDF-EMPTY — no scratch file'
 # --- axis: the scratch directory (R4-8, R4-9) ---
-xmutant UM1 "the scratch directory takes the caller's umask (no private 0700)" umask 'umask 077; mkdir -- "$needle_dir" )' 'mkdir -- "$needle_dir" )'
+xmutant UM7 "the scratch directory takes the caller's umask (no private 0700)" umask 'umask 077; mkdir -- "$needle_dir" )' 'mkdir -- "$needle_dir" )'
 xmutant UQ1 "a fixed scratch name: two runs sharing one TMPDIR collide" uniq 'needle_dir="${TMPDIR:-/tmp}/cmxdvv_needle.$$.${RANDOM}${RANDOM}"' 'needle_dir="${TMPDIR:-/tmp}/cmxdvv_needle.fixed"'
 xmutant TP1 "no creation-time TERM flag: a TERM ends the shell before the mkdir child returns" termpre "trap 'term_seen=129' HUP; trap 'term_seen=130' INT; trap 'term_seen=143' TERM" ':'
 # --- axis: --help and the printed path (R4-12, and the --help defect found in round 5) ---

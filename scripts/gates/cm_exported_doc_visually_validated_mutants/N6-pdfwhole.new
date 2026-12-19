@@ -1,1 +1,1 @@
-if (index(s, want)) { print "yes"; exit }
+if (index(s, want)) { ok = 1; break }

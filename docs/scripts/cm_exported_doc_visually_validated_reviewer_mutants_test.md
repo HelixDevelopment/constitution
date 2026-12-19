@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-19T09:00:00Z |
+| Last modified | 2026-12-19T17:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -16,7 +16,7 @@
 
 ## Overview
 
-Replays the reviewer mutants of the CM-EXPORTED-DOC-VISUALLY-VALIDATED gate (review G6S-R5, 19 mutants, plus six of the round-6 changes) from files. `scripts/gates/cm_exported_doc_visually_validated_mutants/` holds `NAME.old` / `NAME.new` (an exact text of the gate and its replacement) and `index.tsv` (name, probe, description). For each mutant the test builds the mutant (the old text must occur exactly once and differ from the new), runs the mutant's probe, a small real tree through the real gate, and requires the intact gate to give the documented outcome and the mutant a different one.
+Replays the reviewer mutants of the CM-EXPORTED-DOC-VISUALLY-VALIDATED gate (review G6S-R5, 19 mutants, plus 8 of the round-6 changes and 18 of fix round 1; 45 mutant files in all) and runs a cross-pair matrix over the real documents (every real HTML with every real PDF through the real gate: self pairs PASS, cross pairs FAIL) from files. `scripts/gates/cm_exported_doc_visually_validated_mutants/` holds `NAME.old` / `NAME.new` (an exact text of the gate and its replacement) and `index.tsv` (name, probe, description). For each mutant the test builds the mutant (the old text must occur exactly once and differ from the new), runs the mutant's probe, a small real tree through the real gate, and requires the intact gate to give the documented outcome and the mutant a different one.
 
 ## Usage examples
 

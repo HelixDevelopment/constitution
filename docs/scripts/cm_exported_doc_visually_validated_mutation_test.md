@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T09:00:00Z |
+| Last modified | 2026-12-19T17:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -79,4 +79,4 @@ The WALK class table gained axes (cells derive from the axis, not from single de
 
 ## Round 6: reviewer mutants as files (review protocol v2)
 
-`cm_exported_doc_visually_validated_reviewer_mutants_test.sh` replays the 19 mutants of review G6S-R5 and six mutants of the round-6 changes from `scripts/gates/cm_exported_doc_visually_validated_mutants/` (`NAME.old` replaced by `NAME.new` once in the gate; `index.tsv` names each mutant's probe). A probe runs a small real tree through the real gate; the intact gate must give its documented outcome and the mutant a different one. A probe needing `pdftotext`, a non-root user or `setsid` is skipped with a printed reason, never counted as a pass. The RA8 visited-count check (`n_seen` against `total_md`) can only catch a loop that ends early; it cannot see a loop that visits too many files, which cannot happen because `n_seen` gets one increment per array element.
+`cm_exported_doc_visually_validated_reviewer_mutants_test.sh` replays the 19 mutants of review G6S-R5, 8 mutants of the round-6 changes and 18 of fix round 1 (the 14 reviewer mutants of review G6V2-R1 plus 4 more), and a cross-pair matrix over the real documents, from `scripts/gates/cm_exported_doc_visually_validated_mutants/` (`NAME.old` replaced by `NAME.new` once in the gate; `index.tsv` names each mutant's probe). A probe runs a small real tree through the real gate; the intact gate must give its documented outcome and the mutant a different one. A probe needing `pdftotext`, a non-root user or `setsid` is skipped with a printed reason, never counted as a pass. The RA8 visited-count check (`n_seen` against `total_md`) can only catch a loop that ends early; it cannot see a loop that visits too many files, which cannot happen because `n_seen` gets one increment per array element.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T09:00:00Z |
+| Last modified | 2026-12-19T17:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -87,7 +87,7 @@ complete. See [the mutation test guide](cm_exported_doc_visually_validated_mutat
 ## Round-6 behaviour notes (review protocol v2, G6S-R5)
 
 - Every exit that can follow a recorded defect goes through `decide()`. A scratch file that cannot be made for the extractor output, or a walk that ends early, is an unmeasured arm: with a proven defect the verdict is FAIL (the unmeasured arm is disclosed), without one it is BLIND.
-- Identity: an HTML twin passes only when some `<h1>` element's normalised text equals the source H1 (the title-metadata `<h1>` pandoc emits first does not hide the document's own); a PDF twin passes only when a run of whole extracted lines equals it. A twin of another document whose text merely contains the phrase FAILs. Letters outside ASCII are compared; UTF-8 punctuation is folded like ASCII punctuation.
+- Identity: an HTML twin passes only when some `<h1>` element's normalised text equals the source H1 (the title-metadata `<h1>` pandoc emits first does not hide the document's own); a PDF twin passes only when a run of whole extracted lines equals it AND that run starts within the first 4 non-empty lines of the extracted text (`PDF_LEAD_LINES`: a pandoc PDF opens with the file-stem title, then the H1). A twin of another document whose text merely contains the phrase, anywhere, FAILs. A longer twin that only contains the H1 is a defect (H1-ABSENT). Letters outside ASCII are compared; UTF-8 punctuation is folded like ASCII punctuation.
 - The source H1 is read as `# T`, `#<TAB>T`, up to three leading spaces, or a setext line; YAML front matter and fenced code are skipped.
 - `--root` or `--min-bytes` as the last argument is BLIND USAGE (it used to loop forever). The scratch-creating child ignores HUP, INT and TERM, so a signal sent to the whole process group (Ctrl-C) leaves nothing in TMPDIR.
-- Known limits, unchanged: letters written as entities other than the five ASCII ones are folded to a space on the twin side; a PDF whose first lines carry a running header is compared by whole-line runs anywhere in the text.
+- Known limits, unchanged: letters written as entities other than the five ASCII ones are folded to a space on the twin side; a PDF whose first lines carry a running header is compared by whole-line runs that must start within the first 4 non-empty lines, so a title that begins later than that is a false FAIL (a renderer with a longer header block needs `PDF_LEAD_LINES` raised). The `grep` stages of the gate never exit early inside a pipeline (SIGPIPE under `pipefail`, G6V2-R1-1).

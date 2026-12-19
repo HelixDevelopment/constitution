@@ -88,7 +88,35 @@ mkfx_pdfsub()   { mkpair "$FX/pdfsub/a" "Notes" "Notes" "Footnotes and Errata"; 
 mkfx_emptyfloor(){ mkpair "$FX/emptyfloor/a" "Alpha Report" "Alpha Report"; }
 mkfx_one()      { mkpair "$FX/one/a" "Alpha Report" "Alpha Report"; }
 mkfx_otherdir() { mkpair "$FX/otherdir/a" "Alpha Report" "Alpha Report"; }
-for _p in entity code digit htmlfloor pdffloor walkfail qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc pandoctitle nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
+# round-6 fix round 1 (G6V2-R1-1..5): one fixture per H1 form, the SIGPIPE size class, the positional PDF identity
+mkdoc() { mkdir -p "$FX/$1/a"; printf -- "$2" > "$FX/$1/a/doc.md"; write_html "$FX/$1/a/doc.html" "${3:-Alpha Report}"; }
+mkfx_f_setext() { mkdoc f_setext 'Alpha Report\n============\n\nbody\n'; }
+mkfx_f_fm()     { mkdoc f_fm '---\n# yaml comment\ntitle: x\n---\n# Alpha Report\n\nbody\n'; }
+mkfx_f_fmdots() { mkdoc f_fmdots '---\n# yaml comment\n...\n# Alpha Report\n\nbody\n'; }
+mkfx_f_fence()  { mkdoc f_fence '```\n# Code Line\n```\n# Alpha Report\n\nbody\n'; }
+mkfx_f_fencemix(){ mkdoc f_fencemix '```\n~~~\n# Code Line\n```\n# Alpha Report\n\nbody\n'; }
+mkfx_f_tab()    { mkdoc f_tab '#\tAlpha Report\n\nbody\n'; }
+mkfx_f_indent() { mkdoc f_indent '    # Code Line\n\n# Alpha Report\n\nbody\n'; }
+mkfx_f_h1case() { mkdir -p "$FX/f_h1case/a"; printf '# Alpha Report\n\nbody\n' > "$FX/f_h1case/a/doc.md"; { printf '<html><body><H1 ID=x>Alpha Report</H1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/f_h1case/a/doc.html"; }
+mkfx_f_nument() { mkdoc f_nument '# Alpha \xe2\x80\x94 Beta\n\nbody\n' 'Alpha &#8212; Beta'; }
+mkfx_f_second() { mkdir -p "$FX/f_second/a"; printf '# Alpha Report\n\n# Shared Heading\n' > "$FX/f_second/a/doc.md"; { printf '<html><body><h1>Other Document</h1><h1>Shared Heading</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/f_second/a/doc.html"; }
+mkfx_f_crlf()   { mkdoc f_crlf 'Alpha Report\r\n============\r\n\r\nbody\r\n'; mkdir -p "$FX/f_crlf/b"; printf -- '---\r\n# yaml comment\r\n---\r\n# Alpha Report\r\n\r\nbody\r\n' > "$FX/f_crlf/b/doc.md"; write_html "$FX/f_crlf/b/doc.html" 'Alpha Report'; }
+mkfx_shift2()   { :; }
+mkfx_sigpipe()  { mkdir -p "$FX/sigpipe/a"; printf '# Alpha Report\n\nbody\n' > "$FX/sigpipe/a/doc.md"
+    { printf '<html><body><h1 id="alpha-report">Alpha Report</h1>\n'; local i; for i in $(seq 1 1200); do printf '<h1>Section %05d</h1>\n' "$i"; done; printf '</body></html>\n'; } > "$FX/sigpipe/a/doc.html"; }
+# a PDF with several text lines (top to bottom); the title lines of a pandoc PDF come first
+mkpdfn() { local f="$1"; shift; local content="BT /F1 12 Tf 10 380 Td 14 TL" l
+    for l in "$@"; do content="$content ($l) '"; done; content="$content ET"
+    { printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+      printf '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n'
+      printf '4 0 obj<</Length %s>>stream\n%s\nendstream endobj\n' "${#content}" "$content"
+      printf '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n'
+      printf '%%'; head -c 1300 /dev/zero | tr '\0' 'x'; printf '\n'
+      printf 'trailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n'; } > "$f"; }
+mkfx_p_pdflead()  { mkpair "$FX/p_pdflead/a" "Alpha Report" "Alpha Report"; mkpdfn "$FX/p_pdflead/a/doc.pdf" "README" "Helix Constitution" "intro" "more" "text" "Alpha Report" "tail"; }
+mkfx_p_pdftitle2(){ mkpair "$FX/p_pdftitle2/a" "Alpha Report" "Alpha Report"; mkpdfn "$FX/p_pdftitle2/a/doc.pdf" "doc" "Alpha Report" "body text"; }
+mkfx_p_pdfwrap()  { mkpair "$FX/p_pdfwrap/a" "Alpha Report" "Alpha Report"; mkpdfn "$FX/p_pdfwrap/a/doc.pdf" "doc" "Alpha" "Report" "body text"; }
+for _p in f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_h1case f_nument f_second f_crlf shift2 sigpipe p_pdflead p_pdftitle2 p_pdfwrap entity code digit htmlfloor pdffloor walkfail qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc pandoctitle nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
 unset _p
 
 # a bash gate copy that sends TERM to itself just before the statement matching $2 (a deterministic signal injection)
@@ -111,6 +139,11 @@ probe() { # <probe> <gate> -> prints the outcome line
         more20) run "$g" --root "$FX/more20" --no-pdf --quiet; extra=" more-line=$(printf '%s\n' "$OUT" | grep -c '^   \.\.\. and ')"; res "$extra" ;;
         scratchdefect) PATH="$FX/scratchdefect/shim:$PATH" run "$g" --root "$FX/scratchdefect" --quiet; res ;;
         shift) RUN_TO=8 run "$g" --no-pdf --root; res ;;
+        shift2) RUN_TO=8 run "$g" --no-pdf --min-bytes; res ;;
+        f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_second) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
+        f_crlf) run "$g" --root "$FX/f_crlf" --no-pdf --quiet; res ;;
+        p_pdflead|p_pdftitle2|p_pdfwrap) run "$g" --root "$FX/$p" --quiet; res ;;
+        sigpipe) local i npass=0; for i in $(seq 1 20); do run "$g" --root "$FX/sigpipe" --no-pdf --quiet; [ "$TOK" = PASS ] && npass=$((npass + 1)); done; echo "pass-of-20=$npass" ;;
         termwalk) inject_copy "$g" "mapfile" "$WORK/inj_walk.sh"; run "$WORK/inj_walk.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
         termtrap) inject_copy "$g" "trap cleanup EXIT" "$WORK/inj_trap.sh"; run "$WORK/inj_trap.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
         termcreate) inject_copy "$g" "cmxdvv_needle" "$WORK/inj_create.sh"; run "$WORK/inj_create.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
@@ -131,7 +164,10 @@ probe() { # <probe> <gate> -> prints the outcome line
 }
 # the documented outcome of each probe on the INTACT gate
 expect() { case "$1" in
-    entity|code|h2first|pandoctitle|htmlfloor|pdffloor|pdftrust_unused) echo 'rc=0 tok=PASS' ;;
+    entity|code|h2first|pandoctitle|htmlfloor|pdffloor|pdftrust_unused|f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_crlf|p_pdftitle2|p_pdfwrap) echo 'rc=0 tok=PASS' ;;
+    f_second|p_pdflead) echo 'rc=1 tok=FAIL' ;;
+    shift2) echo 'rc=2 tok=BLIND' ;;
+    sigpipe) echo 'pass-of-20=20' ;;
     digit|otherdoc|qareports|github|pdfsub|pdftrust) echo 'rc=1 tok=FAIL' ;;
     nonascii) echo 'ok-doc: rc=0 tok=PASS | other-doc: rc=1 tok=FAIL' ;;
     pdfchecked) echo 'rc=0 tok=PASS PDF-CHECKED=1' ;;
@@ -148,7 +184,7 @@ expect() { case "$1" in
 esac; }
 needs() { # <probe> -> prints a reason when this host cannot run it
     case "$1" in
-        pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
+        pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect|p_pdflead|p_pdftitle2|p_pdfwrap) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
         walkfail) [ "$is_root" -eq 0 ] || echo "running as root: chmod 000 does not make a directory unreadable" ;;
         groupterm) command -v setsid >/dev/null 2>&1 || echo "setsid is absent" ;;
     esac; }
@@ -182,6 +218,31 @@ PY
     if [ "$got" != "$want" ]; then ok "$name killed by probe $p ($desc): [$got] differs from [$want]"
     else bad "$name SURVIVED probe $p ($desc): [$got]"; fi
 done < "$MDIR/index.tsv"
+
+# ── 3b. the cross-pair matrix over the REAL documents (G6V2-R1-2): the correct HTML of document i with the PDF of document j ─────────
+# i = j must PASS, every i != j must FAIL: no PDF may be accepted as the twin of another document. Real gate, real pdftotext, no copy of the logic.
+if [ -z "$ONLY" ]; then
+echo "── cross-pair matrix: real documents, real PDFs, the real gate ──"
+REPO="$(cd "$HERE/../.." && pwd)"
+if [ "$have_pdf" -eq 0 ]; then skp "cross-pair matrix: pdftotext (poppler) is absent"
+else
+    mapfile -t RP < <(cd "$REPO" && find . -name '*.md' -type f -not -path './.git/*' -not -path '*/submodules/*' -not -path '*/docs/qa/*' -not -path '*/node_modules/*' -not -path '*/third_party/*' -not -path '*/.codegraph/*' -not -path '*/.fc_worktrees/*' | while read -r f; do [ -f "${f%.md}.html" ] && [ -f "${f%.md}.pdf" ] && echo "${f%.md}"; done | LC_ALL=C sort)
+    if [ "${#RP[@]}" -lt 5 ]; then skp "cross-pair matrix: only ${#RP[@]} real md+html+pdf documents in $REPO (need 5)"
+    else
+        n_self_bad=0; n_cross_bad=0; n_cross=0; x=0
+        for a in "${RP[@]}"; do for b in "${RP[@]}"; do
+            x=$((x + 1)); d="$WORK/cx/$x"; mkdir -p "$d"
+            cp -- "$REPO/$a.md" "$d/doc.md"; cp -- "$REPO/$a.html" "$d/doc.html"; cp -- "$REPO/$b.pdf" "$d/doc.pdf"
+            run "$GATE" --root "$d" --quiet
+            if [ "$a" = "$b" ]; then [ "$TOK" = PASS ] || { n_self_bad=$((n_self_bad + 1)); echo "     self pair $a: $(res)"; }
+            else n_cross=$((n_cross + 1)); [ "$TOK" = FAIL ] || { n_cross_bad=$((n_cross_bad + 1)); echo "     ACCEPTED: source+html of $a with the PDF of $b: $(res)"; }; fi
+            rm -rf -- "${d:?}"
+        done; done
+        if [ "$n_self_bad" -eq 0 ] && [ "$n_cross_bad" -eq 0 ]; then ok "cross-pair matrix over ${#RP[@]} real documents: ${#RP[@]} self pairs PASS, $n_cross cross pairs all FAIL (0 accepted)"
+        else bad "cross-pair matrix: $n_self_bad self pairs not PASS, $n_cross_bad of $n_cross cross pairs accepted"; fi
+    fi
+fi
+fi
 
 # ── 3. single source of the fence (G6S-R5-17): the printed list equals the applied case list ───────────────────
 fence_printed="$(grep -m1 "^EXCLUDE_GLOBS=" "$GATE" | sed -e "s/^EXCLUDE_GLOBS='//" -e "s/'.*$//")"

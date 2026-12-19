@@ -170,6 +170,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -uo pipefail
 
 GATE="CM-EXPORTED-DOC-VISUALLY-VALIDATED"
+# PDF identity is positional: the H1 (a run of whole extracted lines) must START within the first PDF_LEAD_LINES non-empty lines of the
+# extracted text (a pandoc PDF opens with the file-stem title line, then the document's own H1). G6V2-R1-2.
+PDF_LEAD_LINES=4
 ANCHOR="11.4.168"
 
 blind()   { local sub="$1"; shift; echo "⚠ $GATE: BLIND (exit 2, $sub) — $*"; echo "BLIND $GATE $sub — $*"; exit 2; }
@@ -247,9 +250,13 @@ norm() {
 # (``` or ~~~) is never the H1 (G6S-R5-7). The first match wins.
 h1_of() {
     LC_ALL=C awk '
+        { sub(/\r$/, "") }
         NR==1 && /^---[ \t]*$/ { fm=1; next }
         fm { if ($0 ~ /^(---|\.\.\.)[ \t]*$/) fm=0; next }
-        /^ {0,3}(```|~~~)/ { fence = !fence; prev=""; next }
+        /^ {0,3}(```+|~~~+)/ { match($0, /(```+|~~~+)/); tok = substr($0, RSTART, RLENGTH); c = substr(tok, 1, 1)
+            if (!fence) { fence = 1; fc = c; fl = length(tok) }
+            else if (c == fc && length(tok) >= fl && substr($0, RSTART + RLENGTH) ~ /^[ \t]*$/) fence = 0
+            prev = ""; next }
         fence { next }
         /^ {0,3}#[ \t]+/ { sub(/^ {0,3}#[ \t]+/, ""); print; found=1; exit }
         /^ {0,3}=+[ \t]*$/ { if (prev != "") { print prev; found=1; exit } }
@@ -286,17 +293,18 @@ text_carries() {
              [ "$xrc" -eq 0 ] || { echo "$xrc"; return 4; }
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3
              [ -n "$want" ] || { echo no; return 0; }
-             printf '%s\n' "$txt" | norm | LC_ALL=C awk -v want="$want" '
+             printf '%s\n' "$txt" | norm | LC_ALL=C awk -v want="$want" -v lead="$PDF_LEAD_LINES" '
                  NF { n++; L[n] = $0 }
-                 END { for (i = 1; i <= n; i++) { s = ""
+                 END { ok = 0
+                       for (i = 1; i <= n && i <= lead && !ok; i++) { s = ""
                            for (j = i; j <= n; j++) { s = (s == "" ? "" : s " ") L[j]
-                               if (s == want) { print "yes"; exit }
+                               if (s == want) { ok = 1; break }
                                if (length(s) >= length(want)) break } }
-                       print "no" }' | head -n 1 ;;
+                       print (ok ? "yes" : "no") }' ;;
         *)   [ -f "$f" ] && [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2
              [ -n "$want" ] || { echo no; return 0; }
-             printf '%s' "$txt" | html_titles | norm | grep -Fxq -- "$want" && echo yes || echo no ;;
+             printf '%s' "$txt" | html_titles | norm | grep -Fx -- "$want" >/dev/null && echo yes || echo no ;;
     esac
 }
 
@@ -376,7 +384,7 @@ if [ "$do_pdf" -eq 1 ]; then
         printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length 52>>stream\nBT /F1 12 Tf 10 50 Td (Control Probe Phrase) Tj ET\nendstream endobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' > "$needle_dir/probe.pdf"
         pdf_run -q "$needle_dir/probe.pdf" - >"$needle_dir/probe.out" 2>/dev/null; probe_rc=$?
         probe_out="$(cat -- "$needle_dir/probe.out" 2>/dev/null)"
-        if [ "$probe_rc" -eq 0 ] && printf '%s' "$probe_out" | norm | grep -Fq -- "control probe phrase"; then
+        if [ "$probe_rc" -eq 0 ] && printf '%s' "$probe_out" | norm | grep -F -- "control probe phrase" >/dev/null; then
             pdf_state=ok
         else
             pdf_state=broken; pdf_state_why="pdftotext is present but BROKEN: it $(rc_text "$probe_rc") on the control probe PDF and did not return its known text"
@@ -459,7 +467,7 @@ echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdo
 unmeasured=0; { [ "$no_extract" -eq 1 ] || [ -n "$unm_scratch" ] || [ -n "$unm_walk" ]; } && unmeasured=1
 unm_text=""
 [ "$no_extract" -eq 1 ] && unm_text="$pdf_state_why, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install a working poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree"
-[ -z "$unm_scratch" ] || unm_text="${unm_text:+$unm_text | }$unm_scratch; nothing further was measured"
+[ -z "$unm_scratch" ] || unm_text="${unm_text:+$unm_text | }$unm_scratch"
 [ -z "$unm_walk" ] || unm_text="${unm_text:+$unm_text | }$unm_walk"
 read -r _ v_tok <<<"$(decide "$n_pairs" "$n_fail" "$unmeasured")"
 case "$v_tok" in

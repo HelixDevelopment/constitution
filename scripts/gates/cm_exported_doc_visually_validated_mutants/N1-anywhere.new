@@ -1,1 +1,1 @@
-printf '%s' "$txt" | norm | tr '\n' ' ' | grep -Fq -- "$want"
+printf '%s' "$txt" | norm | tr '\n' ' ' | grep -F -- "$want" >/dev/null
