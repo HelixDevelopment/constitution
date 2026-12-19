@@ -1,0 +1,1 @@
+printf '%s' "$txt" | html_titles | norm | grep -Fxq -- "$want"

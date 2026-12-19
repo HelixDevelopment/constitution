@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 13
-**Last modified:** 2026-12-18T09:48:31Z
+**Revision:** 14
+**Last modified:** 2026-12-19T09:00:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**31 documents.** (Counted 2026-12-18: 32 `.md` files minus
+**32 documents.** (Counted 2026-12-19: 33 `.md` files minus
 this index; each is linked below.)
 
 | Document | What it holds |
@@ -36,6 +36,7 @@ this index; each is linked below.)
 | [Triage group 6 — review round 2 follow-ups](g6_review_round2.md) | Options for the duplicate §11.4.212 checks (undecided), census-ratchet follow-up, BLIND-vs-FAIL note for the exported-doc gate. |
 | [Triage group 6 — review round 3 findings, structural round 4 and pending questions](g6_review_round3.md) | The verdict rule that replaced BLIND-over-FAIL in the exported-doc gate, the verdict matrix that replaced point-fixing after the round-5 NO-GO, the pending STEP 5e poppler question, the recorded decision on the two §11.4.212 gates, pre-existing items (UNFILED - owed). |
 | [Triage group 6 — review round 4 findings and round 5 (structural) fix](g6_review_round4.md) | Per-finding dispositions R4-1..R4-15 for the exported-doc gate, the axes added to its mutation test, and the trailer restatement list. |
+| [Triage group 6 — review round 5 findings and the review-protocol-v2 fix round](g6_review_round5.md) | Dispositions G6S-R5-1..18 for the exported-doc gate, the classes closed, the unfiled follow-ups and the trailer restatement. |
 | [TUI sluggishness — host oversubscription, measured, self-inflicted](host_saturation_from_oversubscription.md) | The measured cause of the sluggish TUI: the host was oversubscribed by the session's own load. |
 | [Kimi: the region was never the problem — the subscription has hit its weekly limit](kimi-quota-exhausted-not-region.md) | Decisive: the Kimi login worked and the subscription is at its weekly quota; replaces the region hypothesis. |
 | [Kimi region is HARDCODED to the mainland endpoint — the operator's subscriptions are global](kimi-region-hardcoded-wrong.md) | Upstream defect: the region is hardcoded to the mainland endpoint while the subscriptions are on kimi.ai; a workaround was applied. |

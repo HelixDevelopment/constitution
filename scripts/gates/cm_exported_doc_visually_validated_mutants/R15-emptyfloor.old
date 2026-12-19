@@ -1,0 +1,1 @@
+case "$min_bytes" in ''|*[!0-9]*) blind USAGE

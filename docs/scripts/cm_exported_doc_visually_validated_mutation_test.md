@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T14:00:00Z |
+| Last modified | 2026-12-19T09:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -76,3 +76,7 @@ and reported separately, never counted as a pass.
 ## Round-5 axes (G6S-R4)
 
 The WALK class table gained axes (cells derive from the axis, not from single defects): defect combinations within one pair (S x H x P triples, forward and reversed order); the symlink kind of each twin (HTML, PDF, dangling, symlinked directories and `.md` files inside the root); near-miss H1 twins (prefix, suffix, case, mid-word); caller stdin state (closed, open pipe, finite file); an extractor that leaves a writer behind (including a TERM-ignoring session-detached grandchild); extractor-output file creation failure; scratch mode under `umask 022`; unique scratch names for concurrent runs; TERM during scratch creation; `--root` under `.fc_worktrees/` or `submodules/`; `--help`; a path with a newline in a FAIL line. `CMXDVV_LIGHT=1` skips the 456-cell matrix and the old-mutant kill checks (it still builds every mutant); it is a fast iteration aid, not a proof. A run without `pdftotext` reports PDF-needing mutants as skipped, not SURVIVED.
+
+## Round 6: reviewer mutants as files (review protocol v2)
+
+`cm_exported_doc_visually_validated_reviewer_mutants_test.sh` replays the 19 mutants of review G6S-R5 and six mutants of the round-6 changes from `scripts/gates/cm_exported_doc_visually_validated_mutants/` (`NAME.old` replaced by `NAME.new` once in the gate; `index.tsv` names each mutant's probe). A probe runs a small real tree through the real gate; the intact gate must give its documented outcome and the mutant a different one. A probe needing `pdftotext`, a non-root user or `setsid` is skipped with a printed reason, never counted as a pass. The RA8 visited-count check (`n_seen` against `total_md`) can only catch a loop that ends early; it cannot see a loop that visits too many files, which cannot happen because `n_seen` gets one increment per array element.

@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# cm_exported_doc_visually_validated_reviewer_mutants_test.sh — replays the REVIEWER MUTANTS of the
+# CM-EXPORTED-DOC-VISUALLY-VALIDATED gate (review protocol v2, round 0; G6S-R5-3) as files.
+#
+# ── Purpose ──────────────────────────────────────────────────────────────────
+# The big mutation test (cm_exported_doc_visually_validated_mutation_test.sh) pins the gate by a verdict matrix and
+# named cells. Review round 5 built 19 further mutants of the gate, each in a dimension that test did not span, and
+# 17 of them survived it. They are adopted here as REPLAYABLE FILES: cm_exported_doc_visually_validated_mutants/
+# holds, per mutant, NAME.old (the exact text of the gate) and NAME.new (its replacement) and index.tsv (name,
+# probe, description). This test builds every mutant (the old text must occur exactly once in the gate, and the
+# mutant must differ), runs the mutant's PROBE (a small real tree + a real invocation of the gate) against the
+# intact gate and against the mutant, and requires (1) the intact gate to give the probe's documented outcome and
+# (2) the mutant to give a DIFFERENT one. Seven further mutants (N1..N6, V1) pin the changes of this round: the twin is compared
+# with its own title, non-ASCII titles, the scratch-file arm after a proven defect, the shift guard, the group signal.
+# The class they close: every verdict branch of the gate has a probe, and every verdict-bearing exit path goes through decide().
+# A probe that needs a tool or a privilege this host lacks (pdftotext, a non-root user, setsid) is an honest SKIP with the
+# reason and is counted as a skip, never as a pass.
+#
+# ── Usage / Side-effects ─────────────────────────────────────────────────────
+#   cm_exported_doc_visually_validated_reviewer_mutants_test.sh [--only NAME]
+#   Reads the gate and the mutant files, writes only inside one mktemp -d work directory (removed on every exit path with
+#   a guarded variable; HOME is never reassigned). Each gate run gets its own TMPDIR and a closed stdin.
+# Exit codes: 0 every mutant killed (skips listed) · 1 a survivor or an intact-gate deviation.
+# Classification: universal (§11.4.17). Guide: docs/scripts/cm_exported_doc_visually_validated_mutation_test.md.
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+GATE="${CMXDVV_GATE_UNDER_TEST:-$HERE/cm_exported_doc_visually_validated.sh}"
+MDIR="$HERE/cm_exported_doc_visually_validated_mutants"
+ONLY=""; [ "${1:-}" = "--only" ] && ONLY="${2:-}"
+export LC_ALL=C
+[ -f "$GATE" ] && [ -f "$MDIR/index.tsv" ] || { echo "reviewer-mutants test: gate or mutant index missing" >&2; exit 1; }
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_rm.XXXXXX")" || exit 1
+trap 'chmod -R u+rwx "${WORK:?}" 2>/dev/null; rm -rf -- "${WORK:?}"' EXIT
+FX="$WORK/fx"; MUT="$WORK/mut"; mkdir -p "$FX" "$MUT"
+PASSN=0; FAILN=0; SKIPN=0
+ok()  { PASSN=$((PASSN + 1)); echo "  ✅ $1"; }
+bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
+skp() { SKIPN=$((SKIPN + 1)); echo "  ⏭ SKIP: $1"; }
+have_pdf=0; command -v pdftotext >/dev/null 2>&1 && have_pdf=1
+is_root=0; [ "$(id -u)" -eq 0 ] && is_root=1
+
+# ── fixture builders ─────────────────────────────────────────────────────────
+write_html() { { printf '<html><body><h1>%s</h1><p>' "$2"; head -c "${4:-2000}" /dev/zero | tr '\0' "${3:-x}"; printf '</p></body></html>\n'; } > "$1"; }
+mkpdf() { local f="$1" txt="$2" pad="${3:-1300}" content
+    content="BT /F1 12 Tf 10 50 Td ($txt) Tj ET"
+    { printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+      printf '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 100]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n'
+      printf '4 0 obj<</Length %s>>stream\n%s\nendstream endobj\n' "${#content}" "$content"
+      printf '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n'
+      printf '%%'; head -c "$pad" /dev/zero | tr '\0' 'x'; printf '\n'
+      printf 'trailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n'; } > "$f"; }
+mkpair() { # <dir> <source H1> <twin H1> [pdf text]
+    mkdir -p "$1"; printf '# %s\n\nbody\n' "$2" > "$1/doc.md"; write_html "$1/doc.html" "$2" x
+    write_html "$1/doc.html" "$3" x; [ -z "${4:-}" ] || mkpdf "$1/doc.pdf" "$4"; }
+
+# run <gate> <args...> -> sets RC, OUT (the whole output), TOK (verdict token), LEFT (entries left in the run's TMPDIR)
+run() { local g="$1"; shift; local t="$WORK/t.$RANDOM$RANDOM"; mkdir -p "$t"; RC=0
+    TMPDIR="$t" timeout "${RUN_TO:-60}" bash "$g" "$@" </dev/null >"$t.out" 2>&1 || RC=$?
+    OUT="$(cat "$t.out")"; TOK="$(printf '%s\n' "$OUT" | grep -m1 -oE '^(PASS|FAIL|BLIND|SKIP) CM-' | cut -d' ' -f1)"
+    LEFT="$(ls -A "$t" 2>/dev/null | tr '\n' ' ')"; rm -rf -- "${t:?}" "${t:?}.out"; }
+res() { printf 'rc=%s tok=%s%s' "$RC" "${TOK:-none}" "${1:-}"; }
+
+# ── probes: each runs the gate $1 on a fixture and prints one outcome line; EXPECT_<probe> is the intact outcome ───
+mk_once() { [ -d "$FX/$1" ] && return 0; mkdir -p "$FX/$1"; "mkfx_$1"; }
+mkfx_entity()   { mkdir -p "$FX/entity/a"; printf '# Alpha — Beta\n\nbody\n' > "$FX/entity/a/doc.md"; write_html "$FX/entity/a/doc.html" 'Alpha &mdash; Beta'; }
+mkfx_code()     { mkdir -p "$FX/code/a"; printf '# just: `continue`\n\nbody\n' > "$FX/code/a/doc.md"; write_html "$FX/code/a/doc.html" 'just: <code>continue</code>'; }
+mkfx_digit()    { mkpair "$FX/digit/a" "Release 2 Notes" "Release 3 Notes"; }
+mkfx_htmlfloor(){ mkdir -p "$FX/htmlfloor/a"; printf '# Alpha Report\n\nbody\n' > "$FX/htmlfloor/a/doc.md"; local f="$FX/htmlfloor/a/doc.html" n
+    write_html "$f" 'Alpha Report' x 0; n=$(stat -c %s "$f"); write_html "$f" 'Alpha Report' x $((1024 - n)); }
+mkfx_pdffloor() { mkpair "$FX/pdffloor/a" "Alpha Report" "Alpha Report"; local f="$FX/pdffloor/a/doc.pdf" n
+    mkpdf "$f" "Alpha Report" 0; n=$(stat -c %s "$f"); mkpdf "$f" "Alpha Report" $((1024 - n)); n=$(stat -c %s "$f"); [ "$n" -eq 1024 ] || echo "$n" > "$FX/pdffloor/a/NOT1024"; }
+mkfx_walkfail() { mkpair "$FX/walkfail/ok" "Alpha Report" "Alpha Report"; mkpair "$FX/walkfail/locked/x" "Alpha Report" "Wrong Heading"; chmod 000 "$FX/walkfail/locked"; }
+mkfx_qareports(){ mkpair "$FX/qareports/ok" "Alpha Report" "Alpha Report"; mkpair "$FX/qareports/docs/qa_reports" "Alpha Report" "Wrong Heading"; }
+mkfx_github()   { mkpair "$FX/github/ok" "Alpha Report" "Alpha Report"; mkpair "$FX/github/.github/t" "Alpha Report" "Wrong Heading"; }
+mkfx_h2first()  { mkdir -p "$FX/h2first/a"; printf '## Intro Section\n\n# Alpha Report\n\nbody\n' > "$FX/h2first/a/doc.md"; write_html "$FX/h2first/a/doc.html" 'Alpha Report'; }
+mkfx_scratchdefect() { mkpair "$FX/scratchdefect/a" "Alpha Report" "Wrong Heading"; mkpair "$FX/scratchdefect/b" "Beta Note" "Beta Note" "Beta Note"
+    mkdir -p "$FX/scratchdefect/shim"; printf '#!/bin/sh\ncase "$*" in *extract.*) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v mktemp)" > "$FX/scratchdefect/shim/mktemp"; chmod +x "$FX/scratchdefect/shim/mktemp"; }
+mkfx_more20()   { local i; for i in $(seq 1 20); do mkpair "$FX/more20/d$(printf %02d "$i")" "Alpha Report" "Wrong Heading"; done; }
+mkfx_pdfchecked(){ mkpair "$FX/pdfchecked/a" "Alpha Report" "Alpha Report" "Alpha Report"; }
+mkfx_pdftrust() { mkpair "$FX/pdftrust/a" "Alpha Report" "Alpha Report" "Something Else Entirely"; }
+mkfx_otherdoc() { mkpair "$FX/otherdoc/a" "Notes" "Footnotes and Errata"; }
+mkfx_pandoctitle(){ mkdir -p "$FX/pandoctitle/a"; printf '# Alpha Report\n\nbody\n' > "$FX/pandoctitle/a/doc.md"
+    { printf '<html><body><h1 class="title">doc</h1>\n<h1 id="alpha-report">Alpha Report</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/pandoctitle/a/doc.html"; }
+mkfx_nonascii() { mkdir -p "$FX/nonascii/a" "$FX/nonascii/b"; printf '# Заголовок\n\nbody\n' > "$FX/nonascii/a/doc.md"; write_html "$FX/nonascii/a/doc.html" 'Заголовок'
+    printf '# Заголовок Notes\n\nbody\n' > "$FX/nonascii/b/doc.md"; write_html "$FX/nonascii/b/doc.html" 'Другое Notes'; }
+mkfx_pdfsub()   { mkpair "$FX/pdfsub/a" "Notes" "Notes" "Footnotes and Errata"; }
+mkfx_emptyfloor(){ mkpair "$FX/emptyfloor/a" "Alpha Report" "Alpha Report"; }
+mkfx_one()      { mkpair "$FX/one/a" "Alpha Report" "Alpha Report"; }
+mkfx_otherdir() { mkpair "$FX/otherdir/a" "Alpha Report" "Alpha Report"; }
+for _p in entity code digit htmlfloor pdffloor walkfail qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc pandoctitle nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
+unset _p
+
+# a bash gate copy that sends TERM to itself just before the statement matching $2 (a deterministic signal injection)
+inject_copy() { local g="$1" pat="$2" out="$3"
+    { head -n 1 "$g"; printf '%s\n' "trap 'if [[ \$BASH_COMMAND == *\"${pat}\"* ]]; then trap - DEBUG; kill -TERM \$\$; fi; :' DEBUG"; tail -n +2 "$g"; } > "$out"; }
+
+probe() { # <probe> <gate> -> prints the outcome line
+    local p="$1" g="$2" extra=""
+    case "$p" in
+        entity|code|h2first|pandoctitle|htmlfloor|otherdoc|digit) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
+        nonascii) run "$g" --root "$FX/nonascii/a" --no-pdf --quiet; local a; a="$(res)"; run "$g" --root "$FX/nonascii/b" --no-pdf --quiet; echo "ok-doc: $a | other-doc: $(res)"; return ;;
+        pdffloor) if [ -e "$FX/pdffloor/a/NOT1024" ]; then echo "PDF fixture is not 1024 bytes"; return; fi; run "$g" --root "$FX/pdffloor" --quiet; res ;;
+        pdfchecked) run "$g" --root "$FX/pdfchecked"; extra=" $(printf '%s\n' "$OUT" | grep -m1 -o 'PDF-CHECKED=[0-9]*')"; res "$extra" ;;
+        pdftrust) run "$g" --root "$FX/pdftrust" --quiet; res ;;
+        pdfsub) run "$g" --root "$FX/pdfsub" --quiet; res ;;
+        walkfail) run "$g" --root "$FX/walkfail" --no-pdf --quiet; res ;;
+        qareports) run "$g" --root "$FX/qareports" --no-pdf --quiet; res ;;
+        github) run "$g" --root "$FX/github" --no-pdf --quiet; res ;;
+        emptyfloor) run "$g" --root "$FX/emptyfloor" --no-pdf --min-bytes '' --quiet; res ;;
+        more20) run "$g" --root "$FX/more20" --no-pdf --quiet; extra=" more-line=$(printf '%s\n' "$OUT" | grep -c '^   \.\.\. and ')"; res "$extra" ;;
+        scratchdefect) PATH="$FX/scratchdefect/shim:$PATH" run "$g" --root "$FX/scratchdefect" --quiet; res ;;
+        shift) RUN_TO=8 run "$g" --no-pdf --root; res ;;
+        termwalk) inject_copy "$g" "mapfile" "$WORK/inj_walk.sh"; run "$WORK/inj_walk.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
+        termtrap) inject_copy "$g" "trap cleanup EXIT" "$WORK/inj_trap.sh"; run "$WORK/inj_trap.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
+        termcreate) inject_copy "$g" "cmxdvv_needle" "$WORK/inj_create.sh"; run "$WORK/inj_create.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
+        otherdir)
+            local d="$WORK/od.$RANDOM" t="$WORK/tod.$RANDOM"; mkdir -p "$d/shim" "$t"
+            printf '#!/bin/sh\nfor a; do last="$a"; done\ncase "$last" in *cmxdvv_needle*) /bin/mkdir -p "$last"; : > "$last/other_party_file"; exit 1 ;; esac\nexec /bin/mkdir "$@"\n' > "$d/shim/mkdir"; chmod +x "$d/shim/mkdir"
+            RC=0; PATH="$d/shim:$PATH" TMPDIR="$t" timeout 60 bash "$g" --root "$FX/otherdir" --quiet --no-pdf </dev/null >"$d/out" 2>&1 || RC=$?
+            TOK="$(grep -m1 -oE '^(PASS|FAIL|BLIND|SKIP) CM-' "$d/out" | cut -d' ' -f1)"
+            local kept; kept="$(find "$t" -name other_party_file 2>/dev/null | wc -l)"
+            res " other-party-file-kept=$kept"; rm -rf -- "${d:?}" "${t:?}" ;;
+        groupterm)
+            local d="$WORK/gt.$RANDOM" t="$WORK/tgt.$RANDOM"; mkdir -p "$d/shim" "$t"
+            printf '#!/bin/sh\nfor a; do last="$a"; done\n/bin/mkdir "$@"; rc=$?\ncase "$last" in *cmxdvv_needle*) kill -TERM 0 ;; esac\nexit $rc\n' > "$d/shim/mkdir"; chmod +x "$d/shim/mkdir"
+            RC=0; PATH="$d/shim:$PATH" TMPDIR="$t" timeout 60 setsid -w bash "$g" --root "$FX/one" --quiet --no-pdf </dev/null >"$d/out" 2>&1 || RC=$?
+            sleep 0.5; res " left=[$(ls -A "$t" | tr '\n' ' ')]"; rm -rf -- "${d:?}" "${t:?}" ;;
+        *) echo "unknown probe $p" ;;
+    esac
+}
+# the documented outcome of each probe on the INTACT gate
+expect() { case "$1" in
+    entity|code|h2first|pandoctitle|htmlfloor|pdffloor|pdftrust_unused) echo 'rc=0 tok=PASS' ;;
+    digit|otherdoc|qareports|github|pdfsub|pdftrust) echo 'rc=1 tok=FAIL' ;;
+    nonascii) echo 'ok-doc: rc=0 tok=PASS | other-doc: rc=1 tok=FAIL' ;;
+    pdfchecked) echo 'rc=0 tok=PASS PDF-CHECKED=1' ;;
+    walkfail) echo 'rc=2 tok=BLIND' ;;
+    emptyfloor) echo 'rc=2 tok=BLIND' ;;
+    more20) echo 'rc=1 tok=FAIL more-line=0' ;;
+    scratchdefect) echo 'rc=1 tok=FAIL' ;;
+    shift) echo 'rc=2 tok=BLIND' ;;
+    termwalk) echo 'rc=143 tok=none left=[]' ;;
+    termcreate) echo 'rc=143 tok=none left=[]' ;;
+    termtrap) echo 'rc=143 tok=none left=[]' ;;
+    otherdir) echo 'rc=2 tok=BLIND other-party-file-kept=1' ;;
+    groupterm) echo 'rc=143 tok=none left=[]' ;;
+esac; }
+needs() { # <probe> -> prints a reason when this host cannot run it
+    case "$1" in
+        pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
+        walkfail) [ "$is_root" -eq 0 ] || echo "running as root: chmod 000 does not make a directory unreadable" ;;
+        groupterm) command -v setsid >/dev/null 2>&1 || echo "setsid is absent" ;;
+    esac; }
+
+# ── 1. the intact gate gives the documented outcome on every probe ───────────────────────────────────────────────
+echo "── intact gate: every probe has its documented outcome ──"
+probes="$(grep -v '^#' "$MDIR/index.tsv" | cut -f2 | sort -u)"
+for p in $probes; do
+    [ -z "$ONLY" ] || continue
+    why="$(needs "$p")"; [ -z "$why" ] || { skp "probe $p on the intact gate: $why"; continue; }
+    got="$(probe "$p" "$GATE")"; want="$(expect "$p")"
+    if [ "$got" = "$want" ]; then ok "intact $p: $got"; else bad "intact $p: got [$got], documented [$want]"; fi
+done
+
+# ── 2. every mutant is built and killed ─────────────────────────────────────────────────────────────────────────
+echo "── mutants: each differs from the gate and changes its probe's outcome ──"
+while IFS=$'\t' read -r name p desc; do
+    case "$name" in ''|'#'*) continue ;; esac
+    [ -z "$ONLY" ] || [ "$ONLY" = "$name" ] || continue
+    why="$(needs "$p")"; [ -z "$why" ] || { skp "$name ($p): $why"; continue; }
+    if ! python3 - "$GATE" "$MDIR/$name.old" "$MDIR/$name.new" "$MUT/$name.sh" <<'PY'
+import sys
+g, o, n, out = sys.argv[1:5]
+s = open(g, encoding="utf-8").read(); old = open(o, encoding="utf-8").read(); new = open(n, encoding="utf-8").read()
+if s.count(old) != 1 or old == new: sys.exit(1)
+open(out, "w", encoding="utf-8").write(s.replace(old, new))
+PY
+    then bad "$name: could not be built (the old text must occur exactly once in the gate and differ from the new)"; continue; fi
+    chmod +x "$MUT/$name.sh"
+    want="$(expect "$p")"; got="$(probe "$p" "$MUT/$name.sh")"
+    if [ "$got" != "$want" ]; then ok "$name killed by probe $p ($desc): [$got] differs from [$want]"
+    else bad "$name SURVIVED probe $p ($desc): [$got]"; fi
+done < "$MDIR/index.tsv"
+
+# ── 3. single source of the fence (G6S-R5-17): the printed list equals the applied case list ───────────────────
+fence_printed="$(grep -m1 "^EXCLUDE_GLOBS=" "$GATE" | sed -e "s/^EXCLUDE_GLOBS='//" -e "s/'.*$//")"
+fence_applied="$(grep -m1 '^        \*/\.git/\*|' "$GATE" | sed -e 's/^ *//' -e 's/) ;;.*$//')"
+if [ -n "$fence_printed" ] && [ "$fence_printed" = "$fence_applied" ]; then ok "the printed fence list equals the applied one"; else bad "the printed fence list [$fence_printed] differs from the applied one [$fence_applied]"; fi
+
+echo "reviewer-mutants test: $PASSN passed, $FAILN failed, $SKIPN skipped"
+[ "$FAILN" -eq 0 ]

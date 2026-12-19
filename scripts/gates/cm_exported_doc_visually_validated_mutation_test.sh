@@ -354,7 +354,7 @@ mutant_case() { # <id> <label> <old> <new> <fixture-root> <plain|nopdf|crash|bro
 }
 
 # M1: H1 comparison neutered (fixture g2)
-if mkmut M1 'printf '"'"'%s'"'"' "$txt" | norm | grep -Fq -- "$want" && echo yes || echo no' 'echo yes'; then
+if mkmut M1 'printf '"'"'%s'"'"' "$txt" | html_titles | norm | grep -Fxq -- "$want" && echo yes || echo no' 'echo yes'; then
     rc="$(run_on "$WORK/g2" "$MUTPATH")"
     case "$rc" in
         0) ok "M1 gate mutant killed: neutering the H1 comparison makes the broken pair pass (exit 0)" ;;
@@ -821,7 +821,7 @@ term_check() { # <gate>
 # ── ROUND-5 AXES (G6S-R4-1 ... R4-14): the WALK class table gains AXES, not single cells ───────────────────────────────────────────
 # axis S (source): ok NH SU | axis H (HTML twin): ok HA HD HDX HU, a dangling link HL, symlinks SYG (to a good twin) SYT (to a tiny one) SYW (to
 # a wrong one) SYD (to a directory) SYS (to /dev/stdin), near-miss H1 twins NMF NMM NML NMP NMS (first / middle / last word changed, prefix, suffix)
-# and NMX (a LONGER twin that still contains the H1: no defect) | axis P (PDF twin): the same kinds plus none, PE PU PD PDX PZ PX R127 | the
+# and NMX (a LONGER twin that merely contains the H1: since round 6 a defect, whole-line equality) | axis P (PDF twin): the same kinds plus none, PE PU PD PDX PZ PX R127 | the
 # COMBINATIONS of defects inside one pair | the caller's stdin (closed, an open pipe, a finite file) | an extractor that leaves a writer behind.
 # The expectation for every pair is DERIVED by ax_derive from its (S,H,P) triple, never written per cell.
 AX_H1='Release Notes For Version Two'
@@ -844,13 +844,13 @@ ax_derive() { # <S> <H> <P> -> "<ext> <TOKEN>" lines in the order the gate recor
     local S="$1" H="$2" P="$3"
     case "$H" in HD|HDX|SYT) echo "html DEGENERATE" ;; esac
     case "$S" in NH) echo "md NO-H1"; return ;; SU) echo "md UNVERIFIED"; return ;; esac
-    case "$H" in HU|HL|SYD|SYS) echo "html UNVERIFIED" ;; HA|HDX|SYW|NMF|NMM|NML|NMP|NMS) echo "html H1-ABSENT" ;; esac
+    case "$H" in HU|HL|SYD|SYS) echo "html UNVERIFIED" ;; HA|HDX|SYW|NMF|NMM|NML|NMP|NMS|NMX) echo "html H1-ABSENT" ;; esac
     case "$P" in
         none) ;;
         PL|SYD|SYS) echo "pdf UNVERIFIED" ;;
         PD) echo "pdf DEGENERATE" ;; SYT) echo "pdf DEGENERATE" ;; PDX) echo "pdf DEGENERATE"; echo "pdf H1-ABSENT" ;;
         PZ) echo "pdf DEGENERATE"; echo "pdf PDF-UNREADABLE" ;;
-        PA|SYW|NMF|NMM|NML|NMP|NMS) echo "pdf H1-ABSENT" ;;
+        PA|SYW|NMF|NMM|NML|NMP|NMS|NMX) echo "pdf H1-ABSENT" ;;
         PE) echo "pdf PDF-EMPTY" ;; PU|PX|R127) echo "pdf PDF-UNREADABLE" ;;
     esac
 }
@@ -1146,9 +1146,10 @@ nlline_check() { # <gate>
     return 0
 }
 xcell_kill() { # sets XC_KILLER to the first walk / root-link / newline / TERM cell the gate at $MUTPATH deviates on; empty when none
-    XC_KILLER=""
+    XC_KILLER=""; XC_RAN=0   # XC_RAN=1 only when the cells below were actually run (G6S-R5-5: "no cell ran" is not "no cell killed it")
     [ "${CMXDVV_NO_POS_CELLS:-0}" = 1 ] && return 0
     [ "$have_pdftotext" -eq 1 ] || return 0
+    XC_RAN=1
     walk_check "$MUTPATH" ok || { XC_KILLER="cell walk ($(cat "$WORK/cell_why"))"; return 0; }
     if state_available absent >/dev/null; then walk_check "$MUTPATH" absent || { XC_KILLER="cell walk-absent ($(cat "$WORK/cell_why"))"; return 0; }; fi
     rootlink_check "$MUTPATH" || { XC_KILLER="cell rootlink ($(cat "$WORK/cell_why"))"; return 0; }
@@ -1539,6 +1540,7 @@ equiv_mutant() { # <id> <label> <old1> <new1> ...: must SURVIVE the walk and the
     local id="$1" label="$2"; shift 2
     if ! mkmutn "$id" "$@"; then bad "$id equivalent mutant could not be built (broken instrument)"; return; fi
     xcell_kill
+    if [ "$XC_RAN" -eq 0 ]; then skp "$id equivalence not checked: no cell ran (no pdftotext, or CMXDVV_NO_POS_CELLS=1); it is neither confirmed nor refuted (G6S-R5-5)"; return; fi
     if [ -n "$XC_KILLER" ]; then bad "$id was documented as EQUIVALENT ($label) but a cell KILLED it — $XC_KILLER — so the equivalence claim is wrong"
     else ok "$id confirmed EQUIVALENT: $label — it survives the walk with a stdin-draining extractor and every named cell, as the design predicts"; fi
 }
@@ -1563,35 +1565,29 @@ leak_mutantn SP1 "the walk reads its list on stdin again and the extractor and t
 leak_mutantn SP1b "the same, and the visited-count assertion is removed too (the stdin leak then silently measures fewer pairs)" \
     'for md in "${pairs_arr[@]}"; do' "while IFS= read -r -d '' md; do" 'done </dev/null' 'done <"$pairs_file"' \
     '"$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@" </dev/null; else pdftotext "$@" </dev/null; fi' '"$timeout_bin" -k 2 "$pdf_timeout" pdftotext "$@"; else pdftotext "$@"; fi' \
-    '[ "$n_seen" -eq "$total_md" ] || blind' ': blind'
+    '[ "$n_seen" -eq "$total_md" ] ||' ': ||'
 leak_mutant SY1 "a symlinked HTML twin is not discovered (review SY1)" "$HTMLSKIP" '    { [ -e "$html" ] && [ ! -L "$html" ]; } || continue'
 leak_mutant UR1 "a pair whose source is unreadable is not discovered (review UR1)" "$HTMLSKIP" '    { [ -e "$html" ] && [ -r "$md" ]; } || continue'
 leak_mutant UR2 "an unreadable PDF twin is not looked at (review UR2)" "$PDFIF" '    if [ "$do_pdf" -eq 1 ] && [ -r "${md%.md}.pdf" ]; then'
 leak_mutant Z0P "a 0-byte PDF twin is not looked at (review Z0P)" "$PDFIF" '    if [ "$do_pdf" -eq 1 ] && [ -s "${md%.md}.pdf" ]; then'
 leak_mutant DN1 "pairs with a file name already seen are dropped (review DN1, restated for the array walk)" '    h1="$(h1_of "$md")"' '    case "|${dn1:-}|" in *"|${md##*/}|"*) continue ;; esac; dn1="${dn1:-}|${md##*/}"'"$NL"'    h1="$(h1_of "$md")"'
-leak_mutant HG1 "only the first 4096 bytes of an HTML twin are read (review HG1)" 'txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;' 'txt="$(head -c 4096 -- "$f" 2>/dev/null)" || return 2 ;;'
+leak_mutant HG1 "only the first 4096 bytes of an HTML twin are read (review HG1)" 'txt="$(cat -- "$f" 2>/dev/null)" || return 2' 'txt="$(head -c 4096 -- "$f" 2>/dev/null)" || return 2'
 leak_mutantn A127 "a per-file extractor status of 127 is read as an unmeasured arm instead of PDF-UNREADABLE (review A127)" \
     '*) record_fail "$pdf" "PDF-UNREADABLE' '*) if [ "${pc_out:-}" = 127 ]; then no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf"; else record_fail "$pdf" "PDF-UNREADABLE' \
     "$PDFUNR_TAIL" "${PDFUNR_TAIL% ;;}; fi ;;"
 leak_mutant TL1 "the exit trap is removed, so the scratch directory is left behind (review TL1)" 'trap cleanup EXIT' 'trap - EXIT'
 leak_mutant CF1 "the walk order is case-folded (review CF1)" '-print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \' '-print0 2>/dev/null | LC_ALL=C sort -z -f >"$pairs_file" \'
 leak_mutant K1 "pairs whose H1 was already seen are dropped (review control K1)" '    h1="$(h1_of "$md")"' '    h1="$(h1_of "$md")"; case "|${k1_seen:-}|" in *"|$h1|"*) continue ;; esac; k1_seen="${k1_seen:-}|$h1"'
-leak_mutant K2 "a PDF whose text is only line breaks counts as having text (review control K2)" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d '[:space:]')\" ] || return 3 ;;" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d ' ')\" ] || return 3 ;;"
+leak_mutant K2 "a PDF whose text is only line breaks counts as having text (review control K2)" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d '[:space:]')\" ] || return 3" "[ -n \"\$(printf '%s' \"\$txt\" | tr -d ' ')\" ] || return 3"
 leak_mutant K3 "an unreadable HTML twin is not discovered (review control K3)" "$HTMLSKIP" '    [ -r "$html" ] || continue'
 # the round-4 changes, each a mutant
 leak_mutantn NLN1 "the walk list is newline-delimited again, so a newline in a directory name splits a path (R3-8)" \
     '-print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \' '-print 2>/dev/null | LC_ALL=C sort >"$pairs_file" \' "mapfile -d '' -t all_md" 'mapfile -t all_md'
 leak_mutant RS1 "find does not follow a --root that is itself a symlink (R3-4)" 'find -H "$root" -name' 'find "$root" -name'
 leak_mutant STL1 "a symlinked HTML twin is measured by its link size (R3-6)" 'sz="$(stat -L -c %s "$html" 2>/dev/null || echo 0)"' 'sz="$(stat -c %s "$html" 2>/dev/null || echo 0)"'
-# TRP1 is a documented EQUIVALENT since round 5 (proof): the creation-time HUP/INT/TERM handlers only set a flag, so no signal can end the shell between
-# the mkdir and `trap - HUP INT TERM`; the only exit in that window is the failed-mkdir branch, where needle_dir is empty and cleanup removes nothing.
-# Arming `trap cleanup EXIT` right after `trap - HUP INT TERM` (still before the flag check that exits) therefore changes no reachable state.
-equiv_mutant TRP1 "the exit trap is armed after the creation-time handlers are cleared instead of before them (R3-7, now equivalent: the handlers only set a flag)" \
-    'trap cleanup EXIT
-trap '"'"'term_seen=129'"'"' HUP;' 'trap '"'"'term_seen=129'"'"' HUP;' 'trap - HUP INT TERM
-' 'trap - HUP INT TERM
-trap cleanup EXIT
-'
+# TRP1 (arming the exit trap after the creation-time handlers are cleared) was documented here as an EQUIVALENT in round 5. It is NOT (G6S-R5-4): a TERM
+# delivered exactly between `trap - HUP INT TERM` and the late `trap cleanup EXIT` ends the shell with the scratch directory left behind. It is killed by
+# signal injection in cm_exported_doc_visually_validated_reviewer_mutants_test.sh (mutant TRP1, probe termtrap).
 leak_mutant UNR1 "an unreadable source is not told apart from a source with no H1 (R3-10)" 'if [ "$src_unreadable" -eq 1 ]; then' 'if false; then'
 # PIPE1: the extractor output goes through a pipe the gate waits on again (G6S-R3-5): killed by the tightened C8
 if [ "$have_pdftotext" -eq 1 ]; then
@@ -1675,7 +1671,7 @@ xmutant DG4 "an HTML twin that cannot be read as a regular file is read anyway" 
 xmutant CB1 "a source with no H1 does not end its pair (the twins are judged anyway)" ax 'so no twin can be validated against it"'"$NL"'        continue' 'so no twin can be validated against it"'"$NL"'        :'
 xmutant CB2 "an unreadable source does not end its pair" ax '(§11.4.168)"'"$NL"'        continue' '(§11.4.168)"'"$NL"'        :'
 # --- axis: near-miss H1 twins (R4-5) ---
-NMOLD='grep -Fq -- "$want" && echo yes || echo no'
+NMOLD='grep -Fxq -- "$want" && echo yes || echo no'
 xmutant RB5a "only the first 12 characters of the H1 are compared" ax "$NMOLD" 'grep -Fq -- "${want:0:12}" && echo yes || echo no'
 xmutant RB5b "only the last 12 characters of the H1 are compared" ax "$NMOLD" 'grep -Fq -- "${want: -12}" && echo yes || echo no'
 xmutant RB5c "only the middle of the H1 is compared" ax "$NMOLD" 'grep -Fq -- "${want:6:12}" && echo yes || echo no'
@@ -1689,9 +1685,9 @@ xmutant FR1 "the fence is matched against the absolute path (a root under a fenc
 xmutant LW1 "one shared extractor-output file, never removed (the review's contamination)" left 'xf="$(mktemp -- "$needle_dir/extract.XXXXXX" 2>/dev/null)" || { echo 1; return 5; }' 'xf="$needle_dir/extract.out"' 'rm -f -- "$xf"' ':'
 xmutant LW2 "the per-extraction file is made but never removed (the scratch grows)" left 'rm -f -- "$xf"' ':'
 xmutant LW3 "a shared extractor-output file, removed after each read (no mktemp: the failure to make a file is never seen)" mkt 'xf="$(mktemp -- "$needle_dir/extract.XXXXXX" 2>/dev/null)" || { echo 1; return 5; }' 'xf="$needle_dir/extract.out"'
-xmutant LW4 "a failure to make the extractor-output file is read as 'no text' (the case arm for status 5 is gone)" mkt '5) blind UNVERIFIED "no scratch file' '5) record_fail "$pdf" "PDF-EMPTY — no scratch file'
+xmutant LW4 "a failure to make the extractor-output file is read as 'no text' (the case arm for status 5 is gone)" mkt '5) [ -n "$unm_scratch" ] || unm_scratch="no scratch file' '5) record_fail "$pdf" "PDF-EMPTY — no scratch file'
 # --- axis: the scratch directory (R4-8, R4-9) ---
-xmutant UM1 "the scratch directory takes the caller's umask (no private 0700)" umask '( umask 077; mkdir -- "$needle_dir" )' '( mkdir -- "$needle_dir" )'
+xmutant UM1 "the scratch directory takes the caller's umask (no private 0700)" umask 'umask 077; mkdir -- "$needle_dir" )' 'mkdir -- "$needle_dir" )'
 xmutant UQ1 "a fixed scratch name: two runs sharing one TMPDIR collide" uniq 'needle_dir="${TMPDIR:-/tmp}/cmxdvv_needle.$$.${RANDOM}${RANDOM}"' 'needle_dir="${TMPDIR:-/tmp}/cmxdvv_needle.fixed"'
 xmutant TP1 "no creation-time TERM flag: a TERM ends the shell before the mkdir child returns" termpre "trap 'term_seen=129' HUP; trap 'term_seen=130' INT; trap 'term_seen=143' TERM" ':'
 # --- axis: --help and the printed path (R4-12, and the --help defect found in round 5) ---

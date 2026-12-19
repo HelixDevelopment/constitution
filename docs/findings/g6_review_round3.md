@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 7 |
+| Revision | 8 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-18T14:00:00Z |
+| Last modified | 2026-12-19T09:00:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger` (local, unpushed) |
 | Round | The doc records rounds 4 and 5 (§11.4.276; round 4 a STRUCTURAL round, §11.4.276(E)) and the structural replacement that opened after the round-5 NO-GO: round 1 of a fresh 5-round budget (standing operator decision of 2026-12-09, reported to the operator afterwards) |

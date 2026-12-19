@@ -1,0 +1,28 @@
+# name	probe	description (each mutant = NAME.old replaced by NAME.new, once, in the gate; the probe must change the outcome)
+R01-noent	entity	entity fold dropped from the normaliser
+R02-notag	code	tag strip dropped from the normaliser
+R51-nodigit	digit	digits dropped from the normaliser
+R13-htmlgt	htmlfloor	HTML byte floor -ge to -gt
+R14-pdfgt	pdffloor	PDF byte floor -ge to -gt
+R08-nopipefail	walkfail	pipefail dropped
+R09-walkerr	walkfail	walk failure no longer BLIND
+V8-walk-partial	walkfail	walk failure tolerated (status ignored)
+R33-qawide	qareports	fence docs/qa/ widened to docs/qa*
+R34-gitwide	github	fence .git/ widened to .git*
+R15-emptyfloor	emptyfloor	empty --min-bytes accepted
+R12-more20	more20	'... and K more' from 20 defects
+R06-traps	termwalk	creation-time traps left in place after the scratch exists
+V7-term-ignored-walk	termwalk	TERM ignored after the scratch exists
+R43-swallow	termcreate	flag check after the traps are reset dropped
+V1-scratch-blind	scratchdefect	scratch-file failure BLIND from inside the loop (the round-5 defect)
+V2-pdfchecked	pdfchecked	PDF-CHECKED counter never incremented
+V4-keepname	otherdir	a failed mkdir no longer clears needle_dir (cleanup deletes another party's entry)
+V5-anyhash	h2first	H1 taken from the first line starting with #
+V6-pdf-trusts-html	pdftrust	PDF arm accepted when the HTML twin carries the H1
+N1-anywhere	otherdoc	HTML twin compared by searching the phrase anywhere in its text
+N2-first-h1	pandoctitle	only the first <h1> element is compared
+N3-asciionly	nonascii	normaliser drops every non-ASCII byte again
+N4-shiftguard	shift	a missing value after --root is not refused
+N5-childtrap	groupterm	the creating child no longer ignores HUP INT TERM
+N6-pdfwhole	pdfsub	PDF compared by searching the phrase anywhere in its flat text
+TRP1-lateexittrap	termtrap	exit trap armed after the creation-time handlers are cleared (a TERM in that window leaves the scratch directory; the round-5 'equivalent' that is not)

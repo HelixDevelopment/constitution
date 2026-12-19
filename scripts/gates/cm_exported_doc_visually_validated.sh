@@ -193,8 +193,8 @@ root="$gate_repo"; root_given=0; min_bytes=1024; do_pdf=1; quiet=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --root)      root="${2:-}"; root_given=1; shift 2 ;;
-        --min-bytes) min_bytes="${2:-}"; shift 2 ;;
+        --root)      [ $# -ge 2 ] || blind USAGE "--root needs a value; nothing was measured."; root="$2"; root_given=1; shift 2 ;;
+        --min-bytes) [ $# -ge 2 ] || blind USAGE "--min-bytes needs a value; nothing was measured."; min_bytes="$2"; shift 2 ;;
         --decide)
             case "${2:-}${3:-}${4:-}" in ''|*[!0-9]*) blind USAGE "--decide takes three non-negative integers (pairs defects unmeasured); nothing was measured." ;; esac
             [ -n "${2:-}" ] && [ -n "${3:-}" ] && [ -n "${4:-}" ] || blind USAGE "--decide takes three integers; nothing was measured."
@@ -230,20 +230,50 @@ fi
 #   `<code>continue</code>` tag-stripped to 'just:  continue' (double space).
 # Every one of those reported a CORRECT twin as H1-ABSENT (§11.4.201(1) false-positive
 # refusal). Folding BOTH sides to lower-case alphanumerics-and-spaces removes the entire
-# class while staying identity-precise: a twin rendered from a DIFFERENT document cannot
-# match, because the whole H1 phrase must appear.
+# class; identity is then decided by text_carries (the twin's OWN title equals the H1).
+# Round 6 (G6S-R5-2): the normaliser works on BYTES (LC_ALL=C) and KEEPS every byte >= 0x80, so a title outside ASCII is compared,
+# not reduced to nothing (a Cyrillic title was a false NO-H1 and a mixed title was compared on its ASCII words only). The UTF-8 sequences
+# of punctuation and symbols (General Punctuation U+2000-U+207F, Latin-1 punctuation U+00A0-U+00BF, CJK punctuation U+3000-U+303F) are
+# folded to a space like their ASCII and entity counterparts, so a literal em dash and `&mdash;` still compare equal. Letters of every
+# script are kept; case is folded for ASCII only, identically on both sides. Line breaks are KEPT (each line is trimmed on its own), so a
+# caller that needs one flat run folds them itself and a caller that compares whole lines can.
 norm() {
-    sed -e 's/<[^>]*>//g' -e 's/&[a-zA-Z#0-9]\+;/ /g' -e 's/[`*_]//g' \
-      | tr -c 'A-Za-z0-9' ' ' | tr -s ' ' | sed -e 's/^ //' -e 's/ $//' | tr 'A-Z' 'a-z'
+    LC_ALL=C sed -e 's/<[^>]*>//g' -e 's/&[a-zA-Z#0-9]\+;/ /g' -e 's/[`*_]//g' \
+        -e 's/\xe2[\x80\x81]./ /g' -e 's/\xc2[\xa0-\xbf]/ /g' -e 's/\xe3\x80./ /g' \
+      | LC_ALL=C tr -c 'A-Za-z0-9\200-\377\n' ' ' | LC_ALL=C tr -s ' ' | LC_ALL=C sed -e 's/^ //' -e 's/ $//' | LC_ALL=C tr 'A-Z' 'a-z'
 }
-# h1_of <md> — the source's H1 text, normalised.
+# h1_of <md> — the source's H1 text, normalised. Forms read: `# Title`, `#<TAB>Title`, up to three leading spaces, and a setext
+# H1 (`Title` over `===`); a line inside YAML front matter (first line `---` to the next `---`/`...`) or inside a fenced code block
+# (``` or ~~~) is never the H1 (G6S-R5-7). The first match wins.
 h1_of() {
-    awk '/^# /{ sub(/^# +/, ""); print; exit }' "$1" 2>/dev/null | norm
+    LC_ALL=C awk '
+        NR==1 && /^---[ \t]*$/ { fm=1; next }
+        fm { if ($0 ~ /^(---|\.\.\.)[ \t]*$/) fm=0; next }
+        /^ {0,3}(```|~~~)/ { fence = !fence; prev=""; next }
+        fence { next }
+        /^ {0,3}#[ \t]+/ { sub(/^ {0,3}#[ \t]+/, ""); print; found=1; exit }
+        /^ {0,3}=+[ \t]*$/ { if (prev != "") { print prev; found=1; exit } }
+        { prev = ($0 ~ /^[ \t]*$/) ? "" : $0 }' "$1" 2>/dev/null | norm
 }
-# text_carries <file> <normalised-h1> [html|pdf] — does the rendered bytes carry that H1?
-# Prints yes / no; exit 2 = HTML unreadable, 3 = PDF with no extractable text,
-# 4 = the PDF extractor failed on this file (the caller has already proven it can see),
-# 5 = no scratch file for the extractor output could be made.
+# html_titles — the text of EVERY <h1> element of the HTML on stdin, one per line (a twin is compared with its OWN headings, never
+# searched for the phrase anywhere in its text: G6S-R5-2). A renderer may emit a title-metadata <h1> (pandoc: `<h1 class="title">`,
+# from the file name) before the document's own H1, so the H1 must equal ANY heading-1 element, not only the first. Case-insensitive tag
+# name, attributes allowed, may span lines.
+html_titles() {
+    LC_ALL=C tr '\n\r' '  ' | LC_ALL=C awk '{
+        l = tolower($0); pos = 1
+        while (match(substr(l, pos), /<h1[ \t>\/]/)) {
+            i = pos + RSTART - 1; rest = substr($0, i); j = index(rest, ">")
+            if (j == 0) break
+            rest = substr(rest, j + 1); k = index(tolower(rest), "</h1")
+            if (k == 0) { print rest; break }
+            print substr(rest, 1, k - 1); pos = i + j + k
+        } }'
+}
+# text_carries <file> <normalised-h1> [html|pdf] — is the rendered twin made from that H1? Prints yes / no; exit 2 = HTML unreadable,
+# 3 = PDF with no extractable text, 4 = the PDF extractor failed on this file (the caller has already proven it can see),
+# 5 = no scratch file for the extractor output could be made. HTML: the normalised text of some <h1> element EQUALS the H1. PDF: some run
+# of WHOLE extracted lines, normalised and joined by a space, EQUALS the H1 (a PDF has no element structure; a wrapped title is a run of lines).
 # EVERY extraction writes to its OWN fresh file (mktemp) that is removed as soon as it was read (G6S-R4-3): a process an
 # extractor left behind holds only ITS file (already removed), so it can never write into the next pair's output.
 text_carries() {
@@ -254,11 +284,20 @@ text_carries() {
              txt=""; [ "$xrc" -ne 0 ] || txt="$(cat -- "$xf" 2>/dev/null)"
              rm -f -- "$xf"
              [ "$xrc" -eq 0 ] || { echo "$xrc"; return 4; }
-             [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
+             [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3
+             [ -n "$want" ] || { echo no; return 0; }
+             printf '%s\n' "$txt" | norm | LC_ALL=C awk -v want="$want" '
+                 NF { n++; L[n] = $0 }
+                 END { for (i = 1; i <= n; i++) { s = ""
+                           for (j = i; j <= n; j++) { s = (s == "" ? "" : s " ") L[j]
+                               if (s == want) { print "yes"; exit }
+                               if (length(s) >= length(want)) break } }
+                       print "no" }' | head -n 1 ;;
         *)   [ -f "$f" ] && [ -r "$f" ] || return 2
-             txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;
+             txt="$(cat -- "$f" 2>/dev/null)" || return 2
+             [ -n "$want" ] || { echo no; return 0; }
+             printf '%s' "$txt" | html_titles | norm | grep -Fxq -- "$want" && echo yes || echo no ;;
     esac
-    printf '%s' "$txt" | norm | grep -Fq -- "$want" && echo yes || echo no
 }
 
 # ── the pair census (a .md with an .html sibling; JSON-free, deterministic) ──
@@ -269,11 +308,13 @@ text_carries() {
 # `submodules/open_design/` — a false-positive wall that would have buried the real
 # signal and taught operators to bypass the gate (§11.4.201(1)). The fence is DATA
 # and is printed, so an exclusion is never silent.
-EXCLUDE_GLOBS='*/.git/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/docs/qa/*|*/.codegraph/*|*/.fc_worktrees/*'
+EXCLUDE_GLOBS='*/.git/*|*/docs/qa/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/.codegraph/*|*/.fc_worktrees/*'
 # ONE scratch directory, its name chosen BEFORE it is created and the trap set FIRST, so a TERM after the trap leaves nothing behind
 # (G6S-R3-7). While the directory is being created TERM, INT and HUP only set a flag: the shell waits for the creating child to end,
 # then leaves through the EXIT trap, which removes what the child made (G6S-R4-8: a TERM that ends the shell BEFORE its child's mkdir
-# returns would run the cleanup on a directory that does not exist yet, and the child would then create it). The pair list lives
+# returns would run the cleanup on a directory that does not exist yet, and the child would then create it). The child itself ignores
+# HUP, INT and TERM (G6S-R5-6): a signal sent to the whole process group (Ctrl-C) must not end it after its mkdir has run, or the
+# directory would be left unrecorded; the parent's flag decides what happens next. The pair list lives
 # inside the directory, so one removal covers both. The name carries the pid and two random numbers: two runs sharing one TMPDIR do
 # not collide (G6S-R4-9; the collision of two simultaneous runs is made improbable by RANDOM, not impossible, and is not asserted).
 needle_dir=""; term_seen=""
@@ -281,7 +322,7 @@ cleanup() { [ -n "${needle_dir:-}" ] && [ -d "$needle_dir" ] && rm -rf -- "${nee
 trap cleanup EXIT
 trap 'term_seen=129' HUP; trap 'term_seen=130' INT; trap 'term_seen=143' TERM
 needle_dir="${TMPDIR:-/tmp}/cmxdvv_needle.$$.${RANDOM}${RANDOM}"
-if [ -e "$needle_dir" ] || ! ( umask 077; mkdir -- "$needle_dir" ) 2>/dev/null; then
+if [ -e "$needle_dir" ] || ! ( trap '' HUP INT TERM; umask 077; mkdir -- "$needle_dir" ) 2>/dev/null; then
     needle_dir=""   # an existing entry of that name is not ours, a failed mkdir made nothing: neither may be removed
     [ -z "$term_seen" ] || exit "$term_seen"
     blind USAGE "could not create the scratch directory; nothing was measured."
@@ -305,7 +346,7 @@ mapfile -d '' -t all_md <"$pairs_file" || blind UNVERIFIED "the pair list could 
 pairs_arr=()
 for _p in "${all_md[@]}"; do
     case "/${_p#"$root"/}" in
-        */.git/*|*/docs/qa/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/.codegraph/*|*/.fc_worktrees/*) ;;
+        */.git/*|*/docs/qa/*|*/submodules/*|*/node_modules/*|*/third_party/*|*/.codegraph/*|*/.fc_worktrees/*) ;;  # keep equal to EXCLUDE_GLOBS (pinned by the reviewer-mutants test)
         *) pairs_arr+=("$_p") ;;
     esac
 done
@@ -347,7 +388,7 @@ if [ "$do_pdf" -eq 1 ]; then
     esac
     [ -n "$timeout_bin" ] || echo "$GATE: no timeout(1) binary — the PDF extractor runs without a time limit"
 fi
-n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0; n_seen=0
+n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0; n_seen=0; unm_scratch=""; unm_walk=""
 for md in "${pairs_arr[@]}"; do
     n_seen=$((n_seen + 1))
     html="${md%.md}.html"
@@ -401,19 +442,26 @@ for md in "${pairs_arr[@]}"; do
             case "$prc" in
                 0) n_pdf_checked=$((n_pdf_checked + 1)); [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
                 3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
-                5) blind UNVERIFIED "no scratch file could be made for the extractor output, so the PDF twin $pdf could not be measured; nothing further was measured." ;;
+                5) [ -n "$unm_scratch" ] || unm_scratch="no scratch file could be made for the extractor output, so the PDF twin $pdf (and every later one that fails the same way) could not be measured" ;;
                 *) record_fail "$pdf" "PDF-UNREADABLE — pdftotext (proven able to extract by the control probe) $(rc_text "${pc_out:-?}") on this file, so it could not be read (corrupt, truncated, or an extractor fault; the cause is not determined here) (§11.4.168)" ;;
             esac
         fi
     fi
 done </dev/null
 # the walk must have visited EVERY listed file: a loop that ends early must never read as a pass (G6S-R3-1)
-[ "$n_seen" -eq "$total_md" ] || blind UNVERIFIED "the walk visited $n_seen of the $total_md listed Markdown file(s); the rest were never measured, so no verdict is given."
+[ "$n_seen" -eq "$total_md" ] || unm_walk="the walk visited $n_seen of the $total_md listed Markdown file(s); the rest were never measured, so no verdict is given"
 
 echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdown file(s) under root=$root"
 
 # ── THE VERDICT: one precedence function, decide() (see the header) ──────────
-read -r _ v_tok <<<"$(decide "$n_pairs" "$n_fail" "$no_extract")"
+# EVERY arm that could not run (the PDF extractor, a scratch file for it, a walk that ended early) is one "unmeasured" input: a proven
+# defect stays a FAIL whichever arm could not run (G6S-R5-1), and only a defect-free tree with an unmeasured arm is BLIND.
+unmeasured=0; { [ "$no_extract" -eq 1 ] || [ -n "$unm_scratch" ] || [ -n "$unm_walk" ]; } && unmeasured=1
+unm_text=""
+[ "$no_extract" -eq 1 ] && unm_text="$pdf_state_why, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install a working poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree"
+[ -z "$unm_scratch" ] || unm_text="${unm_text:+$unm_text | }$unm_scratch; nothing further was measured"
+[ -z "$unm_walk" ] || unm_text="${unm_text:+$unm_text | }$unm_walk"
+read -r _ v_tok <<<"$(decide "$n_pairs" "$n_fail" "$unmeasured")"
 case "$v_tok" in
 SKIP)
     skipped "root=$root declares NO exported .html twin for any Markdown document (of $total_md walked), so §11.4.168 owes nothing there; reason code feature_disabled_by_config. A wrong --root and a tree with no export pipeline are indistinguishable, so this is NOT a PASS." ;;
@@ -422,9 +470,11 @@ FAIL)
     [ "$n_fail" -gt 20 ] && echo "   ... and $((n_fail - 20)) more"
     disclosure=""
     [ "$no_extract" -eq 1 ] && disclosure=" DISCLOSURE: the PDF arm was NOT measured ($pdf_state_why; first unmeasured PDF: $no_extract_first), so only the defects above are proven, not the PDFs' state."
+    [ -z "$unm_scratch" ] || disclosure="$disclosure DISCLOSURE: $unm_scratch, so only the defects above are proven."
+    [ -z "$unm_walk" ] || disclosure="$disclosure DISCLOSURE: $unm_walk, so only the defects above are proven."
     failed "§$ANCHOR: $n_fail defect(s) across $n_pairs exported pair(s) under root=$root. Each twin MUST open and carry its own source's H1 (regenerate with the declared export pipeline; never hand-edit a twin).$disclosure" ;;
 BLIND)
-    blind UNVERIFIED "$pdf_state_why, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install a working poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree" ;;
+    blind UNVERIFIED "$unm_text" ;;
 PASS) : ;;
 *)
     blind BLIND "internal: decide() returned the unknown token '$v_tok'; refusing to read it as a pass (§11.4.201(4))." ;;

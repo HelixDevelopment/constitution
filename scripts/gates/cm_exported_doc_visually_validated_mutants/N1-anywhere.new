@@ -1,0 +1,1 @@
+printf '%s' "$txt" | norm | tr '\n' ' ' | grep -Fq -- "$want"
