@@ -38,6 +38,8 @@ FORM_KINDS = {"full_first_word": ("K1", "K2", "K3", "K4", "K5"), "full_other": (
               "in_longer_run": ("K7",), "abbrev": ("K6",), "abbrev_glued": ("K6", "K7"), "binary": ("K9",),
               "entry_name": ("K10",), "entry_name_dir": ("K10",)}
 LOCK = re.compile(r"\.lock$|\.new$|index\.stash\.\d+$")
+MIN_CARRIERS = 200
+NEEDLE_PATHS = ("FETCH_HEAD", "MERGE_HEAD")
 EXEMPT = ("P12", "P8", "P14c")    # the object store, other repositories, the tool's own cache: not scanned by classification
 
 
@@ -126,6 +128,15 @@ class CensusTests(unittest.TestCase):
             self.assertEqual(ok, names, c)          # none errored, none missing
             self.assertTrue(any(r.get("created_by") for r in recs), c)   # the strace layer saw transient creations
 
+    def test_every_configuration_holds_carriers_and_a_known_needle(self):
+        """Control needle (11.4.273, review F5): a census with zero carriers would pass every other test here; each configuration must hold
+        records that carry an object name, among them one in a place git is known to write a name into."""
+        for c, recs in self.recs.items():
+            carrying = [r for r in recs if any(f.split(":")[1] in ("commit", "tag") for f in r.get("forms", []))]
+            self.assertGreaterEqual(len(carrying), MIN_CARRIERS, c)
+            known = {r["path"] for r in carrying if r["path"] in NEEDLE_PATHS and any(f.startswith("full_first_word:commit") for f in r["forms"])}
+            self.assertTrue(known, (c, "no commit name in any of", NEEDLE_PATHS))
+
     def test_no_cell_is_contradicted_by_git(self):
         self.assertEqual({k: sorted(v)[:3] for k, v in self.contra.items()}, {})
 
@@ -187,6 +198,16 @@ class InstrumentControls(unittest.TestCase):
         unc, contra, _ = analyze(P, {"sha1_files": recs})
         self.assertEqual(sorted(unc), ["mytool/seen"])
         self.assertEqual(sorted(contra), [("P7a", "full_first_word")])
+
+    def test_a_failing_object_listing_is_an_error_not_an_empty_census(self):
+        saved = B.BASE_ENV, B.R
+        with tempfile.TemporaryDirectory(prefix="idalloc-census-ctl.") as td:
+            B.BASE_ENV, B.R = dict(saved[0], GIT_DIR=os.path.join(td, "not-a-git-dir")), td
+            try:
+                with self.assertRaises(RuntimeError):
+                    B.objects()
+            finally:
+                B.BASE_ENV, B.R = saved
 
     def test_analyzer_clean_data_reports_nothing(self):
         recs = [{"step": "s", "path": "HEAD", "present": True, "forms": ["full_first_word:commit"]},

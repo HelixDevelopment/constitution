@@ -908,3 +908,11 @@ Landed in an isolated worktree (not the CURRENT STATE above; that stays the cond
    STATE: the 3 s foreground child appends a marker after it finishes and python samples the marker the
    instant the case process is reaped — deferral ⇒ present, immediate ⇒ absent; the deferring variant of
    the same child is the per-signal control needle. Elapsed is printed for the record, never asserted.
+
+## Id allocator structural replacement - slice 4a round-1 delta (2026-12-20)
+
+Branch `vehicle/id-allocator-structural-v2-r4` (worktree `/mnt/DATA7TB/helix-work/wt-alloc5`), nothing pushed. Operator, 2026-12-19
+("we confirm"): only the operator-recorded exclusion list stays unread; `lfs/` is read and the exclusion TSV holds no entry. Open for the
+operator: whether `hooks/*.sample` (P14a, design `O:names-no-object`, unread in the shadow, read by today's walk) is covered by that
+sentence. Follow-ups named, no ids minted: CON-PENDING-ALLOC-AVAILABILITY-ENVELOPE (F8), -EXCLUSION-LIST-WIRING (F10),
+-PLACES-ENV-TEST-SEAM (F11). Slice 4b is not started. Details: design note Revision 3 delta of 2026-12-20.

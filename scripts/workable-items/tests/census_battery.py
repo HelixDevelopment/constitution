@@ -121,7 +121,9 @@ def parse_trace(default_cwd):
 
 def objects():
     p = subprocess.run(["git", "cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"],
-                       cwd=R, env=BASE_ENV, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                       cwd=R, env=BASE_ENV, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if p.returncode != 0:   # an empty object list would make every later check pass with zero carriers (11.4.273)
+        raise RuntimeError(f"git cat-file --batch-all-objects failed ({p.returncode}): {p.stderr.decode(errors='replace')[:300]}")
     out = {}
     for ln in p.stdout.decode().split("\n"):
         if ln:

@@ -85,6 +85,12 @@ class StableWalkUnit(unittest.TestCase):
         self.assertEqual(self.m._stable_walk(fn, "/g"), {"a"})
         self.assertEqual(len(calls), 4, "walk 2 equals walk 1 but lost an entry: it cannot settle; walks 3 and 4 do")
 
+    def test_the_names_of_a_walk_that_lost_an_entry_are_kept(self):
+        """Review F9: the result is the union of ALL walks, also of the one that lost an entry (a name seen only there is a tip)."""
+        rows = [("x", 1, 1, 1, 1, 1, 1)]
+        fn, calls = self._walks([({"only-in-the-torn-walk"}, rows, ["y"]), ({"a"}, rows, []), ({"a"}, rows, [])])
+        self.assertEqual(self.m._stable_walk(fn, "/g"), {"only-in-the-torn-walk", "a"})
+
     def test_vanishing_in_every_walk_is_blind_after_the_limit(self):
         fn, calls = self._walks([({"a"}, [], ["y"])])
         with self.assertRaises(self.m.Blind) as cm:

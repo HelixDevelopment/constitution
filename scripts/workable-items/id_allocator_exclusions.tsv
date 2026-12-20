@@ -1,3 +1,4 @@
 # path	status	decision	reason
 # status: decided (needs a decision id) | needs-operator-decision (read by the generic reader until decided)
-lfs/	needs-operator-decision		Written by git-lfs, not by git; the design note does not decide whether it is excluded
+# No path is excluded. lfs/ (written by git-lfs, not by git) was listed here as needs-operator-decision; the operator decided on 2026-12-19
+# ("we confirm") that only the operator-recorded exclusion list stays unread and that lfs/ is NOT on it: lfs/ is read by the generic reader.

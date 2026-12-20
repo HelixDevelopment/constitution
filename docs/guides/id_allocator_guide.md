@@ -970,7 +970,7 @@ Closed O reasons: `git-never-writes-this-kind-here`, `names-no-object`, `object-
 
 Operator-recorded exclusion list:
 
-- `lfs/`: needs-operator-decision: Written by git-lfs, not by git; the design note does not decide whether it is excluded
+- (empty)
 
 Paths read only by the generic reader are those no place matches. Not read at all: the O places and the decided exclusions (none decided).
 

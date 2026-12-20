@@ -1725,7 +1725,7 @@ _READ_ELSEWHERE = frozenset({"P3f", "P3r", "P5", "P6"})     # refs/, logs/, reft
 _TEXT_READERS = frozenset({"R_TEXT", "R_PACKED"})            # a file whose place names one of these is read for object names
 
 
-def _table_walk(d: str, fmt: str, is_reg: bool, P, plan: dict, rec: _Rec) -> set:
+def _table_walk(d: str, fmt: str, is_reg: bool, P, plan: dict, rec: _Rec, top: str = "") -> set:
     """One walk of one git directory, driven by the places table (design note v3 section 3 steps 1 to 4): every entry is classified
     against the anchored place patterns; the walk prunes only the subtrees whose every cell is O (objects/, git directories under
     modules/, the tool's own cache) or that other readers own (refs/, logs/, reftable/, the registrations under worktrees/);
@@ -1758,10 +1758,12 @@ def _table_walk(d: str, fmt: str, is_reg: bool, P, plan: dict, rec: _Rec) -> set
                 isdir = stat.S_ISDIR(st.st_mode)
                 if not relb and ROOT_REF_NAME.fullmatch(ent.name) and ent.name != "HEAD" and ent.name not in IN_PROGRESS:
                     plan["names"].append(ent.name)
-                place = P.classify(pre + (rel + "/x" if isdir else rel), fmt, is_git_dir)
+                probe = pre + (rel + "/x" if isdir else rel)
+                # a directory is classified by a dummy child; the dummy itself is never a git directory (a submodule named `x` is not its parent)
+                place = P.classify(probe, fmt, lambda r: r != probe[len(pre):] and is_git_dir(r))
                 if place == "P9":
-                    if rel == "NOTES_MERGE_WORKTREE" and isdir and not os.listdir(full):
-                        rec.add(full, st)   # git's own test: an empty notes-merge directory is not a merge in progress
+                    if rel == "NOTES_MERGE_WORKTREE" and isdir and not os.listdir(full) and not _notes_partial(top, d, fmt):
+                        rec.add(full, st)   # git's own test: an empty notes-merge directory with no NOTES_MERGE_PARTIAL is no merge in progress
                         continue
                     raise Blind(f"a rebase, `git am`, cherry-pick/revert sequence or notes merge is in progress ({show(full)}): "
                                 f"{P.BLIND_ADVICE[('P9', 'in-progress')]}")
@@ -1776,6 +1778,8 @@ def _table_walk(d: str, fmt: str, is_reg: bool, P, plan: dict, rec: _Rec) -> set
                 readers = {c.reader for c in cells if c.status == "S"}
                 if place is None:
                     plan["generic"].append(rel)
+                elif place == "P13" and (relb or ent.name != "index"):
+                    plan["text"].append(rel)   # index.lock, index.stash.N, sharedindex.N: read as text beside G:R_INDEX (design 4a differential, F1)
                 elif place in _READ_ELSEWHERE or place == "P13" or not readers:
                     plan["oos"] += 1
                 elif not relb and ROOT_REF_NAME.fullmatch(ent.name) and ent.name != "HEAD":
@@ -1787,6 +1791,13 @@ def _table_walk(d: str, fmt: str, is_reg: bool, P, plan: dict, rec: _Rec) -> set
             except OSError as e:
                 raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
     return set()
+
+
+def _notes_partial(top: str, d: str, fmt: str) -> bool:
+    """git's second condition of a notes merge in progress: NOTES_MERGE_PARTIAL exists (files) or is listed by git (reftable)."""
+    if fmt == "files":
+        return os.path.lexists(os.path.join(d, "NOTES_MERGE_PARTIAL"))
+    return any(name == "NOTES_MERGE_PARTIAL" for _, name in _root_ref_listing(top, d)) if top else True
 
 
 def _read_text_files(d: str, rels: list, rec: _Rec) -> set:
@@ -1807,7 +1818,7 @@ def _read_text_files(d: str, rels: list, rec: _Rec) -> set:
         except _NotRegular:
             raise Blind(f"{show(full)} is not a regular file: what it holds cannot be told") from None
         except _VANISHED:
-            rec.vanished(full)
+            pass   # a planned file that is gone holds nothing now; the plan is re-walked after the readers (git_state_tips_table)
         except OSError as e:
             raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
     return found
@@ -1846,44 +1857,54 @@ _HANDLERS = {"R_STRICT_REF": _h_strict, "R_TEXT": _h_text, "R_GENERIC": _h_text,
 def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
     """Slice 4a (shadow, nothing calls it in production): git_state_tips driven by the places table. The walk classifies every entry of every
     git directory; the handlers then run in the table's SOURCE_ORDER, each over what the walk handed it; R_ORDER (the non-first parents) is
-    last. Differences from git_state_tips, all in the superset direction or documented: an EMPTY NOTES_MERGE_WORKTREE is not in progress (git's
-    own test); the registration files `gitdir` and `commondir` (paths, P7a) are not read; modules/ text files, HEAD, `.pack`-suffixed names and
-    lfs/ are read (unclassified files go to the generic reader and are counted in scan.sources["gitdir_unclassified"])."""
+    last. Differences from git_state_tips, all in the superset direction or documented: an EMPTY NOTES_MERGE_WORKTREE with no
+    NOTES_MERGE_PARTIAL is not in progress (git's own test); the registration files `gitdir` and `commondir` (paths, P7a) are not read;
+    hooks/*.sample (P14a, design 2.2) are not read (a documented NARROWING); modules/ text files, HEAD, `.pack`-suffixed names and lfs/ are
+    read (unclassified files go to the generic reader and are counted in scan.sources["gitdir_unclassified"]); index.lock, index.stash.N
+    and sharedindex.N are read as text beside the (slice 4b) G:R_INDEX reader. A planned file deleted after the walk is absent."""
     P = _places()
     fmt, supported = _ref_format_supported(top)
     reg_root = os.path.realpath(os.path.join(common, "worktrees"))
     dirs = [gitdir] + _other_worktree_dirs(common, gitdir)
-    ctx = []
-    for d in dirs:
+
+    def plan_of(d):
         plan: dict = {}
         is_reg = os.path.realpath(os.path.dirname(d)) == reg_root
-        _stable_walk(lambda rec: _table_walk(d, fmt.decode().strip(), is_reg, P, plan, rec), d)
-        ctx.append({"top": top, "d": d, "fmt": fmt, "supported": supported, "plan": plan, "own": own, "acc": set(), "cand": set()})
-        if scan is not None:
-            scan.count("gitdir_unclassified", len(plan["generic"]))
-            scan.count("gitdir_out_of_scope", plan["oos"])
-    tips: set = set()
-    cand: set = set()
-    for h in P.SOURCE_ORDER:
-        for c in ctx if h != "R_ORDER" else ():
-            if _shadow_trace is not None:
-                _shadow_trace.append(h)
-            c["h"] = h
-            if h in _HANDLERS:
-                _HANDLERS[h](c)
-            tips |= c["acc"] & _have_objects(top, c["acc"]) if c["acc"] else set()
-            c["acc"] = set()
-            cand |= c["cand"]
-            c["cand"] = set()
-        if h == "R_ORDER":
-            if _shadow_trace is not None:
-                _shadow_trace.append(h)
-            have = _have_objects(top, cand)
+        _stable_walk(lambda rec: _table_walk(d, fmt.decode().strip(), is_reg, P, plan, rec, top), d)
+        return plan
+
+    def shape(plan):
+        return tuple(sorted(plan[k]) for k in ("root", "text", "generic", "names")) + (plan["oos"],)
+    for _attempt in range(4):
+        ctx = [{"top": top, "d": d, "fmt": fmt, "supported": supported, "plan": plan_of(d), "own": own, "acc": set(), "cand": set()} for d in dirs]
+        tips: set = set()
+        cand: set = set()
+        for h in P.SOURCE_ORDER:
+            for c in ctx if h != "R_ORDER" else ():
+                if _shadow_trace is not None:
+                    _shadow_trace.append(h)
+                c["h"] = h
+                if h in _HANDLERS:
+                    _HANDLERS[h](c)
+                tips |= c["acc"] & _have_objects(top, c["acc"]) if c["acc"] else set()
+                c["acc"] = set()
+                cand |= c["cand"]
+                c["cand"] = set()
+            if h == "R_ORDER":
+                if _shadow_trace is not None:
+                    _shadow_trace.append(h)
+                have = _have_objects(top, cand)
+                tips |= have
+                tips |= _non_first_parents(top, tips)
+        # the readers ran on a plan: it must still be the plan (a file deleted or created in between is a re-run, never a BLIND by itself)
+        if all(shape(c["plan"]) == shape(plan_of(c["d"])) for c in ctx):
             if scan is not None:
+                for c in ctx:
+                    scan.count("gitdir_unclassified", len(c["plan"]["generic"]))
+                    scan.count("gitdir_out_of_scope", c["plan"]["oos"])
                 scan.count("reflog_pruned", len(cand - have))
-            tips |= have
-            tips |= _non_first_parents(top, tips)
-    return tips
+            return tips
+    raise Blind("the git directory keeps changing while it is read (the files to read changed in four passes in a row): retry when no git command is running")
 
 
 def index_blobs(wt: str, db_path: str) -> dict:

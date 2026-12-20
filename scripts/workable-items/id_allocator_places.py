@@ -112,7 +112,7 @@ PLACES = (
     Place("P10", "text state (MERGE_MSG, rr-cache, shallow, info, lost-found, subtree-cache)", "both", "both", _P10, 50, ("MERGE_MSG", "rr-cache/ab/preimage", "shallow.lock")),
     Place("P11", "pending-value file (any unclassified name + .lock)", "both", "both", r".+\.lock", 5, ("unknown/thing.lock",)),
     Place("P12", "objects/**", "gitdir", "both", r"objects(/.+)?", 50, ("objects/pack/pack-1.idx",)),
-    Place("P13", "index, index.stash.<pid>, sharedindex.*", "both", "both", r"(index(\.lock)?|index\.stash\.[0-9]+(\.lock)?|sharedindex\..+)", 50, ("index", "index.stash.12")),
+    Place("P13", "index, index.stash.<pid>, sharedindex.*", "both", "both", r"(index(\.lock)?|index\.stash\.[0-9]+(\.lock)?|sharedindex\.[^/]+)", 50, ("index", "index.stash.12")),
     Place("P14a", "hooks/*.sample", "gitdir", "both", r"hooks/[^/]+\.sample", 50, ("hooks/pre-commit.sample",)),
     Place("P14b", "config, description (user text)", "gitdir", "both", r"(config|description|config\.worktree)(\.lock)?", 50, ("config", "description")),
     Place("P14c", "the tool's own cache directory", "gitdir", "both", re.escape(CACHE_DIR) + r"(/.+)?", 50, (CACHE_DIR + "/x",)),

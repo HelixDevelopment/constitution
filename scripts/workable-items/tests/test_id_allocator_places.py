@@ -196,6 +196,15 @@ class ClassifyTests(unittest.TestCase):
         self.assertIsNone(self.c("hooks/pre-commit"))
         self.assertEqual(self.c("hooks/pre-commit.sample"), "P14a")
 
+    def test_unread_places_have_pinned_boundaries(self):
+        """Review F6/F7: a widened pattern silently stops reading files the generic reader reads today."""
+        for rel in ("info/x.sample", "hooks/a/b.sample", "worktrees/w/hooks/x.sample", "hooks/x.samples", "hooks/.sample",
+                    "sharedindexes", "sharedindex_tmp", "sharedindex.", "sharedindex.d/inner", "sharedindex.d/x",
+                    "index.lockx", "index.stash.", "index.stash.1a", "indexx"):
+            self.assertIsNone(self.c(rel), rel)
+        for rel in ("sharedindex.0123", "index.stash.12", "index.stash.12.lock", "index.lock", "index"):
+            self.assertEqual(self.c(rel), "P13", rel)
+
     def test_locks_and_pending_files(self):
         self.assertEqual(self.c("HEAD.lock"), "P1f")
         self.assertEqual(self.c("packed-refs.new"), "P4")
@@ -272,10 +281,11 @@ class SourceOrderTests(unittest.TestCase):
 
 
 class ExclusionTests(unittest.TestCase):
-    def test_lfs_pending_not_excluded(self):
-        e = {x.path: x for x in P.EXCLUSIONS}
-        self.assertEqual(e["lfs/"].status, "needs-operator-decision")
+    def test_lfs_is_read_the_operator_decision_of_2026_12_19(self):
+        """Review F12: lfs/ is not on the exclusion list (operator, 2026-12-19, 'we confirm'): it is unclassified and read by the generic reader."""
+        self.assertNotIn("lfs/", {x.path for x in P.EXCLUSIONS})
         self.assertNotIn("lfs/", P.excluded_paths(P.EXCLUSIONS))
+        self.assertIsNone(P.classify("lfs/objects/aa/bb/cc", "files"))
 
     def test_decided_entry_needs_decision_id(self):
         with self.assertRaises(P.TableError):

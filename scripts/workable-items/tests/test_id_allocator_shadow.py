@@ -308,8 +308,8 @@ class _Common:
         calls = []
         real = m._table_walk
 
-        def spy(d, fmt, is_reg, P, plan, rec):
-            out = real(d, fmt, is_reg, P, plan, rec)
+        def spy(d, fmt, is_reg, P, plan, rec, *extra):
+            out = real(d, fmt, is_reg, P, plan, rec, *extra)
             calls.append(d)
             if len(calls) == 1:
                 self.r.put("mytool/late", "x\n")   # appears after the first listing was taken
@@ -367,6 +367,128 @@ class _Common:
         self.r.m.git_state_tips_table(self.r.top, common, self.r.gd, scan)
         self.assertGreaterEqual(scan.sources.get("gitdir_unclassified", 0), 1)
         self.assertGreaterEqual(scan.sources.get("gitdir_out_of_scope", 0), 1)
+
+    # -- review round 1 (F1-F4): the differential must be able to FAIL ----------------------------------------
+    def test_index_places_are_read_in_both(self):
+        for rel in ("index.lock", "index.stash.12345", "index.stash.12345.lock", "sharedindex.0123", "sharedindex.d/inner"):
+            sha = self.r.orphan()
+            p = self.r.put(rel, f"DIRC {sha}\n")
+            old, new = self.both(sha)
+            self.assertDifferential(old, new)
+            os.unlink(p)
+
+    def test_registration_index_places_are_read_in_both(self):
+        wt = os.path.join(self._td.name, "wtx")
+        self.r.g("worktree", "add", "-q", "--detach", wt)
+        reg = os.path.join(self.r.gd, "worktrees", "wtx")
+        for rel in ("index.lock", "index.stash.77", "sharedindex.abc"):
+            sha = self.r.orphan()
+            p = self.r.put(rel, f"DIRC {sha}\n", base=reg)
+            old, new = self.both(sha)
+            self.assertDifferential(old, new)
+            os.unlink(p)
+
+    def test_the_index_itself_is_read_by_neither_scan_as_text(self):
+        sha = self.r.orphan()
+        p = os.path.join(self.r.gd, "index")
+        saved = open(p, "rb").read()
+        try:
+            with open(p, "ab") as fh:
+                fh.write(f" {sha} ".encode())
+            old, new = self.r.scans()
+            self.assertNotIn(sha, old[0] or ())
+            self.assertNotIn(sha, new[0] or ())
+        finally:
+            with open(p, "wb") as fh:
+                fh.write(saved)
+
+    def test_documented_difference_hook_samples_are_not_read_by_the_shadow(self):
+        sha = self.r.orphan()
+        self.r.put("hooks/pre-commit.sample", f"{sha}\n")
+        self.r.put("hooks/pre-commit", f"{sha}\n")
+        sha2 = self.r.orphan()
+        self.r.put("hooks/post-update.sample", f"{sha2}\n")
+        old, new = self.r.scans()
+        self.assertIn(sha, new[0], "a hook that is not a sample is read")
+        self.assertIn(sha2, old[0], "today's walk reads samples")
+        self.assertNotIn(sha2, new[0], "design 2.2 P14a (O:names-no-object): listed as a documented narrowing")
+
+    def test_a_planned_file_deleted_after_the_walk_is_no_blind(self):
+        """Review F2: the plan was settled, then the file goes (git removes locks at the end of every update): the reader finds it absent."""
+        m = self.r.m
+        self.r.put("packed-refs.lock", "x\n")
+        self.r.put("mytool/other", "y\n")
+        real = m._read_text_files
+        calls = []
+
+        def spy(d, rels, rec):
+            calls.append(list(rels))
+            if len(calls) == 1:
+                for rel in ("packed-refs.lock", "mytool/other"):
+                    if rel in rels:
+                        os.unlink(os.path.join(d, rel))
+            return real(d, rels, rec)
+        m._read_text_files = spy
+        common = m._git_path(self.r.top, "--git-common-dir", "common directory")
+        m.git_state_tips_table(self.r.top, common, self.r.gd, m.Scan(prefix="CON"))   # must not raise Blind
+        self.assertTrue(any("packed-refs.lock" in c or "mytool/other" in c for c in calls[:1]), calls)
+
+    def test_a_file_created_after_the_readers_ran_is_read_in_a_second_pass(self):
+        m = self.r.m
+        self.r.put("mytool/first", "y\n")
+        sha = self.r.orphan()
+        real = m._read_text_files
+        calls = []
+
+        def spy(d, rels, rec):
+            out = real(d, rels, rec)
+            calls.append(1)
+            if len(calls) == 1:
+                self.r.put("mytool/late", sha + "\n")   # appears after the plan was settled and read
+            return out
+        m._read_text_files = spy
+        common = m._git_path(self.r.top, "--git-common-dir", "common directory")
+        got = m.git_state_tips_table(self.r.top, common, self.r.gd, m.Scan(prefix="CON"))
+        self.assertIn(sha, got)
+
+    def test_a_rewritten_file_makes_the_table_walk_repeat_without_a_plan_change(self):
+        m = self.r.m
+        self.r.put("mytool/state", "one\n")
+        real = m._table_walk
+        calls = []
+
+        def spy(*a, **k):
+            out = real(*a, **k)
+            calls.append(1)
+            if len(calls) == 1:
+                self.r.put("mytool/state", "two!\n")   # same name, new content: the plan does not change, the listing does
+            return out
+        m._table_walk = spy
+        common = m._git_path(self.r.top, "--git-common-dir", "common directory")
+        m.git_state_tips_table(self.r.top, common, self.r.gd, m.Scan(prefix="CON"))
+        self.assertGreaterEqual(len(calls), 5, 'walk, changed walk, settling walk, then the two walks of the re-check')
+
+    def test_a_submodule_git_directory_named_x_prunes_itself_not_its_parent(self):
+        for sub in ("modules/x", "modules/lib/x"):
+            for part in ("objects", "refs"):
+                os.makedirs(os.path.join(self.r.gd, sub, part))
+            self.r.put(sub + "/HEAD", "ref: refs/heads/main\n")
+        sha, sha2, sha3 = self.r.orphan(), self.r.orphan(), self.r.orphan()
+        self.r.put("modules/notes.txt", sha + "\n")
+        self.r.put("modules/lib/notes.txt", sha2 + "\n")
+        self.r.put("modules/x/inside", sha3 + "\n")
+        old, new = self.r.scans()
+        self.assertIn(sha, new[0])
+        self.assertIn(sha2, new[0])
+        self.assertNotIn(sha3, new[0], "inside a real git directory: not read")
+
+    def test_an_empty_notes_merge_worktree_with_a_partial_ref_is_in_progress(self):
+        os.makedirs(os.path.join(self.r.gd, "NOTES_MERGE_WORKTREE"))
+        self.r.g("update-ref", "NOTES_MERGE_PARTIAL", self.r.g("rev-parse", "HEAD"))
+        old, new = self.r.scans()
+        self.assertIsNotNone(old[1])
+        self.assertIsNotNone(new[1])
+        self.assertIn("in progress", new[1])
 
 
 class ShadowFiles(_Common, unittest.TestCase):

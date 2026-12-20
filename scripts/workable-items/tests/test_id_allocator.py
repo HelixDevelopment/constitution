@@ -8799,6 +8799,8 @@ READ_SITES: dict = {
     # slice 4a (design note v3 section 8): the table-driven scan runs in SHADOW only; nothing in production calls these. Their tests are
     # test_id_allocator_shadow.py (the differential against git_state_tips on fixtures and on the census battery) and its mutation runner.
     "git_state_tips_table": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
+    "_notes_partial": ("out", "slice 4a shadow scan: git's second notes-merge condition; test_id_allocator_shadow.py and its mutants cover it"),
+    "plan_of": ("out", "slice 4a shadow scan (nested in git_state_tips_table): one settled table walk; same coverage"),
     "_table_walk": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
     "_read_text_files": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
     "is_git_dir": ("out", "slice 4a shadow scan (nested in _table_walk): git's own git-directory test for modules/<name>; same coverage"),
