@@ -88,8 +88,12 @@ SH
 chmod +x "$W/bin/gh" "$W/bin/glab"
 
 # mk <name> : fresh scenario with bare remotes r1 r2 and a work repo whose HEAD is the release commit
+ghfake() { # ghfake <acc/name:bare>...: github.com ssh urls served from local bare repositories $D/<bare>.git by a ssh double (a real git transport, no network; CON-446 round 3 N10)
+  local m; for m in "$@"; do mkdir -p "$D/gh/$(dirname "${m%%:*}")"; ln -sfn "$D/${m#*:}.git" "$D/gh/${m%%:*}.git"; done
+  printf '#!/bin/sh\nfor a; do last=$a; done\ncd "%s" && exec sh -c "$last"\n' "$D/gh" >"$W/bin/fakessh"; chmod +x "$W/bin/fakessh"; SSHCMD="$W/bin/fakessh"
+}
 mk() {
-  D="$W/$1"; mkdir -p "$D"; : >"$D/stub.log"; : >"$D/stub.state"
+  SSHCMD=""; D="$W/$1"; mkdir -p "$D"; : >"$D/stub.log"; : >"$D/stub.state"
   # round 11: the state of the network doubles (they run through rc_net and do not get RELEASE_ENV_KEEP)
   for v in STUB_LOG=stub.log STUB_STATE=stub.state SEEN=seen READY=ready NETLOG=net.log ENVLOG=env; do
     printf ': "${%s:=%s}"\n' "${v%%=*}" "$D/${v#*=}"; done >"$W/.stubenv"
@@ -111,7 +115,7 @@ reject_main() { # bare-repo path : per-ref update hook that refuses ONLY refs/he
   chmod +x "$1/hooks/update"
 }
 run() { # run the script in $D/w with extra args; sets RC and OUT
-  OUT="$(cd "$D/w" && GIT_SSH_COMMAND=false PATH="$W/bin:$PATH" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" \
+  OUT="$(cd "$D/w" && GIT_SSH_COMMAND="${SSHCMD:-false}" PATH="$W/bin:$PATH" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" \
          bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check "$@" 2>&1)"; RC=$?
 }
 rmain() { git --git-dir="$D/$1.git" rev-parse -q --verify refs/heads/main 2>/dev/null || echo -; }
@@ -884,17 +888,32 @@ chk "RH12 repeated remote name: usage" "$RC" 2; outhas "RH12 names the repeated 
 mk rh13; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/alias.git'; run --dry-run
 chk "RH13 one GitHub repository id behind two URLs: exit 1" "$RC" 1
 outhas "RH13 ABORT names both remotes and the id" '^ABORT remotes r1 and r2 push to the same GitHub repository \(id 42;'
-mk rh13b; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/two.git'; run --dry-run
-# CON-516 round 2: the github push URLs cannot be read offline (ssh is `false` here), so even the control is a gap (exit 5), never OK
-chk "RH13 control: two GitHub repository ids, push side unreadable offline: exit 5" "$RC" 5
-outhas "RH13 control: the push-side gap is named" 'WOULD-GAP PUSH-URL-UNREADABLE'
+mk rh13b; ghfake acc/one:r1 acc/two:r2; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/two.git'; run --dry-run
+# CON-446 round 3 (N10): the push side is READABLE here (ssh double), so the exit code is the id check's alone: two ids read -> no gap, exit 0
+chk "RH13 control: two GitHub repository ids, every id read, push side readable: exit 0" "$RC" 0
+printf '%s\n' "$OUT" | grep -q 'ID-DEDUP-UNCONFIRMED' && bad "RH13 control: no ID-DEDUP gap when every id was read" || ok "RH13 control: no ID-DEDUP gap when every id was read"
+printf '%s\n' "$OUT" | grep -q 'PUSH-URL-UNREADABLE' && bad "RH13 control: the push side is readable" || ok "RH13 control: the push side is readable"
 printf '%s\n' "$OUT" | grep -q 'same GitHub repository' && bad "RH13 control: no duplicate-id abort" || ok "RH13 control: no duplicate-id abort"
-# RH14 (D10) gh not authenticated: the id check is UNCONFIRMED (said so), the URL check still applies, the run goes on
-mk rh14; echo 'GH_AUTH=fail' >>"$W/.stubenv"; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/alias.git'; run --dry-run
+mk rh13c; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/two.git'; run --dry-run
+chk "RH13 control (unreadable push side): exit 5" "$RC" 5; outhas "RH13 control (unreadable push side): the push-side gap is named" 'WOULD-GAP PUSH-URL-UNREADABLE'
+# RH14 (D10) gh not authenticated and TWO github remotes: the id check is UNCONFIRMED (said so), the URL check still applies, a gap (exit 5)
+mk rh14; ghfake acc/one:r1 acc/alias:r2; echo 'GH_AUTH=fail' >>"$W/.stubenv"; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/alias.git'; run --dry-run
 chk "RH14 exit 5 (CON-517: an unconfirmed id check is a gap, not OK)" "$RC" 5; outhas "RH14 id check UNCONFIRMED" '^INFO GitHub remote identity by repository id UNCONFIRMED '
-# RH15 (D10) a GitHub id that cannot be read for one remote is UNCONFIRMED for that remote, never a pass of the check
-mk rh15; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/none.git'; run --dry-run
+outhas "RH14 the id-dedup gap is the cause" 'WOULD-GAP ID-DEDUP-UNCONFIRMED'
+printf '%s\n' "$OUT" | grep -q 'PUSH-URL-UNREADABLE' && bad "RH14 the push side is readable (exit 5 comes from the id check alone)" || ok "RH14 the push side is readable (exit 5 comes from the id check alone)"
+# RH14b (CON-446 round 3, R1B-2) ONE github push path and gh not logged in: there is nothing to compare, so no gap; a correct release exits 0
+mk rh14b; ghfake acc/one:r1; echo 'GH_AUTH=fail' >>"$W/.stubenv"; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; run --dry-run
+chk "RH14b one GitHub push URL, gh not logged in, dry run: exit 0" "$RC" 0; outhas "RH14b dry run RESULT OK" '^RESULT: OK'
+printf '%s\n' "$OUT" | grep -q 'ID-DEDUP-UNCONFIRMED' && bad "RH14b no false ID-DEDUP gap" || ok "RH14b no false ID-DEDUP gap"
+run; chk "RH14b one GitHub push URL, gh not logged in, real run: exit 0" "$RC" 0
+chk "RH14b the tag was pushed to the github-url repository" "$(rtag r1)" "$REL"
+printf '%s\n' "$OUT" | grep -q 'GAP remotes' && bad "RH14b the real run reports no gap for a pushed tag" || ok "RH14b the real run reports no gap for a pushed tag"
+# RH15 (D10) a GitHub id that cannot be read for one remote (two github remotes, gh logged in, the push side readable): UNCONFIRMED for that remote, a gap
+mk rh15; ghfake acc/none:r1 acc/two:r2; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/none.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/two.git'; run --dry-run
 chk "RH15 exit 5 (CON-517: an unconfirmed id check is a gap, not OK)" "$RC" 5; outhas "RH15 per-remote UNCONFIRMED" '^INFO remote r1: GitHub repository id UNCONFIRMED '
+outhas "RH15 the id-dedup gap is the cause" 'WOULD-GAP ID-DEDUP-UNCONFIRMED'
+printf '%s\n' "$OUT" | grep -q 'PUSH-URL-UNREADABLE' && bad "RH15 the push side is readable (the id check alone decides)" || ok "RH15 the push side is readable (the id check alone decides)"
+run; chk "RH15 real run: exit 5, GAPS, not OK" "$RC" 5; outhas "RH15 real run records the gap" '^GAP remotes ID-DEDUP-UNCONFIRMED'
 # RH16 (CON-423 review r1, M3) repo_key of the script under test, read out of it: an upper-case .GIT and a doubled
 # slash are the same hosted repository; a LOCAL path keeps its .git and its case (/srv/repo.git and /srv/repo are two
 # directories: folding them would be a false refusal), only its doubled and trailing slashes fold

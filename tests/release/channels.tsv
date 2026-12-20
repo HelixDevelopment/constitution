@@ -92,8 +92,8 @@ tag_and_release.sh	bash	01d2a3c2	validated-data	net-allowlist	none	none	local
 tag_and_release.sh	git	1ded4509	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	3f0691b3	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	29c24c71	validated-data	net-allowlist	none	none	local	
-tag_and_release.sh	git	d96915bc	validated-data	net-allowlist	none	none	nt-timeout	
-tag_and_release.sh	awk	d96915bc	validated-data	allowlist	pipe-network-text	none	local	
+tag_and_release.sh	git	d10cb26e	validated-data	net-allowlist	none	none	nt-timeout	
+tag_and_release.sh	awk	0d4b7a5b	validated-data	allowlist	pipe-network-text	none	local	
 tag_and_release.sh	git	47dfddf2	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	b581333a	validated-data	net-allowlist	none	repo-tags	local	
 tag_and_release.sh	git	606d3b9b	validated-data	net-allowlist	none	none	local	
@@ -124,7 +124,9 @@ tag_and_release.sh	date	10dc5311	fixed	allowlist	none	none	local	glpre: now, for
 tag_and_release.sh	grep	fe11a18a	validated-data	allowlist	pipe-network-text	none	local	
 tag_and_release.sh	grep	1402abf9	validated-data	allowlist	none	none	local	B-M4: fixed -F pattern over the notes file of the run directory (DRAFT RENDER marker)
 tag_and_release.sh	date	2778ea72	fixed	allowlist	none	none	local	
-tag_and_release.sh	git	9be7b4e8	validated-data	net-allowlist	none	none	local	d10: the push URLs of a remote (local config read; the URLs are compared, never printed)
+tag_and_release.sh	git	44e211d4	validated-data	net-allowlist	none	none	local	CON-446 round 3: the push URLs of a remote (local config read); a failed read aborts, it is never an empty list
+tag_and_release.sh	git	1cc2f340	validated-data	net-allowlist	none	repo-refs	nt-timeout	CON-446 round 3 (N5): the tag read of a remote; a failed read aborts, it is never "no tag"
+tag_and_release.sh	awk	6cb80800	validated-data	allowlist	pipe-network-text	none	local	CON-446 round 3 (N5): the tag object id out of the ls-remote answer already held in a variable
 tag_and_release.sh	gh	fa19d53e	fixed	net-allowlist	none	none	nt-timeout	d10: gh login check before the GitHub repository-id comparison
 tag_and_release.sh	gh	daeb179a	validated-data	net-allowlist	none	none	nt-timeout	d10: the repository id of a github.com remote (path from the push URL, checked)
 tag_and_release.sh	gh	7be8ff19	fixed	net-allowlist	none	none	nt-timeout	d3: dry-run probe, gh login status (exit code only)
@@ -187,7 +189,5 @@ tag_and_release.sh	-	fe11a18a	fixed	allowlist	none	none	local	secret-ref: the SK
 tag_and_release.sh	git	206caafe	validated-data	net-allowlist	none	repo-refs	nt-timeout	
 tag_and_release.sh	git	aca222db	fixed	net-allowlist	none	none	local	
 tag_and_release.sh	git	2ca203a2	validated-data	net-allowlist	none	none	local	
-tag_and_release.sh	git	767993c7	validated-data	net-allowlist	none	none	nt-timeout	
-tag_and_release.sh	awk	767993c7	validated-data	allowlist	pipe-network-text	none	local	
 tag_and_release.sh	git	abc3e5f1	validated-data	net-allowlist	none	none	local	
 tag_and_release.sh	git	de7f7465	validated-data	net-allowlist	none	none	local	d10: the push URLs of a remote (local config read; the URLs are compared, never printed)

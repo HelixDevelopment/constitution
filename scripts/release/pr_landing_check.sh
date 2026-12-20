@@ -10,8 +10,12 @@
 #   A section 11.4.297 pull-request merge lands on main on the forge and never passes through
 #   land_vehicle.sh publish, so before 2026-11-16 nothing ran the drift checks (README badge row,
 #   env-read allowlist) on that path and a PR could land a stale derived file (the CON-144 /
-#   CON-379 symptom class). The merging agent runs this script on the reviewed PR head BEFORE it
-#   merges; a non-zero exit means: do not merge.
+#   CON-379 symptom class). The merging agent runs this script BEFORE it merges; a non-zero exit
+#   means: do not merge. START IT FROM A CHECKOUT OF main (the trusted base; the scripts of the PR head
+#   are what is being judged) with --repo naming the repository, --base main and --head the reviewed PR
+#   head (CON-446 round 3): the verdict itself is produced by the BASE's copy of the check scripts and of
+#   their runner whatever copy of this file was started, but the file that was started is the one thing
+#   no in-process check can vouch for (see lib/landing_drift_checks.sh).
 #     (1) resolve --base (the main the PR merges into) and --head (the reviewed PR head) to commits
 #         in --repo; neither is changed;
 #     (2) build the landing candidate in a private temporary clone (objects shared read-only through
@@ -26,6 +30,10 @@
 #     (4) remove the temporary clone.
 #
 # Usage: pr_landing_check.sh --repo DIR --base REV --head REV --evidence-dir DIR [--form auto|ff-only|merge-commit]
+#                            [--accept-check-change NAME]...
+#   --accept-check-change NAME  a REVIEWED change of the drift check NAME together with the data it judges (R1B-3): when the
+#   base's copy of the check fails and the candidate's own changed copy passes, the row is PASS-candidate-check instead of
+#   FAIL-check-changed. Without it that case is refused; it never turns a failing candidate copy into a pass.
 #   --form auto (default): fast-forward when possible, else a merge commit; merge-commit always
 #   builds a merge commit when base is not head (the forge's "create a merge commit" button).
 # Output: progress lines "pr_landing_check: ..." and a last line "RESULT: PASS|FAIL|BLIND".
@@ -50,10 +58,13 @@ fail() { log "FAIL: $*"; end FAIL 1; }
 usage() { awk '/^set \+x \+v/ {exit} NR > 1 {print}' "${BASH_SOURCE[0]}"; exit 0; }
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO="" BASE="" HEAD_REV="" EVIDENCE_DIR="" FORM=auto
+REPO="" BASE="" HEAD_REV="" EVIDENCE_DIR="" FORM=auto ACCEPT_CHECKS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage ;;
+    --accept-check-change)
+      [ $# -ge 2 ] && [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || blind "option --accept-check-change needs a check name"
+      ACCEPT_CHECKS="${ACCEPT_CHECKS:+$ACCEPT_CHECKS,}$2"; shift 2 ;;
     --repo|--base|--head|--evidence-dir|--form)
       [ $# -ge 2 ] && [ -n "$2" ] || blind "option $1 needs a value"
       case "$1" in
@@ -71,8 +82,6 @@ case "$BASE$HEAD_REV" in -*|*[[:space:]]*) blind "a revision must not start with
 [ -f "$HERE/lib/landing_drift_checks.sh" ] || blind "drift-check library not found: $HERE/lib/landing_drift_checks.sh"
 # shellcheck source=scripts/release/lib/landing_drift_checks.sh
 . "$HERE/lib/landing_drift_checks.sh" || blind "cannot load the drift-check library"
-# shellcheck source=scripts/lib/safe_rm.sh
-. "$HERE/../lib/safe_rm.sh" || blind "cannot load scripts/lib/safe_rm.sh"
 
 REPO=$(cd "$REPO" 2>/dev/null && pwd -P) || blind "--repo is not a directory"
 GITDIR=$(git -C "$REPO" rev-parse --absolute-git-dir 2>/dev/null) || blind "--repo is not a git repository: $REPO"
@@ -84,8 +93,13 @@ EVIDENCE_DIR=$(cd "$EVIDENCE_DIR" && pwd -P)
 
 W=$(mktemp -d "${TMPDIR:-/tmp}/prlc.XXXXXX") || blind "cannot create a temporary directory"
 : "${W:?}"
-# shellcheck disable=SC2329 # invoked by the EXIT trap
-cleanup() { [ -n "${W:-}" ] && [ -d "$W" ] && safe_rm_rf "$W"; }
+# CON-446 round 3 (R1B-1): the deletion helper is loaded from the BASE's copy (extracted here), in a subshell, and never
+# sourced into this script's own scope; the running tree's copy is only the fallback for a base that has none
+SAFE_RM="$HERE/../lib/safe_rm.sh"
+mkdir "$W/tl" && rgit archive "$base" scripts/lib/safe_rm.sh scripts/lib/protected_paths.list 2>/dev/null | tar -x -C "$W/tl" 2>/dev/null || true
+[ ! -f "$W/tl/scripts/lib/safe_rm.sh" ] || [ ! -f "$W/tl/scripts/lib/protected_paths.list" ] || SAFE_RM="$W/tl/scripts/lib/safe_rm.sh"
+# shellcheck disable=SC2329,SC1090 # invoked by the EXIT trap; the helper is chosen at run time
+cleanup() { [ -n "${W:-}" ] && [ -d "$W" ] && { ( . "$SAFE_RM" && safe_rm_rf "$W" ) || printf 'pr_landing_check: WARNING: could not remove the scratch directory %s (remove it by hand)\n' "$W" >&2; }; }
 trap cleanup EXIT
 CL="$W/c"
 # a private clone: no checkout yet, objects through alternates (read-only), no hardlinks
@@ -124,7 +138,7 @@ printf 'base\t%s\nhead\t%s\nform\t%s\ncandidate\t%s\ncandidate_tree\t%s\ncandida
   "$base" "$head" "$form" "$cand" "$(g rev-parse "$cand^{tree}")" "$(g log -1 --format=%P "$cand")" > "$EVIDENCE_DIR/candidate.txt"
 log "base $base, head $head, form $form, candidate $cand"
 
-if LDC_CALLER_FILE="$HERE/pr_landing_check.sh" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh LDC_GIT=g LDC_LOG=log LDC_REF=HEAD ldc_run "$CL" "$base" "$cand" "$EVIDENCE_DIR"; then
+if LDC_ACCEPT_CHECK_CHANGES="$ACCEPT_CHECKS" LDC_CALLER_FILE="${BASH_SOURCE[0]}" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh LDC_GIT=g LDC_LOG=log LDC_REF=HEAD ldc_run "$CL" "$base" "$cand" "$EVIDENCE_DIR"; then
   log "every required drift check passed (see $EVIDENCE_DIR/drift_checks.tsv)"
   end PASS 0
 fi

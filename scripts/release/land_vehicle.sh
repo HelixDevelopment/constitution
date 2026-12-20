@@ -1190,6 +1190,7 @@ Run these derived-file steps NOW in the clone (not run by this script; heavy):
   bash scripts/gates/cm_gate_env_reads_allowlisted.sh   # uncovered or stale rows: fix config/gate_env_allowlist.tsv or the gate
   git status --short; git diff --stat
   git add -A && git commit -m "chore(docs): regenerate derived files" -m "Roadmap-Item: $id"   # only if something changed
+  (publish judges the two drift checks above with the scripts of main as it was BEFORE this landing, not with the copies in this clone; when the vehicle itself changes a check script together with the data it judges, publish refuses with FAIL-check-changed: after a review confirms the change, run publish with LDC_ACCEPT_CHECK_CHANGES=<check name> in its environment)
 Then publish (fast-forward only, all remotes, read-back):
   $0 publish --workdir $WORKDIR --remotes-file $REMOTES_FILE --evidence-dir $EVIDENCE_DIR
 EOF
@@ -1333,7 +1334,7 @@ state_keys() {
     || die 2 "prepare state has no valid item_id"
 }
 
-drift_checks() { LDC_CALLER_FILE="${BASH_SOURCE[0]}" LDC_CALLER_PATH=scripts/release/land_vehicle.sh LDC_GIT=g LDC_LOG=log LDC_REF=refs/heads/main ldc_run "$CLONE" "$1" "$2" "$EVIDENCE_DIR"; }
+drift_checks() { LDC_ACCEPT_CHECK_CHANGES="${LDC_ACCEPT_CHECK_CHANGES:-}" LDC_CALLER_FILE="${BASH_SOURCE[0]}" LDC_CALLER_PATH=scripts/release/land_vehicle.sh LDC_GIT=g LDC_LOG=log LDC_REF=refs/heads/main ldc_run "$CLONE" "$1" "$2" "$EVIDENCE_DIR"; }
 
 do_publish() {
   need_state
