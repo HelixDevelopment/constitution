@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 8 |
+| Revision | 9 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T09:00:00Z |
+| Last modified | 2026-12-20T22:45:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger` (local, unpushed) |
 | Round | The doc records rounds 4 and 5 (§11.4.276; round 4 a STRUCTURAL round, §11.4.276(E)) and the structural replacement that opened after the round-5 NO-GO: round 1 of a fresh 5-round budget (standing operator decision of 2026-12-09, reported to the operator afterwards) |
@@ -13,7 +13,7 @@
 
 - [Convergence assessment](#convergence-assessment)
 - [G6-R3-1 — what the review measured, and the rule that replaced it](#g6-r3-1--what-the-review-measured-and-the-rule-that-replaced-it)
-- [Pending operator question: STEP 5e and poppler](#pending-operator-question-step-5e-and-poppler)
+- [Operator decision recorded: STEP 5e and poppler](#operator-decision-recorded-step-5e-and-poppler)
 - [Operator decision recorded: the two §11.4.212 gates](#operator-decision-recorded-the-two-114212-gates)
 - [Pre-existing items seen by the reviewer (UNFILED - owed)](#pre-existing-items-seen-by-the-reviewer-unfiled---owed)
 - [Structural replacement after round 5: the verdict matrix](#structural-replacement-after-round-5-the-verdict-matrix)
@@ -43,9 +43,9 @@ New rule, implemented in `scripts/gates/cm_exported_doc_visually_validated.sh` a
 3. FAIL has precedence over BLIND. A proven defect is printed (also with `--quiet`) and the FAIL line discloses that the PDF arm was not measured. A defect-free tree whose PDF arm cannot run is BLIND (exit 2) with the true reason (absent or broken).
 4. The header and code now agree (round 5, G6-R4-3): an unreadable HTML twin is a FAIL line whose token is `UNVERIFIED`; a tree with zero exported pairs is a SKIP (exit 3, never a PASS; chosen because a SKIP fails closed for the sweep and the SKIP line says a wrong `--root` is indistinguishable), not a BLIND; the dead PDF `*)` arm is the reachable `PDF-UNREADABLE` arm, and its message prints the extractor's exit status and does not guess a cause.
 
-## Pending operator question: STEP 5e and poppler
+## Operator decision recorded: STEP 5e and poppler
 
-PENDING, NOT DECIDED (§11.4.66). `scripts/post_update_hook.sh` STEP 5e maps a sweep BLIND to an ERROR. After this change a consumer pull on a host WITHOUT poppler-utils ends the exported-document row in BLIND (exit 2) when no other defect is found, so STEP 5e reports an ERROR there. Options: (1) declare poppler-utils a setup dependency (it is not declared anywhere in setup today); (2) give the sweep a partial-skip class (exit 4, WARNING) for a missing optional tool; (3) leave it. The hook was not changed and no option is chosen here. Evidence in this repository: the gate's BLIND message and its mutation test case G5b (pdftotext hidden by a PATH shim, exit 2).
+DECIDED (operator, 2026-12-18 evening, §11.4.66): poppler-utils is a setup-only dependency, and the exported-document gate is NOT registered in the default sweep before v74 (quote: "do not register exported-doc gate in the sweep before v74"). The rows `CM-EXPORTED-DOC-VISUALLY-VALIDATED` and `CM-EXPORTED-DOC-VISUALLY-VALIDATED-REPLAY` therefore live in `config/constitution_rules_sweep_ondemand.tsv` (run with `--registry`), not in `config/constitution_rules_sweep.tsv`; the gate keeps a running seam through that registry (round-9 delta review D1). The earlier text of this section ("PENDING, NOT DECIDED") is superseded. `scripts/post_update_hook.sh` STEP 5e still maps a sweep BLIND to an ERROR; with the gate off the default sweep a pull no longer reaches that case. Registering it in the default sweep is a v74 question.
 
 ## Operator decision recorded: the two §11.4.212 gates
 
@@ -128,3 +128,10 @@ Review G6S-R2 (head `6092c458`, NO-GO, `/mnt/DATA7TB/claude-tmp/reviews/g6s_r2/r
 | R3-12 trailers | New commits carry `Roadmap-Item: CON-PENDING-TRIAGE-G6` directly above `Co-Authored-By`. Old commits not rewritten; trailers to restate before any push: `180d87a2`, `854da404`, `137cc111`, `942f2af2` (`UNFILED - owed (triage group 6)`), `6709f823`, `6092c458` (`Roadmap-Item` in the body, not a trailer). |
 
 CORRECTION (round 5, G6S-R4-1/R4-2): EQ1 and EQ2 were claimed equivalent here and are NOT: the control-probe extraction runs outside the loop, so the loop's `done </dev/null` never protected it, and an HTML twin that is a symlink to /dev/stdin reads the caller's stdin. They are now killed by the stdin-state cell; see `g6_review_round4.md`.
+
+## Round-9 delta review (2026-12-20): D1, D2 and follow-ups
+
+- D1 (important) fixed: the two exported-document rows moved from the default sweep to `config/constitution_rules_sweep_ondemand.tsv`, per the operator decision above.
+- D2 (minor) fixed: the oracle test and the reviewer-mutants test are declared `too-slow-for-sweep` in `config/constitution_rules_sweep_unregistered.tsv`, so `CM-GATE-COVERAGE-CLASSIFIED` is back to main's single pre-existing defect.
+- Follow-ups, each a placeholder id until minted (§11.4.293(A)): `CON-PENDING-G6-N6` (allowlist text describes only the smaller direction of the 3 limit variables), `CON-PENDING-G6-N7` (`gate_env_override.sh:236` prints "has no CM_GATE_TM_SEAMS row" for every refusal), `CON-PENDING-G6-N8` (the placeholder trailer on this branch needs a real id before landing), `CON-PENDING-G6-N9-F12`, `CON-PENDING-G6-SHARED-PDF-PROBE`, `CON-PENDING-G6-GATE-ENV-TEST-MODE-CHECKER` (`cm_gate_env_test_mode_scoped.sh` does not exist).
+- Main-level issues spotted, reported under §11.4.302 and NOT fixed here: `CON-PENDING-MAIN-M1` (`CM-GATE-COVERAGE-CLASSIFIED` FAIL, `print_compact_excerpts.sh` unclassified, makes A20 fail), `CON-PENDING-MAIN-M2` (`CM-UNREFERENCED-GATE-BOUND-OR-RETIRED` REFUSE with 67 UNBOUND gates; `CM-GATE-RECONCILED-NOT-FAKE-PASSED` BLIND), `CON-PENDING-MAIN-M3` (`cm_unreferenced_gate_bound_or_retired.sh` rewrites the tracked `scripts/gates/wiring_sweep_result.tsv`; intended or not is UNCONFIRMED).
