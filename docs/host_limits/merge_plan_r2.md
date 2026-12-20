@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19 |
+| Last modified | 2026-12-20 |
 | Status | main (289c137b) merged in commit 88cc4142; gate fallout resolved in the commit after it (review dynlim_r3 F3) |
 | Measured | trial merges into throwaway worktrees, discarded after counting |
 
@@ -55,3 +55,10 @@ History is NOT rewritten (§11.4.113). Operator decision needed at landing: run 
 that also matches `UNFILED - owed.*` so that `prepare` replaces those values with the minted id in the landing clone (read
 from the tool's code, not yet run: dry-run it first). New commits on this branch use
 `Roadmap-Item: CON-PENDING-DYNAMIC-LIMITS`, which the default pattern already accepts.
+
+## Landing rule added by review dynlim_r4 (R4-F1)
+
+Run every ratcheted gate, wired to a seam or not, on the merge result before landing: the merge of `main` imports the
+ratchet baselines, and a document added on the branch can turn a baseline of 0 into a FAIL (here CM-README-DOC-ENTRYPOINT-COMPLETE,
+8 orphans). The 2026-12-20 landing merge of `main` (ad180370 then 721765b8) found 10 orphans, 2 of them from `main`'s gate-timing
+guides, and linked all of them.

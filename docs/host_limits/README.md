@@ -2,8 +2,8 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 8 |
-| Last modified | 2026-12-16 (review r9: fallback literals, fail-closed refusals, non-empty gate comparison) |
+| Revision | 9 |
+| Last modified | 2026-12-20 (landing review condition LP-2: the evidence and plan documents below are linked so no document is an orphan; previously 2026-12-16, review r9: fallback literals, fail-closed refusals, non-empty gate comparison) |
 | Created | 2026-12-09 |
 | Status | enumeration complete; fixes partial (see "Remaining") |
 
@@ -207,3 +207,12 @@ disclosures of what went wrong while producing it): [`evidence/r8_2026-12-16/`](
 7. Integration with the parallel `vehicle/cg-writer-limits`: its tracked `config/index/writer_limits.yaml`
    (`min_mem_avail_gib: 20`) is a host-tuned literal floor. With the cgroup-aware total it can never pass on a host whose
    effective limit is below about 20 GiB, and its "16 GiB lower bound" wording assumes the old fixed 8 GiB heap floor.
+
+## Evidence and plan documents (landing review LP-2)
+
+Documents of this directory that no other section links, listed so none is an orphan (§11.4.212):
+
+- Trial merges and resolution plan for the vehicle (review r1 F6): [`merge_plan_r2.md`](merge_plan_r2.md).
+- Evidence of review round 4 (dynlim_r3 fixes): the final runs [`evidence/r2_2026-12-18/final_runs/README.md`](evidence/r2_2026-12-18/final_runs/README.md) and the mutants run for review r1 [`evidence/r2_2026-12-18/mutants/README.md`](evidence/r2_2026-12-18/mutants/README.md).
+- Evidence of review rounds 5, 6 and 8: [`evidence/r5_2026-12-15/README.md`](evidence/r5_2026-12-15/README.md), [`evidence/r6_2026-12-15/README.md`](evidence/r6_2026-12-15/README.md), [`evidence/r8_2026-12-16/README.md`](evidence/r8_2026-12-16/README.md).
+- The gate's own guide: [`cm_host_limits_derived`](../scripts/cm_host_limits_derived.md).
