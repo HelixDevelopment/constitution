@@ -422,6 +422,100 @@ class SnapshotBeforeWrite(unittest.TestCase):
         self.assertEqual(before, after)
 
 
+class PreWriteReadNoAnswer(unittest.TestCase):
+    """CON-537 S1 review F-A1 (I37-style): a pre-write read of the snapshot that gets no answer must stop the write."""
+
+    def fixture(self):
+        d = new_repo()
+        open(os.path.join(d, "a"), "w").write("1")
+        git(d, "add", "-A"); git(d, "commit", "-qm", "1")
+        head = git(d, "rev-parse", "HEAD").decode().strip()
+        open(os.path.join(d, "a"), "w").write("2")
+        git(d, "add", "-A"); git(d, "commit", "-qm", "2")
+        sha = git(d, "rev-parse", "HEAD").decode().strip()
+        git(d, "reset", "-q", "--hard", "HEAD~1")
+        gd = os.path.join(d, ".git")
+        rec = {"_gitdir": gd, "_common_dir": gd, "branch": "main", "head_before": head}
+        return d, head, sha, types.SimpleNamespace(abspath=d, rec=rec, parent=None)
+
+    def run_write(self, d, repo, sha, fault_prefix):
+        real = E.proc_run_git
+        rn = runner()
+        rn.register_site(repo.rec["_gitdir"], repo.rec["_common_dir"], repo.rec["branch"])
+
+        def shim(git_bin, rp, args, env, limit, level=1):
+            if fault_prefix and list(args[:len(fault_prefix)]) == fault_prefix and "--name-only" not in args:
+                return ("exit", 77, "", "")  # a status no call site declares: no answer
+            return real(git_bin, rp, args, env, limit, level)
+        E.proc_run_git = shim
+        try:
+            return E.write_git(rn, repo, "fast-forward", sha)
+        finally:
+            E.proc_run_git = real
+
+    def test_control_writes(self):
+        d, head, sha, repo = self.fixture()
+        self.assertEqual(self.run_write(d, repo, sha, None), "done")
+        self.assertEqual(git(d, "rev-parse", "HEAD").decode().strip(), sha)
+
+    def test_unanswered_target_tree_read_stops_the_write(self):
+        d, head, sha, repo = self.fixture()
+        self.assertEqual(self.run_write(d, repo, sha, ["ls-tree", "-r", "-z"]), "no-answer")
+        self.assertEqual(git(d, "rev-parse", "HEAD").decode().strip(), head)
+        self.assertEqual(repo.rec["actions"][-1]["why"], "unresolved:pre-write-read")
+
+    def test_unanswered_class_map_read_stops_the_write(self):
+        d, head, sha, repo = self.fixture()
+        self.assertEqual(self.run_write(d, repo, sha, ["config", "-z", "--type=bool"]), "no-answer")
+        self.assertEqual(git(d, "rev-parse", "HEAD").decode().strip(), head)
+
+    def test_answered_unavailable_snapshot_still_writes(self):
+        d, head, sha, repo = self.fixture()
+        old = E.SNAPSHOT_MAX
+        E.SNAPSHOT_MAX = 0  # over the bound: unavailable for an answered reason, not a refusal
+        try:
+            self.assertEqual(self.run_write(d, repo, sha, None), "done")
+        finally:
+            E.SNAPSHOT_MAX = old
+
+
+class ReviewGaps(unittest.TestCase):
+    """CON-537 S1 review RV1..RV3."""
+
+    def test_rv1_last_config_value_wins(self):
+        d = new_repo()
+        with open(os.path.join(d, ".git", "config"), "ab") as fh:
+            fh.write(b"[core]\n\tfilemode = false\n\tfilemode = true\n\tsymlinks = true\n\tsymlinks = false\n")
+        self.assertEqual(E.config_class_map(runner(), repo_of(d)), (True, False))
+
+    def test_rv2_now_ns_is_not_ahead_of_the_clock(self):
+        t0 = time.time_ns()
+        n = E.now_ns()
+        t1 = time.time_ns()
+        self.assertLessEqual(t0 - 10**9, n)
+        self.assertLessEqual(n, t1 + 10**6)  # far inside the 2 s racy window: a clock ahead of the wall clock is unsafe
+
+    def test_rv3_bound_counts_present_paths_not_added_ones(self):
+        d = new_repo()
+        open(os.path.join(d, "a"), "w").write("1")
+        git(d, "add", "-A"); git(d, "commit", "-qm", "1")
+        for n in ("n1", "n2", "n3"):
+            open(os.path.join(d, n), "w").write("x")
+        open(os.path.join(d, "a"), "w").write("2")
+        git(d, "add", "-A"); git(d, "commit", "-qm", "2")
+        sha = git(d, "rev-parse", "HEAD").decode().strip()
+        git(d, "reset", "-q", "--hard", "HEAD~1")
+        raw = git(d, "ls-files", "-s", "-z")
+        old = E.SNAPSHOT_MAX
+        E.SNAPSHOT_MAX = 1
+        try:
+            snap = E.snapshot_before_write(runner(), repo_of(d), raw, sha)
+        finally:
+            E.SNAPSHOT_MAX = old
+        self.assertIsNotNone(snap)  # 4 affected, 1 present in the pre-write index
+        self.assertEqual(list(snap["paths"]), [b"a"])
+
+
 class VerdictNeutral(unittest.TestCase):
     """The real write path with S1 wired in: same outcome, and the parameter is optional (None = old behaviour)."""
 

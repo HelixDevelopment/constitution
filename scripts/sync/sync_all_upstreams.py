@@ -2105,7 +2105,7 @@ def snapshot_before_write(r, repo, pre_index_raw, target):
     """The pre-write snapshot (CON-537 exit-0 S1; VERDICT-NEUTRAL: nothing reads it yet): {"map", "now_ns",
     "affected" (the sorted paths that differ), "paths": {path: fs_snapshot_path + age_ns, racy, usable}} for every
     affected path that is in the pre-write index. None (unavailable) when the class map or the target tree cannot be
-    read, a name cannot be rebuilt, or more than SNAPSHOT_MAX paths are affected."""
+    read, a name cannot be rebuilt, or more than SNAPSHOT_MAX affected paths are present in the pre-write index."""
     cmap = config_class_map(r, repo)
     raw = read_target_tree(r, repo, target)
     if cmap is None or raw is None:
@@ -3535,6 +3535,9 @@ def write_git(r, repo, op, target):
         pre_enc = encode_pre_hidden(got)  # what the marker records, and what the decision below reads: the same facts
         pre_hidden.append(decode_pre_hidden(pre_enc))
         pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else "", target))  # S1: read by no verdict yet
+    if r.unresolved_for(p):  # a read made since step 0 (the snapshot's) did not answer: the repo is never written (CON-537 S1 review F-A1)
+        rec["actions"].append({"op": "none", "why": "unresolved:pre-write-read", "for": op})
+        return "no-answer"
     tok, why = begin_write(r, gitdir, op, target, pre_hidden=pre_enc)
     if why:
         rec["actions"].append({"op": "none", "why": why, "for": op})
