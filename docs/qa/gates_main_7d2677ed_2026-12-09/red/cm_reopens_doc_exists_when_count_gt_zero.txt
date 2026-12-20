@@ -1,0 +1,7 @@
+CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: measuring root=<base-worktree> (default: the tree that owns this gate)
+CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: SSoT store=<base-worktree>/docs/workable_items.db ; per-item dir=<base-worktree>/docs/issues ; baseline=<base-worktree>/docs/findings/reopens_docs_ratchet.tsv
+CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: census — 1357 history row(s), 3 item(s) with reopen event 'Reopened', 3 identit(ies) in debt
+   needle: both polarities proven — a planted reopen without its document is reported, the same store with the document reports nothing
+NEW-DEBT: MISSING-DOC	CON-651
+❌ CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO: FAIL — §11.4.55: 1 NEW item(s) with reopen history and no usable document, beyond the checked-in baseline '<base-worktree>/docs/findings/reopens_docs_ratchet.tsv' (which already discloses 0). Write the Reopens.md — do not widen the baseline.
+FAIL CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO — §11.4.55: 1 NEW item(s) with reopen history and no usable document, beyond the checked-in baseline '<base-worktree>/docs/findings/reopens_docs_ratchet.tsv' (which already discloses 0). Write the Reopens.md — do not widen the baseline.

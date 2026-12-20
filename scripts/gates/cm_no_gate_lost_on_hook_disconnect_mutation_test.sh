@@ -29,7 +29,7 @@
 set -uo pipefail
 
 GATE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-GATE="$GATE_DIR/cm_no_gate_lost_on_hook_disconnect.sh"
+GATE="${CM_NGL_GATE:-$GATE_DIR/cm_no_gate_lost_on_hook_disconnect.sh}"  # CM_NGL_GATE: a mutant copy under test (tests/gates/gate_verdict_mutants.sh)
 [ -x "$GATE" ] || { echo "FAIL setup — gate not executable: $GATE"; exit 1; }
 
 pass=0; fail=0
@@ -96,6 +96,70 @@ printf '#!/bin/sh\nCM-DEMO-GATE\n' > "$t7/scripts/hooks/pre-push"
 run 1 "mutation id — a CM- gate id invoked only by the hook is lost" "$t7"
 printf 'CM-DEMO-GATE\n' >> "$t7/scripts/commit-push-all.sh"
 run 0 "restore — the CM- gate id now runs in the script" "$t7"
+
+# 8. F3/F4 (review gm_s3): `./` after a root form is folded; `other/./` is another file;
+#    `..` is a declared boundary (LOST); an echo carrier counts as kept (declared boundary).
+mk_h1() { mkdir -p "$1/scripts/hooks"; printf '#!/bin/sh\nbash scripts/gates/cm_alpha.sh\n' > "$1/scripts/hooks/pre-push"; }
+t8="$scratch/t8"; mk_h1 "$t8"; mkdir -p "$t8/scripts"
+printf '#!/usr/bin/env bash\nbash "$ROOT"/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "L27 — \"\$ROOT\"/./scripts/gates/x.sh is the same file: kept" "$t8"
+# review gm_s4 F34-M: one case per root form that the `./` fold covers (names() mutants N2 = `$VAR/`, N3 = `show-toplevel)/`,
+# N4 = `$(pwd)/` each drop that fold), with the `./` written after the root form
+printf '#!/usr/bin/env bash\nbash $ROOT/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "N2 — \$ROOT/./scripts/gates/x.sh (unquoted variable root, then ./): kept" "$t8"
+printf '#!/usr/bin/env bash\nbash "$(git rev-parse --show-toplevel)/./scripts/gates/cm_alpha.sh"\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "N3 — \"\$(git rev-parse --show-toplevel)/./scripts/gates/x.sh\" (then ./): kept" "$t8"
+printf '#!/usr/bin/env bash\nbash $(pwd)/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "N4 — \$(pwd)/./scripts/gates/x.sh (then ./): kept" "$t8"
+printf '#!/usr/bin/env bash\nbash $(pwd)/other/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 1 "N4c — \$(pwd)/other/./scripts/gates/x.sh is another file: LOST" "$t8"
+printf '#!/usr/bin/env bash\nbash "$ROOT"/other/./scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 1 "X2 — other/./scripts/gates/x.sh is another file: LOST" "$t8"
+printf '#!/usr/bin/env bash\nbash "$ROOT"/other/../scripts/gates/cm_alpha.sh\n' > "$t8/scripts/commit-push-all.sh"
+run 1 "L29 — declared boundary: .. is not folded, reported LOST" "$t8"
+printf '#!/usr/bin/env bash\necho "skipping scripts/gates/cm_alpha.sh"\n' > "$t8/scripts/commit-push-all.sh"
+run 0 "L31 — declared boundary: an echo carrier counts as kept" "$t8"
+
+# 9. Review gm_s5 N7 (the class: every root form of names() x every REPETITION of `./`, derived mechanically below).
+#    Forms: the six written out in names() ([}"'] closers, $VAR, show-toplevel, $(pwd)); reps 1, 2 and 3 of `./` after the root form
+#    keep the check; a literal directory (`other/`) between the root form and the path never does.
+t9="$scratch/t9"; mk_h1 "$t9"; mkdir -p "$t9/scripts"
+i9=0
+for form in '"$ROOT"/' '${ROOT}/' "'\$ROOT'/" '$ROOT/' '"$(git rev-parse --show-toplevel)"/' '$(git rev-parse --show-toplevel)/' '$(pwd)/' '"$(pwd)"/'; do
+    for reps in "" "./" "././" "./././"; do
+        i9=$((i9+1))
+        printf '#!/usr/bin/env bash\nbash %s%sscripts/gates/cm_alpha.sh\n' "$form" "$reps" > "$t9/scripts/commit-push-all.sh"
+        run 0 "M9.$i9 — root form $form then '${reps:-}' scripts/gates/x.sh: kept" "$t9"
+    done
+    printf '#!/usr/bin/env bash\nbash %s././other/scripts/gates/cm_alpha.sh\n' "$form" > "$t9/scripts/commit-push-all.sh"
+    run 1 "M9n — root form $form then ././other/ then the path is another file: LOST" "$t9"
+done
+# the hook side folds `./` too (extract(): `(\./)+`): a hook that names the check behind one, two or three `./` names the same check
+for reps in "./" "././" "./././"; do
+    printf '#!/bin/sh\nbash %sscripts/gates/cm_alpha.sh\n' "$reps" > "$t9/scripts/hooks/pre-push"
+    printf '#!/usr/bin/env bash\nbash scripts/gates/cm_alpha.sh\n' > "$t9/scripts/commit-push-all.sh"
+    run 0 "M9h — the hook writes ${reps}scripts/gates/x.sh, the script scripts/gates/x.sh: the same check, kept" "$t9"
+done
+
+# 10. Review gm_s5 class: EVERY verdict-bearing branch has a rc+text case (the branches are derived mechanically by
+#     tests/gates/gate_verdict_mutants.sh; these kill the exit-status mutants of the usage, BLIND and no-check-PASS branches).
+rc_text() { # rc_text <want_rc> <regex> <label> <cmd...>
+    local want="$1" re="$2" label="$3" out rc; shift 3
+    out=$("$@" 2>&1); rc=$?
+    if [ "$rc" -eq "$want" ] && printf '%s\n' "$out" | grep -qE -- "$re"; then ok "$label (rc=$rc)"; else
+        bad "$label — expected rc=$want /$re/, got rc=$rc"; printf '%s\n' "$out" | head -5 | sed 's/^/    /'; fi
+}
+t10="$scratch/t10"; mk_h1 "$t10"; mkdir -p "$t10/scripts"
+printf '#!/usr/bin/env bash\nbash scripts/gates/cm_alpha.sh\n' > "$t10/scripts/commit-push-all.sh"
+rc_text 64 'needs a value' "U10a — --root without a value is a usage error" "$GATE" --root
+rc_text 64 "unknown arg" "U10b — an unknown argument is a usage error" "$GATE" --bogus
+rc_text 0 'Usage|usage|CM-NO-GATE-LOST' "U10c — --help prints the header and exits 0" "$GATE" --help
+rc_text 2 'BLIND -- root not found' "B10a — a missing root is BLIND, never a verdict" "$GATE" --root "$scratch/no/such/root"
+rc_text 0 'ignoring CM_DEFERRAL_MARKER' "B10b — the marker override is NOT an open seam (no CM_GATE_TM_SEAMS row): a set one is ignored with a note, so the empty-marker BLIND branch is unreachable from the environment" env HELIX_TEST_MODE=1 CM_DEFERRAL_MARKER=X "$GATE" --root "$t10"
+stub10="$scratch/stub10"; mkdir -p "$stub10"; printf '#!/bin/sh\nexit 1\n' > "$stub10/grep"; chmod +x "$stub10/grep"
+rc_text 2 'control needle not seen' "B10c — an extractor that cannot see its needle is BLIND (a gate-logic double of a broken grep)" env PATH="$stub10:$PATH" "$GATE" --root "$t10"
+mkdir -p "$scratch/t10b/scripts/hooks"; printf '#!/bin/sh\necho nothing named here\n' > "$scratch/t10b/scripts/hooks/pre-push"; cp "$t10/scripts/commit-push-all.sh" "$scratch/t10b/scripts/"
+rc_text 0 'names no check identity' "P10 — a hook that names no check identity: PASS (needle-certified extractor)" "$GATE" --root "$scratch/t10b"
 
 echo "-----"
 echo "mutation test: ${pass} passed, ${fail} failed"

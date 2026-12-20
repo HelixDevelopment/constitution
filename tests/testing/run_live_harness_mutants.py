@@ -56,8 +56,8 @@ MUT = [
     ("R04", G, "        fcntl.flock(self.f, fcntl.LOCK_EX)\n", "        pass\n", "ledger: lock is a no-op", ""),
     ("R05", H, "            n = min(want, self.cfg.agent_max_calls[name] - made)\n", "            n = want\n",
      "harness: per-agent maximum call count ignored", "n = min(want, spec.get(\"max_repeats\", want))"),
-    ("R06", H, "                os.killpg(pgid, signal.SIGKILL)\n", "                pass\n",
-     "harness: timeout/cancel does not kill the process group", "os.killpg(pgid, 9)"),
+    ("R06", H, "                os.killpg(pgid, signal.SIGKILL)\n", "                pass\n",  # killpg-gate:allow mutation anchor text for the harness call, not a call
+     "harness: timeout/cancel does not kill the process group", "os.killpg(pgid, 9)"),  # killpg-gate:allow mutation anchor text for the harness call, not a call
     ("R07", G, "        self.evidence_base = assert_outside_repo(eb)\n", "        self.evidence_base = pathlib.Path(eb)\n",
      "config: evidence base (and ledger) may live inside the repo", "self.ledger_path = G.assert_outside_repo(a.ledger)"),
     ("R08", M, "                window.check(now(), reserve_s=timeout + 10)\n", "                pass\n",

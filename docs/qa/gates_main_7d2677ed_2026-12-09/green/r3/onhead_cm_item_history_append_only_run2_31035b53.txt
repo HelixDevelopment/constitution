@@ -1,0 +1,8 @@
+✅ PASS  C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert and a forged evidence correction, and accepts a clean append and a genuine correction
+✅ PASS  C1 git work tree at 31035b53031c; database docs/workable_items.db tracked at HEAD
+NOTE     base a420d8c748a8 (merge-base of HEAD and main) -> HEAD: 1357 older row(s) checked, 3 row(s) appended
+✅ PASS  C2 base a420d8c748a8 (merge-base of HEAD and main) -> HEAD: no history row was edited, deleted or inserted below the high-water mark
+✅ PASS  C2 HEAD -> working tree: the database is byte-identical to HEAD
+----------------------------------------------------------------------
+✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s)
+exit=0 secs=0 head=31035b53031cbad47c5f754912a11287b6a0d86a

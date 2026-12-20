@@ -1,0 +1,14 @@
+scripts/gates/cm_code_index_complete_before_ready.sh	3	0
+scripts/gates/cm_code_index_complete_before_ready_mutation_test.sh	0	137
+scripts/gates/cm_lumen_scoped_fresh.sh	1	1
+scripts/gates/cm_lumen_scoped_fresh_mutation_test.sh	1	5
+scripts/gates/cm_codegraph_bulk_by_backlog.sh	0	72
+scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh	0	143
+scripts/gates/cm_exported_doc_visually_validated.sh	0	10
+scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh	0	12
+scripts/gates/cm_readme_doc_entrypoint_complete.sh	1	293
+scripts/gates/cm_readme_doc_entrypoint_complete_mutation_test.sh	0	3
+scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh	0	6
+scripts/gates/cm_reopens_doc_exists_when_count_gt_zero_mutation_test.sh	0	203
+scripts/gates/cm_workable_items_md_db_in_sync.sh	0	19
+scripts/gates/cm_workable_items_md_db_in_sync_mutation_test.sh	0	117

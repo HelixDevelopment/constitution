@@ -1,0 +1,10 @@
+# head=031b762b9e91404fd5ade22767b3acbf0d35c16c clean=0 start=2026-12-16T03:29:25Z load_start=6.47
+# cmd: bash scripts/gates/cm_item_history_append_only.sh --root .
+✅ PASS  C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert, a forged evidence correction and an audit row of another item, and accepts a clean append, a genuine correction and a double correction
+✅ PASS  C1 git work tree at 031b762b9e91; database docs/workable_items.db tracked at HEAD
+NOTE     base 7d2677ed3627 (oldest merge-base of HEAD and the trunk (main gitflic/main github_helixdevelopment/main github_vasic_digital/main upstream/main)) -> HEAD: 1357 older row(s) checked, 3 row(s) appended
+✅ PASS  C2 base 7d2677ed3627 (oldest merge-base of HEAD and the trunk (main gitflic/main github_helixdevelopment/main github_vasic_digital/main upstream/main)) -> HEAD: no history row was edited, deleted or inserted below the high-water mark
+✅ PASS  C2 HEAD -> working tree: the database is byte-identical to HEAD
+----------------------------------------------------------------------
+✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s)
+rc=0 secs=0 load_start=6.47 load_end=6.47

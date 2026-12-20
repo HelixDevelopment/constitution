@@ -1,0 +1,6 @@
+These three runs are INVALID as RED evidence and are kept only for the record.
+The harness archived only scripts/gates from a8acad09, so scripts/lib (third_party_prune.sh and the
+other sourced libraries) was missing: the mutation test failed R4-F6, R4-F6b and the scope selftest
+for that reason, not because of the KM mutant, and no unmutated control was run in the same layout.
+Re-run: red/old_test_vs_CONTROL.txt, red/old_test_vs_KM{3,4,6}.txt (full scripts/ and config/ archived,
+plus an unmutated control).

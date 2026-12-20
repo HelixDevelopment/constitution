@@ -1,0 +1,5 @@
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/bench/retrieval_bench.py:140:                        os.killpg(lead, 9)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/bench/retrieval_bench.py:160:                    os.killpg(pgid, 9)
+======================================================================
+✅ CM-KILLPG-PGID-GUARD: PASS — 2 process-group signal call site(s), all guarded (§11.4.263)
+exit=0

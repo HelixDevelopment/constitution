@@ -1,0 +1,35 @@
+test_getpgid_error_fails_closed (__main__.T.test_getpgid_error_fails_closed) ... 
+  test_getpgid_error_fails_closed (__main__.T.test_getpgid_error_fails_closed) (exc='PermissionError') ... FAIL
+  test_getpgid_error_fails_closed (__main__.T.test_getpgid_error_fails_closed) (exc='ProcessLookupError') ... FAIL
+test_killpg_permission_error_after_timeout_reaps_child (__main__.T.test_killpg_permission_error_after_timeout_reaps_child) ... ok
+test_killpg_permission_error_propagates (__main__.T.test_killpg_permission_error_propagates) ... ok
+test_never_signals_own_group (__main__.T.test_never_signals_own_group) ... ok
+test_never_signals_pgid_le_1 (__main__.T.test_never_signals_pgid_le_1) ... ok
+test_normal_exit (__main__.T.test_normal_exit) ... ok
+test_normal_exit_reaps_grandchild (__main__.T.test_normal_exit_reaps_grandchild) ... ok
+test_signals_real_child_group (__main__.T.test_signals_real_child_group) ... ok
+test_timeout_bound_with_grandchild (__main__.T.test_timeout_bound_with_grandchild) ... ok
+
+======================================================================
+FAIL: test_getpgid_error_fails_closed (__main__.T.test_getpgid_error_fails_closed) (exc='PermissionError')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 119, in test_getpgid_error_fails_closed
+    with self.assertRaises(type(exc)):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+AssertionError: PermissionError not raised
+
+======================================================================
+FAIL: test_getpgid_error_fails_closed (__main__.T.test_getpgid_error_fails_closed) (exc='ProcessLookupError')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 119, in test_getpgid_error_fails_closed
+    with self.assertRaises(type(exc)):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^
+AssertionError: ProcessLookupError not raised
+
+----------------------------------------------------------------------
+Ran 9 tests in 63.053s
+
+FAILED (failures=2)
+exit=1

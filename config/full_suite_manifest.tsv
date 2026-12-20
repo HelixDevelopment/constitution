@@ -104,6 +104,7 @@ scripts/codegraph/tests/test_datafrag1_shape.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_fk_cascade_probe.py	py	entry	default	python3	-	auto
 scripts/codegraph/tests/test_fk_cascade_probe_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/codegraph/tests/test_guard.sh	sh	entry	default	bash	-	auto
+scripts/codegraph/tests/test_mcp_health_expand.py	py	entry	default	python3	-	auto
 scripts/codegraph/tests/test_mcp_project_resolution.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_mcp_readonly.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_mcp_readonly_mutate.py	py	member	heavy	-	scripts/codegraph/tests/test_mcp_readonly_mutations.sh	auto: run by scripts/codegraph/tests/test_mcp_readonly_mutations.sh
@@ -366,6 +367,7 @@ scripts/fastcycle/tests/test_foundational_mutations_descendants_filter.sh	sh	mem
 scripts/fastcycle/tests/test_foundational_mutations_kill_tree.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_foundational_mutations_killtree_root_guard.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_audit_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_gate_token_boundary.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_determinism_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_order_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_shard_protected_serial_r5_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -717,6 +719,7 @@ scripts/gates/cm_issues_sync_pipeline_proof_mutation_test.sh	sh	entry	heavy	bash
 scripts/gates/cm_item_integrity_status_type_id_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 4.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_obsolete_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 690ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_operator_blocked_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.5s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_item_history_append_only_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 148s (2026-12-15, one direct run, rc 0)
 scripts/gates/cm_item_reopened_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 18.6s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_type_tracking_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 15.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1010,6 +1013,7 @@ tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	run 20
 tests/agents/pi/test_pi_live_matrix_mutations_isolation.py	py	entry	default	python3	-	override: one start and kill of the mutation runner, not a mutation run
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
 tests/bench/test_benchmarking_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches 'mutation' but this unit is not heavy — measured 43.8s wall (six cases: two full runs of the real entry point at n=1 / lumen budget 1s, plus the three determinism cases which bypass Lumen and read no file bodies), so the default run executes the §11.4.27 benchmarking type instead of skipping both of its rows as heavy (measured 2026-12-06: 0 of 2 benchmarking rows ran in the default plan); the registered ENTRY point stays heavy because at its declared n=3 / 20 s Lumen budget it measures 450 s, and this row already runs that same entry point twice per run
+tests/bench/test_retrieval_bench_run_pgid_guard.py	py	entry	default	python3	-	auto
 tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
 tests/challenges/test_challenges.sh	sh	entry	default	bash	-	§11.4.27(B) Challenges test type: drives the real submodules/challenges checkout (pinned 2cea0bf) — `go build ./...`, then tests/challenges/harness/main.go compiled offline against the pinned framework loads and validates tests/challenges/banks/constitution-hub.bank.json with the real bank loader/validator and evaluates its 5 declared assertions against THIS repo through the real assertion engine; len+sha256 of Constitution.md/README.md cross-checked independently, two-run determinism, and two §1.1 mutations (a mutated assertion value must FAIL exactly one assertion, a duplicated challenge ID must be reported by the real validator)
 tests/challenges/test_challenges_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 5.33s/5.16s/5.22s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 Challenges type — runs the real tests/challenges/test_challenges.sh twice against a mirrored root (symlinks to the pinned submodule plus a COPY of the bank): GREEN unmutated, then non-zero with `FAIL challenges.assertions_pass` when the mirrored Constitution.md is replaced by a stub; the entry point's own in-run mutations stay untouched; placed above the `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh` row because that carrier path also contains `challeng`+`mutation` and tests/test_type_coverage.sh takes the FIRST match
@@ -1109,6 +1113,8 @@ tests/gates/test_gate_env_census_closure.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_census_jq_regions.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_census_shell_child.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_overrides_guarded.sh	sh	entry	default	bash	-	auto
+tests/gates/test_gate_ledger_wrapped_name.sh	sh	entry	default	bash	-	auto
+tests/gates/test_owed_accounted_lib.sh	sh	entry	default	bash	-	auto
 tests/gates/test_helix_deps_field.sh	sh	entry	default	bash	-	auto
 tests/gates/test_help_full_header.sh	sh	entry	default	bash	-	auto
 tests/gates/test_manifest_structural_parser.sh	sh	entry	default	bash	-	auto
