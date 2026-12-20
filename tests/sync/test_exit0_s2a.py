@@ -3,8 +3,7 @@
 
 Pure functions, nothing wired (S2b wires them): no git, no file system. The whole-space test compares the engine's
 table against ORACLE below, a nested-if model written from the case list of the design note that does NOT import
-or read the table (the Con537V2Verdict pattern). Out-of-model inputs (layer-2 outcome, R6 sub-reason, conversion flag,
-Q=missing detail) have named rule tests. Usage: python3 -I tests/sync/test_exit0_s2a.py   Classification: universal (section 11.4.17).
+or read the table (the Con537V2Verdict pattern). Out-of-model inputs (layer-2 outcome, R6 sub-reason, conversion flag) have named rule tests; Q=missing is pinned as unsettled. Usage: python3 -I tests/sync/test_exit0_s2a.py   Classification: universal (section 11.4.17).
 """
 import importlib.util
 import itertools
@@ -68,7 +67,7 @@ def oracle(P, T, W, Q, I, H, X, C, racy_noconv=False):  # noqa: E741 -- the desi
         return "compare" if X in (" M", " T") else "done"
     if I == "unreliable":
         # R6: racy age with no conversion configured -> layer 2 raw compare of a file; every other sub-reason or none: fail closed
-        return "compare" if (racy_noconv and W in FXL) else "unsettled"
+        return "unsettled"  # racy_noconv no longer compares: R6 is unsettled until S2b (S2a review F1)
     if T in FXL and I == "none" and W == T:
         return "compare" if X in (" M", " T") else "done"
     return "unsettled"
@@ -139,6 +138,15 @@ class WholeSpace(unittest.TestCase):
                     for x in v:
                         self.assertIn(x, DOM[k], name)
 
+    def test_missing_key_never_permissive(self):  # S2a review F4 (RV01-RV03)
+        for k in KEYS:
+            o = obs(P="absent", T="f", W="f", I="none")
+            del o[k]
+            self.assertEqual(E.exit0_path_verdict(o), "unsettled", k)
+
+    def test_q_missing_is_unsettled(self):  # S2a review F2: S1 can emit Q=missing; the domain has four Q values, the safe answer is unsettled
+        self.assertEqual(V(Q="missing", W="absent", T="f", P="absent", I="none"), "unsettled")
+
     def test_unknown_or_missing_value_fails_closed(self):
         self.assertEqual(E.exit0_path_verdict(obs(W="weird")), "unsettled")
         o = obs()
@@ -173,6 +181,8 @@ class Rules(unittest.TestCase):
         self.assertEqual(V(P="f", T="g", W="f", I="changed"), "done")
 
     def test_R4_before_R1(self):
+        # Equivalence by construction (S2a review F5, RM-DN1-02): moving R1 above R4a changes no verdict in the 128000
+        # states, because a state matching R1 (P in f,x,l) never matches R4a (P=g,T=g); the mutation file proves it mechanically.
         # T=g, P=f, W=f, I=same is also an R1 shape (W is the pre class): both say failed, but P=g,T=g never reaches R1
         self.assertEqual(V(P="g", T="g", W="f", I="same"), "done")
 
@@ -205,7 +215,7 @@ class Rules(unittest.TestCase):
     def test_R6_unreliable(self):
         self.assertEqual(V(I="unreliable", W="f"), "unsettled")  # no sub-reason given
         for sub, conv, want in (("over", False, "unsettled"), ("over", True, "unsettled"), ("nots", False, "unsettled"),
-                                ("nots", True, "unsettled"), ("racy", True, "unsettled"), ("racy", False, "compare"),
+                                ("nots", True, "unsettled"), ("racy", True, "unsettled"), ("racy", False, "unsettled"),
                                 (None, False, "unsettled"), ("weird", False, "unsettled")):
             o = obs(I="unreliable", W="f", sub=sub, conv=conv)
             self.assertEqual(E.exit0_path_verdict(o), want, (sub, conv))
@@ -214,9 +224,22 @@ class Rules(unittest.TestCase):
         self.assertEqual(E.exit0_path_verdict(obs(I="unreliable", W="f", sub="racy")), "unsettled")
         self.assertEqual(E.exit0_path_verdict(obs(I="unreliable", W="f", sub="racy", conv=None)), "unsettled")
 
-    def test_R6_racy_no_conv_only_compares_a_file(self):
-        for w in ("absent", "d", "o", "u"):
-            self.assertEqual(E.exit0_path_verdict(obs(I="unreliable", W=w, sub="racy", conv=False, T="f", H="unknown")), "unsettled", w)
+    def test_R6_racy_no_conversion_never_compares_and_never_reads_done(self):
+        # S2a review F1: a racy file the write left OLD (read-only sub/ case) must not come out done through the R5/R7
+        # target-blob resolution (compare `other` -> done). For every target (file, absent, gitlink) and every W:
+        for t in ("absent", "f", "x", "l", "g"):
+            for w in DOM["W"]:
+                o = obs(P="f", T=t, W=w, I="unreliable", sub="racy", conv=False, H="unknown")
+                v = E.exit0_path_verdict(o)
+                if t == "g" and w in ("absent", "d"):
+                    continue  # placed by the gitlink rows before R6
+                if t == "absent" and w == "absent":
+                    continue  # R2a: the removal is complete
+                self.assertEqual(v, "unsettled", (t, w))
+                for outcome in ("equal", "prefix", "other", "undecidable", None):
+                    self.assertNotEqual(E.exit0_resolve(v, outcome), "done", (t, w, outcome))
+        left_old = obs(P="f", T="f", W="f", I="unreliable", sub="racy", conv=False)
+        self.assertEqual(E.exit0_resolve(E.exit0_path_verdict(left_old), "other"), "unsettled")
 
     def test_R6_unusable_timestamps_beat_racy(self):  # F-B2: the sub-reason is chosen by the caller; both flags -> nots wins
         self.assertEqual(E.r6_sub_reason(over=False, racy=True, usable=False), "nots")
@@ -242,11 +265,15 @@ class Rules(unittest.TestCase):
 class OutsideModel(unittest.TestCase):
     def test_not_in_A_is_done_golden_false(self):  # C9a: git does not track the mode
         self.assertEqual(E.exit0_path_verdict(obs(in_a=False, W="f", I="same")), "done")
+        for bad in (None, 0, "", "no", 1):  # S2a review F3: only a real False means "not affected"
+            self.assertEqual(E.exit0_path_verdict(obs(in_a=bad, W="f", I="same")), "unsettled", repr(bad))
+        self.assertEqual(E.exit0_path_verdict(obs(in_a=True, W="f", I="same")), "failed")
 
     def test_layer2_mapping(self):  # C12 / C12b / C13b
         m = E.layer2_verdict
         self.assertEqual((m("equal"), m("prefix"), m("undecidable"), m("other")), ("done", "failed", "unsettled", "done"))
         self.assertEqual(m("anything-else"), "unsettled")
+        self.assertEqual(m("absent"), "unsettled")  # F4 / RV05: an absent outcome is never done
         self.assertEqual(m(None), "unsettled")
 
     def test_resolve_compare(self):
@@ -255,6 +282,8 @@ class OutsideModel(unittest.TestCase):
         self.assertEqual(E.exit0_resolve("compare", None), "unsettled")
         self.assertEqual(E.exit0_resolve("failed", "equal"), "failed")  # the outcome is read only for compare
         self.assertEqual(E.exit0_resolve("done", "prefix"), "done")
+        for outcome in ("equal", "prefix", "other", None):  # F4 / RV04: unsettled passes through unchanged
+            self.assertEqual(E.exit0_resolve("unsettled", outcome), "unsettled")
 
     def test_aggregate(self):
         A = E.exit0_aggregate

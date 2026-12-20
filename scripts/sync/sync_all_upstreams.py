@@ -2596,7 +2596,7 @@ EXIT0_DIMS = {"P": ("absent", "f", "x", "l", "g"), "T": ("absent", "f", "x", "l"
               "X": ("none", " M", " T", " D", "??"), "C": ("yes", "no")}
 _FXL = ("f", "x", "l")
 # Ordered rows (name, {dimension: allowed values or "=P"/"=T" (equals that observed class)}, verdict); first match wins,
-# a dimension not named is a wildcard. "compare" = layer 2 must decide; "r6" = decided by the R6 sub-reason.
+# a dimension not named is a wildcard. "compare" = layer 2 must decide; "r6" = the R6 rows (unsettled for every sub-reason until S2b).
 EXIT0_TABLE = (
     ("R0a", {"Q": ("unreadable",)}, "unsettled"),
     ("R0", {"W": ("blocked",), "Q": ("real",), "C": ("yes",)}, "done"),
@@ -2651,10 +2651,11 @@ def exit0_first_row(o, table=None):
 
 def exit0_path_verdict(o, table=None):
     """done / failed / unsettled / compare for one affected path. Optional keys of o: cmap (apply M first; unknown M
-    makes a dependent path unsettled), in_a=False (not an affected path: done), sub and conv (R6). A value outside its
-    domain, or a missing one, is unsettled (fail closed)."""
-    if not o.get("in_a", True):
-        return "done"
+    makes a dependent path unsettled), in_a=False (not an affected path: done; any other non-True value unsettled), sub and
+    conv (R6, read by no rule yet). A value outside its domain, or a missing one, is unsettled (fail closed); so is
+    Q="missing" (S1 emits it; the note says it changes no verdict, but the domain has four Q values and the safe answer is unsettled)."""
+    if "in_a" in o and o["in_a"] is not True:
+        return "done" if o["in_a"] is False else "unsettled"  # only a real False is "not an affected path" (None, 0, "" fail closed)
     if "cmap" in o:
         o = dict(o, **{k: apply_class_map(o.get(k), o["cmap"]) for k in "PTW" if o.get(k) in ("x", "l")})
     if any(o.get(k) not in vals for k, vals in EXIT0_DIMS.items()):
@@ -2663,9 +2664,10 @@ def exit0_path_verdict(o, table=None):
     v = "unsettled" if i is None else (EXIT0_TABLE if table is None else table)[i][2]
     if v != "r6":
         return v
-    if o.get("sub") == "racy" and o.get("conv") is False and o["W"] in _FXL:
-        return "compare"  # racy, no conversion configured: layer 2 raw compare (N2)
-    return "unsettled"  # over the bound, no usable timestamps, racy with a conversion, or no reason given
+    # R6 is unsettled for every sub-reason until S2b decides F-B3 (conversion configured) and defines the racy raw compare
+    # against the PRE-write entry (old E8/E9). It must never use the R5/R7 target-blob resolution: a file the write left
+    # old would compare "other" and read as done (S2a review F1).
+    return "unsettled"
 
 
 def layer2_verdict(outcome):

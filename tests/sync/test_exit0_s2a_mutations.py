@@ -30,12 +30,15 @@ def load(path, name):
 
 # Survivors proven equivalent: name -> proof. A mutant whose result is identical on all 128000 states under the oracle's own semantics.
 EQUIVALENT = {
-    "drop-row:R0b": "R0b (W=blocked -> unsettled) falls to R6 (W=blocked is no file: unsettled) or R8 (unsettled): same verdict in every state",
     "drop-row:R3c": "R3c (H=unknown -> unsettled) falls to R6/R8: unsettled for W=absent in every state (R6 compares only a file)",
     "drop-key:R3c:T": "R3c without T: the extra states (T absent/g, W=absent, H=unknown) are placed earlier or fall to R8/R6, unsettled",
     "drop-key:R3c:H": "R3c without H: H=normal and skip-worktree are placed by R3a/R3b above it; assume-unchanged falls to R8, unsettled",
     "drop-val:R3c:T:f": "R3c for T=f is R8 (unsettled) in every state", "drop-val:R3c:T:x": "same as T:f", "drop-val:R3c:T:l": "same as T:f",
     "drop-row:R8": "exit0_path_verdict maps 'no row matched' to unsettled, the same verdict as R8; the suite test_total_and_every_row_live pins R8 as the catch-all last row",
+    "verdict:R0a:r6": "r6 resolves to unsettled for every sub-reason until S2b (S2a review F1), the same verdict as R0a",
+    "verdict:R6:unsettled": "same: the r6 sentinel and unsettled are one verdict until S2b; the textual mutant T03 pins the resolver",
+    "drop-row:R6": "R6 dropped: I=unreliable falls to R8 (unsettled), the same verdict as r6 now (R5/R7 need I changed/none, so cannot take them)",
+    "verdict:R8:r6": "r6 is unsettled, the same as R8",
     "verdict:R0b:r6": "r6 compares only a file (W in f,x,l); R0b is W=blocked: unsettled either way",
     "verdict:R3c:r6": "R3c is W=absent: r6 gives unsettled for a non-file, the same verdict",
 }
@@ -83,6 +86,14 @@ def part1():
                     if c3[k]:
                         muts.append((f"drop-val:{n}:{k}:{x}", tuple(rows[:i] + [(n, c3, v)] + rows[i + 1:])))
     surv, ok, eq_swap = [], 0, 0
+    # RM-DN1-02 (S2a review F5): R1 before R4a is equivalent by construction; proven here over the whole space.
+    names = [r[0] for r in base]
+    moved = list(base)
+    moved.insert(names.index("R4a"), moved.pop(names.index("R1")))
+    diff = sum(1 for s_ in states if E.exit0_path_verdict(s_, table=tuple(moved)) != E.exit0_path_verdict(s_))
+    print(f"RM-DN1-02: R1 moved above R4a changes {diff} of {len(states)} verdicts (equivalent iff 0)")
+    if diff:
+        return False
     for name, tab in muts:
         if killed(tab):
             ok += 1
@@ -99,9 +110,13 @@ def part1():
 
 MUTANTS = [
     ("T01", "unknown value is not fail-closed", "    if any(o.get(k) not in vals for k, vals in EXIT0_DIMS.items()):\n        return \"unsettled\"\n", "    pass\n"),
-    ("T02", "in_a=False is not done", "    if not o.get(\"in_a\", True):\n        return \"done\"\n", ""),
-    ("T03", "racy with conversion compares", "o.get(\"conv\") is False and", "o.get(\"conv\") is not True and"),
-    ("T04", "racy compare for a non-file", " and o[\"W\"] in _FXL:\n        return \"compare\"", ":\n        return \"compare\""),
+    ("T02", "in_a=False is not done", 'return "done" if o["in_a"] is False else "unsettled"', 'return "unsettled"'),
+    ("T03", "R6 racy/no conversion resolved by the R5/R7 target-blob compare (S2a review F1)",
+     '    # old would compare "other" and read as done (S2a review F1).\n    return "unsettled"',
+     '    # old would compare "other" and read as done (S2a review F1).\n    if o.get("sub") == "racy" and o.get("conv") is False and o["W"] in _FXL:\n        return "compare"\n    return "unsettled"'),
+    ("T20", "missing X read as none (F4/RV01)", "o.get(k) not in vals for k, vals in EXIT0_DIMS.items()", "o.get(k, vals[0]) not in vals for k, vals in EXIT0_DIMS.items()"),
+    ("T21", "in_a other than False is done (F3)", 'return "done" if o["in_a"] is False else "unsettled"', 'return "done"'),
+    ("T22", "unsettled verdict resolved by the outcome (F4/RV04)", 'layer2_verdict(outcome) if verdict == "compare" else verdict', 'layer2_verdict(outcome) if verdict != "done" else verdict'),
     ("T05", "racy-first sub-reason (F-B2 reversed)", 'return "over" if over else "nots" if not usable else "racy" if racy else None',
      'return "over" if over else "racy" if racy else "nots" if not usable else None'),
     ("T06", "bound not first", 'return "over" if over else "nots" if not usable else "racy" if racy else None',
@@ -148,8 +163,9 @@ def part2():
             if not p.returncode:
                 surv.append(mid)
     finally:
-        if scratch and os.path.isdir(scratch) and scratch.startswith(tempfile.gettempdir()):
-            shutil.rmtree(scratch)
+        real, base_tmp = os.path.realpath(scratch), os.path.realpath(tempfile.gettempdir())
+        if os.path.isdir(real) and os.path.dirname(real) == base_tmp and os.path.basename(real).startswith("s2amut."):
+            shutil.rmtree(real)
     print(f"part 2: {len(MUTANTS)} mutants, {len(surv)} survivors {surv}")
     return not surv
 
