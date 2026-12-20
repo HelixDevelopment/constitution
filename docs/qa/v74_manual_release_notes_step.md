@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-20 |
-| Last modified | 2026-12-20T12:45:00Z |
+| Last modified | 2026-12-20T14:00:00Z |
 | Status | DRAFT — proposal text for operator sign-off; nothing here has been run |
 | Authority | operator decision of 2026-12-20 (relayed, not verbatim): CON-641 (HLBA-2) is replaced by a manual release-notes step and dropped from the v74 bar; §11.4.290(G) (release labelling), §11.4.6 (no guessing), §11.4.246 (supply-chain integrity: the honest current level), §11.4.299 (read-back), §11.4.271 (waiver schema) |
 | Audience | the person who cuts `helixconstitution-v74` (operator or the author agent under decision D2 of [`BAR_RECONCILE_PROPOSAL.md`](../mission/v74/BAR_RECONCILE_PROPOSAL.md)) |
@@ -28,7 +28,7 @@ It is not HLBA-2 (a local build, signed provenance and an independent rebuild co
 
 ## 2. Preconditions
 
-- The commit to be tagged is chosen, the tree is clean, and the §11.4.40 retest record exists for it (or the retest log is archived and named, under decision D2(b) of the proposal).
+- The commit to be tagged is chosen, the tree is clean, and the §11.4.40 retest record exists for it (under decision D2 of 2026-12-20 the cut uses the release engine, so the record is engine-written).
 - [`docs/security/SLSA_LEVEL.md`](../security/SLSA_LEVEL.md) was re-read at that commit; if its revision header is older than the commit's last change to the build, install or release scripts, say so in the notes instead of repeating it.
 
 ## 3. Steps
@@ -40,7 +40,7 @@ Record each result in the release notes with the command output or the file line
 3. **Build statement.** The tag is produced by a local checkout on the maintainer's host; there is no hosted build platform for this repository and no build log from one. Source is byte-pinned by git; rendered documents are not reproducible across hosts (CON-649) and `install.sh` fetches `setup.sh` without a digest pin (CON-650). These are listed as known limits with their ids.
 4. **Provenance and SBOM.** Quote the current state from `docs/security/SLSA_LEVEL.md` section 1 (at the time of writing: Build L0, no signed provenance, no SBOM). If someone signed a checksum of the release artifacts, say what was signed, with what key *type* (never a key value) and where the signature is published; otherwise write "no signed provenance".
 5. **Independent rebuild.** Write one of: `not performed`, or `performed by <role> on <host class> at <UTC>: byte-identical yes/no, <how compared>`. Do not infer a match from the absence of a mismatch.
-6. **Release class and QA ordering** (decisions D3 and D4 of the proposal): the declared class; that the §11.4.185 manual QA record is pending and written by a human after the tag; the waiver fields (authoriser, expiry, tracked item) when D4 chose a §11.4.271 waiver.
+6. **Release class and QA ordering** (decisions D3 and D4 of the proposal): the declared class; that the §11.4.185 manual QA record is pending and written by a human after the tag; the text `manual QA: PENDING (post-tag confirmation)`; and that D3 and D4 are recorded decisions (not a waiver; waiver fields apply only if the operator later chooses one).
 7. **Lists** (§11.4.290(G)): VERIFIED, PROVISIONAL, REOPENED, OVERDUE as separate lists, then Owed by id with class, taken from [`bar_reconcile_proposal.tsv`](../mission/v74/bar_reconcile_proposal.tsv) after the tracker refresh. No bare "N done".
 8. **Skipped legs.** Each skipped release leg with its reason (for the GitVerse leg: the item ids `CON-479` and `CON-485`, "release write path unproven", decision D5).
 9. **Read-back table.** Per upstream: tag present (`git ls-remote --tags`), `main` CURRENT (`scripts/sync/verify_upstream_parity.sh --fleet ...`), and per forge the Release object read back. A forge not read back is `UNCONFIRMED`, not "published".
@@ -66,7 +66,7 @@ Replace every `<FILL: ...>`; a block with one left is not publishable.
 - Signed provenance: <FILL: none | what was signed, key type, where published>. SBOM: <FILL: none | path>.
 - Independent rebuild: <FILL: not performed | role, host class, UTC, identical yes/no, method>.
 - Known supply-chain limits: rendered documents are not reproducible across hosts (CON-649); install.sh downloads setup.sh without a digest pin (CON-650).
-- Release class: <FILL: declared class>. §11.4.185 manual QA: PENDING, written by a human after the tag; waiver: <FILL: authoriser role, expiry, tracked item | not applicable>.
+- Release class: <FILL: declared class>. §11.4.185 manual QA: PENDING, written by a human after the tag; recorded decisions: production declared provisional-eligible for v74 only (D3), tag first through `--qa-after-tag` (D4, no waiver).
 - Skipped legs: <FILL: leg, reason, item ids | none>.
 - Read-back per upstream: <FILL: table>.
 - Follow-ups carried to v75: CON-641 (HLBA-2) with decisions D-1..D-8; <FILL: other ids>.

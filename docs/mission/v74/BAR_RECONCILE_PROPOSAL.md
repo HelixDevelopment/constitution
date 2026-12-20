@@ -1,11 +1,11 @@
-# v74 bar reconciliation PROPOSAL — the reduced blocking set for the tag
+# v74 bar reconciliation (APPROVED 2026-12-20) — the reduced blocking set for the tag
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-20 |
-| Last modified | 2026-12-20T12:30:00Z |
-| Status | PROPOSAL — awaiting operator sign-off (§11.4.66); changes no bar, no tracker row, no id |
+| Last modified | 2026-12-20T14:00:00Z |
+| Status | APPROVED 2026-12-20 (D1-D4 decided by the operator, relayed by the conductor, not verbatim); D5-D8 still OPEN. Changes no bar, no tracker row, no id |
 | Decision owner | operator |
 | Supersedes | nothing. `SCOPE_DECISION.md` (revision 2) and `v74_scope.tsv` stay as they are; the 98-item bar (N_BAR) of the 2026-12-16 decision is NOT edited by this file |
 | Companion data | [`bar_reconcile_proposal.tsv`](bar_reconcile_proposal.tsv) — one row per bar item: proposed class, justification, evidence, confidence |
@@ -15,6 +15,7 @@
 ## Table of contents
 
 - [1. What the operator decided, and what this file does with it](#1-what-the-operator-decided-and-what-this-file-does-with-it)
+- [1a. Decisions recorded 2026-12-20 (second round)](#1a-decisions-recorded-2026-12-20-second-round)
 - [2. Measured baseline](#2-measured-baseline)
 - [3. The proposed blocking set](#3-the-proposed-blocking-set)
 - [4. Seams that are not bar items and still block](#4-seams-that-are-not-bar-items-and-still-block)
@@ -33,6 +34,18 @@ Three decisions of 2026-12-20, relayed by the conductor (not verbatim):
 3. **CON-641 (HLBA-2) is dropped from the bar** and replaced by a MANUAL release-notes step ([`docs/qa/v74_manual_release_notes_step.md`](../../qa/v74_manual_release_notes_step.md)). The eight open decisions D-1..D-8 of the HLBA-2 proposal (branch `task/hlba2-proposal-v2`) become v75 follow-ups.
 
 This file turns decision 1 into a concrete list so the operator can approve one thing. Method: every one of the 98 bar items (`bar=1` in `v74_scope.tsv`) got exactly one proposed class; a class says *how* the item relates to the tag. A cut is justified only from evidence that was read; anything inferred is marked UNCONFIRMED. Terminology: §11.4.290(G) uses PROVISIONAL for work marked done pending verification and OVERDUE for a verification job past its due date; an item that is simply still open is listed in the changelog as owed debt by id, and this file calls that class PROVISIONAL because that is the word of the decision.
+
+## 1a. Decisions recorded 2026-12-20 (second round)
+
+Relayed by the conductor from the operator's answers, not verbatim:
+
+- **D1 APPROVED:** the reduced blocking set as proposed (8 open blockers, 10 closed items re-checked, 27 gated by the retest, 9 engine-path, 3 operator, 1 dropped, 40 provisional). The six promotion candidates (CON-108, 328, 391, 396, 634, 435) stay PROVISIONAL; this closes D8 for them.
+- **D2:** land S2 and use the release engine (not the manual path). Consequence for the work order: the ENGINE-PATH class (9 items) now matters for the cut, and S2 landing is on the critical path.
+- **D3:** production declared a provisional-eligible release class for v74 only, recorded as a decision, each provisional item listed by id in the changelog.
+- **D4:** tag first through the opt-in flag `--qa-after-tag` on `task/release-tag-before-qa`; no waiver; plain `--production` unchanged. Whether that branch is landed and reviewed is UNCONFIRMED here; the cut needs it on `main`.
+- **D5, D6, D7: OPEN.** **D8: OPEN for any item other than the six above** (the six stay provisional).
+
+Where section 6 and section 7 below still describe D2(b) or a §11.4.271 waiver, the decisions above govern.
 
 ## 2. Measured baseline
 
@@ -132,13 +145,13 @@ Medium and low severity items that neither make the tag's claim false nor make t
 | # | Decision | Why it cannot be an agent's | Recommendation |
 | --- | --- | --- | --- |
 | D1 | Approve this blocking set (8 open + 10 re-checked) and the class of every row in the TSV | it narrows an operator-decided 98-item bar | approve; edit single rows if wanted |
-| D2 | Release path: **(a)** land S2 (`task/release-accept-pre-n`, 12 commits, review follow-ups F1-F12 owed) and cut with `scripts/release.sh`, or **(b)** repeat the manual path of pre-1/pre-2 | the engine's FULL label refuses without the human QA record (`release_all.sh` "REFUSING the FULL"), which contradicts decision 2 (tag first); (a) therefore also needs an engine change that accepts a recorded waiver of that half, more review rounds. (b) bypasses the engine's FULL-label seam, the very shape CON-381 recorded for v73.5-v73.8 | (b) for v74, with the exposure stated in the release notes and (a) tracked for v75; this is a judgement, not a measured fact |
-| D3 | Release class of `helixconstitution-v74`. §11.4.230(F.3)(2): a production-class release needs every contained scope at `production-ready`, which is unreachable with open provisional items and QA after the tag. A tag named for production but listing provisional debt must be declared provisional-eligible (consumer DATA, §11.4.290(G)) by a recorded decision | class declarations are operator DATA | record the declaration; label the Release objects accordingly until QA confirms |
-| D4 | Ordering of the §11.4.185 record: the human writes `manual-qa-latest.confirmed` AFTER the tag. Proposal: record the exception as a §11.4.271 waiver (rostered non-producer authoriser = the operator, an expiry, a tracked item) in the changelog, not as a silent bypass | §11.4.271 requires a rostered authoriser | record it |
+| D2 | Release path | engine vs manual cut | **DECIDED 2026-12-20: land S2 (`task/release-accept-pre-n`) and cut with the release engine; not the manual path.** The S2 review follow-ups (F1-F12) stay owed work on the way to the cut |
+| D3 | Release class of `helixconstitution-v74` | class declarations are operator DATA | **DECIDED 2026-12-20: production is declared a provisional-eligible release class FOR v74 ONLY** (§11.4.230(F.3)(2), §11.4.290(G)), a recorded decision, not a waiver; every provisional item is listed by id in the changelog; it is not a standing class and v75 must be declared again |
+| D4 | Ordering of the §11.4.185 record | engine refuses the FULL label without the human record | **DECIDED 2026-12-20: tag first through an opt-in engine flag `--qa-after-tag` (branch `task/release-tag-before-qa`, unlanded at the time of writing, its landing and review state UNCONFIRMED); no waiver; plain `--production` is unchanged and still needs the human record before the cut.** With the flag the retest record, readiness, an empty huge-blocker register and upstream parity are still required; only the human record follows the tag, via `--confirm-manual-qa` or by hand |
 | D5 | GitVerse release leg: SKIP-with-reason at the cut (`--platforms` without it, or manual Release objects without it), tag still pushed to the GitVerse git remote and parity-read-back | it drops a platform from a release | approve |
 | D6 | Operator acts: confirm or change the CON-498 answer; rotate (CON-574); arm the capture hook (CON-645) | §11.4.66, §11.4.10, §11.4.287 | answer CON-498 now (one line); CON-574 is independent of the tag |
 | D7 | §11.4.298 state for this repository (no flashed hardware): N/A by recorded decision, or a named state | not recorded anywhere I read | decide |
-| D8 | Promote any of the six PROMOTE-CANDIDATE rows to BLOCK | severity judgement | promote `CON-108` and `CON-391` only if reproduced in one cheap check; otherwise keep provisional |
+| D8 | Promote any of the six PROMOTE-CANDIDATE rows to BLOCK | severity judgement | (D1 of 2026-12-20 kept all six PROVISIONAL; reopen only on a new finding) was: promote `CON-108` and `CON-391` only if reproduced in one cheap check; otherwise keep provisional |
 
 ## 7. Order of work to the tag
 
@@ -147,8 +160,8 @@ Medium and low severity items that neither make the tag's claim false nor make t
 3. In parallel: BLOCK items `CON-585`, `CON-586` (new fix + review); BLOCK-VERIFY runs for `CON-653`, `CON-402`, `CON-654`, `CON-086`, `CON-158` (one run each, output attached); land the release-notes pull request (catalogue revision 6, manual step, changelog entry).
 4. Quiet host: refresh the §11.4.46 recent-work artefact, then the §11.4.40 full retest (`--include-heavy`) on the clean candidate; any failure is root-caused and fixed, and the run repeats on the new commit (a retest covers only its own commit).
 5. §11.4.236 readiness sweep, README badges, independent digests, parity.
-6. Cut per D2; read the tag and every Release object back per upstream (§11.4.299).
-7. Operator runs the QA catalogue against the tag and writes the human record; findings become v75.
+6. Cut per D2 (S2 landed, engine, `--production --qa-after-tag` per D4, class per D3); read the tag and every Release object back per upstream (§11.4.299).
+7. Operator runs the QA catalogue against the tag and records the human confirmation (`--confirm-manual-qa` or by hand); findings become v75.
 
 Step 4 is the critical path: no fix landing after the retest may touch code (only generated documents), or the retest must run again.
 
