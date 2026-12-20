@@ -947,7 +947,7 @@ ax_all_check() { # <gate>: the axis cells on this gate; sets AX_WHY and returns 
     walk_check "$g" ok axr || { AX_WHY="axis reversed ($(cat "$WORK/cell_why"))"; return 1; }
     if state_available absent >/dev/null; then walk_check "$g" absent ax || { AX_WHY="axis combos (extractor absent) ($(cat "$WORK/cell_why"))"; return 1; }; fi
     local f
-    for f in stdin_check symdir_check frt_check left_check mkt_check umask_check uniq_check termpre_check help_check nlline_check; do
+    for f in stdin_check symdir_check frt_check left_check mkt_check umask_check uniq_check termpre_check help_check nlline_check mb_check; do
         "$f" "$g" || { AX_WHY="axis ${f%_check} ($(cat "$WORK/cell_why"))"; return 1; }
     done
     return 0
@@ -1143,6 +1143,27 @@ nlline_check() { # <gate>
     nl_check "$gate" || return 1
     rm -f "$WORK/cell_leak"; "$gate" --root "$WORK/nl" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?; scratch_after
     [ "$(grep -c '^   FAIL: ' "$WORK/cell_out.txt")" = 1 ] && grep -Fq -- 'a\nb/doc.html H1-ABSENT' "$WORK/cell_out.txt" || { echo "a newline in a path is not shown as one FAIL line with the characters \\n" > "$WORK/cell_why"; return 1; }
+    return 0
+}
+# mkpdf3 <file> <text1> <text2> <text3>: a hand-written one-page PDF with THREE blocks, all in the same type size, far apart (pdftotext reads three
+# blocks). Every other readable PDF of this test has one text operator, so a matcher that only changes with several blocks was unreachable (G6V2-D-1, RV5).
+mkpdf3() {
+    local f="$1" content
+    content="BT /F1 24 Tf 10 350 Td ($2) Tj ET BT /F1 24 Tf 10 200 Td ($3) Tj ET BT /F1 24 Tf 10 50 Td ($4) Tj ET"
+    { printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n'
+      printf '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n'
+      printf '4 0 obj<</Length %s>>stream\n%s\nendstream endobj\n' "${#content}" "$content"
+      printf '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\n'
+      printf '%%'; head -c 1300 /dev/zero | tr '\0' 'x'; printf '\n'
+      printf 'trailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n'; } > "$f"
+}
+# mb_check <gate>: a PDF whose first largest-type block is NOT the H1 (blocks: Intro, Other Title, Alpha Report, one size) must FAIL: the identity is the
+# first remaining largest-type block, never any largest-type block (RV5, the round-3 regression)
+mb_check() { # <gate>
+    local gate="$1" rc=0 r="$WORK/mb"
+    if [ ! -d "$r" ]; then make_pair "$r" 'Alpha Report' 'Alpha Report'; mkpdf3 "$r/docs/doc.pdf" 'Intro' 'Other Title' 'Alpha Report'; fi
+    "$gate" --root "$r" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?; scratch_after
+    [ "$rc" = 1 ] && grep -q 'PDF' "$WORK/cell_out.txt" || { echo "a PDF whose first largest-type block is another title exited ${rc}, expected 1 (FAIL)" > "$WORK/cell_why"; return 1; }
     return 0
 }
 xcell_kill() { # sets XC_KILLER to the first walk / root-link / newline / TERM cell the gate at $MUTPATH deviates on; empty when none
@@ -1584,6 +1605,8 @@ equiv_mutant K2 "the text-present test strips only spaces: block extraction neve
 
 # RM04 (review G6V2-C): dropping the &lt; / &gt; decoding of PDF words is a documented equivalent. A title containing `<` or `>` is a defect of the HTML arm first
 # (the tag-stripping normaliser removes the span between the two characters, so the HTML twin never carries it), so the pair FAILs before the PDF arm decides anything.
+# RV5 (review G6V2-D): the round-3 regression restored (any largest-type block may carry the identity). Killed by the multi-block cell (mb_check).
+leak_mutant RV5 "any largest-type block may carry the PDF identity (reviewer mutant RV5)" '{ print (T[i] == want ? "yes" : "no"); exit }' '{ if (T[i] == want) { print "yes"; exit } }'
 equiv_mutant RM04 "the PDF words keep &lt; and &gt; encoded: a source H1 with angle brackets already FAILs on the HTML arm (reviewer mutant RM04, documented equivalent)" 'gsub(/&lt;/, "<", w); gsub(/&gt;/, ">", w); ' ''
 leak_mutant K3 "an unreadable HTML twin is not discovered (review control K3)" "$HTMLSKIP" '    [ -r "$html" ] || continue'
 # the round-4 changes, each a mutant

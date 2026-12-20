@@ -270,6 +270,10 @@ h1_of() {
 # name, attributes allowed, may span lines.
 html_titles() {
     LC_ALL=C tr '\n\r' '  ' | LC_ALL=C awk '{
+        # an HTML comment is never a heading: <!-- ... --> is cut out first (an unterminated one runs to the end, as a browser reads it)
+        c = ""; r = $0
+        while ((a = index(r, "<!--")) > 0) { c = c substr(r, 1, a - 1); r = substr(r, a + 4); b = index(r, "-->"); if (b == 0) { r = ""; break } r = substr(r, b + 3) }
+        $0 = c r
         l = tolower($0); pos = 1
         while (match(substr(l, pos), /<h1[ \t>\/]/)) {
             i = pos + RSTART - 1; rest = substr($0, i); j = index(rest, ">")

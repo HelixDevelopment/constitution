@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-19T21:15:00Z |
+| Last modified | 2026-12-20T08:45:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger-v2` (local, unpushed), from `cfc75871`; backup ref `backup/g6-s5-pre` |
 | Round | One class-based round under review protocol v2, fresh budget (replaces a round 6 of the old approach) |
@@ -87,8 +87,17 @@ Follow-ups, placeholder names, no ids minted (allocator not landed): B-4 inline 
 | Id | Finding and fix |
 | --- | --- |
 | G6V2-C-1 | The PDF largest type was measured without block 1 and the HTML arm compared every `<h1>`, so a later H1 or a multi-H1 document passed as a twin. Now: largest type over all blocks, identity = first remaining largest-type block, HTML compares only the first non-title `<h1>` (`sed -n 1p`). The pandoctitle fixture that asserted a multi-H1 PASS is reverted; N2-first-h1 is replaced by N2-any-h1 and S1-sigpipe-q by S1-sigpipe-head. |
-| G6V2-C-2 | Same-named documents with no H1 on pages 1-2 (h2 only, paragraph only, late H1) passed. The title block now counts in the measurement; fixtures e_h2only, e_paronly, e_lateh1 FAIL. The guide sentence and the line 74 claim are corrected. |
+| G6V2-C-2 | Same-named documents with no H1 on pages 1-2 (h2 only, paragraph only, late H1) passed. The title block now counts in the measurement; fixtures e_h2only, e_paronly, e_lateh1 FAIL (from round 5 all three are indexed and run). The guide sentence and the line 74 claim are corrected. |
 | G6V2-C-3 | Reviewer mutants RM01..RM12 adopted: RM01-RM03, RM05-RM07, RM09-RM12 killed by the replay test; RM04 is a documented equivalent in the mutation test; RM08 is obsolete (identity is the first largest-type block). The matrix now copies each PDF to its own stem so the stem rule is exercised; e_ok and e_fm run from index.tsv. Replay: 61 mutant files. |
 | C-5 | Stale counts fixed (README, replay guide timing, manifest row). |
 
 Follow-ups, placeholder names, no ids minted: C-4 `CON-PENDING-G6-R4-NEEDS-PER-FIXTURE` (partly fixed: e_* fixtures check their tools); C-6 stem local (fixed); C-7 `CON-PENDING-G6-R4-C7`; C-8 `CON-PENDING-G6-R4-C8`; C-9 `CON-PENDING-G6-R4-C9`.
+
+## Round 5 (review G6V2-D, operator-authorised 2026-12-19, two fixes only)
+
+| Id | Finding and fix |
+| --- | --- |
+| G6V2-D-1 | Four built fixtures (`e_laterh1_pdf`, `e_paronly`, `e_lateh1`, `pandoctitle`) had no `index.tsv` row and never ran; RV5, RV1 and RV2 survived. `pandoctitle` is removed (its mutant N2-first-h1 is gone). The replay test now FAILs for every built `mkfx_` fixture that no row names (the shared root `one` is the one documented exemption). RV1 (probe `e_cjkstem`, a CJK stem), RV2 (`e_multistem`, a two-word stem), RV5 (`e_laterh1_pdf`) are adopted from the review; D1-paronly-top, D1-lateh1-pages9 and D1-pdfsub-anywhere bind `e_paronly`, `e_lateh1` and `pdfsub`. The mutation test gains a three-block PDF cell (`mb_check`, `mkpdf3`) and the RV5 mutant, so the multi-block matcher is reachable there. |
+| G6V2-D-2 | An `<h1>` inside an HTML comment became the HTML identity. `html_titles` now cuts `<!-- ... -->` first (an unterminated comment runs to the end). Fixtures `v_ok_comment_h1` (PASS) and `v_comment_other` (FAIL) with mutants D2-comment-strip and D2-comment-strip-other. |
+
+Follow-ups stay placeholders: D-3..D-5 `CON-PENDING-G6-R5-D3`, `-D4`, `-D5`; D-6 the one-line guide text is fixed, the README nit stays `CON-PENDING-G6-R5-D6`.

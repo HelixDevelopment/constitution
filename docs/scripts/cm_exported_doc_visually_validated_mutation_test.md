@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 8 |
+| Revision | 9 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-19T21:15:00Z |
+| Last modified | 2026-12-20T08:45:00Z |
 | Status | active |
 
 ## Table of contents
@@ -84,3 +84,5 @@ The WALK class table gained axes (cells derive from the axis, not from single de
 Fix round 2 (review G6V2-B): the PDF arm now reads `pdftotext -bbox-layout -l 2` and decides identity from layout blocks, so every hand-made extractor in this test emits the same block markup (`<block>`, `<line>`, `<word>` on their own lines) instead of plain text; the PIPE1 mutant text was re-pointed to the new extractor call. Real PDFs made with the test's own PDF writer are one block each and need no change. The review control K2 (a PDF whose text is only line breaks) is now a documented equivalent confirmed to survive every cell: block extraction never yields whitespace-only text. Result: 229 of 229 cases GREEN.
 
 Fix round 4 (review G6V2-C): M1 is re-pointed to the first-`<h1>` (`sed -n 1p`) text; RM04 (UTF-8 entity folding of `&lt;`/`&gt;`) is added as a documented equivalent next to K2, because the extractor output never carries those entities after the exporter's escaping.
+
+Fix round 5 (review G6V2-D): a three-block hand-written PDF cell (`mkpdf3`, `mb_check`, run with the axis cells) and the reviewer mutant RV5 (any largest-type block may carry the PDF identity) are added; before, every readable PDF of this test had one text block, so RV5 survived 230/230.
