@@ -18,12 +18,27 @@
 # ── Exit codes ────────────────────────────────────────────────────────────
 #   Those of setup.sh (0 ok · 1 failure · 2 usage · 3 blocked · 5 verification failed, a failing hook installer included), plus
 #   64 when the entry sentinel is missing (truncated download of this file), 66 no downloader (curl or wget),
-#   67 download failed or incomplete/invalid.
+#   67 download failed or incomplete/invalid, 68 setup.sh digest pin missing/malformed, no sha256 tool, or digest mismatch (CON-650).
+#
+# ── Digest pin (CON-650, supply chain) ────────────────────────────────────
+#   A DOWNLOADED setup.sh is executed only after its sha256 equals the pin; the pin is resolved BEFORE any download, a
+#   missing/malformed pin refuses (68), and the very file that was hashed (private 0700 dir, file 0400) is the one executed
+#   (no second download). The pin is HELIX_SETUP_SHA256 (64 hex, explicit override: mirrors, tests) else the constant
+#   HI_SETUP_SHA256 below, which the release engine sets to sha256(scripts/setup.sh) at tag time ("UNPINNED" on a branch:
+#   a download then refuses). A setup.sh sitting next to this file is not downloaded and is not pinned (it came with it).
+#   From main (UNPINNED) this file REFUSES (68) with a message naming the tagged one-liner + published digest.
+#   The tagged one-liner MUST also set HELIX_SETUP_BASE_URL to the same tag's raw scripts/ URL: a piped copy cannot know where it came
+#   from and the default base is main, whose setup.sh differs from the tag's (the digest would not match; exit 68). Only a tag cut
+#   after this check landed verifies; every older tag ignores HELIX_SETUP_SHA256 and runs main's setup.sh unverified. The pin is only as
+#   strong as the channel THIS file arrives by (the same raw host as setup.sh protects nothing against that host's compromise), and
+#   HELIX_SETUP_SHA256, HELIX_SETUP_BASE_URL, PATH and BASH_ENV are TRUSTED inputs (a caller who controls them already owns the process).
 #
 # Everything is inside functions and the last line calls the entry point with a sentinel argument, so a
 # truncated download executes nothing. Classification: universal (§11.4.17).
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -euo pipefail
+
+HI_SETUP_SHA256=UNPINNED   # release engine: replace with sha256(scripts/setup.sh) at tag time (CON-650)
 
 # m2: a TERM / INT that reaches this script is forwarded to the running setup.sh, and the private temp directory (the downloaded setup.sh)
 # is removed on every way out, signal included. Only a plain pid greater than 1 is ever signalled (section 11.4.263).
@@ -47,6 +62,45 @@ hi_run() {
   HI_CHILD=""
 }
 
+# hi_sha256 FILE — prints the sha256 hex of FILE; 1 when no sha256 tool exists
+hi_sha256() {
+  # hash from stdin: a file NAME is never printed, so a backslash in the path cannot prefix the digest line (F5)
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum <"$1" | cut -d' ' -f1
+  elif command -v shasum >/dev/null 2>&1; then shasum -a 256 <"$1" | cut -d' ' -f1
+  elif command -v openssl >/dev/null 2>&1; then openssl dgst -sha256 -r <"$1" | cut -d' ' -f1
+  else return 1; fi
+}
+# hi_unpinned_msg — this copy (main / a branch) carries no setup.sh digest: refuse and say what to run instead
+hi_unpinned_msg() {
+  printf '%s\n' \
+    'install.sh: refusing: this install.sh is UNPINNED (the main/branch copy carries no setup.sh digest); nothing was downloaded or run.' \
+    '  Use the tagged one-liner, the digest published with that release, and the SAME tag as the base URL (the default base is main):' \
+    '    curl -fsSL https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/<TAG>/scripts/install.sh | HELIX_SETUP_BASE_URL=https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/<TAG>/scripts HELIX_SETUP_SHA256=<published sha256 of that tag'"'"'s scripts/setup.sh> bash' \
+    '  Only a <TAG> cut after CON-650 landed carries this check; an older tag ignores the pin and runs unverified.' >&2
+}
+# hi_pin_resolve — sets HI_PIN (lowercase 64 hex) from HELIX_SETUP_SHA256 (even if empty) else HI_SETUP_SHA256; 68 refuses, never falls back
+HI_PIN=""
+hi_pin_resolve() {
+  local p
+  if [ -n "${HELIX_SETUP_SHA256+x}" ]; then p="$HELIX_SETUP_SHA256"; else p="$HI_SETUP_SHA256"; fi
+  # UNPINNED is tested BEFORE the case fold (the fold turns UNPINNED into UNPINNed, which made this branch dead code)
+  case "$p" in
+    UNPINNED|unpinned) hi_unpinned_msg; return 68 ;;
+  esac
+  p="$(printf '%s' "$p" | tr 'A-F' 'a-f')"
+  case "$p" in
+    *[!0-9a-f]*) p="" ;;
+  esac
+  if [ "${#p}" -ne 64 ]; then printf 'install.sh: the setup.sh pin is not 64 hex characters; refusing, nothing was downloaded or run\n' >&2; return 68; fi
+  HI_PIN="$p"
+}
+# hi_pin_check FILE — 0 only when sha256(FILE) == HI_PIN
+hi_pin_check() {
+  local got
+  got="$(hi_sha256 "$1")" || { printf 'install.sh: no sha256 tool (sha256sum, shasum or openssl); refusing to run an unverified setup.sh\n' >&2; return 68; }
+  if [ "$got" != "$HI_PIN" ]; then printf 'install.sh: downloaded setup.sh digest %s does not match the pin %s; nothing was run\n' "$got" "$HI_PIN" >&2; return 68; fi
+}
+
 hi_forward_main() {
   [ "${1:-}" = "__HELIX_INSTALL_RUN__" ] || { printf 'install.sh: refusing to run without the entry sentinel (truncated script); nothing was done\n' >&2; return 64; }
   shift
@@ -62,10 +116,11 @@ hi_forward_main() {
       return "$HI_RC"
     fi
   fi
+  hi_pin_resolve || return $?   # CON-650: no pin, no download
   base="${HELIX_SETUP_BASE_URL:-https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts}"
   base="${base%/}"
   tmpd="$(mktemp -d "${TMPDIR:-/tmp}/helix-setup.XXXXXX")" || { printf 'install.sh: cannot create a temporary directory\n' >&2; return 67; }
-  HI_TMPD="$tmpd"
+  HI_TMPD="$tmpd"; chmod 0700 "$tmpd"
   dl="$tmpd/setup.sh"
   if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 2 --connect-timeout 15 -o "$dl" "$base/setup.sh" </dev/null || rc=$?
   elif command -v wget >/dev/null 2>&1; then wget -q -O "$dl" "$base/setup.sh" </dev/null || rc=$?
@@ -77,6 +132,9 @@ hi_forward_main() {
     hi_cleanup
     return 67
   fi
+  # CON-650: verify the exact bytes that will run, lock the file read-only, then execute THAT file (never re-download)
+  chmod 0400 "$dl" || { hi_cleanup; return 68; }
+  hi_pin_check "$dl" || { rc=$?; hi_cleanup; return "$rc"; }
   hi_run "$dl" "$@"
   hi_cleanup
   return "$HI_RC"

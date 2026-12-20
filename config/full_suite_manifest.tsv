@@ -1133,6 +1133,7 @@ tests/install/mutants_setup_script.sh	sh	entry	heavy	bash	-	auto
 tests/install/run_all.sh	runall	entry	default	runall-members	-	auto: covers 6 heavy member(s)
 tests/install/test_agent.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_chaos.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
+tests/install/test_con650_setup_pin.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_detection.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_determinism.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_e2e.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
