@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 27
-**Last modified:** 2026-12-17T01:43:31Z
+**Revision:** 28
+**Last modified:** 2026-12-20T13:00:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -37,6 +37,7 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 - [Release readiness — helixconstitution-v73.5 (next tag)](release-readiness.md)
 - [Release runbook](release-runbook.md)
 - [v74 manual QA catalogue and result form (section 11.4.185)](v74_manual_qa_catalogue.md)
+- [v74 manual release-notes step (DRAFT, replaces CON-641 for the v74 tag)](v74_manual_release_notes_step.md)
 - [Independent review, full-suite fix vehicle, round 8 (sections 11.4.142 / 11.4.209)](review_cgs8_round8_2026_11_11.md)
 - [Independent review: vehicle/fix235 (CON-235, CON-236)](review_fix235_2026_11_11.md)
 - [Independent §11.4.142 / §11.4.209 review: fsfix6 bundle (round 6 of CON-146 / CON-147 / CON-158)](review_fsfix6_round6_2026_11_11.md)
