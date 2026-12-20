@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-20T17:00:00Z |
+| Last modified | 2026-12-20T18:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -68,6 +68,15 @@ that `setup.sh` with `HELIX_SETUP_INTERNAL_MODE=bootstrap` in its environment.
   at tag time (follow-up CON-PENDING-INSTALLSH-RELEASE-PIN, placeholder id, owed). Stale statements in
   `docs/security/SLSA_LEVEL.md` §3.4 and the CON-650 file-scope are tracked as CON-PENDING-INSTALLSH-DOCS-STALE
   (placeholder id).
+- Follow-ups from the round-3 review (placeholder names only; no id is minted by hand, mint through the allocator):
+  CON-PENDING-INSTALLSH-R3-2 (remaining "same base URL" statements in the `install.sh` header and `setup_script.md`),
+  CON-PENDING-INSTALLSH-R3-3 (older-tag wording: whose `setup.sh` runs unverified),
+  CON-PENDING-INSTALLSH-R3-4 (`main` with an explicit env pin downloads and refuses on mismatch, it does not refuse before download),
+  CON-PENDING-INSTALLSH-R3-5 (stale cross-references: this bullet's SLSA mention, `PRODUCTION_READINESS.md:134`, `CAPABILITY_MATRIX.md:67`),
+  CON-PENDING-INSTALLSH-R3-6 (`setup_script.md` Status summary stops at revision 10),
+  CON-PENDING-INSTALLSH-R3-7 (surviving reviewer mutants X1, X4, X5, X8: assert `LEFT=0` on c1/c4/c5, match every `curl ... install.sh |` command in the doc check, assert the older-tag sentence and stderr in c16; X9 and X10 are prose and need no test),
+  CON-PENDING-INSTALLSH-R3-8 (c19 reports FAIL, not SKIP, when `shasum`/`openssl` is absent and then counts every mutant as killed; record a closed-set SKIP outside the kill count),
+  CON-PENDING-INSTALLSH-R3-9 (nits: unused `MAINBASE` SC2034, stderr noise in mutant M7, refusal message wording "main/branch copy", a tag with no `install.sh` makes the documented command exit 0 silently).
 
 ## Usage examples
 
