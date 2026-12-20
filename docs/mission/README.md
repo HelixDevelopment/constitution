@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 25
-**Last modified:** 2026-12-20T14:00:00Z
+**Revision:** 26
+**Last modified:** 2026-12-20T15:00:00Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 
@@ -56,7 +56,7 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 - [P1_prompt_archaeology_r2.md](v74/P1_prompt_archaeology_r2.md) — round-2 archaeology: 15 NEW operator requirements, 13 missing
 
 - [v74 manual QA catalogue](../qa/v74_manual_qa_catalogue.md) — ordered operator QA steps and the result form for the v74 tag
-- [v74 bar reconciliation](v74/BAR_RECONCILE_PROPOSAL.md) — APPROVED 2026-12-20 (D1-D4 decided, D5-D8 open): reduced blocking set of the 98-item bar; row data in [bar_reconcile_proposal.tsv](v74/bar_reconcile_proposal.tsv)
+- [v74 bar reconciliation](v74/BAR_RECONCILE_PROPOSAL.md) — APPROVED 2026-12-20 (D1-D4 and D8 decided, D5-D7 open): reduced blocking set of the 98-item bar (16 open blockers); row data in [bar_reconcile_proposal.tsv](v74/bar_reconcile_proposal.tsv)
 - [v74 manual release-notes step](../qa/v74_manual_release_notes_step.md) — DRAFT manual step replacing CON-641 (HLBA-2) for the v74 tag
 
 ## Mission records not indexed here before 2026-12-09
