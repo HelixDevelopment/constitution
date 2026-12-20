@@ -59,6 +59,11 @@
 #                         FILE that cannot be written is BLIND. `off` disables it. Report:
 #                         scripts/gates/gate_timing_report.sh
 #     --json-out FILE     write the machine-readable verdict artifact
+#     --pre-update-ref ID the constitution commit BEFORE the update being validated (a full 40- or 64-hex object id;
+#                         the post-update hook passes the range's old commit it already validated). It is forwarded ONLY to
+#                         registry rows whose args column carries the token @PRE_UPDATE_REF@ (e.g. CM-HOST-LIMITS-DERIVED:
+#                         `--pre-update-ref @PRE_UPDATE_REF@`); the token and its flag are dropped from a row's args when
+#                         no id was given. A value that is not a full hex id is a usage error (exit 4).
 #     --list              print the declared check ids and exit
 #     --quiet             suppress the human table (machine lines still print)
 #     --help              this text
@@ -128,6 +133,7 @@ TIMING_STORE=""
 
 die_usage() { printf 'verify-all-constitution-rules: %s\n' "$*" >&2; exit 4; }
 
+PRE_UPDATE_REF=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --root)          [ $# -ge 2 ] || die_usage "--root needs a value"; ROOT="$2"; shift 2 ;;
@@ -138,6 +144,7 @@ while [ $# -gt 0 ]; do
         --max-offenders) [ $# -ge 2 ] || die_usage "--max-offenders needs a value"; MAX_OFFENDERS="$2"; shift 2 ;;
         --timing-store)  [ $# -ge 2 ] || die_usage "--timing-store needs a value"; TIMING_STORE="$2"; shift 2 ;;
         --json-out)      [ $# -ge 2 ] || die_usage "--json-out needs a value"; JSON_OUT="$2"; shift 2 ;;
+        --pre-update-ref) [ $# -ge 2 ] || die_usage "--pre-update-ref needs a value"; PRE_UPDATE_REF="$2"; shift 2 ;;
         --quiet)         QUIET=1; shift ;;
         --list)          LIST_ONLY=1; shift ;;
         --help|-h)       awk 'NR>1 && /^#/ {sub(/^# ?/,""); print; next} NR>1 {exit}' "${BASH_SOURCE[0]:-$0}"; exit 0 ;;
@@ -145,6 +152,11 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# --pre-update-ref is validated ONCE: a full object id (40 or 64 lowercase hex), so the later substitution into a row's
+# args can never carry anything else (the value is word-split unquoted into the gate's argv).
+if [ -n "$PRE_UPDATE_REF" ]; then
+    [[ "$PRE_UPDATE_REF" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || die_usage "--pre-update-ref must be a full 40- or 64-hex object id (got '$PRE_UPDATE_REF')"
+fi
 # --timeout is validated ONCE: a whole number of seconds, so no later arithmetic or printf
 # ever sees unvalidated text (a fractional value once aborted the registry loop into PASS).
 case "$TIMEOUT" in ''|*[!0-9]*|0*) die_usage "--timeout must be a whole number of seconds 1..9999999 (got '$TIMEOUT')" ;; esac
@@ -405,6 +417,12 @@ while IFS=$(printf '\037') read -r tag id rule kind runner paired notes args _do
     fi
     printf '%s\n' "$id" >> "$RAN_IDS"
     [ "${args:--}" = "-" ] && args=""
+    # @PRE_UPDATE_REF@ (see --pre-update-ref): substituted when an id was given, else the flag and its token are dropped
+    case "$args" in
+        *@PRE_UPDATE_REF@*)
+            if [ -n "$PRE_UPDATE_REF" ]; then args="${args//@PRE_UPDATE_REF@/$PRE_UPDATE_REF}"
+            else args="${args//--pre-update-ref @PRE_UPDATE_REF@/}"; fi ;;
+    esac
 
     n_checks=$((n_checks + 1))
     t0_ms="$(now_ms)"
