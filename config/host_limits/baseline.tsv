@@ -46,6 +46,11 @@
 # as debt to remove, not accepted values. REMOVED, 2 rows: the two scripts/issue_sync/cli.py `timeout=30` rows whose source
 # lines main rewrote (`top =` became `found =`; `["git", "-C", top, ...]` became `git + [...]`); their replacements are among
 # the 11 added rows. The vehicle's own new test line (U89, one kB below the 32 GiB floor) is annotated in the code, not baselined.
+# Landing merge of github/main (2026-12-20, review dynlim_r4 landing): main gained code from other changes after the last review round
+# (scratch_root, storage_budget, gate_timing_store, pdftotext setup, kimi/pi matrices, killpg guard, ...). 217 literal lines of that code are
+# baselined here (all exist at github/main, which the gate's pre-existence check confirms) and 16 rows made stale by main's edits were
+# replaced, regenerated with scan_host_literals.py --write-baseline and diffed against this file: the data diff is exactly 16 removed + 217 added.
+# None of the added rows is code written by this vehicle.
 plugins/pi-constitution/detect.test.mjs	timeout	const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })	1
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	["RV8 (reviewer r5) the canonical-corpus threshold 500 lowered to 1 (p12)", [["const DETECT_ANCHOR_MIN = 500", "const DETECT_ANCHOR_MIN = 1"]]],	2
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	timeout: 300000,	1
@@ -71,6 +76,7 @@ scripts/agent_stack/verify_agent_stack_policy.py	timeout	{"hooks": [{"type": "co
 scripts/anchors/tests/test_cwd_independence.py	timeout	cwd=cwd, capture_output=True, text=True, env=env, timeout=300, check=False)	1
 scripts/anchors/tests/test_link_check.py	timeout	f.writelines(f"line {i}: see §11.4.9999{i} for detail.\n" for i in range(60))	1
 scripts/anchors/tests/test_regeneration_matches_committed.py	timeout	capture_output=True, text=True, timeout=300, check=False)	1
+scripts/bench/retrieval_bench.py	sleep	time.sleep(0.05)	1
 scripts/bench/retrieval_bench.py	timeout	def route_grep(q, project, do_read, timeout=120, read_cap=65536, out_dir=None):	1
 scripts/catalog-engine/lib/gitmeta.py	timeout	capture_output=True, text=True, timeout=120,	1
 scripts/charts-engine/lib/export.py	timeout	check=True, timeout=60,	1
@@ -1109,6 +1115,7 @@ scripts/gates/cm_code_retrieval_policy.sh	sleep	sleep 1	1
 scripts/gates/cm_code_retrieval_policy.sh	sleep	sleep 2	1
 scripts/gates/cm_code_retrieval_policy.sh	sleep	sleep 3 ) | timeout "$TMO" bash "$w" 2>/dev/null | python3 -c '	1
 scripts/gates/cm_code_retrieval_policy_mutation_test.sh	timeout	expect M5-silent-server FAIL --project "$D" --timeout 20	1
+scripts/gates/cm_code_retrieval_policy_mutation_test.sh	timeout	out5="$(bash "$GATE" --project "$D" --timeout 20 2>&1)"; rc5=$?; N=$((N + 1))	1
 scripts/gates/cm_codegraph_bulk_by_backlog_mutation_test.sh	timeout	c = sqlite3.connect("file:%s/.codegraph/codegraph.db?mode=ro" % proj, uri=True, timeout=5)	2
 scripts/gates/cm_codegraph_mcp_health_mutation_test.sh	sleep	if mode == "hang": time.sleep(600)	1
 scripts/gates/cm_codegraph_mcp_health_mutation_test.sh	sleep	python3 -c 'import sqlite3,sys,time; c=sqlite3.connect(sys.argv[1]); c.execute("select 1 from sqlite_master limit 1").fetchall(); time.sleep(300)' "$P/.codegraph/codegraph.db" & HOLD=$!; PIDS="$PIDS $HOLD"; sleep 1	4
@@ -1162,12 +1169,14 @@ scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	timeout --kil
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	timeout --kill-after=5 60 bash "$GATE" > "$SBX/outC1.log" 2>&1	2
 scripts/gates/cm_jev_detection.sh	timeout	if command -v timeout >/dev/null 2>&1; then _run() { (trap '' TTIN TTOU; exec timeout --kill-after=2 "$_tmo" "$@"); }; else _run() { "$@"; }; fi	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	memory	with open("'"$R7U/real/grow.yaml"'", "ab") as g: g.write(b"#" * (2 << 20))	1
-scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	sleep	for i in $(seq 1 25); do [ -n "$(ls -A "$R7TD")" ] && { seen=1; break; }; sleep 0.1; done	1
+scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	sleep	for i in $(seq 1 100); do [ -z "$(ls -A "$R7TD")" ] && return 0; sleep 0.1; done	1
+scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	sleep	for i in $(seq 1 400); do [ -n "$(ls -A "$R7TD")" ] && { seen=1; break; }; sleep 0.1; done	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	sleep	for i in $(seq 1 50); do [ -n "$(ls -A "$TD")" ] && { seen=1; break; }; sleep 0.1; done	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	sleep	for i in $(seq 1 80); do n=0; for d in "$TD"/tp_manifest.*; do [ -d "$d" ] && n=$((n+1)); done; [ "$n" -ge 2 ] && break; sleep 0.1; done	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	sleep	if [ "$trig" = lshang ] && [ -n "$hit" ]; then exec sleep 30; fi	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	( cd "$M" && timeout -k 2 20 bash -c 'trap "echo ran > \"$3/ran\"" EXIT; . "$1"; cm_third_party_prune_paths "$2" > "$3/out"; trap -p EXIT > "$3/trap"; pwd -P > "$3/pwd"' _ "$lib" "$R8H" "$M" ) >/dev/null 2>&1	2
-scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	for i in $(seq 1 25); do [ -n "$(ls -A "$R7TD")" ] && { seen=1; break; }; sleep 0.1; done	1
+scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	for i in $(seq 1 100); do [ -z "$(ls -A "$R7TD")" ] && return 0; sleep 0.1; done	1
+scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	for i in $(seq 1 400); do [ -n "$(ls -A "$R7TD")" ] && { seen=1; break; }; sleep 0.1; done	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	for i in $(seq 1 50); do [ -n "$(ls -A "$TD")" ] && { seen=1; break; }; sleep 0.1; done	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	for i in $(seq 1 80); do n=0; for d in "$TD"/tp_manifest.*; do [ -d "$d" ] && n=$((n+1)); done; [ "$n" -ge 2 ] && break; sleep 0.1; done	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	o="$(timeout 120 bash "$HERE/$g.sh" --root "$PR" 2>&1)"; r=$?	1
@@ -1177,7 +1186,7 @@ scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	timeout -k 2 15 bas
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	timeout -k 2 15 env PATH="$p" bash -c 'ulimit -f 4096; . "$1" || exit 9; eval "${3:-:}"; cm_third_party_prune_paths "$2"' _ "$lib" "$2" "${4:-}" 2>"$TMP/r7err"	2
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	timeout -k 2 20 env TMPDIR="$R8RD" PATH="$TMP/r8shimR:$PATH" bash -c '. "$1"; cm_third_party_prune_paths "$2"' _ "$lib" "$R8H" > "$TMP/r8ri1" 2>/dev/null & p1=$!	2
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	timeout -k 2 20 env TMPDIR="$R8RD" PATH="$TMP/r8shimR:$PATH" bash -c '. "$1"; cm_third_party_prune_paths "$2"' _ "$lib" "$R8H" > "$TMP/r8ri2" 2>/dev/null & p2=$!	2
-scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	timeout -s TERM 3 env TMPDIR="$R7TD" PATH="$TMP/r7shimT:$PATH" bash -c '. "$1"; cm_third_party_prune_paths "$2"' _ "$lib" "$R7T" >/dev/null 2>&1 &	1
+scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	timeout -s TERM 60 env TMPDIR="$R7TD" PATH="$TMP/r7shimT:$PATH" bash -c '. "$1"; cm_third_party_prune_paths "$2"' _ "$lib" "$R7T" >/dev/null 2>&1 &	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	timeout 10 bash "$HERE/$g.sh" "$opt" >/dev/null 2>&1; r=$?	1
 scripts/gates/cm_killpg_pgid_guard_scope_selftest.sh	timeout	timeout 20 bash "$GATE" --root "$TR" $v >/dev/null 2>&1; r=$?	1
 scripts/gates/cm_llmctl_submodule_nonrecursive_mutation_test.sh	timeout	for i in $(seq 1 6000); do printf ' note_%05d: %s\n' "$i" "padding-padding-padding-padding-padding-padding-padding"; done	1
@@ -1191,6 +1200,7 @@ scripts/gates/cm_readme_export_sync.sh	sleep	sleep 1	1
 scripts/gates/cm_readme_export_sync_mutation_test.sh	sleep	sleep 1	1
 scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh	timeout	for i in $(seq 1 40); do echo "detail line $i for ND-100 recording the reopen cycle"; done; } > "$workdir/nd_present/ND-100/Reopens.md"	1
 scripts/gates/cm_reopens_doc_exists_when_count_gt_zero_mutation_test.sh	timeout	local i; for i in $(seq 1 40); do echo "cycle detail $i for $named"; done; } > "$d/docs/issues/$id/Reopens.md"	1
+scripts/gates/cm_reopens_doc_exists_when_count_gt_zero_mutation_test.sh	timeout	{ echo "# Reopen history"; echo; for i in $(seq 1 40); do echo "cycle detail $i"; done; printf 'see (RB-100).\n[RB-100]:'; } > "$R/docs/issues/RB-100/Reopens.md"	1
 scripts/gates/cm_request_capture_hook_wired_mutation_test.sh	timeout	"timeout": 15	1
 scripts/gates/cm_script_target_shell_parseable.sh	timeout	TIMEOUT_CMD=(timeout 30)	1
 scripts/gates/cm_session_resumption_file_present_mutation_test.sh	timeout	for i in $(seq 1 12); do printf 'state line %s: measured with command X\n' "$i"; done	1
@@ -1277,7 +1287,7 @@ scripts/hooks/test_label_sync_hooks.sh	load-psi	echo "loadavg_src: ignoring LS_L
 scripts/hooks/test_label_sync_hooks.sh	load-psi	eq "injected loadavg $LA_HI (9.00 per core) honoured (HELIX_TEST_MODE=1, temp path) => loaded flag" "$3" 1	1
 scripts/hooks/test_label_sync_hooks.sh	load-psi	eq "injected loadavg 0.01 => not loaded flag" "$3" 0	1
 scripts/hooks/test_label_sync_hooks.sh	load-psi	eq "injected loadavg IGNORED outside the temp root" "$(LS_LOADAVG_FILE=/etc/hostname HELIX_TEST_MODE=1 loadavg_src 2>/dev/null)" /proc/loadavg	1
-scripts/hooks/test_label_sync_hooks.sh	load-psi	eq "injected loadavg IGNORED without HELIX_TEST_MODE=1 (reads /proc/loadavg)" "$(LS_LOADAVG_FILE="$LA" loadavg_src 2>/dev/null)" /proc/loadavg	1
+scripts/hooks/test_label_sync_hooks.sh	load-psi	eq "injected loadavg IGNORED without HELIX_TEST_MODE=1 (reads /proc/loadavg)" "$(HELIX_TEST_MODE= LS_LOADAVG_FILE="$LA" loadavg_src 2>/dev/null)" /proc/loadavg	1
 scripts/hooks/test_label_sync_hooks.sh	load-psi	loadavg_src() { # prints the loadavg file to read (override only under HELIX_TEST_MODE=1 + temp root)	1
 scripts/hooks/test_label_sync_hooks.sh	load-psi	local v="${LS_LOADAVG_FILE:-}" root real	1
 scripts/hooks/test_label_sync_hooks.sh	load-psi	printf '%s\n' /proc/loadavg	1
@@ -1296,6 +1306,7 @@ scripts/install.sh	timeout	if command -v curl >/dev/null 2>&1; then curl -fsSL -
 scripts/install_action_prefix.sh	timeout	HOOK_TIMEOUT_SECONDS=10	1
 scripts/install_constitution.sh	fallback	if [ "${nmiss:-0}" -eq 0 ]; then	1
 scripts/install_constitution.sh	memory	if [ -n "$avail" ] && [ "$avail" -lt 1048576 ]; then hi_err "less than 1 GiB free on the project filesystem"; exit 3; fi	1
+scripts/install_constitution.sh	sleep	w=0; while kill -0 "$pid" 2>/dev/null && [ "$w" -lt "$lim" ]; do sleep 0.2; w=$((w + 1)); done	1
 scripts/install_constitution.sh	sleep	while [ ! -e "$HELIX_INSTALLER_TEST_RESUME" ] && [ "$n" -lt 600 ]; do sleep 0.1; n=$((n + 1)); done	1
 scripts/install_constitution.sh	timeout	&& GIT_TERMINAL_PROMPT=0 HI_GX_TIMEOUT=60 hi_gx -c protocol.file.allow=always ls-remote --heads -- "$url" >/dev/null 2>&1; then	1
 scripts/install_constitution.sh	timeout	ConnectTimeout=10" (put ssh keys/ports in ~/.ssh/config). URLs are shown with credentials removed and every	1
@@ -1315,6 +1326,7 @@ scripts/install_constitution.sh	timeout	local -a cmd=(timeout --kill-after=10 "$
 scripts/install_constitution.sh	timeout	o="$(GIT_TERMINAL_PROMPT=0 HI_GX_TIMEOUT=60 hi_gx -c protocol.file.allow=always ls-remote -- "$S_URL" "$O_REF" 2>/dev/null)" \	1
 scripts/install_constitution.sh	timeout	o="$(HI_GX_TIMEOUT=60 hi_gx -C "$dir" ls-remote -- "$u" 2>/dev/null)" || return 0 # answered before, not now: fail closed	1
 scripts/install_constitution.sh	timeout	timeout 5 head -c 20 -- "$f" 2>/dev/null | tr -cd '0-9'	1
+scripts/install_constitution.sh	timeout	tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""	1
 scripts/install_constitution.sh	timeout	v="$(cd / && { trap '' TTIN TTOU; timeout 5 "$1" --version </dev/null 2>&1; } | awk 'NR == 1')" # awk reads to EOF: no SIGPIPE	1
 scripts/install_constitution.sh	timeout	{ trap '' TTIN TTOU; timeout 20 claude-list-accounts 2>/dev/null </dev/null; } | awk '$1 ~ /^claude[0-9]+$/ { print $1 "|" $3 }' | sort -u \	1
 scripts/install_constitution.sh	timeout	{ trap '' TTIN TTOU; timeout 20 claude-providers list 2>/dev/null </dev/null; } | awk '	1
@@ -1541,9 +1553,14 @@ scripts/label-sync/render/tests/test_render.sh	timeout	for i in $(seq 100); do "
 scripts/label-sync/render/tests/test_render.sh	timeout	wait_for() { # <timeout-s> <cmd...> ; polls every 50ms	1
 scripts/label-sync/render/watch-labels.sh	sleep	sleep "$(printf '0.%03d' "$ms" 2>/dev/null | sed 's/^0\.\([0-9]\{3\}\)$/0.\1/')" 2>/dev/null || sleep 0.2	1
 scripts/label-sync/toolkit/cma_label_hook.sh	timeout	timeout 5 bash "$sw" "$1" ${2:+--model "$2"} >/dev/null 2>&1 </dev/null || true	1
+scripts/lib/gate_timing_store.sh	timeout	for c in $(seq 1 31) 127; do	1
+scripts/lib/gate_timing_store.sh	timeout	{ flock -w 10 9 && printf '%s\n' "$line" >&9; } 2>/dev/null 9>>"$f" || return 1	1
 scripts/lib/heavy_suite_slot.sh	sleep	local waited=0 poll=2 slot candidate	1
 scripts/lib/heavy_suite_slot.sh	timeout	if flock -w 30 9; then	1
 scripts/lib/hook_install.sh	timeout	while [ "$n" -lt 40 ]; do	1
+scripts/lib/scratch_root.py	sleep	time.sleep(0.05)	1
+scripts/lib/setup_dependencies.sh	sleep	w=0; while kill -0 "$pid" 2>/dev/null && [ "$w" -lt "$lim" ]; do sleep 0.2; w=$((w + 1)); done	1
+scripts/lib/setup_dependencies.sh	timeout	tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""	1
 scripts/lib/test_tmp_run_dir.sh	sleep	": > \"$TMP_RUN_DIR/ready\"; while :; do sleep 0.1; done")	1
 scripts/lib/test_tmp_run_dir.sh	sleep	"while [ ! -e \"$MARK/go\" ]; do sleep 0.01; done; exit 0")	1
 scripts/lib/test_tmp_run_dir.sh	sleep	TMPDIR="$d" bash -c '. "'"$HERE"'/tmp_run_dir.sh"; tmp_run_dir_init t; for i in 1 2 3 4 5; do mktemp -d >/dev/null; done; : > "$TMP_RUN_DIR/ready"; while :; do sleep 0.1; done' &	1
@@ -1752,6 +1769,8 @@ scripts/multitrack/test_multitrack_supervisor_wiring.sh	timeout	while [ "$_fspin
 scripts/multitrack/test_multitrack_supervisor_wiring.sh	timeout	while [ "$_fwaited" -lt 10 ]; do	1
 scripts/net/capability_matrix.sh	timeout	--timeout 20 --json "$target" "$path" 2>/dev/null)	1
 scripts/net/h3_probe.py	timeout	client = await asyncio.wait_for(exchange(), timeout)	1
+scripts/post_update_hook.sh	sleep	w=0; while kill -0 "$pid" 2>/dev/null && [ "$w" -lt "$lim" ]; do sleep 0.2; w=$((w + 1)); done	1
+scripts/post_update_hook.sh	timeout	tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""	1
 scripts/pr/lib/lock.sh	sleep	if [ "$i" -lt "$wait_s" ]; then sleep 1; i=$((i + 1)); continue; fi	1
 scripts/pr/lib/steps.sh	sleep	sleep 2; i=$((i + 2))	1
 scripts/release/lib/landing_drift_checks.sh	timeout	DRIFT_TIMEOUT=900	1
@@ -1789,10 +1808,12 @@ scripts/scheduled-work-engine/test/live_smoke.sh	timeout	while [ "$i" -lt 50 ]; 
 scripts/security/forge_branch_protect.sh	timeout	out=$(printf 'header = "%s"\n' "$hdr" | curl -q -sS -K - -X "$m" --max-time 30 \	1
 scripts/security/forge_branch_protect.sh	timeout	sw=$(curl -q -sS --max-time 30 "${base%/api/v1}/swagger.v1.json" 2>/dev/null | python3 -I -c 'import json,sys	1
 scripts/setup.sh	batch	chunk=$(( total / 6 )); [ "$chunk" -lt 1 ] && chunk=1	1
+scripts/setup.sh	sleep	w=0; while kill -0 "$pid" 2>/dev/null && [ "$w" -lt "$lim" ]; do sleep 0.2; w=$((w + 1)); done	1
 scripts/setup.sh	timeout	export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10"	1
 scripts/setup.sh	timeout	flock -w 10 8 || { PU_RECLAIM_WHY="the stale lock is NOT reclaimed: the reclaim mutex ${PU_LOCK%.lock}.reclaim was not obtained within 10 s (another reclaimer)"; return 1; }	1
 scripts/setup.sh	timeout	if command -v timeout >/dev/null 2>&1; then timeout -k 5 "$s" "$@" & else "$@" & fi	1
 scripts/setup.sh	timeout	timeout 2 cat >/dev/null 2>&1 || true	1
+scripts/setup.sh	timeout	tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""	1
 scripts/skill_activation/test_skill_activation.sh	memory	HELIX_SKILL_BUDGET_NAME_BYTES=1 "$GATE" "$P" >/dev/null 2>&1	1
 scripts/skill_activation/test_skill_activation.sh	memory	HELIX_SKILL_BUDGET_NAME_BYTES=1 "$GATE" "$P2" >/dev/null 2>&1	1
 scripts/skill_activation/test_skill_activation.sh	memory	HELIX_SKILL_BUDGET_NAME_BYTES=4096 HELIX_SKILL_BUDGET_DESC_BYTES=1 "$GATE" "$P" >/dev/null 2>&1	2
@@ -1940,6 +1961,7 @@ scripts/testing/test_summarize_matrix_run.py	timeout	good = "MUTANTS: total=60 n
 scripts/testing/tests/kimi_matrix_mutants.py	timeout	stdout, _ = proc.communicate(timeout=30)	1
 scripts/testing/tests/kimi_matrix_mutants.py	timeout	stdout, _ = proc.communicate(timeout=900)	1
 scripts/testing/tests/test_kimi_live_matrix.sh	timeout	( cd "$TT" && TMPDIR="$TDROOT" KM_TIER_B=1 KM_TB_HOST_DIR="$HOSTDIR" PYTHONDONTWRITEBYTECODE=1 timeout 600 python3 -m unittest \	1
+scripts/testing/tests/test_kimi_matrix_cli.py	timeout	capture_output=True, text=True, timeout=30, env={"PATH": os.environ["PATH"], "HOME": fake, "TMPDIR": fake})	1
 scripts/testing/tests/test_kimi_matrix_collect.py	timeout	cap = C.run(self.plan("run_tb01"), ["probe"], timeout_s=60)	1
 scripts/testing/tests/test_kimi_matrix_collect.py	timeout	cap = C.run(self.plan("run_tb03"), ["hello"], timeout_s=60)	1
 scripts/testing/tests/test_kimi_matrix_collect.py	timeout	cap = C.run(self.plan("run_tb06"), ["plant", str(target)], timeout_s=60)	1
@@ -1992,7 +2014,11 @@ scripts/validation/test_meta_test_verification_r1_regression.sh	timeout	TMPDIR="
 scripts/validation/test_meta_test_verification_r1_regression.sh	timeout	for _ in range(100):	1
 scripts/validation/test_meta_test_verification_r1_regression.sh	timeout	for _ in range(400):	1
 scripts/validation/test_meta_test_verification_r1_regression.sh	timeout	rc = p.wait(timeout=30)	1
+scripts/verify-all-constitution-rules.sh	timeout	( trap '' TTIN TTOU; trap - INT QUIT; CRA_REGISTRY="$REGISTRY" exec timeout --kill-after=5 "$TIMEOUT" bash "$LIB" "$runner" \	1
+scripts/verify-all-constitution-rules.sh	timeout	( trap '' TTIN TTOU; trap - INT QUIT; cd "$ROOT" && exec timeout --kill-after=5 "$TIMEOUT" bash "$target" $args ) >"$cap" 2>&1 </dev/null &	1
 scripts/verify-all-constitution-rules.sh	timeout	TIMEOUT=900	1
+scripts/verify-all-constitution-rules.sh	timeout	ZERO_COUNTS='checks=0|pass=0|fail=0|blind=0|skip=0|timeout=0|store_fail=0'	1
+scripts/verify-all-constitution-rules.sh	timeout	n_pass=0; n_fail=0; n_blind=0; n_skip=0; n_checks=0; n_timeout=0; n_storefail=0	1
 scripts/workable-items/cmd/workable-items/created_at_r2_test.go	timeout	if rcaTrackerSlack != 60*time.Second {	1
 scripts/workable-items/cmd/workable-items/fastcycle_sibling_search_test.go	timeout	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)	1
 scripts/workable-items/cmd/workable-items/fastcycle_sibling_search_test.go	timeout	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)	1
@@ -2005,22 +2031,31 @@ scripts/workable-items/secret_canon.py	timeout	SQUASH_MIN = 3 # a run of at leas
 scripts/workable-items/secret_canon.py	timeout	for _ in range(16):	1
 skills/session-sync/session-sync.sh	timeout	if ! ssh -o ConnectTimeout=10 -o BatchMode=yes "$SSH_TARGET" "echo OK" 2>/dev/null; then	1
 tests/agent_stack/test_agent_stack_policy.sh	timeout	hooks_good = {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "echo guard", "timeout": 10}]}]}	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	bv = run([bw, "--version"], timeout=30)	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	def pi_decide(cmd, *args, timeout=120):	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	def run(args, timeout=90, cwd=None, env=None):	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	ho = run(["git", "-C", str(REPO), "hash-object", "--", rel], timeout=30)	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	nv = run(["node", "--version"], timeout=30)	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	r = run(["node", "--test", str(f)], timeout=120, cwd=str(REPO))	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	r = run(["node", MCP_HELPER, str(ad), str(cwd), "true" if flag else "false", "true" if trusted else "false"], timeout=60, env=env)	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	r = run(["node", STARTUP_HELPER, pk, str(cwd), str(agent_dir)], timeout=180, cwd=str(cwd), env=env)	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	r = run([PI, "auth", "check", "--provider", n, "--no-refresh", "--json"], timeout=30)	1
+tests/agents/pi/fixtures/pi_live_matrix.py	timeout	return run(["git", "-C", str(REPO), *a], timeout=30, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))	1
 tests/agents/pi/helpers/pi_startup.mjs	timeout	const scope = pats && pats.length ? await resolveModelScopeWithDiagnostics(pats, rt, { signal: AbortSignal.timeout(15000) }) : { scopedModels: [], diagnostics: [] };	1
-tests/agents/pi/pi_live_matrix.py	timeout	bv = run([bw, "--version"], timeout=30)	1
-tests/agents/pi/pi_live_matrix.py	timeout	def pi_decide(cmd, *args, timeout=120):	1
-tests/agents/pi/pi_live_matrix.py	timeout	def run(args, timeout=90, cwd=None, env=None):	1
-tests/agents/pi/pi_live_matrix.py	timeout	ho = run(["git", "-C", str(REPO), "hash-object", "--", rel], timeout=30)	1
-tests/agents/pi/pi_live_matrix.py	timeout	nv = run(["node", "--version"], timeout=30)	1
-tests/agents/pi/pi_live_matrix.py	timeout	r = run(["node", "--test", str(f)], timeout=120, cwd=str(REPO))	1
-tests/agents/pi/pi_live_matrix.py	timeout	r = run(["node", MCP_HELPER, str(ad), str(cwd), "true" if flag else "false", "true" if trusted else "false"], timeout=60, env=env)	1
-tests/agents/pi/pi_live_matrix.py	timeout	r = run(["node", STARTUP_HELPER, pk, str(cwd), str(agent_dir)], timeout=180, cwd=str(cwd), env=env)	1
-tests/agents/pi/pi_live_matrix.py	timeout	r = run([PI, "auth", "check", "--provider", n, "--no-refresh", "--json"], timeout=30)	1
-tests/agents/pi/pi_live_matrix.py	timeout	return run(["git", "-C", str(REPO), *a], timeout=30, env=dict(os.environ, GIT_OPTIONAL_LOCKS="0"))	1
 tests/agents/pi/test_pi_live_matrix_logic.py	timeout	a = types.SimpleNamespace(out=str(c.fresh("out")), timeout=60, iterations=1, only=["P01"], spacing=0)	1
 tests/agents/pi/test_pi_live_matrix_logic.py	timeout	capture_output=True, text=True, env=c.env(c.world()), timeout=300)	1
 tests/agents/pi/test_pi_live_matrix_logic.py	timeout	capture_output=True, text=True, env=self.env(world, **kw), timeout=900, input=stdin)	1
 tests/agents/pi/test_pi_live_matrix_mutations.py	parallelism	with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, a.workers)) as ex:	1
 tests/agents/pi/test_pi_live_matrix_mutations.py	timeout	r = subprocess.run(args, capture_output=True, text=True, timeout=3600, env=dict(os.environ, TMPDIR=root))	1
+tests/agents/pi/test_pi_live_matrix_mutations_isolation.py	sleep	time.sleep(0.05)	1
+tests/agents/pi/test_pi_live_matrix_mutations_isolation.py	timeout	WAIT_S = 300	1
+tests/bench/test_retrieval_bench_run_pgid_guard.py	sleep	rb.run(["bash", "-c", 'sleep 30 & echo $! > "$1"; sleep 30', "x", pf], "/", 2)	2
+tests/bench/test_retrieval_bench_run_pgid_guard.py	sleep	rc, out, err, secs = rb.run(["bash", "-c", 'sleep 30 & echo $! > "$1"; exit 0', "x", pf], "/", 10)	1
+tests/bench/test_retrieval_bench_run_pgid_guard.py	sleep	t=time.time(); rc,out,err,secs = rb.run(["bash","-c","sleep 30 & sleep 30"], "/", 2)	2
+tests/bench/test_retrieval_bench_run_pgid_guard.py	sleep	time.sleep(0.05)	1
+tests/bench/test_retrieval_bench_run_pgid_guard.py	sleep	time.sleep(0.1)	1
+tests/bench/test_retrieval_bench_run_pgid_guard.py	timeout	`p.wait(0.0001)`) then fails every time; with a prompt death it survived or not by timing (review of 91356a6a, F6)."""	1
+tests/bench/test_retrieval_bench_run_pgid_guard.py	timeout	for _ in range(100):	1
 tests/bench/test_retrieval_benchmark.sh	timeout	timeout -k 15 $(( N * 60 + 600 )) python3 "$BENCH" --project "$ROOT" --golden "$GOLDEN" \	1
 tests/challenges/test_challenges.sh	timeout	( cd "$HARNESS_DIR" && timeout -k 15 600 env GOPROXY=off go build -o "$HARNESS" . ) >"$SB/harness-build.log" 2>&1	2
 tests/challenges/test_challenges.sh	timeout	( cd "$HARNESS_DIR" && timeout -k 15 600 go build -o "$HARNESS" . ) >"$SB/harness-build2.log" 2>&1 && HRC=0 || HRC=$?	2
@@ -2028,6 +2063,44 @@ tests/challenges/test_challenges.sh	timeout	( cd "$SUB" && timeout -k 15 900 env
 tests/challenges/test_challenges.sh	timeout	( cd "$SUB" && timeout -k 15 900 go build ./... ) >"$SB/gobuild2.log" 2>&1 && BRC=0 || BRC=$?	2
 tests/challenges/test_challenges.sh	timeout	timeout -k 10 120 "$HARNESS" --validate-only "$SB/mut-duplicate.bank.json" >"$SB/mut2.log" 2>&1	2
 tests/challenges/test_challenges.sh	timeout	timeout -k 10 300 "$HARNESS" --root "$ROOT" --bank "$bank" "$@" >"$out" 2>&1	2
+tests/constitution/test_gate_timing_store.sh	sleep	hang) sleep 20; exit 0 ;;	1
+tests/constitution/test_gate_timing_store.sh	sleep	mk hang.sh 'sleep 20; exit 0'	1
+tests/constitution/test_gate_timing_store.sh	sleep	mk inner124.sh 'timeout 0.2 sleep 5; exit $?'	1
+tests/constitution/test_gate_timing_store.sh	sleep	mk longcheck.sh 'echo $$ > "${PIDF:?}"; sleep 60; exit 0'	1
+tests/constitution/test_gate_timing_store.sh	sleep	mk longcheck2.sh 'sleep 30; exit 0'	1
+tests/constitution/test_gate_timing_store.sh	sleep	mk pipehold.sh '( sleep 6 ) & printf "PASS pipehold\n"; exit 0'	1
+tests/constitution/test_gate_timing_store.sh	sleep	mk survivor.sh '( trap "" TERM; exec sleep 40 ) & echo $! > "${PIDF:?}"; sleep 40'	2
+tests/constitution/test_gate_timing_store.sh	sleep	mk termproof.sh 'trap "" TERM; sleep 20; exit 0'	1
+tests/constitution/test_gate_timing_store.sh	sleep	mk termproof2.sh 'trap "" TERM; sleep 20; exit 0'	1
+tests/constitution/test_gate_timing_store.sh	sleep	sleep 1	1
+tests/constitution/test_gate_timing_store.sh	sleep	termproof) trap '' TERM; sleep 20; exit 0 ;;	1
+tests/constitution/test_gate_timing_store.sh	sleep	time.sleep(0.001)	1
+tests/constitution/test_gate_timing_store.sh	sleep	time.sleep(0.1)	1
+tests/constitution/test_gate_timing_store.sh	sleep	time.sleep(0.3)	1
+tests/constitution/test_gate_timing_store.sh	sleep	time.sleep(0.5)	1
+tests/constitution/test_gate_timing_store.sh	sleep	time.sleep(1)	1
+tests/constitution/test_gate_timing_store.sh	timeout	PATH="$tmpd/gnubin:$PATH" run "$tmpd/r-hang.tsv" --timeout 1 --timing-store off	1
+tests/constitution/test_gate_timing_store.sh	timeout	PATH="$tmpd/gnubin:$PATH" run "$tmpd/r-term.tsv" --timeout 1 --timing-store off	1
+tests/constitution/test_gate_timing_store.sh	timeout	case "$OUT" in *'SWEEP-RESULT|FAIL|'*'|timeout=1'*) ok "T2 SWEEP-RESULT FAIL with timeout=1" ;; *) bad "T2 SWEEP-RESULT wrong: $(printf '%s' "$OUT" | grep SWEEP-RESULT)" ;; esac	2
+tests/constitution/test_gate_timing_store.sh	timeout	for _ in range(100):	1
+tests/constitution/test_gate_timing_store.sh	timeout	good2='{"ts":"t","check_id":"A","kind":"gate","runner":"r","tier":"untiered","verdict":"PASS","rc":0,"wall_ms":7,"timeout_s":9,"head":"h"}'	1
+tests/constitution/test_gate_timing_store.sh	timeout	good3='{"ts":"t","check_id":"A","kind":"gate","runner":"r","tier":"untiered","verdict":"TIMEOUT","rc":124,"wall_ms":9,"timeout_s":9,"head":"h"}'	1
+tests/constitution/test_gate_timing_store.sh	timeout	good='{"ts":"t","check_id":"A","kind":"gate","runner":"r","tier":"untiered","verdict":"PASS","rc":0,"wall_ms":5,"timeout_s":9,"head":"h"}'	1
+tests/constitution/test_gate_timing_store.sh	timeout	mk inner124.sh 'timeout 0.2 sleep 5; exit $?'	1
+tests/constitution/test_gate_timing_store.sh	timeout	rc = p.wait(timeout=20)	1
+tests/constitution/test_gate_timing_store.sh	timeout	run "$tmpd/r-hang.tsv" --timeout 1 --timing-store "$STORE"	2
+tests/constitution/test_gate_timing_store.sh	timeout	run "$tmpd/r-i124.tsv" --timeout 30 --timing-store off	1
+tests/constitution/test_gate_timing_store.sh	timeout	run "$tmpd/r-ok.tsv" --timeout 77 --timing-store "$STORE"	1
+tests/constitution/test_gate_timing_store.sh	timeout	run "$tmpd/r-pipe.tsv" --timeout 30 --timing-store "$STORE"	1
+tests/constitution/test_gate_timing_store.sh	timeout	run "$tmpd/r-sk.tsv" --timeout 30 --timing-store off	1
+tests/constitution/test_gate_timing_store.sh	timeout	run "$tmpd/r-surv.tsv" --timeout 1 --timing-store off	1
+tests/constitution/test_gate_timing_store.sh	timeout	run "$tmpd/r-term.tsv" --timeout 1 --timing-store "$STORE"	1
+tests/constitution/test_gate_timing_store.sh	timeout	slow='{"ts":"t","check_id":"B","kind":"gate","runner":"r","tier":"heavy","verdict":"TIMEOUT","rc":124,"wall_ms":900000,"timeout_s":900,"head":"h"}'	1
+tests/constitution/test_gate_timing_store.sh	timeout	t0=$(date +%s); OUT="$(bash "$bsweep" --root "$tmpd/bi" --registry "$tmpd/bi-hang.tsv" --quiet --timeout 1 --timing-store off 2>&1 </dev/null)"; RC=$?; WALL=$(( $(date +%s) - t0 ))	1
+tests/constitution/test_gate_timing_store.sh	timeout	t0=$(date +%s); OUT="$(bash "$bsweep" --root "$tmpd/bi" --registry "$tmpd/bi-term.tsv" --quiet --timeout 1 --timing-store off 2>&1 </dev/null)"; RC=$?; WALL=$(( $(date +%s) - t0 ))	1
+tests/constitution/test_gate_timing_store.sh	timeout	try: p.wait(timeout=20)	1
+tests/constitution/test_gate_timing_store.sh	timeout	{ printf 'check_id\trule\tkind\trunner\tpaired_test\tnotes\targs\n'; i=0; while [ $i -lt 20 ]; do printf 'ZZ-C%02d\t§t\tgate\t%s\t-\tn\t-\n' "$i" "$tmpd/fast.sh"; i=$((i + 1)); done; } > "$tmpd/r-many.tsv"	1
+tests/constitution/test_gate_timing_store_mutation.sh	timeout	timeout 300 bash "$tmpd/$1/tests/constitution/test_gate_timing_store.sh" >"$tmpd/$1.out" 2>&1	1
 tests/constitution/test_verify_all_constitution_rules_mutation.sh	timeout	if timeout 600 bash "$ROOT/$paired" > "$tmpd/paired.out" 2>&1; then	1
 tests/constitution_cmd/test_constitution_cmd.sh	timeout	CONSTITUTION_CMD_GATE_TIMEOUT=1 run "$EA" gates run cm_slow_gate	1
 tests/constitution_cmd/test_constitution_cmd.sh	timeout	CONSTITUTION_CMD_GATE_TIMEOUT=600 run "$EA" gates run cm_demo_gate; check "gate timeout 600 ok" test $RC -eq 0	2
@@ -2070,6 +2143,20 @@ tests/deepwiki/test_deepwiki_hook_wiring.sh	sleep	while [ ! -s "$urlf" ] && [ "$
 tests/deepwiki/test_deepwiki_hook_wiring.sh	timeout	HOOK_OUT="$(cd "$p" && env CONST_DIR="$c" PROJECT_ROOT="$p" DEEPWIKI_TIMEOUT=10 "$@" \	1
 tests/deepwiki/test_deepwiki_hook_wiring.sh	timeout	threading.Event().wait(1)	1
 tests/deepwiki/test_deepwiki_hook_wiring.sh	timeout	timeout 120 bash "$c/scripts/post_update_hook.sh" --project-root "$p" 2>"$err")"	1
+tests/deps/test_pdftotext_setup_dependency.sh	sleep	'hang:sleep 60' 'link:true' 'link:false'; do	1
+tests/deps/test_pdftotext_setup_dependency.sh	sleep	'silent:exit 0' 'exit127:exit 127' 'hang:echo $$ > "$SD_TEST_PIDF"; exec sleep 40' 'grandchild:sleep 41 & echo $! > "$SD_TEST_GCF"; wait'; do	2
+tests/deps/test_pdftotext_setup_dependency.sh	sleep	lp="$(cat "$gcf")"; sleep 0.5	1
+tests/deps/test_pdftotext_setup_dependency.sh	sleep	lp="$(cat "$pidf")"; sleep 0.5	1
+tests/deps/test_pdftotext_setup_dependency.sh	sleep	mkdir -p "$FB/termign"; printf '#!/bin/sh\ntrap "" TERM\nexec sleep 30\n' > "$FB/termign/pdftotext"; chmod +x "$FB/termign/pdftotext"	1
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	&& ok "$1: SD_PROBE_TIMEOUT=1.5 accepted, caller continues (PATH ${lp##*/})" || no "$1: SD_PROBE_TIMEOUT=1.5 broke the probe or the caller (PATH ${lp##*/})"	2
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	&& ok "$1: a hang is cut at SD_PROBE_TIMEOUT=1.5 in $(( SECONDS - t2 ))s (PATH ${lp##*/})" || no "$1: fractional timeout did not bound the hang (PATH ${lp##*/})"	1
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	( PATH="$FB/$fbn:$NOTM"; export SD_TEST_PIDF="$pidf" SD_TEST_GCF="$gcf"; SD_PROBE_TIMEOUT=2; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable; echo "$?" ) 2>/dev/null | grep -qx 1 \	1
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	( PATH="$FB/good:$lp"; SD_PROBE_TIMEOUT=1.5; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable; echo "after rc=$?" ) 2>&1 | grep -qx 'after rc=0' \	1
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	for cf in 'TMPDIR=/nonexistent/sd-probe-dir' 'SD_PROBE_TIMEOUT=abc' 'SD_PROBE_TIMEOUT=-1' 'SD_PROBE_TIMEOUT=0' 'SD_PROBE_TIMEOUT=0.0' 'SD_PROBE_TIMEOUT=1.2.3'; do	4
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	local t0 t1; t0=$SECONDS; ( PATH="$SB/hang:$PATH_ABSENT"; SD_PROBE_TIMEOUT=2; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable ) >/dev/null 2>&1; t1=$((SECONDS - t0))	1
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	out="$(SD_PROBE_TIMEOUT=2 bash "$M/tests/deps/t.sh" 2>&1)"; rc=$?	1
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	t2=$SECONDS; ( PATH="$FB/termign:$NOPDF"; SD_PROBE_TIMEOUT=2; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable ) >/dev/null 2>&1; t3=$((SECONDS - t2))	1
+tests/deps/test_pdftotext_setup_dependency.sh	timeout	t2=$SECONDS; ( PATH="$SB/hang:$lp"; SD_PROBE_TIMEOUT=1.5; . "$D/const/scripts/lib/setup_dependencies.sh"; sd_pdftotext_usable; echo "after rc=$?" ) 2>&1 | grep -qx 'after rc=1' \	1
 tests/extensions/test_attacks.sh	timeout	mkext "$SB/dc" dc; python3 -I -c 'import os,sys; [os.makedirs(os.path.join(sys.argv[1],"d","x%04d"%i)) for i in range(2100)]' "$SB/dc"	1
 tests/extensions/test_pi_render_budget_mutation.sh	timeout	if timeout 600 bash "$SUITE" >"$SB/baseline.log" 2>&1; then	1
 tests/extensions/test_pi_render_budget_mutation.sh	timeout	timeout 600 bash "$SUITE" >"$SB/$label.suite.log" 2>&1; then	1
@@ -2686,8 +2773,125 @@ tests/lib/test_heavy_suite_slot.sh	sleep	source "$LIB"; heavy_suite_acquire "h$i
 tests/lib/test_heavy_suite_slot.sh	timeout	out=$( export HEAVY_SUITE_LOCK_DIR="$d" HEAVY_SUITE_SLOTS=1 HEAVY_SUITE_WAIT_S=1	1
 tests/lib/test_heavy_suite_slot.sh	timeout	out=$( export HEAVY_SUITE_LOCK_DIR="$d" HEAVY_SUITE_SLOTS=1 HEAVY_SUITE_WAIT_S=2	2
 tests/lib/test_heavy_suite_slot.sh	timeout	out=$( export HEAVY_SUITE_LOCK_DIR="$d" HEAVY_SUITE_SLOTS=2 HEAVY_SUITE_WAIT_S=1	1
-tests/lib/test_storage_budget.sh	memory	rc_is "T2 floor = free+1MiB (violated) -> exit 1" "$rc" 1	1
-tests/lib/test_storage_budget.sh	memory	rc_is "T3 floor = free-1MiB (satisfied with headroom) -> exit 0" "$rc" 0	1
+tests/lib/test_scratch_root.sh	memory	F="STORAGE_FLOOR_MIN_BYTES=1024"	1
+tests/lib/test_scratch_root.sh	memory	d="$(run TMPDIR="$OKD" DF_AVAIL=1000000 DF_SIZE=2000000 STORAGE_FLOOR_MIN_BYTES=400000 -- tst_ 600000)"; rc=$?	1
+tests/lib/test_scratch_root.sh	memory	d="$(run TMPDIR="$OKD" DF_AVAIL=1000000 DF_SIZE=2000000 STORAGE_FLOOR_MIN_BYTES=400000 -- tst_ 600001)"; rc=$?	1
+tests/lib/test_scratch_root.sh	memory	d="$(run TMPDIR="$OKD" DF_AVAIL=1500000 DF_SIZE=99999999999999999999 STORAGE_FLOOR_MIN_BYTES=1024 STORAGE_FLOOR_PCT=50 -- tst_ 1)"; rc=$?	1
+tests/lib/test_scratch_root.sh	memory	d="$(run TMPDIR="$OKD" DF_AVAIL=399999 DF_SIZE=2000000 STORAGE_FLOOR_MIN_BYTES=400000 -- tst_ 0)"; rc=$?	1
+tests/lib/test_scratch_root.sh	memory	d="$(run TMPDIR="$OKD" DF_AVAIL=400000 DF_SIZE=2000000 STORAGE_FLOOR_MIN_BYTES=400000 -- tst_ 0)"; rc=$?	1
+tests/lib/test_scratch_root.sh	memory	d="$(run TMPDIR="$OKD" DF_AVAIL=99999999999999999999 DF_SIZE=2000000 STORAGE_FLOOR_MIN_BYTES=1024 -- tst_ 1024)"; rc=$?	1
+tests/lib/test_scratch_root.sh	memory	d="$(run TMPDIR="$OKD" STORAGE_FLOOR_MIN_BYTES=999999999999999999 -- tst_ 0)"; rc=$?	1
+tests/lib/test_scratch_root.sh	memory	d="$(run TMPDIR=/tmp HELIX_WORK_DIR="$WORK" STORAGE_FLOOR_MIN_BYTES=999999999999999 -- tst_ 1024)"; rc=$?	1
+tests/lib/test_scratch_root.sh	memory	printf 'STORAGE_FLOOR_MIN_BYTES=1024\nSTORAGE_FLOOR_MIN_BYTES=999999999999999\n' >"$REPO/config/scratch_work.conf"	2
+tests/lib/test_scratch_root.sh	memory	printf 'STORAGE_FLOOR_MIN_BYTES=999999999999999\n' >"$REPO/config/scratch_work.conf"	1
+tests/lib/test_scratch_root.sh	memory	printf 'STORAGE_FLOOR_MIN_BYTES=999999999999999\nSTORAGE_FLOOR_MIN_BYTES=1024\n' >"$REPO/config/scratch_work.conf"	2
+tests/lib/test_scratch_root_mutations.py	parallelism	jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 1	1
+tests/lib/test_scratch_root_mutations.py	sleep	lead = subprocess.Popen(["sh", "-c", "env -u SR_TAG sleep 120 & exec sleep 120"], env={"PATH": os.environ["PATH"], "SR_TAG": tag}, start_new_session=True)	2
+tests/lib/test_scratch_root_mutations.py	sleep	reap_adopted(); reaped = not pathlib.Path("/proc", str(gpid)).exists(); time.sleep(0.05)	1
+tests/lib/test_scratch_root_mutations.py	sleep	reap_adopted(); time.sleep(0.05)	1
+tests/lib/test_scratch_root_mutations.py	sleep	time.sleep(0.05)	4
+tests/lib/test_scratch_root_mutations.py	sleep	time.sleep(0.1)	1
+tests/lib/test_scratch_root_mutations.py	sleep	time.sleep(0.2)	1
+tests/lib/test_scratch_root_mutations.py	sleep	time.sleep(0.2); reap_adopted() # S2-3: the killed orphans are zombies of this runner (subreaper) until reaped	1
+tests/lib/test_scratch_root_mutations.py	sleep	time.sleep(600)	1
+tests/lib/test_scratch_root_mutations.py	timeout	b.wait(5)	2
+tests/lib/test_scratch_root_mutations.py	timeout	c.wait(5)	2
+tests/lib/test_scratch_root_mutations.py	timeout	canary["exact"].wait(5)	1
+tests/lib/test_scratch_root_mutations.py	timeout	env=shim_env({"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)}, shl, True), capture_output=True, text=True, timeout=60)	1
+tests/lib/test_scratch_root_mutations.py	timeout	for _ in range(10): # a signal reaches its target a moment after the call: wait for a SILENT group signal to show (a zombie counts, N3)	1
+tests/lib/test_scratch_root_mutations.py	timeout	for _ in range(50): # the shell forks the untagged sleep a moment after start	1
+tests/lib/test_scratch_root_mutations.py	timeout	for _ in range(60):	1
+tests/lib/test_scratch_root_mutations.py	timeout	gpid = int(kid.stdout.readline().strip()); kid.wait(10)	1
+tests/lib/test_scratch_root_mutations.py	timeout	harness_kill(r.pid, signal.SIGKILL); r.wait(10) # the uncatchable kill of the stand-in runner (our own child, pid read back from Popen)	1
+tests/lib/test_scratch_root_mutations.py	timeout	p = run_child(cmd, timeout=600, cwd=str(libdir), env=dict(env, SR_LIB_DIR=str(libdir))) # cwd = the mutant's own copy: a mutant that removes '' or a relative path can never reach the checkout	1
+tests/lib/test_scratch_root_mutations.py	timeout	p = subprocess.run([sys.executable, "-I", "-c", code, json.dumps(calls)], env=e, capture_output=True, text=True, timeout=60)	1
+tests/lib/test_scratch_root_mutations.py	timeout	p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), str(U), str(T), str(L), str(sig)], env=shim_env(env, shl, True), capture_output=True, text=True, timeout=60)	1
+tests/lib/test_scratch_root_mutations.py	timeout	q = subprocess.run([sys.executable, "-I", "-c", code2, str(pf), str(rec), json.dumps(table)], env=shim_env(env, shb, False), capture_output=True, text=True, timeout=60)	1
+tests/lib/test_scratch_root_mutations.py	timeout	q.wait(5)	1
+tests/lib/test_scratch_root_mutations.py	timeout	tagged_one.wait(5); lead.wait(5)	2
+tests/lib/test_scratch_root_mutations.py	timeout	zs.kill(); zs.wait(5)	1
+tests/lib/test_scratch_root_py.py	sleep	"grace": 'trap \'sleep 1; echo cleaned > "$1/marker"; exit 0\' TERM; sleep 300 & echo $! > "$1/gpid"; wait',	2
+tests/lib/test_scratch_root_py.py	sleep	"regrow": 'trap \'sleep 300 & echo $! > "$1/gpid"; wait\' TERM; echo r > "$1/ready"; while :; do sleep 0.2; done',	2
+tests/lib/test_scratch_root_py.py	sleep	"stubborn": 'trap "" TERM; echo $$ > "$1/gpid"; while :; do sleep 0.2; done',	1
+tests/lib/test_scratch_root_py.py	sleep	"tree": 'sleep 300 & echo $! > "$1/gpid"; wait',	1
+tests/lib/test_scratch_root_py.py	sleep	b = subprocess.Popen(["bash", "-c", 'sleep 300 & echo $! > "$1/sib"; "$2" -I "$3" "$4" "$5"; echo $? > "$1/prc"', "x",	1
+tests/lib/test_scratch_root_py.py	sleep	c = subprocess.Popen(["bash", "-c", "while :; do echo x > %s/f$RANDOM; sleep 0.05; done" % b], start_new_session=True)	1
+tests/lib/test_scratch_root_py.py	sleep	c = subprocess.Popen(["bash", "-c", "while :; do sleep 0.2; done"], start_new_session=True)	1
+tests/lib/test_scratch_root_py.py	sleep	odd = box / "s) odd name"; odd.write_text("#!/bin/sh\nwhile :; do sleep 1; done\n"); odd.chmod(0o755)	1
+tests/lib/test_scratch_root_py.py	sleep	orph = subprocess.Popen(["bash", "-c", "sleep 300 & wait"], env=dict(env), start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)	1
+tests/lib/test_scratch_root_py.py	sleep	p = start("child"); b = line(p); cpid = int(line(p)); time.sleep(0.3)	1
+tests/lib/test_scratch_root_py.py	sleep	p = start("deep2catch"); b1 = line(p); b2 = line(p); time.sleep(0.5); p.send_signal(signal.SIGTERM); out, err = p.communicate(timeout=60)	1
+tests/lib/test_scratch_root_py.py	sleep	p = start("deep2sig"); b1 = line(p); b2 = line(p); time.sleep(0.5); p.send_signal(signal.SIGTERM); rc = p.wait(60)	1
+tests/lib/test_scratch_root_py.py	sleep	p = start("nobase"); b1 = line(p); b2 = line(p); cpid = int(line(p)); p.wait(30); time.sleep(0.5)	1
+tests/lib/test_scratch_root_py.py	sleep	p = start("ro_parent"); b = line(p); time.sleep(0.2); p.send_signal(signal.SIGTERM); rc = p.wait(20)	1
+tests/lib/test_scratch_root_py.py	sleep	p = start("sleep"); b = line(p); time.sleep(0.2); p.send_signal(sig); rc = p.wait(15)	1
+tests/lib/test_scratch_root_py.py	sleep	p = start("thread", THREAD_THEN_MAIN="1"); b1 = line(p); b2 = line(p); time.sleep(0.3); p.send_signal(signal.SIGTERM); rc = p.wait(30)	1
+tests/lib/test_scratch_root_py.py	sleep	p = start("twosig"); b1 = line(p); b2 = line(p); time.sleep(0.3); p.send_signal(signal.SIGTERM); rc = p.wait(30)	1
+tests/lib/test_scratch_root_py.py	sleep	p.send_signal(signal.SIGTERM); p.wait(15); time.sleep(0.6)	1
+tests/lib/test_scratch_root_py.py	sleep	print("SURVIVED", flush=True); time.sleep(8)	1
+tests/lib/test_scratch_root_py.py	sleep	time.sleep(0.02)	1
+tests/lib/test_scratch_root_py.py	sleep	time.sleep(0.05)	1
+tests/lib/test_scratch_root_py.py	sleep	time.sleep(0.2)	4
+tests/lib/test_scratch_root_py.py	sleep	time.sleep(0.4)	1
+tests/lib/test_scratch_root_py.py	sleep	time.sleep(0.5)	1
+tests/lib/test_scratch_root_py.py	sleep	time.sleep(5)	1
+tests/lib/test_scratch_root_py.py	sleep	time.sleep(60)	5
+tests/lib/test_scratch_root_py.py	timeout	b.wait(timeout=60)	1
+tests/lib/test_scratch_root_py.py	timeout	d.terminate(); d.wait(5)	1
+tests/lib/test_scratch_root_py.py	timeout	for _ in range(40):	1
+tests/lib/test_scratch_root_py.py	timeout	oc.kill(); oc.wait(5)	1
+tests/lib/test_scratch_root_py.py	timeout	ok(reap(tag) == 0 and not tagged_pids(tag) and orph.wait(5) is not None, "reaper: every tagged process is killed, none is left")	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("blind", HELIX_WORK_DIR=None, TMPDIR="/tmp"); p.wait(20)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("blind", STORAGE_FLOOR_MIN_BYTES="999999999999999"); out, err = p.communicate(timeout=20)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("copy"); b = line(p); p.communicate(timeout=20)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("deep2"); b1 = line(p); b2 = line(p); rc = p.wait(60)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("deep2catch"); b1 = line(p); b2 = line(p); time.sleep(0.5); p.send_signal(signal.SIGTERM); out, err = p.communicate(timeout=60)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("deep2sig"); b1 = line(p); b2 = line(p); time.sleep(0.5); p.send_signal(signal.SIGTERM); rc = p.wait(60)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("exit"); b = line(p); rc = p.wait(15)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("forkmake"); out, err = p.communicate(timeout=30)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("linkdir", PROBE_OUT=str(fprivate)); b = line(p); p.communicate(timeout=20)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("nobase"); b1 = line(p); b2 = line(p); cpid = int(line(p)); p.wait(30); time.sleep(0.5)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("ro_parent"); b = line(p); time.sleep(0.2); p.send_signal(signal.SIGTERM); rc = p.wait(20)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("skip", HELIX_WORK_DIR="/tmp/sr_no", TMPDIR="/tmp"); out, err = p.communicate(timeout=20)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("skip", HELIX_WORK_DIR=None, TMPDIR="/tmp"); out, err = p.communicate(timeout=20)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("skipcopy", HELIX_WORK_DIR=None, TMPDIR="/tmp"); out, err = p.communicate(timeout=20)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("sleep"); b = line(p); time.sleep(0.2); p.send_signal(sig); rc = p.wait(15)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("thread"); b1 = line(p); rc = p.wait(30)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("thread", THREAD_THEN_MAIN="1"); b1 = line(p); b2 = line(p); time.sleep(0.3); p.send_signal(signal.SIGTERM); rc = p.wait(30)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("two"); b1 = line(p); b2 = line(p); rc = p.wait(30)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start("twosig"); b1 = line(p); b2 = line(p); time.sleep(0.3); p.send_signal(signal.SIGTERM); rc = p.wait(30)	1
+tests/lib/test_scratch_root_py.py	timeout	p = start(mode); out, err = p.communicate(timeout=30)	1
+tests/lib/test_scratch_root_py.py	timeout	p.send_signal(signal.SIGTERM); p.wait(15); time.sleep(0.6)	1
+tests/lib/test_scratch_root_py.py	timeout	p.terminate(); p.wait(10)	1
+tests/lib/test_scratch_root_py.py	timeout	sl.kill(); sl.wait(5)	1
+tests/lib/test_scratch_root_py.py	timeout	stranger.terminate(); stranger.wait(5)	1
+tests/lib/test_scratch_root_py.py	timeout	untagged.terminate(); untagged.wait(5)	1
+tests/lib/test_scratch_root_runner_mutants.py	timeout	env=env_for(h), timeout=1800, cwd=str(h))	1
+tests/lib/test_scratch_root_runner_mutants.py	timeout	env={"PATH": os.environ["PATH"], "HOME": str(h), "TMPDIR": str(h), "HELIX_WORK_DIR": str(h)}, cwd=str(ROOT), timeout=300)	1
+tests/lib/test_scratch_root_runner_mutants.py	timeout	p = subprocess.run([sys.executable, "-I", str(m / R), flag], capture_output=True, text=True, env=env_for(h), timeout=300, cwd=str(h))	1
+tests/lib/test_scratch_root_runner_mutants.py	timeout	p = subprocess.run([sys.executable, "-I", str(m / T)], capture_output=True, text=True, env=e, timeout=900, cwd=str(h))	2
+tests/lib/test_scratch_root_runner_mutants.py	timeout	p = subprocess.run([sys.executable, "-I", str(run), flag], capture_output=True, text=True, env=env_for(h), timeout=300, cwd=str(h))	1
+tests/lib/test_storage_budget.sh	memory	case "$(fx FAKE_DF_AVAIL=45 FAKE_DU_GNU=1 STORAGE_FLOOR_MIN_BYTES=5 -- "storage_preflight / '$SCRATCH' 0050" 2>/dev/null)" in *"budget_bytes = 50"*) ok "T11 preflight reports the budget normalised (50)" ;; *) nok "T11 preflight reports the 	2
+tests/lib/test_storage_budget.sh	memory	eq "T11 a 20-digit df avail never passes a floor" "$(mk 'storage_check_floor /' FAKE_DF_AVAIL=99999999999999999999 FAKE_DF_KAVAIL=x STORAGE_FLOOR_MIN_BYTES=5)" 3	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor 0 with free 0 is satisfied" "$(mk 'storage_check_floor /' FAKE_DF_AVAIL=0 STORAGE_FLOOR_MIN_BYTES=0)" 0	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor 000 is zero" "$(fx FAKE_DF_AVAIL=1 STORAGE_FLOOR_MIN_BYTES=000 -- 'storage_floor_bytes /' 2>/dev/null)" 0	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor 050 prints the normalised 50" "$(fx FAKE_DF_AVAIL=1 STORAGE_FLOOR_MIN_BYTES=050 -- 'storage_floor_bytes /' 2>/dev/null)" 50	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor 050 with free 45 is violated (decimal 50)" "$(mk 'storage_check_floor /' FAKE_DF_AVAIL=45 STORAGE_FLOOR_MIN_BYTES=050)" 1	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor 050 with free 49 is violated" "$(mk 'storage_check_floor /' FAKE_DF_AVAIL=49 STORAGE_FLOOR_MIN_BYTES=050)" 1	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor 050 with free 50 is satisfied" "$(mk 'storage_check_floor /' FAKE_DF_AVAIL=50 STORAGE_FLOOR_MIN_BYTES=050)" 0	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor 08 (invalid in octal) with free 7 is violated" "$(mk 'storage_check_floor /' FAKE_DF_AVAIL=7 STORAGE_FLOOR_MIN_BYTES=08)" 1	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor of 18 digits behind leading zeros (0 x 12 + 6 digits) is accepted" "$(mk 'storage_check_floor /' FAKE_DF_AVAIL=45 STORAGE_FLOOR_MIN_BYTES=0000000000000000000000050)" 1	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 floor of exactly 18 digits is accepted and violated" "$(mk 'storage_check_floor /' FAKE_DF_AVAIL=45 STORAGE_FLOOR_MIN_BYTES=999999999999999999)" 1	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 preflight with a 20-digit budget is a configuration error (2)" "$(mk "storage_preflight / '$SCRATCH' 99999999999999999999" FAKE_DF_AVAIL=45 FAKE_DU_GNU=1 STORAGE_FLOOR_MIN_BYTES=5)" 2	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 preflight with a 20-digit du total is cannot-determine (3)" "$(mk "storage_preflight / '$SCRATCH' 5" FAKE_DF_AVAIL=45 FAKE_DU_GNU=99999999999999999999 STORAGE_FLOOR_MIN_BYTES=5)" 3	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 preflight with budget 050 and used 049 is satisfied" "$(mk "storage_preflight / '$SCRATCH' 050" FAKE_DF_AVAIL=45 FAKE_DU_GNU=049 STORAGE_FLOOR_MIN_BYTES=5)" 0	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 preflight with budget 050 and used 051 is violated" "$(mk "storage_preflight / '$SCRATCH' 050" FAKE_DF_AVAIL=45 FAKE_DU_GNU=051 STORAGE_FLOOR_MIN_BYTES=5)" 1	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 preflight with floor 050, free 45 is violated" "$(mk "storage_preflight / '$SCRATCH' 100" FAKE_DF_AVAIL=45 FAKE_DU_GNU=1 STORAGE_FLOOR_MIN_BYTES=050)" 1	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 preflight with free equal to the floor is satisfied" "$(mk "storage_preflight / '$SCRATCH' 100" FAKE_DF_AVAIL=45 FAKE_DU_GNU=1 STORAGE_FLOOR_MIN_BYTES=45)" 0	1
+tests/lib/test_storage_budget.sh	memory	eq "T11 preflight with usage equal to the budget is satisfied" "$(mk "storage_preflight / '$SCRATCH' 050" FAKE_DF_AVAIL=45 FAKE_DU_GNU=50 STORAGE_FLOOR_MIN_BYTES=5)" 0	1
+tests/lib/test_storage_budget.sh	memory	fx FAKE_DF_AVAIL=7340032 STORAGE_FLOOR_MIN_BYTES=7340032 -- 'storage_check_floor /' >/dev/null 2>&1; rc=$?	1
+tests/lib/test_storage_budget.sh	memory	fx FAKE_DF_AVAIL=7340032 STORAGE_FLOOR_MIN_BYTES=7340033 -- 'storage_check_floor /' >/dev/null 2>&1; rc=$?	1
+tests/lib/test_storage_budget.sh	memory	fx FAKE_DF_AVAIL=7340032 STORAGE_FLOOR_MIN_BYTES=7340033 -- 'storage_preflight /' >/dev/null 2>&1; rc=$?	1
 tests/lib/test_tmp_sweep_guard.sh	sleep	for _ in $(seq 1 50); do [ -e "$nd/started" ] && break; sleep 0.1; done	1
 tests/lib/test_tmp_sweep_guard.sh	sleep	for _ in $(seq 1 50); do [ -e "$nd2/started" ] && break; sleep 0.1; done	1
 tests/lib/test_tmp_sweep_guard.sh	sleep	for _i in $(seq 1 "$tries"); do [ -e "$case/started" ] && break; sleep 0.1; done	1
@@ -3018,10 +3222,12 @@ tests/test_run_full_suite.sh	sleep	lp=$!; sleep 1.5	1
 tests/test_run_full_suite.sh	sleep	sut "$I" tests/a/test_hold.sh 'sleep 4' 'echo "passed=1 failed=0"'; gen "$I"	1
 tests/test_run_full_suite.sh	sleep	sut "$L" tests/a/test_leak.sh "bash -c 'exec -a $M2 sleep 300' </dev/null >/dev/null 2>&1 &" \	1
 tests/test_run_full_suite.sh	sleep	sut "$TO" tests/a/test_slow.sh "bash -c 'trap \"\" TERM; exec -a $M1 sleep 300' </dev/null >/dev/null 2>&1 &" 'sleep 60'	2
+tests/test_run_full_suite.sh	timeout	( cd "$TT" && X=1 timeout 600 python3 -m unittest tests.test_u3 )	1
 tests/test_run_full_suite.sh	timeout	chk "--timeout 0 refused" "$RC" "2"	1
 tests/test_run_full_suite.sh	timeout	gen "$B"; run "$B" "$T/o_lie" --include-heavy --timeout 20	1
 tests/test_run_full_suite.sh	timeout	gen "$E"; FSR_PROBE_LEAK=1 XDG_CONFIG_HOME=/nonexistent/cfg run "$E" "$T/o_env" --include-heavy --timeout 20	1
 tests/test_run_full_suite.sh	timeout	gen "$E"; FSR_PROBE_LEAK=1 run "$E" "$T/o_env2" --include-heavy --timeout 20 --env-extra FSR_PROBE_LEAK	1
+tests/test_run_full_suite.sh	timeout	gen "$E"; HELIX_WORK_DIR=/declared/wd HELIX_WORK_VOLUMES=/declared/v1:/declared/v2 HELIX_WORK_DIR_FILE=/declared/file HELIX_OTHER_PROBE=1 run "$E" "$T/o_env3" --include-heavy --timeout 20	1
 tests/test_run_full_suite.sh	timeout	gen "$Gm"; run "$Gm" "$T/o_go" --include-heavy --timeout 300	1
 tests/test_run_full_suite.sh	timeout	gen "$L"; run "$L" "$T/o_leak" --include-heavy --timeout 20	1
 tests/test_run_full_suite.sh	timeout	gen "$TO"; run "$TO" "$T/o_to" --include-heavy --timeout 2	1
