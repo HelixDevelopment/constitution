@@ -92,14 +92,23 @@ scen() {
   mk e-boundary; echo "/home/${U}2/p" >"$R/n.txt"; cm "x$TR"; run; want e-boundary 0 e-userpath PASS
   mk e5-left-boundary; echo "mail x${U}@example.invalid" >"$R/n.txt"; cm "x$TR"; run; want e5-left-boundary 0 e-userpath PASS
   mk e8-boundary; echo ok >"$R/x${U}y.txt"; cm "x$TR"; run; want e8-boundary 0 e-userpath PASS
-  # e8 boundary table: every boundary kind (path start, path end, '/', '.', '-', '_') is a bad case, alphanumerics are good
-  local bl br bn=0
-  for bl in "" a. a- a_; do for br in "" .b -b _b; do
-    bn=$((bn+1)); mk "e8t$bn"; mkdir -p "$R/d"; echo ok >"$R/d/$bl$U$br"; cm "x$TR"; run; want "e8-table-$bn" 1 e-userpath FAIL e8
+  # e8 boundary table, ONE repo and ONE run, generated from one left x right table: left is path start, '/', '.', '-', '_',
+  # a letter or a digit; right is path end, '/', '.', '-', '_', a letter or a digit. A cell is a finding iff BOTH sides are
+  # non-alphanumeric; every mixed cell is good. The finding set must equal the expected set exactly.
+  local lk rk lv rv path nwant=0 want_set="" got_set
+  mk e8-table
+  for lk in start slash dot dash under alpha digit; do for rk in end slash dot dash under alpha digit; do
+    [ "$lk" = start ] && [ "$rk" = end ] && continue  # a bare '<U>' file cannot coexist with '<U>/x' (own run below)
+    case $lk in start) lv="";; slash) lv="d_$rk/";; dot) lv="p$rk.";; dash) lv="p$rk-";; under) lv="p${rk}_";; alpha) lv="p${rk}a";; digit) lv="p${rk}1";; esac
+    case $rk in end) rv="";; slash) rv="/x";; dot) rv=".b";; dash) rv="-b";; under) rv="_b";; alpha) rv="b";; digit) rv="1";; esac
+    path="$lv$U$rv"; mkdir -p "$R/$(dirname "$path")"; echo ok >"$R/$path"
+    case $lk in alpha|digit) continue;; esac; case $rk in alpha|digit) continue;; esac
+    want_set+="${path//$U/<U>}"$'\n'; nwant=$((nwant+1))
   done; done
-  for bl in a 1; do for br in b 1; do
-    bn=$((bn+1)); mk "e8g$bn"; mkdir -p "$R/d"; echo ok >"$R/d/$bl$U$br"; cm "x$TR"; run; want "e8-good-$bn" 0 e-userpath PASS
-  done; done
+  cm "x$TR"; run
+  got_set=$(sed -nE 's/^FAIL e-userpath (.*) e8: .*/\1/p' <<<"$OUT" | sort)
+  { [ "$RC" -eq 1 ] && [ "$nwant" -ge 16 ] && [ "$got_set" = "$(printf '%s' "$want_set" | sort)" ]; } && ok || ko "e8-table: finding set differs from the expected $nwant bad cells (rc=$RC)"
+  mk e8-bare; echo ok >"$R/$U"; cm "x$TR"; run; want e8-bare 1 e-userpath FAIL e8
   mk e8-start; echo ok >"$R/$U.pub"; cm "x$TR"; run; want e8-start 1 e-userpath FAIL e8
   mk e8-dash; echo ok >"$R/$U-notes.txt"; cm "x$TR"; run; want e8-dash 1 e-userpath FAIL e8
   mk b-coauth-mixed; echo y >"$R/n.txt"; cm "x"$'\n\nRoadmap-Item: CON-PENDING-X\nCo-Authored-by: T <t@example.invalid>'; run; want b-coauth-mixed 0 b-trailer PASS
@@ -180,42 +189,74 @@ scen_needle() {
   for rid in $(grep -oE '^n_[a-g][0-9]\(\)' "$SUT" | sed 's/^n_//; s/()//'); do
     grep -qx "$rid" <<<"$rules" && ok || ko "needle case n_$rid has no rule $rid in the header list"; done
   mk nl-gen; echo y >"$R/n.txt"; cm "x$TR"
-  for rid in $rules; do
+  # ONE layered copy neuters every bad needle case (header rule ids plus the extra e8 cases); needle() does not stop at
+  # the first failure, so ONE needle run must report BLIND for every one of them
+  local ids="$rules e8_dot e8_dash e8_dir" exprs=() lf
+  for rid in $ids; do
     if ! grep -q "^n_$rid() " "$SUT"; then ko "rule $rid has no needle case function n_$rid"; continue; fi
-    sx=$(printf 's#^n_%s() {.*$#n_%s() { echo ok >"$r/ok.txt"; nc "chore: x$NTR"; }#' "$rid" "$rid")
-    if nlay "neut-$rid" "$sx"; then
-      { [ "$RC" -eq 2 ] && grep -qF "(n_$rid):" <<<"$OUT" && grep -qx 'VERDICT: BLIND' <<<"$OUT"; } && ok || ko "needle-neut-$rid: a needle case that no longer fails must give BLIND naming n_$rid (rc=$RC)"; fi
+    exprs+=("$(printf 's#^n_%s() {.*$#n_%s() { echo ok >"$r/ok.txt"; nc "chore: x$NTR"; }#' "$rid" "$rid")")
   done
-  for c in a-email b-trailer c-unfiled d-docrev e-userpath f-conflict g-manifest; do
-    if nlay "inj-$c" "$(inj_expr "$c")"; then
-      { [ "$RC" -eq 2 ] && grep -Eq "^BLIND needle .* rule .*: got FAIL rules '[^']*zz'" <<<"$OUT"; } && ok || ko "needle-inj-$c: an extra rule id on a bad case must give BLIND (exact rule set) (rc=$RC)"
+  if nlay neut-all "${exprs[@]}"; then
+    lf="$T/lay_neut-all/scripts/review/pre_review_checklist.sh"
+    [ "$RC" -eq 2 ] && grep -qx 'VERDICT: BLIND' <<<"$OUT" && ok || ko "needle-neut-all: neutered needle cases must give BLIND rc 2 (rc=$RC)"
+    for rid in $ids; do
+      grep -qxF "n_$rid() { echo ok >\"\$r/ok.txt\"; nc \"chore: x\$NTR\"; }" "$lf" || { layer_na "needle-neut-$rid: layered edit did not apply"; continue; }
+      grep -qF "(n_$rid):" <<<"$OUT" && ok || ko "needle-neut-$rid: a needle case that no longer fails must give BLIND naming n_$rid"
+    done
+  fi
+  # ONE layered copy injects an extra rule id (zz) for every check on every bad needle case
+  exprs=(); for c in a-email b-trailer c-unfiled d-docrev e-userpath f-conflict g-manifest; do exprs+=("$(inj_expr "$c")"); done
+  if nlay inj-all "${exprs[@]}"; then
+    for c in a-email b-trailer c-unfiled d-docrev e-userpath f-conflict g-manifest; do
+      grep -Eq "^BLIND needle $c rule .*: got FAIL rules '[^']*zz'" <<<"$OUT" && ok || ko "needle-inj-$c: an extra rule id on a bad case must give BLIND (exact rule set)"
       if [ "$c" != g-manifest ]; then grep -q "check $c expected PASS" <<<"$OUT" && ok || ko "needle-inj-$c: another check firing on a bad case must give BLIND (isolation)"; fi
-    fi
-  done
+    done
+  fi
 }
 new_tree() { T=$(mktemp -d "$TB/run.XXXXXX"); }
+# PRC_MODE: all (default) | baseline | mutants ; PRC_JOBS: parallel mutant replays, default and maximum 2 (host load, 12.6 and 12.12)
+MODE=${PRC_MODE:-all}; JOBS=${PRC_JOBS:-2}
+case "$MODE" in all|baseline|mutants) ;; *) echo "TEST-FAIL: PRC_MODE must be all, baseline or mutants"; exit 2;; esac
+case "$JOBS" in 1|2) ;; *) JOBS=2;; esac
+FAILN=0
 # ---- part 1: baseline ----
+if [ "$MODE" != mutants ]; then
 new_tree; FASTFAIL=0; S="$SUT"
 ( scen; scen_needle ) >"$TB/baseline.log" 2>&1
 BASE_OK=$(grep -c '^OK$' "$TB/baseline.log"); BASE_FAIL=$(grep -c '^TEST-FAIL' "$TB/baseline.log")
 grep '^TEST-FAIL' "$TB/baseline.log" || true
 echo "baseline scenarios passed: $BASE_OK ; failed: $BASE_FAIL"
 FAILN=$BASE_FAIL
-# ---- part 2: mutants ----
+fi
+# ---- part 2: mutants (replayed JOBS at a time, each in its own tree; results collected per mutant) ----
+if [ "$MODE" != baseline ]; then
+mkdir -p "$TB/res"
+mut_one() { # mut_one <file>: writes $TB/res/<name> = status|expected|result|by ; runs in a background subshell
+  local m=$1 name exp MT by res; name=$(basename "$m" .sed)
+  case "$name" in E*) exp=survive;; *) exp=kill;; esac
+  MT="$TB/mut_$name"; mkdir -p "$MT/scripts/review"; ln -s "$ROOT/scripts/lib" "$MT/scripts/lib"; ln -s "$ROOT/scripts/testing" "$MT/scripts/testing"
+  sed -f "$m" "$SUT" >"$MT/scripts/review/pre_review_checklist.sh"
+  if cmp -s "$SUT" "$MT/scripts/review/pre_review_checklist.sh"; then echo "bad|$exp|-|mutant $name does not change the script" >"$TB/res/$name"; return; fi
+  bash -n "$MT/scripts/review/pre_review_checklist.sh" 2>/dev/null || { echo "bad|$exp|-|mutant $name is not valid bash" >"$TB/res/$name"; return; }
+  new_tree; FASTFAIL=1; S="$MT/scripts/review/pre_review_checklist.sh"
+  ( scen; scen_needle ) >"$TB/mut_$name.log" 2>&1
+  by=$(grep -m1 '^TEST-FAIL' "$TB/mut_$name.log" | cut -c1-70)
+  if [ -n "$by" ]; then res=KILLED; by="scenario: ${by#TEST-FAIL: }"; else res=SURVIVED; by="-"; fi
+  echo "ok|$exp|$res|$by" >"$TB/res/$name"
+}
+nrun=0
+for m in "$ROOT/tests/review/mutants"/*.sed; do
+  [ -e "$m" ] || continue
+  ( mut_one "$m" ) &
+  nrun=$((nrun+1)); if [ "$nrun" -ge "$JOBS" ]; then wait -n; nrun=$((nrun-1)); fi
+done
+wait
 KILLED=0; TOTAL=0; SURV_OK=0; SURV_TOTAL=0
 echo "mutant kill table (name | expected | result | killed by)"
 for m in "$ROOT/tests/review/mutants"/*.sed; do
   [ -e "$m" ] || continue; name=$(basename "$m" .sed)
-  case "$name" in E*) exp=survive;; *) exp=kill;; esac
-  MT="$TB/mut_$name"; mkdir -p "$MT/scripts/review"; ln -s "$ROOT/scripts/lib" "$MT/scripts/lib"; ln -s "$ROOT/scripts/testing" "$MT/scripts/testing"
-  sed -f "$m" "$SUT" >"$MT/scripts/review/pre_review_checklist.sh"
-  if cmp -s "$SUT" "$MT/scripts/review/pre_review_checklist.sh"; then echo "TEST-FAIL: mutant $name does not change the script"; FAILN=$((FAILN+1)); continue; fi
-  bash -n "$MT/scripts/review/pre_review_checklist.sh" 2>/dev/null || { echo "TEST-FAIL: mutant $name is not valid bash"; FAILN=$((FAILN+1)); continue; }
-  new_tree; FASTFAIL=1; S="$MT/scripts/review/pre_review_checklist.sh"
-  ( scen; scen_needle ) >"$TB/mut_$name.log" 2>&1
-  by=$(grep -m1 '^TEST-FAIL' "$TB/mut_$name.log" | cut -c1-70)
-  FASTFAIL=0; S="$SUT"
-  if [ -n "$by" ]; then res=KILLED; by="scenario: ${by#TEST-FAIL: }"; else res=SURVIVED; by="-"; fi
+  IFS='|' read -r st exp res by <"$TB/res/$name" || { echo "TEST-FAIL: mutant $name left no result"; FAILN=$((FAILN+1)); continue; }
+  if [ "$st" = bad ]; then echo "TEST-FAIL: $by"; FAILN=$((FAILN+1)); continue; fi
   if [ "$exp" = kill ]; then
     TOTAL=$((TOTAL+1))
     if [ "$res" = KILLED ]; then KILLED=$((KILLED+1)); else echo "TEST-FAIL: mutant $name SURVIVED"; FAILN=$((FAILN+1)); fi
@@ -227,4 +268,5 @@ for m in "$ROOT/tests/review/mutants"/*.sed; do
 done
 echo "real mutants killed: $KILLED/$TOTAL ; equivalent controls surviving: $SURV_OK/$SURV_TOTAL"
 [ "$TOTAL" -gt 0 ] && [ "$SURV_TOTAL" -gt 0 ] || { echo "TEST-FAIL: no mutants or no equivalent control found"; FAILN=$((FAILN+1)); }
+fi
 [ "$FAILN" -eq 0 ] && { echo "RESULT: PASS"; exit 0; } || { echo "RESULT: FAIL"; exit 1; }

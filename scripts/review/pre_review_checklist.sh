@@ -348,6 +348,7 @@ n_e7() { printf 'see C:\\Users\\%s\\x\n' "$NU" >"$r/e.txt"; nc "x$NTR"; }
 n_e8() { echo ok >"$r/x_${NU}_y.txt"; nc "x$NTR"; }
 n_e8_dot() { echo ok >"$r/${NU}.pub"; nc "x$NTR"; }
 n_e8_dash() { echo ok >"$r/${NU}-notes.txt"; nc "x$NTR"; }
+n_e8_dir() { mkdir -p "$r/home/${NU}"; echo ok >"$r/home/${NU}/notes.txt"; nc "x$NTR"; }
 n_good_e8path() { echo ok >"$r/a${NU}b.txt"; nc "x$NTR"; }
 n_f1() { printf '%s a\n' "$(printf '<%.0s' 1 2 3 4 5 6 7)" >"$r/f.txt"; nc "x$NTR"; }
 n_f2() { printf '%s b\n' "$(printf '>%.0s' 1 2 3 4 5 6 7)" >"$r/f.txt"; nc "x$NTR"; }
@@ -384,7 +385,7 @@ needle() {
   for c in d1 d2 d3; do needle_case d-docrev $c n_$c; done
   needle_case d-docrev d3,d4 n_d4
   for c in e1 e2 e3 e4 e5 e6 e7 e8; do needle_case e-userpath $c n_$c; done
-  needle_case e-userpath e8 n_e8_dot; needle_case e-userpath e8 n_e8_dash
+  needle_case e-userpath e8 n_e8_dot; needle_case e-userpath e8 n_e8_dash; needle_case e-userpath e8 n_e8_dir
   for c in f1 f2 f3; do needle_case f-conflict $c n_$c; done
   needle_case f-conflict f1,f4 n_f4
   needle_case g-manifest g1 n_g1
