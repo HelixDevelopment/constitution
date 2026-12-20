@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 23 |
+| Revision | 28 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-15T13:30:00Z |
+| Last modified | 2026-12-15T13:31:24Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -402,17 +402,50 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
 `helixconstitution-v0.0.1`.
 
 1. **`TAG_PREFIX`** comes from `config/release.conf`. If there is none, the newest version-looking
-   tag **by commit date** (`git for-each-ref --sort=-creatordate … | grep -E 'v[0-9]+\.[0-9]+'`) is
-   taken and its prefix (everything up to and including the final `v` before the digits) is used.
+   tag **by commit date** is taken and its prefix (everything up to and including the final `v` before the
+   digits) is used. A tag is version-looking when its name ENDS in a `v`, digits and an optional
+   `-dev-`/`-pre-` part (`grep -E 'v[0-9]+(\.[0-9]+)*(-(dev|pre)-[0-9]+(\.[0-9]+)*)?$'`): undotted ids such as
+   `v73` and `v74-pre-1` count, and a name that merely contains `v1.2` (`backup-v1.2-snapshot`) does not. This
+   pattern is wider than the version grammar: names that are not grammar ids, such as `v074`, `v73.10` and
+   `v74-pre-01`, match it too. It only selects the tags the prefix is read from; the grammar filtering is done
+   in step 2 by `version_grammar.py newest`, which ignores such tags (review r5 finding F9). The earlier
+   pattern `v[0-9]+\.[0-9]+` was unanchored and dotted-only (round 3 of CON-PENDING-V74-PRE-N, tests B17 and B17b).
    With no such tag the run is an environment error (exit 2): the script will not invent a starting
    version.
-2. **`CUR_TAG`** is the highest tag matching `<prefix>[0-9]*` by version sort. No match is exit 2.
-3. **The remainder must be a version.** `<prefix>` is stripped; the remainder must consist only of
-   digits and dots, otherwise exit 2 — `refusing to guess a version`.
-4. **`NEXT_VER`** is the decimal carry bump of `CUR_VER`: every position except the leftmost is a
-   single digit `0..9`; adding 1 to the last position carries left through any `9`.
+2. **`CUR_TAG`** is the newest tag matching `<prefix>[0-9]*` in the order of the version tool
+   `scripts/release/version_grammar.py` (never `git tag --sort=-v:refname`, which orders `v74-pre-1`
+   after `v74`). No match is exit 2.
+3. **The remainder must be a version id** of the grammar `REL`, `REL-dev-GROUP` (§11.4.230(F.1)) or
+   `REL-pre-N` (the id form is an operator decision of 2026-12-09; N restarting at 1 per release is a PENDING operator decision, CON-PENDING-V74-PRE-N, and the next id after `REL-pre-N` being `REL` is INTERPRETATION awaiting confirmation, CON-PENDING-V74-PRE-N), in the §11.4.235(E.5) carry form (the leftmost
+   position is `0` or has no leading zero; every other position of `REL` and of `GROUP` is one digit `0..9`, so
+   `v73.10` and `v74-dev-0.0.10` are refused, the same verdict as `CM-RELEASE-TAG-CARRY`), and
+   `N` is `1, 2, 3 ...`. A prefixed tag outside the grammar (`v74-rc1`, `v74.01`) is ignored for the
+   derivation and printed as `ignored (not the version grammar): <tag>` on stderr, `--quiet` included.
+   Two spellings of one id (`v74`, `v74.0`; `v74-pre-1`, `v74.0-pre-1`), or one release carrying both
+   `-dev-` and `-pre-` ids (under any spelling of the release), is exit 2 — the engine does not guess an order.
+   Order: `REL-pre-1 < REL-pre-2 < ... < REL`, `REL-dev-G1 < REL-dev-G2 < ... < REL`, releases
+   numerically.
+   Behaviour change: an explicit `--tag` that BEGINS with the prefix and is not a grammar id
+   (`helixconstitution-v74-rc1`, `helixconstitution-vnext`, `helixconstitution-v-pre-1`) is now refused
+   (exit 2): the engine reads back only `<prefix>[0-9]*` tags, so it would never see such a tag again. A tag that
+   does not begin with the prefix is foreign and is passed through as before. The earlier engine accepted any
+   explicit tag.
+   Without a config, the prefix is taken from the newest version-looking tag; when those tags carry MORE THAN
+   ONE prefix (`helixconstitution-v`, `helixcode-v`) the run is refused (exit 2) and asks for `TAG_PREFIX`,
+   instead of guessing the line by date (review finding F1, round 3). The release-notes fallback (used only when
+   the notes generator and the changelog give nothing) lists `git log <prev>..<end>`, where `<prev>` is the
+   grammar PREDECESSOR of `$TAG` (`version_grammar.py prev`: the newest grammar tag ordering before `$TAG`, `$TAG`
+   excluded) and `<end>` is `$TAG` when that tag already exists, else `HEAD`. Publishing `v74` while `v75` exists
+   therefore lists v74's own changes, never v75's (review r3 finding F5; the round-3 fallback took the newest
+   OTHER tag). With no predecessor it is the last 20 commits ending at `<end>`.
+   Known limit (CON-2022): the ambiguity refusals cover the whole tag history.
+4. **`NEXT_VER`**: from `REL` the decimal carry bump (every position except the leftmost is a single
+   digit `0..9`; adding 1 to the last position carries left through any `9`); from `REL-dev-G` the
+   carry of the owned group; from `REL-pre-N` the release `REL` itself.
 5. **`TAG`** is `--tag` when given, else `NEXT_TAG = <prefix><NEXT_VER>`. An existing tag is refused
-   with exit 1 — `tag <tag> already exists — refusing to reuse a version` (§11.4.151).
+   with exit 1 — `tag <tag> already exists — refusing to reuse a version` (§11.4.151). An explicit tag
+   inside the prefix must order after the newest tag, and a `REL-pre-K` must use the next number for
+   `REL` (1, or the highest existing plus 1) on a release not yet tagged; otherwise exit 2.
 6. **`--publish-only`** skips 4–5: `TAG` defaults to `CUR_TAG` and must exist locally.
 
 Worked carry examples (§11.4.151):
@@ -423,6 +456,8 @@ Worked carry examples (§11.4.151):
 | `v73.9` | `v74.0` |
 | `v9.9.9` | `v10.0.0` |
 | `v0.9.9` | `v1.0.0` |
+| `v74-pre-1` | `v74` (INTERPRETATION awaiting operator confirmation, CON-PENDING-V74-PRE-N) |
+| `v73.9-dev-0.0.9` | `v73.9-dev-0.1.0` |
 
 A rollover is a carry, not a reset and not a skip: `0.0.9 → 0.1.0` is the immediate successor.
 
@@ -628,7 +663,8 @@ attempt. `--no-publish` prints `publishing disabled (--no-publish)` and publishe
   `scripts/release/release_changelog.py` (see "Exhaustive release logs" below); the tag's section of
   the changelog is the fallback, located as the first `## ` line that contains the tag or starts with
   `## Unreleased`, up to the next `## `. With neither a generator nor a changelog section the body is
-  derived from `git log` since the previous tag (or the last 20 commits). An empty or placeholder body
+  derived from `git log` from the grammar predecessor of the tag to the tag itself when it exists (else `HEAD`), or
+  the last 20 commits. An empty or placeholder body
   is refused — `release notes are empty or a placeholder — refusing to publish a blank release body
   for <tag>` (exit 1). Payloads are written to a per-run temp directory and sent with
   `curl --data-binary @file`, so quoting cannot be mangled.
