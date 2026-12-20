@@ -20,6 +20,8 @@
 #        changelog-entry, tag-object, tag-state, parity-log, prev-report-lines, report (path kind only).
 # Tracked kinds (qa-record-tag, qa-approval, huge-register, owed-item) read the blob at RUN_START_HEAD, never the working tree or HEAD.
 # A parser is ONE python3 child; git steps are checked one by one (no grep | head pipelines).
+# Test seam (F10): a caller-defined function named ev__after_write_hook, when it exists, runs after every evidence write; the unit suite uses it
+# to corrupt a file between write and read-back. Production callers never define it; an exported function of that name in the environment would run too.
 # Needs: bash >= 4.4, git, python3, awk, cmp. Classification: universal (section 11.4.17); paths are DATA derived from PROJECT_ROOT.
 
 if [ -z "${BASH_VERSINFO:-}" ] || [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 4 ]; }; then
@@ -30,12 +32,19 @@ if [ -z "${PROJECT_ROOT:-}" ]; then echo "evidence.sh: PROJECT_ROOT must be set 
 
 EV_DIR_REL="docs/qa/release-evidence"
 EV_REPORT_DIR_REL="docs/qa/releases"
-RELEASE_EVIDENCE_DIR="${RELEASE_EVIDENCE_DIR:-$PROJECT_ROOT/$EV_DIR_REL}"
-RETEST_EVIDENCE="${RETEST_EVIDENCE:-$RELEASE_EVIDENCE_DIR/retest-latest.json}"
-QA_EVIDENCE="${QA_EVIDENCE:-$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed}"
-ENGINE_QA_APPROVAL="${ENGINE_QA_APPROVAL:-$RELEASE_EVIDENCE_DIR/engine-written-qa-approval.txt}"
-HUGE_BLOCKER_REGISTER="${HUGE_BLOCKER_REGISTER:-$RELEASE_EVIDENCE_DIR/huge_blockers.tsv}"
-QA_PENDING_TEXT="${QA_PENDING_TEXT:-manual QA: PENDING (post-tag confirmation)}"
+# Paths and the pending text are DATA of this module: assigned UNCONDITIONALLY (never ${VAR:-default}), so an inherited environment
+# variable cannot redirect which evidence is validated (design 2.x; section 11.4.252 fail-closed). Re-asserted by ev_init.
+_ev_assign_paths() {
+    RELEASE_EVIDENCE_DIR="$PROJECT_ROOT/$EV_DIR_REL"
+    RETEST_EVIDENCE="$RELEASE_EVIDENCE_DIR/retest-latest.json"
+    QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
+    ENGINE_QA_APPROVAL="$RELEASE_EVIDENCE_DIR/engine-written-qa-approval.txt"
+    HUGE_BLOCKER_REGISTER="$RELEASE_EVIDENCE_DIR/huge_blockers.tsv"
+    QA_PENDING_TEXT="manual QA: PENDING (post-tag confirmation)"
+}
+_ev_assign_paths
+# an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it
+case "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac
 EV_GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""
 declare -A _EVF=(); _EVI=(); _EV_CONTENT=""; _EVR_OUT=""; _EVR_REASON=""; _EV_REL=""; _EV_SHA=""
@@ -243,6 +252,8 @@ ev_rel() {
 
 ev_init() {
     local h
+    _ev_assign_paths
+    case "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac
     if h="$(git -C "$PROJECT_ROOT" rev-parse --verify -q 'HEAD^{commit}' 2>/dev/null)" && [ -n "$h" ]; then
         if [ -n "${RUN_START_HEAD:-}" ]; then [ "$RUN_START_HEAD" = "$h" ] && return 0; fi
         readonly RUN_START_HEAD="$h"; return 0

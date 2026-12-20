@@ -16,7 +16,7 @@ cleanup(){ [ -n "${W:-}" ] && [ -d "$W" ] && . "$ROOT/scripts/lib/safe_rm.sh" 2>
 trap cleanup EXIT; trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 mkdir -p "$W/home"
 pass=0; fail=0; killed=0; survived=0; notapp=0; slist=""
-# name<TAB>old<TAB>new : the python helper below replaces `old` by `new`, which must occur exactly once
+# name|old|new : the python helper below replaces `old` by `new` (a literal \\n is a newline), which must occur exactly once
 MUTANTS=(
 'skip-EV_F-reset|for v in "${!EV_F_@}"; do unset "$v"; done;|'
 'read-HEAD-not-RUN_START_HEAD|rsh="${RUN_START_HEAD:-}" e h mode|rsh="HEAD" e h mode'
@@ -30,6 +30,17 @@ MUTANTS=(
 'tag-object-ignore-MODE|if [ "$mode" = after-tag ]; then|if true; then'
 'commit-resolve-first-candidate-when-ambiguous|n=$((n+1)); found="$c"; fi|n=1; [ -n "$found" ] || found="$c"; fi'
 'changelog-regex-instead-of-fixed-prefix|heads = [l for l in lines if l.startswith("## " + tag + " ")]|heads = [l for l in lines if re.match("## " + tag + " ", l)]'
+'owed-own-delete-allowed|if [ "$k" = "$(_ev_key "$tag")" ] && [ "${st:0:1}" != D ]; then|if [ "$k" = "$(_ev_key "$tag")" ]; then'
+'set-publishes-EV_F-on-any-outcome|    if [ "$1" = VALID ]; then\n        for k in "${!_EVF[@]}"|    if true; then\n        for k in "${!_EVF[@]}"'
+'work-read-template-check-off|    _EV_CONTENT="${_EV_CONTENT%x}"\n    if _ev_template_copy; then _EVR_OUT=INVALID; _EVR_REASON="the file is a copy of its TEMPLATE"; return 1; fi\n    return 0\n}\n_ev_read_tracked|    _EV_CONTENT="${_EV_CONTENT%x}"\n    if false; then _EVR_OUT=INVALID; _EVR_REASON="the file is a copy of its TEMPLATE"; return 1; fi\n    return 0\n}\n_ev_read_tracked'
+'tracked-read-template-check-off|    _EV_CONTENT="${_EV_CONTENT%x}"\n    if _ev_template_copy; then _EVR_OUT=INVALID; _EVR_REASON="the file is a copy of its TEMPLATE"; return 1; fi\n    return 0\n}\n# _ev_parse|    _EV_CONTENT="${_EV_CONTENT%x}"\n    if false; then _EVR_OUT=INVALID; _EVR_REASON="the file is a copy of its TEMPLATE"; return 1; fi\n    return 0\n}\n# _ev_parse'
+'work-read-zero-byte-check-off|    if [ "$sz" -eq 0 ]; then _EVR_OUT=INVALID; _EVR_REASON="the file is empty (zero bytes)"; return 1; fi\n    _EV_CONTENT="$(cat -- "$f"|    if false; then _EVR_OUT=INVALID; _EVR_REASON="the file is empty (zero bytes)"; return 1; fi\n    _EV_CONTENT="$(cat -- "$f"'
+'tracked-read-zero-byte-check-off|    if [ "$sz" -eq 0 ]; then _EVR_OUT=INVALID; _EVR_REASON="the file is empty (zero bytes)"; return 1; fi\n    _EV_CONTENT="$(git -C|    if false; then _EVR_OUT=INVALID; _EVR_REASON="the file is empty (zero bytes)"; return 1; fi\n    _EV_CONTENT="$(git -C'
+'evidence-dir-from-inherited-env|    RELEASE_EVIDENCE_DIR="$PROJECT_ROOT/$EV_DIR_REL"|    RELEASE_EVIDENCE_DIR="${RELEASE_EVIDENCE_DIR:-$PROJECT_ROOT/$EV_DIR_REL}"'
+'huge-register-from-inherited-env|    HUGE_BLOCKER_REGISTER="$RELEASE_EVIDENCE_DIR/huge_blockers.tsv"|    HUGE_BLOCKER_REGISTER="${HUGE_BLOCKER_REGISTER:-$RELEASE_EVIDENCE_DIR/huge_blockers.tsv}"'
+'qa-evidence-from-inherited-env|    QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"|    QA_EVIDENCE="${QA_EVIDENCE:-$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed}"'
+'inherited-RUN_START_HEAD-kept-at-source|\n# an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it\ncase "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac\n|\n'
+'preset-RUN_START_HEAD-kept-by-ev_init|    _ev_assign_paths\n    case "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac\n|    _ev_assign_paths\n'
 )
 if [ -n "${MUT_SHARD:-}" ]; then si="${MUT_SHARD%/*}"; sn="${MUT_SHARD#*/}"; else si=0; sn=1; fi
 idx=0
@@ -40,6 +51,7 @@ for m in "${MUTANTS[@]}"; do
     cnt="$(env -i PATH=/usr/bin:/bin HOME="$W/home" python3 -I -c '
 import sys
 p, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+old = old.replace("\\n", "\n"); new = new.replace("\\n", "\n")  # a literal backslash-n in a mutant row is a newline (multi-line anchors)
 s = open(p, encoding="utf-8").read()
 n = s.count(old)
 if n == 1:

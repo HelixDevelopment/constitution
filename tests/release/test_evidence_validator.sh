@@ -86,11 +86,11 @@ o="$(ec "$R" 'pr qa-record-tag v11 '"$C1")"; want "qa-record-tag the same short 
 # ================================ qa-record-latest / templates / engine-written / qa-approval
 R="$(mkrepo l)"; CL="$(sha "$R")"
 cp "$R/$REL/manual-qa-latest.confirmed.TEMPLATE" "$R/$REL/manual-qa-latest.confirmed"
-o="$(ec "$R" 'pr qa-record-latest x')"; want "qa-record-latest equal to its TEMPLATE" "$o" INVALID
+o="$(ec "$R" 'pr qa-record-latest x')"; want "qa-record-latest equal to its TEMPLATE" "$o" INVALID "copy of its TEMPLATE"
 rec "$R/$REL/manual-qa-latest.confirmed" "$CL" alice ""
 o="$(ec "$R" 'pr qa-record-latest x')"; want "qa-record-latest valid" "$o" VALID
 : >"$R/$REL/manual-qa-latest.confirmed"
-o="$(ec "$R" 'pr qa-record-latest x')"; want "qa-record-latest empty file" "$o" INVALID "empty"
+o="$(ec "$R" 'pr qa-record-latest x')"; want "qa-record-latest empty file" "$o" INVALID "empty (zero bytes)"
 rm -f "${R:?}/$REL/manual-qa-latest.confirmed"
 o="$(ec "$R" 'pr qa-record-latest x')"; want "qa-record-latest absent" "$o" ABSENT
 rec "$R/$REL/manual-qa-latest.confirmed" "$CL" alice "engine-written: yes
@@ -122,7 +122,9 @@ o="$(ec "$R" 'pr huge-register x')"; want "huge-register open rows name their id
 printf 'wrong\theader\n' >"$R/$REL/huge_blockers.tsv"; commit_all "$R" reg3
 o="$(ec "$R" 'pr huge-register x')"; want "huge-register bad header" "$o" INVALID
 : >"$R/$REL/huge_blockers.tsv"; commit_all "$R" reg4
-o="$(ec "$R" 'pr huge-register x')"; want "huge-register empty file" "$o" INVALID
+o="$(ec "$R" 'pr huge-register x')"; want "huge-register empty file (tracked blob of zero bytes)" "$o" INVALID "empty (zero bytes)"
+cp "$R/$REL/huge_blockers.tsv.TEMPLATE" "$R/$REL/huge_blockers.tsv"; commit_all "$R" regT
+o="$(ec "$R" 'pr huge-register x')"; want "huge-register tracked copy of its TEMPLATE" "$o" INVALID "copy of its TEMPLATE"
 printf 'id\tstatus\tsummary\nCON-1\tmaybe\tx\n' >"$R/$REL/huge_blockers.tsv"; commit_all "$R" reg5
 o="$(ec "$R" 'pr huge-register x')"; want "huge-register bad status" "$o" INVALID
 G "$R" rm -q "$REL/huge_blockers.tsv"; G "$R" commit -qm reg6
@@ -186,7 +188,7 @@ j 0.0; o="$(ec "$R" 'pr retest x')"; want "retest rc 0.0" "$o" INVALID
 j '"0"'; o="$(ec "$R" 'pr retest x')"; want "retest rc string" "$o" INVALID
 j 1; o="$(ec "$R" 'pr retest x')"; want "retest rc 1" "$o" INVALID
 printf '{"commit":' >"$R/$REL/retest-latest.json"; o="$(ec "$R" 'pr retest x')"; want "retest malformed JSON" "$o" INVALID
-cp "$R/$REL/retest-latest.json.TEMPLATE" "$R/$REL/retest-latest.json"; o="$(ec "$R" 'pr retest x')"; want "retest equal to its TEMPLATE" "$o" INVALID
+cp "$R/$REL/retest-latest.json.TEMPLATE" "$R/$REL/retest-latest.json"; o="$(ec "$R" 'pr retest x')"; want "retest equal to its TEMPLATE" "$o" INVALID "copy of its TEMPLATE"
 printf '{"commit":"deadbeefdead","rc":0}\n' >"$R/$REL/retest-latest.json"; o="$(ec "$R" 'pr retest x')"; want "retest names no commit in this repository" "$o" INVALID "no commit"
 j 0; echo changed >"$R/code.txt"; commit_all "$R" code
 o="$(ec "$R" 'pr retest x')"; want "retest stale: non-generated change since the retested commit" "$o" INVALID "stale"
@@ -305,10 +307,35 @@ o="$(cls "$REL/manual-qa-owed-v2.md" v1 A)"; case "$o" in "1|refused|"*"v2"*) ok
 o="$(cls "$REL/engine-written-qa-approval.txt" v1 A)"; case "$o" in "1|refused|"*) ok "ev_classify_dirty: an untracked approval refused";; *) bad "classify approval: $o";; esac
 o="$(cls "$REL/huge_blockers.tsv" v1 A)"; case "$o" in "1|refused|"*) ok "ev_classify_dirty: an untracked register refused";; *) bad "classify register: $o";; esac
 o="$(cls "$REL/manual-qa-v1.confirmed" v1 A)"; case "$o" in "1|refused|"*) ok "ev_classify_dirty: a per-tag record refused";; *) bad "classify per-tag: $o";; esac
+o="$(cls "$REL/manual-qa-owed-v1.md" v1 D)"; case "$o" in "1|refused|"*"must not be deleted"*) ok "ev_classify_dirty: DELETING the owed file of THIS tag is refused (R2)";; *) bad "classify owed own deleted: $o";; esac
+o="$(cls "$REL/manual-qa-owed-v1.md" v1 M)"; case "$o" in "0|allowed|"*) ok "ev_classify_dirty: a modified owed file of this tag allowed";; *) bad "classify owed own modified: $o";; esac
 o="$(cls "$REL/retest-latest.json" v1 D)"; case "$o" in "0|allowed|"*) ok "ev_classify_dirty: deleting retest-latest.json allowed";; *) bad "classify delete retest: $o";; esac
 o="$(cls "$REL/huge_blockers.tsv" v1 D)"; case "$o" in "1|refused|"*) ok "ev_classify_dirty: deleting any other evidence file refused";; *) bad "classify delete register: $o";; esac
 o="$(cls "src/app.sh" v1 M)"; case "$o" in "0|allowed|"*) ok "ev_classify_dirty: a path outside the evidence directory is allowed (not evidence)";; *) bad "classify outside: $o";; esac
 o="$(cls "$REL/sub/dir/x" v1 A)"; case "$o" in "1|refused|"*) ok "ev_classify_dirty: an unknown path inside the evidence directory refused";; *) bad "classify unknown: $o";; esac
+
+# ---- EV_F_* fields exist ONLY after VALID (R6): after INVALID / ABSENT / UNREADABLE none is set, even when the parser filled them first
+RF="$(mkrepo fld)"; CF1="$(sha "$RF")"; echo two >"$RF/two.txt"; commit_all "$RF" two; CF2="$(sha "$RF")"
+rec "$RF/$REL/manual-qa-v1.confirmed" "$CF1" alice "tag: v1
+"; commit_all "$RF" recf
+o="$(ec "$RF" 'pr qa-record-tag v1 '"$CF2"' >/dev/null; echo "f=$(compgen -v EV_F_ | tr "\n" ",")"')"; [ "$o" = "f=" ] && ok "no EV_F_* is set after INVALID (the parsed fields are not published)" || bad "EV_F_ after INVALID: $o"
+o="$(ec "$RF" 'pr qa-record-tag v9 '"$CF1"' >/dev/null; echo "f=$(compgen -v EV_F_ | tr "\n" ",")"')"; [ "$o" = "f=" ] && ok "no EV_F_* is set after ABSENT" || bad "EV_F_ after ABSENT: $o"
+o="$(ec "$RF" 'pr qa-record-tag v1 '"${CF1:0:10}"' >/dev/null; echo "f=$(compgen -v EV_F_ | tr "\n" ",")"')"; [ "$o" = "f=" ] && ok "no EV_F_* is set after UNREADABLE" || bad "EV_F_ after UNREADABLE: $o"
+o="$(ec "$RF" 'pr qa-record-tag v1 '"$CF1"' >/dev/null; echo "f=$(compgen -v EV_F_ | tr "\n" ",")"')"; case "$o" in "f=EV_F_"*) ok "EV_F_* fields ARE set after VALID";; *) bad "EV_F_ after VALID: $o";; esac
+# ---- an inherited environment cannot redirect the evidence paths or supply RUN_START_HEAD (F2)
+ENVX="RELEASE_EVIDENCE_DIR=/elsewhere QA_EVIDENCE=/elsewhere/q RETEST_EVIDENCE=/elsewhere/r ENGINE_QA_APPROVAL=/elsewhere/a HUGE_BLOCKER_REGISTER=/elsewhere/h QA_PENDING_TEXT=zzz"
+o="$(EC_ENV="$ENVX" ec "$R" 'ev_path retest; ev_path huge-register; ev_path qa-approval; ev_path qa-record-latest; echo "$QA_PENDING_TEXT"')"
+exp="$R/$REL/retest-latest.json
+$R/$REL/huge_blockers.tsv
+$R/$REL/engine-written-qa-approval.txt
+$R/$REL/manual-qa-latest.confirmed
+manual QA: PENDING (post-tag confirmation)"
+[ "$o" = "$exp" ] && ok "inherited RELEASE_EVIDENCE_DIR / QA_EVIDENCE / RETEST_EVIDENCE / ENGINE_QA_APPROVAL / HUGE_BLOCKER_REGISTER / QA_PENDING_TEXT are ignored" || bad "inherited paths honoured: $o"
+o="$(EC_ENV="$ENVX" ec "$R" 'ev_classify_dirty "'"$REL"'/huge_blockers.tsv" v1 A; echo "$?|$EV_CLASS"')"; [ "$o" = "1|refused" ] && ok "an inherited RELEASE_EVIDENCE_DIR cannot turn a refused evidence path into allowed in ev_classify_dirty" || bad "inherited env changed the guard: $o"
+o="$(EC_ENV="$ENVX" ec "$R" 'ev_classify_dirty "/elsewhere/huge_blockers.tsv" v1 A; echo "$?|$EV_CLASS"')"; [ "$o" = "0|allowed" ] && ok "a path under the inherited (ignored) directory is just not release evidence" || bad "elsewhere path: $o"
+o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" RUN_START_HEAD="$CL" bash -c '. "$MOD"; ev_probe qa-approval x; echo "$EV_OUTCOME|$EV_REASON"' 2>&1 </dev/null)"; case "$o" in "UNREADABLE|ev_init was not called"*) ok "an inherited RUN_START_HEAD is dropped at source time (no ev_init -> UNREADABLE)";; *) bad "inherited RUN_START_HEAD trusted: $o";; esac
+o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" bash -c '. "$MOD"; RUN_START_HEAD=0000000000000000000000000000000000000000; ev_init; echo "$RUN_START_HEAD"; RUN_START_HEAD=x 2>&1 | head -1' 2>&1 </dev/null)"; case "$o" in "$(sha "$R")"*"readonly"*) ok "ev_init discards a different RUN_START_HEAD set before it and makes the real one readonly";; *) bad "ev_init kept a preset RUN_START_HEAD: $o";; esac
+o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" bash -c '. "$MOD"; RUN_START_HEAD='"$(sha "$R")"'; ev_init; RUN_START_HEAD=x 2>&1 | head -1' 2>&1 </dev/null)"; case "$o" in *"readonly"*) ok "ev_init makes RUN_START_HEAD readonly even when a preset value already equals HEAD (a writable twin is never kept)";; *) bad "ev_init left a preset RUN_START_HEAD writable: $o";; esac
 
 # ================================ writers
 R="$(mkrepo w)"; CW="$(sha "$R")"
