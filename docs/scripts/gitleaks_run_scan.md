@@ -46,11 +46,24 @@ run rather than assumed:
    scans it with the same gitleaks binary and configuration (`--no-git`). The self-check plants a token in a
    commit message and in a tag message and requires both to be found (exit 3 otherwise).
 
-It also clears the caller's git environment (the config-by-environment variables too) and overrides the keys of
-the repository's own, the user's and the system config that change what `git log -p` prints
-(`log.showRoot=true`, `format.pretty=medium`, `i18n.logOutputEncoding=utf-8`, `diff.noprefix=false`, and so on;
-measured: `log.showRoot=false` hides the whole root commit). It forces `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE` and
-`GIT_SHALLOW_FILE` so replace refs, grafts and shallow entries cannot hide commits from the scanner.
+It also clears every `GIT_*` variable of the caller (config-by-environment included) and forces `GIT_NO_REPLACE_OBJECTS=1`,
+`GIT_GRAFT_FILE`, `GIT_SHALLOW_FILE`, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_SYSTEM=/dev/null` and
+`GIT_CONFIG_NOSYSTEM=1`, so replace refs, grafts, shallow entries and the user and system config cannot hide commits.
+
+**Repository config: refuse, do not override (round 3).** Two earlier rounds overrode, key by key, the config keys that
+change what `git log -p` prints; each round a reviewer found one more key (`log.diffMerges=off` hid merge diffs). That
+approach cannot be complete, so S now reads `git config --list --includes -z` (every scope, includes followed) and
+REFUSES with exit 3 INCONCLUSIVE when any key is outside a reviewed allow-list (`glrs_config_key_ok`: identity, remote,
+branch, submodule, transport, credential, `core.repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|symlinks|precomposeunicode`,
+`extensions.*`, `diff.<driver>.textconv|cachetextconv|binary|command|xfuncname|wordregex`, and similar sections that
+never change the printed history). Key NAMES only are written to `<evid>/repo_config_refused.txt`, never values.
+An unknown key is refused. A config-free mirror (as H uses) was rejected for S because it would drop the working tree's
+`.gitleaksignore` and so change what gitleaks reports. The check is skipped with `--no-git`.
+
+**Raw objects (round 3).** Messages are no longer read with `%B`: every commit object (all headers, the message) and every
+annotated-tag object is dumped with `git cat-file --batch`, so extra headers, `mergetag` and the author line are scanned.
+Object counts are checked, stderr must be empty and a tag chain deeper than 1000 is INCONCLUSIVE (fail closed).
+The self-check plants needles in a message, a tag and an unknown commit header.
 
 ## Prerequisites
 
@@ -147,8 +160,7 @@ walks the entire history (read-only). The scanned repository is not modified.
 
 ## Internal behaviour
 
-Clear git env vars → export `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE`, `GIT_SHALLOW_FILE` and the config
-overrides → parse args (allow-list) → validate root and binary → resolve ONE config and evidence dir, remove
+Clear `GIT_*` → export the fixed git environment → parse args → refuse non-allow-listed repository config (allow-list) → validate root and binary → resolve ONE config and evidence dir, remove
 `GITLEAKS_*` → needle self-check → non-commit-ref check and git pre-flight → `gitleaks detect --source <root> --report-format json
 --report-path <evid>/findings.json --no-banner [--config …] [opts]` → map `>1` to exit 2 → check the report
 against the exit status → scan commit and tag messages → count → report → exit with gitleaks' 0/1.

@@ -119,7 +119,9 @@ $ bash history_secret_scan.sh --help | head -1
 - **A replace ref (or any ref) that points at a blob or a tree is READ, not skipped (round 2, F2).** `git log --all`
   walks commits only, so such an object used to be invisible. It is wrapped in a synthetic commit under
   `refs/fetched/noncommit/*` before the scan. Replace refs are still listed and counted as findings.
-- **Commit and tag messages are scanned (F3).** They are written as text files of a synthetic commit; real gitleaks
+- **Commit and tag objects are scanned raw (F3, round 3).** Every commit object (all headers incl. author, `mergetag`, unknown
+  headers; message) and every annotated-tag object is read with `git cat-file --batch`, with object-count and empty-stderr
+  checks; a tag chain deeper than 1000 is BLIND (exit 3). Needles `msgc`, `msgt` and a header needle prove it. They are written as text files of a synthetic commit; real gitleaks
   behaviour on messages is UNCONFIRMED, which is why the scripts scan them themselves and prove it with the `msgc` and
   `msgt` needles.
 - **No ambient setting selects the rules or the output (F6).** Every `GITLEAKS_*` variable is removed and `--config`
