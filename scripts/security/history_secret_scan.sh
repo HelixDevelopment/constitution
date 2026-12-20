@@ -105,6 +105,14 @@
 #   gave exit 0 with the secret missed (measured with gitleaks 8.30.1, git
 #   2.53.0). --text and --no-textconv, last in the log options, cancel the
 #   effect whatever the source; the attr and tconv needles prove it on every run.
+# Refs straight at a blob or tree (CON-585): `git log --all` reads COMMITS, so a ref that points at a
+#   blob or a tree, a tag of one, or a chain of tags ending at one is skipped by the scanner, and a
+#   secret stored that way was never read (measured: 0 findings, exit 0). Every ref of the mirror
+#   that does not peel to a commit (replace refs excepted) is wrapped in a synthetic commit under
+#   refs/fetched/noncommit/<n> (a blob under __noncommit_ref__/<12 hex of sha1 of the ref name>, a tree
+#   as it is), so the scan reads it; each such ref is listed in $OUT.noncommit.tsv (ref, object id,
+#   type; ids only) and counted as a finding (exit 1), like a replace ref. Two control needles
+#   (a ref at a blob, a ref at a tree) must be found, else BLIND (exit 3).
 # Scanner: gitleaks from $GITLEAKS or PATH (a pinned, pre-installed v8
 # binary). Nothing is downloaded at run time; without it the exit is 4.
 # URLs carrying credentials (http(s) with user info, or user:password@) are
@@ -220,6 +228,8 @@ echo "replace refs: $rh -> $RPL (each would show another object in place of the 
 # overwritten -- the same hiding effect in the other direction. Refused for the same reason.
 held=$(git -C "$M" for-each-ref --format='%(refname)' refs/fetched/needle/ 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"
 [ -z "$held" ] || fail 7 "git error: the mirror already holds $(printf '%s\n' "$held" | wc -l) ref(s) under refs/fetched/needle/ (first: $(printf '%s\n' "$held" | head -1)): the control needles would overwrite them, and a commit reachable only from an overwritten ref would never be scanned"
+held=$(git -C "$M" for-each-ref --format='%(refname)' refs/fetched/noncommit/ 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"
+[ -z "$held" ] || fail 7 "git error: the mirror already holds $(printf '%s\n' "$held" | wc -l) ref(s) under refs/fetched/noncommit/ (first: $(printf '%s\n' "$held" | head -1)): the wrapper commits would overwrite them, and a commit reachable only from an overwritten ref would never be scanned"
 export GIT_AUTHOR_NAME=hss-needle GIT_AUTHOR_EMAIL=needle@invalid GIT_COMMITTER_NAME=hss-needle GIT_COMMITTER_EMAIL=needle@invalid
 export GIT_AUTHOR_DATE='2000-01-01T00:00:00Z' GIT_COMMITTER_DATE='2000-01-01T00:00:00Z'
 rnd(){ python3 -I -c 'import secrets,string,sys;a=string.ascii_letters+string.digits;print("".join(secrets.choice(a) for _ in range(int(sys.argv[1]))))' "$1"; }
@@ -249,7 +259,35 @@ x=$(commit "$(ntree base.txt="$B_BASE")")
 y1=$(commit "$(ntree base.txt="$B_BASE" a.txt="$B_A")" -p "$x")
 y2=$(commit "$(ntree base.txt="$B_BASE" b.txt="$B_B")" -p "$x")
 mm=$(commit "$(ntree base.txt="$B_BASE" a.txt="$B_A" b.txt="$B_B" merge.env="$B_MRG")" -p "$y1" -p "$y2")
+# non-commit needles (CON-585): a ref straight at a blob and a ref straight at a tree, both holding a token
+NCB="ghp_$(rnd 36)"; NCT="ghp_$(rnd 36)"
+git -C "$M" update-ref refs/fetched/needle/ncblob "$(blob "T=$NCB")"
+git -C "$M" update-ref refs/fetched/needle/nctree "$(ntree nctree.env="$(blob "T=$NCT")")"
 git -C "$M" update-ref refs/fetched/needle/merge "$(commit "$(ntree base.txt="$B_BASE" a.txt="$B_A" b.txt="$B_B")" -p "$mm")"
+
+# ---- refs straight at a blob or a tree (CON-585): wrapped in a commit, listed, counted ----------
+NCR="$OUT.noncommit.tsv"; : > "$NCR"
+git -C "$M" for-each-ref --format='%(refname)' >"$WORK/allrefs.txt" 2>"$WORK/git.err" || fail 7 "git error: listing refs of the mirror failed"
+ncn=0
+while IFS= read -r ref; do
+  case "$ref" in refs/replace/*|refs/fetched/r[0-9]*/replace/*|refs/fetched/noncommit/*) continue ;; esac
+  if git -C "$M" rev-parse -q --verify "$ref^{commit}" >/dev/null 2>&1; then continue; fi
+  nty=$(git -C "$M" cat-file -t "$ref^{}" 2>"$WORK/git.err") || fail 7 "git error: cannot peel $ref"
+  nid=$(git -C "$M" rev-parse "$ref^{}" 2>"$WORK/git.err") || fail 7 "git error: cannot peel $ref"
+  case "$nty" in
+    blob) nh=$(printf '%s' "$ref" | sha1sum | cut -c1-12)
+          nsub=$(printf '100644 blob %s\t%s\n' "$nid" "$nh" | git -C "$M" mktree)
+          ntr=$(printf '040000 tree %s\t__noncommit_ref__\n' "$nsub" | git -C "$M" mktree) ;;
+    tree) ntr=$nid ;;
+    *) fail 7 "git error: $ref peels to a $nty, neither a commit, a tree nor a blob" ;;
+  esac
+  ncn=$((ncn+1))
+  git -C "$M" update-ref "refs/fetched/noncommit/$ncn" "$(commit "$ntr")"
+  case "$ref" in refs/fetched/needle/*) ;; *) printf '%s\t%s\t%s\n' "$ref" "$nid" "$nty" >> "$NCR" ;; esac
+done < "$WORK/allrefs.txt"
+nch=$(wc -l < "$NCR")
+NCF="__noncommit_ref__/$(printf '%s' refs/fetched/needle/ncblob | sha1sum | cut -c1-12)"
+echo "non-commit refs: $nch -> $NCR (each points straight at a blob or a tree; wrapped in a commit so this scan read it; classify each)"
 
 # ---- the one scan -----------------------------------------------------------------------------
 nf=0
@@ -273,10 +311,14 @@ ntcv=$(jq '[.[]|select(.File=="__hss_needle__/tconv.env")]|length' "$REP")
 [ "$nmrg" -ge 1 ] || fail 3 "BLIND: the merge-only needle was not found (merge diffs were not scanned)"
 [ "$nneg" -eq 0 ] || fail 3 "BLIND: the negative needle was flagged (the scanner flags everything)"
 [ "$natr" -ge 1 ] || fail 3 "BLIND: the -diff attribute needle was not found (git attributes hide content from this scan)"
+nncb=$(jq --arg f "$NCF" '[.[]|select(.File==$f)]|length' "$REP")
+nnct=$(jq '[.[]|select(.File=="__hss_needle__/nctree.env")]|length' "$REP")
+[ "$nncb" -ge 1 ] || fail 3 "BLIND: the non-commit blob needle was not found (a ref straight at a blob is not read by this scan)"
+[ "$nnct" -ge 1 ] || fail 3 "BLIND: the non-commit tree needle was not found (a ref straight at a tree is not read by this scan)"
 [ "$ntcv" -ge 1 ] || fail 3 "BLIND: the textconv needle was not found (a diff driver textconv hides content from this scan)"
-jq -r '.[]|select(.File|startswith("__hss_needle__/")|not)|[.RuleID,"\(.File):\(.StartLine)",(.Commit//""|.[0:12]),(.Entropy|tostring)]|@tsv' "$REP" | sort -u > "$OUT"
+jq -r --arg f "$NCF" '.[]|select((.File|startswith("__hss_needle__/")|not) and .File != $f)|[.RuleID,"\(.File):\(.StartLine)",(.Commit//""|.[0:12]),(.Entropy|tostring)]|@tsv' "$REP" | sort -u > "$OUT"
 nf=$(wc -l < "$OUT")
-echo "needles: history=$npos merge=$nmrg negative=$nneg attr=$natr textconv=$ntcv (control OK)"
+echo "needles: history=$npos merge=$nmrg negative=$nneg attr=$natr textconv=$ntcv noncommit-blob=$nncb noncommit-tree=$nnct (control OK)"
 echo "findings=$nf -> $OUT (classify each: fixture vs real)"
 fi
 
@@ -348,5 +390,5 @@ print("__HSS_SKIP_PLACE__\t%d\t%s" % (len(place), ",".join(place)))' "$M" "$WORK
   sp=$(awk -F'\t' '$1=="__HSS_SKIP_PLACE__"{print $2" placeholder ("$3")"}' "$WORK/keys.tsv")
   echo "exact-match note: not searched: $ss, $sp"
 fi
-if [ "$nf" -gt 0 ] || [ "$kh" -gt 0 ] || [ "$rh" -gt 0 ]; then exit 1; fi
+if [ "$nf" -gt 0 ] || [ "$kh" -gt 0 ] || [ "$rh" -gt 0 ] || [ "$nch" -gt 0 ]; then exit 1; fi
 exit 0

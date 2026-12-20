@@ -12,6 +12,7 @@ Exit 1 with findings, 0 without. $FAKE_GITLEAKS_MODE changes the behaviour:
   rc0_nofile         exit 0, no report
   tip_only           scan only the files at the tip of every ref (no history)
   drop_pos / drop_merge  honest, but miss the findings in files named pos.env / merge.env
+  drop_noncommit  honest, but miss the findings in files under __noncommit_ref__/
 $FAKE_GITLEAKS_STRIP="W1 W2 ..." drops those words from the log options (emulates a scanner or a
 git that ignores them, for example --text, so git attributes hide content again).
 $FAKE_GITLEAKS_CHATTER=1 also prints each finding (file, commit, rule) to stdout and a count to stderr,
@@ -111,6 +112,8 @@ for item in log.stdout.splitlines():
             found.append({"RuleID": "github-pat", "File": path, "StartLine": line, "Commit": commit,
                           "Entropy": 4.5, "Secret": "REDACTED" if redact else (m.group(0) if m else item[1:])})
         line += 1
+if mode == "drop_noncommit":
+    found = [f for f in found if not f["File"].startswith("__noncommit_ref__/")]
 if mode in ("drop_pos", "drop_merge"):
     gone = mode[5:] + ".env"
     found = [f for f in found if not f["File"].endswith(gone)]

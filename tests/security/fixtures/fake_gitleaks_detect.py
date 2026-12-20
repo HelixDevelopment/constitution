@@ -14,6 +14,11 @@ and reports every ADDED line that matches ghp_[A-Za-z0-9]{36} as a JSON array
 is [] and the exit is 0 (a false PASS the caller must guard against).
 $FAKE_GLD_IGNORE_LOGOPTS=1 drops --log-opts (emulates a scanner that does not pass them to git);
 $FAKE_GLD_STRIP="W1 W2 ..." drops only those words from them (for example --text).
+$FAKE_GL_CFGLOG=FILE appends one line per call: the --config value (or NONE), the GITLEAKS_CONFIG
+environment value (or UNSET), whether GITLEAKS_CONFIG_TOML is set, and SELFCHECK or MAIN.
+$FAKE_GLD_MAIN (calls whose source is not the self-check needle repository): exit0 = findings in the
+report but exit 0, noreport = exit 0 and no report file, garbage = exit 0 and an unparseable report,
+exit1empty = exit 1 and an empty report (each a scanner whose verdict contradicts its report).
 `version` prints a fake version line. If $FAKE_GL_ENVLOG is set, the value of
 GIT_NO_REPLACE_OBJECTS seen by this process (or the word UNSET) is appended to that file.
 """
@@ -30,7 +35,7 @@ if a and a[0] == "version":
 if not a or a[0] != "detect":
     sys.stderr.write("fake gitleaks detect: only `detect` and `version` are supported\n")
     sys.exit(2)
-src, rep, opts = ".", None, None
+src, rep, opts, cfg = ".", None, None, None
 i = 1
 while i < len(a):
     x = a[i]
@@ -50,7 +55,11 @@ while i < len(a):
         opts = x[len("--log-opts="):]
         i += 1
         continue
-    if x in ("--report-format", "--config") and i + 1 < len(a):
+    if x == "--config" and i + 1 < len(a):
+        cfg = a[i + 1]
+        i += 2
+        continue
+    if x == "--report-format" and i + 1 < len(a):
         i += 2
         continue
     i += 1
@@ -58,6 +67,13 @@ log = os.environ.get("FAKE_GL_ENVLOG")
 if log:
     with open(log, "a") as f:
         f.write("{}\n".format(os.environ.get("GIT_NO_REPLACE_OBJECTS", "UNSET")))
+cfglog = os.environ.get("FAKE_GL_CFGLOG")
+if cfglog:
+    with open(cfglog, "a") as f:
+        f.write("CFG={} ENV={} TOML={} SRC={}\n".format(
+            cfg or "NONE", os.environ.get("GITLEAKS_CONFIG", "UNSET"),
+            "SET" if "GITLEAKS_CONFIG_TOML" in os.environ else "UNSET",
+            "SELFCHECK" if "glrs_selfcheck" in src else "MAIN"))
 if opts is None or os.environ.get("FAKE_GLD_IGNORE_LOGOPTS") == "1":
     words = ["--full-history", "--all", "--diff-filter=tuxdb"]
 else:
@@ -85,7 +101,22 @@ for ln in p.stdout.splitlines():
             out.append({"RuleID": "github-pat", "File": fname, "StartLine": line,
                         "Commit": commit, "Secret": m.group(0)})
         line += 1
+main_mode = "" if "glrs_selfcheck" in src else os.environ.get("FAKE_GLD_MAIN", "")
+if main_mode == "noreport":
+    sys.exit(0)
+if main_mode == "garbage":
+    if rep:
+        with open(rep, "w") as f:
+            f.write("not json")
+    sys.exit(0)
+if main_mode == "exit1empty":
+    if rep:
+        with open(rep, "w") as f:
+            json.dump([], f)
+    sys.exit(1)
 if rep:
     with open(rep, "w") as f:
         json.dump(out, f)
+if main_mode == "exit0":
+    sys.exit(0)
 sys.exit(1 if out else 0)

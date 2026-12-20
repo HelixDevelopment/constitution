@@ -1425,6 +1425,8 @@ tests/security/test_history_secret_scan_replace.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_secret_scan_replace_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_history_secret_scan_shallow.sh	sh	entry	default	bash	-	auto
 tests/security/test_no_sigpipe_grep_check.sh	sh	entry	default	bash	-	auto
+tests/security/test_scanner_cluster.sh	sh	entry	default	bash	-	auto
+tests/security/test_scanner_cluster_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_secret_scanner_fix_reverts.sh	sh	entry	default	bash	-	auto
 tests/security/test_security_scripts_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/stress/test_stress_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 1.91s/1.97s/2.04s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 stress type — runs the real tests/pi-constitution/test_stress_perf.sh twice through the PLAYER seam: GREEN against a healthy fixture subject, then non-zero with `FAIL stress player run` when that subject's governance mandates are removed

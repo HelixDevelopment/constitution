@@ -15,8 +15,11 @@
 #                1 scan ran, ONE OR MORE leaks found (gitleaks' own convention) ·
 #                2 gitleaks missing / scan could not run ·
 #                3 INCONCLUSIVE: the attribute control needles were not all seen,
-#                  or git could not read the whole history (for example a really
-#                  shallow clone); never a PASS
+#                  git could not read the whole history (for example a really
+#                  shallow clone), or a ref points straight at a blob or a tree
+#                  (git log never reads those); never a PASS
+#                Exit 2 also covers a refused argument: only a single-token --log-opts
+#                (CON-586) and --redact/--verbose/-v/--no-color/--no-git are accepted.
 # Side-effects : Creates the evidence dir. Read-only against the scanned repo.
 #                Builds and removes one throwaway needle repository under
 #                ${TMPDIR:-/tmp} (glrs_selfcheck.*) before the scan.
@@ -62,14 +65,27 @@ mkdir -p "${EVID}"
 gl_log "project root : ${ROOT}"
 gl_log "evidence dir : ${EVID}"
 
+# CON-589: ONE configuration for the self-check and the real run. gitleaks itself reads
+# GITLEAKS_CONFIG and GITLEAKS_CONFIG_TOML from its environment when no --config is given, so an
+# inherited value silently changed the rules of any call made without --config. The configuration is
+# resolved here once, passed to EVERY gitleaks call as an explicit --config (or none), and both
+# variables are removed from the environment the scanner inherits. A GITLEAKS_CONFIG that names a
+# file which does not exist is refused (exit 2), never ignored: the old code skipped it and let gitleaks
+# fall back to its own idea of the configuration.
 CFG_ARGS=()
-if [ -n "${GITLEAKS_CONFIG:-}" ] && [ -f "${GITLEAKS_CONFIG}" ]; then
-    CFG_ARGS=(--config "${GITLEAKS_CONFIG}")
-    gl_log "using config: ${GITLEAKS_CONFIG}"
+if [ -n "${GITLEAKS_CONFIG:-}" ]; then
+    if [ -f "${GITLEAKS_CONFIG}" ] && [ -r "${GITLEAKS_CONFIG}" ]; then
+        CFG_ARGS=(--config "${GITLEAKS_CONFIG}")
+        gl_log "using config: ${GITLEAKS_CONFIG}"
+    else
+        gl_err "GITLEAKS_CONFIG names a file that is not a readable file: ${GITLEAKS_CONFIG}"; exit 2
+    fi
 elif [ -f "${ROOT}/.gitleaks.toml" ]; then
     CFG_ARGS=(--config "${ROOT}/.gitleaks.toml")
     gl_log "using project config: ${ROOT}/.gitleaks.toml"
 fi
+if [ -n "${GITLEAKS_CONFIG_TOML:-}" ]; then gl_log "GITLEAKS_CONFIG_TOML is set and is NOT used (only an explicit config file is)"; fi
+unset GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
 
 # CON-453 (CON-438 class): gitleaks detect reads the history through its own
 # `git log -p -U0 ...`, and git applies diff attributes to that output. A path marked -diff
@@ -101,19 +117,50 @@ glrs_force_opts() {
         *) printf '%s %s' "$1" "${GLRS_TEXT_OPTS}" ;;
     esac
 }
+# CON-586: what the caller may change. The log options decide which commits are read and what is
+# printed for them; gitleaks splits the value on single spaces while git (the pre-flight below) splits on
+# any white space, so a value with white space is read differently by the two, and an option such as
+# --no-patch, --first-parent, --max-count or --diff-filter makes a clean result about something other
+# than the full history. Only a single token that SELECTS revisions is accepted: --all, --branches,
+# --tags, --remotes, --full-history, --branches=/--tags=/--remotes=/--glob=PATTERN, or a revision or
+# range that does not start with `-`. Everything else is refused (exit 2). The extra gitleaks arguments
+# are an allow-list too: --exit-code, --baseline-path, --source, --config, --report-path,
+# --max-target-megabytes and the like change the verdict, the source or the report.
+glrs_check_logopts() { # VALUE -> 0 acceptable, 1 refused
+    local v=$1
+    [ -n "${v}" ] || return 1
+    case "${v}" in *[[:space:]]*|*[[:cntrl:]]*) return 1 ;; esac
+    case "${v}" in
+        --|--all|--branches|--tags|--remotes|--full-history) return 0 ;;
+        --branches=*|--tags=*|--remotes=*|--glob=*) return 0 ;;
+        -*) return 1 ;;
+    esac
+    return 0
+}
+glrs_check_extra() { # ARG -> 0 acceptable, 1 refused
+    case "$1" in
+        --redact|--redact=*|-v|--verbose|--no-color|--no-git) return 0 ;;
+    esac
+    return 1
+}
 SCAN_ARGS=(); _glrs_lo=0; _glrs_i=0
 while [ "${_glrs_i}" -lt "${#EXTRA_ARGS[@]}" ]; do
     _glrs_a="${EXTRA_ARGS[${_glrs_i}]}"
     case "${_glrs_a}" in
-        --log-opts=*) SCAN_ARGS+=("--log-opts=$(glrs_force_opts "${_glrs_a#--log-opts=}")"); _glrs_lo=1 ;;
+        --log-opts=*)
+            glrs_check_logopts "${_glrs_a#--log-opts=}" || { gl_err "refused --log-opts value (one revision-selecting token only, no white space): a value that changes what git reads or prints can make a clean result about something other than the full history"; exit 2; }
+            SCAN_ARGS+=("--log-opts=$(glrs_force_opts "${_glrs_a#--log-opts=}")"); _glrs_lo=1 ;;
         --log-opts)
             if [ $((_glrs_i + 1)) -lt "${#EXTRA_ARGS[@]}" ]; then
                 _glrs_i=$((_glrs_i + 1))
+                glrs_check_logopts "${EXTRA_ARGS[${_glrs_i}]}" || { gl_err "refused --log-opts value (one revision-selecting token only, no white space): a value that changes what git reads or prints can make a clean result about something other than the full history"; exit 2; }
                 SCAN_ARGS+=(--log-opts "$(glrs_force_opts "${EXTRA_ARGS[${_glrs_i}]}")"); _glrs_lo=1
             else
                 gl_err "--log-opts needs a value"; exit 2
             fi ;;
-        *) SCAN_ARGS+=("${_glrs_a}") ;;
+        *)
+            glrs_check_extra "${_glrs_a}" || { gl_err "refused scanner argument: ${_glrs_a} (accepted: --log-opts, --redact, --verbose, -v, --no-color, --no-git)"; exit 2; }
+            SCAN_ARGS+=("${_glrs_a}") ;;
     esac
     _glrs_i=$((_glrs_i + 1))
 done
@@ -169,7 +216,7 @@ glrs_attr_selfcheck() {
     if [ "${rc}" = 0 ]; then
         ( cd "${sc}/r" && gitleaks detect --source "${sc}/r" --report-format json \
             --report-path "${sc}/needle.json" --no-banner \
-            --log-opts "${GLRS_DEFAULT_LOG_OPTS} ${GLRS_TEXT_OPTS}" ) >"${sc}/needle.log" 2>&1
+            ${CFG_ARGS[@]+"${CFG_ARGS[@]}"} --log-opts "${GLRS_DEFAULT_LOG_OPTS} ${GLRS_TEXT_OPTS}" ) >"${sc}/needle.log" 2>&1
         case "$?" in 0|1) ;; *) rc=2 ;; esac
         nn=0; nt=0; nm=0; nc=0
         if [ -s "${sc}/needle.json" ]; then
@@ -198,6 +245,19 @@ fi
 # no leaks, a false PASS). Run the same git log, with the same options and environment, and
 # require exit 0 and an empty stderr; otherwise the history cannot be read and the run is
 # INCONCLUSIVE. Not done with --no-git (no history is read then).
+# CON-585: `git log --all` (and so gitleaks detect) reads COMMITS. A ref that points straight at a
+# blob or a tree, a tag of a blob or a tree, or a chain of tags ending at one, is silently skipped, so a
+# secret stored that way is never read (measured: 0 leaks, exit 0). Every ref, except refs/replace/*
+# (the replacement mechanism, read as stored objects through GIT_NO_REPLACE_OBJECTS), must peel to a
+# commit; otherwise the run is INCONCLUSIVE (exit 3), listing the ref NAMES. This script is read-only
+# against the repository, so it cannot wrap such objects in a commit; history_secret_scan.sh does.
+glrs_noncommit_refs() { # prints the names of refs that do not peel to a commit
+    local ref
+    git -C "${ROOT}" for-each-ref --format='%(refname)' | while IFS= read -r ref; do
+        case "${ref}" in refs/replace/*) continue ;; esac
+        git -C "${ROOT}" rev-parse -q --verify "${ref}^{commit}" >/dev/null 2>&1 || printf '%s\n' "${ref}"
+    done
+}
 _glrs_lopt=""; _glrs_nogit=0; _glrs_i=0
 while [ "${_glrs_i}" -lt "${#SCAN_ARGS[@]}" ]; do
     case "${SCAN_ARGS[${_glrs_i}]}" in
@@ -208,6 +268,13 @@ while [ "${_glrs_i}" -lt "${#SCAN_ARGS[@]}" ]; do
     _glrs_i=$((_glrs_i + 1))
 done
 if [ "${_glrs_nogit}" = 0 ]; then
+    _glrs_nc="$(glrs_noncommit_refs; true)"
+    if [ -n "${_glrs_nc}" ]; then
+        gl_err "INCONCLUSIVE: $(printf '%s\n' "${_glrs_nc}" | wc -l) ref(s) point straight at a blob or a tree, which git log never reads (first: $(printf '%s\n' "${_glrs_nc}" | head -1)); scan them with scripts/security/history_secret_scan.sh, which wraps them in a commit, or remove them"
+        printf '%s\n' "${_glrs_nc}" >"${EVID}/noncommit_refs.txt"
+        echo "INCONCLUSIVE: gitleaks scan not run (a ref points straight at a blob or a tree)"
+        exit 3
+    fi
     # gitleaks splits --log-opts on spaces; so does this unquoted expansion.
     # shellcheck disable=SC2086
     git -C "${ROOT}" log -p -U0 ${_glrs_lopt} >/dev/null 2>"${EVID}/git_preflight.err"; _glrs_grc=$?
@@ -223,13 +290,16 @@ fi
 unset _glrs_lopt _glrs_nogit _glrs_i _glrs_grc _glrs_cd
 
 gl_log "running gitleaks detect (full history) ..."
+# The evidence directory is named by the second, so a second run in the same second shares it: a report
+# left by the earlier run must never be read as this run's (a scanner that writes none would then PASS).
+rm -f -- "${EVID:?}/findings.json"
 set +e
 ( cd "${ROOT}" && gitleaks detect \
     --source "${ROOT}" \
     --report-format json \
     --report-path "${EVID}/findings.json" \
     --no-banner \
-    "${CFG_ARGS[@]}" \
+    ${CFG_ARGS[@]+"${CFG_ARGS[@]}"} \
     "${SCAN_ARGS[@]}" ) >"${EVID}/gitleaks.log" 2>&1
 SCAN_RC=$?
 set -e 2>/dev/null || true
@@ -241,15 +311,20 @@ if [ "${SCAN_RC}" -gt 1 ]; then
     exit 2
 fi
 
-TOTAL=0
-if [ -s "${EVID}/findings.json" ]; then
-    if command -v jq >/dev/null 2>&1; then
-        TOTAL="$(jq 'length' "${EVID}/findings.json" 2>/dev/null || echo 0)"
-    else
-        TOTAL="$(grep -c '"RuleID"' "${EVID}/findings.json" 2>/dev/null || echo 0)"
-    fi
+# The verdict is checked against the report (CON-586 class): a scanner exit code that contradicts the
+# report, a missing report or an unparseable one is a scan error, never PASS. jq is required for this.
+command -v jq >/dev/null 2>&1 || { gl_err "jq is required to check the scanner report"; exit 2; }
+if [ ! -s "${EVID}/findings.json" ]; then
+    gl_err "the scanner wrote no report (${EVID}/findings.json): the scan result cannot be trusted"; exit 2
 fi
-TOTAL="${TOTAL:-0}"
+TOTAL="$(jq -e 'if type=="array" then length else error("not an array") end' "${EVID}/findings.json" 2>/dev/null)" \
+    || { gl_err "the scanner report is not a JSON array: the scan result cannot be trusted"; exit 2; }
+if [ "${SCAN_RC}" -eq 1 ] && [ "${TOTAL}" -eq 0 ]; then
+    gl_err "gitleaks exited 1 (leaks) but its report holds none: inconsistent, the scan result cannot be trusted"; exit 2
+fi
+if [ "${SCAN_RC}" -eq 0 ] && [ "${TOTAL}" -gt 0 ]; then
+    gl_err "gitleaks exited 0 but its report holds ${TOTAL} finding(s): reporting them as a FAIL"; SCAN_RC=1
+fi
 
 REPORT="${EVID}/GITLEAKS_SCAN_REPORT.md"
 {
