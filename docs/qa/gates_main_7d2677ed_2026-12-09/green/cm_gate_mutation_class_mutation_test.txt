@@ -1,0 +1,18 @@
+MUTATION-TEST: T1 golden-good (condition pair whose mutation really writes the tree) PASSED as required
+MUTATION-TEST: T2 mis-classification (condition declared, mutation artefact-only) correctly FAILED citing 'CONTRADICTION'
+MUTATION-TEST: T3 restore (gate not stuck after a finding) PASSED as required
+MUTATION-TEST: T4 stale declaration (declared condition, no mutation test) correctly FAILED citing 'STALE-DECLARATION'
+MUTATION-TEST: T5 stale declaration (declared none, mutation test exists) correctly FAILED citing 'STALE-DECLARATION'
+MUTATION-TEST: T6 false-positive guard correctly held undeclared cm_undecl as unknown, not condition
+MUTATION-TEST: T7 artefact ratchet (measured 1, ceiling 0) correctly FAILED citing 'RATCHET_EXCEEDED'
+MUTATION-TEST: T8 ratchet false-positive guard (ceiling exactly equal to measured) PASSED as required
+MUTATION-TEST: T9 unknown ratchet (measured 1, ceiling 0) correctly FAILED citing 'RATCHET_EXCEEDED'
+MUTATION-TEST: T10 correctly FAILED citing HINT-DEGRADED and correctly DID NOT emit CONTRADICTION — the vocabulary is load-bearing, not accidental
+MUTATION-TEST: T11 coverage class outside the closed set correctly FAILED citing 'COVERAGE_CLASS_INVALID'
+MUTATION-TEST: T12 duplicate coverage row correctly FAILED citing 'COVERAGE_DUPLICATE_ROW'
+MUTATION-TEST: T13 coverage row naming a gate absent from the tree correctly FAILED citing 'COVERAGE_ROW_GATE_MISSING'
+MUTATION-TEST: T14 declared class with no evidence correctly FAILED citing 'COVERAGE_EVIDENCE_MISSING'
+MUTATION-TEST: T15 unknown ceiling absent from the ratchet correctly FAILED citing 'RATCHET_METRIC_MISSING'
+
+MUTATION-TEST: PASS — all 15 sub-cases behaved as required; a verification that never leaves the artefact is detected and cannot be declared away
+rc=0

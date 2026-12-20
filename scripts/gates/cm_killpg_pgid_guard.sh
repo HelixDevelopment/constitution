@@ -29,8 +29,12 @@
 #     `tokenize` yields the comment, string and f-string tokens, comments are blanked precisely, strings
 #     are never guessed about, and every non-ASCII identifier is NFKC-normalised (a fullwidth or
 #     mathematical-alphanumeric `killpg` IS `killpg` to the interpreter). String items of one argv list or
-#     one `+` concatenation that span several lines are joined into one record. A file that does not
-#     decode or tokenize is a FAIL (cannot analyse), never a pass.
+#     one `+` concatenation that span several lines are joined into one record. A record holds the strings'
+#     RUN-TIME value (review r4): escapes decoded, adjacent literals glued with no blank, f-string fields rendered
+#     (`$pg`, `$self.pg`, digits, or `$(?)`); a lone string whose value differs from its text is a record of its
+#     own, and such a string is read only through its record (it is blanked from the shell-operand view). A `$`
+#     written inside a Python string is the shell's own expansion, never cleared by a guard on the Python name of
+#     the same spelling. A file that does not decode or tokenize is a FAIL (cannot analyse), never a pass.
 #   * SHELL (.sh/.bash), GO, RUST, C/C++ are BEST EFFORT: a quote-aware scanner strips comments (shell '#'
 #     only at a word start; C-like // and /* */) and tracks quote state. It does not parse nested
 #     `$( ... )` quoting or Rust raw strings with embedded quotes. If the quote state is still open at end
@@ -87,6 +91,20 @@
 # whose body is not valid Python (kept raw: stricter, never laxer), and Unicode normalisation outside
 # Python (a fullwidth `killpg` in Go/Rust/C is a different identifier there, so it is correctly not
 # a finding).
+# Closed in review r4 (Python): a blank or a comment inside an f-string field (`f"-{ pg }"`); a field or `+` operand
+# that is not a plain name (`{pg - 1}`, `str(pg - 1)`, `{pg:x}`: `$(?)`, never cleared); `int(..)` around an operand
+# (int(1.5) is 1); a guard on a different identifier chain (`self.pg > 1` vs `pg`, `1 < pg.x` vs `pg`); escapes
+# (`\n` between two commands, `\x6bill`, `\153ill`, `\u006bill`, `\N{..}ill`, bytes literals); adjacent literals
+# (`"ki" "ll -9 -1"`, `"kill" "pg"`); a `$pg` inside a Python string cleared by a Python `pg > 1`; a file whose ASCII
+# text holds `kill` only after concatenation or escape decoding (the prefilter skipped it).
+# Honest limits of that reading (§11.4.6): on Python < 3.12 an f-string is ONE STRING token, kept raw and not
+# rendered (UNCONFIRMED: only Python 3.14 was run); a t-string is a template and is never rendered; `%` / `.format()`
+# / `"".join` are not evaluated (a `-%d` target stays unguardable); a literal that does not evaluate keeps its source
+# text; a shell guard OUTSIDE a Python heredoc never clears a `$name` written inside its Python strings, and neither
+# does a shell guard written inside the same Python string (`[ "$g" -gt 1 ] && kill -- "-$g"` in one template):
+# stricter, the audited marker is the escape, on a constant of its own when the template spans lines (AD-CONST).
+# Shell files: a command word split by quotes or a backslash (`ki''ll`, `"ki"ll`, `k\ill`) is NOT de-quoted and
+# is missed (owed, review r4).
 #
 # The sanctioned `fc_common.safe_killpg` wrapper is exempt only behind a real `import fc_common` /
 # `from fc_common import safe_killpg` (checked on the non-string view; no rename, no star import, no
@@ -466,10 +484,12 @@ target_guarded() {
     _tg_window="$1"; _tg_ident="$2"
     [ -n "$_tg_ident" ] || return 1
     _tg_re="$(sed 's/[.$]/\\&/g' <<<"$_tg_ident")"
-    _tg_t="(^|[^A-Za-z0-9_])${_tg_re}${FILL_L}"
+    # A `.` is part of an identifier chain on either side: `self.pg > 1` does not guard a bare `pg`, and `1 < pg.x`
+    # does not guard `pg` (review r4).
+    _tg_t="(^|[^A-Za-z0-9_.])${_tg_re}${FILL_L}"
     _tg_tail='([^0-9.]|$)'
     _tg_ml='(^|[^0-9.A-Za-z_])'
-    _tg_mr="${FILL_R}${_tg_re}"'([^A-Za-z0-9_]|$)'
+    _tg_mr="${FILL_R}${_tg_re}"'([^A-Za-z0-9_.]|$)'
     grep -qE \
 "${_tg_t}(>|-gt)[[:space:]]*${NUM1}${_tg_tail}|${_tg_t}(<=|-le)[[:space:]]*${NUM1}${_tg_tail}|${_tg_t}(>=|-ge)[[:space:]]*${NUM2}${_tg_tail}|${_tg_t}(<|-lt)[[:space:]]*${NUM2}${_tg_tail}|${_tg_ml}${NUM1}[[:space:]]*(<|-lt)${_tg_mr}|${_tg_ml}${NUM2}[[:space:]]*(<=|-le)${_tg_mr}|${_tg_ml}${NUM1}[[:space:]]*(>=|-ge)${_tg_mr}|${_tg_ml}${NUM2}[[:space:]]*(>|-gt)${_tg_mr}" \
         <<<"$_tg_window"
@@ -514,7 +534,8 @@ function classify(t,    r, r2, id) {
         sub(/^\$\{?/, "", r2)
         sub(/^\002/, "", r2)
         id = ""
-        if (match(r2, /^[A-Za-z_][A-Za-z0-9_]*/)) id = substr(r2, 1, RLENGTH)
+        # the WHOLE dotted chain (`$self.pg`, rendered from a python field or `+` operand): a guard must name all of it
+        if (match(r2, /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*/)) id = substr(r2, 1, RLENGTH)
         # A single positional parameter ($1 / ${1}, not $10) is a plain name for guard purposes: the guard
         # must compare THAT parameter ("$1" -gt 1). $! $@ $* $$ $((..)) $(..) stay non-names (unguarded).
         else if (r ~ /^\$\{?[0-9]\}?([^0-9A-Za-z_]|$)/) { match(r, /[0-9]/); id = "$" substr(r, RSTART, 1) }
@@ -709,7 +730,7 @@ END { flush() }
 AWKEOF
 
 # ── The comment / string extractor (python3, stdlib only) ───────────────────
-# Usage: helper LANG(py|sh|c) FILE ALLOWOK KEEPOUT NSOUT COUT MARKOUT WINOUT JOINOUT
+# Usage: helper LANG(py|sh|c) FILE ALLOWOK KEEPOUT NSOUT COUT MARKOUT WINOUT JOINOUT SHVOUT
 #   KEEPOUT  line-preserving text: real comments blanked, STRINGS KEPT        (finding type A)
 #   NSOUT    line-preserving text: comments AND string contents blanked        (finding type B)
 #   COUT     one line number per line carrying an exact `killpg` string literal (finding type C)
@@ -718,10 +739,14 @@ AWKEOF
 #   WINOUT   the per-line view the guard WINDOW is read from (python / python-heredoc: strings blanked,
 #            so a string can never fake a guard; shell / C-like: strings kept)
 #   JOINOUT  "LINE<TAB>TEXT" records: string items of one argv list / concatenation that span several
-#            lines, joined (attributed to the first item's line)
-# A line carrying a valid marker on an allow-path is blanked entirely in both views. Exit 3 = cannot
+#            lines, joined (attributed to the first item's line), and every lone f-string with a replacement
+#            field; f-string fields are rendered ($name, $a.b, digits, or $(?) for anything else)
+#   SHVOUT   the shell-operand view the kill / pkill classifiers read: KEEPOUT with every f-string that has a
+#            replacement field blanked (python and python heredoc bodies; it equals KEEPOUT otherwise)
+# A line carrying a valid marker on an allow-path is blanked entirely in every view. Exit 3 = cannot
 # analyse (python tokenize failure, NUL byte): the gate treats that as a FAIL, never a pass.
 read -r -d '' PYHELPER <<'PYEOF' || true
+import ast
 import io
 import re
 import sys
@@ -756,25 +781,171 @@ def strbody(src):
     return m.group(2) if m else src
 
 
-def slice_src(lines, start, end):
-    (sr, sc), (er, ec) = start, end
-    if sr == er:
-        return lines[sr - 1][sc:ec]
-    parts = [lines[sr - 1][sc:]]
-    for r in range(sr + 1, er):
-        parts.append(lines[r - 1])
-    parts.append(lines[er - 1][:ec])
-    return ' '.join(parts)
+def strval(src):
+    """The RUNTIME value of a STRING token and whether it differs from the text between its quotes (review r4): escape
+    sequences decoded (`\\n`, `\\x31`, `\\061`, `\\u0031`, `\\N{...}`, a backslash-newline), a bytes literal read as
+    latin-1. A raw literal, or one that does not evaluate (on Python < 3.12 an f-string is one STRING token), is its
+    source text."""
+    body = strbody(src)
+    pre = re.match(r'^[A-Za-z]*', src).group(0).lower()
+    if 'r' in pre or 'f' in pre or 't' in pre:
+        return body, False
+    try:
+        v = ast.literal_eval(src)
+    except Exception:
+        return body, False
+    if isinstance(v, bytes):
+        v = v.decode('latin-1')
+    if not isinstance(v, str):
+        return body, False
+    return v, v != body
 
 
-_WRAP = {'str', 'int', 'abs', 'repr', 'format', 'float', 'oct', 'hex'}
+def shell_lit(s):
+    """A `$` written INSIDE a Python string is the shell's own expansion of the child's environment, never the Python
+    name of the same spelling: a guard on the Python name `pg` does not bound `$pg` (review r4). It is spelled `$\\x04`
+    for the operand classifiers, so the operand is never a plain name and no guard clears it. A `$name` produced by
+    render_operand (a field or a `+` operand) IS the Python name and keeps its spelling."""
+    return s.replace('$', '$\x04')
+
+
+def fmid_val(start, mid):
+    """The runtime value of one literal part (FSTRING_MIDDLE) of the f-string that FSTRING_START `start` opens:
+    escapes decoded unless the f-string is raw; the part is evaluated inside the f-string's own quotes, and a part that
+    does not evaluate there stays as written."""
+    pre = re.match(r'^[A-Za-z]*', start).group(0)
+    if 'r' in pre.lower():
+        return mid
+    q = start[len(pre):]
+    try:
+        v = ast.literal_eval(q + mid + q)
+    except Exception:
+        return mid
+    return v if isinstance(v, str) else mid
+
+
+# One-argument calls that hand the value of their argument through unchanged for a pgid > 1 (so a guard on the
+# argument still holds for the result). `int` is NOT one of them: int(1.5) is 1, so a float that passed `pg > 1`
+# reaches kill as -1 (review r4). round / math.floor / math.trunc are not listed either.
+_WRAP = {'str', 'repr', 'format', 'abs', 'float', 'oct', 'hex'}
+FS_MID = getattr(tokenize, 'FSTRING_MIDDLE', None)
+
+
+def _matched(ts, a, b):
+    """True when ts[a] opens a bracket whose matching closer is exactly ts[b]."""
+    depth = 0
+    for k in range(a, b + 1):
+        s = ts[k].string if ts[k].type == tokenize.OP else ''
+        if s in ('(', '[', '{'):
+            depth += 1
+        elif s in (')', ']', '}'):
+            depth -= 1
+            if depth == 0:
+                return k == b
+    return False
+
+
+def render_operand(ts):
+    """An operand (its tokens) spelled the way the shell-operand classifier reads it: the digits of an integer
+    literal, `$<chain>` for a plain identifier chain (`pg`, `self.pg`, the WHOLE chain), else `$(?)` (never a plain
+    name, so no guard can clear it). Outer parentheses and one-argument _WRAP calls are removed first."""
+    ts = [x for x in ts if x.type not in (tokenize.NL, tokenize.COMMENT)]
+    while ts:
+        if len(ts) >= 2 and ts[0].type == tokenize.OP and ts[0].string == '(' and _matched(ts, 0, len(ts) - 1):
+            ts = ts[1:-1]
+        elif len(ts) >= 3 and ts[0].type == tokenize.NAME and ts[0].string in _WRAP and ts[1].type == tokenize.OP \
+                and ts[1].string == '(' and _matched(ts, 1, len(ts) - 1):
+            ts = ts[2:-1]
+        else:
+            break
+    if len(ts) == 1 and ts[0].type == tokenize.NUMBER and re.fullmatch(r'[0-9]+', ts[0].string):
+        return ts[0].string
+    if len(ts) % 2 == 1 and all(x.type == tokenize.NAME for x in ts[0::2]) and \
+            all(x.type == tokenize.OP and x.string == '.' for x in ts[1::2]):
+        return '$' + '.'.join(unicodedata.normalize('NFKC', x.string) for x in ts[0::2])
+    return '$(?)'
+
+
+def render_field(body):
+    """One replacement field of an f-string (the tokens between its braces, NL and COMMENT removed). The expression
+    is spelled by render_operand when the conversion is none, !s, !r or !a, the format spec is empty or `d`, and there
+    is no self-documenting `=`; anything else is `$(?)`: `{pg:x}` and `{pg - 1}` hand kill another number."""
+    depth = 0
+    cut = len(body)
+    for q, x in enumerate(body):
+        if x.type != tokenize.OP:
+            continue
+        if x.string in ('(', '[', '{'):
+            depth += 1
+        elif x.string in (')', ']', '}'):
+            depth -= 1
+        elif depth == 0 and x.string in ('!', ':', '='):
+            cut = q
+            break
+    expr, rest = body[:cut], body[cut:]
+    if rest and rest[0].string == '!':
+        if len(rest) < 2 or rest[1].type != tokenize.NAME or rest[1].string not in ('s', 'r', 'a'):
+            return '$(?)'
+        rest = rest[2:]
+    if rest and rest[0].type == tokenize.OP and rest[0].string == ':':
+        spec = rest[1:]
+        ok_d = len(spec) == 1 and spec[0].type == FS_MID and spec[0].string == 'd'
+        if not (len(spec) == 0 or ok_d):
+            return '$(?)'
+        rest = []
+    if rest:
+        return '$(?)'
+    return render_operand(expr)
+
+
+def render_fstring(toks, i, j):
+    """The f-string toks[i] .. toks[j - 1] (FSTRING_START .. FSTRING_END) as text: its literal parts with their escapes
+    decoded (fmid_val), each replacement field spelled by render_field (review r4, round-3 F1: the raw source was used
+    before, so a blank or a comment inside a field split the operand and `-{ pg }` reached the classifier as a signal
+    spec). When it has a field or a decoded escape, a line break separates commands (` ; `): its raw text is blanked
+    from the shell-operand view, so the record is the only reading and must not merge two command lines into one.
+    Returns (text, number of fields, whether an escape changed a literal part)."""
+    out = []
+    nf = 0
+    dec = False
+    k = i + 1
+    while k < j - 1:
+        t = toks[k]
+        if FS_MID is not None and t.type == FS_MID:
+            v = fmid_val(toks[i].string, t.string)
+            dec = dec or v != t.string
+            out.append(shell_lit(v))
+            k += 1
+        elif t.type == tokenize.OP and t.string == '{':
+            depth = 0
+            m = k
+            while m < j - 1:
+                x = toks[m]
+                if x.type == tokenize.OP and x.string in ('(', '[', '{'):
+                    depth += 1
+                elif x.type == tokenize.OP and x.string in (')', ']', '}'):
+                    depth -= 1
+                    if depth == 0:
+                        break
+                m += 1
+            body = [x for x in toks[k + 1:m] if x.type not in (tokenize.NL, tokenize.COMMENT)]
+            out.append(render_field(body))
+            nf += 1
+            k = m + 1
+        else:
+            k += 1
+    txt = ''.join(out)
+    if nf or dec:
+        txt = re.sub(r'[\r\n]+', ' ; ', txt)
+    return txt, nf, dec
 
 
 def plus_expr(toks, i, fstr_start):
     """The operand after a `+` when it is NOT a string: returns (placeholder, next index) or None.
-    Consumes tokens up to a `,` `)` `]` `}` or a further `+` at depth 0. Placeholder: the digits of a numeric
-    literal (`str(1)` -> `1`), else `$<last identifier>` (`str(self.pg)` -> `$pg`), else `$(?)` (unknown
-    expression: never a plain name, so it can never be cleared by a guard)."""
+    Consumes tokens up to a `,` `)` `]` `}` or a further `+` at depth 0 and spells them with render_operand: the
+    digits of an integer literal (`str(1)` -> `1`), `$<chain>` for a plain identifier chain, also in parentheses or in
+    one _WRAP call (`str(self.pg)` -> `$self.pg`), else `$(?)` (`str(pg - 1)`: never a plain name, so no guard can
+    clear it). Review r4: the LAST name was used before, so `str(pg - 1)` and `str(self.pg)` read as `$pg`."""
     n = len(toks)
     while i < n and toks[i].type in (tokenize.NL, tokenize.COMMENT):
         i += 1
@@ -784,8 +955,7 @@ def plus_expr(toks, i, fstr_start):
     if first.type == tokenize.STRING or (fstr_start is not None and first.type == fstr_start):
         return None
     depth = 0
-    names = []
-    nums = []
+    ops = []
     j = i
     while j < n:
         t = toks[j]
@@ -803,28 +973,29 @@ def plus_expr(toks, i, fstr_start):
                 depth -= 1
             elif depth == 0 and t.string in (',', '+'):
                 break
-        elif t.type == tokenize.NAME and t.string not in _WRAP:
-            names.append(t.string)
-        elif t.type == tokenize.NUMBER:
-            nums.append(t.string)
         elif t.type == tokenize.STRING or (fstr_start is not None and t.type == fstr_start):
             return None
+        ops.append(t)
         j += 1
-    if nums and not names:
-        return nums[0], j
-    if names:
-        return '$' + names[-1], j
-    return '$(?)', j
+    return render_operand(ops), j
 
 
 def joined_records(toks, lines, fstr_start, fstr_end):
-    """Runs of >= 2 string items separated only by `,` / `+` / newlines (an argv list or a concatenation that
-    spans lines) joined into one record, attributed to the first item's line."""
+    """Runs of >= 2 string items separated only by `,` / `+` / nothing (adjacent literals) / newlines (an argv list or
+    a concatenation that spans lines) joined into one record, attributed to the first item's line; a lone item whose
+    runtime value differs from its source text (an f-string with a field, a decoded escape) is a record too. Each record
+    also carries the line its last item ends on, so an audited marker can drop a record only when the whole record sits
+    on the marker's line. Items are runtime values: escapes decoded, f-string fields rendered (review r4)."""
     recs = []
     cur = []
     plus = []
+    rend = []
     first = [0]
+    last = [0]
     pend = [False]
+    # adj: the previous significant token was a string item, so a string item that follows directly is glued to it
+    # with no blank (`"kill -9 -" "1"` is `kill -9 -1`, `"kill" "pg"` is `killpg`; review r4).
+    adj = [False]
 
     def flush():
         if len(cur) >= 2:
@@ -839,10 +1010,18 @@ def joined_records(toks, lines, fstr_start, fstr_end):
             txt = item(0)
             for k in range(1, len(cur)):
                 txt += ('' if plus[k] else ' ') + item(k)
-            recs.append((first[0], txt, any(plus[1:])))
+            recs.append((first[0], txt, any(plus[1:]), last[0]))
+        elif len(cur) == 1 and rend[0]:
+            # A lone item whose runtime value differs from its source text (an f-string with a replacement field, a
+            # string with a decoded escape: a command line handed to a shell, os.system, ...) is a record of its own:
+            # its raw text is blanked from the shell-operand view (scan_py), so its value and its span decide, exactly
+            # as for a joined record (review r4).
+            recs.append((first[0], cur[0], False, last[0]))
         del cur[:]
         del plus[:]
+        del rend[:]
         pend[0] = False
+        adj[0] = False
 
     i = 0
     n = len(toks)
@@ -851,9 +1030,14 @@ def joined_records(toks, lines, fstr_start, fstr_end):
         if t.type == tokenize.STRING:
             if not cur:
                 first[0] = t.start[0]
-            cur.append(strbody(t.string))
-            plus.append(pend[0])
+            val, dec = strval(t.string)
+            val = shell_lit(val)
+            cur.append(re.sub(r'[\r\n]+', ' ; ', val) if dec else val)
+            rend.append(dec)
+            last[0] = t.end[0]
+            plus.append(pend[0] or adj[0])
             pend[0] = False
+            adj[0] = True
             i += 1
         elif fstr_start is not None and t.type == fstr_start:
             depth = 1
@@ -866,20 +1050,28 @@ def joined_records(toks, lines, fstr_start, fstr_end):
                 j += 1
             if not cur:
                 first[0] = t.start[0]
-            cur.append(strbody(slice_src(lines, t.start, toks[j - 1].end)))
-            plus.append(pend[0])
+            txt, nf, dec = render_fstring(toks, i, j)
+            cur.append(txt)
+            rend.append(nf > 0 or dec)
+            last[0] = toks[j - 1].end[0]
+            plus.append(pend[0] or adj[0])
             pend[0] = False
+            adj[0] = True
             i = j
         elif t.type == tokenize.OP and t.string == '+' and cur and plus_expr(toks, i + 1, fstr_start) is not None:
             # `"-" + str(pg)`: a non-string operand of a concatenation. It is spelled into the record as a
             # shell-style variable (`$pg`) or its literal digits, so the operand classifier sees `-$pg` / `-1`.
             txt, j = plus_expr(toks, i + 1, fstr_start)
             cur.append(txt)
+            rend.append(False)
+            last[0] = toks[j - 1].end[0]
             plus.append(True)
             pend[0] = False
+            adj[0] = False
             i = j
         elif t.type == tokenize.OP and t.string in (',', '+'):
             pend[0] = (t.string == '+')
+            adj[0] = False
             i += 1
         elif t.type in (tokenize.NL, tokenize.COMMENT):
             i += 1
@@ -902,7 +1094,11 @@ def scan_py(text, lines):
     except (tokenize.TokenError, SyntaxError, ValueError):
         raise ValueError('untokenizable')
     skip = (tokenize.NL, tokenize.NEWLINE, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT)
-    fstr = {getattr(tokenize, n) for n in ('FSTRING_START', 'FSTRING_MIDDLE', 'FSTRING_END') if hasattr(tokenize, n)}
+    # A t-string (3.14+) is a template object, never code: blanked like a string, so it can never fake a guard.
+    fstr = {getattr(tokenize, n) for n in ('FSTRING_START', 'FSTRING_MIDDLE', 'FSTRING_END', 'TSTRING_START', 'TSTRING_MIDDLE', 'TSTRING_END')
+            if hasattr(tokenize, n)}
+
+    dspans = []   # STRING tokens whose runtime value differs from their text: read only through their record
 
     def neighbour(i, step):
         j = i + step
@@ -923,31 +1119,91 @@ def scan_py(text, lines):
         elif tok.type == tokenize.STRING or tok.type in fstr:
             blank(ns, sr, sc, er, ec)
             if tok.type == tokenize.STRING:
-                m = re.match(r'^[A-Za-z]*("""|\'\'\'|"|\')(.*)\1$', tok.string, re.S)
-                if m and re.fullmatch(r'(?:[A-Za-z_][A-Za-z0-9_]*\.)*killpg', m.group(2)):
+                sval, sdec = strval(tok.string)
+                if sdec:
+                    dspans.append((sr, sc, er, ec))
+                if re.fullmatch(r'(?:[A-Za-z_][A-Za-z0-9_]*\.)*killpg', sval):
                     prv, nxt = neighbour(i, -1), neighbour(i, 1)
                     cmp_ = (prv is not None and prv.type == tokenize.OP and prv.string in ('==', '!=')) or \
                            (nxt is not None and nxt.type == tokenize.OP and nxt.string in ('==', '!='))
                     if not cmp_:
                         cl.add(sr)
+    fs = getattr(tokenize, 'FSTRING_START', None)
+    fe = getattr(tokenize, 'FSTRING_END', None)
+    # The SHELL-OPERAND view (input of the kill / pkill classifiers): the strings-kept view with every string whose
+    # runtime value differs from its text blanked: an f-string with a replacement field or a decoded escape, a string
+    # with a decoded escape. Such a string always reaches the classifiers as a record of joined_records (with other
+    # items, or as a lone record) holding its value; its raw text would read `-{ pg }` as a signal spec, `-{pg - 1}` as
+    # `-$pg` (cleared by a guard on pg) and `1\nkill -9 -1` as one command. Type A calls are still matched on the
+    # strings-kept view, so a call spelled in the raw text is never hidden (review r4).
+    shv = [list(r) for r in keep]
+    for sr, sc, er, ec in dspans:
+        blank(shv, sr, sc, er, ec)
+    i = 0
+    while fs is not None and i < len(toks):
+        if toks[i].type != fs:
+            i += 1
+            continue
+        depth = 1
+        j = i + 1
+        while j < len(toks) and depth > 0:
+            if toks[j].type == fs:
+                depth += 1
+            elif toks[j].type == fe:
+                depth -= 1
+            j += 1
+        _txt, nf, dec = render_fstring(toks, i, j)
+        if nf or dec:
+            (sr, sc), (er, ec) = toks[i].start, toks[j - 1].end
+            blank(shv, sr, sc, er, ec)
+        i = j
     # Python NFKC-normalises identifiers: a fullwidth / mathematical-alphanumeric `killpg` IS `killpg`. Rewrite
-    # every non-ASCII NAME token to its NFKC form (last column first, so earlier columns stay valid).
+    # every non-ASCII NAME token to its NFKC form (last column first, so earlier columns stay valid); a name inside a
+    # span blanked from the shell-operand view stays blank there.
     names = [t for t in toks if t.type == tokenize.NAME and not t.string.isascii()]
     for t in sorted(names, key=lambda t: (t.start[0], -t.start[1])):
         nm = unicodedata.normalize('NFKC', t.string)
         (sr, sc), (er, ec) = t.start, t.end
         if sr == er:
-            for view in (keep, ns):
+            for view in (keep, ns, shv):
+                if view is shv and not ''.join(view[sr - 1][sc:ec]).strip():
+                    continue
                 view[sr - 1][sc:ec] = list(nm)
-    fs = getattr(tokenize, 'FSTRING_START', None)
-    fe = getattr(tokenize, 'FSTRING_END', None)
+    # Every literal `$` of a string (a STRING token, an f-string or t-string still present in the shell-operand view) is
+    # spelled `$\x04` there, as in the records (shell_lit): last column first, so earlier columns stay valid.
+    lit = [(t.start, t.end) for t in toks if t.type == tokenize.STRING]
+    for a, b in (('FSTRING_START', 'FSTRING_END'), ('TSTRING_START', 'TSTRING_END')):
+        ta, tb = getattr(tokenize, a, None), getattr(tokenize, b, None)
+        k = 0
+        while ta is not None and k < len(toks):
+            if toks[k].type != ta:
+                k += 1
+                continue
+            depth = 1
+            m = k + 1
+            while m < len(toks) and depth > 0:
+                if toks[m].type == ta:
+                    depth += 1
+                elif toks[m].type == tb:
+                    depth -= 1
+                m += 1
+            lit.append((toks[k].start, toks[m - 1].end))
+            k = m
+    for (sr, sc), (er, ec) in sorted(lit, reverse=True):
+        for r in range(er, sr - 1, -1):
+            row = shv[r - 1]
+            lo = sc if r == sr else 0
+            hi = min(ec if r == er else len(row), len(row))
+            for c in range(hi - 1, lo - 1, -1):
+                if row[c] == '$':
+                    row[c:c + 1] = ['$', '\x04']
     recs = joined_records(toks, lines, fs, fe)
     joined = []
-    for ln, txt, cat in recs:
-        joined.append((ln, txt))
+    for ln, txt, cat, end in recs:
+        joined.append((ln, txt, end))
         if cat and re.fullmatch(r'(?:[A-Za-z_][A-Za-z0-9_]*\.)*killpg', txt.strip()):
             cl.add(ln)
-    return keep, ns, cl, marks, joined
+    return keep, ns, cl, marks, joined, shv
 
 
 HMARK = re.compile(r'#[ \t]*killpg-gate:allow[ \t]+(\S.*)')
@@ -1054,8 +1310,9 @@ def scan_sh(lines):
         ns[idx] = ''.join(s)
         hds.extend(newh)
     if in_sq or in_dq or hds:
-        return list(lines), list(lines), {}, {}, list(lines), []
+        return list(lines), list(lines), {}, {}, list(lines), [], list(lines)
     win = list(keep)
+    shv = list(keep)
     joined = []
     # A Python heredoc inside a shell script is PYTHON: its comments are real comments, its strings are not
     # code-bearing for the guard window, and an audited marker in a real Python comment is honoured exactly
@@ -1064,7 +1321,7 @@ def scan_sh(lines):
         idxs = hd['lines']
         btxt = [lines[i].lstrip('\t') if hd['strip'] else lines[i] for i in idxs]
         try:
-            pk, pn, pcl, pm, pj = scan_py('\n'.join(btxt), btxt)
+            pk, pn, pcl, pm, pj, ps = scan_py('\n'.join(btxt), btxt)
         except ValueError:
             continue
         for off, i in enumerate(idxs):
@@ -1072,11 +1329,12 @@ def scan_sh(lines):
                 keep[i] = ''.join(pk[off])
                 ns[i] = ''.join(pn[off])
                 win[i] = ns[i]
+                shv[i] = ''.join(ps[off])
         for ln, mt in pm.items():
             marks[idxs[0] + ln] = mt
-        for ln, tx in pj:
-            joined.append((idxs[0] + ln, tx))
-    return keep, ns, marks, hd_marks, win, joined
+        for ln, tx, end in pj:
+            joined.append((idxs[0] + ln, tx, idxs[0] + end))
+    return keep, ns, marks, hd_marks, win, joined, shv
 
 
 CHR = re.compile(r"'(?:\\.[^']{0,6}|[^\\'])'")
@@ -1174,7 +1432,7 @@ def decode_py(raw):
 
 
 def main():
-    lang, path, allowok, keepf, nsf, cf, mf, winf, joinf = sys.argv[1:10]
+    lang, path, allowok, keepf, nsf, cf, mf, winf, joinf, shvf = sys.argv[1:11]
     allowok = allowok == '1'
     with open(path, 'rb') as fh:
         raw = fh.read()
@@ -1190,18 +1448,20 @@ def main():
     joined = []
     if lang == 'py':
         try:
-            keep, ns, cl, marks, joined = scan_py(text, lines)
+            keep, ns, cl, marks, joined, shv = scan_py(text, lines)
         except ValueError:
             sys.exit(3)
         keep = [''.join(r) for r in keep]
         ns = [''.join(r) for r in ns]
+        shv = [''.join(r) for r in shv]
         win = list(ns)
     else:
         if lang == 'sh':
-            keep, ns, marks, hd_marks, win, joined = scan_sh(lines)
+            keep, ns, marks, hd_marks, win, joined, shv = scan_sh(lines)
         else:
             keep, ns, marks, _raw = scan_c(lines)
             win = list(keep)
+            shv = keep
         for i, ln in enumerate(keep):
             for m in STRKILL.finditer(ln):
                 before = ln[:m.start()].rstrip()
@@ -1216,6 +1476,7 @@ def main():
                 keep[ln - 1] = ''
                 ns[ln - 1] = ''
                 win[ln - 1] = ''
+                shv[ln - 1] = ''
             cl.discard(ln)
             kind = 'ALLOWED'
         else:
@@ -1230,13 +1491,20 @@ def main():
         fh.write('\n'.join(ns))
     with open(winf, 'w', encoding='utf-8', errors='replace') as fh:
         fh.write('\n'.join(win))
+    with open(shvf, 'w', encoding='utf-8', errors='replace') as fh:
+        fh.write('\n'.join(shv))
     with open(cf, 'w') as fh:
         fh.write('\n'.join(str(x) for x in sorted(cl)))
     # Every record ends with a newline: a reader using `while read` drops an unterminated last record.
     with open(mf, 'w', encoding='utf-8', errors='replace') as fh:
         fh.write(''.join(x + '\n' for x in out))
     with open(joinf, 'w', encoding='utf-8', errors='replace') as fh:
-        fh.write(''.join('%d\t%s\n' % (ln, re.sub(r'[\t\r\n]+', ' ', tx)) for ln, tx in joined))
+        # ALLOWED markers drop a joined record only when EVERY line the record spans carries its own marker (a
+        # one-line argv list or tuple, or a multi-line one marked on each line); a record that runs on to an
+        # unmarked line is still reported (a marker covers only the line it sits on).
+        if allowok:
+            joined = [r for r in joined if not all(x in marks for x in range(r[0], r[2] + 1))]
+        fh.write(''.join('%d\t%s\n' % (ln, re.sub(r'[\t\r\n]+', ' ', tx)) for ln, tx, _end in joined))
 
 
 main()
@@ -1251,6 +1519,7 @@ PKAWKF="${TMPD}/pk.awk"; printf '%s\n' "$PKAWK" > "$PKAWKF"
 JOINAWKF="${TMPD}/join.awk"; printf '%s\n' "$JOINAWK" > "$JOINAWKF"
 KEEPF="${TMPD}/keep.txt"; NSF="${TMPD}/ns.txt"; CF="${TMPD}/c.txt"; MF="${TMPD}/marks.txt"
 WINF="${TMPD}/win.txt"; JOINF="${TMPD}/join.txt"; SHF="${TMPD}/sh_rows.txt"; SHIN="${TMPD}/sh_in.txt"
+SHVF="${TMPD}/shv.txt"
 
 unguarded=0
 guarded=0
@@ -1325,9 +1594,11 @@ for f in "${files[@]}"; do
     # Cheap prefilter: every finding type contains `kill` or `Kill`. A Python file is also analysed when it
     # has any non-ASCII byte or a coding cookie: Python NFKC-normalises identifiers and decodes the source
     # with the declared codec, so a fullwidth `ｋｉｌｌｐｇ` or a `# coding: utf-7` file spells `killpg`
-    # without those ASCII letters on disk.
+    # without those ASCII letters on disk. Review r4: also when a string can spell `kill` only at run time: a
+    # literal that ENDS in k / ki / kil (glued to the next one: `"ki" "ll"`, `"ki" + "ll"`), or an escape that can
+    # spell a letter (`\x6b`, `\153`, `\u006b`, `\N{...}`).
     pre_pat='[kK]ill'
-    [ "$langx" = py ] && pre_pat='[kK]ill|[^[:print:][:space:]]|coding[:=]'
+    [ "$langx" = py ] && pre_pat='[kK]ill|[^[:print:][:space:]]|coding[:=]|[kK](il?)?["'"'"']|\\(x[46]|[0-7]{3}|[uUN])'
     LC_ALL=C grep -qE "$pre_pat" "$f" 2>/dev/null
     pre_rc=$?
     if [ "$pre_rc" -eq 1 ]; then continue; fi
@@ -1341,7 +1612,7 @@ for f in "${files[@]}"; do
     allow_path_ok "$rel" && allowok=1
     : > "$MF"
 
-    python3 -I "$HELPER" "$langx" "$f" "$allowok" "$KEEPF" "$NSF" "$CF" "$MF" "$WINF" "$JOINF" 2>/dev/null
+    python3 -I "$HELPER" "$langx" "$f" "$allowok" "$KEEPF" "$NSF" "$CF" "$MF" "$WINF" "$JOINF" "$SHVF" 2>/dev/null
     helper_rc=$?
     if [ "$helper_rc" -ne 0 ]; then
         unguarded=$(( unguarded + 1 ))
@@ -1370,17 +1641,16 @@ for f in "${files[@]}"; do
     # Adjacent string items of one argv list are joined (["kill","-9","-1"] -> ["kill -9 -1"]).
     code_keep="$(sed -E "s/${QCH}[[:space:]]*,[[:space:]]*${QCH}/ /g" <<<"$code_keep")"
 
-    # Shell-kill operand rows (LINE<TAB>LIT|VAR<TAB>IDENT) over the strings-kept view (continued lines
-    # joined) plus the joined multi-line argv / concatenation records.
-    { awk -f "$JOINAWKF" "$KEEPF"; cat "$JOINF"; } > "$SHIN"
+    # Shell-kill operand rows (LINE<TAB>LIT|VAR<TAB>IDENT) over the shell-operand view (strings kept, an f-string
+    # with a field blanked; continued lines joined) plus the joined argv / concatenation / lone f-string records.
+    { awk -f "$JOINAWKF" "$SHVF"; cat "$JOINF"; } > "$SHIN"
     awk -f "$SHAWKF" "$SHIN" > "$SHF"
     awk -f "$PKAWKF" "$SHIN" >> "$SHF"
     sh_nums="$(cut -f1 "$SHF" | sort -un || true)"
-    j_nums=""
-    while IFS=$'\t' read -r jl jt || [ -n "$jl" ]; do
-        [ -n "$jl" ] || continue
-        if grep -qE "${CALL_ERE}|${LITERAL_TARGET_ERE}" <<<"$jt"; then j_nums="${j_nums}${jl}"$'\n'; fi
-    done < "$JOINF"
+    # Record lines that spell a call: ONE grep over the records (every lone f-string with a field is a record, so a
+    # grep per record would fork once per f-string). Same match set as a grep of the record text alone: every
+    # alternative is unanchored or starts with (^|[^[:alnum:]_]), and the TAB after the line number satisfies that.
+    j_nums="$(grep -E "${CALL_ERE}|${LITERAL_TARGET_ERE}" "$JOINF" | cut -f1 || true)"
 
     # Hit lines: type A on the strings-kept view, type B on the non-string view, type C from the helper.
     a_nums="$(grep -nE "$CALL_ERE" <<<"$code_keep" 2>/dev/null | cut -d: -f1 || true)"

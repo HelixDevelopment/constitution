@@ -1,0 +1,3 @@
+472e7e373090e81864306bbf5389b9770ab2b64e26d2fd087859d8d6547aba76  scripts/workable-items/bin/workable-items
+472e7e373090e81864306bbf5389b9770ab2b64e26d2fd087859d8d6547aba76  scripts/workable-items/bin/workable-items-linux
+e77fbc64a444ffcbfa867d273c1503cee2ab4a31e112c00a3be1cefce877f5ed  scripts/workable-items/bin/.source.sha256

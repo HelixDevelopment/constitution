@@ -1,0 +1,66 @@
+✅ PASS     hooks/label-sync-lib.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-session-start.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-prompt.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-agent-register.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-subagent-start.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-subagent-stop.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-stop.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-session-end.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-model-switch.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-alias-switch.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/request_history_append.sh present + parse-clean + §11.4.18 header
+✅ PASS     hooks/label-sync-session-start.sh executable
+✅ PASS     hooks/label-sync-prompt.sh executable
+✅ PASS     hooks/label-sync-agent-register.sh executable
+✅ PASS     hooks/label-sync-subagent-start.sh executable
+✅ PASS     hooks/label-sync-subagent-stop.sh executable
+✅ PASS     hooks/label-sync-stop.sh executable
+✅ PASS     hooks/label-sync-session-end.sh executable
+✅ PASS     hooks/label-sync-model-switch.sh executable
+✅ PASS     hooks/label-sync-alias-switch.sh executable
+✅ PASS     hooks/request_history_append.sh executable
+✅ PASS     install_label_sync.sh executable + parse-clean + header
+✅ PASS     toolkit/cma_label_hook.sh present + parse-clean + header
+✅ PASS     prove_hook_mutations.sh present
+✅ PASS     hook_mutants.py (the §1.1 mutant table) present + parse-clean + header
+✅ PASS     scripts/hooks/test_label_sync_hooks.sh present
+✅ PASS     docs/label-sync/HOOKS.md present
+✅ PASS     HOOKS.md names 'SessionStart'
+✅ PASS     HOOKS.md names 'UserPromptSubmit'
+✅ PASS     HOOKS.md names 'PreToolUse'
+✅ PASS     HOOKS.md names 'SubagentStart'
+✅ PASS     HOOKS.md names 'SubagentStop'
+✅ PASS     HOOKS.md names 'SessionEnd'
+✅ PASS     HOOKS.md names 'statusLine'
+✅ PASS     HOOKS.md names 'install_label_sync.sh'
+✅ PASS     HOOKS.md names '--apply'
+✅ PASS     HOOKS.md names '--dry-run'
+✅ PASS     HOOKS.md names '--uninstall'
+✅ PASS     HOOKS.md names 'rollback'
+✅ PASS     HOOKS.md names 'cma_label_hook.sh'
+✅ PASS     HOOKS.md names 'LABEL_SYNC_AUTOWIRE'
+✅ PASS     HOOKS.md names '11.4.208'
+✅ PASS     HOOKS.md names '11.4.228'
+✅ PASS     HOOKS.md names '11.4.182'
+✅ PASS     HOOKS.md names 'UNCONFIRMED'
+✅ PASS     HOOKS.md names 'CONFIRMED'
+✅ PASS     post_update_hook.sh wires the installer (install_label_sync)
+✅ PASS     post_update_hook.sh honours LABEL_SYNC_AUTOWIRE
+✅ PASS     post_update_hook.sh default is NON-destructive (dry-run)
+✅ PASS     label-sync-session-start: garbage stdin => exit 0, silent
+✅ PASS     label-sync-prompt: garbage stdin => exit 0, silent
+✅ PASS     label-sync-agent-register: garbage stdin => exit 0, silent
+✅ PASS     label-sync-subagent-start: garbage stdin => exit 0, silent
+✅ PASS     label-sync-subagent-stop: garbage stdin => exit 0, silent
+✅ PASS     label-sync-stop: garbage stdin => exit 0, silent
+✅ PASS     label-sync-session-end: garbage stdin => exit 0, silent
+✅ PASS     label-sync-model-switch: garbage stdin => exit 0, silent
+❌ FAIL     hermetic suite — failing lines:
+❌ FAIL  F6 worktree consumer: post_update_hook exits 0 (got '1' want '0')
+❌ FAIL  F6 non-git consumer: post_update_hook exits 0 (missing hooks dir is a warning, not an abort) (got '1' want '0')
+❌ FAIL  R1 a refused label-sync install is a WARNING, not a failed step (hook exit 0) (got '1' want '0')
+❌ FAIL  4b missing installer: post_update_hook exits 0 (got '1' want '0')
+❌ FAIL  R11 the fault seams are inert without POST_UPDATE_HOOK_TEST_MODE=1 (clean run exit 0) (got '1' want '0')
+❌ FAIL  R3.8b the run with glob/non-ASCII skill names is clean (exit 0) (got '1' want '0')
+----------------------------------------------------------------------
+❌ CM-LABEL-SYNC-HOOKS: FAIL

@@ -1,0 +1,7 @@
+BOUND   490s per mutant (slower of two unmutated runs took 98s)
+KILLED  ceiling 60 -> 90
+KILLED  drop cpu reserve
+KILLED  drop memory bound
+KILLED  drop thread bound
+KILLED  timeout clamp removed
+EXIT=143 SECONDS=497 HEAD=f0b1b605463e0766bf8398d0d92905a29570ea83

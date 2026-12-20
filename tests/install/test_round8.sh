@@ -176,7 +176,7 @@ for sig in INT TERM; do
     pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')"
     # only the installer's OWN group (setsid made pid == pgid): read before setsid ran, pgid would be this test's
     # group, and signalling it would hit the test itself (never seen: 0 of 200 probes at 0.05 s, but never assumed)
-    if own_group "$pid"; then kill -s "$sig" -- "-$pid" 2>/dev/null
+    if [ "$pid" -gt 1 ] && own_group "$pid"; then kill -s "$sig" -- "-$pid" 2>/dev/null
     elif [ -n "$pgid" ]; then echo "# update SIG$sig after ${delay}s: pgid $pgid is not the installer's own group (pid $pid): no signal sent"; fi
     wait "$pid" 2>/dev/null; rc1=$?; [ "$rc1" != 0 ] && cut=$((cut+1))
     # `wait` returns when the installer itself is gone; members of its session (the delegated updater, a git child,

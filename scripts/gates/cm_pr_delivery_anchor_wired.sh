@@ -127,10 +127,11 @@ carrier_block() {
     ' "$1"
 }
 has()    { grep -F -q -- "$2" "$1"; }
-# names_cm_gate_in_block TOKEN FILE -> true when TOKEN is a CM-* gate name that FILE (the canon block, $BLK) names.
+# names_cm_gate_in_block TOKEN FILE -> true when TOKEN is a CM-* gate name that FILE (the canon block, $BLK) names
+# as a WHOLE token (owed_token_in of scripts/lib/owed_accounted.sh, sourced in the deferral section below).
 # The block file is an argument, not a read of $BLK in the body: the body is defined before BLK is assigned, and the static
 # env census (CM-GATE-ENV-READS-ALLOWLISTED) judges text order, so a body read was reported read-before-assign (CON-144).
-names_cm_gate_in_block() { case "$1" in CM-?*) grep -F -q -- "$1" "$2" ;; *) false ;; esac; }
+names_cm_gate_in_block() { owed_token_in "$1" "$2"; }
 has_re() { grep -E -q -- "$2" "$1"; }
 
 NPASS=0; NFAIL=0
@@ -501,6 +502,11 @@ else
 fi
 DEF="$ROOT/scripts/gates/gate_ledger_deferrals.tsv"
 if [ -f "$DEF" ]; then
+    # The gate name is matched as a WHOLE token of the block (scripts/lib/owed_accounted.sh owed_token_in), never as
+    # a substring: `grep -F` let a block that names only CM-FOO-BAR or XCM-FOO account for a deferral row CM-FOO
+    # (review round 4 of vehicle/gates-main, the name-substring class of r2 F6, closed in every anchor-wired gate).
+    _oa_lib="$SELF_DIR/../lib/owed_accounted.sh"
+    if [ -r "$_oa_lib" ]; then . "$_oa_lib"; else owed_token_in() { return 1; }; fail "seam: $_oa_lib missing (gate names cannot be matched as whole tokens; fail closed)"; fi
     # The deferred gates are read from the registry by their ids, never written here as literals:
     # a literal CM- token in a non-mutation-test .sh is counted by the §11.4.227(A) ledger as an
     # implementation site, which would turn the deferral into a phantom IMPLEMENTED.

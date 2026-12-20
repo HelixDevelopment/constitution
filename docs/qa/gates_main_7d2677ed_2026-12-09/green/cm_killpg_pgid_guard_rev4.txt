@@ -1,0 +1,108 @@
+load ok 13.55 after 0s
+third_party_prune: manifest marks submodules/llmctl/submodules/colibri third_party but it is not an unambiguous recorded gitlink; NOT pruned (scanning it)
+third_party_prune: manifest marks submodules/llmctl/submodules/llama.cpp third_party but it is not an unambiguous recorded gitlink; NOT pruned (scanning it)
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): third_party
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): site-packages
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/MVT
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/agentic-validation
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/claude-video
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/donespec
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/mcp-audio-tweaker
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/open_design
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/polyscreen-mcp
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/repo-proof
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/repo-qa
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/skill-doctor
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/superspec
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/verfix
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/verification
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/verify
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/watch-skill
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/bench/retrieval_bench.py:142:                os.killpg(pgid, 9)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/sync/sync_all_upstreams.py:853:                os.killpg(pgid, sig)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/update.sh:439:  if [ "$pg" = "$pid" ]; then kill -TERM -- "-$pid" 2>/dev/null; else kill -TERM "$pid" 2>/dev/null; fi
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/extensions/install_speckit_superpowers_bridge_test.sh:963: case "$INSTALLER_PID" in ''|*[!0-9]*) ;; *) [ "$INSTALLER_PID" -gt 1 ] && kill -9 -- -"$INSTALLER_PID" 2>/dev/null ;; esac                               
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/validation/test_meta_test_verification_r1_regression.sh:372:                os.killpg(p.pid, sig)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/validation/test_meta_test_verification_r1_regression.sh:387:            os.killpg(p.pid, signal.SIGKILL)
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/validation/test_enumerate_decision_mutants_r2_regression.sh:155 mutant replacement text passed as a string argument, not a call
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/testing/live_agent_harness.py:402:                os.killpg(pgid, signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/testing/live_claude_matrix.py:830:            os.killpg(pg, signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/testing/live_model_matrix.py:85:            os.killpg(p.pid, signal.SIGKILL)                                       
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/testing/tests/kimi_matrix_mutants.py:205:            os.killpg(pgid, signal.SIGTERM)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/testing/tests/kimi_matrix_mutants.py:209:                os.killpg(pgid, signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/testing/opencode_live_matrix.py:242:            os.killpg(pg, sig)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/lib/test_tmp_run_dir.sh:94:    print("rc=NOREADY second=0"); assert p.pid > 1; os.killpg(p.pid, signal.SIGKILL); sys.exit(0)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/lib/test_tmp_run_dir.sh:96:    assert p.pid > 1; os.killpg(p.pid, sig)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/lib/test_tmp_run_dir.sh:102:    assert p.pid > 1; os.killpg(p.pid, signal.SIGKILL); rc = "TIMEOUT"
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/lib/test_tmp_run_dir.sh:170:    print("rc=NOREADY"); assert p.pid > 1; os.killpg(p.pid, signal.SIGKILL); sys.exit(0)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/lib/test_tmp_run_dir.sh:186:    assert p.pid > 1; os.killpg(p.pid, signal.SIGKILL)   # never leave the loop behind
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/lib/test_tmp_run_dir.sh:283:    assert p.pid > 1; os.killpg(p.pid, signal.SIGKILL); print("inject=NOREADY rc=NA"); sys.exit(0)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/lib/test_tmp_run_dir.sh:291:            assert p.pid > 1; os.killpg(p.pid, signal.SIGTERM)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/lib/test_tmp_run_dir.sh:302:    assert p.pid > 1; os.killpg(p.pid, signal.SIGKILL); rc = "TIMEOUT"
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/install_constitution.sh:1157:    kill -s KILL -- "-$pg" 2>/dev/null
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/full_suite/run_full_suite.py:4431:        os.killpg(pgid, sig)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/codegraph/codegraph_mcp_health.py:539:                os.killpg(pgid, signal.SIGTERM)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/codegraph/codegraph_mcp_health.py:543:                    os.killpg(pgid, signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tokens/test_dispatch_stamp_r7_matrix.sh:126:            os.killpg(p.pid, signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/lib/fc_common.py:131:            os.killpg(pgid, sig)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/lib/fc_common.py:1444:        os.killpg(pgid, 0)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/lib/fc_common.py:1535:        os.killpg(pgid, signal.SIGTERM)
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:1707 g is compared -gt 1 on the shell line above (inside the template string, where the gate's guard window cannot read it)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:1895:                    os.killpg(worker, signal.SIGTERM)                                                               
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/test_fc_supervisor_v4r5_findings.sh:2723:        os.killpg(wg, signal.SIGTERM)                                                                              
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/fixtures/triple_harness/sigwin_rig.sh:35: gone() { case $1 in ''|*[!0-9]*) return 0 ;; esac; [ "$1" -gt 1 ] || return 0; kill -s KILL -- "-$1" 2>/dev/null; kill -s KILL "$1" 2>/dev/null; }
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_fc_common_red.sh:581 test saves the real function to restore after patching
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/test_run_all.sh:341:    [ "$rp" -gt 1 ] && kill -s "$sg" -- "-$rp" 2>/dev/null
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/lib/triple_harness.sh:127:    *) if [ "$tpid" -gt 1 ]; then kill -s KILL -- "-$tpid" 2>/dev/null; fi ;;
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/lib/triple_harness.sh:145:    if [ "$j" -gt 1 ]; then kill -s KILL "$j" 2>/dev/null; kill -s KILL -- "-$j" 2>/dev/null; fi
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/test_check_deps.sh:344:    case $sp in *[!0-9]*) ;; *) [ "$sp" -gt 1 ] && kill -s KILL -- "-$sp" 2>/dev/null ;; esac                               
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:334 section banner text
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:351 test saves the real function to restore after patching
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:356 test feeds the guard bad pgids to prove refusal
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:359 message text
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:364 message text
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:367 test proves a valid pgid passes through to the (faked) killpg
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_io_trace_build_map_device_safety_r2_regression.sh:369 message text
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_custody_sweep_r17_regression.sh:323 mutation-helper DATA arguments (source text to rewrite), never executed here
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_io_trace_build_map_r3_regression.sh:134 fixture text fed to the detector under test, never executed
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/check_deps.sh:30:    *) if [ "$tpid" -gt 1 ]; then kill -s KILL -- "-$tpid" 2>/dev/null; fi ;;
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/check_deps.sh:50:    if [ "$j" -gt 1 ]; then kill -s KILL "$j" 2>/dev/null; kill -s KILL -- "-$j" 2>/dev/null; fi
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/test_baseline_replay_r2_findings.sh:453:        os.killpg(ident, signo)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/run_all.sh:76:    if [ "$j" -gt 1 ]; then kill -s KILL -- "-$j" 2>/dev/null; kill -s KILL "$j" 2>/dev/null; fi
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/scripts/fastcycle/tests/test_custody_sweep_r15_regression.sh:501 mutation anchor text, never executed
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/test_sweep_review_record_subclauses_red.sh:134:            os.killpg(p.pid, getattr(signal, signame))
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/tests/test_sweep_review_record_subclauses_red.sh:138:            os.killpg(p.pid, signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/orchestration/custody_sweep.py:411:        os.killpg(pgid, 0)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/scripts/fastcycle/orchestration/custody_sweep.py:454:                os.killpg(pgid, _signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/layout/test_generator_atomic.sh:252: assert p.pid>1; os.killpg(p.pid,signal.SIGINT); p.wait(timeout=10)                                              
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/layout/test_layout_mutations.sh:57:    if [ -n "$pg" ] && [ "$pg" -gt 1 ] 2>/dev/null && [ "$pg" = "$pid" ]; then kill -TERM -- "-$pg" 2>/dev/null; fi
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/test_run_full_suite.sh:245 test saves the real function to restore after patching
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py:24 patches os.killpg with a mock; run() is the code under test
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py:28 patches os.killpg with a mock; run() is the code under test
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py:33 wraps the real os.killpg to count calls; run() guards pgid > 1
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/sync/test_mutations.py:151 mutation anchor text: the engine call this mutant removes, not a call
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/sync/test_mutations.py:1309:                os.killpg(pgid, signal.SIGKILL)
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/sync/test_unit.py:818 recording stand-in; forwards only to our own child group after pgid > 1 check
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/sync/test_unit.py:820 recording stand-in; forwards only to our own child's group after pgid>1 check
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/sync/test_unit.py:841 stand-in killpg handed to the engine copy under test
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/sync/test_unit.py:896 stand-in that raises; sends nothing
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/sync/test_unit.py:901 stand-in killpg handed to the engine copy under test
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/sync/test_unit.py:830:                os.killpg(pg, sig)
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/testing/run_live_harness_mutants.py:52 mutation anchor text for the harness call, not a call
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/testing/run_live_harness_mutants.py:53 mutation anchor text for the harness call, not a call
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/opencode_live/unit_mutants.py:68 mutation anchor text for the runner call, not a call
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/release/test_channel_census.sh:338:    os.killpg(p.pid, signal.SIGKILL)   # own session leader started above (pgid == its pid > 1)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/install/test_chaos.sh:27:    if [[ "$pgid" =~ ^[0-9]+$ ]] && [ "$pgid" -gt 1 ]; then kill -s "$sig" -- "-$pgid" 2>/dev/null; fi
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/install/test_round8.sh:179:    if [ "$pid" -gt 1 ] && own_group "$pid"; then kill -s "$sig" -- "-$pid" 2>/dev/null
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/install/test_agent.sh:285:        os.killpg(pg, s)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/constitution_cmd/test_constitution_cmd_pty.sh:99:        os.killpg(pid, signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/workable_items/remint_branch_sweep.py:160:            os.killpg(p.pid, signal.SIGKILL)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/tests/gates/test_gate_env_overrides_guarded.sh:192: printf 'import os\ndef f(p):\n    pgid = os.getpgid(p.pid)\n    if not isinstance(pgid, int) or pgid <= 1:\n        return\n    a=1\n    a=2\n    a=3\n    a=4\n    a=5\n    a=6\n    a=7\n    a=8\n    os.killpg(pgid, 9)\n' > "$MX/kfx2/bad.py"
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/docs/qa/installer_sigpipe_2026_11_13/tools/r8_chaos_probe_v2.sh:24:    if [[ "$pgid" =~ ^[0-9]+$ ]] && [ "$pgid" -gt 1 ]; then kill -s TERM -- "-$pgid" 2>/dev/null; fi
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/docs/qa/installer_sigpipe_2026_11_13/tools/r8_chaos_probe.sh:24:    if [[ "$pgid" =~ ^[0-9]+$ ]] && [ "$pgid" -gt 1 ]; then kill -s TERM -- "-$pgid" 2>/dev/null; fi
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/docs/qa/installer_sigpipe_2026_11_13/round2/tools/kill_table_runner.py:209:                    os.killpg(pgid, signal.SIGTERM)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <worktree>/docs/qa/sync_upstreams_2026_11_14_r6/ground_truth/git_signal_lock_experiment.py:43:                os.killpg(pg, sig)
+======================================================================
+ℹ️  CM-KILLPG-PGID-GUARD: 26 call site(s) suppressed by the audited allow marker (listed above as ALLOWED)
+✅ CM-KILLPG-PGID-GUARD: PASS — 58 process-group signal call site(s), all guarded (§11.4.263)
+exit=0 elapsed=273s

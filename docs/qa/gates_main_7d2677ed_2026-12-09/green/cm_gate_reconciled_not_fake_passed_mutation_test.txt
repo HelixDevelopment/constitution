@@ -1,0 +1,15 @@
+MUTATION-TEST: T1 golden-GOOD (unimplemented deferral, runnable sweep row) behaved as required (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: T2 mutation (NEW stale deferral: ledger says 'no seam' while the script exists and the baseline does not cover it) behaved as required (rc=1, cited 'reason=NEW_STALE_DEFERRAL')
+MUTATION-TEST: T2a golden-FALSE (stale row carried by the checked-in baseline) behaved as required (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: T2c mutation (baseline row no longer stale: must be pruned so the baseline can only shrink) behaved as required (rc=1, cited 'reason=BASELINE_ROW_NOT_STALE')
+MUTATION-TEST: T2b mutation (script lands while the deferral row survives) behaved as required (rc=1, cited 'gate=CM-STALE-DEFERRAL')
+MUTATION-TEST: T3 mutation (sweep names a runner that is not there) behaved as required (rc=1, cited 'reason=RUNNER_ABSENT_OR_UNPARSEABLE')
+MUTATION-TEST: T4 mutation (runner present but no longer parses) behaved as required (rc=1, cited 'reason=RUNNER_ABSENT_OR_UNPARSEABLE')
+MUTATION-TEST: T5 mutation (unpaired gate: its §1.1 mutation test is missing) behaved as required (rc=1, cited 'reason=PAIRED_TEST_ABSENT_OR_UNPARSEABLE')
+MUTATION-TEST: T6 mutation (row truncated to six fields) behaved as required (rc=1, cited 'reason=ROW_MALFORMED')
+MUTATION-TEST: T7 golden-FALSE (builtin audit row: no runner required) behaved as required (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: T8 nothing declared SKIPs (never a PASS) behaved as required (rc=3, cited 'VERDICT: SKIP')
+MUTATION-TEST: T9 unreadable ledger is BLIND (rc=2), never a PASS
+MUTATION-TEST: T10 restore after mutations behaved as required (rc=0, cited 'VERDICT: PASS')
+
+MUTATION-TEST: PASS — golden-good PASSes; a NEW stale deferral, a baseline row that is no longer stale, a missing runner, an unparseable runner, a missing paired test and a six-field row each FAIL citing their own reason; a stale row carried by the baseline is golden-FALSE and does not fire; a builtin audit row does not fire; nothing-declared SKIPs; an unreadable ledger is BLIND; restore PASSes

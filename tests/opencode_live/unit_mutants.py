@@ -65,7 +65,7 @@ MUTANTS = [
     ("C3_no_token_in_child_env", "env[TOKEN_VAR] = _TOKEN[0]", "pass"),
     ("C4_run_not_own_group", "env=env if env is not None else child_env(), start_new_session=True)",
      "env=env if env is not None else child_env(), start_new_session=False)"),
-    ("C5_kill_leader_only", "os.killpg(pg, sig)", "p.send_signal(sig)"),
+    ("C5_kill_leader_only", "os.killpg(pg, sig)", "p.send_signal(sig)"),  # killpg-gate:allow mutation anchor text for the runner call, not a call
     ("C6_control_always_seen", "            if c.pid in token_procs(tok):", "            if True:"),
     ("C7_control_canary_without_token", 'cwd=child_cwd(), env=child_env(), start_new_session=True)\n    except OSError:',
      'cwd=child_cwd(), env={k: v for k, v in child_env().items() if k != TOKEN_VAR}, start_new_session=True)\n    except OSError:'),

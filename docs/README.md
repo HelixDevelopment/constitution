@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 5
-**Last modified:** 2026-12-17T00:13:04Z
+**Revision:** 6
+**Last modified:** 2026-12-20T14:45:00Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
@@ -28,6 +28,7 @@ clean zero).
 | [faq/](faq/README.md) | Frequently asked questions for a specific subsystem. |
 | [findings/](findings/README.md) | Measured findings: each one a defect or divergence found by measurement, with the evidence that established it. |
 | [guides/](guides/README.md) | Operator and developer guides: task-oriented walkthroughs for a specific workflow. |
+| [host_limits/](host_limits/README.md) | Enumeration and classification of host-dependent limits, with the review evidence of the dynamic-limits work. |
 | [jev/](jev/README.md) | Decision-layer documentation, schemas and calibration state. |
 | [label-sync/](label-sync/README.md) | Real-time label and alias synchronisation for every stream, agent, subagent, shell, command and flow. |
 | [manuals/](manuals/README.md) | Operator manuals for a specific subsystem. |

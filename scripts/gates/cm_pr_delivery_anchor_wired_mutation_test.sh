@@ -79,6 +79,7 @@ FILES=(
     "scripts/gates/cm_covenant_114_${N}_propagation_mutation_test.sh"
     scripts/gates/rule_seam_bindings.tsv
     scripts/gates/gate_ledger_deferrals.tsv
+    scripts/lib/owed_accounted.sh
     scripts/gates/cm_pr_delivery_anchor_wired.sh
     scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh
     scripts/gates/cm_pr_delivery_account_name_free.sh
@@ -201,7 +202,15 @@ mut() { # mut <operator> <relative file> <args...>  (operates on the scratch tre
     python3 "$PY" "$op" "$W/$rel" "$@" || { say "SETUP FAILURE: operator '$op $rel' failed (a no-op mutation is a test bug)"; exit 2; }
 }
 fresh() { rm -rf "${W:?}"; cp -a "$BASE" "$W" || { say "SETUP FAILURE: scratch copy failed"; exit 2; }; }
-run_gate() { bash "$GATE" --root "$W" 2>&1; }
+run_gate() { bash "${GATE_RUN:-$GATE}" --root "$W" 2>&1; }
+# The gate reads its name-matching library from ITS OWN directory (../lib, next to the gate), never from the judged
+# root: a library-missing case therefore runs a copy of the gate that has no lib next to it (LIBLESS), and the same
+# copy with the lib beside it (LIBFUL) is the control that the copy itself is sound (review r4 of vehicle/gates-main).
+GATE_RUN=""
+LIBLESS="$TMPD/libless/scripts/gates/$(basename "$GATE")"; LIBFUL="$TMPD/libful/scripts/gates/$(basename "$GATE")"
+mkdir -p "$TMPD/libless/scripts/gates" "$TMPD/libful/scripts/gates" "$TMPD/libful/scripts/lib" \
+    && cp "$GATE" "$LIBLESS" && cp "$GATE" "$LIBFUL" && cp "$HERE/../lib/owed_accounted.sh" "$TMPD/libful/scripts/lib/" \
+    || { echo "SETUP FAILURE: library-placement copies failed" >&2; exit 2; }
 
 # expect_red <label> <exact failing line>
 expect_red() {
@@ -461,6 +470,16 @@ for ow in OWED-GATE-182 OWED-GATE-183 OWED-GATE-184; do
     expect_red "canon block no longer names the $ow gate" "FAIL  seam: the $ow deferral names a CM-* gate that the §11.4.$N block names"
     fresh; mut file-sub scripts/gates/gate_ledger_deferrals.tsv "$dg"$'\t'"$ow" "not-a-gate"$'\t'"$ow"
     expect_red "deferral row $ow names no CM-* gate" "FAIL  seam: the $ow deferral names a CM-* gate that the §11.4.$N block names"
+    # Review round 4 of vehicle/gates-main (the name-substring class, §11.4.276(C)): the gate name is a WHOLE
+    # token of the block. A block naming only a longer name, or the name behind a prefix, does not name it.
+    fresh; mut block-sub Constitution.md "$N" "$dg" "${dg}-WIDER"
+    expect_red "canon block names only the longer ${dg}-WIDER" "FAIL  seam: the $ow deferral names a CM-* gate that the §11.4.$N block names"
+    fresh; mut block-sub Constitution.md "$N" "$dg" "X${dg}"
+    expect_red "canon block names only X${dg}" "FAIL  seam: the $ow deferral names a CM-* gate that the §11.4.$N block names"
+    fresh; GATE_RUN="$LIBFUL"; expect_green "a gate copy with its own ../lib/owed_accounted.sh beside it"
+    fresh; GATE_RUN="$LIBLESS"
+    expect_red "shared name-matching library missing (fail closed)" "FAIL  seam: the $ow deferral names a CM-* gate that the §11.4.$N block names"
+    GATE_RUN=""
 done
 fresh; rm -f "${W:?}/scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh"
 expect_red "this gate's own mutation test missing" "FAIL  seam: this gate's paired mutation test exists"

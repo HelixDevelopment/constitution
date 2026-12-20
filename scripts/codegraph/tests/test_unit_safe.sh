@@ -118,14 +118,22 @@ spawn_cg_identity() {
 # U47 (whose control U48 needs the real file).
 HERM_DIR="$(t_workdir herm)"; mkdir -p "$HERM_DIR/tool" "$HERM_DIR/bin"
 cp -r "$CG_DIR"/. "$HERM_DIR/tool/"; rm -rf "${HERM_DIR:?}/tool/__pycache__"
+mkdir -p "$HERM_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$HERM_DIR/lib/"   # codegraph_safe.sh sources ../lib/host_capacity.sh
 sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$HERM_DIR/tool/codegraph_safe.sh"
+# the memory is measured by the cgroup-aware capacity library: redirect its meminfo and cgroup reads as well (no cgroup
+# limit in the hermetic view — the live session's slice must not decide a routing case)
+# review r9 I: a MISSING cgroup file is unmeasurable (refused), so "no cgroup limit" is a readable file with no v2 line
+printf '1:name=systemd:/\n' > "$HERM_DIR/proccg"
+sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e "s#/proc/self/cgroup#\${CG_FAKE_PROCCG:-$HERM_DIR/proccg}#g" \
+    -e 's#/sys/fs/cgroup#${CG_FAKE_CGROOT:-/sys/fs/cgroup}#g' "$HERM_DIR/lib/host_capacity.sh"
 # The stub answers ONLY the invocation the real code makes (`df -B1 --output=avail <existing path>`) and
 # refuses anything else (review I3-1: an argument-blind stub let a broken real df call pass unseen).
-printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ "$2" != --output=avail ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL:-999999999999}"\n' > "$HERM_DIR/bin/df"; chmod +x "$HERM_DIR/bin/df"
+printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\nif [ -n "${CG_FAKE_DF_AVAIL_AFTER:-}"  ] && [ -e "${CG_FAKE_DF_MARK:?}" ]; then printf "Avail\\n%%s\\n" "$CG_FAKE_DF_AVAIL_AFTER"; exit 0; fi\n[ -z "${CG_FAKE_DF_MARK:-}" ] || : > "$CG_FAKE_DF_MARK"\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL:-999999999999}"\n' > "$HERM_DIR/bin/df"; chmod +x "$HERM_DIR/bin/df"
 printf 'MemTotal: 67108864 kB\nMemAvailable: 50331648 kB\n' > "$HERM_DIR/meminfo"
 # control (§11.4.273): every /proc/meminfo read of the real tool is redirected in the copy, and the
 # stub df answers; a copy that still read the host would make the hermetic claim false.
 if [ "$(grep -c 'CG_FAKE_MEMINFO' "$HERM_DIR/tool/codegraph_safe.sh")" != "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" ] \
+   || ! grep -q 'CG_FAKE_PROCCG' "$HERM_DIR/lib/host_capacity.sh" || [ "$(grep -c 'CG_FAKE_MEMINFO' "$HERM_DIR/lib/host_capacity.sh")" != "$(grep -c '/proc/meminfo' "$CG_DIR/../lib/host_capacity.sh")" ] \
    || [ "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" -lt 1 ] \
    || [ "$(CG_FAKE_DF_AVAIL=123 "$HERM_DIR/bin/df" -B1 --output=avail . | tail -n 1)" != 123 ] \
    || "$HERM_DIR/bin/df" -B1 --output=pcent . >/dev/null 2>&1; then
@@ -262,8 +270,11 @@ if t_want U16; then setup u16; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
 fi
 
 if t_want U17; then setup u17; export STUB_PATCH_RC=0 STUB_SLEEP_MS=40000
-    # 200 GiB free: above the 60 GiB preflight floor, below the 400 GiB tripwire (see hermetic host view)
-    CG_FAKE_DF_AVAIL=$((200 * 1073741824)) run_safe --wait --tripwire-min-gib 400 init
+    # the preflight floor now includes the tripwire (review F4), so the preflight sees 500 GiB free (>= 400 GiB tripwire +
+    # 60 GiB allowance) and every later df (the tripwire child) sees 200 GiB: the disk "fills" after the preflight
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    CG_FAKE_DF_AVAIL=$((500 * 1073741824)) CG_FAKE_DF_AVAIL_AFTER=$((200 * 1073741824)) CG_FAKE_DF_MARK="$W/df.mark" \
+        run_safe --wait --tripwire-min-gib 400 init  # host-limit: test-fixture simulated host or tool input for a derivation test
     lp="$(cat "$P/.codegraph/codegraph.lock" 2>/dev/null)"
     st="$(t_pid_state "${lp:-0}")"
     [ "$RC" -eq 8 ] && [ "$st" = "T" ]
@@ -327,7 +338,12 @@ if t_want U23; then setup u23; export STUB_PATCH_RC=0 STUB_SLEEP_MS=12000
     # The claim is unchanged and still discriminating: a NON-detached launch would block for the full 12 s.
     t0=$(date +%s%3N); run_safe init; r1=$RC; dt=$(( $(date +%s%3N) - t0 ))
     pidf="$(ls "$P"/.codegraph/index_runs/run_*.pids 2>/dev/null | head -1)"
-    i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt 20 ]; do sleep 1; i=$((i + 1)); done
+    # (iv) the wait for the detached child is a host-limit: a fixed 20 s let a 12 s stub outlive it at load 80
+    #     on 16 cores (verify REFUSED on the still-live lock). The bound is the 20 s base scaled by the measured
+    #     load and core count (scripts/lib/host_capacity.sh, x1..x10); HELIX_TIMEOUT_SCALE overrides it.
+    wmax="$( . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/lib/host_capacity.sh" && hc_timeout 20 )" || wmax=20   # host-limit: constant test watchdog base when the capacity library cannot load
+    case "$wmax" in ''|*[!0-9]*) wmax=20 ;; esac
+    i=0; while [ -f "$P/.codegraph/codegraph.lock" ] && [ "$i" -lt "$wmax" ]; do sleep 1; i=$((i + 1)); done   # host-limit: test-fixture poll step of the lock wait in this test helper
     run_safe verify; r2=$RC
     [ "$r1" -eq 0 ] && [ "$dt" -lt $((STUB_SLEEP_MS / 2)) ] && [ -n "$pidf" ] && [ "$r2" -eq 0 ]
     t_check U23 "detached launch returns at once with a pids record; later 'verify' PASSes" $? "r1=$r1 dt_ms=$dt pidf=$pidf r2=$r2 out=$(printf '%s' "$OUT" | tail -3 | tr '\n' ' ')"
@@ -548,6 +564,73 @@ if t_want U38; then setup u38; export STUB_PATCH_RC=0
     t_check U38 "patch set: default = the patch tool's registry default, forwarded as no --patches (one source of truth, runner_patches DEFAULT_EXCLUDED; CON-211); 'default' and 'all' = the same; --patches / CG_SAFE_PATCHES pass through; malformed -> exit 2" $? "d1=[$d1] d2=[$d2] d3=[$d3] d4=[$d4] d5=[$d5] e=$e1,$e2,$e3 n1=$n1"
 fi
 
+# U82 (review r6, U38 non-determinism): the detached supervisor writes its result file and only THEN exits, and until it
+# exits it still holds the wrapper flock it inherited (fd 9). A --wait that returned as soon as the result file appeared
+# let the NEXT writer (U38 runs five back to back) find the flock held and exit 3 "another codegraph_safe.sh holds" — on a
+# busy host the supervisor's exit lags the file by more than the poll gap. The window is widened here deterministically:
+# a private copy of the hermetic tool sleeps 3 s after the normal-path write_result, so the result exists while the
+# flock is still held. --wait must return only after the supervisor has exited (bounded), so the back-to-back writer runs.
+if t_want U82; then setup u82; export STUB_PATCH_RC=0
+    mkdir -p "$W/tool" "$W/lib"; cp -r "$HERM_DIR/tool/." "$W/tool/"; cp "$HERM_DIR/lib/host_capacity.sh" "$W/lib/"
+    sed -i 's#^\(    write_result "\$RES" "\$code" "\$summary"\)$#\1; sleep 3   \# U82-DELAY#' "$W/tool/codegraph_safe.sh"   # host-limit: test-fixture delay injected into a private copy (U82)
+    nd="$(grep -c 'U82-DELAY' "$W/tool/codegraph_safe.sh")"
+    SAFE_U82_SAVED="$SAFE"; SAFE="$W/tool/codegraph_safe.sh"
+    run_safe --wait init >/dev/null; r1=$RC
+    : > "$STUB_CALL_LOG"; run_safe --wait index; r2=$RC; o2="$OUT"
+    d2="$(grep '^patch_tool' "$STUB_CALL_LOG" | tail -n 1)"
+    SAFE="$SAFE_U82_SAVED"
+    # control (§11.4.273): the delay was inserted exactly once, else the case proves nothing
+    [ "$nd" = 1 ] && [ "$r1" -eq 0 ] && [ "$r2" -eq 0 ] && [ "$d2" = "patch_tool --print-bin" ] \
+        && ! printf '%s' "$o2" | grep -q 'holds .*helix_index.flock'
+    t_check U82 "--wait returns only after the detached supervisor exited (its inherited flock released): a back-to-back writer is never refused while the result file already exists" $? "delay_lines=$nd r1=$r1 r2=$r2 d2=[$d2] o2=$(printf '%s' "$o2" | tail -n 2 | tr '\n' ' ' | cut -c1-200)"
+fi
+
+# U83 (review r7 N8): the supervisor-exit wait after the result file is DERIVED (hc_timeout of a 30 s reference base, so a
+# slow or loaded host waits longer), and when it expires --wait still returns the run's OWN exit code with exactly ONE
+# documented WARN line that names the derived budget (the next writer is then refused with exit 3, never run concurrently).
+# A private copy delays the supervisor exit by 6 s (longer than the up-to-1 s --wait poll gap plus a 2 s budget, measured
+# r7: a 3 s delay let the 2 s budget race the exit). CG_SAFE_TEST_SVEXIT_BASE_S (test-only base) = 1 with
+# HELIX_TIMEOUT_SCALE=100 derives exactly 1 s and --wait returns while the supervisor still holds the flock (the bound is
+# honoured, not overrun); = 1 with HELIX_TIMEOUT_SCALE=200 derives 2 s (the scale is applied); = 0 is not a valid base and
+# is ignored (reference 30 s, which outlasts the 6 s delay: no WARN); with hc_timeout missing from the library the wait
+# falls back to the base with ONE NOTICE line (the base 1 s then expires). Review r7 branch sweep (mutant H33): a base of
+# more than 6 digits is ignored as well (reference 30 s: neither a NOTICE nor a WARN); accepted, a 20-digit base would
+# make hc_timeout refuse (more than 18 digits) and print the NOTICE.
+if t_want U83; then setup u83; export STUB_PATCH_RC=0
+    mkdir -p "$W/tool" "$W/lib"; cp -r "$HERM_DIR/tool/." "$W/tool/"; cp "$HERM_DIR/lib/host_capacity.sh" "$W/lib/"
+    sed -i 's#^\(    write_result "\$RES" "\$code" "\$summary"\)$#\1; sleep 6   \# U83-DELAY#' "$W/tool/codegraph_safe.sh"   # host-limit: test-fixture delay injected into a private copy (U83)
+    nd="$(grep -c 'U83-DELAY' "$W/tool/codegraph_safe.sh")"
+    SAFE_U83_SAVED="$SAFE"; SAFE="$W/tool/codegraph_safe.sh"
+    # review r9 F: every case's rc, whole output and left-over stub lock are captured, and dumped when the case fails
+    u83n=0
+    u83() { export CG_SAFE_TEST_SVEXIT_BASE_S="$1" HELIX_TIMEOUT_SCALE="$2"; run_safe --wait "$3"; unset CG_SAFE_TEST_SVEXIT_BASE_S HELIX_TIMEOUT_SCALE
+        u83n=$((u83n + 1)); printf 'rc=%s lock=%s op=%s\n%s\n' "$RC" "$(cat "$P/.codegraph/codegraph.lock" 2>/dev/null || echo none)" "$3" "$OUT" > "$W/u83_case$u83n.log"; }
+    u83warn() { printf '%s\n' "$OUT" | grep -c "^codegraph_safe: WARN: supervisor [0-9][0-9]* still alive $1 s after its result file"; }
+    u83held() { if flock -n "$P/.codegraph/.helix_index.flock" true 2>/dev/null; then echo free; else echo held; fi; }
+    # after an expired wait the delayed supervisor still holds the wrapper flock: settle (flock free) before the next writer
+    u83settle() { local i=0 lim; lim="$( . "$HERM_DIR/lib/host_capacity.sh" && hc_timeout 10 )" || lim=10; case "$lim" in ''|*[!0-9]*) lim=10 ;; esac   # host-limit: test-fixture derived settle bound of this test helper
+        while [ "$(u83held)" = held ] && [ "$i" -lt $((lim * 10)) ]; do sleep 0.1; i=$((i + 1)); done; }   # host-limit: test-fixture poll step of the settle loop
+    u83 1 100 init; r1=$RC; w1="$(u83warn 1)"; h1="$(u83held)"; o1="$OUT"; u83settle
+    u83 1 200 index; r2=$RC; w2="$(u83warn 2)"; o2="$OUT"; u83settle
+    u83 0 100 index; r3=$RC; w3="$(printf '%s\n' "$OUT" | grep -c 'WARN: supervisor')"; o3="$OUT"; u83settle
+    u83 99999999999999999999 100 index; r5=$RC; w5="$(printf '%s\n' "$OUT" | grep -c 'WARN: supervisor')"   # host-limit: test-fixture a 20-digit test base (must be ignored)
+    n5="$(printf '%s\n' "$OUT" | grep -c 'NOTICE: supervisor-exit wait')"; o5="$OUT"; u83settle
+    sed -i 's#^hc_timeout() (#hc_timeout_u83_renamed() (#' "$W/lib/host_capacity.sh"; nr="$(grep -c '^hc_timeout_u83_renamed() (' "$W/lib/host_capacity.sh")"
+    u83 1 100 index; r4=$RC; w4="$(u83warn 1)"; n4="$(printf '%s\n' "$OUT" | grep -c "^codegraph_safe: NOTICE: supervisor-exit wait not derivable (.*); using the 1 s reference base$")"; o4="$OUT"; u83settle
+    SAFE="$SAFE_U83_SAVED"
+    # review r9 F: a stub bulk op that dies mid-way (here: a duplicate file row) must not leave codegraph.lock behind,
+    # else one failed case is read as a "stale lock" by every later writer (the observed cascade)
+    mkdir -p "$W/crash/.codegraph"
+    STUB_FILES=dup.c,dup.c STUB_SLEEP_MS=0 STUB_ROLE=runner node "$W/stub/lib/dist/bin/codegraph.js" index "$W/crash" > "$W/u83_crash.log" 2>&1; rcx=$?   # host-limit: test-fixture stub crash run with no sleep
+    lkx=absent; [ -e "$W/crash/.codegraph/codegraph.lock" ] && lkx=left
+    # controls (§11.4.273): the delay was inserted exactly once and the library rename hit exactly one line
+    [ "$rcx" -ne 0 ] && grep -q 'UNIQUE constraint' "$W/u83_crash.log" && [ "$lkx" = absent ] && [ "$nd" = 1 ] && [ "$nr" = 1 ] && [ "$r1" -eq 0 ] && [ "$w1" = 1 ] && [ "$h1" = held ] && [ "$r2" -eq 0 ] && [ "$w2" = 1 ] \
+        && [ "$r3" -eq 0 ] && [ "$w3" = 0 ] && [ "$r5" -eq 0 ] && [ "$w5" = 0 ] && [ "$n5" = 0 ] \
+        && [ "$r4" -eq 0 ] && [ "$w4" = 1 ] && [ "$n4" = 1 ]
+    t_check U83 "supervisor-exit wait DERIVED by hc_timeout: base 1 s x1 expires with ONE WARN naming 1 s and returns while the flock is still held, x2 names 2 s, base 0 and a 20-digit base are ignored (reference 30 s, no WARN, no NOTICE), hc_timeout missing = ONE NOTICE + the base; --wait returns the run's own exit code (0)" $? "delay=$nd rename=$nr r1=$r1 w1=$w1 h1=$h1 r2=$r2 w2=$w2 r3=$r3 w3=$w3 r5=$r5 w5=$w5 n5=$n5 r4=$r4 w4=$w4 n4=$n4 rcx=$rcx lock=$lkx o=$(printf '%s%s%s%s%s' "$o1" "$o2" "$o3" "$o5" "$o4" | grep -E 'WARN|NOTICE' | tr '\n' ' ' | cut -c1-400)"
+    if [ "$r1$r2$r3$r5$r4" != 00000 ]; then for f in "$W"/u83_case*.log; do printf '%s %s\n' '--- U83' "$f" >&2; cat "$f" >&2; done; fi
+fi
+
 if t_want U39; then setup u39; export STUB_PATCH_RC=0
     run_safe --wait init >/dev/null
     seed_pending 5
@@ -643,7 +726,7 @@ if t_want U44; then setup u44
     OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((32 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
     hm="$(printf '%s\n' "$OUT" | sed -n 's/^heap_mb=\([0-9]*\)$/\1/p')"
     [ "$hm" = "16384" ]
-    t_check U44 "heap_mb = half of MemAvailable (32 GiB avail -> 16384 MiB, above floor/below cap, exact formula)" $? "heap_mb=$hm out=$(printf '%s' "$OUT" | tr '\n' ' ')"
+    t_check U44 "heap_mb = half of MemAvailable (32 GiB avail -> 16384 MiB, above floor/below cap, exact formula)" $? "heap_mb=$hm out=$(printf '%s' "$OUT" | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
 fi
 
 if t_want U45; then setup u45
@@ -659,20 +742,25 @@ if t_want U46; then setup u46
     # heap_mb ceiling is 60% of MemTotal (§12.6), computed fresh — NEVER a
     # fixed number (operator mandate 2026-09-25: "do not set caps for
     # codegraph and lumen"). CG_SAFE_TEST_MEMAVAIL_KB can only LOWER the real
-    # measurement (U15), so this cannot inflate "available" to force the
+    # measurement (U88 pins both directions; U15 pins the same for the disk knob), so this cannot inflate "available" to force the
     # clamp against a real-sized total; instead it shrinks BOTH overrides so
     # the floor (8192) fires first (5 GiB avail -> half=2560 < 8192 ->
     # floored to 8192), then a smaller-still 60%-of-total cap (10 GiB total
     # -> 6144 MiB) clamps that floored value back DOWN — proving the cap is
     # a real, independently-computed ceiling, not merely inert alongside the
     # floor, and that it is NOT the old hardcoded 65536.
-    OUT="$(CG_SAFE_TEST_MEMAVAIL_KB=$((5 * 1048576)) CG_SAFE_TEST_MEMTOTAL_KB=$((10 * 1048576)) bash "$SAFE" --project "$P" preflight 2>&1)"
+    # 2026-12-09 (host-adaptive heap floor): the heap floor is now DERIVED (25% of MemTotal, 2560 MiB on a 10 GiB
+    # host), so it can never exceed the 60% cap any more; the cap is still proven real by an availability (20 GiB,
+    # half = 10240 MiB) above what the 10 GiB total allows: the final heap is clamped DOWN to 6144.
+    # review F3: the total is now the MEASURED one (fake meminfo), the test override may only lower the heap cap
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((10 * 1048576)) $((20 * 1048576)) > "$W/meminfo"
+    OUT="$(CG_FAKE_MEMINFO="$W/meminfo" bash "$SAFE" --project "$P" preflight 2>&1)"
     hm="$(printf '%s\n' "$OUT" | sed -n 's/^heap_mb=\([0-9]*\)$/\1/p')"
     hc="$(printf '%s\n' "$OUT" | sed -n 's/^heap_cap_mb=\([0-9]*\)$/\1/p')"
-    # 10 GiB * 60% = 6 GiB = 6144 MiB; floor (8192) would otherwise win, so a
-    # final heap_mb of 6144 proves the cap is applied AFTER, and overrides, the floor.
-    [ "$hc" = "6144" ] && [ "$hm" = "6144" ]
-    t_check U46 "heap_mb clamps to §12.6's real 60%-of-MemTotal ceiling (6144 MiB on a 10 GiB host), overriding even the 8192 floor, never a hardcoded number" $? "heap_mb=$hm heap_cap_mb=$hc out=$(printf '%s' "$OUT" | tr '\n' ' ')"
+    hf="$(printf '%s\n' "$OUT" | sed -n 's/^heap_floor_mb=\([0-9]*\)$/\1/p')"
+    [ "$hc" = "6144" ] && [ "$hm" = "6144" ] && [ "$hf" = "2560" ]
+    t_check U46 "heap_mb clamps to §12.6's real 60%-of-MemTotal ceiling (6144 MiB on a 10 GiB host); heap floor derived 2560 MiB, never a hardcoded number" $? "heap_mb=$hm heap_cap_mb=$hc heap_floor_mb=$hf out=$(printf '%s' "$OUT" | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
 fi
 
 # end of the hermetic host view: U47-U63 manage their own redirected copy (rich_setup) and the
@@ -689,10 +777,16 @@ rich_setup() {
     [ -n "$RICH_DIR" ] && return 0
     RICH_DIR="$(t_workdir rich)"; mkdir -p "$RICH_DIR/tool" "$RICH_DIR/bin"
     cp -r "$CG_DIR"/. "$RICH_DIR/tool/"; rm -rf "$RICH_DIR/tool/__pycache__"
+    mkdir -p "$RICH_DIR/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$RICH_DIR/lib/"
     sed -i 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' "$RICH_DIR/tool/codegraph_safe.sh"
+    # the memory is measured by the capacity library (cgroup-aware): fake its meminfo and its cgroup sources too. Unset
+    # CG_FAKE_PROCCG => a cgroup file with no v2 line => no cgroup limit (the live session's slice never leaks into a case)
+    sed -i -e 's#/proc/meminfo#${CG_FAKE_MEMINFO:-/proc/meminfo}#g' -e "s#/proc/self/cgroup#\${CG_FAKE_PROCCG:-$HERM_DIR/proccg}#g" \
+        -e 's#/sys/fs/cgroup#${CG_FAKE_CGROOT:-/sys/fs/cgroup}#g' "$RICH_DIR/lib/host_capacity.sh"
+    grep -q 'CG_FAKE_PROCCG' "$RICH_DIR/lib/host_capacity.sh" && grep -q 'CG_FAKE_CGROOT' "$RICH_DIR/lib/host_capacity.sh" || return 1
     # CG_FAKE_DF_LOG (U65, review I3-4): when set, the stub appends the path it was asked about, so a case can
     # assert the preflight measured the TARGET and not some other existing path (reviewer mutant N3b: df on $HOME)
-    printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ "$2" != --output=avail ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\n[ -z "${CG_FAKE_DF_LOG:-}" ] || printf "%%s\\n" "$3" >> "$CG_FAKE_DF_LOG"\nprintf "Avail\\n999999999999\\n"\n' > "$RICH_DIR/bin/df"; chmod +x "$RICH_DIR/bin/df"
+    printf '#!/bin/sh\nif [ "$#" -ne 3 ] || [ "$1" != -B1 ] || [ ! -e "$3" ]; then echo "stub df: unexpected args: $*" >&2; exit 2; fi\ncase "$2" in --output=size) printf "Size\\n%%s\\n" "${CG_FAKE_DF_SIZE:-99999999999999}"; exit 0 ;; --output=avail) ;; *) echo "stub df: unexpected args: $*" >&2; exit 2 ;; esac\n[ -z "${CG_FAKE_DF_LOG:-}" ] || printf "%%s\\n" "$3" >> "$CG_FAKE_DF_LOG"\nprintf "Avail\\n%%s\\n" "${CG_FAKE_DF_AVAIL_V:-999999999999}"\n' > "$RICH_DIR/bin/df"; chmod +x "$RICH_DIR/bin/df"
     [ "$(grep -c 'CG_FAKE_MEMINFO' "$RICH_DIR/tool/codegraph_safe.sh")" = "$(grep -c '/proc/meminfo' "$CG_DIR/codegraph_safe.sh")" ]
 }
 rich_pf() {
@@ -716,7 +810,7 @@ s200() { printf '%s' "$1" | cut -c1-200; }   # the tool echoes a path through sa
 if t_want U47; then setup u47; rich_setup
     rich_pf $((31 * GK))
     n="$(printf '%s\n' "$OUT" | grep -cE '^(min_mem_avail_source=|.*\(floor:)')"
-    has_line "mem_avail_kb=$((31 * GK))" && has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && [ "$n" -eq 0 ] && [ "$RC" -eq 6 ]
+    has_line "mem_avail_kb=$((31 * GK))" && has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && [ "$n" -eq 0 ] && [ "$RC" -eq 6 ]  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     t_check U47 "no knob: output is the pre-knob output (floor 32 GiB, exact FAIL line, NO source line, NO floor suffix, exit 6)" $? "rc=$RC n=$n out=$(printf '%s' "$OUT" | grep -E 'mem|floor' | tr '\n' ' ')"
 fi
 if t_want U48; then setup u48; rich_setup
@@ -727,22 +821,22 @@ if t_want U48; then setup u48; rich_setup
     real="$(sed -n 's/^MemAvailable:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
     o2="$(env -u CG_FAKE_MEMINFO PATH="$RICH_DIR/bin:$PATH" bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" preflight 2>&1 | sed -n 's/^mem_avail_kb=//p')"
     d=$((real - o2)); [ "$d" -lt 0 ] && d=$((-d)); [ "$d" -lt $((GK / 2)) ]; r2=$?
-    t_check U48 "golden-TRUE: MemAvailable == default floor (32 GiB) PASSes with heap <= half of available; redirected copy still reads the real meminfo (control)" $((r1 + r2)) "r1=$r1 r2=$r2 real=$real copy=$o2"
+    t_check U48 "golden-TRUE: MemAvailable == default floor (32 GiB) PASSes with heap <= half of available; redirected copy still reads the real meminfo (control)" $((r1 + r2)) "r1=$r1 r2=$r2 real=$real copy=$o2"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
 fi
 if t_want U49; then setup u49; rich_setup
-    f="$(lim l.yaml $'# consumer data\nmin_mem_avail_gib: 20\nother: 1\n')"
+    f="$(lim l.yaml $'# consumer data\nmin_mem_avail_gib: 20\nother: 1\n')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f"; sf="$(s200 "$f")"
-    has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$sf min_mem_avail_gib" && has_line "PREFLIGHT FAIL memory: MemAvailable $((19 * GK)) kB < 20 GiB (floor: $sf min_mem_avail_gib)" && [ "$RC" -eq 6 ]
+    has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$sf min_mem_avail_gib" && has_line "PREFLIGHT FAIL memory: MemAvailable $((19 * GK)) kB < 20 GiB (floor: $sf min_mem_avail_gib)" && [ "$RC" -eq 6 ]  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     r1=$?
     rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
     [ "$RC" -eq 0 ] && has_line 'PREFLIGHT PASS' && [ "$(pf_val heap_mb)" = 10240 ] && heap_ok $((20 * GK))
     r2=$?
-    t_check U49 "limits file min_mem_avail_gib: 20 lowers the floor: 19 GiB refused with exact line, 20 GiB PASS (equality) with heap 10240 <= half" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-300)"
+    t_check U49 "limits file min_mem_avail_gib: 20 lowers the floor: 19 GiB refused with exact line, 20 GiB PASS (equality) with heap 10240 <= half" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-300)"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
 fi
 if t_want U50; then setup u50; rich_setup
-    f="$(lim l.yaml $'min_mem_avail_gib: 20\n')"
+    f="$(lim l.yaml $'min_mem_avail_gib: 20\n')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))
-    has_line "min_mem_avail_kb=$((24 * GK))" && has_line 'min_mem_avail_source=env CG_SAFE_MIN_MEM_AVAIL_KB' && has_txt '< 24 GiB (floor: env CG_SAFE_MIN_MEM_AVAIL_KB)' && [ "$RC" -eq 6 ]
+    has_line "min_mem_avail_kb=$((24 * GK))" && has_line 'min_mem_avail_source=env CG_SAFE_MIN_MEM_AVAIL_KB' && has_txt '< 24 GiB (floor: env CG_SAFE_MIN_MEM_AVAIL_KB)' && [ "$RC" -eq 6 ]  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     r1=$?
     rich_pf $((24 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$((24 * GK))
     [ "$RC" -eq 0 ]; r2=$?
@@ -755,7 +849,7 @@ if t_want U50; then setup u50; rich_setup
     t_check U50 "env RAISES the floor (24 GiB over a 20 GiB file; 40 GiB over the default); env == base accepted and the source line is NOT relabelled env" $((r1 + r2 + r3 + r4 + r5)) "r=$r1$r2$r3$r4$r5 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-200)"
 fi
 if t_want U51; then setup u51; rich_setup
-    f="$(lim l.yaml $'min_mem_avail_gib: 20\n')"; bad=0; why=""
+    f="$(lim l.yaml $'min_mem_avail_gib: 20\n')"; bad=0; why=""  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     for kb in $((16 * GK)) $((19 * GK)) 20971519 1 0; do
         rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f" CG_SAFE_MIN_MEM_AVAIL_KB=$kb
         { [ "$RC" -ne 0 ] && refused && has_txt 'may only RAISE'; } || { bad=1; why="$why [file20 env=$kb rc=$RC]"; }
@@ -781,16 +875,16 @@ if t_want U52; then setup u52; rich_setup
     t_check U52 "non-decimal / empty / signed / float / hex / over-long values (env kB and file GiB, incl. 2^44+5 overflow) are REFUSED, no shell noise, no writer side effects" $bad "$why"
 fi
 if t_want U53; then setup u53; rich_setup
-    f="$(lim a.yaml $'min_mem_avail_gib: 010\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+    f="$(lim a.yaml $'min_mem_avail_gib: 010\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     refused && has_txt 'floor 10485760 kB' && ! has_txt '8388608'; r1=$?                         # 010 = 10 (base 10), NOT octal 8
-    f="$(lim b.yaml $'min_mem_avail_gib: 09\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+    f="$(lim b.yaml $'min_mem_avail_gib: 09\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     refused && has_txt 'floor 9437184 kB'; r2=$?                                                  # 09 refused cleanly (below bound), no octal error
-    f="$(lim c.yaml $'min_mem_avail_gib: 0020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
-    [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; r3=$?
-    f="$(lim d.yaml $'min_mem_avail_gib: 020\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f"
-    has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ]; r4=$?
+    f="$(lim c.yaml $'min_mem_avail_gib: 0020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; r3=$?  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    f="$(lim d.yaml $'min_mem_avail_gib: 020\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ]; r4=$?  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     rich_pf $((32 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=033554432                                       # env leading zero: decimal 33554432 == default -> accepted
-    [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((32 * GK))" && no_shell_noise; r5=$?
+    [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((32 * GK))" && no_shell_noise; r5=$?  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     rich_pf $((64 * GK)) CG_SAFE_MIN_MEM_AVAIL_KB=08388608                                        # decimal 8388608 < default: refused as lowering, no octal arithmetic error
     refused && has_txt '8388608 kB'; r6=$?
     t_check U53 "leading zeros are DECIMAL (010=10, 020=20, 0020=20, 09 refused cleanly, env 033554432==32 GiB, env 08388608 refused) - no octal, no arithmetic error, no writer fall-through" $((r1+r2+r3+r4+r5+r6)) "r=$r1$r2$r3$r4$r5$r6 out=$(printf '%s' "$OUT" | tr '\n' ' ' | cut -c1-200)"
@@ -805,16 +899,17 @@ if t_want U54; then setup u54; rich_setup
         f="$(lim b$g.yaml "min_mem_avail_gib: $g"$'\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
         { refused && has_txt 'lower bound'; } || { bad=1; why="$why [floor=$g rc=$RC]"; }
     done
-    f="$(lim r.yaml $'min_mem_avail_gib: 4\n')"; rich_pf $((5 * GK)) CG_SAFE_LIMITS_FILE="$f"   # the reviewer's S3 case: floor 4, available 5 -> must NOT PASS
+    f="$(lim r.yaml $'min_mem_avail_gib: 4\n')"; rich_pf $((5 * GK)) CG_SAFE_LIMITS_FILE="$f"   # the reviewer's S3 case: floor 4, available 5 -> must NOT PASS (host-limit: test-fixture fixture value of the preflight unit test, not a host limit)
     { [ "$RC" -ne 0 ] && ! has_txt 'PREFLIGHT PASS'; } || { bad=1; why="$why [S3 floor4/avail5 passed]"; }
-    f="$(lim m.yaml $'min_mem_avail_gib: 9999\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"  # huge but legal floor: plain refusal at the memory check, no overflow
+    f="$(lim m.yaml $'min_mem_avail_gib: 9999\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"  # huge but legal floor: plain refusal at the memory check, no overflow (host-limit: test-fixture fixture value of the preflight unit test, not a host limit)
     { has_txt '< 9999 GiB' && [ "$RC" -eq 6 ] && no_shell_noise; } || { bad=1; why="$why [floor9999 rc=$RC]"; }
+    # host-limit: test-fixture simulated host or tool input for a derivation test
     t_check U54 "lower bound = 16 GiB (2 x heap floor): floors 16/20/32 PASS with heap_mb <= MemAvailable/2; 15/8/4/1/0 refused; floor 4 + 5 GiB never PASSes; 9999 GiB handled" $bad "$why"
 fi
 if t_want U55; then setup u55; rich_setup
-    f="$(lim d1.yaml $'min_mem_avail_gib: 8\nmin_mem_avail_gib: 64\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
+    f="$(lim d1.yaml $'min_mem_avail_gib: 8\nmin_mem_avail_gib: 64\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     refused && has_txt 'duplicate'; r1=$?
-    f="$(lim d2.yaml $'min_mem_avail_gib: 20\nmin_mem_avail_gib: 20\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"
+    f="$(lim d2.yaml $'min_mem_avail_gib: 20\nmin_mem_avail_gib: 20\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     refused && has_txt 'duplicate'; r2=$?
     t_check U55 "duplicate min_mem_avail_gib keys (different or identical values) are REFUSED (no first-wins / last-wins ambiguity)" $((r1 + r2)) "r=$r1$r2"
 fi
@@ -851,18 +946,18 @@ if t_want U56; then setup u56; rich_setup
     { printf 'min_mem_avail_gib: 20\n'; head -c 65514 /dev/zero | tr "\0" "x"; printf "\n"; } > "$W/b65537.yaml"
     [ "$(wc -c < "$W/b65536.yaml")" -eq 65536 ] && [ "$(wc -c < "$W/b65537.yaml")" -eq 65537 ] || { bad=1; why="$why [boundary fixture sizes wrong]"; }
     rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$W/b65536.yaml"
-    { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [65536-accepted rc=$RC]"; }
+    { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [65536-accepted rc=$RC]"; }  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     chk boundary-65537 "$W/b65537.yaml" '64 KiB'
     t_check U56 "limits-file classes REFUSED loudly: directory, /dev/null, missing, FIFO (no hang), empty, >64 KiB (exact boundary 65536 ok / 65537 refused), indented (space + TAB), nested, empty value, set-but-empty env, unreadable; symlink to an empty / oversize file refused via env AND convention path (S-1)" $bad "$why"
 fi
 if t_want U57; then setup u57; rich_setup
     bad=0; why=""
     printf 'min_mem_avail_gib: 20 # consumer\r\nother: 1\r\n' > "$W/crlf.yaml"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$W/crlf.yaml"
-    { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [crlf+comment rc=$RC]"; }
+    { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [crlf+comment rc=$RC]"; }  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     printf '# min_mem_avail_gib: 20\nsingle_writer: true\n' > "$W/comm.yaml"; rich_pf $((31 * GK)) CG_SAFE_LIMITS_FILE="$W/comm.yaml"
-    { has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && ! has_txt 'min_mem_avail_source'; } || { bad=1; why="$why [commented-out honoured]"; }
+    { has_line "min_mem_avail_kb=$((32 * GK))" && has_line "PREFLIGHT FAIL memory: MemAvailable $((31 * GK)) kB < 32 GiB" && ! has_txt 'min_mem_avail_source'; } || { bad=1; why="$why [commented-out honoured]"; }  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     printf 'single_writer: true\n' > "$W/nokey.yaml"; rich_pf $((31 * GK)) CG_SAFE_LIMITS_FILE="$W/nokey.yaml"
-    { has_line "min_mem_avail_kb=$((32 * GK))" && ! has_txt 'min_mem_avail_source' && [ "$RC" -eq 6 ]; } || { bad=1; why="$why [nokey rc=$RC]"; }
+    { has_line "min_mem_avail_kb=$((32 * GK))" && ! has_txt 'min_mem_avail_source' && [ "$RC" -eq 6 ]; } || { bad=1; why="$why [nokey rc=$RC]"; }  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     ln -s "$W/crlf.yaml" "$W/link.yaml"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$W/link.yaml"
     { [ "$RC" -eq 0 ]; } || { bad=1; why="$why [symlink-to-regular rc=$RC]"; }
     t_check U57 "accepted forms: CRLF + trailing comment, symlink to a regular file; a commented-out key is NOT honoured; a file without the key leaves the default (no source line)" $bad "$why"
@@ -890,7 +985,8 @@ if t_want U59; then setup u59; rich_setup
     mkdir -p "$P/config/index"; printf 'min_mem_avail_gib: 20\n' > "$P/config/index/writer_limits.yaml"
     conv="$P/config/index/writer_limits.yaml"
     rich_pf $((19 * GK)); r1=0
-    { [ "${#conv}" -gt 231 ] && has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$(s200 "$conv") min_mem_avail_gib"; } || r1=1
+    { [ "${#conv}" -gt 231 ] && has_line "min_mem_avail_kb=$((20 * GK))" && has_line "min_mem_avail_source=$(s200 "$conv") min_mem_avail_gib"; } || r1=1  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    # host-limit: test-fixture simulated host or tool input for a derivation test
     printf 'min_mem_avail_gib: 24\n' > "$W/other.yaml"; rich_pf $((23 * GK)) CG_SAFE_LIMITS_FILE="$W/other.yaml"; r2=0; has_line "min_mem_avail_kb=$((24 * GK))" || r2=1
     rm -f "$P/config/index/writer_limits.yaml"; mkdir "$P/config/index/writer_limits.yaml"; rich_pf $((64 * GK)); r3=0; refused && has_txt 'not a regular file' || r3=1
     rmdir "$P/config/index/writer_limits.yaml"; r4=0
@@ -907,7 +1003,7 @@ if t_want U60; then setup u60; rich_setup; export STUB_PATCH_RC=0
     lw; ctl=$RC; ctlout="$OUT"                                       # control: no live writer, rich host -> NOT refused by the guard and NOT by preflight
     rm -f "$P/.codegraph/codegraph.lock"; : > "$STUB_CALL_LOG"
     mkdir -p "$P/.codegraph"; spawn_cg_identity; echo "$LIVE" > "$P/.codegraph/codegraph.lock"
-    lw; a=$RC; lw CG_SAFE_LIMITS_FILE="$(lim lim16.yaml $'min_mem_avail_gib: 16\n')"; b=$RC
+    lw; a=$RC; lw CG_SAFE_LIMITS_FILE="$(lim lim16.yaml $'min_mem_avail_gib: 16\n')"; b=$RC  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
     [ "$ctl" -ne 3 ] && [ "$ctl" -ne 6 ] && [ "$a" -eq 3 ] && [ "$b" -eq 3 ] && no_bulk_calls && [ "$(t_pid_state "$LIVE")" != "-" ]
     t_check U60 "REAL live writer (lock holder with codegraph identity): init refused with exit 3 both with the default floor and with the lowered floor; control without a writer is neither 3 nor 6" $? "ctl=$ctl a=$a b=$b ctlout=$(printf '%s' "$ctlout" | tail -2 | tr '\n' ' ')"
     t_kill_codegraph_pid "$LIVE"
@@ -924,13 +1020,13 @@ fi
 
 if t_want U62; then setup u62; rich_setup
     bad=0; why=""
-    f="$(lim p1.yaml $'min_mem_avail_gib: 20\nmin_mem_avail_gib_x: 5\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f"     # a PREFIX key is not a duplicate of the real key
-    { has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ] && ! has_txt 'duplicate'; } || { bad=1; why="$why [prefix-key rc=$RC]"; }
-    f="$(lim p2.yaml $'min_mem_avail_gib_x: 5\nmin_mem_avail_gib: 20\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"
-    { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [prefix-key-first rc=$RC]"; }
-    f="$(lim z.yaml $'min_mem_avail_gib: 00020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"                    # zero-padded beyond 4 chars: 5 chars but decimal 20
-    { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [00020 rc=$RC]"; }
-    f="$(lim z2.yaml $'min_mem_avail_gib: 0000000\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"                 # all zeros = 0 < bound: refused cleanly
+    f="$(lim p1.yaml $'min_mem_avail_gib: 20\nmin_mem_avail_gib_x: 5\n')"; rich_pf $((19 * GK)) CG_SAFE_LIMITS_FILE="$f"     # a PREFIX key is not a duplicate of the real key (host-limit: test-fixture fixture value of the preflight unit test, not a host limit)
+    { has_line "min_mem_avail_kb=$((20 * GK))" && [ "$RC" -eq 6 ] && ! has_txt 'duplicate'; } || { bad=1; why="$why [prefix-key rc=$RC]"; }  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    f="$(lim p2.yaml $'min_mem_avail_gib_x: 5\nmin_mem_avail_gib: 20\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [prefix-key-first rc=$RC]"; }  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    f="$(lim z.yaml $'min_mem_avail_gib: 00020\n')"; rich_pf $((20 * GK)) CG_SAFE_LIMITS_FILE="$f"                    # zero-padded beyond 4 chars: 5 chars but decimal 20 (host-limit: test-fixture fixture value of the preflight unit test, not a host limit)
+    { [ "$RC" -eq 0 ] && has_line "min_mem_avail_kb=$((20 * GK))"; } || { bad=1; why="$why [00020 rc=$RC]"; }  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    f="$(lim z2.yaml $'min_mem_avail_gib: 0000000\n')"; rich_pf $((64 * GK)) CG_SAFE_LIMITS_FILE="$f"                 # all zeros = 0 < bound: refused cleanly (host-limit: test-fixture fixture value of the preflight unit test, not a host limit)
     { refused && has_txt 'lower bound'; } || { bad=1; why="$why [zeros rc=$RC]"; }
     t_check U62 "prefix keys (min_mem_avail_gib_x) are not duplicates of the real key; zero-padded values longer than 4 chars are decimal (00020 = 20)" $bad "$why"
 fi
@@ -969,6 +1065,377 @@ if t_want U65; then setup u65; rich_setup
     [ "$(pf_val free_bytes)" = 999999999999 ] && [ -n "$got" ] && [ "$gotr" = "$want" ]
     t_check U65 "preflight's df read names the target (.codegraph), not another path" $? \
         "df_paths=$(tr '\n' ' ' < "$W/df.log") want=$want free_bytes=$(pf_val free_bytes) rc=$RC"
+fi
+
+# ----------------------------------------------------------------------------
+# U66-U70 (operator mandate 2026-12-09, §12.11 / §11.4.6): the MemAvailable floor, the heap floor and the disk floor
+# are DERIVED from the measured host, never a literal tuned to one machine. `rich_pf_host <MemTotal-kB> <MemAvailable-kB>
+# [VAR=VAL ...]` is rich_pf with a chosen MemTotal (rich_pf pins 64 GiB, on which the derived values equal the historical
+# 32 GiB / 8192 MiB / 16 GiB numbers, so U47-U63 are unchanged). Proven miss: a 30 GiB host could never pass the old
+# 32 GiB floor.
+rich_pf_host() {
+    local tk="$1" kb="$2"; shift 2
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' "$tk" "$kb" > "$W/meminfo"
+    OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 "$@" \
+        bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" preflight 2>&1)"; RC=$?
+}
+if t_want U66; then setup u66; rich_setup
+    rich_pf_host $((30 * GK)) $((16 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = $((15 * GK)) ] && ! has_txt 'PREFLIGHT FAIL memory' && [ "$(pf_val heap_mb)" = 8192 ] && [ "$RC" -eq 0 ]
+    t_check U66 "30 GiB host: derived default floor 15 GiB (50% of MemTotal, never the 32 GiB literal) PASSes with 16 GiB available; heap 8192" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+fi
+if t_want U67; then setup u67; rich_setup
+    rich_pf_host $((4 * GK)) $((3 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = $((2 * GK)) ] && [ "$(pf_val heap_mb)" = 1536 ] && [ "$(pf_val heap_floor_mb)" = 1024 ] && [ "$RC" -eq 0 ]; r1=$?
+    o1="$OUT"; rich_pf_host $((1 * GK)) $((1 * GK))     # 1 GiB host: 25% = 256 MiB is clamped UP to the 512 MiB lower clamp
+    [ "$(pf_val heap_floor_mb)" = 512 ] && [ "$(pf_val min_mem_avail_kb)" = $((1 * GK)) ]; r2=$?
+    OUT="$o1$OUT"
+    t_check U67 "4 GiB host: floor 2 GiB, heap floor 1024 MiB (25% of MemTotal), heap 1536 (half of available) - PASS; 1 GiB host: heap floor clamped up to 512 MiB, floor 1 GiB" $((r1+r2)) "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+fi
+if t_want U68; then setup u68; rich_setup
+    rich_pf_host $((4 * GK)) $((1 * GK))
+    has_line "PREFLIGHT FAIL memory: MemAvailable $((1 * GK)) kB < 2 GiB" && [ "$RC" -eq 6 ]  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    t_check U68 "4 GiB host with 1 GiB available: refused against the DERIVED 2 GiB floor (exact line names the derived number)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"   # host-limit: test-fixture description of a simulated host
+fi
+if t_want U69; then setup u69; rich_setup
+    rich_pf_host $((1024 * GK)) $((900 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = $((32 * GK)) ] && [ "$(pf_val heap_floor_mb)" = 8192 ] && [ "$RC" -eq 0 ]
+    t_check U69 "1 TiB host: derived floor clamps at 32 GiB and heap floor at 8192 MiB (upper clamps, not host-tuned literals)" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"   # host-limit: test-fixture description of a simulated host
+fi
+if t_want U70; then setup u70; rich_setup
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((23 * 1073741824))
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    r1=1; [ "$(pf_val min_free_bytes)" = $((22 * 1073741824)) ] && [ "$(pf_val tripwire_bytes)" = $((20 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((21 * 1073741824))
+    r2=1; has_txt 'PREFLIGHT FAIL disk' && [ "$RC" -eq 6 ] && r2=0    # review F4: between the tripwire and the floor is REFUSED
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    t_check U70 "40 GiB volume: disk floor = 20 GiB tripwire + 2 GiB derived allowance (5% of the volume) - 23 GiB free PASSes, 21 GiB (above the tripwire, below the floor) refused" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk|tripwire' | tr '\n' ' ')"
+fi
+
+# U71-U75 (review r1 F1-F5, F15): cgroup-aware memory, scarcer-only test override, tripwire-aware disk floor, thread reserve.
+cg_fixture() {   # cg_fixture <max-kB|max> <current-kB> : a v2 tree whose limit sits on the ANCESTOR app.slice
+    local d="$W/cg"; mkdir -p "$d/app.slice/s.scope"; printf '0::/app.slice/s.scope\n' > "$W/proccg"
+    if [ "$1" = max ]; then printf 'max\n'; else printf '%s\n' $(($1 * 1024)); fi > "$d/app.slice/memory.max"
+    printf 'max\n' > "$d/app.slice/memory.high"; printf '%s\n' $(($2 * 1024)) > "$d/app.slice/memory.current"
+    printf 'inactive_file 0\n' > "$d/app.slice/memory.stat"
+    printf 'max\n' > "$d/app.slice/s.scope/memory.max"; printf 'max\n' > "$d/app.slice/s.scope/memory.high"
+    printf '0\n' > "$d/app.slice/s.scope/memory.current"
+}
+if t_want U71; then setup u71; rich_setup
+    # 64 GiB host, 60 GiB MemAvailable host-wide, but the session's ANCESTOR slice is capped at 24 GiB with 23.5 GiB charged
+    cg_fixture $((24 * GK)) $((23 * GK + GK / 2))
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg"
+    r1=1; [ "$(pf_val mem_total_kb)" = $((24 * GK)) ] && [ "$(pf_val mem_avail_kb)" = $((GK / 2)) ] \
+        && [ "$(pf_val min_mem_avail_kb)" = $((12 * GK)) ] && has_txt 'PREFLIGHT FAIL memory' && [ "$RC" -eq 6 ] && r1=0
+    o1="$OUT"; cg_fixture max 0; printf 'garbage\n' > "$W/cg/app.slice/memory.high"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg"
+    r2=1; [ "$(pf_val mem_avail_kb)" = unreadable ] && has_txt 'PREFLIGHT FAIL memory' && [ "$RC" -ne 0 ] && r2=0
+    OUT="$o1$OUT"
+    t_check U71 "cgroup-aware memory: an ancestor slice cap (24 GiB, 0.5 GiB headroom) wins over host MemTotal/MemAvailable and REFUSES; a malformed limit file is FAIL, never guessed" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+fi
+if t_want U72; then setup u72; rich_setup
+    rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMTOTAL_KB=$((4 * GK))   # host-limit: test-fixture simulated host sizes for a derivation test
+    [ "$(pf_val min_mem_avail_kb)" = $((32 * GK)) ] && has_txt 'PREFLIGHT FAIL memory' && [ "$RC" -eq 6 ] && [ "$(pf_val heap_cap_mb)" = 2457 ]
+    t_check U72 "CG_SAFE_TEST_MEMTOTAL_KB is scarcer-only: a 4 GiB override on a 64 GiB host never lowers the 32 GiB floor (still FAIL with 10 GiB available) and only lowers the heap cap" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|heap|FAIL' | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+fi
+if t_want U73; then setup u73; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((64 * GK)) > "$W/meminfo"
+    u73_size=$((40 * 1073741824)); u73_avail=$((8 * 1073741824))   # host-limit: test-fixture simulated volume size and free space
+    OUT="$(env -u CG_SAFE_LIMITS_FILE -u CG_SAFE_MIN_MEM_AVAIL_KB PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 \
+        CG_FAKE_DF_SIZE=$u73_size CG_FAKE_DF_AVAIL_V=$u73_avail \
+        bash "$RICH_DIR/tool/codegraph_safe.sh" --project "$P" --tripwire-min-gib 5 preflight 2>&1)"; RC=$?  # host-limit: test-fixture simulated host or tool input for a derivation test
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    r1=1; [ "$(pf_val min_free_bytes)" = $((7 * 1073741824)) ] && ! has_txt 'PREFLIGHT FAIL disk' && r1=0
+    # RM6: a DB larger than 5% of the volume (4 GiB on 40 GiB): allowance = 2 x DB = 8 GiB, floor = 20 + 8 GiB
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    mkdir -p "$P/.codegraph"; truncate -s $((4 * 1073741824)) "$P/.codegraph/codegraph.db"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((27 * 1073741824))
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    r2=1; [ "$(pf_val min_free_bytes)" = $((28 * 1073741824)) ] && has_txt 'PREFLIGHT FAIL disk' && r2=0
+    rm -f "${P:?}/.codegraph/codegraph.db"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    t_check U73 "disk floor follows the tripwire (5 GiB -> 7 GiB floor) and 2 x the existing DB (4 GiB DB -> 28 GiB floor, 27 GiB free refused)" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'free|disk|db_' | tr '\n' ' ')"
+fi
+if t_want U74; then setup u74; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    OUT="$(env -u CG_SAFE_MIN_THREAD_HEADROOM PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" \
+        taskset -c 0 bash -c 'ulimit -Su 4096; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    r1=1; [ "$(pf_val thread_limit)" = 4096 ] && [ "$(pf_val min_thread_headroom)" = 1024 ] && r1=0
+    o1="$OUT"
+    OUT="$(env -u CG_SAFE_MIN_THREAD_HEADROOM PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" \
+        taskset -c 0 bash -c 'ulimit -Su 100000 2>/dev/null || exit 77; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; rc=$?  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    r2=1; if [ "$rc" -eq 77 ]; then r2=0; echo "  note U74: RLIMIT_NPROC hard limit below 100000 - large-limit leg not run"; else [ "$(pf_val min_thread_headroom)" = 5000 ] && r2=0; fi  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    OUT="$o1$OUT"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    t_check U74 "thread reserve: ulimit -u 4096 keeps the historical 1024 (review F5: never 204); a 100000 limit raises it to 5% = 5000" $((r1 + r2)) "r1=$r1 r2=$r2 out=$(printf '%s' "$OUT" | grep -E 'thread' | tr '\n' ' ')"
+fi
+if t_want U75; then setup u75; rich_setup
+    # host-limit: test-fixture simulated host input for a derivation test
+    # 30 GiB + 200 MiB host: the derived floor (50% of total) is 15831040 kB, not a whole GiB, so the kB form of the message is used
+    rich_pf_host $((30 * GK + 200 * 1024)) $((10 * GK))
+    [ "$(pf_val min_mem_avail_kb)" = 15831040 ] && has_line "PREFLIGHT FAIL memory: MemAvailable $((10 * GK)) kB < 15831040 kB" && [ "$RC" -eq 6 ]
+    t_check U75 "kB form of the memory FAIL message: a derived floor that is not a whole GiB (30.2 GiB host -> 15831040 kB) is printed in kB as the exact line, with no floor-source suffix" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'mem|FAIL' | tr '\n' ' ')"
+fi
+
+# U76 (review r2 F-A): the thread preflight also honours the cgroup pids budget of the chain (pids.max is what makes
+# fork/clone fail inside a scope). Fixture: the scope allows 6000 with 208 charged (headroom 5792, reserve 1024 on 1 core):
+# PASS; then 5400 charged (headroom 600 < 1024): FAIL threads with exit 6; a malformed pids.max is FAIL, never guessed.
+if t_want U76; then setup u76; rich_setup
+    cg_fixture max 0; printf '6000\n' > "$W/cg/app.slice/s.scope/pids.max"; printf '208\n' > "$W/cg/app.slice/s.scope/pids.current"
+    printf 'max\n' > "$W/cg/app.slice/pids.max"; printf '9000\n' > "$W/cg/app.slice/pids.current"
+    # host-limit: test-fixture simulated host or tool input for a derivation test
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0
+    r1=1; [ "$(pf_val cgroup_pids_free)" = 5792 ] && [ "$(pf_val cgroup_pids_limit)" = 6000 ] && [ "$(pf_val min_pids_headroom)" = 1024 ] \
+        && ! has_txt 'PREFLIGHT FAIL threads' && r1=0
+    o1="$OUT"; printf '5400\n' > "$W/cg/app.slice/s.scope/pids.current"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    r2=1; [ "$(pf_val cgroup_pids_free)" = 600 ] && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 600 < 1024 (pids.max 6000) — §12.12" && [ "$RC" -eq 6 ] && r2=0
+    o2="$OUT"; printf 'lots\n' > "$W/cg/app.slice/s.scope/pids.max"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    # review r3 R3-B / CM4: the malformed pids.max must reach the pids branch (each controller is measured on its own),
+    # so the exact unreadable-budget line is printed while the memory measurement still succeeds
+    r3=1; [ "$RC" -eq 6 ] && [ "$(pf_val cgroup_pids_free)" = unreadable ] \
+        && has_line "PREFLIGHT FAIL threads: cgroup pids budget unreadable (pids.max/pids.current of the chain)" \
+        && [ "$(pf_val mem_avail_kb)" = $((60 * GK)) ] && ! has_txt 'PREFLIGHT PASS' && no_shell_noise && r3=0
+    OUT="$o1$o2$OUT"
+    t_check U76 "cgroup pids budget: scope pids.max 6000 with 208 charged passes (5792 >= 1024); 5400 charged is FAIL threads (600 < 1024, exit 6); a malformed pids.max is the pids-unreadable FAIL while memory is still measured" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'pids|thread|mem_avail|FAIL' | tr '\n' ' ')"
+fi
+# U78 (review r3 R3-A / R3-B): the thread reserve grows with each level's own pids.max, so the binding level is the one
+# with the least slack (free - its own reserve), not the least raw headroom. Fixture 2 of the review (1 core): scope 6000
+# with 4600 charged (free 1400, reserve 1024, slack 376); the ancestor app.slice 40000 with 38100 charged (free 1900,
+# reserve 2000, slack -100): the ANCESTOR binds and the preflight FAILs (exit 6). CM2: free == reserve (6000 with 4976
+# charged: 1024 == 1024) PASSES. CM5: CG_SAFE_MIN_THREAD_HEADROOM=3000 raises the pids reserve too (free 2500 < 3000 FAILs).
+u78_cg() {   # u78_cg <scope-current> <slice-max|max> <slice-current>
+    cg_fixture max 0; printf '6000\n' > "$W/cg/app.slice/s.scope/pids.max"; printf '%s\n' "$1" > "$W/cg/app.slice/s.scope/pids.current"
+    printf '%s\n' "$2" > "$W/cg/app.slice/pids.max"; printf '%s\n' "$3" > "$W/cg/app.slice/pids.current"
+}
+if t_want U78; then setup u78; rich_setup
+    u78_cg 4600 40000 38100   # host-limit: test-fixture review r3 fixture 2 (pids charged per level)
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    r1=1; [ "$(pf_val cgroup_pids_free)" = 1900 ] && [ "$(pf_val cgroup_pids_limit)" = 40000 ] && [ "$(pf_val min_pids_headroom)" = 2000 ] \
+        && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 1900 < 2000 (pids.max 40000) — §12.12" && [ "$RC" -eq 6 ] && r1=0
+    o1="$OUT"; u78_cg 4976 max 0   # host-limit: test-fixture free exactly equal to the reserve (1024)
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    r2=1; [ "$(pf_val cgroup_pids_free)" = 1024 ] && [ "$(pf_val min_pids_headroom)" = 1024 ] && ! has_txt 'PREFLIGHT FAIL' && [ "$RC" -eq 0 ] && r2=0
+    o2="$OUT"; u78_cg 3500 max 0   # host-limit: test-fixture free 2500 below a raised reserve of 3000
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" CG_SAFE_MIN_THREAD_HEADROOM=3000 taskset -c 0  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+    r3=1; [ "$(pf_val min_pids_headroom)" = 3000 ] && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 2500 < 3000 (pids.max 6000) — §12.12" && [ "$RC" -eq 6 ] && r3=0
+    OUT="$o1$o2$OUT"
+    t_check U78 "pids binding level = least slack over the chain: an ancestor (1900 free, reserve 2000 of pids.max 40000) binds over a scope with less raw headroom (1400 free, reserve 1024) and FAILs; free == reserve PASSES; the env raise applies to the pids reserve" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'pids|thread|FAIL' | tr '\n' ' ')"
+fi
+# U79 (review r3 R3-G): CG_SAFE_MIN_THREAD_HEADROOM of more than 18 digits is FAIL with its own message (never "is not a
+# decimal", never a shell "integer expression" error); 18 digits is a valid (huge) raise; leading zeros are decimal.
+if t_want U79; then setup u79; rich_setup
+    u78_cg 208 max 0
+    u79() { rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" CG_SAFE_MIN_THREAD_HEADROOM="$1" taskset -c 0; }  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    u79 123456789012345678901234   # host-limit: test-fixture 24-digit raise value
+    r1=1; [ "$RC" -ne 0 ] && has_line "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '123456789012345678901234' is too large (more than 18 digits)" \
+        && ! has_txt 'is not a decimal' && no_shell_noise && ! has_txt 'PREFLIGHT PASS' && r1=0
+    o1="$OUT"; u79 999999999999999999   # host-limit: test-fixture 18-digit raise value
+    r2=1; [ "$RC" -eq 6 ] && [ "$(pf_val min_thread_headroom)" = 999999999999999999 ] && [ "$(pf_val min_pids_headroom)" = 999999999999999999 ] \
+        && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 5792 < 999999999999999999 (pids.max 6000) — §12.12" \
+        && ! has_txt 'CG_SAFE_MIN_THREAD_HEADROOM' && no_shell_noise && r2=0
+    o2="$OUT"; u79 0003000   # host-limit: test-fixture leading zeros
+    # (the RLIMIT reserve stays the live derived value, 5% of the host's ulimit -u, above 3000; the pids reserve of the
+    # 6000 limit is 1024, so the raise shows there)
+    r3=1; [ "$(pf_val min_pids_headroom)" = 3000 ] && ! has_txt 'PREFLIGHT FAIL' && no_shell_noise && r3=0
+    o3="$OUT"; u79 12a
+    r4=1; [ "$RC" -ne 0 ] && has_line "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '12a' is not a decimal" && no_shell_noise && r4=0
+    OUT="$o1$o2$o3$OUT"
+    t_check U79 "CG_SAFE_MIN_THREAD_HEADROOM: 24 digits is 'too large' FAIL without shell noise; 18 digits is a valid raise; 0003000 = 3000; 12a is 'not a decimal'" $((r1 + r2 + r3 + r4)) "r1=$r1 r2=$r2 r3=$r3 r4=$r4 out=$(printf '%s' "$OUT" | grep -E 'thread|pids|FAIL' | tr '\n' ' ')"  # host-limit: test-fixture fixture value of the preflight unit test, not a host limit
+fi
+# U80 (review r3, consequence of the per-controller walk): an unreadable core count (malformed cpu.max of the chain) is a
+# threads FAIL, never the silent 1-core fallback that would shrink every derived thread reserve; memory is still measured.
+if t_want U80; then setup u80; rich_setup
+    u78_cg 208 max 0; printf '1 x\n' > "$W/cg/app.slice/cpu.max"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg"
+    [ "$RC" -eq 6 ] && has_line "PREFLIGHT FAIL threads: core count unreadable (nproc or cgroup cpu.max of the chain)" \
+        && [ "$(pf_val mem_avail_kb)" = $((60 * GK)) ] && ! has_txt 'PREFLIGHT PASS' && no_shell_noise
+    t_check U80 "a malformed cgroup cpu.max is a threads FAIL (core count unreadable), not a 1-core fallback; memory is still measured" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'core|thread|mem_avail|FAIL' | tr '\n' ' ')"
+fi
+# U81 (review r4 F-A): the LIVE chain shape — three limited pids levels with an unlimited level between them (measured
+# 2026-12-15: scope 6000 -> app.slice 16384 -> user@1000.service max -> user-1000.slice 40000 -> user.slice max). 1 core:
+# reserves 1024 / 1024 / 2000. The outermost limited level binds: 1900 free of 40000 is FAIL threads (exit 6) even though
+# the scope (5000 free) and app.slice (14000 free) are far from their limits; 2100 free PASSES. Kills RV-P2 (the preflight
+# drops the outermost of 3+ levels) and RV-P4 (the capacity library's walk stops at the middle `max` level).
+u81_cg() {   # u81_cg <user-1000.slice pids.current>
+    local d="$W/cg5" r=/user.slice/user-1000.slice/user@1000.service/app.slice/s.scope
+    mkdir -p "$d$r"; printf '0::%s\n' "$r" > "$W/proccg5"
+    printf '6000\n' > "$d$r/pids.max"; printf '1000\n' > "$d$r/pids.current"   # host-limit: test-fixture live-shape scope
+    printf '16384\n' > "$d${r%/*}/pids.max"; printf '2384\n' > "$d${r%/*}/pids.current"   # host-limit: test-fixture live-shape app.slice
+    printf 'max\n' > "$d/user.slice/user-1000.slice/user@1000.service/pids.max"; printf '2570\n' > "$d/user.slice/user-1000.slice/user@1000.service/pids.current"
+    printf '40000\n' > "$d/user.slice/user-1000.slice/pids.max"; printf '%s\n' "$1" > "$d/user.slice/user-1000.slice/pids.current"   # host-limit: test-fixture live-shape outermost limited level
+    printf 'max\n' > "$d/user.slice/pids.max"; printf '2596\n' > "$d/user.slice/pids.current"
+}
+if t_want U81; then setup u81; rich_setup
+    u81_cg 38100   # host-limit: test-fixture 1900 free below the 2000 reserve of pids.max 40000
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg5" CG_FAKE_CGROOT="$W/cg5" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    r1=1; [ "$(pf_val cgroup_pids_free)" = 1900 ] && [ "$(pf_val cgroup_pids_limit)" = 40000 ] && [ "$(pf_val min_pids_headroom)" = 2000 ] \
+        && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 1900 < 2000 (pids.max 40000) — §12.12" && [ "$RC" -eq 6 ] && r1=0
+    o1="$OUT"; u81_cg 37900   # host-limit: test-fixture 2100 free above the 2000 reserve
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg5" CG_FAKE_CGROOT="$W/cg5" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    r2=1; [ "$(pf_val cgroup_pids_free)" = 2100 ] && [ "$(pf_val cgroup_pids_limit)" = 40000 ] && ! has_txt 'PREFLIGHT FAIL' && [ "$RC" -eq 0 ] && r2=0
+    # review r4 nit: pids.max 0 on a level is a real limit (nothing may fork there), not an unreadable budget
+    o2="$OUT"; printf '0\n' > "$W/cg5/user.slice/user-1000.slice/user@1000.service/app.slice/pids.max"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg5" CG_FAKE_CGROOT="$W/cg5" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    r3=1; [ "$RC" -eq 6 ] && has_line "PREFLIGHT FAIL threads: cgroup pids.max is 0 on a level of the chain (no process may be created) — §12.12" \
+        && ! has_txt 'cgroup pids budget unreadable' && r3=0
+    OUT="$o1$o2$OUT"
+    t_check U81 "live chain shape (3 limited pids levels, an unlimited level in the middle): the outermost level binds - 1900 free of 40000 (reserve 2000) is FAIL threads exit 6, 2100 free PASSES; a pids.max of 0 is its own FAIL, not 'unreadable'" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'pids|thread|FAIL' | tr '\n' ' ')"
+fi
+# U77 (review r2 P-1): CG_SAFE_MIN_THREAD_HEADROOM may only RAISE the derived thread reserve, never lower it (scarcer-only):
+# with ulimit -u 4096 the derived reserve is 1024; env 0 keeps 1024, env 3000 raises it; a non-decimal value is FAIL.
+if t_want U77; then setup u77; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    u77() { OUT="$(env PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM="$1" \
+        taskset -c 0 bash -c 'ulimit -Su 4096; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; RC=$?; }  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    u77 0; r1=1; [ "$(pf_val min_thread_headroom)" = 1024 ] && r1=0; o1="$OUT"
+    u77 3000; r2=1; [ "$(pf_val min_thread_headroom)" = 3000 ] && r2=0; o2="$OUT"
+    u77 abc; r3=1; [ "$RC" -ne 0 ] && has_txt 'PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM' && r3=0
+    OUT="$o1$o2$OUT"
+    t_check U77 "CG_SAFE_MIN_THREAD_HEADROOM is raise-only: 0 keeps the derived 1024, 3000 raises it, a non-decimal value is FAIL" $((r1 + r2 + r3)) "r1=$r1 r2=$r2 r3=$r3 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL' | tr '\n' ' ')"
+fi
+
+# U84 (review r7 N9): an RLIMIT_NPROC that `ulimit -u` reports as neither a decimal nor 'unlimited' (or a decimal of more
+# than 18 digits) is FAIL threads with its own line, exit 6, never the silent historical 1024 reserve and never shell noise
+# from the headroom arithmetic; 'unlimited' keeps the derived reserve max(1024, 64 x cores) with no RLIMIT comparison and
+# PASSes (control). `ulimit -u` is faked by an exported bash function that shadows the builtin for -u only.
+if t_want U84; then setup u84; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    u84() { OUT="$(env PATH="$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 U84_NPROC="$1" \
+        taskset -c 0 bash -c 'ulimit() { if [ "${1-}" = -u ]; then printf "%s\n" "$U84_NPROC"; else builtin ulimit "$@"; fi; }; export -f ulimit; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; RC=$?; }  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1 and the case is deterministic
+    u84 unlimited; r1=1; [ "$(pf_val thread_limit)" = unlimited ] && [ "$(pf_val min_thread_headroom)" = 1024 ] && ! has_txt 'PREFLIGHT FAIL' && [ "$RC" -eq 0 ] && no_shell_noise && r1=0; o1="$OUT"
+    u84 12x; r2=1; has_line "PREFLIGHT FAIL threads: RLIMIT_NPROC unreadable (ulimit -u printed '12x')" && [ "$(pf_val thread_limit)" = unreadable ] \
+        && [ "$(pf_val min_thread_headroom)" = unresolved ] && [ "$RC" -eq 6 ] && ! has_txt 'PREFLIGHT PASS' && no_shell_noise && r2=0; o2="$OUT"
+    u84 ''; r3=1; has_line "PREFLIGHT FAIL threads: RLIMIT_NPROC unreadable (ulimit -u printed '')" && [ "$RC" -eq 6 ] && no_shell_noise && r3=0; o3="$OUT"
+    u84 1234567890123456789; r4=1; has_line "PREFLIGHT FAIL threads: RLIMIT_NPROC unreadable (ulimit -u printed '1234567890123456789')" && [ "$RC" -eq 6 ] && no_shell_noise && r4=0   # host-limit: test-fixture a 19-digit RLIMIT_NPROC (outside int64-safe range)
+    OUT="$o1$o2$o3$OUT"
+    t_check U84 "ulimit -u neither decimal nor 'unlimited' (12x, empty, 19 digits) is its own FAIL threads line, exit 6, no shell noise, reserve 'unresolved'; 'unlimited' keeps the derived 1024 and PASSes" $((r1 + r2 + r3 + r4)) "r1=$r1 r2=$r2 r3=$r3 r4=$r4 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
+fi
+
+# U85 (review r8 F8/F9): (a) the library's own NOTICE survives the --wait path (the call site no longer discards stderr): with an
+# invalid HELIX_TIMEOUT_SCALE the library prints its NOTICE and the --wait output carries it; (b) the test-only CG_SAFE_TEST_SVEXIT_BASE_S may only SHORTEN the reference base: the real
+# `case` line is evaluated with 1/29/30/31/900/0/abc and must yield 1/29/30/30/30/30/30 (a production run can never be
+# lengthened by the hook).
+if t_want U85; then setup u85; export STUB_PATCH_RC=0
+    mkdir -p "$W/tool" "$W/lib"; cp -r "$HERM_DIR/tool/." "$W/tool/"; cp "$HERM_DIR/lib/host_capacity.sh" "$W/lib/"
+    nr=1   # (no library edit: an invalid HELIX_TIMEOUT_SCALE makes the library itself print its NOTICE)
+    SAFE_U85_SAVED="$SAFE"; SAFE="$W/tool/codegraph_safe.sh"
+    HELIX_TIMEOUT_SCALE=abc run_safe --wait init; r1=$RC; o1="$OUT"
+    SAFE="$SAFE_U85_SAVED"
+    n1="$(printf '%s\n' "$o1" | grep -c "host_capacity: NOTICE hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE='abc' is not a decimal")"
+    cl="$(grep -m1 '^case "${CG_SAFE_TEST_SVEXIT_BASE_S:-}" in' "$HERM_DIR/tool/codegraph_safe.sh")"; ncl="$(printf '%s' "$cl" | grep -c 'CG_SAFE_TEST_SVEXIT_BASE_S')"
+    got=""; for v in 1 29 30 31 900 0 abc; do got="$got $( svb=30; CG_SAFE_TEST_SVEXIT_BASE_S="$v"; eval "$cl"; printf '%s' "$svb")"; done   # host-limit: test-fixture reference base of the evaluated override line
+    [ "$nr" = 1 ] && [ "$ncl" = 1 ] && [ "$r1" -eq 0 ] && [ "$n1" -ge 1 ] && [ "$got" = " 1 29 30 30 30 30 30" ]; u85rc=$?   # status captured BEFORE OUT is reassigned (an assignment resets $?)
+    OUT="$o1"
+    t_check U85 "library NOTICE surfaced on --wait (an invalid HELIX_TIMEOUT_SCALE) and the test base override is shorter-only (1/29/30/31/900/0/abc -> 1 29 30 30 30 30 30)" "$u85rc" "rename=$nr rc=$r1 notice=$n1 case-lines=$ncl got=[$got] o=$(printf '%s' "$o1" | grep -E 'NOTICE' | head -2 | tr '\n' ' ' | cut -c1-300)"
+fi
+
+# U86 (review r8 F1): the MEASURED core count reaches every derived limit of the preflight (call-site pins; before this case a
+# constant `cores=1` or a literal 1 at the thread-reserve / pids-binding call survived because every other case pins the
+# preflight to one CPU). A stub `nproc` reports 48 cores and a faked `ulimit -u` of 20000 (5% = 1000): the thread reserve is
+# max(1024, 64 x 48 = 3072, 1000) = 3072 and the cgroup pids level (scope 6000, 4600 charged: free 1400) binds with the SAME
+# reserve 3072 and FAILs; with one core the reserve would be 1024 and the case would PASS.
+if t_want U86; then setup u86; rich_setup
+    mkdir -p "$W/nbin"; printf '#!/bin/sh\necho 48\n' > "$W/nbin/nproc"; chmod +x "$W/nbin/nproc"   # host-limit: test-fixture stub nproc reporting 48 cores
+    printf 'ulimit() { if [ "${1-}" = -u ]; then echo 20000; else builtin ulimit "$@"; fi; }\n' > "$W/ulim.sh"   # host-limit: test-fixture faked RLIMIT_NPROC of 20000
+    cg_fixture max 0; printf '12000\n' > "$W/cg/app.slice/s.scope/pids.max"; printf '10600\n' > "$W/cg/app.slice/s.scope/pids.current"
+    printf 'max\n' > "$W/cg/app.slice/pids.max"; printf '0\n' > "$W/cg/app.slice/pids.current"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" BASH_ENV="$W/ulim.sh" PATH="$W/nbin:$RICH_DIR/bin:$PATH"
+    nprocstub="$("$W/nbin/nproc")"
+    [ "$nprocstub" = 48 ] && [ "$(pf_val min_thread_headroom)" = 3072 ] && [ "$(pf_val min_pids_headroom)" = 3072 ] && [ "$(pf_val cgroup_pids_free)" = 1400 ] \
+        && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 1400 < 3072 (pids.max 12000) — §12.12" && [ "$RC" -eq 6 ] && no_shell_noise
+    t_check U86 "measured core count (stub nproc 48) reaches the thread reserve (3072) and the pids-binding reserve (3072): 1400 free FAILs, exit 6" $? "rc=$RC out=$(printf '%s' "$OUT" | grep -E 'headroom|pids|FAIL' | tr '\n' ' ' | cut -c1-400)"
+fi
+
+# U87 (review dynlim_r1 F7): the preflight thread census is the library's hc_measure_threads_used (one implementation of the
+# measurement): a `ps` that fails, or that prints nothing, is its own FAIL threads line (exit 6) and `threads_used=unreadable`,
+# never zero threads used (which handed the §12.12 headroom check the whole RLIMIT_NPROC). A `ps` that works (3 threads) is
+# the control: it PASSes the same preflight with `threads_used=3`.
+if t_want U87; then setup u87; rich_setup
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    mkdir -p "$W/psf" "$W/pse" "$W/psok"
+    printf '#!/bin/sh\nexit 1\n' > "$W/psf/ps"; printf '#!/bin/sh\nexit 0\n' > "$W/pse/ps"
+    printf '#!/bin/sh\nprintf "  1\\n  2\\n  3\\n"\n' > "$W/psok/ps"; chmod +x "$W/psf/ps" "$W/pse/ps" "$W/psok/ps"
+    u87() { rich_pf_host $((64 * GK)) $((60 * GK)) PATH="$1:$RICH_DIR/bin:$PATH"; }
+    u87 "$W/psf"; r1=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && ! has_txt 'PREFLIGHT PASS' && no_shell_noise && r1=0; o1="$OUT"
+    u87 "$W/pse"; r2=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && no_shell_noise && r2=0; o2="$OUT"
+    u87 "$W/psok"; r3=1; [ "$(pf_val threads_used)" = 3 ] && ! has_txt 'thread census unreadable' && no_shell_noise && r3=0
+    # r4 (class: the census answer is validated, not only the exit status): ps works but the line count comes back non-numeric
+    # (a grep stand-in answers `-c ''` with text, exit 0): the census is unreadable, never a number that is not one.
+    mkdir -p "$W/psnn"; cp "$W/psok/ps" "$W/psnn/ps"
+    printf '#!/bin/sh\nif [ "$1" = "-c" ] && [ -z "$2" ]; then echo abc; exit 0; fi\nexec %s "$@"\n' "$(command -v grep)" > "$W/psnn/grep"; chmod +x "$W/psnn/ps" "$W/psnn/grep"
+    u87 "$W/psnn"; r4=1; has_txt "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing)" && [ "$(pf_val threads_used)" = unreadable ] && [ "$RC" -eq 6 ] && no_shell_noise && r4=0; o4="$OUT"
+    OUT="$o1$o2$o4$OUT"
+    t_check U87 "a failing ps and an empty ps are FAIL threads (census unreadable, exit 6, threads_used=unreadable); a non-numeric census answer is the same; a working ps (3 threads) is read as threads_used=3" $((r1 + r2 + r3 + r4)) "r1=$r1 r2=$r2 r3=$r3 r4=$r4 out=$(printf '%s' "$OUT" | grep -E 'thread|FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
+fi
+
+# U88 (review dynlim_r3 F1; reviewer mutants RC1, RC2, RC3, RC12): every test/operator knob of the preflight is pinned in BOTH
+# directions. The scarcer-only knobs (CG_SAFE_TEST_MEMAVAIL_KB = min, CG_SAFE_TEST_MEMTOTAL_KB = min, CG_SAFE_TEST_THREADS_USED
+# = max) must never make the host look ROOMIER than measured (an env var that bypasses the memory floor, the section 12.6 heap
+# ceiling or the section 12.12 thread check); the raise-only reserve knob CG_SAFE_MIN_THREAD_HEADROOM must never LOWER the derived
+# reserve. Each leg also drives the allowed direction, so a mutant that ignores the knob dies too.
+if t_want U88; then setup u88; rich_setup
+    mkdir -p "$W/ps3"; printf '#!/bin/sh\nprintf "  1\\n  2\\n  3\\n"\n' > "$W/ps3/ps"; chmod +x "$W/ps3/ps"   # host-limit: test-fixture ps stand-in printing a census of 3 threads
+    # a) MEMAVAIL knob ABOVE the measurement (50 GiB on 10 GiB measured): the measurement is kept, the floor still refuses
+    rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMAVAIL_KB=$((50 * GK))   # host-limit: test-fixture simulated host sizes for a direction test
+    r1=1; [ "$(pf_val mem_avail_kb)" = $((10 * GK)) ] && has_txt 'PREFLIGHT FAIL memory' && ! has_txt 'PREFLIGHT PASS' && [ "$RC" -eq 6 ] && r1=0; o1="$OUT"
+    #    ... and BELOW the measurement it is taken (5 GiB on 10 GiB measured)
+    rich_pf_host $((64 * GK)) $((10 * GK)) CG_SAFE_TEST_MEMAVAIL_KB=$((5 * GK))   # host-limit: test-fixture simulated host sizes for a direction test
+    r1b=1; [ "$(pf_val mem_avail_kb)" = $((5 * GK)) ] && r1b=0; o1b="$OUT"
+    # b) MEMTOTAL knob ABOVE the measurement (1 TiB on 64 GiB): the heap ceiling stays 60% of the MEASURED total (39321 MiB)
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_SAFE_TEST_MEMTOTAL_KB=$((1024 * GK))   # host-limit: test-fixture simulated host sizes for a direction test
+    r2=1; [ "$(pf_val heap_cap_mb)" = 39321 ] && [ "$(pf_val mem_total_kb)" = $((64 * GK)) ] && r2=0; o2="$OUT"   # host-limit: test-fixture expected 60% of 64 GiB in MiB
+    # c) THREADS_USED knob BELOW the census (0 on a census of 3): the census is kept; ABOVE it (100) the knob raises it
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_SAFE_TEST_THREADS_USED=0 PATH="$W/ps3:$RICH_DIR/bin:$PATH"
+    r3=1; [ "$(pf_val threads_used)" = 3 ] && r3=0; o3="$OUT"
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_SAFE_TEST_THREADS_USED=100 PATH="$W/ps3:$RICH_DIR/bin:$PATH"   # host-limit: test-fixture knob value above the census
+    r3b=1; [ "$(pf_val threads_used)" = 100 ] && r3b=0; o3b="$OUT"
+    # d) the raise-only reserve knob BETWEEN 1 and the derived reserve (ulimit -u 4096 -> 1024): the derived reserve is kept
+    u88t() { OUT="$(env PATH="$W/ps3:$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM="$1" \
+        taskset -c 0 bash -c 'ulimit -Su 4096; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; RC=$?; }  # host-limit: test-fixture pins the preflight to CPU 0 and RLIMIT_NPROC to 4096 so the derived reserve is deterministic
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    u88t 1; r4=1; [ "$(pf_val min_thread_headroom)" = 1024 ] && r4=0; o4="$OUT"   # host-limit: test-fixture derived reserve for a 4096 RLIMIT_NPROC on one core
+    u88t 1025; r4b=1; [ "$(pf_val min_thread_headroom)" = 1025 ] && r4b=0   # host-limit: test-fixture raise just above the derived reserve
+    OUT="$o1$o1b$o2$o3$o3b$o4$OUT"
+    t_check U88 "knob directions: MEMAVAIL above measured is ignored (FAIL stays) and below is taken; MEMTOTAL above measured leaves the heap cap at 60% of measured; THREADS_USED below the census is ignored and above raises; MIN_THREAD_HEADROOM below the derived reserve keeps it and above raises it" $((r1 + r1b + r2 + r3 + r3b + r4 + r4b)) "r1=$r1 r1b=$r1b r2=$r2 r3=$r3 r3b=$r3b r4=$r4 r4b=$r4b out=$(printf '%s' "$OUT" | grep -E 'mem|heap|thread|FAIL' | tr '\n' ' ' | cut -c1-400)"
+fi
+
+# U89 (review dynlim_r3 F1b; reviewer mutants RC4-RC7, RC15): each floor comparison of the preflight is pinned at value == floor - 1
+# (refused) AND at value == floor (accepted), for the thread headroom, the cgroup pids headroom, MemAvailable and the disk floor;
+# and an unreadable TOTAL memory (meminfo without MemTotal while MemAvailable reads) is its own FAIL with exit 6, never the
+# old "2 x available" guess.
+if t_want U89; then setup u89; rich_setup
+    mkdir -p "$W/ps3"; printf '#!/bin/sh\nprintf "  1\\n  2\\n  3\\n"\n' > "$W/ps3/ps"; chmod +x "$W/ps3/ps"   # host-limit: test-fixture ps stand-in printing a census of 3 threads
+    # thread headroom: ulimit -u 4096, one core => reserve 1024; used 3073 => head 1023 (FAIL), used 3072 => head 1024 (PASS)
+    u89t() { OUT="$(env PATH="$W/ps3:$RICH_DIR/bin:$PATH" CG_FAKE_MEMINFO="$W/meminfo" CG_SAFE_MIN_THREAD_HEADROOM=0 CG_SAFE_TEST_THREADS_USED="$1" \
+        taskset -c 0 bash -c 'ulimit -Su 4096; exec bash "$0" --project "$1" preflight' "$RICH_DIR/tool/codegraph_safe.sh" "$P" 2>&1)"; RC=$?; }  # host-limit: test-fixture pins the preflight to CPU 0 and RLIMIT_NPROC to 4096
+    printf 'MemTotal: %s kB\nMemAvailable: %s kB\n' $((64 * GK)) $((60 * GK)) > "$W/meminfo"
+    u89t 3073; r1=1; has_line "PREFLIGHT FAIL threads: headroom 1023 < 1024 (ulimit -u 4096, used 3073) — §12.12" && [ "$RC" -eq 6 ] && r1=0; o1="$OUT"   # host-limit: test-fixture one thread below the derived reserve
+    u89t 3072; r2=1; ! has_txt 'PREFLIGHT FAIL threads' && r2=0; o2="$OUT"   # host-limit: test-fixture exactly the derived reserve
+    # cgroup pids headroom: slice free = reserve - 1 (1023) FAILs; free == reserve (1024) PASSES (u78_cg: scope pids.max 6000)
+    u78_cg 4977 max 0   # host-limit: test-fixture free 1023, one below the reserve 1024
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_PROCCG="$W/proccg" CG_FAKE_CGROOT="$W/cg" taskset -c 0  # host-limit: test-fixture pins the preflight to CPU 0 so the measured core count is 1
+    r3=1; [ "$(pf_val cgroup_pids_free)" = 1023 ] && has_line "PREFLIGHT FAIL threads: cgroup pids headroom 1023 < 1024 (pids.max 6000) — §12.12" && [ "$RC" -eq 6 ] && r3=0; o3="$OUT"
+    # MemAvailable floor (32 GiB on a 64 GiB host): floor - 1 kB FAILs, == floor PASSES the memory check
+    rich_pf_host $((64 * GK)) $((32 * GK - 1))   # host-limit: test-fixture one kB below the derived 32 GiB floor
+    r4=1; has_line "PREFLIGHT FAIL memory: MemAvailable $((32 * GK - 1)) kB < 32 GiB" && [ "$RC" -eq 6 ] && r4=0; o4="$OUT"   # host-limit: test-fixture one kB below the derived 32 GiB floor in the expected FAIL text
+    rich_pf_host $((64 * GK)) $((32 * GK))   # host-limit: test-fixture exactly the derived 32 GiB floor
+    r5=1; ! has_txt 'PREFLIGHT FAIL memory' && r5=0; o5="$OUT"
+    # disk floor (40 GiB volume, 20 GiB tripwire, 2 GiB allowance = 22 GiB): floor - 1 byte FAILs, == floor PASSES the disk check
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((22 * 1073741824 - 1))   # host-limit: test-fixture one byte below the 22 GiB floor
+    r6=1; has_txt "PREFLIGHT FAIL disk: free $((22 * 1073741824 - 1)) < required $((22 * 1073741824))" && [ "$RC" -eq 6 ] && r6=0; o6="$OUT"   # host-limit: test-fixture 22 GiB floor on a 40 GiB volume
+    rich_pf_host $((64 * GK)) $((64 * GK)) CG_FAKE_DF_SIZE=$((40 * 1073741824)) CG_FAKE_DF_AVAIL_V=$((22 * 1073741824))   # host-limit: test-fixture exactly the 22 GiB floor
+    r7=1; ! has_txt 'PREFLIGHT FAIL disk' && r7=0; o7="$OUT"
+    # total memory unreadable (no MemTotal line) while MemAvailable reads: FAIL with its own line, exit 6, never a guess
+    printf 'MemAvailable: %s kB\n' $((60 * GK)) > "$W/mi_nototal"   # host-limit: test-fixture meminfo without MemTotal
+    rich_pf_host $((64 * GK)) $((60 * GK)) CG_FAKE_MEMINFO="$W/mi_nototal"
+    r8=1; [ "$(pf_val mem_total_kb)" = unreadable ] && has_txt 'PREFLIGHT FAIL memory: total memory unreadable' && ! has_txt 'PREFLIGHT PASS' && [ "$RC" -eq 6 ] && r8=0
+    OUT="$o1$o2$o3$o4$o5$o6$o7$OUT"
+    t_check U89 "floor boundaries: thread headroom, cgroup pids headroom, MemAvailable and disk each FAIL at floor-1 and are accepted at the floor; a meminfo without MemTotal is FAIL 'total memory unreadable' (exit 6)" $((r1 + r2 + r3 + r4 + r5 + r6 + r7 + r8)) "r1=$r1 r2=$r2 r3=$r3 r4=$r4 r5=$r5 r6=$r6 r7=$r7 r8=$r8 out=$(printf '%s' "$OUT" | grep -E 'FAIL|PASS' | tr '\n' ' ' | cut -c1-400)"
 fi
 
 t_finish
