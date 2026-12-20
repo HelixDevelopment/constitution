@@ -4,8 +4,8 @@
 > additions of the section "Placeholders and status after the clean rebuild"). The text below is the original of
 > 2026-12-15; the `CON-20xx` ids it cites belong to the old branch and are NOT valid ids on this tree.
 
-**Revision:** 3
-**Last modified:** 2026-12-20T18:39:10Z
+**Revision:** 4
+**Last modified:** 2026-12-20T22:30:00Z
 **Status:** UNFILED - owed. Every row is owed work found in round 4 or round 5 of the `-pre-N` grammar item
 (`task/release-accept-pre-n`, the class "every site that reads, validates or orders release tags disagrees with the
 others"), or while preparing its landing. None has a row in `docs/workable_items.db`: the collision-free id
@@ -118,3 +118,9 @@ item. The old branch's `CON-2026` and `CON-2027` were two independent operator d
 | (review r1 F5 = RM1 to RM3 above) | test-instrumentation | surviving reviewer mutants RM1, RM2, RM3 stay unpinned | owed |
 | (review r1 F6 = R12) | nit | `vg parse "$TAG_VER"` in the HANDOVER guard (`release_all.sh`) is always true there | equivalent mutant R12; commented in place, behaviour unchanged |
 | (review r1 F7) | process-doc | the grammar admits `v75` while `v74` exists only as pre-releases | documented in `docs/scripts/version_grammar.md`; the decision belongs with CON-PENDING-PRE-N-RESTART |
+| CON-PENDING-PRE-N-PLACEHOLDER-MEANING | process-doc | `CON-PENDING-V74-PRE-N` is cited in six sites and the `Roadmap-Item:` trailers but is defined nowhere: it stands for the `-pre-N` grammar item itself (old CON-2021) and for two fixed sub-items (old CON-2024 in `cm_release_tag_carry.sh`, old CON-2025 in `release_changelog.py`); give each its own placeholder or define it here (review r2 N1) | owed |
+| CON-PENDING-PRE-N-HANDOVER-FOREIGN-TAG | test-instrumentation | the handover target after an explicit `--tag` outside the prefix grammar (the `else` value in `release_all.sh` HANDOVER) is unpinned: mutant O5 survives every release suite; fold into the RM3 follow-up with one case for a foreign and a prefix-less numeric `--tag` (review r2 N2) | owed |
+| CON-PENDING-PRE-N-NOTES-END-FALLBACK | test-instrumentation | the notes range end `git log -20 "$end"` when no grammar predecessor exists is unpinned: mutant O9 survives every release suite (non-equivalent by reading, no live discriminator run) (review r2 N3) | owed |
+| CON-PENDING-PRE-N-RM1A-RM1B | test-instrumentation | reviewer mutant RM1 (`--exclude ...-pre-*`) survives on `ext_engine` (RM1a) and `wiring_ledger` (RM1b), 9/0 each (review r2 F5) | owed |
+| CON-PENDING-PRE-N-RM2 | test-instrumentation | reviewer mutant RM2 (pre-number rule compares `parse(v)[0]` instead of the stripped release) survives 188/0 (review r2 F5) | owed |
+| CON-PENDING-PRE-N-RM3 | test-instrumentation | reviewer mutant RM3 (HANDOVER guard drops the `$TAG != $TAG_VER` test) survives 188/0 and 172/0 (review r2 F5) | owed |
