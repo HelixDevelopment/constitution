@@ -62,7 +62,7 @@ for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT
     _ge_os.environ.pop(_ge_v, None)
 import argparse, base64, ctypes, datetime, hashlib, hmac, json, os, pathlib, pwd, re, secrets, shutil, stat, subprocess, sys, tempfile, time
 
-REPO = pathlib.Path(__file__).resolve().parents[3]
+REPO = pathlib.Path(__file__).resolve().parents[4]
 PI = os.environ.get("PI_MATRIX_PI_BIN") or "pi"
 REAL_HOME = pathlib.Path(pwd.getpwuid(os.getuid()).pw_dir)  # the passwd home: independent of $HOME
 AGENT = pathlib.Path(os.environ.get("PI_AGENT_DIR") or str(REAL_HOME / ".pi/agent"))
@@ -70,7 +70,7 @@ os.environ["PI_CODING_AGENT_DIR"] = str(AGENT)
 OUTER_DEPTH_ENV, INNER_FLAG, BUNDLE_TAG = "PI_MATRIX_OUTER_DEPTH", "--sandbox-inner", "PI_MATRIX_BUNDLE"
 CONFIG_FILES = ("settings.json", "auth.json", "models.json", "mcp.json", "trust.json")
 CWD = os.environ.get("PI_MATRIX_CWD") or str(REPO)
-HELPERS = pathlib.Path(__file__).resolve().parent / "helpers"
+HELPERS = pathlib.Path(__file__).resolve().parent.parent / "helpers"
 STARTUP_HELPER = os.environ.get("PI_MATRIX_STARTUP_HELPER") or str(HELPERS / "pi_startup.mjs")
 MCP_HELPER = os.environ.get("PI_MATRIX_MCP_HELPER") or str(HELPERS / "mcp_resolve.mjs")
 SKIP_CODES = {"operator_attended", "hardware_not_present", "topology_unsupported", "feature_disabled_by_config", "artifact_not_yet_built"}

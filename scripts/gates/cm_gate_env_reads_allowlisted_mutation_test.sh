@@ -16,7 +16,7 @@
 # Out-of-gate mutants (round 8): F1 = execution_record.sh trusts the ambient XR_SELF_PATH again (the dash test must fail);
 # F4 = cm_jev_detection.sh goes GREEN when the llmctl cross-check cannot run (the BLIND test must fail).
 # Census region-owner mutants (review census_safe rounds 1-2, F5/F6): the unmutated closure test and the unmutated
-# jq-region test are run first as baselines (each must exit 3: only its tracked CON-047 KNOWN-FAIL cases outstanding);
+# jq-region test are run first as baselines (each must exit 0 or 3: 3 only while its tracked CON-047 KNOWN-FAIL cases are outstanding; the closure test has none left, so it exits 0);
 # a mutant is killed only by rc 1. R1 whitespace-prefixed NAME= not an owner (RN1), R2 `+=` not an owner (RN7),
 # R3 no separator between the quoted regions of a line (F7).
 # Usage: cm_gate_env_reads_allowlisted_mutation_test.sh    Exit 0 every mutant killed | 1 survivor | 2 env error.
@@ -152,8 +152,7 @@ cen() { # id desc sed-expr : sabotage a copy of the census, run the closure test
   sed -i "$expr" "$d/scripts/gates/lib/gate_env_census.py"
   if cmp -s "$d/scripts/gates/lib/gate_env_census.py" "$root/scripts/gates/lib/gate_env_census.py"; then echo "  FAIL $id did not apply ($desc)"; bad=$((bad+1)); return; fi
   mkdir -p "$d/tests/gates"; cp "$root/tests/gates/test_gate_env_census_closure.sh" "$d/tests/gates/"
-  # killed only by a real FAIL (rc 1): rc 3 means only a KNOWN-FAIL case (tracked) is outstanding, which the unmutated tree
-  # also shows, so it does not count as killing the mutant
+  # killed only by a real FAIL (rc 1): an rc 3 (only a tracked KNOWN-FAIL outstanding; none exist in the closure test today) or rc 0 is not a kill
   local crc=0; bash "$d/tests/gates/test_gate_env_census_closure.sh" >/dev/null 2>&1 || crc=$?
   if [ "$crc" != 1 ]; then echo "  FAIL $id SURVIVED (closure rc=$crc): $desc"; bad=$((bad+1)); else echo "  ok   $id killed: $desc"; fi
 }
@@ -161,10 +160,10 @@ cen() { # id desc sed-expr : sabotage a copy of the census, run the closure test
 cbase="$tmp/cen_BASE"; mkdir -p "$cbase/config" "$cbase/tests/gates"; cp -R "$root/scripts" "$cbase/scripts"; cp "$root/config/gate_env_allowlist.tsv" "$cbase/config/"
 cp "$root/tests/gates/test_gate_env_census_closure.sh" "$cbase/tests/gates/"
 cbrc=0; bash "$cbase/tests/gates/test_gate_env_census_closure.sh" >/dev/null 2>&1 || cbrc=$?
-if [ "$cbrc" = 3 ]; then echo "  ok   baseline closure test unmutated rc=3 (only the tracked KNOWN-FAIL outstanding)"
-else echo "  FAIL baseline closure test unmutated rc=$cbrc (want 3): the cen kills below would not be evidence"; bad=$((bad+1)); fi
+if [ "$cbrc" = 0 ] || [ "$cbrc" = 3 ]; then echo "  ok   baseline closure test unmutated rc=$cbrc (no FAIL; 3 only while a tracked KNOWN-FAIL is outstanding)"
+else echo "  FAIL baseline closure test unmutated rc=$cbrc (want 0 or 3): the cen kills below would not be evidence"; bad=$((bad+1)); fi
 cen N3a "builtin/command prefix not recognised" 's/(?:(?:builtin|command)\\s+)?(?:\\.|source)\\s+(?=/(?:\\.|source)\\s+(?=/'
-cen N3b "process-substitution source not reported" 's/if exp.startswith("<", st):/if False:/'
+cen N3b "process-substitution source not reported" 's/^\( *\)"<", st$/\1"<<<never", st/'
 cen N3c "eval-of-source not reported" 's/if RE_SRC_EVAL.match(line, em.start()):/if False:/'
 # CON-655: the `<dir>/<variable>` source word (`. "$ROOT/$LIB_REL"`) must be RESOLVED, and resolved EXACTLY. N7a reverts the
 # resolution: the tree is BLIND again on cm_tracked_symlink_not_absolute.sh:372, so the read injected into the library it
@@ -173,9 +172,9 @@ cen N3c "eval-of-source not reported" 's/if RE_SRC_EVAL.match(line, em.start()):
 cen N7a "final-component variable source not resolved" 's/^    if pieces\[-2\]\[0\] == "lit" and pieces\[-2\]\[1\].endswith("\/"):/    if False:/'
 cen N7b "concatenated final expansion resolved anyway" 's/^    if pieces\[-2\]\[0\] == "lit" and pieces\[-2\]\[1\].endswith("\/"):/    if True:/'
 cen N6a "[ -v X ] not detected" '/# \[ -v NAME \]/d'
-cen N6b "printenv \"\$n\" not flagged" 's/if RE_PRINTENV_VAR.search(l) or RE_PRINTENV_VAR.search(e):/if False:/'
+cen N6b "printenv \"\$n\" not flagged" 's/if RE_PRINTENV_VAR.search(item) or RE_PRINTENV_VAR.search(e):/if False:/'
 # F5: region-owner mutants of the census, driven by tests/gates/test_gate_env_census_jq_regions.sh (baseline first)
-jqr() { # id desc sed-expr ("-" = no mutation: the unmutated baseline, which must exit 3)
+jqr() { # id desc sed-expr ("-" = no mutation: the unmutated baseline, which must exit 0 or 3)
   local id="$1" desc="$2" expr="$3" d="$tmp/jqr_$1" jrc=0
   mkdir -p "$d/scripts/gates/lib" "$d/tests/gates"; cp "$census" "$d/scripts/gates/lib/gate_env_census.py"
   cp "$root/tests/gates/test_gate_env_census_jq_regions.sh" "$d/tests/gates/"
@@ -185,14 +184,14 @@ jqr() { # id desc sed-expr ("-" = no mutation: the unmutated baseline, which mus
   fi
   bash "$d/tests/gates/test_gate_env_census_jq_regions.sh" >/dev/null 2>&1 || jrc=$?
   if [ "$expr" = - ]; then
-    if [ "$jrc" = 3 ]; then echo "  ok   $id jq-region test unmutated rc=3 (only tracked KNOWN-FAIL cases outstanding)"
-    else echo "  FAIL $id jq-region test unmutated rc=$jrc (want 3): the R kills below would not be evidence"; bad=$((bad+1)); fi
+    if [ "$jrc" = 0 ] || [ "$jrc" = 3 ]; then echo "  ok   $id jq-region test unmutated rc=$jrc (no FAIL; 3 only while a tracked KNOWN-FAIL is outstanding)"
+    else echo "  FAIL $id jq-region test unmutated rc=$jrc (want 0 or 3): the R kills below would not be evidence"; bad=$((bad+1)); fi
   elif [ "$jrc" != 1 ]; then echo "  FAIL $id SURVIVED (jq-region rc=$jrc): $desc"; bad=$((bad+1)); else echo "  ok   $id killed: $desc"; fi
 }
 jqr R0 "baseline" -
 jqr R1 "whitespace-prefixed NAME= not an assignment owner (RN1)" 's/^RE_OWNER_ASSIGN = re.compile(r"(?:^|\[\\s;/RE_OWNER_ASSIGN = re.compile(r"(?:^|[;/'
 jqr R2 "+= not an assignment owner (RN7)" 's/^\(RE_OWNER_ASSIGN = .*\)\\+?=/\1=/'
-jqr R3 "quoted regions of one line glued (no separator, F7)" 's/rl.append((owner, "\\n")); sq = None/sq = None/'
+jqr R3 "quoted regions of one line glued (no separator, F7)" 's/^\( *\)rl.append((owner, "\\n"))$/\1pass/'
 # N2 mutants: the detection gate with each new BLIND branch weakened must be caught by the blind-without-llmctl test
 jevm() { local id="$1" desc="$2" expr="$3" d="$tmp/jev_$1"; mkdir -p "$d/scripts/gates" "$d/scripts/jev" "$d/scripts/lib"
   cp "$root/scripts/gates/cm_jev_detection.sh" "$d/scripts/gates/"; cp "$root/scripts/jev/"*.sh "$d/scripts/jev/"; cp "$root/scripts/lib/gate_env_override.sh" "$d/scripts/lib/"
@@ -201,7 +200,7 @@ jevm() { local id="$1" desc="$2" expr="$3" d="$tmp/jev_$1"; mkdir -p "$d/scripts
   if cmp -s "$d/scripts/gates/cm_jev_detection.sh" "$root/scripts/gates/cm_jev_detection.sh"; then echo "  FAIL $id did not apply"; bad=$((bad+1))
   elif JEV_GATE_UNDER_TEST="$d/scripts/gates/cm_jev_detection.sh" ROOT_OVERRIDE=1 bash "$root/tests/jev/test_detection_gate_blind_without_llmctl.sh" >/dev/null 2>&1; then echo "  FAIL $id SURVIVED: $desc"; bad=$((bad+1)); else echo "  ok   $id killed: $desc"; fi; }
 jevm N2a "non-zero llmctl exit with JSON accepted" 's/elif \[ "$_src" -ne 0 \]; then/elif false; then/'
-jevm N2b "wrong-shape status accepted (gate AND lib shape guards removed)" 's/^    elif ! printf .%s. "$st" | jq -e .type == "object".*$/    elif false; then/' 's/ || return 3$//; s/^  printf .%s. "$1" | jq -e .type == "object".*$//'
+jevm N2b "wrong-shape status accepted (gate AND lib shape guards removed)" 's/^ *elif ! printf .%s. "$st" | jq -e .type == "object".*$/      elif false; then/' 's/ || return 3$//; s/^  printf .%s. "$1" | jq -e .type == "object".*$//'
 jevm N2c "missing lib not BLIND (declare -F check AND rc check removed)" 's/if ! declare -F jev_usable_live >\/dev\/null 2>&1; then/if false; then/; s/if \[ "$_lrc" -ne 0 \]; then/if false; then/'
 [ "$bad" = 0 ] && echo "META PASS: CM-GATE-ENV-READS-ALLOWLISTED kills every mutant" || echo "META FAIL: $bad case(s)"
 [ "$bad" = 0 ]

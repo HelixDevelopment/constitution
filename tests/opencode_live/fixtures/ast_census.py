@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """AST census of the OpenCode matrix driver (the instrument the ROUND5_RESCOPE doc cites; §11.4.273 control needles).
 
-Run: python3 -I tests/opencode_live/ast_census.py [DRIVER]
+Run: python3 -I tests/opencode_live/fixtures/ast_census.py [DRIVER]
 Counts, by AST node (never by text search):
   popen       calls whose callee is `subprocess.Popen`
   run_calls   calls of the module function `run(...)` (excluding its definition and `subprocess.run`)
@@ -55,7 +55,7 @@ b = os.environ.get("OC_B", "d")
 
 
 def main() -> int:
-    drv = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parents[1] / "scripts/testing/opencode_live_matrix.py"
+    drv = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parents[2] / "scripts/testing/opencode_live_matrix.py"
     one, zero = census(NEEDLE_ONE), census("x = 1\n")
     needles_ok = all(one[k] == 1 for k in ("popen", "run_calls", "cwd_kw", "env_kw", "knob_get_fallback", "knob_get_no_fallback")) \
         and all(zero[k] == 0 for k in ("popen", "run_calls", "knob_get_fallback", "knob_get_no_fallback"))

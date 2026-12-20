@@ -24,7 +24,7 @@ import socket
 import sys
 import threading
 
-REPO = pathlib.Path(__file__).resolve().parents[2]
+REPO = pathlib.Path(__file__).resolve().parents[3]
 FIXTURES = REPO / "tests/testing/fixtures"
 FAKE_AGENT = FIXTURES / "fake_agent_cli.py"
 FAKE_CURL = FIXTURES / "fake_curl.py"

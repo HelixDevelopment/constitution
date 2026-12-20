@@ -459,15 +459,11 @@ class TierAGuards(Env):
         self.assertEqual(sorted(p.name for p in self.t.glob("kmrun_*")), [])  # the mode-000 tree was removed
 
     def test_socket_hook_log_is_blind(self):  # F-D: a socket where a file is expected is refused, not a crash
-        import socket
-
         def plant(kh, rn):
             self.wire(kh, rn, "a")
             log = kh.parent / C.CANARY_HOOK_LOG
             log.unlink(missing_ok=True)
-            sk = socket.socket(socket.AF_UNIX)
-            sk.bind(str(log))
-            sk.close()
+            os.mknod(log, stat.S_IFSOCK | 0o600)  # a socket inode: bind() is capped at 108 bytes of path, mknod is not
         s = self.wire_writer(plant)
         for k in ("K6", "K7"):
             self.assertEqual((s["checks"][k]["verdict"], s["checks"][k]["evidence"]["refused"]), ("BLIND", "not_a_regular_file"), k)
@@ -491,7 +487,7 @@ class TierAGuards(Env):
             (kh.parent / C.CANARY_HOOK_LOG).unlink(missing_ok=True)
             (kh.parent / C.CANARY_HOOK_LOG).symlink_to(secret)
             planted.append(d)
-        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "fixtures"))
         from kimi_matrix_witness import OpenWitness
         w = OpenWitness(str(secret))
         try:
@@ -850,6 +846,18 @@ class TierBEndToEnd(unittest.TestCase):
             return self.run_cli()
         finally:
             C.add_canaries = orig
+
+
+class MutantRunnerHelp(unittest.TestCase):
+    def test_help_prints_usage_and_starts_nothing(self):
+        """kimi_matrix_mutants.py --help must print the usage and stop (review R3-15); a fake HOME and TMPDIR keep it off the real home."""
+        with tempfile.TemporaryDirectory() as fake:
+            r = subprocess.run([sys.executable, "-I", str(pathlib.Path(__file__).resolve().with_name("kimi_matrix_mutants.py")), "--help"],
+                               capture_output=True, text=True, timeout=30, env={"PATH": os.environ["PATH"], "HOME": fake, "TMPDIR": fake})
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("Usage:", r.stdout)
+            self.assertNotIn("control (unmutated", r.stdout)
+            self.assertEqual(os.listdir(fake), [])
 
 
 if __name__ == "__main__":
