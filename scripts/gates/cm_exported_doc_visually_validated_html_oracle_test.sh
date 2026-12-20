@@ -45,24 +45,30 @@ if [ -n "$only" ]; then
 fi
 gate_sha="$(sha256sum <"$GATE" | cut -d' ' -f1)"
 # the gate is run ONCE over every fixture; each FAIL line names the offending twin, so each pair's verdict is read from it
-timeout 1800 env -i PATH="$PATH" HOME="$T" LC_ALL=C TMPDIR="$T" ${CMXDVV_HTML_PYTHON:+CMXDVV_HTML_PYTHON="$CMXDVV_HTML_PYTHON"} \
+timeout 1800 env -i PATH="$PATH" HOME="$T" LC_ALL=C TMPDIR="$T" \
     bash "$GATE" --root "$T/root" --no-pdf >"$T/gate.out" 2>&1; grc=$?
 gate_verdict="$(tail -1 "$T/gate.out" | cut -c1-120)"
-bad=0; n=0; fp=""; ff=""; blind=0
+# UNMEASURED is not PASS (round-6 review F2, mutant R01: a gate that reported every matching twin as unmeasured still "agreed" with the table
+# because a row with no FAIL line was read as PASS): when the gate says its HTML arm could not run, or could not read a twin, a row with no FAIL line
+# is UNMEASURED, a mismatch(a gate older than the HTML arm, replayed with --gate for a RED, prints neither line and is measured as before)
+unm=0
+{ grep -Fq 'HTML arm CANNOT run' "$T/gate.out" || grep -Fq 'DISCLOSURE: the HTML arm could not read' "$T/gate.out"; } && unm=1
+bad=0; n=0; fp=""; ff=""; blind=0; fu=""
 while IFS=$'\t' read -r name _ _ verdict _ _ _; do
     [ -z "$only" ] || [ "$name" = "$only" ] || continue
     n=$((n + 1))
     case "$grc" in
-        0|1) if grep -Fq -- "FAIL: $T/root/$name/doc.html " "$T/gate.out"; then got=FAIL; else got=PASS; fi ;;
+        0|1) if grep -Fq -- "FAIL: $T/root/$name/doc.html " "$T/gate.out"; then got=FAIL; elif [ "$unm" -eq 1 ]; then got=UNMEASURED; else got=PASS; fi ;;
         *)   got=BLIND ;;
     esac
-    if [ "$got" = "$verdict" ]; then st=OK; else st=MISMATCH; bad=$((bad + 1)); [ "$got" = PASS ] && fp="$fp $name"; [ "$got" = FAIL ] && ff="$ff $name"; [ "$got" = BLIND ] && blind=1; fi
+    if [ "$got" = "$verdict" ]; then st=OK; else st=MISMATCH; bad=$((bad + 1)); [ "$got" = PASS ] && fp="$fp $name"; [ "$got" = FAIL ] && ff="$ff $name"; [ "$got" = BLIND ] && blind=1; [ "$got" = UNMEASURED ] && fu="$fu $name"; fi
     [ "$mode" = report ] || [ "$st" = MISMATCH ] && printf 'ROW %s expect=%s got=%s %s\n' "$name" "$verdict" "$got" "$st"
 done <"$TSV"
 echo "oracle-test: gate=$GATE sha256=$gate_sha gate-rc=$grc gate-verdict=[$gate_verdict]"
 echo "oracle-test: rows=$n mismatches=$bad"
 echo "oracle-test: false-PASS rows:${fp:- none}"
 echo "oracle-test: false-FAIL rows:${ff:- none}"
+echo "oracle-test: unmeasured rows (the gate printed a DISCLOSURE or its HTML arm did not run):${fu:- none}"
 [ "$blind" -eq 0 ] || echo "oracle-test: the gate answered rc $grc (not 0/1): its rows are BLIND"
 if [ "$mode" = report ]; then exit 0; fi
 [ "$bad" -eq 0 ] && { echo "oracle-test: PASS — every row agrees"; exit 0; }

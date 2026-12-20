@@ -64,3 +64,12 @@ H2-unm-ignored	htmlpy	an unmeasured HTML arm no longer feeds the unmeasured inpu
 H3-override-falls-through	htmlpy	an unusable CMXDVV_HTML_PYTHON falls through to the next candidate
 H4-multiline-accepted	htmlmulti	a helper answer of more than one line is accepted
 H5-twin-uses-norm	htmltext	the twin identity is tag-stripped and entity-folded again (norm instead of norm_text)
+F1-ambient-honoured	htmlambient	CMXDVV_HTML_PYTHON is read straight from the ambient environment (no test-mode guard): a shim interpreter decides the verdict
+R01-match-unmeasured	entity	a twin whose H1 matches is reported unmeasured (rc 6) instead of a match
+R02-no-vmem-cap	htmlvmem	the HTML helper runs without the address-space cap
+R03-no-helper-timeout	htmlhang	the HTML helper runs without the time limit
+R04-no-basename-check	htmlbasename	the interpreter name check (python3 / python3.N after readlink) is dropped
+R05-selfcheck-ignored	htmlselfcheck	the helper self-check exit status is ignored
+F10-selfcheck-line-ignored	htmlselfsilent	the self-check must exit 0 but its `selfcheck ok` line is no longer required
+D7-import-unchecked	htmlimport	the `import tinyhtml5` check of a candidate interpreter is dropped
+D7-minor-rejected	htmlpy311	a python3.N interpreter name is no longer accepted

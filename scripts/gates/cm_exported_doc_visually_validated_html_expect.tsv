@@ -73,7 +73,7 @@ n_cr	Alpha Report	alpha report	PASS	62fc90a4e71425371ea56f6fc3c1315d1f02a271000b
 n_hidden_alpha	Alpha Report	alpha report	PASS	781314ebd0f2e3c8643533f48efb9501b1903c6d654df8a72c9d688ee6a0e2a4	beta memo	hidden h1 counts in the tree, not rendered
 n_display_none	Alpha Report	alpha report	PASS	92acda68efb7bc0ac4fbc88b1c5e8a9693e2309e3b66b6c3d5cd92759454e28b	beta memo	display:none subtree counts in the tree, not rendered
 n_details_closed	Alpha Report	alpha report	PASS	1f25a2a7b0a7e3f16d6b66de28df92d8782966af4760d53a0b6cb17387285f83	beta memo	closed details content counts in the tree, not rendered
-n_select	Alpha Report	alpha report	PASS	a4289198602050377ac4857d465f82d33239138bd6e688497b08b47604bc40bd	beta memo	tinyhtml5 drops h1 tags inside select; Blink (customizable-select parsing) keeps them
+n_select	Alpha Report	alpha report	PASS	a4289198602050377ac4857d465f82d33239138bd6e688497b08b47604bc40bd	alpha report	tinyhtml5 drops h1 tags inside select; Blink (customizable-select parsing) keeps them in the tree (its checkVisibility() answer is still alpha report)
 n_bom_utf8	Alpha Report	alpha report	PASS	1e85f7c2306cd698e26887b3b398e903e0a09610ad14efefc62c0da3691b784f	-	UTF-8 BOM, no meta
 n_utf16le	Alpha Report	alpha report	PASS	55e4d53372970d6d697f372ab505049fd864b8fa776475acd206bf9e8f212241	-	UTF-16LE with BOM
 n_nonascii_nometa	Заголовок	Заголовок	PASS	01e3328582beab27ef29c0d15827f2c628dab10f62f7f2cd6e07a5603854d57f	-	UTF-8, no meta, no BOM: the shape of the replay `nonascii` fixture (default_encoding=utf-8)

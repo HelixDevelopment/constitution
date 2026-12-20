@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-20T12:30:00Z |
+| Last modified | 2026-12-20T16:00:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger-v2` (local, unpushed), from `cfc75871`; backup ref `backup/g6-s5-pre` |
 | Round | One class-based round under review protocol v2, fresh budget (replaces a round 6 of the old approach) |
@@ -136,3 +136,20 @@ Not done (owed, stated honestly):
 - Vendoring tinyhtml5 was decided against: the gate needs python3 and tinyhtml5 on the host and is BLIND without them.
 
 Follow-ups stay placeholders: `CON-PENDING-G6-SOURCE-H1-VIA-PANDOC`, `CON-PENDING-G6-R6-E3`, `CON-PENDING-G6-R6-E4` (kill map), D-3..D-6 `CON-PENDING-G6-R5-D3`..`-D6`, C7..C9 `CON-PENDING-G6-R5-C7`..`-C9`.
+
+## Round 7 (review G6V2-F of `cd192aa0`, NO-GO, fix round 2)
+
+Review G6V2-F (`/mnt/DATA7TB/claude-tmp/reviews/g6_r6/report.md`) found the parser replacement itself fine and returned NO-GO on the glue around it. Merge of `main` (PR #76) into the branch: commit `94e2474b`, a merge, not a rebase. All 8 gate hunks, 5 mutation-test hunks and the README hunks were resolved to the branch's version; **main's PR #73 wiring in the gate is dropped**: the `setup_dependencies.sh` sourcing, the `DEPENDENCY-LIB` and `PDF-TOOL` blind exits (BLIND before FAIL) and the shared probe `sd_pdftotext_usable`; the branch keeps its own control probe `pdf_state` and the FAIL-over-BLIND precedence with a DISCLOSURE (this closes R3-C), and main's mutation-test mutants M3 and M4 and its G5c case (library missing) went with it. Follow-up: `CON-PENDING-G6-SHARED-PDF-PROBE` (decide whether the gate should share the library's probe).
+
+| Id | Fix and where |
+| --- | --- |
+| F1 | `CMXDVV_HTML_PYTHON` is routed through `scripts/lib/gate_env_override.sh` (seam row `cm_exported_doc_visually_validated.sh CMXDVV_HTML_PYTHON`): honoured only under `HELIX_TEST_MODE=1` with a path under the temp root, otherwise ignored with a note; an honoured override is named on the evidence line and at the end of the verdict line. RED: the reviewer's R06b shim against the pre-fix gate gave `PASS` rc 0 on a twin whose H1 differs; the fixed gate gives FAIL. `html_state` and `needle_dir` are initialised before first use. The census gate lists the three limit variables (`strictness-only`) and the two test-side reads (`data-config`, `strictness-only`) in `config/gate_env_allowlist.tsv`. |
+| F2 | The oracle test reads UNMEASURED as a mismatch (see the identity guide). |
+| F3 | Nine new replay rows (R01..R05, F1, F10, D7 import, D7 minor), the helper test pins the default byte cap and adds mutant M20. |
+| F5 | The unmeasured reason counts the twins, names the first, and carries the helper's stderr text. |
+| F6, F7 | `n_select` `vis` is `alpha report`; the builder header lists the rows that were not written before a parser ran. |
+| F9 | Guide and gate header: `readlink -f`, the 3 GiB default recorded as a margin with the measurement, the no-`timeout` BLIND text. |
+| F10 | The gate also requires the helper's `selfcheck ok …` stdout line. |
+| F12 | Not done: the evidence line still reports the helper's `source=` as the helper states it. |
+
+Follow-ups stay placeholders; none new except `CON-PENDING-G6-SHARED-PDF-PROBE`.

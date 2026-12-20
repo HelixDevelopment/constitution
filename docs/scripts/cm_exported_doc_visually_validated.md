@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 10 |
+| Revision | 11 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-20T14:00:00Z |
+| Last modified | 2026-12-20T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -27,7 +27,7 @@ advisory only. The in-source header (`--help`) is the authoritative description.
 ## Prerequisites
 
 - `bash`, `find`, `sort`, `awk`, `mktemp`, `stat`, `timeout` (coreutils; without `timeout` the PDF extractor is unbounded and the gate prints one notice saying so).
-- The HTML arm needs a `python3` that can `import tinyhtml5` (the HTML5 parser WeasyPrint itself uses). A host that exports with WeasyPrint has it; a host without it gets an HTML arm that is BLIND (a defect proven elsewhere is still a FAIL), never a pass. Discovery order, first usable wins: `CMXDVV_HTML_PYTHON` (when set and unusable the arm is unmeasured: no fall-through), the interpreter named by the `weasyprint` shebang, `python3` on PATH. A candidate must be an absolute path to an executable file whose name (after one `readlink`) is `python3` or `python3.N`; any other shebang (`env`, `sh`) is ignored and nothing is ever run through `env`. The helper runs as `python3 -I`, under `timeout` (`CMXDVV_HTML_TIMEOUT`, seconds, default 60) and `ulimit -v` (`CMXDVV_HTML_VMEM_KB`, default 3145728); without `timeout(1)` the arm is BLIND. Every run prints one `HTML arm — interpreter …, tinyhtml5 <version> <module path>, helper self-check …` line. "No new dependency" is true only for hosts that export with WeasyPrint.
+- The HTML arm needs a `python3` that can `import tinyhtml5` (the HTML5 parser WeasyPrint itself uses). A host that exports with WeasyPrint has it; a host without it gets an HTML arm that is BLIND (a defect proven elsewhere is still a FAIL), never a pass. Discovery order, first usable wins: `CMXDVV_HTML_PYTHON` (a TEST-MODE override, see below; when honoured and unusable the arm is unmeasured: no fall-through), the interpreter named by the `weasyprint` shebang, `python3` on PATH. A candidate must be an absolute path to an executable file whose name (after `readlink -f`, every link resolved) is `python3` or `python3.N`, and `python3 -I -c 'import tinyhtml5'` must succeed under it; any other shebang (`env`, `sh`) is ignored and nothing is ever run through `env`. The helper runs as `python3 -I`, under `timeout` (`CMXDVV_HTML_TIMEOUT`, seconds, default 60) and `ulimit -v` (`CMXDVV_HTML_VMEM_KB`, default 3145728 KiB = 3 GiB: a margin, not a measured need; MEASURED 2026-12-20 with the weasyprint interpreter the helper self-check passes under 256 MiB and an 8 MiB twin parses under 1 GiB); without `timeout(1)` the arm is BLIND. The helper's own self-check must exit 0 AND print its `selfcheck ok …` line, else the arm is BLIND. **`CMXDVV_HTML_PYTHON` decides which program reads every twin, so it is a verdict-affecting input (round-6 review F1: an ambient shim named `python3` turned a FAIL twin into a PASS): it is routed through `scripts/lib/gate_env_override.sh` and honoured only under `HELIX_TEST_MODE=1` with a path under the temp root; otherwise it is ignored with a note on stderr. An honoured override is announced on the evidence line and at the end of the verdict line (`[TEST-MODE OVERRIDE …; never a production verdict]`).** (The guard names the gate from its path: run it by an absolute path or one containing `/scripts/gates/`.) The unmeasured reason names how many twins could not be read, the first one, and the helper's own stderr text. Every run prints one `HTML arm — interpreter …, tinyhtml5 <version> <module path>, helper self-check …` line. "No new dependency" is true only for hosts that export with WeasyPrint.
 - `pdftotext` (poppler-utils) only for the PDF arm. It is not declared as a setup dependency (an open operator
   question, recorded in `docs/findings/g6_review_round3.md`); without it a defect-free tree with a PDF twin ends
   in BLIND, never in a pass.

@@ -125,8 +125,8 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   on every exit path (§11.4.287(C)(3)).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
-#   bash >= 4.4 (mapfile -d), find, sort, awk, stat, cat, mktemp, timeout (coreutils; without it the PDF extractor
-#   is unbounded and the gate says so); `pdftotext` (poppler) only for the PDF arm, and
+#   bash >= 4.4 (mapfile -d), find, sort, awk, stat, cat, mktemp, timeout (coreutils; without it the HTML arm cannot run
+#   under a time limit and is BLIND, and the PDF extractor is unbounded: the gate says both); `pdftotext` (poppler) only for the PDF arm, and
 #   only when PDFs are in scope. The HTML arm needs a python3 that can `import tinyhtml5` (the HTML5 parser WeasyPrint itself uses;
 #   a host that exports with WeasyPrint has it, a host without it gets an HTML arm that is BLIND, never a pass); interpreter discovery,
 #   the override CMXDVV_HTML_PYTHON and the limits CMXDVV_HTML_TIMEOUT / CMXDVV_HTML_VMEM_KB are described in the guide. No network.
@@ -189,9 +189,10 @@ GATE="CM-EXPORTED-DOC-VISUALLY-VALIDATED"
 PDF_PAGES=2
 ANCHOR="11.4.168"
 
-blind()   { local sub="$1"; shift; echo "⚠ $GATE: BLIND (exit 2, $sub) — $*"; echo "BLIND $GATE $sub — $*"; exit 2; }
-failed()  { echo "❌ $GATE: FAIL — $*"; echo "FAIL $GATE — $*"; exit 1; }
-passed()  { echo "✅ $GATE: PASS — $*"; echo "PASS $GATE — $*"; exit 0; }
+ov_note=""   # set below when a test-mode override is honoured; initialised here so the verdict functions never read an unset name
+blind()   { local sub="$1"; shift; echo "⚠ $GATE: BLIND (exit 2, $sub) — $*$ov_note"; echo "BLIND $GATE $sub — $*$ov_note"; exit 2; }
+failed()  { echo "❌ $GATE: FAIL — $*$ov_note"; echo "FAIL $GATE — $*$ov_note"; exit 1; }
+passed()  { echo "✅ $GATE: PASS — $*$ov_note"; echo "PASS $GATE — $*$ov_note"; exit 0; }
 skipped() { echo "⏭ $GATE: SKIP (exit 3) — $*"; echo "SKIP $GATE — $*"; exit 3; }
 
 # THE precedence function (the only place a verdict is chosen). Order: no pairs is a SKIP;
@@ -206,6 +207,16 @@ decide() { # <pairs> <defects> <unmeasured 0|1>
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 gate_repo="$(cd "$here/../.." && pwd)"
+# The interpreter that decides the HTML verdict is a verdict-affecting ambient input (§11.4.201(6)-(8); round-6 review F1: an ambient
+# shim named python3 turned a FAIL twin into a PASS). CMXDVV_HTML_PYTHON is therefore routed through the shared guard: honoured only
+# under HELIX_TEST_MODE=1 with a path under the temp root, and then announced in the verdict line; otherwise ignored (stderr note).
+_ge_lib="$here/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set html_override CMXDVV_HTML_PYTHON "" path
+ov_note=""; [ -z "$html_override" ] || ov_note=" [TEST-MODE OVERRIDE: CMXDVV_HTML_PYTHON=$html_override honoured under HELIX_TEST_MODE=1; never a production verdict]"
+# declared before first use (read-before-assign, census gate): both are assigned for real further down
+html_state="absent"; needle_dir=""
 root="$gate_repo"; root_given=0; min_bytes=1024; do_pdf=1; quiet=0
 
 while [ $# -gt 0 ]; do
@@ -425,12 +436,14 @@ fi
 # ── the HTML arm state, decided ONCE (§11.4.273): the twin's identity is read by scripts/gates/lib/html_first_h1.py (an HTML5 parser,
 # tinyhtml5, run with `python3 -I`), so the arm needs a python3 that can import it. Interpreter discovery, in this order, first usable wins:
 # CMXDVV_HTML_PYTHON (when set and unusable the arm is unmeasured: no fall-through), the interpreter named by the weasyprint shebang,
-# `python3` on PATH. A candidate is usable only if it is an absolute path to an executable regular file whose name (after one readlink)
+# `python3` on PATH. A candidate is usable only if it is an absolute path to an executable regular file whose name (after `readlink -f`, every link resolved)
 # is python3 or python3.N, and `-I -c 'import tinyhtml5'` succeeds under it; any other shebang (`env`, `sh`) is ignored and nothing is
 # ever run through `env`. The helper's own self-check (golden strings) runs once. Anything that cannot run makes the HTML arm UNMEASURED
 # (decide(): BLIND, a proven defect elsewhere stays a FAIL), never a pass.
 html_timeout="${CMXDVV_HTML_TIMEOUT:-60}"
 case "$html_timeout" in ''|*[!0-9]*|0*) blind USAGE "CMXDVV_HTML_TIMEOUT '$html_timeout' is not a positive integer without a leading zero; nothing was measured." ;; esac
+# 3 GiB of address space (a margin, not a measured need: MEASURED 2026-12-20 the helper self-check passes under 256 MiB and an 8 MiB twin parses
+# under 1 GiB with the weasyprint interpreter; an interpreter that maps more libraries needs the room, and the cap still bounds a runaway helper)
 html_vmem="${CMXDVV_HTML_VMEM_KB:-3145728}"
 case "$html_vmem" in ''|*[!0-9]*|0*) blind USAGE "CMXDVV_HTML_VMEM_KB '$html_vmem' is not a positive integer without a leading zero; nothing was measured." ;; esac
 html_helper="$here/lib/html_first_h1.py"
@@ -446,9 +459,9 @@ html_candidate_ok() { # <path> — usable interpreter?
 }
 html_find_python() {
     local wp sb c
-    if [ -n "${CMXDVV_HTML_PYTHON:-}" ]; then
-        if html_candidate_ok "$CMXDVV_HTML_PYTHON"; then html_py="$CMXDVV_HTML_PYTHON"; html_py_src="CMXDVV_HTML_PYTHON"; return 0; fi
-        html_why="CMXDVV_HTML_PYTHON='$CMXDVV_HTML_PYTHON' is not a usable python3 (absolute path, python3[.N], able to import tinyhtml5)"; return 1
+    if [ -n "$html_override" ]; then
+        if html_candidate_ok "$html_override"; then html_py="$html_override"; html_py_src="CMXDVV_HTML_PYTHON"; return 0; fi
+        html_why="CMXDVV_HTML_PYTHON='$html_override' is not a usable python3 (absolute path, python3[.N], able to import tinyhtml5)"; return 1
     fi
     wp="$(command -v weasyprint 2>/dev/null || true)"
     if [ -n "$wp" ] && [ -r "$wp" ]; then
@@ -475,19 +488,20 @@ elif ! html_find_python; then
     html_state=blind
 else
     html_selfcheck_line="$( ( ulimit -v "$html_vmem" 2>/dev/null || exit 2; exec "$timeout_bin" -k 2 "$html_timeout" "$html_py" -I "$html_helper" --selfcheck ) </dev/null 2>"$needle_dir/html.err")"; html_src=$?
-    if [ "$html_src" -eq 0 ]; then
+    # exit status AND the helper's own `selfcheck ok` line (a shim that exits 0 and prints nothing is not a passing self-check)
+    if [ "$html_src" -eq 0 ] && case "$html_selfcheck_line" in "selfcheck ok "*) true ;; *) false ;; esac; then
         html_state=ok
     else
-        html_state=blind; html_why="the HTML helper self-check failed under $html_py (exit $html_src: $(head -c 300 "$needle_dir/html.err" 2>/dev/null | tr '\n' ' '))"
+        html_state=blind; html_why="the HTML helper self-check failed under $html_py (exit $html_src, stdout '${html_selfcheck_line:0:80}': $(head -c 300 "$needle_dir/html.err" 2>/dev/null | tr '\n' ' '))"
     fi
 fi
 if [ "$html_state" = ok ]; then
     html_ver="$( ( "$timeout_bin" -k 2 "$html_timeout" "$html_py" -I "$html_helper" --version ) </dev/null 2>/dev/null | head -n 1 | tr '\n' ' ')"
-    echo "$GATE: HTML arm — interpreter $html_py (selected by: $html_py_src${CMXDVV_HTML_PYTHON:+; CMXDVV_HTML_PYTHON set}), $html_ver, helper self-check: $html_selfcheck_line"
+    echo "$GATE: HTML arm — interpreter $html_py (selected by: $html_py_src${html_override:+; TEST-MODE OVERRIDE CMXDVV_HTML_PYTHON honoured, never a production verdict}), $html_ver, helper self-check: $html_selfcheck_line"
 else
     echo "$GATE: HTML arm CANNOT run — $html_why"
 fi
-n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0; n_seen=0; unm_scratch=""; unm_walk=""; unm_html=""
+n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0; n_seen=0; unm_scratch=""; unm_walk=""; unm_html=""; n_unm_html=0; unm_html_first=""; html_err_first=""
 for md in "${pairs_arr[@]}"; do
     n_seen=$((n_seen + 1))
     html="${md%.md}.html"
@@ -513,7 +527,9 @@ for md in "${pairs_arr[@]}"; do
     fi
     hc_out="$(text_carries "$html" "$h1" html)"; hrc=$?
     case "$hrc:$hc_out" in
-        6:*) [ -n "$unm_html" ] || unm_html="the HTML arm could not read $html (${html_why:-the helper failed, timed out or answered with more than one line on this file}), so this twin and every later one that fails the same way could not be measured"; : ;;
+        6:*) n_unm_html=$((n_unm_html + 1))
+             [ -n "$unm_html" ] || { unm_html_first="$html"; html_err_first="$(head -c 300 "$needle_dir/html.err" 2>/dev/null | tr '\n' ' ')"; }
+             unm_html="the HTML arm could not read $n_unm_html twin(s) (first: $unm_html_first; ${html_why:-the helper failed, timed out or answered with more than one line on this file}${html_err_first:+; helper said: $html_err_first}), so those twins could not be measured"; : ;;
         0:none) record_fail "$html" "H1-ABSENT — the twin has no heading-1 element of its own (a title-metadata <h1 class=title> is skipped), so it was not rendered from $rel (§11.4.168)" ;;
         0:yes) : ;;
         0:no)  record_fail "$html" "H1-ABSENT — the source H1 '$h1' does not appear in the rendered bytes, so this twin was not rendered from $rel (§11.4.168)" ;;

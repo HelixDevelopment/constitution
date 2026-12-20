@@ -5,8 +5,12 @@ Every fixture's bytes live HERE and nowhere else; the committed oracle
 `cm_exported_doc_visually_validated_html_expect.tsv` is this table's emitted form and the tests check
 the two are identical (sha256 per row), so a shell fixture and a TSV row can never drift (DN-10).
 
-The expectations are HAND-WRITTEN from the HTML Standard before any parser ran on them (§11.4.245 oracle
-named: SPECIFIED + a second engine). `identity` is the ASCII-case-folded text (whitespace collapsed; non-ASCII kept as is) of the first `h1` that is not inside a
+The expectations were written by hand from the HTML Standard, with these recorded exceptions (round-6 review F7): `n_select`
+pins tinyhtml5 / pre-customizable-select parsing (whether the current Standard matches tinyhtml5 or Blink is UNCONFIRMED; its reason says
+so); `n_unclosed_h1` was corrected after a parser had run on it; the `ex_title_*` h1 strings were copied from a real exporter run and their
+verdicts are pinned (7 FAIL rows come from the known source-side asymmetry CON-PENDING-G6-SOURCE-H1-VIA-PANDOC). A second engine
+(Chromium 159, `docs/findings/g6_html_oracle_chromium_159.tsv`) re-read the rows and its 4 differences are listed in
+`docs/findings/g6_review_round5.md` (§11.4.245 oracle named: SPECIFIED + a second engine, with those exceptions). `identity` is the ASCII-case-folded text (whitespace collapsed; non-ASCII kept as is) of the first `h1` that is not inside a
 `template` and has no `title` class token, in the tree built with scripting OFF; CSS is not considered
 (DN-6). `NONE` = no such h1. `vis` records where the VISIBLE answer differs (not what the gate decides).
 
@@ -137,7 +141,7 @@ std("n_cr", "<h1>Alpha\rReport</h1>", A, "a lone CR is normalised to LF")
 std("n_hidden_alpha", "<h1 hidden>Alpha Report</h1><h1>Beta Memo</h1>", A, "hidden h1 counts in the tree, not rendered", vis=B)
 std("n_display_none", '<div style="display:none"><h1>Alpha Report</h1></div><h1>Beta Memo</h1>', A, "display:none subtree counts in the tree, not rendered", vis=B)
 std("n_details_closed", "<details><summary>s</summary><h1>Alpha Report</h1></details><h1>Beta Memo</h1>", A, "closed details content counts in the tree, not rendered", vis=B)
-std("n_select", "<select><h1>Beta Memo</h1></select><h1>Alpha Report</h1>", A, "tinyhtml5 drops h1 tags inside select; Blink (customizable-select parsing) keeps them", vis=B)
+std("n_select", "<select><h1>Beta Memo</h1></select><h1>Alpha Report</h1>", A, "tinyhtml5 drops h1 tags inside select; Blink (customizable-select parsing) keeps them in the tree (its checkVisibility() answer is still alpha report)", vis=A)
 
 # ── encodings (DN-1) ────────────────────────────────────────────────────────────────────────────────────────
 CYR = "Заголовок"

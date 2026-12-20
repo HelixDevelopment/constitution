@@ -40,6 +40,7 @@ ROW n_class_ws expect=PASS got=PASS OK
 ROW n_class_nbsp expect=FAIL got=PASS MISMATCH
 ROW n_template_first expect=PASS got=FAIL MISMATCH
 ROW n_template_other expect=FAIL got=PASS MISMATCH
+ROW n_template_in_h1 expect=PASS got=FAIL MISMATCH
 ROW n_template_only expect=FAIL got=PASS MISMATCH
 ROW n_noscript_first expect=FAIL got=FAIL OK
 ROW n_noscript_alpha expect=PASS got=PASS OK
@@ -60,7 +61,7 @@ ROW n_xmp expect=PASS got=FAIL MISMATCH
 ROW n_iframe expect=PASS got=FAIL MISMATCH
 ROW n_noembed expect=PASS got=FAIL MISMATCH
 ROW n_nested_h1 expect=FAIL got=PASS MISMATCH
-ROW n_unclosed_h1 expect=PASS got=FAIL MISMATCH
+ROW n_unclosed_h1 expect=PASS got=PASS OK
 ROW n_ent_numeric expect=PASS got=FAIL MISMATCH
 ROW n_ent_text_h1 expect=FAIL got=FAIL OK
 ROW n_ent_nbsp expect=PASS got=PASS OK
@@ -96,7 +97,8 @@ ROW ex_title_12 expect=PASS got=PASS OK
 ROW ex_title_13 expect=PASS got=PASS OK
 ROW ex_title_14 expect=PASS got=PASS OK
 ROW ex_title_15 expect=PASS got=PASS OK
-oracle-test: gate=/mnt/DATA7TB/claude-tmp/g6r6/gate_d5087203.sh sha256=c1aca8b2064c0fbfea5f1963ce3da5de646270aa43863a63e69be649e81f8f0c gate-rc=1 gate-verdict=[FAIL CM-EXPORTED-DOC-VISUALLY-VALIDATED — §11.4.168: 38 defect(s) across 98 exported pair(s) under root=/home/milosvasic]
-oracle-test: rows=98 mismatches=33
+oracle-test: gate=/mnt/DATA7TB/claude-tmp/g6r6/old.VsQt7X/scripts/gates/g.sh sha256=c1aca8b2064c0fbfea5f1963ce3da5de646270aa43863a63e69be649e81f8f0c gate-rc=1 gate-verdict=[FAIL CM-EXPORTED-DOC-VISUALLY-VALIDATED — §11.4.168: 38 defect(s) across 99 exported pair(s) under root=/home/milosvasic]
+oracle-test: rows=99 mismatches=33
 oracle-test: false-PASS rows: c_bang c_abrupt c_abrupt3 c_attr c_script c_style c_textarea c_cdata x_script_other n_class_dup n_class_dataattr n_class_nbsp n_template_other n_template_only n_plaintext_before n_foster n_html_cdata n_nested_h1
-oracle-test: false-FAIL rows: c_abrupt_ok c_bang_ok c_script_ok n_class_entity n_template_first n_svg_cdata_ok n_title_rcdata n_xmp n_iframe n_noembed n_unclosed_h1 n_ent_numeric n_ent_nosemi n_select n_meta1251
+oracle-test: false-FAIL rows: c_abrupt_ok c_bang_ok c_script_ok n_class_entity n_template_first n_template_in_h1 n_svg_cdata_ok n_title_rcdata n_xmp n_iframe n_noembed n_ent_numeric n_ent_nosemi n_select n_meta1251
+oracle-test: unmeasured rows (the gate printed a DISCLOSURE or its HTML arm did not run): none

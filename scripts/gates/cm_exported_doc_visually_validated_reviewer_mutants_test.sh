@@ -35,6 +35,12 @@ trap 'chmod -R u+rwx "${WORK:?}" 2>/dev/null; rm -rf -- "${WORK:?}"' EXIT
 FX="$WORK/fx"; MUT="$WORK/mut"; mkdir -p "$FX" "$MUT"
 # a gate copy finds its HTML helper next to itself (lib/html_first_h1.py): without this link every mutant would be BLIND on its HTML arm and "killed" for the wrong reason
 ln -s "$HERE/lib" "$WORK/lib"; ln -s "$HERE/lib" "$MUT/lib"
+# a mutant copy lives at $MUT/scripts/gates/<name>/cm_exported_doc_visually_validated.sh: the shared guard library (gate_env_override.sh)
+# resolves "<gatedir>/../lib/", and names the gate by its basename under a */scripts/gates/* path, so the test-mode seam of the real gate
+# (CMXDVV_HTML_PYTHON) is honoured in a copy exactly as in the real one; without this a copy would ignore the override and its probes
+# would be answered by the default interpreter (the wrong reason). The copy keeps its own lib link for the HTML helper.
+mkdir -p "$MUT/scripts/gates/lib"; ln -s "$HERE/../lib/gate_env_override.sh" "$MUT/scripts/gates/lib/gate_env_override.sh"
+unset CMXDVV_HTML_PYTHON CMXDVV_HTML_TIMEOUT CMXDVV_HTML_VMEM_KB CMXDVV_HTML_MAX_BYTES HELIX_TEST_MODE
 PASSN=0; FAILN=0; SKIPN=0
 ok()  { PASSN=$((PASSN + 1)); echo "  ✅ $1"; }
 bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
@@ -58,8 +64,12 @@ mkpair() { # <dir> <source H1> <twin H1> [pdf text]
     write_html "$1/doc.html" "$3" x; [ -z "${4:-}" ] || mkpdf "$1/doc.pdf" "$4"; }
 
 # run <gate> <args...> -> sets RC, OUT (the whole output), TOK (verdict token), LEFT (entries left in the run's TMPDIR)
-run() { local g="$1"; shift; local t="$WORK/t.$RANDOM$RANDOM"; mkdir -p "$t"; RC=0
-    TMPDIR="$t" timeout "${RUN_TO:-60}" bash "$g" "$@" </dev/null >"$t.out" 2>&1 || RC=$?
+# RUN_SEED=<dir> is copied into the run's TMPDIR first; an interpreter override may spell its directory @T@ (the run's TMPDIR, the only place the
+# guard honours a test-mode path); it is passed with HELIX_TEST_MODE=1 unless RUN_AMBIENT is set (then it is passed WITHOUT the switch)
+run() { local g="$1"; shift; local t="$WORK/t.$RANDOM$RANDOM" ovp="${CMXDVV_HTML_PYTHON:-}" tm=1; mkdir -p "$t"; RC=0
+    [ -z "${RUN_SEED:-}" ] || cp -a -- "$RUN_SEED/." "$t/"
+    ovp="${ovp//@T@/$t}"; [ -z "${RUN_AMBIENT:-}" ] || tm=""
+    env -u CMXDVV_HTML_PYTHON -u HELIX_TEST_MODE TMPDIR="$t" ${ovp:+CMXDVV_HTML_PYTHON="$ovp"} ${ovp:+${tm:+HELIX_TEST_MODE=1}} timeout "${RUN_TO:-60}" bash "$g" "$@" </dev/null >"$t.out" 2>&1 || RC=$?
     OUT="$(cat "$t.out")"; TOK="$(printf '%s\n' "$OUT" | grep -m1 -oE '^(PASS|FAIL|BLIND|SKIP) CM-' | cut -d' ' -f1)"
     LEFT="$(ls -A "$t" 2>/dev/null | tr '\n' ' ')"; rm -rf -- "${t:?}" "${t:?}.out"; }
 res() { printf 'rc=%s tok=%s%s' "$RC" "${TOK:-none}" "${1:-}"; }
@@ -137,10 +147,34 @@ mkfx_f_unterm(){ mkdir -p "$FX/f_unterm/a"; printf '# Alpha Report\n\nbody\n' > 
 mkfx_f_fenceind(){ mkdoc f_fenceind '  ```\n# Code Line\n  ```\n# Alpha Report\n\nbody\n'; }
 mkfx_f_fmanywhere(){ mkdoc f_fmanywhere 'An introduction paragraph.\n\n---\n\n# Alpha Report\n\nbody\n'; }
 mkfx_htmlpy()   { mkpair "$FX/htmlpy/a" "Alpha Report" "Alpha Report"; }
-mkfx_htmlmulti(){ mkpair "$FX/htmlmulti/a" "Alpha Report" "Alpha Report"; mkdir -p "$FX/htmlmulti/shim"
-    printf '#!/bin/sh\ncase "$2:$3" in -c:*) exit 0 ;; *:--selfcheck) echo ok; exit 0 ;; *:--version) echo "tinyhtml5 fake"; exit 0 ;; esac\nprintf "Alpha Report\\nzzz\\n"\n' > "$FX/htmlmulti/shim/python3"; chmod +x "$FX/htmlmulti/shim/python3"; }
+# mkshim <file> <import rc> <self-check: real|fail|silent|fake> <body: mdh1|alloc|sleep|multi> — a stand-in interpreter (a test input, never evidence of the helper):
+# `-I -c 'import tinyhtml5'` answers <import rc>; the self-check, the version and the gate's own control needle go to the real helper unless said otherwise;
+# every other file is answered by the body (mdh1: the H1 of the Markdown next to it, i.e. whatever would make a wrong twin pass)
+mkshim() { local f="$1" irc="$2" self="$3" body="$4" real; real="$(command -v python3)"; mkdir -p "$(dirname -- "$f")"
+    { printf '#!/bin/sh\ncase "$2" in -c) exit %s ;; esac\n' "$irc"
+      case "$self" in real) printf 'case "$3" in --selfcheck) exec %s "$@" ;; esac\n' "$real" ;;
+                      fail) printf 'case "$3" in --selfcheck) echo "selfcheck FAILED (shim)"; exit 2 ;; esac\n' ;;
+                      silent) printf 'case "$3" in --selfcheck) exit 0 ;; esac\n' ;;
+                      fake) printf 'case "$3" in --selfcheck) echo "selfcheck ok (shim)"; exit 0 ;; esac\n' ;; esac
+      printf 'case "$3" in --version) exec %s "$@" ;; */cmxdvv_needle.*) exec %s "$@" ;; esac\n' "$real" "$real"
+      case "$body" in
+          mdh1) printf 'md="${3%%.html}.md"; sed -n "s/^# //p" "$md" | head -n 1\n' ;;
+          alloc) printf 'exec %s -I -c %s\n' "$real" "'b = bytearray(1200 * 1024 * 1024); print(\"Alpha Report\")'" ;;
+          sleep) printf 'exec sleep 25\n' ;;
+          multi) printf 'printf "Alpha Report\\nzzz\\n"\n' ;; esac; } > "$f"; chmod +x "$f"; }
+mkprobe_shim() { # <probe> <shim name> <import rc> <self> <body> — a twin whose H1 differs from its source, a seed dir holding the shim
+    mkpair "$FX/$1/a" "Alpha Report" "Other Heading"; mkshim "$FX/$1/seed/shim/$2" "$3" "$4" "$5"; }
+mkfx_htmlmulti(){ mkpair "$FX/htmlmulti/a" "Alpha Report" "Alpha Report"; mkshim "$FX/htmlmulti/seed/shim/python3" 0 fake multi; }
+mkfx_htmlambient(){ mkprobe_shim htmlambient python3 0 real mdh1; }
+mkfx_htmlvmem()   { mkprobe_shim htmlvmem python3 0 real alloc; }
+mkfx_htmlhang()   { mkprobe_shim htmlhang python3 0 real sleep; }
+mkfx_htmlbasename(){ mkprobe_shim htmlbasename notpython 0 real mdh1; }
+mkfx_htmlselfcheck(){ mkprobe_shim htmlselfcheck python3 0 fail mdh1; }
+mkfx_htmlselfsilent(){ mkprobe_shim htmlselfsilent python3 0 silent mdh1; }
+mkfx_htmlimport() { mkprobe_shim htmlimport python3 1 real mdh1; }
+mkfx_htmlpy311()  { mkprobe_shim htmlpy311 python3.11 0 real mdh1; }
 mkfx_htmltext() { mkdir -p "$FX/htmltext/a"; printf '# Alpha Report\n\nbody\n' > "$FX/htmltext/a/doc.md"; write_html "$FX/htmltext/a/doc.html" '&lt;b&gt;Alpha Report'; }
-for _p in f_fenceind f_fmanywhere f_unterm f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_nument f_second f_crlf shift2 entity code digit htmlfloor pdffloor walkfail htmlpy htmlmulti htmltext qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
+for _p in f_fenceind f_fmanywhere f_unterm f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_nument f_second f_crlf shift2 entity code digit htmlfloor pdffloor walkfail htmlpy htmlmulti htmlambient htmlvmem htmlhang htmlbasename htmlselfcheck htmlselfsilent htmlimport htmlpy311 htmltext qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
 unset _p
 if [ "$have_exp" -eq 1 ]; then for _p in e_ok e_fm e_notice e_long e_wrapsib e_samename_pdf e_bodyblock e_bodyfirst e_laterh1_pdf e_h2only e_paronly e_lateh1 e_page2 e_cjkstem e_multistem; do mk_once "$_p"; done; fi
 unset _p
@@ -152,8 +186,14 @@ inject_copy() { local g="$1" pat="$2" out="$3"
 probe() { # <probe> <gate> -> prints the outcome line
     local p="$1" g="$2" extra=""
     case "$p" in
-        htmlpy) CMXDVV_HTML_PYTHON=/nonexistent/python3 run "$g" --root "$FX/htmlpy" --no-pdf --quiet; res " needle-failed=$(printf '%s\n' "$OUT" | grep -c 'control needle FAILED')" ;;
-        htmlmulti) CMXDVV_HTML_PYTHON="$FX/htmlmulti/shim/python3" run "$g" --root "$FX/htmlmulti" --no-pdf --quiet; res ;;
+        htmlpy) CMXDVV_HTML_PYTHON=@T@/nonexistent/python3 run "$g" --root "$FX/htmlpy" --no-pdf --quiet; res " needle-failed=$(printf '%s\n' "$OUT" | grep -c 'control needle FAILED')" ;;
+        htmlmulti) RUN_SEED="$FX/htmlmulti/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/htmlmulti/a" --no-pdf --quiet; res ;;
+        htmlambient) RUN_AMBIENT=1 RUN_SEED="$FX/htmlambient/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/htmlambient/a" --no-pdf --quiet; res ;;
+        htmlvmem) CMXDVV_HTML_VMEM_KB=524288 RUN_SEED="$FX/htmlvmem/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/htmlvmem/a" --no-pdf --quiet; res ;;
+        htmlhang) RUN_TO=20 CMXDVV_HTML_TIMEOUT=2 RUN_SEED="$FX/htmlhang/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/htmlhang/a" --no-pdf --quiet; res ;;
+        htmlbasename) RUN_SEED="$FX/htmlbasename/seed" CMXDVV_HTML_PYTHON=@T@/shim/notpython run "$g" --root "$FX/htmlbasename/a" --no-pdf --quiet; res ;;
+        htmlselfcheck|htmlselfsilent|htmlimport) RUN_SEED="$FX/$p/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/$p/a" --no-pdf --quiet; res ;;
+        htmlpy311) RUN_SEED="$FX/htmlpy311/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3.11 run "$g" --root "$FX/htmlpy311/a" --no-pdf --quiet; res ;;
         htmltext) run "$g" --root "$FX/htmltext" --no-pdf --quiet; res ;;
         entity|code|h2first|htmlfloor|otherdoc|digit) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
         nonascii) run "$g" --root "$FX/nonascii/a" --no-pdf --quiet; local a; a="$(res)"; run "$g" --root "$FX/nonascii/b" --no-pdf --quiet; echo "ok-doc: $a | other-doc: $(res)"; return ;;
@@ -194,7 +234,9 @@ probe() { # <probe> <gate> -> prints the outcome line
 expect() { case "$1" in
     entity|code|h2first|htmlfloor|pdffloor|f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_nument|f_crlf|f_fenceind|f_fmanywhere|e_page2|e_ok|e_fm|e_notice|e_long|e_cjkstem) echo 'rc=0 tok=PASS' ;;
     f_second|f_unterm|e_wrapsib|e_samename_pdf|e_bodyblock|e_bodyfirst|e_laterh1_pdf|e_h2only|e_paronly|e_lateh1|e_multistem|htmltext) echo 'rc=1 tok=FAIL' ;;
-    shift2|htmlmulti) echo 'rc=2 tok=BLIND' ;;
+    shift2|htmlmulti|htmlvmem|htmlhang|htmlbasename|htmlselfcheck|htmlselfsilent|htmlimport) echo 'rc=2 tok=BLIND' ;;
+    htmlambient) echo 'rc=1 tok=FAIL' ;;
+    htmlpy311) echo 'rc=0 tok=PASS' ;;
     htmlpy) echo 'rc=2 tok=BLIND needle-failed=0' ;;
     digit|otherdoc|qareports|github|pdfsub|pdftrust) echo 'rc=1 tok=FAIL' ;;
     nonascii) echo 'ok-doc: rc=0 tok=PASS | other-doc: rc=1 tok=FAIL' ;;
@@ -212,7 +254,7 @@ expect() { case "$1" in
 esac; }
 needs() { # <probe> -> prints a reason when this host cannot run it
     case "$1" in
-        htmlmulti|htmltext) [ "$have_h5" -eq 1 ] || echo "no python3 able to import tinyhtml5" ;;
+        htmlmulti|htmltext|htmlambient|htmlvmem|htmlhang|htmlbasename|htmlselfcheck|htmlselfsilent|htmlimport|htmlpy311) [ "$have_h5" -eq 1 ] || echo "no python3 able to import tinyhtml5" ;;
         pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
         e_*) { [ "$have_pdf" -eq 1 ] && [ "$have_exp" -eq 1 ]; } || echo "pdftotext, pandoc, weasyprint or python3 is absent (the exporter probes need all four)" ;;
         walkfail) [ "$is_root" -eq 0 ] || echo "running as root: chmod 000 does not make a directory unreadable" ;;
@@ -251,7 +293,8 @@ while IFS=$'\t' read -r name p desc; do
     case "$name" in ''|'#'*) continue ;; esac
     [ -z "$ONLY" ] || [ "$ONLY" = "$name" ] || continue
     why="$(needs "$p")"; [ -z "$why" ] || { skp "$name ($p): $why"; continue; }
-    if ! python3 - "$GATE" "$MDIR/$name.old" "$MDIR/$name.new" "$MUT/$name.sh" <<'PY'
+    mkdir -p "$MUT/scripts/gates/$name"
+    if ! python3 - "$GATE" "$MDIR/$name.old" "$MDIR/$name.new" "$MUT/scripts/gates/$name/cm_exported_doc_visually_validated.sh" <<'PY'
 import sys
 g, o, n, out = sys.argv[1:5]
 s = open(g, encoding="utf-8").read(); old = open(o, encoding="utf-8").read(); new = open(n, encoding="utf-8").read()
@@ -259,8 +302,8 @@ if s.count(old) != 1 or old == new: sys.exit(1)
 open(out, "w", encoding="utf-8").write(s.replace(old, new))
 PY
     then bad "$name: could not be built (the old text must occur exactly once in the gate and differ from the new)"; continue; fi
-    chmod +x "$MUT/$name.sh"
-    want="$(expect "$p")"; got="$(probe "$p" "$MUT/$name.sh")"
+    chmod +x "$MUT/scripts/gates/$name/cm_exported_doc_visually_validated.sh"; ln -sfn "$HERE/lib" "$MUT/scripts/gates/$name/lib"
+    want="$(expect "$p")"; got="$(probe "$p" "$MUT/scripts/gates/$name/cm_exported_doc_visually_validated.sh")"
     if [ "$got" != "$want" ]; then ok "$name killed by probe $p ($desc): [$got] differs from [$want]"
     else bad "$name SURVIVED probe $p ($desc): [$got]"; fi
 done < "$MDIR/index.tsv"

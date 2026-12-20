@@ -166,6 +166,18 @@ def main(argv):
         rec("PASS" if p.returncode == 2 and not p.stdout else "FAIL", "missing-file-is-exit-2", "rc=%s" % p.returncode)
         p = run(files["n_deep_div"], {"CMXDVV_HTML_MAX_BYTES": "1000"})
         rec("PASS" if p.returncode == 2 and b"byte cap" in p.stderr else "FAIL", "byte-cap-is-exit-2", "rc=%s" % p.returncode)
+        # the DEFAULT byte cap (round-6 review F3): 8388608 bytes, no environment — one byte over is refused naming that value, a 3 MiB file
+        # (above the largest tracked twin, Constitution.html 2.66 MB) is parsed
+        cap_over = os.path.join(tmp, "cap_over.html")
+        with open(cap_over, "wb") as f:
+            f.write(b"<h1>Alpha</h1>" + b"y" * (8388609 - 14))
+        p = run(cap_over, {})
+        rec("PASS" if p.returncode == 2 and b"byte cap 8388608" in p.stderr else "FAIL", "default-byte-cap-is-8388608-over-is-exit-2", "rc=%s" % p.returncode)
+        cap_mid = os.path.join(tmp, "cap_mid.html")
+        with open(cap_mid, "wb") as f:
+            f.write(b"<h1>Alpha</h1>" + b"y" * (3 * 1024 * 1024))
+        p = run(cap_mid, {})
+        rec("PASS" if p.returncode == 0 and p.stdout.strip().lower() == b"alpha" else "FAIL", "default-byte-cap-admits-3MiB", "rc=%s" % p.returncode)
         p = run(files["c_abrupt"], {"CMXDVV_TINYHTML5_MIN": "99.0.0"})
         rec("PASS" if p.returncode == 2 and b"floor" in p.stderr else "FAIL", "version-floor-is-exit-2", "rc=%s" % p.returncode)
         p = run(files["c_abrupt"], {"CMXDVV_HTML_MAX_BYTES": "abc"})
@@ -296,6 +308,7 @@ def main(argv):
         ("M16-no-byte-cap", [('if len(data) > cap:', 'if False:')], False),
         ("M17-version-floor-ignored", [('if version_tuple(ver) < version_tuple(floor):', 'if False:')], False),
         ("M18-selfcheck-ignored", [('        if got != want:', '        if False:')], False),
+        ("M20-default-cap-lowered", [('DEFAULT_MAX_BYTES = 8388608', 'DEFAULT_MAX_BYTES = 1048576')], False),
         ("M19-nbsp-is-separator-in-text", [('def collapse(s):\n    return " ".join(p for p in s.translate(ASCII_WS_TABLE).split(" ") if p)', 'def collapse(s):\n    return " ".join(s.split())')], True),
     ]
     # M19 is declared EQUIVALENT with reason: the gate normaliser folds U+00A0 to a space on both sides, so collapsing it in the helper
@@ -353,6 +366,11 @@ def main(argv):
                 killers.append("no-h1-exit3")
             if call([big], {"CMXDVV_HTML_MAX_BYTES": "1000"}) != 2:
                 killers.append("byte-cap")
+            mid_html = os.path.join(td, "mid.html")
+            with open(mid_html, "wb") as f:
+                f.write(b"<h1>x</h1>" + b"y" * (3 * 1024 * 1024))
+            if call([mid_html], {}) != 0:
+                killers.append("default-cap-3MiB")
             if call([ok_html], {"CMXDVV_TINYHTML5_MIN": "99.0.0"}) != 2:
                 killers.append("version-floor")
             mod_pb = mod.parse_bytes
