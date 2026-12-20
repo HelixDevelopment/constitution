@@ -484,6 +484,7 @@ case "\${SHIM_MODE:-}:\$*" in
 esac
 fi
 if [ "\${SHIM_MODE:-}" = fewer_objects ] && [[ "\$*" != *glrs_selfcheck* ]] && [[ "\$*" == *cat-file\ --batch-check* ]]; then "$REALGIT" "\$@" | head -n -1; exit 0; fi
+if [ "\${SHIM_MODE:-}" = types_wrong ] && [[ "\$*" == *"cat-file --batch-check=%(objecttype)"* ]] && [[ "\$*" != *glrs_selfcheck* ]]; then "$REALGIT" "\$@" | sed '1s/.*/blob/'; exit 0; fi
 exec "$REALGIT" "\$@"
 SHIM
 chmod +x "$tmp/shim/git"
@@ -508,6 +509,15 @@ if [ "$MODE" = fake ]; then
     if [ "$HRC" = 3 ] && grep -q 'BLIND' "$tmp/herr"; then ok "Y5 H: a scanner missing the $m needle: exit 3 BLIND"; else nok "Y5 H drop_$m: rc=$HRC (expected 3)"; hshow; fi
   done
 else skip "Y2-Y5 need a scanner that misbehaves on purpose (fake only)"; fi
+d="$tmp/y_types"; base "$d"
+hscan "$d" SHIM_MODE=types_wrong PATH="$tmp/shim:$PATH"
+if [ "$HRC" = 7 ] && grep -q 'not a commit' "$tmp/herr"; then ok "Y7 H: a listed object whose type is not commit: exit 7"; else nok "Y7 H types_wrong: rc=$HRC (expected 7)"; hshow; fi
+hscan "$d" SHIM_MODE=none PATH="$tmp/shim:$PATH"
+if [ "$HRC" = 0 ]; then ok "Y7c control: the shim without a mode changes nothing for H (exit 0)"; else nok "Y7c H shim control rc=$HRC"; hshow; fi
+hscan "$d" SHIM_MODE=warn_catfile PATH="$tmp/shim:$PATH"
+if [ "$HRC" = 7 ] && grep -q 'wrote to stderr' "$tmp/herr"; then ok "Y8 H: git writes a warning while the commit objects are read: exit 7"; else nok "Y8 H warn_catfile: rc=$HRC (expected 7)"; hshow; fi
+SHIMDIR="$tmp/shim" scan "$d" SHIM_MODE=types_wrong
+if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out" && nopass; then ok "Y7 S: a listed object whose type is not commit: exit 3 INCONCLUSIVE"; else nok "Y7 S types_wrong: rc=$RC (expected 3)"; show; fi
 d="$tmp/y_coll"; base "$d"; git -C "$d" update-ref refs/fetched/messages/x HEAD
 hscan "$d"; if [ "$HRC" = 7 ] && grep -q 'refs/fetched/messages/' "$tmp/herr"; then ok "Y6 H: a mirror that already holds refs/fetched/messages/: exit 7"; else nok "Y6 messages collision: rc=$HRC (expected 7)"; hshow; fi
 
