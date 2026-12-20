@@ -160,7 +160,7 @@ disclosures of what went wrong while producing it): [`evidence/r8_2026-12-16/`](
 
 ## Review round 9 (structural changes)
 
-- Gate comparison (B): the default base also uses the pre-pull commit (`CONSTITUTION_UPDATE_OLD_REF`, `ORIG_HEAD`, each
+- Gate comparison (B): the default base also uses the pre-pull commit (`--pre-update-ref`, `ORIG_HEAD`, each
   only when a strict ancestor of HEAD). A comparison of HEAD with itself is BLIND, never PASS. Consequence: a sweep on an
   already-published checkout with no pre-pull ref reports BLIND.
 - Literal fallbacks (C): a number that substitutes for a failed measurement is now reported as kind `fallback` and is never
@@ -216,3 +216,5 @@ Documents of this directory that no other section links, listed so none is an or
 - Evidence of review round 4 (dynlim_r3 fixes): the final runs [`evidence/r2_2026-12-18/final_runs/README.md`](evidence/r2_2026-12-18/final_runs/README.md) and the mutants run for review r1 [`evidence/r2_2026-12-18/mutants/README.md`](evidence/r2_2026-12-18/mutants/README.md).
 - Evidence of review rounds 5, 6 and 8: [`evidence/r5_2026-12-15/README.md`](evidence/r5_2026-12-15/README.md), [`evidence/r6_2026-12-15/README.md`](evidence/r6_2026-12-15/README.md), [`evidence/r8_2026-12-16/README.md`](evidence/r8_2026-12-16/README.md).
 - The gate's own guide: [`cm_host_limits_derived`](../scripts/cm_host_limits_derived.md).
+
+Pending items of the main-gates branch (ORIG_HEAD base, two tool files awaiting an operator decision): [pending_main_gates.md](pending_main_gates.md).
