@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 11 |
+| Revision | 13 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-20T14:27:06Z |
+| Last modified | 2026-12-20T22:50:00Z |
 | Status | draft |
-| Status summary | Revision 11 (g6 round-2 follow-up N2): the P2-9 and R3-C bullets now describe the gate as it is after the merge of task/triage-g6-ledger-v2 (no `PDF-TOOL`, R3-C closed). Revision 10 (review r3, round 4): the probe's no-`timeout` branch reads the tool's exit status, kills the child's whole process group and accepts a fractional `SD_PROBE_TIMEOUT`; an invalid `SD_PROBE_TIMEOUT` or an unusable `TMPDIR` is refused with its own message (never "install poppler"); the setup.sh step-1b stop is proved by its message and a before/after fingerprint; suite 259 assertions, fallback and configuration cases added. Revision 9 (review r2, round 3): content-verified probe in all entry paths incl. the installer, 190 assertions, open decisions listed. Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (63 assertions, every entry path, as recorded at that revision). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
+| Status summary | Revision 13 (merge of main 95d3cd4c; the exported-document gate rows are on-demand only, matching the recorded 2026-12-18 operator decision). Revision 11 (g6 round-2 follow-up N2): the P2-9 and R3-C bullets now describe the gate as it is after the merge of task/triage-g6-ledger-v2 (no `PDF-TOOL`, R3-C closed). Revision 10 (review r3, round 4): the probe's no-`timeout` branch reads the tool's exit status, kills the child's whole process group and accepts a fractional `SD_PROBE_TIMEOUT`; an invalid `SD_PROBE_TIMEOUT` or an unusable `TMPDIR` is refused with its own message (never "install poppler"); the setup.sh step-1b stop is proved by its message and a before/after fingerprint; suite 259 assertions, fallback and configuration cases added. Revision 9 (review r2, round 3): content-verified probe in all entry paths incl. the installer, 190 assertions, open decisions listed. Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (63 assertions, every entry path, as recorded at that revision). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Any git project that wants to inherit the Helix Constitution. |
 | Issues | none |
@@ -57,11 +57,14 @@ curl -fsSL https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/
 curl -fsSL https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/setup.sh | bash -s -- --yes --no-index
 ```
 
-`scripts/install.sh` is a tiny forwarder for people who expect that name; it runs the `setup.sh` next to it, or downloads `setup.sh` from the same base URL (override with `HELIX_SETUP_BASE_URL`), checks that the download is complete and parses, and then runs it:
+`scripts/install.sh` is a tiny forwarder for people who expect that name; it runs the `setup.sh` next to it, or downloads `setup.sh` from the same base URL (override with `HELIX_SETUP_BASE_URL`), checks that the download is complete and parses, verifies its sha256 against a pin (`HELIX_SETUP_SHA256`, else the constant `HI_SETUP_SHA256` that the release engine sets at tag time; no pin or a mismatch exits 68 and runs nothing, CON-650), and then runs that verified file:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/<TAG>/scripts/install.sh \
+  | HELIX_SETUP_BASE_URL=https://raw.githubusercontent.com/HelixDevelopment/HelixConstitution/<TAG>/scripts HELIX_SETUP_SHA256=<DIGEST> bash
 ```
+
+`<TAG>` is a release tag cut after CON-650 landed (none exists yet) and `<DIGEST>` the sha256 of that tag's `scripts/setup.sh`, published with the release (none is published yet). The base URL must name the same tag: it defaults to `main`, whose `setup.sh` differs, so the digest alone would exit 68. Every older tag's `install.sh` has no check: it ignores `HELIX_SETUP_SHA256` and runs `main`'s `setup.sh` unverified, so until a tag with the check and a published digest exists there is no verified one-liner; use a checkout (`bash scripts/install.sh`) or the inspect-first form below. The same URL with `main` is UNPINNED and exits 68 (nothing downloaded or run). The pin is only as strong as the channel `install.sh` arrives by (same raw host = no protection against that host's compromise), `HELIX_SETUP_SHA256`, `HELIX_SETUP_BASE_URL`, `PATH` and `BASH_ENV` are trusted inputs, and a `setup.sh` next to `install.sh` is run unpinned; CON-650 stays open until the release engine writes the digest at tag time (CON-PENDING-INSTALLSH-RELEASE-PIN, placeholder id). Details: `docs/scripts/install.md`.
 
 Inspect before you run (recommended on a machine you care about):
 
@@ -113,6 +116,7 @@ The mirror list is the one in `scripts/install_constitution.sh` (GitHub first, t
 | 64 | The entry sentinel is missing (a truncated download); nothing was done. |
 | 66 | `install.sh`: neither curl nor wget is available. |
 | 67 | `install.sh`: the download failed or is incomplete or does not parse; nothing was run. |
+| 68 | `install.sh`: no usable `setup.sh` pin, no sha256 tool, or a digest mismatch; nothing was run (CON-650). |
 | 130, 143 | Interrupted. Nothing is rolled back; re-running is safe. A signal that reaches `install.sh` is forwarded to `setup.sh`, and the private temp directory (the downloaded script) and any carrier temp file are removed. |
 
 ## Files it creates or changes

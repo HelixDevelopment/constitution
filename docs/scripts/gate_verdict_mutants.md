@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-19T00:00:00Z |
+| Last modified | 2026-12-20T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -36,3 +36,7 @@ A Python generator writes one mutated copy per occurrence into a temp directory,
 
 ## Related scripts
 `tests/test_gate_verdict_suite.sh`, `tests/gates/test_gate_ledger_verdict_rc.sh`, `tests/gates/test_source_hash.sh`.
+
+## Bare mode
+
+Run with no arguments it prints a usage line on stdout and exits 64 (EX_USAGE), reading, creating and running nothing. 64 is distinct from the verdict statuses (0 all killed, 1 survivor, 2 setup or blind). Pinned by `tests/gates/test_gate_tool_bare_modes.sh`, of which this tool is a `member` in `config/full_suite_manifest.tsv`.

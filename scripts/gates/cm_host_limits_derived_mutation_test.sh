@@ -242,6 +242,19 @@ git -C "$sb/f70" update-ref ORIG_HEAD "$other"                                  
 cp -a "$sb/f64" "$sb/f71"                                                                # G71: origin/main shares no history with HEAD
 other71="$(git -C "$sb/f71" -c user.email=t@t -c user.name=t commit-tree -m unrelated "$(git -C "$sb/f71" rev-parse 'HEAD^{tree}')")"
 git -C "$sb/f71" update-ref refs/remotes/origin/main "$other71"
+# G80-G81 (review r1 F1, round 2): a re-grown ratchet. C adds two identical literals (row count 2), D ratchets to one (the
+# published trunk), HEAD re-adds the second. The ambient CONSTITUTION_UPDATE_OLD_REF (an OLD ancestor) used to move the
+# base to C and turn this FAIL into a PASS; the env value is now never read (only --pre-update-ref is).
+mkdir -p "$sb/f80/scripts" "$sb/f80/config/host_limits"; printf '%s\n' "$clean" > "$sb/f80/scripts/a.sh"
+printf '%s\n' "$ctl" > "$sb/f80/scripts/control.sh"; : > "$sb/f80/config/host_limits/baseline.tsv"
+git -C "$sb/f80" init -q -b main && gc "$sb/f80" add -A && gc "$sb/f80" commit -qm base
+printf '%s\n' "$clean" "$tl" "$tl" > "$sb/f80/scripts/a.sh"; printf 'scripts/a.sh\ttimeout\t%s\t2\n' "$tl" > "$sb/f80/config/host_limits/baseline.tsv"
+gc "$sb/f80" add -A; gc "$sb/f80" commit -qm C; c80="$(git -C "$sb/f80" rev-parse HEAD)"
+printf '%s\n' "$clean" "$tl" > "$sb/f80/scripts/a.sh"; printf 'scripts/a.sh\ttimeout\t%s\t1\n' "$tl" > "$sb/f80/config/host_limits/baseline.tsv"
+gc "$sb/f80" add -A; gc "$sb/f80" commit -qm D; d80="$(git -C "$sb/f80" rev-parse HEAD)"
+printf '%s\n' "$clean" "$tl" "$tl" > "$sb/f80/scripts/a.sh"; printf 'scripts/a.sh\ttimeout\t%s\t2\n' "$tl" > "$sb/f80/config/host_limits/baseline.tsv"
+gc "$sb/f80" add -A; gc "$sb/f80" commit -qm E
+mkremote "$sb/f80" origin main "$d80"
 # G38: another repository whose index lists a file the scanned tree does not have
 mkdir -p "$sb/f38/scripts"; printf 'y=1\n' > "$sb/f38/scripts/only_in_f38.sh"
 git -C "$sb/f38" init -q -b other && gc "$sb/f38" add -A && gc "$sb/f38" commit -qm o
@@ -456,7 +469,7 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have m
   bash "$g" --root "$sb/f66" > "$sb/g66.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW.*(base-ref 1, now 1)\|^BASELINE-GREW.*base-ref 0, now 1' "$sb/g66.out" && o="${o}u"
   bash "$g" --root "$sb/f67" > "$sb/g67.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g67.out" && o="${o}w"
   bash "$g" --root "$sb/f68" > "$sb/g68.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g68.out" && grep -q "and the pre-update commit(s) $base62 = $base62\$" "$sb/g68.out" && o="${o}i"
-  CONSTITUTION_UPDATE_OLD_REF="$base62" bash "$g" --root "$sb/f69" > "$sb/g69.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g69.out" && o="${o}j"
+  bash "$g" --pre-update-ref "$base62" --root "$sb/f69" > "$sb/g69.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g69.out" && o="${o}j"
   env -u CONSTITUTION_UPDATE_OLD_REF bash "$g" --root "$sb/f70" > "$sb/g70.out" 2>&1; o="$o $?"; grep -q '^BASE-IS-HEAD:' "$sb/g70.out" && o="${o}k"
   env -u CONSTITUTION_UPDATE_OLD_REF bash "$g" --root "$sb/f71" > "$sb/g71.out" 2>&1; o="$o $?"; grep -q 'no common ancestor of HEAD' "$sb/g71.out" && o="${o}a"
   h 72 c '^NEW-LITERAL.*scripts/a.sh:6' --no-base-ref --root "$sb/f72" --baseline "$sb/empty.tsv"
@@ -465,9 +478,11 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have m
   h 75 f '^VERDICT: PASS' --no-base-ref --root "$sb/f75" --baseline "$sb/empty.tsv"
   h 76 g '^EXEMPT-NEW.scripts/a.sh:6.timeout.annotated:constant' --root "$sb/f76" --base-ref HEAD~1
   h 77 j '^EXEMPT-NEW: 0 exemption line' --root "$sb/f77" --base-ref HEAD~1
+  env -u CONSTITUTION_UPDATE_OLD_REF bash "$g" --root "$sb/f80" > "$sb/g80.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g80.out" && o="${o}m"
+  CONSTITUTION_UPDATE_OLD_REF="$c80" bash "$g" --root "$sb/f80" > "$sb/g81.out" 2>&1; o="$o $?"; grep -q '^BASELINE-GREW' "$sb/g81.out" && ! grep -q '^VERDICT: PASS' "$sb/g81.out" && o="${o}n"
   printf '%s' "${o# }"
 }
-want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 2p 1o 1u 1w 1i 1j 2k 2a 1c 1d 1e 0f 0g 0j"
+want="0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 2p 1o 1u 1w 1i 1j 2k 2a 1c 1d 1e 0f 0g 0j 1m 1n"
 mkgate "$sb/gold"; got="$(run_cases "$sb/gold")"
 fail=0
 if [ "$got" = "$want" ] && grep -q 'NEW-LITERAL.*scripts/a.sh:6.*timeout' "$sb/g2.out"; then echo "GOLD  cases=$got (want $want), G2 names the line"
@@ -680,8 +695,9 @@ GATE = [
     ("R8-G1 only the first remote trunk ref is used", [('merge-base --octopus HEAD ${trunks[@]+"${trunks[@]}"} ${pre[@]+"${pre[@]}"} 2>/dev/null', 'merge-base --octopus HEAD ${trunks[0]+"${trunks[0]}"} ${pre[@]+"${pre[@]}"} 2>/dev/null')]),
     ("R9-B1 an empty comparison passes", [('if [ "$base_is_head" -eq 1 ] && [ "$rc" -eq 0 ]; then', 'if false; then')]),
     ("R9-B2 the pre-update commits are ignored", [('&& pre+=("$_c")', '&& :')]),
-    ("R9-B3 ORIG_HEAD ignored", [('for _b in "${CONSTITUTION_UPDATE_OLD_REF:-}" ORIG_HEAD; do', 'for _b in "${CONSTITUTION_UPDATE_OLD_REF:-}"; do')]),
-    ("R9-B4 the update-range env ignored", [('for _b in "${CONSTITUTION_UPDATE_OLD_REF:-}" ORIG_HEAD; do', 'for _b in ORIG_HEAD; do')]),
+    ("R9-B3 ORIG_HEAD ignored", [('for _b in "$pre_update_ref" ORIG_HEAD; do', 'for _b in "$pre_update_ref"; do')]),
+    ("R9-B4 the --pre-update-ref flag ignored", [('for _b in "$pre_update_ref" ORIG_HEAD; do', 'for _b in ORIG_HEAD; do')]),
+    ("R2-F1 the ambient update-range env read back", [('for _b in "$pre_update_ref" ORIG_HEAD; do', 'for _b in "${pre_update_ref:-${CONSTITUTION_UPDATE_OLD_REF:-}}" ORIG_HEAD; do')]),
     ("R9-B5 a non-ancestor pre-update commit is used", [('git -C "$root" merge-base --is-ancestor "$_c" "$_head" 2>/dev/null && pre+=', 'true && pre+=')]),
     ("R8-G3 BASE-IS-HEAD never detected", [('[ -n "$_bc" ] && [ "$_bc" = "$_hc" ] && base_is_head=1', ':')]),
     ("R8-G5 remote trunk refs ignored", [('"refs/remotes/$_r/$_b^{commit}" >/dev/null', '"refs/remotes/$_r/zz$_b^{commit}" >/dev/null')]),
