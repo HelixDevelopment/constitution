@@ -33,11 +33,11 @@ RM5	' "+refs/replace/*:refs/fetched/r$i/replace/*"'	''
 RM6	' refs/replace/ refs/fetched/ >'	' refs/replace/ >'
 RM7	' || $1 ~ /^refs\\/fetched\\/r[0-9]+\\/replace\\//'	''
 RM8	'rh=$(wc -l < "$RPL")'	'rh=0'
-RM9	' || [ "$rh" -gt 0 ]; then exit 1; fi'	'; then exit 1; fi'
+RM9	' || [ "$rh" -gt 0 ] || [ "$nch" -gt 0 ]; then exit 1; fi'	' || [ "$nch" -gt 0 ]; then exit 1; fi'
 RM10	'hdr[0] != b or hdr[1] != b"blob" or not'	'hdr[0] != b or not'
 RM11	'"$WORK/refs.tsv" > "$RPL"'	'"$WORK/refs.tsv" > "$RPL.x"; : > "$RPL"'
 RM12	'echo "replace refs: $rh -> $RPL'	': "replace refs: $rh -> $RPL'
-RM13	'[ "$rh" -gt 0 ]; then exit 1; fi'	'[ "$rh" -gt 1 ]; then exit 1; fi'
+RM13	'[ "$rh" -gt 0 ] || [ "$nch" -gt 0 ]; then exit 1; fi'	'[ "$rh" -gt 1 ] || [ "$nch" -gt 0 ]; then exit 1; fi'
 RM14	"%(objectname)%09%(objecttype)'"	"%(objectname)'"
 EOF
 

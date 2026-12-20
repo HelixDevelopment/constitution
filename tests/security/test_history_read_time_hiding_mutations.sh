@@ -32,9 +32,9 @@ AM7@@1@@S@@glrs_attr_selfcheck; _glrs_sc=$?@@_glrs_sc=0
 AM8@@1@@S@@[ "${nn}" -lt 1 ] || @@
 AM9@@1@@S@@[ "${nt}" -lt 1 ] || @@
 AM10@@1@@S@@[ "${nm}" -lt 1 ] || @@
-AM11@@0@@S@@export GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null@@export GIT_SHALLOW_FILE=/dev/null
-AM12@@0@@S@@export GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null@@export GIT_GRAFT_FILE=/dev/null/no-grafts
-AM13@@0@@S@@export GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null@@export GIT_GRAFT_FILE=/dev/null GIT_SHALLOW_FILE=/dev/null
+AM11@@0@@S@@export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null@@export GIT_NO_REPLACE_OBJECTS=1 GIT_SHALLOW_FILE=/dev/null
+AM12@@0@@S@@export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null@@export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts
+AM13@@0@@S@@export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null@@export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null GIT_SHALLOW_FILE=/dev/null
 AM14@@0@@S@@if [ "${_glrs_nogit}" = 0 ]; then@@if false; then
 AM15@@1@@S@@    echo "INCONCLUSIVE: gitleaks scan not trusted (attribute control needles failed)"<NL>    exit 3@@    echo "INCONCLUSIVE: gitleaks scan not trusted (attribute control needles failed)"<NL>    exit 0
 AM16@@0@@S@@    safe_rm_rf "${sc:?}" || gl_err "cleanup refused for ${sc}"@@    :

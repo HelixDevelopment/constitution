@@ -61,6 +61,10 @@ git -C "$RC_" replace "$c1" "$alt"
 # (d) clean repository with a harmless replace ref (clean blob -> other clean blob), no secret anywhere
 RH="$tmp/rharmless"; git init -q "$RH"; echo hello > "$RH/a.txt"; git -C "$RH" add a.txt; git -C "$RH" commit -qm a
 hb=$(git -C "$RH" rev-parse HEAD:a.txt); git -C "$RH" replace "$hb" "$(printf 'other\n' | git -C "$RH" hash-object -w --stdin)"
+# (d2) clean repository with a harmless COMMIT -> commit replace ref (no non-commit ref, no secret): only the replace-ref count can make it exit 1
+RHC="$tmp/rharmlesscommit"; git init -q "$RHC"; echo hello > "$RHC/a.txt"; git -C "$RHC" add a.txt; git -C "$RHC" commit -qm a
+echo two > "$RHC/b.txt"; git -C "$RHC" add b.txt; git -C "$RHC" commit -qm b
+git -C "$RHC" replace "$(git -C "$RHC" rev-parse HEAD)" "$(git -C "$RHC" rev-parse HEAD~1)"
 # (e) clean repository, no replace ref
 CL="$tmp/clean"; git init -q "$CL"; echo hello > "$CL/a.txt"; git -C "$CL" add a.txt; git -C "$CL" commit -qm a
 for r in "$RB" "$RT" "$RC_" "$RH"; do
@@ -119,6 +123,9 @@ RUN_ENV=(); run --exact-only --keys-file "$KF" "$RH"
 check "a harmless replace ref with no secret anywhere: exit 1 (replace ref to classify), MYKEY=0" '[ $RC -eq 1 ] && [ "$(kcount MYKEY)" = 0 ] && [ "$(rcount)" = 1 ]'
 RUN_ENV=(); run "$RH"
 check "same, scanner pass: exit 1 with findings=0 (only the replace ref)" '[ $RC -eq 1 ] && grep -q "findings=0" "$tmp/out" && [ "$(rcount)" = 1 ]'
+
+RUN_ENV=(); run "$RHC"
+check "a harmless commit-to-commit replace ref alone: exit 1 (rh=1, no non-commit ref, findings=0)" '[ $RC -eq 1 ] && grep -q "findings=0" "$tmp/out" && grep -q "non-commit refs: 0" "$tmp/out" && [ "$(rcount)" = 1 ]'
 
 # ---- replace ref carried by a second remote --------------------------------------------------------
 RUN_ENV=(); run --exact-only --keys-file "$KF" "$CL" "$RB"

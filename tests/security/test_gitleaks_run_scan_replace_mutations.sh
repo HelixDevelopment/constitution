@@ -36,16 +36,16 @@ SEL=" $* "; NSEL=$#
 # id <TAB> kind (K = must be killed, E = equivalent, must survive) <TAB> then pairs of
 # python reprs: old <TAB> new [<TAB> old2 <TAB> new2]
 cat > "$tmp/mutants.tsv" <<'EOF'
-GM1	K	'export GIT_NO_REPLACE_OBJECTS=1\n'	''
-GM2	K	'export GIT_NO_REPLACE_OBJECTS=1\n'	'GIT_NO_REPLACE_OBJECTS=1\n'
-GM3	K	'export GIT_NO_REPLACE_OBJECTS=1\n'	''	'set -uo pipefail\n'	'set -uo pipefail\nexport GIT_NO_REPLACE_OBJECTS=1\n'
-GM4	K	'export GIT_NO_REPLACE_OBJECTS=1\n'	'export GIT_NO_REPLACE_OBJECT=1\n'
+GM1	K	'export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'	''
+GM2	K	'export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'	'GIT_NO_REPLACE_OBJECTS=1\n'
+GM3	K	'export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'	''	'set -uo pipefail\n'	'set -uo pipefail\nexport GIT_NO_REPLACE_OBJECTS=1\n'
+GM4	K	'export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'	'export GIT_NO_REPLACE_OBJECT=1\n'
 GM5	K	'( cd "${ROOT}" && gitleaks detect'	'( cd "${ROOT}" && env -u GIT_NO_REPLACE_OBJECTS gitleaks detect'
-GM6	K	'gl_log "running gitleaks detect'	'unset GIT_NO_REPLACE_OBJECTS; gl_log "running gitleaks detect'
-GM7	K	'export GIT_NO_REPLACE_OBJECTS=1\n'	'( export GIT_NO_REPLACE_OBJECTS=1 )\n'
-GM8	K	'export GIT_NO_REPLACE_OBJECTS=1\n'	''	'SCAN_RC=$?\n'	'SCAN_RC=$?\nexport GIT_NO_REPLACE_OBJECTS=1\n'
-GE1	E	'export GIT_NO_REPLACE_OBJECTS=1\n'	'export GIT_NO_REPLACE_OBJECTS=0\n'
-GE2	E	'export GIT_NO_REPLACE_OBJECTS=1\n'	'export GIT_NO_REPLACE_OBJECTS=\n'
+GM6	K	'gl_log "running gitleaks detect over git log --all'	'unset GIT_NO_REPLACE_OBJECTS; gl_log "running gitleaks detect over git log --all'
+GM7	K	'export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'	'( export GIT_NO_REPLACE_OBJECTS=1 )\n'
+GM8	K	'export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'	''	'SCAN_RC=$?\n'	'SCAN_RC=$?\nexport GIT_NO_REPLACE_OBJECTS=1\n'
+GE1	E	'export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'	'export GIT_NO_REPLACE_OBJECTS=0 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'
+GE2	E	'export GIT_NO_REPLACE_OBJECTS=1 GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'	'export GIT_NO_REPLACE_OBJECTS= GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null\n'
 EOF
 
 mutate(){ # writes $DST from $SRC with the given (old,new) pairs; exit 3 = BROKEN
