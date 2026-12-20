@@ -2104,6 +2104,78 @@ hi_print_plan() {
   printf 'push: never\nbackups: %s/%s/<stamp>/\n=== end of plan ===\n\n' "$O_ROOT" "$HI_BACKUP_ROOT"
 }
 
+# >>> SD_PDFTOTEXT_PROBE v2 (byte-identical in every copy: scripts/lib/setup_dependencies.sh, scripts/post_update_hook.sh,
+# scripts/setup.sh, scripts/install_constitution.sh; tests/deps/test_pdftotext_setup_dependency.sh compares their sha256)
+# sd_pdftotext_usable: exit 0 only when `pdftotext` is an executable regular file on PATH that EXTRACTS a per-run random
+# token from a tiny embedded PDF within SD_PROBE_TIMEOUT seconds (positive number, default 10). Nothing else counts: a stub
+# that prints nothing, prints another text, exits non-zero, crashes, hangs, or only answers `-v` is absent (§11.4.201(11),
+# §11.4.289). Exit 1 = the tool is absent/unusable; exit 2 = the CHECK could not run (invalid SD_PROBE_TIMEOUT, no usable
+# temporary directory; the cause is in SD_PROBE_WHY), which is a problem of the host environment, never of the tool.
+# Only its own temporary directory is written (and removed on every path). A timeout kills the probe's own child and, on the
+# no-`timeout` branch, the child's whole process group (never a group id <= 1).
+sd_pdftotext_usable() {
+    local pt tmp tok body pdf o rc=0 t="${SD_PROBE_TIMEOUT:-10}" tm lim pid w
+    SD_PROBE_WHY=""
+    pt="$(type -P -- pdftotext 2>/dev/null)" || return 1
+    { [ -n "$pt" ] && [ -f "$pt" ] && [ -x "$pt" ]; } || return 1
+    case "$t" in ''|*[!0-9.]*|*.*.*|.|*.) lim="" ;; *) lim="$(awk -v t="$t" 'BEGIN { if (t + 0 > 0) printf "%d", t * 5 + 0.999 }' 2>/dev/null)" ;; esac
+    if [ -z "$lim" ] || [ "$lim" -lt 1 ] 2>/dev/null; then
+        SD_PROBE_WHY="SD_PROBE_TIMEOUT='$t' is not a positive number of seconds (0 would disable the time bound)"; return 2
+    fi
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/sdprobe.XXXXXX" 2>/dev/null)" && [ -d "$tmp" ] \
+        || { SD_PROBE_WHY="cannot create a temporary directory under '${TMPDIR:-/tmp}' (TMPDIR missing or not writable)"; return 2; }
+    tok="HLX${RANDOM}${RANDOM}${RANDOM}X$$"
+    body="BT /F1 12 Tf 72 700 Td ($tok) Tj ET"
+    pdf="$tmp/p.pdf"; o="$tmp/o.txt"
+    printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length %d>>stream\n%s\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' "${#body}" "$body" > "$pdf" 2>/dev/null \
+        || { SD_PROBE_WHY="cannot write the test PDF under '$tmp'"; rm -f -- "${pdf:?}" 2>/dev/null; rmdir -- "${tmp:?}" 2>/dev/null; return 2; }
+    if [ "$rc" = 0 ]; then
+        tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""
+        if [ -n "$tm" ]; then
+            { "$tm" -k 1 "$t" "$pt" -q "$pdf" - >"$o" 2>/dev/null </dev/null; } 2>/dev/null || rc=$?
+        else
+            # no timeout/gtimeout: poll in a job-control subshell so the child leads its own process group
+            ( set -m; "$pt" -q "$pdf" - >"$o" 2>/dev/null </dev/null & pid=$!
+              w=0; while kill -0 "$pid" 2>/dev/null && [ "$w" -lt "$lim" ]; do sleep 0.2; w=$((w + 1)); done
+              if kill -0 "$pid" 2>/dev/null; then
+                  if [ "$pid" -gt 1 ]; then kill -9 -- "-$pid" 2>/dev/null || kill -9 "$pid" 2>/dev/null; fi
+                  wait "$pid" 2>/dev/null; exit 124
+              fi
+              wait "$pid"; w=$?; exit "$w" ) 2>/dev/null || rc=$?
+        fi
+    fi
+    if [ "$rc" = 0 ]; then grep -qF -- "$tok" "$o" 2>/dev/null || rc=1; fi
+    rm -f -- "${pdf:?}" "${o:?}" 2>/dev/null; rmdir -- "${tmp:?}" 2>/dev/null
+    [ "$rc" = 0 ]
+}
+# <<< SD_PDFTOTEXT_PROBE v2
+
+# hi_require_pdftotext: poppler's pdftotext is a hard setup dependency (recorded operator decision 2026-12-18: error on
+# pull). The installer runs setup.sh / the updater, and both stop on it, so it is checked here FIRST, before a lock, a backup,
+# a clone or any other write, and in --dry-run too (a dry run must not call a host ready that the real run would stop on).
+# Same declared modes as setup.sh (CONSTITUTION_RULES_SWEEP=rules-only|off are not checked; this implementation's reading,
+# not a recorded decision) and the same six install lines. Exit 3 here = the installer's preflight class.
+hi_require_pdftotext() {
+  case "${CONSTITUTION_RULES_SWEEP:-full}" in rules-only|off) return 0 ;; esac
+  local prc=0
+  sd_pdftotext_usable || prc=$?
+  [ "$prc" = 0 ] && return 0
+  if [ "$prc" = 2 ]; then
+    hi_err "the setup dependency check for 'pdftotext' (poppler) could not run: ${SD_PROBE_WHY:-unknown cause}. Nothing was changed."
+    hi_err "  This is a problem of this host's environment, not of the tool: fix it and re-run."
+    return 3
+  fi
+  hi_err "'pdftotext' (poppler) is a setup dependency of the constitution and was not found on PATH, or it did not extract text from a test PDF. Nothing was changed."
+  hi_err "  The document-export validation (§11.4.168) reads PDF exports with it. Install the package that provides it, then re-run:"
+  hi_err "  Debian / Ubuntu : sudo apt-get install poppler-utils"
+  hi_err "  Fedora / RHEL   : sudo dnf install poppler-utils"
+  hi_err "  Arch            : sudo pacman -S poppler"
+  hi_err "  openSUSE        : sudo zypper install poppler-tools"
+  hi_err "  Alpine          : sudo apk add poppler-utils"
+  hi_err "  macOS (Homebrew): brew install poppler"
+  return 3
+}
+
 # ───────────────────────────── main ─────────────────────────────
 main() {
   if [ "${HELIX_INSTALLER_LIB_MODE:-}" = 1 ]; then   # test switch: only a SOURCED copy stops here
@@ -2156,6 +2228,7 @@ main() {
     detect-layout) hi_layout "$O_ROOT"; exit 0 ;;
     restore) hi_restore; exit $? ;;
   esac
+  hi_require_pdftotext || exit 3   # before any lock, backup, clone or write; --dry-run included
   # Private by default: backups, agent transcripts and reports are readable by the user only. Work on
   # project content (clone, checkout, setup.sh, the agent) runs with the user's own umask (hi_user_umask).
   HI_UMASK0="$(umask)"; umask 077

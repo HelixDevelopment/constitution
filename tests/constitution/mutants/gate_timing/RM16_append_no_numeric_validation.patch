@@ -1,0 +1,11 @@
+--- a/scripts/lib/gate_timing_store.sh
++++ b/scripts/lib/gate_timing_store.sh
+@@ -87,7 +87,7 @@
+ 
+ gts_append() {
+     local f="${1:?}" id="$2" kind="$3" runner="$4" tier="$5" verdict="$6" rc="$7" wall="$8" tmo="$9" head="${10:-unknown}" ts line
+-    gts_uint "$rc" 255 && gts_uint "$wall" && gts_uint "$tmo" || return 1
++    :
+     ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+     line="$(printf '{"ts":"%s","check_id":"%s","kind":"%s","runner":"%s","tier":"%s","verdict":"%s","rc":%s,"wall_ms":%s,"timeout_s":%s,"head":"%s"}' \
+         "$ts" "$(gts_json_escape "$id")" "$(gts_json_escape "$kind")" "$(gts_json_escape "$runner")" \

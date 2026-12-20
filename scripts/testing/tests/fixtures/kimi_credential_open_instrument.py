@@ -16,7 +16,7 @@ import pathlib
 import sys
 import tempfile
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2]))
 from kimi_matrix import cli  # noqa: E402
 
 SEEN = []
@@ -60,7 +60,7 @@ def main(argv):
         print("BLIND: the instrument did not see its control needle", file=sys.stderr)
         return 2
     rc = cli.main(cli_args)
-    rec = {"producer": "scripts/testing/tests/kimi_credential_open_instrument.py", "cli_rc": rc,
+    rec = {"producer": "scripts/testing/tests/fixtures/kimi_credential_open_instrument.py", "cli_rc": rc,
            "control_needle_seen": control, "roots_count": len(roots),
            "credential_opens_under_roots": len(SEEN), "paths": sorted(set(SEEN))}
     out.write_text(json.dumps(rec, indent=2, sort_keys=True) + "\n")

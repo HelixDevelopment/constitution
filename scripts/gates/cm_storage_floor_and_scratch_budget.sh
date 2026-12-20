@@ -166,8 +166,14 @@ if [ -r "$LIB" ]; then
     TOTAL_BYTES="$( df -B1 --output=size -- "$TD" 2>/dev/null | awk 'NR==2{print $1}' | tr -d '[:space:]' )"
     case "${TOTAL_BYTES:-}" in
         ''|*[!0-9]*) say "skip (honest, §11.4.3): df could not report the volume total, so the percent-floor value is unassertable on this host" ;;
-        *) probe_value "STORAGE_FLOOR_PCT=5 of the measured total ($TOTAL_BYTES)" \
-               "$(( TOTAL_BYTES * 5 / 100 ))" "STORAGE_FLOOR_PCT=5 storage_floor_bytes '$TD'" ;;
+        *) if [ "${#TOTAL_BYTES}" -gt 18 ] || [ "$(( 10#$TOTAL_BYTES ))" -gt $(( 9223372036854775807 / 5 )) ]; then
+               # R3-7 / review hdr_s4 F5: the library refuses a percentage floor whose product total x pct would not fit 2^63, and a longer number
+               # does not fit a shell integer at all; the oracle never computes on either (its percentage is 5, so the bound is 2^63/5)
+               say "skip (honest, §11.4.3): df reported a volume total above 2^63/5 bytes (or of more than 18 digits), so the percent-floor value is unassertable on this host"
+           else
+               probe_value "STORAGE_FLOOR_PCT=5 of the measured total ($TOTAL_BYTES)" \
+                   "$(( 10#$TOTAL_BYTES * 5 / 100 ))" "STORAGE_FLOOR_PCT=5 storage_floor_bytes '$TD'"
+           fi ;;
     esac
 
     # 5. no clone or worktree in scratch -------------------------------------

@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 30
-**Last modified:** 2026-12-19T17:00:00Z
+**Revision:** 31
+**Last modified:** 2026-12-20T14:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -296,6 +296,7 @@ Each of these patches a private copy of one CodeGraph release; none edits the sh
 | [storage_budget](storage_budget.md) | Companion to §12's four independent host-exhaustion axes — the DISK budget implementation. |
 | [token_efficiency_lib](token_efficiency_lib.md) | §11.4.141 M5+M6 implementation. |
 | [scoped_read](scoped_read.md) | §11.4.141 M4 implementation. |
+| [scratch_root](scratch_root.md) | Companion to `scratch_root.sh` / `scratch_root.py`: a private scratch base chosen by a declared rule, with cleanup, and the signal-guarded mutation runner. |
 | [context_compactor](context_compactor.md) | §11.4.141 M7 implementation. |
 | [enable_prompt_caching_check](enable_prompt_caching_check.md) | §11.4.141 Measure M1: confirms the governance-prefix prompt cache is warm, from `cache_read_input_tokens` on the governance-bearing turns. |
 | [filter_prompt_history](filter_prompt_history.md) | Searches every Claude Code prompt executed for the project and saves the matches, as full multi-line prompts, to a Markdown report. |

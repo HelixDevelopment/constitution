@@ -1,0 +1,11 @@
+--- a/scripts/lib/gate_timing_store.sh
++++ b/scripts/lib/gate_timing_store.sh
+@@ -82,7 +82,7 @@
+     man="$root/config/full_suite_manifest.tsv"
+     [ -r "$man" ] || { printf 'untiered'; return 0; }
+     t="$(awk -F'\t' -v p="${runner#"$root"/}" '$1==p && $1 !~ /^#/ && $3=="entry" {print $4; exit}' "$man")"
+-    case "$t" in default|heavy) printf '%s' "$t" ;; *) printf 'untiered' ;; esac
++    case "$t" in default|heavy) printf 'untiered' ;; *) printf 'untiered' ;; esac
+ }
+ 
+ gts_append() {
