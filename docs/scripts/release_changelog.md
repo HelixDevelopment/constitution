@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T14:04:15Z |
+| Last modified | 2026-12-15T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -99,8 +99,12 @@ The last line is the determinism assertion: two derivations of the same range mu
 ## Internal behaviour
 
 1. `tag_exists()` resolves `refs/tags/<tag>`; absence short-circuits to exit `1` before any git work.
-2. `previous_tag()` runs `git describe --abbrev=0 --tags <tag>^` — the nearest **ancestor** tag, deliberately
-   excluding the tag itself so a re-run after a tag move cannot silently produce an empty range.
+2. `previous_tag()` runs `git describe --abbrev=0 --tags --match '<line>[0-9]*' <tag>^` — the nearest **ancestor**
+   tag of the same release line, deliberately excluding the tag itself so a re-run after a tag move cannot silently
+   produce an empty range. The line is the tag's text before its first digit (`helixconstitution-v` for
+   `helixconstitution-v74-pre-2`), with wildmatch metacharacters escaped. Without the `--match`, a nearer `backup/*`
+   snapshot or another prefix's tag was named the previous release (review O-3, CON-PENDING-V74-PRE-N). A tag with no digit has no
+   line and keeps the unscoped lookup.
 3. `parse_commits()` reads one record per commit via a `%H%x1f%s%x1f%b%x1f%aI%x1e` format (unit separator
    between fields, record separator between commits) so subjects and bodies containing newlines survive intact.
 4. `classify()` matches `^(type)((scope))!?: rest`; a recognised type indexes into `GROUPS`, an unrecognised
