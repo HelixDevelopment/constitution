@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-20T08:45:00Z |
+| Last modified | 2026-12-20T14:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -27,6 +27,7 @@ advisory only. The in-source header (`--help`) is the authoritative description.
 ## Prerequisites
 
 - `bash`, `find`, `sort`, `awk`, `mktemp`, `stat`, `timeout` (coreutils; without `timeout` the PDF extractor is unbounded and the gate prints one notice saying so).
+- The HTML arm needs a `python3` that can `import tinyhtml5` (the HTML5 parser WeasyPrint itself uses). A host that exports with WeasyPrint has it; a host without it gets an HTML arm that is BLIND (a defect proven elsewhere is still a FAIL), never a pass. Discovery order, first usable wins: `CMXDVV_HTML_PYTHON` (when set and unusable the arm is unmeasured: no fall-through), the interpreter named by the `weasyprint` shebang, `python3` on PATH. A candidate must be an absolute path to an executable file whose name (after one `readlink`) is `python3` or `python3.N`; any other shebang (`env`, `sh`) is ignored and nothing is ever run through `env`. The helper runs as `python3 -I`, under `timeout` (`CMXDVV_HTML_TIMEOUT`, seconds, default 60) and `ulimit -v` (`CMXDVV_HTML_VMEM_KB`, default 3145728); without `timeout(1)` the arm is BLIND. Every run prints one `HTML arm — interpreter …, tinyhtml5 <version> <module path>, helper self-check …` line. "No new dependency" is true only for hosts that export with WeasyPrint.
 - `pdftotext` (poppler-utils) only for the PDF arm. It is not declared as a setup dependency (an open operator
   question, recorded in `docs/findings/g6_review_round3.md`); without it a defect-free tree with a PDF twin ends
   in BLIND, never in a pass.
@@ -56,6 +57,10 @@ unreadable) and pair layout (0 pairs; 1 pair; 2 pairs with the varied pair first
 checks exit code, header token, machine line, counts, the first unmeasured PDF and text against the row, checks
 `decide()` against the row's fact columns, executes the table's stated RULES against every row and checks the table is
 complete. See [the mutation test guide](cm_exported_doc_visually_validated_mutation_test.md).
+
+## What "the twin's own heading" means (HTML arm)
+
+The identity of an HTML twin is a property of the HTML5 tree, not of rendered pixels: the text of the first `h1` element that is not inside a `template` and has no `title` class token (class tokens are split on ASCII whitespace and lower-cased; pandoc's title-metadata heading is made from the file name), in the tree tinyhtml5 builds with scripting off. `scripts/gates/lib/html_first_h1.py` computes it; the gate compares it with the source H1 after the folding half of `norm` (`norm_text`: case, punctuation and whitespace, no tag strip, no entity fold on the twin side). CSS is not considered. Honest boundary, measured: a hidden, `display:none` or closed-`<details>` `h1` counts (it is in the tree, not rendered); `<noscript>` counts; a heading inside `<select>` is dropped by tinyhtml5 where Chromium keeps it; conformance of tinyhtml5 is claimed only for 2.0.0 / 2.1.0 (dated 2026-12-20). The oracle is the 99-row table `cm_exported_doc_visually_validated_html_expect.tsv`, written from the HTML Standard before any parser ran on it, checked against Chromium 159 (`docs/findings/g6_html_oracle_chromium_159.tsv`) and against html5lib as a second walker of the same lineage. See [the identity guide](cm_exported_doc_visually_validated_html_identity.md).
 
 ## Edge cases and honest limits
 
@@ -90,4 +95,11 @@ complete. See [the mutation test guide](cm_exported_doc_visually_validated_mutat
 - Identity: an HTML twin passes only when the first `<h1>` element that is not pandoc's `<h1 class="title">` (built from the FILE NAME) equals the source H1 after normalisation; later `<h1>` elements are never identity. A PDF twin is read from the first 2 pages with `pdftotext -bbox-layout` (a wrapped title is one block of several lines). The largest type is measured over EVERY block, the title-metadata block included. The first block is skipped for matching only when it equals the file stem (or when several blocks share the largest type); the identity is the first remaining block in the largest type, and it must equal the H1 whole. A body cell reading the same words is not the heading. There is no line count, lead window, prefix or containment rule: front matter or a notice above the H1 does not change the verdict (G6V2-B-1), a longer sibling title that begins with the H1 FAILs (B-3). Two documents sharing one file name pass as each other's twin only when the other document's first H1 equals this H1; a twin with no H1-sized block on pages 1-2 FAILs (G6V2-C-2). HTML comments (`<!-- ... -->`) are cut out before the `<h1>` scan, so a commented-out `<h1>` is never identity (G6V2-D-2). Letters outside ASCII are compared; UTF-8 punctuation is folded like ASCII punctuation.
 - The source H1 is read as `# T`, `#<TAB>T`, up to three leading spaces, or a setext line; YAML front matter and fenced code are skipped.
 - `--root` or `--min-bytes` as the last argument is BLIND USAGE (it used to loop forever). The scratch-creating child ignores HUP, INT and TERM, so a signal sent to the whole process group (Ctrl-C) leaves nothing in TMPDIR.
-- Known limits: letters written as entities other than the five ASCII ones are folded to a space on the twin side; only the first 2 pages are read, so a title that begins after page 2 is a false FAIL; the largest-type rule assumes the H1 is the largest type of the first 2 pages (true for the exporter's stylesheet, a different stylesheet is UNCONFIRMED); a CJK title that wraps is joined with a space and so may differ from the source (UNCONFIRMED, not measured); a source heading carrying inline Markdown (a link, emphasis) is compared as written after the same normalisation and may differ from the rendered text (follow-up `CON-PENDING-G6-R1-7-LINK-IN-H1`). The `grep` stages of the gate never exit early inside a pipeline (SIGPIPE under `pipefail`, G6V2-R1-1); the `grep ... >/dev/null` form relies on GNU grep 2.27 or later reading all of its input. There is no runtime negative control of the PDF matcher itself (only the extractor probe); that is a follow-up (`CON-PENDING-G6-V2-PDF-MATCHER-NEEDLE`).
+- Known limits: (round 7: the entity limit of the twin side is gone, the parser decodes entities); only the first 2 pages are read, so a title that begins after page 2 is a false FAIL; the largest-type rule assumes the H1 is the largest type of the first 2 pages (true for the exporter's stylesheet, a different stylesheet is UNCONFIRMED); a CJK title that wraps is joined with a space and so may differ from the source (UNCONFIRMED, not measured); a source heading carrying inline Markdown (a link, emphasis) is compared as written after the same normalisation and may differ from the rendered text (follow-up `CON-PENDING-G6-R1-7-LINK-IN-H1`). The `grep` stages of the gate never exit early inside a pipeline (SIGPIPE under `pipefail`, G6V2-R1-1); the `grep ... >/dev/null` form relies on GNU grep 2.27 or later reading all of its input. There is no runtime negative control of the PDF matcher itself (only the extractor probe); that is a follow-up (`CON-PENDING-G6-V2-PDF-MATCHER-NEEDLE`).
+
+## Round-7 behaviour notes (structural replacement, G6V2-E)
+
+- The awk HTML scanner (`html_titles`, the comment cut, `sed -n 1p`) is deleted: hand-written comment stripping is not browser parsing (finding G6V2-E-1). The HTML arm asks an HTML5 parser; the gate keeps only interpreter discovery, limits and the verdict glue. The PDF arm is unchanged.
+- Helper exit codes: 0 identity on stdout (one line), 3 no such `h1` (H1-ABSENT), 2 anything else (the arm is unmeasured: BLIND, or FAIL when a defect is proven elsewhere).
+- The twin side no longer tag-strips or entity-folds: `&lt;b&gt;` in a heading is the text `<b>`, compared as text; the source side keeps `norm`.
+- Known limit: a Markdown source heading with inline emphasis or links is still read as raw text by `h1_of` (follow-up `CON-PENDING-G6-SOURCE-H1-VIA-PANDOC`).

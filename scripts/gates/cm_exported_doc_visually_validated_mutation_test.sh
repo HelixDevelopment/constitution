@@ -103,6 +103,8 @@ export LC_ALL="${CMXDVV_TEST_LOCALE:-C}"
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_mut.XXXXXX")" || exit 1
 trap 'rm -rf -- "${WORK:?}"' EXIT
+# a gate copy (every mutant) finds its HTML helper next to itself, in lib/: link it, or every mutant is BLIND on its HTML arm and is "killed" for the wrong reason
+ln -s "$HERE/lib" "$WORK/lib"
 
 # Every gate run gets its OWN private TMPDIR and a closed stdin (G6S-R3-1, R3-2: TL1, PO6). The gate's scratch directory
 # must be gone after every run, whatever the verdict, and nothing the gate runs may read this test's stdin.
@@ -354,7 +356,7 @@ mutant_case() { # <id> <label> <old> <new> <fixture-root> <plain|nopdf|crash|bro
 }
 
 # M1: H1 comparison neutered (fixture g2)
-if mkmut M1 'printf '"'"'%s'"'"' "$txt" | html_titles | sed -n 1p | norm | grep -Fx -- "$want" >/dev/null && echo yes || echo no' 'echo yes'; then
+if mkmut M1 'printf '"'"'%s\n'"'"' "$txt" | norm_text | grep -Fx -- "$want" >/dev/null && echo yes || echo no' 'echo yes'; then
     rc="$(run_on "$WORK/g2" "$MUTPATH")"
     case "$rc" in
         0) ok "M1 gate mutant killed: neutering the H1 comparison makes the broken pair pass (exit 0)" ;;
@@ -1275,7 +1277,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
     else bad "C8 grandchild case: exit ${C8_RC}, ${C8_SECS}s, expected exit 1 PDF-UNREADABLE 'timed out' within 12s"; fi
 else skp "C8 skipped-with-reason: pdftotext is not installed (§11.4.3)"; fi
 
-# ── N2 no timeout(1) binary: the notice is printed once and the PDF arm still runs (G6S-R1-2, R4) ──
+# ── N2 no timeout(1) binary: one notice per arm, the PDF arm still runs, the HTML arm is BLIND (G6S-R1-2, R4; round 6) ──
 if [ "$have_pdftotext" -eq 1 ]; then
     SHIM_NT="$WORK/shim_notimeout"; mkdir -p "$SHIM_NT"
     for d in /usr/local/bin /bin /usr/bin; do
@@ -1285,7 +1287,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
     R_N2="$WORK/n2"; make_pair "$R_N2" 'Alpha Report' 'Alpha Report'; mkpdf "$R_N2/docs/doc.pdf" 'Alpha Report'
     if [ -z "$(PATH="$SHIM_NT" command -v timeout 2>/dev/null)" ]; then
         rc=0; PATH="$SHIM_NT" "$GATE_SRC" --root "$R_N2" --quiet </dev/null >"$WORK/out_n2.txt" 2>&1 || rc=$?
-        [ "$rc" = 0 ] && grep -c "no timeout(1) binary" "$WORK/out_n2.txt" | grep -qx 1 && ok "N2 no timeout(1): the gate says so once and still opens the PDF (exit 0)" || bad "N2 no timeout(1): exit ${rc}, expected 0 with the notice exactly once"
+        [ "$rc" = 2 ] && grep -c "HTML arm CANNOT run" "$WORK/out_n2.txt" | grep -qx 1 && grep -c "PDF extractor runs without a time limit" "$WORK/out_n2.txt" | grep -qx 1 && ok "N2 no timeout(1): the PDF arm says so and still opens the PDF, the HTML arm is BLIND (exit 2), one notice per arm" || bad "N2 no timeout(1): exit ${rc}, expected 2 with the PDF notice once and 'HTML arm CANNOT run' once"
     else skp "N2 skipped-with-reason: timeout(1) could not be hidden on this host (§11.4.3)"; fi
     rc="$(run_on "$R_N2")"; { [ "$rc" = 0 ] && ! grep -q "no timeout(1) binary" "$WORK/out_run.txt"; } && ok "N2 base: with timeout(1) present there is no such notice" || bad "N2 base printed the notice with timeout present (exit ${rc})"
 else skp "N2 skipped-with-reason: pdftotext is not installed (§11.4.3)"; fi
@@ -1501,16 +1503,16 @@ leak_mutant LK12 "an unmeasured flag is only set while no defect is recorded yet
 NL=$'\n'
 H1SRC='H1-ABSENT — the source H1 '"'"'$h1'"'"' does not appear in the rendered bytes, so this twin was not rendered from $rel (§11.4.168)"'
 PDEG='record_fail "$pdf" "DEGENERATE ($psz bytes < floor $min_bytes) (§11.4.168)"'
-TXTH='    case "$(text_carries "$html" "$h1" html)" in'
+TXTH='    hc_out="$(text_carries "$html" "$h1" html)"; hrc=$?'
 TXTP='            pc_out="$(text_carries "$pdf" "$h1" pdf)"; prc=$?'
 leak_mutant PO1 "the HTML byte floor applies to the first pair only" '    [ ! -f "$html" ] || [ "$sz" -ge "$min_bytes" ] || record_fail "$html"' '    [ "$n_pairs" -gt 1 ] || [ ! -f "$html" ] || [ "$sz" -ge "$min_bytes" ] || record_fail "$html"'
 leak_mutant PO2 "the NO-H1 check applies to the first pair only" '    if [ -z "$h1" ]; then' '    if [ -z "$h1" ] && [ "$n_pairs" -eq 1 ]; then'
 leak_mutant PO3 "the PDF byte floor applies to the first PDF only" '        [ "$psz" -ge "$min_bytes" ] || '"$PDEG" '        [ -n "${po3_seen:-}" ] || [ "$psz" -ge "$min_bytes" ] || '"$PDEG"'; po3_seen=1'
 leak_mutant PO4 "PDF-EMPTY is recorded for the first pair only" '3) record_fail "$pdf" "PDF-EMPTY' '3) [ "$n_pairs" -gt 1 ] || record_fail "$pdf" "PDF-EMPTY'
-leak_mutant PO5 "the HTML H1 check is skipped from the third pair on" "$TXTH" '    [ "$n_pairs" -ge 3 ] || case "$(text_carries "$html" "$h1" html)" in'
+leak_mutant PO5 "the HTML H1 check is skipped from the third pair on" "$TXTH" '    hc_out="$(text_carries "$html" "$h1" html)"; hrc=$?; [ "$n_pairs" -lt 3 ] || { hc_out=yes; hrc=0; }'
 leak_mutant PO6 "the walk order is reversed" 'total_md="${#pairs_arr[@]}"' 'total_md="${#pairs_arr[@]}"'"$NL"'po6_r=(); for ((po6_i = ${#pairs_arr[@]} - 1; po6_i >= 0; po6_i--)); do po6_r+=("${pairs_arr[po6_i]}"); done; pairs_arr=("${po6_r[@]}")'
 leak_mutant PO7 "the walk order is the raw directory order (the sort removed)" '-print0 2>/dev/null | LC_ALL=C sort -z >"$pairs_file" \' '-print0 2>/dev/null >"$pairs_file" \'
-leak_mutant PO8 "the HTML check is skipped for the second pair" "$TXTH" '    [ "$n_pairs" -eq 2 ] || case "$(text_carries "$html" "$h1" html)" in'
+leak_mutant PO8 "the HTML check is skipped for the second pair" "$TXTH" '    hc_out="$(text_carries "$html" "$h1" html)"; hrc=$?; [ "$n_pairs" -ne 2 ] || { hc_out=yes; hrc=0; }'
 leak_mutant PO9 "the PDF arm runs for the first two pairs only" '    if [ "$do_pdf" -eq 1 ] && { [ -e "${md%.md}.pdf" ] || [ -L "${md%.md}.pdf" ]; }; then' '    if [ "$n_pairs" -le 2 ] && [ "$do_pdf" -eq 1 ] && [ -f "${md%.md}.pdf" ]; then'
 leak_mutant PO10 "a per-file PDF failure from the third pair on counts as checked" "$TXTP" "$TXTP$NL"'            [ "$n_pairs" -ge 3 ] && [ "$prc" -ne 0 ] && { prc=0; pc_out=yes; }'
 leak_mutant LKX1 "a later HTML H1-ABSENT is not recorded after the first" 'no)  record_fail "$html" "'"$H1SRC"' ;;' 'no)  [ -n "${lkx1:-}" ] || record_fail "$html" "'"$H1SRC"'; lkx1=1 ;;'
@@ -1524,7 +1526,7 @@ leak_mutant LKX8 "the FAIL lines are de-duplicated by class" 'fail_lines="${fail
 leak_mutant LKX9 "every PDF is judged against the first pair's H1" "$TXTP" '            lkx9_h1="${lkx9_h1:-$h1}"'"$NL"'            pc_out="$(text_carries "$pdf" "$lkx9_h1" pdf)"; prc=$?'
 leak_mutant LKX10 "the first pair's relative path is reused in later FAIL text" '    rel="${md#$root/}"' '    rel="${md#$root/}"; rel="${lkx10_rel:-$rel}"; lkx10_rel="$rel"'
 leak_mutant2 LKX11 "after an HTML H1-ABSENT a later PDF failure counts as checked" 'no)  record_fail "$html" "'"$H1SRC"' ;;' 'no)  record_fail "$html" "'"$H1SRC"'; lkx11=1 ;;' "$TXTP" "$TXTP$NL"'            [ -n "${lkx11:-}" ] && [ "$prc" -ne 0 ] && { prc=0; pc_out=yes; }'
-leak_mutant2 LKX12 "after a PDF-UNREADABLE later HTML checks are skipped" "$TXTH" '    [ -n "${lkx12:-}" ] || case "$(text_carries "$html" "$h1" html)" in' "$TXTP" "$TXTP$NL"'            case "$prc" in 0|3) ;; *) lkx12=1 ;; esac'
+leak_mutant2 LKX12 "after a PDF-UNREADABLE later HTML checks are skipped" "$TXTH" '    hc_out="$(text_carries "$html" "$h1" html)"; hrc=$?; [ -z "${lkx12:-}" ] || { hc_out=yes; hrc=0; }' "$TXTP" "$TXTP$NL"'            case "$prc" in 0|3) ;; *) lkx12=1 ;; esac'
 if [ "$POS_HU_OK" -eq 1 ]; then
     leak_mutant UV1 "an unreadable HTML twin is not recorded" '*)   record_fail "$html" "UNVERIFIED' '*)   : record_fail "$html" "UNVERIFIED'
 else skp "UV1 skipped-with-reason: this host cannot make an unreadable file (running as root), so the HU class cells cannot run (§11.4.3)"; fi
@@ -1592,7 +1594,7 @@ leak_mutant UR1 "a pair whose source is unreadable is not discovered (review UR1
 leak_mutant UR2 "an unreadable PDF twin is not looked at (review UR2)" "$PDFIF" '    if [ "$do_pdf" -eq 1 ] && [ -r "${md%.md}.pdf" ]; then'
 leak_mutant Z0P "a 0-byte PDF twin is not looked at (review Z0P)" "$PDFIF" '    if [ "$do_pdf" -eq 1 ] && [ -s "${md%.md}.pdf" ]; then'
 leak_mutant DN1 "pairs with a file name already seen are dropped (review DN1, restated for the array walk)" '    h1="$(h1_of "$md")"' '    case "|${dn1:-}|" in *"|${md##*/}|"*) continue ;; esac; dn1="${dn1:-}|${md##*/}"'"$NL"'    h1="$(h1_of "$md")"'
-leak_mutant HG1 "only the first 4096 bytes of an HTML twin are read (review HG1)" 'txt="$(cat -- "$f" 2>/dev/null)" || return 2' 'txt="$(head -c 4096 -- "$f" 2>/dev/null)" || return 2'
+leak_mutant HG1 "only the first 4096 bytes of an HTML twin reach the helper (review HG1, restated for the helper call)" '      exec "$timeout_bin" -k 2 "$html_timeout" "$html_py" -I "$html_helper" "$1" ) </dev/null' '      head -c 4096 -- "$1" >"$needle_dir/hg1.html" 2>/dev/null; exec "$timeout_bin" -k 2 "$html_timeout" "$html_py" -I "$html_helper" "$needle_dir/hg1.html" ) </dev/null'
 leak_mutantn A127 "a per-file extractor status of 127 is read as an unmeasured arm instead of PDF-UNREADABLE (review A127)" \
     '*) record_fail "$pdf" "PDF-UNREADABLE' '*) if [ "${pc_out:-}" = 127 ]; then no_extract=1; [ -n "$no_extract_first" ] || no_extract_first="$pdf"; else record_fail "$pdf" "PDF-UNREADABLE' \
     "$PDFUNR_TAIL" "${PDFUNR_TAIL% ;;}; fi ;;"

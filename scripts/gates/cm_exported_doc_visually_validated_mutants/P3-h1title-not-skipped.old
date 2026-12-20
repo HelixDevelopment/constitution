@@ -1,1 +1,0 @@
-skip = (tag ~ /class=[^>]*[^a-z0-9_-]title([^a-z0-9_-]|$)/)

@@ -54,6 +54,17 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # exit0-empty (exit 0, no text), probe-partial (exit 0, only part of the probe phrase),
 # timeout (hangs past the time limit). Everything but ok and absent is reported BROKEN.
 #
+# ── What "the twin's own heading" means (HTML arm, round 6) ───────────────────
+# The identity of an HTML twin is a property of the HTML5 TREE, not of a browser's pixels: the text of the first `h1` element that is
+# not inside a `template` and has no `title` class token (pandoc's title-metadata heading, made from the FILE NAME), in the tree an
+# HTML5 parser (tinyhtml5 2.0.0 / 2.1.0, the parser WeasyPrint itself uses, scripting off) builds. scripts/gates/lib/html_first_h1.py
+# computes it (whitespace collapsed to single ASCII spaces, entities decoded by the parser, comments and CDATA-as-comment never text),
+# and the gate compares it with the source H1 after the folding half of `norm` (norm_text: no tag strip and no entity fold on the twin side).
+# NOT considered: CSS. A hidden, display:none or closed-<details> h1 counts (it is in the tree, never rendered); <noscript> counts;
+# a heading inside <select> is dropped by tinyhtml5 where Blink keeps it (Chromium 159 was measured against every oracle row,
+# docs/findings/g6_html_oracle_chromium_159.tsv). A helper that cannot answer (no usable python3, self-check failure, timeout, memory
+# limit, byte cap, parser error, an answer of more than one line) makes the HTML arm UNMEASURED: BLIND, or FAIL when a defect is proven elsewhere.
+#
 # ── What it reports BLIND (exit 2) on, and why that is not a FAIL ────────────
 # The false-null (§11.4.201(6)) is the defect class this gate must not reproduce: a
 # broken extractor and a clean corpus return the same silence.
@@ -116,7 +127,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # ── Dependencies ─────────────────────────────────────────────────────────────
 #   bash >= 4.4 (mapfile -d), find, sort, awk, stat, cat, mktemp, timeout (coreutils; without it the PDF extractor
 #   is unbounded and the gate says so); `pdftotext` (poppler) only for the PDF arm, and
-#   only when PDFs are in scope. No python3, no network.
+#   only when PDFs are in scope. The HTML arm needs a python3 that can `import tinyhtml5` (the HTML5 parser WeasyPrint itself uses;
+#   a host that exports with WeasyPrint has it, a host without it gets an HTML arm that is BLIND, never a pass); interpreter discovery,
+#   the override CMXDVV_HTML_PYTHON and the limits CMXDVV_HTML_TIMEOUT / CMXDVV_HTML_VMEM_KB are described in the guide. No network.
 #
 # ── Honest boundaries (§11.4.6) ─────────────────────────────────────────────
 #   * Round 5 (G6S-R4): EVERY extractor invocation reads stdin from /dev/null (the earlier claim that the loop's
@@ -241,10 +254,16 @@ fi
 # folded to a space like their ASCII and entity counterparts, so a literal em dash and `&mdash;` still compare equal. Letters of every
 # script are kept; case is folded for ASCII only, identically on both sides. Line breaks are KEPT (each line is trimmed on its own), so a
 # caller that needs one flat run folds them itself and a caller that compares whole lines can.
-norm() {
-    LC_ALL=C sed -e 's/<[^>]*>//g' -e 's/&[a-zA-Z#0-9]\+;/ /g' -e 's/[`*_]//g' \
+# norm_text — the folding half of `norm` (punctuation, case, whitespace; no tag strip, no entity fold). The TWIN side uses it alone: the twin
+# identity comes from the HTML5 tree (scripts/gates/lib/html_first_h1.py), where entities are already decoded and tags are not text, so a
+# literal `<` or `&name;` in a heading is TEXT and compared as text. The source side uses `norm` (its H1 is Markdown).
+norm_text() {
+    LC_ALL=C sed -e 's/[`*_]//g' \
         -e 's/\xe2[\x80\x81]./ /g' -e 's/\xc2[\xa0-\xbf]/ /g' -e 's/\xe3\x80./ /g' \
       | LC_ALL=C tr -c 'A-Za-z0-9\200-\377\n' ' ' | LC_ALL=C tr -s ' ' | LC_ALL=C sed -e 's/^ //' -e 's/ $//' | LC_ALL=C tr 'A-Z' 'a-z'
+}
+norm() {
+    LC_ALL=C sed -e 's/<[^>]*>//g' -e 's/&[a-zA-Z#0-9]\+;/ /g' | norm_text
 }
 # h1_of <md> — the source's H1 text, normalised. Forms read: `# Title`, `#<TAB>Title`, up to three leading spaces, and a setext
 # H1 (`Title` over `===`); a line inside YAML front matter (first line `---` to the next `---`/`...`) or inside a fenced code block
@@ -262,28 +281,6 @@ h1_of() {
         /^ {0,3}#[ \t]+/ { sub(/^ {0,3}#[ \t]+/, ""); print; found=1; exit }
         /^ {0,3}=+[ \t]*$/ { if (prev != "") { print prev; found=1; exit } }
         { prev = ($0 ~ /^[ \t]*$/) ? "" : $0 }' "$1" 2>/dev/null | norm
-}
-# html_titles — the text of EVERY <h1> element of the HTML on stdin, one per line (a twin is compared with its OWN headings, never
-# searched for the phrase anywhere in its text: G6S-R5-2). A renderer may emit a title-metadata <h1> (pandoc: `<h1 class="title">`,
-# made from the FILE NAME) before the document's own H1: that element is NOT identity (G6V2-B-2: two documents with one file name would
-# pass as each other's twin), so it is skipped; the document's own H1 is the FIRST remaining heading-1 element and the caller compares only that one (G6V2-C-1: a later H1 of another document is not identity). Case-insensitive tag
-# name, attributes allowed, may span lines.
-html_titles() {
-    LC_ALL=C tr '\n\r' '  ' | LC_ALL=C awk '{
-        # an HTML comment is never a heading: <!-- ... --> is cut out first (an unterminated one runs to the end, as a browser reads it)
-        c = ""; r = $0
-        while ((a = index(r, "<!--")) > 0) { c = c substr(r, 1, a - 1); r = substr(r, a + 4); b = index(r, "-->"); if (b == 0) { r = ""; break } r = substr(r, b + 3) }
-        $0 = c r
-        l = tolower($0); pos = 1
-        while (match(substr(l, pos), /<h1[ \t>\/]/)) {
-            i = pos + RSTART - 1; rest = substr($0, i); j = index(rest, ">")
-            if (j == 0) break
-            tag = tolower(substr(rest, 1, j)); skip = (tag ~ /class=[^>]*[^a-z0-9_-]title([^a-z0-9_-]|$)/)
-            rest = substr(rest, j + 1); k = index(tolower(rest), "</h1")
-            if (k == 0) { if (!skip) print rest; break }
-            if (!skip) print substr(rest, 1, k - 1)
-            pos = i + j + k
-        } }'
 }
 # pdf_blocks — one line per layout block of a `pdftotext -bbox-layout` document on stdin: the height of the block's first line in tenths of a
 # point (a digits-only field, so `norm` keeps it), a space, then the words of the block joined by a space (the lines of a wrapped title
@@ -324,9 +321,16 @@ text_carries() {
                        for (i = first; i <= n; i++) if (H[i] == top) { print (T[i] == want ? "yes" : "no"); exit }
                        print "no" }' ;;
         *)   [ -f "$f" ] && [ -r "$f" ] || return 2
-             txt="$(cat -- "$f" 2>/dev/null)" || return 2
+             [ "$html_state" = ok ] || return 6
              [ -n "$want" ] || { echo no; return 0; }
-             printf '%s' "$txt" | html_titles | sed -n 1p | norm | grep -Fx -- "$want" >/dev/null && echo yes || echo no ;;
+             txt="$(html_run "$f")"; xrc=$?
+             case "$xrc" in
+                 0) : ;;
+                 3) echo none; return 0 ;;
+                 *) return 6 ;;
+             esac
+             case "$txt" in *$'\n'*) return 6 ;; esac
+             printf '%s\n' "$txt" | norm_text | grep -Fx -- "$want" >/dev/null && echo yes || echo no ;;
     esac
 }
 
@@ -418,7 +422,72 @@ if [ "$do_pdf" -eq 1 ]; then
     esac
     [ -n "$timeout_bin" ] || echo "$GATE: no timeout(1) binary — the PDF extractor runs without a time limit"
 fi
-n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0; n_seen=0; unm_scratch=""; unm_walk=""
+# ── the HTML arm state, decided ONCE (§11.4.273): the twin's identity is read by scripts/gates/lib/html_first_h1.py (an HTML5 parser,
+# tinyhtml5, run with `python3 -I`), so the arm needs a python3 that can import it. Interpreter discovery, in this order, first usable wins:
+# CMXDVV_HTML_PYTHON (when set and unusable the arm is unmeasured: no fall-through), the interpreter named by the weasyprint shebang,
+# `python3` on PATH. A candidate is usable only if it is an absolute path to an executable regular file whose name (after one readlink)
+# is python3 or python3.N, and `-I -c 'import tinyhtml5'` succeeds under it; any other shebang (`env`, `sh`) is ignored and nothing is
+# ever run through `env`. The helper's own self-check (golden strings) runs once. Anything that cannot run makes the HTML arm UNMEASURED
+# (decide(): BLIND, a proven defect elsewhere stays a FAIL), never a pass.
+html_timeout="${CMXDVV_HTML_TIMEOUT:-60}"
+case "$html_timeout" in ''|*[!0-9]*|0*) blind USAGE "CMXDVV_HTML_TIMEOUT '$html_timeout' is not a positive integer without a leading zero; nothing was measured." ;; esac
+html_vmem="${CMXDVV_HTML_VMEM_KB:-3145728}"
+case "$html_vmem" in ''|*[!0-9]*|0*) blind USAGE "CMXDVV_HTML_VMEM_KB '$html_vmem' is not a positive integer without a leading zero; nothing was measured." ;; esac
+html_helper="$here/lib/html_first_h1.py"
+html_state="absent"; html_why=""; html_py=""; html_py_src=""
+html_candidate_ok() { # <path> — usable interpreter?
+    local c="$1" real b
+    case "$c" in /*) ;; *) return 1 ;; esac
+    [ -f "$c" ] && [ -x "$c" ] || return 1
+    real="$(readlink -f -- "$c" 2>/dev/null)" || return 1
+    b="${real##*/}"
+    case "$b" in python3|python3.[0-9]|python3.[0-9][0-9]) ;; *) return 1 ;; esac
+    "$c" -I -c 'import tinyhtml5' >/dev/null 2>&1 </dev/null
+}
+html_find_python() {
+    local wp sb c
+    if [ -n "${CMXDVV_HTML_PYTHON:-}" ]; then
+        if html_candidate_ok "$CMXDVV_HTML_PYTHON"; then html_py="$CMXDVV_HTML_PYTHON"; html_py_src="CMXDVV_HTML_PYTHON"; return 0; fi
+        html_why="CMXDVV_HTML_PYTHON='$CMXDVV_HTML_PYTHON' is not a usable python3 (absolute path, python3[.N], able to import tinyhtml5)"; return 1
+    fi
+    wp="$(command -v weasyprint 2>/dev/null || true)"
+    if [ -n "$wp" ] && [ -r "$wp" ]; then
+        sb="$(head -n 1 -- "$wp" 2>/dev/null | LC_ALL=C tr -d '\r')"
+        case "$sb" in '#!'*) c="${sb#\#!}"; c="${c%% *}"; c="${c%%	*}"
+            if html_candidate_ok "$c"; then html_py="$c"; html_py_src="weasyprint shebang ($wp)"; return 0; fi ;; esac
+    fi
+    c="$(command -v python3 2>/dev/null || true)"
+    if [ -n "$c" ] && html_candidate_ok "$c"; then html_py="$c"; html_py_src="python3 on PATH"; return 0; fi
+    html_why="no python3 that can import tinyhtml5 was found (tried CMXDVV_HTML_PYTHON, the weasyprint shebang, python3 on PATH)"; return 1
+}
+# html_run <file> — the identity line of the first non-title h1 of <file>; exit 0 identity on stdout, 3 no such h1, anything else = not measured.
+# Time-limited and memory-limited; stdin is /dev/null; the helper's stderr evidence line goes to the scratch directory.
+html_run() {
+    ( ulimit -v "$html_vmem" 2>/dev/null || exit 2
+      exec "$timeout_bin" -k 2 "$html_timeout" "$html_py" -I "$html_helper" "$1" ) </dev/null 2>"$needle_dir/html.err"
+}
+html_selfcheck_line=""
+if [ -z "$timeout_bin" ]; then
+    html_state=blind; html_why="no timeout(1) binary, so the HTML helper cannot be run under a time limit"
+elif [ ! -r "$html_helper" ]; then
+    html_state=blind; html_why="the HTML helper $html_helper is not readable"
+elif ! html_find_python; then
+    html_state=blind
+else
+    html_selfcheck_line="$( ( ulimit -v "$html_vmem" 2>/dev/null || exit 2; exec "$timeout_bin" -k 2 "$html_timeout" "$html_py" -I "$html_helper" --selfcheck ) </dev/null 2>"$needle_dir/html.err")"; html_src=$?
+    if [ "$html_src" -eq 0 ]; then
+        html_state=ok
+    else
+        html_state=blind; html_why="the HTML helper self-check failed under $html_py (exit $html_src: $(head -c 300 "$needle_dir/html.err" 2>/dev/null | tr '\n' ' '))"
+    fi
+fi
+if [ "$html_state" = ok ]; then
+    html_ver="$( ( "$timeout_bin" -k 2 "$html_timeout" "$html_py" -I "$html_helper" --version ) </dev/null 2>/dev/null | head -n 1 | tr '\n' ' ')"
+    echo "$GATE: HTML arm — interpreter $html_py (selected by: $html_py_src${CMXDVV_HTML_PYTHON:+; CMXDVV_HTML_PYTHON set}), $html_ver, helper self-check: $html_selfcheck_line"
+else
+    echo "$GATE: HTML arm CANNOT run — $html_why"
+fi
+n_pairs=0; n_fail=0; fail_lines=""; no_extract=0; no_extract_first=""; n_pdf_checked=0; n_seen=0; unm_scratch=""; unm_walk=""; unm_html=""
 for md in "${pairs_arr[@]}"; do
     n_seen=$((n_seen + 1))
     html="${md%.md}.html"
@@ -442,9 +511,12 @@ for md in "${pairs_arr[@]}"; do
         record_fail "$md" "NO-H1 — the source has no H1, so no twin can be validated against it"
         continue
     fi
-    case "$(text_carries "$html" "$h1" html)" in
-        yes) : ;;
-        no)  record_fail "$html" "H1-ABSENT — the source H1 '$h1' does not appear in the rendered bytes, so this twin was not rendered from $rel (§11.4.168)" ;;
+    hc_out="$(text_carries "$html" "$h1" html)"; hrc=$?
+    case "$hrc:$hc_out" in
+        6:*) [ -n "$unm_html" ] || unm_html="the HTML arm could not read $html (${html_why:-the helper failed, timed out or answered with more than one line on this file}), so this twin and every later one that fails the same way could not be measured"; : ;;
+        0:none) record_fail "$html" "H1-ABSENT — the twin has no heading-1 element of its own (a title-metadata <h1 class=title> is skipped), so it was not rendered from $rel (§11.4.168)" ;;
+        0:yes) : ;;
+        0:no)  record_fail "$html" "H1-ABSENT — the source H1 '$h1' does not appear in the rendered bytes, so this twin was not rendered from $rel (§11.4.168)" ;;
         *)   record_fail "$html" "UNVERIFIED — the HTML twin could not be read (unreadable, a dangling link, or not a regular file); its content is UNCONFIRMED" ;;
     esac
     # STALE is ADVISORY here, never a FAIL: mtime parity is §11.4.60's mandate and it is
@@ -486,11 +558,12 @@ echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdo
 # ── THE VERDICT: one precedence function, decide() (see the header) ──────────
 # EVERY arm that could not run (the PDF extractor, a scratch file for it, a walk that ended early) is one "unmeasured" input: a proven
 # defect stays a FAIL whichever arm could not run (G6S-R5-1), and only a defect-free tree with an unmeasured arm is BLIND.
-unmeasured=0; { [ "$no_extract" -eq 1 ] || [ -n "$unm_scratch" ] || [ -n "$unm_walk" ]; } && unmeasured=1
+unmeasured=0; { [ "$no_extract" -eq 1 ] || [ -n "$unm_scratch" ] || [ -n "$unm_walk" ] || [ -n "$unm_html" ]; } && unmeasured=1
 unm_text=""
 [ "$no_extract" -eq 1 ] && unm_text="$pdf_state_why, so the PDF twin(s) (first: $no_extract_first) could not be text-extracted and the PDF arm could not run; install a working poppler-utils or pass --no-pdf to declare PDFs out of scope — this is NOT a finding about the tree"
 [ -z "$unm_scratch" ] || unm_text="${unm_text:+$unm_text | }$unm_scratch"
 [ -z "$unm_walk" ] || unm_text="${unm_text:+$unm_text | }$unm_walk"
+[ -z "$unm_html" ] || unm_text="${unm_text:+$unm_text | }$unm_html"
 read -r _ v_tok <<<"$(decide "$n_pairs" "$n_fail" "$unmeasured")"
 case "$v_tok" in
 SKIP)
@@ -502,6 +575,7 @@ FAIL)
     [ "$no_extract" -eq 1 ] && disclosure=" DISCLOSURE: the PDF arm was NOT measured ($pdf_state_why; first unmeasured PDF: $no_extract_first), so only the defects above are proven, not the PDFs' state."
     [ -z "$unm_scratch" ] || disclosure="$disclosure DISCLOSURE: $unm_scratch, so only the defects above are proven."
     [ -z "$unm_walk" ] || disclosure="$disclosure DISCLOSURE: $unm_walk, so only the defects above are proven."
+    [ -z "$unm_html" ] || disclosure="$disclosure DISCLOSURE: $unm_html, so only the defects above are proven."
     failed "§$ANCHOR: $n_fail defect(s) across $n_pairs exported pair(s) under root=$root. Each twin MUST open and carry its own source's H1 (regenerate with the declared export pipeline; never hand-edit a twin).$disclosure" ;;
 BLIND)
     blind UNVERIFIED "$unm_text" ;;

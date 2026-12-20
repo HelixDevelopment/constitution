@@ -33,11 +33,14 @@ export LC_ALL=C
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_rm.XXXXXX")" || exit 1
 trap 'chmod -R u+rwx "${WORK:?}" 2>/dev/null; rm -rf -- "${WORK:?}"' EXIT
 FX="$WORK/fx"; MUT="$WORK/mut"; mkdir -p "$FX" "$MUT"
+# a gate copy finds its HTML helper next to itself (lib/html_first_h1.py): without this link every mutant would be BLIND on its HTML arm and "killed" for the wrong reason
+ln -s "$HERE/lib" "$WORK/lib"; ln -s "$HERE/lib" "$MUT/lib"
 PASSN=0; FAILN=0; SKIPN=0
 ok()  { PASSN=$((PASSN + 1)); echo "  ✅ $1"; }
 bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
 skp() { SKIPN=$((SKIPN + 1)); echo "  ⏭ SKIP: $1"; }
 have_pdf=0; command -v pdftotext >/dev/null 2>&1 && have_pdf=1
+have_h5=0; python3 -I -c 'import tinyhtml5' >/dev/null 2>&1 && have_h5=1
 is_root=0; [ "$(id -u)" -eq 0 ] && is_root=1
 
 # ── fixture builders ─────────────────────────────────────────────────────────
@@ -63,8 +66,8 @@ res() { printf 'rc=%s tok=%s%s' "$RC" "${TOK:-none}" "${1:-}"; }
 
 # ── probes: each runs the gate $1 on a fixture and prints one outcome line; EXPECT_<probe> is the intact outcome ───
 mk_once() { [ -d "$FX/$1" ] && return 0; mkdir -p "$FX/$1"; "mkfx_$1"; }
-mkfx_entity()   { mkdir -p "$FX/entity/a"; printf '# Alpha — Beta\n\nbody\n' > "$FX/entity/a/doc.md"; write_html "$FX/entity/a/doc.html" 'Alpha &mdash; Beta'; }
-mkfx_code()     { mkdir -p "$FX/code/a"; printf '# just: `continue`\n\nbody\n' > "$FX/code/a/doc.md"; write_html "$FX/code/a/doc.html" 'just: <code>continue</code>'; }
+mkfx_entity()   { mkdir -p "$FX/entity/a"; printf '# Alpha &mdash; Beta\n\nbody\n' > "$FX/entity/a/doc.md"; write_html "$FX/entity/a/doc.html" 'Alpha — Beta'; }
+mkfx_code()     { mkdir -p "$FX/code/a"; printf '# just: <code>continue</code>\n\nbody\n' > "$FX/code/a/doc.md"; write_html "$FX/code/a/doc.html" 'just: <code>continue</code>'; }
 mkfx_digit()    { mkpair "$FX/digit/a" "Release 2 Notes" "Release 3 Notes"; }
 mkfx_htmlfloor(){ mkdir -p "$FX/htmlfloor/a"; printf '# Alpha Report\n\nbody\n' > "$FX/htmlfloor/a/doc.md"; local f="$FX/htmlfloor/a/doc.html" n
     write_html "$f" 'Alpha Report' x 0; n=$(stat -c %s "$f"); write_html "$f" 'Alpha Report' x $((1024 - n)); }
@@ -95,13 +98,10 @@ mkfx_f_fence()  { mkdoc f_fence '```\n# Code Line\n```\n# Alpha Report\n\nbody\n
 mkfx_f_fencemix(){ mkdoc f_fencemix '```\n~~~\n# Code Line\n```\n# Alpha Report\n\nbody\n'; }
 mkfx_f_tab()    { mkdoc f_tab '#\tAlpha Report\n\nbody\n'; }
 mkfx_f_indent() { mkdoc f_indent '    # Code Line\n\n# Alpha Report\n\nbody\n'; }
-mkfx_f_h1case() { mkdir -p "$FX/f_h1case/a"; printf '# Alpha Report\n\nbody\n' > "$FX/f_h1case/a/doc.md"; { printf '<html><body><H1 ID=x>Alpha Report</H1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/f_h1case/a/doc.html"; }
-mkfx_f_nument() { mkdoc f_nument '# Alpha \xe2\x80\x94 Beta\n\nbody\n' 'Alpha &#8212; Beta'; }
+mkfx_f_nument() { mkdoc f_nument '# Alpha &#8212; Beta\n\nbody\n' 'Alpha — Beta'; }
 mkfx_f_second() { mkdir -p "$FX/f_second/a"; printf '# Alpha Report\n\n# Shared Heading\n' > "$FX/f_second/a/doc.md"; { printf '<html><body><h1>Shared Heading</h1><h1>Other Document</h1><p>'; head -c 2000 /dev/zero | tr '\0' x; printf '</p></body></html>\n'; } > "$FX/f_second/a/doc.html"; }
 mkfx_f_crlf()   { mkdoc f_crlf 'Alpha Report\r\n============\r\n\r\nbody\r\n'; mkdir -p "$FX/f_crlf/b"; printf -- '---\r\n# yaml comment\r\n---\r\n# Alpha Report\r\n\r\nbody\r\n' > "$FX/f_crlf/b/doc.md"; write_html "$FX/f_crlf/b/doc.html" 'Alpha Report'; }
 mkfx_shift2()   { :; }
-mkfx_sigpipe()  { mkdir -p "$FX/sigpipe/a"; printf '# Alpha Report\n\nbody\n' > "$FX/sigpipe/a/doc.md"
-    { printf '<html><body><h1 id="alpha-report">Alpha Report</h1>\n'; local i; for i in $(seq 1 1200); do printf '<h1>Section %05d</h1>\n' "$i"; done; printf '</body></html>\n'; } > "$FX/sigpipe/a/doc.html"; }
 # documents rendered by the repository exporter's own commands (pandoc -> sanitizer -> weasyprint; scripts/testing/export_docs_formats.sh), so the
 # PDF block structure under test is the one the real exporter makes (G6V2-B-1..B-3)
 have_exp=0; SANITIZER="$HERE/../testing/escape_unknown_html_tags.py"
@@ -121,12 +121,10 @@ mkfx_e_fm()    { mkexp e_fm doc '---\nlayout: page\ntitle: Alpha Report\nnav_ord
 mkfx_e_notice(){ mkexp e_notice doc '> Generated file. Do not edit by hand.\n> Regenerate it with the exporter script of the project.\n> Source of truth: the tracker database.\n\n# Alpha Report\n\nBody text here.\n'; }
 mkfx_e_long()  { mkexp e_long doc '# A Very Long Document Title That Certainly Wraps Across Several Lines In The Rendered Portable Document Format Output\n\nbody\n'; }
 mkfx_e_wrapsib(){ mkexp e_wrapsib Status '# CodeGraph — Status\n\nbody\n'; other_twin e_wrapsib Status '# CodeGraph — Status Summarisation\n\nbody\n' pdf; }
-mkfx_e_samename_html(){ mkexp e_samename_html Status '# Status\n\nbody\n'; other_twin e_samename_html Status '# Feature B Status\n\nbody\n' html; }
 mkfx_e_samename_pdf(){ mkexp e_samename_pdf Status '# Status\n\nbody\n'; other_twin e_samename_pdf Status '# Feature B Status\n\nbody\n' pdf; }
 mkfx_e_bodyblock(){ mkexp e_bodyblock Fixed '# Fixed\n\nbody\n'; other_twin e_bodyblock Fixed '# Other Doc\n\nbody\n\nFixed\n' pdf; }
 mkfx_e_bodyfirst(){ mkexp e_bodyfirst Fixed '# Fixed\n\nbody\n'; other_twin e_bodyfirst Fixed 'Fixed\n\n# Other Doc\n\nbody\n' pdf; }
 mkfx_e_laterh1_pdf(){ mkexp e_laterh1_pdf Fixed '# Fixed\n\nbody\n'; other_twin e_laterh1_pdf Fixed '# Release Notes\n\nOne.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n\nSix.\n\n# Fixed\n\nbody\n' pdf; }
-mkfx_e_laterh1_html(){ mkexp e_laterh1_html Fixed '# Fixed\n\nbody\n'; other_twin e_laterh1_html Fixed '# Release Notes\n\nOne.\n\nTwo.\n\nThree.\n\nFour.\n\nFive.\n\nSix.\n\n# Fixed\n\nbody\n' html; }
 mkfx_e_h2only(){ mkexp e_h2only Status '# Status\n\nbody\n'; other_twin e_h2only Status '## Status\n\nbody\n' pdf; }
 mkfx_e_paronly(){ mkexp e_paronly Notes '# Plan\n\nbody\n'; other_twin e_paronly Notes 'Plan\n\nbody text here\n' pdf; }
 filler() { local i; for i in $(seq 1 "$1"); do printf 'Filler paragraph number %s of the document.\\n\\n' "$i"; done; }
@@ -134,17 +132,17 @@ mkfx_e_lateh1(){ mkexp e_lateh1 Status '# Status\n\nbody\n'; other_twin e_lateh1
 mkfx_e_page2(){ mkexp e_page2 doc "$(filler 30)# Alpha Report\\n\\nbody\\n"; }
 mkfx_e_cjkstem(){ mkexp e_cjkstem 文档 '# Alpha Report\n\nbody\n'; }
 mkfx_e_multistem(){ mkexp e_multistem 'Feature Status' '# Feature Status\n\nbody\n'; other_twin e_multistem 'Feature Status' '## Feature Status\n\nbody of the other document\n' pdf; }
-mkfx_v_ok_comment_h1(){ mkexp v_ok_comment_h1 doc '<!-- <h1>Old Title</h1> -->\n\n# Alpha Report\n\nbody\n'; }
-mkfx_v_comment_other(){ mkexp v_comment_other doc '# Alpha Report\n\nbody\n'; other_twin v_comment_other doc '<!-- <h1>Alpha Report</h1> -->\n\n# Beta Memo\n\nbody\n' html; }
-mkfx_f_titleid(){ mkdir -p "$FX/f_titleid/a"; printf '# Alpha Report\n\nbody\n' > "$FX/f_titleid/a/doc.md"
-    { printf '<html><body><!--'; head -c 2000 /dev/zero | tr '\0' x; printf -- '--><h1 class="title">doc</h1>\n<h1 id="title-case">Alpha Report</h1></body></html>\n'; } > "$FX/f_titleid/a/doc.html"; }
 mkfx_f_unterm(){ mkdir -p "$FX/f_unterm/a"; printf '# Alpha Report\n\nbody\n' > "$FX/f_unterm/a/doc.md"
     { printf '<html><body><!--'; head -c 2000 /dev/zero | tr '\0' x; printf -- '--><h1 class="title">Alpha Report\n'; } > "$FX/f_unterm/a/doc.html"; }
 mkfx_f_fenceind(){ mkdoc f_fenceind '  ```\n# Code Line\n  ```\n# Alpha Report\n\nbody\n'; }
 mkfx_f_fmanywhere(){ mkdoc f_fmanywhere 'An introduction paragraph.\n\n---\n\n# Alpha Report\n\nbody\n'; }
-for _p in f_fenceind f_fmanywhere f_titleid f_unterm f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_h1case f_nument f_second f_crlf shift2 sigpipe entity code digit htmlfloor pdffloor walkfail qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
+mkfx_htmlpy()   { mkpair "$FX/htmlpy/a" "Alpha Report" "Alpha Report"; }
+mkfx_htmlmulti(){ mkpair "$FX/htmlmulti/a" "Alpha Report" "Alpha Report"; mkdir -p "$FX/htmlmulti/shim"
+    printf '#!/bin/sh\ncase "$2:$3" in -c:*) exit 0 ;; *:--selfcheck) echo ok; exit 0 ;; *:--version) echo "tinyhtml5 fake"; exit 0 ;; esac\nprintf "Alpha Report\\nzzz\\n"\n' > "$FX/htmlmulti/shim/python3"; chmod +x "$FX/htmlmulti/shim/python3"; }
+mkfx_htmltext() { mkdir -p "$FX/htmltext/a"; printf '# Alpha Report\n\nbody\n' > "$FX/htmltext/a/doc.md"; write_html "$FX/htmltext/a/doc.html" '&lt;b&gt;Alpha Report'; }
+for _p in f_fenceind f_fmanywhere f_unterm f_setext f_fm f_fmdots f_fence f_fencemix f_tab f_indent f_nument f_second f_crlf shift2 entity code digit htmlfloor pdffloor walkfail htmlpy htmlmulti htmltext qareports github h2first scratchdefect more20 pdfchecked pdftrust otherdoc nonascii pdfsub emptyfloor one otherdir; do mk_once "$_p"; done
 unset _p
-if [ "$have_exp" -eq 1 ]; then for _p in e_ok e_fm e_notice e_long e_wrapsib e_samename_html e_samename_pdf e_bodyblock e_bodyfirst e_laterh1_pdf e_laterh1_html e_h2only e_paronly e_lateh1 e_page2 e_cjkstem e_multistem v_ok_comment_h1 v_comment_other; do mk_once "$_p"; done; fi
+if [ "$have_exp" -eq 1 ]; then for _p in e_ok e_fm e_notice e_long e_wrapsib e_samename_pdf e_bodyblock e_bodyfirst e_laterh1_pdf e_h2only e_paronly e_lateh1 e_page2 e_cjkstem e_multistem; do mk_once "$_p"; done; fi
 unset _p
 
 # a bash gate copy that sends TERM to itself just before the statement matching $2 (a deterministic signal injection)
@@ -154,6 +152,9 @@ inject_copy() { local g="$1" pat="$2" out="$3"
 probe() { # <probe> <gate> -> prints the outcome line
     local p="$1" g="$2" extra=""
     case "$p" in
+        htmlpy) CMXDVV_HTML_PYTHON=/nonexistent/python3 run "$g" --root "$FX/htmlpy" --no-pdf --quiet; res " needle-failed=$(printf '%s\n' "$OUT" | grep -c 'control needle FAILED')" ;;
+        htmlmulti) CMXDVV_HTML_PYTHON="$FX/htmlmulti/shim/python3" run "$g" --root "$FX/htmlmulti" --no-pdf --quiet; res ;;
+        htmltext) run "$g" --root "$FX/htmltext" --no-pdf --quiet; res ;;
         entity|code|h2first|htmlfloor|otherdoc|digit) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
         nonascii) run "$g" --root "$FX/nonascii/a" --no-pdf --quiet; local a; a="$(res)"; run "$g" --root "$FX/nonascii/b" --no-pdf --quiet; echo "ok-doc: $a | other-doc: $(res)"; return ;;
         pdffloor) if [ -e "$FX/pdffloor/a/NOT1024" ]; then echo "PDF fixture is not 1024 bytes"; return; fi; run "$g" --root "$FX/pdffloor" --quiet; res ;;
@@ -168,11 +169,9 @@ probe() { # <probe> <gate> -> prints the outcome line
         scratchdefect) PATH="$FX/scratchdefect/shim:$PATH" run "$g" --root "$FX/scratchdefect" --quiet; res ;;
         shift) RUN_TO=8 run "$g" --no-pdf --root; res ;;
         shift2) RUN_TO=8 run "$g" --no-pdf --min-bytes; res ;;
-        f_setext|f_fenceind|f_fmanywhere|f_titleid|f_unterm|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_second) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
+        f_setext|f_fenceind|f_fmanywhere|f_unterm|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_nument|f_second) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
         f_crlf) run "$g" --root "$FX/f_crlf" --no-pdf --quiet; res ;;
-        e_ok|e_fm|e_notice|e_long|e_wrapsib|e_samename_pdf|e_bodyblock|e_bodyfirst|e_laterh1_pdf|e_laterh1_html|e_h2only|e_paronly|e_lateh1|e_page2|e_cjkstem|e_multistem) run "$g" --root "$FX/$p" --quiet; res ;;
-        e_samename_html|v_ok_comment_h1|v_comment_other) run "$g" --root "$FX/$p" --no-pdf --quiet; res ;;
-        sigpipe) local i npass=0; for i in $(seq 1 20); do run "$g" --root "$FX/sigpipe" --no-pdf --quiet; [ "$TOK" = PASS ] && npass=$((npass + 1)); done; echo "pass-of-20=$npass" ;;
+        e_ok|e_fm|e_notice|e_long|e_wrapsib|e_samename_pdf|e_bodyblock|e_bodyfirst|e_laterh1_pdf|e_h2only|e_paronly|e_lateh1|e_page2|e_cjkstem|e_multistem) run "$g" --root "$FX/$p" --quiet; res ;;
         termwalk) inject_copy "$g" "mapfile" "$WORK/inj_walk.sh"; run "$WORK/inj_walk.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
         termtrap) inject_copy "$g" "trap cleanup EXIT" "$WORK/inj_trap.sh"; run "$WORK/inj_trap.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
         termcreate) inject_copy "$g" "cmxdvv_needle" "$WORK/inj_create.sh"; run "$WORK/inj_create.sh" --root "$FX/one" --quiet --no-pdf; res " left=[$LEFT]" ;;
@@ -193,10 +192,10 @@ probe() { # <probe> <gate> -> prints the outcome line
 }
 # the documented outcome of each probe on the INTACT gate
 expect() { case "$1" in
-    entity|code|h2first|htmlfloor|pdffloor|pdftrust_unused|f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_h1case|f_nument|f_crlf|f_fenceind|f_fmanywhere|f_titleid|e_page2|e_ok|e_fm|e_notice|e_long|e_cjkstem|v_ok_comment_h1) echo 'rc=0 tok=PASS' ;;
-    f_second|f_unterm|e_wrapsib|e_samename_html|e_samename_pdf|e_bodyblock|e_bodyfirst|e_laterh1_pdf|e_laterh1_html|e_h2only|e_paronly|e_lateh1|e_multistem|v_comment_other) echo 'rc=1 tok=FAIL' ;;
-    shift2) echo 'rc=2 tok=BLIND' ;;
-    sigpipe) echo 'pass-of-20=20' ;;
+    entity|code|h2first|htmlfloor|pdffloor|f_setext|f_fm|f_fmdots|f_fence|f_fencemix|f_tab|f_indent|f_nument|f_crlf|f_fenceind|f_fmanywhere|e_page2|e_ok|e_fm|e_notice|e_long|e_cjkstem) echo 'rc=0 tok=PASS' ;;
+    f_second|f_unterm|e_wrapsib|e_samename_pdf|e_bodyblock|e_bodyfirst|e_laterh1_pdf|e_h2only|e_paronly|e_lateh1|e_multistem|htmltext) echo 'rc=1 tok=FAIL' ;;
+    shift2|htmlmulti) echo 'rc=2 tok=BLIND' ;;
+    htmlpy) echo 'rc=2 tok=BLIND needle-failed=0' ;;
     digit|otherdoc|qareports|github|pdfsub|pdftrust) echo 'rc=1 tok=FAIL' ;;
     nonascii) echo 'ok-doc: rc=0 tok=PASS | other-doc: rc=1 tok=FAIL' ;;
     pdfchecked) echo 'rc=0 tok=PASS PDF-CHECKED=1' ;;
@@ -213,7 +212,7 @@ expect() { case "$1" in
 esac; }
 needs() { # <probe> -> prints a reason when this host cannot run it
     case "$1" in
-        e_samename_html|e_laterh1_html|v_ok_comment_h1|v_comment_other) [ "$have_exp" -eq 1 ] || echo "pandoc, weasyprint or python3 is absent" ;;
+        htmlmulti|htmltext) [ "$have_h5" -eq 1 ] || echo "no python3 able to import tinyhtml5" ;;
         pdffloor|pdfchecked|pdftrust|pdfsub|scratchdefect) [ "$have_pdf" -eq 1 ] || echo "pdftotext (poppler) is absent" ;;
         e_*) { [ "$have_pdf" -eq 1 ] && [ "$have_exp" -eq 1 ]; } || echo "pdftotext, pandoc, weasyprint or python3 is absent (the exporter probes need all four)" ;;
         walkfail) [ "$is_root" -eq 0 ] || echo "running as root: chmod 000 does not make a directory unreadable" ;;
@@ -231,6 +230,14 @@ for _fn in $(declare -F | awk '{print $3}' | grep '^mkfx_'); do
     if printf '%s\n' "$probes" | grep -Fxq -- "$_fx"; then ok "fixture $_fx is named by an index.tsv row"; else bad "fixture $_fx is built (function $_fn) but no index.tsv row names it, so it never runs"; fi
 done
 unset _fn _fx
+# and the converse (E-3): every probe an index.tsv row names has a documented intact outcome (expect) and either a fixture builder or is
+# one of the fixture-less signal/argument probes below; a row naming a probe nothing can run would be a mutant that is never killed or never run
+for _pr in $probes; do
+    [ -n "$(expect "$_pr")" ] || bad "probe $_pr is named by index.tsv but expect() has no documented outcome for it"
+    case "$_pr" in shift|termwalk|termtrap|termcreate|groupterm) continue ;; esac
+    declare -F "mkfx_$_pr" >/dev/null || bad "probe $_pr is named by index.tsv but no fixture builder mkfx_$_pr exists"
+done
+unset _pr
 for p in $probes; do
     [ -z "$ONLY" ] || continue
     why="$(needs "$p")"; [ -z "$why" ] || { skp "probe $p on the intact gate: $why"; continue; }

@@ -1,3 +1,0 @@
-        c = ""; r = $0
-        while ((a = index(r, "<!--")) > 0) { c = c substr(r, 1, a - 1); r = substr(r, a + 4); b = index(r, "-->"); if (b == 0) { r = ""; break } r = substr(r, b + 3) }
-        $0 = c r

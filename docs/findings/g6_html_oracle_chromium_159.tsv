@@ -1,0 +1,98 @@
+# Chromium 159.0.8154.58 (snap), headless, measured 2026-12-20 on the 97 non-deep oracle rows. columns: name, DOMParser(scripting off, bytes decoded as UTF-8), iframe tree (raw bytes, scripting on), iframe tree with checkVisibility(). Lower-cased whole-string by the page script. Differences from the oracle are explained in docs/findings/g6_review_round5.md (round 6).
+c_abrupt	beta memo	beta memo	beta memo
+c_abrupt3	beta memo	beta memo	beta memo
+c_abrupt_ok	alpha report	alpha report	alpha report
+c_attr	beta memo	beta memo	beta memo
+c_bang	beta memo	beta memo	beta memo
+c_bang_ok	alpha report	alpha report	alpha report
+c_cdata	beta memo	beta memo	beta memo
+c_cond_ie	alpha report	alpha report	alpha report
+c_cond_ie_other	beta memo	beta memo	beta memo
+c_dashdash	beta memo	beta memo	beta memo
+c_downlevel	alpha report	alpha report	alpha report
+c_empty4	alpha report	alpha report	alpha report
+c_h1_then_two	beta memo	beta memo	beta memo
+c_in_h1	alpha report	alpha report	alpha report
+c_in_h1_close	alpha report	alpha report	alpha report
+c_nested	alpha report	alpha report	alpha report
+c_nested_other	beta memo	beta memo	beta memo
+c_script	beta memo	beta memo	beta memo
+c_script_ok	alpha report	alpha report	alpha report
+c_style	beta memo	beta memo	beta memo
+c_text_arrow	alpha report	alpha report	alpha report
+c_textarea	beta memo	beta memo	beta memo
+c_titleclass_in_comment	alpha report	alpha report	alpha report
+c_two_comments	beta memo	beta memo	beta memo
+c_unterm_after	alpha report	alpha report	alpha report
+c_unterm_only	NONE	NONE	NONE
+c_upper	alpha report	alpha report	alpha report
+ex_title_01	use <div> tags	use <div> tags	use <div> tags
+ex_title_02	a &mdash; b	a &mdash; b	a &mdash; b
+ex_title_03	generic <t> types	generic <t> types	generic <t> types
+ex_title_04	a < b and c > d	a < b and c > d	a < b and c > d
+ex_title_05	price 5 €	price 5 €	price 5 €
+ex_title_06	arrow → here	arrow → here	arrow → here
+ex_title_07	literal <h1> code	literal <h1> code	literal <h1> code
+ex_title_08	q&a	q&a	q&a
+ex_title_09	xay	xay	xay
+ex_title_10	fish & chips & more	fish & chips & more	fish & chips & more
+ex_title_11	use x tag	use x tag	use x tag
+ex_title_12	at&t	at&t	at&t
+ex_title_13	50% <off>	50% <off>	50% <off>
+ex_title_14	em — dash and — entity	em — dash and — entity	em — dash and — entity
+ex_title_15	tab sep	tab sep	tab sep
+n_1251_nometa	���������	���������	���������
+n_bom_utf8	alpha report	alpha report	alpha report
+n_class_dataattr	beta memo	beta memo	beta memo
+n_class_dup	beta memo	beta memo	beta memo
+n_class_entity	alpha report	alpha report	alpha report
+n_class_nbsp	beta memo	beta memo	beta memo
+n_class_upper	alpha report	alpha report	alpha report
+n_class_ws	alpha report	alpha report	alpha report
+n_cr	alpha report	alpha report	alpha report
+n_details_closed	alpha report	alpha report	beta memo
+n_display_none	alpha report	alpha report	beta memo
+n_ent_nbsp	alpha report	alpha report	alpha report
+n_ent_nosemi	alpha & report	alpha & report	alpha & report
+n_ent_numeric	alpha report	alpha report	alpha report
+n_ent_text_h1	beta memo	beta memo	beta memo
+n_foster	beta memo	beta memo	beta memo
+n_foster_ok	alpha report	alpha report	alpha report
+n_h1_in_head	beta memo	beta memo	beta memo
+n_hidden_alpha	alpha report	alpha report	beta memo
+n_html_cdata	beta memo	beta memo	beta memo
+n_iframe	alpha report	alpha report	alpha report
+n_math_breakout	beta memo	beta memo	beta memo
+n_math_mi	beta memo	beta memo	beta memo
+n_meta1251	���������	���������	���������
+n_meta_late	заголовок	заголовок	заголовок
+n_nested_h1	alpha	alpha	alpha
+n_noembed	alpha report	alpha report	alpha report
+n_nonascii_nometa	заголовок	заголовок	заголовок
+n_noscript_alpha	alpha report	beta memo	beta memo
+n_noscript_first	beta memo	alpha report	alpha report
+n_nul	alpha report	alpha report	alpha report
+n_plaintext_after	alpha report	alpha report	alpha report
+n_plaintext_before	NONE	NONE	NONE
+n_script_in_h1	alphax report	alphax report	alphax report
+n_select	beta memo	beta memo	alpha report
+n_style_in_h1	alphap{} report	alphap{} report	alphap{} report
+n_svg_breakout	beta memo	beta memo	beta memo
+n_svg_cdata_ok	alpha report	alpha report	alpha report
+n_svg_fo	beta memo	beta memo	beta memo
+n_table_cell	alpha report	alpha report	alpha report
+n_template_first	alpha report	alpha report	alpha report
+n_template_in_h1	alpha report	alpha report	alpha report
+n_template_only	NONE	NONE	NONE
+n_template_other	beta memo	beta memo	beta memo
+n_title_rcdata	alpha report	alpha report	alpha report
+n_unclosed_h1	alpha report	alpha report	alpha report
+n_utf16le	NONE	NONE	NONE
+n_xmp	alpha report	alpha report	alpha report
+t_titleclass_first	alpha report	alpha report	alpha report
+t_titleclass_multi	alpha report	alpha report	alpha report
+x_ok_comment_after	alpha report	alpha report	alpha report
+x_ok_two_comments	alpha report	alpha report	alpha report
+x_other_two_comments	beta memo	beta memo	beta memo
+x_script_other	beta memo	beta memo	beta memo
+x_style_other	alpha report	alpha report	alpha report

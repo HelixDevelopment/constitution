@@ -49,7 +49,7 @@ timeout 1800 env -i PATH="$PATH" HOME="$T" LC_ALL=C TMPDIR="$T" ${CMXDVV_HTML_PY
     bash "$GATE" --root "$T/root" --no-pdf >"$T/gate.out" 2>&1; grc=$?
 gate_verdict="$(tail -1 "$T/gate.out" | cut -c1-120)"
 bad=0; n=0; fp=""; ff=""; blind=0
-while IFS=$'\t' read -r name src ident verdict sha vis why; do
+while IFS=$'\t' read -r name _ _ verdict _ _ _; do
     [ -z "$only" ] || [ "$name" = "$only" ] || continue
     n=$((n + 1))
     case "$grc" in

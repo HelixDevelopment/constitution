@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-20T08:45:00Z |
+| Last modified | 2026-12-20T12:30:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger-v2` (local, unpushed), from `cfc75871`; backup ref `backup/g6-s5-pre` |
 | Round | One class-based round under review protocol v2, fresh budget (replaces a round 6 of the old approach) |
@@ -15,6 +15,7 @@
 - [Classes closed](#classes-closed)
 - [Follow-ups (not fixed here)](#follow-ups-not-fixed-here)
 - [Trailer restatement (R5-14)](#trailer-restatement-r5-14)
+- [Round 6 (structural replacement, review G6V2-E)](#round-6-structural-replacement-review-g6v2-e)
 
 ## Dispositions
 
@@ -101,3 +102,37 @@ Follow-ups, placeholder names, no ids minted: C-4 `CON-PENDING-G6-R4-NEEDS-PER-F
 | G6V2-D-2 | An `<h1>` inside an HTML comment became the HTML identity. `html_titles` now cuts `<!-- ... -->` first (an unterminated comment runs to the end). Fixtures `v_ok_comment_h1` (PASS) and `v_comment_other` (FAIL) with mutants D2-comment-strip and D2-comment-strip-other. |
 
 Follow-ups stay placeholders: D-3..D-5 `CON-PENDING-G6-R5-D3`, `-D4`, `-D5`; D-6 the one-line guide text is fixed, the README nit stays `CON-PENDING-G6-R5-D6`.
+
+## Round 6 (structural replacement, review G6V2-E)
+
+Review G6V2-E returned NO-GO on `d5087203`: E-1 the hand-written comment stripping in `html_titles` is not browser parsing (the same class as the five instances closed before it), E-2 surviving reviewer mutants. By the operator rule that is an automatic structural replacement. The design note is `/mnt/DATA7TB/claude-tmp/plans/g6_html_parser_structural_design.md` (rev 2, after the Opus design review DN-1..DN-13, E-3, E-4). Backup ref `backup/g6-v2-r6-pre` (`d5087203`).
+
+| Id | Fix and where |
+| --- | --- |
+| E-1 | The HTML identity is no longer read by awk. `scripts/gates/lib/html_first_h1.py` (run `python3 -I`) parses the file with tinyhtml5 (the WHATWG tokenizer and tree builder, scripting off) and prints the text of the first `h1` that is not inside `template` and has no `title` class token. The awk reader, the comment cut and `sed -n 1p` are deleted. The twin side is folded by `norm_text` only (no tag strip, no entity fold: the parser already did both); the source side keeps `norm`. |
+| E-2 | The surviving mutants are killed by the new oracle: 99 rows (`cm_exported_doc_visually_validated_html_expect.tsv`, built by `lib/html_identity_fixtures.py`) that the oracle test runs through the real gate and compares verdict by verdict. Mutants of the old reader are deleted (X09, P3, S1, N1, N2, RM02, RM12, D2 x2); five new gate-glue mutants H1..H5 replace them. |
+| E-3 | The reviewer-mutant test now checks both ways that every index probe has an `expect()` and a built fixture (the G6V2-D-1 class). |
+| Arm state | The HTML arm state (ok / blind / absent) is decided once before the pair loop. A missing or unusable python, a missing tinyhtml5, no `timeout`, or a failed helper self-check makes the arm BLIND (exit 2), or FAIL when a defect is proven. `CMXDVV_HTML_PYTHON` unusable does not fall through to another interpreter. |
+
+Kept / fixed / changed statements for the earlier non-blocking items: D-3, D-4, D-5, D-6 and C7, C8, C9 are unchanged by this round and stay follow-ups below; nothing in them was touched.
+
+Measured (2026-12-20, host load about 25, one suite at a time under `nice -n 15 ionice -c3`):
+
+| Suite | Result | Real time |
+| --- | --- | --- |
+| helper test (`..._html_helper_test.py`) | 37 checks, 0 failed, 19 of 19 mutants killed | 665 s |
+| oracle test (`..._html_oracle_test.sh`) | rows 99, mismatches 0 (against the old gate d5087203 the same test is RED: 33 mismatches, 18 false PASS and 15 false FAIL) | 35 s |
+| reviewer-mutant replay (`..._reviewer_mutants_test.sh`) | 172 passed, 0 failed, 0 skipped; matrix 14 self PASS, 0 of 182 cross accepted | 278 s |
+| mutation test (`..._mutation_test.sh`) | 231 of 231 cases green, 0 skipped: 157 mutants killed, 3 confirmed equivalent | 2426 s |
+
+Run 1 of the mutation test (2568 s) ended 226 passed, 5 failed, all five test-side: N2 (its expectation was the old "exit 0, one notice"; a missing `timeout` now makes the HTML arm BLIND, exit 2, one notice per arm) and four mutants whose replaced text no longer exists after the rewrite (PO5, PO8, LKX12 and HG1). They were restated against the new call site and the run was repeated (row above).
+
+Chromium 159.0.8154.58 read the same 97 non-deep rows: 4 differ from the oracle, each explained (`n_ent_nbsp`: the JS probe's `\s` collapses NBSP; `n_select`: Blink keeps an `h1` inside `select`, tinyhtml5 drops it; `n_utf16le` and `n_meta1251`: the probe page decoded the bytes as UTF-8). A second independent walker (html5lib) disagreed on none of the rows. The conformance claim is dated: tinyhtml5 2.0.0 / 2.1.0. Record: `docs/findings/g6_html_oracle_chromium_159.tsv`.
+
+Not done (owed, stated honestly):
+
+- The tracked kill map keyed on gate, cell-list and mutant sha256 with a `--full` regeneration (design E-4) and the pinned equivalent-mutant proofs are not built; the 450 s target is dropped; the mutation test is not split into timed phases.
+- The Markdown source side is still read by the gate's own sed/awk (`CON-PENDING-G6-SOURCE-H1-VIA-PANDOC`).
+- Vendoring tinyhtml5 was decided against: the gate needs python3 and tinyhtml5 on the host and is BLIND without them.
+
+Follow-ups stay placeholders: `CON-PENDING-G6-SOURCE-H1-VIA-PANDOC`, `CON-PENDING-G6-R6-E3`, `CON-PENDING-G6-R6-E4` (kill map), D-3..D-6 `CON-PENDING-G6-R5-D3`..`-D6`, C7..C9 `CON-PENDING-G6-R5-C7`..`-C9`.

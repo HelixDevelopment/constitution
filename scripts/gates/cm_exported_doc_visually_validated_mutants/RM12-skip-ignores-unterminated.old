@@ -1,1 +1,0 @@
-if (k == 0) { if (!skip) print rest; break }

@@ -40,6 +40,7 @@ n_class_ws	Alpha Report	alpha report	PASS	0fb7b6e832d8f6c8e09360da45ef86e0adb451
 n_class_nbsp	Alpha Report	beta memo	FAIL	e2312355c8ac9ff8f0daa977a36b8340c6bde2ac41a38c0ca8130df4bc413c6c	-	U+00A0 is not ASCII whitespace: the token is `title\u00a0`
 n_template_first	Alpha Report	alpha report	PASS	792332896456166b220e0b1d6e64385bcc6a233df0e2468f0c316b4162364d9f	-	template content is inert and is pruned
 n_template_other	Alpha Report	beta memo	FAIL	89ed83f418d1ae8bd3490a446e444cb870d2e176f968589c5a784ef68055e390	-	template hides Alpha; first real h1 is Beta
+n_template_in_h1	Alpha Report	alpha report	PASS	1cca67b9e3e20adcf883e62931e99ab3c012a1ce0923c45b576fcb4ea0342c11	-	template content inside the h1 is inert and is not text
 n_template_only	Alpha Report	NONE	FAIL	16122d4e613328c7f6652c525ffebab9f2d34b8cee794d10be24b16d6c2f7c2a	-	the only h1 is template content
 n_noscript_first	Alpha Report	beta memo	FAIL	063b094833eaf5f7dd6879a90e8634ed71a7993d28895e866a1145e32463ca26	alpha report	scripting off: noscript content is elements (as weasyprint renders it)
 n_noscript_alpha	Alpha Report	alpha report	PASS	c3c8e8e40652d2489d77313ad32bced58cc2409e61f108d861a9403f25dcd835	beta memo	mirror of n_noscript_first
@@ -60,10 +61,10 @@ n_xmp	Alpha Report	alpha report	PASS	6c4b09ab3d47b21fdd9802d347d3bd1da0b9edf5197
 n_iframe	Alpha Report	alpha report	PASS	b73fc03457c1011d3ec6c44b7b83e822a6a1e64dcceb5039f7e3bea3ddff74c1	-	iframe content is RAWTEXT
 n_noembed	Alpha Report	alpha report	PASS	1a4cb432055782765d422566361caae7cce6053c3a64c0a95e80c2c7ae410239	-	noembed is RAWTEXT
 n_nested_h1	Alpha Report	alpha	FAIL	c371980d935a294061a23ccc11e3171f5b293fcd959ac2744d52a95d1a31df53	-	a nested h1 start tag closes the open h1
-n_unclosed_h1	Alpha Report	alpha report	PASS	88fcceabafcf073b013a873bc700d2bc383a1bd3c3647694c92153801b421f19	-	an unterminated h1 is closed at EOF
+n_unclosed_h1	Alpha Report	alpha report	PASS	82119bbfe371fb218a5fbc23bf754fc1452439bb5d38fb3fa7d599b87f5b4495	-	an unterminated h1 is closed at EOF (nothing follows it)
 n_ent_numeric	Alpha Report	alpha report	PASS	a656f3c559c79bcdcc4adea5f5d5687d81a76364538f0247020beaa2b73d2cd3	-	numeric character references decode
 n_ent_text_h1	Alpha Report	beta memo	FAIL	03333f55e7f7aac2cc19ce007af98bb3fab1bb7b0c0b7304e0e7abe741491207	-	escaped markup is text
-n_ent_nbsp	Alpha Report	alpha report	PASS	2f4da1f108d1df195ae79efdea722871a5c5a8ec77c5a3f01129f4694cfc2cf1	-	nbsp decodes to U+00A0 (the gate normaliser folds it to a space)
+n_ent_nbsp	Alpha Report	alpha report	PASS	2f4da1f108d1df195ae79efdea722871a5c5a8ec77c5a3f01129f4694cfc2cf1	-	nbsp decodes to U+00A0 and the helper keeps it; the gate normaliser folds it to a space, so the verdict is PASS
 n_ent_nosemi	Alpha & Report	alpha & report	PASS	9cdafdb3eb640307d5ea09a7f6d1559542972c1e9830577603bcbc9adee0dd23	-	legacy &amp without a semicolon decodes in text
 n_script_in_h1	Alpha Report	alphax report	FAIL	069b27dd798223253ed4a6a8f7aaed08929ef56db7707e5ddc1efb7d2dd0eabe	alpha report	element text includes script text (tree property)
 n_style_in_h1	Alpha Report	alphap{} report	FAIL	cf2e29774377280eaecb1554f416fd9861aa099adcbf731a2f7558548ae75d12	alpha report	element text includes style text (tree property)

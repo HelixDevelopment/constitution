@@ -29,7 +29,6 @@ X03-fence-off	f_fence	fenced code lines no longer skipped
 X04-tab-off	f_tab	'#<TAB>' H1 no longer read
 X05-indent-any	f_indent	any indentation accepted for an ATX H1
 X06-minbytes-noguard	shift2	--min-bytes shift guard removed (the gate hangs)
-X09-h1tag-casesens	f_h1case	<h1> tag match case-sensitive
 X10-genpunct-fold-off	entity	UTF-8 punctuation fold dropped
 X11-fm-dots-off	f_fmdots	front matter closed only by ---
 X12-numeric-entity-off	f_nument	numeric entities no longer folded
@@ -37,13 +36,9 @@ X13-h1-all-headings	f_second	every # heading taken as the H1 (false PASS)
 X14-control-substring-h1	otherdoc	HTML identity by substring
 C1-crlf-off	f_crlf	CRLF not stripped in h1_of
 F1-fence-anyclose	f_fencemix	a fence closes on any fence line
-P3-h1title-not-skipped	e_samename_html	the pandoc <h1 class="title"> stem element counts as identity
 P5-pdf-nojoin	e_long	words of a PDF layout block not joined into one string
 RB08-fence-unindent	f_fenceind	an indented fence opener no longer recognised (reviewer mutant RB08)
 RB10-fm-anywhere	f_fmanywhere	front matter opened by a --- anywhere before the first heading (reviewer mutant RB10)
-S1-sigpipe-head	sigpipe	early-exiting head -n 1 in the HTML arm under pipefail (SIGPIPE 141: false H1-ABSENT)
-N1-anywhere	otherdoc	HTML twin compared by searching the phrase anywhere in its text
-N2-any-h1	e_laterh1_html	HTML identity accepted from ANY non-title <h1>, not only the first (a later H1 of another document passes)
 N6-pdfwhole	e_wrapsib	PDF compared by searching the phrase anywhere inside the first largest block (a longer sibling title accepted)
 RB04-pdf-blockprefix	e_wrapsib	PDF block accepted when the H1 is only a prefix of it (reviewer mutant RB04)
 P2-stem-not-skipped	e_samename_pdf	the title-metadata block of the PDF is never skipped for matching
@@ -51,7 +46,6 @@ P4-pdf-leadwindow	e_notice	PDF identity searched only in the first 2 blocks (a l
 P6-pdf-noheight	e_bodyfirst	PDF identity taken from any block, not the largest type (a body cell equal to the H1)
 P7-pdf-firstblock-only	e_fm	PDF identity taken only from the first block after the title block (material above the H1 breaks a correct twin)
 RM01-pages1	e_page2	PDF window narrowed to page 1 (reviewer mutant RM01)
-RM02-htmlskip-anytitle	f_titleid	HTML title-metadata skip broadened to any <h1> tag mentioning title (reviewer mutant RM02)
 RM03-halfsize	e_h2only	largest-type rule relaxed to half the largest type (reviewer mutant RM03)
 RM05-stem-anywhere	e_ok	every block equal to the file stem is skipped, not only the title block (reviewer mutant RM05)
 RM06-stem-raw	e_h2only	file stem compared un-normalised (reviewer mutant RM06)
@@ -59,12 +53,14 @@ RM07-top-without-title	e_h2only	the largest type is measured without the title-m
 RM09-flow-unit	e_long	layout unit is the flow, not the block (reviewer mutant RM09)
 RM10-ymax-height	e_bodyblock	block height read as the line yMax position (reviewer mutant RM10)
 RM11-ok-without-top	e_h2only	largest-type rule waived for three blocks or fewer (reviewer mutant RM11)
-RM12-skip-ignores-unterminated	f_unterm	an unterminated title-metadata <h1 class=title> is printed (reviewer mutant RM12)
 RV1-skip-stem-only	e_cjkstem	stem-only skip: a multi-block title set in the largest type is not skipped (reviewer mutant RV1; CJK stem, exporter title block differs)
 RV2-stem-firstword	e_multistem	the stem is cut to its first word (reviewer mutant RV2; two-word stem, same-name other document)
 RV5-pdf-any-top	e_laterh1_pdf	any largest-type block may carry the identity (reviewer mutant RV5, the round-3 C-1 regression restored)
 D1-paronly-top	e_paronly	the largest type is measured without the title block when there are several blocks (fix round 5: pins e_paronly)
 D1-lateh1-pages9	e_lateh1	PDF window widened to nine pages (fix round 5: pins e_lateh1, an H1 on page 3)
-D2-comment-strip	v_ok_comment_h1	HTML comments are not stripped before the <h1> scan (finding D-2: a commented-out <h1> becomes the identity)
-D2-comment-strip-other	v_comment_other	HTML comments are not stripped before the <h1> scan (finding D-2: another document commented <h1> passes as identity)
 D1-pdfsub-anywhere	pdfsub	PDF compared by searching the phrase anywhere inside the first largest block (fix round 5: pins pdfsub)
+H1-rc3-as-yes	f_unterm	helper exit 3 (no non-title h1) read as a match
+H2-unm-ignored	htmlpy	an unmeasured HTML arm no longer feeds the unmeasured input of decide()
+H3-override-falls-through	htmlpy	an unusable CMXDVV_HTML_PYTHON falls through to the next candidate
+H4-multiline-accepted	htmlmulti	a helper answer of more than one line is accepted
+H5-twin-uses-norm	htmltext	the twin identity is tag-stripped and entity-folded again (norm instead of norm_text)

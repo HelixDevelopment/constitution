@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-20T08:45:00Z |
+| Last modified | 2026-12-20T12:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -26,12 +26,11 @@ env HOME="$(mktemp -d)" bash scripts/gates/cm_exported_doc_visually_validated_mu
 CMXDVV_GATE_UNDER_TEST=/path/to/older_gate.sh bash scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh   # replay the RED against another gate
 ```
 
-Exit 0: every case behaved as required. Exit 1: at least one did not. It takes several minutes on a loaded host
-(the timeout cells wait out a 2 s limit each).
+Exit 0: every case behaved as required. Exit 1: at least one did not. It takes tens of minutes on a loaded host (measured 2426 s (40 min 26 s) at load about 25 on 2026-12-20; the timeout cells wait out a 2 s limit each). Copies of the gate it writes get a `lib` link next to them, because the HTML arm finds its helper `lib/html_first_h1.py` through the gate's own directory; without the link the arm is BLIND and a mutant would be "killed" for the wrong reason.
 
 ## What it runs
 
-1. Named cases G1 to G8, P1, P2, A, B, C, C2 to C4, C6, L1 and, since the G6S round 1 review, T1 (time-limit value), DV (`--decide` arguments), NP (`--no-pdf`), Z (0-byte HTML twin), FN (the 7 fenced trees), ND (control needle with a blind extractor), LO (locale-independent file order), C7 (a TERM-ignoring extractor) and N2 (no `timeout`).
+1. Named cases G1 to G8, P1, P2, A, B, C, C2 to C4, C6, L1 and, since the G6S round 1 review, T1 (time-limit value), DV (`--decide` arguments), NP (`--no-pdf`), Z (0-byte HTML twin), FN (the 7 fenced trees), ND (control needle with a blind extractor), LO (locale-independent file order), C7 (a TERM-ignoring extractor) and N2 (no `timeout`: since round 6 the PDF arm prints its notice and still runs, the HTML arm is BLIND, so the run exits 2 with one notice per arm and `HTML arm CANNOT run` once).
 2. The matrix (456 cells): the table is complete (the cross product of extractor state, HTML outcome, PDF outcome and pair
    layout, none missing, none twice), its rows are consistent and equal what the table's RULES derive (the rules are
    executed), `decide()` equals it, and every cell is run by behaviour as a real fixture. The layouts put the varied
