@@ -1,0 +1,11 @@
+c.sh:1	MISS	mem_kb=$(hc_measure_mem_avail_kb || echo 4194304)	[]
+c.sh:2	MISS	MEM=$( { awk '/MemAvailable/{print $2}' /proc/meminfo || echo 8388608; } )	[]
+c.sh:3	MISS	avail=$(awk '/MemAvailable/{print $2}' /proc/meminfo 2>/dev/null || echo 8000000)	[]
+c.sh:4	MISS	mem_mb=$(( $(awk '/MemTotal/{print $2}' /proc/meminfo || echo 16777216) / 1024 ))	[]
+c.sh:5	MISS	heap=$(hc_ceiling_kb || echo 2097152)	[]
+c.sh:6	HIT	JOBS=$(nproc 2>/dev/null || echo 4)	[('parallelism', 'derived', 'JOBS=$(nproc 2')]
+c.sh:7	HIT	JOBS=$( { nproc || echo 64; } )	[('parallelism', 'derived', 'JOBS=$( { nproc || echo 64')]
+c.py:1	HIT	mem = psutil.virtual_memory().available if psutil else 8 * 1024**3	[('memory', 'derived', '8 * 1024**3')]
+c.py:2	MISS	cap = derive() or 4096	[]
+c.py:3	MISS	n = os.cpu_count() or 64	[]
+rc=0

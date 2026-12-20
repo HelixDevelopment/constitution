@@ -57,7 +57,7 @@ run() {
   else bad "$label expected N=$exp_n reason=$exp_r got rc=$rc N=$n reason=$r"; fi
   LAST_N=$n
 }
-AMPLE="FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0"
+AMPLE="FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0"  # host-limit: test-fixture fake host value injected into the guard under test
 # I1 remediation: memory is now ALWAYS read+checked against the 60% ceiling
 # (never only when --per-job-mem-kb is passed), so every live-thread/live-nproc
 # test below that does NOT itself intend to exercise memory behaviour MUST pin
@@ -67,7 +67,7 @@ AMPLE="FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108
 # (11.4.50 deterministic consistency; 11.4.273 control-needle discipline: a
 # test whose pass/fail depends on unrelated live host load is an instrument
 # trap, not a check on the guard). Same literal ample values as $AMPLE/$FULL.
-MEMOK="FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000"
+MEMOK="FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000"  # host-limit: test-fixture fake host value injected into the guard under test
 
 run 4 none "within all limits keeps request" FC_GUARD_NPROC=8 $AMPLE -- 4 --kind jobs
 run 1 thread_headroom "thread headroom 96 / 64 per job serialises" FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=4096 FC_GUARD_THREADS=4000 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0 -- 8 --kind jobs --threads-per-job 64
@@ -110,7 +110,7 @@ cke0() { # label: stderr of the last rawrun must be empty
   if [ -z "$RAW_ERR" ]; then ok "$1"; else bad "$1: unexpected stderr: '$RAW_ERR'"; fi
 }
 HD="$HERE/fixtures/host_guard"
-FULL="FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0"
+FULL="FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_ACTIVE_AGENTS=0"  # host-limit: test-fixture fake host value injected into the guard under test
 
 # F1 dangling flag must exit 2 (not hang; rc 124 = timeout = hang)
 for f in --kind --per-job-mem-kb --threads-per-job; do
@@ -158,7 +158,7 @@ rawrun x $MEMOK FC_GUARD_NPROC=zz FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 
 chk "F5 garbled nproc => unreadable_nproc N=1" 0 1 unreadable_nproc
 # F17 (MR2/MR3): live reads, no injection. Shim nproc=3 must drive N=3.
 # (I1: memory now always read -- pin it ample so this is not a live-host-load test.)
-rawrun x PATH="$HD/shim_nproc3:$PATH" $MEMOK FC_GUARD_ULIMIT_U=1000000 FC_GUARD_THREADS=10 -- 100
+rawrun x PATH="$HD/shim_nproc3:$PATH" $MEMOK FC_GUARD_ULIMIT_U=1000000 FC_GUARD_THREADS=10 -- 100  # host-limit: test-fixture fake host value injected into the guard under test
 chk "F17 live nproc read (shim nproc=3) => N=3 nproc" 0 3 nproc
 # live thread read: shim ps prints 90 lines, ulimit 100 => headroom 10
 rawrun x PATH="$HD/shim_ps90:$PATH" $MEMOK FC_GUARD_NPROC=64 FC_GUARD_ULIMIT_U=100 -- 50
@@ -376,7 +376,7 @@ rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD
 rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=abc FC_GUARD_MEM_AVAIL_KB=1000 -- 8 --per-job-mem-kb 5; cke0 "R5 garbled MemTotal: no stderr noise"
 rawrun x FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=1000 FC_GUARD_MEM_AVAIL_KB=2000 -- 8 --per-job-mem-kb 5; cke0 "R5 avail>total: no stderr noise"
 # failing live tools must be silent on stderr (their diagnostics are swallowed) and named unreadable
-rawrun x PATH="$HD/shim_nprocfail:$PATH" $MEMOK FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8; chk "R5 failing live nproc => unreadable_nproc" 0 1 unreadable_nproc; cke0 "R5 failing live nproc: stderr swallowed"
+rawrun x PATH="$HD/shim_nprocfail:$PATH" $MEMOK FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8; chk "R5 failing live nproc => unreadable_nproc" 0 1 unreadable_nproc; cke0 "R5 failing live nproc: stderr swallowed"  # host-limit: test-fixture fake host value injected into the guard under test
 rawrun x PATH="$HD/shim_psfail:$PATH" FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=4096 -- 8; cke0 "R5 failing live ps: stderr swallowed"
 rawrun x PATH="$HD/shim_awkfail:$PATH" FC_GUARD_NPROC=8 FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 -- 8 --per-job-mem-kb 5
 chk "R5 failing live awk (MemTotal+MemAvailable) => unreadable_memory" 0 1 unreadable_memory; cke0 "R5 failing live awk: stderr swallowed"

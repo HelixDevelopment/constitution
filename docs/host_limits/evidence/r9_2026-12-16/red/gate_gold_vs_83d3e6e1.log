@@ -1,0 +1,16 @@
+GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 0 1o 1u 1w 0 0 0k 2a
+             want=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 1g 0l 1g 2r 2d 2k 2n 2c 2e 0i 1p 1p 0 1p 2t 2o 0b 0a 2v 2q 2z 1g 2h 2p 1o 1u 1w 1i 1j 2k 2a
+NEEDLES: 54 positive, 1 python, 2 multi, 9 multi-line, 48 derivation (18 alternatives, both directions), 110 grammar (32 alternatives, both directions), 12 file, 4 negative, 2 comment, 14 corpus, 0 failed
+CORPUS: 2 files scanned under /home/<U>/.cache/claude-tmp/tmp.qe0ZN6FoQb/f2; 5 hits; 0 gap(s); 0 unreadable
+NEW-LITERAL	scripts/a.sh:6	timeout	timeout 30 curl -s http://example.invalid	(found 1, baseline allows 0)
+BASE: no --base-ref: growth and pre-existence NOT checked
+BASELINE: 0 keys / 0 occurrences; current literal code lines: 1
+VERDICT: FAIL (1 ratchet violation(s): new literal, extra copy, stale row, grown baseline or baselined line not present at the base)
+G13 control: grown tree passes without --base-ref
+META FAILED: noinject 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ (want 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+)
+STUBS cases=2 2 2 2 2 2 2 2 2 0 1 0:none
+KILLED   gate ignores new literals
+KILLED   comments counted as code
+KILLED   annotation reason not required
+KILLED   override detection dropped
+rc=124 (timeout 150 s: gold section only is of interest)

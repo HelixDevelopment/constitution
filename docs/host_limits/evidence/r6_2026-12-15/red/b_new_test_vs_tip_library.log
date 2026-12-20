@@ -1,0 +1,42 @@
+# RED (b): this round's test_host_capacity.sh (property/oracle + named shapes + leading zeros + overflow + measures)
+# against the TIP's library (git show 8cf5f5f4:scripts/lib/host_capacity.sh). Expected: FAIL on the library defects.
+# ran 2026-12-15T18:14:03Z
+  [bash] 1c1
+  [bash] < 0 all 0 2097152 0 1 1755:30873,37946:38065
+  [bash] ---
+  [bash] > 0 all 0 2097152 0 3 1755:30873,37946:38065
+  [bash] 3c3
+  [bash] < 0 cpu 0 - - 1 -
+  [bash] ---
+  [bash] > 0 cpu 0 - - 3 -
+  [bash] 5,7c5,7
+  [bash] < 1 all 1 
+  [bash] < 1 memory 1 
+  [bash] < 1 cpu 2 
+FAIL: property (bash): hc_cg_walk equals the oracle on every case x selector: got '98' want '0'
+  [dash] 1c1
+  [dash] < 0 all 0 2097152 0 1 1755:30873,37946:38065
+  [dash] ---
+  [dash] > 0 all 0 2097152 0 3 1755:30873,37946:38065
+  [dash] 3c3
+  [dash] < 0 cpu 0 - - 1 -
+  [dash] ---
+  [dash] > 0 cpu 0 - - 3 -
+  [dash] 5,7c5,7
+  [dash] < 1 all 2 
+  [dash] < 1 memory 2 
+  [dash] < 1 cpu 2 
+FAIL: property (dash): hc_cg_walk equals the oracle on every case x selector: got '94' want '0'
+/home/<U>/.cache/claude-tmp/tmp.xJkH1stpNQ/host_capacity.sh: line 124: 01073741824: value too great for base (error token is "01073741824")
+FAIL: RV5-1/2 deepest-smaller: limit and free come from the deepest level: got '' want '2097152 1572864 - -'
+FAIL: RV5-3 deepest-smaller: cpu comes from the deepest level: got '' want '- - 2 -'
+/home/<U>/.cache/claude-tmp/tmp.xJkH1stpNQ/host_capacity.sh: line 124: 08053063680: value too great for base (error token is "08053063680")
+FAIL: outer free binds: free is the outer level's own headroom: got '' want '4194304 524288 - -'
+/home/<U>/.cache/claude-tmp/tmp.xJkH1stpNQ/host_capacity.sh: line 124: 01073741824: value too great for base (error token is "01073741824")
+FAIL: leading zeros in memory.current / inactive_file / cpu.max are decimal; cpu.max without a newline is read: got '' want '4194304 3670016 2 max'
+FAIL: cpu.max with a second line is malformed -> exit 2: got '0' want '2'
+FAIL: measures: a non-numeric walk field is refused (exit 2), never forwarded: got 'x t=0 y a=0 z c=0 w p=0 ' want 't=2 a=2 c=2 p=2 '
+FAIL: overflow: timeout scale with an 18-digit load saturates at x10: got '100' want '1000'
+FAIL: overflow: unlimited thread reserve saturates (cores clamped at 10^15): got '8659767778871345088' want '64000000000000000'
+host_capacity: 212 passed, 10 failed
+exit=1

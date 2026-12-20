@@ -1,0 +1,73 @@
+# run 2 test_memfloor_mutations start 2026-12-15T17:05:38Z head 718250ced0fff595ca6a9a0d9aaddb5400f813a8 loadavg 21.92 27.48 29.17 7/2314 710287
+# command: env TMPDIR=/mnt/DATA7TB/claude-tmp/r5_tmp bash scripts/codegraph/tests/test_memfloor_mutations.sh
+workdir /mnt/DATA7TB/claude-tmp/r5_tmp/cg_safe_tests/memfloor_mut.gq39iM
+RESULT GOLD PASS unmutated tooling: ALL_CASES (U47-U81) all GREEN (golden-false)
+RESULT MF1 PASS mutant KILLED (env knob ignored): named case(s) U50,U51,U52 turn RED
+RESULT MF2 PASS mutant KILLED (limits-file GiB converted with the wrong factor): named case(s) U49,U53 turn RED
+RESULT MF3 PASS mutant KILLED (lower-bound check removed): named case(s) U54 turn RED
+RESULT MF4 PASS mutant KILLED (lower bound back to 4 GiB (S3 heap invariant lost)): named case(s) U54 turn RED
+RESULT MF5 PASS mutant KILLED (regular-file check weakened to exists (dir/devnull/FIFO)): named case(s) U56 turn RED
+RESULT MF6 PASS mutant KILLED (echoed floor stuck at the default): named case(s) U49,U50 turn RED
+RESULT MF7 PASS mutant KILLED (memory floor not enforced): named case(s) U47,U49,U50 turn RED
+RESULT MF8 PASS mutant KILLED (limits file never consulted): named case(s) U49,U55,U56 turn RED
+RESULT R01 PASS mutant KILLED (refusal printed but not enforced (ok=1 dropped)): named case(s) U52 turn RED
+RESULT R02 PASS mutant KILLED (memory FAIL printed but not enforced (ok=1 dropped)): named case(s) U47,U49 turn RED
+RESULT R03 PASS mutant KILLED (equality boundary: mem == floor refused): named case(s) U48,U49 turn RED
+RESULT R04 PASS mutant KILLED (memory check ALWAYS fails (golden-TRUE absent)): named case(s) U48,U49 turn RED
+RESULT R05 PASS mutant KILLED (duplicate keys no longer refused): named case(s) U55 turn RED
+RESULT R06 PASS mutant KILLED (key anchor ^ dropped (a commented-out key is honoured)): named case(s) U57 turn RED
+RESULT R07 PASS mutant KILLED (precedence: env ignored whenever a limits file is named): named case(s) U50 turn RED
+RESULT R08 PASS mutant KILLED (lower bound 2 GiB): named case(s) U54 turn RED
+RESULT R09 PASS mutant KILLED (existing-but-unreadable file no longer refused as such): named case(s) U56 turn RED
+RESULT R10 PASS mutant KILLED (below-bound value silently clamped to default instead of refused): named case(s) U54 turn RED
+RESULT R11 PASS mutant KILLED (FAIL-message GiB conversion wrong): named case(s) U50 turn RED
+RESULT R12 PASS mutant KILLED (empty value accepted by the digit check): named case(s) U52 turn RED
+RESULT R13 PASS mutant KILLED (env value scaled x10): named case(s) U50 turn RED
+RESULT R14 PASS mutant KILLED (default floor upper clamp halved to 16 GiB): named case(s) U47 turn RED
+RESULT R15 PASS mutant KILLED (digit class widened ("20 x" reaches arithmetic)): named case(s) U52 turn RED
+RESULT R16 PASS mutant KILLED (sanitiser removed (echo injection, S8)): named case(s) U58 turn RED
+RESULT R17 PASS mutant KILLED (env may lower the floor (S9)): named case(s) U51 turn RED
+RESULT R18 PASS mutant KILLED (GiB digit cap removed (overflow wraps to a low floor, S4)): named case(s) U52 turn RED
+RESULT R19 PASS mutant KILLED (size cap removed (S7)): named case(s) U56 turn RED
+RESULT R20 PASS mutant KILLED (empty limits file accepted (S6)): named case(s) U56 turn RED
+RESULT R21 PASS mutant KILLED (indented/nested key accepted (S6)): named case(s) U56 turn RED
+RESULT R22 PASS mutant KILLED (convention-path discovery dropped (S9)): named case(s) U59 turn RED
+RESULT R23 PASS mutant KILLED (octal parsing reintroduced (S1/S2)): named case(s) U53,U61 turn RED
+RESULT R24 PASS mutant KILLED (heap floor halved: derived lower bound shrinks, S3 invariant case catches it): named case(s) U54 turn RED
+RESULT R26 PASS mutant KILLED (dangling symlink at the convention path silently ignored (round-2 review V02/T-A)): named case(s) U59 turn RED
+RESULT R27 PASS mutant KILLED (env == base value relabels the source as env (V04/T-B)): named case(s) U50 turn RED
+RESULT R28 PASS mutant KILLED (duplicate-count anchor drops the colon: prefix keys counted as duplicates (V15/T-C)): named case(s) U62 turn RED
+RESULT R29 PASS mutant KILLED (leading-zero strip removed: 00020 refused (V16/T-C)): named case(s) U62 turn RED
+RESULT R30 PASS mutant KILLED (size gates measure the symlink itself, not its target: symlink to an empty / oversize file accepted (WF31 S-1)): named case(s) U56 turn RED
+RESULT R31 PASS mutant KILLED (db_bytes measures a symlinked codegraph.db by link size (S-1 class sibling)): named case(s) U63 turn RED
+RESULT R32 PASS mutant KILLED (source path of an EXISTING limits file echoed unsanitised (WF31 N11/T-1)): named case(s) U58 turn RED
+RESULT R33 PASS mutant KILLED (nested/indented-key detection sees only space indentation, not TAB (WF31 N10/T-2)): named case(s) U56 turn RED
+RESULT R34 PASS mutant KILLED (size cap off by one: 65537 bytes accepted (WF31 N12/T-3)): named case(s) U56 turn RED
+RESULT R35 PASS mutant KILLED (size cap off by one the other way: exactly 65536 bytes refused (T-3)): named case(s) U56 turn RED
+RESULT H01 PASS mutant KILLED (host-adaptive heap floor fraction 25% -> 50% (2026-12-09)): named case(s) U67 turn RED
+RESULT H02 PASS mutant KILLED (derived default floor fraction 50% -> 120% (above the host: never passable)): named case(s) U66,U67 turn RED
+RESULT H03 PASS mutant KILLED (derivation skipped: the fixed 32 GiB / 8192 MiB numbers come back (the proven 30 GiB-host miss)): named case(s) U66,U67,U68 turn RED
+RESULT H04 PASS mutant KILLED (lower clamp of the heap floor removed): named case(s) U67 turn RED
+RESULT H05 PASS mutant KILLED (upper clamp of the default floor removed (1 TiB host demands 512 GiB)): named case(s) U69 turn RED
+RESULT H06 PASS mutant KILLED (disk floor reverts to the 60 GiB literal): named case(s) U70 turn RED
+RESULT H07 PASS mutant KILLED (kB form of the FAIL message removed (U75 pins it on a 30.2 GiB host whose floor is not a whole GiB; review r1 F15)): named case(s) U75 turn RED
+RESULT H08 PASS mutant KILLED (review r1 F1: available memory read host-wide from meminfo again (the ancestor slice headroom ignored)): named case(s) U71 turn RED
+RESULT H09 PASS mutant KILLED (review r1 F1/F2: total memory read host-wide (the ancestor slice cap ignored, floor derived from the host)): named case(s) U71 turn RED
+RESULT H10 PASS mutant KILLED (review r1 F3: the test override feeds the floor derivation again (a 4 GiB override LOWERS the floor)): named case(s) U72 turn RED
+RESULT H11 PASS mutant KILLED (review r1 F4: preflight disk floor below the run-time tripwire again): named case(s) U70,U73 turn RED
+RESULT H12 PASS mutant KILLED (review r1 F5 / RM5: thread reserve scales with the limit again (4096 -> 204)): named case(s) U74 turn RED
+RESULT H13 PASS mutant KILLED (review r2 F-A: the cgroup pids budget is reported but no longer enforced): named case(s) U76 turn RED
+RESULT H14 PASS mutant KILLED (review r2 P-1: CG_SAFE_MIN_THREAD_HEADROOM replaces the derived reserve again (0 switches the check off)): named case(s) U77 turn RED
+RESULT H15 PASS mutant KILLED (review r2 F-A: the preflight does not read the cgroup pids chain at all): named case(s) U76,U78 turn RED
+RESULT H16 PASS mutant KILLED (review r3 CM2: headroom exactly equal to the reserve refused): named case(s) U78 turn RED
+RESULT H17 PASS mutant KILLED (review r3 CM4: an unreadable cgroup pids budget passes silently): named case(s) U76 turn RED
+RESULT H18 PASS mutant KILLED (review r3 CM5: CG_SAFE_MIN_THREAD_HEADROOM no longer raises the pids reserve): named case(s) U78,U79 turn RED
+RESULT H19 PASS mutant KILLED (review r3 R3-A: the preflight checks only the deepest limited pids level (an ancestor with too little slack is hidden)): named case(s) U78 turn RED
+RESULT H20 PASS mutant KILLED (review r4: an unreadable core count silently becomes 1 core again): named case(s) U80 turn RED
+RESULT H21 PASS mutant KILLED (review r3 R3-G: an over-long CG_SAFE_MIN_THREAD_HEADROOM reaches shell arithmetic): named case(s) U79 turn RED
+RESULT H24 PASS mutant KILLED (review r4 nit: a pids.max of 0 is reported as an unreadable budget again): named case(s) U81 turn RED
+RESULT H22 PASS mutant KILLED (review r4 RV-P2: the preflight drops the outermost of three or more limited pids levels): named case(s) U81 turn RED
+RESULT H23 PASS mutant KILLED (review r4 RV-P4: the capacity library's walk stops at the first unlimited (middle) pids level): named case(s) U81 turn RED
+RESULT R25 PASS negative control (NEGATIVE CONTROL (identity edit): every case stays green): all cases stay GREEN
+SUMMARY cases=68 failed=0
+# exit=0 end 2026-12-15T17:13:23Z

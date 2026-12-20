@@ -1,0 +1,92 @@
+# run 2 host_capacity_mutation start 2026-12-15T21:22:52Z head a3020a781a16c77617949d8ac2d1056195209256 dirty=0 loadavg 4.24 5.28 5.48 2/2110 448967
+# command: bash scripts/lib/test_host_capacity_mutation.sh
+BOUND   70s per mutant (unmutated suite took 14s)
+KILLED  ceiling 60 -> 90
+KILLED  drop cpu reserve
+KILLED  drop memory bound
+KILLED  drop thread bound
+KILLED  timeout clamp removed
+KILLED  weak-cpu factor removed
+KILLED  load factor removed
+KILLED  mem floor not capped
+KILLED  override may shorten
+KILLED  bad input guessed
+KILLED  RM1 HELIX_JOBS override uncapped
+KILLED  RM2 disk floor 1 GiB minimum dropped
+KILLED  RM3 timeout factors max instead of product
+KILLED  RM4 cgroup cpu.max clamp dropped
+KILLED  RM5 thread reserve back to literal 1024
+KILLED  RM6 disk floor ignores the DB size
+KILLED  cgroup walk reads the root only
+KILLED  review r4 nit root read twice for path /
+KILLED  cgroup walk ignores ancestors
+KILLED  cgroup headroom ignores memory.current
+KILLED  jobs over-commit hidden (exit 0)
+KILLED  scaled timeout overflow unguarded
+KILLED  override uncapped at x10
+KILLED  thread reserve floor 1024 dropped
+KILLED  F-B level limit max instead of min
+KILLED  F-A pids bound dropped from jobs
+KILLED  F-A pids reserve dropped
+KILLED  F-A pids walk ignores pids.current
+KILLED  F-A pids walk keeps the deepest level only
+KILLED  F-A pids over-limit not floored
+KILLED  F-A pids.current missing guessed
+KILLED  F-A override cap drops the measured pids
+KILLED  override cap keeps the CPU bound
+KILLED  F-A hc_jobs drops the measured pids
+KILLED  R3-A binding by raw headroom (the r3 defect)
+KILLED  R3-A binding ignores ancestors (first level only)
+KILLED  R3-A jobs ignore the pids binding
+KILLED  R3-A binding malformed list guessed
+KILLED  R3-A binding zero limit accepted
+KILLED  R3-A raise ignored by the binding
+KILLED  R3-A 9th argument not checked
+KILLED  RV1 binding tie -lt -> -le
+KILLED  RV3 pids bound eats reserve by 1
+KILLED  RV4 pids reserve from free not limit
+KILLED  RV7 pids reserve uses 1 core
+KILLED  RV8 nocpu keeps the cpu reserve
+KILLED  walk selector ignored
+KILLED  walk reads every controller under a selector
+KILLED  memory measurements read every controller
+KILLED  core count reads every controller
+KILLED  pids measurement reads every controller
+KILLED  unknown selector accepted
+KILLED  RV-L1 walk stops at the first unlimited pids level
+KILLED  RV-L1m walk stops at the first unlimited memory level
+KILLED  RV-L1c walk stops at the first unlimited cpu level
+KILLED  RV-L1x walk stops at an unlimited level once a pids limit was seen
+KILLED  RV-L2 binding sees only the first two levels
+KILLED  RV-L5 pids.current with leading zeros read as octal
+KILLED  RV5-1 memory limit from the outermost level, not the minimum
+KILLED  RV5-2 free memory from the outermost level, not the minimum
+KILLED  RV5-3 cpu from the outermost level, not the minimum
+KILLED  RV5-5 free memory not floored at 0
+KILLED  RV5-7 unreadable memory limit file skipped
+KILLED  RV5-11 hc_measure_mem_total_kb ignores the cgroup
+KILLED  O-1 memory.current not normalised (octal)
+KILLED  O-2 inactive_file not normalised (octal)
+KILLED  O-3 cpu quota rounded down, not up
+KILLED  O-4 cpu quota and period not normalised (octal)
+KILLED  O-5 cpu.max read with read -r (fails without a trailing newline)
+KILLED  O-6 cpu.max with a second line accepted
+KILLED  O-7 cpu.max with a third field accepted
+KILLED  O-8 inactive_file not added to free
+KILLED  O-9 memory.high ignored
+KILLED  O-10 free from the running minimum, not the level's own limit
+KILLED  O-11 hc_measure_mem_avail_kb ignores the cgroup
+KILLED  O-12 hc_measure_cores ignores the cgroup
+KILLED  O-13 cores forwards a non-numeric field
+KILLED  O-14 total forwards a non-numeric field
+KILLED  O-15 avail forwards a non-numeric field
+KILLED  O-16 pids measure forwards a non-numeric field
+KILLED  O-17 timeout-scale saturation removed (int64 wrap)
+KILLED  O-18 thread-reserve saturation removed (int64 wrap)
+KILLED  O-19 missing memory.current skips the level (hung: ended by the 70s bound)
+KILLED  O-20 unreadable cpu.max skipped (hung: ended by the 70s bound)
+KILLED  O-21 malformed memory limit skipped
+KILLED  F-E set -e eats the over-commit 1
+CONTROL unmutated library passes
+mutations: 86 killed, 0 survived, 0 broken
+# exit=0 end 2026-12-15T21:45:57Z

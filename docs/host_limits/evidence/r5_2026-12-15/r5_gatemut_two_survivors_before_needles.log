@@ -1,0 +1,42 @@
+GOLD  cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 (want 0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0), G2 names the line
+G13 control: grown tree passes without --base-ref
+KILLED   gate ignores new literals
+KILLED   comments counted as code
+KILLED   annotation reason not required
+KILLED   override detection dropped
+KILLED   empty corpus reads as clean
+KILLED   trailing annotation masks next line
+KILLED   F6 derived token read from the whole line
+KILLED   r2 F-C derived token read from the whole code part
+KILLED   r2 F-C derived variable not tracked
+KILLED   r2 F-C shell statements not split
+KILLED   r2 F-C Python statements not split
+KILLED   r3 SM1 a single pipe is not a separator
+KILLED   r3 SM2 derived variable matched as a substring
+KILLED   r3 R3-C background & is not a separator
+KILLED   r3 R3-C plain double-quoted text kept
+SURVIVED r3 R3-C separators split inside $( ) (0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0)
+KILLED   r3 R3-C redirection & splits a statement
+KILLED   r3 R3-C bare name outside arithmetic is a use
+KILLED   r4 RV-S1 single-quoted text kept as code
+KILLED   r4 RV-S2 a derived variable from a LATER statement counts
+KILLED   r4 F-B a ( ) / $( ) body is not its own statement list
+KILLED   r4 RV-S7 a subshell assignment escapes
+KILLED   r4 F-B one hit per line
+KILLED   r4 F-B one match per kind
+KILLED   r4 F-B quote state not carried
+SURVIVED r4 F-B heredoc body carries quotes (0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0)
+KILLED   r4 F-B match start in an enclosing list ignored
+KILLED   F6 override anywhere on the line
+KILLED   F6 annotation read from the whole line
+KILLED   F9 leading star is a comment
+KILLED   F7 baseline as a set
+KILLED   F7 stale rows ignored
+KILLED   F7 base-ref growth ignored
+KILLED   RM7 baseline matched by path only
+KILLED   F8 control needle not required
+KILLED   F8 unreadable file skipped
+KILLED   F10 baseline decode error is a crash
+F10 gate: crashing scanner without VERDICT -> BLIND
+KILLED   gate trusts exit code without VERDICT
+CM-HOST-LIMITS-DERIVED mutation test: FAIL
