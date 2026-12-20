@@ -5,7 +5,10 @@
 # THIS FILE IS A TEMPLATE AND IS NEVER READ BY THE GATE.
 # The gate reads docs/qa/release-evidence/manual-qa-latest.confirmed ONLY.
 #
-# THIS RECORD IS AN OPERATOR ACT. No agent, engine, script or subagent may write it.
+# THIS RECORD IS AN OPERATOR ACT. The only sanctioned writer is `release_all.sh --confirm-manual-qa` (after the tag),
+# which writes only after a yes read from a terminal. A terminal proves a pty existed, not who answered, so such a
+# record carries `independence: unverified` and `engine-written: yes` and needs operator approval (§11.4.66), which is
+# PENDING. No agent, script or subagent may write this file by any other route.
 # Renaming this file into place without a human having actually run the build and its
 # flows end-to-end is the exact bluff §11.4.185 and §11.4.290 exist to prevent.
 #

@@ -1,6 +1,6 @@
 # Release tag before the human manual-QA record: design note
 
-**Revision:** 1
+**Revision:** 2
 **Last modified:** 2026-12-20T00:00:00Z
 
 Tracked item: `CON-PENDING-RELEASE-TAG-BEFORE-QA` (no id has been minted; the id allocator is not on `main`).
@@ -34,7 +34,7 @@ behaviour (both halves before the tag) is unchanged, so every existing case of `
 
 With `--qa-after-tag`:
 
-1. **Retest half: still required**, same function, same staleness rule (`check_retest_half`, extracted from `require_full_release_evidence` without changing its text or behaviour).
+1. **Retest half: still required**, same function, same staleness rule (`evidence_half_retest`, extracted from `require_full_release_evidence` without changing its text or behaviour).
 2. **Readiness verdict: still required, and now explicit.** In this mode VALIDATE may not skip: if `compute_badges.sh`, `run_full_suite.sh` or `require_independent_digests.sh` is absent the run refuses (absence blocks as FAIL, §11.4.236). Their results are recorded in the release report as the readiness verdict for the candidate commit.
 3. **No open huge blocker: new explicit seam.** `docs/qa/release-evidence/huge_blockers.tsv` (header `id`, `status`, `summary`; status in {`open`, `closed`}) must exist and hold no `open` row. Absent file, malformed row or an `open` row refuses. A `.TEMPLATE` ships; the real file is NOT seeded, so a conscious act creates it (an agent-seeded empty register would be an assertion nobody made).
 4. **Parity: new explicit seam.** After the phase-5 push and before the tag, `scripts/sync/verify_upstream_parity.sh --repo <root> --sha HEAD` must exit 0 (exit 1 or 2 refuses; 2 is never a pass; an absent script refuses).
@@ -43,13 +43,17 @@ With `--qa-after-tag`:
 Post-tag step, new mode `--confirm-manual-qa TAG --reviewer ID --what TEXT [--findings TEXT]`:
 
 - Refuses unless the tag exists, its commit is an ancestor of HEAD, `reviewer`/`what` are non-empty and not `UNCONFIRMED`, and `docs/qa/release-evidence/manual-qa-<tag>.confirmed` does not exist (never overwritten).
-- Refuses without an interactive confirmation read from a terminal (the §11.4.185 record is a human act; an agent has no terminal, so a non-interactive run exits 2, the same pattern as `confirm_release`).
+- Refuses without an interactive confirmation read from a terminal (the §11.4.185 record is a human act; a non-interactive run exits 2, the same pattern as `confirm_release`). HONEST LIMIT: the guard proves a pty existed, not who answered; a process can hold a pty. The record therefore says `independence: unverified` and `engine-written: yes`, and operator approval of an engine-written record (§11.4.66) is PENDING.
 - Writes `manual-qa-<tag>.confirmed` and `manual-qa-latest.confirmed` with `reviewer`, `commit` (the TAGGED commit, a bare 40-hex sha), `tag`, `date`, `what`, `findings`. The two files stay readable by the unchanged `evidence_commit` parser.
 - Does NOT commit, push or tag: the record lands through the normal pull-request path.
 
 ## 4. Test plan (RED first, real invocation)
 
 New file `tests/release/test_release_tag_before_qa.sh`: real `release_all.sh` run in a temp git repo (copied from the `mkfix` shape), fake `HOME`, credentials cleared, `--no-publish`, no network (the fixture's only remote is the repo's own `.git`, so the real parity script reads it with `git ls-remote`). Cases: flag without `--production` refused; retest absent refused; retest stale refused; huge-blocker register absent / malformed / open refused; parity BEHIND refused; trio script absent refused; all seams green and NO QA record gives rc 0, a tag, and the PENDING line in changelog/tag message/report; default mode still refuses without QA record (regression); post-tag step: refuses without a tty, refuses empty reviewer, refuses unknown tag, refuses an existing record, and with a real pty writes both files with the tagged commit, after which the default FULL gate accepts the record. Paired mutations: drop each seam from the implementation and the matching case must go RED.
+
+## 4a. Round 2 (review NO-GO, findings F1..F11)
+
+Changes: the new test has a manifest row (F1); a zero-byte register is refused (F2); the fallback `git tag -a` carries the PENDING message (F3); the readiness line reflects each check's real result, names the tagged commit and the register's provenance (F4); `--qa-after-tag --publish-only` is refused (F5); an earlier PENDING tag with no `manual-qa-<tag>.confirmed` blocks the next one and the owed item is opened as a placeholder file (F6); the confirmation record states its independence honestly and a tag with `/` cannot partial-write (F7); minors (F8, F9) and the reviewer's mutants RM01..RM10 adopted as mutants in the test (F11). RM03 is an equivalent mutant (VALIDATE refuses an absent digest script before the seam runs); the seam's redundant branch was removed and the mutant moved to the VALIDATE line. F10 (pre-existing: `--production --publish-only` runs no evidence gate, the manifest regenerated in PREPARE is committed after the staleness check, `--record-retest-evidence` shift handling) is not touched here.
 
 ## 5. Not done here, stated honestly
 

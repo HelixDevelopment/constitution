@@ -1,10 +1,11 @@
 # `docs/qa/release-evidence/` — what the FULL release gate reads
 
-**Revision:** 2
+**Revision:** 3
 **Last modified:** 2026-12-20T00:00:00Z
 
-This directory holds the two records that `scripts/release/release_all.sh` requires before it will
-label a release **FULL** (`--production`). The reader is `require_full_release_evidence()`
+This directory holds the records that `scripts/release/release_all.sh` reads before it will
+label a release **FULL** (`--production`): the two below (retest and manual QA), plus the register and the
+per-tag confirmations used only by `--qa-after-tag`. The reader is `require_full_release_evidence()`
 (`scripts/release/release_all.sh:367`), called from phase 4 at `scripts/release/release_all.sh:1478`,
 and **only** when `CLASS=release` and the run is not a dry run.
 
@@ -22,7 +23,7 @@ QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
 | Path | Claim it backs | Who may write it |
 | --- | --- | --- |
 | `retest-latest.json` | §11.4.40 — the complete suite passed on a commit we still carry | The engine, on a real PASS (`record_retest_pass`, `release_all.sh:359`), or `--record-retest-evidence` fed a real PASS log |
-| `manual-qa-latest.confirmed` | §11.4.185 — a human confirmed a build of that same code end-to-end | **A human only.** The engine never writes it on its own: the one sanctioned writer is `--confirm-manual-qa` (below), which refuses unless a human answers yes on a terminal |
+| `manual-qa-latest.confirmed` | §11.4.185 — a human confirmed a build of that same code end-to-end | **A human.** The engine never writes it on its own: the one sanctioned writer is `--confirm-manual-qa` (below), which refuses unless a yes is read from a terminal. A terminal proves a pty existed, **not who answered**: an engine-written record needs operator approval (§11.4.66), which is **PENDING** |
 | `huge_blockers.tsv` | §11.4.129 — no open huge blocker (read only by `--qa-after-tag`) | A human maintains it; template `huge_blockers.tsv.TEMPLATE` |
 
 ## Half 1 — `retest-latest.json`
@@ -108,18 +109,45 @@ and it does **not** require `manual-qa-latest.confirmed`. Instead the changelog 
 the release notes and `docs/qa/releases/<tag>.md` all say **`manual QA: PENDING (post-tag confirmation)`**,
 and a pre-existing QA record is ignored (the release is still labelled PENDING).
 
+Additional refusals of `--qa-after-tag` (all exit non-zero and write nothing):
+
+- `huge_blockers.tsv` that is **zero bytes** (an empty file is not a statement; a register needs its header line);
+- `--publish-only` (it runs no evidence gate at all, so it would skip every seam above);
+- an **earlier** production tag reachable from HEAD whose message says PENDING and for which no
+  `manual-qa-<tag>.confirmed` exists: the relaxation is bounded to one unconfirmed tag at a time.
+
+Every `--qa-after-tag` release also opens the **owed confirmation item** as a file,
+`docs/qa/release-evidence/manual-qa-owed-<tag>.md`, with the placeholder id
+`CON-PENDING-MANUAL-QA-<tag>` (a placeholder: it is **not** registered in the workable-items tracker,
+§11.4.202; no id is minted by the engine). It lands in the release commit, so the tagged tree carries it.
+
+The release report states what actually ran: the readiness line names the checks, the commit they ran at, the
+**tagged** commit, "not applicable" where a check does not apply to a consumer root (no digest pack), and, for the
+huge-blocker register, its row count, that it is hand-maintained and the commit that last changed it.
+
 ### Recording the confirmation after the tag
 
 ```sh
 bash scripts/release/release_all.sh --confirm-manual-qa <tag> --reviewer <id> --what "<build + flows tested>" [--findings "<text>"]
 ```
 
-Run by the human, on a terminal. The engine asks for a yes on the terminal; with no terminal, or an
-answer other than `y`/`yes`, it writes nothing (exit 2). It also refuses an unknown tag, a tag that is not an
-ancestor of HEAD, a reviewer or `--what` that is empty or starts with `UNCONFIRMED`, and a second confirmation of
-the same tag (the first reviewer stays on record). It writes `manual-qa-<tag>.confirmed` and
-`manual-qa-latest.confirmed` (the `commit:` line names the **tagged** commit) and then stops: it never commits,
-pushes or tags. Commit the record through the normal pull-request path.
+Run by the human, on a terminal. The engine asks for a yes on the terminal.
 
-Honest limit: the interactive yes is the only guard that a human, not an agent, recorded the confirmation; the
-engine cannot prove who sat at the terminal.
+| Exit | Meaning (nothing is written unless 0) |
+| --- | --- |
+| 0 | recorded: `manual-qa-<tag>.confirmed` and `manual-qa-latest.confirmed` written |
+| 1 | the answer was not `y`/`yes`, or a record for that tag already exists (never overwritten) |
+| 2 | usage error: no terminal, no answer, an unknown tag, a tag not an ancestor of HEAD, a tag that cannot be a file name (contains `/` or whitespace, empty, or starts with `.`), a reviewer or `--what` that is empty or starts with `UNCONFIRMED` |
+
+The record's `commit:` line (always the first line) names the **tagged** commit. `--findings` defaults to
+`not stated`. The record also carries two honest fields:
+
+- `independence: unverified` — the engine proved only that a terminal answered the prompt, not who sat at it
+  (an operator attestation, not proof that a human was present; §11.4.240(F));
+- `engine-written: yes — operator approval of an engine-written §11.4.185 record (§11.4.66) is PENDING`.
+
+It then stops: it never commits, pushes or tags. Commit the record through the normal pull-request path.
+
+Honest limit: the interactive yes guards against an unattended agent run, nothing more. It cannot prove that a
+human, rather than a process holding a pseudo-terminal, answered, so an engine-written record is not accepted as
+the operator's own §11.4.185 confirmation until the operator approves it (§11.4.66); that approval is **PENDING**.
