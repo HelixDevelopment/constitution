@@ -43,8 +43,11 @@ The merging agent runs this on the **reviewed PR head, before it merges**. A non
 ## Usage
 
 ```sh
-bash scripts/release/pr_landing_check.sh --repo DIR --base REF --head REF [--evidence DIR]
+bash scripts/release/pr_landing_check.sh --repo DIR --base REF --head REF [--evidence DIR] [--accept-check-change NAME]...
 ```
+
+Start it from a checkout of `main` (CON-446 round 3): the verdict is judged by the base commit's own judge and checks. `--accept-check-change NAME` accepts, after review,
+a check that the candidate changed together with the data it judges (row `PASS-candidate-check`); without it that row is `FAIL-check-changed`.
 
 ## Exit codes / failure contract
 

@@ -49,6 +49,17 @@ added here **once**.
 | `<head>` | the landing candidate commit |
 | `<evidence dir>` | where `drift_checks.tsv` is written |
 
+## Round 3 structure (CON-446 round 3)
+
+`ldc_run` is now a **trampoline** plus a **tripwire**. The tripwire (`ldc_runner_trusted`) compares the running library, the judge, `scripts/lib/safe_rm.sh`,
+`scripts/lib/protected_paths.list` and the calling script with the base commit's copies and refuses (`FAIL-runner-untrusted`) on a difference. The tripwire
+is **not** the defence, because it runs inside the file it verifies. The verdict comes from the **base's** `ldc_judge.sh`, run in a child process with a
+cleared environment from a tree extracted from the base; it loads only the base's list and runs the base's check scripts. A landing that introduces
+the judge is judged by the running tree's judge (the log says so). Scratch cleanup loads the trusted `safe_rm.sh` in a subshell. An empty check list
+is `FAIL-no-checks`. A check changed together with the data it judges (base copy fails, candidate copy passes) is `FAIL-check-changed` until a
+reviewer accepts it by name (`LDC_ACCEPT_CHECK_CHANGES`, `pr_landing_check.sh --accept-check-change NAME`), then `PASS-candidate-check`. The only
+complete defence is to start the landing scripts from a checkout of `main`. See [`ldc_judge`](ldc_judge.md).
+
 ## Exit codes / failure contract
 
 A check is **REQUIRED** when its script is present in the tree of `<base>` **or** of `<head>`. The
