@@ -80,6 +80,7 @@ r="$(base GAP)"; mv "$r/docs/prompts/setup/02_middle.md" "$r/docs/prompts/setup/
 r="$(base DUP)"; doc d >"$r/docs/prompts/setup/02_another.md"; fx DUP 1
 r="$(base BAD-NAME)"; doc b >"$r/docs/prompts/setup/03_Bad.md"; fx BAD-NAME 1
 r="$(base LOCK)"; mkdir "$r/docs/prompts/setup/.rotate.lock"; fx LOCK 1
+r="$(base FOLLOWUP-INDEX-README)"; printf '# Setup follow-up briefs — index\n\nNo front matter: an index, not a follow-up.\n' >"$r/docs/prompts/setup/followups/README.md"; fx FOLLOWUP-INDEX-README 0
 r="$(base FOLLOWUP-NO-FM)"; printf 'no front matter\n' >"$r/docs/prompts/setup/followups/02_two.md"; fx FOLLOWUP-NO-FM 1
 r="$(base FOLLOWUP-BAD-BOOL)"; fu two maybe >"$r/docs/prompts/setup/followups/02_two.md"; fx FOLLOWUP-BAD-BOOL 1
 r="$(base FOLLOWUP-GAP)"; mv "$r/docs/prompts/setup/followups/02_two.md" "$r/docs/prompts/setup/followups/03_two.md"; fx FOLLOWUP-GAP 1

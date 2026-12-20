@@ -1,0 +1,13 @@
+# scanner selftest RED, head b05c78e516b7c05720be382ed29c87a0f5bb175a + needles only, 2026-12-15T16:45:17+01:00, loadavg 75.30 63.47 56.78
+NEEDLE FAIL positive: '( n=$(nproc); timeout 9999 make )' -> timeout/derived (want timeout/literal)
+NEEDLE FAIL positive: 'x=$( n=$(nproc); timeout 9999 make )' -> timeout/derived (want timeout/literal)
+NEEDLE FAIL positive: 'x=`n=$(nproc); timeout 9999 make`' -> timeout/derived (want timeout/literal)
+NEEDLE FAIL positive: 'diff <(n=$(nproc); timeout 9999 make) y' -> timeout/derived (want timeout/literal)
+NEEDLE FAIL positive: '( n=$(nproc) ); timeout 9999 make $n' -> timeout/derived (want timeout/literal)
+NEEDLE FAIL multi: 'MEM_PCT=$(( total_kb * 60 / 100 )); timeout 9999 make' -> ['mem-fraction/derived'] (want a timeout/literal hit)
+NEEDLE FAIL multi: 'timeout 30 a "$(nproc)"; timeout 9999 b' -> ['timeout/derived'] (want a timeout/literal hit)
+NEEDLE FAIL lines: ['x="first part', 'nproc"; timeout 9999 make']:2 -> timeout/derived (want timeout/literal)
+NEEDLE FAIL lines: ["x='first part", "nproc' ; timeout 9999 make"]:2 -> timeout/derived (want timeout/literal)
+NEEDLES: 39 positive, 1 python, 2 multi, 5 multi-line, 3 negative, 2 comment, 9 failed
+VERDICT: BLIND (control needles failed)
+exit=2

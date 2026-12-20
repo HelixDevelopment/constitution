@@ -1,0 +1,11 @@
+CHECK	TSA-A0-INSTRUMENTS	PASS	authority + other installer + portable-link library + both data tables are readable under <worktree>
+CHECK	TSA-A1-NO-ABSOLUTE-LINK	PASS	28 tracked symlink(s) inspected; every recorded target is relative (allow-listed: 1)
+CHECK	TSA-A2-CONTROL-NEEDLE	PASS	the absolute-target extractor reported the known-absolute fixture 'scripts/fastcycle/tests/fixtures/resume_revalidate/rr_r6_dangling_symlink_dep/tree_current/dep_a/broken_link' (same instrument, same path list) — a zero from A1 is an observation, not a blind instrument
+CHECK	TSA-A3-ONE-MECHANISM	FAIL	link writer(s) that do NOT go through scripts/portable_symlink_lib.sh: scripts/audit/zero_findings_sweep.sh scripts/extensions/validate_bridge_mutation_test.sh scripts/post_update_hook.sh — a second copy of the relative-path rule is how SC-01 happened
+CHECK	TSA-A4-ONE-WRITER	FAIL	bare ln -s primitive(s) outside the authority scripts/audit/zero_findings_sweep.sh scripts/extensions/validate_bridge_mutation_test.sh scripts/post_update_hook.sh — one destination must have exactly ONE author of its link text (CON-655 SC-01)
+CHECK	TSA-A5-DELEGATION	PASS	scripts/install_cli_agent_plugins.sh delegates .claude/skills to the authority (creates no link, calls it, verifies portability) and setup.sh/update.sh/post_update_hook.sh all reach the authority
+CHECK	TSA-A6-NO-FLIP	PASS	39 fixture link(s) hold byte-identical targets across B -> A -> B re-runs (no ping-pong), and the delegating installer's 12 link(s) are a byte-identical subset of the authority's wiring
+CHECK	TSA-A7-DIFFER-SELF-VALID	PASS	the comparator reports a deliberately mutated one-link manifest as DIFFERENT, so A6's identical verdict is an observation
+CHECK	TSA-A8-FIXTURE-LINKS-PORTABLE	PASS	every one of the 39 wired link(s) stores exactly the portable target the shared mechanism computes
+VERDICT	CM-TRACKED-SYMLINK-NOT-ABSOLUTE	FAIL
+❌ CM-TRACKED-SYMLINK-NOT-ABSOLUTE: FAIL (2 check(s)) — PASS=7 FAIL=2 BLIND=0 SKIP=0

@@ -1,0 +1,78 @@
+H17 fixture: row 1310 on_date 2026-12-08T05:25:16Z -> 2026-12-08
+PASS: H1 expected exit 0, got 0
+PASS: H2 expected exit 1, got 1
+PASS: H3 expected exit 1, got 1
+PASS: H4 expected exit 1, got 1
+PASS: H5 expected exit 0, got 0
+PASS: H6 expected exit 1, got 1
+PASS: H7 expected exit 1, got 1
+PASS: H8 expected exit 0, got 0
+PASS: H9 expected exit 1, got 1
+PASS: H10 expected exit 1, got 1
+PASS: H11 expected exit 3, got 3
+PASS: H12 expected exit 2, got 2
+PASS: H13 expected exit 2, got 2
+PASS: H14 expected exit 1, got 1
+PASS: H15 expected exit 1, got 1
+PASS: H16 expected exit 0, got 0
+PASS: H18 expected exit 2, got 2
+PASS: H20 expected exit 1, got 1
+PASS: H21 expected exit 1, got 1
+PASS: H22 expected exit 1, got 1
+PASS: H23 expected exit 2, got 2
+PASS: H24 expected exit 3, got 3
+PASS: H25 expected exit 2, got 2
+PASS: H26 expected exit 2, got 2
+PASS: H27 expected exit 1, got 1
+PASS: H28 expected exit 1, got 1
+PASS: H29 expected exit 1, got 1
+PASS: H30 expected exit 1, got 1
+PASS: H31 expected exit 1, got 1
+PASS: H32 expected exit 1, got 1
+PASS: H33 expected exit 1, got 1
+PASS: H34 expected exit 1, got 1
+PASS: H35a expected exit 0, got 0
+PASS: H35b expected exit 0, got 0
+PASS: H35c expected exit 0, got 0
+PASS: H36 expected exit 1, got 1
+FAIL: H37 expected exit 0, got 1: ❌ FAIL  C2 base fa17ae2acfef (merge-base of HEAD and main) -> HEAD: row id 2 was edited in place: evidence_path 'docs/qa/old.txt' -> 'docs/qa/newer.txt' ---------------------------------------------------------------------- ❌ CM-ITEM-HISTORY-APPEND-ONLY: FAIL -- 1 append-only violation(s) in item_history of docs/workable_items.db 
+PASS: H38 expected exit 1, got 1
+PASS: H39 expected exit 1, got 1
+FAIL: H40 expected exit 1, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+FAIL: H41 expected exit 1, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+FAIL: H42 expected exit 2, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+FAIL: H43 expected exit 1, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+FAIL: H44 expected exit 0, got 1: ❌ FAIL  C2 base 85e11ea324ef (first parent of HEAD) -> HEAD: row id 3 was edited in place: on_date '2026-01-03' -> '2026-01-03T05:25:16Z' ---------------------------------------------------------------------- ❌ CM-ITEM-HISTORY-APPEND-ONLY: FAIL -- 1 append-only violation(s) in item_history of docs/workable_items.db 
+FAIL: H45 expected exit 1, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+FAIL: H46 expected exit 0, got 1: ❌ FAIL  C2 base 85e11ea324ef (first parent of HEAD) -> HEAD: row id 3 was edited in place: on_date '2026-01-03' -> '2026-01-03T05:25:16Z' ---------------------------------------------------------------------- ❌ CM-ITEM-HISTORY-APPEND-ONLY: FAIL -- 1 append-only violation(s) in item_history of docs/workable_items.db 
+PASS: H48 expected exit 1, got 1
+FAIL: H49 expected exit 1, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+PASS: H50 expected exit 0, got 0
+FAIL: H51 expected exit 1, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+FAIL: H52 expected exit 1, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+PASS: H53 expected exit 2, got 2
+PASS: H54 expected exit 1, got 1
+PASS: H55 expected exit 1, got 1
+PASS: H56 expected exit 1, got 1
+PASS: H57 expected exit 1, got 1
+PASS: H58 expected exit 0, got 0
+PASS: H59 expected exit 2, got 2
+PASS: H60 expected exit 1, got 1
+FAIL: H61 expected exit 2, got 0: ---------------------------------------------------------------------- ✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s) 
+PASS: H62 expected exit 0, got 0
+PASS: H17 expected exit 1, got 1
+PASS: H17b expected exit 0, got 0
+PASS: GM0 equivalent as recorded: no case changes
+PASS: GMN equivalent as recorded: no case changes
+PASS: GM1 killed by H2(1->2)
+PASS: GM1N killed by H2(1->0)
+PASS: GM1N killed by H3(1->0)
+PASS: GM1N killed by H14(1->0)
+PASS: GM1N killed by H15(1->0)
+PASS: GM1N killed by H17(1->0)
+PASS: GM2N killed by H4(1->0)
+PASS: GM3N killed by H9(1->0)
+PASS: GM4N killed by H10(1->0)
+PASS: GM5N killed by H6(1->0)
+BLIND: mutant GM6N: the replacement text does not occur exactly once
+rc=2 secs=169 load_start=7.95 load_end=6.14 worktree_head=9f6fb623 gate=unfixed(2932e358 == 9f6fb623) test_sha256=fac25217bbbbb96456477b86aa56986e1634972ad30b128afd8d7836f271663f

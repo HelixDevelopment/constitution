@@ -1,0 +1,7 @@
+COLOR-UNMET	C1	class source 'submodules/docs_chain/internal/adapter/colorize.go' does not exist
+COLOR-UNMET	C2	post-processor 'submodules/docs_chain/internal/adapter/colorize.go' does not exist
+COLOR-UNMET	C3	declared engine binary 'submodules/docs_chain/docs_chain' is absent, so the colouring module 'submodules/docs_chain/internal/adapter/colorize.go' is not runnable
+COLOR-UNMET	C4	sync wrapper 'scripts/testing/sync_issues_docs.sh' never invokes 'colorize.go' — the exports are rendered without any colour pass
+COLOR-UNMET	C6	rendered export 'docs/Issues.html' lacks: no per-cell colour class used as an HTML class attribute
+COLOR-VERDICT	FAIL	5/6	C3,C4,C5,C6
+CM-DOC-COLOR-GROUPING-DISCIPLINE: FAIL — invariant(s) C1 C2 are unmet and NOT in the accepted baseline set [C3 C4 C5 C6 ]

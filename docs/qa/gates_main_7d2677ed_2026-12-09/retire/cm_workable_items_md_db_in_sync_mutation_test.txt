@@ -1,0 +1,18 @@
+  ✅ G1 golden-good: a store whose every item is rendered => exit 0
+  ✅ G2 mutation: TB-002 withheld from Issues.md => exit 1
+  ✅ G2 names the withheld identity (OPEN-MISSING TB-002)
+  ✅ G3 mutation: TB-003 withheld from Fixed.md => exit 1
+  ✅ G3 names the withheld identity (CLOSED-MISSING TB-003)
+  ✅ G4 ratchet: debt the baseline already declares => exit 0 (disclosed, not a FAIL)
+  ✅ G4 still DISCLOSES the debt (never silent)
+  ✅ G5 ratchet: a NEW identity (TB-003) beyond the baseline => exit 1 (the disease cannot grow)
+  ✅ G5 names the NEW identity (NEW-DEBT TB-003)
+  ✅ G6 false-null: an empty SSoT => exit 2 BLIND, never a vacuous PASS
+  ✅ G7 no-documents: a tree with no tracker => exit 3 SKIP, never PASS
+  ✅ G8 missing store: an absent --db => exit 2 (unmeasurable, not a pass)
+  ✅ G9 malformed baseline: a row with no <class>TAB<id> => exit 2, never a silent accept
+  ✅ L1 live: the real repository PASSes (all drift disclosed by the checked-in baseline)
+  ✅ M1 gate mutant killed: neutering the open-side join changes the verdict (exit 2), so G2 detects it
+  ✅ M2 gate mutant killed: an always-reporting join trips the needle guard (polarity (a)) and exits 2
+
+  16/16 cases GREEN — the gate is pair-mutation-proven (§1.1)

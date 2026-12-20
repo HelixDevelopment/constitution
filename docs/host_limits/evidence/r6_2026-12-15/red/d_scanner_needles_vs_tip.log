@@ -1,0 +1,35 @@
+# RED (d): r6 scanner needles (worktree) judged by the TIP scanner (8cf5f5f4). ran 2026-12-15T18:32:33Z
+FAIL pos: 'sleep 5  # host-limit: test-fixture-ish protocol backoff' -> ['sleep/annotated:test-fixture'] want sleep/literal
+FAIL pos: 'sleep 5  # host-limit: Constant protocol backoff' -> ['sleep/annotated:constant'] want sleep/literal
+FAIL derived[nproc-cmd]: 'JOBS=$(( $(echo nproc) / 2 ))' -> derived want literal
+FAIL derived[nproc-cmd]: 'JOBS=$(( $(bash nprocs_check.sh) / 2 ))' -> derived want literal
+FAIL derived[nproc-cmd]: 'JOBS=$(( RLIMIT_NPROC / 2 ))' -> derived want literal
+FAIL derived[getconf-cmd]: 'JOBS=$(( $(mygetconf _NPROCESSORS_ONLN) / 2 ))' -> derived want literal
+FAIL derived[ulimit-u-read]: 'JOBS=$(( $(xulimit -u) / 64 ))' -> derived want literal
+FAIL derived[df-cmd]: 'JOBS=$(( $(pdf -o x | wc -l) / 2 ))' -> derived want literal
+FAIL derived[cpu-count-call]: 'JOBS = my_cpu_count // 2' -> derived want literal
+FAIL derived[cpu-count-call]: 'JOBS = cpu_count_cache // 2' -> derived want literal
+FAIL derived[sched-getaffinity-call]: 'JOBS = len(my_sched_getaffinity_list) // 2' -> derived want literal
+FAIL derived[sysconf-call]: 'JOBS = len(sysconfig_backup) // 2' -> derived want literal
+FAIL derived[getrlimit-call]: 'JOBS = RLIMIT_NPROC // 64' -> derived want literal
+FAIL derived[getrlimit-call]: 'r.setrlimit(r.RLIMIT_NPROC, (4096, 4096))' -> derived want literal
+FAIL derived[statvfs-call]: 'JOBS = statvfs_cache // 2' -> derived want literal
+FAIL derived[getloadavg-call]: 'JOBS = mygetloadavg // 2' -> derived want literal
+FAIL derived[psutil-call]: 'JOBS = mypsutil.total // 2' -> derived want literal
+FAIL derived[js-go-capacity-call]: 'const JOBS = Math.max(1, os.cpus().length - 2)' -> literal want derived
+FAIL derived[proc-meminfo]: 'MEM_PCT=$(( $(wc -l < /proc/meminfo.bak) * 60 / 100 ))' -> derived want literal
+FAIL derived[proc-meminfo]: 'MEM_PCT=$(( $(grep -c MemTotal f) * 60 / 100 ))' -> derived want literal
+FAIL derived[proc-self-limits]: 'T=$(grep processes /proc/self/limits.txt); JOBS=$(( T / 64 ))' -> derived want literal
+FAIL derived[proc-pressure]: 'T=$(cat /proc/pressure/memory.old); JOBS=$(( T / 2 ))' -> derived want literal
+FAIL derived[cgroup-limit-file]: 'T=$(cat $cg/xcpu.max); JOBS=$(( T / 2 ))' -> derived want literal
+FAIL derived[cgroup-limit-file]: 'T=$(cat $cg/memory.max_usage); JOBS=$(( T / 2 ))' -> derived want literal
+FAIL derived[host-capacity-helper]: 'JOBS=$(my_hc_derive_jobs 4)' -> derived want literal
+FAIL derived[host-capacity-helper]: 'JOBS=$(test_host_capacity 4)' -> derived want literal
+FAIL derived[capacity-var]: 'JOBS=$(( CG_SAFE_MIN_MEM_AVAIL_KB / 1048576 ))' -> derived want literal
+FAIL derived[capacity-var]: 'LABEL=total_kb JOBS=8 make' -> derived want literal
+FAIL derived[capacity-var]: 'JOBS = min_mem_avail_kb // 1048576' -> derived want literal
+FAIL file: n.sh ['cat <<\\EOF', "it's text", 'EOF', 'timeout 9999 make $(nproc)']:4 timeout -> literal want class=derived
+FAIL file: scripts/x ['#!/usr/bin/env python3', '"""timeout 30 in a docstring"""']:2 timeout -> code want comment=comment
+FAIL file: n.sh ['sleep 5  # timeout 30 was the old budget']:1 timeout -> code want comment=comment
+RED(d) tip scanner vs r6 needles: 35 as expected, 32 wrong
+exit=0

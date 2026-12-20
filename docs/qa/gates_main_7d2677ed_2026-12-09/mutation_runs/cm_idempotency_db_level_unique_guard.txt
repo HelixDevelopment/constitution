@@ -1,0 +1,8 @@
+PASS: G1 every table keyed, duplicates refused -> exit 0
+PASS: G2 the live DDL and database -> exit 0
+PASS: M1 a keyless table -> exit 1
+PASS: M2 constraint present only in a comment -> exit 1
+PASS: M3 the live database accepts a duplicate key -> exit 1
+PASS: M4 DDL with no database is SKIP, never PASS -> exit 3
+PASS: M5 no DDL is SKIP, never PASS -> exit 3
+SUMMARY pass=7 fail=0

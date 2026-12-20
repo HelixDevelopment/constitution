@@ -1,0 +1,158 @@
+======================================================================
+§1.1 paired-mutation meta-test for CM-KILLPG-PGID-GUARD (§11.4.263)
+fixtures under: <home>/.cache/claude-tmp/killpg_mut.Bl52xs
+======================================================================
+✅ META OK:   BOB-126 literal shape (unguarded os.killpg) — gate correctly FAILed on the mutation
+✅ META OK:   BOB-126 fixed shape (guarded pid+pgid>1 before killpg) — gate correctly PASSed on clean fixture
+✅ META OK:   Go unguarded syscall.Kill(-pgid,...) — gate correctly FAILed on the mutation
+✅ META OK:   Go guarded (pgid>1 checked before syscall.Kill) — gate correctly PASSed on clean fixture
+✅ META OK:   shell unguarded pkill -g $pgid — gate correctly FAILed on the mutation
+✅ META OK:   shell guarded pgid (pgid>1 checked before pkill -g) — gate correctly PASSed on clean fixture
+✅ META OK:   wrong-variable guard (pid>1 present, target pgid only checked >0) — gate correctly FAILed on the mutation
+✅ META OK:   shell literal broadcast 'kill -9 -1' — gate correctly FAILed on the mutation
+✅ META OK:   negative control: ordinary single-process 'kill -9 $pid' never flagged — gate correctly PASSed on clean fixture
+✅ META OK:   negative control: def line + safe_killpg(identifier) wrapper call not flagged — gate correctly PASSed on clean fixture
+✅ META OK:   safe_killpg with numeric-literal target still flagged — gate correctly FAILed on the mutation
+✅ META OK:   raw unguarded os.killpg inside a safe_killpg def still flagged — gate correctly FAILed on the mutation
+✅ META OK:   F1a alias '_safe_killpg = os.killpg' then call — gate correctly FAILed on the mutation
+✅ META OK:   F1b third-party 'not_safe_killpg(p, 9)' — gate correctly FAILed on the mutation
+✅ META OK:   F1c vendor safe_killpg with arithmetic target (p - 1) — gate correctly FAILed on the mutation
+✅ META OK:   F1d vendor safe_killpg(pgid, 9) from a non-fc_common import — gate correctly FAILed on the mutation
+✅ META OK:   F2a wrapper call plus raw os.killpg on one line — gate correctly FAILed on the mutation
+✅ META OK:   F2b one-line def with a raw os.killpg body — gate correctly FAILed on the mutation
+✅ META OK:   F3a heredoc python raw os.killpg(os.getpgid(proc.pid)) in a tests/*.sh — gate correctly FAILed on the mutation
+✅ META OK:   F3b 'bash -c "kill -9 -1"' string handed to a shell is code — gate correctly FAILed on the mutation
+✅ META OK:   GF1 legit fc_common.safe_killpg wrapper call — gate correctly PASSed on clean fixture
+✅ META OK:   GF3 audited marker with a reason skips a deliberate test call — gate correctly PASSed on clean fixture
+✅ META OK:   F7 marker WITHOUT a reason does not exempt — gate correctly FAILed on the mutation
+✅ META OK:   R4-reclass (strings are code-bearing now) GF2 fixture/spec strings and docstring prose are not call sites — gate correctly FAILed on the mutation
+✅ META OK:   R1a subprocess.run("kill -9 -$PGID", shell=True) — gate correctly FAILed on the mutation
+✅ META OK:   R1b subprocess.Popen("kill -TERM -${pg}", shell=True) — gate correctly FAILed on the mutation
+✅ META OK:   R1c list form ["sh","-c","kill -9 -$pg"] — gate correctly FAILed on the mutation
+✅ META OK:   R1d os.system(f"kill -9 -$pg") — gate correctly FAILed on the mutation
+✅ META OK:   R1e Go exec.Command("sh","-c","kill -9 -1") — gate correctly FAILed on the mutation
+✅ META OK:   R1f shell: ssh host "kill -9 -1" — gate correctly FAILed on the mutation
+✅ META OK:   R1g shell: sh -c 'kill -9 -$pg' — gate correctly FAILed on the mutation
+✅ META OK:   R1h shell: echo "kill -9 -1" | sh — gate correctly FAILed on the mutation
+✅ META OK:   R1i shell: x="$(kill -9 -1)" command substitution inside double quotes — gate correctly FAILed on the mutation
+✅ META OK:   R1j shell: eval "kill -TERM -$pg" — gate correctly FAILed on the mutation
+✅ META OK:   R1k shell: unknown helper given a kill string (fail closed) — gate correctly FAILed on the mutation
+✅ META OK:   R2a .sh heredoc body with an odd triple-quote must not blank the real kill below it — gate correctly FAILed on the mutation
+✅ META OK:   R2b .go raw string containing a triple-quote must not blank the real Kill below it — gate correctly FAILed on the mutation
+✅ META OK:   R2c .sh python3 heredoc, then a real shell kill after the terminator — gate correctly FAILed on the mutation
+✅ META OK:   R3 echo 'a\'; kill -9 -$pg; echo 'z' — gate correctly FAILed on the mutation
+✅ META OK:   R4 f-string field hides os.killpg(1, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R4b triple-quoted f-string field — gate correctly FAILed on the mutation
+✅ META OK:   R5a marker text inside a string literal does not suppress — gate correctly FAILed on the mutation
+✅ META OK:   R5b marker with a reason on a NON-test path does not suppress — gate correctly FAILed on the mutation
+✅ META OK:   R6a 'import evil as fc_common' then fc_common.safe_killpg(pg, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R6b star import + token mention, then safe_killpg(pg, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R6c 'safe_killpg = evil.boom' + 'fc_common = None' then safe_killpg(pg, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R6d _safe_killpg alias bound to a foreign object — gate correctly FAILed on the mutation
+✅ META OK:   R6e fc_common merely mentioned (not imported), then fc_common.safe_killpg(pg, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R7a from os import killpg as k; k(pg, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R7b getattr(os, "killpg") — gate correctly FAILed on the mutation
+✅ META OK:   R7c k, j = os.killpg, os.kill — gate correctly FAILed on the mutation
+✅ META OK:   R7d k = (os.killpg) — gate correctly FAILed on the mutation
+✅ META OK:   R7e dict holding os.killpg — gate correctly FAILed on the mutation
+✅ META OK:   R7f default argument kill=os.killpg — gate correctly FAILed on the mutation
+✅ META OK:   R7g os.__dict__["killpg"] — gate correctly FAILed on the mutation
+✅ META OK:   R8a kill -9 -- -1 — gate correctly FAILed on the mutation
+✅ META OK:   R8b kill -- -1 — gate correctly FAILed on the mutation
+✅ META OK:   R8c kill -s KILL -"$pg" unguarded — gate correctly FAILed on the mutation
+✅ META OK:   R8d kill -9 -- -"$pg" unguarded — gate correctly FAILed on the mutation
+✅ META OK:   R8e kill -9 "-$pg" unguarded — gate correctly FAILed on the mutation
+✅ META OK:   R8f os.kill(0 - pg, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R8g Go unix.Kill(-p, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R8h Go syscall.Kill(0-p, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R8i Rust kill(Pid::from_raw(-p), sig) — gate correctly FAILed on the mutation
+✅ META OK:   R8j subprocess.run(["kill","-9","-1"]) — gate correctly FAILed on the mutation
+✅ META OK:   R4-reclass (strings are code-bearing now) GFa python docstring prose naming os.killpg(1, 9) — gate correctly FAILed on the mutation
+✅ META OK:   R4-reclass (strings are code-bearing now) GFb cat <<EOF body (inert consumer) names killpg(1, 9) and kill -9 -1 — gate correctly FAILed on the mutation
+✅ META OK:   R4-reclass (strings are code-bearing now) GFc printf / echo / grep / for-loop carrying kill text — gate correctly FAILed on the mutation
+✅ META OK:   GFd guarded shell group kills (-s KILL / -- forms) — gate correctly PASSed on clean fixture
+✅ META OK:   R4-reclass (strings are code-bearing now) GFe print()/logging strings and a benign f-string carrying kill text — gate correctly FAILed on the mutation
+✅ META OK:   GFf from fc_common import safe_killpg; safe_killpg(proc.pid, 9) — gate correctly PASSed on clean fixture
+✅ META OK:   GFg _safe_killpg alias bound once to fc_common.safe_killpg — gate correctly PASSed on clean fixture
+✅ META OK:   GFh ordinary kill forms: kill -9 -- "$pid", kill -TERM "$pid", kill -0 "$pid" — gate correctly PASSed on clean fixture
+✅ META OK:   R4-reclass (strings are code-bearing now) GFi Go raw multi-line string naming syscall.Kill(-1, 9), no execution sink — gate correctly FAILed on the mutation
+✅ META OK:   GFj audited marker on a TEST path with a reason suppresses (reported as ALLOWED) — gate correctly PASSed on clean fixture
+✅ META OK:   R4-reclass (strings are code-bearing now) GFk python3 heredoc data tuple + docstring inside a tests/*.sh — gate correctly FAILed on the mutation
+✅ META OK:   GFl monkeypatch X.killpg = fake; def _fake_killpg(...) double (definition/replace, no signal) — gate correctly PASSed on clean fixture
+✅ META OK:   R4-reclass (strings are code-bearing now) GFm test reporter helpers ok/bad carrying the word killpg + kill -9 -1 text — gate correctly FAILed on the mutation
+✅ META OK:   R4-reclass (strings are code-bearing now) GFn env-prefixed python3 heredoc after 2>&1 (docstring + guarded call stay inert/guarded) — gate correctly FAILed on the mutation
+✅ META OK:   GFo shell group kill guarded by a >1 test on a non-pid-family variable name (j) — gate correctly PASSed on clean fixture
+✅ META OK:   R9a alias on the RIGHT side of an X.killpg assignment (y = os.killpg) — gate correctly FAILed on the mutation
+✅ META OK:   R9b self-assignment os.killpg = os.killpg keeps the alias finding — gate correctly FAILed on the mutation
+✅ META OK:   R9c def _fake_killpg(kill=os.killpg): parameter default holds the real function — gate correctly FAILed on the mutation
+✅ META OK:   R9d helper-word string that is really a shell: ok $(kill -9 -1) command substitution — gate correctly FAILed on the mutation
+✅ META OK:   R9e >1 test on a DIFFERENT variable does not guard the killed one — gate correctly FAILed on the mutation
+✅ META OK:   R9f env-prefixed python3 heredoc after 2>&1 with a live os.killpg(1, 9) call — gate correctly FAILed on the mutation
+✅ META OK:   R4-F3a 'if pgid >= 1' is not a guard — gate correctly FAILed on the mutation
+✅ META OK:   R4-F3b 'if pgid < 1: return' leaves pgid == 1 reachable — gate correctly FAILed on the mutation
+✅ META OK:   R4-F3c shell [ "$pg" -ge 1 ] is not a guard — gate correctly FAILed on the mutation
+✅ META OK:   R4-F3d shell [ "$pg" -lt 1 ] is not a guard — gate correctly FAILed on the mutation
+✅ META OK:   R4-F3e mirrored '1 <= pgid' is not a guard — gate correctly FAILed on the mutation
+✅ META OK:   GF4-F3f guard 'pgid > 1' — gate correctly PASSed on clean fixture
+✅ META OK:   GF4-F3g guard 'pgid >= 2' — gate correctly PASSed on clean fixture
+✅ META OK:   GF4-F3h raise-early 'pgid <= 1' — gate correctly PASSed on clean fixture
+✅ META OK:   GF4-F3i raise-early 'pgid < 2' — gate correctly PASSed on clean fixture
+✅ META OK:   GF4-F3j mirrored '1 < pgid' and '2 > qgid' — gate correctly PASSed on clean fixture
+✅ META OK:   GF4-F3k shell -gt 1 / -le 1 / -ge 2 / -lt 2 guards — gate correctly PASSed on clean fixture
+✅ META OK:   R4-F4a kill -s "$sig" -- "-$pg" — gate correctly FAILed on the mutation
+✅ META OK:   R4-F4b kill -s "$sig" "-$pg" — gate correctly FAILed on the mutation
+✅ META OK:   R4-F4c kill -s ${sig} -$pg — gate correctly FAILed on the mutation
+✅ META OK:   GF4-F4d single-process kill -s "$sig" "$p" and a >1-guarded group form — gate correctly PASSed on clean fixture
+✅ META OK:   GF4-F5a x == "killpg" / x != 'killpg' comparisons — gate correctly PASSed on clean fixture
+✅ META OK:   GF4-F5b x=="killpg" without spaces — gate correctly PASSed on clean fixture
+✅ META OK:   R4-F5c getattr(os, "killpg") is still an alias — gate correctly FAILed on the mutation
+✅ META OK:   R4-S1 python string literal spelling a group kill — gate correctly FAILed on the mutation
+✅ META OK:   R4-S2 string handed to an unknown shell wrapper — gate correctly FAILed on the mutation
+✅ META OK:   R4-S3 docstring naming os.killpg( with a numeric target — gate correctly FAILed on the mutation
+✅ META OK:   R4-S4 non-shell callee carrying shell=True — gate correctly FAILed on the mutation
+✅ META OK:   R4-S5 Go raw string carrying syscall.Kill(-1, 9) — gate correctly FAILed on the mutation
+✅ META OK:   GF4-S6 same literal with the audited marker on a TEST path — gate correctly PASSed on clean fixture
+✅ META OK:   R4-S7 same literal with the marker on a NON-test path — gate correctly FAILed on the mutation
+✅ META OK:   R4-C1 '#' inside a python string does not hide the call after it — gate correctly FAILed on the mutation
+✅ META OK:   GF4-C2 real comments naming os.killpg(1, 9) / kill -9 -1 — gate correctly PASSed on clean fixture
+✅ META OK:   R4-M2 shell 'x=a#b; kill -9 -"$pg"' ('#' mid-word is not a comment) — gate correctly FAILed on the mutation
+✅ META OK:   R4-M2b shell $# / ${#x} do not start a comment — gate correctly FAILed on the mutation
+✅ META OK:   GF4-M2c shell trailing comment at a word start hides only its own text — gate correctly PASSed on clean fixture
+✅ META OK:   R4-M3 unknown callee with a group-kill string and shell=True — gate correctly FAILed on the mutation
+✅ META OK:   R4-M3b shell=True on a continuation line — gate correctly FAILed on the mutation
+❌ META FAIL: R4-F6 allow-paths glob was expanded against the cwd (marker on lib/w.py ignored)
+❌ META FAIL: R4-F6b allow-paths '*' expanded against the non-empty cwd
+✅ META OK:   R4-GFa2 one-line docstring prose + audited marker on a test path — gate correctly PASSed on clean fixture
+✅ META OK:   R4-GFb2 sh heredoc body line carrying a marker comment (python-in-sh) on a test path — gate correctly PASSed on clean fixture
+✅ META OK:   R4-GFc2 shell echo of kill text + trailing marker on a test path — gate correctly PASSed on clean fixture
+✅ META OK:   R4-GFi2 Go string naming syscall.Kill(-1, 9) + marker on a test path — gate correctly PASSed on clean fixture
+✅ META OK:   R4-GFi3 same Go line on a NON-test path is still a finding — gate correctly FAILed on the mutation
+✅ META OK:   R4-GFo2 two kills on one guarded line (group kill first, single-process kill second) — gate correctly PASSed on clean fixture
+✅ META OK:   R4-MUT-o2 same two-kill line WITHOUT the guard — gate correctly FAILed on the mutation
+✅ META OK:   reviewer corpus — all 183 asserted shapes FAILed (4 indirect shapes recorded as KNOWN_GAP, not asserted)
+✅ META OK:   round-5 cases — 57 cases hold (exit status and gate output)
+✅ META OK:   round-6 cases — 99 cases hold (exit status and gate output)
+✅ META OK:   round-6 mutation zero_compl — reverting the fix flips all 4 protected cases
+✅ META OK:   round-6 mutation pid0_awk — reverting the fix flips all 9 protected cases
+✅ META OK:   round-6 mutation plus_joiner — reverting the fix flips all 7 protected cases
+✅ META OK:   round-6 mutation pk_dequote — reverting the fix flips all 10 protected cases
+✅ META OK:   round-6 mutation pk_prose — reverting the fix flips all 2 protected cases
+✅ META OK:   round-6 mutation pk_recurse — reverting the fix flips all 3 protected cases
+✅ META OK:   round-6 mutation pk_anyposition — reverting the fix flips all 12 protected cases
+✅ META OK:   round-6 mutation pk_bare_operand — reverting the fix flips all 10 protected cases
+✅ META OK:   round-6 mutation zok_trap — reverting the fix flips all 2 protected cases
+✅ META OK:   round-6 mutation upper_kill_paren — reverting the fix flips all 1 protected cases
+✅ META OK:   round-6 mutation paren_neg — reverting the fix flips all 2 protected cases
+✅ META OK:   LARGE-WINDOW guarded call, 350199 B window (SIGPIPE x pipefail) — iteration 1 — gate correctly PASSed on clean fixture
+✅ META OK:   LARGE-WINDOW guarded call, 350199 B window (SIGPIPE x pipefail) — iteration 2 — gate correctly PASSed on clean fixture
+✅ META OK:   LARGE-WINDOW guarded call, 350199 B window (SIGPIPE x pipefail) — iteration 3 — gate correctly PASSed on clean fixture
+✅ META OK:   LARGE-WINDOW guarded call, 350199 B window (SIGPIPE x pipefail) — iteration 4 — gate correctly PASSed on clean fixture
+✅ META OK:   LARGE-WINDOW guarded call, 350199 B window (SIGPIPE x pipefail) — iteration 5 — gate correctly PASSed on clean fixture
+✅ META OK:   LARGE-WINDOW same window WITHOUT the guard — gate correctly FAILed on the mutation
+✅ META OK:   GF-J1 one-line tuple holding a call string, audited marker on that line, test path — gate correctly PASSed on clean fixture
+✅ META OK:   GF-J3 tuple joined across two lines, audited marker on each of its lines, test path — gate correctly PASSed on clean fixture
+✅ META OK:   F-J2 argv joined across two lines, marker on the first line only — gate correctly FAILed on the mutation
+❌ META FAIL: scope test (cm_killpg_pgid_guard_scope_selftest.sh) failed
+======================================================================
+❌ META FAIL — CM-KILLPG-PGID-GUARD is a bluff gate (see findings above)
+exit=1 elapsed=260s head=a8acad09 mutant=KM3

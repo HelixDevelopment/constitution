@@ -1,0 +1,15 @@
+reopen: WIT-906 reopened, relocated Fixed→Issues (By:AI On:2026-12-08 Reason:test-failed Evidence:qa-results/x.log)
+--- FAIL: TestReopenCmd_WhenMustBeCalendarDate (127.32s)
+    --- FAIL: TestReopenCmd_WhenMustBeCalendarDate/rfc3339_timestamp_refused (30.68s)
+        reopen_when_date_test.go:41: reopen --when "2026-12-08T05:25:16Z": exit 0, want 1
+    --- FAIL: TestReopenCmd_WhenMustBeCalendarDate/date_with_time_suffix_refused (19.14s)
+        reopen_when_date_test.go:41: reopen --when "2026-12-08 05:25": exit 0, want 1
+    --- FAIL: TestReopenCmd_WhenMustBeCalendarDate/not_a_calendar_date_refused (15.04s)
+        reopen_when_date_test.go:41: reopen --when "2026-13-40": exit 0, want 1
+    --- FAIL: TestReopenCmd_WhenMustBeCalendarDate/short_form_refused (22.77s)
+        reopen_when_date_test.go:41: reopen --when "2026-1-8": exit 0, want 1
+    --- FAIL: TestReopenCmd_WhenMustBeCalendarDate/trailing_junk_refused (19.50s)
+        reopen_when_date_test.go:41: reopen --when "2026-12-08x": exit 0, want 1
+FAIL
+FAIL	github.com/HelixDevelopment/HelixConstitution/scripts/workable-items/cmd/workable-items	127.407s
+FAIL

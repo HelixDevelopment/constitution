@@ -1,0 +1,36 @@
+# run 2 gate_cm_host_limits_derived_mutation start 2026-12-15T14:19:24Z head bb80306b762674e8a6a993dbad613c4e6d793bd9 loadavg 45.25 47.36 41.88 60/2700 482540
+# command: bash scripts/gates/cm_host_limits_derived_mutation_test.sh
+GOLD  cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 (want 0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0), G2 names the line
+G13 control: grown tree passes without --base-ref
+KILLED   gate ignores new literals
+KILLED   comments counted as code
+KILLED   annotation reason not required
+KILLED   override detection dropped
+KILLED   empty corpus reads as clean
+KILLED   trailing annotation masks next line
+KILLED   F6 derived token read from the whole line
+KILLED   r2 F-C derived token read from the whole code part
+KILLED   r2 F-C derived variable not tracked
+KILLED   r2 F-C shell statements not split
+KILLED   r2 F-C Python statements not split
+KILLED   r3 SM1 a single pipe is not a separator
+KILLED   r3 SM2 derived variable matched as a substring
+KILLED   r3 R3-C background & is not a separator
+KILLED   r3 R3-C plain double-quoted text kept
+KILLED   r3 R3-C separators split inside $( )
+KILLED   r3 R3-C redirection & splits a statement
+KILLED   r3 R3-C bare name outside arithmetic is a use
+KILLED   F6 override anywhere on the line
+KILLED   F6 annotation read from the whole line
+KILLED   F9 leading star is a comment
+KILLED   F7 baseline as a set
+KILLED   F7 stale rows ignored
+KILLED   F7 base-ref growth ignored
+KILLED   RM7 baseline matched by path only
+KILLED   F8 control needle not required
+KILLED   F8 unreadable file skipped
+KILLED   F10 baseline decode error is a crash
+F10 gate: crashing scanner without VERDICT -> BLIND
+KILLED   gate trusts exit code without VERDICT
+CM-HOST-LIMITS-DERIVED mutation test: PASS
+# exit=0 end 2026-12-15T14:21:13Z

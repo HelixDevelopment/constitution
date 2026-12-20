@@ -2,8 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-18 |
+| Last modified | 2026-12-20T14:00:00Z |
 | Status | open, UNFILED - owed |
 
 Found while fixing the CON-655 symlink writers (review rounds 1 and 2 of task/triage-g3b-symlinks). None is caused by that change.

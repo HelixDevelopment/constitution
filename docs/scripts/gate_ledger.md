@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T01:18:43Z |
+| Last modified | 2026-12-16T01:32:15Z |
 | Status | active |
 
 ## Table of contents
@@ -112,6 +112,13 @@ site; DEFERRED is resolved from the deferrals TSV. `check` diffs the ledger
 against the baseline per class and runs the vanished-name comparison against the
 previous-names snapshot, optionally consulting a removals TSV for citations.
 
+**Where a name starts and ends (review round 4).** A `CM-*` name starts only where the character before it is
+not `[A-Za-z0-9_-]`, so `PRE-CM-X` names nothing (`\b` alone accepted a name glued behind a dash). The same
+start rule is used by the token reader, the slash-group expander, the gate-site search and
+`scripts/lib/owed_accounted.sh`. A name is an anchor stem only when it ends in `-<digits>` (so `CM-ZQ2` is a
+gate name in its own right, and `CM-ZQ-2` a stem). Deferral rows are matched by the whole name. Each of these
+boundaries has its own case in `tests/gates/test_gate_ledger_wrapped_name.sh` (W1 to W4, P1 to P4, R1 to R13 and R12b).
+
 ## Related scripts
 
 - `cm_gate_ledger_ratchet.sh` — the ratchet half of the same discipline.
@@ -121,4 +128,5 @@ previous-names snapshot, optionally consulting a removals TSV for citations.
 
 ## Last verified date
 
-2026-12-04 (read against `scripts/gates/gate_ledger.sh`, 824 lines).
+2026-12-04 (read against `scripts/gates/gate_ledger.sh`, 824 lines). Revision 2 (2026-12-16): the name
+boundaries paragraph, read against the round-4 change of `scripts/gates/gate_ledger.sh`.

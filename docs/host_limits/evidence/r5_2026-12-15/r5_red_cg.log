@@ -1,0 +1,5 @@
+# r5 RED/GREEN H22/H23 head e51ffbc283c9ec8eb961783f31f5e9cedda3f4a3 loadavg 63.40 56.13 52.93 76/2998 3759262
+H22 suite=r4 cases=U76,U77,U78,U79,U80 SUMMARY cases=5 failed=0 exit=0 
+H22 suite=r5 cases=U81 SUMMARY cases=1 failed=1 exit=1 
+H23 suite=r4 cases=U76,U77,U78,U79,U80 SUMMARY cases=5 failed=0 exit=0 
+H23 suite=r5 cases=U81 SUMMARY cases=1 failed=1 exit=1 

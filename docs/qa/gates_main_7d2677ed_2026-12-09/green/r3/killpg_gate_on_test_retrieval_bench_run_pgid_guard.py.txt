@@ -1,0 +1,9 @@
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py:45 patches os.killpg with a mock; run() is the code under test
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py:49 patches os.killpg with a mock; run() is the code under test
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py:54 wraps the real os.killpg to count calls; run() guards pgid > 1
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py:76 patches os.killpg with a raising mock; run() is the code under test
+ℹ️  CM-KILLPG-PGID-GUARD: ALLOWED <worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py:87 patches os.killpg with a raising mock; run() is the code under test
+======================================================================
+ℹ️  CM-KILLPG-PGID-GUARD: 5 call site(s) suppressed by the audited allow marker (listed above as ALLOWED)
+✅ CM-KILLPG-PGID-GUARD: PASS — no process-group signal call sites found under scan root (§11.4.263)
+exit=0

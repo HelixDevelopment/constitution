@@ -1,0 +1,5 @@
+# head=031b762b9e91404fd5ade22767b3acbf0d35c16c clean=0 start=2026-12-16T04:56:05Z load_start=20.15
+# cmd: python3 -I -B scripts/testing/gen_scripts_docs_index.py --check
+GEN-INDEX-VERDICT	PASS	0	1595
+gen_scripts_docs_index: PASS — all 1595 guide(s) are linked from docs/scripts/README.md
+rc=0 secs=8 load_start=20.15 load_end=20.31
