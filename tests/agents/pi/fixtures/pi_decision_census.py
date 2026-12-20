@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Census of the round-5 finding class "the harness evaluates part of a pi decision (a proxy) instead of pi's decision".
 
-Usage: pi_decision_census.py <dir containing pi_live_matrix.py and helpers/>   (default: this directory)
+Usage: pi_decision_census.py <dir containing fixtures/pi_live_matrix.py and helpers/>   (default: tests/agents/pi)
 Prints one line per member (marker, file:line, text) and a JSON summary on the last line.
 Exit: 0 no undocumented member | 1 members found | 2 the instrument is blind (a control needle failed).
 
@@ -54,7 +54,7 @@ FABRICATED = re.compile(r"__pi_census_fabricated_marker_9f3c__")
 
 def scan(root):
     root = pathlib.Path(root)
-    files = [root / "pi_live_matrix.py"] + sorted((root / "helpers").glob("*.mjs"))
+    files = [root / "fixtures" / "pi_live_matrix.py"] + sorted((root / "helpers").glob("*.mjs"))
     files = [f for f in files if f.is_file()]
     members, documented, lines_seen = [], [], 0
     fabricated_hits = 0
@@ -71,7 +71,7 @@ def scan(root):
 
 
 def main(argv):
-    root = argv[1] if len(argv) > 1 else str(pathlib.Path(__file__).resolve().parent)
+    root = argv[1] if len(argv) > 1 else str(pathlib.Path(__file__).resolve().parent.parent)
     pos_ok = {k: bool(MARKERS[k].search(v)) for k, v in POSITIVE.items()}
     pos_ok.update({"negative:" + k: not MARKERS[k].search(v) for k, v in NEGATIVE.items()})
     files, members, documented, n, fab = scan(root)

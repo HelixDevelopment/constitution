@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$TMPD" ] && [ -n "$HITS" ] && [ $# -gt 0 ] || die "usage: $0 --tmpdir DIR --hits FILE -- COMMAND [ARGS...]" 64
 command -v bwrap >/dev/null 2>&1 || die "bwrap is not installed: refusing to run without a sandbox"
-REPO=$(cd "$(dirname "$0")/../.." && pwd)
+REPO=$(cd "$(dirname "$0")/../../.." && pwd)
 PWH=$(getent passwd "$(id -u)" | cut -d: -f6)
 [ -n "$PWH" ] && [ -d "$PWH" ] || die "passwd home of uid $(id -u) not found"
 EB=$(/usr/bin/python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["evidence_base"])' \

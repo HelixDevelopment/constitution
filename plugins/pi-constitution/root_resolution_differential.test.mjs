@@ -456,4 +456,6 @@ for (const k of Object.keys(lstat.declared)) assert.ok(DECLARED[k], `undeclared 
 
 const total = a1.cases + a1f.cases + a2.cases + a2f.cases + lstat.cases
 console.log(`\n${failed === 0 ? "PASS" : "FAIL"} differential: lexer ${a1.cases}+${a1f.cases} + semantics ${a2.cases}+${a2f.cases} + layouts ${lstat.cases} = ${total} cases, ${failed} failed`)
+// the last line is the summary the full-suite runner reads (the line above is description only)
+console.log(`RESULT: differential pass=${Math.max(0, total - failed)} fail=${failed}`)
 process.exit(failed === 0 ? 0 : 1)
