@@ -18,8 +18,11 @@
 #                  git could not read the whole history (for example a really
 #                  shallow clone), or a ref points straight at a blob or a tree
 #                  (git log never reads those); never a PASS
-#                Exit 2 also covers a refused argument: only a single-token --log-opts
-#                (CON-586) and --redact/--verbose/-v/--no-color/--no-git are accepted.
+#                Exit 2 also covers a refused argument: only --log-opts --all (CON-586: every
+#                other value selects fewer revisions or changes what is printed, so it is refused)
+#                and --redact/--verbose/-v/--no-color/--no-git are accepted.
+#                What a PASS means is printed on its line: the history read (git log --all, every ref,
+#                merge diffs), the commit and annotated-tag messages, or NO HISTORY READ with --no-git.
 # Side-effects : Creates the evidence dir. Read-only against the scanned repo.
 #                Builds and removes one throwaway needle repository under
 #                ${TMPDIR:-/tmp} (glrs_selfcheck.*) before the scan.
@@ -44,6 +47,20 @@ export GIT_NO_REPLACE_OBJECTS=1
 # history and reports 0 leaks (measured). A repository that really is shallow (the objects are absent) then makes git
 # fail; the pre-flight below turns that into INCONCLUSIVE (exit 3), never a PASS.
 export GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null
+# Round 2 of the scanner cluster (class "ambient setting narrows or hides what git log prints"): the caller's
+# config-by-environment, diff options and attribute source are removed, and the keys of the scanned
+# repository's OWN config (and of the user and system config) that change what `git log -p` prints are
+# overridden through GIT_CONFIG_COUNT, the highest-precedence source. Measured with git 2.53.0:
+# log.showRoot=false hides the whole root commit, i18n.logOutputEncoding=utf-16 and format.pretty=oneline
+# change what gitleaks parses, color.ui=always colours every line (hidden by --no-color below). The
+# overrides are the defaults git itself has. Whether gitleaks 8.30.1 sets any of these itself is UNCONFIRMED.
+unset GIT_CONFIG_PARAMETERS GIT_ATTR_SOURCE GIT_DIFF_OPTS GIT_EXTERNAL_DIFF GIT_PAGER GIT_CONFIG_COUNT
+for _ge_c in $(compgen -v GIT_CONFIG_KEY_ || true) $(compgen -v GIT_CONFIG_VALUE_ || true); do unset "${_ge_c}"; done; unset _ge_c
+_glrs_k=0
+for _glrs_kv in log.showRoot=true log.showSignature=false log.abbrevCommit=false format.pretty=medium i18n.logOutputEncoding=utf-8 diff.noprefix=false diff.mnemonicPrefix=false diff.srcPrefix=a/ diff.dstPrefix=b/; do
+    export "GIT_CONFIG_KEY_${_glrs_k}=${_glrs_kv%%=*}" "GIT_CONFIG_VALUE_${_glrs_k}=${_glrs_kv#*=}"; _glrs_k=$((_glrs_k + 1))
+done
+export GIT_CONFIG_COUNT="${_glrs_k}"; unset _glrs_k _glrs_kv
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=./gitleaks_lib.sh
 . "${SCRIPT_DIR}/gitleaks_lib.sh"
@@ -85,7 +102,9 @@ elif [ -f "${ROOT}/.gitleaks.toml" ]; then
     gl_log "using project config: ${ROOT}/.gitleaks.toml"
 fi
 if [ -n "${GITLEAKS_CONFIG_TOML:-}" ]; then gl_log "GITLEAKS_CONFIG_TOML is set and is NOT used (only an explicit config file is)"; fi
-unset GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
+# Every other GITLEAKS_* variable is removed as well (class: ambient scanner setting; the two named
+# above are the ones gitleaks documents, the rest is UNCONFIRMED and removed for the same reason).
+for _glrs_v in $(compgen -v GITLEAKS_ || true); do unset "${_glrs_v}"; done; unset _glrs_v
 
 # CON-453 (CON-438 class): gitleaks detect reads the history through its own
 # `git log -p -U0 ...`, and git applies diff attributes to that output. A path marked -diff
@@ -103,39 +122,17 @@ unset GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML
 # caller value cannot undo them (git: the last of --text/--textconv wins). Without a caller
 # --log-opts the value starts with gitleaks 8.30.1's own default (measured from its argv:
 # `--full-history --all --diff-filter=tuxdb`), because --log-opts replaces that default.
-GLRS_TEXT_OPTS="-m --text --no-textconv"
+GLRS_TEXT_OPTS="-m --text --no-textconv --no-color --no-ext-diff"
 GLRS_DEFAULT_LOG_OPTS="--full-history --all --diff-filter=tuxdb"
-# glrs_force_opts VALUE: VALUE with the forced options placed before the caller's first `--`
-# token (after it every word is a pathspec, so appended options would be read as paths and
-# lose their effect; review of PR #19, F4(a)). Without a `--` they are appended last.
-glrs_force_opts() {
-    local v=" $1 " pre post
-    case "${v}" in
-        *" -- "*) pre="${v%% -- *}"; post="${v#* -- }"
-                  pre="${pre# }"
-                  printf '%s%s -- %s' "${pre:+${pre} }" "${GLRS_TEXT_OPTS}" "${post% }" ;;
-        *) printf '%s %s' "$1" "${GLRS_TEXT_OPTS}" ;;
-    esac
-}
-# CON-586: what the caller may change. The log options decide which commits are read and what is
-# printed for them; gitleaks splits the value on single spaces while git (the pre-flight below) splits on
-# any white space, so a value with white space is read differently by the two, and an option such as
-# --no-patch, --first-parent, --max-count or --diff-filter makes a clean result about something other
-# than the full history. Only a single token that SELECTS revisions is accepted: --all, --branches,
-# --tags, --remotes, --full-history, --branches=/--tags=/--remotes=/--glob=PATTERN, or a revision or
-# range that does not start with `-`. Everything else is refused (exit 2). The extra gitleaks arguments
-# are an allow-list too: --exit-code, --baseline-path, --source, --config, --report-path,
-# --max-target-megabytes and the like change the verdict, the source or the report.
+# CON-586 (round 2, F1): what the caller may change. The log options decide which commits are read and
+# what is printed for them. EVERY value other than the default selection `--all` reads LESS than the default
+# (a branch name, a range, --branches, --tags, --remotes, --full-history alone (HEAD only), --branches=GLOB,
+# --glob=GLOB, a bare `--`, ...) or prints less (--no-patch, --first-parent, --max-count, --diff-filter, ...),
+# and a clean result about fewer commits is not a clean result about the history. So the only value accepted is
+# `--all`, and it is replaced by the full default (gitleaks 8.30.1's own default plus the forced options). A
+# narrowed scan, if ever needed, must end in a verdict that is not PASS; this script has none.
 glrs_check_logopts() { # VALUE -> 0 acceptable, 1 refused
-    local v=$1
-    [ -n "${v}" ] || return 1
-    case "${v}" in *[[:space:]]*|*[[:cntrl:]]*) return 1 ;; esac
-    case "${v}" in
-        --|--all|--branches|--tags|--remotes|--full-history) return 0 ;;
-        --branches=*|--tags=*|--remotes=*|--glob=*) return 0 ;;
-        -*) return 1 ;;
-    esac
-    return 0
+    [ "$1" = "--all" ]
 }
 glrs_check_extra() { # ARG -> 0 acceptable, 1 refused
     case "$1" in
@@ -143,29 +140,68 @@ glrs_check_extra() { # ARG -> 0 acceptable, 1 refused
     esac
     return 1
 }
-SCAN_ARGS=(); _glrs_lo=0; _glrs_i=0
+SCAN_ARGS=(); _glrs_lo=0; _glrs_i=0; GLRS_NOGIT=0
 while [ "${_glrs_i}" -lt "${#EXTRA_ARGS[@]}" ]; do
     _glrs_a="${EXTRA_ARGS[${_glrs_i}]}"
     case "${_glrs_a}" in
         --log-opts=*)
-            glrs_check_logopts "${_glrs_a#--log-opts=}" || { gl_err "refused --log-opts value (one revision-selecting token only, no white space): a value that changes what git reads or prints can make a clean result about something other than the full history"; exit 2; }
-            SCAN_ARGS+=("--log-opts=$(glrs_force_opts "${_glrs_a#--log-opts=}")"); _glrs_lo=1 ;;
+            glrs_check_logopts "${_glrs_a#--log-opts=}" || { gl_err "refused --log-opts value: only --all is accepted, every other value reads less than the full history or prints less of it"; exit 2; }
+            _glrs_lo=1 ;;
         --log-opts)
             if [ $((_glrs_i + 1)) -lt "${#EXTRA_ARGS[@]}" ]; then
                 _glrs_i=$((_glrs_i + 1))
-                glrs_check_logopts "${EXTRA_ARGS[${_glrs_i}]}" || { gl_err "refused --log-opts value (one revision-selecting token only, no white space): a value that changes what git reads or prints can make a clean result about something other than the full history"; exit 2; }
-                SCAN_ARGS+=(--log-opts "$(glrs_force_opts "${EXTRA_ARGS[${_glrs_i}]}")"); _glrs_lo=1
+                glrs_check_logopts "${EXTRA_ARGS[${_glrs_i}]}" || { gl_err "refused --log-opts value: only --all is accepted, every other value reads less than the full history or prints less of it"; exit 2; }
+                _glrs_lo=1
             else
                 gl_err "--log-opts needs a value"; exit 2
             fi ;;
         *)
             glrs_check_extra "${_glrs_a}" || { gl_err "refused scanner argument: ${_glrs_a} (accepted: --log-opts, --redact, --verbose, -v, --no-color, --no-git)"; exit 2; }
+            case "${_glrs_a}" in --no-git) GLRS_NOGIT=1 ;; esac
             SCAN_ARGS+=("${_glrs_a}") ;;
     esac
     _glrs_i=$((_glrs_i + 1))
 done
-[ "${_glrs_lo}" = 1 ] || SCAN_ARGS+=(--log-opts "${GLRS_DEFAULT_LOG_OPTS} ${GLRS_TEXT_OPTS}")
+SCAN_ARGS+=(--log-opts "${GLRS_DEFAULT_LOG_OPTS} ${GLRS_TEXT_OPTS}")
 unset _glrs_a _glrs_i _glrs_lo
+
+# Round 2 (F3): commit messages and annotated-tag messages. `git log -p` prints a commit message but a
+# secret in it is not part of any diff, whether gitleaks 8.30.1 scans messages is UNCONFIRMED, and a tag
+# message (tag objects are never printed by git log) is never in the output at all. So both are written to a
+# throwaway directory (commit_messages.txt, one tag_<oid>.txt per tag object, chains of tags included) and
+# scanned by the SAME gitleaks binary and configuration with --no-git, whose rules then see them as plain
+# text. The self-check below plants a token in a commit message and a tag message and requires both to be
+# found. glrs_dump_msgs REPO DIR -> 0 or 1 (git could not list them).
+glrs_dump_msgs() {
+    local repo=$1 dir=$2 t o d
+    mkdir -p "${dir}" || return 1
+    git -C "${repo}" log --all --format='%H%n%B%n' >"${dir}/commit_messages.txt" 2>"${dir}/dump.err" || return 1
+    [ ! -s "${dir}/dump.err" ] || return 1
+    rm -f -- "${dir:?}/dump.err"
+    git -C "${repo}" for-each-ref --format='%(objecttype) %(objectname) %(refname)' >"${dir}/refs.lst" 2>/dev/null || return 1
+    while read -r t o _; do
+        [ "${t}" = tag ] || continue
+        d=0
+        while [ "${t}" = tag ] && [ "${d}" -lt 100 ]; do
+            git -C "${repo}" cat-file -p "${o}" >"${dir}/tag_${o}.txt" 2>/dev/null || return 1
+            o="$(sed -n 's/^object //p;/^$/q' "${dir}/tag_${o}.txt" | head -1)"
+            [ -n "${o}" ] || break
+            t="$(git -C "${repo}" cat-file -t "${o}" 2>/dev/null)" || return 1
+            d=$((d + 1))
+        done
+    done <"${dir}/refs.lst"
+    rm -f -- "${dir:?}/refs.lst"
+    return 0
+}
+# glrs_scan_msgs REPO DIR JSON -> 0 clean, 1 found, 2 error, 3 messages could not be read
+glrs_scan_msgs() {
+    local rc=0
+    glrs_dump_msgs "$1" "$2" || return 3
+    # `|| rc=$?`: the script runs with errexit on after the main scan (set -e below), and exit 1 means leaks found
+    ( cd "$2" && gitleaks detect --no-git --source "$2" --report-format json --report-path "$3" --no-banner \
+        ${CFG_ARGS[@]+"${CFG_ARGS[@]}"} ) >"$2.log" 2>&1 || rc=$?
+    case "${rc}" in 0|1) return "${rc}" ;; *) return 2 ;; esac
+}
 
 # Positive evidence for the options above (§11.4.201(7)(b), §11.4.273): before the real scan,
 # the SAME gitleaks binary, in the SAME environment, scans a throwaway repository whose needles
@@ -176,7 +212,7 @@ unset _glrs_a _glrs_i _glrs_lo
 # attributes hide, and the run stops as INCONCLUSIVE (exit 3), never PASS. The needle values
 # are random per run and never printed.
 glrs_attr_selfcheck() {
-    local sc rc nn nt nm nc
+    local sc rc mrc nn nt nm nc nmc nmt
     [ -f "${SCRIPT_DIR}/../lib/safe_rm.sh" ] || { gl_err "missing ${SCRIPT_DIR}/../lib/safe_rm.sh"; return 2; }
     # shellcheck source=../lib/safe_rm.sh
     . "${SCRIPT_DIR}/../lib/safe_rm.sh" || return 2
@@ -189,7 +225,9 @@ glrs_attr_selfcheck() {
         tn="$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-36)"
         tt="$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-36)"
         tm="$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-36)"
-        [ "${#tn}" -eq 36 ] && [ "${#tt}" -eq 36 ] && [ "${#tm}" -eq 36 ]
+        tc="$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-36)"
+        tg="$(head -c 4096 /dev/urandom | LC_ALL=C tr -dc 'A-Za-z0-9' | cut -c1-36)"
+        [ "${#tn}" -eq 36 ] && [ "${#tt}" -eq 36 ] && [ "${#tm}" -eq 36 ] && [ "${#tc}" -eq 36 ] && [ "${#tg}" -eq 36 ]
         git init -q "${r}"
         git -C "${r}" config diff.glrsneedle.textconv true
         printf 'n.env -diff\nt.env diff=glrsneedle\n' >"${r}/.gitattributes"
@@ -212,6 +250,11 @@ glrs_attr_selfcheck() {
         m="$(git -C "${r}" commit-tree "$(git -C "${r}" rev-parse "${y1}^{tree}")" -p "${m}" -m glrs-drop)"
         git -C "${r}" update-ref refs/heads/main "${c}"
         git -C "${r}" update-ref refs/heads/merge "${m}"
+        # message needles (F3): a token only in a commit message, a token only in an annotated tag message
+        git -C "${r}" update-ref refs/heads/msgc "$(git -C "${r}" commit-tree "${e}" -m "$(printf 'T=%s%s' "gh""p_" "${tc}")")"
+        printf 'object %s\ntype commit\ntag glrsneedle\ntagger glrs <n@invalid> 946684800 +0000\n\nT=%s%s\n' "${c}" "gh""p_" "${tg}" \
+            | git -C "${r}" hash-object -t tag -w --stdin >"${sc}/tagobj"
+        git -C "${r}" update-ref refs/tags/glrsneedle "$(cat "${sc}/tagobj")"
     ) >"${sc}/setup.log" 2>&1 || rc=2
     if [ "${rc}" = 0 ]; then
         ( cd "${sc}/r" && gitleaks detect --source "${sc}/r" --report-format json \
@@ -226,7 +269,26 @@ glrs_attr_selfcheck() {
             nc="$(grep -c '"File": *"c\.txt"' "${sc}/needle.json")"
         fi
         gl_log "control needles: -diff=${nn} textconv=${nt} merge=${nm} negative=${nc}"
-        if [ "${rc}" = 0 ] && { [ "${nn}" -lt 1 ] || [ "${nt}" -lt 1 ] || [ "${nm}" -lt 1 ] || [ "${nc}" -ne 0 ]; }; then rc=3; fi
+        if [ "${rc}" = 0 ] && { [ "${nn}" -lt 1 ] || [ "${nt}" -lt 1 ] || [ "${nm}" -lt 1 ] || [ "${nc}" -ne 0 ]; }; then
+            rc=3
+            # F9: when NO needle at all is seen the cause is more likely a configuration without a rule for the
+            # needle token shape than hidden content; say so (it still fails safe, never PASS).
+            if [ "${nn}" -lt 1 ] && [ "${nt}" -lt 1 ] && [ "${nm}" -lt 1 ]; then
+                gl_err "no control needle was seen at all: the configuration in use may have no rule that matches a GitHub token (ghp_...) or may allow-list the needle paths (*.env); that is a rule-coverage cause, not necessarily hidden content"
+            fi
+        fi
+        if [ "${rc}" = 0 ]; then
+            mrc=0; glrs_scan_msgs "${sc}/r" "${sc}/msgs" "${sc}/msgs.json" || mrc=$?
+            nmc=0; nmt=0
+            if [ "${mrc}" = 0 ] || [ "${mrc}" = 1 ]; then
+                if [ -s "${sc}/msgs.json" ]; then
+                    nmc="$(grep -c 'commit_messages\.txt' "${sc}/msgs.json")"
+                    nmt="$(grep -c 'tag_[0-9a-f]*\.txt' "${sc}/msgs.json")"
+                fi
+            else rc=2; fi
+            gl_log "message needles: commit-message=${nmc} tag-message=${nmt}"
+            if [ "${rc}" = 0 ] && { [ "${nmc}" -lt 1 ] || [ "${nmt}" -lt 1 ]; }; then rc=3; fi
+        fi
     fi
     safe_rm_rf "${sc:?}" || gl_err "cleanup refused for ${sc}"
     return "${rc}"
@@ -247,14 +309,14 @@ fi
 # INCONCLUSIVE. Not done with --no-git (no history is read then).
 # CON-585: `git log --all` (and so gitleaks detect) reads COMMITS. A ref that points straight at a
 # blob or a tree, a tag of a blob or a tree, or a chain of tags ending at one, is silently skipped, so a
-# secret stored that way is never read (measured: 0 leaks, exit 0). Every ref, except refs/replace/*
-# (the replacement mechanism, read as stored objects through GIT_NO_REPLACE_OBJECTS), must peel to a
-# commit; otherwise the run is INCONCLUSIVE (exit 3), listing the ref NAMES. This script is read-only
-# against the repository, so it cannot wrap such objects in a commit; history_secret_scan.sh does.
+# secret stored that way is never read (measured: 0 leaks, exit 0). Every ref, refs/replace/* included
+# (round 2, F2: a replacement COMMIT is reached through --all, but a replacement BLOB or TREE is never
+# read, the same shape), must peel to a commit; otherwise the run is INCONCLUSIVE (exit 3), listing the
+# ref NAMES. This script is read-only against the repository, so it cannot wrap such objects in a commit;
+# history_secret_scan.sh does.
 glrs_noncommit_refs() { # prints the names of refs that do not peel to a commit
     local ref
     git -C "${ROOT}" for-each-ref --format='%(refname)' | while IFS= read -r ref; do
-        case "${ref}" in refs/replace/*) continue ;; esac
         git -C "${ROOT}" rev-parse -q --verify "${ref}^{commit}" >/dev/null 2>&1 || printf '%s\n' "${ref}"
     done
 }
@@ -263,7 +325,7 @@ while [ "${_glrs_i}" -lt "${#SCAN_ARGS[@]}" ]; do
     case "${SCAN_ARGS[${_glrs_i}]}" in
         --log-opts=*) _glrs_lopt="${SCAN_ARGS[${_glrs_i}]#--log-opts=}" ;;
         --log-opts) _glrs_i=$((_glrs_i + 1)); _glrs_lopt="${SCAN_ARGS[${_glrs_i}]}" ;;
-        --no-git|--no-git=true) _glrs_nogit=1 ;;
+        --no-git) _glrs_nogit=1 ;;
     esac
     _glrs_i=$((_glrs_i + 1))
 done
@@ -289,7 +351,11 @@ if [ "${_glrs_nogit}" = 0 ]; then
 fi
 unset _glrs_lopt _glrs_nogit _glrs_i _glrs_grc _glrs_cd
 
-gl_log "running gitleaks detect (full history) ..."
+if [ "${GLRS_NOGIT}" = 1 ]; then
+    gl_log "running gitleaks detect --no-git: NO HISTORY IS READ, only the working tree ..."
+else
+    gl_log "running gitleaks detect over git log --all (every ref, merge diffs) ..."
+fi
 # The evidence directory is named by the second, so a second run in the same second shares it: a report
 # left by the earlier run must never be read as this run's (a scanner that writes none would then PASS).
 rm -f -- "${EVID:?}/findings.json"
@@ -326,6 +392,34 @@ if [ "${SCAN_RC}" -eq 0 ] && [ "${TOTAL}" -gt 0 ]; then
     gl_err "gitleaks exited 0 but its report holds ${TOTAL} finding(s): reporting them as a FAIL"; SCAN_RC=1
 fi
 
+# F3: commit and annotated-tag messages (see glrs_dump_msgs); not with --no-git (no history is read then).
+# F10: what a PASS covers is stated, never implied.
+if [ "${GLRS_NOGIT}" = 1 ]; then
+    GLRS_SCOPE="NO HISTORY READ (--no-git: working tree only; commits, merge diffs, messages and tags were not read)"
+else
+    GLRS_SCOPE="read: git log --all (every ref, merge diffs, attributes ignored), commit messages and annotated-tag messages; not read: unreachable objects, reflogs"
+    GLRS_MD="$(mktemp -d "${TMPDIR:-/tmp}/glrs_msgs.XXXXXX")" || { gl_err "cannot create a directory for the message scan"; exit 2; }
+    rm -f -- "${EVID:?}/findings_messages.json"
+    _glrs_mrc=0; glrs_scan_msgs "${ROOT}" "${GLRS_MD}" "${EVID}/findings_messages.json" || _glrs_mrc=$?
+    safe_rm_rf "${GLRS_MD:?}" || gl_err "cleanup refused for ${GLRS_MD}"
+    rm -f -- "${GLRS_MD}.log"
+    case "${_glrs_mrc}" in
+        0|1) ;;
+        3) gl_err "INCONCLUSIVE: git could not list the commit and tag messages"
+           echo "INCONCLUSIVE: gitleaks scan not trusted (commit and tag messages could not be read)"; exit 3 ;;
+        *) gl_err "the scan of the commit and tag messages failed"; exit 2 ;;
+    esac
+    [ -s "${EVID}/findings_messages.json" ] || { gl_err "the message scan wrote no report: the scan result cannot be trusted"; exit 2; }
+    _glrs_mt="$(jq -e 'if type=="array" then length else error("not an array") end' "${EVID}/findings_messages.json" 2>/dev/null)" \
+        || { gl_err "the message scan report is not a JSON array: the scan result cannot be trusted"; exit 2; }
+    if { [ "${_glrs_mrc}" = 1 ] && [ "${_glrs_mt}" -eq 0 ]; }; then gl_err "message scan exited 1 but its report holds none: inconsistent"; exit 2; fi
+    if [ "${_glrs_mt}" -gt 0 ]; then
+        jq -s 'add' "${EVID}/findings.json" "${EVID}/findings_messages.json" >"${EVID}/findings.merged.json" \
+            && mv -f -- "${EVID}/findings.merged.json" "${EVID}/findings.json" || { gl_err "cannot merge the message findings"; exit 2; }
+        TOTAL=$((TOTAL + _glrs_mt)); SCAN_RC=1
+    fi
+fi
+
 REPORT="${EVID}/GITLEAKS_SCAN_REPORT.md"
 {
     echo "# gitleaks Scan Report"
@@ -338,15 +432,16 @@ REPORT="${EVID}/GITLEAKS_SCAN_REPORT.md"
     echo "| Project root | \`${ROOT}\` |"
     echo "| gitleaks | $(gitleaks version 2>&1 | head -1) |"
     echo "| Real findings (leaks) | **${TOTAL}** |"
+    echo "| Scope | ${GLRS_SCOPE} |"
     echo
     echo "Full finding list captured at \`findings.json\` in this directory as the §11.4.69 sink-side evidence for this scan."
 } >"${REPORT}"
 
 echo "----------------------------------------------------------------------"
 if [ "${SCAN_RC}" -eq 0 ]; then
-    echo "PASS: gitleaks scan completed — ${TOTAL} real leak(s) found"
+    echo "PASS: gitleaks scan completed — ${TOTAL} real leak(s) found; ${GLRS_SCOPE}"
 else
-    echo "FAIL: gitleaks scan completed — ${TOTAL} real leak(s) found"
+    echo "FAIL: gitleaks scan completed — ${TOTAL} real leak(s) found; ${GLRS_SCOPE}"
 fi
 echo "      [evidence: ${EVID}]"
 echo "----------------------------------------------------------------------"

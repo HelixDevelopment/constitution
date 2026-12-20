@@ -5,7 +5,8 @@
 # tests/security/test_scanner_cluster.sh must then FAIL (it runs with SEC_TEST_FAILFAST=1, the first failing
 # case is printed). Each replacement must match its script EXACTLY ONCE (else the mutant is BROKEN and the
 # run fails), and the unmutated copies must pass first (control).
-# Mutants M1-M14 target S, N1-N4 target H. The scanner is the fake one by default; GLRS_GITLEAKS passes
+# Mutants M1-M28 (M7, M14 retired) target S, N1-N15 target H (round 2 adds the F1-F6, F12 members and the reviewer survivors
+# RM1 = M23, RM6 = M24, RM8b = N8). The scanner is the fake one by default; GLRS_GITLEAKS passes
 # the real gitleaks binary through to the test (live mutation run).
 #
 # Usage: bash tests/security/test_scanner_cluster_mutations.sh [ID ...]
@@ -26,25 +27,43 @@ SEL=" $* "; NSEL=$#
 # id <TAB> target <TAB> old <TAB> new   (python string reprs)
 cat > "$tmp/mutants.tsv" <<'TSV'
 M1	S	'if [ -n "${_glrs_nc}" ]; then'	'if false; then'
-M2	S	'        case "${ref}" in refs/replace/*) continue ;; esac\n'	''
-M3	S	'    case "${v}" in *[[:space:]]*|*[[:cntrl:]]*) return 1 ;; esac\n'	''
-M4	S	'        -*) return 1 ;;\n    esac\n    return 0\n}\nglrs_check_extra'	'        -*) return 0 ;;\n    esac\n    return 0\n}\nglrs_check_extra'
+M3	S	'    [ "$1" = "--all" ]\n'	'    case "$1" in --all*) return 0 ;; esac; return 1\n'
 M5	S	'--no-color|--no-git) return 0 ;;'	'--no-color|--no-git|*) return 0 ;;'
 M6	S	'gl_err "GITLEAKS_CONFIG names a file that is not a readable file: ${GITLEAKS_CONFIG}"; exit 2'	'true'
-M7	S	'unset GITLEAKS_CONFIG GITLEAKS_CONFIG_TOML\n'	''
 M8	S	'${CFG_ARGS[@]+"${CFG_ARGS[@]}"} --log-opts'	'--log-opts'
 M9	S	'if [ "${SCAN_RC}" -eq 0 ] && [ "${TOTAL}" -gt 0 ]; then'	'if false; then'
 M10	S	'if [ "${SCAN_RC}" -eq 1 ] && [ "${TOTAL}" -eq 0 ]; then'	'if false; then'
 M11	S	'|| { gl_err "the scanner report is not a JSON array: the scan result cannot be trusted"; exit 2; }'	'|| TOTAL=0'
-M12	S	'GLRS_TEXT_OPTS="-m --text --no-textconv"'	'GLRS_TEXT_OPTS="--text --no-textconv"'
+M12	S	'GLRS_TEXT_OPTS="-m --text --no-textconv --no-color --no-ext-diff"'	'GLRS_TEXT_OPTS="-m --text --no-textconv --no-ext-diff"'
 M13	S	'export GIT_GRAFT_FILE=/dev/null/no-grafts GIT_SHALLOW_FILE=/dev/null'	'true'
-M14	S	'    [ -n "${v}" ] || return 1\n'	''
 N1	H	'  git -C "$M" update-ref "refs/fetched/noncommit/$ncn" "$(commit "$ntr")"'	'  true'
 N2	H	'[ "$rh" -gt 0 ] || [ "$nch" -gt 0 ]; then exit 1; fi'	'[ "$rh" -gt 0 ]; then exit 1; fi'
 N3	H	'[ "$nncb" -ge 1 ] || fail 3'	'true || fail 3'
 N4	H	'refs/fetched/noncommit/ 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"\n[ -z "$held" ]'	'refs/fetched/noncommit-none/ 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"\n[ -z "$held" ]'
 N5	H	'    tree) ntr=$nid ;;'	'    tree) continue ;;'
 N6	H	'jq -r --arg f "$NCF" \'.[]|select((.File|startswith("__hss_needle__/")|not) and .File != $f)|['	'jq -r --arg f "$NCF" \'.[]|select((.File|startswith("__hss_needle__/")|not))|['
+M15	S	'    [ "$1" = "--all" ]'	'    [ -n "$1" ]'
+M16	S	'    git -C "${ROOT}" for-each-ref --format=\'%(refname)\' | while IFS= read -r ref; do\n'	'    git -C "${ROOT}" for-each-ref --format=\'%(refname)\' | while IFS= read -r ref; do\n        case "${ref}" in refs/replace/*) continue ;; esac\n'
+M17	S	'_glrs_mrc=0; glrs_scan_msgs "${ROOT}" "${GLRS_MD}" "${EVID}/findings_messages.json" || _glrs_mrc=$?'	'echo \'[]\' >"${EVID}/findings_messages.json"; _glrs_mrc=0'
+M18	S	'if [ "${rc}" = 0 ] && { [ "${nmc}" -lt 1 ] || [ "${nmt}" -lt 1 ]; }; then rc=3; fi'	'true'
+M19	S	'GLRS_TEXT_OPTS="-m --text --no-textconv --no-color --no-ext-diff"'	'GLRS_TEXT_OPTS="-m --text --no-textconv"'
+M20	S	' log.showRoot=true log.showSignature=false log.abbrevCommit=false format.pretty=medium i18n.logOutputEncoding=utf-8 diff.noprefix=false diff.mnemonicPrefix=false diff.srcPrefix=a/ diff.dstPrefix=b/; do'	'; do'
+M22	S	'for _glrs_v in $(compgen -v GITLEAKS_ || true); do unset "${_glrs_v}"; done; unset _glrs_v\n'	''
+M23	S	'rm -f -- "${EVID:?}/findings.json"\n'	''
+M24	S	'if type=="array" then length else error("not an array") end\' "${EVID}/findings.json"'	'length\' "${EVID}/findings.json"'
+M26	S	'            d=$((d + 1))'	'            d=100'
+M27	S	'echo "PASS: gitleaks scan completed — ${TOTAL} real leak(s) found; ${GLRS_SCOPE}"'	'echo "PASS: gitleaks scan completed — ${TOTAL} real leak(s) found"'
+M28	S	'NO HISTORY READ (--no-git: working tree only; commits, merge diffs, messages and tags were not read)'	'full history'
+N7	H	'  case "$ref" in refs/fetched/noncommit/*|refs/fetched/messages/*) continue ;; esac'	'  case "$ref" in refs/replace/*|refs/fetched/r[0-9]*/replace/*|refs/fetched/noncommit/*|refs/fetched/messages/*) continue ;; esac'
+N8	H	'nch=$(wc -l < "$NCR")'	'nch=$(awk -F\'\\t\' \'$3=="blob"\' "$NCR" | wc -l)'
+N9	H	"--exclude='refs/fetched/messages/*' --all\n"	"--exclude='refs/fetched/messages/*' --max-count=0 --all\n"
+N10	H	'    [ "$t" = tag ] || continue\n'	'    continue\n'
+N11	H	'[ "$nmsc" -ge 1 ] || fail 3'	'true || fail 3'
+N11b	H	'[ "$nmst" -ge 1 ] || fail 3'	'true || fail 3'
+N12	H	'for _ge_g in $(compgen -v GITLEAKS_ || true); do unset "$_ge_g"; done; unset _ge_g\n'	''
+N13	H	'"$GL" git --config "$WORK/hss_gitleaks.toml" --redact'	'"$GL" git --redact'
+N14	H	'--no-banner --log-opts="--all -m --text --no-textconv --no-color --no-ext-diff"'	'--no-banner --log-opts="--all -m --text --no-textconv"'
+N15	H	'      d=$((d+1))'	'      d=100'
 TSV
 
 mutate(){ # SRC DST then old/new pairs; exit 3 = BROKEN

@@ -12,13 +12,17 @@
 #         a ref outside refs/tags) is INCONCLUSIVE (exit 3), never PASS; the secret value is not printed
 #   A6  S: ordinary tags (lightweight and annotated, at commits), no secret: exit 0
 #   A7  S: the same repository with a secret in history: found (exit 1)
-#   A8  S: a refs/replace entry at a blob is not a non-commit ref (no false refusal): exit 0
+#   A8  S: a refs/replace entry at a COMMIT is not a non-commit ref (no false refusal): exit 0
+#   A9  S: a refs/replace entry at a blob or a tree (F2) is INCONCLUSIVE (exit 3), never PASS
 #   B1-B4 H: the same refs, the secret is FOUND (exit 1) through a wrapper commit; each ref is listed
 #   B5  H: ordinary tags: exit 0 and an empty non-commit list
 #   B6  H: a mirror that already holds refs/fetched/noncommit/: exit 7
-#   B7  (fake) a scanner that misses the wrapped control needle: exit 3 BLIND
+#   B7  a mirror that already holds refs/fetched/noncommit/: exit 7 (B8: a scanner that misses the wrapped needle: exit 3)
+#   B10 H: a refs/replace entry at a blob (F2) is wrapped, found (exit 1); a harmless tree ref is counted (F12)
 #   C1  S: --log-opts values that change what is read or printed, or that contain white space: exit 2
-#   C2  S: single-token revision selections (--all, --branches, --tags, a branch name): found
+#   C2  S: --log-opts --all is accepted and found; EVERY other revision selection (a branch, --branches, --tags,
+#         --, --full-history, a range, --glob=...) is refused (exit 2) because it reads less (F1)
+#   P1-P3 S: the PASS line states what was read; --no-git says NO HISTORY READ (F1, F10)
 #   C3  S: --log-opts with an empty value: exit 2
 #   C4  S: extra scanner arguments that change the verdict or the source (--exit-code, --baseline-path,
 #         --source, --config, --report-path, --max-target-megabytes, ...): exit 2
@@ -28,6 +32,13 @@
 #   E1-E5 (fake) a scanner verdict that contradicts its report is never PASS: exit 0 with findings (exit 1),
 #         no report, an unparseable report, exit 1 with an empty report (exit 2)
 #   F1-F3 S: a secret only in a merge commit, behind .git/info/grafts, behind .git/shallow: found
+#   G1-G6 (F3) a secret only in a commit message or only in an annotated tag message is found by S and by H;
+#         a scanner blind to the message needles is INCONCLUSIVE (S, exit 3) or BLIND (H, exit 3)
+#   H1-H5 (F4) repository-local or caller git config that changes what git log -p prints (color.ui=always,
+#         log.showRoot=false, i18n.logOutputEncoding, GIT_CONFIG_PARAMETERS) does not hide a secret from S
+#   K1-K2 (F5) a stale report from an earlier run and a report that is a JSON object are never PASS
+#   L1-L4 (F6) H: GITLEAKS_* removed from the scanner environment, one explicit --config, forced log options
+#   R1 (F9) a configuration with no rule for the needle shape: INCONCLUSIVE with the rule-coverage cause
 # Scanner: by default the fakes in tests/security/fixtures (gate-logic only, section 11.4.289, never evidence
 # of what the real gitleaks finds). With GLRS_GITLEAKS=/path/to/gitleaks the REAL binary is used for S and H
 # (live evidence); cases that need a scanner that misbehaves on purpose or that logs its arguments are then
@@ -120,10 +131,16 @@ if [ "$RC" = 0 ] && [ "$(count)" = 0 ]; then ok "A6 ordinary tags at commits, no
 d="$tmp/a_hist"; base "$d"; git -C "$d" tag light; git -C "$d" tag -a -m x ann; histsec "$d"
 scan "$d"
 if [ "$RC" = 1 ] && has "$SEC"; then ok "A7 ordinary tags with a secret in history: found (exit 1)"; else nok "A7 secret in history not found (rc=$RC)"; show; fi
-d="$tmp/a_repl"; base "$d"; cb=$(printf 'clean\n' | git -C "$d" hash-object -w --stdin); ob=$(printf 'other\n' | git -C "$d" hash-object -w --stdin)
-git -C "$d" replace "$ob" "$cb"
+d="$tmp/a_repl"; base "$d"; git -C "$d" commit -q --allow-empty -m second; git -C "$d" replace HEAD HEAD~1
 scan "$d"
-if [ "$RC" = 0 ]; then ok "A8 a refs/replace entry at a blob is not a non-commit ref: exit 0"; else nok "A8 refs/replace at a blob refused (rc=$RC)"; show; fi
+if [ "$RC" = 0 ]; then ok "A8 a refs/replace entry at a COMMIT is not a non-commit ref: exit 0"; else nok "A8 refs/replace at a commit refused (rc=$RC)"; show; fi
+for k in blob tree; do
+  d="$tmp/a_repl_$k"; base "$d"; SEC=$(tok); sb=$(printf 'TOKEN=%s\n' "$SEC" | git -C "$d" hash-object -w --stdin); ob=$(printf 'other\n' | git -C "$d" hash-object -w --stdin)
+  if [ "$k" = blob ]; then git -C "$d" replace "$ob" "$sb"; else
+    st=$(printf '100644 blob %s\ts.env\n' "$sb" | git -C "$d" mktree); ot=$(printf '100644 blob %s\to.env\n' "$ob" | git -C "$d" mktree); git -C "$d" replace "$ot" "$st"; fi
+  scan "$d"
+  if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out" && nopass && ! grep -qF "$SEC" "$tmp/out" "$tmp/err"; then ok "A9 refs/replace at a $k holding a secret: exit 3 INCONCLUSIVE, never PASS, value not printed"; else nok "A9 refs/replace at a $k: rc=$RC (expected 3)"; show; fi
+done
 
 # ---- B: the same refs, scanner H ---------------------------------------------------------------------------
 hscan(){ # REPO-URL [env assignments...] -> HRC, HOUT
@@ -143,6 +160,11 @@ done
 d="$tmp/b_clean"; base "$d"; hb=$(printf 'harmless text\n' | git -C "$d" hash-object -w --stdin); git -C "$d" tag harmless "$hb"
 hscan "$d"
 if [ "$HRC" = 1 ] && [ "$(wc -l < "$HOUT.noncommit.tsv")" = 1 ] && ! grep -q "$(printf '\t')__noncommit_ref__" "$HOUT"; then ok "B9 a ref at a harmless blob is listed and counted (exit 1) without a scanner finding"; else nok "B9 harmless non-commit ref: rc=$HRC"; hshow; fi
+d="$tmp/b_tree"; base "$d"; ht=$(printf '100644 blob %s\th.txt\n' "$(printf 'harmless\n' | git -C "$d" hash-object -w --stdin)" | git -C "$d" mktree); git -C "$d" tag harmtree "$ht"
+hscan "$d"
+if [ "$HRC" = 1 ] && [ "$(wc -l < "$HOUT.noncommit.tsv")" = 1 ]; then ok "B9b (F12) a ref at a harmless TREE is listed and counted (exit 1)"; else nok "B9b harmless tree ref: rc=$HRC"; hshow; fi
+hscan "$tmp/a_repl_blob"
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__noncommit_ref__/" "$HOUT" && [ "$(wc -l < "$HOUT.noncommit.tsv")" = 1 ]; then ok "B10 (F2) a refs/replace entry at a blob is wrapped and its secret found (exit 1)"; else nok "B10 replace at a blob: rc=$HRC"; hshow; fi
 hscan "$tmp/a_ok"
 if [ "$HRC" = 0 ] && [ ! -s "$HOUT.noncommit.tsv" ]; then ok "B6 ordinary tags: exit 0 and an empty non-commit list"; else nok "B6 ordinary tags: rc=$HRC"; hshow; fi
 d="$tmp/b_coll"; base "$d"; git -C "$d" update-ref refs/fetched/noncommit/x HEAD
@@ -162,6 +184,21 @@ while IFS= read -r v; do
 done <<'EOF'
 --all --since=2999-01-01
 --all  --  x
+--
+main
+side
+--branches
+--tags
+--remotes
+--full-history
+--branches=nomatch
+--tags=nomatch
+--remotes=nomatch
+--glob=refs/nomatch/*
+HEAD
+HEAD~1..HEAD
+HEAD^!
+v1
 --no-patch
 -s
 --stat
@@ -186,10 +223,23 @@ EOF
 for v in $'--all\t--no-patch' $'--all\n--no-patch' $'--all\r' ' --all' '--all '; do
   scan "$d" -- --log-opts "$v"; want "C1.w --log-opts with white space/control [$(printf %q "$v")] refused" 2
 done
-for v in --all --branches --tags main side --full-history; do
-  scan "$d" -- --log-opts "$v"
-  if [ "$RC" = 1 ] && has "$C_SEC"; then ok "C2 --log-opts $v: secret found (exit 1)"; else nok "C2 --log-opts $v: rc=$RC findings=$(count)"; show; fi
+for form in sep eq; do
+  if [ "$form" = sep ]; then scan "$d" -- --log-opts --all; else scan "$d" -- --log-opts=--all; fi
+  if [ "$RC" = 1 ] && has "$C_SEC"; then ok "C2 --log-opts --all ($form): secret found (exit 1)"; else nok "C2 --log-opts --all ($form): rc=$RC findings=$(count)"; show; fi
 done
+# F1: a secret that sits only on an unmerged branch is never reported clean by a narrowing selection
+d="$tmp/c_side"; base "$d"; git -C "$d" checkout -q -b side; histsec "$d"; C2_SEC=$SEC; git -C "$d" checkout -q main
+scan "$d"; if [ "$RC" = 1 ] && has "$C2_SEC"; then ok "C2b secret only on an unmerged branch: found by default (exit 1)"; else nok "C2b default scan misses the side branch (rc=$RC)"; show; fi
+for v in main -- --full-history --branches=nomatch --glob=refs/nomatch/\* HEAD HEAD~1..HEAD; do
+  scan "$d" -- --log-opts "$v"; want "C2c --log-opts [$v] on a repository whose secret is on an unmerged branch is never PASS" 2
+done
+# P: what a PASS says was read (F1, F10)
+d="$tmp/p_clean"; base "$d"; scan "$d"
+if [ "$RC" = 0 ] && grep -q '^PASS.*read: git log --all (every ref, merge diffs' "$tmp/out" && grep -q 'commit messages and annotated-tag messages' "$tmp/out"; then ok "P1 the PASS line states the history and messages read"; else nok "P1 PASS line has no scope"; show; fi
+scan "$d" -- --no-git
+if [ "$RC" = 0 ] && grep -q '^PASS.*NO HISTORY READ' "$tmp/out"; then ok "P2 --no-git: the PASS line says NO HISTORY READ"; else nok "P2 --no-git PASS line (rc=$RC)"; show; fi
+scan "$tmp/c_repo"; if [ "$RC" = 1 ] && grep -q '^FAIL.*read: git log --all' "$tmp/out"; then ok "P3 the FAIL line states the scope too"; else nok "P3 FAIL line (rc=$RC)"; show; fi
+d="$tmp/c_repo"
 scan "$d" -- --log-opts ""; want "C3 --log-opts with an empty value refused" 2
 scan "$d" -- "--log-opts="; want "C3= --log-opts= refused" 2
 while IFS= read -r v; do
@@ -219,7 +269,7 @@ if [ "$MODE" = fake ]; then
   d="$tmp/d_repo"; base "$d"
   cfgcheck(){ # LABEL EXPECT-CFG-MAIN : both log lines name the same CFG, ENV UNSET, TOML UNSET
     local lines; lines=$(wc -l < "$tmp/cfglog")
-    if [ "$lines" = 2 ] && [ "$(awk '{print $1" "$2" "$3}' "$tmp/cfglog" | sort -u | wc -l)" = 1 ] && grep -q "^CFG=$2 ENV=UNSET TOML=UNSET" "$tmp/cfglog"; then ok "$1"; else nok "$1 ($(tr '\n' '|' < "$tmp/cfglog"))"; fi
+    if [ "$lines" = 4 ] && [ "$(awk '{print $1" "$2" "$3}' "$tmp/cfglog" | sort -u | wc -l)" = 1 ] && grep -q "^CFG=$2 ENV=UNSET TOML=UNSET" "$tmp/cfglog"; then ok "$1"; else nok "$1 ($(tr '\n' '|' < "$tmp/cfglog"))"; fi
   }
   printf '[extend]\nuseDefault = true\n' > "$tmp/env.toml"
   : > "$tmp/cfglog"; scan "$d" FAKE_GL_CFGLOG="$tmp/cfglog" GITLEAKS_CONFIG="$tmp/env.toml"
@@ -236,6 +286,8 @@ if [ "$MODE" = fake ]; then
   printf '[extend]\nuseDefault = true\n# env file\n' > "$tmp/env2.toml"
   : > "$tmp/cfglog"; scan "$tmp/d_proj" FAKE_GL_CFGLOG="$tmp/cfglog" GITLEAKS_CONFIG="$tmp/env2.toml"
   cfgcheck "D6 GITLEAKS_CONFIG wins over the project file in both calls" "$tmp/env2.toml"
+  : > "$tmp/cfglog"; scan "$d" FAKE_GL_CFGLOG="$tmp/cfglog" GITLEAKS_ENABLE_RULE=x GITLEAKS_FOO=y
+  if [ "$(wc -l < "$tmp/cfglog")" = 4 ] && ! grep -qv 'GLV=0$' "$tmp/cfglog"; then ok "D7 (F6 class) other GITLEAKS_* variables are not inherited by any scanner call"; else nok "D7 GITLEAKS_* inherited ($(tr '\n' '|' < "$tmp/cfglog"))"; fi
 else skip "D1-D6 need a scanner that logs its arguments (fake only)"; fi
 
 # ---- E: a verdict that contradicts the report is never PASS --------------------------------------------------
@@ -249,6 +301,70 @@ if [ "$MODE" = fake ]; then
   d2="$tmp/e_neg"; base "$d2"; scan "$d2"
   if [ "$RC" = 0 ] && grep -q '^PASS' "$tmp/out" && [ "$(count)" = 0 ]; then ok "E5 honest clean repository: exit 0, PASS, zero findings"; else nok "E5 honest clean repository: rc=$RC"; show; fi
 else skip "E1-E5 need a scanner that misbehaves on purpose (fake only)"; fi
+
+if [ "$MODE" = fake ]; then
+  # K1/K2 (F5, reviewer killers adopted): the stale-report guard and the array check have their own tests
+  d="$tmp/k_repo"; base "$d"
+  now=$(date -u +%s)
+  for i in $(seq 0 25); do e="$d/qa-results/gitleaks/$(date -u -d @$((now+i)) +%Y%m%dT%H%M%SZ)"; mkdir -p "$e"; printf '[]' > "$e/findings.json"; done
+  scan "$d" FAKE_GLD_MAIN=noreport; want "K1 a stale empty report from an earlier run and a scanner that writes none" 2
+  d="$tmp/k_repo2"; base "$d"; scan "$d" FAKE_GLD_MAIN=object; want "K2 a report that is a JSON object {}" 2
+  # R1 (F9): a configuration with no rule for the needle shape
+  printf '# fake-no-rules\n' > "$tmp/norules.toml"
+  d="$tmp/r_repo"; base "$d"; scan "$d" GITLEAKS_CONFIG="$tmp/norules.toml"
+  if [ "$RC" = 3 ] && nopass && grep -q 'rule-coverage' "$tmp/err"; then ok "R1 no rule matches the needles: exit 3 with the rule-coverage cause, never PASS"; else nok "R1 no-rule configuration: rc=$RC"; show; fi
+else skip "K1-K2, R1 need a scanner that misbehaves on purpose (fake only)"; fi
+
+# ---- G: commit messages and annotated-tag messages (F3) -------------------------------------------------------
+# Whether the real gitleaks scans commit messages is UNCONFIRMED; the scripts scan them as plain text themselves.
+d="$tmp/g_commit"; base "$d"; SEC=$(tok); git -C "$d" commit -q --allow-empty -m "note T=$SEC"; G1=$SEC
+scan "$d"; if [ "$RC" = 1 ] && has "$G1" && ! grep -qF "$G1" "$tmp/out" "$tmp/err"; then ok "G1 S: a secret only in a commit message is found (exit 1), value not printed"; else nok "G1 commit message secret: rc=$RC"; show; fi
+d="$tmp/g_tag"; base "$d"; SEC=$(tok); git -C "$d" tag -a -m "release T=$SEC" v1; G2=$SEC
+scan "$d"; if [ "$RC" = 1 ] && has "$G2"; then ok "G2 S: a secret only in an annotated tag message is found (exit 1)"; else nok "G2 tag message secret: rc=$RC"; show; fi
+d="$tmp/g_tagtag"; base "$d"; SEC=$(tok); git -C "$d" tag -a -m "inner T=$SEC" inner; git -C "$d" tag -a -m outer outer inner; G3=$SEC
+scan "$d"; if [ "$RC" = 1 ] && has "$G3"; then ok "G3 S: a secret in the INNER tag of a tag chain is found (exit 1)"; else nok "G3 tag chain secret: rc=$RC"; show; fi
+# the inner tag has no ref of its own (only the outer tag reaches it): the chain must be followed
+d="$tmp/g_tagchain"; base "$d"; SEC=$(tok); git -C "$d" tag -a -m "inner T=$SEC" inner; git -C "$d" tag -a -m outer outer inner; git -C "$d" tag -d inner >/dev/null; G3C=$SEC
+scan "$d"; if [ "$RC" = 1 ] && has "$G3C"; then ok "G3b S: a secret in an inner tag reachable only through the outer tag is found (exit 1)"; else nok "G3b unreferenced inner tag secret: rc=$RC"; show; fi
+if [ "$MODE" = fake ]; then
+  scan "$tmp/a_ok" FAKE_GLD_MSGS=blind_self
+  if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out" && nopass; then ok "G4 S: a scanner blind to the message needles: exit 3 INCONCLUSIVE, never PASS"; else nok "G4 blind message scan: rc=$RC (expected 3)"; show; fi
+  scan "$tmp/a_ok" FAKE_GLD_MSGS=noreport; want "G5 S: the message scan writes no report" 2
+else skip "G4-G5 need a scanner that misbehaves on purpose (fake only)"; fi
+hscan "$tmp/g_commit"
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/commits.txt:" "$HOUT"; then ok "G6 H: a secret only in a commit message is found (exit 1)"; else nok "G6 H commit message: rc=$HRC"; hshow; fi
+hscan "$tmp/g_tag"
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/tags.txt:" "$HOUT"; then ok "G7 H: a secret only in an annotated tag message is found (exit 1)"; else nok "G7 H tag message: rc=$HRC"; hshow; fi
+hscan "$tmp/g_tagtag"
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/tags.txt:" "$HOUT"; then ok "G8 H: a secret in the inner tag of a chain is found (exit 1)"; else nok "G8 H tag chain: rc=$HRC"; hshow; fi
+hscan "$tmp/g_tagchain"
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/tags.txt:" "$HOUT"; then ok "G8b H: a secret in an inner tag reachable only through the outer tag is found (exit 1)"; else nok "G8b H unreferenced inner tag: rc=$HRC"; hshow; fi
+if [ "$MODE" = fake ]; then
+  for m in msgc msgt; do
+    hscan "$tmp/a_ok" FAKE_GITLEAKS_MODE=drop_$m
+    if [ "$HRC" = 3 ] && grep -q 'BLIND' "$tmp/herr"; then ok "G9 H: a scanner missing the $m needle: exit 3 BLIND"; else nok "G9 H drop_$m: rc=$HRC (expected 3)"; hshow; fi
+  done
+else skip "G9 needs a scanner that misbehaves on purpose (fake only)"; fi
+
+# ---- H: config that changes what git log -p prints (F4) ------------------------------------------------------
+mkroot(){ git init -q -b main "$1"; SEC=$(tok); printf 'TOKEN=%s\n' "$SEC" > "$1/s.env"; git -C "$1" add .; git -C "$1" commit -qm root; echo x > "$1/x"; git -C "$1" add .; git -C "$1" commit -qm two; }
+i=0
+for kv in "color.ui always" "color.diff always" "log.showRoot false" "i18n.logOutputEncoding utf-16" "format.pretty oneline" "diff.noprefix true" "log.abbrevCommit true"; do
+  i=$((i+1)); d="$tmp/h_$i"; mkroot "$d"; hs=$SEC; git -C "$d" config ${kv%% *} "${kv#* }"
+  scan "$d"; if [ "$RC" = 1 ] && has "$hs"; then ok "H$i F4 repository-local $kv: the root-commit secret is found (exit 1)"; else nok "H$i repository-local $kv hides the secret (rc=$RC findings=$(count))"; show; fi
+done
+d="$tmp/h_env"; mkroot "$d"; hs=$SEC
+scan "$d" GIT_CONFIG_PARAMETERS="'color.ui=always' 'log.showRoot=false'"
+if [ "$RC" = 1 ] && has "$hs"; then ok "H8 F4 GIT_CONFIG_PARAMETERS from the caller does not hide the secret (exit 1)"; else nok "H8 caller config by environment (rc=$RC)"; show; fi
+scan "$d" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=log.showRoot GIT_CONFIG_VALUE_0=false
+if [ "$RC" = 1 ] && has "$hs"; then ok "H9 F4 GIT_CONFIG_COUNT from the caller does not hide the secret (exit 1)"; else nok "H9 caller GIT_CONFIG_COUNT (rc=$RC)"; show; fi
+
+# ---- L: scanner environment and options of H (F6) ------------------------------------------------------------
+if [ "$MODE" = fake ]; then
+  : > "$tmp/hcfglog"; hscan "$tmp/a_ok" FAKE_GITLEAKS_CFGLOG="$tmp/hcfglog" GITLEAKS_CONFIG="$tmp/norules.toml" GITLEAKS_CONFIG_TOML=x GITLEAKS_FOO=y
+  if [ "$HRC" = 0 ] && [ "$(wc -l < "$tmp/hcfglog")" = 1 ] && grep -q ' ENV=UNSET TOML=UNSET GLV=0$' "$tmp/hcfglog" && grep -q ' CFG=[^ ]*/hss\.[^ ]*/hss_gitleaks\.toml ' "$tmp/hcfglog"; then ok "L1 H: no GITLEAKS_* variable reaches the scanner and one explicit --config is passed"; else nok "L1 H scanner environment ($(cat "$tmp/hcfglog"))"; hshow; fi
+  if grep -q '^OPTS=--all -m --text --no-textconv --no-color --no-ext-diff ' "$tmp/hcfglog"; then ok "L2 H: the forced log options include --no-color and --no-ext-diff"; else nok "L2 H log options ($(cat "$tmp/hcfglog"))"; fi
+else skip "L1-L2 need a scanner that logs its arguments (fake only)"; fi
 
 # ---- F: regression guards for CON-454 and CON-455 --------------------------------------------------------------
 r="$tmp/f_merge"; base "$r"

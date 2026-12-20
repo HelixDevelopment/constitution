@@ -142,7 +142,9 @@ bash <tool>_run_scan.sh [project-root] [-- <extra tool args>]
 
 - The **first non-`--` argument** is taken as the project root. Additional bare arguments are
   ignored — only the first is used.
-- Everything **after `--`** is forwarded verbatim as extra arguments to the underlying tool.
+- Everything **after `--`** is extra arguments to the underlying tool. `gitleaks_run_scan.sh` checks them
+  against an allow-list (`--log-opts --all`, `--redact`, `--verbose`, `-v`, `--no-color`, `--no-git`) and
+  refuses the rest with exit 2; the other wrappers forward them verbatim.
 - With **no** project-root argument the invocation directory (`$PWD`) is used
   (`<prefix>_project_root` falls back to `PWD`).
 - A project root that does not exist is a hard stop: `project root not found: …`, **exit 2**.

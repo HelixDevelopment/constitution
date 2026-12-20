@@ -2,15 +2,15 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-20 |
-| Last modified | 2026-12-20T00:00:00Z |
+| Last modified | 2026-12-20T20:00:00Z (round 2) |
 | Status | active |
 | Items | CON-585, CON-586, CON-589, CON-454, CON-455, CON-459 |
 | Evidence class | gate-logic with the fake scanners (section 11.4.289); the real gitleaks binary was NOT available on this host and could not be obtained, so no live-class run exists (UNCONFIRMED) |
 
 Scripts: `scripts/gitleaks/gitleaks_run_scan.sh` (S), `scripts/security/history_secret_scan.sh` (H).
-Tests: `tests/security/test_scanner_cluster.sh` (117 cases), `tests/security/test_scanner_cluster_mutations.sh` (20 mutants).
+Tests: `tests/security/test_scanner_cluster.sh` (183 cases, round 2), `tests/security/test_scanner_cluster_mutations.sh` (49 mutants M1-M28 and N1-N14 incl. reviewer survivors RM1=M23, RM6=M24, RM8b=N8, round 2).
 
 ## Reproduction records (section 11.4.292), on main 412aaf94 with the fake detect scanner (it runs the real `git log -p`)
 
@@ -29,7 +29,7 @@ Command and output: `repro.sh` in the author scratch directory (not committed); 
 
 | # | Member | S before | H before | After | Test |
 | --- | --- | --- | --- | --- | --- |
-| 1 | refs/replace/* | closed (CON-435) | closed (CON-425) | unchanged | existing, A8 |
+| 1 | refs/replace/* pointing at a commit | closed (CON-435) | closed (CON-425) | unchanged | existing, A8 |
 | 2 | .git/info/grafts | closed (CON-453) | n/a (mirror has none; env scrubbed) | unchanged | F2, existing H6 |
 | 3 | .git/shallow, real shallow clone | closed (CON-453) | closed (CON-437/453) | unchanged | F3, existing S15/H7 |
 | 4 | diff attributes (-diff, binary) from any source | closed (CON-453) | closed | unchanged | existing S2-S9, H2-H4 |
@@ -41,10 +41,10 @@ Command and output: `repro.sh` in the author scratch directory (not committed); 
 | 10 | extra gitleaks arguments (`--exit-code`, `--baseline-path`, `--source`, `--config`, `--report-path`, `--max-target-megabytes`, `--gitleaks-ignore-path`, `--ignore-gitleaks-allow`, ...) | OPEN | n/a | allow-list: `--redact`, `--verbose`, `-v`, `--no-color`, `--no-git`; others exit 2 | C4, C5 |
 | 11 | `GITLEAKS_CONFIG` / `GITLEAKS_CONFIG_TOML` inherited by the scanner; self-check with another configuration than the real run | OPEN | H passes no config, env not scrubbed (see UNCONFIRMED) | one explicit `--config` for every call, both variables removed from the environment, a missing GITLEAKS_CONFIG file exit 2 | D1-D6 |
 | 12 | scanner exit code contradicting its report (exit 0 with findings), missing or unparseable report, exit 1 with no findings | OPEN (a missing report counted as 0) | closed (exit 6) | exit 1 / exit 2, never PASS | E1-E4 |
-| 13 | stale `findings.json` from an earlier run in the same second (evidence directory named by the second) | OPEN | n/a | removed before the scan | E2 (only when two runs share a second; not deterministic) |
+| 13 | stale `findings.json` from an earlier run in the same second (evidence directory named by the second) | OPEN | n/a | removed before the scan | K1 (deterministic: the fake pre-creates `findings.json` in the next ~20 evidence directories and writes none; expects exit 2), mutants of the stale-report guard |
 | 14 | ref outside the scan (dangling or unreachable objects, `refs/stash` reflog, objects behind no ref) | not read | not read | out of scope, stated; the exact-match pass of H reads every blob | none |
 | 15 | `.gitleaksignore`, `# gitleaks:allow` and config allowlists committed by the repository | tool semantics, not changed | same | accepted, documented | none |
-| 16 | `--no-git` (history not read) | allowed, caller's choice | n/a | still allowed, in the accepted list; UNCONFIRMED whether the PASS line should say so | none |
+| 16 | `--no-git` (history not read) | allowed, caller's choice | n/a | still allowed, but the PASS/FAIL line says `NO HISTORY READ`; whether it should be refused is an open operator decision (F10) | P3 |
 
 ## Results
 
@@ -53,3 +53,25 @@ Command and output: `repro.sh` in the author scratch directory (not committed); 
 | RED, test against main scripts (new fixtures) | 24 passed / 92 failed of 116 |
 | GREEN, after the fix | 117 / 117 |
 | Existing suites after the change | run_scan_replace 9/9, read_time_hiding 33/33, history_secret_scan 45/45, replace 17/17, shallow 7/7, ref_collision 9/9, caller_config 9/9, secret_scanner_fix_reverts 13/13 |
+| 17 | `--log-opts` token that selects refs, a range or paths (`--`, branch names, `--branches`, `--tags`, `--remotes`, `--full-history`, `--glob=`, `HEAD`, `A..B`, `HEAD^!`, a tag) (F1, critical) | accepted: narrowed history, exit 0 | n/a | only `--all` is accepted (value ignored, default used); everything else exit 2; the PASS line states what was read | C1, C2, C2b, C2c, P1-P3, the log-opts mutants |
+| 18 | ref (replace refs included) at a blob or a tree (F2) | replace refs skipped | replace refs skipped | S: INCONCLUSIVE exit 3; H: wrapped in a commit and scanned | A9, B10, R3 of test_gitleaks_run_scan_replace |
+| 19 | secrets in commit messages and annotated-tag messages, tag chains (F3) | not read as such (real gitleaks behaviour UNCONFIRMED) | same | both scripts write messages to text files and scan them; needles `msgc`/`msgt` prove it; a miss is exit 3 | G1-G9 |
+| 20 | repo-local, user or system git config and environment that hides lines: `color.ui=always`, `color.diff`, `log.showRoot=false`, `i18n.logOutputEncoding`, `format.pretty`, `diff.noprefix`, `log.abbrevCommit`, `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT`, `GIT_DIFF_OPTS`, `GIT_EXTERNAL_DIFF`, `GIT_PAGER` (F4) | OPEN (measured: `log.showRoot=false` hides the root commit; `color.ui=always` hides every `+` line) | OPEN | `--no-color --no-ext-diff` forced; command-scope `GIT_CONFIG_COUNT` overrides of the printing keys; env scrubbed | H1-H9, L1-L2 |
+| 21 | other `GITLEAKS_*` variables in S; `GITLEAKS_CONFIG` in H (F6) | `GITLEAKS_CONFIG*` only | not scrubbed | every `GITLEAKS_*` removed; explicit `--config` in both | D7, L1-L2 |
+
+## Results (round 2)
+
+| Run | Count |
+| --- | --- |
+| RED, round-2 test (183 cases) against the round-1 scripts (new fixtures) | 114 passed / 69 failed |
+| GREEN, after the fix | 183 / 183 (scanner: fake) |
+| Mutation suite | see the author report; every mutant must be killed, RM1/RM6/RM8b included |
+
+Round 1 results (kept for history): RED 24/116, GREEN 117/117.
+
+## UNCONFIRMED (not claimed)
+
+- Real gitleaks 8.30.1 was not available: nothing here ran against it. Gate-logic with the fake scanners only (section 11.4.289).
+- Whether real gitleaks scans commit and tag messages (the scripts scan them as plain text themselves).
+- `gitleaks detect --no-git --source <dir>` on real 8.30.1 (used for the message scan) and its report on a clean run (`null` or no file would be exit 2 with the strict array check, F11): PROVISIONAL until a live run.
+- Whether `--no-git` should be refused (F10): open operator decision.

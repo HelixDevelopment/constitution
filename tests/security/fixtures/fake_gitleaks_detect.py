@@ -18,7 +18,11 @@ $FAKE_GL_CFGLOG=FILE appends one line per call: the --config value (or NONE), th
 environment value (or UNSET), whether GITLEAKS_CONFIG_TOML is set, and SELFCHECK or MAIN.
 $FAKE_GLD_MAIN (calls whose source is not the self-check needle repository): exit0 = findings in the
 report but exit 0, noreport = exit 0 and no report file, garbage = exit 0 and an unparseable report,
-exit1empty = exit 1 and an empty report (each a scanner whose verdict contradicts its report).
+exit1empty = exit 1 and an empty report, object = exit 0 and a JSON object {} as the report (each a scanner whose verdict contradicts its report).
+$FAKE_GLD_MSGS (calls with --no-git on a message directory): blind_self = the self-check directory reports
+nothing (a scanner that cannot see the message needles), noreport = the real run's message directory gets
+exit 0 and no report. A config file that contains the text fake-no-rules makes every call report nothing
+(a configuration with no rule that matches the needles). `--no-git` scans the files of --source (no git).
 `version` prints a fake version line. If $FAKE_GL_ENVLOG is set, the value of
 GIT_NO_REPLACE_OBJECTS seen by this process (or the word UNSET) is appended to that file.
 """
@@ -35,7 +39,7 @@ if a and a[0] == "version":
 if not a or a[0] != "detect":
     sys.stderr.write("fake gitleaks detect: only `detect` and `version` are supported\n")
     sys.exit(2)
-src, rep, opts, cfg = ".", None, None, None
+src, rep, opts, cfg, nogit = ".", None, None, None, False
 i = 1
 while i < len(a):
     x = a[i]
@@ -59,6 +63,10 @@ while i < len(a):
         cfg = a[i + 1]
         i += 2
         continue
+    if x in ("--no-git", "--no-git=true"):
+        nogit = True
+        i += 1
+        continue
     if x == "--report-format" and i + 1 < len(a):
         i += 2
         continue
@@ -70,10 +78,38 @@ if log:
 cfglog = os.environ.get("FAKE_GL_CFGLOG")
 if cfglog:
     with open(cfglog, "a") as f:
-        f.write("CFG={} ENV={} TOML={} SRC={}\n".format(
+        f.write("CFG={} ENV={} TOML={} SRC={} GLV={}\n".format(
             cfg or "NONE", os.environ.get("GITLEAKS_CONFIG", "UNSET"),
             "SET" if "GITLEAKS_CONFIG_TOML" in os.environ else "UNSET",
-            "SELFCHECK" if "glrs_selfcheck" in src else "MAIN"))
+            "SELFCHECK" if "glrs_selfcheck" in src else ("MSGS" if "glrs_msgs" in src else "MAIN"),
+            len([k for k in os.environ if k.startswith("GITLEAKS_")])))
+
+pat = re.compile(r"ghp_[A-Za-z0-9]{36}")
+norules = False
+if cfg:
+    try:
+        norules = "fake-no-rules" in open(cfg).read()
+    except OSError:
+        pass
+if nogit:
+    msgs = os.environ.get("FAKE_GLD_MSGS", "")
+    if msgs == "noreport" and "glrs_msgs" in src:
+        sys.exit(0)
+    found = []
+    if not (msgs == "blind_self" and "glrs_selfcheck" in src) and not norules:
+        for root, dirs, files in os.walk(src):
+            dirs[:] = [d for d in dirs if d != ".git"]
+            for fn in sorted(files):
+                fp = os.path.join(root, fn)
+                with open(fp, errors="replace") as fh:
+                    for n, ln in enumerate(fh, 1):
+                        for m in pat.finditer(ln):
+                            found.append({"RuleID": "github-pat", "File": fp, "StartLine": n,
+                                          "Commit": "", "Secret": m.group(0)})
+    if rep:
+        with open(rep, "w") as f:
+            json.dump(found, f)
+    sys.exit(1 if found else 0)
 if opts is None or os.environ.get("FAKE_GLD_IGNORE_LOGOPTS") == "1":
     words = ["--full-history", "--all", "--diff-filter=tuxdb"]
 else:
@@ -86,7 +122,6 @@ if p.returncode != 0 or p.stderr:
         with open(rep, "w") as f:
             json.dump([], f)
     sys.exit(0)
-pat = re.compile(r"ghp_[A-Za-z0-9]{36}")
 out, commit, fname, line = [], None, None, 0
 for ln in p.stdout.splitlines():
     if ln.startswith("commit "):
@@ -101,7 +136,14 @@ for ln in p.stdout.splitlines():
             out.append({"RuleID": "github-pat", "File": fname, "StartLine": line,
                         "Commit": commit, "Secret": m.group(0)})
         line += 1
+if norules:
+    out = []
 main_mode = "" if "glrs_selfcheck" in src else os.environ.get("FAKE_GLD_MAIN", "")
+if main_mode == "object":
+    if rep:
+        with open(rep, "w") as f:
+            f.write("{}")
+    sys.exit(0)
 if main_mode == "noreport":
     sys.exit(0)
 if main_mode == "garbage":

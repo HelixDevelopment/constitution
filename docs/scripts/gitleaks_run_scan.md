@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T21:39:40Z |
+| Last modified | 2026-12-20T20:00:00Z (revision 2: scanner cluster round 2, F1-F10: only `--log-opts --all` accepted, argument allow-list, non-commit refs including replace refs, commit and tag messages scanned, one configuration, report checks, the scope on the PASS line; PROVISIONAL, fake-scanner evidence only); 2026-12-04T21:39:40Z |
 | Status | active |
 
 ## Table of contents
@@ -28,7 +28,7 @@ Scans the invocation project's FULL git history for secrets with `gitleaks detec
 findings as evidence. Three defensive measures make the verdict trustworthy, and each is proven on every
 run rather than assumed:
 
-1. **Attribute-proof options.** `-m --text --no-textconv` are forced into the log options. Without them a
+1. **Attribute-proof options.** `-m --text --no-textconv --no-color --no-ext-diff` are forced into the log options. Without them a
    path marked `-diff`, a binary diff driver or a `textconv` filter makes `git log -p` print "Binary files
    differ", the added lines are never seen, and gitleaks exits 0 with zero leaks. `-m` also makes merge
    commits print a diff against each parent, so a secret that exists only in an "evil merge" is read.
@@ -40,7 +40,16 @@ run rather than assumed:
    any stderr means history cannot be read (a really shallow clone) and gitleaks would report "0 leaks" —
    so the run is INCONCLUSIVE (exit 3), with a targeted hint when `.git/shallow` exists.
 
-It also clears the caller's git environment and forces `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE` and
+4. **Commit and annotated-tag messages are scanned too.** `git log -p` shows a commit message but a message is
+   no diff line, and a tag object is never shown; whether gitleaks 8.30.1 scans messages is UNCONFIRMED. The
+   script writes every commit message and every tag object (tag chains included) to a throwaway directory and
+   scans it with the same gitleaks binary and configuration (`--no-git`). The self-check plants a token in a
+   commit message and in a tag message and requires both to be found (exit 3 otherwise).
+
+It also clears the caller's git environment (the config-by-environment variables too) and overrides the keys of
+the repository's own, the user's and the system config that change what `git log -p` prints
+(`log.showRoot=true`, `format.pretty=medium`, `i18n.logOutputEncoding=utf-8`, `diff.noprefix=false`, and so on;
+measured: `log.showRoot=false` hides the whole root commit). It forces `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE` and
 `GIT_SHALLOW_FILE` so replace refs, grafts and shallow entries cannot hide commits from the scanner.
 
 ## Prerequisites
@@ -49,21 +58,24 @@ It also clears the caller's git environment and forces `GIT_NO_REPLACE_OBJECTS=1
 - `git`, and a repository whose history is fully present.
 - `../lib/safe_rm.sh` next to the connector (used to remove the needle sandbox); its absence is exit 2.
 - `jq` for an exact count (`jq 'length'` on the report array); a `grep -c '"RuleID"'` fallback otherwise.
-- Optional `GITLEAKS_CONFIG` or `<root>/.gitleaks.toml` for custom rules.
+- Optional `GITLEAKS_CONFIG` (must name a readable file, else exit 2) or `<root>/.gitleaks.toml` for custom rules.
+  One `--config` value reaches every gitleaks call; every `GITLEAKS_*` variable is removed from the environment.
+- `jq` is required (exit 2 without it): the report is checked against the exit status.
 
 ## Usage examples
 
 ```sh
 bash gitleaks_run_scan.sh                       # scan $PWD's full history
 bash gitleaks_run_scan.sh /path/to/repo
-bash gitleaks_run_scan.sh . -- --baseline-path .gitleaks-baseline.json
-bash gitleaks_run_scan.sh . -- --no-git          # working tree only; skips the history pre-flight
+bash gitleaks_run_scan.sh . -- --redact
+bash gitleaks_run_scan.sh . -- --log-opts --all  # the only accepted --log-opts value (it is the default)
+bash gitleaks_run_scan.sh . -- --no-git          # working tree only: the PASS line says NO HISTORY READ
 ```
 
 | Argument | Meaning |
 | --- | --- |
 | first non-`--` word | project root (must be a directory, else exit 2); later bare words ignored |
-| `--` | forwarded to `gitleaks detect`; `--log-opts` values are rewritten to keep the forced options |
+| `--` | what follows is checked against an allow-list: `--log-opts --all` (or `--log-opts=--all`), `--redact`, `--verbose`, `-v`, `--no-color`, `--no-git`. Anything else is refused (exit 2): another `--log-opts` value reads less or prints less, and `--exit-code`, `--baseline-path`, `--source`, `--config`, `--report-path` and similar change the verdict, the source or the report. No argument is forwarded verbatim |
 
 Measured on a host without gitleaks:
 
@@ -77,10 +89,16 @@ exit 2; no evidence directory is created.
 
 | Path | Content |
 | --- | --- |
-| `<evid>/findings.json` | gitleaks' JSON report — the evidence for the count |
+| `<evid>/findings.json` | gitleaks' JSON report, plus the message findings — the evidence for the count |
+| `<evid>/findings_messages.json` | the report of the commit and tag message scan |
+| `<evid>/noncommit_refs.txt` | with exit 3 for non-commit refs: the ref NAMES |
 | `<evid>/gitleaks.log` | combined output of the scan |
 | `<evid>/git_preflight.err` | stderr of the pre-flight `git log` (empty on a readable history) |
-| `<evid>/GITLEAKS_SCAN_REPORT.md` | project root, gitleaks version, real leak count |
+| `<evid>/GITLEAKS_SCAN_REPORT.md` | project root, gitleaks version, real leak count, scope |
+
+The PASS and FAIL lines end with the scope: `read: git log --all (every ref, merge diffs, attributes ignored),
+commit messages and annotated-tag messages; not read: unreachable objects, reflogs`, or, with `--no-git`,
+`NO HISTORY READ (...)`.
 
 ## Exit codes
 
@@ -88,8 +106,10 @@ exit 2; no evidence directory is created.
 | --- | --- |
 | 0 | Scan ran; ZERO leaks |
 | 1 | Scan ran; one or more leaks (gitleaks' own convention) |
-| 2 | gitleaks missing, root missing, `--log-opts` passed without a value, or the needle self-check could not run |
-| 3 | INCONCLUSIVE — control needles not all seen, or git could not read the whole history. **Never a PASS** |
+| 2 | gitleaks missing, root missing, a refused argument or `--log-opts` value, a `GITLEAKS_CONFIG` that is not a readable file, `jq` missing, the needle self-check could not run, the scanner exited above 1, wrote no report, wrote a report that is not a JSON array, or exited 1 with an empty report |
+| 3 | INCONCLUSIVE — control needles (attributes, merge diffs, commit message, tag message) not all seen, git could not read the whole history, commit or tag messages could not be listed, or a ref (replace refs included) points straight at a blob or a tree. **Never a PASS** |
+
+A scanner exit 0 whose report holds findings is reported as FAIL (exit 1).
 
 ## Edge cases — what a reader gets wrong
 
@@ -98,13 +118,22 @@ exit 2; no evidence directory is created.
 - **The needle self-check builds a real git repository and removes it with `safe_rm_rf`.** If that helper
   refuses (for example a `TMPDIR` under a protected path), the run stops at exit 2 rather than leaking the
   sandbox.
-- **`--no-git` disables the history pre-flight** (there is no history to read), so the exit-3 protection
-  against a shallow clone does not apply in that mode.
-- **Caller `--log-opts` is preserved but the forced text options are inserted before the first `--`**
-  because everything after `--` in a git pathspec expression is a path; appending would silently lose the
-  options.
-- **The default log options are gitleaks' own default plus the forced options**, because supplying
-  `--log-opts` at all REPLACES the tool's default `--full-history --all --diff-filter=tuxdb`.
+- **`--no-git` reads no history** (and skips the pre-flight, the non-commit check and the message scan): it is
+  still accepted, but its PASS line says `NO HISTORY READ`, so a green line is never read as a history scan.
+- **`--log-opts` can no longer narrow the scan (round 2, F1).** A branch name, a range, `--branches`, `--tags`,
+  `--remotes`, `--full-history`, `--glob=...` or a bare `--` all read less than `--all` and used to give exit 0
+  with a clean report. Only `--all` is accepted and it means the default.
+- **The log options are gitleaks' own default plus the forced options**, because supplying `--log-opts` at all
+  REPLACES the tool's default `--full-history --all --diff-filter=tuxdb`.
+- **A ref that points straight at a blob or a tree is INCONCLUSIVE (CON-585), `refs/replace/*` included (F2):**
+  `git log --all` reads commits only. `history_secret_scan.sh` wraps such objects in a commit; this script is
+  read-only and refuses.
+- **What is not read:** unreachable objects and reflogs (stated on the PASS line), and `.gitleaksignore`, inline
+  `gitleaks:allow` and config allow-lists committed by the repository still apply (tool semantics). With real
+  gitleaks the strict report check (non-empty JSON array, also on a clean repository) is UNCONFIRMED until a live
+  run; with the fake scanner it holds.
+- **A configuration with no rule for a GitHub token or an allow-list for `*.env`** makes the control needles
+  fail: exit 3, and the message names the rule-coverage cause (F9).
 - **A count of 0 is only meaningful when the pre-flight and the needles both passed**; that is exactly the
   condition under which exit 0 is returned.
 - **`GIT_GRAFT_FILE` points at a path that cannot exist** (`/dev/null/no-grafts`) on purpose: any existing
@@ -118,11 +147,11 @@ walks the entire history (read-only). The scanned repository is not modified.
 
 ## Internal behaviour
 
-Clear git env vars → export `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE`, `GIT_SHALLOW_FILE` → parse args →
-validate root and binary → resolve config and evidence dir → normalise `--log-opts` (forcing the text
-options) → needle self-check → git pre-flight → `gitleaks detect --source <root> --report-format json
---report-path <evid>/findings.json --no-banner [--config …] [opts]` → map `>1` to exit 2 → count → report →
-exit with gitleaks' 0/1.
+Clear git env vars → export `GIT_NO_REPLACE_OBJECTS=1`, `GIT_GRAFT_FILE`, `GIT_SHALLOW_FILE` and the config
+overrides → parse args (allow-list) → validate root and binary → resolve ONE config and evidence dir, remove
+`GITLEAKS_*` → needle self-check → non-commit-ref check and git pre-flight → `gitleaks detect --source <root> --report-format json
+--report-path <evid>/findings.json --no-banner [--config …] [opts]` → map `>1` to exit 2 → check the report
+against the exit status → scan commit and tag messages → count → report → exit with gitleaks' 0/1.
 
 ## Related scripts
 

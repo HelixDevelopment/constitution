@@ -29,8 +29,22 @@
 #      Needle values are random per run and never printed.
 #      A shallow mirror (a remote is a shallow clone) is BLIND (exit 3): its
 #      older history cannot be scanned.
-#   3. ONE scan: gitleaks git --redact --log-opts="--all -m --text
-#      --no-textconv" over the mirror.
+#   3. ONE scan: gitleaks git --redact --config <explicit toml>
+#      --log-opts="--all -m --text --no-textconv --no-color --no-ext-diff"
+#      over the mirror. Every GITLEAKS_* variable is removed from the
+#      environment and the configuration is passed explicitly (default rules,
+#      `useDefault = true`), so an ambient GITLEAKS_CONFIG cannot swap the
+#      rules (round 2, F6). GIT_DIFF_OPTS, GIT_EXTERNAL_DIFF and GIT_PAGER are
+#      unset as well.
+#      Round 2 additions (F2, F3): refs that point straight at a blob or a tree
+#      (refs/replace/* included) are wrapped in synthetic commits under
+#      refs/fetched/noncommit/*, and every commit message and annotated-tag
+#      message is written as files of a synthetic commit under
+#      refs/fetched/messages/* (the "git log -p" diff shows messages only in
+#      the header and never shows a tag object; whether real gitleaks scans
+#      messages is UNCONFIRMED). Two more needles prove it: msgc (token in a
+#      commit message) and msgt (token in an annotated-tag message); a miss is
+#      BLIND (exit 3). A colliding ref under noncommit/ or messages/ is exit 7.
 #      The scanner's own console output (file paths, commits, rule ids) goes
 #      to a file inside $WORK, never to this script's stdout or stderr.
 #      Only gitleaks exit 0 (no leak) or 1 (leaks) is accepted, with a JSON
@@ -145,6 +159,15 @@ export GIT_NO_REPLACE_OBJECTS=1
 unset GIT_CONFIG_PARAMETERS GIT_ATTR_SOURCE
 for _ge_c in $(compgen -v GIT_CONFIG_KEY_ || true) $(compgen -v GIT_CONFIG_VALUE_ || true); do unset "$_ge_c"; done; unset _ge_c GIT_CONFIG_COUNT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
+# Round 2 (F6, class "ambient scanner setting"): gitleaks reads GITLEAKS_CONFIG and GITLEAKS_CONFIG_TOML from
+# its environment when it gets no --config, so an inherited allow-list could suppress real findings while the
+# needles (which sit in paths and shapes a config rarely allow-lists) still fire. Every GITLEAKS_* variable is
+# removed (the scanner binary comes from GITLEAKS, which is a different name and is read below), and the scan
+# gets one explicit --config (the default rules, written into $WORK). Whether gitleaks reads other variables
+# is UNCONFIRMED. Same class as CON-589 in scripts/gitleaks/gitleaks_run_scan.sh. GIT_DIFF_OPTS,
+# GIT_EXTERNAL_DIFF and GIT_PAGER are removed like the other git settings.
+unset GIT_DIFF_OPTS GIT_EXTERNAL_DIFF GIT_PAGER
+for _ge_g in $(compgen -v GITLEAKS_ || true); do unset "$_ge_g"; done; unset _ge_g
 trap 'echo "ERROR: unexpected failure at line $LINENO" >&2; exit 7' ERR
 fail(){ local c=$1; shift; echo "$*" >&2; exit "$c"; }
 
@@ -228,6 +251,8 @@ echo "replace refs: $rh -> $RPL (each would show another object in place of the 
 # overwritten -- the same hiding effect in the other direction. Refused for the same reason.
 held=$(git -C "$M" for-each-ref --format='%(refname)' refs/fetched/needle/ 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"
 [ -z "$held" ] || fail 7 "git error: the mirror already holds $(printf '%s\n' "$held" | wc -l) ref(s) under refs/fetched/needle/ (first: $(printf '%s\n' "$held" | head -1)): the control needles would overwrite them, and a commit reachable only from an overwritten ref would never be scanned"
+held=$(git -C "$M" for-each-ref --format='%(refname)' refs/fetched/messages/ 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"
+[ -z "$held" ] || fail 7 "git error: the mirror already holds $(printf '%s\n' "$held" | wc -l) ref(s) under refs/fetched/messages/ (first: $(printf '%s\n' "$held" | head -1)): the message commit would overwrite them, and a commit reachable only from an overwritten ref would never be scanned"
 held=$(git -C "$M" for-each-ref --format='%(refname)' refs/fetched/noncommit/ 2>"$WORK/git.err") || fail 7 "git error: listing refs of the mirror failed"
 [ -z "$held" ] || fail 7 "git error: the mirror already holds $(printf '%s\n' "$held" | wc -l) ref(s) under refs/fetched/noncommit/ (first: $(printf '%s\n' "$held" | head -1)): the wrapper commits would overwrite them, and a commit reachable only from an overwritten ref would never be scanned"
 export GIT_AUTHOR_NAME=hss-needle GIT_AUTHOR_EMAIL=needle@invalid GIT_COMMITTER_NAME=hss-needle GIT_COMMITTER_EMAIL=needle@invalid
@@ -263,6 +288,10 @@ mm=$(commit "$(ntree base.txt="$B_BASE" a.txt="$B_A" b.txt="$B_B" merge.env="$B_
 NCB="ghp_$(rnd 36)"; NCT="ghp_$(rnd 36)"
 git -C "$M" update-ref refs/fetched/needle/ncblob "$(blob "T=$NCB")"
 git -C "$M" update-ref refs/fetched/needle/nctree "$(ntree nctree.env="$(blob "T=$NCT")")"
+# message needles (F3): a token only in a commit message, a token only in an annotated tag message
+MSGC="ghp_$(rnd 36)"; MSGT="ghp_$(rnd 36)"
+git -C "$M" update-ref refs/fetched/needle/msgc "$(git -C "$M" commit-tree "$EMPTY" -m "T=$MSGC")"
+git -C "$M" update-ref refs/fetched/needle/msgt "$(printf 'object %s\ntype commit\ntag hssneedle\ntagger hss <n@invalid> 946684800 +0000\n\nT=%s\n' "$p2" "$MSGT" | git -C "$M" hash-object -t tag -w --stdin)"
 git -C "$M" update-ref refs/fetched/needle/merge "$(commit "$(ntree base.txt="$B_BASE" a.txt="$B_A" b.txt="$B_B")" -p "$mm")"
 
 # ---- refs straight at a blob or a tree (CON-585): wrapped in a commit, listed, counted ----------
@@ -270,7 +299,9 @@ NCR="$OUT.noncommit.tsv"; : > "$NCR"
 git -C "$M" for-each-ref --format='%(refname)' >"$WORK/allrefs.txt" 2>"$WORK/git.err" || fail 7 "git error: listing refs of the mirror failed"
 ncn=0
 while IFS= read -r ref; do
-  case "$ref" in refs/replace/*|refs/fetched/r[0-9]*/replace/*|refs/fetched/noncommit/*) continue ;; esac
+  # Round 2 (F2): replace refs are NOT skipped any more: a replacement commit is reached through --all, but a
+  # replacement blob or tree (a replace ref whose target does not peel to a commit) was never read.
+  case "$ref" in refs/fetched/noncommit/*|refs/fetched/messages/*) continue ;; esac
   if git -C "$M" rev-parse -q --verify "$ref^{commit}" >/dev/null 2>&1; then continue; fi
   nty=$(git -C "$M" cat-file -t "$ref^{}" 2>"$WORK/git.err") || fail 7 "git error: cannot peel $ref"
   nid=$(git -C "$M" rev-parse "$ref^{}" 2>"$WORK/git.err") || fail 7 "git error: cannot peel $ref"
@@ -286,6 +317,36 @@ while IFS= read -r ref; do
   case "$ref" in refs/fetched/needle/*) ;; *) printf '%s\t%s\t%s\n' "$ref" "$nid" "$nty" >> "$NCR" ;; esac
 done < "$WORK/allrefs.txt"
 nch=$(wc -l < "$NCR")
+
+# ---- commit messages and annotated-tag messages (F3) -------------------------------------------
+# `git log -p` prints no tag object and a message is no diff line; whether gitleaks scans commit messages is
+# UNCONFIRMED. So the messages are written into two files of a synthetic commit (refs/fetched/messages/1) the
+# scan reads like any other added lines: __messages__/commits.txt (every commit message of every ref) and
+# __messages__/tags.txt (every tag object, chains included). The needles go through the same function into
+# __hss_needle__/msgc.txt and msgt.txt and must be found, else BLIND.
+msgdump(){ # OUTC OUTT REFLISTFILE REV-ARGS... : commit messages of REV-ARGS, tag objects behind the refs in REFLISTFILE
+  local oc=$1 ot=$2 rl=$3 t o d; shift 3
+  git -C "$M" log "$@" --format='%H%n%B%n' >"$oc" 2>"$WORK/git.err" || fail 7 "git error: listing commit messages failed"
+  : > "$ot"
+  while read -r t o _; do
+    [ "$t" = tag ] || continue
+    d=0
+    while [ "$t" = tag ] && [ "$d" -lt 100 ]; do
+      git -C "$M" cat-file -p "$o" >>"$ot" 2>"$WORK/git.err" || fail 7 "git error: cannot read tag object $o"
+      o=$(git -C "$M" cat-file -p "$o" | sed -n 's/^object //p;/^$/q' | head -1)
+      [ -n "$o" ] || break
+      t=$(git -C "$M" cat-file -t "$o" 2>"$WORK/git.err") || fail 7 "git error: cannot type $o"
+      d=$((d+1))
+    done
+  done < "$rl"
+}
+git -C "$M" for-each-ref --format='%(objecttype) %(objectname) %(refname)' >"$WORK/refs3.txt" 2>"$WORK/git.err" || fail 7 "git error: listing refs of the mirror failed"
+grep -v -e ' refs/fetched/needle/' -e ' refs/fetched/noncommit/' -e ' refs/fetched/messages/' "$WORK/refs3.txt" > "$WORK/refs_real.txt" || true
+grep -e ' refs/fetched/needle/msgt$' "$WORK/refs3.txt" > "$WORK/refs_needle.txt" || true
+msgdump "$WORK/msg_c.txt" "$WORK/msg_t.txt" "$WORK/refs_real.txt" --exclude='refs/fetched/needle/*' --exclude='refs/fetched/noncommit/*' --exclude='refs/fetched/messages/*' --all
+msgdump "$WORK/msgn_c.txt" "$WORK/msgn_t.txt" "$WORK/refs_needle.txt" -1 refs/fetched/needle/msgc
+git -C "$M" update-ref refs/fetched/messages/1 "$(commit "$(printf '040000 tree %s\t__messages__\n' "$(printf '100644 blob %s\tcommits.txt\n100644 blob %s\ttags.txt\n' "$(git -C "$M" hash-object -w --stdin < "$WORK/msg_c.txt")" "$(git -C "$M" hash-object -w --stdin < "$WORK/msg_t.txt")" | git -C "$M" mktree)" | git -C "$M" mktree)")"
+git -C "$M" update-ref refs/fetched/needle/msgfiles "$(commit "$(ntree msgc.txt="$(git -C "$M" hash-object -w --stdin < "$WORK/msgn_c.txt")" msgt.txt="$(git -C "$M" hash-object -w --stdin < "$WORK/msgn_t.txt")")")"
 NCF="__noncommit_ref__/$(printf '%s' refs/fetched/needle/ncblob | sha1sum | cut -c1-12)"
 echo "non-commit refs: $nch -> $NCR (each points straight at a blob or a tree; wrapped in a commit so this scan read it; classify each)"
 
@@ -295,7 +356,9 @@ if [ "$EXACT_ONLY" = 1 ]; then
   echo "scanner not run (--exact-only): only the exact-match controls guard this run"
 else
 REP="$WORK/scan.json"
-grc=0; "$GL" git --redact --no-banner --log-opts="--all -m --text --no-textconv" -f json -r "$REP" "$M" >"$WORK/gl.out" 2>&1 || grc=$?
+# one explicit configuration (F6): the default rules, written here, so no inherited or project file decides
+printf '[extend]\nuseDefault = true\n' > "$WORK/hss_gitleaks.toml"
+grc=0; "$GL" git --config "$WORK/hss_gitleaks.toml" --redact --no-banner --log-opts="--all -m --text --no-textconv --no-color --no-ext-diff" -f json -r "$REP" "$M" >"$WORK/gl.out" 2>&1 || grc=$?
 case "$grc" in 0|1) ;; *) fail 6 "SCANNER-ERROR: gitleaks exited $grc" ;; esac
 [ -s "$REP" ] || fail 6 "SCANNER-ERROR: no report written"
 len=$(jq -e 'if type=="array" then length else error("not an array") end' "$REP" 2>/dev/null) || fail 6 "SCANNER-ERROR: report is not a JSON array"
@@ -316,9 +379,13 @@ nnct=$(jq '[.[]|select(.File=="__hss_needle__/nctree.env")]|length' "$REP")
 [ "$nncb" -ge 1 ] || fail 3 "BLIND: the non-commit blob needle was not found (a ref straight at a blob is not read by this scan)"
 [ "$nnct" -ge 1 ] || fail 3 "BLIND: the non-commit tree needle was not found (a ref straight at a tree is not read by this scan)"
 [ "$ntcv" -ge 1 ] || fail 3 "BLIND: the textconv needle was not found (a diff driver textconv hides content from this scan)"
+nmsc=$(jq '[.[]|select(.File=="__hss_needle__/msgc.txt")]|length' "$REP")
+nmst=$(jq '[.[]|select(.File=="__hss_needle__/msgt.txt")]|length' "$REP")
+[ "$nmsc" -ge 1 ] || fail 3 "BLIND: the commit-message needle was not found (commit messages are not read by this scan)"
+[ "$nmst" -ge 1 ] || fail 3 "BLIND: the tag-message needle was not found (annotated tag messages are not read by this scan)"
 jq -r --arg f "$NCF" '.[]|select((.File|startswith("__hss_needle__/")|not) and .File != $f)|[.RuleID,"\(.File):\(.StartLine)",(.Commit//""|.[0:12]),(.Entropy|tostring)]|@tsv' "$REP" | sort -u > "$OUT"
 nf=$(wc -l < "$OUT")
-echo "needles: history=$npos merge=$nmrg negative=$nneg attr=$natr textconv=$ntcv noncommit-blob=$nncb noncommit-tree=$nnct (control OK)"
+echo "needles: history=$npos merge=$nmrg negative=$nneg attr=$natr textconv=$ntcv noncommit-blob=$nncb noncommit-tree=$nnct commit-message=$nmsc tag-message=$nmst (control OK)"
 echo "findings=$nf -> $OUT (classify each: fixture vs real)"
 fi
 

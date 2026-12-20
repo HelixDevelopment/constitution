@@ -13,7 +13,8 @@
 #   R1 commit-replace repo: the hidden secret is found (exit 1);
 #   R2 the same repo: the positive control (a secret on a branch that is not
 #      replaced) is found;
-#   R3 blob-replace repo: the hidden secret is found;
+#   R3 blob-replace repo: the replace ref points at a blob, which git log never reads: exit 3
+#      INCONCLUSIVE (round 2, F2; history_secret_scan.sh wraps and scans such objects);
 #   R4 plain repo (same history, no replace ref): both secrets found;
 #   R5 negative control (no secret anywhere): exit 0, zero findings;
 #   R6 core.useReplaceRefs=true in the repository config does not turn replace
@@ -112,7 +113,7 @@ scan "$RR" FAKE_GL_ENVLOG="$tmp/envlog"
 if [ "$RC" = 1 ] && has "$SEC"; then ok "R1 commit-replace repo: hidden secret found (exit 1)"; else nok "R1 commit-replace repo: hidden secret not found (rc=$RC, findings=$(count))"; show; fi
 if has "$CTL"; then ok "R2 commit-replace repo: positive control found"; else nok "R2 commit-replace repo: positive control missing (rc=$RC)"; show; fi
 scan "$RB"
-if [ "$RC" = 1 ] && has "$SEC2"; then ok "R3 blob-replace repo: hidden secret found"; else nok "R3 blob-replace repo: hidden secret not found (rc=$RC, findings=$(count))"; show; fi
+if [ "$RC" = 3 ]; then ok "R3 blob-replace repo: a ref straight at a blob is INCONCLUSIVE (exit 3), never a PASS (round 2, F2)"; else nok "R3 blob-replace repo: expected exit 3 (rc=$RC, findings=$(count))"; show; fi
 scan "$RP"
 if [ "$RC" = 1 ] && has "$SEC" && has "$CTL"; then ok "R4 plain repo: both secrets found"; else nok "R4 plain repo: rc=$RC findings=$(count)"; show; fi
 scan "$RN"
