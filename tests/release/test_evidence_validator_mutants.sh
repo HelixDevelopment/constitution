@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# tests/release/test_evidence_validator_mutants.sh - paired mutants of scripts/release/lib/evidence.sh (pass 1a, design note rev 5 section 6.2).
+#
+# Each mutant is ONE textual change applied to a scratch COPY of the module (the real module is never touched); the unit suite
+# tests/release/test_evidence_validator.sh is then run against the copy through EV_MODULE=. A mutant is KILLED when the suite reports
+# at least one FAIL or exits non-zero; it SURVIVES when the suite stays all-green (a survivor is a hole in the suite and fails this run).
+# A mutant whose target text is not found exactly once is NOT-APPLIED and also fails this run (the mutation would prove nothing).
+# Sequential, nice -n 15, stdin /dev/null, one mutant at a time (host load can be high). Optional shard: MUT_SHARD=i/n runs mutants i, i+n, ...
+# Prints "MUTANTS: killed=K survived=S not_applied=N" and "RESULT: pass=P fail=F". Exit 0 iff no survivor and none not-applied.
+set -u
+for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
+REAL="$ROOT/scripts/release/lib/evidence.sh"; SUITE="$ROOT/tests/release/test_evidence_validator.sh"
+W="$(mktemp -d "${TMPDIR:-/tmp}/evv_mut.XXXXXX")"; : "${W:?}"
+cleanup(){ [ -n "${W:-}" ] && [ -d "$W" ] && . "$ROOT/scripts/lib/safe_rm.sh" 2>/dev/null && safe_rm_rf "$W" 2>/dev/null; }
+trap cleanup EXIT; trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
+mkdir -p "$W/home"
+pass=0; fail=0; killed=0; survived=0; notapp=0; slist=""
+# name<TAB>old<TAB>new : the python helper below replaces `old` by `new`, which must occur exactly once
+MUTANTS=(
+'skip-EV_F-reset|for v in "${!EV_F_@}"; do unset "$v"; done;|'
+'read-HEAD-not-RUN_START_HEAD|rsh="${RUN_START_HEAD:-}" e h mode|rsh="HEAD" e h mode'
+'drop-HEAD-entry-change-check|if [ "$h" != "$e" ]; then _EVR_OUT=INVALID|if false; then _EVR_OUT=INVALID'
+'drop-worktree-diff-check|if [ "$hs" -eq 1 ]; then _EVR_OUT=INVALID|if [ "$hs" -eq 99 ]; then _EVR_OUT=INVALID'
+'parity-accept-RESULT-only|    if cur < 1: bad("no CURRENT or AHEAD line carries the sha")|    pass'
+'parity-accept-BEHIND|if v in FAILW: bad("upstream line %d reports %s" % (i, v))|if v in FAILW: cur += 0'
+'parity-drop-header-sha-check|    if hs != ["sha=" + sha[:12]]: bad("the header sha is not the wanted commit")|    pass'
+'parity-drop-unknown-line-rule|            bad("unrecognised verifier output at line %d" % i)|            pass'
+'tag-state-lightweight-as-labelled|commit) st=lightweight ;;|commit) st=annotated-labelled ;;'
+'tag-object-ignore-MODE|if [ "$mode" = after-tag ]; then|if true; then'
+'commit-resolve-first-candidate-when-ambiguous|n=$((n+1)); found="$c"; fi|n=1; [ -n "$found" ] || found="$c"; fi'
+'changelog-regex-instead-of-fixed-prefix|heads = [l for l in lines if l.startswith("## " + tag + " ")]|heads = [l for l in lines if re.match("## " + tag + " ", l)]'
+)
+if [ -n "${MUT_SHARD:-}" ]; then si="${MUT_SHARD%/*}"; sn="${MUT_SHARD#*/}"; else si=0; sn=1; fi
+idx=0
+for m in "${MUTANTS[@]}"; do
+    idx=$((idx+1)); [ $(( (idx-1) % sn )) -eq "$si" ] || continue
+    name="${m%%|*}"; r="${m#*|}"; old="${r%%|*}"; new="${r#*|}"
+    cp -- "$REAL" "$W/mut.sh" || { echo "FAIL cannot copy the module"; fail=$((fail+1)); continue; }
+    cnt="$(env -i PATH=/usr/bin:/bin HOME="$W/home" python3 -I -c '
+import sys
+p, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+s = open(p, encoding="utf-8").read()
+n = s.count(old)
+if n == 1:
+    open(p, "w", encoding="utf-8").write(s.replace(old, new))
+print(n)' "$W/mut.sh" "$old" "$new" </dev/null)"
+    if [ "$cnt" != 1 ]; then echo "FAIL $name: NOT-APPLIED (target found $cnt times)"; notapp=$((notapp+1)); fail=$((fail+1)); continue; fi
+    if cmp -s "$REAL" "$W/mut.sh"; then echo "FAIL $name: the mutation changed nothing"; notapp=$((notapp+1)); fail=$((fail+1)); continue; fi
+    out="$(env -i PATH=/usr/bin:/bin HOME="$W/home" EV_MODULE="$W/mut.sh" nice -n 15 bash "$SUITE" </dev/null 2>&1)"; rc=$?
+    res="$(printf '%s\n' "$out" | grep -a '^RESULT:' | tail -n1)"
+    mf="${res##*fail=}"; case "$mf" in ''|*[!0-9]*) mf=-1 ;; esac
+    if [ "$rc" -ne 0 ] || [ "$mf" -ne 0 ]; then
+        killed=$((killed+1)); pass=$((pass+1)); echo "PASS mutant $name killed ($res, rc=$rc)"
+    else
+        survived=$((survived+1)); fail=$((fail+1)); slist="$slist $name"; echo "FAIL mutant $name SURVIVED ($res)"
+    fi
+done
+echo "MUTANTS: killed=$killed survived=$survived not_applied=$notapp${slist:+ survivors:$slist}"
+echo "RESULT: pass=$pass fail=$fail"
+[ "$fail" -eq 0 ]
