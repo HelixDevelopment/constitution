@@ -1334,17 +1334,18 @@ _stable_sleep = time.sleep   # a name of its own so a test can watch the waits
 
 class _Rec:
     """What one walk of a git directory READ (design note v3 S5-2, step 1): the listing is the sorted rows
-    (path relative to the directory, kind, size, mtime_ns, inode, ctime_ns, device) of every entry read, and `gone` the
-    entries that vanished between being named and being read. The tool's own cache directory, the sample hooks and
-    the reservation's own reflog are not listed: they are not read, or are the tool's own write."""
+    (path relative to the directory, kind, size, mtime_ns, inode, ctime_ns, device) of every entry read, `gone` the
+    entries that vanished between being named and being read (this reader walks again) and `lost` the planned files that were gone
+    when a reader came to them (another pass of the caller, not of this reader). The tool's own cache directory and the
+    reservation's own reflog are not listed: they are not read, or are the tool's own write. The sample hooks (P14a) ARE listed:
+    they are a read place, so a sample that changes between two walks is a re-walk (review R3-2)."""
 
     def __init__(self, base: str, own_rel: "str | None" = None):
         self.base, self.own_rel, self.rows, self.gone, self.lost = base, own_rel, [], [], []
 
     def add(self, path: str, st) -> None:
         rel = os.path.relpath(path, self.base).replace(os.sep, "/")
-        if (rel == CACHE_DIR or rel.startswith(CACHE_DIR + "/") or rel == self.own_rel
-                or (rel.startswith("hooks/") and rel.endswith(".sample") and rel.count("/") == 1)):
+        if (rel == CACHE_DIR or rel.startswith(CACHE_DIR + "/") or rel == self.own_rel):
             return
         self.rows.append((rel, stat.S_IFMT(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns, st.st_dev))
 
@@ -1379,12 +1380,15 @@ def _stable_walk(fn, base: str, own_rel: "str | None" = None, limit: int = STABL
                 "retry in a moment, or stop the programs that write to it")
 
 
-def _root_file(top: str, gitdir: str, name: str) -> tuple[set, bool]:
-    """_root_file_once, read until two walks agree (a file that vanishes between lstat and open is a re-read)."""
+def _root_file(top: str, gitdir: str, name: str, lost: "list | None" = None) -> tuple[set, bool]:
+    """_root_file_once, read until two walks agree (a file that vanishes between lstat and open is a re-read). `lost`, when given,
+    receives the name of a file that was gone when it was looked at (the shadow scan re-plans on it; production does not ask)."""
     is_ref: list = [False]
 
     def one(rec):
         got, is_ref[0] = _root_file_once(top, gitdir, name, rec)
+        if lost is not None:
+            lost.extend(rec.lost)   # ROOT-PROPAGATE
         return got
     got = _stable_walk(one, gitdir)
     return got, is_ref[0]
@@ -1404,6 +1408,7 @@ def _root_file_once(top: str, gitdir: str, name: str, rec: _Rec) -> tuple[set, b
     try:
         rec.add(path, os.lstat(path))
     except _VANISHED:
+        rec.lost.append(name)   # ROOT-LSTAT: gone when looked at: holds nothing now, but what was moved over another file is not seen by the plan names alone (R3-1)
         return set(), False
     except OSError as e:
         raise Blind(f"{show(path)} cannot be examined ({e.strerror})") from e
@@ -1826,7 +1831,7 @@ def _read_text_files(d: str, rels: list, rec: _Rec) -> set:
 
 def _h_strict(c) -> None:   # K1 root refs (strict by name inside _root_file) and the capital-name text files
     for name in c["plan"]["root"]:
-        c["acc"] |= _root_file(c["top"], c["d"], name)[0]
+        c["acc"] |= _root_file(c["top"], c["d"], name, c["lost"])[0]
 
 
 def _h_text(c) -> None:

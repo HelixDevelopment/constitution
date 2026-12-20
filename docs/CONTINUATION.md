@@ -920,3 +920,13 @@ Round 3 (2026-12-20, review of `d93ef611`, R2-1 to R2-6, same branch, nothing pu
 a read-time vanish forces another pass (R2-2), the outer BLIND names the directory and what changed (R2-4), the re-plan check is pinned by
 tests and mutants (R2-6); design P9 text corrected to PARTIAL only (R2-3). R2-5 (registration list taken once) stays a follow-up before 4b.
 Slice 4b stays held.
+
+Round 4 (2026-12-20, operator-recorded second cap of 3 rounds, review of `25b24f93`, nothing pushed): R3-1 closed as a CLASS. Every
+"name removed or vanished during a walk" reader path of the shadow scan was inventoried: root reader lstat (was silent; now recorded as
+`lost` and propagated through `_root_file(..., lost)`), root reader open (`gone`, re-walk), text/generic reader (`lost`, R2-2), plan walk
+and its directory listings (`gone`, re-walk), reflog walk (`gone`, re-walk), all-files walk (`gone`, re-walk), plus the re-plan check in both
+directions (added and removed names), each with a test and a mutant. R3-2: hook samples are listed by the walk (`_Rec.add`); this also
+changes the production listing, which has the same exclusion (decided here, records the P14a operator decision). R3-3: `Repo.orphan` runs
+`git mktree` with `input=""`. Follow-up named, no id minted by the reviewer: CON-PENDING-ALLOC-R3-4 (production `git_state_tips`: a value that
+moves from `<NAME>.lock` into `<NAME>` between the root reader and the lock reader is not caught, because production has no re-plan; the shadow
+scan does. Retired by slice 4b if it replaces the production reader, else fix there). Carried: R2-5, R3-5, F8, F10, F11.

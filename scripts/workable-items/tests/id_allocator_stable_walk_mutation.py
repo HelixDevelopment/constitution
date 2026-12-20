@@ -33,7 +33,7 @@ MUTANTS = [
     ("vanished-directory-is-blind", "        except _VANISHED as e:\n            if top_level:", "        except ZeroDivisionError as e:\n            if top_level:"),
     ("every-oserror-is-a-rewalk", '            except _NotRegular:\n                raise Blind(f"{show(full)} is not a regular file: what it holds cannot be told") from None\n            except _VANISHED:\n                rec.vanished(full)\n            except OSError as e:\n                raise Blind(f"{show(full)} cannot be read', '            except OSError:\n                rec.vanished(full)\n            except ZeroDivisionError as e:\n                raise Blind(f"{show(full)} cannot be read'),
     ("cache-dir-listed", 'rel == CACHE_DIR or rel.startswith(CACHE_DIR + "/") or ', ""),
-    ("sample-hooks-listed", ' or (rel.startswith("hooks/") and rel.endswith(".sample") and rel.count("/") == 1)):', "):"),
+    ("sample-hooks-not-listed", "or rel == self.own_rel)", 'or rel == self.own_rel or (rel.startswith("hooks/") and rel.endswith(".sample") and rel.count("/") == 1))'),
     ("own-reflog-listed", "or rel == self.own_rel", "or False"),
     ("own-reflog-never-named", 'own_rel = ("logs/" + own[0]) if own is not None else None', "own_rel = None"),
     ("listing-without-ctime-inode", "st.st_mtime_ns, st.st_ino, st.st_ctime_ns, st.st_dev))", "st.st_mtime_ns, 0, 0, st.st_dev))"),

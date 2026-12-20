@@ -157,13 +157,14 @@ class Listing(unittest.TestCase):
             self.m._stable_walk = real
         return seen[-1]
 
-    def test_pruned_subtrees_the_cache_and_samples_are_never_listed(self):
+    def test_pruned_subtrees_and_the_cache_are_never_listed_but_hook_samples_are(self):
         top = self._td.name
         got = self._listing(lambda: self.m._git_dir_names(top, self.g))
         self.assertIn("info/exclude", got)
         self.assertIn("hooks/pre-commit", got)
         self.assertIn("description", got)
-        for bad in ("objects", "objects/ab", "objects/ab/obj", "modules", "modules/x", "modules/x/f", "hooks/pre-commit.sample",
+        self.assertIn("hooks/pre-commit.sample", got)   # P14a is a read place (R3-2): a sample that changes between two walks is a re-walk
+        for bad in ("objects", "objects/ab", "objects/ab/obj", "modules", "modules/x", "modules/x/f",
                     self.m.CACHE_DIR, self.m.CACHE_DIR + "/c", "a.pack", "refs"):
             self.assertNotIn(bad, got)
 

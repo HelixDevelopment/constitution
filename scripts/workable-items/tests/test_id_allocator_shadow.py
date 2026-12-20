@@ -61,7 +61,7 @@ class Repo:
     def orphan(self) -> str:
         """A commit no ref, reflog or index names: only the file a test writes it into holds it."""
         self.n += 1
-        tree = self.g("hash-object", "-t", "tree", "-w", "--stdin") if False else self.g("mktree")
+        tree = T.run(["git", "mktree"], self.repo, self.env, input="").stdout.strip()   # input="": never inherit a terminal or open pipe as stdin (R3-3)
         return self.g("commit-tree", tree, "-m", f"orphan {self.n}")
 
     def put(self, rel: str, text: str, base: "str | None" = None) -> str:
@@ -605,6 +605,87 @@ class _Common:
         msg = str(cm.exception)
         self.assertIn(self.r.gd, msg)
         self.assertIn("generic: +", msg)
+
+    # -- round 4 (review R3-1: the root-class vanish, enumerated as a class) ----------------------------
+    def _renamed_over_a_read_root_file(self):
+        """R3-1 timeline: AAA_X holds Y, ZZZ_X holds X; after the root reader read the first of them, the other is renamed over it,
+        so the file that was read now holds the other value and the renamed one is gone."""
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        self.r.put("AAA_X", y + "\n")
+        self.r.put("ZZZ_X", x + "\n")
+        real, seen = m._root_file, []
+
+        def spy(top, gd, name, *a, **kw):
+            out = real(top, gd, name, *a, **kw)
+            if name in ("AAA_X", "ZZZ_X") and not seen:
+                seen.append(name)
+                os.replace(os.path.join(gd, "ZZZ_X" if name == "AAA_X" else "AAA_X"), os.path.join(gd, name))
+            return out
+        m._root_file = spy
+        got = run()
+        return got, (x if seen[0] == "AAA_X" else y)
+
+    def test_a_root_file_renamed_over_an_already_read_one_is_found(self):
+        """R3-1 (probe of the review): the value now in the file that was read first is a tip."""
+        got, held = self._renamed_over_a_read_root_file()
+        self.assertIn(held, got)
+
+    def test_a_root_file_that_vanishes_at_lstat_is_recorded_as_lost(self):
+        """R3-1 class member (root reader lstat): FOO_BAR vanishes before the root reader looks at it and is re-created under the same
+        name after it: the plan names are equal, the vanish alone forces another pass."""
+        m, run = self._table()
+        sha = self.r.orphan()
+        self.r.put("FOO_BAR", sha + "\n")
+        real, seen = m._root_file, []
+
+        def spy(top, gd, name, *a, **kw):
+            if name != "FOO_BAR" or seen:
+                return real(top, gd, name, *a, **kw)
+            seen.append(1)
+            os.unlink(os.path.join(gd, "FOO_BAR"))
+            out = real(top, gd, name, *a, **kw)
+            self.r.put("FOO_BAR", sha + "\n")
+            return out
+        m._root_file = spy
+        self.assertIn(sha, run())
+
+    def test_a_name_removed_after_every_reader_ran_is_a_plan_change(self):
+        """R3-1 (removed-only direction of the re-plan check; reviewer mutant R3M1): after every reader ran, mytool/b goes and nothing
+        is added: the plan changed, so the files are read again (the second reading is of mytool/a alone)."""
+        m, run = self._table()
+        self.r.put("mytool/a", "one\n")
+        self.r.put("mytool/b", "two\n")
+        real_r, real_n, reads = m._read_text_files, m._non_first_parents, []
+
+        def spy_r(d, rels, rec):
+            reads.append(sorted(rels))
+            return real_r(d, rels, rec)
+        calls = []
+
+        def spy_n(top, tips):
+            calls.append(1)
+            if len(calls) == 1:
+                os.unlink(os.path.join(self.r.gd, "mytool/b"))
+            return real_n(top, tips)
+        m._read_text_files, m._non_first_parents = spy_r, spy_n
+        run()
+        self.assertIn(["mytool/a"], reads)
+
+    def test_a_read_root_file_that_vanishes_at_open_is_a_reread(self):
+        """R3-1 class member (root reader open): vanishes between lstat and open: recorded, the root file is walked again."""
+        m, run = self._table()
+        sha = self.r.orphan()
+        self.r.put("FOO_BAR", sha + "\n")
+        real, n = m._open_regular, []
+
+        def spy(path, *a, **kw):
+            if path.endswith("FOO_BAR") and not n:
+                n.append(1)
+                raise FileNotFoundError(2, "gone", path)
+            return real(path, *a, **kw)
+        m._open_regular = spy
+        self.assertIn(sha, run())
 
     def test_an_empty_notes_merge_worktree_with_a_partial_ref_is_in_progress(self):
         os.makedirs(os.path.join(self.r.gd, "NOTES_MERGE_WORKTREE"))

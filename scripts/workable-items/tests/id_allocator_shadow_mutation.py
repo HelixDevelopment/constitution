@@ -63,6 +63,9 @@ MUTANTS = [
     ("replan-ignores-text-class", 'for k in ("root", "text", "generic", "names"):', 'for k in ("root", "generic", "names"):'),
     ("replan-compares-counts", "if sorted(a[k]) != sorted(b[k]):", "if len(a[k]) != len(b[k]):"),
     ("replan-first-git-dir-only", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx[:1]:\n            if c["lost"]:'),
+    ("replan-only-for-added-names", "if sorted(a[k]) != sorted(b[k]):", "if sorted(a[k]) != sorted(b[k]) and (set(b[k]) - set(a[k])):"),   # reviewer R3M1
+    ("root-lstat-vanish-not-lost", "rec.lost.append(name)   # ROOT-LSTAT", "pass   #"),
+    ("root-lost-not-propagated", "lost.extend(rec.lost)   # ROOT-PROPAGATE", "pass   #"),
     ("read-time-vanish-not-recorded", 'c["lost"].extend(getattr(rec, "lost", ()))', "pass"),
     ("outer-blind-names-nothing", 'f"{why}): retry when no git command is running")', '"?): retry when no git command is running")'),
 ]
