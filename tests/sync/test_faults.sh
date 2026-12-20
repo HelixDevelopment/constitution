@@ -40,9 +40,16 @@ modes="${FAULT_MODES:-sigkill rc77 rc128 garbage}"
 sx_std_tree
 wr="$(sx_seed "$U_ROOT")"; printf 'local.cache\n' >"$wr/.gitignore"; git -C "$wr" add .gitignore
 git -C "$wr" commit -q -m ignore; git -C "$wr" push -q origin main
+# CON-537 S2b step 3: two plain files in the root, one inside a sparse-checkout exclusion (the cover run below applies it),
+# one in the cone; the root's new commits change both, so the exit-0 verdict reads the sparse guard (W absent, out of the
+# cone) and compares a racy file (attr-source render) in a run
+wr2="$(sx_seed "$U_ROOT")"; mkdir -p "$wr2/skipped" "$wr2/tbl"; printf 'one\n' >"$wr2/skipped/x.txt"; printf 'one\n' >"$wr2/tbl/in.txt"
+git -C "$wr2" add skipped tbl; git -C "$wr2" commit -q -m "tbl files"; git -C "$wr2" push -q origin main
 git -C "$W" pull -q --ff-only origin main
 echo "local" >"$W/local.cache"
 sx_commit "$U_A" "liba moves"; sx_bump_pin "$U_ROOT" libs/a   # root behind; its new commit moves libs/a's pin
+wr3="$(sx_seed "$U_ROOT")"; printf 'two\n' >"$wr3/skipped/x.txt"; printf 'two\n' >"$wr3/tbl/in.txt"
+git -C "$wr3" add skipped tbl; git -C "$wr3" commit -q -m "tbl files change"; git -C "$wr3" push -q origin main
 sx_commit "$U_T" "tlib moves"                                    # vendor/t behind its main (advance-pin)
 BASE="$SB/base"; cp -a "$W" "$BASE"
 
@@ -79,6 +86,7 @@ fault_run() { # fault_run LABEL MODE AT -> F_RC, F_TREE, F_OUT, F_JSON
   local label="$1" t="$SB/t_$1"
   [ -e "$t" ] && safe_rm_rf "${t:?}"
   cp -a "$BASE" "$t"; : >"$SB/ctr"; : >"$SB/log_$1"
+  [ -n "${FAULT_PREP:-}" ] && "$FAULT_PREP" "$t"
   F_OUT="$(FAULT_TREE="$t" FAULT_CTR="$SB/ctr" FAULT_LOG="$SB/log_$1" FAULT_MODE="$2" FAULT_AT="$3" PATH="$SB/fault:$PATH" \
     bash "$SX_ENGINE" --apply --advance-pins --advance-third-party --jobs 1 --timeout 20 --deadline 300 --root "$t" \
     --out "$SB/out/$1" --run-id "$1" 2>"$SB/out/$1.err")"; F_RC=$?
@@ -192,7 +200,17 @@ WT_AT="$(awk -F'\037' '{split($3,w," "); if (w[1]=="merge") {print $1; exit}}' "
 # FAULT_TOUCH: the fake git appends a line to the first tracked file of the failing repository (a user edit inside the failure window), so the status read
 # answers a changed path whose content is neither side and the config and cat-file reads of the compare are reached.
 if [ -n "$WT_AT" ]; then FAULT_TOUCH=1 fault_run wtcover rc128 "$WT_AT"; [ -e "$F_TREE" ] && safe_rm_rf "${F_TREE:?}"; fi
-cat "$CTRL_LOG" "$SB/log_wtcover" >"$SB/log_cover" 2>/dev/null
+# CON-537 S2b step 3: the exit-0 table reads the sparse guard only for a target file that is ABSENT after the write, and the
+# attr-source render only for a racy file: one more run with a sparse-checkout exclusion on skipped/ (git leaves x.txt out of
+# the work tree, as it should) reaches both; its log is added to the control's like wtcover's
+prep_sparse() { git -C "$1" config core.sparseCheckout true; mkdir -p "$1/.git/info"; printf '/*\n!/skipped/\n' >"$1/.git/info/sparse-checkout"
+  git -C "$1" update-index -q --refresh; git -C "$1" read-tree -mu HEAD; }
+FAULT_PREP=prep_sparse fault_run tblcover none 0; unset FAULT_PREP
+eq "tblcover: the sparse-exclusion run is APPLIED (exit 0)" "0" "$F_RC"
+eq "tblcover: skipped/x.txt stays out of the work tree" "no" "$([ -e "$F_TREE/skipped/x.txt" ] && echo yes || echo no)"
+eq "tblcover: the root reached the new commit" "$(sx_remote_head "$SB/remotes/HelixDevelopment/root.git")" "$(sx_head "$F_TREE")"
+[ -e "$F_TREE" ] && safe_rm_rf "${F_TREE:?}"
+cat "$CTRL_LOG" "$SB/log_wtcover" "$SB/log_tblcover" >"$SB/log_cover" 2>/dev/null
 python3 -I - "$SB/sites.tsv" "$SB/log_cover" >"$SB/coverage.txt" <<'PY'
 import sys
 sites = [l.rstrip("\n").split("\t") for l in open(sys.argv[1]) if l.strip()]
@@ -201,11 +219,6 @@ for line, want, ok, prefix in sites:
     if prefix == "?":
         print("UNRECOGNISABLE site line %s" % line); continue
     w = prefix.split()
-    # CON-537 S2b step 1: the two sparse-guard reads are added with their helper (sparse_in_force) and are wired into the
-    # verdict path in step 3, which also gives the control run a sparse repository; until then they are listed here,
-    # stated, and step 3 removes this exemption (a site that stays unreached after it fails the check as before).
-    if prefix in ("config --type=bool --get core.sparseCheckout", "rev-parse --path-format=absolute --git-path info/sparse-checkout"):
-        continue
     if not any(c[2].split()[:len(w)] == w for c in calls):
         print("UNREACHED site line %s: %s" % (line, prefix))
 PY
@@ -269,6 +282,7 @@ eq "oracle: every logged call has exactly one exit-128 class" "" "$bad_cls"
 fails=0; runs=0
 r128=0; r128_failed=0; r128_unreach=0; r128_unreach_follow=0
 while IFS=$'\t' read -r n repo want fw gw cls args; do
+  if [ -n "${FAULT_ONLY:-}" ]; then case " $FAULT_ONLY " in *" $n "*) ;; *) continue ;; esac; fi   # debug: only these call numbers
   for m in $modes; do
     [ "$m" = garbage ] && [ "$want" != 1 ] && continue
     runs=$((runs+1)); lab="f${n}_$m"

@@ -1,0 +1,533 @@
+#!/usr/bin/env python3
+"""tests/sync/test_exit0_s2b.py -- CON-537 exit-0 verification S2b step 3: the decision table wired into write_settled.
+
+Real git in throwaway repositories (clean git env, fresh HOME, no mocks). Every scenario takes the pre-write facts the way
+write_git does (index, hidden tags, HEAD, snapshot), runs a real git write, may then play a failure (a file left at its old
+content, a file cut short, a parent replaced), and asks the engine: write_settled (the verdict the sync acts on) and
+exit_zero_table_verdict (which path decided). Design review cases T-D1-*, T-R3-*, T-R4-*, T-D3-* of
+/mnt/DATA7TB/claude-tmp/reviews/con537_s2b_dn/report.md. Rule for every case: a failure direction is never "done".
+Usage: python3 -I tests/sync/test_exit0_s2b.py     Classification: universal (section 11.4.17).
+"""
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
+    _ge_os.environ.pop(_ge_v, None)
+import importlib.util
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import types
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ENGINE = os.environ.get("SYNC_ENGINE_PY") or os.path.join(HERE, "..", "..", "scripts", "sync", "sync_all_upstreams.py")
+_spec = importlib.util.spec_from_file_location("sync_engine_s2b", ENGINE)
+assert _spec is not None and _spec.loader is not None
+E = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(E)
+WIRED = hasattr(E, "exit_zero_table_verdict") or bool(os.environ.get("S2B_RED"))  # S2B_RED=1: run against an engine without the table (RED evidence)
+
+SCRATCH = tempfile.mkdtemp(prefix="con537s2b.")
+_HOME = os.path.join(SCRATCH, "home")
+os.makedirs(_HOME)
+GIT_ENV = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": _HOME, "GIT_CONFIG_NOSYSTEM": "1",
+           "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e", "LC_ALL": "C"}
+_n = [0]
+IS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
+
+
+def git(cwd, *args, check=True, pre=None):
+    p = subprocess.run(["git", *args], cwd=cwd, env=GIT_ENV, capture_output=True, preexec_fn=pre)
+    if check and p.returncode:
+        raise RuntimeError("git %s: %s" % (args, p.stderr.decode()))
+    return p
+
+
+def new_repo():
+    _n[0] += 1
+    d = os.path.join(SCRATCH, "r%d" % _n[0])
+    os.makedirs(d)
+    git(d, "init", "-q", "-b", "main")
+    return d
+
+
+def put(d, rel, data, mode=None):
+    p = os.path.join(d, rel)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "wb") as fh:
+        fh.write(data if isinstance(data, bytes) else data.encode())
+    if mode is not None:
+        os.chmod(p, mode)
+
+
+def commit(d, msg):
+    git(d, "add", "-A")
+    git(d, "commit", "-q", "-m", msg)
+    return git(d, "rev-parse", "HEAD").stdout.decode().strip()
+
+
+def runner():
+    return E.Runner(shutil.which("git"), 30, E.time.monotonic() + 600)
+
+
+def sha_of(d, ref="HEAD"):
+    return git(d, "rev-parse", ref).stdout.decode().strip()
+
+
+def two_commits(files1, files2, config=()):
+    """A repository at commit 1 (work tree = commit 1) and the sha of commit 2; files are {path: bytes|(bytes, mode)|None}."""
+    d = new_repo()
+    for k, v in config:
+        git(d, "config", k, v)
+    for rel, v in files1.items():
+        put(d, rel, *(v if isinstance(v, tuple) else (v,)))
+    c1 = commit(d, "c1")
+    for rel, v in files2.items():
+        if v is None:
+            git(d, "rm", "-q", "-f", rel)
+        else:
+            put(d, rel, *(v if isinstance(v, tuple) else (v,)))
+    c2 = commit(d, "c2")
+    git(d, "checkout", "-q", "--detach", c1)
+    return d, c1, c2
+
+
+def pre_facts(d, c2):
+    r, repo = runner(), types.SimpleNamespace(abspath=d, rec={})
+    pre_index = git(d, "ls-files", "-s", "-z").stdout.decode()
+    head0 = sha_of(d)
+    tags = []
+    try:
+        assert E.hidden_present_before(r, repo, tags) is not None
+    except TypeError:  # the engine before step 3 does not return the tags
+        tags.append({})
+    snap = E.snapshot_before_write(r, repo, pre_index, c2)
+    assert snap is not None
+    return r, repo, pre_index, head0, tags[0], snap
+
+
+def drive(d, c2, write=None, after=None):
+    """-> (write_settled bool, table verdict dict). ``write`` replaces the default 'git checkout --detach c2' (it returns
+    nothing); ``after`` plays what went wrong afterwards."""
+    r, repo, pre_index, head0, tags, snap = pre_facts(d, c2)
+    if write:
+        write()
+    else:
+        p = git(d, "checkout", "--quiet", "--detach", c2, check=False)
+        assert p.returncode == 0, p.stderr
+    if after:
+        after()
+    res = E.GitResult(True, 0, "", "", None)
+    back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+    recs, _clean = E.changed_tracked_records(back.out)
+    if hasattr(E, "exit_zero_table_verdict"):
+        table = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0)
+        settled = E.write_settled(r, repo, "checkout", c2, res, pre_index, None, snap, tags, head0)
+    else:  # the engine before step 3: write_settled(..., pre_snap) only
+        table = {"verdict": "n/a", "path": None}
+        settled = E.write_settled(r, repo, "checkout", c2, res, pre_index, None, snap)
+    return settled, table
+
+
+def sparse_on(d, patterns):
+    git(d, "config", "core.sparseCheckout", "true")
+    git(d, "config", "core.sparseCheckoutCone", "false")
+    os.makedirs(os.path.join(d, ".git", "info"), exist_ok=True)
+    with open(os.path.join(d, ".git", "info", "sparse-checkout"), "w") as fh:
+        fh.write(patterns)
+
+
+@unittest.skipIf(IS_ROOT, "needs a non-root user (permission tricks)")
+@unittest.skipUnless(WIRED, "table not wired")
+class D3Racy(unittest.TestCase):
+    """R6: a racy leaf identity. done only when the file IS the target's rendering; failed when it is the old one or a prefix."""
+
+    def test_D3_1_plain_correct(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+
+    def test_D3_2_plain_left_old(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        ok, t = drive(d, c2, after=lambda: put(d, "a.txt", b"one\n"))
+        self.assertFalse(ok, t)
+
+    def test_D3_3_utf16_correct_and_left_old(self):
+        attrs = b"*.txt text working-tree-encoding=UTF-16LE\n"
+        u = lambda t: t.encode("utf-16-le")  # the work-tree form git adds from
+        d, c1, c2 = two_commits({".gitattributes": attrs, "a.txt": u("one\n")}, {"a.txt": u("two\n")})
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+        self.assertEqual(open(os.path.join(d, "a.txt"), "rb").read(), u("two\n"))
+        d, c1, c2 = two_commits({".gitattributes": attrs, "a.txt": u("one\n")}, {"a.txt": u("two\n")})
+        ok, t = drive(d, c2, after=lambda: put(d, "a.txt", u("one\n")))
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "failed", t)  # the OLD rendering is recognised (X4)
+        d, c1, c2 = two_commits({".gitattributes": attrs, "a.txt": u("one\n")}, {"a.txt": u("two\n")})
+        ok, t = drive(d, c2, after=lambda: put(d, "a.txt", b"two\n"))  # the raw UTF-8 text: not the target's rendering
+        self.assertFalse(ok, t)
+
+    def test_D3_4_ident_correct_and_left_old(self):
+        attrs = b"*.txt ident\n"
+        d, c1, c2 = two_commits({".gitattributes": attrs, "a.txt": b"$Id$\nx\n"}, {"a.txt": b"$Id$\ny\n"})
+        old = open(os.path.join(d, "a.txt"), "rb").read()
+        ok, t = drive(d, c2, after=lambda: put(d, "a.txt", old))
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "failed", t)
+        d, c1, c2 = two_commits({".gitattributes": attrs, "a.txt": b"$Id$\nx\n"}, {"a.txt": b"$Id$\ny\n"})
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+
+    def test_D3_5_mode_only_change(self):
+        d, c1, c2 = two_commits({"s.sh": (b"echo\n", 0o644)}, {"s.sh": (b"echo\n", 0o755)})
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+        d, c1, c2 = two_commits({"s.sh": (b"echo\n", 0o644)}, {"s.sh": (b"echo\n", 0o755)})
+        ok, t = drive(d, c2, after=lambda: os.chmod(os.path.join(d, "s.sh"), 0o644))
+        self.assertFalse(ok, t)  # the mode change did not happen
+
+    def test_D3_6_cut_short_by_file_size_limit(self):
+        big = b"".join(b"line %06d\n" % i for i in range(20000))
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": big})
+
+        def lim():
+            import resource
+            signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+            resource.setrlimit(resource.RLIMIT_FSIZE, (50000, 50000))
+
+        def w():
+            git(d, "checkout", "--quiet", "--detach", c2, check=False, pre=lim)
+
+        ok, t = drive(d, c2, write=w)
+        self.assertFalse(ok, t)
+        self.assertNotEqual(t["verdict"], "done")
+
+    def test_D3_7_eol_crlf_correct(self):
+        attrs = b"*.txt text eol=crlf\n"
+        d, c1, c2 = two_commits({".gitattributes": attrs, "a.txt": b"one\n"}, {"a.txt": b"two\nthree\n"})
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+        self.assertEqual(open(os.path.join(d, "a.txt"), "rb").read(), b"two\r\nthree\r\n")
+
+    def test_D3_8_target_adds_attributes_correct(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {".gitattributes": b"*.txt text eol=crlf\n", "a.txt": b"two\n"})
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+
+    def test_D3_9_target_adds_attributes_that_failed(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {".gitattributes": b"*.txt text eol=crlf\n", "a.txt": b"two\n"})
+        ok, t = drive(d, c2, after=lambda: os.remove(os.path.join(d, ".gitattributes")))
+        self.assertFalse(ok, t)
+
+    def test_D3_10_filter_program_configured_not_run(self):
+        d, c1, c2 = two_commits({".gitattributes": b"*.txt filter=x\n", "a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        marker = os.path.join(SCRATCH, "marker_%d" % _n[0])
+        # the real write runs without the driver (it is not configured yet); then the driver appears, as a user may add it
+        ok, t = drive(d, c2, after=lambda: git(d, "config", "filter.x.smudge", "touch %s; cat" % marker))
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "unsettled")
+        self.assertFalse(os.path.exists(marker), "the verification ran a configured filter program")
+
+    def _symlink_repo(self):
+        d = new_repo()
+        put(d, "k", b"k\n")
+        c1 = commit(d, "c1")
+        os.symlink("kkkk", os.path.join(d, "l"))
+        c2 = commit(d, "c2")
+        git(d, "checkout", "-q", "--detach", c1)
+        return d, c2
+
+    def test_D3_11_symlink_target(self):
+        d, c2 = self._symlink_repo()
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+        d, c2 = self._symlink_repo()
+        ok, t = drive(d, c2, after=lambda: (os.remove(os.path.join(d, "l")), put(d, "l", b"k")))
+        self.assertFalse(ok, t)  # a regular file where a symlink belongs
+
+    def test_D3_11b_symlinks_false_target_is_a_file(self):
+        d, c2 = self._symlink_repo()
+        git(d, "config", "core.symlinks", "false")
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+
+    def test_D3_11c_symlinks_false_cut_short_file_is_failed(self):
+        d, c2 = self._symlink_repo()
+        git(d, "config", "core.symlinks", "false")
+        ok, t = drive(d, c2, after=lambda: put(d, "l", b"kk"))  # a strict prefix of the link text git writes as a file
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "failed", t)
+
+    def test_D3_11d_symlinks_false_racy_file_becomes_a_link_entry(self):
+        # c1: a regular file, c2: a symlink entry at the same path; with core.symlinks false git writes the link text as a file
+        d = new_repo()
+        git(d, "config", "core.symlinks", "false")
+        put(d, "l", b"old\n")
+        c1 = commit(d, "c1")
+        git(d, "rm", "-q", "-f", "l")
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=d, env=GIT_ENV, input=b"kkkk", capture_output=True).stdout.decode().strip()
+        git(d, "update-index", "--add", "--cacheinfo", "120000,%s,l" % blob)
+        git(d, "commit", "-q", "-m", "c2")
+        c2 = sha_of(d)
+        git(d, "checkout", "-q", "--detach", c1)
+        ok, t = drive(d, c2)
+        self.assertEqual(open(os.path.join(d, "l"), "rb").read(), b"kkkk")
+        self.assertTrue(ok, t)
+
+    def test_D3_19_uncommitted_edit_of_a_tracked_attribute_file_does_not_change_the_rendering(self):
+        # git checkout reads the INDEX attributes, so a work-tree edit of .gitattributes must not change what is expected (M8)
+        d, c1, c2 = two_commits({".gitattributes": b"# none\n", "a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        put(d, ".gitattributes", b"*.txt text eol=crlf\n")
+        ok, t = drive(d, c2)
+        self.assertEqual(open(os.path.join(d, "a.txt"), "rb").read(), b"two\n")
+        self.assertTrue(ok, t)
+
+    def test_D3_20_unreadable_file_is_unsettled_not_failed(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        ok, t = drive(d, c2, after=lambda: os.chmod(os.path.join(d, "a.txt"), 0))
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "unsettled", t)  # M11: the read status is honoured
+
+    def test_D3_21_table_without_a_snapshot_is_unsettled(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        r, repo, pre_index, head0, tags, snap = pre_facts(d, c2)
+        git(d, "checkout", "-q", "--detach", c2)
+        self.assertEqual(E.exit_zero_table_verdict(r, repo, c2, [], pre_index, None, tags, head0)["verdict"], "unsettled")
+        self.assertEqual(E.exit_zero_table_verdict(r, repo, c2, [], None, snap, tags, head0)["verdict"], "unsettled")
+
+    def test_D3_22_missing_parent_without_any_hidden_tag_is_unsettled(self):
+        # a created directory that git could not make: Q is missing and nothing hides the path (X6)
+        d, c1, c2 = two_commits({"k.txt": b"k\n"}, {"n/f.txt": b"new\n"})
+        ok, t = drive(d, c2, write=lambda: (os.chmod(d, 0o555), git(d, "checkout", "--quiet", "--detach", c2, check=False),
+                                           os.chmod(d, 0o755)) and None)
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "unsettled", t)
+
+    def test_D3_12_unreliable_shapes_never_compare(self):
+        o = {"P": "f", "T": "f", "W": "f", "Q": "real", "I": "unreliable", "H": "normal", "X": "none", "C": "no", "sub": "racy",
+             "conv": False, "cmap": (True, True), "in_a": True}
+        self.assertEqual(E.exit0_path_verdict(o), "compare-pre")
+        for k, v in (("sub", "nots"), ("sub", "over"), ("conv", True), ("conv", None), ("T", "g"), ("W", "absent"),
+                     ("W", "d"), ("T", "absent")):
+            p = dict(o)
+            p[k] = v
+            self.assertNotEqual(E.exit0_path_verdict(p), "compare-pre", (k, v))
+
+    def test_D3_13_parent_replaced_by_symlink(self):
+        d, c1, c2 = two_commits({"a/b.txt": b"one\n"}, {"a/b.txt": b"two\n"})
+        moved = os.path.join(SCRATCH, "moved_%d" % _n[0])
+
+        def swap():
+            shutil.move(os.path.join(d, "a"), moved)
+            os.symlink(moved, os.path.join(d, "a"))
+
+        ok, t = drive(d, c2, after=swap)
+        self.assertFalse(ok, t)
+        self.assertNotEqual(E.fs_read_walked(os.fsencode(d), b"a/b.txt", 1 << 20)[0], "ok")
+
+    def test_D3_14_budget_exhausted_is_unsettled(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        r, repo, pre_index, head0, tags, snap = pre_facts(d, c2)
+        git(d, "checkout", "-q", "--detach", c2)
+        ctx = E.Exit0Ctx(r, repo)
+        pm = E.index_blob_map(E.raw_text(pre_index)[0])
+        tm = E.tree_entries(E.read_target_tree(r, repo, c2), gitlinks=True)
+        o = {"W": "f", "T": "f", "P": "f"}
+        args = (ctx, os.fsencode(d), b"a.txt", o, pm[b"a.txt"], tm[b"a.txt"], head0, c2)
+        self.assertEqual(E.compare_pre_verdict(*args, [E.BLOB_COMPARE_MAX], {}), "done")
+        self.assertEqual(E.compare_pre_verdict(*args, [1], {}), "unsettled")
+
+    def test_D3_15_mode_x_with_content_then_chmod(self):
+        d, c1, c2 = two_commits({"s.sh": (b"a\n", 0o644)}, {"s.sh": (b"b\n", 0o755)})
+        ok, t = drive(d, c2, after=lambda: os.chmod(os.path.join(d, "s.sh"), 0o644))
+        self.assertFalse(ok, t)
+
+    def test_D3_16_concurrent_writer_pinned(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        ok, t = drive(d, c2, after=lambda: put(d, "a.txt", b"two\nmore by someone\n"))
+        self.assertFalse(ok, t)
+
+    def test_D3_17_an_untracked_attribute_file_in_the_chain_is_unsettled(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": b"two\n"})
+        ok, t = drive(d, c2, after=lambda: put(d, ".gitattributes", b"*.txt text eol=crlf\n"))
+        self.assertFalse(ok, t)
+
+    def test_D3_18_another_file_done_does_not_hide_a_left_old_file(self):
+        d, c1, c2 = two_commits({"a.txt": b"one\n", "b.txt": b"x\n"}, {"a.txt": b"two\n", "b.txt": b"y\n"})
+        ok, t = drive(d, c2, after=lambda: put(d, "b.txt", b"x\n"))
+        self.assertFalse(ok, t)
+
+
+@unittest.skipIf(IS_ROOT, "needs a non-root user")
+@unittest.skipUnless(WIRED, "table not wired")
+class D1Sparse(unittest.TestCase):
+    def sparse_repo(self, files1, files2, patterns):
+        d, c1, c2 = two_commits(files1, files2)
+        sparse_on(d, patterns)
+        git(d, "read-tree", "-mu", "HEAD")
+        return d, c2
+
+    def test_D1_1_out_of_cone_modify_missing_parent_is_done(self):
+        d, c2 = self.sparse_repo({"a/in.txt": b"1\n", "b/out.txt": b"1\n"}, {"b/out.txt": b"2\n"}, "/a/\n")
+        self.assertFalse(os.path.exists(os.path.join(d, "b")))
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+
+    def test_D1_2_out_of_cone_add_is_done(self):
+        d, c2 = self.sparse_repo({"a/in.txt": b"1\n"}, {"b/new/f.txt": b"2\n"}, "/a/\n")
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+
+    def test_D1_3_non_sparse_hand_skip_worktree_with_missing_parent_is_unsettled(self):
+        d, c1, c2 = two_commits({"a/in.txt": b"1\n", "k.txt": b"k\n"}, {"a/in.txt": b"2\n"})
+        git(d, "update-index", "--skip-worktree", "a/in.txt")
+        shutil.rmtree(os.path.join(d, "a"))
+        ok, t = drive(d, c2)
+        self.assertFalse(ok, t)
+
+    def test_D1_4_pre_tag_not_S_and_in_index_stays_unsettled(self):
+        d, c2 = self.sparse_repo({"a/in.txt": b"1\n", "b/out.txt": b"1\n"}, {"b/out.txt": b"2\n"}, "/a/\n")
+        r, repo, pre_index, head0, tags, snap = pre_facts(d, c2)
+        git(d, "checkout", "-q", "--detach", c2)
+        back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+        recs, _ = E.changed_tracked_records(back.out)
+        for tag in (b"H", b"s", b"?"):
+            t = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, {b"b/out.txt": tag}, head0)
+            self.assertEqual(t["verdict"], "unsettled", tag)
+        t = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, {b"b/out.txt": b"S"}, head0)
+        self.assertEqual(t["verdict"], "done")
+
+    def test_D1_5_parent_exists_after_the_write_is_unsettled(self):
+        d, c2 = self.sparse_repo({"a/in.txt": b"1\n", "b/out.txt": b"1\n"}, {"b/out.txt": b"2\n"}, "/a/\n")
+        ok, t = drive(d, c2, after=lambda: os.makedirs(os.path.join(d, "b")))
+        self.assertFalse(ok, t)
+
+    def test_D1_6_in_cone_file_left_old_is_not_done(self):
+        d, c2 = self.sparse_repo({"a/in.txt": b"1\n", "k.txt": b"k\n"}, {"a/in.txt": b"2\n"}, "/a/\n")
+        ok, t = drive(d, c2, after=lambda: put(d, "a/in.txt", b"1\n"))
+        self.assertFalse(ok, t)
+
+    def test_D1_7_no_pattern_file_is_not_sparse(self):
+        # core.sparseCheckout true, no info/sparse-checkout: git keeps the hand-set bit and WRITES the path
+        d, c1, c2 = two_commits({"a/in.txt": b"1\n", "k.txt": b"k\n"}, {"a/in.txt": b"2\n"})
+        git(d, "update-index", "--skip-worktree", "a/in.txt")
+        git(d, "config", "core.sparseCheckout", "true")
+        shutil.rmtree(os.path.join(d, "a"))
+        ok, t = drive(d, c2)
+        # git rewrote the path and recreated its parent: Q was missing, which the table cannot place (stated limit F11,
+        # a false refusal in the SAFE direction; CON-PENDING-CON537-S2B-F11)
+        self.assertEqual(t["verdict"], "unsettled", t)
+        self.assertEqual(open(os.path.join(d, "a", "in.txt"), "rb").read(), b"2\n")
+        d, c1, c2 = two_commits({"a/in.txt": b"1\n", "k.txt": b"k\n"}, {"a/in.txt": b"2\n"})
+        git(d, "update-index", "--skip-worktree", "a/in.txt")
+        git(d, "config", "core.sparseCheckout", "true")
+        shutil.rmtree(os.path.join(d, "a"))
+        ok, t = drive(d, c2, after=lambda: shutil.rmtree(os.path.join(d, "a")))  # written, then gone: never 'hidden'
+        self.assertFalse(ok, t)
+
+    def test_D1_8_empty_pattern_file_is_in_force_everything_hidden_is_done(self):
+        d, c1, c2 = two_commits({"a/in.txt": b"1\n", "k.txt": b"k\n"}, {"a/in.txt": b"2\n"})
+        git(d, "update-index", "--skip-worktree", "a/in.txt")
+        sparse_on(d, "")
+        shutil.rmtree(os.path.join(d, "a"))
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)  # git loaded an empty list: it keeps the path out of the work tree, as it did here
+
+
+@unittest.skipIf(IS_ROOT, "needs a non-root user")
+@unittest.skipUnless(WIRED, "table not wired")
+class R3R4(unittest.TestCase):
+    def failing_write(self, d, c2, parent):
+        def w():
+            os.chmod(os.path.join(d, parent), 0o555)
+            try:
+                p = git(d, "checkout", "--quiet", "--detach", c2, check=False)
+            finally:
+                os.chmod(os.path.join(d, parent), 0o755)
+            self.assertIn(b"unable to create file", p.stderr)
+
+        return w
+
+    def test_R3_hand_S_in_pattern_file_gone_failed_create(self):
+        d, c1, c2 = two_commits({"a/in.txt": b"1\n", "keep.txt": b"k\n"}, {"a/in.txt": b"2\n"})
+        sparse_on(d, "/*\n")
+        git(d, "update-index", "--skip-worktree", "a/in.txt")
+        os.remove(os.path.join(d, "a", "in.txt"))
+        ok, t = drive(d, c2, write=self.failing_write(d, c2, "a"))
+        self.assertFalse(ok, t)
+
+    def test_R3_non_sparse_hand_S_file_gone_failed_create(self):
+        d, c1, c2 = two_commits({"a/in.txt": b"1\n", "keep.txt": b"k\n"}, {"a/in.txt": b"2\n"})
+        git(d, "update-index", "--skip-worktree", "a/in.txt")
+        os.remove(os.path.join(d, "a", "in.txt"))
+        ok, t = drive(d, c2, write=self.failing_write(d, c2, "a"))
+        self.assertFalse(ok, t)
+
+    def _gitlink_repo(self):
+        d = new_repo()
+        put(d, "s", b"file\n")
+        put(d, "keep/x.txt", b"k\n")
+        c1 = commit(d, "c1")
+        git(d, "rm", "-q", "--cached", "s")
+        os.remove(os.path.join(d, "s"))
+        git(d, "update-index", "--add", "--cacheinfo", "160000,%s,s" % c1)
+        git(d, "commit", "-q", "-m", "c2")
+        c2 = sha_of(d)
+        git(d, "checkout", "-q", "--detach", c1)
+        return d, c2
+
+    def test_R4_gitlink_out_of_cone_done(self):
+        d, c2 = self._gitlink_repo()
+        sparse_on(d, "/keep/\n")
+        git(d, "read-tree", "-mu", "HEAD")
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)
+
+    def test_R4_gitlink_non_sparse_hand_S(self):
+        d, c2 = self._gitlink_repo()
+        git(d, "update-index", "--skip-worktree", "s")
+        os.remove(os.path.join(d, "s"))
+        ok, t = drive(d, c2)
+        self.assertTrue(ok, t)  # git made the empty directory a gitlink is checked out as
+        d, c2 = self._gitlink_repo()
+        git(d, "update-index", "--skip-worktree", "s")
+        os.remove(os.path.join(d, "s"))
+        ok, t = drive(d, c2, after=lambda: os.rmdir(os.path.join(d, "s")))
+        self.assertFalse(ok, t)  # no sparse checkout: a missing path is not 'hidden'
+
+
+@unittest.skipUnless(WIRED, "table not wired")
+class Wiring(unittest.TestCase):
+    def test_write_settled_uses_the_table_and_keeps_the_old_predicate_only_for_a_missing_snapshot(self):
+        src = open(ENGINE).read()
+        i = src.index("def write_settled(")
+        body = src[i:src.index("\ndef ", i + 10)]
+        self.assertIn("exit_zero_table_verdict(", body)
+        self.assertEqual(body.count("exit_zero_write_unfinished("), 1)  # only the snapshot-None fallback
+
+    def test_snapshot_none_falls_back_to_the_old_predicate(self):
+        d, c1, c2 = two_commits({"a.txt": b"1\n"}, {"a.txt": b"2\n"})
+        r, repo = runner(), types.SimpleNamespace(abspath=d, rec={})
+        pre_index = git(d, "ls-files", "-s", "-z").stdout.decode()
+        git(d, "checkout", "-q", "--detach", c2)
+        self.assertTrue(E.write_settled(r, repo, "checkout", c2, E.GitResult(True, 0, "", "", None), pre_index, None, None))
+
+
+def _cleanup():
+    sc = SCRATCH
+    if sc and os.path.isabs(sc) and os.path.basename(sc).startswith("con537s2b."):
+        for root, dirs, _files in os.walk(sc):
+            for dn in dirs:
+                try:
+                    os.chmod(os.path.join(root, dn), 0o755)
+                except OSError:
+                    pass
+        shutil.rmtree(sc, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    try:
+        unittest.main(verbosity=1)
+    finally:
+        _cleanup()

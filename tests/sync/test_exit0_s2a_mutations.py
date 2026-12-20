@@ -35,12 +35,8 @@ EQUIVALENT = {
     "drop-key:R3c:H": "R3c without H: H=normal and skip-worktree are placed by R3a/R3b above it; assume-unchanged falls to R8, unsettled",
     "drop-val:R3c:T:f": "R3c for T=f is R8 (unsettled) in every state", "drop-val:R3c:T:x": "same as T:f", "drop-val:R3c:T:l": "same as T:f",
     "drop-row:R8": "exit0_path_verdict maps 'no row matched' to unsettled, the same verdict as R8; the suite test_total_and_every_row_live pins R8 as the catch-all last row",
-    "verdict:R0a:r6": "r6 resolves to unsettled for every sub-reason until S2b (S2a review F1), the same verdict as R0a",
-    "verdict:R6:unsettled": "same: the r6 sentinel and unsettled are one verdict until S2b; the textual mutant T03 pins the resolver",
-    "drop-row:R6": "R6 dropped: I=unreliable falls to R8 (unsettled), the same verdict as r6 now (R5/R7 need I changed/none, so cannot take them)",
-    "verdict:R8:r6": "r6 is unsettled, the same as R8",
-    "verdict:R0b:r6": "r6 is unsettled for every sub-reason, the same verdict as R0b",
-    "verdict:R3c:r6": "r6 is unsettled for every sub-reason, the same verdict as R3c",
+    "verdict:R0b:r6": "no state R0b matches has a racy sub-reason with conv False, so r6 resolves to unsettled there (S2b: only that combination becomes compare-pre), the same verdict as R0b",
+    "verdict:R3c:r6": "no state R3c matches has a racy sub-reason with conv False and W in f/x, so r6 resolves to unsettled there, the same verdict as R3c",
 }
 
 
@@ -115,8 +111,8 @@ MUTANTS = [
     ("T01", "unknown value is not fail-closed", "    if any(o.get(k) not in vals for k, vals in EXIT0_DIMS.items()):\n        return \"unsettled\"\n", "    pass\n"),
     ("T02", "in_a=False is not done", 'return "done" if o["in_a"] is False else "unsettled"', 'return "unsettled"'),
     ("T03", "R6 racy/no conversion resolved by the R5/R7 target-blob compare (S2a review F1)",
-     '    # old would compare "other" and read as done (S2a review F1).\n    return "unsettled"',
-     '    # old would compare "other" and read as done (S2a review F1).\n    if o.get("sub") == "racy" and o.get("conv") is False and o["W"] in _FXL:\n        return "compare"\n    return "unsettled"'),
+     '        return "compare-pre"\n    return "unsettled"',
+     '        return "compare"\n    return "unsettled"'),
     ("T20", "missing X read as none (F4/RV01)", "o.get(k) not in vals for k, vals in EXIT0_DIMS.items()", "o.get(k, vals[0]) not in vals for k, vals in EXIT0_DIMS.items()"),
     ("T21", "in_a other than False is done (F3)", 'return "done" if o["in_a"] is False else "unsettled"', 'return "done"'),
     ("T22", "unsettled verdict resolved by the outcome (F4/RV04)", 'layer2_verdict(outcome) if verdict == "compare" else verdict', 'layer2_verdict(outcome) if verdict != "done" else verdict'),

@@ -55,8 +55,8 @@ MUTANTS = [
     ("RMR1", "racy boundary off by one window (<=)", "return age_ns < RACY_WINDOW_NS", "return age_ns <= RACY_WINDOW_NS"),
     ("RMR2", "usable timestamps: zero allowed", "return mtime_ns > 0 and ctime_ns > 0", "return mtime_ns >= 0 and ctime_ns >= 0"),
     ("RMR3", "snapshot taken for stage-pin too (outside the work-tree branch)",
-     "        pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else \"\", target))  # S1: read by no verdict yet\n",
-     "        pass\n    pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else \"\", target))  # S1: read by no verdict yet\n"),
+     "        pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else \"\", target))  # S1; S2b: read by the exit-0 verdict\n",
+     "        pass\n    pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else \"\", target))  # S1; S2b: read by the exit-0 verdict\n"),
 ]
 EQUIVALENT = {}
 

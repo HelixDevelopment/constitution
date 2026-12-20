@@ -67,7 +67,9 @@ def oracle(P, T, W, Q, I, H, X, C, racy_noconv=False):  # noqa: E741 -- the desi
         return "compare" if X in (" M", " T") else "done"
     if I == "unreliable":
         # R6: racy age with no conversion configured -> layer 2 raw compare of a file; every other sub-reason or none: fail closed
-        return "unsettled"  # racy_noconv no longer compares: R6 is unsettled until S2b (S2a review F1)
+        # S2b (design review D3): racy, no filter program, a target file and a work-tree file or executable -> the OWN resolver
+        # compare-pre (never the R5/R7 one: S2a review F1); every other R6 case stays unsettled
+        return "compare-pre" if racy_noconv and T in FXL and W in ("f", "x") else "unsettled"
     if T in FXL and I == "none" and W == T:
         return "compare" if X in (" M", " T") else "done"
     return "unsettled"
@@ -215,7 +217,7 @@ class Rules(unittest.TestCase):
     def test_R6_unreliable(self):
         self.assertEqual(V(I="unreliable", W="f"), "unsettled")  # no sub-reason given
         for sub, conv, want in (("over", False, "unsettled"), ("over", True, "unsettled"), ("nots", False, "unsettled"),
-                                ("nots", True, "unsettled"), ("racy", True, "unsettled"), ("racy", False, "unsettled"),
+                                ("nots", True, "unsettled"), ("racy", True, "unsettled"), ("racy", False, "compare-pre"),
                                 (None, False, "unsettled"), ("weird", False, "unsettled")):
             o = obs(I="unreliable", W="f", sub=sub, conv=conv)
             self.assertEqual(E.exit0_path_verdict(o), want, (sub, conv))
@@ -235,11 +237,12 @@ class Rules(unittest.TestCase):
                     continue  # R4d: a directory in place of the gitlink is done
                 if t == "absent" and w == "absent":
                     continue  # R2a: the removal is complete
-                self.assertEqual(v, "unsettled", (t, w))
+                self.assertEqual(v, "compare-pre" if t in ("f", "x", "l") and w in ("f", "x") else "unsettled", (t, w))
                 for outcome in ("equal", "prefix", "other", "undecidable", None):
                     self.assertNotEqual(E.exit0_resolve(v, outcome), "done", (t, w, outcome))
         left_old = obs(P="f", T="f", W="f", I="unreliable", sub="racy", conv=False, X=" M")  # the measured F1 shape
-        self.assertEqual(E.exit0_resolve(E.exit0_path_verdict(left_old), "other"), "unsettled")
+        self.assertEqual(E.exit0_path_verdict(left_old), "compare-pre")  # its own verdict: the R5/R7 resolver never sees it
+        self.assertNotEqual(E.exit0_resolve(E.exit0_path_verdict(left_old), "other"), "done")
 
     def test_R6_unusable_timestamps_beat_racy(self):  # F-B2: the sub-reason is chosen by the caller; both flags -> nots wins
         self.assertEqual(E.r6_sub_reason(over=False, racy=True, usable=False), "nots")

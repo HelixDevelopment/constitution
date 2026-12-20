@@ -192,6 +192,7 @@ SITES = [
     ("config_class_map", "['config', '-z', '--type=bool', '--get-regexp', CLASS_MAP_KEYS_RE]", (0, 1), "-", "blind"),
     ("render_inputs_configured", "['config', '-z', '--get-regexp', RENDER_INPUTS_RE]", (0, 1), "-", "blind"),
     ("blob_relation", "['cat-file', '--filters', '--path=' + os.fsdecode(p), blob]", (0,), "-", "blind"),
+    ("render_with_attrs", "['--attr-source', treeish, 'cat-file', '--filters', '--path=' + os.fsdecode(p), blob]", (0,), "-", "blind"),
     ("write_git", "['merge', '--ff-only', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['checkout', '--quiet', '--detach', obj(target)]", (0, 1, 128), "-", "failed"),
     ("write_git", "['add', '--', rec['path_in_parent']]", (0, 128), "-", "failed"),
@@ -675,6 +676,10 @@ for node in ast.walk(tree):
     good = ((isinstance(a, ast.Call) and dotted(a.func) == "fetch_args")
             or (isinstance(a, ast.Name) and a.id in LIST_CONSTS and LIST_CONSTS[a.id][0] in SUBS)
             or (isinstance(a, ast.List) and a.elts and isinstance(a.elts[0], ast.Constant) and a.elts[0].value in SUBS
+                and not any(isinstance(e, ast.Starred) for e in a.elts))
+            # CON-537 S2b: the one global-option shape, --attr-source <commit> before cat-file (check_git_args allows only that)
+            or (isinstance(a, ast.List) and len(a.elts) >= 4 and isinstance(a.elts[0], ast.Constant)
+                and a.elts[0].value == "--attr-source" and isinstance(a.elts[2], ast.Constant) and a.elts[2].value == "cat-file"
                 and not any(isinstance(e, ast.Starred) for e in a.elts)))
     if not good:
         fails.append("git call at line %d does not pass a literal allow-listed argument list" % node.lineno)
@@ -798,6 +803,11 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["cat-file", "--filters", "--path=x", S + "^{commit}"], ["cat-file", "--filters", "--path=x", "main:x"],
           ["cat-file", "--filters", "--path=x", S, "--"], ["cat-file", "--textconv", "--path=x", S],
           ["cat-file", "--batch"], ["cat-file", "--filters", "x", S],
+          # CON-537 S2b: near misses of the one global-option shape
+          ["--attr-source"], ["--attr-source", S], ["--attr-source", S, "cat-file"], ["--attr-source", "HEAD", "cat-file", "--filters", "--path=x", S],
+          ["--attr-source", S, "log", "--filters", "--path=x", S], ["--attr-source", S, "cat-file", "-p", S],
+          ["--attr-source", S, "merge", "--ff-only", S], ["--attr-source", S + "^{tree}", "cat-file", "--filters", "--path=x", S],
+          ["--attr-source", S, "--attr-source", S, "cat-file", "--filters", "--path=x", S], ["--attr-source=" + S, "cat-file", "--filters", "--path=x", S],
           ["diff", "--stat", "HEAD@{1}", "HEAD"], [],
           # review round 12: a bare id or a ref name where an object is named (git's lookup rules may read it as a
           # tag or a branch), and the exact lookup with anything but one valid refs/remotes/ ref
@@ -834,7 +844,8 @@ REFUSE = [["push", "origin", "main"], ["reset", "--hard", S], ["rebase", "origin
           ["merge", "--ff-only", "-s", "ours", S + "^{commit}"], ["checkout", "-f", S + "^{commit}"],
           ["checkout", "--quiet", "--detach", "--force", S + "^{commit}"]]
 # every shape the engine really uses (one per call site; the control needle)
-ACCEPT = [FA, FT, STATUS, CHANGED, ["cat-file", "--filters", "--path=a b/c d.txt", S], ["config", "--get", "core.ignorecase"],
+ACCEPT = [FA, FT, STATUS, CHANGED, ["cat-file", "--filters", "--path=a b/c d.txt", S], ["--attr-source", S, "cat-file", "--filters", "--path=a b/c d.txt", S],
+          ["--attr-source", S + "^{commit}", "cat-file", "--filters", "--path=a", S], ["config", "--get", "core.ignorecase"],
           ["ls-files", "-v", "-z"], ["config", "-z", "--get-regexp", "^(filter\\..*|core\\.(autocrlf|eol|attributesfile))$"],
           ["merge", "--ff-only", S + "^{commit}"], ["checkout", "--quiet", "--detach", S + "^{commit}"],
           ["add", "--", "libs/a"],

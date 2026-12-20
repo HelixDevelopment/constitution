@@ -1152,7 +1152,11 @@ class Integrate(
     def tree(self, branch):
         import tempfile
 
-        root = E.Repo("/nonexistent/root", ".", 0, None)
+        # CON-537 S2b: the exit-0 table looks at the real work tree, so the root and the submodule's empty directory
+        # (what git makes of a gitlink) exist; git itself is still the scripted answer
+        self.root_dir = tempfile.mkdtemp(prefix="sync_unit_rootdir.")
+        os.makedirs(os.path.join(self.root_dir, "libs", "a", "libs", "a"))  # the scripted index lists libs/a in BOTH repositories
+        root = E.Repo(self.root_dir, ".", 0, None)
         self.root_gitdir = tempfile.mkdtemp(prefix="sync_unit_rootgitdir.")
         root.rec.update(
             initialised=True,
@@ -1162,7 +1166,7 @@ class Integrate(
             head_before=SHA,
             _gitdir=self.root_gitdir,
         )
-        c = E.Repo("/nonexistent/root/libs/a", "libs/a", 1, root)
+        c = E.Repo(os.path.join(self.root_dir, "libs", "a"), "libs/a", 1, root)
         self.gitdir = tempfile.mkdtemp(prefix="sync_unit_gitdir.")
         c.rec.update(
             initialised=True,
@@ -1181,12 +1185,17 @@ class Integrate(
         # made by mkdtemp in tree(); empty again: every write-in-progress marker was removed (review round 6, RV5-1)
         os.rmdir(self.gitdir)
         os.rmdir(self.root_gitdir)
+        os.rmdir(os.path.join(self.root_dir, "libs", "a", "libs", "a"))
+        os.rmdir(os.path.join(self.root_dir, "libs", "a", "libs"))
+        os.rmdir(os.path.join(self.root_dir, "libs", "a"))
+        os.rmdir(os.path.join(self.root_dir, "libs"))
+        os.rmdir(self.root_dir)
 
     @staticmethod
     def make_answer(branch):
         """A stateful model of the two repositories, close to real git (round 5): symbolic-ref -q exits 1 on a
         detached HEAD, the parent's HEAD tree records the gitlink, and a checkout moves the submodule's HEAD."""
-        head = {"/nonexistent/root": SHA, "/nonexistent/root/libs/a": SHA}
+        head = {}
 
         def answer(repo, a):
             if a[:2] == ["ls-files", "-s"]:
@@ -1194,7 +1203,7 @@ class Integrate(
             if a[:4] == ["ls-tree", "-r", "-z", "HEAD"]:
                 return "exit", 0, f"160000 commit {SHA}\tlibs/a\0", ""
             if a[:1] == ["symbolic-ref"]:
-                b = "main" if repo == "/nonexistent/root" else branch
+                b = branch if repo.endswith("/libs/a") else "main"
                 return (
                     ("exit", 0, "refs/heads/" + b + "\n", "")
                     if b
@@ -1347,7 +1356,7 @@ class Integrate(
         r, c = self.run_integrate("topic")
         heads = [repo for repo, a in r.seen if a[:2] == ("rev-parse", "--verify")]
         self.assertEqual(
-            sorted(heads), ["/nonexistent/root", "/nonexistent/root/libs/a"]
+            sorted(heads), sorted([self.root_dir, os.path.join(self.root_dir, "libs", "a")])
         )
         self.assertEqual(c.rec["head_after"], SHA)
 

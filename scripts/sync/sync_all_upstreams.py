@@ -465,6 +465,11 @@ def check_git_args(args):
     for a in args:
         if not isinstance(a, str) or "\n" in a or "\0" in a:
             raise GitRefused("non-string or control character in argument")
+    if args[0] == "--attr-source":  # CON-537 S2b: the attributes of one named commit, for the one cat-file shape only
+        if len(args) < 4 or args[2] != "cat-file" or not (SHA_RE.fullmatch(args[1]) or _exact_obj(args[1])):
+            raise GitRefused("--attr-source must be: --attr-source <id>[^{commit}] cat-file --filters --path=<p> <blob id>")
+        check_git_args(list(args[2:]))
+        return tuple(args)
     if args[0] == "fetch":  # exactly one of the two engine-owned shapes, nothing else
         rest = list(args[1:])
         remote = (
@@ -2137,7 +2142,7 @@ def snapshot_before_write(r, repo, pre_index_raw, target):
     return {"map": cmap, "now_ns": now, "affected": affected, "paths": paths}
 
 
-def hidden_present_before(r, repo):
+def hidden_present_before(r, repo, tags_out=None):
     """{path (bytes): class letter} of the assume-unchanged / skip-worktree paths that are PRESENT in the work tree now
     (the class is ``fs_path_class``: what the path was before the write, so a mode or type change by the write can be
     told from a user's); None when that cannot be told (the read does not answer, or a name cannot be rebuilt). Read
@@ -2146,6 +2151,8 @@ def hidden_present_before(r, repo):
     hidden = hidden_index_paths(r, repo, final=False)
     if hidden is None:
         return None
+    if tags_out is not None:
+        tags_out.append(dict(hidden))  # CON-537 S2b: every tag, absent paths included (D1 reads the pre-write tag)
     abs_b = os.fsencode(repo.abspath)
     pre = {}
     for p in hidden:
@@ -2711,9 +2718,13 @@ def exit0_path_verdict(o, table=None):
     v = "unsettled" if i is None else (EXIT0_TABLE if table is None else table)[i][2]
     if v != "r6":
         return v
-    # R6 is unsettled for every sub-reason until S2b decides F-B3 (conversion configured) and defines the racy raw compare
-    # against the PRE-write entry (old E8/E9). It must never use the R5/R7 target-blob resolution: a file the write left
-    # old would compare "other" and read as done (S2a review F1).
+    # R6 (S2b, design review D2/D3): only a racy identity with NO configured filter program, a target file (f, x, l) and a work-tree
+    # regular file or executable asks for the compare against the PRE-write entry (compare_pre_verdict, its own resolver);
+    # every other sub-reason (over the bound, no usable timestamps, a filter program that could run, any other class) stays
+    # unsettled. It must never use the R5/R7 target-blob resolution: a file the write left old would compare "other" and read
+    # as done (S2a review F1).
+    if o.get("sub") == "racy" and o.get("conv") is False and o["T"] in _FXL and o["W"] in ("f", "x"):
+        return "compare-pre"
     return "unsettled"
 
 
@@ -2739,7 +2750,232 @@ def exit0_aggregate(items):
     return {"verdict": "done", "path": None} if first_bad is None else {"verdict": "unsettled", "path": first_bad}
 
 
-def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None, pre_snap=None):
+# CON-537 exit-0 verification S2b: the observations of one exit-0 write, the two compares and the wiring of the table.
+# Design note: "S2b accepted rules". Every failure direction is safe: a read that does not answer, a bound that is spent,
+# a value outside its domain, a git that rejects an option -> unsettled, never done.
+def fs_w_class(post):
+    """W (the work-tree leaf now) of a ``fs_snapshot_path`` result: absent, f, x, l, d, o, u or blocked."""
+    q, leaf = post["q"], post["leaf"]
+    if q == "missing":
+        return "absent"
+    if q in ("symlink", "nondir"):
+        return "blocked"
+    if q == "unreadable" or leaf in ("unreadable", "blocked"):
+        return "u"
+    if leaf == "absent":
+        return "absent"
+    kind, mode = leaf[0], leaf[4]
+    if kind == "regular":
+        return "x" if mode & stat.S_IXUSR else "f"
+    return {"symlink": "l", "dir": "d"}.get(kind, "o")
+
+
+def fs_blocking_ancestor(abs_repo, rel):
+    """The parent path (bytes, relative) of ``rel`` that is the first component the no-follow walk meets that is not a
+    directory (a symlink or a file); None when there is none or a component cannot be told."""
+    cur, acc = abs_repo, []
+    for comp in [x for x in rel.split(b"/") if x][:-1]:
+        cur = os.path.join(cur, comp)
+        acc.append(comp)
+        try:
+            st = os.lstat(cur)
+        except OSError:
+            return None
+        if kind_of_mode(st.st_mode) != "dir":
+            return b"/".join(acc)
+    return None
+
+
+def fs_read_walked(abs_repo, rel, cap):
+    """(status, bytes) of the regular file ``rel`` read AFTER the S1 no-follow walk of its parents (CON-537 S2b, review F8):
+    'blocked' when a parent is not a real directory, 'unreadable' when it cannot be told, else fs_read's answer."""
+    s = fs_snapshot_path(abs_repo, rel)
+    if s["q"] != "real":
+        return "blocked", b""
+    return fs_read(os.path.join(abs_repo, rel), cap)
+
+
+def render_with_attrs(r, repo, treeish, p, blob, budget):
+    """The bytes git writes for ``blob`` at ``p`` under the attributes of the commit ``treeish`` ('git --attr-source <c>
+    cat-file --filters --path=<p> <blob>': what checkout writes; the work-tree attributes are the check-in side), or None
+    (not answered, a git that rejects the option, lossy output, or ``budget`` of git calls spent)."""
+    if budget[0] <= 0:
+        return None
+    budget[0] -= 1
+    res = r.run(repo.abspath, ["--attr-source", treeish, "cat-file", "--filters", "--path=" + os.fsdecode(p), blob], ok=(0,), final=True)
+    if not res.answered:
+        return None
+    data, lossy = raw_text(res.out)
+    return None if lossy else data
+
+
+def attr_chain(p):
+    """The paths (bytes) of the .gitattributes files that apply to ``p``: one per directory from its own up to the root."""
+    out, d = [], p
+    while True:
+        d = os.path.dirname(d)
+        out.append(os.path.join(d, b".gitattributes") if d else b".gitattributes")
+        if not d:
+            return out
+
+
+class Exit0Ctx:
+    """What one exit-0 verdict reads once and caches: the post-write tags, the sparse guard, the conversion flag."""
+
+    def __init__(self, r, repo):
+        self.r, self.repo = r, repo
+        self._tags, self._sparse, self._conv = False, False, False
+
+    def post_tags(self):
+        if self._tags is False:
+            self._tags = hidden_index_paths(self.r, self.repo, final=True)
+        return self._tags
+
+    def sparse(self):
+        if self._sparse is False:
+            self._sparse = sparse_in_force(self.r, self.repo)
+        return self._sparse
+
+    def conv(self):
+        if self._conv is False:
+            self._conv = render_inputs_configured(self.r, self.repo) is not False
+        return self._conv
+
+
+def layer2_outcome(ctx, abs_b, p, blob, tents, budget):
+    """The R5/R7 compare of a work-tree file that has the target's class: equal / prefix / other / undecidable (the
+    exit-0 rule: not the failure-path rule). Its resolver is exit0_resolve, never compare_pre_verdict's."""
+    status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blob))
+    if status != "ok":
+        return "undecidable"
+    if oid == blob:
+        return "equal"
+    if attribute_file_unaccounted(abs_b, p, tents, tents) or ctx.conv():
+        return "undecidable"
+    return blob_relation(ctx.r, ctx.repo, p, blob, budget)
+
+
+def compare_pre_verdict(ctx, abs_b, p, o, pre_ent, t_ent, pre_head, target, budget, attr_done):
+    """R6 (a racy leaf identity, no filter program configured): done / failed / unsettled for a work-tree regular file or
+    executable, by (class, bytes) against the RENDERING of the target and of the pre-write entry under the attributes
+    of their own commits (design note, S2b rules 1 to 6). done only when it IS the target's; failed when it is the
+    pre-write state or a strict prefix of the target's; anything else unsettled (never done). ``attr_done`` says whether
+    each tracked .gitattributes of the chain has its own verdict done."""
+    if pre_ent is None or t_ent is None or not isinstance(pre_head, str) or not SHA_RE.fullmatch(pre_head):
+        return "unsettled"
+    if budget[0] < 2:
+        return "unsettled"
+    for ga in attr_chain(p):
+        if ga in attr_done:
+            if not attr_done[ga]:
+                return "unsettled"  # a tracked attribute file of this update that is not itself settled
+        elif path_kind(os.path.join(abs_b, ga)) != "absent":
+            return "unsettled"  # an untracked or ignored attribute file: checkout reads it, --attr-source does not
+    status, data = fs_read_walked(abs_b, p, BLOB_TEXT_CAP)
+    if status != "ok":
+        return "unsettled"
+    rt = render_with_attrs(ctx.r, ctx.repo, obj(target), p, t_ent[1], budget)
+    rp = render_with_attrs(ctx.r, ctx.repo, pre_head, p, pre_ent[1], budget)
+    if rt is None or rp is None:
+        return "unsettled"
+    w, tcls, pcls = o["W"], o["T"], o["P"]
+    if w == tcls and data == rt:
+        return "done"
+    if w == pcls and data == rp:
+        return "failed"
+    if w == pcls:
+        st2, oid = fs_blob_sha(os.path.join(abs_b, p), len(pre_ent[1]))
+        if st2 == "ok" and oid == pre_ent[1]:
+            return "failed"
+    if w == tcls and len(data) < len(rt) and rt.startswith(data):
+        return "failed"
+    return "unsettled"
+
+
+def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags, pre_head=None):
+    """{"verdict": done | failed | unsettled, "path": first path that decided} for a write git ended with exit 0, by the
+    decision table over EVERY path the write had to change (the affected set of the pre-write snapshot), not only the
+    paths 'git status' lists. Observations (design note section 4): P, T from the pre-write index and the target tree
+    (class map applied), W and the post-walk by the no-follow walk now, Q the pre-write parent chain, I the leaf identity
+    against the snapshot, X the status record, H from the tags AFTER the write (h_effective, with the sparse guard), C the
+    ancestor the target changes. D1: Q=missing becomes real only for a skip-worktree path (guarded) whose parent is still
+    missing. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None."""
+    bad = {"verdict": "unsettled", "path": None}
+    if pre_snap is None or pre_index is None:
+        return bad
+    cmap = pre_snap["map"]
+    tree_raw = read_target_tree(r, repo, target)
+    if tree_raw is None:
+        return bad
+    tents = tree_entries(tree_raw, gitlinks=True)
+    pre_raw, lossy = raw_text(pre_index)
+    if lossy:
+        return bad
+    pmap = index_blob_map(pre_raw)
+    affected = pre_snap["affected"]
+    aset = set(affected)
+    abs_b = os.fsencode(repo.abspath)
+    xs = {}
+    for xy, p in recs:
+        xs[p.encode("utf-8", "surrogateescape")] = xy
+    ctx = Exit0Ctx(r, repo)
+    budget = [BLOB_COMPARE_MAX]
+    verdicts, pending = {}, []
+    for p in affected:
+        post = fs_snapshot_path(abs_b, p)
+        pre_ent, t_ent = pmap.get(p), tents.get(p)
+        o = {"cmap": cmap, "in_a": True,
+             "P": "absent" if pre_ent is None else entry_class(pre_ent[0], cmap),
+             "T": "absent" if t_ent is None else entry_class(t_ent[0], cmap),
+             "W": fs_w_class(post), "C": "no", "H": "normal"}
+        sp = pre_snap["paths"].get(p)
+        if pre_ent is not None and sp is None:
+            verdicts[p] = "unsettled"
+            continue
+        if sp is None:
+            o["Q"], o["I"] = post["q"], "none"  # a path the target adds has no pre-write chain: the parent chain now
+        else:
+            o["Q"] = sp["q"]
+            leaf0 = sp["leaf"]
+            if not isinstance(leaf0, tuple):
+                o["I"] = "same" if (leaf0 == "absent" and post["leaf"] == "absent") else "changed" if leaf0 == "absent" else "unreliable"
+            elif not sp.get("usable") or sp.get("racy"):
+                o["I"] = "unreliable"
+                o["sub"] = r6_sub_reason(False, bool(sp.get("racy")), bool(sp.get("usable")))
+            else:
+                o["I"] = "same" if post["leaf"] == leaf0 else "changed"
+        xy = xs.get(p)
+        o["X"] = "none" if xy is None else xy if xy in (" M", " T", " D") else "other"
+        if o["W"] == "blocked":
+            anc = fs_blocking_ancestor(abs_b, p)
+            ae = tents.get(anc) if anc in aset else None
+            o["C"] = "yes" if ae is not None and entry_class(ae[0], cmap) in ("f", "x", "l", "g") else "no"
+        if o["W"] == "absent" and o["T"] in ("f", "x", "l", "g"):
+            tags = ctx.post_tags()
+            h = h_effective(tags, p, ctx.sparse())
+            if o["Q"] == "missing" and h == "skip-worktree" and post["q"] == "missing" and (
+                p not in pmap or (pre_tags is not None and pre_tags.get(p) == b"S")
+            ):
+                o["Q"] = "real"  # D1: a sparse-checkout path whose parent git never created; any other Q=missing stays unsettled
+            o["H"] = h
+        if o["I"] == "unreliable" and o.get("sub") == "racy":
+            o["conv"] = ctx.conv()
+        v = exit0_path_verdict(o)
+        if v == "compare":
+            v = layer2_verdict(layer2_outcome(ctx, abs_b, p, tents[p][1], tents, budget)) if p in tents else "unsettled"
+        elif v == "compare-pre":
+            pending.append((p, o, pre_ent, t_ent))
+            continue
+        verdicts[p] = v
+    attr_done = dict(
+        (p, p not in aset or verdicts.get(p) == "done") for p in set(tents) | aset if os.path.basename(p) == b".gitattributes"
+    )
+    for p, o, pre_ent, t_ent in pending:
+        verdicts[p] = compare_pre_verdict(ctx, abs_b, p, o, pre_ent, t_ent, pre_head, target, budget, attr_done)
+    return exit0_aggregate([(p, verdicts[p]) for p in affected])
+
+
+def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None, pre_snap=None, pre_tags=None, pre_head=None):
     """True when the write ``op`` that git answered with ``res`` left the repository showing nothing of a half-done
     write (review round 9, RV8-1; ground truth: a merge or checkout that meets a held HEAD.lock or branch ref lock
     rewrites the index and work tree, then exits 128). Exit 0: read back, never trusted alone (CON-537 v2, R5-B: see
@@ -2771,7 +3007,11 @@ def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None, pre_snap
         recs, clean = changed_tracked_records(back.out)
         if not clean:
             return False
-        return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)
+        if pre_snap is None:
+            # no pre-write snapshot (the class map or the target tree could not be read before the write): the earlier
+            # whole-tree predicate stays, as before CON-537 S2b (stated; tracked CON-PENDING-CON537-S2B-SNAPSHOT-NONE)
+            return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)
+        return exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags, pre_head)["verdict"] == "done"
     if op == "stage-pin":
         if "\ufffd" in rec["path_in_parent"]:
             return False  # a name that cannot be rebuilt from lossy text is not decided (CON-537 round 4, N2)
@@ -3620,7 +3860,8 @@ def write_git(r, repo, op, target):
     #    the merge only half-way, as a failure)
     pre_index = []
     pre_hidden = []  # the hidden paths present before the write (see hidden_present_before), read just before it
-    pre_snap = []  # CON-537 exit-0 S1: the identity snapshot of the affected paths (snapshot_before_write); not read by any verdict yet
+    pre_snap = []  # CON-537 exit-0 S1: the identity snapshot of the affected paths (snapshot_before_write); S2b: the exit-0 table reads it
+    pre_tags = []  # CON-537 S2b: every hidden-index tag right before the write (D1 needs the tag of an absent path too)
     pre_enc = None  # the same, in the marker's form (encode_pre_hidden); a stage-pin has no work tree: none
     links = index_gitlinks(r, p, raw=pre_index)
     if links is None:
@@ -3679,13 +3920,13 @@ def write_git(r, repo, op, target):
     #    only end_write of the write that created it removes it.
     gitdir = rec.get("_gitdir") or ""
     if op != "stage-pin":  # the work tree is the write's here: which hidden paths are present, read right before it
-        got = hidden_present_before(r, repo)
+        got = hidden_present_before(r, repo, pre_tags)
         if got is None:  # nothing is known about them: no write (a fault run showed the write ran blind)
             rec["actions"].append({"op": "none", "why": "unresolved:hidden-before-write", "for": op})
             return "no-answer"
         pre_enc = encode_pre_hidden(got)  # what the marker records, and what the decision below reads: the same facts
         pre_hidden.append(decode_pre_hidden(pre_enc))
-        pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else "", target))  # S1: read by no verdict yet
+        pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else "", target))  # S1; S2b: read by the exit-0 verdict
     if r.unresolved_for(p):  # a read made since step 0 (the snapshot's) did not answer: the repo is never written (CON-537 S1 review F-A1)
         rec["actions"].append({"op": "none", "why": "unresolved:pre-write-read", "for": op})
         return "no-answer"
@@ -3718,6 +3959,8 @@ def write_git(r, repo, op, target):
             r, repo, op, target, res, pre_index[0] if pre_index else None,
             pre_hidden[0] if pre_hidden else None,
             pre_snap[0] if pre_snap else None,
+            pre_tags[0] if pre_tags else None,
+            rec.get("head_before"),
         )
         if res.answered
         else True

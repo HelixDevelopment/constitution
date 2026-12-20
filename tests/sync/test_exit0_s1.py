@@ -559,10 +559,12 @@ class VerdictNeutral(unittest.TestCase):
         pre_index = git(d, "ls-files", "-s", "-z").decode()
         snap = E.snapshot_before_write(r, repo, pre_index, sha)
         self.assertIsNotNone(snap)
+        head0 = git(d, "rev-parse", "HEAD").decode().strip()
         git(d, "merge", "--ff-only", sha)
         res = E.GitResult(True, 0, "", "", None)
         a = E.write_settled(r, repo, "fast-forward", sha, res, pre_index, None)
-        b = E.write_settled(r, repo, "fast-forward", sha, res, pre_index, None, snap)
+        # S2b: the table decides, and a racy file is compared with the pre-write HEAD's rendering (pre_head)
+        b = E.write_settled(r, repo, "fast-forward", sha, res, pre_index, None, snap, None, head0)
         self.assertTrue(a)
         self.assertEqual(a, b)
 
