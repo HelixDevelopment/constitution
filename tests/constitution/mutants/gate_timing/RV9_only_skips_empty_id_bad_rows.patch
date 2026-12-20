@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -347,7 +347,7 @@
+ awk -F'\t' -v only="$ONLY" 'BEGIN{n=split(only,a,","); for(i=1;i<=n;i++) o[a[i]]=1; US=sprintf("%c",31)}
+     /^[[:space:]]*#/ || /^[[:space:]]*$/ {next}
+     $1=="check_id" || $3=="kind" {next}
+-    only!="" && $1!="" && !($1 in o) {next}
++    only!="" && !($1 in o) {next}
+     NF<4 || $1=="" || $2=="" || $3=="" || $4=="" {
+         r = (NF<4) ? "fewer than 4 columns" : ($1=="" ? "empty check_id" : ($2=="" ? "empty rule" : ($3=="" ? "empty kind" : "empty runner")))
+         print "BAD" US NR US $1 US r; next }

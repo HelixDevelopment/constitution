@@ -1,0 +1,19 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -121,7 +121,6 @@
+ JSON_OUT=""
+ QUIET=0
+ LIST_ONLY=0   # set only by --list; never read from the environment (GT-R3-2)
+-LAST_PGID=""; REAP_PGID=""
+ LIB="$SELF_DIR/lib/constitution_rule_audits.sh"
+ TIMING_LIB="$SELF_DIR/lib/gate_timing_store.sh"
+ TIMING_STORE=""
+@@ -297,7 +296,7 @@
+     printf 'NOTE sweep interrupted: the running check group was killed\n' >&2
+     exit 130
+ }
+-LAST_PGID=""   # never inherited from the environment: on_signal signals this group (GT-R3-2)
++# never inherited from the environment: on_signal signals this group (GT-R3-2)
+ trap on_signal INT TERM
+ 
+ # the timing store: resolved + proven writable BEFORE any check runs.

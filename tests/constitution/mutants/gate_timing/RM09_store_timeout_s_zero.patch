@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -359,7 +359,7 @@
+     esac
+     if [ "$STORE_ON" -eq 1 ]; then
+         if ! gts_append "$TIMING_STORE" "$id" "$kind" "$runner" "$(gts_tier "$ROOT" "$runner")" \
+-                "$verdict" "$rc" "$wall_ms" "$TIMEOUT" "$HEAD"; then
++                "$verdict" "$rc" "$wall_ms" 0 "$HEAD"; then
+             n_storefail=$((n_storefail + 1))
+             printf 'STORE-WRITE-FAILED|%s|%s\n' "$id" "$TIMING_STORE" >&2
+         fi
