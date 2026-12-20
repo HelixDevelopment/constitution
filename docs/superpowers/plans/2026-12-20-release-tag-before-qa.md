@@ -1,7 +1,7 @@
 # Release tag before the human manual-QA record: design note
 
-**Revision:** 3
-**Last modified:** 2026-12-20T21:00:00Z
+**Revision:** 4
+**Last modified:** 2026-12-20T23:55:00Z
 
 Tracked item: `CON-PENDING-RELEASE-TAG-BEFORE-QA` (no id has been minted; the id allocator is not on `main`).
 
@@ -98,6 +98,12 @@ The `independence:` field no longer cites §11.4.240(F): that clause defines a t
 - m3: a `--qa-after-tag` tag name that cannot be a file name is a usage error before anything is written. m7: the readiness wording is "the tree prepared from `<parent of the release commit>`". m8: `TBD`, `todo`, `unknown`, `none`, `n/a`, `-`, `<...>` are placeholders everywhere a reviewer or what is read or written.
 - m6: this note's section 2 and the README no longer quote line numbers. m10: the `CON-PENDING-*` ids are still unregistered placeholders.
 - Known limits: the same-name retry exemption in row 6; the readiness scripts' stdout is not parsed; the real-tag-listing "sees tags" control is the exit status only; M1/M2/P1 (14 manifest rows missing on main) belong to another branch and are untouched.
+
+## 4c. Round 4 (operator-approved narrow round: R3-1, R3-2, R3-3)
+
+- R3-1 (important, regression of the N1 fix): `[[ ${RUN_START_HEAD@a} == *r* ]]` aborted under `set -u` when the variable was unset, and the engine runs `set -uo pipefail`. Both sites in `evidence.sh` (source time and `ev_init`) are now `if [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi`. Tests in `test_evidence_validator.sh` source the module and call `ev_init` under `set -u` with the variable unset (three cases, one for each site); two mutants revert each site.
+- R3-2 (minor): a readonly EMPTY or valueless `RUN_START_HEAD` made `readonly RUN_START_HEAD="$h"` fail with "readonly variable" while `ev_init` returned 0. The assignment is now checked and `ev_init` dies with exit 2; two tests, one mutant.
+- R3-3 (minor, pre-existing): the `QA_PENDING_TEXT` label checks are "contains", not anchored (module `_ev_tag_object` and the tag-state read, the engine's tag-subject loop and its tag read-back, the changelog grep). NOT fixed here: the tag subject has the form `<tag> — <label>`, so the right anchor (suffix, exact line, or prefix after the tag) is a decision that touches about eight sites in two files. Recorded as `CON-PENDING-TAGQA-R3-3` (unregistered placeholder, no id minted) for pass 1b.
 
 ## 5. Not done here, stated honestly
 

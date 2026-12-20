@@ -44,7 +44,7 @@ _ev_assign_paths() {
 }
 _ev_assign_paths
 # an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it
-[[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE
+if [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi   # attribute only (a glob over the declare -p text would also read the VALUE); the +x guard keeps it safe under set -u
 EV_GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""
 declare -A _EVF=(); _EVI=(); _EV_CONTENT=""; _EVR_OUT=""; _EVR_REASON=""; _EV_REL=""; _EV_SHA=""
@@ -253,7 +253,7 @@ ev_rel() {
 ev_init() {
     local h
     _ev_assign_paths
-    [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE
+    if [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi   # attribute only (a glob over the declare -p text would also read the VALUE); the +x guard keeps it safe under set -u
     if h="$(git -C "$PROJECT_ROOT" rev-parse --verify -q 'HEAD^{commit}' 2>/dev/null)" && [ -n "$h" ]; then
         if [ -n "${RUN_START_HEAD:-}" ]; then
             [ "$RUN_START_HEAD" = "$h" ] && return 0
@@ -261,7 +261,12 @@ ev_init() {
             if declare -F die >/dev/null 2>&1; then die 2 "evidence: RUN_START_HEAD is readonly and differs from HEAD in $PROJECT_ROOT"; fi
             echo "evidence: RUN_START_HEAD is readonly and differs from HEAD in $PROJECT_ROOT" >&2; exit 2
         fi
-        readonly RUN_START_HEAD="$h"; return 0
+        # a readonly EMPTY or valueless RUN_START_HEAD cannot be assigned: die 2 instead of printing "readonly variable" and returning 0
+        if ! readonly RUN_START_HEAD="$h" 2>/dev/null; then
+            if declare -F die >/dev/null 2>&1; then die 2 "evidence: RUN_START_HEAD is readonly and has no usable value in $PROJECT_ROOT"; fi
+            echo "evidence: RUN_START_HEAD is readonly and has no usable value in $PROJECT_ROOT" >&2; exit 2
+        fi
+        return 0
     fi
     if declare -F die >/dev/null 2>&1; then die 2 "evidence: HEAD is not a commit in $PROJECT_ROOT (an unborn branch?): cannot take the run start commit"; fi
     echo "evidence: HEAD is not a commit in $PROJECT_ROOT: cannot take the run start commit" >&2; exit 2
