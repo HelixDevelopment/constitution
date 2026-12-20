@@ -110,7 +110,8 @@ need "post_update_hook.sh default is NON-destructive (dry-run)" grep -qE 'LABEL_
 # (2) behavioural: garbage stdin => exit 0, silent (no daemon / binary needed)
 for h in $EVENT_HOOKS; do
   tmpd="$(mktemp -d "${TMPDIR:-/tmp}/cm_ls_hooks_g.XXXXXX")"
-  out="$(printf 'not json {{{' | env HOME="$tmpd" LABEL_SYNC_DIR="$tmpd/state" LABEL_SYNC_BIN="$tmpd/bin" LABEL_SYNC_NO_BUILD=1 bash "$hk/$h.sh" 2>/dev/null)"; rc=$?
+  # here-string, not a pipe: a hook that exits without reading stdin must not turn into rc 141 (SIGPIPE) under pipefail
+  out="$(env HOME="$tmpd" LABEL_SYNC_DIR="$tmpd/state" LABEL_SYNC_BIN="$tmpd/bin" LABEL_SYNC_NO_BUILD=1 bash "$hk/$h.sh" 2>/dev/null <<<'not json {{{')"; rc=$?
   rm -rf "${tmpd:?}"
   [ "$rc" -eq 0 ] && [ -z "$out" ]
   r=$?

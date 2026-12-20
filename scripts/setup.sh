@@ -128,7 +128,9 @@
 # Exit: 0 ok · 1 failure (not a constitution, not a git work tree, a hook
 # could not be installed or backed up, a hook-name collision: resolve it by
 # renaming the project hook in scripts/git_hooks/ and re-run; the post-update
-# hook failed; a refused core.hooksPath; --check-only found drift) · 2 usage.
+# hook failed; a refused core.hooksPath; --check-only found drift; the setup dependency
+# pdftotext is missing in the default full mode, stopped before anything is written) · 2 usage ·
+# 4 --check-only only: the hook files are in sync but the setup dependency pdftotext is missing.
 
 #
 # ── Two modes (added 2026-12-01) ─────────────────────────────────────────
@@ -1215,6 +1217,52 @@ hs_on_signal() {
   printf '\nsetup.sh: interrupted; nothing was rolled back (re-run is safe and idempotent)\n' >&2; exit "$1"
 }
 
+# >>> SD_PDFTOTEXT_PROBE v2 (byte-identical in every copy: scripts/lib/setup_dependencies.sh, scripts/post_update_hook.sh,
+# scripts/setup.sh, scripts/install_constitution.sh; tests/deps/test_pdftotext_setup_dependency.sh compares their sha256)
+# sd_pdftotext_usable: exit 0 only when `pdftotext` is an executable regular file on PATH that EXTRACTS a per-run random
+# token from a tiny embedded PDF within SD_PROBE_TIMEOUT seconds (positive number, default 10). Nothing else counts: a stub
+# that prints nothing, prints another text, exits non-zero, crashes, hangs, or only answers `-v` is absent (§11.4.201(11),
+# §11.4.289). Exit 1 = the tool is absent/unusable; exit 2 = the CHECK could not run (invalid SD_PROBE_TIMEOUT, no usable
+# temporary directory; the cause is in SD_PROBE_WHY), which is a problem of the host environment, never of the tool.
+# Only its own temporary directory is written (and removed on every path). A timeout kills the probe's own child and, on the
+# no-`timeout` branch, the child's whole process group (never a group id <= 1).
+sd_pdftotext_usable() {
+    local pt tmp tok body pdf o rc=0 t="${SD_PROBE_TIMEOUT:-10}" tm lim pid w
+    SD_PROBE_WHY=""
+    pt="$(type -P -- pdftotext 2>/dev/null)" || return 1
+    { [ -n "$pt" ] && [ -f "$pt" ] && [ -x "$pt" ]; } || return 1
+    case "$t" in ''|*[!0-9.]*|*.*.*|.|*.) lim="" ;; *) lim="$(awk -v t="$t" 'BEGIN { if (t + 0 > 0) printf "%d", t * 5 + 0.999 }' 2>/dev/null)" ;; esac
+    if [ -z "$lim" ] || [ "$lim" -lt 1 ] 2>/dev/null; then
+        SD_PROBE_WHY="SD_PROBE_TIMEOUT='$t' is not a positive number of seconds (0 would disable the time bound)"; return 2
+    fi
+    tmp="$(mktemp -d "${TMPDIR:-/tmp}/sdprobe.XXXXXX" 2>/dev/null)" && [ -d "$tmp" ] \
+        || { SD_PROBE_WHY="cannot create a temporary directory under '${TMPDIR:-/tmp}' (TMPDIR missing or not writable)"; return 2; }
+    tok="HLX${RANDOM}${RANDOM}${RANDOM}X$$"
+    body="BT /F1 12 Tf 72 700 Td ($tok) Tj ET"
+    pdf="$tmp/p.pdf"; o="$tmp/o.txt"
+    printf '%%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj\n4 0 obj<</Length %d>>stream\n%s\nendstream\nendobj\n5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj\ntrailer<</Root 1 0 R/Size 6>>\n%%%%EOF\n' "${#body}" "$body" > "$pdf" 2>/dev/null \
+        || { SD_PROBE_WHY="cannot write the test PDF under '$tmp'"; rm -f -- "${pdf:?}" 2>/dev/null; rmdir -- "${tmp:?}" 2>/dev/null; return 2; }
+    if [ "$rc" = 0 ]; then
+        tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""
+        if [ -n "$tm" ]; then
+            { "$tm" -k 1 "$t" "$pt" -q "$pdf" - >"$o" 2>/dev/null </dev/null; } 2>/dev/null || rc=$?
+        else
+            # no timeout/gtimeout: poll in a job-control subshell so the child leads its own process group
+            ( set -m; "$pt" -q "$pdf" - >"$o" 2>/dev/null </dev/null & pid=$!
+              w=0; while kill -0 "$pid" 2>/dev/null && [ "$w" -lt "$lim" ]; do sleep 0.2; w=$((w + 1)); done
+              if kill -0 "$pid" 2>/dev/null; then
+                  if [ "$pid" -gt 1 ]; then kill -9 -- "-$pid" 2>/dev/null || kill -9 "$pid" 2>/dev/null; fi
+                  wait "$pid" 2>/dev/null; exit 124
+              fi
+              wait "$pid"; w=$?; exit "$w" ) 2>/dev/null || rc=$?
+        fi
+    fi
+    if [ "$rc" = 0 ]; then grep -qF -- "$tok" "$o" 2>/dev/null || rc=1; fi
+    rm -f -- "${pdf:?}" "${o:?}" 2>/dev/null; rmdir -- "${tmp:?}" 2>/dev/null
+    [ "$rc" = 0 ]
+}
+# <<< SD_PDFTOTEXT_PROBE v2
+
 hs_main() {
   [ "${1:-}" = "$HS_SENTINEL" ] || { printf 'setup.sh: refusing to run without the entry sentinel (truncated or misused script); nothing was done\n' >&2; return 64; }
   shift
@@ -1323,6 +1371,33 @@ hs_main() {
   # ── 1. preflight ───────────────────────────────────────────────────────
   hs_step "Preflight"
   command -v git >/dev/null 2>&1 || { hs_err "git is required and was not found on PATH"; return 3; }
+  # Setup dependency (recorded operator decision 2026-12-18: hard dependency, error on pull): poppler's pdftotext.
+  # INLINE on purpose: the constitution (and so scripts/lib/setup_dependencies.sh) is not on disk yet, and this must stop
+  # BEFORE anything is written (no .gitmodules, no clone, no carriers, no staging). Same content-verified probe as the
+  # library (sd_pdftotext_usable, byte-identical block above hs_main), same declared modes
+  # (CONSTITUTION_RULES_SWEEP=rules-only|off are not checked: this implementation's reading, see post_update_hook.sh), same six install lines. Exit 1.
+  case "${CONSTITUTION_RULES_SWEEP:-full}" in
+    rules-only|off) ;;
+    *)
+      local prc=0
+      sd_pdftotext_usable || prc=$?
+      if [ "$prc" = 2 ]; then
+        hs_err "the setup dependency check for 'pdftotext' (poppler) could not run: ${SD_PROBE_WHY:-unknown cause}. Nothing was written."
+        hs_err "  This is a problem of this host's environment, not of the tool: fix it and re-run."
+        return 1
+      fi
+      if [ "$prc" != 0 ]; then
+        hs_err "'pdftotext' (poppler) is a setup dependency of the constitution and was not found on PATH, or it did not extract text from a test PDF. Nothing was written."
+        hs_err "  The document-export validation (§11.4.168) reads PDF exports with it. Install the package that provides it, then re-run:"
+        hs_err "  Debian / Ubuntu : sudo apt-get install poppler-utils"
+        hs_err "  Fedora / RHEL   : sudo dnf install poppler-utils"
+        hs_err "  Arch            : sudo pacman -S poppler"
+        hs_err "  openSUSE        : sudo zypper install poppler-tools"
+        hs_err "  Alpine          : sudo apk add poppler-utils"
+        hs_err "  macOS (Homebrew): brew install poppler"
+        return 1
+      fi ;;
+  esac
   [ -n "$DIR" ] || DIR="$PWD"
   [ -d "$DIR" ] || { hs_err "directory does not exist: $DIR"; return 2; }
   local ROOT
@@ -1652,8 +1727,13 @@ hs_main() {
     if [ "$SKIP_HOOKS" != 1 ]; then
       [ "$HOOKS_RC" = 0 ] && chk ok "hook installer exited 0" || chk bad "hook installer failed (exit $HOOKS_RC): its own run reported a failure (see its output above); the installed hook files are judged separately below"
       if [ -f "$SUB/scripts/setup.sh" ]; then
-        HELIX_SETUP_INTERNAL_MODE=hooks hs_in "$ROOT" hs_to 300 bash "$SUB/scripts/setup.sh" --check-only --project-root "$ROOT" </dev/null >/dev/null 2>&1 \
-          && chk ok "installed hook files match the constitution's sources (setup.sh --check-only); this does not say the installer's own gates passed" || chk bad "installed hook files differ from the constitution's sources (setup.sh --check-only)"
+        local CHK_RC=0
+        HELIX_SETUP_INTERNAL_MODE=hooks hs_in "$ROOT" hs_to 300 bash "$SUB/scripts/setup.sh" --check-only --project-root "$ROOT" </dev/null >/dev/null 2>&1 || CHK_RC=$?
+        case "$CHK_RC" in
+          0) chk ok "installed hook files match the constitution's sources (setup.sh --check-only); this does not say the installer's own gates passed" ;;
+          4) chk bad "setup dependency missing (setup.sh --check-only exit 4, not drift): install poppler's pdftotext" ;;
+          *) chk bad "installed hook files differ from the constitution's sources (setup.sh --check-only, exit $CHK_RC)" ;;
+        esac
       fi
       case "$MANIFEST" in
         needs-completion|failed|invalid) chk bad "helix-deps.yaml is not complete or not valid ($MANIFEST)" ;;
@@ -1895,6 +1975,24 @@ if ! cl_is_constitution_dir "$CONST_DIR"; then
   exit 1
 fi
 
+# ─── 1b. Setup dependencies (poppler's pdftotext; operator decision 2026-12-18) ───
+# Checked BEFORE any write. Same rule as post_update_hook.sh: required unless the declared
+# CONSTITUTION_RULES_SWEEP=rules-only|off mode is chosen (this implementation's reading, not a recorded decision; in those
+# two modes the dependency is not checked and its absence is not reported). --check-only is read-only: it runs
+# the drift check FIRST, then reports a missing dependency as its own result (exit 4), so exit 1 keeps meaning
+# "drift" only and a status probe never reads a host that cannot run the validation as healthy.
+SETUP_DEP_MISSING=0
+case "${CONSTITUTION_RULES_SWEEP:-full}" in
+  rules-only|off) ;;
+  *)
+    # shellcheck source=lib/setup_dependencies.sh
+    . "$SCRIPT_DIR/lib/setup_dependencies.sh"
+    if ! sd_require_pdftotext; then
+      if [ "$CHECK_ONLY" -eq 1 ]; then SETUP_DEP_MISSING=1
+      else error "setup dependency missing: nothing was written."; exit 1; fi
+    fi ;;
+esac
+
 # ─── 2. Resolve git dirs, refuse shared hooks dirs ──────────────────
 
 sha_of() { { sha256sum < "$1" || shasum -a 256 < "$1"; } 2>/dev/null | awk '{ print $1 }'; }
@@ -1961,7 +2059,9 @@ if [ "$CHECK_ONLY" -eq 1 ]; then
   else
     warn "  $PROJECT_ROOT is not a git work tree: installed hooks not checked"
   fi
-  exit "$CHK_ERR"
+  if [ "$CHK_ERR" -ne 0 ]; then exit 1; fi
+  if [ "$SETUP_DEP_MISSING" -eq 1 ]; then error "setup dependency missing (not drift): the hook files themselves are in sync; install pdftotext (see above)"; exit 4; fi
+  exit 0
 fi
 
 # Git hooks need a real git work tree; never fabricate a .git directory.

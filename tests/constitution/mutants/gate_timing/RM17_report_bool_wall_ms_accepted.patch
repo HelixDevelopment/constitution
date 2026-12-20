@@ -1,0 +1,11 @@
+--- a/scripts/gates/gate_timing_report.py
++++ b/scripts/gates/gate_timing_report.py
+@@ -23,7 +23,7 @@
+ 
+ 
+ def is_int(v):
+-    return isinstance(v, int) and not isinstance(v, bool)
++    return isinstance(v, int)
+ 
+ 
+ def check(r):

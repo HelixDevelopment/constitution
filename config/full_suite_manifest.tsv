@@ -1015,6 +1015,9 @@ tests/challenges/test_challenges.sh	sh	entry	default	bash	-	§11.4.27(B) Challen
 tests/challenges/test_challenges_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 5.33s/5.16s/5.22s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 Challenges type — runs the real tests/challenges/test_challenges.sh twice against a mirrored root (symlinks to the pinned submodule plus a COPY of the bank): GREEN unmutated, then non-zero with `FAIL challenges.assertions_pass` when the mirrored Constitution.md is replaced by a stub; the entry point's own in-run mutations stay untouched; placed above the `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh` row because that carrier path also contains `challeng`+`mutation` and tests/test_type_coverage.sh takes the FIRST match
 tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
 tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/constitution/test_gate_timing_no_leak.sh	sh	entry	heavy	bash	-	auto
+tests/constitution/test_gate_timing_store.sh	sh	entry	default	bash	-	auto
+tests/constitution/test_gate_timing_store_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd.sh	sh	member	heavy	-	tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	override: run in four shards by tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh to _4.sh (--shard K/4, one unit each, under the runner's 900 s default; as one unit the whole list reached the limit at 900.1 s with 46 of the 48 mutants killed); covered_by names shard 1 (one entry per row); every shard checks the other three exist and are entries
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_2.sh	sh	entry	heavy	bash	-	auto
@@ -1047,6 +1050,7 @@ tests/decisions/test_round9.sh	sh	member	default	-	tests/decisions/run_all.sh	au
 tests/decisions/test_tty_e2e.sh	sh	member	default	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
 tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh	sh	entry	heavy	bash	-	auto
 tests/deepwiki/test_deepwiki_hook_wiring.sh	sh	entry	default	bash	-	auto
+tests/deps/test_pdftotext_setup_dependency.sh	sh	entry	default	bash	-	auto
 tests/docs/test_no_dead_methodology_link.sh	sh	entry	default	bash	-	auto
 tests/extensions/fixtures/hooks-fixture/hooks/session_start.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/extensions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/extensions/test_attacks.sh
