@@ -80,6 +80,7 @@ MUTANTS = [
 # Survivors argued EQUIVALENT (no observable verdict changes), each with its reason; a survivor outside this list exits 1.
 EQUIVALENT = {
     "M12": "render_with_attrs counts the same budget and returns None when it is spent, so the early check only saves a git call",
+    "WH1c": "row R0 needs C=yes and R0b (W=blocked) is unsettled, so mapping Q=missing to real for a blocked path with C=no changes no verdict; the C test only states the intent",
 }
 
 
