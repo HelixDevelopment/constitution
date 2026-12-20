@@ -76,6 +76,7 @@ MUTANTS = [
     ("p13-sharedindex-dot-dropped", r"sharedindex\.[^/]+)", r"sharedindex.+)"),
     ("p13-sharedindex-crosses-slash", r"sharedindex\.[^/]+)", r"sharedindex\..+)"),
     ("p13-stash-any-suffix", r"index\.stash\.[0-9]+(\.lock)?", r"index\.stash\..+(\.lock)?"),
+    ("p14a-dropped-from-reading", '"P14a": _R("-", "-", "-", "-", _T, "-", _T,', '"P14a": _R("-", "-", "-", "-", "-", "-", "-",'),
     ("render-nondeterministic-order", "for p in table.places:\n        L.append", "for p in reversed(table.places):\n        L.append"),
     ("p9-not-blind", '"P9": _R(*["B:in-progress"] * 12)', '"P9": _R(*["-"] * 12)'),
     ("p12-read", '"P12": _R(*["g"] * 12)', '"P12": _R(*["S:R_TEXT"] * 12)'),

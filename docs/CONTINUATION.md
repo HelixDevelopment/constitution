@@ -912,7 +912,6 @@ Landed in an isolated worktree (not the CURRENT STATE above; that stays the cond
 ## Id allocator structural replacement - slice 4a round-1 delta (2026-12-20)
 
 Branch `vehicle/id-allocator-structural-v2-r4` (worktree `/mnt/DATA7TB/helix-work/wt-alloc5`), nothing pushed. Operator, 2026-12-19
-("we confirm"): only the operator-recorded exclusion list stays unread; `lfs/` is read and the exclusion TSV holds no entry. Open for the
-operator: whether `hooks/*.sample` (P14a, design `O:names-no-object`, unread in the shadow, read by today's walk) is covered by that
-sentence. Follow-ups named, no ids minted: CON-PENDING-ALLOC-AVAILABILITY-ENVELOPE (F8), -EXCLUSION-LIST-WIRING (F10),
+("we confirm"): only the operator-recorded exclusion list stays unread; `lfs/` is read and the exclusion TSV holds no entry. Operator decision
+2026-12-20: `hooks/*.sample` (P14a) MUST be read, as today's walk reads them (P14a is now a read place in the table and the shadow). Follow-ups named, no ids minted: CON-PENDING-ALLOC-AVAILABILITY-ENVELOPE (F8), -EXCLUSION-LIST-WIRING (F10),
 -PLACES-ENV-TEST-SEAM (F11). Slice 4b is not started. Details: design note Revision 3 delta of 2026-12-20.

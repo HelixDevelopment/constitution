@@ -175,6 +175,12 @@ class ClassifyTests(unittest.TestCase):
             for k in P.KINDS:
                 self.assertEqual(P.TABLE.cells[(pid, k)].describe(), "O:names-no-object")
 
+    def test_hook_samples_are_a_read_place(self):
+        """Operator decision 2026-12-20: hooks/*.sample (P14a) are read as text, as today's walk reads them."""
+        self.assertEqual(self.c("hooks/pre-commit.sample"), "P14a")
+        for k in ("K5", "K7", "K11"):
+            self.assertEqual(P.TABLE.cells[("P14a", k)].describe(), "S:R_TEXT", k)
+
     def test_n2_modules_and_lfs_and_cache(self):
         self.assertIsNone(P.classify("modules/sub/HEAD", "files"))     # no git-directory test supplied: never P8
         self.assertIsNone(self.c("modules/notes.txt"))               # not a git directory: unclassified, read by the generic reader

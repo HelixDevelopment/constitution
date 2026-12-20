@@ -402,16 +402,19 @@ class _Common:
             with open(p, "wb") as fh:
                 fh.write(saved)
 
-    def test_documented_difference_hook_samples_are_not_read_by_the_shadow(self):
-        sha = self.r.orphan()
-        self.r.put("hooks/pre-commit.sample", f"{sha}\n")
-        self.r.put("hooks/pre-commit", f"{sha}\n")
-        sha2 = self.r.orphan()
-        self.r.put("hooks/post-update.sample", f"{sha2}\n")
-        old, new = self.r.scans()
-        self.assertIn(sha, new[0], "a hook that is not a sample is read")
-        self.assertIn(sha2, old[0], "today's walk reads samples")
-        self.assertNotIn(sha2, new[0], "design 2.2 P14a (O:names-no-object): listed as a documented narrowing")
+    def test_hook_samples_are_read_in_both(self):
+        """Operator decision 2026-12-20: hooks/*.sample (P14a) are read, as today's walk reads them."""
+        for rel in ("hooks/pre-commit.sample", "hooks/post-update.sample", "hooks/new.sample"):
+            sha = self.r.orphan()
+            p = self.r.put(rel, f"{sha}\n")
+            old, new = self.both(sha)
+            self.assertDifferential(old, new)
+            os.unlink(p)
+        for rel in ("info/x.sample", "hooks/a/b.sample"):
+            sha = self.r.orphan()
+            p = self.r.put(rel, f"{sha}\n")
+            self.both(sha)   # unclassified or other places: still read by both
+            os.unlink(p)
 
     def test_a_planned_file_deleted_after_the_walk_is_no_blind(self):
         """Review F2: the plan was settled, then the file goes (git removes locks at the end of every update): the reader finds it absent."""

@@ -1859,7 +1859,7 @@ def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None"
     git directory; the handlers then run in the table's SOURCE_ORDER, each over what the walk handed it; R_ORDER (the non-first parents) is
     last. Differences from git_state_tips, all in the superset direction or documented: an EMPTY NOTES_MERGE_WORKTREE with no
     NOTES_MERGE_PARTIAL is not in progress (git's own test); the registration files `gitdir` and `commondir` (paths, P7a) are not read;
-    hooks/*.sample (P14a, design 2.2) are not read (a documented NARROWING); modules/ text files, HEAD, `.pack`-suffixed names and lfs/ are
+    modules/ text files, HEAD, `.pack`-suffixed names and lfs/ are
     read (unclassified files go to the generic reader and are counted in scan.sources["gitdir_unclassified"]); index.lock, index.stash.N
     and sharedindex.N are read as text beside the (slice 4b) G:R_INDEX reader. A planned file deleted after the walk is absent."""
     P = _places()
