@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 29
-**Last modified:** 2026-12-18T12:00:00Z
+**Revision:** 32
+**Last modified:** 2026-12-20T13:59:05Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,9 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**381 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+**382 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
 `.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 129 are such README.md
-files, leaving 252 content documents. 2026-12-18 (merge of `main` `289c137b` into `vehicle/gates-main-structural`): +1 for `con653_round3/README.md` (main side), 381 / 129. 2026-12-17 (merge of `main` `403ec24d` into `vehicle/gates-main-structural`): re-measured with the rule
+files, leaving 253 content documents. 2026-12-20 (merge of `main` `468662c4` into `task/v74-bar-reconcile`): re-measured on the merged index with `git ls-files docs/qa | grep -c '\.md$'` (382) and `| grep -c '/README\.md$'` (129); `main` alone held 381 / 129, and the branch adds `v74_manual_release_notes_step.md` (+1); a count taken before the conflict was resolved read 384 / 131 because unmerged paths are listed twice, and that figure is not used. 2026-12-18 (merge of `main` `289c137b` into `vehicle/gates-main-structural`): +1 for `con653_round3/README.md` (main side), 381 / 129. 2026-12-17 (merge of `main` `403ec24d` into `vehicle/gates-main-structural`): re-measured with the rule
 above on the merged index (380 `.md` / 128 README.md); the records of both branches follow. Vehicle records:
 2026-12-15 (review r2 of `vehicle/gates-main`, F8): re-measured with the rule above on the vehicle merge commit `6f216480`: 379 `.md` files, 128 of them paths ending `/README.md`; the +2 are `gates_main_7d2677ed_2026-12-09/README.md` and its `sweep/CLASSIFICATION.md`, both orphans until this entry; control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. 2026-12-15 (review r3 of `vehicle/gates-main`): re-measured with the rule above on vehicle commit `31035b53`: 379 `.md` files, 128 of them paths ending `/README.md`. Round 3 adds no `.md` file: its evidence is `.txt` logs under `gates_main_7d2677ed_2026-12-09/red/r3/` and `green/r3/`, linked from that directory's README (revision 5). Control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. 2026-12-16 (review r4 of `vehicle/gates-main`): re-measured with the rule above on the staged evidence commit (the index, `git ls-files`): 379 `.md` files, 128 of them paths ending `/README.md`. Round 4 adds no `.md` file: its evidence is `.txt` logs under `gates_main_7d2677ed_2026-12-09/red/r4/` and `green/r4/`, linked from that directory's README (revision 6). Control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. The `Last modified` value of revision 26 (`2026-12-15T23:59:00Z`) was later than its commit and is replaced.
 Main records:
@@ -41,6 +41,7 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 - [Release readiness — helixconstitution-v73.5 (next tag)](release-readiness.md)
 - [Release runbook](release-runbook.md)
 - [v74 manual QA catalogue and result form (section 11.4.185)](v74_manual_qa_catalogue.md)
+- [v74 manual release-notes step (DRAFT, replaces CON-641 for the v74 tag)](v74_manual_release_notes_step.md)
 - [Independent review, full-suite fix vehicle, round 8 (sections 11.4.142 / 11.4.209)](review_cgs8_round8_2026_11_11.md)
 - [Independent review: vehicle/fix235 (CON-235, CON-236)](review_fix235_2026_11_11.md)
 - [Independent §11.4.142 / §11.4.209 review: fsfix6 bundle (round 6 of CON-146 / CON-147 / CON-158)](review_fsfix6_round6_2026_11_11.md)
