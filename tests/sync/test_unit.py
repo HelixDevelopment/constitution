@@ -5,6 +5,9 @@ Run: python3 -I tests/sync/test_unit.py   (exit 0 all pass, 1 a failure). SYNC_E
 engine file (used by the mutation harness). No git repository is created here; the git-backed layers are
 covered by tests/sync/test_integration.sh and the other suites.
 """
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
+    _ge_os.environ.pop(_ge_v, None)
 
 import importlib.util
 import json
@@ -815,7 +818,7 @@ class KillGroup(
         F = fresh_engine("sync_engine_killgroup")
         calls = []
 
-        def killpg(
+        def killpg(  # killpg-gate:allow recording stand-in; forwards only to our own child group after pgid > 1 check
             pg, sig
         ):  # killpg-gate:allow recording stand-in; forwards only to our own child's group after pgid>1 check
             calls.append((pg, sig))
@@ -838,10 +841,10 @@ class KillGroup(
 
         ns = types.SimpleNamespace(
             getpgid=getpgid,
-            killpg=killpg,
+            killpg=killpg,  # killpg-gate:allow stand-in killpg handed to the engine copy under test
             waitid=waitid,
             P_PID=os.P_PID,
-            WEXITED=os.WEXITED,  # killpg-gate:allow stand-in killpg handed to the engine copy under test
+            WEXITED=os.WEXITED,
             WNOHANG=os.WNOHANG,
             WNOWAIT=os.WNOWAIT,
         )
@@ -898,9 +901,9 @@ class KillGroup(
 
         F.os = types.SimpleNamespace(
             getpgid=lambda pid: pid,
-            killpg=killpg,
+            killpg=killpg,  # killpg-gate:allow stand-in killpg handed to the engine copy under test
             waitid=lambda *a: None,
-            P_PID=os.P_PID,  # killpg-gate:allow stand-in killpg handed to the engine copy under test
+            P_PID=os.P_PID,
             WEXITED=os.WEXITED,
             WNOHANG=os.WNOHANG,
             WNOWAIT=os.WNOWAIT,

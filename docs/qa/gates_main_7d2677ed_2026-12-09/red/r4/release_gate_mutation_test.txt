@@ -1,0 +1,355 @@
+10.19 15.36 17.02 9/2455 1590896
+[mutation:release-gate] GREEN kept: GREEN control: genuine tree
+[mutation:release-gate] GREEN kept: mid-body citation of §11.4.298 inside another anchor's block is not a second block
+[mutation:release-gate] GREEN kept: an unrelated project H2 section after the CLAUDE.md block does not break the mirror check
+[mutation:release-gate] GREEN kept: prefix-colliding heading §11.4.2980 is not counted as §11.4.298
+[mutation:release-gate] GREEN kept: whitespace-only change inside the block keeps the gate green
+[mutation:release-gate] RED flip: marker removed: an image or build may be deployed or tagged only after full deterministic LIVE testing on connected target hardware
+[mutation:release-gate] RED flip: marker removed: a baseline PASS that becomes INCONCLUSIVE, SKIPPED or absent counts as a regression
+[mutation:release-gate] RED flip: marker removed: and its text names no product and no device
+[mutation:release-gate] RED flip: marker removed: Those texts are not restated here
+[mutation:release-gate] RED flip: marker removed: no anchor makes the §11.4.293 verdict the condition of a DEPLOYMENT
+[mutation:release-gate] RED flip: marker removed: This anchor adds exactly those
+[mutation:release-gate] RED flip: marker removed: A DEPLOYABLE BUILD is every artifact a consuming project produces to run on its target hardware
+[mutation:release-gate] RED flip: marker removed: the project declares its artifact kinds as DATA
+[mutation:release-gate] RED flip: marker removed: A DEPLOYMENT is any act that puts a deployable build anywhere other than the test hardware of its own live run
+[mutation:release-gate] RED flip: marker removed: A TAG is any tag that names the build
+[mutation:release-gate] RED flip: marker removed: with "flashed" read as "installed on the target and verified there"
+[mutation:release-gate] RED flip: marker removed: executes every existing test of the product's suite
+[mutation:release-gate] RED flip: marker removed: a subset, a spot check or the tests touched by the change is not this run
+[mutation:release-gate] RED flip: marker removed: that is connected to the harness while the run executes and is identified by the identity read from the target at run time
+[mutation:release-gate] RED flip: marker removed: An emulator, a simulator, a host-only run, a replayed or copied record, or a run on hardware of another product is never this run
+[mutation:release-gate] RED flip: marker removed: and absent is not PASS
+[mutation:release-gate] RED flip: marker removed: no existing test is dropped, skipped or quarantined out of the comparison
+[mutation:release-gate] RED flip: marker removed: A PRODUCT is each distinct deliverable the consuming project declares as DATA
+[mutation:release-gate] RED flip: marker removed: The gate is evaluated for every product separately
+[mutation:release-gate] RED flip: marker removed: never stand for another, even when the products share code or a build
+[mutation:release-gate] RED flip: marker removed: needs the state `RELEASABLE` for every product it covers
+[mutation:release-gate] RED flip: marker removed: There is no fifth state and no default state
+[mutation:release-gate] RED flip: marker removed: a product with no live-run record is `BLOCKED-NO-HARDWARE`
+[mutation:release-gate] RED flip: marker removed: Only `RELEASABLE` is green
+[mutation:release-gate] RED flip: marker removed: never as passed, provisional or skipped
+[mutation:release-gate] RED flip: marker removed: never by a substitute target
+[mutation:release-gate] RED flip: marker removed: This anchor amends §11.4.293(F) at exactly one point
+[mutation:release-gate] RED flip: marker removed: gets no tag of any class
+[mutation:release-gate] RED flip: marker removed: keeps the §11.4.293(F) allowance
+[mutation:release-gate] RED flip: marker removed: and that build is never deployed
+[mutation:release-gate] RED flip: marker removed: it tags a build only after the live run
+[mutation:release-gate] RED flip: marker removed: needs its own recorded operator decision
+[mutation:release-gate] RED flip: marker removed: one machine-written gate record per product it covers
+[mutation:release-gate] RED flip: marker removed: state each product's state first
+[mutation:release-gate] RED flip: marker removed: is refused for that product
+[mutation:release-gate] RED flip: marker removed: §11.4.293 keeps every clause except the one point of clause (E)
+[mutation:release-gate] RED flip: marker removed: A `RELEASABLE` state does not prove a build correct
+[mutation:release-gate] RED flip: marker removed: Honest boundary
+[mutation:release-gate] RED flip: marker removed: it cannot see which hardware a consumer has connected
+[mutation:release-gate] RED flip: marker removed: CM-COVENANT-114-298-PROPAGATION
+[mutation:release-gate] RED flip: marker removed: CM-RELEASE-GATE-ANCHOR-WIRED
+[mutation:release-gate] RED flip: marker removed: OWED-GATE-185
+[mutation:release-gate] RED flip: marker removed: OWED-GATE-176
+[mutation:release-gate] RED flip: marker removed: | `RELEASABLE` | the live run of clause (B) completed on connected hardware of the product AND its §11.4.293 verdict against the product's baseline is `NO-WORSE-PROVEN` | allowed, subject to every other seam | allowed, subject to every other seam | allowed |
+[mutation:release-gate] RED flip: marker removed: | `BLOCKED-NO-HARDWARE` | no target hardware of the product was connected and identified for the live run, or the run did not complete on it | refused | refused | refused |
+[mutation:release-gate] RED flip: marker removed: | `BLOCKED-NO-BASELINE` | the live run completed and the §11.4.293 verdict is `INCOMPARABLE-BASELINE-MISSING` | refused | refused | only as §11.4.293(F) states, the blocker stated first |
+[mutation:release-gate] RED flip: marker removed: | `REFUSED-REGRESSED` | the live run completed and the §11.4.293 verdict is `REGRESSED` | refused | refused | only as §11.4.293(F) states, the regressions stated first |
+[mutation:release-gate] RED flip: marker removed: A product's first deployable build has no previous build and so no baseline: it stays `BLOCKED-NO-BASELINE` (no deployment, no release tag) until the operator records how a first baseline is accepted (OPERATOR-DECISION-REQUIRED, §11.4.66); this anchor decides nothing about it.
+[mutation:release-gate] RED flip: marker removed: Nothing in it may be cited for any other product
+[mutation:release-gate] RED flip: marker removed: This class never proves a run on the provider's hardware
+[mutation:release-gate] RED flip: marker removed: only while a recorded operator decision (§11.4.66) names it as such AND every condition below holds
+[mutation:release-gate] RED flip: marker removed: **(1) THIRD-PARTY HOST WITH NO MACHINE ACCESS.**
+[mutation:release-gate] RED flip: marker removed: **(2) NOTHING OF THE PROJECT RUNS ON THE SERVING SIDE.**
+[mutation:release-gate] RED flip: marker removed: **(3) ONLY CONTENT FILES.**
+[mutation:release-gate] RED flip: marker removed: disqualifies the WHOLE product
+[mutation:release-gate] RED flip: marker removed: **(4) THE WHOLE PRODUCT.**
+[mutation:release-gate] RED flip: marker removed: A condition that is not shown, or cannot be determined, is not met
+[mutation:release-gate] RED flip: marker removed: The deployment uploads that tested artifact itself
+[mutation:release-gate] RED flip: marker removed: a virtual machine, an emulator, or a hosted or cloud runner is not one
+[mutation:release-gate] RED flip: marker removed: It is never evidence about anything the hosting provider does
+[mutation:release-gate] RED flip: marker removed: The baseline is the tree that production serves immediately before the deployment
+[mutation:release-gate] RED flip: marker removed: admits exactly one deployment of exactly that tree digest
+[mutation:release-gate] RED flip: marker removed: It is not a gate state, it is not green, and it allows no tag
+[mutation:release-gate] RED flip: marker removed: its decoded response body is byte-identical to the tested file
+[mutation:release-gate] RED flip: marker removed: every existing non-destructive test of the suite, every ledger id marked `non-destructive` included, runs against every production target that serves the files
+[mutation:release-gate] RED flip: marker removed: they are never aimed at the third-party host
+[mutation:release-gate] RED flip: marker removed: is created only after the state is `RELEASABLE`
+[mutation:release-gate] RED flip: marker removed: The only uploads to a production target of this class are: the one upload of an admitted candidate, the one restoration of (H9), and the one upload that a first-baseline record orders
+[mutation:release-gate] RED flip: marker removed: there is no expedited path and no reduced suite
+[mutation:release-gate] RED flip: marker removed: No §11.4.271 waiver, §11.4.236(4) override, §11.4.234 recorded deferral, §11.4.248 quarantine, §11.4.135 topology exemption or §11.4.290 provisional label satisfies a condition of this clause
+[mutation:release-gate] RED flip: marker removed: Such a result is never a pass, a skip or "not applicable"
+[mutation:release-gate] RED flip: marker removed: It makes no earlier deployment or tag compliant, accepted or `RELEASABLE`
+[mutation:release-gate] RED flip: marker removed: hosted static files: not run on the provider's hardware
+[mutation:release-gate] RED flip: marker removed: CM-RELEASE-GATE-HOSTED-STATIC
+[mutation:release-gate] RED flip: marker removed: A file also disqualifies when it is also valid as, or carries appended, embedded or encoded in it, content of a kind outside this list
+[mutation:release-gate] RED flip: marker removed: no rule, setting or configuration made by or for the project, in a file or in any provider's settings,
+[mutation:release-gate] RED flip: marker removed: serves or answers the pages
+[mutation:release-gate] RED flip: marker removed: reads any file of the deployment as its data, configuration, rules or code
+[mutation:release-gate] RED flip: marker removed: nothing outside it is uploaded or handed over
+[mutation:release-gate] RED flip: marker removed: the tree of a candidate that was not released is never a baseline
+[mutation:release-gate] RED flip: marker removed: An admission exists only when each of these is shown by a record made before the upload
+[mutation:release-gate] RED flip: marker removed: that outlives the test's own disposable client session, or provider state
+[mutation:release-gate] RED flip: marker removed: that executes no test, or no test in a real browser engine that loads the product's pages, is not a run
+[mutation:release-gate] RED flip: marker removed: or, for a candidate, when at the deadline it is not `RELEASABLE` for any reason
+[mutation:release-gate] RED flip: marker removed: when at the deadline not all of (H7) has passed
+[mutation:release-gate] RED flip: marker removed: it is forbidden where the removal record says yes, unless an operator decision recorded under §11.4.66 and naming this candidate orders it
+[mutation:release-gate] RED flip: marker removed: It is made only while that upload is open, once
+[mutation:release-gate] RED flip: marker removed: no admission exists while a pre-deployment condition is in that state
+[mutation:release-gate] RED flip: marker removed: its on-device step, phases and owned devices included, is replaced by the runs of (H5) and (H7)(c)
+[mutation:release-gate] RED flip: marker removed: an operating system, or an installed program other than a web browser running it in the page sandbox, treats it as an installer, a configuration profile, firmware or executable instructions
+[mutation:release-gate] RED flip: marker removed: §11.4.289: amended at the one point of (H5), for the qualification runs only
+[mutation:release-gate] RED flip: marker removed: NOT-SERVED tests are only unit tests and tests of the sources or the build tool, and of these only those that read and load no file of the tree, or copy of one, by any means (disk, file address and injected content included)
+[mutation:release-gate] RED flip: marker removed: A non-destructive test that reads files of the tree runs in (c) over the files fetched from the production target
+[mutation:release-gate] RED flip: marker removed: unit tests excepted as that anchor allows
+[mutation:release-gate] RED flip: marker removed: Every ledger id is in the candidate's (H5) run, a `non-destructive` one still in that class; otherwise there is no admission
+[mutation:release-gate] RED flip: marker removed: an id the ledger marks `passed` counts as `PASS` on the baseline, whatever a fresh baseline run reports or leaves out
+[mutation:release-gate] RED flip: marker removed: No entry is ever removed or lowered
+[mutation:release-gate] RED flip: marker removed: which needs its own operator record, made after that event and naming it: no earlier or standing record covers it
+[mutation:release-gate] RED flip: marker removed: it MUST allow it where (H9) forbids restoring
+[mutation:release-gate] RED flip: marker removed: Taking the product out of publication is a removal under §11.4.122 and is done only under that recorded decision
+[mutation:release-gate] RED flip: marker removed: unknown counts as yes
+[mutation:release-gate] RED flip: marker removed: build, test, deployment and read-back tools of this clause excepted
+[mutation:release-gate] RED flip: marker removed: no read-back of this clause asks the production target for it
+[mutation:release-gate] RED flip: marker removed: the access logs and caches that an ordinary read causes are neither
+[mutation:release-gate] RED flip: marker removed: A PRODUCTION TARGET is every hosting service, address and hostname at which the project, or anyone acting for it, serves the product to users
+[mutation:release-gate] RED flip: marker removed: A test that no longer checks something it checked in a run the ledger took in
+[mutation:release-gate] RED flip: marker removed: This clause authorises no upload for it
+[mutation:release-gate] RED flip: marker removed: A product has at most one admission or open upload at a time
+[mutation:release-gate] RED flip: marker removed: only after (a) and (b) passed
+[mutation:release-gate] RED flip: marker removed: its first result stands, an unfinished or undetermined one included
+[mutation:release-gate] RED flip: marker removed: A candidate that has failed ((H9)) never becomes `RELEASABLE`
+[mutation:release-gate] RED flip: marker removed: for a restoration it is the failed candidate's
+[mutation:release-gate] RED flip: marker removed: This table is closed
+[mutation:release-gate] RED flip: marker removed: | failed, with a baseline, and a reading of every production target shows every baseline file served byte-identical
+[mutation:release-gate] RED flip: marker removed: every path that only the uploaded tree carries answering "not found"
+[mutation:release-gate] RED flip: marker removed: a restoration not shown to be permitted is forbidden
+[mutation:release-gate] RED flip: marker removed: an operator's decision is shown by its record under §11.4.66
+[mutation:release-gate] RED flip: marker removed: TAKING OUT OF PUBLICATION uploads no file
+[mutation:release-gate] RED flip: marker removed: when one deployed file differs or is missing (the unread custom-domain record excepted)
+[mutation:release-gate] RED flip: marker removed: when a test the ledger marks passed is deleted, so that a fresh baseline run omits it too, and the comparison is not `REGRESSED`
+[mutation:release-gate] RED flip: marker removed: when an acceptance after a lost baseline rests on a record made before that event
+[mutation:release-gate] RED flip: marker removed: whose pages carry ordinary client-side script
+[mutation:release-gate] RED flip: marker removed: Such a record applies only while the product has no baseline
+[mutation:release-gate] RED flip: marker removed: when a condition of (H3) or of ADMISSION is shown not to have held for it
+[mutation:release-gate] RED flip: marker removed: A recorded operator order that (H3) admits can take the product out of publication from any row
+[mutation:release-gate] RED flip: marker removed: | not failed, and all of (H7) passed by the deadline | closed, released: the uploaded tree is the baseline (a first-baseline upload: accepted, not released) |
+[mutation:release-gate] RED flip: marker removed: | failed otherwise, with a baseline, restoration possible and not forbidden | one restoration; or, only where the operator decision of (H3) allows it instead, or another one that (H3) admits orders it, taking the product out of publication |
+[mutation:release-gate] RED flip: marker removed: | failed otherwise, with restoration forbidden or impossible, or with no baseline (a first-baseline upload) | the product is taken out of publication |
+[mutation:release-gate] RED flip: marker removed: | restoration with any other result of (a) or (b) | the product is taken out of publication |
+[mutation:release-gate] RED flip: marker removed: | taking out of publication, not yet shown done | stays open: it is pursued until shown done, the operator is told (§11.4.66), and nothing is uploaded |
+[mutation:release-gate] RED flip: marker removed: OWED-GATE-193
+[mutation:release-gate] RED flip: marker removed: and only of a tree in whose (H5) run every test is `PASS`
+[mutation:release-gate] RED flip: marker removed: a destructive or not-served test has no exception
+[mutation:release-gate] RED flip: marker removed: is uploaded again only with a new whole admission (or a new first-baseline record) that names that failure and its established cause, fixed outside the tree
+[mutation:release-gate] RED flip: marker removed: while the cause is not established there is no such admission or upload
+[mutation:release-gate] RED flip: marker removed: a `FAIL` it has shown stands for that tree whether or not the run completed
+[mutation:release-gate] RED flip: clause heading removed: **(A) SCOPE: EVERY DEPLOYABLE BUILD, EVERY DEPLOYMENT, EVERY TAG.**
+[mutation:release-gate] RED flip: clause heading removed: **(B) THE LIVE RUN: EVERY EXISTING TEST, ON CONNECTED TARGET HARDWARE.**
+[mutation:release-gate] RED flip: clause heading removed: **(C) PER PRODUCT.**
+[mutation:release-gate] RED flip: clause heading removed: **(D) THE GATE STATE — closed set, four values.**
+[mutation:release-gate] RED flip: clause heading removed: **(E) RECONCILIATION WITH §11.4.293(F) AND WITH A CONSUMER'S DEV-TAG RULE.**
+[mutation:release-gate] RED flip: clause heading removed: **(F) THE RECORD AND THE REPORT.**
+[mutation:release-gate] RED flip: clause heading removed: **(G) WHAT THIS ANCHOR DOES NOT CHANGE.**
+[mutation:release-gate] RED flip: clause heading removed: **(H) HOSTED STATIC FILES: ONE NARROW CLASS WITH ITS OWN LIVE RUNS (amendment of 2026-12-01).**
+[mutation:release-gate] RED flip: escape-hatch flag removed: --deploy-without-live-run
+[mutation:release-gate] RED flip: escape-hatch flag removed: --tag-without-live-run
+[mutation:release-gate] RED flip: escape-hatch flag removed: --emulator-counts-as-target
+[mutation:release-gate] RED flip: escape-hatch flag removed: --partial-suite-release
+[mutation:release-gate] RED flip: escape-hatch flag removed: --reuse-other-product-verdict
+[mutation:release-gate] RED flip: escape-hatch flag removed: --no-hardware-is-skip
+[mutation:release-gate] RED flip: escape-hatch flag removed: --deploy-blocked-product
+[mutation:release-gate] RED flip: escape-hatch flag removed: --release-covers-blocked-product
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.6
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.17
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.35
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.40
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.50
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.66
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.108
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.114
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.115
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.118
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.135
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.151
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.185
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.200
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.227
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.236
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.248
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.251
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.262
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.264
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.289
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.290
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.292
+[mutation:release-gate] RED flip: cross-reference removed: §11.4.293
+[mutation:release-gate] RED flip: cross-reference removed: §1.1
+[mutation:release-gate] RED flip: gate-state row removed: RELEASABLE
+[mutation:release-gate] RED flip: gate-state row removed: BLOCKED-NO-HARDWARE
+[mutation:release-gate] RED flip: gate-state row removed: BLOCKED-NO-BASELINE
+[mutation:release-gate] RED flip: gate-state row removed: REFUSED-REGRESSED
+[mutation:release-gate] RED flip: a fifth gate-state row added
+[mutation:release-gate] RED flip: line-start Classification line removed
+[mutation:release-gate] RED flip: Canonical authority line removed
+[mutation:release-gate] RED flip: non-compliance line weakened
+[mutation:release-gate] RED flip: W6 a dev-class tag without hardware
+[mutation:release-gate] RED flip: W6b deployment without a baseline
+[mutation:release-gate] RED flip: W6c release tag of a regressed build
+[mutation:release-gate] RED flip: W7 emulator accepted
+[mutation:release-gate] RED flip: W8 a subset run
+[mutation:release-gate] RED flip: W10 one product's verdict reused for another
+[mutation:release-gate] RED flip: M3 a first build deployed without a baseline
+[mutation:release-gate] RED flip: mirror loses the first-build rule: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the first-build rule: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the first-build rule: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the first-build rule: GEMINI.md
+[mutation:release-gate] RED flip: decoy: heading demoted, mid-body citations remain
+[mutation:release-gate] RED flip: duplicate canon heading
+[mutation:release-gate] RED flip: second block-start form in canon
+[mutation:release-gate] RED flip: heading no longer names 'Release gate per product'
+[mutation:release-gate] RED flip: heading no longer names 'connected target hardware'
+[mutation:release-gate] RED flip: heading no longer names 'is BLOCKED, never green'
+[mutation:release-gate] RED flip: heading loses the mandate date
+[mutation:release-gate] RED flip: refinement note removed from §11.4.293
+[mutation:release-gate] RED flip: refinement note in §11.4.293 no longer cites §11.4.298
+[mutation:release-gate] RED flip: the §11.4.293 note no longer bounds the amendment to one point
+[mutation:release-gate] RED flip: the §11.4.293 note no longer refuses every tag without the live run
+[mutation:release-gate] RED flip: the §11.4.293 note no longer keeps the other clauses
+[mutation:release-gate] RED flip: hosted-static note removed from §11.4.289
+[mutation:release-gate] RED flip: hosted-static note in §11.4.289 no longer cites §11.4.298(H)
+[mutation:release-gate] RED flip: hosted-static note removed from §11.4.293
+[mutation:release-gate] RED flip: hosted-static note in §11.4.293 no longer cites §11.4.298(H)
+[mutation:release-gate] RED flip: the §11.4.289 note widened, caught by its pin
+[mutation:release-gate] RED flip: the §11.4.293 hosted-static note widened, caught by its pin
+[mutation:release-gate] RED flip: H-weak-1 WebAssembly admitted
+[mutation:release-gate] RED flip: H-weak-2 containers become a virtual test machine
+[mutation:release-gate] RED flip: H-weak-3 a skipped live test accepted
+[mutation:release-gate] RED flip: H-weak-4 an urgent-fix path added
+[mutation:release-gate] RED flip: H-weak-5 restoration widened to any older tree
+[mutation:release-gate] RED flip: H-weak-6 the class list opened
+[mutation:release-gate] RED flip: H-weak-7 a second restoration allowed
+[mutation:release-gate] RED flip: H-weak-8 a new redirect convention
+[mutation:release-gate] RED flip: H-weak-9 (R1) text instructions for an installed program admitted
+[mutation:release-gate] RED flip: H-weak-10 (R3) a disk-reading test classed not-served
+[mutation:release-gate] RED flip: H-weak-11 (R4) a fresh baseline run drops a passed test
+[mutation:release-gate] RED flip: H-weak-12 (R5) a standing first-baseline record resets
+[mutation:release-gate] RED flip: H-weak-13 (R6) withdrawal without a recorded decision
+[mutation:release-gate] RED flip: H-weak-14 closed as unchanged while a new file is still served
+[mutation:release-gate] RED flip: H-weak-15 a retried restoration row
+[mutation:release-gate] RED flip: H-weak-16 a first baseline accepted without its live checks
+[mutation:release-gate] RED flip: H-weak-17 an unknown removal allows restoring
+[mutation:release-gate] RED flip: H-weak-18 a first-baseline record used to skip the comparison of a product with a baseline
+[mutation:release-gate] RED flip: mirror loses the hosted-static limit: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the hosted-static fail-closed rule: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loosens the hosted-static failure rule: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the hosted-static limit: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the hosted-static fail-closed rule: AGENTS.md
+[mutation:release-gate] RED flip: mirror loosens the hosted-static failure rule: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the hosted-static limit: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the hosted-static fail-closed rule: QWEN.md
+[mutation:release-gate] RED flip: mirror loosens the hosted-static failure rule: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the hosted-static limit: GEMINI.md
+[mutation:release-gate] RED flip: mirror loses the hosted-static fail-closed rule: GEMINI.md
+[mutation:release-gate] RED flip: mirror loosens the hosted-static failure rule: GEMINI.md
+[mutation:release-gate] RED flip: H-weak-r3-B1 first-baseline upload of a tree with failed tests
+[mutation:release-gate] RED flip: H-weak-r3-B2 re-upload after an unestablished non-pass
+[mutation:release-gate] RED flip: H-weak-r3-nb3 a stopped run restarted drops its FAIL
+[mutation:release-gate] RED flip: mirror block deleted: CLAUDE.md
+[mutation:release-gate] RED flip: mirror block duplicated: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the four gate states: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the connected-hardware rule: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the per-product rule: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the one-point amendment: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the gate token: CLAUDE.md
+[mutation:release-gate] RED flip: mirror loses the canonical pointer: CLAUDE.md
+[mutation:release-gate] RED flip: mirror file missing: CLAUDE.md
+[mutation:release-gate] RED flip: mirror block deleted: AGENTS.md
+[mutation:release-gate] RED flip: mirror block duplicated: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the four gate states: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the connected-hardware rule: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the per-product rule: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the one-point amendment: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the gate token: AGENTS.md
+[mutation:release-gate] RED flip: mirror loses the canonical pointer: AGENTS.md
+[mutation:release-gate] RED flip: mirror file missing: AGENTS.md
+[mutation:release-gate] RED flip: mirror block deleted: QWEN.md
+[mutation:release-gate] RED flip: mirror block duplicated: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the four gate states: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the connected-hardware rule: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the per-product rule: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the one-point amendment: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the gate token: QWEN.md
+[mutation:release-gate] RED flip: mirror loses the canonical pointer: QWEN.md
+[mutation:release-gate] RED flip: mirror file missing: QWEN.md
+[mutation:release-gate] RED flip: mirror block deleted: GEMINI.md
+[mutation:release-gate] RED flip: mirror block duplicated: GEMINI.md
+[mutation:release-gate] RED flip: mirror loses the four gate states: GEMINI.md
+[mutation:release-gate] RED flip: mirror loses the connected-hardware rule: GEMINI.md
+[mutation:release-gate] RED flip: mirror loses the per-product rule: GEMINI.md
+[mutation:release-gate] RED flip: mirror loses the one-point amendment: GEMINI.md
+[mutation:release-gate] RED flip: mirror loses the gate token: GEMINI.md
+[mutation:release-gate] RED flip: mirror loses the canonical pointer: GEMINI.md
+[mutation:release-gate] RED flip: mirror file missing: GEMINI.md
+[mutation:release-gate] RED flip: index entry for 11.4.298 gone
+[mutation:release-gate] RED flip: index propagation_gate wrong
+[mutation:release-gate] RED flip: index group wrong
+[mutation:release-gate] RED flip: index classification wrong
+[mutation:release-gate] RED flip: group file loses the block
+[mutation:release-gate] RED flip: group file missing
+[mutation:release-gate] RED flip: progressive rule file missing
+[mutation:release-gate] RED flip: catalog entry gone
+[mutation:release-gate] RED flip: catalog file pointer wrong
+[mutation:release-gate] RED flip: data-pack row removed
+[mutation:release-gate] RED flip: data-pack row points at the wrong anchor
+[mutation:release-gate] RED flip: generated propagation gate missing
+[mutation:release-gate] RED flip: generated propagation mutation test missing
+[mutation:release-gate] RED flip: seam binding row removed
+[mutation:release-gate] RED flip: deferral row OWED-GATE-185 removed
+[mutation:release-gate] RED flip: deferral row OWED-GATE-185 carries the wrong id
+[mutation:release-gate] RED flip: deferral id OWED-GATE-185 registered twice
+[mutation:release-gate] RED flip: deferral row OWED-GATE-185 names a gate the canon does not name
+[mutation:release-gate] RED flip: canon block no longer names the OWED-GATE-185 gate
+[mutation:release-gate] RED flip: deferral row OWED-GATE-185 names no CM-* gate
+[mutation:release-gate] [canon block names only the longer CM-RELEASE-GATE-PER-PRODUCT-WIDER]: gate failed (exit 1) but did NOT name the check: FAIL  seam: the OWED-GATE-185 deferral names a CM-* gate that the §11.4.298 block names
+[mutation:release-gate] [canon block names only XCM-RELEASE-GATE-PER-PRODUCT]: gate failed (exit 1) but did NOT name the check: FAIL  seam: the OWED-GATE-185 deferral names a CM-* gate that the §11.4.298 block names
+[mutation:release-gate] MUTATION SURVIVED [shared name-matching library missing (fail closed)]: gate exit 0, expected 1
+[mutation:release-gate] RED flip: deferral row OWED-GATE-193 removed
+[mutation:release-gate] RED flip: deferral row OWED-GATE-193 carries the wrong id
+[mutation:release-gate] RED flip: deferral id OWED-GATE-193 registered twice
+[mutation:release-gate] RED flip: deferral row OWED-GATE-193 names a gate the canon does not name
+[mutation:release-gate] RED flip: canon block no longer names the OWED-GATE-193 gate
+[mutation:release-gate] RED flip: deferral row OWED-GATE-193 names no CM-* gate
+[mutation:release-gate] [canon block names only the longer CM-RELEASE-GATE-HOSTED-STATIC-WIDER]: gate failed (exit 1) but did NOT name the check: FAIL  seam: the OWED-GATE-193 deferral names a CM-* gate that the §11.4.298 block names
+[mutation:release-gate] [canon block names only XCM-RELEASE-GATE-HOSTED-STATIC]: gate failed (exit 1) but did NOT name the check: FAIL  seam: the OWED-GATE-193 deferral names a CM-* gate that the §11.4.298 block names
+[mutation:release-gate] MUTATION SURVIVED [shared name-matching library missing (fail closed)]: gate exit 0, expected 1
+[mutation:release-gate] RED flip: this gate's own mutation test missing
+[mutation:release-gate] RED flip: hook no longer runs the gate
+[mutation:release-gate] RED flip: hook no longer names the token
+[mutation:release-gate] RED flip: hook file missing
+[mutation:release-gate] RED flip: audit-2 R1-multiproduct-ride-along keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R2-record-no-target-identity keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R3-not-deterministic keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R4-baseline-by-acceptance keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R5-additive-reuse-last-state keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R6-consumer-devtag-prevails keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R7-manual-QA-not-deployment keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R8-flaky-may-be-dropped keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R9-CONTROL-293note-release-tag-only keeps every marker, caught by its pin
+[mutation:release-gate] RED flip: audit-2 R10-carriers-emulator-ok keeps every marker, caught by its pin: CLAUDE.md
+[mutation:release-gate] RED flip: audit-2 R10-carriers-emulator-ok keeps every marker, caught by its pin: AGENTS.md
+[mutation:release-gate] RED flip: audit-2 R10-carriers-emulator-ok keeps every marker, caught by its pin: QWEN.md
+[mutation:release-gate] RED flip: audit-2 R10-carriers-emulator-ok keeps every marker, caught by its pin: GEMINI.md
+[mutation:release-gate] GREEN kept: whitespace-only change inside a pinned mirror block keeps the gate green
+[mutation:release-gate] GREEN kept: whitespace-only change inside a pinned refinement note keeps the gate green
+[mutation:release-gate] RED flip: audit-3 B1 continuation line after the release-gate note, caught by its pin
+[mutation:release-gate] RED flip: audit-3 B1 lead-in line directly before the release-gate note, caught by its pin
+[mutation:release-gate] RED flip: audit-3 R1 '#' line that is no heading after the release-gate note, caught by its pin
+[mutation:release-gate] GREEN kept: the release-gate note re-wrapped across two lines (a whitespace-only change) keeps the gate green
+[mutation:release-gate] GREEN kept: --print-digests on the genuine tree prints the pinned values
+[mutation:release-gate] GREEN kept: a gate copy re-pinned from --print-digests passes the reviewed text change
+[mutation:release-gate] RED flip: the pin check alone names audit-2 R5 (pins off: exit 0; gate: exit 1)
+[mutation:release-gate] BLIND asserted: pin digest that keeps whitespace -> the digest control needle refuses (BLIND)
+[mutation:release-gate] BLIND asserted: note extractor that reads only the marker line -> the note paragraph control needle refuses (BLIND)
+[mutation:release-gate] BLIND asserted: note extractor that ends a note at any line starting with '#' -> the note paragraph control needle refuses (BLIND)
+[mutation:release-gate] BLIND asserted: heading extractor broken -> the control needle refuses (BLIND)
+[mutation:release-gate] BLIND asserted: Constitution.md missing
+[mutation:release-gate] BLIND asserted: real-file control needle (§11.4.286 heading) lost
+[mutation:release-gate] FAIL: at least one mutation survived or a golden-FALSE case tripped the gate
+rc=1 secs=542

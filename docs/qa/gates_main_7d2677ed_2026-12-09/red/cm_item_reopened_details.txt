@@ -1,0 +1,5 @@
+✅ PASS  C0 control needle: the auditor flags the bare reopen (NEED-002) and accepts the compliant one (NEED-001)
+✅ PASS  C1 tracker(s) present: docs/Issues.md docs/Fixed.md
+❌ FAIL  C2..C4 a Reopened item does not say WHO reopened it and WHY (§11.4.34 requires By: AI|User, On: YYYY-MM-DD, Reason:, Evidence:): docs/Issues.md:CON-651 Reopened-Details lacks On(YYYY-MM-DD); 
+----------------------------------------------------------------------
+❌ CM-ITEM-REOPENED-DETAILS: FAIL -- 1 check(s) failed

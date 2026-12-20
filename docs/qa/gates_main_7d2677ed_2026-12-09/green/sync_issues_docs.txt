@@ -1,0 +1,28 @@
+sync_issues_docs: stage 1/5 badges: refresh the README badge row from compute_badges.sh
+sync_issues_docs: stage 1/5 badges: REFRESHED and verified -- the row IS the computed row
+sync_issues_docs: stage 2/5 trackers: sync db-to-md
+sync_issues_docs:   wrote <worktree>/docs/Issues.md (1019253 bytes)
+sync_issues_docs:   wrote <worktree>/docs/Fixed.md (305900 bytes)
+sync_issues_docs: stage 3/5 summaries: generate_summaries.sh --write
+generate_summaries: engine: export: wrote <scratch>/generate-summaries.6wt6uZ9Z/Issues.md
+generate_summaries: engine: export: wrote <scratch>/generate-summaries.6wt6uZ9Z/Fixed.md
+generate_summaries: engine: export: wrote <scratch>/generate-summaries.6wt6uZ9Z/Issues_Summary.md
+generate_summaries: engine: export: wrote <scratch>/generate-summaries.6wt6uZ9Z/Fixed_Summary.md
+generate_summaries: engine: export: --no-formats set; skipped HTML/PDF/DOCX sibling generation
+generate_summaries: Issues_Summary.md: update (Revision 9 -> 10)
+generate_summaries: Fixed_Summary.md: update (Revision 5 -> 6)
+sync_issues_docs: stage 4/5 doc links: rewrite the README doc-link table from the documents' headers
+sync_issues_docs: stage 4/5 doc links: REFRESHED -- the table reads each document's own §11.4.44 header
+sync_issues_docs: stage 5/5 formats: exporting every §11.4.60 class to .html + .pdf
+sync_issues_docs:   export_docs_formats: root=<worktree>  switch=ON (source: policy)  fixed-classes 6 present / 0 absent; discovered Status fleet 2 file(s)
+sync_issues_docs:   export_docs_formats: wrote docs/Issues.html (1171721 B) + .pdf (1256675 B)
+sync_issues_docs:   export_docs_formats: wrote docs/Issues_Summary.html (136894 B) + .pdf (145066 B)
+sync_issues_docs:   export_docs_formats: wrote docs/Fixed.html (348504 B) + .pdf (403007 B)
+sync_issues_docs:   export_docs_formats: wrote docs/Fixed_Summary.html (40289 B) + .pdf (50692 B)
+sync_issues_docs:   export_docs_formats: wrote docs/CONTINUATION.html (108406 B) + .pdf (163163 B)
+sync_issues_docs:   export_docs_formats: wrote README.html (127799 B) + .pdf (177295 B)
+sync_issues_docs:   export_docs_formats: wrote docs/codegraph/Status.html (26499 B) + .pdf (45407 B)
+sync_issues_docs:   export_docs_formats: wrote docs/codegraph/Status_Summary.html (19513 B) + .pdf (34774 B)
+sync_issues_docs:   export_docs_formats: PASS -- 8 class instance(s) checked, 8 exported, 0 failed.
+sync_issues_docs: stage 5/5 formats: EXPORTED (export_docs_formats: PASS -- 8 class instance(s) checked, 8 exported, 0 failed.)
+rc=0

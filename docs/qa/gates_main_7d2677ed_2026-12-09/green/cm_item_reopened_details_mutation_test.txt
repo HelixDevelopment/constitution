@@ -1,0 +1,24 @@
+== the real gate ==
+PASS: GG1 (complete) -> exit 0 as expected
+PASS: GG2 (bare) -> exit 1 as expected
+PASS: GG3 (missing-by) -> exit 1 as expected
+PASS: GG4 (bad-by) -> exit 1 as expected
+PASS: GG5 (bad-date) -> exit 1 as expected
+PASS: GG6 (missing-evidence) -> exit 1 as expected
+PASS: GG7 (no-reopen) -> exit 0 as expected
+PASS: GG8 (no-tracker) -> exit 3 as expected
+PASS: GG9 (zero-items) -> exit 2 as expected
+PASS: GG10 (bare) -> exit 0 as expected
+PASS: GG10 --warn-only emitted a WARN line (a skip would have been silent)
+PASS: GG11 (free-text-reason) -> exit 0 as expected
+== paired mutations ==
+PASS: GM0 identity control: an unmodified copy passes every case
+PASS: MUTATION GM1_details_presence_disabled caught — 11 case(s) FAIL, first: FAIL: GG1 (complete) -> exit 2, expected 0 | out=[CM-ITEM-REOPENED-DETAILS: BLIND -- the auditor did not flag the planted bare reopen — a null on the real track
+PASS: MUTATION GM2_subfact_validation_disabled caught — 4 case(s) FAIL, first: FAIL: GG3 (missing-by) -> exit 0, expected 1 | out=[---------------------------------------------------------------------- ✅ CM-ITEM-REOPENED-DETAILS: PASS — 1 
+PASS: MUTATION GM3_absent_tracker_passes caught — 1 case(s) FAIL, first: FAIL: GG8 (no-tracker) -> exit 0, expected 3 | out=[---------------------------------------------------------------------- ✅ CM-ITEM-REOPENED-DETAILS: PASS — 0 
+PASS: MUTATION GM4_zero_items_clean caught — 1 case(s) FAIL, first: FAIL: GG9 (zero-items) -> exit 0, expected 2 | out=[---------------------------------------------------------------------- ✅ CM-ITEM-REOPENED-DETAILS: PASS — 0 
+PASS: MUTATION GM5_warn_only_ignored caught — 2 case(s) FAIL, first: FAIL: GG10 (bare) -> exit 1, expected 0 | out=[❌ FAIL  C2..C4 a Reopened item does not say WHO reopened it and WHY (§11.4.34 requires By: AI|User, On: YYYY-MM-D
+PASS: MUTATION GM6_free_text_reason_rejected caught — 1 case(s) FAIL, first: FAIL: GG11 (free-text-reason) -> exit 1, expected 0 | out=[❌ FAIL  C2..C4 a Reopened item does not say WHO reopened it and WHY (§11.4.34 requires By: AI|User, O
+SUMMARY pass=19 fail=0
+MUTATION PAIR VALID
+rc=0

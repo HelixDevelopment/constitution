@@ -1,0 +1,5 @@
+# run 1 test_host_capacity start 2026-12-18T05:20:02Z head 51f57a9ebed4b7de5cc6a3a9bdd01c7367709861 dirty=0 loadavg 16.90 6.10 2.35 24/1552 168064
+# command: bash scripts/lib/test_host_capacity.sh
+host_capacity: NOTICE hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE='50' is not a decimal >= 100; ignored, the scale is derived (review r8 F9)
+host_capacity: 555 passed, 0 failed
+# exit=0 end 2026-12-18T05:21:21Z

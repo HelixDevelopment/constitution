@@ -1,0 +1,60 @@
+test_getpgid_error_fails_closed (__main__.T.test_getpgid_error_fails_closed) ... ok
+test_killpg_permission_error_after_timeout_reaps_child (__main__.T.test_killpg_permission_error_after_timeout_reaps_child) ... FAIL
+test_killpg_permission_error_propagates (__main__.T.test_killpg_permission_error_propagates) ... FAIL
+test_never_signals_own_group (__main__.T.test_never_signals_own_group) ... ok
+test_never_signals_pgid_le_1 (__main__.T.test_never_signals_pgid_le_1) ... ok
+test_normal_exit (__main__.T.test_normal_exit) ... ok
+test_normal_exit_reaps_grandchild (__main__.T.test_normal_exit_reaps_grandchild) ... FAIL
+test_signals_real_child_group (__main__.T.test_signals_real_child_group) ... FAIL
+test_timeout_bound_with_grandchild (__main__.T.test_timeout_bound_with_grandchild) ... FAIL
+
+======================================================================
+FAIL: test_killpg_permission_error_after_timeout_reaps_child (__main__.T.test_killpg_permission_error_after_timeout_reaps_child)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 89, in test_killpg_permission_error_after_timeout_reaps_child
+    with self.assertRaises(PermissionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: PermissionError not raised
+
+======================================================================
+FAIL: test_killpg_permission_error_propagates (__main__.T.test_killpg_permission_error_propagates)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 77, in test_killpg_permission_error_propagates
+    with self.assertRaises(PermissionError):
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+AssertionError: PermissionError not raised
+
+======================================================================
+FAIL: test_normal_exit_reaps_grandchild (__main__.T.test_normal_exit_reaps_grandchild)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 71, in test_normal_exit_reaps_grandchild
+    self.assertFalse(alive, "grandchild %d still running after a normal exit" % gpid)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false : grandchild 3642374 still running after a normal exit
+
+======================================================================
+FAIL: test_signals_real_child_group (__main__.T.test_signals_real_child_group)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 56, in test_signals_real_child_group
+    self.assertEqual(kp.call_count, 1, kp.call_args_list)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1 : []
+
+======================================================================
+FAIL: test_timeout_bound_with_grandchild (__main__.T.test_timeout_bound_with_grandchild)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 39, in test_timeout_bound_with_grandchild
+    self.assertEqual(rc,-9); self.assertLess(time.time()-t, 10)
+                             ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+AssertionError: 30.010912895202637 not less than 10
+
+----------------------------------------------------------------------
+Ran 9 tests in 65.167s
+
+FAILED (failures=5)
+exit=1

@@ -31,16 +31,23 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   H1-ABSENT    the source's H1 text is not in the twin — the export was rendered
 #                from a different source, or the twin is stale beyond its mtime
 #   (STALE is ADVISORY, not a FAIL: mtime parity is §11.4.60, owned by the composite gate.)
-#   PDF-EMPTY    the PDF yields no extractable text
+#   PDF-EMPTY    the PDF yields no extractable text (pdftotext worked and printed nothing)
+#   UNVERIFIED   (a FAIL, exit 1; it is a verdict that the content is UNCONFIRMED, never a pass) pdftotext is working
+#                (its control extraction passed) but exited non-zero on THIS PDF, or the PDF could not be read
 #
 # ── What it reports BLIND (exit 2) on, and why that is not a FAIL ────────────
 # The false-null (§11.4.201(6)) is the defect class this gate must not reproduce: a
 # broken extractor and a clean corpus return the same silence.
-#   USAGE        bad argument, unmeasurable --root, missing pdftotext when PDFs are
-#                in scope and --require-pdf-extract is set
-#   UNVERIFIED   a twin is unreadable, or the enumeration itself failed
-#   BLIND        zero exported pairs found (a wrong --root and a tree with no export
-#                pipeline are indistinguishable), or the control needle failed
+#   USAGE        bad argument, unmeasurable --root, mktemp failed
+#   DEPENDENCY-LIB  scripts/lib/setup_dependencies.sh is missing next to the gate
+#   PDF-TOOL     PDF twins are in scope and pdftotext is absent or fails the shared probe's control extraction
+#                (sd_pdftotext_usable): the instrument is blind, the documents were not judged. This exit comes
+#                BEFORE the FAIL list is judged, so any other FAIL recorded in the same run (for example an HTML
+#                H1-ABSENT) is NOT printed as a verdict and --quiet hides it too (known gap R3-C, tracked as a
+#                follow-up); pass --no-pdf to measure the HTML arm alone, or install poppler
+#   UNVERIFIED   the document walk (the enumeration) itself failed
+#   BLIND        the control needle failed (the extractor cannot see a planted miss)
+# Zero exported pairs is NOT blind: it is SKIP (exit 3, below).
 #
 # ── The control needle (§11.4.273, §11.4.201(6)-(7)) ────────────────────────
 # Before ANY PASS the SAME extraction functions are run over a scratch pair whose
@@ -60,7 +67,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   --min-bytes N    the non-degeneracy floor for a twin (default 1024)
 #   --no-pdf         skip the PDF twins (HTML only); WITHOUT this flag a tree whose
 #                    PDFs cannot be text-extracted is a BLIND, never a silent pass
-#   --quiet          suppress the per-pair PASS lines; FAIL and BLIND lines never
+#   --quiet          suppress the per-pair PASS lines and the immediate FAIL lines; the FAIL lines are printed
+#                    again in the final list on a FAIL exit, and BLIND lines never; but in the PDF-TOOL case above
+#                    the recorded FAIL lines are not printed at all (known gap R3-C)
 #   --help           print this whole block
 #
 # ── Outputs ──────────────────────────────────────────────────────────────────
@@ -104,7 +113,8 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   §11.4.201(6)-(7) false-null; §11.4.273 measuring-instrument verification
 #   §11.4.227(A) a named gate must be implemented or carry a registered deferral
 #   scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh — the paired §1.1 test
-#   docs/scripts/cm_exported_doc_visually_validated.md — the operator guide
+#   NOTE (R3-H, pre-existing): this header used to name `docs/scripts/cm_exported_doc_visually_validated.md` and
+#   `..._mutation_test.md` as the guides. Neither file exists in this tree (§11.4.18 gap, tracked as a follow-up).
 set -uo pipefail
 
 GATE="CM-EXPORTED-DOC-VISUALLY-VALIDATED"
@@ -117,6 +127,10 @@ skipped() { echo "⏭ $GATE: SKIP (exit 3) — $*"; echo "SKIP $GATE — $*"; ex
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 gate_repo="$(cd "$here/../.." && pwd)"
+# ONE shared probe for the poppler dependency (operator decision 2026-12-18).
+[ -r "$here/../lib/setup_dependencies.sh" ] || blind DEPENDENCY-LIB "scripts/lib/setup_dependencies.sh is missing; nothing was measured."
+# shellcheck source=../lib/setup_dependencies.sh
+. "$here/../lib/setup_dependencies.sh"
 root="$gate_repo"; root_given=0; min_bytes=1024; do_pdf=1; quiet=0
 
 while [ $# -gt 0 ]; do
@@ -143,9 +157,13 @@ if [ "$root_given" -eq 1 ]; then
 else
     echo "$GATE: measuring root=$root (default: the tree that owns this gate)"
 fi
-[ "$do_pdf" -eq 1 ] && command -v pdftotext >/dev/null 2>&1 \
-    && echo "$GATE: PDF twins in scope (pdftotext present)" \
-    || { [ "$do_pdf" -eq 1 ] && echo "$GATE: PDF twins in scope (pdftotext ABSENT — the PDF arm will refuse)"; }
+# The instrument is PROVEN usable once (a control extraction of a tiny embedded PDF), never assumed from presence: a tool
+# that is present but cannot extract is a BLIND instrument, and must not be read as a verdict on the document (§11.4.201).
+pdf_tool_ok=0; pdf_tool_blind=0
+if [ "$do_pdf" -eq 1 ]; then
+    if sd_pdftotext_usable; then pdf_tool_ok=1; echo "$GATE: PDF twins in scope (pdftotext present and extracting, control extraction OK)"
+    else echo "$GATE: PDF twins in scope (pdftotext ABSENT or failing its control extraction — the instrument is blind for the PDF arm)"; fi
+fi
 [ "$do_pdf" -eq 0 ] && echo "$GATE: PDF twins NOT in scope (--no-pdf): only the HTML arm is measured, and that gap is disclosed rather than hidden"
 
 # ── the two extraction primitives; ONE implementation, used by the gate and the needle ──
@@ -171,8 +189,8 @@ h1_of() {
 text_carries() {
     local f="$1" want="$2" kind="$3" txt
     case "$kind" in
-        pdf) command -v pdftotext >/dev/null 2>&1 || return 2
-             txt="$(pdftotext -q "$f" - 2>/dev/null)" || return 2
+        pdf) [ "$pdf_tool_ok" -eq 1 ] || return 2
+             txt="$(pdftotext -q "$f" - 2>/dev/null)" || return 4
              [ -n "$(printf '%s' "$txt" | tr -d '[:space:]')" ] || return 3 ;;
         *)   [ -r "$f" ] || return 2
              txt="$(cat -- "$f" 2>/dev/null)" || return 2 ;;
@@ -239,7 +257,8 @@ while IFS= read -r md; do
         pc_out="$(text_carries "$pdf" "$h1" pdf)"; prc=$?
         case "$prc" in
             0) [ "$pc_out" = "yes" ] || record_fail "$pdf" "H1-ABSENT — the source H1 '$h1' is not in the PDF's extractable text, so it was not rendered from $rel (§11.4.168)" ;;
-            2) record_fail "$pdf" "UNVERIFIED — pdftotext absent, so the PDF arm could not run; pass --no-pdf to declare PDFs out of scope" ;;
+            2) pdf_tool_blind=1; record_fail "$pdf" "UNVERIFIED — pdftotext is absent or failed its control extraction, so the PDF arm could not run (an instrument problem, not a verdict on this document); pass --no-pdf to declare PDFs out of scope" ;;
+            4) record_fail "$pdf" "UNVERIFIED — pdftotext is working (control extraction OK) but exited non-zero on this file, so its content is UNCONFIRMED" ;;
             3) record_fail "$pdf" "PDF-EMPTY — no extractable text, so the twin carries no document (§11.4.168)" ;;
             *) record_fail "$pdf" "UNVERIFIED — the PDF could not be read; its content is UNCONFIRMED" ;;
         esac
@@ -247,6 +266,11 @@ while IFS= read -r md; do
 done <"$pairs_file"
 
 echo "$GATE: census — $n_pairs exported pair(s) discovered of $total_md Markdown file(s) under root=$root"
+
+# A blind instrument is BLIND (exit 2), never FAIL: the document was not judged (§11.4.201(1), P2-9).
+if [ "$pdf_tool_blind" -eq 1 ]; then
+    blind PDF-TOOL "pdftotext is absent or failed its control extraction, so the PDF twins could not be read and $n_fail recorded line(s) are not verdicts on the documents; install poppler (see scripts/lib/setup_dependencies.sh) or pass --no-pdf."
+fi
 
 # ── THE FALSE-NULL GUARD: zero pairs is BLIND-as-SKIP, never a silent PASS ───
 if [ "$n_pairs" -eq 0 ]; then

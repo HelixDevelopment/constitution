@@ -102,6 +102,10 @@ D="$(fixture 5)"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$D/scripts/codegraph/codegraph_mcp.sh"
 chmod +x "$D/scripts/codegraph/codegraph_mcp.sh"
 expect M5-silent-server FAIL --project "$D" --timeout 20
+# M5b (round 7, review r6 N12): a silent server is BLIND: exit 2, a `CHECK C6 BLIND` line, never a `PASS BLIND` line
+out5="$(bash "$GATE" --project "$D" --timeout 20 2>&1)"; rc5=$?; N=$((N + 1))
+if [ "$rc5" -eq 2 ] && grep -q '^CHECK C6 BLIND ' <<<"$out5" && ! grep -q 'PASS BLIND' <<<"$out5" && grep -q '^VERDICT: BLIND ' <<<"$out5"; then echo "MUTATION M5b-silent-server-is-BLIND OK rc=2"
+else echo "MUTATION M5b-silent-server-is-BLIND BROKEN rc=$rc5 :: $(printf '%s' "$out5" | grep -E 'VERDICT|CHECK' | tail -3 | tr '\n' ' ')"; BAD=$((BAD + 1)); fi
 
 echo "TOTAL mutations=$N broken=$BAD"
 [ "$BAD" -eq 0 ] && { echo "MUTATION RESULT: PASS (every planted defect was caught)"; exit 0; }

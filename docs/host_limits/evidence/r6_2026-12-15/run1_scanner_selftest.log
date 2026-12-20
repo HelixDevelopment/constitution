@@ -1,0 +1,4 @@
+# run 1 scanner_selftest start 2026-12-15T21:02:32Z head a3020a781a16c77617949d8ac2d1056195209256 dirty=0 loadavg 3.98 6.28 5.68 7/2092 3546714
+# command: python3 -W error scripts/host_limits/scan_host_literals.py --selftest
+NEEDLES: 50 positive, 1 python, 2 multi, 9 multi-line, 47 derivation (18 alternatives, both directions), 12 file, 3 negative, 2 comment, 0 failed
+# exit=0 end 2026-12-15T21:02:32Z

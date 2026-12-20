@@ -248,6 +248,7 @@
 # Classification: universal (§11.4.17) — the closed vocabulary is constitutional
 # (§11.4.261(A)); the concrete paths/patterns are consumer data.
 
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -u
 
 SWEEP_NAME="zero-findings-sweep"
@@ -1557,7 +1558,10 @@ EOF
     #     reference form §11.4.177 MANDATES. One real file + one link to it.
     mkdir -p "$nc/plugins/pi-x" "$nc/.pi/extensions"
     printf 'export const x = 1;\n' > "$nc/plugins/pi-x/x.ts"
-    ln -s ../../plugins/pi-x/x.ts "$nc/.pi/extensions/x.ts"
+    # shellcheck source=scripts/portable_symlink_lib.sh
+    . "$here/../portable_symlink_lib.sh" && hc_ln_relative "$nc/plugins/pi-x/x.ts" "$nc/.pi/extensions/x.ts"
+    # the carrier must really exist: a missing link silently removes the negative control (F3)
+    [ -L "$nc/.pi/extensions/x.ts" ] || { echo "selftest: negative-control carrier (a) symlink was not created" >&2; exit 2; }
     # (b) two TEST-FIXTURE files whose byte-identity IS the controlled variable.
     mkdir -p "$nc/tests/fixtures/unchanged" "$nc/tests/fixtures/changed_input"
     printf 'print("fixture verifier")\n' > "$nc/tests/fixtures/unchanged/verifier.py"

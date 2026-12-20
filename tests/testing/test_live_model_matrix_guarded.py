@@ -20,7 +20,7 @@ import time
 import typing
 import unittest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "fixtures"))
 import live_testkit as K  # noqa: E402
 
 LM = K.REPO / "scripts/testing/live_model_matrix.py"

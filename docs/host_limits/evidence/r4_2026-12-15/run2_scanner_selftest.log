@@ -1,0 +1,4 @@
+# run 2 scanner_selftest start 2026-12-15T14:18:07Z head bb80306b762674e8a6a993dbad613c4e6d793bd9 loadavg 60.88 48.36 41.61 94/2887 443985
+# command: python3 scripts/host_limits/scan_host_literals.py --selftest
+NEEDLES: 29 positive, 1 python, 3 negative, 2 comment, 0 failed
+# exit=0 end 2026-12-15T14:18:07Z

@@ -1,0 +1,27 @@
+test_getpgid_error_fails_closed (__main__.T.test_getpgid_error_fails_closed) ... ok
+test_killpg_permission_error_after_timeout_reaps_child (__main__.T.test_killpg_permission_error_after_timeout_reaps_child) ... ok
+test_killpg_permission_error_propagates (__main__.T.test_killpg_permission_error_propagates) ... ok
+test_never_signals_own_group (__main__.T.test_never_signals_own_group) ... ok
+test_never_signals_pgid_le_1 (__main__.T.test_never_signals_pgid_le_1) ... FAIL
+test_normal_exit (__main__.T.test_normal_exit) ... ok
+test_normal_exit_reaps_grandchild (__main__.T.test_normal_exit_reaps_grandchild) ... ok
+test_signals_real_child_group (__main__.T.test_signals_real_child_group) ... ok
+test_timeout_bound_with_grandchild (__main__.T.test_timeout_bound_with_grandchild) ... ok
+
+======================================================================
+FAIL: test_never_signals_pgid_le_1 (__main__.T.test_never_signals_pgid_le_1)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 47, in test_never_signals_pgid_le_1
+    kp.assert_not_called()
+    ~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.14/unittest/mock.py", line 947, in assert_not_called
+    raise AssertionError(msg)
+AssertionError: Expected 'killpg' to not have been called. Called 1 times.
+Calls: [call(1, 9)].
+
+----------------------------------------------------------------------
+Ran 9 tests in 3.240s
+
+FAILED (failures=1)
+exit=1

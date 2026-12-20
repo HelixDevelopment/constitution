@@ -1,0 +1,8 @@
+CHECK C1-C3-C8 PASS all three platform configs declare codegraph+lumen via the sanctioned wrappers
+CHECK C4 PASS docs/guides/TIERED_CODE_RETRIEVAL_POLICY.md carries all tier markers
+CHECK C5 PASS skills/tiered-code-retrieval/SKILL.md carries all tier markers
+CHECK C6 PASS scripts/codegraph/codegraph_mcp.sh answered tools/list including codegraph_status
+CHECK C7 PASS scripts/lumen/lumen_mcp.sh answered tools/list including semantic_search
+CHECK C6b PASS codegraph server also exposes codegraph_explore
+VERDICT: PASS CM-CODE-RETRIEVAL-POLICY project=<live-checkout> checks=8
+rc=0

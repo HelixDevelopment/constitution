@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 6 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:51:21Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -23,6 +23,7 @@
   - [4.8 Test suites (`test_*`)](#48-test-suites-test_)
 - [5. Configuration](#5-configuration)
 - [6. Contracts and exit codes](#6-contracts-and-exit-codes)
+  - [6.1 Setup-dependency preflight (`post_update_hook.sh`, `setup.sh`)](#61-setup-dependency-preflight-post_update_hooksh-setupsh)
 - [7. Honest limits](#7-honest-limits)
 
 Reference documentation for every hook in `scripts/hooks/`. For task-shaped walkthroughs see
@@ -187,6 +188,16 @@ execute (§11.4.287(D)).
 
 Fail-closed is deliberate: an uninspected destructive command is never allowed (§11.4.201(4)). The stated cost is
 that a guard defect can block harmless commands until fixed.
+
+### 6.1 Setup-dependency preflight (`post_update_hook.sh`, `setup.sh`)
+
+`scripts/lib/setup_dependencies.sh` is the one place that knows the host tools a pull needs. `sd_have_tool` is true only for an executable regular
+file found through `PATH` (not a function, directory, dangling link or non-executable file); `sd_require_pdftotext` calls `sd_pdftotext_usable`, which extracts a tiny embedded test PDF holding a per-run token under a time bound
+(`SD_PROBE_TIMEOUT`, a positive number of seconds, default 10) and requires the token in the output (silent, failing, crashing, hanging stubs, `/bin/true` and `/bin/false` are absent; on a host without `timeout`/`gtimeout` the probe reads the exit status itself and kills the child's whole process group), and returns 0 (present) or 3 (absent, with the six per-distro install lines on stderr; an invalid `SD_PROBE_TIMEOUT` or an unusable `TMPDIR` is also 3 but with its own message and no install lines, because the check could not run). `post_update_hook.sh` (`require_setup_dependencies`, first
+thing in `main`; a lone copy with no `scripts/lib` carries the same probe and lines inline), `setup.sh` hook mode (step 1b, before any write) and `setup.sh`
+bootstrap (inline in `hs_main`, because the constitution is not on disk yet; also reached through `install.sh` and `curl | bash`) stop with exit 1.
+`setup.sh --check-only` runs its drift check first: exit 1 = drift, exit 4 = in sync but the tool is missing. `scripts/install_constitution.sh` checks first (exit 3, before any write, `--dry-run` included); `scripts/update_constitution.sh` updates and then stops with exit 1 (update kept); `scripts/update.sh` warns and exits 0. `scripts/gates/cm_exported_doc_visually_validated.sh`
+calls the same `sd_pdftotext_usable` (a tool that cannot extract gives exit 2, never a verdict on the document). The probe block is byte-identical in four files, compared by sha256. Skipped only for `CONSTITUTION_RULES_SWEEP=rules-only|off` (not checked, not reported). Test: `tests/deps/test_pdftotext_setup_dependency.sh [--mutants]`.
 
 ## 7. Honest limits
 

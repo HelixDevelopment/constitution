@@ -1,0 +1,11 @@
+✅ C1 pristine engine (control): VERDICT: PASS (exit 0) as required
+✅ M1 repeatable creation removed (mkdir -p -> mkdir: second run EEXISTs): VERDICT: FAIL (exit 1) as required
+✅ M2 no-op marker removed: VERDICT: FAIL (exit 1) as required
+✅ M3 existence guard removed (work reapplied unconditionally): VERDICT: FAIL (exit 1) as required
+✅ M4 unparsable body (cannot run twice at all): VERDICT: FAIL (exit 1) as required
+✅ M5 benign comment appended (control): VERDICT: PASS (exit 0) as required
+✅ M6 empty bootstrap (needle absent): VERDICT: BLIND (exit 2) as required
+✅ M7 bootstrap missing: VERDICT: BLIND (exit 2) as required
+----------------------------------------------------------------------
+✅ CM-MULTITRACK-BOOTSTRAP-IDEMPOTENT mutation test: PASS — 8/8 cases as required (4 mutants caught, 2 controls, 2 needle cases)
+VERDICT: PASS

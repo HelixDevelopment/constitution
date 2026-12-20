@@ -23,6 +23,9 @@ Usage: python3 -I tests/sync/test_mutations.py [--only M07,K12] [--gate-only | -
 Exit 0 all killed or equivalent, 1 a survivor / harness error, 2 usage.
 Runs suites sequentially at the caller's priority (run it under `nice -n 10`); scratch under $TMPDIR.
 """
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():  # noqa: SIM905 -- the census detects this exact form
+    _ge_os.environ.pop(_ge_v, None)
 import os
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 import shutil
@@ -148,7 +151,7 @@ MUTANTS = [
     # reads a string holding the whole call as an unguarded call and still reports it on this line after printing
     # its audited allow marker as ALLOWED (measured 2026-11-13; the same text failed the gate at the base commit). The value is
     # the same string; the engine's own call stays guarded (pgid > 1).
-    ('M32', 'timeout does not kill the process group', 'os.killpg(pgid, sig)', 'pass', ['unit', 'chaos']),
+    ('M32', 'timeout does not kill the process group', 'os.killpg(pgid, sig)', 'pass', ['unit', 'chaos']),  # killpg-gate:allow mutation anchor text: the engine call this mutant removes, not a call
     ('M33', 'failed fetch not reported unreachable',
      'if rem.get("fetch") in ("failed", "timeout", "no-answer"):',
      'if False:', ['unit', 'chaos']),

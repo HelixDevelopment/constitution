@@ -1,0 +1,4 @@
+# run 1 test_host_capacity start 2026-12-15T13:31:21Z head bb80306b762674e8a6a993dbad613c4e6d793bd9 loadavg 4.55 6.86 12.12 5/2074 2387285
+# command: bash scripts/lib/test_host_capacity.sh
+host_capacity: 185 passed, 0 failed
+# exit=0 end 2026-12-15T13:31:27Z

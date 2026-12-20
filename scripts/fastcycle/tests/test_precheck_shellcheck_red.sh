@@ -44,6 +44,20 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
+# host-adaptive shellcheck memory cap (2026-12-09): the expected cap is computed INDEPENDENTLY here (review F15:
+# never from the function under test) = min(8192, 60% of min(MemTotal, the smallest cgroup v2 memory.max/high))
+MEMCAP=$(
+  t=$(awk '$1=="MemTotal:"{print $2}' /proc/meminfo)
+  rel=$(sed -n 's/^0:://p' /proc/self/cgroup 2>/dev/null); d="/sys/fs/cgroup${rel}"
+  while [ -n "$rel" ] && [ -d "$d" ]; do
+    for f in memory.max memory.high; do
+      v=$(cat "$d/$f" 2>/dev/null) || continue
+      case "$v" in max) ;; *[!0-9]*|'') echo unreadable; exit 0 ;; *) [ $((v / 1024)) -lt "$t" ] && t=$((v / 1024)) ;; esac
+    done
+    [ "$d" = /sys/fs/cgroup ] && break; d="${d%/*}"
+  done
+  c=$((t * 60 / 100 / 1024)); [ "$c" -gt 8192 ] && c=8192  # host-limit: test-fixture independent oracle of the 8192 clamp
+  echo "$c")
 FC=$(cd "$HERE/.." && pwd)
 REVIEW="$FC/review"
 FAIL=0; PASS=0
@@ -226,9 +240,9 @@ export HOME="$OLDHOME"; unset SHELLCHECK_OPTS XDG_CONFIG_HOME
 [ "$RC" -eq 1 ] && [ "$(rules)" = "['SC2086']" ] \
     && ok "E1 env scrub: SHELLCHECK_OPTS=--exclude, a HOME and an XDG shellcheckrc with disable=all cannot hide SC2086" \
     || bad "E1 env scrub: rc=$RC rules=$(rules)"
-E1T=$(sc '(e["tool"]["argv"][0], "MemoryMax=8192M" in e["tool"]["argv"], "MemorySwapMax=0" in e["tool"]["argv"], "--norc" in e["tool"]["argv"], e["tool"]["argv"][-1], bool(e["tool"]["version"]), e["tool"]["timeout_s"], e["tool"]["memory_cap_mib"], e["tool"]["max_lines"], d["provenance"]["shellcheck_version"] == e["tool"]["version"], d["provenance"]["shellcheck_params"] == {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": 8192, "max_lines": 10000}, e["tool"].get("test_mode"), e["tool"]["total_budget_s"])')
-[ "$E1T" = "('systemd-run', True, True, True, '-', True, 60, 8192, 10000, True, True, True, 3600)" ] \
-    && ok "E1b evidence: systemd-run scope cap argv (MemoryMax=8192M, MemorySwapMax=0), --norc, stdin, version + the exact shellcheck parameters in provenance (GR12), 60 s budget, caps, the 3600 s batch budget and TEST MODE are recorded" \
+E1T=$(sc '(e["tool"]["argv"][0], "MemoryMax='"$MEMCAP"'M" in e["tool"]["argv"], "MemorySwapMax=0" in e["tool"]["argv"], "--norc" in e["tool"]["argv"], e["tool"]["argv"][-1], bool(e["tool"]["version"]), e["tool"]["timeout_s"], e["tool"]["memory_cap_mib"], e["tool"]["max_lines"], d["provenance"]["shellcheck_version"] == e["tool"]["version"], d["provenance"]["shellcheck_params"] == {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": '"$MEMCAP"', "max_lines": 10000}, e["tool"].get("test_mode"), e["tool"]["total_budget_s"])')  # host-limit: test-fixture expected provenance of the gate defaults DEFAULT_SC_TIMEOUT and DEFAULT_EXCEPTION_TIMEOUT
+[ "$E1T" = "('systemd-run', True, True, True, '-', True, 60, $MEMCAP, 10000, True, True, True, 3600)" ] \
+    && ok "E1b evidence: systemd-run scope cap argv (MemoryMax=${MEMCAP}M, MemorySwapMax=0), --norc, stdin, version + the exact shellcheck parameters in provenance (GR12), 60 s budget, caps, the 3600 s batch budget and TEST MODE are recorded" \
     || bad "E1b evidence: $E1T"
 
 new_case e2; base; wh pkg/a.sh '#!/bin/sh\necho $1\n'; wh pkg/.shellcheckrc 'disable=all\n'; wh .shellcheckrc 'disable=all\n'; head; gate
@@ -875,7 +889,7 @@ mutant GR9 '        if rpath in rows:=>>        if False:' m_l25
 mutant GR10 '    if declared is not None and not set(declared) <= set(rels):=>>    if False:' m_b8
 mutant GR11 'set(rel.split("/")[:-1]) & set(_VENDORED_DIRS)=>>set(rel.split("/")) & set(_VENDORED_DIRS)' m_l26
 mutant GR12 '                      "shellcheck_params": ctx.get("shellcheck_params"),=>>                      "shellcheck_params": None,' m_e1p \
-    'd["provenance"]["shellcheck_params"] != {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": 8192, "max_lines": 10000}'
+    'd["provenance"]["shellcheck_params"] != {"timeout_s": 60, "exception_timeout_s": 900, "memory_cap_mib": '"$MEMCAP"', "max_lines": 10000}'  # host-limit: test-fixture expected provenance of the gate defaults DEFAULT_SC_TIMEOUT and DEFAULT_EXCEPTION_TIMEOUT
 mutant M31 '_CANON_DIRECTIVE_RE = re.compile(r"(?<![^\s;&|()`])#"=>>_CANON_DIRECTIVE_RE = re.compile(r"^#"<AND>    if noncanon:=>>    if False:' 'm_d8 a'
 mutant M32 '    if noncanon:=>>    if False:<AND>_CANON_DIRECTIVE_RE = re.compile(r"(?<![^\s;&|()`])#"=>>_CANON_DIRECTIVE_RE = re.compile(r"(?<![^\s])#"' 'm_d8 b'
 mutant M33 '        bl = sorted(c for c in d["disable_codes"] if c in BLOCKING_INFO_RULES or c in suppressed_codes)=>>        bl = sorted(c for c in d["disable_codes"] if c in BLOCKING_INFO_RULES)' m_d10 \

@@ -122,18 +122,67 @@ def run(cmd, cwd, timeout):
             )
         except FileNotFoundError:
             return -2, b"", f"missing binary: {cmd[0]}".encode(), time.time() - t0
+        # Read the group id NOW, while the child is unreaped (a zombie still has its pgid and its pid
+        # cannot be reused). Read after wait(), the child is gone, getpgid raises and a grandchild left in
+        # the group is never killed (review r2 of vehicle/gates-main F11).
+        # For our own unreaped child this read cannot fail on Linux. If it does, nothing is tolerated
+        # (review r3 N2): going on without the group id would skip the group kill below silently and leak a
+        # grandchild. Fail closed (§11.4.252): start_new_session=True made the child a session leader, whose
+        # group id is its own pid and cannot change, so that group is killed, the child is reaped, and the
+        # error is raised.
         try:
-            rc = p.wait(timeout=timeout)
-            timed_out = False
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            rc = -9
-        with contextlib.suppress(ProcessLookupError, PermissionError):
-            os.killpg(
-                os.getpgid(p.pid), 9
-            )  # reap the whole group: a surviving grandchild holds the pipes
-        if timed_out:
+            pgid = os.getpgid(p.pid)
+        except OSError:
+            lead = p.pid
+            try:
+                if isinstance(lead, int) and lead > 1 and lead != os.getpgrp():
+                    with contextlib.suppress(ProcessLookupError):  # guardrails:allow the group already exited; nothing left to signal
+                        os.killpg(lead, 9)
+            finally:
+                p.kill()
+                p.wait()
+            raise
+        # Wait for the child WITHOUT reaping it (WNOWAIT), so that its pid, which is the group id, stays ours until
+        # the group has been signalled: once a child is reaped its pid can be reused, and an unrelated process that
+        # took it and made itself a group leader would receive the kill below (review r3 of vehicle/gates-main, nit;
+        # fixed in round 4). Popen.wait() reaps, so it is called only after the signal.
+        if not hasattr(os, "waitid"):
+            # Every platform this bench runs on (Linux) has os.waitid; on one without it the pid-reuse window
+            # cannot be closed here, and run() refuses rather than signal a group it can no longer prove is ours.
+            p.kill()
             p.wait()
+            raise RuntimeError("os.waitid is not available: run() cannot signal the child's group safely")
+        deadline = time.monotonic() + timeout
+        timed_out = False
+        while os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is None:
+            if time.monotonic() >= deadline:
+                timed_out = True
+                break
+            time.sleep(0.05)
+        # Reap the whole group: a surviving grandchild holds the pipes.
+        # §11.4.263: never signal pgid <= 1 (killpg(1, sig) == kill(-1, sig)),
+        # and never our own group.
+        # A group that has already exited is the normal case (nothing left to signal). Any other failure,
+        # PermissionError included, is not tolerated: it raises (fail closed, §11.4.252), after the direct
+        # child is killed and reaped so no running child is left behind the error (review r3).
+        # A group id that fails the guard cannot be our session-leader child's (its group id is its own pid, > 1
+        # and not ours). That is never skipped silently (review r4): the child is killed by pid, reaped, and an
+        # error is raised, because a grandchild may be left that this function can no longer reach.
+        if isinstance(pgid, int) and pgid > 1 and pgid != os.getpgrp():
+            try:
+                with contextlib.suppress(ProcessLookupError):  # guardrails:allow the group already exited; nothing left to signal
+                    os.killpg(pgid, 9)
+            except OSError:
+                p.kill()
+                p.wait()
+                raise
+        else:
+            p.kill()
+            p.wait()
+            raise RuntimeError("refusing to signal process group %r: not the child's own group (§11.4.263)" % (pgid,))
+        rc = p.wait()
+        if timed_out:
+            rc = -9
         fo.seek(0)
         out = fo.read()
         fe.seek(0)

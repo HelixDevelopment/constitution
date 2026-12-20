@@ -1,0 +1,4 @@
+old rc=0 lines=1
+validate: OK — 666 items, all invariants satisfied
+new rc=0 lines=1
+validate: OK — 666 items, all invariants satisfied

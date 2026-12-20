@@ -1,0 +1,27 @@
+# head=031b762b9e91404fd5ade22767b3acbf0d35c16c clean=0 start=2026-12-16T03:30:01Z load_start=5.81
+# cmd: bash scripts/gates/cm_reopens_doc_exists_when_count_gt_zero_mutation_test.sh
+  ✅ G1 golden-good: a reopened item carrying its document => exit 0
+  ✅ G2 mutation: the per-item document deleted => exit 1
+  ✅ G2 names the item (MISSING-DOC RB-100)
+  ✅ G3 mutation: a 6-byte stub document => exit 1
+  ✅ G3 names the class (DEGENERATE-DOC)
+  ✅ G4 mutation: the document never names its own id => exit 1
+  ✅ G4 names the class (WRONG-ITEM)
+  ✅ G4b mutation: a document naming only RB-1000 never names RB-100 => exit 1, WRONG-ITEM
+  ✅ G4c mutation: a document naming only XRB-100 never names RB-100 => exit 1, WRONG-ITEM
+  ✅ G4d mutation: a document naming only ZRB-1009 never names RB-100 => exit 1, WRONG-ITEM
+  ✅ G4e mutation: RB-1.0's document naming only RB-100 => exit 1, WRONG-ITEM (metacharacter literal)
+  ✅ G4f negative: RB-100 written only as '(RB-100).' and '[RB-100]:' still names the item => exit 0
+  ✅ G5 polarity: a history with no reopen event => exit 0 (measured zero)
+  ✅ G6 ratchet: debt the baseline declares => exit 0 (disclosed)
+  ✅ G6 still DISCLOSES the debt
+  ✅ G7 ratchet: a NEW identity (RB-200) beyond the baseline => exit 1
+  ✅ G7 names the new identity (NEW-DEBT RB-200)
+  ✅ G8 false-null: an EMPTY history table => exit 2 BLIND, never a vacuous PASS
+  ✅ G9 no-registry: a tree tracking no workable items => exit 3 SKIP, never PASS
+  ✅ L1 live: the real repository PASSes (reopen debt disclosed by its checked-in baseline)
+  ✅ M1 gate mutant killed: removing MISSING-DOC detection changes the verdict (exit 2), so G2 detects it
+  ✅ M2 gate mutant killed: an always-reporting census trips the needle guard (polarity (b)) and exits 2
+
+  22/22 cases GREEN — the gate is pair-mutation-proven (§1.1)
+rc=0 secs=4 load_start=5.81 load_end=5.90

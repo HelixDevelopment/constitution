@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -388,7 +388,7 @@
+ while IFS=$(printf '\037') read -r tag id rule kind runner paired notes args _dot || [ -n "${tag:-}" ]; do
+     if [ "$tag" = "BAD" ]; then
+         # BAD record: id=line number, rule=the row's check_id (may be empty), kind=reason
+-        n_checks=$((n_checks + 1)); n_blind=$((n_blind + 1))
++        n_checks=$((n_checks + 1))
+         printf 'bad-line-%s\n' "$id" >> "$RAN_IDS"
+         bad_name="${rule:-line$id}"
+         [ "$QUIET" -eq 1 ] || printf '%-34s %-6s %s\n' "$bad_name" "BLIND" "malformed registry row ($kind)"

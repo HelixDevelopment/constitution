@@ -7,6 +7,7 @@
 # Side-effects: writes only inside a mktemp -d directory, removed on exit.
 # Dependencies: bash 4.4+, grep, sed, mktemp.
 # Cross-references: check.sh (the guard), docs/Issues.md CON-111 CON-272 CON-428.
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -62,7 +63,7 @@ run_mutant m6-pair-section-removed 'sed -i "s/The RED\/GREEN pair/Notes/; /^| | 
 # M7 CON-271: drop the rule sentence from the PR delivery guide
 run_mutant m7-roadmap-token-rule-removed 'sed -i "/must be a real item id\|must be a real item id/d; /documentation-only\|Documentation-only/d; /none-doc-only/d" docs/guides/pr_delivery_task_guide.md'
 # M8 CON-008: drop the documented limit from the killpg guard guide
-run_mutant m8-killpg-limit-removed 'sed -i "/not recorded in \`.gitmodules\`/d; /Decision recorded (2026-12-06)/d" docs/scripts/cm_killpg_pgid_guard.md'
+run_mutant 'm8-killpg-limit-removed' 'sed -i "/not recorded in \`.gitmodules\`/d; /Decision recorded (2026-12-06)/d" docs/scripts/cm_killpg_pgid_guard.md'
 # M9 CON-399: drop the recorded decision from the register
 run_mutant m9-con399-decision-removed 'sed -i "/Decision recorded (round 2, re-affirmed/d" docs/qa/engine_created_at_2026_11_13/round2/follow_up_register.md'
 # M10 CON-429: put the fixed-count wording back in the guide

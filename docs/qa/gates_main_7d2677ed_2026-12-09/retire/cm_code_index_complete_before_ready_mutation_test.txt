@@ -1,0 +1,14 @@
+MUTATION-TEST: OK   M1 complete index PASSes (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: OK   M2 state!=complete (rc=1, cited 'VERIFY index_state FAIL')
+MUTATION-TEST: OK   M3 pending>0 (rc=1, cited 'VERIFY pending_zero FAIL')
+MUTATION-TEST: OK   M4 missing idx_unresolved_status (rc=1, cited 'idx_unresolved_status FAIL')
+MUTATION-TEST: OK   M5 files==0 (rc=1, cited 'VERIFY files_nonzero FAIL')
+MUTATION-TEST: OK   M6 count outside tolerance (rc=1, cited 'VERIFY files_vs_expected FAIL')
+MUTATION-TEST: OK   M7 files != index_files_accounted (rc=1, cited 'VERIFY files_eq_accounted FAIL')
+MUTATION-TEST: OK   M8 no index in scope (rc=3, cited 'VERDICT: SKIP')
+MUTATION-TEST: OK   M9 corrupt index is BLIND (rc=2, cited 'VERDICT: BLIND')
+MUTATION-TEST: OK   M10 missing helper is BLIND, not PASS (rc=2)
+MUTATION-TEST: OK   M11 restore returns to PASS (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: OK   M12 real repository definitive verdict (rc=3)
+
+MUTATION-TEST: RESULT: every sub-case behaved as required — CM-CODE-INDEX-COMPLETE-BEFORE-READY is load-bearing

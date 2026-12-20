@@ -1,0 +1,20 @@
+# head=031b762b9e91404fd5ade22767b3acbf0d35c16c clean=0 start=2026-12-16T03:29:59Z load_start=5.81
+# cmd: bash scripts/gates/cm_protected_regression_spec_gate_mutation_test.sh
+ok 1 — SKIP — no PROTECTED-SPEC tag and no regression/ subject (rc=3)
+ok 2 — golden-good — id resolves, tag deliberate, CODEOWNERS covers the path (rc=0)
+ok 3 — control needle — untagged neighbour tests do not trigger rejection (rc=0)
+ok 4 — mutation unresolved — tag names a debt nothing tracks (rc=1)
+ok 5 — mutation id-suffix — the tracker names only ATM-1010, the tag ATM-101 (rc=1)
+ok 6 — mutation id-prefix — the tracker names only XATM-101, the tag ATM-101 (rc=1)
+ok 7 — mutation id-both — the tracker names only ZATM-1019, the tag ATM-101 (rc=1)
+ok 8 — negative id-boundary — ATM-101 written only as '(ATM-101).' and '[ATM-101]:' still resolves (rc=0)
+ok 9 — mutation malformed — tag id is not <KEY>-NNN (rc=1)
+ok 10 — mutation codeowners-absent — protected tests require no reviewer (rc=1)
+ok 11 — mutation uncovered — no owner-bearing rule covers tests/ (rc=1)
+ok 12 — mutation ownerless — the covering rule designates no reviewer (rc=1)
+ok 13 — mutation blanket — every test file tagged voids the discipline (rc=1)
+ok 14 — guard — an ambient CM_PROTECTED_MAX_RATIO without HELIX_TEST_MODE=1 is IGNORED (defaults used) (rc=1)
+ok 15 — restore — resolvable id restored, gate PASSes again (rc=0)
+-----
+mutation test: 15 passed, 0 failed
+rc=0 secs=2 load_start=5.81 load_end=5.81

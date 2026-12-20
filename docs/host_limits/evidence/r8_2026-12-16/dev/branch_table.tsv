@@ -1,0 +1,260 @@
+file	line	marker	status	spots	killed	other	disposition
+scripts/lib/host_capacity.sh	98	return-nonzero	added	3	3	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: binding: bad input '1 5792:6000 1234567890123456789' exit 2: got '0' want '2' 22s
+scripts/lib/host_capacity.sh	104	notice	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 N9 scale fallback without a notice: 22s
+scripts/lib/host_capacity.sh	116	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: cgroup walk: no root -> exit 2: got '0' want '2' 23s
+scripts/lib/host_capacity.sh	117	return-nonzero	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk:117 a relative path without a leading / -> exit 2: got 'rc=0 out=' wa
+scripts/lib/host_capacity.sh	118	return-nonzero	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: cgroup walk: unknown selector -> exit 2: got '0' want '2' 21s
+scripts/lib/host_capacity.sh	126	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a mode-000 memory.max is refused by the mode check even when the rea
+scripts/lib/host_capacity.sh	127	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a read of memory.max that fails after printing its digits -> exit 2 
+scripts/lib/host_capacity.sh	128	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: cgroup walk: malformed limit file -> exit 2 (never guessed): got '1' want '2' 21s
+scripts/lib/host_capacity.sh	133	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a mode-000 memory.current is refused by the mode check even when the
+scripts/lib/host_capacity.sh	134	return-nonzero,or-fallback	added	4	4	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a read of memory.current that fails after printing its digits -> exi
+scripts/lib/host_capacity.sh	140	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: property (bash): hc_cg_walk equals the oracle on every case x selector: got '6' want '0' 
+scripts/lib/host_capacity.sh	146	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a mode-000 cpu.max is refused by the mode check even when the read t
+scripts/lib/host_capacity.sh	148	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a read of cpu.max that fails after printing its digits -> exit 2 (ne
+scripts/lib/host_capacity.sh	150	return-nonzero	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: cpu.max with a second line is malformed -> exit 2: got '0' want '2' 23s
+scripts/lib/host_capacity.sh	153	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: live measures: a malformed cpu.max fails only the core count: got 'total_rc=0 pids=5792:6
+scripts/lib/host_capacity.sh	154	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: property (bash): hc_cg_walk equals the oracle on every case x selector: got '4' want '0' 
+scripts/lib/host_capacity.sh	155	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk:155 a zero cpu quota rounds to 0 CPUs and is floored at 1: got 'rc=0 
+scripts/lib/host_capacity.sh	162	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a mode-000 pids.max is refused by the mode check even when the read 
+scripts/lib/host_capacity.sh	163	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a read of pids.max that fails after printing its digits -> exit 2 (n
+scripts/lib/host_capacity.sh	165	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: cgroup walk: malformed pids.max -> exit 2: got '1' want '2' 23s
+scripts/lib/host_capacity.sh	166	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a mode-000 pids.current is refused by the mode check even when the r
+scripts/lib/host_capacity.sh	167	return-nonzero,or-fallback	added	4	4	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_cg_walk: a read of pids.current that fails after printing its digits -> exit 
+scripts/lib/host_capacity.sh	168	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: cgroup walk: pids over the limit floors at 0: got '5792:6000,7:16384' want '5792:6000,0:1
+scripts/lib/host_capacity.sh	186	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table _hc_cg_live_at: fewer than two arguments -> exit 2: got ' rc=1' want ' rc=2' 28s
+scripts/lib/host_capacity.sh	188	or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table _hc_cg_live_at: no cgroup file -> no limit (max max max max): got 'max max max m
+scripts/lib/host_capacity.sh	190	or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table _hc_cg_live_at: no 0:: line (cgroup v1) -> max max max max: got 'max max max max
+scripts/lib/host_capacity.sh	198	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash cores: nproc fails, no output -> rc 2: got 'rc=0 out=4' want 'rc=2 out=' 21
+scripts/lib/host_capacity.sh	199	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash cores: nproc fails, no output -> rc 2: got 'rc=0 out=' want 'rc=2 out=' 21s
+scripts/lib/host_capacity.sh	200	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash cores: cpu walk prints a field then fails -> rc 2: got 'rc=0 out=2' want 'r
+scripts/lib/host_capacity.sh	202	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: measures: a non-numeric walk field is refused (exit 2), never forwarded: got 't=2 a=2 z c
+scripts/lib/host_capacity.sh	203	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: live measures: a malformed pids.max fails only the pids measurement: got 'total_rc=0 avai
+scripts/lib/host_capacity.sh	210	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash hc_measure_mem_total_kb: MemTotal empty -> rc 2: got 'rc=0 out=4194304' wan
+scripts/lib/host_capacity.sh	211	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash hc_measure_mem_total_kb: memory walk prints its fields then fails -> rc 2: 
+scripts/lib/host_capacity.sh	213	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: measures: a non-numeric walk field is refused (exit 2), never forwarded: got 'x t=0 a=2 c
+scripts/lib/host_capacity.sh	214	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: RV5-11 measures: total / avail / cores are capped by the cgroup chain: got '33554432 1048
+scripts/lib/host_capacity.sh	220	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash hc_measure_mem_avail_kb: MemAvailable empty -> rc 2: got 'rc=0 out=4194304'
+scripts/lib/host_capacity.sh	221	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash hc_measure_mem_avail_kb: memory walk prints its fields then fails -> rc 2: 
+scripts/lib/host_capacity.sh	223	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: measures: a non-numeric walk field is refused (exit 2), never forwarded: got 't=2 y a=0 c
+scripts/lib/host_capacity.sh	224	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: HELIX_JOBS=500 capped by the live memory bound (got 1): got '3' want '0' 21s
+scripts/lib/host_capacity.sh	231	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash pids: walk prints levels then fails -> rc 2: got 'rc=0 out=100:200' want 'r
+scripts/lib/host_capacity.sh	233	return-nonzero	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: measures: a non-numeric walk field is refused (exit 2), never forwarded: got 't=2 a=2 c=2
+scripts/lib/host_capacity.sh	241	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash nproc limit: no limits line -> ulimit -u: got 'rc=2 out=' want 'rc=0 out=77
+scripts/lib/host_capacity.sh	242	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash nproc limit: neither source answers -> rc 2: got 'rc=0 out=' want 'rc=2 out
+scripts/lib/host_capacity.sh	247	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash threads: ps prints lines then fails -> rc 2: got 'rc=0 out=2' want 'rc=2 ou
+scripts/lib/host_capacity.sh	248	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash threads: ps prints nothing -> rc 2: got 'rc=0 out=1' want 'rc=2 out=' 23s
+scripts/lib/host_capacity.sh	254	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash load: non-numeric -> rc 2: got 'rc=0 out=' want 'rc=2 out=' 21s
+scripts/lib/host_capacity.sh	257	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash hc_measure_disk_free_bytes: df non-numeric -> rc 2: got 'rc=0 out=abc' want
+scripts/lib/host_capacity.sh	258	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash hc_measure_disk_total_bytes: df non-numeric -> rc 2: got 'rc=0 out=abc' wan
+scripts/lib/host_capacity.sh	264	return-nonzero,or-fallback	added	4	4	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table derive refuses: hc_derive_ceiling_kb|1234567890123456789 -> rc 2: got 'rc=0 out=
+scripts/lib/host_capacity.sh	270	return-nonzero,or-fallback	added	4	4	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table derive refuses: hc_derive_reserve_cores|1234567890123456789 -> rc 2: got 'rc=0 o
+scripts/lib/host_capacity.sh	276	return-nonzero,or-fallback	added	4	4	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table derive refuses: hc_derive_thread_reserve|120000|1234567890123456789 -> rc 2: got
+scripts/lib/host_capacity.sh	277	or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: overflow: unlimited thread reserve saturates (cores clamped at 10^15): got '6399999999999
+scripts/lib/host_capacity.sh	280	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table derive refuses: hc_derive_thread_reserve||4 -> rc 2: got 'rc=0 out=0' want 'rc=2
+scripts/lib/host_capacity.sh	293	return-nonzero,or-fallback	added	4	4	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table derive refuses: hc_derive_pids_binding|1234567890123456789|max -> rc 2: got 'rc=
+scripts/lib/host_capacity.sh	294	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: binding: bad input '1 5792:6000 x' exit 2: got '1' want '2' 37s
+scripts/lib/host_capacity.sh	295	return-nonzero	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: jobs bad pids level list '5792:6000,' exit 2: got '3' want '2' 23s
+scripts/lib/host_capacity.sh	299	return-nonzero	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: jobs bad pids level list '100:' exit 2: got '3' want '2' 29s
+scripts/lib/host_capacity.sh	301	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: jobs bad pids level list '-5:6000' exit 2: got '3' want '2' 32s
+scripts/lib/host_capacity.sh	302	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: jobs bad pids level list '100:0' exit 2: got '3' want '2' 21s
+scripts/lib/host_capacity.sh	303	return-nonzero,or-fallback	added	2	0	2	ARGUED fall through (|| return N -> || :)/rc N -> 0: unreachable: _l and _c are already checked numeric and >= 1 on the lines above, so hc_derive_thread_reserve cannot fail here
+scripts/lib/host_capacity.sh	308	return-nonzero,or-fallback	added	2	0	2	ARGUED fall through (|| return N -> || :)/rc N -> 0: unreachable: an empty or comma-edged level list returns 2 above, and every level either returns 2 or sets _out
+scripts/lib/host_capacity.sh	317	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_derive_jobs refuses: 1|1|1|1|unlimited -> rc 2: got 'rc=1 out=' want 'rc=2 ou
+scripts/lib/host_capacity.sh	318	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_derive_jobs refuses: 1|x|1|1|unlimited|0 -> rc 2: got 'rc=3 out=1' want 'rc=2
+scripts/lib/host_capacity.sh	320	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_derive_jobs refuses: 1|1|1|1|unlimited|0|1234567890123456789 -> rc 2: got 'rc
+scripts/lib/host_capacity.sh	321	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table hc_derive_jobs refuses: 1|1|0|1|unlimited|0 -> rc 2: got 'rc=1 out=' want 'rc=2 
+scripts/lib/host_capacity.sh	322	return-nonzero	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: jobs: a 9th argument other than nocpu exit 2: got '0' want '2' 21s
+scripts/lib/host_capacity.sh	329	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table jobs: 1 core -> the CPU bound falls back to 1 job: got 'rc=0 out=7' want 'rc=0 o
+scripts/lib/host_capacity.sh	333	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: jobs bad nproc limit exit 2: got '1' want '2' 21s
+scripts/lib/host_capacity.sh	338	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: jobs bad pids level list 'bogus' exit 2: got '3' want '2' 22s
+scripts/lib/host_capacity.sh	345	return-nonzero	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: weak over-commit prints 1 pj=8388608: got '2' want '1' 22s
+scripts/lib/host_capacity.sh	350	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table derive refuses: hc_derive_timeout_scale_pct|4|x -> rc 2: got 'rc=0 out=1000' wan
+scripts/lib/host_capacity.sh	351	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: bad timeout input '0 0' exit 2: got '0' want '2' 22s
+scripts/lib/host_capacity.sh	360	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: scaled timeout bad base exit 2: got '0' want '2' 22s
+scripts/lib/host_capacity.sh	362	or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: scaled timeout base saturates at 1e15 (no int64 wrap): got '9999999999999990' want '10000
+scripts/lib/host_capacity.sh	368	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table derive refuses: hc_derive_mem_floor_kb|x|1000 -> rc 2: got 'rc=0 out=x' want 'rc
+scripts/lib/host_capacity.sh	369	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table derive refuses: hc_derive_mem_floor_kb|10|x -> rc 2: got 'rc=0 out=10' want 'rc=
+scripts/lib/host_capacity.sh	371	return-nonzero	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: weak memfloor<=ceiling: 33554432 > 2516582 22s
+scripts/lib/host_capacity.sh	377	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: disk floor bad write exit 2: got '0' want '2' 21s
+scripts/lib/host_capacity.sh	388	override-var	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 HELIX_TIMEOUT_SCALE='099' -> 200: got '99' want '200' 21s
+scripts/lib/host_capacity.sh	389	override-var	added	3	3	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: scale override capped at x10: got '999' want '1000' 21s
+scripts/lib/host_capacity.sh	391	or-fallback,notice	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 RH-5 scale with cores unmeasurable is exactly 100, rc 0: got '101 rc=0' want '100 rc=0
+scripts/lib/host_capacity.sh	392	or-fallback,notice	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 RH-18 load unmeasurable -> load 0 (cores 2 -> 200): got '1000' want '200' 22s
+scripts/lib/host_capacity.sh	398	return-nonzero,or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash hc_timeout: a refused base never measures the scale (no NOTICE): got 'host_
+scripts/lib/host_capacity.sh	409	or-fallback,notice	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 RH-6 hc_measure_cores unmeasurable -> exactly 1 job, rc 0 (override not applied): got 
+scripts/lib/host_capacity.sh	410	or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: hc_jobs under set -e returns 3: got '7' want '3' 21s
+scripts/lib/host_capacity.sh	411	or-fallback	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: hc_jobs under set -e prints 1: got '2' want '1' 21s
+scripts/lib/host_capacity.sh	412	override-var	added	2	2	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 RH-17 HELIX_JOBS='0' -> 3: got '0' want '3' 22s
+scripts/lib/host_capacity.sh	413	override-var	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: HELIX_JOBS may exceed the CPU-reserve bound (documented DATA) when memory/threads/pids al
+scripts/lib/host_capacity.sh	416	or-fallback	added	1	0	1	ARGUED fallback value changed: unreachable: the nocpu call takes the same measured arguments as the call above, which succeeded, and nocpu drops a bound, it never adds a refusal
+scripts/lib/host_capacity.sh	422	exit-nonzero,or-fallback	added	1	1	0	every spot KILLED; first failing check: test_host_capacity rc 1: FAIL: r7 table bash hc_ceiling_kb: total prints digits then fails -> rc 2: got 'rc=0 out=' want
+scripts/fastcycle/review/lib/precheck_pack_run.py	30	fallback-word	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	49	fallback-word	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	205	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	207	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	215	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	218	raise	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	219	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	221	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	229	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	230	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	236	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	257	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	267	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	288	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	340	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	343	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	351	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	354	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	358	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	369	fallback-word	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	456	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	543	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	699	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	715	except	added	-	-	-	R7-P6 (the return becomes 0, not None), R7-P8 (handler narrowed to ValueError)
+scripts/fastcycle/review/lib/precheck_pack_run.py	716	return-error	added	-	-	-	R7-P6 / R7-P7 (the no-chain exits return exactly None)
+scripts/fastcycle/review/lib/precheck_pack_run.py	718	return-error	added	-	-	-	R7-P6 / R7-P7 (the no-chain exits return exactly None)
+scripts/fastcycle/review/lib/precheck_pack_run.py	728	raise	added	-	-	-	R7-P9 (a malformed limit value is skipped instead of raised)
+scripts/fastcycle/review/lib/precheck_pack_run.py	747	except	added	-	-	-	R7-P1, R7-P2, R7-P3 (each exception type dropped from the handler)
+scripts/fastcycle/review/lib/precheck_pack_run.py	798	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	801	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	805	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	806	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	818	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	825	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	846	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	899	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1009	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1035	override-env	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1056	override-env	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1058	override-env	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1075	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1082	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1094	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1101	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1107	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1108	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1109	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1110	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1116	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1118	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1121	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1122	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1124	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1127	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1137	override-env	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1144	override-env	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1147	override-env	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1163	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1170	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1308	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1336	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1344	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1389	raise	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1391	raise	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1396	raise	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1435	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1451	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1466	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1478	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1542	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1570	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1597	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1632	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1726	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1805	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1818	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1821	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1865	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1875	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	1877	blind-or-fail	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2016	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2056	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2108	fallback-word	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2271	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2275	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2293	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2296	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2300	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2304	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2308	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2311	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2319	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2325	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2331	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2400	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2411	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2433	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2434	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2441	except	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2443	return-error	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/fastcycle/review/lib/precheck_pack_run.py	2447	sys-exit	pre-existing	-	-	-	pre-existing on main a420d8c7, not changed by this vehicle, not swept (owed, findings row 19)
+scripts/host_limits/scan_host_literals.py	24	override-env	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	33	override-env	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	66	blind-or-fail	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	68	blind-or-fail	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	78	blind-or-fail	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	518	return-error	added	1	1	0	every spot KILLED; first failing check: selftest rc 2: VERDICT: BLIND (scanner error: AttributeError: 'NoneType' object has no attribute 'group') 0s
+scripts/host_limits/scan_host_literals.py	652	blind-or-fail	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	667	except	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	999	raise	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1002	raise	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1010	fallback-word	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	1012	blind-or-fail	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	1019	return-error	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL legacy: four fields refused 1s
+scripts/host_limits/scan_host_literals.py	1021	return-error	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL legacy: a repeated row refused 1s
+scripts/host_limits/scan_host_literals.py	1031	blind-or-fail	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	1039	return-error	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL base_counts: cat-file exit != 0 is BLIND 1s
+scripts/host_limits/scan_host_literals.py	1044	return-error	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL base_counts: answer ends early is BLIND 1s
+scripts/host_limits/scan_host_literals.py	1051	return-error	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL base_counts: a tree is BLIND 1s
+scripts/host_limits/scan_host_literals.py	1056	return-error	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL base_counts: a short blob is BLIND 1s
+scripts/host_limits/scan_host_literals.py	1060	except	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: Traceback (most recent call last): 1s
+scripts/host_limits/scan_host_literals.py	1066	return-error	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL base_counts: an oversize changed base blob is BLIND 1s
+scripts/host_limits/scan_host_literals.py	1086	except	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL write_baseline: no old file -> the header and the rows 1s
+scripts/host_limits/scan_host_literals.py	1111	blind-or-fail	added	0	0	0	no spot (prose, comment or a branch with nothing to mutate)
+scripts/host_limits/scan_host_literals.py	1114	sys-exit	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL usage: --no-such-option -> exit 64, nothing on stdout, the reason on stderr 1s
+scripts/host_limits/scan_host_literals.py	1122	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1123	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1125	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1126	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1128	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1129	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1133	except	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 6
+scripts/host_limits/scan_host_literals.py	1134	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 6
+scripts/host_limits/scan_host_literals.py	1135	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1150	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1164	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1165	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2
+scripts/host_limits/scan_host_literals.py	1169	except	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1170	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1171	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2
+scripts/host_limits/scan_host_literals.py	1175	except	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1178	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1180	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2
+scripts/host_limits/scan_host_literals.py	1188	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1195	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1196	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2
+scripts/host_limits/scan_host_literals.py	1201	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1208	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 2 0 2 2e 2 2 2 2 2 2 2 2 2 2 2 2 2u 64 2 0 2 2 2 2 0 2 2 2 2 2 0 0 2 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1210	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 2 0 2 2e 2 2 2 2 2 2 2 2 2 2 2 2 2u 64 2 0 2 2 2 2 0 2 2 2 2 2 0 0 2 0 2m 64 
+scripts/host_limits/scan_host_literals.py	1229	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD  cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64
+scripts/host_limits/scan_host_literals.py	1236	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 6
+scripts/host_limits/scan_host_literals.py	1237	return-error	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m
+scripts/host_limits/scan_host_literals.py	1260	except	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL usage: --no-such-option -> exit 64, nothing on stdout, the reason on stderr 1s
+scripts/host_limits/scan_host_literals.py	1261	raise	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL usage: --no-such-option -> exit 64, nothing on stdout, the reason on stderr 1s
+scripts/host_limits/scan_host_literals.py	1262	except,blind-or-fail	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL _safe_main: a crash in main is BLIND 2, naming the exception 1s
+scripts/host_limits/scan_host_literals.py	1263	blind-or-fail	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL _safe_main: a crash in main is BLIND 2, naming the exception 1s
+scripts/host_limits/scan_host_literals.py	1264	return-error	added	1	1	0	every spot KILLED; first failing check: base helpers rc 1: FAIL _safe_main: a crash in main is BLIND 2, naming the exception 1s
+scripts/host_limits/scan_host_literals.py	1268	sys-exit	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2 2 1 1 1 1 1 1f 1j 1 1 2 2 2 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 
+scripts/gates/cm_host_limits_derived.sh	83	exit-nonzero,blind	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 0m 64 
+scripts/gates/cm_host_limits_derived.sh	84	exit-nonzero,or-fallback	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 0 0
+scripts/gates/cm_host_limits_derived.sh	87	or-fallback,blind	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2
+scripts/gates/cm_host_limits_derived.sh	92	exit-nonzero	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 0 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 6
+scripts/gates/cm_host_limits_derived.sh	95	or-fallback	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 2 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 2 2 2m 64 
+scripts/gates/cm_host_limits_derived.sh	96	exit-nonzero,or-fallback	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2
+scripts/gates/cm_host_limits_derived.sh	97	exit-nonzero,or-fallback	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2s 1 1 1 1 1 1f 1j 1 1 2y 2w 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2
+scripts/gates/cm_host_limits_derived.sh	99	or-fallback	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2 64 6
+scripts/gates/cm_host_limits_derived.sh	100	or-fallback,blind	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 0 64 6
+scripts/gates/cm_host_limits_derived.sh	110	exit-nonzero	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 0 0 0 2e 2 0 0 0 0 0 0 0 0 0 2 2 2u 64 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2m 64 
+scripts/gates/cm_host_limits_derived.sh	111	exit-nonzero	added	1	1	0	every spot KILLED; first failing check: gate gold cases rc 1: GOLD FAILED: cases=0 1 0 1 0e 0 1 1 1 1 1 1 1 1 1 0 0 0u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 

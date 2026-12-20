@@ -48,7 +48,7 @@
 #                            lockfix1/datafrag1 only by name) — one source of truth,
 #                            see below. fkidx1 must be in the set (the receipt gate
 #                            requires it, else exit 5)
-#     --wait                 block until a detached bulk run finishes (poll)
+#     --wait                 block until a detached bulk run finishes and its supervisor has exited (poll)
 #     --poll-s N             --wait poll period, seconds (default 10)
 #     --watch-interval N     index_watch.py sample period, seconds (default 60)
 #     --stall-min M          minutes without progress that count as a STALL (default 10)
@@ -83,15 +83,20 @@
 #   CG_SAFE_PENDING_PROBE_BUDGET_S  wall-clock budget of the pending probe (default 30)
 #   CG_SAFE_PATCH_TOOL       default fk_index_patch.py beside this script
 #   CG_SAFE_PROBE_TOOL       default fk_cascade_probe.py beside this script
-#   CG_SAFE_MIN_THREAD_HEADROOM  default 1024 free thread slots (§12.12)
-#   CG_SAFE_LIMITS_FILE      consumer-data limits file (key `min_mem_avail_gib: N`, 16 <= N <= 9999) setting the MemAvailable
+#   CG_SAFE_MIN_THREAD_HEADROOM  free thread slots required (§12.12); default DERIVED (hc_derive_thread_reserve):
+#                            min(max(1024, 64 x cores, 5% of RLIMIT_NPROC), RLIMIT_NPROC / 2). The variable may only
+#                            RAISE that reserve (a lower value is ignored; a non-decimal value, or one of more than 18
+#                            digits after its leading zeros, is FAIL). The same rule derives the reserve kept free under the
+#                            cgroup pids.max of EVERY limited level of the chain; the level with the least slack (free -
+#                            its reserve) is printed as cgroup_pids_free / cgroup_pids_limit / min_pids_headroom.
+#   CG_SAFE_LIMITS_FILE      consumer-data limits file (key `min_mem_avail_gib: N`, derived lower bound <= N <= 9999) setting the MemAvailable
 #                            floor; default <project>/config/index/writer_limits.yaml when present; set-but-empty / non-regular /
 #                            empty / > 64 KiB / duplicate / nested / non-numeric => preflight REFUSED (exit 6). A limits file is the
-#                            ONLY mechanism that can LOWER the 32 GiB default floor; the convention path is tracked, reviewable
+#                            ONLY mechanism that can LOWER the derived default floor (min(32 GiB, 50% of MemTotal)); the convention path is tracked, reviewable
 #                            data, but this variable may point ANYWHERE (an untracked file outside the project lowers it too -
 #                            loudly: the resolved path is printed as min_mem_avail_source= on every run, bulk path included)
 #   CG_SAFE_MIN_MEM_AVAIL_KB MemAvailable floor in kB, plain decimal; may only RAISE the floor (a value below the file/default is
-#                            REFUSED, exit 6). Lower bound of any floor = 16 GiB (2 x the 8192 MiB heap floor, §12.6)
+#                            REFUSED, exit 6). Lower bound of any floor = 2 x the derived heap floor (16 GiB on a host of 64 GiB or more, §12.6)
 #   TEST-ONLY overrides (they can only make a resource look SCARCER, never richer):
 #   CG_SAFE_TEST_FREE_BYTES     free = min(measured, value)
 #   CG_SAFE_TEST_MEMAVAIL_KB    MemAvailable = min(measured, value)
@@ -333,9 +338,29 @@ EXPECT_ARGS=""
 # arithmetic (no octal: 010 = 10; no overflow: <= 4 digits GiB / <= 12 digits kB); limits file must be a regular, non-empty file
 # <= 64 KiB (the size of the symlink TARGET: a symlink is an accepted form, so stat -L) with exactly one top-level key (duplicates / indented-nested / empty value / non-numeric are REFUSED). Every
 # untrusted value is sanitised (san) before it is echoed.
-HEAP_FLOOR_MB=8192
-FLOOR_DEFAULT_KB=$((32 * 1048576))
+# Host-adaptive (operator mandate 2026-12-09, §12.11, §11.4.6): the heap floor, the default MemAvailable floor and its lower
+# bound are DERIVED from the measured MemTotal by derive_mem_limits (called by preflight before resolve_mem_floor):
+#   HEAP_FLOOR_MB    = clamp(MemTotal * 25%, 512 MiB, 8192 MiB)
+#   FLOOR_LOWER_KB   = 2 x HEAP_FLOOR_MB                       (the heap budget is max(HEAP_FLOOR, MemAvailable/2))
+#   FLOOR_DEFAULT_KB = max(FLOOR_LOWER_KB, min(32 GiB, MemTotal * 50%))
+# so a 30 GiB host gets a 15 GiB floor (the 32 GiB literal could never pass there), a 4 GiB host 2 GiB / 1024 MiB, and a
+# host of 64 GiB or more the historical 32 GiB / 8192 MiB / 16 GiB. The two upper clamps are what the 584K-file index of the
+# reference project needed; they never raise a requirement above 50% of the host (the §12.6 ceiling is 60%).
+HEAP_FLOOR_MAX_MB=8192          # host-limit: constant upper clamp of the derived heap floor (see above)
+FLOOR_DEFAULT_MAX_KB=$((32 * 1048576))  # host-limit: constant upper clamp of the derived default floor (see above)
+HEAP_FLOOR_MB=$HEAP_FLOOR_MAX_MB
+FLOOR_DEFAULT_KB=$FLOOR_DEFAULT_MAX_KB
 FLOOR_LOWER_KB=$((2 * HEAP_FLOOR_MB * 1024))
+derive_mem_limits() {   # derive_mem_limits <MemTotal-kB>
+    local t="$1" h d
+    case "$t" in ''|*[!0-9]*) return 1 ;; esac
+    h=$(( t * 25 / 100 / 1024 )); [ "$h" -ge 512 ] || h=512; [ "$h" -le "$HEAP_FLOOR_MAX_MB" ] || h="$HEAP_FLOOR_MAX_MB"  # host-limit: derived 25% of the MemTotal argument t; 512 MiB is the lower clamp
+    HEAP_FLOOR_MB="$h"; FLOOR_LOWER_KB=$((2 * h * 1024))   # host-limit: derived twice the derived heap floor h
+    d=$(( t * 50 / 100 )); [ "$d" -le "$FLOOR_DEFAULT_MAX_KB" ] || d="$FLOOR_DEFAULT_MAX_KB"   # host-limit: derived 50% of the MemTotal argument t
+    [ "$d" -ge "$FLOOR_LOWER_KB" ] || d="$FLOOR_LOWER_KB"
+    FLOOR_DEFAULT_KB="$d"
+}
+HC_LIB="$HERE/../lib/host_capacity.sh"
 FLOOR_KEY="min_mem_avail_gib"
 FLOOR_CONV_FILE="config/index/writer_limits.yaml"
 san() { printf '%s' "$1" | LC_ALL=C tr -c '[:print:]' '?' | cut -c1-200; }
@@ -379,7 +404,7 @@ resolve_mem_floor() {
             FLOOR_BAD="env CG_SAFE_MIN_MEM_AVAIL_KB=$ekb kB would LOWER the floor below $FLOOR_KB kB ($FLOOR_SRC); env may only RAISE it — lower it with $FLOOR_KEY in the limits file"; return 0
         fi
         FLOOR_KNOB=1
-        [ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }
+        [ "$((10#$ekb))" -eq "$FLOOR_KB" ] || { FLOOR_KB=$((10#$ekb)); FLOOR_SRC="env CG_SAFE_MIN_MEM_AVAIL_KB"; }  # host-limit: constant 10# is the base-10 radix prefix, not a limit
     fi
     if [ "$FLOOR_KB" -lt "$FLOOR_LOWER_KB" ]; then
         FLOOR_BAD="floor $FLOOR_KB kB ($FLOOR_SRC) is below the $FLOOR_LOWER_KB kB lower bound (2 x the $HEAP_FLOOR_MB MiB heap floor)"
@@ -390,7 +415,7 @@ resolve_mem_floor() {
 # ================================================================ preflight ==
 preflight() {
     # prints measurements; returns 0 PASS / 1 FAIL
-    local target="$CGD" free db_bytes min_free mem ov tl used head minh ok=0
+    local target="$CGD" free db_bytes min_free mem ov tl used head minh vol_size total_kb meas_total_kb cores tw_bytes rh rv pids pb pf pl minp ok=0
     [ -d "$target" ] || target="$P"
     free="$(df -B1 --output=avail "$target" 2>/dev/null | tail -n 1 | tr -d ' ')"
     case "$free" in ''|*[!0-9]*) echo "free_bytes=unreadable"; return 1 ;; esac
@@ -400,15 +425,37 @@ preflight() {
     for f in "$CGD/codegraph.db" "$CGD/codegraph.db-wal"; do
         [ -f "$f" ] && db_bytes=$((db_bytes + $(stat -L -c %s "$f")))
     done
-    min_free=$((60 * GIB)); [ $((2 * db_bytes)) -gt "$min_free" ] && min_free=$((2 * db_bytes))
+    # disk floor = the run-time tripwire (--tripwire-min-gib, the free space below which the indexer is SIGSTOPped) PLUS
+    # the growth allowance DERIVED from the volume (scripts/lib/host_capacity.sh hc_derive_disk_floor_bytes:
+    # max(2 x DB, min(5% of the volume, 60 GiB), 1 GiB) — for a fresh index (DB 0) the 5%/1 GiB term is the allowance for
+    # the database about to be created). A floor below the tripwire would PASS a run that is paused at once (review F4).
+    # Unreadable volume size or missing library => FAIL (fail closed).
+    vol_size="$(df -B1 --output=size "$target" 2>/dev/null | tail -n 1 | tr -d ' ')"
+    if [ ! -r "$HC_LIB" ]; then echo "PREFLIGHT FAIL capacity-lib: $HC_LIB not readable"; return 1; fi
+    # shellcheck source=../lib/host_capacity.sh
+    . "$HC_LIB"
+    min_free="$(hc_derive_disk_floor_bytes "$vol_size" "$db_bytes")" || { echo "volume_size_bytes=unreadable"; echo "PREFLIGHT FAIL disk: volume size unreadable"; return 1; }
+    tw_bytes=$((TW_GIB * 1073741824)); min_free=$((min_free + tw_bytes))
+    echo "volume_size_bytes=$vol_size"; echo "tripwire_bytes=$tw_bytes"
     echo "free_bytes=$free"; echo "db_bytes=$db_bytes"; echo "min_free_bytes=$min_free"
     [ "$free" -ge "$min_free" ] || { echo "PREFLIGHT FAIL disk: free $free < required $min_free"; ok=1; }
-    mem="$(sed -n 's/^MemAvailable:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
-    case "$mem" in ''|*[!0-9]*) echo "mem_avail_kb=unreadable"; return 1 ;; esac
+    # memory is measured CGROUP-AWARE (review F1/F2): MemAvailable and MemTotal are each capped by the smallest limit
+    # and headroom over this process's own cgroup and every ancestor (hc_measure_mem_avail_kb / _total_kb). A limit file
+    # that exists but cannot be read or parsed is exit 2 => FAIL; nothing is guessed.
+    mem="$(hc_measure_mem_avail_kb)" || mem=""
+    case "$mem" in ''|*[!0-9]*) echo "mem_avail_kb=unreadable"; echo "PREFLIGHT FAIL memory: available memory unreadable (meminfo or cgroup chain)"; return 1 ;; esac
     ov="${CG_SAFE_TEST_MEMAVAIL_KB:-}"
     case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -lt "$mem" ] && mem="$ov" ;; esac
     # MemAvailable floor: 32 GiB default, or consumer DATA via resolve_mem_floor (see its header). With NO knob in play
     # the lines below are byte-identical to the pre-knob output (only a knob adds the source line / the floor suffix).
+    meas_total_kb="$(hc_measure_mem_total_kb)" || meas_total_kb=""
+    case "$meas_total_kb" in ''|*[!0-9]*) echo "mem_total_kb=unreadable"; echo "PREFLIGHT FAIL memory: total memory unreadable (meminfo or cgroup chain)"; return 1 ;; esac
+    echo "mem_total_kb=$meas_total_kb"
+    # the floors are derived from the MEASURED total only. CG_SAFE_TEST_MEMTOTAL_KB is scarcer-only (review F3): it can
+    # only LOWER the heap ceiling below, never the memory floor, so no test knob can turn a FAIL into a PASS.
+    derive_mem_limits "$meas_total_kb"
+    total_kb="$meas_total_kb"; ov="${CG_SAFE_TEST_MEMTOTAL_KB:-}"
+    case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -lt "$total_kb" ] && total_kb="$ov" ;; esac
     resolve_mem_floor
     echo "mem_avail_kb=$mem"
     if [ -n "$FLOOR_BAD" ]; then
@@ -418,22 +465,75 @@ preflight() {
         echo "min_mem_avail_kb=$FLOOR_KB"
         [ "$FLOOR_KNOB" -eq 0 ] || echo "min_mem_avail_source=$FLOOR_SRC"
         if [ "$mem" -lt "$FLOOR_KB" ]; then
-            if [ "$FLOOR_KNOB" -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < 32 GiB"
+            if [ "$FLOOR_KNOB" -eq 0 ] && [ $((FLOOR_KB % 1048576)) -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < $((FLOOR_KB / 1048576)) GiB"
+            elif [ "$FLOOR_KNOB" -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < ${FLOOR_KB} kB"
             elif [ $((FLOOR_KB % 1048576)) -eq 0 ]; then echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < $((FLOOR_KB / 1048576)) GiB (floor: $FLOOR_SRC)"
             else echo "PREFLIGHT FAIL memory: MemAvailable ${mem} kB < ${FLOOR_KB} kB (floor: $FLOOR_SRC)"; fi
             ok=1
         fi
     fi
     tl="$(ulimit -u)"
-    used="$(ps -L --no-headers -u "$(id -u)" 2>/dev/null | wc -l)"
+    # review dynlim_r1 F7: the thread census is the library's one implementation (hc_measure_threads_used, exit 2 when `ps`
+    # fails or prints nothing). A failed census is its own FAIL, never zero threads used (that handed the §12.12 headroom
+    # check the whole RLIMIT_NPROC, §11.4.201(4)).
+    used_shown=""
+    if used="$(hc_measure_threads_used 2>/dev/null)" && case "$used" in ''|*[!0-9]*) false ;; *) true ;; esac; then :; else
+        echo "PREFLIGHT FAIL threads: thread census unreadable (ps failed or printed nothing) - refusing, never read as 0 threads used"; ok=1
+        used=0; used_shown=unreadable
+    fi
     ov="${CG_SAFE_TEST_THREADS_USED:-}"
     case "$ov" in ''|*[!0-9]*) ;; *) [ "$ov" -gt "$used" ] && used="$ov" ;; esac
-    minh="${CG_SAFE_MIN_THREAD_HEADROOM:-1024}"
-    echo "thread_limit=$tl"; echo "threads_used=$used"; echo "min_thread_headroom=$minh"
-    if [ "$tl" != "unlimited" ]; then
+    # default thread headroom DERIVED (hc_derive_thread_reserve <limit> <cores>): max(1024, 64 x cores, 5% of the limit),
+    # never more than half the limit — so never below the historical 1024 where RLIMIT_NPROC allows it (§12.12).
+    # CG_SAFE_MIN_THREAD_HEADROOM may only RAISE it (review r2 P-1: it used to replace it, so 0 switched the check off).
+    # An unreadable core count (nproc, or a malformed cgroup cpu.max of the chain) is FAIL, never a 1-core fallback that
+    # would shrink every derived reserve (review r3; fail closed, §11.4.201(4)).
+    cores="$(hc_measure_cores 2>/dev/null)" || cores=""
+    case "$cores" in ''|*[!0-9]*) echo "PREFLIGHT FAIL threads: core count unreadable (nproc or cgroup cpu.max of the chain)"; ok=1; cores=1 ;; esac
+    # An RLIMIT_NPROC that `ulimit -u` reports as neither a decimal (of at most 18 digits) nor 'unlimited' is FAIL with
+    # its own line, never the historical 1024 reserve taken silently and never shell noise from the headroom arithmetic
+    # below (review r7 N9: `|| echo 1024` hid it, then `$((tl - used))` ran on the non-number).
+    if minh="$(hc_derive_thread_reserve "$tl" "$cores" 2>/dev/null)"; then :; else
+        echo "PREFLIGHT FAIL threads: RLIMIT_NPROC unreadable (ulimit -u printed '$(san "$tl" | cut -c1-40)')"; ok=1
+        tl=unreadable; minh=unresolved
+    fi
+    # the raise is validated ONCE and used for both reserves (RLIMIT_NPROC and the cgroup pids chain): a plain decimal of
+    # at most 18 digits after its leading zeros (inside int64, like host_capacity.sh _hc_isnum); a longer value is its own
+    # FAIL (review r3 R3-G: it used to be reported as "not a decimal" and then broke a later `[` test with shell noise)
+    rh="${CG_SAFE_MIN_THREAD_HEADROOM:-}"
+    case "$rh" in
+        '') rh=0 ;;
+        *[!0-9]*) echo "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '$(printf '%s' "$rh" | cut -c1-40)' is not a decimal"; ok=1; rh=0 ;;
+        *) rv="$(printf '%s' "$rh" | sed 's/^0*//')"; [ -n "$rv" ] || rv=0
+           if [ "${#rv}" -gt 18 ]; then
+               echo "PREFLIGHT FAIL threads: CG_SAFE_MIN_THREAD_HEADROOM '$(printf '%s' "$rh" | cut -c1-40)' is too large (more than 18 digits)"; ok=1; rh=0
+           else rh="$rv"; fi ;;
+    esac
+    [ "$minh" = unresolved ] || { [ "$rh" -gt "$minh" ] && minh="$rh"; }
+    echo "thread_limit=$tl"; echo "threads_used=${used_shown:-$used}"; echo "min_thread_headroom=$minh"
+    if [ "$tl" != "unlimited" ] && [ "$tl" != unreadable ]; then
         head=$((tl - used))
         [ "$head" -ge "$minh" ] || { echo "PREFLIGHT FAIL threads: headroom $head < $minh (ulimit -u $tl, used $used) — §12.12"; ok=1; }
     fi
+    # review r2 F-A: RLIMIT_NPROC is per uid; inside a scope fork/clone fails first at the cgroup pids.max of the chain.
+    # review r3 R3-A: EVERY limited level must keep its own reserve, derived from that level's pids.max (and raised by the
+    # same variable), and that reserve grows with the limit, so the level with the least raw headroom is not always the
+    # binding one: hc_derive_pids_binding (the same function hc_derive_jobs uses) picks the level with the least slack,
+    # free - reserve, over the whole chain, and its free / limit / reserve are printed and compared. An unreadable or
+    # malformed pids file is FAIL, never guessed.
+    pids="$(hc_measure_pids_headroom)" || pids=""
+    pb="$(hc_derive_pids_binding "$cores" "$pids" "$rh" 2>/dev/null)" || pb=""
+    case "$pb" in
+        max) ;;
+        [0-9]*" "[0-9]*" "[0-9]*)
+            pf="${pb%% *}"; pl="${pb#* }"; minp="${pl#* }"; pl="${pl%% *}"
+            echo "cgroup_pids_free=$pf"; echo "cgroup_pids_limit=$pl"; echo "min_pids_headroom=$minp"
+            [ "$pf" -ge "$minp" ] || { echo "PREFLIGHT FAIL threads: cgroup pids headroom $pf < $minp (pids.max $pl) — §12.12"; ok=1; } ;;
+        *) case ",$pids," in
+               *:0,*) echo "cgroup_pids_free=0"; echo "PREFLIGHT FAIL threads: cgroup pids.max is 0 on a level of the chain (no process may be created) — §12.12" ;;   # a real limit, not an unreadable budget (review r4 nit)
+               *) echo "cgroup_pids_free=unreadable"; echo "PREFLIGHT FAIL threads: cgroup pids budget unreadable (pids.max/pids.current of the chain)" ;;
+           esac; ok=1 ;;
+    esac
     # Host-adaptive V8 heap budget (2026-09-25, BOB-XXX; ceiling corrected
     # 2026-09-25, operator mandate — "do not set caps for codegraph and lumen,
     # we need all codebase and data properly and fully indexed"): a
@@ -457,15 +557,12 @@ preflight() {
     # invariant with NO escape hatch anywhere in this constitution) that in
     # practice does not bind ordinary runs — full indexing is never starved
     # by an invented number again.
-    total_kb="$(sed -n 's/^MemTotal:[[:space:]]*\([0-9]*\).*/\1/p' /proc/meminfo)"
-    ov="${CG_SAFE_TEST_MEMTOTAL_KB:-}"
-    case "$ov" in ''|*[!0-9]*) ;; *) total_kb="$ov" ;; esac
-    case "$total_kb" in ''|*[!0-9]*) total_kb=$((mem * 2)) ;; esac  # unreadable: fall back to 2x available (never crash preflight over this)
     CG_SAFE_HEAP_CAP_MB=$(( total_kb * 60 / 100 / 1024 ))
     CG_SAFE_HEAP_MB=$(( mem / 1024 / 2 ))
     [ "$CG_SAFE_HEAP_MB" -lt "$HEAP_FLOOR_MB" ] && CG_SAFE_HEAP_MB="$HEAP_FLOOR_MB"
     [ "$CG_SAFE_HEAP_MB" -gt "$CG_SAFE_HEAP_CAP_MB" ] && CG_SAFE_HEAP_MB="$CG_SAFE_HEAP_CAP_MB"
     echo "heap_mb=$CG_SAFE_HEAP_MB"
+    echo "heap_floor_mb=$HEAP_FLOOR_MB"
     echo "heap_cap_mb=$CG_SAFE_HEAP_CAP_MB"
     return "$ok"
 }
@@ -705,6 +802,25 @@ while [ ! -f "$RES" ]; do
     fi
     sleep "$POLL"
 done
+# The supervisor writes the result file and only THEN exits; until it exits it still holds the wrapper flock it
+# inherited (fd 9). Return only once it has exited, so a writer started right after --wait returns never finds the flock
+# held (review r6: U38's back-to-back writers failed with exit 3 on a busy host, test U82). The bound is DERIVED: hc_timeout
+# scales a 30 s reference base by the measured core count and load (x1..x10, HELIX_TIMEOUT_SCALE overrides; review r7 N8,
+# test U83). On expiry --wait still returns the run's OWN exit code (the result file is final) with one WARN line: the
+# flock is then possibly still held, so the next writer is REFUSED (exit 3 "another codegraph_safe.sh holds"), never run
+# concurrently - the documented, fail-safe outcome, not a race. CG_SAFE_TEST_SVEXIT_BASE_S replaces the base for tests only.
+sv="$(sed -n 's/^supervisor=//p' "$RUNS/run_$ID.pids" | head -n 1)"; [ -n "$sv" ] || sv="$SVPID"
+svb=30   # host-limit: derived reference base (s) of the supervisor-exit wait on the 4-core reference host; hc_timeout scales it
+case "${CG_SAFE_TEST_SVEXIT_BASE_S:-}" in ''|*[!0-9]*|0*) ;; *) [ "${#CG_SAFE_TEST_SVEXIT_BASE_S}" -gt 6 ] || [ "$CG_SAFE_TEST_SVEXIT_BASE_S" -ge "$svb" ] || svb="$CG_SAFE_TEST_SVEXIT_BASE_S" ;; esac   # shorter-only: production can never be lengthened by the test hook
+command -v hc_timeout >/dev/null 2>&1 || { [ -r "$HC_LIB" ] && . "$HC_LIB"; }
+svw=""; if command -v hc_timeout >/dev/null 2>&1; then svw="$(hc_timeout "$svb")" || svw=""; fi   # stderr kept: the library's NOTICE (review r8 F8)
+case "$svw" in ''|*[!0-9]*) say "NOTICE: supervisor-exit wait not derivable ($HC_LIB); using the ${svb} s reference base"; svw="$svb" ;; esac
+i=0
+while [ "$i" -lt $((svw * 10)) ]; do
+    st="$(pstate "$sv")"; { [ "$st" = "-" ] || [ "$st" = "Z" ]; } && break
+    sleep 0.1; i=$((i + 1))   # host-limit: constant poll step of the derived supervisor-exit wait
+done
+[ "$i" -lt $((svw * 10)) ] || say "WARN: supervisor $sv still alive $svw s after its result file (derived wait budget); the wrapper flock may still be held, so a writer started now is refused (exit 3), never run concurrently"
 code="$(sed -n '1s/^EXIT=//p' "$RES")"
 sed -n '2,200p' "$RES"
 case "$code" in ''|*[!0-9]*) die 1 "unreadable result file $RES" ;; esac

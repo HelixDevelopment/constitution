@@ -1,0 +1,24 @@
+third_party_prune: manifest marks submodules/llmctl/submodules/colibri third_party but it is not an unambiguous recorded gitlink; NOT pruned (scanning it)
+third_party_prune: manifest marks submodules/llmctl/submodules/llama.cpp third_party but it is not an unambiguous recorded gitlink; NOT pruned (scanning it)
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): third_party
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): site-packages
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/MVT
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/agentic-validation
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/claude-video
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/donespec
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/mcp-audio-tweaker
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/open_design
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/polyscreen-mcp
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/repo-proof
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/repo-qa
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/skill-doctor
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/superspec
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/verfix
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/verification
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/verify
+ℹ️  CM-KILLPG-PGID-GUARD: PRUNED (third-party, not scanned): submodules/watch-skill
+❌ CM-KILLPG-PGID-GUARD: FAIL — UNGUARDED process-group signal call at <base-worktree>/scripts/bench/retrieval_bench.py:132:            os.killpg(
+   (no direction-correct '>1' comparator on the call's own target '<non-identifier expression>' in the preceding 6 lines — §11.4.263(B))
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <base-worktree>/scripts/sync/sync_all_upstreams.py:853:                os.killpg(pgid, sig)
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <base-worktree>/scripts/update.sh:439:  if [ "$pg" = "$pid" ]; then kill -TERM -- "-$pid" 2>/dev/null; else kill -TERM "$pid" 2>/dev/null; fi
+✅ CM-KILLPG-PGID-GUARD: PASS — guarded process-group signal call at <base-worktree>/scripts/extensions/install_speckit_superpowers_bridge_test.sh:963: case "$INSTALLER_PID" in ''|*[!0-9]*) ;; *) [ "$INSTALLER_PID" -gt 1 ] && kill -9 -- -"$INSTALLER_PID" 2>/dev/null ;; esac                               

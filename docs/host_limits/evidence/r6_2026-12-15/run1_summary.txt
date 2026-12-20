@@ -1,0 +1,10 @@
+test_host_capacity exit=0
+host_capacity_mutation exit=0
+precheck_mem_cap exit=0
+precheck_mem_cap_mutations exit=0
+scanner_selftest exit=0
+gate_cm_host_limits_derived exit=0
+gate_cm_host_limits_derived_mutation exit=0
+codegraph_test_unit_safe exit=0
+test_memfloor_mutations exit=0
+run 1 done 2026-12-15T21:22:33Z

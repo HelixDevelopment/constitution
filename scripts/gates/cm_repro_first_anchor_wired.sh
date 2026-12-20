@@ -342,11 +342,19 @@ if [ -f "$DEF" ]; then
     # The deferred gate is read from the registry by its id, never written here as a literal:
     # a literal CM- token in a non-mutation-test .sh is counted by the §11.4.227(A) ledger as an
     # implementation site, which would turn the deferral into a phantom IMPLEMENTED.
-    chk "seam: gate_ledger_deferrals.tsv has exactly one OWED-GATE-174 row" \
-        [ "$(awk -F '\t' '$2 == "OWED-GATE-174"' "$DEF" | wc -l | tr -d ' ')" = 1 ]
-    DG="$(awk -F '\t' '$2 == "OWED-GATE-174" { print $1; exit }' "$DEF")"
-    chk "seam: the OWED-GATE-174 deferral names a CM-* gate that the §11.4.$N block names" \
-        eval 'case "$DG" in CM-?*) grep -F -q -- "$DG" "$BLK" ;; *) false ;; esac'
+    # owed_accounted <OWED-id>: a deferred gate is accounted for EITHER by exactly one deferral row that
+    # names a CM-* gate the canon block names, OR (after a §11.4.227(A) retirement) by no row plus a
+    # retirement comment in the same ledger of the form "#   <CM-name> -> scripts/gates/<file>.sh (was <OWED-id>)",
+    # where the canon block names <CM-name>, the script and its paired _mutation_test.sh exist, and the
+    # script declares <CM-name>. Root cause of the 2026-12-09 fix: the 2026-12-07 retirements removed the
+    # rows this check required, so a correct retirement turned the wired gate RED (§11.4.120).
+    # The check lives in scripts/lib/owed_accounted.sh (shared by the anchor-wired gates; names are matched as
+    # whole tokens, review r2 of vehicle/gates-main F6). It is sourced from this gate's own location, never
+    # from the scanned root; a missing library fails the check closed.
+    _oa_lib="$SELF_DIR/../lib/owed_accounted.sh"
+    # shellcheck source=/dev/null
+    if [ -r "$_oa_lib" ]; then . "$_oa_lib"; else owed_accounted() { return 1; }; fail "seam: $_oa_lib missing (OWED accounting cannot be decided; fail closed)"; fi
+    chk "seam: OWED-GATE-174 is accounted for: one deferral row naming a CM-* gate the §11.4.$N block names, or a retirement record (was OWED-GATE-174) to an implemented gate the block names" owed_accounted OWED-GATE-174 "$DEF" "$BLK" "$ROOT"
 else
     fail "seam: scripts/gates/gate_ledger_deferrals.tsv missing"
 fi

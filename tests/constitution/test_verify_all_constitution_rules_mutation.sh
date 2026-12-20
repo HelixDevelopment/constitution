@@ -36,7 +36,8 @@
 #   One `[ok]` / `[FAIL]` line per plant + a `RESULT tests=N failures=N` line.
 #
 # ── Side-effects ─────────────────────────────────────────────────────────────
-#   mktemp fixtures only, removed on exit. The audited tree is never modified;
+#   mktemp fixtures only, removed on exit. XDG_STATE_HOME is pointed into the fixture dir so the sweep's
+#   per-user timing store never receives fixture records. The audited tree is never modified;
 #   the delegated gates' own mutation tests build and remove their own fixtures.
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
@@ -52,6 +53,7 @@
 #   §11.4.226 (evidence class), guide: docs/scripts/verify-all-constitution-rules.md
 #
 # Classification: universal (§11.4.17).
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]:-0}")" && pwd)"
@@ -69,6 +71,7 @@ expect_eq() { if [ "$2" = "$3" ]; then ok "$1 (= $2)"; else bad "$1: expected [$
 
 tmpd="$(mktemp -d)" || { printf '[FAIL] mktemp failed\n'; exit 1; }
 trap 'rm -rf -- "$tmpd"' EXIT
+export XDG_STATE_HOME="$tmpd/xdg_state"   # fixture records must not reach the real per-user timing store
 
 # one-check registry for a built-in audit: <file> <audit-id>
 reg_builtin() {

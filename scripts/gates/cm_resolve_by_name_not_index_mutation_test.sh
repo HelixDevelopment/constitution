@@ -15,6 +15,18 @@
 #   G4 positional awk  — `awk 'NR==2'` over the enumeration        => exit 1
 #   G5 python index    — `[1:2]` on a parsed device list            => exit 1
 #   G6 empty tree      — no scannable file (BLIND, never PASS)     => exit 2
+#   G7 carrier files   — pattern only in the gate's own 2 files   => exit 0
+#   G8 sibling copy    — same text at another path               => exit 1
+#   G9 vendored carrier — own 2 files under constitution/scripts/gates => exit 0
+#   G10 basename only  — same file name outside scripts/gates/     => exit 1
+#   G11 parent dir only — same text at other/gates/<file> and at xscripts/gates/<file> => exit 1
+#       (each is scanned: the carrier tail needs a whole `scripts` path segment; review r3 N7)
+#   G12 carrier-path class (review r4) — the pattern at other/gates/<file>, xscripts/gates/<file>,
+#       scripts/gates/x<file>, z/scripts/tools/<file>, constitution/xscripts/gates/<file> and
+#       constitution/scripts/gates/x<file>, for BOTH
+#       carrier file names (the gate and its mutation test) => 1. Each shape breaks one part of the tail
+#       */scripts/gates/<file>: the `scripts` segment, its leading `/`, the whole file name, the `gates`
+#       segment; kills CTR1 (`*/gates/<test>`) and the own mutants CTM1-CTM6 of the round (CTM4 also by G11b)
 #   L1 LIVE            — the real repository                       => exit 0
 #   M1 gate mutant     — the selector pattern neutered; G2 must stop failing
 #
@@ -115,6 +127,72 @@ R="$WORK/g6"; mkdir -p "$R"
 rc="$(run_gate "$R")"
 [ "$rc" = 2 ] && ok "G6 empty tree: exit 2 (BLIND), never a vacuous PASS" \
     || bad "G6 empty tree: expected exit 2, got ${rc}"
+
+# ── G7 the gate's own carrier files are set aside (golden-FALSE) ─────────────
+# The gate and its paired test quote the forbidden pattern as needle/fixture
+# text; a copy at exactly those two paths must not fail the gate.
+R="$WORK/g7"; mkdir -p "$R/scripts/gates"
+for f in cm_resolve_by_name_not_index.sh cm_resolve_by_name_not_index_mutation_test.sh; do
+    printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/scripts/gates/$f"
+done
+printf '#!/usr/bin/env bash\nadb devices\n' >"$R/scripts/gates/other.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G7 golden-FALSE: the pattern only in the gate's own two carrier files => exit 0" \
+    || bad "G7 golden-FALSE: the gate's own carrier files exited ${rc}, expected 0 — self-match false refusal (§11.4.201(7)(a))"
+
+# ── G8 the carrier exclusion is exact, not a directory or prefix ─────────────
+R="$WORK/g8"; mkdir -p "$R/scripts/gates"
+printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/scripts/gates/cm_resolve_by_name_not_index_copy.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G8 mutation: the same text at a sibling path => exit 1 (exclusion is exact)" \
+    || bad "G8 mutation: a sibling copy of the pattern exited ${rc}, expected 1 — the carrier exclusion is too broad"
+
+# ── G9 the carrier match also holds when the constitution is vendored ─────────
+# A consumer scans its own root, where these two files sit under
+# constitution/scripts/gates/ (review r2 of vehicle/gates-main F7).
+R="$WORK/g9"; mkdir -p "$R/constitution/scripts/gates"
+for f in cm_resolve_by_name_not_index.sh cm_resolve_by_name_not_index_mutation_test.sh; do
+    printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/constitution/scripts/gates/$f"
+done
+printf '#!/usr/bin/env bash\necho ok\n' >"$R/other.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 0 ] && ok "G9 golden-FALSE: the pattern only in the gate's own two files under constitution/scripts/gates => exit 0" \
+    || bad "G9 golden-FALSE: the vendored carrier files exited ${rc}, expected 0 — the carrier match is tied to one root layout"
+
+# ── G10 a file that only shares the carrier's file name is still scanned ────
+R="$WORK/g10"; mkdir -p "$R/tools"
+printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/tools/cm_resolve_by_name_not_index.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G10 mutation: the same file name outside scripts/gates/ => exit 1 (the match is the path, not the name)" \
+    || bad "G10 mutation: a same-named file outside scripts/gates exited ${rc}, expected 1 — the carrier match is too broad"
+
+# ── G11 a carrier file name under a directory that is not a whole `scripts` segment is still scanned ──
+# Review r3 of vehicle/gates-main (N7): the tail is */scripts/gates/<file>. Dropping the `scripts/` segment
+# (CT1: */gates/<file>) or its leading `/` (CT2: *scripts/gates/<file>) would set these two copies aside.
+R="$WORK/g11a"; mkdir -p "$R/other/gates"
+printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/other/gates/cm_resolve_by_name_not_index.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G11a mutation: the same text at other/gates/cm_resolve_by_name_not_index.sh => exit 1 (a whole scripts/ segment is required)" \
+    || bad "G11a mutation: other/gates/cm_resolve_by_name_not_index.sh exited ${rc}, expected 1 — the carrier tail matches any */gates/ directory"
+R="$WORK/g11b"; mkdir -p "$R/xscripts/gates"
+printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/xscripts/gates/cm_resolve_by_name_not_index.sh"
+rc="$(run_gate "$R")"
+[ "$rc" = 1 ] && ok "G11b mutation: the same text at xscripts/gates/cm_resolve_by_name_not_index.sh => exit 1 (the scripts segment starts at a /)" \
+    || bad "G11b mutation: xscripts/gates/cm_resolve_by_name_not_index.sh exited ${rc}, expected 1 — the carrier tail has no leading path boundary"
+
+# ── G12 the carrier-path class: every alternative of is_carrier needs the WHOLE tail scripts/gates/<file> ──
+# Review r4 of vehicle/gates-main: r3 pinned the tail for the gate's own file name only (G11), so a mutant
+# that widened the mutation-test alternative alone (CTR1: */gates/<test>) survived. Each shape below is scanned.
+for f in cm_resolve_by_name_not_index.sh cm_resolve_by_name_not_index_mutation_test.sh; do
+    for p in "other/gates/$f" "xscripts/gates/$f" "scripts/gates/x$f" "z/scripts/tools/$f" "constitution/xscripts/gates/$f" "constitution/scripts/gates/x$f" "scripts/gates/$f.bash" "constitution/scripts/gates/$f.bash" "scripts/gates/$f.sh"; do  # review r5 F5: the END of the tail is pinned too (CRM4: a trailing * on the glob)
+        k="$(printf '%s' "$p" | tr '/.' '__')"
+        R="$WORK/g12_$k"; mkdir -p "$R/$(dirname "$p")"
+        printf '#!/usr/bin/env bash\nserial="$(adb devices | tail -n +2 | head -1 | cut -f1)"\n' >"$R/$p"
+        rc="$(run_gate "$R")"
+        [ "$rc" = 1 ] && ok "G12 mutation: the pattern at $p => exit 1 (only the whole tail scripts/gates/$f is a carrier)" \
+            || bad "G12 mutation: $p exited ${rc}, expected 1 — the carrier path glob for $f is too broad"
+    done
+done
 
 # ── L1 LIVE ────────────────────────────────────────────────────────────────
 rc=0

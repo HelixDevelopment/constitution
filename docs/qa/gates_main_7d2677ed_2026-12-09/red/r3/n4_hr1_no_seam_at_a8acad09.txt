@@ -1,0 +1,6 @@
+== RED (a8acad09): the gate does not exist at the base tip
+absent: scripts/gates/cm_item_history_append_only.sh is not in a8acad09
+== RED (a8acad09): no sweep row reads item_history
+0
+== control needle for that count (a string known to be in the file):
+2

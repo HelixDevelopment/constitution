@@ -1,0 +1,17 @@
+Docs-index owed prose (review r4), measured 2026-12-16 in this session.
+
+1. main a420d8c7 and 7d2677ed: the generated block of docs/scripts/README.md has 223 rows; a re-render
+   (gen_scripts_docs_index.py) gives 224. The one missing row: live_agent_harness (added by 5c9c510a,
+   2026-12-08, without regeneration). --check on main: rc=1 "FAIL 224 1593" (the printed figure is the
+   block's expected size, not the count of missing rows). On the vehicle HEAD: PASS.
+   The reviewer's "221" figure was not reproduced (UNCONFIRMED).
+2. Why it was missed: no gate, sweep row or landing seam runs gen_scripts_docs_index.py --check on the
+   real tree; only its own fixture test (tests/testing/test_gen_scripts_docs_index.sh, full-suite
+   manifest) runs it.
+3. The backstop cm_readme_doc_entrypoint_complete.sh run on a full export of main a420d8c7
+   (entrypoint_on_main.txt): rc=1, ENTRY-VERDICT FAIL 60 18 — 60 orphans against a baseline of 18;
+   docs/scripts/live_agent_harness.md IS one of the 60. So the backstop names it, but the gate was
+   already red on main with 41 other new orphans, and it is not in config/constitution_rules_sweep.tsv
+   (control needle in the same grep: CM-COVENANT-114-212-PROPAGATION row 199 found); only its mutation
+   test is in config/full_suite_manifest.tsv (row 776). A gate that is red and run by nobody cannot
+   surface one more orphan.

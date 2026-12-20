@@ -1,0 +1,24 @@
+# RED (e): gate findings on the TIP gate 8cf5f5f4 (worktree parent). ran 2026-12-15T18:39:28Z
+== F5: a value-less trailing option (timeout 10 s; 124 = still running = hang)
+tip gate --root -> exit 124 (want 64)
+tip gate --baseline -> exit 124 (want 64)
+tip gate --base-ref -> exit 124 (want 64)
+== no merge-base: a repository without a main ref, default mode
+tip gate, no main -> exit 0 (want 2): BASE: no merge-base with main in /home/<U>/.cache/claude-tmp/tmp.NdG8fow87E/nomain — baseline growth not checked BASELINE: 0 keys / 0 occurrences; current literal code lines: 0 VERDICT: PASS 
+== G-1 / G-6: stub scanners (the gate must believe only exit 0 + one PASS, exit 1 + one FAIL)
+tip gate, stub [exit 64, no VERDICT] -> exit 64 (want 2)
+tip gate, stub [exit 64 + VERDICT: PASS] -> exit 64 (want 2)
+tip gate, stub [exit 0 + two VERDICT lines] -> exit 0 (want 2)
+== G-3: GIT_* variables that reach the scanner
+tip gate passes to the scanner: GITVARS ['GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS', 'GIT_EDITOR', 'GIT_LITERAL_PATHSPECS']
+   (want: [])
+== G-3 (scanner): the TIP scanner run directly with GIT_DIR pointing at another repository
+tip scanner, GIT_DIR=other: CORPUS: 1 files scanned under /home/<U>/.cache/claude-tmp/tmp.NdG8fow87E/r; 0 hits; 0 gap(s); 1 unreadable
+tip scanner, GIT_DIR=other: VERDICT: BLIND (1 walked file(s) unreadable)
+== G-2 / G-1 / G-6 as gate mutants under the TIP mutation test (gold + G13 control only)
+G-2 default base ref disabled: GOLD  cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 (want 0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0), G2 names the line G13 control: grown tree passes without --base-ref
+  -> SURVIVED the tip test
+G-6 exit 0 trusted without PASS: GOLD  cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 (want 0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0), G2 names the line G13 control: grown tree passes without --base-ref
+  -> SURVIVED the tip test
+G-1 is the tip gate itself (64:* exit 64); the tip test has no scanner-exit-64 case (see the stub probes above).
+exit=0

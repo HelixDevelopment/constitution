@@ -1,0 +1,26 @@
+# head=031b762b9e91404fd5ade22767b3acbf0d35c16c clean=0 start=2026-12-16T03:29:25Z load_start=6.47
+# cmd: bash tests/gates/test_gate_ledger_wrapped_name.sh
+PASS W1
+PASS W2
+PASS W3
+PASS W4
+PASS P1
+PASS P2
+PASS P3
+PASS P4
+PASS R1
+PASS R2
+PASS R3
+PASS R4
+PASS R5
+PASS R6
+PASS R7
+PASS R8
+PASS R9
+PASS R10
+PASS R11
+PASS R12
+PASS R12b
+PASS R13
+RESULT: PASS (22/22)
+rc=0 secs=4 load_start=6.47 load_end=6.28

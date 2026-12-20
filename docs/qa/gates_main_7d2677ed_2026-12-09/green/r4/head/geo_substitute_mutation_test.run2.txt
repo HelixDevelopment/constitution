@@ -1,0 +1,159 @@
+# head=031b762b9e91404fd5ade22767b3acbf0d35c16c clean=0 start=2026-12-16T04:26:50Z load_start=8.51
+# cmd: bash scripts/gates/cm_geo_substitute_anchor_wired_mutation_test.sh
+[mutation:geo] GREEN kept: GREEN control: genuine tree
+[mutation:geo] GREEN kept: mid-body citation of §11.4.295 inside another anchor's block is not a second block
+[mutation:geo] GREEN kept: an unrelated project H2 section after the CLAUDE.md block does not break the mirror check
+[mutation:geo] GREEN kept: prefix-colliding heading §11.4.2950 is not counted as §11.4.295
+[mutation:geo] GREEN kept: whitespace-only change inside the block keeps the gate green
+[mutation:geo] RED flip: marker removed: record `GEO_RESTRICTED`, run the same test with a substitute app
+[mutation:geo] RED flip: marker removed: This anchor adds exactly those four
+[mutation:geo] RED flip: marker removed: on every run, from the run
+[mutation:geo] RED flip: marker removed: never from a remembered earlier result
+[mutation:geo] RED flip: marker removed: HTTP 403
+[mutation:geo] RED flip: marker removed: HTTP 451
+[mutation:geo] RED flip: marker removed: a control probe from the SAME egress
+[mutation:geo] RED flip: marker removed: `network_unreachable_external`
+[mutation:geo] RED flip: marker removed: egress identity
+[mutation:geo] RED flip: marker removed: an instrument failure (INCONCLUSIVE
+[mutation:geo] RED flip: marker removed: the substitute chain that the consumer declared in advance
+[mutation:geo] RED flip: marker removed: declared BEFORE the run
+[mutation:geo] RED flip: marker removed: never chosen after a result is seen
+[mutation:geo] RED flip: marker removed: a different APP, never a different test
+[mutation:geo] RED flip: marker removed: a real app on the real target
+[mutation:geo] RED flip: marker removed: both runs record the sha256 of that criteria set and the two MUST be equal
+[mutation:geo] RED flip: marker removed: is the test's verdict
+[mutation:geo] RED flip: marker removed: never reported as a failure
+[mutation:geo] RED flip: marker removed: never a PASS
+[mutation:geo] RED flip: marker removed: PASS-bluff at the criteria layer
+[mutation:geo] RED flip: marker removed: `GEO_RESTRICTED(<original app>) -> <substitute app>: <verdict>`
+[mutation:geo] RED flip: marker removed: does NOT prove the restricted app's own behaviour
+[mutation:geo] RED flip: marker removed: has no substitute by definition
+[mutation:geo] RED flip: marker removed: does not extend the operator ruling beyond a reachable substitute
+[mutation:geo] RED flip: marker removed: a verdict-bearing run of the same test id
+[mutation:geo] RED flip: marker removed: `baseline-pass-lost`
+[mutation:geo] RED flip: marker removed: Honest boundary
+[mutation:geo] RED flip: marker removed: CM-COVENANT-114-295-PROPAGATION
+[mutation:geo] RED flip: marker removed: CM-GEO-SUBSTITUTE-ANCHOR-WIRED
+[mutation:geo] RED flip: marker removed: OWED-GATE-180
+[mutation:geo] RED flip: clause heading removed: **(A) THE PROBE AND THE RECORD.**
+[mutation:geo] RED flip: clause heading removed: **(B) SUBSTITUTE APP, SAME TEST.**
+[mutation:geo] RED flip: clause heading removed: **(C) SAME VERDICT.**
+[mutation:geo] RED flip: clause heading removed: **(D) THE REPORT.**
+[mutation:geo] RED flip: clause heading removed: **(E) EXHAUSTED CHAIN.**
+[mutation:geo] RED flip: clause heading removed: **(F) INTERACTION WITH §11.4.293.**
+[mutation:geo] RED flip: clause heading removed: **(G) WHAT THIS ANCHOR DOES NOT CHANGE.**
+[mutation:geo] RED flip: escape-hatch flag removed: --geo-restricted-is-failure
+[mutation:geo] RED flip: escape-hatch flag removed: --geo-restricted-is-pass
+[mutation:geo] RED flip: escape-hatch flag removed: --skip-instead-of-substitute
+[mutation:geo] RED flip: escape-hatch flag removed: --weaker-criteria-for-substitute
+[mutation:geo] RED flip: escape-hatch flag removed: --substitute-chosen-after-result
+[mutation:geo] RED flip: escape-hatch flag removed: --geo-label-without-probe-record
+[mutation:geo] RED flip: escape-hatch flag removed: --geo-label-without-control-probe
+[mutation:geo] RED flip: escape-hatch flag removed: --substitute-proves-original-app
+[mutation:geo] RED flip: cross-reference removed: §11.4.3
+[mutation:geo] RED flip: cross-reference removed: §11.4.6
+[mutation:geo] RED flip: cross-reference removed: §11.4.17
+[mutation:geo] RED flip: cross-reference removed: §11.4.35
+[mutation:geo] RED flip: cross-reference removed: §11.4.50
+[mutation:geo] RED flip: cross-reference removed: §11.4.69
+[mutation:geo] RED flip: cross-reference removed: §11.4.107
+[mutation:geo] RED flip: cross-reference removed: §11.4.117
+[mutation:geo] RED flip: cross-reference removed: §11.4.118
+[mutation:geo] RED flip: cross-reference removed: §11.4.136
+[mutation:geo] RED flip: cross-reference removed: §11.4.143
+[mutation:geo] RED flip: cross-reference removed: §11.4.201
+[mutation:geo] RED flip: cross-reference removed: §11.4.202
+[mutation:geo] RED flip: cross-reference removed: §11.4.227
+[mutation:geo] RED flip: cross-reference removed: §11.4.273
+[mutation:geo] RED flip: cross-reference removed: §11.4.289
+[mutation:geo] RED flip: cross-reference removed: §11.4.293
+[mutation:geo] RED flip: cross-reference removed: §1.1
+[mutation:geo] RED flip: line-start Classification line removed
+[mutation:geo] RED flip: Canonical authority line removed
+[mutation:geo] RED flip: non-compliance line weakened
+[mutation:geo] RED flip: decoy: heading demoted, mid-body citations remain
+[mutation:geo] RED flip: duplicate canon heading
+[mutation:geo] RED flip: second block-start form in canon
+[mutation:geo] RED flip: heading no longer names 'Substitute app, same verdict'
+[mutation:geo] RED flip: heading no longer names GEO_RESTRICTED
+[mutation:geo] RED flip: heading no longer names 'SAME pass/fail criteria'
+[mutation:geo] RED flip: heading loses the mandate date
+[mutation:geo] RED flip: refinement note removed from §11.4.69
+[mutation:geo] RED flip: refinement note in §11.4.69 no longer cites §11.4.295
+[mutation:geo] RED flip: refinement note removed from §11.4.107
+[mutation:geo] RED flip: refinement note in §11.4.107 no longer cites §11.4.295
+[mutation:geo] RED flip: refinement note removed from §11.4.117
+[mutation:geo] RED flip: refinement note in §11.4.117 no longer cites §11.4.295
+[mutation:geo] RED flip: refinement note removed from §11.4.143
+[mutation:geo] RED flip: refinement note in §11.4.143 no longer cites §11.4.295
+[mutation:geo] RED flip: refinement note removed from §11.4.293
+[mutation:geo] RED flip: refinement note in §11.4.293 no longer cites §11.4.295
+[mutation:geo] RED flip: mirror block deleted: CLAUDE.md
+[mutation:geo] RED flip: mirror block duplicated: CLAUDE.md
+[mutation:geo] RED flip: mirror loses the record label: CLAUDE.md
+[mutation:geo] RED flip: mirror loses the reason code: CLAUDE.md
+[mutation:geo] RED flip: mirror loses the report line: CLAUDE.md
+[mutation:geo] RED flip: mirror loses the substitute chain: CLAUDE.md
+[mutation:geo] RED flip: mirror loses the criteria hash: CLAUDE.md
+[mutation:geo] RED flip: mirror loses the gate token: CLAUDE.md
+[mutation:geo] RED flip: mirror file missing: CLAUDE.md
+[mutation:geo] RED flip: mirror block deleted: AGENTS.md
+[mutation:geo] RED flip: mirror block duplicated: AGENTS.md
+[mutation:geo] RED flip: mirror loses the record label: AGENTS.md
+[mutation:geo] RED flip: mirror loses the reason code: AGENTS.md
+[mutation:geo] RED flip: mirror loses the report line: AGENTS.md
+[mutation:geo] RED flip: mirror loses the substitute chain: AGENTS.md
+[mutation:geo] RED flip: mirror loses the criteria hash: AGENTS.md
+[mutation:geo] RED flip: mirror loses the gate token: AGENTS.md
+[mutation:geo] RED flip: mirror file missing: AGENTS.md
+[mutation:geo] RED flip: mirror block deleted: QWEN.md
+[mutation:geo] RED flip: mirror block duplicated: QWEN.md
+[mutation:geo] RED flip: mirror loses the record label: QWEN.md
+[mutation:geo] RED flip: mirror loses the reason code: QWEN.md
+[mutation:geo] RED flip: mirror loses the report line: QWEN.md
+[mutation:geo] RED flip: mirror loses the substitute chain: QWEN.md
+[mutation:geo] RED flip: mirror loses the criteria hash: QWEN.md
+[mutation:geo] RED flip: mirror loses the gate token: QWEN.md
+[mutation:geo] RED flip: mirror file missing: QWEN.md
+[mutation:geo] RED flip: mirror block deleted: GEMINI.md
+[mutation:geo] RED flip: mirror block duplicated: GEMINI.md
+[mutation:geo] RED flip: mirror loses the record label: GEMINI.md
+[mutation:geo] RED flip: mirror loses the reason code: GEMINI.md
+[mutation:geo] RED flip: mirror loses the report line: GEMINI.md
+[mutation:geo] RED flip: mirror loses the substitute chain: GEMINI.md
+[mutation:geo] RED flip: mirror loses the criteria hash: GEMINI.md
+[mutation:geo] RED flip: mirror loses the gate token: GEMINI.md
+[mutation:geo] RED flip: mirror file missing: GEMINI.md
+[mutation:geo] RED flip: index entry for 11.4.295 gone
+[mutation:geo] RED flip: index propagation_gate wrong
+[mutation:geo] RED flip: index group wrong
+[mutation:geo] RED flip: index classification wrong
+[mutation:geo] RED flip: group file loses the block
+[mutation:geo] RED flip: group file missing
+[mutation:geo] RED flip: progressive rule file missing
+[mutation:geo] RED flip: catalog entry gone
+[mutation:geo] RED flip: catalog file pointer wrong
+[mutation:geo] RED flip: data-pack row removed
+[mutation:geo] RED flip: data-pack row points at the wrong anchor
+[mutation:geo] RED flip: generated propagation gate missing
+[mutation:geo] RED flip: generated propagation mutation test missing
+[mutation:geo] RED flip: seam binding row removed
+[mutation:geo] RED flip: deferral row OWED-GATE-180 removed
+[mutation:geo] RED flip: deferral row OWED-GATE-180 carries the wrong id
+[mutation:geo] RED flip: deferral id OWED-GATE-180 registered twice
+[mutation:geo] RED flip: deferral row OWED-GATE-180 names a gate the canon does not name
+[mutation:geo] RED flip: canon block no longer names the OWED-GATE-180 gate
+[mutation:geo] RED flip: deferral row OWED-GATE-180 names no CM-* gate
+[mutation:geo] RED flip: canon block names only the longer CM-GEO-SUBSTITUTE-SAME-VERDICT-WIDER
+[mutation:geo] RED flip: canon block names only XCM-GEO-SUBSTITUTE-SAME-VERDICT
+[mutation:geo] GREEN kept: a gate copy with its own ../lib/owed_accounted.sh beside it
+[mutation:geo] RED flip: shared name-matching library missing (fail closed)
+[mutation:geo] RED flip: this gate's own mutation test missing
+[mutation:geo] RED flip: hook no longer runs the gate
+[mutation:geo] RED flip: hook no longer names the token
+[mutation:geo] RED flip: hook file missing
+[mutation:geo] BLIND asserted: heading extractor broken -> control needle fails
+[mutation:geo] BLIND asserted: Constitution.md missing
+[mutation:geo] BLIND asserted: real-file control needle (§11.4.286 heading) lost
+[mutation:geo] PASS: 149 RED/BLIND cases and 6 GREEN cases (1 control + 5 golden-FALSE) behaved as required — cm_geo_substitute_anchor_wired.sh genuinely discriminates
+rc=0 secs=125 load_start=8.51 load_end=10.07

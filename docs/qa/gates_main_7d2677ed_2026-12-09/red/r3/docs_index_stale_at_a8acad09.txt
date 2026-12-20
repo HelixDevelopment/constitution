@@ -1,0 +1,3 @@
+gen_scripts_docs_index: FAIL — 224 of 1593 guide(s) are not linked from docs/scripts/README.md; run with --write to regenerate the block (§11.4.212)
+GEN-INDEX-VERDICT	FAIL	224	1593
+exit=1

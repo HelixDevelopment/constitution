@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -393,7 +393,7 @@
+ 
+ while IFS=$(printf '\037') read -r tag id rule kind runner paired notes args _dot || [ -n "${tag:-}" ]; do
+     # a record without the end marker was cut short: run it as a malformed row, never with partial fields
+-    if [ "$tag" = "OK" ] && [ "${_dot:-}" != "." ]; then tag="BAD"; id="$(grep -c '' "$RAN_IDS" 2>/dev/null || echo 0)"; rule=""; kind="snapshot record cut short"; fi
++    if false; then tag="BAD"; id="$(grep -c '' "$RAN_IDS" 2>/dev/null || echo 0)"; rule=""; kind="snapshot record cut short"; fi
+     if [ "$tag" = "BAD" ]; then
+         # BAD record: id=line number, rule=the row's check_id (may be empty), kind=reason
+         n_checks=$((n_checks + 1)); n_blind=$((n_blind + 1))

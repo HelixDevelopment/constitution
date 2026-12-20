@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 9
-**Last modified:** 2026-12-18T00:00:00Z
+**Revision:** 15
+**Last modified:** 2026-12-20T15:30:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,8 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**17 documents.**
+**34 documents.** (Counted 2026-12-20 on the merge of `main` into the Jev calibration vehicle: 35 `.md` files minus
+this index; each is linked below.)
 
 | Document | What it holds |
 | --- | --- |
@@ -17,6 +18,7 @@ nothing here is invented (§11.4.6).
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |
+| [Header and manifest gates: follow-ups and open items (2026-12-18)](header_manifest_gates_followups_2026-12-18.md) | CON-678 link, the `doc_revision_bump.sh` trailing-text defect, owed load failures and review observations O1 to O5. |
 | [Generated-artefact churn — causal chains and the single-writer gate](generated_artifacts_churn_2026-12-08.md) | Which of the audit's "generated" files really have a writer, the export-twin churn the audit missed, and the decidable gate that enforces cause-in-the-same-commit. |
 | [GitVerse HTTP 415 — root cause, measured 13 ways](gitverse_415_root_cause.md) | The measured root cause of the GitVerse HTTP 415 response, established by 13 independent probes. |
 | [HelixQA incorporation gap — 6 of 8 `replace` targets missing, and no QA bank runs](helixqa_gap.md) | The `HelixQA` test type (§11.4.27(B)) as incorporated at `submodules/helixqa`: the incorporation gap and the absent bank runs. |
@@ -25,9 +27,25 @@ nothing here is invented (§11.4.6).
 | [`release_all.sh --record-retest-evidence` — owed items not yet filed (UNFILED - owed), 2026-12-15](s1_retest_evidence_unfiled_2026-12-15.md) | Two pre-existing record-mode defects from the CON-2022 review round 4 (a failing `git status` read as clean; the log path written into the JSON unescaped) and one index gap, each with no tracker row, held here until the id allocator lands on `main`. |
 | [Phantom clause citations — 6 measured, not 17, not 0](phantom_clause_citations_2026-12-03.md) | The measured count of clause citations that resolve to no defined clause: 6, with the measurement that establishes it. |
 | [Phantom clause citations — per-citation analysis and mechanical repair plan](phantom_clause_citations_analysis.md) | Per-citation analysis of the six phantom citations measured on 2026-12-03, with the mechanical repair plan. |
+| [Dynamic host limits, review r2 — owed items not yet filed (UNFILED - owed), 2026-12-15](dynamic_limits_r2_unfiled_2026-12-15.md) | Three owed items found while fixing review r2 of `vehicle/dynamic-limits`: an unimplemented documented override, cgroup v1 not read, and one preflight branch no fixture can reach. |
 | [v74 wrap-up — owed items not yet filed (UNFILED - owed), 2026-12-09](v74_wrapup_unfiled_items_2026-12-09.md) | Twelve owed items with no tracker row, held here until the id allocator lands on `main`; deduplicated against the main DB. |
 | [Wave-36 gate audit — 18 named, 18 REAL, but the class claim covered only 2 of them](wave_gate_audit_2026-12-03.md) | The wave-36 gate audit: 18 gates named, 18 real, and the class claim that covered only 2 of them. |
+| [Triage group 3b: owed items (UNFILED - owed (triage group 3b))](triage_group_3b_owed.md) | Owed items found while fixing the CON-655 symlink writers: pre-existing test, gate and instrument defects not caused by that change, held here until they are filed. |
 | [Verification of four agent-reported findings — v76](verification_v76.md) | Verification of four agent-reported findings in v76: what each claim was measured to be. |
+| [Agent brief sizing — an entire wave was lost to over-scoped briefs](agent-brief-sizing.md) | A wave of 10 parallel agents was lost to over-scoped briefs; the document records what happened and the sizing lesson. |
+| [Anthropic subscriptions cannot be distinguished by credential — the guarantee must be honest](anthropic-identity-impossible.md) | The stored `anthropic` credential carries exactly four fields, none identifying the account, so the distinct-subscription guarantee must be stated honestly (a design constraint, not a bug). |
+| [Claude API failure — root cause: no slot is published, so every route returns 401](claude-api-failure-root-cause.md) | First diagnosis of the operator's Claude API failure (no slot published, every route 401); corrected by `live-model-verification.md`. |
+| [CON-653 — git-env class scrub, `scripts/gates/` slice (attempt 3)](con653_git_env_scrub_scripts_gates.md) | Census of 324 unscrubbed git-env files, the `scripts/gates/` slice scrubbed (104 files), 220 remaining after. |
+| [TUI sluggishness — host oversubscription, measured, self-inflicted](host_saturation_from_oversubscription.md) | The measured cause of the sluggish TUI: the host was oversubscribed by the session's own load. |
+| [Kimi: the region was never the problem — the subscription has hit its weekly limit](kimi-quota-exhausted-not-region.md) | Decisive: the Kimi login worked and the subscription is at its weekly quota; replaces the region hypothesis. |
+| [Kimi region is HARDCODED to the mainland endpoint — the operator's subscriptions are global](kimi-region-hardcoded-wrong.md) | Upstream defect: the region is hardcoded to the mainland endpoint while the subscriptions are on kimi.ai; a workaround was applied. |
+| [Kimi is unusable because its stored token EXPIRED 50 days ago](kimi-token-expired.md) | Measured blocker: the stored Kimi token expired 50 days before the measurement. |
+| [LIVE model verification — Claude works, Kimi does not, and my earlier diagnosis was wrong](live-model-verification.md) | Live calls show Claude works and Kimi does not; corrects `claude-api-failure-root-cause.md`. |
+| [LIVE model availability matrix — Opus is rate-limited, not broken](model-availability-live-matrix.md) | One live call per model: which models answer today and why the others do not. |
+| [`pi-msub` identity hash is secret-derived — false PASS on Kimi re-login](msub-identity-defect.md) | Defect: the identity hash was derived from a secret and gave a false PASS on re-login; FIXED 2026-12-07, identity now from a stable account claim. |
+| [TUI glitchiness — measured cause and the only real fix](tui_glitch_root_cause_measured.md) | The measured cause of the glitchy TUI when active-agent counts change, and the only real fix. |
+| [Warning triage — every warning emitted this cycle, classified](warning-triage.md) | Every warning emitted during the cycle, each classified (real and misdirecting, real and informational, cosmetic, false, or pre-existing advisory). |
+| [Scratch-root library: decision inventory](scratch_root_decision_inventory_2026-12-18.md) | The decisions, mutant count and mutation-run evidence behind `scratch_root.sh` / `scratch_root.py` and the signal-guarded mutation runner. |
 | [Scheduler policy: unreadable PSI / loadavg input (operator decision 2026-12-16)](jev_scheduler_unreadable_psi_policy.md) | When the memory pressure input is unreadable the Jev calibration scheduler fails closed (exit 2); CPU PSI and loadavg stay log-and-continue. |
 | [Jev calibration: owed items found in review round 1 (fresh budget) of `vehicle/jev-calib-adaptive`](jev_calibration_owed_2026-12-16.md) | Owed items with no tracker id (UNFILED - owed), held here until the id allocator lands. |
 

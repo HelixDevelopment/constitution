@@ -1,0 +1,31 @@
+id	verdict	rc	seconds	description
+CTL	PASS	0	62	unmutated copy
+R27	KILLED	1	78	R27 mem floor boundary -gt -> -ge
+R31	KILLED	1	67	R31 empty memory.max/high read as no limit
+R32	KILLED	1	125	R32 zero memory limit ignored
+R33	KILLED	1	82	R33 empty pids.max read as no limit
+R34	SURVIVED	0	134	R34 empty cpu.max read as no limit
+R35	KILLED	1	213	R35 mem floor admits need = ceiling + 1 KiB
+R36	KILLED	1	181	R36 mem floor admits need up to ceiling + 10% (66% of RAM)
+D01	KILLED	1	106	D01 cpu.max bare max accepted (F10)
+D02	KILLED	1	127	D02 cpu.max max: period not validated
+D03	KILLED	1	174	D03 cpu.max: extra field allowed
+D04	KILLED	1	195	D04 own level absent allowed (F9)
+D05	KILLED	1	218	D05 dotdot case removed (F9)
+D06	KILLED	1	240	D06 dot segment allowed (F9)
+D07	KILLED	1	206	D07 pids.max 0 read as no limit
+D08	KILLED	1	230	D08 cpu quota 0 not floored at 1 (2 CPUs)
+D09	KILLED	1	177	D09 memory.high ignored
+D10	KILLED	1	112	D10 same-level memory limit: max instead of min
+D11	KILLED	1	129	D11 cross-level memory limit: max instead of min
+D12	KILLED	1	79	D12 pids over-limit not floored (fail-open headroom)
+D13	KILLED	1	65	D13 pids.max malformed accepted
+D14	KILLED	1	63	D14 memfloor boundary: need == ceiling capped (ce-1)
+D15	KILLED	1	65	D15 memfloor capped returns 0
+D16	KILLED	1	63	D16 memfloor capped prints the need
+D17	KILLED	1	67	D17 memfloor ceiling from total+1
+D18	KILLED	1	63	D18 memfloor need not validated
+D19	KILLED	1	54	D19 empty memory.current read as 0
+D20	KILLED	1	51	D20 zero memory.high ignored only
+D21	KILLED	1	46	D21 whitespace-only cpu.max read as no limit
+D22	SURVIVED	0	46	D22 relative path without leading slash accepted

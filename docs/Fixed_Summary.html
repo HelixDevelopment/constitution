@@ -178,8 +178,8 @@
 <h1 class="title">Fixed_Summary</h1>
 </header>
 <h1 id="fixed_summary">Fixed_Summary</h1>
-<p><strong>Revision:</strong> 5 <strong>Last modified:</strong>
-2026-12-09T01:49:26Z</p>
+<p><strong>Revision:</strong> 6 <strong>Last modified:</strong>
+2026-12-09T14:19:57Z</p>
 <p>Closed workable items (current_location = Fixed), regenerated from
 the SQLite single-source-of-truth (§11.4.53).</p>
 <h2 id="counts-by-type-status">Counts by Type × Status</h2>
@@ -792,18 +792,8 @@ survives)</td>
 <td>Obsolete (→ Fixed.md)</td>
 <td>Bug</td>
 <td>—</td>
-<td>CON-2009 — The candidate said Pi 1.8.0 used or defaulted to a Fable
-model. Measured: ~/.pi/agent/settings.json sets defaultProvider
-fcm-openrouter and defaultModel nvidia/nemotron-3.5-super-vl:free and
-has 0 ‘fable’ hits (positive control defaultModel 1 hit, fabricated
-needle 0); ~/.pi/agent/models.json has 0 ‘fable’ hits;
-<code>pi --list-models fable</code> lists catalog entries (anthropic
-claude-fable-5, -5-1, -5-2 and OpenRouter ids), which are catalog data,
-not a selection. No defect. Candidate TP-08 of
-docs/third_party/upstream_fork_register.md. <strong>Affected scope /
-file-scope manifest:</strong> host Pi 1.8.0 configuration
-<strong>Register row:</strong> TP-08 in
-<code>docs/third_party/upstream_fork_register.md</code></td>
+<td>CON-2009 — Candidate refuted: Pi does not default to a Fable model;
+the fable ids are only entries of Pi’s built-in model catalog</td>
 <td>not-reproducible-with-evidence — UNREPRODUCED</td>
 <td>closed-no-defect</td>
 </tr>

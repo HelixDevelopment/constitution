@@ -1,0 +1,15 @@
+# run 2 precheck_mem_cap_mutations start 2026-12-15T21:46:57Z head a3020a781a16c77617949d8ac2d1056195209256 dirty=0 loadavg 24.03 19.72 12.28 8/2288 2098362
+# command: python3 scripts/fastcycle/tests/test_precheck_mem_cap_host_adaptive.py --mutations
+KILLED   HC_MUT=1
+KILLED   HC_MUT=2
+KILLED   HC_MUT=3
+KILLED   HC_MUT=4
+KILLED   HC_MUT=5
+KILLED   HC_MUT=P-1
+KILLED   HC_MUT=P-2
+KILLED   HC_MUT=P-3
+KILLED   HC_MUT=P-4
+KILLED   HC_MUT=P-5
+CONTROL unmutated passes
+mutations: 10 killed, 0 survived or broken
+# exit=0 end 2026-12-15T21:47:00Z

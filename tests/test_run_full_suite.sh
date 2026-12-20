@@ -318,6 +318,27 @@ try:
     m.invoked(R, "t/run_all3.sh", []); ko("shmodel: unterminated heredoc refused")
 except m.ShParseError:
     ok("shmodel: unterminated heredoc refused")
+# --- P3 (cont.): `python3 -m unittest <dotted names>` invokes the files it names, also through a bwrap wrapper function
+for n in ("test_u1", "test_u2", "test_u3", "test_u4", "test_u5", "test_u6"):
+    w("t/sub/tests/%s.py" % n, "import unittest\n")
+w("t/run_u.sh", r'''here="$(cd "$(dirname "$0")" && pwd)"
+TT="$here/sub"
+outer() {
+  bwrap --ro-bind / / --dev /dev --tmpfs /tmp --bind "$T/home" "$ACCT" --unshare-net --clearenv \
+    --setenv PATH /usr/bin --chdir "$TT" "$@"
+}
+RC=0
+outer python3 -m unittest -v -k some_pattern tests.test_u1 tests.test_u2.SomeClass.test_x || RC=1
+( cd "$TT" && X=1 timeout 600 python3 -m unittest tests.test_u3 )
+echo python3 -m unittest tests.test_u4
+python3 -m pytest tests.test_u5
+( cd "$TT" && python3 -m unittest discover -s tests -p test_u6.py )
+exit "$RC"
+''')
+inv_u = m.invoked(R, "t/run_u.sh", [])
+for n, want in (("test_u1", True), ("test_u2", True), ("test_u3", True), ("test_u4", False), ("test_u5", False), ("test_u6", False)):
+    chk("shmodel unittest: %s invoked=%s" % (n, want), "t/sub/tests/%s.py" % n in inv_u, want)
+chk("shmodel unittest: status read through the wrapper is consumed", "t/sub/tests/test_u1.py" in m.model(R, "t/run_u.sh", []).discarded, False)
 # --- P5 status consumption (review r3 P5): a member whose status the cover throws away is run alone
 d5 = os.path.join(scratch, "p5"); os.makedirs(d5 + "/t", exist_ok=True)
 for n in "abcdef":
@@ -429,6 +450,11 @@ hasnt "variable values are never logged" 'nonexistent/cfg' "$T/o_env.log"
 sut "$E" tests/a/test_env2.sh '[ "${FSR_PROBE_LEAK:-}" = 1 ] || exit 1' 'echo "passed=1 failed=0"'
 gen "$E"; FSR_PROBE_LEAK=1 run "$E" "$T/o_env2" --include-heavy --timeout 20 --env-extra FSR_PROBE_LEAK
 chk "--env-extra passes a named variable" "$(verdict "$T/o_env2" tests/a/test_env2.sh | cut -d'|' -f1)" "PASS"
+# R4-2: the three work-data declaration names pass through by default (allowlisted), and nothing else with a HELIX_ prefix does
+sut "$E" tests/a/test_env3.sh '[ "${HELIX_WORK_DIR:-}" = /declared/wd ] || { echo "no work dir"; exit 1; }' '[ "${HELIX_WORK_VOLUMES:-}" = /declared/v1:/declared/v2 ] || { echo "no volumes"; exit 1; }' \
+  '[ "${HELIX_WORK_DIR_FILE:-}" = /declared/file ] || { echo "no file"; exit 1; }' '[ -z "${HELIX_OTHER_PROBE+x}" ] || { echo "leak HELIX_OTHER_PROBE"; exit 1; }' 'echo "passed=4 failed=0"'
+gen "$E"; HELIX_WORK_DIR=/declared/wd HELIX_WORK_VOLUMES=/declared/v1:/declared/v2 HELIX_WORK_DIR_FILE=/declared/file HELIX_OTHER_PROBE=1 run "$E" "$T/o_env3" --include-heavy --timeout 20
+chk "work-data declaration names reach the unit by default; other HELIX_ names do not" "$(verdict "$T/o_env3" tests/a/test_env3.sh | cut -d'|' -f1)" "PASS"
 
 # --- 8 manifest fail-closed: unlisted file, stale row, unclassifiable go, malformed, heavy rule
 M="$T/man"; mkroot "$M"; sut "$M" tests/a/test_one.sh 'echo "passed=1 failed=0"'; gen "$M"

@@ -1659,10 +1659,17 @@ if want("R7TABLE"):
 #   termgrp  SIGTERM to the worker's whole process group (the reviewer's natural injection, made deterministic)
 #   killw    SIGKILL to the worker (between the report and the worker's exit)
 #   killk    SIGKILL to the keeper (the worker then dies by its parent-death signal)
+# The group kill of the `termgrp` mode is its own constant, so that the audited marker on its line covers its whole
+# record. Adjacent literals are one string at run time, so the killpg gate reads them as one record, and a record is
+# set aside only when every line it spans carries a marker; the lines inside the raw template cannot carry one (review
+# r4 of the killpg gate). The template is joined with `+` and formatted as a whole, so its value is unchanged.
+_TERMGRP_KILL = '          echo "$w" >"%(case)s/signalled"; kill -TERM -- "-$g"\n'  # killpg-gate:allow g is compared -gt 1 on the shell line of the template that comes before it (inside the template string, where the gate's guard window cannot read it)
+
+
 def py_shim(case, mode):
     shim = os.path.join(case, "pyshim"); os.makedirs(shim)
     real = shutil.which("python3")
-    open(os.path.join(shim, "python3"), "w").write(r'''#!/bin/bash
+    open(os.path.join(shim, "python3"), "w").write((r'''#!/bin/bash
 statf() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f"$2"; }
 find_keeper() {   # walk up from this shim to the fc-keeper (pid on stdout)
   local p=$PPID
@@ -1703,9 +1710,7 @@ case "$*" in
       termgrp)
         g=$(statf "$w" 3)      # the process group (fields after ") ": state ppid pgrp ...)
         if [ "$g" = "$w" ] && [ "$w" -gt 1 ] && [ "$g" -gt 1 ] 2>/dev/null && [ "$(cat "/proc/$w/comm" 2>/dev/null)" = bash ]; then
-'''
-'          echo "$w" >"%(case)s/signalled"; kill -TERM -- "-$g"\n'  # killpg-gate:allow g is compared -gt 1 on the shell line above (inside the template string, where the gate's guard window cannot read it)
-r'''        fi ;;
+''' + _TERMGRP_KILL + r'''        fi ;;
       killw)
         if [ "$w" -gt 1 ] && [ "$(cat "/proc/$w/comm" 2>/dev/null)" = bash ]; then
           echo "$w" >"%(case)s/signalled"; kill -KILL "$w"
@@ -1717,7 +1722,7 @@ r'''        fi ;;
     exit "$rc" ;;
 esac
 exec %(real)s "$@"
-''' % {"mode": mode, "case": case, "real": real})
+''') % {"mode": mode, "case": case, "real": real})
     os.chmod(os.path.join(shim, "python3"), 0o755)
     return shim
 

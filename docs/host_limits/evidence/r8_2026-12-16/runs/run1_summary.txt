@@ -1,0 +1,12 @@
+test_host_capacity	0	44s
+host_capacity_mutation	0	5769s
+precheck_mem_cap	0	3s
+precheck_mem_cap_mutations	0	88s
+scanner_selftest	0	0s
+scanner_base_helpers	0	1s
+gate_cm_host_limits_derived	0	176s
+gate_cm_host_limits_derived_mutation	0	2331s
+codegraph_test_unit_safe	0	359s
+test_memfloor_mutations	1	1077s
+sweep_seam	0	1s
+# run 1 done 2026-12-16T14:18:26Z all=1

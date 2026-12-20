@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-06T15:31:50Z |
+| Last modified | 2026-12-16T01:20:06Z |
 | Status | active |
 
 ## Table of contents
@@ -12,6 +12,7 @@
 - [Overview](#overview)
   - [The incident](#the-incident)
   - [Design — strings are code-bearing by default (round 4, structural, §11.4.276(E))](#design-strings-are-code-bearing-by-default-round-4-structural-114276e)
+  - [Strings are read at their run-time value (review r4)](#strings-are-read-at-their-run-time-value-review-r4)
 - [Prerequisites](#prerequisites)
 - [Usage examples](#usage-examples)
 - [Exit codes](#exit-codes)
@@ -51,6 +52,32 @@ prose, that one is a command". The gate therefore does not try:
   to the interpreter). String items of one argv list or one `+` concatenation spanning several lines are joined
   into one record. **A file that does not decode or tokenize is a FAIL (cannot analyse), never a pass.**
 - **Shell, Go, Rust, C/C++ are BEST EFFORT**: a quote-aware scanner strips comments and reports the rest.
+
+### Strings are read at their run-time value (review r4)
+A Python string is judged by the value it has when the program runs, not by the characters between its quotes:
+
+- **Escapes are decoded.** `"\x6bill -9 -1"`, `"\153ill"`, `"kill"`, `"\N{LATIN SMALL LETTER K}ill"`, a bytes
+  literal, and a `\n` between two commands are read as the text they produce. A raw string keeps its text.
+- **Adjacent literals are glued with no blank.** `"ki" "ll -9 -1"` is `kill -9 -1`; `"kill" "pg"` is `killpg`.
+- **F-string fields are rendered**: a plain name as `$name`, a dotted chain as `$self.pg`, digits as digits, and
+  anything else (`{pg - 1}`, `{pg:x}`) as `$(?)`, which no guard clears. The literal parts of an f-string are decoded
+  too.
+- **A lone string whose value differs from its text is a record of its own**, and such a string is read only
+  through that record: it is blanked from the view the shell `kill` classifier reads, so the raw text (for example
+  `-{ pg }`) is never misread as a signal spec.
+- **A `$` written inside a Python string is the shell's expansion**, not the Python name of the same spelling, so
+  a Python `pg > 1` never clears a `kill -9 -$pg` written in a string.
+- **The file prefilter decodes too**: a file whose plain text holds `kill` only after concatenation or escape
+  decoding is scanned, not skipped.
+
+Honest limits (§11.4.6): on Python older than 3.12 an f-string is one STRING token and is kept raw (UNCONFIRMED:
+only Python 3.14 was run); a t-string is a template and is never rendered; `%`, `.format()` and `"".join` are not
+evaluated. A shell guard written inside the same Python string as the kill (`[ "$g" -gt 1 ] && kill -- "-$g"`
+in one template) does not clear it: that is stricter than the shell would be, and the audited marker is the escape.
+Because adjacent literals are one record, a template that spans lines needs the kill in a marked constant of its
+own, joined with `+` (the repository scan of review r4 found one such test, `test_fc_supervisor_v4r5_findings.sh`,
+and it was changed that way, with its shim text proven byte-identical). In shell files a command word split by
+quotes or a backslash (`ki''ll`, `"ki"ll`, `k\ill`) is not de-quoted and is missed; that gap is recorded as owed.
 
 ## Prerequisites
 - `bash`, `python3`.
@@ -127,6 +154,9 @@ the best-effort quote-aware scanner. Findings print as file/line; `--quiet` supp
   best-effort tripwire).
 
 ## Last verified
+2026-12-16 — the run-time-value reading of strings (review r4) read from `scripts/gates/cm_killpg_pgid_guard.sh`
+(1782 lines) in this worktree; its fixtures and mutants are in the paired mutation test.
+
 2026-12-04 — the incident, the strings-are-code design, the best-effort boundary, the exit-0-from-empty-scan
 refusal, flags and exit contract read from `scripts/gates/cm_killpg_pgid_guard.sh` (1514 lines) in this
 worktree.

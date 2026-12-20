@@ -1,0 +1,5 @@
+# review r9 F: stub bulk index under a concurrent read-only sqlite reader, 100 runs each, fresh project per run
+## stub at 83d3e6e1 (no busy_timeout, lock not released on crash)
+runs=100 failed=100 stale_locks=100
+## stub after the fix
+runs=100 failed=0 stale_locks=0

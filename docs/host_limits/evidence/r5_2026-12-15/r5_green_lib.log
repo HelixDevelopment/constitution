@@ -1,0 +1,7 @@
+# r5 GREEN library mutants on the r5 suite (uncommitted), loadavg 53.76 49.36 50.54 12/3797 3662785
+KILLED   RV-L1 walk stops at the first unlimited pids level (host_capacity: 186 passed, 7 failed)
+KILLED   RV-L1m walk stops at the first unlimited memory level (host_capacity: 192 passed, 1 failed)
+KILLED   RV-L1c walk stops at the first unlimited cpu level (host_capacity: 180 passed, 13 failed)
+KILLED   RV-L1x walk stops at an unlimited level once a pids limit was seen (host_capacity: 186 passed, 7 failed)
+KILLED   RV-L2 binding sees only the first two levels (host_capacity: 189 passed, 4 failed)
+KILLED   RV-L5 pids.current with leading zeros read as octal (host_capacity: 192 passed, 1 failed)

@@ -1,0 +1,15 @@
+# RED: paired mutation test (with new G7/G8 cases) run against the gate as on main (HEAD), 2026-12-09T17:35:48Z
+  ✅ G1 golden-good: list-only + serial-resolved selection => exit 0
+  ✅ G2 mutation: position 1 of the device list => exit 1
+  ✅ G2 names the offending file (tailhead.sh)
+  ✅ G3 mutation: `sed -n '2p'` over the enumeration => exit 1
+  ✅ G4 mutation: `awk 'NR==2'` over the enumeration => exit 1
+  ✅ G5 mutation: a python positional index over an enumeration result => exit 1 (the gate scans .py too)
+  ✅ G6 empty tree: exit 2 (BLIND), never a vacuous PASS
+  ❌ G7 golden-FALSE: the gate's own carrier files exited 1, expected 0 — self-match false refusal (§11.4.201(7)(a))
+  ✅ G8 mutation: the same text at a sibling path => exit 1 (exclusion is exact)
+  ❌ L1 live: the real repository exited 1, expected 0
+  ✅ M1 gate mutant killed: removing the selector match trips the gate's own C0 control needle (exit 2 BLIND)
+----------------------------------------------------------------------
+SUMMARY FAIL pass=9 fail=2
+exit=1

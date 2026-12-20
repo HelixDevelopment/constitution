@@ -86,6 +86,7 @@
 #
 # Classification: universal (§11.4.17).
 
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
@@ -246,6 +247,7 @@ if [ "$h1" = "$h2" ]; then ok "T16 the sweep does not mutate the tree it audits"
 # ── T17 paired §1.1 mutation: break the weak_spot detector ──────────────────
 mut="$D/mut"; mkdir -p "$mut"
 cp "$sweep" "$mut/zero_findings_sweep.sh"
+cp "$(dirname "$sweep")/../portable_symlink_lib.sh" "$mut/../portable_symlink_lib.sh" 2>/dev/null || true   # self-test sources it via $here/..
 chmod +x "$mut/zero_findings_sweep.sh"
 before_hash="$(sha256sum "$mut/zero_findings_sweep.sh" | cut -d' ' -f1)"
 sed -i 's|set\[\[:space:\]\]|IMPOSSBLE|g' "$mut/zero_findings_sweep.sh" 2>/dev/null

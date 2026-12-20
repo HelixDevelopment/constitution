@@ -1,0 +1,6 @@
+✅ PASS  C0 control needle: the checker examines only obsolete items and flags the one lacking details
+✅ PASS  C3 docs/Fixed.md: 9 obsolete item(s), every one carries '**Obsolete-Details:**'
+✅ PASS  C3 docs/Issues.md: 0 obsolete item(s), every one carries '**Obsolete-Details:**'
+── CM-ITEM-OBSOLETE-DETAILS: 9 obsolete item(s) examined, 0 violation(s)
+✅ CM-ITEM-OBSOLETE-DETAILS: PASS
+rc=0

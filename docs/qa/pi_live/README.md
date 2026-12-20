@@ -2,14 +2,14 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08 |
+| Last modified | 2026-12-18 |
 | Status | no live evidence (owed to an operator-approved live window) |
 
 ## What lives here
 
-A run of `tests/agents/pi/pi_live_matrix.py --out docs/qa/pi_live/<UTC stamp>` needs a fresh `--out` (absent or an
+A run of `tests/agents/pi/fixtures/pi_live_matrix.py --out docs/qa/pi_live/<UTC stamp>` needs a fresh `--out` (absent or an
 empty directory; a non-empty one is refused, so an old result is never re-used). Only the outer process writes it,
 through a directory descriptor it opened before the run, with exclusive no-follow creates.
 

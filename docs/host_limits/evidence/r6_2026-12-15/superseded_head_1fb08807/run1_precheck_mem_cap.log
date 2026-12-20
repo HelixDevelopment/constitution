@@ -1,0 +1,25 @@
+# run 1 precheck_mem_cap start 2026-12-15T20:17:29Z head 1fb08807ee80f12e6268f17d4ab8ae07bbbb4dfd dirty=0 loadavg 3.60 3.50 3.19 5/2089 1145895
+# command: python3 scripts/fastcycle/tests/test_precheck_mem_cap_host_adaptive.py
+ok   weak 4 GiB host -> 60% = 2457 MiB
+ok   30 GiB host -> capped at 8192
+ok   1 TiB host -> capped at 8192
+ok   12 GiB host -> 7372
+ok   live host value in range
+ok   live value never above 60% of live MemTotal
+ok   live call capped by the cgroup chain limit (4 GiB -> 2457)
+ok   unreadable MemTotal -> conservative fallback, never the upper clamp
+ok   fallback is below the upper clamp
+ok   cgroup ancestor limit read (4 GiB)
+ok   malformed cgroup limit raises
+ok   P-1/P-2 deepest memory.high below its memory.max binds over three limited levels
+ok   property: the gate's chain walk equals the oracle's memory limit on every accepted chain
+ok   property: at least 30 chains compared (the comparison ran)
+ok   CLI: a cap above the derived ceiling (100 -> 101) is refused at B1
+ok   CLI: the derived ceiling itself is accepted at B1
+ok   CLI: a lowered cap is accepted at B1
+ok   CLI: 0 is refused at B1
+ok   readiness: an 8192 MiB pack is ready on a smaller verifier (no cross-host false refusal)
+ok   readiness: a cap above the upper clamp is still refused
+ok   readiness: a zero cap is refused
+precheck mem cap: 0 failed
+# exit=0 end 2026-12-15T20:17:29Z

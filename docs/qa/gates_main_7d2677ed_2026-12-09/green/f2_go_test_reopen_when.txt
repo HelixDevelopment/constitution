@@ -1,0 +1,41 @@
+== go test (worktree source)
+=== RUN   TestReopenCmd_WhenMustBeCalendarDate
+=== RUN   TestReopenCmd_WhenMustBeCalendarDate/rfc3339_timestamp_refused
+add: created WIT-901 (Bug, status=Queued) in Issues
+close: moved WIT-901 Issues→Fixed (status=Fixed (→ Fixed.md), evidence=<tmp>)
+reopen: --when "2026-12-08T05:25:16Z" is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)
+=== RUN   TestReopenCmd_WhenMustBeCalendarDate/date_with_time_suffix_refused
+add: created WIT-902 (Bug, status=Queued) in Issues
+close: moved WIT-902 Issues→Fixed (status=Fixed (→ Fixed.md), evidence=<tmp>)
+reopen: --when "2026-12-08 05:25" is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)
+=== RUN   TestReopenCmd_WhenMustBeCalendarDate/not_a_calendar_date_refused
+add: created WIT-903 (Bug, status=Queued) in Issues
+close: moved WIT-903 Issues→Fixed (status=Fixed (→ Fixed.md), evidence=<tmp>)
+reopen: --when "2026-13-40" is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)
+=== RUN   TestReopenCmd_WhenMustBeCalendarDate/short_form_refused
+add: created WIT-904 (Bug, status=Queued) in Issues
+close: moved WIT-904 Issues→Fixed (status=Fixed (→ Fixed.md), evidence=<tmp>)
+reopen: --when "2026-1-8" is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)
+=== RUN   TestReopenCmd_WhenMustBeCalendarDate/trailing_junk_refused
+add: created WIT-905 (Bug, status=Queued) in Issues
+close: moved WIT-905 Issues→Fixed (status=Fixed (→ Fixed.md), evidence=<tmp>)
+reopen: --when "2026-12-08x" is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)
+=== RUN   TestReopenCmd_WhenMustBeCalendarDate/leading_space_refused_(stored_value_==_checked_value)
+add: created WIT-907 (Bug, status=Queued) in Issues
+close: moved WIT-907 Issues→Fixed (status=Fixed (→ Fixed.md), evidence=<tmp>)
+reopen: --when " 2026-12-08" is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)
+=== RUN   TestReopenCmd_WhenMustBeCalendarDate/plain_date_accepted_(golden-FALSE)
+add: created WIT-906 (Bug, status=Queued) in Issues
+close: moved WIT-906 Issues→Fixed (status=Fixed (→ Fixed.md), evidence=<tmp>)
+reopen: WIT-906 reopened, relocated Fixed→Issues (By:AI On:2026-12-08 Reason:test-failed Evidence:qa-results/x.log)
+--- PASS: TestReopenCmd_WhenMustBeCalendarDate (0.20s)
+    --- PASS: TestReopenCmd_WhenMustBeCalendarDate/rfc3339_timestamp_refused (0.03s)
+    --- PASS: TestReopenCmd_WhenMustBeCalendarDate/date_with_time_suffix_refused (0.03s)
+    --- PASS: TestReopenCmd_WhenMustBeCalendarDate/not_a_calendar_date_refused (0.02s)
+    --- PASS: TestReopenCmd_WhenMustBeCalendarDate/short_form_refused (0.03s)
+    --- PASS: TestReopenCmd_WhenMustBeCalendarDate/trailing_junk_refused (0.03s)
+    --- PASS: TestReopenCmd_WhenMustBeCalendarDate/leading_space_refused_(stored_value_==_checked_value) (0.03s)
+    --- PASS: TestReopenCmd_WhenMustBeCalendarDate/plain_date_accepted_(golden-FALSE) (0.03s)
+PASS
+ok  	github.com/HelixDevelopment/HelixConstitution/scripts/workable-items/cmd/workable-items	0.205s
+rc=0

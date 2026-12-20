@@ -1,0 +1,12 @@
+# RED (a): the round-5 reviewer mutants RV5-1/2/3/5/7/11 against the TIP's test (commit 8cf5f5f4, test_host_capacity.sh
+# and host_capacity.sh as committed there). Expected: every RV5 mutant SURVIVES (the gap the review reported).
+# ran 2026-12-15T18:13:00Z; harness = this round's mutation loop restricted to the RV5 rows; library + test = git show 8cf5f5f4:
+SURVIVED RV5-1 memory limit from the outermost level, not the minimum
+SURVIVED RV5-2 free memory from the outermost level, not the minimum
+SURVIVED RV5-3 cpu from the outermost level, not the minimum
+SURVIVED RV5-5 free memory not floored at 0
+SURVIVED RV5-7 unreadable memory limit file skipped
+SURVIVED RV5-11 hc_measure_mem_total_kb ignores the cgroup
+CONTROL unmutated library passes
+mutations: 0 killed, 6 survived, 0 broken
+exit=1

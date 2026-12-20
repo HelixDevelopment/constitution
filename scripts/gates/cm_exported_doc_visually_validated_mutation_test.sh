@@ -47,11 +47,16 @@ QUIET=0
 [ -f "$GATE_SRC" ] || { echo "mutation test: gate missing at $GATE_SRC" >&2; exit 1; }
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/cmxdvv_mut.XXXXXX")" || exit 1
+# Mutant copies of the gate live in a tree shaped like the repository so the gate finds its shared dependency
+# library (scripts/lib/setup_dependencies.sh, named by the Roadmap-Item trailer of the commit that added this file) next to them.
 trap 'rm -rf -- "${WORK:?}"' EXIT
+mkdir -p "$WORK/scripts/gates" && ln -s "$HERE/../lib" "$WORK/scripts/lib" || exit 1
 
-PASSN=0; FAILN=0
+PASSN=0; FAILN=0; SKIPN=0
 ok()  { PASSN=$((PASSN + 1)); [ "$QUIET" -eq 1 ] || echo "  ✅ $1"; }
 bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
+# skip: an honest SKIP-with-reason. It is counted separately and is NEVER part of the GREEN tally (§11.4.3, §11.4.201).
+skip() { SKIPN=$((SKIPN + 1)); echo "  ⏭ SKIP $1"; }
 
 # make_pair <dir> <source-h1> <twin-h1> <twin-body-bytes>
 make_pair() {
@@ -107,19 +112,104 @@ grep -q "ADVISORY" "$WORK/out.txt" && ok "G4 still PRINTS the staleness as advis
 # /mnt/DATA7TB/claude-tmp/gs_XXXXXX`), so the case MUST skip-with-reason rather than
 # assert against a file that was never created — a skip is honest, a fabricated PDF
 # would be the bluff this whole test exists to prevent (§11.4.3 / §11.4.289).
+# The fixture is made by ps2pdf when that works (with TMPDIR pointed at the work dir, which fixes the measured
+# failure above when the ambient TMPDIR is not writable for gs), else by a hand-written one-blank-page PDF (a fixture
+# INPUT fed to the real gate, §11.4.289(C)(3)). Whichever is used, pdftotext must READ it as zero text, or the case is a SKIP.
 pdf_ok=0
-if command -v pdftotext >/dev/null 2>&1 && command -v ps2pdf >/dev/null 2>&1; then
+if command -v pdftotext >/dev/null 2>&1; then
     R="$WORK/g5"; make_pair "$R" 'Alpha Report' 'Alpha Report'
-    printf '%%!PS\n%%%%EOF\n' > "$WORK/empty.ps"
-    ps2pdf "$WORK/empty.ps" "$R/docs/doc.pdf" >/dev/null 2>&1 || true
-    if [ -s "$R/docs/doc.pdf" ]; then
+    if command -v ps2pdf >/dev/null 2>&1; then
+        printf '%%!PS\n%%%%EOF\n' > "$WORK/empty.ps"
+        TMPDIR="$WORK" ps2pdf "$WORK/empty.ps" "$R/docs/doc.pdf" >/dev/null 2>&1 || true
+    fi
+    if [ ! -s "$R/docs/doc.pdf" ]; then
+        printf '%s\n' '%PDF-1.4' '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj' '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj' \
+            '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj' 'trailer<</Root 1 0 R/Size 4>>' '%%EOF' > "$R/docs/doc.pdf"
+    fi
+    if [ -s "$R/docs/doc.pdf" ] && [ -z "$(pdftotext -q "$R/docs/doc.pdf" - 2>/dev/null | tr -d '[:space:]')" ] && pdftotext -q "$R/docs/doc.pdf" - >/dev/null 2>&1; then
         pdf_ok=1
         rc="$(run_gate "$R")"
         [ "$rc" = 1 ] && ok "G5 mutation: a zero-text PDF twin => exit 1" \
             || bad "G5 mutation: an empty PDF exited ${rc}, expected 1"
     fi
 fi
-[ "$pdf_ok" -eq 0 ] && ok "G5 skipped-with-reason: no zero-text PDF could be produced on this host (ps2pdf writes nothing), so the PDF arm is not exercised here (§11.4.3)"
+if [ "$pdf_ok" -eq 0 ]; then
+    skip "G5: no pdftotext on this host or no readable zero-text PDF fixture, so the PDF arm is NOT exercised here (§11.4.3); not counted as GREEN"
+fi
+
+# G5b the dependency seam this change added: without pdftotext on PATH the gate must refuse (never PASS) for a PDF twin
+R="$WORK/g5b"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+printf '%s\n' '%PDF-1.4' '%%EOF' > "$R/docs/doc.pdf"
+NOP="$WORK/nopdf_bin"; mkdir -p "$NOP"
+for d in /usr/bin /bin /usr/local/bin; do [ -d "$d" ] || continue; for f in "$d"/*; do b="${f##*/}"; case "$b" in pdftotext*) continue ;; esac; [ -e "$NOP/$b" ] || ln -s "$f" "$NOP/$b" 2>/dev/null || :; done; done
+rc="$(PATH="$NOP" run_gate "$R")"
+if [ "$rc" = 1 ] || [ "$rc" = 2 ]; then ok "G5b dependency: a PDF twin on a host without pdftotext => exit ${rc} (refuses, never PASS)"
+else bad "G5b dependency: a PDF twin without pdftotext exited ${rc}, expected a refusal (1 or 2)"; fi
+
+# G5e the instrument is blind, the document is fine (P2-9): a `pdftotext` that is PRESENT but extracts nothing (an exit-0 stub that
+# prints nothing, an exit-1 stub) must give exit 2 BLIND and must NOT blame the document ("PDF-EMPTY" / "H1-ABSENT" are verdicts on the
+# document). Each stub is a test double of the TOOL fed to the real gate (gate-logic test, §11.4.289(C)(2)); never evidence about poppler.
+for stub in 'exit 0' 'exit 1' 'echo WRONGTEXT; exit 0'; do
+    R="$WORK/g5e"; rm -rf -- "${R:?}"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+    head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' > "$R/docs/doc.pdf"
+    SB="$WORK/stub_bin"; rm -rf -- "${SB:?}"; mkdir -p "$SB"; printf '#!/bin/sh\n%s\n' "$stub" > "$SB/pdftotext"; chmod +x "$SB/pdftotext"
+    rc="$(PATH="$SB:$PATH" run_gate "$R")"
+    if [ "$rc" = 2 ] && ! grep -q 'PDF-EMPTY\|H1-ABSENT' "$WORK/out.txt"; then ok "G5e blind instrument ('$stub'): exit 2 BLIND, the document is not blamed"
+    else bad "G5e blind instrument ('$stub'): exit ${rc}; output: $(head -c 300 "$WORK/out.txt")"; fi
+done
+
+# G5f the instrument works on the control but fails on THIS file: the gate must say "pdftotext exited non-zero" (UNVERIFIED, exit 1),
+# never "PDF-EMPTY" (a verdict on the document) (reviewer mutant G5: an extraction failure read as empty text).
+R="$WORK/g5f"; rm -rf -- "${R:?}"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' > "$R/docs/doc.pdf"
+SB="$WORK/stub_bin_f"; rm -rf -- "${SB:?}"; mkdir -p "$SB"
+printf '#!/bin/sh\ngrep -q "(HLX" "$2" 2>/dev/null || exit 1\nsed -n "s/.*(\\(HLX[0-9A-Za-z]*\\)).*/\\1/p" "$2"\n' > "$SB/pdftotext"; chmod +x "$SB/pdftotext"
+rc="$(PATH="$SB:$PATH" run_gate "$R")"
+if [ "$rc" = 1 ] && grep -q 'exited non-zero' "$WORK/out.txt" && ! grep -q 'PDF-EMPTY' "$WORK/out.txt"; then ok "G5f extraction fails on this file only: exit 1 UNVERIFIED (non-zero exit), the document is not called empty"
+else bad "G5f extraction failure on one file: exit ${rc}; output: $(head -c 300 "$WORK/out.txt")"; fi
+
+# G5d golden-good PDF arm: a PDF twin that CARRIES the source's H1 text must PASS (this is what proves the probe lets a present tool through)
+pdf_good=0
+if command -v pdftotext >/dev/null 2>&1; then
+    R="$WORK/g5d"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+    printf '%s\n' '%PDF-1.4' '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj' '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj' \
+        '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj' \
+        '4 0 obj<</Length 44>>stream' 'BT /F1 18 Tf 20 200 Td (Alpha Report) Tj ET' 'endstream endobj' \
+        '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj' 'trailer<</Root 1 0 R/Size 6>>' '%%EOF' > "$R/docs/doc.pdf"
+    case "$(pdftotext -q "$R/docs/doc.pdf" - 2>/dev/null)" in *"Alpha Report"*) pdf_good=1 ;; esac
+fi
+if [ "$pdf_good" -eq 1 ]; then
+    # pad the file past the byte floor with a PDF comment so only the text/H1 logic decides
+    head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' >> "$R/docs/doc.pdf"; printf '\n' >> "$R/docs/doc.pdf"
+    rc="$(run_gate "$R")"
+    [ "$rc" = 0 ] && ok "G5d golden-good PDF: a PDF twin carrying the source's H1 => exit 0 (the dependency probe lets a present pdftotext through)" \
+        || bad "G5d golden-good PDF exited ${rc}, expected 0: $(head -c 300 "$WORK/out.txt")"
+else
+    skip "G5d: pdftotext absent or could not read the hand-written text PDF fixture, so the golden-good PDF case did not run; not counted as GREEN"
+fi
+
+# G5g PDF H1-ABSENT (R3-G): a PDF twin rendered from a DIFFERENT document (readable text, but not the source's H1) must FAIL
+# and name the PDF; the HTML twin of the same pair is correct, so only the PDF arm can detect it (kills a neutered PDF H1 comparison).
+if [ "$pdf_good" -eq 1 ]; then
+    R="$WORK/g5g"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+    printf '%s\n' '%PDF-1.4' '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj' '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj' \
+        '3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 400 400]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>endobj' \
+        '4 0 obj<</Length 44>>stream' 'BT /F1 18 Tf 20 200 Td (Zeta Other)  Tj ET' 'endstream endobj' \
+        '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj' 'trailer<</Root 1 0 R/Size 6>>' '%%EOF' > "$R/docs/doc.pdf"
+    head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' >> "$R/docs/doc.pdf"; printf '\n' >> "$R/docs/doc.pdf"
+    rc="$(run_gate "$R")"
+    if [ "$rc" = 1 ] && grep -q 'doc.pdf H1-ABSENT' "$WORK/out.txt" && ! grep -q 'doc.html' "$WORK/out.txt"; then
+        ok "G5g mutation: a PDF twin of a different document => exit 1, H1-ABSENT names doc.pdf (the HTML twin is not blamed)"
+    else bad "G5g PDF H1-ABSENT: exit ${rc}; output: $(head -c 300 "$WORK/out.txt")"; fi
+else
+    skip "G5g: pdftotext absent or the text PDF fixture unreadable, so the PDF H1-ABSENT case did not run; not counted as GREEN"
+fi
+
+# G5c the shared dependency library missing next to the gate => BLIND (exit 2), never a PASS
+mkdir -p "$WORK/nolib/scripts/gates"; cp "$GATE_SRC" "$WORK/nolib/scripts/gates/gate.sh"
+R="$WORK/g5c"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+rc="$(run_gate "$R" "$WORK/nolib/scripts/gates/gate.sh")"
+[ "$rc" = 2 ] && ok "G5c dependency library missing => exit 2 BLIND, never PASS" || bad "G5c dependency library missing exited ${rc}, expected 2"
 
 # ── G6 no twins at all => SKIP, never a vacuous PASS ───────────────────────
 R="$WORK/g6"; mkdir -p "$R/docs"; printf '# Only A Source\n' > "$R/docs/solo.md"
@@ -156,7 +246,7 @@ case "$rc" in
 esac
 
 # ── M1 mutant: neuter the H1 comparison → G2 must stop failing ─────────────
-MUT="$WORK/mut_h1.sh"
+MUT="$WORK/scripts/gates/mut_h1.sh"
 python3 - "$GATE_SRC" "$MUT" <<'PY'
 import sys
 src, dst = sys.argv[1], sys.argv[2]
@@ -177,7 +267,7 @@ else
 fi
 
 # ── M2 mutant: remove the byte floor → G3 must stop failing ────────────────
-MUT2="$WORK/mut_floor.sh"
+MUT2="$WORK/scripts/gates/mut_floor.sh"
 python3 - "$GATE_SRC" "$MUT2" <<'PY'
 import sys
 src, dst = sys.argv[1], sys.argv[2]
@@ -194,9 +284,47 @@ else
     bad "M2 gate mutant: with the floor removed the degenerate twin still exited ${rc}, expected 0 — G3 is not load-bearing"
 fi
 
+
+# ── M3 mutant: an extraction failure on a file is read as "empty text" → G5f must stop passing ──
+MUT3="$WORK/scripts/gates/mut_blame.sh"
+python3 - "$GATE_SRC" "$MUT3" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src).read()
+n = s.count('2>/dev/null)" || return 4')
+assert n == 1, n
+open(dst, "w").write(s.replace('2>/dev/null)" || return 4', '2>/dev/null)" || true'))
+PY
+chmod +x "$MUT3"
+rc="$(PATH="$WORK/stub_bin_f:$PATH" run_gate "$WORK/g5f" "$MUT3")"
+if [ "$rc" = 1 ] && grep -q 'PDF-EMPTY' "$WORK/out.txt"; then ok "M3 gate mutant killed: reading an extraction failure as empty text blames the document (PDF-EMPTY), so case G5f detects it"
+else bad "M3 gate mutant: expected exit 1 with PDF-EMPTY, got ${rc} — G5f is not load-bearing"; fi
+
+# ── M4 mutant: the control extraction is not asked (presence is enough) → G5e must stop being BLIND ──
+MUT4="$WORK/scripts/gates/mut_presence.sh"
+python3 - "$GATE_SRC" "$MUT4" <<'PY'
+import sys
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src).read()
+n = s.count('    if sd_pdftotext_usable; then pdf_tool_ok=1;')
+assert n == 1, n
+open(dst, "w").write(s.replace('    if sd_pdftotext_usable; then pdf_tool_ok=1;', '    if sd_have_tool pdftotext; then pdf_tool_ok=1;'))
+PY
+chmod +x "$MUT4"
+R="$WORK/g5e"; rm -rf -- "${R:?}"; make_pair "$R" 'Alpha Report' 'Alpha Report'
+head -c 1500 /dev/zero | tr '\0' ' ' | sed 's/^/%/' > "$R/docs/doc.pdf"
+SB="$WORK/stub_bin"; rm -rf -- "${SB:?}"; mkdir -p "$SB"; printf '#!/bin/sh\nexit 0\n' > "$SB/pdftotext"; chmod +x "$SB/pdftotext"
+rc="$(PATH="$SB:$PATH" run_gate "$R" "$MUT4")"
+if [ "$rc" = 1 ] && grep -q 'PDF-EMPTY' "$WORK/out.txt"; then ok "M4 gate mutant killed: presence-only probing lets a blind tool blame the document (PDF-EMPTY), so case G5e detects it"
+else bad "M4 gate mutant: expected exit 1 with PDF-EMPTY, got ${rc} — G5e is not load-bearing"; fi
+
 echo
 if [ "$FAILN" -eq 0 ]; then
-    echo "  $PASSN/$PASSN cases GREEN — the gate is pair-mutation-proven (§1.1)"
+    if [ "$SKIPN" -gt 0 ]; then
+        echo "  $PASSN/$PASSN cases GREEN, $SKIPN SKIPPED (not counted as GREEN) — the gate is pair-mutation-proven only for the cases that ran (§1.1)"
+    else
+        echo "  $PASSN/$PASSN cases GREEN — the gate is pair-mutation-proven (§1.1)"
+    fi
     exit 0
 fi
 echo "  $PASSN passed, $FAILN FAILED — the gate is NOT pair-mutation-proven"

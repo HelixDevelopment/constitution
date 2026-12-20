@@ -1,0 +1,12 @@
+# GREEN: test against the fixed retrieval_bench.py, 2026-12-09T17:37:22Z
+test_never_signals_own_group (__main__.T.test_never_signals_own_group) ... ok
+test_never_signals_pgid_le_1 (__main__.T.test_never_signals_pgid_le_1) ... ok
+test_normal_exit (__main__.T.test_normal_exit) ... ok
+test_signals_real_child_group (__main__.T.test_signals_real_child_group) ... ok
+test_timeout_bound_with_grandchild (__main__.T.test_timeout_bound_with_grandchild) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.024s
+
+OK
+exit=0

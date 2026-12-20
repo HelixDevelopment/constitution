@@ -496,7 +496,7 @@ func updateCmd(args []string) int {
 			return exitUsage
 		}
 	}
-	if err := recordHistory(tx, *id, "Updated", "AI", statesReason, ""); err != nil {
+	if err := recordHistory(tx, *id, "Updated", "AI", updateHistoryReason(oldStatus, cur.Status, statesReason), ""); err != nil {
 		fmt.Fprintf(os.Stderr, "update: history: %v\n", err)
 		return exitUsage
 	}
@@ -573,6 +573,18 @@ func reopenCmd(args []string) int {
 	}
 	if strings.TrimSpace(*when) == "" {
 		fmt.Fprintln(os.Stderr, "reopen: --when is required (§11.4.34 On: ISO date YYYY-MM-DD)")
+		return exitUsage
+	}
+	// §11.4.34 On: is a calendar DATE in exactly the YYYY-MM-DD form the reader
+	// gate (cm_item_reopened_details.sh, ^\d{4}-\d{2}-\d{2}$) accepts. Before
+	// 2026-12-09 only emptiness was checked, so a full timestamp was stored
+	// verbatim and the engine wrote a tracker its own gate rejected (CON-651).
+	// Refuse, never truncate: the caller states the date it means.
+	if w := *when; len(w) != len("2006-01-02") {
+		fmt.Fprintf(os.Stderr, "reopen: --when %q is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)\n", *when)
+		return exitUsage
+	} else if _, perr := time.Parse("2006-01-02", w); perr != nil {
+		fmt.Fprintf(os.Stderr, "reopen: --when %q is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)\n", *when)
 		return exitUsage
 	}
 	if strings.TrimSpace(*incident) == "" {
@@ -1054,7 +1066,10 @@ func moveCmd(args []string) int {
 			return exitUsage
 		}
 	}
-	if err := recordHistory(tx, *id, "Updated", "AI", *why, strings.TrimSpace(*evidence)); err != nil {
+	// CON-PENDING-GATES-MAIN (review gm_s1 G1): the row names the status change as `status: A -> B`, the form
+	// subtask-status writes, so that cm_item_history_append_only.sh can derive the item's terminality at any row.
+	// The operator's --why follows after ` | why: ` and is never part of the status.
+	if err := recordHistory(tx, *id, "Updated", "AI", moveHistoryReason(cur.Status, newStatus, *why), strings.TrimSpace(*evidence)); err != nil {
 		fmt.Fprintf(os.Stderr, "move: history: %v\n", err)
 		return exitUsage
 	}
@@ -1337,4 +1352,29 @@ func hasEnumeratedUnblockChoices(s string) bool {
 		}
 	}
 	return bullets >= 2
+}
+
+// moveHistoryReason is the item_history reason of a `move`: `status: <old> -> <new>` plus, when --why is given,
+// ` | why: <why>`. The gate cm_item_history_append_only.sh parses the status part (closable_at).
+func moveHistoryReason(oldStatus, newStatus, why string) string {
+	r := "status: " + oldStatus + " -> " + newStatus
+	if w := strings.TrimSpace(why); w != "" {
+		r += " | why: " + w
+	}
+	return r
+}
+
+// updateHistoryReason is the item_history reason of an `update`. A changed status is written as `status: <old> -> <new>`
+// (the grammar of move and subtask-status, history_effects.json), followed by ` | why: <states reason>` when a
+// reproduction/investigation change rides along; an unchanged status writes the states reason alone (possibly empty).
+// Every status change therefore carries a row the gate can classify (review gm_s2 R1).
+func updateHistoryReason(oldStatus, newStatus, statesReason string) string {
+	if oldStatus == newStatus {
+		return statesReason
+	}
+	r := "status: " + oldStatus + " -> " + newStatus
+	if statesReason != "" {
+		r += " | why: " + statesReason
+	}
+	return r
 }

@@ -1,0 +1,47 @@
+MUTATION-TEST: OK   M1 golden-good (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: OK   M2 hand-edited artifact (rc=1, cited 'LUMEN_SCOPE regenerates FAIL')
+MUTATION-TEST: OK   M3 stale provenance stamp (rc=1, cited 'LUMEN_SCOPE stamp FAIL')
+MUTATION-TEST: OK   M4 secret class removed from scope (rc=1, cited 'LUMEN_SCOPE mandated-secret-env FAIL')
+MUTATION-TEST: OK   M5 no scope declared (latent) (rc=3, cited 'VERDICT: SKIP')
+MUTATION-TEST: OK   M6 declared scope with no artifact (rc=1, cited 'declared scope has no generated artifact')
+MUTATION-TEST: OK   M7 broken generator is BLIND, not PASS (rc=2)
+MUTATION-TEST: OK   M8 restore returns to PASS (rc=0, cited 'VERDICT: PASS')
+MUTATION-TEST: OK   M9 positive control needle missed => BLIND (rc=2)
+MUTATION-TEST: BAD  M10 real repository rc=1 (expected 0 PASS or 3 SKIP) — output:
+      LUMEN_SCOPE regenerates FAIL tracked artifact DIFFERS from the generator's output — it is hand-edited, stale, or generated from other DATA (§11.4.275(B)):
+          --- <worktree>/.lumenignore	2026-12-09 14:41:50.529664191 +0100
+          +++ <scratch>	2026-12-09 18:30:39.808336930 +0100
+          @@ -10,15 +10,9 @@
+           **/__pycache__/
+           **/qa-results/
+           /.claude-plugin/
+          -/.claude/
+           /.codegraph/
+          -/.fc_worktrees/
+          -/.git/
+           /.helix/
+           /.opencode/
+          -/.pytest_cache/
+          -/.remember/
+          -/.ruff_cache/
+           /.specify/
+           /assets/
+           /docs/
+          @@ -26,7 +20,6 @@
+           /groups/
+           /mcp/
+           /progressive/evidence/
+          -/qa-results/
+           /scripts/fastcycle/tests/fixtures/**/baseline_lines_sorted.txt
+           /scripts/workable-items/bin/
+           /scripts/workable-items/workable-items
+          (< tracked/in-tree, > regenerated)
+      LUMEN_SCOPE stamp PASS scope-sha256=1f579d3e41b52b3e65d478c221fca7a04d61cb0e511e00d01635375c4e237a13 matches <worktree>/config/lumen/scope.json
+      LUMEN_SCOPE needle PASS positive='/.git/' (1 hit) negative='__control_needle_absent_zzq__' (0 hits)
+      LUMEN_SCOPE mandated-vcs PASS artifact excludes the vcs class
+      LUMEN_SCOPE mandated-submodules PASS artifact excludes the third-party submodule class
+      LUMEN_SCOPE mandated-secret-env PASS artifact excludes the secret-env class
+      LUMEN_SCOPE fresh SKIP --no-freshness was passed; freshness is not claimed either way
+      VERDICT: FAIL CM-LUMEN-SCOPED-FRESH — the semantic index scope is not the generated, stamped, mandated-class-excluding scope of the declared DATA
+
+MUTATION-TEST: RESULT: 2 sub-case(s) INCORRECT — CM-LUMEN-SCOPED-FRESH is decoration

@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-10-29 |
-| Last modified | 2026-10-31T10:30:00Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | draft |
-| Status summary | Symptom to cause to fix, built from the scripts' own messages and exit codes. Reconciled with the scripts on 2026-10-29; not verified by live failure injection. |
+| Status summary | R3 2026-12-19: the poppler dependency row added (review r2 P2-6). Symptom to cause to fix, built from the scripts' own messages and exit codes. Reconciled with the scripts on 2026-10-29; not verified by live failure injection. |
 | Authority | Tool documentation for `scripts/install_constitution.sh` and `scripts/update_constitution.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Anyone whose install, update, hook or extension command failed. |
 | Issues | none |
@@ -27,6 +27,7 @@ Start with the exit code, then the last message printed. Backups are in `.consti
 
 | Symptom | Exit | Cause | Fix |
 | --- | --- | --- | --- |
+| "'pdftotext' (poppler) is a setup dependency" | 3 (installer; 1 in the hook and `setup.sh`) | poppler is not installed, or the tool on PATH cannot extract text from a test PDF | install it (Debian/Ubuntu `sudo apt-get install poppler-utils`, Fedora/RHEL `sudo dnf install poppler-utils`, Arch `sudo pacman -S poppler`, openSUSE `sudo zypper install poppler-tools`, Alpine `sudo apk add poppler-utils`, macOS (Homebrew) `brew install poppler`), re-run; nothing was written; see the [setup guide](setup_script.md#setup-dependency-poppler-pdftotext) |
 | "needs bash 4.4" | 3 | older bash (macOS ships 3.2) | install a newer bash, run `bash install_constitution.sh` with it |
 | "not a git repository" | 3 | no repo | `git init` yourself or pass `--git-init` |
 | refuses the target | 3 | the directory is the constitution repository itself | run it in your own project; if your project only uses the constitution and has its own `Constitution.md`, add `--not-constitution-repo` |
