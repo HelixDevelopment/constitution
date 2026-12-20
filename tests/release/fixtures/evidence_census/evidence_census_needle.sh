@@ -1,4 +1,4 @@
-# tests/release/evidence_census_needle.sh - control needles of the evidence census (design note rev 5, section 1.2; 11.4.273).
+# tests/release/fixtures/evidence_census/evidence_census_needle.sh - control needles of the evidence census (design note rev 5, section 1.2; 11.4.273).
 # NOT executed and NOT scanned by the census (it lives under tests/). Each block starts with a marker line
 #   #@needle <id> expect=<FAIL|call|none> [tokens=<a,b>]
 # and the census lexes the block in isolation: FAIL = at least one FAIL row; call = rows exist and none is FAIL;

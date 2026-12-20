@@ -3,7 +3,7 @@
 #
 # Prints one TSV row per statement of the scanned release scripts that mentions an evidence token in executable text:
 #   <file> <function> <class: call|allow|FAIL> <tokens> <sha256 of the normalised statement>
-# It first runs every control needle of tests/release/evidence_census_needle.{sh,py} and REFUSES to print (exit 2) when one
+# It first runs every control needle of tests/release/fixtures/evidence_census/evidence_census_needle.{sh,py} and REFUSES to print (exit 2) when one
 # is missed, a negative needle is flagged, a declared token is carried by no positive needle, a declared exclusion or the file
 # set is missing, or the census is empty.
 #

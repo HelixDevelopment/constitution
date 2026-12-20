@@ -1354,8 +1354,8 @@ tests/prompts/test_setup_prompt_round7_mutants.sh	sh	member	heavy	-	tests/prompt
 tests/release/channel_census.py	py	excluded	-	-	-	reason: oracle: channel census instrument and lint run by tests/release/test_channel_census.sh and case L1 of the tag, publisher and derive suites; tested (control-needled) by test_channel_census.sh
 tests/release/env_allow.sh	sh	excluded	-	-	-	reason: library: shell library sourced (through $HERE) by the tag, publisher and derive suites and the mutation harness: allow-list, dirty entries, hup_ignored and its control; not a test entry point
 tests/release/env_census.py	py	excluded	-	-	-	reason: tool: runtime environment census (recorders and check) run by the tag, publisher and derive suites (C48, case 29, L2); not a test entry point
-tests/release/evidence_census_needle.py	py	member	default	-	tests/release/test_evidence_census.sh	auto: invoked by tests/release/test_evidence_census.sh
-tests/release/evidence_census_needle.sh	sh	member	default	-	tests/release/test_evidence_census.sh	auto: invoked by tests/release/test_evidence_census.sh
+tests/release/fixtures/evidence_census/evidence_census_needle.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/release/fixtures/evidence_census/evidence_census_needle.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/release/net_probe.py	py	excluded	-	-	-	reason: tool: process and network probe run by tests/release/test_tag_and_release.sh (cases C41, C43, C44); not a test entry point
 tests/release/pvl_blockstate.py	py	member	default	-	tests/release/test_provisional_verification_lines.sh	auto: invoked by tests/release/test_provisional_verification_lines.sh
 tests/release/pvl_fixture.py	py	member	default	-	tests/release/test_provisional_verification_lines.sh	auto: invoked by tests/release/test_provisional_verification_lines.sh

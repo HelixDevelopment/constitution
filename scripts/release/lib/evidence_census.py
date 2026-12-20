@@ -1045,7 +1045,7 @@ def main(argv):
             return 64
     here = os.path.dirname(os.path.abspath(__file__))
     if needles is None:
-        needles = os.path.join(root, "tests/release")
+        needles = os.path.join(root, "tests/release/fixtures/evidence_census")
     if allow is None:
         allow = os.path.join(root, "tests/release/evidence_raw_read_allowlist.tsv")
     try:

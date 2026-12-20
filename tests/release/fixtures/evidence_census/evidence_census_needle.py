@@ -1,4 +1,4 @@
-# tests/release/evidence_census_needle.py - control needles of the Python half of the evidence census (rev 5, 1.2).
+# tests/release/fixtures/evidence_census/evidence_census_needle.py - control needles of the Python half of the evidence census (rev 5, 1.2).
 # Block format as in evidence_census_needle.sh. Not executed, not scanned by the census.
 #@needle py-refs-tags-f-string expect=FAIL tokens=refs/tags
 def tag_exists(repo, tag):

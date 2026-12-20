@@ -32,12 +32,12 @@ mkdir -p "$W/empty"
 out="$(evc -- --root "$ROOT" --needles "$W/empty" 2>"$W/e2")"; rc=$?
 [ "$rc" = 2 ] && [ -z "$out" ] && grep -q BLIND "$W/e2" && ok "blind: an empty needle directory exits 2 and prints no rows" || bad "blind: rc=$rc out='$out'"
 # a needle whose expectation is false (positive needle expecting FAIL on a harmless line) must make the census blind
-mkdir -p "$W/falseneedle"; cp "$HERE/evidence_census_needle.sh" "$HERE/evidence_census_needle.py" "$W/falseneedle/"
+mkdir -p "$W/falseneedle"; cp "$HERE/fixtures/evidence_census/evidence_census_needle.sh" "$HERE/fixtures/evidence_census/evidence_census_needle.py" "$W/falseneedle/"
 printf '#@needle ZZ-false expect=FAIL\necho harmless\n' >>"$W/falseneedle/evidence_census_needle.sh"
 out="$(evc -- --root "$ROOT" --needles "$W/falseneedle" 2>"$W/e3")"; rc=$?
 [ "$rc" = 2 ] && [ -z "$out" ] && ok "blind: a needle with a false expectation exits 2 and prints no rows" || bad "blind(false needle): rc=$rc"
 # a needle set that lacks the positive coverage of one token must be blind (set coverage)
-mkdir -p "$W/nocov"; grep -v 'RUN_START_HEAD' "$HERE/evidence_census_needle.sh" >"$W/nocov/evidence_census_needle.sh"; cp "$HERE/evidence_census_needle.py" "$W/nocov/"
+mkdir -p "$W/nocov"; grep -v 'RUN_START_HEAD' "$HERE/fixtures/evidence_census/evidence_census_needle.sh" >"$W/nocov/evidence_census_needle.sh"; cp "$HERE/fixtures/evidence_census/evidence_census_needle.py" "$W/nocov/"
 out="$(evc -- --root "$ROOT" --needles "$W/nocov" 2>"$W/e4")"; rc=$?
 [ "$rc" = 2 ] && grep -q 'RUN_START_HEAD' "$W/e4" && ok "blind: a needle set without a RUN_START_HEAD positive needle exits 2 naming the token" || bad "blind(set coverage): rc=$rc"
 # a fabricated token is not matched, and a fabricated census root has nothing to scan (blind, not clean)
@@ -61,7 +61,7 @@ untracked_ok() { # prints 0 when the scratch census ignores the untracked file a
     ( cd "$r" && git init -q . && for f in scripts/release/lib/evidence.sh scripts/release/lib/evidence_census.sh scripts/release/lib/evidence_census.py; do : >"$f"; done
       printf 'x="$RETEST_EVIDENCE"\n' >scripts/release/a.sh; printf 'y="$QA_EVIDENCE"\n' >scripts/release/b_untracked.sh
       git add scripts/release/a.sh scripts/release/lib >/dev/null 2>&1 )
-    local o; o="$(evc ${1:+EVC_MUTATE="$1"} -- --root "$r" --needles "$HERE" --allowlist /dev/null 2>/dev/null)"
+    local o; o="$(evc ${1:+EVC_MUTATE="$1"} -- --root "$r" --needles "$HERE/fixtures/evidence_census" --allowlist /dev/null 2>/dev/null)"
     if printf '%s\n' "$o" | grep -q 'a.sh' && ! printf '%s\n' "$o" | grep -q 'b_untracked'; then echo 0; else echo 1; fi
 }
 r="$(untracked_ok)"; [ "$r" = 0 ] && ok "census: an untracked file under scripts/release is not scanned, a tracked one is" || bad "census: tracked-only rule rc=$r"
