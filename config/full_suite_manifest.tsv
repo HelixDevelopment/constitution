@@ -1476,3 +1476,10 @@ tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
 scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	sh	entry	heavy	bash	-	auto: new (2026-12-09), 44 scratch-tree condition cases + 25 own code mutants + 18 reviewer mutants RM1..RM18 (round-3)
 tests/test_pre_review_checklist.sh	sh	entry	heavy	bash	-	auto
+tests/review/e8_gen.py	py	member	heavy	-	tests/test_pre_review_checklist.sh	auto: run by tests/test_pre_review_checklist.sh
+tests/review/e8_golden.py	py	member	heavy	-	tests/test_pre_review_checklist.sh	auto: run by tests/test_pre_review_checklist.sh
+tests/review/e8_oracle.py	py	member	heavy	-	tests/test_pre_review_checklist.sh	auto: run by tests/test_pre_review_checklist.sh
+tests/test_pre_review_checklist_mutants_1.sh	sh	entry	heavy	bash	-	auto
+tests/test_pre_review_checklist_mutants_2.sh	sh	entry	heavy	bash	-	auto
+tests/test_pre_review_checklist_mutants_3.sh	sh	entry	heavy	bash	-	auto
+tests/test_pre_review_checklist_mutants_4.sh	sh	entry	heavy	bash	-	auto

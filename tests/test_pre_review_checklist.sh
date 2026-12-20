@@ -14,7 +14,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 ROOT="$(cd "$HERE/.." && pwd -P)"
 SUT="$ROOT/scripts/review/pre_review_checklist.sh"
 . "$ROOT/scripts/lib/safe_rm.sh"
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 LC_ALL=C
 TB=$(mktemp -d "${TMPDIR:-/tmp}/prechk-test.XXXXXX") || exit 2
 TBROOT=$(cd "$(dirname "$TB")" && pwd -P)
 trap 'SAFE_RM_ALLOWED_ROOTS="$TBROOT" safe_rm_rf "$TB"' EXIT
@@ -46,6 +46,33 @@ want() { # want <label> <rc> <check> <status> [rule]: after run
     [ "$(grep -Ec "^(FAIL|ADVISE) $chk " <<<"$OUT")" -eq 1 ] || { ko "$label: more than one finding line"; return; }
   fi
   ok; }
+E8DIR="$ROOT/tests/review"
+e8_table() { # GENERATED e8 boundary tables checked against the independent oracle (rule text: script header, e-userpath e8)
+  local fn=prcvx mode run lst names exp got other nexp nc
+  command -v python3 >/dev/null 2>&1 || { ko "e8-table: python3 missing (BLIND, test dependency)"; return; }
+  python3 -I "$E8DIR/e8_golden.py" >"$T/e8-golden.log" 2>&1 && ok || ko "e8-golden: $(tail -n 2 "$T/e8-golden.log" | tr '\n' ' ')"
+  for mode in main ext; do
+    local d="$T/e8gen-$mode" n1=$fn n2=$fn args=()
+    args=(gen "$d" "$fn")
+    [ "$mode" = ext ] && { args+=(--ext ab-ab); n2=ab-ab; }
+    mkdir -p "$d"
+    GEN_AVOID="$U" python3 -I "$E8DIR/e8_gen.py" "${args[@]}" >"$d/gen.log" 2>&1 || { ko "e8-$mode: generator failed: $(tail -n 1 "$d/gen.log")"; continue; }
+    for run in A B; do
+      mk "e8-$mode-$run"; lst="$d/run_$run.nul"
+      python3 -I "$E8DIR/e8_gen.py" mk "$R" "$lst" "$d/created_$run.nul" >"$d/mk_$run.log" 2>&1 || { ko "e8-$mode-$run: file creation failed"; continue; }
+      cm "x$TR"; XENV=(USER="$n1" LOGNAME="$n2"); run
+      names=$(printf '%s\n%s\n%s\n' "$U" "$n1" "$n2" | awk '!s[$0]++')
+      exp=$(ORACLE_NAMES="$names" python3 -I "$E8DIR/e8_oracle.py" "$d/created_$run.nul" 2>/dev/null | sort)
+      nexp=$(grep -c . <<<"$exp"); nc=$(tr -cd '\0' <"$d/created_$run.nul" | wc -c)
+      got=$(grep '^FAIL e-userpath ' <<<"$OUT" | sed -E 's/^(FAIL e-userpath .*) (e[0-9]+): .*/\1 \2/' | sort); exp=$(sed 's/^/FAIL e-userpath /; s/$/ e8/' <<<"$exp")
+      [ "$nexp" -gt 0 ] || exp=""
+      other=$(grep -E '^(FAIL|BLIND|ADVISE) ' <<<"$OUT" | grep -vc '^FAIL e-userpath ')
+      if [ "$nc" -lt "$([ "$mode" = main ] && echo 50 || echo 1)" ] || [ "$nexp" -eq 0 ]; then ko "e8-$mode-$run: BLIND (cells=$nc, expected findings=$nexp: an empty table or oracle proves nothing)"
+      elif [ "$got" = "$exp" ] && [ "$other" -eq 0 ] && [ "$RC" -eq 1 ]; then ok
+      else ko "e8-$mode-$run: finding set differs from the oracle (rc=$RC other=$other expected=$nexp got=$(grep -c . <<<"$got")): $(diff <(printf '%s\n' "$exp") <(printf '%s\n' "$got") | head -n 3 | tr '\n' ' ')"; fi
+    done
+  done
+}
 scen() {
   mkdir -p "$T/home"
   mk good; echo y >"$R/n.txt"; cm "chore: ok$TR"; run; want good-all 0 b-trailer PASS
@@ -92,22 +119,7 @@ scen() {
   mk e-boundary; echo "/home/${U}2/p" >"$R/n.txt"; cm "x$TR"; run; want e-boundary 0 e-userpath PASS
   mk e5-left-boundary; echo "mail x${U}@example.invalid" >"$R/n.txt"; cm "x$TR"; run; want e5-left-boundary 0 e-userpath PASS
   mk e8-boundary; echo ok >"$R/x${U}y.txt"; cm "x$TR"; run; want e8-boundary 0 e-userpath PASS
-  # e8 boundary table, ONE repo and ONE run, generated from one left x right table: left is path start, '/', '.', '-', '_',
-  # a letter or a digit; right is path end, '/', '.', '-', '_', a letter or a digit. A cell is a finding iff BOTH sides are
-  # non-alphanumeric; every mixed cell is good. The finding set must equal the expected set exactly.
-  local lk rk lv rv path nwant=0 want_set="" got_set
-  mk e8-table
-  for lk in start slash dot dash under alpha digit; do for rk in end slash dot dash under alpha digit; do
-    [ "$lk" = start ] && [ "$rk" = end ] && continue  # a bare '<U>' file cannot coexist with '<U>/x' (own run below)
-    case $lk in start) lv="";; slash) lv="d_$rk/";; dot) lv="p$rk.";; dash) lv="p$rk-";; under) lv="p${rk}_";; alpha) lv="p${rk}a";; digit) lv="p${rk}1";; esac
-    case $rk in end) rv="";; slash) rv="/x";; dot) rv=".b";; dash) rv="-b";; under) rv="_b";; alpha) rv="b";; digit) rv="1";; esac
-    path="$lv$U$rv"; mkdir -p "$R/$(dirname "$path")"; echo ok >"$R/$path"
-    case $lk in alpha|digit) continue;; esac; case $rk in alpha|digit) continue;; esac
-    want_set+="${path//$U/<U>}"$'\n'; nwant=$((nwant+1))
-  done; done
-  cm "x$TR"; run
-  got_set=$(sed -nE 's/^FAIL e-userpath (.*) e8: .*/\1/p' <<<"$OUT" | sort)
-  { [ "$RC" -eq 1 ] && [ "$nwant" -ge 16 ] && [ "$got_set" = "$(printf '%s' "$want_set" | sort)" ]; } && ok || ko "e8-table: finding set differs from the expected $nwant bad cells (rc=$RC)"
+  e8_table
   mk e8-bare; echo ok >"$R/$U"; cm "x$TR"; run; want e8-bare 1 e-userpath FAIL e8
   mk e8-start; echo ok >"$R/$U.pub"; cm "x$TR"; run; want e8-start 1 e-userpath FAIL e8
   mk e8-dash; echo ok >"$R/$U-notes.txt"; cm "x$TR"; run; want e8-dash 1 e-userpath FAIL e8
@@ -214,10 +226,19 @@ scen_needle() {
   fi
 }
 new_tree() { T=$(mktemp -d "$TB/run.XXXXXX"); }
-# PRC_MODE: all (default) | baseline | mutants ; PRC_JOBS: parallel mutant replays, default and maximum 2 (host load, 12.6 and 12.12)
-MODE=${PRC_MODE:-all}; JOBS=${PRC_JOBS:-2}
+# PRC_MODE: baseline (default: what the full-suite runner runs as this unit) | mutants | all.
+# PRC_SHARD=i/n (mutants only): replay the i-th of n shards of the mutant list (name order, round robin); n must not exceed the
+#   number of E* controls (6), so every shard holds at least one equivalent control, which the kill accounting needs.
+# PRC_MUT_FILTER='GLOB GLOB ..' (diagnostics): replay only mutants whose name starts with one of the globs; the result line then says FILTERED.
+# PRC_JOBS: parallel mutant replays, default and maximum 2 (host load, 12.6 and 12.12).
+# PRC_BUDGET: wall-clock seconds this run may take (default 780, below the 900 s unit cap): over it the run FAILS with a
+#   TIMING message and the mutants not replayed are listed, so the unit cap is never the first signal (R5-03).
+MODE=${PRC_MODE:-baseline}; JOBS=${PRC_JOBS:-2}; SHARD=${PRC_SHARD:-1/1}; MFILTER=${PRC_MUT_FILTER:-}; BUDGET=${PRC_BUDGET:-780}
 case "$MODE" in all|baseline|mutants) ;; *) echo "TEST-FAIL: PRC_MODE must be all, baseline or mutants"; exit 2;; esac
 case "$JOBS" in 1|2) ;; *) JOBS=2;; esac
+case "$SHARD" in [1-9]/[1-9]) SH_I=${SHARD%/*}; SH_N=${SHARD#*/}; [ "$SH_I" -le "$SH_N" ] || { echo "TEST-FAIL: PRC_SHARD $SHARD"; exit 2; };; *) echo "TEST-FAIL: PRC_SHARD must be i/n"; exit 2;; esac
+case "$BUDGET" in ''|*[!0-9]*) echo "TEST-FAIL: PRC_BUDGET must be seconds"; exit 2;; esac
+T0=$SECONDS
 FAILN=0
 # ---- part 1: baseline ----
 if [ "$MODE" != mutants ]; then
@@ -225,7 +246,7 @@ new_tree; FASTFAIL=0; S="$SUT"
 ( scen; scen_needle ) >"$TB/baseline.log" 2>&1
 BASE_OK=$(grep -c '^OK$' "$TB/baseline.log"); BASE_FAIL=$(grep -c '^TEST-FAIL' "$TB/baseline.log")
 grep '^TEST-FAIL' "$TB/baseline.log" || true
-echo "baseline scenarios passed: $BASE_OK ; failed: $BASE_FAIL"
+echo "baseline scenarios passed: $BASE_OK ; failed: $BASE_FAIL ; wall time $((SECONDS-T0)) s"
 FAILN=$BASE_FAIL
 fi
 # ---- part 2: mutants (replayed JOBS at a time, each in its own tree; results collected per mutant) ----
@@ -244,17 +265,26 @@ mut_one() { # mut_one <file>: writes $TB/res/<name> = status|expected|result|by 
   if [ -n "$by" ]; then res=KILLED; by="scenario: ${by#TEST-FAIL: }"; else res=SURVIVED; by="-"; fi
   echo "ok|$exp|$res|$by" >"$TB/res/$name"
 }
-nrun=0
+# the mutants of this run: the filter, then the shard (round robin in name order)
+MUTS=(); k=0  # E* controls are shared out like the others: with 6 E* files every shard of 4 has at least one
 for m in "$ROOT/tests/review/mutants"/*.sed; do
-  [ -e "$m" ] || continue
+  [ -e "$m" ] || continue; name=$(basename "$m" .sed)
+  if [ -n "$MFILTER" ]; then hit=0; for g in $MFILTER; do case "$name" in $g*) hit=1;; esac; done; [ "$hit" = 1 ] || continue; fi
+  k=$((k+1)); [ $(( (k-1) % SH_N + 1 )) -eq "$SH_I" ] && MUTS+=("$m")
+done
+NOTRUN=()
+nrun=0
+for m in "${MUTS[@]}"; do
+  if [ $((SECONDS-T0)) -ge "$BUDGET" ]; then NOTRUN+=("$(basename "$m" .sed)"); continue; fi
   ( mut_one "$m" ) &
   nrun=$((nrun+1)); if [ "$nrun" -ge "$JOBS" ]; then wait -n; nrun=$((nrun-1)); fi
 done
 wait
+if [ "${#NOTRUN[@]}" -gt 0 ]; then echo "TEST-FAIL: TIMING budget of $BUDGET s exceeded after $((SECONDS-T0)) s; not replayed: ${NOTRUN[*]}"; FAILN=$((FAILN+1)); fi
 KILLED=0; TOTAL=0; SURV_OK=0; SURV_TOTAL=0
 echo "mutant kill table (name | expected | result | killed by)"
-for m in "$ROOT/tests/review/mutants"/*.sed; do
-  [ -e "$m" ] || continue; name=$(basename "$m" .sed)
+for m in "${MUTS[@]}"; do
+  name=$(basename "$m" .sed); case " ${NOTRUN[*]} " in *" $name "*) continue;; esac
   IFS='|' read -r st exp res by <"$TB/res/$name" || { echo "TEST-FAIL: mutant $name left no result"; FAILN=$((FAILN+1)); continue; }
   if [ "$st" = bad ]; then echo "TEST-FAIL: $by"; FAILN=$((FAILN+1)); continue; fi
   if [ "$exp" = kill ]; then
@@ -266,7 +296,9 @@ for m in "$ROOT/tests/review/mutants"/*.sed; do
   fi
   echo "  $name | $exp | $res | $by"
 done
-echo "real mutants killed: $KILLED/$TOTAL ; equivalent controls surviving: $SURV_OK/$SURV_TOTAL"
-[ "$TOTAL" -gt 0 ] && [ "$SURV_TOTAL" -gt 0 ] || { echo "TEST-FAIL: no mutants or no equivalent control found"; FAILN=$((FAILN+1)); }
+echo "real mutants killed: $KILLED/$TOTAL ; equivalent controls surviving: $SURV_OK/$SURV_TOTAL ; shard $SHARD ; wall time $((SECONDS-T0)) s"
+{ [ "$TOTAL" -gt 0 ] && [ "$SURV_TOTAL" -gt 0 ]; } || { [ -n "$MFILTER" ] && [ $((TOTAL+SURV_TOTAL)) -gt 0 ]; } || { echo "TEST-FAIL: no mutants or no equivalent control found"; FAILN=$((FAILN+1)); }
 fi
-[ "$FAILN" -eq 0 ] && { echo "RESULT: PASS"; exit 0; } || { echo "RESULT: FAIL"; exit 1; }
+PART="part run: $MODE"; [ "$MODE" != mutants ] || PART="$PART, shard $SHARD"; [ -z "$MFILTER" ] || PART="$PART, FILTERED to $MFILTER"
+[ "$MODE" = all ] || PART="$PART (the whole verdict needs the baseline unit and every mutant shard: tests/test_pre_review_checklist.sh and tests/test_pre_review_checklist_mutants_1.sh to _4.sh)"
+[ "$FAILN" -eq 0 ] && { echo "RESULT: PASS ($PART)"; exit 0; } || { echo "RESULT: FAIL ($PART)"; exit 1; }

@@ -22,7 +22,11 @@
 #                d2 the same in table form; d4 head revision unparseable while base had one
 #   e-userpath   e1 /home/<U> e2 /Users/<U> e7 \Users\<U> e6 ~<U> e5 <U>@ e3 the HOME value (only when HOME
 #                holds the name as a component) in added lines; e4 any of these forms in a commit message;
-#                e8 the name as a changed path component. <U> from id -un, then USER/LOGNAME; printed as <U>
+#                e8 an OCCURRENCE of the name in a changed path is a finding iff the byte before it and the byte
+#                after it are both outside [0-9A-Za-z] (ASCII; path start and path end count as outside; every
+#                occurrence is judged, overlapping ones too; adjacent occurrences border each other and are NOT
+#                flagged; case-sensitive; non-ASCII and control bytes are outside; TAB, LF and CR in a path become
+#                '?' first). Names: id -un, then USER, then LOGNAME, de-duplicated; printed as <U>
 #   f-conflict   f1 open marker f2 close marker f3 diff3 base marker (7 or more characters, CRLF ok);
 #                f4 a separator line in a file that also has one of those
 #   g-manifest   g1 with --manifest FILE: changed paths matched by no manifest line (bash glob, '*'
@@ -36,7 +40,7 @@
 #   with exactly that rule and leave every other check PASS; otherwise the instrument is blind and the run
 #   is BLIND. --no-needle skips it (tests only).
 # Side effects: temp dirs only; git runs without user or system config. Dependencies: bash 4, git, awk,
-#   python3 (check d only). Out of scope (A1 member 3): counts quoted in documents match; see the guide.
+#   python3 (check d only; the test suite also needs python3 for the e8 oracle). Out of scope (A1 member 3): counts quoted in documents match; see the guide.
 # Docs: docs/scripts/pre_review_checklist.md ; tests: tests/test_pre_review_checklist.sh
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic
 set -uo pipefail

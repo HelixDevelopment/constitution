@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-19 |
-| Last modified | 2026-12-20T09:30:00Z |
-| Status | PROVISIONAL (nothing dispatches a review through it yet) |
+| Last modified | 2026-12-20T14:00:00Z |
+| Status | draft |
 
 ## Table of contents
 
@@ -43,6 +43,8 @@ Exit 0 PASS, 1 FAIL, 2 BLIND (cannot determine; usage errors too). BLIND wins ov
 | f-conflict | f1 open marker, f2 close marker, f3 diff3 base marker (7 or more characters, CRLF ok); f4 a separator line in a file that also has one of those |
 | g-manifest | g1 with `--manifest FILE`, changed paths matched by no line fail (bash globs, `*` crosses `/`, trailing `/` is a directory prefix, `#` comments) |
 
+Rule e8 (normative text; the test oracle `tests/review/e8_oracle.py` is written from it, not from the awk): an occurrence of a local account name in a changed path is a finding iff the byte before it and the byte after it are both outside `[0-9A-Za-z]` (ASCII, `LC_ALL=C`). Path start and path end count as outside. Every occurrence is judged, overlapping ones too; two adjacent occurrences border each other and are NOT flagged. Matching is case-sensitive. Non-ASCII and control bytes are outside. TAB, LF and CR in a path become `?` before the rule runs. Names are `id -un`, then `USER`, then `LOGNAME`, de-duplicated; the printed path has each name replaced by `<U>`. Status PROVISIONAL (nothing dispatches a review through it yet; see Limits) is carried here, outside the Status field, because the closed set of the field is `active`, `draft`, `deprecated`, `superseded`.
+
 Changed files are read with `-z`, so names with spaces or tabs are handled; added lines are the hunk bodies only.
 
 ## BLIND conditions
@@ -55,7 +57,15 @@ Before each real run, every rule gets its own throwaway repository (fresh per ca
 
 ## Tests
 
-`tests/test_pre_review_checklist.sh` runs baseline scenarios, then replays every mutant in `tests/review/mutants/` (M01..M19, R01..R15 from review round 1, N01..N10 from review round 2, X01..X05 and the equivalent E02 from review round 3, Y01..Y03 from round 4, each in a fresh tree, two replays at a time (`PRC_JOBS`, default and maximum 2); the suite also generates, in one layered copy and one needle run each, a needle-neutering scenario for every rule id of the script header (plus the extra e8 cases) and an extra-rule and isolation scenario for every check, and checks the full e8 left x right boundary table in one repository and one run (`PRC_MODE=baseline|mutants|all` selects the part); the suite lives in `tests/` so the §11.4.274 gate finds it) and prints a kill table. E01 is an equivalent mutant (comment only) and must SURVIVE; a kill would mean the suite is unsound. See `tests/review/mutants/README.md`.
+Three kinds of unit run the suite, each its own row of `config/full_suite_manifest.tsv` with its own 900 s timeout:
+
+- `tests/test_pre_review_checklist.sh` (default `PRC_MODE=baseline`): the baseline scenarios, the generated per-rule needle scenarios and the generated e8 boundary tables. A bare run prints `RESULT: PASS (part run: baseline ...)`; that line names the part and is not the whole verdict.
+- `tests/test_pre_review_checklist_mutants_1.sh` to `_4.sh`: the replay of the mutants in `tests/review/mutants/` (M, R, N, X, Y, Z, K sets, each in a fresh tree, two replays at a time) as four shards (`PRC_SHARD=i/4`, round robin in name order, so each shard holds at least one of the six equivalent E* controls). A kill table is printed; E* controls MUST survive (a kill would mean the suite is unsound).
+- The whole verdict is the baseline unit plus every shard. `PRC_MODE=all` runs both parts in one process (diagnostics; it is far over the unit cap on a loaded host).
+
+Controls: `PRC_JOBS` (1 or 2, default 2), `PRC_BUDGET` (seconds, default 780: over it the run FAILS with a `TIMING` message listing the mutants not replayed, so the unit cap is never the first signal), `PRC_MUT_FILTER` (diagnostics: replay only mutants whose name starts with one of the given globs; the result line says FILTERED). The suite exports `LC_ALL=C`.
+
+The e8 table is generated from byte classes (`tests/review/e8_gen.py`: every representative of every class at prefix length 1 to 3 and suffix length 1 to 2 against fixed references of the other side, occurrence cells, case cells; an extension table with control bytes and a second name `ab-ab`), run in two repositories (name at path end, name not at path end), and compared as a whole e-userpath output set with the independent oracle `tests/review/e8_oracle.py`, which is written from the rule text above (no regular expression, every start offset compared). `tests/review/e8_golden.py` checks the oracle against 24 hand-written pairs and 7 deliberately wrong oracle variants. python3 is a test dependency; an empty table or an empty oracle result is BLIND, never a pass. The suite lives in `tests/` so the section 11.4.274 gate finds it. See `tests/review/mutants/README.md`.
 
 ## Limits
 
@@ -66,6 +76,12 @@ Before each real run, every rule gets its own throwaway repository (fresh per ca
 - No review is dispatched through this script yet (dispatch seam owed, follow-up `CON-PENDING-PRECHK-DISPATCH-SEAM`, placeholder id, not yet filed); status stays PROVISIONAL.
 
 ## Known follow-ups (placeholder ids, not yet filed in a tracker)
+
+- `CON-PENDING-PRECHK-NEEDLE-GOOD-CASES` (R4-03, Y04): the `n_good_*` needle cases, `n_e8_*` and `n_g_in` are pinned by no generated scenario; the Y04 mutant (the good e8 path needle case dropped) is not yet in the mutant set.
+- `CON-PENDING-PRECHK-GENERATOR-GRAMMAR` (R4-04): the rule-id grammar `\b[a-g][0-9]\b`, the injection list and the floor of 27 are hardcoded in the suite.
+- `CON-PENDING-PRECHK-PREPARE-SINGLE-PASS` (N7): `prepare()` runs one `git diff` and one awk per changed path (about 10 ms per path); a single pass would cut the suite cost.
+- `CON-PENDING-PRECHK-MUTANT-SELECTION` (B6): per-check mutant selection (only under the seven conditions of the design review) is not implemented; the shards are the runtime answer.
+- `CON-PENDING-PRECHK-FILING` (R3-06, R5-05): these placeholders have no tracker row, owner or deadline yet.
 
 - `CON-PENDING-PRECHK-ENV-IDENTITY`: identity environment variables such as `GIT_AUTHOR_EMAIL` are not unset (the needle can go BLIND, which fails safe).
 - `CON-PENDING-PRECHK-HOME-SLASH`: a HOME with a trailing slash is not matched by rule e3.
