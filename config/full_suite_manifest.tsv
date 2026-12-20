@@ -20,8 +20,8 @@ docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	py	excluded	-	-	
 docs/qa/land_vehicle_r5_2026_11_13/tools/edit_tests_r5.py	py	excluded	-	-	-	override: reason: tool: one-shot editor of tests/release/test_land_vehicle.sh (usage: edit_tests_r5.py <test file> <helpers file> <r5 section file>), kept as round-5 evidence; running it would edit a test file; not a test
 docs/qa/land_vehicle_r5_2026_11_13/tools/mk_mutant_table.py	py	excluded	-	-	-	override: reason: tool: argv-driven table builder (usage: mk_mutant_table.py <index.tsv> <notes.tsv> <out.md> <results.tsv>...) of the round-5 mutant evidence; a standalone run without arguments fails; not a test
 docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py	py	entry	heavy	python3	-	auto
-docs/qa/third_party_register_2026_12_07/tools/row_mutations.py	py	entry	heavy	python3	-	auto
 docs/qa/third_party_register_2026_12_07/tools/register_data_mutations.py	py	entry	heavy	python3	-	auto
+docs/qa/third_party_register_2026_12_07/tools/row_mutations.py	py	entry	heavy	python3	-	auto
 docs/qa/tracker_intake_2026_11_12_v5/tools/leak_scan_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
 docs/qa/tracker_intake_2026_11_12_v5/tools/ref_integrity_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
 docs/qa/tracker_intake_2026_11_14_v6/tools/leak_scan_mutations.py	py	excluded	-	-	-	override: reason: tool: historical tracker-intake review-round evidence tool, frozen with its round's pack; it reads the shared secret-shape fixtures or the live tree, which later rounds changed, so it no longer describes the current code (v8 and v9 leak_scan_test measured red on the round-10 fixtures, docs/qa/tracker_intake_2026_11_16_v10/runs/old_pack_tools.txt); superseded by docs/qa/tracker_intake_2026_11_16_v10/tools
@@ -48,9 +48,10 @@ docs/research/quality/solutions/poc/sol08_scope_coverage/test_sol08.sh	sh	entry	
 docs/research/quality/solutions/poc/sol09_detection_pressure/test_sol09.sh	sh	entry	default	bash	-	auto
 docs/research/quality/solutions/poc/sol10_mu_layer/test_sol10.sh	sh	entry	default	bash	-	auto
 meta_test_inheritance.sh	sh	excluded	-	-	-	reason: tool: meta-test harness invoked as `meta_test_inheritance.sh <project-gate-cmd>`; a bare run prints usage and exits 2, so it is a tool, not a standalone test
-plugins/pi-constitution/detect_mutation.test.mjs	js	entry	heavy	node	-	auto
 plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
+plugins/pi-constitution/detect_mutation.test.mjs	js	entry	heavy	node	-	auto
 plugins/pi-constitution/root_resolution.test.mjs	js	entry	default	node	-	auto
+plugins/pi-constitution/root_resolution_differential.test.mjs	js	entry	default	node	-	run 2026-12-17: exit 0, 3917 cases 0 failed, 379 s (over 1200 s once under load); the runner read the last line as a bare fail signal (ERROR unparsed_fail_signal); fixed 2026-12-18 by a final `RESULT: differential pass=N fail=M` line, judge_exit0 now returns PASS (p=3917 f=0)
 plugins/pi-context-pruner/prune.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/decision.test.mjs	js	entry	default	node	-	auto
 plugins/pi-jev-gate/hook.test.mjs	js	entry	default	node	-	auto
@@ -103,6 +104,7 @@ scripts/codegraph/tests/test_datafrag1_shape.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_fk_cascade_probe.py	py	entry	default	python3	-	auto
 scripts/codegraph/tests/test_fk_cascade_probe_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/codegraph/tests/test_guard.sh	sh	entry	default	bash	-	auto
+scripts/codegraph/tests/test_mcp_health_expand.py	py	entry	default	python3	-	auto
 scripts/codegraph/tests/test_mcp_project_resolution.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_mcp_readonly.sh	sh	entry	default	bash	-	auto
 scripts/codegraph/tests/test_mcp_readonly_mutate.py	py	member	heavy	-	scripts/codegraph/tests/test_mcp_readonly_mutations.sh	auto: run by scripts/codegraph/tests/test_mcp_readonly_mutations.sh
@@ -365,6 +367,7 @@ scripts/fastcycle/tests/test_foundational_mutations_descendants_filter.sh	sh	mem
 scripts/fastcycle/tests/test_foundational_mutations_kill_tree.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_foundational_mutations_killtree_root_guard.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_audit_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_gate_token_boundary.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_determinism_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_order_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_shard_protected_serial_r5_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -651,6 +654,7 @@ scripts/gates/cm_dependency_register_verdicts_mutation_test.sh	sh	entry	heavy	sh
 scripts/gates/cm_design_doc_provenance_markers_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 863ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_device_lock_deadlock_free_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 11.4s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_diagram_embedded_not_orphan_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	sh	entry	heavy	bash	-	auto: new (2026-12-09), 44 scratch-tree condition cases + 25 own code mutants + 18 reviewer mutants RM1..RM18 (round-3)
 scripts/gates/cm_discovery_channel_record_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 334ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_doc_color_grouping_discipline_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.3s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_doc_integrity_validation_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 690ms (2026-12-05, one direct run, rc 0)
@@ -715,6 +719,7 @@ scripts/gates/cm_issues_sync_pipeline_proof_mutation_test.sh	sh	entry	heavy	bash
 scripts/gates/cm_item_integrity_status_type_id_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 4.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_obsolete_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 690ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_operator_blocked_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.5s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_item_history_append_only_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 148s (2026-12-15, one direct run, rc 0)
 scripts/gates/cm_item_reopened_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 18.6s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_type_tracking_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 15.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -904,8 +909,10 @@ scripts/lib/test_tmp_run_dir.sh	sh	entry	default	bash	-	auto
 scripts/lib/test_user_bus_env.sh	sh	entry	default	sh	-	auto
 scripts/llm-alias-health	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/lumen/tests/fake_ollama.py	py	excluded	-	-	-	reason: fake: unit-class fake server used by test_gen_lumenignore.sh (section 11.4.289(C)(2))
+scripts/lumen/tests/mutate_lumen_mcp_writer_wait.sh	sh	entry	heavy	bash	-	override: paired mutation run of the lumen_mcp.sh writer-lock logic; not run: its baseline suite test_lumen_mcp_writer_wait.sh passes alone (2026-12-18) but failed under load (2026-12-17)
 scripts/lumen/tests/test_gen_lumenignore.sh	sh	entry	default	bash	-	auto
 scripts/lumen/tests/test_lumen_mcp.sh	sh	entry	default	bash	-	auto
+scripts/lumen/tests/test_lumen_mcp_writer_wait.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL 15 of 40 cases at host load 40-55 (658 s); re-run 2026-12-18 alone: 40 of 40 PASS (rc 0); the failing cases are timing-bound, cause under load UNCONFIRMED
 scripts/lumen/tests/test_lumen_verify.sh	sh	entry	default	bash	-	auto
 scripts/mechanical/mutation_harness.sh	sh	excluded	-	-	-	reason: tool: a tool that applies one named mutation; tested by scripts/mechanical/tests/test_mutation_harness.sh and called by gate mutation tests; not a test
 scripts/mechanical/tests/lib/assert.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/mechanical/tests/test_anchor_census.sh
@@ -936,6 +943,7 @@ scripts/multitrack/test_multitrack_orchestrator_reconcile_rc.sh	sh	entry	default
 scripts/multitrack/test_multitrack_owner_lock_probe_race.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_persistent_launch_survives_session_teardown.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_redpin_mutations.sh	sh	entry	heavy	bash	-	redpin mutations (~2 min with the RB-05 mock)
+scripts/multitrack/test_multitrack_roster_d20_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/multitrack/test_multitrack_roster_module.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_roster_parity.sh	sh	entry	default	bash	-	auto
 scripts/multitrack/test_multitrack_ruler_suite.sh	sh	entry	default	sh	-	auto
@@ -965,8 +973,15 @@ scripts/testing/test_live_claude_matrix.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_jail.py	py	entry	default	python3	-	auto
 scripts/testing/test_live_claude_matrix_mutations.py	py	entry	heavy	python3	-	auto
 scripts/testing/test_summarize_matrix_run.py	py	entry	default	python3	-	auto
+scripts/testing/tests/fixtures/kimi_credential_open_instrument.py	py	fixture	-	-	-	fixture path (not a test entry point)
+scripts/testing/tests/fixtures/kimi_matrix_witness.py	py	fixture	-	-	-	fixture path (not a test entry point)
+scripts/testing/tests/kimi_matrix_mutants.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (the control needle was hidden because the mutant copy lay under the home directory, which the suite masks); since 2026-12-18 the copy lives in the location scripts/lib/scratch_root.sh chooses (TMPDIR when acceptable, else the declared work-data location; BLIND exit 2 when neither); --help prints the usage and starts nothing; control PASS, O01 and C04 KILLED; full mutant list not run
 scripts/testing/tests/test_doc_header_scaffold.sh	sh	entry	default	bash	-	auto
 scripts/testing/tests/test_generate_summaries.sh	sh	entry	default	bash	-	auto
+scripts/testing/tests/test_kimi_live_matrix.sh	sh	entry	default	bash	-	auto
+scripts/testing/tests/test_kimi_matrix_cli.py	py	member	default	-	scripts/testing/tests/test_kimi_live_matrix.sh	auto
+scripts/testing/tests/test_kimi_matrix_collect.py	py	member	default	-	scripts/testing/tests/test_kimi_live_matrix.sh	auto
+scripts/testing/tests/test_kimi_matrix_oracles.py	py	member	default	-	scripts/testing/tests/test_kimi_live_matrix.sh	auto
 scripts/upstream_forks/tests/fixtures/checker_test_entry.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/upstream_forks/tests/test_check_upstream_fork_register.py	py	member	default	-	scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	auto: invoked by scripts/upstream_forks/tests/test_check_upstream_fork_register.sh
 scripts/upstream_forks/tests/test_check_upstream_fork_register.sh	sh	entry	default	bash	-	auto
@@ -989,13 +1004,24 @@ tests/action_prefix/test_hook_e2e.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_subsystem_shortcuts.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_agent_stack_policy.sh	sh	entry	default	bash	-	auto
 tests/agent_stack/test_post_update_wiring_defect.sh	sh	entry	default	bash	-	auto
+tests/agents/pi/fixtures/fake_pi.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/agents/pi/fixtures/pi_decision_census.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/agents/pi/fixtures/pi_live_matrix.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/agents/pi/test_pi_live_matrix_logic.py	py	member	default	-	tests/agents/pi/test_pi_live_matrix_logic.sh	auto: invoked by tests/agents/pi/test_pi_live_matrix_logic.sh
+tests/agents/pi/test_pi_live_matrix_logic.sh	sh	entry	default	bash	-	run 2026-12-17: FAIL; cause: TMPDIR under the home directory, which the harness refuses; fixed 2026-12-18 (the wrapper takes its directory from scripts/lib/scratch_root.sh: TMPDIR when acceptable, else the declared work-data location, BLIND exit 2 when a declared location is refused, SKIP exit 77 reason work_dir_undeclared when none is declared; the runner passes HELIX_WORK_DIR, HELIX_WORK_DIR_FILE and HELIX_WORK_VOLUMES to units): 67 of 67 PASS, was 13 of 67
+tests/agents/pi/test_pi_live_matrix_mutations.py	py	entry	heavy	python3	-	run 2026-12-17: BLIND exit 2 (same cause: temp root under home); fixed 2026-12-18 (per-run temp roots in the location scripts/lib/scratch_root.sh chooses; the private checkout copy goes to the declared work-data location <work>/copies, never TMPDIR; mutants written to that copy): control PASS, R1-R4 KILLED
+tests/agents/pi/test_pi_live_matrix_mutations_isolation.py	py	entry	default	python3	-	override: one start and kill of the mutation runner, not a mutation run
 tests/audit/test_zero_findings_sweep.sh	sh	entry	default	bash	-	auto
 tests/bench/test_benchmarking_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches 'mutation' but this unit is not heavy — measured 43.8s wall (six cases: two full runs of the real entry point at n=1 / lumen budget 1s, plus the three determinism cases which bypass Lumen and read no file bodies), so the default run executes the §11.4.27 benchmarking type instead of skipping both of its rows as heavy (measured 2026-12-06: 0 of 2 benchmarking rows ran in the default plan); the registered ENTRY point stays heavy because at its declared n=3 / 20 s Lumen budget it measures 450 s, and this row already runs that same entry point twice per run
+tests/bench/test_retrieval_bench_run_pgid_guard.py	py	entry	default	python3	-	auto
 tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
 tests/challenges/test_challenges.sh	sh	entry	default	bash	-	§11.4.27(B) Challenges test type: drives the real submodules/challenges checkout (pinned 2cea0bf) — `go build ./...`, then tests/challenges/harness/main.go compiled offline against the pinned framework loads and validates tests/challenges/banks/constitution-hub.bank.json with the real bank loader/validator and evaluates its 5 declared assertions against THIS repo through the real assertion engine; len+sha256 of Constitution.md/README.md cross-checked independently, two-run determinism, and two §1.1 mutations (a mutated assertion value must FAIL exactly one assertion, a duplicated challenge ID must be reported by the real validator)
 tests/challenges/test_challenges_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 5.33s/5.16s/5.22s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 Challenges type — runs the real tests/challenges/test_challenges.sh twice against a mirrored root (symlinks to the pinned submodule plus a COPY of the bank): GREEN unmutated, then non-zero with `FAIL challenges.assertions_pass` when the mirrored Constitution.md is replaced by a stub; the entry point's own in-run mutations stay untouched; placed above the `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh` row because that carrier path also contains `challeng`+`mutation` and tests/test_type_coverage.sh takes the FIRST match
 tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
 tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/constitution/test_gate_timing_no_leak.sh	sh	entry	heavy	bash	-	auto
+tests/constitution/test_gate_timing_store.sh	sh	entry	default	bash	-	auto
+tests/constitution/test_gate_timing_store_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd.sh	sh	member	heavy	-	tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	override: run in four shards by tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh to _4.sh (--shard K/4, one unit each, under the runner's 900 s default; as one unit the whole list reached the limit at 900.1 s with 46 of the 48 mutants killed); covered_by names shard 1 (one entry per row); every shard checks the other three exist and are entries
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_2.sh	sh	entry	heavy	bash	-	auto
@@ -1028,6 +1054,7 @@ tests/decisions/test_round9.sh	sh	member	default	-	tests/decisions/run_all.sh	au
 tests/decisions/test_tty_e2e.sh	sh	member	default	-	tests/decisions/run_all.sh	auto: run by tests/decisions/run_all.sh
 tests/deepwiki/mutation_test_deepwiki_hook_wiring.sh	sh	entry	heavy	bash	-	auto
 tests/deepwiki/test_deepwiki_hook_wiring.sh	sh	entry	default	bash	-	auto
+tests/deps/test_pdftotext_setup_dependency.sh	sh	entry	default	bash	-	auto
 tests/docs/test_no_dead_methodology_link.sh	sh	entry	default	bash	-	auto
 tests/extensions/fixtures/hooks-fixture/hooks/session_start.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/extensions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/extensions/test_attacks.sh
@@ -1086,6 +1113,8 @@ tests/gates/test_gate_env_census_closure.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_census_jq_regions.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_census_shell_child.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_overrides_guarded.sh	sh	entry	default	bash	-	auto
+tests/gates/test_gate_ledger_wrapped_name.sh	sh	entry	default	bash	-	auto
+tests/gates/test_owed_accounted_lib.sh	sh	entry	default	bash	-	auto
 tests/gates/test_helix_deps_field.sh	sh	entry	default	bash	-	auto
 tests/gates/test_help_full_header.sh	sh	entry	default	bash	-	auto
 tests/gates/test_manifest_structural_parser.sh	sh	entry	default	bash	-	auto
@@ -1256,12 +1285,24 @@ tests/lib/test_agent_wiring_verdict.sh	sh	entry	default	bash	-	auto
 tests/lib/test_heavy_suite_slot.sh	sh	entry	default	bash	-	auto: measured 13.3s (2026-12-05, one direct run, rc 0)
 tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
 tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
+tests/lib/test_scratch_root.sh	sh	entry	default	bash	-	override: unit test of scripts/lib/scratch_root.sh in one sandbox with a getent shim (a fake passwd home) and a df shim; never touches the real home
+tests/lib/test_scratch_root_mutations.py	py	entry	heavy	python3	-	override: paired mutants of scripts/lib/scratch_root.sh and scratch_root.py (the count is held by --count and checked against docs/scripts/scratch_root.md by --check-doc), each on its own fixture copy (helper refuses a missing or equal replacement); needs a declared work-data location when TMPDIR is under the home directory
+tests/lib/test_scratch_root_py.py	py	entry	default	python3	-	override: unit test of scripts/lib/scratch_root.py (signal and exit cleanup, child processes stopped, ownership guard, exit codes) in one sandbox with a getent shim
+tests/lib/test_scratch_root_runner_mutants.py	py	entry	heavy	python3	-	override: paired mutants of the mutation RUNNER test_scratch_root_mutations.py (guard for os.kill and os.killpg, exact tag match, guard wiring, kill-record wiring, verdict logic) and of the suite's tagged_pids(), on a private mirror of the tree (the real files are never touched); each must be killed by a runner selftest, a single-mutant run ending in the exact exit code and text of its oracle, or the python suite; every kind has an unmutated control; --check-census asserts the guide census equals the manifest
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_sweep_guard.sh	sh	entry	default	bash	-	auto
 tests/net/stub_servers.py	py	excluded	-	-	-	reason: fake: stub HTTP servers the network tests dial; never a test itself
 tests/net/test_capability_matrix.sh	sh	entry	default	bash	-	auto
 tests/net/test_lib_encoding.sh	sh	entry	default	sh	-	auto
 tests/net/test_py_encoding.py	py	entry	default	python3	-	auto
+tests/opencode_live/fixtures/ast_census.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/fixtures/endpoint_fixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/fixtures/fence.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/fixtures/mcp_probe.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/fixtures/serve_stub.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/opencode_live/test_opencode_live_matrix.sh	sh	entry	heavy	bash	-	override: exceeds the default per-unit limit: no verdict after 1200 s on 2026-12-17 (load 40-55)
+tests/opencode_live/test_opencode_matrix_units.py	py	member	heavy	-	tests/opencode_live/test_opencode_live_matrix.sh	auto: invoked by tests/opencode_live/test_opencode_live_matrix.sh
+tests/opencode_live/unit_mutants.py	py	entry	heavy	python3	-	mutation run; no verdict after 900 s on 2026-12-17
 tests/perf/test_perf_mutations.sh	sh	entry	heavy	bash	-	auto: §1.1 paired mutation for the §11.4.27 performance type — runs the real tests/toon/test_perf.py twice through the documented TOON_MODULE_DIR seam: GREEN on the real encoder, then non-zero with `FAIL perf: absolute:large-under-budget` when an accidental quadratic re-encode loop is injected into an encoder copy (200 ms budget met by both the control and the registered suite)
 tests/pi-constitution/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/pi-constitution/test_cli.sh
 tests/pi-constitution/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 3 heavy member(s)
@@ -1407,6 +1448,9 @@ tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_census_differential.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_class.sh	sh	entry	default	bash	-	auto
+tests/test_git_env_scrub_migrate.sh	sh	entry	default	bash	-	auto
+tests/test_git_env_wrappers.sh	sh	entry	default	bash	-	auto
+tests/test_issue_sync_hook_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder_mutations.sh	sh	entry	default	bash	-	override: fast (measured 5.6 s, one shared clone, no sweep); paired mutations of the redpin census guard
 tests/test_post_update_hub_gates.sh	sh	entry	default	bash	-	auto
@@ -1417,14 +1461,24 @@ tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
 tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
+tests/testing/fixtures/fake_agent_cli.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/fixtures/fake_curl.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/fixtures/hermetic_sandbox.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/fixtures/live_testkit.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/fixtures/path_canary.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+tests/testing/run_live_harness_mutants.py	py	entry	heavy	python3	-	needs no arguments since 2026-12-18 (own work directory, hermetic sandbox); full mutant run not measured here
 tests/testing/test_backfill_frontmatter.sh	sh	entry	default	bash	-	auto: new 2026-12-08 (frontmatter-aware backfill + all skills parse)
 tests/testing/test_backfill_md_metadata.sh	sh	entry	default	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 0)
 tests/testing/test_compute_badges.sh	sh	entry	default	bash	-	auto
 tests/testing/test_doc_revision_bump.sh	sh	entry	default	bash	-	auto
 tests/testing/test_gen_scripts_docs_index.sh	sh	entry	default	bash	-	auto
 tests/testing/test_generate_status_summary.sh	sh	entry	default	bash	-	auto
+tests/testing/test_live_agent_harness.py	py	entry	default	python3	-	auto
+tests/testing/test_live_guard.py	py	entry	default	python3	-	auto
+tests/testing/test_live_model_matrix_guarded.py	py	entry	default	python3	-	auto
 tests/testing/test_pi_frontmatter_writer.sh	sh	entry	heavy	bash	-	auto: new 2026-12-08 (byte-exact frontmatter writer + 32 paired mutants, measured about 7 min, one run)
 tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
+tests/testing/test_run_live_harness_mutants_defaults.py	py	entry	default	python3	-	override: a unit test of the mutation runner's defaults that starts no mutant, about 1 s
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_readme_export.sh	sh	entry	default	bash	-	auto
@@ -1471,4 +1525,3 @@ tests/workable_items/test_secret_canon.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_frontend.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes.py	py	entry	default	python3	-	auto
 tests/workable_items/test_secret_shapes_r11.py	py	entry	default	python3	-	auto
-scripts/gates/cm_dir_index_lists_every_doc_mutation_test.sh	sh	entry	heavy	bash	-	auto: new (2026-12-09), 44 scratch-tree condition cases + 25 own code mutants + 18 reviewer mutants RM1..RM18 (round-3)

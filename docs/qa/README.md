@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 27
-**Last modified:** 2026-12-17T01:43:31Z
+**Revision:** 29
+**Last modified:** 2026-12-18T12:00:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -10,9 +10,13 @@ H1, read from the file itself; nothing here is invented.
 
 Captured QA and review evidence: verification runs, review rounds, mutant tables and per-run logs.
 
-**379 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
-`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 128 are such README.md
-files, leaving 251 content documents. 2026-12-17 (CON-653 landing): +1 for `con653_round3/README.md`, 379 / 128. 2026-12-17 (merge of `main` `a420d8c7` into the doc-links branch):
+**381 documents.** (counting rule: `git ls-tree -r --name-only HEAD -- docs/qa | grep -c '\.md$'` — every
+`.md` under `docs/qa/`, including the per-directory `README.md` files; of these, 129 are such README.md
+files, leaving 252 content documents. 2026-12-18 (merge of `main` `289c137b` into `vehicle/gates-main-structural`): +1 for `con653_round3/README.md` (main side), 381 / 129. 2026-12-17 (merge of `main` `403ec24d` into `vehicle/gates-main-structural`): re-measured with the rule
+above on the merged index (380 `.md` / 128 README.md); the records of both branches follow. Vehicle records:
+2026-12-15 (review r2 of `vehicle/gates-main`, F8): re-measured with the rule above on the vehicle merge commit `6f216480`: 379 `.md` files, 128 of them paths ending `/README.md`; the +2 are `gates_main_7d2677ed_2026-12-09/README.md` and its `sweep/CLASSIFICATION.md`, both orphans until this entry; control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. 2026-12-15 (review r3 of `vehicle/gates-main`): re-measured with the rule above on vehicle commit `31035b53`: 379 `.md` files, 128 of them paths ending `/README.md`. Round 3 adds no `.md` file: its evidence is `.txt` logs under `gates_main_7d2677ed_2026-12-09/red/r3/` and `green/r3/`, linked from that directory's README (revision 5). Control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. 2026-12-16 (review r4 of `vehicle/gates-main`): re-measured with the rule above on the staged evidence commit (the index, `git ls-files`): 379 `.md` files, 128 of them paths ending `/README.md`. Round 4 adds no `.md` file: its evidence is `.txt` logs under `gates_main_7d2677ed_2026-12-09/red/r4/` and `green/r4/`, linked from that directory's README (revision 6). Control needles: `gates_main_7d2677ed_2026-12-09/README.md` counted 1, a fabricated name counted 0. The `Last modified` value of revision 26 (`2026-12-15T23:59:00Z`) was later than its commit and is replaced.
+Main records:
+2026-12-17 (merge of `main` `a420d8c7` into the doc-links branch):
 re-measured with the rule above on the merged tree (378 `.md` / 127 README.md). The two records below are the
 earlier per-branch measurements. 2026-12-15 (CON-2022 review round 4, branch `task/retest-evidence-head-length`): re-measured with the rule above; commit `4f1b441b` and `github/main` `839ba8a9` each held 376 `.md` files, 126 of them paths ending `/README.md` (this index included), so the 367 stated here was 9 low on `main` already; +1 for `con2022_retest_head_review_r4_2026_12_15/README.md` gives 377 / 127; control needles: `v74_manual_qa_catalogue.md` counted 1, a fabricated name counted 0. Doc-links branch record (2026-12-09 doc-links round 3: +1, the follow-ups list below). 2026-12-09 (doc-links round 2): re-measured on the tree of commit
 `6582df3e` with the rule above, 375 `.md` / 126 README.md; the 367 / 124 stated before were stale; control
@@ -64,6 +68,11 @@ measurement: a known file counted 1, a fabricated name counted 0.)
 ## `anchor_305_round3_2026-12-09/`
 
 - [§11.4.305 third structural round — round-2 findings R2-1 to R2-9 fixed: an unconditional release digest seam, consequence-bound transition rules, and text fixes](anchor_305_round3_2026-12-09/README.md)
+
+## `gates_main_7d2677ed_2026-12-09/`
+
+- [Gates failing on `main` 7d2677ed — root causes, fixes and evidence (2026-12-09)](gates_main_7d2677ed_2026-12-09/README.md)
+- [Full gate sweep on main 7d2677ed: what failed and why](gates_main_7d2677ed_2026-12-09/sweep/CLASSIFICATION.md)
 
 ## `con2022_retest_head_review_r4_2026_12_15/`
 

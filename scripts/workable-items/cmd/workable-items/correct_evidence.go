@@ -171,10 +171,11 @@ func correctHistoryEvidenceCmd(args []string) int {
 	if len(oldSnippet) > 80 {
 		oldSnippet = oldSnippet[:80] + "…"
 	}
-	auditReason := fmt.Sprintf(
-		"evidence-corrected history_id=%d event=%s old=%q",
-		*historyID, evt, oldSnippet,
-	)
+	auditReason, aerr := correctionAuditReason(*historyID, evt, oldSnippet)
+	if aerr != nil {
+		fmt.Fprintf(os.Stderr, "correct-history-evidence: audit grammar: %v\n", aerr)
+		return exitUsage
+	}
 	if r := strings.TrimSpace(*reason); r != "" {
 		auditReason += " reason=" + r
 	}

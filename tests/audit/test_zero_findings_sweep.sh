@@ -247,6 +247,7 @@ if [ "$h1" = "$h2" ]; then ok "T16 the sweep does not mutate the tree it audits"
 # ── T17 paired §1.1 mutation: break the weak_spot detector ──────────────────
 mut="$D/mut"; mkdir -p "$mut"
 cp "$sweep" "$mut/zero_findings_sweep.sh"
+cp "$(dirname "$sweep")/../portable_symlink_lib.sh" "$mut/../portable_symlink_lib.sh" 2>/dev/null || true   # self-test sources it via $here/..
 chmod +x "$mut/zero_findings_sweep.sh"
 before_hash="$(sha256sum "$mut/zero_findings_sweep.sh" | cut -d' ' -f1)"
 sed -i 's|set\[\[:space:\]\]|IMPOSSBLE|g' "$mut/zero_findings_sweep.sh" 2>/dev/null

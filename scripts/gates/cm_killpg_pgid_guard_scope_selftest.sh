@@ -427,7 +427,7 @@ if pruned "$GATE" "$CR" 'submodules/v'; then ok "R6 golden-FALSE: committed CRLF
 # `git` shim first on PATH (PATH is the one variable _cm_tp_git forwards): on the chosen git call it swaps the file once.
 R7REALGIT="$(command -v git)"
 mkshim() { # $1=shim dir $2=trigger ls|hash|lshang $3=action fifo|zero|dir|inplace $4=worktree file $5=source file
-    mkdir -p "$1"; rm -rf -- "${1:?}:?}:?}/flag"
+    mkdir -p "$1"; rm -rf -- "${1:?}/flag"
     {
         printf '#!/bin/bash\ntrig=%q; act=%q; W=%q; SRC=%q; FLAG=%q\n' "$2" "$3" "$4" "${5:-}" "$1/flag"
         cat <<'SH'
@@ -511,13 +511,22 @@ t_r7clean() { # $1=gate: normal run leaves nothing; a TERM while git hangs leave
     rm -rf -- "${R7TD:?}"; mkdir -p "$R7TD"
     env TMPDIR="$R7TD" bash -c '. "$1"; cm_third_party_prune_paths "$2"' _ "$lib" "$R7C" >/dev/null 2>&1
     [ -z "$(ls -A "$R7TD")" ] || return 1
-    timeout -s TERM 3 env TMPDIR="$R7TD" PATH="$TMP/r7shimT:$PATH" bash -c '. "$1"; cm_third_party_prune_paths "$2"' _ "$lib" "$R7T" >/dev/null 2>&1 &
+    # Round 7 (review r6 N14): the prune hangs in git until it is TERMed, so the test polls for the snapshot dir with a
+    # bounded, generous wait (host load only delays WHEN it appears: 40 s, not 2.5 s), then sends TERM itself.
+    timeout -s TERM 60 env TMPDIR="$R7TD" PATH="$TMP/r7shimT:$PATH" bash -c '. "$1"; cm_third_party_prune_paths "$2"' _ "$lib" "$R7T" >/dev/null 2>&1 &
     local pid=$!
-    for i in $(seq 1 25); do [ -n "$(ls -A "$R7TD")" ] && { seen=1; break; }; sleep 0.1; done
+    for i in $(seq 1 400); do [ -n "$(ls -A "$R7TD")" ] && { seen=1; break; }; sleep 0.1; done
+    [ "$pid" -gt 1 ] && kill -TERM "$pid" 2>/dev/null
     wait "$pid"
-    [ -n "$seen" ] && [ -z "$(ls -A "$R7TD")" ]
+    [ -n "$seen" ] || return 2
+    # the EXIT trap of the TERMed shell may finish a moment after `wait` returns on a loaded host: poll (bounded, 10 s)
+    for i in $(seq 1 100); do [ -z "$(ls -A "$R7TD")" ] && return 0; sleep 0.1; done
+    return 1
 }
-if t_r7clean "$GATE"; then ok "R7: the snapshot dir existed mid-run and is removed on exit and on TERM (no tp_manifest.* left)"; else bad "R7: snapshot temp left behind ($(ls -A "$R7TD" | head -3 | tr '\n' ' '))"; fi
+t_r7clean "$GATE"; r7c=$?
+if [ "$r7c" -eq 0 ]; then ok "R7: the snapshot dir existed mid-run and is removed on exit and on TERM (no tp_manifest.* left)"
+elif [ "$r7c" -eq 2 ]; then bad "R7: needle not seen: the snapshot dir never appeared within 40 s (the instrument is blind, nothing is claimed about leftovers)"
+else bad "R7: snapshot temp left behind ($(ls -A "$R7TD" | head -3 | tr '\n' ' '))"; fi
 # (8) the reader on its own (unit level, the lib's embedded reader): no-follow on INTERMEDIATE components, and a file
 # that grows past the cap between fstat and read (simulated: fstat returns the stat taken before the file grew)
 R7U="$TMP/r7unit"; mkdir -p "$R7U/real"; cp -- "$TMP/r7_true.yaml" "$R7U/real/helix-deps.yaml"; ln -s real "$R7U/lnk"; : > "$R7U/out"

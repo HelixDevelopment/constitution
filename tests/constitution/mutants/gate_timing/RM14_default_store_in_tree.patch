@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -278,7 +278,7 @@
+             exit 2
+         fi
+         STORE_ON=1
+-    elif TIMING_STORE="$(gts_default_store "$ROOT")" && gts_probe "$TIMING_STORE"; then
++    elif TIMING_STORE="$ROOT/.gate_timing/gate_timing.jsonl" && gts_probe "$TIMING_STORE"; then
+         STORE_ON=1
+     else
+         STORE_NOTE="default per-user store unavailable (no usable state directory)"

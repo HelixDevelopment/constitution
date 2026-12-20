@@ -16,6 +16,8 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # ── Mutations ──────────────────────────────────────────────────────────────
 #   M1  commit a tracked symlink with an ABSOLUTE target   -> TSA-A1 FAIL
 #   M2  add a SECOND writer that hand-rolls `ln -sfn`      -> TSA-A4 FAIL
+#   M2b/M2c/M2d  the same writer spelled `ln -fs`, `command ln --symbolic`,
+#       `{ ln -s` (reviewer R2-8 respellings)               -> TSA-A4 FAIL
 #   M3  restore a link primitive inside link_skills()      -> TSA-A5 FAIL
 #   M4  drop the shared mechanism from the authority       -> TSA-A3 FAIL
 #   M5  make the authority store ABSOLUTE text (the SC-01
@@ -155,6 +157,36 @@ done
 EOF
     chmod +x scripts/install_links_copycat.sh'
 
+mutant M2b-second-writer-ln-fs TSA-A4-ONE-WRITER FAIL '
+    cat > scripts/install_links_copycat.sh <<EOF
+#!/usr/bin/env bash
+# a second author of the same .claude/skills destination
+dst=\"\${1:-.}/.claude/skills\"
+mkdir -p \"\$dst\"
+ln -fs \"\$PWD/skills/x\" \"\$dst/x\"
+EOF
+    chmod +x scripts/install_links_copycat.sh'
+
+mutant M2c-second-writer-command-ln-symbolic TSA-A4-ONE-WRITER FAIL '
+    cat > scripts/install_links_copycat.sh <<EOF
+#!/usr/bin/env bash
+# a second author of the same .claude/skills destination
+dst=\"\${1:-.}/.claude/skills\"
+mkdir -p \"\$dst\"
+command ln --symbolic \"\$PWD/skills/x\" \"\$dst/x\"
+EOF
+    chmod +x scripts/install_links_copycat.sh'
+
+mutant M2d-second-writer-brace-ln-s TSA-A4-ONE-WRITER FAIL '
+    cat > scripts/install_links_copycat.sh <<EOF
+#!/usr/bin/env bash
+# a second author of the same .claude/skills destination
+dst=\"\${1:-.}/.claude/skills\"
+mkdir -p \"\$dst\"
+{ ln -s \"\$PWD/skills/x\" \"\$dst/x\"; }
+EOF
+    chmod +x scripts/install_links_copycat.sh'
+
 # M3 — reinstate the old in-installer link creation (delegation removed).
 mutant M3-link-skills-writes-again TSA-A5-DELEGATION FAIL '
     python3 - <<EOF
@@ -219,7 +251,7 @@ fi
 
 # ── verdict ────────────────────────────────────────────────────────────────
 if [ "$bad" -eq 0 ]; then
-    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 8 mutants killed, N=3 deterministic"
+    echo "META PASS — CM-TRACKED-SYMLINK-NOT-ABSOLUTE: clean fixture green, 11 mutants killed, N=3 deterministic"
     exit 0
 fi
 echo "META FAIL — at least one mutation survived or the clean fixture was refused"

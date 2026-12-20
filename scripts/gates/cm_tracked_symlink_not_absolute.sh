@@ -229,13 +229,13 @@ awk -F'\t' '!/^#/ && NF>=8 { for (i=5;i<=8;i++) if ($i != "-" && $i != "") print
     "$ROOT/scripts/agent_extensions/platforms.tsv" | sort -u > "$DEST_TOKENS"
 
 # link_primitive_lines <file> — prints "<lineno>:<line>" for every NON-comment
-# line whose command word is `ln -s*` (after start-of-line, &&, ;, |, (, then, do).
+# line whose command word is `ln` with a symbolic flag (-s*, -fs, --symbolic; optionally after `command`) after start-of-line, &&, ;, |, (, {, then, do.
 link_primitive_lines() {
     awk '
         { line=$0; sub(/^[ \t]+/, "", line) }
         line ~ /^#/ { next }
         {
-            if (line ~ /(^|&&|\|\||;|\||\(|then|do)[ \t]*ln[ \t]+-s/) print NR":"$0
+            if (line ~ /(^|&&|\|\||;|\||\(|\{|then|do)[ \t]*(command[ \t]+)?ln[ \t]+(-[a-zA-Z]*s|--symbolic)/) print NR":"$0
         }' "$1"
 }
 

@@ -2,8 +2,8 @@
 
 | Field | Value |
 |---|---|
-| Revision | 3 |
-| Last modified | 2026-12-09T01:49:23Z |
+| Revision | 4 |
+| Last modified | 2026-12-09T14:18:35Z |
 
 ## CON-083 — parse_mutation.py had no test; its full-suite excluded note named the wrong importer and a test that does not cover it
 
@@ -1720,6 +1720,7 @@ Lander follow-up (2026-11-17, link only, PR #19 review r1): F1 the needles live 
 **Evidence:** docs/qa/con669_retest_producibility_2026_12_07/MEASUREMENTS.md
 **Severity:** high
 **Created-By:** Claude (filing subagent)
+**Obsolete-Details:** Since: 2026-12-07; Reason: not-reproducible; Superseding-item: CON-642; Triple-check evidence: docs/qa/con669_retest_producibility_2026_12_07/MEASUREMENTS.md
 
 Measured 2026-12-07 on head 97ecfd73 (this session opened on 104f199b). The item's stated mechanism is REFUTED; the refusal it reports is real but its cause is not the one this item names. Evidence and a read-only re-measurement script: docs/qa/con669_retest_producibility_2026_12_07/MEASUREMENTS.md, measure.sh, measure.out.
 

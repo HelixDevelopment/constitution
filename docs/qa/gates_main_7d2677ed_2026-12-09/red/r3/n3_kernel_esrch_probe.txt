@@ -1,0 +1,2 @@
+read after reap raised: ProcessLookupError [Errno 3] No such process
+control (live process) read ok: R

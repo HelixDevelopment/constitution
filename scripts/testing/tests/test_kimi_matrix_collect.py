@@ -25,7 +25,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "fixtures"))
 from kimi_matrix import collect as C  # noqa: E402
 from kimi_matrix_witness import OpenWitness  # noqa: E402
 
