@@ -1,0 +1,10 @@
+--- a/scripts/lib/gate_timing_store.sh
++++ b/scripts/lib/gate_timing_store.sh
+@@ -38,7 +38,6 @@
+ 
+ gts_json_escape() {
+     local s="${1-}" c ch
+-    s="${s:0:200}"
+     s="${s//\\/\\\\}"; s="${s//\"/\\\"}"
+     if [[ "$s" == *[[:cntrl:]]* ]]; then
+         for c in $(seq 1 31) 127; do

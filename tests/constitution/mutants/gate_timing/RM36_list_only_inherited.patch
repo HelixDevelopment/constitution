@@ -1,0 +1,10 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -120,7 +120,6 @@
+ MAX_OFFENDERS=25
+ JSON_OUT=""
+ QUIET=0
+-LIST_ONLY=0   # set only by --list; never read from the environment (GT-R3-2)
+ LAST_PGID=""; REAP_PGID=""
+ LIB="$SELF_DIR/lib/constitution_rule_audits.sh"
+ TIMING_LIB="$SELF_DIR/lib/gate_timing_store.sh"

@@ -36,7 +36,8 @@
 #   One `[ok]` / `[FAIL]` line per plant + a `RESULT tests=N failures=N` line.
 #
 # ── Side-effects ─────────────────────────────────────────────────────────────
-#   mktemp fixtures only, removed on exit. The audited tree is never modified;
+#   mktemp fixtures only, removed on exit. XDG_STATE_HOME is pointed into the fixture dir so the sweep's
+#   per-user timing store never receives fixture records. The audited tree is never modified;
 #   the delegated gates' own mutation tests build and remove their own fixtures.
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
@@ -70,6 +71,7 @@ expect_eq() { if [ "$2" = "$3" ]; then ok "$1 (= $2)"; else bad "$1: expected [$
 
 tmpd="$(mktemp -d)" || { printf '[FAIL] mktemp failed\n'; exit 1; }
 trap 'rm -rf -- "$tmpd"' EXIT
+export XDG_STATE_HOME="$tmpd/xdg_state"   # fixture records must not reach the real per-user timing store
 
 # one-check registry for a built-in audit: <file> <audit-id>
 reg_builtin() {

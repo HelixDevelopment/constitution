@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -466,8 +466,6 @@
+ 
+ if [ "$n_fail" -gt 0 ] || [ "$n_timeout" -gt 0 ]; then
+     RESULT="FAIL"; rc_out=1
+-elif [ "$n_storefail" -gt 0 ]; then
+-    RESULT="BLIND"; rc_out=2   # the timing instrument lost records: never a PASS
+ elif [ "$n_blind" -gt 0 ] || [ -n "$MISMATCH" ]; then
+     RESULT="BLIND"; rc_out=2   # fewer checks ran than the registry declares: BLIND whatever the counters say
+ elif [ "$n_skip" -gt 0 ]; then
