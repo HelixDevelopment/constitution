@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""tests/sync/test_exit0_s2a.py -- CON-537 exit-0 verification, slice S2a (the decision table, the class map applied, the checker).
+
+Pure functions, nothing wired (S2b wires them): no git, no file system. The whole-space test compares the engine's
+table against ORACLE below, a nested-if model written from the case list of the design note that does NOT import
+or read the table (the Con537V2Verdict pattern). Out-of-model inputs (layer-2 outcome, R6 sub-reason, conversion flag,
+Q=missing detail) have named rule tests. Usage: python3 -I tests/sync/test_exit0_s2a.py   Classification: universal (section 11.4.17).
+"""
+import importlib.util
+import itertools
+import os
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ENGINE = os.environ.get("SYNC_ENGINE_PY") or os.path.join(HERE, "..", "..", "scripts", "sync", "sync_all_upstreams.py")
+_spec = importlib.util.spec_from_file_location("sync_engine_s2a", ENGINE)
+assert _spec is not None and _spec.loader is not None
+E = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(E)
+
+DOM = {"P": ("absent", "f", "x", "l", "g"), "T": ("absent", "f", "x", "l", "g"),
+       "W": ("absent", "f", "x", "l", "d", "o", "u", "blocked"), "Q": ("real", "symlink", "nondir", "unreadable"),
+       "I": ("same", "changed", "none", "unreliable"), "H": ("normal", "skip-worktree", "assume-unchanged", "unknown"),
+       "X": ("none", " M", " T", " D", "??"), "C": ("yes", "no")}
+KEYS = tuple(DOM)
+FXL = ("f", "x", "l")
+
+
+def oracle(P, T, W, Q, I, H, X, C, racy_noconv=False):  # noqa: E741 -- the design note's dimension names
+    """Verdict required by the stated cases, nested by topic; reads nothing from the engine."""
+    if Q == "unreadable":
+        return "unsettled"
+    if W == "blocked":
+        return "done" if (Q == "real" and C == "yes") else "unsettled"
+    if P == "g" and T == "g":
+        return "done"
+    if P == "g" and T == "absent":
+        if W == "d":
+            return "done"
+        if W in FXL and I == "same":
+            return "failed"
+    if T == "g":
+        if W == "d":
+            return "done"
+        if W == "absent" and H == "normal":
+            return "failed"
+        if W == "absent" and H == "skip-worktree":
+            return "done"
+        if W in FXL and I == "same":
+            return "failed"
+        if W in FXL and I == "changed":
+            return "done"
+    if P in FXL and W == P and I == "same":
+        return "failed"
+    if T == "absent":
+        if P != "absent" and W == "absent":
+            return "done"
+        if W in FXL + ("d",) and I == "changed":
+            return "done"
+    if T in FXL and W == "absent":
+        if H == "normal":
+            return "failed"
+        if H == "skip-worktree":
+            return "done"
+        if H == "unknown":
+            return "unsettled"
+    if T in FXL and I == "changed" and W == T:
+        return "compare" if X in (" M", " T") else "done"
+    if I == "unreliable":
+        # R6: racy age with no conversion configured -> layer 2 raw compare of a file; every other sub-reason or none: fail closed
+        return "compare" if (racy_noconv and W in FXL) else "unsettled"
+    if T in FXL and I == "none" and W == T:
+        return "compare" if X in (" M", " T") else "done"
+    return "unsettled"
+
+
+def obs(**kw):
+    base = {"P": "f", "T": "f", "W": "f", "Q": "real", "I": "same", "H": "normal", "X": "none", "C": "no"}
+    base.update(kw)
+    return base
+
+
+V = lambda **kw: E.exit0_path_verdict(obs(**kw))  # noqa: E731
+
+
+class WholeSpace(unittest.TestCase):
+    def test_count_is_128000(self):
+        n = 1
+        for d in DOM.values():
+            n *= len(d)
+        self.assertEqual(n, 128000)
+        self.assertEqual(sum(1 for _ in itertools.product(*DOM.values())), 128000)
+        for k, vals in DOM.items():
+            self.assertEqual(tuple(E.EXIT0_DIMS[k]), vals)
+
+    def test_every_state_matches_the_oracle(self):
+        bad = []
+        for st in itertools.product(*DOM.values()):
+            o = dict(zip(KEYS, st))
+            got = E.exit0_path_verdict(o)
+            want = oracle(**o)
+            if got != want:
+                bad.append((o, got, want))
+                if len(bad) > 5:
+                    break
+        self.assertEqual(bad, [])
+
+    def test_every_state_matches_the_oracle_racy_no_conversion(self):
+        bad = []
+        for st in itertools.product(*DOM.values()):
+            o = dict(zip(KEYS, st))
+            got = E.exit0_path_verdict(dict(o, sub="racy", conv=False))
+            want = oracle(**o, racy_noconv=True)
+            if got != want:
+                bad.append((o, got, want))
+                if len(bad) > 5:
+                    break
+        self.assertEqual(bad, [])
+
+    def test_total_and_every_row_live(self):
+        used = [0] * len(E.EXIT0_TABLE)
+        for st in itertools.product(*DOM.values()):
+            idx = E.exit0_first_row(dict(zip(KEYS, st)))
+            self.assertIsNotNone(idx)
+            used[idx] += 1
+        dead = [E.EXIT0_TABLE[i][0] for i, n in enumerate(used) if n == 0]
+        self.assertEqual(dead, [], "a row that no state reaches is dead")
+        self.assertEqual(E.EXIT0_TABLE[-1][0], "R8")
+        self.assertEqual(E.EXIT0_TABLE[-1][1], {})
+
+    def test_verdicts_are_in_the_closed_set(self):
+        for name, cond, verdict in E.EXIT0_TABLE:
+            self.assertIn(verdict, ("done", "failed", "unsettled", "compare", "r6"), name)
+            for k, v in cond.items():
+                self.assertIn(k, KEYS, name)
+                if isinstance(v, str):
+                    self.assertIn(v, ("=P", "=T"), name)
+                else:
+                    for x in v:
+                        self.assertIn(x, DOM[k], name)
+
+    def test_unknown_or_missing_value_fails_closed(self):
+        self.assertEqual(E.exit0_path_verdict(obs(W="weird")), "unsettled")
+        o = obs()
+        del o["H"]
+        self.assertEqual(E.exit0_path_verdict(o), "unsettled")
+        self.assertEqual(E.exit0_path_verdict(obs(X=None)), "unsettled")
+
+    def test_table_is_immutable_data(self):
+        self.assertIsInstance(E.EXIT0_TABLE, tuple)
+
+
+class Rules(unittest.TestCase):
+    def test_R0a_unreadable_parent(self):
+        for w in ("absent", "f", "d"):
+            self.assertEqual(V(Q="unreadable", W=w, I="changed", T="absent"), "unsettled")
+
+    def test_R0_blocked(self):
+        self.assertEqual(V(W="blocked", Q="real", C="yes"), "done")
+        self.assertEqual(V(W="blocked", Q="real", C="no"), "unsettled")
+        self.assertEqual(V(W="blocked", Q="symlink", C="yes"), "unsettled")
+        self.assertEqual(V(W="blocked", Q="nondir", C="yes"), "unsettled")
+
+    def test_R4_gitlink(self):
+        self.assertEqual(V(P="g", T="g", W="d", I="same"), "done")  # C24b
+        self.assertEqual(V(P="g", T="g", W="absent", I="none"), "done")
+        self.assertEqual(V(P="f", T="g", W="d", I="changed"), "done")  # C24
+        self.assertEqual(V(P="g", T="absent", W="d"), "done")  # C24c
+        self.assertEqual(V(P="g", T="absent", W="f", I="same"), "failed")
+        self.assertEqual(V(P="f", T="g", W="absent", H="normal"), "failed")  # C23b
+        self.assertEqual(V(P="f", T="g", W="absent", H="skip-worktree"), "done")
+        self.assertEqual(V(P="f", T="g", W="f", I="same"), "failed")  # C23
+        self.assertEqual(V(P="f", T="g", W="f", I="changed"), "done")
+
+    def test_R4_before_R1(self):
+        # T=g, P=f, W=f, I=same is also an R1 shape (W is the pre class): both say failed, but P=g,T=g never reaches R1
+        self.assertEqual(V(P="g", T="g", W="f", I="same"), "done")
+
+    def test_R1_left_old_copy(self):
+        for c in FXL:
+            self.assertEqual(V(P=c, T="f" if c != "f" else "x", W=c, I="same"), "failed", c)
+        self.assertEqual(V(P="f", T="f", W="f", I="same", H="assume-unchanged"), "failed")
+        self.assertEqual(V(P="f", T="f", W="f", I="changed"), "done")  # a rewritten copy
+
+    def test_R2_removal(self):
+        self.assertEqual(V(P="f", T="absent", W="absent", I="none"), "done")
+        self.assertEqual(V(P="f", T="absent", W="f", I="same"), "failed")  # C4
+        self.assertEqual(V(P="f", T="absent", W="f", I="changed"), "done")
+        self.assertEqual(V(P="f", T="absent", W="u", I="changed"), "unsettled")  # BA13
+        self.assertEqual(V(P="f", T="absent", W="o", I="changed"), "unsettled")
+
+    def test_R3_never_created(self):
+        self.assertEqual(V(P="absent", T="f", W="absent", I="none", H="normal"), "failed")  # C11
+        self.assertEqual(V(P="absent", T="f", W="absent", I="none", H="skip-worktree"), "done")  # C30
+        self.assertEqual(V(P="absent", T="f", W="absent", I="none", H="unknown"), "unsettled")
+        self.assertEqual(V(P="absent", T="f", W="absent", I="none", H="assume-unchanged"), "unsettled")
+
+    def test_R5_changed_matches_target(self):
+        self.assertEqual(V(P="f", T="f", W="f", I="changed", X="none"), "done")
+        self.assertEqual(V(P="f", T="f", W="f", I="changed", X=" D"), "done")
+        self.assertEqual(V(P="f", T="f", W="f", I="changed", X=" M"), "compare")  # C12
+        self.assertEqual(V(P="f", T="l", W="l", I="changed", X=" T"), "compare")
+        self.assertEqual(V(P="f", T="x", W="f", I="changed"), "unsettled")  # W is not the target class
+
+    def test_R6_unreliable(self):
+        self.assertEqual(V(I="unreliable", W="f"), "unsettled")  # no sub-reason given
+        for sub, conv, want in (("over", False, "unsettled"), ("over", True, "unsettled"), ("nots", False, "unsettled"),
+                                ("nots", True, "unsettled"), ("racy", True, "unsettled"), ("racy", False, "compare"),
+                                (None, False, "unsettled"), ("weird", False, "unsettled")):
+            o = obs(I="unreliable", W="f", sub=sub, conv=conv)
+            self.assertEqual(E.exit0_path_verdict(o), want, (sub, conv))
+
+    def test_R6_racy_with_unknown_conversion_flag_fails_closed(self):
+        self.assertEqual(E.exit0_path_verdict(obs(I="unreliable", W="f", sub="racy")), "unsettled")
+        self.assertEqual(E.exit0_path_verdict(obs(I="unreliable", W="f", sub="racy", conv=None)), "unsettled")
+
+    def test_R6_racy_no_conv_only_compares_a_file(self):
+        for w in ("absent", "d", "o", "u"):
+            self.assertEqual(E.exit0_path_verdict(obs(I="unreliable", W=w, sub="racy", conv=False, T="f", H="unknown")), "unsettled", w)
+
+    def test_R6_unusable_timestamps_beat_racy(self):  # F-B2: the sub-reason is chosen by the caller; both flags -> nots wins
+        self.assertEqual(E.r6_sub_reason(over=False, racy=True, usable=False), "nots")
+        self.assertEqual(E.r6_sub_reason(over=True, racy=True, usable=False), "over")
+        self.assertEqual(E.r6_sub_reason(over=False, racy=True, usable=True), "racy")
+        self.assertIsNone(E.r6_sub_reason(over=False, racy=False, usable=True))
+        o = obs(I="unreliable", W="f", sub=E.r6_sub_reason(over=False, racy=True, usable=False), conv=False)
+        self.assertEqual(E.exit0_path_verdict(o), "unsettled")
+
+    def test_R7_target_adds_path(self):
+        self.assertEqual(V(P="absent", T="f", W="f", I="none", X="none"), "done")
+        self.assertEqual(V(P="absent", T="f", W="f", I="none", X=" M"), "compare")  # DN2-01
+        self.assertEqual(V(P="absent", T="x", W="x", I="none", X=" T"), "compare")
+        self.assertEqual(V(P="absent", T="f", W="l", I="none"), "unsettled")  # B1: not the target class
+        self.assertEqual(V(P="absent", T="g", W="absent", I="none", H="normal"), "failed")  # R4 before R7
+
+    def test_R8_everything_else(self):
+        self.assertEqual(V(P="f", T="f", W="o", I="same"), "unsettled")  # C39 special file
+        self.assertEqual(V(P="f", T="f", W="u", I="same"), "unsettled")
+        self.assertEqual(V(P="g", T="f", W="d", I="same"), "unsettled")  # the pre class of a gitlink is not guessed
+
+
+class OutsideModel(unittest.TestCase):
+    def test_not_in_A_is_done_golden_false(self):  # C9a: git does not track the mode
+        self.assertEqual(E.exit0_path_verdict(obs(in_a=False, W="f", I="same")), "done")
+
+    def test_layer2_mapping(self):  # C12 / C12b / C13b
+        m = E.layer2_verdict
+        self.assertEqual((m("equal"), m("prefix"), m("undecidable"), m("other")), ("done", "failed", "unsettled", "done"))
+        self.assertEqual(m("anything-else"), "unsettled")
+        self.assertEqual(m(None), "unsettled")
+
+    def test_resolve_compare(self):
+        self.assertEqual(E.exit0_resolve("compare", "prefix"), "failed")
+        self.assertEqual(E.exit0_resolve("compare", "equal"), "done")
+        self.assertEqual(E.exit0_resolve("compare", None), "unsettled")
+        self.assertEqual(E.exit0_resolve("failed", "equal"), "failed")  # the outcome is read only for compare
+        self.assertEqual(E.exit0_resolve("done", "prefix"), "done")
+
+    def test_aggregate(self):
+        A = E.exit0_aggregate
+        self.assertEqual(A([]), {"verdict": "done", "path": None})
+        self.assertEqual(A([("a", "done"), ("b", "done")]), {"verdict": "done", "path": None})
+        self.assertEqual(A([("a", "done"), ("b", "failed"), ("c", "failed")]), {"verdict": "failed", "path": "b"})
+        self.assertEqual(A([("a", "unsettled"), ("b", "done")]), {"verdict": "unsettled", "path": "a"})
+        self.assertEqual(A([("a", "unsettled"), ("b", "failed")]), {"verdict": "failed", "path": "b"})  # a named failure wins
+        self.assertEqual(A([("a", "compare")]), {"verdict": "unsettled", "path": "a"})  # unresolved compare fails closed
+        self.assertEqual(A([("a", "bogus")]), {"verdict": "unsettled", "path": "a"})
+
+
+class ClassMap(unittest.TestCase):
+    def test_every_pair_and_class(self):
+        for fm, sl in itertools.product((True, False), repeat=2):
+            for c, want_fm, want_sl in (("absent", "absent", "absent"), ("f", "f", "f"), ("g", "g", "g"), ("d", "d", "d"),
+                                        ("x", "x" if fm else "f", None), ("l", None, "l" if sl else "f")):
+                got = E.apply_class_map(c, (fm, sl))
+                if c == "x":
+                    self.assertEqual(got, "x" if fm else "f", (fm, sl))
+                elif c == "l":
+                    self.assertEqual(got, "l" if sl else "f", (fm, sl))
+                else:
+                    self.assertEqual(got, c)
+
+    def test_unknown_map_marks_dependent_classes(self):
+        self.assertIsNone(E.apply_class_map("x", None))
+        self.assertIsNone(E.apply_class_map("l", None))
+        self.assertEqual(E.apply_class_map("f", None), "f")
+        self.assertEqual(E.apply_class_map("g", None), "g")
+        self.assertEqual(E.apply_class_map("absent", None), "absent")
+
+    def test_checker_applies_the_map_and_unknown_is_unsettled(self):
+        o = obs(P="x", T="x", W="x", I="same", cmap=(False, True))  # fileMode off: x -> f, the left copy is still the pre class
+        self.assertEqual(E.exit0_path_verdict(o), "failed")
+        o = obs(P="x", T="f", W="f", I="same", cmap=(False, True))  # mapped P=f, T=f: left old copy
+        self.assertEqual(E.exit0_path_verdict(o), "failed")
+        self.assertEqual(E.exit0_path_verdict(obs(P="x", T="x", W="x", I="same", cmap=None)), "unsettled")
+        self.assertEqual(E.exit0_path_verdict(obs(P="l", W="absent", T="absent", I="none", cmap=None)), "unsettled")
+        self.assertEqual(E.exit0_path_verdict(obs(P="f", T="f", W="f", I="same", cmap=None)), "failed")  # nothing depends on M
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

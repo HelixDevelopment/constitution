@@ -2588,6 +2588,108 @@ def exit_zero_write_unfinished(r, repo, target, recs, pre_index):
     return False
 
 
+# CON-537 exit-0 verification S2a: the decision table, the class map applied and the checker. Pure data and functions
+# (no git, no file system); nothing calls them yet (S2b wires them), so no verdict changes. Design note section 6.
+EXIT0_DIMS = {"P": ("absent", "f", "x", "l", "g"), "T": ("absent", "f", "x", "l", "g"),
+              "W": ("absent", "f", "x", "l", "d", "o", "u", "blocked"), "Q": ("real", "symlink", "nondir", "unreadable"),
+              "I": ("same", "changed", "none", "unreliable"), "H": ("normal", "skip-worktree", "assume-unchanged", "unknown"),
+              "X": ("none", " M", " T", " D", "??"), "C": ("yes", "no")}
+_FXL = ("f", "x", "l")
+# Ordered rows (name, {dimension: allowed values or "=P"/"=T" (equals that observed class)}, verdict); first match wins,
+# a dimension not named is a wildcard. "compare" = layer 2 must decide; "r6" = decided by the R6 sub-reason.
+EXIT0_TABLE = (
+    ("R0a", {"Q": ("unreadable",)}, "unsettled"),
+    ("R0", {"W": ("blocked",), "Q": ("real",), "C": ("yes",)}, "done"),
+    ("R0b", {"W": ("blocked",)}, "unsettled"),
+    ("R4a", {"P": ("g",), "T": ("g",)}, "done"),
+    ("R4b", {"P": ("g",), "T": ("absent",), "W": ("d",)}, "done"),
+    ("R4c", {"P": ("g",), "T": ("absent",), "W": _FXL, "I": ("same",)}, "failed"),
+    ("R4d", {"T": ("g",), "W": ("d",)}, "done"),
+    ("R4e", {"T": ("g",), "W": ("absent",), "H": ("normal",)}, "failed"),
+    ("R4f", {"T": ("g",), "W": ("absent",), "H": ("skip-worktree",)}, "done"),
+    ("R4g", {"T": ("g",), "W": _FXL, "I": ("same",)}, "failed"),
+    ("R4h", {"T": ("g",), "W": _FXL, "I": ("changed",)}, "done"),
+    ("R1", {"P": _FXL, "W": "=P", "I": ("same",)}, "failed"),
+    ("R2a", {"T": ("absent",), "P": ("f", "x", "l", "g"), "W": ("absent",)}, "done"),
+    ("R2b", {"T": ("absent",), "W": _FXL + ("d",), "I": ("changed",)}, "done"),
+    ("R3a", {"T": _FXL, "W": ("absent",), "H": ("normal",)}, "failed"),
+    ("R3b", {"T": _FXL, "W": ("absent",), "H": ("skip-worktree",)}, "done"),
+    ("R3c", {"T": _FXL, "W": ("absent",), "H": ("unknown",)}, "unsettled"),
+    ("R5a", {"T": _FXL, "W": "=T", "I": ("changed",), "X": (" M", " T")}, "compare"),
+    ("R5b", {"T": _FXL, "W": "=T", "I": ("changed",)}, "done"),
+    ("R6", {"I": ("unreliable",)}, "r6"),
+    ("R7a", {"T": _FXL, "W": "=T", "I": ("none",), "X": (" M", " T")}, "compare"),
+    ("R7b", {"T": _FXL, "W": "=T", "I": ("none",)}, "done"),
+    ("R8", {}, "unsettled"),
+)
+
+
+def apply_class_map(cls, cmap):
+    """A class under the (core.fileMode, core.symlinks) map M: x is f without fileMode, l is f without symlinks; None
+    = depends on an unknown M (cmap None)."""
+    if cls not in ("x", "l"):
+        return cls
+    if cmap is None:
+        return None
+    if cls == "x":
+        return "x" if cmap[0] else "f"
+    return "l" if cmap[1] else "f"
+
+
+def r6_sub_reason(over, racy, usable):
+    """The R6 sub-reason of an unreliable identity: over the bound, then unusable timestamps (F-B2: before racy), then racy."""
+    return "over" if over else "nots" if not usable else "racy" if racy else None
+
+
+def exit0_first_row(o, table=None):
+    """Index of the first table row that matches the observation o (P T W Q I H X C, already mapped by M), else None."""
+    for i, (_name, cond, _v) in enumerate(EXIT0_TABLE if table is None else table):
+        if all((o[k] == o[want[1]]) if isinstance(want, str) else (o[k] in want) for k, want in cond.items()):
+            return i
+    return None
+
+
+def exit0_path_verdict(o, table=None):
+    """done / failed / unsettled / compare for one affected path. Optional keys of o: cmap (apply M first; unknown M
+    makes a dependent path unsettled), in_a=False (not an affected path: done), sub and conv (R6). A value outside its
+    domain, or a missing one, is unsettled (fail closed)."""
+    if not o.get("in_a", True):
+        return "done"
+    if "cmap" in o:
+        o = dict(o, **{k: apply_class_map(o.get(k), o["cmap"]) for k in "PTW" if o.get(k) in ("x", "l")})
+    if any(o.get(k) not in vals for k, vals in EXIT0_DIMS.items()):
+        return "unsettled"
+    i = exit0_first_row(o, table)
+    v = "unsettled" if i is None else (EXIT0_TABLE if table is None else table)[i][2]
+    if v != "r6":
+        return v
+    if o.get("sub") == "racy" and o.get("conv") is False and o["W"] in _FXL:
+        return "compare"  # racy, no conversion configured: layer 2 raw compare (N2)
+    return "unsettled"  # over the bound, no usable timestamps, racy with a conversion, or no reason given
+
+
+def layer2_verdict(outcome):
+    """The layer-2 compare outcome as a verdict (design note R5/R7): equal done, strict prefix failed, other done, anything else unsettled."""
+    return {"equal": "done", "prefix": "failed", "other": "done", "undecidable": "unsettled"}.get(outcome, "unsettled")
+
+
+def exit0_resolve(verdict, outcome):
+    """A path verdict with `compare` resolved by its layer-2 outcome; other verdicts pass through."""
+    return layer2_verdict(outcome) if verdict == "compare" else verdict
+
+
+def exit0_aggregate(items):
+    """[(path, verdict)] -> {"verdict", "path"}: any failed -> failed naming the first; else any unsettled (an unresolved
+    compare or an unknown verdict included) -> unsettled naming the first; else done."""
+    first_bad = None
+    for path, v in items:
+        if v == "failed":
+            return {"verdict": "failed", "path": path}
+        if v != "done" and first_bad is None:
+            first_bad = path
+    return {"verdict": "done", "path": None} if first_bad is None else {"verdict": "unsettled", "path": first_bad}
+
+
 def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None, pre_snap=None):
     """True when the write ``op`` that git answered with ``res`` left the repository showing nothing of a half-done
     write (review round 9, RV8-1; ground truth: a merge or checkout that meets a held HEAD.lock or branch ref lock
