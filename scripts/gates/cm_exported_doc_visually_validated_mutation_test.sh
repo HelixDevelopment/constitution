@@ -122,8 +122,6 @@ PASSN=0; FAILN=0; SKIPN=0
 ok()  { PASSN=$((PASSN + 1)); [ "$QUIET" -eq 1 ] || echo "  ✅ $1"; }
 skp() { SKIPN=$((SKIPN + 1)); echo "  ⏭ $1"; }   # an honest skip-with-reason: printed always, never counted as a pass (G6S-R1-6)
 bad() { FAILN=$((FAILN + 1)); echo "  ❌ $1"; }
-# skip: an honest SKIP-with-reason. It is counted separately and is NEVER part of the GREEN tally (§11.4.3, §11.4.201).
-skip() { SKIPN=$((SKIPN + 1)); echo "  ⏭ SKIP $1"; }
 
 # make_pair <dir> <source-h1> <twin-h1> <twin-body-bytes>
 make_pair() {
@@ -1732,7 +1730,6 @@ xmutant NLL1 "a newline in a path is printed raw, over two lines" nlline 'local 
 # an early end of the loop (n_seen < total_md) is refused by both. No input, locale or stdin state separates them; the mutant must SURVIVE
 # every cell under every locale and stdin state, or this claim is false.
 equiv_mutant RA8 "the visited-count test uses -ge instead of -eq: n_seen can never exceed total_md (one increment per array element), so the two accept the same states" '[ "$n_seen" -eq "$total_md" ]' '[ "$n_seen" -ge "$total_md" ]'
-
 
 echo
 if [ "$FAILN" -eq 0 ]; then

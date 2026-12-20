@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-20 |
-| Last modified | 2026-12-20T16:00:00Z |
+| Last modified | 2026-12-20T14:30:34Z |
 | Status | active |
 
 ## Table of contents
@@ -37,7 +37,7 @@ Exit 0 on success, 1 when a row, check or mutant fails.
 
 ## Edge cases and honest limits
 
-- The oracle test treats UNMEASURED as not PASS (round-6 review F2): when the gate prints `HTML arm CANNOT run`, a `DISCLOSURE: the HTML arm could not read …` line, or no `HTML arm — interpreter` line at all, every row without a FAIL line is `UNMEASURED` and counts as a mismatch. The helper test also pins the default byte cap (one byte over 8388608 is refused naming that value; a 3 MiB twin is parsed) and mutant M20 (default lowered) is killed by it.
+- The oracle test treats UNMEASURED as not PASS (round-6 review F2): when the gate prints `HTML arm CANNOT run` or a `DISCLOSURE: the HTML arm could not read …` line, every row without a FAIL line is `UNMEASURED` and counts as a mismatch. The absence of an `HTML arm — interpreter` line is deliberately NOT a third condition: an older gate does not print that line, and the RED replay of the oracle against such a gate must still read its verdicts. The helper test also pins the default byte cap (one byte over 8388608 is refused naming that value; a 3 MiB twin is parsed) and mutant M20 (default lowered) is killed by it.
 - The `vis` column of `n_select` is `alpha report`: Chromium's `checkVisibility()` answer, while its DOM tree keeps the `h1` inside `select` (the reason text says so).
 
 - The identity is a tree property. A hidden or `display:none` `h1` counts, `<noscript>` counts, and tinyhtml5 drops an `h1` inside `<select>` where Blink keeps it. The oracle was run through Chromium 159.0.8154.58 (97 non-deep rows, `docs/findings/g6_html_oracle_chromium_159.tsv`): neither the DOMParser nor the iframe tree equals the oracle on four rows, all explained: `n_ent_nbsp` (the page script's `\s` collapses NBSP, the helper keeps it), `n_select` (above), `n_utf16le` and `n_meta1251` (the probe page decodes bytes as UTF-8). The hand-written table, not Chromium, is the oracle. html5lib shares tinyhtml5's lineage and is a second walker, not a second engine.
