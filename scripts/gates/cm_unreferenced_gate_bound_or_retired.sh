@@ -101,8 +101,11 @@
 #   cm_unreferenced_gate_bound_or_retired.sh --fingerprint
 #   cm_unreferenced_gate_bound_or_retired.sh --selftest
 #
-#     --result   where the sweep result is written (FR-021's input).
-#                Default <gates-dir>/wiring_sweep_result.tsv.
+#     --result   where the sweep result is written (FR-021's input). With NO
+#                --result the gate is report-only and writes nothing: a check run
+#                must never rewrite the tracked scripts/gates/wiring_sweep_result.tsv.
+#                Regenerate that file explicitly with
+#                --result scripts/gates/wiring_sweep_result.tsv.
 #     --no-write report only; do not write the result file.
 #     --fingerprint  print the current tree-state fingerprint and exit 0.
 #
@@ -182,7 +185,8 @@ fi
 [ -n "$DISPATCH" ]  || DISPATCH="$GATES_DIR/wiring_data_dispatch.tsv"
 [ -n "$DEFERRALS" ] || DEFERRALS="$GATES_DIR/gate_ledger_deferrals.tsv"
 [ -n "$REMOVALS" ]  || REMOVALS="$GATES_DIR/gate_ledger_removals.tsv"
-[ -n "$RESULT" ]    || RESULT="$GATES_DIR/wiring_sweep_result.tsv"
+# No --result => report-only: never write into the tracked tree as a side effect of a check run.
+if [ -z "$RESULT" ]; then NOWRITE=1; RESULT="$GATES_DIR/wiring_sweep_result.tsv"; fi
 
 TAB=$(printf '\t')
 TMP=$(mktemp -d 2>/dev/null) || { echo "REFUSE: store_UNREADABLE — mktemp failed"; exit 2; }
