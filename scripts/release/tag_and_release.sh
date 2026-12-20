@@ -319,6 +319,7 @@ done
 # CON-423 (D10): a renamed GitHub repository keeps answering under its old name, so two different github.com URLs
 # can name one repository. Their repository ids are compared (read-only gh api); an id that cannot be read leaves
 # the check UNCONFIRMED for that remote (said so), never passed.
+ID_DEDUP_UNCONFIRMED=0   # CON-517: a dry run must not print OK for a check it could not run (see the dry-run block)
 if [ "$GH_N" -gt 0 ]; then
   if command -v gh >/dev/null 2>&1 && nt gh auth status >/dev/null 2>&1; then
     declare -A GHID_OF
@@ -327,7 +328,7 @@ if [ "$GH_N" -gt 0 ]; then
       for gp in ${GHREMOTE[$r]}; do
         gid="$(nt gh api "repos/$gp" --jq .id 2>/dev/null)" || gid=""
         [[ $gid =~ ^[0-9]{1,20}$ ]] || gid=""
-        if [ -z "$gid" ]; then printf 'INFO remote %s: GitHub repository id UNCONFIRMED (gh api could not read it; the URL identity check still applied)\n' "$r"; continue; fi
+        if [ -z "$gid" ]; then printf 'INFO remote %s: GitHub repository id UNCONFIRMED (gh api could not read it; the URL identity check still applied)\n' "$r"; ID_DEDUP_UNCONFIRMED=1; continue; fi
         if [ -n "${GHID_OF[$gid]:-}" ] && [ "${GHID_OF[$gid]}" != "$r" ]; then
           abort "remotes ${GHID_OF[$gid]} and $r push to the same GitHub repository (id $gid; one of the names is an old name GitHub still answers to; the URLs are not shown); list one remote per distinct repository in --remotes"
         fi
@@ -336,6 +337,7 @@ if [ "$GH_N" -gt 0 ]; then
     done
   else
     printf 'INFO GitHub remote identity by repository id UNCONFIRMED (gh absent or not authenticated); the URL identity check still applied\n'
+    ID_DEDUP_UNCONFIRMED=1
   fi
 fi
 
@@ -388,6 +390,10 @@ GL_HOST="${GITLAB_HOST:-gitlab.com}"; GL_HOST="${GL_HOST#http://}"; GL_HOST="${G
 [[ $GL_HOST =~ ^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$ ]] || GL_HOST=""
 
 if [ "$DRY" -eq 1 ]; then
+  # CON-517: the real run goes on when the repository-id de-duplication of the GitHub push URLs is UNCONFIRMED (it says
+  # so and the URL identity check still applied), but a dry run that printed `RESULT: OK` would vouch for a check it did
+  # not complete, so it counts as a gap (exit 5), not as OK. Every other check the real run does before its first write
+  # (remote URLs, fetch, ancestry, changelog heading, notes, badge check, local and remote tags) already ran above.
   for r in $REMOTES; do printf 'PLAN push --atomic %s %s:refs/heads/main refs/tags/%s (remote main %s, remote tag %s)\n' "$r" "$SHA" "$TAG" "${RMAIN[$r]}" "${RTAG[$r]:-absent}"; done
   for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
     case "$spec:$PRERELEASE" in
@@ -400,6 +406,7 @@ if [ "$DRY" -eq 1 ]; then
   # codes, fixed words and value-checked ids are printed: no command's own output (a login status can carry a token),
   # never a token value. A probe never writes: auth status, gh api repos/X, glab api projects/X, release view.
   WF=0 WG=0
+  if [ "$ID_DEDUP_UNCONFIRMED" -eq 1 ]; then wgap "remotes" "ID-DEDUP-UNCONFIRMED (the GitHub repository ids of the push URLs could not all be read; two remotes could name one repository under an old and a new name)"; fi
   declare -A DGH_SEEN
   GH_AUTH_RC="" GL_AUTH_RC=""
   for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
@@ -457,13 +464,29 @@ fi
 TAGOBJ="$(rc_net git rev-parse "refs/tags/$TAG")"
 
 # ---------- push ----------
-remote_state() { # remote -> "MAIN TAGOBJ TAGPEELED"
+# CON-516: `git push REMOTE` writes to the remote's PUSH url(s) (`git remote get-url --all --push`), which may differ
+# from its fetch url (a read-only mirror, a different server). The read-back therefore reads EVERY push url, by the
+# url itself (`git ls-remote REMOTE` would read the fetch url), and a remote reads as one state only when every push
+# url shows the same state; push urls that disagree read as SPLIT, never as the state of one of them (section 11.4.299).
+one_state() { # url -> "MAIN TAGOBJ TAGPEELED"
   local out m o p
   out="$(net ls-remote "$1" refs/heads/main "refs/tags/$TAG" "refs/tags/$TAG^{}" 2>/dev/null)" || { printf 'ERR ERR ERR'; return 1; }
   m="$(printf '%s\n' "$out" | awk -F '\t' '$2=="refs/heads/main"{print $1; exit}')"
   o="$(printf '%s\n' "$out" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
   p="$(printf '%s\n' "$out" | awk -F '\t' -v t="refs/tags/$TAG^{}" '$2==t{print $1; exit}')"
   printf '%s %s %s' "$(oid "$m")" "$(oid "$o")" "$(oid "$p")"
+}
+remote_state() { # remote -> "MAIN TAGOBJ TAGPEELED" of its push url(s)
+  local urls u s first="" n=0
+  urls="$(rc_net git remote get-url --push --all "$1" 2>/dev/null)" || { printf 'ERR ERR ERR'; return 1; }
+  while IFS= read -r u; do
+    [ -n "$u" ] || continue
+    s="$(one_state "$u")" || { printf 'ERR ERR ERR'; return 1; }
+    n=$((n + 1))
+    if [ "$n" -eq 1 ]; then first="$s"; elif [ "$s" != "$first" ]; then printf 'SPLIT SPLIT SPLIT'; return 1; fi
+  done <<<"$urls"
+  [ "$n" -gt 0 ] || { printf 'ERR ERR ERR'; return 1; }
+  printf '%s' "$first"
 }
 is_ok() { local s; s="$(remote_state "$1")"; [ "$s" = "$SHA $TAGOBJ $SHA" ]; }
 

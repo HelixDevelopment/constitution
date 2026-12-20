@@ -888,10 +888,10 @@ mk rh13b; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; g
 chk "RH13 control: two GitHub repository ids: exit 0" "$RC" 0
 # RH14 (D10) gh not authenticated: the id check is UNCONFIRMED (said so), the URL check still applies, the run goes on
 mk rh14; echo 'GH_AUTH=fail' >>"$W/.stubenv"; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/alias.git'; run --dry-run
-chk "RH14 exit 0" "$RC" 0; outhas "RH14 id check UNCONFIRMED" '^INFO GitHub remote identity by repository id UNCONFIRMED '
+chk "RH14 exit 5 (CON-517: an unconfirmed id check is a gap, not OK)" "$RC" 5; outhas "RH14 id check UNCONFIRMED" '^INFO GitHub remote identity by repository id UNCONFIRMED '
 # RH15 (D10) a GitHub id that cannot be read for one remote is UNCONFIRMED for that remote, never a pass of the check
 mk rh15; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/none.git'; run --dry-run
-chk "RH15 exit 0" "$RC" 0; outhas "RH15 per-remote UNCONFIRMED" '^INFO remote r1: GitHub repository id UNCONFIRMED '
+chk "RH15 exit 5 (CON-517: an unconfirmed id check is a gap, not OK)" "$RC" 5; outhas "RH15 per-remote UNCONFIRMED" '^INFO remote r1: GitHub repository id UNCONFIRMED '
 # RH16 (CON-423 review r1, M3) repo_key of the script under test, read out of it: an upper-case .GIT and a doubled
 # slash are the same hosted repository; a LOCAL path keeps its .git and its case (/srv/repo.git and /srv/repo are two
 # directories: folding them would be a false refusal), only its doubled and trailing slashes fold

@@ -29,9 +29,41 @@ DRIFT_CHECKS=(
 )
 DRIFT_TIMEOUT=900
 
+# CON-446 (producer/verifier, section 11.4.240): a check script runs from the TRUSTED BASE, never from the landing
+# candidate. The candidate is what is being judged; a candidate that carried a weakened copy of the check (or of a
+# library the check sources) would be judged by that copy. So `scripts/` of <base> (the commit main had before the
+# landing: trusted by construction) is extracted to a scratch directory outside <root>, and the check runs from there
+# with --root <root> (the candidate's data is what the check reads). A check whose script is absent from <base> is NEW
+# in the candidate: it runs from the candidate (it cannot weaken a check that did not exist) and the log line says so.
+# The extraction uses `git archive`: an export-ignore line in the base's .gitattributes would leave that path out, and
+# the check then runs from the candidate only if the base does not hold the path; a base path that failed to extract
+# is FAIL-script-missing, never a pass. An unreadable base fails the whole run closed.
+ldc_cleanup() { # remove the scratch tree; safe_rm_rf refuses anything it cannot delete safely
+  local d=${1:?}
+  # shellcheck source=scripts/lib/safe_rm.sh
+  . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/safe_rm.sh" 2>/dev/null && safe_rm_rf "$d" 2>/dev/null || true
+}
+ldc_trusted_tree() { # ldc_trusted_tree <base> <dir>: extract <base>:scripts into <dir>; 0 on success
+  local base=$1 dir=$2
+  # a base commit that holds no scripts/ tree has no trusted check script; every check is then NEW (run from the candidate)
+  if "$LDC_GIT" cat-file -e "$base^{commit}" 2>/dev/null && ! "$LDC_GIT" cat-file -e "$base:scripts" 2>/dev/null; then return 0; fi
+  local -a ps
+  "$LDC_GIT" archive "$base" scripts 2>/dev/null | tar -x -C "$dir" 2>/dev/null
+  ps=("${PIPESTATUS[@]}")   # one read: the first test below would reset PIPESTATUS
+  [ "${ps[0]}" -eq 0 ] && [ "${ps[1]}" -eq 0 ]
+}
+
 ldc_run() {
-  local root=$1 base=$2 head=$3 evdir=$4 tsv spec name path args req rc res bad=0
+  local root=$1 base=$2 head=$3 evdir=$4 tsv spec name path args req rc res bad=0 trusted="" runfrom where
   tsv="$evdir/drift_checks.tsv"
+  trusted="$(mktemp -d "${TMPDIR:-/tmp}/ldc_trusted.XXXXXX")" || { "$LDC_LOG" "cannot create the scratch directory for the trusted check scripts"; return 1; }
+  : "${trusted:?}"
+  if ! ldc_trusted_tree "$base" "$trusted"; then
+    "$LDC_LOG" "cannot extract scripts/ of the base commit $base: the checks cannot be run from the trusted base"
+    printf 'check\tscript\trequired\trc\tresult\n' > "$tsv"
+    printf 'all\t-\tyes\t-\tFAIL-trusted-base-unreadable\n' >> "$tsv"
+    ldc_cleanup "$trusted"; return 1
+  fi
   printf 'check\tscript\trequired\trc\tresult\n' > "$tsv"
   for spec in "${DRIFT_CHECKS[@]}"; do
     IFS='|' read -r name path args <<< "$spec"
@@ -46,14 +78,24 @@ ldc_run() {
     fi
     local -a argv=()
     [ -z "$args" ] || read -r -a argv <<< "$args"
+    if "$LDC_GIT" cat-file -e "$base:$path" 2>/dev/null; then
+      runfrom="$trusted/$path"; where=trusted-base
+      if [ ! -f "$runfrom" ]; then   # in the base tree but not extracted (export-ignore, a path outside scripts/): fail closed
+        printf '%s\t%s\tyes\t-\tFAIL-script-missing\n' "$name" "$path" >> "$tsv"
+        "$LDC_LOG" "drift check $name: FAIL (script $path is in the base but could not be extracted for a trusted run)"; bad=1; continue
+      fi
+    else
+      runfrom="$root/$path"; where="candidate (new check, not in the base)"
+    fi
     rc=0
-    (cd "$root" && timeout "$DRIFT_TIMEOUT" bash "$root/$path" --root "$root" "${argv[@]}") \
+    (cd "$root" && timeout "$DRIFT_TIMEOUT" bash "$runfrom" --root "$root" "${argv[@]}") \
       < /dev/null > "$evdir/drift_$name.log" 2>&1 9>&- || rc=$?
     if [ "$rc" -eq 0 ]; then res=PASS; else res=FAIL; bad=1; fi
     if [ "$rc" -eq 124 ]; then res=FAIL-timeout; fi
     printf '%s\t%s\tyes\t%s\t%s\n' "$name" "$path" "$rc" "$res" >> "$tsv"
-    "$LDC_LOG" "drift check $name: $res (rc=$rc, log $evdir/drift_$name.log)"
+    "$LDC_LOG" "drift check $name: $res (rc=$rc, script from $where, log $evdir/drift_$name.log)"
   done
+  ldc_cleanup "$trusted"
   [ -z "$("$LDC_GIT" status --porcelain --untracked-files=all --ignore-submodules=none)" ] \
     || { "$LDC_LOG" "drift checks changed the clone working tree"; bad=1; }
   [ "$("$LDC_GIT" rev-parse -q --verify "$LDC_REF" || true)" = "$head" ] \

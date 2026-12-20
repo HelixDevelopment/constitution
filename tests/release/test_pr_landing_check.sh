@@ -66,12 +66,20 @@ expect() { # expect <label> <name> <rc> <RESULT word>
 }
 
 # P1 fast-forward PR head whose badge check fails -> FAIL, exit 1
-repo p1 0 0; R=$T/p1; base=$(g "$R" rev-parse HEAD)
-g "$R" checkout -q -b pr; put "$R" "$BADGE_P" "$(stub "$T/p1.badges.argv" 1)"; head=$(g "$R" rev-parse HEAD)
+# (CON-446: the check script is the BASE's, so the failing check lives on the base here, not in the PR head)
+repo p1 1 0; R=$T/p1; base=$(g "$R" rev-parse HEAD)
+g "$R" checkout -q -b pr; put "$R" pr1.txt pr; head=$(g "$R" rev-parse HEAD)
 prlc p1 --base "$base" --head "$head"
 expect "P1 a failing badge check on a fast-forward PR head refuses" p1 1 FAIL
 if [ "$(row p1 badges)" = FAIL ] && [ "$(row p1 gate-env-allowlist)" = PASS ] && [ "$(cand p1 form)" = fast-forward ] && [ "$(cand p1 candidate)" = "$head" ]; then
   ok "P1 tsv badges=FAIL gate-env-allowlist=PASS; candidate = head (fast-forward)"; else bad "P1 tsv or candidate"; fi
+
+# P1b (CON-446) a PR head that REPLACES the failing check with a passing one is still judged by the base's check
+repo p1b 1 0; R=$T/p1b; base=$(g "$R" rev-parse HEAD)
+g "$R" checkout -q -b pr; put "$R" "$BADGE_P" "$(stub "$T/p1b.badges.weak.argv" 0)"; head=$(g "$R" rev-parse HEAD)
+prlc p1b --base "$base" --head "$head"
+expect "P1b a PR head that weakens the badge check is still refused by the base's check" p1b 1 FAIL
+[ "$(row p1b badges)" = FAIL ] && ok "P1b tsv badges=FAIL" || bad "P1b tsv badges=$(row p1b badges)"
 
 # P2 both checks pass -> PASS; each check got --root <temporary clone> (and --check for badges)
 repo p2 0 0; R=$T/p2; base=$(g "$R" rev-parse HEAD~1)
