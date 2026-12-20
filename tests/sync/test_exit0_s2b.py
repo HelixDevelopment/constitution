@@ -589,6 +589,196 @@ class D1Sparse(unittest.TestCase):
         self.assertTrue(ok, t)  # git loaded an empty list: it keeps the path out of the work tree, as it did here
 
 
+def drive_op(d, c2, op, age="racy"):
+    """Like drive, but the write is a checkout or a fast-forward merge (the two operations the sync runs on a work tree)."""
+    r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, age)
+    if op == "merge":
+        git(d, "checkout", "-q", "-B", "ffb", head0)
+        p = git(d, "merge", "--quiet", "--ff-only", c2, check=False)
+    else:
+        p = git(d, "checkout", "--quiet", "--detach", c2, check=False)
+    assert p.returncode == 0, p.stderr
+    res = E.GitResult(True, 0, "", "", None)
+    back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+    recs, _clean = E.changed_tracked_records(back.out)
+    table = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0)
+    return E.write_settled(r, repo, op, c2, res, pre_index, None, snap, tags, head0), table
+
+
+@unittest.skipIf(IS_ROOT, "needs a non-root user")
+@unittest.skipUnless(WIRED, "table not wired")
+class WH1SparseClass(unittest.TestCase):
+    """CON-537 whole-range review WH-1 (class: a CORRECT write reported failed). Non-cone patterns '/*' and '!/sp/': sp/ is
+    outside the cone, never on disk. Every kind of change the target makes below sp/ is a correct write (done), for both
+    operations, racy and aged leaves. The removal (T=absent, Q=missing) was reported failed before D1 covered T=absent."""
+
+    SCEN = {
+        "remove": ({"sp/a.txt": b"a\n", "sp/b.txt": b"b\n", "k.txt": b"k\n"}, {"sp/a.txt": None}),
+        "remove_all_below": ({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/a.txt": None}),
+        "remove_nested": ({"sp/d/a.txt": b"a\n", "sp/b.txt": b"b\n", "k.txt": b"k\n"}, {"sp/d/a.txt": None}),
+        "modify": ({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/a.txt": b"A\n"}),
+        "add": ({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/n.txt": b"n\n"}),
+        "mode": ({"sp/a.sh": (b"x\n", 0o644), "k.txt": b"k\n"}, {"sp/a.sh": (b"x\n", 0o755)}),
+        "add_exec": ({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/n.sh": (b"x\n", 0o755)}),
+        "remove_exec": ({"sp/a.sh": (b"x\n", 0o755), "k.txt": b"k\n"}, {"sp/a.sh": None}),
+    }
+
+    def build(self, name):
+        f1, f2 = self.SCEN[name]
+        d, c1, c2 = two_commits(f1, f2)
+        sparse_on(d, "/*\n!/sp/\n")
+        git(d, "read-tree", "-mu", "HEAD")
+        self.assertFalse(os.path.exists(os.path.join(d, "sp")), "sp/ must be outside the cone")
+        return d, c2
+
+    def test_WH1_every_out_of_cone_change_is_done_for_both_operations(self):
+        for name in sorted(self.SCEN):
+            for op in ("checkout", "merge"):
+                for age in ("racy", "aged"):
+                    with self.subTest(scenario=name, op=op, age=age):
+                        d, c2 = self.build(name)
+                        ok, t = drive_op(d, c2, op, age)
+                        self.assertTrue(ok, (name, op, age, t))
+                        self.assertFalse(os.path.exists(os.path.join(d, "sp", "a.txt")) and name.startswith("remove"), name)
+
+    def test_WH1_removal_under_a_user_deleted_directory_is_done(self):
+        # same class, no sparse checkout: the user deleted the directory before the write, the target removes its file.
+        # Nothing to unlink; main and the v2 base report done. Any pre-write tag (the leaf is simply absent).
+        for sib in (False, True):
+            for op in ("checkout", "merge"):
+                for age in ("racy", "aged"):
+                    with self.subTest(sibling=sib, op=op, age=age):
+                        f1 = {"a/x.txt": b"1\n", "k.txt": b"k\n"}
+                        if sib:
+                            f1["a/y.txt"] = b"2\n"
+                        d, c1, c2 = two_commits(f1, {"a/x.txt": None})
+                        shutil.rmtree(os.path.join(d, "a"))
+                        ok, t = drive_op(d, c2, op, age)
+                        self.assertTrue(ok, t)
+
+    def test_WH1_removal_left_old_is_still_failed(self):
+        # golden-FALSE of the fix: the file the write had to remove is still there (W=f): never done
+        d, c1, c2 = two_commits({"a/x.txt": b"1\n", "k.txt": b"k\n"}, {"a/x.txt": None})
+        ok, t = drive(d, c2, after=lambda: put(d, "a/x.txt", b"1\n"))
+        self.assertFalse(ok, t)
+
+    def test_WH1_sparse_removal_under_a_dir_the_target_turns_into_a_file_is_done(self):
+        # sp/ out of cone (never on disk); the target removes sp/a.txt and adds a FILE sp (in the cone: written).
+        # sp/a.txt is blocked by the new file, which the target put there (C=yes): done for both operations, racy and aged.
+        for op in ("checkout", "merge"):
+            for age in ("racy", "aged"):
+                with self.subTest(op=op, age=age):
+                    d, c1, c2 = two_commits({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/a.txt": None, "sp": b"now a file\n"})
+                    sparse_on(d, "/*\n!/sp/\n")
+                    git(d, "read-tree", "-mu", "HEAD")
+                    ok, t = drive_op(d, c2, op, age)
+                    self.assertTrue(ok, t)
+
+    def test_WH1_blocked_by_a_file_the_target_did_not_put_there_is_not_done(self):
+        # golden-FALSE: sp/ out of cone, the target only removes sp/a.txt; a FILE sp appears from outside (C=no): unsettled
+        d, c1, c2 = two_commits({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/a.txt": None})
+        sparse_on(d, "/*\n!/sp/\n")
+        git(d, "read-tree", "-mu", "HEAD")
+        ok, t = drive(d, c2, after=lambda: put(d, "sp", b"someone's file\n"))
+        self.assertFalse(ok, t)
+
+    def test_WH1_removal_parent_created_after_the_write_is_not_done(self):
+        d, c2 = self.build("remove")
+        r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, "racy")
+        git(d, "checkout", "-q", "--detach", c2)
+        os.makedirs(os.path.join(d, "sp"))
+        back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+        recs, _ = E.changed_tracked_records(back.out)
+        t = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0)
+        self.assertNotEqual(t["verdict"], "done", t)
+
+
+@unittest.skipIf(IS_ROOT, "needs a non-root user")
+@unittest.skipUnless(WIRED, "table not wired")
+class WholeRangeReviewPins(unittest.TestCase):
+    """CON-537 whole-range review WH-5 / WH-6: the golden-FALSE tests the reviewer's survivors W7, W8, W21 and W22 showed
+    were missing. W7: C counts only a symlink ancestor; W8: the blocking ancestor is the grandparent; W21: layer 2 compares
+    although a conversion is configured; W22: an unknown status record reads as 'none'."""
+
+    SHAPES = {  # name: (files before, files after, what the target puts where the directory was)
+        "dir_to_file": ({"d/x.txt": b"x\n", "k.txt": b"k\n"}, {"d/x.txt": None, "d": b"now a file\n"}, "file"),
+        "nested_dir_to_file": ({"d/e/x.txt": b"x\n", "k.txt": b"k\n"}, {"d/e/x.txt": None, "d": b"now a file\n"}, "file"),
+        "dir_to_symlink": ({"d/x.txt": b"x\n", "k.txt": b"k\n"}, {"d/x.txt": None, "d": (b"k.txt",)}, "link"),
+        "nested_dir_to_symlink": ({"d/e/x.txt": b"x\n", "k.txt": b"k\n"}, {"d/e/x.txt": None, "d": (b"k.txt",)}, "link"),
+    }
+
+    def build(self, name):
+        f1, f2, kind = self.SHAPES[name]
+        f2 = dict(f2)
+        d = new_repo()
+        for rel, v in f1.items():
+            put(d, rel, v)
+        c1 = commit(d, "c1")
+        for rel, v in f2.items():
+            if v is None:
+                git(d, "rm", "-q", "-f", rel)
+            elif isinstance(v, tuple):
+                shutil.rmtree(os.path.join(d, rel), ignore_errors=True)
+                os.symlink(v[0].decode(), os.path.join(d, rel))
+            else:
+                shutil.rmtree(os.path.join(d, rel), ignore_errors=True)
+                put(d, rel, v)
+        c2 = commit(d, "c2")
+        git(d, "checkout", "-q", "--detach", c1)
+        return d, c2, kind
+
+    def test_W7_W8_target_turns_a_directory_into_a_file_or_a_symlink_is_done(self):
+        for name in sorted(self.SHAPES):
+            for op in ("checkout", "merge"):
+                for age in ("racy", "aged"):
+                    with self.subTest(shape=name, op=op, age=age):
+                        d, c2, kind = self.build(name)
+                        ok, t = drive_op(d, c2, op, age)
+                        self.assertTrue(ok, t)
+                        got = os.path.islink(os.path.join(d, "d")) if kind == "link" else os.path.isfile(os.path.join(d, "d"))
+                        self.assertTrue(got, name)
+
+    def test_W7_W8_blocker_not_put_there_by_the_target_is_not_done(self):
+        # golden-FALSE: the target only removes d/x.txt; a file (or a link) at d comes from someone else: C=no, never done
+        for kind in ("file", "link"):
+            with self.subTest(kind=kind):
+                d, c1, c2 = two_commits({"d/x.txt": b"x\n", "d/y.txt": b"y\n", "k.txt": b"k\n"}, {"d/x.txt": None})
+
+                def swap():
+                    shutil.rmtree(os.path.join(d, "d"))
+                    if kind == "file":
+                        put(d, "d", b"someone's file\n")
+                    else:
+                        os.symlink("k.txt", os.path.join(d, "d"))
+
+                ok, t = drive(d, c2, after=swap)
+                self.assertFalse(ok, t)
+
+    def test_W21_a_configured_conversion_makes_layer_2_undecidable(self):
+        # aged leaf, status ' M', the file is neither the target's blob nor a prefix of it: with a conversion configured
+        # (core.autocrlf) the compare cannot judge the bytes, so never done
+        d, c1, c2 = two_commits({"a.txt": b"one\n", "k.txt": b"k\n"}, {"a.txt": b"two\n"}, config=(("core.autocrlf", "true"),))
+        ok, t = drive(d, c2, age="aged", after=lambda: put(d, "a.txt", b"someone else's text\n"))
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "unsettled", t)
+
+    def test_W22_a_status_record_outside_the_known_set_is_not_done(self):
+        # a correct write, then the user stages a different content: the record is "M " / "MM", not one a write leaves
+        for stage in ("staged", "staged_then_edited"):
+            with self.subTest(stage=stage):
+                d, c1, c2 = two_commits({"a.txt": b"one\n", "k.txt": b"k\n"}, {"a.txt": b"two\n"})
+
+                def after():
+                    put(d, "a.txt", b"staged text\n")
+                    git(d, "add", "a.txt")
+                    if stage == "staged_then_edited":
+                        put(d, "a.txt", b"edited again\n")
+
+                ok, t = drive(d, c2, age="aged", after=after)
+                self.assertFalse(ok, t)
+                self.assertEqual(t["verdict"], "unsettled", t)
+
+
 @unittest.skipIf(IS_ROOT, "needs a non-root user")
 @unittest.skipUnless(WIRED, "table not wired")
 class R3R4(unittest.TestCase):

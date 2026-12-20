@@ -2898,8 +2898,8 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
     paths 'git status' lists. Observations (design note section 4): P, T from the pre-write index and the target tree
     (class map applied), W and the post-walk by the no-follow walk now, Q the pre-write parent chain, I the leaf identity
     against the snapshot, X the status record, H from the tags AFTER the write (h_effective, with the sparse guard), C the
-    ancestor the target changes. D1: Q=missing becomes real only for a skip-worktree path (guarded) whose parent is still
-    missing. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None."""
+    ancestor the target changes. D1: Q=missing becomes real only for a skip-worktree path (guarded) whose parent is still missing; for a REMOVAL Q=missing
+    becomes real when the chain is missing before and after (WH-1), and for a blocked path when the target itself put the blocker there. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None."""
     bad = {"verdict": "unsettled", "path": None}
     if pre_snap is None or pre_index is None:
         return bad
@@ -2950,6 +2950,8 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
             anc = fs_blocking_ancestor(abs_b, p)
             ae = tents.get(anc) if anc in aset else None
             o["C"] = "yes" if ae is not None and entry_class(ae[0], cmap) in ("f", "x", "l", "g") else "no"
+            if o["Q"] == "missing" and o["C"] == "yes":
+                o["Q"] = "real"  # WH-1 class: the chain was missing and the target itself put a file or link there (R0 reads Q=real)
         if o["W"] == "absent" and o["T"] in ("f", "x", "l", "g"):
             tags = ctx.post_tags()
             h = h_effective(tags, p, ctx.sparse())
@@ -2958,6 +2960,13 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
             ):
                 o["Q"] = "real"  # D1: a sparse-checkout path whose parent git never created; any other Q=missing stays unsettled
             o["H"] = h
+        elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing" and post["q"] == "missing":
+            # D1 for a REMOVAL (CON-537 whole-range review WH-1, class "a correct write reported failed"): the parent chain
+            # was missing before and is missing now, so there is nothing the write could have left old (a removal fails only
+            # by leaving the file, W != absent): the path is absent as the target wants it (row R2a). Sparse checkout (the
+            # skip-worktree tag) is only one way to get here; a directory the user deleted first is another. A parent that
+            # exists after the write keeps Q=missing (unsettled).
+            o["Q"] = "real"
         if o["I"] == "unreliable" and o.get("sub") == "racy":
             o["conv"] = ctx.conv()
         v = exit0_path_verdict(o)

@@ -1,7 +1,7 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 6
-**Last modified:** 2026-12-19T15:00:00Z
+**Revision:** 7
+**Last modified:** 2026-12-20T12:00:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
 2026-12-18: review the engine first, then the oracle rows ("Way A").
@@ -252,7 +252,8 @@ Rules (D1, D2, D3), as implemented in `exit_zero_table_verdict` and `compare_pre
 
 - D1 / R3b / R4f: for a path with W=absent, H is skip-worktree only if the post-write tag is `S` AND sparse checkout is in force
   (`h_effective`); the Q=missing to real mapping happens only for such a path whose parent is still missing and whose pre-write
-  tag is `S` or which the target adds. Any other missing parent stays unsettled.
+  tag is `S` or which the target adds. Any other missing parent stays unsettled. Extended by the whole-range review fix (WH-1,
+  section below): a REMOVAL whose parent chain is missing before and after, and a blocked path whose blocker the target put there.
 - D2: the verdict `write_settled` returns for exit 0 is the table's (`done` only). The old predicate
   `exit_zero_write_unfinished` runs only when no pre-write snapshot exists.
 - D3 / R6 (racy pre-write leaf, no filter program configured, W read by the no-follow walk): RT = the target blob rendered
@@ -277,3 +278,57 @@ Round 2 (review `con537_s2b`, NO-GO on proof, not on behaviour):
   calls, and fails a fault run whose faulted call is not the control's call at that index.
 - Follow-ups kept: F8 (cache sentinel), F4 above, CON-PENDING-CON537-S2B-SNAPSHOT-NONE, -MARKER-RECHECK, -STAGEPIN-UNRESOLVED-PARENT,
   -R6-PREENTRY-COMPARE, -S2A-F8-ORACLE-INDEPENDENCE, S2B-F11 (D1 false refusal when git recreates the parent), S3/S4.
+
+## Whole-range review fix round (review `con537_whole`, NO-GO on WH-1)
+
+Blocking finding WH-1 (source-defect, important, gate verdict): with non-cone sparse patterns `/*` and `!/sp/` the target
+removes `sp/a.txt` (outside the cone, never on disk); the write is correct, but the table saw Q=missing, T=absent and
+reported it failed (marker kept). The D1 mapping (Q=missing becomes real) covered only a target class f, x, l, g. Main
+`605cfbd2` and the v2 base `06955346` reported done, so it was a regression of the same class as RG4-2 ("a correct write
+reported failed because of how a path is observed").
+
+Fix (`exit_zero_table_verdict`): (1) a REMOVAL (T=absent, W=absent) whose parent chain was missing before AND is missing now
+reads Q=real (row R2a, done): a removal fails only by leaving the file (W is then not absent), so there is nothing the write
+could have left old; the sparse tag is one way to get here, a directory the user deleted first is another (the same defect
+in the non-sparse form, found by the class enumeration below); (2) a blocked path (W=blocked) with Q=missing and C=yes (the
+target itself turned an ancestor into a file or link) reads Q=real (row R0). A parent that exists after the write keeps
+Q=missing (unsettled).
+
+Class check (section 11.4.276(C); class = "a CORRECT write reported failed/unsettled"). Instrument:
+`/mnt/DATA7TB/claude-tmp/reviews/con537_wh_author/matrix.py` (not committed): (11 scenarios + 2 CONTROL scenarios) x {checkout, merge --ff-only} x
+{racy, aged} = 52 runs, each built from a real git write; the controls are a plain write (must be done) and a write that
+could not unlink or create the file in a read-only parent (must be not done); both behaved as expected in all 8 control runs.
+The sparse removal and the other sparse kinds are in the committed `WH1SparseClass` test, which has 8 shapes. Q/T members:
+T=absent with Q=missing (sparse non-cone and cone mode, nested, executable, last file below, two removals, removal plus add, symlink
+and gitlink removal, a user-deleted directory with and without siblings): FOUND and CLOSED (the user-deleted directory and the
+sparse removal below a directory the target turns into a file were new members, both regressions against main); T in f, x, l, g with Q=missing (modify, add, mode change, add executable, symlink removal): done already; W=blocked with
+Q=missing and C=yes: found and closed. Scoped out, with reason (safe direction, unchanged from the S2b design): Q in symlink,
+nondir or unreadable BEFORE the write (a user-made chain; git exits 0 for a removal or a modify below a symlinked directory and
+main said done, the tip says unsettled; measured with `cmp2.py`; C=no): CON-PENDING-CON537-S2B-PREEXISTING-BLOCKED-CHAIN, UNCONFIRMED
+whether any rule could prove such a write correct; a parent created after the write (foreign interference): unsettled by design.
+
+Tests: `WH1SparseClass` (6 tests, 52 shapes by subTest; RED before the fix: 16 failures for the sparse removals, then 12 for the
+user-deleted directory and dir-to-file members) and `WholeRangeReviewPins` (4 tests) in `tests/sync/test_exit0_s2b.py`; mutants
+W7, W8, W21, W22 (reviewer survivors, all NOT equivalent: each is now killed) and WH1a to WH1d in
+`tests/sync/test_exit0_s2b_mutations.py`.
+
+Other review items:
+- WH-2 (minor): the racy-window false failed cost (a file the target turns into a directory, a write through autocrlf or a smudge
+  filter) is stated in the manual (revision 19). Safe direction, by design.
+- WH-3: the manual describes the S2b decision table, the pre-write snapshot, the racy cost and the fallback (revision 19).
+- WH-4 / P-4, tracked-item text for the conductor (placeholder `CON-PENDING-CON537-STAGEPIN-UNRESOLVED-PARENT`, no id minted):
+  "advance-pin stages a submodule pin in the root's index although the root's own state could not be read. Reproduction (harness
+  `con537_s1_r2`, fault rc77): at call 84 (`ls-tree -r -z HEAD`) or call 85 (`ls-files -s -z`) after the root's merge the root
+  is blind (`root.result=blind`), yet `vendor/t` is `updated` with actions `unresolved:parent-gitlinks` then `advance-pin` and is
+  STAGED in the root's index; on main `605cfbd2` the same at calls 79 and 80. Pre-existing on main, not introduced by CON-537.
+  Expected: stage-pin must refuse (no staging) when `unresolved_for(parent)` is not empty. Reviewer measurement: faults at calls 108/109/121
+  leave vendor/t unstaged; call 123 leaves it STAGED with `unresolved:stage-pin-verify`."
+- WH-7, tracked-item text (placeholder `CON-PENDING-CON537-S2B-SNAPSHOT-NONE`, no id minted): "when no pre-write snapshot exists
+  (SNAPSHOT_MAX = 200000 affected paths, or the snapshot read did not answer) `write_settled` falls back to
+  `exit_zero_write_unfinished`, which keeps the RG4-1 and RG4-2 behaviour (a converted path and a symlink-hidden removal read
+  as settled). Expected: the fallback is unsettled, not trusted, or the bound is raised with a streaming snapshot."
+- Pre-existing on main `605cfbd2`, NOT fixed here, placeholder `CON-PENDING-KILLPG-GUARD-MAIN-TESTS`: `cm_killpg_pgid_guard`
+  FAILs with 23 unguarded sites, all in main's own files (`tests/lib/test_scratch_root_mutations.py` x19,
+  `tests/lib/test_scratch_root_runner_mutants.py` x3, `tests/deps/test_pdftotext_setup_dependency.sh` x1); not attributable to
+  this branch.
+- N1: this document's revision header is bumped (7).
