@@ -367,3 +367,161 @@ EOT
 gitx add -A
 #@needle add-path-named-git-dir expect=add:0
 ./git-wrapper add -A
+# ---- structural rules (design 1.5, 1.6, 3.1): expect=rows:N tokens=<rule> -> the rule reports exactly N violations on the block.
+# guard: every git add -A class statement is immediately preceded (same list) by guard_release_evidence_paths
+#@needle rule-guard-golden-false-previous-statement expect=rows:0 tokens=guard
+guard_release_evidence_paths phase2
+git add -A || die 1 "x"
+#@needle rule-guard-golden-false-in-block expect=rows:0 tokens=guard
+if [ -n "$X" ]; then
+    guard_release_evidence_paths release
+    git add -A && git commit -q -m x
+fi
+#@needle rule-guard-golden-false-same-chain expect=rows:0 tokens=guard
+guard_release_evidence_paths release && git add -A
+#@needle rule-guard-golden-true-unguarded expect=rows:1 tokens=guard
+git add -A || die 1 "x"
+#@needle rule-guard-golden-true-other-call-between expect=rows:1 tokens=guard
+guard_release_evidence_paths phase2
+say "now"
+git add -A
+#@needle rule-guard-golden-true-fallback-add-all expect=rows:1 tokens=guard
+git add "$CHANGELOG" "$REPORT" 2>/dev/null || git add -A 2>/dev/null || true
+#@needle rule-guard-golden-true-commit-a expect=rows:1 tokens=guard
+git commit -qam "x"
+#@needle rule-guard-golden-false-named-add expect=rows:0 tokens=guard
+git add "$CHANGELOG"
+# arms: every ev_probe is followed by case "$EV_OUTCOME" with the four literal arms; an extra *) arm only if it dies
+#@needle rule-arms-golden-false-four-arms expect=rows:0 tokens=arms
+ev_probe retest "" "" no-stale
+case "$EV_OUTCOME" in
+    VALID) say ok ;;
+    INVALID) die 1 "bad: $EV_REASON" ;;
+    ABSENT) say absent ;;
+    UNREADABLE) die 1 "unreadable: $EV_REASON" ;;
+esac
+#@needle rule-arms-golden-false-joined-and-die-star expect=rows:0 tokens=arms
+ev_probe qa-approval x
+case "$EV_OUTCOME" in
+    VALID) say ok ;;
+    INVALID|ABSENT) die 1 "bad" ;;
+    UNREADABLE) die 1 "unreadable" ;;
+    *) die 1 "unknown outcome $EV_OUTCOME" ;;
+esac
+#@needle rule-arms-golden-true-missing-arm expect=rows:1 tokens=arms
+ev_probe retest "" "" no-stale
+case "$EV_OUTCOME" in
+    VALID) say ok ;;
+    INVALID) die 1 "bad" ;;
+    ABSENT) say absent ;;
+esac
+#@needle rule-arms-golden-true-star-without-die expect=rows:1 tokens=arms
+ev_probe retest
+case "$EV_OUTCOME" in
+    VALID) say ok ;;
+    INVALID) die 1 "bad" ;;
+    ABSENT) say absent ;;
+    UNREADABLE) die 1 "u" ;;
+    *) say "whatever" ;;
+esac
+#@needle rule-arms-golden-true-no-case expect=rows:1 tokens=arms
+ev_probe retest
+say "done"
+#@needle rule-arms-golden-true-extra-arm expect=rows:1 tokens=arms
+ev_probe retest
+case "$EV_OUTCOME" in
+    VALID) say ok ;;
+    INVALID) die 1 "b" ;;
+    ABSENT) say a ;;
+    UNREADABLE) die 1 "u" ;;
+    MAYBE) say m ;;
+esac
+# placement: ev_write only inside the functions design 2.6 names; the *-written kinds are the module's own
+#@needle rule-placement-golden-false-allowed-functions expect=rows:0 tokens=placement
+confirm_manual_qa() {
+    ev_write qa-record "$TAG" "$SHA" "$REV" "$WHAT" "$FND" || die 1 "x"
+}
+require_qa_after_tag_seams() {
+    ev_write owed "$TAG" "$ITEM" || die 1 "x"
+}
+record_retest_pass() {
+    ev_write retest "$HEAD" "$LOG" || die 1 "x"
+}
+#@needle rule-placement-golden-true-wrong-function expect=rows:1 tokens=placement
+publish_only() {
+    ev_write qa-record "$TAG" "$SHA" "$REV" "$WHAT" "$FND"
+}
+#@needle rule-placement-golden-true-written-kind-named expect=rows:1 tokens=placement
+ev_require qa-record-written "$TAG" "$SHA"
+#@needle rule-placement-golden-true-owed-written-named expect=rows:1 tokens=placement
+ev_probe owed-written "$TAG"
+#@needle rule-placement-golden-true-unknown-kind expect=rows:1 tokens=placement
+confirm_manual_qa() {
+    ev_write approval "$TAG"
+}
+# module self-scan: _ev_k_* readers are called only by the dispatcher ev_probe and always set an outcome
+#@needle rule-module-golden-false-dispatcher-only expect=rows:0 tokens=module
+_ev_k_retest() { _ev_set VALID ok; }
+_ev_k_tag() { _ev_helper_sets; }
+_ev_helper_sets() { _ev_set INVALID no; }
+ev_probe() {
+    case "$1" in
+        retest) _ev_k_retest ;;
+        tag) _ev_k_tag ;;
+    esac
+}
+#@needle rule-module-golden-true-called-elsewhere expect=rows:1 tokens=module
+_ev_k_retest() { _ev_set VALID ok; }
+ev_list() { _ev_k_retest; }
+ev_probe() {
+    case "$1" in
+        retest) _ev_k_retest ;;
+    esac
+}
+#@needle rule-module-golden-true-never-dispatched expect=rows:1 tokens=module
+_ev_k_retest() { _ev_set VALID ok; }
+_ev_k_orphan() { _ev_set VALID ok; }
+ev_probe() {
+    case "$1" in
+        retest) _ev_k_retest ;;
+    esac
+}
+#@needle rule-module-golden-true-never-sets-outcome expect=rows:1 tokens=module
+_ev_k_retest() { return 0; }
+ev_probe() {
+    case "$1" in
+        retest) _ev_k_retest ;;
+    esac
+}
+# ---- a redirection of a module call is not an argument of that call (F6): a raw write of an evidence file is a FAIL row
+#@needle call-redirect-spaced-write expect=FAIL tokens=QA_EVIDENCE
+ev_write retest "$HEAD" > "$QA_EVIDENCE"
+#@needle call-redirect-attached-write expect=FAIL tokens=QA_EVIDENCE
+ev_write retest "$HEAD" >"$QA_EVIDENCE"
+#@needle call-redirect-append-write expect=FAIL tokens=RETEST_EVIDENCE
+ev_write retest "$HEAD" >> "$RETEST_EVIDENCE"
+#@needle call-redirect-fd-write expect=FAIL tokens=QA_EVIDENCE
+ev_require retest "$X" 2>"$QA_EVIDENCE"
+#@needle call-redirect-devnull-stays-call expect=call tokens=RETEST_EVIDENCE
+ev_require retest "$RETEST_EVIDENCE" 2>/dev/null
+# ---- tag listing forms (F9): a listing option anywhere in the option run after `tag`, and a bare `git tag`
+#@needle tag-list-ignore-case-n5 expect=FAIL tokens=tag-opt
+git tag --ignore-case -n5 "$TAG"
+#@needle tag-list-column-never-list expect=FAIL tokens=tag-opt
+git tag --column=never --list
+#@needle tag-list-no-contains expect=FAIL tokens=tag-opt
+git tag --no-contains "$X"
+#@needle tag-list-bare-in-substitution expect=FAIL tokens=tag-opt
+labels=$(git tag)
+#@needle tag-list-bare-piped expect=FAIL tokens=tag-opt
+git tag | sort
+#@needle tag-list-i-then-l expect=FAIL tokens=tag-opt
+git tag -i -l "v*"
+#@needle tag-force-create-not-listing expect=none
+git tag -f "$TAG" HEAD
+#@needle tag-sign-create-not-listing expect=none
+git tag -s -m x "$TAG"
+#@needle tag-delete-long-not-listing expect=none
+git tag --delete "$TAG"
+#@needle tag-create-message-with-list-word expect=none
+git tag -a "$TAG" -m "see -l and --list"

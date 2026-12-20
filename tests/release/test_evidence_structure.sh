@@ -33,6 +33,22 @@ oth=$(awk -F'\t' '$1!="scripts/release/release_all.sh" && $1!="scripts/release/l
 [ "$ra" = 4 ] && [ "$lv" = 1 ] && [ "$oth" = 0 ] && ok "git add -A class counts: release_all.sh=4 land_vehicle.sh=1 others=0" || bad "git add counts ra=$ra lv=$lv others=$oth"
 env -i PATH=/usr/bin:/bin HOME="$W/home" nice -n 15 bash "$CEN" --root "$ROOT" --mode check >/dev/null 2>"$W/err" </dev/null; rc=$?
 [ "$rc" = 0 ] && ok "the allowlist uses only the closed kinds and reasons and has no stale or duplicate row" || bad "allowlist check rc=$rc: $(head -3 "$W/err")"
+# ---- structural rules (design 1.5, 1.6, 3.1), each backed by golden-TRUE and golden-FALSE control needles inside the census (rc 2 = blind)
+rule() { env -i PATH=/usr/bin:/bin HOME="$W/home" nice -n 15 bash "$CEN" --root "$ROOT" --mode rules --rule "$1" --file "$2" 2>"$W/err" </dev/null; }
+# guard adjacency: expected RED in 1a. release_all.sh has exactly the four git add -A class statements of design 3.1 sites 1-4 and no guard
+# function yet, so exactly those four are reported (frozen below, C-sorted); pass 1b adds the guard and flips this to empty. Scope: release_all.sh only.
+# land_vehicle.sh:800 (g add -A) is explicitly OUT of scope: mint() refuses any change outside LANDER_TRACKER_PATHS (land_vehicle.sh:817-819, re-read), the
+# statement runs in the landing work clone through its own g wrapper, and the engine's guard is not available in that script (its count is asserted above).
+rule guard "$ROOT/scripts/release/release_all.sh" | cut -f1-2,4 | LC_ALL=C sort >"$W/guard"
+if cmp -s "$W/guard" "$HERE/evidence_structure_expected_guard_red.txt"; then ok "guard rule: exactly the four unguarded git add -A sites of release_all.sh are reported ($(wc -l <"$W/guard") rows; pass 1b turns this empty)"
+else bad "guard rule rows differ from the frozen set: $(diff "$W/guard" "$HERE/evidence_structure_expected_guard_red.txt" | head -6)"; fi
+n=0; for f in "$ROOT"/scripts/release/*.sh; do [ "$(basename "$f")" = evidence_census.sh ] && continue; c="$(rule arms "$f" | wc -l)"; n=$((n+c)); done
+[ "$n" = 0 ] && ok "arms rule: every ev_probe site in scripts/release/*.sh has the four literal case arms (0 violations; no site exists before 1b)" || bad "arms rule: $n violations"
+n=0; for f in "$ROOT"/scripts/release/*.sh; do [ "$(basename "$f")" = evidence_census.sh ] && continue; c="$(rule placement "$f" | wc -l)"; n=$((n+c)); done
+[ "$n" = 0 ] && ok "placement rule: no ev_write / *-written kind outside its functions in scripts/release/*.sh (0 violations; no site exists before 1b)" || bad "placement rule: $n violations"
+m="$(rule module "$ROOT/scripts/release/lib/evidence.sh")"
+[ -z "$m" ] && ok "module self-scan: every _ev_k_* reader is called only by ev_probe and sets an outcome" || bad "module self-scan: $m"
+# the guard rule must still be RED when the frozen file is wrong: the rule runs on the real engine, so a dropped row is a failure above
 # the module path the census treats as its own exclusion exists and is tracked once pass 1a lands
 [ -f "$ROOT/scripts/release/lib/evidence.sh" ] && ok "the declared exclusion scripts/release/lib/evidence.sh exists" || bad "scripts/release/lib/evidence.sh missing"
 echo "RESULT: pass=$pass fail=$fail"

@@ -565,14 +565,21 @@ def re_word(w):
 VAR_RES = [(t, re.compile(r"(?<![A-Za-z0-9_])" + re.escape(t) + r"(?![A-Za-z0-9_])")) for t in VAR_TOKENS]
 API_RES = [(t, re.compile(r"(?<![A-Za-z0-9_])" + re.escape(t) + r"(?![A-Za-z0-9_])")) for t in API_TOKENS]
 TAGW_RES = [(w, re_word(w)) for w in TAG_WORDS]
-TAGOPT_RE = re.compile(r"(?<!" + WORDC + r")tag\s+(-l|--list|-n[0-9]*|-v|--verify|--contains|--points-at|--merged|--no-merged|"
-                       r"--sort|--format)(?:=|(?!" + WORDC + r"))")
+# `git tag` that LISTS or reads tag objects: a listing option anywhere in the option run after `tag` (not only first), or a bare `git tag`.
+# The option run stops at the first non-option word; creation / deletion options (-a -s -d -f -m -u -F and their long forms) never start a listing.
+_TAG_NOLIST = r"(?!-[asdfmuFSG](?![A-Za-z0-9_-])|--(?:annotate|sign|delete|force|message|local-user|file|cleanup|create-reflog)(?![A-Za-z0-9_-]))"
+_TAG_LISTOPT = (r"(?:-l|--list|-n[0-9]*|-v|--verify|--contains|--no-contains|--points-at|--merged|--no-merged|--sort|--format|"
+                r"--ignore-case|-i|--column|--no-column|--omit-empty|--color|--no-color)")
+TAGOPT_RE = re.compile(r"(?<!" + WORDC + r")tag\s+(?:" + _TAG_NOLIST + r"-[-A-Za-z0-9]+(?:=\S*)?\s+)*" + _TAG_LISTOPT + r"(?:=|(?!" + WORDC + r"))")
+TAGBARE_RES = None  # built lazily from _PRE (the git-word prefix of the add class)
 
 
 def tag_tokens(masked):
     out = []
     if not mut("drop-tagopt"):
         if TAGOPT_RE.search(masked):
+            out.append("tag-opt")
+        elif not mut("drop-tagbare") and re.search(_PRE + r"tag(?=\s*(?:$|[)|;&<>\"'`]))", masked):
             out.append("tag-opt")
     for w, r in TAGW_RES:
         if mut("drop-" + w):
@@ -644,8 +651,20 @@ def ok_form(st, text, tok, idx):
     ws = word_texts(st, c) if c else []
     first = ws[0] if ws else ""
     if first in CALL_WORDS and not mut("call-anywhere-off"):
-        # a call: every mention is an argument of this call (the call is a simple command of the statement)
-        return c is not None and not assign_prefix(st, c)
+        # a call: every mention is an ARGUMENT of this call (the call is a simple command of the statement); a token inside a
+        # redirection of the call (ev_write retest > "$QA_EVIDENCE", a raw write of an evidence file) is not an argument
+        if c is None or assign_prefix(st, c):
+            return False
+        if mut("call-redirect-allowed"):
+            return True
+        for k, (s0, e0) in enumerate(c.words):
+            if s0 <= idx < e0:
+                w = "".join(st.text[s0:e0])
+                if re.match(r"^(?:[0-9]*|&)[<>]", w):
+                    return False
+                if k > 0 and re.fullmatch(r"(?:[0-9]*|&)(?:<<?<?|>>?|>\|)&?", "".join(st.text[c.words[k - 1][0]:c.words[k - 1][1]])):
+                    return False
+        return True
     if tok == "ev_rel":
         # strictest simple form: whole statement holds no other substitution
         cc = c
@@ -886,6 +905,7 @@ def run_needles(needle_dir):
     fails = []
     seen_tokens = set()
     seen_add = set()
+    seen_rules = {}
     n = 0
     for fname, scanner in (("evidence_census_needle.sh", scan_sh), ("evidence_census_needle.py", scan_py)):
         p = os.path.join(needle_dir, fname)
@@ -898,6 +918,20 @@ def run_needles(needle_dir):
         for b in blocks:
             n += 1
             src = "\n".join(b["lines"]).rstrip("\n") + "\n"
+            if b["expect"].startswith("rows:"):
+                # a needle of a structural rule: expect=rows:N tokens=<rule> -> the rule must report exactly N violations on this block
+                rname = b["tokens"] or ""
+                try:
+                    want_n = int(b["expect"][5:])
+                    got = RULES[rname]("needle", src)
+                except Exception as e:  # noqa
+                    fails.append("%s: structural-rule needle error %s" % (b["id"], e))
+                    continue
+                if len(got) != want_n:
+                    fails.append("%s: rule %s expected %d violation(s), got %d: %s" % (b["id"], rname, want_n, len(got), [r[3] for r in got]))
+                    continue
+                seen_rules.setdefault(rname, set()).add("true" if want_n else "false")
+                continue
             if b["expect"].startswith("add:"):
                 # a needle of the git add -A class: expect=add:N counts N statements; tokens= names the patterns it must hit
                 try:
@@ -949,6 +983,11 @@ def run_needles(needle_dir):
     missing = sorted(declared - seen_tokens)
     if missing:
         fails.append("set coverage: no positive needle carries token(s): " + ", ".join(missing))
+    # every structural rule needs a golden-TRUE needle (it reports) and a golden-FALSE needle (it stays quiet)
+    for rname in sorted(RULES):
+        got = seen_rules.get(rname, set())
+        if got != {"true", "false"}:
+            fails.append("set coverage: structural rule %s lacks its %s needle" % (rname, " and ".join(sorted({"true", "false"} - got)) or "?"))
     # set coverage of the git add -A class (11.4.273(f)): every pattern needs a positive needle of its own
     miss_add = sorted(set(ADD_PATTERNS) - seen_add)
     if miss_add:
@@ -1186,11 +1225,180 @@ def add_counts(root, files):
     return counts, detail
 
 
+# ---------------------------------------------------------------- structural rules (design 1.5, 1.6, 3.1; pass 1a defines them, pass 1b turns them green)
+GUARD_WORD = "guard_release_evidence_paths"
+EV_ARMS = ("VALID", "INVALID", "ABSENT", "UNREADABLE")
+# ev_write KIND -> functions of the engine that may call it (design 2.6); the *-written kinds are the module's own
+EV_WRITE_PLACES = {
+    "qa-record": ("confirm_manual_qa",),
+    "owed": ("require_qa_after_tag_seams",),
+    "retest": ("record_retest_pass", "record_retest_from_log"),
+}
+EV_WRITTEN_KINDS = ("qa-record-written", "owed-written")
+
+
+def _func_by_line(src):
+    func_by_line = {}
+    cur = "<main>"
+    for ln, raw in enumerate(src.split("\n"), 1):
+        m = re.match(r"^(?:function\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(\)\s*\{?", raw) or re.match(r"^function\s+([A-Za-z_][A-Za-z0-9_]*)", raw)
+        if m and not raw.startswith((" ", "\t")):
+            cur = m.group(1)
+            func_by_line[ln] = cur
+            if raw.rstrip().endswith("}"):
+                cur = "<main>"
+            continue
+        func_by_line[ln] = cur
+        if raw == "}":
+            cur = "<main>"
+    return func_by_line
+
+
+def _stmt_starts_with(text, word):
+    return re.match(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*" + re.escape(word) + r"(?![A-Za-z0-9_-])", text) is not None
+
+
+def rule_guard(path, src):
+    """Guard-adjacency (3.1): every git add -A class statement of the engine is immediately preceded, in the same list, by a call to
+    guard_release_evidence_paths (the previous statement, or the guard call earlier in the same && / ; chain)."""
+    rows = []
+    stmts = list(lex_sh(src))
+    for k, st in enumerate(stmts):
+        text = mask_for_tags(st)
+        if not add_patterns_hit(text) and not any(add_patterns_hit("\n".join(t for (_l, t) in h["body"])) for h in st.heredocs
+                                                   if _PIPE_INTERP.search(text)):
+            continue
+        guarded = False
+        if k > 0 and _stmt_starts_with(mask_for_tags(stmts[k - 1]), GUARD_WORD) and not mut("guard-any-previous"):
+            guarded = True
+        if _stmt_starts_with(text, GUARD_WORD):
+            m = re.search(r"(?:&&|;)\s*", text)
+            guarded = guarded or m is not None
+        if mut("guard-any-previous") and k > 0 and GUARD_WORD in "".join(mask_for_tags(x) for x in stmts[max(0, k - 5):k]):
+            guarded = True
+        if not guarded:
+            rows.append(("guard", path, st.line, norm(text)[:100]))
+    return rows
+
+
+def _case_arms(stmts, k):
+    """For the statement k = `case ... in`, return (labels, star_has_die, end_index) of the case block (labels at statement start)."""
+    labels = []
+    star_die = None
+    j = k + 1
+    cur = None
+    cur_text = []
+    while j < len(stmts):
+        t = mask_for_tags(stmts[j])
+        if t.strip() == "esac":
+            break
+        m = re.match(r"^\s*([A-Za-z_*][A-Za-z0-9_*|]*)\)\s*(.*)$", t, re.S)
+        if m and cur is None:
+            cur = m.group(1).split("|")
+            cur_text = [m.group(2)]
+        elif cur is not None:
+            cur_text.append(t)
+        if cur is not None and ";;" in (cur_text[-1] if cur_text else ""):
+            labels.extend(cur)
+            if "*" in cur:
+                star_die = any(re.search(r"(?<![A-Za-z0-9_-])die(?![A-Za-z0-9_-])", x) for x in cur_text)
+            cur = None
+            cur_text = []
+        j += 1
+    return labels, star_die, j
+
+
+def rule_arms(path, src):
+    """Every ev_probe statement is followed by case "$EV_OUTCOME" with the four literal arms VALID INVALID ABSENT UNREADABLE (design 1.6);
+    an extra *) arm is allowed only when it calls die; nothing else may stand between the probe and the case."""
+    rows = []
+    stmts = list(lex_sh(src))
+    for k, st in enumerate(stmts):
+        text = mask_for_tags(st)
+        if not _stmt_starts_with(text, "ev_probe"):
+            continue
+        nxt = mask_for_tags(stmts[k + 1]) if k + 1 < len(stmts) else ""
+        if not re.match(r'^\s*case\s+"\$\{?EV_OUTCOME\}?"\s+in\s*$', nxt):
+            rows.append(("arms", path, st.line, "ev_probe is not followed by case \"$EV_OUTCOME\" in"))
+            continue
+        labels, star_die, _e = _case_arms(stmts, k + 1)
+        missing = [a for a in EV_ARMS if a not in labels]
+        if missing and not mut("arms-allow-missing"):
+            rows.append(("arms", path, st.line, "case lacks the literal arm(s): " + ",".join(missing)))
+        extra = [x for x in labels if x not in EV_ARMS and x != "*"]
+        if extra:
+            rows.append(("arms", path, st.line, "case has arm(s) outside the four outcomes: " + ",".join(extra)))
+        if "*" in labels and not star_die and not mut("arms-star-without-die"):
+            rows.append(("arms", path, st.line, "the *) arm does not call die"))
+    return rows
+
+
+def rule_placement(path, src):
+    """ev_write KIND only inside the functions design 2.6 names; the *-written kinds are the module's own and never named by the engine."""
+    rows = []
+    fbl = _func_by_line(src)
+    for st in lex_sh(src):
+        text = mask_for_tags(st)
+        fn = fbl.get(st.line, "<main>")
+        for m in re.finditer(r"(?<![A-Za-z0-9_-])ev_write\s+([a-z][a-z-]*)", text):
+            kind = m.group(1)
+            ok = EV_WRITE_PLACES.get(kind)
+            if ok is None:
+                rows.append(("placement", path, st.line, "ev_write of an unknown kind '%s'" % kind))
+            elif fn not in ok and not mut("placement-any-function"):
+                rows.append(("placement", path, st.line, "ev_write %s in %s (allowed only in %s)" % (kind, fn, ",".join(ok))))
+        for w in EV_WRITTEN_KINDS:
+            if re.search(r"(?<![A-Za-z0-9_-])" + re.escape(w) + r"(?![A-Za-z0-9_-])", text):
+                rows.append(("placement", path, st.line, "the module-only kind '%s' is named outside the module" % w))
+    return rows
+
+
+def rule_module(path, src):
+    """Module self-scan (1.5): every _ev_k_* reader is called only from ev_probe (the dispatcher), exactly once there, and ends by setting
+    its outcome (_ev_set, directly or through a helper that does)."""
+    rows = []
+    fbl = _func_by_line(src)
+    lines = src.split("\n")
+    bodies = {}
+    for ln, raw in enumerate(lines, 1):
+        fn = fbl.get(ln, "<main>")
+        bodies.setdefault(fn, []).append(raw)
+    texts = {f: "\n".join(b) for f, b in bodies.items()}
+    defined = [f for f in texts if f.startswith("_ev_k_")]
+    for f in sorted(defined):
+        callers = [g for g, t in texts.items() if g != f and re.search(r"(?<![A-Za-z0-9_-])" + f + r"(?![A-Za-z0-9_-])", t)]
+        for g in callers:
+            if g != "ev_probe" and not mut("module-allow-any-caller"):
+                rows.append(("module", path, 0, "%s is called from %s (only the dispatcher ev_probe may call it)" % (f, g)))
+        if "ev_probe" not in callers:
+            rows.append(("module", path, 0, "%s is never called from the dispatcher ev_probe" % f))
+    # which functions set the outcome: directly (_ev_set) or by calling one that does (fixpoint)
+    sets = {f for f, t in texts.items() if re.search(r"(?<![A-Za-z0-9_-])_ev_set(?![A-Za-z0-9_-])", t)}
+    changed = True
+    while changed:
+        changed = False
+        for f, t in texts.items():
+            if f in sets:
+                continue
+            for g in list(sets):
+                if re.search(r"(?<![A-Za-z0-9_-])" + re.escape(g) + r"(?![A-Za-z0-9_-])", t):
+                    sets.add(f); changed = True; break
+    for f in sorted(defined):
+        if f not in sets and not mut("module-no-outcome-check"):
+            rows.append(("module", path, 0, "%s never sets an outcome (_ev_set)" % f))
+    return rows
+
+
+RULES = {"guard": rule_guard, "arms": rule_arms, "placement": rule_placement, "module": rule_module}
+
+
 def main(argv):
     root = os.getcwd()
     needles = None
     allow = None
     mode = "census"
+    rule = None
+    rfile = None
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -1202,6 +1410,10 @@ def main(argv):
             allow = argv[i + 1]; i += 2
         elif a == "--mode":
             mode = argv[i + 1]; i += 2
+        elif a == "--rule":
+            rule = argv[i + 1]; i += 2
+        elif a == "--file":
+            rfile = argv[i + 1]; i += 2
         else:
             sys.stderr.write("usage: evidence_census.sh [--root DIR] [--needles DIR] [--allowlist FILE] [--mode census|needles|counts|check]\n")
             return 64
@@ -1219,6 +1431,17 @@ def main(argv):
             return 2
         if mode == "needles":
             print("NEEDLES-OK")
+            return 0
+        if mode == "rules":
+            # structural rules over ONE file (design 1.5, 1.6, 3.1): prints rule<TAB>file<TAB>line<TAB>message per violation, rc 0
+            if rule not in RULES or not rfile:
+                sys.stderr.write("usage: --mode rules --rule guard|arms|placement|module --file PATH\n")
+                return 64
+            with open(rfile, "rb") as fh:
+                src = fh.read().decode("utf-8", "surrogateescape")
+            rel = os.path.relpath(rfile, root) if rfile.startswith(root) else rfile
+            for r in sorted(RULES[rule](rel, src), key=lambda x: (x[2], x[3])):
+                print("\t".join(str(x) for x in r))
             return 0
         files, rows = census(root)
         if not rows:
