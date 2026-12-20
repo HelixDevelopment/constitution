@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-20 |
-| Last modified | 2026-12-20T15:00:00Z |
+| Last modified | 2026-12-20T16:00:00Z |
 | Status | DRAFT — text prepared for the cut; nothing here has been run. The CON-641 drop and this manual step were covered by the operator's decision 3 of 2026-12-20 (relayed, not verbatim) |
 | Authority | operator decision of 2026-12-20 (relayed, not verbatim): CON-641 (HLBA-2) is replaced by a manual release-notes step and dropped from the v74 bar; §11.4.290(G) (release labelling), §11.4.6 (no guessing), §11.4.246 (supply-chain integrity: the honest current level), §11.4.299 (read-back), §11.4.271 (waiver schema) |
 | Audience | the person who cuts `helixconstitution-v74` (operator or the author agent under decision D2 of [`BAR_RECONCILE_PROPOSAL.md`](../mission/v74/BAR_RECONCILE_PROPOSAL.md)) |
@@ -37,7 +37,7 @@ Record each result in the release notes with the command output or the file line
 
 1. **Commit and tree.** `git rev-parse HEAD`; `git status --short` (empty); the tag target commit if different (the merge commit of the release-notes pull request).
 2. **Retest.** The final `RESULT:` line of the §11.4.40 run, its exit code, the path of the archived log and, when the engine recorded it, `docs/qa/release-evidence/retest-latest.json`. Only `PASS-FULL` (exit 0) is written as "retest passed"; anything else is written as what it is.
-3. **Build statement.** The tag is produced by a local checkout on the maintainer's host; there is no hosted build platform for this repository and no build log from one. Source is byte-pinned by git; rendered documents are not reproducible across hosts (CON-649) and `install.sh` fetches `setup.sh` without a digest pin (CON-650). These are listed as known limits with their ids.
+3. **Build statement.** The tag is produced by a local checkout on the maintainer's host; there is no hosted build platform for this repository and no build log from one. Source is byte-pinned by git; rendered documents are not reproducible across hosts (CON-649). That is the known limit, listed with its id. `install.sh` fetching `setup.sh` without a digest pin (CON-650) is NOT a known limit: CON-650 is a decided blocker closed before the cut (D8, 2026-12-20), so it is written here only if it is found still open, as a finding that stops the cut.
 4. **Provenance and SBOM.** Quote the current state from `docs/security/SLSA_LEVEL.md` section 1 (at the time of writing: Build L0, no signed provenance, no SBOM). If someone signed a checksum of the release artifacts, say what was signed, with what key *type* (never a key value) and where the signature is published; otherwise write "no signed provenance".
 5. **Independent rebuild.** Write one of: `not performed`, or `performed by <role> on <host class> at <UTC>: byte-identical yes/no, <how compared>`. Do not infer a match from the absence of a mismatch.
 6. **Release class and QA ordering** (decisions D3 and D4 of the proposal): the declared class; that the §11.4.185 manual QA record is pending and written by a human after the tag; the text `manual QA: PENDING (post-tag confirmation)`; and that D3 and D4 are recorded decisions (not a waiver; waiver fields apply only if the operator later chooses one).
@@ -65,7 +65,7 @@ Replace every `<FILL: ...>`; a block with one left is not publishable.
 - Build: local, on the maintainer's host; no hosted build platform. SLSA level of this repository: <FILL: quote docs/security/SLSA_LEVEL.md section 1>. This release does NOT claim SLSA Build Level 2.
 - Signed provenance: <FILL: none | what was signed, key type, where published>. SBOM: <FILL: none | path>.
 - Independent rebuild: <FILL: not performed | role, host class, UTC, identical yes/no, method>.
-- Known supply-chain limits: rendered documents are not reproducible across hosts (CON-649); install.sh downloads setup.sh without a digest pin (CON-650).
+- Known supply-chain limits: rendered documents are not reproducible across hosts (CON-649). CON-650 (install.sh downloading setup.sh without a digest pin) is a blocker closed before the cut, not a known limit; if it is still open at the cut it is a finding that stops the cut, never a line here.
 - Release class: <FILL: declared class>. §11.4.185 manual QA: PENDING, written by a human after the tag; recorded decisions: production declared provisional-eligible for v74 only (D3), tag first through `--qa-after-tag` (D4, no waiver).
 - Skipped legs: <FILL: leg, reason, item ids | none>.
 - Read-back per upstream: <FILL: table>.
