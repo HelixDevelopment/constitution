@@ -210,7 +210,7 @@ while IFS= read -r _ign; do printf '  %s\n' "$_ign" >&2; done < <(grep '^ignored
 [ -n "$CUR_TAG" ] || die 2 "no tag matches prefix '${TAG_PREFIX}<version>' — cannot derive the next version"
 CUR_VER="${CUR_TAG#"$TAG_PREFIX"}"
 # a version id -> the next one: REL -> carry(REL), REL-dev-G -> REL-dev-carry(G) (both §11.4.235(E.5)), and
-# REL-pre-N -> REL (INTERPRETATION awaiting operator confirmation, CON-PENDING-V74-PRE-N: the alternative is REL-pre-(N+1))
+# REL-pre-N -> REL (INTERPRETATION awaiting operator confirmation, CON-PENDING-PRE-N-TO-FINAL: the alternative is REL-pre-(N+1))
 next_version_of() {
     vg next "$1" 2>/dev/null
 }
@@ -236,6 +236,9 @@ fi
 # real bug: when the released tag IS the derived next tag, the "development toward" line named the version
 # just released, and the handover phase then found that heading and did nothing.
 TAG_VER="${TAG#"$TAG_PREFIX"}"
+# (review r1 F6/R12: the `vg parse` half is always true here -- a prefixed TAG has already passed
+#  check-explicit above, or is the derived NEXT_TAG, or this is publish-only, which skips the handover; it is
+#  kept as an equivalent defensive check, behaviour unchanged.)
 if [ "$TAG" != "$TAG_VER" ] && vg parse "$TAG_VER" >/dev/null 2>&1; then
     HANDOVER_VER="$(next_version_of "$TAG_VER")"
 else

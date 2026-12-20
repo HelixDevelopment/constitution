@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-09 |
-| Last modified | 2026-12-15T00:00:00Z |
+| Last modified | 2026-12-20T18:38:55Z |
 | Status | active |
 
 ## Table of contents
@@ -78,11 +78,15 @@ git tag -l 'helixconstitution-v[0-9]*' | python3 scripts/release/version_grammar
   so a tag such as `helixconstitution-vnext` would be created and then never seen again. A tag that does not
   begin with the prefix (`other-line-1.0`) is foreign and is not checked. The earlier engine accepted any
   explicit tag; consumers with another scheme under the same prefix lose that release path.
-- `N` restarts at 1 for each release: PENDING operator decision (tracked as CON-PENDING-V74-PRE-N). §11.4.230(F.1) forbids
+- `N` restarts at 1 for each release: PENDING operator decision (tracked as CON-PENDING-PRE-N-RESTART). §11.4.230(F.1) forbids
   the `-dev-` counter to restart at a release boundary and §11.4.151 says "never reset"; that the release
   component orders first is true of both counters, so it does not justify restarting one and not the other.
-  The next id after `REL-pre-N` being `REL` is INTERPRETATION too (CON-PENDING-V74-PRE-N; a relayed conductor note of
+  The next id after `REL-pre-N` being `REL` is INTERPRETATION too (CON-PENDING-PRE-N-TO-FINAL; a relayed conductor note of
   2026-12-09, "tag helixconstitution-v74, next cycle v75", may already confirm it: UNCONFIRMED).
+- The grammar admits releasing `v75` (or `v75-pre-1`) while `v74` exists only as pre-releases, leaving an orphan
+  pre-release line: allowed by the grammar text, listed as follow-up F7 in
+  `docs/findings/release_tag_readers_unfiled_2026-12-15.md` next to the operator decisions above.
+- An id is matched in full (`fullmatch`): a trailing newline is not part of an id and is refused (review r1 F4).
 
 ## Related scripts
 

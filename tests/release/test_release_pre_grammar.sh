@@ -285,6 +285,10 @@ printf 'p-73.8\np-73.10\n' | vg newest p- 2>"$W/c26b.err" >"$W/c26b.out"; check 
 # F6 (review r3, mutant RC): the next pre number is the highest existing plus 1, not the count plus 1
 printf 'p-73.8\np-74-pre-2\n' | vg check-explicit p- p-74-pre-3 >/dev/null 2>&1; check "C27 with only -pre-2 present, -pre-3 is the next number (exit 0)" "$?" "0"
 printf 'p-73.8\np-74-pre-2\n' | vg check-explicit p- p-74-pre-4 >/dev/null 2>&1; check "C27b ... and -pre-4 skips it (exit 1)" "$?" "1"
+# review r1 F4: a trailing newline is not part of the id (`$` + re.match accepted it; fullmatch refuses it)
+vg parse $'74\n' >/dev/null 2>&1; check "C27c parse refuses a trailing newline (exit 1)" "$?" "1"
+printf 'p-73.8\n' | vg check-explicit p- $'p-74-pre-1\n' >/dev/null 2>&1; check "C27d check-explicit refuses a trailing newline (exit 1)" "$?" "1"
+vg parse 74 >/dev/null 2>&1; check "C27e control: parse still accepts 74 (exit 0)" "$?" "0"
 # F5 (review r3): `prev` names the grammar predecessor of a tag, which need not be the newest other tag
 pv() { printf 'p-73.8\np-74-pre-1\np-74\np-75\nq-99\n' | vg prev p- "$1" 2>/dev/null; }
 check "C28 prev of p-74 is p-74-pre-1 (not the newer p-75)" "$(pv p-74)" "p-74-pre-1"

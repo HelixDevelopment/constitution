@@ -146,8 +146,13 @@ run_mutant M38 version_grammar.py '        want = (max(pres) + 1) if pres else 1
 run_mutant M39 version_grammar.py 'DOTTED = LEFT + r"(?:\.[0-9])*"' 'DOTTED = LEFT + r"(?:\.[0-9]+)*"'
 # M40 the `prev` subcommand dropped (the notes fallback then has no predecessor and falls back to -20)
 run_mutant M40 version_grammar.py '        elif cmd == "prev" and len(args) == 2:' '        elif False:'
+# --- round 2 (review r1 F4): the trailing-newline refusal; fullmatch put back to match in parse
+# M41 parse accepts a trailing newline again
+run_mutant M41 version_grammar.py '    m = VER_RE.fullmatch(ver)' '    m = VER_RE.match(ver)'
+# (a second mutant on check-explicit's own `fullmatch` is EQUIVALENT: check-explicit then calls parse, which
+#  refuses the newline; measured, the suite output is unchanged)
 # --- round 3 structural: the O-3 / O-2 spotted items live in release_changelog.py and the carry gate; their
 #     paired mutants are in tests/release/test_release_changelog.sh (M4) and
 #     scripts/gates/cm_release_tag_carry_mutation_test.sh (O-2-reverted)
 printf '\nmutants: KILLED=%d SURVIVED_OR_BROKEN=%d\n' "$KILLED" "$SURV"
-[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 39 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }
+[ "$SURV" -eq 0 ] && [ "$KILLED" -ge 40 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

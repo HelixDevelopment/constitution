@@ -82,7 +82,7 @@ class Refused(Exception):
 
 
 def parse(ver):
-    m = VER_RE.match(ver)
+    m = VER_RE.fullmatch(ver)
     if not m:
         raise Refused("'%s' is not a version id (REL, REL-dev-GROUP or REL-pre-N)" % ver)
     rel = tuple(int(x) for x in m.group(1).split("."))
@@ -128,7 +128,7 @@ def next_of(ver):
     if phase == PHASE_DEV:
         return "%s-dev-%s" % (rels, carry(sub))
     if phase == PHASE_PRE:
-        # INTERPRETATION awaiting operator confirmation (CON-PENDING-V74-PRE-N): the id after REL-pre-N is the release REL;
+        # INTERPRETATION awaiting operator confirmation (CON-PENDING-PRE-N-TO-FINAL): the id after REL-pre-N is the release REL;
         # the alternative reading is REL-pre-(N+1)
         return rels
     return carry(rel)
@@ -169,7 +169,7 @@ def versions_of(prefix, tags):
         ver = t[len(prefix):]
         if not ver[:1].isdigit():
             continue          # a different prefix that merely shares ours (e.g. `v` vs `vendor-`)
-        if not VER_RE.match(ver):
+        if not VER_RE.fullmatch(ver):
             print("ignored (not the version grammar): %s" % t, file=sys.stderr)
             continue
         out.append((t, ver))
@@ -198,7 +198,7 @@ def check_explicit(prefix, tag, tags):
     if not tag.startswith(prefix):
         return  # a foreign tag (another prefix): outside this grammar, the engine handles it as before
     ver = tag[len(prefix):]
-    if not VER_RE.match(ver):
+    if not VER_RE.fullmatch(ver):
         # inside the prefix but not a version id: the engine lists only PREFIX[0-9]* tags, so a tag created
         # here would never be read back. Refused, never created (review round 2, R2-3).
         raise Refused("'%s' begins with the prefix '%s' but '%s' is not a version id (REL, REL-dev-GROUP or "
@@ -229,7 +229,7 @@ def previous(prefix, tag, tags):
     """The grammar tag ordering immediately before TAG (review r3, finding F5: the release-notes fallback took the
     newest OTHER tag, so with v75 present the notes of v74 were computed from v75). TAG is excluded and need not
     exist; a TAG outside this prefix's grammar is refused, never guessed."""
-    if not tag.startswith(prefix) or not VER_RE.match(tag[len(prefix):]):
+    if not tag.startswith(prefix) or not VER_RE.fullmatch(tag[len(prefix):]):
         raise Refused("'%s' is not a version tag of the prefix '%s'" % (tag, prefix))
     k = key(tag[len(prefix):])
     before = [t for t, v in versions_of(prefix, [t for t in tags if t.strip() != tag]) if key(v) < k]

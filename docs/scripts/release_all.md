@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 28 |
+| Revision | 29 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-15T13:31:24Z |
+| Last modified | 2026-12-20T18:38:55Z |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |
@@ -416,7 +416,7 @@ version intact and bumps it into nonsense. An earlier revision did exactly that 
    `scripts/release/version_grammar.py` (never `git tag --sort=-v:refname`, which orders `v74-pre-1`
    after `v74`). No match is exit 2.
 3. **The remainder must be a version id** of the grammar `REL`, `REL-dev-GROUP` (§11.4.230(F.1)) or
-   `REL-pre-N` (the id form is an operator decision of 2026-12-09; N restarting at 1 per release is a PENDING operator decision, CON-PENDING-V74-PRE-N, and the next id after `REL-pre-N` being `REL` is INTERPRETATION awaiting confirmation, CON-PENDING-V74-PRE-N), in the §11.4.235(E.5) carry form (the leftmost
+   `REL-pre-N` (the id form is an operator decision of 2026-12-09; N restarting at 1 per release is a PENDING operator decision, CON-PENDING-PRE-N-RESTART, and the next id after `REL-pre-N` being `REL` is INTERPRETATION awaiting confirmation, CON-PENDING-PRE-N-TO-FINAL), in the §11.4.235(E.5) carry form (the leftmost
    position is `0` or has no leading zero; every other position of `REL` and of `GROUP` is one digit `0..9`, so
    `v73.10` and `v74-dev-0.0.10` are refused, the same verdict as `CM-RELEASE-TAG-CARRY`), and
    `N` is `1, 2, 3 ...`. A prefixed tag outside the grammar (`v74-rc1`, `v74.01`) is ignored for the
@@ -456,7 +456,7 @@ Worked carry examples (§11.4.151):
 | `v73.9` | `v74.0` |
 | `v9.9.9` | `v10.0.0` |
 | `v0.9.9` | `v1.0.0` |
-| `v74-pre-1` | `v74` (INTERPRETATION awaiting operator confirmation, CON-PENDING-V74-PRE-N) |
+| `v74-pre-1` | `v74` (INTERPRETATION awaiting operator confirmation, CON-PENDING-PRE-N-TO-FINAL) |
 | `v73.9-dev-0.0.9` | `v73.9-dev-0.1.0` |
 
 A rollover is a carry, not a reset and not a skip: `0.0.9 → 0.1.0` is the immediate successor.
