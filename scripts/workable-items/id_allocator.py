@@ -1339,7 +1339,7 @@ class _Rec:
     the reservation's own reflog are not listed: they are not read, or are the tool's own write."""
 
     def __init__(self, base: str, own_rel: "str | None" = None):
-        self.base, self.own_rel, self.rows, self.gone = base, own_rel, [], []
+        self.base, self.own_rel, self.rows, self.gone, self.lost = base, own_rel, [], [], []
 
     def add(self, path: str, st) -> None:
         rel = os.path.relpath(path, self.base).replace(os.sep, "/")
@@ -1818,7 +1818,7 @@ def _read_text_files(d: str, rels: list, rec: _Rec) -> set:
         except _NotRegular:
             raise Blind(f"{show(full)} is not a regular file: what it holds cannot be told") from None
         except _VANISHED:
-            pass   # a planned file that is gone holds nothing now; the plan is re-walked after the readers (git_state_tips_table)
+            rec.lost.append(rel)   # a planned file that is gone holds nothing now; it is not a re-walk of this reader, but another pass (git_state_tips_table)
         except OSError as e:
             raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
     return found
@@ -1832,7 +1832,11 @@ def _h_strict(c) -> None:   # K1 root refs (strict by name inside _root_file) an
 def _h_text(c) -> None:
     for key in ("text", "generic"):   # R_TEXT and R_GENERIC differ only in how the walk got there
         if c["h"] == ("R_TEXT" if key == "text" else "R_GENERIC") and c["plan"][key]:
-            c["acc"] |= _stable_walk(lambda rec: _read_text_files(c["d"], c["plan"][key], rec), c["d"])
+            def one(rec, key=key):
+                got = _read_text_files(c["d"], c["plan"][key], rec)
+                c["lost"].extend(getattr(rec, "lost", ()))
+                return got
+            c["acc"] |= _stable_walk(one, c["d"])
 
 
 def _h_reflog_files(c) -> None:
@@ -1854,6 +1858,16 @@ _HANDLERS = {"R_STRICT_REF": _h_strict, "R_TEXT": _h_text, "R_GENERIC": _h_text,
              "R_GIT_REFS": _h_listing, "R_GIT_LISTING": _h_listing}   # the rest (R_PACKED, R_GITDIR_RECURSE, R_INDEX) are read by read_refs, the walk and index_blobs
 
 
+def _shape_diff(a: dict, b: dict) -> str:
+    """"" if two plans of one git directory are the same plan, else the first key whose names differ, e.g. `text: +index.lock`."""
+    for k in ("root", "text", "generic", "names"):
+        x, y = set(a[k]), set(b[k])
+        if sorted(a[k]) != sorted(b[k]):
+            add, gone = sorted(y - x), sorted(x - y)
+            return f"{k}: " + " ".join([f"+{n}" for n in add[:3]] + [f"-{n}" for n in gone[:3]]) if add or gone else f"{k}: names repeated differently"
+    return "oos: count changed" if a["oos"] != b["oos"] else ""
+
+
 def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
     """Slice 4a (shadow, nothing calls it in production): git_state_tips driven by the places table. The walk classifies every entry of every
     git directory; the handlers then run in the table's SOURCE_ORDER, each over what the walk handed it; R_ORDER (the non-first parents) is
@@ -1873,11 +1887,10 @@ def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None"
         _stable_walk(lambda rec: _table_walk(d, fmt.decode().strip(), is_reg, P, plan, rec, top), d)
         return plan
 
-    def shape(plan):
-        return tuple(sorted(plan[k]) for k in ("root", "text", "generic", "names")) + (plan["oos"],)
+    tips: set = set()   # the UNION of every pass: what an earlier pass read stays read (review R2-1)
+    why = ""
     for _attempt in range(4):
-        ctx = [{"top": top, "d": d, "fmt": fmt, "supported": supported, "plan": plan_of(d), "own": own, "acc": set(), "cand": set()} for d in dirs]
-        tips: set = set()
+        ctx = [{"top": top, "d": d, "fmt": fmt, "supported": supported, "plan": plan_of(d), "own": own, "acc": set(), "cand": set(), "lost": []} for d in dirs]
         cand: set = set()
         for h in P.SOURCE_ORDER:
             for c in ctx if h != "R_ORDER" else ():
@@ -1896,15 +1909,26 @@ def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None"
                 have = _have_objects(top, cand)
                 tips |= have
                 tips |= _non_first_parents(top, tips)
-        # the readers ran on a plan: it must still be the plan (a file deleted or created in between is a re-run, never a BLIND by itself)
-        if all(shape(c["plan"]) == shape(plan_of(c["d"])) for c in ctx):
+        # the readers ran on a plan: it must still be the plan (a file deleted or created in between is a re-run, never a BLIND by itself);
+        # a planned file that vanished while it was read is a re-run as well (R2-2: a lock renamed over its target and re-created has the same names)
+        why = ""
+        for c in ctx:
+            if c["lost"]:
+                why = f"{show(c['d'])}: a planned file vanished while it was read ({', '.join(sorted(set(c['lost']))[:3])})"
+                break
+            diff = _shape_diff(c["plan"], plan_of(c["d"]))
+            if diff:
+                why = f"{show(c['d'])}: {diff}"
+                break
+        if not why:
             if scan is not None:
                 for c in ctx:
                     scan.count("gitdir_unclassified", len(c["plan"]["generic"]))
                     scan.count("gitdir_out_of_scope", c["plan"]["oos"])
                 scan.count("reflog_pruned", len(cand - have))
             return tips
-    raise Blind("the git directory keeps changing while it is read (the files to read changed in four passes in a row): retry when no git command is running")
+    raise Blind("the git directory keeps changing while it is read (the files to read changed in four passes in a row; the last change, "
+                f"{why}): retry when no git command is running")
 
 
 def index_blobs(wt: str, db_path: str) -> dict:

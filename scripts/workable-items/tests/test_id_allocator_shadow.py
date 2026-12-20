@@ -485,6 +485,127 @@ class _Common:
         self.assertIn(sha2, new[0])
         self.assertNotIn(sha3, new[0], "inside a real git directory: not read")
 
+    # -- round 3 (review R2-1, R2-2, R2-6) ------------------------------------------------------------
+    def _table(self):
+        m = self.r.m
+        common = m._git_path(self.r.top, "--git-common-dir", "common directory")
+        return m, lambda: m.git_state_tips_table(self.r.top, common, self.r.gd, m.Scan(prefix="CON"))
+
+    def test_the_names_of_an_earlier_pass_are_kept_when_a_later_pass_runs(self):
+        """R2-1 (case C): pass 1 read X from a file; the plan then changed, pass 2 runs and the file is gone: X is still a tip (union of every pass)."""
+        m, run = self._table()
+        sha = self.r.orphan()
+        self.r.put("mytool/a", sha + "\n")
+        real = m._read_text_files
+        seen = []
+
+        def spy(d, rels, rec):
+            if "mytool/a" not in rels:
+                return real(d, rels, rec)
+            seen.append(1)
+            if len(seen) == 1:
+                out = real(d, rels, rec)
+                self.r.put("mytool/z", "unrelated\n")   # the plan changes: pass 2 runs
+                return out
+            if os.path.exists(os.path.join(d, "mytool/a")):
+                os.unlink(os.path.join(d, "mytool/a"))   # and the value is gone before the next reading
+            return real(d, rels, rec)
+        m._read_text_files = spy
+        self.assertIn(sha, run())
+
+    def test_a_lock_renamed_over_its_target_and_recreated_is_a_second_pass(self):
+        """R2-2 (case B): FOO_BAR.lock vanishes at read time (renamed over FOO_BAR, which the root reader already read) and is re-created under the same name:
+        the plan names are equal, but the vanish forces another pass, and the value now in FOO_BAR is read."""
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        self.r.put("FOO_BAR", y + "\n")
+        self.r.put("FOO_BAR.lock", x + "\n")
+        real = m._read_text_files
+        calls = []
+
+        def spy(d, rels, rec):
+            calls.append(1)
+            if len(calls) == 1 and "FOO_BAR.lock" in rels:
+                os.replace(os.path.join(d, "FOO_BAR.lock"), os.path.join(d, "FOO_BAR"))   # after the root reader read FOO_BAR
+                out = real(d, rels, rec)
+                self.r.put("FOO_BAR.lock", "next update\n")   # same name again
+                return out
+            return real(d, rels, rec)
+        m._read_text_files = spy
+        self.assertIn(x, run())
+
+    def test_a_text_class_file_created_after_the_readers_ran_is_read(self):
+        """R2-6 S1: the re-check covers the text class (ORIG_HEAD.lock is a text file, not a generic one)."""
+        m, run = self._table()
+        self.r.put("MERGE_MSG", "first\n")
+        sha = self.r.orphan()
+        real = m._read_text_files
+        calls = []
+
+        def spy(d, rels, rec):
+            out = real(d, rels, rec)
+            calls.append(1)
+            if len(calls) == 1:
+                self.r.put("ORIG_HEAD.lock", sha + "\n")
+            return out
+        m._read_text_files = spy
+        self.assertIn(sha, run())
+
+    def test_a_same_count_name_swap_is_a_plan_change(self):
+        """R2-6 S2: after every reader ran, mytool/a goes and mytool/b appears: the number of names is equal, the names are not
+        (injected at the last step, so no reader sees a vanish)."""
+        m, run = self._table()
+        self.r.put("mytool/a", "one\n")
+        sha = self.r.orphan()
+        real = m._non_first_parents
+        calls = []
+
+        def spy(top, tips):
+            calls.append(1)
+            if len(calls) == 1:
+                os.unlink(os.path.join(self.r.gd, "mytool/a"))
+                self.r.put("mytool/b", sha + "\n")
+            return real(top, tips)
+        m._non_first_parents = spy
+        self.assertIn(sha, run())
+
+    def test_a_text_file_created_in_a_linked_worktree_registration_is_a_plan_change(self):
+        """R2-6 S3: the re-check covers every git directory, not only the first."""
+        wt = os.path.join(self._td.name, "linked")
+        self.r.g("worktree", "add", "-q", "-b", "side", wt)
+        reg = os.path.join(self.r.gd, "worktrees", "linked")
+        self.assertTrue(os.path.isdir(reg))
+        m, run = self._table()
+        sha = self.r.orphan()
+        real = m._read_text_files
+        calls = []
+
+        def spy(d, rels, rec):
+            out = real(d, rels, rec)
+            calls.append(1)
+            if len(calls) == 1:
+                self.r.put("index.lock", sha + "\n", base=reg)
+            return out
+        m._read_text_files = spy
+        self.assertIn(sha, run())
+
+    def test_a_plan_that_never_settles_names_the_directory_and_what_changed(self):
+        m, run = self._table()
+        real = m._read_text_files
+        n = [0]
+
+        def spy(d, rels, rec):
+            out = real(d, rels, rec)
+            n[0] += 1
+            self.r.put(f"mytool/n{n[0]}", "x\n")   # a new name after the readers of every pass
+            return out
+        m._read_text_files = spy
+        with self.assertRaises(m.Blind) as cm:
+            run()
+        msg = str(cm.exception)
+        self.assertIn(self.r.gd, msg)
+        self.assertIn("generic: +", msg)
+
     def test_an_empty_notes_merge_worktree_with_a_partial_ref_is_in_progress(self):
         os.makedirs(os.path.join(self.r.gd, "NOTES_MERGE_WORKTREE"))
         self.r.g("update-ref", "NOTES_MERGE_PARTIAL", self.r.g("rev-parse", "HEAD"))

@@ -915,3 +915,8 @@ Branch `vehicle/id-allocator-structural-v2-r4` (worktree `/mnt/DATA7TB/helix-wor
 ("we confirm"): only the operator-recorded exclusion list stays unread; `lfs/` is read and the exclusion TSV holds no entry. Operator decision
 2026-12-20: `hooks/*.sample` (P14a) MUST be read, as today's walk reads them (P14a is now a read place in the table and the shadow). Follow-ups named, no ids minted: CON-PENDING-ALLOC-AVAILABILITY-ENVELOPE (F8), -EXCLUSION-LIST-WIRING (F10),
 -PLACES-ENV-TEST-SEAM (F11). Slice 4b is not started. Details: design note Revision 3 delta of 2026-12-20.
+
+Round 3 (2026-12-20, review of `d93ef611`, R2-1 to R2-6, same branch, nothing pushed): the shadow scan keeps the union of every pass (R2-1),
+a read-time vanish forces another pass (R2-2), the outer BLIND names the directory and what changed (R2-4), the re-plan check is pinned by
+tests and mutants (R2-6); design P9 text corrected to PARTIAL only (R2-3). R2-5 (registration list taken once) stays a follow-up before 4b.
+Slice 4b stays held.
