@@ -39,8 +39,13 @@ MUTANTS=(
 'evidence-dir-from-inherited-env|    RELEASE_EVIDENCE_DIR="$PROJECT_ROOT/$EV_DIR_REL"|    RELEASE_EVIDENCE_DIR="${RELEASE_EVIDENCE_DIR:-$PROJECT_ROOT/$EV_DIR_REL}"'
 'huge-register-from-inherited-env|    HUGE_BLOCKER_REGISTER="$RELEASE_EVIDENCE_DIR/huge_blockers.tsv"|    HUGE_BLOCKER_REGISTER="${HUGE_BLOCKER_REGISTER:-$RELEASE_EVIDENCE_DIR/huge_blockers.tsv}"'
 'qa-evidence-from-inherited-env|    QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"|    QA_EVIDENCE="${QA_EVIDENCE:-$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed}"'
-'inherited-RUN_START_HEAD-kept-at-source|\n# an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it\ncase "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac\n|\n'
-'preset-RUN_START_HEAD-kept-by-ev_init|    _ev_assign_paths\n    case "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac\n|    _ev_assign_paths\n'
+'inherited-RUN_START_HEAD-kept-at-source|\n# an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it\n[[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE\n|\n'
+# round 3 (N1 / N2): the attribute-only readonly check, the readonly-differs refusal and the ev_init path re-assertion
+'rsh-readonly-check-reads-declare-p-value-glob|\n[[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE\n|\ncase "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac   # attribute only: a glob over the declare -p text would also read the VALUE\n'
+'ev_init-readonly-differs-returns-silently|            # only a READONLY value survives to here (a writable one was unset above) and it differs from HEAD: refuse, never run on it\n            if declare -F die >/dev/null 2>&1; then die 2 "evidence: RUN_START_HEAD is readonly and differs from HEAD in $PROJECT_ROOT"; fi\n            echo "evidence: RUN_START_HEAD is readonly and differs from HEAD in $PROJECT_ROOT" >&2; exit 2\n|            return 0\n'
+'EV_ITEMS-published-on-every-outcome|    if [ "$1" = VALID ]; then\n        for k in "${!_EVF[@]}"; do printf -v "EV_F_$k" '"'"'%s'"'"' "${_EVF[$k]}"; done\n        EV_ITEMS=("${_EVI[@]}")\n    fi\n|    if [ "$1" = VALID ]; then\n        for k in "${!_EVF[@]}"; do printf -v "EV_F_$k" '"'"'%s'"'"' "${_EVF[$k]}"; done\n    fi\n    EV_ITEMS=("${_EVI[@]}")\n'
+'ev_init-does-not-reassert-paths|    local h\n    _ev_assign_paths\n|    local h\n'
+'preset-RUN_START_HEAD-kept-by-ev_init|    _ev_assign_paths\n    [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE\n|    _ev_assign_paths\n'
 )
 if [ -n "${MUT_SHARD:-}" ]; then si="${MUT_SHARD%/*}"; sn="${MUT_SHARD#*/}"; else si=0; sn=1; fi
 idx=0

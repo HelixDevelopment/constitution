@@ -14,7 +14,7 @@
 #   ev_path KIND [REF] / ev_rel KIND [REF]   path strings only, nothing is read
 #   ev_show_tail KIND [REF] N            display only: the last N lines of the kind's file on STDERR; stdout empty; returns 0; EV_* untouched
 #   ev_classify_dirty PATH TAG [STATUS]  guard helper: sets EV_CLASS (allowed|refused) and EV_REASON; returns 0 / 1; EV_OUTCOME untouched
-# Results: EV_OUTCOME, EV_REASON, EV_ITEMS; kind fields EV_F_* (valid ONLY after VALID; reset on entry of every probe). No dynamic code evaluation anywhere.
+# Results: EV_OUTCOME, EV_REASON, EV_ITEMS; kind fields EV_F_* and the list EV_ITEMS (both valid ONLY after VALID; both reset on entry of every probe, so EV_ITEMS is empty after any other outcome). No dynamic code evaluation anywhere.
 #
 # Kinds: retest, qa-record-latest, qa-record-tag, qa-record-written, qa-approval, huge-register, owed-item, owed-written,
 #        changelog-entry, tag-object, tag-state, parity-log, prev-report-lines, report (path kind only).
@@ -44,7 +44,7 @@ _ev_assign_paths() {
 }
 _ev_assign_paths
 # an inherited (exported, not readonly) RUN_START_HEAD is never trusted: only ev_init may set it
-case "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac
+[[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE
 EV_GENERATED_PATH_RE='^(docs/|CHANGELOG\.md$|README\.(md|html|pdf)$|VERSION$|Stats\.(md|html|pdf)$|LICENSE$)'
 EV_OUTCOME=UNREADABLE; EV_REASON="internal: not set"; EV_ITEMS=(); EV_CLASS=""
 declare -A _EVF=(); _EVI=(); _EV_CONTENT=""; _EVR_OUT=""; _EVR_REASON=""; _EV_REL=""; _EV_SHA=""
@@ -253,9 +253,14 @@ ev_rel() {
 ev_init() {
     local h
     _ev_assign_paths
-    case "$(declare -p RUN_START_HEAD 2>/dev/null)" in "declare -"*r*" RUN_START_HEAD"*) ;; *) unset RUN_START_HEAD ;; esac
+    [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD   # attribute only: a glob over the declare -p text would also read the VALUE
     if h="$(git -C "$PROJECT_ROOT" rev-parse --verify -q 'HEAD^{commit}' 2>/dev/null)" && [ -n "$h" ]; then
-        if [ -n "${RUN_START_HEAD:-}" ]; then [ "$RUN_START_HEAD" = "$h" ] && return 0; fi
+        if [ -n "${RUN_START_HEAD:-}" ]; then
+            [ "$RUN_START_HEAD" = "$h" ] && return 0
+            # only a READONLY value survives to here (a writable one was unset above) and it differs from HEAD: refuse, never run on it
+            if declare -F die >/dev/null 2>&1; then die 2 "evidence: RUN_START_HEAD is readonly and differs from HEAD in $PROJECT_ROOT"; fi
+            echo "evidence: RUN_START_HEAD is readonly and differs from HEAD in $PROJECT_ROOT" >&2; exit 2
+        fi
         readonly RUN_START_HEAD="$h"; return 0
     fi
     if declare -F die >/dev/null 2>&1; then die 2 "evidence: HEAD is not a commit in $PROJECT_ROOT (an unborn branch?): cannot take the run start commit"; fi

@@ -148,6 +148,9 @@ o="$(ec "$R" 'pr owed-item v5')"; want "owed-item duplicate tag line" "$o" INVAL
 cp "$R/$REL/manual-qa-owed-v2.md" "$R/$REL/manual-qa-owed-v6.md"; commit_all "$R" o6
 o="$(ec "$R" 'pr owed-item v6')"; want "owed-item key does not match its tag" "$o" INVALID "key"
 o="$(ec "$R" 'ev_list owed-items; echo "$EV_OUTCOME|$EV_REASON"')"; case "$o" in INVALID\|*manual-qa-owed-v3*) ok "ev_list owed-items: a malformed owed file makes the LIST INVALID naming it";; *) bad "ev_list owed-items malformed: $o";; esac
+# N3: EV_ITEMS is, like EV_F_*, published ONLY after VALID; after a non-VALID list it is empty (never a partial list)
+o="$(ec "$R" 'ev_list owed-items; echo "$EV_OUTCOME ${#EV_ITEMS[@]}"')"; [ "$o" = "INVALID 0" ] && ok "EV_ITEMS is empty after a non-VALID ev_list (published only on VALID)" || bad "EV_ITEMS after INVALID: $o"
+o="$(ec "$R" 'ev_list owed-items >/dev/null; ev_probe qa-approval x; echo "$EV_OUTCOME ${#EV_ITEMS[@]}"')"; case "$o" in *" 0") ok "EV_ITEMS is reset by the next probe";; *) bad "EV_ITEMS not reset: $o";; esac
 R="$(mkrepo o2)"; owed v1 >"$R/$REL/manual-qa-owed-v1.md"; owed "a/b" >"$R/$REL/manual-qa-owed-a_b.md"; commit_all "$R" owed
 o="$(ec "$R" 'ev_list owed-items; echo "$EV_OUTCOME"; printf "%s\n" "${EV_ITEMS[@]}" | sort' | tr '\n' ' ')"; [ "$o" = "VALID a_b v1 " ] && ok "ev_list owed-items: items are the file keys, other files ignored" || bad "ev_list owed-items: $o"
 echo untracked >"$R/$REL/manual-qa-owed-v9.md"
@@ -217,6 +220,8 @@ o="$(ec "$R" 'pr prev-report-lines v1 v1; printf "%s\n" "${EV_ITEMS[@]}"' | tr '
 printf '# Release v2\n' >"$R/docs/qa/releases/v1.md"; o="$(ec "$R" 'pr prev-report-lines v1 v1')"; want "prev-report-lines heading of another tag" "$o" INVALID
 printf '# Release v1\n' >"$R/docs/qa/releases/v1.md"; o="$(ec "$R" 'ev_probe prev-report-lines v1 v1; echo "$EV_OUTCOME ${#EV_ITEMS[@]}"')"; [ "$o" = "VALID 0" ] && ok "prev-report-lines with no lines is VALID with zero items" || bad "prev-report-lines none: $o"
 rm -f "${R:?}/docs/qa/releases/v1.md"; o="$(ec "$R" 'pr prev-report-lines v1 v1')"; want "prev-report-lines absent" "$o" ABSENT
+# N3: items the parser listed BEFORE it found a control character are never published (EV_ITEMS only after VALID)
+printf '# Release v1\n- readiness (x): ok\n- manual QA: bad\001line\n' >"$R/docs/qa/releases/v1.md"; o="$(ec "$R" 'ev_probe prev-report-lines v1 v1; echo "$EV_OUTCOME ${#EV_ITEMS[@]}"')"; [ "$o" = "UNREADABLE 0" ] && ok "a partial item list is never published after a non-VALID outcome" || bad "partial EV_ITEMS published: $o"
 
 # ================================ parity-log (REAL verifier output)
 R="$(mkrepo par)"; PS="$(sha "$R")"
@@ -336,6 +341,15 @@ o="$(EC_ENV="$ENVX" ec "$R" 'ev_classify_dirty "/elsewhere/huge_blockers.tsv" v1
 o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" RUN_START_HEAD="$CL" bash -c '. "$MOD"; ev_probe qa-approval x; echo "$EV_OUTCOME|$EV_REASON"' 2>&1 </dev/null)"; case "$o" in "UNREADABLE|ev_init was not called"*) ok "an inherited RUN_START_HEAD is dropped at source time (no ev_init -> UNREADABLE)";; *) bad "inherited RUN_START_HEAD trusted: $o";; esac
 o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" bash -c '. "$MOD"; RUN_START_HEAD=0000000000000000000000000000000000000000; ev_init; echo "$RUN_START_HEAD"; RUN_START_HEAD=x 2>&1 | head -1' 2>&1 </dev/null)"; case "$o" in "$(sha "$R")"*"readonly"*) ok "ev_init discards a different RUN_START_HEAD set before it and makes the real one readonly";; *) bad "ev_init kept a preset RUN_START_HEAD: $o";; esac
 o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" bash -c '. "$MOD"; RUN_START_HEAD='"$(sha "$R")"'; ev_init; RUN_START_HEAD=x 2>&1 | head -1' 2>&1 </dev/null)"; case "$o" in *"readonly"*) ok "ev_init makes RUN_START_HEAD readonly even when a preset value already equals HEAD (a writable twin is never kept)";; *) bad "ev_init left a preset RUN_START_HEAD writable: $o";; esac
+# N1 (round 3): the readonly check reads the ATTRIBUTE only; a crafted inherited VALUE that contains "r RUN_START_HEAD" must not look readonly
+CRAFT='HEAD^{/!-r RUN_START_HEAD}'
+o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" RUN_START_HEAD="$CRAFT" bash -c '. "$MOD"; ev_probe qa-approval x; echo "$EV_OUTCOME|$EV_REASON"' 2>&1 </dev/null)"; case "$o" in "UNREADABLE|ev_init was not called"*) ok "a crafted inherited RUN_START_HEAD value ('r RUN_START_HEAD' inside the value) is dropped at source time";; *) bad "crafted inherited RUN_START_HEAD trusted: $o";; esac
+o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" RUN_START_HEAD="$CRAFT" bash -c '. "$MOD"; ev_init; echo "$RUN_START_HEAD"' 2>&1 </dev/null)"; [ "$o" = "$(sha "$R")" ] && ok "ev_init replaces a crafted inherited RUN_START_HEAD by the real HEAD" || bad "ev_init kept the crafted value: $o"
+# a readonly RUN_START_HEAD that differs from HEAD makes ev_init die with exit 2 (never a silent return 0 with the wrong value)
+o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" bash -c 'readonly RUN_START_HEAD=0000000000000000000000000000000000000000; . "$MOD"; ev_init; echo "after=$?"' 2>&1 </dev/null; echo "rc=$?")"; case "$o" in *"after="*) bad "ev_init returned with a readonly RUN_START_HEAD that differs from HEAD: $o";; *"rc=2") ok "ev_init exits 2 when a readonly RUN_START_HEAD differs from HEAD";; *) bad "readonly-differs: $o";; esac
+o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" bash -c 'readonly RUN_START_HEAD='"$(sha "$R")"'; . "$MOD"; ev_init; echo "after=$? $RUN_START_HEAD"' 2>&1 </dev/null)"; [ "$o" = "after=0 $(sha "$R")" ] && ok "ev_init accepts a readonly RUN_START_HEAD that equals HEAD" || bad "readonly-equal: $o"
+# N2: ev_init re-asserts the evidence paths
+o="$(env -i PATH=/usr/bin:/bin HOME="$W/home" PROJECT_ROOT="$R" MOD="$MOD" bash -c '. "$MOD"; RELEASE_EVIDENCE_DIR=/x; HUGE_BLOCKER_REGISTER=/x/h; ev_init; echo "$RELEASE_EVIDENCE_DIR $HUGE_BLOCKER_REGISTER"' 2>&1 </dev/null)"; [ "$o" = "$R/$REL $R/$REL/huge_blockers.tsv" ] && ok "ev_init re-asserts the evidence paths after a caller reassigned RELEASE_EVIDENCE_DIR" || bad "ev_init did not re-assert paths: $o"
 
 # ================================ writers
 R="$(mkrepo w)"; CW="$(sha "$R")"
