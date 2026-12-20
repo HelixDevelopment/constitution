@@ -10,6 +10,18 @@ Usage (through the wrapper):
 Exit codes: 0 census printed, 1 allowlist inconsistent (check mode) , 2 blind/broken, 64 usage.
 
 Rows: <file> <function> <class: call|allow|FAIL> <tokens> <sha256 of the normalised statement>
+
+KNOWN BLIND SPOTS (design section 10; stated, NOT claimed as coverage; none occurs literally in the census set today):
+  - git add -A class: command strings handed to an interpreter as one argument (`bash -c "git add -A"`, `sh -c '...'`, `eval "..."`);
+    a pathspec that is the whole tree through a variable (`git add "$ROOT"`, `"$PROJECT_ROOT"`, `"${REPO}/"`, `$(pwd)`,
+    `"$(git rev-parse --show-toplevel)"`); Python variants (`[GIT,"add","-A"]`, `GIT + [...]`, `["git", *opts, "add", "-A"]`,
+    f-string commands, a wrapper `git(["add","-A"])`, `["/usr/bin/git", ...]`).
+  - scripts/release/land_vehicle.sh runs CALLER-SUPPLIED strings (`bash -c "$VERIFY_CMD"`, `bash -c "$MINT_CMD"`): no static count can see
+    what they stage.
+  - the one over-count: `print("git add -A")` in Python counts as one (conservative false positive).
+  - tag reads: `git log -1 "$TAG"` and `git rev-parse "$TAG"` are not seen (no tag-specific token); `git name-rev --tags` is now seen.
+  - guard rule: it requires the guard call as the previous statement or ahead of `&&` and rejects a swallowed refusal (`|| true`); that the
+    guard itself DIES on refusal is an obligation of the guard's implementation in pass 1b, not something this rule can read.
 """
 import hashlib
 import io
@@ -26,7 +38,7 @@ PATH_TOKENS = ["release-evidence", ".confirmed", "huge_blockers", "parity.log", 
                "retest-latest", "docs/qa/releases"]
 API_TOKENS = ["ev_path", "ev_rel", "ev_show_tail", "ev_init", "ev_classify_dirty"]
 CALL_WORDS = ["ev_require", "ev_probe", "ev_list", "ev_write"]
-TAG_WORDS = ["cat-file", "verify-tag", "describe", "show", "for-each-ref", "ls-remote", "show-ref"]
+TAG_WORDS = ["cat-file", "verify-tag", "describe", "show", "for-each-ref", "ls-remote", "show-ref", "name-rev"]
 TAG_TAG_OPTS = ["-l", "--list", "-n", "-v", "--verify", "--contains", "--points-at", "--merged", "--no-merged",
                 "--sort", "--format"]
 TAG_FRAGMENTS = ["refs/tags", "^{commit}", "^{tag}", "^{}", "%(contents", "%(objecttype", "%(subject",
@@ -1258,6 +1270,11 @@ def _stmt_starts_with(text, word):
     return re.match(r"^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*" + re.escape(word) + r"(?![A-Za-z0-9_-])", text) is not None
 
 
+def _guard_swallowed(text):
+    """True when the guard call is followed by an `||` alternative that is not a die / exit: its refusal would be ignored."""
+    return re.search(r"\|\|(?!\s*(?:die|exit)\b)", text) is not None
+
+
 def rule_guard(path, src):
     """Guard-adjacency (3.1): every git add -A class statement of the engine is immediately preceded, in the same list, by a call to
     guard_release_evidence_paths (the previous statement, or the guard call earlier in the same && / ; chain)."""
@@ -1269,11 +1286,13 @@ def rule_guard(path, src):
                                                    if _PIPE_INTERP.search(text)):
             continue
         guarded = False
-        if k > 0 and _stmt_starts_with(mask_for_tags(stmts[k - 1]), GUARD_WORD) and not mut("guard-any-previous"):
+        # a guard whose refusal is swallowed (`guard || true`, `guard || :`, any `||` list on the guard statement) guards nothing
+        if k > 0 and _stmt_starts_with(mask_for_tags(stmts[k - 1]), GUARD_WORD) and not mut("guard-any-previous") \
+                and (mut("guard-allow-or") or not _guard_swallowed(mask_for_tags(stmts[k - 1]))):
             guarded = True
         if _stmt_starts_with(text, GUARD_WORD):
-            m = re.search(r"(?:&&|;)\s*", text)
-            guarded = guarded or m is not None
+            m = re.search(r"&&\s*", text)  # `;` ends the statement, so a `guard; add` pair is the previous-statement form
+            guarded = guarded or (m is not None and not _guard_swallowed(text[:m.start()]))
         if mut("guard-any-previous") and k > 0 and GUARD_WORD in "".join(mask_for_tags(x) for x in stmts[max(0, k - 5):k]):
             guarded = True
         if not guarded:

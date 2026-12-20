@@ -90,7 +90,7 @@ done
 
 # ---- part 4: paired mutants of the instrument (sharded sequential runner)
 killed=0; survived=0; slist=""
-needle_mutants="comment-anywhere message-any-context msg-all-tokens call-anywhere-off rel-allow-heredoc rel-allow-nested showtail-allow-pipe drop-tagopt heredoc-all-excluded-off py-no-brace-normalise drop-cat-file drop-verify-tag drop-describe drop-show drop-for-each-ref drop-ls-remote drop-show-ref drop-refs/tags drop-^{commit} add-drop-add-all add-drop-commit-a add-drop-rm-r add-drop-add-dir add-keep-message-values add-heredoc-off add-py-skip guard-any-previous arms-allow-missing arms-star-without-die placement-any-function module-allow-any-caller module-no-outcome-check call-redirect-allowed drop-tagbare"
+needle_mutants="comment-anywhere message-any-context msg-all-tokens call-anywhere-off rel-allow-heredoc rel-allow-nested showtail-allow-pipe drop-tagopt heredoc-all-excluded-off py-no-brace-normalise drop-cat-file drop-verify-tag drop-describe drop-show drop-for-each-ref drop-ls-remote drop-show-ref drop-refs/tags drop-^{commit} add-drop-add-all add-drop-commit-a add-drop-rm-r add-drop-add-dir add-keep-message-values add-heredoc-off add-py-skip guard-any-previous arms-allow-missing arms-star-without-die placement-any-function module-allow-any-caller module-no-outcome-check call-redirect-allowed drop-tagbare drop-name-rev guard-allow-or"
 for m in $needle_mutants; do
     evc EVC_MUTATE="$m" -- --root "$ROOT" --mode needles >/dev/null 2>&1; rc=$?
     if [ "$rc" = 2 ]; then killed=$((killed+1)); ok "mutant $m killed by the control needles (rc 2)"; else survived=$((survived+1)); slist="$slist $m"; bad "mutant $m SURVIVED the needles (rc $rc)"; fi

@@ -136,6 +136,8 @@ x="git show $TAG"
 git log -1 --format=%H "refs/tags/$TAG"
 #@needle tag-sort expect=FAIL tokens=tag-opt
 git tag --sort=-v:refname
+#@needle name-rev-tags expect=FAIL tokens=name-rev
+git name-rev --tags --name-only HEAD
 #@needle show-ref expect=FAIL tokens=show-ref
 git show-ref --verify "$r"
 #@needle peel-tag-fragment expect=FAIL tokens=^{tag}
@@ -305,6 +307,10 @@ git commit -a -m x
 git commit -am x
 #@needle commit-qam expect=add:1 tokens=commit-a
 git commit -qam "x"
+#@needle commit-q-then-a expect=add:1 tokens=commit-a
+git commit -q -a -m x
+#@needle commit-q-then-a-no-message expect=add:1 tokens=commit-a
+git commit -q -a
 #@needle commit-aq expect=add:1 tokens=commit-a
 git commit -aq -m x
 #@needle commit-all-long expect=add:1 tokens=commit-a
@@ -387,6 +393,14 @@ say "now"
 git add -A
 #@needle rule-guard-golden-true-fallback-add-all expect=rows:1 tokens=guard
 git add "$CHANGELOG" "$REPORT" 2>/dev/null || git add -A 2>/dev/null || true
+#@needle rule-guard-golden-true-guard-or-true expect=rows:1 tokens=guard
+guard_release_evidence_paths phase2 || true
+git add -A
+#@needle rule-guard-golden-true-guard-or-colon-same-chain expect=rows:1 tokens=guard
+guard_release_evidence_paths phase2 || : && git add -A
+#@needle rule-guard-golden-false-guard-dies-explicitly expect=rows:0 tokens=guard
+guard_release_evidence_paths phase2 || die 2 "refused"
+git add -A
 #@needle rule-guard-golden-true-commit-a expect=rows:1 tokens=guard
 git commit -qam "x"
 #@needle rule-guard-golden-false-named-add expect=rows:0 tokens=guard
