@@ -335,7 +335,7 @@ hasnt "F4: the report never says digests ok for a consumer" "digests ok" "$rc15"
 o7="$(cat "$F7/docs/qa/releases/helixconstitution-v74.0.md" 2>/dev/null)"
 TSHA7="$(cd "$F7" && git rev-parse helixconstitution-v74.0^{commit})"
 has "F4: the report names the tagged commit" "the tagged commit is \`$TSHA7\`" "$o7"
-has "F4: the report says the checks ran at a commit" "the checks ran at \`" "$o7"
+has "F4: the report says the checks ran on the tree prepared from a commit" "the checks ran on the tree prepared from \`" "$o7"
 has "F4: the readiness line says badges ok" "badges --check ok" "$o7"
 has "F4: the readiness line says the suite manifest ok" "suite manifest ok" "$o7"
 has "F4: the readiness line says digests ok where the check ran" "independent-review digests ok" "$o7"
@@ -407,7 +407,7 @@ notes_for() { # engine-file qa-after-tag(0|1) -> prints the notes file
     local eng="$1" qa="$2" d="$W/notes.$RANDOM"; mkfix "$d"
     sed -n '/^make_notes()/,/^}/p' "$eng" >"$d/mk.sh"
     ( cd "$d" && PROJECT_ROOT="$d" TAG=helixconstitution-v74.0 CLASS=release CHANGELOG_REL=CHANGELOG.md RUN_TMP="$d" SCRIPT_DIR="$d/scripts/release" \
-        QA_AFTER_TAG="$qa" QA_PENDING_TEXT="$PENDING" NOTES="" bash -c 'say(){ :; }; die(){ echo "die: $2" >&2; exit 1; }; source ./mk.sh; make_notes; cat "$NOTES"' 2>&1 )
+        QA_AFTER_TAG="$qa" QA_PENDING_NOW="$qa" QA_PENDING_TEXT="$PENDING" NOTES="" bash -c 'say(){ :; }; die(){ echo "die: $2" >&2; exit 1; }; source ./mk.sh; make_notes; cat "$NOTES"' 2>&1 )
 }
 n1="$(notes_for "$SRC" 1)"; n0="$(notes_for "$SRC" 0)"
 has "RM08: the release notes of a --qa-after-tag run say PENDING" "$PENDING" "$n1"
@@ -417,7 +417,7 @@ has "RM08 control: the notes harness produced real notes" "helixconstitution-v74
 # --- 21. cases that the reviewer's mutants RM01..RM10 exposed as unguarded (F11) -----------------------------------
 # Each builder makes ONE bad fixture; section 21 runs it against the real engine (refused), section 22 against a
 # one-line mutant of the engine (must get through), so every case is paired with its own mutation.
-b_parity2()   { mkfix "$1"; printf '#!/usr/bin/env bash\necho "cannot determine"; exit 2\n' >"$1/scripts/sync/verify_upstream_parity.sh"; chmod +x "$1/scripts/sync/verify_upstream_parity.sh"; put_register "$1"; commit_all "$1" "parity stand-in: exit 2"; put_retest "$1"; commit_all "$1" "retest"; }
+b_parity2()   { mkfix "$1"; printf '#!/usr/bin/env bash\necho "RESULT: CANNOT-DETERMINE (1 undetermined) -- exit 2 (never a pass)"; exit 2\n' >"$1/scripts/sync/verify_upstream_parity.sh"; chmod +x "$1/scripts/sync/verify_upstream_parity.sh"; put_register "$1"; commit_all "$1" "parity stand-in: exit 2"; put_retest "$1"; commit_all "$1" "retest"; }
 b_noparity()  { mkfix "$1"; (cd "$1" && git rm -q -f scripts/sync/verify_upstream_parity.sh); put_register "$1"; commit_all "$1" "no parity script"; put_retest "$1"; commit_all "$1" "retest"; }
 b_nodigest()  { mkfix "$1"; (cd "$1" && git rm -q -f scripts/release/lib/require_independent_digests.sh); put_register "$1"; commit_all "$1" "no digest script"; put_retest "$1"; commit_all "$1" "retest"; }
 b_norunner()  { mkfix "$1"; (cd "$1" && git rm -q -f scripts/run_full_suite.sh); put_register "$1"; commit_all "$1" "no suite runner"; put_retest "$1"; commit_all "$1" "retest"; }
@@ -473,27 +473,264 @@ M="$W/rm02"; b_noparity "$M"; mutant1 RM02 "$M" "$PARITYFN s/\[ -f \"\\\$p\" \] 
 M="$W/rm03"; b_nodigest "$M"; mutant1 RM03 "$M" '/missing or not executable)"; validate_fail=1/ s/; validate_fail=1$//' && { rel "$M"; check "RM03 mutant (VALIDATE no longer fails on an absent digest script): the release gets through, so the case DETECTS it" "$RC" "0"; }
 M="$W/rm04"; b_norunner "$M"; mutant1 RM04 "$M" "$SEAMFN s#for rs in scripts/badges/compute_badges.sh scripts/run_full_suite.sh; do#for rs in scripts/badges/compute_badges.sh; do#" && { rel "$M"; check "RM04 mutant (suite runner dropped from the absence loop): gets through, so the case DETECTS it" "$RC" "0"; }
 M="$W/rm05"; b_wronghdr "$M"; mutant1 RM05 "$M" 's/NR==1 { if ($1!="id" || $2!="status" || $3!="summary")/NR==1 { if ($1!="id")/' && { rel "$M"; check "RM05 mutant (header checks column 1 only): a wrong header gets through, so the case DETECTS it" "$RC" "0"; }
-M="$W/rm06"; b_hashopen "$M"; mutant1 RM06 "$M" 's#/^\[\[:space:\]\]\*\$/ || /^\#/ { next }#/^[[:space:]]*$/ || /\#/ { next }#' && { rel "$M"; check "RM06 mutant ('#' anywhere is a comment): the open row gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/rm06"; b_hashopen "$M"; mutant1 RM06 "$M" 's#^        /^\[\[:space:\]\]\*\$/ || /^\#/ {.*$#        /^[[:space:]]*$/ || /\#/ { next }#' && { rel "$M"; check "RM06 mutant ('#' anywhere is a comment): the open row gets through, so the case DETECTS it" "$RC" "0"; }
 M="$W/rm07"; b_sidetag "$M"; mutant1 RM07 "$M" 's/^    git -C "$PROJECT_ROOT" merge-base --is-ancestor "$qsha" HEAD 2>\/dev\/null \\$/    true \\/' && { o="$(confirm_nopty "$M" sidetag)"; hasnt "RM07 mutant (ancestor check removed): the not-an-ancestor refusal is gone, so the case DETECTS it" "not an ancestor of HEAD" "$o"; }
-cp "$SRC" "$W/rm08.sh"; sed -i 's/^    \[ "$QA_AFTER_TAG" -eq 0 \] || _qa_note=/    true || _qa_note=/' "$W/rm08.sh"
+cp "$SRC" "$W/rm08.sh"; sed -i 's/^    \[ "$QA_PENDING_NOW" -eq 0 \] || _qa_note=/    true || _qa_note=/' "$W/rm08.sh"
 if [ "$(diff "$SRC" "$W/rm08.sh" | grep -c '^>')" = 1 ]; then n8="$(notes_for "$W/rm08.sh" 1)"; has "RM08 mutant: the harness still produced real notes" "helixconstitution-v74.0" "$n8"; hasnt "RM08 mutant (notes without PENDING): the notes no longer say PENDING, so the case DETECTS it" "$PENDING" "$n8"; else bad "RM08 mutant is not a one-line change"; fi
 M="$W/rm09"; b_green "$M"; mutant1 RM09 "$M" 's/^    RDY_VERDICT="badges.*$/    RDY_VERDICT=""/' && { rel "$M"; check "RM09 mutant: the release completes (the report below exists)" "$RC" "0"; hasnt "RM09 mutant (blank readiness verdict): the report no longer says badges ok, so the case DETECTS it" "badges --check ok" "$(cat "$M/docs/qa/releases/helixconstitution-v74.0.md" 2>/dev/null)"; }
 M="$W/rm10"; b_green "$M"; mutant1 RM10 "$M" 's/^    PARITY_VERDICT="every upstream reads.*$/    PARITY_VERDICT=""/' && { rel "$M"; check "RM10 mutant: the release completes (the report below exists)" "$RC" "0"; hasnt "RM10 mutant (blank parity verdict): the report no longer says every upstream reads, so the case DETECTS it" "every upstream reads" "$(cat "$M/docs/qa/releases/helixconstitution-v74.0.md" 2>/dev/null)"; }
 # round-2 mutants for the fixes themselves
 M="$W/fm1"; b_zerobyte "$M"; mutant1 FM1-F2 "$M" 's/if (NR==0) print "MALFORMED 0 the file is empty: a register needs its header line"; //' && { rel "$M"; check "FM1 mutant (empty-file clause dropped): a zero-byte register gets through, so the F2 case DETECTS it" "$RC" "0"; }
-M="$W/fm2"; b_notagger "$M"; mutant1 FM2-F3 "$M" 's/git tag -a "$TAG" -m "$_tagmsg" || die 1/git tag -a "$TAG" -m "$TAG" || die 1/' && { rel "$M"; check "FM2 mutant: the release still completes (so the empty-of-PENDING message below is real, not a refusal)" "$RC" "0"; hasnt "FM2 mutant (fallback tag message without PENDING): the F3 case DETECTS it" "$PENDING" "$(tagmsg_of "$M" helixconstitution-v74.0)"; }
+M="$W/fm2"; b_notagger "$M"; mutant1 FM2-F3 "$M" 's/git tag -a "$TAG" -m "$_tagmsg" || die 1/git tag -a "$TAG" -m "$TAG" || die 1/' && { rel "$M"; check "FM2 mutant: the tag-message read-back now refuses the release (round 3: a tag that dropped PENDING is caught, not shipped)" "$RC" "1"; has "FM2 mutant: the refusal names the tag message" "does not carry" "$OUT"; hasnt "FM2 mutant (fallback tag message without PENDING): the F3 case DETECTS it" "$PENDING" "$(tagmsg_of "$M" helixconstitution-v74.0)"; }
 M="$W/fm3"; b_green "$M"; mutant1 FM3-F5 "$M" 's/^    || die 2 "--qa-after-tag cannot be combined with --publish-only/    || : "--qa-after-tag cannot be combined with --publish-only/' && { o="$(cd "$M" && bash scripts/release/release_all.sh --production --qa-after-tag --publish-only --yes 2>&1)"; hasnt "FM3 mutant (publish-only refusal removed): the refusal text is gone, so the F5 case DETECTS it" "cannot be combined with --publish-only" "$o"; }
 M="$W/fm4"; b_green "$M"; rel "$M"
 sed -i '/^## Unreleased/a\- a second change' "$M/CHANGELOG.md"; commit_all "$M" "a second change"
-mutant1 FM4-F6 "$M" 's/^        \[ -f "$RELEASE_EVIDENCE_DIR\/manual-qa-${t\/\/\\\/\/_}.confirmed" \] && continue/        true \&\& continue/' && { put_retest "$M"; commit_all "$M" "retest"; rel "$M"; check "FM4 mutant (earlier-tag confirmation not checked): the chained release gets through, so the F6 case DETECTS it" "$RC" "0"; }
+mutant1 FM4-F6 "$M" 's/^        if qa_record_check "$conf" "$tsha"; then continue; fi/        continue/' && { put_retest "$M"; commit_all "$M" "retest"; rel "$M"; check "FM4 mutant (earlier-tag confirmation not checked): the chained release gets through, so the F6 case DETECTS it" "$RC" "0"; }
 M="$W/fm7"; mkfix "$M"; (cd "$M" && git tag -a a/b -m t)
 mutant1 FM7-F7 "$M" 's#""|\*/\*|\*\[\[:space:\]\]\*|\.\*) die 2 "--confirm-manual-qa: tag#"@@never@@") die 2 "--confirm-manual-qa: tag#' && { o="$(confirm_nopty "$M" a/b)"; hasnt "FM7 mutant (tag-name check removed): the file-name refusal is gone, so the F7 case DETECTS it" "cannot be used in a file name" "$o"; }
 if command -v script >/dev/null 2>&1; then
     M="$W/fm5"; mkfix "$M"; (cd "$M" && git tag -a qa-t1 -m t)
-    mutant1 FM5-F7 "$M" 's/independence: unverified — the engine proved/independence: verified — the engine proved/' && {
+    mutant1 FM5-F7 "$M" 's/independence: unverified — no independence/independence: verified — no independence/' && {
         printf 'y\n' | (cd "$M" && script -qec "bash scripts/release/release_all.sh --confirm-manual-qa qa-t1 --reviewer r --what w" /dev/null) >/dev/null 2>&1
         has "FM5 mutant: the record exists" "commit:" "$(cat "$M/docs/qa/release-evidence/manual-qa-qa-t1.confirmed" 2>/dev/null)"; hasnt "FM5 mutant (independence claimed verified): the honest field is gone, so the F7 case DETECTS it" "independence: unverified" "$(cat "$M/docs/qa/release-evidence/manual-qa-qa-t1.confirmed" 2>/dev/null)"; }
 fi
+
+# ============================== round 3 (independent review r2: N1..N5, m1..m10) ===================================
+# ONE CLASS (review r2, §11.4.276(C)): an evidence file that was never actually read or validated still counts as a
+# pass (F2, N1, N2). The inventory of every evidence read is in the design note (section 6); each row of it has a
+# case here and a one-line mutant below. These cases were written BEFORE the engine change (test-first).
+ER="docs/qa/release-evidence"
+reset_to_clean() { (cd "$1" && git reset -q --hard && git clean -fdq) >/dev/null 2>&1; }
+b_chain() { # dir: a first --qa-after-tag release is cut; a second change and a fresh retest are in place, so only the
+            # confirmation of the first tag decides whether the next release is allowed
+    mkfix "$1"; put_retest "$1"; put_register "$1"; commit_all "$1" "evidence"; rel "$1"
+    sed -i '/^## Unreleased/a\- a second change' "$1/CHANGELOG.md"; commit_all "$1" "a second change"; put_retest "$1"; commit_all "$1" "retest at head"
+}
+T23=helixconstitution-v74.0
+relt() { OUT="$(cd "$1" && bash scripts/release/release_all.sh --production --qa-after-tag --yes --no-publish --tag "$2" 2>&1)"; RC=$?; }  # explicit --tag
+good_rec() { printf 'commit: %s\ntag: %s\ndate: 2026-12-20T00:00:00Z\nreviewer: ops@example\nwhat: flows QA-01..28\nfindings: not stated\n' "$2" "$1"; }
+eng_rec()  { good_rec "$1" "$2"; printf 'recorded-by: x\nindependence: unverified\nengine-written: yes — operator approval PENDING\n'; }
+put_approval() { printf 'approved-by: %s\ndecision: %s\n' "$2" "$3" >"$1/$ER/engine-written-qa-approval.txt"; }
+
+# --- 23. N1: an unreadable register (or one whose read produced no row count) is not "0 open blockers" ----------------
+b_unreadable() { mkfix "$1"; put_retest "$1"; put_register "$1" 'HB-7\topen\treal blocker'; (cd "$1" && git config core.fileMode false); commit_all "$1" "register with an open row"; (cd "$1" && git update-index --assume-unchanged "$ER/huge_blockers.tsv"); chmod 000 "$1/$ER/huge_blockers.tsv"; }   # assume-unchanged: git must not try to read the file in phase 2, so the REGISTER READ is what is under test
+F23u="$W/f23u"; b_unreadable "$F23u"; b="$(tags_of "$F23u")"; rel "$F23u"
+check "N1: an unreadable register holding an OPEN row is refused (exit 1)" "$RC" "1"
+has "N1: the refusal says the register is unreadable" "huge blocker register UNREADABLE" "$OUT"
+check "N1: unreadable register: no tag" "$(tags_of "$F23u")" "$b"
+F23m="$W/f23m"; mkfix "$F23m"; put_retest "$F23m"; put_register "$F23m" '#77\topen\tthe build corrupts the record store'; commit_all "$F23m" "open row with a #id"
+b="$(tags_of "$F23m")"; rel "$F23m"
+check "m1: an OPEN row whose id starts with # is refused, not read as a comment (exit 1)" "$RC" "1"
+has "m1: the refusal says the row is ambiguous/malformed" "huge blocker register MALFORMED" "$OUT"
+check "m1: no tag" "$(tags_of "$F23m")" "$b"
+
+# --- 24. N2: the per-tag confirmation read by the chain check is VALIDATED, not just present -------------------------
+F24="$W/f24"; b_chain "$F24"; SHA24="$(cd "$F24" && git rev-parse "$T23^{commit}")"; CF24="$F24/$ER/manual-qa-$T23.confirmed"
+chain_try() { # label expected-rc expected-text  (the caller placed the per-tag file); resets the fixture afterwards
+    local b; b="$(tags_of "$F24")"; rel "$F24"
+    check "$1: exit status" "$RC" "$2"
+    [ -z "$3" ] || has "$1: the refusal says why" "$3" "$OUT"
+    [ "$2" != 1 ] || check "$1: no tag was created" "$(tags_of "$F24")" "$b"
+    reset_to_clean "$F24"
+}
+: >"$CF24"; chain_try "N2 zero-byte confirmation file" 1 "is EMPTY"
+cp "$REPO/$ER/manual-qa-latest.confirmed.TEMPLATE" "$CF24"; chain_try "N2 a copy of the TEMPLATE" 1 "no commit: line"
+good_rec "$T23" "$(cd "$F24" && git rev-parse "$T23~1")" >"$CF24"; chain_try "N2 a record naming another commit" 1 "not the tagged commit"
+good_rec "$T23" "$SHA24" | sed 's/^reviewer: .*/reviewer: TBD/' >"$CF24"; chain_try "N2 a placeholder reviewer" 1 "reviewer"
+good_rec "$T23" "$SHA24" | sed 's/^what: .*/what: unconfirmed/' >"$CF24"; chain_try "N2 a placeholder what (any case)" 1 "what"
+printf 'reviewer: r\n' >"$CF24"; chain_try "N2 a record with no commit line" 1 "no commit: line"
+# N3: the engine-written record is NOT accepted until an operator approval exists (conservative default)
+eng_rec "$T23" "$SHA24" >"$CF24"; chain_try "N3 engine-written record, no approval" 1 "engine-written"
+eng_rec "$T23" "$SHA24" >"$CF24"; : >"$F24/$ER/engine-written-qa-approval.txt"; chain_try "N3 engine-written record, EMPTY approval file" 1 "engine-written"
+eng_rec "$T23" "$SHA24" >"$CF24"; put_approval "$F24" TBD "x"; chain_try "N3 engine-written record, placeholder approver" 1 "engine-written"
+eng_rec "$T23" "$SHA24" >"$CF24"; put_approval "$F24" "ops@example" ""; chain_try "N3 engine-written record, approval without a decision reference" 1 "engine-written"
+F24b="$W/f24b"; b_chain "$F24b"; SHA24b="$(cd "$F24b" && git rev-parse "$T23^{commit}")"
+eng_rec "$T23" "$SHA24b" >"$F24b/$ER/manual-qa-$T23.confirmed"; put_approval "$F24b" "ops@example" "operator decision 2026-12-21, recorded"
+rel "$F24b"; check "N3: once an operator approval exists, the engine-written record is accepted (the next release completes)" "$RC" "0"
+# m2: the owed-confirmation item files in the tree also bound the chain, and a tag missing from this checkout is not "no tag"
+F24c="$W/f24c"; b_chain "$F24c"; (cd "$F24c" && git tag -d "$T23" >/dev/null); b="$(tags_of "$F24c")"; relt "$F24c" helixconstitution-v74.1
+check "m2: an owed item file whose tag is not in this checkout refuses (exit 1)" "$RC" "1"
+has "m2: the refusal says the tag is not in this checkout" "is not in this checkout" "$OUT"
+check "m2: no tag" "$(tags_of "$F24c")" "$b"
+# m4: a lightweight, non-release tag whose commit subject merely contains the literal is not an unconfirmed production tag
+F24d="$W/f24d"; mkfix "$F24d"; (cd "$F24d" && git commit -q --allow-empty -m "docs: note on $PENDING" && git tag lightweight-noise-v1)
+put_retest "$F24d"; put_register "$F24d"; commit_all "$F24d" "evidence"; rel "$F24d"
+check "m4: a lightweight tag with the literal in its commit subject is not read as an unconfirmed production tag" "$RC" "0"
+
+# --- 25. N3: the PLAIN FULL gate validates the manual-QA record the same way ------------------------------------------
+F25="$W/f25"; mkfix "$F25"; put_retest "$F25"; put_register "$F25"; commit_all "$F25" "evidence"; H25="$(head_of "$F25")"
+plain_try() { # label expected-rc expected-text
+    local b; b="$(tags_of "$F25")"
+    OUT="$(cd "$F25" && bash scripts/release/release_all.sh --production --yes --no-publish 2>&1)"; RC=$?
+    check "$1: exit status" "$RC" "$2"
+    [ -z "$3" ] || has "$1: the refusal says why" "$3" "$OUT"
+    [ "$2" != 1 ] || check "$1: no tag was created" "$(tags_of "$F25")" "$b"
+    reset_to_clean "$F25"
+}
+QL25="$F25/$ER/manual-qa-latest.confirmed"
+: >"$QL25"; plain_try "N2 plain gate, zero-byte QA record" 1 "is EMPTY"
+cp "$REPO/$ER/manual-qa-latest.confirmed.TEMPLATE" "$QL25"; plain_try "N2 plain gate, a copy of the TEMPLATE" 1 "no commit: line"
+printf 'reviewer: <id>\ncommit: %s\ndate: x\nwhat: <build + flows tested>\n' "$H25" >"$QL25"; plain_try "N2 plain gate, the unedited guidance text (placeholders)" 1 "reviewer"
+eng_rec x "$H25" >"$QL25"; plain_try "N3 plain gate, engine-written record, no approval" 1 "engine-written"
+good_rec x "$H25" >"$QL25"; plain_try "N2 control: a hand-written, valid QA record is accepted by the plain gate" 0 ""
+F25b="$W/f25b"; mkfix "$F25b"; put_retest "$F25b"; put_register "$F25b"; commit_all "$F25b" "evidence"
+eng_rec x "$(head_of "$F25b")" >"$F25b/$ER/manual-qa-latest.confirmed"; put_approval "$F25b" "ops@example" "operator decision 2026-12-21, recorded"; commit_all "$F25b" "record + approval"
+OUT="$(cd "$F25b" && bash scripts/release/release_all.sh --production --yes --no-publish 2>&1)"; RC=$?
+check "N3: with an operator approval the plain gate accepts the engine-written record" "$RC" "0"
+# the docs say what the code does
+for f in "$REPO/$ER/README.md" "$REPO/$ER/manual-qa-latest.confirmed.TEMPLATE" "$REPO/docs/superpowers/plans/2026-12-20-release-tag-before-qa.md"; do
+    has "N3: $(basename "$f") names the approval file the code reads" "engine-written-qa-approval.txt" "$(cat "$f")"
+done
+
+# --- 26. N4: --production --publish-only after a --qa-after-tag cut keeps every PENDING label -----------------------
+F26="$W/f26"; mkfix "$F26"; put_retest "$F26"; put_register "$F26"; commit_all "$F26" "evidence"; rel "$F26"
+check "N4: the --qa-after-tag cut completes" "$RC" "0"
+OUT="$(cd "$F26" && bash scripts/release/release_all.sh --production --publish-only --tag $T23 --yes --no-publish 2>&1)"; RC=$?
+check "N4: publish-only on the PENDING tag completes" "$RC" "0"
+r26="$(cat "$F26/docs/qa/releases/$T23.md" 2>/dev/null)"
+has "N4: the republished report still says PENDING" "$PENDING" "$r26"
+has "N4: ... still carries the readiness line" "readiness (§11.4.236)" "$r26"
+has "N4: ... still carries the parity line" "upstream parity (§11.4.299)" "$r26"
+has "N4: ... still names the owed confirmation item" "CON-PENDING-MANUAL-QA-$T23" "$r26"
+# once the tag is confirmed by a valid record the republished report no longer says PENDING
+good_rec "$T23" "$(cd "$F26" && git rev-parse "$T23^{commit}")" >"$F26/$ER/manual-qa-$T23.confirmed"; commit_all "$F26" "confirmation"
+OUT="$(cd "$F26" && bash scripts/release/release_all.sh --production --publish-only --tag $T23 --yes --no-publish 2>&1)"; RC=$?
+hasnt "N4 control: a CONFIRMED tag's republished report does not say PENDING" "$PENDING" "$(cat "$F26/docs/qa/releases/$T23.md" 2>/dev/null)"
+has "N4 control: ... but keeps the readiness line" "readiness (§11.4.236)" "$(cat "$F26/docs/qa/releases/$T23.md" 2>/dev/null)"
+# the release notes of a publish-only run on a PENDING tag (the notes function is run from the engine under test)
+notes_pub() { # engine-file -> notes for a publish-only run whose tag is still pending
+    local eng="$1" d="$W/notes.$RANDOM"; mkfix "$d"
+    sed -n '/^make_notes()/,/^}/p' "$eng" >"$d/mk.sh"
+    ( cd "$d" && PROJECT_ROOT="$d" TAG=helixconstitution-v74.0 CLASS=release CHANGELOG_REL=CHANGELOG.md RUN_TMP="$d" SCRIPT_DIR="$d/scripts/release" \
+        QA_AFTER_TAG=0 QA_PENDING_NOW=1 QA_PENDING_TEXT="$PENDING" NOTES="" bash -c 'say(){ :; }; die(){ echo "die: $2" >&2; exit 1; }; source ./mk.sh; make_notes; cat "$NOTES"' 2>&1 )
+}
+has "N4: the notes of a publish-only run on a PENDING tag say PENDING" "$PENDING" "$(notes_pub "$SRC")"
+
+# --- 27. the remaining class members: parity output, tag message read-back, changelog label, tag name -------------------
+b_parity0() { mkfix "$1"; printf '#!/usr/bin/env bash\nexit 0\n' >"$1/scripts/sync/verify_upstream_parity.sh"; chmod +x "$1/scripts/sync/verify_upstream_parity.sh"; put_register "$1"; commit_all "$1" "parity stand-in: exit 0, no output"; put_retest "$1"; commit_all "$1" "retest"; }
+F27a="$W/f27a"; b_parity0 "$F27a"; b="$(tags_of "$F27a")"; rel "$F27a"
+check "class: a parity verifier that exits 0 and printed nothing is refused (exit 1)" "$RC" "1"
+has "class: the refusal says no RESULT line was read" "no RESULT line" "$OUT"
+check "class: no tag" "$(tags_of "$F27a")" "$b"
+b_lwtagger() { mkfix "$1"; printf '#!/usr/bin/env bash\nt=; while [ $# -gt 0 ]; do case "$1" in --tag) t="$2"; shift ;; esac; shift; done\ngit tag "$t"\nexit 0\n' >"$1/scripts/release/tag_and_release.sh"; chmod +x "$1/scripts/release/tag_and_release.sh"; commit_all "$1" "a tagger that ignores --message"; put_retest "$1"; put_register "$1"; commit_all "$1" "evidence"; }
+F27b="$W/f27b"; b_lwtagger "$F27b"; rel "$F27b"
+check "class: a tagger that dropped the PENDING message is refused (exit 1)" "$RC" "1"
+has "class: the refusal names the tag message" "does not carry" "$OUT"
+b_nolabel() { # the editor runs but writes the heading WITHOUT the PENDING label, so the tagger's own heading check passes and only the engine's label read can refuse
+    mkfix "$1"; (cd "$1/scripts/release" && git mv changelog_edit.py changelog_edit_real.py \
+        && printf 'import subprocess, sys, os\na = sys.argv[1:]\nif a and a[0] == "promote":\n    a[3] = "release"\nsys.exit(subprocess.call(["python3", os.path.join(os.path.dirname(os.path.abspath(__file__)), "changelog_edit_real.py")] + a))\n' >changelog_edit.py && git add changelog_edit.py)
+    commit_all "$1" "editor that drops the label"; put_retest "$1"; put_register "$1"; commit_all "$1" "evidence"; }
+b_nochangelog_edit() { mkfix "$1"; (cd "$1" && git rm -q -f scripts/release/changelog_edit.py); commit_all "$1" "no changelog editor"; put_retest "$1"; put_register "$1"; commit_all "$1" "evidence"; }
+F27c="$W/f27c"; b_nochangelog_edit "$F27c"; b="$(tags_of "$F27c")"; rel "$F27c"
+check "class: a changelog that did not receive the PENDING label is refused (exit 1)" "$RC" "1"
+has "class: the refusal names the changelog label" "changelog entry" "$OUT"
+check "class: no tag" "$(tags_of "$F27c")" "$b"
+F27d="$W/f27d"; mkfix "$F27d"; b="$(tags_of "$F27d")"
+o="$(cd "$F27d" && bash scripts/release/release_all.sh --production --qa-after-tag --yes --no-publish --tag rel/helixconstitution-v74.0 2>&1)"; rc=$?
+check "m3: --qa-after-tag with a tag name that cannot be confirmed later is a usage error (exit 2)" "$rc" "2"
+has "m3: the refusal says the name cannot be used in a file name" "cannot be used in a file name" "$o"
+check "m3: nothing was written" "$(tags_of "$F27d")" "$b"
+check "m3: ... and the tree is clean" "$(cd "$F27d" && git status --porcelain | wc -l | tr -d ' ')" "0"
+
+# --- 28. N5 (+ m7, m8): the survivors of review r2, as behaviour cases ---------------------------------------------------
+b_rc1() { mkfix "$1"; put_register "$1"; mkdir -p "$1/$ER"; printf '{"commit":"%s","rc":1,"at":"x","suite":"s"}\n' "$(head_of "$1")" >"$1/$ER/retest-latest.json"; commit_all "$1" "a FAILED retest record"; }
+b_nonanc() { mkfix "$1"; (cd "$1" && git checkout -q -b side && printf 'x\n' >side.txt && git add side.txt && git commit -qm side) ; local s; s="$(head_of "$1")"; (cd "$1" && git checkout -q main); put_register "$1"; mkdir -p "$1/$ER"; printf '{"commit":"%s","rc":0,"at":"x","suite":"s"}\n' "$s" >"$1/$ER/retest-latest.json"; commit_all "$1" "a retest naming a commit that is not an ancestor"; }
+b_nonexec() { mkfix "$1"; (cd "$1" && chmod -x scripts/badges/compute_badges.sh); put_register "$1"; commit_all "$1" "badge gate not executable"; put_retest "$1"; commit_all "$1" "retest"; }
+b_twofield() { mkfix "$1"; put_retest "$1"; put_register "$1" 'HB-3\tclosed'; commit_all "$1" "a two-field row"; }
+F28a="$W/f28a"; b_rc1 "$F28a"; b="$(tags_of "$F28a")"; rel "$F28a"
+check "R2M01: a retest record with rc 1 is refused (exit 1)" "$RC" "1"
+has "R2M01: the refusal names the retest evidence" "11.4.40 retest evidence" "$OUT"
+check "R2M01: no tag" "$(tags_of "$F28a")" "$b"
+F28b="$W/f28b"; b_nonanc "$F28b"; b="$(tags_of "$F28b")"; rel "$F28b"
+check "R2M14: a retest naming a commit that is not an ancestor of HEAD is refused (exit 1)" "$RC" "1"
+has "R2M14: the refusal says not an ancestor" "not an ancestor of HEAD" "$OUT"
+check "R2M14: no tag" "$(tags_of "$F28b")" "$b"
+F28c="$W/f28c"; b_nonexec "$F28c"; b="$(tags_of "$F28c")"; rel "$F28c"
+check "R2M02: a present but NON-EXECUTABLE badge check is refused (exit 1)" "$RC" "1"
+has "R2M02: the refusal names the readiness check" "readiness check ABSENT: scripts/badges/compute_badges.sh" "$OUT"
+check "R2M02: no tag" "$(tags_of "$F28c")" "$b"
+F28d="$W/f28d"; b_twofield "$F28d"; b="$(tags_of "$F28d")"; rel "$F28d"
+check "R2M03: a two-field register row is refused (exit 1)" "$RC" "1"
+has "R2M03: the refusal says malformed" "huge blocker register MALFORMED" "$OUT"
+check "R2M03: no tag" "$(tags_of "$F28d")" "$b"
+# R2M08 / m7: the readiness line names the commit the checks ran from (the tree before the release commit), not the retest commit
+RDYC="$(printf '%s\n' "$OUT14c" | sed -n 's/.*prepared from `\([0-9a-f]*\)`.*/\1/p' | head -1)"
+check "R2M08/m7: the readiness line names the commit the checks ran from (the parent of the release commit)" "$RDYC" "$(sha12 "$F14c" 'helixconstitution-v74.0^')"
+RETC14="$(sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' "$F14c/$ER/retest-latest.json" | head -1)"
+[ "$RDYC" != "${RETC14:0:12}" ] && ok "R2M08: ... which differs from the retest commit (the two are not conflated)" || bad "R2M08: the readiness commit equals the retest commit"
+hasnt "m7: the wording no longer claims the checks ran 'at' the pre-release commit" "the checks ran at \`" "$(cat "$F14c/docs/qa/releases/$T23.md" 2>/dev/null)"
+if command -v script >/dev/null 2>&1; then
+    F28e="$W/f28e"; mkfix "$F28e"; (cd "$F28e" && git tag -a qa-t9 -m t)
+    # R2M06: stdin is NOT a terminal; the controlling terminal answers n -> nothing may be written (the /dev/tty branch really reads it)
+    printf 'n\n' | (cd "$F28e" && script -qec "bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer r --what w </dev/null" /dev/null) >/dev/null 2>&1; rc=$?
+    check "R2M06: a no read from the controlling terminal (stdin redirected) aborts (exit 1)" "$rc" "1"
+    [ ! -e "$F28e/$ER/manual-qa-qa-t9.confirmed" ] && ok "R2M06: ... and nothing was written" || bad "R2M06: a record was written although the terminal said no"
+    # R2M12: an EMPTY answer on that branch is exit 2 and writes nothing
+    printf '\n' | (cd "$F28e" && script -qec "bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer r --what w </dev/null" /dev/null) >/dev/null 2>&1; rc=$?
+    check "R2M12: an empty answer on the terminal branch exits 2" "$rc" "2"
+    [ ! -e "$F28e/$ER/manual-qa-qa-t9.confirmed" ] && ok "R2M12: ... and nothing was written" || bad "R2M12: an empty answer wrote a record"
+else
+    skip "R2M06/R2M12 need script(1), which is not installed on this host"
+fi
+F28f="$W/f28f"; mkfix "$F28f"; (cd "$F28f" && git tag -a qa-t9 -m t)
+o="$(cd "$F28f" && setsid bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer $'a\nb' --what w </dev/null 2>&1)"; rc=$?
+check "R2M07: a multi-line --reviewer is refused (exit 2)" "$rc" "2"
+has "R2M07: the refusal says single line" "must be a single line" "$o"
+for v in unconfirmed TBD todo '-' 'n/a' '<id>'; do
+    o="$(cd "$F28f" && setsid bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer "$v" --what w </dev/null 2>&1)"; rc=$?
+    check "m8: --reviewer '$v' (a placeholder) is refused (exit 2)" "$rc" "2"
+done
+o="$(cd "$F28f" && setsid bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer r --what 'tbd' </dev/null 2>&1)"; rc=$?
+check "m8: --what 'tbd' (a placeholder) is refused (exit 2)" "$rc" "2"
+if command -v script >/dev/null 2>&1; then
+    printf 'y\n' | (cd "$F28f" && script -qec "bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer ops@example --what 'flows'" /dev/null) >/dev/null 2>&1
+    rec="$(cat "$F28f/$ER/manual-qa-qa-t9.confirmed" 2>/dev/null)"
+    hasnt "m5: the independence field no longer cites a tier clause it does not satisfy" "11.4.240(F)" "$rec"
+    has "m5: ... and says no tier is established" "no independence tier" "$rec"
+    has "N3: the record says it is NOT accepted until an operator approval exists" "NOT accepted" "$rec"
+fi
+
+# --- 29. paired one-line mutants for every round-3 fix and for the review-r2 survivors (all must die) ---------------------
+M="$W/r3m01"; b_rc1 "$M"; mutant1 R2M01 "$M" '/grep.*"rc":0/ s/"rc":0\[,}\]/"rc":/' && { rel "$M"; check "R2M01 mutant (a failed retest counts): the rc 1 record gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/r3m14"; b_nonanc "$M"; mutant1 R2M14 "$M" '/^evidence_half_retest()/,/^}/ s/ || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>\/dev\/null; then/ || false; then/' && { rel "$M"; check "R2M14 mutant (ancestor check removed): the non-ancestor retest gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/r3m02"; b_nonexec "$M"; mutant1 R2M02 "$M" "$SEAMFN s/\[ -x \"\\\$PROJECT_ROOT\\/\\\$rs\" \]/[ -f \"\$PROJECT_ROOT\\/\$rs\" ]/" && { rel "$M"; check "R2M02 mutant (-x becomes -f): the non-executable check gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/r3m03"; b_twofield "$M"; mutant1 R2M03 "$M" 's/NF<3 || \$1==""/NF<2 || $1==""/' && { rel "$M"; check "R2M03 mutant (NF<2): the two-field row gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/r3m08"; b_green "$M"; mutant1 R2M08 "$M" 's/^    RDY_AT="$(head_commit)"/    RDY_AT="$RETEST_COMMIT_OK"/' && { rel "$M"; RDYM="$(grep -o 'prepared from `[0-9a-f]*`' "$M/docs/qa/releases/helixconstitution-v74.0.md" | head -1 | tr -dc '0-9a-f' | cut -c1-12)"; [ "$RDYM" != "$(sha12 "$M" 'helixconstitution-v74.0^')" ] && ok "R2M08 mutant (RDY_AT = the retest commit): the report no longer names the parent of the release commit, so the case DETECTS it" || bad "R2M08 mutant survived"; }
+if command -v script >/dev/null 2>&1; then
+    M="$W/r3m06"; mkfix "$M"; (cd "$M" && git tag -a qa-t9 -m t)
+    mutant1 R2M06 "$M" "s/^        if ! read -r -p '  Record it? \[y\/N\] ' qreply <&3; then qreply=\"\"; fi/        qreply=y/" && {
+        printf 'n\n' | (cd "$M" && script -qec "bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer r --what w </dev/null" /dev/null) >/dev/null 2>&1
+        [ -e "$M/$ER/manual-qa-qa-t9.confirmed" ] && ok "R2M06 mutant (the terminal is not read): a record is written although the terminal said no, so the case DETECTS it" || bad "R2M06 mutant survived"; }
+    M="$W/r3m12"; mkfix "$M"; (cd "$M" && git tag -a qa-t9 -m t)
+    mutant1 R2M12 "$M" 's/^        "") die 2 "no answer on the confirmation prompt — nothing was written" ;;/        "") : ;;/' && {
+        printf '\n' | (cd "$M" && script -qec "bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer r --what w </dev/null" /dev/null) >/dev/null 2>&1
+        [ -e "$M/$ER/manual-qa-qa-t9.confirmed" ] && ok "R2M12 mutant (an empty answer records): a record is written, so the case DETECTS it" || bad "R2M12 mutant survived"; }
+fi
+M="$W/r3m07"; mkfix "$M"; (cd "$M" && git tag -a qa-t9 -m t)
+mutant1 R2M07 "$M" 's/^    qsingle reviewer "$QA_REVIEWER"; qsingle what "$QA_WHAT"; qsingle findings "$QA_FINDINGS"/    :/' && { o="$(cd "$M" && setsid bash scripts/release/release_all.sh --confirm-manual-qa qa-t9 --reviewer $'a\nb' --what w </dev/null 2>&1)"; hasnt "R2M07 mutant (single-line guard dropped): the single-line refusal is gone, so the case DETECTS it" "must be a single line" "$o"; }
+# the class: every member of the inventory has a mutant that restores the pass-without-reading
+M="$W/n1"; b_unreadable "$M"; mutant1 N1 "$M" 's/^    \[ "$rows_seen" -eq 1 \] || {/    true || {/' && { rel "$M"; check "N1 mutant (the row-count positive control dropped): the unreadable register gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/n2"; b_chain "$M"; : >"$M/$ER/manual-qa-$T23.confirmed"; mutant1 N2 "$M" 's/^        if qa_record_check "$conf" "$tsha"; then continue; fi/        if [ -e "$conf" ]; then continue; fi/' && { rel "$M"; check "N2 mutant (presence only): the zero-byte confirmation gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/n2b"; b_chain "$M"; good_rec "$T23" "$(cd "$M" && git rev-parse "$T23~1")" >"$M/$ER/manual-qa-$T23.confirmed"; mutant1 N2b "$M" 's/^    case "$want" in "$c"\*) ;; \*) say "\(.*\)"; return 1 ;; esac/    :/' && { rel "$M"; check "N2b mutant (commit equality dropped): the record for another commit gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/n2c"; b_chain "$M"; good_rec "$T23" "$(cd "$M" && git rev-parse "$T23^{commit}")" | sed 's/^reviewer: .*/reviewer: TBD/' >"$M/$ER/manual-qa-$T23.confirmed"; mutant1 N2c "$M" 's/^    if placeholder_value "$r"; then say \(.*\); return 1; fi/    :/' && { rel "$M"; check "N2c mutant (reviewer placeholder check dropped): the TBD reviewer gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/n3"; b_chain "$M"; eng_rec "$T23" "$(cd "$M" && git rev-parse "$T23^{commit}")" >"$M/$ER/manual-qa-$T23.confirmed"; mutant1 N3 "$M" "s/^    if grep -q '^engine-written:' \"\\\$f\" \\&\\& ! engine_qa_approved; then/    if false; then/" && { rel "$M"; check "N3 mutant (engine-written refusal dropped): the unapproved engine-written record gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/n3b"; b_chain "$M"; eng_rec "$T23" "$(cd "$M" && git rev-parse "$T23^{commit}")" >"$M/$ER/manual-qa-$T23.confirmed"; mutant1 N3b "$M" 's/^engine_qa_approved() {/engine_qa_approved() { return 0;/' && { rel "$M"; check "N3b mutant (the approval check always says yes): the unapproved record gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/n3c"; mkfix "$M"; put_retest "$M"; put_register "$M"; commit_all "$M" "evidence"; eng_rec x "$(head_of "$M")" >"$M/$ER/manual-qa-latest.confirmed"; commit_all "$M" "engine-written latest"
+mutant1 N3c "$M" 's/^    qa_record_check "$QA_EVIDENCE" "" || return 1/    :/' && { eng_rec x "$(head_of "$M")" >"$M/$ER/manual-qa-latest.confirmed"; commit_all "$M" "engine-written latest at the mutant head"; OUT="$(cd "$M" && bash scripts/release/release_all.sh --production --yes --no-publish 2>&1)"; RC=$?; check "N3c mutant (the plain gate does not validate the record): the engine-written record gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/n4a"; mkfix "$M"; put_retest "$M"; put_register "$M"; commit_all "$M" "evidence"; rel "$M"
+mutant1 N4a "$M" 's/^            \[ "$QA_PENDING_NOW" -eq 0 \] || printf -- .- %s\\n. "$QA_PENDING_TEXT"/            :/' && { (cd "$M" && bash scripts/release/release_all.sh --production --publish-only --tag $T23 --yes --no-publish >/dev/null 2>&1); hasnt "N4a mutant (publish-only drops the PENDING line): the report no longer says PENDING, so the case DETECTS it" "$PENDING" "$(cat "$M/docs/qa/releases/$T23.md" 2>/dev/null)"; }
+M="$W/n4b"; mkfix "$M"; put_retest "$M"; put_register "$M"; commit_all "$M" "evidence"; rel "$M"
+mutant1 N4b "$M" 's/^    _prev_qa_lines="$(grep -E .*$/    _prev_qa_lines=""/' && { (cd "$M" && bash scripts/release/release_all.sh --production --publish-only --tag $T23 --yes --no-publish >/dev/null 2>&1); hasnt "N4b mutant (the cut's readiness lines are not kept): the report loses them, so the case DETECTS it" "readiness (§11.4.236)" "$(cat "$M/docs/qa/releases/$T23.md" 2>/dev/null)"; }
+M="$W/n4c"; cp "$SRC" "$W/n4c.sh"; sed -i 's/^    \[ "$QA_PENDING_NOW" -eq 0 \] || _qa_note=/    true || _qa_note=/' "$W/n4c.sh"
+if [ "$(diff "$SRC" "$W/n4c.sh" | grep -c '^>')" = 1 ]; then hasnt "N4c mutant (notes ignore the pending state of an existing tag): the notes no longer say PENDING, so the case DETECTS it" "$PENDING" "$(notes_pub "$W/n4c.sh")"; else bad "N4c mutant is not a one-line change (the pattern no longer matches the engine)"; fi
+M="$W/mm1"; mkfix "$M"; put_retest "$M"; put_register "$M" '#77\topen\tthe build corrupts the record store'; commit_all "$M" "open row with a #id"
+mutant1 m1 "$M" 's/^        \/^\[\[:space:\]\]\*\$\/ || \/^#\/ { if (NF>=3 \&\& (\$2=="open" || \$2=="closed")) print .*$/        \/^[[:space:]]*$\/ || \/^#\/ { next }/' && { rel "$M"; check "m1 mutant (every # line is a comment): the #77 open row gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/m2"; b_chain "$M"; (cd "$M" && git tag -d "$T23" >/dev/null); mutant1 m2 "$M" 's/^    for f in "$RELEASE_EVIDENCE_DIR"\/manual-qa-owed-\*.md; do/    for f in; do/' && { relt "$M" helixconstitution-v74.1; check "m2 mutant (owed item files not scanned): the missing-tag chain gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/m3"; mkfix "$M"; mutant1 m3 "$M" 's/^    case "$TAG" in ""|\*\/\*|\*\[\[:space:\]\]\*|\.\*) die 2 "--qa-after-tag: tag/    case "$TAG" in "@@never@@") die 2 "--qa-after-tag: tag/' && { o="$(cd "$M" && bash scripts/release/release_all.sh --production --qa-after-tag --yes --no-publish --tag rel/helixconstitution-v74.0 2>&1)"; hasnt "m3 mutant (tag-name check dropped): the usage refusal is gone, so the case DETECTS it" "cannot be used in a file name" "$o"; }
+M="$W/cp"; b_parity0 "$M"; mutant1 CP "$M" 's/^    grep -q .^RESULT:. "$RUN_TMP"\/parity.log || die 1 .*$/    :/' && { rel "$M"; check "class mutant (parity output not read): the silent verifier gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/ct"; b_lwtagger "$M"; mutant1 CT "$M" 's/^        case "$_tagback" in \*"$QA_PENDING_TEXT"\*) ;; \*) die 1 .*$/        :/' && { rel "$M"; check "class mutant (tag message not read back): the tagger that dropped PENDING gets through, so the case DETECTS it" "$RC" "0"; }
+F27d="$W/f27d"; b_nolabel "$F27d"; b="$(tags_of "$F27d")"; rel "$F27d"; check "class: a changelog entry without the PENDING label is refused (exit 1)" "$RC" "1"; has "class: the refusal names the changelog entry label" "changelog entry" "$OUT"; check "class: no tag" "$(tags_of "$F27d")" "$b"
+M="$W/cc"; b_nolabel "$M"; mutant1 CC "$M" 's/^        grep -qF "$QA_PENDING_TEXT" "$PROJECT_ROOT\/$CHANGELOG_REL" || { say .*$/        :/' && { rel "$M"; check "class mutant (changelog label not read): the unlabelled changelog gets through, so the case DETECTS it" "$RC" "0"; }
 
 printf '\nPASS=%d FAIL=%d SKIP=%d\n' "$PASS" "$FAIL" "$SKIPN"
 [ "$FAIL" -eq 0 ]

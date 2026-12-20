@@ -1,18 +1,18 @@
 # `docs/qa/release-evidence/` — what the FULL release gate reads
 
-**Revision:** 3
-**Last modified:** 2026-12-20T00:00:00Z
+**Revision:** 4
+**Last modified:** 2026-12-20T21:00:00Z
 
 This directory holds the records that `scripts/release/release_all.sh` reads before it will
 label a release **FULL** (`--production`): the two below (retest and manual QA), plus the register and the
 per-tag confirmations used only by `--qa-after-tag`. The reader is `require_full_release_evidence()`
-(`scripts/release/release_all.sh:367`), called from phase 4 at `scripts/release/release_all.sh:1478`,
-and **only** when `CLASS=release` and the run is not a dry run.
+in `scripts/release/release_all.sh` (called from phase 4), and **only** when `CLASS=release` and the run is not a dry
+run. (Round 3 removed the line numbers this file used to quote: they went stale with every edit. Find a function by name.)
 
 A FULL label asserts two things. Absence of either record blocks exactly as a FAIL does
 (§11.4.236: absence blocks as FAIL).
 
-## The two required paths (quoted from `release_all.sh:332-334`)
+## The two required paths (quoted from `release_all.sh`)
 
 ```sh
 RELEASE_EVIDENCE_DIR="$PROJECT_ROOT/docs/qa/release-evidence"
@@ -22,22 +22,23 @@ QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
 
 | Path | Claim it backs | Who may write it |
 | --- | --- | --- |
-| `retest-latest.json` | §11.4.40 — the complete suite passed on a commit we still carry | The engine, on a real PASS (`record_retest_pass`, `release_all.sh:359`), or `--record-retest-evidence` fed a real PASS log |
-| `manual-qa-latest.confirmed` | §11.4.185 — a human confirmed a build of that same code end-to-end | **A human.** The engine never writes it on its own: the one sanctioned writer is `--confirm-manual-qa` (below), which refuses unless a yes is read from a terminal. A terminal proves a pty existed, **not who answered**: an engine-written record needs operator approval (§11.4.66), which is **PENDING** |
+| `retest-latest.json` | §11.4.40 — the complete suite passed on a commit we still carry | The engine, on a real PASS (`record_retest_pass`), or `--record-retest-evidence` fed a real PASS log |
+| `manual-qa-latest.confirmed` | §11.4.185 — a human confirmed a build of that same code end-to-end | **A human**, by hand. The one engine writer is `--confirm-manual-qa` (below); its record says `engine-written: yes` and is **NOT accepted** by the plain FULL gate or by the `--qa-after-tag` chain check until the tracked file `engine-written-qa-approval.txt` exists (fields `approved-by:` and `decision:`, both real values). No such file ships: the operator's approval decision (§11.4.66) is **PENDING** |
+| `engine-written-qa-approval.txt` | the operator's approval of engine-written §11.4.185 records (§11.4.66) | The operator only. Absent today; its presence is the only thing that makes an engine-written record count. Template `engine-written-qa-approval.txt.TEMPLATE` (never read) |
 | `huge_blockers.tsv` | §11.4.129 — no open huge blocker (read only by `--qa-after-tag`) | A human maintains it; template `huge_blockers.tsv.TEMPLATE` |
 
 ## Half 1 — `retest-latest.json`
 
-Accepted when the file exists **and** contains the literal `"rc":0` — `release_all.sh:370`:
-`if [ ! -f "$RETEST_EVIDENCE" ] || ! grep -q '"rc":0' "$RETEST_EVIDENCE" 2>/dev/null; then`.
-The commit is parsed by `evidence_commit()` (`release_all.sh:353`):
+Accepted when the file exists, is readable and non-empty, **and** contains `"rc":0` followed by `,` or `}`
+(`evidence_half_retest`; each failure has its own message: absent, unreadable or empty, no rc 0).
+The commit is parsed by `evidence_commit()`:
 
 ```sh
 sed -n "s/.*\"\?${key}\"[[:space:]]*[:=][[:space:]]*\"\?\([0-9a-f]\{7,40\}\)\"\?.*/\1/p" "$f" | head -1
 ```
 
 so the key `commit` must be followed by `:` or `=` and a **bare hex sha of 7–40 chars**.
-The writer emits exactly this shape (`record_retest_pass`, `release_all.sh:359`):
+The writer emits exactly this shape (`record_retest_pass`):
 
 ```sh
 printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy"}\n' \
@@ -47,8 +48,8 @@ printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-hea
 Validation applied on top of the fields:
 
 1. the recorded commit must be an **ancestor of HEAD** (`git merge-base --is-ancestor`);
-2. no **non-generated** path may have changed since it (`non_generated_changes`, `release_all.sh:346`).
-   Generated paths, by `GENERATED_PATH_RE` (`release_all.sh:342`), are:
+2. no **non-generated** path may have changed since it (`non_generated_changes`).
+   Generated paths, by `GENERATED_PATH_RE`, are:
    `docs/`, `CHANGELOG.md`, `README.(md|html|pdf)`, `VERSION`, `Stats.(md|html|pdf)`, `LICENSE`.
    Any other changed path makes the evidence **STALE**.
 
@@ -56,10 +57,20 @@ Template: `retest-latest.json.TEMPLATE` (not read by the gate — see *Why the t
 
 ## Half 2 — `manual-qa-latest.confirmed`
 
-The existence check is `release_all.sh:389` (`if [ ! -f "$QA_EVIDENCE" ]; then`); past it the same
-`evidence_commit()` parse must find a `commit` ancestor of HEAD, with the same
-no-non-generated-change staleness rule. The engine's own guidance for a human
-(`release_all.sh:426-429`):
+Read by `evidence_half_qa` and the shared `qa_record_check` (one copy; the `--qa-after-tag` chain check uses it too).
+A record is accepted only when **all** hold, each refusal with its own message:
+
+1. the file exists, is readable and is **not empty** (zero bytes is refused);
+2. it holds a `commit:` line with a bare hex sha of 7-40 chars (a copy of the TEMPLATE has none and is refused);
+3. for a per-tag record, that commit is **the tagged commit** (the plain gate only requires an ancestor of HEAD);
+4. the `reviewer:` and `what:` fields are real values: empty, `UNCONFIRMED...`, `TBD`, `todo`, `unknown`, `none`, `n/a`,
+   `-` and `<angle bracket>` guidance text are refused;
+5. if the file carries an `engine-written:` line, `engine-written-qa-approval.txt` must exist, be non-empty and hold
+   non-placeholder `approved-by:` and `decision:` fields. **Otherwise the record is refused.** This is the conservative
+   default while the operator's approval decision (§11.4.66) is **PENDING**; this README does not decide it;
+6. the commit is an ancestor of HEAD and no non-generated path changed since it (staleness, as for Half 1).
+
+The guidance for a human (replace every placeholder; an unedited copy is refused by rule 4):
 
 ```
    mkdir -p docs/qa/release-evidence
@@ -81,14 +92,14 @@ stop — that is the bluff this directory exists to prevent.
 
 ## The honest alternatives if a record is missing
 
-From the gate's own refusal text (`release_all.sh:408` onward):
+From the gate's own refusal text (`require_full_release_evidence`):
 
 1. **prove it** — `bash scripts/release/release_all.sh --with-retest --yes` records
    `retest-latest.json` (the human half is still required); or
 2. **do not claim it** — `bash scripts/release/release_all.sh --prerelease ...`. A PROVISIONAL label
    is truthful.
 
-A human records the manual-QA half by hand, after actually running the flows.
+A human records the manual-QA half by hand, after actually running the flows. A record written by `--confirm-manual-qa` is not accepted until the operator approval file exists (rule 5 above).
 
 ## Tag first, human QA after (`--production --qa-after-tag`) — operator decision 2026-12-20
 
@@ -102,8 +113,8 @@ With `--qa-after-tag` the engine still **requires** (absence blocks as FAIL, §1
 | --- | --- | --- |
 | §11.4.40 retest record | `retest-latest.json`, Half 1 above | absent, `rc` not 0, not an ancestor of HEAD, or stale |
 | §11.4.236 readiness | phase 4, the in-run badge, suite-manifest and independent-review-digest checks | a check that cannot run is a FAIL, never a skip |
-| §11.4.129 no open huge blocker | `huge_blockers.tsv` (header `id<TAB>status<TAB>summary`, status `open`/`closed`) | absent, malformed, or any `open` row |
-| §11.4.299 upstream parity | `scripts/sync/verify_upstream_parity.sh`, after the push and before the tag | BEHIND, DIVERGED, unreachable, or the verifier missing |
+| §11.4.129 no open huge blocker | `huge_blockers.tsv` (header `id<TAB>status<TAB>summary`, status `open`/`closed`) | absent, **unreadable** (the read produced no `ROWS` count), malformed (a row whose id starts with `#` and has an `open`/`closed` status is refused as ambiguous with a comment), or any `open` row |
+| §11.4.299 upstream parity | `scripts/sync/verify_upstream_parity.sh`, after the push and before the tag | BEHIND, DIVERGED, unreachable, the verifier missing, or exit 0 with **no `RESULT:` line** (nothing was read back) |
 
 and it does **not** require `manual-qa-latest.confirmed`. Instead the changelog heading, the tag message,
 the release notes and `docs/qa/releases/<tag>.md` all say **`manual QA: PENDING (post-tag confirmation)`**,
@@ -112,16 +123,24 @@ and a pre-existing QA record is ignored (the release is still labelled PENDING).
 Additional refusals of `--qa-after-tag` (all exit non-zero and write nothing):
 
 - `huge_blockers.tsv` that is **zero bytes** (an empty file is not a statement; a register needs its header line);
-- `--publish-only` (it runs no evidence gate at all, so it would skip every seam above);
-- an **earlier** production tag reachable from HEAD whose message says PENDING and for which no
-  `manual-qa-<tag>.confirmed` exists: the relaxation is bounded to one unconfirmed tag at a time.
+- `--qa-after-tag` together with `--publish-only` (a publish-only run runs no evidence gate, so it would skip every seam above).
+  A plain `--production --publish-only` of an existing PENDING tag is allowed; it re-reads the tag object and its per-tag
+  record, keeps the PENDING label while no valid record exists, and carries the cut's readiness, parity and owed-item
+  lines over from the previous report (or says they were NOT RUN). It still runs no evidence gate (a pre-existing limit);
+- a tag name that cannot be a file name (`/`, whitespace, leading `.`) — a usage error, exit 2, before anything is written;
+- an **earlier** annotated production tag reachable from HEAD whose message says PENDING and whose
+  `manual-qa-<tag>.confirmed` is absent, empty, for another commit, a placeholder, or engine-written without approval;
+  and any `manual-qa-owed-<tag>.md` in the tree whose tag is not in this checkout (fetch the tags). The relaxation is
+  bounded to one unconfirmed tag at a time. Known limit: the owed file of the tag being cut now is skipped, so a retry of
+  the same tag name is not blocked by its own leftover file;
+- a changelog entry that lacks the PENDING label, a tagger that dropped the tag message (read back after tagging).
 
 Every `--qa-after-tag` release also opens the **owed confirmation item** as a file,
 `docs/qa/release-evidence/manual-qa-owed-<tag>.md`, with the placeholder id
 `CON-PENDING-MANUAL-QA-<tag>` (a placeholder: it is **not** registered in the workable-items tracker,
 §11.4.202; no id is minted by the engine). It lands in the release commit, so the tagged tree carries it.
 
-The release report states what actually ran: the readiness line names the checks, the commit they ran at, the
+The release report states what actually ran: the readiness line names the checks, the commit the tree they ran on was prepared from (the parent of the release commit; the release commit is made after the checks), the
 **tagged** commit, "not applicable" where a check does not apply to a consumer root (no digest pack), and, for the
 huge-blocker register, its row count, that it is hand-maintained and the commit that last changed it.
 
@@ -137,17 +156,20 @@ Run by the human, on a terminal. The engine asks for a yes on the terminal.
 | --- | --- |
 | 0 | recorded: `manual-qa-<tag>.confirmed` and `manual-qa-latest.confirmed` written |
 | 1 | the answer was not `y`/`yes`, or a record for that tag already exists (never overwritten) |
-| 2 | usage error: no terminal, no answer, an unknown tag, a tag not an ancestor of HEAD, a tag that cannot be a file name (contains `/` or whitespace, empty, or starts with `.`), a reviewer or `--what` that is empty or starts with `UNCONFIRMED` |
+| 2 | usage error: no terminal, no answer, an unknown tag, a tag not an ancestor of HEAD, a tag that cannot be a file name (contains `/` or whitespace, empty, or starts with `.`), a reviewer or `--what` that is a placeholder (empty, `UNCONFIRMED`, `TBD`, `<id>`, `-`, ...) or spans several lines |
 
-The record's `commit:` line (always the first line) names the **tagged** commit. `--findings` defaults to
+The record's `commit:` line (always the first line) names the **tagged** commit and is read back after the write. `--findings` defaults to
 `not stated`. The record also carries two honest fields:
 
-- `independence: unverified` — the engine proved only that a terminal answered the prompt, not who sat at it
-  (an operator attestation, not proof that a human was present; §11.4.240(F));
-- `engine-written: yes — operator approval of an engine-written §11.4.185 record (§11.4.66) is PENDING`.
+- `independence: unverified — no independence tier of the closed set instance|model|capability is established`: the engine
+  proved only that a terminal answered the prompt, not who sat at it. (Round 2 cited §11.4.240(F) here; that clause
+  defines the tier vocabulary and this record meets none of it, so the cite was wrong and is removed);
+- `engine-written: yes — NOT accepted by the release gates until an operator approval exists`.
 
-It then stops: it never commits, pushes or tags. Commit the record through the normal pull-request path.
+It then stops: it never commits, pushes or tags. **Consequence, stated plainly:** after `--confirm-manual-qa` the next
+`--qa-after-tag` release is refused (the chain check rejects the engine-written record) until the operator either writes
+the record by hand or creates `engine-written-qa-approval.txt`. Whether the engine-written record should count is the
+operator's decision (§11.4.66) and is **PENDING**.
 
 Honest limit: the interactive yes guards against an unattended agent run, nothing more. It cannot prove that a
-human, rather than a process holding a pseudo-terminal, answered, so an engine-written record is not accepted as
-the operator's own §11.4.185 confirmation until the operator approves it (§11.4.66); that approval is **PENDING**.
+human, rather than a process holding a pseudo-terminal, answered.

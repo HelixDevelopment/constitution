@@ -1,7 +1,7 @@
 # Release tag before the human manual-QA record: design note
 
-**Revision:** 2
-**Last modified:** 2026-12-20T00:00:00Z
+**Revision:** 3
+**Last modified:** 2026-12-20T21:00:00Z
 
 Tracked item: `CON-PENDING-RELEASE-TAG-BEFORE-QA` (no id has been minted; the id allocator is not on `main`).
 
@@ -12,16 +12,16 @@ Operator decision of 2026-12-20 (relayed by the conductor, not verbatim; source:
 the production tag `helixconstitution-v74` is cut BEFORE the human manual-QA record. The human QA record
 becomes a post-tag confirmation; findings become v75 scope. The seams themselves are not relaxed.
 
-## 2. What the engine does today (read from `scripts/release/release_all.sh`, not run)
+## 2. What the engine did before this change, round-1 reading (read from `scripts/release/release_all.sh`, not run)
 
 | Fact | Where |
 | --- | --- |
-| `--production` sets `CLASS=release`. In phase 4 (VALIDATE), after validation passes, `require_full_release_evidence` runs for `CLASS=release` | lines 1614-1618 |
-| It requires BOTH `retest-latest.json` (§11.4.40, `"rc":0`, commit an ancestor of HEAD, no non-generated change since) AND `manual-qa-latest.confirmed` (§11.4.185, same commit rules) | lines 411-452 |
-| It never writes the QA record; the refusal text tells a human to write it by hand | lines 453-476 |
-| VALIDATE already refuses the tag on failing `compute_badges.sh --check`, `run_full_suite.sh --verify-manifest` or `require_independent_digests.sh`; each is SKIPPED when its script is absent (latent binding) | lines 1581-1602 |
-| Phase 5 pushes through `push_all_upstreams.sh --apply` and dies when it fails; there is NO separate parity read-back and NO huge-blocker check anywhere in the engine | lines 1640-1690 |
-| The label on the changelog entry is `release`; the tag message is the bare tag; the report `docs/qa/releases/<tag>.md` has no QA line | lines 1511, 1699, 1790 |
+| `--production` sets `CLASS=release`. In phase 4 (VALIDATE), after validation passes, `require_full_release_evidence` runs for `CLASS=release` | (round-1 line number removed: it went stale; find the function by name) |
+| It requires BOTH `retest-latest.json` (§11.4.40, `"rc":0`, commit an ancestor of HEAD, no non-generated change since) AND `manual-qa-latest.confirmed` (§11.4.185, same commit rules) | (round-1 line number removed: it went stale; find the function by name) |
+| It never writes the QA record; the refusal text tells a human to write it by hand | (round-1 line number removed: it went stale; find the function by name) |
+| VALIDATE already refuses the tag on failing `compute_badges.sh --check`, `run_full_suite.sh --verify-manifest` or `require_independent_digests.sh`; each is SKIPPED when its script is absent (latent binding) | (round-1 line number removed: it went stale; find the function by name) |
+| Phase 5 pushes through `push_all_upstreams.sh --apply` and dies when it fails; there is NO separate parity read-back and NO huge-blocker check anywhere in the engine | (round-1 line number removed: it went stale; find the function by name) |
+| The label on the changelog entry is `release`; the tag message is the bare tag; the report `docs/qa/releases/<tag>.md` has no QA line | (round-1 line number removed: it went stale; find the function by name) |
 
 So of the four seams the order names ("retest record, readiness verdict, no open huge blocker, parity"),
 only the retest record is an explicit seam today; the readiness verdict is the VALIDATE trio, parity is
@@ -55,8 +55,53 @@ New file `tests/release/test_release_tag_before_qa.sh`: real `release_all.sh` ru
 
 Changes: the new test has a manifest row (F1); a zero-byte register is refused (F2); the fallback `git tag -a` carries the PENDING message (F3); the readiness line reflects each check's real result, names the tagged commit and the register's provenance (F4); `--qa-after-tag --publish-only` is refused (F5); an earlier PENDING tag with no `manual-qa-<tag>.confirmed` blocks the next one and the owed item is opened as a placeholder file (F6); the confirmation record states its independence honestly and a tag with `/` cannot partial-write (F7); minors (F8, F9) and the reviewer's mutants RM01..RM10 adopted as mutants in the test (F11). RM03 is an equivalent mutant (VALIDATE refuses an absent digest script before the seam runs); the seam's redundant branch was removed and the mutant moved to the VALIDATE line. F10 (pre-existing: `--production --publish-only` runs no evidence gate, the manifest regenerated in PREPARE is committed after the staleness check, `--record-retest-evidence` shift handling) is not touched here.
 
+## 4b. Round 3 (second review NO-GO, findings N1..N5, m1..m10): one class, fixed as a class
+
+The reviewer named ONE class: **an evidence file that was never actually read or validated still counts as a pass** (F2, N1, N2).
+Tests were edited before the engine (RED: 235 PASS / 64 FAIL, of which 47 behavioural and 17 mutant-pattern mismatches because the
+mutants target lines the fix introduces; GREEN is recorded in the round report).
+
+### 4b.1 Inventory of every evidence read (class-exhaustive, clause C of §11.4.276)
+
+Columns: what a missing / empty / unreadable / malformed / template-copy file did BEFORE round 3, and what it does NOW. "Control" is
+how the read proves it ran.
+
+| # | Read | Reader | Before round 3 | Now | Control |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `retest-latest.json` | `evidence_half_retest` | absent and rc-less alike gave one message; empty/unreadable merged into "ABSENT"; `"rc":0` matched `"rc":0123` | absent, unreadable-or-empty and no-rc-0 each refuse with their own text; `"rc":0` must be followed by `,` or `}` | grep of the literal; the commit line must parse and be an ancestor |
+| 2 | `manual-qa-latest.confirmed` (plain FULL gate) | `evidence_half_qa` | existence + a hex sha only: zero-byte, TEMPLATE copy with a sha, placeholder reviewer, engine-written all passed or gave the wrong reason | `qa_record_check`: non-empty, `commit:` bare sha, reviewer and what real, engine-written needs approval | zero-byte and TEMPLATE-copy fixtures refuse with distinct text |
+| 3 | per-tag `manual-qa-<tag>.confirmed` (chain check) | `qa_record_check` | **file existence only** (`-f`): a zero-byte file cleared the chain (N2) | the same `qa_record_check`, with the commit required to be THAT tag's commit | zero-byte, template, wrong-commit, placeholder fixtures refuse |
+| 4 | `engine-written-qa-approval.txt` | `engine_qa_approved` | did not exist: an engine-written record was accepted (N3) | readable, non-empty, real `approved-by:` and `decision:`; none ships | approval absent / empty / placeholder / no decision all refuse; present approves |
+| 5 | `huge_blockers.tsv` | `huge_blocker_register` | the awk exit status was ignored and no ROWS line was required: an unreadable file read as "0 rows, 0 open" (N1); a `#id` open row read as a comment (m1) | the `ROWS` line is the positive control (no ROWS line, or a non-zero awk exit, refuses as UNREADABLE); a `#` row with an open/closed status is MALFORMED | chmod-000 fixture; `#77` fixture |
+| 6 | `manual-qa-owed-*.md` in the tree | `require_qa_after_tag_seams` | never read: a PENDING tag absent from the checkout (tags not fetched) was invisible (m2) | each owed file names a tag that must be present locally and have a valid record; the file of the tag being cut is skipped (known limit) | deleted-tag fixture refuses |
+| 7 | the earlier-tag listing | `git for-each-ref` in the seams | its exit status was swallowed by `2>/dev/null` in a process substitution: a failed listing read as "no earlier tag"; lightweight tags whose commit subject held the label counted (m4) | the exit status is checked and a failure refuses; only annotated tags count (`%(objecttype)`) | lightweight-tag fixture passes, failed listing refuses |
+| 8 | the tag message after tagging | post-tag read-back | never read: a tagger that ignored `--message` left a production tag with no PENDING label | `git tag -l --format=%(contents)` must carry the label, else refuse | tagger-drops-message fixture refuses |
+| 9 | the changelog entry label | seams function | never read | the changelog must carry the label, else refuse | changelog_edit-missing fixture refuses |
+| 10 | the parity verifier output | `parity_seam` | exit status only: a verifier that printed nothing and exited 0 passed | exit 0 AND a `RESULT:` line in the log | silent-verifier fixture refuses |
+| 11 | the readiness trio | seams function | existence of the two scripts (`-x`); the digest script is checked by VALIDATE | unchanged: their exit status is the verdict (stdout is not parsed — UNCONFIRMED beyond the status) | RM-series mutants |
+| 12 | the previous report | `--publish-only` writer | not read: the rewritten report dropped the PENDING, readiness, parity and owed lines (N4) | the cut's readiness / parity / owed lines are read before rewriting and kept, else a NOT RUN note | publish-only fixture |
+| 13 | the tag object | `--publish-only` (`QA_PENDING_NOW`) | not read: notes and report said nothing about PENDING for an existing PENDING tag (N4) | the tag object and its per-tag record are read; unreadable refuses | N4 fixtures and mutants |
+| 14 | the written confirmation | `--confirm-manual-qa` | not read back after the write | the commit line must read back as the tagged commit | covered by the confirm cases |
+
+### 4b.2 Engine-written records — conservative default, decision PENDING
+
+Round 2 found that the README and the TEMPLATE said an engine-written record "is not accepted until approved", while the code accepted it
+(N3). The conservative default is now implemented: a record carrying an `engine-written:` line is **refused** by `qa_record_check` unless
+`docs/qa/release-evidence/engine-written-qa-approval.txt` holds a real `approved-by:` and `decision:`. No approval file ships. This
+is a mechanism only: **whether the operator accepts engine-written records (§11.4.66) is an OPEN operator decision and is not taken here.**
+Consequence: after `--confirm-manual-qa` the next `--qa-after-tag` release is refused until the operator writes a record by hand or creates the approval file.
+The `independence:` field no longer cites §11.4.240(F): that clause defines a tier vocabulary this record does not meet, so it states that no tier is established (m5).
+
+### 4b.3 Other round-3 changes and known limits
+
+- N4: a `--production --publish-only` of an existing PENDING tag keeps the PENDING label, the readiness, parity and owed lines (or says they were NOT RUN); the notes read the tag's state (`QA_PENDING_NOW`). `--publish-only` still runs no evidence gate and its manifest regeneration follows the staleness check (F10, a pre-existing limit, not changed here).
+- m3: a `--qa-after-tag` tag name that cannot be a file name is a usage error before anything is written. m7: the readiness wording is "the tree prepared from `<parent of the release commit>`". m8: `TBD`, `todo`, `unknown`, `none`, `n/a`, `-`, `<...>` are placeholders everywhere a reviewer or what is read or written.
+- m6: this note's section 2 and the README no longer quote line numbers. m10: the `CON-PENDING-*` ids are still unregistered placeholders.
+- Known limits: the same-name retry exemption in row 6; the readiness scripts' stdout is not parsed; the real-tag-listing "sees tags" control is the exit status only; M1/M2/P1 (14 manifest rows missing on main) belong to another branch and are untouched.
+
 ## 5. Not done here, stated honestly
 
+- Whether engine-written §11.4.185 records are accepted (§11.4.66) is PENDING; the conservative default refuses them (4b.2).
 - Whether `--qa-after-tag` should become the default for `--production` (that changes the existing meaning of a FULL label) is an open operator decision.
 - The huge-blocker register is a new, hand-maintained file; its content is only as true as its maintainer. It is a seam, not a proof.
 - The `-pre-N` tag grammar (vehicle `task/release-accept-pre-n`) is NOT touched here; while it is unlanded the engine still refuses when `-pre-N` is the newest tag.
