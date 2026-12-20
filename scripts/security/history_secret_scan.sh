@@ -291,6 +291,8 @@ git -C "$M" update-ref refs/fetched/needle/nctree "$(ntree nctree.env="$(blob "T
 # message needles (F3): a token only in a commit message, a token only in an annotated tag message
 MSGC="ghp_$(rnd 36)"; MSGT="ghp_$(rnd 36)"
 git -C "$M" update-ref refs/fetched/needle/msgc "$(git -C "$M" commit-tree "$EMPTY" -m "T=$MSGC")"
+MSGH="ghp_$(rnd 36)"
+git -C "$M" update-ref refs/fetched/needle/msgh "$(git -C "$M" cat-file commit "$(git -C "$M" commit-tree "$EMPTY" -m hss-hdr)" | awk -v t="$MSGH" '{print} /^committer /&&!d{print "hsshdr " t; d=1}' | git -C "$M" hash-object -t commit -w --stdin)"
 git -C "$M" update-ref refs/fetched/needle/msgt "$(printf 'object %s\ntype commit\ntag hssneedle\ntagger hss <n@invalid> 946684800 +0000\n\nT=%s\n' "$p2" "$MSGT" | git -C "$M" hash-object -t tag -w --stdin)"
 git -C "$M" update-ref refs/fetched/needle/merge "$(commit "$(ntree base.txt="$B_BASE" a.txt="$B_A" b.txt="$B_B")" -p "$mm")"
 
@@ -324,17 +326,28 @@ nch=$(wc -l < "$NCR")
 # scan reads like any other added lines: __messages__/commits.txt (every commit message of every ref) and
 # __messages__/tags.txt (every tag object, chains included). The needles go through the same function into
 # __hss_needle__/msgc.txt and msgt.txt and must be found, else BLIND.
-msgdump(){ # OUTC OUTT REFLISTFILE REV-ARGS... : commit messages of REV-ARGS, tag objects behind the refs in REFLISTFILE
-  local oc=$1 ot=$2 rl=$3 t o d; shift 3
-  git -C "$M" log "$@" --format='%H%n%B%n' >"$oc" 2>"$WORK/git.err" || fail 7 "git error: listing commit messages failed"
+TAGCHAIN_MAX=1000
+msgdump(){ # OUTC OUTT REFLISTFILE REV-ARGS... : RAW commit objects of REV-ARGS (every header and the message), tag objects behind the refs in REFLISTFILE
+  # Round 3 (R2-1, R2-2): `git log %B` showed the message body only (author, committer, extra headers and mergetag
+  # headers were not read), and a tag chain deeper than 100 was cut silently. The commit objects are read raw
+  # (`git cat-file --batch`), every listed object must be a commit and the counts must match, git may write nothing to
+  # stderr, and a tag chain past TAGCHAIN_MAX is BLIND (exit 3), never clean.
+  local oc=$1 ot=$2 rl=$3 t o d n; shift 3
+  git -C "$M" rev-list "$@" >"$WORK/revs.lst" 2>"$WORK/git.err" || fail 7 "git error: listing commits failed"
+  n=$(wc -l < "$WORK/revs.lst")
+  git -C "$M" cat-file --batch-check='%(objecttype)' <"$WORK/revs.lst" >"$WORK/types.lst" 2>>"$WORK/git.err" || fail 7 "git error: typing the listed commits failed"
+  [ "$(wc -l < "$WORK/types.lst")" = "$n" ] && [ "$(grep -c -x commit "$WORK/types.lst" || true)" = "$n" ] || fail 7 "git error: a listed object is missing or is not a commit"
+  git -C "$M" cat-file --batch <"$WORK/revs.lst" >"$oc" 2>>"$WORK/git.err" || fail 7 "git error: reading commit objects failed"
+  [ ! -s "$WORK/git.err" ] || fail 7 "git error: git wrote to stderr while reading commit objects"
   : > "$ot"
   while read -r t o _; do
     [ "$t" = tag ] || continue
     d=0
-    while [ "$t" = tag ] && [ "$d" -lt 100 ]; do
+    while [ "$t" = tag ]; do
+      [ "$d" -lt "$TAGCHAIN_MAX" ] || fail 3 "BLIND: a tag chain is longer than $TAGCHAIN_MAX: the inner tag messages cannot be read in full"
       git -C "$M" cat-file -p "$o" >>"$ot" 2>"$WORK/git.err" || fail 7 "git error: cannot read tag object $o"
       o=$(git -C "$M" cat-file -p "$o" | sed -n 's/^object //p;/^$/q' | head -1)
-      [ -n "$o" ] || break
+      [ -n "$o" ] || fail 7 "git error: a tag object names no target"
       t=$(git -C "$M" cat-file -t "$o" 2>"$WORK/git.err") || fail 7 "git error: cannot type $o"
       d=$((d+1))
     done
@@ -345,8 +358,10 @@ grep -v -e ' refs/fetched/needle/' -e ' refs/fetched/noncommit/' -e ' refs/fetch
 grep -e ' refs/fetched/needle/msgt$' "$WORK/refs3.txt" > "$WORK/refs_needle.txt" || true
 msgdump "$WORK/msg_c.txt" "$WORK/msg_t.txt" "$WORK/refs_real.txt" --exclude='refs/fetched/needle/*' --exclude='refs/fetched/noncommit/*' --exclude='refs/fetched/messages/*' --all
 msgdump "$WORK/msgn_c.txt" "$WORK/msgn_t.txt" "$WORK/refs_needle.txt" -1 refs/fetched/needle/msgc
+: > "$WORK/refs_none.txt"
+msgdump "$WORK/msgn_h.txt" "$WORK/msgn_ht.txt" "$WORK/refs_none.txt" -1 refs/fetched/needle/msgh
 git -C "$M" update-ref refs/fetched/messages/1 "$(commit "$(printf '040000 tree %s\t__messages__\n' "$(printf '100644 blob %s\tcommits.txt\n100644 blob %s\ttags.txt\n' "$(git -C "$M" hash-object -w --stdin < "$WORK/msg_c.txt")" "$(git -C "$M" hash-object -w --stdin < "$WORK/msg_t.txt")" | git -C "$M" mktree)" | git -C "$M" mktree)")"
-git -C "$M" update-ref refs/fetched/needle/msgfiles "$(commit "$(ntree msgc.txt="$(git -C "$M" hash-object -w --stdin < "$WORK/msgn_c.txt")" msgt.txt="$(git -C "$M" hash-object -w --stdin < "$WORK/msgn_t.txt")")")"
+git -C "$M" update-ref refs/fetched/needle/msgfiles "$(commit "$(ntree msgc.txt="$(git -C "$M" hash-object -w --stdin < "$WORK/msgn_c.txt")" msgt.txt="$(git -C "$M" hash-object -w --stdin < "$WORK/msgn_t.txt")" msgh.txt="$(git -C "$M" hash-object -w --stdin < "$WORK/msgn_h.txt")")")"
 NCF="__noncommit_ref__/$(printf '%s' refs/fetched/needle/ncblob | sha1sum | cut -c1-12)"
 echo "non-commit refs: $nch -> $NCR (each points straight at a blob or a tree; wrapped in a commit so this scan read it; classify each)"
 
@@ -383,9 +398,11 @@ nmsc=$(jq '[.[]|select(.File=="__hss_needle__/msgc.txt")]|length' "$REP")
 nmst=$(jq '[.[]|select(.File=="__hss_needle__/msgt.txt")]|length' "$REP")
 [ "$nmsc" -ge 1 ] || fail 3 "BLIND: the commit-message needle was not found (commit messages are not read by this scan)"
 [ "$nmst" -ge 1 ] || fail 3 "BLIND: the tag-message needle was not found (annotated tag messages are not read by this scan)"
+nmsh=$(jq '[.[]|select(.File=="__hss_needle__/msgh.txt")]|length' "$REP")
+[ "$nmsh" -ge 1 ] || fail 3 "BLIND: the commit-header needle was not found (extra commit headers are not read by this scan)"
 jq -r --arg f "$NCF" '.[]|select((.File|startswith("__hss_needle__/")|not) and .File != $f)|[.RuleID,"\(.File):\(.StartLine)",(.Commit//""|.[0:12]),(.Entropy|tostring)]|@tsv' "$REP" | sort -u > "$OUT"
 nf=$(wc -l < "$OUT")
-echo "needles: history=$npos merge=$nmrg negative=$nneg attr=$natr textconv=$ntcv noncommit-blob=$nncb noncommit-tree=$nnct commit-message=$nmsc tag-message=$nmst (control OK)"
+echo "needles: history=$npos merge=$nmrg negative=$nneg attr=$natr textconv=$ntcv noncommit-blob=$nncb noncommit-tree=$nnct commit-message=$nmsc commit-header=$nmsh tag-message=$nmst (control OK)"
 echo "findings=$nf -> $OUT (classify each: fixture vs real)"
 fi
 

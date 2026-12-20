@@ -17,8 +17,8 @@
 #      INCONCLUSIVE (round 2, F2; history_secret_scan.sh wraps and scans such objects);
 #   R4 plain repo (same history, no replace ref): both secrets found;
 #   R5 negative control (no secret anywhere): exit 0, zero findings;
-#   R6 core.useReplaceRefs=true in the repository config does not turn replace
-#      refs back on;
+#   R6 core.useReplaceRefs=true in the repository config: the scan is REFUSED (exit 3 INCONCLUSIVE, round 3:
+#      any key outside the reviewed allow-list is refused), never a clean result; removing the key finds the secret;
 #   R7 core.useReplaceRefs=true in GIT_CONFIG_PARAMETERS does not either;
 #   R8 a caller-exported GIT_NO_REPLACE_OBJECTS is not needed: the run works
 #      with the variable unset by the caller (the scrub clears it anyway) and
@@ -119,7 +119,7 @@ if [ "$RC" = 1 ] && has "$SEC" && has "$CTL"; then ok "R4 plain repo: both secre
 scan "$RN"
 if [ "$RC" = 0 ] && [ "$(count)" = 0 ]; then ok "R5 negative control: exit 0, zero findings"; else nok "R5 negative control: rc=$RC findings=$(count)"; show; fi
 scan "$tmp/r_cfg"
-if [ "$RC" = 1 ] && has "$SEC"; then ok "R6 core.useReplaceRefs=true in repo config: hidden secret still found"; else nok "R6 repo config core.useReplaceRefs=true hides the secret (rc=$RC)"; show; fi
+if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out"; then ok "R6 core.useReplaceRefs=true in repo config: refused, exit 3 INCONCLUSIVE (never PASS)"; else nok "R6 repo config core.useReplaceRefs=true (rc=$RC, expected 3)"; show; fi
 scan "$tmp/r_par" "GIT_CONFIG_PARAMETERS='core.usereplacerefs'='true'"
 if [ "$RC" = 1 ] && has "$SEC"; then ok "R7 core.useReplaceRefs=true in GIT_CONFIG_PARAMETERS: hidden secret still found"; else nok "R7 GIT_CONFIG_PARAMETERS core.useReplaceRefs=true hides the secret (rc=$RC)"; show; fi
 if [ "$MODE" = fake ]; then

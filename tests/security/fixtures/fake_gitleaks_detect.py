@@ -20,8 +20,10 @@ $FAKE_GLD_MAIN (calls whose source is not the self-check needle repository): exi
 report but exit 0, noreport = exit 0 and no report file, garbage = exit 0 and an unparseable report,
 exit1empty = exit 1 and an empty report, object = exit 0 and a JSON object {} as the report (each a scanner whose verdict contradicts its report).
 $FAKE_GLD_MSGS (calls with --no-git on a message directory): blind_self = the self-check directory reports
-nothing (a scanner that cannot see the message needles), noreport = the real run's message directory gets
-exit 0 and no report. A config file that contains the text fake-no-rules makes every call report nothing
+nothing (a scanner that cannot see the message needles), blind_tag / blind_hdr / blind_msgc = the self-check
+directory misses only the tag-message / commit-header / commit-message needle, noreport = the real run's
+message directory gets exit 0 and no report, exit1empty = the real run's message directory gets exit 1 and an
+empty report. A config file that contains the text fake-no-rules makes every call report nothing
 (a configuration with no rule that matches the needles). `--no-git` scans the files of --source (no git).
 `version` prints a fake version line. If $FAKE_GL_ENVLOG is set, the value of
 GIT_NO_REPLACE_OBJECTS seen by this process (or the word UNSET) is appended to that file.
@@ -93,16 +95,28 @@ if cfg:
         pass
 if nogit:
     msgs = os.environ.get("FAKE_GLD_MSGS", "")
-    if msgs == "noreport" and "glrs_msgs" in src:
+    real_run = "glrs_msgs" in src
+    if msgs == "noreport" and real_run:
         sys.exit(0)
+    if msgs == "exit1empty" and real_run:
+        if rep:
+            with open(rep, "w") as f:
+                json.dump([], f)
+        sys.exit(1)
     found = []
     if not (msgs == "blind_self" and "glrs_selfcheck" in src) and not norules:
         for root, dirs, files in os.walk(src):
             dirs[:] = [d for d in dirs if d != ".git"]
             for fn in sorted(files):
                 fp = os.path.join(root, fn)
+                if msgs == "blind_tag" and "glrs_selfcheck" in src and fn.startswith("tag_"):
+                    continue
                 with open(fp, errors="replace") as fh:
                     for n, ln in enumerate(fh, 1):
+                        if "glrs_selfcheck" in src and msgs == "blind_hdr" and ln.startswith("glrshdr "):
+                            continue
+                        if "glrs_selfcheck" in src and msgs == "blind_msgc" and fn == "commit_objects.txt" and ln.startswith("T="):
+                            continue
                         for m in pat.finditer(ln):
                             found.append({"RuleID": "github-pat", "File": fp, "StartLine": n,
                                           "Commit": "", "Secret": m.group(0)})

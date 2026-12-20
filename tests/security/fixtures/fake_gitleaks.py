@@ -13,7 +13,7 @@ Exit 1 with findings, 0 without. $FAKE_GITLEAKS_MODE changes the behaviour:
   tip_only           scan only the files at the tip of every ref (no history)
   drop_pos / drop_merge  honest, but miss the findings in files named pos.env / merge.env
   drop_noncommit  honest, but miss the findings in files under __noncommit_ref__/
-  drop_msgc / drop_msgt  honest, but miss the findings in the needle files msgc.txt / msgt.txt
+  drop_msgc / drop_msgt / drop_msgh  honest, but miss the findings in the needle files msgc.txt / msgt.txt / msgh.txt
 $FAKE_GITLEAKS_CFGLOG=FILE appends one line per call: the log options, the --config value (or NONE), the
 GITLEAKS_CONFIG and GITLEAKS_CONFIG_TOML environment values (or UNSET) and the number of GITLEAKS_* variables.
 $FAKE_GITLEAKS_STRIP="W1 W2 ..." drops those words from the log options (emulates a scanner or a
@@ -136,7 +136,7 @@ for item in log.stdout.splitlines():
         line += 1
 if mode == "drop_noncommit":
     found = [f for f in found if not f["File"].startswith("__noncommit_ref__/")]
-if mode in ("drop_pos", "drop_merge", "drop_msgc", "drop_msgt"):
+if mode in ("drop_pos", "drop_merge", "drop_msgc", "drop_msgt", "drop_msgh"):
     gone = mode[5:] + (".txt" if mode.startswith("drop_msg") else ".env")
     found = [f for f in found if not f["File"].endswith(gone)]
 if os.environ.get("FAKE_GITLEAKS_CHATTER") == "1":
