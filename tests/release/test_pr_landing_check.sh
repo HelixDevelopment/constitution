@@ -79,7 +79,7 @@ repo p1b 1 0; R=$T/p1b; base=$(g "$R" rev-parse HEAD)
 g "$R" checkout -q -b pr; put "$R" "$BADGE_P" "$(stub "$T/p1b.badges.weak.argv" 0)"; head=$(g "$R" rev-parse HEAD)
 prlc p1b --base "$base" --head "$head"
 expect "P1b a PR head that weakens the badge check is still refused by the base's check" p1b 1 FAIL
-[ "$(row p1b badges)" = FAIL ] && ok "P1b tsv badges=FAIL" || bad "P1b tsv badges=$(row p1b badges)"
+[ "$(row p1b badges)" = FAIL-check-changed ] && ok "P1b tsv badges=FAIL-check-changed (round 3: the base copy fails, the weakened copy passes: refused, never PASS)" || bad "P1b tsv badges=$(row p1b badges)"
 
 # P2 both checks pass -> PASS; each check got --root <temporary clone> (and --check for badges)
 repo p2 0 0; R=$T/p2; base=$(g "$R" rev-parse HEAD~1)
@@ -178,7 +178,7 @@ if grep -qF "drift-check library not found: $T/p14nolib/lib/landing_drift_checks
 # only the ref check can see it (pairs the PR binding LDC_REF=HEAD; the lander's D11 covers its own)
 repo p15 - -; R=$T/p15
 # shellcheck disable=SC2016 # literal stub line; $2 and $c expand in the stub
-put "$R" "$BADGE_P" "$(stub "$T/p15.badges.argv" 0 'cd "$2" && c=$(git commit-tree "HEAD^{tree}" -p HEAD -m moved) && git update-ref --no-deref HEAD "$c"')"
+put "$R" "$BADGE_P" "$(stub "$T/p15.badges.argv" 0 'cd "$2" && c=$(git -c user.name=t -c user.email=t@t commit-tree "HEAD^{tree}" -p HEAD -m moved) && git update-ref --no-deref HEAD "$c"')"
 prlc p15 --base main~1 --head main
 expect "P15 a candidate moved during the checks refuses" p15 1 FAIL
 if grep -q 'landing candidate moved while the drift checks ran' "$T/p15.out" && ! grep -q 'drift checks changed the clone working tree' "$T/p15.out" \
