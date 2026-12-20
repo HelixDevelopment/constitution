@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # usage: dynlim_r4_mut.sh <worktree> <mutidx...>
+# One-off review artefact (round-4 reviewer mutants of codegraph_safe.sh); its paths below are hard-coded to the reviewing host and are
+# kept as evidence. BARE MODE: no arguments, or a worktree without a mutant index -> usage on stdout, exit 64, nothing created or run.
+# A worktree that is not a directory -> "SETUP" on stderr, exit 2, nothing created or run. Never a verdict without a real check.
+[ $# -ge 2 ] || { echo "usage: mutant_check_RC.sh <worktree> <mutidx...>   (bare run: nothing was created or run)"; exit 64; }
 WT="$1"; shift
+[ -d "$WT" ] || { echo "SETUP: worktree is not a directory: $WT" >&2; exit 2; }
 MUT=/mnt/DATA7TB/claude-tmp/reviews/dynlim_r3/tools/rv_cg_muts.py
 for i in "$@"; do
   T="$(mktemp -d /mnt/DATA7TB/claude-tmp/r4mut.XXXXXX)"
