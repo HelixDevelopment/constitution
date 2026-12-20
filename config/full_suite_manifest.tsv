@@ -1385,6 +1385,7 @@ tests/release/test_publish_gitea.sh	sh	entry	default	bash	-	auto
 tests/release/test_redact_cut.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_all.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_changelog.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_tag_before_qa.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_tooling_mutations.sh	sh	entry	heavy	bash	-	auto

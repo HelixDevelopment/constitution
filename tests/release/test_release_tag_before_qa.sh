@@ -293,5 +293,207 @@ if command -v script >/dev/null 2>&1; then
     }
 fi
 
+
+# ============================== round 2 (independent review r1: F1..F11) ==========================================
+# consumer-shaped fixture: the engine is run from THIS checkout against a project root that has its own copy of
+# neither the tagger nor the reviewed-digest seam (the shape of every consuming project).
+mkconsumer() { # dir
+    mkfix "$1"
+    (cd "$1" && git rm -q -f scripts/release/tag_and_release.sh scripts/release/lib/require_independent_digests.sh scripts/release/release_all.sh)
+    commit_all "$1" "consumer shape"
+}
+relc() { OUT="$(cd "$1" && bash "$SRC" --production --qa-after-tag --yes --no-publish 2>&1)"; RC=$?; }
+tagmsg_of() { (cd "$1" && git tag -l --format='%(contents)' "$2"); }
+sha12() { (cd "$1" && git rev-parse --short=12 "$2"); }
+
+# --- 13. F2: a zero-byte register is not "0 open blockers" ------------------------------------------------------
+F13a="$W/f13a"; mkfix "$F13a"; put_retest "$F13a"; mkdir -p "$F13a/docs/qa/release-evidence"; : >"$F13a/docs/qa/release-evidence/huge_blockers.tsv"
+commit_all "$F13a" "zero-byte register"; b="$(tags_of "$F13a")"; rel "$F13a"
+check "F2: a zero-byte register is refused (exit 1)" "$RC" "1"
+has "F2: the refusal says the register is malformed/empty" "huge blocker register MALFORMED" "$OUT"
+check "F2: zero-byte register: no tag" "$(tags_of "$F13a")" "$b"
+F13a2="$W/f13a2"; mkfix "$F13a2"; put_retest "$F13a2"; printf 'id\tstatus\tsummary\n' >"$F13a2/docs/qa/release-evidence/huge_blockers.tsv"; commit_all "$F13a2" "header-only register"
+rel "$F13a2"; check "F2 control: a header-only register (no rows) is still accepted" "$RC" "0"
+
+# --- 14. F3: the tag message says PENDING on the fallback path too (no tagger) ----------------------------------
+F14="$W/f14"; mkfix "$F14"; (cd "$F14" && git rm -q -f scripts/release/tag_and_release.sh); commit_all "$F14" "no tagger"; put_retest "$F14"; put_register "$F14"; commit_all "$F14" "evidence"
+o="$(cd "$F14" && bash scripts/release/release_all.sh --production --qa-after-tag 2>&1)"
+case "$o" in *"git tag -a"*"$PENDING"*) ok "F3: the dry-run tag line carries PENDING" ;; *) bad "F3: the dry-run tag line lacks PENDING" ;; esac
+rel "$F14"; check "F3: the fallback release completes" "$RC" "0"
+has "F3: the fallback tag message carries PENDING" "$PENDING" "$(tagmsg_of "$F14" helixconstitution-v74.0)"
+F14c="$W/f14c"; mkconsumer "$F14c"; put_retest "$F14c"; put_register "$F14c"; commit_all "$F14c" "evidence"; relc "$F14c"; OUT14c="$OUT"
+check "F3: a consumer-shaped release completes" "$RC" "0"
+has "F3: the consumer tag message carries PENDING" "$PENDING" "$(tagmsg_of "$F14c" helixconstitution-v74.0)"
+
+# --- 15. F4: the evidence lines state what ran, name the commits, and give the register's provenance ---------------
+has "F4: the consumer digests line says not applicable" "independent-review digests not applicable" "$(printf '%s\n' "$OUT14c" | grep 'readiness (§11.4.236)')"
+hasnt "F4: ... and never says digests ok" "digests ok" "$(printf '%s\n' "$OUT14c" | grep 'readiness (§11.4.236)')"
+rc15="$(cat "$F14c/docs/qa/releases/helixconstitution-v74.0.md" 2>/dev/null)"
+has "F4: the report's digests state is not applicable" "independent-review digests not applicable" "$rc15"
+hasnt "F4: the report never says digests ok for a consumer" "digests ok" "$rc15"
+# the constitution-shaped release of section 7 (F7), read back
+o7="$(cat "$F7/docs/qa/releases/helixconstitution-v74.0.md" 2>/dev/null)"
+TSHA7="$(cd "$F7" && git rev-parse helixconstitution-v74.0^{commit})"
+has "F4: the report names the tagged commit" "the tagged commit is \`$TSHA7\`" "$o7"
+has "F4: the report says the checks ran at a commit" "the checks ran at \`" "$o7"
+has "F4: the readiness line says badges ok" "badges --check ok" "$o7"
+has "F4: the readiness line says the suite manifest ok" "suite manifest ok" "$o7"
+has "F4: the readiness line says digests ok where the check ran" "independent-review digests ok" "$o7"
+RET7="$(sed -n 's/.*"commit":"\([0-9a-f]*\)".*/\1/p' "$F7/docs/qa/release-evidence/retest-latest.json" | head -1)"
+has "F4: the readiness line names the retest commit" "retest record names ${RET7:0:12}" "$o7"
+has "F4: the report states the register provenance (hand-maintained, last commit)" "hand-maintained, last changed in " "$o7"
+has "F4: the report counts the register rows and open rows" "0 rows, 0 open" "$o7"
+has "F4: the parity line names the commit that is tagged next" "every upstream reads ${TSHA7:0:12}" "$o7"
+has "F4: the parity line names the branch" "on main" "$o7"
+hasnt "F4: no 'not computed' stands in for a seam" "not computed" "$o7"
+
+# --- 16. F5: --qa-after-tag with --publish-only is refused (it would skip every seam) ---------------------------
+F16="$W/f16"; mkfix "$F16"; b="$(tags_of "$F16")"
+o="$(cd "$F16" && bash scripts/release/release_all.sh --production --qa-after-tag --publish-only --yes 2>&1)"; rc=$?
+check "F5: --qa-after-tag --publish-only is a usage error (exit 2)" "$rc" "2"
+has "F5: the refusal names --publish-only" "--publish-only" "$o"
+check "F5: no tag" "$(tags_of "$F16")" "$b"
+
+# --- 17. F6: the relaxation is bounded: an unconfirmed PENDING production tag blocks the next one ------------------
+F17="$W/f17"; mkfix "$F17"; put_retest "$F17"; put_register "$F17"; commit_all "$F17" "evidence"
+rel "$F17"; check "F6: the first --qa-after-tag release completes" "$RC" "0"
+OWED1="docs/qa/release-evidence/manual-qa-owed-helixconstitution-v74.0.md"
+if (cd "$F17" && git cat-file -e "helixconstitution-v74.0:$OWED1" 2>/dev/null); then ok "F6: the owed-confirmation item file is IN the tagged tree"; else bad "F6: the owed-confirmation item file is not in the tagged tree"; fi
+has "F6: the item file names the placeholder id" "CON-PENDING-MANUAL-QA-helixconstitution-v74.0" "$(cat "$F17/$OWED1" 2>/dev/null)"
+has "F6: the run output names the owed item" "CON-PENDING-MANUAL-QA-helixconstitution-v74.0" "$OUT"
+has "F6: the release report names the owed item" "CON-PENDING-MANUAL-QA-helixconstitution-v74.0" "$(cat "$F17/docs/qa/releases/helixconstitution-v74.0.md" 2>/dev/null)"
+# a second release on top of the unconfirmed tag
+sed -i '/^## Unreleased/a\- a second change' "$F17/CHANGELOG.md"; commit_all "$F17" "a second change"; put_retest "$F17"; commit_all "$F17" "retest at head"
+b17="$(tags_of "$F17")"; rel "$F17"
+check "F6: a second --qa-after-tag release on an UNCONFIRMED earlier PENDING tag is refused (exit 1)" "$RC" "1"
+has "F6: the refusal names the earlier tag" "helixconstitution-v74.0" "$OUT"
+has "F6: the refusal names the absent confirmation file" "manual-qa-helixconstitution-v74.0.confirmed" "$OUT"
+check "F6: the refused second release created no tag" "$(tags_of "$F17")" "$b17"
+# confirm it (a record file as --confirm-manual-qa writes it), then the next release is allowed
+printf 'commit: %s\ntag: helixconstitution-v74.0\nreviewer: ops@example\nwhat: flows\n' "$(cd "$F17" && git rev-parse helixconstitution-v74.0^{commit})" >"$F17/docs/qa/release-evidence/manual-qa-helixconstitution-v74.0.confirmed"
+commit_all "$F17" "confirmation recorded"; put_retest "$F17"; commit_all "$F17" "retest at head"
+rel "$F17"; check "F6: once the earlier tag is confirmed the next release completes" "$RC" "0"
+check "F6: ... and one more tag exists" "$(tags_of "$F17" | wc -w | tr -d ' ')" "$(( $(printf '%s' "$b17" | wc -w) + 1 ))"
+
+# --- 18. F7: the record states its independence honestly; a tag with '/' cannot partial-write -----------------------
+F18="$W/f18"; mkfix "$F18"; (cd "$F18" && git tag -a qa-t1 -m t && git tag -a a/b -m t)
+o="$(cd "$F18" && setsid bash scripts/release/release_all.sh --confirm-manual-qa a/b --reviewer r --what w </dev/null 2>&1)"; rc=$?
+check "F7: a tag containing '/' is refused (exit 2)" "$rc" "2"
+has "F7: the refusal says the tag cannot be a file name" "cannot be used in a file name" "$o"
+if [ -d "$F18/docs/qa/release-evidence" ]; then bad "F7: the refused tag created the evidence directory"; else ok "F7: the refused tag wrote nothing at all"; fi
+if command -v script >/dev/null 2>&1; then
+    printf 'y\n' | (cd "$F18" && script -qec "bash scripts/release/release_all.sh --confirm-manual-qa qa-t1 --reviewer ops@example --what 'flows QA-01'" /dev/null) >"$W/f18.out" 2>&1
+    rec="$(cat "$F18/docs/qa/release-evidence/manual-qa-qa-t1.confirmed" 2>/dev/null)"
+    has "F7: the record carries an honest independence field" "independence: unverified" "$rec"
+    has "F7: ... that says only a terminal answered" "not who sat at it" "$rec"
+    has "F7: the record says it is engine-written and the approval is pending" "engine-written: yes" "$rec"
+    has "F7: ... and that the operator approval (11.4.66) is pending" "PENDING" "$rec"
+    has "F8: --findings defaults to 'not stated', never 'none'" "findings: not stated" "$rec"
+    hasnt "F8: ... never the word none as a default" "findings: none" "$rec"
+    check "F7: commit: is still the first line (the parser's first match)" "$(head -1 "$F18/docs/qa/release-evidence/manual-qa-qa-t1.confirmed")" "commit: $(cd "$F18" && git rev-parse 'qa-t1^{commit}')"
+    ls "$F18/docs/qa/release-evidence"/.manual-qa.* >/dev/null 2>&1 && bad "F7: a temp file was left behind" || ok "F7: no temp file is left behind"
+else
+    skip "F7/F8 record-content cases need script(1), which is not installed on this host"
+fi
+
+# --- 19. F9: --help prints the whole header, down to the last option -----------------------------------------------
+h="$(bash "$SRC" --help 2>&1)"
+has "F9: --help lists --quiet" "--quiet" "$h"
+has "F9: --help lists -h | --help" "-h | --help" "$h"
+has "F9: --help lists --confirm-manual-qa" "--confirm-manual-qa" "$h"
+
+# --- 20. the release-notes body says PENDING (the function is run from the engine under test) -----------------------
+notes_for() { # engine-file qa-after-tag(0|1) -> prints the notes file
+    local eng="$1" qa="$2" d="$W/notes.$RANDOM"; mkfix "$d"
+    sed -n '/^make_notes()/,/^}/p' "$eng" >"$d/mk.sh"
+    ( cd "$d" && PROJECT_ROOT="$d" TAG=helixconstitution-v74.0 CLASS=release CHANGELOG_REL=CHANGELOG.md RUN_TMP="$d" SCRIPT_DIR="$d/scripts/release" \
+        QA_AFTER_TAG="$qa" QA_PENDING_TEXT="$PENDING" NOTES="" bash -c 'say(){ :; }; die(){ echo "die: $2" >&2; exit 1; }; source ./mk.sh; make_notes; cat "$NOTES"' 2>&1 )
+}
+n1="$(notes_for "$SRC" 1)"; n0="$(notes_for "$SRC" 0)"
+has "RM08: the release notes of a --qa-after-tag run say PENDING" "$PENDING" "$n1"
+hasnt "RM08 control: the notes of a plain run do not" "$PENDING" "$n0"
+has "RM08 control: the notes harness produced real notes" "helixconstitution-v74.0" "$n1"
+
+# --- 21. cases that the reviewer's mutants RM01..RM10 exposed as unguarded (F11) -----------------------------------
+# Each builder makes ONE bad fixture; section 21 runs it against the real engine (refused), section 22 against a
+# one-line mutant of the engine (must get through), so every case is paired with its own mutation.
+b_parity2()   { mkfix "$1"; printf '#!/usr/bin/env bash\necho "cannot determine"; exit 2\n' >"$1/scripts/sync/verify_upstream_parity.sh"; chmod +x "$1/scripts/sync/verify_upstream_parity.sh"; put_register "$1"; commit_all "$1" "parity stand-in: exit 2"; put_retest "$1"; commit_all "$1" "retest"; }
+b_noparity()  { mkfix "$1"; (cd "$1" && git rm -q -f scripts/sync/verify_upstream_parity.sh); put_register "$1"; commit_all "$1" "no parity script"; put_retest "$1"; commit_all "$1" "retest"; }
+b_nodigest()  { mkfix "$1"; (cd "$1" && git rm -q -f scripts/release/lib/require_independent_digests.sh); put_register "$1"; commit_all "$1" "no digest script"; put_retest "$1"; commit_all "$1" "retest"; }
+b_norunner()  { mkfix "$1"; (cd "$1" && git rm -q -f scripts/run_full_suite.sh); put_register "$1"; commit_all "$1" "no suite runner"; put_retest "$1"; commit_all "$1" "retest"; }
+b_wronghdr()  { mkfix "$1"; put_retest "$1"; mkdir -p "$1/docs/qa/release-evidence"; printf 'id\tfoo\tbar\n' >"$1/docs/qa/release-evidence/huge_blockers.tsv"; commit_all "$1" "wrong header"; }
+b_hashopen()  { mkfix "$1"; put_retest "$1"; put_register "$1" 'HB-9\topen\tsee PR #77 for the details'; commit_all "$1" "open row with a # inside"; }
+b_zerobyte()  { mkfix "$1"; put_retest "$1"; mkdir -p "$1/docs/qa/release-evidence"; : >"$1/docs/qa/release-evidence/huge_blockers.tsv"; commit_all "$1" "zero-byte register"; }
+b_notagger()  { mkfix "$1"; (cd "$1" && git rm -q -f scripts/release/tag_and_release.sh); commit_all "$1" "no tagger"; put_retest "$1"; put_register "$1"; commit_all "$1" "evidence"; }
+b_green()     { mkfix "$1"; put_retest "$1"; put_register "$1"; commit_all "$1" "evidence"; }
+b_sidetag()   { mkfix "$1"; (cd "$1" && git checkout -q -b side && printf 'x\n' >side.txt && git add side.txt && git commit -qm side && git tag -a sidetag -m t && git checkout -q main); }
+confirm_nopty() { (cd "$1" && setsid bash scripts/release/release_all.sh --confirm-manual-qa "$2" --reviewer r --what w </dev/null 2>&1); }
+
+F21a="$W/f21a"; b_parity2 "$F21a"; b="$(tags_of "$F21a")"; rel "$F21a"
+check "RM01: parity exit 2 (could not determine) refuses (exit 1)" "$RC" "1"
+has "RM01: the refusal says 2 is never a pass" "exit 2" "$OUT"
+check "RM01: no tag" "$(tags_of "$F21a")" "$b"
+F21b="$W/f21b"; b_noparity "$F21b"; b="$(tags_of "$F21b")"; rel "$F21b"
+check "RM02: an absent parity verifier refuses (exit 1)" "$RC" "1"
+has "RM02: the refusal names the absent verifier" "upstream parity check ABSENT" "$OUT"
+check "RM02: no tag" "$(tags_of "$F21b")" "$b"
+F21c="$W/f21c"; b_nodigest "$F21c"; b="$(tags_of "$F21c")"; rel "$F21c"
+check "RM03: an absent reviewed-digest script refuses (exit 1)" "$RC" "1"
+has "RM03: the refusal names the digest seam" "independent-review digests: FAILED" "$OUT"
+check "RM03: no tag" "$(tags_of "$F21c")" "$b"
+F21d="$W/f21d"; b_norunner "$F21d"; b="$(tags_of "$F21d")"; rel "$F21d"
+check "RM04: an absent suite runner refuses (exit 1)" "$RC" "1"
+has "RM04: the refusal names the suite runner" "readiness check ABSENT: scripts/run_full_suite.sh" "$OUT"
+check "RM04: no tag" "$(tags_of "$F21d")" "$b"
+F21e="$W/f21e"; b_wronghdr "$F21e"; rel "$F21e"
+check "RM05: a header whose 2nd and 3rd columns are wrong is refused (exit 1)" "$RC" "1"
+has "RM05: the refusal says malformed" "huge blocker register MALFORMED" "$OUT"
+F21f="$W/f21f"; b_hashopen "$F21f"; rel "$F21f"
+check "RM06: an OPEN row whose summary contains '#' is still refused (exit 1)" "$RC" "1"
+has "RM06: the refusal names HB-9" "HB-9" "$OUT"
+F21g="$W/f21g"; mkfix "$F21g"; put_retest "$F21g"; put_register "$F21g" '# a comment line' 'HB-1\tclosed\tdone'; commit_all "$F21g" "register with a comment line"
+rel "$F21g"; check "RM06 control: a column-0 comment line and a closed row are accepted" "$RC" "0"
+F21h="$W/f21h"; b_sidetag "$F21h"; o="$(confirm_nopty "$F21h" sidetag)"; rc=$?
+has "RM07: a tag that is not an ancestor of HEAD is refused as such" "not an ancestor of HEAD" "$o"
+
+# --- 22. the reviewer's mutants RM01..RM10 and the round-2 mutants, as one-line mutations of a fixture's engine copy ----
+# Every mutant must change exactly one line (checked), parse, and let its bad fixture through / drop its label.
+mutant1() { # name dir sed-expression -> mutates the fixture's engine copy, checks it is a ONE-line change, commits
+    local d="$2" st
+    sed -i "$3" "$d/scripts/release/release_all.sh"
+    bash -n "$d/scripts/release/release_all.sh" 2>/dev/null || { bad "mutant $1 does not parse"; return 1; }
+    st="$(cd "$d" && git diff --numstat -- scripts/release/release_all.sh | cut -f1,2 | tr '\t' ' ')"
+    [ "$st" = "1 1" ] || { bad "mutant $1 is not a one-line change (numstat [$st]): the pattern no longer matches the engine"; return 1; }
+    commit_all "$d" "mutant $1"
+    if [ -e "$d/docs/qa/release-evidence/retest-latest.json" ]; then put_retest "$d"; commit_all "$d" "retest at mutant head"; fi
+}
+PARITYFN='/^parity_seam()/,/^}/'
+M="$W/rm01"; b_parity2 "$M"; mutant1 RM01 "$M" "$PARITYFN s/if \[ \"\\\$prc\" -ne 0 \]; then/if [ \"\$prc\" -eq 1 ]; then/" && { rel "$M"; check "RM01 mutant (parity exit 2 counted as a pass): the stand-in verifier now gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/rm02"; b_noparity "$M"; mutant1 RM02 "$M" "$PARITYFN s/\[ -f \"\\\$p\" \] || die 1 \"upstream parity check ABSENT/[ -f \"\$p\" ] || return 0; : \"upstream parity check ABSENT/" && { rel "$M"; check "RM02 mutant (absent verifier skips): the release now gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/rm03"; b_nodigest "$M"; mutant1 RM03 "$M" '/missing or not executable)"; validate_fail=1/ s/; validate_fail=1$//' && { rel "$M"; check "RM03 mutant (VALIDATE no longer fails on an absent digest script): the release gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/rm04"; b_norunner "$M"; mutant1 RM04 "$M" "$SEAMFN s#for rs in scripts/badges/compute_badges.sh scripts/run_full_suite.sh; do#for rs in scripts/badges/compute_badges.sh; do#" && { rel "$M"; check "RM04 mutant (suite runner dropped from the absence loop): gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/rm05"; b_wronghdr "$M"; mutant1 RM05 "$M" 's/NR==1 { if ($1!="id" || $2!="status" || $3!="summary")/NR==1 { if ($1!="id")/' && { rel "$M"; check "RM05 mutant (header checks column 1 only): a wrong header gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/rm06"; b_hashopen "$M"; mutant1 RM06 "$M" 's#/^\[\[:space:\]\]\*\$/ || /^\#/ { next }#/^[[:space:]]*$/ || /\#/ { next }#' && { rel "$M"; check "RM06 mutant ('#' anywhere is a comment): the open row gets through, so the case DETECTS it" "$RC" "0"; }
+M="$W/rm07"; b_sidetag "$M"; mutant1 RM07 "$M" 's/^    git -C "$PROJECT_ROOT" merge-base --is-ancestor "$qsha" HEAD 2>\/dev\/null \\$/    true \\/' && { o="$(confirm_nopty "$M" sidetag)"; hasnt "RM07 mutant (ancestor check removed): the not-an-ancestor refusal is gone, so the case DETECTS it" "not an ancestor of HEAD" "$o"; }
+cp "$SRC" "$W/rm08.sh"; sed -i 's/^    \[ "$QA_AFTER_TAG" -eq 0 \] || _qa_note=/    true || _qa_note=/' "$W/rm08.sh"
+if [ "$(diff "$SRC" "$W/rm08.sh" | grep -c '^>')" = 1 ]; then n8="$(notes_for "$W/rm08.sh" 1)"; has "RM08 mutant: the harness still produced real notes" "helixconstitution-v74.0" "$n8"; hasnt "RM08 mutant (notes without PENDING): the notes no longer say PENDING, so the case DETECTS it" "$PENDING" "$n8"; else bad "RM08 mutant is not a one-line change"; fi
+M="$W/rm09"; b_green "$M"; mutant1 RM09 "$M" 's/^    RDY_VERDICT="badges.*$/    RDY_VERDICT=""/' && { rel "$M"; check "RM09 mutant: the release completes (the report below exists)" "$RC" "0"; hasnt "RM09 mutant (blank readiness verdict): the report no longer says badges ok, so the case DETECTS it" "badges --check ok" "$(cat "$M/docs/qa/releases/helixconstitution-v74.0.md" 2>/dev/null)"; }
+M="$W/rm10"; b_green "$M"; mutant1 RM10 "$M" 's/^    PARITY_VERDICT="every upstream reads.*$/    PARITY_VERDICT=""/' && { rel "$M"; check "RM10 mutant: the release completes (the report below exists)" "$RC" "0"; hasnt "RM10 mutant (blank parity verdict): the report no longer says every upstream reads, so the case DETECTS it" "every upstream reads" "$(cat "$M/docs/qa/releases/helixconstitution-v74.0.md" 2>/dev/null)"; }
+# round-2 mutants for the fixes themselves
+M="$W/fm1"; b_zerobyte "$M"; mutant1 FM1-F2 "$M" 's/if (NR==0) print "MALFORMED 0 the file is empty: a register needs its header line"; //' && { rel "$M"; check "FM1 mutant (empty-file clause dropped): a zero-byte register gets through, so the F2 case DETECTS it" "$RC" "0"; }
+M="$W/fm2"; b_notagger "$M"; mutant1 FM2-F3 "$M" 's/git tag -a "$TAG" -m "$_tagmsg" || die 1/git tag -a "$TAG" -m "$TAG" || die 1/' && { rel "$M"; check "FM2 mutant: the release still completes (so the empty-of-PENDING message below is real, not a refusal)" "$RC" "0"; hasnt "FM2 mutant (fallback tag message without PENDING): the F3 case DETECTS it" "$PENDING" "$(tagmsg_of "$M" helixconstitution-v74.0)"; }
+M="$W/fm3"; b_green "$M"; mutant1 FM3-F5 "$M" 's/^    || die 2 "--qa-after-tag cannot be combined with --publish-only/    || : "--qa-after-tag cannot be combined with --publish-only/' && { o="$(cd "$M" && bash scripts/release/release_all.sh --production --qa-after-tag --publish-only --yes 2>&1)"; hasnt "FM3 mutant (publish-only refusal removed): the refusal text is gone, so the F5 case DETECTS it" "cannot be combined with --publish-only" "$o"; }
+M="$W/fm4"; b_green "$M"; rel "$M"
+sed -i '/^## Unreleased/a\- a second change' "$M/CHANGELOG.md"; commit_all "$M" "a second change"
+mutant1 FM4-F6 "$M" 's/^        \[ -f "$RELEASE_EVIDENCE_DIR\/manual-qa-${t\/\/\\\/\/_}.confirmed" \] && continue/        true \&\& continue/' && { put_retest "$M"; commit_all "$M" "retest"; rel "$M"; check "FM4 mutant (earlier-tag confirmation not checked): the chained release gets through, so the F6 case DETECTS it" "$RC" "0"; }
+M="$W/fm7"; mkfix "$M"; (cd "$M" && git tag -a a/b -m t)
+mutant1 FM7-F7 "$M" 's#""|\*/\*|\*\[\[:space:\]\]\*|\.\*) die 2 "--confirm-manual-qa: tag#"@@never@@") die 2 "--confirm-manual-qa: tag#' && { o="$(confirm_nopty "$M" a/b)"; hasnt "FM7 mutant (tag-name check removed): the file-name refusal is gone, so the F7 case DETECTS it" "cannot be used in a file name" "$o"; }
+if command -v script >/dev/null 2>&1; then
+    M="$W/fm5"; mkfix "$M"; (cd "$M" && git tag -a qa-t1 -m t)
+    mutant1 FM5-F7 "$M" 's/independence: unverified — the engine proved/independence: verified — the engine proved/' && {
+        printf 'y\n' | (cd "$M" && script -qec "bash scripts/release/release_all.sh --confirm-manual-qa qa-t1 --reviewer r --what w" /dev/null) >/dev/null 2>&1
+        has "FM5 mutant: the record exists" "commit:" "$(cat "$M/docs/qa/release-evidence/manual-qa-qa-t1.confirmed" 2>/dev/null)"; hasnt "FM5 mutant (independence claimed verified): the honest field is gone, so the F7 case DETECTS it" "independence: unverified" "$(cat "$M/docs/qa/release-evidence/manual-qa-qa-t1.confirmed" 2>/dev/null)"; }
+fi
+
 printf '\nPASS=%d FAIL=%d SKIP=%d\n' "$PASS" "$FAIL" "$SKIPN"
 [ "$FAIL" -eq 0 ]
