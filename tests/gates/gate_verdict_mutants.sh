@@ -15,6 +15,9 @@
 #   (else BLIND, exit 2). Mutants run strictly one at a time (--jobs 1; nothing in parallel). Output: one `KILLED|SURVIVED|EQUIVALENT Lnn
 #   <line>` per mutant, then `SUMMARY derived=N killed=N equivalent=N survived=N`; exit 0 only when survived=0. `--list` prints the census.
 set -u
+# BARE MODE (no arguments): print usage on stdout and exit 64 (EX_USAGE) without reading, creating or running anything. 64 is distinct
+# from the verdict statuses (0 all killed, 1 survivor, 2 setup/blind), so a runner or a person cannot take a bare run for a verdict.
+[ $# -eq 0 ] && { printf '%s\n' 'usage: gate_verdict_mutants.sh --file F --env VAR [--first N] [--last N] [--sub FROM TO]... [--equiv L|text|reason]... [--list] -- <test-cmd>...' 'bare run: nothing was read or run (see the header of this file for the modes)'; exit 64; }
 file="" ; envvar="" ; first=1 ; last=999999 ; list=0 ; equivs=() ; subs=()
 while [ $# -gt 0 ]; do
     case "$1" in

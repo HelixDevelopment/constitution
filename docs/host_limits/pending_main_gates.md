@@ -16,7 +16,9 @@ removed `CONSTITUTION_UPDATE_OLD_REF` read did. It is repository state, not an e
 allowlist scope. Fix direction: adopt it only through the explicit `--pre-update-ref` flag, or bound it by the trunk merge-base;
 reproduction shape: the G80/G81 fixture of `cm_host_limits_derived_mutation_test.sh` with a hand-set `ORIG_HEAD` instead of the env.
 
-## CON-PENDING-MAIN-GATES-F4-F5 (review F4, F5, owed OPERATOR decision)
+## CON-PENDING-MAIN-GATES-F4-F5 (review F4, F5) -- RESOLVED by operator decision: safe bare mode
+
+Resolution (round 3): both tools now print usage and exit 64 when run bare, exit 2 (`SETUP`) on a bad worktree or file, and are `member`s of `tests/gates/test_gate_tool_bare_modes.sh` (manifest rows added; excluded ceiling NOT raised). The text below is the original finding.
 
 Two tracked files have no honest census row without raising the excluded ceiling, which is operator-owned (`config/full_suite_excluded.lock`):
 

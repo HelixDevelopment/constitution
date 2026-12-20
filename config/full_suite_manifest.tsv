@@ -14,6 +14,7 @@
 #           test-named file is excluded only with `override: reason: <category>: <why>`. The excluded
 #           set is pinned by config/full_suite_excluded.lock (accept a change with
 #           --verify-manifest --accept-excluded-change <reviewer>).
+docs/host_limits/evidence/r2_2026-12-18/final_runs/mutant_check_RC.sh	sh	member	default	-	tests/gates/test_gate_tool_bare_modes.sh	auto: run by tests/gates/test_gate_tool_bare_modes.sh (one-off review artefact; bare run prints usage, exit 64)
 docs/qa/engine_created_at_2026_11_13/round2/test_apply_restore_plan.sh	sh	entry	default	bash	-	auto
 docs/qa/land_vehicle_r4_2026_11_13/tools/mutants_r4.py	py	excluded	-	-	-	override: reason: tool: argv-driven mutant generator (usage: mutants_r4.py <src> <outdir>) of the land_vehicle round-4 review evidence; writes mutated copies, a standalone run without arguments fails; not a test
 docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	py	excluded	-	-	-	override: reason: tool: argv-driven reviewer mutant generator (usage: reviewer_mutants_r4.py <src> <outdir>) of the land_vehicle round-4 review evidence; a standalone run without arguments fails; not a test
@@ -1113,6 +1114,7 @@ tests/forge/test_forge_github_gitlab.sh	sh	entry	default	bash	-	auto
 tests/forge/test_forge_gitverse.sh	sh	entry	default	bash	-	auto
 tests/forge/test_forge_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/gates/cm_skill_name_grammar_mutation_test.sh	sh	entry	heavy	bash	-	auto
+tests/gates/gate_verdict_mutants.sh	sh	member	default	-	tests/gates/test_gate_tool_bare_modes.sh	auto: run by tests/gates/test_gate_tool_bare_modes.sh (argv-driven mutant driver; bare run prints usage, exit 64)
 tests/gates/test_con144_blk_read_order.sh	sh	entry	default	bash	-	auto
 tests/gates/test_default_scan_root.sh	sh	entry	default	bash	-	auto
 tests/gates/test_execution_record_selfpath.sh	sh	entry	default	bash	-	auto
@@ -1123,6 +1125,7 @@ tests/gates/test_gate_env_census_shell_child.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_overrides_guarded.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_ledger_verdict_rc.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_ledger_wrapped_name.sh	sh	entry	default	bash	-	auto
+tests/gates/test_gate_tool_bare_modes.sh	sh	entry	default	bash	-	auto
 tests/gates/test_helix_deps_field.sh	sh	entry	default	bash	-	auto
 tests/gates/test_help_full_header.sh	sh	entry	default	bash	-	auto
 tests/gates/test_item_history_prefix_parity.sh	sh	entry	default	bash	-	auto
