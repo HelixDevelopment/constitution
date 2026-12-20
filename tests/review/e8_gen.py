@@ -59,7 +59,7 @@ def right_variants():
     return out
 
 
-def main_cells(name):
+def main_cells(name, deep=True):
     cells = []
     for lb in left_variants():
         for rb in (b"", b".", b"b"):
@@ -82,16 +82,20 @@ def main_cells(name):
         if v != name:
             for p in (b"c/" + v + b"/q", b"c/x/" + v, b"c/" + v + b".txt", b"c/q-" + v + b"-q"):
                 cells.append(p)
-    cells += position_cells(name)
+    if deep:  # position, length and count dimensions; the mixed-case name run (--base) needs only the case dimension
+        cells += position_cells(name) + length_cells(name) + count_cells(name)
     return list(dict.fromkeys(cells))  # the same cell reached twice is ONE cell (no neighbour is ever altered)
 
 
 def pre(length):
-    """Directory prefix of exactly `length` bytes, ending in '/', no empty component (components of at most 9 bytes)."""
+    """Directory prefix of exactly `length` bytes, ending in '/', no empty component. Components are at most 9 bytes up to
+    a length of 300 and at most 200 bytes beyond, so a 4000 byte prefix is 20 directories, not 440 (every mutant replay
+    creates and removes the whole tree)."""
     out = b""
+    cmax = 9 if length <= 300 else 200
     while len(out) < length:
         rem = length - len(out)
-        k = min(9, rem)
+        k = min(cmax, rem)
         if rem - k == 1:
             k -= 1
         out += b"d" * (k - 1) + b"/"
@@ -116,6 +120,42 @@ def position_cells(name):
     return cells
 
 
+def maxlen():
+    """Longest relative path the table may use: GEN_MAXLEN (the test passes 4060: PATH_MAX 4096 minus a margin; `mk` creates the
+    files relative to the table root, so the host's TMPDIR length does not matter). A cell that does not fit is skipped by `mk`
+    and the test then FAILS (R6-06)."""
+    return int(os.environ.get("GEN_MAXLEN", "3000"))
+
+
+def length_cells(name):
+    """LENGTH dimension (R7-01): the deepest occurrence of the name at total path lengths 255, 256, 300, 1000, 2000 and the
+    run-time maximum, in the bad tail, the good tail, a deep third occurrence behind two early good ones, and at path end."""
+    cells, n = [], len(name)
+    for tot in sorted({255, 256, 300, 1000, 2000, maxlen()}):
+        bad, good, end = name + b"/x.txt", b"a" + name + b"b.txt", name
+        cells.append(pre(tot - len(bad)) + bad)
+        cells.append(pre(tot - len(good)) + good)
+        cells.append(pre(tot - len(end)) + end)
+        head = b"g/a" + name + b"b/a" + name + b"b/"
+        cells.append(head + pre(tot - len(head) - len(bad)) + bad)  # good, good, deep bad
+        head2 = b"g/" + name + b"/"
+        cells.append(head2 + pre(tot - len(head2) - len(good)) + good)  # early bad, deep good
+    return cells
+
+
+def count_cells(name):
+    """COUNT dimension (R7-02): 3, 4 and 5 occurrences in EVERY good/bad ordering (G = a<name>b, B = bare <name>), the
+    occurrences close together and far apart (a 70 byte directory prefix between them)."""
+    import itertools
+    cells, far = [], pre(70)
+    for k in (3, 4, 5):
+        for combo in itertools.product((b"G", b"B"), repeat=k):
+            segs = [(b"a" + name + b"b") if c == b"G" else name for c in combo]
+            cells.append(b"o/" + b"/".join(segs) + b"/x.txt")
+            cells.append(b"o/" + (b"/" + far).join(segs) + b"/x.txt")
+    return cells
+
+
 def ext_cells(n1, n2):
     cells = []
     pats = (lambda r: r + n1 + b".q", lambda r: b"q" + r + n1 + r + b"q", lambda r: b"x" + n1 + r,
@@ -127,6 +167,13 @@ def ext_cells(n1, n2):
             if r in shared and shared[r] != k:
                 continue
             cells.append(f(r))
+    far = pre(70)
+    for m in (2, 3, 4, 5):  # self-overlapping chain: m occurrences of n2 sharing their border (R7-02)
+        chain = n2 + (b"-" + n2[3:]) * (m - 1) if n2.startswith(b"ab-") else n2 * m
+        for lb in (b"x/", b"xa", b""):
+            for rb in (b"/y", b"b"):
+                cells.append(lb + chain + rb)
+                cells.append(b"w/" + far + lb + chain + rb)
     for p in (b"v/q" + n2 + b"-ab", b"v/q" + n2 + b"-ab.q", b"v/" + n2 + b"q", b"v/q" + n2 + b"-abq", b"v/qq" + n2 + b"-ab/x"):
         cells.append(p)
     return cells
@@ -165,7 +212,7 @@ def cmd_gen(argv):
     n2 = argv[argv.index("--ext") + 1].encode() if "--ext" in argv else None
     avoid = [x for x in os.environb.get(b"GEN_AVOID", b"").split(b"\n") if x]
     if n2 is None:
-        cells, names = main_cells(name), [name]
+        cells, names = main_cells(name, deep="--base" not in argv), [name]
     else:
         cells, names = ext_cells(name, n2), [name, n2]
     a, b = split_runs(cells, names)
@@ -177,14 +224,17 @@ def cmd_gen(argv):
 
 
 def cmd_mk(argv):
-    root, lst, created = os.fsencode(argv[0]), argv[1], argv[2]
+    root, lst, created = os.fsencode(argv[0]), os.path.abspath(argv[1]), os.path.abspath(argv[2])
     ok, skipped = [], 0
+    os.chdir(root)  # paths are created RELATIVE to the table root: only the relative length counts against PATH_MAX, so
+    #                 the deepest cell does not depend on how long the host's TMPDIR is (R7-01, host independence)
     for p in open(lst, "rb").read().split(b"\0"):
         if not p:
             continue
-        full = os.path.join(root, p)
+        full = p
         try:
-            os.makedirs(os.path.dirname(full), exist_ok=True)
+            if os.path.dirname(full):
+                os.makedirs(os.path.dirname(full), exist_ok=True)
             with open(full, "wb") as fh:
                 fh.write(b"ok\n")
             ok.append(p)

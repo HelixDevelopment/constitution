@@ -41,7 +41,7 @@
 #   is BLIND. --no-needle skips it (tests only).
 # Side effects: temp dirs only; git runs without user or system config. Dependencies: bash 4, git, awk,
 #   python3 (check d only; the test suite also needs python3 for the e8 oracle). Out of scope (A1 member 3): counts quoted in documents match; see the guide.
-# Docs: docs/scripts/pre_review_checklist.md ; tests: tests/test_pre_review_checklist.sh (baseline) and tests/test_pre_review_checklist_mutants_1.sh to _5.sh (mutant shards)
+# Docs: docs/scripts/pre_review_checklist.md ; tests: tests/test_pre_review_checklist.sh (baseline) and tests/test_pre_review_checklist_mutants_1.sh to _6.sh (mutant shards)
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_v"; done; unset _v  # git-env-hermetic
 set -uo pipefail
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1 LC_ALL=C

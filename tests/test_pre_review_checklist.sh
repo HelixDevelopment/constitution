@@ -56,8 +56,9 @@ e8_table() { # GENERATED e8 boundary tables checked against the independent orac
     [ "$mode" = mixed ] && { fn=Qxv7; n1=$fn; n2=$fn; }  # upper case AND digit in the name (R6-02): a name-side case fold is no identity here
     args=(gen "$d" "$fn")
     [ "$mode" = ext ] && { args+=(--ext ab-ab); n2=ab-ab; }
+    [ "$mode" = mixed ] && args+=(--base)  # the mixed-case name needs the case dimension only: the deep dimensions run once, in main
     mkdir -p "$d"
-    GEN_AVOID="$U" python3 -I "$E8DIR/e8_gen.py" "${args[@]}" >"$d/gen.log" 2>&1 || { ko "e8-$mode: generator failed: $(tail -n 1 "$d/gen.log")"; continue; }
+    GEN_AVOID="$U" GEN_MAXLEN=4060 python3 -I "$E8DIR/e8_gen.py" "${args[@]}" >"$d/gen.log" 2>&1 || { ko "e8-$mode: generator failed: $(tail -n 1 "$d/gen.log")"; continue; }
     for run in A B; do
       mk "e8-$mode-$run"; lst="$d/run_$run.nul"
       python3 -I "$E8DIR/e8_gen.py" mk "$R" "$lst" "$d/created_$run.nul" >"$d/mk_$run.log" 2>&1 || { ko "e8-$mode-$run: file creation failed"; continue; }
@@ -80,7 +81,7 @@ e8_table() { # GENERATED e8 boundary tables checked against the independent orac
 }
 needle_e8_cross() { # N3 (R6-03): the e8 cases of the script's own needle checked against the oracle: bad ones flagged, the good one has the name and is NOT flagged
   local pair nm want d line n names; names=$U
-  for pair in n_e8_dot:1 n_e8_dash:1 n_e8_dir:1 n_good_e8path:0; do
+  for pair in n_e8:1 n_e8_dot:1 n_e8_dash:1 n_e8_dir:1 n_good_e8path:0; do
     nm=${pair%:*}; want=${pair#*:}; d="$T/n3-$nm"; mkdir -p "$d/r"
     line=$(grep -m1 "^$nm() " "${S:-$SUT}")
     [ -n "$line" ] || { ko "needle-e8-cross: $nm not found in the script"; continue; }
@@ -286,7 +287,7 @@ mut_one() { # mut_one <file>: writes $TB/res/<name> = status|expected|result|by 
   echo "ok|$exp|$res|$by" >"$TB/res/$name"
 }
 # the mutants of this run: the filter, then the shard (round robin in name order)
-MUTS=(); k=0  # E* controls are shared out like the others: with 6 E* files every shard of 4 has at least one
+MUTS=(); k=0  # E* controls are shared out like the others: with 6 E* files every shard of 6 has at least one
 for m in "$ROOT/tests/review/mutants"/*.sed; do
   [ -e "$m" ] || continue; name=$(basename "$m" .sed)
   if [ -n "$MFILTER" ]; then hit=0; for g in $MFILTER; do case "$name" in $g*) hit=1;; esac; done; [ "$hit" = 1 ] || continue; fi
@@ -320,5 +321,5 @@ echo "real mutants killed: $KILLED/$TOTAL ; equivalent controls surviving: $SURV
 { [ "$TOTAL" -gt 0 ] && [ "$SURV_TOTAL" -gt 0 ]; } || { [ -n "$MFILTER" ] && [ $((TOTAL+SURV_TOTAL)) -gt 0 ]; } || { echo "TEST-FAIL: no mutants or no equivalent control found"; FAILN=$((FAILN+1)); }
 fi
 PART="part run: $MODE"; [ "$MODE" != mutants ] || PART="$PART, shard $SHARD"; [ -z "$MFILTER" ] || PART="$PART, FILTERED to $MFILTER"
-[ "$MODE" = all ] || PART="$PART (the whole verdict needs the baseline unit and every mutant shard: tests/test_pre_review_checklist.sh and tests/test_pre_review_checklist_mutants_1.sh to _5.sh)"
+[ "$MODE" = all ] || PART="$PART (the whole verdict needs the baseline unit and every mutant shard: tests/test_pre_review_checklist.sh and tests/test_pre_review_checklist_mutants_1.sh to _6.sh)"
 [ "$FAILN" -eq 0 ] && { echo "RESULT: PASS ($PART)"; exit 0; } || { echo "RESULT: FAIL ($PART)"; exit 1; }
