@@ -211,7 +211,9 @@ else
 fi
 
 # ---- F5 FRESHNESS (only when an index is locatable) ----------------------------------------
+FRESH_NOTE=""
 if [ "$FRESH" -eq 0 ]; then
+  FRESH_NOTE=" — FRESHNESS NOT CHECKED (--no-freshness)"
   echo "LUMEN_SCOPE fresh SKIP --no-freshness was passed; freshness is not claimed either way"
 else
   fresh_out="$(python3 - "$ROOT" "$TTL" <<'PY'
@@ -270,7 +272,8 @@ PY
   f_detail="$(printf '%s' "$fresh_out" | cut -d' ' -f2-)"
   case "$f_status" in
     PASS) echo "LUMEN_SCOPE fresh PASS $f_detail" ;;
-    SKIP) echo "LUMEN_SCOPE fresh SKIP $f_detail" ;;
+    SKIP) FRESH_NOTE=" — FRESHNESS NOT CHECKED ($f_detail; XDG_DATA_HOME='${XDG_DATA_HOME:-<unset>}')"
+          echo "LUMEN_SCOPE fresh SKIP $f_detail" ;;
     FAIL) fail=1; echo "LUMEN_SCOPE fresh FAIL $f_detail" ;;
     *)    echo "$GATE: BLIND — the freshness instrument produced no usable verdict (rc=$f_rc): $fresh_out"
           echo "VERDICT: BLIND $GATE — freshness instrument unusable"; exit 2 ;;
@@ -282,6 +285,6 @@ if [ "$fail" -ne 0 ]; then
   [ "$JSON" -eq 1 ] && printf '{"gate":"%s","verdict":"FAIL","scope":"%s","ignore":"%s"}\n' "$GATE" "$SCOPE" "$IGNORE"
   exit 1
 fi
-echo "VERDICT: PASS $GATE — scope regenerates byte-identically, stamp matches, mandated classes excluded"
+echo "VERDICT: PASS $GATE — scope regenerates byte-identically, stamp matches, mandated classes excluded${FRESH_NOTE}"
 [ "$JSON" -eq 1 ] && printf '{"gate":"%s","verdict":"PASS","scope":"%s","ignore":"%s","ttl_hours":%s}\n' "$GATE" "$SCOPE" "$IGNORE" "$TTL"
 exit 0
