@@ -14,6 +14,7 @@
 #           test-named file is excluded only with `override: reason: <category>: <why>`. The excluded
 #           set is pinned by config/full_suite_excluded.lock (accept a change with
 #           --verify-manifest --accept-excluded-change <reviewer>).
+docs/host_limits/evidence/r2_2026-12-18/final_runs/mutant_check_RC.sh	sh	member	heavy	-	tests/gates/test_gate_tool_bare_modes.sh	auto: run by tests/gates/test_gate_tool_bare_modes.sh (one-off review artefact; bare run prints usage, exit 64)
 docs/qa/engine_created_at_2026_11_13/round2/test_apply_restore_plan.sh	sh	entry	default	bash	-	auto
 docs/qa/land_vehicle_r4_2026_11_13/tools/mutants_r4.py	py	excluded	-	-	-	override: reason: tool: argv-driven mutant generator (usage: mutants_r4.py <src> <outdir>) of the land_vehicle round-4 review evidence; writes mutated copies, a standalone run without arguments fails; not a test
 docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	py	excluded	-	-	-	override: reason: tool: argv-driven reviewer mutant generator (usage: reviewer_mutants_r4.py <src> <outdir>) of the land_vehicle round-4 review evidence; a standalone run without arguments fails; not a test
@@ -367,13 +368,13 @@ scripts/fastcycle/tests/test_foundational_mutations_descendants_filter.sh	sh	mem
 scripts/fastcycle/tests/test_foundational_mutations_kill_tree.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_foundational_mutations_killtree_root_guard.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_audit_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
-scripts/fastcycle/tests/test_gate_token_boundary.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_determinism_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_order_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_shard_protected_serial_r5_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_shard_r1_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_shard_r3_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_gate_shard_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_gate_token_boundary.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_governance_subset_conservative.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_governance_subset_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_handoff_i4_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -415,6 +416,7 @@ scripts/fastcycle/tests/test_plan_struct_full_red.sh	sh	member	default	-	scripts
 scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_plan_struct_triple_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_prebuild_tsv_root_wiring_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_precheck_mem_cap_host_adaptive.py	py	entry	default	python3	-	auto
 scripts/fastcycle/tests/test_precheck_pack_build_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_precheck_pack_multi_slice_sibling_search_r5_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_precheck_shellcheck_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: invoked by scripts/fastcycle/tests/run_all.sh
@@ -703,6 +705,7 @@ scripts/gates/cm_healthcheck_covers_served_ports_mutation_test.sh	sh	entry	heavy
 scripts/gates/cm_helix_deps_manifest_present_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_helix_deps_ref_matches_gitlink_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_hooks_never_block_push_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 549ms (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_host_limits_derived_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_hub_engine_no_ownorg_nesting_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_human_readable_description_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 385ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_idempotency_db_level_unique_guard_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 10.3s (2026-12-05, one direct run, rc 0)
@@ -716,10 +719,10 @@ scripts/gates/cm_issue_sync_template_default_off_mutation_test.sh	sh	entry	heavy
 scripts/gates/cm_issue_sync_verifier_proof_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_issues_summary_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 12.6s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_issues_sync_pipeline_proof_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_item_history_append_only_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 148s (2026-12-15, one direct run, rc 0)
 scripts/gates/cm_item_integrity_status_type_id_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 4.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_obsolete_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 690ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_operator_blocked_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.5s (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_item_history_append_only_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 148s (2026-12-15, one direct run, rc 0)
 scripts/gates/cm_item_reopened_details_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 18.6s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_item_type_tracking_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 15.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -877,6 +880,8 @@ scripts/hooks/test_guard_track_branch_label.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_work_track_binding.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_issue_sync_hooks.sh	sh	entry	heavy	bash	-	auto
 scripts/hooks/test_label_sync_hooks.sh	sh	entry	default	bash	-	auto
+scripts/host_limits/test_gate_sweep_seam.sh	sh	entry	default	bash	-	auto
+scripts/host_limits/test_scan_host_literals_base.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_adapters.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_config.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_engine_cli.py	py	entry	default	python3	-	auto
@@ -903,6 +908,10 @@ scripts/label-sync/render/prove_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/tests/a4_precondition.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/label-sync/render/tests/test_render.sh
 scripts/label-sync/render/tests/prove_a4_precondition.sh	sh	entry	default	bash	-	auto
 scripts/label-sync/render/tests/test_render.sh	sh	entry	default	bash	-	auto
+scripts/lib/test_host_capacity.sh	sh	entry	default	bash	-	auto
+scripts/lib/test_host_capacity_mutation.sh	sh	entry	heavy	bash	-	auto
+scripts/lib/test_host_capacity_oracle.py	py	member	default	-	scripts/lib/test_host_capacity.sh	auto: invoked by scripts/lib/test_host_capacity.sh
+scripts/lib/test_host_capacity_xmuts.py	py	member	heavy	-	scripts/lib/test_host_capacity_mutation.sh	auto: run by scripts/lib/test_host_capacity_mutation.sh (argv-driven helper, line 152; a bare run is an IndexError)
 scripts/lib/test_md_links_differential.py	py	entry	default	python3	-	auto
 scripts/lib/test_safe_rm.sh	sh	entry	default	bash	-	auto
 scripts/lib/test_tmp_run_dir.sh	sh	entry	default	bash	-	auto
@@ -1017,11 +1026,11 @@ tests/bench/test_retrieval_bench_run_pgid_guard.py	py	entry	default	python3	-	au
 tests/bench/test_retrieval_benchmark.sh	sh	entry	heavy	bash	-	auto: §11.4.27 benchmarking type; runs scripts/bench/retrieval_bench.py against the in-tree golden docs/qa/codegraph_lumen_2026-12-05/golden_questions.json (n=3 determinism, grep ground truth 7/7, CodeGraph floor) — asserts a verdict, never just a number
 tests/challenges/test_challenges.sh	sh	entry	default	bash	-	§11.4.27(B) Challenges test type: drives the real submodules/challenges checkout (pinned 2cea0bf) — `go build ./...`, then tests/challenges/harness/main.go compiled offline against the pinned framework loads and validates tests/challenges/banks/constitution-hub.bank.json with the real bank loader/validator and evaluates its 5 declared assertions against THIS repo through the real assertion engine; len+sha256 of Constitution.md/README.md cross-checked independently, two-run determinism, and two §1.1 mutations (a mutated assertion value must FAIL exactly one assertion, a duplicated challenge ID must be reported by the real validator)
 tests/challenges/test_challenges_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 5.33s/5.16s/5.22s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 Challenges type — runs the real tests/challenges/test_challenges.sh twice against a mirrored root (symlinks to the pinned submodule plus a COPY of the bank): GREEN unmutated, then non-zero with `FAIL challenges.assertions_pass` when the mirrored Constitution.md is replaced by a stub; the entry point's own in-run mutations stay untouched; placed above the `scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh` row because that carrier path also contains `challeng`+`mutation` and tests/test_type_coverage.sh takes the FIRST match
-tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
-tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/constitution/test_gate_timing_no_leak.sh	sh	entry	heavy	bash	-	auto
 tests/constitution/test_gate_timing_store.sh	sh	entry	default	bash	-	auto
 tests/constitution/test_gate_timing_store_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/constitution/test_verify_all_constitution_rules.sh	sh	entry	default	bash	-	auto
+tests/constitution/test_verify_all_constitution_rules_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd.sh	sh	member	heavy	-	tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	override: run in four shards by tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh to _4.sh (--shard K/4, one unit each, under the runner's 900 s default; as one unit the whole list reached the limit at 900.1 s with 46 of the 48 mutants killed); covered_by names shard 1 (one entry per row); every shard checks the other three exist and are entries
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_1.sh	sh	entry	heavy	bash	-	auto
 tests/constitution_cmd/mutation_test_constitution_cmd_shard_2.sh	sh	entry	heavy	bash	-	auto
@@ -1105,23 +1114,30 @@ tests/forge/test_forge_github_gitlab.sh	sh	entry	default	bash	-	auto
 tests/forge/test_forge_gitverse.sh	sh	entry	default	bash	-	auto
 tests/forge/test_forge_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/gates/cm_skill_name_grammar_mutation_test.sh	sh	entry	heavy	bash	-	auto
+tests/gates/gate_verdict_mutants.sh	sh	member	heavy	-	tests/gates/test_gate_tool_bare_modes.sh	auto: run by tests/gates/test_gate_tool_bare_modes.sh (argv-driven mutant driver; bare run prints usage, exit 64)
 tests/gates/test_con144_blk_read_order.sh	sh	entry	default	bash	-	auto
 tests/gates/test_default_scan_root.sh	sh	entry	default	bash	-	auto
 tests/gates/test_execution_record_selfpath.sh	sh	entry	default	bash	-	auto
 tests/gates/test_fastcycle_real_db.sh	sh	entry	default	bash	-	auto
+tests/gates/test_full_suite_tool_members_not_alone.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_census_closure.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_census_jq_regions.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_census_shell_child.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_env_overrides_guarded.sh	sh	entry	default	bash	-	auto
+tests/gates/test_gate_ledger_verdict_rc.sh	sh	entry	default	bash	-	auto
 tests/gates/test_gate_ledger_wrapped_name.sh	sh	entry	default	bash	-	auto
-tests/gates/test_owed_accounted_lib.sh	sh	entry	default	bash	-	auto
+tests/gates/test_gate_tool_bare_modes.sh	sh	entry	default	bash	-	auto
 tests/gates/test_helix_deps_field.sh	sh	entry	default	bash	-	auto
 tests/gates/test_help_full_header.sh	sh	entry	default	bash	-	auto
+tests/gates/test_item_history_prefix_parity.sh	sh	entry	default	bash	-	auto
 tests/gates/test_manifest_structural_parser.sh	sh	entry	default	bash	-	auto
 tests/gates/test_manifest_structural_parser_mutation_test.sh	sh	entry	heavy	bash	-	auto
 tests/gates/test_oracle_frozen_exclusions.sh	sh	entry	default	bash	-	auto
 tests/gates/test_oracle_ratchet_and_consumer_skips.sh	sh	entry	default	bash	-	auto
 tests/gates/test_oracle_verdict_fields.sh	sh	entry	default	bash	-	auto
+tests/gates/test_owed_accounted_lib.sh	sh	entry	default	bash	-	auto
+tests/gates/test_pre_update_ref_forwarding.sh	sh	entry	default	bash	-	auto
+tests/gates/test_source_hash.sh	sh	entry	default	bash	-	auto
 tests/gates/test_standalone_canon_gates.sh	sh	entry	default	bash	-	auto
 tests/gates/test_type_coverage_probe_mutation_test.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 1001ms/994ms/1075ms over three runs (three gate invocations against mktemp fixture trees, no build, no network); it exercises the dependency-submodule probe of tests/test_type_coverage.sh per §1.1: present-submodule+SKIPPED matrix MUST fail, present-submodule+registered PARTIAL MUST pass, and a copy of the gate with the conditional removed MUST fail again (3/3 cases)
 tests/gates/test_workable_items_db_sidecars_ignored.sh	sh	entry	default	bash	-	auto
@@ -1284,11 +1300,11 @@ tests/lib/make_fixture_tracker.sh	sh	excluded	-	-	-	reason: library: fixture-tra
 tests/lib/test_agent_wiring_verdict.sh	sh	entry	default	bash	-	auto
 tests/lib/test_heavy_suite_slot.sh	sh	entry	default	bash	-	auto: measured 13.3s (2026-12-05, one direct run, rc 0)
 tests/lib/test_helix_work_dir.sh	sh	entry	default	bash	-	auto
-tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
 tests/lib/test_scratch_root.sh	sh	entry	default	bash	-	override: unit test of scripts/lib/scratch_root.sh in one sandbox with a getent shim (a fake passwd home) and a df shim; never touches the real home
 tests/lib/test_scratch_root_mutations.py	py	entry	heavy	python3	-	override: paired mutants of scripts/lib/scratch_root.sh and scratch_root.py (the count is held by --count and checked against docs/scripts/scratch_root.md by --check-doc), each on its own fixture copy (helper refuses a missing or equal replacement); needs a declared work-data location when TMPDIR is under the home directory
 tests/lib/test_scratch_root_py.py	py	entry	default	python3	-	override: unit test of scripts/lib/scratch_root.py (signal and exit cleanup, child processes stopped, ownership guard, exit codes) in one sandbox with a getent shim
 tests/lib/test_scratch_root_runner_mutants.py	py	entry	heavy	python3	-	override: paired mutants of the mutation RUNNER test_scratch_root_mutations.py (guard for os.kill and os.killpg, exact tag match, guard wiring, kill-record wiring, verdict logic) and of the suite's tagged_pids(), on a private mirror of the tree (the real files are never touched); each must be killed by a runner selftest, a single-mutant run ending in the exact exit code and text of its oracle, or the python suite; every kind has an unmutated control; --check-census asserts the guide census equals the manifest
+tests/lib/test_storage_budget.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_no_leak.sh	sh	entry	default	bash	-	auto
 tests/lib/test_tmp_sweep_guard.sh	sh	entry	default	bash	-	auto
 tests/net/stub_servers.py	py	excluded	-	-	-	reason: fake: stub HTTP servers the network tests dial; never a test itself
@@ -1446,6 +1462,7 @@ tests/test_cli_agent_plugins.sh	sh	entry	default	bash	-	auto
 tests/test_export_docs_formats.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
+tests/test_gate_verdict_suite.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_census_differential.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_class.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_scrub_migrate.sh	sh	entry	default	bash	-	auto

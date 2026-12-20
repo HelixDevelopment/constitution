@@ -95,7 +95,7 @@ bash scripts/gates/cm_host_limits_derived.sh [--root DIR] [--baseline FILE] [--b
 
 The default base ref (review r8 F3, extended in r9 B) is `git merge-base --octopus HEAD <trunks> <pre>`: the trunks
 are the remote `refs/remotes/<remote>/{main,master}` tips (local `main` / `master` only when no remote trunk exists);
-`<pre>` is `${CONSTITUTION_UPDATE_OLD_REF}` and `ORIG_HEAD`, each only when it is a STRICT ancestor of HEAD, so that
+`<pre>` is the `--pre-update-ref <ref>` flag (an explicit argument; the environment variable `CONSTITUTION_UPDATE_OLD_REF` is NOT read, because an older base allows more growth and an ambient value could forge a PASS) and `ORIG_HEAD`, each only when it is a STRICT ancestor of HEAD, so that
 right after a pull the comparison covers what the pull brought in. When the base is the HEAD commit and the scan itself
 found nothing, the comparison is EMPTY and the verdict is BLIND (exit 2, `BASE-IS-HEAD`), never PASS (review r9 B). A
 scan FAIL stays FAIL. When no base resolves the gate is BLIND; pass `--base-ref <ref>`, or `--no-base-ref` to skip the
