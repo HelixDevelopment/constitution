@@ -266,6 +266,7 @@ def check_object_names(sub, rest):
         ) or rest in (
             ["--show-toplevel"],
             ["--path-format=absolute", "--git-common-dir"],
+            ["--path-format=absolute", "--git-path", "info/sparse-checkout"],  # sparse_in_force (CON-537 S2b)
             [
                 "--absolute-git-dir",
                 "--path-format=absolute",
@@ -519,6 +520,7 @@ def check_git_args(args):
         # RV5-7): -z --get-regexp PATTERN, and --file .gitmodules -z --get-regexp PATTERN (that one file only)
         if (
             not (rest and rest[0] in ("--get", "--get-regexp"))
+            and rest != ["--type=bool", "--get", "core.sparseCheckout"]  # sparse_in_force (CON-537 S2b)
             and not (len(rest) == 3 and rest[:2] == ["-z", "--get-regexp"])
             and not (len(rest) == 4 and rest[:3] == ["-z", "--type=bool", "--get-regexp"])  # config_class_map (CON-537 exit-0 S1)
             and not (
@@ -2198,6 +2200,49 @@ def hidden_index_paths(r, repo, final=True):
     return hidden
 
 
+SPARSE_PATTERNS_CAP = 16 * 1024 * 1024  # a patterns file larger than this is not read: sparse state cannot be told
+
+
+def sparse_in_force(r, repo):
+    """True when sparse checkout is IN FORCE in this repository's own work tree, as git decides it: core.sparseCheckout
+    is true by git's boolean rules AND the patterns file git loads (``rev-parse --git-path info/sparse-checkout``, so a
+    linked worktree gets its own) is a readable regular file (an EMPTY file counts: git loaded an empty list). False when
+    it is off, or on without a readable patterns file (git then keeps a hand-set skip-worktree bit and WRITES the path:
+    design review con537_s2b_dn F2). None when it cannot be told (a read that does not answer, an invalid value, an
+    unreadable size). Read-only."""
+    c = r.run(repo.abspath, ["config", "--type=bool", "--get", "core.sparseCheckout"], ok=(0, 1), final=True)
+    if not c.answered:
+        return None
+    if c.rc == 1 or c.out.strip() != "true":
+        return False
+    g = r.run(repo.abspath, ["rev-parse", "--path-format=absolute", "--git-path", "info/sparse-checkout"], ok=(0,), final=True)
+    if not g.answered:
+        return None
+    path = g.out.strip()
+    if not path.startswith("/"):
+        return None
+    status, _data = fs_read(path, SPARSE_PATTERNS_CAP)
+    if status == "ok":
+        return True
+    return None if status == "too-large" else False
+
+
+def h_effective(hidden, p, forced):
+    """The ``H`` dimension of the decision table for path ``p`` (bytes) from the POST-write index tags ``hidden``
+    (hidden_index_paths: {path: tag}, None = the read did not answer) and ``forced`` (sparse_in_force). skip-worktree only
+    when the tag is S AND sparse patterns are in force: otherwise git keeps a migrated bit and still writes the path, so
+    an absent file is not 'hidden' (design review con537_s2b_dn F1/F2). Any lower-case tag (assume-unchanged, also the
+    combined 's') is assume-unchanged."""
+    if hidden is None:
+        return "unknown"
+    tag = hidden.get(p)
+    if tag is None:
+        return "normal"
+    if tag == b"S":
+        return "skip-worktree" if forced is True else "unknown"
+    return "assume-unchanged"
+
+
 def ignorecase_folds(r, repo):
     """False only when core.ignorecase is unset (git's default: names are exact) or one of the spellings of 'false' that
     git itself reads as false. Every other answer (true, yes, on, 1, 2, a valueless key, an empty value, a spelling this
@@ -2590,6 +2635,8 @@ def exit_zero_write_unfinished(r, repo, target, recs, pre_index):
 
 # CON-537 exit-0 verification S2a: the decision table, the class map applied and the checker. Pure data and functions
 # (no git, no file system); nothing calls them yet (S2b wires them), so no verdict changes. Design note section 6.
+# S2b step 1 (design review): H of a path is h_effective(), read from the tag AFTER the write and only when sparse checkout
+# is in force (sparse_in_force); the rows R3b, R4f and R3c use that H, never the tag before the write.
 EXIT0_DIMS = {"P": ("absent", "f", "x", "l", "g"), "T": ("absent", "f", "x", "l", "g"),
               "W": ("absent", "f", "x", "l", "d", "o", "u", "blocked"), "Q": ("real", "symlink", "nondir", "unreadable"),
               "I": ("same", "changed", "none", "unreliable"), "H": ("normal", "skip-worktree", "assume-unchanged", "unknown"),
