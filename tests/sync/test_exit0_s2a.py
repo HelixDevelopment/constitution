@@ -231,14 +231,14 @@ class Rules(unittest.TestCase):
             for w in DOM["W"]:
                 o = obs(P="f", T=t, W=w, I="unreliable", sub="racy", conv=False, H="unknown")
                 v = E.exit0_path_verdict(o)
-                if t == "g" and w in ("absent", "d"):
-                    continue  # placed by the gitlink rows before R6
+                if t == "g" and w == "d":
+                    continue  # R4d: a directory in place of the gitlink is done
                 if t == "absent" and w == "absent":
                     continue  # R2a: the removal is complete
                 self.assertEqual(v, "unsettled", (t, w))
                 for outcome in ("equal", "prefix", "other", "undecidable", None):
                     self.assertNotEqual(E.exit0_resolve(v, outcome), "done", (t, w, outcome))
-        left_old = obs(P="f", T="f", W="f", I="unreliable", sub="racy", conv=False)
+        left_old = obs(P="f", T="f", W="f", I="unreliable", sub="racy", conv=False, X=" M")  # the measured F1 shape
         self.assertEqual(E.exit0_resolve(E.exit0_path_verdict(left_old), "other"), "unsettled")
 
     def test_R6_unusable_timestamps_beat_racy(self):  # F-B2: the sub-reason is chosen by the caller; both flags -> nots wins

@@ -30,7 +30,7 @@ def load(path, name):
 
 # Survivors proven equivalent: name -> proof. A mutant whose result is identical on all 128000 states under the oracle's own semantics.
 EQUIVALENT = {
-    "drop-row:R3c": "R3c (H=unknown -> unsettled) falls to R6/R8: unsettled for W=absent in every state (R6 compares only a file)",
+    "drop-row:R3c": "R3c (H=unknown -> unsettled) falls to R6/R8, both unsettled for every state (R6 is unsettled for every sub-reason)",
     "drop-key:R3c:T": "R3c without T: the extra states (T absent/g, W=absent, H=unknown) are placed earlier or fall to R8/R6, unsettled",
     "drop-key:R3c:H": "R3c without H: H=normal and skip-worktree are placed by R3a/R3b above it; assume-unchanged falls to R8, unsettled",
     "drop-val:R3c:T:f": "R3c for T=f is R8 (unsettled) in every state", "drop-val:R3c:T:x": "same as T:f", "drop-val:R3c:T:l": "same as T:f",
@@ -39,8 +39,8 @@ EQUIVALENT = {
     "verdict:R6:unsettled": "same: the r6 sentinel and unsettled are one verdict until S2b; the textual mutant T03 pins the resolver",
     "drop-row:R6": "R6 dropped: I=unreliable falls to R8 (unsettled), the same verdict as r6 now (R5/R7 need I changed/none, so cannot take them)",
     "verdict:R8:r6": "r6 is unsettled, the same as R8",
-    "verdict:R0b:r6": "r6 compares only a file (W in f,x,l); R0b is W=blocked: unsettled either way",
-    "verdict:R3c:r6": "R3c is W=absent: r6 gives unsettled for a non-file, the same verdict",
+    "verdict:R0b:r6": "r6 is unsettled for every sub-reason, the same verdict as R0b",
+    "verdict:R3c:r6": "r6 is unsettled for every sub-reason, the same verdict as R3c",
 }
 
 
@@ -85,7 +85,7 @@ def part1():
                     c3[k] = tuple(y for y in want_v if y != x)
                     if c3[k]:
                         muts.append((f"drop-val:{n}:{k}:{x}", tuple(rows[:i] + [(n, c3, v)] + rows[i + 1:])))
-    surv, ok, eq_swap = [], 0, 0
+    surv, ok, eq_swap, stale = [], 0, 0, []
     # RM-DN1-02 (S2a review F5): R1 before R4a is equivalent by construction; proven here over the whole space.
     names = [r[0] for r in base]
     moved = list(base)
@@ -97,6 +97,9 @@ def part1():
     for name, tab in muts:
         if killed(tab):
             ok += 1
+            if name in EQUIVALENT:
+                print(f"  STALE EQUIVALENT entry (its mutant is killed): {name}")
+                stale.append(name)
         elif name.startswith("swap:") and disjoint_or_same(*[base[[r[0] for r in base].index(n)] for n in name.split(":")[1:]]):
             eq_swap += 1  # proven equivalent mechanically
         else:
@@ -105,7 +108,7 @@ def part1():
     print(f"part 1: {len(muts)} mutants, {ok} killed, {eq_swap} adjacent swaps proven equivalent (no state matches both rows with different verdicts), {len(surv)} other survivors, {len(surv) - len(bad)} of them proven equivalent by hand")
     for s in surv:
         print(("  EQUIVALENT " if s in EQUIVALENT else "  SURVIVOR   ") + s)
-    return not bad
+    return not bad and not stale
 
 
 MUTANTS = [
