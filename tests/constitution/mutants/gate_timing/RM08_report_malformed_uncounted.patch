@@ -1,0 +1,11 @@
+--- a/scripts/gates/gate_timing_report.py
++++ b/scripts/gates/gate_timing_report.py
+@@ -73,7 +73,7 @@
+         if why:
+             bad.append((n, why)); continue
+         rows.append(r)
+-    if bad:
++    if False:
+         for n, why in bad[:50]:
+             print("BAD|line=%d|%s" % (n, why))
+         print("BLIND gate_timing_report — %d malformed record line(s) in %s; nothing ranked "

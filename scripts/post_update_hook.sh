@@ -1536,7 +1536,7 @@ validate_constitution_rules() {
     out="$(bash "$sweep" "${args[@]}" 2>&1)" || rc=$?
     while IFS= read -r line; do
         case "$line" in
-            SWEEP\|*|SWEEP-RESULT\|*|FAIL:\ *|NOT-CHECKED\ *|AUDIT\|*) info "  $line" ;;
+            SWEEP\|*|SWEEP-RESULT\|*|FAIL:\ *|NOT-CHECKED\ *|AUDIT\|*|NOTE\ *|STORE-WRITE-FAILED\|*) info "  $line" ;;
             '') ;;
         esac
     done <<< "$out"
@@ -1551,7 +1551,7 @@ validate_constitution_rules() {
                 info "§11.4.32 sweep: PASS — every declared check ran and passed (${counts#SWEEP-RESULT|})"
             fi ;;
         1)
-            error "§11.4.32 sweep: FAIL — a rule gate reports a violation. Per §11.4.32(4) each FAIL is a Reopened/Bug item, and the new HEAD MUST NOT be treated as canonical until resolved."
+            error "§11.4.32 sweep: FAIL — a rule gate reports a violation or a check exceeded its timeout (TIMEOUT). Per §11.4.32(4) each FAIL is a Reopened/Bug item, and the new HEAD MUST NOT be treated as canonical until resolved."
             ERRORS+=("§11.4.32 sweep: FAIL (${counts#SWEEP-RESULT|}) — see the FAIL: lines above") ;;
         2)
             error "§11.4.32 sweep: BLIND — a check could not be decided, so nothing is proven (${counts#SWEEP-RESULT|})"

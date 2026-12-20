@@ -1,0 +1,10 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -357,7 +357,6 @@
+     ''|*[!0-9]*) declared="" ;;
+ esac
+ # every snapshot line must be a well-formed OK/BAD record; anything else (a broken awk) = not computable
+-if [ -n "$declared" ] && [ "$(LC_ALL=C grep -c -E "^(OK|BAD)$(printf '\037')" "$SNAP")" != "$declared" ]; then declared=""; fi
+ if [ -z "$declared" ]; then
+     printf 'BLIND verify-all-constitution-rules — the declared check count could not be computed\n'
+     printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"

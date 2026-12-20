@@ -27,7 +27,9 @@
 #   One `[ok]` / `[FAIL]` line per case + a `RESULT tests=N failures=N` line.
 #
 # ── Side-effects ─────────────────────────────────────────────────────────────
-#   mktemp fixtures only, removed on exit. The audited tree is never modified.
+#   mktemp fixtures only, removed on exit. The audited tree is never modified. XDG_STATE_HOME is pointed
+#   into the fixture dir so the sweep's per-user timing store never receives fixture records
+#   (checked by tests/constitution/test_gate_timing_no_leak.sh).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
 #   bash 4+, coreutils, the sweep under test.
@@ -63,6 +65,7 @@ expect_ne() {
 
 tmpd="$(mktemp -d)" || { printf '[FAIL] mktemp failed\n'; exit 1; }
 trap 'rm -rf -- "$tmpd"' EXIT
+export XDG_STATE_HOME="$tmpd/xdg_state"   # fixture records must not reach the real per-user timing store
 
 stub() { # <path> <exit-code>
     printf '#!/usr/bin/env bash\nprintf "STUB %%s\\n" "%s"\nexit %s\n' "$2" "$2" > "$1"

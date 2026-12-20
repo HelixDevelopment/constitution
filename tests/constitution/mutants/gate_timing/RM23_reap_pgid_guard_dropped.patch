@@ -1,0 +1,10 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -222,7 +222,6 @@
+ reap_group() {
+     local pg="${1:-}"
+     case "$pg" in ''|*[!0-9]*) return 1 ;; esac
+-    [ "$pg" -gt 1 ] || return 1
+     case "$SELF_PGID" in ''|*[!0-9]*) return 1 ;; esac
+     [ "$pg" -ne "$SELF_PGID" ] || return 1
+     [ "$pg" -ne "$$" ] || return 1
