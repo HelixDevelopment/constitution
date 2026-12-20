@@ -184,3 +184,10 @@ tag_and_release.sh	-	0b980a1a	fixed	allowlist	none	none	local	secret-ref: *) die
 tag_and_release.sh	-	50bbb072	fixed	allowlist	none	none	local	secret-ref: gtv="${target##*:}"; gt="${target%:*}"; base="${gt%:*}"; repo="${gt##*:}" # B-M2
 tag_and_release.sh	-	a350bbdd	fixed	allowlist	none	none	local	secret-ref: x_gitea="$(pub "$gtv" "${args[@]}" 2>&1 >/dev/null)"; rc=$?
 tag_and_release.sh	-	fe11a18a	fixed	allowlist	none	none	local	secret-ref: the SKIPPED-NO-TOKEN gap line names the spec's token variable ($gtv), a NAME, never a value
+tag_and_release.sh	git	206caafe	validated-data	net-allowlist	none	repo-refs	nt-timeout	
+tag_and_release.sh	git	aca222db	fixed	net-allowlist	none	none	local	
+tag_and_release.sh	git	2ca203a2	validated-data	net-allowlist	none	none	local	
+tag_and_release.sh	git	767993c7	validated-data	net-allowlist	none	none	nt-timeout	
+tag_and_release.sh	awk	767993c7	validated-data	allowlist	pipe-network-text	none	local	
+tag_and_release.sh	git	abc3e5f1	validated-data	net-allowlist	none	none	local	
+tag_and_release.sh	git	de7f7465	validated-data	net-allowlist	none	none	local	d10: the push URLs of a remote (local config read; the URLs are compared, never printed)

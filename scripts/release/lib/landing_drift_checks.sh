@@ -16,6 +16,10 @@
 #   candidate ref must still point at <head>. Results go to <evidence dir>/drift_checks.tsv
 #   (check, script, required, rc, result) and each check's output to drift_<check>.log.
 #   Returns 0 when every required check passed, 1 otherwise.
+# CON-446 round 2 (F1): the RUNNER is trusted by hash, not by where it was started. ldc_run compares the running copy of this
+#   library and of the calling script with the same paths in <base>; a mismatch is FAIL-runner-untrusted (run the copy of <base>
+#   instead). A path that <base> does not hold is new and is not compared. The caller declares itself:
+#   LDC_CALLER_FILE  the running calling script;  LDC_CALLER_PATH  its repository-relative path (both required)
 # Callbacks the caller must define before calling ldc_run:
 #   LDC_GIT   name of a function or command that runs git on <root> (the caller's hardened wrapper)
 #   LDC_LOG   name of a function that prints one progress line
@@ -28,6 +32,8 @@ DRIFT_CHECKS=(
   "gate-env-allowlist|scripts/gates/cm_gate_env_reads_allowlisted.sh|"
 )
 DRIFT_TIMEOUT=900
+LDC_SELF="${BASH_SOURCE[0]}"             # the running copy of this library (compared with the base's, ldc_runner_trusted)
+LDC_SELF_PATH=scripts/release/lib/landing_drift_checks.sh
 
 # CON-446 (producer/verifier, section 11.4.240): a check script runs from the TRUSTED BASE, never from the landing
 # candidate. The candidate is what is being judged; a candidate that carried a weakened copy of the check (or of a
@@ -38,10 +44,26 @@ DRIFT_TIMEOUT=900
 # The extraction uses `git archive`: an export-ignore line in the base's .gitattributes would leave that path out, and
 # the check then runs from the candidate only if the base does not hold the path; a base path that failed to extract
 # is FAIL-script-missing, never a pass. An unreadable base fails the whole run closed.
-ldc_cleanup() { # remove the scratch tree; safe_rm_rf refuses anything it cannot delete safely
+ldc_cleanup() { # remove the scratch tree; safe_rm_rf refuses anything it cannot delete safely, and a refusal is said (CON-446 F4)
   local d=${1:?}
   # shellcheck source=scripts/lib/safe_rm.sh
-  . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/safe_rm.sh" 2>/dev/null && safe_rm_rf "$d" 2>/dev/null || true
+  if ! . "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" && pwd)/safe_rm.sh" 2>/dev/null; then
+    "$LDC_LOG" "WARNING: cannot load safe_rm.sh; the scratch directory $d was left behind"; return 0
+  fi
+  safe_rm_rf "$d" 2>/dev/null || "$LDC_LOG" "WARNING: safe_rm_rf refused to remove the scratch directory $d; it was left behind (remove it by hand)"
+  return 0
+}
+ldc_runner_trusted() { # ldc_runner_trusted <base>: the running library and caller equal the base's copies; prints the reason on failure
+  local base=$1 f p want have
+  "$LDC_GIT" cat-file -e "$base^{commit}" 2>/dev/null || return 0   # an unreadable base is refused by ldc_trusted_tree
+  [ -n "${LDC_CALLER_FILE:-}" ] && [ -n "${LDC_CALLER_PATH:-}" ] || { printf 'the caller did not declare LDC_CALLER_FILE and LDC_CALLER_PATH'; return 1; }
+  for f in "$LDC_SELF|$LDC_SELF_PATH" "$LDC_CALLER_FILE|$LDC_CALLER_PATH"; do
+    p=${f#*|}; f=${f%%|*}
+    want="$("$LDC_GIT" rev-parse -q --verify "$base:$p" 2>/dev/null)" || continue   # not in the base: new, nothing to compare
+    have="$(git hash-object -- "$f" 2>/dev/null)" || { printf 'cannot read the running %s' "$p"; return 1; }
+    [ "$have" = "$want" ] || { printf 'the running %s differs from the copy in the base commit; run the base commit'"'"'s copy' "$p"; return 1; }
+  done
+  return 0
 }
 ldc_trusted_tree() { # ldc_trusted_tree <base> <dir>: extract <base>:scripts into <dir>; 0 on success
   local base=$1 dir=$2
@@ -54,8 +76,14 @@ ldc_trusted_tree() { # ldc_trusted_tree <base> <dir>: extract <base>:scripts int
 }
 
 ldc_run() {
-  local root=$1 base=$2 head=$3 evdir=$4 tsv spec name path args req rc res bad=0 trusted="" runfrom where
+  local root=$1 base=$2 head=$3 evdir=$4 tsv spec name path args req rc res bad=0 trusted="" runfrom where why
   tsv="$evdir/drift_checks.tsv"
+  if ! why="$(ldc_runner_trusted "$base")"; then
+    "$LDC_LOG" "drift checks refused: $why"
+    printf 'check\tscript\trequired\trc\tresult\n' > "$tsv"
+    printf 'all\t-\tyes\t-\tFAIL-runner-untrusted\n' >> "$tsv"
+    return 1
+  fi
   trusted="$(mktemp -d "${TMPDIR:-/tmp}/ldc_trusted.XXXXXX")" || { "$LDC_LOG" "cannot create the scratch directory for the trusted check scripts"; return 1; }
   : "${trusted:?}"
   if ! ldc_trusted_tree "$base" "$trusted"; then

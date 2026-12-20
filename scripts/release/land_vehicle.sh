@@ -1333,7 +1333,7 @@ state_keys() {
     || die 2 "prepare state has no valid item_id"
 }
 
-drift_checks() { LDC_GIT=g LDC_LOG=log LDC_REF=refs/heads/main ldc_run "$CLONE" "$1" "$2" "$EVIDENCE_DIR"; }
+drift_checks() { LDC_CALLER_FILE="${BASH_SOURCE[0]}" LDC_CALLER_PATH=scripts/release/land_vehicle.sh LDC_GIT=g LDC_LOG=log LDC_REF=refs/heads/main ldc_run "$CLONE" "$1" "$2" "$EVIDENCE_DIR"; }
 
 do_publish() {
   need_state

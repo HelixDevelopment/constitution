@@ -9,7 +9,7 @@
 # Class (section 11.4.289(C)): GATE-LOGIC tests. Real git and real local bare repositories; gh is a UNIT-CLASS
 # double on PATH. They prove the scripts' logic only; they are NOT live evidence against any hosting platform.
 # Usage: bash tests/release/test_con446_516_517.sh
-#   LDC_LIB=<path>  tests another copy of the drift library;  TAR_SCRIPT=<path> another copy of tag_and_release.sh
+#   LDC_LIB=<path>  tests another copy of the drift library;  TAR_SCRIPT=<path> another copy of tag_and_release.sh;  PRLC=<path> another copy of pr_landing_check.sh
 # Exit 0 all pass, 1 a case failed. Prints "RESULT: pass=N fail=M".
 set -u
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
@@ -43,9 +43,13 @@ SH
 }
 rg() { git -C "$R" "$@"; }
 rlog() { echo "$*"; }
+rg_noarchive() { if [ "${1:-}" = archive ]; then tar -c -T /dev/null; return 1; fi; git -C "$R" "$@"; }   # a git double whose `archive` fails (CON-446 F6, RM1)
 ld_run() { # ld_run: sets LRC and EV; runs ldc_run on R from BASEC to HEAD in a subshell with the library under test
-  EV="$W/ev_$$_$RANDOM"; mkdir -p "$EV"
-  ( . "$LIB"; LDC_GIT=rg LDC_LOG=rlog LDC_REF=refs/heads/main; DRIFT_TIMEOUT=60
+  # a private TMPDIR per case (CON-446 F5): the scratch-tree check counts only this case's directories
+  EV="$W/ev_$$_$RANDOM"; mkdir -p "$EV/tmp"
+  ( . "$LIB"; LDC_GIT="${LD_GITFN:-rg}" LDC_LOG=rlog LDC_REF=refs/heads/main; DRIFT_TIMEOUT=60
+    LDC_CALLER_FILE="${LD_CALLER:-$ROOT/scripts/release/pr_landing_check.sh}" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh
+    export TMPDIR="$EV/tmp"; [ -z "${LD_PATH:-}" ] || export PATH="$LD_PATH:$PATH"; [ -z "${LD_NOHOME:-}" ] || unset HOME
     [ -z "${LD_CHECKS:-}" ] || DRIFT_CHECKS=("$LD_CHECKS")
     ldc_run "$R" "$BASEC" "$(git -C "$R" rev-parse HEAD)" "$EV" ) >"$EV/out" 2>&1; LRC=$?
 }
@@ -74,10 +78,45 @@ grep -q 'new check, not in the base' "$EV/out" 2>/dev/null && ok "L6 the log say
 LD_CHECKS=""
 # L7 the trusted scratch tree is removed and the clone stays clean
 ld_mk l7; ld_run; chk "L7 clone stays clean" "$(git -C "$R" status --porcelain)" ""
-chk "L7 no scratch tree left behind" "$(ls -d "${TMPDIR:-/tmp}"/ldc_trusted.* 2>/dev/null | wc -l | tr -d ' ')" 0
+chk "L7 no scratch tree left behind" "$(ls -d "$EV"/tmp/ldc_trusted.* 2>/dev/null | wc -l | tr -d ' ')" 0
 # L8 an unreadable base (not a commit) fails closed instead of running anything
 ld_mk l8; BASEC=0000000000000000000000000000000000000000; ld_run
 chk "L8 unreadable base: rc 1" "$LRC" 1
+
+# --- round 2 (review r1a F1, F4, F5, F6)
+# L9 (F1 RED) the RUNNING library is a weakened copy of the base's: refused, whatever it would have judged
+ld_mk l9; mkdir -p "$R/scripts/release/lib"; cp "$LIB" "$R/scripts/release/lib/landing_drift_checks.sh"
+( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m addlib ); BASEC="$(git -C "$R" rev-parse HEAD)"
+ld_run; chk "L9 running library equals the base copy: rc 0" "$LRC" 0   # control: the needle can pass
+LIB_SAVE="$LIB"; sed 's/^DRIFT_TIMEOUT=900$/DRIFT_TIMEOUT=900 # weakened/' "$LIB" >"$W/weak_lib.sh"; LIB="$W/weak_lib.sh"
+ld_run; chk "L9 weakened running library: rc 1" "$LRC" 1; chk "L9 row FAIL-runner-untrusted" "$(ld_row all)" FAIL-runner-untrusted
+LIB="$LIB_SAVE"
+# L10 (F1 RED) the CALLING script is a weakened copy of the base's
+ld_mk l10; mkdir -p "$R/scripts/release"; cp "$ROOT/scripts/release/pr_landing_check.sh" "$R/scripts/release/pr_landing_check.sh"
+( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m addcaller ); BASEC="$(git -C "$R" rev-parse HEAD)"
+ld_run; chk "L10 caller equals the base copy: rc 0" "$LRC" 0
+{ cat "$ROOT/scripts/release/pr_landing_check.sh"; echo '# weakened'; } >"$W/weak_caller.sh"; LD_CALLER="$W/weak_caller.sh" ld_run
+chk "L10 weakened calling script: rc 1" "$LRC" 1; chk "L10 row FAIL-runner-untrusted" "$(ld_row all)" FAIL-runner-untrusted
+# L11 (F1) a caller that does not declare itself is refused (fail closed)
+ld_mk l11; EV="$W/ev_l11"; mkdir -p "$EV"; ( . "$LIB"; LDC_GIT=rg LDC_LOG=rlog LDC_REF=refs/heads/main; unset LDC_CALLER_FILE LDC_CALLER_PATH
+  ldc_run "$R" "$BASEC" "$(git -C "$R" rev-parse HEAD)" "$EV" ) >"$EV/out" 2>&1; chk "L11 undeclared caller: rc 1" "$?" 1
+chk "L11 row FAIL-runner-untrusted" "$(ld_row all)" FAIL-runner-untrusted
+grep -q 'did not declare' "$EV/out" && ok "L11 the reason names the missing declaration" || bad "L11 the reason names the missing declaration"
+# L12 (F4 RED) a safe_rm_rf refusal (HOME unset) is said, not swallowed
+ld_mk l12; LD_NOHOME=1 ld_run; grep -q 'safe_rm_rf refused to remove the scratch directory' "$EV/out" && ok "L12 the refusal is logged" || bad "L12 the refusal is logged"
+# L13 (F6 RM3) the base export-ignores the check script: FAIL-script-missing, the candidate copy is never run
+ld_mk l13; printf 'scripts/badges/** export-ignore\n' >"$R/.gitattributes"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m ign ); BASEC="$(git -C "$R" rev-parse HEAD)"
+: >"$R/STALE"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m stale ); ld_run
+chk "L13 base export-ignores the check: rc 1" "$LRC" 1; chk "L13 row FAIL-script-missing" "$(ld_row badges)" FAIL-script-missing
+# L14 (F6 RM1) git archive fails: the base cannot be extracted, FAIL-trusted-base-unreadable
+ld_mk l14; LD_GITFN=rg_noarchive ld_run; chk "L14 archive fails: rc 1" "$LRC" 1; chk "L14 row FAIL-trusted-base-unreadable" "$(ld_row all)" FAIL-trusted-base-unreadable
+# L15 (F6 RM2) tar fails (a tar double that drains stdin and exits 1)
+mkdir -p "$W/tarbin"; printf '#!/bin/sh\ncat >/dev/null\nexit 1\n' >"$W/tarbin/tar"; chmod +x "$W/tarbin/tar"
+ld_mk l15; LD_PATH="$W/tarbin" ld_run; chk "L15 tar fails: rc 1" "$LRC" 1; chk "L15 row FAIL-trusted-base-unreadable" "$(ld_row all)" FAIL-trusted-base-unreadable
+# L16 (F1) pr_landing_check: --base and --head with no common history are refused (a PR head cannot supply its own "main")
+ld_mk l16; ( cd "$R" && git switch -q --orphan other && printf x >f && "${G[@]}" add f && "${G[@]}" commit -q -m orphan )
+out="$(bash "${PRLC:-$ROOT/scripts/release/pr_landing_check.sh}" --repo "$R" --base "$BASEC" --head other --evidence-dir "$W/ev_l16" 2>&1)"; chk "L16 unrelated base and head: exit 1" "$?" 1
+printf '%s\n' "$out" | grep -q 'share no history' && ok "L16 the reason is named" || bad "L16 the reason is named"
 
 # ======================================================================= CON-516 / CON-517
 TAG=fixture-v9.1
@@ -104,7 +143,7 @@ mk() {
   REL="$(git -C "$D/w" rev-parse HEAD)"; BASE="$(git -C "$D/w" rev-parse HEAD~1)"
 }
 reject_main() { printf '#!/bin/sh\n[ "$1" = refs/heads/main ] && { echo rejected >&2; exit 1; }\nexit 0\n' >"$1/hooks/update"; chmod +x "$1/hooks/update"; }
-run() { OUT="$(cd "$D/w" && PATH="$W/bin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check "$@" 2>&1)"; RC=$?; }
+run() { OUT="$(cd "$D/w" && GIT_SSH_COMMAND="${SSHCMD:-false}" PATH="$W/bin:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check "$@" 2>&1)"; RC=$?; }
 rmain() { git --git-dir="$D/$1.git" rev-parse -q --verify refs/heads/main 2>/dev/null || echo -; }
 rtag()  { git --git-dir="$D/$1.git" rev-parse -q --verify "refs/tags/$TAG^{commit}" 2>/dev/null || echo -; }
 lastw() { printf '%s\n' "$OUT" | tail -n 1 | cut -d' ' -f1-2; }
@@ -125,8 +164,36 @@ chk "P3 fetch repository untouched" "$(rtag F)" -
 # P4 (CON-516 RED) two push URLs, one refuses main: the read-back must cover EVERY push URL
 mk p4; reject_main "$D/P2.git"; git -C "$D/w" remote set-url r1 "$D/P.git"; git -C "$D/w" remote set-url --push r1 "$D/P.git"; git -C "$D/w" remote set-url --add --push r1 "$D/P2.git"; run
 chk "P4 one of two push URLs refused: exit 1" "$RC" 1; chk "P4 second push repository has no tag" "$(rtag P2)" -
-# (A different tag object or a moved main on the PUSH side is refused by git push itself - a non-fast-forward update -
-# so the run still fails; the preflight reads the fetch URL only, which a dry run needs to stay offline.)
+# P5 (CON-516 F2 RED) the PUSH url's main diverged while the fetch url is clean: the preflight refuses before any write,
+# in the real run AND in the dry run
+mk p5; ( cd "$D/w" && git switch -q --detach HEAD~1 && printf x >other && "${G[@]}" add other && "${G[@]}" commit -q -m diverge && "${G[@]}" push -q "$D/P.git" HEAD:refs/heads/main && git switch -q --detach "$REL" )
+git -C "$D/w" remote set-url --push r1 "$D/P.git"; run --dry-run
+chk "P5 dry run, push-side main diverged: exit 1" "$RC" 1
+run; chk "P5 real run, push-side main diverged: exit 1" "$RC" 1; chk "P5 nothing pushed to r2" "$(rtag r2)" -
+printf '%s\n' "$OUT" | grep -q 'PUSH r1 atomic ok' && bad "P5 no push attempted" || ok "P5 no push attempted"
+# P6 (CON-516 F2 RED) the PUSH url already holds a DIFFERENT tag object of the same name: refused before any write
+mk p6; ( cd "$D/w" && "${G[@]}" tag -a "$TAG" -m t "$REL" ); git -C "$D/w" remote set-url --push r1 "$D/P.git"
+( cd "$D/w" && "${G[@]}" push -q "$D/P.git" "$REL:refs/heads/main" && "${G[@]}" tag -a other-t -m other "$REL" && "${G[@]}" push -q "$D/P.git" "refs/tags/other-t:refs/tags/$TAG" )
+run --dry-run; chk "P6 dry run, push-side tag differs: exit 1" "$RC" 1
+run; chk "P6 real run, push-side tag differs: exit 1" "$RC" 1; chk "P6 nothing pushed to r2" "$(rtag r2)" -
+# P7 (F6 RM7) a second push url that cannot be read: the remote is NOT ok (never judged by the reachable url only)
+mk p7; git -C "$D/w" remote set-url --push r1 "$D/P.git"; git -C "$D/w" remote set-url --add --push r1 "$D/does-not-exist.git"; run
+chk "P7 one push url unreadable: exit 1" "$RC" 1
+# P9 (F2) a dry run with an unreadable push url is a gap (exit 5), never OK; the real run aborts (P7)
+mk p9; git -C "$D/w" remote set-url --push r1 "$D/does-not-exist.git"; run --dry-run
+chk "P9 dry run, push url unreadable: exit 5" "$RC" 5
+printf '%s\n' "$OUT" | grep -q 'WOULD-GAP PUSH-URL-UNREADABLE' && ok "P9 a would-gap line names it" || bad "P9 a would-gap line names it"
+# P7b (F6 RM7, remote_state itself) the preflight passes, then the second push url disappears while the first push runs (a
+# post-receive hook of the first repository renames the second away): the read-back must not judge by the first url alone
+mk p7b; printf '#!/bin/sh\nmv "%s" "%s"\n' "$D/P2.git" "$D/P2.gone" >"$D/P.git/hooks/post-receive"; chmod +x "$D/P.git/hooks/post-receive"
+git -C "$D/w" remote set-url --push r1 "$D/P.git"; git -C "$D/w" remote set-url --add --push r1 "$D/P2.git"; run
+chk "P7b second push url vanished during the push: exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q 'VERIFY r1 MISMATCH' && ok "P7b r1 reads as MISMATCH" || bad "P7b r1 reads as MISMATCH"
+# P8 (F6 RM17) tag-only split: both push urls show main == release, only one has the tag (the other refuses tags)
+mk p8; ( cd "$D/w" && "${G[@]}" push -q "$D/P2.git" "$REL:refs/heads/main" ); printf '#!/bin/sh\ncase "$1" in refs/tags/*) echo no >&2; exit 1;; esac\nexit 0\n' >"$D/P2.git/hooks/update"; chmod +x "$D/P2.git/hooks/update"
+git -C "$D/w" remote set-url --push r1 "$D/P.git"; git -C "$D/w" remote set-url --add --push r1 "$D/P2.git"; run
+chk "P8 tag-only split: exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q 'MISMATCH.*SPLIT' && ok "P8 reads as SPLIT" || bad "P8 reads as SPLIT"
 
 # D1 (CON-517 RED) two remotes on github.com URLs and gh not authenticated: the repository-id de-duplication is
 # UNCONFIRMED, so the dry run must not say OK (exit 5 GAPS, a gap line names it)
@@ -144,4 +211,14 @@ chk "D3 duplicate repository: exit 1" "$RC" 1
 mk d4; git -C "$D/w" remote set-url --push r1 "$D/P.git"; run --release github:r1:acc/one --dry-run
 chk "D4 gh unauthenticated release leg: exit 5" "$RC" 5
 
+# D5 (CON-517 F3 RED) the REAL run with an unconfirmed id de-duplication ends GAPS (exit 5), never RESULT: OK. The push urls
+# are github.com ssh urls whose transport is a local ssh double (a script that runs the requested git-upload-pack or
+# git-receive-pack against local bare repositories under a directory): a real git transport, no network. gh is the unit-class
+# double (unauthenticated), so the repository-id check cannot be completed.
+mk d5; mkdir -p "$D/gh/acc"; ln -s "$D/P.git" "$D/gh/acc/one.git"; ln -s "$D/P2.git" "$D/gh/acc/two.git"
+git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/two.git'
+printf '#!/bin/sh\nfor a; do last=$a; done\ncd %s && exec sh -c "$last"\n' "$D/gh" >"$W/bin/fakessh"; chmod +x "$W/bin/fakessh"
+SSHCMD="$W/bin/fakessh" run; chk "D5 real run, id check unconfirmed: exit 5" "$RC" 5; chk "D5 RESULT GAPS" "$(lastw)" "RESULT: GAPS"
+printf '%s\n' "$OUT" | grep -q 'RESULT: OK' && bad "D5 never RESULT: OK" || ok "D5 never RESULT: OK"
+chk "D5 the push really happened (tag on the github-url repository)" "$(rtag P)" "$REL"
 echo "RESULT: pass=$pass fail=$fail"; [ "$fail" -eq 0 ]

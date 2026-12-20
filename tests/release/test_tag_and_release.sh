@@ -111,7 +111,7 @@ reject_main() { # bare-repo path : per-ref update hook that refuses ONLY refs/he
   chmod +x "$1/hooks/update"
 }
 run() { # run the script in $D/w with extra args; sets RC and OUT
-  OUT="$(cd "$D/w" && PATH="$W/bin:$PATH" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" \
+  OUT="$(cd "$D/w" && GIT_SSH_COMMAND=false PATH="$W/bin:$PATH" STUB_LOG="$D/stub.log" STUB_STATE="$D/stub.state" \
          bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check "$@" 2>&1)"; RC=$?
 }
 rmain() { git --git-dir="$D/$1.git" rev-parse -q --verify refs/heads/main 2>/dev/null || echo -; }
@@ -885,7 +885,10 @@ mk rh13; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; gi
 chk "RH13 one GitHub repository id behind two URLs: exit 1" "$RC" 1
 outhas "RH13 ABORT names both remotes and the id" '^ABORT remotes r1 and r2 push to the same GitHub repository \(id 42;'
 mk rh13b; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/two.git'; run --dry-run
-chk "RH13 control: two GitHub repository ids: exit 0" "$RC" 0
+# CON-516 round 2: the github push URLs cannot be read offline (ssh is `false` here), so even the control is a gap (exit 5), never OK
+chk "RH13 control: two GitHub repository ids, push side unreadable offline: exit 5" "$RC" 5
+outhas "RH13 control: the push-side gap is named" 'WOULD-GAP PUSH-URL-UNREADABLE'
+printf '%s\n' "$OUT" | grep -q 'same GitHub repository' && bad "RH13 control: no duplicate-id abort" || ok "RH13 control: no duplicate-id abort"
 # RH14 (D10) gh not authenticated: the id check is UNCONFIRMED (said so), the URL check still applies, the run goes on
 mk rh14; echo 'GH_AUTH=fail' >>"$W/.stubenv"; git -C "$D/w" config remote.r1.pushurl 'git@github.com:acc/one.git'; git -C "$D/w" config remote.r2.pushurl 'git@github.com:acc/alias.git'; run --dry-run
 chk "RH14 exit 5 (CON-517: an unconfirmed id check is a gap, not OK)" "$RC" 5; outhas "RH14 id check UNCONFIRMED" '^INFO GitHub remote identity by repository id UNCONFIRMED '

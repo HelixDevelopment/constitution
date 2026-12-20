@@ -97,6 +97,10 @@ g() {
 }
 { g cat-file -e "$base^{commit}" && g cat-file -e "$head^{commit}"; } || blind "the temporary clone cannot read base and head"
 
+# CON-446 round 2 (F1): --base is the caller's claim of what main is. Read it from the forge's main, never from the PR (the
+# script cannot tell the two apart); it must at least share history with the head, and the drift-check runner compares the
+# running library and this script with the base's own copies (FAIL-runner-untrusted on a mismatch).
+g merge-base "$base" "$head" >/dev/null 2>&1 || fail "base $base and head $head share no history (--base must be the forge's main)"
 form=""
 if [ "$base" = "$head" ] || g merge-base --is-ancestor "$base" "$head"; then
   if [ "$FORM" = merge-commit ] && [ "$base" != "$head" ]; then form=merge-commit; else form=fast-forward; fi
@@ -120,7 +124,7 @@ printf 'base\t%s\nhead\t%s\nform\t%s\ncandidate\t%s\ncandidate_tree\t%s\ncandida
   "$base" "$head" "$form" "$cand" "$(g rev-parse "$cand^{tree}")" "$(g log -1 --format=%P "$cand")" > "$EVIDENCE_DIR/candidate.txt"
 log "base $base, head $head, form $form, candidate $cand"
 
-if LDC_GIT=g LDC_LOG=log LDC_REF=HEAD ldc_run "$CL" "$base" "$cand" "$EVIDENCE_DIR"; then
+if LDC_CALLER_FILE="$HERE/pr_landing_check.sh" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh LDC_GIT=g LDC_LOG=log LDC_REF=HEAD ldc_run "$CL" "$base" "$cand" "$EVIDENCE_DIR"; then
   log "every required drift check passed (see $EVIDENCE_DIR/drift_checks.tsv)"
   end PASS 0
 fi
