@@ -21,7 +21,8 @@ trap cleanup EXIT; trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TER
 mkdir -p "$W/home"
 env -i PATH=/usr/bin:/bin HOME="$W/home" nice -n 15 bash "$CEN" --root "$ROOT" >"$W/census" 2>"$W/err" </dev/null; rc=$?
 [ "$rc" = 0 ] && ok "the census runs (rc 0, $(wc -l <"$W/census") rows)" || bad "the census rc=$rc: $(head -3 "$W/err")"
-awk -F'\t' '$3=="FAIL"' "$W/census" | sort >"$W/fails"
+awk -F'\t' '$3=="FAIL"' "$W/census" | LC_ALL=C sort >"$W/fails"  # byte-order sort: the frozen file is C-sorted, so the result never depends on the caller's locale (section 11.4.50)
+LC_ALL=C sort -c "$HERE/evidence_structure_expected_red.txt" 2>/dev/null && ok "the frozen expected red file is C-sorted" || bad "the frozen expected red file is not C-sorted (regenerate it with LC_ALL=C sort)"
 if cmp -s "$W/fails" "$HERE/evidence_structure_expected_red.txt"; then ok "the engine FAIL rows equal the frozen expected red set ($(wc -l <"$W/fails") rows: release_all.sh still reads evidence raw)"
 else bad "FAIL rows differ from the frozen set: $(diff "$W/fails" "$HERE/evidence_structure_expected_red.txt" | head -6)"; fi
 n="$(awk -F'\t' '$3=="FAIL" && $1!="scripts/release/release_all.sh"' "$W/census" | wc -l)"
