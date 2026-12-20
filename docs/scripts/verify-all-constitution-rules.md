@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-05 |
 | Last modified | 2026-12-19T16:00:00Z |
 | Status | active |
@@ -72,6 +72,13 @@ content rather than by that script name. The registry row records the
 substitution; the anchor text still names a path that is absent. Correcting the
 anchor text is a governance edit and is reported to the conductor rather than
 made silently here.
+
+### `--pre-update-ref <id>` and the `@PRE_UPDATE_REF@` args token
+
+`--pre-update-ref <full 40/64-hex id>` names the constitution commit before the update being validated; the post-update hook passes the
+old commit of the range it already validated (STEP 5e). The sweep forwards it only to registry rows whose args column carries the token
+`@PRE_UPDATE_REF@` (today `CM-HOST-LIMITS-DERIVED`: `--pre-update-ref @PRE_UPDATE_REF@`); with no id the token and its flag are dropped from
+the row's args. Anything that is not a full hex id is a usage error (exit 4). Test: `tests/gates/test_pre_update_ref_forwarding.sh`.
 
 ## Prerequisites
 

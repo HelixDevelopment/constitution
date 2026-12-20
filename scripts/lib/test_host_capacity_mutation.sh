@@ -152,9 +152,10 @@ done
 xm="$here/test_host_capacity_xmuts.py"
 nx="$(python3 "$xm" count)" || { echo "BROKEN  exact-text mutant table unreadable"; broken=$((broken+1)); nx=0; }
 for ((xi = 0; xi < nx; xi++)); do
-  name="$(python3 "$xm" name "$xi")"
+  name="$(python3 "$xm" name "$xi")" || { echo "BROKEN  exact-text mutant $xi has no readable name"; broken=$((broken+1)); continue; }   # the status of the name lookup is consumed (a failed lookup is BROKEN, not a blank name)
   cp "$lib" "$sb/lib.sh"
-  if ! python3 "$xm" apply "$xi" "$sb/lib.sh" || cmp -s "$lib" "$sb/lib.sh"; then echo "BROKEN  $name"; broken=$((broken+1)); continue; fi
+  python3 "$xm" apply "$xi" "$sb/lib.sh" || { echo "BROKEN  $name"; broken=$((broken+1)); continue; }   # the apply status is consumed by this ||
+  if cmp -s "$lib" "$sb/lib.sh"; then echo "BROKEN  $name"; broken=$((broken+1)); continue; fi
   HC_PROPERTY_SHELLS=bash timeout -k 5 "$bound" bash "$test" --lib "$sb/lib.sh" >/dev/null 2>&1; rc=$?   # host-limit: test-fixture grace before the kill signal
   judge "$name" "$rc"
 done

@@ -2,9 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-20 |
-| Status | open items; none closed by this change |
+| Status | one open item (ORIG-HEAD, pre-existing); F4-F5 resolved; round-2 findings R2-1 and R2-2 resolved; the two ids below are placeholders, not yet tracker items |
+
+Both ids in this file (`CON-PENDING-MAIN-GATES-ORIG-HEAD`, `CON-PENDING-MAIN-GATES-F4-F5`) are placeholder ids used as `Roadmap-Item:` trailers; neither is a tracked workable item yet (review round 2, R2-4). Filing them is owed.
 
 Items recorded by the round-2 fix of branch `task/main-gates-m1-m2` (review round 1: `/mnt/DATA7TB/claude-tmp/reviews/m1m2_r1/report.md`).
 
@@ -28,6 +30,11 @@ Two tracked files have no honest census row without raising the excluded ceiling
 Both would be `excluded` with `reason: tool: ...`; that needs the excluded-ratchet raise plus `--accept-excluded-change <reviewer>`. Until the
 operator decides (raise the ceiling, or give each a safe bare mode, or remove them), their rows are NOT in `config/full_suite_manifest.tsv`
 and `--verify-manifest` reports exactly these two census files without a row (exit 3).
+
+## Review round 2 findings, resolved in round 4
+
+- R2-1: the three tool members (`mutant_check_RC.sh`, `gate_verdict_mutants.sh`, `test_host_capacity_xmuts.py`) were still planned as their own units under `--include-heavy`, where a bare run is a FAIL, because the covering scripts discarded each invocation's exit status in the runner's shell model (`echo $? >file`, an unconsumed `name="$(...)"`, `if ! cmd || cmp`). The covers now consume the status (`rc_<case>=$?` then a deciding test; `|| { ...; continue; }`); `tests/gates/test_full_suite_tool_members_not_alone.sh` asserts, with the runner's own `discarded_members()`, that none of them is discarded in either mode, with two paired mutants.
+- R2-2: `scripts/post_update_hook.sh` STEP 5e now passes the validated old commit of the update range as `--pre-update-ref` to the sweep, which forwards it to rows that carry the token `@PRE_UPDATE_REF@` in their args column (CM-HOST-LIMITS-DERIVED). The gate still never reads `CONSTITUTION_UPDATE_OLD_REF`. Test: `tests/gates/test_pre_update_ref_forwarding.sh`.
 
 ## Suggested follow-up (review gap note)
 
