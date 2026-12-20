@@ -242,3 +242,38 @@ Review report: NO-GO on two regressions of the gate-verdict surface; both fixed 
 - FU-2 docstring and hint text, FU-3 count pin (151), FU-4 (above), FU-5 docstring: done. FU-1 closes with the tests.
 - Not closed: the note site of the next run (`commit_present(..., final=True)` at the target-object-absent note) has no
   test that drives a stop signal through the whole run; the change is a one-argument pass-through.
+
+## S2b: the exit-0 decision table decides the verdict (design note, tracked; round 2 of the independent review)
+
+This section is the tracked design note of CON-537 S2b (commits d850ba09, bb945fd8 and the round-2 fix); it replaces the
+untracked review working note the engine docstrings used to cite (section 11.4.215).
+
+Rules (D1, D2, D3), as implemented in `exit_zero_table_verdict` and `compare_pre_verdict` of `scripts/sync/sync_all_upstreams.py`:
+
+- D1 / R3b / R4f: for a path with W=absent, H is skip-worktree only if the post-write tag is `S` AND sparse checkout is in force
+  (`h_effective`); the Q=missing to real mapping happens only for such a path whose parent is still missing and whose pre-write
+  tag is `S` or which the target adds. Any other missing parent stays unsettled.
+- D2: the verdict `write_settled` returns for exit 0 is the table's (`done` only). The old predicate
+  `exit_zero_write_unfinished` runs only when no pre-write snapshot exists.
+- D3 / R6 (racy pre-write leaf, no filter program configured, W read by the no-follow walk): RT = the target blob rendered
+  under the TARGET commit's attributes (`--attr-source`), RP = the pre-write blob under the pre-write commit's. Untracked or
+  ignored `.gitattributes` on the chain, or a tracked one whose own verdict is not done: unsettled. (class, bytes) equal to
+  the target's rendering: done. Equal to the pre-write rendering or to the pre-write raw blob: failed. A strict prefix of the
+  target's rendering: failed. Anything else: unsettled, never done. A pre-write leaf OLDER than the racy window (2 s, newer of
+  mtime and ctime) is compared by identity (same stat tuple = the file was not replaced = failed).
+
+Round 2 (review `con537_s2b`, NO-GO on proof, not on behaviour):
+
+- F1: tests for pre-write files aged past the window (`D3Aged`): a real exit-0 `git checkout` that cannot unlink the old file
+  leaves it in place for content, mode, delete and type changes; never done, verdict failed. Mutants R12 (identity always
+  changed) and R16 (always same) added and killed.
+- F2: the racy class of every test is FORCED (mtime one hour ahead, so the age is negative whatever the load) and ASSERTED from
+  the snapshot's own `racy` flag; the aged class is asserted the same way.
+- F3: X1 is NOT equivalent (a racy update of a tracked `.gitattributes` is refused because the file is in its own chain); it is
+  pinned by `test_D3_23`. F4 (that false refusal, safe direction) stays a follow-up: CON-PENDING-CON537-S2B-F4.
+- F5: R15 (the raw pre blob left in place) is reachable by a real exit-0 write when the index records the raw file's stat
+  (`test_F5_raw_blob_left_in_place_is_failed_not_done`). F6: R7 (unanswered target-tree read) is pinned at table level.
+- F7: `tests/sync/test_faults.sh` forces the update's files racy in every run, checks that a second control run makes the same
+  calls, and fails a fault run whose faulted call is not the control's call at that index.
+- Follow-ups kept: F8 (cache sentinel), F4 above, CON-PENDING-CON537-S2B-SNAPSHOT-NONE, -MARKER-RECHECK, -STAGEPIN-UNRESOLVED-PARENT,
+  -R6-PREENTRY-COMPARE, -S2A-F8-ORACLE-INDEPENDENCE, S2B-F11 (D1 false refusal when git recreates the parent), S3/S4.

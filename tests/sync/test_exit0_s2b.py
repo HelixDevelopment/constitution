@@ -17,6 +17,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import time
 import types
 import unittest
 
@@ -93,7 +94,45 @@ def two_commits(files1, files2, config=()):
     return d, c1, c2
 
 
-def pre_facts(d, c2):
+FUTURE_S = 3600  # a pre-write stamp this far ahead of now: its age is negative, so it is racy whatever the load (F2)
+
+
+def _work_files(d):
+    for root, dirs, files in os.walk(d):
+        dirs[:] = [x for x in dirs if x != ".git"]
+        for f in files:
+            yield os.path.join(root, f)
+
+
+def make_racy(d):
+    """Force every work-tree file (and link) to a pre-write stamp in the future: is_racy(age) is True for ever, not only
+    while the fixture is fast (F2). Done before the snapshot."""
+    t = time.time() + FUTURE_S
+    for f in _work_files(d):
+        os.utime(f, (t, t), follow_symlinks=False)
+
+
+def age_out(d, margin=0.4):
+    """Make every work-tree file older than the racy window by BOTH stamps: mtime set back, then wait until the newer of
+    mtime and ctime (ctime cannot be set) is older than the window plus a margin (F1)."""
+    past = time.time() - 60
+    newest = 0.0
+    for f in _work_files(d):
+        os.utime(f, (past, past), follow_symlinks=False)
+        st = os.lstat(f)
+        newest = max(newest, st.st_ctime, st.st_mtime)
+    wait = newest + E.RACY_WINDOW_NS / 1e9 + margin - time.time()
+    if wait > 0:
+        time.sleep(wait)
+
+
+def pre_facts(d, c2, age="racy"):
+    """The pre-write facts as write_git takes them. ``age`` "racy" forces every pre-write file racy, "aged" makes every one
+    older than the racy window; each is ASSERTED from the snapshot's own flag, so a test cannot change class with the load."""
+    if age == "racy":
+        make_racy(d)
+    elif age == "aged":
+        age_out(d)
     r, repo = runner(), types.SimpleNamespace(abspath=d, rec={})
     pre_index = git(d, "ls-files", "-s", "-z").stdout.decode()
     head0 = sha_of(d)
@@ -104,13 +143,16 @@ def pre_facts(d, c2):
         tags.append({})
     snap = E.snapshot_before_write(r, repo, pre_index, c2)
     assert snap is not None
+    if age in ("racy", "aged"):
+        seen = [bool(sp["racy"]) for sp in snap["paths"].values() if isinstance(sp.get("leaf"), tuple)]
+        assert all(x == (age == "racy") for x in seen), ("fixture is not %s" % age, seen)
     return r, repo, pre_index, head0, tags[0], snap
 
 
-def drive(d, c2, write=None, after=None):
+def drive(d, c2, write=None, after=None, age="racy"):
     """-> (write_settled bool, table verdict dict). ``write`` replaces the default 'git checkout --detach c2' (it returns
-    nothing); ``after`` plays what went wrong afterwards."""
-    r, repo, pre_index, head0, tags, snap = pre_facts(d, c2)
+    nothing); ``after`` plays what went wrong afterwards. ``age``: see pre_facts (the pre-write class is forced and asserted)."""
+    r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, age)
     if write:
         write()
     else:
@@ -304,6 +346,16 @@ class D3Racy(unittest.TestCase):
         self.assertFalse(ok, t)
         self.assertEqual(t["verdict"], "unsettled", t)
 
+    def test_D3_23_racy_change_of_a_tracked_attribute_file_is_unsettled_stated_limit_F4(self):
+        # F3/F4 (round-2 review): attr_chain('.gitattributes') includes the file itself, whose own verdict is still pending
+        # when attr_done is built, so a correct racy update of a tracked .gitattributes is refused (unsettled): a false
+        # refusal in the SAFE direction, tracked as CON-PENDING-CON537-S2B-F4. This pins today's behaviour (and kills X1).
+        d, c1, c2 = two_commits({".gitattributes": b"# one\n", "a.txt": b"one\n"}, {".gitattributes": b"# two\n", "a.txt": b"two\n"})
+        ok, t = drive(d, c2)
+        self.assertEqual(open(os.path.join(d, ".gitattributes"), "rb").read(), b"# two\n")  # git did write it
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "unsettled", t)
+
     def test_D3_12_unreliable_shapes_never_compare(self):
         o = {"P": "f", "T": "f", "W": "f", "Q": "real", "I": "unreliable", "H": "normal", "X": "none", "C": "no", "sub": "racy",
              "conv": False, "cmap": (True, True), "in_a": True}
@@ -357,6 +409,108 @@ class D3Racy(unittest.TestCase):
         d, c1, c2 = two_commits({"a.txt": b"one\n", "b.txt": b"x\n"}, {"a.txt": b"two\n", "b.txt": b"y\n"})
         ok, t = drive(d, c2, after=lambda: put(d, "b.txt", b"x\n"))
         self.assertFalse(ok, t)
+
+
+class _NoTree(E.Runner if hasattr(E, "Runner") else object):
+    """A runner that answers every read except 'git ls-tree' (F6/R7: the final tree read gets no answer)."""
+
+    def run(self, cwd, args, **kw):
+        if args and args[0] == "ls-tree":
+            return E.GitResult(False, 128, "", "", "stub: no answer")
+        return super().run(cwd, args, **kw)
+
+
+@unittest.skipIf(IS_ROOT, "needs a non-root user (permission tricks)")
+@unittest.skipUnless(WIRED, "table not wired")
+class D3Aged(unittest.TestCase):
+    """F1: the usual production case, every pre-write file OLDER than the racy window (asserted from the snapshot, drive age
+    "aged"). A real exit-0 'git checkout' that could not replace the file ('unable to unlink old', read-only parent) leaves
+    the OLD file in place: never done, whatever the load. Each case also runs once with the pre-write files forced racy."""
+
+    CASES = {
+        "modify": ({"a/x.txt": b"one\n", "k": b"k\n"}, {"a/x.txt": b"two\n"}),
+        "mode": ({"a/s.sh": (b"e\n", 0o644), "k": b"k\n"}, {"a/s.sh": (b"e\n", 0o755)}),
+        "delete": ({"a/x.txt": b"one\n", "k": b"k\n"}, {"a/x.txt": None}),
+        "type": ({"a/x.txt": b"one\n", "k": b"k\n"}, "symlink"),
+    }
+
+    def build(self, name):
+        f1, f2 = self.CASES[name]
+        if f2 != "symlink":
+            return two_commits(f1, f2)
+        d = new_repo()
+        put(d, "a/x.txt", b"one\n")
+        put(d, "k", b"k\n")
+        c1 = commit(d, "c1")
+        os.remove(os.path.join(d, "a", "x.txt"))
+        os.symlink("elsewhere", os.path.join(d, "a", "x.txt"))
+        c2 = commit(d, "c2")
+        git(d, "checkout", "-q", "--detach", c1)
+        return d, c1, c2
+
+    def ro_write(self, d, c2):
+        a = os.path.join(d, "a")
+
+        def w():
+            os.chmod(a, 0o555)
+            try:
+                p = git(d, "checkout", "--quiet", "--detach", c2, check=False)
+            finally:
+                os.chmod(a, 0o755)
+            self.assertEqual(p.returncode, 0, p.stderr)  # the premise: git says exit 0 while the old file stays
+            self.assertIn(b"unable to unlink", p.stderr)
+
+        return w
+
+    def test_F1_old_file_left_in_place_after_exit_0_is_never_done(self):
+        for age in ("aged", "racy"):
+            for name in self.CASES:
+                with self.subTest(age=age, case=name):
+                    d, c1, c2 = self.build(name)
+                    ok, t = drive(d, c2, write=self.ro_write(d, c2), age=age)
+                    self.assertFalse(ok, t)
+                    self.assertNotEqual(t["verdict"], "done", t)
+                    if age == "aged":
+                        self.assertEqual(t["verdict"], "failed", t)  # the identity is the same: the old file is still there
+
+    def test_F1_control_the_same_updates_written_correctly_are_done(self):
+        for age in ("aged", "racy"):
+            for name in self.CASES:
+                with self.subTest(age=age, case=name):
+                    d, c1, c2 = self.build(name)
+                    ok, t = drive(d, c2, age=age)
+                    if (age, name) == ("racy", "type"):
+                        self.assertEqual(t["verdict"], "unsettled", t)  # stated limit: a racy file-to-link change cannot be compared (safe refusal)
+                    else:
+                        self.assertTrue(ok, t)
+
+    def test_F5_raw_blob_left_in_place_is_failed_not_done(self):
+        # R15: eol=crlf; the pre-write file holds the RAW blob (LF, not the CRLF rendering; git sees it as unmodified),
+        # racy, and the write cannot replace it (read-only parent, exit 0). Not the target's rendering and not the
+        # pre-write rendering: only the raw blob compare (compare_pre_verdict) tells the old file from a user edit.
+        attrs = b"*.txt text eol=crlf\n"
+        d, c1, c2 = two_commits({".gitattributes": attrs, "a/x.txt": b"one\n", "k": b"k\n"},
+                                {"a/x.txt": b"two\n"})
+        put(d, "a/x.txt", b"one\n")
+        git(d, "add", "a/x.txt")  # the index now records the raw file's stat: git treats it as unchanged (premise below)
+        self.assertEqual(git(d, "status", "--porcelain").stdout, b"")
+        ok, t = drive(d, c2, write=self.ro_write(d, c2), age="racy")
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "failed", t)
+        self.assertEqual(open(os.path.join(d, "a", "x.txt"), "rb").read(), b"one\n")
+
+    def test_F6_unanswered_target_tree_read_is_not_done(self):
+        # R7: the table cannot decide without the target tree; no answer must never read as done
+        for age in ("aged", "racy"):
+            d, c1, c2 = self.build("modify")
+            r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, age)
+            git(d, "checkout", "-q", "--detach", c2)
+            back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+            recs, _ = E.changed_tracked_records(back.out)
+            stub = _NoTree(shutil.which("git"), 30, time.monotonic() + 600)
+            t = E.exit_zero_table_verdict(stub, repo, c2, recs, pre_index, snap, tags, head0)
+            self.assertEqual(t["verdict"], "unsettled", (age, t))
+            self.assertTrue(E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0)["verdict"] == "done")
 
 
 @unittest.skipIf(IS_ROOT, "needs a non-root user")

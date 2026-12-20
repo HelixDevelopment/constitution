@@ -82,15 +82,30 @@ state() { local t="$1" p par rel; shift; for p in "$@"; do
 ALL=". libs/a libs/a/inner vendor/t"
 under() { local r="$1" p out=""; for p in $ALL; do   # REPO and every repository below it
   if [ "$r" = . ] || [ "$p" = "$r" ] || [ "${p#"$r"/}" != "$p" ]; then out="$out $p"; fi; done; echo "$out"; }
+# CON-537 S2b round 2 (F7): the exit-0 verdict makes 9 git calls when a pre-write file is younger than the 2 s racy window and
+# 3 when it is older, and `cp -a` gives every copy a fresh ctime, so the call sequence depended on how long a run took (a path
+# handled after the first 2 s of a run was no longer racy) and a fault injected "at call n" could land on another call (the
+# first full run of this harness caught exactly that at call 101, libs/a). force_racy puts the mtime of EVERY work-tree file
+# one hour ahead (.git directories and files left alone; directories too: a gitlink's leaf IS its directory, whose fresh ctime from `cp -a` made it racy for the first 2 s of a run only): the age is negative, so the files are racy whatever the load, in
+# the control and in every fault run alike.
+force_racy() { local t="@$(( $(date +%s) + 3600 ))"
+  find "$1" -name .git -prune -o \( -type f -o -type d \) -exec touch -h -d "$t" {} + ; return 0; }
+# F_DRIFT: non-empty when the faulted call (line AT of this run's log) is not the control run's call AT (same repository path
+# and arguments): the fault then hit another call than the one the plan names, and the run proves nothing about it
+fault_drift() { # fault_drift LABEL AT
+  F_DRIFT=""; [ -n "${CTRL_LOG:-}" ] && [ "$2" -gt 0 ] 2>/dev/null || return 0
+  [ "$(sed -n "${2}p" "$SB/log_$1")" = "$(sed -n "${2}p" "$CTRL_LOG")" ] || F_DRIFT="call $2 differs from the control's: '$(sed -n "${2}p" "$SB/log_$1" | tr '\037' ' ')' vs '$(sed -n "${2}p" "$CTRL_LOG" | tr '\037' ' ')'"; }
 fault_run() { # fault_run LABEL MODE AT -> F_RC, F_TREE, F_OUT, F_JSON
   local label="$1" t="$SB/t_$1"
   [ -e "$t" ] && safe_rm_rf "${t:?}"
   cp -a "$BASE" "$t"; : >"$SB/ctr"; : >"$SB/log_$1"
   [ -n "${FAULT_PREP:-}" ] && "$FAULT_PREP" "$t"
+  force_racy "$t"
   F_OUT="$(FAULT_TREE="$t" FAULT_CTR="$SB/ctr" FAULT_LOG="$SB/log_$1" FAULT_MODE="$2" FAULT_AT="$3" PATH="$SB/fault:$PATH" \
     bash "$SX_ENGINE" --apply --advance-pins --advance-third-party --jobs 1 --timeout 20 --deadline 300 --root "$t" \
     --out "$SB/out/$1" --run-id "$1" 2>"$SB/out/$1.err")"; F_RC=$?
   F_TREE="$t"; F_JSON="$SB/out/$1/sync_report.json"
+  fault_drift "$1" "$3"
 }
 # fq EXPR: test-only, EXPR is a literal written in this file (never external input), like sx_q
 fq() { python3 -I -c 'import json,sys; r=json.load(open(sys.argv[1])); P={x["path"]:x for x in r["repos"]}; print(eval(sys.argv[2]))' "$F_JSON" "$1" 2>/dev/null; }
@@ -118,6 +133,9 @@ eq "control: the report says libs/a followed its new pin" " libs/a " "$CTRL_FOLL
 eq "control: root, libs/a and vendor/t moved on disk" " . libs/a vendor/t " "$(disk_moved "$F_TREE")"
 eq "control: the report's moved set equals the repositories whose HEAD changed on disk" \
   "$(disk_moved "$F_TREE")" "$(report_moved)"
+# F7: the call sequence must not depend on time or load: a second control run must make the very same calls (path and arguments)
+CTRL_LOG1="$SB/log_control"; fault_run control2 none 0; [ -e "$F_TREE" ] && safe_rm_rf "${F_TREE:?}"
+eq "control: a second run makes the same calls in the same order (no time-dependent call sequence)" "$(cut -d"$(printf '\037')" -f2- "$CTRL_LOG1" | md5sum)" "$(cut -d"$(printf '\037')" -f2- "$SB/log_control2" | md5sum)"
 # the call-site lister: one line per Runner.run / g_out call of the engine, from its AST: LINE<TAB>WANT<TAB>OK<TAB>
 # PREFIX (PREFIX = the constant leading words of the git argument list, "?" when there is none; WANT 1 when the
 # site declares an output shape; OK the declared answer statuses). The forwarding call inside g_out() is no site.
@@ -199,7 +217,7 @@ NS="$(wc -l <"$SB/sites.tsv")"
 WT_AT="$(awk -F'\037' '{split($3,w," "); if (w[1]=="merge") {print $1; exit}}' "$CTRL_LOG")"
 # FAULT_TOUCH: the fake git appends a line to the first tracked file of the failing repository (a user edit inside the failure window), so the status read
 # answers a changed path whose content is neither side and the config and cat-file reads of the compare are reached.
-if [ -n "$WT_AT" ]; then FAULT_TOUCH=1 fault_run wtcover rc128 "$WT_AT"; [ -e "$F_TREE" ] && safe_rm_rf "${F_TREE:?}"; fi
+if [ -n "$WT_AT" ]; then FAULT_TOUCH=1 fault_run wtcover rc128 "$WT_AT"; eq "wtcover: the fault hit the control's call $WT_AT" "" "$F_DRIFT"; [ -e "$F_TREE" ] && safe_rm_rf "${F_TREE:?}"; fi
 # CON-537 S2b step 3: the exit-0 table reads the sparse guard only for a target file that is ABSENT after the write, and the
 # attr-source render only for a racy file: one more run with a sparse-checkout exclusion on skipped/ (git leaves x.txt out of
 # the work tree, as it should) reaches both; its log is added to the control's like wtcover's
@@ -289,6 +307,7 @@ while IFS=$'\t' read -r n repo want fw gw cls args; do
     fault_run "$lab" "$m" "$n"
     rpath="${repo#/}"; [ -z "$rpath" ] && rpath="."
     bad=""
+    [ -n "$F_DRIFT" ] && bad="$bad call-order-drift($F_DRIFT)"
     expect=blind; [ "$m" = rc128 ] && expect="$cls"
     [ "$m" = rc128 ] && r128=$((r128+1))
     case "$expect" in
@@ -363,6 +382,7 @@ eq "faults: every no-answer made the run BLIND and moved nothing it should not" 
 
 # ── control needle for the instrument: the shim really injects (a fault on call 1 is seen by the engine)
 fault_run needle rc77 1
+eq "needle: the fault hit the control's call 1" "" "$F_DRIFT"
 eq "needle: an injected first-call failure is BLIND" 6 "$F_RC"
 has "needle: the engine names the call" "no answer" "$(cat "$SB/out/needle.err")"
 finish

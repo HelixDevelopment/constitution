@@ -2,7 +2,9 @@
 """tests/sync/test_exit0_s2b_mutations.py -- mutants of CON-537 S2b step 3 (the decision table wired into write_settled; D1, D2, D3).
 Each mutant is ONE textual change of the engine; tests/sync/test_exit0_s2b.py (plus, for the pure-table mutants, the S2a suite)
 runs against it through SYNC_ENGINE_PY. A mutant that survives, or whose anchor is missing or duplicated, exits 1.
-M1..M15 are the design review's list (con537_s2b_dn/report.md); X1..X6 are this author's own.
+M1..M15 are the design review's list (con537_s2b_dn/report.md); X1..X6 are this author's own; R7, R12, R15, R16 come from the
+independent review of round 1 (con537_s2b). X1 is NOT equivalent (round-2 correction, F3): it turns the racy .gitattributes false
+refusal (F4) into done; test_D3_23 pins the current behaviour.
 Usage: python3 -I tests/sync/test_exit0_s2b_mutations.py [--only M1,M2]      Classification: universal (section 11.4.17).
 """
 import os
@@ -44,13 +46,22 @@ MUTANTS = [
      '    if w == pcls and data == rp and False:\n        return "failed"'),
     ("X5", "without a pre-write snapshot the table says done", '    if pre_snap is None or pre_index is None:\n        return bad', '    if pre_snap is None or pre_index is None:\n        return {"verdict": "done", "path": None}'),
     ("X6", "the D1 mapping needs no hidden tag", 'if o["Q"] == "missing" and h == "skip-worktree" and', 'if o["Q"] == "missing" and h != "unknown" and'),
+    # round 2 (independent review R12, R15, R7; F1/F5/F6): the left-in-place old file in the usual (aged, not racy) case
+    ("R12", "leaf identity always changed (a file left in place reads as a user's edit)",
+     '                o["I"] = "same" if post["leaf"] == leaf0 else "changed"', '                o["I"] = "changed"'),
+    ("R16", "leaf identity always same (a correctly replaced file reads as left in place)",
+     '                o["I"] = "same" if post["leaf"] == leaf0 else "changed"', '                o["I"] = "same"'),
+    ("R15", "R6: the raw pre blob left in place is done", '        if st2 == "ok" and oid == pre_ent[1]:\n            return "failed"',
+     '        if st2 == "ok" and oid == pre_ent[1]:\n            return "done"'),
+    ("R7", "the target tree read gets no answer -> done",
+     '    tree_raw = read_target_tree(r, repo, target)\n    if tree_raw is None:\n        return bad\n    tents = tree_entries(tree_raw, gitlinks=True)',
+     '    tree_raw = read_target_tree(r, repo, target)\n    if tree_raw is None:\n        return {"verdict": "done", "path": None}\n    tents = tree_entries(tree_raw, gitlinks=True)'),
 ]
 
 
 # Survivors argued EQUIVALENT (no observable verdict changes), each with its reason; a survivor outside this list exits 1.
 EQUIVALENT = {
     "M12": "render_with_attrs counts the same budget and returns None when it is spent, so the early check only saves a git call",
-    "X1": "an ancestor attribute file the target changes is itself an affected path; exit0_aggregate already refuses the whole write when its own verdict is not done, so the guard only changes which path is named",
 }
 
 

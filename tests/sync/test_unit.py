@@ -6858,10 +6858,44 @@ class Con537V2FixRound4(unittest.TestCase):
         "removed": ({"ro/f.txt": b"old content\n", "other.txt": b"o\n"}, {"ro/f.txt": None}),
     }
 
-    def _repo(self, kind, readonly):
+    def _stamp(self, repo, tid, stamp):
+        """F2/F1 (round-2 review of S2b): force the pre-write class of every work-tree file and ASSERT it from the engine's
+        own snapshot, so the verdict path cannot change with the load. "racy": mtime one hour ahead (negative age, racy for
+        ever). "aged": mtime set back and the wait until the newer of mtime and ctime is past the racy window (the age only
+        grows afterwards, so it cannot flip back)."""
+        import time as _t
+
+        e = fresh_engine("con537_v2_r4_stamp")
+        files = []
+        for root, dirs, fs in os.walk(repo):
+            dirs[:] = [x for x in dirs if x != ".git"]
+            files += [os.path.join(root, f) for f in fs]
+        if stamp == "racy":
+            t = _t.time() + 3600
+            for f in files:
+                os.utime(f, (t, t), follow_symlinks=False)
+        else:
+            newest = 0.0
+            for f in files:
+                os.utime(f, (_t.time() - 60, _t.time() - 60), follow_symlinks=False)
+                st = os.lstat(f)
+                newest = max(newest, st.st_ctime, st.st_mtime)
+            wait = newest + e.RACY_WINDOW_NS / 1e9 + 0.4 - _t.time()
+            if wait > 0:
+                _t.sleep(wait)
+        r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
+        pre = self.g(repo, "ls-files", "-s", "-z").decode("utf-8", "replace")
+        snap = e.snapshot_before_write(r, e.Repo(repo, ".", 0, None), pre, tid)
+        self.assertIsNotNone(snap)
+        seen = [bool(sp["racy"]) for sp in snap["paths"].values() if isinstance(sp.get("leaf"), tuple)]
+        self.assertTrue(seen and all(x == (stamp == "racy") for x in seen), (stamp, seen))
+
+    def _repo(self, kind, readonly, stamp="racy"):
         base, tgt = self.KINDS[kind]
         repo, tid = self.build(base, tgt)
         self.g(repo, "checkout", "-q", "--detach")
+        if stamp:
+            self._stamp(repo, tid, stamp)
         if readonly:
             d = self.full(repo, "ro")
             os.chmod(d, 0o555)
@@ -6873,9 +6907,9 @@ class Con537V2FixRound4(unittest.TestCase):
 
         return subprocess.run([self.GIT, "-C", repo, "checkout", "--quiet", "--detach", tid], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
-    def _write_git(self, kind, readonly):
+    def _write_git(self, kind, readonly, stamp="racy"):
         e = fresh_engine("con537_v2_r4_wg")
-        repo, tid = self._repo(kind, readonly)
+        repo, tid = self._repo(kind, readonly, stamp)
         r = e.Runner(self.GIT, 30, e.time.monotonic() + 600)
         rp = e.Repo(repo, ".", 0, None)
         e.inspect_local(r, rp, "main")
@@ -6904,6 +6938,20 @@ class Con537V2FixRound4(unittest.TestCase):
             self.assertIn("write-left-changes:follow-pin", whys, kind)
             self.assertTrue(marker, kind)
             self.assertTrue(any("unable to unlink old" in x for x in self.last_errors), (kind, self.last_errors))
+
+    def test_golden_true_the_old_state_left_in_place_is_not_settled_when_the_files_are_older_than_the_racy_window(self):
+        # F1: the usual production case. The identity of the leaf is trusted: the SAME file after exit 0 is the old state.
+        for kind in ("content", "mode", "type", "removed"):
+            res, whys, marker = self._write_git(kind, True, "aged")
+            self.assertEqual(res, "failed", (kind, whys))
+            self.assertIn("write-left-changes:follow-pin", whys, kind)
+            self.assertTrue(marker, kind)
+
+    def test_golden_false_aged_without_a_read_only_directory_every_kind_is_done(self):
+        for kind in ("content", "mode", "type", "removed"):
+            res, whys, marker = self._write_git(kind, False, "aged")
+            self.assertEqual(res, "done", (kind, whys))
+            self.assertFalse(marker, kind)
 
     def test_golden_true_advance_pin_decision_blames_the_old_state_too(self):
         # advance-pin runs the same checkout in a child repository; its decision is write_settled(op='advance-pin')
