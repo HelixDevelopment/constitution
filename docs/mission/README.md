@@ -1,7 +1,7 @@
 # Mission Records
 
-**Revision:** 27
-**Last modified:** 2026-12-20T16:00:00Z
+**Revision:** 28
+**Last modified:** 2026-12-20T14:00:16Z
 
 Mission tracking. Every phase artefact is indexed here so none is an orphan (§11.4.212).
 

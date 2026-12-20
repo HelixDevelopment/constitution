@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-20 |
-| Last modified | 2026-12-20T16:00:00Z |
+| Last modified | 2026-12-20T14:00:16Z |
 | Status | DRAFT — text prepared for the cut; nothing here has been run. The CON-641 drop and this manual step were covered by the operator's decision 3 of 2026-12-20 (relayed, not verbatim) |
 | Authority | operator decision of 2026-12-20 (relayed, not verbatim): CON-641 (HLBA-2) is replaced by a manual release-notes step and dropped from the v74 bar; §11.4.290(G) (release labelling), §11.4.6 (no guessing), §11.4.246 (supply-chain integrity: the honest current level), §11.4.299 (read-back), §11.4.271 (waiver schema) |
 | Audience | the person who cuts `helixconstitution-v74` (operator or the author agent under decision D2 of [`BAR_RECONCILE_PROPOSAL.md`](../mission/v74/BAR_RECONCILE_PROPOSAL.md)) |
