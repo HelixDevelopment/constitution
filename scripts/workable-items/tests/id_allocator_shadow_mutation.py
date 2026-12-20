@@ -67,6 +67,16 @@ MUTANTS = [
     ("root-lstat-vanish-not-lost", "rec.lost.append(name)   # ROOT-LSTAT", "pass   #"),
     ("root-lost-not-propagated", "lost.extend(rec.lost)   # ROOT-PROPAGATE", "pass   #"),
     ("read-time-vanish-not-recorded", 'c["lost"].extend(getattr(rec, "lost", ()))', "pass"),
+    # round 5 (review R4-1): the aggregation of `lost`, one mutant per enumerated site (see test_lost_collection_sites_are_the_enumerated_ones)
+    ("root-lost-overwritten-per-walk", "lost.extend(rec.lost)   # ROOT-PROPAGATE", "lost[:] = rec.lost   #"),   # reviewer R4M3
+    ("lost-checked-last-git-dir-only", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and c is ctx[-1]:'),   # reviewer R4M9
+    ("lost-never-checked", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if False:'),
+    ("lost-kept-across-passes", '"lost": []} for d in dirs]\n        cand: set = set()', '"lost": globals().setdefault("_LK", {}).setdefault(d, [])} for d in dirs]\n        cand: set = set()'),
+    ("strict-handler-lost-not-passed", 'name, c["lost"])[0]', 'name)[0]'),
+    ("text-handler-lost-overwritten", 'c["lost"].extend(getattr(rec, "lost", ()))', 'c["lost"][:] = getattr(rec, "lost", ())'),
+    ("text-reader-vanish-not-lost", "rec.lost.append(rel)   # a planned file", "pass   # a planned file"),
+    ("root-lost-guard-disabled", "if lost is not None:\n            lost.extend", "if False:\n            lost.extend"),
+    ("root-open-vanish-silent", "    except _VANISHED:\n        rec.vanished(path)\n        return set(), False\n    except OSError as e:\n        raise Blind(f\"{show(path)} cannot be read", "    except _VANISHED:\n        return set(), False\n    except OSError as e:\n        raise Blind(f\"{show(path)} cannot be read"),   # reviewer R4M2
     ("outer-blind-names-nothing", 'f"{why}): retry when no git command is running")', '"?): retry when no git command is running")'),
 ]
 

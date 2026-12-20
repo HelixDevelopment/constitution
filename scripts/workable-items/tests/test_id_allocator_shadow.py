@@ -677,15 +677,84 @@ class _Common:
         m, run = self._table()
         sha = self.r.orphan()
         self.r.put("FOO_BAR", sha + "\n")
-        real, n = m._open_regular, []
+        real, n, opens = m._open_regular, [], []
 
         def spy(path, *a, **kw):
-            if path.endswith("FOO_BAR") and not n:
-                n.append(1)
-                raise FileNotFoundError(2, "gone", path)
+            if path.endswith("FOO_BAR"):
+                opens.append(1)
+                if not n:
+                    n.append(1)
+                    raise FileNotFoundError(2, "gone", path)
             return real(path, *a, **kw)
         m._open_regular = spy
         self.assertIn(sha, run())
+        self.assertGreaterEqual(len(opens), 3, "the vanish must force another walk (R4-3; pins mutant R4M2: open vanish not recorded)")
+
+    # -- round 5 (review R4-1: the AGGREGATION of `lost`: per walk, per git directory) -------------------
+    def _vanish_then_recreate(self, later):
+        """R4-1 timeline: AAA_X holds Y, BBB_X holds X. Just before BBB_X is looked at it is renamed over AAA_X (already read), and
+        it is re-created after its lstat under the same name (plan names unchanged). `later`: a root file (CCC_X) is read after it.
+        Returns (the tips of the table scan, X)."""
+        m, run = self._table()
+        gd = self.r.gd
+        x, y = self.r.orphan(), self.r.orphan()
+        self.r.put("AAA_X", y + "\n")
+        self.r.put("BBB_X", x + "\n")
+        if later:
+            self.r.put("CCC_X", "nothing\n")
+        real, seen = m._root_file, []
+
+        def spy(top, d, name, *a, **kw):
+            if name == "BBB_X" and d == gd and not seen:
+                seen.append(1)
+                os.replace(os.path.join(d, "BBB_X"), os.path.join(d, "AAA_X"))
+                out = real(top, d, name, *a, **kw)
+                with open(os.path.join(d, "BBB_X"), "w") as fh:
+                    fh.write("nothing\n")
+                return out
+            return real(top, d, name, *a, **kw)
+        m._root_file = spy
+        got = run()
+        self.assertTrue(seen, "the spy never fired")
+        return got, x
+
+    def test_a_vanish_is_kept_when_a_later_root_file_is_read(self):
+        """R4-1 P1 (mutant R4M3: `lost` overwritten by the next file's walk): the vanish of BBB_X is not wiped by reading CCC_X."""
+        got, x = self._vanish_then_recreate(True)
+        self.assertIn(x, got)
+
+    def test_a_vanish_in_the_main_git_dir_counts_when_a_linked_worktree_exists(self):
+        """R4-1 P2 (mutant R4M9: `lost` looked at for the last git directory only): the vanish is in the first of two git directories."""
+        self.r.g("worktree", "add", "-q", "-b", "side", os.path.join(self._td.name, "linked"))
+        got, x = self._vanish_then_recreate(False)
+        self.assertIn(x, got)
+
+    def test_lost_collection_sites_are_the_enumerated_ones(self):
+        """R4-1 class census: every place `lost` is created, filled, passed on or checked in id_allocator.py (line text, comments cut),
+        with a control needle (a present site must be found, a fabricated one must not)."""
+        import re
+        src = open(self.r.m.__file__).read().splitlines()
+        hits = [re.sub(r"\s+", " ", ln.split("#")[0]).strip() for ln in src if re.search(r"\blost\b", ln) and "lost" in ln.split("#")[0]]
+        self.assertIn("rec.lost.append(name)", hits, "control needle: the instrument cannot see a known site")
+        self.assertNotIn("rec.lost.append(fabricated_xyz)", hits)
+        code = [h for h in hits if re.search(r"\.lost\b|[\"']lost[\"']|\blost\.|\blost: |, lost\b|\blost is\b|, lost,|lost=", h)]
+        expected = [
+            "self.base, self.own_rel, self.rows, self.gone, self.lost = base, own_rel, [], [], []",
+            "def _root_file(top: str, gitdir: str, name: str, lost: \"list | None\" = None) -> tuple[set, bool]:",
+            "if lost is not None:",
+            "lost.extend(rec.lost)",
+            "rec.lost.append(name)",
+            "rec.lost.append(rel)",
+            "c[\"acc\"] |= _root_file(c[\"top\"], c[\"d\"], name, c[\"lost\"])[0]",
+            "c[\"lost\"].extend(getattr(rec, \"lost\", ()))",
+            "ctx = [{\"top\": top, \"d\": d, \"fmt\": fmt, \"supported\": supported, \"plan\": plan_of(d), \"own\": own, \"acc\": set(), \"cand\": set(), \"lost\": []} for d in dirs]",
+            "if c[\"lost\"]:",
+            "why = f\"{show(c['d'])}: a planned file vanished while it was read ({', '.join(sorted(set(c['lost']))[:3])})\"",
+        ]
+        missing = [e for e in expected if e not in code]
+        extra = [h for h in code if h not in expected]
+        self.assertEqual(missing, [], "an enumerated site moved or vanished: update the census AND its mutants")
+        self.assertEqual(extra, [], "a new `lost` site: enumerate it, add a test and a mutant")
 
     def test_an_empty_notes_merge_worktree_with_a_partial_ref_is_in_progress(self):
         os.makedirs(os.path.join(self.r.gd, "NOTES_MERGE_WORKTREE"))

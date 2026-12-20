@@ -927,6 +927,14 @@ Round 4 (2026-12-20, operator-recorded second cap of 3 rounds, review of `25b24f
 and its directory listings (`gone`, re-walk), reflog walk (`gone`, re-walk), all-files walk (`gone`, re-walk), plus the re-plan check in both
 directions (added and removed names), each with a test and a mutant. R3-2: hook samples are listed by the walk (`_Rec.add`); this also
 changes the production listing, which has the same exclusion (decided here, records the P14a operator decision). R3-3: `Repo.orphan` runs
-`git mktree` with `input=""`. Follow-up named, no id minted by the reviewer: CON-PENDING-ALLOC-R3-4 (production `git_state_tips`: a value that
+`git mktree` with `input=""`. Follow-up named by the author (a working name, no tracker id minted): CON-PENDING-ALLOC-R3-4 (production `git_state_tips`: a value that
 moves from `<NAME>.lock` into `<NAME>` between the root reader and the lock reader is not caught, because production has no re-plan; the shadow
 scan does. Retired by slice 4b if it replaces the production reader, else fix there). Carried: R2-5, R3-5, F8, F10, F11.
+
+Round 5 of the second cap (slice 4a, review R4-1 to R4-4): R4-1 closed as a class on the AGGREGATION axis of `lost`. The collection sites were
+enumerated by a script census with a control needle (test `test_lost_collection_sites_are_the_enumerated_ones`: the 11 code lines of
+`id_allocator.py` that create, fill, pass on or check `lost`; a new site fails the test). New tests P1 (a later root file) and P2 (a linked
+worktree) run in both ref formats; the runner has 8 new mutants (R4M3, R4M9, never checked, kept across passes, strict handler not passing
+it, text handler overwriting it, text reader vanish not lost, root guard disabled) plus R4M2. R4-3: the open-vanish test now counts the opens.
+R4-4: R4M8 and R4M10 are recorded in the author report. OWED (R4-2): `docs/CONTINUATION.html` and `.pdf` are not regenerated, because the one
+exporter `scripts/testing/export_docs_formats.sh` rewrites every documentation class at once (not safe in this vehicle); regenerate at landing.
