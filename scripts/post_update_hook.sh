@@ -1517,6 +1517,17 @@ sync_deepwiki_badge() {
 #   CONSTITUTION_RULES_SWEEP=off         explicit opt-out, WARNed on every pull.
 # An artifact is written to <const dir>/.constitution-rules-sweep.json when the
 # directory is writable, so a verdict can be attached to a tracker item.
+# The old commit of the update range, ONLY when STEP 1's own validation of CONSTITUTION_UPDATE_OLD_REF/NEW_REF holds (both full
+# object ids, both real commits of this submodule); empty otherwise. The sweep forwards it as --pre-update-ref to the rows that
+# declare it (CM-HOST-LIMITS-DERIVED): in a consumer `git submodule update` HEAD is the trunk and there is no ORIG_HEAD, so
+# without it that gate would compare the tree with itself (BLIND). The gate itself never reads the environment variable.
+update_range_old_ref() {
+    local o="${CONSTITUTION_UPDATE_OLD_REF:-}" n="${CONSTITUTION_UPDATE_NEW_REF:-}"
+    [[ "$o" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && "$n" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || return 0
+    git -C "$CONST_DIR" cat-file -e "${o}^{commit}" 2>/dev/null || return 0
+    git -C "$CONST_DIR" cat-file -e "${n}^{commit}" 2>/dev/null || return 0
+    printf '%s' "$o"
+}
 validate_constitution_rules() {
     header "STEP 5e: Constitution-rules sweep (§11.4.32)"
     local sweep="$CONST_DIR/scripts/verify-all-constitution-rules.sh"
@@ -1539,6 +1550,8 @@ validate_constitution_rules() {
         return 0
     fi
     local -a args=(--root "$CONST_DIR" --json-out "$CONST_DIR/.constitution-rules-sweep.json")
+    local pre_ref; pre_ref="$(update_range_old_ref)"
+    [ -z "$pre_ref" ] || args+=(--pre-update-ref "$pre_ref")
     if [ "$mode" = "rules-only" ]; then
         args+=(--only CONST-051C-nested-own-org,CONST-053-gitignore,CONST-052-case,CONST-050A-mock-from-production,CONST-035-anti-bluff-smoke)
     fi

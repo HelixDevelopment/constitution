@@ -17,13 +17,14 @@
 # at --base-ref: growth is not checkable then, and the output says so).
 #
 # ── Usage ─────────────────────────────────────────────────────────────────
-#   cm_host_limits_derived.sh [--root <dir>] [--baseline <file>] [--base-ref <ref>|--no-base-ref]
+#   cm_host_limits_derived.sh [--root <dir>] [--baseline <file>] [--base-ref <ref>|--no-base-ref] [--pre-update-ref <ref>]
 #   default root: the constitution checkout this script lives in; default baseline: <root>/config/host_limits/baseline.tsv
 #   default base ref (review r8 F3): the merge-base of HEAD with the REMOTE trunk tips refs/remotes/<remote>/{main,master}
 #   (with several remotes: with all of them, the oldest common ancestor), i.e. the last published state. `merge-base HEAD
 #   main` was HEAD itself for work committed on main and compared the tree with itself. With no remote trunk ref the
-#   local main/master is used only when no remote trunk ref exists. The pre-pull commit (CONSTITUTION_UPDATE_OLD_REF,
-#   ORIG_HEAD; strict ancestors of HEAD only) widens the base. No resolvable base is BLIND (exit 2): pass --base-ref
+#   local main/master is used only when no remote trunk ref exists. The pre-pull commit (--pre-update-ref <ref>, an explicit
+#   flag passed by the update path; ORIG_HEAD; strict ancestors of HEAD only) widens the base. NO environment variable is read
+#   for it: an older base ALLOWS MORE growth (the baseline only ratchets down), so an ambient value could forge a PASS (round 2 F1). No resolvable base is BLIND (exit 2): pass --base-ref
 #   <ref> or, deliberately, --no-base-ref. A base that IS the HEAD commit is an empty comparison (BASE-IS-HEAD) and is
 #   BLIND, never PASS (review r9 B); a scan FAIL stays FAIL.
 #   Every option that takes a value needs a non-empty one; a missing value is a usage error (64), never a hang.
@@ -84,7 +85,7 @@ GATE="CM-HOST-LIMITS-DERIVED"
 _here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 root="$(cd "$_here/../.." && pwd)"
 scanner="$root/scripts/host_limits/scan_host_literals.py"   # the instrument always comes from THIS checkout, whatever --root says
-baseline=""; base_ref=""; no_base=0
+baseline=""; base_ref=""; no_base=0; pre_update_ref=""
 blind() { echo "$GATE: BLIND — $1" >&2; echo "VERDICT: BLIND ($GATE: $1)"; exit 2; }
 needval() { [ $# -ge 2 ] && [ -n "$2" ] || { echo "$GATE: $1 needs a non-empty value" >&2; exit 64; }; }   # review r6 F5
 while [ $# -gt 0 ]; do
@@ -92,6 +93,7 @@ while [ $# -gt 0 ]; do
     --root)     needval "$@"; root="$(cd "$2" && pwd)" || blind "--root is not a directory: $2"; shift 2 ;;
     --baseline) needval "$@"; baseline="$2"; shift 2 ;;
     --base-ref) needval "$@"; base_ref="$2"; shift 2 ;;
+    --pre-update-ref) needval "$@"; pre_update_ref="$2"; shift 2 ;;
     --no-base-ref) no_base=1; shift ;;
     -h|--help)  awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "${BASH_SOURCE[0]:-$0}"; exit 0 ;;
     *) echo "$GATE: unknown argument $1" >&2; exit 64 ;;
@@ -125,10 +127,10 @@ if [ "$no_base" -eq 0 ] && [ -z "$base_ref" ]; then   # fail closed (review r6):
     done
   fi
   # round 4 (review r3 B): after a pull the published trunk IS HEAD, so the trunk alone compares the tree with itself. The
-  # commit before the update (CONSTITUTION_UPDATE_OLD_REF, set by hooks/post-merge, and git's ORIG_HEAD) widens the base;
+  # commit before the update (--pre-update-ref, passed explicitly by the caller, and git's ORIG_HEAD) widens the base;
   # each is used only when it is a STRICT ancestor of HEAD (a stale or unrelated value can never narrow the check).
   pre=()
-  for _b in "${CONSTITUTION_UPDATE_OLD_REF:-}" ORIG_HEAD; do
+  for _b in "$pre_update_ref" ORIG_HEAD; do
     [ -n "$_b" ] || continue
     _c="$(git -C "$root" rev-parse -q --verify "$_b^{commit}" 2>/dev/null)" || continue
     [ "$_c" != "$_head" ] && git -C "$root" merge-base --is-ancestor "$_c" "$_head" 2>/dev/null && pre+=("$_c")
