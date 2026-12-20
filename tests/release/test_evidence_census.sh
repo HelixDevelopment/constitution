@@ -55,6 +55,8 @@ evc -- --root "$ROOT" --mode counts >"$W/counts" 2>&1; rc=$?
 ra=$(awk -F'\t' '$1=="scripts/release/release_all.sh"{print $2}' "$W/counts"); lv=$(awk -F'\t' '$1=="scripts/release/land_vehicle.sh"{print $2}' "$W/counts")
 other=$(awk -F'\t' '$1!="scripts/release/release_all.sh" && $1!="scripts/release/land_vehicle.sh"{s+=$2}END{print s+0}' "$W/counts")
 [ "$rc" = 0 ] && [ "$ra" = 4 ] && [ "$lv" = 1 ] && [ "$other" = 0 ] && ok "counts: git add -A class statements release_all.sh=4 land_vehicle.sh=1 others=0" || bad "counts: rc=$rc ra=$ra lv=$lv other=$other"
+npy=$(awk -F'\t' '$1 ~ /\.py$/' "$W/counts" | wc -l)
+[ "$npy" -ge 1 ] && ok "counts: Python files are counted too (not skipped): $npy .py files listed" || bad "counts: no .py file listed (Python files skipped)"
 # only TRACKED files are scanned (git ls-files), never whatever a directory walk finds
 untracked_ok() { # prints 0 when the scratch census ignores the untracked file and reads the tracked one
     local r="$W/tr"; rm -rf "${r:?}" 2>/dev/null; mkdir -p "$r/scripts/release/lib" "$r/tests/release"
@@ -88,7 +90,7 @@ done
 
 # ---- part 4: paired mutants of the instrument (sharded sequential runner)
 killed=0; survived=0; slist=""
-needle_mutants="comment-anywhere message-any-context msg-all-tokens call-anywhere-off rel-allow-heredoc rel-allow-nested showtail-allow-pipe drop-tagopt heredoc-all-excluded-off py-no-brace-normalise drop-cat-file drop-verify-tag drop-describe drop-show drop-for-each-ref drop-ls-remote drop-show-ref drop-refs/tags drop-^{commit}"
+needle_mutants="comment-anywhere message-any-context msg-all-tokens call-anywhere-off rel-allow-heredoc rel-allow-nested showtail-allow-pipe drop-tagopt heredoc-all-excluded-off py-no-brace-normalise drop-cat-file drop-verify-tag drop-describe drop-show drop-for-each-ref drop-ls-remote drop-show-ref drop-refs/tags drop-^{commit} add-drop-add-all add-drop-commit-a add-drop-rm-r add-drop-add-dir add-keep-message-values add-heredoc-off add-py-skip"
 for m in $needle_mutants; do
     evc EVC_MUTATE="$m" -- --root "$ROOT" --mode needles >/dev/null 2>&1; rc=$?
     if [ "$rc" = 2 ]; then killed=$((killed+1)); ok "mutant $m killed by the control needles (rc 2)"; else survived=$((survived+1)); slist="$slist $m"; bad "mutant $m SURVIVED the needles (rc $rc)"; fi

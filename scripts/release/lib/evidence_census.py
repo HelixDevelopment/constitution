@@ -885,6 +885,7 @@ def run_needles(needle_dir):
     """Every positive needle must be found with its class; no negative needle may be flagged.  Returns a list of failures."""
     fails = []
     seen_tokens = set()
+    seen_add = set()
     n = 0
     for fname, scanner in (("evidence_census_needle.sh", scan_sh), ("evidence_census_needle.py", scan_py)):
         p = os.path.join(needle_dir, fname)
@@ -897,6 +898,25 @@ def run_needles(needle_dir):
         for b in blocks:
             n += 1
             src = "\n".join(b["lines"]).rstrip("\n") + "\n"
+            if b["expect"].startswith("add:"):
+                # a needle of the git add -A class: expect=add:N counts N statements; tokens= names the patterns it must hit
+                try:
+                    want_n = int(b["expect"][4:])
+                    hits = count_add_text(src, py=fname.endswith(".py"))
+                except Exception as e:  # noqa
+                    fails.append("%s: add-class needle error %s" % (b["id"], e))
+                    continue
+                if len(hits) != want_n:
+                    fails.append("%s: expected %d add-class statement(s), got %d" % (b["id"], want_n, len(hits)))
+                    continue
+                got_names = set(x for _l, names in hits for x in names)
+                if b["tokens"]:
+                    want_names = set(b["tokens"].split(","))
+                    if not want_names <= got_names:
+                        fails.append("%s: expected add-class pattern(s) %s, got %s" % (b["id"], sorted(want_names), sorted(got_names)))
+                        continue
+                    seen_add |= (want_names & got_names)
+                continue
             try:
                 rows = scanner("needle", src)
             except Exception as e:  # noqa
@@ -929,6 +949,10 @@ def run_needles(needle_dir):
     missing = sorted(declared - seen_tokens)
     if missing:
         fails.append("set coverage: no positive needle carries token(s): " + ", ".join(missing))
+    # set coverage of the git add -A class (11.4.273(f)): every pattern needs a positive needle of its own
+    miss_add = sorted(set(ADD_PATTERNS) - seen_add)
+    if miss_add:
+        fails.append("set coverage: no positive add-class needle for pattern(s): " + ", ".join(miss_add))
     if n == 0:
         fails.append("no needle ran")
     return fails
@@ -999,28 +1023,166 @@ def apply_allowlist(census_rows, matched):
 
 GIT_ADD_RE = re.compile(r"(?<![A-Za-z0-9_-])git(?![A-Za-z0-9_-])|(?<![A-Za-z0-9_-])(?:g|rgit|rc_net|net|nt)(?![A-Za-z0-9_-])")
 
+# ---- the git add -A class (design note 3.1): which statements stage or remove everything, or commit with -a.
+# One word that runs git: git, a wrapper function of the engines, or a variable that holds git ("$GIT", $LDC_GIT, "${G}").
+_GITW = r"""(?:git|g|rgit|rc_net|net|nt|["']?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?["']?)"""
+# git/wrapper, then any run of options (-C path, -c k=v, --opt, a second git), then the sub-command
+_PRE = r"""(?<![A-Za-z0-9_$"'-])""" + _GITW + r"""(?:\s+(?:-[Cc]\s+\S+|-\S+|git))*\s+"""
+_END = r"""(?=\s|$|;|&|\||\)|["'])"""
+_Q = r"""["']?"""
+ADD_PATTERNS = {
+    # stage everything: -A --all -u --update, clustered flags (-Af, -fA), or a pathspec naming everything (. :/ * :(top)), quoted or not
+    "add-all": re.compile(_PRE + r"(?:add|stage)\s+(?:[^;&|\n]*\s)?(?:-[A-Za-z]*[Au][A-Za-z]*|--all|--update|" + _Q + r"(?:\.|:/|\*|:\(top\))" + _Q + r")" + _END),
+    # commit -a, -am, -qam, -aq, --all
+    "commit-a": re.compile(_PRE + r"commit\s+(?:[^;&|\n]*\s)?(?:-[A-Za-z]*a[A-Za-z]*|--all)" + _END),
+    # git rm -r / -rf / -fr / -R
+    "rm-r": re.compile(_PRE + r"rm\s+(?:[^;&|\n]*\s)?-[A-Za-z]*[rR][A-Za-z]*" + _END),
+    # staging a whole directory named by a *_DIR variable or ending in /
+    "add-dir": re.compile(_PRE + r"""add\s+(?:-[A-Za-z-]+\s+)*(\"?\$\{?[A-Za-z_]*_DIR\}?\"?|\S*/)(?=\s|$|;)"""),
+}
+ADD_INTERPRETERS = {"bash", "sh", "zsh", "dash", "ksh"}
+_PIPE_INTERP = re.compile(r"\|\s*(?:env\s+)?(?:/usr/bin/|/bin/)?(?:bash|sh|zsh|dash|ksh)(?![A-Za-z0-9_-])")
+
+
+_MSG_VALUE = re.compile(r"""(?<![A-Za-z0-9_-])(?:-m|--message|-F|--file|-C|--reuse-message)(?:\s+|=)(?:"[^"]*"|'[^']*'|\S+)""")
+
+
+def add_patterns_hit(text):
+    """The names of the git add -A class patterns that match one executable text (a statement, or the body of an interpreter heredoc).
+    The value of -m / --message / -F / -C is message text, never a flag: it is removed before the commit pattern looks for -a."""
+    out = []
+    for n, r in ADD_PATTERNS.items():
+        if mut("add-drop-" + n):
+            continue
+        t = text if (n != "commit-a" or mut("add-keep-message-values")) else _MSG_VALUE.sub(" ", text)
+        if r.search(t):
+            out.append(n)
+    return out
+
+
+def _py_logical_lines(src):
+    """Yield (line, [tokens]) per logical line of Python source; tokens are (type, string) with comments and NL dropped."""
+    import io
+    import tokenize
+    cur = []
+    first = None
+    try:
+        for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+            if tok.type in (tokenize.COMMENT, tokenize.NL, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING):
+                continue
+            if tok.type in (tokenize.NEWLINE, tokenize.ENDMARKER):
+                if cur:
+                    yield first, cur
+                cur, first = [], None
+                continue
+            if first is None:
+                first = tok.start[0]
+            cur.append((tok.type, tok.string))
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        if cur:
+            yield first, cur
+
+
+def py_command_texts(src):
+    """Command lines a Python file runs: every list or tuple that STARTS with a string naming git ("git", "-C", x, "add", "-A") is
+    flattened (a non-string element becomes the word X, so a variable never hides a sub-command), and a call such as
+    subprocess.run("git add -A", shell=True) contributes its string. Docstrings and messages are not commands."""
+    import ast
+    import tokenize
+    out = []
+    for line, toks in _py_logical_lines(src):
+        n = len(toks)
+        for k, (tt, ts) in enumerate(toks):
+            if tt != tokenize.OP or ts not in "([" or k + 1 >= n or toks[k + 1][0] != tokenize.STRING:
+                continue
+            try:
+                first = ast.literal_eval(toks[k + 1][1])
+            except Exception:
+                continue
+            if not isinstance(first, str):
+                continue
+            callname = toks[k - 1][1] if k > 0 and toks[k - 1][0] == tokenize.NAME else ""
+            if ts == "(" and callname in ("run", "call", "check_call", "check_output", "Popen", "system", "getoutput", "getstatusoutput") and " " in first.strip():
+                out.append((line, first))
+                continue
+            if not GIT_ADD_RE.fullmatch(first.strip()) and not first.startswith("git"):
+                continue
+            depth = 0
+            words = []
+            elem_nonstring = False
+            for tt2, ts2 in toks[k:]:
+                if tt2 == tokenize.OP and ts2 in "([{":
+                    depth += 1
+                    if depth > 1:
+                        elem_nonstring = True
+                    continue
+                if tt2 == tokenize.OP and ts2 in ")]}":
+                    depth -= 1
+                    if depth <= 0:
+                        break
+                    continue
+                if tt2 == tokenize.OP and ts2 == "," and depth == 1:
+                    if elem_nonstring:
+                        words.append("X")
+                    elem_nonstring = False
+                    continue
+                if tt2 == tokenize.STRING:
+                    try:
+                        v = ast.literal_eval(ts2)
+                    except Exception:
+                        v = None
+                    if isinstance(v, str) and not ts2.lstrip("rRbBuU").startswith(('f"', "f'")) and not ts2[:1] in "fF":
+                        words.append(v)
+                        elem_nonstring = False
+                        continue
+                elem_nonstring = True
+            if elem_nonstring:
+                words.append("X")
+            out.append((line, " ".join(words)))
+    return out
+
+
+def count_add_text(src, py=False):
+    """Return a list of (line, [pattern names]) for every statement of one source text that belongs to the git add -A class."""
+    hits = []
+    if py and mut("add-py-skip"):
+        return hits
+    if py:
+        for line, text in py_command_texts(src):
+            names = add_patterns_hit(text)
+            if names:
+                hits.append((line, names))
+        return hits
+    for st in lex_sh(src):
+        text = mask_for_tags(st)  # message text of say/die/printf/echo is blanked, as for the tag tokens
+        names = add_patterns_hit(text)
+        # an interpreter-fed heredoc (bash <<EOF, ... | bash <<EOF) is executable text: its body is counted as part of the statement
+        for h in st.heredocs:
+            ws = word_texts(st, h["cmd"]) if h["cmd"] is not None else []
+            if ws and os.path.basename(ws[0]) == "env" and len(ws) > 1:
+                ws = ws[1:]
+            cmd = os.path.basename(ws[0]) if ws else ""
+            if (cmd in ADD_INTERPRETERS or _PIPE_INTERP.search(text)) and not mut("add-heredoc-off"):
+                body = "\n".join(t for (_ln, t) in h["body"])
+                for n in add_patterns_hit(body):
+                    if n not in names:
+                        names.append(n)
+        if names:
+            hits.append((st.line, names))
+    return hits
+
 
 def add_counts(root, files):
-    """Count the git add -A class statements (executable text only), per file (design note 3.1)."""
-    pat_add = re.compile(r"(?<![A-Za-z0-9_-])(?:git\s+(?:-[Cc]\s+\S+\s+)*|(?:g|rgit|rc_net|net|nt)\s+(?:git\s+)?)add\s+(?:[^;&|\n]*\s)?(-A|--all|-u|--update|\.|:/|\*|:\(top\))(?=\s|$|;|&|\|)")
-    pat_commit_a = re.compile(r"(?<![A-Za-z0-9_-])(?:git|g|rgit|rc_net|net|nt)\s+(?:git\s+)?commit\s+(?:[^;&|\n]*\s)?(-a|--all|-am)(?=\s|$|;|&|\|)")
-    pat_rm_r = re.compile(r"(?<![A-Za-z0-9_-])(?:git|g|rgit|rc_net|net|nt)\s+(?:git\s+)?rm\s+(?:[^;&|\n]*\s)?-r[f]?(?=\s|$)")
-    pat_add_dir = re.compile(r"(?<![A-Za-z0-9_-])(?:git|g|rgit|rc_net|net|nt)\s+(?:git\s+)?add\s+(?:-[A-Za-z-]+\s+)*(\"?\$\{?[A-Za-z_]*_DIR\}?\"?|\S*/)(?=\s|$|;)")
+    """Count the git add -A class statements (executable text only), per file (design note 3.1); .sh and .py files alike."""
     counts = {}
     detail = []
     for f in files:
-        if f.endswith(".py"):
-            continue
         with open(os.path.join(root, f), "rb") as fh:
             src = fh.read().decode("utf-8", "surrogateescape")
-        c = 0
-        for st in lex_sh(src):
-            text = "".join(st.text)
-            # heredoc text is not part of st.text, so instruction heredocs never count
-            if pat_add.search(text) or pat_commit_a.search(text) or pat_rm_r.search(text) or pat_add_dir.search(text):
-                c += 1
-                detail.append((f, st.line))
-        counts[f] = c
+        hits = count_add_text(src, py=f.endswith(".py"))
+        counts[f] = len(hits)
+        for line, names in hits:
+            detail.append((f, line, ",".join(names)))
     return counts, detail
 
 

@@ -246,3 +246,124 @@ EOT
 say "see $(ev_rel k)"; cat <<EOT
 x
 EOT
+# ---- the git add -A class (design 3.1): positive needles per form, negatives per look-alike. expect=add:N counts N statements.
+#@needle add-plain expect=add:1 tokens=add-all
+git add -A
+#@needle add-all-long expect=add:1 tokens=add-all
+git add --all
+#@needle add-update expect=add:1 tokens=add-all
+git add -u
+#@needle add-dot expect=add:1 tokens=add-all
+git add .
+#@needle add-dot-quoted expect=add:1 tokens=add-all
+git add "."
+#@needle add-dot-single-quoted expect=add:1 tokens=add-all
+git add '.'
+#@needle add-stage-alias expect=add:1 tokens=add-all
+git stage -A
+#@needle add-cluster-Af expect=add:1 tokens=add-all
+git add -Af
+#@needle add-cluster-fA expect=add:1 tokens=add-all
+git add -fA
+#@needle add-git-in-quoted-variable expect=add:1 tokens=add-all
+"$GIT" add -A
+#@needle add-git-in-braced-variable expect=add:1 tokens=add-all
+"${LDC_GIT}" add -A
+#@needle add-git-in-bare-variable expect=add:1 tokens=add-all
+$GIT add -A
+#@needle add-dash-C expect=add:1 tokens=add-all
+git -C "$ROOT" add -A
+#@needle add-dash-c expect=add:1 tokens=add-all
+git -c user.name=x add -A
+#@needle add-wrapper expect=add:1 tokens=add-all
+rc_net git add -A
+#@needle add-wrapper-g expect=add:1 tokens=add-all
+g add -A
+#@needle add-top-pathspec expect=add:1 tokens=add-all
+git add ':/'
+#@needle add-after-and expect=add:1 tokens=add-all
+make && git add -A && git commit -m x
+#@needle add-in-bash-heredoc expect=add:1 tokens=add-all
+bash <<EOT
+git add -A
+EOT
+#@needle add-in-sh-heredoc-quoted expect=add:1 tokens=add-all
+sh <<'EOT'
+git add -A
+EOT
+#@needle add-in-env-bash-heredoc expect=add:1 tokens=add-all
+env bash <<EOT
+git add -A
+EOT
+#@needle add-heredoc-piped-to-bash expect=add:1 tokens=add-all
+cat <<EOT | bash
+git add -A
+EOT
+#@needle commit-a-flag expect=add:1 tokens=commit-a
+git commit -a -m x
+#@needle commit-am expect=add:1 tokens=commit-a
+git commit -am x
+#@needle commit-qam expect=add:1 tokens=commit-a
+git commit -qam "x"
+#@needle commit-aq expect=add:1 tokens=commit-a
+git commit -aq -m x
+#@needle commit-all-long expect=add:1 tokens=commit-a
+git commit --all -m x
+#@needle commit-a-in-variable-git expect=add:1 tokens=commit-a
+"$GIT" commit -am x
+#@needle rm-r expect=add:1 tokens=rm-r
+git rm -r docs
+#@needle rm-rf expect=add:1 tokens=rm-r
+git rm -rf docs
+#@needle rm-fr expect=add:1 tokens=rm-r
+git rm -fr docs
+#@needle rm-cached-r expect=add:1 tokens=rm-r
+git rm --cached -r docs
+#@needle rm-R-capital expect=add:1 tokens=rm-r
+git rm -R docs
+#@needle add-dir-variable expect=add:1 tokens=add-dir
+git add "$EVIDENCE_DIR"
+#@needle add-dir-slash expect=add:1 tokens=add-dir
+git add docs/qa/
+#@needle add-named-file expect=add:0
+git add docs/qa/x.md
+#@needle add-named-variable expect=add:0
+git add "$FILE"
+#@needle add-dash-dash-named expect=add:0
+git add -- "$FILE"
+#@needle add-intent-to-add expect=add:0
+git add -N "$FILE"
+#@needle commit-plain expect=add:0
+git commit -m "x"
+#@needle commit-amend expect=add:0
+git commit --amend --no-edit
+#@needle commit-author expect=add:0
+git commit --author="A <a@b.c>" -m x
+#@needle commit-message-with-dash-a expect=add:0
+git commit -m "fix -a handling"
+#@needle commit-reuse-message expect=add:0
+git commit -C HEAD
+#@needle rm-named expect=add:0
+git rm docs/x.md
+#@needle rm-cached-named expect=add:0
+git rm --cached "$FILE"
+#@needle trap-rm-rf-not-git expect=add:0
+trap 'rm -rf "${W:?}"' EXIT
+#@needle plain-rm-rf-not-git expect=add:0
+rm -rf "${W:?}"
+#@needle add-in-comment expect=add:0
+# git add -A is only a comment here
+#@needle add-in-cat-instruction-heredoc expect=add:0
+cat <<EOT
+run: git add -A
+EOT
+#@needle add-in-message expect=add:0
+say "run git add -A first"
+#@needle add-in-quoted-heredoc-of-cat-to-file expect=add:0
+cat >"$OUT" <<'EOT'
+git add -A
+EOT
+#@needle add-fabricated-word expect=add:0
+gitx add -A
+#@needle add-path-named-git-dir expect=add:0
+./git-wrapper add -A
