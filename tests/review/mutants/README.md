@@ -1,7 +1,7 @@
 # Mutants for `scripts/review/pre_review_checklist.sh`
 
 Each `*.sed` file is one replayable mutation: `sed -f <file> scripts/review/pre_review_checklist.sh`. The suite
-`tests/test_pre_review_checklist.sh` applies each to a copy of the script and prints a kill table.
+`tests/test_pre_review_checklist.sh` applies each to a copy of the script and prints a kill table (a bare run is the baseline only; the mutant replay is `PRC_MODE=mutants`, shards `tests/test_pre_review_checklist_mutants_1.sh` to `_5.sh`).
 
 - `M*` own mutants, `R*` the review round 1 mutants R01..R15 (ported from patch form to sed against the current
   script): each MUST be killed by a scenario.
@@ -17,7 +17,6 @@ Each `*.sed` file is one replayable mutation: `sed -f <file> scripts/review/pre_
 - `Z*` review round 5 mutants Z01..Z11 (e8 boundary classes, bounds, first-occurrence-only, case-insensitive): each MUST be
   killed by the generated e8 table. `K*` design-review (round 6) mutants K01..K10, K13..K16, K18, K20: each MUST be killed
   (K08 non-overlapping search and K16 sanitizer dropping CR only by the extension table with a second name `ab-ab` and
-  control-byte neighbours). `E03..E06` are K11, K12, K17, K19 registered as EQUIVALENT controls (MUST survive): K12 `"" !~
+  control-byte neighbours). `Q*` review round 6 mutants Q01..Q21 (boundary classes, position/window Q14, name case Q15, needle Q19, Q20): each MUST be killed. `E03..E06` are K11, K12, K17, K19 registered as EQUIVALENT controls (MUST survive): K12 `"" !~
   class` is true; K17 `[[:alnum:]]` equals the class under `LC_ALL=C`; K19 the paths file is tab-free after sanitizing, so
-  `$1` equals `$0`; K11 removes `LC_ALL=C` from the export line and is equivalent for gawk 5.3.2 on this host only
-  (UNCONFIRMED for other awks). Y03 and Y04 are needle mutants and no table can kill them; Y03 is killed by the needle scenarios.
+  `$1` equals `$0`; K11 removes `LC_ALL=C` from the export line: the suite exports `LC_ALL=C` to the script, so its survival says nothing about the claim; the equivalence was measured ONCE by the round-6 reviewer (script run with LC_ALL unset and LANG=en_US.UTF-8, gawk 5.3.2, matches the oracle on all tables) and is UNCONFIRMED for other awks and locales. Y03 and Y04 are needle mutants and no table can kill them; Y03 is killed by the needle scenarios.

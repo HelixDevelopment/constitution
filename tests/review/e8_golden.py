@@ -12,6 +12,7 @@ G = [  # (path, expected flagged) written from the rule: both neighbours non-aln
     (b"prcvxprcvx", False), (b"q/prcvx.prcvx/q", True), (b"aprcvx/prcvxb", False),
     (b"aprcvx-x/prcvx", True), (b"PRCVX", False), (b"Prcvx", False), (b"q/PRCVX/q", False),
     (b"x/aprcvx", False), (b"x/prcvx1", False),
+    (b"x/prcvxz", False), (b"x/zprcvx", False), (b"x:prcvx:y", True), (b"q:prcvx", True),
 ]
 spec = importlib.util.spec_from_file_location("oracle", os.path.join(os.path.dirname(__file__), "e8_oracle.py"))
 def load():

@@ -1483,3 +1483,4 @@ tests/test_pre_review_checklist_mutants_1.sh	sh	entry	heavy	bash	-	auto
 tests/test_pre_review_checklist_mutants_2.sh	sh	entry	heavy	bash	-	auto
 tests/test_pre_review_checklist_mutants_3.sh	sh	entry	heavy	bash	-	auto
 tests/test_pre_review_checklist_mutants_4.sh	sh	entry	heavy	bash	-	auto
+tests/test_pre_review_checklist_mutants_5.sh	sh	entry	heavy	bash	-	auto

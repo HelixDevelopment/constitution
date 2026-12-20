@@ -77,11 +77,43 @@ def main_cells(name):
                 cells.append(b"o/" + lb + name + s + name + rb)
     up = name.upper()
     cap = name[:1].upper() + name[1:]
-    for v in (up, cap):
+    low = name.lower()
+    for v in (up, cap, low):
         if v != name:
             for p in (b"c/" + v + b"/q", b"c/x/" + v, b"c/" + v + b".txt", b"c/q-" + v + b"-q"):
                 cells.append(p)
+    cells += position_cells(name)
     return list(dict.fromkeys(cells))  # the same cell reached twice is ONE cell (no neighbour is ever altered)
+
+
+def pre(length):
+    """Directory prefix of exactly `length` bytes, ending in '/', no empty component (components of at most 9 bytes)."""
+    out = b""
+    while len(out) < length:
+        rem = length - len(out)
+        k = min(9, rem)
+        if rem - k == 1:
+            k -= 1
+        out += b"d" * (k - 1) + b"/"
+    assert len(out) == length and out.endswith(b"/") and b"//" not in out
+    return out
+
+
+def position_cells(name):
+    """POSITION dimension (R6-01): the same bad and good contexts behind prefixes of 32, 64 and 250 bytes, two occurrences far
+    apart in both good/bad orders, and components near the 255 byte NAME_MAX. A search window or an early stop shorter than
+    the longest path is thereby hit."""
+    cells = []
+    for ln in (32, 64, 250):
+        p = pre(ln)
+        cells += [p + name + b"/x.txt", p + b"-" + name + b"-x", p + b"a" + name + b"b.txt", p + name + b"b", p + name]
+        cells += [b"g/a" + name + b"b/" + p + name + b"/x.txt",   # early good, far bad
+                  b"g/" + name + b"/" + p + b"a" + name + b"b.txt",  # early bad, far good
+                  b"g/a" + name + b"b/" + p + b"a" + name + b"b.txt"]  # both good
+    n = len(name)
+    cells += [b"d" * (255 - n - 1) + b"-" + name + b"/x.txt", b"d" * (251 - n) + name + b".txt",
+              b"z/" + name + b"e" * (255 - n), b"z/" + name + b"-" * (255 - n)]
+    return cells
 
 
 def ext_cells(n1, n2):
@@ -103,7 +135,7 @@ def ext_cells(n1, n2):
 def split_runs(cells, names):
     a, b = [], []
     for p in cells:
-        (b if any(p.endswith(n) or p.endswith(n.upper()) or p.endswith(n[:1].upper() + n[1:]) for n in names) else a).append(p)
+        (b if any(p.endswith(n) or p.endswith(n.upper()) or p.endswith(n[:1].upper() + n[1:]) or p.endswith(n.lower()) for n in names) else a).append(p)
     return a, b
 
 
@@ -157,7 +189,7 @@ def cmd_mk(argv):
                 fh.write(b"ok\n")
             ok.append(p)
         except OSError:
-            skipped += 1  # unrepresentable on this filesystem: reported, and left out of the expected set
+            skipped += 1  # unrepresentable on this filesystem: left out of the expected set; the test FAILS on skipped>0 (R6-06)
     with open(created, "wb") as fh:
         fh.write(b"".join(p + b"\0" for p in ok))
     print(f"created={len(ok)} skipped={skipped}")

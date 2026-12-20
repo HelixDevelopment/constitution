@@ -48,11 +48,12 @@ want() { # want <label> <rc> <check> <status> [rule]: after run
   ok; }
 E8DIR="$ROOT/tests/review"
 e8_table() { # GENERATED e8 boundary tables checked against the independent oracle (rule text: script header, e-userpath e8)
-  local fn=prcvx mode run lst names exp got other nexp nc
+  local fn=prcvx mode run lst names exp got other nexp nc sk
   command -v python3 >/dev/null 2>&1 || { ko "e8-table: python3 missing (BLIND, test dependency)"; return; }
   python3 -I "$E8DIR/e8_golden.py" >"$T/e8-golden.log" 2>&1 && ok || ko "e8-golden: $(tail -n 2 "$T/e8-golden.log" | tr '\n' ' ')"
-  for mode in main ext; do
+  for mode in main ext mixed; do
     local d="$T/e8gen-$mode" n1=$fn n2=$fn args=()
+    [ "$mode" = mixed ] && { fn=Qxv7; n1=$fn; n2=$fn; }  # upper case AND digit in the name (R6-02): a name-side case fold is no identity here
     args=(gen "$d" "$fn")
     [ "$mode" = ext ] && { args+=(--ext ab-ab); n2=ab-ab; }
     mkdir -p "$d"
@@ -60,6 +61,10 @@ e8_table() { # GENERATED e8 boundary tables checked against the independent orac
     for run in A B; do
       mk "e8-$mode-$run"; lst="$d/run_$run.nul"
       python3 -I "$E8DIR/e8_gen.py" mk "$R" "$lst" "$d/created_$run.nul" >"$d/mk_$run.log" 2>&1 || { ko "e8-$mode-$run: file creation failed"; continue; }
+      # R6-06: a cell the filesystem refused shrinks the table silently; the count is a test line and any skip FAILS unless allowed
+      sk=$(sed -n 's/.*skipped=\([0-9]*\).*/\1/p' "$d/mk_$run.log")
+      echo "e8-$mode-$run: cells created: $(sed -n 's/.*created=\([0-9]*\).*/\1/p' "$d/mk_$run.log") skipped: ${sk:-?}"
+      if [ "${sk:-x}" != 0 ] && [ "${PRC_E8_ALLOW_SKIP:-0}" != 1 ]; then ko "e8-$mode-$run: skipped cells=${sk:-unreadable} (the filesystem refused some paths; the table shrank: set PRC_E8_ALLOW_SKIP=1 only on a host known to refuse them)"; continue; fi
       cm "x$TR"; XENV=(USER="$n1" LOGNAME="$n2"); run
       names=$(printf '%s\n%s\n%s\n' "$U" "$n1" "$n2" | awk '!s[$0]++')
       exp=$(ORACLE_NAMES="$names" python3 -I "$E8DIR/e8_oracle.py" "$d/created_$run.nul" 2>/dev/null | sort)
@@ -67,10 +72,23 @@ e8_table() { # GENERATED e8 boundary tables checked against the independent orac
       got=$(grep '^FAIL e-userpath ' <<<"$OUT" | sed -E 's/^(FAIL e-userpath .*) (e[0-9]+): .*/\1 \2/' | sort); exp=$(sed 's/^/FAIL e-userpath /; s/$/ e8/' <<<"$exp")
       [ "$nexp" -gt 0 ] || exp=""
       other=$(grep -E '^(FAIL|BLIND|ADVISE) ' <<<"$OUT" | grep -vc '^FAIL e-userpath ')
-      if [ "$nc" -lt "$([ "$mode" = main ] && echo 50 || echo 1)" ] || [ "$nexp" -eq 0 ]; then ko "e8-$mode-$run: BLIND (cells=$nc, expected findings=$nexp: an empty table or oracle proves nothing)"
+      if [ "$nc" -lt "$([ "$mode" = ext ] && echo 1 || echo 50)" ] || [ "$nexp" -eq 0 ]; then ko "e8-$mode-$run: BLIND (cells=$nc, expected findings=$nexp: an empty table or oracle proves nothing)"
       elif [ "$got" = "$exp" ] && [ "$other" -eq 0 ] && [ "$RC" -eq 1 ]; then ok
       else ko "e8-$mode-$run: finding set differs from the oracle (rc=$RC other=$other expected=$nexp got=$(grep -c . <<<"$got")): $(diff <(printf '%s\n' "$exp") <(printf '%s\n' "$got") | head -n 3 | tr '\n' ' ')"; fi
     done
+  done
+}
+needle_e8_cross() { # N3 (R6-03): the e8 cases of the script's own needle checked against the oracle: bad ones flagged, the good one has the name and is NOT flagged
+  local pair nm want d line n names; names=$U
+  for pair in n_e8_dot:1 n_e8_dash:1 n_e8_dir:1 n_good_e8path:0; do
+    nm=${pair%:*}; want=${pair#*:}; d="$T/n3-$nm"; mkdir -p "$d/r"
+    line=$(grep -m1 "^$nm() " "${S:-$SUT}")
+    [ -n "$line" ] || { ko "needle-e8-cross: $nm not found in the script"; continue; }
+    ( r="$d/r"; NU=$U; NTR=; nc() { :; }; eval "$line"; "$nm" ) >/dev/null 2>&1
+    ( cd "$d/r" && find . -type f -printf '%P\0' ) >"$d/list.nul"
+    n=$(ORACLE_NAMES="$names" python3 -I "$E8DIR/e8_oracle.py" "$d/list.nul" 2>/dev/null | grep -c .)
+    if [ "$want" = 1 ]; then [ "$n" -ge 1 ] && ok || ko "needle-e8-cross: $nm is not flagged by the oracle"
+    else { [ "$n" -eq 0 ] && grep -qaF "$U" "$d/list.nul"; } && ok || ko "needle-e8-cross: $nm must contain the name and not be flagged by the oracle"; fi
   done
 }
 scen() {
@@ -120,6 +138,7 @@ scen() {
   mk e5-left-boundary; echo "mail x${U}@example.invalid" >"$R/n.txt"; cm "x$TR"; run; want e5-left-boundary 0 e-userpath PASS
   mk e8-boundary; echo ok >"$R/x${U}y.txt"; cm "x$TR"; run; want e8-boundary 0 e-userpath PASS
   e8_table
+  needle_e8_cross
   mk e8-bare; echo ok >"$R/$U"; cm "x$TR"; run; want e8-bare 1 e-userpath FAIL e8
   mk e8-start; echo ok >"$R/$U.pub"; cm "x$TR"; run; want e8-start 1 e-userpath FAIL e8
   mk e8-dash; echo ok >"$R/$U-notes.txt"; cm "x$TR"; run; want e8-dash 1 e-userpath FAIL e8
@@ -246,6 +265,7 @@ new_tree; FASTFAIL=0; S="$SUT"
 ( scen; scen_needle ) >"$TB/baseline.log" 2>&1
 BASE_OK=$(grep -c '^OK$' "$TB/baseline.log"); BASE_FAIL=$(grep -c '^TEST-FAIL' "$TB/baseline.log")
 grep '^TEST-FAIL' "$TB/baseline.log" || true
+grep '^e8-.*cells created' "$TB/baseline.log" || true  # R6-06: the created/skipped count of every e8 table is a visible line
 echo "baseline scenarios passed: $BASE_OK ; failed: $BASE_FAIL ; wall time $((SECONDS-T0)) s"
 FAILN=$BASE_FAIL
 fi
@@ -300,5 +320,5 @@ echo "real mutants killed: $KILLED/$TOTAL ; equivalent controls surviving: $SURV
 { [ "$TOTAL" -gt 0 ] && [ "$SURV_TOTAL" -gt 0 ]; } || { [ -n "$MFILTER" ] && [ $((TOTAL+SURV_TOTAL)) -gt 0 ]; } || { echo "TEST-FAIL: no mutants or no equivalent control found"; FAILN=$((FAILN+1)); }
 fi
 PART="part run: $MODE"; [ "$MODE" != mutants ] || PART="$PART, shard $SHARD"; [ -z "$MFILTER" ] || PART="$PART, FILTERED to $MFILTER"
-[ "$MODE" = all ] || PART="$PART (the whole verdict needs the baseline unit and every mutant shard: tests/test_pre_review_checklist.sh and tests/test_pre_review_checklist_mutants_1.sh to _4.sh)"
+[ "$MODE" = all ] || PART="$PART (the whole verdict needs the baseline unit and every mutant shard: tests/test_pre_review_checklist.sh and tests/test_pre_review_checklist_mutants_1.sh to _5.sh)"
 [ "$FAILN" -eq 0 ] && { echo "RESULT: PASS ($PART)"; exit 0; } || { echo "RESULT: FAIL ($PART)"; exit 1; }
