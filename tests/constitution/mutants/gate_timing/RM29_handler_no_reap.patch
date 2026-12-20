@@ -1,0 +1,10 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -290,7 +290,6 @@
+ # reaches it), then exit 130; the EXIT trap removes the capture dir (round-2 GT-R2-4).
+ on_signal() {
+     trap '' INT TERM
+-    reap_group "${LAST_PGID:-}" || true
+     printf 'NOTE sweep interrupted: the running check group was killed\n' >&2
+     exit 130
+ }

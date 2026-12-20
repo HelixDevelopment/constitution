@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-03T21:55:00Z |
+| Last modified | 2026-12-19T12:00:00Z |
 | Status | draft (pending independent review) |
-| Status summary | Task-oriented guide for `scripts/update.sh`: what it does, flags, exit codes, examples, conflict handling, recovery, FAQ, overlap with the other update tools. |
+| Status summary | R10 2026-12-19: the poppler `pdftotext` requirement and the exit-code difference to `update_constitution.sh` documented (review r2 P2-4/P2-6). Task-oriented guide for `scripts/update.sh`: what it does, flags, exit codes, examples, conflict handling, recovery, FAQ, overlap with the other update tools. |
 | Authority | Constitution §11.4.113 (no force, no push), §9.2 (no change lost), §11.4.287 (no recursive delete), §11.4.288 (own-org on main), §11.4.74 / §11.4.227 (reuse, no duplicate). The canonical text wins where this guide and the constitution disagree. |
 | Scope | Universal (§11.4.17). |
 | Issues | none |
@@ -34,6 +34,8 @@
 Related: [README](../../README.md) · [sync-upstreams guide](sync_upstreams_user_guide.md) · [installer user guide](installer_user_guide.md) · [tutorial 03 update](../tutorials/03_update_to_latest.md)
 
 ## What it does
+
+Requirement: poppler's `pdftotext` is a hard setup dependency (see the [setup guide](setup_script.md#setup-dependency-poppler-pdftotext)). When the constitution moved, `update.sh` runs `scripts/post_update_hook.sh`, which stops on a missing tool and prints the install line; `update.sh` shows that as a warning, keeps the update and still exits 0 (its contract: a failing hook never fails the fleet update). `update_constitution.sh` exits 1 in the same case. The two differ on purpose; whether `update.sh` should fail too is an open operator decision recorded in the setup guide.
 
 `scripts/update.sh` brings a constitution checkout, and every submodule below it at every depth, up to the
 latest upstream, **by rebasing**. Local commits are put back on top of what was fetched and uncommitted tracked changes

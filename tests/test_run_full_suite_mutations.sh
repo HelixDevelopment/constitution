@@ -287,6 +287,9 @@ R7d	(0x00AD, 0x00AD), (0x034F, 0x034F), (0x061C	(0x00AD, 0x00AD), (0x061C
 R7e	    return "".join(c for c in l if not marker_ignorable(c))	    return l.lstrip("".join(c for c in l if marker_ignorable(c)))
 R7f	    return (c.isspace() or c ==	    return (False or c ==
 RV7c	            or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE))	            or any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE[:-1]))
+UT1	                    if rest[1:2] == ["unittest"]:	                    if False:
+UT2	        if base == "bwrap":	        if base == "bwrap-off":
+UT3	            self.cwd = self.absp(chdir)	            pass
 EOF
 )
 

@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -392,7 +392,7 @@
+     exit 2
+ fi
+ 
+-if [ "$n_fail" -gt 0 ] || [ "$n_timeout" -gt 0 ]; then
++if { [ "$n_fail" -gt 0 ] || [ "$n_timeout" -gt 0 ]; } && [ "$n_storefail" -eq 0 ]; then
+     RESULT="FAIL"; rc_out=1
+ elif [ "$n_storefail" -gt 0 ]; then
+     RESULT="BLIND"; rc_out=2   # the timing instrument lost records: never a PASS

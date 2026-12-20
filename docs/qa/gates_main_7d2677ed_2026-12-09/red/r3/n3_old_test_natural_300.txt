@@ -1,0 +1,11 @@
+mode=natural n=300
+   37  ERROR:ProcessLookupError: [Errno 3] No such process
+  263  PASS
+---- first traceback for ERROR:ProcessLookupError: [Errno 3] No such process
+Traceback (most recent call last):
+  File "<review-evidence>/work/test_rb_pgid_a8acad09.py", line 52, in test_normal_exit_reaps_grandchild
+    st = fh.read().rsplit(")", 1)[1].split()[0]
+         ~~~~~~~^^
+ProcessLookupError: [Errno 3] No such process
+
+exit=1

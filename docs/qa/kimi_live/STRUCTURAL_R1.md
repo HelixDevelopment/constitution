@@ -1,5 +1,8 @@
 # Kimi Code live matrix: structural re-scope, round 1
 
+**Revision:** 1
+**Last modified:** 2026-12-18T05:23:23Z
+
 | Field | Value |
 | --- | --- |
 | Vehicle | `wt-kimi-matrix2`, branch `vehicle/kimi-live-matrix2`, branched from `07e8013b` (old vehicle held at R_max with a NO-GO) |

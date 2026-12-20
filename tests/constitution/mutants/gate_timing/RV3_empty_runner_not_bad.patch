@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -347,7 +347,7 @@
+     /^[[:space:]]*#/ || /^[[:space:]]*$/ {next}
+     $1=="check_id" || $3=="kind" {next}
+     only!="" && $1!="" && !($1 in o) {next}
+-    NF<4 || $1=="" || $2=="" || $3=="" || $4=="" {
++    NF<4 || $1=="" || $2=="" || $3=="" {
+         r = (NF<4) ? "fewer than 4 columns" : ($1=="" ? "empty check_id" : ($2=="" ? "empty rule" : ($3=="" ? "empty kind" : "empty runner")))
+         print "BAD" US NR US $1 US r; next }
+     $3!="gate" && $3!="builtin" {next}

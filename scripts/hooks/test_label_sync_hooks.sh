@@ -50,9 +50,13 @@ HK="$LS/hooks"
 INSTALLER="$LS/install_label_sync.sh"
 WRAPPER="$LS/toolkit/cma_label_hook.sh"
 POSTHOOK="$CROOT/scripts/post_update_hook.sh"
+# The fixtures are LONE copies of the hook with no scripts/verify-all-constitution-rules.sh, so STEP 5e would
+# report its missing engine as an ERROR (e8fcfe7a) and fail every exit-0 expectation. This suite does not test
+# the sweep (its own tests do); it opts out explicitly, which the hook records as a WARNING, never a PASS.
+export CONSTITUTION_RULES_SWEEP=off
 # A fake constitution ships the library STEP 4 sources (scripts/lib/hook_install.sh),
 # like the real one: without it the hook warns and installs no git hook at all.
-with_hlib() { mkdir -p "$1/scripts/lib" && cp "$CROOT/scripts/lib/hook_install.sh" "$1/scripts/lib/hook_install.sh"; }
+with_hlib() { mkdir -p "$1/scripts/lib" && cp "$CROOT/scripts/lib/hook_install.sh" "$1/scripts/lib/hook_install.sh" && cp "$CROOT/scripts/portable_symlink_lib.sh" "$1/scripts/portable_symlink_lib.sh"; }   # the hook now sources the link authority beside it (CON-655)
 KEEP=""; FAILFAST=""
 for _a in "$@"; do case "$_a" in --keep) KEEP=1 ;; --fail-fast) FAILFAST=1 ;; esac; done
 
@@ -417,7 +421,7 @@ printf '0.01 0.01 0.01 1/100 1\n' >"$LA"
 r="$(LS_LOADAVG_FILE="$LA" HELIX_TEST_MODE=1 host_load_per_core)"; set -- $r
 eq "injected loadavg 0.01 => not loaded flag" "$3" 0
 printf '9999.00 8.00 7.00 1/100 1\n' >"$LA"
-eq "injected loadavg IGNORED without HELIX_TEST_MODE=1 (reads /proc/loadavg)" "$(LS_LOADAVG_FILE="$LA" loadavg_src 2>/dev/null)" /proc/loadavg
+eq "injected loadavg IGNORED without HELIX_TEST_MODE=1 (reads /proc/loadavg)" "$(HELIX_TEST_MODE= LS_LOADAVG_FILE="$LA" loadavg_src 2>/dev/null)" /proc/loadavg
 eq "injected loadavg IGNORED outside the temp root" "$(LS_LOADAVG_FILE=/etc/hostname HELIX_TEST_MODE=1 loadavg_src 2>/dev/null)" /proc/loadavg
 # run_hook's CPU figure is real: a single-threaded busy child (awk loop, about 0.1-0.5 s of CPU) through run_hook
 # reads CPUMS >= 30 and not above its own wall time (+20 ms rounding); a measure stuck at 0 or one that misses the
@@ -1167,6 +1171,13 @@ check "R3.6 ...and bar's failure recorded too (no stop at the first)" grep -q "s
 check "R1 never 'completed successfully' after a failed install" bash -c '! grep -q "completed successfully" "$1"' _ "$T/ph22.out"
 check "R1 no 'Linked' line for a link that failed" bash -c '! grep -q -- "-> Linked:" "$1"' _ "$T/ph22.out"
 check "R1 the link was not created" test ! -e "$C22/skills/foo"
+# F2 (CON-655): the link authority missing beside the hook is a LOUD error, never a silent skip or a bare-ln fallback
+C22L="$T/c22l"; mkdir -p "$C22L" "$T/home22l"; cp -a "$FC22" "$C22L/constitution"; rm -f "$C22L/constitution/scripts/portable_symlink_lib.sh"
+git -C "$C22L" init -q -b main; mkdir -p "$C22L/skills"
+( cd "$C22L" && HOME="$T/home22l" CONST_DIR="$C22L/constitution" PROJECT_ROOT="$C22L" LABEL_SYNC_ADAPTERS=off bash "$C22L/constitution/scripts/post_update_hook.sh" ) >"$T/ph22l.out" 2>&1; rc=$?
+eq "F2 a missing portable_symlink_lib.sh makes the hook exit 1" "$rc" 1
+check "F2 ...with the exact ERROR text" grep -q 'portable_symlink_lib.sh not loadable' "$T/ph22l.out"
+check "F2 ...and no skill link was written" test ! -e "$C22L/skills/foo"
 for st in 'STEP 3' 'STEP 5' 'SUMMARY'; do check "R1 the steps after the failures still ran: $st" grep -q "$st" "$T/ph22.out"; done
 # a GENUINE unhandled mid-step failure: skills/ is a file, so `mkdir -p` fails
 # inside install_skills; errexit must end that step and record it as an ERROR
@@ -1199,6 +1210,7 @@ ph22 env POST_UPDATE_HOOK_FAULT_STEP=install_skills POST_UPDATE_HOOK_FAULT_EXIT=
 eq "R11 the fault seams are inert without POST_UPDATE_HOOK_TEST_MODE=1 (clean run exit 0)" "$rc" 0
 check "R11 ...no forced failure appears" bash -c '! grep -qE "FAILED|exit 97|exit 7" "$1"' _ "$T/ph22c.out"
 check "R11 ...and the real step did its work (link created)" test -L "$C22/skills/foo"
+check "R11 ...and its link text is RELATIVE (does not start with /) and resolves (CON-655)" bash -c 'l="$(readlink "$1")"; case "$l" in /*|"") exit 1;; esac; [ -e "$1/SKILL.md" ]' _ "$C22/skills/foo"
 check "R3.8 a skill script whose NAME contains a newline is validated as ONE path (no false SYNTAX ERROR)" bash -c '! grep -q "SYNTAX ERROR" "$1"' _ "$T/ph22c.out"
 check "R3.6 control: the hook really was installed on the clean run" test -x "$HD22/post-merge"
 
@@ -1221,6 +1233,9 @@ check "R3.8b a skill named 'g*' is linked under its literal name (not glob-expan
 check "R3.8b ...the consumer's cwd files never became skill names" bash -c '! grep -qE "skills/g[XY]. not found|Installing skill: g[XY]" "$1"' _ "$T/ph23.out"
 check "R3.8b a non-ASCII skill name ('ü') is detected and linked (git quotePath not fed to the classifier)" test -L "$C23/skills/ü"
 check "R3.8b control: a plain skill is linked" test -L "$C23/skills/plain"
+for n in 'g*' 'ü' plain; do
+  check "R3.8b the link for '$n' has RELATIVE link text (does not start with /) and resolves (CON-655)" bash -c 'l="$(readlink "$1")"; case "$l" in /*|"") exit 1;; esac; [ -e "$1/SKILL.md" ]' _ "$C23/skills/$n"
+done
 
 # =========================================================================
 echo "----------------------------------------------------------------------"

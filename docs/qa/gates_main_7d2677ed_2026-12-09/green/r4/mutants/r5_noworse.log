@@ -1,0 +1,7 @@
+CONTROL test_old rc=0 survived=0 [mutation:noworse] PASS: 187 RED/BLIND cases and 5 GREEN cases (1 control + 4 golden-FALSE) behaved as required — cm_scope_and_image_noworse_anchor_wired.sh genuinely discriminates
+CONTROL test_new rc=0 survived=0 [mutation:noworse] PASS: 193 RED/BLIND cases and 7 GREEN cases (1 control + 6 golden-FALSE) behaved as required — cm_scope_and_image_noworse_anchor_wired.sh genuinely discriminates
+NWM2 test_old rc=0 survived=0 [mutation:noworse] PASS: 187 RED/BLIND cases and 5 GREEN cases (1 control + 4 golden-FALSE) behaved as required — cm_scope_and_image_noworse_anchor_wired.sh genuinely discriminates
+NWM2 test_new rc=1 survived=2 [mutation:noworse] FAIL: at least one mutation survived or a golden-FALSE case tripped the gate
+NWM3 test_old rc=1 survived=0 [mutation:noworse] FAIL: at least one mutation survived or a golden-FALSE case tripped the gate
+NWM3 test_new rc=1 survived=2 [mutation:noworse] FAIL: at least one mutation survived or a golden-FALSE case tripped the gate
+dir=<review-evidence>/work/r5b/mf.sEdIJ1

@@ -550,19 +550,19 @@ t20_install_sh() {
   eq "t20 local forward installs" 0 "$rc"; check "t20 forwarded run installed the submodule" test -f "$p/submodules/constitution/Constitution.md"
   # piped install.sh downloads setup.sh from the base URL (file://)
   local q; newp; q="$NEWP"; mkdir -p "$SB/served"; cp "$SETUP" "$SB/served/setup.sh"
-  out="$(cd "$q" && PATH="$SAFE_PATH" HELIX_SETUP_BASE_URL="file://$SB/served" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" 2>&1)"; rc=$?
+  out="$(cd "$q" && PATH="$SAFE_PATH" HELIX_SETUP_SHA256="$(sha256sum "$SETUP" | cut -d" " -f1)" HELIX_SETUP_BASE_URL="file://$SB/served" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" 2>&1)"; rc=$?
   eq "t20 piped: exit 0" 0 "$rc"; check "t20 piped: installed" test -f "$q/submodules/constitution/Constitution.md"
   # truncated download is rejected and nothing runs
   local r; newp; r="$NEWP"; local s0; s0="$(project_state "$r")"; head -c 6000 "$SETUP" >"$SB/served/setup.sh"
-  out="$(cd "$r" && PATH="$SAFE_PATH" HELIX_SETUP_BASE_URL="file://$SB/served" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" 2>&1)"; rc=$?
+  out="$(cd "$r" && PATH="$SAFE_PATH" HELIX_SETUP_SHA256="$(sha256sum "$SETUP" | cut -d" " -f1)" HELIX_SETUP_BASE_URL="file://$SB/served" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" 2>&1)"; rc=$?
   eq "t20 truncated download: exit 67" 67 "$rc"; eq "t20 truncated download: nothing ran" "$s0" "$(project_state "$r")"
-  out="$(cd "$r" && PATH="$SAFE_PATH" HELIX_SETUP_BASE_URL="file://$SB/missing" bash -s -- --no-index <"$INSTALL_SH" 2>&1)"; rc=$?
+  out="$(cd "$r" && PATH="$SAFE_PATH" HELIX_SETUP_SHA256="$(sha256sum "$SETUP" | cut -d" " -f1)" HELIX_SETUP_BASE_URL="file://$SB/missing" bash -s -- --no-index <"$INSTALL_SH" 2>&1)"; rc=$?
   eq "t20 missing download: exit 67" 67 "$rc"
   # truncation of install.sh itself
   local n bad=0 tot; tot="$(wc -l <"$INSTALL_SH")"
   for n in 10 25 40 $((tot - 6)) $((tot - 4)) $((tot - 2)); do
     head -n "$n" "$INSTALL_SH" >"$SB/inst_cut.sh"; s0="$(project_state "$r")"
-    (cd "$r" && PATH="$SAFE_PATH" HELIX_SETUP_BASE_URL="file://$SB/fwdsrv" bash -s -- --repo-url "$UP_F" --no-index <"$SB/inst_cut.sh" >/dev/null 2>&1)
+    (cd "$r" && PATH="$SAFE_PATH" HELIX_SETUP_SHA256="$(sha256sum "$SETUP" | cut -d" " -f1)" HELIX_SETUP_BASE_URL="file://$SB/fwdsrv" bash -s -- --repo-url "$UP_F" --no-index <"$SB/inst_cut.sh" >/dev/null 2>&1)
     [ "$(project_state "$r")" = "$s0" ] || bad=$((bad + 1))
   done
   eq "t20 truncated install.sh never changes the project" 0 "$bad"
@@ -760,7 +760,7 @@ EOF
   done
   mkdir -p "$SB/served2"; cp "$SETUP" "$SB/served2/setup.sh"
   for k in pipe pty; do
-    out="$(HELIX_SETUP_BASE_URL="file://$SB/served2" PATH="$SAFE_PATH" python3 -I "$SB/stdinprobe.py" "$INSTALL_SH" "$k" 2>&1)"
+    out="$(HELIX_SETUP_SHA256="$(sha256sum "$SETUP" | cut -d" " -f1)" HELIX_SETUP_BASE_URL="file://$SB/served2" PATH="$SAFE_PATH" python3 -I "$SB/stdinprobe.py" "$INSTALL_SH" "$k" 2>&1)"
     printf '%s' "$out" | grep -q '^rc=0 ' && ok "t29 install.sh via bash -c, stdin=$k: returns ($out)" || nok "t29 install.sh via bash -c, stdin=$k blocks ($out)"
   done
 }
@@ -1386,7 +1386,7 @@ t58_m2_signals_clean_up() {
   local p out="$SB/t58.out" tdir="$SB/t58tmp" spid cpid zpid i srv="$SB/t58srv"
   # (a) install.sh: piped form, setup.sh downloaded into a private temp dir; TERM mid-run
   newp; p="$NEWP"; mkdir -p "$tdir" "$srv"; cp "$SETUP" "$srv/setup.sh"; rm -f -- "${SB:?}/t58.pids" "${SB:?}/t58.bash"
-  ( cd "$p" || exit 1; TMPDIR="$tdir" HELIX_SETUP_BASE_URL="file://$srv" HELIX_FIXTURE_HOOK_SLEEP=30 HELIX_FIXTURE_PIDFILE="$SB/t58.pids" PATH="$SAFE_PATH" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" >"$out" 2>&1 & echo $! >"$SB/t58.bash" )
+  ( cd "$p" || exit 1; TMPDIR="$tdir" HELIX_SETUP_SHA256="$(sha256sum "$SETUP" | cut -d" " -f1)" HELIX_SETUP_BASE_URL="file://$srv" HELIX_FIXTURE_HOOK_SLEEP=30 HELIX_FIXTURE_PIDFILE="$SB/t58.pids" PATH="$SAFE_PATH" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" >"$out" 2>&1 & echo $! >"$SB/t58.bash" )
   for i in $(seq 1 200); do [ -s "$SB/t58.pids" ] && break; sleep 0.2; done
   check "t58a control: the slow hook installer is running" test -s "$SB/t58.pids"
   check "t58a control: the private temp directory exists while running" test -n "$(ls -A "$tdir" 2>/dev/null)"

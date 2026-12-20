@@ -36,7 +36,7 @@ GATE="$GATE_DIR/cm_protected_regression_spec_gate.sh"
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "ok $pass — $1"; }
 bad() { fail=$((fail+1)); echo "FAIL — $1"; }
-scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
+scratch=$(mktemp -d); trap 'rm -rf -- "${scratch:?}"' EXIT
 
 run() { # run <want_rc> <label> <root> [env assignments…]
     local want="$1" label="$2" root="$3"; shift 3
@@ -72,6 +72,20 @@ run 0 "control needle — untagged neighbour tests do not trigger rejection" "$t
 t3="$scratch/t3"; mk_base "$t3"
 sed -i 's/ATM-101/ATM-999/' "$t3/tests/test_regression.sh"
 run 1 "mutation unresolved — tag names a debt nothing tracks" "$t3"
+
+# 3b-3e. MUTATION — the id must resolve as a WHOLE id, never as a substring of a longer one (review r4 of
+#    vehicle/gates-main, the id-substring class, §11.4.276(C)). The tracker names only a longer id; the tag names
+#    the shorter one. Each must still be "resolves to NO tracked item".
+t3b="$scratch/t3b"; mk_base "$t3b"; sed -i 's/ATM-101/ATM-1010/' "$t3b/docs/Issues.md"
+run 1 "mutation id-suffix — the tracker names only ATM-1010, the tag ATM-101" "$t3b"
+t3c="$scratch/t3c"; mk_base "$t3c"; sed -i 's/ATM-101/XATM-101/' "$t3c/docs/Issues.md"
+run 1 "mutation id-prefix — the tracker names only XATM-101, the tag ATM-101" "$t3c"
+t3d="$scratch/t3d"; mk_base "$t3d"; sed -i 's/ATM-101/ZATM-1019/' "$t3d/docs/Issues.md"
+run 1 "mutation id-both — the tracker names only ZATM-1019, the tag ATM-101" "$t3d"
+# negative case (the §11.4.201(1) guard): an id written only between punctuation, never beside a space or a line
+# edge, still resolves (a boundary narrowed to spaces and line edges would refuse it).
+t3e="$scratch/t3e"; mk_base "$t3e"; printf '# Issues\n\nsee (ATM-101).\n[ATM-101]:' > "$t3e/docs/Issues.md"
+run 0 "negative id-boundary — ATM-101 written only as '(ATM-101).' and '[ATM-101]:' still resolves" "$t3e"
 
 # 4. MUTATION — condition: the tagged id is malformed (§11.4.54 shape).
 t4="$scratch/t4"; mk_base "$t4"

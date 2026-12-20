@@ -1,0 +1,55 @@
+FAIL: jobs bounded by cgroup pids headroom: got '' want '4'
+FAIL: jobs: pids bound applies with an unlimited RLIMIT: got '' want '4'
+FAIL: jobs: pids headroom below the reserve -> exit 3: got '2' want '3'
+FAIL: jobs: pids over-commit prints 1: got '' want '1'
+FAIL: R3-A jobs: an ancestor whose own reserve is unmet binds (prints 1): got '' want '1'
+FAIL: R3-A jobs: ... and exits 3: got '2' want '3'
+FAIL: R3-A jobs: the order of the levels does not matter: got 'rc=2' want '1
+rc=3'
+FAIL: R3-A jobs: scope binds when the ancestor has slack (476 / 100 per job): got '' want '4'
+FAIL: R3-B pids bound at the division boundary: got '' want '3'
+FAIL: R3-B pids reserve follows the core count (64 cores): got '' want '20'
+scripts/lib/test_host_capacity.sh: line 120: hc_derive_pids_binding: command not found
+FAIL: binding: R3-A fixture 1, the slice binds: got '' want '2000 40000 2000'
+scripts/lib/test_host_capacity.sh: line 121: hc_derive_pids_binding: command not found
+FAIL: binding: single level, 1 core: got '' want '5792 6000 1024'
+scripts/lib/test_host_capacity.sh: line 122: hc_derive_pids_binding: command not found
+FAIL: binding: no pids limit anywhere: got '' want 'max'
+scripts/lib/test_host_capacity.sh: line 124: hc_derive_pids_binding: command not found
+FAIL: binding: tie keeps the deepest level: got '' want '2024 6000 1024'
+scripts/lib/test_host_capacity.sh: line 125: hc_derive_pids_binding: command not found
+FAIL: binding: 64 cores raise the reserve of a small limit to half the limit: got '' want '5000 6000 3000'
+scripts/lib/test_host_capacity.sh: line 127: hc_derive_pids_binding: command not found
+FAIL: binding: no raise, the slice binds (slack 2100 < 2476): got '' want '4100 40000 2000'
+scripts/lib/test_host_capacity.sh: line 128: hc_derive_pids_binding: command not found
+FAIL: binding: raise 3000, the scope binds (slack 500 < 1100): got '' want '3500 6000 3000'
+scripts/lib/test_host_capacity.sh: line 129: hc_derive_pids_binding: command not found
+FAIL: binding: a raise below every reserve changes nothing: got '' want '4100 40000 2000'
+FAIL: binding: bad input '0 5792:6000' exit 2: got '127' want '2'
+FAIL: binding: bad input 'x 5792:6000' exit 2: got '127' want '2'
+FAIL: binding: bad input '1' exit 2: got '127' want '2'
+FAIL: binding: bad input '1 ''' exit 2: got '127' want '2'
+FAIL: binding: bad input '1 5792' exit 2: got '127' want '2'
+FAIL: binding: bad input '1 5792:6000 x' exit 2: got '127' want '2'
+FAIL: binding: bad input '1 5792:6000 1234567890123456789' exit 2: got '127' want '2'
+FAIL: hc_jobs derived and HELIX_JOBS override are both capped by the measured pids budget: got '1 1 ' want '4 4 '
+FAIL: cgroup walk: ancestor limit, headroom, cpu quota, every pids level: got '2097152 1310720 2 5792 6000' want '2097152 1310720 2 5792:6000,7384:16384'
+FAIL: cgroup walk: an ancestor with more pids headroom is still listed (R3-E): got '5792' want '5792:6000,9384:16384'
+FAIL: cgroup walk: an ancestor with less pids headroom is listed with its own limit: got '1384' want '5792:6000,1384:16384'
+scripts/lib/test_host_capacity.sh: line 190: hc_derive_pids_binding: command not found
+FAIL: binding over that walk: the ancestor (1384 - 1024 = 360 < 5792 - 1024): got '' want '1384 16384 1024'
+FAIL: cgroup walk: pids over the limit floors at 0: got '0' want '5792:6000,0:16384'
+FAIL: cgroup walk: no limit anywhere -> max: got 'max max max max max' want 'max max max max'
+FAIL: cgroup walk: memory selector: got '2097152 1310720 2 5792 6000' want '2097152 1310720 - -'
+FAIL: cgroup walk: cpu selector: got '2097152 1310720 2 5792 6000' want '- - 2 -'
+FAIL: cgroup walk: pids selector: got '2097152 1310720 2 5792 6000' want '- - - 5792:6000,7384:16384'
+FAIL: cgroup walk: unknown selector -> exit 2: got '0' want '2'
+FAIL: cgroup walk: malformed pids.max does not break the memory measurement: got '' want '2097152 1310720 - -'
+FAIL: live measures: a malformed pids.max fails only the pids measurement: got 'total_rc=2 pids_rc=2 ' want 'total_rc=0 pids_rc=2 '
+FAIL: live measures: a malformed cpu.max fails only the core count: got 'total_rc=2 pids= cores_rc=2 ' want 'total_rc=0 pids=5792:6000,7384:16384 cores_rc=2 '
+FAIL: R3-A hc_jobs: an ancestor whose own reserve is unmet binds (over-commit 1, exit 3): got '14 rc=0' want '1 rc=3'
+FAIL: live pids levels '5792 6000'
+scripts/lib/test_host_capacity.sh: line 250: hc_derive_pids_binding: command not found
+FAIL: live pids binding ''
+host_capacity: 143 passed, 42 failed
+exit=1

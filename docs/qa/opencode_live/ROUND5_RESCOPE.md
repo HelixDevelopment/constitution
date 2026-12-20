@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-08 |
-| Last modified | 2026-12-08 |
+| Last modified | 2026-12-18 |
 | Status | hermetic legs GREEN on the stub binary (counts below); real-binary and live legs NOT RUN |
 | Base | revision 1 at vehicle tip 5e4c41c2 (review round 1 NO-GO); revision 2 answers findings F1-F11 and D1-D6 |
 
@@ -19,7 +19,7 @@ root. "GREEN" means the hermetic suites pass against a stub binary; it says noth
 | units | `python3 -I tests/opencode_live/test_opencode_matrix_units.py` | driver logic per class, under the fence |
 | mutants | `python3 -I tests/opencode_live/unit_mutants.py` | every unit check fails when its guard is removed |
 | suite | `bash tests/opencode_live/test_opencode_live_matrix.sh` | end-to-end driver runs on the stub binary, under the fence |
-| census | `python3 -I tests/opencode_live/ast_census.py [DRIVER]` | AST counts of spawn sites, cwd/env passing, knob reads |
+| census | `python3 -I tests/opencode_live/fixtures/ast_census.py [DRIVER]` | AST counts of spawn sites, cwd/env passing, knob reads |
 
 All runs for this revision were made inside a `bwrap --unshare-net` sandbox with a tmpfs over every OpenCode state directory
 and a canary binary (exit 96, writes a marker) at the real binary path; the marker was absent after every run.

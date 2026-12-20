@@ -1,0 +1,19 @@
+  ✅ G1 golden-good: a twin carrying its source's H1 => exit 0
+  ✅ G2 mutation: the twin carries a DIFFERENT document's H1 => exit 1
+  ✅ G2 names the violation class (H1-ABSENT)
+  ✅ G2 names the offending path (doc.html)
+  ✅ G3 mutation: a 10-byte twin (below the 1024 floor) => exit 1
+  ✅ G3 names the violation class (DEGENERATE)
+  ✅ G4 polarity: a stale twin is ADVISORY, not a FAIL (mtime parity is §11.4.60's own gate) => exit 0
+  ✅ G4 still PRINTS the staleness as advisory (never silent)
+  ✅ G5 skipped-with-reason: no zero-text PDF could be produced on this host (ps2pdf writes nothing), so the PDF arm is not exercised here (§11.4.3)
+  ✅ G6 no-twins: a tree with no exports => exit 3 SKIP, never PASS
+  ✅ G7 mutation: one of two pairs broken => exit 1
+  ✅ G7 names the broken pair (g.html)
+  ✅ G8 mutation: a source with no H1 => exit 1 (nothing can be validated against it)
+  ✅ G8 names the violation class (NO-H1)
+  ✅ L1 live: the real repository PASSes (every exported twin opened and carried its H1)
+  ✅ M1 gate mutant killed: neutering the H1 comparison trips the gate's own control needle (exit 2 BLIND)
+  ✅ M2 gate mutant killed: removing the byte floor makes the degenerate twin pass (exit 0), so case G3 detects it
+
+  17/17 cases GREEN — the gate is pair-mutation-proven (§1.1)

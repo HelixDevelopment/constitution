@@ -1,0 +1,8 @@
+item=CON-675 (copy of docs/workable_items.db per probe)
+reopen: CON-675 reopened, relocated Fixed→Issues (By:AI On:2026-12-15T10:00:00Z Reason:test-failed Evidence:qa-results/x.log)
+PROBE tracked_linux binary_sha256=3c70485a422f4160449fb5bdfa2c2337e19b50e88488f5de6bbeb50a8906d69a when=2026-12-15T10:00:00Z rc=0 in_Issues_before=0 after=1
+reopen: CON-675 reopened, relocated Fixed→Issues (By:AI On:2026-12-15T10:00:00Z Reason:test-failed Evidence:qa-results/x.log)
+PROBE tracked binary_sha256=fdf20d7d977718c99916fe1334fec71a547930513177fd9b4282b5bbf0f44439 when=2026-12-15T10:00:00Z rc=0 in_Issues_before=0 after=1
+reopen: --when "2026-12-15T10:00:00Z" is not a calendar date in the form YYYY-MM-DD (§11.4.34 On:)
+PROBE new binary_sha256=472e7e373090e81864306bbf5389b9770ab2b64e26d2fd087859d8d6547aba76 when=2026-12-15T10:00:00Z rc=1 in_Issues_before=0 after=0
+PROBE new golden-FALSE when=2026-12-15 rc=0 in_Issues_after=1

@@ -331,7 +331,7 @@ APXEOF
   printf 'DO NOT EDIT BY HAND — add a registry row and re-run the generator.\n\n'
   printf 'Every registered §11.4.140 action is exposed as a Claude Code slash command.\n\n'
   printf '| Invoke | Always-unambiguous form | What it does |\n'
-  printf '|---|---|---|\n'
+  printf '| --- | --- | --- |\n'
   printf '%s\n' "$claude_rows"
   printf '## Conflict rule (§11.4.140)\n\n'
   printf 'A bare `/<name>` is honored ONLY when it does not collide with a host built-in\n'
@@ -361,7 +361,7 @@ APXEOF
   printf '%s\n\n' '  equivalent).'
   printf 'Per-agent install targets (the install script wires these by reference):\n\n'
   printf '| Agent | Source here | Install location (consuming project) |\n'
-  printf '|---|---|---|\n'
+  printf '| --- | --- | --- |\n'
   printf '| Gemini CLI | `gemini/<name>.toml`, `gemini/default-<name>.toml` | `.gemini/commands/` |\n'
   printf '| Qwen Code  | `qwen/<name>.toml`, `qwen/default-<name>.toml`     | `.qwen/commands/` |\n'
   printf '| Codex CLI  | `codex/<name>.md`, `codex/default-<name>.md`       | `prompts/` |\n\n'

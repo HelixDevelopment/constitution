@@ -1,0 +1,17 @@
+CONTROL old rc=1 secs=4 Ran 9 tests in 3.523s FAILED (errors=2) 
+CONTROL new rc=0 secs=9 Ran 12 tests in 8.645s OK 
+RBR6 old rc=0 secs=3 Ran 9 tests in 3.246s OK 
+RBR6 new rc=1 secs=8 Ran 12 tests in 8.263s FAILED (failures=8) 
+RBR6n old rc=1 secs=4 Ran 9 tests in 3.426s FAILED (failures=2, errors=2) 
+RBR6n new rc=1 secs=9 Ran 12 tests in 8.546s FAILED (failures=5) 
+R9M1 old rc=1 secs=3 Ran 9 tests in 3.525s FAILED (errors=2) 
+R9M1 new rc=1 secs=9 Ran 12 tests in 8.650s FAILED (failures=1) 
+R9M2 old rc=0 secs=4 Ran 9 tests in 3.577s OK 
+R9M2 new rc=1 secs=9 Ran 12 tests in 8.705s FAILED (failures=5) 
+R9M3 old rc=1 secs=3 Ran 9 tests in 3.526s FAILED (errors=2) 
+R9M3 new rc=1 secs=9 Ran 12 tests in 8.660s FAILED (failures=3) 
+R9M4 old rc=1 secs=61 Ran 9 tests in 60.611s FAILED (failures=2, errors=2) 
+R9M4 new rc=1 secs=211 Ran 12 tests in 210.998s FAILED (failures=7) 
+R9M5 old rc=1 secs=4 Ran 9 tests in 3.537s FAILED (failures=1, errors=1) 
+R9M5 new rc=1 secs=38 Ran 12 tests in 37.790s FAILED (failures=2) 
+dir=<review-evidence>/work/r9/m.SLTm2g

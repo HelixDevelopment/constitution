@@ -1,0 +1,9 @@
+NEEDLE FAIL positive: 'timeout 9999 make & nproc >/dev/null' -> timeout/derived (want timeout/literal)
+NEEDLE FAIL positive: 'sleep 600 & : cpu.max' -> sleep/derived (want sleep/literal)
+NEEDLE FAIL positive: 'x=$(nproc); timeout 9999 make -x' -> timeout/derived (want timeout/literal)
+NEEDLE FAIL positive: 'timeout 9999 echo "nproc is the tool"' -> timeout/derived (want timeout/literal)
+NEEDLE FAIL positive: 'JOBS="$(nproc | awk \'{print $1 - 2}\')"' -> parallelism/literal (want parallelism/derived)
+NEEDLE FAIL positive: 'JOBS=$( { nproc || echo 4; } )' -> parallelism/literal (want parallelism/derived)
+NEEDLES: 29 positive, 3 negative, 2 comment, 6 failed
+VERDICT: BLIND (control needles failed)
+exit=2

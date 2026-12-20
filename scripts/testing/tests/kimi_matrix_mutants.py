@@ -216,10 +216,19 @@ def run_suite(tree, tier, scratch):
 
 
 def main(argv):
+    if "-h" in argv or "--help" in argv:  # print the usage and stop: never start the mutant set for --help (review R3-15)
+        print(__doc__)
+        return 0
     out = argv[argv.index("--json") + 1] if "--json" in argv else None
     only = set(argv[argv.index("--only") + 1].split(",")) if "--only" in argv else None
     results, killed, survived, bad = [], 0, [], []
-    with tempfile.TemporaryDirectory(prefix="kmmut_") as base:
+    # The suite masks the account home with a bind and puts a tmpfs over /tmp, so a mutant copy under either is invisible inside
+    # its sandbox: scripts/lib/scratch_root.sh picks the location (passwd-home predicate, floor, byte budget; section 12.9).
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "lib"))
+    sys.dont_write_bytecode = True  # no .pyc inside a checkout under test
+    import scratch_root
+    where = scratch_root.make_or_exit("kmbase_", 1 << 29, skip_undeclared=True)
+    with tempfile.TemporaryDirectory(prefix="kmmut_", dir=where) as base:
         cdir = pathlib.Path(base, "control")
         tree = copy_tree(cdir)
         rc, traps, tail = run_suite(tree, "B", cdir)

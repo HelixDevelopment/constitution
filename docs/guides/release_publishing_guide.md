@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-10-31 |
-| Last modified | 2026-11-16T20:00:00Z |
+| Last modified | 2026-12-20T18:38:55Z |
 | Status | draft |
 | Status summary | How a tagged release is published to GitHub, GitLab and the private Gitea. Built from the header of `scripts/release_publish_gitea.sh` and its `--help`; no live publish was made for this document. |
 | Authority | Tool documentation; no new anchor. §11.4.113 (no force-push), §11.4.10 (credentials), §11.4.201 (a skip is never a success), §11.4.18, §11.4.257 govern. |
@@ -21,7 +21,8 @@
 
 ## Tag rules
 
-- Release tags are named `helixconstitution-vN` or `helixconstitution-vN.M` (the installer and updater pick the newest of these; `-rc` pre-release tags are never chosen by default).
+- Release tags are named `helixconstitution-vN` or `helixconstitution-vN.M` (the installer and updater pick the newest of these: `HI_RELEASE_TAG_RE` in `scripts/install_constitution.sh` and `scripts/update_constitution.sh` admits only `vN(.N)*`).
+- A pre-release of the candidate `vN` is tagged `helixconstitution-vN-pre-K` (K = 1, 2, ...; it orders before `vN`, see [version_grammar.md](../scripts/version_grammar.md)). The release engine (`scripts/release/release_all.sh`) reads and derives these ids; the installer and updater never choose a `-pre-K` tag by default (pin one with `--ref`). That K restarts at 1 for each release is INTERPRETATION awaiting operator confirmation (CON-PENDING-PRE-N-RESTART), and so is the next id after `vN-pre-K` being `vN` (CON-PENDING-PRE-N-TO-FINAL). `Constitution.md` §11.4.230(F.1) does not yet define the `-pre-K` form (only `-dev-GROUP`): the operator's 2026-12-09 order needs a canon amendment (CON-PENDING-PRE-N-CANON-AMENDMENT, not done here). There are no `-rc` tags: the engine does not use `-rc` suffixes, and a prefixed tag such as `helixconstitution-v74-rc1` is outside the version grammar and refused as an explicit `--tag`.
 - Use an annotated tag (`git tag -a`). Never retag an existing tag and never force-push (§11.4.113); a mistake is fixed by a new tag.
 - Push the tag to every upstream first; the release is created for an existing tag.
 - Until the tag is pushed, the installer's default `--ref` and the raw-URL snippets in the [README](../../README.md) have nothing to serve.

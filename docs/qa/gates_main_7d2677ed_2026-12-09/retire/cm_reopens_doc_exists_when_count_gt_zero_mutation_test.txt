@@ -1,0 +1,19 @@
+  ✅ G1 golden-good: a reopened item carrying its document => exit 0
+  ✅ G2 mutation: the per-item document deleted => exit 1
+  ✅ G2 names the item (MISSING-DOC RB-100)
+  ✅ G3 mutation: a 6-byte stub document => exit 1
+  ✅ G3 names the class (DEGENERATE-DOC)
+  ✅ G4 mutation: the document never names its own id => exit 1
+  ✅ G4 names the class (WRONG-ITEM)
+  ✅ G5 polarity: a history with no reopen event => exit 0 (measured zero)
+  ✅ G6 ratchet: debt the baseline declares => exit 0 (disclosed)
+  ✅ G6 still DISCLOSES the debt
+  ✅ G7 ratchet: a NEW identity (RB-200) beyond the baseline => exit 1
+  ✅ G7 names the new identity (NEW-DEBT RB-200)
+  ✅ G8 false-null: an EMPTY history table => exit 2 BLIND, never a vacuous PASS
+  ✅ G9 no-registry: a tree tracking no workable items => exit 3 SKIP, never PASS
+  ✅ L1 live: the real repository PASSes (reopen debt disclosed by its checked-in baseline)
+  ✅ M1 gate mutant killed: removing MISSING-DOC detection changes the verdict (exit 2), so G2 detects it
+  ✅ M2 gate mutant killed: an always-reporting census trips the needle guard (polarity (b)) and exits 2
+
+  17/17 cases GREEN — the gate is pair-mutation-proven (§1.1)
