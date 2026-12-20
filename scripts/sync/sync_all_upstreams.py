@@ -2102,7 +2102,7 @@ def fs_snapshot_path(abs_repo, rel):
 
 
 def snapshot_before_write(r, repo, pre_index_raw, target):
-    """The pre-write snapshot (CON-537 exit-0 S1; VERDICT-NEUTRAL: nothing reads it yet): {"map", "now_ns",
+    """The pre-write snapshot (CON-537 exit-0 S1; verdict-neutral only while its reads answer: nothing reads the snapshot yet, but a read that gets no answer stops the write, so an APPLIED run becomes BLIND with no write): {"map", "now_ns",
     "affected" (the sorted paths that differ), "paths": {path: fs_snapshot_path + age_ns, racy, usable}} for every
     affected path that is in the pre-write index. None (unavailable) when the class map or the target tree cannot be
     read, a name cannot be rebuilt, or more than SNAPSHOT_MAX affected paths are present in the pre-write index."""

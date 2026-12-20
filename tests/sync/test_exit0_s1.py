@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tests/sync/test_exit0_s1.py -- CON-537 exit-0 verification, slice S1 (verdict-neutral identity and class-map layer).
 
-Real git in throwaway repositories under a fresh HOME, real filesystem, no mocks of git. S1 changes no verdict:
+Real git in throwaway repositories under a fresh HOME, real filesystem, no mocks of git. S1 changes no verdict while its reads answer (a new read that gets no answer turns APPLIED into BLIND with no write; PreWriteReadNoAnswer):
 the last test class drives the real write path and shows the verdicts are the ones S1 found.
 Usage: python3 -I tests/sync/test_exit0_s1.py        Classification: universal (section 11.4.17).
 """
@@ -460,14 +460,18 @@ class PreWriteReadNoAnswer(unittest.TestCase):
 
     def test_unanswered_target_tree_read_stops_the_write(self):
         d, head, sha, repo = self.fixture()
+        self.gitdir_before = sorted(os.listdir(repo.rec["_gitdir"]))
         self.assertEqual(self.run_write(d, repo, sha, ["ls-tree", "-r", "-z"]), "no-answer")
         self.assertEqual(git(d, "rev-parse", "HEAD").decode().strip(), head)
         self.assertEqual(repo.rec["actions"][-1]["why"], "unresolved:pre-write-read")
+        self.assertFalse(os.path.lexists(E.marker_path(repo.rec["_gitdir"])), "no write marker may be left (R2-1)")
+        self.assertEqual(sorted(os.listdir(repo.rec["_gitdir"])), self.gitdir_before)
 
     def test_unanswered_class_map_read_stops_the_write(self):
         d, head, sha, repo = self.fixture()
         self.assertEqual(self.run_write(d, repo, sha, ["config", "-z", "--type=bool"]), "no-answer")
         self.assertEqual(git(d, "rev-parse", "HEAD").decode().strip(), head)
+        self.assertFalse(os.path.lexists(E.marker_path(repo.rec["_gitdir"])))
 
     def test_answered_unavailable_snapshot_still_writes(self):
         d, head, sha, repo = self.fixture()
