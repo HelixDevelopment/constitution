@@ -173,7 +173,9 @@ def expected_obs(c, role):
             tw = "d"  # the file's path becomes the directory that holds the child
         if c["op"] == "dir-to-f" and role == "x/c":
             tw = "absent" if out == "target-missing" else "blocked"  # the child's parent is now a file
-        if out in ("old-left", "old-back-before-write") and role != primary:
+        if out == "old-left" and role != primary and c["op"] == "rename-same-dir":
+            w = "absent"  # the read-only parent holds both names: the new name cannot be created either (measured, T-fast run d)
+        elif out in ("old-left", "old-back-before-write") and role != primary:
             w = tw  # the old leaf is kept only where the blocked/undone removal was (the primary); other paths are written
         elif role == hook_role(c):
             w = {"ok": tw, "old-left": ow, "target-missing": "absent", "prefix": "f", "foreign-edit": "f", "foreign-oldbytes": "f",
