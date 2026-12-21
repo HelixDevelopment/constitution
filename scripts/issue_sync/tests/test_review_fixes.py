@@ -87,15 +87,18 @@ def base(cmd, db, cfg, *x, owner=OR, target=OR):
 
 
 class TestB1CapabilitiesUnconfirmed(unittest.TestCase):
+    # oracle: SPECIFIED (expected capability flags are hand-stated from the review finding B1 (only can_list true until proven), not read back from the adapter)
     def test_adapters_declare_no_write_verb_until_proven(self):
         for cls in (GitHub, GitLab):
             a = cls(lambda *x: None)
             self.assertTrue(a.capabilities["can_list"])
             self.assertFalse(any(v for k, v in a.capabilities.items() if k != "can_list"), cls.__name__)
             self.assertTrue(cls(lambda *x: None, proven=True).capabilities["can_create"])
+    # oracle: SPECIFIED (the exact host set is a literal list taken from the recorded live-evidence files under docs/qa, not computed by registry)
     def test_default_registry_proves_only_hosts_with_recorded_live_evidence(self):
         # 2026-11-25: exactly the hosts with a recorded live create+read-back under docs/qa/issue_sync/; github.com and gitverse.ru stay UNCONFIRMED
         self.assertEqual(registry.load_proven(), {"gitlab.com", "codeberg.org", "git.m3w.org", "gitflic.ru"})
+    # oracle: SPECIFIED (each expected set (empty or {github.com}) is a hand-stated outcome of the rule that only a recorded create+read-back marker proves a host)
     def test_proven_row_needs_existing_evidence_file(self):
         d = tempfile.mkdtemp()
         t = os.path.join(d, "p.tsv")
@@ -113,6 +116,7 @@ class TestB1CapabilitiesUnconfirmed(unittest.TestCase):
         Path(t).write_text("github.com\tdocs/qa/none.txt\n", encoding="utf-8")
         Path(t).write_text("github.com\t../outside.txt\n", encoding="utf-8")
         self.assertEqual(registry.load_proven(t, root=d), set())
+    # oracle: SPECIFIED (exit code 2, the capability-unverified message and zero writes are hand-stated from the unconfirmed-leg requirement; the fake records the real call count)
     def test_github_leg_is_unconfirmed_and_apply_writes_nothing_by_default(self):
         f = FakeGitHub()
         db = mkdb(ROWS)
@@ -122,6 +126,7 @@ class TestB1CapabilitiesUnconfirmed(unittest.TestCase):
         rc, out = go(base("apply", db, applycfg(), "--apply"), f, proven=set())
         self.assertEqual((f.writes, len(f.issues)), (0, 0))
         self.assertEqual(rc, 2)
+    # oracle: SPECIFIED (expected (0 writes, rc 2) is hand-stated: the shipped proven file is empty so nothing may be written)
     def test_cli_default_proven_set_is_the_shipped_empty_file(self):
         f = FakeGitHub()
         out = io.StringIO()
@@ -145,32 +150,39 @@ class TestB2ApplyDecision(unittest.TestCase):
         f = FakeGitHub()
         rc, out = go(base("apply", mkdb(ROWS), cfg, "--apply"), f)
         return rc, out, f
+    # oracle: SPECIFIED (rc 2, zero writes and the refusal message are literal expectations from finding B2)
     def test_nonexistent_decision_refuses_and_writes_nothing(self):
         rc, out, f = self.attempt(self.cfg_in_repo("docs/NOPE.md"))
         self.assertEqual((rc, f.writes), (2, 0))
         self.assertIn("apply refused", out)
+    # oracle: SPECIFIED (rc 2 / zero writes / "not tracked" are hand-stated from the requirement that the decision file be git-tracked)
     def test_untracked_decision_refuses(self):
         rc, out, f = self.attempt(self.cfg_in_repo("d.md", create="d.md", track=False))
         self.assertEqual((rc, f.writes), (2, 0))
         self.assertIn("not tracked", out)
+    # oracle: SPECIFIED (rc 0 and writes>0 are the hand-stated happy outcome for a tracked decision file; real git decides tracking)
     def test_tracked_decision_allows(self):
         rc, _out, f = self.attempt(self.cfg_in_repo("docs/d.md", create="docs/d.md", track=True))
         self.assertEqual(rc, 0)
         self.assertGreater(f.writes, 0)
+    # oracle: SPECIFIED (rc 2 with zero writes is the hand-stated fail-closed outcome for a config outside a repository)
     def test_config_outside_any_repo_refuses(self):
         p = cfgfile("enabled: true\nmode: apply\napply_decision: d.md\n")
         rc, _out, f = self.attempt(p)
         self.assertEqual((rc, f.writes), (2, 0))
+    # oracle: SPECIFIED (each listed bad path is hand-chosen as invalid by the path-safety requirement; the test only requires errors non-empty)
     def test_absolute_and_dotdot_paths_are_invalid_config(self):
         for bad in ("/etc/passwd", "../x.md", "a/../../x.md"):
             _, errs = config.validate({"enabled": True, "mode": "apply", "apply_decision": bad})
             self.assertTrue(errs, bad)
+    # oracle: SPECIFIED (wrong-typed apply_decision values are hand-listed and must error; the valid string must give no errors)
     def test_type_checked_in_every_mode(self):
         for bad in (5, ["x"], "", {"a": 1}):
             _, errs = config.validate({"enabled": False, "mode": "dry-run", "apply_decision": bad})
             self.assertTrue(errs, repr(bad))
         _, errs = config.validate({"enabled": False, "apply_decision": "docs/x.md"})
         self.assertEqual(errs, [])
+    # oracle: SPECIFIED (rc 2 / zero writes expected from the requirement that a tracked symlink pointing outside the repo is no decision; real git and a real symlink build the case)
     def test_symlink_out_of_repo_refuses(self):
         d = tempfile.mkdtemp()
         subprocess.run(["git", "init", "-q", d], check=True)
@@ -192,6 +204,7 @@ class TestB3RoutingFailsClosed(unittest.TestCase):
         f = FakeGitHub()
         rc, out = go(base("apply", db, applycfg(), "--apply"), f)
         return rc, sorted(i["title"][:7] for i in f.issues), out
+    # oracle: SPECIFIED (no titles sent, rc 2 and "unroutable" are hand-stated fail-closed outcomes of finding B3)
     def test_missing_subprojects_table_with_many_prefixes_routes_nothing(self):
         db = mkdb(self.PRIV)
         sqlite3.connect(db).execute("DROP TABLE sub_projects").connection.commit()
@@ -199,13 +212,16 @@ class TestB3RoutingFailsClosed(unittest.TestCase):
         self.assertEqual(t, [])
         self.assertEqual(rc, 2)
         self.assertIn("unroutable", out)
+    # oracle: SPECIFIED (empty title list and rc 2 are hand-stated fail-closed outcomes of finding B3)
     def test_empty_subprojects_table_with_many_prefixes_routes_nothing(self):
         rc, t, _out = self.titles(mkdb(self.PRIV))
         self.assertEqual(t, [])
         self.assertEqual(rc, 2)
+    # oracle: SPECIFIED ((rc 0, 2 titles) is the hand-stated control that single-prefix DBs still sync)
     def test_single_prefix_db_without_routing_data_still_works(self):
         rc, t, _ = self.titles(mkdb(ROWS))
         self.assertEqual((rc, len(t)), (0, 2))
+    # oracle: SPECIFIED (only the parent prefix title "[VSC-1]" may be sent, hand-stated from the privacy-routing requirement)
     def test_real_routing_table_still_isolates_private_prefixes(self):
         subs = [("VSC", ".", "parent", "operator", "", "", "x"), ("WSP", "w", "owned", "operator", "git@github.com:o/workshop.git", "", "x"),
                 ("AII", "a", "owned", "operator", "git@github.com:o/ai.git", "", "x")]
@@ -215,6 +231,7 @@ class TestB3RoutingFailsClosed(unittest.TestCase):
 
 
 class TestB4VisibilityLevels(unittest.TestCase):
+    # oracle: SPECIFIED (None/True/False for internal, unknown, private and public visibilities are hand-stated from the visibility finding B4)
     def test_gitlab_internal_and_unknown_are_undetermined_not_private(self):
         for v in ("internal", "weird", None):
             body = {"issues_access_level": "enabled"}
@@ -223,8 +240,10 @@ class TestB4VisibilityLevels(unittest.TestCase):
             self.assertIsNone(GitLab(lambda *a, b=body: (200, {}, b)).repo_info("o", "r")["private"], v)
         self.assertTrue(GitLab(lambda *a: (200, {}, {"visibility": "private"})).repo_info("o", "r")["private"])
         self.assertFalse(GitLab(lambda *a: (200, {}, {"visibility": "public"})).repo_info("o", "r")["private"])
+    # oracle: SPECIFIED (None expected for GitHub internal visibility, hand-stated from finding B4)
     def test_github_internal_is_undetermined(self):
         self.assertIsNone(GitHub(lambda *a: (200, {}, {"private": True, "visibility": "internal", "has_issues": True})).repo_info("o", "r")["private"])
+    # oracle: SPECIFIED (zero writes, rc 2 and visibility-undetermined are hand-stated from the never-leak-private requirement)
     def test_private_owner_never_reaches_internal_gitlab_mirror(self):
         gh, gl = FakeGitHub(private=True), FakeGitLab(visibility="internal")
         out = io.StringIO()
@@ -236,6 +255,7 @@ class TestB4VisibilityLevels(unittest.TestCase):
 
 class TestVisibilityMatrix(unittest.TestCase):
     """Every (owner visibility, target visibility, same/different repo) case through the real decision function."""
+    # oracle: DERIVED (expected allowed/denied is recomputed in the test by an independent boolean formula over the 18 combinations rather than calling vis.allowed_target)
     def test_matrix(self):
         o = ("github.com", "a", "r")
         for ov in ("public", "private", "undetermined"):
@@ -248,6 +268,7 @@ class TestVisibilityMatrix(unittest.TestCase):
 
 
 class TestR2ParentNeedsDbRepo(unittest.TestCase):
+    # oracle: SPECIFIED (rc 2, the --db-repo hint and zero calls are hand-stated from finding R2)
     def test_parent_prefix_without_db_repo_is_2_and_sends_nothing(self):
         subs = [("VSC", ".", "parent", "operator", "", "", "x")]
         rows = [("VSC-1", "Task", "Queued", "t", "", "a description long enough", None, None, "Issues")]
@@ -261,6 +282,7 @@ class TestR2ParentNeedsDbRepo(unittest.TestCase):
 
 
 class TestR3EmptyVerifyIsNotAPass(unittest.TestCase):
+    # oracle: SPECIFIED (rc 2 and "no-items-routed" are hand-stated from finding R3 (empty verify is not a pass))
     def test_verify_with_nothing_routed_is_2(self):
         f = FakeGitHub()
         _rc, _out = go(base("verify", mkdb(ROWS), cfgfile(), owner="github.com/x/y", target="github.com/x/y", ), f, env={})
@@ -276,6 +298,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
         p = os.path.join(tempfile.mkdtemp(), "c.txt")
         Path(p).write_text(self.CORPUS, encoding="utf-8")
         return p
+    # oracle: SPECIFIED (rc 2 / zero writes for each of plan, apply and verify when the item text overlaps the private corpus are hand-stated; the corpus is a fixed string in the test)
     def test_plan_apply_verify_block_a_corpus_overlap(self):
         c = self.corpus()
         db = mkdb(self.ROW)
@@ -287,6 +310,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
         self.assertEqual((rc, f.writes), (2, 0))
         rc, out = go(base("verify", db, cfgfile(), "--private-corpus", c), f)
         self.assertEqual(rc, 2)
+    # oracle: SPECIFIED (control rc 0 without corpus vs rc 2 with the env corpus are hand-stated expectations on the same input)
     def test_env_var_corpus_and_no_corpus_control(self):
         db = mkdb(self.ROW)
         f = FakeGitHub()
@@ -295,6 +319,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
         f2 = FakeGitHub()
         rc, _out = go(base("apply", db, applycfg(), "--apply"), f2, env={"ISSUE_SYNC_PRIVATE_CORPUS": self.corpus()})
         self.assertEqual((rc, f2.writes), (2, 0))
+    # oracle: SPECIFIED (rc 2 and no adapter calls for a missing or too-short corpus are hand-stated fail-closed outcomes)
     def test_unreadable_or_empty_corpus_fails_closed(self):
         f = FakeGitHub()
         db = mkdb(self.ROW)
@@ -304,6 +329,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
         Path(e).write_text("short", encoding="utf-8")
         rc, _out = go(base("plan", db, cfgfile(), "--private-corpus", e), f)
         self.assertEqual((rc, f.calls), (2, []))
+    # oracle: SPECIFIED (counts blocked=1 and create=1 are hand-stated: only the item whose title copies its own quote is blocked)
     def test_item_own_forensic_anchor_overlap_blocks_the_title(self):
         quote = "operator said never ship the unreleased pricing table before the quarterly board meeting"
         rows = [("A-1", "Bug", "Queued", "we must never ship the unreleased pricing table before the quarterly board meeting", "", "d", quote, None, "Issues"),
@@ -313,6 +339,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
         self.assertEqual(rc, 2)
         self.assertIn('"blocked": 1', out)
         self.assertIn('"create": 1', out)
+    # oracle: SPECIFIED (each BLOCKED/OK verdict is hand-stated per fixture from the 7-word verbatim-run rule; fixtures are literal strings)
     def test_title_splicing_seven_words_of_the_body_is_blocked_but_a_restated_title_passes(self):
         body = "## A-1 heading\n\nThe private rollout plan moves the vendor contract to the second quarter after legal sign off.\n"
         spliced = {"atm_id": "A-1", "type": "Bug", "status": "Queued", "title": "fix: moves the vendor contract to the second quarter after legal", "severity": "", "description": "d", "body_md": body}
@@ -337,6 +364,7 @@ class TestR4PrivateCorpusLive(unittest.TestCase):
 
 
 class TestR5MalformedBody(unittest.TestCase):
+    # oracle: SPECIFIED (error code "malformed_body" is hand-stated from finding R5; the HTML body is a literal fake response)
     def test_2xx_with_non_json_body_is_adapter_error(self):
         class R:
             status = 201
@@ -354,6 +382,7 @@ class TestR5MalformedBody(unittest.TestCase):
 
 
 class TestR6UnkeyedTitleMatch(unittest.TestCase):
+    # oracle: SPECIFIED (rc 2, unkeyed-title-match, untouched title/body, 0 writes and verify rc 1 are hand-stated from finding R6)
     def test_human_issue_with_matching_title_is_reported_not_overwritten(self):
         f = FakeGitHub()
         db = mkdb(ROWS[:1])
@@ -364,6 +393,7 @@ class TestR6UnkeyedTitleMatch(unittest.TestCase):
         self.assertEqual((f.issues[0]["title"], f.issues[0]["body"], f.writes), ("[A-1] hand made", "mine", 0))
         rc, out = go(base("verify", db, cfgfile()), f)
         self.assertEqual(rc, 1)   # an unmanaged issue squatting the key is drift, never in sync
+    # oracle: SPECIFIED (the keyed issue (footer present) must be the indexed one for A-1; the decoy is hand-constructed and the footer regex is checked on the fake issue body)
     def test_keyed_issue_wins_over_unkeyed_title_match(self):
         f = FakeGitHub()
         db = mkdb(ROWS[:1])
@@ -374,6 +404,7 @@ class TestR6UnkeyedTitleMatch(unittest.TestCase):
 
 
 class TestUnkeyableIds(unittest.TestCase):
+    # oracle: SPECIFIED (rc 2, zero writes and "unkeyable-id" are hand-stated for an id containing space and slash)
     def test_id_the_footer_cannot_carry_is_blocked_not_recreated(self):
         rows = [("CON 1/x", "Bug", "Queued", "t", "", "a description long enough", None, None, "Issues")]
         f = FakeGitHub()
@@ -383,6 +414,7 @@ class TestUnkeyableIds(unittest.TestCase):
 
 
 class TestR7FilteredRunsNoFalseDrift(unittest.TestCase):
+    # oracle: SPECIFIED (verify rc 0 after a full apply under --only-open and --limit is hand-stated from finding R7)
     def test_only_open_and_limit_do_not_create_orphans(self):
         f = FakeGitHub()
         db = mkdb(ROWS)
@@ -391,6 +423,7 @@ class TestR7FilteredRunsNoFalseDrift(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         rc, out = go(base("verify", db, cfgfile(), "--limit", "1"), f)
         self.assertEqual(rc, 0, out)
+    # oracle: SPECIFIED (verify rc 1 after the DB row is deleted is hand-stated: a real orphan must still be reported)
     def test_real_orphan_is_still_found_when_filtered(self):
         f = FakeGitHub()
         db = mkdb(ROWS)
@@ -404,6 +437,7 @@ class TestR7FilteredRunsNoFalseDrift(unittest.TestCase):
 
 class TestConfigStrictness(unittest.TestCase):
     def load(self, text): return config.load(cfgfile(text))
+    # oracle: SPECIFIED (duplicate-key errors and last-value-wins (enabled False) are hand-stated for literal YAML inputs)
     def test_duplicate_keys_are_rejected(self):
         _, errs = self.load("enabled: false\nenabled: true\n")
         self.assertTrue(any("duplicate" in e for e in errs))
@@ -411,6 +445,7 @@ class TestConfigStrictness(unittest.TestCase):
         self.assertTrue(errs)
         c, _ = self.load("enabled: true\nenabled: false\n")
         self.assertFalse(c["enabled"])
+    # oracle: SPECIFIED (every YAML-1.1 boolean spelling is hand-listed as invalid; true/False give exact values)
     def test_yaml11_booleans_are_not_booleans(self):
         for v in ("yes", "on", "Yes", "y", "off", "no"):
             c, errs = self.load(f"enabled: {v}\n")
@@ -420,12 +455,14 @@ class TestConfigStrictness(unittest.TestCase):
         self.assertEqual((c["enabled"], errs), (True, []))
         c, errs = self.load("enabled: False\n")
         self.assertEqual((c["enabled"], errs), (False, []))
+    # oracle: SPECIFIED (URL, path and scp-style trackers are hand-listed as invalid; bare hosts give no errors)
     def test_trackers_must_be_bare_hosts(self):
         for bad in ("https://user:pw@host.example/x", "host.example/path", "git@host:x"):
             _, errs = config.validate({"enabled": False, "trackers": [bad]})
             self.assertTrue(errs, bad)
         _, errs = config.validate({"enabled": False, "trackers": ["github.com", "git.m3w.org"]})
         self.assertEqual(errs, [])
+    # oracle: SPECIFIED (the (text, expected mode) table is hand-written literals)
     def test_mode_helper_uses_the_validator(self):
         for text, want in [("", "off"), ("enabled: true\n", "dry-run"), ("enabled: yes\nmode: apply\n", "invalid"), ("enabled: true\nenabled: false\n", "invalid"),
                            ("enabled: true\nmode: apply\napply_decision: d.md\n", "apply"), ("enabled: false\nmode: apply\n", "off"), ("enabled: true\nbogus: 1\n", "invalid")]:
@@ -434,13 +471,16 @@ class TestConfigStrictness(unittest.TestCase):
 
 class TestRedactionHardening(unittest.TestCase):
     def kinds(self, t): return {h["kind"] for h in redact.scan({"description": t})}
+    # oracle: SPECIFIED (each listed secret-shaped text must yield assignment-secret; texts are hand-chosen literals)
     def test_spaced_and_short_assignments(self):
         for t in ("api key = abcdefgh12", "password: hunter2", "the passphrase is hunter22", "Access Key: ABCDEF123456"):
             self.assertIn("assignment-secret", self.kinds(t), t)
+    # oracle: SPECIFIED (tokens built with zero-width and fullwidth characters must still be recognised; expected kinds are hand-stated)
     def test_normalisation_defeats_homoglyphs_and_zero_width(self):
         self.assertIn("github-token", self.kinds("gh\u200bp_" + "a" * 36))
         self.assertIn("github-token", self.kinds("ｇhp_" + "a" * 36))          # fullwidth g
         self.assertIn("aws-key", self.kinds("AKIA" + "‍" + "A" * 16))
+    # oracle: SPECIFIED (BLOCKED verdict, "[redacted-id]" and absence of the secret from output are hand-stated)
     def test_atm_id_that_is_a_secret_is_masked(self):
         res = payload.prepare({"atm_id": "ghp_" + "z" * 36, "type": "Bug", "status": "Queued", "title": "t", "severity": "", "description": "d"})
         self.assertEqual(res["verdict"], "BLOCKED")
@@ -449,18 +489,22 @@ class TestRedactionHardening(unittest.TestCase):
         rows = [("ghp_" + "z" * 36, "Bug", "Queued", "t", "", "a description long enough", None, None, "Issues")]
         _rc, out = go(base("verify", mkdb(rows), cfgfile()), FakeGitHub())
         self.assertNotIn("zzzz", out)
+    # oracle: SPECIFIED (plain prose must give an empty hit list; the sentence is a literal)
     def test_no_new_false_positive_on_plain_prose(self):
         self.assertEqual(redact.scan({"description": "Fix flaky test in parser; tokens are counted per line; passes on retry"}), [])
 
 
 class TestR6CanonicalRepo(unittest.TestCase):
+    # oracle: SPECIFIED (None and the exact (host, org, repo) tuple are hand-stated canonical forms)
     def test_flat_hosts_reject_extra_path_and_keep_exact_pair(self):
         self.assertIsNone(vis.canonical_repo("https://github.com/org/repo/issues"))
         self.assertEqual(vis.canonical_repo("https://github.com/org/repo"), ("github.com", "org", "repo"))
+    # oracle: SPECIFIED (expected tuples with group path are literals; the inequality asserts different groups never collapse)
     def test_gitlab_keeps_group_path_and_strips_web_suffix(self):
         self.assertEqual(vis.canonical_repo("git@gitlab.com:grp/sub/proj.git"), ("gitlab.com", "grp/sub", "proj"))
         self.assertEqual(vis.canonical_repo("https://gitlab.com/grp/sub/proj/-/issues"), ("gitlab.com", "grp/sub", "proj"))
         self.assertNotEqual(vis.canonical_repo("git@gitlab.com:a/b/proj.git"), vis.canonical_repo("git@gitlab.com:c/b/proj.git"))
+    # oracle: SPECIFIED (rc 0 for identical nested owner and target is hand-stated)
     def test_nested_target_matches_nested_owner_in_cli(self):
         gl = FakeGitLab(visibility="public")
         FakeGitHub()
@@ -479,6 +523,7 @@ class TestGeneratedPublicSummary(unittest.TestCase):
     # something innocuous would weaken the test that exists because a secret once leaked.
     SECRET_DESC = "UNIQUE-DB-DESCRIPTION-MARKER should never be mirrored anywhere in a tracker"
     ROWS: ClassVar[list] = [("A-1", "Bug", "Queued", "first title", "High", SECRET_DESC, "Q", "BODYTEXT-MARKER body", "Issues")]
+    # oracle: INVARIANT (universal never-leak property: none of the marker strings may appear anywhere in the serialized tracker payloads)
     def test_db_description_and_body_are_never_sent(self):
         f = FakeGitHub()
         go(base("apply", mkdb(self.ROWS), applycfg(), "--apply"), f)
@@ -486,6 +531,7 @@ class TestGeneratedPublicSummary(unittest.TestCase):
         self.assertEqual(len(f.issues), 1)
         for m in ("UNIQUE-DB-DESCRIPTION-MARKER", "BODYTEXT-MARKER", "should never be mirrored"):
             self.assertNotIn(m, blob)
+    # oracle: SPECIFIED (the title and body lines are literal expectations of the fixed public-summary template, with sha256 checked by a regex shape)
     def test_fixed_template_shape(self):
         f = FakeGitHub()
         go(base("apply", mkdb(self.ROWS), applycfg(), "--apply"), f)
@@ -497,6 +543,7 @@ class TestGeneratedPublicSummary(unittest.TestCase):
         self.assertIn("Repository: https://github.com/o/r", i["body"])
         self.assertIn("`docs/workable_items.db`, item `A-1`", i["body"])
         self.assertRegex(i["body"], r"<!-- workable-item: A-1 \| sha256: [0-9a-f]{64} -->")
+    # oracle: INVARIANT (idempotence/no-op property: editing a non-mirrored field leaves verify in sync and write count unchanged)
     def test_description_edit_alone_changes_nothing_in_the_mirror(self):
         f = FakeGitHub()
         db = mkdb(self.ROWS)
@@ -510,17 +557,20 @@ class TestGeneratedPublicSummary(unittest.TestCase):
         w = f.writes
         go(base("apply", db, c, "--apply"), f)
         self.assertEqual(f.writes, w)
+    # oracle: SPECIFIED (the allowed-field tuple and generated description are hand-stated from the 2026-11-25 operator decision)
     def test_allowlist_and_generated_fields(self):
         self.assertEqual(payload.ALLOWED_FIELDS, ("atm_id", "type", "status", "title", "severity"))
         self.assertEqual(payload.GENERATED_FIELDS, ("description",))
         pl = payload.build({"atm_id": "A-1", "title": "t", "description": "DB TEXT", "body_md": "B"})
         self.assertEqual(pl["description"], payload.GENERATED_DESCRIPTION)
+    # oracle: INVARIANT (universal property: no ghp_ token string may appear in any sent issue while sync still succeeds)
     def test_secret_in_the_db_description_cannot_leak_and_does_not_block(self):
         rows = [("A-1", "Bug", "Queued", "t", "", "token ghp_" + "a" * 36, None, None, "Issues")]
         f = FakeGitHub()
         rc, _out = go(base("apply", mkdb(rows), applycfg(), "--apply"), f)
         self.assertEqual(rc, 0)
         self.assertNotIn("ghp_", json.dumps(f.issues))
+    # oracle: SPECIFIED (rc 0, create=2 and 3 not-owned items are hand-counted from the five literal rows)
     def test_real_shaped_umbrella_rows_route_unblocked_and_private_prefixes_never_sent(self):
         def body(t):
             return "## {} - {}\n\n**Status:** Queued\n\nWHAT - the question put to the operator was: {}\n".format("VSC-1", t, t)

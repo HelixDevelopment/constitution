@@ -1,0 +1,16 @@
+# huge_blockers.tsv.TEMPLATE
+# §11.4.129 half of `--production --qa-after-tag`, read by huge_blocker_register() in scripts/release/release_all.sh.
+#
+# THIS FILE IS A TEMPLATE AND IS NEVER READ BY THE ENGINE.
+# The engine reads docs/qa/release-evidence/huge_blockers.tsv ONLY, and REFUSES when it is absent, malformed
+# (a zero-byte file, a first line not exactly `id<TAB>status<TAB>summary`, a row that is not three TAB-separated fields, or a status
+# that is not `open` or `closed`) or holds any row with status `open`.
+#
+# The real file is a HUMAN-MAINTAINED statement ("I looked, these are the huge blockers"). An agent must not seed it
+# on its own authority: an empty register written by the agent that wants the tag is exactly the unchecked assertion
+# §11.4.236 forbids. Copy this, make line 1 exactly the header `id<TAB>status<TAB>summary` (the parser requires the header on
+# line 1; blank and `#` lines after it are ignored), then list the real state, TAB-separated.
+#
+# id<TAB>status<TAB>summary
+# CON-1234<TAB>open<TAB>one line: what blocks release
+# CON-1200<TAB>closed<TAB>one line: how it was closed (evidence path)

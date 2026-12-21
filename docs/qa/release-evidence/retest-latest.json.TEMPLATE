@@ -1,10 +1,10 @@
 {
   "_template": "retest-latest.json.TEMPLATE",
-  "_purpose": "§11.4.40 half of the FULL release gate read by require_full_release_evidence() in scripts/release/release_all.sh:367. This is a TEMPLATE. The gate reads docs/qa/release-evidence/retest-latest.json ONLY; this file is never read.",
+  "_purpose": "§11.4.40 half of the FULL release gate read by require_full_release_evidence() / evidence_half_retest() in scripts/release/release_all.sh. This is a TEMPLATE. The gate reads docs/qa/release-evidence/retest-latest.json ONLY; this file is never read.",
   "_do_not_rename": "Renaming this file into retest-latest.json without a real complete-suite PASS is a §11.4 bluff. The rc/at/log fields below are the literal UNCONFIRMED and the output will not satisfy the gate's grep -q '\"rc\":0' check — that is deliberate.",
   "_how_to_finalise": "bash scripts/release/release_all.sh --with-retest --yes (writes the real file itself), or: bash scripts/release/release_all.sh --record-retest-evidence <pass-log> which refuses any log that lacks a 'RESULT:' PASS line, lacks the 'identity: head=' commit, or was produced at a different HEAD than the current one.",
 
-  "_schema_note_commit": "must parse as [0-9a-f]{7,40} immediately after \"commit\": — see evidence_commit() at release_all.sh:353",
+  "_schema_note_commit": "must parse as [0-9a-f]{7,40} immediately after \"commit\": — see evidence_commit() in release_all.sh",
   "commit": "UNCONFIRMED",
   "_schema_note_rc": "the gate greps for the literal substring \"rc\":0 ; any other value blocks",
   "rc": "UNCONFIRMED",

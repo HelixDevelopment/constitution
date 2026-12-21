@@ -23,11 +23,34 @@
 #                               (docs/qa/release-evidence/retest-latest.json, naming the retested COMMIT;
 #                               written by --with-retest, or by --record-retest-evidence from a finished log)
 #                               on success) AND a human §11.4.185 manual-QA record
-#                               (docs/qa/release-evidence/manual-qa-latest.confirmed, human-written).
+#                               (docs/qa/release-evidence/manual-qa-latest.confirmed, human-written; it must be
+#                               non-empty, name a commit, and carry a real reviewer and what).
 #                               Absence blocks
-#                               exactly as a FAIL does (§11.4.236). The engine never writes the QA record.
+#                               exactly as a FAIL does (§11.4.236). A --production run never writes the QA
+#                               record; the only writer is --confirm-manual-qa below (after the tag).
 #             --prerelease      label the release a provisional pre-release (default, and the honest
 #                               label whenever the retest or the manual QA is not recorded)
+#             --qa-after-tag    (only with --production) operator decision 2026-12-20: cut the production tag
+#                               BEFORE the human manual-QA record. The §11.4.40 retest record, the §11.4.236
+#                               readiness verdict (badges, suite manifest, independent-review digests), a
+#                               well-formed huge-blocker register with no open row
+#                               (docs/qa/release-evidence/huge_blockers.tsv; an empty file is refused) and
+#                               upstream parity are all still REQUIRED; only the human record is deferred, and
+#                               the changelog, tag message, notes and report say
+#                               "manual QA: PENDING (post-tag confirmation)". It is refused with --publish-only
+#                               (which runs none of those seams) and while an EARLIER production tag carrying
+#                               that label has no manual-qa-<tag>.confirmed. Each run writes an owed-confirmation
+#                               item file (placeholder id CON-PENDING-MANUAL-QA-<tag>) into the release commit.
+#             --confirm-manual-qa TAG --reviewer ID --what TEXT [--findings TEXT]
+#                               the post-tag step: after a human confirmed QA on TAG, records it in
+#                               docs/qa/release-evidence/ (per-tag + latest). Needs a terminal and an
+#                               interactive yes; writes files only, never commits, pushes or tags. The
+#                               guard proves that a terminal answered, NOT who sat at it: the record says so
+#                               (independence: unverified, engine-written: yes). The release gates do NOT accept
+#                               such a record until docs/qa/release-evidence/engine-written-qa-approval.txt
+#                               exists (operator approval, §11.4.66: PENDING). Exit codes: 0 recorded;
+#                               1 answer was not yes, or the record already exists; 2 usage, unknown or
+#                               unusable tag, or no terminal / no answer.
 #             --no-publish      skip platform releases (commit + tag + handover only)
 #             --platforms "<p> ...|all"  where <p> ∈ github gitlab codeberg m3w gitverse gitflic
 #                               bitbucket azuredevops codecommit gitee      (default: all)
@@ -102,6 +125,10 @@ log() { printf '\n=== %s\n' "$*"; }
 PUSH_INCOMPLETE=0
 DO_IT=0; WANT_REAL=0; WITH_RETEST=0; RECORD_EVIDENCE_FROM=""; PUBLISH=1; ALLOW_DIRTY=0; QUIET=0; CLASS="prerelease"; TAG=""
 PUBLISH_ONLY=0; PLATFORMS="all"; CONF=""
+QA_AFTER_TAG=0; CONFIRM_QA_TAG=""; QA_REVIEWER=""; QA_WHAT=""; QA_FINDINGS="not stated"
+# the literal the tag, the changelog entry, the notes and the report carry while the human record is outstanding
+QA_PENDING_TEXT="manual QA: PENDING (post-tag confirmation)"
+QA_PENDING_NOW=0   # 1 while the tag being cut or published still has no valid human record (set after the evidence helpers)
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -112,6 +139,11 @@ while [ $# -gt 0 ]; do
         --record-retest-evidence) RECORD_EVIDENCE_FROM="${2:-}"; shift 2 ;;
         --production)   CLASS="release" ;;
         --prerelease)   CLASS="prerelease" ;;
+        --qa-after-tag) QA_AFTER_TAG=1 ;;
+        --confirm-manual-qa) shift; [ $# -gt 0 ] || die 2 "--confirm-manual-qa needs a tag"; CONFIRM_QA_TAG="$1" ;;
+        --reviewer)     shift; [ $# -gt 0 ] || die 2 "--reviewer needs a value"; QA_REVIEWER="$1" ;;
+        --what)         shift; [ $# -gt 0 ] || die 2 "--what needs a value"; QA_WHAT="$1" ;;
+        --findings)     shift; [ $# -gt 0 ] || die 2 "--findings needs a value"; QA_FINDINGS="$1" ;;
         --no-publish)   PUBLISH=0 ;;
         --publish-only) PUBLISH_ONLY=1 ;;
         --allow-dirty)  ALLOW_DIRTY=1 ;;
@@ -119,11 +151,16 @@ while [ $# -gt 0 ]; do
         --tag)          shift; TAG="${1:?--tag needs a value}" ;;
         --platforms)    shift; PLATFORMS="${1:?--platforms needs a value}" ;;
         --conf)         shift; CONF="${1:?--conf needs a value}" ;;
-        -h|--help)      sed -n '2,40p' "$SELF" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help)      awk 'NR==1{next} /^#/{sub(/^# ?/,""); print; next} {exit}' "$SELF"; exit 0 ;;
         *)              die 2 "unknown argument '$1' (try --help)" ;;
     esac
     shift
 done
+
+[ "$QA_AFTER_TAG" -eq 0 ] || [ "$CLASS" = "release" ] \
+    || die 2 "--qa-after-tag only applies to a --production release (a --prerelease already claims no manual QA)"
+[ "$QA_AFTER_TAG" -eq 0 ] || [ "$PUBLISH_ONLY" -eq 0 ] \
+    || die 2 "--qa-after-tag cannot be combined with --publish-only: publish-only runs none of the seams the flag keeps (retest record, readiness, huge-blocker register, parity); cut the tag with --qa-after-tag first, then publish"
 
 # ---------------------------------------------------------------- project identity
 PROJECT_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" \
@@ -230,6 +267,12 @@ else
     # number never skipped or reset, no -dev-/-pre- mix in one release line (version_grammar.py check-explicit)
     git tag -l "${TAG_PREFIX}[0-9]*" 2>/dev/null | vg check-explicit "$TAG_PREFIX" "$TAG" 2>"$_vg_err" \
         || die 2 "--tag $TAG refused: $(sed -n 's/^refused: //p' "$_vg_err" | head -1)"
+fi
+
+# --qa-after-tag: the tag name becomes part of the confirmation file name, so a name that cannot be one is refused now,
+# before anything is written, rather than producing a tag that can never be confirmed (m3)
+if [ "$QA_AFTER_TAG" -eq 1 ]; then
+    case "$TAG" in ""|*/*|*[[:space:]]*|.*) die 2 "--qa-after-tag: tag '$TAG' cannot be confirmed later: it is empty, starts with '.', or contains '/' or whitespace, so it cannot be used in a file name; nothing was written" ;; esac
 fi
 
 # The cycle opened after this release is the version AFTER the released one. Using NEXT_TAG here was a
@@ -418,46 +461,110 @@ record_retest_pass() { # called ONLY after run_full_suite.sh --include-heavy exi
     say "recorded §11.4.40 retest evidence: ${RETEST_EVIDENCE#$PROJECT_ROOT/} (commit $(head_commit))"
 }
 
-require_full_release_evidence() {
-    local missing=0 c changed
-    # --- half 1: §11.4.40 the complete suite passed on a commit we still carry ---
-    if [ ! -f "$RETEST_EVIDENCE" ] || ! grep -q '"rc":0' "$RETEST_EVIDENCE" 2>/dev/null; then
+# ---- reading a hand- or engine-written evidence file (round 3, class "an evidence file never read still counts")
+# Every read below proves that it READ something: a missing, unreadable, empty, template-copy or placeholder file is a
+# refusal, never an assumed pass. The rules live in qa_record_check so the plain FULL gate, the --qa-after-tag chain
+# check and the confirmation read-back share ONE copy.
+placeholder_value() { # empty, an "unconfirmed"/TBD-class word, a lone dash or <angle> guidance text (m8, N2)
+    local v
+    v="$(printf '%s' "$1" | tr 'A-Z' 'a-z' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    case "$v" in
+        ""|unconfirmed*|tbd|todo|unknown|none|n/a|na|-|--|"<"*">") return 0 ;;
+    esac
+    return 1
+}
+qa_record_field() { sed -n "s/^$2:[[:space:]]*//p" "$1" | head -1; }
+# The operator's approval of an ENGINE-WRITTEN §11.4.185 record (§11.4.66) is PENDING. Until a tracked approval file
+# exists, an engine-written record is NOT accepted by any release gate. No approval file ships with the engine.
+ENGINE_QA_APPROVAL="$RELEASE_EVIDENCE_DIR/engine-written-qa-approval.txt"
+engine_qa_approved() {
+    local a="$ENGINE_QA_APPROVAL"
+    [ -f "$a" ] && [ -r "$a" ] && [ -s "$a" ] || return 1
+    if placeholder_value "$(qa_record_field "$a" approved-by)"; then return 1; fi
+    if placeholder_value "$(qa_record_field "$a" decision)"; then return 1; fi
+    return 0
+}
+# qa_record_check FILE WANT_SHA -> 0 when the record is a readable, non-empty, structurally valid human record;
+# WANT_SHA (may be empty) is the commit the record must name. Prints why on refusal.
+qa_record_check() {
+    local f="$1" want="$2" c r w rel="${1#$PROJECT_ROOT/}"
+    if [ ! -f "$f" ]; then say "manual-QA record $rel: absent"; return 1; fi
+    if [ ! -r "$f" ]; then say "manual-QA record $rel: not a readable regular file"; return 1; fi
+    if [ ! -s "$f" ]; then say "manual-QA record $rel: is EMPTY (zero bytes)"; return 1; fi
+    c="$(evidence_commit "$f" commit)"
+    if [ -z "$c" ]; then say "manual-QA record $rel: no commit: line holding a bare hex sha (7-40) was read"; return 1; fi
+    [ -n "$want" ] || want="$c"   # the plain gate names no tagged commit; the ancestor and staleness rules read the commit
+    case "$want" in "$c"*) ;; *) say "manual-QA record $rel: names $c, not the tagged commit ${want:0:12}"; return 1 ;; esac
+    r="$(qa_record_field "$f" reviewer)"
+    if placeholder_value "$r"; then say "manual-QA record $rel: the reviewer line is empty or a placeholder"; return 1; fi
+    w="$(qa_record_field "$f" what)"
+    if placeholder_value "$w"; then say "manual-QA record $rel: the what line is empty or a placeholder"; return 1; fi
+    if grep -q '^engine-written:' "$f" && ! engine_qa_approved; then
+        say "manual-QA record $rel: is engine-written and NOT accepted: ${ENGINE_QA_APPROVAL#$PROJECT_ROOT/} holds no operator approval (§11.4.66, PENDING)"; return 1
+    fi
+    return 0
+}
+
+# One half of the FULL evidence per function, so the --qa-after-tag mode can require the retest half WITHOUT the
+# human half and still use the very same code (no second copy of the staleness rule). Each prints its own diagnostics
+# with say and returns 1 when that half is missing, 0 when it holds.
+evidence_half_retest() {
+    local c changed
+    if [ ! -f "$RETEST_EVIDENCE" ]; then
         say "§11.4.40 retest evidence ABSENT"
         say "  expected ${RETEST_EVIDENCE#$PROJECT_ROOT/} (written by --with-retest on success)"
-        missing=1
-    else
-        c="$(evidence_commit "$RETEST_EVIDENCE" commit)"
-        if [ -z "$c" ] || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
-            say "§11.4.40 retest evidence names commit '${c:-<none>}', which is not an ancestor of HEAD"
-            missing=1
-        else
-            changed="$(non_generated_changes "$c")"
-            if [ -n "$changed" ]; then
-                say "§11.4.40 retest is STALE: the code changed since it ran on $c"
-                printf '%s\n' "$changed" | head -10 | sed 's/^/      /'
-                missing=1
-            fi
-        fi
+        return 1
     fi
-    # --- half 2: §11.4.185 a human confirmed a build end-to-end ---
+    if [ ! -r "$RETEST_EVIDENCE" ] || [ ! -s "$RETEST_EVIDENCE" ]; then
+        say "§11.4.40 retest evidence is unreadable or EMPTY: ${RETEST_EVIDENCE#$PROJECT_ROOT/}"
+        return 1
+    fi
+    if ! grep -q '"rc":0[,}]' "$RETEST_EVIDENCE" 2>/dev/null; then
+        say "§11.4.40 retest evidence does not record rc 0: ${RETEST_EVIDENCE#$PROJECT_ROOT/}"
+        return 1
+    fi
+    c="$(evidence_commit "$RETEST_EVIDENCE" commit)"
+    if [ -z "$c" ] || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+        say "§11.4.40 retest evidence names commit '${c:-<none>}', which is not an ancestor of HEAD"
+        return 1
+    fi
+    changed="$(non_generated_changes "$c")"
+    if [ -n "$changed" ]; then
+        say "§11.4.40 retest is STALE: the code changed since it ran on $c"
+        printf '%s\n' "$changed" | head -10 | sed 's/^/      /'
+        return 1
+    fi
+    RETEST_COMMIT_OK="$c"
+    return 0
+}
+evidence_half_qa() {
+    local c changed
     if [ ! -f "$QA_EVIDENCE" ]; then
         say "§11.4.185 manual-QA confirmation ABSENT"
-        say "  expected ${QA_EVIDENCE#$PROJECT_ROOT/} (written by a HUMAN, never by this engine)"
-        missing=1
-    else
-        c="$(evidence_commit "$QA_EVIDENCE" commit)"
-        if [ -z "$c" ] || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
-            say "§11.4.185 manual-QA record names commit '${c:-<none>}', which is not an ancestor of HEAD"
-            missing=1
-        else
-            changed="$(non_generated_changes "$c")"
-            if [ -n "$changed" ]; then
-                say "§11.4.185 manual QA is STALE: the code changed since it was confirmed on $c"
-                printf '%s\n' "$changed" | head -10 | sed 's/^/      /'
-                missing=1
-            fi
-        fi
+        say "  expected ${QA_EVIDENCE#$PROJECT_ROOT/} (written by a HUMAN; the engine's own record is accepted only with an operator approval)"
+        return 1
     fi
+    qa_record_check "$QA_EVIDENCE" "" || return 1
+    c="$(evidence_commit "$QA_EVIDENCE" commit)"
+    if [ -z "$c" ] || ! git -C "$PROJECT_ROOT" merge-base --is-ancestor "$c" HEAD 2>/dev/null; then
+        say "§11.4.185 manual-QA record names commit '${c:-<none>}', which is not an ancestor of HEAD"
+        return 1
+    fi
+    changed="$(non_generated_changes "$c")"
+    if [ -n "$changed" ]; then
+        say "§11.4.185 manual QA is STALE: the code changed since it was confirmed on $c"
+        printf '%s\n' "$changed" | head -10 | sed 's/^/      /'
+        return 1
+    fi
+    return 0
+}
+
+require_full_release_evidence() {
+    local missing=0
+    # --- half 1: §11.4.40 the complete suite passed on a commit we still carry ---
+    evidence_half_retest || missing=1
+    # --- half 2: §11.4.185 a human confirmed a build end-to-end ---
+    evidence_half_qa || missing=1
     [ "$missing" -eq 0 ] && return 0
     cat >&2 <<EOF
 
@@ -476,15 +583,181 @@ release: REFUSING the FULL ("release") label.
        A PROVISIONAL label is truthful. v73.5, v73.6, v73.7 and v73.8 shipped FULL while their
        §11.4.40 retest (CON-381) was still Queued — do not make it five.
 
-  A human records the manual-QA half (this engine must never write it):
+  A human records the manual-QA half by hand (replace <id> and <what> with real values; a placeholder is refused):
        mkdir -p ${RELEASE_EVIDENCE_DIR#$PROJECT_ROOT/}
        printf 'reviewer: <id>\ncommit: %s\ndate: %s\nwhat: <build + flows tested>\n' \\
            "\$(git rev-parse HEAD)" "\$(date -u +%Y-%m-%dT%H:%M:%SZ)" \\
            > ${QA_EVIDENCE#$PROJECT_ROOT/}
+  A record written by --confirm-manual-qa (engine-written: yes) is NOT accepted here until
+  ${ENGINE_QA_APPROVAL#$PROJECT_ROOT/} holds an operator approval (§11.4.66; that decision is PENDING).
 
 EOF
     die 1 "FULL release refused: §11.4.40/§11.4.185 evidence absent or stale (use --prerelease for an honest provisional tag, or --with-retest to produce the retest half)"
 }
+
+# ---------------------------------------------------------------- --qa-after-tag: the seams that stay (§11.4.40 / §11.4.236 / §11.4.129 / §11.4.299)
+# Operator decision 2026-12-20: the human manual-QA record follows the production tag. Nothing ELSE is relaxed, and
+# two seams that used to be implicit are now explicit (design note docs/superpowers/plans/2026-12-20-release-tag-before-qa.md):
+# the huge-blocker register and the upstream parity read-back. Absence of either blocks exactly as a FAIL does.
+HUGE_BLOCKER_REGISTER="$RELEASE_EVIDENCE_DIR/huge_blockers.tsv"
+RDY_VERDICT=""; RDY_AT=""; PARITY_VERDICT=""; RETEST_COMMIT_OK=""; OWED_ITEM=""; REG_ROWS=0; REG_PROV=""
+huge_blocker_register() { # returns 1 when the register is absent, unreadable, empty, malformed or holds an open row
+    local reg="$HUGE_BLOCKER_REGISTER" rows rc=0 line arc=0 rows_seen=0
+    if [ ! -f "$reg" ]; then
+        say "huge blocker register ABSENT"
+        say "  expected ${reg#$PROJECT_ROOT/}: a tracked TSV with header id<TAB>status<TAB>summary, status open|closed"
+        say "  (copy ${reg#$PROJECT_ROOT/}.TEMPLATE; an agent must not assert an empty register nobody checked)"
+        return 1
+    fi
+    # The ROWS line is the positive control that the read RAN: awk prints it at END even for a file with no rows, so a
+    # read that failed (unreadable file, awk error) produces no ROWS line and is a refusal, never "0 open blockers" (N1).
+    rows="$(awk -F'\t' '
+        NR==1 { if ($1!="id" || $2!="status" || $3!="summary") print "MALFORMED 1 the header is not id<TAB>status<TAB>summary"; next }
+        /^[[:space:]]*$/ || /^#/ { if (NF>=3 && ($2=="open" || $2=="closed")) print "MALFORMED " NR " a row whose id starts with # is ambiguous with a comment: use another id"; next }
+        NF<3 || $1=="" || ($2!="open" && $2!="closed") { print "MALFORMED " NR " the row needs id, status (open|closed) and summary"; next }
+        { n++ }
+        $2=="open" { print "OPEN " $1 }
+        END { if (NR==0) print "MALFORMED 0 the file is empty: a register needs its header line"; print "ROWS " n+0 }' "$reg" 2>/dev/null)"; arc=$?
+    while IFS= read -r line; do
+        case "$line" in
+            MALFORMED*) say "huge blocker register MALFORMED at line ${line#MALFORMED }"; rc=1 ;;
+            OPEN*)      say "open huge blocker: ${line#OPEN } (${reg#$PROJECT_ROOT/})"; rc=1 ;;
+            ROWS*)      REG_ROWS="${line#ROWS }"; rows_seen=1 ;;
+        esac
+    done <<<"$rows"
+    [ "$arc" -eq 0 ] || rows_seen=0
+    [ "$rows_seen" -eq 1 ] || {
+        say "huge blocker register UNREADABLE (the read produced no row count, awk exit $arc): ${reg#$PROJECT_ROOT/}"
+        return 1
+    }
+    # provenance: the register is a HAND-MAINTAINED file, so the evidence line says who last changed it and when
+    REG_PROV="$(git -C "$PROJECT_ROOT" log -1 --format='%H by %an' -- "${reg#$PROJECT_ROOT/}" 2>/dev/null | sed -E 's/^(.{12})[0-9a-f]* /\1 /')"
+    [ -n "$REG_PROV" ] || REG_PROV="no commit (the file is not committed yet)"
+    return "$rc"
+}
+require_qa_after_tag_seams() { # called in VALIDATE, after the readiness trio has passed
+    local missing=0 rs dig="ok" reg_rel f conf tsha
+    # the §11.4.236 readiness verdict is the VALIDATE trio; in this mode a check that cannot run is a FAIL, never a skip
+    for rs in scripts/badges/compute_badges.sh scripts/run_full_suite.sh; do
+        [ -x "$PROJECT_ROOT/$rs" ] || { say "§11.4.236 readiness check ABSENT: $rs"; missing=1; }
+    done
+    # The reviewed-digest check needs no second absence test here: VALIDATE (phase 4) already refuses a root that needs
+    # it and lacks the script, and only a consumer root with neither a digest pack nor the engine skips it. The state is
+    # derived from the SAME condition so the verdict line says "not applicable" when the check did not run.
+    if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \
+        && [ ! -e "$PROJECT_ROOT/scripts/gates/lib/covenant_propagation_engine.sh" ]; then
+        dig="not applicable (a consumer root with no digest pack and no propagation engine)"
+    fi
+    evidence_half_retest || missing=1
+    huge_blocker_register || missing=1
+    # An earlier production tag that was cut with its manual QA pending and was never confirmed blocks the next one:
+    # the relaxation is one deferred confirmation at a time, never an unbounded chain (§11.4.185, §11.4.290).
+    # Round 3 (class "an evidence file never read still counts"): a confirmation counts only when qa_record_check READS it
+    # (non-empty, a commit line naming THAT tag's commit, a real reviewer and what, an approved record if engine-written);
+    # only ANNOTATED tags are production tags (a lightweight tag has no message to carry the label, m4); and the listing
+    # itself must have run (its exit status is checked, a failed listing is a refusal and not "no earlier tag").
+    local _tl _ty _tn _tsha _tsubj _checked=" " _f _ot
+    if ! _tl="$(git -C "$PROJECT_ROOT" for-each-ref --merged HEAD --format='%(objecttype)%09%(refname:lstrip=2)%09%(*objectname)%09%(contents:subject)' "refs/tags/${TAG_PREFIX}*" 2>/dev/null)"; then
+        say "§11.4.185 the earlier-tag listing (git for-each-ref) FAILED: the chain of unconfirmed production tags cannot be checked"
+        missing=1; _tl=""
+    fi
+    while IFS=$'\t' read -r _ty _tn _tsha _tsubj; do
+        [ -n "$_tn" ] || continue
+        [ "$_ty" = tag ] || continue
+        case "$_tsubj" in *"$QA_PENDING_TEXT"*) ;; *) continue ;; esac
+        _checked="$_checked$_tn "
+        conf="$RELEASE_EVIDENCE_DIR/manual-qa-${_tn//\//_}.confirmed"; tsha="$_tsha"
+        if qa_record_check "$conf" "$tsha"; then continue; fi
+        say "§11.4.185 manual-QA confirmation still OWED for the earlier production tag $_tn (${conf#$PROJECT_ROOT/})"
+        missing=1
+    done <<<"$_tl"
+    # An owed-confirmation item file in the tree names a production tag cut with manual QA pending. If that tag is not in
+    # this checkout (a shallow clone, tags not fetched, a deleted tag) the tag listing above cannot see it, so the file is
+    # the second witness (m2). Known limit: the file of the tag being cut now is skipped, so a retry of the same name
+    # after a failed attempt is not blocked by its own leftover file.
+    for f in "$RELEASE_EVIDENCE_DIR"/manual-qa-owed-*.md; do
+        [ -e "$f" ] || continue
+        _ot="${f##*/manual-qa-owed-}"; _ot="${_ot%.md}"
+        [ "$_ot" != "${TAG//\//_}" ] || continue
+        case "$_checked" in *" $_ot "*) continue ;; esac
+        _tn=""
+        for _f in $(git -C "$PROJECT_ROOT" for-each-ref --format='%(refname:lstrip=2)' "refs/tags/${TAG_PREFIX}*" 2>/dev/null); do
+            [ "${_f//\//_}" = "$_ot" ] && { _tn="$_f"; break; }
+        done
+        if [ -z "$_tn" ]; then
+            say "§11.4.185 the owed confirmation item ${f#$PROJECT_ROOT/} names the tag $_ot, which is not in this checkout (fetch the tags): its confirmation cannot be checked"
+            missing=1; continue
+        fi
+        _tsha="$(git -C "$PROJECT_ROOT" rev-parse "refs/tags/$_tn^{commit}" 2>/dev/null)"
+        qa_record_check "$RELEASE_EVIDENCE_DIR/manual-qa-$_ot.confirmed" "$_tsha" && continue
+        say "§11.4.185 manual-QA confirmation still OWED for $_tn (named by ${f#$PROJECT_ROOT/})"
+        missing=1
+    done
+    # the changelog entry carries the label too (the notes and the report read it from there)
+    if [ -f "$PROJECT_ROOT/$CHANGELOG_REL" ]; then
+        grep -qF "$QA_PENDING_TEXT" "$PROJECT_ROOT/$CHANGELOG_REL" || { say "the changelog entry ($CHANGELOG_REL) does not carry the label '$QA_PENDING_TEXT'"; missing=1; }
+    fi
+    if [ "$missing" -ne 0 ]; then
+        cat >&2 <<EOF
+
+release: REFUSING the production tag (--qa-after-tag).
+
+  The human manual-QA record is deferred until after the tag (operator decision 2026-12-20); everything else is
+  still required and absence blocks exactly as a FAIL does (§11.4.236):
+    * §11.4.40  the retest record      ${RETEST_EVIDENCE#$PROJECT_ROOT/}
+    * §11.4.236 the readiness checks   badges, suite manifest, independent-review digests
+    * §11.4.129 no open huge blocker   ${HUGE_BLOCKER_REGISTER#$PROJECT_ROOT/}
+    * §11.4.185 every EARLIER production tag cut with manual QA pending must already be confirmed
+                (bash scripts/release/release_all.sh --confirm-manual-qa <tag> --reviewer <id> --what <text>)
+    * §11.4.299 upstream parity        (read back after the push, before the tag)
+
+EOF
+        die 1 "production tag refused: a seam that --qa-after-tag keeps is absent, stale or failing (see above)"
+    fi
+    reg_rel="${HUGE_BLOCKER_REGISTER#$PROJECT_ROOT/}"
+    RDY_AT="$(head_commit)"
+    RDY_VERDICT="badges --check ok; suite manifest ok; independent-review digests $dig; retest record names ${RETEST_COMMIT_OK:0:12}; huge-blocker register $reg_rel: $REG_ROWS rows, 0 open, hand-maintained, last changed in $REG_PROV"
+    say "readiness (§11.4.236): the checks ran on the tree prepared from \`${RDY_AT:0:12}\` (the release commit is made next); $RDY_VERDICT"
+    # the owed confirmation is a tracked item from the moment of marking (§11.4.290(1), §11.4.197): a placeholder id
+    # until the tracker registers it (§11.4.202); the file rides the release commit, so it is in the tagged tree
+    OWED_ITEM="CON-PENDING-MANUAL-QA-${TAG//\//_}"
+    mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
+    printf '# Owed: manual-QA confirmation for %s\n\n- item: `%s` (a PLACEHOLDER id: it is NOT yet registered in the workable-items tracker, §11.4.202)\n- tag: `%s` — %s\n- owed: the human §11.4.185 confirmation, recorded with\n  `bash scripts/release/release_all.sh --confirm-manual-qa %s --reviewer <id> --what <build and flows tested>`\n- the next --qa-after-tag production release is refused until `manual-qa-%s.confirmed` exists\n- opened by release_all.sh at %s\n' \
+        "$TAG" "$OWED_ITEM" "$TAG" "$QA_PENDING_TEXT" "$TAG" "${TAG//\//_}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+        >"$RELEASE_EVIDENCE_DIR/manual-qa-owed-${TAG//\//_}.md" || die 1 "cannot write the owed-confirmation item file"
+    [ -s "$RELEASE_EVIDENCE_DIR/manual-qa-owed-${TAG//\//_}.md" ] || die 1 "the owed-confirmation item file is empty after the write"
+    say "owed manual-QA confirmation item: $OWED_ITEM (${RELEASE_EVIDENCE_DIR#$PROJECT_ROOT/}/manual-qa-owed-${TAG//\//_}.md)"
+}
+parity_seam() { # after the push: every upstream must read the pushed commit back (§11.4.299); 2 is never a pass
+    local p="$PROJECT_ROOT/scripts/sync/verify_upstream_parity.sh" prc sha branch
+    [ -f "$p" ] || die 1 "upstream parity check ABSENT: scripts/sync/verify_upstream_parity.sh — refusing the tag (§11.4.299, absence blocks as FAIL)"
+    sha="$(git rev-parse HEAD)"; branch="$(git rev-parse --abbrev-ref HEAD)"
+    bash "$p" --repo "$PROJECT_ROOT" --branch "$branch" --sha "$sha" >"$RUN_TMP"/parity.log 2>&1; prc=$?
+    if [ "$prc" -ne 0 ]; then
+        tail -12 "$RUN_TMP"/parity.log 2>/dev/null | sed 's/^/      /' >&2
+        die 1 "upstream parity not proven (verify_upstream_parity.sh exit $prc; 2 means could not determine and is never a pass) — refusing the tag (§11.4.299)"
+    fi
+    grep -q '^RESULT:' "$RUN_TMP"/parity.log || die 1 "upstream parity not proven: the verifier exited 0 but printed no RESULT line, so nothing was read back — refusing the tag (§11.4.299)"
+    PARITY_VERDICT="every upstream reads ${sha:0:12} (the commit tagged next) on $branch (verify_upstream_parity.sh exit 0)"
+    say "upstream parity: $PARITY_VERDICT"
+}
+# The state of the tag in hand, from READ facts only: a fresh --qa-after-tag cut is pending by definition; a --publish-only
+# run re-reads the tag object and its per-tag record (N4), so republishing an unconfirmed tag cannot drop the label and
+# republishing a confirmed one does not claim a pending state. An unreadable tag is a refusal, never "not pending".
+if [ "$PUBLISH_ONLY" -eq 1 ]; then
+    _pt="$(git -C "$PROJECT_ROOT" for-each-ref --format='%(objecttype)%09%(*objectname)%09%(contents:subject)' "refs/tags/$TAG" 2>/dev/null)" \
+        || die 1 "--publish-only: cannot read the tag object of $TAG"
+    [ -n "$_pt" ] || die 1 "--publish-only: the tag listing for $TAG returned nothing"
+    IFS=$'\t' read -r _pty _ptsha _ptsubj <<<"$_pt"
+    if [ "$_pty" = tag ]; then
+        case "$_ptsubj" in
+            *"$QA_PENDING_TEXT"*)
+                if qa_record_check "$RELEASE_EVIDENCE_DIR/manual-qa-${TAG//\//_}.confirmed" "$_ptsha" >/dev/null; then QA_PENDING_NOW=0; else QA_PENDING_NOW=1; fi ;;
+        esac
+    fi
+else
+    QA_PENDING_NOW="$QA_AFTER_TAG"
+fi
 
 # ---------------------------------------------------------------- record a finished retest
 # A retest that ran OUTSIDE this engine (the conductor running run_full_suite.sh directly, as §11.4.89
@@ -556,6 +829,66 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
     exit 0
 fi
 
+# ---------------------------------------------------------------- --confirm-manual-qa: the post-tag human confirmation
+# §11.4.185 is a HUMAN act. The engine never decides it: it records what a human states, only after a yes read from
+# a terminal, only for an existing tag reachable from HEAD, and it never overwrites a record, commits, pushes or
+# tags. HONEST LIMIT: the guard proves that a TERMINAL answered, not WHO sat at it. A pseudo-terminal driven by an
+# automated process passes it (the test suite does exactly that), so the record carries `independence: unverified`
+# and `engine-written: yes`, and the operator's approval of an engine-written §11.4.185 record (§11.4.66) is PENDING.
+# The record names the TAGGED commit, so the unchanged evidence parser reads it, and it goes stale by the same rule
+# as any other evidence when the code changes after it.
+if [ -n "$CONFIRM_QA_TAG" ]; then
+    qtag="$CONFIRM_QA_TAG"
+    qsingle() { case "$2" in *$'\n'*|*$'\r'*) die 2 "--confirm-manual-qa: $1 must be a single line" ;; esac; }
+    qsingle reviewer "$QA_REVIEWER"; qsingle what "$QA_WHAT"; qsingle findings "$QA_FINDINGS"
+    ! placeholder_value "$QA_REVIEWER" || die 2 "--confirm-manual-qa: --reviewer must name the human who ran the QA (not empty, not UNCONFIRMED, not a placeholder such as TBD or <id>)"
+    ! placeholder_value "$QA_WHAT" || die 2 "--confirm-manual-qa: --what must state the build and flows tested (not empty, not UNCONFIRMED, not a placeholder such as TBD)"
+    # the tag name becomes part of a file name: refuse one that cannot, BEFORE anything is written
+    case "$qtag" in ""|*/*|*[[:space:]]*|.*) die 2 "--confirm-manual-qa: tag '$qtag' cannot be used in a file name (it is empty, starts with '.', or contains '/' or whitespace); nothing was written" ;; esac
+    git rev-parse -q --verify "refs/tags/$qtag" >/dev/null 2>&1 \
+        || die 2 "--confirm-manual-qa: tag '$qtag' does not exist in this checkout"
+    qsha="$(git -C "$PROJECT_ROOT" rev-parse "refs/tags/$qtag^{commit}" 2>/dev/null)" \
+        || die 2 "--confirm-manual-qa: cannot resolve the commit of tag '$qtag'"
+    git -C "$PROJECT_ROOT" merge-base --is-ancestor "$qsha" HEAD 2>/dev/null \
+        || die 2 "--confirm-manual-qa: the commit of '$qtag' ($qsha) is not an ancestor of HEAD; run this from a checkout that contains the tag"
+    q_tag_file="$RELEASE_EVIDENCE_DIR/manual-qa-$qtag.confirmed"
+    [ ! -e "$q_tag_file" ] || die 1 "--confirm-manual-qa: ${q_tag_file#$PROJECT_ROOT/} already exists; a confirmation is never overwritten"
+    {
+        printf '\n  Record the HUMAN §11.4.185 manual-QA confirmation:\n'
+        printf '    tag       %s (commit %s)\n    reviewer  %s\n    what      %s\n    findings  %s\n' "$qtag" "$qsha" "$QA_REVIEWER" "$QA_WHAT" "$QA_FINDINGS"
+        printf '  This asserts that YOU ran the flows on that build. It writes files only; nothing is committed, pushed or tagged.\n'
+    } >&2
+    qreply=""
+    if [ -t 0 ]; then
+        read -r -p '  Record it? [y/N] ' qreply || qreply=""
+    else
+        if ! { exec 3<>/dev/tty; } 2>/dev/null; then
+            die 2 "no terminal to confirm on — the manual-QA record is a human act and cannot be written without an interactive yes"
+        fi
+        if ! read -r -p '  Record it? [y/N] ' qreply <&3; then qreply=""; fi
+        exec 3>&-
+    fi
+    case "$qreply" in
+        y|Y|yes|YES) : ;;
+        "") die 2 "no answer on the confirmation prompt — nothing was written" ;;
+        *) die 1 "aborted — nothing was written" ;;
+    esac
+    mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
+    q_tmp="$(mktemp "$RELEASE_EVIDENCE_DIR/.manual-qa.XXXXXX")" || die 1 "cannot create a temp file in $RELEASE_EVIDENCE_DIR"
+    # `commit:` is the FIRST line on purpose: the evidence parser takes the first match, and the free-text fields
+    # below are written after it so they can never shadow it.
+    printf 'commit: %s\ntag: %s\ndate: %s\nreviewer: %s\nwhat: %s\nfindings: %s\nrecorded-by: release_all.sh --confirm-manual-qa after a yes read from a terminal\nindependence: unverified — no independence tier of the closed set instance|model|capability is established: the engine proved only that a terminal answered the prompt, not who sat at it\nengine-written: yes — NOT accepted by the release gates until an operator approval exists (engine-written-qa-approval.txt, §11.4.66); that approval is PENDING\n' \
+        "$qsha" "$qtag" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$QA_REVIEWER" "$QA_WHAT" "$QA_FINDINGS" >"$q_tmp" \
+        || { rm -f "${q_tmp:?}"; die 1 "cannot write the record"; }
+    # per-tag file first (a failure leaves the latest record untouched), then the latest copy; the temp file never stays
+    if mv -f "$q_tmp" "$q_tag_file" && cp "$q_tag_file" "$QA_EVIDENCE"; then :; else rm -f "${q_tmp:?}"; die 1 "cannot place the record"; fi
+    # read the written record back: the commit line it holds must be the tagged commit, or something went wrong in the write
+    [ "$(evidence_commit "$q_tag_file" commit)" = "$qsha" ] || die 1 "the written record does not read back with the tagged commit $qsha: ${q_tag_file#$PROJECT_ROOT/}"
+    printf 'recorded the human §11.4.185 confirmation for %s:\n  %s\n  %s\n  names commit %s\nNOTE: nothing was committed, pushed or tagged; land these two files through the normal pull request.\nNOTE: this record is engine-written: the release gates do NOT accept it until an operator approval exists (engine-written-qa-approval.txt; that decision is PENDING).\n' \
+        "$qtag" "${q_tag_file#$PROJECT_ROOT/}" "${QA_EVIDENCE#$PROJECT_ROOT/}" "$qsha"
+    exit 0
+fi
+
 # ---------------------------------------------------------------- phase 1: preflight
 log "1/8 PREFLIGHT"
 say "project:     $PROJECT_NAME ($PROJECT_ROOT)"
@@ -563,6 +896,7 @@ say "constitution: $([ "$IS_CONSTITUTION" -eq 1 ] && echo 'this project IS the C
 say "current tag: $CUR_TAG"
 say "next tag:    $NEXT_TAG"
 say "release tag: $TAG ($CLASS)"
+[ "$QA_AFTER_TAG" -eq 0 ] || say "manual QA:   deferred until after the tag — $QA_PENDING_TEXT"
 [ -n "$CONF_FILE" ] && say "config:      $CONF_FILE" || say "config:      none — targets derived from the git remotes"
 say "distinct repository URLs: $(printf '%s\n' "${T_SLOT[@]}" | sort -u | wc -l | tr -d ' ')"
 for v in $(printf '%s\n' "${T_VAR[@]}" | sort -u); do say "token $v: $(tok_state "$v")"; done
@@ -701,7 +1035,11 @@ $( [ -n "$prev" ] && git log --pretty='- %s' "$prev..$end" 2>/dev/null || git lo
 _Release notes truncated at ${limit} characters. The full entry is in \`$CHANGELOG_REL\`._"
         say "release notes truncated to ${limit} characters (the platform limits the body)"
     fi
-    printf '%s (%s) — released %s\n\n%s\n' "$TAG" "$CLASS" "$(date -u +%Y-%m-%d)" "$body" >"$NOTES"
+    local _qa_note=""
+    [ "$QA_PENDING_NOW" -eq 0 ] || _qa_note="**$QA_PENDING_TEXT.** The human §11.4.185 record follows the tag; its findings become the next release's scope.
+
+"
+    printf '%s (%s) — released %s\n\n%s%s\n' "$TAG" "$CLASS" "$(date -u +%Y-%m-%d)" "$_qa_note" "$body" >"$NOTES"
 }
 
 # ---------------------------------------------------------------- publish READ-BACK
@@ -1523,6 +1861,7 @@ else
     if [ -f "$PROJECT_ROOT/$CHANGELOG_REL" ]; then
         if [ "$DO_IT" -eq 1 ]; then
             _label="PROVISIONAL pre-release"; [ "$CLASS" = release ] && _label="release"
+            [ "$QA_AFTER_TAG" -eq 0 ] || _label="release — $QA_PENDING_TEXT"
             _editor="$SCRIPT_DIR/changelog_edit.py"
             if [ -f "$_editor" ] && python3 "$_editor" promote "$PROJECT_ROOT/$CHANGELOG_REL" \
                     "$TAG" "$_label" "$HANDOVER_TAG" "$(date -u +%Y-%m-%d)"; then
@@ -1631,10 +1970,11 @@ else
         # A FULL label needs BOTH halves of evidence for THIS tree. Checked AFTER validation so the
         # message reports what is actually missing rather than what a flag asked for.
         if [ "$CLASS" = "release" ]; then
-            require_full_release_evidence
+            if [ "$QA_AFTER_TAG" -eq 1 ]; then require_qa_after_tag_seams; else require_full_release_evidence; fi
         fi
     else
         say "[dry-run] badge --check, manifest --verify, independent-review digests$( [ "$WITH_RETEST" -eq 1 ] && printf ', heavy retest' )"
+        [ "$QA_AFTER_TAG" -eq 0 ] || say "[dry-run] --qa-after-tag: would require the retest record, the readiness checks, a well-formed huge-blocker register (its header line is required) with no open row, no earlier unconfirmed PENDING production tag and upstream parity, and would open the owed confirmation item; $QA_PENDING_TEXT"
     fi
 
     log "5/8 COMMIT + PUSH the prepared release"
@@ -1692,7 +2032,13 @@ else
         fi
     fi
 
-    log "6/8 TAG $TAG"
+    if [ "$QA_AFTER_TAG" -eq 1 ]; then
+        if [ "$DO_IT" -eq 1 ]; then parity_seam; else say "[dry-run] upstream parity read-back before the tag"; fi
+    fi
+
+log "6/8 TAG $TAG"
+    # the tag message states the pending QA on EVERY path (the tagger and the plain fallback), and in the dry-run line
+    _tagmsg="$TAG"; [ "$QA_AFTER_TAG" -eq 0 ] || _tagmsg="$TAG — $QA_PENDING_TEXT"
     if [ "$DO_IT" -eq 1 ]; then
         [ "$ALLOW_DIRTY" -eq 1 ] || [ -z "$(git status --porcelain)" ] \
             || die 1 "tree is dirty at tag time — commit or pass --allow-dirty"
@@ -1714,16 +2060,19 @@ else
             fi
             _cls=""; [ "$CLASS" = prerelease ] && _cls="--prerelease"
             bash "$PROJECT_ROOT/scripts/release/tag_and_release.sh" \
-                --tag "$TAG" --sha "$(git rev-parse HEAD)" --remotes "$_remotes" $_cls --message "$TAG" \
+                --tag "$TAG" --sha "$(git rev-parse HEAD)" --remotes "$_remotes" $_cls --message "$_tagmsg" \
                 || die 1 "tagging failed — see the tagger output above"
         else
-            git tag -a "$TAG" -m "$TAG" || die 1 "git tag failed"
+            git tag -a "$TAG" -m "$_tagmsg" || die 1 "git tag failed"
             git push origin "refs/tags/$TAG" \
                 || { git push --tags >/dev/null 2>&1 || { say "FAILED: the tag was created but NOT pushed"; PUSH_INCOMPLETE=1; }; }
         fi
+        # read the tag message back: a tagger that ignored --message would leave a production tag with no PENDING label
+        _tagback="$QA_PENDING_TEXT"; [ "$QA_AFTER_TAG" -eq 0 ] || _tagback="$(git tag -l --format='%(contents)' "$TAG" 2>/dev/null)"
+        case "$_tagback" in *"$QA_PENDING_TEXT"*) ;; *) die 1 "tag $TAG was created but its message does not carry '$QA_PENDING_TEXT' (the tagger dropped --message); the tag exists locally — do not publish it" ;; esac
         say "tagged $TAG"
     else
-        say "[dry-run] git tag -a $TAG -m '$TAG' && push the tag to every upstream"
+        say "[dry-run] git tag -a $TAG -m '$_tagmsg' && push the tag to every upstream"
     fi
 fi
 
@@ -1771,10 +2120,24 @@ i=0; while [ "$i" -lt "${#PLAT_ORDER[@]}" ]; do
     i=$((i+1))
 done
 if [ "$DO_IT" -eq 1 ]; then
+    _prev_qa_lines="$(grep -E '^- (readiness \(|upstream parity \(|owed manual-QA)' "$REPORT" 2>/dev/null || true)"
     {
         printf '# Release %s\n\n' "$TAG"
         printf -- '- project: `%s`\n' "$PROJECT_NAME"
         printf -- '- class: `%s`\n' "$CLASS"
+        if [ "$QA_AFTER_TAG" -eq 1 ]; then
+            printf -- '- %s\n' "$QA_PENDING_TEXT"
+            printf -- '- readiness (§11.4.236): the checks ran on the tree prepared from `%s`; the tagged commit is `%s`: %s\n' "${RDY_AT:-NOT RUN}" "$(git rev-parse HEAD)" "${RDY_VERDICT:-NOT RUN}"
+            printf -- '- upstream parity (§11.4.299): %s\n' "${PARITY_VERDICT:-NOT RUN}"
+            printf -- '- owed manual-QA confirmation item: `%s` (a placeholder id, not yet in the tracker)\n' "${OWED_ITEM:-NOT OPENED}"
+        elif [ "$PUBLISH_ONLY" -eq 1 ]; then
+            # a republish keeps what the cut recorded (N4): the pending label follows the tag's READ state, and the cut's
+            # readiness, parity and owed-item lines are carried over rather than silently dropped
+            [ "$QA_PENDING_NOW" -eq 0 ] || printf -- '- %s\n' "$QA_PENDING_TEXT"
+            [ "$QA_PENDING_NOW" -eq 1 ] || _prev_qa_lines="$(printf '%s\n' "$_prev_qa_lines" | grep -v 'owed manual-QA' || true)"
+            if [ -n "$_prev_qa_lines" ]; then printf '%s\n' "$_prev_qa_lines"
+            else printf -- '- readiness / upstream parity: NOT RUN in this publish-only run (no earlier line was found in the previous report)\n'; fi
+        fi
         printf -- '- released: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
         printf -- '- commit: `%s`\n' "$(git rev-parse HEAD)"
         printf -- '- platform results: %d verified, %d unconfirmed, %d skipped, %d failed\n\n' \

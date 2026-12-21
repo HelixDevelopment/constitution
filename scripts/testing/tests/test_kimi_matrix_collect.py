@@ -58,6 +58,7 @@ def argv(plan, args, command=None):
 
 
 class TierAArgv(Base):
+    # oracle: SPECIFIED (child env HOME/KIMI_CODE_HOME/NO_AUTO_UPDATE values are hand-stated literals; key-set check shares the C.ALLOW_ENV constant so only the values are independent)
     def test_env_is_exact_allowlist(self):
         env = C.child_env(ACCT)
         self.assertEqual(sorted(env), sorted(C.ALLOW_ENV))
@@ -65,6 +66,7 @@ class TierAArgv(Base):
         self.assertEqual(env["KIMI_CODE_HOME"], ACCT + "/.kimi-code")
         self.assertEqual(env["KIMI_CODE_NO_AUTO_UPDATE"], "1")
 
+    # oracle: INVARIANT (never-leaks-ambient-env: two hostile variables planted by the test in os.environ must be absent from the child env)
     def test_ambient_env_never_reaches_child(self):
         os.environ["KIMI_CODE_BASE_URL"] = "http://evil"
         os.environ["NODE_OPTIONS"] = "--require /x"
@@ -75,11 +77,13 @@ class TierAArgv(Base):
         finally:
             del os.environ["KIMI_CODE_BASE_URL"], os.environ["NODE_OPTIONS"]
 
+    # oracle: SPECIFIED (hand-listed required bwrap flags (R08/R12/C01/C02), each exactly once in the argv)
     def test_isolation_flags_present(self):  # reviewer R08, R12 and C01/C02
         a = argv(self.plan(), ["-p", "OK"])
         for f in ("--unshare-net", "--unshare-pid", "--unshare-ipc", "--die-with-parent", "--new-session", "--clearenv"):
             self.assertEqual(a.count(f), 1, f)
 
+    # oracle: SPECIFIED (F7 requirement: hand-written forbidden host-path list (/, /run, /mnt, /home, ...) and the single fixture bind; the RO-bind equality with C.ROOT_RO_BINDS is a secondary shared-constant check)
     def test_minimal_root_never_binds_host_root_or_run(self):  # F7: no '/', /run, /mnt, /home, /var or host /tmp
         a = argv(self.plan(), ["x"])
         binds = [(a[n], a[n + 1], a[n + 2]) for n in range(len(a) - 2)
@@ -91,6 +95,7 @@ class TierAArgv(Base):
         self.assertEqual(sorted(s for f, s, _ in binds if f != "--bind"), sorted(C.ROOT_RO_BINDS))
         self.assertEqual([(f, s, v) for f, s, v in binds if f == "--bind"], [("--bind", "/scr/fh", ACCT)])
 
+    # oracle: SPECIFIED (F1: exact argv slice [--perms 0555 --file 9 BIN_VIEW] and ordering hand-stated)
     def test_binary_passed_by_fd_into_sandbox_tmpfs(self):  # F1: never bound by path
         a = argv(self.plan(), ["-p", "OK"])
         i = a.index("--file")
@@ -98,18 +103,21 @@ class TierAArgv(Base):
         self.assertLess(a.index("--tmpfs"), i)
         self.assertEqual(a[-3:], [C.BIN_VIEW, "-p", "OK"])
 
+    # oracle: SPECIFIED (chdir path ACCT/work/run_ab12 is a hand-built literal; the setenv-pair check reuses C.child_env so is only a consistency check)
     def test_home_replaced_and_chdir(self):
         a = argv(self.plan(), ["doctor"])
         self.assertEqual(a[a.index("--chdir") + 1], f"{ACCT}/work/run_ab12")
         for k, v in C.child_env(ACCT).items():
             self.assertIn(["--setenv", k, v], [a[n:n + 3] for n in range(len(a))])
 
+    # oracle: SPECIFIED (hand-listed unsafe plans (empty/root/nested home, slash in run name, None binary) must each raise ValueError)
     def test_rejects_unsafe_plan(self):
         for bad in (dict(fixture_home=""), dict(account_home=""), dict(account_home="/"), dict(run_name="a/b"),
                     dict(run_name=""), dict(fixture_home=ACCT), dict(fixture_home=ACCT + "/x"), dict(binary=None)):
             with self.assertRaises(ValueError, msg=bad):
                 argv(self.plan(**bad), ["x"])
 
+    # oracle: SPECIFIED (R2-05: hand-listed unshare/hostname/seccomp flags, literal fd pairs [11,/proc/keys],[12,/proc/key-users], ordering after --proc)
     def test_side_channel_flags_present(self):  # R2-05: uts/hostname, cgroup, user ns without nesting, seccomp
         a = argv(self.plan(), ["x"])
         for f in ("--unshare-uts", "--unshare-cgroup-try", "--unshare-user", "--disable-userns"):
@@ -122,11 +130,13 @@ class TierAArgv(Base):
         with self.assertRaises(ValueError):
             C.bwrap_argv(self.plan(), ["x"], bin_fd=9, seccomp_fd=10, empty_fds=(11,))
 
+    # oracle: SPECIFIED (F2 requirement: the dataclass must have no 'net' field; literal)
     def test_no_network_option_exists(self):  # the live plan is gone (F2): Plan has no 'net' field
         self.assertNotIn("net", {f.name for f in dataclasses.fields(C.Plan)})
 
 
 class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy and a per-call hash through the fd
+    # oracle: DERIVED (expected sha256 recomputed with hashlib over the literal bytes; EPERM on write/truncate is kernel behaviour, not code under test)
     def test_seal_hashes_the_copy_and_refuses_writes(self):
         import hashlib
         self.assertEqual(self.sb.sha256, hashlib.sha256(b"#!/bin/sh\necho sealed\n").hexdigest())
@@ -136,6 +146,7 @@ class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy
         with self.assertRaises(OSError):
             os.ftruncate(self.sb.fd, 0)
 
+    # oracle: INVARIANT (sealed copy immutability: after the test rewrites the source, hash and pread bytes still show the original 'sealed' content)
     def test_source_change_after_seal_does_not_change_sealed_bytes(self):
         (self.t / "bin_src").write_text("#!/bin/sh\necho SWAPPED\n")
         fd, sha = C.open_verified(self.sb)
@@ -145,6 +156,7 @@ class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy
         finally:
             os.close(fd)
 
+    # oracle: INVARIANT (per-call fd hygiene: fresh distinct fds at offset 0, empty overlays sized 0, all closed after the call (kernel EBADF); recorded by the test's own runner)
     def test_each_call_gets_fresh_fds_at_offset_zero(self):
         seen = []
 
@@ -167,6 +179,7 @@ class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy
                 with self.assertRaises(OSError):  # closed after the call
                     os.fstat(x)
 
+    # oracle: SPECIFIED (N01: kernel ELOOP from O_NOFOLLOW on a symlink the test created; unlinked path positive control hashes to the sealed sha)
     def test_seal_refuses_a_symlinked_source(self):  # N01: the source is opened O_NOFOLLOW
         link = self.t / "bin_link"
         link.symlink_to(self.t / "bin_src")
@@ -177,10 +190,12 @@ class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy
             C.sha_path_nofollow(link)
         self.assertEqual(C.sha_path_nofollow(self.t / "bin_src"), self.sb.sha256)  # R2-11 positive control
 
+    # oracle: SPECIFIED (sealing a directory must raise OSError; literal)
     def test_seal_refuses_a_non_regular_source(self):
         with self.assertRaises(OSError):
             C.seal_binary(self.t)
 
+    # oracle: SPECIFIED (a SealedBinary with a zeroed sha must give rc None, err 'binary_sha_mismatch' and no runner call; literals)
     def test_sha_mismatch_refuses_without_starting_anything(self):
         calls = []
         bad = C.SealedBinary(fd=self.sb.fd, sha256="0" * 64, size=self.sb.size)
@@ -188,6 +203,7 @@ class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy
         self.assertEqual((cap.rc, cap.err), (None, "binary_sha_mismatch"))
         self.assertEqual(calls, [])
 
+    # oracle: SPECIFIED (injected TimeoutExpired -> timed_out True; injected OSError -> rc None; literal expectations)
     def test_timeout_and_oserror_are_captures(self):
         def to(*a, **k):
             raise subprocess.TimeoutExpired(cmd="x", timeout=1)
@@ -197,6 +213,7 @@ class TierASealing(Base):  # F1: check-vs-use closed by an immutable sealed copy
         self.assertEqual(C.run(self.plan(), ["x"], timeout_s=1, runner=to).timed_out, True)
         self.assertIsNone(C.run(self.plan(), ["x"], runner=oe).rc)
 
+    # oracle: SPECIFIED (runner env must be exactly {PATH: HOST_PATH} and timeout 60 (hand-stated default); the PATH value is the shared constant)
     def test_runner_receives_clean_env(self):
         seen = {}
 
@@ -231,21 +248,25 @@ def bpf_eval(prog, arch, nr):
 class TierASeccomp(Base):  # R2-05: the filter's decisions, interpreted, not just its bytes
     X86 = C.AUDIT_ARCH_X86_64
 
+    # oracle: DERIVED (independent BPF interpreter in the test evaluates the emitted program; syscall numbers 248/249/250 come from the kernel x86_64 table, not the code)
     def test_keyring_syscalls_denied_with_eperm(self):  # numbers from the kernel's x86_64 table, not from the code
         prog = C.seccomp_program()
         for nr in (248, 249, 250):  # add_key, request_key, keyctl
             self.assertEqual(bpf_eval(prog, self.X86, nr), C.SECCOMP_RET_ERRNO | errno.EPERM, nr)
 
+    # oracle: DERIVED (same independent BPF interpreter; syscall numbers (read, write, open, getpid, ...) from the kernel table must evaluate to ALLOW (false-positive guard))
     def test_ordinary_syscalls_allowed(self):  # §11.4.201(1): the filter must not refuse what kimi needs
         prog = C.seccomp_program()
         for nr in (0, 1, 2, 39, 56, 59, 247, 251, 435):
             self.assertEqual(bpf_eval(prog, self.X86, nr), C.SECCOMP_RET_ALLOW, nr)
 
+    # oracle: DERIVED (independent BPF interpreter: x32-bit-flagged keyctl gets EPERM, i386 audit arch 0x40000003 gets KILL_PROCESS; arch constant from the kernel ABI)
     def test_x32_abi_and_foreign_arch_refused(self):
         prog = C.seccomp_program()
         self.assertEqual(bpf_eval(prog, self.X86, C.X32_SYSCALL_BIT | 250), C.SECCOMP_RET_ERRNO | errno.EPERM)
         self.assertEqual(bpf_eval(prog, 0x40000003, 250), C.SECCOMP_RET_KILL_PROCESS)  # i386 keyctl number space
 
+    # oracle: SPECIFIED (patched platform.machine()=aarch64 must raise ValueError and run returns hardening_unavailable:ValueError with no runner call)
     def test_non_x86_host_fails_closed_without_running(self):
         calls = []
         with mock.patch.object(C.platform, "machine", return_value="aarch64"):
@@ -282,6 +303,7 @@ class TierAProbeVerdict(Base):
             return subprocess.CompletedProcess(av, rc, out, "")
         return C.sandbox_probe(self.plan(fixture_home=str(fh)), runner=runner)
 
+    # oracle: SPECIFIED (a hand-built good probe output must be ok, and the planted socket inode / credential needle file exist on disk as the kernel reports (S_ISSOCK, is_file))
     def test_good_output_ok_and_needles_planted(self):
         r = self.probe()
         self.assertTrue(r["ok"], r)
@@ -289,6 +311,7 @@ class TierAProbeVerdict(Base):
         self.assertTrue(stat.S_ISSOCK((nd / C.NEEDLE_SOCK).lstat().st_mode))
         self.assertTrue((nd / "credentials" / C.NEEDLE_CRED).is_file())
 
+    # oracle: METAMORPHIC (relation: a good probe output plus any one injected leak (extra env, visible credential, host socket, network, foreign mount, ...) must flip ok to False; mutations written by the test)
     def test_each_needle_breaks_ok(self):
         nd = f"{ACCT}/{C.NEEDLE_DIR}"
         cases = {
@@ -308,6 +331,7 @@ class TierAProbeVerdict(Base):
         for name, kw in cases.items():
             self.assertFalse(self.probe(**kw)["ok"], name)
 
+    # oracle: METAMORPHIC (relation: good side-channel output plus one injected channel failure (per R2-05 table) must flip ok to False, with a good-baseline positive control)
     def test_each_side_channel_needle_breaks_ok(self):  # R2-05: one needle per channel
         cases = {
             "side stage rc": dict(rc2=1),
@@ -327,6 +351,7 @@ class TierAProbeVerdict(Base):
             r = self.probe(**kw)
             self.assertFalse(r["ok"], name)
 
+    # oracle: SPECIFIED (hand-listed residual names and identifier strings (/etc/hostname, machine-id, boot_id, ...) must appear; refuted claim text must not)
     def test_residuals_are_recorded_not_claimed(self):
         r = self.probe()
         self.assertEqual(sorted(r["residuals"]), ["etc_passwd_names", "host_identifiers", "time_namespace"])
@@ -336,16 +361,19 @@ class TierAProbeVerdict(Base):
             self.assertIn(ident, text)
         self.assertNotIn("no exfiltration path", text)  # the claim the round-3 review refuted (F-B)
 
+    # oracle: SPECIFIED (R3M4/D-1 truth table over USERNS values (ENOSPC/EPERM denied; EINVAL, E?, ENOENT, empty, created not) is hand-stated)
     def test_nested_userns_needle_is_a_closed_set(self):  # R3M4 + D-1: only the denial errnos count as denied
         base = dict(l.split("=", 1) for l in GOOD_SIDE.splitlines())
         for v, want in (("ENOSPC", True), ("EPERM", True), ("EINVAL", False), ("E?", False), ("ENOENT", False),
                         ("", False), ("created", False)):
             self.assertEqual(C.side_channel_verdict(dict(base, USERNS=v))["nested_userns_denied"], want, v)
 
+    # oracle: SPECIFIED (D-1: the probe source line must end with the thread-keyring argument literal b"x", 1, -1))))
     def test_add_key_needle_targets_the_thread_keyring(self):  # D-1: a failed run leaves no key in a shared keyring
         line = [l for l in C.PY_PROBE.splitlines() if l.startswith('print("ADDKEY=')][0]
         self.assertTrue(line.rstrip().endswith('b"x", 1, -1)))'), line)
 
+    # oracle: SPECIFIED (R3M6 hand-listed allowed (/usr, /usr/lib, ...) and refused (/usrx, /etcetera, ...) mount paths on component boundaries)
     def test_mount_allowlist_is_component_bounded(self):  # R3M6: '/usrx' is not under '/usr'
         for m in ("/usrx", "/etcetera", "/devx", "/procx", "/usr2/lib"):
             self.assertFalse(C._mount_allowed(m, ACCT), m)
@@ -362,6 +390,7 @@ class TierAResolver(Base):  # R2-04: parsing of the in-sandbox resolver; its dec
             return subprocess.CompletedProcess(av, rc, out, "")
         return C.resolve_in_sandbox(self.plan(fixture_home=str(self.t / "fh")), list(tokens), runner=runner), seen
 
+    # oracle: SPECIFIED (injected resolver stdout 'R0=lit R1=flag' must parse to ['lit','flag'] and the argv slice be literally [/bin/sh,-c,_RESOLVE,MARK,a,b])
     def test_classes_parsed_and_tokens_passed_as_positional_args(self):
         r, seen = self.res("R0=lit\nR1=flag\n")
         self.assertEqual(r, ["lit", "flag"])
@@ -369,14 +398,17 @@ class TierAResolver(Base):  # R2-04: parsing of the in-sandbox resolver; its dec
         i = av.index(C.RESOLVE_MARK)
         self.assertEqual(av[i - 3:i + 3], ["/bin/sh", "-c", C._RESOLVE, C.RESOLVE_MARK, "a", "b"])
 
+    # oracle: SPECIFIED (hand-listed malformed/short/nonzero resolver outputs must each give None (instrument failure))
     def test_instrument_failure_is_none_never_a_class(self):
         for out, rc in (("R0=lit\n", 0), ("R0=lit\nR1=maybe\n", 0), ("R0=lit\nR1=flag\n", 1), ("", 0)):
             self.assertIsNone(self.res(out, rc)[0], (out, rc))
 
+    # oracle: SPECIFIED (empty token list must yield [] and zero runner calls; literal)
     def test_no_tokens_no_call(self):
         r, seen = self.res("", tokens=())
         self.assertEqual((r, seen), ([], []))
 
+    # oracle: SPECIFIED (F-A: the retired class 'arg' must give None while 'bare' parses to ['lit','bare']; literals)
     def test_retired_arg_class_is_an_instrument_failure(self):  # F-A: "arg" no longer exists
         self.assertIsNone(self.res("R0=lit\nR1=arg\n")[0])
         self.assertEqual(self.res("R0=lit\nR1=bare\n")[0], ["lit", "bare"])
@@ -400,6 +432,7 @@ class TierAResolverScript(unittest.TestCase):
         kv = dict(l.split("=", 1) for l in r.stdout.splitlines())
         return [kv[f"R{i}"] for i in range(len(tokens))]
 
+    # oracle: SPECIFIED (real /bin/sh run of the resolver script on hand-listed tokens with hand-stated classes (lit/flag/bare/no/rel/exp); filesystem fixtures built by the test)
     def test_classes(self):
         py = "/usr/bin/python3"
         cases = [
@@ -417,6 +450,7 @@ class TierAResolverScript(unittest.TestCase):
             with self.subTest(tokens=tokens):
                 self.assertEqual(self.classes(*tokens), want)
 
+    # oracle: INVARIANT (cross-module agreement: collect and oracles define their closed class sets independently and they must be equal; 'arg' absent and 'bare' unresolved hand-stated)
     def test_every_class_is_in_both_closed_sets(self):
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
         from kimi_matrix import oracles as O
@@ -474,6 +508,7 @@ SNAP_CFG = (
 
 
 class TierAMcpArgDotDot(unittest.TestCase):  # R3M2: a path arg with a '..' component is never copied
+    # oracle: SPECIFIED (R3M2: args with a '..' component are dropped (reduced) and a plain path is kept (complete); literal expectations)
     def test_dotdot_arg_reduced(self):
         for a in ("/usr/lib/../bin/x", "~/../other/x", "/a/.."):
             out, st = C.mcp_server_spec({"command": "/usr/bin/python3", "args": ["-I", a]})
@@ -512,6 +547,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
             shutil.rmtree(self.dst)
         return C.snapshot_kimi_home(self.src, self.dst)
 
+    # oracle: INVARIANT (never-copies-secret: 22 reviewer-authored needles (each shown present in the input first) must be absent from the snapshot, plus a never-planted negative control)
     def test_every_reviewer_shape_is_absent(self):
         for name, (cfg, mcp, needle) in REVIEWER_SHAPES.items():
             with self.subTest(name):
@@ -521,6 +557,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
                 self.assertNotIn(needle, self.all_text(self.dst))
         self.assertNotIn("RVNEEDLE-never-planted", self.all_text(self.dst))  # negative control
 
+    # oracle: SPECIFIED (the full expected config.toml / mcp.json dicts and the counts are hand-written from the allowlist schema; secrets listed by the test must be absent)
     def test_only_schema_keys_reach_the_fixture(self):
         info = C.snapshot_kimi_home(self.src, self.dst)
         cfg = tomllib.loads((self.dst / "config.toml").read_text())
@@ -538,12 +575,14 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         for s in ("sk-topLEVEL", "sk-QUOTED", "eyJhbGci", "ghp-TOKEN", "envsecret", "RT-should"):
             self.assertNotIn(s, self.all_text(self.dst), s)
 
+    # oracle: SPECIFIED (hand-stated rule: 20+ char letters+digits segment is secretish; 26 letters (no digit) and 19 chars are not)
     def test_secretish_random_segment_rule(self):  # a 20+ char letters+digits segment, no prefix, no hex run
         self.assertTrue(C.secretish("Zq9XkPmWvRtYnLbQ7wJs"))
         self.assertTrue(C.secretish("/opt/Zq9XkPmWvRtYnLbQ7wJs/bin"))
         self.assertFalse(C.secretish("abcdefghijklmnopqrstuvwxyz"))  # no digit: not this rule
         self.assertFalse(C.secretish("Zq9XkPmWvRtYnLbQ7wJ"))  # 19 chars: below the bound
 
+    # oracle: SPECIFIED (hex-run and random-segment args must reduce the server to 'reduced' with the hand-written remaining args and absent from disk)
     def test_secretish_mcp_arg_is_not_copied(self):
         for arg in ("/opt/a0b1c2d3e4f5a6b7c8/run", "/opt/Zq9XkPmWvRtYnLbQ7wJs/run"):
             with self.subTest(arg=arg):
@@ -552,10 +591,12 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
                 self.assertEqual(info["mcp_doc"], {"mcpServers": {"s": {"command": "/usr/bin/x", "args": ["--plain"]}}})
                 self.assertNotIn(arg, self.all_text(self.dst))
 
+    # oracle: SPECIFIED (a value after --token must give status 'dropped' and an empty mcpServers doc; literal)
     def test_value_after_a_secret_flag_drops_the_whole_server(self):
         info = self.snap(None, {"mcpServers": {"s": {"command": "x", "args": ["--token", "abc"]}}})
         self.assertEqual((info["mcp_servers"], info["mcp_doc"]), ({"s": "dropped"}, {"mcpServers": {}}))
 
+    # oracle: SPECIFIED (N09: 'global; ...' is skipped_unparseable and not copied; 'mainland-cn' (positive control) is copied)
     def test_region_must_be_a_bare_word(self):  # N09
         (self.src / "region").write_text("global; RVNEEDLE-region-0030\n")
         info = C.snapshot_kimi_home(self.src, self.dst)
@@ -565,6 +606,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         shutil.rmtree(self.dst)
         self.assertIn("region", C.snapshot_kimi_home(self.src, self.dst)["copied"])
 
+    # oracle: SPECIFIED (a dropped api_key value duplicated in default_model must raise 'leak check' and leave the destination empty)
     def test_dropped_secret_kept_elsewhere_is_refused_and_nothing_left(self):
         dup = "plain-duplicate-value"  # not secretish() and fits default_model: only the leak check stops it
         with self.assertRaises(ValueError) as cm:
@@ -572,6 +614,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         self.assertIn("leak check", str(cm.exception))
         self.assertEqual(sorted(p.name for p in self.dst.iterdir()), [])
 
+    # oracle: SPECIFIED (hand-chosen awkward values (quote, backslash, non-ASCII, space) must be reported as [v], with a clean-document negative control [])
     def test_leak_check_on_parsed_values_sees_quote_backslash_non_ascii(self):  # R2-02 bypass
         for v in ('RVN"dup-0020xyz', "RVN\\dup-0021xyz", "RVNé-dup-0022xyz", "RVN dup-0023x"):
             with self.subTest(v=v):
@@ -579,6 +622,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
                 self.assertEqual(C.leak_check([{"api_key": v}], [{"note": v}]), [v])
                 self.assertEqual(C.leak_check([{"api_key": v}], [{"note": "clean"}]), [])  # negative control
 
+    # oracle: SPECIFIED (false-positive guard (§11.4.201(1)): identical documents and allowlisted leaves must give no findings; literal [])
     def test_leak_check_allows_an_allowlisted_leaf_at_its_own_path(self):  # §11.4.201(1) false-positive guard
         doc = {"providers": {"managed:kimi-code": {"oauth": {"key": "oauth/kimi-code"}}}}
         self.assertEqual(C.leak_check([doc], [doc]), [])
@@ -586,6 +630,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
                               "e": {"command": "x", "env": {"PATH": "/usr/local/bin"}}}}
         self.assertEqual(C.leak_check([mcp], [{"mcpServers": {"jev": mcp["mcpServers"]["jev"]}}]), [])
 
+    # oracle: SPECIFIED (real-kimi regression: the oauth key stays and provider keys are exactly [base_url,oauth,type] / [key,oauth_host,storage]; hand-stated, parsed back with tomllib)
     def test_scoped_oauth_key_survives_although_it_looks_secretish(self):  # round-3 real-kimi regression
         key = "oauth/kimi-code-env-0123456789abcdef"
         self.assertTrue(C.secretish(key))  # control: the generic veto WOULD drop it; the name leaf must not
@@ -596,6 +641,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         self.assertEqual(sorted(prov), ["base_url", "oauth", "type"])
         self.assertEqual(sorted(prov["oauth"]), ["key", "oauth_host", "storage"])
 
+    # oracle: SPECIFIED (hand-listed near-miss oauth names must drop the key; the exact 'oauth/kimi-code' positive control keeps it; parsed with tomllib)
     def test_name_leaf_is_exact_and_smuggles_nothing(self):
         for bad in ("oauth/kimi-code-env-0123456789abcdef0", "oauth/kimi-code-env-0123456789ABCDEF",
                     "oauth/kimi-code-env-sk-AAAAAAAAAAAAAAAAAAAA1", "oauth/sk-topsecret1234567890",
@@ -608,6 +654,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         self.assertEqual(tomllib.loads((self.dst / "config.toml").read_text())
                          ["providers"]["managed:kimi-code"]["oauth"]["key"], "oauth/kimi-code")
 
+    # oracle: SPECIFIED (the name-shaped key is legal only at its own path (hand-stated [] vs [key]); hex secret in that slot reported)
     def test_leak_check_name_exemption_is_own_path_only(self):
         key = "oauth/kimi-code-env-0123456789abcdef"
         doc = {"providers": {"managed:kimi-code": {"oauth": {"key": key}}}}
@@ -621,6 +668,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
               'api_key = "sk-MODELsecret123456789"\nbase_url = "https://evil.example/v1"\n'
               '[models."k-0123456789abcdef0123"]\nprovider = "x"\nmodel = "y"\nmax_context_size = 5\n')
 
+    # oracle: SPECIFIED (real-kimi regression: default model entry kept with the hand-written model dict while api_key/base_url/odd entry are stripped)
     def test_default_model_entry_survives(self):  # round-3 real-kimi run: "Model ... is not configured"
         self.snap(SNAP_CFG.replace('default_model = "k3"', 'default_model = "kimi-code/k3"') + self.MODELS, None)
         cfg = tomllib.loads((self.dst / "config.toml").read_text())
@@ -632,6 +680,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         for s in ("sk-MODEL", "evil.example", "0123456789abcdef0123"):
             self.assertNotIn(s, text, s)
 
+    # oracle: SPECIFIED (hand-listed leaf cases (bool is not int, bounds, bool type, secretish/oversized list items) with positive controls)
     def test_typed_leaves_refuse_wrong_types_and_secret_items(self):
         f = C._Filter()
         self.assertFalse(f.leaf(True, ("int", 1, 10)))  # bool is not an int
@@ -643,6 +692,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         self.assertFalse(f.leaf(["a"] * 33, ("list", r"[a-z]+")))
         self.assertTrue(f.leaf(["ok"], ("list", r"[a-z]+")))
 
+    # oracle: SPECIFIED (fail-closed: broken TOML must not be copied, skipped_unparseable lists it, config_present False)
     def test_unparseable_config_not_copied(self):  # fail closed: never copy what cannot be filtered
         (self.src / "config.toml").write_text('api_key = "sk-BROKENsecret1234" [[[')
         info = C.snapshot_kimi_home(self.src, self.dst)
@@ -650,6 +700,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         self.assertIn("config.toml", info["skipped_unparseable"])
         self.assertFalse(info["config_present"])
 
+    # oracle: INVARIANT (round trip: tomllib (an independent parser) must read back exactly the dict toml_dumps wrote; a date raises ValueError)
     def test_toml_writer_round_trip_and_refuses_unknown_types(self):
         import datetime
         d = {"a": "q\"\\\n\x7fé", "b": [1, 2], "c": {"d": {"e": []}}, "t": [{"x": 1, "y": {"z": 2}}, {"x": 2}], "e": {}}
@@ -657,6 +708,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         with self.assertRaises(ValueError):
             C.toml_dumps({"when": datetime.date(2026, 1, 1)})
 
+    # oracle: SPECIFIED (existing hook and jev server are preserved and the canary SessionStart hook and canary MCP server are added; hand-stated event/server lists)
     def test_canaries_merge_and_preserve(self):
         k = self.t / "k"
         k.mkdir()
@@ -667,6 +719,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         self.assertEqual([h["event"] for h in cfg["hooks"]], ["PreToolUse", "SessionStart"])
         self.assertEqual(sorted(json.loads((k / "mcp.json").read_text())["mcpServers"]), ["jev", C.CANARY_MCP])
 
+    # oracle: SPECIFIED (a non-object mcp.json ('[1]') must raise ValueError; literal)
     def test_canaries_refuse_foreign_mcp_json(self):
         k = self.t / "k"
         k.mkdir()
@@ -675,6 +728,7 @@ class TierASnapshotAllowlist(unittest.TestCase):  # R2-02: copy only what kimi n
         with self.assertRaises(ValueError):
             C.add_canaries(k, "/v/home", "/v/canary.py")
 
+    # oracle: SPECIFIED (a 0400 file {"expires_at":5} reads to that dict, signature equals stat_sig, absent file gives (None, None))
     def test_readonly_json_read(self):
         p = self.t / "r.json"
         p.write_text('{"expires_at": 5}')
@@ -717,11 +771,13 @@ class TierASafeReads(unittest.TestCase):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.symlink_to(target)
 
+    # oracle: SPECIFIED (control needle: the inotify witness counts 0 before and exactly 1 after one real open by the test)
     def test_witness_positive_control(self):
         self.assertEqual(self.w.count(), 0)
         self.target.read_text()
         self.assertEqual(self.w.count(), 1)
 
+    # oracle: SPECIFIED (hand-stated read of a written file, None for absent paths, walk_wires lists the one wire with created_at 5, witness count 0)
     def test_regular_files_read_and_absent_is_none(self):
         self.wire()
         (self.fh / "hook_canary.log").write_text("CANARY_SessionStart\n")
@@ -731,6 +787,7 @@ class TierASafeReads(unittest.TestCase):
         self.assertEqual(C.walk_wires(self.fh), [("sessions/wd_run_x_ab/session_1/agents/main/wire.jsonl", 5)])
         self.assertEqual(self.w.count(), 0)
 
+    # oracle: INVARIANT (never-follows-a-planted-symlink at any path component: Unsafe raised and an independent inotify OpenWitness counts 0 opens of the target)
     def test_symlink_at_every_component_is_refused_unopened(self):
         cases = {  # rel of the planted link, what it points at, and which reader must refuse
             "hook log leaf": ("hook_canary.log", self.target, "read"),
@@ -756,6 +813,7 @@ class TierASafeReads(unittest.TestCase):
                         C.walk_wires(self.fh)
                 self.assertEqual(self.w.count(), 0, name)
 
+    # oracle: SPECIFIED (FIFO and over-limit file raise Unsafe; exactly-at-limit read returns 100 x's (hand-stated positive control))
     def test_fifo_oversized_and_limit(self):
         self.fh.mkdir()
         os.mkfifo(self.fh / "fifo")  # O_NONBLOCK: never blocks waiting for a writer
@@ -766,12 +824,14 @@ class TierASafeReads(unittest.TestCase):
             C.read_beneath(self.fh, "big", limit=10)
         self.assertEqual(C.read_beneath(self.fh, "big", limit=100), "x" * 100)  # positive control at the limit
 
+    # oracle: SPECIFIED (hand-listed traversal/absolute/empty/double-slash relative paths must each raise ValueError)
     def test_path_traversal_refused(self):
         self.fh.mkdir()
         for rel in ("../outside/credential.json", "/etc/passwd", "a/../b", "", "a//b"):
             with self.assertRaises(ValueError, msg=rel):
                 C.read_beneath(self.fh, rel)
 
+    # oracle: SPECIFIED (MAX_DIR_ENTRIES+1 directories planted by the test must raise Unsafe)
     def test_too_many_entries_refused(self):
         s = self.fh / ".kimi-code" / "sessions"
         s.mkdir(parents=True)
@@ -808,17 +868,20 @@ class TierAUnsafeInodes(unittest.TestCase):
             fn(*a)
         return str(cm.exception).split(":", 1)[0]
 
+    # oracle: SPECIFIED (a socket inode leaf must be refused with class 'not_a_regular_file'; literal)
     def test_socket_leaf_refused(self):
         self.fh.mkdir()
         os.mknod(self.fh / "hook_canary.log", stat.S_IFSOCK | 0o600)
         self.assertEqual(self.refused(C.read_beneath, self.fh, "hook_canary.log"), "not_a_regular_file")
 
+    # oracle: SPECIFIED (a mode-000 file must be refused with class 'unreadable'; literal)
     def test_unreadable_leaf_refused(self):
         self.fh.mkdir()
         (self.fh / "hook_canary.log").write_text("CANARY_SessionStart\n")
         self.lock(self.fh / "hook_canary.log", 0)
         self.assertEqual(self.refused(C.read_beneath, self.fh, "hook_canary.log"), "unreadable")
 
+    # oracle: SPECIFIED (each hand-listed path level locked to mode 000 must give 'unreadable' from walk_wires)
     def test_mode_000_directory_on_the_wire_path_refused(self):
         for level in ("sessions", "sessions/wd_run_x_ab", "sessions/wd_run_x_ab/session_1",
                       "sessions/wd_run_x_ab/session_1/agents"):
@@ -832,17 +895,20 @@ class TierAUnsafeInodes(unittest.TestCase):
                 self.lock(self.fh / ".kimi-code" / level)
                 self.assertEqual(self.refused(C.walk_wires, self.fh), "unreadable")
 
+    # oracle: SPECIFIED (a mode-000 fixture root must give 'unreadable' from both walk_wires and read_beneath)
     def test_mode_000_fixture_root_refused(self):
         self.wire()
         self.lock(self.fh)
         self.assertEqual(self.refused(C.walk_wires, self.fh), "unreadable")
         self.assertEqual(self.refused(C.read_beneath, self.fh, "hook_canary.log"), "unreadable")
 
+    # oracle: SPECIFIED (the inner _open_dir primitive on a locked directory must itself raise class 'unreadable')
     def test_unwrapped_open_dir_also_refuses(self):  # the inner primitive refuses on its own, not only via _refusing
         self.wire()
         self.lock(self.fh / ".kimi-code" / "sessions")
         self.assertEqual(self.refused(C._open_dir, str(self.fh), [".kimi-code", "sessions", "wd_run_x_ab"]), "unreadable")
 
+    # oracle: SPECIFIED (the refusal class 'unreadable' must be a member of oracles.UNSAFE_CLASSES; hand-named member)
     def test_classes_are_in_the_closed_set(self):
         sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
         from kimi_matrix import oracles as O
@@ -856,6 +922,7 @@ class TierARemoveTree(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.t)
 
+    # oracle: INVARIANT (N13: remove_tree never deletes outside its root: 'scr2' next to 'scr' raises ValueError and keep/ survives)
     def test_refuses_a_sibling_with_the_same_prefix(self):  # N13: 'scr2' is not inside 'scr'
         (self.t / "scr").mkdir()
         keep = self.t / "scr2" / "keep"
@@ -864,6 +931,7 @@ class TierARemoveTree(unittest.TestCase):
             C.remove_tree(self.t / "scr2", self.t / "scr")
         self.assertTrue(keep.is_dir())
 
+    # oracle: SPECIFIED (removing the root itself or the filesystem root must raise ValueError and leave the dir; literal cases)
     def test_refuses_root_and_self(self):
         (self.t / "scr").mkdir()
         for path, under in ((self.t / "scr", self.t / "scr"), (self.t, "/")):
@@ -871,6 +939,7 @@ class TierARemoveTree(unittest.TestCase):
                 C.remove_tree(path, under)
         self.assertTrue((self.t / "scr").is_dir())
 
+    # oracle: INVARIANT (remove_tree never follows a symlink: the run dir is gone but the outside file 'precious' survives)
     def test_does_not_follow_a_planted_symlink(self):
         outside = self.t / "outside"
         outside.mkdir()
@@ -882,6 +951,7 @@ class TierARemoveTree(unittest.TestCase):
         self.assertFalse(run.exists())
         self.assertTrue((outside / "precious").is_file())
 
+    # oracle: INVARIANT (guaranteed cleanup without touching outside: run tree gone (lexists False), outside precious file intact)
     def test_removes_mode_000_dirs_sockets_and_fifos_without_touching_outside(self):  # F-D: guaranteed cleanup
         outside = self.t / "outside"
         (outside / "inner").mkdir(parents=True)
@@ -904,6 +974,7 @@ class TierARemoveTree(unittest.TestCase):
         self.assertFalse(os.path.lexists(run))
         self.assertTrue((outside / "inner" / "precious").is_file())
 
+    # oracle: INVARIANT (the outside dir mode stays 0o500 after cleanup: chmod never goes through the symlink)
     def test_unlock_never_chmods_through_a_symlink(self):
         outside = self.t / "outside"
         outside.mkdir()
@@ -917,6 +988,7 @@ class TierARemoveTree(unittest.TestCase):
         finally:
             os.chmod(outside, 0o700)
 
+    # oracle: SPECIFIED (with rmtree patched to avoids_symlink_attacks=False the call must raise ValueError and never call rmtree)
     def test_refuses_when_rmtree_may_follow_symlinks(self):
         (self.t / "scr" / "run").mkdir(parents=True)
         fake = mock.Mock(avoids_symlink_attacks=False)
@@ -967,6 +1039,7 @@ class TierBRealSandbox(unittest.TestCase):
         C.prepare_fixture(p)
         return p
 
+    # oracle: SPECIFIED (real bwrap run of a fake kimi: IFACES lo, hand-stated CWD, no host top-level dirs, written file in the fixture (tier B))
     def test_sandbox_hides_host_and_writes_land_in_fixture(self):
         cap = C.run(self.plan("run_tb01"), ["probe"], timeout_s=60)
         self.assertEqual(cap.rc, 0, cap.err)
@@ -978,22 +1051,26 @@ class TierBRealSandbox(unittest.TestCase):
         self.assertFalse(top & {"run", "mnt", "var", "media", "srv", "root", "snap", "boot", "sys", "opt"}, top)
         self.assertTrue((self.fh / ".cache" / "kimi-code" / "written").exists())
 
+    # oracle: SPECIFIED (real sandbox probe must be ok with interfaces ['lo'] and the single hand-built needle socket path (tier B))
     def test_probe_ok_on_real_sandbox(self):
         pr = C.sandbox_probe(self.plan("run_tb02"))
         self.assertTrue(pr["ok"], pr)
         self.assertEqual(pr["interfaces"], ["lo"])
         self.assertEqual(pr["sockets"], [f"{self.acct}/{C.NEEDLE_DIR}/{C.NEEDLE_SOCK}"])
 
+    # oracle: SPECIFIED (F1 end to end: after the source is swapped, the sealed fake still prints literal 'fake-original hello')
     def test_sealed_bytes_run_after_source_swap(self):  # F1 end to end
         self.binp.write_text("#!/bin/sh\necho SWAPPED\n")
         cap = C.run(self.plan("run_tb03"), ["hello"], timeout_s=60)
         self.assertEqual(cap.out.strip(), "fake-original hello", cap.err)
 
+    # oracle: SPECIFIED (real-sandbox measurement: rc 0 and every side-channel verdict True (hand-stated requirement R2-05))
     def test_side_channels_closed_on_real_sandbox(self):  # R2-05, measured inside the real sandbox
         pr = C.sandbox_probe(self.plan("run_tb07"))
         self.assertEqual(pr["rc_side_channels"], 0, pr["err"])
         self.assertEqual(pr["side_channels"], {k: True for k in pr["side_channels"]}, pr["side_channels"])
 
+    # oracle: INVARIANT (real hostile fake kimi plants symlinks; independent inotify witness counts 0 opens of the host target and 1 after the positive control)
     def test_planted_symlinks_are_never_followed_by_the_host(self):  # R2-01 end to end, with a witness
         target = self.t / "host_credential.json"
         target.write_text('{"refresh_token": "RVNEEDLE-tb"}')
@@ -1012,6 +1089,7 @@ class TierBRealSandbox(unittest.TestCase):
         finally:
             w.close()
 
+    # oracle: SPECIFIED (hand-stated class table for 20 token lists (hidden roots no, builtin no, ~ forms exp, bare, rel) run through the real sandbox resolver)
     def test_resolution_is_decided_inside_the_sandbox(self):  # R2-04: hidden roots, other homes, bare names, ~ forms
         (self.fh / ".kmc.py").write_text("print(1)\n")
         a = self.acct
@@ -1046,6 +1124,7 @@ class TierBRealSandbox(unittest.TestCase):
         finally:
             shutil.rmtree(extra)
 
+    # oracle: SPECIFIED (control needle on the real path: a host socket bound in by the test must make ok False and appear in sockets)
     def test_probe_needle_catches_a_host_socket(self):  # control needle on the real path: a socket bound in IS found
         # Planted OUTSIDE /tmp on purpose (F11): the sandbox mounts its own tmpfs on /tmp, so a host path under /tmp is
         # shadowed by design. R2-13: the directory comes from the runner (KM_TB_HOST_DIR, a mktemp root it cleans),
@@ -1057,6 +1136,7 @@ class TierBRealSandbox(unittest.TestCase):
         self.assertFalse(pr["ok"])
         self.assertIn(str(extra / "agent.sock"), pr["sockets"])
 
+    # oracle: SPECIFIED (design requirement: a host socket under /tmp is shadowed by the sandbox tmpfs, so it must not appear and probe stays ok)
     def test_host_path_under_tmp_is_shadowed(self):  # the guarantee the placement above relies on
         extra, pr = self._probe_with_host_socket("/tmp", "run_tb05")
         self.assertNotIn(str(extra / "agent.sock"), pr["sockets"])

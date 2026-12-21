@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-06T20:56:39Z |
+| Last modified | 2026-12-21T07:26:13Z |
 | Status | active |
 | Status summary | Reference for the mechanical gate system: what a gate is, the two families, the exit-code contract, the registries, the ledger/ratchet, and the paired-mutation requirement. |
 | Authority | The scripts govern. §11.4.227(A) (named-gate ledger + ratchet), §1.1 (mutation-paired gates), §11.4.201 (guards assert the real condition), §11.4.69 (SKIP-with-reason), §11.4.18 (script documentation), §11.4.75 (mechanical enforcement). Where this document and a script disagree, the script is right and this document is wrong. |
@@ -350,7 +350,8 @@ Two real caveats on `--help`:
 | `gate_ledger_removals.tsv` | `<gate>\t<removal-citation>` | 14 | `gate_ledger.sh check` (legal retirement) |
 | `gate_first_refusal.tsv` | first-refusal registry, FR-022 (§11.4.115(F)) | see file | `cm_first_refusal_observed.sh` |
 | `rule_seam_bindings.tsv` | `<rule-anchor>\t<seam-id>\t<gate-token>` | see file | `cm_rule_binds_to_seam.sh` |
-| `wiring_seam_files.tsv`, `wiring_data_dispatch.tsv`, `wiring_sweep_result.tsv` | wiring-sweep data | see files | `lib/wiring_sweep_precondition.sh` |
+| `wiring_seam_files.tsv`, `wiring_data_dispatch.tsv` | wiring-sweep data | see files | `lib/wiring_sweep_precondition.sh` |
+| `wiring_sweep_result.tsv` (UNTRACKED, ignored) | one tree state's sweep result; never committed. A consumer produces a fresh one into a scratch path (`wiring_sweep_produce`) and judges it against the live fingerprint | generated | `lib/wiring_sweep_precondition.sh` |
 | `uncovered_capability_gaps.tsv` | recorded uncovered capability gaps | see file | §11.4.270-class gates |
 | `mutation_score_threshold.txt` | an integer 0-100 **or** `OPERATOR_DECISION_PENDING` | contents: `OPERATOR_DECISION_PENDING` | `CM-MUTATION-SCORE-ON-DIFF` |
 | `mutation_score_kill_map.tsv` | `<source-path>\t<kill-command-template>` | header only | `CM-MUTATION-SCORE-ON-DIFF` |

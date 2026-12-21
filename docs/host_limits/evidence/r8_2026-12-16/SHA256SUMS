@@ -28,7 +28,7 @@ a4e08518955bcc6f0eb1b639871981ba12a910fe0a8da2e917195c177b7574d1  ./tools/enumer
 47aa0254bf6a6f1ea355e1d1ffa0664de895a181ccde5450b7e66a37fedce5cd  ./tools/final_runs.sh
 106ddf84bddc361e04f5148ada238f4fd447c30e3e7e225323aa9eb37f83c46e  ./tools/finish_evidence.py
 e49f480d39b2db661701fc392fc5ca94ef3683bab88ef9bc1898b3c976ce7cc9  ./tools/red_final.sh
-55a0234acbcbfe22356ae56bf54847bea7df087b297a17514b72f7027bb995ed  ./tools/red_r8.sh
+87a23627297015220a3eb2214e77fcd4e146f6cf604cdc36cd1f4e82679fcfb3  ./tools/red_r8.sh
 e2c574cdd10cd0fe24f4abb9b98e774f881c1587628ab8783b11c4b795deea2c  ./tools/run_logged.sh
 384ad8cf1418fae89106829f8068335e574bcbc2ad2ef70f2115fc4cef0fb459  ./tools/sanitise_copy.py
 87957f2da710bc123d5bc274c7584c82a30d5fb1a77bccc355619c8add4d3308  ./tools/table_coverage.py

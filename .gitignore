@@ -73,3 +73,7 @@ re
 
 # Work-data location of scripts/lib/helix_work_dir.sh when it resolves inside the checkout (review R3-4); never tracked
 .helix/work/
+
+# Per-tree-state sweep result of cm_unreferenced_gate_bound_or_retired.sh (round mainfix): a result is the measurement of ONE tree state, so it is never tracked;
+# its consumers produce a fresh one into a scratch path (lib/wiring_sweep_precondition.sh wiring_sweep_produce).
+/scripts/gates/wiring_sweep_result.tsv

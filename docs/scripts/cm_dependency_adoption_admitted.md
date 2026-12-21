@@ -2,10 +2,18 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:00Z |
+| Last modified | 2026-12-21T07:26:13Z |
 | Status | active |
+
+## Round mainfix (2026-12-21): the sweep result is produced fresh
+
+The gate no longer reads a tracked `wiring_sweep_result.tsv` (untracked, ignored). It runs the sweep itself into `$TMP`
+(`wiring_sweep_produce`) and judges that result against the live fingerprint. New checks: `DAA-A7-SWEEP-RESULT-FRESH` (BLIND when
+the sweep cannot run, FAIL when the produced result is stale, PASS otherwise), `DAA-A7b-FORGED-FINGERPRINT-REFUSED` and
+`DAA-A7c-EXACT-FINGERPRINT-ADMITTED`. `--sweep <path>` still supplies a result explicitly; it is judged the same way. `dr_adopt` takes an
+optional fingerprint and refuses a missing or different one.
 
 ## Table of contents
 
@@ -113,3 +121,5 @@ only when FAIL and BLIND are both zero. All fixtures live inside `$TMP`.
 ## Last verified
 2026-12-04 — assertion ids, the CN-VERDICT/CN-SUMMARY contract, flags and exit behaviour read from
 `scripts/gates/cm_dependency_adoption_admitted.sh` (159 lines) in this worktree.
+
+Round 3 note (2026-12-21): the DAA-A7 PASS text and the header `Deps` line now say what the gate does (it judges a result produced by the bash sweep, its own run or the `--sweep` result it is given). The A7 mutation pair is owed as `CON-PENDING-MAINFIX-R3-1` (see `docs/findings/mainfix_review_followups_2026-12-21.md`).
