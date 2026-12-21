@@ -1124,6 +1124,90 @@ def check_needles(findings, ns, class_of=None):
     return [f for f in findings if id(f) not in drop]
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# T14: one scanner contract for every mode (design 4.7).
+# ---------------------------------------------------------------------------------------------------------------
+HISTORY_LOG_OPTS = "--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames"
+GL_MODES = ("history", "dir", "stdin")
+
+
+@dataclass
+class GitleaksResult:
+    mode: str
+    argv: list
+    cwd: str
+    rc: int
+    killed_reason: str
+    timed_out: bool
+    stdout_path: str
+    stderr_path: str
+    report_path: str
+    stdout_bytes: int
+    stderr_bytes: int
+    wall_s: float
+    peak_rss_mb: float
+
+
+def gitleaks_argv(gl_bin, mode, config, ignore, report, target=None):
+    """The one argv builder: common flags of 4.7 for every mode; never --redact, never --max-target-megabytes,
+    never -v/--verbose, never a config from the environment."""
+    if mode not in GL_MODES:
+        raise EngineError("internal", "unknown gitleaks mode %s" % mode)
+    common = ["--no-banner", "--no-color", "-l", "warn", "-c", config, "-i", ignore, "--ignore-gitleaks-allow",
+              "--exit-code", "9", "--report-format", "json", "--report-path", report]
+    if mode == "history":
+        if not target:
+            raise EngineError("internal", "history mode needs the mirror path")
+        return [gl_bin, "git", target] + common + ["--log-opts", HISTORY_LOG_OPTS]
+    if mode == "dir":
+        return [gl_bin, "dir", "."] + common
+    return [gl_bin, "stdin"] + common
+
+
+def run_gitleaks(ctx, gl_bin, mode, config, work, *, target=None, tree=None, ignore=None, stdin_text=None):
+    """Run the scanner once. history: target = mirror path, cwd = the empty 0700 dir; dir: cwd = `tree` (the staged
+    root), target `.`; stdin: calibration. The raw report goes to <work>/raw/report.json (0700 dir); a stale report is
+    removed first. The environment is the base env of 4.1 (no GITLEAKS_*, PATH = trusted git dir + system dirs)."""
+    raw = os.path.join(work, "raw")
+    os.makedirs(raw, mode=0o700, exist_ok=True)
+    os.chmod(raw, 0o700)
+    ctx.counter += 1
+    report = os.path.join(raw, "report.%d.json" % ctx.counter)
+    for stale in (report,):
+        try:
+            os.unlink(stale)
+        except FileNotFoundError:
+            pass
+    if ignore is None:
+        ignore = os.path.join(raw, "empty.ignore")
+        fd = os.open(ignore, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.close(fd)
+    argv = gitleaks_argv(gl_bin, mode, config, ignore, report, target)
+    if mode == "dir":
+        if not tree:
+            raise EngineError("internal", "dir mode needs the staged tree")
+        cwd = tree
+    else:
+        cwd = ctx.empty
+    out = os.path.join(raw, "gl.%d.out" % ctx.counter)
+    err = os.path.join(raw, "gl.%d.err" % ctx.counter)
+    sfd = None
+    if mode == "stdin":
+        sfd = _stdin_file(ctx, (stdin_text or "").encode())
+    env = runner.base_env(ctx.git, ctx.home, cwd)
+    try:
+        res = runner.run(argv, cwd=cwd, env=env, timeout_s=ctx.budgets.gitleaks_s, stdin_fd=sfd, stdout_path=out,
+                         stderr_path=err, max_stdout_bytes=1 << 20, max_rss_mb=ctx.budgets.gitleaks_rss_mb,
+                         free_space_watch=(ctx.scratch, ctx.budgets.disk_floor_bytes))
+    finally:
+        if sfd is not None:
+            os.close(sfd)
+    if res.internal:
+        raise runner.EngineInternal(res.internal)
+    return GitleaksResult(mode, argv, cwd, res.rc, res.killed_reason or "", bool(res.timed_out), out, err, report,
+                          res.stdout_bytes, res.stderr_bytes, res.wall_s, res.peak_rss_mb)
+
+
 if __name__ == "__main__":
     sys.stderr.write("scan_engine is a library until T18; no CLI yet\n")
     sys.exit(2)
