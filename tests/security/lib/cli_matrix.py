@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Engine command line matrix (design rev 3, 4.12, T20). Run by test_scan_engine_cli.sh.
+Usage: python3 -I cli_matrix.py <repo root> <scratch> [engine path]   env SCAN_ENGINE_GITLEAKS = the real scanner."""
+import importlib.util
+import os
+import shutil
+import subprocess
+import sys
+
+ROOT, SCRATCH = sys.argv[1], sys.argv[2]
+ENGINE = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, "scripts", "security", "lib", "scan_engine.py")
+BIN = os.environ.get("SCAN_ENGINE_GITLEAKS", "")
+results = []
+
+
+def case(name, ok, why=""):
+    results.append(ok)
+    print(("PASS %s" % name) if ok else ("FAIL %s: %s" % (name, why)))
+
+
+def load(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+fx = load("scan_fixtures", os.path.join(ROOT, "tests", "security", "lib", "scan_fixtures.py"))
+if not BIN or not os.access(BIN, os.X_OK):
+    print("SKIP scanner-binary-absent")
+    sys.exit(0)
+
+
+def run(args, env_extra=None, cwd=None):
+    home = os.path.join(SCRATCH, "home")
+    os.makedirs(home, exist_ok=True)
+    env = {"PATH": "/usr/bin:/bin", "HOME": home, "LC_ALL": "C", "TMPDIR": SCRATCH,
+           "SCAN_ENGINE_GITLEAKS": BIN}
+    env.update(env_extra or {})
+    r = subprocess.run(["python3", "-I", ENGINE] + args, env=env, cwd=cwd or SCRATCH, capture_output=True, timeout=900)
+    return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+
+def has(out, line):
+    return any(l.startswith(line) for l in out.splitlines())
+
+
+clean = fx.build_clean(SCRATCH)
+leak = fx.build_workfile(SCRATCH)
+tok = leak.tokens["ghp"]
+
+rc, out, err = run(["history", "--front", "S", clean.path])
+case("C1 history, clean repository -> exit 0 and VERDICT: PASS", rc == 0 and has(out, "VERDICT: PASS"), "%d %s %s" % (rc, out[:200], err[:200]))
+rc, out, err = run(["history", "--front", "S", leak.path])
+case("C2 history, planted token -> exit 1 and VERDICT: FAIL", rc == 1 and has(out, "VERDICT: FAIL"), "%d %s %s" % (rc, out[:200], err[:200]))
+case("C2b the token value is never printed", tok not in out and tok not in err)
+ev = os.path.join(SCRATCH, "ev")
+rc, out, err = run(["history", "--front", "S", "--evidence", ev, leak.path])
+fj = os.path.join(ev, "findings.json")
+case("C3 --evidence writes findings.json (redacted: no token value)",
+     os.path.isfile(fj) and tok not in open(fj).read() and len(open(fj).read()) > 2, "%d %s" % (rc, err[:200]))
+rc, out, err = run(["dir", "--front", "S", clean.path])
+case("C4 dir mode, clean tree -> exit 0", rc == 0 and has(out, "VERDICT: PASS"), "%d %s %s" % (rc, out[:200], err[:200]))
+rc, out, err = run(["dir", "--front", "S", leak.path])
+case("C5 dir mode, planted token -> exit 1", rc == 1 and has(out, "VERDICT: FAIL"), "%d %s %s" % (rc, out[:200], err[:200]))
+other = os.path.join(SCRATCH, "other.toml")
+shutil.copy(os.path.join(ROOT, "config", "security", "gitleaks_history.toml"), other)
+rc, out, err = run(["history", "--front", "S", "--config", other, clean.path])
+case("C6 a caller --config other than the vendored file is refused (exit 2, usage)", rc == 2, "%d %s" % (rc, out[:200]))
+rc, out, err = run(["history", "--front", "S", "--config", other, clean.path], {"SCAN_ENGINE_TEST_CONFIG": "1"})
+case("C7 SCAN_ENGINE_TEST_CONFIG allows it and says TEST-CONFIG", rc == 0 and "TEST-CONFIG" in out, "%d %s" % (rc, out[:300]))
+fake = os.path.join(SCRATCH, "fakegl")
+with open(fake, "w") as fh:
+    fh.write("#!/bin/sh\nexit 0\n")
+os.chmod(fake, 0o755)
+rc, out, err = run(["history", "--front", "S", clean.path], {"SCAN_ENGINE_GITLEAKS": fake})
+case("C8 a scanner whose sha256 is not the pinned one is refused (S exit 2 / scanner-missing)", rc == 2 and "scanner-missing" in out, "%d %s" % (rc, out[:300]))
+rc, out, err = run(["history", "--front", "H", clean.path], {"SCAN_ENGINE_GITLEAKS": fake})
+case("C8b the same under the H front end maps to exit 4", rc == 4, "%d" % rc)
+rc, out, err = run(["history", "--front", "S", os.path.join(SCRATCH, "nope")])
+case("C9 a missing path is exit 2", rc == 2, "%d %s" % (rc, out[:200]))
+rc, out, err = run(["bogus"])
+case("C10 an unknown mode is exit 2", rc == 2)
+ign = os.path.join(SCRATCH, "ign")
+open(ign, "w").write("")
+rc, out, err = run(["history", "--front", "S", "--gitleaks-ignore", ign, leak.path])
+case("C11 an explicit empty -i file still FAILs the planted token", rc == 1, "%d" % rc)
+print("RESULT %d/%d" % (sum(results), len(results)))
+sys.exit(0 if all(results) else 1)

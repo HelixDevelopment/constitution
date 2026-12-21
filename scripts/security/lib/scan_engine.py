@@ -1759,6 +1759,212 @@ def stage_worktree(ctx, path, work):
                 raise EngineError("budget-total-bytes", str(st.bytes))
     return st
 
+# ---------------------------------------------------------------------------------------------------------------
+# T20: dir orchestrator, trust checks (scanner pin, trusted config) and the command line (design 4.12, 4.1).
+# ---------------------------------------------------------------------------------------------------------------
+ENGINE_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _pinned_scanner_sha(root):
+    p = os.path.join(root, "config", "security", "gitleaks_release.sha256")
+    try:
+        for line in open(p):
+            line = line.strip()
+            if line and not line.startswith("#"):
+                return line.split()[0]
+    except OSError:
+        pass
+    raise EngineError("scanner-missing", "pinned scanner checksum file unreadable")
+
+
+def resolve_scanner(env, root=ENGINE_ROOT):
+    """The scanner binary: SCAN_ENGINE_GITLEAKS, else gitleaks on PATH; its sha256 must be the pinned one. The test-only
+    SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER waives the pin and the PASS line says TEST-SCANNER (not valid evidence).
+    Returns (path, test_flag)."""
+    p = env.get("SCAN_ENGINE_GITLEAKS") or shutil.which("gitleaks", path=env.get("PATH", "/usr/bin:/bin"))
+    if not p or not os.path.isfile(p) or not os.access(p, os.X_OK):
+        raise EngineError("scanner-missing", "gitleaks not found (run gitleaks_install_check.sh)")
+    if env.get("SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER"):
+        return os.path.realpath(p), True
+    if _sha256_file(p) != _pinned_scanner_sha(root):
+        raise EngineError("scanner-missing", "scanner sha256 is not the pinned release")
+    return os.path.realpath(p), False
+
+
+def check_config(caller_config, env, root=ENGINE_ROOT):
+    """The trusted config. Returns (path, test_flag). A caller config other than the vendored file is `usage` unless the
+    test-only SCAN_ENGINE_TEST_CONFIG is set; the vendored file must match its .sha256 sidecar (config-untrusted)."""
+    vendored = os.path.join(root, "config", "security", "gitleaks_history.toml")
+    if caller_config and os.path.realpath(caller_config) != os.path.realpath(vendored):
+        if not env.get("SCAN_ENGINE_TEST_CONFIG"):
+            raise EngineError("usage", "--config other than the vendored trusted config is refused")
+        return os.path.realpath(caller_config), True
+    try:
+        want = open(vendored + ".sha256").read().split()[0]
+        if _sha256_file(vendored) != want:
+            raise EngineError("config-untrusted", "vendored config does not match its sha256 sidecar")
+    except OSError:
+        raise EngineError("config-untrusted", "vendored config or sidecar unreadable")
+    return vendored, False
+
+
+def scan_dir(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=None):
+    """The --no-git path: stage, plant dir needles, one `gitleaks dir .`, validate, classify, needle check."""
+    o = Outcome()
+    try:
+        st = stage_worktree(ctx, path, work)
+    except EngineError as e:
+        return _stop(o, e, "discovery")
+    except runner.EngineInternal as e:
+        o.add("internal", str(e))
+        return o
+    try:
+        for rel in st.irregular:
+            o.add("source-file-irregular:%s" % rel, "not opened")
+        ns = plant_needles(ctx, "dir", make_calibrator(ctx, gl_bin, config, work), tree=st.tree)
+        res = run_gitleaks(ctx, gl_bin, "dir", config, work, tree=st.tree, ignore=ignore)
+        v = validate(res)
+        findings = classify(ctx, v.findings, None, mode="dir", needle_dir=ns.dirname)
+        try:
+            findings = check_needles(findings, ns, class_of=lambda f: f.get("class"))
+        except EngineError as e:
+            if reason_level(e.reason) == "INCONCLUSIVE":
+                o.add(e.reason, e.detail)
+            else:
+                raise
+        findings = [f for f in findings if f.get("class") != "needle"]
+        for f in findings:
+            o.counts[f["class"]] = o.counts.get(f["class"], 0) + 1
+        o.groups, _h = redact_and_dedup(findings)
+        o.info.update({"files": st.files, "bytes": st.bytes, "git-excluded": st.git_excluded,
+                       "symlinks-left-out": len(st.symlinks), "needles": len(ns.needles), "inline-allow": "ignored"})
+    except EngineError as e:
+        _stop(o, e, "scan")
+    except runner.EngineInternal as e:
+        o.add("internal", str(e))
+    return o
+
+
+def write_evidence(outdir, o, code, lines):
+    os.makedirs(outdir, mode=0o700, exist_ok=True)
+    fd = os.open(os.path.join(outdir, "findings.json"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        json.dump(o.groups, fh, indent=1, sort_keys=True)
+        fh.write("\n")
+    fd = os.open(os.path.join(outdir, "outcome.txt"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write("\n".join(lines) + "\nEXIT: %d\n" % code)
+
+
+_VALUE_OPTS = {"--front", "--config", "--budgets", "--gitleaks-ignore", "--object-allow", "--alternate-findings",
+               "--evidence", "--out", "--keys-file", "--log-opts"}
+_FLAG_OPTS = {"--exact-only"}
+
+
+def parse_args(argv):
+    """-> (mode, opts, positionals). A malformed command line raises EngineError usage."""
+    if not argv or argv[0] not in ("history", "dir"):
+        raise EngineError("usage", "first argument must be history or dir")
+    mode, opts, pos, i = argv[0], {}, [], 1
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith("--") and "=" in a and a.split("=", 1)[0] in _VALUE_OPTS:
+            k, v = a.split("=", 1)
+            opts[k] = v
+        elif a in _VALUE_OPTS:
+            if i + 1 >= len(argv):
+                raise EngineError("usage", "%s needs a value" % a)
+            opts[a] = argv[i + 1]
+            i += 1
+        elif a in _FLAG_OPTS:
+            opts[a] = True
+        elif a.startswith("-") and a != "-":
+            raise EngineError("usage", "unknown option %s" % a)
+        else:
+            pos.append(a)
+        i += 1
+    if opts.get("--front", "S") not in ("S", "H"):
+        raise EngineError("usage", "--front must be S or H")
+    if opts.get("--alternate-findings", "report") not in ("report", "fail"):
+        raise EngineError("usage", "--alternate-findings must be report or fail")
+    return mode, opts, pos
+
+
+def _emit(o, front):
+    code, lines = verdict(o, front)
+    sys.stdout.write("\n".join(lines) + "\n")
+    return code, lines
+
+
+def main(argv, env=None):
+    env = os.environ if env is None else env
+    front = "S"
+    o = Outcome()
+    work = None
+    try:
+        mode, opts, pos = parse_args(argv)
+        front = opts.get("--front", "S")
+        if len(pos) != 1:
+            raise EngineError("usage", "exactly one path is required")
+        path = pos[0]
+        if not os.path.isdir(path):
+            raise EngineError("usage", "path is not a directory")
+        o.alt_fail = opts.get("--alternate-findings", "report") == "fail"
+        cfg, test_cfg = check_config(opts.get("--config"), env)
+        gl, test_gl = resolve_scanner(env)
+        budgets = load_budgets(opts.get("--budgets") or os.path.join(ENGINE_ROOT, "config", "security", "scan_budgets.tsv"))
+        ignore = opts.get("--gitleaks-ignore")
+        if ignore and not os.path.isfile(ignore):
+            raise EngineError("usage", "--gitleaks-ignore file not found")
+        base = env.get("TMPDIR") or "/tmp"
+        work = tempfile.mkdtemp(prefix="scan.", dir=base)
+        os.chmod(work, 0o700)
+        runner.enable_subreaper()
+        scratch = os.path.join(work, "s")
+        os.mkdir(scratch, 0o700)
+        ctx = new_ctx(scratch, budgets)
+        wdir = os.path.join(work, "w")
+        os.mkdir(wdir, 0o700)
+        if mode == "history":
+            o = scan_history(ctx, path, gl, cfg, wdir, ignore=ignore, object_allow=opts.get("--object-allow"),
+                             alt_fail=o.alt_fail)
+        else:
+            o = scan_dir(ctx, path, gl, cfg, wdir, ignore=ignore)
+        if test_cfg:
+            o.info["TEST-CONFIG"] = "not valid evidence"
+        if test_gl:
+            o.info["TEST-SCANNER"] = "not valid evidence"
+    except EngineError as e:
+        o.add(e.reason, e.detail)
+    except runner.EngineInternal as e:
+        o.add("internal", str(e))
+    except OSError as e:
+        o.add("internal", "%s: %s" % (type(e).__name__, e.strerror or e))
+    finally:
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
+    code, lines = _emit(o, front)
+    ev = None
+    for i, a in enumerate(argv):
+        if a == "--evidence" and i + 1 < len(argv):
+            ev = argv[i + 1]
+        elif a.startswith("--evidence="):
+            ev = a.split("=", 1)[1]
+    if ev:
+        try:
+            write_evidence(ev, o, code, lines)
+        except OSError as e:
+            sys.stderr.write("evidence not written: %s\n" % e)
+    return code
+
+
 if __name__ == "__main__":
-    sys.stderr.write("scan_engine is a library until T18; no CLI yet\n")
-    sys.exit(2)
+    sys.exit(main(sys.argv[1:]))
