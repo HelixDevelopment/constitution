@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T10:04:00Z |
+| Last modified | 2026-12-21T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -78,6 +78,12 @@ it is clean" produce identical quiet output if blindness is scored as success.
 Resolve `--base` / `--head` → require a clean tree and an unchanged candidate ref → for each check
 script present in either tree, run it with `--root` → record `check / result / detail` to the evidence
 TSV → exit 0 only if every required check passed.
+
+## `--accept-check-change NAME@<full id>` (CON-446 structural)
+
+The value is the check name, `@`, and the FULL lowercase id (40 or 64 hex) of the reviewed head commit (`--head`) or of its tree. A bare name, a short or an uppercase id is a
+usage error (exit 2, BLIND). The judge's BLIND (no sandbox, path overlap, unbound acceptance) also ends with exit 2. The candidate passed to the judge is the merge result that lands; the
+acceptance still binds to the reviewed head.
 
 ## Related scripts
 

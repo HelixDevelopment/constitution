@@ -1397,6 +1397,7 @@ tests/release/pvl_timing.py	py	member	default	-	tests/release/test_provisional_v
 tests/release/test_changelog_edit.sh	sh	entry	default	bash	-	auto
 tests/release/test_channel_census.sh	sh	entry	default	bash	-	auto
 tests/release/test_con446_516_517.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_structural.sh	sh	entry	default	bash	-	auto
 tests/release/test_constitution_version_tags.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts_injection.sh	sh	entry	default	bash	-	auto

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T10:06:00Z |
+| Last modified | 2026-12-21T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -95,6 +95,14 @@ must run, and its absence on the head is itself the finding.
 
 Resolve the check scripts from both trees → run each against `<root>` with a per-check timeout →
 record `check / result / detail` → assert the tree is clean and the ref unmoved → return.
+
+## CON-446 structural update (2026-12-21)
+
+`DRIFT_CHECKS` rows now have a fourth field, the comma list of closure paths (`name|script|args|closure`). `ldc_run <root> <base> <head> <evidence dir> [<accept list NAME@id,...>] [<reviewed head>]`
+returns 0, 1 or 2 (BLIND). It builds one private scratch tree (`t` read-only trusted tree, `w` judge scratch, `h` empty HOME, `tmp`) and starts the judge with
+`env -i PATH=/usr/bin:/bin LC_ALL=C HOME TMPDIR GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1`. `LDC_ACCEPT_CHECK_CHANGES` is unset at load with a
+visible warning (ignored). `LDC_KEEP_LOGS=1` keeps the scratch (never published). `ldc_sandbox.sh` is in `LDC_TRUSTED_FILES`. The closures of `badges` and `gate-env-allowlist`
+are UNCONFIRMED until the staged-mode runs of both real checks are repeated after every change to either check.
 
 ## Related scripts
 

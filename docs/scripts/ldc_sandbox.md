@@ -1,0 +1,54 @@
+# ldc_sandbox — guide
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-12-21 |
+| Last modified | 2026-12-21T12:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Usage](#usage)
+- [Exit codes / failure contract](#exit-codes-failure-contract)
+- [Dependencies](#dependencies)
+- [Related scripts](#related-scripts)
+- [Last verified date](#last-verified-date)
+
+Source: `constitution/scripts/release/lib/ldc_sandbox.sh`.
+
+## Overview
+
+Trusted library, sourced by the first block of `ldc_judge.sh`'s `main()`. It runs every process that can execute candidate-influenced code (INV-2 of the structural
+replacement of the landing-check judge). Chain, outermost first: `env -i ... systemd-run --user --scope -p MemoryMax -p MemorySwapMax=0 -p TasksMax -p OOMPolicy=continue`
+(fallback `prlimit`) -> `timeout -s KILL` -> `python3 -I -S` closing every fd above 3 (fd 3 is kept for bwrap's `--json-status-fd`) -> `bwrap --unshare-all --die-with-parent --new-session`
+with `/usr` and `/etc` bound read-only, size-bounded tmpfs `/tmp` and `/home` (empty, 16 MiB), the candidate clone read-only, a purpose-built git dir (`G`: C's HEAD, a minimal config, an
+index copy, no refs) mounted read-only over `C/.git`, C's object dirs (and the alternates chain) bound read-only at their own paths, the staged closure read-only, `--clearenv` and a safe
+`GIT_CONFIG_COUNT` set. Limits are host-adaptive (memory = MemAvailable/4/(live judges+1) within 256 MiB..8 GiB; tasks 128..4096; tmp = mem/4, at most 1 GiB). The log drain keeps the first
+256 KiB, counts the rest and keeps draining so the real exit status survives. Out-of-memory and task-limit kills are read host-side from the cgroup counters and give `FAIL-resource-limit`
+(never acceptable); a bwrap setup failure or a child that never started is BLIND.
+
+Before use `ldc_sb_probe` runs a property probe through the real chain: NoNewPrivs, only fds 0-2, a non-identity uid map, only `lo`, a refused connect to a judge-side listener, a private pid
+namespace, read-only C/S/C-git, `C/.git/config` equal to G's, `/home` an empty tmpfs, tmp size, cwd = C, a small environment, and the cgroup limits read host-side. Any failed property is BLIND.
+
+## Usage
+
+Sourced only by `ldc_judge.sh`: `ldc_sb_init <C> <L> <G>`, `ldc_sb_probe <S0> <work dir>`, `ldc_sb_run <S> <script> <log> <timeout> <cap> <args...>`, `ldc_sb_release`.
+
+## Exit codes / failure contract
+
+`ldc_sb_run` returns 0 when the child started (its status is in `SB_RC`, with `SB_CAPPED`, `SB_RESLIMIT`) and 2 when it never started. `ldc_sb_init` and `ldc_sb_probe` return non-zero with `SB_WHY` set.
+
+## Dependencies
+
+bubblewrap 0.11.1 (VERIFIED on this host, unprivileged), systemd-run 259 with a user manager (VERIFIED), `prlimit` from util-linux 2.41.3 (present; the fallback's behaviour is UNCONFIRMED).
+Missing bubblewrap means BLIND; there is no weaker mode.
+
+## Related scripts
+
+[`ldc_judge`](ldc_judge.md), [`landing_drift_checks`](landing_drift_checks.md).
+
+## Last verified date
+
+2026-12-21 (`tests/release/test_con446_structural.sh`, 33 cases, host-only gate-logic evidence).

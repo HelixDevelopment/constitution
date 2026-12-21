@@ -1311,6 +1311,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [land_vehicle](land_vehicle.md)
 - [landing_drift_checks](landing_drift_checks.md)
 - [ldc_judge](ldc_judge.md)
+- [ldc_sandbox](ldc_sandbox.md)
 - [lib_calibrate_rows](lib_calibrate_rows.md)
 - [lib_decide](lib_decide.md)
 - [lib_keys](lib_keys.md)
