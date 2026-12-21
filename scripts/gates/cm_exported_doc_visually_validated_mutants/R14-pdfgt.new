@@ -1,0 +1,1 @@
+[ "$psz" -gt "$min_bytes" ] ||
