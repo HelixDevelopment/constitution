@@ -179,6 +179,330 @@
 </header>
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
+<h4
+id="gate-timing-store-and-hang-class-guard-for-the-sweep-2026-12-19-not-a-release-roadmap-item-con-pending-gate-timing-store-provisional-round-1-review-findings-fixed-awaiting-round-2">Gate
+timing store and hang-class guard for the sweep — 2026-12-19 (not a
+release; Roadmap-Item CON-PENDING-GATE-TIMING-STORE; PROVISIONAL,
+round-1 review findings fixed, awaiting round 2)</h4>
+<ul>
+<li><strong>Timing store:</strong>
+<code>scripts/verify-all-constitution-rules.sh</code> appends one JSON
+line per check (id, kind, runner, tier, verdict, rc, wall_ms, timeout_s,
+head) to an append-only per-user store OUTSIDE the audited tree
+(<code>${XDG_STATE_HOME:-$HOME/.local/state}/helix-constitution/gate_timing/</code>;
+<code>--timing-store FILE|off</code>). An unavailable DEFAULT store is
+off with a visible NOTE and never changes the verdict; an explicitly
+requested file that cannot be written is BLIND; a lost record is
+<code>store_fail</code> and BLIND unless a FAIL already decided the run.
+<code>tier</code> is the runner’s own <code>entry</code> row in
+<code>config/full_suite_manifest.tsv</code>
+(<code>default</code>/<code>heavy</code>), else <code>untiered</code>.
+<code>scripts/gates/gate_timing_report.sh</code> lists the slowest N and
+totals per tier and verdict and is BLIND (exit 2) on any malformed
+record line.</li>
+<li><strong>Hang-class guard (sweep only):</strong> checks run with
+stdin <code>/dev/null</code> and output to a file (no
+<code>$(...)</code> capture, footgun I7) under
+<code>timeout --kill-after=5</code>; exit 124/137 after the budget
+elapsed is the explicit verdict TIMEOUT (sweep FAIL, never PASS),
+otherwise FAIL. <code>--timeout</code> is validated once as a whole
+number of seconds (anything else is a usage error, exit 4: a fractional
+value used to abort the registry loop into a false PASS, review finding
+C1). PASS is affirmative (registry loop completed, checks run == rows
+declared, AND every declared check passed). <code>SWEEP-RESULT</code>
+gains <code>|timeout=N|store_fail=N</code>. No
+<code>kill</code>/<code>pkill</code>/<code>pgrep</code> added.</li>
+<li><strong>Round-2 fixes (two round-1 reviews):</strong> PASS needs
+<code>checks run == checks declared</code> (an unterminated last row or
+an empty column is BLIND; the declared count must be numeric, the
+message says “N of M declared check(s) ran”); after a TIMEOUT the sweep
+kills the leftover members of the check’s process group (pgid &gt; 1 and
+not the sweep’s own, §11.4.263) and prints a NOTE; the dead
+<code>loop_done</code> guard is removed; the report rejects verdicts
+outside TIMEOUT/FAIL/BLIND/SKIP/PASS; the two existing sweep tests no
+longer write fixture records into the per-user store
+(<code>XDG_STATE_HOME</code> into their temp dir;
+<code>tests/constitution/test_gate_timing_no_leak.sh</code> fails if
+they do); the post-pull hook shows the sweep’s NOTE and
+STORE-WRITE-FAILED lines; <code>--help</code> prints the whole header.
+Suite 119 cases; mutants RM18 to RM27 added.</li>
+<li><strong>Not closed by this item:</strong> the
+<code>cm_agent_type_label</code> hang was observed in
+<code>cm_agent_type_label_mutation_test.sh</code>, which
+<code>scripts/run_full_suite.sh</code> runs; the sweep never runs
+<code>cm_agent_type_label.sh</code> (declared
+<code>too-slow-for-sweep</code>). The hang was not reproduced (PASS in
+127 s) and no site was found in that gate. A guard in the full-suite
+runner is the follow-up
+<code>CON-PENDING-FULLSUITE-HANG-GUARD</code>.</li>
+<li><strong>Round-3 fixes (round-2 delta review NO-GO, GT-R2-1..5,
+GT-R2-8):</strong> the declared set and the run set now come from ONE
+parse: awk (empty fields kept, unterminated last line counted) writes a
+snapshot the run loop reads; a malformed row (empty id, rule, kind or
+runner, or fewer than 4 columns) runs as a BLIND check instead of being
+skipped, so two malformed rows can no longer cancel out in a count (the
+round-2 claim that such rows “cannot be skipped unnoticed” held only for
+single malformations and is corrected). The ids that ran are compared
+with the declared ids; a count difference and an id-set difference are
+reported separately. The over-run direction is reachable only by a check
+editing the snapshot (fault-injected in T14c).
+<code>trap - INT QUIT</code> inside both async subshells so checks no
+longer start with SIGINT ignored (T21: SigIgn mask and a gate that
+SIGINTs its own child). INT/TERM to the sweep kill the running check
+group and exit 130 (T22). Stale text fixed (script header, two comments,
+doc “Last verified”, TIMEOUT and 130 rows in the exit-code table). The
+mutation harness runs the suite from a scratch copy and no longer
+deletes anything in the real root. New mutants RV1, RV3, RM28-RM32; ten
+older patches regenerated.</li>
+<li><strong>Round-4 fixes (round-3 review blockers,
+operator-authorised):</strong> GT-R3-1 the snapshot awk’s exit status is
+checked and a record without the <code>.</code> end marker runs as a
+malformed row (BLIND), so a cut-short snapshot
+(<code>ulimit -f 1</code>, an awk failing partway) is never a PASS;
+GT-R3-2 <code>LAST_PGID</code>, <code>REAP_PGID</code> and
+<code>LIST_ONLY</code> are initialised before use (an exported value can
+no longer steer the interrupt handler or skip the checks) and
+<code>LAST_PGID</code> is cleared after each <code>wait</code>; GT-R3-4
+script header exit-code text. Reviewer mutants RV8 and RV9 adopted (RV7
+is equivalent after the fix); new mutants RM33-RM36.</li>
+<li><strong>Round-3 follow-ups (named placeholders, not done
+here):</strong> GT-R2-6 (mint a real item id for
+CON-PENDING-GATE-TIMING-STORE before landing, CON-324 precedent),
+GT-R2-7 (only a TIMEOUT reaps its group; survivors of PASS/FAIL checks
+are not reaped), GT-R2-9 (nits: python3 missing gives exit 127,
+<code>--root .</code> not canonicalised).</li>
+<li><strong>Tests:</strong>
+<code>tests/constitution/test_gate_timing_store.sh</code> (97 cases
+through the real runner, incl. the builtin path, GNU and uutils
+<code>timeout</code>, concurrent sweeps) and
+<code>tests/constitution/test_gate_timing_store_mutation.sh</code>
+(replayable mutant patches in
+<code>tests/constitution/mutants/gate_timing/</code>, the six author
+mutants, the eleven round-1 reviewer mutants and six for the input-class
+fixes: 23 in all). Pre-existing, not touched:
+<code>print_compact_excerpts.sh</code> is an unclassified gate script
+(A20 fails on main), A20 hard-codes 372 gate scripts.
+<code>scripts/gates/gate_timing_report.sh</code> is declared in
+<code>config/constitution_rules_sweep_unregistered.tsv</code> and has
+<code>docs/scripts/gate_timing_report.md</code>; the
+<code>full_suite_runner_guide.md</code> census block was regenerated, so
+<code>--verify-manifest</code> reports no more problems than main.</li>
+</ul>
+<h4
+id="review-protocol-v2-11.4.276h-and-gate-budget-11.4.276i-2026-12-19-not-a-release-pilot-independently-reviewed-round-5-go-with-follow-ups-report-protov2_r5report.md">Review
+protocol v2 (§11.4.276(H)) and gate budget (§11.4.276(I)) — 2026-12-19
+(not a release; PILOT; independently reviewed, round 5
+GO-with-follow-ups, report protov2_r5/report.md)</h4>
+<ul>
+<li><strong>Round-1 review fix (same day):</strong> one definition of
+<code>critical</code> in (H.9) (severity <code>critical</code> OR a
+surface at <code>important</code> or above; reviewer classifies, author
+never lowers, unclassifiable is critical); (H.4) made consistent with
+(G.2) to (G.4), §11.4.235(D), §11.4.134 and its out-of-scope sentence
+with its clause (b); structural-replacement bound (one, then operator)
+moved into (H.5); callers and callees of the fix delta added to the
+regression rubric; pilot values marked and reconciled with §11.4.267(E);
+<code>CM-REVIEW-ROUND-BUDGET</code> (OWED-GATE-111) and
+<code>CM-REVIEW-FOLLOW-UPS-REGISTERED</code> (OWED-GATE-173) contract
+text amended (no new gate name); timing store and ratchets of
+(I.3)/(I.4) recorded as owed work under placeholders
+<code>CON-PENDING-GATE-TIMING-STORE</code> and
+<code>CON-PENDING-GATE-RATCHETS</code>.</li>
+<li><strong>§11.4.276(H) (operator order of 2026-12-19, quoted in the
+clause):</strong> rounds 0 to 3; round 0 scope manifest, class
+inventory, mechanical gates and a bounded mechanical mutant set; round 1
+one exhaustive review with at most 15 reviewer mutants (round 1 only)
+and a second reviewer for critical-surface items; round 2 and later
+delta-only; a new late finding blocks as a regression, as a critical
+real defect, or as a finding that is not minor-class under (G.2) (a
+(G.2)-excluded surface, §11.4.239 included, at any severity) (and, until
+the operator decides open decision (2b), also as an off-surface
+<code>important</code> non-regression finding); every other finding that
+is minor-class under (G.2) is a follow-up; a post-GO audit finding that
+is critical is filed at once (H.6), not a follow-up under
+<code>GO-with-follow-ups</code>; default cap 3 rounds (pilot value,
+consumer DATA) for non-critical items (5 for a critical item only by a
+recorded operator decision); per-round pilot metrics, trend only. The
+bar for data safety, security, host safety, §11.4.239 critical-invariant
+surfaces (money, safety outputs, availability, record integrity), gate
+verdicts, proof of the batch, §11.4.134, §11.4.209 and every release
+seam is stated unchanged in (H.9). Claims taken from the research are
+marked UNCONFIRMED where the research says so (no direct study of
+exhaustive-first-pass or delta-only review for AI reviewers; the cap
+number 3, the 15-mutant cap, the 400-line limit and the 3 plus 3 total
+are pilot values chosen by the conductor, not operator-mandated,
+consumer DATA with those defaults, §11.4.267(E)).</li>
+<li><strong>§11.4.276(I) Gate budget (no new anchor number, no new gate
+name):</strong> a new gate needs a cited failure or operator order and
+replaces or absorbs a gate or justifies its cost; tiers T0 to T3; gate
+count and T0 time ratchet down only; a per-gate timing store is
+required; retirement only on recorded evidence.</li>
+<li><strong>Own-history additions (H.10, counts approximate
++-15%):</strong> A1 pre-review checklist script, A2 mutants as files, A3
+scope ceiling, A4 one structural restart with design-note review (the
+second cap of 3, total 3+3, only by a recorded operator decision), A5
+findings.json per round. A6 severity calibration is carried as an open
+operator decision.</li>
+<li><strong>Open operator decisions (NOT taken here):</strong> (0)
+severity calibration A6 (important requires a failure scenario on a
+critical surface; test-only or doc-only never blocking), (1) whether the
+§1.1 paired-mutation mandate (a hand-written mutation test per gate) may
+be replaced by an engine-level mutation harness plus fixtures with
+sampled and nightly runs; (2) whether the pilot values (3 rounds, 15
+mutants, 400 lines, 3+3 total) become permanent after the pilot log;
+(2b) whether a non-regression <code>important</code> finding off every
+critical surface (the §11.4.239 critical-invariant surfaces are critical
+surfaces and are not covered by this question) found in round 2 or later
+may be a follow-up (until decided it BLOCKS, the conservative reading;
+in-place pending notes added in §11.4.134 and §11.4.235(D)); (3) the T0
+and T1 time budgets once the timing store exists.</li>
+<li><strong>Round-4 fixes (same day):</strong> the §11.4.61(A)
+<code>Last modified</code> definition row, overwritten by mistake in the
+round-3 fix, is restored to its original text; (H.4) gains a third
+blocking case (a finding that is not minor-class under (G.2)), (H.7)
+follows-up only findings that are minor-class under (G.2), the mirrors
+and the OWED-GATE-111 row say the same; PRECEDENCE names the
+stricter-by-design members of (H.9) as never relaxing (G.2); (H.6) added
+to the users of the <code>critical</code> definition.</li>
+<li><strong>Mirrors and derived files:</strong> CLAUDE.md, AGENTS.md,
+QWEN.md and GEMINI.md carry one compact amendment sentence in their
+§11.4.276 block; <code>constitution_index.yaml</code>,
+<code>groups/code-review-and-quality.md</code>,
+<code>progressive/catalog.json</code>,
+<code>progressive/rules_manifest.json</code> and
+<code>progressive/rules/11.4.276.md</code> are generator output
+(§11.4.77); revisions: Constitution.md 106, QWEN.md 97, GEMINI.md 71
+(CLAUDE.md 99 and AGENTS.md 96 are not bumped by this change). The
+<code>.html</code>/<code>.pdf</code> twins were NOT regenerated in this
+change. No gate is added; the deferral rows OWED-GATE-111 and
+OWED-GATE-173 were amended (wording only, no new gate name).</li>
+</ul>
+<h4
+id="gates-main-structural-round-4-review-gm_s3-no-go-fixes-f1-f7-2026-12-18-not-a-release-con-pending-gates-main">Gates-main
+structural round 4 (review gm_s3 NO-GO fixes F1-F7) — 2026-12-18 (not a
+release): CON-PENDING-GATES-MAIN</h4>
+<ul>
+<li><strong>F1:</strong> <code>cm_item_history_append_only.sh</code> no
+longer reads <code>CM_HISTORY_EFFECTS</code> from the environment; the
+table is <code>--effects PATH</code> (default the tracked
+<code>history_effects.json</code>). The env-read census reports
+uncovered=0 (HEAD before: 2). A stray variable changes no verdict
+(mutation-test ENVSEAM).</li>
+<li><strong>F5:</strong> the audit grammar of
+<code>correct-history-evidence</code> is the table field
+<code>correction_audit_prefix</code>, formatted by the engine and parsed
+by the gate. New writer-trace test
+<code>history_effects_writers_test.go</code> drives every writer and
+kills ~26 table mutants; gate mutants PX1-PX8 and ENGW5/6 (reviewer
+mutant GM3, <code>old=</code> to <code>previous=</code>) are
+killed.</li>
+<li><strong>F2:</strong> every grep in <code>gate_ledger.sh</code> is
+<code>LC_ALL=C</code>; the tracked set is read with
+<code>ls-files -z</code> (a newline in a tracked name is BLIND); the
+alias fold applies the primary-pass filters (tracked, not a mutation
+test, not a registered non-gate). New cases F2a-F2f in
+<code>tests/gates/test_gate_ledger_wrapped_name.sh</code>.</li>
+<li><strong>F3/F4:</strong> <code>"$ROOT"/./scripts/...</code> is kept
+again (L27). Declared boundaries: <code>..</code> is not folded (L29
+reported LOST, refusing side); echo/heredoc carriers count as kept (L7,
+L9, L31). Stated in the gate header and
+<code>docs/scripts/cm_no_gate_lost_on_hook_disconnect.md</code>; four
+new mutation-test cases.</li>
+<li><strong>F6:</strong> the <code>bin/.source.sha256</code> formula now
+includes <code>history_effects.json</code> and is locale independent:
+<code>cd scripts/workable-items &amp;&amp; find . -type f \( -name '*.go' -o -name go.mod -o -name go.sum -o -name history_effects.json \) -not -path './bin/*' | LC_ALL=C sort | xargs sha256sum | sha256sum</code>
+(125 files). Tracked binaries rebuilt (go1.26.8,
+<code>GOEXPERIMENT=nodwarf5 GOPROXY=off go build -trimpath -buildvcs=false -ldflags=-buildid=</code>,
+two builds, one hash <code>ff7b56d5…</code>; the base source reproduces
+the previous tracked <code>67e07190…</code>).</li>
+<li><strong>F7:</strong> the Roadmap-Item
+<code>CON-PENDING-GATES-MAIN</code> is a placeholder; the item text to
+file is: “gates-main: structural fixes of the item-history gate, gate
+ledger and lost-gate gate (review rounds gm_s1..gm_s3)”. Not rewritable
+(history stays): commit <code>17e15407</code> has no Roadmap-Item
+trailer, and <code>5d3bd942</code> has author email
+<code>f@x</code>.</li>
+</ul>
+<h4
+id="release_all.sh---record-retest-evidence-accepts-the-12-character-head-the-full-suite-log-prints-2026-12-09-not-a-release-con-2022"><code>release_all.sh --record-retest-evidence</code>
+accepts the 12-character head the full-suite log prints — 2026-12-09
+(not a release): CON-2022</h4>
+<ul>
+<li><strong>Defect (§11.4.302, found by the QA-catalogue review as
+S1):</strong> <code>run_full_suite.py</code> writes
+<code>identity: head=&lt;first 12 hex&gt;</code>
+(<code>head_s[:12]</code>), while <code>--record-retest-evidence</code>
+compared that value for equality with the 40-character
+<code>git rev-parse HEAD</code>, so every genuine log was refused and
+the §11.4.40 retest could not be recorded. The earlier test fed a
+40-character id, so it never exercised the real format.</li>
+<li><strong>Fix:</strong> the printed head is accepted only as a
+lowercase-hex PREFIX of the full HEAD of at least 12 characters (the
+printed length); a shorter, longer-than-HEAD, uppercase, empty,
+suffix-only or differing value is refused, and HEAD itself must be a
+full hex id.</li>
+<li><strong>Second defect on the same path (independent review F1,
+critical):</strong> the verdict test was <code>*PASS*</code>, and every
+<code>RESULT:</code> line the runner prints carries
+<code>exit-code-only-PASS=</code> in its tail, so once real logs reached
+it a FAIL, PARTIAL-* or PASS-FULL-WITH-KNOWN log was recorded as
+§11.4.40 retest evidence with <code>"rc":0</code>. Now only
+<code>RESULT: PASS-FULL (</code> is accepted (checked against
+<code>RETEST_RESULTS</code> by the test), the log must show
+<code>mode=full</code> and <code>dirty=clean</code>, and the
+<code>identity:</code> line is matched at column 0 with the hex run
+ended by a space or the line end. The earlier fixtures used
+<code>RESULT: PASS</code>/<code>RESULT: FAIL</code>, lines the runner
+never prints; all record-mode fixtures now use the runner’s own
+format.</li>
+<li><strong>One log = one run (review G1):</strong> a log holding two
+runs (appended, or a shared path) could pair a FAILED or killed run of
+HEAD with another run’s PASS-FULL. The log must now hold exactly one
+runner header and one <code>identity:</code> line at column 0, and the
+PASS-FULL line must end with <code>; &lt;that identity&gt;)</code>, as
+the runner prints it.</li>
+<li><strong>Evidence:</strong> section Q (every runner verdict word,
+two-run logs, a verdict naming another head, quoted
+<code>mode=full</code>/<code>dirty=clean</code> tokens, a CRLF log that
+must still be accepted, mode, dirty, malformed and quoted head lines;
+RED observed on the previous engine), with 16 Q mutants each killed by a
+named case and a comment-only control, and section P of
+<code>tests/release/test_release_all.sh</code> (format-faithful log
+lines; RED observed before the fix) plus seven mutants of the
+comparison, each killed by a named case, and a comment-only control
+engine that must pass (so a kill cannot come from the harness: the
+mutant engine is committed into the fixture before it runs, since a
+dirty tree is refused for an unrelated reason). A separate over-length
+test was removed as redundant: a value longer than HEAD is never a
+prefix of it.</li>
+<li><strong>Review round 4 (GO-with-follow-ups) follow-ups
+F1-F6:</strong> the branch merged <code>github/main</code>
+<code>839ba8a9</code> (F1: brings 6184f63a, so the pty case no longer
+drives <code>release.sh --release</code> in the real cwd). F2: an accept
+case <code>accept-midline-quotes</code> (a genuine log whose unit output
+quotes <code>full-suite runner</code> and <code>identity:</code>, and a
+note after the runner’s last line that quotes <code>RESULT:</code>, is
+still recorded) pins the column-0 anchoring of the verdict read and of
+both one-run counts. F3: five cases drive the two HEAD-format guards
+through a test-only <code>git</code> in section Q that answers only
+<code>rev-parse HEAD</code> (control: the true head is accepted; a
+64-hex head is accepted; <code>unknown</code>, a non-hex 40-character
+value and a 20-character hex prefix are refused) — the guards are
+tested, not only documented as defence in depth. Five new Q mutants
+(verdict read, header count and identity count unanchored; hex guard and
+length check removed) SURVIVED the round-3 battery (RED run: PASS 167 /
+FAIL 5, every FAIL one of these survivors) and are each killed by the
+intended case now, so the Q mutant set is 21. F4: the parenthesis of the
+bullet above is balanced. F5: <code>docs/scripts/release_all.md</code>
+says record mode needs a derivable release tag and a release target
+(exit 2 before the log is read; probed live). F6: two pre-existing
+record-mode defects (a failing <code>git status</code> read as clean;
+the log path written into the JSON unescaped) are listed as UNFILED -
+owed in
+<code>docs/findings/s1_retest_evidence_unfiled_2026-12-15.md</code>, not
+fixed here. Evidence:
+<code>docs/qa/con2022_retest_head_review_r4_2026_12_15/</code>.</li>
+</ul>
 <h2
 id="helixconstitution-v74-pre-2-2026-12-09-provisional-pre-release">helixconstitution-v74-pre-2
 — 2026-12-09 — PROVISIONAL pre-release</h2>

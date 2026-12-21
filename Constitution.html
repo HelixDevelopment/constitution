@@ -257,7 +257,7 @@
 <tbody>
 <tr>
 <td>Revision</td>
-<td>99</td>
+<td>106</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -265,7 +265,7 @@
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-01T15:00:00Z</td>
+<td>2026-12-19T13:55:07Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -2288,9 +2288,9 @@ saturation)</td>
 overrides Type cell):</strong></p>
 <table>
 <colgroup>
-<col style="width: 19%" />
-<col style="width: 30%" />
-<col style="width: 50%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
 </colgroup>
 <thead>
 <tr>
@@ -16487,7 +16487,16 @@ zero warnings) in its own loop, so the zero-finding bar is moved to the
 follow-up, never dropped; a <code>GO-with-follow-ups</code> is never
 reported as a clean GO (§11.4.6). Any other open finding keeps the loop
 running within the §11.4.276 budget. Where this clause and §11.4.276(G)
-differ, (G) governs.</p>
+differ, (G) governs. <em>Amended 2026-12-19 by §11.4.276(H.4) (PENDING
+an OPEN OPERATOR DECISION, §11.4.66; operator order quoted in
+§11.4.276(H)): if the operator decides so, an <code>important</code>
+non-regression finding found in round 2 or later, off every critical
+surface of §11.4.276(H.9) and recorded as a follow-up with item id,
+owner and deadline, no longer blocks and the verdict is
+<code>GO-with-follow-ups</code>; until the operator decides, the
+conservative reading applies and this clause governs unchanged. Where
+this clause and §11.4.276(H.4) differ, (H.4) governs only after that
+decision.</em></p>
 <p>§11.4.134 REFINES / STRENGTHENS §11.4.125 (which requires the review
 to iterate “until no blocking findings remain”): it makes the loop
 EXPLICIT (re-run after every remediation round, not once), raises the
@@ -29464,7 +29473,16 @@ are all minor-class reaches build-eligibility on the verdict
 follow-up item for the next iteration. Every other
 <code>source-defect</code> still blocks as above, and the conservative
 default (unclassifiable means <code>source-defect</code>) is unchanged.
-Where this clause and §11.4.276(G) differ, (G) governs.</em></p>
+Where this clause and §11.4.276(G) differ, (G) governs.</em> <em>Amended
+2026-12-19 by §11.4.276(H.4) (PENDING an OPEN OPERATOR DECISION,
+§11.4.66; operator order quoted in §11.4.276(H)): if the operator
+decides so, an <code>important</code> non-regression finding found in
+round 2 or later, off every critical surface of §11.4.276(H.9) and
+recorded as a follow-up with item id, owner and deadline, no longer
+blocks and the verdict is <code>GO-with-follow-ups</code>; until the
+operator decides, the conservative reading applies and this clause
+governs unchanged. Where this clause and §11.4.276(H.4) differ, (H.4)
+governs only after that decision.</em></p>
 <p><strong>(E) GROUP-COMPLETE ⇒ BACKGROUND FLASHABLE BUILD ⇒ FLASH EVERY
 AVAILABLE TARGET ⇒ LIVE VERIFICATION OF SANITY + EVERY CONTAINED ITEM,
 WITH A DECIMAL-CARRY VERSION INCREMENT ON EVERY DEPLOYED IMAGE (operator
@@ -34811,6 +34829,326 @@ and <code>OWED-GATE-173</code>. No escape hatch — no
 <code>--extension-for-minor</code>,
 <code>--second-extension-cycle</code>, <code>--drop-follow-up</code>,
 <code>--minor-means-done</code> flag.</p>
+<p><strong>(H) REVIEW PROTOCOL v2 — ROUNDS 0 TO 3, DELTA-ONLY FROM ROUND
+2, A DEFAULT CAP OF 3 (PILOT VALUE) FOR NON-CRITICAL ITEMS, FEWER BUT
+DEEPER (amendment, operator order 2026-12-19; PILOT).</strong> Verbatim
+operator order (2026-12-19, relayed by the conductor of a consuming
+project in the operator’s words, identifier UNCONFIRMED; the operator’s
+own spelling, typos preserved [sic]): “We MUST HAVE resonable number of
+round for everything - less rounds but better and deeper fullfillment of
+work we do! We MUST NOT get stuck in endless rounds!” The protocol text
+this clause records is the conductor’s <code>REVIEW_PROTOCOL_v2</code>
+of the same date; its research basis is a web-search synthesis, not a
+controlled study of AI reviewers, and every claim below that rests on it
+is marked. PRECEDENCE: this clause amends clause (A) (the declared
+<code>R_max</code> range), clause (E)(1) (the round-3 checkpoint, which
+becomes the cap), clause (G.1) (default and ceiling 5) and clause (G.3)
+(the extension cycle); where they differ, (H) governs for the rounds
+count and for what blocks a GO; clause (G.2) (minor-class findings end
+the loop as <code>GO-with-follow-ups</code>) is the follow-up mechanism
+of (H)(7). (H.4) extends that mechanism in ONE respect only, an OPEN
+OPERATOR DECISION stated there, and until the operator decides, the
+conservative reading applies and (G.2) to (G.4), §11.4.235(D) and
+§11.4.134 govern unchanged; the dated relaxation notes are in place in
+§11.4.134 and §11.4.235(D). The members of (H.9) that (G.2) does not
+list are stricter than (G.2) in direction by design (an
+<code>important</code> finding on them is critical from round 2), and
+that stricter rule never relaxes (G.2). The numbers 3, 15, 400 and the
+total bound of (H.5) are PILOT VALUES chosen by the conductor, not
+operator-mandated: see (H.5).</p>
+<p><strong>(H.1) ROUND 0 — THE AUTHOR, BEFORE ANY REVIEW.</strong> The
+author freezes a SCOPE MANIFEST: the files in scope, the defect class or
+classes being closed and the threat boundary (clause (E)(2)); nothing
+outside it is reviewed or fixed in this item (anything else becomes a
+follow-up item under (H.7)). The author writes the CLASS INVENTORY of
+clause (C) (every class named, every member enumerated with a
+control-needled instrument, each closed or scoped out with a reason),
+runs the mechanical gates, and runs a bounded set of mutants that is
+derived MECHANICALLY from the changed lines only (not hand-picked, not
+unbounded). A slice of more than about 400 changed lines is split into
+separate items before round 1 (400 is a pilot value, consumer DATA
+<code>slice_line_limit</code> with default 400, not operator-mandated;
+the published review studies the protocol cites report defect density
+falling as the diff grows past roughly 200 to 400 lines,
+vendor-published, not specific to AI reviewers: UNCONFIRMED for AI
+reviewers).</p>
+<p><strong>(H.2) ROUND 1 — ONE EXHAUSTIVE REVIEW.</strong> One
+independent reviewer on the §11.4.209 substrate enumerates everything in
+one pass against a fixed rubric: data-safety, security, host-safety,
+gate-verdict, proof-of-batch, class completeness (clause (C)) and tests
+that drive the real artifact (clause (D)). Every finding carries
+<code>severity</code> (clause (G.2)), <code>finding_layer</code>
+(§11.4.235(D)), the rubric item, <code>file:line</code> evidence and a
+class label. The reviewer also records the classes it checked and found
+clean, so that round 2 does not re-explore them. REVIEWER-AUTHORED
+MUTANTS (§11.4.194(6)(d)) are allowed in round 1 ONLY, at most 15 (pilot
+value, consumer DATA <code>reviewer_mutant_cap</code>, default 15, not
+operator-mandated), each aimed at a critical surface (the surfaces of
+(H.9)); a survivor on a critical surface is a finding, a survivor
+elsewhere is a follow-up. A critical-surface item (any item that touches
+a surface of (H.9)) additionally gets a SECOND independent reviewer in
+round 1; who classifies the item is stated in (H.9). The rubric includes
+that the regression checks of (H.3) cover the callers and callees of the
+fix delta. The 15 cap is a pilot value (the reason for a cap, that a
+reviewer’s mutant space is unbounded and a survivor may be equivalent,
+is the protocol’s own synthesis, not a measured result:
+UNCONFIRMED).</p>
+<p><strong>(H.3) ROUND 2 AND LATER — DELTA-ONLY VERIFICATION.</strong>
+The input is the cumulative findings list plus the fix diff. The
+reviewer verifies that each listed finding is fixed and looks for
+REGRESSIONS caused by the fix diff; it does not explore untouched code
+beyond the callers and callees of the fix delta, which its regression
+check MUST cover (a delta-only look misses interactions: the research
+caveat), re-runs the full test suite and re-runs the round-1 mutants on
+the changed lines, and does not start a new mutant hunt. The fixer
+reports which listed findings are fixed, with evidence, and fixes the
+class and not the instance (clause (C)), touches only the scope
+manifest, adds no construct outside it, and adds tests that drive the
+real artifact (clause (D)). That a share of later-round comments concern
+the author’s own fixes, and that delta-only re-review is no worse than
+full re-review for AI reviewers, are practitioner anecdotes or untested
+claims: UNCONFIRMED; (H.8) is the pilot that tests them.</p>
+<p><strong>(H.4) BLOCKING RULE FOR A LATE FINDING.</strong> A NEW
+finding recorded in round 2 or later BLOCKS the GO if (a) it is a
+regression introduced by the fix diff, or (b) it is critical and real,
+<code>critical</code> having the single definition of (H.9), or (c) it
+is not minor-class under (G.2) (a finding on a (G.2)-excluded surface,
+§11.4.239 included, at any severity; it follows (G.2) to (G.4)), and,
+until the operator decides the open question below, also if it is a
+non-regression finding of severity <code>important</code> off every
+(H.9) surface. Every other new finding that is minor-class under (G.2)
+is recorded as a tracked follow-up item (§11.4.93 store, §11.4.197, with
+item id, named owner and deadline recorded in the verdict as in (G.2))
+and the verdict is <code>GO-with-follow-ups</code>, never reported as a
+clean GO (§11.4.6). OPEN OPERATOR DECISION (§11.4.66), NOT TAKEN HERE:
+whether a non-regression finding of severity <code>important</code>, off
+every surface of (H.9) (a §11.4.239 critical-invariant surface is an
+(H.9) surface, so it is never covered by this question), that round 1
+missed may be a follow-up. Clause (G.2) says an <code>important</code>
+finding is never minor-class and (G.3)/(G.4) route it only through a
+recorded operator decision; §11.4.235(D) and §11.4.134 block on it.
+Until the operator decides, the conservative reading applies: such a
+finding BLOCKS (it follows (G.2) to (G.4)); once the operator decides
+yes, it is a follow-up under the recording just stated and the dated
+relaxation notes in §11.4.134 and §11.4.235(D) take effect. A finding of
+severity <code>minor</code> or <code>nit</code> off every (H.9) surface
+is minor-class and a follow-up already under (G.2); a finding on a
+(G.2)-excluded surface (including a §11.4.239 critical-invariant
+surface) is never minor-class, whatever its severity, and is never a
+follow-up here. A defect outside the scope manifest does not block THIS
+item in any round, whatever its severity; a critical one is filed at
+once as its own top-priority item (§11.4.302) and named in the verdict,
+any other is a follow-up; a critical pre-existing defect INSIDE the
+scope manifest blocks under (b). Follow-up items are new items with
+their own budget (H.7); the length of a chain of follow-ups is not
+bounded by this clause (an accepted pilot gap, to be tuned on the (H.8)
+data).</p>
+<p><strong>(H.5) ROUND CAP, DEFAULT 3, FOR NON-CRITICAL ITEMS (PILOT
+VALUE).</strong> The cap is consumer DATA
+(<code>review_round_cap</code>, §11.4.35) whose default is 3. The review
+cycle of an item that touches no surface of (H.9) ends at the cap at the
+latest. If it is not a GO or <code>GO-with-follow-ups</code> by then,
+the item STOPS (clause (E)(3) applies at the cap, not at
+<code>R_max</code>): one structural replacement (a fresh author and a
+fresh budget of one more cap, which opens only by the recorded operator
+decision stated below, preceded by a short design-note review with no
+code, so the replacement does not repeat the class) or a recorded
+operator decision (§11.4.66). The total is at most the cap plus the cap
+(3 plus 3 by default); the second cap (the replacement’s budget of 3,
+total 3 plus 3) only by a recorded operator decision naming the item,
+and a SECOND replacement or any round beyond that total likewise;
+without that decision the item STOPS at the first cap (clause (E)(3)),
+and the operator-free total stays within the (G.1) ceiling of 5 rounds
+per item. There is no round 4 or 5 of the same approach, and the
+extension cycle of (G.3) is not available to a non-critical item. A
+critical item (one touching a surface of (H.9)) may use up to 5 rounds
+ONLY by a recorded operator decision naming the item; without that
+decision its cap is the same default. A consumer may declare a lower
+cap; a higher one only by a recorded operator decision, never above 5;
+(H) is stricter than (G.1), which allows 6 or 7 for a named item by a
+recorded operator decision, and (H) does not: the (G.1) ceiling of 5
+stays the only operator-mandated literal of this clause (§11.4.267(E)).
+The cap and the total bound count per item, as clause (A) counts rounds:
+a replacement does not reset the item’s count except by the recorded
+operator decision above. PILOT VALUES: the operator’s verbatim order of
+(H) states no number; 3, 15 (clause (H.2)), 400 (clause (H.1)) and the
+total bound above were chosen by the conductor, are consumer DATA with
+the stated defaults and are not constitutional literals; they are tuned
+on the (H.8) log and not hardened before it. The contract of
+<code>CM-REVIEW-ROUND-BUDGET</code> (OWED-GATE-111) is amended to match
+this clause and (H.4), and <code>CM-REVIEW-FOLLOW-UPS-REGISTERED</code>
+(OWED-GATE-173) also covers a (H.4) follow-up (item id, owner and
+deadline); no new gate name is added.</p>
+<p><strong>(H.6) AFTER A GO.</strong> A non-blocking background sampling
+audit (a separate follow-up item, run on the §11.4.209 substrate by a
+reviewer who did not review the item) may look for escapes; its findings
+are follow-ups (§11.4.238(C) still applies to an escape that reaches
+QA), EXCEPT a critical finding (the single definition of (H.9)) or a
+§11.4.129 huge blocker, which is filed at once as its own top-priority
+item (§11.4.302, with §11.4.290(D) and §11.4.214 where they apply) and
+handled under §11.4.129. A follow-up audit finding never delays a build,
+a landing or a release; a critical one is not a follow-up.</p>
+<p><strong>(H.7) FOLLOW-UP ITEMS FOR EVERYTHING ELSE.</strong> Every
+finding that does not block under (H.4) and is minor-class under (G.2)
+is a tracked follow-up item (clause (G.2)) with its own budget; it is
+driven to its own clean GO, so the zero-finding bar is moved to the
+follow-up and never dropped.</p>
+<p><strong>(H.8) PILOT METRICS.</strong> Each review round logs, in the
+item’s review record, four counts: new in-scope findings, regressions
+from the fix diff, pre-existing findings, minor-class findings; plus the
+round number and the surface class of the item. The metrics are TREND
+data under the rules of §11.4.230(E.6): they tune the caps and the
+delta-only rule, they never gate, rank or reward (a gating metric
+invites the gaming it measures). The protocol is a PILOT until the
+consumer records, from its own log, that the late-finding escape rate (a
+defect found after GO that round 2 or later would have caught under the
+old rules) is acceptable; the research found no direct study of
+exhaustive-first-pass against iterated review, and no direct ablation of
+delta-only re-review, for LLM reviewers (UNCONFIRMED), so that decision
+is the operator’s (§11.4.66) and is not made by this clause.</p>
+<p><strong>(H.9) THE BAR THAT DOES NOT MOVE.</strong> Nothing in (H)
+lowers any of: data safety (§9, §9.2, §11.4.287), security, host safety
+(§12, §12.6, §12.12), gate verdicts (a gate that fails stays a failure;
+§11.4.201, §11.4.108), the proof of the batch (the §11.4.115 RED to
+GREEN guard, the §11.4.108 runtime signature and the covering test that
+prove THIS batch’s fixes; clause (G.2) and §11.4.235(D)), a §11.4.239
+critical-invariant surface (money movement, safety-of-life or safety
+outputs, availability of the primary user-facing capability, integrity
+of the persistent record), the §11.4.209 substrate, the §11.4.134
+zero-finding GO bar for the item’s own scope and for every follow-up,
+§11.4.262 machine evidence, and every release seam (§11.4.40, §11.4.185,
+§11.4.236). DEFINITION OF <code>CRITICAL</code>, the only one, used by
+(H.2), (H.4), (H.5), (H.6) and (H.10): a finding is critical when its
+recorded severity under (G.2) is <code>critical</code>, WHETHER OR NOT
+it lies on a surface listed here, OR when it lies on one of the surfaces
+listed here at severity <code>important</code> or above; a finding below
+<code>important</code> on one of the surfaces that (G.2) excludes from
+minor-class (data safety, security, host safety, a §11.4.239
+critical-invariant surface, the proof of the batch) is not minor-class
+under (G.2) and so is handled by (G.2) to (G.4) unchanged, and is never
+a (H.4) follow-up. STRICTER THAN (G.2) BY DESIGN, declared here and
+never relaxing (G.2): for the (H.9) members that (G.2) does not list
+(gate verdicts other than the proof of the batch, the §11.4.209
+substrate, the §11.4.134 bar, §11.4.262, the release seams), a finding
+of severity <code>important</code> or above on any finding layer is
+critical for the round-2-and-later blocking rule (H.4) and for the cap
+(H.5), although (G.2) leaves the minor-class status of a
+<code>test-instrumentation</code> or <code>process-doc</code> finding
+unchanged by severity; below <code>important</code> such a finding keeps
+its (G.2) classification. The REVIEWER classifies, in the finding record
+(severity and the surface rubric item); the author never lowers a
+classification, and may contest it only through a fresh review round
+(§11.4.235(D), §11.4.240); an unclassifiable finding is critical (the
+conservative default of §11.4.201(4)). The item is a critical-surface
+item when its scope manifest, written by the author, names a surface of
+this list or the round-1 reviewer finds that it touches one; the
+reviewer may raise the item’s class and never lower it, and an
+unclassifiable item is critical. What (H) narrows is WHAT blocks a GO
+after round 1 and WHEN a loop must stop, never what a reviewer must
+examine in round 1.</p>
+<p><strong>(H.10) ADDITIONS FROM THIS PROJECT’S OWN REVIEW HISTORY
+(conductor analysis of 2026-12-19; every count approximate, about plus
+or minus 15 percent, because findings were extracted from report text by
+script: UNCONFIRMED as exact).</strong> Measured on the reference
+consuming project: 106 review reports over 23 items, 97 of them NO-GO;
+findings per round flat or growing; 89 of the 97 NO-GO rounds held a
+critical or important source-defect, so rounds were rarely blocked by
+trivia; about 22 percent of rounds had exactly one blocker; of 843 later
+findings about 28 percent were documentation, trailer or process nits,
+22 percent weak tests or surviving mutants, 18 percent the same class as
+an earlier finding and 24 percent a defect in the fix just made (the
+analysis’s label:
+<code>defect in the fix just made / default source-defect</code>). Top
+causes: a class fixed one instance at a time, blind tests and mutant
+survivors, documentation and trailer nits, and fixer scope growth. From
+that: (A1) PRE-REVIEW CHECKLIST SCRIPT: before round 1 the author runs a
+mechanical script that checks the commit trailers
+(<code>Roadmap-Item:</code> directly above <code>Co-Authored-By:</code>,
+a blank line before the block, a non-empty author email), the revision
+headers of touched documents, that counts quoted in documents match, and
+that no local username appears; a review is NOT dispatched while it
+fails (it targets the documentation and trailer share of later findings;
+the removal estimate of about 28 percent is the analysis’s, not
+measured). (A2) MUTANTS AS FILES: every round-1 reviewer mutant is
+submitted as a patch file; the fixer kills ALL of them before round 2;
+the same files are replayed in round 2 and no new mutant hunt starts; a
+survivor on a critical surface blocks, elsewhere it is a follow-up. (A3)
+SCOPE CEILING per fix round: the fixer adds no new machinery beyond the
+scope manifest; a fix that needs a new component is split into its own
+item. (A4) ONE STRUCTURAL RESTART per item, preceded by a short
+design-note review (no code); the bound is stated in (H.5), which
+governs, and is not repeated here. (A5) <code>findings.json</code> per
+round with, for each finding, id, severity, layer, class, rubric item
+and status, so delta rounds and the (H.8) metrics are mechanical. (A6)
+SEVERITY CALIBRATION, an OPEN OPERATOR DECISION NOT TAKEN HERE: the
+analysis proposes that <code>important</code> requires a stated failure
+scenario on a critical surface and that a test-only or
+documentation-only item is never blocking; this would change clause
+(G.2) and §11.4.235(D) and is therefore carried to the operator
+(§11.4.66); until decided, (G.2) applies unchanged. (A1) to (A5) are
+pilot rules under (H.8).</p>
+<p><strong>(I) GATE BUDGET — A POLICY, WITH NO NEW ANCHOR NUMBER
+(amendment, operator order 2026-12-19; PILOT).</strong> Verbatim
+operator order (2026-12-19, relayed by the conductor, identifier
+UNCONFIRMED; spelling preserved [sic]): “We MUST DO same exhaustive
+research with FIXING AND POLISHING for number of gates we have! Make it
+reasonable, efficient and functional too!!!” This clause bounds how
+gates are added and run; it adds no gate and removes none, and it does
+not restate §11.4.227(A) (every named gate is implemented or a
+registered deferral), which it composes. (I.1) A NEW gate needs a cited
+failure it would have caught (a recorded incident or finding) or an
+operator order, and it either replaces or absorbs an existing gate (the
+old name leaves through the §11.4.227 removal path with a citation) or
+records in its registration why its cost is worth the added count; one
+table-driven engine row is preferred to a new script (the research
+proposes one registry and one runner with wrappers generated from rows,
+and that the propagation-style gates are probably instances of one
+parametrised check: UNCONFIRMED, not verified by the research, a
+conductor-side measurement is owed). (I.2) TIERS: T0 (pre-commit or
+pre-merge, blocking: only fast deterministic checks, run on the diff
+where the gate declares the paths it guards, with a safe fallback to the
+full set for any unmapped change), T1 (post-merge or on demand: slower
+or broader gates), T2 (nightly: the full gate sweep, the full mutation
+run, flaky re-runs), T3 (release: the full suite and the live-evidence
+gates the anchors require; this tier is never shortened, §11.4.40). The
+time budgets are PROPOSALS (T0 about 2 to 5 minutes in total and about
+10 seconds per gate, T1 about 30 minutes; the only cited figure in the
+research is DORA’s 10 minutes) and are consumer DATA (§11.4.35) once
+measured. Affected-only selection is permitted at T0 only with the safe
+fallback and with a T2 full sweep behind it, because a wrong path glob
+hides a regression. (I.3) RATCHETS: the count of gates and the total T0
+wall time are recorded and may only go down, the same monotone-decrease
+pattern as §11.4.227(A) and §11.4.135(5); a rise needs a recorded reason
+under (I.1). (I.4) A PER-GATE TIMING STORE is required: the runner
+appends wall time and verdict per gate per run to an append-only log
+(§11.4.116 pattern), because a cost budget that is not measured is a
+guess (§11.4.6); until the store exists, (I.2) and (I.3) are proposals
+and the T0 ratchet has no baseline. OWED WORK, NOT DONE HERE: the timing
+store and the two ratchets of (I.3) are tracked items to be filed in the
+§11.4.93 store (§11.4.197), whose ids the store assigns; until then they
+are referred to by the placeholders
+<code>CON-PENDING-GATE-TIMING-STORE</code> and
+<code>CON-PENDING-GATE-RATCHETS</code>, and no id is minted by hand.
+(I.5) NOT DONE HERE AND LEFT TO THE OPERATOR: the §1.1 paired-mutation
+mandate (every gate ships a paired mutation test; the analysis counted
+365 of them, 355 of 368 mutation tests being <code>heavy</code> tier in
+the full-suite manifest) is NOT changed by this clause. Whether per-gate
+hand-written mutation tests may be replaced by an engine-level mutation
+harness plus golden-good and golden-bad fixtures per row, with sampled
+and nightly mutation runs, is an OPEN OPERATOR DECISION (§11.4.66),
+carried in the CHANGELOG entry; until it is taken, every new gate still
+ships its paired mutation test. (I.6) RETIREMENT: a gate becomes a
+retirement candidate only on recorded evidence (no failure in a declared
+window AND a fixture proving it is still live AND its rule covered by
+another gate, or a false-positive rate and cost above declared limits
+with no catch), never because it has not failed (zero failures is weak
+evidence); retirement goes through the §11.4.227 removal path and an
+operator decision (§11.4.122). Honest boundary (§11.4.6): the tier
+numbers and the retirement thresholds are proposals from a web-search
+synthesis (several of its sources are secondary or unverified:
+UNCONFIRMED); the gate counts of the supporting analysis are the
+conductor’s measurements of this repository on 2026-12-19 and were not
+re-run by this change.</p>
 <p><strong>Honest boundary (§11.4.6).</strong> This anchor does not
 promise that every item converges within <code>R_max</code> rounds. Some
 problems are hard, and a determined adversarial reviewer can keep
@@ -37067,6 +37405,66 @@ nothing more; the item-level seam is deferral OWED-GATE-186
 (<code>CM-LANDING-ALL-UPSTREAMS-READBACK</code>), NOT claimed
 implemented (§11.4.227(A)). No text of §11.4.288 or §11.4.297 outside
 this note is changed.</p>
+<p><strong>Amendment note (2026-12-07, §11.4.305 forks and upstream
+contribution branches).</strong> Operator mandate of 2026-12-07, quoted
+verbatim in §11.4.305: a defect in a third-party component is fixed in a
+fork the project controls and contributed back through the upstream’s
+official contribution channel. This note amends §11.4.288 at three
+points and nowhere else. (1) Clause (A): its sentence that a third-party
+submodule “is never committed to by us” does not reach a fork created
+under §11.4.305; §11.4.305 is the recorded standing decision (§11.4.66)
+that clause (A) asks for, bounded by §11.4.305(H), which names the only
+rules that bind the fork. The upstream repository itself is still never
+committed to (§11.4.305(C)). (2) Clause (B)(2): “upstream contribution
+head” is a recorded vehicle necessity, because the upstream’s channel
+needs a branch (or a review ref or a patch series) that carries only the
+fix commits and cannot be the fork’s <code>main</code>. (3) Clause
+(B)(4): for a contribution branch the retirement test
+“<code>git rev-list --count &lt;upstream&gt;/main..&lt;ref&gt;</code>
+equals 0” is replaced, because an upstream may squash or rebase our
+commits into new commits that none of our repositories holds. The
+contribution branch retires when both (a) and (b) hold. (a) Nothing of
+ours is lost (§9.2):
+<code>git cherry &lt;fork&gt;/main &lt;contribution-branch&gt; &lt;base&gt;</code>,
+where <code>&lt;base&gt;</code> is the branch’s contribution base
+recomputed at retirement after a fetch
+(<code>git merge-base &lt;contribution-branch&gt; &lt;upstream&gt;/main</code>;
+the value recorded when the branch was cut stays on the register row for
+audit; when no fetch of the upstream succeeds at retirement, the last
+fetched <code>&lt;upstream&gt;/main</code> tracking ref is used, and
+when none exists, the recorded cut base, since a base that is too old
+only widens the range by upstream commits: those the fork’s
+<code>main</code> already holds are not listed, those patch-equivalent
+to a commit there are marked <code>-</code>, and the rest are marked
+<code>+</code>, which enlarges the bundle and never loses a commit),
+marks every commit <code>-</code>; the <code>&lt;base&gt;</code> limit
+keeps the upstream commits between the fork’s base and the newer
+upstream base out of the list, which without it shows them as
+<code>+</code>. A commit marked <code>+</code> (a fix adapted to the
+newer upstream base, or work that exists nowhere else;
+<code>git cherry</code> cannot tell the two apart) is first preserved in
+a <code>git bundle</code> of the contribution branch, checked with
+<code>git bundle verify</code> and recorded on the item with its sha256.
+(b) The contribution has an end the project read back or recorded: read
+back from the platform or the list archive as <code>merged</code>;
+recorded <code>superseded</code> once the linked new contribution or
+patch set that replaces it (§11.4.305(C)(6)) is itself read back; read
+back as <code>closed-unmerged</code> (closed, abandoned or withdrawn by
+either side) with a GREEN §11.4.305(D)(3) re-run or a §11.4.305(E)
+decision recorded; as <code>stale</code> with a §11.4.305(E) decision
+recorded; recorded <code>abandoned-unreadable</code> by a §11.4.305(E)
+decision, for a contribution read back <code>unreadable</code> for the
+declared unreadable window or whose upstream was read back as gone; or
+never opened (lifecycle state <code>upstream-pr-prepared</code> or
+<code>blocked-cla</code>) with a GREEN §11.4.305(D)(3) re-run or a
+§11.4.305(E) decision recorded. A contribution still open at the return
+is withdrawn first (§11.4.305(D)(5)); one left open by a §11.4.305(E)
+decision, or read back <code>unreadable</code> at the return, keeps its
+branch under the tracked item that owns it until it reaches one of these
+ends. An <code>unreadable</code> state retires nothing. Whether the
+upstream really contains the fix is decided by the §11.4.305(D) re-run
+of the original reproduction, never by this retirement test. Nothing
+else in §11.4.288 changes; force-push stays forbidden (§11.4.113).</p>
 <h3
 id="no-stubs-mocks-or-fixture-servers-as-evidence-all-testing-validation-and-verification-of-produced-results-is-live-and-deterministic-real-artifact-real-services-real-devices-real-models-real-data-test-doubles-are-legal-only-in-unit-tests-and-in-tests-of-a-gates-own-logic-a-live-labelled-result-carries-machine-fields-proving-a-real-target-an-absent-real-dependency-is-an-honest-skip-never-a-stand-in-user-mandate-2026-10-26">§11.4.289
 — No stubs, mocks or fixture servers as evidence: all testing,
@@ -42097,6 +42495,32 @@ audits.</p>
 or project literal; the consuming project supplies its tracker, its
 fleet of own repositories, its pull-request lists and its exemption data
 as DATA.</p>
+<p><strong>Amendment note (2026-12-07, §11.4.305 upstream
+contributions).</strong> Operator mandate of 2026-12-07, quoted verbatim
+in §11.4.305. This note amends §11.4.302 at three points and nowhere
+else. (1) Clause (C): an issue root-caused to a third-party component’s
+own code is driven to FIXED through §11.4.305 (fork, fix, contribute,
+return); the item reaches its fixed state by the §11.4.305(D) return or
+by a recorded §11.4.305(E) decision, and an open upstream contribution
+is an honest open item with a named blocker (clause (D)), never a
+terminal state. (2) Clause (E): the pull request that carries the fix to
+the upstream lives on the UPSTREAM repository, not on the fork. The fork
+sits in the declared fork namespace, which is not on the own-org list,
+so it is not one of the repositories clause (E) runs
+<code>verify_unmerged_have_prs.sh</code> on; when the instrument is run
+on a fork anyway, each contribution branch is listed in its
+<code>--exempt</code> file as <code>&lt;branch&gt;</code> TAB
+<code>§11.4.305 upstream contribution &lt;URL&gt;</code> (the
+instrument’s existing EXEMPT mechanism; a row with an empty reason is
+refused). The fix commits reach the fork’s own <code>main</code> as
+§11.4.305(H) states: through a pull request in the fork where the
+consumer’s declared delivery mode is <code>pr</code> (§11.4.297),
+directly otherwise (§11.4.288(B)(1)); clause (E) itself does not bind
+the fork. (3) The read-back that the upstream contribution exists and is
+in a state of the §11.4.305(F) vocabulary is deferral OWED-GATE-212
+(<code>CM-UPSTREAM-CONTRIBUTION-READBACK</code>), NOT claimed
+implemented (§11.4.6, §11.4.227(A)). Nothing else in §11.4.302
+changes.</p>
 <p><strong>Canonical authority:</strong> constitution submodule <a
 href="Constitution.md"><code>Constitution.md</code></a> §11.4.302.</p>
 <p><strong>Non-compliance is a release blocker. No escape hatch — no
@@ -42697,5 +43121,772 @@ href="Constitution.md"><code>Constitution.md</code></a> §11.4.303.</p>
 <code>--decrypted-key-on-disk</code>,
 <code>--force-add-ignored-submodule-path</code> flag
 exists.</strong></p>
+<h3
+id="upstream-fork-fix-contribute-return-a-defect-found-in-a-third-party-component-is-root-caused-fixed-in-a-fork-the-project-controls-pinned-to-that-fork-at-a-recorded-commit-only-for-as-long-as-it-is-needed-contributed-back-through-the-upstreams-official-contribution-channel-a-pull-request-or-the-review-ref-or-patch-list-the-upstream-documents-and-the-pin-returns-to-the-mainstream-release-or-upstream-main-once-a-re-run-of-the-original-reproduction-proves-the-defect-gone-there-every-fork-pin-is-a-tracked-item-with-an-expiry-a-security-fix-stays-private-until-its-disclosure-point-and-a-fork-never-becomes-permanent-without-a-recorded-operator-decision-user-mandate-2026-12-07">§11.4.305
+— Upstream fork-fix-contribute-return: a defect found in a third-party
+component is root-caused, fixed in a fork the project controls, pinned
+to that fork at a recorded commit only for as long as it is needed,
+contributed back through the upstream’s official contribution channel (a
+pull request, or the review ref or patch list the upstream documents),
+and the pin returns to the mainstream release or upstream
+<code>main</code> once a re-run of the original reproduction proves the
+defect gone there; every fork pin is a tracked item with an expiry, a
+security fix stays private until its disclosure point, and a fork never
+becomes permanent without a recorded operator decision (User mandate,
+2026-12-07)</h3>
+<p><strong>Forensic anchor — verbatim operator mandate
+(2026-12-07T18:47:39Z, UTC, which is 19:47:39 CET;
+<code>CRITICAL</code>). The complete message exactly as typed, with its
+two misspellings kept and marked [sic]:</strong> “CRITICAL: Fix
+everything and make it work properly! Introduce another critical rule /
+constraint in Constitution we are going to start following - once we
+sport [sic] issues in components, we determine its root GitHub (or other
+Git providers) repo, we do fork it, apply all fixes - following our
+constitution rules, and once we confirm fixes working we contribute and
+create offical [sic] PR! After PR gets merged and new version containing
+it released (or merged to main) we switch to mainstream again! Make this
+regular part of development practices we are going to follow! We MUST
+HAVE no issues in our or 3rd party dependency codebases!” Normalised
+reading (an aid, never a substitute for the quote): “sport” is read as
+“spot” and “offical” as “official”; the first sentence (“Fix everything
+and make it work properly!”) directs the work that was in progress when
+the message was sent and is not part of this rule. The message is
+recorded in <code>docs/requests/history.md</code> (§11.4.208) as row
+<code>R-2026-12-07T18-47-39Z</code>.</p>
+<p><strong>The gap this anchor closes (stated so it is not restated
+elsewhere, §11.4.227).</strong> §11.4.302(A) puts an issue in a
+third-party component in scope “as far as the project can act: the
+project’s own workaround, pin, patch or upstream report (§11.4.28)”, but
+names no lifecycle for acting. §11.4.288(A) says a third-party submodule
+is never committed to and that a needed change “goes upstream to its
+owner or into a fork that becomes an own repository by recorded operator
+decision (§11.4.66)”, but says nothing about when the fork ends or which
+rules bind it. §11.4.270 governs adopting a dependency, §11.4.233(G) a
+drifted or unfetchable pointer, §11.4.297 our own pull requests and
+§11.4.271 a time-bounded exception. No anchor said that a third-party
+defect is fixed in a fork the project controls, that the fix is offered
+upstream through the upstream’s official channel, that the fork pin is
+temporary and tracked, or that the project returns to the mainstream
+version once that version is shown to be free of the defect. Without
+that, a fork pin is either never made (the defect stays, contrary to
+§11.4.302) or never removed (a silent permanent fork that drifts away
+from upstream security and bug fixes).</p>
+<p><strong>Terms (named once).</strong> A THIRD-PARTY COMPONENT is any
+dependency the project does not own, consumed as a submodule, a package
+from a registry, a container image built from source, a vendored tree or
+a tool built from source. Its UPSTREAM is the repository its owner
+publishes on any git hosting provider (GitHub, GitLab, Gitea, Codeberg,
+Gerrit, a self-hosted server and so on), located from the component’s
+own metadata (its package manifest, its <code>.gitmodules</code> URL,
+its project page), never guessed (§11.4.6). The FORK NAMESPACE is an
+organisation or account the project declares as DATA (§11.4.35) to hold
+forks; it MUST NOT be on the consumer’s own-org list (§11.4.31(B),
+§11.4.79(6)), so every rule that classifies a repository by that list
+keeps treating the fork’s code as third-party code. The FORK is the copy
+of the upstream in the fork namespace; clause (H) lists the rules that
+bind it. A FORK PIN is the project’s dependency reference (a submodule
+gitlink, a lockfile git source, a module <code>replace</code> directive,
+a patch-manager entry; the mechanism is consumer DATA) pointed at a
+recorded fork commit instead of an upstream release or upstream commit.
+MAINSTREAM is the upstream’s own published release or a commit on the
+upstream’s default branch (<code>main</code> in this text), never the
+fork. The CONTRIBUTION CHANNEL is the official way the upstream accepts
+changes, read from the upstream’s own contribution documentation and
+recorded per upstream as DATA, from the closed set of clause (F). The
+CONTRIBUTION BRANCH is the branch in the fork that carries only the fix
+commits on top of the current upstream base; its CONTRIBUTION BASE is
+the upstream commit it was cut from
+(<code>git merge-base &lt;contribution-branch&gt; &lt;upstream&gt;/main</code>),
+recorded in the register row when the branch is cut and recomputed after
+a fetch when the branch is retired (§11.4.288 amendment note of
+2026-12-07). The FORK REGISTER is a tracked, consumer-owned DATA file
+(default <code>docs/dependencies/upstream_forks.tsv</code>, §11.4.35)
+with one row per fix: a fork that carries more than one fix has one row
+for each, and those rows share the dependency, the fork URL and the
+pinned fork commit. Each row records its FIX COMMITS, the fork commit
+ids that implement its fix. A REVERT COMMIT of a row is a new commit on
+the fork’s <code>main</code> that reverts the row’s fix commits
+(<code>git revert</code>, never a history rewrite, §11.4.113); it is
+recorded on the row when a clause (E) decision, or the integrity rule of
+clause (D)(3), takes that fix out of the component. A fork pin CARRIES a
+row when every fix commit of the row is an ancestor of the pinned fork
+commit or is patch-equivalent to one (<code>git cherry</code> marks it
+<code>-</code>), and no revert commit recorded on the row is an ancestor
+of the pinned fork commit; carriage is computed from commits, never
+typed. The PIN SET of a fork pin is every row the pin carries, whatever
+its lifecycle state. A fork pin is JUSTIFIED while its pin set holds at
+least one row in an open lifecycle state or in state
+<code>operator-retained-fork</code>; a fork pin that is not justified is
+UNJUSTIFIED and returns to mainstream under clause (D)(6). The lifecycle
+state of a row and the state of its upstream contribution are two
+separate machines: a contribution may outlive its row, and a row may be
+in a terminal state while its contribution is still open or
+<code>unreadable</code>.</p>
+<p><strong>(A) WHEN THIS LIFECYCLE APPLIES, AND WHEN IT DOES
+NOT.</strong> It applies when an issue spotted under §11.4.302 is
+root-caused (§11.4.102) to the third-party component’s own code. Before
+any fork is made: (1) if the defect is in how the project USES the
+component, the fix is in the project’s own code and no fork is made; (2)
+if a mainstream release or mainstream commit already contains a fix, the
+project moves to it with a §11.4.270 existence-verdict row (§11.4.270(A)
+to (C) and (E) apply; §11.4.270(D) does not apply to moving an
+already-adopted dependency to a newer mainstream version or to its fork,
+because that dependency already covers the capability) and no fork is
+made; (3) the upstream’s issue tracker, open pull requests, open reviews
+and list archives are searched for the same defect, and an existing
+upstream report or pull request is linked and contributed to rather than
+duplicated (§11.4.214); a report with no fix does not stop the fork: the
+lifecycle continues and the fix is offered on that report; an existing
+open fix is reviewed and tested in the project’s own use, and the
+project may pin to it through the fork until it lands. A defect whose
+fix closes a security vulnerability follows clause (I) before anything
+is published.</p>
+<p><strong>(B) LIFECYCLE, IN ORDER.</strong> (1) DETECT — the issue is
+recorded at once as a tracked item (§11.4.302(B)); the item’s own
+reproduction and investigation fields (§11.4.294) carry the detected and
+root-caused states, which are not fork-register states. (2) REPRODUCE
+AND ROOT-CAUSE — a live reproduction (§11.4.292) inside the project’s
+real use of the component, recorded as a §11.4.292(E) command, target
+and symptom signature, and a root cause established as fact (§11.4.102),
+naming the upstream file and commit where the defect lives. (3) LOCATE
+UPSTREAM — the canonical upstream repository, its default branch and its
+contribution channel, read from the component’s metadata and the
+upstream’s own contribution documentation and confirmed reachable. (4)
+FORK — the upstream is forked into the declared fork namespace (a later
+fix in the same component reuses the existing fork and adds its own
+row); the fork’s <code>main</code> follows the upstream default branch
+and is updated from it only by merge or fast-forward, never by rebase or
+force (§11.4.113); in the same change the fork-register row is written
+in state <code>forked</code> with its expiry (clause (E)), and the
+consuming project lists the fork’s checkout path in its propagation
+exclusions file
+(<code>config/covenant_propagation_exclusions.tsv</code>, class
+<code>vendored-third-party</code>, the justification naming the register
+row) so that the upstream’s own <code>AGENTS.md</code>,
+<code>CLAUDE.md</code>, <code>GEMINI.md</code> or <code>QWEN.md</code>
+is never read as a governance carrier. (5) FIX UNDER THIS CONSTITUTION —
+the fix is made test-first (§11.4.224(A)) with a regression test in the
+upstream’s own test framework and a §11.4.135 guard in the project that
+exercises the defect through the project’s use of the component, passes
+independent review (§11.4.142, §11.4.209) and lands on the fork’s
+<code>main</code> (§11.4.288; the fork’s <code>main</code> is upstream
+plus the project’s fixes). (6) PIN — the project’s dependency reference
+moves to that fork commit, which must be reachable from the fork’s
+<code>main</code> on every fork upstream (§11.4.288(D), §11.4.299); the
+same change carries a §11.4.270 existence-verdict row for the fork ref
+(VERIFIED: the fork URL resolves and the pinned commit is fetchable from
+every fork upstream; §11.4.270(A) to (C) and (E) apply and §11.4.270(D)
+does not, as in clause (A)(2)), and the register row moves to
+<code>fork-pinned</code>; when the fork pin already carries other fixes,
+the new fork commit carries all of them and every row of the pin set
+records it. (7) LIVE VERIFY — the §11.4.292(E) RED-to-GREEN pair runs on
+the real target: the same command, target and symptom signature RED on
+the mainstream pin and GREEN on the fork pin, with machine evidence
+(§11.4.262, §11.4.289); without that pair no contribution is opened and
+no “fixed” is claimed. (8) CONTRIBUTE — the fix is offered upstream
+through the declared contribution channel from the contribution branch,
+which is a §11.4.288(B) vehicle whose recorded necessity is “upstream
+contribution head” (§11.4.288 amendment note of 2026-12-07); the
+contribution follows clause (C). (9) TRACK — the upstream contribution
+is a field of the tracked item and of the register row, its state read
+back from the hosting platform or the list archive on a cadence the
+consumer declares, never assumed. (10) RETURN — clause (D). (11)
+EVIDENCE — every step above records its evidence path, sha256 and time
+on the item.</p>
+<p><strong>(C) CONTRIBUTION CONSTRAINTS.</strong> (1) NEVER push to the
+upstream repository, with one exception: when the declared channel is
+<code>review-ref</code>, the contribution is pushed to the review ref
+the upstream documents for that purpose (for example Gerrit’s
+<code>refs/for/&lt;branch&gt;</code>) and to no other ref, never a
+branch, a tag or anything under <code>refs/heads/</code>; for
+<code>mailing-list-patch</code> nothing is pushed upstream, and the
+patch series (<code>git format-patch</code>) is sent to the documented
+list (<code>git send-email</code>). (2) A contribution is made only from
+the contribution account (and, for patches, the mail identity) the
+project declares as DATA, under the standing authority of this mandate.
+With no declared account the contribution branch or patch series is
+prepared on the fork, its text is drafted on the item, and the state is
+<code>upstream-pr-prepared</code>; a question is raised to the operator
+at once (§11.4.66), every §11.4.97 progress report lists each
+prepared-but-unopened contribution until it is opened or an operator
+decision is recorded, and the clause (E) expiry keeps running. A
+contribution is never made from an undeclared account. (3) The
+upstream’s contribution guidelines, code style, commit-message rules,
+sign-off (DCO) rules and any stated policy on AI-assisted contributions
+are read and followed; a contributor licence agreement is the operator’s
+to sign, never an agent’s, and its absence is state
+<code>blocked-cla</code>; a policy that forbids the contribution is a
+recorded operator decision (§11.4.66), never worked around. (4) The fork
+respects the upstream licence: a component whose licence forbids
+modification or redistribution is never forked; that case goes to clause
+(E)(3). (5) The contribution, its branch, its commits and every public
+comment carry no secret, no credential, no personal data and no content
+of a private repository (§11.4.10, §11.4.303); evidence attached
+publicly is reduced to what the upstream needs to reproduce. (6)
+Force-push is forbidden on the fork and on the contribution branch
+(§11.4.113). Review changes requested by the upstream are new commits on
+the contribution branch, and they are also landed on the fork’s
+<code>main</code> and re-pinned so the project runs what upstream will
+merge. When the upstream asks for a rebase, a squash or a reworded
+history, the old branch is never rewritten: a NEW contribution branch is
+cut from the current upstream base in the requested shape and offered
+through the channel’s own update path. For
+<code>fork-pull-request</code> a NEW pull request supersedes the old
+one, the two are linked both ways and the old one is closed with the
+link; for <code>mailing-list-patch</code> a <code>v2</code> series is
+sent in reply to the old series; for <code>review-ref</code> the new
+branch is pushed as a new patch set of the SAME change (the same
+<code>Change-Id</code>), which that channel defines as an update, so
+nothing is closed upstream. In every channel the old and new branches
+are linked on the item (§11.4.214), the old contribution is recorded
+<code>superseded</code>, and the old branch is retired under the
+§11.4.288 amendment note of 2026-12-07 once the new contribution is read
+back.</p>
+<p><strong>(D) RETURN TO MAINSTREAM.</strong> The return happens as soon
+as a mainstream release or upstream <code>main</code> contains the fix,
+whichever comes first, and the deciding evidence for the return is the
+re-run of the original reproduction on the mainstream pin; ancestry is a
+supporting signal, never the deciding one. (1) CANDIDATE — the
+contribution state is read back from the platform or the list archive,
+and the candidate mainstream ref is the first mainstream release that
+contains a fix for the defect or, before such a release exists, the
+upstream <code>main</code> commit that contains it. The mandate’s words
+“new version containing it released (or merged to main)” are applied as
+written: a dependency the project consumes by release may also return to
+an upstream <code>main</code> commit (a mainstream commit, not the
+fork), and a tracked item then moves it to the first release that
+contains the fix. INTERPRETATION (UNCONFIRMED; the §11.4.66 confirmation
+is owed to the operator and has not been asked yet): where the pin
+mechanism cannot reference an upstream commit (for example a registry
+package with no git source), the return waits for the release. (2) MOVE
+— the dependency reference moves to the candidate ref on a vehicle, with
+a §11.4.270 existence-verdict row for that ref. (3) DECIDE — the return
+moves the whole fork pin, so it is decided for every fix the pin
+carries, not only for the fix that triggered it, whatever the lifecycle
+state of its row. A fork pin whose pin set holds a row in state
+<code>operator-replaced-dependency</code> or
+<code>operator-workaround</code> is an integrity defect, because that
+row’s fix was taken out of the component by clause (E) and the pin still
+ships it: the return is refused, a tracked item names the pin, and the
+item is resolved by moving the pin to a fork commit that contains a
+revert commit of the row (one is landed on the fork’s <code>main</code>
+and recorded on the row when the row records none), after which the
+return is decided again. For each row of the pin set, the original
+reproduction of clause (B)(2), the same recorded §11.4.292(E) command,
+target and symptom signature, and the §11.4.135 guard of clause (B)(5)
+are re-run on the candidate mainstream pin with machine evidence
+(§11.4.262, §11.4.289). RED for any row means that defect is not gone
+from mainstream, the return is refused, the pin stays on the fork and
+every open row of the pin set stays open. A RED re-run of a row in state
+<code>returned-to-mainstream</code> is an upstream regression of a fix
+mainstream once held: the row is reopened in state
+<code>fork-pinned</code> with a new clause (E) expiry, its
+recurrence-linked tracked item is opened (§11.4.214), and a follow-up
+contribution is offered under clause (B)(8). GREEN for every row, with
+no row of the pin set in state <code>operator-retained-fork</code>,
+means each defect is gone from mainstream and the return proceeds. GREEN
+for every row, with a row of the pin set in state
+<code>operator-retained-fork</code>, does not return automatically: the
+operator is asked at once for a release decision (§11.4.66), which
+either releases the retained row (the return proceeds and that row
+closes <code>returned-to-mainstream</code>) or keeps the fork (the pin
+stays on it, and every open row of the pin set stays open with that
+decision as its named blocker). A RED re-run of a row in state
+<code>upstream-merged</code> whose merged change is incomplete or was
+reverted upstream opens a follow-up contribution recorded on the same
+row: the row moves back to <code>upstream-pr-prepared</code> or
+<code>upstream-pr-open</code>, the new contribution is linked to the
+merged one (§11.4.214), and the clause (E) expiry keeps running. (4)
+SUPPORTING SIGNALS, recorded but never deciding: the platform’s merged
+state and merge commit,
+<code>git merge-base --is-ancestor &lt;merge-commit&gt; &lt;candidate-ref&gt;</code>
+after a fetch, and patch equivalence (<code>git cherry</code>). A GREEN
+re-run with a failing ancestry check is the expected case when the
+upstream fixed the defect in a different commit of its own, superseded
+the project’s contribution, or released a cherry-picked backport from a
+maintenance branch; it is recorded as return basis
+<code>fixed-upstream-differently</code> (a return basis, never a
+lifecycle state) and the return proceeds to
+<code>returned-to-mainstream</code>. A passing ancestry check with a RED
+re-run refuses the return. (5) CLOSE — for every row of the pin set, an
+upstream contribution that is still open, has changes requested, or is
+stale when the return is decided is withdrawn first: the project closes
+its pull request, abandons its review-ref change, or replies on the list
+withdrawing the series, each with a link to the mainstream fix, and
+reads it back <code>closed-unmerged</code>. A contribution read back
+<code>unreadable</code> cannot be withdrawn and read back, so it does
+not hold the return: a tracked item owns its contribution branch until
+the contribution reaches one of the ends of the §11.4.288 amendment note
+of 2026-12-07 (one that stays <code>unreadable</code> ends through the
+clause (E) decision that records it <code>abandoned-unreadable</code>).
+Then every row of the pin set in an open lifecycle state, and an
+<code>operator-retained-fork</code> row the operator released under (3),
+is closed in state <code>returned-to-mainstream</code>, each with its
+own return trigger and return basis, while a row already in a terminal
+state keeps its state; each contribution branch whose contribution has
+ended is retired under the §11.4.288 amendment note of 2026-12-07, and
+the fork kept, archived or deleted by the project’s declared retention
+rule under §9.2: a fork that another pin of the project still uses, or
+that holds an open fix or an <code>operator-retained-fork</code> fix, is
+kept, and before a fork is archived or deleted, every fix commit of ours
+that no other repository of the project holds (the usual case when the
+upstream fixed the defect differently) is preserved in a
+<code>git bundle</code>, checked with <code>git bundle verify</code> and
+recorded on the item with its sha256. (6) UNJUSTIFIED PIN — a fork pin
+that becomes unjustified (every row of its pin set is in a terminal
+state other than <code>operator-retained-fork</code>, or it carries no
+row) returns at once, in the change that made it unjustified or in the
+next one: the candidate is the latest mainstream release or, where (1)
+allows it, the latest upstream <code>main</code> commit, and steps (2)
+to (5) run as for any return, so a RED re-run of a
+<code>returned-to-mainstream</code> row reopens that row under (3) and
+the pin is justified again.</p>
+<p><strong>(E) EXPIRY AND NO SILENT PERMANENT FORK.</strong> Every
+register row in an open lifecycle state carries an expiry date from the
+moment it is written in state <code>forked</code>, so a fork whose fix
+never reaches a pin expires too; a row in a terminal state carries no
+expiry (an <code>operator-retained-fork</code> row carries its
+upstream-merge cadence item instead), and a fork pin with no open row
+and no <code>operator-retained-fork</code> row is unjustified and
+returns under clause (D)(6), so no fork pin stays on the fork without an
+expiry or a recorded operator decision; the expiry window, the
+stale-contribution window N, the unreadable window U (how long a
+contribution may be read back <code>unreadable</code> at every read-back
+before it is escalated) and the read-back cadence are consumer DATA
+(§11.4.35, §11.4.267(E)), and a project with register rows but no
+declared windows is in a CONFIG ERROR, never unbounded. When the expiry
+passes, or the upstream contribution is closed unmerged, rejected, shows
+no upstream activity for N days, has been read back
+<code>unreadable</code> for U days, or its upstream repository, review
+server or list archive is read back as gone (deleted, or answering
+not-found or gone), the item is escalated to a recorded operator
+decision (§11.4.66, §11.4.267(D)) choosing one of: (1) extend, through a
+§11.4.271 waiver with a new expiry; (2) keep the fork as a maintained
+component (state <code>operator-retained-fork</code>), with a tracked
+item that merges upstream changes into it on a declared cadence so it
+does not fall behind on upstream security fixes; (3) replace the
+dependency (§11.4.270), state <code>operator-replaced-dependency</code>;
+(4) carry the change as a project-side workaround outside the component,
+state <code>operator-workaround</code>. Decision (3) is taken for the
+dependency, never for one row: every register row of that dependency
+that is in an open lifecycle state or in state
+<code>operator-retained-fork</code>, whether or not a fork pin carries
+it, closes <code>operator-replaced-dependency</code>, the replacement
+removes every pin of the dependency, and the fork follows the retention
+rule of clause (D)(5). Decision (4) takes the fix out of the component:
+the workaround and its §11.4.135 guard land in the project’s own code, a
+revert commit of the row lands on the fork’s <code>main</code> and is
+recorded on the row, and in the same change every fork pin that carries
+the row moves to a fork commit that contains that revert, or returns
+under clause (D)(6) when it becomes unjustified; the decision is
+complete only when the original reproduction of clause (B)(2) re-runs
+GREEN with the workaround on a pin that no longer carries the fix. A
+contribution closed, or still open, because the upstream fixed the
+defect another way is not escalated: it goes to clause (D), where a
+GREEN re-run returns the project to mainstream (a still-open
+contribution is withdrawn, clause (D)(5)); if the re-run there is RED,
+the defect is still in mainstream and the closed contribution is
+escalated like any other. Every decision also records what happens to an
+upstream contribution that is still open or <code>unreadable</code>: it
+is withdrawn and read back <code>closed-unmerged</code>; or, when it
+cannot be read back (the escalation for U days <code>unreadable</code>
+or for an upstream read back as gone), it is recorded
+<code>abandoned-unreadable</code> and its contribution branch retires
+under the §11.4.288 amendment note of 2026-12-07, every commit that
+note’s step (a) marks <code>+</code> being preserved in a verified
+<code>git bundle</code> first (§9.2); or it is left open under a tracked
+item that owns the contribution branch until the contribution reaches
+one of the ends of that note. Decisions (2) to (4) close the register
+row in their terminal state whichever of these is chosen; decision (1)
+keeps the row open with its new expiry. A decision on one row of a
+shared fork pin changes only that row, except decision (3), which covers
+the whole dependency: the other rows keep their own states, and the pin
+itself moves only by clause (D), by decision (3) or by the revert of
+decision (4). An escalation that concerns only the upstream contribution
+of a row already in a terminal state (stale for N days, read back
+<code>unreadable</code> for U days, or its upstream read back as gone)
+is a decision about that contribution and its branch only: the
+contribution is withdrawn and read back <code>closed-unmerged</code>,
+kept open under a tracked item that owns its branch, or recorded
+<code>abandoned-unreadable</code> with its contribution branch retiring
+under the §11.4.288 amendment note of 2026-12-07 after every commit that
+note’s step (a) marks <code>+</code> is preserved in a verified
+<code>git bundle</code> (§9.2); such an escalation never offers
+decisions (1) to (4) and never changes the row. A fork that a decision
+retires before any pin (a row still <code>forked</code>) has its fix
+commits preserved the same way before it is archived or deleted. A
+register row in an open lifecycle state that is past its expiry with no
+such decision is a defect, never a quiet default.</p>
+<p><strong>(F) CLOSED VOCABULARIES.</strong> Lifecycle state of a
+fork-register row: <code>forked</code> / <code>fork-pinned</code> /
+<code>upstream-pr-prepared</code> / <code>upstream-pr-open</code> /
+<code>upstream-merged</code> / <code>returned-to-mainstream</code> /
+<code>security-private</code> / <code>blocked-cla</code> /
+<code>operator-retained-fork</code> /
+<code>operator-replaced-dependency</code> /
+<code>operator-workaround</code>; the terminal states are
+<code>returned-to-mainstream</code> and the three
+<code>operator-*</code> states, and the other seven are the open
+lifecycle states; the names <code>upstream-pr-prepared</code>,
+<code>upstream-pr-open</code> and <code>upstream-merged</code> are
+channel-neutral and cover a review-ref change and a patch series as
+well; <code>fixed-upstream-differently</code> is a return basis, never a
+lifecycle state. Row transitions, a closed list (every other change of a
+row’s state is a defect): a row is written in state <code>forked</code>
+at clause (B)(4), or in state <code>security-private</code> at clause
+(I)(4); <code>forked</code> becomes <code>fork-pinned</code> at the pin
+of clause (B)(6); <code>fork-pinned</code> becomes
+<code>upstream-pr-open</code> when the contribution is opened and read
+back, <code>upstream-pr-prepared</code> when it is prepared without a
+declared account (clause (C)(2)), or <code>blocked-cla</code> when the
+upstream requires a contributor licence agreement the operator has not
+signed (clause (C)(3)); <code>upstream-pr-prepared</code> becomes
+<code>upstream-pr-open</code> when the contribution is opened and read
+back; <code>upstream-pr-prepared</code> or <code>upstream-pr-open</code>
+becomes <code>blocked-cla</code> when the upstream is found to require a
+contributor licence agreement the operator has not signed (clause
+(C)(3)); <code>blocked-cla</code> becomes <code>upstream-pr-open</code>
+when the operator has signed the agreement and the contribution is
+opened and read back; <code>upstream-pr-open</code> becomes
+<code>upstream-merged</code> when the contribution is read back
+<code>merged</code>; <code>upstream-merged</code> becomes
+<code>upstream-pr-prepared</code> or <code>upstream-pr-open</code> on a
+RED re-run under clause (D)(3); <code>security-private</code> becomes
+<code>fork-pinned</code> at the disclosure point of clause (I)(5); every
+open lifecycle state becomes <code>returned-to-mainstream</code> at
+clause (D)(5), or a terminal <code>operator-*</code> state by a clause
+(E) decision; <code>returned-to-mainstream</code> becomes
+<code>fork-pinned</code> on a RED re-run under clause (D)(3);
+<code>operator-retained-fork</code> becomes
+<code>returned-to-mainstream</code> when the operator releases it under
+clause (D)(3), or <code>operator-replaced-dependency</code> by decision
+(3). The row state follows the contribution state only through these
+transitions: a contribution read back <code>closed-unmerged</code>,
+<code>stale</code> for N days or <code>unreadable</code> for U days, or
+an upstream read back as gone, leaves the row’s state unchanged and
+escalates it under clause (E), and a contribution recorded
+<code>superseded</code> leaves the row’s state unchanged while its
+replacement is read back instead. Contribution channel:
+<code>fork-pull-request</code> (a pull or merge request from the fork,
+as GitHub, GitLab, Gitea and Codeberg take it) / <code>review-ref</code>
+(a push to the upstream’s documented review ref) /
+<code>mailing-list-patch</code> (a patch series sent to the documented
+list). Contribution state, as read back: <code>open</code> /
+<code>review-open</code> / <code>patch-posted</code> /
+<code>changes-requested</code> / <code>merged</code> /
+<code>closed-unmerged</code> / <code>stale</code> /
+<code>unreadable</code>; and as recorded by the project, never read
+back: <code>superseded</code> (a linked new contribution or patch set
+replaces it, clause (C)(6)) and <code>abandoned-unreadable</code> (a
+clause (E) decision ended a contribution that can no longer be read
+back) (<code>unreadable</code> is never <code>merged</code>;
+<code>closed-unmerged</code> covers a contribution closed, abandoned or
+withdrawn without a merge by either side, for
+<code>mailing-list-patch</code> a withdrawal or rejection read back from
+the archive; for <code>mailing-list-patch</code>, <code>merged</code> is
+recorded only when the patch is read back in an upstream ref). Return
+trigger: <code>mainstream-release-contains-fix</code> /
+<code>upstream-main-contains-fix</code>. Return basis:
+<code>our-change-merged</code> /
+<code>fixed-upstream-differently</code>. Fork-register row fields, at
+minimum (one row per fix; the rows of one fork pin share the dependency
+name, the fork URL and the pinned fork commit): dependency name, pin
+mechanism, upstream URL, upstream base commit, contribution channel,
+contribution base commit, fork URL, pinned fork commit, fix commits,
+tracked item id, upstream issue, pull-request, review or patch URL (or
+<code>prepared</code>), lifecycle state, contribution state with its
+read-back time, expiry, return trigger, return basis, and the evidence
+path with its sha256 for clauses (B)(7) and (D)(3). A row in state
+<code>security-private</code> is never written to a register that is
+public or whose visibility is not read back <code>PRIVATE</code>; clause
+(I)(4).</p>
+<p><strong>(G) WHAT THIS ANCHOR CHANGES AND WHAT IT DOES NOT.</strong>
+It is the standing operator decision §11.4.288(A) requires for “a fork
+that becomes an own repository”, bounded by clause (H): a fork made
+under this lifecycle needs no separate decision per fork, but a fork
+kept beyond clause (E) does. It refines the “as far as the project can
+act” phrase of §11.4.302(A) into this lifecycle. §11.4.288 and §11.4.302
+each carry a dated amendment note of 2026-12-07 for the contribution
+branch; every other composed anchor keeps its full text. A fork consumed
+as a git submodule is listed in <code>helix-deps.yaml</code> under the
+§11.4.31 schema unchanged: <code>third_party: true</code>, the
+upstream’s <code>licence</code>, and a <code>why</code> naming the
+register row (the manifest verifier refuses
+<code>third_party: true</code> on an own-org URL and requires it on any
+other URL, which is why the fork namespace is outside the own-org list).
+A fork consumed through another pin mechanism (a lockfile git source, a
+module <code>replace</code> directive, a patch-manager entry) is
+recorded by that mechanism and in the fork register only, because
+§11.4.31 lists submodules. In both cases the fork metadata lives in the
+fork register, never as new manifest keys. A fork placed under an
+own-org organisation is a CONFIG ERROR unless a recorded operator
+decision (§11.4.66) accepts that the fork then carries every
+own-repository duty.</p>
+<p><strong>(H) WHICH RULES BIND THE FORK (closed list).</strong> The
+fork is the project’s own repository for exactly these rules, which
+govern what the project writes to it: §11.4.113 (no force-push, no
+history rewrite); §11.4.288(B)(1) to (4) and (D), read with the
+amendment note of 2026-12-07 (the fix lands on the fork’s
+<code>main</code>, the pinned commit is reachable from it, the
+contribution branch is a vehicle whose recorded necessity is “upstream
+contribution head”); §11.4.297, only where the consumer’s declared
+delivery mode is <code>pr</code> (the fix then reaches the fork’s
+<code>main</code> through a pull request in the fork; otherwise it lands
+there directly, §11.4.288(B)(1)); §11.4.299 (the fork’s
+<code>main</code> is pushed and read back on every fork upstream);
+§11.4.142 and §11.4.209 (independent review of the project’s own fix
+commits); §11.4.224(A) (test-first for the fix); §11.4.102 and §11.4.292
+(root cause and reproduction); §11.4.10 and §11.4.303 (no secrets);
+§11.4.287 (destructive-path safety of the scripts that touch it); and
+§11.4.302(A) to (D) (an issue spotted in the project’s own fix;
+§11.4.302(E) does not bind the fork, which is outside the own-org set,
+as the §11.4.302 amendment note of 2026-12-07 states). No other rule
+that binds an own repository binds the fork’s upstream-authored content.
+In particular: no <code>helix-deps.yaml</code> is added to the fork
+(§11.4.31(A)); an upstream <code>AGENTS.md</code>,
+<code>CLAUDE.md</code>, <code>GEMINI.md</code> or <code>QWEN.md</code>
+in the fork is not a governance carrier (§11.4.157, §11.4.227(B); clause
+(B)(4) excludes it); the §11.4.224(B) coverage floor, the §11.4.79
+own-org CodeGraph inclusion, the §11.4.261 findings sweep, the §11.4.257
+to §11.4.259 documentation and badge rules and the §11.4.29 naming rule
+do not apply to upstream code; and §11.4.156 does not reach the
+upstream’s own CI files, which the project does not change, while the
+fork’s hosted CI is left disabled where the platform allows. The
+project’s fix commits themselves follow the upstream’s conventions
+(clause (C)(3)).</p>
+<p><strong>(I) SECURITY FIXES FOLLOW COORDINATED DISCLOSURE.</strong>
+For a defect whose fix closes a security vulnerability: (1) the defect
+is reported to the upstream through its published private channel (its
+security policy, the platform’s private vulnerability reporting or
+security advisory with its private workspace, or a security mailbox);
+with no published channel, the operator decides the channel (§11.4.66).
+(2) Until the disclosure point the upstream agrees or its policy states,
+the fix, its tests, its reproduction and any description of the
+vulnerability are never pushed, committed, posted or logged to any
+repository, branch, issue, pull request, tracker, list or evidence file
+that is public or whose visibility is not read back <code>PRIVATE</code>
+from its platform (the §11.4.303(B) read-back); a fork of a public
+repository is treated as public unless its own visibility is read back
+<code>PRIVATE</code>. (3) The project’s interim fix lives only in the
+upstream’s private advisory workspace or in a private repository kept
+under the rules of §11.4.303; the project pins to it only when the pin
+itself publishes nothing (no public gitlink, <code>.gitmodules</code>
+URL, lockfile entry, commit message or changelog line that names or
+reveals the fix); otherwise the project uses a project-side mitigation
+that reveals nothing, or carries the risk under a recorded operator
+decision. (4) The item and its register row carry state
+<code>security-private</code>, the row being written in that state
+instead of <code>forked</code>, and are kept only in a private store
+until the disclosure point; while the row is
+<code>security-private</code> its fork checkout is never placed in a
+public tree, so the propagation-exclusions row of clause (B)(4) is
+written at the disclosure point, in the change that first places the
+checkout in a public tree. (5) After the disclosure point the normal
+lifecycle resumes from clause (B)(6).</p>
+<p><strong>Honest boundary (§11.4.6).</strong> The project cannot make
+an upstream merge or release anything; “no issues in third-party
+codebases” is the goal this lifecycle works toward for the issues the
+project spots (§11.4.302), and a defect nobody spotted stays the
+business of §11.4.118 and §11.4.261. A fork pin is debt with an expiry,
+not a solution: while it lives the project does not receive upstream
+fixes automatically. The ancestry and patch-equivalence checks of clause
+(D)(4) prove where a commit is, not that the defect is gone; only the
+re-run of clause (D)(3) proves that, and only for the reproduction and
+guard the project recorded. The lifecycle applies to components whose
+source is published in a git repository; a component without published
+source has no fork and goes to clause (E)(3) or (E)(4). Whether a given
+platform lets a fork of a public repository be private is a platform
+property the project reads back, never assumes (clause (I)(2)).</p>
+<p>Composes §1.1 / §9.2 / §11.4.6 / §11.4.10 / §11.4.17 / §11.4.28 /
+§11.4.29 / §11.4.31 / §11.4.35 / §11.4.66 / §11.4.79 / §11.4.97 /
+§11.4.102 / §11.4.113 / §11.4.118 / §11.4.135 / §11.4.142 / §11.4.156 /
+§11.4.157 / §11.4.184 / §11.4.208 / §11.4.209 / §11.4.214 / §11.4.224 /
+§11.4.227 / §11.4.233(G) / §11.4.257 / §11.4.261 / §11.4.262 / §11.4.267
+/ §11.4.270 / §11.4.271 / §11.4.287 / §11.4.288 / §11.4.289 / §11.4.292
+/ §11.4.294 / §11.4.297 / §11.4.299 / §11.4.302 / §11.4.303.</p>
+<p>Classification: universal (§11.4.17) — no repository, account,
+provider or dependency literal; the consuming project supplies its fork
+namespace, contribution account, contribution channel per upstream, pin
+mechanisms, fork-register path, expiry and stale windows, read-back
+cadence and fork retention rule as DATA (§11.4.35).</p>
+<p><strong>Canonical authority:</strong> constitution submodule <a
+href="Constitution.md"><code>Constitution.md</code></a> §11.4.305.</p>
+<p><strong>Propagation gate
+<code>CM-COVENANT-114-305-PROPAGATION</code></strong> (literal
+<code>11.4.305</code> as a block-start, exactly-once per governance
+file, lockstep across carriers; generated wrapper plus paired mutation
+test). Since 2026-12-07 the shared propagation engine also checks pinned
+phrases of the compact carrier block and of this canonical block (the
+Terms and clauses (A), (C), (D), (E), (F), (G), (H) and (I)) through
+<code>scripts/gates/covenant_clause_assertions.tsv</code> (a required
+phrase missing or a forbidden phrase present in either text FAILs; an
+unreadable or duplicated canonical block is BLIND), with its paired test
+<code>scripts/gates/covenant_clause_assertions_mutation_test.sh</code>;
+it proves only that the pinned phrases are present or absent, never that
+the two texts mean the same thing (§11.4.227(C)). Since 2026-12-08 the
+engine also locks the whole canonical block, the compact carrier block
+and the two amendment notes of 2026-12-07 (§11.4.288, §11.4.302) by
+reviewed digest, recorded in
+<code>scripts/gates/covenant_reviewed_digests.tsv</code> with its paired
+test
+<code>scripts/gates/covenant_reviewed_digests_mutation_test.sh</code>:
+any change to a locked body FAILs until a new digest is recorded after a
+new independent review (§11.4.142, §11.4.209); the lock proves the text
+is the one recorded, not that it is right. Each digest row names its
+recorder role, <code>producer:</code> or
+<code>independent-review:</code>, and a producer-recorded digest is
+reported as such and never as reviewed. An
+<code>independent-review:</code> row must name a tracked review file by
+repository path and sha256, and that file must hold the line
+<code>REVIEWED-DIGEST &lt;anchor&gt; &lt;body&gt; &lt;sha256&gt; GO</code>
+for the row; a label without such a file is BLIND, so the label alone
+proves nothing. <code>CPE_REQUIRE_INDEPENDENT_DIGESTS=1</code> refuses
+every producer-recorded row, and the release step sets it:
+<code>scripts/release/release_all.sh</code> (step VALIDATE) runs the
+propagation gate of every anchor that has digest rows, or is in the
+engine’s static digest floor, under that switch through
+<code>scripts/release/lib/require_independent_digests.sh</code> and
+refuses to tag on a failure. The review file binds the label to a file a
+reviewer wrote, not to a verified reviewer identity: on a single-uid
+host the separation it records is the <code>instance</code> tier at best
+(§11.4.240(F)), and a forged review file is possible but is itself a
+tracked change that review sees. An anchor in the engine’s static digest
+floor (§11.4.305 today) keeps at least one canonical-block row and one
+compact-block row there, whatever its canonical text says. The lock does
+not see a new override written outside every locked body, for example a
+new note in another anchor’s block. Since the structural re-scope of
+2026-12-08 the compact carrier block of this anchor is the canonical
+title followed by whole canonical sentences in canonical order:
+sentences adjacent in one canonical paragraph are joined by one space,
+and every other pair by a bracketed ellipsis (the three characters
+<code>[…]</code> with one space on each side), so the ellipsis always
+marks an omission or a paragraph break. The selection is data:
+<code>scripts/gates/covenant_compact_excerpt_anchors.tsv</code> lists,
+for each selected run of sentences, its place in the selection, its
+length in sentences and its first words. The engine splits the canonical
+block into sentences by one fixed rule (a sentence ends at
+<code>.</code>, <code>?</code> or <code>!</code>, optionally followed by
+<code>**</code>, a double quote or <code>)</code>, where one space and
+an upper-case letter, a digit, <code>(</code>, <code>*</code>,
+<code>§</code>, a backtick or a double quote follow, and at the end of
+every line), rebuilds the expected compact line from the selection and
+refuses any carrier line that differs from it byte for byte, which
+refuses a reordered, dropped, duplicated, cut, injected or pointer-only
+block alike; it also refuses a selection whose runs are out of order,
+adjacent without a paragraph break, or carry unbalanced <code>**</code>,
+backticks or parentheses (paired test
+<code>scripts/gates/covenant_compact_excerpts_mutation_test.sh</code>).
+An anchor in the engine’s static excerpt floor (§11.4.305 today) must
+have selection rows, whatever its canonical text says. The check proves
+that the compact block is exactly the selected sentences; whether the
+selection represents the anchor fairly stays review territory
+(§11.4.227(C)), and the canonical block stays the authority. Since the
+second structural round of 2026-12-08 the row transitions, re-run
+outcomes, escalation triggers, decisions, carriage and pin rules of the
+Terms and clauses (D), (E), (F) and (I) are also recorded in
+<code>scripts/gates/upstream_fork_transitions.tsv</code>, one row per
+rule, each quoting the canonical words it records;
+<code>scripts/gates/upstream_fork_transitions_check.py</code> refuses a
+row whose quotation is not in the canonical block, a transition row
+whose quotation does not name the states it records, a sentence of the
+Terms or of clauses (A) to (I) that names a lifecycle state and that no
+row quotes, and a rule set that breaks one of its fixed invariants
+(every state entered, and every open state able to reach
+<code>upstream-merged</code> through the lifecycle alone, without a
+return or a clause (E) decision; every RED re-run refusing the return;
+every clause (E) trigger escalating an open row, and a terminal row’s
+contribution escalating its branch only; no fork pin without an open
+row, an <code>operator-retained-fork</code> row or a rule that returns
+it; no carried row whose fix clause (E) took out of the component
+without a revert and a way to resolve it), with its paired test
+<code>scripts/gates/upstream_fork_transitions_mutation_test.sh</code>.
+The checker holds the table to the text only through its quotations: a
+row is in force only while its quotation occurs in the canonical block,
+ends at a clause terminator, and holds the words of the row’s
+consequence from a fixed vocabulary in the checker’s code, so a changed
+trigger, a changed consequence or a disjunct added to a quoted clause
+takes the row out of force; a change to text no row quotes, and a wrong
+<code>from</code> or <code>to</code> attached to correct words, are not
+seen and stay review territory. The canonical block stays the authority.
+Recommended mechanism gates, registered as deferrals
+<code>OWED-GATE-209</code> to <code>OWED-GATE-212</code> in
+<code>scripts/gates/gate_ledger_deferrals.tsv</code> and NOT claimed
+implemented (§11.4.6 / §11.4.227(A)):
+<code>CM-UPSTREAM-FORK-REGISTER-COMPLETE</code> (every dependency
+reference that points at a fork has a register row for every fix the pin
+carries, with every clause (F) field; every register row in an open
+lifecycle state, <code>forked</code> included, has an unexpired expiry
+or a clause (E) decision; every row records the fix commits and the
+revert commits that decide which rows a pin carries; a fork pin that is
+unjustified (clause (D)(6)) and has not returned fails; golden-FALSE: a
+project with no fork pins), <code>CM-UPSTREAM-FORK-RETURN-PROVEN</code>
+(a row closed <code>returned-to-mainstream</code> cites a GREEN re-run
+of the original reproduction and the guard on the mainstream pin as the
+deciding evidence, with the read-back and ancestry results recorded as
+supporting signals; a row with a GREEN re-run and a failing ancestry
+check closes <code>returned-to-mainstream</code> with return basis
+<code>fixed-upstream-differently</code>; a row closed while its upstream
+contribution still reads <code>open</code>, <code>review-open</code>,
+<code>patch-posted</code>, <code>changes-requested</code> or
+<code>stale</code> fails; a return decided without the re-run of every
+row of the pin set, whatever its lifecycle state, fails; a return that
+changes the state of a row already in a terminal state, other than a
+released <code>operator-retained-fork</code> row, fails; a pin that
+carries an <code>operator-replaced-dependency</code> or
+<code>operator-workaround</code> row fails until it is moved to a fork
+commit that contains the row’s revert commit; a RED re-run of a
+<code>returned-to-mainstream</code> row that does not reopen the row in
+state <code>fork-pinned</code> with its recurrence-linked tracked item
+(§11.4.214) fails; and a pin with no <code>operator-retained-fork</code>
+row whose candidate mainstream ref re-runs GREEN for every row of its
+pin set but that is still on the fork fails),
+<code>CM-UPSTREAM-FORK-NO-SILENT-PERMANENT</code> (a register row in an
+open lifecycle state past its expiry, <code>forked</code> included, or
+with a contribution <code>closed-unmerged</code> or <code>stale</code>,
+or <code>unreadable</code> past the declared unreadable window, and no
+clause (D) return, and no recorded operator decision, fails; so does a
+decision that does not record what happens to a still-open or
+<code>unreadable</code> contribution; an escalation about the
+contribution of a row already in a terminal state that changes the row’s
+state or offers decisions (1) to (4) fails; a decision (3) that leaves
+an open or <code>operator-retained-fork</code> row of the same
+dependency open fails; a decision (4) that leaves a pin carrying the
+row, or that has no GREEN re-run of the original reproduction with the
+workaround, fails; and a project with register rows but no declared
+expiry, stale or unreadable window fails, the clause (E) CONFIG ERROR),
+<code>CM-UPSTREAM-CONTRIBUTION-READBACK</code> (every contribution
+branch in a fork, and every contribution recorded <code>open</code>,
+<code>review-open</code>, <code>patch-posted</code> or
+<code>changes-requested</code>, is read back from the upstream platform
+or list archive within the declared cadence; a contribution branch whose
+upstream contribution has been read back <code>unreadable</code> past
+the declared unreadable window with no clause (E) decision recording it
+<code>abandoned-unreadable</code>, or reads <code>merged</code> or
+<code>closed-unmerged</code> while the row’s recorded contribution state
+is still <code>open</code>, <code>review-open</code>,
+<code>patch-posted</code> or <code>changes-requested</code>, fails; so
+does an <code>unreadable</code> read-back recorded <code>merged</code>,
+a contribution with no URL on its declared channel, and a row in state
+<code>upstream-pr-prepared</code> missing from the latest §11.4.97
+progress report). Paired §1.1 mutations: delete a register field, close
+a row without the re-run evidence, let an expiry pass with no decision,
+record an open contribution with a stale read-back; each MUST make its
+gate FAIL.</p>
+<p><strong>Non-compliance is a release blocker. No escape hatch — no
+<code>--fix-in-place-in-third-party</code>,
+<code>--push-to-upstream</code>, <code>--push-to-upstream-branch</code>,
+<code>--fork-without-root-cause</code>,
+<code>--fork-in-own-org-namespace</code>,
+<code>--pin-without-register-row</code>,
+<code>--open-pr-from-undeclared-account</code>,
+<code>--sign-cla-as-agent</code>, <code>--secrets-in-upstream-pr</code>,
+<code>--publish-security-fix-before-disclosure</code>,
+<code>--force-push-fork</code>,
+<code>--force-push-on-rebase-request</code>,
+<code>--assume-pr-merged</code>,
+<code>--decide-return-by-ancestry</code>,
+<code>--return-without-rerun</code>,
+<code>--silent-permanent-fork</code>,
+<code>--unbounded-fork-expiry</code> flag exists.</strong></p>
 </body>
 </html>
