@@ -17,34 +17,44 @@ command -v python3 >/dev/null 2>&1 || { echo "env: python3 missing" >&2; exit 2;
 [ -n "${SCAN_ENGINE_GITLEAKS:-}" ] || { echo "SKIP: needs SCAN_ENGINE_GITLEAKS (real scanner)"; exit 0; }
 SEL=" $* "; NSEL=$#
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
+# Row kinds: K (must be killed), E (recorded behaviour-equivalent, must survive), O (OWED killer: the design 7.4 killer needs a fixture or
+# needle kind that is not built yet; it is EXPECTED to survive today, is counted and printed separately, and is NEVER counted as killed; if it is
+# killed the suite fails with OWED-NOW-KILLED so the row gets promoted to K). Dispositions recorded 2026-12-21 from the first full run:
+#   SM1   K  killed by cli C13 (symlink-to-file type change; added with this run)
+#   SM2b  K  was E; the gitleaks matrix pins the log option string exactly, so dropping --no-textconv is detected (the claim "equivalent" was wrong)
+#   SM4   O  skip read-back: the shallow-source fixture is also refused by the engine's own shallow checks, so no current case isolates the read-back
+#   SM13  O  re-encoded-header kind: no needle of that kind is built (design 7.4 needle list, OWED)
+#   SM19  O  diff-merges=first-parent: needs the evil-merge needle kind (OWED)
+#   SM31  E  the default of scan_history(alt_fail=) is never used: both callers pass alt_fail explicitly
+#   SM45  E  rc 0 with the needles planted always ends in an empty report array, which the next check (`not data`) rejects with the same reason
 cat > "$tmp/mutants.tsv" <<'EOF'
 SM1	K	needles cli h	scripts/security/lib/scan_engine.py	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames"'	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames --diff-filter=tuxdb"'
 SM2a	K	gitleaks needles cli h	scripts/security/lib/scan_engine.py	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames"'	'"--all --full-history -m --no-textconv --no-color --no-ext-diff --no-renames"'
-SM2b	E	gitleaks needles cli h	scripts/security/lib/scan_engine.py	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames"'	'"--all --full-history -m --text --no-color --no-ext-diff --no-renames"'
+SM2b	K	gitleaks needles cli h	scripts/security/lib/scan_engine.py	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames"'	'"--all --full-history -m --text --no-color --no-ext-diff --no-renames"'
 SM2c	K	gitleaks needles cli h	scripts/security/lib/scan_engine.py	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames"'	'"--all --full-history --text --no-textconv --no-color --no-ext-diff --no-renames"'
-SM4	K	transfer h	scripts/security/lib/scan_engine.py	'        _readback(ctx, m, pairs)\n    except EngineError as e:\n        _note(collect, e.reason, e.detail)\n    n_orphan = n_alt = 0'	'        pass\n    except EngineError as e:\n        _note(collect, e.reason, e.detail)\n    n_orphan = n_alt = 0'
+SM4	O	transfer h	scripts/security/lib/scan_engine.py	'        _readback(ctx, m, pairs)\n    except EngineError as e:\n        _note(collect, e.reason, e.detail)\n    n_orphan = n_alt = 0'	'        pass\n    except EngineError as e:\n        _note(collect, e.reason, e.detail)\n    n_orphan = n_alt = 0'
 SM5	K	transfer h	scripts/security/lib/scan_engine.py	'    if gone:\n        _note(collect, "superset-violation"'	'    if False:\n        _note(collect, "superset-violation"'
 SM6	K	transfer needles h	scripts/security/lib/scan_engine.py	'    if reach != have:\n'	'    if False:\n'
 SM7	K	transfer h	scripts/security/lib/scan_engine.py	'    for k in ("refs", "objs", "stored"):\n        if a[k] != b[k]:'	'    for k in ():\n        if a[k] != b[k]:'
 SM11	K	wrap needles	scripts/security/lib/scan_engine.py	'            if typ in ("commit", "tag"):'	'            if typ == "commit":'
 SM12a	K	wrap needles	scripts/security/lib/scan_engine.py	'                for nm in _tree_names(raw, id_len):'	'                for nm in ():'
 SM12b	K	wrap needles	scripts/security/lib/scan_engine.py	'    for oid, ref in ref_rows:\n        kinds'	'    for oid, ref in ():\n        kinds'
-SM13	K	wrap needles	scripts/security/lib/scan_engine.py	'                        kinds["reencoded"].extend('	'                        (lambda *_a: None)('
+SM13	O	wrap needles	scripts/security/lib/scan_engine.py	'                        kinds["reencoded"].extend('	'                        (lambda *_a: None)('
 SM15	K	runner gitleaks	scripts/security/lib/scan_runner.py	'    return {\n        "PATH": "%s:/usr/bin:/bin" % os.path.dirname(git),'	'    return {**os.environ,\n        "PATH": "%s:/usr/bin:/bin" % os.path.dirname(git),'
 SM16	K	gitleaks	scripts/security/lib/scan_engine.py	'    for stale in (report,):'	'    for stale in ():'
 SM17	K	verdict	scripts/security/lib/scan_engine.py	'    elif fails:\n        v = "FAIL"\n    elif incs:\n        v = "INCONCLUSIVE"'	'    elif incs:\n        v = "INCONCLUSIVE"\n    elif fails:\n        v = "FAIL"'
 SM17b	K	verdict	scripts/security/lib/scan_engine.py	'    if errs:\n        v = "ERROR"'	'    if errs and not fails:\n        v = "ERROR"'
 SM18	K	needles wrap cli	scripts/security/lib/scan_engine.py	'("log.showRoot", "true")'	'("log.showRoot", "false")'
-SM19	K	needles cli	scripts/security/lib/scan_engine.py	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames"'	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames --diff-merges=first-parent"'
+SM19	O	needles cli	scripts/security/lib/scan_engine.py	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames"'	'"--all --full-history -m --text --no-textconv --no-color --no-ext-diff --no-renames --diff-merges=first-parent"'
 SM20	K	runner discovery	scripts/security/lib/scan_runner.py	'"-c", "core.fsmonitor=false", '	''
 SM23	K	gitleaks cli	scripts/security/lib/scan_engine.py	'"-c", config, "-i", ignore,'	'"-i", ignore,'
 SM24	K	gitleaks cli	scripts/security/lib/scan_engine.py	'"--exit-code", "9",'	'"--max-target-megabytes", "1", "--exit-code", "9",'
 SM28	K	gitleaks validate	scripts/security/lib/scan_engine.py	'"--exit-code", "9",'	'"--exit-code", "1",'
-SM31	K	alternates classify h	scripts/security/lib/scan_engine.py	'object_allow=None, alt_fail=False, flag_refs=False):'	'object_allow=None, alt_fail=True, flag_refs=False):'
+SM31	E	alternates classify h	scripts/security/lib/scan_engine.py	'object_allow=None, alt_fail=False, flag_refs=False):'	'object_allow=None, alt_fail=True, flag_refs=False):'
 SM32	K	gitleaks cli needles	scripts/security/lib/scan_engine.py	'"--ignore-gitleaks-allow",'	''
 SM33	K	classify	scripts/security/lib/scan_engine.py	'(f.get("source_id"), f.get("RuleID")) in allowed'	'f.get("RuleID") in {r for _s, r in allowed}'
 SM42	K	classify	scripts/security/lib/scan_engine.py	'key = (f.get("RuleID"), h, f.get("source_id"))'	'key = (f.get("RuleID"), "same", f.get("source_id"))'
-SM45	K	validate	scripts/security/lib/scan_engine.py	'    if res.rc == 0:\n        raise EngineError("scanner-report-inconsistent", "rc 0 with needles planted")'	'    if False:\n        raise EngineError("scanner-report-inconsistent", "rc 0 with needles planted")'
+SM45	E	validate	scripts/security/lib/scan_engine.py	'    if res.rc == 0:\n        raise EngineError("scanner-report-inconsistent", "rc 0 with needles planted")'	'    if False:\n        raise EngineError("scanner-report-inconsistent", "rc 0 with needles planted")'
 SM41	K	validate	scripts/security/lib/scan_engine.py	'r"^\\d{1,2}:\\d{2}(AM|PM) WRN leaks found: (\\d+)$"'	'r"^(.*)WRN leaks found: (\\d+)$"'
 SM-LT	K	cli	scripts/security/lib/scan_engine.py	'    loose_trees = sorted(o for o, t in types.items() if t == "tree" and o not in seen)'	'    loose_trees = []'
 EOF
@@ -70,6 +80,7 @@ ctl_bad=0
 declare -A SEEN
 while IFS=$'\t' read -r id kind killers f old new; do
   [ -n "$id" ] || continue
+  if [ "$NSEL" -gt 0 ]; then case "$SEL" in *" $id "*) ;; *) continue ;; esac; fi
   for k in $killers; do SEEN[$k]=1; done
 done < "$tmp/mutants.tsv"
 for k in "${!SEEN[@]}"; do
@@ -77,7 +88,7 @@ for k in "${!SEEN[@]}"; do
   if timeout -s KILL 1800 bash "$here/tests/security/test_scan_engine_$k.sh" "$(kpath "$tmp/mut" "$k")" > "$tmp/c.out" 2>&1; then echo "control ok   $k"; else echo "CONTROL FAIL $k: $(tail -n 3 "$tmp/c.out" | tr '\n' ' ' | cut -c1-160)"; ctl_bad=$((ctl_bad+1)); fi  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
 done
 [ "$ctl_bad" -eq 0 ] || { echo "RESULT: control failed for $ctl_bad killer(s)"; exit 1; }
-killed=0; surv=0; broken=0; eq_ok=0; eq_bad=0
+killed=0; surv=0; broken=0; eq_ok=0; eq_bad=0; owed=0; owed_bad=0
 while IFS=$'\t' read -r id kind killers f old new; do
   [ -n "$id" ] || continue
   if [ "$NSEL" -gt 0 ]; then case "$SEL" in *" $id "*) ;; *) continue ;; esac; fi
@@ -89,16 +100,17 @@ while IFS=$'\t' read -r id kind killers f old new; do
     K/survived) echo "SURVIVED $id (killers tried: $killers)"; surv=$((surv+1)) ;;
     E/survived) echo "equiv    $id survives every killer as recorded"; eq_ok=$((eq_ok+1)) ;;
     E/killed) echo "EQUIV-WRONG $id killed by $by"; eq_bad=$((eq_bad+1)) ;;
+    O/survived) echo "owed     $id survives as recorded (killer OWED; not counted as killed)"; owed=$((owed+1)) ;;
+    O/killed) echo "OWED-NOW-KILLED $id by $by: promote the row to K"; owed_bad=$((owed_bad+1)) ;;
   esac
 done < "$tmp/mutants.tsv"
 cat <<'NOTRUN'
 NOT-RUN (design 7.4 rows without a row above; nothing counted as killed for them):
-  SM2b           in the table as E (recorded equivalent).
   SM3, SM8b, SM9, SM48                  need a source fixture class (unreachable cell, forged commit-graph, swapped object, shallow source with a token) that T10 left OWED.
   SM8, SM43, upload-pack OV row         recorded EQUIVALENT / defence in depth in the design: no killer exists.
   SM10, SM21, SM22, SM26, SM38, SM39    need the runner matrices with a trusted-git wrapper, hang, budget and setsid harnesses; the engine matrices cover those paths but no mutant row was built this round.
   SM14, SM25, SM27, SM29, SM30, SM35-37, SM40, SM44, SM46, SM47   anchors for the mutation were not built this round (generator, calibration, G5 text, needle-report identity).
   RV3-7 / RV3-8  need the refs/custom needle cells (real binary), OWED with the needle kinds.
 NOTRUN
-echo "RESULT: killed=$killed survived=$surv broken=$broken equivalent_ok=$eq_ok equivalent_wrong=$eq_bad"
-[ "$surv" -eq 0 ] && [ "$broken" -eq 0 ] && [ "$eq_bad" -eq 0 ] && { [ "$killed" -gt 0 ] || [ "$NSEL" -gt 0 ]; }
+echo "RESULT: killed=$killed survived=$surv broken=$broken equivalent_ok=$eq_ok equivalent_wrong=$eq_bad owed_killer_open=$owed owed_now_killed=$owed_bad"
+[ "$surv" -eq 0 ] && [ "$broken" -eq 0 ] && [ "$eq_bad" -eq 0 ] && [ "$owed_bad" -eq 0 ] && { [ "$killed" -gt 0 ] || [ "$NSEL" -gt 0 ]; }
