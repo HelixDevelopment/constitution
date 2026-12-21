@@ -1,7 +1,7 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 9
-**Last modified:** 2026-12-21T13:00:00Z
+**Revision:** 10
+**Last modified:** 2026-12-21T16:00:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
 2026-12-18: review the engine first, then the oracle rows ("Way A").
@@ -394,3 +394,42 @@ Other review items:
   `tests/lib/test_scratch_root_runner_mutants.py` x3, `tests/deps/test_pdftotext_setup_dependency.sh` x1); not attributable to
   this branch.
 - N1: this document's revision header is bumped (7).
+
+## Structural replacement (CON-537 structural design rev 3.1): amendments
+
+Binding design: the structural design note rev 3 (author note outside the repository: `/mnt/DATA7TB/claude-tmp/plans/con537_structural_design_rev3.md`,
+sha256 `2bacc7f75b5ba665692391d7f87667df785fb855bb491c871dcd85c833208d1c`) PLUS the delta-review report
+(`/mnt/DATA7TB/claude-tmp/reviews/con537_design_review3/report.md`, sha256 `c81d92ab6b98b0eb8b33c1209fb90d7156d1c863a24c844bfbdab7a0d28de779`, verdict GO-with-changes).
+Operator decisions in force: O-1 A, O-2 B, O-3 A, O-4 A, O-6 A, O-7 A; second review cap of 3 granted (total 3+3). The mechanism of rev 3
+(EQ-1: for Q=missing the verdict equals the verdict with Q=real, except the closed list MD-I, MD-H, MD-A, MD-RM, MD-GL, all `unsettled`;
+observation K of the raw post-write index tag read twice and unioned; row R5h with the strict compare; layer-2 outcome `pre`; the
+rc model RC-1..RC-4; the reference-tree oracle; expectation register ER-1..ER-9) is unchanged. Rev 3.1 adds exactly these five amendments:
+
+- **R3-1 (important, closes the DR-2 / DR-4b class for removal operations).** `rm-f` x HIDE none x OUT `old-back-before-write` (the old bytes put
+  back and the parent made read-only after the snapshot): git exits 0, the old file stays, and the engine answers **done** on the tip for
+  CHAIN present aged and for CHAIN leaf-only-deleted aged and racy (row R2b). Fix, scope O-7 A (every Q): a new row `R2p` inserted
+  immediately before R2b, `{"T": absent, "W": f/x/l, "I": changed}`, verdict `compare-rm`; its resolver reads the layer-2 outcome `pre` (the
+  work-tree blob id equals the PRE-write index blob id AND the path class equals the pre-write class): `pre` -> **unsettled** (every raw Q),
+  any other outcome -> done as R2b did (a foreign file at a removed path stays done, O-3 A). `W = d` keeps R2b. It lands in T2b with the
+  `pre` outcome. ER-6 and ER-7b become disjoint: ER-6 (a foreign file or link at a removed path) excludes OUT in {old-left,
+  old-back-before-write, foreign-oldbytes}; ER-6 is restated per CHAIN: missing chain not done (MD-RM); real chain present aged done; real
+  chain present racy not done (I unreliable, R6, no compare for T absent); CHAIN leaf-only-deleted done aged AND racy (no old leaf at the
+  snapshot, I changed). ER-7b gains the removal case: bytes equal to the pre-write blob at a removed path, any Q: not done, label-agnostic.
+  The cell `rm-f` x leaf-only-deleted x racy x old-back-before-write joins the register and T-fast group S3. A T3 RED/GREEN test pins it. The
+  tip false done is filed in T0 as `CON-PENDING-CON537-R31-REMOVAL-OLDBACK-FALSE-DONE`. Following from O-7 A (not a new decision): O-3 stays as decided
+  (a file at a removed path whose bytes are NOT the pre-write blob is still done on a real chain).
+- **M-1 (T-fast escape for MD-GL).** T-fast group S5 is added: OP {gl-update, gl-add} x CHAIN {userdel-d1, userdel-d2} x HIDE none x
+  AGE aged x OUT foreign-edit (a file or link put at the gitlink path) = 4 cells; T-fast upper bound 656. Tiers of needles and killers:
+  needles (a), (b), (d), (e), (f), (g) and the MD-RM / MD-GL halves of (c) run in T-fast (MD-RM via S3 `rm-f` x userdel-d1, MD-GL via S5);
+  cell killers MK1, MK4, MK5, MPre1..4, MGL1 (cell), MRC (unit) run in T-fast; MPre5, MO1..MO2 and every cell the T-fast groups do not
+  contain (OUT foreign-oldbytes, SIB removes-others, WOP merge for hidden paths, racy x {prefix, target-missing} on visible paths) run
+  in T-full only and are labelled so in the runner output.
+- **M-2 (which HIDE values fix the chain).** `n-a:chain-fixed-by-sparse` applies to sparse-cone-excluded, sparse-noncone-excluded and
+  sparse-empty-pattern-file ONLY (the path is excluded, no leaf, no parent). `sparse-no-pattern-file` does NOT fix the chain: git
+  writes the path, so its CHAIN x OP cells are real cells (the D1_7 shape), subject to the other closed `n-a` reasons.
+- **M-3.** The MK2 killer test T3-K2 (write, then `update-index --assume-unchanged`, then foreign bytes) runs with AGE **aged**; in the racy form
+  the written file is I unreliable, the route is R6 compare-pre, and the mutant survives (measured by the reviewer).
+- **M-4.** In s2b1 every hand-built observation comes from the helper `obs_for`; `G` and `K` are added THERE (and in the base dict of
+  `test_D3_12_unreliable_shapes_never_compare`), not per call site, and a test-side check asserts that a hand-built observation carries every
+  `EXIT0_DIMS` key, so a not-done assertion can never be satisfied by a missing key (an engine missing key stays unsettled by design).
+
