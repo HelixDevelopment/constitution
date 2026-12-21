@@ -2899,7 +2899,7 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
     (class map applied), W and the post-walk by the no-follow walk now, Q the pre-write parent chain, I the leaf identity
     against the snapshot, X the status record, H from the tags AFTER the write (h_effective, with the sparse guard), C the
     ancestor the target changes. D1: Q=missing becomes real only for a skip-worktree path (guarded) whose parent is still missing; for a REMOVAL Q=missing
-    becomes real when the chain is missing before and after (WH-1), and for a blocked path when the target itself put the blocker there. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None."""
+    becomes real when the chain was missing BEFORE the write (WH-1, WH-1R), and for a blocked path when the target itself put the blocker there. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None."""
     bad = {"verdict": "unsettled", "path": None}
     if pre_snap is None or pre_index is None:
         return bad
@@ -2960,12 +2960,14 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
             ):
                 o["Q"] = "real"  # D1: a sparse-checkout path whose parent git never created; any other Q=missing stays unsettled
             o["H"] = h
-        elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing" and post["q"] == "missing":
-            # D1 for a REMOVAL (CON-537 whole-range review WH-1, class "a correct write reported failed"): the parent chain
-            # was missing before and is missing now, so there is nothing the write could have left old (a removal fails only
-            # by leaving the file, W != absent): the path is absent as the target wants it (row R2a). Sparse checkout (the
-            # skip-worktree tag) is only one way to get here; a directory the user deleted first is another. A parent that
-            # exists after the write keeps Q=missing (unsettled).
+        elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":
+            # D1 for a REMOVAL (CON-537 whole-range review WH-1 and round 2 WH-1R, class "a correct write reported failed"):
+            # the parent chain was missing BEFORE the write, so the old file was not on disk; it is absent now (W=absent), so
+            # the write left nothing old (a removal fails only by leaving the file, W != absent): the path is absent as the
+            # target wants it (row R2a). Whether the parent is still missing or the write itself created it (the target adds a
+            # sibling in the same directory) does not matter: a parent created by anyone else cannot bring the old file back
+            # without W != absent. Sparse checkout (the skip-worktree tag) is only one way to get here; a directory the user
+            # deleted first is another. A pre-write chain that was anything but missing keeps its own Q (unsettled when unreadable).
             o["Q"] = "real"
         if o["I"] == "unreliable" and o.get("sub") == "racy":
             o["conv"] = ctx.conv()

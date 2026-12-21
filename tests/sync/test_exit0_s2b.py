@@ -682,11 +682,63 @@ class WH1SparseClass(unittest.TestCase):
         ok, t = drive(d, c2, after=lambda: put(d, "sp", b"someone's file\n"))
         self.assertFalse(ok, t)
 
-    def test_WH1_removal_parent_created_after_the_write_is_not_done(self):
-        d, c2 = self.build("remove")
+    def test_WH1R_removal_whose_parent_the_write_itself_creates_is_done(self):
+        # CON-537 whole-range review round 2, WH-1R (class: a CORRECT write reported failed). The write creates the parent
+        # (the target adds a file in the same directory) while it removes a path that was never on disk; HEAD is at the
+        # target and git status is empty, so the write is correct: done, both operations, racy and aged. This replaces the
+        # round-1 test that asserted "not done" for a parent that exists after the write: that expectation was wrong.
+        for op in ("checkout", "merge"):
+            for age in ("racy", "aged"):
+                with self.subTest(shape="sparse", op=op, age=age):
+                    d, c1, c2 = two_commits({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/a.txt": None, "sp/keep.txt": b"keep\n"})
+                    sparse_on(d, "/*\n!/sp/\n/sp/keep.txt\n")
+                    git(d, "read-tree", "-mu", "HEAD")
+                    self.assertFalse(os.path.exists(os.path.join(d, "sp")), "sp/ must be missing before the write")
+                    ok, t = drive_op(d, c2, op, age)
+                    self.assertTrue(ok, t)
+                    self.assertTrue(os.path.exists(os.path.join(d, "sp", "keep.txt")))
+                with self.subTest(shape="nonsparse", op=op, age=age):
+                    d, c1, c2 = two_commits({"a/x.txt": b"1\n", "k.txt": b"k\n"}, {"a/x.txt": None, "a/y.txt": b"2\n"})
+                    shutil.rmtree(os.path.join(d, "a"))
+                    ok, t = drive_op(d, c2, op, age)
+                    self.assertTrue(ok, t)
+                    self.assertTrue(os.path.exists(os.path.join(d, "a", "y.txt")))
+
+    def test_WH1R_golden_false_old_file_left_in_the_parent_the_write_created_is_not_done(self):
+        # golden-FALSE: the parent exists after the write and the file the write had to remove is back in it (W=f)
+        d, c1, c2 = two_commits({"a/x.txt": b"1\n", "k.txt": b"k\n"}, {"a/x.txt": None, "a/y.txt": b"2\n"})
+        shutil.rmtree(os.path.join(d, "a"))
+        ok, t = drive(d, c2, after=lambda: put(d, "a/x.txt", b"1\n"))
+        self.assertFalse(ok, t)
+
+    def test_WH1R_golden_false_removal_mapping_needs_the_pre_write_chain_missing(self):
+        # reviewer mutant A2 (the removal mapping for any pre-write Q): the pre-write chain was UNREADABLE (a/ mode 000), so
+        # nothing is known about a/b/x.txt before the write; afterwards the directory is gone. The table must NOT say done.
+        d, c1, c2 = two_commits({"a/b/x.txt": b"x\n", "k.txt": b"k\n"}, {"a/b/x.txt": None})
+        os.chmod(os.path.join(d, "a"), 0)
+        try:
+            r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, "racy")
+        finally:
+            os.chmod(os.path.join(d, "a"), 0o755)
+        self.assertEqual(snap["paths"][b"a/b/x.txt"]["q"], "unreadable")
+        git(d, "checkout", "-q", "--detach", c2, check=False)
+        shutil.rmtree(os.path.join(d, "a"), ignore_errors=True)
+        back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+        recs, _ = E.changed_tracked_records(back.out)
+        t = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0)
+        self.assertNotEqual(t["verdict"], "done", t)
+
+    def test_WH1R_golden_false_blocked_mapping_needs_the_pre_write_chain_missing(self):
+        # reviewer mutant A5 (the blocked mapping for any pre-write Q when C=yes): the user replaced the directory d/ by a FILE
+        # d before the write (pre-write chain: a non-directory), the target removes d/x.txt and adds a file d, and a forced
+        # write puts the target's file there. The old blocker is the user's file, not the target's: the table must keep it
+        # unsettled (R0b), never read it as the write's own result.
+        d, c1, c2 = two_commits({"d/x.txt": b"x\n", "k.txt": b"k\n"}, {"d/x.txt": None, "d": b"now a file\n"})
+        shutil.rmtree(os.path.join(d, "d"))
+        put(d, "d", b"the user's own file\n")
         r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, "racy")
-        git(d, "checkout", "-q", "--detach", c2)
-        os.makedirs(os.path.join(d, "sp"))
+        self.assertEqual(snap["paths"][b"d/x.txt"]["q"], "nondir")
+        git(d, "checkout", "-q", "-f", "--detach", c2)
         back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
         recs, _ = E.changed_tracked_records(back.out)
         t = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0)

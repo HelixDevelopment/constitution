@@ -3,8 +3,8 @@
 Each mutant is ONE textual change of the engine; tests/sync/test_exit0_s2b.py (plus, for the pure-table mutants, the S2a suite)
 runs against it through SYNC_ENGINE_PY. A mutant that survives, or whose anchor is missing or duplicated, exits 1.
 M1..M15 are the design review's list (con537_s2b_dn/report.md); X1..X6 are this author's own; R7, R12, R15, R16 come from the
-independent review of round 1 (con537_s2b); W7, W8, W21, W22 from the whole-range review (con537_whole), WH1a..d are this author's
-mutants of the WH-1 fix. X1 is NOT equivalent (round-2 correction, F3): it turns the racy .gitattributes false
+independent review of round 1 (con537_s2b); W7, W8, W21, W22 from the whole-range review (con537_whole), WH1a..f are this author's
+mutants of the WH-1 / WH-1R fix. X1 is NOT equivalent (round-2 correction, F3): it turns the racy .gitattributes false
 refusal (F4) into done; test_D3_23 pins the current behaviour.
 Usage: python3 -I tests/sync/test_exit0_s2b_mutations.py [--only M1,M2]      Classification: universal (section 11.4.17).
 """
@@ -67,10 +67,14 @@ MUTANTS = [
      '    if attribute_file_unaccounted(abs_b, p, tents, tents):\n        return "undecidable"'),
     ("W22", "an unknown X record reads as none", 'o["X"] = "none" if xy is None else xy if xy in (" M", " T", " D") else "other"',
      'o["X"] = "none" if xy is None else xy if xy in (" M", " T", " D") else "none"'),
-    ("WH1a", "removal: Q=missing becomes real although the parent exists after the write",
-     'o["T"] == "absent" and o["Q"] == "missing" and post["q"] == "missing":', 'o["T"] == "absent" and o["Q"] == "missing":'),
-    ("WH1b", "removal: no Q=missing mapping at all", '        elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing" and post["q"] == "missing":',
+    ("WH1a", "removal: the mapping applies for any pre-write Q (reviewer mutant A2)",
+     'elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] == "absent" and o["T"] == "absent":'),
+    ("WH1b", "removal: no Q=missing mapping at all", '        elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":',
      "        elif False:"),
+    ("WH1e", "removal: the round-1 conjunct (post-walk parent still missing) restored (WH-1R)",
+     'elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing" and post["q"] == "missing":'),
+    ("WH1f", "blocked path: the mapping applies for any pre-write Q (reviewer mutant A5)",
+     'if o["Q"] == "missing" and o["C"] == "yes":', 'if o["C"] == "yes":'),
     ("WH1c", "blocked path: Q=missing becomes real although the target did not put the blocker there",
      'if o["Q"] == "missing" and o["C"] == "yes":', 'if o["Q"] == "missing":'),
     ("WH1d", "blocked path: no Q=missing mapping at all", 'if o["Q"] == "missing" and o["C"] == "yes":', "if False:"),

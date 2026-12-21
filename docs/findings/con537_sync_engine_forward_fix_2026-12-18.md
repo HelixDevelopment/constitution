@@ -1,7 +1,7 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 7
-**Last modified:** 2026-12-20T12:00:00Z
+**Revision:** 8
+**Last modified:** 2026-12-21T12:00:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
 2026-12-18: review the engine first, then the oracle rows ("Way A").
@@ -295,7 +295,7 @@ target itself turned an ancestor into a file or link) reads Q=real (row R0). A p
 Q=missing (unsettled).
 
 Class check (section 11.4.276(C); class = "a CORRECT write reported failed/unsettled"). Instrument:
-`/mnt/DATA7TB/claude-tmp/reviews/con537_wh_author/matrix.py` (not committed): (11 scenarios + 2 CONTROL scenarios) x {checkout, merge --ff-only} x
+`tests/sync/exit0_class_matrix.py` (committed since round 2; the round-1 text below describes its first, uncommitted form): (11 scenarios + 2 CONTROL scenarios) x {checkout, merge --ff-only} x
 {racy, aged} = 52 runs, each built from a real git write; the controls are a plain write (must be done) and a write that
 could not unlink or create the file in a read-only parent (must be not done); both behaved as expected in all 8 control runs.
 The sparse removal and the other sparse kinds are in the committed `WH1SparseClass` test, which has 8 shapes. Q/T members:
@@ -305,12 +305,36 @@ sparse removal below a directory the target turns into a file were new members, 
 Q=missing and C=yes: found and closed. Scoped out, with reason (safe direction, unchanged from the S2b design): Q in symlink,
 nondir or unreadable BEFORE the write (a user-made chain; git exits 0 for a removal or a modify below a symlinked directory and
 main said done, the tip says unsettled; measured with `cmp2.py`; C=no): CON-PENDING-CON537-S2B-PREEXISTING-BLOCKED-CHAIN, UNCONFIRMED
-whether any rule could prove such a write correct; a parent created after the write (foreign interference): unsettled by design.
+whether any rule could prove such a write correct. A parent that exists after the write is NOT a failure by itself and not
+foreign interference: the write itself creates it whenever the target adds a sibling in the same directory (round 2, WH-1R,
+below); the round-1 conjunct that treated it as one was wrong and is removed.
 
 Tests: `WH1SparseClass` (6 tests, 52 shapes by subTest; RED before the fix: 16 failures for the sparse removals, then 12 for the
 user-deleted directory and dir-to-file members) and `WholeRangeReviewPins` (4 tests) in `tests/sync/test_exit0_s2b.py`; mutants
-W7, W8, W21, W22 (reviewer survivors, all NOT equivalent: each is now killed) and WH1a to WH1d in
+W7, W8, W21, W22 (reviewer survivors, all NOT equivalent: each is now killed) and WH1a to WH1f in
 `tests/sync/test_exit0_s2b_mutations.py`.
+
+Round 2 (WH-1R, blocking, source-defect, important; regression against main). The round-1 removal mapping also required
+`post["q"] == "missing"` (the parent still missing after the write). That is false for a correct write that creates the parent
+itself: non-cone sparse `/*` `!/sp/` `/sp/keep.txt`, the target removes `sp/a.txt` and adds `sp/keep.txt` (git creates `sp/`);
+the same without sparse (the user deleted `a/`; the target removes `a/x.txt`, adds `a/y.txt`). Reported `failed` /
+`write-left-changes`, marker kept, both operations, racy and aged (main: done). Fix: the conjunct is dropped. Argument: a
+removal fails only by leaving the old file, which is `W != absent`, and that is judged by the rows before the mapping; with the
+pre-write chain missing (Q=missing, nothing old was on disk) and the leaf absent now, no parent state can bring the old file back,
+whoever created the parent. Pre-write Q other than missing keeps its own Q (reviewer mutant A2: an unreadable pre-write chain stays
+unsettled; pinned by `test_WH1R_golden_false_removal_mapping_needs_the_pre_write_chain_missing`). The blocked mapping keeps
+`Q == "missing"` and `C == yes` (reviewer mutant A5: a pre-write non-directory ancestor stays unsettled; pinned by
+`test_WH1R_golden_false_blocked_mapping_needs_the_pre_write_chain_missing`). RED first: the new test failed 8 of 8 shapes
+at the tip (`WH1SparseClass`, 9 tests, 8 failures), GREEN after. `test_WH1_removal_parent_created_after_the_write_is_not_done`
+encoded the wrong expectation and is replaced by `test_WH1R_removal_whose_parent_the_write_itself_creates_is_done`; mutant WH1a
+(the conjunct dropped) is now the engine, and WH1e restores the conjunct and is killed. Class instrument committed:
+`tests/sync/exit0_class_matrix.py`; class members enumerated there: write creates the parent (removal plus add in the same
+directory, sparse and not, one level and nested, exec and link adds, two removals one add, removal plus modify in cone), the write
+removes the parent (all files removed, directory replaced by a file or a symlink), a file replaced by a directory (the write creates
+the parent; racy leaves are failed in the safe direction, the documented WH-2 cost), a new directory added. Broken-write controls
+(more than a modify): removal left in a read-only directory, with and without a second parent created by the same write (sparse
+and not), a created file removed again. Control needle: the same matrix against an engine without the removal mapping reports
+64 to 68 mismatches. No false `done` found by the hunts listed in the report.
 
 Other review items:
 - WH-2 (minor): the racy-window false failed cost (a file the target turns into a directory, a write through autocrlf or a smudge
