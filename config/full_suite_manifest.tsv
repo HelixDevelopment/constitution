@@ -850,6 +850,7 @@ scripts/gates/cm_zero_findings_monotone_ratchet_mutation_test.sh	sh	entry	heavy	
 scripts/gates/cm_zero_findings_sweep_selftest.sh	sh	excluded	-	-	-	override: reason: gate: a gate (config/constitution_rules_sweep.tsv, kind gate) that runs the findings sweep's own --selftest, not a product behaviour, and it has no paired mutation test
 scripts/gates/covenant_clause_assertions_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_compact_excerpts_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/covenant_pack_pairing_check_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_default_root_test.sh	sh	entry	default	bash	-	auto
 scripts/gates/covenant_propagation_engine_compact_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/covenant_propagation_suite_accounting_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1400,6 +1401,14 @@ tests/release/pvl_reviewer.py	py	member	default	-	tests/release/test_provisional
 tests/release/pvl_timing.py	py	member	default	-	tests/release/test_provisional_verification_lines.sh	auto: invoked by tests/release/test_provisional_verification_lines.sh
 tests/release/test_changelog_edit.sh	sh	entry	default	bash	-	auto
 tests/release/test_channel_census.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_516_517.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix2.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix3.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix3_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/release/test_con446_fix4.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix4_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/release/test_con446_hardening.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_structural.sh	sh	entry	default	bash	-	auto
 tests/release/test_constitution_version_tags.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts_injection.sh	sh	entry	default	bash	-	auto
@@ -1504,6 +1513,8 @@ tests/test_run_full_suite_go.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_go_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
+tests/test_run_full_suite_preflight.sh	sh	entry	default	bash	-	auto
+tests/test_sweep_covenant_dedup.sh	sh	entry	default	bash	-	auto
 tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/fixtures/fake_agent_cli.py	py	fixture	-	-	-	fixture path (not a test entry point)

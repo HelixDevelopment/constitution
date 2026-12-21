@@ -1,6 +1,6 @@
 # Findings — index
 
-**Revision:** 23
+**Revision:** 25
 **Last modified:** 2026-12-21T07:44:51Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
@@ -9,12 +9,14 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**43 documents.** (2026-12-21, `task/con537-s1`: +2 CON-537 documents on the merge of `main` d15431ca.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
+**46 documents.** (2026-12-21, `task/con537-s1`: +2 CON-537 documents on the merge of `main` d15431ca.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
 
 | Document | What it holds |
 | --- | --- |
 | [CON-537 sync-engine forward fix](con537_sync_engine_forward_fix_2026-12-18.md) | Review findings, fixes and owed items of the failed-write work-tree compare. |
 | [CON-537 settle-decision inventory](con537_settle_decision_inventory.md) | Every member of the "is this path provably not the write's" decision, with its test and breaking mutant. |
+| [Base-sweep verdict cache — parked (CON-PENDING-CYCLE-TIME-CACHE)](cycle_time_cache_parked_2026-12-21.md) | Review findings F2/F3/F4/F5/F9/F10 that a safe redo of the base-sweep cache must satisfy; the code is in commit 67aa66cd. |
+| [Two heavy mutation tests red on base (CON-PENDING-CYCLE-TIME-REDBASE)](covenant_suite_mutation_tests_red_on_base_2026-12-21.md) | Measured red on base d15431ca, also in the ambient env; placeholder, not fixed in the cycle-time PR. |
 | [Git-env class (CON-402) — owed follow-ups from review round 2 (2026-12-21)](git_env_class_review_followups_2026-12-21.md) | Placeholders CON-PENDING-GIT-ENV-SOURCED-DATA, -R2-4, -R2-5, -STRAY-NORM, -TS-FORM, -CENSUS-SEAM and B4 TMPDIR fragility; the R2-5 landing condition (full host_limits mutation rc UNCONFIRMED). |
 | [Main-spotted-fixes — owed follow-ups from review round 3 (2026-12-21)](mainfix_review_followups_2026-12-21.md) | Placeholders CON-PENDING-MAINFIX-R3-1, -R3-2 and -R3-6: the DAA-A7 mutation pair, the stale-leftover and produce-fingerprint mutants, the interrupted-TG3 cleanup. |
 | [README badge row — owed follow-ups from review round 1 (2026-12-21)](readme_badges_followups_2026-12-21.md) | Placeholders for the Version-badge regex, count-drift design, stale root twins, the gate-counter fix (N2), the Twins content-identity gap (N3) and missing open-defects/readiness badges. |
@@ -23,6 +25,7 @@ nothing here is invented (§11.4.6).
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |
 | [Header and manifest gates: follow-ups and open items (2026-12-18)](header_manifest_gates_followups_2026-12-18.md) | CON-678 link, the `doc_revision_bump.sh` trailing-text defect, owed load failures and review observations O1 to O5. |
+| [CON-446/516/517 round 2: follow-ups (2026-12-20)](con446_516_517_round2_followups_2026-12-20.md) | CON-PENDING-README-BADGE-DRIFT (main badge check red) and the stated limits of the trusted-runner check. |
 | [Generated-artefact churn — causal chains and the single-writer gate](generated_artifacts_churn_2026-12-08.md) | Which of the audit's "generated" files really have a writer, the export-twin churn the audit missed, and the decidable gate that enforces cause-in-the-same-commit. |
 | [GitVerse HTTP 415 — root cause, measured 13 ways](gitverse_415_root_cause.md) | The measured root cause of the GitVerse HTTP 415 response, established by 13 independent probes. |
 | [HelixQA incorporation gap — 6 of 8 `replace` targets missing, and no QA bank runs](helixqa_gap.md) | The `HelixQA` test type (§11.4.27(B)) as incorporated at `submodules/helixqa`: the incorporation gap and the absent bank runs. |

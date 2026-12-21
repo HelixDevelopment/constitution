@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T10:02:00Z |
+| Last modified | 2026-12-21T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -74,6 +74,11 @@ a token into a CI log.
 Validate the bundle and the GO → phase 1: push the bundle's commits to `main` fast-forward on each
 upstream, reading each back → run the derived-file regeneration → phase 2: run the drift checks, commit
 the regenerated files, push again, read back.
+
+## `publish --accept-check-change NAME@<full id>` and the URL rule (CON-446 / CON-516)
+
+`publish` takes `--accept-check-change NAME@<full lowercase id of the landed head commit or its tree>` (repeatable; the environment variable `LDC_ACCEPT_CHECK_CHANGES` is ignored). A remote URL in the
+remotes file that carries a user name or password (`rc_url_has_userinfo` of `redact_cut.sh`) is refused with exit 2; the URL is never shown. A BLIND judge ends `publish` with exit 2.
 
 ## Related scripts
 

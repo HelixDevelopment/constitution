@@ -56,7 +56,9 @@
 #     trailing ".git" removed) abort the preflight without printing the URLs;
 #     for github.com remotes the repository id is compared too when gh is
 #     logged in (a renamed or moved repository keeps its id), else an INFO line
-#     says the id check is UNCONFIRMED.
+#     says the id check is UNCONFIRMED and the run ends GAPS (exit 5); with ONE
+#     remote that has github.com push paths there is nothing to compare and no
+#     gap (CON-446 round 3, R1B-2).
 #
 # Dry run (CON-423, D3 and D4): --dry-run writes nothing, and after preflight it
 # prints one plan line per release leg ("prerelease=flag", "prerelease=none" or,
@@ -73,7 +75,8 @@
 #   1 FAIL     any MISMATCH, push failure, release failure, or a preflight abort
 #   2 USAGE    bad arguments
 #   5 GAPS     no failure, but at least one leg was SKIPPED (no credential, no
-#              access); a gap is never reported as released. A gitea publisher
+#              access) or the GitHub repository-id de-duplication of two or more
+#              remotes could not be completed (ID-DEDUP-UNCONFIRMED); a gap is never reported as released. A gitea publisher
 #              exit 3 is a gap only with its SKIPPED-NO-TOKEN line; any other
 #              exit 3 (configuration or precondition) is a FAIL
 # A --dry-run that passes preflight prints the plan and its probes and exits 0 when
@@ -285,9 +288,12 @@ SHA="$FULL"
 [ -z "$(rc_net git status --porcelain --untracked-files=normal 2>/dev/null)" ] || abort "working tree is not clean"
 
 declare -A RMAIN
+PUSH_UNREADABLE=""       # CON-516: remotes with a push url a dry run could not read
+declare -A PUSH_URL_UNREADABLE   # CON-516 structural: "<remote>:<n>" (n = the position of the push URL) -> 1 when a dry run could not read that ONE push URL
 declare -A PUSHID   # CON-423 (D10): repository identity of a push URL -> the remote that pushes to it
 declare -A GHREMOTE # CON-423 (D10): remote -> its github.com OWNER/REPO push paths
 GH_N=0
+GH_REMOTES_N=0   # CON-446 round 3 (R1B-2): remotes with at least one github.com push path; the id check compares ACROSS remotes
 for r in $REMOTES; do
   rc_net git remote get-url "$r" >/dev/null 2>&1 || abort "remote $r is not configured"
   # K1: every fetch and push URL of the remote (after insteadOf) must be free of a user name or password
@@ -298,7 +304,7 @@ for r in $REMOTES; do
   done <<<"$urls"
   # CON-423 (D10): one remote per distinct repository. Two remotes whose push URLs name one repository would push it
   # twice and count it as two upstreams; refused before any write (the URLs are never shown).
-  purls="$(rc_net git remote get-url --push --all "$r" 2>/dev/null)"
+  purls="$(rc_net git remote get-url --push --all "$r" 2>/dev/null)" || abort "the push URLs of remote $r could not be read"
   while IFS= read -r u; do
     [ -n "$u" ] || continue
     k="$(repo_key "$u")"
@@ -309,6 +315,7 @@ for r in $REMOTES; do
     case "$k" in host:github.com/*) gp="${k#host:github.com/}"
       if [[ $gp =~ ^$SEG/$SEG$ ]]; then GHREMOTE[$r]="${GHREMOTE[$r]:-} $gp"; GH_N=$((GH_N + 1)); fi ;; esac
   done <<<"$purls"
+  [ -z "${GHREMOTE[$r]:-}" ] || GH_REMOTES_N=$((GH_REMOTES_N + 1))
   # No destination refspec and no "+": the fetched tip lands in FETCH_HEAD only.
   x_fetch="$(net fetch -q --no-tags "$r" refs/heads/main 2>&1 >/dev/null)"; frc=$?
   [ "$frc" -eq 0 ] || abort "fetch of $r main failed $(withheld git "$frc" "$(xcls "$x_fetch" "$frc")")"
@@ -319,7 +326,10 @@ done
 # CON-423 (D10): a renamed GitHub repository keeps answering under its old name, so two different github.com URLs
 # can name one repository. Their repository ids are compared (read-only gh api); an id that cannot be read leaves
 # the check UNCONFIRMED for that remote (said so), never passed.
-if [ "$GH_N" -gt 0 ]; then
+ID_DEDUP_UNCONFIRMED=0   # CON-517: a dry run must not print OK for a check it could not run (see the dry-run block)
+# CON-446 round 3 (R1B-2): with ONE remote that has github.com push paths there is nothing to compare (the id check finds
+# a collision between two remotes), so an unavailable gh is no gap; the gap applies from two such remotes on.
+if [ "$GH_REMOTES_N" -ge 2 ]; then
   if command -v gh >/dev/null 2>&1 && nt gh auth status >/dev/null 2>&1; then
     declare -A GHID_OF
     for r in $REMOTES; do
@@ -327,7 +337,7 @@ if [ "$GH_N" -gt 0 ]; then
       for gp in ${GHREMOTE[$r]}; do
         gid="$(nt gh api "repos/$gp" --jq .id 2>/dev/null)" || gid=""
         [[ $gid =~ ^[0-9]{1,20}$ ]] || gid=""
-        if [ -z "$gid" ]; then printf 'INFO remote %s: GitHub repository id UNCONFIRMED (gh api could not read it; the URL identity check still applied)\n' "$r"; continue; fi
+        if [ -z "$gid" ]; then printf 'INFO remote %s: GitHub repository id UNCONFIRMED (gh api could not read it; the URL identity check still applied)\n' "$r"; ID_DEDUP_UNCONFIRMED=1; continue; fi
         if [ -n "${GHID_OF[$gid]:-}" ] && [ "${GHID_OF[$gid]}" != "$r" ]; then
           abort "remotes ${GHID_OF[$gid]} and $r push to the same GitHub repository (id $gid; one of the names is an old name GitHub still answers to; the URLs are not shown); list one remote per distinct repository in --remotes"
         fi
@@ -336,8 +346,29 @@ if [ "$GH_N" -gt 0 ]; then
     done
   else
     printf 'INFO GitHub remote identity by repository id UNCONFIRMED (gh absent or not authenticated); the URL identity check still applied\n'
+    ID_DEDUP_UNCONFIRMED=1
   fi
 fi
+
+# CON-516 round 2 (F2): push-side reads, after every identity check above (no network read of a push URL before the
+# remotes are known to be distinct repositories).
+for r in $REMOTES; do
+  purls="$(rc_net git remote get-url --push --all "$r" 2>/dev/null)" || abort "the push URLs of remote $r could not be read"
+  # CON-516 round 2 (F2): `git push` writes to the PUSH url(s), so the ancestry check reads each of them too (not only the
+  # fetch url). A push url that cannot be read aborts the real run (a dry run says it would, as a gap).
+  pn=0
+  while IFS= read -r u; do
+    [ -n "$u" ] || continue
+    pn=$((pn + 1))
+    x_pf="$(net fetch -q --no-tags "$u" refs/heads/main 2>&1 >/dev/null)"; pfrc=$?
+    if [ "$pfrc" -ne 0 ]; then
+      if [ "$DRY" -eq 1 ]; then PUSH_UNREADABLE="$PUSH_UNREADABLE $r"; PUSH_URL_UNREADABLE["$r:$pn"]=1; continue; fi
+      abort "push URL $pn of $r could not be read or holds no main (the URL is not shown) $(withheld git "$pfrc" "$(xcls "$x_pf" "$pfrc")")"
+    fi
+    pt="$(rc_net git rev-parse FETCH_HEAD)"
+    rc_net git merge-base --is-ancestor "$pt" "$SHA" || abort "main of push URL $pn of $r ($pt) is not an ancestor of $SHA (the push side moved or diverged; the URL is not shown)"
+  done <<<"$purls"
+done
 
 FIRST="$(rc_net git show "$SHA:CHANGELOG.md" 2>/dev/null | awk '/^## /{print substr($0,4); exit}')"
 case "$FIRST" in
@@ -370,13 +401,38 @@ fi
 # Remote tags of the same name must be absent or the very same object.
 declare -A RTAG
 for r in $REMOTES; do
-  ro="$(net ls-remote "$r" "refs/tags/$TAG" 2>/dev/null | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')" || true
+  ro_rc=0; ro_raw="$(net ls-remote "$r" "refs/tags/$TAG" 2>/dev/null)" || ro_rc=$?   # CON-516: the reason class of a failed read, never the message (the failing read is repeated once, only to classify it)
+  if [ "$ro_rc" -ne 0 ]; then   # N5: a failed read is never "no tag here"
+    x_ro="$(net ls-remote "$r" "refs/tags/$TAG" 2>&1 >/dev/null)"
+    abort "$r could not be read for its tag $(withheld git "$ro_rc" "$(xcls "$x_ro" "$ro_rc")")"
+  fi
+  ro="$(printf '%s\n' "$ro_raw" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
   [ "$(oid "$ro")" != NOT-AN-OBJECT-ID ] || abort "$r answered a tag object id that is not an object id (the answer is not shown)"
   RTAG[$r]="$ro"
   if [ -n "$ro" ]; then
     [ "$LOCAL_TAG_EXISTS" -eq 1 ] || abort "$r already has $TAG ($ro) but no local tag exists; fetch that tag and check it, never re-create it"
     [ "$ro" = "$(rc_net git rev-parse "refs/tags/$TAG")" ] || abort "$r has a different $TAG object ($ro); never replaced (§11.4.113)"
   fi
+  # CON-516 round 2 (F2): the same tag check on every PUSH url (the push writes there); an unreadable one is skipped here
+  # (the ancestry loop above already refused or recorded it)
+  purls="$(rc_net git remote get-url --push --all "$r" 2>/dev/null)" || abort "the push URLs of remote $r could not be read"
+  tn=0   # a dry run that could not read ONE push URL of $r skips only that URL's tag read (a would-gap), never the others of the same remote
+  while IFS= read -r u; do
+    [ -n "$u" ] || continue
+    tn=$((tn + 1))
+    [ -z "${PUSH_URL_UNREADABLE["$r:$tn"]:-}" ] || continue
+    po_rc=0; po_raw="$(net ls-remote "$u" "refs/tags/$TAG" 2>/dev/null)" || po_rc=$?
+    if [ "$po_rc" -ne 0 ]; then   # N5: a failed read is never "no tag here"
+      x_po="$(net ls-remote "$u" "refs/tags/$TAG" 2>&1 >/dev/null)"
+      abort "push URL $tn of $r could not be read for its tag (the URL is not shown) $(withheld git "$po_rc" "$(xcls "$x_po" "$po_rc")")"
+    fi
+    po="$(printf '%s\n' "$po_raw" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
+    [ "$(oid "$po")" != NOT-AN-OBJECT-ID ] || abort "a push URL of $r answered a tag object id that is not an object id (the answer is not shown)"
+    if [ -n "$po" ]; then
+      [ "$LOCAL_TAG_EXISTS" -eq 1 ] || abort "a push URL of $r already has $TAG but no local tag exists; fetch that tag and check it, never re-create it"
+      [ "$po" = "$(rc_net git rev-parse "refs/tags/$TAG")" ] || abort "a push URL of $r has a different $TAG object; never replaced (§11.4.113)"
+    fi
+  done <<<"$purls"
 done
 
 # wfail / wgap SPEC TEXT: a would-be failure or gap of one release leg in the dry run (CON-423, D3)
@@ -388,6 +444,10 @@ GL_HOST="${GITLAB_HOST:-gitlab.com}"; GL_HOST="${GL_HOST#http://}"; GL_HOST="${G
 [[ $GL_HOST =~ ^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$ ]] || GL_HOST=""
 
 if [ "$DRY" -eq 1 ]; then
+  # CON-517: the real run goes on when the repository-id de-duplication of the GitHub push URLs is UNCONFIRMED (it says
+  # so and the URL identity check still applied), but a dry run that printed `RESULT: OK` would vouch for a check it did
+  # not complete, so it counts as a gap (exit 5), not as OK. Every other check the real run does before its first write
+  # (remote URLs, fetch, ancestry, changelog heading, notes, badge check, local and remote tags) already ran above.
   for r in $REMOTES; do printf 'PLAN push --atomic %s %s:refs/heads/main refs/tags/%s (remote main %s, remote tag %s)\n' "$r" "$SHA" "$TAG" "${RMAIN[$r]}" "${RTAG[$r]:-absent}"; done
   for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
     case "$spec:$PRERELEASE" in
@@ -400,6 +460,8 @@ if [ "$DRY" -eq 1 ]; then
   # codes, fixed words and value-checked ids are printed: no command's own output (a login status can carry a token),
   # never a token value. A probe never writes: auth status, gh api repos/X, glab api projects/X, release view.
   WF=0 WG=0
+  if [ "$ID_DEDUP_UNCONFIRMED" -eq 1 ]; then wgap "remotes" "ID-DEDUP-UNCONFIRMED (the GitHub repository ids of the push URLs could not all be read; two remotes could name one repository under an old and a new name)"; fi
+  for r in $PUSH_UNREADABLE; do wgap "remote $r" "PUSH-URL-UNREADABLE (a push URL could not be read; the push-side ancestry and tag checks did not run)"; done
   declare -A DGH_SEEN
   GH_AUTH_RC="" GL_AUTH_RC=""
   for spec in "${RELEASES[@]+"${RELEASES[@]}"}"; do
@@ -457,13 +519,29 @@ fi
 TAGOBJ="$(rc_net git rev-parse "refs/tags/$TAG")"
 
 # ---------- push ----------
-remote_state() { # remote -> "MAIN TAGOBJ TAGPEELED"
+# CON-516: `git push REMOTE` writes to the remote's PUSH url(s) (`git remote get-url --all --push`), which may differ
+# from its fetch url (a read-only mirror, a different server). The read-back therefore reads EVERY push url, by the
+# url itself (`git ls-remote REMOTE` would read the fetch url), and a remote reads as one state only when every push
+# url shows the same state; push urls that disagree read as SPLIT, never as the state of one of them (section 11.4.299).
+one_state() { # url -> "MAIN TAGOBJ TAGPEELED"
   local out m o p
   out="$(net ls-remote "$1" refs/heads/main "refs/tags/$TAG" "refs/tags/$TAG^{}" 2>/dev/null)" || { printf 'ERR ERR ERR'; return 1; }
   m="$(printf '%s\n' "$out" | awk -F '\t' '$2=="refs/heads/main"{print $1; exit}')"
   o="$(printf '%s\n' "$out" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
   p="$(printf '%s\n' "$out" | awk -F '\t' -v t="refs/tags/$TAG^{}" '$2==t{print $1; exit}')"
   printf '%s %s %s' "$(oid "$m")" "$(oid "$o")" "$(oid "$p")"
+}
+remote_state() { # remote -> "MAIN TAGOBJ TAGPEELED" of its push url(s)
+  local urls u s first="" n=0
+  urls="$(rc_net git remote get-url --push --all "$1" 2>/dev/null)" || { printf 'ERR ERR ERR'; return 1; }
+  while IFS= read -r u; do
+    [ -n "$u" ] || continue
+    s="$(one_state "$u")" || { printf 'ERR ERR ERR'; return 1; }
+    n=$((n + 1))
+    if [ "$n" -eq 1 ]; then first="$s"; elif [ "$s" != "$first" ]; then printf 'SPLIT SPLIT SPLIT'; return 1; fi
+  done <<<"$urls"
+  [ "$n" -gt 0 ] || { printf 'ERR ERR ERR'; return 1; }
+  printf '%s' "$first"
 }
 is_ok() { local s; s="$(remote_state "$1")"; [ "$s" = "$SHA $TAGOBJ $SHA" ]; }
 
@@ -497,6 +575,10 @@ for r in $REMOTES; do
   if [ "$s" = "$SHA $TAGOBJ $SHA" ]; then OK[$r]=1; printf 'VERIFY %s OK main=%s tag=%s\n' "$r" "$SHA" "$TAGOBJ"
   else unset 'OK[$r]'; fail "VERIFY $r MISMATCH main/tagobj/peeled=$s expected=$SHA/$TAGOBJ/$SHA"; fi
 done
+
+# CON-517 round 2 (F3): the repository-id de-duplication is a check the real run could not complete either, so it is a
+# gap here too (the dry run predicts it); the run ends GAPS (exit 5), never RESULT: OK.
+if [ "$ID_DEDUP_UNCONFIRMED" -eq 1 ]; then gap "remotes ID-DEDUP-UNCONFIRMED (the GitHub repository ids of the push URLs could not all be read; two remotes could name one repository under an old and a new name)"; fi
 
 # ---------- platform releases (only for OK remotes) ----------
 PRE_GH=() PRE_TITLE="$TITLE"

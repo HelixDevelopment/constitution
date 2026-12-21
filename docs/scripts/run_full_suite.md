@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T17:48:16Z |
+| Last modified | 2026-12-21T19:55:00Z |
 | Status | active |
 
 ## Table of contents
@@ -82,6 +82,14 @@ What you should see: one record per unit with a verdict from `PASS | FAIL | SKIP
 SKIPPED-heavy | NOT-RUN`, a `summary.txt`, and a final `RESULT` line carrying the identity
 `head=<sha12> subs=<hash> dirty=<clean|hash|unknown>` and the verdict name. Exit `0` of a run with `--include-heavy`
 is the only shape that constitutes a §11.4.40 retest.
+
+### Preflight (CON-PENDING-CYCLE-TIME)
+
+`run_full_suite.sh --preflight [--root DIR] [--include-heavy]` runs only the two cheap refusals of a multi-hour retest and
+runs no unit: the section 11.4.46 recent-work artefact (exit 12 when missing or stale) and the manifest classification
+(`--verify-manifest` of the engine, exit 3). Exit 0 prints `PREFLIGHT-OK` and means only that those two refusals will
+not fire now. It cannot be combined with `--snapshot`, `--list`, `--verify-manifest`, `--sync-guide`, `--generate-manifest`, `--check-known-open` or `--help` (exit 2: the last six skip the recent-work check, so an OK would be false; the snapshot validates its own freeze). With `--allow-unvalidated-recent-work` the recent-work check is skipped and the line is `PREFLIGHT-OVERRIDDEN`, never `PREFLIGHT-OK`. `release.sh
+--with-retest` runs it first in the VALIDATE phase. The real run repeats both checks unchanged.
 
 ## Exit codes
 

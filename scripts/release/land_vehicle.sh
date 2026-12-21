@@ -449,6 +449,7 @@ _lv_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/landing_drift_checks.
 # shellcheck source=scripts/release/lib/landing_drift_checks.sh
 . "$_lv_lib" || die 2 "cannot load the drift-check library $_lv_lib"
 unset _lv_lib
+_lv_rc="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh"   # sourced only in a SUBSHELL, for rc_url_has_userinfo (CON-516)
 
 # ---------------------------------------------------------------- arguments
 CMD=${1:-}
@@ -460,18 +461,18 @@ case "$CMD" in
 esac
 shift
 BUNDLE="" SHA="" HEAD_SHA="" WORKDIR="" REMOTES_FILE="" MINT_CMD="" ITEM_ID="" VERIFY_CMD=""
-EVIDENCE_DIR="" CLONE_NAME=constitution PLACEHOLDER_RE="" KEY_PREFIX="" KEY_GIVEN=0
+EVIDENCE_DIR="" CLONE_NAME=constitution PLACEHOLDER_RE="" KEY_PREFIX="" KEY_GIVEN=0 ACCEPT_CHECKS=""
 declare -A SEEN=()
 while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage ;;
-    --bundle|--sha256|--head|--workdir|--remotes-file|--mint-cmd|--item-id|--id-verify-cmd|--evidence-dir|--placeholder-re|--clone-name|--key-prefix) ;;
+    --bundle|--sha256|--head|--workdir|--remotes-file|--mint-cmd|--item-id|--id-verify-cmd|--evidence-dir|--placeholder-re|--clone-name|--key-prefix|--accept-check-change) ;;
     *) die 2 "unknown argument: $1" ;;
   esac
   if [ $# -lt 2 ] || [ -z "$2" ] || [[ "$2" == -* ]]; then
     die 2 "option $1 needs a value: $1 must not start with '-' and must not be empty (write ./NAME for a path that starts with '-')"
   fi
-  [ -z "${SEEN[$1]:-}" ] || die 2 "option $1 given more than once"
+  [ -z "${SEEN[$1]:-}" ] || [ "$1" = --accept-check-change ] || die 2 "option $1 given more than once"
   SEEN[$1]=1
   case "$1" in
     --bundle|--workdir|--remotes-file|--evidence-dir|--clone-name|--head|--sha256|--item-id|--key-prefix|--placeholder-re)
@@ -490,9 +491,14 @@ while [ $# -gt 0 ]; do
     --placeholder-re) PLACEHOLDER_RE=$2 ;;
     --clone-name) CLONE_NAME=$2 ;;
     --key-prefix) KEY_PREFIX=$2; KEY_GIVEN=1 ;;
+    --accept-check-change)
+      [[ "$2" =~ ^[A-Za-z0-9._-]+@([0-9a-f]{40}|[0-9a-f]{64})$ ]] \
+        || die 2 "option --accept-check-change needs NAME@<full lowercase id of the reviewed head commit or its tree> (a bare name, a short or an uppercase id is refused)"
+      ACCEPT_CHECKS="${ACCEPT_CHECKS:+$ACCEPT_CHECKS,}$2" ;;
   esac
   shift 2
 done
+if [ "$CMD" != publish ] && [ -n "${SEEN[--accept-check-change]:-}" ]; then die 2 "option --accept-check-change is only used by publish"; fi
 if [ "$CMD" != prepare ]; then
   for _o in --bundle --sha256 --head --mint-cmd --item-id --id-verify-cmd --placeholder-re; do
     [ -z "${SEEN[$_o]:-}" ] || die 2 "option $_o is not used by $CMD"
@@ -552,6 +558,11 @@ load_remotes() {
     [[ "$name" =~ $NAME_RE ]] \
       || die 2 "remotes file line $lineno: the remote name is not a plain name (want $NAME_RE; the line is not shown)"
     [[ "$url" != -* ]] || die 2 "remotes file line $lineno: the URL must not start with '-'"
+    # CON-516: a credential in a remote URL ends up in the argv of git's transport helper (readable by every local user); refused for
+    # every URL this script writes, reads or prints. The shared helper of redact_cut.sh runs in a subshell (it locks the environment down when sourced).
+    if ( . "$_lv_rc" >/dev/null 2>&1 && rc_url_has_userinfo "$url" ); then
+      die 2 "remotes file line $lineno: the URL of remote '$name' carries credentials (user name or password); use a credential helper or an ssh key (the URL is not shown)"
+    fi
     R_NAMES+=("$name"); R_URLS+=("$url")
   done < "$REMOTES_FILE"
   for want in $LANDER_REMOTES; do
@@ -1190,6 +1201,7 @@ Run these derived-file steps NOW in the clone (not run by this script; heavy):
   bash scripts/gates/cm_gate_env_reads_allowlisted.sh   # uncovered or stale rows: fix config/gate_env_allowlist.tsv or the gate
   git status --short; git diff --stat
   git add -A && git commit -m "chore(docs): regenerate derived files" -m "Roadmap-Item: $id"   # only if something changed
+  (publish judges the two drift checks above with the scripts of main as it was BEFORE this landing, not with the copies in this clone; when the vehicle itself changes a check script together with the data it judges, publish refuses with FAIL-check-changed: after a review confirms the change, run publish with --accept-check-change <check name>@<the full id of the reviewed head commit or of its tree>; the environment variable LDC_ACCEPT_CHECK_CHANGES is ignored)
 Then publish (fast-forward only, all remotes, read-back):
   $0 publish --workdir $WORKDIR --remotes-file $REMOTES_FILE --evidence-dir $EVIDENCE_DIR
 EOF
@@ -1333,7 +1345,7 @@ state_keys() {
     || die 2 "prepare state has no valid item_id"
 }
 
-drift_checks() { LDC_GIT=g LDC_LOG=log LDC_REF=refs/heads/main ldc_run "$CLONE" "$1" "$2" "$EVIDENCE_DIR"; }
+drift_checks() { LDC_CALLER_FILE="${BASH_SOURCE[0]}" LDC_CALLER_PATH=scripts/release/land_vehicle.sh LDC_GIT=g LDC_LOG=log LDC_REF=refs/heads/main ldc_run "$CLONE" "$1" "$2" "$EVIDENCE_DIR" "$ACCEPT_CHECKS" "$2"; }
 
 do_publish() {
   need_state
@@ -1347,8 +1359,10 @@ do_publish() {
   g merge-base --is-ancestor "$main_before" "$local_main" || die 1 "local main no longer contains the prepared base"
   g merge-base --is-ancestor "$landed" "$local_main" || die 1 "local main does not contain the landed vehicle head $landed"
   mkdir -p "$EVIDENCE_DIR"
-  drift_checks "$main_before" "$local_main" \
-    || die 1 "derived-file drift checks failed; nothing was pushed (see $EVIDENCE_DIR/drift_checks.tsv)"
+  local drc=0
+  drift_checks "$main_before" "$local_main" || drc=$?
+  [ "$drc" -ne 2 ] || die 2 "the drift-check judge is BLIND (no working sandbox, an unbound acceptance or a path overlap); nothing was pushed (see $EVIDENCE_DIR/drift_checks.tsv)"
+  [ "$drc" -eq 0 ] || die 1 "derived-file drift checks failed; nothing was pushed (see $EVIDENCE_DIR/drift_checks.tsv)"
   local ok=0
   do_readback push "$local_main" "$main_before" "$landed" || ok=1
   now=$(g rev-parse -q --verify refs/heads/main || true)
