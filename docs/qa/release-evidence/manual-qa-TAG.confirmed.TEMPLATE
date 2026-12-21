@@ -1,0 +1,14 @@
+# manual-qa-TAG.confirmed.TEMPLATE
+# Per-tag manual-QA record (§11.4.185), read by the evidence module (scripts/release/lib/evidence.sh, kind qa-record-tag).
+# THIS FILE IS A TEMPLATE AND IS NEVER READ BY THE GATE. The real record is docs/qa/release-evidence/manual-qa-<TAG>.confirmed
+# (a "/" in the tag becomes "_"), it must be COMMITTED before the release run that reads it starts (the module reads the blob at
+# the commit the run started from), and it is an operator act: write it by hand after running the tagged build and its flows.
+#
+# The record must state the tag it confirms on a `tag:` line equal to the tag, and its `commit:` must resolve to the commit
+# the tag peels to. The placeholders below are deliberately not valid values, so copying this file into place is refused.
+
+tag: UNCONFIRMED — replace with the tag you tested, exactly as it is spelled in git
+commit: UNCONFIRMED — replace with the full sha the tag peels to (`git rev-parse <tag>^{commit}`)
+date: UNCONFIRMED — replace with the UTC time of the confirmation, `date -u +%Y-%m-%dT%H:%M:%SZ`
+reviewer: UNCONFIRMED
+what: UNCONFIRMED — replace with the build identity and the flows you exercised end-to-end

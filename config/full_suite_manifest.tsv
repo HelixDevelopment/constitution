@@ -1382,6 +1382,8 @@ tests/prompts/test_setup_prompt_round7_mutants.sh	sh	member	heavy	-	tests/prompt
 tests/release/channel_census.py	py	excluded	-	-	-	reason: oracle: channel census instrument and lint run by tests/release/test_channel_census.sh and case L1 of the tag, publisher and derive suites; tested (control-needled) by test_channel_census.sh
 tests/release/env_allow.sh	sh	excluded	-	-	-	reason: library: shell library sourced (through $HERE) by the tag, publisher and derive suites and the mutation harness: allow-list, dirty entries, hup_ignored and its control; not a test entry point
 tests/release/env_census.py	py	excluded	-	-	-	reason: tool: runtime environment census (recorders and check) run by the tag, publisher and derive suites (C48, case 29, L2); not a test entry point
+tests/release/fixtures/evidence_census/evidence_census_needle.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/release/fixtures/evidence_census/evidence_census_needle.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 tests/release/net_probe.py	py	excluded	-	-	-	reason: tool: process and network probe run by tests/release/test_tag_and_release.sh (cases C41, C43, C44); not a test entry point
 tests/release/pvl_blockstate.py	py	member	default	-	tests/release/test_provisional_verification_lines.sh	auto: invoked by tests/release/test_provisional_verification_lines.sh
 tests/release/pvl_fixture.py	py	member	default	-	tests/release/test_provisional_verification_lines.sh	auto: invoked by tests/release/test_provisional_verification_lines.sh
@@ -1408,6 +1410,10 @@ tests/release/test_derive_release_facts_injection_mutants.sh	sh	entry	heavy	bash
 tests/release/test_derive_release_facts_provisional.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts_provisional_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_ensure_release_shim.sh	sh	entry	default	bash	-	auto
+tests/release/test_evidence_census.sh	sh	entry	default	bash	-	auto
+tests/release/test_evidence_structure.sh	sh	entry	default	bash	-	auto
+tests/release/test_evidence_validator.sh	sh	entry	default	bash	-	auto
+tests/release/test_evidence_validator_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_fact_value_guard.sh	sh	entry	default	bash	-	auto
 tests/release/test_land_vehicle.sh	sh	entry	default	bash	-	auto
 tests/release/test_partial_providers.sh	sh	entry	default	bash	-	auto
@@ -1419,6 +1425,7 @@ tests/release/test_release_all.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_changelog.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_pre_grammar.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_pre_grammar_mutants.sh	sh	entry	heavy	bash	-	auto
+tests/release/test_release_tag_before_qa.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_tooling_mutations.sh	sh	entry	heavy	bash	-	auto
