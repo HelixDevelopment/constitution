@@ -6,6 +6,7 @@ T7 supplies the budgets loader. Stdlib only; run as `python3 -I`.
 Revision: 1 | Last modified: 2026-12-21T07:45:34Z
 """
 import hashlib
+import json
 import importlib.util
 import os
 import re
@@ -1206,6 +1207,63 @@ def run_gitleaks(ctx, gl_bin, mode, config, work, *, target=None, tree=None, ign
         raise runner.EngineInternal(res.internal)
     return GitleaksResult(mode, argv, cwd, res.rc, res.killed_reason or "", bool(res.timed_out), out, err, report,
                           res.stdout_bytes, res.stderr_bytes, res.wall_s, res.peak_rss_mb)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# T15: result validation, closed table G1-G9 (design 4.7). G8/G9 (classification) are T16.
+# ---------------------------------------------------------------------------------------------------------------
+REPORT_KEYS = ("RuleID", "Description", "StartLine", "EndLine", "StartColumn", "EndColumn", "Match", "Secret", "File",
+               "SymlinkFile", "Commit", "Entropy", "Author", "Email", "Date", "Message", "Tags", "Fingerprint")
+_CSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+_WRN = re.compile(r"^\d{1,2}:\d{2}(AM|PM) WRN leaks found: (\d+)$")
+_MAX_REPORT = 1 << 30
+
+
+@dataclass
+class Validated:
+    findings: list      # raw finding dicts (unredacted; stay in memory / $WORK)
+    n: int
+    rc: int
+
+
+def _clean_lines(path):
+    text = _read_out(path).decode("utf-8", "replace")
+    return [ln for ln in _CSI.sub("", text).split("\n") if ln.strip() != ""]
+
+
+def validate(res):
+    """G1-G7 of design 4.7 in table order (first match wins). Returns Validated or raises EngineError."""
+    if res.timed_out or res.killed_reason:
+        raise EngineError("budget-disk" if res.killed_reason == "disk" else "budget-gitleaks", res.killed_reason or "timeout")
+    out_lines = _clean_lines(res.stdout_path)
+    err_lines = _clean_lines(res.stderr_path)
+    wrn_n = None
+    if out_lines or len(err_lines) > 1:
+        raise EngineError("scanner-error", "unexpected scanner output")
+    if err_lines:
+        mm = _WRN.match(err_lines[0])
+        if not mm:
+            raise EngineError("scanner-error", "stderr is not the leaks line")
+        wrn_n = int(mm.group(2))
+    if res.rc not in (0, 9):
+        raise EngineError("scanner-error", "rc %s" % res.rc)
+    try:
+        if os.path.getsize(res.report_path) > _MAX_REPORT:
+            raise ValueError("report too large")
+        with open(res.report_path, "rb") as fh:   # engine-written report in $WORK, not a source path
+            data = json.loads(fh.read().decode("utf-8"))
+    except (OSError, ValueError):
+        raise EngineError("scanner-report-invalid", "report missing or not JSON")
+    if not isinstance(data, list):
+        raise EngineError("scanner-report-invalid", "report is not an array")
+    if res.rc == 0:
+        raise EngineError("scanner-report-inconsistent", "rc 0 with needles planted")
+    if wrn_n is None or not data or wrn_n != len(data):
+        raise EngineError("scanner-report-inconsistent", "WRN line and report disagree")
+    for f in data:
+        if not isinstance(f, dict) or any(k not in f for k in REPORT_KEYS):
+            raise EngineError("scanner-report-invalid", "finding without the 18 keys")
+    return Validated(data, len(data), res.rc)
 
 
 if __name__ == "__main__":
