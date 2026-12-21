@@ -13,7 +13,9 @@
 # Optional env: ENGINE_MUT_EXTRA_VAR / ENGINE_MUT_EXTRA_REL: a second script variable (e.g. GLRS_SCRIPT) and its front end.
 # Exit: 0 all K killed, all E survived, control passes; 1 otherwise; 2 environment error.
 set -uo pipefail
-for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_ATTR_SOURCE; do unset "$_ge_v"; done
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+# harness extras kept (not part of the census list): config redirects are cleared as well
+unset GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_ATTR_SOURCE
 here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../../.." && pwd)"
 TEST=$1; VAR=$2; FRONT=$3; TSV=$4; shift 4
 EXTRA_VAR=${ENGINE_MUT_EXTRA_VAR:-}; EXTRA_REL=${ENGINE_MUT_EXTRA_REL:-}

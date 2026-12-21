@@ -80,7 +80,7 @@ n=0; bad=0
 ok(){ n=$((n+1)); echo "ok   $n $1"; }
 nok(){ n=$((n+1)); bad=$((bad+1)); echo "FAIL $n $1"; if [ "${SEC_TEST_FAILFAST:-}" = 1 ]; then echo "RESULT: failfast at $n"; exit 1; fi; }
 skip(){ echo "SKIP $1"; }
-tok(){ python3 -I -c 'import secrets,string;a=string.ascii_letters+string.digits;print("gh"+"p_"+"".join(secrets.choice(a) for _ in range(36)))'; }
+tok(){ python3 -I -c 'import secrets,string;a=string.ascii_letters+string.digits;print("gh"+"p_"+"".join(secrets.choice(a) for _ in range(36)))'; }  # host-limit: test-fixture bounded fixture value for the scanner test, not host dependent
 
 scan(){ # REPO [env assignments...] [-- extra args] -> RC, FJ
   local r=$1; shift; local -a ev=() ex=()
@@ -312,7 +312,7 @@ if [ "$MODE" = fake ]; then
   # K1/K2 (F5, reviewer killers adopted): the stale-report guard and the array check have their own tests
   d="$tmp/k_repo"; base "$d"
   now=$(date -u +%s)
-  for i in $(seq 0 25); do e="$d/qa-results/gitleaks/$(date -u -d @$((now+i)) +%Y%m%dT%H%M%SZ)"; mkdir -p "$e"; printf '[]' > "$e/findings.json"; done
+  for i in $(seq 0 25); do e="$d/qa-results/gitleaks/$(date -u -d @$((now+i)) +%Y%m%dT%H%M%SZ)"; mkdir -p "$e"; printf '[]' > "$e/findings.json"; done  # host-limit: test-fixture bounded fixture value for the scanner test, not host dependent
   scan "$d" FAKE_GLD_MAIN=noreport; want "K1 a stale empty report from an earlier run and a scanner that writes none" 2
   d="$tmp/k_repo2"; base "$d"; scan "$d" FAKE_GLD_MAIN=object; want "K2 a report that is a JSON object {}" 2
   # R1 (F9): a configuration with no rule for the needle shape
@@ -511,7 +511,7 @@ if [ "$MODE" = fake ]; then
   done
   # F5 class: the stale-report guard of the message report (RV11): earlier runs left an empty findings_messages.json
   d="$tmp/y_stale"; base "$d"; now=$(date -u +%s)
-  for i in $(seq 0 25); do e="$d/qa-results/gitleaks/$(date -u -d @$((now+i)) +%Y%m%dT%H%M%SZ)"; mkdir -p "$e"; printf '[]' > "$e/findings.json"; printf '[]' > "$e/findings_messages.json"; done
+  for i in $(seq 0 25); do e="$d/qa-results/gitleaks/$(date -u -d @$((now+i)) +%Y%m%dT%H%M%SZ)"; mkdir -p "$e"; printf '[]' > "$e/findings.json"; printf '[]' > "$e/findings_messages.json"; done  # host-limit: test-fixture bounded fixture value for the scanner test, not host dependent
   scan "$d" FAKE_GLD_MSGS=noreport; want "Y4 S: a stale findings_messages.json from an earlier run and a message scan that writes none" 2
   for m in msgc msgt msgh; do
     hscan "$tmp/a_ok" FAKE_GITLEAKS_MODE=drop_$m

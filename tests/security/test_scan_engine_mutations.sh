@@ -46,6 +46,7 @@ SM33	K	classify	scripts/security/lib/scan_engine.py	'(f.get("source_id"), f.get(
 SM42	K	classify	scripts/security/lib/scan_engine.py	'key = (f.get("RuleID"), h, f.get("source_id"))'	'key = (f.get("RuleID"), "same", f.get("source_id"))'
 SM45	K	validate	scripts/security/lib/scan_engine.py	'    if res.rc == 0:\n        raise EngineError("scanner-report-inconsistent", "rc 0 with needles planted")'	'    if False:\n        raise EngineError("scanner-report-inconsistent", "rc 0 with needles planted")'
 SM41	K	validate	scripts/security/lib/scan_engine.py	'r"^\\d{1,2}:\\d{2}(AM|PM) WRN leaks found: (\\d+)$"'	'r"^(.*)WRN leaks found: (\\d+)$"'
+SM-LT	K	cli	scripts/security/lib/scan_engine.py	'    loose_trees = sorted(o for o, t in types.items() if t == "tree" and o not in seen)'	'    loose_trees = []'
 EOF
 build(){ rm -rf "${tmp:?}/mut"; mkdir -p "$tmp/mut/config"; cp -a "$here/scripts" "$tmp/mut/"; cp -a "$here/config/security" "$tmp/mut/config/"; }
 mutate(){ python3 -I - "$tmp/mut" "$1" "$2" "$3" <<'PY'

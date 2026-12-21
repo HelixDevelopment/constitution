@@ -137,6 +137,12 @@ def k_orphan(r, t):
     r.blob("orphan %s\n" % t)
 
 
+def k_orphantree_name(r, t):
+    # an orphan tree (no commit, no ref reaches it) whose ENTRY NAME is the needle; only wrapping the tree itself shows the name
+    b = r.blob("harmless orphan tree content\n")
+    r.git("mktree", inp=("100644 blob %s\t%s.txt\n" % (b, t)).encode())
+
+
 def k_pathname(r, t):
     r.write("dir/%s.txt" % t, "x\n")
     r.commit("p")
@@ -171,7 +177,7 @@ def k_custom_commit(r, t):
 
 
 KINDS = [("msg", k_msg), ("hdr", k_hdr), ("mergetag", k_mergetag), ("tag", k_tag), ("tagger", k_tagger),
-         ("tagchain", k_tagchain), ("refblob", k_refblob), ("reftree", k_reftree), ("orphan", k_orphan),
+         ("tagchain", k_tagchain), ("refblob", k_refblob), ("reftree", k_reftree), ("orphan", k_orphan), ("orphantree-name", k_orphantree_name),
          ("pathname", k_pathname), ("refname", k_refname), ("enc", k_enc), ("gitlink-blob", k_gitlink_blob),
          ("custom-commit", k_custom_commit)]
 for name, fn in KINDS:
