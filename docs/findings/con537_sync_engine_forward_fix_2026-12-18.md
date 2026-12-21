@@ -1,6 +1,6 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 10
+**Revision:** 11
 **Last modified:** 2026-12-21T16:00:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
@@ -432,4 +432,15 @@ rc model RC-1..RC-4; the reference-tree oracle; expectation register ER-1..ER-9)
 - **M-4.** In s2b1 every hand-built observation comes from the helper `obs_for`; `G` and `K` are added THERE (and in the base dict of
   `test_D3_12_unreliable_shapes_never_compare`), not per call site, and a test-side check asserts that a hand-built observation carries every
   `EXIT0_DIMS` key, so a not-done assertion can never be satisfied by a missing key (an engine missing key stays unsettled by design).
+
+### T0 owed items (placeholders only; no tracker id minted here)
+
+Four §11.4.302 items for the conductor to file. Each has a reproduction line and evidence (path + sha256). Placeholders until the tracker mints ids.
+
+| Placeholder | Reproduction | Evidence | Closure |
+| --- | --- | --- | --- |
+| `CON-PENDING-CON537-DR4A-HIDDEN-REALCHAIN-PREFIX` | real chain, hand skip-worktree, CHAIN leaf-only-deleted, git writes a strict prefix of the target: tip answers done (R5b on X none) | `/mnt/DATA7TB/claude-tmp/plans/rev3_ev/hunt2_tip.txt` ("H1 skipwt leaf-only prefix"), sha256 `bbd352e6274ce1ee48c3844a340954efb5c5662e6b6d576db454ababeb142997` | closed by the T3 RED/GREEN test `test_DR4a_hand_skip_worktree_leaf_only_prefix_is_failed` |
+| `CON-PENDING-CON537-DR4B-REALCHAIN-AGED-RACE` | real chain, aged: the old bytes put back and the parent read-only after the snapshot, `git checkout --detach` exits 0 ("unable to unlink old"): tip answers done (layer 2 `other`) | same file ("H2 P2 ... aged"), same sha256 | closed by `test_DR4b_real_chain_aged_old_bytes_back_ro_parent_is_unsettled` |
+| `CON-PENDING-CON537-STRICT-AUTOCRLF-FALSE-REFUSAL` | real chain, hand skip-worktree, leaf-only-deleted, `core.autocrlf=true`, correct write: tip done, the strict compare answers unsettled (`conv()` -> undecidable). Safe direction | `/mnt/DATA7TB/claude-tmp/plans/rev3_ev/hunt5_tip.txt`, sha256 `a0aae9095a4e0555b6a8e16f52acab09438bacb36960678919e65e515afbf07f` | OPEN. Option: exempt the built-in autocrlf / eol conversion from `conv()` in the strict compare; pinned meanwhile by `test_strict_autocrlf_false_refusal_is_unsettled` |
+| `CON-PENDING-CON537-R31-REMOVAL-OLDBACK-FALSE-DONE` | `rm-f` x HIDE none x OUT `old-back-before-write` x CHAIN present aged, or leaf-only-deleted aged and racy: git exits 0 ("warning: unable to unlink"), the old file stays, the engine answers done (R2b) | `/mnt/DATA7TB/claude-tmp/reviews/con537_design_review3/ev/hunt6_rmleft_tip.txt`, sha256 `99b14398d9bcf9eddcc7a3a2db0bce72ef1798f973d28ca94a4a41346c1148e0` | closed by row R2p (T2b) and the T3 test `test_R31_removal_old_bytes_back_is_unsettled` |
 
