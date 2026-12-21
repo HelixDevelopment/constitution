@@ -66,20 +66,28 @@ expect() { # expect <label> <name> <rc> <RESULT word>
 }
 
 # P1 fast-forward PR head whose badge check fails -> FAIL, exit 1
-repo p1 0 0; R=$T/p1; base=$(g "$R" rev-parse HEAD)
-g "$R" checkout -q -b pr; put "$R" "$BADGE_P" "$(stub "$T/p1.badges.argv" 1)"; head=$(g "$R" rev-parse HEAD)
+# (CON-446: the check script is the BASE's, so the failing check lives on the base here, not in the PR head)
+repo p1 1 0; R=$T/p1; base=$(g "$R" rev-parse HEAD)
+g "$R" checkout -q -b pr; put "$R" pr1.txt pr; head=$(g "$R" rev-parse HEAD)
 prlc p1 --base "$base" --head "$head"
 expect "P1 a failing badge check on a fast-forward PR head refuses" p1 1 FAIL
 if [ "$(row p1 badges)" = FAIL ] && [ "$(row p1 gate-env-allowlist)" = PASS ] && [ "$(cand p1 form)" = fast-forward ] && [ "$(cand p1 candidate)" = "$head" ]; then
   ok "P1 tsv badges=FAIL gate-env-allowlist=PASS; candidate = head (fast-forward)"; else bad "P1 tsv or candidate"; fi
 
+# P1b (CON-446) a PR head that REPLACES the failing check with a passing one is still judged by the base's check
+repo p1b 1 0; R=$T/p1b; base=$(g "$R" rev-parse HEAD)
+g "$R" checkout -q -b pr; put "$R" "$BADGE_P" "$(stub "$T/p1b.badges.weak.argv" 0)"; head=$(g "$R" rev-parse HEAD)
+prlc p1b --base "$base" --head "$head"
+expect "P1b a PR head that weakens the badge check is still refused by the base's check" p1b 1 FAIL
+[ "$(row p1b badges)" = FAIL-check-changed ] && ok "P1b tsv badges=FAIL-check-changed (round 3: the base copy fails, the weakened copy passes: refused, never PASS)" || bad "P1b tsv badges=$(row p1b badges)"
+
 # P2 both checks pass -> PASS; each check got --root <temporary clone> (and --check for badges)
-repo p2 0 0; R=$T/p2; base=$(g "$R" rev-parse HEAD~1)
+repo p2 0 0; R=$T/p2; base=$(g "$R" rev-parse HEAD); put "$R" pr2.txt pr
 prlc p2 --base "$base" --head main
 expect "P2 passing checks on a fast-forward PR head pass" p2 0 PASS
-b_argv=$(cat "$T/p2.badges.argv" 2>/dev/null || true); e_argv=$(cat "$T/p2.envg.argv" 2>/dev/null || true)
-if [[ "$b_argv" == "--root "*"/prlc."*"/c --check" ]] && [ "$e_argv" = "${b_argv% --check}" ] && [ ! -d "${b_argv#--root }" ] 2>/dev/null; then
-  ok "P2 argv recorded (--root <temporary clone> [--check]); the temporary clone is removed"; else bad "P2 argv [$b_argv] [$e_argv]"; fi
+# CON-446 structural: the checks run in the sandbox, which has no write access to the host, so a stub can no longer record its argv
+# in a file outside; the arguments are covered by tests/release/test_con446_structural.sh (S1 and the other cases drive real checks with --root)
+if [ "$(row p2 badges)" = PASS ] && [ "$(row p2 gate-env-allowlist)" = PASS ] && [ ! -d "$T/p2.ev/tmp" ]; then ok "P2 tsv: both rows PASS (staged base closure, sandboxed)"; else bad "P2 tsv rows"; fi
 
 # P3 base moved after the PR branched -> merge candidate with parents base and head; PASS
 repo p3 0 0; R=$T/p3; g "$R" checkout -q -b pr; put "$R" pr.txt "pr"; head=$(g "$R" rev-parse HEAD)
@@ -128,13 +136,15 @@ repo p9 2 0; prlc p9 --base main~1 --head main
 expect "P9 a BLIND (exit 2) check refuses" p9 1 FAIL
 if [ "$(row p9 badges)" = FAIL ]; then ok "P9 tsv badges=FAIL"; else bad "P9 row=$(row p9 badges)"; fi
 
-# P10 a check that dirties the candidate tree refuses
+# P10 a check that tries to dirty the candidate tree: CON-446 structural, the sandbox mounts the clone read-only, so the write fails
+# and the verdict is the check's own (PASS); the worktree-changed row stays as a backstop (it cannot be reached by a sandboxed check)
 repo p10 - -; R=$T/p10
 # shellcheck disable=SC2016 # literal stub line; $2 expands in the stub
 put "$R" "$BADGE_P" "$(stub "$T/p10.badges.argv" 0 'printf x > "$2/leak.txt"')"
+put "$R" "$ENVG_P" "$(stub "$T/p10.envg.argv" 0)"; put "$R" pr10.txt pr
 prlc p10 --base main~1 --head main
-expect "P10 a check that changes the tree refuses" p10 1 FAIL
-if grep -q 'drift checks changed the clone working tree' "$T/p10.out"; then ok "P10 changed tree named"; else bad "P10"; fi
+expect "P10 a sandboxed check cannot change the tree (write refused, tree clean)" p10 0 PASS
+if ! grep -q 'drift checks changed the clone working tree' "$T/p10.out"; then ok "P10 no changed tree"; else bad "P10"; fi
 
 # P11 the merge candidate, not the PR head, is checked: base adds a failing check after the PR
 # branched; the PR head alone has no such script, the merged tree does
@@ -153,7 +163,7 @@ after=$(snap)
 if [ "$RC" -eq 0 ] && [ "$before" = "$after" ]; then ok "P12 --repo unchanged (refs, config, objects, status)"; else bad "P12 rc=$RC"; diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | sed 's/^/    | /' || true; fi
 
 # P13 --form merge-commit on a fast-forwardable PR still builds and checks a merge commit
-repo p13 0 0; R=$T/p13; prlc p13 --base main~1 --head main --form merge-commit
+repo p13 0 0; R=$T/p13; put "$R" pr13.txt pr; prlc p13 --base main~1 --head main --form merge-commit
 expect "P13 --form merge-commit builds a merge candidate" p13 0 PASS
 if [ "$(cand p13 form)" = merge-commit ]; then ok "P13 form merge-commit"; else bad "P13 form=$(cand p13 form)"; fi
 
@@ -170,11 +180,14 @@ if grep -qF "drift-check library not found: $T/p14nolib/lib/landing_drift_checks
 # only the ref check can see it (pairs the PR binding LDC_REF=HEAD; the lander's D11 covers its own)
 repo p15 - -; R=$T/p15
 # shellcheck disable=SC2016 # literal stub line; $2 and $c expand in the stub
-put "$R" "$BADGE_P" "$(stub "$T/p15.badges.argv" 0 'cd "$2" && c=$(git commit-tree "HEAD^{tree}" -p HEAD -m moved) && git update-ref --no-deref HEAD "$c"')"
+put "$R" "$BADGE_P" "$(stub "$T/p15.badges.argv" 0 'cd "$2" && c=$(git -c user.name=t -c user.email=t@t commit-tree "HEAD^{tree}" -p HEAD -m moved) && git update-ref --no-deref HEAD "$c"')"
 prlc p15 --base main~1 --head main
-expect "P15 a candidate moved during the checks refuses" p15 1 FAIL
-if grep -q 'landing candidate moved while the drift checks ran' "$T/p15.out" && ! grep -q 'drift checks changed the clone working tree' "$T/p15.out" \
-   && [ "$(row p15 badges)" = PASS ]; then ok "P15 the move is named; the tree stayed clean; the check itself passed"
+# CON-446 structural: the sandbox mounts C/.git read-only (a purpose-built git dir), so the stand-in cannot move HEAD; the candidate-moved
+# row remains a backstop for a move made from outside the sandbox
+put "$R" "$ENVG_P" "$(stub "$T/p15.envg.argv" 0)"; put "$R" pr15.txt pr
+prlc p15 --base main~1 --head main
+expect "P15 a check cannot move the candidate (git dir read-only in the sandbox)" p15 0 PASS
+if ! grep -q 'landing candidate moved' "$T/p15.out" && [ "$(row p15 badges)" = PASS ]; then ok "P15 the candidate did not move"
 else bad "P15"; sed 's/^/    | /' "$T/p15.out"; fi
 
 # L1 real checks on a clone of this repository's HEAD (host-only gate-logic evidence)

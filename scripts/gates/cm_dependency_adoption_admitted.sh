@@ -17,6 +17,25 @@
 #   DAA-A6  NEGATIVE CONTROL: a VERIFIED entry mapped to a recorded
 #                        gap, with a sweep result present, IS
 #                        ADMITTED                                    (RUNTIME)
+#   DAA-A7  the sweep result is FRESH: the gate runs the real sweep
+#                        itself into a scratch path (no tracked copy
+#                        exists) and the result's fingerprint equals the
+#                        sweep's own current fingerprint; BLIND when the
+#                        sweep cannot be run                         (RUNTIME)
+#   DAA-A7b GOLDEN-BAD : a forged ALLOW (made-up fingerprint) and a
+#                        one-character-tampered fingerprint are refused
+#                        when the current fingerprint is demanded    (RUNTIME)
+#   DAA-A7c NEGATIVE CONTROL: ALLOW + the exact current fingerprint
+#                        IS ADMITTED                                 (RUNTIME)
+#
+# ── Where the sweep result comes from (round mainfix, 2026-12-21) ───────────
+# scripts/gates/wiring_sweep_result.tsv is NOT tracked any more (untracked and
+# ignored): a result is the measurement of one tree state and a tracked copy was
+# stale after the next gate edit. This gate PRODUCES its own result with
+# lib/wiring_sweep_precondition.sh `wiring_sweep_produce` (the real sweep,
+# explicit --result into its private scratch directory) and judges it against the
+# sweep's own --fingerprint. --sweep <path> still lets a caller supply a result;
+# it is then judged against the same live fingerprint, never trusted as it is.
 #
 # ── Why A4 insists the covering rule is NAMED ───────────────────────────────
 # A bare rejection tells the proposer nothing and invites the restatement
@@ -34,8 +53,9 @@
 # decision unenforceable by accident rather than by design (§11.4.201(1)).
 #
 # Usage : cm_dependency_adoption_admitted.sh [--gaps <tsv>] [--sweep <path>]
+#         (no --sweep: the gate runs the sweep itself, about half a minute)
 # Output: CN-VERDICT / CN-SUMMARY. Exit 0 only when nothing FAILed or was BLIND.
-# Deps  : POSIX sh, grep, mktemp. Read-only w.r.t. the repository.
+# Deps  : POSIX sh, grep, mktemp, plus bash and awk (the gate runs the bash wiring sweep). Read-only w.r.t. the repository.
 # =============================================================================
 
 set -u
@@ -45,7 +65,8 @@ SELF_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 REPO=$(CDPATH='' cd -- "$SELF_DIR/../../.." && pwd)
 DR="$SELF_DIR/lib/dependency_register.sh"
 GAPS="$SELF_DIR/uncovered_capability_gaps.tsv"
-SWEEP="$SELF_DIR/wiring_sweep_result.tsv"
+SWEEP=''
+SWEEP_SCRIPT="$SELF_DIR/cm_unreferenced_gate_bound_or_retired.sh"
 
 while [ $# -gt 0 ]; do
     case $1 in
@@ -69,6 +90,22 @@ cn_reset
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/cm_daa.XXXXXX") || exit 2
 # shellcheck disable=SC2064
 trap "rm -rf '$TMP'" EXIT INT TERM
+# shellcheck disable=SC1091
+. "$SELF_DIR/lib/wiring_sweep_precondition.sh"
+
+# --- the fresh sweep result (A7 judges it; A6 may use it) ----------------------
+# Produced into the private TMP, never into the tree. A failure is kept as a
+# reason and reported by A7 as BLIND, never read as a clean tree.
+FRESH="$TMP/fresh_sweep.tsv"
+FRESH_FP=''
+FRESH_WHY=''
+if [ -n "$SWEEP" ]; then
+    FRESH=$SWEEP
+    FRESH_FP=$("$SWEEP_SCRIPT" --fingerprint 2>"$TMP/fp.err") || FRESH_WHY="the sweep gave no fingerprint: $(head -c 300 "$TMP/fp.err" 2>/dev/null)"
+else
+    FRESH_FP=$(wiring_sweep_produce "$SWEEP_SCRIPT" "$FRESH" 2>"$TMP/produce.err") || FRESH_WHY=$(head -c 400 "$TMP/produce.err" 2>/dev/null)
+fi
+[ -n "$FRESH_FP" ] || [ -n "$FRESH_WHY" ] || FRESH_WHY='the sweep printed an empty fingerprint'
 
 # --- A0 -----------------------------------------------------------------------
 a0=0
@@ -110,8 +147,9 @@ OKSWEEP="$TMP/sweep_ok.txt"
 # sweep began reporting UNBOUND gates, A6 would refuse for a reason that has
 # nothing to do with what A6 asserts (§11.4.201(1) — a fixture that cannot
 # distinguish the property under test from unrelated tree state).
-if [ -s "$SWEEP" ] && [ "$(awk -F'\t' '$1=="sweep-verdict"{print $2; exit}' -- "$SWEEP" 2>/dev/null)" = "ALLOW" ]; then
-    cp "$SWEEP" "$OKSWEEP"
+if [ -z "$FRESH_WHY" ] && [ -s "$FRESH" ] && [ "$(awk -F'\t' '$1=="sweep-verdict"{print $2; exit}' -- "$FRESH" 2>/dev/null)" = "ALLOW" ] \
+   && wiring_sweep_precondition "$FRESH" "$FRESH_FP" 2>/dev/null; then
+    cp "$FRESH" "$OKSWEEP"
 else
     printf 'sweep-verdict\tALLOW\t2026-01-01T00:00:00Z\tunbound=0\ntree-fingerprint\tdeadbeef\tgates=0\tseams=0\n' > "$OKSWEEP"
 fi
@@ -175,6 +213,44 @@ if [ "$rc" -eq 0 ]; then
     cn_pass DAA-A6-MAPPED-ADMITTED "a VERIFIED dependency mapped to a recorded gap, with a sweep result present, IS admitted: $out"
 else
     cn_fail DAA-A6-MAPPED-ADMITTED "an admissible dependency was refused (rc=$rc): $out — the gap map has degenerated into 'adopt nothing, ever' by accident rather than by the D-1 decision"
+fi
+
+# --- A7 the sweep result is FRESH ----------------------------------------------
+if [ -n "$FRESH_WHY" ]; then
+    cn_blind DAA-A7-SWEEP-RESULT-FRESH "the sweep could not be run or gave no fingerprint, so freshness cannot be judged — adoption is refused, never read as 'no findings' (§11.4.201(6)): $FRESH_WHY"
+else
+    pre=$(wiring_sweep_precondition "$FRESH" "$FRESH_FP" 2>&1); prc=$?
+    if [ "$prc" -eq 0 ]; then
+        cn_pass DAA-A7-SWEEP-RESULT-FRESH "the gate judged a result produced by the sweep (its own run, or the --sweep result it was given; no tracked copy); the result's fingerprint equals the sweep's current fingerprint ($FRESH_FP) and its verdict is ALLOW"
+    elif printf '%s' "$pre" | grep -q 'sweep_verdict_REFUSE'; then
+        cn_pass DAA-A7-SWEEP-RESULT-FRESH "the gate judged a result produced by the sweep (its own run, or the --sweep result it was given; no tracked copy); the result is FRESH (fingerprint $FRESH_FP matches) and its verdict is REFUSE, which is the sweep's honest finding about this tree"
+    else
+        cn_fail DAA-A7-SWEEP-RESULT-FRESH "a result produced a moment ago does not satisfy the freshness predicate: $pre"
+    fi
+
+    # A7b golden-bad: forged and tampered fingerprints, with the current one demanded.
+    printf 'sweep-verdict\tALLOW\t2026-01-01T00:00:00Z\tunbound=0\ntree-fingerprint\tdeadbeef\tgates=0\tseams=0\n' > "$TMP/forged.tsv"
+    _last=${FRESH_FP#"${FRESH_FP%?}"}; if [ "$_last" = a ]; then _swap=b; else _swap=a; fi
+    printf 'sweep-verdict\tALLOW\t2026-01-01T00:00:00Z\tunbound=0\ntree-fingerprint\t%s%s\tgates=0\tseams=0\n' "${FRESH_FP%?}" "$_swap" > "$TMP/tampered.tsv"
+    ok_b=1; why_b=''
+    for f in forged tampered; do
+        out=$(sh "$DR" adopt "$REG" fx-verified-mapped "$GAPS" "$TMP/$f.tsv" "$FRESH_FP" 2>&1); rc=$?
+        if [ "$rc" -eq 0 ] || ! printf '%s' "$out" | grep -q 'DIFFERENT tree state'; then ok_b=0; why_b="$why_b $f(rc=$rc)"; fi
+    done
+    if [ "$ok_b" -eq 1 ]; then
+        cn_pass DAA-A7b-FORGED-FINGERPRINT-REFUSED "a hand-written ALLOW with a made-up fingerprint and one with a one-character-tampered fingerprint are both refused as stale or forged when the current fingerprint is demanded"
+    else
+        cn_fail DAA-A7b-FORGED-FINGERPRINT-REFUSED "a forged or tampered result was not refused with the DIFFERENT-tree-state reason:$why_b — a stale ALLOW would satisfy FR-021"
+    fi
+
+    # A7c negative control: the fingerprint check is not refuse-everything.
+    printf 'sweep-verdict\tALLOW\t2026-01-01T00:00:00Z\tunbound=0\ntree-fingerprint\t%s\tgates=0\tseams=0\n' "$FRESH_FP" > "$TMP/exact.tsv"
+    out=$(sh "$DR" adopt "$REG" fx-verified-mapped "$GAPS" "$TMP/exact.tsv" "$FRESH_FP" 2>&1); rc=$?
+    if [ "$rc" -eq 0 ]; then
+        cn_pass DAA-A7c-EXACT-FINGERPRINT-ADMITTED "an ALLOW result carrying exactly the current fingerprint IS admitted: $out"
+    else
+        cn_fail DAA-A7c-EXACT-FINGERPRINT-ADMITTED "a result with the exact current fingerprint was refused (rc=$rc): $out — the fingerprint check has degenerated into refuse-everything"
+    fi
 fi
 
 cn_summary "$GATE_ID"

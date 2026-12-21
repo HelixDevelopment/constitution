@@ -54,8 +54,8 @@ M = [
     # round hdr_v2_r1 F1: the group forms of the guard (os.kill of a negative pid, os.killpg of a tagged leader, os.killpg of a group <= 1)
     ("RVR2_kill_negative_pid_decided_by_leader_tag", R, '        if tagged(pid):\n            rec("real", pid, sig)', '        if tagged(abs(pid)):\n            rec("real", pid, sig)', "selftest"),
     ("RVR3_killpg_group_le1_falls_through_to_member_scan", R, '            rec("refused-pg", pg, sig)\n            return\n', '            rec("refused-pg", pg, sig)\n', "selftest"),
-    ("RVR3c_killpg_tagged_leader_signals_whole_group", R, '    def killpg(pg, sig):\n        if pg <= 1:',
-     '    def killpg(pg, sig):\n        if pg > 1 and tagged(pg):\n            rec("real", pg, sig)\n            return real_kill(-pg, sig)\n        if pg <= 1:', "selftest"),
+    ("RVR3c_killpg_tagged_leader_signals_whole_group", R, "_GP_TAIL = r\'\'\'        if pg <= 1:\n",
+     "_GP_TAIL = r\'\'\'        if pg > 1 and tagged(pg):\n            rec(\"real\", pg, sig)\n            return real_kill(-pg, sig)\n        if pg <= 1:\n", "selftest"),
     # round hdr_v2_r1 F2: the VALUE of SR_KILLREC passed to the probes, and the control record FILE (missing = blind)
     ("RVR4_py_killrec_wrong_value", T, '            env["SR_KILLREC"] = os.environ["SR_KILLREC"]', '            env["SR_KILLREC"] = os.environ["SR_KILLREC"] + ".x"', "fullrun"),
     ("RVR7_control_record_missing_is_not_blind", R, '    return killrec_blind(path.read_text().splitlines() if path.exists() else [])',
@@ -78,7 +78,7 @@ M = [
      '        return dict({k: v for k, v in tag_env_for(env, base, tag).items() if k != "SR_KILLREC" or tag.startswith("srmut_control")}, TMPDIR=str(t))', "fullrun"),
     # round hdr_v2_r2: the recorder and the tables (every shim mutant here is one that cannot reach a real signal: the shim child aborts before any call)
     ("RS1_shim_posix_kill_not_replaced", R, '_so.kill = _s_kill("os.kill"); _spx.kill = _s_kill("posix.kill")', '_so.kill = _s_kill("os.kill")', "selftest"),
-    ("RS2_shim_posix_killpg_not_replaced", R, '_so.killpg = _s_killpg("os.killpg"); _spx.killpg = _s_killpg("posix.killpg")', '_so.killpg = _s_killpg("os.killpg")', "selftest"),
+    ("RS2_shim_posix_killpg_not_replaced", R, '_so.killpg = _s_killpg("os.killpg"); _spx.killpg = _s_killpg("posix.killpg")', '_so.killpg = _s_killpg("os.killpg")', "selftest"),  # killpg-gate:allow mutant text naming the shim installation line of the mutations runner source; the shim delivers nothing and the mutant runs only the selftest
     ("RS7_signalled_blind_to_zombies", R, '    return f is None or f[0] in ("Z", "X") or int(f[2]) != leader', '    return f is None or int(f[2]) != leader', "selftest"),
     ("RS8_one_subreaper_context", R, 'CONTEXTS = (False, True)', 'CONTEXTS = (False,)', "selftest"),
     ("RS10_signals_only_sigterm", R, 'SIGS = (15, 9)', 'SIGS = (15,)', "selftest"),

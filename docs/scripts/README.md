@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 33
-**Last modified:** 2026-12-20T14:27:06Z
+**Revision:** 34
+**Last modified:** 2026-12-21T07:20:25Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -929,6 +929,7 @@ NOT follow the `4 = SKIP` convention.
 | [scanner_gate_false_positive_repairs_test](scanner_gate_false_positive_repairs_test.md) | A cross-gate behaviour suite (622 lines) that exercises a set of scanner-class gates against crafted trees and requires both directions to hold: - **golden-bad** — a planted defect must still produce a FAIL; - **golden-good** — a clean tree must still PASS (no false-positive refusal); - **determinism x3** — three runs over the same tree produce identical output; - **read-only** — the scanned tree is byte-identical after six runs. |
 | [suite_verdict_set_check](suite_verdict_set_check.md) | Given a suite's captured stdout and its exit code, asserts that the suite's reporting channel agrees with its exit status. |
 | [test_289_clause_d_not_overbroad](test_289_clause_d_not_overbroad.md) | A two-sided guard on §11.4.289 clause (D) (a live-labelled result must carry machine fields proving a real target). |
+| [test_adoption_sweep_fresh](test_adoption_sweep_fresh.md) | Proves the adoption gate produces its own fresh wiring-sweep result (no tracked copy) and refuses a stale, forged or fingerprint-less one. |
 | [test_wiring_sweep_precondition](test_wiring_sweep_precondition.md) | A behaviour test (not a static check) for the *wiring-sweep precondition* predicate. |
 
 ## Link hygiene
@@ -1311,6 +1312,8 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [label-sync-subagent-stop](label-sync-subagent-stop.md)
 - [land_vehicle](land_vehicle.md)
 - [landing_drift_checks](landing_drift_checks.md)
+- [ldc_judge](ldc_judge.md)
+- [ldc_sandbox](ldc_sandbox.md)
 - [lib_calibrate_rows](lib_calibrate_rows.md)
 - [lib_decide](lib_decide.md)
 - [lib_keys](lib_keys.md)

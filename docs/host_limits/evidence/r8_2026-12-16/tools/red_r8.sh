@@ -9,6 +9,7 @@
 # mutates, which the base does not have).
 # Exit: 0 when the tree was built and every suite ran (RED suites are expected to fail), 2 on a setup error.
 set -u
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 wt="${1:?worktree}"; out="${2:?out dir}"; base="${3:-48000edf}"
 [ ! -e "$out" ] || { echo "out dir exists: $out"; exit 2; }
 mkdir -p "$out" && out="$(cd "$out" && pwd)" || exit 2   # absolute: every suite runs in $tree, so a relative TMPDIR broke mktemp (attempt 1)
