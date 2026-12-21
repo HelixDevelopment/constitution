@@ -118,13 +118,13 @@ def part1():
 
 
 MUTANTS = [
-    ("T01", "unknown value is not fail-closed", "    if any(o.get(k) not in vals for k, vals in EXIT0_DIMS.items()):\n        return \"unsettled\"\n", "    pass\n"),
-    ("T02", "in_a=False is not done", 'return "done" if o["in_a"] is False else "unsettled"', 'return "unsettled"'),
+    ("T01", "unknown value is not fail-closed", "    if any(o.get(k) not in vals for k, vals in EXIT0_DIMS.items()):\n        return \"unsettled\", \"DOMAIN\"\n", "    pass\n"),
+    ("T02", "in_a=False is not done", 'return ("done", "NOT-AFFECTED") if o["in_a"] is False else ("unsettled", "IN-A-INVALID")', 'return "unsettled", "IN-A-INVALID"'),
     ("T03", "R6 racy/no conversion resolved by the R5/R7 target-blob compare (S2a review F1)",
-     '        return "compare-pre"\n    return "unsettled"',
-     '        return "compare"\n    return "unsettled"'),
+     '        return "compare-pre", prefix + "R6"\n    return "unsettled", prefix + "R6"',
+     '        return "compare", prefix + "R6"\n    return "unsettled", prefix + "R6"'),
     ("T20", "missing X read as none (F4/RV01)", "o.get(k) not in vals for k, vals in EXIT0_DIMS.items()", "o.get(k, vals[0]) not in vals for k, vals in EXIT0_DIMS.items()"),
-    ("T21", "in_a other than False is done (F3)", 'return "done" if o["in_a"] is False else "unsettled"', 'return "done"'),
+    ("T21", "in_a other than False is done (F3)", 'return ("done", "NOT-AFFECTED") if o["in_a"] is False else ("unsettled", "IN-A-INVALID")', 'return "done", "NOT-AFFECTED"'),
     ("T22", "unsettled verdict resolved by the outcome (F4/RV04)", 'layer2_verdict(outcome) if verdict == "compare" else verdict', 'layer2_verdict(outcome) if verdict != "done" else verdict'),
     ("T05", "racy-first sub-reason (F-B2 reversed)", 'return "over" if over else "nots" if not usable else "racy" if racy else None',
      'return "over" if over else "racy" if racy else "nots" if not usable else None'),

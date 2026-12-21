@@ -2645,9 +2645,14 @@ def exit_zero_write_unfinished(r, repo, target, recs, pre_index):
 # S2b step 1 (design review): H of a path is h_effective(), read from the tag AFTER the write and only when sparse checkout
 # is in force (sparse_in_force); the rows R3b, R4f and R3c use that H, never the tag before the write.
 EXIT0_DIMS = {"P": ("absent", "f", "x", "l", "g"), "T": ("absent", "f", "x", "l", "g"),
-              "W": ("absent", "f", "x", "l", "d", "o", "u", "blocked"), "Q": ("real", "symlink", "nondir", "unreadable"),
+              "W": ("absent", "f", "x", "l", "d", "o", "u", "blocked"),
+              "Q": ("real", "symlink", "nondir", "unreadable", "missing"),
               "I": ("same", "changed", "none", "unreliable"), "H": ("normal", "skip-worktree", "assume-unchanged", "unknown"),
-              "X": ("none", " M", " T", " D", "??"), "C": ("yes", "no")}
+              "X": ("none", " M", " T", " D", "??"), "C": ("yes", "no"),
+              # CON-537 structural replacement (design rev 3.1): Q=missing is a value of the table (EQ-1, MISSING_DEVIATIONS); G is the
+              # D1 guard (pass: a sparse-checkout path whose parent git never created), K says whether git status can be trusted as
+              # content evidence for the path (the RAW post-write index tag: none, hidden, unknown). A missing key is unsettled.
+              "G": ("pass", "fail"), "K": ("none", "hidden", "unknown")}
 _FXL = ("f", "x", "l")
 # Ordered rows (name, {dimension: allowed values or "=P"/"=T" (equals that observed class)}, verdict); first match wins,
 # a dimension not named is a wildcard. "compare" = layer 2 must decide; "r6" = the R6 rows (unsettled for every sub-reason until S2b).
@@ -2669,12 +2674,28 @@ EXIT0_TABLE = (
     ("R3a", {"T": _FXL, "W": ("absent",), "H": ("normal",)}, "failed"),
     ("R3b", {"T": _FXL, "W": ("absent",), "H": ("skip-worktree",)}, "done"),
     ("R3c", {"T": _FXL, "W": ("absent",), "H": ("unknown",)}, "unsettled"),
+    # R5h (DR-1, O-7 A: every Q): a path that stays hidden after the write (or whose tag read did not answer) is invisible to git
+    # status, so X says nothing about its bytes: only byte equality with the target blob may say done (compare-strict).
+    ("R5h", {"T": _FXL, "W": "=T", "I": ("changed", "none"), "K": ("hidden", "unknown")}, "compare-strict"),
     ("R5a", {"T": _FXL, "W": "=T", "I": ("changed",), "X": (" M", " T")}, "compare"),
     ("R5b", {"T": _FXL, "W": "=T", "I": ("changed",)}, "done"),
     ("R6", {"I": ("unreliable",)}, "r6"),
     ("R7a", {"T": _FXL, "W": "=T", "I": ("none",), "X": (" M", " T")}, "compare"),
     ("R7b", {"T": _FXL, "W": "=T", "I": ("none",)}, "done"),
     ("R8", {}, "unsettled"),
+)
+
+
+# EQ-1 (design rev 3.1): for an observation with Q = missing the verdict is the verdict of the same observation with Q = real,
+# unless it matches one of these declared deviations, first match wins. Every deviation maps to unsettled and must change at least
+# one state against EQ-1 (a dead deviation fails the suite). MD-I is table level only (the builder never emits unreliable for a
+# missing chain; it stays as a fail-closed guard).
+MISSING_DEVIATIONS = (
+    ("MD-I", {"I": ("unreliable",)}, "unsettled"),
+    ("MD-H", {"W": ("absent",), "T": ("f", "x", "l", "g"), "H": ("skip-worktree",), "G": ("fail",)}, "unsettled"),
+    ("MD-A", {"W": ("absent",), "T": ("f", "x", "l", "g"), "H": ("normal",)}, "unsettled"),
+    ("MD-RM", {"T": ("absent",), "W": _FXL}, "unsettled"),
+    ("MD-GL", {"T": ("g",), "W": _FXL}, "unsettled"),
 )
 
 
@@ -2704,28 +2725,41 @@ def exit0_first_row(o, table=None):
 
 
 def exit0_path_verdict(o, table=None):
-    """done / failed / unsettled / compare for one affected path. Optional keys of o: cmap (apply M first; unknown M
-    makes a dependent path unsettled), in_a=False (not an affected path: done; any other non-True value unsettled), sub and
-    conv (R6, read by no rule yet). A value outside its domain, or a missing one, is unsettled (fail closed); so is
-    Q="missing" (S1 emits it; the note says it changes no verdict, but the domain has four Q values and the safe answer is unsettled)."""
+    """done / failed / unsettled / compare / compare-strict for one affected path. See exit0_path_verdict_rule."""
+    return exit0_path_verdict_rule(o, table)[0]
+
+
+def exit0_path_verdict_rule(o, table=None):
+    """(verdict, rule) for one affected path. Optional keys of o: cmap (apply M first; unknown M makes a dependent path
+    unsettled), in_a=False (not an affected path: done; any other non-True value unsettled), sub and conv (R6). A value outside
+    its domain, or a missing one (G and K included, no default), is unsettled (fail closed). Q = missing (EQ-1): the first
+    matching MISSING_DEVIATIONS row decides (rule MD-*), else the observation is evaluated with Q = real (rule EQ1:<row>). The
+    rule names the table row, the deviation or the reason, for the trace."""
     if "in_a" in o and o["in_a"] is not True:
-        return "done" if o["in_a"] is False else "unsettled"  # only a real False is "not an affected path" (None, 0, "" fail closed)
+        return ("done", "NOT-AFFECTED") if o["in_a"] is False else ("unsettled", "IN-A-INVALID")  # only a real False is "not an affected path" (None, 0, "" fail closed)
     if "cmap" in o:
         o = dict(o, **{k: apply_class_map(o.get(k), o["cmap"]) for k in "PTW" if o.get(k) in ("x", "l")})
     if any(o.get(k) not in vals for k, vals in EXIT0_DIMS.items()):
-        return "unsettled"
+        return "unsettled", "DOMAIN"
+    prefix = ""
+    if o["Q"] == "missing":
+        for name, cond, verdict in MISSING_DEVIATIONS:
+            if all(o[k] in want for k, want in cond.items()):
+                return verdict, name
+        o, prefix = dict(o, Q="real"), "EQ1:"
     i = exit0_first_row(o, table)
     v = "unsettled" if i is None else (EXIT0_TABLE if table is None else table)[i][2]
+    rule = "NOROW" if i is None else (EXIT0_TABLE if table is None else table)[i][0]
     if v != "r6":
-        return v
+        return v, prefix + rule
     # R6 (S2b, design review D2/D3): only a racy identity with NO configured filter program, a target file (f, x, l) and a work-tree
     # regular file or executable asks for the compare against the PRE-write entry (compare_pre_verdict, its own resolver);
     # every other sub-reason (over the bound, no usable timestamps, a filter program that could run, any other class) stays
     # unsettled. It must never use the R5/R7 target-blob resolution: a file the write left old would compare "other" and read
     # as done (S2a review F1).
     if o.get("sub") == "racy" and o.get("conv") is False and o["T"] in _FXL and o["W"] in ("f", "x"):
-        return "compare-pre"
-    return "unsettled"
+        return "compare-pre", prefix + "R6"
+    return "unsettled", prefix + "R6"
 
 
 def layer2_verdict(outcome):
@@ -2733,8 +2767,16 @@ def layer2_verdict(outcome):
     return {"equal": "done", "prefix": "failed", "other": "done", "undecidable": "unsettled"}.get(outcome, "unsettled")
 
 
+def layer2_verdict_strict(outcome):
+    """R5h resolver (hidden or tag-unknown path): only byte equality with the target blob says done; a strict prefix is failed;
+    `other` is NOT done (X is blind, so a foreign edit cannot be told from a wrong write), and neither is `pre`, `undecidable` or anything else."""
+    return {"equal": "done", "prefix": "failed"}.get(outcome, "unsettled")
+
+
 def exit0_resolve(verdict, outcome):
-    """A path verdict with `compare` resolved by its layer-2 outcome; other verdicts pass through."""
+    """A path verdict with `compare` (or `compare-strict`) resolved by its layer-2 outcome; other verdicts pass through."""
+    if verdict == "compare-strict":
+        return layer2_verdict_strict(outcome)
     return layer2_verdict(outcome) if verdict == "compare" else verdict
 
 
@@ -2892,14 +2934,27 @@ def compare_pre_verdict(ctx, abs_b, p, o, pre_ent, t_ent, pre_head, target, budg
     return "unsettled"
 
 
-def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags, pre_head=None):
+_UNREAD = object()  # tags_before not supplied (a direct call): the single read after the status is the whole union
+
+
+def k_of_tags(reads, p):
+    """K of path ``p`` from the raw post-write tag reads ``reads`` (each the {path: tag} dict of hidden_index_paths, or None =
+    the read did not answer): unknown if any read did not answer, else hidden if any read carries a tag for ``p`` (S, s or any
+    lower-case tag), else none. K says whether git status can be trusted as content evidence for the path; it is NOT h_effective."""
+    if any(t is None for t in reads):
+        return "unknown"
+    return "hidden" if any(p in t for t in reads) else "none"
+
+
+def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags, pre_head=None, trace=None, tags_before=_UNREAD):
     """{"verdict": done | failed | unsettled, "path": first path that decided} for a write git ended with exit 0, by the
     decision table over EVERY path the write had to change (the affected set of the pre-write snapshot), not only the
     paths 'git status' lists. Observations (design note section 4): P, T from the pre-write index and the target tree
     (class map applied), W and the post-walk by the no-follow walk now, Q the pre-write parent chain, I the leaf identity
     against the snapshot, X the status record, H from the tags AFTER the write (h_effective, with the sparse guard), C the
     ancestor the target changes. D1: Q=missing becomes real only for a skip-worktree path (guarded) whose parent is still missing; for a REMOVAL Q=missing
-    becomes real when the chain was missing BEFORE the write (WH-1, WH-1R, WH-1R2: the leaf is absent or a directory), and for a blocked path when the target itself put the blocker there. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None."""
+    becomes real when the chain was missing BEFORE the write (WH-1, WH-1R, WH-1R2: the leaf is absent or a directory), and for a blocked path when the target itself put the blocker there. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None. ``trace`` (tests only; production never passes it): a list that receives one
+    (path, observation, raw tags read, layer-2 outcome, verdict, rule) per affected path, a pure side output."""
     bad = {"verdict": "unsettled", "path": None}
     if pre_snap is None or pre_index is None:
         return bad
@@ -2919,6 +2974,10 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
     for xy, p in recs:
         xs[p.encode("utf-8", "surrogateescape")] = xy
     ctx = Exit0Ctx(r, repo)
+    # K reads the RAW post-write tags TWICE and takes the union (never one read): once before git status ran (``tags_before``, taken
+    # by write_settled; a direct call without it has only the second read) and once now, after it. A bit git status could not see
+    # and that was cleared in between, or one set in between, still gives K = hidden (a strict compare, never a wider done).
+    reads = [ctx.post_tags()] if tags_before is _UNREAD else [tags_before, ctx.post_tags()]
     budget = [BLOB_COMPARE_MAX]
     verdicts, pending = {}, []
     for p in affected:
@@ -2950,43 +3009,34 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
             anc = fs_blocking_ancestor(abs_b, p)
             ae = tents.get(anc) if anc in aset else None
             o["C"] = "yes" if ae is not None and entry_class(ae[0], cmap) in ("f", "x", "l", "g") else "no"
-            if o["Q"] == "missing" and o["C"] == "yes":
-                o["Q"] = "real"  # WH-1 class: the chain was missing and the target itself put a file or link there (R0 reads Q=real)
+        # Structural replacement (design rev 3.1): the builder emits the RAW observations. Q is the pre-write chain as measured (missing
+        # included); the table decides what a missing chain means (EQ-1, MISSING_DEVIATIONS), no mapping happens here. H keeps
+        # its h_effective meaning and is read only for a missing target leaf; G and K are read for every path.
+        o["G"] = "pass" if post["q"] == "missing" and (p not in pmap or (pre_tags is not None and pre_tags.get(p) == b"S")) else "fail"
+        o["K"] = k_of_tags(reads, p)
         if o["W"] == "absent" and o["T"] in ("f", "x", "l", "g"):
             tags = ctx.post_tags()
-            h = h_effective(tags, p, ctx.sparse())
-            if o["Q"] == "missing" and h == "skip-worktree" and post["q"] == "missing" and (
-                p not in pmap or (pre_tags is not None and pre_tags.get(p) == b"S")
-            ):
-                o["Q"] = "real"  # D1: a sparse-checkout path whose parent git never created; any other Q=missing stays unsettled
-            o["H"] = h
-        elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":
-            # D1 for a REMOVAL (CON-537 whole-range review WH-1 and round 2 WH-1R, class "a correct write reported failed"):
-            # the parent chain was missing BEFORE the write, so the old file was not on disk; it is absent now (W=absent), so
-            # the write left nothing old (a removal fails only by leaving the file, W != absent): the path is absent as the
-            # target wants it (row R2a). Whether the parent is still missing or the write itself created it (the target adds a
-            # sibling in the same directory) does not matter: a parent created by anyone else cannot bring the old file back
-            # without W != absent. Sparse checkout (the skip-worktree tag) is only one way to get here; a directory the user
-            # deleted first is another. A pre-write chain that was anything but missing keeps its own Q (unsettled when unreadable).
-            # W=d (CON-537 round 3, WH-1R2): the leaf is a DIRECTORY the write created (the target turned the removed file into a
-            # directory that holds a file git did write); a directory cannot be the old file, so the row for a changed leaf (R2b)
-            # reads done, as it already does for a pre-write chain that was real. W=f, x, l, blocked, u, o stay unmapped: a file,
-            # a link or an unreadable leaf at the removed path may be the old content, and those rows keep their own answer.
-            o["Q"] = "real"
+            o["H"] = h_effective(tags, p, ctx.sparse())
         if o["I"] == "unreliable" and o.get("sub") == "racy":
             o["conv"] = ctx.conv()
-        v = exit0_path_verdict(o)
-        if v == "compare":
-            v = layer2_verdict(layer2_outcome(ctx, abs_b, p, tents[p][1], tents, budget)) if p in tents else "unsettled"
+        v, rule = exit0_path_verdict_rule(o)
+        outcome = None
+        if v in ("compare", "compare-strict"):
+            outcome = layer2_outcome(ctx, abs_b, p, tents[p][1], tents, budget) if p in tents else None
+            v = exit0_resolve(v, outcome)
         elif v == "compare-pre":
-            pending.append((p, o, pre_ent, t_ent))
+            pending.append((p, o, pre_ent, t_ent, rule, reads))
             continue
         verdicts[p] = v
+        if trace is not None:
+            trace.append((p, dict(o), [None if t is None else t.get(p) for t in reads], outcome, v, rule))
     attr_done = dict(
         (p, p not in aset or verdicts.get(p) == "done") for p in set(tents) | aset if os.path.basename(p) == b".gitattributes"
     )
-    for p, o, pre_ent, t_ent in pending:
+    for p, o, pre_ent, t_ent, rule, reads_p in pending:
         verdicts[p] = compare_pre_verdict(ctx, abs_b, p, o, pre_ent, t_ent, pre_head, target, budget, attr_done)
+        if trace is not None:
+            trace.append((p, dict(o), [None if t is None else t.get(p) for t in reads_p], None, verdicts[p], rule))
     return exit0_aggregate([(p, verdicts[p]) for p in affected])
 
 
@@ -3016,6 +3066,7 @@ def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None, pre_snap
         # are not shown by that read: a limit (stated), on the owed list.
         if op == "stage-pin":
             return True
+        tags_before = hidden_index_paths(r, repo, final=True) if pre_snap is not None else None  # K: the first of two raw tag reads, before git status
         back = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
         if not back.answered:
             return False
@@ -3026,7 +3077,7 @@ def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None, pre_snap
             # no pre-write snapshot (the class map or the target tree could not be read before the write): the earlier
             # whole-tree predicate stays, as before CON-537 S2b (stated; tracked CON-PENDING-CON537-S2B-SNAPSHOT-NONE)
             return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)
-        return exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags, pre_head)["verdict"] == "done"
+        return exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags, pre_head, tags_before=tags_before)["verdict"] == "done"
     if op == "stage-pin":
         if "\ufffd" in rec["path_in_parent"]:
             return False  # a name that cannot be rebuilt from lossy text is not decided (CON-537 round 4, N2)

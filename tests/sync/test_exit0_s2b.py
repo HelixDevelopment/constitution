@@ -534,12 +534,13 @@ class D1Sparse(unittest.TestCase):
         ok, t = drive(d, c2)
         self.assertTrue(ok, t)
 
-    def test_D1_3_non_sparse_hand_skip_worktree_with_missing_parent_is_unsettled(self):
+    def test_D1_3_non_sparse_hand_skip_worktree_with_missing_parent_is_done(self):
+        # CON-537 rev 3: Q=missing follows EQ-1; the hand bit survives (K=hidden) and the path is absent: R5h compare-strict
         d, c1, c2 = two_commits({"a/in.txt": b"1\n", "k.txt": b"k\n"}, {"a/in.txt": b"2\n"})
         git(d, "update-index", "--skip-worktree", "a/in.txt")
         shutil.rmtree(os.path.join(d, "a"))
         ok, t = drive(d, c2)
-        self.assertFalse(ok, t)
+        self.assertTrue(ok, t)
 
     def test_D1_4_pre_tag_not_S_and_in_index_stays_unsettled(self):
         d, c2 = self.sparse_repo({"a/in.txt": b"1\n", "b/out.txt": b"1\n"}, {"b/out.txt": b"2\n"}, "/a/\n")
@@ -570,9 +571,8 @@ class D1Sparse(unittest.TestCase):
         git(d, "config", "core.sparseCheckout", "true")
         shutil.rmtree(os.path.join(d, "a"))
         ok, t = drive(d, c2)
-        # git rewrote the path and recreated its parent: Q was missing, which the table cannot place (stated limit F11,
-        # a false refusal in the SAFE direction; CON-PENDING-CON537-S2B-F11)
-        self.assertEqual(t["verdict"], "unsettled", t)
+        # git rewrote the path and recreated its parent; the bit was cleared (K=none), so R5b judges it (rev 3: done)
+        self.assertEqual(t["verdict"], "done", t)
         self.assertEqual(open(os.path.join(d, "a", "in.txt"), "rb").read(), b"2\n")
         d, c1, c2 = two_commits({"a/in.txt": b"1\n", "k.txt": b"k\n"}, {"a/in.txt": b"2\n"})
         git(d, "update-index", "--skip-worktree", "a/in.txt")
@@ -974,6 +974,175 @@ class R3R4(unittest.TestCase):
         os.remove(os.path.join(d, "s"))
         ok, t = drive(d, c2, after=lambda: os.rmdir(os.path.join(d, "s")))
         self.assertFalse(ok, t)  # no sparse checkout: a missing path is not 'hidden'
+
+
+def drive_x(d, c2, op="checkout", age="aged", before=None, after=None, tags_reader=None):
+    """-> (rc, settled, table). A real git write (checkout --detach, or a fast-forward merge) between the pre-write facts and the
+    read-back; ``before`` runs after the pre-write snapshot and before git (an injection the snapshot could not see), ``after``
+    after git. ``tags_reader`` replaces hidden_index_paths for the read-back only (a list of answers, one per call: MK7)."""
+    r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, age)
+    if before:
+        before()
+    if op == "merge":
+        git(d, "checkout", "-q", "-B", "ffb", head0)
+        p = git(d, "merge", "--quiet", "--ff-only", c2, check=False)
+    else:
+        p = git(d, "checkout", "--quiet", "--detach", c2, check=False)
+    if after:
+        after()
+    res = E.GitResult(True, p.returncode, "", p.stderr.decode(), None)
+    if p.returncode:
+        return p.returncode, E.write_settled(r, repo, op, c2, res, pre_index, None, snap, tags, head0), None
+    saved = E.hidden_index_paths
+    if tags_reader is not None:
+        answers = list(tags_reader)
+        E.hidden_index_paths = lambda *a, **k: answers.pop(0)
+    try:
+        trace = []
+        back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+        recs, _clean = E.changed_tracked_records(back.out)
+        table = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0, trace=trace)
+        table["trace"] = trace
+        if tags_reader is not None:
+            E.hidden_index_paths = lambda *a, **k: answers.pop(0) if answers else {}
+        settled = E.write_settled(r, repo, op, c2, res, pre_index, None, snap, tags, head0)
+    finally:
+        E.hidden_index_paths = saved
+    return p.returncode, settled, table
+
+
+_X = "a/x.txt"
+
+
+def _x_repo(extra1=None):
+    f1 = {_X: b"old\n", "k.txt": b"k\n"}
+    return two_commits(f1, {_X: b"new content\n"})
+
+
+def _old_back(d, ro=True):
+    put(d, _X, b"old\n", 0o644)
+    if ro:
+        os.chmod(os.path.join(d, "a"), 0o555)
+
+
+@unittest.skipIf(IS_ROOT, "needs a non-root user (permission tricks)")
+@unittest.skipUnless(WIRED, "table not wired")
+class StructuralT3(unittest.TestCase):
+    """CON-537 rev 3 / 3.1 (T3): the real-git cases of the structural replacement. DR-4a / DR-4b / DR-2 / R3-1 / MK2 / MK7."""
+
+    def test_DR4a_hand_skip_worktree_leaf_only_ok_is_done(self):
+        d, c1, c2 = _x_repo()
+        git(d, "update-index", "--skip-worktree", _X)
+        os.remove(os.path.join(d, _X))  # the leaf is gone, its parent stays: the bit survives the write (K = hidden)
+        rc, ok, t = drive_x(d, c2)
+        self.assertEqual(rc, 0)
+        self.assertTrue(ok, t)
+
+    def test_DR4a_hand_skip_worktree_leaf_only_prefix_is_failed(self):
+        d, c1, c2 = _x_repo()
+        git(d, "update-index", "--skip-worktree", _X)
+        os.remove(os.path.join(d, _X))
+        rc, ok, t = drive_x(d, c2, after=lambda: put(d, _X, b"new"))
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "failed", t)  # tip: done (git status cannot see a hidden path)
+
+    def test_DR4a_hand_skip_worktree_leaf_only_foreign_edit_is_unsettled(self):
+        d, c1, c2 = _x_repo()
+        git(d, "update-index", "--skip-worktree", _X)
+        os.remove(os.path.join(d, _X))
+        rc, ok, t = drive_x(d, c2, after=lambda: put(d, _X, b"user!\n"))
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "unsettled", t)  # tip: done
+
+    def test_DR4b_real_chain_aged_old_bytes_back_ro_parent_is_unsettled(self):
+        d, c1, c2 = _x_repo()
+        rc, ok, t = drive_x(d, c2, age="aged", before=lambda: _old_back(d))
+        self.assertEqual(rc, 0)
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "unsettled", t)  # tip: done (P2)
+
+    def test_DR4b_racy_twin_is_not_done(self):
+        d, c1, c2 = _x_repo()
+        rc, ok, t = drive_x(d, c2, age="racy", before=lambda: _old_back(d))
+        self.assertFalse(ok, t)  # label-agnostic: failed through R6 on tip and after (ER-7b)
+
+    def test_DR4b_merge_variant_exits_1(self):
+        d, c1, c2 = _x_repo()
+        rc, ok, t = drive_x(d, c2, op="merge", age="aged", before=lambda: _old_back(d))
+        self.assertEqual(rc, 1)
+        self.assertFalse(ok)
+
+    def test_DR2_missing_chain_old_bytes_back_aged_and_racy_is_unsettled(self):
+        for age in ("aged", "racy"):
+            with self.subTest(age=age):
+                d, c1, c2 = _x_repo()
+                shutil.rmtree(os.path.join(d, "a"))
+                def before():
+                    os.makedirs(os.path.join(d, "a"))
+                    _old_back(d)
+                rc, ok, t = drive_x(d, c2, age=age, before=before)
+                self.assertEqual(rc, 0)
+                self.assertFalse(ok, t)
+                self.assertNotEqual(t["verdict"], "done", t)
+
+    def test_DR2_missing_chain_merge_variant_exits_1(self):
+        d, c1, c2 = _x_repo()
+        shutil.rmtree(os.path.join(d, "a"))
+        def before():
+            os.makedirs(os.path.join(d, "a"))
+            _old_back(d)
+        rc, ok, t = drive_x(d, c2, op="merge", age="aged", before=before)
+        self.assertEqual(rc, 1)
+        self.assertFalse(ok)
+
+    def test_R31_removal_old_bytes_back_is_unsettled(self):  # R3-1: git exits 0 ("unable to unlink"), the old file stays
+        for chain_ in ("present", "leaf-only", "userdel-d1"):
+            for age in ("aged", "racy"):
+                with self.subTest(chain=chain_, age=age):
+                    d, c1, c2 = two_commits({_X: b"old\n", "k.txt": b"k\n"}, {_X: None})
+                    if chain_ == "leaf-only":
+                        os.remove(os.path.join(d, _X))
+                    elif chain_ == "userdel-d1":
+                        shutil.rmtree(os.path.join(d, "a"))
+                    def before():
+                        os.makedirs(os.path.join(d, "a"), exist_ok=True)
+                        _old_back(d)
+                    rc, ok, t = drive_x(d, c2, age=age, before=before)
+                    self.assertEqual(rc, 0)
+                    self.assertFalse(ok, t)
+                    self.assertNotEqual(t["verdict"], "done", t)  # tip: done for present/leaf-only aged
+
+    def test_R31_removal_foreign_file_aged_real_chain_stays_done(self):  # O-3 A: other bytes at a removed path are a user's file
+        d, c1, c2 = two_commits({_X: b"old\n", "k.txt": b"k\n"}, {_X: None})
+        rc, ok, t = drive_x(d, c2, age="aged", after=lambda: put(d, _X, b"foreign\n"))
+        self.assertTrue(ok, t)
+
+    def test_MK2_write_then_assume_unchanged_then_foreign_edit_is_unsettled(self):  # T3-K2 (aged, M-3)
+        d, c1, c2 = _x_repo()
+        def after():
+            git(d, "update-index", "--assume-unchanged", _X)
+            put(d, _X, b"user!\n")
+        rc, ok, t = drive_x(d, c2, age="aged", after=after)
+        self.assertFalse(ok, t)
+        self.assertEqual(t["verdict"], "unsettled", t)
+
+    def test_MK7_tag_reads_are_unioned_none_then_S_and_S_then_none_prefix_is_failed(self):
+        for answers in ([{}, {_X.encode(): b"S"}], [{_X.encode(): b"S"}, {}]):
+            with self.subTest(answers=answers):
+                d, c1, c2 = _x_repo()
+                rc, ok, t = drive_x(d, c2, after=lambda: put(d, _X, b"new"), tags_reader=answers)
+                self.assertFalse(ok, t)
+                self.assertEqual(t["verdict"], "failed", t)
+
+    def test_strict_autocrlf_false_refusal_is_unsettled(self):
+        # CON-PENDING-CON537-STRICT-AUTOCRLF-FALSE-REFUSAL (F-5): a correct write under core.autocrlf=true to a hidden path is
+        # refused by the strict compare (a conversion is configured). A known false refusal in the SAFE direction; pinned here.
+        d, c1, c2 = two_commits({_X: b"old\n", "k.txt": b"k\n"}, {_X: b"new content\n"}, config=(("core.autocrlf", "true"),))
+        git(d, "update-index", "--skip-worktree", _X)
+        os.remove(os.path.join(d, _X))
+        rc, ok, t = drive_x(d, c2, after=lambda: put(d, _X, b"new content\r\n"))  # the CRLF form git writes under autocrlf
+        self.assertEqual(rc, 0)
+        self.assertFalse(ok, t)
 
 
 @unittest.skipUnless(WIRED, "table not wired")
