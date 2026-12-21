@@ -1,0 +1,7 @@
+# engine-written-qa-approval.txt.TEMPLATE
+# THIS FILE IS A TEMPLATE AND IS NEVER READ BY ANY GATE. The gate reads engine-written-qa-approval.txt only, and no such
+# file ships with the engine: the operator's approval of engine-written §11.4.185 records (§11.4.66) is PENDING.
+# Create the real file ONLY after the operator has decided to accept records written by `--confirm-manual-qa`.
+# Both fields must hold real values (not empty, UNCONFIRMED, TBD, todo, unknown, none, n/a, -, <...>).
+approved-by: UNCONFIRMED
+decision: UNCONFIRMED

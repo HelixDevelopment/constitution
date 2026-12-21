@@ -1,0 +1,56 @@
+# tests/release/evidence_raw_read_allowlist.tsv - justified mentions of evidence tokens (design note rev 5, 1.4).
+# Columns (TAB): file, function, sha256 of the normalised statement, count of identical statements, kind, reason, note.
+# kind: read|write|report|display|tag-op|not-evidence (call is never allowlisted). A not-evidence row needs a note naming what is read.
+# Key = (file, function, sha256), no ordinal. A row matching no census row, or a different count, is an error (evidence_census.sh --mode check).
+# Engine (release_all.sh) rows that 1b rewires are NOT listed: they are the frozen expected-red set in evidence_structure_expected_red.txt.
+scripts/release/derive_release_facts.sh	<main>	1f8cc1768c6466554b4290d2a8e3ca242a86f75a7a9d2abd517018568548e3bf	1	not-evidence	token-overmatch	reads a commit or blob of $B or remote branches, not a tag or evidence file
+scripts/release/derive_release_facts.sh	<main>	3e591f2db6a89cf8cfde8c3d3a0107a7e5f2b54326a199548855980d2ff81af4	1	read	version-derivation	
+scripts/release/derive_release_facts.sh	<main>	47770773b82d4d953f729f2ac34fbbf4da06b61d7f41f04fbb887031e174b239	1	read	version-derivation	
+scripts/release/derive_release_facts.sh	<main>	5e2d9c1273238a34866c9d02e4c6a9c1ca5caf848baefb5fe752e4018561de71	1	not-evidence	token-overmatch	reads a commit or blob of $B or remote branches, not a tag or evidence file
+scripts/release/derive_release_facts.sh	<main>	95c7f3eb3936a1c8c3d17ff58049becd0808613803e46acbe0c5e2e9e20f9103	1	not-evidence	token-overmatch	reads a commit or blob of $B or remote branches, not a tag or evidence file
+scripts/release/derive_release_facts.sh	<main>	bf8bc6fc8885caf8cc7f082c284ca27352a1ea2f83fbffd1a95daaf74ca60a29	1	not-evidence	token-overmatch	reads a commit or blob of $B or remote branches, not a tag or evidence file
+scripts/release/derive_release_facts.sh	<main>	feb7dd5afb18f3dfa4ced7de92e377c5f3df2f7fa799ae80f2b70b02086546a0	1	not-evidence	token-overmatch	reads a commit or blob of $B or remote branches, not a tag or evidence file
+scripts/release/land_vehicle.sh	commit_msg	b9a212edbf0824c10ec1d779e07555a5c07b739456254d677fe9c0124e373010	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/land_vehicle.sh	do_prepare	8c82667b11909e221d181be51435992c63a5b49882819d7fcd2f184b662b7917	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/land_vehicle.sh	do_prepare	ae3db2976160fbed9eeb928918c1f74fa428b37b8163c52f44e4277cdbdaeb2a	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/land_vehicle.sh	mint	44f9457d14cbd64f5bdaccd15a39b16ae085c59d4a0cece7bba2157615f3b366	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/land_vehicle.sh	mint	5d88002a27262ff3d540be49c76a90b17e9c6ed019c5cfa134390b3e71ebb4a8	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/land_vehicle.sh	mint	aea79c150c33efc4d9d49c9dc334693b1aeabbca87415026a301a6d31a22dbd5	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/land_vehicle.sh	recommit	37a80aefc548847c1a573bfb42d7797f2d2bbc12484217afea07a8a2345d385c	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/land_vehicle.sh	recommit	55952d596fc790204cb2f1827990c199c149a1f661e88afdbe89a6702abb9d0c	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/land_vehicle.sh	remote_main	b7eaa3fa52500ffdc5ec4aeddb989185210f487a9356ba7dd3cb9a31011612fa	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/lib/landing_drift_checks.sh	ldc_run	40d162cbb2ef199e610072d7d62442e0e5793fa853ba902761ec6489486e7845	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/lib/landing_drift_checks.sh	ldc_run	430d4b60b84a96d4031f6bca4a05d1ef90e15f0a3b075df557104d3870e2a509	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/pr_landing_check.sh	<main>	125793d10988bb3c789d1416d9c93f742c6a34be224f25ab234ad7ea773ba181	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/pr_landing_check.sh	<main>	c0c614e3b31425e760dd68f23148e350042338111e4ec1d83e5fb4c74edfd9b6	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/pr_landing_check.sh	<main>	ee6ef0a2971c02c75005d94ee5a3f4674146f4dc40dfb1208d71997232ded749	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
+scripts/release/release_all.sh	<main>	06a4ada6d73feeb6ad4602b553d58b99498faf26f9acd64bcab81613d913e5f6	1	tag-op	tag-existence-check	
+scripts/release/release_all.sh	<main>	54393488d79dedd8dc6dacb856e3895fc5162534843985f8bff06eadeb7c8518	1	tag-op	version-derivation	
+scripts/release/release_all.sh	<main>	84709bcd38302118f1200b3c64fc1562cf1916849188d775d4cb8e18852eb29b	1	tag-op	version-derivation	
+scripts/release/release_all.sh	<main>	b65d6c0b2f3e5a88a13523d3186308531141c30b2ff2ec3fe06858f8ee3773d3	1	tag-op	tag-existence-check	
+scripts/release/release_all.sh	<main>	b9c9c16c3a8adea9a311d8a5897eee979720433f145d91c10c6749f7cde6521e	1	tag-op	tag-push	
+scripts/release/release_all.sh	<main>	c19bf7a625d2f44d7f3149698161e731fa0eafb55163765a72ad109388524d73	1	read	version-derivation	
+scripts/release/release_all.sh	make_notes	4e340acada58287561cab3112736be04d785253f07bd883195b303ca876663e9	1	read	release-notes-tag-order	
+scripts/release/release_all.sh	make_notes	9a8080a8387952043e1807b7fa57d5d4eaa936d68f710256d297ba07daca4564	1	tag-op	tag-existence-check	
+scripts/release/release_all.sh	publish_azuredevops	58c4ec06ddac61794ea2a75820167e0684a0ba09f4c1de18e5bac2ee5187d761	1	not-evidence	platform-api-tag-lookup	greps the downloaded platform refs JSON for the tag name
+scripts/release/release_all.sh	publish_bitbucket	ee702f984700c18caeba31b5a169af9b3d7a82b9ff40e6200e2c714bda11a5dd	1	not-evidence	platform-api-tag-lookup	reads the platform API for the tag ref, not git
+scripts/release/release_changelog.py	build	824c0da10a9d1e5340d68171a20b1648ca49175e0cc731ec38b7b83fe97b1326	1	not-evidence	token-overmatch	text line appended to the release notes (lines.append of the string "git rev-parse TAG^{commit}"), a reproduction hint, not a read of a tag or evidence file
+scripts/release/release_changelog.py	build	beee125440082ee6432ce8727b409ac3907bbe5f8fed050463ecdc353ca7265c	1	read	release-notes-tag-order	
+scripts/release/release_changelog.py	previous_tag	31896060690eebae90d27340a7da0826f5d7fd7522125706d92029ecd50a30ff	1	read	release-notes-tag-order	
+scripts/release/release_changelog.py	previous_tag	d294e9197f650a66eb13d296a5d55a99e85596c4e6c2a696ffb94e5d17fd9b34	1	read	release-notes-tag-order	
+scripts/release/release_changelog.py	tag_exists	19e9620ed6e3b3651aa5072b126dc989f8f38ef16edd4ae11ac2f0bb99c59ebe	1	tag-op	tag-existence-check	
+scripts/release/render_release_entry.py	main	a707ab0bdb6f37c79a23183bd998a7d402a9f7b927d43b8af2de6f06af043ec7	1	not-evidence	token-overmatch	a regular expression bracket class holds the fragment ^{}, no git read
+scripts/release/tag_and_release.sh	<main>	1ded45090a9ae0af8d299b06a043ef2e360e651563777b383e02855a61db990e	1	tag-op	tagger-self-validation	
+scripts/release/tag_and_release.sh	<main>	29c24c7141f2845002b1ff5a8076b47378ca23efcafcaca1db0dc29fff0f343b	1	tag-op	tagger-self-validation	
+scripts/release/tag_and_release.sh	<main>	3f0691b3f98b319786a6b2783da181bdeb981144343f132ef129432577ff5f5b	1	tag-op	tagger-self-validation	
+scripts/release/tag_and_release.sh	<main>	47dfddf2f7d1ad2527d63bcbd472b89d8d98081e55bb37d4fffade589d404e32	1	tag-op	tagger-self-validation	
+scripts/release/tag_and_release.sh	<main>	606d3b9b30cce7c9496afdb48452ffa03847bd92f1ee89bab7a2baa791387618	1	tag-op	tagger-self-validation	
+scripts/release/tag_and_release.sh	<main>	7217d3185441b8e0e179d0a72efaebcf73bdfdc9635de020806c6b1467c1b83c	1	not-evidence	token-overmatch	reads a commit or CHANGELOG.md blob of $SHA, not a tag or evidence file
+scripts/release/tag_and_release.sh	<main>	76a0dfb52eb2a17b0a611c49dc77bdcc9929aaf7bc00ee758e9b68623f9c82f8	1	not-evidence	token-overmatch	reads a commit or CHANGELOG.md blob of $SHA, not a tag or evidence file
+scripts/release/tag_and_release.sh	<main>	9f9daf7aa3de6a74799cfcb717b6c9eac6c81bdc54335b53335006fd980943c6	1	tag-op	tag-push	
+scripts/release/tag_and_release.sh	<main>	ac8e82c2b788ad807fd7c421bd72861576cb1f97ca2910234856efe0f9132f74	1	not-evidence	token-overmatch	reads a commit or CHANGELOG.md blob of $SHA, not a tag or evidence file
+scripts/release/tag_and_release.sh	<main>	d96915bc654c3b4daad69a91e0b6161d2b17a57b45a9e174dc6ec58770457379	1	tag-op	tagger-self-validation	
+scripts/release/tag_and_release.sh	<main>	ed2e99da455c936dccfa9e4fe5f036d8aefc262cdbcbeb7b470bbd8502d37f1e	1	tag-op	tag-push	
+scripts/release/tag_and_release.sh	remote_state	2814bf40e7029ae7e22eb993178c713bf69c2ac905b1e3059d1f156067ec4cb4	1	tag-op	tagger-self-validation	
+scripts/release/tag_and_release.sh	remote_state	af7e355f0a28d2db1befd9a18b234e626674886c1c4eb17d2af545c159e2aa63	1	tag-op	tagger-self-validation	
+scripts/release/tag_and_release.sh	remote_state	d03c81745582cb099cbb86ffc025f16c82be36aaa0c865dcdad95493df3adadd	1	tag-op	tagger-self-validation	

@@ -1,0 +1,4 @@
+guard	scripts/release/release_all.sh	git add "$PROJECT_ROOT/$CHANGELOG_REL" "$REPORT" 2>/dev/null || git add -A 2>/dev/null || true
+guard	scripts/release/release_all.sh	git add -A && git commit -q --amend --no-edit || die 1 " "
+guard	scripts/release/release_all.sh	git add -A && git commit -q -m "chore(release): $TAG" || die 1 " "
+guard	scripts/release/release_all.sh	git add -A || die 1 " "
