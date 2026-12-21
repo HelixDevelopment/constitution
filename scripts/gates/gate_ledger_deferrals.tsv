@@ -23,7 +23,7 @@
 #   CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO -> scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh (was OWED-GATE-192; its mutation case L1 fails while the live repo has CON-651 without Reopens.md: the live gate FAILs on a data defect: CON-651 has reopen history and no Reopens.md; UNFILED - owed (CON-651 Reopens.md; this repo has no per-item docs dir and no id allocator yet))
 #   CM-WORKABLE-ITEMS-MD-DB-IN-SYNC          -> scripts/gates/cm_workable_items_md_db_in_sync.sh (was OWED-GATE-192)
 # Metric: zero-findings UNIMPLEMENTED_GATE_DEBT 455 -> 448 (the §11.4.227(A) ledger's own unimplemented count stays 2).
-# All seven have a running seam (each is reached by the sweep runner). Two were bound in the same change: CM-EXPORTED-DOC-VISUALLY-VALIDATED in config/constitution_rules_sweep.tsv (default sweep) and CM-README-DOC-ENTRYPOINT-COMPLETE in config/constitution_rules_sweep_ondemand.tsv (on demand, because it is slow; operator decision 2026-12-18).
+# All seven have a running seam (each is reached by the sweep runner). Two were bound in the same change: CM-EXPORTED-DOC-VISUALLY-VALIDATED and CM-README-DOC-ENTRYPOINT-COMPLETE, both in config/constitution_rules_sweep_ondemand.tsv (on demand, because they are slow; operator decision 2026-12-18).
 
 # ── RETIRED 2026-12-07 (§11.4.227(A) implemented-now retirement) ──
 # 5 documentation-integrity names that HAD a registered deferral and now have

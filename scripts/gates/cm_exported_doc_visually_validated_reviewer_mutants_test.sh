@@ -69,7 +69,7 @@ mkpair() { # <dir> <source H1> <twin H1> [pdf text]
 run() { local g="$1"; shift; local t="$WORK/t.$RANDOM$RANDOM" ovp="${CMXDVV_HTML_PYTHON:-}" tm=1; mkdir -p "$t"; RC=0
     [ -z "${RUN_SEED:-}" ] || cp -a -- "$RUN_SEED/." "$t/"
     ovp="${ovp//@T@/$t}"; [ -z "${RUN_AMBIENT:-}" ] || tm=""
-    env -u CMXDVV_HTML_PYTHON -u HELIX_TEST_MODE TMPDIR="$t" ${ovp:+CMXDVV_HTML_PYTHON="$ovp"} ${ovp:+${tm:+HELIX_TEST_MODE=1}} timeout "${RUN_TO:-60}" bash "$g" "$@" </dev/null >"$t.out" 2>&1 || RC=$?
+    env -u CMXDVV_HTML_PYTHON -u HELIX_TEST_MODE TMPDIR="$t" ${ovp:+CMXDVV_HTML_PYTHON="$ovp"} ${ovp:+${tm:+HELIX_TEST_MODE=1}} timeout -k 5 "${RUN_TO:-60}" bash "$g" "$@" </dev/null >"$t.out" 2>&1 || RC=$?
     OUT="$(cat "$t.out")"; TOK="$(printf '%s\n' "$OUT" | grep -m1 -oE '^(PASS|FAIL|BLIND|SKIP) CM-' | cut -d' ' -f1)"
     LEFT="$(ls -A "$t" 2>/dev/null | tr '\n' ' ')"; rm -rf -- "${t:?}" "${t:?}.out"; }
 res() { printf 'rc=%s tok=%s%s' "$RC" "${TOK:-none}" "${1:-}"; }
@@ -218,14 +218,14 @@ probe() { # <probe> <gate> -> prints the outcome line
         otherdir)
             local d="$WORK/od.$RANDOM" t="$WORK/tod.$RANDOM"; mkdir -p "$d/shim" "$t"
             printf '#!/bin/sh\nfor a; do last="$a"; done\ncase "$last" in *cmxdvv_needle*) /bin/mkdir -p "$last"; : > "$last/other_party_file"; exit 1 ;; esac\nexec /bin/mkdir "$@"\n' > "$d/shim/mkdir"; chmod +x "$d/shim/mkdir"
-            RC=0; PATH="$d/shim:$PATH" TMPDIR="$t" timeout 60 bash "$g" --root "$FX/otherdir" --quiet --no-pdf </dev/null >"$d/out" 2>&1 || RC=$?
+            RC=0; PATH="$d/shim:$PATH" TMPDIR="$t" timeout -k 5 60 bash "$g" --root "$FX/otherdir" --quiet --no-pdf </dev/null >"$d/out" 2>&1 || RC=$?
             TOK="$(grep -m1 -oE '^(PASS|FAIL|BLIND|SKIP) CM-' "$d/out" | cut -d' ' -f1)"
             local kept; kept="$(find "$t" -name other_party_file 2>/dev/null | wc -l)"
             res " other-party-file-kept=$kept"; rm -rf -- "${d:?}" "${t:?}" ;;
         groupterm)
             local d="$WORK/gt.$RANDOM" t="$WORK/tgt.$RANDOM"; mkdir -p "$d/shim" "$t"
             printf '#!/bin/sh\nfor a; do last="$a"; done\n/bin/mkdir "$@"; rc=$?\ncase "$last" in *cmxdvv_needle*) kill -TERM 0 ;; esac\nexit $rc\n' > "$d/shim/mkdir"; chmod +x "$d/shim/mkdir"
-            RC=0; PATH="$d/shim:$PATH" TMPDIR="$t" timeout 60 setsid -w bash "$g" --root "$FX/one" --quiet --no-pdf </dev/null >"$d/out" 2>&1 || RC=$?
+            RC=0; PATH="$d/shim:$PATH" TMPDIR="$t" timeout -k 5 60 setsid -w bash "$g" --root "$FX/one" --quiet --no-pdf </dev/null >"$d/out" 2>&1 || RC=$?
             sleep 0.5; res " left=[$(ls -A "$t" | tr '\n' ' ')]"; rm -rf -- "${d:?}" "${t:?}" ;;
         *) echo "unknown probe $p" ;;
     esac

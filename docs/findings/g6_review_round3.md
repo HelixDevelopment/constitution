@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-12-18 |
-| Last modified | 2026-12-20T22:45:00Z |
+| Last modified | 2026-12-21T09:00:00Z |
 | Status | active |
 | Branch | `task/triage-g6-ledger` (local, unpushed) |
 | Round | The doc records rounds 4 and 5 (§11.4.276; round 4 a STRUCTURAL round, §11.4.276(E)) and the structural replacement that opened after the round-5 NO-GO: round 1 of a fresh 5-round budget (standing operator decision of 2026-12-09, reported to the operator afterwards) |
@@ -135,3 +135,9 @@ CORRECTION (round 5, G6S-R4-1/R4-2): EQ1 and EQ2 were claimed equivalent here an
 - D2 (minor) fixed: the oracle test and the reviewer-mutants test are declared `too-slow-for-sweep` in `config/constitution_rules_sweep_unregistered.tsv`, so `CM-GATE-COVERAGE-CLASSIFIED` is back to main's single pre-existing defect.
 - Follow-ups, each a placeholder id until minted (§11.4.293(A)): `CON-PENDING-G6-N6` (allowlist text describes only the smaller direction of the 3 limit variables), `CON-PENDING-G6-N7` (`gate_env_override.sh:236` prints "has no CM_GATE_TM_SEAMS row" for every refusal), `CON-PENDING-G6-N8` (the placeholder trailer on this branch needs a real id before landing), `CON-PENDING-G6-N9-F12`, `CON-PENDING-G6-SHARED-PDF-PROBE`, `CON-PENDING-G6-GATE-ENV-TEST-MODE-CHECKER` (`cm_gate_env_test_mode_scoped.sh` does not exist).
 - Main-level issues spotted, reported under §11.4.302 and NOT fixed here: `CON-PENDING-MAIN-M1` (`CM-GATE-COVERAGE-CLASSIFIED` FAIL, `print_compact_excerpts.sh` unclassified, makes A20 fail), `CON-PENDING-MAIN-M2` (`CM-UNREFERENCED-GATE-BOUND-OR-RETIRED` REFUSE with 67 UNBOUND gates; `CM-GATE-RECONCILED-NOT-FAKE-PASSED` BLIND), `CON-PENDING-MAIN-M3` (`cm_unreferenced_gate_bound_or_retired.sh` rewrites the tracked `scripts/gates/wiring_sweep_result.tsv`; intended or not is UNCONFIRMED).
+
+## Landing-time follow-ups (2026-12-21)
+
+- N-2 fixed: the two sentences that still placed the exported-doc gate in the default sweep (`scripts/gates/gate_ledger_deferrals.tsv` header, `docs/owed_gate_implementations.md` section R22) now say both slow gates are registered in `config/constitution_rules_sweep_ondemand.tsv` (operator decision 2026-12-18).
+- N-1 fixed: the reviewer-mutants replay's `timeout` calls now pass `-k 5`.
+- `CON-PENDING-TRIAGE-G6-N3` and `CON-PENDING-TRIAGE-G6-N4`: review follow-ups N-3 and N-4 of `/mnt/DATA7TB/claude-tmp/reviews/g6_delta2/report.md`, recorded as placeholders; no tracker ids exist and none are hand-minted.

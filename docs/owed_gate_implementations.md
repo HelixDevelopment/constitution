@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 35 |
+| Revision | 36 |
 | Created | 2026-08-20 |
-| Last modified | 2026-12-18T08:45:17Z |
+| Last modified | 2026-12-21T09:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -1895,4 +1895,4 @@ assertions pass — that stays the hook test's own execution (§11.4.115(F)).
 
 ## R22 (2026-12-18, triage group 6) — four names formerly under OWED-GATE-192 retired
 
-`CM-EXPORTED-DOC-VISUALLY-VALIDATED`, `CM-README-DOC-ENTRYPOINT-COMPLETE`, `CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO` and `CM-WORKABLE-ITEMS-MD-DB-IN-SYNC` each have a declaring script in `scripts/gates/` plus a paired mutation test; their `OWED-GATE-192` rows were removed from `scripts/gates/gate_ledger_deferrals.tsv`. The first is bound to the default sweep (`config/constitution_rules_sweep.tsv`); the second is slow and is bound to the on-demand registry `config/constitution_rules_sweep_ondemand.tsv` (run with `scripts/verify-all-constitution-rules.sh --registry config/constitution_rules_sweep_ondemand.tsv`; operator decision 2026-12-18), so it still has a running seam. `CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO` currently FAILs on a live data defect (CON-651 has reopen history and no `Reopens.md`): UNFILED - owed (CON-651 Reopens.md). The OWED-GATE-192 count in this document's heading is not re-derived by this change.
+`CM-EXPORTED-DOC-VISUALLY-VALIDATED`, `CM-README-DOC-ENTRYPOINT-COMPLETE`, `CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO` and `CM-WORKABLE-ITEMS-MD-DB-IN-SYNC` each have a declaring script in `scripts/gates/` plus a paired mutation test; their `OWED-GATE-192` rows were removed from `scripts/gates/gate_ledger_deferrals.tsv`. The first two are slow and are bound to the on-demand registry `config/constitution_rules_sweep_ondemand.tsv` (run with `scripts/verify-all-constitution-rules.sh --registry config/constitution_rules_sweep_ondemand.tsv`; operator decision 2026-12-18), so each still has a running seam. `CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO` currently FAILs on a live data defect (CON-651 has reopen history and no `Reopens.md`): UNFILED - owed (CON-651 Reopens.md). The OWED-GATE-192 count in this document's heading is not re-derived by this change.
