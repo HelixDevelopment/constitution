@@ -216,6 +216,7 @@ class TransportChaos(unittest.TestCase):
             return list(self.srv.hits)
 
     # ---- 1. non_https_refused: refused BEFORE any token exists on the wire -----------------------------------
+    # oracle: SPECIFIED (code non_https_refused, zero stub hits and zero sleeps are hand-stated from the https-only rule; the stub server records real socket hits independently of the transport)
     def test_non_https_refused_with_no_request_at_all(self):
         t = self.transport()
         with self.assertRaises(base.AdapterError) as c:
@@ -224,6 +225,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(self.hits(), [], "a plain-http URL must not reach the socket at all")
         self.assertEqual(self.sleeps, [], "a refused URL is not a retryable condition")
 
+    # oracle: SPECIFIED (control needle: the stub-observed Authorization header must equal "Bearer " + the fixture token, hand-stated literal)
     def test_token_needle_is_live_on_the_https_path(self):
         # CONTROL NEEDLE (11.4.273): the header assertion below is only meaningful if the same instrument can SEE
         # the token on a request that does go out. Without this, "the token was not observed" proves nothing.
@@ -232,6 +234,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(self.hits()[0]["headers"].get("authorization"), "Bearer " + TOKEN)
 
     # ---- 2. redirect_refused: a 3xx is never followed, so the token cannot travel to the target -----------------
+    # oracle: SPECIFIED (code redirect_refused, status 302, exactly one hit and no hit on the second server are hand-stated; both servers count hits themselves)
     def test_redirect_refused_and_never_followed(self):
         self.plan({"status": 302, "headers": {"Location": self.evil.url("/steal")}})
         with self.assertRaises(base.AdapterError) as c:
@@ -243,6 +246,7 @@ class TransportChaos(unittest.TestCase):
                          "the refused request DID carry the token: the destination must never see it")
         self.assertEqual(self.evil.hits, [], "the redirect destination must receive nothing")
 
+    # oracle: SPECIFIED (redirect_refused and one hit for a self-redirecting 307 are hand-stated; the stub counts hits)
     def test_redirect_loop_is_refused_on_the_first_hop(self):
         self.plan({"status": 307, "headers": {"Location": self.srv.url("/loop")}, "body": b""}, repeat_last=True)
         with self.assertRaises(base.AdapterError) as c:
@@ -251,6 +255,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(len(self.hits()), 1, "a 3xx loop must terminate at the first hop, not spin")
 
     # ---- 3. retry on 429 (always) and on 403 ONLY when Retry-After allows it -----------------------------------
+    # oracle: SPECIFIED ((200, {"ok":1}), two hits and a single sleep of 0.0 are hand-stated from the Retry-After: 0 the stub sends)
     def test_429_retried_honouring_retry_after(self):
         self.plan({"status": 429, "headers": {"Retry-After": "0"}}, {"status": 200, "body": b'{"ok":1}'})
         st, _h, js = self.transport()("POST", self.srv.url("/issues"), {}, {"title": "t"})
@@ -258,18 +263,21 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(len(self.hits()), 2, "429 is retried")
         self.assertEqual(self.sleeps, [0.0], "the server's Retry-After: 0 is honoured, not replaced by a backoff")
 
+    # oracle: SPECIFIED (two hits and a 1.0s backoff (2**0) are hand-stated from the documented backoff rule)
     def test_429_without_retry_after_still_retried_with_backoff(self):
         self.plan({"status": 429}, {"status": 200, "body": b"{}"})
         self.assertEqual(self.transport()("GET", self.srv.url(), {}, None)[0], 200)
         self.assertEqual(len(self.hits()), 2)
         self.assertEqual(self.sleeps, [1.0], "no Retry-After falls back to 2**0")
 
+    # oracle: SPECIFIED (two hits and sleep [0.0] for a 403 carrying Retry-After are hand-stated)
     def test_403_with_retry_after_is_retried(self):
         self.plan({"status": 403, "headers": {"Retry-After": "0"}}, {"status": 200, "body": b"{}"})
         self.assertEqual(self.transport()("POST", self.srv.url("/issues"), {}, {"title": "t"})[0], 200)
         self.assertEqual(len(self.hits()), 2)
         self.assertEqual(self.sleeps, [0.0])
 
+    # oracle: SPECIFIED (status 403 with the stub JSON body, exactly one hit and no sleeps are hand-stated)
     def test_403_without_retry_after_is_NOT_retried(self):
         self.plan({"status": 403, "body": b'{"message":"secondary rate limit"}'})
         st, _h, js = self.transport()("POST", self.srv.url("/issues"), {}, {"title": "t"})
@@ -278,6 +286,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(self.sleeps, [])
 
     # ---- 4. bounded retries, then the DISTINCT terminal identity ----------------------------------------------
+    # oracle: SPECIFIED (code rate_limited (from docs/scripts/base.md), status 429 and max_retries+1=3 hits are hand-stated)
     def test_bounded_retries_end_in_rate_limited(self):
         self.plan({"status": 429, "headers": {"Retry-After": "0"}}, repeat_last=True)
         with self.assertRaises(base.AdapterError) as c:
@@ -288,6 +297,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(len(self.hits()), 3, "exactly max_retries+1 attempts, no more")
 
     # ---- 5. network_ambiguous_write: a POST that may have landed is NEVER blindly retried ---------------------
+    # oracle: SPECIFIED (network_ambiguous_write and exactly one hit for a stalled POST are hand-stated; the stub counts hits)
     def test_post_is_not_retried_when_the_response_dies_mid_request(self):
         self.plan({"stall": 0.8}, {"status": 200, "body": b"{}"})
         with self.assertRaises(base.AdapterError) as c:
@@ -295,6 +305,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(c.exception.code, "network_ambiguous_write")
         self.assertEqual(len(self.hits()), 1, "an ambiguous create must not be re-sent")
 
+    # oracle: SPECIFIED (network_ambiguous_write and one hit for a connection closed with no reply are hand-stated)
     def test_post_is_not_retried_when_the_connection_closes_without_a_response(self):
         self.plan({"close": True}, {"status": 200, "body": b"{}"})
         with self.assertRaises(base.AdapterError) as c:
@@ -302,6 +313,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(c.exception.code, "network_ambiguous_write")
         self.assertEqual(len(self.hits()), 1)
 
+    # oracle: SPECIFIED (a network_* code other than ambiguous-write and at least two stub hits for a stalled GET are hand-stated)
     def test_get_is_retried_after_a_timeout_then_reported_as_a_transport_failure(self):
         self.plan({"stall": 0.8}, repeat_last=True)
         with self.assertRaises(base.AdapterError) as c:
@@ -310,6 +322,7 @@ class TransportChaos(unittest.TestCase):
         self.assertNotEqual(c.exception.code, "network_ambiguous_write", "only a write is ambiguous")
         self.assertGreaterEqual(len(self.hits()), 2, "a GET is retried inside the budget")
 
+    # oracle: SPECIFIED (a network_* non-ambiguous code and exactly one backoff sleep for a really refused connection are hand-stated)
     def test_post_connection_refused_is_presend_and_may_be_retried(self):
         # The complement of the ambiguity rule: refused BEFORE any byte left is provably not a landed write, so the
         # retry budget applies to a POST too. Closing the listener is the only honest way to produce a refused connect.
@@ -324,6 +337,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(len(self.sleeps), 1, "one backoff sleep: the budget was used")
 
     # ---- 6. malformed / truncated / non-HTTP bodies: a possible write, never success, never retried -----------
+    # oracle: SPECIFIED (malformed_body, status 201 and one hit are hand-stated for a non-JSON 201)
     def test_malformed_body_on_2xx_is_never_success_and_never_retried(self):
         self.plan({"status": 201, "body": b"not json at all"})
         with self.assertRaises(base.AdapterError) as c:
@@ -332,6 +346,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(c.exception.status, 201)
         self.assertEqual(len(self.hits()), 1, "the create may have landed: retrying would duplicate it")
 
+    # oracle: INVARIANT (never-raw-exception property: a truncated create body must surface only an AdapterError from the documented vocabulary and never be re-sent (one hit))
     def test_truncated_2xx_body_is_a_transport_class_error_never_a_success(self):
         # A declared Content-Length the server never satisfies: the read() raises http.client.IncompleteRead. The write
         # may have landed, so the identity must stay inside the transport's documented vocabulary -- never a RAW
@@ -342,6 +357,7 @@ class TransportChaos(unittest.TestCase):
         self.assertIn(c.exception.code, ("malformed_body", "network_ambiguous_write"))
         self.assertEqual(len(self.hits()), 1, "a truncated create is never re-sent")
 
+    # oracle: SPECIFIED (network_ambiguous_write and one hit for a non-HTTP reply to a POST are hand-stated)
     def test_garbage_status_line_on_a_post_is_not_retried(self):
         self.plan({"raw": b"NOT-HTTP/9.9 garbage\r\n\r\n"}, {"status": 200, "body": b"{}"})
         with self.assertRaises(base.AdapterError) as c:
@@ -350,6 +366,7 @@ class TransportChaos(unittest.TestCase):
                          "bytes were sent and the reply is unusable: the create may have landed")
         self.assertEqual(len(self.hits()), 1)
 
+    # oracle: SPECIFIED (a network_* code and two hits for a non-HTTP reply to a GET are hand-stated)
     def test_garbage_status_line_on_a_get_is_retried_then_terminal(self):
         self.plan({"raw": b"NOT-HTTP/9.9 garbage\r\n\r\n"}, repeat_last=True)
         with self.assertRaises(base.AdapterError) as c:
@@ -358,6 +375,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(len(self.hits()), 2, "a read is safe to retry")
 
     # ---- 7. 5xx is a status, not a retry --------------------------------------------------------------------
+    # oracle: SPECIFIED ((502, None) and one hit are hand-stated: 5xx is not in the retry set)
     def test_5xx_is_returned_as_a_status_and_not_retried(self):
         self.plan({"status": 502, "body": b"<html>bad gateway</html>"})
         st, _h, js = self.transport()("POST", self.srv.url("/issues"), {}, {"title": "t"})
@@ -365,6 +383,7 @@ class TransportChaos(unittest.TestCase):
         self.assertEqual(len(self.hits()), 1, "5xx is not in the retry set")
 
     # ---- 8. determinism: the same chaos matrix over 3 independent runs (§11.4.50) ----------------------------
+    # oracle: INVARIANT (determinism invariant (11.4.50): the sha256 of the observed outcomes of the same chaos matrix must be identical over three independent runs)
     def test_chaos_matrix_is_deterministic_across_three_runs(self):
         matrix = [
             ("post-ambiguous", "POST", {"stall": 0.8}, 0.3, 4),

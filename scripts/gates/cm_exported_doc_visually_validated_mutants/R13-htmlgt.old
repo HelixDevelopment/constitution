@@ -1,0 +1,1 @@
+[ ! -f "$html" ] || [ "$sz" -ge "$min_bytes" ]

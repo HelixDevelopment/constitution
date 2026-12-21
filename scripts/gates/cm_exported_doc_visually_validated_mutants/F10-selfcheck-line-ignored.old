@@ -1,0 +1,1 @@
+    if [ "$html_src" -eq 0 ] && case "$html_selfcheck_line" in "selfcheck ok "*) true ;; *) false ;; esac; then

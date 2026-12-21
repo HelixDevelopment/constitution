@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:28:20Z |
+| Last modified | 2026-12-20T18:00:00Z |
 | Status | active |
 | Anchor | §11.4.246 (reproducible + hermetic builds + supply-chain integrity at SLSA Build Level 2 as the fleet-wide minimum) |
 | Measured on | commit `2cf6ae35776c`, fresh worktree, host tools probed at `2026-12-05T09:23:34+01:00` |
@@ -136,15 +136,17 @@ renders different HTML from the same source, and the README badge row embeds rem
 
 ### 3.4 Install-time network reach with no digest pin — `CON-650`
 
-`scripts/install.sh` implements the documented `curl -fsSL …/install.sh | bash` entry point: it
-downloads `setup.sh` from a raw URL (lines 69–71, `curl --retry 2 --connect-timeout 15`, `wget`
-fallback, exit 66 when no downloader exists) and runs it. Integrity is checked *structurally* — the
-header documents "exit 64 when the entry sentinel is missing (truncated download of this file)" — but
-no sha256 of `setup.sh` is published or compared anywhere. A well-formed but malicious `setup.sh`
-passes the sentinel check. `[VERIFIED]`
+`scripts/install.sh` implements the `curl -fsSL …/<TAG>/scripts/install.sh | bash` entry point: it
+downloads `setup.sh` from a raw URL (function `hi_forward_main`: `curl --retry 2 --connect-timeout 15`,
+`wget` fallback, exit 66 when no downloader exists) and, since the CON-650 change (the commit that adds `tests/install/test_con650_setup_pin.sh`),
+runs it only when its sha256 equals a pin (`HELIX_SETUP_SHA256`, else the built-in `HI_SETUP_SHA256`, which is
+`UNPINNED` on `main`; no usable pin, no sha256 tool or a mismatch exits 68 and runs nothing). The structural
+checks (entry sentinel, end marker, `bash -n`) still run first. No digest is published with any release yet,
+no existing tag carries the check (older tags run `main`'s `setup.sh` unverified), and the pin is only as strong
+as the channel `install.sh` arrives by (the same raw host). `[VERIFIED]` 2026-12-20: `scripts/install.sh` and `tests/install/test_con650_setup_pin.sh` (98 pass / 0 fail, 20 paired mutants) at the commit that adds that test (`git log --diff-filter=A -- tests/install/test_con650_setup_pin.sh`).
 
-This is the repository's most privileged consumer-facing code path and its only unpinned fetch; it is
-the single highest-severity supply-chain gap found in this assessment, tracked as `CON-650`.
+Until the release engine publishes the digest at tag time (follow-up CON-PENDING-INSTALLSH-RELEASE-PIN) this
+remains the single highest-severity supply-chain gap found in this assessment, tracked as `CON-650`.
 
 ## 4. Supply-chain extension (§11.4.246) — dependency provenance
 

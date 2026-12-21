@@ -669,7 +669,10 @@ scripts/gates/cm_every_finding_closed_or_tracked_mutation_test.sh	sh	entry	heavy
 scripts/gates/cm_evidence_analyzer_self_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_evidence_record_field_set_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.5s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_evidence_recorder_reconciled_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 7.3s (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 10.7s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_exported_doc_visually_validated_html_helper_test.py	py	entry	heavy	python3	-	auto: measured 635s (2026-12-20, host load about 25, 40 checks 0 failed, 20 of 20 mutants killed)
+scripts/gates/cm_exported_doc_visually_validated_html_oracle_test.sh	sh	entry	heavy	bash	-	auto: measured 31s (2026-12-20, host load about 25, 99 rows 0 mismatches, unmeasured rows counted as non-PASS)
+scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2392s (2026-12-20, host load about 25, rc 0, 231 of 231 cases green)
+scripts/gates/cm_exported_doc_visually_validated_reviewer_mutants_test.sh	sh	entry	heavy	bash	-	auto: measured 303s (2026-12-20, host load about 25, rc 0, 197 passed 0 failed)
 scripts/gates/cm_extension_catalog_documented_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 12.1s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_extension_declaration_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_extracted_tool_documented_and_tested.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test; its paired test is scripts/gates/cm_extracted_tool_documented_and_tested_mutation_test.sh
@@ -1149,6 +1152,7 @@ tests/install/mutants_setup_script.sh	sh	entry	heavy	bash	-	auto
 tests/install/run_all.sh	runall	entry	default	runall-members	-	auto: covers 6 heavy member(s)
 tests/install/test_agent.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_chaos.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
+tests/install/test_con650_setup_pin.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_detection.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_determinism.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_e2e.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
