@@ -446,7 +446,8 @@ MIB = 1024 * 1024
 MIRROR_CONFIG = (("core.commitGraph", "false"), ("fetch.writeCommitGraph", "false"), ("gc.auto", "0"),
                  ("maintenance.auto", "false"), ("fetch.fsckObjects", "false"), ("core.logAllRefUpdates", "false"),
                  ("fetch.unpackLimit", "1"), ("transfer.unpackLimit", "1"), ("log.showRoot", "true"),
-                 ("diff.renames", "false"), ("log.diffMerges", "separate"))
+                 ("diff.renames", "false"), ("log.diffMerges", "separate"), ("user.name", "scan-engine"),
+                 ("user.email", "scan-engine@invalid"))
 FORBIDDEN_MIRROR_ROOT = (".gitleaks.toml", "gitleaks.toml", ".gitleaksignore")
 
 
@@ -678,6 +679,164 @@ def compare_snapshots(a, b):
     for k in ("refs", "objs", "stored"):
         if a[k] != b[k]:
             raise EngineError("source-changing", "%s differ between the first and last snapshot" % k)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# T12: wrapping and sharded dumps (design 4.6). Everything the commit walk would not print as a `+` line is made
+# visible in synthetic root commits under refs/scan/wrap/* and refs/scan/dump/*.
+# ---------------------------------------------------------------------------------------------------------------
+WRAP_BATCH = 1000
+
+
+def mirror_types(ctx, m):
+    """oid -> type for every object of the mirror."""
+    path = _mirror_call(ctx, m, ["cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"])
+    out = {}
+    for line in _read_out(path).decode().split("\n"):
+        if line:
+            oid, typ = line.split(" ")
+            out[oid] = typ
+    return out
+
+
+def _stdin_file(ctx, data):
+    ctx.counter += 1
+    path = os.path.join(ctx.scratch, "stdin.%d" % ctx.counter)
+    with open(path, "wb") as fh:
+        fh.write(data)
+    return os.open(path, os.O_RDONLY)
+
+
+def _call_in(ctx, m, args, data):
+    fd = _stdin_file(ctx, data)
+    try:
+        return _read_out(_mirror_call(ctx, m, args, stdin_fd=fd)).decode("utf-8", "replace").strip()
+    finally:
+        os.close(fd)
+
+
+def _commit_tree(ctx, m, tree, label):
+    return _call_in(ctx, m, ["commit-tree", tree, "-m", label], b"") if False else \
+        _read_out(_mirror_call(ctx, m, ["commit-tree", tree, "-m", label])).decode().strip()
+
+
+def wrap(ctx, m, types):
+    """Wrap blobs and trees no commit reaches (ref-tip, orphan, D objects) into synthetic root commits.
+    Blobs go into trees of at most 1000 entries named by the full object id; trees are used directly."""
+    commits = sorted(o for o, t in types.items() if t == "commit")
+    seen = set()
+    if commits:
+        seen = set(_call_in(ctx, m, ["rev-list", "--objects", "--no-object-names", "--stdin"],
+                            ("\n".join(commits) + "\n").encode()).split("\n"))
+    loose_blobs = sorted(o for o, t in types.items() if t == "blob" and o not in seen)
+    loose_trees = sorted(o for o, t in types.items() if t == "tree" and o not in seen)
+    refs = []
+    n = 0
+    for i in range(0, len(loose_blobs), WRAP_BATCH):
+        chunk = loose_blobs[i:i + WRAP_BATCH]
+        entries = "".join("100644 blob %s\t%s\n" % (b, b) for b in chunk).encode()
+        tree = _call_in(ctx, m, ["mktree"], entries)
+        refs.append(("refs/scan/wrap/%d" % n, _commit_tree(ctx, m, tree, "wrap blobs")))
+        n += 1
+    for t in loose_trees:
+        refs.append(("refs/scan/wrap/%d" % n, _commit_tree(ctx, m, t, "wrap tree")))
+        n += 1
+    if refs:
+        _call_in(ctx, m, ["update-ref", "--stdin"], "".join("create %s %s\n" % (r, c) for r, c in refs).encode())
+    return {"wrapped_blobs": len(loose_blobs), "wrapped_trees": len(loose_trees), "wrap_refs": len(refs)}
+
+
+def _cat_batch(ctx, m, ids):
+    """git cat-file --batch over ids (stdin from a file); returns [(oid, type, bytes)] with every reply checked."""
+    if not ids:
+        return []
+    path = _mirror_call(ctx, m, ["cat-file", "--batch"], stdin_fd=_stdin_file(ctx, ("\n".join(ids) + "\n").encode()))
+    data = _read_out(path)
+    out, pos = [], 0
+    for want in ids:
+        nl = data.index(b"\n", pos)
+        hdr = data[pos:nl].decode().split(" ")
+        if len(hdr) != 3 or hdr[0] != want:
+            raise EngineError("mirror-call-error", "cat-file reply does not match the request")
+        size = int(hdr[2])
+        out.append((want, hdr[1], data[nl + 1:nl + 1 + size]))
+        pos = nl + 1 + size + 1
+    return out
+
+
+def _tree_names(raw, fmt_len):
+    """Entry names of a raw tree object: `<mode> <name>\\0<id bytes>` repeated."""
+    pos, names = 0, []
+    while pos < len(raw):
+        sp = raw.index(b" ", pos)
+        nul = raw.index(b"\0", sp)
+        names.append(raw[sp + 1:nul].decode("utf-8", "surrogateescape"))
+        pos = nul + 1 + fmt_len
+    return names
+
+
+def _clean_line(text):
+    return text.replace("\r", "\\r")
+
+
+def _shards(records, limit):
+    """Pack record lines (already prefixed) into shards of at most `limit` bytes (a record is never split)."""
+    shard, size, out = [], 0, []
+    for rec in records:
+        b = len(rec.encode("utf-8", "surrogateescape")) + 1
+        if shard and size + b > limit:
+            out.append(shard)
+            shard, size = [], 0
+        shard.append(rec)
+        size += b
+    if shard:
+        out.append(shard)
+    return out
+
+
+def dump_meta(ctx, m, types, d_fmt, ref_rows):
+    """Dump what no diff shows: commit and tag objects (selected by TYPE), every tree's entry names, ref names, and the
+    UTF-8 re-encoding of messages that declare an encoding. Every record line starts with the source object id.
+    ref_rows: [(oid, refname)] of the source refs. Shards of dump_shard_bytes as meta/<kind>-<nnnn>.txt, one synthetic
+    commit per kind under refs/scan/dump/<kind>."""
+    limit = ctx.budgets.dump_shard_bytes
+    id_len = 32 if d_fmt == "sha256" else 20
+    kinds = {"commits": [], "tags": [], "treenames": [], "refnames": [], "reencoded": []}
+    ids = sorted(o for o, t in types.items() if t in ("commit", "tag", "tree"))
+    for i in range(0, len(ids), 5000):
+        for oid, typ, raw in _cat_batch(ctx, m, ids[i:i + 5000]):
+            if typ in ("commit", "tag"):
+                text = raw.decode("utf-8", "surrogateescape")
+                kinds["commits" if typ == "commit" else "tags"].extend(
+                    "%s %s" % (oid, _clean_line(ln)) for ln in text.split("\n"))
+                head, _sep, body = raw.partition(b"\n\n")
+                for hl in head.split(b"\n"):
+                    if hl.startswith(b"encoding ") and hl[9:].strip().lower() not in (b"utf-8", b"utf8"):
+                        try:
+                            u = raw.decode(hl[9:].strip().decode("ascii"), "replace")
+                        except (LookupError, UnicodeDecodeError):
+                            u = raw.decode("latin-1")
+                        kinds["reencoded"].extend("%s %s" % (oid, _clean_line(ln)) for ln in u.split("\n"))
+            else:
+                for nm in _tree_names(raw, id_len):
+                    kinds["treenames"].append("%s %s" % (oid, _clean_line(nm.replace("\n", "\\n"))))
+    for oid, ref in ref_rows:
+        kinds["refnames"].append("%s %s" % (oid, ref))
+    refs, made = [], {}
+    for kind, recs in kinds.items():
+        if not recs:
+            continue
+        entries = b""
+        for n, shard in enumerate(_shards(recs, limit)):
+            blob = _call_in(ctx, m, ["hash-object", "-w", "--stdin"], ("\n".join(shard) + "\n").encode("utf-8", "surrogateescape"))
+            entries += ("100644 blob %s\t%s-%04d.txt\n" % (blob, kind, n)).encode()
+        meta = _call_in(ctx, m, ["mktree"], entries)
+        root = _call_in(ctx, m, ["mktree"], ("040000 tree %s\tmeta\n" % meta).encode())
+        refs.append(("refs/scan/dump/%s" % kind, _commit_tree(ctx, m, root, "dump " + kind)))
+        made[kind] = len(recs)
+    if refs:
+        _call_in(ctx, m, ["update-ref", "--stdin"], "".join("create %s %s\n" % (r, c) for r, c in refs).encode())
+    return made
 
 
 if __name__ == "__main__":
