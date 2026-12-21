@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-07T17:22:11Z |
+| Last modified | 2026-12-21T07:26:13Z |
 | Status | active |
 
 ## Table of contents
@@ -55,8 +55,10 @@ CM-UNREFERENCED-GATE-BOUND-OR-RETIRED: REFUSE — 64 of 709 gate(s) UNBOUND
 **64 gates are reached by no seam in this repository.** That is a true statement about the canon, not a stale
 artifact: those gates may be run by a consuming project's pre-build seam, but that reach is invisible from here,
 so the sweep must not claim it. Two runs of the same tree produced identical counts; the figures are a **point
-measurement of one tree state**, and the tree moves, so `scripts/gates/wiring_sweep_result.tsv` — which carries the
-fingerprint it was computed against — is the authority, not this excerpt. Of the 64, the gate itself is one
+measurement of one tree state**, and the tree moves, so a freshly produced result file — which carries the
+fingerprint it was computed against — is the authority, not this excerpt. (Round mainfix: there is no tracked result any
+more; `scripts/gates/wiring_sweep_result.tsv` is untracked and ignored, and `lib/wiring_sweep_precondition.sh`
+`wiring_sweep_produce` writes a fresh one into a scratch path.) Of the 64, the gate itself is one
 (`cm_unreferenced_gate_bound_or_retired.sh`), which is the honest consequence of the deliberate decision below.
 
 The gate is **not** registered in the §11.4.32 sweep registry (`config/constitution_rules_sweep.tsv`): an exit `2`
@@ -77,8 +79,8 @@ is tracked work rather than something this doc can assert is done.
 
 ## Usage examples
 ```bash
-# full sweep, writing the result file (default <gates-dir>/wiring_sweep_result.tsv)
-sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project
+# full sweep, writing the result file (only when --result is given; the bare run is report-only)
+sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project --result /path/to/wiring_sweep_result.tsv
 
 # report only; do not write the result file
 sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project --no-write
