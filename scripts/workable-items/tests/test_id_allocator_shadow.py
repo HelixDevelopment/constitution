@@ -928,6 +928,38 @@ class _Common:
         if got is not None:
             self.assertIn(x, got)
 
+    def test_production_scan_finds_a_content_moved_between_two_readers_in_one_pass(self):
+        """R8-3 for the scan in production (git_state_tips, one pass of the root-file reader, _git_dir_names, the listing and the reflogs):
+        AAA_X (Y) is read by the root reader; before _git_dir_names reads mytool/b (X), X moves into AAA_X. AAA_X holds X at the end."""
+        m = self.r.m
+        common = m._git_path(self.r.top, "--git-common-dir", "common directory")
+        x, y = self.r.orphan(), self.r.orphan()
+        aaa = self.r.put("AAA_X", y + "\n")
+        self.r.put("mytool/b", x + "\n")
+        real_n, real_r, st = m._git_dir_names, m._root_file, {"moved": False, "aaa_read": False}
+
+        def spy_r(top, d, name, *a, **kw):
+            out = real_r(top, d, name, *a, **kw)
+            if name == "AAA_X" and d == self.r.gd and not st["moved"]:
+                st["aaa_read"] = True
+            return out
+
+        def spy_n(top, gd):
+            if gd == self.r.gd and st["aaa_read"] and not st["moved"]:
+                st["moved"] = True
+                self._swap_outside(aaa, x + "\n")
+                self._swap_outside(os.path.join(gd, "mytool/b"), "nothing\n")
+            return real_n(top, gd)
+        m._root_file, m._git_dir_names = spy_r, spy_n
+        try:
+            got = m.git_state_tips(self.r.top, common, self.r.gd, m.Scan(prefix="CON"))
+        except m.Blind:
+            got = None
+        self.assertTrue(st["moved"], "precondition: the move happened inside the pass, after the root reader read AAA_X")
+        self.assertEqual(self._content(aaa), x, "precondition: X is in use at the end")
+        if got is not None:
+            self.assertIn(x, got)
+
     def test_the_reader_goes_on_after_a_planned_file_vanished(self):
         """R8-1 (reviewer mutant BRK: `break` after a lost file in _read_text_files): mytool/a is deleted right before the generic reader's
         first walk (lost), mytool/b holds X. The same walk still reads mytool/b: what an earlier pass read stays read (the union, R2-1),

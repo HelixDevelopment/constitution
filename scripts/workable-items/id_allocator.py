@@ -1359,12 +1359,13 @@ class _Rec:
 _VANISHED = (FileNotFoundError, NotADirectoryError)
 
 
-def _stable_walk(fn, base: str, own_rel: "str | None" = None, limit: int = STABLE_LIMIT) -> set:
+def _stable_walk(fn, base: str, own_rel: "str | None" = None, limit: int = STABLE_LIMIT, last: "list | None" = None) -> set:
     """Run `fn(rec)` (one walk; returns the names it found) until two consecutive walks read the same listing and
     neither lost an entry; the result is the union of the names of every walk. A pause (LOCK_DELAYS, growing) separates the
     walks. `limit` unsettled walks are BLIND. Any other error of `fn` (Blind, EACCES ...) ends it at once. Honest limit:
     equal listings do not prove that nothing changed in between (mtime granularity, a rename over a file; the inode and
-    ctime narrow it)."""
+    ctime narrow it). `last`, when given, receives the listing the settled walk read (the pass-level check of
+    git_state_tips_table compares it with the listing of the end of the pass, R8-3)."""
     prev = None
     union: set = set()
     for i in range(limit):
@@ -1374,6 +1375,8 @@ def _stable_walk(fn, base: str, own_rel: "str | None" = None, limit: int = STABL
         union |= fn(rec)
         cur = rec.listing()
         if not rec.gone and prev is not None and cur == prev:
+            if last is not None:
+                last[:] = [cur]
             return union
         prev = None if rec.gone else cur
     raise Blind(f"the git directory {show(base)} keeps changing (files appear and vanish while it is read): "
@@ -1863,6 +1866,17 @@ _HANDLERS = {"R_STRICT_REF": _h_strict, "R_TEXT": _h_text, "R_GENERIC": _h_text,
              "R_GIT_REFS": _h_listing, "R_GIT_LISTING": _h_listing}   # the rest (R_PACKED, R_GITDIR_RECURSE, R_INDEX) are read by read_refs, the walk and index_blobs
 
 
+def _listing_diff(a: tuple, b: tuple) -> str:
+    """"" if two listings of one git directory are equal, else the first path whose row differs (added, gone or replaced)."""
+    if a == b:
+        return ""
+    ra, rb = {r[0]: r for r in a}, {r[0]: r for r in b}
+    for k in sorted(set(ra) | set(rb)):
+        if ra.get(k) != rb.get(k):
+            return ("+" if k not in ra else "-" if k not in rb else "~") + k
+    return "rows repeated differently"
+
+
 def _shape_diff(a: dict, b: dict) -> str:
     """"" if two plans of one git directory are the same plan, else the first key whose names differ, e.g. `text: +index.lock`."""
     for k in ("root", "text", "generic", "names"):
@@ -1887,15 +1901,20 @@ def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None"
     dirs = [gitdir] + _other_worktree_dirs(common, gitdir)
 
     def plan_of(d):
+        """(plan, listing) of one git directory: the listing is every entry the settled walk read, with its identity (R8-3)."""
         plan: dict = {}
         is_reg = os.path.realpath(os.path.dirname(d)) == reg_root
-        _stable_walk(lambda rec: _table_walk(d, fmt.decode().strip(), is_reg, P, plan, rec, top), d)
-        return plan
+        last: list = []
+        _stable_walk(lambda rec: _table_walk(d, fmt.decode().strip(), is_reg, P, plan, rec, top), d, last=last)
+        return plan, last[0]
 
     tips: set = set()   # the UNION of every pass: what an earlier pass read stays read (review R2-1)
     why = ""
     for _attempt in range(4):
-        ctx = [{"top": top, "d": d, "fmt": fmt, "supported": supported, "plan": plan_of(d), "own": own, "acc": set(), "cand": set(), "lost": []} for d in dirs]
+        ctx = []
+        for d in dirs:
+            plan, listing = plan_of(d)
+            ctx.append({"top": top, "d": d, "fmt": fmt, "supported": supported, "plan": plan, "listing": listing, "own": own, "acc": set(), "cand": set(), "lost": []})
         cand: set = set()
         for h in P.SOURCE_ORDER:
             for c in ctx if h != "R_ORDER" else ():
@@ -1921,9 +1940,16 @@ def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None"
             if c["lost"]:
                 why = f"{show(c['d'])}: a planned file vanished while it was read ({', '.join(sorted(set(c['lost']))[:3])})"
                 break
-            diff = _shape_diff(c["plan"], plan_of(c["d"]))
+            plan_now, listing_now = plan_of(c["d"])
+            diff = _shape_diff(c["plan"], plan_now)
             if diff:
                 why = f"{show(c['d'])}: {diff}"
+                break
+            # R8-3: the same plan is not the same content. Every reader of this pass read files of this listing; a file that was replaced or
+            # changed after the pass began (a move between two readers: each reader's own re-walk is quiet, the names are equal) is another pass.
+            moved = _listing_diff(c["listing"], listing_now)
+            if moved:
+                why = f"{show(c['d'])}: a file changed while the pass read the directory ({moved})"
                 break
         if not why:
             if scan is not None:
