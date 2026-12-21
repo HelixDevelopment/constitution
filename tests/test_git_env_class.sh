@@ -283,6 +283,14 @@ census_case C2r4b 1 "$D" "UNSCRUBBED bin/run"
 D="$(fx r4b2 bin/notes "$(printf 'git init -q x')")"
 census_case C2r4b2 0 "$D" "PASS"   # boundary: an extensionless file without exec bit or shebang is data (it runs only as `sh file`, like any text file)
 census_case C2r4c 1 "$(fx r4c scripts/x.weird "$(printf 'whatever')")" "unclassified"
+# CON-PENDING-GIT-ENV-CLASS: captured-evidence extensions (.meta .headers .raw .http .head .norm .done .policy .TEMPLATE .in .mutants)
+# are data when the file is not executable (RED before: unclassified, exit 1); an EXECUTABLE file of such a name is still judged.
+for _x in meta headers raw http head norm done policy TEMPLATE in mutants; do
+    census_case "C2dx_$_x" 0 "$(fx "dx_$_x" "docs/qa/r/a.$_x" "$(printf 'HTTP/1.1 200 OK')")" "unclassified=0 "
+done
+D="$(fx dxe docs/qa/r/b.http "$(printf '#!/bin/sh\ngit init -q x')")"
+chmod +x "$D/docs/qa/r/b.http" && gitc "$D" update-index --chmod=+x docs/qa/r/b.http || setup_bug "chmod dxe"
+census_case C2dxe 1 "$D" "UNSCRUBBED docs/qa/r/b.http"
 D="$(fx r4c3 tools/run.txt "$(printf '#!/bin/sh\ngit init -q x')")"
 chmod +x "$D/tools/run.txt" && gitc "$D" update-index --chmod=+x tools/run.txt || setup_bug "chmod r4c3"
 census_case C2r4c3 1 "$D" "UNSCRUBBED tools/run.txt"

@@ -355,7 +355,10 @@ def reading_problem(lang, text):
 DATA_EXT = ("md", "txt", "json", "jsonl", "tsv", "yaml", "yml", "lock", "html", "html5", "pdf", "docx", "csv", "toml",
             "cfg", "ini", "svg", "png", "sum", "mod", "sql", "log", "out", "err", "diff", "patch", "template", "tmpl",
             "example", "list", "sha256", "config", "conf", "css", "roster", "mdy", "summary", "service", "timer",
-            "precheck-evidence", "canon", "xml", "rst", "gif", "jpg", "jpeg", "ico", "pub", "asc", "bundle", "gz", "tar", "zip")
+            "precheck-evidence", "canon", "xml", "rst", "gif", "jpg", "jpeg", "ico", "pub", "asc", "bundle", "gz", "tar", "zip",
+            # CON-PENDING-GIT-ENV-CLASS: captured evidence (HTTP captures, grep heads, normalised outputs, done markers), a policy
+            # list, a `.TEMPLATE` placeholder, systemd `.in` templates and a mutant table; none is executable or has a shebang
+            "meta", "headers", "raw", "http", "head", "norm", "done", "policy", "TEMPLATE", "in", "mutants")
 # Jev round 12 (review of a1eeb0d7, R11-C): `.rc` and `.ls` are NOT data extensions. A blanket extension rule made every
 # non-executable `*.rc` / `*.ls` file data, so a file of that name holding git writes was no longer counted. A file with
 # one of these extensions is data only when it is not executable, lies under docs/qa/, and its WHOLE content has the
