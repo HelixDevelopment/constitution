@@ -581,8 +581,8 @@ def _fetch(ctx, d, m, pairs):
     fd = os.open(wants, os.O_RDONLY)
     try:
         _mirror_call(ctx, m, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance",
-                              "--no-auto-gc", "--no-recurse-submodules", "--upload-pack=%s" % _upload_pack(ctx),
-                              "--stdin", d.common], stdin_fd=fd, timeout=ctx.budgets.fetch_s,
+                              "--no-auto-gc", "--no-recurse-submodules", "--upload-pack=%s" % _upload_pack(ctx)]
+                     + (["--update-shallow"] if d.shallow else []) + ["--stdin", d.common], stdin_fd=fd, timeout=ctx.budgets.fetch_s,
                      rss=ctx.budgets.fetch_rss_mb, reason="transfer-error", fetch=True)
     finally:
         os.close(fd)
@@ -597,7 +597,7 @@ def _readback(ctx, m, pairs):
             have[ref] = oid
     for oid, ref in pairs:
         if have.get(ref) != oid:
-            raise EngineError("transfer-error", "read-back mismatch at %s" % ref)
+            raise EngineError("readback-mismatch", "read-back mismatch at %s" % ref)
 
 
 def compute_reach(ctx, m):
@@ -611,14 +611,32 @@ def ownership(o_src, l_src, reach):
     return own, set(o_src) - own
 
 
-def transfer(ctx, d, m, r_ids, o_src, alt_ids=frozenset(), l_src=None):
+def _note(collect, reason, detail=""):
+    """Raise the reason, or (collect mode, 4.13) record it and let the run continue."""
+    if collect is None:
+        raise EngineError(reason, detail)
+    collect.append((reason, detail))
+
+
+def transfer(ctx, d, m, r_ids, o_src, alt_ids=frozenset(), l_src=None, collect=None):
     """4.4 steps 1-6: want every R_src id, then every object not yet in the mirror; read back; superset; closure.
     r_ids: ids of C2 refs plus reflog and FETCH_HEAD ids (ids absent from O_src are dropped: a pruned reflog entry).
-    Returns the set O_mirror."""
+    Returns the set O_mirror. With `collect` (a list) the post-fetch assertions of 4.13 append (reason, detail) and the
+    run continues; a failed fetch (transfer-error) stops the transfer and returns the objects the mirror holds; a
+    budget kill (budget-*) always raises."""
     ids = sorted(i for i in set(r_ids) if i in o_src)
     pairs = [(oid, "refs/scan/src/%d" % n) for n, oid in enumerate(ids)]
-    _fetch(ctx, d, m, pairs)
-    _readback(ctx, m, pairs)
+    try:
+        _fetch(ctx, d, m, pairs)
+    except EngineError as e:
+        if collect is None or e.reason != "transfer-error":
+            raise
+        collect.append((e.reason, e.detail))
+        return mirror_objects(ctx, m)
+    try:
+        _readback(ctx, m, pairs)
+    except EngineError as e:
+        _note(collect, e.reason, e.detail)
     n_orphan = n_alt = 0
     if l_src is not None:
         _own, alt_ids = ownership(o_src, l_src, compute_reach(ctx, m))
@@ -628,7 +646,8 @@ def transfer(ctx, d, m, r_ids, o_src, alt_ids=frozenset(), l_src=None):
         if not missing:
             break
         if round_no == 1:
-            raise EngineError("source-changing", "%d objects still missing after the retry round" % len(missing))
+            _note(collect, "source-changing", "%d objects still missing after the retry round" % len(missing))
+            break
         extra = []
         for oid in missing:
             if oid in alt_ids:
@@ -637,32 +656,41 @@ def transfer(ctx, d, m, r_ids, o_src, alt_ids=frozenset(), l_src=None):
             else:
                 extra.append((oid, "refs/scan/orphan/%d" % n_orphan))
                 n_orphan += 1
-        _fetch(ctx, d, m, extra)
-        _readback(ctx, m, extra)
+        try:
+            _fetch(ctx, d, m, extra)
+        except EngineError as e:
+            if collect is None or e.reason != "transfer-error":
+                raise
+            collect.append((e.reason, e.detail))
+            break
+        try:
+            _readback(ctx, m, extra)
+        except EngineError as e:
+            _note(collect, e.reason, e.detail)
     have = mirror_objects(ctx, m)
-    assert_complete(ctx, m, o_src, have)
+    assert_complete(ctx, m, o_src, have, src_shallow=d.shallow, collect=collect)
     return have
 
 
-def assert_complete(ctx, m, o_src, o_mirror=None):
-    """4.4 steps 4-6 and the mirror-root check of 4.2: superset, closure, no shallow file, no scanner config files,
-    refs/scan/ holds only engine namespaces."""
+def assert_complete(ctx, m, o_src, o_mirror=None, src_shallow=False, collect=None):
+    """4.4 steps 4-6 and the mirror-root check of 4.2: superset (superset-violation), closure and the mirror root
+    (closure-violation), a shallow file (shallow-source when the source is shallow, else closure-violation)."""
     have = o_mirror if o_mirror is not None else mirror_objects(ctx, m)
     gone = set(o_src) - have
     if gone:
-        raise EngineError("mirror-incomplete", "%d source objects absent from the mirror" % len(gone))
+        _note(collect, "superset-violation", "%d source objects absent from the mirror" % len(gone))
     reach = mirror_reach(ctx, m, "refs/scan/*")
     if reach != have:
-        raise EngineError("mirror-incomplete", "closure: %d mirror objects not reachable from refs/scan/" % len(have - reach))
+        _note(collect, "closure-violation", "closure: %d mirror objects not reachable from refs/scan/" % len(have - reach))
     if os.path.exists(os.path.join(m.path, "shallow")):
-        raise EngineError("mirror-incomplete", "mirror holds a shallow file")
+        _note(collect, "shallow-source" if src_shallow else "closure-violation", "mirror holds a shallow file")
     for n in FORBIDDEN_MIRROR_ROOT:
         if os.path.exists(os.path.join(m.path, n)):
-            raise EngineError("mirror-incomplete", "mirror root holds %s" % n)
+            _note(collect, "closure-violation", "mirror root holds %s" % n)
     path = _mirror_call(ctx, m, ["for-each-ref", "--format=%(refname)", "refs/scan/"])
     for ref in _read_out(path).decode().split("\n"):
         if ref and not re.match(r"^refs/scan/(src|orphan|alt|needle|wrap|dump)/", ref):
-            raise EngineError("mirror-incomplete", "foreign ref in refs/scan/")
+            _note(collect, "closure-violation", "foreign ref in refs/scan/")
 
 
 def snapshot(ctx, d, stores):
@@ -1440,6 +1468,196 @@ def prerun_log(ctx, m):
         raise EngineError("scanner-error", "log pre-run: rc %s, %d stderr bytes" % (res.rc, res.stderr_bytes))
     return True
 
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# T18: verdict, precedence (D2) and the continuation after INCONCLUSIVE (design sections 4.13 and 5).
+# ---------------------------------------------------------------------------------------------------------------
+INCONCLUSIVE_REASONS = frozenset((
+    "transfer-error", "readback-mismatch", "superset-violation", "closure-violation", "shallow-source",
+    "source-changing", "source-storage-inconsistent", "source-foreign-owner", "source-call-stderr", "source-call-error",
+    "partial-clone-missing", "object-format-mismatch", "tag-chain-limit", "mirror-call-error", "budget-source-call",
+    "budget-worktrees", "budget-fetch", "budget-mirror-call", "budget-mirror-calls", "budget-gitleaks",
+    "budget-object-size", "budget-total-bytes", "budget-disk", "budget-run-total"))
+ERROR_REASONS = frozenset((
+    "usage", "config-untrusted", "config-budget", "config-object-allow", "scanner-missing", "scanner-error",
+    "scanner-report-invalid", "scanner-report-inconsistent", "finding-unmapped", "needle-calibration", "internal"))
+INCONCLUSIVE_FAMILIES = ("source-file-irregular:", "needle-missing:")
+ERROR_FAMILIES = ("needle-misclassified:",)
+FAIL_CLASSES = ("src", "orphan", "wrap", "meta")
+ALL_CLASSES = FAIL_CLASSES + ("alternate",)
+
+
+def reason_level(reason):
+    """"ERROR" | "INCONCLUSIVE" | None (not in the closed set of section 5)."""
+    if reason in ERROR_REASONS or any(reason.startswith(f) and len(reason) > len(f) for f in ERROR_FAMILIES):
+        return "ERROR"
+    if reason in INCONCLUSIVE_REASONS or any(reason.startswith(f) and len(reason) > len(f) for f in INCONCLUSIVE_FAMILIES):
+        return "INCONCLUSIVE"
+    return None
+
+
+@dataclass
+class Outcome:
+    reasons: list = field(default_factory=list)     # [(reason, detail)] in the order raised
+    counts: dict = field(default_factory=dict)      # class -> findings after suppression (needles excluded)
+    info: dict = field(default_factory=dict)        # PASS line facts
+    groups: list = field(default_factory=list)      # redacted evidence groups
+    alt_fail: bool = False
+    stopped: str = ""                               # stage at which the run stopped (4.13), "" when it ran through
+
+    def add(self, reason, detail=""):
+        self.reasons.append((reason, detail))
+
+
+def _h_code(reason):
+    if reason == "usage" or reason.startswith("config-"):
+        return 2
+    if reason == "scanner-missing":
+        return 4
+    if reason == "internal":
+        return 7
+    return 6
+
+
+def verdict(o, front="S"):
+    """-> (exit, lines). Precedence ERROR > FAIL > INCONCLUSIVE > PASS; every applicable REASON line is printed; an
+    unclassified reason is itself an ERROR `internal` (the set is closed)."""
+    reasons = list(o.reasons)
+    for r, d in list(reasons):
+        if reason_level(r) is None:
+            reasons.append(("internal", "unclassified reason %s" % r))
+    errs = [r for r, _d in reasons if reason_level(r) == "ERROR"]
+    incs = [r for r, _d in reasons if reason_level(r) == "INCONCLUSIVE"]
+    counts = {c: int(o.counts.get(c, 0)) for c in ALL_CLASSES}
+    fails = sum(counts[c] for c in FAIL_CLASSES) + (counts["alternate"] if o.alt_fail else 0)
+    if errs:
+        v = "ERROR"
+    elif fails:
+        v = "FAIL"
+    elif incs:
+        v = "INCONCLUSIVE"
+    else:
+        v = "PASS"
+    if front == "H":
+        code = {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 3}.get(v) if v != "ERROR" else _h_code(errs[0])
+    else:
+        code = {"PASS": 0, "FAIL": 1, "ERROR": 2, "INCONCLUSIVE": 3}[v]
+    lines = ["VERDICT: %s" % v]
+    seen = set()
+    for r, _d in reasons:
+        if r not in seen:
+            seen.add(r)
+            lines.append("REASON: %s" % r)
+    if fails:
+        lines.append("REASON: findings %s" % " ".join("%s=%d" % (c, counts[c]) for c in ALL_CLASSES))
+    if v == "PASS":
+        lines.append("REASON: ok")
+    for r, d in reasons:
+        if d:
+            lines.append("DETAIL: %s: %s" % (r, d))
+    if "alternate" in o.counts or o.alt_fail:
+        lines.append("ALTERNATE-FINDINGS: %d" % counts["alternate"])
+    if v == "PASS":
+        for k in sorted(o.info):
+            lines.append("INFO: %s=%s" % (k, o.info[k]))
+    return code, lines
+
+
+def make_calibrator(ctx, gl_bin, config, work):
+    """The calibrate callable of calibrated_value: the real scanner in stdin mode (4.11)."""
+    def cal(text):
+        res = run_gitleaks(ctx, gl_bin, "stdin", config, work, stdin_text=text)
+        if res.rc != 9:
+            return res.rc, []
+        try:
+            return 9, validate(res).findings
+        except EngineError:
+            return 9, []
+    return cal
+
+
+def _stop(o, e, stage):
+    o.add(e.reason, e.detail)
+    o.stopped = o.stopped or stage
+    return o
+
+
+def scan_history(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=None, alt_fail=False):
+    """The history read path end to end with the continuation table of 4.13. Returns an Outcome; never raises an
+    EngineError (a stage that cannot continue is recorded and the run ends there)."""
+    o = Outcome(alt_fail=alt_fail)
+    m = None
+    try:
+        d = discover(ctx, path)
+        refs = list_refs(ctx, d)
+        objs = list_objects(ctx, d)
+        size_inventory(ctx, objs)
+        stores = list_stores(ctx, d)
+        l_src = list_stored_ids(ctx, d, stores)
+        snap1 = snapshot(ctx, d, stores)
+        r_ids = [r[0] for r in refs] + sorted(parse_reflogs(ctx, d)) + sorted(parse_fetch_head(ctx, d))
+    except EngineError as e:
+        return _stop(o, e, "discovery")
+    except runner.EngineInternal as e:
+        o.add("internal", str(e))
+        return o
+    try:
+        m = init_mirror(ctx, d, disk_need(stores, objs))
+        collect = []
+        transfer(ctx, d, m, r_ids, objs, l_src=l_src, collect=collect)
+        for r, det in collect:
+            o.add(r, det)
+        if d.shallow and not any(r == "shallow-source" for r, _ in o.reasons):
+            o.add("shallow-source", "source repository is shallow")
+        try:
+            snap2 = snapshot(ctx, d, stores)
+            compare_snapshots(snap1, snap2)
+        except EngineError as e:
+            o.add(e.reason, e.detail)
+        reach = compute_reach(ctx, m)
+        own, alt = ownership(objs, l_src, reach)
+        ns = plant_needles(ctx, "history", make_calibrator(ctx, gl_bin, config, work), m=m)
+        types = mirror_types(ctx, m)
+        for step in (lambda: wrap(ctx, m, types),
+                     lambda: dump_meta(ctx, m, mirror_types(ctx, m), d.fmt, [(x[0], x[2]) for x in refs])):
+            try:
+                step()
+            except EngineError as e:
+                if e.reason != "mirror-call-error":
+                    raise
+                o.add(e.reason, e.detail)
+        types = mirror_types(ctx, m)
+        prerun_log(ctx, m)
+        res = run_gitleaks(ctx, gl_bin, "history", config, work, target=m.path, ignore=ignore)
+        v = validate(res)
+        cl = build_classifier(ctx, m, ns.all_ids() | mirror_reach(ctx, m, "refs/scan/needle/*"), alt, set(objs), types)
+        findings = classify(ctx, v.findings, cl)
+        try:
+            findings = check_needles(findings, ns, class_of=lambda f: f.get("class"))
+        except EngineError as e:
+            if reason_level(e.reason) == "INCONCLUSIVE":
+                o.add(e.reason, e.detail)
+                findings = [f for f in findings if f.get("class") != "needle"]
+            else:
+                raise
+        findings = [f for f in findings if f.get("class") != "needle"]
+        stale = []
+        if object_allow:
+            rows, stale = load_object_allow(object_allow, set(objs))
+            findings, _supp = apply_suppression(findings, rows)
+        for f in findings:
+            o.counts[f["class"]] = o.counts.get(f["class"], 0) + 1
+        o.counts.setdefault("alternate", 0)
+        o.groups, _hashes = redact_and_dedup(findings)
+        o.info.update({"refs": len(refs), "objects": len(objs), "own": len(own), "alternate": len(alt),
+                       "needles": len(ns.needles), "refs_sha": snap1["refs_sha"], "objs_sha": snap1["objs_sha"],
+                       "object-allow-stale": len(stale), "inline-allow": "ignored"})
+    except EngineError as e:
+        _stop(o, e, "scan")
+    except runner.EngineInternal as e:
+        o.add("internal", str(e))
+    return o
 
 if __name__ == "__main__":
     sys.stderr.write("scan_engine is a library until T18; no CLI yet\n")

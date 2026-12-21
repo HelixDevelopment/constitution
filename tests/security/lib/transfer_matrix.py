@@ -117,7 +117,7 @@ r.git("reset", "-q", "--hard", first)
 c, d, m, objs, have, _ = pipeline(r.path)
 case("M5 a reflog-only commit reaches the mirror under refs/scan/src/", second in have)
 
-# M6 shallow source -> transfer-error (read-back catches the rc 0 rejection or fetch fails loudly)
+# M6 shallow source -> shallow-source (T18: the objects are fetched, the mirror holds a shallow file)
 shal = os.path.join(SCRATCH, "shallow_clone")
 base = F["workfile"]
 more = fx.Repo(os.path.join(SCRATCH, "deep"))
@@ -127,7 +127,7 @@ for i in range(3):
 subprocess.run(["/usr/bin/git", "clone", "-q", "--depth", "1", "file://" + more.path, shal], env=more.env,
                capture_output=True, check=True)
 rs = reason(lambda: pipeline(shal))
-case("M6 a shallow source ends INCONCLUSIVE transfer-error (SM4: read-back)", rs == "transfer-error", str(rs))
+case("M6 a shallow source is fetched with --update-shallow and ends INCONCLUSIVE shallow-source (SM4, SM48)", rs == "shallow-source", str(rs))
 
 # M7 SM10: a trusted git whose upload-pack writes one stderr line -> transfer-error
 wrap = os.path.join(SCRATCH, "git_wrapper.sh")
@@ -182,16 +182,16 @@ c, d, m, objs, have, _ = pipeline(F["workfile"].path)
 subprocess.run(["/usr/bin/git", "--git-dir=" + m.path, "hash-object", "-w", "--stdin"], input=b"stray\n",
                capture_output=True, env={"PATH": "/usr/bin:/bin", "HOME": SCRATCH, "GIT_CONFIG_GLOBAL": "/dev/null"})
 rs = reason(lambda: eng.assert_complete(c, m, objs))
-case("M10 closure: an object in the mirror not reachable from refs/scan/ is mirror-incomplete", rs == "mirror-incomplete", str(rs))
+case("M10 closure: an object in the mirror not reachable from refs/scan/ is closure-violation", rs == "closure-violation", str(rs))
 rs = reason(lambda: eng.assert_complete(c, m, dict(objs, **{"f" * 40: ("blob", 1)}), have))
-case("M10b superset: a source object absent from the mirror is mirror-incomplete", rs == "mirror-incomplete", str(rs))
+case("M10b superset: a source object absent from the mirror is superset-violation", rs == "superset-violation", str(rs))
 
 # M11 mirror root files and foreign refs are refused
 c, d, m, objs, have, _ = pipeline(F["clean"].path)
 open(os.path.join(m.path, ".gitleaksignore"), "w").close()
 rs = reason(lambda: eng.assert_complete(c, m, objs))
 os.unlink(os.path.join(m.path, ".gitleaksignore"))
-case("M11 a .gitleaksignore in the mirror root is refused", rs == "mirror-incomplete", str(rs))
+case("M11 a .gitleaksignore in the mirror root is refused as closure-violation", rs == "closure-violation", str(rs))
 
 # M12 snapshot compare: unchanged source equal; a new ref between snapshots is source-changing (SM7)
 s = F["clean"]
