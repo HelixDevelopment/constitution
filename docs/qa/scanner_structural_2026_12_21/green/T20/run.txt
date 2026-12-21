@@ -1,0 +1,15 @@
+PASS C1 history, clean repository -> exit 0 and VERDICT: PASS
+PASS C2 history, planted token -> exit 1 and VERDICT: FAIL
+PASS C2b the token value is never printed
+PASS C3 --evidence writes findings.json (redacted: no token value)
+PASS C4 dir mode, clean tree -> exit 0
+PASS C5 dir mode, planted token -> exit 1
+PASS C6 a caller --config other than the vendored file is refused (exit 2, usage)
+PASS C7 SCAN_ENGINE_TEST_CONFIG allows it and says TEST-CONFIG
+PASS C8 a scanner whose sha256 is not the pinned one is refused (S exit 2 / scanner-missing)
+PASS C8b the same under the H front end maps to exit 4
+PASS C9 a missing path is exit 2
+PASS C10 an unknown mode is exit 2
+PASS C11 an explicit empty -i file still FAILs the planted token
+RESULT 13/13
+rc=0

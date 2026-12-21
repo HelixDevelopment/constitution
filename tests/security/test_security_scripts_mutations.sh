@@ -23,6 +23,13 @@
 # X2, X4, X5 or X16), Y4 is its locale mutant in table form, and R3* are the
 # round-3 fixer's own on the token-binding, apply-tuple, exit-order, proxy,
 # gh-host, curl and keys-file classes.
+# REALIGNMENT (rev3 scanner redesign): the 21 rows that mutated the text of the removed shell
+# internals of scripts/security/history_secret_scan.sh (HM1 HM2 HM3 HM4 HM5 HM6 HM7 HM8 HM9 HM10 HM11 HM12 HR2 HR4 HR5 HR9 HM13 Z3 Z4 Z8 R3K1)
+# were retired here, NOT dropped silently: that script is now a thin front end over
+# scripts/security/lib/scan_engine.py, so those texts no longer exist. Their classes are re-expressed
+# as engine mutants: replace refs / wrap / matcher checks in test_history_secret_scan_replace_mutations.sh
+# and test_history_secret_scan_deadlock_mutations.sh, the needle, scanner-error, keys-file permission
+# and credential-URL classes in the engine mutation suite tests/security/test_scan_engine_mutations.sh.
 # Each mutation must match its script EXACTLY ONCE (else the
 # mutant is reported BROKEN and the run fails), and the unmutated copies must
 # pass first (control).
@@ -76,18 +83,6 @@ AM10	github_actions_inventory_disable.sh	'[ "$rc" -eq 0 ] || { echo "REFUSED: ER
 AM11	github_actions_inventory_disable.sh	'[ -n "$CONFIRM" ] && [ "$CONFIRM" = "$TOKEN" ] ||'	'true ||'
 AM12	github_actions_inventory_disable.sh	'row "$org/*" ERR ERR ERR ERR ERR ERR ERR ERR ERR ERR; rc=1; continue'	'continue'
 AM13	github_actions_inventory_disable.sh	'[ -n "$REPOS_FILE" ] || { echo "REFUSED: apply needs --repos-file'	'true || { echo "REFUSED: apply needs --repos-file'
-HM1	history_secret_scan.sh	'[ "$npos" -ge 1 ] || fail 3'	'true || fail 3'
-HM2	history_secret_scan.sh	'[ "$nneg" -eq 0 ] || fail 3'	'true || fail 3'
-HM3	history_secret_scan.sh	'"$GL" git --redact --no-banner'	'"$GL" git --no-banner'
-HM4	history_secret_scan.sh	'--no-banner --log-opts="--all -m --text --no-textconv"'	'--no-banner --log-opts="--all --text --no-textconv"'
-HM5	history_secret_scan.sh	'case "$grc" in 0|1) ;;'	'case "$grc" in *) ;;'
-HM6	history_secret_scan.sh	'[ "$nmrg" -ge 1 ] || fail 3'	'true || fail 3'
-HM7	history_secret_scan.sh	'[ -f "$SAFE_RM" ] && [ -r "$SAFE_RM" ] || fail 5'	'[ -f "$SAFE_RM" ] && [ -r "$SAFE_RM" ] || fail 1'
-HM8	history_secret_scan.sh	'if [ -n "$KEYS" ]; then\n  KOUT='	'if false; then\n  KOUT='
-HM9	history_secret_scan.sh	'if [[ "$u" =~ ^[Hh][Tt][Tt][Pp][Ss]?://[^/]*@ ]] ||'	'if false ||'
-HM10	history_secret_scan.sh	'fail 6 "SCANNER-ERROR: exit $grc inconsistent'	'true "SCANNER-ERROR: exit $grc inconsistent'
-HM11	history_secret_scan.sh	'[ -s "$REP" ] || fail 6 "SCANNER-ERROR: no report written"'	'[ -s "$REP" ] || exit 0'
-HM12	history_secret_scan.sh	'git -C "$M" update-ref refs/fetched/needle/pos "$p2"'	'git -C "$M" update-ref refs/fetched/needle/pos "$p1"'
 RM1	forge_branch_protect.sh	'    and ((.conditions.ref_name.include // []) | index($ref) != null)\n'	''
 RM2	forge_branch_protect.sh	'if (type=="object") and (.target=="branch") and'	'if (type=="object") and'
 RM3	forge_branch_protect.sh	'[ -z "$CONFIRM" ] || known_target "$CONFIRM" || die "unknown --apply-confirm target: $CONFIRM"'	'true'
@@ -113,11 +108,6 @@ AR7	github_actions_inventory_disable.sh	'[ "$scope_ok" = yes ] && echo "# SCOPE 
 AM14	github_actions_inventory_disable.sh	'[ "$PIN_IS_ALLOWLIST" = yes ] || { echo "REFUSED: $REPOS_FILE is not'	'true || { echo "REFUSED: $REPOS_FILE is not'
 AM16	github_actions_inventory_disable.sh	'jq -e \'(.workflows|type=="array") and ((.total_count // (.workflows|length)) <= (.workflows|length))\''	'jq -e \'(.workflows|type=="array")\''
 AM17	github_actions_inventory_disable.sh	'  echo "# pinned=${#PIN[@]} apply-confirm token: $TOKEN" >&2\nelse'	'  :\nelse'
-HR2	history_secret_scan.sh	'keys.tsv")" -ge 1 ]'	'keys.tsv")" -ge 0 ]'
-HR4	history_secret_scan.sh	' || [[ "$u" =~ ^[A-Za-z][A-Za-z0-9+.-]*://[^/@]*:[^/@]*@ ]]; then'	'; then'
-HR5	history_secret_scan.sh	'"+refs/heads/*:refs/fetched/r$i/heads/*" "+refs/tags/*:refs/fetched/r$i/tags/*"'	'"+refs/heads/*:refs/fetched/r$i/heads/*"'
-HR9	history_secret_scan.sh	'-f json -r "$REP" "$M" >"$WORK/gl.out" 2>&1 || grc=$?'	'-f json -r "$REP" "$M" || grc=$?'
-HM13	history_secret_scan.sh	'  echo "exact-match note: not searched: $ss, $sp"\n'	''
 X3	forge_branch_protect.sh	'[ "$s" = https ] && [ "$h" = "$want" ]'	'[ "$s" = https ] && [[ "$h" == "$want"* ]]'
 X6	forge_branch_protect.sh	'"$hp|$ho|$hr|$ht" = "$wp|$wo|$wr|$wt"'	'"$hp|$ho|$hr" = "$wp|$wo|$wr"'
 X7	forge_branch_protect.sh	'"$hp|$ho|$hr|$ht" = "$wp|$wo|$wr|$wt"'	'"$hp|$hr|$ht" = "$wp|$wr|$wt"'
@@ -132,9 +122,6 @@ X15	forge_branch_protect.sh	'test("[*?\\\\[]")'	'test("[*]")'
 X17	forge_branch_protect.sh	'curl -q -sS -K -'	'curl -sS -K -'
 X18	forge_branch_protect.sh	'-X "$m" --max-time 30'	'-X "$m" -L --location-trusted --max-time 30'
 Y7	github_actions_inventory_disable.sh	'printf \'%s\\n%s\\n\' "$sel_sorted" "$done_pin"'	'printf \'%s\\n\' "$sel_sorted"'
-Z3	history_secret_scan.sh	'__HSS_CONTROL_ABSENT__"{print $2}\' "$WORK/keys.tsv")" -eq 0 ]'	'__HSS_CONTROL_ABSENT__"{print $2}\' "$WORK/keys.tsv")" -ge 0 ]'
-Z4	history_secret_scan.sh	'perm=$(stat -c \'%a\' "$KEYS"); [ "${perm: -2}" = 00 ]'	'perm=$(stat -c \'%a\' "$KEYS"); [ "${perm: -1}" = 0 ]'
-Z8	history_secret_scan.sh	'if [ "$nf" -gt 0 ] || [ "$kh" -gt 0 ] || [ "$rh" -gt 0 ]; then exit 1; fi'	'if [ "$nf" -gt 0 ] || [ "$rh" -gt 0 ]; then exit 1; fi'
 Y4	github_actions_inventory_disable.sh	'export LC_ALL=C   # one collation'	': LC_ALL=C   # one collation'
 R3B1	forge_branch_protect.sh	'[ "$s" = https ] && [ "$h" = "$want" ]'	'[ "$s" = https ] && [[ "$h" == *"$want" ]]'
 R3B2	forge_branch_protect.sh	'  case "$port" in -|:443) ;; *) return 1 ;; esac\n'	''
@@ -157,7 +144,6 @@ R3C1	forge_branch_protect.sh	'sw=$(curl -q -sS --max-time 30'	'sw=$(curl -sS --m
 R3C2	forge_branch_protect.sh	'-X "$m" --max-time 30'	'-X "$m" -L --max-time 30'
 R3G1	github_actions_inventory_disable.sh	'gh api --hostname github.com "$@"'	'gh api "$@"'
 R3G2	github_actions_inventory_disable.sh	'-u GH_TOKEN -u GH_HOST -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN gh api'	'-u GH_TOKEN gh api'
-R3K1	history_secret_scan.sh	'perm=$(stat -c \'%a\' "$KEYS"); [ "${perm: -2}" = 00 ]'	'perm=$(stat -c \'%a\' "$KEYS"); [ "${perm: -2:1}" = 0 ]'
 EOF
 
 declare -A TESTOF=([forge_branch_protect.sh]=test_forge_branch_protect.sh [github_actions_inventory_disable.sh]=test_github_actions_inventory_disable.sh [history_secret_scan.sh]=test_history_secret_scan.sh)
@@ -166,7 +152,7 @@ runtest(){ # script-name copy-path -> rc of its test
   env "${VAROF[$1]}=$2" SEC_TEST_FAILFAST="${3:-}" timeout 900 bash "$here/tests/security/${TESTOF[$1]}" > "$tmp/t.out" 2>&1
 }
 bad=0; killed=0; total=0
-for s in forge_branch_protect.sh github_actions_inventory_disable.sh history_secret_scan.sh; do
+for s in forge_branch_protect.sh github_actions_inventory_disable.sh; do
   cp "$here/scripts/security/$s" "$tmp/scripts/security/$s"
   if runtest "$s" "$tmp/scripts/security/$s"; then echo "control ok   $s"; else echo "CONTROL FAIL $s"; tail -5 "$tmp/t.out"; bad=$((bad+1)); fi
 done

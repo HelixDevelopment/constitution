@@ -1,0 +1,4 @@
+# cmd: python3 -I tests/security/test_scan_engine_inventory_census.py
+FAIL: missing file: docs/design/scanner_class_inventory.tsv
+FAIL: missing file: docs/design/scanner_test_ids.tsv
+rc=1

@@ -1,0 +1,6 @@
+control: unmutated copy passes (RESULT: 27/27 passed (scanner: real))
+killed   AM1 (FAIL 17 S16 negative control: rc=3 findings=0)
+killed   AM2 (FAIL 17 S16 negative control: rc=3 findings=0)
+SURVIVED AM3
+RESULT: killed=2 survived=1 broken=0 equivalent_ok=0 equivalent_wrong=0
+rc=1

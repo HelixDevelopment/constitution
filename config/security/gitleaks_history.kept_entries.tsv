@@ -1,0 +1,10 @@
+# kept per-rule allowlist entries of the trusted config: rule id <TAB> regexTarget (secret = default)
+aws-access-token	secret
+curl-auth-user	secret
+gcp-api-key	secret
+generic-api-key	match
+generic-api-key	secret
+kubernetes-secret-yaml	match
+kubernetes-secret-yaml	secret
+nuget-config-password	secret
+vault-service-token	secret

@@ -2,14 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T18:26:44Z |
+| Last modified | 2026-12-21T11:05:00Z (structural replacement note); 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | Short answers to the questions people actually ask about `scripts/gitleaks/`, `scripts/trivy/`, `scripts/zap/` and `scripts/hawkscan/`, each tied to the script or anchor that settles it. |
 | Authority | The scripts govern, and §11.4.184(I) sets the mandate. §11.4.69 (sink-side evidence), §11.4.6 (honest boundary), §11.4.10 (credentials), §11.4.161 (rootless). |
 | Scope | Universal (§11.4.17). |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+> **Structural replacement (2026-12-21, PROVISIONAL):** `gitleaks_run_scan.sh` and `history_secret_scan.sh` now delegate to `scripts/security/lib/scan_engine.py`. Changes: every object is scanned (replace refs, non-commit refs, tag chains, orphans), own orphan/wrapper/message findings FAIL (D1), `gitleaks:allow` never hides (D3), only a reviewed `-i` is honoured (D4), the default path allowlist and the whole-line `generic-api-key` entries are removed (D14, D15), shallow sources are BLIND. Details: `docs/scripts/scan_engine.md`.
 
 ## Table of contents
 

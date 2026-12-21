@@ -1,0 +1,16 @@
+PASS N1 every needle value is calibrated before planting (SM30 constant needle / skipped calibration)
+PASS N2 values differ per run and per needle
+PASS N3 the dir needles sit under .scan-needles-<random>/ and are absent from the tree outside it
+PASS N4 a value that fails calibration is regenerated (3rd draw accepted)
+PASS N5 five failed draws -> ERROR needle-calibration
+PASS N6 check_needles removes exactly the needle findings and keeps the others
+PASS N7 missing path-bb -> needle-missing:path-bb
+PASS N7 missing inline-allow -> needle-missing:inline-allow
+PASS N7 missing big -> needle-missing:big
+PASS N8 wrong RuleID (generic needle reported as github-pat) -> needle-misclassified:path-bb
+PASS N9 neg needle found -> needle-misclassified:neg
+PASS N10 needle finding in the wrong class -> needle-misclassified
+PASS N11 real gitleaks `dir .`: every dir needle found with its target rule, neg absent, nothing else
+PASS N12 real gitleaks `git` over the mirror: every history needle found with its target rule, neg absent, nothing else
+PASS N13 history needles cover the implemented kinds
+RESULT 15/15

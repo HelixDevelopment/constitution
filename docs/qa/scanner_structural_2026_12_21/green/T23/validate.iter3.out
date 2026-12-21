@@ -1,0 +1,29 @@
+PASS V1 a consistent rc 9 run with one finding is accepted
+PASS V2 CSI sequences are stripped before the stderr grammar
+PASS G1 timeout -> budget-gitleaks
+PASS G1 RSS kill -> budget-gitleaks
+PASS G1 disk kill -> budget-disk
+PASS G2 stdout holds a line -> scanner-error
+PASS G2 two stderr lines (SM41 lax grammar): valid WRN plus an ERR line -> scanner-error
+PASS G2 WRN line without the timestamp (the rev 2 literal) -> scanner-error
+PASS G2 WRN line with trailing text -> scanner-error
+PASS G2 an ERR line only -> scanner-error
+PASS G3 rc 1 with a valid report and leaks (SM28) -> scanner-error
+PASS G3 rc 2 -> scanner-error
+PASS G4 report missing on rc 0 (SM29) -> scanner-report-invalid
+PASS G4 report missing on rc 9 -> scanner-report-invalid
+PASS G4 report not JSON -> scanner-report-invalid
+PASS G4 report is an object -> scanner-report-invalid
+PASS G5 rc 0 with `[]` (needles are always planted) -> scanner-report-inconsistent
+PASS G5 rc 0 with a non-empty report -> scanner-report-inconsistent
+PASS G6 rc 9 and no WRN line -> scanner-report-inconsistent
+PASS G6 rc 9 and an empty report -> scanner-report-inconsistent
+PASS G6 rc 9, WRN says 2, report has 1 -> scanner-report-inconsistent
+PASS G7 a finding without one of the 18 keys -> scanner-report-invalid
+PASS G7 a finding that is not an object -> scanner-report-invalid
+PASS V3 the key set is the 18 keys of the 8.30.1 shape
+PASS V4 a real leaks run passes G2 (the regex needs the timestamp; SM40) and G6
+PASS V5 stderr warning on `git log` with needles present: ERROR scanner-error (SM27 falls to scanner-report-inconsistent)
+PASS V6 a malformed config copy: rc 1 -> scanner-error
+PASS V7 a real clean run (rc 0, `[]`) -> scanner-report-inconsistent (G5; needles are always planted)
+RESULT 28/28

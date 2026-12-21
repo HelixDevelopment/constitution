@@ -1,0 +1,24 @@
+PASS V1 no reason, no finding is PASS 0 with REASON ok
+PASS V2 SM17 FAIL beats INCONCLUSIVE (1) and both reasons are printed
+PASS V3 SM17b ERROR beats FAIL (2) and the findings reason is still printed
+PASS V4 INCONCLUSIVE alone is 3, never PASS
+PASS V5 alternates are reported but PASS by default
+PASS V5b --alternate-findings=fail makes alternates FAIL
+PASS V6 H exit mapping: usage/config 2, scanner-missing 4, scanner-*/finding/needle 6, internal 7
+PASS V6b H keeps 1 / 3 / 0 for FAIL / INCONCLUSIVE / PASS
+PASS V7 a reason outside the closed set is ERROR internal
+PASS V8 exactly one VERDICT line
+PASS V9 families need a suffix; levels
+PASS V10 every reason literal raised in the engine is in the closed set of section 5
+PASS R1 a clean repository is PASS 0 with its needles found
+PASS R1b a token in a reachable commit is FAIL 1 with src=1
+PASS R1c no secret value reaches the verdict lines or the evidence groups
+FAIL R2 SM48 a shallow source with a token is FAIL 1 and REASON shallow-source is printed: (3, {}, ['VERDICT: INCONCLUSIVE', 'REASON: shallow-source', 'DETAIL: shallow-source: mirror holds a shallow file'])
+FAIL R3 a failed fetch continues with the objects held: FAIL 1 plus REASON transfer-error: (3, {}, ['VERDICT: INCONCLUSIVE', 'REASON: transfer-error', 'DETAIL: transfer-error: rc 0, 6 stderr bytes'])
+PASS R4 a discovery-stage budget stops the run: INCONCLUSIVE 3, nothing scanned
+PASS R5 SM17b stderr warning on `git log` with a second token present is ERROR 2 scanner-error, not FAIL
+PASS R6 needle-missing keeps the report: findings count, REASON needle-missing:tag printed
+PASS R7 mirror-call-error continues with the shards built: FAIL 1 plus REASON mirror-call-error
+PASS R8 a scan-stage budget stops: INCONCLUSIVE 3 and no report is trusted (no counts)
+RESULT 20/22
+rc=1

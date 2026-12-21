@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T20:06:47Z |
+| Last modified | 2026-12-21T13:13:14Z |
 | Status | active |
 
 ## Table of contents
@@ -16,6 +16,7 @@
 - [Edge cases](#edge-cases)
 - [Internal behaviour](#internal-behaviour)
 - [Exit codes](#exit-codes)
+- [Structural replacement (2026-12-21)](#structural-replacement-2026-12-21)
 - [Related scripts](#related-scripts)
 - [Cross-references](#cross-references)
 
@@ -100,6 +101,10 @@ real finding look identical, and without C2 a blanket non-zero exit would pass.
 | 0 | Every live observation passed. |
 | 1 | An observation failed — the deployed scan can still be redirected by the caller's config. |
 | 2 | Environment or usage error (artifact or helper absent, prerequisite binary missing). Never a PASS. |
+
+## Structural replacement (2026-12-21)
+
+After the structural replacement the engine runs only an absolute trusted git with the exec-key overrides and a generated trusted scanner config, and never reads a caller `include.path`, `core.hooksPath` or similar; the guard still PASSES (evidence `docs/qa/scanner_structural_2026_12_21/green/T24/`). Whole-line `generic-api-key` allowlist entries and the default path allowlist are removed (operator decisions D14, D15). See `docs/scripts/scan_engine.md`.
 
 ## Related scripts
 

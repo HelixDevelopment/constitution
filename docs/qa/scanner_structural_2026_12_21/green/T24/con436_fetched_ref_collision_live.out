@@ -1,0 +1,8 @@
+ARTIFACT_SHA256: e3611669954f0868226442891bdf305b8a1ebe231ccefd04d5fb75c88e34fed3
+PASS L0: control needle -- the deployed script completes a scan of the plain fixture (rc 1)
+PASS L1: positive needle -- the same token on a NORMAL branch is found (MYKEY counted 1x)
+PASS L1b: negative needle -- a value that is not in any fixture is counted 0x (0)
+PASS L2: the deployed scan REFUSED the occupied namespace (rc 7: git error: the mirror already holds a ref under refs/fetched/r1/ (first: refs/fetched/r1/heads/x): the forced fetch of remote #2 would overwrite it internal: git error: the mirror already holds a ref under refs/fetched/r1/ (first: refs/fetched/r1/heads/x): the forced fetch of remote #2 would overwri)
+PASS L3: determinism -- the collision verdict is identical on a second run (refused)
+CASES: pass=5 fail=0
+VERDICT: PASS

@@ -1,0 +1,2 @@
+FAIL G3 the three root scanner config files are renamed to <name>.scanned-as-content: ['.gitleaks.toml', '.git
+sm26b: G10 not discriminating with -i passed explicitly (an explicit -i overrides the implicit root .gitleaksignore in 8.30.1); killed by G3

@@ -1,0 +1,3 @@
+FAIL R2 FIFO in place of a reflog is Irregular at once (no hang): HANG
+FAIL R3 FIFO named *.idx is Irregular at once: HANG
+FAIL R4 file symlink is Irregular (never followed): ok:3620

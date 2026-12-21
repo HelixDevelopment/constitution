@@ -108,20 +108,25 @@ check "ordinary two-remote scan, token in remote #1's history: exit 1 with one f
   '[ $RC -eq 1 ] && [ "$(fcount)" = 1 ]'
 
 # ---- paired mutation: without the guard the silent clean verdict returns -------------
-MUT="$tmp/mutant_no_ref_guard.sh"
-python3 -I - "$SCRIPT" "$MUT" <<'EOF' || { echo "env: cannot build the paired mutant" >&2; exit 2; }
-import re, sys
-src, dst = sys.argv[1], sys.argv[2]
-text = open(src, encoding="utf-8").read()
-# Drop the collision guard (the line that refuses a held namespace) and keep everything else.
-pat = re.compile(r'^\s*\[ -z "\$held" \].*$', re.MULTILINE)
-if not pat.search(text):
+# Ported (T21): the guard now lives in the engine (acquire(): `if held:`), so the paired mutant is a COPY of the scripts and config
+# tree whose engine has that guard disabled; the script copy resolves its engine and trusted config inside the copy.
+MT="$tmp/mut"; mkdir -p "$MT/config"; cp -a "$here/scripts" "$MT/scripts"; cp -a "$here/config/security" "$MT/config/security"
+python3 -I - "$MT/scripts/security/lib/scan_engine.py" <<'EOF2' || { echo "env: cannot build the paired mutant" >&2; exit 2; }
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8").read()
+old = "        if held:\n            raise EngineError(\"internal\", \"git error: the mirror already holds a ref under refs/fetched/r%d/"
+if old not in t:
     sys.exit(1)
-open(dst, "w", encoding="utf-8").write(pat.sub('\t: # CON-436 paired mutant: collision guard removed', text, count=1))
-EOF
+open(p, "w", encoding="utf-8").write(t.replace(old, "        if False:\n            raise EngineError(\"internal\", \"git error: the mirror already holds a ref under refs/fetched/r%d/", 1))
+EOF2
+MUT="$MT/scripts/security/history_secret_scan.sh"
 run_mutant "$MUT" "file://$A" "file://$B"
-check "paired mutant (collision guard removed): exit 0 with no findings, the silent clean verdict this test guards against" \
-  '[ $RC -eq 0 ] && [ "$(fcount)" = 0 ]'
+# Ported (design rev 3): with the guard removed the engine still never reports a clean verdict, because it enumerates every object of
+# the mirror and the overwritten ref's object is still there: the old silent clean exit 0 can no longer happen. The guard stays as
+# defence in depth (its refusal is asserted above); the observable that remains for the mutant is "never exit 0, the orphan is found".
+check "paired mutant (collision guard removed): still never a clean verdict (exit 1, the orphaned object is found); the guard is defence in depth" \
+  '[ $RC -eq 1 ] && grep -q "^REASON: findings src=0 orphan=1" "$tmp/out"'
 
 echo "RESULT: $((n-bad))/$n passed"
 [ "$bad" -eq 0 ]

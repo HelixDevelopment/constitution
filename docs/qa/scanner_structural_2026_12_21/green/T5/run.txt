@@ -1,0 +1,34 @@
+# cmd: bash tests/security/test_scan_engine_reader.sh
+PASS R1 regular file is read
+PASS R2 FIFO in place of a reflog is Irregular at once (no hang)
+PASS R3 FIFO named *.idx is Irregular at once
+PASS R4 file symlink is Irregular (never followed)
+PASS R5 directory symlink in the path is Irregular (never followed)
+PASS R6 socket is Irregular
+PASS R7 oversized file (5 MiB vs 1 MiB cap) is Irregular
+PASS R8a `..` component is refused
+PASS R8b empty component is refused
+PASS R8c `.` component is refused
+PASS R8d empty path is refused
+PASS R9 absent path is Absent
+PASS R10 a file above the cap by one byte is Irregular
+PASS R11 a file that grows past the cap while being read is Irregular
+PASS R12 iter_lines yields the lines (last line without newline included)
+PASS R13 blocking_fd() has O_NONBLOCK cleared and reads the content
+PASS R14 listdir of a clean directory lists name, kind, size
+PASS R15 listdir with a symlink entry is Irregular
+PASS R16 listdir with a FIFO entry is Irregular
+PASS R17 listdir of an absent directory is Absent
+PASS R18 listdir with a `..` component is Irregular
+PASS R19 listdir of a regular file is Irregular
+PASS R20 stub using only safe_open is clean
+PASS R21 stub with open on a source path is flagged
+PASS R21 stub with os.open on a source path is flagged
+PASS R21 stub with read_text on a source path is flagged
+PASS R21 stub with scandir on a source path is flagged
+PASS R21 stub with listdir on a source path is flagged
+PASS R21 stub with walk on a source path is flagged
+PASS R21 stub with stat on a source path is flagged
+PASS R22 the access inside safe_open itself is allowed
+PASS R23 the reader module itself passes the access check
+rc=0

@@ -1,0 +1,36 @@
+PASS V1 no reason, no finding is PASS 0 with REASON ok
+PASS V2 SM17 FAIL beats INCONCLUSIVE (1) and both reasons are printed
+PASS V3 SM17b ERROR beats FAIL (2) and the findings reason is still printed
+PASS V4 INCONCLUSIVE alone is 3, never PASS
+PASS V5 alternates are reported but PASS by default
+PASS V5b --alternate-findings=fail makes alternates FAIL
+PASS V6 H exit mapping: usage/config 2, scanner-missing 4, scanner-*/finding/needle 6, internal 7
+PASS V6b H keeps 1 / 3 / 0 for FAIL / INCONCLUSIVE / PASS
+PASS V7 a reason outside the closed set is ERROR internal
+PASS V8 exactly one VERDICT line
+PASS V9 families need a suffix; levels
+PASS V11 each of src/orphan/wrap/meta alone is FAIL 1 with its count printed (RM1: meta removed from FAIL_CLASSES)
+PASS V11b a meta finding on the H front end is FAIL 1
+PASS V10 every reason literal raised in the engine is in the closed set of section 5
+PASS R1 a clean repository is PASS 0 with its needles found
+PASS R1b a token in a reachable commit is FAIL 1 with src=1
+PASS R1c no secret value reaches the verdict lines or the evidence groups
+PASS R2 SM48 a shallow source with a token is FAIL 1 and REASON shallow-source is printed
+PASS R3 a failed fetch continues with the objects held: FAIL 1 plus REASON transfer-error
+PASS R4 a discovery-stage budget stops the run: INCONCLUSIVE 3, nothing scanned
+PASS R5 SM17b stderr warning on `git log` with a second token present is ERROR 2 scanner-error, not FAIL
+PASS R6 needle-missing keeps the report: findings count, REASON needle-missing:tag printed
+PASS R7 mirror-call-error continues with the shards built: FAIL 1 plus REASON mirror-call-error
+PASS R8 a scan-stage budget stops: INCONCLUSIVE 3 and no report is trusted (no counts)
+PASS R9 a secret only in a commit message is FAIL 1 (class meta), never PASS
+Traceback (most recent call last):
+  File "/mnt/DATA7TB/helix-work/wt-scanner/tests/security/lib/verdict_matrix.py", line 224, in <module>
+    o, (code, lines) = run(clean.path)
+                       ~~~^^^^^^^^^^^^
+  File "/mnt/DATA7TB/helix-work/wt-scanner/tests/security/lib/verdict_matrix.py", line 122, in run
+    o = eng.scan_history(c, path, BIN, CONF, work, **kw)
+  File "/mnt/DATA7TB/helix-work/wt-scanner/scripts/security/lib/scan_engine.py", line 1600, in scan_history
+    refs = list_refs(ctx, d)
+  File "/mnt/DATA7TB/helix-work/wt-scanner/tests/security/lib/verdict_matrix.py", line 220, in boom_v
+    raise ValueError("injected")
+ValueError: injected
