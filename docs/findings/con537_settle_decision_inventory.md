@@ -1,7 +1,7 @@
 # CON-537 settle-decision inventory: every member of the "is this path provably not the write's" decision space
 
-**Revision:** 4
-**Last modified:** 2026-12-19T15:00:00Z
+**Revision:** 5
+**Last modified:** 2026-12-21T20:00:00Z
 
 Part of the CON-537 forward fix ([findings](con537_sync_engine_forward_fix_2026-12-18.md)). This table is the class
 inventory of review round 3: after a failed `git merge --ff-only` (HEAD and index unchanged) the engine decides, per
@@ -124,3 +124,19 @@ F7 (wording) and F8 (check that a commit touching a gate's mutation-test anchor 
 closed by this change; F7's wording is fixed here (manual and script doc). F6 and F8 stay owed: F6 is a note in the
 delivery record, F8 needs a commit-time check that is a separate item. They are listed in the findings document
 under their own heading so the conductor can file them; nothing was dropped.
+
+## Owed items of the exit-0 class matrix (CON-537 structural replacement; PLACEHOLDERS, no item id yet)
+
+Recorded so nothing is implicit; none of these is claimed done anywhere in the docs:
+
+- **Batch aging** (design rev 3 T5a): NOT implemented. Every matrix cell runs with its own aging wait; the T-fast tier is
+  fast enough per cell (about 1.7-2.5 s) but is not batched. Owed: a batch-aging mode for the T-full tier. (placeholder, no id)
+- **Committed reach file** `exit0_reach_expected.txt` and the metamorphic partner check (design T5c): NOT implemented. The
+  reach list is computed from the hand-declared required set in `tests/sync/exit0_reach.py` (30 tuples) and checked with
+  `--reach-check` over run output; a committed expected-reach file is owed. (placeholder, no id)
+- **T7** (legacy `SCEN` / `CONTROLS` mapping), **T6** (T-full tier, determinism of the full run, resource stats), **T9b**
+  (cell-level mutants) and the rest of **T10** (manual line replacement) are owed. (placeholder, no id)
+- Needle (c) checks a changed table verdict, not a FALSE-DONE, because the missing-chain deviations are only refinements of
+  results that the R2p and R3a rows already refuse (measured 2026-12-21). (recorded deviation from the design)
+- ER-10 / ER-11 (racy symlink / f-to-dir / racy sparse foreign-edit read unsettled) are conservative limits of the unchanged
+  R6 racy rule; comparison with the tip engine was not possible (the tip has no `trace` argument): UNCONFIRMED.
