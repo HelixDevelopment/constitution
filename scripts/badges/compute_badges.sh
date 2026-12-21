@@ -61,8 +61,16 @@ compute_facts() {
     cat_sha="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["source_sha256"])' "$root/progressive/catalog.json" 2>/dev/null)"
     cat_anchors="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["anchor_count"])' "$root/progressive/catalog.json" 2>/dev/null)"
     [ -n "$idx_sha" ] && [ -n "$cat_sha" ] && [ -n "$cat_anchors" ] || { echo "BLIND: index/catalog fields unreadable" >&2; return 2; }
+    # N1 (round-2 review, enumeration): python prints a JSON string verbatim, so a "\n" inside source_sha256 would print extra lines into the facts below;
+    # the values are shape-checked here (a sha256 is 64 lowercase hex digits, a count is decimal digits), anything else is BLIND
+    [[ "$idx_sha" =~ ^[0-9a-f]{64}$ ]] && [[ "$cat_sha" =~ ^[0-9a-f]{64}$ ]] && [[ "$cat_anchors" =~ ^[0-9]+$ ]] || { echo "BLIND: index/catalog field is not a sha256 / a decimal count" >&2; return 2; }
 
     # version: the first "## " heading of CHANGELOG.md
+    # CON-446 N5: a markdown comment or a code fence before that heading can hide the real first heading from a renderer while this
+    # line reader still takes a forged one inside it (or the reverse): refuse (BLIND) instead of guessing which line is the claim.
+    if awk '/^## /{exit} /<!--/ || /^[ \t]*(```|~~~)/{bad=1} END{exit bad?0:1}' "$root/CHANGELOG.md"; then
+        echo "BLIND: CHANGELOG.md holds a markdown comment or a code fence before its first '## ' heading (the version line is ambiguous)" >&2; return 2
+    fi
     local head1 ver
     head1="$(grep -m1 '^## ' "$root/CHANGELOG.md" | sed 's/^## //')"
     ver="$(printf '%s' "$head1" | sed -n 's/^\(helixconstitution-v[0-9][0-9]*\(\.[0-9][0-9]*\)*\)\( .*\)\{0,1\}$/\1/p')"
@@ -87,6 +95,9 @@ compute_facts() {
     local g n_gates=0 n_paired=0 n_unpaired=0 unpaired=""
     for g in "$root"/scripts/gates/cm_*.sh; do
         [ -e "$g" ] || continue
+        # N1 (round-2 review): a control character (newline, tab, carriage return) in a gate file name would print extra KEY=VALUE lines into the facts
+        # below (a forged GATES= line wins as the last value): refused, never counted
+        case "$g" in *[[:cntrl:]]*) echo "BLIND: a gate file name holds a control character (newline, tab or carriage return): $(printf '%q' "${g##*/}")" >&2; return 2 ;; esac
         case "$g" in *_mutation_test.sh|*_selftest.sh) continue ;; esac
         # a cm_<gate>_<suffix>_test.sh whose stem extends an existing gate cm_<gate>.sh is that gate's test DRIVER (oracle,
         # reviewer-mutants, helper tests), not a gate: derived from the pairing convention, no name list (R3 N2). A
@@ -107,8 +118,8 @@ compute_facts() {
         else n_unpaired=$((n_unpaired + 1)); unpaired="$unpaired $(basename "$g" .sh)"; fi
     done
     local n_mut n_mut_tg=0
-    n_mut="$(find "$root/scripts/gates" -maxdepth 1 -name '*_mutation_test.sh' | wc -l | tr -d ' ')"
-    [ -d "$root/tests/gates" ] && n_mut_tg="$(find "$root/tests/gates" -maxdepth 1 -name '*_mutation_test.sh' | wc -l | tr -d ' ')"
+    n_mut="$(find "$root/scripts/gates" -maxdepth 1 -name '*_mutation_test.sh' -print0 | tr -cd '\0' | wc -c | tr -d ' ')"   # NUL-separated: a newline in a name is one file, not two
+    [ -d "$root/tests/gates" ] && n_mut_tg="$(find "$root/tests/gates" -maxdepth 1 -name '*_mutation_test.sh' -print0 | tr -cd '\0' | wc -c | tr -d ' ')"
     n_mut=$((n_mut + n_mut_tg))
 
     # submodules: .gitmodules paths vs recorded gitlinks (mode 160000)
@@ -195,7 +206,25 @@ static_badges() {
 # row_from_facts <facts-file> [static-badges-text] -> the badge row line on stdout
 row_from_facts() {
     local facts="$1" static_text="${2:-}"
-    eval "$(sed -n 's/^\([A-Z_]*\)=\(.*\)$/\1=\x27\2\x27/p' "$facts")"
+    # The facts file is DATA (values come from the candidate tree: the first CHANGELOG heading, gate file names, ...). It is read
+    # key by key and every value is assigned literally with printf -v; nothing is ever evaluated (CON-446 review F1: an `eval` of
+    # these lines let a heading containing a quote run code and turn a drifted README into a PASS). Only the known keys are taken
+    # and the keys used in arithmetic must be plain decimal numbers, otherwise the row is BLIND (rc 2): bash evaluates the text of
+    # a variable inside $(( )), so a non-numeric value there would be code.
+    local _fl _fk _fv _numkeys=" INDEX_ANCHORS INDEX_GROUPS CATALOG_ANCHORS GATES GATES_PAIRED GATES_UNPAIRED MUTATION_TESTS SUBMODULES_DECLARED SUBMODULES_LINKED FORMATS_EXPORT TWIN_DOCS TWIN_DOCS_STALE "
+    local _strkeys=" VERSION VERSION_STATE CANON_SHA INDEX_SHA CATALOG_SHA GATES_UNPAIRED_NAMES TWIN_DOCS_STALE_NAMES TWIN_STALE_TRACKED "
+    local _seen=" "
+    while IFS= read -r _fl || [ -n "$_fl" ]; do
+        [[ "$_fl" =~ ^([A-Z_]+)=(.*)$ ]] || continue
+        _fk=${BASH_REMATCH[1]}; _fv=${BASH_REMATCH[2]}
+        case "$_numkeys" in *" $_fk "*)
+            [[ "$_fv" =~ ^[0-9]+$ ]] || { echo "BLIND: the facts key $_fk is not a decimal number" >&2; return 2; } ;;
+        *) case "$_strkeys" in *" $_fk "*) : ;; *) continue ;; esac ;;
+        esac
+        case "$_seen" in *" $_fk "*) echo "BLIND: duplicate facts key $_fk (the facts file prints each key once; a second line is forged input)" >&2; return 2 ;; esac
+        _seen="$_seen$_fk "
+        printf -v "$_fk" '%s' "$_fv"
+    done < "$facts"
     local c_ver=green c_anc=green c_grp=green c_gat=green c_mut=green c_prog=green c_sub=green c_twin=green
 
     [ "$VERSION_STATE" = released ] || c_ver=amber
@@ -313,6 +342,18 @@ _selftest() {
     case "$out" in *"[Anchors]"*"-red)"*) : ;; *) echo "selftest FAIL golden-bad: drifted index not red: $out"; rc=1 ;; esac
     case "$out" in *"[Readiness]"*"-red)"*) : ;; *) echo "selftest FAIL golden-bad: readiness gauge not red"; rc=1 ;; esac
 
+    # CON-446 review F1 (data is never code): a facts value that is shell text must stay data. A marker file would appear if it ran.
+    # Paired mutation: put the old `eval` of the facts lines back and this case fails.
+    cp "$tmp/good.facts" "$tmp/inj.facts"
+    sed -i "s|^VERSION=.*|VERSION=X';touch $tmp/INJECTED;'|" "$tmp/inj.facts"
+    row_from_facts "$tmp/inj.facts" >/dev/null 2>&1
+    [ ! -e "$tmp/INJECTED" ] || { echo "selftest FAIL injection: a facts value was executed as code"; rc=1; }
+    cp "$tmp/good.facts" "$tmp/inj2.facts"
+    sed -i "s|^GATES=.*|GATES=a[\$(touch $tmp/INJECTED2)]|" "$tmp/inj2.facts"
+    row_from_facts "$tmp/inj2.facts" >/dev/null 2>&1; irc=$?
+    [ ! -e "$tmp/INJECTED2" ] || { echo "selftest FAIL injection: a numeric facts value was evaluated in arithmetic"; rc=1; }
+    [ "$irc" -eq 2 ] || { echo "selftest FAIL injection: a non-numeric numeric key is not BLIND (rc $irc)"; rc=1; }
+
     # provisional: a top CHANGELOG heading that declares a PROVISIONAL pre-release (§11.4.290) MUST render the Version
     # badge amber and the Readiness gauge not green (§11.4.230(E.3), §11.4.259); a pre-release is never "ready".
     _mk "$tmp/prov"
@@ -376,10 +417,20 @@ main() {
     if [ "$rc" -ne 0 ]; then rm -f "$tmp"; return "$rc"; fi
     case "$mode" in
         --facts) cat "$tmp" ;;
-        --print) row_from_facts "$tmp" "$stat" ;;
+        --print) row_from_facts "$tmp" "$stat"; rc=$? ;;
         --check)
             local want have
-            want="$(row_from_facts "$tmp" "$stat")"
+            want="$(row_from_facts "$tmp" "$stat")" || { rm -f "$tmp"; return 2; }
+            # CON-446 N5: the compared row is read by a line reader, so the README structure must leave no doubt which line a renderer shows:
+            # the first non-empty line is the H1 (nothing, comment or fence included, precedes it), and each derived badge alt sits on exactly one line.
+            local first alt cnt
+            first="$(awk 'NF{print;exit}' "$root/README.md")"
+            case "$first" in "# "*) : ;; *) echo "BLIND: README.md: the first non-empty line is not the '# ' heading (a comment, a fence or other text precedes it)" >&2; rm -f "$tmp"; return 2 ;; esac
+            while IFS= read -r alt; do
+                [ -n "$alt" ] || continue
+                cnt="$(grep -c -F -- "![$alt](" "$root/README.md")"
+                [ "$cnt" -le 1 ] || { echo "BLIND: README.md: the badge '![$alt](' appears on $cnt lines, it must appear on at most one (a missing badge is an ordinary mismatch)" >&2; rm -f "$tmp"; return 2; }
+            done < <(printf '%s' "$want" | grep -o '!\[[^]]*\](' | sed 's/^!\[//; s/\](.*$//')
             have="$(awk 'f&&NF{print;exit} /^# /{f=1}' "$root/README.md")"
             if [ "$want" = "$have" ]; then echo "BADGES: README badge row matches the computed row"; rc=0
             else echo "BADGES: MISMATCH" >&2; echo " computed: $want" >&2; echo " readme:   $have" >&2; rc=1; fi ;;

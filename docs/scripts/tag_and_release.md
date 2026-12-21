@@ -84,6 +84,12 @@ commit, or on a tag whose object identity differs between hosts — three distin
 ## Edge cases
 
 - `--dry-run` performs the preflights and prints the plan; it writes nothing.
+- A remote whose tag cannot be read (`git ls-remote` fails) is never read as "no tag here": the run aborts with
+  `ABORT <remote> could not be read for its tag (git exit N, reason class: C; git's own message is withheld ...)`.
+  The reason class `C` is the only detail printed; no byte of git's message (it can carry a credential) is shown.
+  The same holds for each push URL of a remote (the URL itself is not printed). In a `--dry-run` ONE unreadable push
+  URL is a `WOULD-GAP PUSH-URL-UNREADABLE` for that URL only: the tag read of the remote's other, readable URLs still
+  happens, and the run exits 5 (a gap). Tests: C60 (reason class, no tag pushed) and C61 (per-URL dry run).
 - `--no-badge-check` exists for a recoverable badge outage, and using it is a recorded decision, not a
   routine flag: the badge row is a README claim, and tagging past a red badge ships the claim.
 - A configured platform with no token is reported **SKIP**, never an error — an optional mirror must

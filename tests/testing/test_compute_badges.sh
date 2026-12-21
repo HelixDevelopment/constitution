@@ -198,7 +198,7 @@ printf '# Fixture\n\nSome prose directly under the title.\n\n%s\n' "$row" >"$K/R
 COMPUTE --root "$K" --check >/dev/null 2>&1; check "--check exits 1 when the row is not the first non-blank line under the H1" "$?" "1"
 
 printf 'no heading at all\n\n%s\n' "$row" >"$K/README.md"
-COMPUTE --root "$K" --check >/dev/null 2>&1; check "--check exits 1 when the README has no H1" "$?" "1"
+COMPUTE --root "$K" --check >/dev/null 2>&1; check "--check exits 2 (BLIND) when the README has no H1 as its first non-empty line (CON-446 N5: structure is ambiguous, not drift)" "$?" "2"
 
 # ====================================================================================================================
 # 7. Paired §1.1 mutation: count the mutation/selftest siblings AS gates and the arithmetic checks MUST fail.

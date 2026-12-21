@@ -1401,6 +1401,14 @@ tests/release/pvl_reviewer.py	py	member	default	-	tests/release/test_provisional
 tests/release/pvl_timing.py	py	member	default	-	tests/release/test_provisional_verification_lines.sh	auto: invoked by tests/release/test_provisional_verification_lines.sh
 tests/release/test_changelog_edit.sh	sh	entry	default	bash	-	auto
 tests/release/test_channel_census.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_516_517.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix2.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix3.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix3_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/release/test_con446_fix4.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix4_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/release/test_con446_hardening.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_structural.sh	sh	entry	default	bash	-	auto
 tests/release/test_constitution_version_tags.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts_injection.sh	sh	entry	default	bash	-	auto
