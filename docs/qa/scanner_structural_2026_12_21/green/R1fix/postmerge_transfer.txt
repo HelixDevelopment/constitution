@@ -1,0 +1,26 @@
+PASS M1 plain repository: every source object is in the mirror and closure holds
+PASS M1b the source is untouched by the transfer (sha256 of all files under .git)
+PASS M2 mirror config written by the engine (commitGraph off, showRoot on, hooksPath set)
+PASS M3 unreachable_blob: the planted value's bytes are in the mirror
+PASS M3 head_at_blob: the planted value's bytes are in the mirror
+PASS M3 tag_at_blob: the planted value's bytes are in the mirror
+PASS M3 ref_at_tree: the planted value's bytes are in the mirror
+PASS M3 custom_ref_commit: the planted value's bytes are in the mirror
+PASS M3 worktree_private_ref: the planted value's bytes are in the mirror
+PASS M3 replace_ref: the planted value's bytes are in the mirror
+PASS M3 type_change: the planted value's bytes are in the mirror
+PASS M3 add_del: the planted value's bytes are in the mirror
+PASS M3 msg_token: the planted value's bytes are in the mirror
+PASS M4 an unreachable blob is fetched under refs/scan/orphan/
+PASS M5 a reflog-only commit reaches the mirror under refs/scan/src/
+PASS M6 a shallow source is fetched with --update-shallow and ends INCONCLUSIVE shallow-source (SM4, SM48)
+PASS M7 SM10: fetch stderr is INCONCLUSIVE transfer-error
+PASS M8 free space below need + floor is INCONCLUSIVE budget-disk
+PASS M8b disk_need counts 1.5 x store bytes + commit/tag sizes + 256 MiB
+PASS M9 FIFO include read by the upload-pack ends budget-fetch within budget + 10 s
+PASS M10 closure: an object in the mirror not reachable from refs/scan/ is closure-violation
+PASS M10b superset: a source object absent from the mirror is superset-violation
+PASS M11 a .gitleaksignore in the mirror root is refused as closure-violation
+PASS M12 snapshot: identical -> no error; a ref added between snapshots -> source-changing
+PASS M13 more mirror calls than max_mirror_calls is INCONCLUSIVE budget-mirror-calls
+rc=0

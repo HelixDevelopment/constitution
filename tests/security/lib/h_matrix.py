@@ -11,6 +11,8 @@ for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT
     _ge_os.environ.pop(_ge_v, None)
 ROOT, SCRATCH = sys.argv[1], sys.argv[2]
 HSS = os.path.join(ROOT, "scripts", "security", "history_secret_scan.sh")
+if len(sys.argv) > 3:    # an engine copy (the mutation suite passes <copy>/scripts/security/lib/scan_engine.py): run ITS front end, not the live tree's
+    HSS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[3]))), "history_secret_scan.sh")
 BIN = os.environ.get("SCAN_ENGINE_GITLEAKS", "")
 results = []
 

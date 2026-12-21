@@ -251,6 +251,20 @@ try:
          rc == 2 and "VERDICT: ERROR" in out and "REASON: internal" in out and not leaked, str((rc, out[:200], leaked)))
     eng.scan_history = _orig_sh
     eng.acquire = boom_v
+    # _main_h called directly (main's own catch-all would otherwise mask a missing one in _main_h; the SM-R13c mutant)
+    CTR[0] += 1
+    _sc = os.path.join(SCRATCH, "d%d" % CTR[0])
+    os.makedirs(_sc)
+    _buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(_buf), contextlib.redirect_stderr(io.StringIO()):
+            _rc = eng._main_h({}, [clean.path], {"PATH": "/usr/bin:/bin", "HOME": _sc, "LC_ALL": "C", "TMPDIR": _sc,
+                                               "SCAN_ENGINE_GITLEAKS": BIN, "SCRATCH": _sc, "OUT": os.path.join(_sc, "o.tsv")})
+        _leak = ""
+    except BaseException as e:
+        _rc, _leak = None, repr(e)
+    case("R11c _main_h called directly: an unexpected exception is exit 7 with REASON internal, not a leaked exception",
+         _rc == 7 and "REASON: internal" in _buf.getvalue() and not _leak, str((_rc, _buf.getvalue()[:200], _leak)))
     rc, out, leaked = run_main(["history", "--front", "H", clean.path], lambda sc: {"SCRATCH": sc, "OUT": os.path.join(sc, "o.tsv")})
     case("R11b main (H): an unexpected exception is exit 7 with VERDICT: ERROR and REASON: internal, not a leaked exception or exit 1",
          rc == 7 and "VERDICT: ERROR" in out and "REASON: internal" in out and not leaked, str((rc, out[:200], leaked)))
