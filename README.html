@@ -508,7 +508,7 @@ triage</a>.</p>
 <tbody>
 <tr>
 <td>Revision</td>
-<td>32</td>
+<td>33</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -516,7 +516,7 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-21T01:26:51Z</td>
+<td>2026-12-21T09:10:00Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -524,13 +524,17 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Status summary</td>
-<td>R32 2026-12-21 (unreleased): the README twins (README.html,
-README.pdf) regenerated in the same commit as the row, so the Twins
-badge reads 1/7 current (the badge counts git commit times: README.md
-and its twins in one commit are current; the other six root documents
-stay stale (their tracked twins are older than the Markdown), so Twins
-stays red and Readiness blocked); R31 2026-12-21 (unreleased): the badge
-row recomputed with
+<td>R33 2026-12-21 (unreleased): <code>main</code> 7676d1d9 merged in;
+the badge computer no longer counts a gate’s test drivers
+(<code>cm_&lt;gate&gt;_*_test.sh</code>) as unpaired gates (the row
+stays <code>357/357 paired</code>); README.md and its twins regenerated
+in one commit; R32 2026-12-21 (unreleased): the README twins
+(README.html, README.pdf) regenerated in the same commit as the row, so
+the Twins badge reads 1/7 current (the badge counts git commit times:
+README.md and its twins in one commit are current; the other six root
+documents stay stale (their tracked twins are older than the Markdown),
+so Twins stays red and Readiness blocked); R31 2026-12-21 (unreleased):
+the badge row recomputed with
 <code>scripts/badges/compute_badges.sh --print</code> (it had drifted
 from the computed row; landing check <code>badges</code> failed on
 main); R30 2026-12-19: poppler probe is content-verified and the
