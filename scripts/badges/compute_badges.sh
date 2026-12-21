@@ -195,7 +195,22 @@ static_badges() {
 # row_from_facts <facts-file> [static-badges-text] -> the badge row line on stdout
 row_from_facts() {
     local facts="$1" static_text="${2:-}"
-    eval "$(sed -n 's/^\([A-Z_]*\)=\(.*\)$/\1=\x27\2\x27/p' "$facts")"
+    # The facts file is DATA (values come from the candidate tree: the first CHANGELOG heading, gate file names, ...). It is read
+    # key by key and every value is assigned literally with printf -v; nothing is ever evaluated (CON-446 review F1: an `eval` of
+    # these lines let a heading containing a quote run code and turn a drifted README into a PASS). Only the known keys are taken
+    # and the keys used in arithmetic must be plain decimal numbers, otherwise the row is BLIND (rc 2): bash evaluates the text of
+    # a variable inside $(( )), so a non-numeric value there would be code.
+    local _fl _fk _fv _numkeys=" INDEX_ANCHORS INDEX_GROUPS CATALOG_ANCHORS GATES GATES_PAIRED GATES_UNPAIRED MUTATION_TESTS SUBMODULES_DECLARED SUBMODULES_LINKED FORMATS_EXPORT TWIN_DOCS TWIN_DOCS_STALE "
+    local _strkeys=" VERSION VERSION_STATE CANON_SHA INDEX_SHA CATALOG_SHA GATES_UNPAIRED_NAMES TWIN_DOCS_STALE_NAMES TWIN_STALE_TRACKED "
+    while IFS= read -r _fl || [ -n "$_fl" ]; do
+        [[ "$_fl" =~ ^([A-Z_]+)=(.*)$ ]] || continue
+        _fk=${BASH_REMATCH[1]}; _fv=${BASH_REMATCH[2]}
+        case "$_numkeys" in *" $_fk "*)
+            [[ "$_fv" =~ ^[0-9]+$ ]] || { echo "BLIND: the facts key $_fk is not a decimal number" >&2; return 2; } ;;
+        *) case "$_strkeys" in *" $_fk "*) : ;; *) continue ;; esac ;;
+        esac
+        printf -v "$_fk" '%s' "$_fv"
+    done < "$facts"
     local c_ver=green c_anc=green c_grp=green c_gat=green c_mut=green c_prog=green c_sub=green c_twin=green
 
     [ "$VERSION_STATE" = released ] || c_ver=amber
@@ -313,6 +328,18 @@ _selftest() {
     case "$out" in *"[Anchors]"*"-red)"*) : ;; *) echo "selftest FAIL golden-bad: drifted index not red: $out"; rc=1 ;; esac
     case "$out" in *"[Readiness]"*"-red)"*) : ;; *) echo "selftest FAIL golden-bad: readiness gauge not red"; rc=1 ;; esac
 
+    # CON-446 review F1 (data is never code): a facts value that is shell text must stay data. A marker file would appear if it ran.
+    # Paired mutation: put the old `eval` of the facts lines back and this case fails.
+    cp "$tmp/good.facts" "$tmp/inj.facts"
+    sed -i "s|^VERSION=.*|VERSION=X';touch $tmp/INJECTED;'|" "$tmp/inj.facts"
+    row_from_facts "$tmp/inj.facts" >/dev/null 2>&1
+    [ ! -e "$tmp/INJECTED" ] || { echo "selftest FAIL injection: a facts value was executed as code"; rc=1; }
+    cp "$tmp/good.facts" "$tmp/inj2.facts"
+    sed -i "s|^GATES=.*|GATES=a[\$(touch $tmp/INJECTED2)]|" "$tmp/inj2.facts"
+    row_from_facts "$tmp/inj2.facts" >/dev/null 2>&1; irc=$?
+    [ ! -e "$tmp/INJECTED2" ] || { echo "selftest FAIL injection: a numeric facts value was evaluated in arithmetic"; rc=1; }
+    [ "$irc" -eq 2 ] || { echo "selftest FAIL injection: a non-numeric numeric key is not BLIND (rc $irc)"; rc=1; }
+
     # provisional: a top CHANGELOG heading that declares a PROVISIONAL pre-release (§11.4.290) MUST render the Version
     # badge amber and the Readiness gauge not green (§11.4.230(E.3), §11.4.259); a pre-release is never "ready".
     _mk "$tmp/prov"
@@ -376,10 +403,10 @@ main() {
     if [ "$rc" -ne 0 ]; then rm -f "$tmp"; return "$rc"; fi
     case "$mode" in
         --facts) cat "$tmp" ;;
-        --print) row_from_facts "$tmp" "$stat" ;;
+        --print) row_from_facts "$tmp" "$stat"; rc=$? ;;
         --check)
             local want have
-            want="$(row_from_facts "$tmp" "$stat")"
+            want="$(row_from_facts "$tmp" "$stat")" || { rm -f "$tmp"; return 2; }
             have="$(awk 'f&&NF{print;exit} /^# /{f=1}' "$root/README.md")"
             if [ "$want" = "$have" ]; then echo "BADGES: README badge row matches the computed row"; rc=0
             else echo "BADGES: MISMATCH" >&2; echo " computed: $want" >&2; echo " readme:   $have" >&2; rc=1; fi ;;
