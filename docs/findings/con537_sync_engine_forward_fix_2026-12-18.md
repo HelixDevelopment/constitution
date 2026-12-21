@@ -1,7 +1,7 @@
 # CON-537 sync-engine forward fix: review findings, what changed, what is owed
 
-**Revision:** 8
-**Last modified:** 2026-12-21T12:00:00Z
+**Revision:** 9
+**Last modified:** 2026-12-21T13:00:00Z
 
 Source: independent review `sync_up` of 2026-12-18 (NO-GO on the first CON-537 engine change). Operator decision
 2026-12-18: review the engine first, then the oracle rows ("Way A").
@@ -328,13 +328,51 @@ unsettled; pinned by `test_WH1R_golden_false_removal_mapping_needs_the_pre_write
 at the tip (`WH1SparseClass`, 9 tests, 8 failures), GREEN after. `test_WH1_removal_parent_created_after_the_write_is_not_done`
 encoded the wrong expectation and is replaced by `test_WH1R_removal_whose_parent_the_write_itself_creates_is_done`; mutant WH1a
 (the conjunct dropped) is now the engine, and WH1e restores the conjunct and is killed. Class instrument committed:
-`tests/sync/exit0_class_matrix.py`; class members enumerated there: write creates the parent (removal plus add in the same
+`tests/sync/exit0_class_matrix.py`; class members enumerated there (round 3 of the fixes corrected this claim: the list below was NOT complete, the member 'a file the write turns into a directory while the pre-write chain was missing' was absent, see WH-1R2 below): write creates the parent (removal plus add in the same
 directory, sparse and not, one level and nested, exec and link adds, two removals one add, removal plus modify in cone), the write
 removes the parent (all files removed, directory replaced by a file or a symlink), a file replaced by a directory (the write creates
 the parent; racy leaves are failed in the safe direction, the documented WH-2 cost), a new directory added. Broken-write controls
 (more than a modify): removal left in a read-only directory, with and without a second parent created by the same write (sparse
 and not), a created file removed again. Control needle: the same matrix against an engine without the removal mapping reports
 64 to 68 mismatches. No false `done` found by the hunts listed in the report.
+
+Round 3 (WH-1R2, blocking, source-defect, important; regression against main of the whole range). A member of the WH-1R class
+the instrument did not enumerate: non-cone sparse checkout `/*` `!/sp/` `/sp/x.txt/in.txt`; the target turns the out-of-cone FILE
+`sp/x.txt` into a DIRECTORY holding the in-cone file `sp/x.txt/in.txt`. git exits 0, HEAD is at the target, `git status` is
+empty (a correct write; main: done); the tip reported `failed` / `write-left-changes` in all four columns (checkout and
+fast-forward merge, racy and aged), and the same for a user-deleted `a/` with `a/x.txt` turned into `a/x.txt/in.txt`.
+Mechanism: the removal mapping fired only for W=absent; here the leaf is a directory the write created (W=d) and the pre-write
+chain was missing, so Q stayed `missing`, which is outside the table's domain, so the path was unsettled. RED first
+(`test_WH1R2_a_file_the_write_turns_into_a_directory_with_a_missing_pre_write_chain_is_done`, 8 subtests, all failing at the
+tip; the class matrix with the new shapes at the tip engine: see the evidence file), GREEN after. Fix: the mapping fires for
+W in (absent, d) with T=absent and the pre-write chain missing; W=f, x, l, blocked, u, o stay unmapped (reviewer mutant V1,
+here WH1h, shows 20 false-done rows when a file or link leaf is mapped; killed by the golden-FALSE tests). Argument: a
+directory cannot be the old file, which is all a removal must not leave; the row that then reads the path (R2b: leaf identity
+changed) already answers done for a file the write turned into a directory when the pre-write chain was real. Stated side
+effect, decided: a foreign directory put at the removed path after the write reads done, racy or aged (an unpinned, documented
+consequence; a directory is not the old file, and with a real pre-write chain row R2b already reads that done when aged). No
+old content is hidden by it: every path below such a directory is an affected path or an ignored/untracked one judged by its
+own row or by the status read. Reviewer mutants: V8 = WH1g (mapping only for W=absent; killed by the new test), V1 = WH1h,
+V3 and V4 = WH1a and A2 (killed), V10 stale W (killed); V5 = WH1i (the mapping also for a pre-write symlink or non-directory
+chain): ARGUED EQUIVALENT, not a survivor to fix: for W=absent or d with T=absent the table reads Q only in R0a
+(Q=unreadable), and Q=symlink and Q=nondir are in the domain and read by no other row on that path, so the mapping changes no
+verdict; pinned by `test_WH1R2_pin_a_pre_write_symlink_or_nondir_chain_with_the_path_absent_after_is_done_by_row_R2a`, which
+states the current answer (done by R2a) so that a future row reading Q is noticed. Class check, redone with the reviewer's
+extension shapes now in the instrument: depth 3 and 4, cone mode (`sp/inner`), rename within a directory (sparse and user
+deleted), a symlink added in the cone, untracked content keeping the parent, file turned into a directory (flat, deeper child,
+with a sibling added, user deleted, depth 4). The class is now enumerated by leaf kind W of the removed path: absent (WH-1,
+WH-1R), directory the write created (WH-1R2), file or link or unreadable (golden-FALSE, never mapped), blocked (the WH-1 blocked
+mapping). Measured (round 3): the class matrix is 168 runs; at the round-2 engine it reports 20 mismatches, all in the five WH-1R2 shapes (the
+reviewer's other extension shapes were already green there); at the fix 0 mismatches and 0 blind controls; needle 1 (removal mapping
+disabled) 108 mismatches, needle 2 (table always done) 4 mismatches and 18 blind control runs. Instrument: a second control needle (a table that always says done) now makes the broken-write controls read blind and a
+shape mismatch, so the property "the controls are live" is checked and not claimed (finding N-4); the author report's
+"16 reach the table / 4 not" figure was wrong, the reviewer measured 18 of 20 control runs reach the table, the other 2 being
+the merge-modify controls where git itself exits 1. Minor round-3 items: T-1 (the A5 test comment stated a false ground truth:
+after `checkout -f` the blocker IS the target's file and the write is correct; the test now says it pins a fail-closed design
+choice, the pre-write chain must be missing); D-1 (manual line 414 still stated the round-1 rule, now the real one, manual
+revision 20); H-1 (the review harness row `udel_pre_user_puts_foreign_file_after` never applied its foreign file, its
+want label is wrong; harness only, noted here, the engine answer there is the correct-write answer). Review-round budget (whole-range review of CON-537, protocol v2): 2 independent review rounds consumed (round 1 found WH-1, round 2
+found WH-1R2, both NO-GO); this change is the fix for round 2 and goes to review round 3 of the default cap of 3.
 
 Other review items:
 - WH-2 (minor): the racy-window false failed cost (a file the target turns into a directory, a write through autocrlf or a smudge

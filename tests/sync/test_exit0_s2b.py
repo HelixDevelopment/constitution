@@ -731,8 +731,11 @@ class WH1SparseClass(unittest.TestCase):
     def test_WH1R_golden_false_blocked_mapping_needs_the_pre_write_chain_missing(self):
         # reviewer mutant A5 (the blocked mapping for any pre-write Q when C=yes): the user replaced the directory d/ by a FILE
         # d before the write (pre-write chain: a non-directory), the target removes d/x.txt and adds a file d, and a forced
-        # write puts the target's file there. The old blocker is the user's file, not the target's: the table must keep it
-        # unsettled (R0b), never read it as the write's own result.
+        # write puts the target's file there. Ground truth (round 3, finding T-1): a plain checkout refuses (rc 1, 'untracked
+        # file would be overwritten'); after 'checkout -f' (rc 0) the blocker IS the target's file and the write is correct.
+        # This test therefore pins a FAIL-CLOSED DESIGN CHOICE, not a truth: the blocked mapping needs the pre-write chain
+        # to be missing, because a pre-write non-directory chain is something nobody told the engine the write replaced; the
+        # table keeps it unsettled (R0b).
         d, c1, c2 = two_commits({"d/x.txt": b"x\n", "k.txt": b"k\n"}, {"d/x.txt": None, "d": b"now a file\n"})
         shutil.rmtree(os.path.join(d, "d"))
         put(d, "d", b"the user's own file\n")
@@ -743,6 +746,85 @@ class WH1SparseClass(unittest.TestCase):
         recs, _ = E.changed_tracked_records(back.out)
         t = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0)
         self.assertNotEqual(t["verdict"], "done", t)
+
+    def test_WH1R2_a_file_the_write_turns_into_a_directory_with_a_missing_pre_write_chain_is_done(self):
+        # CON-537 whole-range review round 3, WH-1R2 (class: a CORRECT write reported failed). Non-cone sparse checkout: the
+        # out-of-cone FILE sp/x.txt was never on disk (the pre-write chain is missing); the target turns it into a DIRECTORY
+        # that holds the in-cone file sp/x.txt/in.txt. git exits 0, HEAD is at the target, git status is empty: the write is
+        # correct (main reports done). The leaf is a directory the write created, which cannot be old file content: done, both
+        # operations, racy and aged.
+        for op in ("checkout", "merge"):
+            for age in ("racy", "aged"):
+                with self.subTest(shape="sparse", op=op, age=age):
+                    d, c1, c2 = two_commits({"sp/x.txt": b"x\n", "k.txt": b"k\n"}, {"sp/x.txt": None, "sp/x.txt/in.txt": b"i\n"})
+                    sparse_on(d, "/*\n!/sp/\n/sp/x.txt/in.txt\n")
+                    git(d, "read-tree", "-mu", "HEAD")
+                    self.assertFalse(os.path.exists(os.path.join(d, "sp")), "sp/ must be missing before the write")
+                    ok, t = drive_op(d, c2, op, age)
+                    self.assertTrue(ok, t)
+                    self.assertTrue(os.path.isfile(os.path.join(d, "sp", "x.txt", "in.txt")))
+                with self.subTest(shape="userdeleted", op=op, age=age):
+                    d, c1, c2 = two_commits({"a/x.txt": b"x\n", "k.txt": b"k\n"}, {"a/x.txt": None, "a/x.txt/in.txt": b"i\n"})
+                    shutil.rmtree(os.path.join(d, "a"))
+                    ok, t = drive_op(d, c2, op, age)
+                    self.assertTrue(ok, t)
+                    self.assertTrue(os.path.isfile(os.path.join(d, "a", "x.txt", "in.txt")))
+
+    def test_WH1R2_pin_a_pre_write_symlink_or_nondir_chain_with_the_path_absent_after_is_done_by_row_R2a(self):
+        # Pin for reviewer mutant V5 (the removal mapping also for a pre-write Q of symlink or nondir): ARGUED EQUIVALENT. For
+        # W=absent and T=absent the table row R2a ignores Q (only R0a, Q=unreadable, reads it), and Q=symlink / nondir are
+        # inside the domain, so mapping them to real changes no verdict. This test pins the answer itself: the user put a
+        # symlink (or a file) where the parent directory d/ was, the target removes d/x.txt, a forced write leaves the path
+        # absent -> done by R2a, whatever the mapping does. If R2a ever starts reading Q, this test and the mutant list are the
+        # place that must be revisited.
+        for kind in ("symlink", "nondir"):
+            with self.subTest(kind=kind):
+                d, c1, c2 = two_commits({"d/x.txt": b"x\n", "k.txt": b"k\n"}, {"d/x.txt": None})
+                shutil.rmtree(os.path.join(d, "d"))
+                if kind == "symlink":
+                    outside = os.path.join(d, ".git", "outside_dir")
+                    os.makedirs(outside)
+                    os.symlink(outside, os.path.join(d, "d"))
+                else:
+                    put(d, "d", b"the user's own file\n")
+                r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, "racy")
+                self.assertIn(snap["paths"][b"d/x.txt"]["q"], ("symlink", "nondir"))
+                git(d, "checkout", "-q", "-f", "--detach", c2, check=False)
+                if os.path.lexists(os.path.join(d, "d")):
+                    os.remove(os.path.join(d, "d"))
+                back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+                recs, _ = E.changed_tracked_records(back.out)
+                t = E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0)
+                self.assertEqual(t["verdict"], "done", t)
+
+    def test_WH1R2_pin_a_foreign_directory_put_at_the_removed_path_after_the_write_is_done(self):
+        # The stated side effect of the W=d mapping, decided in round 3 and pinned here so that it is never silent: after a write
+        # that removed sp/a.txt, someone creates a DIRECTORY sp/a.txt (with a file in it). The old file is not at that path (a
+        # directory cannot be it), the write did what the target asked, so the removal is done; the same is already true for a
+        # real pre-write chain through row R2b. A FILE or a LINK at that path is NOT done (the golden-FALSE test below).
+        d, c1, c2 = two_commits({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/a.txt": None, "sp/keep.txt": b"keep\n"})
+        sparse_on(d, "/*\n!/sp/\n/sp/keep.txt\n")
+        git(d, "read-tree", "-mu", "HEAD")
+        ok, t = drive(d, c2, after=lambda: put(d, "sp/a.txt/foreign.txt", b"f\n"))
+        self.assertTrue(ok, t)
+
+    def test_WH1R2_golden_false_a_symlink_or_file_at_the_removed_path_is_not_done(self):
+        # golden-FALSE (mutant V1 class): the removal path sp/a.txt must be absent; a file or a symlink put there after the
+        # write (W=f / W=l) is never done, whatever the mapping for a directory leaf.
+        for kind in ("file", "symlink"):
+            with self.subTest(kind=kind):
+                d, c1, c2 = two_commits({"sp/a.txt": b"a\n", "k.txt": b"k\n"}, {"sp/a.txt": None, "sp/keep.txt": b"keep\n"})
+                sparse_on(d, "/*\n!/sp/\n/sp/keep.txt\n")
+                git(d, "read-tree", "-mu", "HEAD")
+
+                def after(kind=kind, d=d):
+                    if kind == "file":
+                        put(d, "sp/a.txt", b"a\n")
+                    else:
+                        os.symlink("keep.txt", os.path.join(d, "sp", "a.txt"))
+
+                ok, t = drive(d, c2, after=after)
+                self.assertFalse(ok, t)
 
 
 @unittest.skipIf(IS_ROOT, "needs a non-root user")

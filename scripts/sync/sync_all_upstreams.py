@@ -2899,7 +2899,7 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
     (class map applied), W and the post-walk by the no-follow walk now, Q the pre-write parent chain, I the leaf identity
     against the snapshot, X the status record, H from the tags AFTER the write (h_effective, with the sparse guard), C the
     ancestor the target changes. D1: Q=missing becomes real only for a skip-worktree path (guarded) whose parent is still missing; for a REMOVAL Q=missing
-    becomes real when the chain was missing BEFORE the write (WH-1, WH-1R), and for a blocked path when the target itself put the blocker there. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None."""
+    becomes real when the chain was missing BEFORE the write (WH-1, WH-1R, WH-1R2: the leaf is absent or a directory), and for a blocked path when the target itself put the blocker there. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None."""
     bad = {"verdict": "unsettled", "path": None}
     if pre_snap is None or pre_index is None:
         return bad
@@ -2960,7 +2960,7 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
             ):
                 o["Q"] = "real"  # D1: a sparse-checkout path whose parent git never created; any other Q=missing stays unsettled
             o["H"] = h
-        elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":
+        elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":
             # D1 for a REMOVAL (CON-537 whole-range review WH-1 and round 2 WH-1R, class "a correct write reported failed"):
             # the parent chain was missing BEFORE the write, so the old file was not on disk; it is absent now (W=absent), so
             # the write left nothing old (a removal fails only by leaving the file, W != absent): the path is absent as the
@@ -2968,6 +2968,10 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
             # sibling in the same directory) does not matter: a parent created by anyone else cannot bring the old file back
             # without W != absent. Sparse checkout (the skip-worktree tag) is only one way to get here; a directory the user
             # deleted first is another. A pre-write chain that was anything but missing keeps its own Q (unsettled when unreadable).
+            # W=d (CON-537 round 3, WH-1R2): the leaf is a DIRECTORY the write created (the target turned the removed file into a
+            # directory that holds a file git did write); a directory cannot be the old file, so the row for a changed leaf (R2b)
+            # reads done, as it already does for a pre-write chain that was real. W=f, x, l, blocked, u, o stay unmapped: a file,
+            # a link or an unreadable leaf at the removed path may be the old content, and those rows keep their own answer.
             o["Q"] = "real"
         if o["I"] == "unreliable" and o.get("sub") == "racy":
             o["conv"] = ctx.conv()

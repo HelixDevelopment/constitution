@@ -68,13 +68,19 @@ MUTANTS = [
     ("W22", "an unknown X record reads as none", 'o["X"] = "none" if xy is None else xy if xy in (" M", " T", " D") else "other"',
      'o["X"] = "none" if xy is None else xy if xy in (" M", " T", " D") else "none"'),
     ("WH1a", "removal: the mapping applies for any pre-write Q (reviewer mutant A2)",
-     'elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] == "absent" and o["T"] == "absent":'),
-    ("WH1b", "removal: no Q=missing mapping at all", '        elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":',
+     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] in ("absent", "d") and o["T"] == "absent":'),
+    ("WH1b", "removal: no Q=missing mapping at all", '        elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":',
      "        elif False:"),
     ("WH1e", "removal: the round-1 conjunct (post-walk parent still missing) restored (WH-1R)",
-     'elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing" and post["q"] == "missing":'),
+     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing" and post["q"] == "missing":'),
     ("WH1f", "blocked path: the mapping applies for any pre-write Q (reviewer mutant A5)",
      'if o["Q"] == "missing" and o["C"] == "yes":', 'if o["C"] == "yes":'),
+    ("WH1g", "removal: the mapping only for a leaf that is absent, not for a directory the write created (reviewer mutant V8, WH-1R2)",
+     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":'),
+    ("WH1h", "removal: the mapping also for a file, link or unreadable leaf (reviewer mutant V1)",
+     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["T"] == "absent" and o["Q"] == "missing":'),
+    ("WH1i", "removal: the mapping also for a pre-write symlink or non-directory chain (reviewer mutant V5)",
+     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] in ("missing", "symlink", "nondir"):'),
     ("WH1c", "blocked path: Q=missing becomes real although the target did not put the blocker there",
      'if o["Q"] == "missing" and o["C"] == "yes":', 'if o["Q"] == "missing":'),
     ("WH1d", "blocked path: no Q=missing mapping at all", 'if o["Q"] == "missing" and o["C"] == "yes":', "if False:"),
@@ -84,6 +90,7 @@ MUTANTS = [
 # Survivors argued EQUIVALENT (no observable verdict changes), each with its reason; a survivor outside this list exits 1.
 EQUIVALENT = {
     "M12": "render_with_attrs counts the same budget and returns None when it is spent, so the early check only saves a git call",
+    "WH1i": "for W=absent or d with T=absent the table rows read Q only in R0a (Q=unreadable); Q=symlink and Q=nondir are inside the domain and R2a / R2b ignore them, so mapping them to real changes no verdict (pinned by test_WH1R2_pin_a_pre_write_symlink_or_nondir_chain_with_the_path_absent_after_is_done_by_row_R2a)",
     "WH1c": "row R0 needs C=yes and R0b (W=blocked) is unsettled, so mapping Q=missing to real for a blocked path with C=no changes no verdict; the C test only states the intent",
 }
 
