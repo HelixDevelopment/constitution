@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T18:49:00Z |
+| Last modified | 2026-12-21T13:13:14Z |
 | Status | active |
 
 ## Table of contents
@@ -14,6 +14,7 @@
 - [Usage examples](#usage-examples)
 - [Edge cases](#edge-cases)
 - [Internal behaviour](#internal-behaviour)
+- [Structural replacement (2026-12-21)](#structural-replacement-2026-12-21)
 - [Related scripts](#related-scripts)
 - [Last verified](#last-verified)
 
@@ -85,6 +86,10 @@ bash scripts/custody/guards/con437_shallow_history_blind_live.sh
    verdict-bearing line carries its case id (§11.4.50 comparability).
 6. The station is removed on exit through `safe_rm_rf`; the scanner is read-only
    against every remote and never pushes.
+
+## Structural replacement (2026-12-21)
+
+After the structural replacement a shallow remote is refused as `INCONCLUSIVE` (reason `shallow-source`, exit 3 on S and H) instead of being scanned blind; the guard still PASSES because a clean verdict is never produced for history that cannot be seen. See `docs/scripts/scan_engine.md`. Evidence: `docs/qa/scanner_structural_2026_12_21/green/T24/`.
 
 ## Related scripts
 
