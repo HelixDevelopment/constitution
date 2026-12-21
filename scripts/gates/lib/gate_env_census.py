@@ -1243,6 +1243,18 @@ def resolve_sources(path, code_lines, exp_lines, root, raw_lines=None):
     return sorted(found), unresolved
 
 
+def read_gate_text(path):
+    """Read a censused file the way bash splits it. newline='' keeps a lone CR (python's universal newlines would turn it into a
+    line break, so a `echo hi<CR>#"$X"` line would look like a comment to the census while bash expands $X). bash does not
+    treat CR as a line end and a gate holding one cannot be followed by a line scan, so it is refused (the caller records
+    the OSError and the run is BLIND, exit 2) instead of being guessed."""
+    with open(path, encoding="utf-8", errors="replace", newline="") as fh:
+        text = fh.read()
+    if "\r" in text:
+        raise OSError("contains a carriage return: bash does not end a line at CR, a line scan cannot follow it")
+    return text
+
+
 def closure(files, root, unresolved_out=None):
     """Every file reachable by sourcing from `files` (the census scope: a sourced library runs inside the gate)."""
     seen, todo = set(), [os.path.abspath(f) for f in files]
@@ -1252,9 +1264,10 @@ def closure(files, root, unresolved_out=None):
             continue
         seen.add(f)
         try:
-            with open(f, encoding="utf-8", errors="replace") as fh:
-                text = fh.read()
-        except OSError:
+            text = read_gate_text(f)
+        except OSError as exc:
+            if unresolved_out is not None:
+                unresolved_out.append((os.path.relpath(f, root), 0, f"unreadable: {exc}"))
             continue
         exp, _, code = split_code(text)
         found, unres = resolve_sources(f, code, exp, root, text.split("\n"))
@@ -1308,8 +1321,7 @@ def _py_aliases(blob):
 
 def census(path, root, _seen=None):
     try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            text = f.read()
+        text = read_gate_text(path)
     except OSError as exc:
         # Name the file in the error. The CALLER (main, below) catches this per file and
         # records it in `unresolved`, so one unreadable file neither aborts the whole
@@ -1382,8 +1394,7 @@ def census(path, root, _seen=None):
     found, _unres = resolve_sources(path, code, exp, root, text.split("\n"))
     for lib in found:
         try:
-            with open(lib, encoding="utf-8", errors="replace") as fh:
-                lt = fh.read()
+            lt = read_gate_text(lib)
             le, _, lc = split_code(lt)
             for k, v in assigned_names(lc, le).items():
                 assigned.setdefault(k, 0)
