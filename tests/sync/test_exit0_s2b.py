@@ -1096,13 +1096,17 @@ class StructuralT3(unittest.TestCase):
         r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, "aged")
         p = git(d, "checkout", "--quiet", "--detach", c2, check=False)
         res = E.GitResult(True, p.returncode, "", p.stderr.decode(), None)
-        calls = [0]
+        status_ran = [False]
         seen = []
-        real_hidden, real_table = E.hidden_index_paths, E.exit_zero_table_verdict
+        real_hidden, real_table, real_run = E.hidden_index_paths, E.exit_zero_table_verdict, r.run
 
-        def hidden(*a, **k):  # the first read (before git status) sees the bit, every later read does not
-            calls[0] += 1
-            return {_X.encode(): b"S"} if calls[0] == 1 else {}
+        def run(cwd, args, *a, **k):  # flips when the read-back `git status` runs (CHANGED_ARGS)
+            if args == E.CHANGED_ARGS:
+                status_ran[0] = True
+            return real_run(cwd, args, *a, **k)
+
+        def hidden(*a, **k):  # keyed on whether git status has run, not on call order: only the read BEFORE it sees the bit
+            return {} if status_ran[0] else {_X.encode(): b"S"}
 
         def table(*a, **k):
             tr = []
@@ -1111,12 +1115,14 @@ class StructuralT3(unittest.TestCase):
             seen.extend(o["K"] for (_p, o, _k, _out, _v, _rule) in tr)
             return out
 
+        r.run = run
         E.hidden_index_paths, E.exit_zero_table_verdict = hidden, table
         try:
             E.write_settled(r, repo, "checkout", c2, res, pre_index, None, snap, tags, head0)
         finally:
             E.hidden_index_paths, E.exit_zero_table_verdict = real_hidden, real_table
-        self.assertIn("hidden", seen, seen)
+            r.run = real_run
+        self.assertIn("hidden", seen, seen)  # kills RM11 (tags_before not passed) and V11d (tags_before = {})
 
     def test_DR4a_hand_skip_worktree_leaf_only_ok_is_done(self):
         d, c1, c2 = _x_repo()
