@@ -1,0 +1,52 @@
+alternates iter1 rc=0 secs=34 
+alternates iter2 rc=0 secs=28 
+alternates iter3 rc=0 secs=29 
+budgets iter1 rc=0 secs=0 
+budgets iter2 rc=0 secs=1 
+budgets iter3 rc=0 secs=1 
+classify iter1 rc=0 secs=84 RESULT 19/19
+classify iter2 rc=0 secs=101 RESULT 19/19
+classify iter3 rc=0 secs=72 RESULT 19/19
+cli iter1 rc=0 secs=208 RESULT 16/16
+cli iter2 rc=0 secs=206 RESULT 16/16
+cli iter3 rc=0 secs=204 RESULT 16/16
+discovery iter1 rc=0 secs=20 
+discovery iter2 rc=0 secs=11 
+discovery iter3 rc=0 secs=10 
+generator iter1 rc=0 secs=5 
+generator iter2 rc=0 secs=4 
+generator iter3 rc=0 secs=5 
+gitleaks iter1 rc=0 secs=14 RESULT 30/30
+gitleaks iter2 rc=0 secs=7 RESULT 30/30
+gitleaks iter3 rc=0 secs=7 RESULT 30/30
+h iter1 rc=0 secs=161 RESULT 13/13
+h iter2 rc=0 secs=163 RESULT 13/13
+h iter3 rc=0 secs=163 RESULT 13/13
+needles iter1 rc=0 secs=28 RESULT 15/15
+needles iter2 rc=0 secs=27 RESULT 15/15
+needles iter3 rc=0 secs=29 RESULT 15/15
+prerun iter1 rc=0 secs=4 RESULT 4/4
+prerun iter2 rc=0 secs=4 RESULT 4/4
+prerun iter3 rc=0 secs=5 RESULT 4/4
+reader iter1 rc=0 secs=3 
+reader iter2 rc=0 secs=1 
+reader iter3 rc=0 secs=1 
+runner iter1 rc=0 secs=11 
+runner iter2 rc=0 secs=12 
+runner iter3 rc=0 secs=11 
+stage iter1 rc=0 secs=2 RESULT 12/12
+stage iter2 rc=0 secs=2 RESULT 12/12
+stage iter3 rc=0 secs=3 RESULT 12/12
+transfer iter1 rc=0 secs=85 
+transfer iter2 rc=0 secs=70 
+transfer iter3 rc=0 secs=81 
+validate iter1 rc=0 secs=12 RESULT 28/28
+validate iter2 rc=0 secs=12 RESULT 28/28
+validate iter3 rc=0 secs=8 RESULT 28/28
+verdict iter1 rc=0 secs=210 RESULT 22/22
+verdict iter2 rc=0 secs=218 RESULT 22/22
+verdict iter3 rc=0 secs=234 RESULT 22/22
+wrap iter1 rc=0 secs=188 RESULT 22/22
+wrap iter2 rc=0 secs=154 RESULT 22/22
+wrap iter3 rc=0 secs=157 RESULT 22/22
+ALL DONE
