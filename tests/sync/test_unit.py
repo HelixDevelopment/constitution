@@ -66,6 +66,7 @@ class AllowList(unittest.TestCase):
         with self.assertRaises(E.GitRefused):
             E.check_git_args(list(a))
 
+    # oracle: SPECIFIED (accept/refuse verdicts per git argv shape are hand-stated from the allow-list policy (closed shapes, never prune/force/push); not computed by check_git_args)
     def test_fetch_shapes(self):
         # the ONE engine-owned shape (F1): explicit remote-tracking refspec, --refmap=, never prune
         self.ok(*E.fetch_args("origin", False))
@@ -109,6 +110,7 @@ class AllowList(unittest.TestCase):
         ):
             self.bad(*E.fetch_args(r, False))
 
+    # oracle: SPECIFIED (required -c safety settings and argv prefix/suffix are hand-listed from the hardening requirement, not produced by the code)
     def test_safe_config_on_every_call(self):
         cmd = E.git_argv("/usr/bin/git", "/r", ["status"])
         self.assertEqual(cmd[:3], ["/usr/bin/git", "-C", "/r"])
@@ -125,6 +127,7 @@ class AllowList(unittest.TestCase):
             self.assertIn(kv, pairs)
         self.assertEqual(cmd[-2:], ["--no-optional-locks", "status"])
 
+    # oracle: SPECIFIED (accept/refuse verdicts per git argv shape are hand-stated from the allow-list policy (closed shapes, never prune/force/push); not computed by check_git_args)
     def test_transport_helper_refused_everywhere(self):
         # the "::" rule on its own: these shapes pass every other check, so only that rule refuses them
         self.ok("config", "--get", "x:y")
@@ -135,6 +138,7 @@ class AllowList(unittest.TestCase):
             "cat-file", "-e", SHA
         )  # cat-file left the allow-list in round 3: presence is rev-parse --verify
 
+    # oracle: SPECIFIED (accept/refuse verdicts per git argv shape are hand-stated from the allow-list policy (closed shapes, never prune/force/push); not computed by check_git_args)
     def test_forced_refspec_refused_where_a_shape_is_open(self):
         # review round 13 (mutant M01): every non-fetch shape is closed now except config --get/--get-regexp, so a
         # leading '+' reaches the '+' rule ONLY through config; these pass every other check, the '+' rule refuses
@@ -142,6 +146,7 @@ class AllowList(unittest.TestCase):
         self.bad("config", "--get", "+refs/heads/*:refs/heads/*")
         self.bad("config", "--get-regexp", "+x")
 
+    # oracle: SPECIFIED (expected tuple is a literal copy of the input argv, written by hand)
     def test_check_returns_the_checked_tuple(
         self,
     ):  # proc_run_git builds the command from the CHECKED value
@@ -150,6 +155,7 @@ class AllowList(unittest.TestCase):
             ("rev-parse", "--show-toplevel"),
         )
 
+    # oracle: SPECIFIED (accept/refuse verdicts per git argv shape are hand-stated from the allow-list policy (closed shapes, never prune/force/push); not computed by check_git_args)
     def test_writes_exact(self):
         self.ok("merge", "--ff-only", total)
         self.bad("merge", total)
@@ -173,6 +179,7 @@ class AllowList(unittest.TestCase):
         self.bad("add", "--", "/abs")
         self.bad("add", "--", "-x")
 
+    # oracle: SPECIFIED (accept/refuse verdicts per git argv shape are hand-stated from the allow-list policy (closed shapes, never prune/force/push); not computed by check_git_args)
     def test_forbidden_subcommands(self):
         for s in (
             "push",
@@ -196,6 +203,7 @@ class AllowList(unittest.TestCase):
         ):
             self.bad(s)
 
+    # oracle: SPECIFIED (accept/refuse verdicts per git argv shape are hand-stated from the allow-list policy (closed shapes, never prune/force/push); not computed by check_git_args)
     def test_read_only_shapes(self):
         self.ok("rev-parse", "--verify", "-q", "HEAD^{commit}")
         self.bad(
@@ -215,6 +223,7 @@ class AllowList(unittest.TestCase):
         self.bad("rev-parse", "--git-dir=/x")
         self.bad("status", "--force")
 
+    # oracle: SPECIFIED (accept/refuse verdicts per git argv shape are hand-stated from the allow-list policy (closed shapes, never prune/force/push); not computed by check_git_args)
     def test_injection_shapes(self):
         self.bad("rev-parse", "a\nb")
         self.bad("rev-parse", "+x")
@@ -224,6 +233,7 @@ class AllowList(unittest.TestCase):
 class TypedAnswer(
     unittest.TestCase
 ):  # review round 2, I-1: no answer is never "nothing there"
+    # oracle: SPECIFIED (answered/why/unresolved labels per canned (kind,code) result are hand-written from the typed-answer rule that only declared exit statuses are answers)
     def test_declared_statuses_only(self):
         for res, ok, answered in (
             (("exit", 0, "x", ""), (0,), True),
@@ -247,6 +257,7 @@ class TypedAnswer(
             else:
                 self.assertEqual(r.unresolved_for("/r"), [])
 
+    # oracle: SPECIFIED (answered/why/unresolved labels per canned (kind,code) result are hand-written from the typed-answer rule that only declared exit statuses are answers)
     def test_why_classes(self):
         cases = (
             (("signal", 9, "", ""), "signal:9"),
@@ -259,6 +270,7 @@ class TypedAnswer(
             self.assertEqual(r.run("/r", ["status"], ok=(0,)).why, why)
             self.assertEqual(r.unresolved_for("/r"), ["status:" + why])
 
+    # oracle: SPECIFIED (answered/why/unresolved labels per canned (kind,code) result are hand-written from the typed-answer rule that only declared exit statuses are answers)
     def test_shape(self):  # n-5: an rc-0 answer of the wrong shape is no answer
         r = fake_runner(("exit", 0, "", ""))
         g = r.run(
@@ -270,6 +282,7 @@ class TypedAnswer(
         self.assertFalse(g.answered)
         self.assertEqual(r.unresolved_for("/r"), ["rev-parse:malformed-output"])
 
+    # oracle: SPECIFIED (answered/why/unresolved labels per canned (kind,code) result are hand-written from the typed-answer rule that only declared exit statuses are answers)
     def test_network_timeout_is_the_remotes_state(self):
         r = fake_runner(("timeout", None, "", ""))
         g = r.run("/r", E.fetch_args("origin", False), ok=(0, 1, 128), network=True)
@@ -279,6 +292,7 @@ class TypedAnswer(
         r.run("/r", E.fetch_args("origin", False), ok=(0, 1, 128), network=True)
         self.assertEqual(r.unresolved_for("/r"), ["fetch:signal:9"])
 
+    # oracle: SPECIFIED (answered/why/unresolved labels per canned (kind,code) result are hand-written from the typed-answer rule that only declared exit statuses are answers)
     def test_deadline_and_refused(self):
         r = fake_runner(("exit", 0, "", ""))
         r.deadline = E.time.monotonic() - 1
@@ -287,6 +301,7 @@ class TypedAnswer(
         self.assertEqual(r.run("/r", ["push"], ok=(0,)).why, "refused")
         self.assertEqual(r.unresolved_for("/r"), ["push:refused"])
 
+    # oracle: SPECIFIED (a push must raise GitRefused and a status on a missing git binary must say not-runnable, stated from the choke-point requirement)
     def test_choke_point_refuses_before_spawning(self):
         import importlib.util as iu
 
@@ -305,6 +320,7 @@ class TypedAnswer(
             "not-runnable",
         )
 
+    # oracle: SPECIFIED (a stand-in git that SIGKILLs itself must be reported as signal 9; the OS delivers the real signal, the expectation is hand-stated)
     def test_signal_is_reported_as_a_signal(
         self,
     ):  # review round 3: own mutant M62 survived without this
@@ -340,6 +356,7 @@ class TypedAnswer(
 
 
 class Redaction(unittest.TestCase):
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_userinfo(self):
         self.assertEqual(
             E.redact("https://user:s3cret@github.com/o/r.git"),
@@ -350,15 +367,18 @@ class Redaction(unittest.TestCase):
             "fatal: https://host/r",
         )
 
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_tokens(self):
         t = E.redact("token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123 and glpat-abcdEFGH1234")
         self.assertNotIn("ghp_ABC", t)
         self.assertNotIn("glpat-abcd", t)
         self.assertIn("[REDACTED]", t)
 
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_control_chars(self):
         self.assertEqual(E.redact("a\x1b[31mb"), "a?[31mb")
 
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_negative_control(self):
         self.assertEqual(E.redact("git@github.com:o/r.git"), "git@github.com:o/r.git")
         self.assertEqual(
@@ -366,6 +386,7 @@ class Redaction(unittest.TestCase):
         )
         self.assertEqual(E.redact("plain text, no url"), "plain text, no url")
 
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_structural_userinfo(
         self,
     ):  # review round 2, S-1: '@' and spaces inside the userinfo
@@ -391,6 +412,7 @@ class Redaction(unittest.TestCase):
             E.redact(E.redact("https://u:p@ss@host/r.git")), "https://host/r.git"
         )  # idempotent
 
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_token_in_path(
         self,
     ):  # review round 2, K12 shape: a token in the URL PATH, not in the userinfo
@@ -399,6 +421,7 @@ class Redaction(unittest.TestCase):
             E.redact("fatal: unable to access 'https://host/ghp_ABCDEFGHIJKL/r.git/'"),
         )
 
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_report_backstop(self):
         hits = []
         rep = E.redact_report(
@@ -421,12 +444,14 @@ class Redaction(unittest.TestCase):
 
 
 class Classification(unittest.TestCase):
+    # oracle: SPECIFIED (expected classes/values for small pure helpers are hand-stated literals from the documented semantics)
     def test_classify(self):
         self.assertEqual(E.classify(0, 0), "equal")
         self.assertEqual(E.classify(0, 3), "behind")
         self.assertEqual(E.classify(2, 0), "ahead")
         self.assertEqual(E.classify(1, 1), "diverged")
 
+    # oracle: SPECIFIED (expected classes/values for small pure helpers are hand-stated literals from the documented semantics)
     def test_pick_newest_linear(self):
         order = ["a", "b", "c"]
 
@@ -437,9 +462,11 @@ class Classification(unittest.TestCase):
         self.assertEqual(E.pick_newest(["b"], anc), "b")
         self.assertIsNone(E.pick_newest([], anc))
 
+    # oracle: SPECIFIED (expected classes/values for small pure helpers are hand-stated literals from the documented semantics)
     def test_pick_newest_diverged(self):
         self.assertIsNone(E.pick_newest(["x", "y"], lambda a, b: a == b))
 
+    # oracle: SPECIFIED (expected classes/values for small pure helpers are hand-stated literals from the documented semantics)
     def test_own_org(self):
         orgs = E.DEFAULT_OWN_ORGS
         self.assertTrue(
@@ -454,17 +481,20 @@ class Classification(unittest.TestCase):
             E.is_own_org("https://github.com/other/HelixDevelopment.git", orgs)
         )
 
+    # oracle: SPECIFIED (expected classes/values for small pure helpers are hand-stated literals from the documented semantics)
     def test_safe_relpath(self):
         self.assertTrue(E.safe_relpath("a/b"))
         for p in ("", "-a", "/a", "a/../b", "a//b", ".", "a\\b"):
             self.assertFalse(E.safe_relpath(p), p)
 
+    # oracle: SPECIFIED (expected classes/values for small pure helpers are hand-stated literals from the documented semantics)
     def test_clamp_jobs(self):
         self.assertEqual(E.clamp_jobs(None, 16), 4)
         self.assertEqual(E.clamp_jobs(100, 64), 8)
         self.assertEqual(E.clamp_jobs(3, 1), 1)
         self.assertEqual(E.clamp_jobs(None, None), 1)
 
+    # oracle: METAMORPHIC (hash equality under change of volatile fields only and inequality under a real field change, a relation between related inputs)
     def test_canonical_ignores_volatile(self):
         a = {
             "started": "1",
@@ -487,6 +517,7 @@ class Classification(unittest.TestCase):
         self.assertEqual(E.canonical_sha256(a), E.canonical_sha256(b))
         self.assertNotEqual(E.canonical_sha256(a), E.canonical_sha256(c))
 
+    # oracle: SPECIFIED (blocker-reason lists for hand-built records are stated from the reason policy, with negative controls asserting absent reasons)
     def test_reasons(self):
         rec = {
             "kind": "root",
@@ -514,6 +545,7 @@ class Classification(unittest.TestCase):
         self.assertEqual(E.reasons_for(sub, False, "main"), [])
         self.assertEqual(E.reasons_for(sub, True, "main"), ["pin-uninitialised"])
 
+    # oracle: SPECIFIED (blocker-reason lists for hand-built records are stated from the reason policy, with negative controls asserting absent reasons)
     def test_reasons_new_blockers(self):
         rec = {
             "kind": "submodule",
@@ -539,6 +571,7 @@ class Classification(unittest.TestCase):
             ),
         )
 
+    # oracle: SPECIFIED (hand-listed mapping of canned git outputs to head/branch/failure labels from the spec that only well-formed answers count)
     def test_read_head_only_a_full_object_id(
         self,
     ):  # F3: empty, odd or failed output is never a head
@@ -560,6 +593,7 @@ class Classification(unittest.TestCase):
         ):
             self.assertIsNone(E.read_head(fake_runner(res), "/r"), res)
 
+    # oracle: SPECIFIED (hand-listed mapping of canned git outputs to head/branch/failure labels from the spec that only well-formed answers count)
     def test_fetch_failure_labels(self):  # F12
         self.assertEqual(
             E.classify_fetch_failure(
@@ -593,6 +627,7 @@ class Classification(unittest.TestCase):
             E.classify_fetch_failure(1, "error: something unexpected"), "other"
         )
 
+    # oracle: SPECIFIED (branch set parsed from a hand-written FETCH_HEAD fixture is a literal expectation, with absent and relative path controls)
     def test_fetched_branches(self):
         import tempfile
 
@@ -611,6 +646,7 @@ class Classification(unittest.TestCase):
                 os.unlink(os.path.join(d, n))
             os.rmdir(d)
 
+    # oracle: INVARIANT (universal property: the exit-code constants are pairwise distinct, checked by set cardinality not by values from the code)
     def test_exit_codes_distinct(self):  # N3
         codes = [
             E.EXIT_OK,
@@ -625,6 +661,7 @@ class Classification(unittest.TestCase):
         ]
         self.assertEqual(len(set(codes)), len(codes))
 
+    # oracle: SPECIFIED (expected classes/values for small pure helpers are hand-stated literals from the documented semantics)
     def test_has_update(self):
         self.assertTrue(
             E.has_update(
@@ -643,6 +680,7 @@ class Classification(unittest.TestCase):
         )
         self.assertFalse(E.has_update({"initialised": False}))
 
+    # oracle: SPECIFIED (which environment variables must be dropped or pinned is hand-listed from the hardening requirement; kept variables are negative controls)
     def test_git_env_scrub(self):
         env = E.git_env(
             {
@@ -664,6 +702,7 @@ class Classification(unittest.TestCase):
         self.assertIn("BatchMode=yes", env["GIT_SSH_COMMAND"])
         self.assertEqual(env["GIT_CONFIG_GLOBAL"], "/g")
 
+    # oracle: SPECIFIED (which environment variables must be dropped or pinned is hand-listed from the hardening requirement; kept variables are negative controls)
     def test_git_env_scrubs_every_config_injector(self):  # review round 2, K16
         bad = {
             "GIT_CONFIG_PARAMETERS": "'core.sshCommand'='x'",
@@ -690,6 +729,7 @@ class Evidence(unittest.TestCase):  # review round 2, n-3
             os.unlink(os.path.join(self.d, n))
         os.rmdir(self.d)
 
+    # oracle: SPECIFIED (ownership verdicts on real files, atomic write leaving the predictable symlink untouched and usage exit codes are hand-stated from requirements)
     def test_only_our_files(self):
         j, t = (
             os.path.join(self.d, "sync_report.json"),
@@ -709,6 +749,7 @@ class Evidence(unittest.TestCase):  # review round 2, n-3
         os.symlink(j, t)
         self.assertFalse(E.evidence_file_ours(t, "tsv"))
 
+    # oracle: SPECIFIED (ownership verdicts on real files, atomic write leaving the predictable symlink untouched and usage exit codes are hand-stated from requirements)
     def test_write_atomic_unpredictable(self):
         p = os.path.join(self.d, "sync_report.json")
         trap = os.path.join(self.d, "sync_report.json.tmp")
@@ -723,6 +764,7 @@ class Evidence(unittest.TestCase):  # review round 2, n-3
         )
         self.assertTrue(os.path.islink(trap))
 
+    # oracle: SPECIFIED (ownership verdicts on real files, atomic write leaving the predictable symlink untouched and usage exit codes are hand-stated from requirements)
     def test_usage_exit_codes(self):
         self.assertEqual(E.main([]), E.EXIT_USAGE)
         self.assertEqual(E.main(["--check", "--dry-run"]), E.EXIT_USAGE)
@@ -854,6 +896,7 @@ class KillGroup(
         )  # the patch took before it is used
         return F, calls
 
+    # oracle: INVARIANT (never-does-X safety property of the 263 process-group rule: a recording killpg stand-in must see zero calls for every unsafe pgid)
     def test_never_signals_a_pgid_that_is_not_the_childs_own(self):
         import types
 
@@ -863,6 +906,7 @@ class KillGroup(
             F.proc_kill_group(child, 1)
             self.assertEqual(calls, [], f"getpgid -> {value!r}")
 
+    # oracle: INVARIANT (never-does-X safety property of the 263 process-group rule: a recording killpg stand-in must see zero calls for every unsafe pgid)
     def test_pid_one_is_never_signalled(self):
         import types
 
@@ -870,6 +914,7 @@ class KillGroup(
         F.proc_kill_group(types.SimpleNamespace(pid=1), 1)
         self.assertEqual(calls, [])
 
+    # oracle: INVARIANT (never-does-X safety property of the 263 process-group rule: a recording killpg stand-in must see zero calls for every unsafe pgid)
     def test_getpgid_error_sends_nothing(self):
         import types
 
@@ -880,6 +925,7 @@ class KillGroup(
         F.proc_kill_group(types.SimpleNamespace(pid=4242), 1)
         self.assertEqual(calls, [])
 
+    # oracle: SPECIFIED (exact recorded killpg calls and a no-raise result are hand-stated for the legal own-group case)
     def test_own_group_gets_sigterm_then_sigkill(
         self,
     ):  # the positive case of the patched copy (review round 6)
@@ -891,6 +937,7 @@ class KillGroup(
         )
         self.assertEqual(calls, [(4242, E.signal.SIGTERM), (4242, E.signal.SIGKILL)])
 
+    # oracle: SPECIFIED (exact recorded killpg calls and a no-raise result are hand-stated for the legal own-group case)
     def test_killpg_error_is_swallowed(self):
         import types
 
@@ -912,6 +959,7 @@ class KillGroup(
             F.proc_kill_group(types.SimpleNamespace(pid=4242), 1)
         )  # must not raise
 
+    # oracle: SPECIFIED (a real child process observed via the OS (wait status, poll) decides the verdict; expected signal and no-signal outcomes are hand-stated)
     def test_real_child_in_its_own_session_ends_with_sigterm(
         self,
     ):  # real positive control (review round 6)
@@ -941,6 +989,7 @@ class KillGroup(
                 p.kill()  # our own child, by pid
                 p.wait(timeout=10)
 
+    # oracle: SPECIFIED (a real child process observed via the OS (wait status, poll) decides the verdict; expected signal and no-signal outcomes are hand-stated)
     def test_real_child_that_ignores_sigterm_ends_with_sigkill_after_grace(
         self,
     ):  # review round 6, RV5-1
@@ -971,6 +1020,7 @@ class KillGroup(
                 p.kill()  # our own child, by pid
                 p.wait(timeout=10)
 
+    # oracle: SPECIFIED (a real child process observed via the OS (wait status, poll) decides the verdict; expected signal and no-signal outcomes are hand-stated)
     def test_real_child_in_our_group_is_never_signalled(self):  # real negative control
         import subprocess
 
@@ -994,6 +1044,7 @@ class KillGroup(
 class ProbeChild(
     TempDir
 ):  # review round 3, F1 and class B: an unread path is never "absent" / "not initialised"
+    # oracle: SPECIFIED (expected path-kind and probe verdicts over real temp files made by the test (fifo, symlink, mode 000) are hand-stated; unreadable is never absent)
     def test_path_kind(self):
         f = os.path.join(self.d, "f")
         open(f, "w").close()
@@ -1018,6 +1069,7 @@ class ProbeChild(
             E.path_kind(os.path.join(self.d, "x" * 5000)), "unreadable"
         )  # ENAMETOOLONG
 
+    # oracle: SPECIFIED (expected path-kind and probe verdicts over real temp files made by the test (fifo, symlink, mode 000) are hand-stated; unreadable is never absent)
     def test_path_kind_permission_denied_is_unreadable(self):
         box = os.path.join(self.d, "box")
         os.mkdir(box)
@@ -1030,6 +1082,7 @@ class ProbeChild(
             os.path.exists(os.path.join(box, "child"))
         )  # what os.path.exists says instead
 
+    # oracle: SPECIFIED (expected path-kind and probe verdicts over real temp files made by the test (fifo, symlink, mode 000) are hand-stated; unreadable is never absent)
     def test_in_progress(self):
         g = os.path.join(self.d, "gitdir")
         os.mkdir(g)
@@ -1065,6 +1118,7 @@ class ProbeChild(
         r = scripted_runner(lambda repo, a: answer)
         return E.probe_child(r, path), r
 
+    # oracle: SPECIFIED (expected path-kind and probe verdicts over real temp files made by the test (fifo, symlink, mode 000) are hand-stated; unreadable is never absent)
     def test_probe_child_kinds(self):
         sub = os.path.join(self.d, "sub")
         self.assertEqual(self.probe(sub, ("exit", 0, sub + "\n", ""))[0], "absent")
@@ -1089,6 +1143,7 @@ class ProbeChild(
             (kind, r.unresolved_for(sub)), ("repo", [])
         )  # control: git answers with this path
 
+    # oracle: SPECIFIED (expected path-kind and probe verdicts over real temp files made by the test (fifo, symlink, mode 000) are hand-stated; unreadable is never absent)
     def test_probe_child_exit_128_is_unreadable_not_uninitialised(
         self,
     ):  # F1 (X01's class at this site)
@@ -1102,6 +1157,7 @@ class ProbeChild(
         self.assertEqual(kind, "unreadable")
         self.assertEqual(r.unresolved_for(sub), ["rev-parse:rc:128"])
 
+    # oracle: SPECIFIED (expected path-kind and probe verdicts over real temp files made by the test (fifo, symlink, mode 000) are hand-stated; unreadable is never absent)
     def test_probe_child_foreign_toplevel_is_unreadable(
         self,
     ):  # a .git git ignores: rev-parse walks up
@@ -1111,6 +1167,7 @@ class ProbeChild(
         self.assertEqual(kind, "unreadable")
         self.assertEqual(r.unresolved_for(sub), ["rev-parse:not-own-toplevel"])
 
+    # oracle: SPECIFIED (expected path-kind and probe verdicts over real temp files made by the test (fifo, symlink, mode 000) are hand-stated; unreadable is never absent)
     def test_probe_child_unreadable_parent(self):
         box = os.path.join(self.d, "box")
         os.mkdir(box)
@@ -1130,6 +1187,7 @@ class ProbeChild(
             code = E.main(argv)
         return code, out.getvalue(), err.getvalue()
 
+    # oracle: SPECIFIED (expected path-kind and probe verdicts over real temp files made by the test (fifo, symlink, mode 000) are hand-stated; unreadable is never absent)
     def test_start_directory_exit_128(
         self,
     ):  # class A "start-dir": 128 is "not a work tree" only without .git
@@ -1226,6 +1284,7 @@ class Integrate(
         )
         return r, c
 
+    # oracle: SPECIFIED (expected write calls, action records and reasons for a scripted git model are hand-written from the integrate policy; the git model is canned, not the code under test)
     def test_submodule_on_a_branch_is_kept(self):
         r, c = self.run_integrate("topic")
         self.assertIn(
@@ -1236,6 +1295,7 @@ class Integrate(
         self.assertIn("kept-on-branch:advance-pin", E.reasons_for(c.rec, False, "main"))
         self.assertEqual([a for _, a in r.seen if a[0] in E.WRITE_SUBCOMMANDS], [])
 
+    # oracle: SPECIFIED (expected write calls, action records and reasons for a scripted git model are hand-written from the integrate policy; the git model is canned, not the code under test)
     def test_detached_submodule_is_advanced(
         self,
     ):  # control: the same tree, detached, reaches the writer
@@ -1250,6 +1310,7 @@ class Integrate(
         )
         self.assertNotIn("kept_on_branch", c.rec)
 
+    # oracle: SPECIFIED (expected write calls, action records and reasons for a scripted git model are hand-written from the integrate policy; the git model is canned, not the code under test)
     def test_marker_unwritable_blocks_the_write(
         self,
     ):  # RV5-1 (round 6): no marker, no write
@@ -1279,6 +1340,7 @@ class Integrate(
         )
         self.assertEqual([a for _, a in r.seen if a[0] in E.WRITE_SUBCOMMANDS], [])
 
+    # oracle: SPECIFIED (expected write calls, action records and reasons for a scripted git model are hand-written from the integrate policy; the git model is canned, not the code under test)
     def test_stage_pin_ended_by_its_limit_is_write_killed(
         self,
     ):  # RV5-1 (round 6): the parent's 'add' half
@@ -1315,6 +1377,7 @@ class Integrate(
         )  # the child's checkout answered: its marker is gone
         E.clear_marker(self.root_gitdir)
 
+    # oracle: SPECIFIED (expected write calls, action records and reasons for a scripted git model are hand-written from the integrate policy; the git model is canned, not the code under test)
     def test_a_stop_starts_no_write(
         self,
     ):  # RR40 (round 6): after a stop integrate starts no write, says why
@@ -1341,6 +1404,7 @@ class Integrate(
             [a for _, a in r.seen if a[:1] == ("status",)], []
         )  # not even the pre-write re-read
 
+    # oracle: SPECIFIED (expected write calls, action records and reasons for a scripted git model are hand-written from the integrate policy; the git model is canned, not the code under test)
     def test_head_after_is_read_for_every_repository(
         self,
     ):  # F2: never a copy of head_before
@@ -1353,6 +1417,7 @@ class Integrate(
 
 
 class TraceScrub(unittest.TestCase):  # review round 3, F7
+    # oracle: SPECIFIED (which environment variables must be dropped or pinned is hand-listed from the hardening requirement; kept variables are negative controls)
     def test_every_trace_and_curl_verbose_variable_is_dropped(self):
         bad = {
             k: "1"
@@ -1410,6 +1475,7 @@ class LongSecrets(
     LINE = "fatal: unable to access 'https://user:%s@host/o/r.git/': The requested URL returned error: 403"
     CLEAN = "fatal: unable to access 'https://host/o/r.git/': The requested URL returned error: 403"
 
+    # oracle: SPECIFIED (clean output strings are hand-written; control needles show the same text in a path survives so the check cannot pass on an engine that blanks input)
     def test_long_secrets(self):
         for n in (1, 7, 8, 47, 48, 49, 64, 255, 256, 1000, 4096, 65536):
             secret = ("p4ss-w0rd." * (n // 10 + 1))[:n]
@@ -1420,6 +1486,7 @@ class LongSecrets(
             path = f"https://host/{secret}/r.git"
             self.assertEqual(E.redact(path), path, n)
 
+    # oracle: SPECIFIED (clean output strings are hand-written; control needles show the same text in a path survives so the check cannot pass on an engine that blanks input)
     def test_secret_holding_scheme_marks_and_at_signs(self):
         for secret in (
             "a://b",
@@ -1431,6 +1498,7 @@ class LongSecrets(
         ):
             self.assertEqual(E.redact(self.LINE % secret), self.CLEAN, secret)
 
+    # oracle: SPECIFIED (seeded generated secrets are placed in fixed templates whose clean form is a hand-written constant; clean inputs are controls)
     def test_fuzz(self):
         import random
 
@@ -1459,6 +1527,7 @@ class LongSecrets(
         ):  # control: clean input is untouched
             self.assertEqual(E.redact(clean), clean)
 
+    # oracle: SPECIFIED (clean output strings are hand-written; control needles show the same text in a path survives so the check cannot pass on an engine that blanks input)
     def test_known_secret_quoted_without_its_url(self):
         E.register_secret("https://user:hunter2hunter2@host/r")
         self.assertEqual(
@@ -1469,6 +1538,7 @@ class LongSecrets(
             E.redact("remote said: bad password."), "remote said: bad password."
         )  # control
 
+    # oracle: SPECIFIED (clean output strings are hand-written; control needles show the same text in a path survives so the check cannot pass on an engine that blanks input)
     def test_register_secret_pieces(self):
         E.register_secret(
             "https://u:aaaaaaaaaa\nbbbbbbbbbbbb@host/r"
@@ -1488,6 +1558,7 @@ class LongSecrets(
         with E._KNOWN_LOCK:
             self.assertEqual(set(E._KNOWN), known)
 
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_redact_url_whole_value(self):
         self.assertEqual(E.redact_url("https://u:p\nq@host/r"), "https://host/r")
         self.assertEqual(
@@ -1495,12 +1566,14 @@ class LongSecrets(
         )
         self.assertEqual(E.redact_url("git@host:o/r.git"), "git@host:o/r.git")
 
+    # oracle: SPECIFIED (redacted outputs and unchanged-input controls are hand-written literal strings from the credential-redaction requirement)
     def test_report_keys(self):
         hits = []
         rep = E.redact_report({"https://u:topsecretpw@h/r": "v"}, "report", hits)
         self.assertEqual(rep, {"https://h/r": "v"})
         self.assertEqual(hits, ["report.https://h/r"])
 
+    # oracle: SPECIFIED (secret must be absent from captured stderr while the error message itself must be present, stated from the no-leak requirement)
     def test_argparse_error_is_redacted(self):
         import contextlib
         import io
@@ -1514,6 +1587,7 @@ class LongSecrets(
         )  # the message was printed, not swallowed
         self.assertNotIn("hunter2", err.getvalue())
 
+    # oracle: SPECIFIED (secret must be absent from captured stderr while the error message itself must be present, stated from the no-leak requirement)
     def test_internal_error_is_redacted(self):
         import contextlib
         import io
@@ -1555,6 +1629,7 @@ def old_strip_userinfo(text):
 
 
 class RoundFive(unittest.TestCase):
+    # oracle: DERIVED (expected value comes from old_strip_userinfo, a separate regex-based reimplementation kept in the test file)
     def test_strip_userinfo_equals_round4_on_random_text(
         self,
     ):  # RV4-3: same output, linear time
@@ -1582,6 +1657,7 @@ class RoundFive(unittest.TestCase):
             t = "".join(rnd.choice(alphabet) for _ in range(rnd.randint(0, 40)))
             self.assertEqual(E.strip_userinfo(t), old_strip_userinfo(t), repr(t))
 
+    # oracle: INVARIANT (universal property: running time stays under a fixed 2 s bound on adversarial long inputs)
     def test_strip_userinfo_is_linear(self):
         import time as t_
 
@@ -1604,6 +1680,7 @@ class RoundFive(unittest.TestCase):
         os.chmod(fake, 0o700)
         return d, fake
 
+    # oracle: SPECIFIED (a real stand-in git script with scripted output decides the verdict; expected kind/cap/stop outcomes are hand-stated from the requirement)
     def test_stdout_cap_is_no_answer(
         self,
     ):  # RV4-4: stdout beyond OUT_CAP is "output-too-large", never kept
@@ -1622,6 +1699,7 @@ class RoundFive(unittest.TestCase):
         finally:
             shutil.rmtree(d)  # made by mkdtemp in _fake_git
 
+    # oracle: SPECIFIED (a real stand-in git script with scripted output decides the verdict; expected kind/cap/stop outcomes are hand-stated from the requirement)
     def test_stderr_tail_drops_partial_first_line(
         self,
     ):  # RV4-3/4: only the tail is kept, no half URL
@@ -1647,6 +1725,7 @@ class RoundFive(unittest.TestCase):
         finally:
             shutil.rmtree(d)  # made by mkdtemp in _fake_git
 
+    # oracle: SPECIFIED (a real stand-in git script with scripted output decides the verdict; expected kind/cap/stop outcomes are hand-stated from the requirement)
     def test_stop_interrupts_a_read_never_a_write(self):  # RV4-5
         import shutil
         import threading
@@ -1673,6 +1752,7 @@ class RoundFive(unittest.TestCase):
         finally:
             shutil.rmtree(d)  # made by mkdtemp in _fake_git
 
+    # oracle: SPECIFIED (hand-listed mapping of canned git outputs to head/branch/failure labels from the spec that only well-formed answers count)
     def test_read_branch_three_states(
         self,
     ):  # RV4-1: detached and unread are told apart
@@ -1715,6 +1795,7 @@ class RoundFive(unittest.TestCase):
         writes = [a for _, a in r.seen if a[0] in E.WRITE_SUBCOMMANDS]
         return r, c, writes
 
+    # oracle: SPECIFIED (each scripted pre-write change must yield zero writes and a named blocked reason, hand-stated from the re-check requirement)
     def test_unread_branch_at_write_time_blocks(
         self,
     ):  # RV4-1: an unread symbolic ref is never "detached"
@@ -1728,6 +1809,7 @@ class RoundFive(unittest.TestCase):
         self.assertEqual(writes, [])
         self.assertIn("unresolved:branch-recheck", json.dumps(c.rec["actions"]))
 
+    # oracle: SPECIFIED (each scripted pre-write change must yield zero writes and a named blocked reason, hand-stated from the re-check requirement)
     def test_branch_at_write_time_blocks_a_pin_write(
         self,
     ):  # RV4-1: a user checked out a branch: never detached
@@ -1743,6 +1825,7 @@ class RoundFive(unittest.TestCase):
             "blocked:branch-changed-before-write", json.dumps(c.rec["actions"])
         )
 
+    # oracle: SPECIFIED (each scripted pre-write change must yield zero writes and a named blocked reason, hand-stated from the re-check requirement)
     def test_moved_head_at_write_time_blocks(
         self,
     ):  # RV4-1: a user commit after inspection is never overwritten
@@ -1756,6 +1839,7 @@ class RoundFive(unittest.TestCase):
         self.assertEqual(writes, [])
         self.assertIn("blocked:head-changed-before-write", json.dumps(c.rec["actions"]))
 
+    # oracle: SPECIFIED (each scripted pre-write change must yield zero writes and a named blocked reason, hand-stated from the re-check requirement)
     def test_parent_head_tree_changed_blocks(
         self,
     ):  # RV4-2: a commit in the parent moved the gitlink
@@ -1769,6 +1853,7 @@ class RoundFive(unittest.TestCase):
         self.assertEqual(writes, [])
         self.assertIn("blocked:parent-index-changed", json.dumps(c.rec["actions"]))
 
+    # oracle: SPECIFIED (each scripted pre-write change must yield zero writes and a named blocked reason, hand-stated from the re-check requirement)
     def test_head_not_at_target_after_write_is_a_failure(
         self,
     ):  # RV4-1 step 6: the write is verified
@@ -1783,6 +1868,7 @@ class RoundFive(unittest.TestCase):
         self.assertTrue(c.rec.get("failed"))
         self.assertIn("head-not-at-target-after-write", json.dumps(c.rec["actions"]))
 
+    # oracle: SPECIFIED (first signal sets STOP only and the second sets HARD_STOP, hand-stated from the signal protocol)
     def test_second_signal_is_a_hard_stop(
         self,
     ):  # RV4-5: the second signal also ends the final reads
@@ -1793,6 +1879,7 @@ class RoundFive(unittest.TestCase):
         F.on_stop_signal(15, None)
         self.assertTrue(F.HARD_STOP.is_set())
 
+    # oracle: SPECIFIED (which environment variables must be dropped or pinned is hand-listed from the hardening requirement; kept variables are negative controls)
     def test_round5_environment_scrub(
         self,
     ):  # RV4-6/7: variables that weaken the call are dropped
@@ -1812,6 +1899,7 @@ class RoundFive(unittest.TestCase):
             ("", "never", "/bin"),
         )
 
+    # oracle: SPECIFIED (expected classes/values for small pure helpers are hand-stated literals from the documented semantics)
     def test_scp_like_org_segments(
         self,
     ):  # the linear rewrite of the scp-like test keeps its meaning
@@ -1838,6 +1926,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         r = F.Runner("/nonexistent/git", 7, F.time.monotonic() + deadline_in, 1234)
         return F, r, seen
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_write_has_its_own_limit_not_the_deadline(
         self,
     ):  # RV5-1: a write never gets min(timeout, deadline)
@@ -1852,6 +1941,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         self.assertTrue(res.answered)
         self.assertEqual(seen[-1], (("merge", "--ff-only", total), 1234, 0))
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_no_process_starts_after_a_second_signal(
         self,
     ):  # RR39 (round 6): a final read is refused BEFORE spawn
@@ -1876,6 +1966,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         )
         self.assertEqual((res.answered, len(seen)), (True, 1))
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_write_never_starts_after_the_deadline(self):
         F, r, seen = self.limits_runner(-1)
         res = r.run(
@@ -1887,6 +1978,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         )
         self.assertEqual((res.answered, res.why, seen), (False, "deadline", []))
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_second_half_of_a_write_and_final_reads_run_after_the_deadline(self):
         F, r, seen = self.limits_runner(-1)
         self.assertTrue(
@@ -1915,12 +2007,14 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
             r.run("/p", ["remote"], ok=(0,)).answered
         )  # an ordinary read is still refused
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_ordinary_read_keeps_the_deadline_bound(self):
         _F, r, seen = self.limits_runner(30)
         r.run("/p", ["remote"], ok=(0,))
         self.assertLessEqual(seen[-1][1], 30)
         self.assertGreater(seen[-1][1], 20)
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_write_killed_by_its_limit_is_a_known_failure(self):
         F = fresh_engine("sync_engine_r6_wk")
         F.proc_run_git = lambda *a, **k: (
@@ -1962,6 +2056,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         os.unlink(fake)
         os.rmdir(d)
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_a_stop_signal_never_ends_a_write(
         self,
     ):  # level 0 ignores STOP_REQUESTED and HARD_STOP
@@ -1978,6 +2073,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
             "interrupted",
         )
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_write_limit_ends_the_call_with_sigterm_first(
         self,
     ):  # a real child: SIGTERM ends `sleep`
@@ -1989,6 +2085,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         self.assertEqual(kind, "timeout")
         self.assertIn("ended by SIGTERM", err)
 
+    # oracle: SPECIFIED (limits, levels, refusals and grace values observed at a recording spawn stub or a real fake-git child are compared with hand-stated numbers from the write/read timing policy)
     def test_write_gets_the_long_grace_a_read_the_short_one(
         self,
     ):  # RV5-1 (Q17): grace per level
@@ -2010,6 +2107,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         self.assertEqual(graces, [F.WRITE_KILL_GRACE, F.KILL_GRACE])
         self.assertGreater(F.WRITE_KILL_GRACE, F.KILL_GRACE)
 
+    # oracle: SPECIFIED (two read-only config shapes accepted and listed abusive ones refused, hand-stated from the allow-list policy)
     def test_config_read_shapes(self):  # RV5-7: exactly two new read-only shapes
         ok = (
             ["config", "-z", "--get-regexp", "^submodule\\\\..*\\\\.update$"],
@@ -2027,6 +2125,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
             with self.assertRaises(E.GitRefused, msg=a):
                 E.check_git_args(a)
 
+    # oracle: SPECIFIED (expected strategy map is a literal derived by hand from the canned gitmodules/config text; no answer is None)
     def test_update_strategies(self):
         gm = (
             "submodule.libs/a.path\nlibs/a\0submodule.libs/a.update\nnone\0submodule.b.path\nb\0"
@@ -2051,6 +2150,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         )  # no answer: never "checkout"
         self.assertIsNone(E.update_strategies(r, "/p"))
 
+    # oracle: SPECIFIED (marker lifecycle outcomes on real temp dirs, never-overwrite, unknown-never-none and ENOLCK-not-busy are hand-stated from the requirement)
     def test_write_marker_round_trip(self):
         import tempfile
 
@@ -2097,6 +2197,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
         finally:
             os.rmdir(d)
 
+    # oracle: SPECIFIED (blocker-reason lists for hand-built records are stated from the reason policy, with negative controls asserting absent reasons)
     def test_marker_attribution_reasons(self):
         rec = {
             "initialised": True,
@@ -2119,6 +2220,7 @@ class RoundSix(unittest.TestCase):  # review round 6 (RV5-1 .. RV5-7)
             [x for x in E.reasons_for(rec, False, "main") if "write" in x], []
         )
 
+    # oracle: SPECIFIED (a real pty prompt must end False on a stop and read y otherwise; observed from the real tty, expected hand-stated)
     def test_prompt_ends_on_a_stop_signal(
         self,
     ):  # RV5-5: the wait is never a blocking read
@@ -2170,6 +2272,7 @@ class RoundSeven(unittest.TestCase):  # review round 7 (RV6-1 .. RV6-3)
             "/nonexistent/git", 7, F.time.monotonic() + deadline_in, 1234
         ), seen
 
+    # oracle: INVARIANT (the predicate and the real run must agree for every stop/deadline/final combination, with the independent spawn-stub record seen==[] as the observed side)
     def test_write_refused_now_is_runs_own_refusal(
         self,
     ):  # RV6-1: the pre-check and r.run never disagree
@@ -2198,6 +2301,7 @@ class RoundSeven(unittest.TestCase):  # review round 7 (RV6-1 .. RV6-3)
                         )
                         self.assertEqual(pred, seen == [], (stop, hard, left, final))
 
+    # oracle: SPECIFIED (started flag per hand-listed result kind, true exactly when a process existed)
     def test_started_is_false_only_without_a_process(self):
         F = fresh_engine("sync_engine_r7_started")
         r, _seen = self.runner(F, 30)
@@ -2233,6 +2337,7 @@ class RoundSeven(unittest.TestCase):  # review round 7 (RV6-1 .. RV6-3)
             r2.run("/r", ["remote"], ok=(0,)).started
         )  # deadline before spawn
 
+    # oracle: SPECIFIED (marker lifecycle outcomes on real temp dirs, never-overwrite, unknown-never-none and ENOLCK-not-busy are hand-stated from the requirement)
     def test_half_written_marker_is_removed(
         self,
     ):  # a created but unwritten marker would read 'unknown' later
@@ -2277,6 +2382,7 @@ class RoundSeven(unittest.TestCase):  # review round 7 (RV6-1 .. RV6-3)
                 os.unlink(os.path.join(d, n))
             os.rmdir(d)
 
+    # oracle: SPECIFIED (blocker-reason lists for hand-built records are stated from the reason policy, with negative controls asserting absent reasons)
     def test_lock_only_leftover_is_attributed(
         self,
     ):  # RV6-2 (mutant RV6B): an in-progress-only leftover
@@ -2294,6 +2400,7 @@ class RoundSeven(unittest.TestCase):  # review round 7 (RV6-1 .. RV6-3)
         self.assertIn("in-progress-since-write-interrupted:index.lock", reasons)
         self.assertNotIn("in-progress:index.lock", reasons)
 
+    # oracle: SPECIFIED (marker lifecycle outcomes on real temp dirs, never-overwrite, unknown-never-none and ENOLCK-not-busy are hand-stated from the requirement)
     def test_flock_error_is_not_another_run(
         self,
     ):  # RV6-3 (mutant RV6E): ENOLCK is not EWOULDBLOCK
@@ -2358,6 +2465,7 @@ class RoundEight(
             os.unlink(os.path.join(self.d, n))
         os.rmdir(self.d)
 
+    # oracle: SPECIFIED (the allowed state-transition set is hand-listed and compared for every ordered pair of states)
     def test_transition_table_is_exactly_the_declared_one(self):
         states = (
             E.GD_NONE,
@@ -2390,6 +2498,7 @@ class RoundEight(
             {E.GD_EARLIER, E.GD_WRITING, E.GD_KILLED, E.GD_INTERRUPTED},
         )
 
+    # oracle: SPECIFIED (write-block reasons, token refusals and marker states over real temp git dirs are hand-stated from the marker state machine)
     def test_every_unresolved_state_blocks_a_write(self):
         self.assertIsNone(E.gitdir_write_block(self.r, self.d))
         self.assertEqual(E.gitdir_write_block(self.r, ""), "unknown-git-dir")
@@ -2406,6 +2515,7 @@ class RoundEight(
         open(os.path.join(self.d, E.WRITE_MARKER), "w").close()
         self.assertEqual(E.gitdir_write_block(self.r, self.d), "write-marker-present")
 
+    # oracle: SPECIFIED (write-block reasons, token refusals and marker states over real temp git dirs are hand-stated from the marker state machine)
     def test_token_refusals(self):
         self.assertEqual(self.r.token_refusal(None), "no-write-token")
         tok, why = E.begin_write(self.r, self.d, "fast-forward", SHA)
@@ -2427,6 +2537,7 @@ class RoundEight(
         self.assertEqual(self.r.gd_state(self.d), E.GD_INTERRUPTED)
         self.assertEqual(self.r.token_refusal(tok), "write-token-stale")
 
+    # oracle: SPECIFIED (write-block reasons, token refusals and marker states over real temp git dirs are hand-stated from the marker state machine)
     def test_end_write_transitions(self):
         cases = (
             (E.GitResult(True, 0, "", "", None), E.GD_CLEARED, False, True),
@@ -2470,6 +2581,7 @@ class RoundEight(
             self.r, None, E.GitResult(True, 0, "", "", None)
         )  # no token: nothing to end, no error
 
+    # oracle: SPECIFIED (write-block reasons, token refusals and marker states over real temp git dirs are hand-stated from the marker state machine)
     def test_begin_write_never_overwrites_and_reports_unwritable(self):
         E.write_marker(self.d, "fast-forward", SHA, "earlier", "earlier:1:1")
         tok, why = E.begin_write(self.r, self.d, "fast-forward", SHA)
@@ -2522,6 +2634,7 @@ class RoundNine(
         k["char-device"] = "/dev/null"
         return k
 
+    # oracle: INVARIANT (never-blocks and never-touches-non-regular property over real fifo, socket, symlink, char-device objects, guarded by a SIGALRM bound)
     def test_fs_read_never_opens_a_non_regular_file(self):
         import signal as sig
 
@@ -2546,6 +2659,7 @@ class RoundNine(
         self.assertEqual(E.fs_read(f, 2), ("too-large", b""))  # never half-read
         self.assertEqual(E.fs_read(os.path.join(self.d, "nope"), 9), ("absent", b""))
 
+    # oracle: INVARIANT (never-blocks and never-touches-non-regular property over real fifo, socket, symlink, char-device objects, guarded by a SIGALRM bound)
     def test_fs_read_refuses_a_fifo_swapped_in_after_the_lstat(self):
         f = os.path.join(self.d, "f")
         fifo = os.path.join(self.d, "fifo")
@@ -2576,6 +2690,7 @@ class RoundNine(
             sig.alarm(0)
             E.path_kind = real
 
+    # oracle: INVARIANT (never-blocks and never-touches-non-regular property over real fifo, socket, symlink, char-device objects, guarded by a SIGALRM bound)
     def test_fs_remove_removes_regular_files_only_and_never_raises(self):
         for kind, path in self.kinds().items():
             self.assertEqual(E.fs_remove(path), "not-regular:" + kind, kind)
@@ -2594,6 +2709,7 @@ class RoundNine(
         finally:
             os.chmod(box, 0o700)
 
+    # oracle: INVARIANT (never-blocks and never-touches-non-regular property over real fifo, socket, symlink, char-device objects, guarded by a SIGALRM bound)
     def test_clear_marker_on_every_kind_reports_and_keeps_it(self):  # RV8-4
         mp = os.path.join(self.d, E.WRITE_MARKER)
         os.mkdir(mp)
@@ -2620,6 +2736,7 @@ class RoundNine(
             sig.alarm(0)
         self.assertEqual(E.path_kind(mp), "fifo")
 
+    # oracle: INVARIANT (never-blocks and never-touches-non-regular property over real fifo, socket, symlink, char-device objects, guarded by a SIGALRM bound)
     def test_fs_open_lock_refuses_non_regular_objects(self):
         import signal as sig
 
@@ -2642,6 +2759,7 @@ class RoundNine(
         os.close(fd)
         self.assertEqual(E.path_kind(os.path.join(self.d, "lock")), "regular")
 
+    # oracle: INVARIANT (never-blocks and never-touches-non-regular property over real fifo, socket, symlink, char-device objects, guarded by a SIGALRM bound)
     def test_fetched_branches_on_a_fifo_answers_at_once(self):
         fifo = os.path.join(self.d, "FETCH_HEAD")
         os.mkfifo(fifo)
@@ -2657,6 +2775,7 @@ class RoundNine(
         finally:
             sig.alarm(0)
 
+    # oracle: GOLDEN_MASTER (expected lock-name lists are the ground truth previously measured on real git, hand-copied into the test)
     def test_lock_sets_follow_the_measured_ground_truth(self):
         g = self.d
 
@@ -2724,6 +2843,7 @@ class RoundNine(
         ).close()  # golden-FALSE: measured, no effect on a write
         self.assertIsNone(E.gitdir_write_block(self.r, g))
 
+    # oracle: SPECIFIED (write-block reasons, token refusals and marker states over real temp git dirs are hand-stated from the marker state machine)
     def test_an_uninspected_git_dir_is_never_written(self):
         other = os.path.join(self.d, "other")
         os.mkdir(other)
@@ -2749,6 +2869,7 @@ class RoundNine(
             r, repo, op, "b" * 40, E.GitResult(True, rc, "", "", None), "I0"
         )
 
+    # oracle: SPECIFIED (settled true/false for each hand-built head/index/gitlink change is stated from the half-done-write policy)
     def test_write_settled(
         self,
     ):  # RV8-1: an answered failure that changed the index or HEAD is NOT settled
@@ -2773,6 +2894,7 @@ class RoundNine(
             )
         )
 
+    # oracle: SPECIFIED (write-block reasons, token refusals and marker states over real temp git dirs are hand-stated from the marker state machine)
     def test_end_write_never_removes_a_marker_that_is_not_its_own(self):
         tok, why = E.begin_write(self.r, self.d, "fast-forward", SHA)
         self.assertIsNone(why)
@@ -2795,6 +2917,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
 
         shutil.rmtree(self.d)  # a mkdtemp directory of this test, never anything else
 
+    # oracle: DERIVED (expected lock paths are rebuilt independently with os.path.join from the branch and git dir, with golden-FALSE lock files for other branches)
     def test_branch_parameter_of_the_lock_path(
         self,
     ):  # RV9-1 / Z04: the branch is substituted, never assumed
@@ -2829,6 +2952,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
             E.gitdir_write_block(r, g), "in-progress:refs/heads/feature/x.lock"
         )
 
+    # oracle: DERIVED (expected lock paths are rebuilt independently with os.path.join from the branch and git dir, with golden-FALSE lock files for other branches)
     def test_git_dir_and_common_dir_parameters(
         self,
     ):  # RV9-1: per-worktree names in the git dir, ref locks in common
@@ -2877,6 +3001,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
             E.gitdir_write_block(r, wt), "in-progress:common:packed-refs.lock"
         )
 
+    # oracle: SPECIFIED (marker read status per hand-listed file content, too-large and unreadable are unknown never None)
     def test_marker_read_statuses(
         self,
     ):  # RV9-2 / Z11: a too-large or unreadable marker is 'unknown', never None
@@ -2924,6 +3049,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
             r, repo, "stage-pin", "b" * 40, E.GitResult(True, rc, "", "", None), None
         )
 
+    # oracle: SPECIFIED (settled true/false for each hand-built head/index/gitlink change is stated from the half-done-write policy)
     def test_failed_stage_pin_settled_only_when_the_gitlink_is_unchanged(
         self,
     ):  # RV9-3 / Z01
@@ -2943,6 +3069,7 @@ class RoundTen(unittest.TestCase):  # review round 10 (RV9-1 .. RV9-6)
             self.staged({"libs/a": "c" * 40}, rc=0)
         )  # exit 0: git completed the stage-pin
 
+    # oracle: SPECIFIED (settled true/false for each hand-built head/index/gitlink change is stated from the half-done-write policy)
     def test_failed_write_settled_check_reads_head_index_and_work_tree(
         self,
     ):  # RV9-6 + CON-537: the compare
@@ -3012,6 +3139,7 @@ class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)
 
         shutil.rmtree(self.d)  # a mkdtemp directory of this test, never anything else
 
+    # oracle: SPECIFIED (branch interpretation per hand-listed ref text and valid/invalid branch names follow git ref-name rules written out by hand)
     def test_read_branch_reads_the_full_ref(
         self,
     ):  # RV10-1: --short answers heads/dev beside a tag dev
@@ -3058,6 +3186,7 @@ class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)
             seen and all(a == ["symbolic-ref", "-q", "HEAD"] for a in seen), seen
         )
 
+    # oracle: SPECIFIED (branch interpretation per hand-listed ref text and valid/invalid branch names follow git ref-name rules written out by hand)
     def test_symbolic_ref_short_is_refused(
         self,
     ):  # RV10-1: the disambiguating form can never come back
@@ -3065,6 +3194,7 @@ class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)
             E.check_git_args(["symbolic-ref", "--short", "-q", "HEAD"])
         self.assertTrue(E.check_git_args(["symbolic-ref", "-q", "HEAD"]))
 
+    # oracle: DERIVED (expected lock paths are rebuilt independently with os.path.join from the branch and git dir, with golden-FALSE lock files for other branches)
     def test_branch_case_is_kept_in_every_lock_path(
         self,
     ):  # RV10-2 / AA01: Dev.lock is not dev.lock
@@ -3096,6 +3226,7 @@ class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)
         os.unlink(os.path.join(g, "refs/heads/dev.lock"))
         self.assertNotIn("refs/heads/dev.lock", E.in_progress(g, g, "Dev"))
 
+    # oracle: SPECIFIED (branch interpretation per hand-listed ref text and valid/invalid branch names follow git ref-name rules written out by hand)
     def test_valid_branch_name(
         self,
     ):  # RV10-1 class: one rule for a name read from git and for --branch
@@ -3145,6 +3276,7 @@ class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)
         self.assertIsNone(E.branch_of_ref("refs/tags/dev"))
         self.assertIsNone(E.branch_of_ref("heads/dev"))
 
+    # oracle: SPECIFIED (branch interpretation per hand-listed ref text and valid/invalid branch names follow git ref-name rules written out by hand)
     def test_invalid_branch_parameter_is_a_usage_error(
         self,
     ):  # RV10-1 class: refused before any git call
@@ -3168,6 +3300,7 @@ class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)
                 br,
             )
 
+    # oracle: DERIVED (canonical variable list is read independently from the shell library constitution_layout.sh and compared with the engine scrub list)
     def test_engine_scrub_covers_the_canonical_list(
         self,
     ):  # RV10-3: git_env drops every repository-locating name
@@ -3195,6 +3328,7 @@ class RoundEleven(unittest.TestCase):  # review round 11 (RV10-1 .. RV10-8)
             env["PATH"], "/usr/bin"
         )  # golden-FALSE: an unrelated variable is kept
 
+    # oracle: SPECIFIED (marker read status per hand-listed file content, too-large and unreadable are unknown never None)
     def test_marker_op_outside_the_vocabulary_is_unknown(self):  # RV10-7 / AA10
         g = self.d
         path = E.marker_path(g)
@@ -3230,6 +3364,7 @@ class RoundTwelve(
     def ok(self, *a):
         self.assertEqual(E.check_git_args(list(a)), tuple(a))
 
+    # oracle: SPECIFIED (accepted/refused object-name forms and the exact argv produced by the builders are hand-written)
     def test_obj_form(self):
         self.assertEqual(E.obj(SHA), SHA + "^{commit}")
         for x in (
@@ -3251,6 +3386,7 @@ class RoundTwelve(
         self.assertFalse(E._exact_obj(SHA + "^{commit}\n"))
         self.assertTrue(E._exact_obj(SHA + "^{commit}"))
 
+    # oracle: SPECIFIED (accepted/refused object-name forms and the exact argv produced by the builders are hand-written)
     def test_object_names_are_exact_at_the_allow_list(self):
         o = SHA + "^{commit}"
         self.ok("rev-parse", "--verify", "-q", "HEAD^{commit}")
@@ -3323,6 +3459,7 @@ class RoundTwelve(
             self.bad("for-each-ref", "--format=" + E.FER_EXACT_FORMAT, ref)
         self.bad("for-each-ref", "--format=%(refname)", "refs/remotes/origin/dev")
 
+    # oracle: SPECIFIED (accepted/refused object-name forms and the exact argv produced by the builders are hand-written)
     def test_every_engine_object_name_goes_through_obj(
         self,
     ):  # the class, read on the engine's own builders
@@ -3353,6 +3490,7 @@ class RoundTwelve(
             ],
         )
 
+    # oracle: SPECIFIED (upstream/pin state per hand-built for-each-ref output, symbolic and prefix refs never count, with golden-FALSE ordinary-ref cases)
     def test_resolve_ref_exact(
         self,
     ):  # RV11-1: only the EXACT refname counts; children and DWIM never do
@@ -3412,6 +3550,7 @@ class RoundTwelve(
         self.assertFalse(res.answered)
         self.assertIsNone(got)
 
+    # oracle: SPECIFIED (upstream/pin state per hand-built for-each-ref output, symbolic and prefix refs never count, with golden-FALSE ordinary-ref cases)
     def test_evaluate_upstream_uses_the_exact_lookup(self):
         r = scripted_runner(lambda repo, a: ("exit", 0, "", ""))
         rec = {
@@ -3434,6 +3573,7 @@ class RoundTwelve(
             rec["upstream_state"], "none"
         )  # absent exact ref: no upstream, never a fallback
 
+    # oracle: SPECIFIED (pinned GIT_NO_REPLACE_OBJECTS, GIT_GRAFT_FILE and GIT_LITERAL_PATHSPECS values and scrubbed variables hand-listed from the requirement)
     def test_git_env_pins_object_visibility(
         self,
     ):  # RV11-2: the user's value is never what git sees
@@ -3477,6 +3617,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
     def ok(self, *a):
         self.assertEqual(E.check_git_args(list(a)), tuple(a))
 
+    # oracle: SPECIFIED (accepted/refused object-name forms and the exact argv produced by the builders are hand-written)
     def test_closed_shapes_refuse_each_position(
         self,
     ):  # RV12-7 (reviewer mutants RV12C, RV12D, RV12E), RV12-3, RV12-5
@@ -3565,6 +3706,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         self.bad("status", "--porcelain=v1", "--", "x")
         self.bad("status", "--porcelain=v2")
 
+    # oracle: SPECIFIED (upstream/pin state per hand-built for-each-ref output, symbolic and prefix refs never count, with golden-FALSE ordinary-ref cases)
     def test_symbolic_ref_at_the_exact_name_is_not_the_upstream(self):  # RV12-1
         want = "refs/remotes/origin/dev"
         for target in ("refs/heads/evil", "refs/tags/t-evil", "refs/remotes/other/dev"):
@@ -3634,6 +3776,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         E.evaluate_pin(r, repo, SHA, ["HelixDevelopment"])
         return rec["pin"]["state"], r
 
+    # oracle: SPECIFIED (upstream/pin state per hand-built for-each-ref output, symbolic and prefix refs never count, with golden-FALSE ordinary-ref cases)
     def test_contains_list_drops_symbolic_lines(
         self,
     ):  # RV12-1, the pin half (the false CURRENT of the hook mode)
@@ -3694,6 +3837,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
             st, _ = self.pin(out)
             self.assertEqual(st, "unknown", repr(out))
 
+    # oracle: SPECIFIED (upstream/pin state per hand-built for-each-ref output, symbolic and prefix refs never count, with golden-FALSE ordinary-ref cases)
     def test_main_is_matched_exactly_never_by_prefix(
         self,
     ):  # RV12-8 (reviewer mutant RV12F), F13 both directions
@@ -3709,6 +3853,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         st, _ = self.pin("refs/remotes/origin/main\0\n", target=SHA)
         self.assertEqual(st, "at-main")
 
+    # oracle: SPECIFIED (pinned GIT_NO_REPLACE_OBJECTS, GIT_GRAFT_FILE and GIT_LITERAL_PATHSPECS values and scrubbed variables hand-listed from the requirement)
     def test_git_env_pins_literal_pathspecs(
         self,
     ):  # RV12-2: the caller's pathspec grammar never reaches git
@@ -3743,6 +3888,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         )
         return E.stage_pin_verified(r, repo, "b" * 40, before)
 
+    # oracle: SPECIFIED (verdicts and restore commands for hand-built index dumps are literal expected values from the exactly-one-entry-changes rule)
     def test_stage_pin_is_verified_on_the_index(
         self,
     ):  # RV12-2: exactly one entry may change, to the target
@@ -3804,6 +3950,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         )  # a conflict stage
         self.assertEqual(self.verify(base, exact, answer=False), ("no-answer", []))
 
+    # oracle: SPECIFIED (verdicts and restore commands for hand-built index dumps are literal expected values from the exactly-one-entry-changes rule)
     def test_stage_pin_conflict_stages_are_distinct_entries(
         self,
     ):  # RV13-4 (reviewer mutant RV13H)
@@ -3824,6 +3971,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         self.assertEqual(E.index_entries(after)[("X", "1")], ("100644", B, "1"))
         self.assertEqual(E.index_entries(after)[("X", "3")], ("100644", A, "3"))
 
+    # oracle: SPECIFIED (verdicts and restore commands for hand-built index dumps are literal expected values from the exactly-one-entry-changes rule)
     def test_stage_pin_other_entries_are_recorded_with_a_restore_command(
         self,
     ):  # RV13-1
@@ -3880,6 +4028,7 @@ class RoundThirteen(unittest.TestCase):  # review round 13 (RV12-1 .. RV12-8)
         self.assertEqual(E.stage_pin_verified(r, repo, B, base, detail), ("exact", []))
         self.assertEqual(detail, [])
 
+    # oracle: SPECIFIED (verdicts and restore commands for hand-built index dumps are literal expected values from the exactly-one-entry-changes rule)
     def test_index_entries(self):
         raw = "160000 {} 0\tlib[1]\x00100644 {} 0\ta b\x00".format(SHA, "b" * 40)
         self.assertEqual(
