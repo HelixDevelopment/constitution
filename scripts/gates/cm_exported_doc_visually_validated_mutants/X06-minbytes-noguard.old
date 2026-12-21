@@ -1,0 +1,1 @@
+        --min-bytes) [ $# -ge 2 ] || blind USAGE "--min-bytes needs a value; nothing was measured."; min_bytes="$2"; shift 2 ;;

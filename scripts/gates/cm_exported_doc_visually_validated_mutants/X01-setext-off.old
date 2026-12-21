@@ -1,0 +1,1 @@
+        /^ {0,3}=+[ \t]*$/ { if (prev != "") { print prev; found=1; exit } }

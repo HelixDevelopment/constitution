@@ -1,0 +1,2 @@
+/<block[ >]/ { inb = 1; t = ""; h = -1; next }
+        /<\/block>/ {

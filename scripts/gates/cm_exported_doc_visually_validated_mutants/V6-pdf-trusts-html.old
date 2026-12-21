@@ -1,0 +1,1 @@
+0) n_pdf_checked=$((n_pdf_checked + 1)); [ "$pc_out" = "yes" ] || record_fail
