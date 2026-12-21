@@ -9,4 +9,4 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$here/tests/security/lib/real_gitleaks.sh" || exit 2
 bin="$(real_gitleaks_path 2>/dev/null)" || bin=""
 T="$(mktemp -d)"; trap 'safe_rm_rf "${T:?}"' EXIT
-SCAN_ENGINE_GITLEAKS="$bin" timeout -s KILL 900 python3 -I "$here/tests/security/lib/needles_matrix.py" "$here" "$T" ${1:+"$1"}
+SCAN_ENGINE_GITLEAKS="$bin" timeout -s KILL 900 python3 -I "$here/tests/security/lib/needles_matrix.py" "$here" "$T" ${1:+"$1"}  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent

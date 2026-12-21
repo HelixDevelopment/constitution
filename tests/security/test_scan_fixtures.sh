@@ -9,5 +9,5 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$here/scripts/lib/safe_rm.sh" || exit 2
 T="$(mktemp -d)"; trap 'safe_rm_rf "${T:?}"' EXIT
 # the fixture library builds every fixture repository under the temp dir (a build failure fails the test)
-timeout -s KILL 300 python3 -I "$here/tests/security/lib/scan_fixtures.py" "$T" > /dev/null || exit 1
-timeout -s KILL 120 python3 -I "$here/tests/security/lib/fixtures_selftest.py" "$here" "$T"
+timeout -s KILL 300 python3 -I "$here/tests/security/lib/scan_fixtures.py" "$T" > /dev/null || exit 1  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
+timeout -s KILL 120 python3 -I "$here/tests/security/lib/fixtures_selftest.py" "$here" "$T"  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent

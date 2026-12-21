@@ -9,6 +9,9 @@ import stat
 import subprocess
 import sys
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
 ROOT, SCRATCH = sys.argv[1], sys.argv[2]
 ENGINE = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, "scripts", "security", "lib", "scan_engine.py")
 results, CTR = [], [0]
@@ -148,11 +151,11 @@ rs = reason(sm10)
 case("M7 SM10: fetch stderr is INCONCLUSIVE transfer-error", rs == "transfer-error", str(rs))
 
 # M8 disk check
-c = ctx_for(disk_floor_bytes=2 ** 60)
+c = ctx_for(disk_floor_bytes=2 ** 60)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
 rs = reason(lambda: eng.check_disk(c, 1))
 case("M8 free space below need + floor is INCONCLUSIVE budget-disk", rs == "budget-disk", str(rs))
 case("M8b disk_need counts 1.5 x store bytes + commit/tag sizes + 256 MiB",
-     eng.disk_need([], {"a" * 40: ("commit", 100), "b" * 40: ("blob", 10 ** 6)}) == 100 + 256 * 1024 * 1024)
+     eng.disk_need([], {"a" * 40: ("commit", 100), "b" * 40: ("blob", 10 ** 6)}) == 100 + 256 * 1024 * 1024)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
 
 # M9 fetch hang: FIFO include in the source config -> budget-fetch within the bound
 h = fx.Repo(os.path.join(SCRATCH, "fifo_inc"))

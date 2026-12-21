@@ -1433,6 +1433,29 @@ tests/security/fixtures/fake_gh.py	py	fixture	-	-	-	fixture path (not a test ent
 tests/security/fixtures/fake_gitleaks.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/fake_gitleaks_detect.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/security/fixtures/forge_fixture.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/security/lib/alternates_matrix.py	py	member	default	-	tests/security/test_scan_engine_alternates.sh	auto: run by tests/security/test_scan_engine_alternates.sh
+tests/security/lib/budgets_matrix.py	py	member	default	-	tests/security/test_scan_engine_budgets.sh	auto: run by tests/security/test_scan_engine_budgets.sh
+tests/security/lib/classify_matrix.py	py	member	default	-	tests/security/test_scan_engine_classify.sh	auto: run by tests/security/test_scan_engine_classify.sh
+tests/security/lib/cli_matrix.py	py	member	heavy	-	tests/security/test_scan_engine_cli.sh	auto: run by tests/security/test_scan_engine_cli.sh
+tests/security/lib/discovery_matrix.py	py	member	default	-	tests/security/test_scan_engine_discovery.sh	auto: run by tests/security/test_scan_engine_discovery.sh
+tests/security/lib/engine_mutants.sh	sh	member	heavy	-	tests/security/test_history_secret_scan_deadlock_mutations.sh	auto: run by tests/security/test_history_secret_scan_deadlock_mutations.sh
+tests/security/lib/fixtures_selftest.py	py	entry	default	python3	-	auto
+tests/security/lib/generator_matrix.py	py	member	default	-	tests/security/test_scan_engine_generator.sh	auto: run by tests/security/test_scan_engine_generator.sh
+tests/security/lib/gitleaks_matrix.py	py	member	default	-	tests/security/test_scan_engine_gitleaks.sh	auto: run by tests/security/test_scan_engine_gitleaks.sh
+tests/security/lib/h_matrix.py	py	member	heavy	-	tests/security/test_scan_engine_h.sh	auto: run by tests/security/test_scan_engine_h.sh
+tests/security/lib/needles_matrix.py	py	member	default	-	tests/security/test_scan_engine_needles.sh	auto: run by tests/security/test_scan_engine_needles.sh
+tests/security/lib/prerun_matrix.py	py	member	default	-	tests/security/test_scan_engine_prerun.sh	auto: run by tests/security/test_scan_engine_prerun.sh
+tests/security/lib/reader_matrix.py	py	member	default	-	tests/security/test_scan_engine_reader.sh	auto: run by tests/security/test_scan_engine_reader.sh
+tests/security/lib/real_gitleaks.sh	sh	member	heavy	-	tests/security/test_scan_engine_cli.sh	auto: run by tests/security/test_scan_engine_cli.sh
+tests/security/lib/runner_matrix.py	py	member	default	-	tests/security/test_scan_engine_runner.sh	auto: run by tests/security/test_scan_engine_runner.sh
+tests/security/lib/scan_fixtures.py	py	member	default	-	tests/security/test_scan_fixtures.sh	auto: run by tests/security/test_scan_fixtures.sh
+tests/security/lib/source_access_check.py	py	member	default	-	tests/security/test_scan_engine_reader.sh	auto: run by tests/security/test_scan_engine_reader.sh
+tests/security/lib/stage_matrix.py	py	member	default	-	tests/security/test_scan_engine_stage.sh	auto: run by tests/security/test_scan_engine_stage.sh
+tests/security/lib/tip_red.py	py	member	heavy	-	tests/security/test_scan_tip_red.sh	auto: run by tests/security/test_scan_tip_red.sh
+tests/security/lib/transfer_matrix.py	py	member	default	-	tests/security/test_scan_engine_transfer.sh	auto: run by tests/security/test_scan_engine_transfer.sh
+tests/security/lib/validate_matrix.py	py	member	default	-	tests/security/test_scan_engine_validate.sh	auto: run by tests/security/test_scan_engine_validate.sh
+tests/security/lib/verdict_matrix.py	py	member	default	-	tests/security/test_scan_engine_verdict.sh	auto: run by tests/security/test_scan_engine_verdict.sh
+tests/security/lib/wrap_matrix.py	py	member	default	-	tests/security/test_scan_engine_wrap.sh	auto: run by tests/security/test_scan_engine_wrap.sh
 tests/security/test_ddos_resilience.sh	sh	entry	default	bash	-	auto
 tests/security/test_ddos_resilience_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_forge_branch_protect.sh	sh	entry	default	bash	-	auto
@@ -1450,6 +1473,28 @@ tests/security/test_history_secret_scan_replace.sh	sh	entry	default	bash	-	auto
 tests/security/test_history_secret_scan_replace_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_history_secret_scan_shallow.sh	sh	entry	default	bash	-	auto
 tests/security/test_no_sigpipe_grep_check.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_alternates.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_budgets.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_classify.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_cli.sh	sh	entry	heavy	bash	-	override: long real-scanner suite (minutes to hours); needs the pinned gitleaks
+tests/security/test_scan_engine_discovery.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_generator.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_gitleaks.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_h.sh	sh	entry	heavy	bash	-	override: long real-scanner suite (minutes to hours); needs the pinned gitleaks
+tests/security/test_scan_engine_inventory_census.py	py	entry	default	python3	-	auto
+tests/security/test_scan_engine_mutations.sh	sh	entry	heavy	bash	-	override: long real-scanner suite (minutes to hours); needs the pinned gitleaks
+tests/security/test_scan_engine_needles.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_prerun.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_reader.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_real_gitleaks.sh	sh	entry	heavy	bash	-	override: long real-scanner suite (minutes to hours); needs the pinned gitleaks
+tests/security/test_scan_engine_runner.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_stage.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_transfer.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_validate.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_verdict.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_engine_wrap.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_fixtures.sh	sh	entry	default	bash	-	auto
+tests/security/test_scan_tip_red.sh	sh	entry	heavy	bash	-	override: records the old-scanner RED baseline (up to 3000 s)
 tests/security/test_scanner_cluster.sh	sh	entry	default	bash	-	auto
 tests/security/test_scanner_cluster_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_secret_scanner_fix_reverts.sh	sh	entry	default	bash	-	auto

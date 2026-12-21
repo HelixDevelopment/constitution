@@ -7,4 +7,4 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$here/scripts/lib/safe_rm.sh" || exit 2
 T="$(mktemp -d)"; trap 'safe_rm_rf "${T:?}"' EXIT
-timeout -s KILL 600 python3 -I "$here/tests/security/lib/wrap_matrix.py" "$here" "$T" ${1:+"$1"}
+timeout -s KILL 600 python3 -I "$here/tests/security/lib/wrap_matrix.py" "$here" "$T" ${1:+"$1"}  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent

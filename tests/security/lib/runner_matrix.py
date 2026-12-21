@@ -15,6 +15,9 @@ import sys
 import threading
 import time
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
 ROOT, SCRATCH = sys.argv[1], sys.argv[2]
 RUNNER = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, "scripts", "security", "lib", "scan_runner.py")
 MIB = 1024 * 1024
@@ -61,7 +64,7 @@ def main():
     W = os.path.join(SCRATCH, "w")
     env = {"PATH": "/usr/bin:/bin", "HOME": W, "LC_ALL": "C"}
 
-    def go(argv, timeout_s=10, tag="x", **kw):
+    def go(argv, timeout_s=10, tag="x", **kw):  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
         kw.setdefault("max_stdout_bytes", MIB)
         kw.setdefault("max_rss_mb", 4096)
         return sr.run(argv, cwd=W, env=env, timeout_s=timeout_s, stdout_path=os.path.join(W, tag + ".out"),
@@ -73,15 +76,15 @@ def main():
          and r.leftovers_killed == 0 and r.internal is None, repr(r))
     case("T2b output files are 0600", oct(os.stat(os.path.join(W, "n1.out")).st_mode & 0o777) == "0o600")
     t0 = time.time()
-    r = go(["/bin/sleep", "30"], timeout_s=1.5, tag="n2")
+    r = go(["/bin/sleep", "30"], timeout_s=1.5, tag="n2")  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     case("T3 sleep past the timeout is killed (reason timeout) within a few seconds",
          r.timed_out and r.killed_reason == "timeout" and time.time() - t0 < 6 and r.rc == -9, "%r %.1fs" % (r, time.time() - t0))
     # setsid grandchild: a process-group kill alone would miss it
     pidfile = os.path.join(W, "gc.pid")
     if os.path.exists(pidfile):
         os.unlink(pidfile)
-    prog = "setsid sh -c 'echo $$ > %s; exec sleep 30' & sleep 30" % pidfile
-    r = go(["/bin/sh", "-c", prog], timeout_s=2, tag="n3")
+    prog = "setsid sh -c 'echo $$ > %s; exec sleep 30' & sleep 30" % pidfile  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
+    r = go(["/bin/sh", "-c", prog], timeout_s=2, tag="n3")  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     gpid = int(open(pidfile).read().strip()) if os.path.exists(pidfile) else 0
     case("T4 a setsid grandchild is killed with the child (descendant walk, not process group)",
          r.timed_out and gpid > 1 and not alive(gpid) and r.descendants_seen >= 1, "gpid=%s %r" % (gpid, r))
@@ -89,20 +92,20 @@ def main():
     pidfile2 = os.path.join(W, "gc2.pid")
     if os.path.exists(pidfile2):
         os.unlink(pidfile2)
-    r = go(["/bin/sh", "-c", "setsid sh -c 'echo $$ > %s; exec sleep 30' >/dev/null 2>&1 &" % pidfile2], timeout_s=5, tag="n4")
-    time.sleep(0.3)
+    r = go(["/bin/sh", "-c", "setsid sh -c 'echo $$ > %s; exec sleep 30' >/dev/null 2>&1 &" % pidfile2], timeout_s=5, tag="n4")  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
+    time.sleep(0.3)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     g2 = int(open(pidfile2).read().strip()) if os.path.exists(pidfile2) else 0
     case("T5 a leftover after a normal exit is killed, counted, and reported as internal leftover-process",
          r.internal == "leftover-process" and r.leftovers_killed >= 1 and g2 > 1 and not alive(g2), "g2=%s %r" % (g2, r))
-    hog = "python3 -I -c \"b=b'x'*(300*1024*1024); import time; time.sleep(30)\" & wait"
-    r = go(["/bin/sh", "-c", hog], timeout_s=20, max_rss_mb=100, tag="n5")
+    hog = "python3 -I -c \"b=b'x'*(300*1024*1024); import time; time.sleep(30)\" & wait"  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
+    r = go(["/bin/sh", "-c", hog], timeout_s=20, max_rss_mb=100, tag="n5")  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     case("T6 memory hog in a grandchild is killed (RSS summed over descendants, reason rss)",
          r.killed_reason == "rss" and r.peak_rss_mb >= 100, repr(r))
-    r = go(["/usr/bin/yes"], timeout_s=20, max_stdout_bytes=1000, tag="n6")
+    r = go(["/usr/bin/yes"], timeout_s=20, max_stdout_bytes=1000, tag="n6")  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     case("T7 stdout above the cap is killed (reason stdout)", r.killed_reason == "stdout", repr(r))
-    r = go(["/bin/sh", "-c", "yes >&2"], timeout_s=20, max_stdout_bytes=1000, tag="n7")
+    r = go(["/bin/sh", "-c", "yes >&2"], timeout_s=20, max_stdout_bytes=1000, tag="n7")  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     case("T7b stderr spammer is killed too", r.killed_reason == "stdout", repr(r))
-    r = go(["/bin/sleep", "30"], timeout_s=20, tag="n8", free_space_watch=(W, 1 << 60))
+    r = go(["/bin/sleep", "30"], timeout_s=20, tag="n8", free_space_watch=(W, 1 << 60))  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     case("T8 free space below the floor is killed (reason disk)", r.killed_reason == "disk", repr(r))
     # pgid guard with an explicit int (section 11.4.263): getpgid forced to 1; killpg must never be called
     calls = []
@@ -110,7 +113,7 @@ def main():
     sr.os.getpgid = lambda pid: 1
     sr.os.killpg = lambda pg, sig: calls.append(pg)
     try:
-        r = go(["/bin/sleep", "30"], timeout_s=1, tag="n9")
+        r = go(["/bin/sleep", "30"], timeout_s=1, tag="n9")  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     finally:
         sr.os.getpgid, sr.os.killpg = real_getpgid, real_killpg
     case("T9 pgid guard: pgid 1 is never signalled, only the child pid is killed, result is internal pgid-guard",
@@ -119,7 +122,7 @@ def main():
     out = []
     th = threading.Thread(target=lambda: out.append(go(["/bin/sleep", "2"], tag="n10a")))
     th.start()
-    time.sleep(0.5)
+    time.sleep(0.5)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     try:
         go(["/bin/sleep", "1"], tag="n10b")
         case("T10 a second run while one is live is refused", False, "no refusal")
@@ -133,8 +136,8 @@ def main():
         sr.kill_if_same(p.pid, st + 12345)
         survived = alive(p.pid)
         sr.kill_if_same(p.pid, st)
-        time.sleep(0.2)
-        p.wait(timeout=5)
+        time.sleep(0.2)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
+        p.wait(timeout=5)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
         case("T11 kill_if_same signals only the process with the recorded start time", survived and p.returncode == -9)
     finally:
         if p.poll() is None:
@@ -154,7 +157,7 @@ def main():
         fh.write("[include]\n\tpath = %s\n" % fifo)
     git = sr.trusted_git()
     t0 = time.time()
-    r = go([git, "--git-dir=" + repo, "for-each-ref"], timeout_s=2, tag="n11")
+    r = go([git, "--git-dir=" + repo, "for-each-ref"], timeout_s=2, tag="n11")  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     case("T12 real git with a FIFO include in the repository config is bounded by the timeout",
          r.timed_out and time.time() - t0 < 8, "%r %.1fs" % (r, time.time() - t0))
     # environment

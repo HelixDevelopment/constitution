@@ -109,7 +109,7 @@ check "no case printed the value" 'redacted'
 # environment tests (tests/security/test_scan_engine_*.sh).
 if [ -z "${SCAN_ENGINE_GITLEAKS:-}" ]; then echo "SKIP: attribute-source leg needs SCAN_ENGINE_GITLEAKS (real scanner)"; else
 env SCRATCH="$SCR" OUT="$SCR/out.tsv" GIT_ATTR_SOURCE=HEAD GIT_CONFIG_GLOBAL="$EVIL" \
-  timeout -k 5 300 bash "$SCRIPT" --keys-file "$KF" "file://$REAL" > "$tmp/out" 2> "$tmp/err"; RC=$?
+  timeout -k 5 300 bash "$SCRIPT" --keys-file "$KF" "file://$REAL" > "$tmp/out" 2> "$tmp/err"; RC=$?  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
 check "caller GIT_ATTR_SOURCE and hostile GIT_CONFIG_GLOBAL do not move the scan: exit 1 and MYKEY counted 1" \
   '[ $RC -eq 1 ] && [ "$(kcount MYKEY)" = 1 ]'
 check "attribute-source case printed no value" 'redacted'

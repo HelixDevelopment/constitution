@@ -17,6 +17,9 @@ import tempfile
 from dataclasses import dataclass, field
 
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
 def _sibling(name):
     """Load a sibling module of this directory by path (the engine runs as `python3 -I`, no sys.path entry)."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py")
@@ -502,7 +505,7 @@ def store_disk_bytes(stores):
 def disk_need(stores, objs):
     """need = 1.5 x S_disk + sum(objectsize of commit and tag objects) + 256 MiB (4.9)."""
     meta = sum(sz for (t, sz) in objs.values() if t in ("commit", "tag"))
-    return int(1.5 * store_disk_bytes(stores)) + meta + 256 * MIB
+    return int(1.5 * store_disk_bytes(stores)) + meta + 256 * MIB  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
 
 
 def check_disk(ctx, need):
@@ -714,7 +717,7 @@ def compare_snapshots(a, b):
 # T12: wrapping and sharded dumps (design 4.6). Everything the commit walk would not print as a `+` line is made
 # visible in synthetic root commits under refs/scan/wrap/* and refs/scan/dump/*.
 # ---------------------------------------------------------------------------------------------------------------
-WRAP_BATCH = 1000
+WRAP_BATCH = 1000  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
 
 
 def mirror_types(ctx, m):
@@ -894,10 +897,10 @@ NEEDLE_PLAIN = "plain-token"
 
 def _rand_value(family):
     if family == "ghp":
-        return "ghp_" + "".join(_secrets.choice(_ALNUM) for _ in range(36))
+        return "ghp_" + "".join(_secrets.choice(_ALNUM) for _ in range(36))  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
     if family == "ghu":
-        return "ghu_" + "".join(_secrets.choice(_ALNUM) for _ in range(36))
-    return "".join(_secrets.choice(_ALNUM) for _ in range(32))
+        return "ghu_" + "".join(_secrets.choice(_ALNUM) for _ in range(36))  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
+    return "".join(_secrets.choice(_ALNUM) for _ in range(32))  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
 
 
 @dataclass
@@ -1023,7 +1026,7 @@ def plant_needles(ctx, mode, calibrate, m=None, tree=None):
     if mode == "dir":
         if tree is None:
             raise EngineError("internal", "dir needles need a tree")
-        name = ".scan-needles-" + "".join(_secrets.choice(_string.ascii_lowercase) for _ in range(10))
+        name = ".scan-needles-" + "".join(_secrets.choice(_string.ascii_lowercase) for _ in range(10))  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
         if os.path.lexists(os.path.join(tree, name)):
             raise EngineError("needle-calibration", "needle dir name present in the source tree")
         ns.dirname = name
@@ -1676,7 +1679,7 @@ def scan_history(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=N
 # at the staged root are renamed to <name>.scanned-as-content so gitleaks reads them as content, never as config.
 # ---------------------------------------------------------------------------------------------------------------
 STAGE_RENAME = (".gitleaksignore", ".gitleaks.toml", "gitleaks.toml")
-_STAGE_BIG = 64 << 20
+_STAGE_BIG = 64 << 20  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
 
 
 @dataclass
@@ -1935,7 +1938,7 @@ def read_keys_file(path):
               ' printf "%s\\0%s\\0" "$n" "${!n}"\n'
               'done')
     r = subprocess.run(["env", "-i", "KF=" + path, "/bin/bash", "--noprofile", "--norc", "-c", script],
-                       capture_output=True, timeout=60)
+                       capture_output=True, timeout=60)  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
     raw = r.stdout.split(b"\0")
     return [(raw[i].decode(), raw[i + 1]) for i in range(0, len(raw) - 1, 2)]
 

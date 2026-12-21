@@ -13,6 +13,9 @@ import socket
 import subprocess
 import sys
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
 ROOT, SCRATCH = sys.argv[1], sys.argv[2]
 IO_PATH = os.path.join(ROOT, "scripts", "security", "lib", "safe_source_io.py")
 CHK_PATH = os.path.join(ROOT, "tests", "security", "lib", "source_access_check.py")
@@ -48,7 +51,7 @@ def bounded_open(rel, cap=1 << 20, root=None):
     """safe_open in a child with a 10 s limit; returns the one result line or 'HANG'."""
     try:
         p = subprocess.run([sys.executable, "-I", "-c", CHILD, IO_PATH, root or SRC, rel, str(cap)],
-                           capture_output=True, text=True, timeout=10)
+                           capture_output=True, text=True, timeout=10)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     except subprocess.TimeoutExpired:
         return "HANG"
     return (p.stdout.strip() or ("rc%d:%s" % (p.returncode, p.stderr.strip()[-120:])))
@@ -68,7 +71,7 @@ def main():
     os.makedirs(outside, exist_ok=True)
     open(os.path.join(outside, "secret.txt"), "w").write("outside\n")
     open(SRC + "/HEAD", "w").write("ref: refs/heads/main\n")
-    open(SRC + "/big", "wb").write(b"x" * (5 << 20))
+    open(SRC + "/big", "wb").write(b"x" * (5 << 20))  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     os.mkfifo(SRC + "/logs/HEAD")
     os.symlink("/etc/passwd", SRC + "/FETCH_HEAD")
     os.symlink(outside, SRC + "/logs/refs/escape")

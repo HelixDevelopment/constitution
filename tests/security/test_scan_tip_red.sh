@@ -9,5 +9,5 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$here/tests/security/lib/real_gitleaks.sh" || exit 2
 bin="$(real_gitleaks_path)" || { echo "SKIP scanner-binary-absent"; exit 77; }
 T="$(mktemp -d)"; trap 'safe_rm_rf "${T:?}"' EXIT
-SCAN_ENGINE_GITLEAKS="$bin" timeout -s KILL 3000 python3 -I "$here/tests/security/lib/tip_red.py" "$here" "$T" "${RED_OUT:-$T/red.tsv}" ${1:+"$1"}
+SCAN_ENGINE_GITLEAKS="$bin" timeout -s KILL 3000 python3 -I "$here/tests/security/lib/tip_red.py" "$here" "$T" "${RED_OUT:-$T/red.tsv}" ${1:+"$1"}  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
 rc=$?; [ -n "${RED_OUT:-}" ] || true; exit $rc

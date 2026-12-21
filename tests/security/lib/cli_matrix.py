@@ -7,6 +7,9 @@ import shutil
 import subprocess
 import sys
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
 ROOT, SCRATCH = sys.argv[1], sys.argv[2]
 ENGINE = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, "scripts", "security", "lib", "scan_engine.py")
 BIN = os.environ.get("SCAN_ENGINE_GITLEAKS", "")
@@ -38,7 +41,7 @@ def run(args, env_extra=None, cwd=None):
     env = {"PATH": "/usr/bin:/bin", "HOME": home, "LC_ALL": "C", "TMPDIR": SCRATCH,
            "SCAN_ENGINE_GITLEAKS": BIN}
     env.update(env_extra or {})
-    r = subprocess.run(["python3", "-I", ENGINE] + args, env=env, cwd=cwd or SCRATCH, capture_output=True, timeout=900)
+    r = subprocess.run(["python3", "-I", ENGINE] + args, env=env, cwd=cwd or SCRATCH, capture_output=True, timeout=900)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
 

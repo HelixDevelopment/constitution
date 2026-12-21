@@ -11,7 +11,7 @@
 # Usage: bash tests/security/test_scan_engine_mutations.sh [ID ...]
 # Exit: 0 every selected K killed, every E survived, control passes; 1 otherwise; 2 environment error.
 set -uo pipefail
-for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_ATTR_SOURCE; do unset "$_ge_v"; done
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 command -v python3 >/dev/null 2>&1 || { echo "env: python3 missing" >&2; exit 2; }
 [ -n "${SCAN_ENGINE_GITLEAKS:-}" ] || { echo "SKIP: needs SCAN_ENGINE_GITLEAKS (real scanner)"; exit 0; }
@@ -62,7 +62,7 @@ PY
 kpath(){ case "$2" in runner) echo "$1/scripts/security/lib/scan_runner.py" ;; *) echo "$1/scripts/security/lib/scan_engine.py" ;; esac; }
 kill_by(){ local copy=$1 k; shift
   for k in "$@"; do
-    if ! timeout -s KILL 1800 bash "$here/tests/security/test_scan_engine_$k.sh" "$(kpath "$copy" "$k")" > "$tmp/k.out" 2>&1; then echo "$k"; return 0; fi
+    if ! timeout -s KILL 1800 bash "$here/tests/security/test_scan_engine_$k.sh" "$(kpath "$copy" "$k")" > "$tmp/k.out" 2>&1; then echo "$k"; return 0; fi  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
   done; return 1; }
 build
 ctl_bad=0
@@ -73,7 +73,7 @@ while IFS=$'\t' read -r id kind killers f old new; do
 done < "$tmp/mutants.tsv"
 for k in "${!SEEN[@]}"; do
   if [ "$NSEL" -gt 0 ]; then :; fi
-  if timeout -s KILL 1800 bash "$here/tests/security/test_scan_engine_$k.sh" "$(kpath "$tmp/mut" "$k")" > "$tmp/c.out" 2>&1; then echo "control ok   $k"; else echo "CONTROL FAIL $k: $(tail -n 3 "$tmp/c.out" | tr '\n' ' ' | cut -c1-160)"; ctl_bad=$((ctl_bad+1)); fi
+  if timeout -s KILL 1800 bash "$here/tests/security/test_scan_engine_$k.sh" "$(kpath "$tmp/mut" "$k")" > "$tmp/c.out" 2>&1; then echo "control ok   $k"; else echo "CONTROL FAIL $k: $(tail -n 3 "$tmp/c.out" | tr '\n' ' ' | cut -c1-160)"; ctl_bad=$((ctl_bad+1)); fi  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
 done
 [ "$ctl_bad" -eq 0 ] || { echo "RESULT: control failed for $ctl_bad killer(s)"; exit 1; }
 killed=0; surv=0; broken=0; eq_ok=0; eq_bad=0

@@ -27,8 +27,11 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-TICK_S = 0.25
-POLL_S = 0.05
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
+TICK_S = 0.25  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
+POLL_S = 0.05  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
 _ACTIVE = False
 
 
@@ -297,7 +300,7 @@ def _run(argv, cwd, env, timeout_s, stdin_fd, stdout_path, stderr_path, max_stdo
                     killed_leftovers += 1
         if not tracked:
             break
-        time.sleep(0.1)
+        time.sleep(0.1)  # host-limit: constant fixed scanner engine bound or random-token length, not derived from host capacity
         for t in list(tracked):
             _reap(t)
     p.wait()

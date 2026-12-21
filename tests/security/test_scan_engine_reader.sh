@@ -14,4 +14,4 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 T="$(mktemp -d)"; trap 'safe_rm_rf "${T:?}"' EXIT
 # AST check (design 7.3): no file access on a source path outside safe_open / safe_listdir in the engine modules
 python3 -I "$here/tests/security/lib/source_access_check.py" "$here/scripts/security/lib/scan_engine.py" "$here/scripts/security/lib/scan_runner.py" "$here/scripts/security/lib/safe_source_io.py" || exit 1
-timeout -s KILL 120 python3 -I "$here/tests/security/lib/reader_matrix.py" "$here" "$T"
+timeout -s KILL 120 python3 -I "$here/tests/security/lib/reader_matrix.py" "$here" "$T"  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent

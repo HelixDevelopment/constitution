@@ -8,6 +8,9 @@ import os
 import subprocess
 import sys
 
+import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
+for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX".split():
+    _ge_os.environ.pop(_ge_v, None)
 ROOT, SCRATCH = sys.argv[1], sys.argv[2]
 ENGINE = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ROOT, "scripts", "security", "lib", "scan_engine.py")
 results, CTR = [], [0]
@@ -180,7 +183,7 @@ for name, fn in KINDS:
 
 # --- wrapper properties --------------------------------------------------------------------------------------------
 r = mk("many")
-for i in range(2500):
+for i in range(2500):  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     r.blob("loose %d %s\n" % (i, fx.rand_generic()))
 c, m, d, types, w, made = pipeline(r.path)
 case("W-batch 2500 unreachable blobs wrap into 3 trees of at most 1000 entries", w["wrapped_blobs"] == 2500 and w["wrap_refs"] == 3, str(w))
@@ -190,7 +193,7 @@ case("W-ns only engine namespaces under refs/scan/", all(n.split("/")[2] in ("sr
 
 # shard: tiny shard size splits the dump into several files, each path matching no default-path pattern
 r = mk("shard")
-for i in range(60):
+for i in range(60):  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
     r.git("commit", "-q", "--allow-empty", "-m", "message number %d %s" % (i, "z" * 80))
 CTR[0] += 1
 sc = os.path.join(SCRATCH, "scs")
