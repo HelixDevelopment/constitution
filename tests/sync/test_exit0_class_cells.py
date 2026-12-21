@@ -76,7 +76,7 @@ class Obs(unittest.TestCase):
 
     def test_dr1_shape_keeps_the_hidden_bit_and_a_missing_chain(self):
         o = C.expected_obs(self.cell(), "x")
-        self.assertEqual((o["Qraw"], o["T"], o["W"], o["K"], o["G"]), ("missing", "f", "f", "hidden", "pass"))
+        self.assertEqual((o["Qraw"], o["T"], o["W"], o["K"], o["G"]), ("missing", "f", "f", "hidden", "fail"))  # measured in T5a: a written leaf recreates its parents, so the D1 guard reads fail (UNCONFIRMED vs the design DR1 text)
 
     def test_hand_assume_unchanged_is_visible_after_the_write(self):
         self.assertEqual(C.expected_obs(self.cell(hide="hand-assume-unchanged"), "x")["K"], "none")

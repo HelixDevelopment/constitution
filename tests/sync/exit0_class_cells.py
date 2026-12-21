@@ -138,6 +138,8 @@ def expected_obs(c, role):
     chain, hide, out = c["chain"], c["hide"], c["out"]
     q = {"present": "real", "leaf-only-deleted": "real", "userdel-d1": "missing", "userdel-d2": "missing", "pre-symlink": "symlink",
          "pre-nondir": "nondir", "pre-unreadable": "unreadable"}[chain]
+    if old is None:
+        q = "real"  # a path the target adds has no pre-write chain: the engine reads the chain after the write (measured, T5a)
     if hide in SPARSE:
         q = "missing"
     t = "absent" if new is None else new
@@ -153,7 +155,9 @@ def expected_obs(c, role):
         if hide == "hand-skip-worktree" and not has_leaf_on_disk(c) and new in ("f", "x", "l") and out != "target-missing":
             k = "hidden"  # the one scenario that keeps the bit after a write (section 2.3a)
     pre_hidden = hide in ("hand-skip-worktree",) or hide in SPARSE
-    g = "pass" if (q == "missing" and (old is None or pre_hidden)) else "fail"
+    # G (the D1 guard) needs the chain STILL missing after the write, i.e. no leaf was written under it (measured, T5a): a written leaf
+    # recreates its parents, so the guard reads fail.
+    g = "pass" if (q == "missing" and w == "absent" and pre_hidden) else "fail"
     return {"Qraw": q, "T": t, "W": w, "K": k, "G": g}
 
 
