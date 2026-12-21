@@ -76,6 +76,8 @@ with open(fake, "w") as fh:
 os.chmod(fake, 0o755)
 rc, out, err = run(["history", "--front", "S", clean.path], {"SCAN_ENGINE_GITLEAKS": fake})
 case("C8 a scanner whose sha256 is not the pinned one is refused (S exit 2 / scanner-missing)", rc == 2 and "scanner-missing" in out, "%d %s" % (rc, out[:300]))
+rc, out, err = run(["history", "--front", "S", clean.path], {"SCAN_ENGINE_GITLEAKS": fake, "SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER": "1"})
+case("C8c the test-only unpinned-scanner switch waives the pin (no scanner-missing; the fake then fails as a scanner error)", "scanner-missing" not in out and rc == 2, "%d %s" % (rc, out[:300]))
 rc, out, err = run(["history", "--front", "H", clean.path], {"SCAN_ENGINE_GITLEAKS": fake})
 case("C8b the same under the H front end maps to exit 4", rc == 4, "%d" % rc)
 rc, out, err = run(["history", "--front", "S", os.path.join(SCRATCH, "nope")])

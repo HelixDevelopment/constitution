@@ -1482,6 +1482,7 @@ INCONCLUSIVE_REASONS = frozenset((
 ERROR_REASONS = frozenset((
     "usage", "config-untrusted", "config-budget", "config-object-allow", "scanner-missing", "scanner-error",
     "scanner-report-invalid", "scanner-report-inconsistent", "finding-unmapped", "needle-calibration", "internal"))
+FAIL_REASONS = frozenset(("replace-refs", "noncommit-refs", "keys-found"))   # H front end only: a finding to classify by hand
 INCONCLUSIVE_FAMILIES = ("source-file-irregular:", "needle-missing:")
 ERROR_FAMILIES = ("needle-misclassified:",)
 FAIL_CLASSES = ("src", "orphan", "wrap", "meta")
@@ -1490,6 +1491,8 @@ ALL_CLASSES = FAIL_CLASSES + ("alternate",)
 
 def reason_level(reason):
     """"ERROR" | "INCONCLUSIVE" | None (not in the closed set of section 5)."""
+    if reason in FAIL_REASONS:
+        return "FAIL"
     if reason in ERROR_REASONS or any(reason.startswith(f) and len(reason) > len(f) for f in ERROR_FAMILIES):
         return "ERROR"
     if reason in INCONCLUSIVE_REASONS or any(reason.startswith(f) and len(reason) > len(f) for f in INCONCLUSIVE_FAMILIES):
@@ -1530,7 +1533,8 @@ def verdict(o, front="S"):
     errs = [r for r, _d in reasons if reason_level(r) == "ERROR"]
     incs = [r for r, _d in reasons if reason_level(r) == "INCONCLUSIVE"]
     counts = {c: int(o.counts.get(c, 0)) for c in ALL_CLASSES}
-    fails = sum(counts[c] for c in FAIL_CLASSES) + (counts["alternate"] if o.alt_fail else 0)
+    fails = (sum(counts[c] for c in FAIL_CLASSES) + (counts["alternate"] if o.alt_fail else 0)
+             + sum(1 for r, _d in reasons if reason_level(r) == "FAIL"))
     if errs:
         v = "ERROR"
     elif fails:
@@ -1583,7 +1587,7 @@ def _stop(o, e, stage):
     return o
 
 
-def scan_history(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=None, alt_fail=False):
+def scan_history(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=None, alt_fail=False, flag_refs=False):
     """The history read path end to end with the continuation table of 4.13. Returns an Outcome; never raises an
     EngineError (a stage that cannot continue is recorded and the run ends there)."""
     o = Outcome(alt_fail=alt_fail)
@@ -1596,6 +1600,11 @@ def scan_history(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=N
         stores = list_stores(ctx, d)
         l_src = list_stored_ids(ctx, d, stores)
         snap1 = snapshot(ctx, d, stores)
+        if flag_refs:
+            if any(re.match(r"refs/(fetched/r\d+/)?replace/", r[2]) for r in refs):
+                o.add("replace-refs", "a replace ref exists in the scanned history")
+            if any(r[1] in ("blob", "tree") for r in refs):
+                o.add("noncommit-refs", "a ref points straight at a blob or a tree")
         r_ids = [r[0] for r in refs] + sorted(parse_reflogs(ctx, d)) + sorted(parse_fetch_head(ctx, d))
     except EngineError as e:
         return _stop(o, e, "discovery")
@@ -1853,6 +1862,155 @@ def scan_dir(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=None)
     return o
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# T21: H front end support: acquisition of one or more remotes into one mirror, the value-free TSV, the exact-match
+# keys pass (design 4.12). Network transports are PROVISIONAL: only paths and file:// are exercised by tests.
+# ---------------------------------------------------------------------------------------------------------------
+_CRED_URL = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/@]*(:[^/@]*)?@", re.I)
+_PLACEHOLDERS = (b"YOUR", b"CHANGE", b"placeholder", b"xxxx")
+
+
+def refuse_credential_url(u):
+    if re.match(r"^https?://[^/]*@", u, re.I) or re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/@]*:[^/@]*@", u):
+        raise EngineError("usage", "refused a URL that carries credentials (the URL is not printed)")
+
+
+def _acq_env(ctx):
+    env = {"PATH": "/usr/bin:/bin", "HOME": ctx.home, "LC_ALL": "C", "GIT_CONFIG_GLOBAL": "/dev/null",
+           "GIT_CONFIG_SYSTEM": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
+           "GIT_NO_REPLACE_OBJECTS": "1"}
+    for k in ("SSH_AUTH_SOCK",):
+        if os.environ.get(k):
+            env[k] = os.environ[k]
+    return env
+
+
+def _acq_git(ctx, args, what):
+    import subprocess
+    try:
+        r = subprocess.run([ctx.git, "-c", "protocol.allow=user", "-c", "protocol.file.allow=always"] + args,
+                           env=_acq_env(ctx), cwd=ctx.empty, capture_output=True, timeout=ctx.budgets.fetch_s)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise EngineError("source-call-error", "%s: %s" % (what, type(e).__name__))
+    if r.returncode != 0:
+        raise EngineError("source-call-error", "%s failed" % what)
+    return r.stdout
+
+
+def acquire(ctx, urls, dest):
+    """Remote #1 -> `git clone --mirror`; remote #n -> fetched into refs/fetched/r<n-1>/{heads,tags,replace}/*. An occupied
+    target namespace is refused (CON-436). Returns the mirror path."""
+    for u in urls:
+        refuse_credential_url(u)
+    m = os.path.join(dest, "m.git")
+    _acq_git(ctx, ["clone", "-q", "--mirror", "--no-hardlinks", "--", urls[0], m], "clone of remote #1")
+    for i, u in enumerate(urls[1:], 1):
+        held = _acq_git(ctx, ["-C", m, "for-each-ref", "--format=%(refname)", "refs/fetched/r%d/" % i], "listing refs").decode().split()
+        if held:
+            raise EngineError("source-call-error", "the mirror already holds a ref under refs/fetched/r%d/ (first: %s)" % (i, held[0]))
+        _acq_git(ctx, ["-C", m, "fetch", "-q", "--no-tags", "--", u, "+refs/heads/*:refs/fetched/r%d/heads/*" % i,
+                       "+refs/tags/*:refs/fetched/r%d/tags/*" % i, "+refs/replace/*:refs/fetched/r%d/replace/*" % i],
+                 "fetch of remote #%d" % (i + 1))
+    return m
+
+
+def write_tsv(out, groups):
+    """Value-free TSV: rule, file:line, commit, entropy (no secret, no match text)."""
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        for g in groups:
+            fh.write("%s\t%s:%s\t%s\t%s\n" % (g.get("RuleID", ""), g.get("File", ""), g.get("StartLine", ""),
+                                               (g.get("Commit") or "")[:12], g.get("Entropy", "")))
+
+
+def read_keys_file(path):
+    """Source the file in a clean bash and return [(NAME, value bytes)] of the variables it defines."""
+    import subprocess
+    script = ('before=$(compgen -v | sort); set +u; . "$KF" >/dev/null 2>&1\n'
+              'for n in $(comm -13 <(echo "$before") <(compgen -v | sort)); do\n'
+              ' case "$n" in before|n|BASH_*|_|PIPESTATUS|FUNCNAME|LINENO|RANDOM|SECONDS|SRANDOM|EPOCH*|COLUMNS|LINES) continue ;; esac\n'
+              ' printf "%s\\0%s\\0" "$n" "${!n}"\n'
+              'done')
+    r = subprocess.run(["env", "-i", "KF=" + path, "/bin/bash", "--noprofile", "--norc", "-c", script],
+                       capture_output=True, timeout=60)
+    raw = r.stdout.split(b"\0")
+    return [(raw[i].decode(), raw[i + 1]) for i in range(0, len(raw) - 1, 2)]
+
+
+def keys_pass(ctx, mirror, pairs, out_tsv):
+    """Exact-match every variable value (>= 12 bytes, not a placeholder) in every blob of the mirror. Names + counts only
+    to out_tsv. Controls: a present control must be found, an absent one must not (else EngineError needle-calibration).
+    Returns (searched, hits, short_names, placeholder_names)."""
+    pos = _rand_value("ghp").encode()
+    neg = _rand_value("ghp").encode()
+    vals, short, place = [], [], []
+    for n, v in pairs:
+        if len(v) < 12:
+            short.append(n)
+        elif any(b in v for b in _PLACEHOLDERS):
+            place.append(n)
+        else:
+            vals.append((n, v))
+    cnt = {n: 0 for n, _ in vals}
+    cpos = cneg = 0
+    ids = _acq_git(ctx, ["--git-dir=" + mirror, "cat-file", "--batch-all-objects", "--batch-check=%(objectname) %(objecttype)"],
+                   "object listing").split(b"\n")
+    blobs = [l.split()[0] for l in ids if l.endswith(b" blob")]
+    reqf = os.path.join(ctx.scratch, "blob_ids")
+    with open(reqf, "wb") as f:
+        f.write(b"".join(b + b"\n" for b in blobs))
+    import subprocess
+    with open(reqf, "rb") as req:
+        p = subprocess.Popen([ctx.git, "--git-dir=" + mirror, "cat-file", "--batch"], stdin=req, stdout=subprocess.PIPE,
+                             env=_acq_env(ctx))
+        for b in blobs:
+            hdr = p.stdout.readline().split()
+            if len(hdr) != 3 or hdr[0] != b or hdr[1] != b"blob" or not hdr[2].isdigit():
+                p.kill(); p.wait()
+                raise EngineError("internal", "unexpected reply from git cat-file --batch")
+            size = int(hdr[2]); data = p.stdout.read(size)
+            if len(data) != size or p.stdout.read(1) != b"\n":
+                p.kill(); p.wait()
+                raise EngineError("internal", "short read from git cat-file --batch")
+            for n, v in vals:
+                if v in data:
+                    cnt[n] += 1
+            if neg in data:
+                cneg += 1
+            if pos in data:
+                cpos += 1
+        if p.stdout.read(1) != b"" or p.wait() != 0:
+            raise EngineError("internal", "git cat-file --batch did not end cleanly")
+    # the positive control: plant it as a blob of the mirror and search for it the same way
+    h = _hash_obj_m(ctx, mirror, pos)
+    if not h:
+        raise EngineError("needle-calibration", "exact-match control could not be planted")
+    cpos = 1 if _blob_has(ctx, mirror, h, pos) else 0
+    if cpos < 1:
+        raise EngineError("needle-calibration", "BLIND: exact-match control value was not found")
+    if cneg != 0:
+        raise EngineError("needle-calibration", "BLIND: exact-match negative control was found")
+    fd = os.open(out_tsv, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        for n in cnt:
+            fh.write("%s\t%d\n" % (n, cnt[n]))
+    return len(vals), sum(1 for n in cnt if cnt[n] > 0), short, place
+
+
+def _hash_obj_m(ctx, mirror, data):
+    import subprocess
+    r = subprocess.run([ctx.git, "--git-dir=" + mirror, "hash-object", "-w", "--stdin"], input=data,
+                       env=_acq_env(ctx), capture_output=True)
+    return r.stdout.decode().strip() if r.returncode == 0 else ""
+
+
+def _blob_has(ctx, mirror, oid, needle):
+    import subprocess
+    r = subprocess.run([ctx.git, "--git-dir=" + mirror, "cat-file", "blob", oid], env=_acq_env(ctx), capture_output=True)
+    return r.returncode == 0 and needle in r.stdout
+
+
+
 def write_evidence(outdir, o, code, lines):
     os.makedirs(outdir, mode=0o700, exist_ok=True)
     fd = os.open(os.path.join(outdir, "findings.json"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -1904,6 +2062,74 @@ def _emit(o, front):
     return code, lines
 
 
+def _main_h(opts, urls, env):
+    """H front end: SCRATCH + one or more remotes -> one mirror -> scan_history (+ replace/noncommit FAIL reasons) ->
+    value-free TSV at OUT -> optional keys pass. Returns the exit code."""
+    o = Outcome()
+    work = None
+    try:
+        keys, exact = opts.get("--keys-file"), bool(opts.get("--exact-only"))
+        if not urls:
+            raise EngineError("usage", "need at least one remote URL")
+        if exact and not keys:
+            raise EngineError("usage", "--exact-only needs --keys-file")
+        scratch0 = env.get("SCRATCH", "")
+        if not scratch0 or not scratch0.startswith("/") or not os.path.isdir(scratch0):
+            raise EngineError("usage", "set SCRATCH to an absolute scratch directory")
+        for u in urls:
+            refuse_credential_url(u)
+        if keys:
+            if not os.path.isfile(keys) or not os.access(keys, os.R_OK):
+                raise EngineError("usage", "keys file not readable")
+            if os.stat(keys).st_mode & 0o077:
+                raise EngineError("usage", "keys file is readable by group/others")
+        out = env.get("OUT") or os.path.join(scratch0, "history_secret_scan_%s.tsv" % __import__("time").strftime("%Y-%m-%d"))
+        cfg = gl = None
+        test_cfg = test_gl = False
+        if not exact:
+            cfg, test_cfg = check_config(opts.get("--config"), env)
+            gl, test_gl = resolve_scanner(env)
+        budgets = load_budgets(opts.get("--budgets") or os.path.join(ENGINE_ROOT, "config", "security", "scan_budgets.tsv"))
+        work = tempfile.mkdtemp(prefix="hss.", dir=scratch0)
+        os.chmod(work, 0o700)
+        runner.enable_subreaper()
+        scratch = os.path.join(work, "s")
+        os.mkdir(scratch, 0o700)
+        ctx = new_ctx(scratch, budgets)
+        wdir = os.path.join(work, "w")
+        os.mkdir(wdir, 0o700)
+        mirror = acquire(ctx, urls, work)
+        if not exact:
+            o = scan_history(ctx, mirror, gl, cfg, wdir, ignore=opts.get("--gitleaks-ignore"),
+                             object_allow=opts.get("--object-allow"),
+                             alt_fail=opts.get("--alternate-findings", "report") == "fail", flag_refs=True)
+            write_tsv(out, o.groups)
+            if test_cfg:
+                o.info["TEST-CONFIG"] = "not valid evidence"
+            if test_gl:
+                o.info["TEST-SCANNER"] = "not valid evidence"
+        if keys:
+            searched, hits, short, place = keys_pass(ctx, mirror, read_keys_file(keys), out + ".keys.tsv")
+            sys.stderr.write("exact-match: %d variables searched, %d found in a blob -> %s.keys.tsv (names + counts only)\n"
+                             % (searched, hits, out))
+            sys.stderr.write("exact-match note: not searched: %d shorter than 12 characters (%s), %d placeholder (%s)\n"
+                             % (len(short), ",".join(short), len(place), ",".join(place)))
+            if hits:
+                o.add("keys-found", "%d variable(s)" % hits)
+    except EngineError as e:
+        o.add(e.reason, e.detail)
+    except runner.EngineInternal as e:
+        o.add("internal", str(e))
+    except OSError as e:
+        o.add("internal", "%s: %s" % (type(e).__name__, e.strerror or e))
+    finally:
+        if work:
+            shutil.rmtree(work, ignore_errors=True)
+    code, _lines = _emit(o, "H")
+    return code
+
+
+
 def main(argv, env=None):
     env = os.environ if env is None else env
     front = "S"
@@ -1912,6 +2138,8 @@ def main(argv, env=None):
     try:
         mode, opts, pos = parse_args(argv)
         front = opts.get("--front", "S")
+        if front == "H" and mode == "history":
+            return _main_h(opts, pos, env)
         if len(pos) != 1:
             raise EngineError("usage", "exactly one path is required")
         path = pos[0]
