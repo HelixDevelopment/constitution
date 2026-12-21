@@ -40,11 +40,19 @@ EQUIVALENT = {
 }
 
 
+OUTSIDE_LEGACY = ("R5h",)  # rows whose condition reads a dimension that is constant on the legacy sub-space (T9a covers them)
+
+
 def part1():
     T = load(SUITE, "s2a_suite")
     E = T.E
     base = E.EXIT0_TABLE
-    states = [dict(zip(T.KEYS, st)) for st in itertools.product(*T.DOM.values())]
+    # Part 1 runs on the LEGACY sub-space (the four real Q values, G fail, K none: 128000 states, where the structural replacement
+    # changes nothing); the full 960000-state space is covered by the whole-space tests and extended here by task T9a. Rows that
+    # only act outside the legacy sub-space (R5h reads K) cannot be killed here: they are skipped by name, not hidden.
+    legacy = {k: v for k, v in T.DOM.items() if k not in ("G", "K")}
+    legacy["Q"] = tuple(q for q in legacy["Q"] if q != "missing")
+    states = [dict(zip(legacy, st), G="fail", K="none") for st in itertools.product(*legacy.values())]
     want = [T.oracle(**s) for s in states]
     want_r = [T.oracle(**s, racy_noconv=True) for s in states]  # the same space with R6 resolved as racy, no conversion
 
@@ -64,11 +72,13 @@ def part1():
     muts = []
     rows = list(base)
     for i, (n, c, v) in enumerate(rows):
+        if n in OUTSIDE_LEGACY:
+            continue
         for nv in ("done", "failed", "unsettled", "compare", "r6"):
             if nv != v:
                 muts.append((f"verdict:{n}:{nv}", tuple(rows[:i] + [(n, c, nv)] + rows[i + 1:])))
         muts.append((f"drop-row:{n}", tuple(rows[:i] + rows[i + 1:])))
-        if i + 1 < len(rows):
+        if i + 1 < len(rows) and rows[i + 1][0] not in OUTSIDE_LEGACY:
             r2 = list(rows)
             r2[i], r2[i + 1] = r2[i + 1], r2[i]
             muts.append((f"swap:{n}:{rows[i + 1][0]}", tuple(r2)))

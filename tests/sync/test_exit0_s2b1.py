@@ -82,9 +82,23 @@ def sparse_on(d, patterns):
 
 
 def obs_for(h, **kw):
-    o = {"P": "f", "T": "f", "W": "absent", "Q": "real", "I": "none", "H": h, "X": "none", "C": "no"}
+    """A hand-built observation. EVERY engine dimension is present (M-4: a missing key is unsettled by design, so a not-done
+    assertion must never be satisfiable by a missing key); G and K are explicit: G "fail" (no D1 guard unless a test sets it) and
+    K "none" unless the test says the path stays hidden after the write (K = hidden, from the RAW post-write tag)."""
+    o = {"P": "f", "T": "f", "W": "absent", "Q": "real", "I": "none", "H": h, "X": "none", "C": "no", "G": "fail", "K": "none"}
     o.update(kw)
+    missing = [k for k in E.EXIT0_DIMS if k not in o]
+    assert not missing, ("hand-built observation lacks engine dimensions", missing)
     return o
+
+
+def k_after(d, rel, runner_=None):
+    """K of a path as the builder reads it (SPECIFIED here, not imported): the RAW post-write tag; none / hidden / unknown."""
+    tags = E.hidden_index_paths(runner_ or runner(), repo_of(d))
+    if tags is None:
+        return "unknown"
+    t = tags.get(rel.encode())
+    return "none" if t is None else "hidden"  # S, s and every lower-case tag are hidden
 
 
 def h_after(d, rel, runner_=None):
@@ -92,6 +106,24 @@ def h_after(d, rel, runner_=None):
     r = runner_ or runner()
     rp = repo_of(d)
     return E.h_effective(E.hidden_index_paths(r, rp), rel.encode(), E.sparse_in_force(r, rp))
+
+
+class HandBuiltObservations(unittest.TestCase):
+    def test_obs_for_carries_every_dimension(self):  # M-4
+        o = obs_for("normal")
+        self.assertEqual(sorted(set(E.EXIT0_DIMS) - set(o)), [])
+        self.assertIn("G", o)
+        self.assertIn("K", o)
+
+    def test_k_after_maps_raw_tags(self):
+        d = new_repo()
+        put(d, "a.txt", "1\n")
+        put(d, "b.txt", "1\n")
+        put(d, "c.txt", "1\n")
+        commit(d, "c1")
+        git(d, "update-index", "--skip-worktree", "a.txt")
+        git(d, "update-index", "--assume-unchanged", "b.txt")
+        self.assertEqual([k_after(d, x) for x in ("a.txt", "b.txt", "c.txt", "none.txt")], ["hidden", "hidden", "none", "none"])
 
 
 class HEffective(unittest.TestCase):
@@ -216,7 +248,7 @@ class RealWriteH(unittest.TestCase):
         return d
 
     def verdict(self, d):
-        return E.exit0_path_verdict(obs_for(h_after(d, "a/in.txt")))
+        return E.exit0_path_verdict(obs_for(h_after(d, "a/in.txt"), K=k_after(d, "a/in.txt")))
 
     def test_T_R3_1_sparse_in_pattern_hand_S_file_gone(self):  # B1: git un-hid it and failed to write it
         d = self.scenario("/*\n", True)
@@ -248,7 +280,7 @@ class RealWriteH(unittest.TestCase):
         p = git(d, "checkout", "--quiet", "--detach", c2)
         self.assertEqual(p.returncode, 0)
         self.assertEqual(h_after(d, "b/out.txt"), "skip-worktree")
-        self.assertEqual(E.exit0_path_verdict(obs_for("skip-worktree", P="f", T="f", W="absent", I="none")), "done")
+        self.assertEqual(E.exit0_path_verdict(obs_for("skip-worktree", P="f", T="f", W="absent", I="none", K=k_after(d, "b/out.txt"))), "done")
 
     def gitlink_scenario(self, sparse, hand_s):
         d = new_repo()
@@ -274,13 +306,13 @@ class RealWriteH(unittest.TestCase):
     def test_T_R4_1_gitlink_out_of_cone(self):
         d = self.gitlink_scenario(True, False)
         self.assertEqual(h_after(d, "s"), "skip-worktree")
-        self.assertEqual(E.exit0_path_verdict(obs_for("skip-worktree", P="f", T="g", W="absent", I="none")), "done")
+        self.assertEqual(E.exit0_path_verdict(obs_for("skip-worktree", P="f", T="g", W="absent", I="none", K=k_after(d, "s"))), "done")
 
     def test_T_R4_2_gitlink_non_sparse_hand_S(self):
         d = self.gitlink_scenario(False, True)
         h = h_after(d, "s")
         self.assertIn(h, ("unknown", "normal"))  # never skip-worktree without patterns in force
-        self.assertNotEqual(E.exit0_path_verdict(obs_for(h, P="f", T="g", W="absent", I="none")), "done")
+        self.assertNotEqual(E.exit0_path_verdict(obs_for(h, P="f", T="g", W="absent", I="none", K=k_after(d, "s"))), "done")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 
 Pure functions, nothing wired (S2b wires them): no git, no file system. The whole-space test compares the engine's
 table against ORACLE below, a nested-if model written from the case list of the design note that does NOT import
-or read the table (the Con537V2Verdict pattern). Out-of-model inputs (layer-2 outcome, R6 sub-reason, conversion flag) have named rule tests; Q=missing is pinned as unsettled. Usage: python3 -I tests/sync/test_exit0_s2a.py   Classification: universal (section 11.4.17).
+or read the table (the Con537V2Verdict pattern). Out-of-model inputs (layer-2 outcome, R6 sub-reason, conversion flag) have named rule tests. Structural replacement (design rev 3.1): Q has the value missing, the dimensions G and K exist, and the oracle states EQ-1 (a missing chain reads as a real one except the closed list MD-*). The oracle is STRUCTURE ONLY: it restates the design, so it cannot falsify EQ-1; the real-git tests of s2b do. Usage: python3 -I tests/sync/test_exit0_s2a.py   Classification: universal (section 11.4.17).
 """
 import importlib.util
 import itertools
@@ -18,15 +18,15 @@ E = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(E)
 
 DOM = {"P": ("absent", "f", "x", "l", "g"), "T": ("absent", "f", "x", "l", "g"),
-       "W": ("absent", "f", "x", "l", "d", "o", "u", "blocked"), "Q": ("real", "symlink", "nondir", "unreadable"),
+       "W": ("absent", "f", "x", "l", "d", "o", "u", "blocked"), "Q": ("real", "symlink", "nondir", "unreadable", "missing"),
        "I": ("same", "changed", "none", "unreliable"), "H": ("normal", "skip-worktree", "assume-unchanged", "unknown"),
-       "X": ("none", " M", " T", " D", "??"), "C": ("yes", "no")}
+       "X": ("none", " M", " T", " D", "??"), "C": ("yes", "no"), "G": ("pass", "fail"), "K": ("none", "hidden", "unknown")}
 KEYS = tuple(DOM)
 FXL = ("f", "x", "l")
 
 
-def oracle(P, T, W, Q, I, H, X, C, racy_noconv=False):  # noqa: E741 -- the design note's dimension names
-    """Verdict required by the stated cases, nested by topic; reads nothing from the engine."""
+def _real_oracle(P, T, W, Q, I, H, X, C, G, K, racy_noconv=False):  # noqa: E741 -- the design note's dimension names
+    """Verdict required by the stated cases for a real (not missing) chain, nested by topic; reads nothing from the engine."""
     if Q == "unreadable":
         return "unsettled"
     if W == "blocked":
@@ -63,6 +63,8 @@ def oracle(P, T, W, Q, I, H, X, C, racy_noconv=False):  # noqa: E741 -- the desi
             return "done"
         if H == "unknown":
             return "unsettled"
+    if T in FXL and W == T and I in ("changed", "none") and K in ("hidden", "unknown"):
+        return "compare-strict"  # R5h: X is blind for a hidden path, so only the strict compare may say done
     if T in FXL and I == "changed" and W == T:
         return "compare" if X in (" M", " T") else "done"
     if I == "unreliable":
@@ -75,22 +77,36 @@ def oracle(P, T, W, Q, I, H, X, C, racy_noconv=False):  # noqa: E741 -- the desi
     return "unsettled"
 
 
+def oracle(P, T, W, Q, I, H, X, C, G, K, racy_noconv=False):  # noqa: E741
+    """EQ-1 (design rev 3.1): for Q = missing the verdict is the verdict with Q = real, except the closed list MD-* (all unsettled)."""
+    if Q == "missing":
+        if (I == "unreliable"  # MD-I
+                or (W == "absent" and T in FXL + ("g",) and H == "skip-worktree" and G == "fail")  # MD-H
+                or (W == "absent" and T in FXL + ("g",) and H == "normal")  # MD-A
+                or (T == "absent" and W in FXL)  # MD-RM
+                or (T == "g" and W in FXL)):  # MD-GL
+            return "unsettled"
+        Q = "real"
+    return _real_oracle(P, T, W, Q, I, H, X, C, G, K, racy_noconv)
+
+
 def obs(**kw):
-    base = {"P": "f", "T": "f", "W": "f", "Q": "real", "I": "same", "H": "normal", "X": "none", "C": "no"}
+    base = {"P": "f", "T": "f", "W": "f", "Q": "real", "I": "same", "H": "normal", "X": "none", "C": "no", "G": "fail", "K": "none"}
     base.update(kw)
     return base
 
 
 V = lambda **kw: E.exit0_path_verdict(obs(**kw))  # noqa: E731
+R = lambda **kw: E.exit0_path_verdict_rule(obs(**kw))  # noqa: E731  (verdict, provenance rule)
 
 
 class WholeSpace(unittest.TestCase):
-    def test_count_is_128000(self):
+    def test_count_is_960000(self):
         n = 1
         for d in DOM.values():
             n *= len(d)
-        self.assertEqual(n, 128000)
-        self.assertEqual(sum(1 for _ in itertools.product(*DOM.values())), 128000)
+        self.assertEqual(n, 960000)  # 128000 x 5/4 (Q missing) x 2 (G) x 3 (K)
+        self.assertEqual(sum(1 for _ in itertools.product(*DOM.values())), 960000)
         for k, vals in DOM.items():
             self.assertEqual(tuple(E.EXIT0_DIMS[k]), vals)
 
@@ -131,7 +147,7 @@ class WholeSpace(unittest.TestCase):
 
     def test_verdicts_are_in_the_closed_set(self):
         for name, cond, verdict in E.EXIT0_TABLE:
-            self.assertIn(verdict, ("done", "failed", "unsettled", "compare", "r6"), name)
+            self.assertIn(verdict, ("done", "failed", "unsettled", "compare", "compare-strict", "r6"), name)
             for k, v in cond.items():
                 self.assertIn(k, KEYS, name)
                 if isinstance(v, str):
@@ -140,14 +156,72 @@ class WholeSpace(unittest.TestCase):
                     for x in v:
                         self.assertIn(x, DOM[k], name)
 
-    def test_missing_key_never_permissive(self):  # S2a review F4 (RV01-RV03)
+    def test_missing_key_never_permissive(self):  # S2a review F4 (RV01-RV03); G and K included: no engine default
         for k in KEYS:
             o = obs(P="absent", T="f", W="f", I="none")
             del o[k]
             self.assertEqual(E.exit0_path_verdict(o), "unsettled", k)
 
-    def test_q_missing_is_unsettled(self):  # S2a review F2: S1 can emit Q=missing; the domain has four Q values, the safe answer is unsettled
+    def test_q_missing_follows_EQ1(self):  # replaces test_q_missing_is_unsettled (S2a review F2): the domain has five Q values now
+        # MD-A (label only, O-1 A): a missing target leaf under a missing chain stays unsettled where a real chain says failed
         self.assertEqual(V(Q="missing", W="absent", T="f", P="absent", I="none"), "unsettled")
+        self.assertEqual(V(Q="real", W="absent", T="f", P="absent", I="none"), "failed")
+        self.assertEqual(R(Q="missing", W="absent", T="f", P="absent", I="none"), ("unsettled", "MD-A"))
+        # EQ-1 itself: a correct write under a missing chain (R3-1: the false refusal this change removes)
+        self.assertEqual(R(Q="missing", W="f", T="f", P="f", I="changed", X="none"), ("done", "EQ1:R5b"))
+        self.assertEqual(R(Q="missing", W="f", T="f", P="f", I="changed", X=" M"), ("compare", "EQ1:R5a"))
+        self.assertEqual(R(Q="missing", T="g", P="g", W="d", I="same"), ("done", "EQ1:R4a"))  # RM2: a gitlink replaced by a directory
+        self.assertEqual(R(Q="missing", T="g", P="f", W="d", I="changed"), ("done", "EQ1:R4d"))
+        self.assertEqual(R(Q="real", W="f", T="f", P="f", I="changed", X="none"), ("done", "R5b"))
+        # D1 (G pass): a sparse path whose parent git never created, was not in the pre-write index or carried the tag S
+        self.assertEqual(R(Q="missing", W="absent", T="f", P="absent", I="none", H="skip-worktree", G="pass"), ("done", "EQ1:R3b"))
+        self.assertEqual(R(Q="missing", W="absent", T="f", P="absent", I="none", H="skip-worktree", G="fail"), ("unsettled", "MD-H"))
+        self.assertEqual(R(Q="missing", W="absent", T="g", P="f", I="none", H="skip-worktree", G="fail"), ("unsettled", "MD-H"))
+        # MD-RM / MD-GL (O-3 A): a file or link at a removed or gitlink path under a missing chain may be old content put back
+        for w in FXL:
+            self.assertEqual(R(Q="missing", T="absent", P="f", W=w, I="changed"), ("unsettled", "MD-RM"))
+            self.assertEqual(R(Q="missing", T="g", P="f", W=w, I="changed"), ("unsettled", "MD-GL"))
+            self.assertEqual(R(Q="missing", T="g", P="g", W=w, I="changed"), ("unsettled", "MD-GL"))  # P = g: R4a would say done (DR-7)
+        self.assertEqual(R(Q="missing", T="absent", P="f", W="d", I="changed"), ("done", "EQ1:R2b"))  # WH-1R2
+        self.assertEqual(R(Q="missing", T="absent", P="f", W="absent", I="none"), ("done", "EQ1:R2a"))  # RM2
+        # MD-I: table level only (the builder never emits it)
+        self.assertEqual(R(Q="missing", I="unreliable", W="f", sub="racy", conv=False), ("unsettled", "MD-I"))
+
+    def test_MD_I_table_only(self):
+        # the deviation is a fail-closed guard: with I = unreliable a missing chain never reaches compare-pre
+        o = obs(Q="missing", I="unreliable", W="f", T="f", P="f", sub="racy", conv=False)
+        self.assertEqual(E.exit0_path_verdict(o), "unsettled")
+        self.assertEqual(E.exit0_path_verdict(dict(o, Q="real")), "compare-pre")
+
+    def test_EQ1_is_a_property_of_the_table(self):
+        # metamorphic over the whole space: every Q=missing state that matches no MD-* row has the verdict of its Q=real twin
+        n = 0
+        for st in itertools.product(*DOM.values()):
+            o = dict(zip(KEYS, st))
+            if o["Q"] != "missing":
+                continue
+            v, rule = E.exit0_path_verdict_rule(o)
+            if rule.startswith("MD-"):
+                self.assertEqual(v, "unsettled", rule)
+                continue
+            n += 1
+            self.assertTrue(rule.startswith("EQ1:"), (o, rule))
+            self.assertEqual(v, E.exit0_path_verdict(dict(o, Q="real")), o)
+        self.assertGreater(n, 0)
+
+    def test_every_deviation_is_live(self):
+        seen = {}
+        for st in itertools.product(*DOM.values()):
+            o = dict(zip(KEYS, st))
+            if o["Q"] == "missing":
+                rule = E.exit0_path_verdict_rule(o)[1]
+                seen[rule] = seen.get(rule, 0) + 1
+        for md in ("MD-I", "MD-H", "MD-A", "MD-RM", "MD-GL"):
+            self.assertGreater(seen.get(md, 0), 0, "a dead deviation: " + md)
+        # legality: a deviation maps to unsettled and changes at least one state against EQ-1
+        self.assertEqual([m[0] for m in E.MISSING_DEVIATIONS], ["MD-I", "MD-H", "MD-A", "MD-RM", "MD-GL"])
+        for name, _cond, verdict in E.MISSING_DEVIATIONS:
+            self.assertEqual(verdict, "unsettled", name)
 
     def test_unknown_or_missing_value_fails_closed(self):
         self.assertEqual(E.exit0_path_verdict(obs(W="weird")), "unsettled")
@@ -213,6 +287,27 @@ class Rules(unittest.TestCase):
         self.assertEqual(V(P="f", T="f", W="f", I="changed", X=" M"), "compare")  # C12
         self.assertEqual(V(P="f", T="l", W="l", I="changed", X=" T"), "compare")
         self.assertEqual(V(P="f", T="x", W="f", I="changed"), "unsettled")  # W is not the target class
+
+    def test_R5h_hidden_path_needs_the_strict_compare(self):  # DR-1 / O-7 A: X is blind for a hidden path, for every Q
+        for q in ("real", "missing"):
+            for k in ("hidden", "unknown"):
+                for i in ("changed", "none"):
+                    for x in ("none", " M"):
+                        self.assertEqual(V(P="f", T="f", W="f", I=i, X=x, K=k, Q=q), "compare-strict", (q, k, i, x))
+                        self.assertEqual(R(P="f", T="f", W="f", I=i, X=x, K=k, Q=q)[1], "R5h" if q == "real" else "EQ1:R5h")
+            self.assertEqual(V(P="f", T="f", W="f", I="changed", X="none", K="none", Q=q), "done" if q == "real" else "done")
+        self.assertEqual(V(P="f", T="f", W="f", I="same", K="hidden"), "failed")  # R1 first: the old copy is failed whatever K says
+        self.assertEqual(V(P="f", T="f", W="f", I="unreliable", K="hidden", sub="racy", conv=False), "compare-pre")  # R6 untouched
+        self.assertEqual(V(P="f", T="g", W="f", I="changed", K="hidden"), "done")  # R4h before R5h
+
+    def test_layer2_strict_mapping(self):  # only byte equality with the target blob may say done
+        m = E.layer2_verdict_strict
+        self.assertEqual((m("equal"), m("prefix"), m("other"), m("undecidable"), m("pre"), m("x"), m(None)),
+                         ("done", "failed", "unsettled", "unsettled", "unsettled", "unsettled", "unsettled"))
+        self.assertEqual(E.exit0_resolve("compare-strict", "other"), "unsettled")
+        self.assertEqual(E.exit0_resolve("compare-strict", "equal"), "done")
+        self.assertEqual(E.exit0_resolve("compare", "other"), "done")  # the ordinary resolver is unchanged
+        self.assertEqual(E.layer2_verdict("pre"), "unsettled")  # O-7 A: pre is unsettled for every Q, ordinary resolver too
 
     def test_R6_unreliable(self):
         self.assertEqual(V(I="unreliable", W="f"), "unsettled")  # no sub-reason given

@@ -357,8 +357,9 @@ class D3Racy(unittest.TestCase):
         self.assertEqual(t["verdict"], "unsettled", t)
 
     def test_D3_12_unreliable_shapes_never_compare(self):
-        o = {"P": "f", "T": "f", "W": "f", "Q": "real", "I": "unreliable", "H": "normal", "X": "none", "C": "no", "sub": "racy",
-             "conv": False, "cmap": (True, True), "in_a": True}
+        o = {"P": "f", "T": "f", "W": "f", "Q": "real", "I": "unreliable", "H": "normal", "X": "none", "C": "no", "G": "fail", "K": "none",
+             "sub": "racy", "conv": False, "cmap": (True, True), "in_a": True}
+        self.assertEqual(sorted(set(E.EXIT0_DIMS) - set(o)), [])  # M-4: a missing engine dimension would make every assertion below vacuous
         self.assertEqual(E.exit0_path_verdict(o), "compare-pre")
         for k, v in (("sub", "nots"), ("sub", "over"), ("conv", True), ("conv", None), ("T", "g"), ("W", "absent"),
                      ("W", "d"), ("T", "absent")):
