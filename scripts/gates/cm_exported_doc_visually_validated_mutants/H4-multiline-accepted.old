@@ -1,0 +1,1 @@
+case "$txt" in *$'\n'*) return 6 ;; esac

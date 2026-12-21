@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 31
-**Last modified:** 2026-12-21T02:10:00Z
+**Revision:** 34
+**Last modified:** 2026-12-21T07:20:25Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -64,6 +64,10 @@ post-update hook uses to stop reporting a failed wiring as success.
 | --- | --- |
 | [cm_anchor_seam_coverage](cm_anchor_seam_coverage.md) | The ANCHOR layer of the §11.4.227(A) custody regime: every anchor in `scripts/gates/anchor_seam_coverage.tsv` must resolve to a seam that really exists — an implemented gate site, a registered deferral token, a tracked enforcement path, or a registered+documented `OWED-GATE-NNN`. |
 | [cm_anchor_seam_coverage_mutation_test](cm_anchor_seam_coverage_mutation_test.md) | The paired §1.1 mutation test for `CM-ANCHOR-SEAM-COVERAGE` (15 cases), including the no-op-mutant and `grep -E` dialect guards. |
+| [cm_exported_doc_visually_validated](cm_exported_doc_visually_validated.md) | The §11.4.168 exported-document gate: every `.html` / `.pdf` twin is opened and must carry its source's H1; one verdict function and one expected-verdict table. |
+| [cm_exported_doc_visually_validated_mutation_test](cm_exported_doc_visually_validated_mutation_test.md) | The paired §1.1 test: named cases, the extractor-state x HTML x PDF x pair-count matrix, and table-derived mutants. |
+| [cm_exported_doc_visually_validated_reviewer_mutants_test](cm_exported_doc_visually_validated_reviewer_mutants_test.md) | Replays 74 mutants (the index.tsv rows; the nine HTML-awk mutants were retired and five gate-glue mutants added in round 7) from files, each with a probe that must change outcome, plus a cross-pair matrix over the real documents. |
+| [cm_exported_doc_visually_validated_html_identity](cm_exported_doc_visually_validated_html_identity.md) | The HTML-identity helper (`lib/html_first_h1.py`), its 99-row oracle, the oracle test and the helper test with 19 helper mutants. |
 | [cm_qa_evidence_present_nonempty](cm_qa_evidence_present_nonempty.md) | The §11.4.83 gate: the `docs/qa` tree exists, every run directory carries non-zero evidence, no run directory is hollow, run-ids are greppable, and a declared absence is SKIP rather than PASS. |
 | [cm_qa_evidence_present_nonempty_mutation_test](cm_qa_evidence_present_nonempty_mutation_test.md) | The paired §1.1 mutation test for `CM-QA-EVIDENCE-PRESENT-NONEMPTY` (10 cases), including the zero-byte-companion false-positive guard. |
 | [catalog_engine_parse_gate](catalog_engine_parse_gate.md) | Turns a project's pre-build verification script into one test-catalog record per `CM-*` gate, and exposes the same recognition to other tools so that no two consumers can disagree about which gates exist. |
