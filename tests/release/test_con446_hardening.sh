@@ -119,7 +119,11 @@ PAY_MEM='python3 -c "
 l=[]
 while True: l.append(bytearray(b\047x\047)*(64<<20))
 "; exit 0\n'
-PAY_PID='for i in $(seq 1 4400); do sleep 12 & done 2>/dev/null; exit 0\n'
+# review F5: threads, not 4400 forked shells (the forked shells exhausted the divided memory budget under concurrent judges); the pids limit is still what stops it
+PAY_PID='python3 -c "
+import threading,time
+for _ in range(4400): threading.Thread(target=time.sleep,args=(12,)).start()
+" 2>/dev/null; exit 0\n'
 res_mk h3a; printf "$PAY_MEM" >"$R/payload.sh"; sx_commit; SX_TIMEOUT=90 sx_run
 if grep -q '^scope_mode.*scope' "$EV/sandbox_probe.txt" 2>/dev/null || grep -q 'scope_mode[^a-z]*scope$' "$EV/sandbox_probe.txt" 2>/dev/null; then
   chk "H3 memory payload: FAIL-resource-limit" "$(sx_row strict 5)" FAIL-resource-limit; [ "$(sx_row strict 5)" = FAIL-resource-limit ] || { sed 's/^/    /' "$EV/out" | head -12; cat "$EV"/*.tsv | head -3; }
