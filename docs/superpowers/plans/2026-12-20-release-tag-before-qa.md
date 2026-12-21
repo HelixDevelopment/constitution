@@ -1,7 +1,7 @@
 # Release tag before the human manual-QA record: design note
 
-**Revision:** 6
-**Last modified:** 2026-12-21T08:00:53Z
+**Revision:** 7
+**Last modified:** 2026-12-21T08:16:33Z
 
 Tracked item: `CON-PENDING-RELEASE-TAG-BEFORE-QA` (no id has been minted; the id allocator is not on `main`).
 
@@ -130,3 +130,9 @@ Net effect: allow rows 49 to 51 (two statements became three plus the new existe
 - The huge-blocker register is a new, hand-maintained file; its content is only as true as its maintainer. It is a seam, not a proof.
 - The `-pre-N` tag grammar is NOT changed by this vehicle; it arrived through the merge of main (see 4d).
 - No anchor text is amended. §11.4.185 / §11.4.290 wording still says manual QA gates a release tag in places; reconciling the canon text is separate work.
+
+## 4e. Round 5 review follow-ups (landing)
+
+- F2 (test-instrumentation, minor, pre-existing; filed as `CON-PENDING-TAGQA-R5-F2`): the census allowlist check validates `kind` and `reason` only against the closed vocabularies, not against the statement, so a swap between two valid values (reviewer mutants m11, m12) passes every test; only review guards it. Possible fix: a per-reason token or shape rule, or a stated blind spot. NOT fixed here.
+- R4-1 stays `CON-PENDING-TAGQA-R4-1` as recorded in section 4c.
+- F1 (process-doc, minor): fixed; the plan and `docs/README.md` carry the real UTC commit time.

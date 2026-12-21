@@ -1,7 +1,7 @@
 # Documentation map — every document under `docs/`
 
-**Revision:** 7
-**Last modified:** 2026-12-21T08:00:53Z
+**Revision:** 8
+**Last modified:** 2026-12-21T08:16:33Z
 
 This is the map of the documentation tree. §11.4.212 makes the repository-root `README.md` the entry
 point for every project document and forbids an orphan — a document no chain of links from the README
