@@ -1,7 +1,7 @@
 # Release tag before the human manual-QA record: design note
 
-**Revision:** 4
-**Last modified:** 2026-12-20T23:55:00Z
+**Revision:** 5
+**Last modified:** 2026-12-21T00:00:00Z
 
 Tracked item: `CON-PENDING-RELEASE-TAG-BEFORE-QA` (no id has been minted; the id allocator is not on `main`).
 
@@ -104,6 +104,7 @@ The `independence:` field no longer cites §11.4.240(F): that clause defines a t
 - R3-1 (important, regression of the N1 fix): `[[ ${RUN_START_HEAD@a} == *r* ]]` aborted under `set -u` when the variable was unset, and the engine runs `set -uo pipefail`. Both sites in `evidence.sh` (source time and `ev_init`) are now `if [[ -n ${RUN_START_HEAD+x} ]]; then [[ ${RUN_START_HEAD@a} == *r* ]] || unset RUN_START_HEAD; fi`. Tests in `test_evidence_validator.sh` source the module and call `ev_init` under `set -u` with the variable unset (three cases, one for each site); two mutants revert each site.
 - R3-2 (minor): a readonly EMPTY or valueless `RUN_START_HEAD` made `readonly RUN_START_HEAD="$h"` fail with "readonly variable" while `ev_init` returned 0. The assignment is now checked and `ev_init` dies with exit 2; two tests, one mutant.
 - R3-3 (minor, pre-existing): the `QA_PENDING_TEXT` label checks are "contains", not anchored (module `_ev_tag_object` and the tag-state read, the engine's tag-subject loop and its tag read-back, the changelog grep). NOT fixed here: the tag subject has the form `<tag> — <label>`, so the right anchor (suffix, exact line, or prefix after the tag) is a decision that touches about eight sites in two files. Recorded as `CON-PENDING-TAGQA-R3-3` (unregistered placeholder, no id minted) for pass 1b.
+- R4-1 (test-instrumentation, important but non-blocking per the round-4 reviewer; verdict GO-with-follow-ups): the mutant runner's row delimiter `|` breaks any row whose old text contains `||`, so 5 mutant kills are syntax-error kills, not behaviour kills. Fix: a tab or `\x1f` delimiter, a `bash -n` refusal of every mutated file before it is run, and a corrected round-3 N14 record. NOT fixed here. Recorded as `CON-PENDING-TAGQA-R4-1` (unregistered placeholder, no id minted) for pass 1b.
 
 ## 5. Not done here, stated honestly
 
