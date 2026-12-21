@@ -383,7 +383,7 @@ def shaped_data(path, ext, text, executable):
     if ext in SCOPED_DATA_EXT:
         if executable or text.startswith("#!"):
             return False
-        return path.startswith(SCOPED_DATA_ROOTS) or (path in STRAY_EMPTY_PATHS and text.strip() == "")
+        return path.startswith(SCOPED_DATA_ROOTS) or (path in STRAY_EMPTY_PATHS and text == "")
     if executable or ext not in ("rc", "ls") or not path.startswith("docs/qa/"):
         return False
     # round 12: a listing line may carry any file name (`\S.*$`), so a record that names git is never data by shape.

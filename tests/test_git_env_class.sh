@@ -295,7 +295,10 @@ done
 census_case C2dxm 1 "$(fx dxm tests/t/a.mutants "$(printf 'git init -q x')")" "UNSCRUBBED tests/t/a.mutants"
 census_case C2dxm2 0 "$(fx dxm2 tests/t/a.mutants "$(printf 'M1 sed s/a/b/')")" "unclassified=0 "
 # the three empty stray root files are accepted by exact path and empty content only
-census_case C2dxn1 0 "$(fx dxn1 paired_red.norm "")" "unclassified=0 "
+# truly empty (0 bytes): fx writes a newline, so the file is truncated and re-added (R2-2: whitespace-only is NOT empty)
+_d=$(fx dxn1 paired_red.norm ""); : >"$_d/paired_red.norm"; gitc "$_d" add -A
+census_case C2dxn1 0 "$_d" "unclassified=0 "
+census_case C2dxn4 1 "$(fx dxn4 paired_red.norm "$(printf '  ')")" "unclassified"
 census_case C2dxn2 1 "$(fx dxn2 paired_red.norm "$(printf 'x')")" "unclassified"
 census_case C2dxn3 1 "$(fx dxn3 other_red.norm "")" "unclassified"
 D="$(fx dxe docs/qa/r/b.http "$(printf '#!/bin/sh\ngit init -q x')")"
