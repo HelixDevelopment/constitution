@@ -1037,6 +1037,87 @@ class StructuralT3(unittest.TestCase):
         self.assertEqual(E.k_of_tags([{}, {}], "p"), "none")
         self.assertEqual(E.k_of_tags([{"p": b"S"}, None], "p"), "unknown")
 
+    # ---- CON-537 review r1 F-1: the fail-closed branches that swap safe -> done (reviewer mutants RM4, RM6, RM10 = design MG3, RM11)
+    @unittest.skipIf(IS_ROOT, "needs a non-root user (mode 000 is readable for root)")
+    def test_removal_outcome_unreadable_leaf_is_undecidable(self):  # kills RM4 (unreadable leaf answers `other`, which the R2p resolver maps to done)
+        d = new_repo()
+        put(d, "f.txt", b"old\n")
+        pre = E.fs_blob_sha(os.path.join(os.fsencode(d), b"f.txt"), 40)
+        self.assertEqual(pre[0], "ok")
+        self.assertEqual(E.removal_outcome(os.fsencode(d), b"f.txt", pre[1]), "pre")
+        put(d, "f.txt", b"changed\n")
+        self.assertEqual(E.removal_outcome(os.fsencode(d), b"f.txt", pre[1]), "other")
+        os.chmod(os.path.join(d, "f.txt"), 0)
+        try:
+            self.assertEqual(E.removal_outcome(os.fsencode(d), b"f.txt", pre[1]), "undecidable")
+        finally:
+            os.chmod(os.path.join(d, "f.txt"), 0o644)
+
+    def test_removal_outcome_without_a_pre_blob_is_undecidable(self):  # kills RM6 (an empty pre blob answers `other`)
+        d = new_repo()
+        put(d, "f.txt", b"old\n")
+        for blob in (b"", None):
+            self.assertEqual(E.removal_outcome(os.fsencode(d), b"f.txt", blob), "undecidable")
+        self.assertEqual(E.exit0_resolve("compare-rm", "undecidable"), "unsettled")  # and the resolver never turns it into done
+
+    def _removed_chain(self, hand_skip):
+        d, c1, c2 = two_commits({_X: b"old\n", "k.txt": b"k\n"}, {_X: None})  # the target removes a/x.txt and its directory
+        if hand_skip:
+            git(d, "update-index", "--skip-worktree", _X)
+            os.remove(os.path.join(d, _X))
+            os.rmdir(os.path.join(d, "a"))  # the chain is missing before the write; the skip-worktree bit keeps the path out of git status
+        return d, c2
+
+    def test_MG3_G_needs_a_pre_write_tag_read_that_answered(self):  # kills RM10 (G = pass when pre_tags is None)
+        for hand_skip, expect_none in ((True, "fail"), (False, "fail")):
+            d, c2 = self._removed_chain(hand_skip)
+            r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, "aged")
+            git(d, "checkout", "--quiet", "--detach", c2)
+            back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+            recs, _clean = E.changed_tracked_records(back.out)
+            tr = []
+            E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, None, head0, trace=tr)  # no pre-write tag read
+            gs = [o["G"] for (_p, o, _k, _out, _v, _rule) in tr if o["P"] != "absent"]
+            self.assertTrue(gs, tr)
+            self.assertEqual(set(gs), {expect_none}, (hand_skip, gs))
+        d, c2 = self._removed_chain(True)  # control: with the real tag read the same cell reads G = pass (the instrument can see)
+        r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, "aged")
+        git(d, "checkout", "--quiet", "--detach", c2)
+        back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
+        recs, _clean = E.changed_tracked_records(back.out)
+        tr = []
+        E.exit_zero_table_verdict(r, repo, c2, recs, pre_index, snap, tags, head0, trace=tr)
+        self.assertIn("pass", [o["G"] for (_p, o, _k, _out, _v, _rule) in tr if o["P"] != "absent"], tr)
+
+    def test_write_settled_passes_the_tag_read_taken_before_git_status(self):  # kills RM11 (write_settled drops tags_before)
+        d, c1, c2 = _x_repo()
+        git(d, "update-index", "--skip-worktree", _X)
+        os.remove(os.path.join(d, _X))
+        r, repo, pre_index, head0, tags, snap = pre_facts(d, c2, "aged")
+        p = git(d, "checkout", "--quiet", "--detach", c2, check=False)
+        res = E.GitResult(True, p.returncode, "", p.stderr.decode(), None)
+        calls = [0]
+        seen = []
+        real_hidden, real_table = E.hidden_index_paths, E.exit_zero_table_verdict
+
+        def hidden(*a, **k):  # the first read (before git status) sees the bit, every later read does not
+            calls[0] += 1
+            return {_X.encode(): b"S"} if calls[0] == 1 else {}
+
+        def table(*a, **k):
+            tr = []
+            k["trace"] = tr
+            out = real_table(*a, **k)
+            seen.extend(o["K"] for (_p, o, _k, _out, _v, _rule) in tr)
+            return out
+
+        E.hidden_index_paths, E.exit_zero_table_verdict = hidden, table
+        try:
+            E.write_settled(r, repo, "checkout", c2, res, pre_index, None, snap, tags, head0)
+        finally:
+            E.hidden_index_paths, E.exit_zero_table_verdict = real_hidden, real_table
+        self.assertIn("hidden", seen, seen)
+
     def test_DR4a_hand_skip_worktree_leaf_only_ok_is_done(self):
         d, c1, c2 = _x_repo()
         git(d, "update-index", "--skip-worktree", _X)

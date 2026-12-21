@@ -10,7 +10,8 @@ LABEL), 2 BLIND (a precondition B1..B5 did not hold; never a pass). Tiers: --tie
 Needles (section 2.9 item 6) are run with --needle <a..g>. A run writes one JSON line per cell to --out (default: stdout).
 
 LIMITS (stated): cells are run one by one, each with its own aging wait (no batch aging yet), so a T-fast run is serial; use
---shard I/N to split it across processes. T5c's reach list and required set are NOT implemented here.
+--shard I/N to split it across processes. T5c: `--reach-check FILES` checks the run files against the 30 required reach tuples (exit0_reach.py);
+the committed expected-reach file and the metamorphic partner check are owed.
 Usage: python3 -I tests/sync/exit0_class_matrix_run.py --tier fast [--limit N] [--shard I/N] [--only SUBSTR] [--out FILE]
 Classification: universal (section 11.4.17)."""
 import json
@@ -197,13 +198,13 @@ def select(tier, only, shard):
 
 
 # needles (design 2.9.6): (engine text anchor, replacement, cell selector, class that MUST appear). a-e mutate a copy of the engine and re-run
-# the matrix on a small subset; f and g mutate the instrument (CON537_NEEDLE). Every needle must produce its class or the matrix is blind.
+# the matrix on a small subset (needle c: without MD-RM, `rm-f x userdel-d1 x foreign-edit` reads R2p other = done; the deviations are load-bearing, review r1 F-3); f and g mutate the instrument (CON537_NEEDLE). Every needle must produce its class or the matrix is blind.
 NEEDLES = {
     "a": ('        o, prefix = dict(o, Q="real"), "EQ1:"', '        return "unsettled", "NEEDLE-a"', "mod|userdel-d1|none|none|checkout|aged|ok", "FALSE-REFUSAL"),
     "b": ("    return exit0_aggregate([(p, verdicts[p]) for p in affected])", '    return {"verdict": "done", "path": None}',
           "mod|present|none|none|checkout|aged|old-back-before-write", "FALSE-DONE"),
     "c": ("        for name, cond, verdict in MISSING_DEVIATIONS:", "        for name, cond, verdict in ():",
-          "mod|userdel-d2|none|none|checkout|aged|target-missing", "VERDICT-CHANGE"),
+          "rm-f|userdel-d1|none|none|checkout|aged|foreign-edit", "FALSE-DONE"),
     "d": ('("R5h", {"T": _FXL, "W": "=T", "I": ("changed", "none"), "K": ("hidden", "unknown")}, "compare-strict"),',
           '("R5h", {"T": _FXL, "W": "=T", "I": ("changed", "none"), "K": ("hidden", "unknown")}, "done"),',
           "mod|leaf-only-deleted|hand-skip-worktree|none|checkout|aged|foreign-edit", "FALSE-DONE"),
@@ -229,19 +230,10 @@ def needle(name):
             open(mp, "w").write(src.replace(anchor, repl))
             env["SYNC_ENGINE_PY"] = mp
         outf = os.path.join(tmp, "n.jsonl")
-        subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--tier", "fast", "--only", only, "--out", outf], env=env,
+        subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--tier", "all", "--only", only, "--out", outf], env=env,
                        capture_output=True, text=True)
         rows = [json.loads(l) for l in open(outf)] if os.path.exists(outf) else []
-        if want == "VERDICT-CHANGE":
-            # the MISSING_DEVIATIONS rows only turn failed/done into unsettled (always safe), so no cell turns FALSE-DONE without them (measured
-            # 2026-12-21: gl-*, rm-f, target-missing cells all stay PASS); the needle is instead that the table verdict of the same cell moves.
-            base = os.path.join(tmp, "b.jsonl")
-            subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--tier", "fast", "--only", only, "--out", base],
-                           env=dict(os.environ, CON537_NEEDLE="", SYNC_ENGINE_PY=os.environ.get("SYNC_ENGINE_PY", "")), capture_output=True, text=True)
-            bv = {json.loads(l)["id"]: json.loads(l).get("table") for l in open(base)} if os.path.exists(base) else {}
-            got = sum(1 for r in rows if r["id"] in bv and r.get("table") != bv[r["id"]])
-        else:
-            got = sum(1 for r in rows if r["class"] == want)
+        got = sum(1 for r in rows if r["class"] == want)
         print("needle %s: cells=%d want=%s got=%d" % (name, len(rows), want, got), file=sys.stderr)
         return 0 if rows and got > 0 else 1
     finally:
@@ -274,6 +266,9 @@ def main(argv):
             a["shard"] = (int(i), int(n))
         elif x == "--out":
             a["out"] = next(it)
+        else:
+            print("exit0_class_matrix_run: unknown argument %r (see the module docstring for the usage)" % x, file=sys.stderr)
+            return 64
     cs = select(a["tier"], a["only"], a["shard"])[: a["limit"]]
     scratch = tempfile.mkdtemp(prefix="con537mx.")
     out = open(a["out"], "w") if a["out"] else sys.stdout

@@ -29,7 +29,7 @@ AGES = ("racy", "aged")
 OUTS = ("ok", "old-left", "target-missing", "prefix", "foreign-edit", "foreign-oldbytes", "old-back-before-write")
 AXES = (("op", OPS), ("chain", CHAINS), ("hide", HIDES), ("sib", SIBS), ("wop", WOPS), ("age", AGES), ("out", OUTS))
 NA_REASONS = ("no-old-leaf", "op-has-no-content", "chain-not-applicable-to-add", "not-root-only", "chain-fixed-by-sparse",
-              "hide-needs-index-entry", "old-left-needs-present-chain", "hook-on-gitlink-directory")
+              "hide-needs-index-entry", "old-left-needs-present-chain")
 SPARSE = ("sparse-cone-excluded", "sparse-noncone-excluded", "sparse-empty-pattern-file")
 HAND = ("hand-skip-worktree", "hand-assume-unchanged")
 X = "a/x.txt"
@@ -91,11 +91,11 @@ def classify(c):
     # T5a triage (measured with the real git, see the T5a triage report): with the parent chain removed or the leaf already
     # deleted the read-only-parent hook either does nothing (git recreates the directories and the write lands in full) or
     # the cell does not hold the old leaf, so `old-left` is not producible there (UNCONFIRMED for leaf-only-deleted: a write
-    # landed despite the read-only parent; not root-caused). A gitlink is a directory: no leaf hook can act on it.
+    # landed despite the read-only parent; not root-caused).
     if out == "old-left" and chain != "present":
         return "old-left-needs-present-chain"
-    if op.startswith("gl-") and out in ("old-left", "foreign-edit", "foreign-oldbytes", "old-back-before-write"):
-        return "hook-on-gitlink-directory"
+    if op == "gl-update" and out == "old-left":
+        return "no-old-leaf"  # git does not write inside a submodule directory: the read-only parent changes nothing (measured: B1 W1, write whole)
     return None
 
 
@@ -215,6 +215,10 @@ def _oldbytes(c):
         c["out"] == "foreign-oldbytes" and not (c["hide"] == "hand-skip-worktree" and not has_leaf_on_disk(c)))
 
 
+def _plain_hide(c):
+    return c["hide"] in ("none", "hand-assume-unchanged", "sparse-no-pattern-file")
+
+
 def _er10(c):
     """ER-10 (T5a triage): a RACY symlink leaf is compared by the R6 rule, which only has a compare for regular files (S2a review F1), so the
     engine says unsettled where a symlink write is whole. A known conservative limit of the unchanged R6 row, not a regression."""
@@ -230,10 +234,21 @@ def _er11(c):
 ER = (
     ("ER-1", "exit-nonzero", lambda c: expect_rc(c) == "nonzero"),
     ("ER-2", "not-done", lambda c: c["chain"] in ("pre-symlink", "pre-nondir", "pre-unreadable") and expect_rc(c) != "nonzero"),
-    ("ER-4", "done", lambda c: (c["out"] == "foreign-edit" and _content_op(c) and expect_rc(c) == "zero"
+    ("ER-4", "done", lambda c: (c["out"] == "foreign-edit" and _content_op(c) and not c["op"].startswith("gl-") and expect_rc(c) == "zero"
                                 and c["chain"] not in ("pre-symlink", "pre-nondir", "pre-unreadable")
                                 and c["hide"] in ("none", "hand-assume-unchanged", "sparse-no-pattern-file")
                                 and not _er11(c))),
+    # ER-6b (review r1 F-2, O-3): a gitlink update whose directory a user edited after the write, chain intact, is done by R4a (the
+    # engine does not compare a submodule directory's content).
+    ("ER-6b", "done", lambda c: (c["op"] == "gl-update" and c["out"] == "foreign-edit" and expect_rc(c) == "zero"
+                                 and c["chain"] in ("present", "leaf-only-deleted") and _plain_hide(c))),
+    # ER-6c (review r1 F-2): the same cell with the parent chain deleted by the user is MD-GL unsettled (the missing-chain deviation
+    # that refuses what R4a alone would call done); this cell is the cell-level killer of MD-GL (design amendment M-1).
+    ("ER-6c", "unsettled", lambda c: (c["op"] == "gl-update" and c["out"] == "foreign-edit" and expect_rc(c) == "zero"
+                                      and c["chain"] in ("userdel-d1", "userdel-d2") and _plain_hide(c))),
+    # ER-12 (review r1 F-5/F-2): gl-rm left an empty directory over a read-only parent: R4b calls it done, deliberately (a removed
+    # gitlink's empty directory is the removal's own result).
+    ("ER-12", "done", lambda c: (c["op"] == "gl-rm" and c["out"] == "old-left" and c["chain"] == "present" and expect_rc(c) == "zero")),
     ("ER-5", "not-done", lambda c: (c["out"] in ("foreign-edit", "foreign-oldbytes", "prefix") and c["hide"] == "hand-skip-worktree"
                                     and not has_leaf_on_disk(c) and expect_rc(c) == "zero" and c["chain"] not in
                                     ("pre-symlink", "pre-nondir", "pre-unreadable"))),

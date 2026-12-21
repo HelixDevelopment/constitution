@@ -1,7 +1,7 @@
 # CON-537 settle-decision inventory: every member of the "is this path provably not the write's" decision space
 
-**Revision:** 5
-**Last modified:** 2026-12-21T20:00:00Z
+**Revision:** 6
+**Last modified:** 2026-12-21T22:00:00Z
 
 Part of the CON-537 forward fix ([findings](con537_sync_engine_forward_fix_2026-12-18.md)). This table is the class
 inventory of review round 3: after a failed `git merge --ff-only` (HEAD and index unchanged) the engine decides, per
@@ -136,7 +136,6 @@ Recorded so nothing is implicit; none of these is claimed done anywhere in the d
   `--reach-check` over run output; a committed expected-reach file is owed. (placeholder, no id)
 - **T7** (legacy `SCEN` / `CONTROLS` mapping), **T6** (T-full tier, determinism of the full run, resource stats), **T9b**
   (cell-level mutants) and the rest of **T10** (manual line replacement) are owed. (placeholder, no id)
-- Needle (c) checks a changed table verdict, not a FALSE-DONE, because the missing-chain deviations are only refinements of
-  results that the R2p and R3a rows already refuse (measured 2026-12-21). (recorded deviation from the design)
-- ER-10 / ER-11 (racy symlink / f-to-dir / racy sparse foreign-edit read unsettled) are conservative limits of the unchanged
-  R6 racy rule; comparison with the tip engine was not possible (the tip has no `trace` argument): UNCONFIRMED.
+- Review r1 follow-ups still OWED (placeholders, no id): F-4 (the n-a predicate `old-left-needs-present-chain` is too broad for leaf-only-deleted; some of those cells are producible exit-0 missing-file cells), F-5 (ER list lacks ER-3, ER-6, ER-8; `rm-l`/`rm-x` aged old-back, foreign-oldbytes for link ops), and wiring the matrix runner into a suite. The S5 gitlink cells now RUN (builder put() removes an empty gitlink directory; ER-4 no longer matches gl-*; ER-6b, ER-6c, ER-12 added; `gl-update old-left` is n-a `no-old-leaf`, measured: git writes nothing inside a submodule directory).
+- Needle (c) (design 2.9.6) now produces FALSE-DONE: with MISSING_DEVIATIONS disabled, `rm-f|userdel-d1|none|none|checkout|aged|foreign-edit` (T-full tier) reads R2p `other` = done. MD-RM and MD-GL are LOAD-BEARING: they are the only rows that refuse that cell and `gl-update x userdel-d1/d2 x foreign-edit` (MD-GL). The earlier text of this section (and a runner comment) said they were "only refinements of results R2p/R3a already refuse"; that was wrong (independent review r1, finding F-3) and is withdrawn. Do not delete the deviations. The needle runs on `--tier all` because its cell is outside T-fast.
+- ER-10 / ER-11 (racy symlink / f-to-dir / racy sparse foreign-edit read unsettled) are conservative limits of the unchanged R6 racy rule. RESOLVED as pre-existing (independent review r1, section 2): the same cells read unsettled on the pre-structural engine 8f0b19c1; `mod present racy ok` is done on both. No regression.

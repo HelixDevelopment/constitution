@@ -57,7 +57,9 @@ def put(d, rel, spec):
     """spec: bytes | (bytes, mode) | ("LINK", target)."""
     p = os.path.join(d, rel)
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    if os.path.lexists(p):
+    if os.path.isdir(p) and not os.path.islink(p):
+        os.rmdir(p)  # a gitlink's (empty) directory is the leaf of a gl-* cell; a non-empty directory is an instrument error (raises)
+    elif os.path.lexists(p):
         os.remove(p)
     if isinstance(spec, tuple) and spec[0] == "LINK":
         os.symlink(spec[1], p)
