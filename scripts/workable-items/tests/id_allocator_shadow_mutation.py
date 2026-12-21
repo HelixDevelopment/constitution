@@ -59,7 +59,7 @@ MUTANTS = [
     ("dummy-child-tests-as-git-dir", "lambda r: r != probe[len(pre):] and is_git_dir(r)", "is_git_dir"),
     ("notes-partial-ignored", "and not _notes_partial(top, d, fmt):", ":"),
     ("notes-partial-reftable-not-listed", 'return any(name == "NOTES_MERGE_PARTIAL" for _, name in _root_ref_listing(top, d)) if top else True', "return False"),
-    ("tips-reset-per-pass", '"lost": []} for d in dirs]\n        cand: set = set()', '"lost": []} for d in dirs]\n        tips = set()\n        cand: set = set()'),
+    ("tips-reset-per-pass", '"lost": []})\n        cand: set = set()', '"lost": []})\n        tips = set()\n        cand: set = set()'),
     ("replan-ignores-text-class", 'for k in ("root", "text", "generic", "names"):', 'for k in ("root", "generic", "names"):'),
     ("replan-compares-counts", "if sorted(a[k]) != sorted(b[k]):", "if len(a[k]) != len(b[k]):"),
     ("replan-first-git-dir-only", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx[:1]:\n            if c["lost"]:'),
@@ -71,7 +71,7 @@ MUTANTS = [
     ("root-lost-overwritten-per-walk", "lost.extend(rec.lost)   # ROOT-PROPAGATE", "lost[:] = rec.lost   #"),   # reviewer R4M3
     ("lost-checked-last-git-dir-only", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and c is ctx[-1]:'),   # reviewer R4M9
     ("lost-never-checked", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if False:'),
-    ("lost-kept-across-passes", '"lost": []} for d in dirs]\n        cand: set = set()', '"lost": globals().setdefault("_LK", {}).setdefault(d, [])} for d in dirs]\n        cand: set = set()'),
+    ("lost-kept-across-passes", '"lost": []})\n        cand: set = set()', '"lost": globals().setdefault("_LK", {}).setdefault(d, [])})\n        cand: set = set()'),
     ("strict-handler-lost-not-passed", 'name, c["lost"])[0]', 'name)[0]'),
     ("text-handler-lost-overwritten", 'c["lost"].extend(getattr(rec, "lost", ()))', 'c["lost"][:] = getattr(rec, "lost", ())'),
     ("text-reader-vanish-not-lost", "rec.lost.append(rel)   # a planned file", "pass   # a planned file"),
