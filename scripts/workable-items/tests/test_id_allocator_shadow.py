@@ -880,6 +880,151 @@ class _Common:
         self.assertIn(x, got)
         self.assertIn(y, got)
 
+    # -- round 9 (review R8-1, R8-2, R8-3) ----------------------------------------------------------------
+    def _swap_outside(self, p, text):
+        """Replace p by a new file (new inode, same name) through a temp file OUTSIDE the git directory: no reader can list the temp."""
+        t = os.path.join(os.path.dirname(self.r.gd), "swap.tmp")
+        with open(t, "w") as fh:
+            fh.write(text)
+        os.replace(t, p)
+
+    @staticmethod
+    def _content(p):
+        with open(p) as fh:
+            return fh.read().strip()
+
+    def test_a_content_moved_between_two_readers_in_one_pass_is_found(self):
+        """R8-3 (design gap, pre-existing): the strict reader reads AAA_X (holds Y); then, before the generic reader opens mytool/b (holds X),
+        X is moved into AAA_X and mytool/b is emptied (both new inodes, names unchanged, nothing vanishes). Each reader's own re-walk is
+        quiet and the plan names are equal; only a pass-level check over ALL readers sees that a file read earlier has changed. AAA_X
+        holds X at the end, so X is in use and the scan must return it (or be BLIND, never free)."""
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        aaa = self.r.put("AAA_X", y + "\n")
+        self.r.put("mytool/b", x + "\n")
+        real_t, real_r, st = m._read_text_files, m._root_file, {"calls": 0, "moved": False, "aaa_read": False}
+
+        def spy_r(top, d, name, *a, **kw):
+            out = real_r(top, d, name, *a, **kw)
+            if name == "AAA_X" and d == self.r.gd and not st["moved"]:
+                st["aaa_read"] = True
+            return out
+
+        def spy_t(d, rels, rec):
+            if d == self.r.gd and "mytool/b" in rels:
+                st["calls"] += 1
+                if st["aaa_read"] and not st["moved"]:
+                    st["moved"] = True
+                    self._swap_outside(aaa, x + "\n")
+                    self._swap_outside(os.path.join(d, "mytool/b"), "nothing\n")
+            return real_t(d, rels, rec)
+        m._root_file, m._read_text_files = spy_r, spy_t
+        try:
+            got = run()
+        except m.Blind:
+            got = None   # fail-safe direction: not a false-free result
+        self.assertTrue(st["moved"], "precondition: the move happened inside the pass, after the strict reader read AAA_X")
+        self.assertEqual(self._content(aaa), x, "precondition: X is in use at the end")
+        if got is not None:
+            self.assertIn(x, got)
+
+    def test_the_reader_goes_on_after_a_planned_file_vanished(self):
+        """R8-1 (reviewer mutant BRK: `break` after a lost file in _read_text_files): mytool/a is deleted right before the generic reader's
+        first walk (lost), mytool/b holds X. The same walk still reads mytool/b: what an earlier pass read stays read (the union, R2-1),
+        so the files after a lost one must not be skipped. (With the pass-level check of R8-3 the result alone cannot tell the two apart
+        any more, so the read itself is pinned.)"""
+        m, run = self._table()
+        x, z = self.r.orphan(), self.r.orphan()
+        self.r.put("mytool/a", z + "\n")
+        self.r.put("mytool/b", x + "\n")
+        real_t, real_o, st = m._read_text_files, m._open_regular, {"calls": 0, "opens": []}
+
+        def spy_t(d, rels, rec):
+            if d == self.r.gd and "mytool/b" in rels:
+                st["calls"] += 1
+                if st["calls"] == 1:
+                    os.remove(os.path.join(d, "mytool/a"))
+            return real_t(d, rels, rec)
+
+        def spy_o(path):
+            if path.endswith("mytool/b"):
+                st["opens"].append(st["calls"])
+            return real_o(path)
+        m._read_text_files, m._open_regular = spy_t, spy_o
+        got = run()
+        self.assertIn(x, got)
+        self.assertIn(1, st["opens"], "mytool/b was read in the same call that lost mytool/a (pins BRK)")
+
+    def test_a_move_after_a_vanish_in_an_earlier_pass_is_found(self):
+        """R8-1 scenario (reviewer probe, mode vanish): pass 1 loses mytool/a and reads mytool/b = X; in pass 2 X is moved from mytool/b into the
+        already-read AAA_X. Result check (the union and the pass-level check both lead to X)."""
+        m, run = self._table()
+        x, y, z = self.r.orphan(), self.r.orphan(), self.r.orphan()
+        aaa = self.r.put("AAA_X", y + "\n")
+        self.r.put("mytool/a", z + "\n")
+        self.r.put("mytool/b", x + "\n")
+        real_t, real_r, st = m._read_text_files, m._root_file, {"calls": 0, "aaa_reads": 0, "moved": False, "deleted": False}
+
+        def spy_r(top, d, name, *a, **kw):
+            if name == "AAA_X" and d == self.r.gd:
+                st["aaa_reads"] += 1
+            return real_r(top, d, name, *a, **kw)
+
+        def spy_t(d, rels, rec):
+            if d == self.r.gd and "mytool/b" in rels:
+                st["calls"] += 1
+                if st["calls"] == 1 and os.path.exists(os.path.join(d, "mytool/a")):
+                    os.remove(os.path.join(d, "mytool/a"))
+                    st["deleted"] = True
+                elif not st["moved"] and st["aaa_reads"] >= 2:
+                    st["moved"] = True
+                    self._swap_outside(aaa, x + "\n")
+                    self._swap_outside(os.path.join(d, "mytool/b"), "nothing\n")
+            return real_t(d, rels, rec)
+        m._root_file, m._read_text_files = spy_r, spy_t
+        try:
+            got = run()
+        except m.Blind:
+            got = None
+        self.assertTrue(st["deleted"] and st["moved"], "precondition: the vanish (pass 1) and the move (after AAA_X's pass-2 read) happened")
+        self.assertEqual(self._content(aaa), x, "precondition: X is in use at the end")
+        if got is not None:
+            self.assertIn(x, got)
+
+    def test_the_text_reader_lists_its_files_so_its_own_walk_sees_a_ping_pong(self):
+        """R8-2 (reviewer mutant TEXT-REC-ADD-DROPPED: `rec.add` dropped in _read_text_files): mytool/a (Y), mytool/b (X). X moves b->a at the
+        open of b in walk 1, a->b in the pause, b->a at the open of b in walk 2 (new inodes each time). With the rows recorded, walk 2's
+        listing differs from walk 1's and the reader walks a third time (reads mytool/a = X); with no rows two empty listings agree and it
+        settles after two walks. X is in mytool/a at the end."""
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        a = self.r.put("mytool/a", y + "\n")
+        b = self.r.put("mytool/b", x + "\n")
+        real_o, real_s, st = m._open_regular, m._stable_sleep, {"a": 0, "b": 0, "steps": []}
+
+        def spy_o(path):
+            if path.endswith("mytool/a"):
+                st["a"] += 1
+            if path.endswith("mytool/b"):
+                st["b"] += 1
+                if st["b"] in (1, 2) and st["a"] == st["b"]:
+                    self._swap_outside(a, x + "\n")
+                    self._swap_outside(b, "nothing\n")
+                    st["steps"].append(f"b->a at b#{st['b']}")
+            return real_o(path)
+
+        def sleep(s):
+            if st["a"] == 1 and st["b"] == 1 and "a->b" not in st["steps"]:
+                self._swap_outside(a, "nothing\n")
+                self._swap_outside(b, x + "\n")
+                st["steps"].append("a->b")
+        m._open_regular, m._stable_sleep = spy_o, sleep
+        got = run()
+        self.assertEqual(st["steps"][:3], ["b->a at b#1", "a->b", "b->a at b#2"], "precondition: the ping-pong happened as described")
+        self.assertEqual(self._content(a), x, "precondition: X is in use at the end")
+        self.assertIn(x, got)
+        self.assertGreaterEqual(st["a"], 3, "the reader walked a third time because walk 2's listing differed from walk 1's (pins TEXT-REC-ADD-DROPPED)")
+
     def test_a_planned_file_that_vanishes_on_every_pass_is_blind(self):
         """R5-1 PE (mutant RE: `lost` ignored on the last pass): FOO_BAR, the only holder of X, vanishes at lstat on EVERY pass and is
         re-created after the reader; the scan must not return a (false-free) result, it must be BLIND."""
