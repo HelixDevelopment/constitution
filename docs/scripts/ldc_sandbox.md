@@ -38,6 +38,8 @@ Sourced only by `ldc_judge.sh`: `ldc_sb_init <C> <L> <G>`, `ldc_sb_probe <S0> <w
 
 ## Exit codes / failure contract
 
+A bwrap setup failure prints `child-pid` first and then exits 1 with no `"exit-code"` line in the status file (measured, bwrap 0.11.1); that shape, like a missing `child-pid`, means the child never started: `ldc_sb_run` returns 2 and the judge is BLIND. `memory.max` is rounded down to a page by the kernel, so the requested value is page-aligned before the probe reads it back; `sandbox_probe.txt` records `scope_fallback_reason` (why the scope mode was not used, or `none`). A signal kill (rc 137/143) is `FAIL-resource-limit`, never `FAIL-check-changed`.
+
 `ldc_sb_run` returns 0 when the child started (its status is in `SB_RC`, with `SB_CAPPED`, `SB_RESLIMIT`) and 2 when it never started. `ldc_sb_init` and `ldc_sb_probe` return non-zero with `SB_WHY` set.
 
 ## Dependencies

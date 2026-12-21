@@ -294,6 +294,24 @@ printf '%s\n' "$OUT" | grep -q 's3cr3tvalue' && bad "C21 userinfo not printed" |
 printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1' && ok "C21 fetch abort (control)" || bad "C21 fetch abort (control)"
 printf '%s\n' "$OUT" | grep -q '^ABORT fetch of r1 main failed (git exit 128, reason class: unknown; git.s own message is withheld' && ok "C21 the reason class is printed (positive needle)" || bad "C21 the reason class is printed (positive needle)"
 printf '%s\n' "$OUT" | grep -q 'unable to access\|127.0.0.1:9' && bad "C21 no byte of git's message is printed" || ok "C21 no byte of git's message is printed"
+
+# C60 (CON-516, T6.1): a failed read of the remote's tag names the REASON CLASS, never git's message; no tag is pushed. UNIT-CLASS git double (the case of an unreachable remote).
+mkdir -p "$W/gitbin60"
+printf '#!/bin/sh\nfor a in "$@"; do [ "$a" = ls-remote ] && for b in "$@"; do case "$b" in refs/tags/*) echo "fatal: unable to access '"'"'http://user:t0psecret@127.0.0.1:9/x.git/'"'"': Could not resolve host: nohost.invalid" >&2; exit 128;; esac; done; done\nexec "%s" "$@"\n' "$REALGIT" >"$W/gitbin60/git"; chmod +x "$W/gitbin60/git"
+mk c60; OUT="$(cd "$D/w" && PATH="$W/gitbin60:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check 2>&1)"; RC=$?
+chk "C60 exit 1" "$RC" 1
+printf '%s\n' "$OUT" | grep -q '^ABORT r1 could not be read for its tag (git exit 128, reason class: [a-z_-]*; git.s own message is withheld' && ok "C60 the abort names the reason class" || bad "C60 the abort names the reason class"
+printf '%s\n' "$OUT" | grep -q 't0psecret\|nohost.invalid' && bad "C60 no byte of git's message is printed" || ok "C60 no byte of git's message is printed"
+chk "C60 no tag pushed to r1" "$(rtag r1)" -; chk "C60 no tag pushed to r2" "$(rtag r2)" -
+# C61 (CON-516 round 2, per-URL dry run): ONE unreadable push URL of r1 is a would-gap for that URL only; the readable URL's tag read still happens
+mkdir -p "$W/gitbin61"
+printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\ncase " $* " in *" ls-remote "*) echo "$*" >>"%s/lsr61.log";; esac\nexec "%s" "$@"\n' "$W" "$REALGIT" >"$W/gitbin61/git"; chmod +x "$W/gitbin61/git"
+mk c61; : >"$W/lsr61.log"; git -C "$D/w" config --add remote.r1.pushurl "$D/r1.git"; git -C "$D/w" config --add remote.r1.pushurl "$D/nonexistent_bad.git"
+OUT="$(cd "$D/w" && PATH="$W/gitbin61:$PATH" bash "$S" --tag "$TAG" --sha "$REL" --remotes "r1 r2" --no-badge-check --dry-run 2>&1)"; RC=$?
+chk "C61 dry run with one unreadable push URL: exit 5 (a gap)" "$RC" 5
+printf '%s\n' "$OUT" | grep -q 'WOULD-GAP PUSH-URL-UNREADABLE' && ok "C61 the unreadable URL is a named would-gap" || bad "C42 the unreadable URL is a named would-gap"
+grep -q "ls-remote.*$D/r1.git.*refs/tags/" "$W/lsr61.log" && ok "C61 the readable push URL's tag was still read" || bad "C42 the readable push URL's tag was still read"
+chk "C61 no tag was pushed" "$(rtag r1)" -
 # C21b a long message: the userinfo starts before byte 400 but its '@' falls past it (redact first, then cut)
 PAD="$(printf 'x%.0s' $(seq 1 370))"
 printf '#!/bin/sh\n[ -r "${0%%/*}/../.stubenv" ] && . "${0%%/*}/../.stubenv"\nfor a in "$@"; do [ "$a" = fetch ] && { echo "fatal: %s '"'"'https://user:SECRETTOKENVALUE1234567890@host.invalid/r.git'"'"'" >&2; exit 128; }; done\nexec "%s" "$@"\n' "$PAD" "$REALGIT" >"$W/gitbin/git"
