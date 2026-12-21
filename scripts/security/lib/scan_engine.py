@@ -598,7 +598,18 @@ def _readback(ctx, m, pairs):
             raise EngineError("transfer-error", "read-back mismatch at %s" % ref)
 
 
-def transfer(ctx, d, m, r_ids, o_src, alt_ids=frozenset()):
+def compute_reach(ctx, m):
+    """REACH (4.3): everything reachable from the src refs of the mirror, before any wrapping."""
+    return mirror_reach(ctx, m, "refs/scan/src/*")
+
+
+def ownership(o_src, l_src, reach):
+    """4.3: own = REACH | L_src; A_src (alternate-only) = O_src - own. An object both reachable and external is own."""
+    own = (set(reach) | set(l_src)) & set(o_src)
+    return own, set(o_src) - own
+
+
+def transfer(ctx, d, m, r_ids, o_src, alt_ids=frozenset(), l_src=None):
     """4.4 steps 1-6: want every R_src id, then every object not yet in the mirror; read back; superset; closure.
     r_ids: ids of C2 refs plus reflog and FETCH_HEAD ids (ids absent from O_src are dropped: a pruned reflog entry).
     Returns the set O_mirror."""
@@ -607,6 +618,8 @@ def transfer(ctx, d, m, r_ids, o_src, alt_ids=frozenset()):
     _fetch(ctx, d, m, pairs)
     _readback(ctx, m, pairs)
     n_orphan = n_alt = 0
+    if l_src is not None:
+        _own, alt_ids = ownership(o_src, l_src, compute_reach(ctx, m))
     for round_no in range(2):
         have = mirror_objects(ctx, m)
         missing = sorted(set(o_src) - have)
