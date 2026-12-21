@@ -807,6 +807,79 @@ class _Common:
         self.assertTrue(fired and fired[0], "precondition: AAA_X was read before the generic reader ran")
         self.assertIn(x, got)
 
+    def test_a_generic_vanish_counts_when_another_generic_file_of_the_same_walk_read_names(self):
+        """R7-1 (reviewer mutant Q: the text/generic reader's `lost` is propagated only when that walk read no names): as PC, plus a second
+        generic file mytool/a (holds Z) in the SAME walk, so the walk that loses mytool/b also reads names. Only `lost` forces the pass
+        that reads AAA_X (now holding X)."""
+        m, run = self._table()
+        gd = self.r.gd
+        x, y, z = self.r.orphan(), self.r.orphan(), self.r.orphan()
+        self.r.put("AAA_X", y + "\n")
+        self.r.put("mytool/a", z + "\n")
+        self.r.put("mytool/b", x + "\n")
+        real_t, real_r = m._read_text_files, m._root_file
+        st = {"fired": None, "rootread": [], "rootcount": 0}
+
+        def spy_r(top, d, name, *a, **kw):
+            st["rootread"].append(name)
+            return real_r(top, d, name, *a, **kw)
+
+        def spy_t(d, rels, rec):
+            if "mytool/b" in rels and d == gd and st["fired"] is None:
+                st["fired"] = ("AAA_X" in st["rootread"], list(rels))
+                os.replace(os.path.join(d, "mytool/b"), os.path.join(d, "AAA_X"))
+                out = real_t(d, rels, rec)
+                self.r.put("mytool/b", "nothing\n")
+                return out
+            return real_t(d, rels, rec)
+        m._read_text_files, m._root_file = spy_t, spy_r
+        got = run()
+        self.assertTrue(st["fired"] and st["fired"][0], "precondition: AAA_X was read before the generic reader ran")
+        self.assertIn("mytool/a", st["fired"][1], "precondition: the same walk also read another generic file")
+        self.assertIn(x, got)
+
+    def test_the_text_and_generic_readers_re_walk_until_two_walks_agree(self):
+        """R7-2 (reviewer mutant N: one(_Rec(d)) instead of _stable_walk(one, d)): mytool/a (holds Y) and mytool/b (holds X). Right after
+        mytool/a is read, X is moved into mytool/a (new inode) and mytool/b emptied. Nothing vanishes (no `lost`), plan names stay equal;
+        only the reader's own re-walk (the listing changed) reads mytool/a again."""
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        a = self.r.put("mytool/a", y + "\n")
+        b = self.r.put("mytool/b", x + "\n")
+        real_o, st = m._open_regular, {"fired": False, "areads": 0}
+
+        def swap(p, text):
+            t = p + ".tmpswap"
+            with open(t, "w") as fh:
+                fh.write(text)
+            os.replace(t, p)
+
+        def spy_o(path):
+            if path.endswith("mytool/a"):
+                st["areads"] += 1
+            if path.endswith("mytool/b") and not st["fired"] and st["areads"] >= 1:
+                st["fired"] = True
+                swap(a, x + "\n")
+                swap(b, "nothing\n")
+            return real_o(path)
+        m._open_regular = spy_o
+        got = run()
+        self.assertTrue(st["fired"], "precondition: the move happened between the two reads")
+        self.assertIn(x, got)
+        self.assertGreaterEqual(st["areads"], 2, "mytool/a was read again by the reader's own re-walk")
+
+    def test_a_link_among_generic_files_adds_its_text_to_the_names_of_the_others(self):
+        """R8 sibling of R7-1 (mutant: the link branch of _read_text_files assigns instead of adding): mytool/a is a regular file holding X,
+        mytool/z a link whose own text holds Y; both are tips of one walk."""
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        self.r.put("mytool/a", x + "\n")
+        os.makedirs(os.path.join(self.r.gd, "mytool"), exist_ok=True)
+        os.symlink(f"target-{y}", os.path.join(self.r.gd, "mytool/z"))
+        got = run()
+        self.assertIn(x, got)
+        self.assertIn(y, got)
+
     def test_a_planned_file_that_vanishes_on_every_pass_is_blind(self):
         """R5-1 PE (mutant RE: `lost` ignored on the last pass): FOO_BAR, the only holder of X, vanishes at lstat on EVERY pass and is
         re-created after the reader; the scan must not return a (false-free) result, it must be BLIND."""
@@ -859,8 +932,8 @@ class _Common:
         self.assertIs(st["fired"], True, "precondition: AAA_X was read before BBB_X was renamed over it")
         self.assertTrue(st["recreated"], "precondition: BBB_X came back inside the re-plan")
         self.assertTrue(st["absent_at_recreate"], "precondition: BBB_X was absent until the re-plan (so at the lost check)")
-        self.assertGreaterEqual(st["order"].count("AAA_X"), 2, "precondition: AAA_X was read again (a second pass ran)")
         self.assertIn(x, got)
+        self.assertGreaterEqual(st["order"].count("AAA_X"), 2, "the vanish forced a second pass that read AAA_X again (the mechanism under test, not a precondition)")
 
     def test_lost_collection_sites_are_the_enumerated_ones(self):
         """R4-1 class census: every place `lost` is created, filled, passed on or checked in id_allocator.py (line text, comments cut),
@@ -869,7 +942,7 @@ class _Common:
         only by a behavioural test, never by the census noticing that a line's text changed."""
         import re
         if os.environ.get("IDALLOC_MUTATION_RUN") == "1":
-            if os.environ.get("IDALLOC_MUTATION_RUNNER") != "1":   # R6 N-1: an exported variable in a normal shell must not skip the census unseen
+            if os.environ.get("IDALLOC_MUTATION_RUNNER") != str(os.getppid()):   # R6 N-1 / R7-N2: only the runner (the parent process, which exports its own pid) may skip the census unseen; both variables exported in a shell warn too
                 print("WARNING: IDALLOC_MUTATION_RUN=1 is set outside the mutation runner: the text census is SKIPPED (unset it)", file=sys.stderr, flush=True)
             self.skipTest("text census: not part of the mutant kill path (R5-2)")
         src = open(self.r.m.__file__).read().splitlines()

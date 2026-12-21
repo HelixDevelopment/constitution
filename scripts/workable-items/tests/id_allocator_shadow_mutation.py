@@ -90,13 +90,26 @@ MUTANTS = [
     ("lost-counts-only-if-first-name-present", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and os.path.lexists(os.path.join(c["d"], sorted(set(c["lost"]))[0])):'),   # class: first vanished name present
     ("lost-counts-only-if-last-name-present", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and os.path.lexists(os.path.join(c["d"], c["lost"][-1])):'),   # class: last vanished name present
     ("lost-counts-only-if-all-present", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and all(os.path.lexists(os.path.join(c["d"], n)) for n in c["lost"]):'),   # class: every vanished name present
+    # round 8 (review R7-1, R7-2): the text/generic reader's own aggregation and its stable walk
+    ("text-lost-propagated-only-if-walk-read-nothing", 'c["lost"].extend(getattr(rec, "lost", ()))', 'c["lost"].extend(getattr(rec, "lost", ()) if not got else ())'),   # reviewer Q
+    ("text-walk-unwrapped", 'c["acc"] |= _stable_walk(one, c["d"])', 'c["acc"] |= one(_Rec(c["d"]))'),   # reviewer N
+    # round 8 siblings of R7-1/R7-2: how the names of several files / several handlers / several git directories of ONE walk or pass are combined
+    ("text-reader-keeps-last-file-only", "                with _open_regular(full) as fh:\n                    found |= _stream_tokens(fh)\n        except _NotRegular:", "                with _open_regular(full) as fh:\n                    found = _stream_tokens(fh)\n        except _NotRegular:"),
+    ("text-reader-link-text-overwrites", "                found |= _object_tokens(os.fsencode(os.readlink(full)))\n            else:", "                found = _object_tokens(os.fsencode(os.readlink(full)))\n            else:"),
+    # text-reader-stops-at-first-vanish (`break` after a lost file) was tried and is EQUIVALENT: a lost name forces another pass, which re-plans without the gone file and reads the rest; a file lost on every pass is BLIND anyway (never an id handed out)
+    ("strict-handler-keeps-last-root-file-only", 'c["acc"] |= _root_file(c["top"], c["d"], name, c["lost"])[0]', 'c["acc"] = _root_file(c["top"], c["d"], name, c["lost"])[0]'),
+    ("tips-overwritten-per-handler", 'tips |= c["acc"] & _have_objects(top, c["acc"]) if c["acc"] else set()', 'tips = c["acc"] & _have_objects(top, c["acc"]) if c["acc"] else set()'),
+    ("reflog-candidates-overwritten-per-git-dir", 'cand |= c["cand"]', 'cand = c["cand"]'),
+    ("git-dirs-main-only", "dirs = [gitdir] + _other_worktree_dirs(common, gitdir)\n\n    def plan_of(d):", "dirs = [gitdir]\n\n    def plan_of(d):"),
+    ("non-first-parents-dropped", "                tips |= _non_first_parents(top, tips)", "                pass"),
+    ("candidates-not-filtered-by-object-presence", "                have = _have_objects(top, cand)\n                tips |= have", "                have = cand\n                tips |= have"),
     ("outer-blind-names-nothing", 'f"{why}): retry when no git command is running")', '"?): retry when no git command is running")'),
 ]
 
 
 def run(tool: str, extra=()):
     """IDALLOC_MUTATION_RUN=1: the text census test is skipped, so a kill is behavioural (R5-2: the census killed every mutant that edited a `lost` line by text alone)."""
-    env = dict(os.environ, ID_ALLOCATOR=tool, PYTHONDONTWRITEBYTECODE="1", IDALLOC_MUTATION_RUN="1", IDALLOC_MUTATION_RUNNER="1")
+    env = dict(os.environ, ID_ALLOCATOR=tool, PYTHONDONTWRITEBYTECODE="1", IDALLOC_MUTATION_RUN="1", IDALLOC_MUTATION_RUNNER=str(os.getpid()))   # R7-N2: the runner's own pid, which the test compares with its parent pid
     p = subprocess.run([sys.executable, TEST, *extra], env=env, capture_output=True, text=True)
     out = p.stdout + p.stderr
     m = re.search(r"Ran (\d+) tests?", out)

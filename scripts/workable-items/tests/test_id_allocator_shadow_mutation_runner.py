@@ -56,6 +56,12 @@ class RunnerKillsBehaviourally(unittest.TestCase):
         self.assertGreater(n, 0)
         self.assertNotIn("WARNING: IDALLOC_MUTATION_RUN", out)
 
+    def test_both_variables_exported_in_a_shell_are_announced_too(self):
+        """R7-N2: IDALLOC_MUTATION_RUN=1 and IDALLOC_MUTATION_RUNNER=1 exported by hand (not the runner's pid) must not skip the census unseen."""
+        env = dict(os.environ, ID_ALLOCATOR=self.tool, PYTHONDONTWRITEBYTECODE="1", IDALLOC_MUTATION_RUN="1", IDALLOC_MUTATION_RUNNER="1")
+        p = subprocess.run([sys.executable, R.TEST, *CENSUS], env=env, capture_output=True, text=True)
+        self.assertIn("WARNING: IDALLOC_MUTATION_RUN=1 is set outside the mutation runner", p.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)
