@@ -283,6 +283,27 @@ census_case C2r4b 1 "$D" "UNSCRUBBED bin/run"
 D="$(fx r4b2 bin/notes "$(printf 'git init -q x')")"
 census_case C2r4b2 0 "$D" "PASS"   # boundary: an extensionless file without exec bit or shebang is data (it runs only as `sh file`, like any text file)
 census_case C2r4c 1 "$(fx r4c scripts/x.weird "$(printf 'whatever')")" "unclassified"
+# CON-PENDING-GIT-ENV-CLASS: captured-evidence extensions (.meta .headers .raw .http .head .norm .done .policy .TEMPLATE .in .mutants)
+# are data when the file is not executable (RED before: unclassified, exit 1); an EXECUTABLE file of such a name is still judged.
+for _x in meta headers raw http head norm done policy TEMPLATE in old new; do
+    census_case "C2dx_$_x" 0 "$(fx "dx_$_x" "docs/qa/r/a.$_x" "$(printf 'HTTP/1.1 200 OK')")" "unclassified=0 "
+    # round 2 (review F1): a shebang file of such a name is judged, not data; outside the evidence roots it is unclassified
+    census_case "C2dxs_$_x" 1 "$(fx "dxs_$_x" "docs/qa/r/a.$_x" "$(printf '#!/bin/sh\ngit init -q x')")" "UNSCRUBBED docs/qa/r/a.$_x"
+    census_case "C2dxo_$_x" 1 "$(fx "dxo_$_x" "tools/a.$_x" "$(printf 'HTTP/1.1 200 OK')")" "unclassified"
+done
+# `.mutants` is shell (sourced by tests/testing/test_pi_frontmatter_writer.sh): judged, never data
+census_case C2dxm 1 "$(fx dxm tests/t/a.mutants "$(printf 'git init -q x')")" "UNSCRUBBED tests/t/a.mutants"
+census_case C2dxm2 0 "$(fx dxm2 tests/t/a.mutants "$(printf 'M1 sed s/a/b/')")" "unclassified=0 "
+# the three empty stray root files are accepted by exact path and empty content only
+# truly empty (0 bytes): fx writes a newline, so the file is truncated and re-added (R2-2: whitespace-only is NOT empty)
+_d=$(fx dxn1 paired_red.norm ""); : >"$_d/paired_red.norm"; gitc "$_d" add -A
+census_case C2dxn1 0 "$_d" "unclassified=0 "
+census_case C2dxn4 1 "$(fx dxn4 paired_red.norm "$(printf '  ')")" "unclassified"
+census_case C2dxn2 1 "$(fx dxn2 paired_red.norm "$(printf 'x')")" "unclassified"
+census_case C2dxn3 1 "$(fx dxn3 other_red.norm "")" "unclassified"
+D="$(fx dxe docs/qa/r/b.http "$(printf '#!/bin/sh\ngit init -q x')")"
+chmod +x "$D/docs/qa/r/b.http" && gitc "$D" update-index --chmod=+x docs/qa/r/b.http || setup_bug "chmod dxe"
+census_case C2dxe 1 "$D" "UNSCRUBBED docs/qa/r/b.http"
 D="$(fx r4c3 tools/run.txt "$(printf '#!/bin/sh\ngit init -q x')")"
 chmod +x "$D/tools/run.txt" && gitc "$D" update-index --chmod=+x tools/run.txt || setup_bug "chmod r4c3"
 census_case C2r4c3 1 "$D" "UNSCRUBBED tools/run.txt"

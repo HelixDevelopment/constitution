@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-16 |
-| Last modified | 2026-12-19 |
+| Last modified | 2026-12-21T07:44:46Z |
 | Head the final runs ran on | f824c4d71bdf6e187ce5ad36bccdb39225c7d093 (detached checkout) |
 | Status | NOT a clean two-run result, see below |
 
@@ -40,3 +40,8 @@ Paths under the home directory are shown with `<U>` in place of the user name. I
 
 Sanitising: `sanitise_check.log` says BLIND (exit 2) only because its positive control found no user name in the
 copied sources to rewrite; its planted-needle and negative controls both passed (0 occurrences in the copy).
+
+Dated note (2026-12-21, CON-PENDING-GIT-ENV-CLASS): `tools/red_r8.sh` gained the canonical git-environment scrub line
+(`for _ge_v in GIT_DIR ...; do unset ...; done`) so the git-environment census accounts for it; the line only clears
+caller variables and changes no behaviour of the tool. Its `SHA256SUMS` line changed accordingly (old
+`55a0234a...`, new `87a23627...`). The tool was not run for this round's record (see above), so no run record is affected.
