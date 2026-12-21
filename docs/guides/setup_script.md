@@ -2,11 +2,11 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 12 |
+| Revision | 13 |
 | Created | 2026-12-01 |
-| Last modified | 2026-12-20T17:00:00Z |
+| Last modified | 2026-12-20T22:50:00Z |
 | Status | draft |
-| Status summary | Revision 10 (review r3, round 4): the probe's no-`timeout` branch reads the tool's exit status, kills the child's whole process group and accepts a fractional `SD_PROBE_TIMEOUT`; an invalid `SD_PROBE_TIMEOUT` or an unusable `TMPDIR` is refused with its own message (never "install poppler"); the setup.sh step-1b stop is proved by its message and a before/after fingerprint; suite 259 assertions, fallback and configuration cases added. Revision 9 (review r2, round 3): content-verified probe in all entry paths incl. the installer, 190 assertions, open decisions listed. Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (63 assertions, every entry path, as recorded at that revision). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
+| Status summary | Revision 13 (merge of main 95d3cd4c; the exported-document gate rows are on-demand only, matching the recorded 2026-12-18 operator decision). Revision 11 (g6 round-2 follow-up N2): the P2-9 and R3-C bullets now describe the gate as it is after the merge of task/triage-g6-ledger-v2 (no `PDF-TOOL`, R3-C closed). Revision 10 (review r3, round 4): the probe's no-`timeout` branch reads the tool's exit status, kills the child's whole process group and accepts a fractional `SD_PROBE_TIMEOUT`; an invalid `SD_PROBE_TIMEOUT` or an unusable `TMPDIR` is refused with its own message (never "install poppler"); the setup.sh step-1b stop is proved by its message and a before/after fingerprint; suite 259 assertions, fallback and configuration cases added. Revision 9 (review r2, round 3): content-verified probe in all entry paths incl. the installer, 190 assertions, open decisions listed. Revision 8 (review r1 F1): bootstrap mode and `install.sh` check poppler's `pdftotext` before any write, covered by `tests/deps/test_pdftotext_setup_dependency.sh` (63 assertions, every entry path, as recorded at that revision). How to bind a project to the Helix Constitution with `curl ... \| bash` (`scripts/setup.sh`, bootstrap mode) or `scripts/install.sh`. Written from the script's `--help` output and source and checked by `tests/install/test_setup_script.sh` (gate-logic fixtures, §11.4.289); the real network mirrors, the real codegraph and the real lumen were NOT exercised by those tests. Revision 4 (review of `scripts/setup.sh`, residual 1 + residual 2): a provably empty `submodules/constitution` is no longer refused (it is removed with `rmdir` and used for the submodule), the codegraph writer's `--wait` support is probed from its own usage instead of assumed, and the enumerated writer exit codes now match the writer's own documented set (2 and 4 were missing). |
 | Authority | Tool documentation for `scripts/setup.sh` (bootstrap mode) and `scripts/install.sh`; no new anchor. §11.4.18, §11.4.257, §11.4.212 govern. |
 | Scope | Any git project that wants to inherit the Helix Constitution. |
 | Issues | none |
@@ -194,7 +194,7 @@ is on disk); the suite compares the four by sha256.
 | `setup.sh --check-only` | step 1b | the drift check runs first; exit 1 means drift, exit **4** means the hook files are in sync but the tool is missing |
 | `scripts/post_update_hook.sh` (git hooks) | `require_setup_dependencies`, first thing in `main`; a lone copy carries the probe inline | exit 1 before any step |
 | `scripts/update.sh` (fleet updater) | runs the hook after the constitution moved | warns, keeps the update and exits 0: its documented contract is that a failing hook never fails the update |
-| `scripts/gates/cm_exported_doc_visually_validated.sh` | the same probe, once per run | exit 2 (BLIND), never a verdict on the document |
+| `scripts/gates/cm_exported_doc_visually_validated.sh` | its OWN control probe of the PDF extractor (`pdf_state`), once per run, not `sd_pdftotext_usable` (the merge of task/triage-g6-ledger-v2 replaced the PR #73 wiring; the shared probe stays a tracked follow-up, `CON-PENDING-G6-SHARED-PDF-PROBE`) | exit 2 (BLIND) when no defect is proven, exit 1 (FAIL) with a DISCLOSURE line when one is; never a verdict on the document from a blind tool. This closes R3-C below |
 
 The inventory above was made by entry property (anything that can start a setup, update or pull of the constitution), not by file name.
 
@@ -220,16 +220,16 @@ missing tool is named: an unrelated missing tool does not stop the run. Test: `t
 - `update.sh` exits 0 on the hook stop and `update_constitution.sh` exits 1; this is deliberate (the first one's contract), whether to unify is the operator's call.
 - F8: the hook-invoking tests in other suites that restrict `PATH` fail en masse on a host without `pdftotext`; needs a tracked item.
 - The commit message of `7d86b237` claims more than that commit delivered (it said every entry path was covered; `install_constitution.sh` and the content probe came later). Recorded here as a correction.
-- P2-9: the exported-document gate used to blame the document for a broken tool; it now exits 2 (BLIND) on a tool that cannot extract and reports "UNVERIFIED" when extraction fails on the file.
+- P2-9: the exported-document gate used to blame the document for a broken tool. Since the merge of task/triage-g6-ledger-v2 it exits 2 (BLIND, sub-token `UNVERIFIED`) when its own control probe shows the extractor is absent or cannot extract, and reports `PDF-UNREADABLE` (exit 1) when the probe passes but extraction fails on this file.
 - The tracked item for this work has no id yet; the commits name it only in the `Roadmap-Item` trailer.
 
 #### Follow-up briefs from review round 3 (no ids minted here; each needs its own tracked item)
 
-- **R3-C (minor, source-defect), gate precedence.** `scripts/gates/cm_exported_doc_visually_validated.sh` returns BLIND (exit 2, `PDF-TOOL`) before it
-  judges the FAIL list, so a real HTML `H1-ABSENT` defect recorded in the same run is reported as "not a verdict", and with `--quiet` it is never
-  printed. Brief: when a non-PDF-tool FAIL exists, return FAIL (exit 1) and print it as a verdict; keep exit 2 only when the PDF arm alone is blind;
-  add a mixed case (blind PDF tool plus a real HTML defect) to the mutation test, with a paired mutant (a real FAIL takes precedence over BLIND).
-  The gate header now states the current behaviour honestly.
+- **R3-C (minor, source-defect), gate precedence. CLOSED by the merge of task/triage-g6-ledger-v2.** The PR #73 version of
+  `scripts/gates/cm_exported_doc_visually_validated.sh` returned BLIND (exit 2, `PDF-TOOL`) before it judged the FAIL list, so a real defect
+  recorded in the same run was reported as "not a verdict". The gate no longer emits `PDF-TOOL`: when a defect is proven it returns FAIL
+  (exit 1) with a DISCLOSURE line naming the blind PDF arm, and exit 2 remains only when no defect is proven (see the entry-path table above).
+  The mixed case is case A of the gate's own mutation test, with the PRC* precedence mutants.
 - **R3-E (minor, source-defect), what the content check proves.** The token sits as plain text in an uncompressed content stream, so any program that
   copies or greps the raw file (`cat`, `strings`) passes the probe. Brief: write the token as a hex string (`<...> Tj`) or inside a Flate stream so that
   only a PDF text extractor recovers it, and change the suite's "present" stub to something that does not copy raw bytes (the stub is a test double;

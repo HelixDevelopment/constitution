@@ -1,0 +1,1 @@
+{ find -H "$root" -name '*.md' -type f -print0 2>/dev/null; true; } | LC_ALL=C sort -z >"$pairs_file"

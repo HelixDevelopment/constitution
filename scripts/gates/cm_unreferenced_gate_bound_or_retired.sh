@@ -101,8 +101,13 @@
 #   cm_unreferenced_gate_bound_or_retired.sh --fingerprint
 #   cm_unreferenced_gate_bound_or_retired.sh --selftest
 #
-#     --result   where the sweep result is written (FR-021's input).
-#                Default <gates-dir>/wiring_sweep_result.tsv.
+#     --result   where the sweep result is written (FR-021's input). With NO
+#                --result the gate is report-only and writes nothing. There is no
+#                tracked result file (scripts/gates/wiring_sweep_result.tsv is
+#                untracked and ignored; a result is the measurement of one tree
+#                state): a consumer produces a fresh one into a scratch path with
+#                --result <scratch> (lib/wiring_sweep_precondition.sh
+#                wiring_sweep_produce does exactly that and prints the fingerprint).
 #     --no-write report only; do not write the result file.
 #     --fingerprint  print the current tree-state fingerprint and exit 0.
 #
@@ -150,7 +155,7 @@ covenant_propagation_wrappers_generate.sh'
 
 ROOT=${CONSUMER_ROOT:-}
 GATES_DIR=; SEAMS=; DISPATCH=; DEFERRALS=; REMOVALS=; RESULT=
-NOWRITE=0; MODE=check
+NOWRITE=0; NOWRITE_EXPLICIT=0; MODE=check
 STANDALONE=0   # --standalone-canon: the invocation DECLARES a canon with no consumer seams (only way to get the honest SKIP)
 
 while [ $# -gt 0 ]; do
@@ -162,7 +167,7 @@ while [ $# -gt 0 ]; do
         --deferrals)   DEFERRALS=${2:?}; shift 2 ;;
         --removals)    REMOVALS=${2:?}; shift 2 ;;
         --result)      RESULT=${2:?}; shift 2 ;;
-        --no-write)    NOWRITE=1; shift ;;
+        --no-write)    NOWRITE=1; NOWRITE_EXPLICIT=1; shift ;;
         --standalone-canon) STANDALONE=1; shift ;;
         --fingerprint) MODE=fingerprint; shift ;;
         --selftest)    MODE=selftest; shift ;;
@@ -182,7 +187,8 @@ fi
 [ -n "$DISPATCH" ]  || DISPATCH="$GATES_DIR/wiring_data_dispatch.tsv"
 [ -n "$DEFERRALS" ] || DEFERRALS="$GATES_DIR/gate_ledger_deferrals.tsv"
 [ -n "$REMOVALS" ]  || REMOVALS="$GATES_DIR/gate_ledger_removals.tsv"
-[ -n "$RESULT" ]    || RESULT="$GATES_DIR/wiring_sweep_result.tsv"
+# No --result => report-only: never write into the tracked tree as a side effect of a check run.
+if [ -z "$RESULT" ]; then NOWRITE=1; RESULT="$GATES_DIR/wiring_sweep_result.tsv"; fi
 
 TAB=$(printf '\t')
 TMP=$(mktemp -d 2>/dev/null) || { echo "REFUSE: store_UNREADABLE — mktemp failed"; exit 2; }
@@ -419,7 +425,7 @@ run_sweep() {
     if [ "$NOWRITE" -eq 0 ]; then
         {
             printf '# wiring_sweep_result.tsv — FR-019 sweep result. GENERATED; do not hand-edit.\n'
-            printf '# Regenerate: cm_unreferenced_gate_bound_or_retired.sh\n'
+            printf '# Regenerate: cm_unreferenced_gate_bound_or_retired.sh --result <this-file>\n'
             printf '# The fingerprint covers EXACTLY the inputs this sweep read (every gate\n'
             printf '# file, every declared seam file, and the four registries). Change any of\n'
             printf '# them and it changes, so a result computed against an earlier tree cannot\n'
@@ -434,7 +440,11 @@ run_sweep() {
         } > "$RESULT"
         printf 'OK   result written: %s (fingerprint %s)\n' "$RESULT" "$fp"
     else
-        printf 'OK   --no-write: result NOT written (fingerprint would be %s)\n' "$fp"
+        if [ "$NOWRITE_EXPLICIT" -eq 1 ]; then
+            printf 'OK   --no-write: result NOT written (fingerprint would be %s)\n' "$fp"
+        else
+            printf 'OK   report-only: no --result given, result NOT written (fingerprint would be %s)\n' "$fp"
+        fi
     fi
 
     case $verdict in
