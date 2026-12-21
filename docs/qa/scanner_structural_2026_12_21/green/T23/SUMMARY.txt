@@ -1,6 +1,0 @@
-alternates iter1 rc=0 secs=40 
-alternates iter2 rc=0 secs=46 
-alternates iter3 rc=0 secs=40 
-budgets iter1 rc=0 secs=1 
-budgets iter2 rc=0 secs=0 
-budgets iter3 rc=0 secs=1 

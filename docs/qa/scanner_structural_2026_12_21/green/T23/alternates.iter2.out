@@ -1,9 +1,0 @@
-PASS A0 ownership: own = REACH u L_src, A_src = the rest; reachable-and-external stays own
-PASS A(a) a token blob in the own store only is own, A_src empty
-PASS A(b) a token blob only in an external store and unreachable is A_src, fetched under refs/scan/alt/
-PASS A(c) a token blob stored in both the own and an external store is own
-PASS A(d) a token blob two alternate links away is A_src
-PASS A(e) a missing alternate store ends in a documented outcome (completed, or INCONCLUSIVE with a source-call reason)
-   note A(e) outcome: source-call-stderr
-PASS A(f) --reference clone: every object external or reachable, A_src empty, |L_src| small (SM34 rev-2 rule gave A_src > 0)
-PASS A(g) hostile in-source store: its unreachable blob is own (class orphan), not A_src; fetched under refs/scan/orphan/

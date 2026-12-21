@@ -1,8 +1,0 @@
-PASS B1 shipped scan_budgets.tsv loads with every key positive
-PASS B2 shipped defaults equal the 4.9 table
-PASS B3 complete file loads, values taken from the file
-PASS B4 every missing key is ERROR config-budget
-PASS B5 malformed files are all ERROR config-budget
-PASS B6 comment and blank lines tolerated
-PASS B7 oversized budget file refused
-PASS B8 EngineError reason is config-budget

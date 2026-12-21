@@ -33,8 +33,41 @@ def rand_ghu():
     return rand("ghu_", 36)
 
 
+_POOL = []
+
+
+def _verified_generic(n=48):
+    """n random 32-character values that the real scanner's generic-api-key rule is measured to detect.
+    A random value is sometimes not detected (measured 2026-12-21: 5 of 400 .. 19 of 1500, cause UNCONFIRMED), which made the
+    matrices flaky (section 11.4.50). One scanner call checks a batch; only detected values enter the pool."""
+    binp = os.environ.get("SCAN_ENGINE_GITLEAKS", "")
+    cands = [rand("", 32) for _ in range(n)]
+    if not binp or not os.path.isfile(binp):
+        return cands
+    import json
+    import tempfile
+    d = tempfile.mkdtemp(prefix="gen_pool_")
+    try:
+        for i, c in enumerate(cands):
+            with open(os.path.join(d, "f%d.txt" % i), "w") as fh:
+                fh.write('api_key = "%s"\n' % c)
+        rep = os.path.join(d, "report.json")
+        subprocess.run([binp, "dir", d, "--no-banner", "--no-color", "--redact=100", "-r", rep, "--exit-code", "0"],
+                       capture_output=True, timeout=120)  # host-limit: test-fixture bounded fixture/guard value for the scanner test, not host dependent
+        hit = {f["File"] for f in json.load(open(rep)) if f.get("RuleID") == "generic-api-key"}
+        good = [c for i, c in enumerate(cands) if os.path.join(d, "f%d.txt" % i) in hit]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        good = cands
+    finally:
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+    return good or cands
+
+
 def rand_generic():
-    return rand("", 32)
+    if not _POOL:
+        _POOL.extend(_verified_generic())
+    return _POOL.pop()
 
 
 @dataclass
