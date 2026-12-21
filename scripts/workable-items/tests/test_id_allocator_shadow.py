@@ -937,6 +937,42 @@ class _Common:
         if got is not None:
             self.assertIn(x, got)
 
+    def test_a_content_moved_into_a_modules_file_in_one_pass_is_found(self):
+        """R9: the shadow reads modules/ text files, which the production pass listing leaves out, so only the table walk's own listing sees this move. R8-3 (design gap, pre-existing): the strict reader reads AAA_X (holds Y); then, before the generic reader opens modules/m/b (holds X),
+        X is moved into AAA_X and modules/m/b is emptied (both new inodes, names unchanged, nothing vanishes). Each reader's own re-walk is
+        quiet and the plan names are equal; only a pass-level check over ALL readers sees that a file read earlier has changed. AAA_X
+        holds X at the end, so X is in use and the scan must return it (or be BLIND, never free)."""
+        self.pass_check_on()
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        aaa = self.r.put("AAA_X", y + "\n")
+        self.r.put("modules/m/b", x + "\n")
+        real_t, real_r, st = m._read_text_files, m._root_file, {"calls": 0, "moved": False, "aaa_read": False}
+
+        def spy_r(top, d, name, *a, **kw):
+            out = real_r(top, d, name, *a, **kw)
+            if name == "AAA_X" and d == self.r.gd and not st["moved"]:
+                st["aaa_read"] = True
+            return out
+
+        def spy_t(d, rels, rec):
+            if d == self.r.gd and "modules/m/b" in rels:
+                st["calls"] += 1
+                if st["aaa_read"] and not st["moved"]:
+                    st["moved"] = True
+                    self._swap_outside(aaa, x + "\n")
+                    self._swap_outside(os.path.join(d, "modules/m/b"), "nothing\n")
+            return real_t(d, rels, rec)
+        m._root_file, m._read_text_files = spy_r, spy_t
+        try:
+            got = run()
+        except m.Blind:
+            got = None   # fail-safe direction: not a false-free result
+        self.assertTrue(st["moved"], "precondition: the move happened inside the pass, after the strict reader read AAA_X")
+        self.assertEqual(self._content(aaa), x, "precondition: X is in use at the end")
+        if got is not None:
+            self.assertIn(x, got)
+
     def test_production_scan_finds_a_content_moved_between_two_readers_in_one_pass(self):
         """R8-3 for the scan in production (git_state_tips, one pass of the root-file reader, _git_dir_names, the listing and the reflogs):
         AAA_X (Y) is read by the root reader; before _git_dir_names reads mytool/b (X), X moves into AAA_X. AAA_X holds X at the end."""
@@ -1363,41 +1399,87 @@ class _Common:
                     self.tearDown()
 
     def test_files_the_pass_does_not_read_do_not_make_it_run_again(self):
-        """R9-3 (liveness): the index, packed-refs and refs/ are not read by any reader of the pass; a git command that rewrites them while
-        the pass runs (git status, gc, a commit) must not make it run again: four passes in a row would be BLIND. The pass reads each pass once."""
+        """R9-3 (liveness, production): the index, packed-refs and refs/ are not read by any reader of the pass, and a file rewritten with the
+        same bytes (FETCH_HEAD after a fetch with nothing new) holds what it held: a git command that does this while the pass runs (git status,
+        gc, a commit, a fetch) must not make it run again; PASS_LIMIT passes in a row would be BLIND. The pass runs once."""
         m, r = self.r.m, self.r
         common = m._git_path(r.top, "--git-common-dir", "common directory")
         self.pass_check_on()
         r.g("read-tree", "HEAD")
         head = r.g("rev-parse", "HEAD")
-        files = {"index": None, "packed-refs": "# pack-refs with: peeled\n"}
-        if self.FMT == "files":   # in the reftable format refs/heads is a stub file, not a directory
-            files["refs/heads/churn"] = head + "\n"
+        orphan = r.orphan()
+        n = {"i": 0}
+        os.makedirs(os.path.join(r.gd, "refs", "heads"), exist_ok=True) if self.FMT == "files" else None
+        os.makedirs(os.path.join(r.gd, m.CACHE_DIR), exist_ok=True)
+
+        def put_new(rel, data):
+            """Replace the file by a new one (new inode, other bytes)."""
+            p = os.path.join(r.gd, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            t = os.path.join(os.path.dirname(r.gd), "swap.tmp")
+            with open(t, "wb") as fh:
+                fh.write(data)
+            os.replace(t, p)
 
         def rewrite():
-            """Replace each file by a new file (new inode, same bytes): what a git command that rewrites it leaves."""
-            for rel, text in files.items():
-                p = os.path.join(r.gd, rel)
-                data = open(p, "rb").read() if os.path.exists(p) else (text or "").encode()
-                t = os.path.join(os.path.dirname(r.gd), "swap.tmp")
-                with open(t, "wb") as fh:
-                    fh.write(data)
-                os.replace(t, p)
+            """What git commands do while a pass runs: the index, packed-refs and a loose ref are rewritten with OTHER content, the tool's own
+            cache changes, and FETCH_HEAD is rewritten with the SAME bytes (git fetch with nothing new)."""
+            n["i"] += 1
+            r.g("read-tree", "HEAD" if n["i"] % 2 else "--empty")
+            put_new("packed-refs", f"# pack-refs with: peeled fully-peeled sorted \n{head} refs/tags/t{n['i']}\n".encode())
+            if self.FMT == "files":
+                put_new("refs/heads/churn", ((head if n["i"] % 2 else orphan) + "\n").encode())
+            put_new(os.path.join(m.CACHE_DIR, "x"), str(n["i"]).encode())
+            p = os.path.join(r.gd, "FETCH_HEAD")
+            put_new("FETCH_HEAD", open(p, "rb").read() if os.path.exists(p) else b"")
         rewrite()
-        for fn_name, hook in (("git_state_tips", "_git_dir_names"), ("git_state_tips_table", "_read_text_files")):
-            real, seen = getattr(m, hook), []
+        real, seen = m._git_dir_names, []
 
-            def spy(*a, _real=real, **kw):
-                seen.append(1)
-                rewrite()
-                return _real(*a, **kw)
-            setattr(m, hook, spy)
-            try:
-                got = getattr(m, fn_name)(r.top, common, r.gd, m.Scan(prefix="CON"))   # BLIND here is the failure
-            finally:
-                setattr(m, hook, real)
-            self.assertIsNotNone(got)
-            self.assertTrue(seen, "precondition: the spy ran")
+        def spy(*a, **kw):
+            seen.append(1)
+            rewrite()
+            return real(*a, **kw)
+        m._git_dir_names = spy
+        got = m.git_state_tips(r.top, common, r.gd, m.Scan(prefix="CON"))   # BLIND here is the failure
+        self.assertIsNotNone(got)
+        self.assertEqual(len(seen), 1, "the pass ran again: a file no reader reads, or a file rewritten with the same bytes, counted as a change")
+
+    def _sleeps_of(self, scan, hook, change):
+        """The pauses (the _stable_sleep calls) of one scan whose first call of `hook` (the readers of the first pass) first runs `change`."""
+        m, r = self.r.m, self.r
+        common = m._git_path(r.top, "--git-common-dir", "common directory")
+        real, real_s, st = getattr(m, hook), m._stable_sleep, {"n": 0, "sleeps": []}
+
+        def spy(*a, **kw):
+            st["n"] += 1
+            if st["n"] == 1 and change:
+                change()
+            return real(*a, **kw)
+        setattr(m, hook, spy)
+        m._stable_sleep = lambda secs: st["sleeps"].append(secs)
+        try:
+            getattr(m, scan)(r.top, common, r.gd, m.Scan(prefix="CON"))
+        finally:
+            setattr(m, hook, real)
+            m._stable_sleep = real_s
+        return st["sleeps"]
+
+    def _pause_before_the_next_pass(self, scan, hook):
+        p = self.r.put("mytool/a", "one\n")
+        quiet = self._sleeps_of(scan, hook, None)     # the pauses of the walks inside one pass
+        busy = self._sleeps_of(scan, hook, lambda: self._swap_outside(p, "two\n"))   # a file read earlier now holds other bytes: a second pass
+        self.assertEqual(len(busy), 2 * len(quiet) + 1, (quiet, busy))
+        self.assertIn(self.r.m.LOCK_DELAYS[0], busy)
+
+    def test_production_scan_pauses_before_it_runs_again(self):
+        """R9-3: a pass that runs again waits (LOCK_DELAYS, growing) so a writer that is mid-operation can finish: one pause more than twice the
+        pauses of a quiet pass (each pass has its own re-walk pauses)."""
+        self._pause_before_the_next_pass("git_state_tips", "_git_dir_names")
+
+    def test_shadow_scan_pauses_before_it_runs_again(self):
+        """R9-3 for the shadow scan: the same pause before a pass that runs again."""
+        self.pass_check_on()
+        self._pause_before_the_next_pass("git_state_tips_table", "_read_text_files")
 
 class ShadowFiles(_Common, unittest.TestCase):
     FMT = "files"

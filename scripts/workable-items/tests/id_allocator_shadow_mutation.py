@@ -105,14 +105,30 @@ MUTANTS = [
     # round 9 (R8-1, R8-2, R8-3)
     ("text-reader-stops-at-first-vanish", "rec.lost.append(rel)   # a planned file that is gone holds nothing now; it is not a re-walk of this reader, but another pass (git_state_tips_table)", "rec.lost.append(rel)\n            break"),   # reviewer BRK: pinned by the read itself (the result is equal once the pass-level check exists)
     ("text-reader-rows-not-listed", "            st = os.lstat(full)\n            rec.add(full, st)\n            if stat.S_ISSOCK(st.st_mode):\n                continue\n            if stat.S_ISLNK(st.st_mode):\n                found |= _object_tokens(os.fsencode(os.readlink(full)))", "            st = os.lstat(full)\n            if stat.S_ISSOCK(st.st_mode):\n                continue\n            if stat.S_ISLNK(st.st_mode):\n                found |= _object_tokens(os.fsencode(os.readlink(full)))"),   # reviewer TEXT-REC-ADD-DROPPED
-    ("pass-listing-not-compared", '            moved = _listing_diff(c["listing"], listing_now)', '            moved = ""'),
+    # R10: the pass listing compare (below) covers what the walk listing covers for most files, so the walk compare alone is defence in depth
+    # for the files the pass listing leaves out (modules/, refs/, index); this mutant switches OFF both compares at once
+    ("pass-listing-not-compared", '            moved = _listing_diff(c["listing"], listing_now)\n            if not moved:\n                pl_now = _pass_listing(c["d"])', '            moved = ""\n            if False:\n                pl_now = _pass_listing(c["d"])'),
     ("pass-listing-compares-names-only", "    if a == b:\n        return \"\"\n    ra, rb", "    if [r[0] for r in a] == [r[0] for r in b]:\n        return \"\"\n    ra, rb"),
-    ("pass-listing-never-saved-by-the-walk", "            if last is not None:\n                last[:] = [cur]\n", "            if last is not None:\n                last[:] = [()]\n"),
     ("production-pass-listing-not-compared", "        if None not in before and before == after:", "        if True:"),
     ("production-unlistable-counts-as-equal", "        if None not in before and before == after:", "        if before == after:"),
-    ("production-after-listing-is-the-before", "        after = [_pass_listing(d) for d in _dirs_now(common, gitdir)]", "        after = before"),
+    ("production-after-listing-is-the-before", "        after = _pass_listings(_dirs_now(common, gitdir))", "        after = before"),
     ("production-names-of-earlier-pass-dropped", "        tips |= pass_tips\n", "        tips = pass_tips\n"),
-    ("production-single-pass", "    for _attempt in range(4):\n        fmt, supported = _ref_format_supported(top)", "    for _attempt in range(1):\n        fmt, supported = _ref_format_supported(top)"),
+    # round 10 (review R9-1 R9M2..R9M5, R9-2, R9-3)
+    ("pass-listing-not-recursive", "                    rows.append((rel, stat.S_IFMT(st.st_mode)))\n                    stack.append(full)", "                    rows.append((rel, stat.S_IFMT(st.st_mode)))"),
+    ("pass-listing-skips-reftable", '"index", "refs", "packed-refs", CACHE_DIR})', '"index", "refs", "packed-refs", "reftable", CACHE_DIR})'),
+    ("production-listings-first-git-dir-only", "    return [_pass_listing(d) for d in dirs]", "    return [_pass_listing(d) for d in dirs[:1]] + [()] * (len(dirs) - 1)"),
+    ("shadow-moved-check-first-git-dir-only", '            moved = _listing_diff(c["listing"], listing_now)\n            if not moved:', '            moved = _listing_diff(c["listing"], listing_now) if c is ctx[0] else ""\n            if not moved and c is ctx[0]:'),
+    ("shadow-pass-listing-not-taken", "        pass_before = [_pass_listing(d) for d in dirs]", "        pass_before = [()] * len(dirs)"),
+    ("shadow-pass-listing-not-compared", '                moved = "a directory could not be listed" if pl_now is None or pl_then is None else _listing_diff(pl_then, pl_now)', '                moved = "a directory could not be listed" if pl_now is None or pl_then is None else ""'),
+    ("pass-listing-lists-the-index", '{"objects", "modules", "worktrees", "lfs", "index", "refs",', '{"objects", "modules", "worktrees", "lfs", "refs",'),
+    ("pass-listing-lists-refs", '"lfs", "index", "refs", "packed-refs", CACHE_DIR})', '"lfs", "index", "packed-refs", CACHE_DIR})'),
+    ("pass-listing-lists-packed-refs", '"lfs", "index", "refs", "packed-refs", CACHE_DIR})', '"lfs", "index", "refs", CACHE_DIR})'),
+    ("pass-listing-lists-the-cache", '"lfs", "index", "refs", "packed-refs", CACHE_DIR})', '"lfs", "index", "refs", "packed-refs"})'),
+    ("pass-listing-compares-identity-not-content", "elif stat.S_ISREG(st.st_mode) and st.st_size <= PASS_HASH_LIMIT:", "elif False:"),
+    ("pass-listing-content-ignored", "rows.append((rel, stat.S_IFMT(st.st_mode), st.st_size, _digest_regular(full)))", "rows.append((rel, stat.S_IFMT(st.st_mode), st.st_size, \"\"))"),
+    ("production-no-pause-between-passes", "            _stable_sleep(LOCK_DELAYS[min(_attempt - 1, len(LOCK_DELAYS) - 1)])   # R9-3: a writer", "            pass   # R9-3: a writer"),
+    ("shadow-no-pause-between-passes", "            _stable_sleep(LOCK_DELAYS[min(_attempt - 1, len(LOCK_DELAYS) - 1)])   # R9-3\n", "            pass   # R9-3\n"),
+    ("production-single-pass", "    for _attempt in range(PASS_LIMIT):\n        if _attempt:\n            _stable_sleep(LOCK_DELAYS[min(_attempt - 1, len(LOCK_DELAYS) - 1)])   # R9-3: a writer", "    for _attempt in range(1):\n        if _attempt:\n            _stable_sleep(LOCK_DELAYS[min(_attempt - 1, len(LOCK_DELAYS) - 1)])   # R9-3: a writer"),
     ("outer-blind-names-nothing", 'f"{why}): retry when no git command is running")', '"?): retry when no git command is running")'),
 ]
 
@@ -157,7 +173,7 @@ def main() -> int:
                 print(f"SETUP-ERROR {name}: find text occurs {src.count(find)} times"); return 2
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(src.replace(find, repl))
-            rc, n, out = run(path)
+            rc, n, out = run(path, ("-f",))   # fail fast: a kill needs one failing test, not the whole suite
             killed = n > 0 and rc != 0 and ("FAIL:" in out or "ERROR:" in out)
             print(("KILLED   " if killed else "SURVIVED ") + name + ("  (NO-RUN)" if n == 0 else ""), flush=True)
             bad += 0 if killed else 1

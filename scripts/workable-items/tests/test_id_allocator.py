@@ -8801,7 +8801,7 @@ READ_SITES: dict = {
     "git_state_tips_table": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
     "_notes_partial": ("out", "slice 4a shadow scan: git's second notes-merge condition; test_id_allocator_shadow.py and its mutants cover it"),
     "plan_of": ("out", "slice 4a shadow scan (nested in git_state_tips_table): one settled table walk; same coverage"),
-    "_pass_listing": ("out", "pass-level check of git_state_tips (R8-3): a listing before and after one pass; covered by the production-scan tests of test_id_allocator_shadow.py and the runner mutants production-* of id_allocator_shadow_mutation.py"),
+    "_pass_listing": ("out", "pass-level check of git_state_tips (R8-3, content rows in R10): a listing before and after one pass. NOTE (R9 review M-2): its tests are NOT in this file; they are the production-scan tests of test_id_allocator_shadow.py (a move, liveness, pause), proven by the runner mutants production-*, pass-listing-* and shadow-* of id_allocator_shadow_mutation.py, so a run of this file alone does not exercise it"),
     "_table_walk": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
     "_read_text_files": ("out", "slice 4a shadow scan: not called in production; test_id_allocator_shadow.py and its mutants cover it"),
     "is_git_dir": ("out", "slice 4a shadow scan (nested in _table_walk): git's own git-directory test for modules/<name>; same coverage"),

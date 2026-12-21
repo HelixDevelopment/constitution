@@ -1328,6 +1328,8 @@ def _stream_tokens(fh) -> set:
     return found
 
 
+PASS_HASH_LIMIT = 4 << 20   # bytes: a file up to this size is compared by what it holds in the pass listing, a larger one by its identity
+PASS_LIMIT = 10   # passes of git_state_tips (and of the shadow scan) before it is BLIND; a growing pause (LOCK_DELAYS) separates them (R9-3)
 STABLE_LIMIT = 6   # walks of one git directory before it is BLIND ("keeps changing")
 _stable_sleep = time.sleep   # a name of its own so a test can watch the waits
 
@@ -1688,11 +1690,42 @@ def _root_listing_tips(top: str, d: str, fmt: bytes, names: list) -> set:
     return listed
 
 
+def _digest_regular(path: str) -> str:
+    """sha256 of a regular file, opened as _open_regular opens one (no block, no link followed, checked on the descriptor); a link or a
+    special file is _NotRegular. (Its own opener: a test that watches the OTHER readers' opens does not see the pass listing.)"""
+    try:
+        flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+        fd = os.open(path, flags)
+    except OSError as e:
+        if e.errno == errno.ELOOP:
+            raise _NotRegular() from e
+        raise
+    try:
+        mode = os.fstat(fd).st_mode
+        if not stat.S_ISREG(mode):
+            raise _NotRegular()
+        h = hashlib.sha256()
+        with os.fdopen(fd, "rb") as fh:
+            fd = -1
+            for chunk in iter(lambda: fh.read(1 << 16), b""):
+                h.update(chunk)
+        return h.hexdigest()
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
 def _pass_listing(d: str):
-    """Every entry of one git directory with its identity (path, kind, size, mtime_ns, inode, ctime_ns, device), the places no reader reads
-    left out (objects/, modules/, worktrees/, lfs/, pack-class files, the tool's own cache): the rows the pass-level check compares (R8-3).
-    None when an entry vanished while it was listed (the listing is not a state of the directory)."""
-    rec = _Rec(d)
+    """Every entry of one git directory with what it HOLDS, the places no reader of the pass reads left out (objects/, modules/,
+    worktrees/, lfs/, pack-class files, the tool's own cache directory, and the index, refs/ and packed-refs, which the readers of a pass
+    do not read and which every git command rewrites, R9-3): the rows the pass-level check compares (R8-3). reftable/ IS listed
+    (git reads it for the root refs and the reflogs, R9M3). A row is (path, kind, size, sha256 of the content) for a regular file of at most
+    PASS_HASH_LIMIT bytes, (path, kind, link text) for a link, (path, kind) for a directory (its entries are rows of their own) and the
+    identity (size, mtime, inode, ctime) for a larger file or a special one: a file REWRITTEN with the same bytes (git fetch's FETCH_HEAD,
+    a commit's COMMIT_EDITMSG) is not a change (R9-3), a file that holds other bytes is (a content moved from the file a reader read earlier
+    into the file another reader reads later, R8-3). None when an entry vanished while it was listed (the listing is not a state of the
+    directory)."""
+    rows: list = []
     stack = [d]
     while stack:
         base = stack.pop()
@@ -1709,19 +1742,34 @@ def _pass_listing(d: str):
             if ent.name.endswith(_WALK_SKIP_SUFFIX):
                 continue
             full = os.path.join(base, ent.name)
+            rel = os.path.relpath(full, d).replace(os.sep, "/")
             try:
                 st = os.lstat(full)
+                if stat.S_ISDIR(st.st_mode):
+                    rows.append((rel, stat.S_IFMT(st.st_mode)))
+                    stack.append(full)
+                elif stat.S_ISLNK(st.st_mode):
+                    rows.append((rel, stat.S_IFMT(st.st_mode), os.readlink(full)))
+                elif stat.S_ISREG(st.st_mode) and st.st_size <= PASS_HASH_LIMIT:
+                    try:
+                        rows.append((rel, stat.S_IFMT(st.st_mode), st.st_size, _digest_regular(full)))
+                    except _NotRegular:   # swapped for a link or a special file after the lstat: its identity is its row
+                        rows.append((rel, stat.S_IFMT(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns, st.st_dev))
+                else:
+                    rows.append((rel, stat.S_IFMT(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino, st.st_ctime_ns, st.st_dev))
             except _VANISHED:
                 return None
             except OSError as e:
                 raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
-            rec.add(full, st)
-            if stat.S_ISDIR(st.st_mode):
-                stack.append(full)
-    return rec.listing()
+    return tuple(sorted(rows))
 
 
-_PASS_SKIP_TOP = frozenset({"objects", "modules", "worktrees", "lfs"})
+_PASS_SKIP_TOP = frozenset({"objects", "modules", "worktrees", "lfs", "index", "refs", "packed-refs", CACHE_DIR})
+
+
+def _pass_listings(dirs: list) -> list:
+    """The pass listing of EVERY git directory of the list (one per directory; a None is a directory that could not be listed)."""
+    return [_pass_listing(d) for d in dirs]
 
 
 def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
@@ -1730,13 +1778,15 @@ def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = Non
     cherry-pick/revert sequence or a notes merge is in progress in any of them.
     The readers run as one PASS; a listing of every git directory taken before and after the pass must agree (R8-3: a content moved
     from a file one reader reads later into a file another reader read earlier changes no name and no reader notices it). A
-    pass that saw a change is run again, the names of every pass are kept, and four such passes in a row are BLIND."""
+    pass that saw a change is run again, the names of every pass are kept, and PASS_LIMIT such passes in a row are BLIND."""
     tips: set = set()
     why = ""
-    for _attempt in range(4):
+    for _attempt in range(PASS_LIMIT):
+        if _attempt:
+            _stable_sleep(LOCK_DELAYS[min(_attempt - 1, len(LOCK_DELAYS) - 1)])   # R9-3: a writer that is mid-operation gets a moment to finish
         fmt, supported = _ref_format_supported(top)
         dirs = [gitdir] + _other_worktree_dirs(common, gitdir)
-        before = [_pass_listing(d) for d in dirs]
+        before = _pass_listings(dirs)
         pass_scan = Scan(prefix=scan.prefix) if scan is not None else None
         pass_tips: set = set()
         for d in dirs:
@@ -1754,15 +1804,15 @@ def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = Non
                 pass_tips |= _root_listing_tips(top, d, fmt, names)
         pass_tips |= reflog_tips(top, common, gitdir, pass_scan, own)
         tips |= pass_tips
-        after = [_pass_listing(d) for d in _dirs_now(common, gitdir)]
+        after = _pass_listings(_dirs_now(common, gitdir))
         if None not in before and before == after:
             if scan is not None:
                 for k, v in pass_scan.sources.items():
                     scan.count(k, v)
             return tips | _non_first_parents(top, tips)
         why = "a git directory was listed differently before and after the pass"
-    raise Blind("the git directory keeps changing while it is read (a file read earlier changed or a registration came or went in four "
-                f"passes in a row; {why}): retry when no git command is running")
+    raise Blind("the git directory keeps changing while it is read (a file read earlier changed or a registration came or went in "
+                f"{PASS_LIMIT} passes in a row; {why}): retry when no git command is running")
 
 
 def _dirs_now(common: str, gitdir: str) -> list:
@@ -1968,12 +2018,17 @@ def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None"
 
     tips: set = set()   # the UNION of every pass: what an earlier pass read stays read (review R2-1)
     why = ""
-    for _attempt in range(4):
+    for _attempt in range(PASS_LIMIT):
+        if _attempt:
+            _stable_sleep(LOCK_DELAYS[min(_attempt - 1, len(LOCK_DELAYS) - 1)])   # R9-3
         ctx = []
         for d in dirs:
             plan, listing = plan_of(d)
             ctx.append({"top": top, "d": d, "fmt": fmt, "supported": supported, "plan": plan, "listing": listing, "own": own, "acc": set(), "cand": set(), "lost": []})
         cand: set = set()
+        # R9-2: the walk's listing leaves out places the readers of this pass do read through git (reftable/); the pass listing of production
+        # covers them, taken once here (before any reader) and once at the end
+        pass_before = [_pass_listing(d) for d in dirs]
         for h in P.SOURCE_ORDER:
             for c in ctx if h != "R_ORDER" else ():
                 if _shadow_trace is not None:
@@ -2006,6 +2061,10 @@ def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None"
             # R8-3: the same plan is not the same content. Every reader of this pass read files of this listing; a file that was replaced or
             # changed after the pass began (a move between two readers: each reader's own re-walk is quiet, the names are equal) is another pass.
             moved = _listing_diff(c["listing"], listing_now)
+            if not moved:
+                pl_now = _pass_listing(c["d"])
+                pl_then = pass_before[dirs.index(c["d"])]
+                moved = "a directory could not be listed" if pl_now is None or pl_then is None else _listing_diff(pl_then, pl_now)
             if moved:
                 why = f"{show(c['d'])}: a file changed while the pass read the directory ({moved})"
                 break
@@ -2016,7 +2075,7 @@ def git_state_tips_table(top: str, common: str, gitdir: str, scan: "Scan | None"
                     scan.count("gitdir_out_of_scope", c["plan"]["oos"])
                 scan.count("reflog_pruned", len(cand - have))
             return tips
-    raise Blind("the git directory keeps changing while it is read (the files to read changed in four passes in a row; the last change, "
+    raise Blind(f"the git directory keeps changing while it is read (the files to read changed in {PASS_LIMIT} passes in a row; the last change, "
                 f"{why}): retry when no git command is running")
 
 
