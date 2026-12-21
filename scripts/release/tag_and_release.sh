@@ -402,7 +402,10 @@ fi
 declare -A RTAG
 for r in $REMOTES; do
   ro_rc=0; ro_raw="$(net ls-remote "$r" "refs/tags/$TAG" 2>/dev/null)" || ro_rc=$?   # CON-516: the reason class of a failed read, never the message (the failing read is repeated once, only to classify it)
-  if [ "$ro_rc" -ne 0 ]; then x_ro="$(net ls-remote "$r" "refs/tags/$TAG" 2>&1 >/dev/null)"; abort "$r could not be read for its tag $(withheld git "$ro_rc" "$(xcls "$x_ro" "$ro_rc")")"; fi   # N5: a failed read is never "no tag here"
+  if [ "$ro_rc" -ne 0 ]; then   # N5: a failed read is never "no tag here"
+    x_ro="$(net ls-remote "$r" "refs/tags/$TAG" 2>&1 >/dev/null)"
+    abort "$r could not be read for its tag $(withheld git "$ro_rc" "$(xcls "$x_ro" "$ro_rc")")"
+  fi
   ro="$(printf '%s\n' "$ro_raw" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
   [ "$(oid "$ro")" != NOT-AN-OBJECT-ID ] || abort "$r answered a tag object id that is not an object id (the answer is not shown)"
   RTAG[$r]="$ro"
@@ -419,7 +422,10 @@ for r in $REMOTES; do
     tn=$((tn + 1))
     [ -z "${PUSH_URL_UNREADABLE["$r:$tn"]:-}" ] || continue
     po_rc=0; po_raw="$(net ls-remote "$u" "refs/tags/$TAG" 2>/dev/null)" || po_rc=$?
-    if [ "$po_rc" -ne 0 ]; then x_po="$(net ls-remote "$u" "refs/tags/$TAG" 2>&1 >/dev/null)"; abort "push URL $tn of $r could not be read for its tag (the URL is not shown) $(withheld git "$po_rc" "$(xcls "$x_po" "$po_rc")")"; fi   # N5: a failed read is never "no tag here"
+    if [ "$po_rc" -ne 0 ]; then   # N5: a failed read is never "no tag here"
+      x_po="$(net ls-remote "$u" "refs/tags/$TAG" 2>&1 >/dev/null)"
+      abort "push URL $tn of $r could not be read for its tag (the URL is not shown) $(withheld git "$po_rc" "$(xcls "$x_po" "$po_rc")")"
+    fi
     po="$(printf '%s\n' "$po_raw" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
     [ "$(oid "$po")" != NOT-AN-OBJECT-ID ] || abort "a push URL of $r answered a tag object id that is not an object id (the answer is not shown)"
     if [ -n "$po" ]; then

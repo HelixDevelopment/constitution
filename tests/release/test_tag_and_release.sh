@@ -500,7 +500,7 @@ printf '%s\n' "$OUT" | grep -q 'ZZGHID\|ZZGHPW' && bad "C38 the non-numeric id i
 # filtered to the publisher's own lines; it is never printed or written directly
 xl="$(grep -vE '^[[:space:]]*#' "$S" | grep -E '\$\{?x_')"
 [ -n "$xl" ] && ok "C40 captured-output variables found (control needle)" || bad "C40 captured-output variables found (control needle)"
-badl="$(printf '%s\n' "$xl" | grep -vE '^[[:space:]]*x_[a-z]+="\$\((net|nt) ' | grep -vE 'xcls "\$x_[a-z]+" "\$[a-z]+"' | grep -vE 'case "\$x_[a-z]+" in' | grep -vE 'own1 "\$x_[a-z]+" [0-9]+' | grep -vE "printf '%s\\\\n' \"\\\$x_[a-z]+\" \\| grep -q '\\^SKIPPED-NO-TOKEN:'")"
+badl="$(printf '%s\n' "$xl" | grep -vE '^[[:space:]]*x_[a-z]+="\$\((net|nt) ' | grep -vE 'xcls "\$x_[a-z]+" "\$[a-z_]+"' | grep -vE 'case "\$x_[a-z]+" in' | grep -vE 'own1 "\$x_[a-z]+" [0-9]+' | grep -vE "printf '%s\\\\n' \"\\\$x_[a-z]+\" \\| grep -q '\\^SKIPPED-NO-TOKEN:'")"
 [ -z "$badl" ] && ok "C40 every use of a captured output is a classification, a decision or the own-line filter" || bad "C40 a captured output is used another way: $badl"
 
 # ---- round 6 (structural: secrets through channels other than printed output, K1-K3, X7, X15, X17) ----

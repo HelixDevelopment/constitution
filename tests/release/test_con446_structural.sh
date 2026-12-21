@@ -69,7 +69,7 @@ H=$(head_of); sx_run "strict@$H"; chk "S5b accepted by head id: rc 0" "$LRC" 0; 
 chk "S5b phase A file keeps the frozen verdict" "$(sx_row strict 5 "$EV/drift_checks_phaseA.tsv")" FAIL-check-changed
 T=$(tree_of); sx_run "strict@$T"; chk "S5c accepted by tree id: rc 0" "$LRC" 0
 # S6 acceptance grammar: bare name, short id, uppercase id, wrong id, unknown check -> BLIND (rc 2), nothing run
-for bad_acc in "strict" "strict@${H:0:12}" "strict@$(printf '%s' "$H" | tr a-f A-F)" "strict@$(printf '%040d' 7)" "nosuch@$H"; do
+for bad_acc in "strict" "strict@${H:0:12}" "strict@$(printf '%s' "$H" | tr a-f A-F)" "strict@$(printf '%040d' 7)" "nosuch@$H" "strict@${H:0:39}$([ "${H:39:1}" = 0 ] && echo 1 || echo 0)"; do
   sx_run "$bad_acc"; chk "S6 acceptance '${bad_acc:0:22}...': BLIND rc 2" "$LRC" 2
 done
 # S7 the env acceptance channel is dead

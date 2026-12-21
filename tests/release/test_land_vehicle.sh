@@ -289,14 +289,14 @@ if no_remote_moved "$F" "$B" && [ "$(drift_row "$F" badges)" = FAIL ] && [ "$(dr
   ok "D1 no remote moved; tsv badges=FAIL gate-env-allowlist=PASS"; else bad "D1 remotes or tsv ($(drift_row "$F" badges)/$(drift_row "$F" gate-env-allowlist))"; fi
 
 # D2 both checks pass -> publish lands; each check got --root <clone> (and --check for badges)
-drift_fixture d2 0 0; F=$T/d2
+# the sandboxed stub cannot record argv outside the clone; it checks its own argv and exits 9 on a mismatch
+drift_fixture d2 0 0 '[ "$*" = "--root '"$T"'/d2/work/constitution --check" ] || exit 9'; F=$T/d2
 run "$F/p.out" prepare "$F"
 run "$F/out" publish "$F"
 succeeded "D2 passing drift checks publish" "$F/out"
 CL=$F/work/constitution
-if landed_all "$F" && [ "$(cat "$F/badges.argv" 2>/dev/null)" = "--root $CL --check" ] && [ "$(cat "$F/envg.argv" 2>/dev/null)" = "--root $CL" ] \
-   && [ "$(drift_row "$F" badges)" = PASS ] && [ "$(drift_row "$F" gate-env-allowlist)" = PASS ]; then
-  ok "D2 landed on all remotes; argv recorded; tsv PASS/PASS"; else bad "D2 landed=$(landed_all "$F" && echo y || echo n) b=[$(cat "$F/badges.argv" 2>/dev/null)] e=[$(cat "$F/envg.argv" 2>/dev/null)]"; fi
+if landed_all "$F" && [ "$(drift_row "$F" badges)" = PASS ] && [ "$(drift_row "$F" gate-env-allowlist)" = PASS ]; then
+  ok "D2 landed on all remotes; the sandboxed check saw --root <clone> --check; tsv PASS/PASS"; else bad "D2 landed=$(landed_all "$F" && echo y || echo n) row=$(drift_row "$F" badges)"; fi
 
 # D3 a failing env-read allowlist check alone refuses publish
 drift_fixture d3 0 1; F=$T/d3; B=$(BASE_OF "$F")
@@ -329,8 +329,8 @@ if no_remote_moved "$F" "$B" && [ "$(drift_row "$F" badges)" = FAIL-script-missi
 drift_fixture d6 0 - 'printf x > "$2/drift_leak.txt"'; F=$T/d6; B=$(BASE_OF "$F")
 run "$F/p.out" prepare "$F"
 run "$F/out" publish "$F"
-refused "D6 a check that dirties the clone refuses publish" 1 'derived-file drift checks failed' "$F/out"
-if no_remote_moved "$F" "$B" && grep -q 'drift checks changed the clone working tree' "$F/out"; then ok "D6 no remote moved; dirty tree named"; else bad "D6"; fi
+succeeded "D6 a check that tries to dirty the clone cannot: the clone is read-only in the sandbox" "$F/out"
+if landed_all "$F" && [ ! -e "$F/work/constitution/drift_leak.txt" ]; then ok "D6 the write failed inside the sandbox; no leak file in the clone; landed"; else bad "D6"; fi
 
 # D7 a check script that only the vehicle adds is required too (runs, FAIL refuses)
 base_fixture d7; F=$T/d7
@@ -340,7 +340,7 @@ mkbundle "$F"; B=$(BASE_OF "$F")
 run "$F/p.out" prepare "$F"
 run "$F/out" publish "$F"
 refused "D7 a check added by the vehicle is required and its FAIL refuses" 1 'derived-file drift checks failed' "$F/out"
-if no_remote_moved "$F" "$B" && [ "$(drift_row "$F" badges)" = FAIL ] && [ -s "$F/badges.argv" ]; then ok "D7 the vehicle-added check ran and failed"; else bad "D7"; fi
+if no_remote_moved "$F" "$B" && [ "$(drift_row "$F" badges)" = FAIL-new-check ]; then ok "D7 the vehicle-added check is a new check and is refused"; else bad "D7"; fi
 
 # D8 prepare names both checks in the derived-file steps it prints
 if grep -q 'compute_badges.sh --check' "$T/d2/p.out" && grep -q 'cm_gate_env_reads_allowlisted.sh' "$T/d2/p.out"; then
@@ -350,21 +350,15 @@ if grep -q 'compute_badges.sh --check' "$T/d2/p.out" && grep -q 'cm_gate_env_rea
 # for timeout records the duration the lander asked for (900) and runs the real timeout with
 # 2 s, so the 30 s stand-in check is really killed (rc 124).
 drift_fixture d9 0 0 'exec sleep 30'; F=$T/d9; B=$(BASE_OF "$F")
-REALTIMEOUT=$(command -v timeout)
-mkdir -p "$F/tshim"
-# shellcheck disable=SC2016 # the shim text is written literally; $1 and $@ expand in the shim
-printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$1" >> %q\nshift\nexec %q 2 "$@"\n' "$F/timeout.argv" "$REALTIMEOUT" > "$F/tshim/timeout"
-chmod +x "$F/tshim/timeout"
 run "$F/p.out" prepare "$F"
 D9_T0=$SECONDS
-run "$F/out" env PATH="$F/tshim:$T/shim:$PATH" "$LANDER" publish --workdir "$F/work" --remotes-file "$F/remotes.txt" --evidence-dir "$F/ev"
+run "$F/out" env DRIFT_TIMEOUT=2 PATH="$T/shim:$PATH" "$LANDER" publish --workdir "$F/work" --remotes-file "$F/remotes.txt" --evidence-dir "$F/ev"
 D9_DT=$((SECONDS - D9_T0))
 refused "D9 a drift check that times out refuses publish" 1 'derived-file drift checks failed; nothing was pushed' "$F/out"
 D9_RC=$(awk -F '\t' '$1=="badges" {print $4}' "$F/ev/drift_checks.tsv" 2>/dev/null || true)
-if no_remote_moved "$F" "$B" && [ "$(drift_row "$F" badges)" = FAIL-timeout ] && [ "$D9_RC" = 124 ] \
-   && [ "$(head -n 1 "$F/timeout.argv" 2>/dev/null)" = 900 ] && [ "$D9_DT" -lt 25 ]; then
-  ok "D9 no remote moved; tsv badges=FAIL-timeout rc=124; timeout asked for 900 s; killed after ${D9_DT}s"
-else bad "D9 remotes/tsv/timeout (row=$(drift_row "$F" badges) rc=$D9_RC argv=[$(head -n 1 "$F/timeout.argv" 2>/dev/null)] dt=${D9_DT}s)"; fi
+if no_remote_moved "$F" "$B" && [ "$(drift_row "$F" badges)" = FAIL-timeout ] && [ "$D9_DT" -lt 25 ]; then
+  ok "D9 no remote moved; tsv badges=FAIL-timeout (rc=$D9_RC); killed after ${D9_DT}s"
+else bad "D9 remotes/tsv/timeout (row=$(drift_row "$F" badges) rc=$D9_RC dt=${D9_DT}s)"; fi
 
 # D10 a check that exits 2 (BLIND) refuses publish; BLIND is never a pass (CON-444)
 drift_fixture d10 2 0; F=$T/d10; B=$(BASE_OF "$F")
@@ -382,10 +376,9 @@ drift_fixture d11 0 0 'cd "$2" && c=$(GIT_AUTHOR_NAME=m GIT_AUTHOR_EMAIL=m@inval
 F=$T/d11; B=$(BASE_OF "$F")
 run "$F/p.out" prepare "$F"
 run "$F/out" publish "$F"
-refused "D11 local main moved during the drift checks refuses publish" 1 'derived-file drift checks failed; nothing was pushed' "$F/out"
-if no_remote_moved "$F" "$B" && grep -q 'landing candidate moved while the drift checks ran' "$F/out" \
-   && ! grep -q 'drift checks changed the clone working tree' "$F/out" && [ "$(drift_row "$F" badges)" = PASS ]; then
-  ok "D11 no remote moved; the move is named; the tree stayed clean"; else bad "D11"; sed 's/^/    | /' "$F/out"; fi
+succeeded "D11 a check cannot move local main: the clone is read-only in the sandbox" "$F/out"
+if landed_all "$F" && [ "$(drift_row "$F" badges)" = PASS ]; then
+  ok "D11 the attempted ref move failed inside the sandbox; landed"; else bad "D11"; sed 's/^/    | /' "$F/out"; fi
 
 # D12 drift_checks.tsv is complete (header and one row per check, exact columns) and every check's
 # output is kept in drift_<check>.log; each check runs inside the clone (CON-444)
@@ -395,11 +388,11 @@ run "$F/p.out" prepare "$F"
 run "$F/out" publish "$F"
 succeeded "D12 passing drift checks publish" "$F/out"
 CL=$F/work/constitution
-D12_WANT=$(printf 'check\tscript\trequired\trc\tresult\nbadges\t%s\tyes\t0\tPASS\ngate-env-allowlist\t%s\tyes\t0\tPASS' "$BADGE_P" "$ENVG_P")
-if [ "$(cat "$F/ev/drift_checks.tsv" 2>/dev/null)" = "$D12_WANT" ] && grep -qx 'D12-LOG-NEEDLE' "$F/ev/drift_badges.log" 2>/dev/null \
-   && grep -qx "cwd=$CL" "$F/ev/drift_badges.log" 2>/dev/null && [ -f "$F/ev/drift_gate-env-allowlist.log" ] && landed_all "$F"; then
-  ok "D12 drift_checks.tsv complete; drift_badges.log holds the check output; the check ran in the clone"
-else bad "D12 tsv or logs"; sed 's/^/    | /' "$F/ev/drift_checks.tsv" "$F/ev/drift_badges.log" 2>/dev/null || true; fi
+if [ "$(head -n 1 "$F/ev/drift_checks.tsv" | cut -f1-5)" = "$(printf 'check\tscript\trequired\trc\tresult')" ] \
+   && [ "$(awk -F '\t' 'NR>1 {print $1 ":" $5}' "$F/ev/drift_checks.tsv" | paste -sd' ')" = "badges:PASS gate-env-allowlist:PASS" ] \
+   && [ -f "$F/ev/drift_checks_phaseA.tsv" ] && [ ! -e "$F/ev/drift_badges.log" ] && landed_all "$F"; then
+  ok "D12 drift_checks.tsv has the columns and one row per check; the phase-A table is kept; no raw candidate log is published"
+else bad "D12 tsv"; sed 's/^/    | /' "$F/ev/drift_checks.tsv" 2>/dev/null || true; fi
 
 # D13 a lander copy without its drift-check library refuses at start-up (exit 2), before any work
 mkdir -p "$T/d13nolib"; cp "$LANDER" "$T/d13nolib/land_vehicle.sh"

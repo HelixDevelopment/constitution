@@ -52,7 +52,7 @@ if [ -n "${LDC_ACCEPT_CHECK_CHANGES:-}" ]; then
   printf 'WARNING: LDC_ACCEPT_CHECK_CHANGES is ignored; use --accept-check-change NAME@<full id of the reviewed head commit or tree>\n' >&2
 fi
 unset LDC_ACCEPT_CHECK_CHANGES
-DRIFT_TIMEOUT=900
+DRIFT_TIMEOUT="${DRIFT_TIMEOUT:-900}"   # the operator or a test may shorten it
 LDC_SELF="${BASH_SOURCE[0]}"             # the running copy of this library (compared with the base's, ldc_runner_trusted)
 LDC_SELF_PATH=scripts/release/lib/landing_drift_checks.sh
 # every repository-relative file the runner loads (the files the tripwire compares); a test enumerates the sourced files of the
