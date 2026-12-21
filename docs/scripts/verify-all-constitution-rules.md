@@ -165,7 +165,6 @@ Each check's wall time, verdict and tier is appended to a per-user JSONL store o
 
 ## Related scripts
 
-- [`sweep_base_cache.sh`](sweep_base_cache.md) - replays the base-commit sweep verdict set instead of re-running it.
 - `scripts/lib/constitution_rule_audits.sh` — the five built-in audits.
 - `config/constitution_rules_sweep_unregistered.tsv` — every gate NOT in the
   sweep, with a closed-class reason (read by `gate_coverage`).
