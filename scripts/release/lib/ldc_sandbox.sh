@@ -112,6 +112,7 @@ ldc_sb_limits() { # host-adaptive bounds: the values used are derived, never lit
   SB_MEM=$(( avail_kb * 1024 / 4 / (judges + 1) ))
   [ "$SB_MEM" -ge 268435456 ] || { ldc_sb_fail "not enough available memory for a bounded run (MemAvailable ${avail_kb} kB, live judges $judges)"; return 1; }
   [ "$SB_MEM" -le 8589934592 ] || SB_MEM=8589934592
+  SB_MEM=$(( SB_MEM / 4096 * 4096 ))   # the kernel rounds memory.max down to a page: an unaligned value never reads back equal
   soft=$(ulimit -u); case "$soft" in unlimited|'') soft=32768 ;; esac
   used=$(PATH=$LDC_SB_PATH ps -u "$SB_UID" -L -o lwp= 2>/dev/null | wc -l)
   head=$((soft - used))
@@ -240,8 +241,10 @@ ldc_sb_run() {
   oom=$(ldc_sb_side "$side" oom_kill); pm=$(ldc_sb_side "$side" pids_max_events)
   case "$oom" in ''|0|unknown) : ;; *) SB_RESLIMIT=1 ;; esac
   case "$pm" in ''|0|unknown) : ;; *) SB_RESLIMIT=1 ;; esac
-  # the child never started (a bwrap setup failure returns 1 like a check failure): no child-pid in the status file
+  # the child never started (a bwrap setup failure returns 1 like a check failure, and bwrap has already printed "child-pid" by then):
+  # no child-pid at all, or an exit status 1 with no "exit-code" line (bwrap prints that line only when the child ran to its end; measured, bwrap 0.11.1)
   if ! grep -q '"child-pid"' "$status" 2>/dev/null; then SB_NEVER_STARTED=1; return 2; fi
+  if [ "$rc" -eq 1 ] && ! grep -q '"exit-code"' "$status" 2>/dev/null; then SB_NEVER_STARTED=1; return 2; fi
   return 0
 }
 

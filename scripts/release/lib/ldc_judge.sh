@@ -147,6 +147,7 @@ jclassify() { # jclassify <rc>: the state of one sandboxed run from SB_* (capped
   if [ "$SB_CAPPED" -eq 1 ]; then echo FAIL-output-capped
   elif [ "$SB_RESLIMIT" -eq 1 ]; then echo FAIL-resource-limit
   elif [ "$1" -eq 124 ]; then echo FAIL-timeout
+  elif [ "$1" -eq 137 ] || [ "$1" -eq 143 ]; then echo FAIL-resource-limit   # killed by SIGKILL/SIGTERM (an OOM kill the counters could not show): not a check result, never acceptable
   elif [ "$1" -eq 0 ]; then echo PASS
   else echo FAIL; fi
 }
@@ -207,7 +208,7 @@ main() {
   mkdir -p "$scratch/s/_probe"
   ldc_sb_probe "$scratch/s/_probe" "$scratch/l" || { jblind FAIL-sandbox-unavailable "the sandbox property probe failed: ${SB_WHY:-unknown}"; return; }
   {
-    printf 'bwrap\t%s\nbwrap_sha256\t%s\nbwrap_version\t%s\nscope_mode\t%s\nlimits\t%s\n' "${SB_BWRAP:-}" "${SB_BWRAP_SHA:-}" "${SB_BWRAP_VERSION:-}" "${SB_SCOPE_MODE:-}" "${SB_INPUTS:-}"
+    printf 'bwrap\t%s\nbwrap_sha256\t%s\nbwrap_version\t%s\nscope_mode\t%s\nscope_fallback_reason\t%s\nlimits\t%s\n' "${SB_BWRAP:-}" "${SB_BWRAP_SHA:-}" "${SB_BWRAP_VERSION:-}" "${SB_SCOPE_MODE:-}" "${SB_WHYS:-none}" "${SB_INPUTS:-}"
   } > "$evdir/sandbox_probe.txt"
   jlog "sandbox probe passed (scope mode ${SB_SCOPE_MODE:-?})"
 
