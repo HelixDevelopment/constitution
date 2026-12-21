@@ -1,0 +1,8 @@
+CM-WORKABLE-ITEMS-MD-DB-IN-SYNC: measuring root=<worktree> (default: the tree that owns this gate)
+CM-WORKABLE-ITEMS-MD-DB-IN-SYNC: SSoT store=<worktree>/docs/workable_items.db ; open tracker=<worktree>/docs/Issues.md ; closed tracker=<worktree>/docs/Fixed.md ; baseline=<worktree>/docs/findings/md_db_sync_ratchet.tsv
+CM-WORKABLE-ITEMS-MD-DB-IN-SYNC: census — 666 item(s) in the SSoT, 0 identit(ies) in debt across the two rendered documents
+   every SSoT item has its rendered placement
+   needle: both polarities proven — a withheld item is reported, a fully rendered store reports nothing
+CM-WORKABLE-ITEMS-MD-DB-IN-SYNC: PRUNEABLE — 36 baseline identit(ies) no longer reproduce (a repair landed); regenerate with --print-baseline so the baseline shrinks
+✅ CM-WORKABLE-ITEMS-MD-DB-IN-SYNC: PASS — §11.4.93 satisfied across root=<worktree> — 666 SSoT item(s); 0 in debt and every one of them disclosed by the baseline, 0 NEW. Both needle polarities proven.
+PASS CM-WORKABLE-ITEMS-MD-DB-IN-SYNC — §11.4.93 satisfied across root=<worktree> — 666 SSoT item(s); 0 in debt and every one of them disclosed by the baseline, 0 NEW. Both needle polarities proven.

@@ -245,3 +245,40 @@ func TestMoveCmd_RejectsIncompleteInvocation(t *testing.T) {
 		}
 	}
 }
+
+// TestMoveHistoryReason pins the item_history reason of `move` (review gm_s1 G1): the gate
+// cm_item_history_append_only.sh parses `status: <old> -> <new>` and ignores ` | why: <text>`.
+func TestMoveHistoryReason(t *testing.T) {
+	for _, c := range []struct{ old, new, why, want string }{
+		{"Fixed (→ Fixed.md)", "In progress", "resume work", "status: Fixed (→ Fixed.md) -> In progress | why: resume work"},
+		{"Reopened", "Completed (→ Fixed.md)", "  done again  ", "status: Reopened -> Completed (→ Fixed.md) | why: done again"},
+		{"Queued", "Ready for testing", "", "status: Queued -> Ready for testing"},
+	} {
+		if got := moveHistoryReason(c.old, c.new, c.why); got != c.want {
+			t.Errorf("moveHistoryReason(%q,%q,%q) = %q, want %q", c.old, c.new, c.why, got, c.want)
+		}
+	}
+}
+
+// TestMoveCmd_HistoryReasonNamesTheStatusChange: the real `move` writes the parseable form.
+func TestMoveCmd_HistoryReasonNamesTheStatusChange(t *testing.T) {
+	dbPath := newTestDB(t)
+	seedRichFixedItem(t, dbPath, "WIT-503")
+	if code := moveCmd([]string{"--db", dbPath, "--id", "WIT-503", "--to", "Issues",
+		"--status", "In progress", "--why", "resume work"}); code != exitOK {
+		t.Fatalf("moveCmd: exit %d", code)
+	}
+	db, err := openDB(dbPath)
+	if err != nil {
+		t.Fatalf("openDB: %v", err)
+	}
+	defer db.Close()
+	var reason string
+	if err := db.QueryRow(`SELECT reason FROM item_history WHERE atm_id=? AND event_type='Updated' ORDER BY id DESC LIMIT 1`, "WIT-503").Scan(&reason); err != nil {
+		t.Fatalf("history read: %v", err)
+	}
+	// the OLD status is asserted too (review gm_s2 R10): the gate parses both halves of the row
+	if want := "status: Fixed (\u2192 Fixed.md) -> In progress | why: resume work"; reason != want {
+		t.Errorf("move history reason = %q, want %q", reason, want)
+	}
+}

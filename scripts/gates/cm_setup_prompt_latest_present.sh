@@ -221,7 +221,10 @@ fi
 fu="$setup/followups"
 if [ "$MUT_FOLLOWUPS" = 1 ] && [ -d "$fu" ]; then
   check_numbering "$fu" "followups"
-  for f in "$fu"/*.md; do
+  # The follow-up set is the one the installer runs (scripts/install_constitution.sh iterates
+  # "$fdir"/[0-9]*_*.md): an index README.md beside them (added for §11.4.212 reachability) is not a
+  # follow-up prompt and carries no front matter by design. Checking it was a false refusal (§11.4.201(1)).
+  for f in "$fu"/[0-9]*_*.md; do
     [ -e "$f" ] || continue
     b="${f##*/}"
     fm="$(awk 'NR==1{if($0!="---")exit; next} /^---$/{exit} {print}' "$f")"

@@ -1,0 +1,16 @@
+FAIL RP-B malformed chain value (ValueError) -> refused: got 1024 want 'raised MemoryUnmeasured'
+FAIL unreadable chain file (OSError) -> refused: got 1024 want 'raised MemoryUnmeasured'
+FAIL MemTotal not a number (ValueError) -> refused: got 1024 want 'raised MemoryUnmeasured'
+FAIL no MemTotal line (StopIteration) -> refused: got 1024 want 'raised MemoryUnmeasured'
+FAIL MemTotal without a value (IndexError) -> refused: got 1024 want 'raised MemoryUnmeasured'
+FAIL no fixed fallback cap exists any more: got True want False
+FAIL unreadable MemTotal -> refused, never a number: got 1024 want 'raised MemoryUnmeasured'
+FAIL unreadable /proc/self/cgroup -> raises, never None (no limit) (review r3 I): got None want 'raised FileNotFoundError'
+FAIL a v2 line without the cgroup root directory -> raises: got None want 'raised FileNotFoundError'
+FAIL a non-searchable level directory -> raises, never read as no limit: got None want 'raised PermissionError'
+FAIL N13/F9: default_mem_cap_mib refuses on the refused limit: got 1024 want 'raised MemoryUnmeasured'
+FAIL A check_shellcheck: unmeasurable memory -> FAIL verdict, nothing launched: got 'raised RuntimeError' want ('FAIL', True, 0)
+FAIL A CLI: unmeasurable memory -> exit 2, named: got (2, False) want (2, True)
+FAIL A CLI: unmeasurable memory with an explicit cap -> exit 2, named: got (2, False) want (2, True)
+FAIL A cache: unmeasurable memory -> the cached pack is stale (names the memory cap): got False want True
+precheck mem cap: 15 failed

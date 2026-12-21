@@ -1,0 +1,13 @@
+mode=inject n=3
+    3  ERROR:ProcessLookupError: [Errno 3] No such process
+---- first traceback for ERROR:ProcessLookupError: [Errno 3] No such process
+Traceback (most recent call last):
+  File "tests/bench/test_retrieval_bench_run_pgid_guard.py", line 52, in test_normal_exit_reaps_grandchild
+    st = fh.read().rsplit(")", 1)[1].split()[0]
+         ~~~~~~~^^
+  File "<review-evidence>/work/n3_loop.py", line 21, in read
+    def read(s, *a): raise ProcessLookupError(3, "No such process")
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ProcessLookupError: [Errno 3] No such process
+
+exit=1

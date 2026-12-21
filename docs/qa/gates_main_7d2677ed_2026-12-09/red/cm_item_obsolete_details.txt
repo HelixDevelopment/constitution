@@ -1,0 +1,4 @@
+✅ PASS  C0 control needle: the checker examines only obsolete items and flags the one lacking details
+❌ FAIL  C3 docs/Fixed.md:1716 CON-669 — The §11.4.40 retest blocker was mis-diagnosed: not the working tree (rotation cursor relocated, artefacts exist on clean trees, --snapshot freezes the certified tree) but the recent-work verdict FAIL; premise refuted, residual re-attributed to CON-642 — obsolete item with no '**Obsolete-Details:**' within 8 non-blank lines (§11.4.90)
+✅ PASS  C3 docs/Issues.md: 0 obsolete item(s), every one carries '**Obsolete-Details:**'
+── CM-ITEM-OBSOLETE-DETAILS: 9 obsolete item(s) examined, 1 violation(s)

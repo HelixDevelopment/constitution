@@ -220,6 +220,40 @@ has "a backtick in a subject is passed through verbatim" "$W/print1.md" '`'
 has "the Verification section names the reproducible range commands" "$LOG" "git log --oneline $T1..$T2"
 has "the Verification section names the diff command" "$LOG" "git diff --shortstat $T1..$T2"
 
+# --- 11. the previous release is scoped to the tag's own line (review O-3, CON-PENDING-V74-PRE-N) --------------
+# A nearer ancestor tag of ANOTHER line (a backup/* snapshot, a foreign prefix) must never be named the
+# previous release; the line is the tag's text before its first digit (`p-v` for `p-v2`).
+RS="$W/scoped"; mkdir -p "$RS"; git -C "$RS" init -q -b main
+git -C "$RS" config user.email fixture@example.invalid; git -C "$RS" config user.name Fixture
+git -C "$RS" config commit.gpgsign false
+sc() { printf '%s\n' "$1" >>"$RS/f"; git -C "$RS" add -A; GIT_AUTHOR_DATE="$D1" GIT_COMMITTER_DATE="$D1" git -C "$RS" commit -q -m "$1"; }
+sc "feat: first";  git -C "$RS" tag -a p-v1 -m p-v1
+sc "fix: second";  git -C "$RS" tag backup/snap-1          # lightweight, nearer than p-v1
+sc "fix: third";   git -C "$RS" tag -a other-v9 -m other   # a foreign line, nearer still
+sc "fix: fourth";  git -C "$RS" tag -a p-v2 -m p-v2
+python3 "$TOOL" "$RS" p-v2 --print >"$W/scoped.md" 2>"$W/scoped.err"; check "a scoped log exits 0" "$?" "0"
+has   "the previous release is the same line's p-v1" "$W/scoped.md" '| Previous release | `p-v1` |'
+hasnt "a nearer backup/* tag is never the previous release" "$W/scoped.md" 'backup/snap-1'
+hasnt "a nearer foreign-line tag is never the previous release" "$W/scoped.md" '`other-v9`'
+has   "the range covers every commit since p-v1 (3 commits)" "$W/scoped.md" "| Commits in range | 3 |"
+# control needle: the unscoped case still finds a nearer tag of the SAME line (p-v3-pre-1 is of the p-v line)
+sc "fix: fifth";   git -C "$RS" tag -a p-v3-pre-1 -m pre
+sc "fix: sixth";   git -C "$RS" tag -a p-v3 -m p-v3
+python3 "$TOOL" "$RS" p-v3 --print >"$W/scoped3.md" 2>/dev/null
+has   "a same-line pre-release is the previous release of p-v3" "$W/scoped3.md" '| Previous release | `p-v3-pre-1` |'
+# --rev mode (the engine documents HEAD before the tag exists): the same scoping applies
+sc "fix: seventh"; git -C "$RS" tag backup/snap-2
+sc "fix: eighth"
+python3 "$TOOL" "$RS" p-v4 --rev HEAD --print >"$W/scoped4.md" 2>/dev/null
+has   "--rev HEAD names p-v3, not the nearer backup/snap-2" "$W/scoped4.md" '| Previous release | `p-v3` |'
+# review r3 F6 (reviewer mutant `[0-9]*` -> `*`): a nearer tag that carries the line's text but no version after it
+# (p-vnext) is never the previous release; only `<line>[0-9]*` names one
+sc "fix: ninth";   git -C "$RS" tag -a p-vnext -m next
+sc "fix: tenth"
+python3 "$TOOL" "$RS" p-v4 --rev HEAD --print >"$W/scoped5.md" 2>/dev/null
+has   "--rev HEAD names p-v3, not the nearer non-version p-vnext" "$W/scoped5.md" '| Previous release | `p-v3` |'
+hasnt "p-vnext is never named as a release" "$W/scoped5.md" 'p-vnext'
+
 # ---------------------------------------------------------------- paired mutation (§1.1)
 # Prove the suite is load-bearing: mutate a COPY of the tool and require a FAIL.
 if [ "${RELEASE_CHANGELOG_MUTATION_RUN:-0}" != "1" ]; then
@@ -258,6 +292,14 @@ PY
     mutate_and_expect_fail "truncate-range" \
         '    commits = parse_commits(repo, rng)' \
         '    commits = parse_commits(repo, rng)[:1]  # MUTATION: commits silently dropped'
+    # M4: the previous-release lookup loses its line scoping (review O-3)
+    mutate_and_expect_fail "unscoped-previous" \
+        '    return ["--match", _glob_escape(m.group(1)) + "[0-9]*"]' \
+        '    return []  # MUTATION: previous release no longer scoped to the line'
+    # M5 (review r3 F6, reviewer-authored): the line scope keeps the text but drops the digit after it
+    mutate_and_expect_fail "line-scope-without-digit" \
+        '    return ["--match", _glob_escape(m.group(1)) + "[0-9]*"]' \
+        '    return ["--match", _glob_escape(m.group(1)) + "*"]  # MUTATION: any tag of the line text'
 fi
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

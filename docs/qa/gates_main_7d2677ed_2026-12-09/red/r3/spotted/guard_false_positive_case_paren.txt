@@ -1,0 +1,41 @@
+guard: guard-destructive-paths.py sha256 80a6840e5df86f64f322296c5c843d6b8fb46882f2c39367da592dd104732172
+Each payload is a Write of /x/t.sh; none of them deletes anything.
+== quoted-glob-pattern exit 2
+#!/usr/bin/env bash
+case " $d " in
+  *" $k "*) echo hit ;;
+esac
+
+guardrails: BLOCKED — §11.4.287 class V: shred -r deletes $k: the whole target is a value the guard cannot know (unset, empty or computed) — if it is empty or wrong a protected path is deleted; guard it with ${VAR:?} or compute it from a literal
+Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and never reassign HOME from an expansion that can be empty. Classes P and X are n
+
+== quoted-glob-pattern-2-branches exit 2
+#!/usr/bin/env bash
+case " $d " in
+  *" $k "*) echo hit ;;
+  *) echo miss ;;
+esac
+
+guardrails: BLOCKED — §11.4.287 class V: shred -r deletes $k: the whole target is a value the guard cannot know (unset, empty or computed) — if it is empty or wrong a protected path is deleted; guard it with ${VAR:?} or compute it from a literal
+Use scripts/lib/safe_rm.sh (safe_rm_rf), guard variables with ${VAR:?}, and never reassign HOME from an expansion that can be empty. Classes P and X are n
+
+== control-unquoted-pattern exit 0
+#!/usr/bin/env bash
+case "$d" in
+  *"$k"*) echo hit ;;
+  *) echo miss ;;
+esac
+
+
+
+== control-plain-star exit 0
+#!/usr/bin/env bash
+case "$d" in
+  x) echo 1 ;;
+  *) echo 2 ;;
+esac
+
+
+
+== repository copy: scripts/hooks/guard-destructive-paths.py sha256 807a4f4c525e18e7f1305518422a941cc1d2f73676d1dff4c52146e438b57a9f
+quoted-glob-pattern exit 2 guardrails: BLOCKED — §11.4.287 class V: shred -r deletes $k: the whole target is a value the guard cannot know (unset, empty or computed) — if it is empty or wrong a protected path is deleted; guard 

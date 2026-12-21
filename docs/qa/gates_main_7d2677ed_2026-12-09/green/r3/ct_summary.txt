@@ -1,0 +1,8 @@
+green cm_resolve_by_name_not_index CONTROL exit=0 fails: 
+green cm_resolve_by_name_not_index CT1 exit=1 fails: G11a G11b 
+green cm_resolve_by_name_not_index CT2 exit=1 fails: G11b 
+green cm_resolve_by_name_not_index CT3 exit=1 fails: G9 
+green cm_shell_exec_redirection_scoped CONTROL exit=0 fails: 
+green cm_shell_exec_redirection_scoped CT1 exit=1 fails: G11a G11b 
+green cm_shell_exec_redirection_scoped CT2 exit=1 fails: G11b 
+green cm_shell_exec_redirection_scoped CT3 exit=1 fails: G9 

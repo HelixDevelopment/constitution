@@ -1,0 +1,11 @@
+== cm_item_history_append_only.sh
+✅ PASS  C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert, a forged evidence correction and an audit row of another item, and accepts a clean append, a genuine correction and a double correction
+✅ PASS  C1 git work tree at 97596b522e4f; database docs/workable_items.db tracked at HEAD
+CM-ITEM-HISTORY-APPEND-ONLY: BLIND -- docs/workable_items.db at 55896f9cf82fba2270e2b6d98dc0bb8b5756ec3b is not an SQLite database (an LFS pointer or a corrupt blob?)
+rc=2
+== gate_gm18.sh
+✅ PASS  C0 control needle: the comparator reports an in-place edit, a deletion, a below-high-water insert, a forged evidence correction and an audit row of another item, and accepts a clean append, a genuine correction and a double correction
+✅ PASS  C1 git work tree at 97596b522e4f; database docs/workable_items.db tracked at HEAD
+ERR	base 55896f9cf82f (oldest merge-base of HEAD and the trunk (main)) -> HEAD: file is not a database
+CM-ITEM-HISTORY-APPEND-ONLY: BLIND -- the comparator could not read the databases for base 55896f9cf82f (oldest merge-base of HEAD and the trunk (main)) -> HEAD
+rc=2

@@ -313,6 +313,13 @@ case_ G9 fire "P+=...; sed on the assignment line" <<'EOF'
 P+='env | keys'; sed -n 1p f
 jq -n "$P"
 EOF
+# G10 (triage group 4, review F3): G9 no longer discriminated RN7 (`+=` not an owner) once the census re-armed unowned regions
+# on its own; this shape does: an append assignment whose only use is a non-jq interpreter is disarmed ONLY when `+=` is an owner
+case_ G10 quiet "P+=...; python3 -c \"\$P\" (append assignment consumed by a non-jq interpreter) next to an unrelated jq" <<'EOF'
+P+='env | keys'
+python3 -c "$P"
+jq -n '.a'
+EOF
 # review round 2 N3 / F7: two quoted regions of one line are not glued into one word (RED before the separator that
 # split_code appends at each closing single quote)
 case_ S1 fire "jq --arg k 'v' -n 'env | keys' (an earlier --arg value on the jq line)" <<'EOF'

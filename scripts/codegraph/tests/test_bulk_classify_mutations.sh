@@ -34,6 +34,7 @@ make_copy() {
     local _dir="${1:-}"
     rm -rf "${_dir:?make_copy requires a target dir}"; mkdir -p "$_dir"
     cp -r "$CG_DIR"/. "$_dir/"
+    mkdir -p "$(dirname "$_dir")/lib"; cp "$CG_DIR/../lib/host_capacity.sh" "$(dirname "$_dir")/lib/"   # codegraph_safe.sh sources ../lib/host_capacity.sh
     rm -rf "$_dir/__pycache__" "$_dir/tests/__pycache__"
 }
 

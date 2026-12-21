@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -200,7 +200,7 @@
+     cap="$(mktemp "$CAPDIR/cap.XXXXXX")" || { LAST_OUT="BLIND capture file could not be created"; return 2; }
+     if [ "$kind" = "builtin" ]; then
+         # shellcheck disable=SC2086
+-        ( trap '' TTIN TTOU; trap - INT QUIT; CRA_REGISTRY="$REGISTRY" exec timeout --kill-after=5 "$TIMEOUT" bash "$LIB" "$runner" \
++        ( trap '' TTIN TTOU; CRA_REGISTRY="$REGISTRY" exec timeout --kill-after=5 "$TIMEOUT" bash "$LIB" "$runner" \
+               --root "$ROOT" --exceptions "$EXCEPTIONS" --max-offenders "$MAX_OFFENDERS" ) >"$cap" 2>&1 </dev/null &
+         LAST_PGID=$!
+         wait "$LAST_PGID"; rc=$?

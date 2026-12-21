@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "<worktree>/scripts/codegraph/tests/test_mcp_health_expand.py", line 51, in <module>
+    case("E1", "the declared project form resolves to THIS project's wrapper",
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+         {"command": "bash", "args": [W, "serve"]}, {}, ["bash", PROJ + "/scripts/codegraph/codegraph_mcp.sh", "serve"])
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<worktree>/scripts/codegraph/tests/test_mcp_health_expand.py", line 38, in case
+    got = H.effective_cmd(srv, PROJ)
+TypeError: effective_cmd() takes 1 positional argument but 2 were given
+rc=1

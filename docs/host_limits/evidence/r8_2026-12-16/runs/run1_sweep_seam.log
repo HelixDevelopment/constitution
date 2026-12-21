@@ -1,0 +1,9 @@
+# run 1 sweep_seam start 2026-12-16T14:18:25Z head f824c4d71bdf6e187ce5ad36bccdb39225c7d093 dirty=0 loadavg 22.96 31.07 23.08 7/2473 1806818
+# command: bash scripts/host_limits/test_gate_sweep_seam.sh
+RESULT S1 PASS registry row present exactly once (0) runner=scripts/gates/cm_host_limits_derived.sh paired=scripts/gates/cm_host_limits_derived_mutation_test.sh
+RESULT S2 PASS the gate is not in the unregistered (never-run) list
+RESULT S3-exit1 PASS sweep rc=1 line=[SWEEP|CM-HOST-LIMITS-DERIVED|FAIL|1|§12.6 / §12.11 / §12.12 / §11.4.276(C)]
+RESULT S3-exit0 PASS sweep rc=0 line=[SWEEP|CM-HOST-LIMITS-DERIVED|PASS|0|§12.6 / §12.11 / §12.12 / §11.4.276(C)]
+RESULT S3-exit2 PASS sweep rc=2 line=[SWEEP|CM-HOST-LIMITS-DERIVED|BLIND|2|§12.6 / §12.11 / §12.12 / §11.4.276(C)]
+SUMMARY cases=5 failed=0
+# exit=0 end 2026-12-16T14:18:26Z

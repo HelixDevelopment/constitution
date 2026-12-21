@@ -1,0 +1,93 @@
+# run 1 gate_cm_host_limits_derived_mutation start 2026-12-15T21:03:26Z head a3020a781a16c77617949d8ac2d1056195209256 dirty=0 loadavg 4.34 5.95 5.60 5/2093 3582247
+# command: bash scripts/gates/cm_host_limits_derived_mutation_test.sh
+GOLD  cases=0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1 (want 0 1 0 1 2e 2 1 1 1 1 1 1 1 1 1 2 2 2u 64 1 0 1 1 1 1 0 1 1 1 1 1 0 0 1 0 2m 64 64 64 64 1 0 1 1), G2 names the line
+G13 control: grown tree passes without --base-ref
+META  each self-test table refuses its own wrong needle, naming it: 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+ 2+
+STUBS cases=2 2 2 2 2 2 2 2 2 0 1 0:none
+KILLED   gate ignores new literals
+KILLED   comments counted as code
+KILLED   annotation reason not required
+KILLED   override detection dropped
+KILLED   empty corpus reads as clean
+KILLED   trailing annotation masks next line
+KILLED   F6 derived token read from the whole line
+KILLED   r2 F-C derived token read from the whole code part
+KILLED   r2 F-C derived variable not tracked
+KILLED   r2 F-C shell statements not split
+KILLED   r2 F-C Python statements not split
+KILLED   r3 SM1 a single pipe is not a separator
+KILLED   r3 SM2 derived variable matched as a substring
+KILLED   r3 R3-C background & is not a separator
+KILLED   r3 R3-C plain double-quoted text kept
+KILLED   r3 R3-C separators split inside ${ } (a non-statement frame)
+KILLED   r3 R3-C redirection & splits a statement
+KILLED   r3 R3-C bare name outside arithmetic is a use
+KILLED   r4 RV-S1 single-quoted text kept as code
+KILLED   r4 RV-S2 a derived variable from a LATER statement counts
+KILLED   r4 F-B a ( ) / $( ) body is not its own statement list
+KILLED   r4 RV-S7 a subshell assignment escapes
+KILLED   r4 F-B one hit per line
+KILLED   r4 F-B one match per kind
+KILLED   r4 F-B quote state not carried
+KILLED   r4 F-B heredoc body carries quotes
+KILLED   r4 F-B match start in an enclosing list ignored
+KILLED   F6 override anywhere on the line
+KILLED   F6 annotation read from the whole line
+KILLED   F9 leading star is a comment
+KILLED   F7 baseline as a set
+KILLED   F7 stale rows ignored
+KILLED   F7 base-ref growth ignored
+KILLED   RM7 baseline matched by path only
+KILLED   F8 control needle not required
+KILLED   F8 unreadable file skipped
+KILLED   F10 baseline decode error is a crash
+KILLED   r6 S-2 a blank line keeps the annotation
+KILLED   r6 S-2 a code line keeps the annotation
+KILLED   r6 S-2 a heredoc never ends
+KILLED   r6 <<- delimiter compared with its leading tabs
+KILLED   r6 S-3 nproc matched as a substring (the r1..r5 shape)
+KILLED   r6 S-3 a capacity variable matched inside a word
+KILLED   r6 S-3 any word after a blank is a command word
+KILLED   r6 S-3 cpu.max matched inside a longer name
+KILLED   r6 S-3 a host_capacity helper matched inside a longer name
+KILLED   r6 S-3 a bare RLIMIT_NPROC derives (no getrlimit call)
+KILLED   r6 S-3 a word inside a command nested in arithmetic is a use
+KILLED   r6 S-7 an extension-less shell script is not shell
+KILLED   r6 S-7 an extension-less Python script is not Python
+KILLED   r6 S-11 ${X:+N} read as an override
+KILLED   r6 S-12 <<\EOF is not a heredoc
+KILLED   r6 S-13 &> splits a statement
+KILLED   r6 S-13 >| splits a statement
+KILLED   r6 S-18 ulimit -u N reads the limit
+KILLED   r6 S-5 a literal in a trailing comment is code
+KILLED   r6 annotation class read as a prefix (constants, test-fixture-ish)
+KILLED   r6 annotation class case-insensitive (Constant)
+KILLED   r6 G-3 the scanner keeps the caller's GIT_* variables
+KILLED   r6 self-test: the alternative-off proof dropped
+KILLED   r6 self-test: the both-directions coverage check dropped
+KILLED   r6 self-test: positive needles not run
+KILLED   r6 self-test: python needles not run
+KILLED   r6 self-test: multi-hit needles not run
+KILLED   r6 self-test: multi-line needles not run
+KILLED   r6 self-test: negative needles not run
+KILLED   r6 self-test: comment needles not run
+KILLED   r6 self-test: derivation needles not run
+KILLED   r6 self-test: a needle naming an unknown alternative accepted
+KILLED   r6 self-test: needle failures ignored
+KILLED   r6 self-test: file needles not run
+KILLED   gate: r6 G-1 a scanner exit 64 passed through as a usage error
+KILLED   gate: r6 G-6 exit 0 believed without a PASS line
+KILLED   gate: exit 1 believed without a FAIL line
+KILLED   gate: r6 G-6 the last of several VERDICT lines wins
+KILLED   gate: r6 G-3 the caller's GIT_* variables kept
+KILLED   gate: r6 G-3 a fixed GIT_* list (the r5 shape)
+KILLED   gate: r6 G-2 default mode skips the growth check
+KILLED   gate: r6 no merge-base continues without the growth check (the r5 shape)
+KILLED   gate: r6 F5 an option value not required
+KILLED   gate: r6 F5 an empty option value accepted
+KILLED   gate: --no-base-ref ignored
+KILLED   gate: --baseline value ignored
+KILLED   gate: --root value ignored
+KILLED   gate: BLIND reported with exit 0
+CM-HOST-LIMITS-DERIVED mutation test: PASS
+# exit=0 end 2026-12-15T21:12:41Z

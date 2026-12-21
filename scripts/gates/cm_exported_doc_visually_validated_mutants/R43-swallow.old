@@ -1,0 +1,2 @@
+trap - HUP INT TERM
+[ -z "$term_seen" ] || exit "$term_seen"

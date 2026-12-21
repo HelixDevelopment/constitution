@@ -1,0 +1,5 @@
+host_capacity: NOTICE hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE='50' is not a decimal >= 100; ignored, the scale is derived (review r8 F9)
+host_capacity: NOTICE hc_cg_walk: own cgroup level '/missing' does not exist under /home/<U>/.cache/claude-tmp/tmp.JLmymax3ah/fi; unmeasurable, refused (never read as no limit)
+host_capacity: NOTICE hc_cg_walk: cgroup path '/../../outside' has a . or .. segment (outside the cgroup namespace root?); unmeasurable, refused
+host_capacity: 709 passed, 0 failed
+EXIT=0 SECONDS=96 HEAD=f0b1b605463e0766bf8398d0d92905a29570ea83

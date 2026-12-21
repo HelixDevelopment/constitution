@@ -1416,7 +1416,10 @@ def constitution_version(root):
     v = os.environ.get("CONSTITUTION_EXT_CONSTITUTION_VERSION")
     if v and _HARNESS["ok"]:  # honoured only inside a proven test sandbox (R19); Engine refuses otherwise
         return v
-    r = _git(["-C", root, "describe", "--tags", "--abbrev=0", "--match", "helixconstitution-v*"])
+    # the newest reachable RELEASE tag: a pre-release tag (helixconstitution-v74-pre-2) is not a release and
+    # must not hide the release before it (r3 review F3); the pre-release status itself is not reported (owed)
+    r = _git(["-C", root, "describe", "--tags", "--abbrev=0", "--match", "helixconstitution-v*",
+              "--exclude", "helixconstitution-v*-*"])
     if r.returncode == 0:
         t = r.stdout.strip()
         if t.startswith("helixconstitution-v") and re.fullmatch(r"[0-9]+(\.[0-9]+)*", t[len("helixconstitution-v"):]):
@@ -2407,7 +2410,7 @@ class Engine:
         if cv:
             have = constitution_version(self.root)
             if have is None:
-                errs.append(f"requires.constitution_version {cv}: constitution version UNKNOWN (no helixconstitution-v* tag)")
+                errs.append(f"requires.constitution_version {cv}: constitution version UNKNOWN (no release tag helixconstitution-v<REL> reachable)")
             elif not version_satisfies(have, cv):
                 errs.append(f"requires.constitution_version {cv}: this constitution is {have}")
         known = self.discover()

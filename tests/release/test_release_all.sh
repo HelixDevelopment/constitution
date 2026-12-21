@@ -163,23 +163,31 @@ check "derivation keeps codeberg (not swallowed by the GitHub path)" "$(printf '
 check "derivation dedupes one repo reached under two remote names" "$(printf '%s' "$out5b" | grep -c 'target: github HelixDevelopment/constitution')" "1"
 check "derivation parses an ssh URL with a port (m3w on :2222)" "$(printf '%s' "$out5b" | grep -c 'target: m3w Helix/constitution')" "1"
 
-# --- 6. paired mutation (§1.1): break the carry, the arithmetic case must fail ---
+# --- 6. paired mutation (§1.1): break the carry in the version tool; the engine must print the rejected v9.9.10 or refuse it (exit 2) ---
 FM="$W/fm"; mkfix "$FM" "helixconstitution-v9.9.9"
-mut="$FM/scripts/release/release_all.sh"
+# the carry lives in the ONE version tool since 2026-12-09 (scripts/release/version_grammar.py), so the
+# mutant breaks it there
+mut="$FM/scripts/release/version_grammar.py"
 MUT_RC=0
 python3 - "$mut" <<'PY' || MUT_RC=$?
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = "while (i>1 && d[i]>=10) { d[i]=0; i--; d[i]++ }"
-new = "{}"
+old = "    while i > 0 and d[i] >= 10:"
+new = "    while False:"
 if old not in s: sys.exit(9)
 open(p, 'w').write(s.replace(old, new, 1))
 PY
 if [ "$MUT_RC" -eq 0 ]; then
-    got="$(cd "$FM" && bash scripts/release/release_all.sh 2>&1 | sed -n 's/.*next tag: *//p' | head -1)"
+    # round 4 (r3 review F2): the engine now passes its own computed next tag through the carry grammar, so a
+    # carry-less tool is caught TWICE: either the broken form is printed (the arithmetic case rejects it), or
+    # the engine refuses '9.9.10' as not a version id (exit 2) and no tag can be cut. Both are a kill.
+    mout="$(cd "$FM" && bash scripts/release/release_all.sh 2>&1)"; mrc=$?
+    got="$(printf '%s\n' "$mout" | sed -n 's/.*next tag: *//p' | head -1)"
     if [ "$got" = "helixconstitution-v9.9.10" ]; then
         ok "mutant killed: without the carry the version becomes v9.9.10, which the test rejects"
+    elif [ "$mrc" -eq 2 ] && printf '%s' "$mout" | grep -qF "'9.9.10' is not a version id"; then
+        ok "mutant killed: without the carry the engine refuses its own next id v9.9.10 (exit 2, not a version id)"
     else
         bad "mutant NOT killed: expected the broken form v9.9.10, got [$got]"
     fi

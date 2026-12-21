@@ -1,0 +1,7 @@
+# r5 RED library mutants on the r4 suite, head e51ffbc283c9ec8eb961783f31f5e9cedda3f4a3 (driver edited, test not yet), loadavg 27.72 45.22 49.69 29/3684 3525542
+SURVIVED RV-L1 walk stops at the first unlimited pids level (host_capacity: 185 passed, 0 failed)
+SURVIVED RV-L1m walk stops at the first unlimited memory level (host_capacity: 185 passed, 0 failed)
+KILLED   RV-L1c walk stops at the first unlimited cpu level (host_capacity: 173 passed, 12 failed)
+SURVIVED RV-L1x walk stops at an unlimited level once a pids limit was seen (host_capacity: 185 passed, 0 failed)
+SURVIVED RV-L2 binding sees only the first two levels (host_capacity: 185 passed, 0 failed)
+SURVIVED RV-L5 pids.current with leading zeros read as octal (host_capacity: 185 passed, 0 failed)

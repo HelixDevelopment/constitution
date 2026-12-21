@@ -1,0 +1,2 @@
+CM-GATE-ENV-READS-ALLOWLISTED: UNCOVERED scripts/gates/cm_lumen_scoped_fresh.sh:220 XDG_DATA_HOME (env-api): route it through cm_gate_env_set or add an allowlist row
+VERDICT: FAIL CM-GATE-ENV-READS-ALLOWLISTED: gates=354 reads=359 guarded=183 allowlisted=175 uncovered=1 stale=0 needle=ok

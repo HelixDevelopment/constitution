@@ -274,7 +274,17 @@ skills_unresolved() {  # skills_unresolved <skills-dir> — prints the count of 
 SD="$TMP/skills-sandbox"
 mkdir -p "$SD/good" "$SD/broken"
 echo "---" > "$SD/good/SKILL.md"
-ln -s "$SD/does-not-exist/SKILL.md" "$SD/broken/SKILL.md"
+# dangling by construction, with RELATIVE link text (portable_symlink_lib.sh is the one link authority)
+. "$CANON/scripts/portable_symlink_lib.sh"
+# (the transient target lives OUTSIDE the skills sandbox so it is never counted as a skill dir)
+: > "$TMP/gone-target.md"
+hc_ln_relative "$TMP/gone-target.md" "$SD/broken/SKILL.md"
+rm -f "$TMP/gone-target.md"
+if [ -L "$SD/broken/SKILL.md" ] && [ ! -e "$SD/broken/SKILL.md" ]; then
+	ok "SKILL INTEGRITY: the sandbox fixture is a real DANGLING symlink (not merely a missing file)"
+else
+	bad "SKILL INTEGRITY: the sandbox fixture is not a dangling symlink — the case would prove nothing"
+fi
 if [ "$(skills_unresolved "$SD")" = "1" ]; then
 	ok "SKILL INTEGRITY: the assertion discriminates — 1 dangling of 2 in the sandbox is reported"
 else

@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -292,7 +292,7 @@
+     trap '' INT TERM
+     reap_group "${LAST_PGID:-}" || true
+     printf 'NOTE sweep interrupted: the running check group was killed\n' >&2
+-    exit 130
++    exit 1
+ }
+ trap on_signal INT TERM
+ 

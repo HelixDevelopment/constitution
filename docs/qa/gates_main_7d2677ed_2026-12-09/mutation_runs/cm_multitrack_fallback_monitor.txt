@@ -1,0 +1,11 @@
+✅ C1 pristine engine (control): VERDICT: PASS (exit 0) as required
+✅ M1 429 signature removed (camelCase+snake_case both stop matching): VERDICT: FAIL (exit 1) as required
+✅ M2 weekly reason-class removed: VERDICT: FAIL (exit 1) as required
+✅ M3 rebind operation removed (detection with no recovery): VERDICT: FAIL (exit 1) as required
+✅ M4 session reason-class removed: VERDICT: FAIL (exit 1) as required
+✅ M5 benign comment appended (control): VERDICT: PASS (exit 0) as required
+✅ M6 empty monitor (needle absent): VERDICT: BLIND (exit 2) as required
+✅ M7 monitor missing: VERDICT: BLIND (exit 2) as required
+----------------------------------------------------------------------
+✅ CM-MULTITRACK-FALLBACK-MONITOR mutation test: PASS — 8/8 cases as required (4 mutants caught, 2 controls, 2 needle cases)
+VERDICT: PASS

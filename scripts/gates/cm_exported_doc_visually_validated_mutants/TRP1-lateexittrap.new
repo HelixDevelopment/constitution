@@ -1,0 +1,9 @@
+trap 'term_seen=129' HUP; trap 'term_seen=130' INT; trap 'term_seen=143' TERM
+needle_dir="${TMPDIR:-/tmp}/cmxdvv_needle.$$.${RANDOM}${RANDOM}"
+if [ -e "$needle_dir" ] || ! ( trap '' HUP INT TERM; umask 077; mkdir -- "$needle_dir" ) 2>/dev/null; then
+    needle_dir=""   # an existing entry of that name is not ours, a failed mkdir made nothing: neither may be removed
+    [ -z "$term_seen" ] || exit "$term_seen"
+    blind USAGE "could not create the scratch directory; nothing was measured."
+fi
+trap - HUP INT TERM
+trap cleanup EXIT

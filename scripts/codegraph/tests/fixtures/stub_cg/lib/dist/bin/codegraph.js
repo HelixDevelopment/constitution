@@ -32,11 +32,15 @@ const pos = args.slice(1).filter((a) => !a.startsWith('-'));
 const proj = path.resolve(pos[pos.length - 1] || process.cwd());
 const cg = path.join(proj, '.codegraph');
 const dbp = path.join(cg, 'codegraph.db');
-function openDb() { const { DatabaseSync } = require('node:sqlite'); return new DatabaseSync(dbp); }
+// review r9 F: a concurrent reader (the watcher of the run) makes a writer without a busy timeout fail at once with
+// "database is locked"; wait for it instead.  host-limit: test-fixture busy timeout of the unit-test stub
+function openDb() { const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(dbp); d.exec('pragma busy_timeout=10000'); return d; }
 function bulk() {
   fs.mkdirSync(cg, { recursive: true });
   const lock = path.join(cg, 'codegraph.lock');
   fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+  // review r9 F: a stub that dies mid-way (an uncaught error) never leaves ITS OWN lock behind
+  process.on('exit', () => { try { fs.unlinkSync(lock); } catch (e) { /* gone */ } });
   try { fs.unlinkSync(dbp); } catch (e) { /* none */ }
   const db = openDb();
   db.exec('create table files(path text primary key, language text); create table nodes(id text primary key);' +

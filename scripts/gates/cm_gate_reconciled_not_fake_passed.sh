@@ -82,6 +82,8 @@ cm_gate_env_set gates_dir CM_GATE_RECONCILED_GATES_DIR "" path
 cm_gate_env_set ledger CM_GATE_RECONCILED_LEDGER "" path
 cm_gate_env_set sweep CM_GATE_RECONCILED_SWEEP "" path
 cm_gate_env_set baseline CM_GATE_RECONCILED_BASELINE "" path
+cm_gate_env_set ondemand CM_GATE_RECONCILED_ONDEMAND "" path
+ondemand_given=0
 verbose=0
 
 while [ $# -gt 0 ]; do
@@ -90,6 +92,7 @@ while [ $# -gt 0 ]; do
         --gates-dir) gates_dir="${2:-}"; shift 2 ;;
         --ledger)    ledger="${2:-}"; shift 2 ;;
         --sweep)     sweep="${2:-}"; shift 2 ;;
+        --ondemand)  ondemand="${2:-}"; ondemand_given=1; shift 2 ;;
         --baseline)  baseline="${2:-}"; shift 2 ;;
         --verbose)   verbose=1; shift ;;
         -h|--help) sed -n '2,66p' "${BASH_SOURCE[0]:-$0}" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -107,6 +110,10 @@ root="$(cd "$root" && pwd)"
 [ -n "$ledger" ]    || ledger="$gates_dir/gate_ledger_deferrals.tsv"
 [ -n "$sweep" ]     || sweep="$root/config/constitution_rules_sweep.tsv"
 [ -n "$baseline" ]  || baseline="$root/config/gate_reconciliation_baseline.tsv"
+# The ON-DEMAND registry (same seven-field layout) holds checks that are deliberately NOT in the default sweep
+# (slow ones, run with `verify-all-constitution-rules.sh --registry <file>`). It is optional: an absent DEFAULT file
+# contributes no rows; a file the caller NAMED that cannot be read is BLIND (never a silent skip).
+[ -n "$ondemand" ] || { ondemand="$root/config/constitution_rules_sweep_ondemand.tsv"; [ -f "$ondemand" ] || ondemand=""; }
 
 D="$(mktemp -d)"
 trap 'rm -rf "$D"' EXIT
@@ -190,6 +197,10 @@ if [ ! -r "$sweep" ]; then
     echo "${GATE}: BLIND — §11.4.32 sweep declaration not readable: ${sweep}" >&2
     exit 2
 fi
+if [ -n "$ondemand" ] && [ ! -r "$ondemand" ]; then
+    echo "${GATE}: BLIND — on-demand sweep declaration not readable: ${ondemand}" >&2
+    exit 2
+fi
 
 fails=0
 checked=0
@@ -245,7 +256,12 @@ done
 
 # ---- 2-4. sweep rows: runner, paired test, seven fields ------------------
 sweep_gate_rows=0
-lineno=0
+declare -A seen_check_id=()
+# stem_of <path> — basename without `.sh` and without a trailing `_mutation_test`
+stem_of() { local b="${1##*/}"; b="${b%.sh}"; printf '%s' "${b%_mutation_test}"; }
+# check_sweep_file <file> — obligations 2-4 (+ round-4 pins: unique id, paired-stem match, declared arg scope)
+check_sweep_file() {
+    local line lineno=0 nfields id kind runner paired notes args rs ps tok
 while IFS= read -r line || [ -n "$line" ]; do
     lineno=$((lineno + 1))
     case "$line" in ''|'#'*) continue ;; esac
@@ -260,6 +276,12 @@ while IFS= read -r line || [ -n "$line" ]; do
         echo "${GATE}: FAIL check=${id} line=${lineno} reason=ROW_MALFORMED — ${nfields} TAB field(s), the declared layout requires 7, so this row's obligations are not the ones being met"
         continue
     fi
+    if [ -n "${seen_check_id[$id]:-}" ]; then
+        fails=$((fails + 1))
+        echo "${GATE}: FAIL check=${id} line=${lineno} reason=DUPLICATE_CHECK_ID — this id is already declared (${seen_check_id[$id]}); a repeated row runs one gate twice under one name and hides which of the two a verdict belongs to"
+        continue
+    fi
+    seen_check_id["$id"]="line ${lineno} of ${1##*/}"
     [ "$kind" = "gate" ] || continue
     sweep_gate_rows=$((sweep_gate_rows + 1))
     checked=$((checked + 1))
@@ -274,10 +296,35 @@ while IFS= read -r line || [ -n "$line" ]; do
         echo "${GATE}: FAIL check=${id} reason=PAIRED_TEST_ABSENT_OR_UNPARSEABLE path=${paired} — an unpaired gate is decoration until its §1.1 mutation proves it can FAIL"
         continue
     fi
+    # The paired test must belong to THIS runner: one stem must contain the other
+    # (cm_x.sh pairs cm_x_mutation_test.sh; the two declared exceptions are
+    # covenant_propagation_suite_accounting_mutation_test.sh and custody_sweep_mutation_test.sh).
+    # A different gate's test would prove a different gate can fail.
+    if [ "$paired" != "-" ]; then
+        rs="$(stem_of "$runner")"; ps="$(stem_of "$paired")"
+        case "$rs" in *"$ps"*) : ;; *) case "$ps" in *"$rs"*) : ;; *)
+            fails=$((fails + 1))
+            echo "${GATE}: FAIL check=${id} reason=PAIRED_TEST_STEM_MISMATCH runner=${runner} paired=${paired} — the paired §1.1 test does not belong to this runner (neither stem contains the other), so it proves another gate can fail"
+            continue ;; esac ;; esac
+    fi
+    # A scope-narrowing argument (--no-*, --skip*, --only*, --quick, --shallow, --fast) silently shrinks what the
+    # gate judges (a PASS then covers less than the row's name says): the row must say why, in its notes.
+    notes="$(printf '%s' "$line" | cut -f6)"; args="$(printf '%s' "$line" | cut -f7)"
+    for tok in $args; do
+        case "$tok" in --no-*|--skip*|--only*|--quick|--shallow|--fast*)
+            reason_txt=""; case "$notes" in *"ARGS-SCOPE-REASON:"*) reason_txt="${notes#*ARGS-SCOPE-REASON:}" ;; esac
+            case "${reason_txt//[[:space:]]/}" in ?*) : ;; *)
+                fails=$((fails + 1))
+                echo "${GATE}: FAIL check=${id} reason=ARGS_NARROW_SCOPE_UNDECLARED arg=${tok} — the row narrows what the gate judges and its notes carry no non-empty 'ARGS-SCOPE-REASON: <why>', so its PASS covers less than its name says"
+                continue 2 ;; esac ;; esac
+    done
     echo "${GATE}: OK check=${id} runner=${runner} paired=${paired}"
-done < "$sweep"
+done < "$1"
+}
+check_sweep_file "$sweep"
+[ -z "$ondemand" ] || check_sweep_file "$ondemand"
 
-[ "$verbose" -eq 0 ] || echo "${GATE}: verbose — root=${root} gates_dir=${gates_dir} ledger=${ledger} sweep=${sweep}"
+[ "$verbose" -eq 0 ] || echo "${GATE}: verbose — root=${root} gates_dir=${gates_dir} ledger=${ledger} sweep=${sweep} ondemand=${ondemand:-none}"
 
 if [ "$deferral_rows" -eq 0 ] && [ "$sweep_gate_rows" -eq 0 ]; then
     echo "${GATE}: SKIP — no deferral rows and no sweep gate rows: this project declares no gate ledger to reconcile"

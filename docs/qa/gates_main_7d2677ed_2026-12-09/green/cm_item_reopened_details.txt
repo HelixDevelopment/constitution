@@ -1,0 +1,6 @@
+✅ PASS  C0 control needle: the auditor flags the bare reopen (NEED-002) and accepts the compliant one (NEED-001)
+✅ PASS  C1 tracker(s) present: docs/Issues.md docs/Fixed.md
+✅ PASS  C2..C4 all 3 Reopened item(s) carry a four-subfact **Reopened-Details:** line (By/On/Reason/Evidence)
+----------------------------------------------------------------------
+✅ CM-ITEM-REOPENED-DETAILS: PASS — 3 Reopened item(s) across docs/Issues.md docs/Fixed.md carry §11.4.34 attribution
+rc=0

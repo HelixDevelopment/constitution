@@ -1,0 +1,1 @@
+for (i = first; i <= n; i++) if (H[i] == top) { print (T[i] == want ? "yes" : "no"); exit }

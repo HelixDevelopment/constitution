@@ -27,7 +27,9 @@
 #       (gate, override-name) pair listed in CM_GATE_TM_SEAMS; every other pair is IGNORED with a note naming the gate, even
 #       with the switch on. Measured at the time of the change: 71 gates route an override through this helper, 183
 #       (gate, variable) pairs; 81 pairs across 48 gates keep a seam a test actually drives, 102 pairs across 23 gates lose
-#       the switch entirely (no test turns it on for them), and a gate added later starts with no seam at all. What this
+#       the switch entirely (no test turns it on for them), and a gate added later starts with no seam at all. Counted
+#       again 2026-12-20 after the row for cm_exported_doc_visually_validated.sh / CMXDVV_HTML_PYTHON was added: 82 pairs
+#       across 49 gates (the 81 / 48 above is the measurement at the time of the change, kept as recorded). What this
 #       does NOT do: HELIX_TEST_MODE is still itself an ambient variable, so an actor who sets the test switch on purpose can
 #       re-open the seams that ARE listed. The allowlist bounds the blast radius and makes growth a reviewed edit of this
 #       library; it does not make the switch safe against a deliberate actor. The remaining R-06 remedies -- a distinct
@@ -54,8 +56,9 @@ CM_GATE_OVERRIDES_HONOURED=""   # never inherited from the environment: a leaked
 # and there is no allowlist FILE an actor could delete to fall back open.
 #
 # A row is added only for a pair a test actually drives under the switch (a seam with no test-mode caller is
-# dead surface). Growth is a reviewed edit of this file; scripts/gates/cm_gate_env_test_mode_scoped.sh
-# refuses a stale row (gate or variable gone), a duplicate row, and reports the resulting blast radius.
+# dead surface). Growth is a reviewed edit of this file. The intended checker, scripts/gates/cm_gate_env_test_mode_scoped.sh
+# (refuse a stale row, a duplicate row, report the blast radius), does NOT exist in this tree (checked 2026-12-20):
+# stale rows, duplicates and the alphabetical order of the rows below are not enforced by any gate yet (owed).
 # Format: <gate basename><TAB><ENV_NAME>
 CM_GATE_TM_SEAMS='
 cm_anchor_block_integrity.sh	CM_ANCHOR_BLOCK_SCAN
@@ -72,6 +75,7 @@ cm_decisions_override_valid.sh	DECISIONS_CLI
 cm_decisions_wizard_safety.sh	DECISIONS_CLI
 cm_dedicated_hook_validation_script.sh	CM_HOOK_WIRING
 cm_device_lock_deadlock_free.sh	MT_DEVICELOCK_BIN
+cm_exported_doc_visually_validated.sh	CMXDVV_HTML_PYTHON
 cm_first_refusal_observed.sh	CONSTITUTION_ROOT
 cm_flaky_test_quarantine_wired.sh	CM_BLOCKING_SUITE_RUNNERS
 cm_flaky_test_quarantine_wired.sh	CM_QUARANTINE_DIR

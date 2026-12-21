@@ -1,0 +1,4 @@
+# control needle (tree of a3020a781a16c77617949d8ac2d1056195209256): one planted literal-code row on an added line of scripts/lib/host_capacity.sh (line 1) appended to a copy of the enumeration must be reported
+CONTROL added_files=72 added_lines=11809 literal_code_hits_on_added_lines=1 any_class_hits_on_added_lines=379
+scripts/lib/host_capacity.sh:1	sleep	NEEDLE planted row
+exit=0

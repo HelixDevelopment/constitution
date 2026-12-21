@@ -176,13 +176,31 @@ case "$(printf '%s' "$needle_hits" | tr -d '[:space:]')" in
 esac
 
 # ── C1: enumerate the scanned set ──────────────────────────────────────────
+# The gate and its paired mutation test QUOTE the forbidden pattern as their
+# control needle and fixtures: they are carriers that mention the defect, not
+# scripts that select a target (§11.4.201(7)(a)). Exactly those two files are
+# set aside (matched by path tail, see is_carrier); every other file, including any copy of the pattern elsewhere,
+# is still scanned, and C0 still proves the detector sees the pattern.
+# A carrier is matched by its path tail scripts/gates/<file>, so the same two files are set aside
+# when the constitution is vendored under a consumer root (constitution/scripts/gates/...) or the
+# scan lists paths with any other leading directory (review r2 of vehicle/gates-main F7). A file
+# that only shares the file name, outside a scripts/gates/ directory, is still scanned (G10).
+is_carrier() {
+    case "$1" in
+        scripts/gates/cm_resolve_by_name_not_index.sh|*/scripts/gates/cm_resolve_by_name_not_index.sh) return 0 ;;
+        scripts/gates/cm_resolve_by_name_not_index_mutation_test.sh|*/scripts/gates/cm_resolve_by_name_not_index_mutation_test.sh) return 0 ;;
+    esac
+    return 1
+}
 FILES=()
+CARRIED=0
 while IFS= read -r rel; do
     [ -n "$rel" ] || continue
+    if is_carrier "$rel"; then CARRIED=$((CARRIED + 1)); continue; fi
     case "$rel" in *.sh|*.bash|*.py) FILES+=("$rel") ;; esac
 done < <(list_files "$ROOT")
 [ "${#FILES[@]}" -gt 0 ] || blind "no shell/python file was enumerated under ${ROOT} — zero scanned files is BLIND, never a clean tree"
-pass "C1 enumerated ${#FILES[@]} shell/python file(s) under ${ROOT}"
+pass "C1 enumerated ${#FILES[@]} shell/python file(s) under ${ROOT} (${CARRIED} carrier file(s) of this gate set aside)"
 
 # ── C2: scan them ──────────────────────────────────────────────────────────
 HITS="$(detector "$ROOT" "${FILES[@]}")"

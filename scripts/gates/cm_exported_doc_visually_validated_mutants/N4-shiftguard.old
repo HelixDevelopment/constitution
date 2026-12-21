@@ -1,0 +1,1 @@
+[ $# -ge 2 ] || blind USAGE "--root needs a value; nothing was measured."; root="$2"

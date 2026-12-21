@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-07T00:00:00Z |
+| Last modified | 2026-12-16T04:24:08Z |
 | Status | active |
 
 ## Table of contents
@@ -29,6 +29,12 @@ case builds a scratch tree of real `.sh`/`.py` files and runs the gate over it w
 | `G4` | `adb devices \| awk 'NR==2 …'` | exit 1 |
 | `G5` | a python `[1:2]` slice over an enumeration result | exit 1 |
 | `G6` | an empty tree | exit 2 (BLIND) |
+| `G7` | the pattern only in the gate's own two files (the carriers) | exit 0 |
+| `G8` | the same text at another path | exit 1 |
+| `G9` | the two carrier files under `constitution/scripts/gates/` (vendored) | exit 0 |
+| `G10` | the same file name outside `scripts/gates/` | exit 1 |
+| `G11` | the same text at `other/gates/<file>` and at `xscripts/gates/<file>` | exit 1 |
+| `G12` | the carrier-path class (review round 4): the pattern at `other/gates/<f>`, `xscripts/gates/<f>`, `scripts/gates/x<f>`, `z/scripts/tools/<f>`, `constitution/xscripts/gates/<f>` and `constitution/scripts/gates/x<f>`, for both carrier file names; each shape breaks one part of the tail `*/scripts/gates/<f>` | exit 1 (kills the reviewer's CTR1 and the round's own CTM1-CTM6; CTM4 also by G11b) |
 | `L1` | the REAL repository | exit 0 |
 | `M1` | gate with the selector match removed | C0 needle trips (exit 2 BLIND) |
 
@@ -54,4 +60,7 @@ One line per case, then `SUMMARY PASS|FAIL pass=N fail=M`; exit 1 on any misbeha
 - `docs/scripts/cm_resolve_by_name_not_index.md` — the gate's guide.
 
 ## Last verified
+2026-12-16 — `SUMMARY PASS pass=27 fail=0`, exit 0, in each of two runs on `031b762b` (review round 4 of
+`vehicle/gates-main`; logs in `docs/qa/gates_main_7d2677ed_2026-12-09/green/r4/head/`).
+
 2026-12-07 — `SUMMARY PASS pass=9 fail=0`.

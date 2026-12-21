@@ -1,0 +1,3 @@
+  FAIL tests/install/test_e2e_mutations.sh (tracked-100644; want 100755)
+  FAIL tests/install/test_setup_script.sh (tracked-100644; want 100755)
+❌ CM-INSTALLER-SCRIPT-MODES: FAIL (2 of 40 executable script(s) in scope 'installer' would not ship as 100755; 0 shebang-less .sh skipped)

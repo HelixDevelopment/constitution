@@ -309,6 +309,11 @@ else
 fi
 DEF="$ROOT/scripts/gates/gate_ledger_deferrals.tsv"
 if [ -f "$DEF" ]; then
+    # The gate name is matched as a WHOLE token of the block (scripts/lib/owed_accounted.sh owed_token_in), never as
+    # a substring: `grep -F` let a block that names only CM-FOO-BAR or XCM-FOO account for a deferral row CM-FOO
+    # (review round 4 of vehicle/gates-main, the name-substring class of r2 F6, closed in every anchor-wired gate).
+    _oa_lib="$SELF_DIR/../lib/owed_accounted.sh"
+    if [ -r "$_oa_lib" ]; then . "$_oa_lib"; else owed_token_in() { return 1; }; fail "seam: $_oa_lib missing (gate names cannot be matched as whole tokens; fail closed)"; fi
     # The deferred gate is read from the registry by its id, never written here as a literal:
     # a literal CM- token in a non-mutation-test .sh is counted by the §11.4.227(A) ledger as an
     # implementation site, which would turn the deferral into a phantom IMPLEMENTED.
@@ -317,7 +322,7 @@ if [ -f "$DEF" ]; then
             [ "$(awk -F '\t' -v o="$owed" '$2 == o' "$DEF" | wc -l | tr -d ' ')" = 1 ]
         DG="$(awk -F '\t' -v o="$owed" '$2 == o { print $1; exit }' "$DEF")"
         chk "seam: the $owed deferral names a CM-* gate that the §11.4.$N block names" \
-            eval 'case "$DG" in CM-?*) grep -F -q -- "$DG" "$BLK" ;; *) false ;; esac'
+            owed_token_in "$DG" "$BLK"
     done
 else
     fail "seam: scripts/gates/gate_ledger_deferrals.tsv missing"

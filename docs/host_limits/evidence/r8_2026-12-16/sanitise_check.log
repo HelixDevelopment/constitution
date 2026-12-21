@@ -1,0 +1,5 @@
+files copied: 17
+positive: the user name occurs 0 times in the copied sources
+needle: planted file reported by the scan: 1 file(s)
+negative: the user name left in the copy: 0 occurrence(s) in 0 file(s)
+VERDICT: BLIND (a control did not see what it must)

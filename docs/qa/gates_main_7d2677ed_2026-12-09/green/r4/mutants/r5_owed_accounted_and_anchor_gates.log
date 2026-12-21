@@ -1,0 +1,16 @@
+mut_OAM1.sh test_old rc=0
+mut_OAM1.sh test_new rc=1
+mut_OAM2.sh test_old rc=1
+mut_OAM2.sh test_new rc=1
+mut_OAM3.sh test_old rc=0
+mut_OAM3.sh test_new rc=1
+mut_OAM4.sh test_old rc=1
+mut_OAM4.sh test_new rc=1
+mut_OAM5.sh test_old rc=0
+mut_OAM5.sh test_new rc=1
+mut_OAM6.sh test_old rc=0
+mut_OAM6.sh test_new rc=1
+mut_OAR5.sh test_old rc=0
+mut_OAR5.sh test_new rc=1
+mut_OAR6.sh test_old rc=0
+mut_OAR6.sh test_new rc=1

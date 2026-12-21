@@ -70,3 +70,6 @@ docs/qa/**/*.db-journal
 .pi-lens-probe-home/*.log
 re
 .fc_worktrees/
+
+# Work-data location of scripts/lib/helix_work_dir.sh when it resolves inside the checkout (review R3-4); never tracked
+.helix/work/

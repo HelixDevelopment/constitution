@@ -151,7 +151,7 @@ MUTANTS = [
     # reads a string holding the whole call as an unguarded call and still reports it on this line after printing
     # its audited allow marker as ALLOWED (measured 2026-11-13; the same text failed the gate at the base commit). The value is
     # the same string; the engine's own call stays guarded (pgid > 1).
-    ('M32', 'timeout does not kill the process group', 'os.killpg(pgid, sig)', 'pass', ['unit', 'chaos']),
+    ('M32', 'timeout does not kill the process group', 'os.killpg(pgid, sig)', 'pass', ['unit', 'chaos']),  # killpg-gate:allow mutation anchor text: the engine call this mutant removes, not a call
     ('M33', 'failed fetch not reported unreachable',
      'if rem.get("fetch") in ("failed", "timeout", "no-answer"):',
      'if False:', ['unit', 'chaos']),

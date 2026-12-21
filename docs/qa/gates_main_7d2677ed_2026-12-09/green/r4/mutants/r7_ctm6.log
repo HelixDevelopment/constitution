@@ -1,0 +1,8 @@
+cm_resolve_by_name_not_index CONTROL test_old rc=0 0 failing-check(s)
+cm_resolve_by_name_not_index CONTROL test_new rc=0 0 failing-check(s)
+cm_resolve_by_name_not_index CTM6 test_old rc=0 0 failing-check(s)
+cm_resolve_by_name_not_index CTM6 test_new rc=1 2 failing-check(s)
+cm_shell_exec_redirection_scoped CONTROL test_old rc=0 0 failing-check(s)
+cm_shell_exec_redirection_scoped CONTROL test_new rc=0 0 failing-check(s)
+cm_shell_exec_redirection_scoped CTM6 test_old rc=0 0 failing-check(s)
+cm_shell_exec_redirection_scoped CTM6 test_new rc=1 2 failing-check(s)

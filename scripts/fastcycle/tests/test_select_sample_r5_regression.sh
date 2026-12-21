@@ -1226,7 +1226,9 @@ def window_for"
   run_mutant R3_bulk_threshold_strict "$SS" 'if ekey is not None and len(members) >= bulk_threshold:' 'if ekey is not None and len(members) > bulk_threshold:'
   run_mutant R3_window_from_off_by_one "$SS" 'datetime.timedelta(days=window_days)).isoformat(),' 'datetime.timedelta(days=window_days - 1)).isoformat(),'
   run_mutant R3_needle_default_strict "$SS" 'if default_date <= as_of:' 'if default_date < as_of:'
-  run_mutant R3_blind_guard_import_error_only "$SS" 'except Exception as _exc:  # noqa: BLE001 -- any load failure (ImportError, SyntaxError, AttributeError ...) is BLIND' 'except ImportError as _exc:  # mutant'
+  run_mutant R3_blind_guard_import_error_only "$SS" 'except Exception as _exc:
+    if __name__ == "__main__":' 'except ImportError as _exc:  # mutant
+    if __name__ == "__main__":'
   # Round 4 reviewer mutations (docs/qa/t048_restart_round4_20261008/V2_sampling.md,
   # verbatim from the reviewer's runmuts.sh / bm/ trees) -- the missing-DIMENSION
   # class (V4-1, V4-3) killed by S9's derived-dimension matrix and S13's real-data

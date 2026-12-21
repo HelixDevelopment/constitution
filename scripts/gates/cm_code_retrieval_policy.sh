@@ -64,7 +64,8 @@ while [ $# -gt 0 ]; do
     esac
 done
 PROJECT="$(cd "$PROJECT" 2>/dev/null && pwd -P)" || { echo "VERDICT: FAIL $GATE reason=project_missing" >&2; exit 2; }
-FAILS=0
+FAILS=0; BLINDS=0
+blind() { printf 'CHECK %s BLIND %s\n' "$1" "$2"; BLINDS=$((BLINDS + 1)); }
 pass() { printf 'CHECK %s PASS %s\n' "$1" "$2"; }
 fail() { printf 'CHECK %s FAIL %s\n' "$1" "$2"; FAILS=$((FAILS + 1)); }
 
@@ -166,7 +167,7 @@ probe() { # probe <ignored-id> <wrapper-rel> <required-tool>
                      printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
                      sleep 3 ) | timeout "$TMO" bash "$w" 2>/dev/null | python3 -c '
 import json, sys
-names = []
+names, answered = [], False
 for line in sys.stdin:
     line = line.strip()
     if not line.startswith("{"):
@@ -176,8 +177,12 @@ for line in sys.stdin:
     except ValueError:
         continue
     if d.get("id") == 2:
+        answered = True
         names = [t.get("name") for t in (d.get("result") or {}).get("tools") or []]
-print("TOOLS:" + ",".join(n for n in names if n))' )"
+# No tools/list response at all (the wrapper exited, e.g. rc 3 "no index") is BLIND, not an empty tool list:
+# before 2026-12-09 this printed "TOOLS:" unconditionally, so the BLIND branch below was dead code and a server
+# that never answered was reported as "FAIL(<tool> absent from )" (§11.4.201(6) false-null read as data).
+print("TOOLS:" + ",".join(n for n in names if n) if answered else "NORESP")' )"
     case "$out" in
         TOOLS:*) ;;
         *) echo "BLIND"; return 0 ;;
@@ -195,7 +200,7 @@ if [ "$CONFIG_ONLY" -eq 0 ]; then
         r="$(probe "$id" "$rel" "$need")"
         case "$r" in
             PASS) pass "$id" "$rel answered tools/list including $need" ;;
-            BLIND) pass "$id" "BLIND: $rel produced no tools/list response" ; FAILS=$((FAILS + 1)) ;;
+            BLIND) blind "$id" "$rel produced no tools/list response" ;;
             *) fail "$id" "$rel $r" ;;
         esac
     done
@@ -203,16 +208,21 @@ if [ "$CONFIG_ONLY" -eq 0 ]; then
     r6="$(probe C6b scripts/codegraph/codegraph_mcp.sh codegraph_explore)"
     case "$r6" in
         PASS) pass C6b "codegraph server also exposes codegraph_explore" ;;
-        BLIND) fail C6b "codegraph server produced no tools/list response (BLIND)" ;;
+        BLIND) blind C6b "codegraph server produced no tools/list response" ;;
         *) fail C6b "codegraph $r6" ;;
     esac
 else
     pass C6-C7 "SKIPPED (--config-only): live round trips not measured by this run"
 fi
 
-if [ "$FAILS" -eq 0 ]; then
+if [ "$FAILS" -eq 0 ] && [ "$BLINDS" -eq 0 ]; then
     printf 'VERDICT: PASS %s project=%s checks=8\n' "$GATE" "$PROJECT"
     exit 0
 fi
-printf 'VERDICT: FAIL %s project=%s failures=%d\n' "$GATE" "$PROJECT" "$FAILS"
+if [ "$FAILS" -eq 0 ]; then
+    # round 7 (review r6 N12): only blind probes: BLIND (exit 2) as the header says, never a `PASS` line and exit 1
+    printf 'VERDICT: BLIND %s project=%s blind_probes=%d\n' "$GATE" "$PROJECT" "$BLINDS"
+    exit 2
+fi
+printf 'VERDICT: FAIL %s project=%s failures=%d blind_probes=%d\n' "$GATE" "$PROJECT" "$FAILS" "$BLINDS"
 exit 1

@@ -1,0 +1,32 @@
+# run 1 scanner_base_helpers start 2026-12-18T07:35:09Z head 51f57a9ebed4b7de5cc6a3a9bdd01c7367709861 dirty=0 loadavg 20.00 25.25 26.94 11/1495 2960560
+# command: python3 -W error scripts/host_limits/test_scan_host_literals_base.py
+PASS legacy: rows, a comment and a blank line
+PASS legacy: four fields refused
+PASS legacy: two fields refused
+PASS legacy: an empty field refused
+PASS legacy: a blank field refused
+PASS legacy: a repeated row refused
+PASS legacy: empty text is an empty set
+PASS base_counts: cat-file exit != 0 is BLIND
+PASS base_counts: cat-file exit != 0 without stderr
+PASS base_counts: answer ends early is BLIND
+PASS base_counts: a path absent at the base counts 0
+PASS base_counts: a tree is BLIND
+PASS base_counts: an ambiguous name is BLIND
+PASS base_counts: a non-numeric size is BLIND
+PASS base_counts: a short blob is BLIND
+PASS base_counts: byte-identical file reuses the current counts
+PASS base_counts: a changed file is scanned at the base
+PASS base_counts: a file absent in the work tree is scanned at the base
+PASS base_counts: an oversize changed base blob is BLIND
+PASS base_counts: an oversize byte-identical file reuses the current counts
+PASS base_counts: CRLF read like the work-tree walk (universal newlines)
+PASS base_counts: two paths, answers in sorted order
+PASS write_baseline: no old file -> the header and the rows
+PASS write_baseline: an old file that is not UTF-8 -> the header and the rows
+PASS usage: --no-such-option -> exit 64, nothing on stdout, the reason on stderr
+PASS usage: --root -> exit 64, nothing on stdout, the reason on stderr
+PASS _safe_main: a crash in main is BLIND 2, naming the exception
+PASS _safe_main: a SystemExit from main passes through
+test_scan_host_literals_base: 28 cases, 0 failed
+# exit=0 end 2026-12-18T07:35:10Z

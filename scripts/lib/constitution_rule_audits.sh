@@ -556,7 +556,11 @@ cra_gate_coverage() {
     fi
 
     local registered classified
-    registered="$(awk -F'\t' '/^[[:space:]]*#/ || NF<4 {next} $3!="gate" {next} {print $4}' "$registry" | sort -u)"
+    # The ON-DEMAND registry (same layout; deliberately not in the default sweep, run by
+    # `verify-all-constitution-rules.sh --registry <file>`) binds its gates too: they run, only not by default.
+    local ondemand="$root/config/constitution_rules_sweep_ondemand.tsv" reg_files=("$registry")
+    [ -f "$ondemand" ] && reg_files+=("$ondemand")
+    registered="$(awk -F'\t' '/^[[:space:]]*#/ || NF<4 {next} $3!="gate" {next} {print $4}' "${reg_files[@]}" | sort -u)"
     classified=""
     if [ -f "$unreg" ]; then
         # Validate the file itself: 3 columns, a closed-set class, a real reason.

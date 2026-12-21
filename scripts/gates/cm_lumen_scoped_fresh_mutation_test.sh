@@ -161,6 +161,18 @@ else
   bad "M10 real repository rc=${rc} (expected 0 PASS or 3 SKIP) — output:"; sed 's/^/      /' "$OUT"; fail_count=$((fail_count + 1))
 fi
 
+# ---- M11 a skipped freshness check is announced ON the verdict line, never a bare PASS ------------
+# An ambient XDG_DATA_HOME naming a directory with no Lumen data turns F5 into SKIP; the verdict must then say
+# freshness was NOT checked (triage group 4, review F1).
+XE="$(mktemp -d)"
+rc="$(XDG_DATA_HOME="$XE" bash "$gate" --root "$D" --scope "$SCOPE" --ignore "$IGNORE" --generator "$generator" >"$OUT" 2>&1; echo $?)"
+if [ "$rc" -eq 0 ] && grep -E '^VERDICT: PASS' "$OUT" | grep -qF "FRESHNESS NOT CHECKED"; then
+  ok "M11 skipped freshness is announced on the PASS verdict line (rc=0)"
+else
+  bad "M11 rc=${rc}: PASS verdict line does not say freshness was not checked — output:"; sed 's/^/      /' "$OUT"
+fi
+rmdir "${XE:?}"
+
 echo
 if [ "$fail_count" -ne 0 ]; then
   note "RESULT: $fail_count sub-case(s) INCORRECT — CM-LUMEN-SCOPED-FRESH is decoration"

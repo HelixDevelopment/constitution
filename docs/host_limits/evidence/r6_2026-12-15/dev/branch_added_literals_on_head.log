@@ -1,0 +1,3 @@
+# branch_added_literals.py <root> a420d8c7 docs/host_limits/enumeration.tsv, run on the tree of commit a3020a781a16c77617949d8ac2d1056195209256 (enumeration regenerated before 1fb08807; a3020a78 changed only a comment line with no scanner hit); any_class_hits is the positive control (the join sees added lines)
+CONTROL added_files=72 added_lines=11809 literal_code_hits_on_added_lines=0 any_class_hits_on_added_lines=378
+exit=0

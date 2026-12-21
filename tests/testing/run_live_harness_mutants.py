@@ -4,9 +4,12 @@
 PURPOSE   Each mutant is applied to a fresh copy of the tree (exact-once needle replace: a needle that does not
           occur exactly once is reported INVALID, never "survived"), then the three hermetic suites run in that copy.
           KILLED = at least one test fails or errors. Every mutant here MUST be KILLED.
-USAGE     run_live_harness_mutants.py --workdir DIR [--sandbox CMD] [--out FILE] [--jobs N] [MID ...]
-            --workdir  scratch directory OUTSIDE the repository for the mutant copies (required)
-            --sandbox  command prefix for each suite run (REQUIRED, P3): tests/testing/hermetic_sandbox.sh ... --
+USAGE     run_live_harness_mutants.py [--workdir DIR] [--sandbox CMD] [--out FILE] [--jobs N] [MID ...]
+          Without --workdir a temp directory outside the repository is made and removed again; without --sandbox the
+          mutants run in tests/testing/fixtures/hermetic_sandbox.sh (work files under the work directory). An explicitly empty
+          --sandbox is refused.
+            --workdir  scratch directory OUTSIDE the repository for the mutant copies (optional)
+            --sandbox  command prefix for each suite run (optional; default tests/testing/fixtures/hermetic_sandbox.sh ... --; an empty value is refused, P3)
 INPUTS    the current tree (this file's repository); no network, no credentials, no real agent binary.
 OUTPUTS   one JSON object per mutant on stdout; --out writes the whole result map.
           A baseline run of the UNMUTATED copy is made before and after the mutants; a kill counts only between two
@@ -30,6 +33,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -52,8 +56,8 @@ MUT = [
     ("R04", G, "        fcntl.flock(self.f, fcntl.LOCK_EX)\n", "        pass\n", "ledger: lock is a no-op", ""),
     ("R05", H, "            n = min(want, self.cfg.agent_max_calls[name] - made)\n", "            n = want\n",
      "harness: per-agent maximum call count ignored", "n = min(want, spec.get(\"max_repeats\", want))"),
-    ("R06", H, "                os.killpg(pgid, signal.SIGKILL)\n", "                pass\n",
-     "harness: timeout/cancel does not kill the process group", "os.killpg(pgid, 9)"),
+    ("R06", H, "                os.killpg(pgid, signal.SIGKILL)\n", "                pass\n",  # killpg-gate:allow mutation anchor text for the harness call, not a call
+     "harness: timeout/cancel does not kill the process group", "os.killpg(pgid, 9)"),  # killpg-gate:allow mutation anchor text for the harness call, not a call
     ("R07", G, "        self.evidence_base = assert_outside_repo(eb)\n", "        self.evidence_base = pathlib.Path(eb)\n",
      "config: evidence base (and ledger) may live inside the repo", "self.ledger_path = G.assert_outside_repo(a.ledger)"),
     ("R08", M, "                window.check(now(), reserve_s=timeout + 10)\n", "                pass\n",
@@ -320,22 +324,39 @@ def run(workdir: pathlib.Path, sandbox: list[str], only: set[str], jobs: int) ->
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--workdir", required=True)
-    ap.add_argument("--sandbox", default="")
+    ap.add_argument("--workdir")
+    ap.add_argument("--sandbox")
     ap.add_argument("--out")
     ap.add_argument("--jobs", type=int, default=1, help="mutants run in parallel (each in its own copy)")
     ap.add_argument("ids", nargs="*")
     a = ap.parse_args()
-    wd = pathlib.Path(a.workdir).resolve()
+    if a.workdir:
+        return mutate(a, pathlib.Path(a.workdir).resolve())
+    # our own directory, chosen and removed by scripts/lib/scratch_root.py (passwd-home predicate, free-space floor, byte budget, 12.9)
+    sys.path.insert(0, str(REPO / "scripts" / "lib"))
+    sys.dont_write_bytecode = True
+    import scratch_root
+    made = scratch_root.make_or_exit("lhm_", 1 << 29, skip_undeclared=True)
+    try:
+        return mutate(a, pathlib.Path(made).resolve())
+    finally:
+        scratch_root.remove(made)
+
+
+def mutate(a: argparse.Namespace, wd: pathlib.Path) -> int:
     if wd == REPO or REPO in wd.parents:
         print("refused: --workdir must be outside the repository", file=sys.stderr)
         return 64
-    if not a.sandbox:  # P3: a mutant that disables a live refusal must never reach the real window state
-        print("refused: --sandbox is required (e.g. tests/testing/hermetic_sandbox.sh --tmpdir D --hits F --)",
+    wd.mkdir(parents=True, exist_ok=True)
+    if a.sandbox is None:
+        sb = ["bash", str(REPO / "tests/testing/fixtures/hermetic_sandbox.sh"), "--tmpdir", str(wd / "tmp"),
+              "--hits", str(wd / "hits/hits.log"), "--"]
+    else:
+        sb = a.sandbox.split()
+    if not sb:  # P3: a mutant that disables a live refusal must never reach the real window state
+        print("refused: --sandbox is required (e.g. tests/testing/fixtures/hermetic_sandbox.sh --tmpdir D --hits F --)",
               file=sys.stderr)
         return 64
-    wd.mkdir(parents=True, exist_ok=True)
-    sb = a.sandbox.split()
     # N2: a kill counts only between two GREEN baselines of the unmutated tree (same copy procedure, same sandbox)
     before = baseline(wd, sb, "before")
     if before["status"] != "GREEN":

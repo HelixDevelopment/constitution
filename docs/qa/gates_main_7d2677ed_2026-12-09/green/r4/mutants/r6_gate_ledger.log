@@ -1,0 +1,12 @@
+mut_GLM1.sh test_old rc=0
+mut_GLM1.sh test_new rc=1
+mut_GLM2.sh test_old rc=0
+mut_GLM2.sh test_new rc=1
+mut_GLM3.sh test_old rc=0
+mut_GLM3.sh test_new rc=1
+mut_GLM4.sh test_old rc=0
+mut_GLM4.sh test_new rc=1
+mut_GLM5.sh test_old rc=0
+mut_GLM5.sh test_new rc=1
+mut_GLR1.sh test_old rc=0
+mut_GLR1.sh test_new rc=1

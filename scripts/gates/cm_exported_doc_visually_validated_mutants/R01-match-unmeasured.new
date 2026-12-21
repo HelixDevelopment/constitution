@@ -1,0 +1,1 @@
+| grep -Fx -- "$want" >/dev/null && return 6 || echo no ;;

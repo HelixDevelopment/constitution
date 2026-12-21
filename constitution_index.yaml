@@ -1,9 +1,9 @@
 schema_version: 1
-generated_at: '2026-12-09T00:20:26.465977+00:00'
+generated_at: '2026-12-19T13:55:35.623900+00:00'
 generated_from:
   source: constitution/Constitution.md
-  commit: 48a65047f8eeffa073f161b382fe3106e91e3f8f
-  source_sha256: 8ed59d04f0163a011934ce30472d5b6a90798fed0c4a793f997ea2789f23ab69
+  commit: 32e9ed3cd0e96e88e0264a07ea776e470a9ba2ed
+  source_sha256: 29ef310e8a1482f640aacf3630f44aab124888fbb2b7306850e513e835c6a597
 groups:
 - name: anti-bluff-and-evidence
   path: constitution/groups/anti-bluff-and-evidence.md
@@ -2996,6 +2996,7 @@ anchors:
   - 11.4.5
   - 11.4.50
   - 11.4.6
+  - 11.4.66
   - 11.4.69
 - id: 11.4.135
   title: — Standing regression-guard suite + every-fixed-defect-gets-a-permanent-regression-test
@@ -7255,10 +7256,15 @@ anchors:
   - '1.1'
   - 11.4.101
   - 11.4.102
+  - 11.4.108
   - 11.4.115
+  - 11.4.116
+  - 11.4.122
   - 11.4.125
   - 11.4.126
+  - 11.4.129
   - 11.4.134
+  - 11.4.135
   - 11.4.142
   - 11.4.148
   - 11.4.17
@@ -7286,7 +7292,10 @@ anchors:
   - 11.4.267
   - 11.4.271
   - 11.4.276
+  - 11.4.287
   - 11.4.288
+  - 11.4.290
+  - 11.4.302
   - 11.4.35
   - 11.4.40
   - 11.4.6
@@ -7294,6 +7303,9 @@ anchors:
   - 11.4.93
   - 11.4.97
   - 11.4.99
+  - '12.12'
+  - '12.6'
+  - '9.2'
 - id: 11.4.277
   title: '— llmctl model validation gate: every model run through llmctl (Vision included)
     by a project or any of its components / services / submodules (recursively) passes

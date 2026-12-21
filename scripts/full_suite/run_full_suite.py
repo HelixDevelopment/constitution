@@ -1310,6 +1310,8 @@ class Model:
                 self.pos = saved
             return None
         base = os.path.basename(w)
+        if base == "bwrap":
+            return self.exec_bwrap(argv[1:], definite)
         if base in ("bash", "sh", "dash", "python3", "python"):
             py = base.startswith("python")
             rest = argv[1:]
@@ -1336,6 +1338,8 @@ class Model:
                             self.pos = saved
                     return None
                 if py and o == "-m":
+                    if rest[1:2] == ["unittest"]:
+                        self.record_unittest(rest[2:], definite)
                     return None
                 if o == "-" or o == "--":
                     if o == "-":
@@ -1356,6 +1360,59 @@ class Model:
         if "/" in w and os.path.isfile(self.absp(w)):
             self.record(w, definite, self.invoked)
         return None
+
+    def exec_bwrap(self, rest, definite):
+        """`bwrap OPTIONS... COMMAND`: model COMMAND, in the --chdir directory when one is given. An option whose
+        arity is not listed here makes the command unreadable, so nothing is recorded (fail closed)."""
+        chdir = None
+        while rest and rest[0] is not None and rest[0].startswith("--"):
+            o = rest[0]
+            if o == "--":
+                rest = rest[1:]
+                break
+            n = BWRAP_ARITY.get(o)
+            if n is None or len(rest) <= n:
+                self.unknown += 1
+                return None
+            if o == "--chdir":
+                if rest[1] is None:
+                    self.unknown += 1
+                    return None
+                chdir = rest[1]
+            rest = rest[1 + n :]
+        if not rest:
+            return None
+        saved = self.cwd
+        if chdir is not None:
+            self.cwd = self.absp(chdir)
+        try:
+            return self.exec_argv(rest, definite)
+        finally:
+            self.cwd = saved
+
+    def record_unittest(self, args, definite):
+        """`python -m unittest a.b.Class.test path/x.py`: record the test files named. `discover` and option
+        values name no file; a dotted name is the longest prefix that is a .py file under the current directory."""
+        skip = False
+        for a in args:
+            if skip:
+                skip = False
+            elif a is None:
+                self.unknown += 1
+            elif a == "discover":
+                return
+            elif a.startswith("-"):
+                skip = a == "-k"
+            elif a.endswith(".py"):
+                if os.path.isfile(self.absp(a)):
+                    self.record(a, definite, self.invoked)
+            else:
+                parts = a.split(".")
+                for n in range(len(parts), 0, -1):
+                    f = os.path.join(*parts[:n]) + ".py" if all(parts[:n]) else None
+                    if f and os.path.isfile(self.absp(f)):
+                        self.record(f, definite, self.invoked)
+                        break
 
     def _cons(self, v, fn, *a):
         saved = self.consumed
@@ -1614,6 +1671,18 @@ class Model:
                 raise
         finally:
             self.depth -= 1
+
+
+# bwrap options the shell model can step over, with the number of values each takes
+BWRAP_ARITY = {
+    **dict.fromkeys(
+        ("--unshare-all", "--unshare-user", "--unshare-ipc", "--unshare-pid", "--unshare-net", "--unshare-uts",
+         "--unshare-cgroup", "--share-net", "--die-with-parent", "--new-session", "--clearenv", "--as-pid-1"), 0),
+    **dict.fromkeys(("--chdir", "--dev", "--proc", "--tmpfs", "--dir", "--unsetenv", "--hostname", "--uid", "--gid",
+                     "--remount-ro", "--mqueue"), 1),
+    **dict.fromkeys(("--ro-bind", "--ro-bind-try", "--bind", "--bind-try", "--dev-bind", "--dev-bind-try",
+                     "--symlink", "--setenv", "--chmod", "--file", "--bind-data", "--ro-bind-data"), 2),
+}
 
 
 def _strip(b, op, pat):
@@ -4437,6 +4506,11 @@ def killpg_checked(pgid, sig):
 
 
 ENV_BASE = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "TZ")
+# Work-data DECLARATION names (review R4-2): where scripts/lib/scratch_root.sh may put a checkout copy. They are host configuration, not
+# secrets and not behaviour switches, and without them a unit that needs a copy cannot find the declared location. Allowlisted by
+# name; the values reach the unit unchanged. For a DECLARED root the library refuses /tmp, a relative path and the checkout (except .helix/work);
+# a declared root under the passwd home is accepted by design (the declaration is the consent). See docs/scripts/scratch_root.md.
+ENV_WORK = ("HELIX_WORK_DIR", "HELIX_WORK_DIR_FILE", "HELIX_WORK_VOLUMES")
 
 
 def unit_env_path():
@@ -4444,7 +4518,7 @@ def unit_env_path():
 
 
 def unit_env(home, token, runner, extras, gomodcache, gocache):
-    env = {k: os.environ[k] for k in ENV_BASE if k in os.environ}
+    env = {k: os.environ[k] for k in ENV_BASE + ENV_WORK if k in os.environ}
     env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
     for k in extras:
         if k in os.environ:

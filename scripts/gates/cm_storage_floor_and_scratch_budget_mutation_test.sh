@@ -232,6 +232,17 @@ else
 fi
 chmod 644 "$D/Constitution.md"
 
+# F5/F6 (review hdr_s4): the percentage-floor overflow bound is 2^63/pct for the declared percentage, not the worst case of 99. A df shim reporting a
+# 1e17-byte volume (above 2^63/99, below 2^63/5) must give the exact floor 5e15 and the gate must PASS; with the library bound back at 2^63/99 the library
+# refuses that volume while the gate's oracle expects a value, so the gate FAILs.
+SHIM="$W/dfshim"; mkdir -p "$SHIM"
+printf '#!/bin/sh\nfor a in "$@"; do case "$a" in --output=size) echo Size; echo 100000000000000000; exit 0;; esac; done\nexec /usr/bin/df "$@"\n' >"$SHIM/df"; chmod +x "$SHIM/df"
+D="$(fixture f5-big)"
+expect_env 0 "F5 golden-FALSE: a 1e17-byte volume with a 5% floor gives the exact floor, no false FAIL" "$D" PATH "$SHIM:$PATH"
+D="$(fixture f5-mut)"
+mutate "$D/scripts/lib/storage_budget.sh" '9223372036854775807 / pct ))' '9223372036854775807 / 99 ))'
+expect_env 1 "M-F5 killed: with the library bound back at 2^63/99, a 1e17-byte volume false-FAILs the oracle" "$D" PATH "$SHIM:$PATH"
+
 printf 'total: PASS=%s FAIL=%s SKIP=%s\n' "$PASS" "$FAIL" "$SKIP"
 [ "$FAIL" -eq 0 ] || exit 1
 exit 0

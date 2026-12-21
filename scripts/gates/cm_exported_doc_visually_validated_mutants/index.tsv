@@ -1,0 +1,75 @@
+# name	probe	description (each mutant = NAME.old replaced by NAME.new, once, in the gate; the probe must change the outcome)
+R01-noent	entity	entity fold dropped from the normaliser
+R02-notag	code	tag strip dropped from the normaliser
+R51-nodigit	digit	digits dropped from the normaliser
+R13-htmlgt	htmlfloor	HTML byte floor -ge to -gt
+R14-pdfgt	pdffloor	PDF byte floor -ge to -gt
+R08-nopipefail	walkfail	pipefail dropped
+R09-walkerr	walkfail	walk failure no longer BLIND
+V8-walk-partial	walkfail	walk failure tolerated (status ignored)
+R33-qawide	qareports	fence docs/qa/ widened to docs/qa*
+R34-gitwide	github	fence .git/ widened to .git*
+R15-emptyfloor	emptyfloor	empty --min-bytes accepted
+R12-more20	more20	'... and K more' from 20 defects
+R06-traps	termwalk	creation-time traps left in place after the scratch exists
+V7-term-ignored-walk	termwalk	TERM ignored after the scratch exists
+R43-swallow	termcreate	flag check after the traps are reset dropped
+V1-scratch-blind	scratchdefect	scratch-file failure BLIND from inside the loop (the round-5 defect)
+V2-pdfchecked	pdfchecked	PDF-CHECKED counter never incremented
+V4-keepname	otherdir	a failed mkdir no longer clears needle_dir (cleanup deletes another party's entry)
+V5-anyhash	h2first	H1 taken from the first line starting with #
+V6-pdf-trusts-html	pdftrust	PDF arm accepted when the HTML twin carries the H1
+N3-asciionly	nonascii	normaliser drops every non-ASCII byte again
+N4-shiftguard	shift	a missing value after --root is not refused
+N5-childtrap	groupterm	the creating child no longer ignores HUP INT TERM
+TRP1-lateexittrap	termtrap	exit trap armed after the creation-time handlers are cleared (a TERM in that window leaves the scratch directory; the round-5 'equivalent' that is not)
+X01-setext-off	f_setext	setext H1 no longer read
+X02-frontmatter-off	f_fm	front matter no longer skipped
+X03-fence-off	f_fence	fenced code lines no longer skipped
+X04-tab-off	f_tab	'#<TAB>' H1 no longer read
+X05-indent-any	f_indent	any indentation accepted for an ATX H1
+X06-minbytes-noguard	shift2	--min-bytes shift guard removed (the gate hangs)
+X10-genpunct-fold-off	entity	UTF-8 punctuation fold dropped
+X11-fm-dots-off	f_fmdots	front matter closed only by ---
+X12-numeric-entity-off	f_nument	numeric entities no longer folded
+X13-h1-all-headings	f_second	every # heading taken as the H1 (false PASS)
+X14-control-substring-h1	otherdoc	HTML identity by substring
+C1-crlf-off	f_crlf	CRLF not stripped in h1_of
+F1-fence-anyclose	f_fencemix	a fence closes on any fence line
+P5-pdf-nojoin	e_long	words of a PDF layout block not joined into one string
+RB08-fence-unindent	f_fenceind	an indented fence opener no longer recognised (reviewer mutant RB08)
+RB10-fm-anywhere	f_fmanywhere	front matter opened by a --- anywhere before the first heading (reviewer mutant RB10)
+N6-pdfwhole	e_wrapsib	PDF compared by searching the phrase anywhere inside the first largest block (a longer sibling title accepted)
+RB04-pdf-blockprefix	e_wrapsib	PDF block accepted when the H1 is only a prefix of it (reviewer mutant RB04)
+P2-stem-not-skipped	e_samename_pdf	the title-metadata block of the PDF is never skipped for matching
+P4-pdf-leadwindow	e_notice	PDF identity searched only in the first 2 blocks (a lead window)
+P6-pdf-noheight	e_bodyfirst	PDF identity taken from any block, not the largest type (a body cell equal to the H1)
+P7-pdf-firstblock-only	e_fm	PDF identity taken only from the first block after the title block (material above the H1 breaks a correct twin)
+RM01-pages1	e_page2	PDF window narrowed to page 1 (reviewer mutant RM01)
+RM03-halfsize	e_h2only	largest-type rule relaxed to half the largest type (reviewer mutant RM03)
+RM05-stem-anywhere	e_ok	every block equal to the file stem is skipped, not only the title block (reviewer mutant RM05)
+RM06-stem-raw	e_h2only	file stem compared un-normalised (reviewer mutant RM06)
+RM07-top-without-title	e_h2only	the largest type is measured without the title-metadata block (reviewer mutant RM07 and finding C-2, restated for the new matcher)
+RM09-flow-unit	e_long	layout unit is the flow, not the block (reviewer mutant RM09)
+RM10-ymax-height	e_bodyblock	block height read as the line yMax position (reviewer mutant RM10)
+RM11-ok-without-top	e_h2only	largest-type rule waived for three blocks or fewer (reviewer mutant RM11)
+RV1-skip-stem-only	e_cjkstem	stem-only skip: a multi-block title set in the largest type is not skipped (reviewer mutant RV1; CJK stem, exporter title block differs)
+RV2-stem-firstword	e_multistem	the stem is cut to its first word (reviewer mutant RV2; two-word stem, same-name other document)
+RV5-pdf-any-top	e_laterh1_pdf	any largest-type block may carry the identity (reviewer mutant RV5, the round-3 C-1 regression restored)
+D1-paronly-top	e_paronly	the largest type is measured without the title block when there are several blocks (fix round 5: pins e_paronly)
+D1-lateh1-pages9	e_lateh1	PDF window widened to nine pages (fix round 5: pins e_lateh1, an H1 on page 3)
+D1-pdfsub-anywhere	pdfsub	PDF compared by searching the phrase anywhere inside the first largest block (fix round 5: pins pdfsub)
+H1-rc3-as-yes	f_unterm	helper exit 3 (no non-title h1) read as a match
+H2-unm-ignored	htmlpy	an unmeasured HTML arm no longer feeds the unmeasured input of decide()
+H3-override-falls-through	htmlpy	an unusable CMXDVV_HTML_PYTHON falls through to the next candidate
+H4-multiline-accepted	htmlmulti	a helper answer of more than one line is accepted
+H5-twin-uses-norm	htmltext	the twin identity is tag-stripped and entity-folded again (norm instead of norm_text)
+F1-ambient-honoured	htmlambient	CMXDVV_HTML_PYTHON is read straight from the ambient environment (no test-mode guard): a shim interpreter decides the verdict
+R01-match-unmeasured	entity	a twin whose H1 matches is reported unmeasured (rc 6) instead of a match
+R02-no-vmem-cap	htmlvmem	the HTML helper runs without the address-space cap
+R03-no-helper-timeout	htmlhang	the HTML helper runs without the time limit
+R04-no-basename-check	htmlbasename	the interpreter name check (python3 / python3.N after readlink) is dropped
+R05-selfcheck-ignored	htmlselfcheck	the helper self-check exit status is ignored
+F10-selfcheck-line-ignored	htmlselfsilent	the self-check must exit 0 but its `selfcheck ok` line is no longer required
+D7-import-unchecked	htmlimport	the `import tinyhtml5` check of a candidate interpreter is dropped
+D7-minor-rejected	htmlpy311	a python3.N interpreter name is no longer accepted

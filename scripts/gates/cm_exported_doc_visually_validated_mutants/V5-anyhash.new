@@ -1,0 +1,1 @@
+/^#/ { sub(/^#+ */, ""); print; found=1; exit }

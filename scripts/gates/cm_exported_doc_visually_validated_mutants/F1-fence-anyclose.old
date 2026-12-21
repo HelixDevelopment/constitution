@@ -1,0 +1,1 @@
+            else if (c == fc && length(tok) >= fl && substr($0, RSTART + RLENGTH) ~ /^[ \t]*$/) fence = 0

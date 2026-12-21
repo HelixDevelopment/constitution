@@ -90,7 +90,11 @@ PLAIN_SECTION_RE = re.compile(r"^##[ \t]+Plain-language summary[ \t]*$", re.IGNO
 EVENT_HEADING_RE = re.compile(r"^##[ \t]+(?P<stamp>20\d{2}-\d{2}-\d{2}[T0-9:.Z+-]*)[ \t]*[—-]?[ \t]*(?P<rest>.*)$")
 HEADER_ROW_RE = re.compile(r"^\|[ \t]*(?P<key>[A-Za-z][A-Za-z /-]{1,40})[ \t]*\|[ \t]*(?P<value>.*?)[ \t]*\|[ \t]*$")
 ANCHOR_RE = re.compile(r"§[ \t]?(?:\d+(?:\.\d+)+(?:\([A-Za-z0-9]+\))?|\d+)")
-GATE_RE = re.compile(r"\bCM-[A-Z0-9]+(?:-[A-Z0-9]+)*\b")
+# The one CM-* name boundary of scripts/lib/gate_name_boundary.sh (both sides, and a printf escape `\t` `\n` `\r` before
+# a name), written out because this file is also run as a lone copy; scripts/fastcycle/tests/test_gate_token_boundary.sh pins them equal.
+GATE_RE = re.compile(
+    r"(?:(?<![A-Za-z0-9_-])|(?<=\\[nrt]))CM-[A-Z0-9]+(?:-[A-Z0-9]+)*(?![A-Za-z0-9_]|-[A-Za-z0-9_-])"
+)
 COMMIT_RE = re.compile(r"\b[0-9a-f]{7,40}\b")
 PATH_RE = re.compile(r"\b(?:docs|scripts|tests|config|constitution)/[A-Za-z0-9._/-]+\b")
 TICK_RE = re.compile(r"`([^`]+)`")

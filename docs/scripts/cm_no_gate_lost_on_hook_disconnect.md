@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T20:59:50Z |
+| Last modified | 2026-12-17T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -50,6 +50,17 @@ Exit codes: `0` PASS · `1` FAIL · `2` BLIND (hook unreadable / the check extra
 lost) · `64` usage.
 
 ## Edge cases
+- **Declared boundary: echo, printf and heredoc carriers count as kept.** A line such as
+  `echo "skipping $ROOT/scripts/gates/x.sh"` or a heredoc body that mentions the path is
+  matched by text, so it satisfies the "script runs it" leg (probes L7, L9, L31 of review gm_s3).
+  Telling a mention from a run needs a shell parser; the gate does not have one. Review catches it.
+- **Declared boundary: `..` segments are not folded.** `"$ROOT"/other/../scripts/gates/x.sh` is
+  reported LOST although it names the same file (probe L29): a refusal, the safe direction.
+  Write the plain path. `./` segments after a root form are folded: `"$ROOT"/./scripts/gates/x.sh`
+  is kept (probe L27, fixed in round 4), while `other/./scripts/gates/x.sh` is another file.
+- **Whole names only.** A `CM-` gate id is matched as a whole name, by the boundary rule of
+  `scripts/lib/gate_name_boundary.sh`: `CM-FOO` in the hook is not covered by `CM-FOO-BAR` or `CM-FOO_x`
+  in the script or in a deferral record, and a name written right after a `\t`, `\n` or `\r` escape is seen.
 - **A check named only inside a comment does NOT count as relocated.** Measured during construction:
   a raw substring match let `# DEFERRED: scripts/gates/cm_beta.sh` satisfy the "script runs it" leg,
   so a target-less deferral passed. The relocation leg now reads non-comment lines only, and the

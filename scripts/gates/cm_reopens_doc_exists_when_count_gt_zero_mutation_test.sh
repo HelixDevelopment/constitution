@@ -105,6 +105,29 @@ rc="$(run_gate --root "$R")"
     || bad "G4 mutation: a wrong-item document exited ${rc}, expected 1"
 grep -q "WRONG-ITEM.*RB-100" "$WORK/out.txt" && ok "G4 names the class (WRONG-ITEM)" || bad "G4 did not name WRONG-ITEM"
 
+# ── G4b-G4f the id is matched as a WHOLE id, never a substring (review r4 of vehicle/gates-main, §11.4.276(C)) ──
+for pair in "G4b:RB-1000" "G4c:XRB-100" "G4d:ZRB-1009"; do
+    g="${pair%%:*}"; named="${pair#*:}"
+    R="$WORK/$g"; make_root "$R" RB-100; write_doc "$R" RB-100 "$named"
+    rc="$(run_gate --root "$R")"
+    [ "$rc" = 1 ] && grep -q "WRONG-ITEM.*RB-100" "$WORK/out.txt" \
+        && ok "$g mutation: a document naming only $named never names RB-100 => exit 1, WRONG-ITEM" \
+        || bad "$g mutation: a document naming only $named exited ${rc} (expected 1 with WRONG-ITEM RB-100) — id matched as a substring"
+done
+# an id containing an ERE metacharacter is matched literally: RB-1.0's document naming only RB-100 is WRONG-ITEM
+R="$WORK/g4e"; make_root "$R" RB-1.0; write_doc "$R" RB-1.0 RB-100
+rc="$(run_gate --root "$R")"
+[ "$rc" = 1 ] && grep -q "WRONG-ITEM.*RB-1\.0" "$WORK/out.txt" \
+    && ok "G4e mutation: RB-1.0's document naming only RB-100 => exit 1, WRONG-ITEM (metacharacter literal)" \
+    || bad "G4e mutation: RB-1.0's document naming only RB-100 exited ${rc} (expected 1 with WRONG-ITEM RB-1.0)"
+# negative (the §11.4.201(1) guard): the id written only between punctuation, never beside a space or a line edge,
+# still names the item (a boundary narrowed to spaces and line edges would refuse it)
+R="$WORK/g4f"; make_root "$R" RB-100; mkdir -p "$R/docs/issues/RB-100"
+{ echo "# Reopen history"; echo; for i in $(seq 1 40); do echo "cycle detail $i"; done; printf 'see (RB-100).\n[RB-100]:'; } > "$R/docs/issues/RB-100/Reopens.md"
+rc="$(run_gate --root "$R")"
+[ "$rc" = 0 ] && ok "G4f negative: RB-100 written only as '(RB-100).' and '[RB-100]:' still names the item => exit 0" \
+    || bad "G4f negative: a document naming '(RB-100).' and '[RB-100]:' exited ${rc}, expected 0 — false-positive refusal"
+
 # ── G5 no reopens at all is a MEASURED zero, not a skip ────────────────────
 R="$WORK/g5"; make_root "$R"
 rc="$(run_gate --root "$R")"

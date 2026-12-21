@@ -1,5 +1,8 @@
 # Kimi Code live matrix: structural round 4
 
+**Revision:** 1
+**Last modified:** 2026-12-18T05:23:23Z
+
 | Field | Value |
 | --- | --- |
 | Vehicle | `wt-kimi-matrix2`, branch `vehicle/kimi-live-matrix2`, new commit on `782b5058` (round 3) |

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Hermetic logic suite for tests/agents/pi/pi_live_matrix.py (review pi2 r1 findings RC1-RC10, H). UNIT-CLASS: no real pi,
+"""Hermetic logic suite for tests/agents/pi/fixtures/pi_live_matrix.py (review pi2 r1 findings RC1-RC10, H). UNIT-CLASS: no real pi,
 no model call, no network.
 
 Most cases run the harness as a subprocess through its REAL entry point and its REAL bubblewrap sandbox, with test doubles
-(tests/agents/pi/hermetic/: a fake pi CLI, a fake pi startup helper, a fake MCP resolver, a fake package dir) standing in for
+(tests/agents/pi/hermetic/ and fixtures/fake_pi.py: a fake pi CLI, a fake pi startup helper, a fake MCP resolver, a fake package dir) standing in for
 pi. A PASS here proves the harness's decision logic, its sandbox self-proof, its verdict channel and its write boundary; it
 proves NOTHING about pi (§11.4.289). The live run against the real pi is owed to an operator-approved window.
 
@@ -17,7 +17,7 @@ on a module loaded from the harness under test.
 Never sets HOME, never reads ~/.pi or ~/.config. Fixtures live under the temp root; two cases name a path inside the home
 directory that must NEVER exist on the real disk (a would-be agent dir, a would-be symlink): the harness's home overlay keeps
 them out, and the cases FAIL (and do not delete anything in home) if they ever appear.
-usage: test_pi_live_matrix_logic.py [--harness <pi_live_matrix.py>] [--only NAME ...] [--skip NAME ...] [--failfast] [--list]
+usage: test_pi_live_matrix_logic.py [--harness <fixtures/pi_live_matrix.py>] [--only NAME ...] [--skip NAME ...] [--failfast] [--list]
 Exit: 0 every selected case passed | 1 a case failed | 2 the suite could not set up.
 """
 import os as _ge_os  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
@@ -162,7 +162,7 @@ class Ctx:
 
     def env(self, world, version="1.8.0", agent=None, path=None, env_extra=None):
         env = {k: v for k, v in os.environ.items() if k not in CLEAN_ENV and not SECRET_RX.search(k)}
-        env.update(PI_MATRIX_PI_BIN=str(FAKE / "fake_pi.py"), PI_PACKAGE_DIR=str(self.pkg(version)), PI_AGENT_DIR=str(agent or self.agent),
+        env.update(PI_MATRIX_PI_BIN=str(HERE / "fixtures" / "fake_pi.py"), PI_PACKAGE_DIR=str(self.pkg(version)), PI_AGENT_DIR=str(agent or self.agent),
                    PI_MATRIX_CWD=str(self.cwd), PI_MATRIX_STARTUP_HELPER=str(FAKE / "fake_pi_startup.mjs"),
                    PI_MATRIX_MCP_HELPER=str(FAKE / "fake_mcp_resolve.mjs"), PI_FAKE_WORLD=str(world))
         if path is not None:
@@ -903,7 +903,7 @@ def _(c):
 
 @case("P_census_zero_undocumented_members")
 def _(c):
-    r = subprocess.run([sys.executable, "-I", str(HERE / "pi_decision_census.py"), str(pathlib.Path(c.h).parent)], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-I", str(HERE / "fixtures" / "pi_decision_census.py"), str(pathlib.Path(c.h).parent.parent)], capture_output=True, text=True)
     expect(r.returncode == 0, "census rc %s: %s" % (r.returncode, r.stdout[-600:]))
 
 
@@ -953,7 +953,7 @@ def rm_tmp_child(base, prefix="pi_logic_"):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--harness", default=str(HERE / "pi_live_matrix.py"))
+    ap.add_argument("--harness", default=str(HERE / "fixtures" / "pi_live_matrix.py"))
     ap.add_argument("--only", action="append")
     ap.add_argument("--skip", action="append")
     ap.add_argument("--failfast", action="store_true")

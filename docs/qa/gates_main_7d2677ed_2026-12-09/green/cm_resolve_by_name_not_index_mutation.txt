@@ -1,0 +1,15 @@
+# GREEN: paired mutation test after fix, 2026-12-09T17:36:06Z
+  ✅ G1 golden-good: list-only + serial-resolved selection => exit 0
+  ✅ G2 mutation: position 1 of the device list => exit 1
+  ✅ G2 names the offending file (tailhead.sh)
+  ✅ G3 mutation: `sed -n '2p'` over the enumeration => exit 1
+  ✅ G4 mutation: `awk 'NR==2'` over the enumeration => exit 1
+  ✅ G5 mutation: a python positional index over an enumeration result => exit 1 (the gate scans .py too)
+  ✅ G6 empty tree: exit 2 (BLIND), never a vacuous PASS
+  ✅ G7 golden-FALSE: the pattern only in the gate's own two carrier files => exit 0
+  ✅ G8 mutation: the same text at a sibling path => exit 1 (exclusion is exact)
+  ✅ L1 live: the real repository PASSes (0 positional target selections)
+  ✅ M1 gate mutant killed: removing the selector match trips the gate's own C0 control needle (exit 2 BLIND)
+----------------------------------------------------------------------
+SUMMARY PASS pass=11 fail=0
+exit=0

@@ -12,7 +12,8 @@ Usage:
         --print         write to stdout (default when --out-dir is absent)
 
 What is emitted (all of it derived from git, none of it invented):
-    * the tag, its commit, its date and the previous tag in the same version line;
+    * the tag, its commit, its date and the previous tag in the same version line (the tag's text before
+      its first digit, matched with `git describe --match`; a tag with no digit is not scoped);
     * totals: commits in the range, files changed, insertions, deletions;
     * commits grouped by conventional-commit type, each with its short hash and subject;
     * an EXHAUSTIVE appendix listing every commit in range (subject + short hash + author date);
@@ -57,16 +58,36 @@ def tag_exists(repo, tag):
     return git(repo, "rev-parse", "-q", "--verify", f"refs/tags/{tag}", check=False).strip() != ""
 
 
+def _glob_escape(text):
+    """Escape the wildmatch metacharacters of git's --match pattern."""
+    return re.sub(r"([\\*?\[])", r"\\\1", text)
+
+
+def _line_match(tag):
+    """`--match` arguments restricting `describe` to the tag's own release line.
+
+    The line is the text of the tag before its first digit (`helixconstitution-v` for
+    `helixconstitution-v74-pre-2`). Without it any nearer ancestor tag (a `backup/*` snapshot, another
+    project's prefix) was named the previous release (review O-3, CON-PENDING-V74-PRE-N). A tag with no digit has no
+    version line and keeps the unscoped lookup.
+    """
+    m = re.match(r"^([^0-9]*)[0-9]", tag)
+    if not m:
+        return []
+    return ["--match", _glob_escape(m.group(1)) + "[0-9]*"]
+
+
 def previous_tag(repo, end, tag):
-    """The nearest ancestor tag that is not the tag being documented.
+    """The nearest ancestor tag of the same release line that is not the tag being documented.
 
     When documenting a tag from HEAD *after* the tag was created, `describe <end>^` resolves to that very
     tag, which yields a one-commit "release". Step back past it (measured 2026-12-04: v73.8's log claimed
     "previous release: v73.8" and a range of 1 commit).
     """
-    out = git(repo, "describe", "--abbrev=0", "--tags", f"{end}^", check=False).strip()
+    match = _line_match(tag)
+    out = git(repo, "describe", "--abbrev=0", "--tags", *match, f"{end}^", check=False).strip()
     if out and out == tag:
-        out = git(repo, "describe", "--abbrev=0", "--tags", f"{out}^", check=False).strip()
+        out = git(repo, "describe", "--abbrev=0", "--tags", *match, f"{out}^", check=False).strip()
     return out or None
 
 

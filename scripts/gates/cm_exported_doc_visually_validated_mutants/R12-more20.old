@@ -1,0 +1,1 @@
+[ "$n_fail" -gt 20 ] && echo

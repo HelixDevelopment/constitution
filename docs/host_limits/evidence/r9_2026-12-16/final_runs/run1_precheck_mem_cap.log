@@ -1,0 +1,63 @@
+# run 1 precheck_mem_cap start 2026-12-18T07:33:08Z head 51f57a9ebed4b7de5cc6a3a9bdd01c7367709861 dirty=0 loadavg 23.65 28.62 28.14 13/1519 2704909
+# command: python3 scripts/fastcycle/tests/test_precheck_mem_cap_host_adaptive.py
+ok   weak 4 GiB host -> 60% = 2457 MiB
+ok   30 GiB host -> capped at 8192
+ok   1 TiB host -> capped at 8192
+ok   12 GiB host -> 7372
+ok   tiny 1000 kB host -> floored at 1 MiB, never 0
+ok   live host value in range
+ok   live value never above 60% of live MemTotal
+ok   live call, chain limit 4194304 kB -> 2457 (live MemTotal 31717476)
+ok   live call, chain limit 1048576 kB -> 614 (live MemTotal 31717476)
+ok   live call, chain limit 524288 kB -> 307 (live MemTotal 31717476)
+ok   live call, chain limit 1099511627776 kB -> 8192 (live MemTotal 31717476)
+ok   live call, no chain limit -> 8192
+ok   RP-A chain limit 64 GiB above MemTotal 2 GiB -> 60% of 2 GiB = 1228
+ok   RP-A chain limit 1 GiB below MemTotal 2 GiB -> 614
+ok   chain limit None -> MemTotal 2 GiB -> 1228
+ok   chain limit 8 GiB below MemTotal 64 GiB -> 4915
+ok   RP-B malformed chain value (ValueError) -> refused
+ok   unreadable chain file (OSError) -> refused
+ok   MemTotal not a number (ValueError) -> refused
+ok   no MemTotal line (StopIteration) -> refused
+ok   MemTotal without a value (IndexError) -> refused
+ok   no fixed fallback cap exists any more
+ok   a huge MemTotal is clamped to DEFAULT (8192)
+ok   unreadable MemTotal -> refused, never a number
+ok   cgroup ancestor limit read (4 GiB)
+ok   malformed cgroup limit raises
+ok   unreadable /proc/self/cgroup -> raises, never None (no limit) (review r3 I)
+ok   a v2 line without the cgroup root directory -> raises
+ok   a non-searchable level directory -> raises, never read as no limit
+ok   H: an 18-digit memory.max is accepted
+ok   H: a 19-digit memory.max is refused
+ok   no 0:: line (cgroup v1 only) -> None, exactly
+ok   0:: line with an empty path -> None, exactly
+ok   P-1/P-2 deepest memory.high below its memory.max binds over three limited levels
+ok   property: the gate's chain walk equals the oracle's memory limit on every accepted chain
+ok   property: at least 30 chains compared (the comparison ran)
+ok   N13: the Python walk equals hc_cg_walk's memory limit on every chain both accept
+ok   N13: at least 30 chains compared directly
+ok   N13/F9: a 19-digit memory.max is refused by the Python walk
+ok   N13/F9: a 19-digit memory.max is refused by hc_cg_walk too (rc != 0)
+ok   N13/F9: default_mem_cap_mib refuses on the refused limit
+ok   CLI: a cap above the derived ceiling (100 -> 101) is refused at B1
+ok   CLI: the derived ceiling itself is accepted at B1
+ok   CLI: a lowered cap is accepted at B1
+ok   CLI: 0 is refused at B1
+ok   readiness: an 8192 MiB pack is ready on a smaller verifier (no cross-host false refusal)
+ok   readiness: a cap above the upper clamp is still refused
+ok   readiness: a zero cap is refused
+ok   F1 call site: no option -> the DERIVED cap reaches probe, version and lint, and the evidence
+ok   F1 call site: a given option wins over the derived cap at all three launcher calls
+ok   F1 call site: an option of 0 or None means 'not given' -> derived
+ok   F1 call site: the derived upper ceiling (8192) is handed through unchanged
+ok   F1 call site: a small derived cap (1 MiB floor) is handed through, never raised
+ok   F1 call site: a pack built with this host's derived cap (100) is not stale
+ok   F1 call site: a pack built with the upper clamp on a 100 MiB-derived host is stale (names the memory cap)
+ok   A check_shellcheck: unmeasurable memory -> FAIL verdict, nothing launched
+ok   A CLI: unmeasurable memory -> exit 2, named
+ok   A CLI: unmeasurable memory with an explicit cap -> exit 2, named
+ok   A cache: unmeasurable memory -> the cached pack is stale (names the memory cap)
+precheck mem cap: 0 failed
+# exit=0 end 2026-12-18T07:33:12Z

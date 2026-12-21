@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T01:04:07Z |
+| Last modified | 2026-12-18T12:00:00Z (revision 2: the section "Task: give a test its scratch directory" records the declare-or-BLIND rule of `scripts/lib/scratch_root.sh`); 2026-12-05T01:04:07Z |
 | Status | active; the two libraries are proven by their own tests and by `CM-STORAGE-FLOOR-AND-SCRATCH-BUDGET`, and BOTH have no production caller in this repository — read "Wire it into your entry point" before you rely on either |
 | Status summary | Task-oriented guide for `scripts/lib/helix_work_dir.sh` (§12.9 work-data root) and `scripts/lib/storage_budget.sh` (§12.9 free-space floor, scratch byte budget, no-clone-in-scratch), plus the `disk_tripwire.sh` watcher that guards a writer at run time. Every command below was executed on 2026-12-05; the outputs shown are the real ones. |
 | Authority | `scripts/lib/helix_work_dir.sh`, `scripts/lib/storage_budget.sh`, `scripts/codegraph/disk_tripwire.sh`, `scripts/gates/cm_storage_floor_and_scratch_budget.sh`, `Constitution.md` §12.9 (and §12.6, §12.11, §12.12 as the sibling axes), operator decision D17. No new anchor and no new CM-* token. |
@@ -19,6 +19,7 @@
 - [Task: refuse a build before it fills the disk](#task-refuse-a-build-before-it-fills-the-disk)
 - [Task: read the exit codes without fooling yourself](#task-read-the-exit-codes-without-fooling-yourself)
 - [Task: budget one scratch area, and catch a clone in it](#task-budget-one-scratch-area-and-catch-a-clone-in-it)
+- [Task: give a test its scratch directory](#task-give-a-test-its-scratch-directory)
 - [Task: guard a writer that is already running](#task-guard-a-writer-that-is-already-running)
 - [Task: prove the mechanism still refuses](#task-prove-the-mechanism-still-refuses)
 - [Wire it into your entry point — two gaps you must close in your project](#wire-it-into-your-entry-point-two-gaps-you-must-close-in-your-project)
@@ -192,6 +193,23 @@ free=$(storage_free_bytes /var/lib/build) || exit $?      # bytes, or 3
 used=$(storage_dir_bytes "$SCRATCH")      || exit $?      # bytes, or 3; an absent dir is 0 (a fact, not a miss)
 floor=$(storage_floor_bytes /var/lib/build)               # the declared floor; 2 when you declared none
 ```
+
+## Task: give a test its scratch directory
+
+Tests and runners do not choose their own scratch location; they ask `scripts/lib/scratch_root.sh` (Python: `scripts/lib/scratch_root.py`).
+Reference: [`../scripts/scratch_root.md`](../scripts/scratch_root.md). The rule in one paragraph: a location that, after symlink
+resolution, lies under `/tmp`, under the passwd home or inside the checkout is refused, with no fallback. The only exemption is a
+location you DECLARE as the work-data location, and `/tmp` is never exempt. So on a host whose temp directory is under the home, you
+must declare one, or the library stops with exit 2 (BLIND) and says what to set:
+
+```bash
+export HELIX_WORK_DIR=/path/on/a/big/volume      # or HELIX_WORK_DIR_FILE=<file whose first line is the path>, or HELIX_WORK_VOLUMES=a:b
+export STORAGE_FLOOR_MIN_BYTES=21474836480       # already the committed default in config/scratch_work.conf
+```
+
+A checkout copy (a clone, a worktree) always goes to `<work>/copies` and never to TMPDIR (§12.9 rule 3). Under the full-suite runner
+the three `HELIX_WORK_*` names are passed through to every unit by default (see the runner guide, "Isolation"); a unit that finds
+nothing declared reports SKIP with reason `work_dir_undeclared` (exit 77), not FAIL.
 
 ## Task: guard a writer that is already running
 

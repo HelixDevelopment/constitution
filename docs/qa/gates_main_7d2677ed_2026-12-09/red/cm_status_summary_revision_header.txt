@@ -1,0 +1,4 @@
+CM-STATUS-SUMMARY-REVISION-HEADER: FAIL codegraph/Status_Summary.md: no "**Revision:** <int>" in the header block
+CM-STATUS-SUMMARY-REVISION-HEADER: FAIL codegraph/Status_Summary.md: no "**Last modified:** <ISO UTC>" in the header block
+CM-STATUS-SUMMARY-REVISION-HEADER: files_examined=1
+CM-STATUS-SUMMARY-REVISION-HEADER: FAIL

@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 20
-**Last modified:** 2026-12-19
+**Revision:** 21
+**Last modified:** 2026-12-21
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,8 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**42 documents.** (Counted 2026-12-18 with `ls docs/findings/*.md | wc -l` = 43, minus this index: every document
-below is linked once.)
+**54 documents.** (Counted 2026-12-21 after merging `main` 7676d1d9: 55 `.md` files minus this index; each is linked below.)
 
 | Document | What it holds |
 | --- | --- |
@@ -18,6 +17,7 @@ below is linked once.)
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
 | [Efficiency and quality audit — measured, v77](efficiency_audit_v77.md) | 85 commits produced zero closures and zero pushed history — root causes and 4 decidable acceptance conditions. |
+| [Header and manifest gates: follow-ups and open items (2026-12-18)](header_manifest_gates_followups_2026-12-18.md) | CON-678 link, the `doc_revision_bump.sh` trailing-text defect, owed load failures and review observations O1 to O5. |
 | [Generated-artefact churn — causal chains and the single-writer gate](generated_artifacts_churn_2026-12-08.md) | Which of the audit's "generated" files really have a writer, the export-twin churn the audit missed, and the decidable gate that enforces cause-in-the-same-commit. |
 | [GitVerse HTTP 415 — root cause, measured 13 ways](gitverse_415_root_cause.md) | The measured root cause of the GitVerse HTTP 415 response, established by 13 independent probes. |
 | [HelixQA incorporation gap — 6 of 8 `replace` targets missing, and no QA bank runs](helixqa_gap.md) | The `HelixQA` test type (§11.4.27(B)) as incorporated at `submodules/helixqa`: the incorporation gap and the absent bank runs. |
@@ -34,6 +34,8 @@ below is linked once.)
 | [Id allocator: fix round after review r4 of revision 8 (revision 9)](id_allocator_convergence_round9.md) | Review r4 returned NO-GO; revision 9 generates the database-read contract as a cross product of copy sources and read rules, adopts eight reviewer mutants verbatim, keeps non-UTF-8 titles apart and reports a contentless FTS table as CANNOT READ. |
 | [id_allocator, structural replacement v2, round 1](id_allocator_convergence_v2_round1.md) | A reader that returns nothing, or less than the truth, was read as "nothing there". |
 | [id_allocator, decision-point inventory: every place that can hand out an id something else holds (CON-2001)](id_allocator_decision_points.md) | Every decision point of the allocator that can give out a held id, with the test that proves it and the registered mutant that makes it wrong (round 5 of v2). |
+| [id_allocator, answer to review s4 of the structural replacement v2 (CON-2001)](id_allocator_review_s4_fixes.md) | Answers to the s4 review findings of structural replacement v2. |
+| [id_allocator slice 4a, round 6 (round 1 of the third cap): follow-ups](id_allocator_slice4a_round6_followups.md) | Non-blocking follow-ups of round 6. |
 | [id_allocator, follow-ups of review rounds 2 to 5 of v2 (CON-2001)](id_allocator_followups.md) | Non-blocking findings N1 to N10 not fixed in the vehicle; each is UNFILED - owed and must become a tracked item after the allocator lands. |
 | [Id collisions CON-2021..CON-2026 and the stale "next free CON-2021" (UNFILED - owed)](id_collisions_con_2021_2026.md) | Six ids minted twice by two branches after the allocator was written, plus CON-047/381/624/652; to be linked, never renumbered, once the allocator lands. |
 | [Pay-as-you-go default-tier remediation — `CM-PAYG-DEFAULT-CHEAP-TIER` (§11.4.301)](payg_remediation.md) | `scripts/gates/cm_payg_default_cheap_tier.sh` reports 32 of the 70 provider aliases defaulting to a forbidden expensive tier and 6 more untierable, after 7 aliases were cleared by endpoint evidence; every remaining alias has an operator command. |
@@ -41,13 +43,20 @@ below is linked once.)
 | [`release_all.sh --record-retest-evidence` — owed items not yet filed (UNFILED - owed), 2026-12-15](s1_retest_evidence_unfiled_2026-12-15.md) | Two pre-existing record-mode defects from the CON-2022 review round 4 (a failing `git status` read as clean; the log path written into the JSON unescaped) and one index gap, each with no tracker row, held here until the id allocator lands on `main`. |
 | [Phantom clause citations — 6 measured, not 17, not 0](phantom_clause_citations_2026-12-03.md) | The measured count of clause citations that resolve to no defined clause: 6, with the measurement that establishes it. |
 | [Phantom clause citations — per-citation analysis and mechanical repair plan](phantom_clause_citations_analysis.md) | Per-citation analysis of the six phantom citations measured on 2026-12-03, with the mechanical repair plan. |
+| [Release-tag readers — owed items not yet filed (UNFILED - owed), 2026-12-15](release_tag_readers_unfiled_2026-12-15.md) | Owed work from rounds 4 and 5 of the `-pre-N` grammar item: four round-4 items, two tag readers the round-4 inventory missed, the twelve round-5 findings, three surviving reviewer mutants, an id collision, two stale tracker rows and a gap in this index, plus the placeholders for the two operator decisions and the canon amendment, each with no tracker row, held here until the id allocator lands on `main`. |
+| [Dynamic host limits, review r2 — owed items not yet filed (UNFILED - owed), 2026-12-15](dynamic_limits_r2_unfiled_2026-12-15.md) | Three owed items found while fixing review r2 of `vehicle/dynamic-limits`: an unimplemented documented override, cgroup v1 not read, and one preflight branch no fixture can reach. |
 | [v74 wrap-up — owed items not yet filed (UNFILED - owed), 2026-12-09](v74_wrapup_unfiled_items_2026-12-09.md) | Twelve owed items with no tracker row, held here until the id allocator lands on `main`; deduplicated against the main DB. |
 | [Wave-36 gate audit — 18 named, 18 REAL, but the class claim covered only 2 of them](wave_gate_audit_2026-12-03.md) | The wave-36 gate audit: 18 gates named, 18 real, and the class claim that covered only 2 of them. |
+| [Triage group 3b: owed items (UNFILED - owed (triage group 3b))](triage_group_3b_owed.md) | Owed items found while fixing the CON-655 symlink writers: pre-existing test, gate and instrument defects not caused by that change, held here until they are filed. |
 | [Verification of four agent-reported findings — v76](verification_v76.md) | Verification of four agent-reported findings in v76: what each claim was measured to be. |
 | [Agent brief sizing — an entire wave was lost to over-scoped briefs](agent-brief-sizing.md) | A wave of 10 parallel agents was lost to over-scoped briefs; the document records what happened and the sizing lesson. |
 | [Anthropic subscriptions cannot be distinguished by credential — the guarantee must be honest](anthropic-identity-impossible.md) | The stored `anthropic` credential carries exactly four fields, none identifying the account, so the distinct-subscription guarantee must be stated honestly (a design constraint, not a bug). |
 | [Claude API failure — root cause: no slot is published, so every route returns 401](claude-api-failure-root-cause.md) | First diagnosis of the operator's Claude API failure (no slot published, every route 401); corrected by `live-model-verification.md`. |
 | [CON-653 — git-env class scrub, `scripts/gates/` slice (attempt 3)](con653_git_env_scrub_scripts_gates.md) | Census of 324 unscrubbed git-env files, the `scripts/gates/` slice scrubbed (104 files), 220 remaining after. |
+| [Triage group 6 — review round 2 follow-ups](g6_review_round2.md) | Options for the duplicate §11.4.212 checks (undecided), census-ratchet follow-up, BLIND-vs-FAIL note for the exported-doc gate. |
+| [Triage group 6 — review round 3 findings, structural round 4 and pending questions](g6_review_round3.md) | The verdict rule that replaced BLIND-over-FAIL in the exported-doc gate, the verdict matrix that replaced point-fixing after the round-5 NO-GO, the pending STEP 5e poppler question, the recorded decision on the two §11.4.212 gates, pre-existing items (UNFILED - owed). |
+| [Triage group 6 — review round 4 findings and round 5 (structural) fix](g6_review_round4.md) | Per-finding dispositions R4-1..R4-15 for the exported-doc gate, the axes added to its mutation test, and the trailer restatement list. |
+| [Triage group 6 — review round 5 findings and the review-protocol-v2 fix round](g6_review_round5.md) | Dispositions G6S-R5-1..18 for the exported-doc gate, the classes closed, the unfiled follow-ups and the trailer restatement. |
 | [TUI sluggishness — host oversubscription, measured, self-inflicted](host_saturation_from_oversubscription.md) | The measured cause of the sluggish TUI: the host was oversubscribed by the session's own load. |
 | [Kimi: the region was never the problem — the subscription has hit its weekly limit](kimi-quota-exhausted-not-region.md) | Decisive: the Kimi login worked and the subscription is at its weekly quota; replaces the region hypothesis. |
 | [Kimi region is HARDCODED to the mainland endpoint — the operator's subscriptions are global](kimi-region-hardcoded-wrong.md) | Upstream defect: the region is hardcoded to the mainland endpoint while the subscriptions are on kimi.ai; a workaround was applied. |
@@ -57,6 +66,7 @@ below is linked once.)
 | [`pi-msub` identity hash is secret-derived — false PASS on Kimi re-login](msub-identity-defect.md) | Defect: the identity hash was derived from a secret and gave a false PASS on re-login; FIXED 2026-12-07, identity now from a stable account claim. |
 | [TUI glitchiness — measured cause and the only real fix](tui_glitch_root_cause_measured.md) | The measured cause of the glitchy TUI when active-agent counts change, and the only real fix. |
 | [Warning triage — every warning emitted this cycle, classified](warning-triage.md) | Every warning emitted during the cycle, each classified (real and misdirecting, real and informational, cosmetic, false, or pre-existing advisory). |
+| [Scratch-root library: decision inventory](scratch_root_decision_inventory_2026-12-18.md) | The decisions, mutant count and mutation-run evidence behind `scratch_root.sh` / `scratch_root.py` and the signal-guarded mutation runner. |
 
 
 ## Machine-readable companions

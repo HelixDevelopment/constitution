@@ -234,7 +234,7 @@ nongate_entries() {
             echo "BLIND: GATE_LEDGER_NONGATE_FILE=${GATE_LEDGER_NONGATE_FILE} is unreadable — refusing rather than counting with an empty non-gate registry (§11.4.252/§11.4.6)" >&2
             exit 2
         fi
-        grep -v '^[[:space:]]*#' -- "$GATE_LEDGER_NONGATE_FILE" | sed '/^[[:space:]]*$/d'
+        LC_ALL=C grep -v '^[[:space:]]*#' -- "$GATE_LEDGER_NONGATE_FILE" | sed '/^[[:space:]]*$/d'
         return 0
     fi
     printf '%s\n' "$NONGATE_DEFAULT"
@@ -307,10 +307,26 @@ resolve_tracked_set() {
 
     IMPL_PREFIX="$(git -C "$_rts_impl" rev-parse --show-prefix 2>/dev/null)" || IMPL_PREFIX=""
 
-    if ! _rts_list="$(git -C "$_rts_impl" ls-files --full-name -- . 2>/dev/null)"; then
+    # -z: git prints every name as its raw bytes (the default quoting, "caf\303\251.sh", applies only without -z, and no
+    # grep hit would equal it: review gm_s3 F2). The -c core.quotePath=false that stays changes no output with -z
+    # (reviewer mutant Me, gm_s4: equivalent); it is belt and braces.
+    # NUL separators are turned into newlines; a name that itself holds a newline cannot be told from two names, so such a
+    # tracked set is unresolvable and refused (BLIND), never guessed.
+    _rts_z="$(mktemp)" || { echo "BLIND: mktemp failed" >&2; exit 2; }
+    if ! git -C "$_rts_impl" -c core.quotePath=false ls-files -z --full-name -- . >"$_rts_z" 2>/dev/null; then
+        rm -f -- "${_rts_z:?}"
         echo "BLIND: \`git ls-files\` failed for ${_rts_impl} (repository ${IMPL_TOP}) — the tracked set is unresolvable and this tool refuses to guess it, §11.4.6" >&2
         exit 2
     fi
+    _rts_nul="$(tr -cd '\0' < "$_rts_z" | wc -c)"
+    _rts_nln="$(tr '\0' '\n' < "$_rts_z" | wc -l)"
+    if [ "$_rts_nul" != "$_rts_nln" ]; then
+        rm -f -- "${_rts_z:?}"
+        echo "BLIND: a tracked path under ${_rts_impl} holds a newline: the tracked set cannot be listed unambiguously — refusing rather than guessing (§11.4.6)" >&2
+        exit 2
+    fi
+    _rts_list="$(tr '\0' '\n' < "$_rts_z")"
+    rm -f -- "${_rts_z:?}"
 
     # Control needle (§11.4.201(7)(b)) — a NULL is not evidence until the
     # instrument is proven able to see through the SAME path.
@@ -355,6 +371,13 @@ is_tracked() {
     _it_sub="${_it_p#"$IMPL_NOSLASH"}"
     _it_sub="${_it_sub#/}"
     _it_rel="${IMPL_PREFIX}${_it_sub}"
+    # A hit path that itself holds a newline is never "tracked": the tracked set is a newline-joined list (and refuses, in
+    # resolve_tracked_set, any tracked path with a newline), so a substring test would match two CONSECUTIVE tracked names
+    # joined by that newline (review gm_s5 N3-R, measured: a phantom IMPLEMENTED). Refusing the hit closes the class; no
+    # genuine tracked path can contain a newline here.
+    case "$_it_rel" in
+        *"$TRACKED_NL"*) return 1 ;;
+    esac
     case "$TRACKED_SET" in
         *"${TRACKED_NL}${_it_rel}${TRACKED_NL}"*) return 0 ;;
     esac
@@ -377,6 +400,19 @@ is_tracked() {
 }
 
 MODE="${1:-}"
+# The ONE name-boundary definition (gate_name_boundary.sh). A fake constitution tree that holds only this script
+# gets the identical inline fallback (tests/gates/test_owed_accounted_lib.sh pins the two equal).
+_gnb="$(dirname "${BASH_SOURCE[0]}")/../lib/gate_name_boundary.sh"
+if [ -r "$_gnb" ]; then
+    # shellcheck source=../lib/gate_name_boundary.sh
+    . "$_gnb"
+else
+    GATE_NAME_BOUND_CLASS='A-Za-z0-9_-'
+    GATE_NAME_ESCAPE_PRE='\\[nrt]'
+    gate_name_ere() { printf '(^|[^%s]|%s)%s([^%s]|$)' "$GATE_NAME_BOUND_CLASS" "$GATE_NAME_ESCAPE_PRE" "$1" "$GATE_NAME_BOUND_CLASS"; }
+fi
+unset _gnb
+
 if [ -z "$MODE" ]; then
     usage >&2
     exit 2
@@ -406,16 +442,44 @@ extract_names() {
     # gate_ledger_deferrals.tsv instead of changing this function, so the phantoms survived and every
     # later run re-counted them. That is why the same debt kept reappearing -- §11.4.197 violated at
     # the instrument layer. This is the code change it should have been.
-    awk '/CM-[A-Z0-9][A-Z0-9-]*-$/ { printf "%s", $0; next } { print }' |
-    python3 -c '
-import re, sys
+    # The continuation line's leading indentation is dropped before it is appended: a name wrapped
+    # inside an indented list item ("`CM-AF-RELIABILITY-CHECK-" / "  WIRED`") otherwise joins as
+    # "CHECK-  WIRED", the token stops at the spaces, and a phantom stem is counted UNIMPLEMENTED
+    # (found 2026-12-09; regression test tests/gates/test_gate_ledger_wrapped_name.sh).
+    # The join (review round 5, F1): a line that ENDS in a name (a name that starts at a boundary, see
+    # gate_name_boundary.sh: `PRE-CM-X-` ends in no name) is held; the next line (indentation dropped) is appended to
+    # it only when it starts with [A-Z0-9] and not with `CM-` (a new name starts there, never a continuation), else
+    # the held line is printed as it is. A held line that is joined may end in a dash again (a chain of wraps).
+    LC_ALL=C GATE_NAME_BOUND_CLASS="$GATE_NAME_BOUND_CLASS" GATE_NAME_ESCAPE_PRE="$GATE_NAME_ESCAPE_PRE" awk '
+        function ends_name(x) { return x ~ ("(^|[^" ENVIRON["GATE_NAME_BOUND_CLASS"] "]|" ENVIRON["GATE_NAME_ESCAPE_PRE"] ")CM-[A-Z0-9][A-Z0-9-]*-$") }
+        {
+            cur = $0
+            if (held != "") {
+                c = $0; sub(/^[ \t]+/, "", c)
+                if (c ~ /^[A-Z0-9]/ && c !~ /^CM-/) cur = held c
+                else print held
+                held = ""
+            }
+            if (ends_name(cur)) held = cur; else print cur
+        }
+        END { if (held != "") print held }' |
+    LC_ALL=C GATE_NAME_BOUND_CLASS="$GATE_NAME_BOUND_CLASS" GATE_NAME_ESCAPE_PRE="$GATE_NAME_ESCAPE_PRE" python3 -c '
+import os, re, sys
 
 # Capture the COMMON STEM explicitly: prefix up to the last dash, the first variant, any further
 # /variants, then the shared tail. A lazy prefix regex silently ate "-114-" for three-segment
 # groups (CM-COVENANT-114-163/164/165 expanded 164 and 165 WITHOUT the 114), which two-segment
 # groups hid because there the first variant happened to be the last dash token.
-EXPAND = re.compile(r"\b(CM-[A-Z0-9][A-Z0-9-]*-)([A-Z0-9]+)((?:/[A-Z0-9]+)+)(-[A-Z0-9][A-Z0-9-]*)?")
-TOKEN = re.compile(r"\bCM-[A-Z0-9][A-Z0-9-]*")
+# A name starts where the text before it is no [A-Za-z0-9_-]: `\b` alone admitted a name glued behind a dash
+# ("PRE-CM-X" yielded CM-X; review round 4 of vehicle/gates-main, fixture R11). The same start rule as
+# scripts/lib/owed_accounted.sh owed_token_in and the gate-site grep below: ALL THREE (and the wrap join) take their
+# boundary class from scripts/lib/gate_name_boundary.sh (review round 5, F2).
+# The class comes from the ONE definition (gate_name_boundary.sh) through the environment; a name is also not
+# followed by a class character (review round 5, F2: `CM-FOOx` and `CM-FOO_v2` are no CM-FOO).
+_B = os.environ["GATE_NAME_BOUND_CLASS"]
+_P = r"(?:(?<![" + _B + r"])|(?<=" + os.environ["GATE_NAME_ESCAPE_PRE"] + r"))"
+EXPAND = re.compile(_P + r"(CM-[A-Z0-9][A-Z0-9-]*-)([A-Z0-9]+)((?:/[A-Z0-9]+)+)(-[A-Z0-9][A-Z0-9-]*)?(?![" + _B + r"])")
+TOKEN = re.compile(_P + r"CM-[A-Z0-9][A-Z0-9-]*(?![" + _B + r"])")
 found = set()
 
 for line in sys.stdin:
@@ -435,24 +499,48 @@ for line in sys.stdin:
     for t in TOKEN.findall(line):
         found.add(t)
 
-# A gate NAME always ends with a LETTER. "CM-COVENANT-114-239" (bare trailing digits) is an
-# ANCHOR REFERENCE, not a gate -- the real gate is CM-COVENANT-114-239-PROPAGATION. Range notation
-# in the archives ("239 through 254", "216...223") writes those numbers BARE, so expanding a range
-# cannot recover the suffix and only manufactures stems that no gate file declares. Three earlier
-# attempts chased the range forms one at a time and each surfaced another; this single invariant
-# covers every one of them at once.
+# A bare digit-ending token such as "CM-COVENANT-114-239" is usually an ANCHOR REFERENCE, not a
+# gate -- the real gate is CM-COVENANT-114-239-PROPAGATION -- and range notation in the archives
+# ("239 through 254") writes those numbers bare. Such a stem is ALWAYS a dash-prefix of its real
+# -PROPAGATION name in the corpus, so the prefix rule below already drops it. An earlier rule also
+# dropped EVERY digit-ending token unconditionally; that hid real debt: a brand-new gate whose name
+# ends in digits, with no implementation and no deferral, was silently ignored (the paired mutation T2 of the ratchet
+# caught it, 2026-12-09; tests/gates/test_gate_ledger_wrapped_name.sh P4). The
+# digit rule is therefore gone: a digit-ending name that is not a prefix of another name is counted
+# like any other name. If an archive ever writes a bare stem with no full name anywhere, the
+# ratchet reports it loudly as UNIMPLEMENTED -- a visible false positive, never a hidden gap.
 #
 # A name that is a strict DASH-PREFIX of another extracted name is itself an abbreviation, not a
 # gate: "CM-AF-UI-DRIVEN" is how prose refers to CM-AF-UI-DRIVEN-VIDEO-COVERAGE. Counting the
 # prefix separately reports the same mandate twice, once as a phantom.
-_sorted = sorted(found)
+#
+# The prefix rule is a HEURISTIC about prose with a real exception in the corpus: CM-CLOSURE is an
+# implemented gate that is also a dash-prefix of CM-CLOSURE-VOCAB-TYPE-AWARE. A token the rule
+# would drop is therefore printed with a leading "~" (a CANDIDATE), and generate decides it on STRONG
+# evidence (canonical gate file or deferral row), else UNIMPLEMENTED -- a declared or registered name is
+# never a phantom (found 2026-12-09; tests/gates/test_gate_ledger_wrapped_name.sh P1-P4, R1-R4).
+# Trailing punctuation is stripped BEFORE the prefix test, so "CM-X-" and "CM-X" are one token.
+#
+# Review r2 (2026-12-15, F5): a CANDIDATE with no gate file and no deferral used to be DROPPED. That hid
+# real debt: a genuinely new gate CM-ZQ written next to an existing CM-ZQ-LONG disappeared from the
+# ledger (fixture R4). Measured on the real corpus (Constitution.md + its archive, 2026-12-15): 6
+# candidates, CM-CLOSURE (implemented) and five anchor stems CM-COVENANT-114-<N> each written next to
+# its CM-COVENANT-114-<N>-PROPAGATION. So the only silent drop left is that STRUCTURAL notation: a
+# digit-ending stem whose "<stem>-PROPAGATION" is itself named is an anchor reference. Every other
+# candidate is printed with "~" and generate reports it UNIMPLEMENTED unless a canonical gate file or a
+# deferral row backs it -- a visible false positive, never a hidden gap.
+_sorted = sorted({re.sub(r"[-.,:;)]+$", "", t) for t in found} - {""})
+_names = set(_sorted)
 _prefix_of = {a for a in _sorted if any(b != a and b.startswith(a + "-") for b in _sorted)}
 for t in _sorted:
-    if t[-1].isdigit() or t in _prefix_of:
+    if t in _prefix_of:
+        if re.search(r"-[0-9]+$", t) and (t + "-PROPAGATION") in _names:
+            continue   # anchor reference CM-...-<N> next to its CM-...-<N>-PROPAGATION gate
+        print("~" + t)
         continue
     print(t)
 ' |
-    sed -E 's/[-.,:;)]+$//' | sort -u
+    LC_ALL=C sed -E 's/[-.,:;)]+$//' | LC_ALL=C sort -u
 }
 
 case "$MODE" in
@@ -489,6 +577,38 @@ generate)
 
     while IFS= read -r g; do
         [ -n "$g" ] || continue
+        # A "~" CANDIDATE (see extract_names) is IMPLEMENTED or DEFERRED only on strong evidence below,
+        # otherwise UNIMPLEMENTED (never dropped).
+        case "$g" in
+        "~"*)
+            # A CANDIDATE needs STRONGER evidence than a token mention, because the heuristic that
+            # flagged it fires exactly on stems that carrier scripts quote in comments (gate_ledger.sh
+            # itself names them). It is kept only when a tracked gate file carries the canonical file
+            # name cm_<name, lowercase, dash -> underscore>.sh, or a deferral row registers it.
+            g="${g#\~}"
+            _cfile="cm_$(printf '%s' "${g#CM-}" | tr 'A-Z-' 'a-z_').sh"
+            _chit=""
+            while IFS= read -r _h; do
+                [ -n "$_h" ] || continue
+                is_nongate "$_h" && continue
+                is_tracked "$_h" || continue
+                _chit="$_h"; break
+            done <<EOF2
+$(find "$IMPL" -type f -name "$_cfile" 2>/dev/null | LC_ALL=C sort)
+EOF2
+            if [ -n "$_chit" ]; then
+                printf '%s\tIMPLEMENTED\t%s\n' "$g" "$_chit"
+            elif [ -s "$DEF" ] && cut -f1 "$DEF" | LC_ALL=C grep -qx -- "$g"; then
+                tracked="$(awk -F'\t' -v g="$g" '$1==g{print $2; exit}' "$DEF")"
+                printf '%s\tDEFERRED\t%s\n' "$g" "${tracked:-UNKNOWN-TRACKED-ITEM}"
+            else
+                # Neither declared nor registered: real debt until proven otherwise (review r2 F5,
+                # fixture R4). A carrier's token mention is still NOT an implementation (P3, R3).
+                printf '%s\tUNIMPLEMENTED\t-\n' "$g"
+            fi
+            continue
+            ;;
+        esac
         # STRUCTURE match: options precede `--` (§11.4.201(7)(c)); real gate
         # sites are recursively discovered anywhere under IMPL (not confined
         # to a single subdirectory, per the ── Inputs ── note above).
@@ -508,20 +628,22 @@ generate)
         # `-PROPAGATION` suffix. Without boundary anchoring that spurious
         # bare token would then substring-match INSIDE the real gate site's
         # `GATE="CM-COVENANT-114-<NNN>-PROPAGATION"` assignment line and be
-        # misclassified IMPLEMENTED. The boundary class `[^A-Z0-9-]` on both
-        # sides (or start/end of line) requires the matched token NOT be
-        # immediately followed/preceded by more
-        # `[A-Z0-9-]` characters, so the spurious bare `CM-COVENANT-114-<NNN>`
+        # misclassified IMPLEMENTED. The boundary comes from scripts/lib/gate_name_boundary.sh
+        # (gate_name_ere): a name must not touch [A-Za-z0-9_-] on either side (a printf escape
+        # such as \t before it is also a boundary), so the spurious bare `CM-COVENANT-114-<NNN>`
         # can never match inside its own strictly-longer, correctly-suffixed
         # `CM-COVENANT-114-<NNN>-PROPAGATION` sibling.
-        hits="$(grep -rlE --include='*.sh' -- "(^|[^A-Z0-9-])${g}([^A-Z0-9-]|\$)" "$IMPL" 2>/dev/null | grep -v '_mutation_test\.sh$')"
         # §11.4.227(A) denominator: drop REGISTERED NON-GATE entries
         # (libraries / generators / pointer-carriers). They MENTION the token,
         # they do not IMPLEMENT it — counting one is the §11.4.201(7)(a)
         # carrier miscount. Registered != retired: the files stay live.
+        # The hit list is NUL-separated (grep -Z): a path with a newline in its name (an UNTRACKED directory is enough)
+        # would split into two "hits" under a newline read and the second half, a tracked file that never names the
+        # token, would be credited (review gm_s4 N3, measured: a phantom IMPLEMENTED).
         gate_hits=""
-        while IFS= read -r _h; do
+        while IFS= read -r -d '' _h; do
             [ -n "$_h" ] || continue
+            case "$_h" in *_mutation_test.sh) continue ;; esac
             is_nongate "$_h" && continue
             # Tracked-ness (git-awareness): an untracked working-tree file is
             # not an implementation site — a fresh clone does not have it, so
@@ -530,15 +652,13 @@ generate)
             is_tracked "$_h" || continue
             gate_hits="${gate_hits}${_h}
 "
-        done <<EOF
-$hits
-EOF
+        done < <(LC_ALL=C grep -rlZE --include='*.sh' -- "$(gate_name_ere "$g")" "$IMPL" 2>/dev/null)
         hit="$(printf '%s\n' "$gate_hits" | head -1)"
         if [ -n "$hit" ]; then
             printf '%s\tIMPLEMENTED\t%s\n' "$g" "$hit"
             continue
         fi
-        if [ -s "$DEF" ] && cut -f1 "$DEF" | grep -qx -- "$g"; then
+        if [ -s "$DEF" ] && cut -f1 "$DEF" | LC_ALL=C grep -qx -- "$g"; then
             tracked="$(awk -F'\t' -v g="$g" '$1==g{print $2; exit}' "$DEF")"
             printf '%s\tDEFERRED\t%s\n' "$g" "${tracked:-UNKNOWN-TRACKED-ITEM}"
             continue
@@ -564,7 +684,16 @@ EOF
             _alias="$(printf '%s' "$_row" | cut -f1)"
             _canon="$(printf '%s' "$_row" | cut -f2)"
             [ -n "$_alias" ] && [ -n "$_canon" ] || continue
-            _hit="$(grep -rlE "(^|[^A-Z0-9-])${_canon}([^A-Z0-9-]|$)" "$IMPL" --include='*.sh' 2>/dev/null | head -1)"
+            # the same filters as the primary pass (review gm_s3 F2): a mutation test, a registered non-gate file and an
+            # untracked file are not an implementation of the canonical name, so an alias is not credited by them either
+            _hit=""
+            while IFS= read -r -d '' _h; do
+                [ -n "$_h" ] || continue
+                case "$_h" in *_mutation_test.sh) continue ;; esac
+                is_nongate "$_h" && continue
+                is_tracked "$_h" || continue
+                _hit="$_h"; break
+            done < <(LC_ALL=C grep -rlZE "$(gate_name_ere "$_canon")" "$IMPL" --include='*.sh' 2>/dev/null)
             [ -n "$_hit" ] && printf '%s\t%s\n' "$_alias" "$_canon" >> "$_implf"
         done < "$ALIASES"
         if [ -s "$_implf" ]; then
@@ -594,12 +723,19 @@ check)
         [ -r "$f" ] || { echo "BLIND: cannot read $f" >&2; exit 2; }
     done
 
+    # CONTROL NEEDLE (§11.4.201(7)(b), review gm_s5 CHK-EMPTY): a ledger with no row at all is an instrument that saw
+    # nothing, not a clean corpus. Without this, an empty ledger against an empty prev-names file exited 0 (PASS).
+    if ! LC_ALL=C grep -q '[^[:space:]]' -- "$LEDGER"; then
+        echo "BLIND: ledger $LEDGER holds no row at all — an empty ledger is an instrument that saw nothing, never a clean corpus (§11.4.201(7)(b)/§11.4.6)" >&2
+        exit 2
+    fi
+
     fails=0
 
     count="$(awk -F'\t' '$2=="UNIMPLEMENTED"{n++} END{print n+0}' "$LEDGER")"
     baseline_raw="$(cat -- "$BASE")"
     baseline="$(printf '%s' "$baseline_raw" | tr -d '[:space:]')"
-    if ! printf '%s' "$baseline" | grep -qE '^[0-9]+$'; then
+    if ! printf '%s' "$baseline" | LC_ALL=C grep -qE '^[0-9]+$'; then
         echo "LEDGER-FAIL: baseline file $BASE does not contain a bare non-negative integer (got: '${baseline_raw}')"
         fails=$((fails + 1))
         baseline=0
@@ -612,10 +748,10 @@ check)
 
     while IFS= read -r g; do
         [ -n "$g" ] || continue
-        if ! cut -f1 "$LEDGER" | grep -qx -- "$g"; then
+        if ! cut -f1 "$LEDGER" | LC_ALL=C grep -qx -- "$g"; then
             cited=0
             if [ -n "$REM" ] && [ -r "$REM" ]; then
-                if cut -f1 "$REM" | grep -qx -- "$g"; then
+                if cut -f1 "$REM" | LC_ALL=C grep -qx -- "$g"; then
                     cited=1
                 fi
             fi
@@ -670,7 +806,7 @@ selfcheck)
     needle_corpus="$tmp/needle_corpus.md"
     printf 'Prose citing gate `CM-NEEDLE-CONTROL-TEST` inside a sentence, never a block-start.\n' > "$needle_corpus"
     needle_names="$(extract_names < "$needle_corpus")"
-    if ! printf '%s\n' "$needle_names" | grep -qx 'CM-NEEDLE-CONTROL-TEST'; then
+    if ! printf '%s\n' "$needle_names" | LC_ALL=C grep -qx 'CM-NEEDLE-CONTROL-TEST'; then
         echo "SELFCHECK-FAIL: control needle CM-NEEDLE-CONTROL-TEST was NOT extracted — the token extractor itself is BLIND" >&2
         exit 2
     fi
@@ -689,7 +825,7 @@ SH
     good_corpus="$tmp/good_corpus.md"
     printf 'Gate `CM-SELFTEST-GOOD` protects the good path.\n' > "$good_corpus"
     good_out="$("$SELF" generate "$good_impl" "$good_def" "$good_corpus")"
-    if ! printf '%s\n' "$good_out" | grep -qE '^CM-SELFTEST-GOOD[[:space:]]+IMPLEMENTED'; then
+    if ! printf '%s\n' "$good_out" | LC_ALL=C grep -qE '^CM-SELFTEST-GOOD[[:space:]]+IMPLEMENTED'; then
         echo "SELFCHECK-FAIL: golden-good gate CM-SELFTEST-GOOD (real .sh site present) was NOT classified IMPLEMENTED" >&2
         printf '%s\n' "$good_out" >&2
         exit 1
@@ -705,7 +841,7 @@ SH
     bad_corpus="$tmp/bad_corpus.md"
     printf 'Gate `CM-SELFTEST-BAD` protects the bad path.\n' > "$bad_corpus"
     bad_out="$("$SELF" generate "$bad_impl" "$bad_def" "$bad_corpus")"
-    if ! printf '%s\n' "$bad_out" | grep -qE '^CM-SELFTEST-BAD[[:space:]]+UNIMPLEMENTED'; then
+    if ! printf '%s\n' "$bad_out" | LC_ALL=C grep -qE '^CM-SELFTEST-BAD[[:space:]]+UNIMPLEMENTED'; then
         echo "SELFCHECK-FAIL: golden-bad gate CM-SELFTEST-BAD (prose-only carrier, zero real .sh sites) was NOT classified UNIMPLEMENTED — a carrier is being counted as an implementation (§11.4.201(7)(a) violated)" >&2
         printf '%s\n' "$bad_out" >&2
         exit 1
@@ -726,7 +862,7 @@ SH
     mut_corpus="$tmp/mut_corpus.md"
     printf 'Gate `CM-SELFTEST-MUTONLY` protects the mutation-only path.\n' > "$mut_corpus"
     mut_out="$("$SELF" generate "$mut_impl" "$mut_def" "$mut_corpus")"
-    if ! printf '%s\n' "$mut_out" | grep -qE '^CM-SELFTEST-MUTONLY[[:space:]]+UNIMPLEMENTED'; then
+    if ! printf '%s\n' "$mut_out" | LC_ALL=C grep -qE '^CM-SELFTEST-MUTONLY[[:space:]]+UNIMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a gate present ONLY inside its own *_mutation_test.sh (no real implementation) was NOT classified UNIMPLEMENTED" >&2
         printf '%s\n' "$mut_out" >&2
         exit 1
@@ -740,7 +876,7 @@ SH
     defr_corpus="$tmp/defr_corpus.md"
     printf 'Gate `CM-SELFTEST-DEFERRED` protects the deferred path.\n' > "$defr_corpus"
     defr_out="$("$SELF" generate "$defr_impl" "$defr_def" "$defr_corpus")"
-    if ! printf '%s\n' "$defr_out" | grep -qE '^CM-SELFTEST-DEFERRED[[:space:]]+DEFERRED'; then
+    if ! printf '%s\n' "$defr_out" | LC_ALL=C grep -qE '^CM-SELFTEST-DEFERRED[[:space:]]+DEFERRED'; then
         echo "SELFCHECK-FAIL: a gate with a registered deferral (no implementation) was NOT classified DEFERRED" >&2
         printf '%s\n' "$defr_out" >&2
         exit 1
@@ -763,7 +899,7 @@ SH
     ng_corpus="$tmp/ng_corpus.md"
     printf 'Gate `CM-SELFTEST-NONGATE-ONLY` is named in the corpus.\n' > "$ng_corpus"
     ng_out="$("$SELF" generate "$ng_impl" "$ng_def" "$ng_corpus")"
-    if ! printf '%s\n' "$ng_out" | grep -qE '^CM-SELFTEST-NONGATE-ONLY[[:space:]]+UNIMPLEMENTED'; then
+    if ! printf '%s\n' "$ng_out" | LC_ALL=C grep -qE '^CM-SELFTEST-NONGATE-ONLY[[:space:]]+UNIMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a gate token present ONLY inside a REGISTERED non-gate entry (gates/lib/pointer_carrier.sh) was NOT classified UNIMPLEMENTED — a library/generator carrier is inflating the implemented count (§11.4.227(A) denominator wrong)" >&2
         printf '%s\n' "$ng_out" >&2
         exit 1
@@ -791,12 +927,12 @@ SH
     ng2_corpus="$tmp/ng2_corpus.md"
     printf 'Gate `CM-SELFTEST-NONGATE-BOTH` is named in the corpus.\n' > "$ng2_corpus"
     ng2_out="$("$SELF" generate "$ng2_impl" "$ng2_def" "$ng2_corpus")"
-    if ! printf '%s\n' "$ng2_out" | grep -qE '^CM-SELFTEST-NONGATE-BOTH[[:space:]]+IMPLEMENTED'; then
+    if ! printf '%s\n' "$ng2_out" | LC_ALL=C grep -qE '^CM-SELFTEST-NONGATE-BOTH[[:space:]]+IMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a gate token WITH a real gate site was classified non-IMPLEMENTED because a registered non-gate entry also mentions it — the exclusion is over-firing (§11.4.201(1) false-positive refusal)" >&2
         printf '%s\n' "$ng2_out" >&2
         exit 1
     fi
-    if ! printf '%s\n' "$ng2_out" | grep -qE 'cm_selftest_nongate_both\.sh$'; then
+    if ! printf '%s\n' "$ng2_out" | LC_ALL=C grep -qE 'cm_selftest_nongate_both\.sh$'; then
         echo "SELFCHECK-FAIL: the IMPLEMENTED evidence path for CM-SELFTEST-NONGATE-BOTH is not the real gate site — the non-gate entry is still being cited as evidence" >&2
         printf '%s\n' "$ng2_out" >&2
         exit 1
@@ -820,7 +956,7 @@ SH
     ut_corpus="$tmp/ut_corpus.md"
     printf 'Gate `CM-SELFTEST-UNTRACKED` is named in the corpus.\n' > "$ut_corpus"
     ut_out="$("$SELF" generate "$ut_impl" "$ut_def" "$ut_corpus")"
-    if ! printf '%s\n' "$ut_out" | grep -qE '^CM-SELFTEST-UNTRACKED[[:space:]]+UNIMPLEMENTED'; then
+    if ! printf '%s\n' "$ut_out" | LC_ALL=C grep -qE '^CM-SELFTEST-UNTRACKED[[:space:]]+UNIMPLEMENTED'; then
         echo "SELFCHECK-FAIL: an UNTRACKED .sh gate site was counted as IMPLEMENTED — a fresh clone does not contain it, so the §11.4.227(A) ratchet would advance on unreproducible local-only state (phantom advance)" >&2
         printf '%s\n' "$ut_out" >&2
         exit 1
@@ -840,7 +976,7 @@ SH
     chmod +x "$tr_impl/cm_selftest_untracked.sh"
     _sc_repo "$tr_impl"                   # SAME file, staged
     tr_out="$("$SELF" generate "$tr_impl" "$ut_def" "$ut_corpus")"
-    if ! printf '%s\n' "$tr_out" | grep -qE '^CM-SELFTEST-UNTRACKED[[:space:]]+IMPLEMENTED'; then
+    if ! printf '%s\n' "$tr_out" | LC_ALL=C grep -qE '^CM-SELFTEST-UNTRACKED[[:space:]]+IMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a TRACKED .sh gate site (byte-identical to the untracked fixture, differing only by \`git add\`) was NOT classified IMPLEMENTED — the tracked-ness filter is over-firing (§11.4.201(1) false-positive refusal)" >&2
         printf '%s\n' "$tr_out" >&2
         exit 1
@@ -864,7 +1000,7 @@ SH
     md_corpus="$tmp/md_corpus.md"
     printf 'Gate `CM-SELFTEST-MODIFIED` is named in the corpus.\n' > "$md_corpus"
     md_out="$("$SELF" generate "$md_impl" "$md_def" "$md_corpus")"
-    if ! printf '%s\n' "$md_out" | grep -qE '^CM-SELFTEST-MODIFIED[[:space:]]+IMPLEMENTED'; then
+    if ! printf '%s\n' "$md_out" | LC_ALL=C grep -qE '^CM-SELFTEST-MODIFIED[[:space:]]+IMPLEMENTED'; then
         echo "SELFCHECK-FAIL: a TRACKED-but-MODIFIED .sh gate site was NOT classified IMPLEMENTED — only genuinely untracked files may be dropped (§11.4.201(1))" >&2
         printf '%s\n' "$md_out" >&2
         exit 1

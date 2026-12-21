@@ -1,0 +1,48 @@
+test_getpgid_error_fails_closed (__main__.T.test_getpgid_error_fails_closed) ... ok
+test_killpg_permission_error_after_timeout_reaps_child (__main__.T.test_killpg_permission_error_after_timeout_reaps_child) ... ok
+test_killpg_permission_error_propagates (__main__.T.test_killpg_permission_error_propagates) ... ok
+test_never_signals_own_group (__main__.T.test_never_signals_own_group) ... ok
+test_never_signals_pgid_le_1 (__main__.T.test_never_signals_pgid_le_1) ... ok
+test_normal_exit (__main__.T.test_normal_exit) ... ERROR
+test_normal_exit_reaps_grandchild (__main__.T.test_normal_exit_reaps_grandchild) ... ERROR
+test_signals_real_child_group (__main__.T.test_signals_real_child_group) ... ERROR
+test_timeout_bound_with_grandchild (__main__.T.test_timeout_bound_with_grandchild) ... ok
+
+======================================================================
+ERROR: test_normal_exit (__main__.T.test_normal_exit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 41, in test_normal_exit
+    rc,out,err,secs = rb.run(["bash","-c","echo hi"], "/", 10)
+                      ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<review-evidence>/mut/rb/RB6.py", line 140, in run
+    pgid = os.getpgid(p.pid)
+ProcessLookupError: [Errno 3] No such process
+
+======================================================================
+ERROR: test_normal_exit_reaps_grandchild (__main__.T.test_normal_exit_reaps_grandchild)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 64, in test_normal_exit_reaps_grandchild
+    rc, out, err, secs = rb.run(["bash", "-c", 'sleep 30 & echo $! > "$1"; exit 0', "x", pf], "/", 10)
+                         ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<review-evidence>/mut/rb/RB6.py", line 140, in run
+    pgid = os.getpgid(p.pid)
+ProcessLookupError: [Errno 3] No such process
+
+======================================================================
+ERROR: test_signals_real_child_group (__main__.T.test_signals_real_child_group)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 55, in test_signals_real_child_group
+    rb.run(["true"], "/", 10)
+    ~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "<review-evidence>/mut/rb/RB6.py", line 140, in run
+    pgid = os.getpgid(p.pid)
+ProcessLookupError: [Errno 3] No such process
+
+----------------------------------------------------------------------
+Ran 9 tests in 7.043s
+
+FAILED (errors=3)
+exit=1

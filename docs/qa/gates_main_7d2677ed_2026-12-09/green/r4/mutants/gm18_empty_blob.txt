@@ -1,0 +1,8 @@
+== cm_item_history_append_only.sh
+✅ PASS  C1 git work tree at 757bbef571bf; database docs/workable_items.db tracked at HEAD
+CM-ITEM-HISTORY-APPEND-ONLY: BLIND -- docs/workable_items.db at 2e55f1ae1a8914dc8c93dd5b0befb00802608e85 is not an SQLite database (an LFS pointer or a corrupt blob?)
+rc=2
+== gate_gm18.sh
+----------------------------------------------------------------------
+✅ CM-ITEM-HISTORY-APPEND-ONLY: PASS — item_history of docs/workable_items.db is append-only across 2 comparison(s)
+rc=0

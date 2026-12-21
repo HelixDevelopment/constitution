@@ -1,0 +1,9 @@
+MUTATION M0-control OK control-passes
+MUTATION M1-pi-lumen-removed OK gate-refused rc=1
+MUTATION M2-stock-binary-substituted OK gate-refused rc=1
+MUTATION M3-policy-marker-removed OK gate-refused rc=1
+MUTATION M4-skill-marker-removed OK gate-refused rc=1
+MUTATION M5-silent-server OK gate-refused rc=1
+TOTAL mutations=6 broken=0
+MUTATION RESULT: PASS (every planted defect was caught)
+rc=0

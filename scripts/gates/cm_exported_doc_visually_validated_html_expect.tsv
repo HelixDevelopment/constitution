@@ -1,0 +1,99 @@
+c_bang	Alpha Report	beta memo	FAIL	a99543ef6259006a83fda0081d2668cac64e267497d39c5880827934072d8782	-	--!> closes a comment in HTML5
+c_abrupt	Alpha Report	beta memo	FAIL	75e824d2694d4e6adf0f8114512e51fea2e9d28f13fd0b18494d4478c8ae1ed0	-	<!--> is an empty comment
+c_abrupt3	Alpha Report	beta memo	FAIL	dfd363b7289a400e08ee3d5210d8169c07246c89ab442cd027c8cc69d6ed40b5	-	<!---> is an empty comment
+c_attr	Alpha Report	beta memo	FAIL	8f25d0beae2b3d9e8c91068e9ff696cc776bb7463989b32994e1c6e9c5e5c0d5	-	<!-- and --> inside attribute values are not comments
+c_script	Alpha Report	beta memo	FAIL	efacf1ef2020400356fa52f9ea8c6b46ccedd936d8a2fd42489b5be77733c462	-	<!-- inside <script> is script text
+c_style	Alpha Report	beta memo	FAIL	e274e890c899a6109c02abc701a0a20a915dc78a4c7af96ae54e6cbf730f570b	-	<!-- inside <style> (RAWTEXT) is text
+c_textarea	Alpha Report	beta memo	FAIL	821fce441003795faa1719fee292917bc2e655aee0d73bcf45285793ee138ec1	-	<!-- inside <textarea> (RCDATA) is text
+c_cdata	Alpha Report	beta memo	FAIL	2729c8f4df30465479591403fa62d3707f716158b8e852d3b271c800ad43e226	-	<!-- inside an SVG CDATA section is text
+c_nested	Alpha Report	alpha report	PASS	eeb59b40c080e31057da0f1a0543a8e8051f12423a819d0f67cd71a70c27193e	-	nested comment opener: the comment ends at the first -->
+c_nested_other	Alpha Report	beta memo	FAIL	d5428f830a8bcdaee37cd8067b39f39f8c6724bf40f082e57334b51adcf52ac9	-	Alpha is inside the comment
+c_cond_ie	Alpha Report	alpha report	PASS	a34194560a18f252727aafb89a642cf44ee15f9827964690b1cd964ba52c02fb	-	IE conditional comment is a comment
+c_cond_ie_other	Alpha Report	beta memo	FAIL	4544cf38394736ad983b9e637f498eac96e7d8ac53c2f3a681a34955f69ad8f8	-	conditional comment hides Alpha
+c_downlevel	Alpha Report	alpha report	PASS	b5177c3bcb4db77f9e68d10dd139df5d4b9c7efca91b8ad2f3c515a389ac8886	-	downlevel-revealed conditional: h1 visible
+c_in_h1	Alpha Report	alpha report	PASS	5ac52974322c0715b1527e9cdbc81289e30cf21e1450753f80eaabbe8e8564cb	-	comment inside the h1 is not text
+c_in_h1_close	Alpha Report	alpha report	PASS	df906effffa35738783c5d4a6547150b25b3bfd1bdce61f9306adea03ec93fdd	-	comment inside the h1 hiding a fake close/open
+c_text_arrow	Alpha Report	alpha report	PASS	0fbb4c43d3c1720616ac411a43a7cfa63a4cbbe299bd7a11bf44997c78650174	-	a stray --> in text after a closed comment
+c_unterm_only	Alpha Report	NONE	FAIL	2aa7339064f643c868bc6dc6636e5a427c90f83a530901cd002e1229965b8542	-	an unterminated comment hides everything after it
+c_unterm_after	Alpha Report	alpha report	PASS	e60f2530b45ef515ad1d55563900b02c234ef0a05377e775cfcb9a9c12e189df	-	unterminated comment after the real h1
+c_two_comments	Alpha Report	beta memo	FAIL	3d1a9e877f7cff2f9de64d3f9b62c956b2d2683e7b75fb663bb01d4786d43e1b	-	second comment hides Alpha
+c_h1_then_two	Alpha Report	beta memo	FAIL	4e2a3b9fb72bd14be9c21d220a4bd88486cb9a3bf84683d7539563171d99adcb	-	visible Beta first
+c_dashdash	Alpha Report	beta memo	FAIL	dc7b1667e9e79b91c090cff95142da9b92497a214509d296fddc19514d13b614	-	-- inside a comment does not end it
+c_titleclass_in_comment	Alpha Report	alpha report	PASS	278b8cd57626dd8239bc01691ddb7f4541a58dc758a072a5338127100f52ccd7	-	pandoc title block after a comment
+c_upper	Alpha Report	alpha report	PASS	e9f92f633c9d8065931473ab2466418705b280507a0979c93f8e0ca0f2b2734a	-	upper-case tag name after a comment
+c_empty4	Alpha Report	alpha report	PASS	147593c8f83eac6025eb61886a7ed72fa1b7cbd290a5bd882d57509e2f781eb2	-	<!----> is an empty, closed comment
+c_abrupt_ok	Alpha Report	alpha report	PASS	6700ba262237657d8c5f958147a07f1730408db199464f67631e94b0e50f4db2	-	correct twin after an empty <!--> comment (no later -->)
+c_bang_ok	Alpha Report	alpha report	PASS	8472123c3dca49d5f796d5b739b18a078996276b6aeaf2dcfe7e3852c9c09402	-	correct twin after a comment closed by --!>
+c_script_ok	Alpha Report	alpha report	PASS	9677b1a195da03cebfa71a3e5a79bea9abfb3a4b07e878939ec6db807ac95bbd	-	correct twin after a script holding <!--
+x_ok_comment_after	Alpha Report	alpha report	PASS	f3dc1549311043c7489ac22814b4d629d8ac837fbc0dfa2acc0b1ff088d4402f	-	correct twin, comments after the h1
+x_ok_two_comments	Alpha Report	alpha report	PASS	d197bb6e45a586b8f7fc5d73d273ae9d32742b861b4fe0d81cf9381460b0f4c9	-	correct twin, two comments above the h1
+x_other_two_comments	Alpha Report	beta memo	FAIL	d7a31ce85212022c4beae8ad56f2c00dd2a9761329b3f3e5c30ce8866163140c	-	twin of ANOTHER document whose second comment holds the expected h1
+x_script_other	Alpha Report	beta memo	FAIL	20f7cb790f4ddbc3e7eac84794905514d54315cce272920b019808fa53c79721	-	twin of ANOTHER document: raw <script> blocks carry <!-- and -->
+x_style_other	Alpha Report	alpha report	PASS	7ce7df37961fcd557251c8c9427679ea8952a0f9518b1482ebe84999b160db0a	-	'# Beta Memo' is literal text between two <style> blocks: PASS is correct (the round-5 EXPECT line was stale)
+t_titleclass_first	Alpha Report	alpha report	PASS	2e339d4ecff40e5df791fec83c6289e96e665f363129492c27b6ae6bee31db7f	-	a pandoc title block is not identity
+t_titleclass_multi	Alpha Report	alpha report	PASS	b83b3b962c0d4d97d5312254a3348179950fb5542c663d25d36064df7b24c551	-	class tokens are lower-cased, `Title` is a title token
+n_class_upper	Alpha Report	alpha report	PASS	15e107c4b8b9f7b4720113b3d73724d7ce1acea3649c47434d2e4a5815bd53b1	-	upper-case class token is skipped (old behaviour kept)
+n_class_dup	Alpha Report	beta memo	FAIL	af373952d23c26196a69c08a90581c57c33e7eee584b6a21c66145703e79c8c1	-	duplicate attribute: first wins, class=x
+n_class_entity	Alpha Report	alpha report	PASS	ff47ef2be2824a48323ff8bc9da9df38c2114213e2eaecf5b796a9da8da9b9c3	-	the class value decodes to `title` and is skipped
+n_class_dataattr	Alpha Report	beta memo	FAIL	839a64a54050cc00f744b8f82ded933c5d09e579a590281e98175e31f6c01d20	-	data-class is not class
+n_class_ws	Alpha Report	alpha report	PASS	0fb7b6e832d8f6c8e09360da45ef86e0adb4511e6784f3a502a4a3668ed81106	-	TAB and FF separate class tokens
+n_class_nbsp	Alpha Report	beta memo	FAIL	e2312355c8ac9ff8f0daa977a36b8340c6bde2ac41a38c0ca8130df4bc413c6c	-	U+00A0 is not ASCII whitespace: the token is `title\u00a0`
+n_template_first	Alpha Report	alpha report	PASS	792332896456166b220e0b1d6e64385bcc6a233df0e2468f0c316b4162364d9f	-	template content is inert and is pruned
+n_template_other	Alpha Report	beta memo	FAIL	89ed83f418d1ae8bd3490a446e444cb870d2e176f968589c5a784ef68055e390	-	template hides Alpha; first real h1 is Beta
+n_template_in_h1	Alpha Report	alpha report	PASS	1cca67b9e3e20adcf883e62931e99ab3c012a1ce0923c45b576fcb4ea0342c11	-	template content inside the h1 is inert and is not text
+n_template_only	Alpha Report	NONE	FAIL	16122d4e613328c7f6652c525ffebab9f2d34b8cee794d10be24b16d6c2f7c2a	-	the only h1 is template content
+n_noscript_first	Alpha Report	beta memo	FAIL	063b094833eaf5f7dd6879a90e8634ed71a7993d28895e866a1145e32463ca26	alpha report	scripting off: noscript content is elements (as weasyprint renders it)
+n_noscript_alpha	Alpha Report	alpha report	PASS	c3c8e8e40652d2489d77313ad32bced58cc2409e61f108d861a9403f25dcd835	beta memo	mirror of n_noscript_first
+n_plaintext_before	Alpha Report	NONE	FAIL	b83ed9f2ff39f5c63ce875758f534cc2b581ec2d7783e6fb584d17f8e44ed7f0	-	PLAINTEXT state: everything after is text
+n_plaintext_after	Alpha Report	alpha report	PASS	e37f99e1d6b59fa818d669dd37a63156211b24675fd439d29fecf6c8ff7be054	-	the real h1 is before plaintext
+n_foster	Alpha Report	beta memo	FAIL	c2b2beb28a53546d11388ddfa6206e103f3bb97e7c6bf5f44ac656d5758f8332	-	an h1 directly in a table is foster-parented BEFORE the table
+n_foster_ok	Alpha Report	alpha report	PASS	e3427a049af2af22526372fc838ba969ed97d10de76d88f77dc2216ff9e5b1ef	-	the fostered Alpha precedes the table
+n_table_cell	Alpha Report	alpha report	PASS	46bae60314a3edbca9a7d38cc306e7932f4aa65f6dfd71845b6e36662f3e2a5b	-	an h1 inside a cell stays in place
+n_svg_breakout	Alpha Report	beta memo	FAIL	bfd91129ebf7c739ffb89e87a3058c373b946295ef57bc5d73919be45df94176	-	h1 is a breakout tag in foreign content
+n_svg_fo	Alpha Report	beta memo	FAIL	57f89eb5c16045dec03dc1684d7d9c21df9684316c6b779f92e9fdb9a34d9a8b	-	foreignObject is an HTML integration point
+n_svg_cdata_ok	Alpha Report	alpha report	PASS	e4f27757cee6965b1fce7b4544bf05ab64cad50aa36aafc7a3e8d8c60ba74106	-	a CDATA section in SVG is text
+n_html_cdata	Alpha Report	beta memo	FAIL	767c95c85ac4e7d2c03aba1f0751f05d1b1ebc8751ec44953ed8baff56cd83f7	-	in HTML content <![CDATA[ is a bogus comment ending at the FIRST >
+n_math_mi	Alpha Report	beta memo	FAIL	19575f8afbe11a1cd422d36f1e6ac4d7a5d2fcb46f65f7364db32581d4615c3c	-	mi is a MathML text integration point
+n_math_breakout	Alpha Report	beta memo	FAIL	1afcd2c3f56b3f5732562055ca05af04499bddde9aebbc183f5d1c2ac2d2a8a7	-	breakout from math
+n_h1_in_head	Alpha Report	beta memo	FAIL	5cebccf2584314de4a5be62bd2fb8e76c4e0d696692f313acedac6adc3737265	-	an h1 in head closes head and goes to body first
+n_title_rcdata	Alpha Report	alpha report	PASS	8ce837d1f84e10b6a767dd073eb1e98c3d7102877722d9f5920b64e2bb63663c	-	title is RCDATA
+n_xmp	Alpha Report	alpha report	PASS	6c4b09ab3d47b21fdd9802d347d3bd1da0b9edf519784a6da29067565838f237	-	xmp is RAWTEXT
+n_iframe	Alpha Report	alpha report	PASS	b73fc03457c1011d3ec6c44b7b83e822a6a1e64dcceb5039f7e3bea3ddff74c1	-	iframe content is RAWTEXT
+n_noembed	Alpha Report	alpha report	PASS	1a4cb432055782765d422566361caae7cce6053c3a64c0a95e80c2c7ae410239	-	noembed is RAWTEXT
+n_nested_h1	Alpha Report	alpha	FAIL	c371980d935a294061a23ccc11e3171f5b293fcd959ac2744d52a95d1a31df53	-	a nested h1 start tag closes the open h1
+n_unclosed_h1	Alpha Report	alpha report	PASS	82119bbfe371fb218a5fbc23bf754fc1452439bb5d38fb3fa7d599b87f5b4495	-	an unterminated h1 is closed at EOF (nothing follows it)
+n_ent_numeric	Alpha Report	alpha report	PASS	a656f3c559c79bcdcc4adea5f5d5687d81a76364538f0247020beaa2b73d2cd3	-	numeric character references decode
+n_ent_text_h1	Alpha Report	beta memo	FAIL	03333f55e7f7aac2cc19ce007af98bb3fab1bb7b0c0b7304e0e7abe741491207	-	escaped markup is text
+n_ent_nbsp	Alpha Report	alpha report	PASS	2f4da1f108d1df195ae79efdea722871a5c5a8ec77c5a3f01129f4694cfc2cf1	-	nbsp decodes to U+00A0 and the helper keeps it; the gate normaliser folds it to a space, so the verdict is PASS
+n_ent_nosemi	Alpha & Report	alpha & report	PASS	9cdafdb3eb640307d5ea09a7f6d1559542972c1e9830577603bcbc9adee0dd23	-	legacy &amp without a semicolon decodes in text
+n_script_in_h1	Alpha Report	alphax report	FAIL	069b27dd798223253ed4a6a8f7aaed08929ef56db7707e5ddc1efb7d2dd0eabe	alpha report	element text includes script text (tree property)
+n_style_in_h1	Alpha Report	alphap{} report	FAIL	cf2e29774377280eaecb1554f416fd9861aa099adcbf731a2f7558548ae75d12	alpha report	element text includes style text (tree property)
+n_nul	Alpha Report	alpha report	PASS	5d20e08b3314da0e89cf885c54a737f8c82e886de8d20e508f134993a3b50456	-	NUL in body text is ignored
+n_cr	Alpha Report	alpha report	PASS	62fc90a4e71425371ea56f6fc3c1315d1f02a271000b78a6b61dab08b59c8096	-	a lone CR is normalised to LF
+n_hidden_alpha	Alpha Report	alpha report	PASS	781314ebd0f2e3c8643533f48efb9501b1903c6d654df8a72c9d688ee6a0e2a4	beta memo	hidden h1 counts in the tree, not rendered
+n_display_none	Alpha Report	alpha report	PASS	92acda68efb7bc0ac4fbc88b1c5e8a9693e2309e3b66b6c3d5cd92759454e28b	beta memo	display:none subtree counts in the tree, not rendered
+n_details_closed	Alpha Report	alpha report	PASS	1f25a2a7b0a7e3f16d6b66de28df92d8782966af4760d53a0b6cb17387285f83	beta memo	closed details content counts in the tree, not rendered
+n_select	Alpha Report	alpha report	PASS	a4289198602050377ac4857d465f82d33239138bd6e688497b08b47604bc40bd	alpha report	tinyhtml5 drops h1 tags inside select; Blink (customizable-select parsing) keeps them in the tree (its checkVisibility() answer is still alpha report)
+n_bom_utf8	Alpha Report	alpha report	PASS	1e85f7c2306cd698e26887b3b398e903e0a09610ad14efefc62c0da3691b784f	-	UTF-8 BOM, no meta
+n_utf16le	Alpha Report	alpha report	PASS	55e4d53372970d6d697f372ab505049fd864b8fa776475acd206bf9e8f212241	-	UTF-16LE with BOM
+n_nonascii_nometa	Заголовок	Заголовок	PASS	01e3328582beab27ef29c0d15827f2c628dab10f62f7f2cd6e07a5603854d57f	-	UTF-8, no meta, no BOM: the shape of the replay `nonascii` fixture (default_encoding=utf-8)
+n_meta1251	Заголовок	Заголовок	PASS	5b545418f5cb82b02c0af53480ffed69bd8b6a23715be403ff26753ca38c5960	-	declared windows-1251
+n_meta_late	Заголовок	Заголовок	PASS	92583e2e19b819f37e3b5b21df0144b8245752dd8f5387dc2a7b37012af17da5	-	meta charset after the 1024-byte prescan window: UTF-8 default applies
+n_1251_nometa	Заголовок	-	FAIL	78958654a50dc04cb0ba9092fc17c097f28111eeba0b8441c741c24262b86d76	-	windows-1251 bytes with NO meta and no BOM are not UTF-8: the helper cannot know the encoding; it must not report PASS for this twin
+n_deep_text	Alpha Report	alpha report	PASS	608dbc0360f393a996fb1484d37f8db6b0e808101fafe4e8734b319759662476	-	deep inline nesting inside the h1: an iterative walk is required
+n_deep_div	Alpha Report	alpha report	PASS	ced454aca47a1bcb97bd859025e3996ea39ac2d6941ee422d02cf0de02e260de	-	20000 nested divs before the h1
+ex_title_01	Use &lt;div&gt; tags	-	PASS	36a6174bcff43a8d3ca8f6836c1327846c8d921f4296d0e8b10d8b82b6ef1359	-	exporter-made title #1: Use &lt;div&gt; tags
+ex_title_02	A &amp;mdash; B	-	PASS	acf0d4283bce9c31cbe6f8c34415767d8353607f4c545119582ef8a83ffbb69a	-	exporter-made title #2: A &amp;mdash; B
+ex_title_03	Generic <T> types	-	FAIL	9cf65504795c4e21cf0c179f89b7b0ff006a99dd88de761ab87b5ce31460b36f	-	exporter-made title #3: Generic <T> types
+ex_title_04	a < b and c > d	-	FAIL	d6aa05a95c779cf9c6494811371b7ba1257198794b8d64be8f89ab7e69cfd6c0	-	exporter-made title #4: a < b and c > d
+ex_title_05	Price 5 &euro;	-	FAIL	5bf452139621343e023886a5ba81e26bc44994a1cb1d486f825f610f4f941980	-	exporter-made title #5: Price 5 &euro;
+ex_title_06	Arrow &rarr; here	-	FAIL	1768ed0186998dcc6d94dc9c17f87ec043503493de97488d42e3499aadbf1f74	-	exporter-made title #6: Arrow &rarr; here
+ex_title_07	Literal `<h1>` code	-	FAIL	321ac7e5f03407d903be8ae5275957b60c37ef6b72f93a721223e74088b1d98f	-	exporter-made title #7: Literal `<h1>` code
+ex_title_08	Q&A	-	PASS	f89034afcd08f11aa0ba2a12e683dd8a321133a0a373d83ce4c3ac195aaa1083	-	exporter-made title #8: Q&A
+ex_title_09	x&#65;y	-	FAIL	94c7573e7847d1f6c411584a72ad69fb7cc21c5994eb98e9fd31541cd1d24cdd	-	exporter-made title #9: x&#65;y
+ex_title_10	Fish & Chips &amp; more	-	PASS	5670a6f93db9d47cd7a2156930fdde0df82074c64466c3210d502dc7a0718be3	-	exporter-made title #10: Fish & Chips &amp; more
+ex_title_11	Use <code>x</code> tag	-	PASS	d4f230f46cd1feb86ec5ee644f082149e6c4596ff879745c263bec872353d856	-	exporter-made title #11: Use <code>x</code> tag
+ex_title_12	AT&T	-	PASS	1f6d1e24cac969617f9900b2da384d875e8d4b7d523b2000cf2a139f26bb0213	-	exporter-made title #12: AT&T
+ex_title_13	50% &lt;off&gt;	-	PASS	ebf46ed1e1f321c560fd15e9ab95802b8a2ef5a21b71fb08e6d0f6748216dffd	-	exporter-made title #13: 50% &lt;off&gt;
+ex_title_14	Em — dash and &mdash; entity	-	PASS	1ddc698dbbc8f26b375238d7f9c61e98230b40fb0b2d8e15ea769453ac9e700f	-	exporter-made title #14: Em — dash and &mdash; entity
+ex_title_15	Tab&#9;sep	-	PASS	060ebb0209ee55452ad5734ab082b9ed87c2d91df58a2b4cd0f453103efd5017	-	exporter-made title #15: Tab&#9;sep

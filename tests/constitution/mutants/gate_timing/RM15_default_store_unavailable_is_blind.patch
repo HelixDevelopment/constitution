@@ -1,0 +1,11 @@
+--- a/scripts/verify-all-constitution-rules.sh
++++ b/scripts/verify-all-constitution-rules.sh
+@@ -281,7 +281,7 @@
+     elif TIMING_STORE="$(gts_default_store "$ROOT")" && gts_probe "$TIMING_STORE"; then
+         STORE_ON=1
+     else
+-        STORE_NOTE="default per-user store unavailable (no usable state directory)"
++        printf 'BLIND default store unavailable\n'; printf 'SWEEP-RESULT|BLIND|%s\n' "$ZERO_COUNTS"; exit 2
+         printf 'NOTE timing store off (%s); pass --timing-store FILE to require one\n' "$STORE_NOTE" >&2
+     fi
+ fi

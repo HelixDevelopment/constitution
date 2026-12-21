@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 6 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T08:52:00Z |
+| Last modified | 2026-12-19T16:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -16,6 +16,7 @@
 - [Exit codes](#exit-codes)
 - [Edge cases](#edge-cases)
 - [Internal behaviour](#internal-behaviour)
+- [Timing store and TIMEOUT verdict](#timing-store-and-timeout-verdict)
 - [Related scripts](#related-scripts)
 - [Honest boundary](#honest-boundary)
 - [Last verified](#last-verified)
@@ -72,6 +73,13 @@ substitution; the anchor text still names a path that is absent. Correcting the
 anchor text is a governance edit and is reported to the conductor rather than
 made silently here.
 
+### `--pre-update-ref <id>` and the `@PRE_UPDATE_REF@` args token
+
+`--pre-update-ref <full 40/64-hex id>` names the constitution commit before the update being validated; the post-update hook passes the
+old commit of the range it already validated (STEP 5e). The sweep forwards it only to registry rows whose args column carries the token
+`@PRE_UPDATE_REF@` (today `CM-HOST-LIMITS-DERIVED`: `--pre-update-ref @PRE_UPDATE_REF@`); with no id the token and its flag are dropped from
+the row's args. Anything that is not a full hex id is a usage error (exit 4). Test: `tests/gates/test_pre_update_ref_forwarding.sh`.
+
 ## Prerequisites
 
 - `bash` 4+, coreutils (`timeout`, `mktemp`, `awk`), and `git` (for the HEAD
@@ -112,12 +120,16 @@ so nothing a check said is swallowed.
 | --- | --- | --- |
 | 0 | `PASS` | every declared check ran and passed |
 | 1 | `FAIL` | at least one check failed — §11.4.32(3)/(4): each FAIL is a directed entry and a Reopened/Bug tracker item |
-| 2 | `BLIND` | a check could not be decided, or an instrument probe failed; includes an empty registry, an unreadable one, an unresolvable `--only`, and a broken audit configuration. **Never a pass.** |
+| 1 | `TIMEOUT` | a check exceeded `--timeout` (exit 124/137 after the budget really elapsed): the check's verdict is `TIMEOUT` and the sweep exits 1, like a FAIL; never a pass |
+| 2 | `BLIND` | a check could not be decided, a requested timing store could not be written (or lost a record), the checks that ran differ from the registry's declared set (a malformed row — empty id, rule, kind or runner, fewer than 4 columns — is a BLIND check, never skipped), or an instrument probe failed; includes an empty registry, an unreadable one, an unresolvable `--only`, and a broken audit configuration. **Never a pass.** |
 | 4 | `PARTIAL-SKIP` | nothing failed, but at least one check was skipped for absent topology (e.g. no hub engine checked out). A partial sweep, never a §11.4.32 PASS. |
+| 130 | interrupted | INT or TERM reached the sweep: the running check's process group was killed and the sweep exited without a verdict |
 
 A built-in audit's exit 4 (configuration error) maps to BLIND; a delegated
 gate's exit 4 maps to SKIP (the house meaning of 4 for gates). `timeout`'s 124
-and any unexpected status map to FAIL.
+and 137 map to the verdict `TIMEOUT` (sweep FAIL, exit 1) only when the budget really
+elapsed; a gate's own inner timeout (124 early) and any unexpected status map to FAIL.
+A usage error (for example an invalid `--timeout`) exits 4 before any check runs.
 
 ## Edge cases
 
@@ -146,6 +158,10 @@ and any unexpected status map to FAIL.
    exit status, print the row + the check's own lines, accumulate counts.
 5. Aggregate, print `SWEEP-RESULT`, write the JSON artifact when asked, print a
    per-verdict remediation paragraph.
+
+## Timing store and TIMEOUT verdict
+
+Each check's wall time, verdict and tier is appended to a per-user JSONL store outside the audited tree (`--timing-store FILE|off`); `--timeout` must be a whole number of seconds (anything else is a usage error). A check over `--timeout` gets the verdict `TIMEOUT` (sweep result FAIL, never PASS) and checks are captured to a file so a background grandchild cannot stall the sweep. PASS is affirmative (the checks that ran must be exactly the checks the registry declares, both taken from one parse of the registry, and every one must pass). `SWEEP-RESULT` ends with `|timeout=N|store_fail=N`. Details: `docs/scripts/gate_timing_store.md`.
 
 ## Related scripts
 
@@ -187,9 +203,4 @@ runtime bound, 13 lack their §1.1 paired test, 12 need device/network topology,
 
 ## Last verified
 
-2026-12-05 — `tests/constitution/test_verify_all_constitution_rules.sh` 336/336
-(was 156/155 before this change: one pre-existing RED, assertion A1, which froze
-the registry size at "six" and had been failing since the registry grew), and
-`gate_coverage` alone: PASS over 372 gate scripts in ~2.9 s. The earlier 36/36 +
-17/17 figures and the `checks=6` full-tree run describe the pre-remediation
-sweep and are kept as the historical baseline.
+2026-12-19 — `tests/constitution/test_verify_all_constitution_rules.sh` 338 cases, 2 failures (both assertion A20, `gate_coverage` over the real tree reports FAIL 377; the same two failures occur on main before this item, not caused by it); `tests/constitution/test_gate_timing_store.sh` 132/0; `tests/constitution/test_gate_timing_no_leak.sh` 5/0; `tests/constitution/test_gate_timing_store_mutation.sh` 39 patches, all killed.

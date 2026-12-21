@@ -1,0 +1,87 @@
+# run 2 gate_cm_host_limits_derived start 2026-12-15T14:18:07Z head bb80306b762674e8a6a993dbad613c4e6d793bd9 loadavg 60.88 48.36 41.61 104/2886 444154
+# command: bash scripts/gates/cm_host_limits_derived.sh
+NEEDLES: 29 positive, 1 python, 3 negative, 2 comment, 0 failed
+CORPUS: 3152 files scanned under /mnt/DATA7TB/claude-tmp/wt-dynamic-limits; 2899 hits; 79 gap(s); 0 unreadable
+GAP	truncated	actions/generated/gemini/background.toml:5	1378 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/bug.toml:5	1436 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/constitution.toml:5	1517 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/critical.toml:5	1079 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-background.toml:5	1378 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-bug.toml:5	1436 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-constitution.toml:5	1517 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-critical.toml:5	1079 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-feature.toml:5	3480 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-important.toml:5	654 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-issue.toml:5	1948 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-note.toml:5	920 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-release.toml:5	1404 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-reminder.toml:5	928 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/default-task.toml:5	1279 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/feature.toml:5	3480 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/important.toml:5	654 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/issue.toml:5	1948 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/note.toml:5	920 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/release.toml:5	1404 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/reminder.toml:5	928 chars, scanned to column 600
+GAP	truncated	actions/generated/gemini/task.toml:5	1279 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/background.toml:5	1378 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/bug.toml:5	1436 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/constitution.toml:5	1517 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/critical.toml:5	1079 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-background.toml:5	1378 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-bug.toml:5	1436 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-constitution.toml:5	1517 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-critical.toml:5	1079 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-feature.toml:5	3480 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-important.toml:5	654 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-issue.toml:5	1948 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-note.toml:5	920 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-release.toml:5	1404 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-reminder.toml:5	928 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/default-task.toml:5	1279 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/feature.toml:5	3480 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/important.toml:5	654 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/issue.toml:5	1948 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/note.toml:5	920 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/release.toml:5	1404 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/reminder.toml:5	928 chars, scanned to column 600
+GAP	truncated	actions/generated/qwen/task.toml:5	1279 chars, scanned to column 600
+GAP	truncated	scripts/anchors/anchor_lib.py:504	691 chars, scanned to column 600
+GAP	truncated	scripts/codegraph/tests/test_unit_safe.sh:129	622 chars, scanned to column 600
+GAP	truncated	scripts/extensions/bridge_supply_chain_check.sh:101	773 chars, scanned to column 600
+GAP	truncated	scripts/fastcycle/cycle/collect_baseline.py:488	727 chars, scanned to column 600
+GAP	symlink	scripts/fastcycle/tests/fixtures/resume_revalidate/rr_r6_dangling_symlink_dep/tree_current/dep_a/broken_link	not followed
+GAP	truncated	scripts/fastcycle/tests/sweep_review_record_subclauses.sh:49	620 chars, scanned to column 600
+GAP	truncated	scripts/fastcycle/tests/test_core_ondemand_red.sh:581	1860 chars, scanned to column 600
+GAP	truncated	scripts/fastcycle/tests/test_core_ondemand_red.sh:583	621 chars, scanned to column 600
+GAP	truncated	scripts/fastcycle/tests/test_prefix_cache_red.sh:465	687 chars, scanned to column 600
+GAP	truncated	scripts/fastcycle/tests/test_token_attribution_red.sh:1574	635 chars, scanned to column 600
+GAP	truncated	scripts/fastcycle/tests/test_token_attribution_red.sh:2016	803 chars, scanned to column 600
+GAP	truncated	scripts/fastcycle/tokens/transcript_ingest.py:1583	1201 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_agent_type_label.sh:291	701 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_agent_type_label.sh:310	838 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_agent_type_label.sh:348	1185 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_core_scripts_project_literal_free_mutation_test.sh:102	864 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_dangerous_combination_fail_closed.sh:621	705 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_dangerous_combination_fail_closed.sh:2010	634 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_pr_delivery_anchor_wired.sh:384	1143 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_pr_delivery_anchor_wired.sh:389	666 chars, scanned to column 600
+GAP	truncated	scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh:1233	3377 chars, scanned to column 600
+GAP	truncated	scripts/hooks/credential_scan_lib.sh:165	756 chars, scanned to column 600
+GAP	symlink	scripts/release.sh	not followed
+GAP	oversize	scripts/workable-items/bin/workable-items	9730120 bytes, not scanned
+GAP	oversize	scripts/workable-items/bin/workable-items-linux	9805776 bytes, not scanned
+GAP	truncated	tests/helixqa/test_helixqa.sh:246	658 chars, scanned to column 600
+GAP	truncated	tests/install/test_setup_script.sh:1532	1536 chars, scanned to column 600
+GAP	truncated	tests/layout/test_round8_git_env.sh:312	674 chars, scanned to column 600
+GAP	truncated	tests/release/env_allow.sh:9	612 chars, scanned to column 600
+GAP	truncated	tests/release/test_release_template_delivery_paragraph.sh:48	1097 chars, scanned to column 600
+GAP	truncated	tests/release/test_release_tooling_mutations.sh:371	707 chars, scanned to column 600
+GAP	truncated	tests/release/test_release_tooling_mutations.sh:422	721 chars, scanned to column 600
+GAP	truncated	tests/sync/test_mutations.py:15	1530 chars, scanned to column 600
+GAP	truncated	tests/sync/test_mutations.py:369	1376 chars, scanned to column 600
+GAP	truncated	tests/workable_items/test_intake_lint.sh:784	746 chars, scanned to column 600
+BASE: baseline absent at 839ba8a9a1433c6388a96cd3e1a718d8e23ee5fa (first introduction; growth not checkable)
+BASELINE: 2255 keys / 2475 occurrences; current literal code lines: 2475
+VERDICT: PASS
+# exit=0 end 2026-12-15T14:19:24Z

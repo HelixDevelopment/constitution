@@ -1,0 +1,9 @@
+CM-CANONICAL-MIRROR-BODY-LOCKSTEP: measuring repo=<worktree>
+CM-CANONICAL-MIRROR-BODY-LOCKSTEP: declared scope=<worktree>/config/canonical_mirror_lockstep.tsv
+ROW 11.4.230 CLAUDE.md full-block LOCKSTEP sha256=dccf09b60c3e
+ROW 11.4.230 AGENTS.md full-block LOCKSTEP sha256=dccf09b60c3e
+PASS all-declared-rows-in-lockstep
+NEEDLE PASS sees-lockstep-and-sees-drift
+✅ CM-CANONICAL-MIRROR-BODY-LOCKSTEP: PASS — every one of the 2 declared row(s) satisfies its declared form; bodies byte-identical after the anchor's own normalisation, and the comparison was needle-proven able to see drift.
+PASS CM-CANONICAL-MIRROR-BODY-LOCKSTEP — every one of the 2 declared row(s) satisfies its declared form; bodies byte-identical after the anchor's own normalisation, and the comparison was needle-proven able to see drift.
+rc=0

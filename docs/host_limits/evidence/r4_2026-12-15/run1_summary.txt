@@ -1,0 +1,8 @@
+test_host_capacity exit=0
+host_capacity_mutation exit=0
+scanner_selftest exit=0
+gate_cm_host_limits_derived exit=0
+gate_cm_host_limits_derived_mutation exit=0
+codegraph_test_unit_safe exit=0
+test_memfloor_mutations exit=0
+round 1 done 2026-12-15T13:54:20Z

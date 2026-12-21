@@ -27,7 +27,9 @@
 #   One `[ok]` / `[FAIL]` line per case + a `RESULT tests=N failures=N` line.
 #
 # ── Side-effects ─────────────────────────────────────────────────────────────
-#   mktemp fixtures only, removed on exit. The audited tree is never modified.
+#   mktemp fixtures only, removed on exit. The audited tree is never modified. XDG_STATE_HOME is pointed
+#   into the fixture dir so the sweep's per-user timing store never receives fixture records
+#   (checked by tests/constitution/test_gate_timing_no_leak.sh).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
 #   bash 4+, coreutils, the sweep under test.
@@ -63,6 +65,7 @@ expect_ne() {
 
 tmpd="$(mktemp -d)" || { printf '[FAIL] mktemp failed\n'; exit 1; }
 trap 'rm -rf -- "$tmpd"' EXIT
+export XDG_STATE_HOME="$tmpd/xdg_state"   # fixture records must not reach the real per-user timing store
 
 stub() { # <path> <exit-code>
     printf '#!/usr/bin/env bash\nprintf "STUB %%s\\n" "%s"\nexit %s\n' "$2" "$2" > "$1"
@@ -245,6 +248,24 @@ printf 'scripts/gates/cm_beta.sh\tbecause-i-said-so\tno real class\n' > "$tmpd/c
 printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpd/cvg/scripts/gates/cm_beta.sh"
 OUT="$(bash "$LIB" gate_coverage --root "$tmpd/cvg" --quiet 2>&1)"; RC=$?
 expect_eq "A19 unknown coverage class -> exit 4 (configuration error)" "$RC" "4"
+
+# A21: a gate registered ONLY in the on-demand registry (config/constitution_rules_sweep_ondemand.tsv) is
+# bound: it runs through `--registry <file>`, so it is neither orphaned nor unregistered-with-a-reason.
+cvg_root
+printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpd/cvg/scripts/gates/cm_slow.sh"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$tmpd/cvg/scripts/gates/cm_slow_mutation_test.sh"
+printf 'check_id\trule\tkind\trunner\tpaired\tnotes\targs\nCVG-S\t§11.4.32-test\tgate\tscripts/gates/cm_slow.sh\tscripts/gates/cm_slow_mutation_test.sh\tfixture slow gate\t-\n' > "$tmpd/cvg/config/constitution_rules_sweep_ondemand.tsv"
+OUT="$(bash "$LIB" gate_coverage --root "$tmpd/cvg" --quiet 2>&1)"; RC=$?
+expect_eq "A21 a gate registered only in the on-demand registry is bound -> exit 0" "$RC" "0"
+# A22 (§1.1): the same gate ALSO declared unregistered is a contradiction -> FAIL
+printf 'scripts/gates/cm_slow.sh\ttoo-slow-for-sweep\tclaims it is not registered anywhere\n' > "$tmpd/cvg/config/constitution_rules_sweep_unregistered.tsv"
+OUT="$(bash "$LIB" gate_coverage --root "$tmpd/cvg" --quiet 2>&1)"; RC=$?
+expect_eq "A22 on-demand registered AND declared unregistered -> exit 1 (FAIL)" "$RC" "1"
+case "$OUT" in *BOTH*) ok "A22 names the contradiction" ;; *) bad "A22 did not name the contradiction" ;; esac
+# A23: without the on-demand file the same gate is unbound -> FAIL (the file is what binds it)
+rm -f "$tmpd/cvg/config/constitution_rules_sweep_ondemand.tsv"; : > "$tmpd/cvg/config/constitution_rules_sweep_unregistered.tsv"
+OUT="$(bash "$LIB" gate_coverage --root "$tmpd/cvg" --quiet 2>&1)"; RC=$?
+expect_eq "A23 the same gate with no on-demand registry is unbound -> exit 1" "$RC" "1"
 
 # A20: the REAL tree is fully bound — the live instance of the defect this
 # audit was written for (252 of 372 gates unregistered before, 0 unclassified after)

@@ -48,6 +48,14 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   invisible to a text instrument: the declared NOT-CHECKED gap. It also cannot
 #   prove the deferred target actually runs the check — presence of a NAMED
 #   target is what the anchor requires, and truth of that target stays review.
+#   Declared boundaries of the TEXT match (review gm_s3 F3/F4; both are decisions,
+#   not accidents): (1) an echo, printf or heredoc carrier that merely MENTIONS a
+#   script path (`echo "skipping $ROOT/scripts/gates/x.sh"`) counts as kept, as a
+#   mention is indistinguishable from a run without parsing shell. (2) `..` segments
+#   are NOT folded: `"$ROOT"/other/../scripts/gates/x.sh` is reported LOST
+#   although it names the same file; this errs on the refusing side, and the fix is
+#   to write the plain path. `./` segments after a root form ARE folded
+#   (`"$ROOT"/./scripts/gates/x.sh` is kept).
 #
 # ── Dependencies ─────────────────────────────────────────────────────────────
 #   bash, coreutils
@@ -60,6 +68,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #   guide: docs/scripts/cm_no_gate_lost_on_hook_disconnect.md
 # Classification: universal (§11.4.17).
 set -uo pipefail
+export LC_ALL=C   # every text match of this gate is by bytes: no locale may change what a name or a path boundary is (review gm_s2 R5, the G4 class)
 
 GATE="CM-NO-GATE-LOST-ON-HOOK-DISCONNECT"
 ROOT="."
@@ -93,10 +102,60 @@ cat > "$needle" <<'NEEDLE'
 #!/bin/sh
 bash scripts/gates/CM_NEEDLE_PROBE.sh
 NEEDLE
+# A CM- name ends on both sides where scripts/lib/gate_name_boundary.sh says it does (also after a printf escape):
+# `CM-AB-LONG`, `CM-AB_v2`, `PRE-CM-AB` are not CM-AB. Written out so a lone copy of this gate still works;
+# scripts/fastcycle/tests/test_gate_token_boundary.sh compares the behaviour with the library.
+NAME_CLASS='A-Za-z0-9_-'
+# A path written behind the repository root in the stage script or the hook (`"$ROOT/scripts/x.sh"`, `${ROOT}/scripts/x.sh`,
+# `"$(git rev-parse --show-toplevel)/scripts/x.sh"`, `$(pwd)/scripts/x.sh`) names the SAME repo-relative check as `scripts/x.sh`
+# (review gm_s1 G2: 510 tracked scripts of the reference tree use `"$ROOT/scripts/..."`). Any variable is taken to be the root:
+# a text instrument cannot tell `$ROOT` from `$HOME` (declared boundary); a LITERAL directory before the path
+# (`constitution/scripts/x.sh`, `~/scripts/x.sh`) is another file and stays a different check.
+ROOT_PREFIX_SED='s#\$\{[A-Za-z_][A-Za-z0-9_]*\}"?/##g; s#\$[A-Za-z_][A-Za-z0-9_]*"?/##g; s#\$\(git rev-parse --show-toplevel\)"?/##g; s#\$\(pwd\)"?/##g'
+# A comment is not an invocation (§11.4.201(7)(a) thing-vs-carrier): a whole-line `# ...` AND a trailing ` # ...` are
+# removed before any check is read or looked up (review gm_s2 R6, L8/L25/L32/X6). A `#` starts a comment only at a line
+# start or after white space, outside quotes (so `$#`, `${#x}`, `'#'` and `"a #b"` stay code); quote state is per line.
+strip_comments() {  # strip_comments <file>
+    LC_ALL=C awk '{
+        out = ""; q = ""; n = length($0)
+        for (i = 1; i <= n; i++) {
+            c = substr($0, i, 1)
+            if (c == "\\" && q != "\047") { out = out c substr($0, i + 1, 1); i++; continue }
+            if (q == "") {
+                if (c == "\047" || c == "\"") q = c
+                else if (c == "#" && (i == 1 || substr($0, i - 1, 1) ~ /[ \t]/)) break
+            } else if (c == q) q = ""
+            out = out c
+        }
+        print out
+    }' "$1" 2>/dev/null
+}
 extract() {  # extract <file> -> one check token per line, sorted unique
-    grep -vE '^[[:space:]]*#' "$1" 2>/dev/null \
-      | grep -oE '([A-Za-z0-9_][A-Za-z0-9_./-]*\.(sh|py))|(CM-[A-Z0-9][A-Z0-9-]*)' \
-      | sort -u
+    local code
+    # `./x.sh` is `x.sh` (same file); `../x.sh` is NOT (outside the root): only the `./` forms are folded (review gm_s2 X2)
+    code="$(strip_comments "$1" | sed -E "$ROOT_PREFIX_SED" | sed -E 's#(^|[^A-Za-z0-9_./-])(\./)+#\1#g')"
+    {
+        printf '%s\n' "$code" | LC_ALL=C grep -oE '[A-Za-z0-9_.][A-Za-z0-9_./-]*\.(sh|py)'
+        printf '%s\n' "$code" | LC_ALL=C grep -oE "(\\\\[nrt])?[$NAME_CLASS]+" | sed -E 's/^\\[nrt]//' | grep -xE 'CM-[A-Z0-9][A-Z0-9-]*'
+        true   # an empty half is not a failure (pipefail)
+    } | sort -u
+}
+names() {  # names <check> : filter stdin to the lines that name exactly this check
+    case "$1" in
+        CM-*[!A-Z0-9-]*) grep -F -- "$1" ;;
+        CM-*) LC_ALL=C grep -E -- "(^|[^$NAME_CLASS]|\\\\[nrt])$1([^$NAME_CLASS]|\$)" ;;
+        *.sh|*.py)
+            # a script path is matched as a PATH TOKEN (round 7, review r6 N4): `check.sh` is not `check.sh.disabled`,
+            # `scripts/gates/check.sh` is not `constitution/scripts/gates/check.sh`, `run_tests.sh` is not `pre_run_tests.sh`.
+            # Left: start, a char outside [A-Za-z0-9_./-], `./`, or a quote/brace/variable before `/` (`"$R"/x.sh`, `${R}/x.sh`),
+            # each of those root forms also followed by any number of `./` (`"$R"/./x.sh`, review gm_s3 F3); a bare `/` before
+            # `./` is NOT a left context (`other/./x.sh` is another file).
+            # Right: end, a char outside [A-Za-z0-9_.-], or a `.` that does not start an extension (`x.sh.` in prose).
+            local re
+            re="$(printf '%s' "$1" | sed -E 's/[][\\.^$*+?(){}|/]/\\&/g')"
+            LC_ALL=C grep -E -- "(^|[^A-Za-z0-9_./-]|^\\./|[^.A-Za-z0-9_/-]\\./|[}\"'][/](\\./)*|\\\$[A-Za-z_][A-Za-z0-9_]*[/](\\./)*|show-toplevel\\)\"?[/](\\./)*|\\\$\\(pwd\\)\"?[/](\\./)*)${re}(\$|[^A-Za-z0-9_.-]|\\.([^A-Za-z0-9_]|\$))" ;;
+        *) grep -F -- "$1" ;;
+    esac
 }
 if ! extract "$needle" | grep -qx 'scripts/gates/CM_NEEDLE_PROBE.sh'; then
     rm -f "$needle"; blind "control needle not seen: the check extractor is blind"
@@ -130,9 +189,9 @@ while IFS= read -r chk; do
     # (a) the script RUNS it — a raw substring hit anywhere would let a comment
     #     that merely MENTIONS the check satisfy the relocation (§11.4.201(7)(a)
     #     thing-vs-carrier), so only non-comment lines count here.
-    if grep -vE '^[[:space:]]*#' "$script" | grep -qF -- "$chk"; then continue; fi
+    if strip_comments "$script" | names "$chk" >/dev/null; then continue; fi
     # (b) a deferral record names it AND its target (a non-empty right side).
-    if grep -F -- "$MARKER" "$script" | grep -F -- "$chk" \
+    if grep -F -- "$MARKER" "$script" | names "$chk" \
          | grep -qE -- "->[[:space:]]*[^[:space:]]"; then
         continue
     fi
