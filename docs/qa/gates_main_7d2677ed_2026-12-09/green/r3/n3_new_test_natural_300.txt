@@ -1,0 +1,3 @@
+mode=natural n=300
+  300  PASS
+exit=0

@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 13
-**Last modified:** 2026-12-20T13:30:00Z
+**Revision:** 15
+**Last modified:** 2026-12-20T18:39:10Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,8 +9,8 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**31 documents.** (Counted 2026-12-20 on the merge of `main` into the header and manifest gates branch: 32 `.md`
-files minus this index; each is linked below.)
+**33 documents.** (Counted 2026-12-20 after porting the release-tag readers finding; before it: 32. Counted 2026-12-20 on the merge of `main` into the dynamic-limits vehicle: 33 `.md` files minus
+this index; each is linked below.)
 
 | Document | What it holds |
 | --- | --- |
@@ -27,6 +27,8 @@ files minus this index; each is linked below.)
 | [`release_all.sh --record-retest-evidence` — owed items not yet filed (UNFILED - owed), 2026-12-15](s1_retest_evidence_unfiled_2026-12-15.md) | Two pre-existing record-mode defects from the CON-2022 review round 4 (a failing `git status` read as clean; the log path written into the JSON unescaped) and one index gap, each with no tracker row, held here until the id allocator lands on `main`. |
 | [Phantom clause citations — 6 measured, not 17, not 0](phantom_clause_citations_2026-12-03.md) | The measured count of clause citations that resolve to no defined clause: 6, with the measurement that establishes it. |
 | [Phantom clause citations — per-citation analysis and mechanical repair plan](phantom_clause_citations_analysis.md) | Per-citation analysis of the six phantom citations measured on 2026-12-03, with the mechanical repair plan. |
+| [Release-tag readers — owed items not yet filed (UNFILED - owed), 2026-12-15](release_tag_readers_unfiled_2026-12-15.md) | Owed work from rounds 4 and 5 of the `-pre-N` grammar item: four round-4 items, two tag readers the round-4 inventory missed, the twelve round-5 findings, three surviving reviewer mutants, an id collision, two stale tracker rows and a gap in this index, plus the placeholders for the two operator decisions and the canon amendment, each with no tracker row, held here until the id allocator lands on `main`. |
+| [Dynamic host limits, review r2 — owed items not yet filed (UNFILED - owed), 2026-12-15](dynamic_limits_r2_unfiled_2026-12-15.md) | Three owed items found while fixing review r2 of `vehicle/dynamic-limits`: an unimplemented documented override, cgroup v1 not read, and one preflight branch no fixture can reach. |
 | [v74 wrap-up — owed items not yet filed (UNFILED - owed), 2026-12-09](v74_wrapup_unfiled_items_2026-12-09.md) | Twelve owed items with no tracker row, held here until the id allocator lands on `main`; deduplicated against the main DB. |
 | [Wave-36 gate audit — 18 named, 18 REAL, but the class claim covered only 2 of them](wave_gate_audit_2026-12-03.md) | The wave-36 gate audit: 18 gates named, 18 real, and the class claim that covered only 2 of them. |
 | [Triage group 3b: owed items (UNFILED - owed (triage group 3b))](triage_group_3b_owed.md) | Owed items found while fixing the CON-655 symlink writers: pre-existing test, gate and instrument defects not caused by that change, held here until they are filed. |

@@ -1,0 +1,81 @@
+== Part 1: fixture classification with the real gate ==
+OK   GOOD rc=0
+OK   LEGACY-MENTION rc=0
+OK   NO-FOLLOWUPS rc=0
+OK   SUBMODULE-PATH rc=0
+OK   NO-LATEST rc=1
+OK   NO-PROMPT-HEADING rc=1
+OK   UNCLOSED-FENCE rc=1
+OK   EMPTY-BLOCK rc=1
+OK   MISSING-SCRIPT rc=1
+OK   MISSING-BARE-SCRIPT rc=1
+OK   LEGACY-ADD rc=1
+OK   LEGACY-IMPORT rc=1
+OK   DOT-PATH rc=1
+OK   GAP rc=1
+OK   DUP rc=1
+OK   BAD-NAME rc=1
+OK   LOCK rc=1
+OK   FOLLOWUP-INDEX-README rc=0
+OK   FOLLOWUP-NO-FM rc=1
+OK   FOLLOWUP-BAD-BOOL rc=1
+OK   FOLLOWUP-GAP rc=1
+OK   SYMLINK-LATEST rc=1
+OK   FOLLOWUP-STALE rc=1
+OK   FOLLOWUP-STALE-LEGACY rc=0
+OK   DOTDOT-CITE rc=1
+OK   ASSIGN-PATH rc=1
+OK   TEST-PATH rc=1
+OK   ASSIGN-PATH-LEGACY rc=0
+OK   TEST-PATH-LEGACY rc=0
+OK   ASSIGN-SUBMODULE rc=0
+OK   BAD-FLAG rc=1
+OK   GOOD-FLAG rc=0
+OK   BLIND-AND-GAP rc=1
+OK   NONASCII-NAME rc=1
+OK   LATER-HEADING-FENCE rc=1
+OK   TILDE-FENCE rc=0
+OK   TEN-PLUS rc=0
+OK   PAD-003 rc=1
+OK   PAD-3 rc=1
+OK   LEGACY-SUBSTRING rc=1
+OK   FOLLOWUP-MISSING-SCRIPT rc=1
+OK   FOLLOWUP-BAD-FLAG rc=1
+OK   FOLLOWUP-GOOD-CITE rc=0
+OK   NO-DIR rc=2
+OK   NO-CITATION rc=2
+== Part 2: gate mutants ==
+OK   mutant skip-latest-check killed
+OK   mutant skip-block-check killed
+OK   mutant skip-citation-check killed
+OK   mutant skip-legacy-check killed
+OK   mutant skip-numbering-check killed
+OK   mutant skip-followup-check killed
+OK   mutant skip-control-needle killed
+OK   mutant legacy-word-not-needed killed
+OK   mutant no-submodule-add-form killed
+OK   mutant no-symlink-check killed
+OK   mutant no-followup-stale-check killed
+OK   mutant no-dotdot-refusal killed
+OK   mutant no-flag-check killed
+OK   mutant no-assign-test-forms killed
+OK   mutant blind-short-circuits killed
+OK   mutant locale-dependent killed
+OK   mutant lexical-sort killed
+OK   mutant non-canonical-allowed killed
+OK   mutant followup-cites-skipped killed
+OK   mutant legacy-substring killed
+OK   mutant block-check-old-awk killed
+OK   mutant block-accepts-blank killed
+OK   mutant fail-is-pass killed
+== Part 3: real repository ==
+gate_env_override: honouring SETUP_PROMPT_EXTRACT_LIB (trusted production path)
+INFO: latest.md flags checked against cited scripts: 29
+INFO: script citations found: 11
+INFO: setup numbered files: 2
+INFO: followups numbered files: 3
+INFO: followups/01_verify_incorporation.md flags checked against cited scripts: 2
+INFO: followups/02_wire_decision_layer_optional.md flags checked against cited scripts: 1
+VERDICT: PASS
+real-repo rc=0
+META RESULT: PASS (all fixtures classified, all mutants killed)

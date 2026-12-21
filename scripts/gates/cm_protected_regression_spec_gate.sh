@@ -181,7 +181,12 @@ if [ -n "$tags" ]; then
         resolved=0
         for s in "${srcs[@]}"; do
             [ -n "$s" ] && [ -f "$ROOT/$s" ] || continue
-            grep -qF -- "$id" "$ROOT/$s" && { resolved=1; break; }
+            # A WHOLE id, never a substring: ATM-101 must not resolve because the tracker names ATM-1010 or XATM-101
+            # (review r4 of vehicle/gates-main, the id-substring class). $id already matched ID_RE above, and
+            # CM_ITEM_ID_RE has no override seam (gate_env_override ignores it), so the id carries no ERE metacharacter;
+            # the escape below is defence in depth only (a mutant dropping it is equivalent; measured, review r4).
+            id_ere="$(printf '%s' "$id" | sed 's/[][\.*^$+?(){}|/]/\\&/g')"
+            grep -qE -- "(^|[^A-Za-z0-9_])${id_ere}([^A-Za-z0-9_]|\$)" "$ROOT/$s" && { resolved=1; break; }
         done
         [ -d "$ROOT/docs/issues/$id" ] && resolved=1
         [ "$resolved" -eq 1 ] || bad "$rel tags '$id' which resolves to NO tracked item in {$SOURCES} — the guard names a debt nobody tracks (§11.4.248(B))"

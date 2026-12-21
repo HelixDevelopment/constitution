@@ -1,0 +1,15 @@
+host_capacity: NOTICE hc_timeout_scale_pct: HELIX_TIMEOUT_SCALE='50' is not a decimal >= 100; ignored, the scale is derived (review r8 F9)
+FAIL: r9 I _hc_cg_live_at: an absent /proc/self/cgroup is unmeasurable, never no-limit: got 'max max max max rc=0' want ' rc=2'
+FAIL: r9 I _hc_cg_live_at: a v2 line without the cgroup root directory is unmeasurable: got 'max max max max rc=0' want ' rc=2'
+FAIL: r9 I _hc_cg_live_at: a mode-000 /proc/self/cgroup is unmeasurable: got 'max max max max rc=0' want ' rc=2'
+FAIL: r9 I hc_cg_walk: a non-searchable level directory is refused, never read as no limit: got 'rc=0 out=max max max max' want 'rc=2 out='
+FAIL: r9 G hc_jobs: hc_measure_mem_avail_kb unmeasurable, HELIX_JOBS='' -> refused: got 'out=1 rc=0' want 'out= rc=2'
+FAIL: r9 G hc_jobs: hc_measure_mem_avail_kb unmeasurable, HELIX_JOBS='4' -> refused: got 'out=1 rc=0' want 'out= rc=2'
+FAIL: r9 G hc_jobs: hc_measure_mem_total_kb unmeasurable, HELIX_JOBS='' -> refused: got 'out=1 rc=0' want 'out= rc=2'
+FAIL: r9 G hc_jobs: hc_measure_mem_total_kb unmeasurable, HELIX_JOBS='4' -> refused: got 'out=1 rc=0' want 'out= rc=2'
+FAIL: r7 RH-6 hc_measure_mem_avail_kb unmeasurable -> rc=2 (override not applied): got '1 rc=0' want 'rc=2'
+FAIL: r7 N9 jobs fallback without a notice (hc_measure_mem_avail_kb): host_capacity: NOTICE hc_jobs: capacity unmeasurable (cores, memory, RLIMIT_NPROC, threads or cgroup pids); 1 job, HELIX_JOBS not applied
+FAIL: r7 RH-6 hc_measure_mem_total_kb unmeasurable -> rc=2 (override not applied): got '1 rc=0' want 'rc=2'
+FAIL: r7 N9 jobs fallback without a notice (hc_measure_mem_total_kb): host_capacity: NOTICE hc_jobs: capacity unmeasurable (cores, memory, RLIMIT_NPROC, threads or cgroup pids); 1 job, HELIX_JOBS not applied
+host_capacity: 543 passed, 12 failed
+rc=1

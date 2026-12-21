@@ -65,7 +65,7 @@ trap 'rm -rf "$WORK"' EXIT
 # --- ample host state, CPU count deliberately set WELL ABOVE PROBE_N
 #     (1,000,000) so it can never be the binding constraint for any check
 #     (B3 fix: the old fixture's small FC_GUARD_NPROC=8 masked this). ---
-AMPLE="FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_NPROC=2000000"
+AMPLE="FC_GUARD_ULIMIT_U=100000 FC_GUARD_THREADS=100 FC_GUARD_MEM_TOTAL_KB=67108864 FC_GUARD_MEM_AVAIL_KB=67000000 FC_GUARD_NPROC=2000000"  # host-limit: test-fixture fake host value injected into the guard under test
 
 # mk_registry <path> <n_active> -- a controlled agent_registry.status.tsv
 # fixture with exactly N unique keys, each latest-status "dispatched".

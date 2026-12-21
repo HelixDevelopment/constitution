@@ -1,0 +1,12 @@
+HEALTH H1 PASS declared server: bash <live-checkout>/scripts/codegraph/codegraph_mcp.sh serve --mcp --no-watch
+HEALTH H2 PASS installed 1.6.4 (<home>/.local/bin/codegraph); no pin declared (WARN-free, but a pin makes drift a FAIL)
+HEALTH H3 PASS wrapper --dry-run resolves a receipt-valid read-only runner
+HEALTH H4 PASS no lock / writer.pid / daemon.pid / daemon.sock present
+HEALTH H5 PASS WAL 0 MiB (warn >= 1024 MiB, fail >= 20 GiB), db 2.3 GiB
+HEALTH H6 PASS 0 daemon watchdog kill(s) in the last 24h
+HEALTH H6 PASS 0 kernel OOM kill(s) of a node/codegraph process in the last 24h
+HEALTH H7 WARN user-scope stock codegraph server(s) (spawn a writer + daemon, no read-only guarantee): <home>/.claude.json [user/codegraph]: codegraph serve --mcp
+HEALTH H8 PASS initialize 2.2s, tools/list 2.5s (8 tools); total 7.0s
+HEALTH H9 PASS index_state=complete; synthesis_pending=0; db schema v16; installed schema v16
+SUMMARY fail=0 warn=1
+rc=0

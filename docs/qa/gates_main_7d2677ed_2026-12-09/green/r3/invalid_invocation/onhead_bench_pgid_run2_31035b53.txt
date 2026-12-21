@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "<worktree>/tests/bench/test_retrieval_bench_run_pgid_guard.py", line 16, in <module>
+    spec = importlib.util.spec_from_file_location("rb", SRC); rb = importlib.util.module_from_spec(spec); spec.loader.exec_module(rb)
+                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "<frozen importlib._bootstrap>", line 813, in module_from_spec
+AttributeError: 'NoneType' object has no attribute 'loader'
+exit=1 secs=1 head=31035b53031cbad47c5f754912a11287b6a0d86a

@@ -225,7 +225,7 @@ run_suite() { # run_suite <label> -- the assertions, against the sandbox built f
 	[ "$(rc_of "$out")" = 1 ] && named "$out" && ok "$1: scripts/install.sh absent -> exit 1 (same stop)" || no "$1: install.sh absent: rc=$(rc_of "$out") $(printf '%s' "$out" | tail -2)"
 	out="$( ( cat "$ROOT/scripts/setup.sh" | env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$TMP/$1_boot/home" bash -s -- "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
 	[ "$(rc_of "$out")" = 1 ] && named "$out" && ok "$1: setup.sh piped on stdin (curl|bash -s --) absent -> exit 1" || no "$1: piped setup.sh absent: rc=$(rc_of "$out") $(printf '%s' "$out" | tail -2)"
-	out="$( ( cat "$ROOT/scripts/install.sh" | env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$TMP/$1_boot/home" HELIX_SETUP_BASE_URL="file://$ROOT/scripts" bash -s -- "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
+	out="$( ( cat "$ROOT/scripts/install.sh" | env -u CONSTITUTION_RULES_SWEEP PATH="$PATH_ABSENT" HOME="$TMP/$1_boot/home" HELIX_SETUP_SHA256="$(sha256sum "$ROOT/scripts/setup.sh" | cut -d" " -f1)" HELIX_SETUP_BASE_URL="file://$ROOT/scripts" bash -s -- "${BARGS[@]}" 2>&1 ); echo "RC=$?" )"
 	[ "$(rc_of "$out")" = 1 ] && named "$out" && ok "$1: install.sh piped on stdin (curl|bash, setup.sh downloaded) absent -> exit 1" || no "$1: piped install.sh absent: rc=$(rc_of "$out") $(printf '%s' "$out" | tail -2)"
 	[ "$before" = "$(snap "$TMP/$1_boot")" ] && ok "$1: none of the bootstrap entry paths wrote anything" || no "$1: a bootstrap entry path wrote something"
 	for m in OFF Off none garbage; do

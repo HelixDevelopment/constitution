@@ -1,0 +1,9 @@
+INFO: latest.md flags checked against cited scripts: 29
+INFO: script citations found: 11
+INFO: setup numbered files: 2
+INFO: followups numbered files: 3
+INFO: followups/01_verify_incorporation.md flags checked against cited scripts: 2
+INFO: followups/02_wire_decision_layer_optional.md flags checked against cited scripts: 1
+FAIL: followups/README.md: front matter lacks title
+FAIL: followups/README.md: requires_previous_success must be true|false
+VERDICT: FAIL (2)

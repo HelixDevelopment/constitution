@@ -1,0 +1,204 @@
+# head=031b762b9e91404fd5ade22767b3acbf0d35c16c clean=0 start=2026-12-16T04:23:53Z load_start=8.72
+# cmd: bash scripts/gates/cm_scope_and_image_noworse_anchor_wired_mutation_test.sh
+[mutation:noworse] GREEN kept: GREEN control: genuine tree
+[mutation:noworse] GREEN kept: mid-body citation of §11.4.293 inside another anchor's block is not a second block
+[mutation:noworse] GREEN kept: an unrelated project H2 section after the CLAUDE.md block does not break the mirror check
+[mutation:noworse] GREEN kept: prefix-colliding heading §11.4.2930 is not counted as §11.4.293
+[mutation:noworse] GREEN kept: whitespace-only change inside the block keeps the gate green
+[mutation:noworse] RED flip: marker removed: all work serves a workable item of the consuming project
+[mutation:noworse] RED flip: marker removed: strictly inside the codebase context
+[mutation:noworse] RED flip: marker removed: as few as possible
+[mutation:noworse] RED flip: marker removed: `Roadmap-Item: <id>`
+[mutation:noworse] RED flip: marker removed: `Out-of-scope: <path> — <reason> — <justification>`
+[mutation:noworse] RED flip: marker removed: There is no fifth reason
+[mutation:noworse] RED flip: marker removed: scope violation
+[mutation:noworse] RED flip: marker removed: Every produced flashing image
+[mutation:noworse] RED flip: marker removed: LIVE-tested
+[mutation:noworse] RED flip: marker removed: SAME board (board serial)
+[mutation:noworse] RED flip: marker removed: SAME harness
+[mutation:noworse] RED flip: marker removed: SAME suite
+[mutation:noworse] RED flip: marker removed: SAME command
+[mutation:noworse] RED flip: marker removed: image identity
+[mutation:noworse] RED flip: marker removed: sha256 of every flashed image file
+[mutation:noworse] RED flip: marker removed: There is no fourth verdict
+[mutation:noworse] RED flip: marker removed: INCONCLUSIVE never counts as no-worse
+[mutation:noworse] RED flip: marker removed: `baseline-pass-lost`
+[mutation:noworse] RED flip: marker removed: `issue-count-higher`
+[mutation:noworse] RED flip: marker removed: `targeted-flip-missing`
+[mutation:noworse] RED flip: marker removed: absent is not PASS
+[mutation:noworse] RED flip: marker removed: reported separately as new-test verdicts
+[mutation:noworse] RED flip: marker removed: MORE STABLE
+[mutation:noworse] RED flip: marker removed: purely new features
+[mutation:noworse] RED flip: marker removed: a blocker, never a pass
+[mutation:noworse] RED flip: marker removed: refuse every release and its tag
+[mutation:noworse] RED flip: marker removed: its changelog states the verdict FIRST
+[mutation:noworse] RED flip: marker removed: machine-written as one record per image
+[mutation:noworse] RED flip: marker removed: Honest boundary
+[mutation:noworse] RED flip: marker removed: DOES NOT CHANGE
+[mutation:noworse] RED flip: marker removed: CM-COVENANT-114-293-PROPAGATION
+[mutation:noworse] RED flip: marker removed: CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED
+[mutation:noworse] RED flip: marker removed: OWED-GATE-175
+[mutation:noworse] RED flip: marker removed: OWED-GATE-176
+[mutation:noworse] RED flip: verdict removed: NO-WORSE-PROVEN
+[mutation:noworse] RED flip: verdict removed: REGRESSED
+[mutation:noworse] RED flip: verdict removed: INCOMPARABLE-BASELINE-MISSING
+[mutation:noworse] RED flip: out-of-scope reason removed: fix-gate-or-test
+[mutation:noworse] RED flip: out-of-scope reason removed: generated-regeneration
+[mutation:noworse] RED flip: out-of-scope reason removed: upstream-merge
+[mutation:noworse] RED flip: out-of-scope reason removed: operator-order
+[mutation:noworse] RED flip: escape-hatch flag removed: --unscoped-change-OK
+[mutation:noworse] RED flip: escape-hatch flag removed: --commit-without-roadmap-item
+[mutation:noworse] RED flip: escape-hatch flag removed: --unrecorded-out-of-scope-edit
+[mutation:noworse] RED flip: escape-hatch flag removed: --skip-image-comparison
+[mutation:noworse] RED flip: escape-hatch flag removed: --inconclusive-counts-as-no-worse
+[mutation:noworse] RED flip: escape-hatch flag removed: --missing-baseline-is-pass
+[mutation:noworse] RED flip: escape-hatch flag removed: --compare-across-boards
+[mutation:noworse] RED flip: escape-hatch flag removed: --drop-regressed-test
+[mutation:noworse] RED flip: escape-hatch flag removed: --release-regressed-image
+[mutation:noworse] RED flip: escape-hatch flag removed: --new-feature-image-skips-no-worse
+[mutation:noworse] RED flip: cross-reference removed: §11.4.6
+[mutation:noworse] RED flip: cross-reference removed: §11.4.7
+[mutation:noworse] RED flip: cross-reference removed: §11.4.35
+[mutation:noworse] RED flip: cross-reference removed: §11.4.40
+[mutation:noworse] RED flip: cross-reference removed: §11.4.50
+[mutation:noworse] RED flip: cross-reference removed: §11.4.58
+[mutation:noworse] RED flip: cross-reference removed: §11.4.66
+[mutation:noworse] RED flip: cross-reference removed: §11.4.77
+[mutation:noworse] RED flip: cross-reference removed: §11.4.108
+[mutation:noworse] RED flip: cross-reference removed: §11.4.114
+[mutation:noworse] RED flip: cross-reference removed: §11.4.118
+[mutation:noworse] RED flip: cross-reference removed: §11.4.135
+[mutation:noworse] RED flip: cross-reference removed: §11.4.148
+[mutation:noworse] RED flip: cross-reference removed: §11.4.185
+[mutation:noworse] RED flip: cross-reference removed: §11.4.191
+[mutation:noworse] RED flip: cross-reference removed: §11.4.200
+[mutation:noworse] RED flip: cross-reference removed: §11.4.202
+[mutation:noworse] RED flip: cross-reference removed: §11.4.210
+[mutation:noworse] RED flip: cross-reference removed: §11.4.227
+[mutation:noworse] RED flip: cross-reference removed: §11.4.236
+[mutation:noworse] RED flip: cross-reference removed: §11.4.240
+[mutation:noworse] RED flip: cross-reference removed: §11.4.248
+[mutation:noworse] RED flip: cross-reference removed: §11.4.262
+[mutation:noworse] RED flip: cross-reference removed: §11.4.264
+[mutation:noworse] RED flip: cross-reference removed: §11.4.267
+[mutation:noworse] RED flip: cross-reference removed: §11.4.288
+[mutation:noworse] RED flip: cross-reference removed: §11.4.289
+[mutation:noworse] RED flip: cross-reference removed: §11.4.290
+[mutation:noworse] RED flip: cross-reference removed: §11.4.292
+[mutation:noworse] RED flip: cross-reference removed: §1.1
+[mutation:noworse] RED flip: cross-reference removed: §7.1
+[mutation:noworse] RED flip: line-start Classification line removed
+[mutation:noworse] RED flip: Canonical authority line removed
+[mutation:noworse] RED flip: non-compliance line weakened
+[mutation:noworse] RED flip: decoy: heading demoted, mid-body citations remain
+[mutation:noworse] RED flip: duplicate canon heading
+[mutation:noworse] RED flip: second block-start form in canon
+[mutation:noworse] RED flip: heading no longer names 'Scope discipline'
+[mutation:noworse] RED flip: heading no longer names 'image no-worse proof'
+[mutation:noworse] RED flip: heading no longer names NO-WORSE-PROVEN
+[mutation:noworse] RED flip: heading loses the mandate date
+[mutation:noworse] RED flip: refinement note removed from §11.4.40
+[mutation:noworse] RED flip: refinement note in §11.4.40 no longer cites §11.4.293
+[mutation:noworse] RED flip: refinement note removed from §11.4.114
+[mutation:noworse] RED flip: refinement note in §11.4.114 no longer cites §11.4.293
+[mutation:noworse] RED flip: refinement note removed from §11.4.135
+[mutation:noworse] RED flip: refinement note in §11.4.135 no longer cites §11.4.293
+[mutation:noworse] RED flip: mirror block deleted: CLAUDE.md
+[mutation:noworse] RED flip: mirror block duplicated: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses verdict NO-WORSE-PROVEN: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses verdict REGRESSED: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses verdict INCOMPARABLE-BASELINE-MISSING: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses reason fix-gate-or-test: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses reason generated-regeneration: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses reason upstream-merge: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses reason operator-order: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses the Roadmap-Item trailer: CLAUDE.md
+[mutation:noworse] RED flip: mirror loses the gate token: CLAUDE.md
+[mutation:noworse] RED flip: mirror file missing: CLAUDE.md
+[mutation:noworse] RED flip: mirror block deleted: AGENTS.md
+[mutation:noworse] RED flip: mirror block duplicated: AGENTS.md
+[mutation:noworse] RED flip: mirror loses verdict NO-WORSE-PROVEN: AGENTS.md
+[mutation:noworse] RED flip: mirror loses verdict REGRESSED: AGENTS.md
+[mutation:noworse] RED flip: mirror loses verdict INCOMPARABLE-BASELINE-MISSING: AGENTS.md
+[mutation:noworse] RED flip: mirror loses reason fix-gate-or-test: AGENTS.md
+[mutation:noworse] RED flip: mirror loses reason generated-regeneration: AGENTS.md
+[mutation:noworse] RED flip: mirror loses reason upstream-merge: AGENTS.md
+[mutation:noworse] RED flip: mirror loses reason operator-order: AGENTS.md
+[mutation:noworse] RED flip: mirror loses the Roadmap-Item trailer: AGENTS.md
+[mutation:noworse] RED flip: mirror loses the gate token: AGENTS.md
+[mutation:noworse] RED flip: mirror file missing: AGENTS.md
+[mutation:noworse] RED flip: mirror block deleted: QWEN.md
+[mutation:noworse] RED flip: mirror block duplicated: QWEN.md
+[mutation:noworse] RED flip: mirror loses verdict NO-WORSE-PROVEN: QWEN.md
+[mutation:noworse] RED flip: mirror loses verdict REGRESSED: QWEN.md
+[mutation:noworse] RED flip: mirror loses verdict INCOMPARABLE-BASELINE-MISSING: QWEN.md
+[mutation:noworse] RED flip: mirror loses reason fix-gate-or-test: QWEN.md
+[mutation:noworse] RED flip: mirror loses reason generated-regeneration: QWEN.md
+[mutation:noworse] RED flip: mirror loses reason upstream-merge: QWEN.md
+[mutation:noworse] RED flip: mirror loses reason operator-order: QWEN.md
+[mutation:noworse] RED flip: mirror loses the Roadmap-Item trailer: QWEN.md
+[mutation:noworse] RED flip: mirror loses the gate token: QWEN.md
+[mutation:noworse] RED flip: mirror file missing: QWEN.md
+[mutation:noworse] RED flip: mirror block deleted: GEMINI.md
+[mutation:noworse] RED flip: mirror block duplicated: GEMINI.md
+[mutation:noworse] RED flip: mirror loses verdict NO-WORSE-PROVEN: GEMINI.md
+[mutation:noworse] RED flip: mirror loses verdict REGRESSED: GEMINI.md
+[mutation:noworse] RED flip: mirror loses verdict INCOMPARABLE-BASELINE-MISSING: GEMINI.md
+[mutation:noworse] RED flip: mirror loses reason fix-gate-or-test: GEMINI.md
+[mutation:noworse] RED flip: mirror loses reason generated-regeneration: GEMINI.md
+[mutation:noworse] RED flip: mirror loses reason upstream-merge: GEMINI.md
+[mutation:noworse] RED flip: mirror loses reason operator-order: GEMINI.md
+[mutation:noworse] RED flip: mirror loses the Roadmap-Item trailer: GEMINI.md
+[mutation:noworse] RED flip: mirror loses the gate token: GEMINI.md
+[mutation:noworse] RED flip: mirror file missing: GEMINI.md
+[mutation:noworse] RED flip: skill no longer cites §11.4.293
+[mutation:noworse] RED flip: skill loses the Roadmap-Item: trailer
+[mutation:noworse] RED flip: skill loses the Out-of-scope: trailer
+[mutation:noworse] RED flip: skill loses reason fix-gate-or-test
+[mutation:noworse] RED flip: skill loses reason generated-regeneration
+[mutation:noworse] RED flip: skill loses reason upstream-merge
+[mutation:noworse] RED flip: skill loses reason operator-order
+[mutation:noworse] RED flip: skill file missing
+[mutation:noworse] RED flip: index entry for 11.4.293 gone
+[mutation:noworse] RED flip: index propagation_gate wrong
+[mutation:noworse] RED flip: index group wrong
+[mutation:noworse] RED flip: index classification wrong
+[mutation:noworse] RED flip: group file loses the block
+[mutation:noworse] RED flip: group file missing
+[mutation:noworse] RED flip: progressive rule file missing
+[mutation:noworse] RED flip: catalog entry gone
+[mutation:noworse] RED flip: catalog file pointer wrong
+[mutation:noworse] RED flip: data-pack row removed
+[mutation:noworse] RED flip: data-pack row points at the wrong anchor
+[mutation:noworse] RED flip: generated propagation gate missing
+[mutation:noworse] RED flip: generated propagation mutation test missing
+[mutation:noworse] RED flip: seam binding row removed
+[mutation:noworse] RED flip: deferral row OWED-GATE-175 removed
+[mutation:noworse] RED flip: deferral row OWED-GATE-175 carries the wrong id
+[mutation:noworse] RED flip: deferral id OWED-GATE-175 registered twice
+[mutation:noworse] RED flip: deferral row OWED-GATE-175 names a gate the canon does not name
+[mutation:noworse] RED flip: canon block no longer names the OWED-GATE-175 gate
+[mutation:noworse] RED flip: deferral row OWED-GATE-175 names no CM-* gate
+[mutation:noworse] RED flip: deferral row OWED-GATE-176 removed
+[mutation:noworse] RED flip: deferral row OWED-GATE-176 carries the wrong id
+[mutation:noworse] RED flip: deferral id OWED-GATE-176 registered twice
+[mutation:noworse] RED flip: deferral row OWED-GATE-176 names a gate the canon does not name
+[mutation:noworse] RED flip: canon block no longer names the OWED-GATE-176 gate
+[mutation:noworse] RED flip: deferral row OWED-GATE-176 names no CM-* gate
+[mutation:noworse] RED flip: canon block names only the longer CM-COMMIT-NAMES-ROADMAP-ITEM-WIDER
+[mutation:noworse] RED flip: canon block names only XCM-COMMIT-NAMES-ROADMAP-ITEM
+[mutation:noworse] GREEN kept: a gate copy with its own ../lib/owed_accounted.sh beside it
+[mutation:noworse] RED flip: shared name-matching library missing (fail closed)
+[mutation:noworse] RED flip: canon block names only the longer CM-IMAGE-NO-WORSE-PROVEN-WIDER
+[mutation:noworse] RED flip: canon block names only XCM-IMAGE-NO-WORSE-PROVEN
+[mutation:noworse] GREEN kept: a gate copy with its own ../lib/owed_accounted.sh beside it
+[mutation:noworse] RED flip: shared name-matching library missing (fail closed)
+[mutation:noworse] RED flip: this gate's own mutation test missing
+[mutation:noworse] RED flip: hook no longer runs the gate
+[mutation:noworse] RED flip: hook no longer names the token
+[mutation:noworse] RED flip: hook file missing
+[mutation:noworse] BLIND asserted: heading extractor broken -> control needle fails
+[mutation:noworse] BLIND asserted: Constitution.md missing
+[mutation:noworse] BLIND asserted: real-file control needle (§11.4.286 heading) lost
+[mutation:noworse] PASS: 193 RED/BLIND cases and 7 GREEN cases (1 control + 6 golden-FALSE) behaved as required — cm_scope_and_image_noworse_anchor_wired.sh genuinely discriminates
+rc=0 secs=176 load_start=8.72 load_end=8.51

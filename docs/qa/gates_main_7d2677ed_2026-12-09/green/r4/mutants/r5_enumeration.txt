@@ -1,0 +1,33 @@
+# R5 class enumeration, HEAD 727e312d, 2026-12-16T00:30:05Z
+## positive needle: owed_token_in callers (must be >0)
+scripts/gates/cm_pr_delivery_anchor_wired.sh:131:# as a WHOLE token (owed_token_in of scripts/lib/owed_accounted.sh, sourced in the deferral section below).
+scripts/gates/cm_pr_delivery_anchor_wired.sh:134:names_cm_gate_in_block() { owed_token_in "$1" "$2"; }
+scripts/gates/cm_pr_delivery_anchor_wired.sh:505:    # The gate name is matched as a WHOLE token of the block (scripts/lib/owed_accounted.sh owed_token_in), never as
+scripts/gates/cm_pr_delivery_anchor_wired.sh:509:    if [ -r "$_oa_lib" ]; then . "$_oa_lib"; else owed_token_in() { return 1; }; fail "seam: $_oa_lib missing (gate names cannot be matched as whole tokens; fail closed)"; fi
+scripts/gates/cm_github_issues_source_anchor_wired.sh:329:    # The gate name is matched as a WHOLE token of the block (scripts/lib/owed_accounted.sh owed_token_in), never as
+scripts/gates/cm_github_issues_source_anchor_wired.sh:333:    if [ -r "$_oa_lib" ]; then . "$_oa_lib"; else owed_token_in() { return 1; }; fail "seam: $_oa_lib missing (gate names cannot be matched as whole tokens; fail closed)"; fi
+scripts/gates/cm_github_issues_source_anchor_wired.sh:342:            owed_token_in "$DG" "$BLK"
+scripts/gates/cm_geo_substitute_anchor_wired.sh:312:    # The gate name is matched as a WHOLE token of the block (scripts/lib/owed_accounted.sh owed_token_in), never as
+scripts/gates/cm_geo_substitute_anchor_wired.sh:316:    if [ -r "$_oa_lib" ]; then . "$_oa_lib"; else owed_token_in() { return 1; }; fail "seam: $_oa_lib missing (gate names cannot be matched as whole tokens; fail closed)"; fi
+scripts/gates/cm_geo_substitute_anchor_wired.sh:325:            owed_token_in "$DG" "$BLK"
+scripts/gates/gate_ledger.sh:423:# scripts/lib/owed_accounted.sh owed_token_in and the gate-site grep below, so one name has one shape everywhere.
+scripts/gates/cm_release_gate_anchor_wired.sh:118:# as a WHOLE token (owed_token_in of scripts/lib/owed_accounted.sh, sourced in the deferral section below).
+scripts/gates/cm_release_gate_anchor_wired.sh:121:names_cm_gate_in_block() { owed_token_in "$1" "$2"; }
+scripts/gates/cm_release_gate_anchor_wired.sh:502:    # The gate name is matched as a WHOLE token of the block (scripts/lib/owed_accounted.sh owed_token_in), never as
+scripts/gates/cm_release_gate_anchor_wired.sh:506:    if [ -r "$_oa_lib" ]; then . "$_oa_lib"; else owed_token_in() { return 1; }; fail "seam: $_oa_lib missing (gate names cannot be matched as whole tokens; fail closed)"; fi
+scripts/lib/owed_accounted.sh:16:#   owed_token_in <CM-name> <file>
+scripts/lib/owed_accounted.sh:23:# owed_token_in is also the name match of the anchor-wired gates of §11.4.295/.296/.297/.298, which used the same
+scripts/lib/owed_accounted.sh:30:owed_token_in() {
+scripts/lib/owed_accounted.sh:44:        owed_token_in "$dg" "$blk"
+scripts/lib/owed_accounted.sh:53:        owed_token_in "$cm" "$blk" || continue
+scripts/lib/owed_accounted.sh:55:        owed_token_in "$cm" "$root/$sc" && return 0
+## grep -F / fgrep / index-like substring lookups on OWED/CM-/deferral names in scripts/gates + scripts/lib (non-test)
+scripts/gates/cm_protected_regression_spec_gate.sh:184:            grep -qF -- "$id" "$ROOT/$s" && { resolved=1; break; }
+scripts/gates/cm_design_doc_provenance_markers.sh:175:        grep -qxF -- "$id" <<IDS
+scripts/gates/cm_design_doc_provenance_markers.sh:186:        grep -qxF -- "$id" <<IDS
+scripts/gates/cm_reopens_doc_exists_when_count_gt_zero.sh:176:        grep -Fq -- "$id" "$doc" 2>/dev/null || printf 'WRONG-ITEM\t%s\n' "$id" >> "$out"
+scripts/gates/cm_scope_and_image_noworse_anchor_wired.sh:340:        eval 'case "$DG" in CM-?*) grep -F -q -- "$DG" "$BLK" ;; *) false ;; esac'
+scripts/gates/cm_scope_and_image_noworse_anchor_wired.sh:348:        eval 'case "$DG" in CM-?*) grep -F -q -- "$DG" "$BLK" ;; *) false ;; esac'
+scripts/gates/cm_tracked_symlink_not_absolute.sh:188:    grep -qxF -- "$vp" "$ALLOWED" && continue
+## negative needle: a token that does not occur
+0

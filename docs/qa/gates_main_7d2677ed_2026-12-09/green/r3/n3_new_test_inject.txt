@@ -1,0 +1,3 @@
+mode=inject n=3
+    3  PASS
+exit=0
