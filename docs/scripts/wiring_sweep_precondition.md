@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-07T17:12:32Z |
+| Last modified | 2026-12-21T02:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -100,5 +100,12 @@ laundered into a fresh ALLOW, and a fresh REFUSE cannot be laundered into a pass
 ## Last verified
 
 2026-12-05 — `scripts/gates/test_wiring_sweep_precondition.sh`: **pass=9 fail=0 skip=0**, including
-`A2 END-TO-END fresh real result with verdict REFUSE -> REFUSE`, run against the regenerated
-`scripts/gates/wiring_sweep_result.tsv`.
+`A2 END-TO-END fresh real result with verdict REFUSE -> REFUSE`. Since round mainfix (2026-12-21) A2 judges a result produced
+by the library's own `wiring_sweep_produce` into the test's scratch directory, not a tracked file (there is none).
+
+## The producer (`wiring_sweep_produce`, round mainfix)
+
+`wiring_sweep_produce <sweep-script> <out-result>` runs the sweep with an explicit `--result` into a scratch path, accepts
+exit 0 (ALLOW) or 2 (REFUSE), requires a non-empty result, prints the tree fingerprint, and returns 2 (REFUSE) on any doubt
+(sweep absent, other exit code, empty result, no fingerprint). The ABSENT refusal of `wiring_sweep_precondition` names it, and
+names that `scripts/gates/wiring_sweep_result.tsv` is untracked and ignored. Observed by `scripts/gates/test_adoption_sweep_fresh.sh`.

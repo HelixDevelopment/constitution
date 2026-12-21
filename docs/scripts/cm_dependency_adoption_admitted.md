@@ -2,10 +2,18 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:00Z |
+| Last modified | 2026-12-21T02:00:00Z |
 | Status | active |
+
+## Round mainfix (2026-12-21): the sweep result is produced fresh
+
+The gate no longer reads a tracked `wiring_sweep_result.tsv` (untracked, ignored). It runs the sweep itself into `$TMP`
+(`wiring_sweep_produce`) and judges that result against the live fingerprint. New checks: `DAA-A7-SWEEP-RESULT-FRESH` (BLIND when
+the sweep cannot run, FAIL when the produced result is stale, PASS otherwise), `DAA-A7b-FORGED-FINGERPRINT-REFUSED` and
+`DAA-A7c-EXACT-FINGERPRINT-ADMITTED`. `--sweep <path>` still supplies a result explicitly; it is judged the same way. `dr_adopt` takes an
+optional fingerprint and refuses a missing or different one.
 
 ## Table of contents
 

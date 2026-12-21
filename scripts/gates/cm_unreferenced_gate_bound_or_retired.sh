@@ -102,10 +102,12 @@
 #   cm_unreferenced_gate_bound_or_retired.sh --selftest
 #
 #     --result   where the sweep result is written (FR-021's input). With NO
-#                --result the gate is report-only and writes nothing: a check run
-#                must never rewrite the tracked scripts/gates/wiring_sweep_result.tsv.
-#                Regenerate that file explicitly with
-#                --result scripts/gates/wiring_sweep_result.tsv.
+#                --result the gate is report-only and writes nothing. There is no
+#                tracked result file (scripts/gates/wiring_sweep_result.tsv is
+#                untracked and ignored; a result is the measurement of one tree
+#                state): a consumer produces a fresh one into a scratch path with
+#                --result <scratch> (lib/wiring_sweep_precondition.sh
+#                wiring_sweep_produce does exactly that and prints the fingerprint).
 #     --no-write report only; do not write the result file.
 #     --fingerprint  print the current tree-state fingerprint and exit 0.
 #
