@@ -1417,6 +1417,30 @@ def redact_and_dedup(findings):
     return out, hashes
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# T17: optional log pre-run (design 4.7, last paragraph): the same `git log -p -U0 <opts>` gitleaks runs, stdout to
+# /dev/null, stderr captured; rc 0 and empty stderr are required. History modes only; the second instrument for a
+# stderr warning that makes gitleaks discard findings.
+# ---------------------------------------------------------------------------------------------------------------
+def prerun_log(ctx, m):
+    ctx.counter += 1
+    err = os.path.join(ctx.scratch, "prerun.%d.err" % ctx.counter)
+    argv = [ctx.git, "-C", m.path, "log", "-p", "-U0"] + HISTORY_LOG_OPTS.split(" ")
+    env = runner.base_env(ctx.git, ctx.home, ctx.empty)
+    res = runner.run(argv, cwd=ctx.empty, env=env, timeout_s=ctx.budgets.gitleaks_s, stdin_fd=None, stdout_path="/dev/null",
+                     stderr_path=err, max_stdout_bytes=_BIG, max_rss_mb=ctx.budgets.gitleaks_rss_mb,
+                     free_space_watch=(ctx.scratch, ctx.budgets.disk_floor_bytes))
+    if res.internal:
+        raise runner.EngineInternal(res.internal)
+    if res.killed_reason == "disk":
+        raise EngineError("budget-disk")
+    if res.timed_out or res.killed_reason:
+        raise EngineError("budget-gitleaks", res.killed_reason or "timeout")
+    if res.rc != 0 or res.stderr_bytes:
+        raise EngineError("scanner-error", "log pre-run: rc %s, %d stderr bytes" % (res.rc, res.stderr_bytes))
+    return True
+
+
 if __name__ == "__main__":
     sys.stderr.write("scan_engine is a library until T18; no CLI yet\n")
     sys.exit(2)
