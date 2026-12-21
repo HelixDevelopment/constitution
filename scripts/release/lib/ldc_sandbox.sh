@@ -23,6 +23,10 @@
 # guardrails:allow trusted library: bash -c of fixed strings defined in this file, rm of this judge's own presence marker only
 set +x +v
 LDC_SB_PATH=/usr/bin:/bin
+# The prlimit fallback bounds memory per process (RLIMIT_AS), not in total, and the probe cannot prove a total bound (CON-446 review F2, section 12.6).
+# It is therefore NOT permitted unless a recorded operator decision (section 11.4.66) is named here: the id or path of that decision. No decision is
+# recorded, so the value is empty and the judge is BLIND whenever the scope mode does not pass its probe. Do not invent a value.
+LDC_SB_PRLIMIT_DECISION=""
 
 # the in-scope wrapper (host-side, trusted): runs the chain with fd 3 on the bwrap status file, then records the cgroup counters
 LDC_SB_SCOPE_SH='side=$1; status=$2; shift 2
@@ -199,7 +203,7 @@ ldc_sb_bwrap_args() {
           --setenv GIT_CONFIG_KEY_2 core.fsmonitor --setenv GIT_CONFIG_VALUE_2 false
           --setenv GIT_CONFIG_KEY_3 protocol.allow --setenv GIT_CONFIG_VALUE_3 never
           --setenv GIT_CONFIG_KEY_4 core.attributesFile --setenv GIT_CONFIG_VALUE_4 /dev/null
-          --chdir "$SB_C")
+          --chdir /)
 }
 
 # ldc_sb_launch <side> <status> <timeout> <inner argv...>: scope -> wrapper -> timeout -> fd wrapper -> bwrap <SB_BW> <inner argv>; output of the chain on fd 1
@@ -256,6 +260,10 @@ ldc_sb_probe() {
     SB_SCOPE_MODE=$mode
     if [ "$mode" = scope ] && ! PATH=$LDC_SB_PATH command -v systemd-run >/dev/null 2>&1; then continue; fi
     if [ "$mode" = prlimit ] && ! PATH=$LDC_SB_PATH command -v prlimit >/dev/null 2>&1; then continue; fi
+    if [ "$mode" = prlimit ] && [ -z "$LDC_SB_PRLIMIT_DECISION" ]; then
+      SB_WHYS="${SB_WHYS}${SB_WHYS:+; }[prlimit] not permitted: its memory bound is per process, not in total, and no recorded operator decision allows it (fallback mode refused, the judge is BLIND)"
+      continue
+    fi
     pf="$w/probe_port"; : > "$pf"; rm -f -- "$w/probe_conn"
     "$SB_PY" -I -S -c 'import socket,sys
 s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(1); s.settimeout(30)
@@ -308,7 +316,7 @@ ldc_sb_probe_check() { # ldc_sb_probe_check <probe output> <side file> <conn fil
   set -- $v
   tb=$(( ${1:-0} * ${2:-0} ))
   [ $((tb - SB_TMP_BYTES)) -ge -4096 ] && [ $((tb - SB_TMP_BYTES)) -le 4096 ] || { ldc_sb_fail "the /tmp size bound inside is $tb, not $SB_TMP_BYTES"; return 1; }
-  v=$(ldc_sb_pv "$out" cwd); [ "$v" = "$SB_C" ] || { ldc_sb_fail "the working directory inside is '$v'"; return 1; }
+  v=$(ldc_sb_pv "$out" cwd); [ "$v" = / ] || { ldc_sb_fail "the working directory inside is '$v'"; return 1; }
   v=$(ldc_sb_pv "$out" envn); [ "$v" -le 32 ] 2>/dev/null || { ldc_sb_fail "unexpected environment size inside the sandbox ($v)"; return 1; }
   # the bounded scope, read host-side from the chain's own cgroup (cgroup files do not exist inside the sandbox)
   if [ "$SB_SCOPE_MODE" = scope ]; then

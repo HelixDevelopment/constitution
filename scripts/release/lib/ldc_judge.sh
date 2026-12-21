@@ -185,7 +185,8 @@ main() {
     jpathok "$path" || { jblind FAIL-duplicate-check "the script path of $name is not valid"; return; }
     [ -n "$closure" ] || { jblind FAIL-closure-unreadable "the check $name declares no dependency closure"; return; }
     local c
-    for c in ${closure//,/ }; do jpathok "${c%/}" || { jblind FAIL-closure-unreadable "the closure path '$c' of $name is not valid"; return; }; done
+    local -a clv=(); set -f; IFS=, read -r -a clv <<< "$closure"; set +f; IFS=$' \t\n'
+    for c in "${clv[@]}"; do jpathok "${c%/}" || { jblind FAIL-closure-unreadable "the closure path '$c' of $name is not valid"; return; }; done
     [ -z "${R_path[$name]+x}" ] || { jblind FAIL-duplicate-check "duplicate check name $name in DRIFT_CHECKS"; return; }
     R_path[$name]=$path; R_args[$name]=$args; R_cl[$name]=$closure; R_req[$name]=no; R_rc[$name]=-; R_state[$name]=""; R_cc[$name]=no
     R_db[$name]=-; R_dc[$name]=-; R_acc[$name]=no; R_bind[$name]=-; R_lb[$name]=-; R_ls[$name]=-; R_phase[$name]=A
@@ -208,28 +209,30 @@ main() {
   mkdir -p "$scratch/s/_probe"
   ldc_sb_probe "$scratch/s/_probe" "$scratch/l" || { jblind FAIL-sandbox-unavailable "the sandbox property probe failed: ${SB_WHY:-unknown}"; return; }
   {
-    printf 'bwrap\t%s\nbwrap_sha256\t%s\nbwrap_version\t%s\nscope_mode\t%s\nscope_fallback_reason\t%s\nlimits\t%s\n' "${SB_BWRAP:-}" "${SB_BWRAP_SHA:-}" "${SB_BWRAP_VERSION:-}" "${SB_SCOPE_MODE:-}" "${SB_WHYS:-none}" "${SB_INPUTS:-}"
+    printf 'bwrap\t%s\nbwrap_sha256\t%s\nbwrap_version\t%s\nscope_mode\t%s\nscope_fallback_reason\t%s\nfallback_decision\t%s\nlimits\t%s\n' "${SB_BWRAP:-}" "${SB_BWRAP_SHA:-}" "${SB_BWRAP_VERSION:-}" "${SB_SCOPE_MODE:-}" "${SB_WHYS:-none}" "$([ "${SB_SCOPE_MODE:-}" = prlimit ] && echo "${LDC_SB_PRLIMIT_DECISION:-none}" || echo none)" "${SB_INPUTS:-}"
   } > "$evdir/sandbox_probe.txt"
   jlog "sandbox probe passed (scope mode ${SB_SCOPE_MODE:-?})"
 
   # 3. acceptance (INV-4): NAME@<full commit or tree id>, validated before anything runs
   local revid
-  revid=$(jg rev-parse -q --verify "$reviewed^{commit}" 2>/dev/null) || { jblind FAIL-path-overlap "the reviewed head does not resolve to a commit"; return; }
-  [ "$revid" = "$reviewed" ] || { jblind FAIL-path-overlap "the reviewed head must be passed as the full commit id"; return; }
-  treeid=$(jg rev-parse -q --verify "$revid^{tree}" 2>/dev/null) || { jblind FAIL-path-overlap "the reviewed head has no tree"; return; }
+  revid=$(jg rev-parse -q --verify "$reviewed^{commit}" 2>/dev/null) || { jblind FAIL-acceptance-invalid "the reviewed head does not resolve to a commit"; return; }
+  [ "$revid" = "$reviewed" ] || { jblind FAIL-acceptance-invalid "the reviewed head must be passed as the full commit id"; return; }
+  treeid=$(jg rev-parse -q --verify "$revid^{tree}" 2>/dev/null) || { jblind FAIL-acceptance-invalid "the reviewed head has no tree"; return; }
   declare -A ACC=()
   local item an ao
-  for item in ${accept//,/ }; do
+  local -a acc_items=()
+  if [ -n "$accept" ]; then set -f; IFS=, read -r -a acc_items <<< "$accept"; set +f; IFS=$' \t\n'; fi   # no pathname expansion: a '*' stays literal and is refused
+  for item in "${acc_items[@]}"; do
     if [[ "$item" =~ ^([A-Za-z0-9._-]+)@([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
       an=${BASH_REMATCH[1]}; ao=${BASH_REMATCH[2]}
     elif [[ "$item" =~ ^[A-Za-z0-9._-]+$ ]]; then
-      jblind FAIL-path-overlap "acceptance of $item must be bound: use $item@<the full id of the reviewed head commit $revid or of its tree $treeid>"; return
+      jblind FAIL-acceptance-invalid "acceptance of $item must be bound: use $item@<the full id of the reviewed head commit $revid or of its tree $treeid>"; return
     else
-      jblind FAIL-path-overlap "the acceptance '$item' is not NAME@<full lowercase commit or tree id> (a short or uppercase id is refused)"; return
+      jblind FAIL-acceptance-invalid "the acceptance '$item' is not NAME@<full lowercase commit or tree id> (a short or uppercase id is refused)"; return
     fi
-    [ -n "${R_path[$an]+x}" ] || { jblind FAIL-path-overlap "--accept-check-change names no configured check: $an"; return; }
+    [ -n "${R_path[$an]+x}" ] || { jblind FAIL-acceptance-invalid "--accept-check-change names no configured check: $an"; return; }
     if [ "$ao" = "$revid" ]; then ACC[$an]=head; elif [ "$ao" = "$treeid" ]; then ACC[$an]=tree
-    else jblind FAIL-path-overlap "acceptance $an@$ao does not match the candidate head $revid or its tree $treeid"; return; fi
+    else jblind FAIL-acceptance-invalid "acceptance $an@$ao does not match the candidate head $revid or its tree $treeid"; return; fi
     R_acc[$an]=yes; R_bind[$an]="$ao (${ACC[$an]})"
   done
 
@@ -302,6 +305,13 @@ main() {
       lstc="$scratch/lst/B_$name.cand"
       ret=0; jlisting "$head" "$lstc" "${upaths[@]}" || ret=$?
       if [ "$ret" -ne 0 ]; then R_state[$name]=FAIL-closure-unreadable; R_rc[$name]=-; jlog "drift check $name: FAIL-closure-unreadable (candidate listing for the candidate run, status $ret)"; continue; fi
+      # F4: the bytes run are those of the head; the human reviewed the reviewed head, so the same closure of the reviewed head must be byte-equal
+      if [ "$revid" != "$head" ]; then
+        ret=0; jlisting "$revid" "$lstc.rev" "${upaths[@]}" || ret=$?
+        if [ "$ret" -ne 0 ] || [ "$(jdigest "$lstc.rev")" != "$(jdigest "$lstc")" ]; then
+          R_state[$name]=FAIL-candidate-check; R_rc[$name]=-; jlog "drift check $name: FAIL-candidate-check (the closure of the candidate differs from the reviewed head $revid: the merge result changed the accepted closure; nothing was run)"; continue
+        fi
+      fi
       jstage "$lstc" "$scratch/s/B_$name" || { R_state[$name]=FAIL-closure-unreadable; jlog "drift check $name: FAIL-closure-unreadable (staging the candidate closure)"; continue; }
       if [ ! -f "$scratch/s/B_$name/$path" ]; then R_state[$name]=FAIL-candidate-check; R_rc[$name]=-; jlog "drift check $name: FAIL-candidate-check (the candidate closure holds no $path)"; continue; fi
       read -r -a argv <<< "${R_args[$name]}"
