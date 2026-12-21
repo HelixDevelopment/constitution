@@ -1,0 +1,14 @@
+FAIL N1 every needle value is calibrated before planting (SM30 constant needle / skipped calibration): cal=9 calls=0
+PASS N2 values differ per run and per needle
+PASS N3 the dir needles sit under .scan-needles-<random>/ and are absent from the tree outside it
+FAIL N4 a value that fails calibration is regenerated (3rd draw accepted): 
+FAIL N5 six failed draws -> ERROR needle-calibration: no error
+PASS N6 check_needles removes exactly the needle findings and keeps the others
+PASS N7 missing path-bb -> needle-missing:path-bb
+PASS N7 missing inline-allow -> needle-missing:inline-allow
+PASS N7 missing big -> needle-missing:big
+PASS N8 wrong RuleID (generic needle reported as github-pat) -> needle-misclassified:path-bb
+PASS N9 neg needle found -> needle-misclassified:neg
+PASS N10 needle finding in the wrong class -> needle-misclassified
+SKIP N11.. real-binary legs: SCAN_ENGINE_GITLEAKS absent
+RESULT 9/12 (real legs skipped)

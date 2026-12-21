@@ -839,6 +839,291 @@ def dump_meta(ctx, m, types, d_fmt, ref_rows):
     return made
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# T13: needles (design 4.11). Planted in every run and scanned in the same invocation; each kind names its target
+# rule id; values are random per run and per needle and are calibrated with the real scanner before planting.
+# ---------------------------------------------------------------------------------------------------------------
+import secrets as _secrets
+import string as _string
+
+_ALNUM = _string.ascii_letters + _string.digits
+# value family -> (target rule id, one-line shape used by the calibration run)
+VALUE_FAMILIES = {"ghp": ("github-pat", 'token = "%s"'), "ghu": ("github-app-token", 'token = "%s"'),
+                  "generic": ("generic-api-key", 'api_key = "%s"')}
+HISTORY_KINDS = ("add-del", "msg", "hdr", "tag", "refblob", "reftree", "orphan", "pathname", "enc", "gitlink-blob",
+                 "path-bb", "path-octokit", "line-allow-mount", "line-allow-import", "inline-allow", "neg", "nul", "big")
+DIR_KINDS = ("path-bb", "path-octokit", "line-allow-mount", "line-allow-import", "inline-allow", "neg", "nul", "big",
+             "plain-sub")
+# kinds of design 4.11 not implemented yet (owed, reported by the task list): evil-merge, tc-l2f, tc-f2l, symlink,
+# attr-info, attr-tree, tconv, mergetag, author, tagger, tagchain, refname, note, replace, path-pdf/png/gosum/lock/
+# nodemod/cfg, alt.
+NEEDLE_OWED = ("evil-merge", "tc-l2f", "tc-f2l", "symlink", "attr-info", "attr-tree", "tconv", "mergetag", "author",
+               "tagger", "tagchain", "refname", "note", "replace", "path-pdf", "path-png", "path-gosum", "path-lock",
+               "path-nodemod", "path-cfg", "alt")
+NEEDLE_PLAIN = "plain-token"
+
+
+def _rand_value(family):
+    if family == "ghp":
+        return "ghp_" + "".join(_secrets.choice(_ALNUM) for _ in range(36))
+    if family == "ghu":
+        return "ghu_" + "".join(_secrets.choice(_ALNUM) for _ in range(36))
+    return "".join(_secrets.choice(_ALNUM) for _ in range(32))
+
+
+@dataclass
+class Needle:
+    kind: str
+    values: dict            # value -> expected RuleID
+    expect_found: bool = True
+    ids: set = field(default_factory=set)      # object ids that carry the needle (history mode)
+    path: str = ""                              # relative path (dir mode)
+    ref: str = ""
+
+
+@dataclass
+class NeedleSet:
+    mode: str
+    needles: list
+    calibrations: int = 0
+    dirname: str = ""
+
+    def all_ids(self):
+        out = set()
+        for n in self.needles:
+            out |= n.ids
+        return out
+
+    def all_values(self):
+        return {v for n in self.needles for v in n.values}
+
+
+def calibrated_value(family, calibrate, shape=None, tries=5):
+    """Draw a value, check it with `calibrate(text) -> (rc, [findings])` (the real scanner, `stdin` mode, the common
+    flags): rc 9, exactly one finding, RuleID == the family's target. Regenerate up to `tries` times, else ERROR."""
+    rule, line = VALUE_FAMILIES[family]
+    for _ in range(tries):
+        v = _rand_value(family)
+        rc, found = calibrate((shape or line) % v)
+        if rc == 9 and len(found) == 1 and found[0].get("RuleID") == rule:
+            return v
+    raise EngineError("needle-calibration", family)
+
+
+def _hash_obj(ctx, m, typ, data):
+    return _call_in(ctx, m, ["hash-object", "-t", typ, "-w", "--stdin", "--literally"], data)
+
+
+def _tree_obj(ctx, m, entries):
+    """entries: {path: (mode, oid)} -> tree oid (nested trees, git order)."""
+    def build(items):
+        direct, sub = {}, {}
+        for pth, (mode, oid) in items.items():
+            head_, _, rest = pth.partition("/")
+            if rest:
+                sub.setdefault(head_, {})[rest] = (mode, oid)
+            else:
+                direct[head_] = (mode, oid)
+        rows = []
+        for name, (mode, oid) in direct.items():
+            rows.append((name.encode() + (b"/" if mode == "40000" else b""), mode, name, bytes.fromhex(oid)))
+        for name, inner in sub.items():
+            rows.append((name.encode() + b"/", "40000", name, bytes.fromhex(_tree_obj_raw(ctx, m, build(inner)))))
+        rows.sort(key=lambda r: r[0])
+        return b"".join(("%s %s" % (mode, name)).encode() + b"\0" + raw for _k, mode, name, raw in rows)
+    return _tree_obj_raw(ctx, m, build(entries))
+
+
+def _tree_obj_raw(ctx, m, raw):
+    return _hash_obj(ctx, m, "tree", raw) if isinstance(raw, bytes) else raw
+
+
+def _commit_obj(ctx, m, tree, msg, parents=(), author="a <a@x> 1 +0000", extra=""):
+    body = "tree %s\n" % tree + "".join("parent %s\n" % p for p in parents)
+    body += "author %s\ncommitter a <a@x> 1 +0000\n%s\n%s\n" % (author, extra, msg)
+    return _hash_obj(ctx, m, "commit", body.encode())
+
+
+def plant_needles(ctx, mode, calibrate, m=None, tree=None):
+    """mode "history": plant under refs/scan/needle/* in the mirror `m` (before wrap/dump, so those see them);
+    mode "dir": write files under `<tree>/.scan-needles-<random>/` (the name must be absent in the source tree).
+    Returns a NeedleSet. Every value is calibrated; the neg needle is the one that must stay absent."""
+    cal = [0]
+
+    def cv(family):
+        cal[0] += 1
+        return calibrated_value(family, calibrate)
+
+    def gen_values(kind):
+        if kind == "path-octokit":
+            return {cv("ghp"): "github-pat", cv("ghu"): "github-app-token"}
+        fam = {"path-bb": "generic", "line-allow-mount": "generic", "line-allow-import": "generic",
+               "plain-sub": "ghp"}.get(kind, "ghp")
+        v = cv(fam)
+        return {v: VALUE_FAMILIES[fam][0]}
+
+    texts = {}   # kind -> (path, content bytes)
+    needles = []
+    kinds = HISTORY_KINDS if mode == "history" else DIR_KINDS
+    for kind in kinds:
+        vals = gen_values(kind) if kind != "neg" else {}
+        v1 = next(iter(vals), "")
+        if kind == "add-del":
+            content = None
+        elif kind == "path-bb":
+            texts[kind] = ("x.bb", ('SRC_APIKEY = "%s"\n' % v1).encode())
+        elif kind == "path-octokit":
+            a, b = list(vals)
+            texts[kind] = ("@octokit/auth-token/README.md", ('token = "%s"\ntoken = "%s"\n' % (a, b)).encode())
+        elif kind == "line-allow-mount":
+            texts[kind] = ("cfg/mount.txt", ('api_key = "%s" # --mount=type=secret,\n' % v1).encode())
+        elif kind == "line-allow-import":
+            texts[kind] = ("cfg/imp.js", ("secret_token = \"%s\"; import { a } from 'b'\n" % v1).encode())
+        elif kind == "inline-allow":
+            texts[kind] = ("cfg/allow.txt", ('token = "%s" # gitleaks:allow\n' % v1).encode())
+        elif kind == "neg":
+            texts[kind] = ("cfg/neg.txt", b'api_key = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"\n')
+        elif kind == "nul":
+            texts[kind] = ("bin/nul.dat", b"\0\0\0" + ('token = "%s"\n' % v1).encode())
+        elif kind == "big":
+            texts[kind] = ("big/big.txt", b"filler line of text\n" * 70000 + ('token = "%s"\n' % v1).encode())
+        elif kind == "plain-sub":
+            texts[kind] = ("sub/a.txt", ('token = "%s"\n' % v1).encode())
+        needles.append(Needle(kind, vals, expect_found=(kind != "neg")))
+    ns = NeedleSet(mode, needles, calibrations=0)
+    if mode == "dir":
+        if tree is None:
+            raise EngineError("internal", "dir needles need a tree")
+        name = ".scan-needles-" + "".join(_secrets.choice(_string.ascii_lowercase) for _ in range(10))
+        if os.path.lexists(os.path.join(tree, name)):
+            raise EngineError("needle-calibration", "needle dir name present in the source tree")
+        ns.dirname = name
+        for n in needles:
+            rel, data = texts[n.kind]
+            full = os.path.join(tree, name, n.kind, rel)
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "wb") as fh:
+                fh.write(data)
+            n.path = "%s/%s/%s" % (name, n.kind, rel)
+        ns.calibrations = cal[0]
+        return ns
+    if m is None:
+        raise EngineError("internal", "history needles need a mirror")
+    refs = []
+    for n in needles:
+        k = n.kind
+        v1 = next(iter(n.values), "")
+        ref = "refs/scan/needle/" + k
+        if k == "add-del":
+            b = _hash_obj(ctx, m, "blob", ('token = "%s"\n' % v1).encode())
+            t1 = _tree_obj(ctx, m, {"ad/secret.txt": ("100644", b)})
+            c1 = _commit_obj(ctx, m, t1, "add")
+            t0 = _tree_obj(ctx, m, {"ad/keep.txt": ("100644", _hash_obj(ctx, m, "blob", b"k\n"))})
+            c2 = _commit_obj(ctx, m, t0, "del", parents=(c1,))
+            n.ids |= {c1, c2, b}
+            refs.append((ref, c2))
+        elif k in texts:
+            rel, data = texts[k]
+            b = _hash_obj(ctx, m, "blob", data)
+            t = _tree_obj(ctx, m, {rel: ("100644", b)})
+            c = _commit_obj(ctx, m, t, "needle " + k)
+            n.ids |= {c, b}
+            refs.append((ref, c))
+        elif k == "msg":
+            t = _tree_obj(ctx, m, {"m.txt": ("100644", _hash_obj(ctx, m, "blob", b"m\n"))})
+            c = _commit_obj(ctx, m, t, 'msg token = "%s"' % v1)
+            n.ids |= {c}
+            refs.append((ref, c))
+        elif k == "hdr":
+            t = _tree_obj(ctx, m, {"h.txt": ("100644", _hash_obj(ctx, m, "blob", b"h\n"))})
+            c = _commit_obj(ctx, m, t, "hdr", author='token = "%s" <a@x> 1 +0000' % v1)
+            n.ids |= {c}
+            refs.append((ref, c))
+        elif k == "enc":
+            t = _tree_obj(ctx, m, {"e.txt": ("100644", _hash_obj(ctx, m, "blob", b"e\n"))})
+            c = _commit_obj(ctx, m, t, 'enc token = "%s"' % v1, extra="encoding ISO-8859-1\n")
+            n.ids |= {c}
+            refs.append((ref, c))
+        elif k == "tag":
+            t = _tree_obj(ctx, m, {"t.txt": ("100644", _hash_obj(ctx, m, "blob", b"t\n"))})
+            c = _commit_obj(ctx, m, t, "tagged")
+            tg = _hash_obj(ctx, m, "tag", ("object %s\ntype commit\ntag nt\ntagger a <a@x> 1 +0000\n\ntag token = \"%s\"\n" % (c, v1)).encode())
+            n.ids |= {tg}
+            refs.append((ref + "-c", c))
+            refs.append((ref, tg))
+        elif k == "refblob":
+            b = _hash_obj(ctx, m, "blob", ('token = "%s"\n' % v1).encode())
+            n.ids |= {b}
+            refs.append((ref, b))
+        elif k == "reftree":
+            b = _hash_obj(ctx, m, "blob", ('token = "%s"\n' % v1).encode())
+            t = _tree_obj(ctx, m, {"rt.txt": ("100644", b)})
+            n.ids |= {t, b}
+            refs.append((ref, t))
+        elif k == "orphan":
+            n.ids |= {_hash_obj(ctx, m, "blob", ('token = "%s"\n' % v1).encode())}
+        elif k == "pathname":
+            b = _hash_obj(ctx, m, "blob", b"p\n")
+            t = _tree_obj(ctx, m, {"pn/token_%s.txt" % v1: ("100644", b)})
+            c = _commit_obj(ctx, m, t, "pathname")
+            n.ids |= {c, t}
+            refs.append((ref, c))
+        elif k == "gitlink-blob":
+            b = _hash_obj(ctx, m, "blob", ('token = "%s"\n' % v1).encode())
+            t = _tree_obj(ctx, m, {"gl": ("160000", b)})
+            c = _commit_obj(ctx, m, t, "gitlink")
+            n.ids |= {c, b}
+            refs.append((ref, c))
+        elif k == "neg":
+            pass
+        n.ref = ref
+    # neg needle: its files are planted by the generic branch above (texts["neg"]); handled there
+    uniq = {}
+    for r, o in refs:
+        uniq[r] = o
+    if uniq:
+        _call_in(ctx, m, ["update-ref", "--stdin"], "".join("update %s %s\n" % (r, o) for r, o in uniq.items()).encode())
+    ns.calibrations = cal[0]
+    return ns
+
+
+def check_needles(findings, ns, class_of=None):
+    """findings: the raw finding dicts (unredacted, in memory). Returns the findings without needle findings.
+    Missing needle -> EngineError needle-missing:<kind>; wrong RuleID / wrong class / neg found ->
+    needle-misclassified:<kind>."""
+    def hit(n):
+        out = []
+        for f in findings:
+            sec, mat = f.get("Secret", ""), f.get("Match", "")
+            for v in n.values:
+                if v and (v == sec or v in mat or v in f.get("Line", "")):
+                    out.append((f, v))
+        return out
+    needle_ids = []
+    for n in ns.needles:
+        found = hit(n)
+        if n.kind == "neg":
+            na = [f for f in findings if "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" in (f.get("Secret", "") + f.get("Match", ""))]
+            if na:
+                raise EngineError("needle-misclassified:neg", "neg needle was found")
+            continue
+        if not found:
+            raise EngineError("needle-missing:" + n.kind)
+        for v, rule in n.values.items():
+            rules = {f.get("RuleID") for f, vv in found if vv == v}
+            if not rules:
+                raise EngineError("needle-missing:" + n.kind)
+            if rule not in rules:
+                raise EngineError("needle-misclassified:" + n.kind, "rule %s" % sorted(rules))
+        if class_of is not None:
+            for f, _v in found:
+                if class_of(f) != "needle":
+                    raise EngineError("needle-misclassified:" + n.kind, "class %s" % class_of(f))
+        needle_ids.extend(id(f) for f, _v in found)
+    drop = set(needle_ids)
+    return [f for f in findings if id(f) not in drop]
+
+
 if __name__ == "__main__":
     sys.stderr.write("scan_engine is a library until T18; no CLI yet\n")
     sys.exit(2)
