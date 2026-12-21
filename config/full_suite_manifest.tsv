@@ -669,7 +669,10 @@ scripts/gates/cm_every_finding_closed_or_tracked_mutation_test.sh	sh	entry	heavy
 scripts/gates/cm_evidence_analyzer_self_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_evidence_record_field_set_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.5s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_evidence_recorder_reconciled_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 7.3s (2026-12-05, one direct run, rc 0)
-scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 10.7s (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_exported_doc_visually_validated_html_helper_test.py	py	entry	heavy	python3	-	auto: measured 635s (2026-12-20, host load about 25, 40 checks 0 failed, 20 of 20 mutants killed)
+scripts/gates/cm_exported_doc_visually_validated_html_oracle_test.sh	sh	entry	heavy	bash	-	auto: measured 31s (2026-12-20, host load about 25, 99 rows 0 mismatches, unmeasured rows counted as non-PASS)
+scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2392s (2026-12-20, host load about 25, rc 0, 231 of 231 cases green)
+scripts/gates/cm_exported_doc_visually_validated_reviewer_mutants_test.sh	sh	entry	heavy	bash	-	auto: measured 303s (2026-12-20, host load about 25, rc 0, 197 passed 0 failed)
 scripts/gates/cm_extension_catalog_documented_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 12.1s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_extension_declaration_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_extracted_tool_documented_and_tested.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test; its paired test is scripts/gates/cm_extracted_tool_documented_and_tested_mutation_test.sh
@@ -1149,6 +1152,7 @@ tests/install/mutants_setup_script.sh	sh	entry	heavy	bash	-	auto
 tests/install/run_all.sh	runall	entry	default	runall-members	-	auto: covers 6 heavy member(s)
 tests/install/test_agent.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_chaos.sh	sh	member	heavy	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
+tests/install/test_con650_setup_pin.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_detection.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_determinism.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
 tests/install/test_e2e.sh	sh	member	default	-	tests/install/run_all.sh	auto: run by tests/install/run_all.sh
@@ -1393,6 +1397,7 @@ tests/release/pvl_timing.py	py	member	default	-	tests/release/test_provisional_v
 tests/release/test_changelog_edit.sh	sh	entry	default	bash	-	auto
 tests/release/test_channel_census.sh	sh	entry	default	bash	-	auto
 tests/release/test_con446_516_517.sh	sh	entry	default	bash	-	auto
+tests/release/test_constitution_version_tags.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts_injection.sh	sh	entry	default	bash	-	auto
 tests/release/test_derive_release_facts_injection_mutants.sh	sh	entry	heavy	bash	-	auto
@@ -1408,11 +1413,15 @@ tests/release/test_publish_gitea.sh	sh	entry	default	bash	-	auto
 tests/release/test_redact_cut.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_all.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_changelog.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_pre_grammar.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_pre_grammar_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_template_delivery_paragraph.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_template_delivery_paragraph_mutants.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_tooling_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_render_release_entry.sh	sh	entry	default	bash	-	auto
 tests/release/test_tag_and_release.sh	sh	entry	default	bash	-	auto
+tests/release/test_version_grammar_vectors.sh	sh	entry	default	bash	-	auto
+tests/release/version_code_boundaries.py	py	member	default	-	tests/release/test_release_pre_grammar.sh	auto: invoked by tests/release/test_release_pre_grammar.sh
 tests/replace_targets/lib/replace_targets.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/replace_targets/test_replace_targets_mutations.sh
 tests/replace_targets/test_replace_targets_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation_test" but this unit is not heavy — measured 0.51s/0.50s/0.56s over three runs (mktemp fixtures, awk/grep only, no build, no network, no Go toolchain); it is the paired §1.1 mutation proof for the go.mod replace-target derivation (tests/replace_targets/lib/replace_targets.sh) that feeds the helixqa.go_build leg of tests/helixqa/test_helixqa.sh: 12 cases, 4 proven RED-capable (hardcoded-list, directory-counts, declaration-lookup-off, one-line-form-off), incl. the defect it closes — the former hardcoded eight-target literal was blind to an added ninth target, so the leg would have run `go build ./…` and FAILed on absent topology (§11.4.1). Deliberately carries NO test-type token in its path so it neither inflates the HelixQA row count in tests/test_type_coverage.sh nor promotes HelixQA off PARTIAL (§11.4.201(1))
 tests/reporting/test_report_item_bug_states.sh	sh	entry	default	bash	-	auto

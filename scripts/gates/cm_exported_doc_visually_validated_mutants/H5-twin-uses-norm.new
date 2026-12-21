@@ -1,0 +1,1 @@
+printf '%s\n' "$txt" | norm | grep -Fx
