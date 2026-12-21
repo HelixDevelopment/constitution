@@ -1266,6 +1266,157 @@ def validate(res):
     return Validated(data, len(data), res.rc)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# T16: classification, suppression, redaction, dedup (design 4.10, 4.8).
+# ---------------------------------------------------------------------------------------------------------------
+_OID = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
+CLASSES = ("src", "orphan", "wrap", "meta", "alternate", "needle")
+
+
+@dataclass
+class Classifier:
+    """Per-namespace sets of the mirror, built once per run (rev-list --objects --glob per namespace)."""
+    m: object
+    reach: dict            # namespace -> set of object ids reachable from refs/scan/<ns>/*
+    wrap_commits: set
+    dump_commits: set
+    orphan_tips: set
+    needle_ids: set
+    alt_ids: set
+    o_src: set
+    types: dict
+
+
+def build_classifier(ctx, m, needle_ids, alt_ids, o_src, types):
+    reach = {ns: mirror_reach(ctx, m, "refs/scan/%s/*" % ns) for ns in ("src", "orphan", "alt", "needle")}
+    wrap_c = {o for o in mirror_reach(ctx, m, "refs/scan/wrap/*") if types.get(o) == "commit"}
+    dump_c = {o for o in mirror_reach(ctx, m, "refs/scan/dump/*") if types.get(o) == "commit"}
+    path = _mirror_call(ctx, m, ["for-each-ref", "--format=%(objectname)", "refs/scan/orphan/"])
+    tips = set(x for x in _read_out(path).decode().split("\n") if x)
+    return Classifier(m, reach, wrap_c, dump_c, tips, set(needle_ids), set(alt_ids), set(o_src), types)
+
+
+def _mirror_blob(ctx, m, spec):
+    return _read_out(_mirror_call(ctx, m, ["cat-file", "blob", spec]))
+
+
+def classify(ctx, findings, cl, mode="history", staged_root_names=None, needle_dir=""):
+    """Add `class` and `source_id` to every finding (in place) and return the list. A finding that maps to no
+    class raises ERROR finding-unmapped (never dropped)."""
+    for f in findings:
+        if mode == "dir":
+            fl = f.get("File", "")
+            if not fl or fl.startswith("/") or fl.split("/")[0] in ("", "..") or ".." in fl.split("/"):
+                raise EngineError("finding-unmapped", "path outside the staged tree")
+            f["class"] = "needle" if needle_dir and fl.split("/")[0] == needle_dir else "src"
+            f["source_id"] = fl
+            continue
+        commit, fl = f.get("Commit", ""), f.get("File", "")
+        if not _OID.match(commit or ""):
+            raise EngineError("finding-unmapped", "finding without a commit id")
+        sid, cls = None, None
+        if commit in cl.dump_commits:
+            line_no = int(f.get("StartLine", 0))
+            blob = _mirror_blob(ctx, cl.m, "%s:%s" % (commit, fl))
+            lines = blob.decode("utf-8", "surrogateescape").split("\n")
+            prefix = lines[line_no - 1].split(" ", 1)[0] if 1 <= line_no <= len(lines) else ""
+            if not _OID.match(prefix) or prefix not in cl.types:
+                raise EngineError("finding-unmapped", "dump line without an object id prefix")
+            sid, cls = prefix, "meta"
+        elif commit in cl.wrap_commits:
+            if _OID.match(fl or "") and fl in cl.types:
+                sid = fl
+            else:
+                tree = _read_out(_mirror_call(ctx, cl.m, ["rev-parse", commit + "^{tree}"])).decode().strip()
+                if cl.types.get(tree) != "tree" or not fl:
+                    raise EngineError("finding-unmapped", "wrapper finding without an object id")
+                sid = tree      # a directly wrapped tree: the wrapped object is the tree, File a path inside it
+            cls = "wrap"
+        elif commit in cl.reach["needle"]:
+            sid, cls = commit, "needle"
+        elif commit in cl.reach["src"]:
+            sid, cls = commit, "src"
+        elif commit in cl.reach["orphan"]:
+            sid, cls = commit, "orphan"
+        elif commit in cl.reach["alt"]:
+            sid, cls = commit, "alternate"
+        else:
+            raise EngineError("finding-unmapped", "commit not reachable from any refs/scan ref")
+        if cls in ("wrap", "meta"):
+            if sid in cl.needle_ids:
+                cls = "needle"
+            elif sid in cl.alt_ids:
+                cls = "alternate"
+            elif sid in cl.orphan_tips:
+                cls = "orphan"
+        if cls == "alternate" and sid not in cl.alt_ids and commit not in cl.reach["alt"]:
+            cls = "src"
+        f["class"], f["source_id"] = cls, sid
+    return findings
+
+
+def load_object_allow(path, o_src):
+    """TSV `<object id>\t<rule id>\t<reason>`; returns (rows, stale) where stale = ids not in O_src."""
+    rows, stale = [], []
+    with open(path, "r", encoding="utf-8") as fh:   # reviewed operator file, read once
+        for n, line in enumerate(fh.read().split("\n"), 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) != 3 or not _OID.match(parts[0]) or not parts[1] or not parts[2].strip():
+                raise EngineError("config-object-allow", "line %d" % n)
+            rows.append((parts[0], parts[1], parts[2]))
+            if parts[0] not in o_src:
+                stale.append(parts[0])
+    return rows, stale
+
+
+def apply_suppression(findings, allow_rows):
+    """Object-id allow list: the only way to suppress orphan / wrap / meta / alternate findings. A row matches when the
+    mapped source object id AND the rule id are equal. `src` and `needle` findings are never suppressed here."""
+    allowed = {(o, r) for o, r, _w in allow_rows}
+    keep, supp = [], []
+    for f in findings:
+        if f.get("class") in ("orphan", "wrap", "meta", "alternate") and (f.get("source_id"), f.get("RuleID")) in allowed:
+            supp.append(f)
+        else:
+            keep.append(f)
+    return keep, supp
+
+
+_STR_FIELDS = ("Description", "Match", "Secret", "File", "SymlinkFile", "Commit", "Author", "Email", "Date", "Message",
+               "Fingerprint", "Line")
+
+
+def redact_and_dedup(findings):
+    """Group by (RuleID, sha256(secret), source object id); build the evidence copy with every occurrence of the secret
+    string replaced by REDACTED in every string field. The hash never leaves the in-memory structure returned as
+    `hashes`; callers keep it in $WORK only. Returns (groups, hashes)."""
+    groups, order, hashes = {}, [], {}
+    for f in findings:
+        secret = f.get("Secret") or f.get("Match") or ""
+        h = hashlib.sha256(secret.encode("utf-8", "surrogateescape")).hexdigest()
+        key = (f.get("RuleID"), h, f.get("source_id"))
+        if key not in groups:
+            ev = {}
+            for k, v in f.items():
+                if isinstance(v, str) and secret and k != "class" and k != "source_id":
+                    v = v.replace(secret, "REDACTED")
+                ev[k] = v
+            ev["Secret"] = "REDACTED"
+            ev["count"] = 0
+            groups[key] = ev
+            order.append(key)
+            hashes[len(order)] = h
+        groups[key]["count"] += 1
+    out = []
+    for n, key in enumerate(order, 1):
+        g = groups[key]
+        g["group"] = n
+        out.append(g)
+    return out, hashes
+
+
 if __name__ == "__main__":
     sys.stderr.write("scan_engine is a library until T18; no CLI yet\n")
     sys.exit(2)
