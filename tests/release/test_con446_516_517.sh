@@ -30,11 +30,11 @@ G=(git -c user.email=t@t -c user.name=t -c init.defaultBranch=main -c advice.det
 ld_mk() { # ld_mk <name>: fresh repo R with the base commit; sets R and BASEC
   R="$W/$1"; mkdir -p "$R"; "${G[@]}" init -q "$R"
   mkdir -p "$R/scripts/badges" "$R/scripts/gates" "$R/scripts/lib"
-  printf 'strict() { [ ! -e "$1/STALE" ]; }\n' >"$R/scripts/lib/strict.sh"
+  printf 'strict() { [ ! -e "$1/STALE" ]; }\n' >"$R/scripts/badges/strict.sh"
   cat >"$R/scripts/badges/compute_badges.sh" <<'SH'
 #!/usr/bin/env bash
 root=""; while [ $# -gt 0 ]; do case "$1" in --root) root=$2; shift 2 ;; *) shift ;; esac; done
-. "$(dirname "$0")/../lib/strict.sh"
+. "$(dirname "$0")/strict.sh"
 strict "$root" || { echo "badge row is stale" >&2; exit 1; }
 exit 0
 SH
@@ -47,16 +47,16 @@ rg_noarchive() { if [ "${1:-}" = archive ]; then tar -c -T /dev/null; return 1; 
 rg_nolstree() { if [ "${1:-}" = ls-tree ]; then return 1; fi; git -C "$R" "$@"; }   # a git double whose `ls-tree` fails: the base copy of a trusted file cannot be read (M02)
 ld_run() { # ld_run: sets LRC and EV; runs ldc_run on R from BASEC to HEAD in a subshell with the library under test
   # a private TMPDIR per case (CON-446 F5): the scratch-tree check counts only this case's directories
-  EV="$W/ev_$$_$RANDOM"; mkdir -p "$EV/tmp"
+  EV="$W/ev_$$_$RANDOM"; XT="$W/xt_$RANDOM"; mkdir -p "$EV" "$XT"
   ( . "${LD_LIB:-$LIB}"; LDC_GIT="${LD_GITFN:-rg}" LDC_LOG=rlog LDC_REF=refs/heads/main; DRIFT_TIMEOUT=60
     LDC_CALLER_FILE="${LD_CALLER:-$ROOT/scripts/release/pr_landing_check.sh}" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh
-    export LDC_ACCEPT_CHECK_CHANGES="${LD_ACCEPT:-}"; export TMPDIR="$EV/tmp"; [ -z "${LD_PATH:-}" ] || export PATH="$LD_PATH:$PATH"; [ -z "${LD_NOHOME:-}" ] || unset HOME
-    ldc_run "$R" "$BASEC" "$(git -C "$R" rev-parse HEAD)" "$EV" ) >"$EV/out" 2>&1; LRC=$?
+    export TMPDIR="$XT"; ldc_head="$(git -C "$R" rev-parse HEAD)"; ldc_acc=""; _la="${LD_ACCEPT:-}"; for _n in ${_la//,/ }; do ldc_acc="${ldc_acc:+$ldc_acc,}$_n@$ldc_head"; done; [ -z "${LD_PATH:-}" ] || export PATH="$LD_PATH:$PATH"; [ -z "${LD_NOHOME:-}" ] || unset HOME
+    ldc_run "$R" "$BASEC" "$ldc_head" "$EV" "$ldc_acc" "$ldc_head" ) >"$EV/out" 2>&1; LRC=$?
 }
 LTREE="$(cd "$(dirname "$LIB")/../../.." && pwd)"   # the tree the library under test belongs to (its judge, safe_rm.sh and protected_paths.list are its siblings)
 ld_tree() { # ld_tree <dir>: a copy of the runner files of LTREE under <dir>/scripts; the library may then be edited in the copy
   mkdir -p "$1/scripts/release/lib" "$1/scripts/lib"
-  cp "$LTREE/scripts/release/lib/landing_drift_checks.sh" "$LTREE/scripts/release/lib/ldc_judge.sh" "$1/scripts/release/lib/"
+  cp "$LTREE/scripts/release/lib/landing_drift_checks.sh" "$LTREE/scripts/release/lib/ldc_judge.sh" "$LTREE/scripts/release/lib/ldc_sandbox.sh" "$1/scripts/release/lib/"
   cp "$LTREE/scripts/lib/safe_rm.sh" "$LTREE/scripts/lib/protected_paths.list" "$1/scripts/lib/"
 }
 ld_commit_runner() { # ld_commit_runner <tree dir>: commit that tree's runner files into R and make that commit the base (BASEC)
@@ -76,17 +76,17 @@ ld_mk l3; : >"$R/STALE"; printf '#!/usr/bin/env bash\nexit 0\n' >"$R/scripts/bad
 ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m weaken ); ld_run
 chk "L3 weakened check script in the candidate: still rc 1" "$LRC" 1; chk "L3 badges row FAIL-check-changed (the base copy fails, the changed candidate copy passes)" "$(ld_row badges)" FAIL-check-changed
 # L4 (CON-446 RED) the candidate weakens a LIBRARY the check sources (the script text is untouched)
-ld_mk l4; : >"$R/STALE"; printf 'strict() { return 0; }\n' >"$R/scripts/lib/strict.sh"
+ld_mk l4; : >"$R/STALE"; printf 'strict() { return 0; }\n' >"$R/scripts/badges/strict.sh"
 ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m weaklib ); ld_run
-chk "L4 weakened sourced library in the candidate: still rc 1" "$LRC" 1; chk "L4 badges row FAIL" "$(ld_row badges)" FAIL
+chk "L4 weakened sourced library in the candidate: still rc 1" "$LRC" 1; chk "L4 badges row FAIL-check-changed (the sourced library is in the check closure, so its change is a changed check)" "$(ld_row badges)" FAIL-check-changed
 # L5 the candidate deletes the check script: FAIL-script-missing as before
 ld_mk l5; ( cd "$R" && "${G[@]}" rm -q scripts/badges/compute_badges.sh && "${G[@]}" commit -q -m del ); ld_run
 chk "L5 deleted check script: rc 1" "$LRC" 1; chk "L5 row FAIL-script-missing" "$(ld_row badges)" FAIL-script-missing
 # L6 a check that is NEW in the candidate (absent from the base) runs from the candidate and is not required of the base
 ld_mk l6; printf '#!/usr/bin/env bash\nexit 0\n' >"$R/scripts/gates/newcheck.sh"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m newcheck )
-ld_tree "$W/l6tree"; awk '/^DRIFT_CHECKS=\(/ {print; print "  \"newcheck|scripts/gates/newcheck.sh|\""; skip=1; next} skip && /^\)/ {skip=0} !skip {print}' "$LTREE/scripts/release/lib/landing_drift_checks.sh" >"$W/l6tree/scripts/release/lib/landing_drift_checks.sh"
-LD_LIB="$W/l6tree/scripts/release/lib/landing_drift_checks.sh" ld_run; chk "L6 new check from the candidate: rc 0" "$LRC" 0; chk "L6 row PASS" "$(ld_row newcheck)" PASS
-grep -q 'new check, not in the base' "$EV/out" 2>/dev/null && ok "L6 the log says the script came from the candidate" || bad "L6 the log says the script came from the candidate"
+ld_tree "$W/l6tree"; awk '/^DRIFT_CHECKS=\(/ {print; print "  \"newcheck|scripts/gates/newcheck.sh||scripts/gates/newcheck.sh\""; skip=1; next} skip && /^\)/ {skip=0} !skip {print}' "$LTREE/scripts/release/lib/landing_drift_checks.sh" >"$W/l6tree/scripts/release/lib/landing_drift_checks.sh"
+LD_LIB="$W/l6tree/scripts/release/lib/landing_drift_checks.sh" ld_run; chk "L6 new check from the candidate: refused, never run (FAIL-new-check): rc 1" "$LRC" 1; chk "L6 row FAIL-new-check" "$(ld_row newcheck)" FAIL-new-check
+grep -q 'nothing was run' "$EV/out" 2>/dev/null && ok "L6 the log says nothing was run" || bad "L6 the log says nothing was run"
 # L7 the trusted scratch tree is removed and the clone stays clean
 ld_mk l7; ld_run; chk "L7 clone stays clean" "$(git -C "$R" status --porcelain)" ""
 chk "L7 no scratch tree left behind" "$(ls -d "$EV"/tmp/ldc_trusted.* 2>/dev/null | wc -l | tr -d ' ')" 0
@@ -113,7 +113,7 @@ LD_CALLER="$W/weak_caller.sh" ld_run
 chk "L10 weakened calling script: rc 1" "$LRC" 1; chk "L10 row FAIL-runner-untrusted" "$(ld_row all)" FAIL-runner-untrusted
 # L11 (F1) a caller that does not declare itself is refused (fail closed)
 ld_mk l11; EV="$W/ev_l11"; mkdir -p "$EV"; ( . "$LIB"; LDC_GIT=rg LDC_LOG=rlog LDC_REF=refs/heads/main; unset LDC_CALLER_FILE LDC_CALLER_PATH
-  ldc_run "$R" "$BASEC" "$(git -C "$R" rev-parse HEAD)" "$EV" ) >"$EV/out" 2>&1; chk "L11 undeclared caller: rc 1" "$?" 1
+  ldc_run "$R" "$BASEC" "$(git -C "$R" rev-parse HEAD)" "$EV" "" ) >"$EV/out" 2>&1; chk "L11 undeclared caller: rc 1" "$?" 1
 chk "L11 row FAIL-runner-untrusted" "$(ld_row all)" FAIL-runner-untrusted
 grep -q 'did not declare' "$EV/out" && ok "L11 the reason names the missing declaration" || bad "L11 the reason names the missing declaration"
 # L12 (F4 RED) a safe_rm_rf refusal (HOME unset) is said, not swallowed
@@ -121,7 +121,7 @@ ld_mk l12; LD_NOHOME=1 ld_run; grep -q 'safe_rm_rf could not remove the scratch 
 # L13 (F6 RM3) the base export-ignores the check script: FAIL-script-missing, the candidate copy is never run
 ld_mk l13; printf 'scripts/badges/** export-ignore\n' >"$R/.gitattributes"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m ign ); BASEC="$(git -C "$R" rev-parse HEAD)"
 : >"$R/STALE"; printf '#!/usr/bin/env bash\nexit 0\n' >"$R/scripts/badges/compute_badges.sh"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m stale-and-weak ); ld_run
-chk "L13 base export-ignores the check (the candidate copy would pass): rc 1" "$LRC" 1; chk "L13 row FAIL-script-missing" "$(ld_row badges)" FAIL-script-missing
+chk "L13 base export-ignores the check (the candidate copy would pass): rc 1" "$LRC" 1; chk "L13 the base copy is staged from git objects (no attribute processing), judges it, the candidate copy is never run: FAIL-check-changed" "$(ld_row badges)" FAIL-check-changed
 # L14 (F6 RM1) git archive fails: the base cannot be extracted, FAIL-trusted-base-unreadable
 ld_mk l14; LD_GITFN=rg_noarchive ld_run; chk "L14 archive fails: rc 1" "$LRC" 1; chk "L14 row FAIL-trusted-base-unreadable" "$(ld_row all)" FAIL-trusted-base-unreadable
 # L15 (F6 RM2) tar fails (a tar double that drains stdin and exits 1)
@@ -185,7 +185,7 @@ while IFS=$'\t' read -r from what; do
   [ -n "$what" ] || continue
   case "$what" in
     DYNAMIC:*) case "$from:$what" in
-        landing_drift_checks.sh:'DYNAMIC:$lib'|land_vehicle.sh:'DYNAMIC:$_lv_lib'|pr_landing_check.sh:'DYNAMIC:$SAFE_RM') ok "L22 dynamic source in $from ($what) is one of the known trusted-copy loads" ;;
+        landing_drift_checks.sh:'DYNAMIC:$lib'|land_vehicle.sh:'DYNAMIC:$_lv_lib'|land_vehicle.sh:'DYNAMIC:$_lv_rc'|pr_landing_check.sh:'DYNAMIC:$SAFE_RM') ok "L22 dynamic source in $from ($what) is one of the known trusted-copy loads" ;;
         *) bad "L22 unknown dynamic source in $from: $what" ;; esac ;;
     *) printf '%s\n' "$TRUSTED_BN" | grep -qx "$what" && ok "L22 $from sources $what: it is in LDC_TRUSTED_FILES" || bad "L22 $from sources $what: NOT in LDC_TRUSTED_FILES" ;;
   esac
@@ -213,14 +213,14 @@ printf '#!/usr/bin/env bash\nroot=""; while [ $# -gt 0 ]; do case "$1" in --root
 echo 2 >"$R/VERSION"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m v2 )
 LD_LIB="$W/l25/scripts/release/lib/landing_drift_checks.sh" ld_run
 chk "L25 check changed together with its data, not accepted: rc 1" "$LRC" 1; chk "L25 row FAIL-check-changed" "$(ld_row badges)" FAIL-check-changed
-grep -q 'LDC_ACCEPT_CHECK_CHANGES' "$EV/out" && ok "L25 the refusal names the way to accept a reviewed change" || bad "L25 the refusal names the way to accept a reviewed change"
+grep -q -- '--accept-check-change' "$EV/out" && ok "L25 the refusal names the way to accept a reviewed change" || bad "L25 the refusal names the way to accept a reviewed change"
 LD_ACCEPT=badges LD_LIB="$W/l25/scripts/release/lib/landing_drift_checks.sh" ld_run
 chk "L26 the reviewed change accepted by name: rc 0" "$LRC" 0; chk "L26 row PASS-candidate-check" "$(ld_row badges)" PASS-candidate-check
 LD_ACCEPT=gate-env-allowlist LD_LIB="$W/l25/scripts/release/lib/landing_drift_checks.sh" ld_run
 chk "L27 acceptance of ANOTHER check does not accept this one: rc 1" "$LRC" 1; chk "L27 row FAIL-check-changed" "$(ld_row badges)" FAIL-check-changed
 echo 3 >"$R/VERSION"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m v3 )
 LD_ACCEPT=badges LD_LIB="$W/l25/scripts/release/lib/landing_drift_checks.sh" ld_run
-chk "L28 the candidate copy fails as well: acceptance never turns it into a pass: rc 1" "$LRC" 1; chk "L28 row FAIL" "$(ld_row badges)" FAIL
+chk "L28 the candidate copy fails as well: acceptance never turns it into a pass: rc 1" "$LRC" 1; chk "L28 row FAIL-candidate-check" "$(ld_row badges)" FAIL-candidate-check
 
 # ======================================================================= CON-516 / CON-517
 TAG=fixture-v9.1

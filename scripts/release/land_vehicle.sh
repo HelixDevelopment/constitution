@@ -449,6 +449,7 @@ _lv_lib="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/landing_drift_checks.
 # shellcheck source=scripts/release/lib/landing_drift_checks.sh
 . "$_lv_lib" || die 2 "cannot load the drift-check library $_lv_lib"
 unset _lv_lib
+_lv_rc="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/redact_cut.sh"   # sourced only in a SUBSHELL, for rc_url_has_userinfo (CON-516)
 
 # ---------------------------------------------------------------- arguments
 CMD=${1:-}
@@ -559,7 +560,7 @@ load_remotes() {
     [[ "$url" != -* ]] || die 2 "remotes file line $lineno: the URL must not start with '-'"
     # CON-516: a credential in a remote URL ends up in the argv of git's transport helper (readable by every local user); refused for
     # every URL this script writes, reads or prints. The shared helper of redact_cut.sh runs in a subshell (it locks the environment down when sourced).
-    if ( . "$(dirname "${BASH_SOURCE[0]}")/redact_cut.sh" >/dev/null 2>&1 && rc_url_has_userinfo "$url" ); then
+    if ( . "$_lv_rc" >/dev/null 2>&1 && rc_url_has_userinfo "$url" ); then
       die 2 "remotes file line $lineno: the URL of remote '$name' carries credentials (user name or password); use a credential helper or an ssh key (the URL is not shown)"
     fi
     R_NAMES+=("$name"); R_URLS+=("$url")
