@@ -1208,6 +1208,196 @@ class _Common:
         self.assertIsNotNone(new[1])
         self.assertIn("in progress", new[1])
 
+    # -- round 10 (review R9-1, R9-2, R9-3) -------------------------------------------------------------------
+    def _wt(self):
+        wt = os.path.join(os.path.dirname(self.r.repo), "wt")
+        self.r.g("worktree", "add", "-q", "--detach", wt)
+        return os.path.join(self.r.gd, "worktrees", "wt")
+
+    def test_production_scan_finds_a_move_two_levels_down(self):
+        """R9M2 (the pass listing does not recurse): X only in a reflog file (read last), a deep misc file info/sub/b (read earlier by
+        _git_dir_names) is empty; after _git_dir_names returned, X moves from the reflog into info/sub/b (two levels down, by rename: no
+        top-level entry changes). X is in use at the end (info/sub/b holds it)."""
+        if self.FMT != "files":
+            self.skipTest("reflog files: files format")
+        m, r = self.r.m, self.r
+        common = m._git_path(r.top, "--git-common-dir", "common directory")
+        x, y = r.orphan(), r.orphan()
+        z40 = "0" * len(x)
+        lg = r.put("logs/refs/heads/zz", f"{z40} {x} A <a@b> 1 +0000\tone\n")
+        deep = r.put("info/sub/b", "nothing\n")
+        real_n, st = m._git_dir_names, {"moved": False}
+
+        def spy_n(top, gd):
+            out = real_n(top, gd)
+            if gd == r.gd and not st["moved"]:
+                st["moved"] = True
+                self._swap_outside(deep, x + "\n")
+                self._swap_outside(lg, f"{z40} {y} A <a@b> 1 +0000\tone\n")
+            return out
+        m._git_dir_names = spy_n
+        try:
+            got = m.git_state_tips(r.top, common, r.gd, m.Scan(prefix="CON"))
+        except m.Blind:
+            got = None
+        self.assertTrue(st["moved"])
+        self.assertEqual(self._content(deep), x, "precondition: X in use at the end")
+        self.assertNotIn(x, open(lg).read(), "precondition: X left the reflog")
+        if got is not None:
+            self.assertIn(x, got)
+
+    def test_production_scan_finds_a_reftable_reflog_entry_moved_to_a_root_ref(self):
+        """R9M3 (reftable left out of the pass listing): X is only in the reflog of refs/heads/zz; after the root-ref listing was read, ORIG_HEAD is
+        set to X and the reflog is expired: X is held by ORIG_HEAD at the end. Only a change of the reftable directory shows it."""
+        if self.FMT != "reftable":
+            self.skipTest("reftable only")
+        m, r = self.r.m, self.r
+        common = m._git_path(r.top, "--git-common-dir", "common directory")
+        x, y = r.orphan(), r.orphan()
+        r.g("update-ref", "-m", "a", "refs/heads/zz", x)
+        r.g("update-ref", "-m", "b", "refs/heads/zz", y)
+        self.assertIn(x, m._git_reflog_names(r.top, r.gd), "precondition: X in a reflog")
+        real_l, st = m._root_listing_tips, {"moved": False}
+
+        def spy_l(top, d, fmt, names):
+            out = real_l(top, d, fmt, names)
+            if d == r.gd and not st["moved"]:
+                st["moved"] = True
+                r.g("update-ref", "ORIG_HEAD", x)
+                r.g("reflog", "expire", "--expire=now", "--expire-unreachable=now", "--all")
+            return out
+        m._root_listing_tips = spy_l
+        try:
+            got = m.git_state_tips(r.top, common, r.gd, m.Scan(prefix="CON"))
+        except m.Blind:
+            got = None
+        self.assertTrue(st["moved"])
+        self.assertNotIn(x, m._git_reflog_names(r.top, r.gd), "precondition: X no longer in any reflog")
+        self.assertEqual(r.g("rev-parse", "ORIG_HEAD"), x, "precondition: ORIG_HEAD holds X at the end")
+        if got is not None:
+            self.assertIn(x, got)
+
+    def _move_in_a_registration(self, scan):
+        m, r = self.r.m, self.r
+        common = m._git_path(r.top, "--git-common-dir", "common directory")
+        rd = self._wt()
+        x, y = r.orphan(), r.orphan()
+        aaa = r.put("AAA_X", y + "\n", base=rd)
+        r.put("mytool/b", x + "\n", base=rd)
+        real_n, real_t, real_r, st = m._git_dir_names, m._read_text_files, m._root_file, {"moved": False, "aaa_read": False}
+        same = lambda a, b: os.path.realpath(a) == os.path.realpath(b)
+
+        def spy_r(top, d, name, *a, **kw):
+            out = real_r(top, d, name, *a, **kw)
+            if name == "AAA_X" and same(d, rd) and not st["moved"]:
+                st["aaa_read"] = True
+            return out
+
+        def move(base):
+            st["moved"] = True
+            self._swap_outside(aaa, x + "\n")
+            self._swap_outside(os.path.join(base, "mytool/b"), "nothing\n")
+
+        def spy_n(top, gd):
+            if same(gd, rd) and st["aaa_read"] and not st["moved"]:
+                move(gd)
+            return real_n(top, gd)
+
+        def spy_t(d, rels, rec):
+            if same(d, rd) and "mytool/b" in rels and st["aaa_read"] and not st["moved"]:
+                move(d)
+            return real_t(d, rels, rec)
+        m._root_file, m._git_dir_names, m._read_text_files = spy_r, spy_n, spy_t
+        try:
+            got = getattr(m, scan)(r.top, common, r.gd, m.Scan(prefix="CON"))
+        except m.Blind:
+            got = None
+        self.assertTrue(st["moved"], "precondition: the move happened inside the pass")
+        self.assertEqual(self._content(aaa), x, "precondition: X is in use at the end")
+        if got is not None:
+            self.assertIn(x, got)
+
+    def test_production_scan_finds_a_move_in_a_registration(self):
+        """R9M4 (the production listings cover only the first git directory): the R8-3 move, in a worktree registration."""
+        self._move_in_a_registration("git_state_tips")
+
+    def test_shadow_scan_finds_a_move_in_a_registration(self):
+        """R9M5 (the shadow moved-check covers only the first git directory): the R8-3 move, in a worktree registration."""
+        self.pass_check_on()
+        self._move_in_a_registration("git_state_tips_table")
+
+    def test_shadow_scan_finds_a_move_between_two_readers_outside_the_table_listing(self):
+        """R9-2: ORIG_HEAD holds X (reftable: no reflog); after the GIT_REFLOG reader ran, ORIG_HEAD is set to Z with logAllRefUpdates=always (git
+        writes the reflog line X Z): X is held only by a reflog at the end. The reftable directory is not in the table walk's listing, so the
+        pass check must list it. Production and shadow both."""
+        if self.FMT != "reftable":
+            self.skipTest("reftable only")
+        for fn_name in ("git_state_tips", "git_state_tips_table"):
+            with self.subTest(scan=fn_name):
+                self.setUp()
+                try:
+                    self.pass_check_on()
+                    m, r = self.r.m, self.r
+                    common = m._git_path(r.top, "--git-common-dir", "common directory")
+                    x, z = r.orphan(), r.orphan()
+                    r.g("update-ref", "ORIG_HEAD", x)
+                    self.assertNotIn(x, m._git_reflog_names(r.top, r.gd), "precondition: X in no reflog")
+                    real, st = m._git_reflog_names, {"moved": False}
+
+                    def spy(top, d):
+                        out = real(top, d)
+                        if d == r.gd and not st["moved"]:
+                            st["moved"] = True
+                            r.g("-c", "core.logAllRefUpdates=always", "update-ref", "ORIG_HEAD", z)
+                        return out
+                    m._git_reflog_names = spy
+                    try:
+                        got = getattr(m, fn_name)(r.top, common, r.gd, m.Scan(prefix="CON"))
+                    except m.Blind:
+                        got = None
+                    self.assertTrue(st["moved"])
+                    self.assertIn(x, real(r.top, r.gd), "precondition: X is held by a reflog at the end")
+                    if got is not None:
+                        self.assertIn(x, got)
+                finally:
+                    self.tearDown()
+
+    def test_files_the_pass_does_not_read_do_not_make_it_run_again(self):
+        """R9-3 (liveness): the index, packed-refs and refs/ are not read by any reader of the pass; a git command that rewrites them while
+        the pass runs (git status, gc, a commit) must not make it run again: four passes in a row would be BLIND. The pass reads each pass once."""
+        m, r = self.r.m, self.r
+        common = m._git_path(r.top, "--git-common-dir", "common directory")
+        self.pass_check_on()
+        r.g("read-tree", "HEAD")
+        head = r.g("rev-parse", "HEAD")
+        files = {"index": None, "packed-refs": "# pack-refs with: peeled\n"}
+        if self.FMT == "files":   # in the reftable format refs/heads is a stub file, not a directory
+            files["refs/heads/churn"] = head + "\n"
+
+        def rewrite():
+            """Replace each file by a new file (new inode, same bytes): what a git command that rewrites it leaves."""
+            for rel, text in files.items():
+                p = os.path.join(r.gd, rel)
+                data = open(p, "rb").read() if os.path.exists(p) else (text or "").encode()
+                t = os.path.join(os.path.dirname(r.gd), "swap.tmp")
+                with open(t, "wb") as fh:
+                    fh.write(data)
+                os.replace(t, p)
+        rewrite()
+        for fn_name, hook in (("git_state_tips", "_git_dir_names"), ("git_state_tips_table", "_read_text_files")):
+            real, seen = getattr(m, hook), []
+
+            def spy(*a, _real=real, **kw):
+                seen.append(1)
+                rewrite()
+                return _real(*a, **kw)
+            setattr(m, hook, spy)
+            try:
+                got = getattr(m, fn_name)(r.top, common, r.gd, m.Scan(prefix="CON"))   # BLIND here is the failure
+            finally:
+                setattr(m, hook, real)
+            self.assertIsNotNone(got)
+            self.assertTrue(seen, "precondition: the spy ran")
 
 class ShadowFiles(_Common, unittest.TestCase):
     FMT = "files"

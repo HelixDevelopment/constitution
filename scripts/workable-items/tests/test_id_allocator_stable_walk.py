@@ -35,6 +35,9 @@ def load():
     return mod
 
 
+CHURN_RUNS, CHURN_BLIND_MAX = 20, 3
+
+
 class _Fail(Exception):
     pass
 
@@ -461,18 +464,17 @@ class Churn(unittest.TestCase):
         for t in th:
             t.start()
         try:
-            runs = []
-            for _ in range(12):
-                for _try in range(3):   # R8-N1: under host load the real writers can outpace the scan's passes (BLIND "keeps changing", the safe answer): the scan is asked again, up to 3 times; a run that is BLIND three times in a row, or any other failure, still fails the test
-                    r = self.fx.tool("next")
-                    if r.returncode == 0 or "keeps changing" not in r.stderr:
-                        break
-                runs.append(r)
+            runs = [self.fx.tool("next") for _ in range(CHURN_RUNS)]   # R9-3 / M-3: no retry: the BLIND rate is what is measured
         finally:
             stop.set()
             for t in th:
                 t.join()
-        self.assertEqual([r.returncode for r in runs], [0] * 12, (errs, [r.stderr[-300:] for r in runs if r.returncode]))
+        blind = [r for r in runs if r.returncode and "keeps changing" in r.stderr]
+        other = [r for r in runs if r.returncode and "keeps changing" not in r.stderr]
+        self.assertEqual(other, [], (errs, [r.stderr[-300:] for r in other]))
+        # BLIND "keeps changing" is the safe answer, but a scan that is BLIND for a third of the runs (round 9 build: 20 of 60) refuses
+        # allocations during ordinary git activity. The round-8 build was 0 of 60; the bound leaves room for a loaded host.
+        self.assertLessEqual(len(blind), CHURN_BLIND_MAX, f"{len(blind)} of {CHURN_RUNS} runs were BLIND: {[r.stderr[-120:] for r in blind[:2]]}")
 
 
 if __name__ == "__main__":
