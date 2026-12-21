@@ -82,13 +82,21 @@ MUTANTS = [
     ("lost-checked-first-git-dir-only", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and c is ctx[0]:'),   # reviewer RB
     ("generic-lost-not-propagated", 'c["lost"].extend(getattr(rec, "lost", ()))', 'c["lost"].extend(getattr(rec, "lost", ()) if key == "text" else ())'),   # reviewer RC
     ("lost-ignored-on-last-pass", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and _attempt < 3:'),   # reviewer RE
+    # round 7 (review R6-1): the lost check composed with "the file is absent / present at the check, present / absent later"
+    ("lost-counts-only-if-present-at-check", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if [n for n in c["lost"] if os.path.lexists(os.path.join(c["d"], n))]:'),   # reviewer N19
+    ("lost-counts-only-if-absent-at-check", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if [n for n in c["lost"] if not os.path.lexists(os.path.join(c["d"], n))]:'),   # class: complement of N19
+    ("lost-counts-only-if-in-start-plan-names", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if [n for n in c["lost"] if n in c["plan"]["names"]]:'),   # class: present at plan time
+    ("lost-counts-only-if-in-replan-names", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if [n for n in c["lost"] if n in plan_of(c["d"])["names"]]:'),   # class: present at re-plan time
+    ("lost-counts-only-if-first-name-present", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and os.path.lexists(os.path.join(c["d"], sorted(set(c["lost"]))[0])):'),   # class: first vanished name present
+    ("lost-counts-only-if-last-name-present", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and os.path.lexists(os.path.join(c["d"], c["lost"][-1])):'),   # class: last vanished name present
+    ("lost-counts-only-if-all-present", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and all(os.path.lexists(os.path.join(c["d"], n)) for n in c["lost"]):'),   # class: every vanished name present
     ("outer-blind-names-nothing", 'f"{why}): retry when no git command is running")', '"?): retry when no git command is running")'),
 ]
 
 
 def run(tool: str, extra=()):
     """IDALLOC_MUTATION_RUN=1: the text census test is skipped, so a kill is behavioural (R5-2: the census killed every mutant that edited a `lost` line by text alone)."""
-    env = dict(os.environ, ID_ALLOCATOR=tool, PYTHONDONTWRITEBYTECODE="1", IDALLOC_MUTATION_RUN="1")
+    env = dict(os.environ, ID_ALLOCATOR=tool, PYTHONDONTWRITEBYTECODE="1", IDALLOC_MUTATION_RUN="1", IDALLOC_MUTATION_RUNNER="1")
     p = subprocess.run([sys.executable, TEST, *extra], env=env, capture_output=True, text=True)
     out = p.stdout + p.stderr
     m = re.search(r"Ran (\d+) tests?", out)

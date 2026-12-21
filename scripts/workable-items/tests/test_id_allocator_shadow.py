@@ -828,6 +828,40 @@ class _Common:
             run()
         self.assertGreaterEqual(n[0], 2, "precondition: the vanish repeated across passes")
 
+    def test_a_vanish_counts_although_the_file_is_absent_at_the_lost_check_and_back_by_the_replan(self):
+        """R6-1 (reviewer mutant N19: `lost` counts only names whose file is present again at the check): BBB_X, the only holder of X, is
+        renamed over the already-read AAA_X just before it is looked at (lstat -> lost) and is NOT re-created before the lost check; it
+        is re-created at the first table walk of the post-pass re-plan, so the plan names are equal again. Only `lost` can force the
+        second pass that reads AAA_X (now holding X)."""
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        self.r.put("AAA_X", y + "\n")
+        self.r.put("BBB_X", x + "\n")
+        gd = self.r.gd
+        real_r, real_w = m._root_file, m._table_walk
+        st = {"order": [], "fired": None, "recreated": False, "absent_at_recreate": None}
+
+        def spy_r(top, d, name, *a, **kw):
+            st["order"].append(name)
+            if name == "BBB_X" and d == gd and st["fired"] is None:
+                st["fired"] = "AAA_X" in st["order"]   # AAA_X was read BEFORE the rename over it
+                os.replace(os.path.join(d, "BBB_X"), os.path.join(d, "AAA_X"))
+            return real_r(top, d, name, *a, **kw)
+
+        def spy_w(d, *a, **kw):
+            if st["fired"] is not None and not st["recreated"] and d == gd:
+                st["recreated"] = True
+                st["absent_at_recreate"] = not os.path.lexists(os.path.join(d, "BBB_X"))   # still absent when the re-plan starts
+                self.r.put("BBB_X", "nothing\n")
+            return real_w(d, *a, **kw)
+        m._root_file, m._table_walk = spy_r, spy_w
+        got = run()
+        self.assertIs(st["fired"], True, "precondition: AAA_X was read before BBB_X was renamed over it")
+        self.assertTrue(st["recreated"], "precondition: BBB_X came back inside the re-plan")
+        self.assertTrue(st["absent_at_recreate"], "precondition: BBB_X was absent until the re-plan (so at the lost check)")
+        self.assertGreaterEqual(st["order"].count("AAA_X"), 2, "precondition: AAA_X was read again (a second pass ran)")
+        self.assertIn(x, got)
+
     def test_lost_collection_sites_are_the_enumerated_ones(self):
         """R4-1 class census: every place `lost` is created, filled, passed on or checked in id_allocator.py (line text, comments cut),
         with a control needle (a present site must be found, a fabricated one must not).
@@ -835,6 +869,8 @@ class _Common:
         only by a behavioural test, never by the census noticing that a line's text changed."""
         import re
         if os.environ.get("IDALLOC_MUTATION_RUN") == "1":
+            if os.environ.get("IDALLOC_MUTATION_RUNNER") != "1":   # R6 N-1: an exported variable in a normal shell must not skip the census unseen
+                print("WARNING: IDALLOC_MUTATION_RUN=1 is set outside the mutation runner: the text census is SKIPPED (unset it)", file=sys.stderr, flush=True)
             self.skipTest("text census: not part of the mutant kill path (R5-2)")
         src = open(self.r.m.__file__).read().splitlines()
         hits = [re.sub(r"\s+", " ", ln.split("#")[0]).strip() for ln in src if re.search(r"\blost\b", ln) and "lost" in ln.split("#")[0]]
