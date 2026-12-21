@@ -4,7 +4,7 @@
 # Called by ldc_run (scripts/release/lib/landing_drift_checks.sh) in a child process with a cleared environment, from the copy extracted from the
 # trusted BASE commit (the commit main had before the landing). The class this file closes: code that the landing candidate controls takes part in
 # producing the verdict on that candidate. How:
-#   INV-1  no byte of the candidate is executed before the verdict is frozen: whether a check "changed" is decided from git object ids (a digest of
+#   INV-1  no candidate code FILE is executed before the verdict is frozen (the base checks do read candidate DATA and must treat it as data, review F1): whether a check "changed" is decided from git object ids (a digest of
 #          the check's declared dependency closure), never by running anything;
 #   INV-2  every process that may execute candidate-influenced code - the base's check reading candidate data AND, only after an explicit bound
 #          acceptance, the candidate's own copy - runs in the sandbox of ldc_sandbox.sh (no write to the trusted tree, the judge or the evidence

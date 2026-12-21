@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-21 |
 | Last modified | 2026-12-21T12:00:00Z |
 | Status | active |
@@ -30,7 +30,7 @@ index copy, no refs) mounted read-only over `C/.git`, C's object dirs (and the a
 (never acceptable); a bwrap setup failure or a child that never started is BLIND.
 
 Before use `ldc_sb_probe` runs a property probe through the real chain: NoNewPrivs, only fds 0-2, a non-identity uid map, only `lo`, a refused connect to a judge-side listener, a private pid
-namespace, read-only C/S/C-git, `C/.git/config` equal to G's, `/home` an empty tmpfs, tmp size, cwd = C, a small environment, and the cgroup limits read host-side. Any failed property is BLIND.
+namespace, read-only C/S/C-git, `C/.git/config` equal to G's, `/home` an empty tmpfs, tmp size, cwd = / (review F3), a small environment, and the cgroup limits read host-side. Any failed property is BLIND.
 
 ## Usage
 
@@ -44,7 +44,7 @@ A bwrap setup failure prints `child-pid` first and then exits 1 with no `"exit-c
 
 ## Dependencies
 
-bubblewrap 0.11.1 (VERIFIED on this host, unprivileged), systemd-run 259 with a user manager (VERIFIED), `prlimit` from util-linux 2.41.3 (present; the fallback's behaviour is UNCONFIRMED).
+bubblewrap 0.11.1 (VERIFIED on this host, unprivileged), systemd-run 259 with a user manager (VERIFIED), `prlimit` from util-linux 2.41.3 (present). The prlimit fallback bounds memory per process, not in total, so it is REFUSED (the judge is BLIND) unless `LDC_SB_PRLIMIT_DECISION` names a recorded operator decision; none is recorded (UNCONFIRMED: whether the operator wants one). `sandbox_probe.txt` carries `scope_mode` and `fallback_decision`.
 Missing bubblewrap means BLIND; there is no weaker mode.
 
 ## Related scripts
