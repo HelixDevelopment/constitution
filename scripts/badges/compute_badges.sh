@@ -88,6 +88,17 @@ compute_facts() {
     for g in "$root"/scripts/gates/cm_*.sh; do
         [ -e "$g" ] || continue
         case "$g" in *_mutation_test.sh|*_selftest.sh) continue ;; esac
+        # a cm_<gate>_<suffix>_test.sh whose stem extends an existing gate cm_<gate>.sh is that gate's test DRIVER (oracle,
+        # reviewer-mutants, helper tests), not a gate: derived from the pairing convention, no name list (R3 N2). A
+        # *_test.sh with no base gate stays a gate.
+        case "$g" in *_test.sh)
+            local stem="${g%_test.sh}" base drv=0
+            for base in "$root"/scripts/gates/cm_*.sh; do
+                case "$base" in *_test.sh|*_selftest.sh) continue ;; esac
+                case "$stem" in "${base%.sh}"_*) drv=1; break ;; esac
+            done
+            [ "$drv" -eq 1 ] && continue ;;
+        esac
         n_gates=$((n_gates + 1))
         # a gate is paired when it has a *_mutation_test.sh sibling, an OUTSIDE *_selftest.sh sibling, or a
         # *_mutation_test.sh under tests/gates/ (the project's second declared mutation-test location)
@@ -277,6 +288,22 @@ _selftest() {
     DOCS_EXPORT=1 compute_facts "$tmp/pair2bad" >"$tmp/pair2bad.facts" 2>/dev/null || { echo "selftest FAIL pair2bad: facts rc!=0"; rc=1; }
     grep -qx 'GATES_UNPAIRED=1' "$tmp/pair2bad.facts" \
         || { echo "selftest FAIL pair2bad: an unpaired gate did not report UNPAIRED=1"; rc=1; }
+
+    # pairing exclusion #3 (R3 N2): a cm_<gate>_<suffix>_test.sh whose stem extends an EXISTING gate cm_<gate>.sh is a
+    # TEST DRIVER of that gate (oracle / reviewer-mutants drivers), not a gate. Counting it published a false amber
+    # 357/359 on main (§11.4.201(1)). Control: a *_test.sh with NO base gate is still a gate (unpaired here).
+    _mk "$tmp/drv"
+    : >"$tmp/drv/scripts/gates/cm_real.sh"
+    : >"$tmp/drv/scripts/gates/cm_real_mutation_test.sh"
+    : >"$tmp/drv/scripts/gates/cm_real_oracle_test.sh"
+    : >"$tmp/drv/scripts/gates/cm_real_reviewer_mutants_test.sh"
+    DOCS_EXPORT=1 compute_facts "$tmp/drv" >"$tmp/drv.facts" 2>/dev/null || { echo "selftest FAIL drv: facts rc!=0"; rc=1; }
+    grep -qx 'GATES_UNPAIRED=0' "$tmp/drv.facts" && grep -qx 'GATES=2' "$tmp/drv.facts"         || { echo "selftest FAIL drv: test drivers counted as gates: $(grep '^GATES_' "$tmp/drv.facts" | tr '\n' ' ')"; rc=1; }
+    _mk "$tmp/drvctl"
+    : >"$tmp/drvctl/scripts/gates/cm_orphan_thing_test.sh"
+    DOCS_EXPORT=1 compute_facts "$tmp/drvctl" >"$tmp/drvctl.facts" 2>/dev/null || { echo "selftest FAIL drvctl: facts rc!=0"; rc=1; }
+    grep -qx 'GATES_UNPAIRED=1' "$tmp/drvctl.facts" \
+        || { echo "selftest FAIL drvctl: a *_test.sh with no base gate was dropped (FALSE-NULL)"; rc=1; }
 
     # golden-bad: a drifted index digest MUST turn Anchors AND Readiness red
     _mk "$tmp/bad"

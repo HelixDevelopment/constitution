@@ -27,6 +27,7 @@
 # Classification: gate-logic unit test (§11.4.289(C)(2)).
 # Usage: test_pdftotext_setup_dependency.sh [--mutants]   (mutants: each MUST be killed; exit 1 if one survives)
 set -u
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 for _v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE; do unset "$_v"; done
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 MODE="${1:-}"
@@ -527,7 +528,7 @@ run_mutant R3-09-setup-1b-presence-only $ST 's=s.replace("if ! sd_require_pdftot
 run_mutant R3-01-fallback-no-kill  "$ALL4" 's=s.replace("if [ \"$pid\" -gt 1 ]; then kill -9 -- \"-$pid\" 2>/dev/null || kill -9 \"$pid\" 2>/dev/null; fi",":")'
 run_mutant R3-02-fallback-success-without-tool "$ALL4" 's=s.replace("\"$pt\" -q \"$pdf\" - >\"$o\" 2>/dev/null </dev/null & pid=$!","printf \"%s\\n\" \"$tok\" >\"$o\" & pid=$!")'
 run_mutant R3-14-fallback-status-ignored "$ALL4" 's=s.replace("wait \"$pid\"; w=$?; exit \"$w\" )","wait \"$pid\"; exit 0 )")'
-run_mutant R3-15-fallback-kills-child-only "$ALL4" 's=s.replace("kill -9 -- \"-$pid\" 2>/dev/null || kill -9 \"$pid\" 2>/dev/null","kill -9 \"$pid\" 2>/dev/null")'
+run_mutant R3-15-fallback-kills-child-only "$ALL4" 's=s.replace("kill -9 -- \"-$pid\" 2>/dev/null || kill -9 \"$pid\" 2>/dev/null","kill -9 \"$pid\" 2>/dev/null")'  # killpg-gate:allow mutant text only: the python replace edits a COPY of the setup script and runs it under run_mutant; the original line carries the 'pid > 1' guard
 run_mutant R3-16-fallback-no-set-m  "$ALL4" 's=s.replace("( set -m; \"$pt\"","( \"$pt\"")'
 run_mutant R3-03-mktemp-fail-open  "$ALL4" 's=s.replace("|| { SD_PROBE_WHY=\"cannot create a temporary directory under \x27${TMPDIR:-/tmp}\x27 (TMPDIR missing or not writable)\"; return 2; }","|| return 0")'
 run_mutant R3-17-timeout-not-validated "$ALL4" 's=s.replace("if [ -z \"$lim\" ] || [ \"$lim\" -lt 1 ] 2>/dev/null; then","if false; then")'

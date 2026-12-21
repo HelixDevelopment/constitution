@@ -66,6 +66,13 @@ if [ "$rc" -ne 0 ] && printf '%s' "$err" | grep -q 'evidence_file_MISSING'; then
 else
     bad "R1 ABSENT -> REFUSE" "rc=$rc out=$err"
 fi
+# R1b: the remediation text must name the explicit write path (--result); the
+# bare gate run no longer writes the tracked result file.
+if printf '%s' "$err" | grep -q -- '--result'; then
+    ok "R1b ABSENT remediation names --result (explicit write path)"
+else
+    bad "R1b ABSENT remediation names --result" "out=$err"
+fi
 
 # ── R2a UNREADABLE: zero bytes ──────────────────────────────────────────────
 : > "$TMP/empty.tsv"
@@ -141,8 +148,10 @@ fi
 # consumer disagreed.
 SWEEP="$SELF_DIR/cm_unreferenced_gate_bound_or_retired.sh"
 if [ -x "$SWEEP" ]; then
-    real_fp=$("$SWEEP" --fingerprint 2>/dev/null); frc=$?
-    real_res="$SELF_DIR/wiring_sweep_result.tsv"
+    # Round mainfix: there is no tracked result file. The test produces a FRESH one into its own scratch
+    # directory with the library's producer, so the producer and the consumer are exercised as one pair.
+    real_res="$TMP/real_sweep_result.tsv"
+    real_fp=$(wiring_sweep_produce "$SWEEP" "$real_res" 2>/dev/null); frc=$?
     if [ "$frc" -eq 0 ] && [ -n "$real_fp" ] && [ -r "$real_res" ]; then
         if wiring_sweep_precondition "$real_res" "$real_fp" 2>/dev/null; then
             ok "A2 END-TO-END real sweep result is ALLOW and matches the real current fingerprint"

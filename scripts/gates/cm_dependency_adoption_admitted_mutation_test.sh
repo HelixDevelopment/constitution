@@ -38,9 +38,11 @@ mutate_drop_sweep_precondition() {  # <copy>
     ' "$1" > "$1.new" && mv "$1.new" "$1"
 }
 
+# No --sweep: there is no tracked result file any more (round mainfix). The staged copy holds only the gate and
+# its lib/, not the sweep script, so DAA-A7 reports BLIND there (it cannot produce a fresh result) and DAA-A6 uses
+# its ALLOW fixture; neither is part of this pair, which is about DAA-A5 only.
 gm_init "$SELF_DIR/cm_dependency_adoption_admitted.sh" \
-        --gaps "$SELF_DIR/uncovered_capability_gaps.tsv" \
-        --sweep "$SELF_DIR/wiring_sweep_result.tsv"
+        --gaps "$SELF_DIR/uncovered_capability_gaps.tsv"
 gm_mutate_target "$SELF_DIR/lib/dependency_register.sh"
 gm_pair mutate_drop_sweep_precondition \
         DAA-A5-SWEEP-PRECONDITION \
