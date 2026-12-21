@@ -82,10 +82,11 @@ n5_readme() { # n5_readme <forge|fence|dup|plain>: README.md = tip README (stale
   case "$1" in
     forge) { printf '<!--\n# badge\n%s\n-->\n' "$want"; cat "$CL/README.md"; } > "$W/rd" && mv "$W/rd" "$CL/README.md" ;;
     fence) { printf '```\n# badge\n%s\n```\n' "$want"; cat "$CL/README.md"; } > "$W/rd" && mv "$W/rd" "$CL/README.md" ;;
+    dupf) { printf '%s\n\n' "$(sed -n '1,2p' "$CL/README.md")" > "$W/rd"; printf '%s\n\n' "$want" >> "$W/rd"; sed -n '3,$p' "$CL/README.md" >> "$W/rd"; mv "$W/rd" "$CL/README.md" ;;
     dup) { cat "$CL/README.md"; printf '\n%s\n' "$want"; } > "$W/rd" && mv "$W/rd" "$CL/README.md"; readme_row "$CL/README.md" "$want" ;;
   esac
 }
-for mode in forge fence dup plain; do
+for mode in forge fence dup dupf plain; do
   n5_readme "$mode"; ( cd "$CL" && "${G[@]}" add -A && "${G[@]}" commit -q -m "n5 $mode" ); n5_readme "$mode"; ( cd "$CL" && "${G[@]}" add -A && "${G[@]}" commit -q --amend -m "n5 $mode" )
   bash "$TREE/scripts/badges/compute_badges.sh" --root "$CL" --check >"$W/n5.out" 2>&1; lrc=$?
   real_run "$CL" "$HC" "$(cg rev-parse HEAD)"

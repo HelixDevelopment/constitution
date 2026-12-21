@@ -16,7 +16,7 @@ declare -A MF MO MN
 def() { MF[$1]=$2; MO[$1]=$3; MN[$1]=$4; ORDER+=("$1"); }
 ORDER=()
 def M1-readme-first-line-removed  scripts/badges/compute_badges.sh '"# "*) : ;; *) echo "BLIND: README.md: the first' '*) : ;; ZZ_NEVER) echo "BLIND: README.md: the first'
-def M2-alt-count-removed         scripts/badges/compute_badges.sh '[ "$cnt" = 1 ] || {' '[ "$cnt" -ge 0 ] || {'
+def M2-alt-count-removed         scripts/badges/compute_badges.sh '[ "$cnt" -le 1 ] || {' '[ "$cnt" -ge 0 ] || {'
 def M3-changelog-guard-removed   scripts/badges/compute_badges.sh '{bad=1} END' '{bad=0} END'
 def M4-census-cr-refusal-removed scripts/gates/lib/gate_env_census.py '    if "\r" in text:' '    if False:'
 def M5-census-universal-newlines scripts/gates/lib/gate_env_census.py 'errors="replace", newline="") as fh:' 'errors="replace") as fh:'

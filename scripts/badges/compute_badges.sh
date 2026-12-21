@@ -429,7 +429,7 @@ main() {
             while IFS= read -r alt; do
                 [ -n "$alt" ] || continue
                 cnt="$(grep -c -F -- "![$alt](" "$root/README.md")"
-                [ "$cnt" = 1 ] || { echo "BLIND: README.md: the badge '![$alt](' appears on $cnt lines, it must appear on exactly one" >&2; rm -f "$tmp"; return 2; }
+                [ "$cnt" -le 1 ] || { echo "BLIND: README.md: the badge '![$alt](' appears on $cnt lines, it must appear on at most one (a missing badge is an ordinary mismatch)" >&2; rm -f "$tmp"; return 2; }
             done < <(printf '%s' "$want" | grep -o '!\[[^]]*\](' | sed 's/^!\[//; s/\](.*$//')
             have="$(awk 'f&&NF{print;exit} /^# /{f=1}' "$root/README.md")"
             if [ "$want" = "$have" ]; then echo "BADGES: README badge row matches the computed row"; rc=0
