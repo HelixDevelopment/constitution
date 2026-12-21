@@ -66,6 +66,11 @@ compute_facts() {
     [[ "$idx_sha" =~ ^[0-9a-f]{64}$ ]] && [[ "$cat_sha" =~ ^[0-9a-f]{64}$ ]] && [[ "$cat_anchors" =~ ^[0-9]+$ ]] || { echo "BLIND: index/catalog field is not a sha256 / a decimal count" >&2; return 2; }
 
     # version: the first "## " heading of CHANGELOG.md
+    # CON-446 N5: a markdown comment or a code fence before that heading can hide the real first heading from a renderer while this
+    # line reader still takes a forged one inside it (or the reverse): refuse (BLIND) instead of guessing which line is the claim.
+    if awk '/^## /{exit} /<!--/ || /^[ \t]*(```|~~~)/{bad=1} END{exit bad?0:1}' "$root/CHANGELOG.md"; then
+        echo "BLIND: CHANGELOG.md holds a markdown comment or a code fence before its first '## ' heading (the version line is ambiguous)" >&2; return 2
+    fi
     local head1 ver
     head1="$(grep -m1 '^## ' "$root/CHANGELOG.md" | sed 's/^## //')"
     ver="$(printf '%s' "$head1" | sed -n 's/^\(helixconstitution-v[0-9][0-9]*\(\.[0-9][0-9]*\)*\)\( .*\)\{0,1\}$/\1/p')"
@@ -416,6 +421,16 @@ main() {
         --check)
             local want have
             want="$(row_from_facts "$tmp" "$stat")" || { rm -f "$tmp"; return 2; }
+            # CON-446 N5: the compared row is read by a line reader, so the README structure must leave no doubt which line a renderer shows:
+            # the first non-empty line is the H1 (nothing, comment or fence included, precedes it), and each derived badge alt sits on exactly one line.
+            local first alt cnt
+            first="$(awk 'NF{print;exit}' "$root/README.md")"
+            case "$first" in "# "*) : ;; *) echo "BLIND: README.md: the first non-empty line is not the '# ' heading (a comment, a fence or other text precedes it)" >&2; rm -f "$tmp"; return 2 ;; esac
+            while IFS= read -r alt; do
+                [ -n "$alt" ] || continue
+                cnt="$(grep -c -F -- "![$alt](" "$root/README.md")"
+                [ "$cnt" = 1 ] || { echo "BLIND: README.md: the badge '![$alt](' appears on $cnt lines, it must appear on exactly one" >&2; rm -f "$tmp"; return 2; }
+            done < <(printf '%s' "$want" | grep -o '!\[[^]]*\](' | sed 's/^!\[//; s/\](.*$//')
             have="$(awk 'f&&NF{print;exit} /^# /{f=1}' "$root/README.md")"
             if [ "$want" = "$have" ]; then echo "BADGES: README badge row matches the computed row"; rc=0
             else echo "BADGES: MISMATCH" >&2; echo " computed: $want" >&2; echo " readme:   $have" >&2; rc=1; fi ;;
