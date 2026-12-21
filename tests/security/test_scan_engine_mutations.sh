@@ -12,7 +12,7 @@
 # Exit: 0 every selected K killed, every E survived, control passes; 1 otherwise; 2 environment error.
 set -uo pipefail
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM GIT_CONFIG_PARAMETERS GIT_CONFIG_COUNT GIT_ATTR_SOURCE; do unset "$_ge_v"; done
-here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 command -v python3 >/dev/null 2>&1 || { echo "env: python3 missing" >&2; exit 2; }
 [ -n "${SCAN_ENGINE_GITLEAKS:-}" ] || { echo "SKIP: needs SCAN_ENGINE_GITLEAKS (real scanner)"; exit 0; }
 SEL=" $* "; NSEL=$#

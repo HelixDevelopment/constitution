@@ -11,7 +11,7 @@
 # Needs the real scanner (SCAN_ENGINE_GITLEAKS); otherwise it prints SKIP and exits 0.
 # Usage: bash tests/security/test_history_secret_scan_deadlock_mutations.sh [ID ...]
 set -uo pipefail
-here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")/../.." && pwd)"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 cat > "$tmp/mutants.tsv" <<'EOF'
 DM15	K	scripts/security/lib/scan_engine.py	'if p.stdout.read(1) != b"" or p.wait() != 0:'	'if p.stdout.read(1) != b"" or False:'
