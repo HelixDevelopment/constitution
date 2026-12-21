@@ -1,0 +1,1 @@
+5) [ -n "$unm_scratch" ] || unm_scratch="no scratch file could be made for the extractor output, so the PDF twin $pdf (and every later one that fails the same way) could not be measured" ;;
