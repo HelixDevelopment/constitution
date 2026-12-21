@@ -1030,6 +1030,13 @@ def _old_back(d, ro=True):
 class StructuralT3(unittest.TestCase):
     """CON-537 rev 3 / 3.1 (T3): the real-git cases of the structural replacement. DR-4a / DR-4b / DR-2 / R3-1 / MK2 / MK7."""
 
+    def test_K_unions_both_tag_reads(self):
+        """K is hidden if EITHER of the two post-write tag reads carries the path (kills WH1j, which read only the second)."""
+        self.assertEqual(E.k_of_tags([{"p": b"S"}, {}], "p"), "hidden")
+        self.assertEqual(E.k_of_tags([{}, {"p": b"S"}], "p"), "hidden")
+        self.assertEqual(E.k_of_tags([{}, {}], "p"), "none")
+        self.assertEqual(E.k_of_tags([{"p": b"S"}, None], "p"), "unknown")
+
     def test_DR4a_hand_skip_worktree_leaf_only_ok_is_done(self):
         d, c1, c2 = _x_repo()
         git(d, "update-index", "--skip-worktree", _X)
