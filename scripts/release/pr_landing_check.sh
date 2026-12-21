@@ -30,10 +30,12 @@
 #     (4) remove the temporary clone.
 #
 # Usage: pr_landing_check.sh --repo DIR --base REV --head REV --evidence-dir DIR [--form auto|ff-only|merge-commit]
-#                            [--accept-check-change NAME]...
-#   --accept-check-change NAME  a REVIEWED change of the drift check NAME together with the data it judges (R1B-3): when the
-#   base's copy of the check fails and the candidate's own changed copy passes, the row is PASS-candidate-check instead of
-#   FAIL-check-changed. Without it that case is refused; it never turns a failing candidate copy into a pass.
+#                            [--accept-check-change NAME@<full head or tree id>]...
+#   --accept-check-change NAME@ID  a REVIEWED change of the drift check NAME (CON-446 structural): ID is the FULL lowercase id of the
+#   reviewed head commit (--head) or of its tree, compared as a string and never resolved. Only then, after the verdict of the
+#   base's own run is frozen and only when every other row passed, the candidate's own copy runs, sandboxed, from its staged
+#   closure; PASS means PASS-candidate-check. Without it a changed or new check is refused (FAIL-check-changed / FAIL-new-check);
+#   a bare name, a short or uppercase id is a usage error (BLIND).
 #   --form auto (default): fast-forward when possible, else a merge commit; merge-commit always
 #   builds a merge commit when base is not head (the forge's "create a merge commit" button).
 # Output: progress lines "pr_landing_check: ..." and a last line "RESULT: PASS|FAIL|BLIND".
@@ -63,7 +65,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -h|--help) usage ;;
     --accept-check-change)
-      [ $# -ge 2 ] && [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || blind "option --accept-check-change needs a check name"
+      [ $# -ge 2 ] && [[ "$2" =~ ^[A-Za-z0-9._-]+@([0-9a-f]{40}|[0-9a-f]{64})$ ]] || blind "option --accept-check-change needs NAME@<full lowercase id of the reviewed head commit or its tree> (a bare name, a short or an uppercase id is refused)"
       ACCEPT_CHECKS="${ACCEPT_CHECKS:+$ACCEPT_CHECKS,}$2"; shift 2 ;;
     --repo|--base|--head|--evidence-dir|--form)
       [ $# -ge 2 ] && [ -n "$2" ] || blind "option $1 needs a value"
@@ -138,9 +140,12 @@ printf 'base\t%s\nhead\t%s\nform\t%s\ncandidate\t%s\ncandidate_tree\t%s\ncandida
   "$base" "$head" "$form" "$cand" "$(g rev-parse "$cand^{tree}")" "$(g log -1 --format=%P "$cand")" > "$EVIDENCE_DIR/candidate.txt"
 log "base $base, head $head, form $form, candidate $cand"
 
-if LDC_ACCEPT_CHECK_CHANGES="$ACCEPT_CHECKS" LDC_CALLER_FILE="${BASH_SOURCE[0]}" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh LDC_GIT=g LDC_LOG=log LDC_REF=HEAD ldc_run "$CL" "$base" "$cand" "$EVIDENCE_DIR"; then
+ldc_rc=0
+LDC_CALLER_FILE="${BASH_SOURCE[0]}" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh LDC_GIT=g LDC_LOG=log LDC_REF=HEAD ldc_run "$CL" "$base" "$cand" "$EVIDENCE_DIR" "$ACCEPT_CHECKS" "$head" || ldc_rc=$?
+if [ "$ldc_rc" -eq 0 ]; then
   log "every required drift check passed (see $EVIDENCE_DIR/drift_checks.tsv)"
   end PASS 0
 fi
+[ "$ldc_rc" -ne 2 ] || blind "the drift-check judge is BLIND (no working sandbox, an unbound acceptance or a path overlap; see $EVIDENCE_DIR/drift_checks.tsv)"
 log "FAIL: derived-file drift checks failed; do not merge (see $EVIDENCE_DIR/drift_checks.tsv)"
 end FAIL 1

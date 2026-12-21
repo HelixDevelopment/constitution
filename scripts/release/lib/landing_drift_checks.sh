@@ -38,11 +38,20 @@
 #   LDC_REF   the ref that must still equal <head> afterwards (refs/heads/main or HEAD)
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic: clear the caller's repository-locating git variables first (list = CL_GIT_SCRUB_VARS of scripts/lib/constitution_layout.sh; checked by scripts/validation/git_env_class_census.py)
 
-# DRIFT_CHECKS: name|repository-relative script|arguments.
+# DRIFT_CHECKS: name|repository-relative script|arguments|closure. The closure is the comma list of repository paths (files or
+# directories) the check reads or runs; the judge digests the closure of the base and of the candidate from git objects to decide
+# "changed" without executing anything, and stages the closure for the sandboxed run. A path the check needs that is not listed
+# is absent from the sandbox, so the check fails (it never reads the candidate working tree). UNCONFIRMED: the two closures below
+# are the measured dependencies of today's checks; the staged-mode tests of tests/release/test_con446_structural.sh run them.
 DRIFT_CHECKS=(
-  "badges|scripts/badges/compute_badges.sh|--check"
-  "gate-env-allowlist|scripts/gates/cm_gate_env_reads_allowlisted.sh|"
+  "badges|scripts/badges/compute_badges.sh|--check|scripts/badges/,scripts/formats_export_lib.sh"
+  "gate-env-allowlist|scripts/gates/cm_gate_env_reads_allowlisted.sh||scripts/gates/cm_gate_env_reads_allowlisted.sh,scripts/gates/lib/gate_env_census.py,scripts/gates/fixtures/gate_env_census/"
 )
+# acceptance of a changed check is by argument only (NAME@<full id>); the old environment channel is ignored, visibly
+if [ -n "${LDC_ACCEPT_CHECK_CHANGES:-}" ]; then
+  printf 'WARNING: LDC_ACCEPT_CHECK_CHANGES is ignored; use --accept-check-change NAME@<full id of the reviewed head commit or tree>\n' >&2
+fi
+unset LDC_ACCEPT_CHECK_CHANGES
 DRIFT_TIMEOUT=900
 LDC_SELF="${BASH_SOURCE[0]}"             # the running copy of this library (compared with the base's, ldc_runner_trusted)
 LDC_SELF_PATH=scripts/release/lib/landing_drift_checks.sh
@@ -51,6 +60,7 @@ LDC_SELF_PATH=scripts/release/lib/landing_drift_checks.sh
 LDC_TRUSTED_FILES=(
   scripts/release/lib/landing_drift_checks.sh
   scripts/release/lib/ldc_judge.sh
+  scripts/release/lib/ldc_sandbox.sh
   scripts/lib/safe_rm.sh
   scripts/lib/protected_paths.list
 )
@@ -59,9 +69,11 @@ LDC_TRUSTED_FILES=(
 # candidate (see the header). The extraction uses `git archive`: an export-ignore line in the base's .gitattributes would
 # leave that path out, and the check then runs from the candidate only if the base does not hold the path; a base path that
 # failed to extract is FAIL-script-missing, never a pass. An unreadable base fails the whole run closed.
-ldc_cleanup() { # remove the scratch tree in a SUBSHELL that loads safe_rm.sh from the trusted copy (CON-446 R1B-1: never source the candidate's file into the runner's own scope); a refusal is said
+ldc_cleanup() { # ldc_cleanup <scratch root>: restore write permission (the trusted tree is read-only) and remove the scratch tree in a SUBSHELL that loads safe_rm.sh from the trusted copy (CON-446 R1B-1); a refusal is said
   local d=${1:?} lib="" f
-  for f in "$d/scripts/lib/safe_rm.sh" "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" 2>/dev/null && pwd)/safe_rm.sh"; do
+  chmod -R u+w -- "$d" 2>/dev/null
+  if [ -n "${LDC_KEEP_LOGS:-}" ]; then "$LDC_LOG" "scratch kept for inspection (never published): $d"; return 0; fi
+  for f in "$d/t/scripts/lib/safe_rm.sh" "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../lib" 2>/dev/null && pwd)/safe_rm.sh"; do
     [ -f "$f" ] && { lib=$f; break; }
   done
   [ -n "$lib" ] || { "$LDC_LOG" "WARNING: no safe_rm.sh to load; the scratch directory $d was left behind"; return 0; }
@@ -75,7 +87,7 @@ ldc_runner_trusted() { # ldc_runner_trusted <base>: every running file of LDC_TR
   "$LDC_GIT" cat-file -e "$base^{commit}" 2>/dev/null || return 0   # an unreadable base is refused by ldc_trusted_tree
   [ -n "${LDC_CALLER_FILE:-}" ] && [ -n "${LDC_CALLER_PATH:-}" ] || { printf 'the caller did not declare LDC_CALLER_FILE and LDC_CALLER_PATH'; return 1; }
   libdir="$(dirname "$LDC_SELF")"
-  for spec in "$LDC_SELF|$LDC_SELF_PATH" "$libdir/ldc_judge.sh|scripts/release/lib/ldc_judge.sh" "$libdir/../../lib/safe_rm.sh|scripts/lib/safe_rm.sh" \
+  for spec in "$LDC_SELF|$LDC_SELF_PATH" "$libdir/ldc_judge.sh|scripts/release/lib/ldc_judge.sh" "$libdir/ldc_sandbox.sh|scripts/release/lib/ldc_sandbox.sh" "$libdir/../../lib/safe_rm.sh|scripts/lib/safe_rm.sh" \
               "$libdir/../../lib/protected_paths.list|scripts/lib/protected_paths.list" "$LDC_CALLER_FILE|$LDC_CALLER_PATH"; do
     p=${spec#*|}; f=${spec%%|*}
     lt="$("$LDC_GIT" ls-tree "$base" -- "$p" 2>/dev/null)" || { printf 'cannot read %s of the base commit' "$p"; return 1; }   # absent (empty answer) is new; unreadable is refused (R1B-11)
@@ -96,8 +108,8 @@ ldc_trusted_tree() { # ldc_trusted_tree <base> <dir>: extract <base>:scripts int
   [ "${ps[0]}" -eq 0 ] && [ "${ps[1]}" -eq 0 ]
 }
 
-ldc_run() { # ldc_run <root> <base> <head> <evidence dir>: the trampoline; the verdict comes from the base's judge in a child process
-  local root=$1 base=$2 head=$3 evdir=$4 tsv why trusted="" judge where line rc=0 jlog
+ldc_run() { # ldc_run <root> <base> <head> <evidence dir> [<accept list NAME@id,...>] [<reviewed head full id>]: the trampoline; the verdict comes from the base's judge in a child process; returns 0 pass, 1 fail, 2 BLIND
+  local root=$1 base=$2 head=$3 evdir=$4 accept=${5:-} reviewed=${6:-$3} tsv why W="" judge where line rc=0 jlog
   tsv="$evdir/drift_checks.tsv"
   if ! why="$(ldc_runner_trusted "$base")"; then
     "$LDC_LOG" "drift checks refused: $why"
@@ -105,27 +117,28 @@ ldc_run() { # ldc_run <root> <base> <head> <evidence dir>: the trampoline; the v
     printf 'all\t-\tyes\t-\tFAIL-runner-untrusted\n' >> "$tsv"
     return 1
   fi
-  trusted="$(mktemp -d "${TMPDIR:-/tmp}/ldc_trusted.XXXXXX")" || { "$LDC_LOG" "cannot create the scratch directory for the trusted check scripts"; return 1; }
-  : "${trusted:?}"
-  if ! ldc_trusted_tree "$base" "$trusted"; then
+  W="$(mktemp -d "${TMPDIR:-/tmp}/ldc_run.XXXXXX")" || { "$LDC_LOG" "cannot create the scratch directory for the drift checks"; return 1; }
+  : "${W:?}"
+  mkdir -p "$W/t" "$W/w" "$W/h" "$W/tmp" || { "$LDC_LOG" "cannot create the scratch layout"; ldc_cleanup "$W"; return 1; }
+  if ! ldc_trusted_tree "$base" "$W/t"; then
     "$LDC_LOG" "cannot extract scripts/ of the base commit $base: the checks cannot be run from the trusted base"
     printf 'check\tscript\trequired\trc\tresult\n' > "$tsv"
     printf 'all\t-\tyes\t-\tFAIL-trusted-base-unreadable\n' >> "$tsv"
-    ldc_cleanup "$trusted"; return 1
+    ldc_cleanup "$W"; return 1
   fi
-  if [ -f "$trusted/scripts/release/lib/ldc_judge.sh" ]; then
-    judge="$trusted/scripts/release/lib/ldc_judge.sh"; where="the base commit"
+  if [ -f "$W/t/scripts/release/lib/ldc_judge.sh" ] && [ -f "$W/t/scripts/release/lib/ldc_sandbox.sh" ]; then
+    judge="$W/t/scripts/release/lib/ldc_judge.sh"; where="the base commit"
   else
-    judge="$(dirname "$LDC_SELF")/ldc_judge.sh"; where="the running tree (the base holds no judge: this landing introduces it)"
+    judge="$(dirname "$LDC_SELF")/ldc_judge.sh"; where="the running tree (the base holds no judge or sandbox library: this landing introduces them)"
   fi
-  [ -f "$judge" ] || { "$LDC_LOG" "no judge script found ($where)"; ldc_cleanup "$trusted"; return 1; }
+  [ -f "$judge" ] || { "$LDC_LOG" "no judge script found ($where)"; ldc_cleanup "$W"; return 1; }
+  chmod -R a-w "$W/t" 2>/dev/null            # the trusted tree is read-only to everything that runs after this point
   "$LDC_LOG" "drift checks judged by the judge of $where"
-  jlog="$trusted/judge.log"
-  # a cleared environment: nothing the caller exported (a candidate's PATH tricks aside) reaches the judge but these
-  env -i PATH="$PATH" LC_ALL=C ${HOME:+HOME="$HOME"} ${TMPDIR:+TMPDIR="$TMPDIR"} ${USER:+USER="$USER"} \
-    LDC_TIMEOUT="${DRIFT_TIMEOUT:-}" LDC_ACCEPT_CHECK_CHANGES="${LDC_ACCEPT_CHECK_CHANGES:-}" \
-    bash "$judge" "$root" "$base" "$head" "$evdir" "${LDC_REF:?}" "$trusted" < /dev/null > "$jlog" 2>&1 9>&- || rc=$?
+  jlog="$W/judge.log"
+  # a fixed, minimal environment: nothing the caller exported reaches the judge, and the judge reads no variable for any decision
+  env -i PATH=/usr/bin:/bin LC_ALL=C HOME="$W/h" TMPDIR="$W/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 \
+    bash "$judge" "$root" "$base" "$head" "$evdir" "${LDC_REF:?}" "$W/t" "${DRIFT_TIMEOUT:-900}" "$accept" "$reviewed" "$W/w" < /dev/null > "$jlog" 2>&1 9>&- || rc=$?
   while IFS= read -r line; do "$LDC_LOG" "$line"; done < "$jlog"
-  ldc_cleanup "$trusted"
-  [ "$rc" -eq 0 ]
+  ldc_cleanup "$W"
+  return "$rc"
 }

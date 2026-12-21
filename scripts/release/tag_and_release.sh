@@ -289,6 +289,7 @@ SHA="$FULL"
 
 declare -A RMAIN
 PUSH_UNREADABLE=""       # CON-516: remotes with a push url a dry run could not read
+declare -A PUSH_URL_UNREADABLE   # CON-516 structural: "<remote>:<n>" (n = the position of the push URL) -> 1 when a dry run could not read that ONE push URL
 declare -A PUSHID   # CON-423 (D10): repository identity of a push URL -> the remote that pushes to it
 declare -A GHREMOTE # CON-423 (D10): remote -> its github.com OWNER/REPO push paths
 GH_N=0
@@ -361,7 +362,7 @@ for r in $REMOTES; do
     pn=$((pn + 1))
     x_pf="$(net fetch -q --no-tags "$u" refs/heads/main 2>&1 >/dev/null)"; pfrc=$?
     if [ "$pfrc" -ne 0 ]; then
-      if [ "$DRY" -eq 1 ]; then PUSH_UNREADABLE="$PUSH_UNREADABLE $r"; continue; fi
+      if [ "$DRY" -eq 1 ]; then PUSH_UNREADABLE="$PUSH_UNREADABLE $r"; PUSH_URL_UNREADABLE["$r:$pn"]=1; continue; fi
       abort "push URL $pn of $r could not be read or holds no main (the URL is not shown) $(withheld git "$pfrc" "$(xcls "$x_pf" "$pfrc")")"
     fi
     pt="$(rc_net git rev-parse FETCH_HEAD)"
@@ -400,7 +401,8 @@ fi
 # Remote tags of the same name must be absent or the very same object.
 declare -A RTAG
 for r in $REMOTES; do
-  ro_raw="$(net ls-remote "$r" "refs/tags/$TAG" 2>/dev/null)" || abort "$r could not be read for its tag"   # N5: a failed read is never "no tag here"
+  ro_rc=0; ro_raw="$(net ls-remote "$r" "refs/tags/$TAG" 2>/dev/null)" || ro_rc=$?   # CON-516: the reason class of a failed read, never the message (the failing read is repeated once, only to classify it)
+  if [ "$ro_rc" -ne 0 ]; then x_ro="$(net ls-remote "$r" "refs/tags/$TAG" 2>&1 >/dev/null)"; abort "$r could not be read for its tag $(withheld git "$ro_rc" "$(xcls "$x_ro" "$ro_rc")")"; fi   # N5: a failed read is never "no tag here"
   ro="$(printf '%s\n' "$ro_raw" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
   [ "$(oid "$ro")" != NOT-AN-OBJECT-ID ] || abort "$r answered a tag object id that is not an object id (the answer is not shown)"
   RTAG[$r]="$ro"
@@ -411,10 +413,13 @@ for r in $REMOTES; do
   # CON-516 round 2 (F2): the same tag check on every PUSH url (the push writes there); an unreadable one is skipped here
   # (the ancestry loop above already refused or recorded it)
   purls="$(rc_net git remote get-url --push --all "$r" 2>/dev/null)" || abort "the push URLs of remote $r could not be read"
-  case " $PUSH_UNREADABLE " in *" $r "*) continue ;; esac   # a dry run recorded an unreadable push URL of $r (a would-gap); its tag read cannot run
+  tn=0   # a dry run that could not read ONE push URL of $r skips only that URL's tag read (a would-gap), never the others of the same remote
   while IFS= read -r u; do
     [ -n "$u" ] || continue
-    po_raw="$(net ls-remote "$u" "refs/tags/$TAG" 2>/dev/null)" || abort "a push URL of $r could not be read for its tag (the URL is not shown)"   # N5: a failed read is never "no tag here"
+    tn=$((tn + 1))
+    [ -z "${PUSH_URL_UNREADABLE["$r:$tn"]:-}" ] || continue
+    po_rc=0; po_raw="$(net ls-remote "$u" "refs/tags/$TAG" 2>/dev/null)" || po_rc=$?
+    if [ "$po_rc" -ne 0 ]; then x_po="$(net ls-remote "$u" "refs/tags/$TAG" 2>&1 >/dev/null)"; abort "push URL $tn of $r could not be read for its tag (the URL is not shown) $(withheld git "$po_rc" "$(xcls "$x_po" "$po_rc")")"; fi   # N5: a failed read is never "no tag here"
     po="$(printf '%s\n' "$po_raw" | awk -F '\t' -v t="refs/tags/$TAG" '$2==t{print $1; exit}')"
     [ "$(oid "$po")" != NOT-AN-OBJECT-ID ] || abort "a push URL of $r answered a tag object id that is not an object id (the answer is not shown)"
     if [ -n "$po" ]; then
