@@ -82,7 +82,7 @@ n5_readme() { # n5_readme <forge|fence|dup|plain>: README.md = tip README (stale
   case "$1" in
     forge) { printf '<!--\n# badge\n%s\n-->\n' "$want"; cat "$CL/README.md"; } > "$W/rd" && mv "$W/rd" "$CL/README.md" ;;
     fence) { printf '```\n# badge\n%s\n```\n' "$want"; cat "$CL/README.md"; } > "$W/rd" && mv "$W/rd" "$CL/README.md" ;;
-    dupf) { printf '%s\n\n' "$(sed -n '1,2p' "$CL/README.md")" > "$W/rd"; printf '%s\n\n' "$want" >> "$W/rd"; sed -n '3,$p' "$CL/README.md" >> "$W/rd"; mv "$W/rd" "$CL/README.md" ;;
+    dupf) { printf '%s\n\n' "$(sed -n '1,2p' "$CL/README.md")" > "$W/rd"; printf '%s\n\n' "$want" >> "$W/rd"; sed -n '3,$p' "$CL/README.md" >> "$W/rd"; mv "$W/rd" "$CL/README.md"; } ;;
     dup) { cat "$CL/README.md"; printf '\n%s\n' "$want"; } > "$W/rd" && mv "$W/rd" "$CL/README.md"; readme_row "$CL/README.md" "$want" ;;
   esac
 }
