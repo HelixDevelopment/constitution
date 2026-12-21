@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 18
-**Last modified:** 2026-12-20T22:50:00Z
+**Revision:** 20
+**Last modified:** 2026-12-21T07:07:13Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,11 +9,12 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**37 documents.** (Counted 2026-12-20 on the merge of `main` 95d3cd4c into `task/triage-g6-ledger-v2`: 38 `.md`
-files minus this index; each is linked below.)
+**38 documents.** (Counted 2026-12-21 on the merge of `main` 7676d1d9 into `task/main-readme-badges`: 39 `.md`
+files minus this index, including the README badge follow-ups finding; each is linked below. Earlier counts: 37 on `main` 7676d1d9 before this branch's document; 34 on this branch before the merge.)
 
 | Document | What it holds |
 | --- | --- |
+| [README badge row — owed follow-ups from review round 1 (2026-12-21)](readme_badges_followups_2026-12-21.md) | Placeholders for the Version-badge regex, count-drift design, stale root twins, the gate-counter fix (N2), the Twins content-identity gap (N3) and missing open-defects/readiness badges. |
 | [`cm_agent_type_label.sh` hangs on a pipe read, blocking its own mutation test](agent_type_label_gate_hang.md) | The gate blocks on an orphaned pipe read: not slow, CANNOT finish. |
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |
 | [GitHub release blocker — the 366-day fine-grained-PAT policy, and why it does not block the release](github_release_blocker.md) | The fine-grained-PAT expiry policy constrains *creating* a credential, not *using* the credentials this host already holds. |
