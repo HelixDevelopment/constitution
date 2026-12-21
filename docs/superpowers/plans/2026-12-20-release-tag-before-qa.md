@@ -1,7 +1,7 @@
 # Release tag before the human manual-QA record: design note
 
 **Revision:** 6
-**Last modified:** 2026-12-21T12:00:00Z
+**Last modified:** 2026-12-21T08:00:53Z
 
 Tracked item: `CON-PENDING-RELEASE-TAG-BEFORE-QA` (no id has been minted; the id allocator is not on `main`).
 
