@@ -61,6 +61,9 @@ compute_facts() {
     cat_sha="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["source_sha256"])' "$root/progressive/catalog.json" 2>/dev/null)"
     cat_anchors="$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["anchor_count"])' "$root/progressive/catalog.json" 2>/dev/null)"
     [ -n "$idx_sha" ] && [ -n "$cat_sha" ] && [ -n "$cat_anchors" ] || { echo "BLIND: index/catalog fields unreadable" >&2; return 2; }
+    # N1 (round-2 review, enumeration): python prints a JSON string verbatim, so a "\n" inside source_sha256 would print extra lines into the facts below;
+    # the values are shape-checked here (a sha256 is 64 lowercase hex digits, a count is decimal digits), anything else is BLIND
+    [[ "$idx_sha" =~ ^[0-9a-f]{64}$ ]] && [[ "$cat_sha" =~ ^[0-9a-f]{64}$ ]] && [[ "$cat_anchors" =~ ^[0-9]+$ ]] || { echo "BLIND: index/catalog field is not a sha256 / a decimal count" >&2; return 2; }
 
     # version: the first "## " heading of CHANGELOG.md
     local head1 ver

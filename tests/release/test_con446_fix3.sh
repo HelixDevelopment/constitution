@@ -134,6 +134,15 @@ m0=$(cut -d= -f2 "$W/mut0"); m1=$(cut -d= -f2 "$W/mut1")
 chk "N1 a newline-named mutation test is counted once (NUL-safe count)" "$m1" "$((m0 + 1))"
 rm -f -- "${CL:?}/scripts/gates/zz${NL}y_mutation_test.sh"
 
+# enumeration member: a JSON string value is printed verbatim by python, so a newline INSIDE source_sha256 would print extra facts lines
+python3 -I - "$CL/progressive/catalog.json" <<'PYJ'
+import json, sys
+p = sys.argv[1]; d = json.load(open(p)); d["source_sha256"] = "abcd\nGATES=999\nGATES_PAIRED=999"; json.dump(d, open(p, "w"))
+PYJ
+bash "$TREE/scripts/badges/compute_badges.sh" --root "$CL" --facts >"$W/n1c.facts" 2>"$W/n1c.err"; chk "N1 a newline inside the catalog source_sha256 is BLIND (rc 2), never printed into the facts" "$?" 2
+grep -q '^GATES=999' "$W/n1c.facts" && bad "N1 a forged GATES line came out of catalog.json" || ok "N1 no forged line from catalog.json"
+git -C "$CL" checkout -q -- progressive/catalog.json
+
 # ---------------------------------------------------------------- N1 / N2: the facts reader refuses a duplicate key and takes only allowlisted keys
 FACTS="$W/f3.facts"
 printf 'VERSION=helixconstitution-v1\nVERSION_STATE=released\nCANON_SHA=a\nINDEX_SHA=a\nCATALOG_SHA=a\nINDEX_ANCHORS=1\nINDEX_GROUPS=1\nCATALOG_ANCHORS=1\nGATES=2\nGATES_PAIRED=2\nGATES_UNPAIRED=0\nGATES_UNPAIRED_NAMES=\nMUTATION_TESTS=2\nSUBMODULES_DECLARED=0\nSUBMODULES_LINKED=0\nFORMATS_EXPORT=0\nTWIN_DOCS=0\nTWIN_DOCS_STALE=0\nTWIN_DOCS_STALE_NAMES=\nTWIN_STALE_TRACKED=no\n' > "$FACTS"

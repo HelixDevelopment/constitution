@@ -26,6 +26,7 @@ def M6-census-missing-ignored scripts/gates/lib/gate_env_census.py '        if n
 def M7-badges-ctl-name        scripts/badges/compute_badges.sh '        case "$g" in *[[:cntrl:]]*) echo "BLIND: a gate file name' '        case "$g" in *ZZ_NEVER*) echo "BLIND: a gate file name'
 def M8-accept-newline         scripts/release/lib/ldc_judge.sh "  case \"\$accept\" in *\$'\\n'*|*\$'\\r'*) jblind" "  case \"\$accept\" in *ZZ_NEVER*) jblind"
 def M9-prlimit-free-text      scripts/release/lib/ldc_sandbox.sh '! [[ "$LDC_SB_PRLIMIT_DECISION" =~ ^OPDEC-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9._-]+$ ]]' '[ -z "$LDC_SB_PRLIMIT_DECISION" ]'
+def M10-json-shape-removed    scripts/badges/compute_badges.sh '[[ "$idx_sha" =~ ^[0-9a-f]{64}$ ]] && [[ "$cat_sha" =~ ^[0-9a-f]{64}$ ]] && [[ "$cat_anchors" =~ ^[0-9]+$ ]] ||' '[ -n "$cat_sha" ] ||'
 want=("$@"); [ "${#want[@]}" -gt 0 ] || want=("${ORDER[@]}")
 for m in "${want[@]}"; do
   [ -n "${MF[$m]:-}" ] || { echo "unknown mutant $m"; exit 2; }
