@@ -1,7 +1,7 @@
 # Release tag before the human manual-QA record: design note
 
-**Revision:** 5
-**Last modified:** 2026-12-21T00:00:00Z
+**Revision:** 6
+**Last modified:** 2026-12-21T12:00:00Z
 
 Tracked item: `CON-PENDING-RELEASE-TAG-BEFORE-QA` (no id has been minted; the id allocator is not on `main`).
 
@@ -106,10 +106,27 @@ The `independence:` field no longer cites §11.4.240(F): that clause defines a t
 - R3-3 (minor, pre-existing): the `QA_PENDING_TEXT` label checks are "contains", not anchored (module `_ev_tag_object` and the tag-state read, the engine's tag-subject loop and its tag read-back, the changelog grep). NOT fixed here: the tag subject has the form `<tag> — <label>`, so the right anchor (suffix, exact line, or prefix after the tag) is a decision that touches about eight sites in two files. Recorded as `CON-PENDING-TAGQA-R3-3` (unregistered placeholder, no id minted) for pass 1b.
 - R4-1 (test-instrumentation, important but non-blocking per the round-4 reviewer; verdict GO-with-follow-ups): the mutant runner's row delimiter `|` breaks any row whose old text contains `||`, so 5 mutant kills are syntax-error kills, not behaviour kills. Fix: a tab or `\x1f` delimiter, a `bash -n` refusal of every mutated file before it is run, and a corrected round-3 N14 record. NOT fixed here. Recorded as `CON-PENDING-TAGQA-R4-1` (unregistered placeholder, no id minted) for pass 1b.
 
+## 4d. Round 5 (post-merge census refresh, CON-PENDING-TAGQA-STRUCTURAL-1A)
+
+After main (95d3cd4c) was merged, the evidence census (`tests/release/test_evidence_census.sh` 53/5, `test_evidence_structure.sh` 8/3) no longer matched, and three census mutants (allow-no-dup-check, allow-any-reason, allow-no-count-check) survived. Cause, shown by diffing a fresh census against the frozen one: only statement-hash drift. Main rewrote the version-derivation statements of `release_all.sh` (tag grammar, `vg` tool, `--match` scoped `describe` in `release_changelog.py`); the allowlist and the frozen census are keyed by the sha256 of the normalised statement, so five allowlisted statements changed hash and one statement became two. `main` alone (95d3cd4c) holds none of these test files, so the question is not applicable there. The census and validator source logic is NOT changed. The expected-red set (`evidence_structure_expected_red.txt`, 69 rows) and the guard-red set are unchanged: no engine statement that 1b rewires is allowlisted.
+
+Row by row (new statement hash prefix; every statement was printed and read, not inferred from its hash):
+
+| File / function | New statement (shortened) | Old row | Decision and why it is safe |
+| --- | --- | --- | --- |
+| release_all.sh `<main>` | `_vtags=$(git for-each-ref --sort=-creatordate ... refs/tags \| grep -E <version grammar>)` (c19bf7a6) | 968d5d7b `newest=` same listing | allow, read, version-derivation: lists tag NAMES to derive the prefix; reads no evidence file and no tag body |
+| release_all.sh `<main>` | `CUR_TAG=$(git tag -l "${TAG_PREFIX}[0-9]*" \| vg newest ...)` (54393488) | cff401ff `git tag -l ... --sort=-v:refname` | allow, tag-op, version-derivation: same purpose, ordering moved into `version_grammar.py` |
+| release_all.sh `<main>` | `git tag -l "${TAG_PREFIX}[0-9]*" \| vg check-explicit ...` (84709bcd) | new (no old row) | allow, tag-op, version-derivation: reads tag names to refuse a reused or out-of-grammar explicit `--tag`; reads no evidence |
+| release_all.sh `make_notes` | `prev=$(git tag -l ... \| vg prev ...)` (4e340aca) | dffc694d `git tag --sort=-v:refname \| sed -n 2p` | allow, read, release-notes-tag-order: names the predecessor tag for the changelog range |
+| release_all.sh `make_notes` | `git rev-parse -q --verify "refs/tags/$TAG" ... && end="$TAG"` (9a8080a8) | new | allow, tag-op, tag-existence-check: existence test only, same class as the two existing `rev-parse --verify` rows |
+| release_changelog.py `previous_tag` (two statements) | `git describe --abbrev=0 --tags *match ...` (31896060, d294e919) | 9419379/a0e43b4e | allow, read, release-notes-tag-order: the same two `describe` calls, now scoped by `--match`; still a tag-name read |
+
+Net effect: allow rows 49 to 51 (two statements became three plus the new existence check; `test_evidence_census.sh` constant updated from 49 to 51), FAIL rows unchanged at 69 (all release_all.sh, the frozen red of 1b). No row was allowlisted to make a red row green: each of the new rows is a tag-name or tag-existence read with no evidence token, and none of the 69 expected-red rows moved. The three surviving mutants are killed again because the defect checks they pair with (`dup`, `reason`, `count`) run against a consistent allowlist again.
+
 ## 5. Not done here, stated honestly
 
 - Whether engine-written §11.4.185 records are accepted (§11.4.66) is PENDING; the conservative default refuses them (4b.2).
 - Whether `--qa-after-tag` should become the default for `--production` (that changes the existing meaning of a FULL label) is an open operator decision.
 - The huge-blocker register is a new, hand-maintained file; its content is only as true as its maintainer. It is a seam, not a proof.
-- The `-pre-N` tag grammar (vehicle `task/release-accept-pre-n`) is NOT touched here; while it is unlanded the engine still refuses when `-pre-N` is the newest tag.
+- The `-pre-N` tag grammar is NOT changed by this vehicle; it arrived through the merge of main (see 4d).
 - No anchor text is amended. §11.4.185 / §11.4.290 wording still says manual QA gates a release tag in places; reconciling the canon text is separate work.

@@ -21,7 +21,7 @@ scripts/release/pr_landing_check.sh	<main>	allow	^{commit}	ee6ef0a2971c02c75005d
 scripts/release/pr_landing_check.sh	<main>	allow	^{commit},cat-file	c0c614e3b31425e760dd68f23148e350042338111e4ec1d83e5fb4c74edfd9b6
 scripts/release/release_all.sh	<main>	FAIL	%(contents,%(objecttype,for-each-ref,refs/tags	55efc16274241d86c67d96827242b79241e8b6c8d67325167f72c4bfef2be29f
 scripts/release/release_all.sh	<main>	FAIL	%(contents,tag-opt	a663fac6c59183c0d3444fc73f1b58ef0bd7118df984016da3f273be762bac02
-scripts/release/release_all.sh	<main>	allow	%(refname,for-each-ref,refs/tags	968d5d7b1f9459e3ea575a3765763d840f598793eed050e18cbb4586c06c9001
+scripts/release/release_all.sh	<main>	allow	%(refname,for-each-ref,refs/tags	c19bf7a625d2f44d7f3149698161e731fa0eafb55163765a72ad109388524d73
 scripts/release/release_all.sh	<main>	FAIL	.confirmed,QA_EVIDENCE,RELEASE_EVIDENCE_DIR,manual-qa-	ff681907371515420cd012ebc4b233702b9afd82ab74d52404536c9a5ac81933
 scripts/release/release_all.sh	<main>	FAIL	.confirmed,RELEASE_EVIDENCE_DIR,manual-qa-	9660446d4e1d5e446ad69dd6b2183d4111d556f54c1bb8dbae09d582fded9c3d
 scripts/release/release_all.sh	<main>	FAIL	.confirmed,RELEASE_EVIDENCE_DIR,manual-qa-	e5c50d998df3b8a3f64d1e9f971cc507281b7c962e04ea1f1a2869d0c09a2801
@@ -51,7 +51,8 @@ scripts/release/release_all.sh	<main>	allow	refs/tags	06a4ada6d73feeb6ad4602b553
 scripts/release/release_all.sh	<main>	allow	refs/tags	b65d6c0b2f3e5a88a13523d3186308531141c30b2ff2ec3fe06858f8ee3773d3
 scripts/release/release_all.sh	<main>	allow	refs/tags	b9c9c16c3a8adea9a311d8a5897eee979720433f145d91c10c6749f7cde6521e
 scripts/release/release_all.sh	<main>	FAIL	refs/tags	c383f8168a36b93f5fa2f2826d5035eaccdac7ba0ce21ba90d2a6ebe8bb63df2
-scripts/release/release_all.sh	<main>	allow	tag-opt	cff401ffdfd952b4198223aba3dd1d4d8db24df1af25e3bf389fc55e96c44335
+scripts/release/release_all.sh	<main>	allow	tag-opt	54393488d79dedd8dc6dacb856e3895fc5162534843985f8bff06eadeb7c8518
+scripts/release/release_all.sh	<main>	allow	tag-opt	84709bcd38302118f1200b3c64fc1562cf1916849188d775d4cb8e18852eb29b
 scripts/release/release_all.sh	engine_qa_approved	FAIL	ENGINE_QA_APPROVAL	c195535b6c415005b624bc7d53fb0f09fc44efbcb2a715c13b778a3e9e258cef
 scripts/release/release_all.sh	evidence_half_qa	FAIL	QA_EVIDENCE	99d076778d9d372939136aeb4595de4e9c7ae9c3493ab293aa06e49e5a3c4e4c
 scripts/release/release_all.sh	evidence_half_qa	FAIL	QA_EVIDENCE	ba03666635e9870fe8a4d25091aa8de32ebb9339c4231fd16a9d54628921d12f
@@ -65,7 +66,8 @@ scripts/release/release_all.sh	evidence_half_retest	FAIL	RETEST_EVIDENCE	8c26e3e
 scripts/release/release_all.sh	evidence_half_retest	FAIL	RETEST_EVIDENCE	a61b262cf409707b9004e6ab2eb0f619556347fd44a9901b9711b3cf36a49802
 scripts/release/release_all.sh	evidence_half_retest	FAIL	RETEST_EVIDENCE	fe7b0fada3ba738c3181ca7af6662cd2c61e62a768cfcc435e621e4ee895b7d3
 scripts/release/release_all.sh	huge_blocker_register	FAIL	HUGE_BLOCKER_REGISTER	6bdac252b04712beb84d4b50c8616c238dcce395cf06316d52968964c8421cb1
-scripts/release/release_all.sh	make_notes	allow	tag-opt	dffc694dcf263e4ed3f5d5ab8bc4e2c24c4267be6f46abbe2de12bfb17090ed9
+scripts/release/release_all.sh	make_notes	allow	refs/tags	9a8080a8387952043e1807b7fa57d5d4eaa936d68f710256d297ba07daca4564
+scripts/release/release_all.sh	make_notes	allow	tag-opt	4e340acada58287561cab3112736be04d785253f07bd883195b303ca876663e9
 scripts/release/release_all.sh	parity_seam	FAIL	parity.log	60c7612609b5ad4c9a252c5082c8d8edc6b962edb8bce13d4a700dfd8843b43c
 scripts/release/release_all.sh	parity_seam	FAIL	parity.log	880ec0cfa3def2c1e7ed1c1968738a8b66acad15638e5f5f051fdf86502e09e1
 scripts/release/release_all.sh	parity_seam	FAIL	parity.log	b377e440108d91693197eac2ab21c1171fb863b21bff023a4897fc60b1281d76
@@ -98,8 +100,8 @@ scripts/release/release_all.sh	require_qa_after_tag_seams	FAIL	manual-qa-	7752da
 scripts/release/release_all.sh	require_qa_after_tag_seams	FAIL	manual-qa-	8dc46465cf37be10a0826e5844100263e33a8f68a344ffc6901ebfe57075cf92
 scripts/release/release_changelog.py	build	allow	^{commit}	824c0da10a9d1e5340d68171a20b1648ca49175e0cc731ec38b7b83fe97b1326
 scripts/release/release_changelog.py	build	allow	^{commit}	beee125440082ee6432ce8727b409ac3907bbe5f8fed050463ecdc353ca7265c
-scripts/release/release_changelog.py	previous_tag	allow	describe	9419379570409cfdd90bac727d23cc5b8394aa56da4d524799306aaa1a59b75b
-scripts/release/release_changelog.py	previous_tag	allow	describe	a0e43b4ec575441fc05eff14e3ab23d27d8b0d82e644afcb88882c7a0ac842ce
+scripts/release/release_changelog.py	previous_tag	allow	describe	31896060690eebae90d27340a7da0826f5d7fd7522125706d92029ecd50a30ff
+scripts/release/release_changelog.py	previous_tag	allow	describe	d294e9197f650a66eb13d296a5d55a99e85596c4e6c2a696ffb94e5d17fd9b34
 scripts/release/release_changelog.py	tag_exists	allow	refs/tags	19e9620ed6e3b3651aa5072b126dc989f8f38ef16edd4ae11ac2f0bb99c59ebe
 scripts/release/render_release_entry.py	main	allow	^{}	a707ab0bdb6f37c79a23183bd998a7d402a9f7b927d43b8af2de6f06af043ec7
 scripts/release/tag_and_release.sh	<main>	allow	^{commit}	ac8e82c2b788ad807fd7c421bd72861576cb1f97ca2910234856efe0f9132f74

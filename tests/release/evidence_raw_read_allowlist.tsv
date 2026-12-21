@@ -25,17 +25,19 @@ scripts/release/pr_landing_check.sh	<main>	125793d10988bb3c789d1416d9c93f742c6a3
 scripts/release/pr_landing_check.sh	<main>	c0c614e3b31425e760dd68f23148e350042338111e4ec1d83e5fb4c74edfd9b6	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
 scripts/release/pr_landing_check.sh	<main>	ee6ef0a2971c02c75005d94ee5a3f4674146f4dc40dfb1208d71997232ded749	1	not-evidence	token-overmatch	git object read in the landing work clone (commit or blob), not a release tag or evidence file
 scripts/release/release_all.sh	<main>	06a4ada6d73feeb6ad4602b553d58b99498faf26f9acd64bcab81613d913e5f6	1	tag-op	tag-existence-check	
-scripts/release/release_all.sh	<main>	968d5d7b1f9459e3ea575a3765763d840f598793eed050e18cbb4586c06c9001	1	read	version-derivation	
+scripts/release/release_all.sh	<main>	54393488d79dedd8dc6dacb856e3895fc5162534843985f8bff06eadeb7c8518	1	tag-op	version-derivation	
+scripts/release/release_all.sh	<main>	84709bcd38302118f1200b3c64fc1562cf1916849188d775d4cb8e18852eb29b	1	tag-op	version-derivation	
 scripts/release/release_all.sh	<main>	b65d6c0b2f3e5a88a13523d3186308531141c30b2ff2ec3fe06858f8ee3773d3	1	tag-op	tag-existence-check	
 scripts/release/release_all.sh	<main>	b9c9c16c3a8adea9a311d8a5897eee979720433f145d91c10c6749f7cde6521e	1	tag-op	tag-push	
-scripts/release/release_all.sh	<main>	cff401ffdfd952b4198223aba3dd1d4d8db24df1af25e3bf389fc55e96c44335	1	tag-op	version-derivation	
-scripts/release/release_all.sh	make_notes	dffc694dcf263e4ed3f5d5ab8bc4e2c24c4267be6f46abbe2de12bfb17090ed9	1	read	release-notes-tag-order	
+scripts/release/release_all.sh	<main>	c19bf7a625d2f44d7f3149698161e731fa0eafb55163765a72ad109388524d73	1	read	version-derivation	
+scripts/release/release_all.sh	make_notes	4e340acada58287561cab3112736be04d785253f07bd883195b303ca876663e9	1	read	release-notes-tag-order	
+scripts/release/release_all.sh	make_notes	9a8080a8387952043e1807b7fa57d5d4eaa936d68f710256d297ba07daca4564	1	tag-op	tag-existence-check	
 scripts/release/release_all.sh	publish_azuredevops	58c4ec06ddac61794ea2a75820167e0684a0ba09f4c1de18e5bac2ee5187d761	1	not-evidence	platform-api-tag-lookup	greps the downloaded platform refs JSON for the tag name
 scripts/release/release_all.sh	publish_bitbucket	ee702f984700c18caeba31b5a169af9b3d7a82b9ff40e6200e2c714bda11a5dd	1	not-evidence	platform-api-tag-lookup	reads the platform API for the tag ref, not git
 scripts/release/release_changelog.py	build	824c0da10a9d1e5340d68171a20b1648ca49175e0cc731ec38b7b83fe97b1326	1	not-evidence	token-overmatch	text line appended to the release notes (lines.append of the string "git rev-parse TAG^{commit}"), a reproduction hint, not a read of a tag or evidence file
 scripts/release/release_changelog.py	build	beee125440082ee6432ce8727b409ac3907bbe5f8fed050463ecdc353ca7265c	1	read	release-notes-tag-order	
-scripts/release/release_changelog.py	previous_tag	9419379570409cfdd90bac727d23cc5b8394aa56da4d524799306aaa1a59b75b	1	read	release-notes-tag-order	
-scripts/release/release_changelog.py	previous_tag	a0e43b4ec575441fc05eff14e3ab23d27d8b0d82e644afcb88882c7a0ac842ce	1	read	release-notes-tag-order	
+scripts/release/release_changelog.py	previous_tag	31896060690eebae90d27340a7da0826f5d7fd7522125706d92029ecd50a30ff	1	read	release-notes-tag-order	
+scripts/release/release_changelog.py	previous_tag	d294e9197f650a66eb13d296a5d55a99e85596c4e6c2a696ffb94e5d17fd9b34	1	read	release-notes-tag-order	
 scripts/release/release_changelog.py	tag_exists	19e9620ed6e3b3651aa5072b126dc989f8f38ef16edd4ae11ac2f0bb99c59ebe	1	tag-op	tag-existence-check	
 scripts/release/render_release_entry.py	main	a707ab0bdb6f37c79a23183bd998a7d402a9f7b927d43b8af2de6f06af043ec7	1	not-evidence	token-overmatch	a regular expression bracket class holds the fragment ^{}, no git read
 scripts/release/tag_and_release.sh	<main>	1ded45090a9ae0af8d299b06a043ef2e360e651563777b383e02855a61db990e	1	tag-op	tagger-self-validation	
