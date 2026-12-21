@@ -5,9 +5,12 @@ Purpose: one engine for the history scanner (H) and the working-tree scanner (S)
 T7 supplies the budgets loader. Stdlib only; run as `python3 -I`.
 Revision: 1 | Last modified: 2026-12-21T07:45:34Z
 """
+import hashlib
 import importlib.util
 import os
 import re
+import shlex
+import shutil
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -434,6 +437,234 @@ def parse_fetch_head(ctx, d):
         finally:
             f.close()
     return acc
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# T10: mirror, transfer, completeness assertions (design 4.2, 4.4, disk check of 4.9).
+# ---------------------------------------------------------------------------------------------------------------
+MIB = 1024 * 1024
+MIRROR_CONFIG = (("core.commitGraph", "false"), ("fetch.writeCommitGraph", "false"), ("gc.auto", "0"),
+                 ("maintenance.auto", "false"), ("fetch.fsckObjects", "false"), ("core.logAllRefUpdates", "false"),
+                 ("fetch.unpackLimit", "1"), ("transfer.unpackLimit", "1"), ("log.showRoot", "true"),
+                 ("diff.renames", "false"), ("log.diffMerges", "separate"))
+FORBIDDEN_MIRROR_ROOT = (".gitleaks.toml", "gitleaks.toml", ".gitleaksignore")
+
+
+@dataclass
+class Mirror:
+    path: str
+    calls: int = 0
+
+
+def _stat_walk_bytes(dirpath):
+    """Stat-only sum of regular file sizes directly inside dirpath (no file is opened; symlinks not followed)."""
+    total = 0
+    try:
+        fd = os.open(dirpath, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        return 0
+    try:
+        with os.scandir(fd) as it:
+            for ent in it:
+                if ent.is_file(follow_symlinks=False):
+                    total += ent.stat(follow_symlinks=False).st_size
+    finally:
+        os.close(fd)
+    return total
+
+
+def store_disk_bytes(stores):
+    """S_disk (4.9): sum of lstat sizes of regular files in objects/pack and objects/?? of every store."""
+    total = 0
+    for stor in stores:
+        total += _stat_walk_bytes(os.path.join(stor.path, "pack"))
+        try:
+            names = os.listdir(stor.path) if stor.in_source else []
+        except OSError:
+            names = []
+        if not stor.in_source:
+            try:
+                fd = os.open(stor.path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+                try:
+                    names = [e.name for e in os.scandir(fd) if e.is_dir(follow_symlinks=False)]
+                finally:
+                    os.close(fd)
+            except OSError:
+                names = []
+        for n in names:
+            if re.match(r"^[0-9a-f]{2}$", n):
+                total += _stat_walk_bytes(os.path.join(stor.path, n))
+    return total
+
+
+def disk_need(stores, objs):
+    """need = 1.5 x S_disk + sum(objectsize of commit and tag objects) + 256 MiB (4.9)."""
+    meta = sum(sz for (t, sz) in objs.values() if t in ("commit", "tag"))
+    return int(1.5 * store_disk_bytes(stores)) + meta + 256 * MIB
+
+
+def check_disk(ctx, need):
+    free = shutil.disk_usage(ctx.scratch).free
+    if free - need < ctx.budgets.disk_floor_bytes:
+        raise EngineError("budget-disk", "free %d need %d floor %d" % (free, need, ctx.budgets.disk_floor_bytes))
+
+
+def _mirror_call(ctx, m, args, *, stdin_fd=None, timeout=None, rss=None, reason="mirror-call-error", fetch=False):
+    """One mirror-side git call through the runner. rc != 0 or any stderr is `reason`; budgets as 4.2 / 4.9."""
+    b = ctx.budgets
+    if not fetch:
+        m.calls += 1
+        if m.calls > b.max_mirror_calls:
+            raise EngineError("budget-mirror-calls", str(m.calls))
+    ctx.counter += 1
+    out = os.path.join(ctx.scratch, "mir.%d.out" % ctx.counter)
+    err = os.path.join(ctx.scratch, "mir.%d.err" % ctx.counter)
+    argv = [ctx.git] + runner.OV + ["--git-dir=%s" % m.path] + list(args)
+    env = runner.base_env(ctx.git, ctx.home, ctx.empty)
+    budget_reason = "budget-fetch" if fetch else "budget-mirror-call"
+    res = runner.run(argv, cwd=ctx.empty, env=env, timeout_s=timeout or b.mirror_call_s, stdin_fd=stdin_fd,
+                     stdout_path=out, stderr_path=err, max_stdout_bytes=_BIG,
+                     max_rss_mb=rss or b.mirror_call_rss_mb, free_space_watch=(ctx.scratch, b.disk_floor_bytes))
+    if res.internal:
+        raise runner.EngineInternal(res.internal)
+    if res.killed_reason == "disk":
+        raise EngineError("budget-disk")
+    if res.timed_out or res.killed_reason:
+        raise EngineError(budget_reason, res.killed_reason or "timeout")
+    if res.rc != 0 or res.stderr_bytes:
+        raise EngineError(reason, "rc %s, %d stderr bytes" % (res.rc, res.stderr_bytes))
+    return out
+
+
+def init_mirror(ctx, d, need=None):
+    """4.2: a bare repository of the source's object format in a 0700 dir under scratch, with the engine's config."""
+    if need is not None:
+        check_disk(ctx, need)
+    path = tempfile.mkdtemp(prefix="mirror.", dir=ctx.scratch)
+    ctx.counter += 1
+    m = Mirror(path)
+    _mirror_call(ctx, m, ["init", "-q", "--bare", "--object-format=%s" % d.fmt])
+    for key, val in MIRROR_CONFIG:
+        _mirror_call(ctx, m, ["config", key, val])
+    hooks = tempfile.mkdtemp(prefix="nohooks.", dir=ctx.scratch)
+    _mirror_call(ctx, m, ["config", "core.hooksPath", hooks])
+    return m
+
+
+def mirror_objects(ctx, m):
+    path = _mirror_call(ctx, m, ["cat-file", "--batch-all-objects", "--batch-check=%(objectname)"])
+    return set(x for x in _read_out(path).decode().split("\n") if x)
+
+
+def mirror_reach(ctx, m, glob="refs/scan/src/*"):
+    """REACH (4.3): rev-list --objects --no-object-names --glob=<glob> in the mirror."""
+    path = _mirror_call(ctx, m, ["rev-list", "--objects", "--no-object-names", "--glob=%s" % glob])
+    return set(x for x in _read_out(path).decode().split("\n") if x)
+
+
+def _upload_pack(ctx):
+    parts = [ctx.git] + runner.OV + ["-c", "uploadpack.allowAnySHA1InWant=true", "-c", "uploadpack.allowFilter=false",
+                                    "upload-pack"]
+    return " ".join(shlex.quote(x) for x in parts)
+
+
+def _fetch(ctx, d, m, pairs):
+    """Fetch `pairs` ([(oid, refname)]) from the source into the mirror with the closed fetch command of 4.4."""
+    if not pairs:
+        return
+    wants = os.path.join(ctx.scratch, "wants.%d.txt" % ctx.counter)
+    with open(wants, "w") as fh:
+        for oid, ref in pairs:
+            fh.write("+%s:%s\n" % (oid, ref))
+    fd = os.open(wants, os.O_RDONLY)
+    try:
+        _mirror_call(ctx, m, ["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance",
+                              "--no-auto-gc", "--no-recurse-submodules", "--upload-pack=%s" % _upload_pack(ctx),
+                              "--stdin", d.common], stdin_fd=fd, timeout=ctx.budgets.fetch_s,
+                     rss=ctx.budgets.fetch_rss_mb, reason="transfer-error", fetch=True)
+    finally:
+        os.close(fd)
+
+
+def _readback(ctx, m, pairs):
+    path = _mirror_call(ctx, m, ["for-each-ref", "--format=%(objectname) %(refname)", "refs/scan/"])
+    have = {}
+    for line in _read_out(path).decode().split("\n"):
+        if line:
+            oid, ref = line.split(" ", 1)
+            have[ref] = oid
+    for oid, ref in pairs:
+        if have.get(ref) != oid:
+            raise EngineError("transfer-error", "read-back mismatch at %s" % ref)
+
+
+def transfer(ctx, d, m, r_ids, o_src, alt_ids=frozenset()):
+    """4.4 steps 1-6: want every R_src id, then every object not yet in the mirror; read back; superset; closure.
+    r_ids: ids of C2 refs plus reflog and FETCH_HEAD ids (ids absent from O_src are dropped: a pruned reflog entry).
+    Returns the set O_mirror."""
+    ids = sorted(i for i in set(r_ids) if i in o_src)
+    pairs = [(oid, "refs/scan/src/%d" % n) for n, oid in enumerate(ids)]
+    _fetch(ctx, d, m, pairs)
+    _readback(ctx, m, pairs)
+    n_orphan = n_alt = 0
+    for round_no in range(2):
+        have = mirror_objects(ctx, m)
+        missing = sorted(set(o_src) - have)
+        if not missing:
+            break
+        if round_no == 1:
+            raise EngineError("source-changing", "%d objects still missing after the retry round" % len(missing))
+        extra = []
+        for oid in missing:
+            if oid in alt_ids:
+                extra.append((oid, "refs/scan/alt/%d" % n_alt))
+                n_alt += 1
+            else:
+                extra.append((oid, "refs/scan/orphan/%d" % n_orphan))
+                n_orphan += 1
+        _fetch(ctx, d, m, extra)
+        _readback(ctx, m, extra)
+    have = mirror_objects(ctx, m)
+    assert_complete(ctx, m, o_src, have)
+    return have
+
+
+def assert_complete(ctx, m, o_src, o_mirror=None):
+    """4.4 steps 4-6 and the mirror-root check of 4.2: superset, closure, no shallow file, no scanner config files,
+    refs/scan/ holds only engine namespaces."""
+    have = o_mirror if o_mirror is not None else mirror_objects(ctx, m)
+    gone = set(o_src) - have
+    if gone:
+        raise EngineError("mirror-incomplete", "%d source objects absent from the mirror" % len(gone))
+    reach = mirror_reach(ctx, m, "refs/scan/*")
+    if reach != have:
+        raise EngineError("mirror-incomplete", "closure: %d mirror objects not reachable from refs/scan/" % len(have - reach))
+    if os.path.exists(os.path.join(m.path, "shallow")):
+        raise EngineError("mirror-incomplete", "mirror holds a shallow file")
+    for n in FORBIDDEN_MIRROR_ROOT:
+        if os.path.exists(os.path.join(m.path, n)):
+            raise EngineError("mirror-incomplete", "mirror root holds %s" % n)
+    path = _mirror_call(ctx, m, ["for-each-ref", "--format=%(refname)", "refs/scan/"])
+    for ref in _read_out(path).decode().split("\n"):
+        if ref and not re.match(r"^refs/scan/(src|orphan|alt|needle|wrap|dump)/", ref):
+            raise EngineError("mirror-incomplete", "foreign ref in refs/scan/")
+
+
+def snapshot(ctx, d, stores):
+    """C6: the C2 rows, the C3 ids and the C4/loose ids again, as sorted lists plus their sha256 digests."""
+    refs = sorted(list_refs(ctx, d))
+    objs = sorted(list_objects(ctx, d))
+    stored = sorted(list_stored_ids(ctx, d, stores))
+    h = hashlib.sha256
+    return {"refs": refs, "objs": objs, "stored": stored,
+            "refs_sha": h("\n".join(" ".join(r) for r in refs).encode()).hexdigest(),
+            "objs_sha": h("\n".join(objs).encode()).hexdigest()}
+
+
+def compare_snapshots(a, b):
+    for k in ("refs", "objs", "stored"):
+        if a[k] != b[k]:
+            raise EngineError("source-changing", "%s differ between the first and last snapshot" % k)
 
 
 if __name__ == "__main__":
