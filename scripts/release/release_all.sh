@@ -1933,6 +1933,13 @@ else
     log "4/8 VALIDATE"
     validate_fail=0
     if [ "$DO_IT" -eq 1 ]; then
+        # Retest preflight (CON-PENDING-CYCLE-TIME): the cheap refusals of the multi-hour retest (recent-work artefact,
+        # manifest classification) are answered first, so a missing precondition costs seconds, not the validate phase.
+        if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
+            bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --preflight >"$RUN_TMP"/val_preflight.log 2>&1 \
+                && say "retest preflight: ok" \
+                || { say "retest preflight: REFUSED (nothing was run)"; tail -5 "$RUN_TMP"/val_preflight.log 2>/dev/null | sed 's/^/      /'; die 1 "retest preflight refused: fix the precondition before the hours-long run"; }
+        fi
         if [ -x "$PROJECT_ROOT/scripts/badges/compute_badges.sh" ]; then
             bash "$PROJECT_ROOT/scripts/badges/compute_badges.sh" --check >"$RUN_TMP"/val_badges.log 2>&1 \
                 && say "badges: ok" || { say "badges: FAILED"; tail -3 "$RUN_TMP"/val_badges.log 2>/dev/null | sed 's/^/      /'; validate_fail=1; }

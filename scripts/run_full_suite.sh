@@ -164,7 +164,8 @@
 #                          line and never counted as a section 11.4.40 full retest).
 #   Exits 4-8, 10, 11, 12 end with "-- not a section 11.4.40 full retest". Only exit 0 of a run with
 #   --include-heavy is a section 11.4.40 retest.
-# USAGE  run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy]
+# USAGE  run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy] [--preflight]
+#   --preflight: run only the cheap refusals (recent-work artefact exit 12, manifest classification exit 3), no unit.
 #          [--known FILE] [--manifest FILE] [--rerun-nonpass] [--only REGEX]
 #          [--log-cap-mb N] [--env-extra NAME]... [--list] [--allow-topology-gaps]
 #          [--allow-unvalidated-recent-work]
@@ -200,7 +201,7 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd) || exit 2
 #   * THE TREE THAT IS VALIDATED IS THE TREE THAT RUNS. Under --snapshot both are the freeze, because
 #     the validator is invoked with --root <snapshot>: the artefact binds to the snapshot's own HEAD and
 #     tree state, which no concurrent writer can move.
-rws_run=1 root_opt="" allow_rw=0 snap_mode=0 snap_refresh=0 snap_keep=0 help_opt=0
+rws_run=1 root_opt="" allow_rw=0 snap_mode=0 snap_refresh=0 snap_keep=0 help_opt=0 preflight=0
 rws_prev=""
 for a in "$@"; do
     case "$a" in
@@ -208,6 +209,7 @@ for a in "$@"; do
         -h|--help) rws_run=0; help_opt=1 ;;
         --allow-unvalidated-recent-work) allow_rw=1 ;;
         --snapshot) snap_mode=1 ;;
+        --preflight) preflight=1 ;;
         --snapshot-refresh) snap_refresh=1 ;;
         --snapshot-keep) snap_keep=1 ;;
     esac
@@ -225,6 +227,10 @@ unset rws_prev
 # The refusal itself is CORRECT and STAYS -- a live-tree retest must prove the tree it tests. What was
 # missing is a TARGET THAT CANNOT MOVE UNDER THE RUN, which --snapshot supplies; the marker then keys
 # to the snapshot's fingerprint because the validator runs with --root <snapshot>.
+if [ "$preflight" -eq 1 ] && [ "$snap_mode" -eq 1 ]; then
+    printf 'run_full_suite: --preflight inspects the live tree and cannot be combined with --snapshot (the snapshot validates its own freeze).\n' >&2
+    exit 2
+fi
 if [ "$snap_refresh" -eq 1 ] && [ "$snap_mode" -eq 0 ]; then
     printf 'run_full_suite: --snapshot-refresh needs --snapshot.\n' >&2
     exit 2
@@ -454,10 +460,26 @@ if [ -n "$snap_root" ]; then
     rws_argv=(--root "$snap_root" "${rws_argv[@]+"${rws_argv[@]}"}")
 else
     for a in "$@"; do
-        [ "$a" = "--allow-unvalidated-recent-work" ] || rws_argv+=("$a")
+        [ "$a" = "--allow-unvalidated-recent-work" ] || [ "$a" = "--preflight" ] || rws_argv+=("$a")
     done
 fi
 unset a
+
+# --preflight (CON-PENDING-CYCLE-TIME): the two cheap refusals of a multi-hour retest, answered in seconds and
+# BEFORE any unit runs: the section 11.4.46 recent-work artefact (exit 12, checked above) and the manifest
+# classification (--verify-manifest of the engine: census, manifest, excluded lock, plan in both modes; exit 3).
+# It weakens nothing: the real run repeats both checks unchanged. Exit 0 prints PREFLIGHT-OK and means only
+# "these two refusals will not fire now" -- never that the retest would pass.
+if [ "$preflight" -eq 1 ]; then
+    python3 -I -B "$HERE/full_suite/run_full_suite.py" --verify-manifest "${rws_argv[@]+"${rws_argv[@]}"}"
+    pf_rc=$?
+    if [ "$pf_rc" -eq 0 ]; then
+        printf 'run_full_suite: PREFLIGHT-OK -- recent-work precondition and manifest classification pass; no unit was run (the retest itself is unchanged).\n'
+    else
+        printf 'run_full_suite: PREFLIGHT REFUSED (exit %s) -- NOTHING WAS RUN; fix this before starting the multi-hour retest.\n' "$pf_rc" >&2
+    fi
+    exit "$pf_rc"
+fi
 
 if [ -n "$snap_root" ]; then
     # The freeze's OWN engine, so the retest exercises the snapshot's code, not the live checkout's.
