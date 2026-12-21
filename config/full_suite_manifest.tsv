@@ -1495,6 +1495,7 @@ tests/test_run_full_suite_go_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_preflight.sh	sh	entry	default	bash	-	auto
+tests/test_sweep_base_cache.sh	sh	entry	default	bash	-	auto
 tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/fixtures/fake_agent_cli.py	py	fixture	-	-	-	fixture path (not a test entry point)
