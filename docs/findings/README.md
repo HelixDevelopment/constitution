@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 21
-**Last modified:** 2026-12-21T12:00:00Z
+**Revision:** 22
+**Last modified:** 2026-12-21T07:26:13Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,10 +9,11 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**39 documents.** (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
+**40 documents.** (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
 
 | Document | What it holds |
 | --- | --- |
+| [Main-spotted-fixes — owed follow-ups from review round 3 (2026-12-21)](mainfix_review_followups_2026-12-21.md) | Placeholders CON-PENDING-MAINFIX-R3-1, -R3-2 and -R3-6: the DAA-A7 mutation pair, the stale-leftover and produce-fingerprint mutants, the interrupted-TG3 cleanup. |
 | [README badge row — owed follow-ups from review round 1 (2026-12-21)](readme_badges_followups_2026-12-21.md) | Placeholders for the Version-badge regex, count-drift design, stale root twins, the gate-counter fix (N2), the Twins content-identity gap (N3) and missing open-defects/readiness badges. |
 | [`cm_agent_type_label.sh` hangs on a pipe read, blocking its own mutation test](agent_type_label_gate_hang.md) | The gate blocks on an orphaned pipe read: not slow, CANNOT finish. |
 | [CM-COVENANT-114-N-PROPAGATION — the ONE root cause](covenant_propagation_divergence_2026-12-03.md) | Every wrapper executed: 116 covenant propagation gates exist, 115 PASS, 1 FAIL — the single divergence and its root cause. |

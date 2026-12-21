@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-21T02:00:00Z |
+| Last modified | 2026-12-21T07:26:13Z |
 | Status | active |
 
 ## Round mainfix (2026-12-21): the sweep result is produced fresh
@@ -121,3 +121,5 @@ only when FAIL and BLIND are both zero. All fixtures live inside `$TMP`.
 ## Last verified
 2026-12-04 — assertion ids, the CN-VERDICT/CN-SUMMARY contract, flags and exit behaviour read from
 `scripts/gates/cm_dependency_adoption_admitted.sh` (159 lines) in this worktree.
+
+Round 3 note (2026-12-21): the DAA-A7 PASS text and the header `Deps` line now say what the gate does (it judges a result produced by the bash sweep, its own run or the `--sweep` result it is given). The A7 mutation pair is owed as `CON-PENDING-MAINFIX-R3-1` (see `docs/findings/mainfix_review_followups_2026-12-21.md`).

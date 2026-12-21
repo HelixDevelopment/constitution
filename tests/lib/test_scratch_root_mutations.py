@@ -65,7 +65,7 @@ def _sr_install_guard():
         rec("refused", pid, sig)
 
 '''
-_GP_KILLPG_DEF = "    def killpg(pg, sig):\n"  # killpg-gate:allow template line of the runner-injected guard text, written into a mutant copy only; the guard refuses pg <= 1 on the next line and the copy runs under KILL_SHIM
+_GP_KILLPG_DEF = "    def killpg(pg, sig):\n"  # killpg-gate:allow template line of the runner-injected guard text, written into a mutant copy only; the guard refuses pg <= 1 on the next line and the copy runs under the injected containment guard of with_guard()
 _GP_TAIL = r'''        if pg <= 1:
             rec("refused-pg", pg, sig)
             return
@@ -967,7 +967,7 @@ MUTANTS = [
     ("RM8_declared_exempt_from_tmp", SH, '  under "$p" /tmp && { echo "scratch_root: refused $p: under /tmp" >&2; return 1; }\n  if [ "$declared" = 1 ]; then',
      '  if [ "$declared" = 1 ]; then', "declared root exempt from the /tmp refusal"),
     ("RP1_direct_children_only", PY, '                out.append(k)\n                todo.append(k)\n', '                out.append(k)\n', "descendant walk not recursive"),
-    ("RP2_killpg", PY, '                os.kill(p, sig)\n', '                g = os.getpgid(p)\n                if g > 1:\n                    os.killpg(g, sig)\n', "process-group kill instead of single pids"),  # killpg-gate:allow mutant text for the scratch_root.py copy: a process-group kill of a pgid guarded by g > 1; applied to a copy whose os.kill and os.killpg run under the KILL_SHIM guard
+    ("RP2_killpg", PY, '                os.kill(p, sig)\n', '                g = os.getpgid(p)\n                if g > 1:\n                    os.killpg(g, sig)\n', "process-group kill instead of single pids"),  # killpg-gate:allow mutant text for the scratch_root.py copy: a process-group kill of a pgid guarded by g > 1; applied to a copy whose os.kill and os.killpg run under the injected containment guard of with_guard()
     ("RP3_no_grace", PY, 'end = time.monotonic() + 15', 'end = time.monotonic() + 0', "no grace window before SIGKILL"),
     ("RP4_zombie_not_skipped", PY, '            if rest[0] == "Z":  # a zombie is dead: it only waits for its parent to reap it\n                continue\n', '', "zombies counted as live"),
     ("RP5_walk_parent_tree", PY, '        pids = _descendants(os.getpid())\n', '        pids = _descendants(os.getppid())\n', "walk widened to the parent's tree"),

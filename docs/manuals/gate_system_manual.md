@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-21T02:00:00Z |
+| Last modified | 2026-12-21T07:26:13Z |
 | Status | active |
 | Status summary | Reference for the mechanical gate system: what a gate is, the two families, the exit-code contract, the registries, the ledger/ratchet, and the paired-mutation requirement. |
 | Authority | The scripts govern. §11.4.227(A) (named-gate ledger + ratchet), §1.1 (mutation-paired gates), §11.4.201 (guards assert the real condition), §11.4.69 (SKIP-with-reason), §11.4.18 (script documentation), §11.4.75 (mechanical enforcement). Where this document and a script disagree, the script is right and this document is wrong. |

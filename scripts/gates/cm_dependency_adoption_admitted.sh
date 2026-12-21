@@ -55,7 +55,7 @@
 # Usage : cm_dependency_adoption_admitted.sh [--gaps <tsv>] [--sweep <path>]
 #         (no --sweep: the gate runs the sweep itself, about half a minute)
 # Output: CN-VERDICT / CN-SUMMARY. Exit 0 only when nothing FAILed or was BLIND.
-# Deps  : POSIX sh, grep, mktemp. Read-only w.r.t. the repository.
+# Deps  : POSIX sh, grep, mktemp, plus bash and awk (the gate runs the bash wiring sweep). Read-only w.r.t. the repository.
 # =============================================================================
 
 set -u
@@ -221,9 +221,9 @@ if [ -n "$FRESH_WHY" ]; then
 else
     pre=$(wiring_sweep_precondition "$FRESH" "$FRESH_FP" 2>&1); prc=$?
     if [ "$prc" -eq 0 ]; then
-        cn_pass DAA-A7-SWEEP-RESULT-FRESH "the gate ran the sweep itself (no tracked copy); the result's fingerprint equals the sweep's current fingerprint ($FRESH_FP) and its verdict is ALLOW"
+        cn_pass DAA-A7-SWEEP-RESULT-FRESH "the gate judged a result produced by the sweep (its own run, or the --sweep result it was given; no tracked copy); the result's fingerprint equals the sweep's current fingerprint ($FRESH_FP) and its verdict is ALLOW"
     elif printf '%s' "$pre" | grep -q 'sweep_verdict_REFUSE'; then
-        cn_pass DAA-A7-SWEEP-RESULT-FRESH "the gate ran the sweep itself (no tracked copy); the result is FRESH (fingerprint $FRESH_FP matches) and its verdict is REFUSE, which is the sweep's honest finding about this tree"
+        cn_pass DAA-A7-SWEEP-RESULT-FRESH "the gate judged a result produced by the sweep (its own run, or the --sweep result it was given; no tracked copy); the result is FRESH (fingerprint $FRESH_FP matches) and its verdict is REFUSE, which is the sweep's honest finding about this tree"
     else
         cn_fail DAA-A7-SWEEP-RESULT-FRESH "a result produced a moment ago does not satisfy the freshness predicate: $pre"
     fi
