@@ -77,13 +77,19 @@ MUTANTS = [
     ("text-reader-vanish-not-lost", "rec.lost.append(rel)   # a planned file", "pass   # a planned file"),
     ("root-lost-guard-disabled", "if lost is not None:\n            lost.extend", "if False:\n            lost.extend"),
     ("root-open-vanish-silent", "    except _VANISHED:\n        rec.vanished(path)\n        return set(), False\n    except OSError as e:\n        raise Blind(f\"{show(path)} cannot be read", "    except _VANISHED:\n        return set(), False\n    except OSError as e:\n        raise Blind(f\"{show(path)} cannot be read"),   # reviewer R4M2
+    # round 6 (review R5-1): the remaining dimensions of the aggregation of `lost` (reviewer mutants RA, RB, RC, RE of round 5)
+    ("root-lost-last-walk-only", "lost.extend(rec.lost)   # ROOT-PROPAGATE", "[lost.remove(n) for n in getattr(one, 'mine', [])]; one.mine = list(rec.lost); lost.extend(rec.lost)   #"),   # reviewer RA
+    ("lost-checked-first-git-dir-only", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and c is ctx[0]:'),   # reviewer RB
+    ("generic-lost-not-propagated", 'c["lost"].extend(getattr(rec, "lost", ()))', 'c["lost"].extend(getattr(rec, "lost", ()) if key == "text" else ())'),   # reviewer RC
+    ("lost-ignored-on-last-pass", 'for c in ctx:\n            if c["lost"]:', 'for c in ctx:\n            if c["lost"] and _attempt < 3:'),   # reviewer RE
     ("outer-blind-names-nothing", 'f"{why}): retry when no git command is running")', '"?): retry when no git command is running")'),
 ]
 
 
-def run(tool: str):
-    env = dict(os.environ, ID_ALLOCATOR=tool, PYTHONDONTWRITEBYTECODE="1")
-    p = subprocess.run([sys.executable, TEST], env=env, capture_output=True, text=True)
+def run(tool: str, extra=()):
+    """IDALLOC_MUTATION_RUN=1: the text census test is skipped, so a kill is behavioural (R5-2: the census killed every mutant that edited a `lost` line by text alone)."""
+    env = dict(os.environ, ID_ALLOCATOR=tool, PYTHONDONTWRITEBYTECODE="1", IDALLOC_MUTATION_RUN="1")
+    p = subprocess.run([sys.executable, TEST, *extra], env=env, capture_output=True, text=True)
     out = p.stdout + p.stderr
     m = re.search(r"Ran (\d+) tests?", out)
     return p.returncode, int(m.group(1)) if m else 0, out

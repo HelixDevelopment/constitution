@@ -729,10 +729,113 @@ class _Common:
         got, x = self._vanish_then_recreate(False)
         self.assertIn(x, got)
 
+    # -- round 6 (review R5-1: the remaining dimensions of the aggregation of `lost`: per walk, per linked git dir, per reader kind, per pass)
+    def test_a_vanish_in_an_earlier_walk_of_one_root_file_call_is_kept(self):
+        """R5-1 PA (mutant RA: only the LAST walk's `lost` of one _root_file call is kept): BBB_X vanishes at lstat in walk 1 and is
+        re-created before walk 2 of the same call, so the later walk sees nothing lost."""
+        m, run = self._table()
+        gd = self.r.gd
+        x, y = self.r.orphan(), self.r.orphan()
+        self.r.put("AAA_X", y + "\n")
+        self.r.put("BBB_X", x + "\n")
+        real, order, fired = m._root_file_once, [], []
+
+        def spy(top, d, name, rec):
+            order.append(name)
+            if name == "BBB_X" and d == gd and not fired:
+                fired.append(order.count("AAA_X"))
+                os.replace(os.path.join(d, "BBB_X"), os.path.join(d, "AAA_X"))
+                out = real(top, d, name, rec)            # lstat: gone -> rec.lost
+                self.r.put("BBB_X", "nothing\n")          # re-created before the next walk of the same call
+                return out
+            return real(top, d, name, rec)
+        m._root_file_once = spy
+        got = run()
+        self.assertTrue(fired and fired[0] >= 1, "precondition: AAA_X was read before the vanish")
+        self.assertGreaterEqual(order.count("BBB_X"), 2, "precondition: a second walk of BBB_X ran")
+        self.assertIn(x, got)
+
+    def test_a_vanish_in_a_linked_worktrees_git_dir_counts(self):
+        """R5-1 PB (mutant RB: `lost` looked at for the first git directory only): the vanish is in the LINKED worktree's git dir."""
+        self.r.g("worktree", "add", "-q", "-b", "side", os.path.join(self._td.name, "linked"))
+        reg = os.path.join(self.r.gd, "worktrees", "linked")
+        m, run = self._table()
+        x, y = self.r.orphan(), self.r.orphan()
+        self.r.put("AAA_X", y + "\n", base=reg)
+        self.r.put("BBB_X", x + "\n", base=reg)
+        real, order, fired = m._root_file, [], []
+
+        def spy(top, d, name, *a, **kw):
+            order.append((d, name))
+            if name == "BBB_X" and d == reg and not fired:
+                fired.append((reg, "AAA_X") in order)
+                os.replace(os.path.join(d, "BBB_X"), os.path.join(d, "AAA_X"))
+                out = real(top, d, name, *a, **kw)
+                with open(os.path.join(d, "BBB_X"), "w") as fh:
+                    fh.write("nothing\n")
+                return out
+            return real(top, d, name, *a, **kw)
+        m._root_file = spy
+        got = run()
+        self.assertTrue(fired and fired[0], "precondition: the spy fired after AAA_X was read in the linked git dir")
+        self.assertIn(x, got)
+
+    def test_a_vanish_of_a_generic_planned_file_counts(self):
+        """R5-1 PC (mutant RC: the generic reader's `lost` not propagated): mytool/b (generic class) holds X, is renamed over the
+        already-read root file AAA_X and re-created; plan names are equal, only the vanish forces another pass."""
+        m, run = self._table()
+        gd = self.r.gd
+        x, y = self.r.orphan(), self.r.orphan()
+        self.r.put("AAA_X", y + "\n")
+        self.r.put("mytool/b", x + "\n")
+        real_t, real_r, fired, rootread = m._read_text_files, m._root_file, [], []
+
+        def spy_r(top, d, name, *a, **kw):
+            rootread.append(name)
+            return real_r(top, d, name, *a, **kw)
+
+        def spy_t(d, rels, rec):
+            if "mytool/b" in rels and d == gd and not fired:
+                fired.append("AAA_X" in rootread)
+                os.replace(os.path.join(d, "mytool/b"), os.path.join(d, "AAA_X"))
+                out = real_t(d, rels, rec)
+                self.r.put("mytool/b", "nothing\n")
+                return out
+            return real_t(d, rels, rec)
+        m._read_text_files, m._root_file = spy_t, spy_r
+        got = run()
+        self.assertTrue(fired and fired[0], "precondition: AAA_X was read before the generic reader ran")
+        self.assertIn(x, got)
+
+    def test_a_planned_file_that_vanishes_on_every_pass_is_blind(self):
+        """R5-1 PE (mutant RE: `lost` ignored on the last pass): FOO_BAR, the only holder of X, vanishes at lstat on EVERY pass and is
+        re-created after the reader; the scan must not return a (false-free) result, it must be BLIND."""
+        m, run = self._table()
+        x = self.r.orphan()
+        self.r.put("FOO_BAR", x + "\n")
+        real, n = m._root_file, [0]
+
+        def spy(top, d, name, *a, **kw):
+            if name != "FOO_BAR" or d != self.r.gd:
+                return real(top, d, name, *a, **kw)
+            n[0] += 1
+            os.unlink(os.path.join(d, "FOO_BAR"))
+            out = real(top, d, name, *a, **kw)
+            self.r.put("FOO_BAR", x + "\n")
+            return out
+        m._root_file = spy
+        with self.assertRaises(m.Blind):
+            run()
+        self.assertGreaterEqual(n[0], 2, "precondition: the vanish repeated across passes")
+
     def test_lost_collection_sites_are_the_enumerated_ones(self):
         """R4-1 class census: every place `lost` is created, filled, passed on or checked in id_allocator.py (line text, comments cut),
-        with a control needle (a present site must be found, a fabricated one must not)."""
+        with a control needle (a present site must be found, a fabricated one must not).
+        R5-2: this is a TEXT check. The mutation runner sets IDALLOC_MUTATION_RUN=1 and it is skipped there, so a mutant is killed
+        only by a behavioural test, never by the census noticing that a line's text changed."""
         import re
+        if os.environ.get("IDALLOC_MUTATION_RUN") == "1":
+            self.skipTest("text census: not part of the mutant kill path (R5-2)")
         src = open(self.r.m.__file__).read().splitlines()
         hits = [re.sub(r"\s+", " ", ln.split("#")[0]).strip() for ln in src if re.search(r"\blost\b", ln) and "lost" in ln.split("#")[0]]
         self.assertIn("rec.lost.append(name)", hits, "control needle: the instrument cannot see a known site")
@@ -755,6 +858,7 @@ class _Common:
         extra = [h for h in code if h not in expected]
         self.assertEqual(missing, [], "an enumerated site moved or vanished: update the census AND its mutants")
         self.assertEqual(extra, [], "a new `lost` site: enumerate it, add a test and a mutant")
+        self.assertEqual(sorted(code), sorted(expected), "a duplicated enumerated line (R5-3, partial: bare forms are not selected)")
 
     def test_an_empty_notes_merge_worktree_with_a_partial_ref_is_in_progress(self):
         os.makedirs(os.path.join(self.r.gd, "NOTES_MERGE_WORKTREE"))
