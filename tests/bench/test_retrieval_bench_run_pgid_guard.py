@@ -69,6 +69,7 @@ def _slow_death(delay=0.5):
         for t in timers:
             t.join()
 class T(unittest.TestCase):
+    # oracle: SPECIFIED (rc -9 and the exact exception types for each failure path are hand-stated; kills are delivered late so only a real wait can satisfy them)
     def test_every_reap_waits_for_a_slow_death(self):
         # One deterministic pass over each reap in run(): the timeout path, the three refusals and the getpgid error.
         def denied(pid):
@@ -85,12 +86,15 @@ class T(unittest.TestCase):
              mock.patch.object(rb.os, "killpg", side_effect=refuse):  # killpg-gate:allow patches os.killpg with a raising mock; run() is the code under test
             with self.assertRaises(PermissionError):
                 rb.run(["sleep", "30"], "/", 1)
+    # oracle: SPECIFIED (rc -9 and a hand-chosen 10 s wall-clock bound against a 2 s timeout with a 30 s grandchild are hand-stated)
     def test_timeout_bound_with_grandchild(self):
         t=time.time(); rc,out,err,secs = rb.run(["bash","-c","sleep 30 & sleep 30"], "/", 2)
         self.assertEqual(rc,-9); self.assertLess(time.time()-t, 10)
+    # oracle: SPECIFIED ((rc 0, stdout b"hi") is the hand-stated result of the literal echo command)
     def test_normal_exit(self):
         rc,out,err,secs = rb.run(["bash","-c","echo hi"], "/", 10)
         self.assertEqual((rc,out.strip()),(0,b"hi"))
+    # oracle: INVARIANT (never-does-X safety property (11.4.263): killpg must never be called for pgid 1 or 0; a RuntimeError is raised instead; checked on the mock call record)
     def test_never_signals_pgid_le_1(self):
         # Never signalled, and never skipped silently either (review r4): the group id of our session-leader child
         # cannot be <= 1, so such a value means something is wrong; run() raises.
@@ -99,11 +103,13 @@ class T(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     rb.run(["true"], "/", 10)
                 kp.assert_not_called()
+    # oracle: INVARIANT (never-does-X safety property: the harness own process group must never be signalled; checked on the mock call record)
     def test_never_signals_own_group(self):
         with mock.patch.object(rb.os, "getpgid", return_value=os.getpgrp()), mock.patch.object(rb.os, "killpg") as kp:  # killpg-gate:allow patches os.killpg with a mock; run() is the code under test
             with self.assertRaises(RuntimeError):
                 rb.run(["true"], "/", 10)
             kp.assert_not_called()
+    # oracle: DERIVED (child reaped state is read from the kernel via os.waitid(WNOWAIT) and returncode on a spied Popen, not from run() own bookkeeping)
     def test_unusable_group_id_kills_and_reaps_child(self):
         # The refusal above still cleans up: a long-running direct child is killed by pid (never by group) and
         # reaped before the error is raised, also after a timeout (review r4, the silent pgid<=1 skip).
@@ -128,6 +134,7 @@ class T(unittest.TestCase):
                     _cleanup(seen[0].pid); seen[0].wait()
                 self.assertTrue(reaped, "direct child left unreaped behind the raised error")
                 self.assertEqual(state, "reaped")
+    # oracle: DERIVED (reaped state is read from the kernel via os.waitid(WNOWAIT) independent of run(); rc -9 hand-stated)
     def test_timeout_reaps_direct_child(self):
         # After a timeout the direct child is killed AND reaped before run() returns; a zombie left behind is a leak
         # (review r3 of vehicle/gates-main, RBR6: `if timed_out: p.wait()` -> `pass` survived every case).
@@ -145,6 +152,7 @@ class T(unittest.TestCase):
             _cleanup(seen[0].pid); seen[0].wait()
         self.assertTrue(reaped, "direct child %d left unreaped after the timeout" % seen[0].pid)
         self.assertEqual(state, "reaped")
+    # oracle: DERIVED (child state at the moment of killpg (zombie/running) is observed with os.waitid from inside a wrapping hook, independent of run() logic)
     def test_group_signalled_while_child_unreaped(self):
         # The group is signalled while the direct child is still our unreaped child (running, or a zombie): its pid,
         # which is the group id, cannot be reused before the signal. Signalling after the child was reaped (the r3
@@ -164,6 +172,7 @@ class T(unittest.TestCase):
                 self.assertEqual(kp.call_count, 1, kp.call_args_list)
                 self.assertEqual(states, [want])
                 self.assertIsNotNone(seen[0].returncode, "direct child left unreaped")
+    # oracle: INVARIANT (universal property: exactly one killpg call with a group id > 1 that is not the harness own group, observed on a call-wrapping mock)
     def test_signals_real_child_group(self):
         # Not vacuous (review r2 F11): the group must be signalled exactly once, with the child's own
         # group id (> 1, not ours), also when the child exits normally before run() looks at it.
@@ -172,6 +181,7 @@ class T(unittest.TestCase):
         self.assertEqual(kp.call_count, 1, kp.call_args_list)
         g = kp.call_args_list[0].args[0]
         self.assertGreater(g, 1); self.assertNotEqual(g, os.getpgrp())
+    # oracle: DERIVED (grandchild liveness is read from /proc via the test own _gone() helper, independent of run() cleanup)
     def test_normal_exit_reaps_grandchild(self):
         # The child exits 0 at once and leaves a grandchild in its group. run() must not leave it running:
         # the group id is read while the child is still unreaped, so it is known after wait().
@@ -185,6 +195,7 @@ class T(unittest.TestCase):
         if alive:
             _cleanup(gpid)
         self.assertFalse(alive, "grandchild %d still running after a normal exit" % gpid)
+    # oracle: SPECIFIED (PermissionError reaching the caller is hand-stated; only ProcessLookupError may be swallowed)
     def test_killpg_permission_error_propagates(self):
         # Only "the group already exited" (ProcessLookupError) is tolerated. Any other failure to signal the
         # group, PermissionError included, must reach the caller (review r3 N2; kills RB4 and RB5, which widen
@@ -192,6 +203,7 @@ class T(unittest.TestCase):
         with mock.patch.object(rb.os, "killpg", side_effect=PermissionError(1, "Operation not permitted")):  # killpg-gate:allow patches os.killpg with a raising mock; run() is the code under test
             with self.assertRaises(PermissionError):
                 rb.run(["true"], "/", 10)
+    # oracle: DERIVED (direct child reaped state is read from the spied Popen returncode, not run() own report; error type and 10 s bound hand-stated)
     def test_killpg_permission_error_after_timeout_reaps_child(self):
         # The same failure after a timeout: the error propagates AND the still-running direct child is killed
         # and reaped first, never left running behind the raised error.
@@ -210,6 +222,7 @@ class T(unittest.TestCase):
         if not reaped:
             _cleanup(seen[0].pid); seen[0].wait()
         self.assertTrue(reaped, "direct child %d left unreaped behind the raised error" % seen[0].pid)
+    # oracle: DERIVED (grandchild leak is read from /proc by _gone() and child reap from Popen.returncode, independent of run(); raised type hand-stated)
     def test_getpgid_error_fails_closed(self):
         # Reading the group id of our own unreaped child cannot fail on Linux; if it does, run() must not go on
         # without it (that silently skipped the group kill and leaked a grandchild). It kills the group the child
@@ -246,6 +259,7 @@ class T(unittest.TestCase):
                     _cleanup(gpid)
                 self.assertTrue(reaped, "direct child left unreaped behind the raised error")
                 self.assertFalse(leaked, "grandchild %s still running after the raised error" % gpid)
+    # oracle: SPECIFIED (RuntimeError naming os.waitid, no killpg call and returncode -9 of the direct child are hand-stated from review r5 F6)
     def test_no_waitid_refuses_kills_and_reaps(self):
         # Review r5 F6: on a platform without os.waitid run() cannot close the pid-reuse window, so it refuses: it
         # raises RuntimeError naming os.waitid, signals NO group, and kills and reaps the direct child by pid first.
