@@ -1,0 +1,10 @@
+ARTIFACT_SHA256: e3611669954f0868226442891bdf305b8a1ebe231ccefd04d5fb75c88e34fed3
+REAL: /mnt/DATA7TB/claude-tmp/scanner_code_author/tmp/con438-live.Zfxq6u/real
+DECOY: /mnt/DATA7TB/claude-tmp/scanner_code_author/tmp/con438-live.Zfxq6u/decoy
+PASS P1 the deployed scan read the repository it was ASKED about (exit 1) although the caller config redirected that URL to the decoy
+PASS C1 control needle: the same deployed bytes with NO caller config exit 1, so P1 is caused by the redirect and not by a fixture that cannot find the value
+PASS C2 negative needle: the same deployed bytes exit 0 for a repository that genuinely holds no such value, so P1's exit 1 is not blanket-true
+PASS C3 the P1 observation is repeatable (exit 1 on a second run under the same caller config)
+
+VERDICT: PASS (4 assertions; deployed scan observed as a real process under a caller git config, artifact e3611669954f0868226442891bdf305b8a1ebe231ccefd04d5fb75c88e34fed3)
+rc=0

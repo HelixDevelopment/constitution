@@ -83,5 +83,5 @@ printf '%s\n' "${OUT}"
     echo
     echo "Redacted findings: \`findings.json\` in this directory (§11.4.69 sink-side evidence)."
 } > "${EVID}/GITLEAKS_SCAN_REPORT.md"
-gl_log "[evidence: ${EVID}]"
+echo "      [evidence: ${EVID}]"
 exit "${RC}"

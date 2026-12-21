@@ -2,14 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T18:26:44Z |
+| Last modified | 2026-12-21T11:05:00Z (structural replacement note); 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | The jobs people actually do with the four §11.4.184(I) scanner wrappers: prove a tool is installed, run each scan, read its answer without being fooled, keep the evidence, and say honestly what was and was not covered. |
 | Authority | The scripts govern; this guide is organised by task. Read [the manual](../manuals/security_scanners_manual.md) once for the model, then work from here. |
 | Scope | Universal (§11.4.17). Commands are written for a project that consumed this submodule; the constitution's own paths are shown as `submodules/constitution/...` where a consumer needs them. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+> **Structural replacement (2026-12-21, PROVISIONAL):** `gitleaks_run_scan.sh` and `history_secret_scan.sh` now delegate to `scripts/security/lib/scan_engine.py`. Changes: every object is scanned (replace refs, non-commit refs, tag chains, orphans), own orphan/wrapper/message findings FAIL (D1), `gitleaks:allow` never hides (D3), only a reviewed `-i` is honoured (D4), the default path allowlist and the whole-line `generic-api-key` entries are removed (D14, D15), shallow sources are BLIND. Details: `docs/scripts/scan_engine.md`.
 
 ## Table of contents
 

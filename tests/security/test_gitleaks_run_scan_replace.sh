@@ -45,6 +45,8 @@ for t in git jq python3; do command -v "$t" >/dev/null 2>&1 || { echo "env: $t m
 SCRIPT="$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")"  # absolute: scan() runs from $tmp
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp:?}"' EXIT
 mkdir -p "$tmp/bin"
+GLRS_GITLEAKS="${GLRS_GITLEAKS:-${SCAN_ENGINE_GITLEAKS:-}}"  # ported (T20): the engine pins the real scanner; fakes cannot pass its sha256 check
+if [ -z "$GLRS_GITLEAKS" ]; then echo "SKIP: needs the pinned real gitleaks (SCAN_ENGINE_GITLEAKS); fake-scanner legs replaced, see tests/security/test_scan_engine_cli.sh"; exit 0; fi
 if [ -n "${GLRS_GITLEAKS:-}" ]; then
   [ -x "$GLRS_GITLEAKS" ] || { echo "env: GLRS_GITLEAKS is not executable: $GLRS_GITLEAKS" >&2; exit 2; }
   ln -s "$GLRS_GITLEAKS" "$tmp/bin/gitleaks"; MODE=real
@@ -95,7 +97,10 @@ scan(){ # REPO [env assignments...] -> sets RC and FJ (findings.json path, may b
   ( cd "$tmp" && env "$@" PATH="$tmp/bin:$PATH" bash "$SCRIPT" "$r" ) > "$tmp/out" 2> "$tmp/err"; RC=$?
   FJ=$(sed -n 's/^ *\[evidence: \(.*\)\]$/\1/p' "$tmp/out" | tail -1); FJ=${FJ:+$FJ/findings.json}
 }
-has(){ [ -n "$FJ" ] && [ -f "$FJ" ] && jq -e --arg v "$1" 'map(.Secret) | index($v) != null' "$FJ" >/dev/null 2>&1; }
+# Ported (T20): findings.json is the REDACTED evidence copy, so a secret is identified by the file that holds it
+# (SEC in cfg.env, CTL in ctl.env, SEC2 in s.env) and the raw values must be absent from the report.
+has(){ local f=cfg.env; [ "$1" = "$CTL" ] && f=ctl.env; [ "$1" = "$SEC2" ] && f=s.env
+  [ -n "$FJ" ] && [ -f "$FJ" ] && jq -e --arg f "$f" 'any(.[]; .Secret == "REDACTED" and (.File == $f))' "$FJ" >/dev/null 2>&1 && ! grep -qF -e "$SEC" -e "$CTL" -e "$SEC2" "$FJ"; }
 count(){ if [ -n "$FJ" ] && [ -s "$FJ" ]; then jq 'length' "$FJ"; else echo 0; fi; }
 show(){ sed 's/^/     | /' "$tmp/out" "$tmp/err" | head -20; }
 
@@ -113,16 +118,18 @@ scan "$RR" FAKE_GL_ENVLOG="$tmp/envlog"
 if [ "$RC" = 1 ] && has "$SEC"; then ok "R1 commit-replace repo: hidden secret found (exit 1)"; else nok "R1 commit-replace repo: hidden secret not found (rc=$RC, findings=$(count))"; show; fi
 if has "$CTL"; then ok "R2 commit-replace repo: positive control found"; else nok "R2 commit-replace repo: positive control missing (rc=$RC)"; show; fi
 scan "$RB"
-if [ "$RC" = 3 ]; then ok "R3 blob-replace repo: a ref straight at a blob is INCONCLUSIVE (exit 3), never a PASS (round 2, F2)"; else nok "R3 blob-replace repo: expected exit 3 (rc=$RC, findings=$(count))"; show; fi
+# Ported: the engine WRAPS objects that git log never reads, so the secret behind the replace ref is now FOUND (exit 1) instead of INCONCLUSIVE.
+if [ "$RC" = 1 ] && has "$SEC2"; then ok "R3 blob-replace repo: the replaced blob is wrapped and its secret found (exit 1), never a PASS (round 2, F2; design D1)"; else nok "R3 blob-replace repo: expected exit 1 with the s.env secret (rc=$RC, findings=$(count))"; show; fi
 scan "$RP"
 if [ "$RC" = 1 ] && has "$SEC" && has "$CTL"; then ok "R4 plain repo: both secrets found"; else nok "R4 plain repo: rc=$RC findings=$(count)"; show; fi
 scan "$RN"
 if [ "$RC" = 0 ] && [ "$(count)" = 0 ]; then ok "R5 negative control: exit 0, zero findings"; else nok "R5 negative control: rc=$RC findings=$(count)"; show; fi
 scan "$tmp/r_cfg"
-if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out"; then ok "R6 core.useReplaceRefs=true in repo config: refused, exit 3 INCONCLUSIVE (never PASS)"; else nok "R6 repo config core.useReplaceRefs=true (rc=$RC, expected 3)"; show; fi
+# Ported: the engine never runs the source repository's own config (every source call runs under the override set), so the key needs no refusal: the secret is found.
+if [ "$RC" = 1 ] && has "$SEC"; then ok "R6 core.useReplaceRefs=true in repo config: has no effect (override set), hidden secret found (exit 1)"; else nok "R6 repo config core.useReplaceRefs=true (rc=$RC, expected 1 with the secret)"; show; fi
 scan "$tmp/r_par" "GIT_CONFIG_PARAMETERS='core.usereplacerefs'='true'"
 if [ "$RC" = 1 ] && has "$SEC"; then ok "R7 core.useReplaceRefs=true in GIT_CONFIG_PARAMETERS: hidden secret still found"; else nok "R7 GIT_CONFIG_PARAMETERS core.useReplaceRefs=true hides the secret (rc=$RC)"; show; fi
-if [ "$MODE" = fake ]; then
+if [ "$MODE" = fake ]; then  # unreachable after the port (no fake scanner); kept for the record
   if [ -s "$tmp/envlog" ] && ! grep -qvx 1 "$tmp/envlog"; then ok "R8 scanner process sees GIT_NO_REPLACE_OBJECTS=1"; else nok "R8 scanner process saw: $(tr '\n' ' ' < "$tmp/envlog")"; fi
 else
   echo "SKIP R8 scanner-environment check: the real binary does not log its environment (R1/R3 are the live proof)"

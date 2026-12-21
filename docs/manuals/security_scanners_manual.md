@@ -2,15 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T18:26:44Z |
+| Last modified | 2026-12-21T11:05:00Z (structural replacement note); 2026-12-04T18:26:44Z |
 | Status | active |
 | Status summary | Reference for the four §11.4.184(I) scanner wrappers: what each script does, the exact commands and environment variables, the exit-code contract per tool, the evidence directory each writes, and what each wrapper deliberately does not do. |
 | Authority | The scripts govern. §11.4.184(I) (the mandate for these four tools), §11.4.69 (sink-side evidence), §11.4.6 (no-guessing / honest boundary), §11.4.10 (credentials), §11.4.161 (rootless containers), §11.4.177 (invocation directory), §11.4.18 (script documentation). Where this document and a script disagree, the script is right and this document is wrong. |
 | Scope | Universal (§11.4.17). The wrappers operate on the invocation directory (§11.4.177); every path below is a default, not a hardcoded project. |
 | Measured | 2026-12-04, against the four directories at the revision of this document. Reader notices, exit codes and evidence paths are read from the scripts, not recalled. |
 | Twins | `.html` / `.pdf` not regenerated for this revision (honestly stale, §11.4.106(E)). |
+
+> **Structural replacement (2026-12-21, PROVISIONAL):** `gitleaks_run_scan.sh` and `history_secret_scan.sh` now delegate to `scripts/security/lib/scan_engine.py`. Changes: every object is scanned (replace refs, non-commit refs, tag chains, orphans), own orphan/wrapper/message findings FAIL (D1), `gitleaks:allow` never hides (D3), only a reviewed `-i` is honoured (D4), the default path allowlist and the whole-line `generic-api-key` entries are removed (D14, D15), shallow sources are BLIND. Details: `docs/scripts/scan_engine.md`.
 
 ## Table of contents
 

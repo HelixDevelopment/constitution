@@ -67,7 +67,7 @@ with os.fdopen(fd, "w") as fh:
 rc, out, err, tsv = run(["--keys-file", kf, "--exact-only", leak.path])
 kt = open(tsv + ".keys.tsv").read() if os.path.exists(tsv + ".keys.tsv") else ""
 case("H8 --keys-file --exact-only finds the value (1), names+counts only, no scanner needed",
-     rc == 1 and "MY_KEY\t1" in kt and tok not in kt + out + err and "SHORT" in err, "%d %r %s" % (rc, kt, err[:200]))
+     rc == 1 and "MY_KEY\t1" in kt and tok not in kt + out + err and "SHORT" in out + err, "%d %r %s" % (rc, kt, err[:200]))
 rc, out, err, _ = run(["--keys-file", kf, "--exact-only", clean.path], {"SCAN_ENGINE_GITLEAKS": "/nonexistent"})
 case("H8b exact-only on a clean repository -> 0 even with no scanner", rc == 0, "%d %s" % (rc, out[:200]))
 os.chmod(kf, 0o644)

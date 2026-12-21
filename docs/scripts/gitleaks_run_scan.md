@@ -2,10 +2,12 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-20T20:00:00Z (revision 2: scanner cluster round 2, F1-F10: only `--log-opts --all` accepted, argument allow-list, non-commit refs including replace refs, commit and tag messages scanned, one configuration, report checks, the scope on the PASS line; PROVISIONAL, fake-scanner evidence only); 2026-12-04T21:39:40Z |
+| Last modified | 2026-12-21T11:05:00Z (structural replacement note); 2026-12-20T20:00:00Z (revision 2: scanner cluster round 2, F1-F10: only `--log-opts --all` accepted, argument allow-list, non-commit refs including replace refs, commit and tag messages scanned, one configuration, report checks, the scope on the PASS line; PROVISIONAL, fake-scanner evidence only); 2026-12-04T21:39:40Z |
 | Status | active |
+
+> **Structural replacement (2026-12-21, PROVISIONAL):** this script is now a thin caller of `scripts/security/lib/scan_engine.py`; the description below of the old per-script internals (branch-list dump, fake-scanner legs, `$GITLEAKS_*` shims) is superseded where it differs. Behaviour changes D1/D3/D4/D14/D15, finding classes, exit codes and the scope-out list are in `docs/scripts/scan_engine.md`.
 
 ## Table of contents
 

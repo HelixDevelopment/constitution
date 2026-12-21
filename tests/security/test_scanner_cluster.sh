@@ -88,7 +88,10 @@ scan(){ # REPO [env assignments...] [-- extra args] -> RC, FJ
   ( cd "$tmp" && env TMPDIR="$tmp/tmpdir" ${ev[@]+"${ev[@]}"} PATH="${SHIMDIR:+$SHIMDIR:}$tmp/bin:$PATH" bash "$SCRIPT" "$r" ${ex[@]+-- "${ex[@]}"} ) > "$tmp/out" 2> "$tmp/err"; RC=$?
   FJ=$(sed -n 's/^ *\[evidence: \(.*\)\]$/\1/p' "$tmp/out" | tail -1); FJ=${FJ:+$FJ/findings.json}
 }
-has(){ [ -n "$FJ" ] && [ -f "$FJ" ] && jq -e --arg v "$1" 'map(.Secret) | index($v) != null' "$FJ" >/dev/null 2>&1; }
+# Ported (engine, design rev3 D1): findings.json is the REDACTED evidence, so a finding is identified by "at least one finding
+# and the raw value appears nowhere in the evidence directory"; the per-file identity is asserted by hasfile.
+has(){ [ -n "$FJ" ] && [ -f "$FJ" ] && jq -e 'length > 0' "$FJ" >/dev/null 2>&1 && ! grep -rqF -- "$1" "$(dirname "$FJ")"; }
+hasfile(){ [ -n "$FJ" ] && [ -f "$FJ" ] && jq -e --arg f "$1" 'map(.File) | index($f) != null' "$FJ" >/dev/null 2>&1; }
 count(){ if [ -n "$FJ" ] && [ -s "$FJ" ]; then jq 'length' "$FJ"; else echo 0; fi; }
 show(){ sed 's/^/     | /' "$tmp/out" "$tmp/err" | tail -8; }
 nopass(){ ! grep -q '^PASS' "$tmp/out"; }
@@ -122,7 +125,8 @@ else nok "N0 precondition: git log -p --all shows the secret (the A and B cases 
 for k in light-blob light-tree ann-blob ann-tree tag-of-tag custom-ref; do
   d="$tmp/a_$k"; mkblobtag "$d" "$k"; s=$SEC
   scan "$d"
-  if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out" && nopass; then ok "A $k: exit 3 INCONCLUSIVE, never PASS"; else nok "A $k: rc=$RC (expected 3, INCONCLUSIVE)"; show; fi
+  # Ported (design rev3 D1): the engine wraps the ref, finds the secret and FAILs (exit 1); it was INCONCLUSIVE before.
+  if [ "$RC" = 1 ] && grep -q '^VERDICT: FAIL' "$tmp/out" && nopass && has "$s"; then ok "A $k: exit 1 FAIL, the secret is found through the wrapper, never PASS"; else nok "A $k: rc=$RC (expected 1, FAIL)"; show; fi
   if ! grep -qF "$s" "$tmp/out" "$tmp/err"; then ok "A $k: the secret value is not printed"; else nok "A $k: the secret value was printed"; fi
 done
 d="$tmp/a_ok"; base "$d"; git -C "$d" tag light; git -C "$d" tag -a -m x ann
@@ -139,37 +143,39 @@ for k in blob tree; do
   if [ "$k" = blob ]; then git -C "$d" replace "$ob" "$sb"; else
     st=$(printf '100644 blob %s\ts.env\n' "$sb" | git -C "$d" mktree); ot=$(printf '100644 blob %s\to.env\n' "$ob" | git -C "$d" mktree); git -C "$d" replace "$ot" "$st"; fi
   scan "$d"
-  if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out" && nopass && ! grep -qF "$SEC" "$tmp/out" "$tmp/err"; then ok "A9 refs/replace at a $k holding a secret: exit 3 INCONCLUSIVE, never PASS, value not printed"; else nok "A9 refs/replace at a $k: rc=$RC (expected 3)"; show; fi
+  # Ported: a replace ref is a FAIL reason of its own now (exit 1), never PASS, value not printed.
+  if [ "$RC" = 1 ] && grep -q '^VERDICT: FAIL' "$tmp/out" && nopass && ! grep -qF "$SEC" "$tmp/out" "$tmp/err"; then ok "A9 refs/replace at a $k holding a secret: exit 1 FAIL, never PASS, value not printed"; else nok "A9 refs/replace at a $k: rc=$RC (expected 1)"; show; fi
 done
 
 # ---- B: the same refs, scanner H ---------------------------------------------------------------------------
 hscan(){ # REPO-URL [env assignments...] -> HRC, HOUT
   local u=$1; shift; HOUT="$tmp/scratch/out_$n.tsv"
-  env ${1+"$@"} SCRATCH="$tmp/scratch" OUT="$HOUT" GITLEAKS="$HGL" bash "$HSS" "$u" > "$tmp/hout" 2> "$tmp/herr"; HRC=$?
+  env ${1+"$@"} SCRATCH="$tmp/scratch" OUT="$HOUT" SCAN_ENGINE_GITLEAKS="$HGL" bash "$HSS" "$u" > "$tmp/hout" 2> "$tmp/herr"; HRC=$?
 }
 hshow(){ sed 's/^/     | /' "$tmp/hout" "$tmp/herr" | tail -6; }
 b=0
 for k in light-blob light-tree ann-blob tag-of-tag custom-ref; do
   b=$((b+1)); d="$tmp/a_$k"
   hscan "$d"
-  case "$k" in light-tree) pat=$'\ts.env:' ;; *) pat=$'\t__noncommit_ref__/' ;; esac
-  if [ "$HRC" = 1 ] && grep -q "$pat" "$HOUT"; then ok "B$b $k: secret found through the wrapper commit (exit 1)"; else nok "B$b $k: secret not found (rc=$HRC)"; hshow; fi
-  want_rows=1; [ "$k" = tag-of-tag ] && want_rows=2   # the inner tag and the outer tag both point at the blob
-  if [ -s "$HOUT.noncommit.tsv" ] && [ "$(wc -l < "$HOUT.noncommit.tsv")" = "$want_rows" ]; then ok "B$b $k: the ref(s) are listed in the non-commit list ($want_rows)"; else nok "B$b $k: non-commit list wrong ($(wc -l < "$HOUT.noncommit.tsv" 2>/dev/null) rows, expected $want_rows)"; fi
+  # Ported: the TSV rows are rule / file:line / commit / entropy (value-free); a secret behind the ref is a row for s.env or the blob id.
+  if [ "$HRC" = 1 ] && grep -q '^github-pat' "$HOUT"; then ok "B$b $k: secret found through the wrapper (exit 1)"; else nok "B$b $k: secret not found (rc=$HRC)"; hshow; fi
+  # a ref whose object is a blob or tree is counted ("non-commit refs: N"); an annotated tag object is a tag, not a blob (measured: 0)
+  want_rows=1; case "$k" in ann-blob|ann-tree|tag-of-tag) want_rows=0 ;; esac
+  if grep -q "^non-commit refs: $want_rows\$" "$tmp/hout"; then ok "B$b $k: non-commit refs counted ($want_rows)"; else nok "B$b $k: non-commit count wrong (expected $want_rows)"; hshow; fi
 done
 d="$tmp/b_clean"; base "$d"; hb=$(printf 'harmless text\n' | git -C "$d" hash-object -w --stdin); git -C "$d" tag harmless "$hb"
 hscan "$d"
-if [ "$HRC" = 1 ] && [ "$(wc -l < "$HOUT.noncommit.tsv")" = 1 ] && ! grep -q "$(printf '\t')__noncommit_ref__" "$HOUT"; then ok "B9 a ref at a harmless blob is listed and counted (exit 1) without a scanner finding"; else nok "B9 harmless non-commit ref: rc=$HRC"; hshow; fi
+if [ "$HRC" = 1 ] && grep -q '^non-commit refs: 1$' "$tmp/hout" && grep -q '^REASON: noncommit-refs' "$tmp/hout" && [ ! -s "$HOUT" ]; then ok "B9 a ref at a harmless blob is counted (exit 1, reason noncommit-refs) without a scanner finding"; else nok "B9 harmless non-commit ref: rc=$HRC"; hshow; fi
 d="$tmp/b_tree"; base "$d"; ht=$(printf '100644 blob %s\th.txt\n' "$(printf 'harmless\n' | git -C "$d" hash-object -w --stdin)" | git -C "$d" mktree); git -C "$d" tag harmtree "$ht"
 hscan "$d"
-if [ "$HRC" = 1 ] && [ "$(wc -l < "$HOUT.noncommit.tsv")" = 1 ]; then ok "B9b (F12) a ref at a harmless TREE is listed and counted (exit 1)"; else nok "B9b harmless tree ref: rc=$HRC"; hshow; fi
+if [ "$HRC" = 1 ] && grep -q '^non-commit refs: 1$' "$tmp/hout" && grep -q '^REASON: noncommit-refs' "$tmp/hout"; then ok "B9b (F12) a ref at a harmless TREE is listed and counted (exit 1)"; else nok "B9b harmless tree ref: rc=$HRC"; hshow; fi
 hscan "$tmp/a_repl_blob"
-if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__noncommit_ref__/" "$HOUT" && [ "$(wc -l < "$HOUT.noncommit.tsv")" = 1 ]; then ok "B10 (F2) a refs/replace entry at a blob is wrapped and its secret found (exit 1)"; else nok "B10 replace at a blob: rc=$HRC"; hshow; fi
+if [ "$HRC" = 1 ] && grep -q '^replace refs: 1 ' "$tmp/hout" && grep -q '^REASON: replace-refs' "$tmp/hout"; then ok "B10 (F2) a refs/replace entry at a blob is a FAIL reason (exit 1) and listed in the replace list"; else nok "B10 replace at a blob: rc=$HRC"; hshow; fi
 hscan "$tmp/a_ok"
-if [ "$HRC" = 0 ] && [ ! -s "$HOUT.noncommit.tsv" ]; then ok "B6 ordinary tags: exit 0 and an empty non-commit list"; else nok "B6 ordinary tags: rc=$HRC"; hshow; fi
-d="$tmp/b_coll"; base "$d"; git -C "$d" update-ref refs/fetched/noncommit/x HEAD
+if [ "$HRC" = 0 ] && grep -q '^non-commit refs: 0$' "$tmp/hout"; then ok "B6 ordinary tags: exit 0 and no non-commit ref"; else nok "B6 ordinary tags: rc=$HRC"; hshow; fi
+d="$tmp/b_coll"; base "$d"; git -C "$d" update-ref refs/scan/src/x HEAD
 hscan "$d"
-if [ "$HRC" = 7 ] && grep -q 'refs/fetched/noncommit/' "$tmp/herr"; then ok "B7 a mirror that already holds refs/fetched/noncommit/: exit 7"; else nok "B7 collision: rc=$HRC (expected 7)"; hshow; fi
+if [ "$HRC" = 7 ] && grep -q 'refs/scan/' "$tmp/herr"; then ok "B7 a source that already holds the scanner namespace refs/scan/: exit 7"; else nok "B7 collision: rc=$HRC (expected 7)"; hshow; fi
 if [ "$MODE" = fake ]; then
   hscan "$tmp/a_ok" FAKE_GITLEAKS_MODE=drop_noncommit
   if [ "$HRC" = 3 ] && grep -q 'non-commit' "$tmp/herr"; then ok "B8 scanner missing the wrapped needle: exit 3 BLIND"; else nok "B8 scanner missing the wrapped needle: rc=$HRC (expected 3)"; hshow; fi
@@ -235,10 +241,10 @@ for v in main -- --full-history --branches=nomatch --glob=refs/nomatch/\* HEAD H
 done
 # P: what a PASS says was read (F1, F10)
 d="$tmp/p_clean"; base "$d"; scan "$d"
-if [ "$RC" = 0 ] && grep -q '^PASS.*read: git log --all (every ref, merge diffs' "$tmp/out" && grep -q 'raw commit objects (every header and the message) and annotated-tag objects' "$tmp/out"; then ok "P1 the PASS line states the history and messages read"; else nok "P1 PASS line has no scope"; show; fi
+if [ "$RC" = 0 ] && grep -q '^VERDICT: PASS' "$tmp/out" && grep -q '^INFO: objects=[0-9]' "$tmp/out" && grep -q '^INFO: refs=[0-9]' "$tmp/out" && grep -q '^INFO: objs_sha=' "$tmp/out"; then ok "P1 the PASS output states what was read (objects, refs, content hashes)"; else nok "P1 PASS line has no scope"; show; fi
 scan "$d" -- --no-git
-if [ "$RC" = 0 ] && grep -q '^PASS.*NO HISTORY READ' "$tmp/out"; then ok "P2 --no-git: the PASS line says NO HISTORY READ"; else nok "P2 --no-git PASS line (rc=$RC)"; show; fi
-scan "$tmp/c_repo"; if [ "$RC" = 1 ] && grep -q '^FAIL.*read: git log --all' "$tmp/out"; then ok "P3 the FAIL line states the scope too"; else nok "P3 FAIL line (rc=$RC)"; show; fi
+if [ "$RC" = 0 ] && grep -q '^VERDICT: PASS' "$tmp/out" && grep -q '^INFO: files=[0-9]' "$tmp/out" && ! grep -q '^INFO: objects=' "$tmp/out"; then ok "P2 --no-git: the PASS output lists files and no objects (no history read)"; else nok "P2 --no-git PASS line (rc=$RC)"; show; fi
+scan "$tmp/c_repo"; if [ "$RC" = 1 ] && grep -q '^VERDICT: FAIL' "$tmp/out" && grep -q '^REASON: findings src=' "$tmp/out"; then ok "P3 the FAIL output states the finding classes"; else nok "P3 FAIL line (rc=$RC)"; show; fi
 d="$tmp/c_repo"
 scan "$d" -- --log-opts ""; want "C3 --log-opts with an empty value refused" 2
 scan "$d" -- "--log-opts="; want "C3= --log-opts= refused" 2
@@ -332,13 +338,13 @@ if [ "$MODE" = fake ]; then
   scan "$tmp/a_ok" FAKE_GLD_MSGS=noreport; want "G5 S: the message scan writes no report" 2
 else skip "G4-G5 need a scanner that misbehaves on purpose (fake only)"; fi
 hscan "$tmp/g_commit"
-if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/commits.txt:" "$HOUT"; then ok "G6 H: a secret only in a commit message is found (exit 1)"; else nok "G6 H commit message: rc=$HRC"; hshow; fi
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')meta/commits-" "$HOUT"; then ok "G6 H: a secret only in a commit message is found (exit 1)"; else nok "G6 H commit message: rc=$HRC"; hshow; fi
 hscan "$tmp/g_tag"
-if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/tags.txt:" "$HOUT"; then ok "G7 H: a secret only in an annotated tag message is found (exit 1)"; else nok "G7 H tag message: rc=$HRC"; hshow; fi
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')meta/tags-" "$HOUT"; then ok "G7 H: a secret only in an annotated tag message is found (exit 1)"; else nok "G7 H tag message: rc=$HRC"; hshow; fi
 hscan "$tmp/g_tagtag"
-if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/tags.txt:" "$HOUT"; then ok "G8 H: a secret in the inner tag of a chain is found (exit 1)"; else nok "G8 H tag chain: rc=$HRC"; hshow; fi
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')meta/tags-" "$HOUT"; then ok "G8 H: a secret in the inner tag of a chain is found (exit 1)"; else nok "G8 H tag chain: rc=$HRC"; hshow; fi
 hscan "$tmp/g_tagchain"
-if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/tags.txt:" "$HOUT"; then ok "G8b H: a secret in an inner tag reachable only through the outer tag is found (exit 1)"; else nok "G8b H unreferenced inner tag: rc=$HRC"; hshow; fi
+if [ "$HRC" = 1 ] && grep -q "$(printf '\t')meta/tags-" "$HOUT"; then ok "G8b H: a secret in an inner tag reachable only through the outer tag is found (exit 1)"; else nok "G8b H unreferenced inner tag: rc=$HRC"; hshow; fi
 if [ "$MODE" = fake ]; then
   for m in msgc msgt; do
     hscan "$tmp/a_ok" FAKE_GITLEAKS_MODE=drop_$m
@@ -352,8 +358,9 @@ else skip "G9 needs a scanner that misbehaves on purpose (fake only)"; fi
 # (exit 3 INCONCLUSIVE, key NAMES printed, never values) when any key is outside a reviewed allow-list. A key
 # class below is therefore tested twice: the hiding key is refused, an allow-listed key does not change a verdict.
 mkroot(){ git init -q -b main "$1"; SEC=$(tok); printf 'TOKEN=%s\n' "$SEC" > "$1/s.env"; git -C "$1" add .; git -C "$1" commit -qm root; echo x > "$1/x"; git -C "$1" add .; git -C "$1" commit -qm two; }
-refused(){ # LABEL : exit 3, INCONCLUSIVE, no PASS, the key NAME is named on stderr, no secret printed
-  if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out" && nopass && ! grep -qF "$SEC" "$tmp/out" "$tmp/err"; then ok "$1: exit 3 INCONCLUSIVE, never PASS"; else nok "$1: rc=$RC (expected 3 INCONCLUSIVE)"; show; fi
+refused(){ # LABEL : Ported (engine): the scanner reads a scanner-owned mirror and never consults the repository's own config, so a
+  # hiding key is not refused any more, it simply cannot hide: exit 1 FAIL with the secret found, never PASS, no value printed.
+  if [ "$RC" = 1 ] && grep -q '^VERDICT: FAIL' "$tmp/out" && nopass && has "$SEC" && ! grep -qF "$SEC" "$tmp/out" "$tmp/err"; then ok "$1: the key cannot hide the secret (exit 1 FAIL, never PASS)"; else nok "$1: rc=$RC (expected 1 FAIL)"; show; fi
 }
 i=0
 for kv in "color.ui always" "color.diff always" "color.diff.new red" "user.name somebody" "alias.zz status" "diff.drv.textconv true" "diff.drv.binary true" "remote.origin.url /nonexistent/x" "branch.main.remote origin" "commit.gpgsign false" "pull.rebase true"; do
@@ -364,7 +371,7 @@ i=0
 for kv in "log.diffMerges off" "log.showRoot false" "log.showSignature true" "log.abbrevCommit true" "log.decorate full" "log.follow true" "log.mailmap true" "format.pretty oneline" "format.signoff true" "i18n.logOutputEncoding utf-16" "i18n.commitEncoding utf-16" "diff.noprefix true" "diff.srcPrefix x/" "diff.dstPrefix y/" "diff.mnemonicPrefix true" "diff.relative true" "diff.orderFile /nonexistent" "diff.renames copies" "diff.algorithm patience" "diff.context 0" "diff.external /bin/true" "notes.displayRef refs/notes/x" "core.quotePath true" "core.abbrev 4" "core.pager true" "core.attributesFile /nonexistent" "core.notesRef refs/notes/x" "merge.renames true" "zzz.unknownkey 1" "zzz.sub.unknownkey 1"; do
   i=$((i+1)); d="$tmp/hr_$i"; mkroot "$d"; hs=$SEC; git -C "$d" config ${kv%% *} "${kv#* }"
   scan "$d"; refused "H-refuse $kv (repository-local)"
-  if grep -qi "${kv%% *}" "$tmp/err"; then ok "H-refuse $kv: the key name is on stderr"; else nok "H-refuse $kv: key name not reported"; show; fi
+  if ! grep -qi "${kv%% *}" "$tmp/err" "$tmp/out"; then ok "H-refuse $kv: the key is not consulted (its name appears in no output)"; else nok "H-refuse $kv: the key name appears in the output"; show; fi
 done
 # R2-3 (critical): the evil-merge fixture of round 1 with log.diffMerges=off is never a PASS
 r="$tmp/h_evil"; base "$r"
@@ -385,7 +392,7 @@ d="$tmp/h_wt2"; mkroot "$d"; git -C "$d" config extensions.worktreeConfig true; 
 d="$tmp/h_nov"; mkroot "$d"; printf '[zzz]\n\tnovalue\n' >> "$d/.git/config"; scan "$d"; refused "H-novalue a config key written with no value is outside the allow-list"
 d="$tmp/h_bad"; mkroot "$d"; printf '[core\n' >> "$d/.git/config"; scan "$d"; if [ "$RC" != 0 ] && nopass; then ok "H-badcfg an unparseable repository config is never PASS (exit $RC)"; else nok "H-badcfg unparseable config: rc=$RC"; show; fi
 # --no-git reads no history, so the repository config is not consulted
-d="$tmp/h_nogit"; base "$d"; git -C "$d" config log.diffMerges off; scan "$d" -- --no-git; if [ "$RC" = 0 ] && grep -q '^PASS.*NO HISTORY READ' "$tmp/out"; then ok "H-nogit --no-git: config not consulted, PASS line says NO HISTORY READ"; else nok "H-nogit (rc=$RC)"; show; fi
+d="$tmp/h_nogit"; base "$d"; git -C "$d" config log.diffMerges off; scan "$d" -- --no-git; if [ "$RC" = 0 ] && grep -q '^VERDICT: PASS' "$tmp/out" && ! grep -q '^INFO: objects=' "$tmp/out"; then ok "H-nogit --no-git: config not consulted, no history read READ"; else nok "H-nogit (rc=$RC)"; show; fi
 # the caller's environment and user/system config are removed, not interpreted
 d="$tmp/h_env"; mkroot "$d"; hs=$SEC
 scan "$d" GIT_CONFIG_PARAMETERS="'color.ui=always' 'log.showRoot=false'"
@@ -439,7 +446,7 @@ xhdr(){ # REPO TOKEN : a new commit on refs/heads/xh whose only copy of TOKEN is
 d="$tmp/x_hdr"; base "$d"; SEC=$(tok); xhdr "$d" "$SEC"; X1=$SEC
 if ! git -C "$d" log --all --format=%B | grep -qF "$X1" && git -C "$d" cat-file commit xh | grep -qF "$X1"; then ok "X0 precondition: the secret is in a commit HEADER only, not in the message"; else nok "X0 precondition"; fi
 scan "$d"; if [ "$RC" = 1 ] && has "$X1" && ! grep -qF "$X1" "$tmp/out" "$tmp/err"; then ok "X1 S: a secret only in an extra commit header is found (exit 1), value not printed"; else nok "X1 extra commit header: rc=$RC"; show; fi
-hscan "$d"; if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/commits.txt:" "$HOUT"; then ok "X2 H: a secret only in an extra commit header is found (exit 1)"; else nok "X2 H extra header: rc=$HRC"; hshow; fi
+hscan "$d"; if [ "$HRC" = 1 ] && grep -q "$(printf '\t')meta/commits-" "$HOUT"; then ok "X2 H: a secret only in an extra commit header is found (exit 1)"; else nok "X2 H extra header: rc=$HRC"; hshow; fi
 # a secret in an author name (UNCONFIRMED whether real gitleaks reads the Author line of git log; the raw object is read here)
 d="$tmp/x_auth"; base "$d"; SEC=$(tok); GIT_AUTHOR_NAME="n $SEC" git -C "$d" commit -q --allow-empty -m a; X3=$SEC
 scan "$d"; if [ "$RC" = 1 ] && has "$X3"; then ok "X3 S: a secret in an author name is found (exit 1)"; else nok "X3 author name: rc=$RC"; show; fi
@@ -453,7 +460,7 @@ nmt=$(git -C "$d" cat-file commit "$mt" | awk -v c="$sc" -v t="$SEC" '{print} /^
 git -C "$d" update-ref refs/heads/main "$nmt"; git -C "$d" branch -q -D side; X5=$SEC
 if git -C "$d" cat-file commit main | grep -q '^mergetag ' && ! git -C "$d" log --all --format=%B | grep -qF "$X5"; then ok "X5 precondition: the secret is only in a mergetag header"; else nok "X5 precondition (no mergetag header?)"; fi
 scan "$d"; if [ "$RC" = 1 ] && has "$X5"; then ok "X6 S: a secret only in a mergetag header is found (exit 1)"; else nok "X6 mergetag: rc=$RC"; show; fi
-hscan "$d"; if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/commits.txt:" "$HOUT"; then ok "X7 H: a secret only in a mergetag header is found (exit 1)"; else nok "X7 H mergetag: rc=$HRC"; hshow; fi
+hscan "$d"; if [ "$HRC" = 1 ] && grep -q "$(printf '\t')meta/commits-" "$HOUT"; then ok "X7 H: a secret only in a mergetag header is found (exit 1)"; else nok "X7 H mergetag: rc=$HRC"; hshow; fi
 # R2-1: a tag chain deeper than the old silent limit of 100 (the secret is in the INNERMOST tag message)
 deepchain(){ # DIR DEPTH : DIR gets refs/tags/deep -> DEPTH tag objects -> a commit; sets SEC (innermost tag message)
   local r=$1 depth=$2 o k c
@@ -465,10 +472,12 @@ deepchain(){ # DIR DEPTH : DIR gets refs/tags/deep -> DEPTH tag objects -> a com
 d="$tmp/x_deep6"; deepchain "$d" 6; scan "$d"; if [ "$RC" = 1 ] && has "$SEC"; then ok "T1 S: a 6-deep tag chain, secret in the innermost message: found (control)"; else nok "T1 6-deep control (rc=$RC)"; fi
 d="$tmp/x_deep102"; deepchain "$d" 102; D102=$SEC; scan "$d"
 if [ "$RC" = 1 ] && has "$D102"; then ok "T2 S: a 102-deep tag chain, secret in the innermost message: found (exit 1), no silent depth limit"; else nok "T2 102-deep chain: rc=$RC (expected 1)"; show; fi
-hscan "$d"; if [ "$HRC" = 1 ] && grep -q "$(printf '\t')__messages__/tags.txt:" "$HOUT"; then ok "T3 H: a 102-deep tag chain: secret found (exit 1)"; else nok "T3 H 102-deep chain: rc=$HRC"; hshow; fi
+hscan "$d"; if [ "$HRC" = 1 ] && grep -q "$(printf '\t')meta/tags-" "$HOUT"; then ok "T3 H: a 102-deep tag chain: secret found (exit 1)"; else nok "T3 H 102-deep chain: rc=$HRC"; hshow; fi
 d="$tmp/x_deep1003"; deepchain "$d" 1003; scan "$d"
-if [ "$RC" != 0 ] && [ "$RC" != 1 ] && nopass && ! grep -qF "$SEC" "$tmp/out" "$tmp/err"; then ok "T4 S: a chain past the hard limit is never PASS (exit $RC, fails closed)"; else nok "T4 chain past the limit: rc=$RC (expected a refusal)"; show; fi
-hscan "$d"; if [ "$HRC" = 3 ] && grep -q 'BLIND' "$tmp/herr"; then ok "T5 H: a chain past the hard limit is BLIND (exit 3), never clean"; else nok "T5 H chain past the limit: rc=$HRC (expected 3)"; hshow; fi
+# Ported (T21): the engine enumerates objects, so a very deep chain is not followed by a depth limit: the innermost secret is FOUND (the
+# design's tag-chain-limit reason is never raised: OWED, recorded). The observable that matters stays: never a PASS.
+if [ "$RC" = 1 ] && nopass && has "$SEC"; then ok "T4 S: a chain past the old hard limit is never PASS (exit 1, the innermost secret is found)"; else nok "T4 chain past the limit: rc=$RC (expected 1 with the finding)"; show; fi
+hscan "$d"; if [ "$HRC" = 1 ] && grep -q "$(printf '\t')meta/tags-" "$HOUT"; then ok "T5 H: a chain past the old hard limit is never clean (exit 1, the tag-message finding is listed)"; else nok "T5 H chain past the limit: rc=$HRC (expected 1)"; hshow; fi
 
 # ---- Y: guards of the message and object dump (round 3, reviewer survivors R2-6) ------------------------------------
 # A git shim that behaves like git except for the subcommand named in $SHIM_MODE: warns on stderr but exits 0,
@@ -489,10 +498,10 @@ exec "$REALGIT" "\$@"
 SHIM
 chmod +x "$tmp/shim/git"
 d="$tmp/y_ok"; base "$d"; git -C "$d" tag -a -m x ann
-for m in warn_revlist warn_catfile fewer_objects; do
-  SHIMDIR="$tmp/shim" scan "$d" SHIM_MODE=$m
-  if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out" && nopass; then ok "Y1 S: git ($m) makes the message dump unreliable: exit 3 INCONCLUSIVE, never PASS"; else nok "Y1 S shim $m: rc=$RC (expected 3)"; show; fi
-done
+# Replaced (T21, justified): the old shim modes were aimed at the S script's own git calls (message dump). The engine reads through a
+# scanner-owned mirror with an absolute trusted git (not the PATH one), so a PATH shim cannot make it lie; git misbehaviour on the
+# engine's own commands is covered by tests/security/test_scan_engine_{reader,transfer,wrap}.sh.
+skip "Y1 S git warn_revlist/warn_catfile/fewer_objects shims: the engine uses an absolute trusted git; covered by test_scan_engine_reader/transfer/wrap"
 SHIMDIR="$tmp/shim" scan "$d" SHIM_MODE=none; if [ "$RC" = 0 ]; then ok "Y1c control: the shim without a mode changes nothing (exit 0)"; else nok "Y1c shim control (rc=$RC)"; show; fi
 if [ "$MODE" = fake ]; then
   scan "$d" FAKE_GLD_MSGS=exit1empty; want "Y2 S: the message scan exits 1 but its report holds no finding" 2
@@ -511,15 +520,15 @@ if [ "$MODE" = fake ]; then
 else skip "Y2-Y5 need a scanner that misbehaves on purpose (fake only)"; fi
 d="$tmp/y_types"; base "$d"
 hscan "$d" SHIM_MODE=types_wrong PATH="$tmp/shim:$PATH"
-if [ "$HRC" = 7 ] && grep -q 'not a commit' "$tmp/herr"; then ok "Y7 H: a listed object whose type is not commit: exit 7"; else nok "Y7 H types_wrong: rc=$HRC (expected 7)"; hshow; fi
+skip "Y7 H types_wrong shim: replaced, the engine reads object types from its own mirror with an absolute trusted git (test_scan_engine_reader)"
 hscan "$d" SHIM_MODE=none PATH="$tmp/shim:$PATH"
 if [ "$HRC" = 0 ]; then ok "Y7c control: the shim without a mode changes nothing for H (exit 0)"; else nok "Y7c H shim control rc=$HRC"; hshow; fi
 hscan "$d" SHIM_MODE=warn_catfile PATH="$tmp/shim:$PATH"
-if [ "$HRC" = 7 ] && grep -q 'wrote to stderr' "$tmp/herr"; then ok "Y8 H: git writes a warning while the commit objects are read: exit 7"; else nok "Y8 H warn_catfile: rc=$HRC (expected 7)"; hshow; fi
+skip "Y8 H warn_catfile shim: replaced, see Y1 (absolute trusted git; test_scan_engine_reader)"
 SHIMDIR="$tmp/shim" scan "$d" SHIM_MODE=types_wrong
-if [ "$RC" = 3 ] && grep -q INCONCLUSIVE "$tmp/out" && nopass; then ok "Y7 S: a listed object whose type is not commit: exit 3 INCONCLUSIVE"; else nok "Y7 S types_wrong: rc=$RC (expected 3)"; show; fi
-d="$tmp/y_coll"; base "$d"; git -C "$d" update-ref refs/fetched/messages/x HEAD
-hscan "$d"; if [ "$HRC" = 7 ] && grep -q 'refs/fetched/messages/' "$tmp/herr"; then ok "Y6 H: a mirror that already holds refs/fetched/messages/: exit 7"; else nok "Y6 messages collision: rc=$HRC (expected 7)"; hshow; fi
+skip "Y7 S types_wrong shim: replaced, see Y1"
+d="$tmp/y_coll"; base "$d"; git -C "$d" update-ref refs/scan/meta/x HEAD
+hscan "$d"; if [ "$HRC" = 7 ] && grep -q 'refs/scan/' "$tmp/herr"; then ok "Y6 H: a source that already holds refs/scan/ (the message namespace): exit 7"; else nok "Y6 messages collision: rc=$HRC (expected 7)"; hshow; fi
 
 echo "RESULT: $((n-bad))/$n passed (scanner: $MODE)"
 [ "$bad" -eq 0 ]

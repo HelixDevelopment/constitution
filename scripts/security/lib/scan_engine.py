@@ -1904,10 +1904,13 @@ def acquire(ctx, urls, dest):
         refuse_credential_url(u)
     m = os.path.join(dest, "m.git")
     _acq_git(ctx, ["clone", "-q", "--mirror", "--no-hardlinks", "--", urls[0], m], "clone of remote #1")
+    held0 = _acq_git(ctx, ["-C", m, "for-each-ref", "--format=%(refname)", "refs/scan/", "refs/fetched/needle/"], "listing refs").decode().split()
+    if held0:
+        raise EngineError("internal", "git error: remote #1 already holds a ref in the needle namespace (first: %s)" % held0[0])
     for i, u in enumerate(urls[1:], 1):
         held = _acq_git(ctx, ["-C", m, "for-each-ref", "--format=%(refname)", "refs/fetched/r%d/" % i], "listing refs").decode().split()
         if held:
-            raise EngineError("source-call-error", "the mirror already holds a ref under refs/fetched/r%d/ (first: %s)" % (i, held[0]))
+            raise EngineError("internal", "git error: the mirror already holds a ref under refs/fetched/r%d/ (first: %s): the forced fetch of remote #%d would overwrite it" % (i, held[0], i + 1))
         _acq_git(ctx, ["-C", m, "fetch", "-q", "--no-tags", "--", u, "+refs/heads/*:refs/fetched/r%d/heads/*" % i,
                        "+refs/tags/*:refs/fetched/r%d/tags/*" % i, "+refs/replace/*:refs/fetched/r%d/replace/*" % i],
                  "fetch of remote #%d" % (i + 1))
@@ -2059,6 +2062,10 @@ def parse_args(argv):
 def _emit(o, front):
     code, lines = verdict(o, front)
     sys.stdout.write("\n".join(lines) + "\n")
+    if lines and lines[0] == "VERDICT: ERROR":
+        for l in lines:
+            if l.startswith("DETAIL: "):
+                sys.stderr.write(l[8:] + "\n")
     return code, lines
 
 
@@ -2098,11 +2105,35 @@ def _main_h(opts, urls, env):
         ctx = new_ctx(scratch, budgets)
         wdir = os.path.join(work, "w")
         os.mkdir(wdir, 0o700)
-        mirror = acquire(ctx, urls, work)
+        try:
+            mirror = acquire(ctx, urls, work)
+        except EngineError as e:
+            sys.stderr.write("%s\n" % e.detail)
+            raise
+        if exact and _acq_git(ctx, ["--git-dir=" + mirror, "rev-parse", "--is-shallow-repository"], "shallow check").strip() == b"true":
+            o.add("shallow-source", "source repository is shallow")
+            keys = None
+        rows = _acq_git(ctx, ["--git-dir=" + mirror, "for-each-ref", "--format=%(refname)\t%(objectname)\t%(objecttype)"],
+                        "ref listing").decode("utf-8", "replace").split("\n")
+        reps = [r.split("\t") for r in rows if re.match(r"refs/(fetched/r\d+/)?replace/", r)]
+        nonc = [r for r in rows if r.endswith("\tblob") or r.endswith("\ttree")]
+        fd = os.open(out + ".replace.tsv", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            for r in reps:
+                fh.write("\t".join(r) + "\n")
+        sys.stdout.write("replace refs: %d -> %s.replace.tsv\nnon-commit refs: %d\n" % (len(reps), out, len(nonc)))
+        if reps:
+            o.add("replace-refs", "%d replace ref(s) in the scanned history; ids in %s.replace.tsv" % (len(reps), out))
+        if nonc:
+            o.add("noncommit-refs", "%d ref(s) point straight at a blob or a tree" % len(nonc))
+        if exact:
+            sys.stdout.write("scanner not run (--exact-only)\n")
         if not exact:
-            o = scan_history(ctx, mirror, gl, cfg, wdir, ignore=opts.get("--gitleaks-ignore"),
-                             object_allow=opts.get("--object-allow"),
-                             alt_fail=opts.get("--alternate-findings", "report") == "fail", flag_refs=True)
+            so = scan_history(ctx, mirror, gl, cfg, wdir, ignore=opts.get("--gitleaks-ignore"),
+                              object_allow=opts.get("--object-allow"),
+                              alt_fail=opts.get("--alternate-findings", "report") == "fail")
+            so.reasons = o.reasons + so.reasons
+            o = so
             write_tsv(out, o.groups)
             if test_cfg:
                 o.info["TEST-CONFIG"] = "not valid evidence"
@@ -2110,10 +2141,10 @@ def _main_h(opts, urls, env):
                 o.info["TEST-SCANNER"] = "not valid evidence"
         if keys:
             searched, hits, short, place = keys_pass(ctx, mirror, read_keys_file(keys), out + ".keys.tsv")
-            sys.stderr.write("exact-match: %d variables searched, %d found in a blob -> %s.keys.tsv (names + counts only)\n"
+            sys.stdout.write("exact-match: %d variables searched, %d found in a blob -> %s.keys.tsv (names + counts only)\n"
                              % (searched, hits, out))
-            sys.stderr.write("exact-match note: not searched: %d shorter than 12 characters (%s), %d placeholder (%s)\n"
-                             % (len(short), ",".join(short), len(place), ",".join(place)))
+            sys.stdout.write("exact-match note: not searched: %d shorter than 12 characters (%s), %d placeholder (%s)\n"
+                             % (len(short), ",".join(sorted(short)), len(place), ",".join(sorted(place))))
             if hits:
                 o.add("keys-found", "%d variable(s)" % hits)
     except EngineError as e:
