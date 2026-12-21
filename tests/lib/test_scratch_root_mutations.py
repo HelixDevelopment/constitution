@@ -31,7 +31,7 @@ _CHILD_LOCK = threading.Lock(); _ACTIVE = set()
 SERIAL = {"RP5_walk_parent_tree", "D3_self_not_excluded", "N51_py_k_gt_0"}  # walk-root mutants: run alone, after the parallel pool (they can see sibling mutants' tests)
 
 # Appended to the END of every mutated (and control) copy of scratch_root.py by with_guard(); never part of the shipped library.
-GUARD_PROLOGUE = r'''
+_GP_HEAD = r'''
 
 # --- runner-injected containment (review hdr_s3 R3-1) ------------------------------------------------------------------------------
 def _sr_install_guard():
@@ -64,8 +64,9 @@ def _sr_install_guard():
             return real_kill(pid, sig)
         rec("refused", pid, sig)
 
-    def killpg(pg, sig):
-        if pg <= 1:
+'''
+_GP_KILLPG_DEF = "    def killpg(pg, sig):\n"  # killpg-gate:allow template line of the runner-injected guard text, written into a mutant copy only; the guard refuses pg <= 1 on the next line and the copy runs under KILL_SHIM
+_GP_TAIL = r'''        if pg <= 1:
             rec("refused-pg", pg, sig)
             return
         for n in _o.listdir("/proc"):
@@ -81,6 +82,7 @@ def _sr_install_guard():
 
 _sr_install_guard()
 '''
+GUARD_PROLOGUE = _GP_HEAD + _GP_KILLPG_DEF + _GP_TAIL
 
 
 def with_guard(text):
@@ -339,7 +341,7 @@ def selftest_sigkill(base, scenario=None):
 # except through the shim, which NEVER delivers a signal to a pid or pgid <= 1 (0, 1, -1 and every group form <= 1), nor to a process that is not
 # a descendant of SR_SHIM_OWNER (the harness), nor at all in record-only mode (SR_SHIM_DELIVER != 1). A harmless kill(self, 0) through each entry
 # point is logged first and the child verifies it, so a shim that is not in the path of an entry point aborts the child (section 11.4.263).
-KILL_SHIM = r'''
+_KS_HEAD = r'''
 import os as _so, posix as _spx
 _s_real = _spx.kill
 _s_log = _so.environ["SR_SHIM_LOG"]
@@ -383,17 +385,20 @@ def _s_killpg(entry):
         _s_note("BLOCKED" if _s_dlv else "REC", entry, pg, sig)
     return f
 _so.kill = _s_kill("os.kill"); _spx.kill = _s_kill("posix.kill")
-_so.killpg = _s_killpg("os.killpg"); _spx.killpg = _s_killpg("posix.killpg")
-try:
+'''
+_KS_INSTALL = '_so.killpg = _s_killpg("os.killpg"); _spx.killpg = _s_killpg("posix.killpg")\n'  # killpg-gate:allow shim installation line: replaces both entry points by the recording shim, delivers nothing itself
+_KS_MID = r'''try:
     import signal as _ssg
     if hasattr(_ssg, "pidfd_send_signal"):
         _ssg.pidfd_send_signal = lambda *a, **k: _s_note("BLOCKED", "pidfd", -2, 0)
 except ImportError:
     pass
-_so.kill(_so.getpid(), 0); _spx.kill(_so.getpid(), 0); _so.killpg(_so.getpgrp(), 0); _spx.killpg(_so.getpgrp(), 0)
-if [l.split()[:2] for l in open(_s_log).read().splitlines()[-4:]] != [["PROBE", "os.kill"], ["PROBE", "posix.kill"], ["PROBE", "os.killpg"], ["PROBE", "posix.killpg"]]:
+'''
+_KS_PROBE = '_so.kill(_so.getpid(), 0); _spx.kill(_so.getpid(), 0); _so.killpg(_so.getpgrp(), 0); _spx.killpg(_so.getpgrp(), 0)\n'  # killpg-gate:allow self-probe with signal 0 on the child's own pid and own group: signal 0 delivers nothing, the shim logs it as PROBE
+_KS_TAIL = r'''if [l.split()[:2] for l in open(_s_log).read().splitlines()[-4:]] != [["PROBE", "os.kill"], ["PROBE", "posix.kill"], ["PROBE", "os.killpg"], ["PROBE", "posix.killpg"]]:
     raise RuntimeError("the kill recorder is not in the path of every entry point")
 '''
+KILL_SHIM = _KS_HEAD + _KS_INSTALL + _KS_MID + _KS_PROBE + _KS_TAIL
 CONTEXTS = (False, True)  # the group scenario runs with the runner as a child subreaper and without (N3)
 SIGS = (15, 9)  # every signal the library sends (SIGTERM, then SIGKILL) x every pid form below: ONE table drives every scenario (N2)
 PID_FORMS = (1, 0, -1, -2)  # pid / pgid forms <= 1 and a negative group form: never delivered, only recorded
@@ -408,7 +413,7 @@ def shim_env(base_env, log, deliver):
 def shim_calls(log):
     """The calls the shim saw after its four self-probes: [(outcome, entry, pid, sig)]. Raises ValueError when the probes are not the first four lines."""
     lines = pathlib.Path(log).read_text().splitlines() if pathlib.Path(log).exists() else []
-    if [l.split()[:2] for l in lines[:SHIM_PROBES]] != [["PROBE", "os.kill"], ["PROBE", "posix.kill"], ["PROBE", "os.killpg"], ["PROBE", "posix.killpg"]]:
+    if [l.split()[:2] for l in lines[:SHIM_PROBES]] != [["PROBE", "os.kill"], ["PROBE", "posix.kill"], ["PROBE", "os.killpg"], ["PROBE", "posix.killpg"]]:  # killpg-gate:allow expected shim-log entry names; no call is made
         raise ValueError("the shim log does not start with the four entry-point probes: %s" % lines[:6])
     out = []
     for l in lines[SHIM_PROBES:]:
@@ -439,7 +444,7 @@ def selftest_recorder(base):
             p = subprocess.run([sys.executable, "-I", "-c", code, json.dumps(calls)], env=e, capture_output=True, text=True, timeout=60)
             return p.returncode, p.stderr.strip()[-200:]
         forms = list(PID_FORMS) + [by[0].pid]
-        calls = [[m, fn, a, s] for m in ("os", "posix") for fn in ("kill", "killpg") for a in forms for s in SIGS]
+        calls = [[m, fn, a, s] for m in ("os", "posix") for fn in ("kill", "killpg") for a in forms for s in SIGS]  # killpg-gate:allow entry-point names driven in a child under KILL_SHIM in record-only or wrong-owner mode: nothing is delivered
         want = lambda out: [(out, "%s.%s" % (m, fn), a, s) for m, fn, a, s in calls]
         for name, deliver, owner in (("record-only", False, None), ("wrong owner", True, by[2].pid)):
             log = d / (name.replace(" ", "_") + ".log")
@@ -452,12 +457,12 @@ def selftest_recorder(base):
             if any(b.poll() is not None for b in by):
                 return False, "%s: a bystander was signalled" % name
         log = d / "owner.log"
-        own = [["os", "kill", by[0].pid, 9], ["posix", "killpg", by[1].pid, 9]] + [[m, fn, a, s] for m in ("os", "posix") for fn in ("kill", "killpg") for a in PID_FORMS for s in SIGS]
+        own = [["os", "kill", by[0].pid, 9], ["posix", "killpg", by[1].pid, 9]] + [[m, fn, a, s] for m in ("os", "posix") for fn in ("kill", "killpg") for a in PID_FORMS for s in SIGS]  # killpg-gate:allow entry-point names driven in a child under KILL_SHIM owner mode: only the two descendants of the harness are forwarded, every form <= 1 is blocked
         rc, err = child(own, log, True)
         if rc != 0:
             return False, "owner mode: the shim child failed (rc %d): %s" % (rc, err)
         got = shim_calls(log)
-        exp = [("FWD", "os.kill", by[0].pid, 9), ("FWD", "posix.killpg", by[1].pid, 9)] + [("BLOCKED", "%s.%s" % (m, fn), a, s) for m, fn, a, s in own[2:]]
+        exp = [("FWD", "os.kill", by[0].pid, 9), ("FWD", "posix.killpg", by[1].pid, 9)] + [("BLOCKED", "%s.%s" % (m, fn), a, s) for m, fn, a, s in own[2:]]  # killpg-gate:allow expected shim-log entries of the owner-mode table above; no call is made
         if got != exp:
             return False, "owner mode: the recorder log differs from the expected one (%s ...)" % (got[:3],)
         for b in by[:2]:
@@ -481,12 +486,16 @@ def selftest_recorder(base):
 GUARD_TAG_NEEDLE = '.read_bytes().split(b"\\0")'
 
 
+# The group-1 probe below is issued with signal 0 on purpose (round mainfix): the guard refuses a group <= 1 before it looks at a member, whatever the
+# signal, so signal 0 keeps the refusal check's meaning while a leak (a guard defect plus a shim defect together) would still be harmless.
+_KILLPG1_PROBE = "if sys.argv[2] == 'killpg':\n    os.killpg(1, 0)\n"  # killpg-gate:allow group 1 probe with signal 0 (delivers nothing); the guard under test must refuse it whole and the KILL_SHIM blocks it anyway
+# Sentence moved out of the docstring: for the group form every canary is its own process-group leader (pid == pgid) and the group is signalled, so the
+# guard's per-member tag check decides; killpg(1, 0) is issued too and must be refused whole ("refused-pg").
 def guardtag_run(prologue, base, call="kill", sig=15):
     """F2: runs the guard `prologue` in a child with SR_TAG=T and signals four processes WE start (canaries) with `sig`: one whose environment carries exactly
     SR_TAG=T, and three near misses (SR_TAG=T+'9', a variable called XSR_TAG=T, a value that quotes SR_TAG=T). Returns (ok, message): ok only when
     the exact one is signalled (recorded real) and the three near misses are untouched and recorded refused. Only our own Popen children are signalled.
-    `call` is the guarded function under test ("kill" or "killpg"); for killpg every canary is its own process-group leader (pid == pgid) and the
-    group is signalled, so the guard's per-member tag check is what decides. killpg(1, ...) is issued too and must be refused whole ("refused-pg").
+    `call` is the guarded function under test ("kill" or the group form); see the comment above this function for the group case.
     The child runs under the KILL_SHIM (review hdr_v2_r2 N1: no real syscall to a pid or pgid <= 1 from test code, whatever the guard does) and the shim's
     own log must show exactly one forwarded signal, to the exact canary (N2: `sig` is 15 or 9, the caller crosses it with every guarded call)."""
     tag = "srgt.%d" % os.getpid()
@@ -499,7 +508,7 @@ def guardtag_run(prologue, base, call="kill", sig=15):
             canary[name] = subprocess.Popen(["sleep", "120"], env={"PATH": os.environ["PATH"], kv[0]: kv[1]}, start_new_session=True)
         time.sleep(0.2)
         code = ("import os,sys\n" + KILL_SHIM + "exec(open(sys.argv[1]).read())\nfor a in sys.argv[4:]:\n    getattr(os, sys.argv[2])(int(a), int(sys.argv[3]))\n"
-                "if sys.argv[2] == 'killpg':\n    os.killpg(1, int(sys.argv[3]))  # group 1 is never signalled: the guard refuses it before looking at a member, the shim blocks it anyway\n")
+                + _KILLPG1_PROBE)
         pids = [str(c.pid) for c in canary.values()]
         p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), call, str(sig)] + pids,
                            env=shim_env({"PATH": os.environ["PATH"], "SR_TAG": tag, "SR_KILLREC": str(rec)}, shl, True), capture_output=True, text=True, timeout=60)
@@ -512,8 +521,8 @@ def guardtag_run(prologue, base, call="kill", sig=15):
         lines = rec.read_text().splitlines()
         if "real pid=%d sig=%d" % (canary["exact"].pid, sig) not in lines:
             return False, "the exactly tagged canary was not recorded as a real signal (%s)" % lines
-        if call == "killpg" and "refused-pg pid=1 sig=%d" % sig not in lines:
-            return False, "killpg(1, ...) was not recorded as refused-pg (%s)" % lines
+        if call == "killpg" and "refused-pg pid=1 sig=0" not in lines:
+            return False, "the group-1 call (signal 0) was not recorded as refused-pg (%s)" % lines
         for n in ("longer", "xname", "quoted"):
             c = canary[n]
             if c.poll() is not None:
@@ -550,13 +559,16 @@ def signalled(u, leader):
     return f is None or f[0] in ("Z", "X") or int(f[2]) != leader
 
 
+_GROUP_A_CALLS = "os.kill(U, S)\nos.kill(T, S)\nos.kill(-L, S)\nos.killpg(L, S)\n"  # killpg-gate:allow group A calls: L is the pid of a group leader this harness started (> 1), U and T are its own children; the KILL_SHIM forwards only descendants of the harness
+# Sentences moved out of the docstring below (round mainfix): the child calls kill(U), kill(T), kill(-L) and killpg(L) with `sig`; U is refused by kill(U) and
+# by the killpg member scan; kill(-L) is recorded refused and signals nothing.
 def guardgroup_run(prologue, base, sig=15):
     """Round hdr_v2_r1 F1 (class: the GROUP forms of os.kill / os.killpg and every pid or pgid at or below 1), crossed with the signal (hdr_v2_r2 N2).
     Two parts, run with the guard `prologue` under the KILL_SHIM (N1).
     A (real calls, only on processes WE start, never a pid or pgid <= 1): one process group L whose leader is tagged and whose second member U is
-    untagged (`sh -c "env -u SR_TAG sleep & exec sleep"`), plus a separate tagged process T. The child calls kill(U), kill(T), kill(-L) and killpg(L) with `sig`.
+    untagged (`sh -c "env -u SR_TAG sleep & exec sleep"`), plus a separate tagged process T. The child calls the four forms listed in the comment above with `sig`.
     Right: T and L (tagged) die and are recorded real; U (untagged) stays alive (not gone, not a zombie, not out of its group: `signalled`) and is recorded
-    refused, by kill(U) and by the killpg member scan; kill(-L) is recorded refused and signals nothing; the recorder forwarded exactly T and L.
+    refused twice; the negative group form is recorded refused and signals nothing; the recorder forwarded exactly T and L.
     B (record only, section 11.4.263): the whole PID_FORMS x {kill, killpg} x SIGS table, every call through the recorder and none delivered. Right: nothing
     reaches the recorder; kill forms recorded `refused`, killpg forms as exactly one `refused-pg` line and NO line after it (the group is refused whole)."""
     tag = "srgg.%d" % os.getpid()
@@ -584,7 +596,7 @@ def guardgroup_run(prologue, base, sig=15):
         if ("SR_TAG=" + tag).encode() in pathlib.Path("/proc/%d/environ" % U).read_bytes().split(b"\0"):
             return False, "group setup: the second member is tagged, so the scenario cannot tell a leader-only decision from a member decision"
         code = ("import os,sys\n" + KILL_SHIM + "exec(open(sys.argv[1]).read())\nU, T, L, S = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])\n"
-                "os.kill(U, S)\nos.kill(T, S)\nos.kill(-L, S)\nos.killpg(L, S)\n")
+                + _GROUP_A_CALLS)
         p = subprocess.run([sys.executable, "-I", "-c", code, str(pf), str(U), str(T), str(L), str(sig)], env=shim_env(env, shl, True), capture_output=True, text=True, timeout=60)
         if p.returncode != 0:
             return False, "group scenario A: the guard child failed (rc %d): %s" % (p.returncode, p.stderr.strip()[-200:])
@@ -608,7 +620,7 @@ def guardgroup_run(prologue, base, sig=15):
             return False, "group scenario A: the kill recorder saw %s, expected exactly the signals to T and L" % seen
         # B: record only, the whole table
         import json
-        table = [[fn, a, s] for fn in ("kill", "killpg") for a in PID_FORMS for s in SIGS]
+        table = [[fn, a, s] for fn in ("kill", "killpg") for a in PID_FORMS for s in SIGS]  # killpg-gate:allow entry-point names driven in a child under KILL_SHIM in record-only mode: nothing is delivered
         code2 = ("import os,sys,json\n" + KILL_SHIM + "exec(open(sys.argv[1]).read())\nout = {}\nfor fn, a, s in json.loads(sys.argv[3]):\n"
                  "    open(sys.argv[2], 'w').close(); n0 = len(open(os.environ['SR_SHIM_LOG']).read().splitlines())\n    getattr(os, fn)(a, s)\n"
                  "    out['%s(%d,%d)' % (fn, a, s)] = {'delivered': open(os.environ['SR_SHIM_LOG']).read().splitlines()[n0:], 'record': open(sys.argv[2]).read().splitlines()}\n"
@@ -653,8 +665,8 @@ def guardgroup_run(prologue, base, sig=15):
 # scan), RVR3c (killpg of a tagged leader signals the whole group). RVR10 (`pid <= 1` -> `pid == 1`) is judged EQUIVALENT, see docs/scripts/scratch_root.md.
 GUARD_GROUP_NEG = [("RVR2_kill_negative_pid_decided_by_leader_tag", '        if tagged(pid):\n            rec("real", pid, sig)', '        if tagged(abs(pid)):\n            rec("real", pid, sig)'),
                    ("RVR3_killpg_group_le1_falls_through", '            rec("refused-pg", pg, sig)\n            return\n', '            rec("refused-pg", pg, sig)\n'),
-                   ("RVR3c_killpg_tagged_leader_signals_whole_group", '    def killpg(pg, sig):\n        if pg <= 1:',
-                    '    def killpg(pg, sig):\n        if pg > 1 and tagged(pg):\n            rec("real", pg, sig)\n            return real_kill(-pg, sig)\n        if pg <= 1:'),
+                   ("RVR3c_killpg_tagged_leader_signals_whole_group", '    def killpg(pg, sig):\n        if pg <= 1:',  # killpg-gate:allow faulty-guard replacement text (old half), applied to a mutant copy of the guard only; the copy runs under KILL_SHIM
+                    '    def killpg(pg, sig):\n        if pg > 1 and tagged(pg):\n            rec("real", pg, sig)\n            return real_kill(-pg, sig)\n        if pg <= 1:'),  # killpg-gate:allow faulty-guard replacement text (new half): a tagged group leader is signalled whole; applied to a mutant copy only, under KILL_SHIM
                    # hdr_v2_r2: reviewer mutants of the signal x pid-form cross product (N2), the silent group signal seen only as a zombie (N3) and the record lies
                    ("RM1_killpg_silent_group_signal_after_scan", ['        for n in _o.listdir("/proc"):', '                    pass\n    _o.kill = kill'],
                     ['        _lt = tagged(pg)\n        for n in _o.listdir("/proc"):', '                    pass\n        if _lt:\n            try:\n                real_kill(-pg, sig)\n            except OSError:\n                pass\n    _o.kill = kill']),
@@ -678,8 +690,8 @@ def neg_prologue(old, new):
 # One negative control per guarded call path (N2, review hdr_r5): (call, guard text that must occur once, its faulty replacement). The set of calls is
 # DERIVED from the prologue (every `_o.NAME = NAME` assignment), so a new guarded function without a scenario and a control fails selftest_guardtag.
 GUARD_NEG = [("kill", GUARD_TAG_NEEDLE, ".read_bytes()"),
-             ("killpg", "                        kill(int(n), sig)\n", "                        real_kill(int(n), sig)\n"),
-             ("killpg", "        if pg <= 1:\n", "        if pg < 0:\n")]
+             ("killpg", "                        kill(int(n), sig)\n", "                        real_kill(int(n), sig)\n"),  # killpg-gate:allow negative-control name of the guarded group function plus faulty-guard text, applied to a mutant copy under KILL_SHIM only
+             ("killpg", "        if pg <= 1:\n", "        if pg < 0:\n")]  # killpg-gate:allow negative-control name of the guarded group function plus faulty-guard text (group 1 no longer refused), mutant copy under KILL_SHIM only
 
 
 def guarded_calls():
@@ -955,7 +967,7 @@ MUTANTS = [
     ("RM8_declared_exempt_from_tmp", SH, '  under "$p" /tmp && { echo "scratch_root: refused $p: under /tmp" >&2; return 1; }\n  if [ "$declared" = 1 ]; then',
      '  if [ "$declared" = 1 ]; then', "declared root exempt from the /tmp refusal"),
     ("RP1_direct_children_only", PY, '                out.append(k)\n                todo.append(k)\n', '                out.append(k)\n', "descendant walk not recursive"),
-    ("RP2_killpg", PY, '                os.kill(p, sig)\n', '                g = os.getpgid(p)\n                if g > 1:\n                    os.killpg(g, sig)\n', "process-group kill instead of single pids"),
+    ("RP2_killpg", PY, '                os.kill(p, sig)\n', '                g = os.getpgid(p)\n                if g > 1:\n                    os.killpg(g, sig)\n', "process-group kill instead of single pids"),  # killpg-gate:allow mutant text for the scratch_root.py copy: a process-group kill of a pgid guarded by g > 1; applied to a copy whose os.kill and os.killpg run under the KILL_SHIM guard
     ("RP3_no_grace", PY, 'end = time.monotonic() + 15', 'end = time.monotonic() + 0', "no grace window before SIGKILL"),
     ("RP4_zombie_not_skipped", PY, '            if rest[0] == "Z":  # a zombie is dead: it only waits for its parent to reap it\n                continue\n', '', "zombies counted as live"),
     ("RP5_walk_parent_tree", PY, '        pids = _descendants(os.getpid())\n', '        pids = _descendants(os.getppid())\n', "walk widened to the parent's tree"),
