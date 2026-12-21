@@ -285,9 +285,19 @@ census_case C2r4b2 0 "$D" "PASS"   # boundary: an extensionless file without exe
 census_case C2r4c 1 "$(fx r4c scripts/x.weird "$(printf 'whatever')")" "unclassified"
 # CON-PENDING-GIT-ENV-CLASS: captured-evidence extensions (.meta .headers .raw .http .head .norm .done .policy .TEMPLATE .in .mutants)
 # are data when the file is not executable (RED before: unclassified, exit 1); an EXECUTABLE file of such a name is still judged.
-for _x in meta headers raw http head norm done policy TEMPLATE in mutants; do
+for _x in meta headers raw http head norm done policy TEMPLATE in old new; do
     census_case "C2dx_$_x" 0 "$(fx "dx_$_x" "docs/qa/r/a.$_x" "$(printf 'HTTP/1.1 200 OK')")" "unclassified=0 "
+    # round 2 (review F1): a shebang file of such a name is judged, not data; outside the evidence roots it is unclassified
+    census_case "C2dxs_$_x" 1 "$(fx "dxs_$_x" "docs/qa/r/a.$_x" "$(printf '#!/bin/sh\ngit init -q x')")" "UNSCRUBBED docs/qa/r/a.$_x"
+    census_case "C2dxo_$_x" 1 "$(fx "dxo_$_x" "tools/a.$_x" "$(printf 'HTTP/1.1 200 OK')")" "unclassified"
 done
+# `.mutants` is shell (sourced by tests/testing/test_pi_frontmatter_writer.sh): judged, never data
+census_case C2dxm 1 "$(fx dxm tests/t/a.mutants "$(printf 'git init -q x')")" "UNSCRUBBED tests/t/a.mutants"
+census_case C2dxm2 0 "$(fx dxm2 tests/t/a.mutants "$(printf 'M1 sed s/a/b/')")" "unclassified=0 "
+# the three empty stray root files are accepted by exact path and empty content only
+census_case C2dxn1 0 "$(fx dxn1 paired_red.norm "")" "unclassified=0 "
+census_case C2dxn2 1 "$(fx dxn2 paired_red.norm "$(printf 'x')")" "unclassified"
+census_case C2dxn3 1 "$(fx dxn3 other_red.norm "")" "unclassified"
 D="$(fx dxe docs/qa/r/b.http "$(printf '#!/bin/sh\ngit init -q x')")"
 chmod +x "$D/docs/qa/r/b.http" && gitc "$D" update-index --chmod=+x docs/qa/r/b.http || setup_bug "chmod dxe"
 census_case C2dxe 1 "$D" "UNSCRUBBED docs/qa/r/b.http"

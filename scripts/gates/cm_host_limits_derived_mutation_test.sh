@@ -417,7 +417,7 @@ run_cases() { # run_cases <gate-dir> -> exit codes of G1..G40 (G5 and G36 have m
   for a in --root --baseline --base-ref; do timeout 20 bash "$g" "$a" >/dev/null 2>&1; o="$o $?"; done   # host-limit: test-fixture hang bound of the F5 probe
   timeout 20 bash "$g" --root "" >/dev/null 2>&1; o="$o $?"   # host-limit: test-fixture hang bound of the F5 probe
   GIT_DIR="$sb/f35/.git" bash "$g" --root "$sb/f33" >/dev/null 2>&1; o="$o $?"   # G37
-  GIT_DIR="$sb/f38/.git" GIT_INDEX_FILE="$sb/f38/.git/index" python3 "$1/scripts/host_limits/scan_host_literals.py" \
+  GIT_DIR="$sb/f38/.git" GIT_INDEX_FILE="$sb/f38/.git/index" GIT_CONFIG_PARAMETERS="'index.threads'='abc'" python3 "$1/scripts/host_limits/scan_host_literals.py" \
     --gate --root "$sb/f1" --baseline "$sb/empty.tsv" >/dev/null 2>&1; o="$o $?"   # G38
   r --root "$sb/f39" --baseline "$sb/empty.tsv"                                  # G39
   r --root "$sb/f40" --baseline "$sb/empty.tsv"                                  # G40

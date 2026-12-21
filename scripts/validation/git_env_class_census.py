@@ -356,9 +356,17 @@ DATA_EXT = ("md", "txt", "json", "jsonl", "tsv", "yaml", "yml", "lock", "html", 
             "cfg", "ini", "svg", "png", "sum", "mod", "sql", "log", "out", "err", "diff", "patch", "template", "tmpl",
             "example", "list", "sha256", "config", "conf", "css", "roster", "mdy", "summary", "service", "timer",
             "precheck-evidence", "canon", "xml", "rst", "gif", "jpg", "jpeg", "ico", "pub", "asc", "bundle", "gz", "tar", "zip",
-            # CON-PENDING-GIT-ENV-CLASS: captured evidence (HTTP captures, grep heads, normalised outputs, done markers), a policy
-            # list, a `.TEMPLATE` placeholder, systemd `.in` templates and a mutant table; none is executable or has a shebang
-            "meta", "headers", "raw", "http", "head", "norm", "done", "policy", "TEMPLATE", "in", "mutants")
+            )
+# CON-PENDING-GIT-ENV-CLASS (round 2, review F1): captured-evidence extensions are NOT blanket data extensions (the R11-C
+# rule below applies to them too). A file with one of these extensions is data only when it is not executable, line 1 is not
+# a shebang, and it lies under an observed evidence root; anywhere else (or with a shebang) it stays UNCLASSIFIED / judged.
+# `.mutants` is shell (sourced by tests/testing/test_pi_frontmatter_writer.sh), see lang_of.
+SCOPED_DATA_EXT = ("meta", "headers", "raw", "http", "head", "norm", "done", "policy", "TEMPLATE", "in", "old", "new")
+SCOPED_DATA_ROOTS = ("docs/qa/", "docs/findings/", "docs/context/", "scripts/jev/systemd/",
+                     "scripts/gates/cm_exported_doc_visually_validated_mutants/")
+# three EMPTY stray files at the repository root (auto-commit 53807a3d, OWED F12 in docs/qa/gates_main_7d2677ed_2026-12-09/
+# README.md); exact paths, empty content only (removal is its own item, CON-PENDING-GIT-ENV-STRAY-NORM)
+STRAY_EMPTY_PATHS = ("paired_red.norm", "paired_run1.norm", "paired_run2.norm")
 # Jev round 12 (review of a1eeb0d7, R11-C): `.rc` and `.ls` are NOT data extensions. A blanket extension rule made every
 # non-executable `*.rc` / `*.ls` file data, so a file of that name holding git writes was no longer counted. A file with
 # one of these extensions is data only when it is not executable, lies under docs/qa/, and its WHOLE content has the
@@ -370,7 +378,12 @@ LS_LINE = re.compile(r"^[-dlcbpsD][rwxsStT-]{9}[.+@]?\s+\d+\s+\S+\s+\S+\s+\d+\s+
 
 
 def shaped_data(path, ext, text, executable):
-    """True when an `.rc` / `.ls` file is a captured evidence record of the declared shape (see the note above)."""
+    """True when an `.rc` / `.ls` file is a captured evidence record of the declared shape (see the note above), or a
+    scoped captured-evidence extension (SCOPED_DATA_EXT) in its observed place without a shebang."""
+    if ext in SCOPED_DATA_EXT:
+        if executable or text.startswith("#!"):
+            return False
+        return path.startswith(SCOPED_DATA_ROOTS) or (path in STRAY_EMPTY_PATHS and text.strip() == "")
     if executable or ext not in ("rc", "ls") or not path.startswith("docs/qa/"):
         return False
     # round 12: a listing line may carry any file name (`\S.*$`), so a record that names git is never data by shape.
@@ -399,7 +412,7 @@ def lang_of(path, head, executable=False):
     Round 4 (R4-1): `.zsh`/`.ksh` are shell, `.fish`, Makefiles and other script extensions are code of their own
     language, and a tracked file with the executable bit and no shebang is shell (the kernel refuses it with
     ENOEXEC and the calling shell runs it as a shell script)."""
-    if path.endswith((".sh", ".bash", ".zsh", ".ksh")):
+    if path.endswith((".sh", ".bash", ".zsh", ".ksh", ".mutants")):
         return "sh"
     base = path.rsplit("/", 1)[-1]
     if base in ("Makefile", "makefile", "GNUmakefile") or path.endswith(".mk"):
