@@ -7,6 +7,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 . "$here/scripts/lib/safe_rm.sh" || exit 2
 . "$here/tests/security/lib/real_gitleaks.sh" || exit 2
+bash "$here/tests/security/lib/real_gitleaks.sh" || exit 2  # the harness library also loads on its own (defines functions only)
 bin="$(real_gitleaks_path 2>/dev/null)" || bin=""
 T="$(mktemp -d)"; trap 'safe_rm_rf "${T:?}"' EXIT
 SCAN_ENGINE_GITLEAKS="$bin" timeout -s KILL 1500 python3 -I "$here/tests/security/lib/cli_matrix.py" "$here" "$T" ${1:+"$1"}
