@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 23
-**Last modified:** 2026-12-21T07:44:51Z
+**Revision:** 24
+**Last modified:** 2026-12-21T11:24:55Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**41 documents.** (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
+**59 documents.** (Counted 2026-12-21 after merging `main` d15431ca into the id-allocator vehicle and adding the round-9 document: 60 `.md` files minus this index; each is linked below. The older counts that follow are the history of the main-branch counts.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
 
 | Document | What it holds |
 | --- | --- |
@@ -39,6 +39,7 @@ nothing here is invented (§11.4.6).
 | [id_allocator, decision-point inventory: every place that can hand out an id something else holds (CON-2001)](id_allocator_decision_points.md) | Every decision point of the allocator that can give out a held id, with the test that proves it and the registered mutant that makes it wrong (round 5 of v2). |
 | [id_allocator, answer to review s4 of the structural replacement v2 (CON-2001)](id_allocator_review_s4_fixes.md) | Answers to the s4 review findings of structural replacement v2. |
 | [id_allocator slice 4a, round 6 (round 1 of the third cap): follow-ups](id_allocator_slice4a_round6_followups.md) | Non-blocking follow-ups of round 6. |
+| [id_allocator slice 4a, round 9 (fix round past the third cap): R8 findings and what was done](id_allocator_slice4a_round9_followups.md) | R8-3 fixed in the shadow and the production scan (pass-level listing check), R8-1 and R8-2 pinned by tests and mutants; limits R9-L1 to R9-L3 recorded. |
 | [id_allocator, follow-ups of review rounds 2 to 5 of v2 (CON-2001)](id_allocator_followups.md) | Non-blocking findings N1 to N10 not fixed in the vehicle; each is UNFILED - owed and must become a tracked item after the allocator lands. |
 | [Id collisions CON-2021..CON-2026 and the stale "next free CON-2021" (UNFILED - owed)](id_collisions_con_2021_2026.md) | Six ids minted twice by two branches after the allocator was written, plus CON-047/381/624/652; to be linked, never renumbered, once the allocator lands. |
 | [Pay-as-you-go default-tier remediation — `CM-PAYG-DEFAULT-CHEAP-TIER` (§11.4.301)](payg_remediation.md) | `scripts/gates/cm_payg_default_cheap_tier.sh` reports 32 of the 70 provider aliases defaulting to a forbidden expensive tier and 6 more untierable, after 7 aliases were cleared by endpoint evidence; every remaining alias has an operator command. |

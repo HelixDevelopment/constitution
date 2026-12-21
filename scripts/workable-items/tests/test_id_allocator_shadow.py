@@ -90,6 +90,14 @@ class _Common:
     def setUp(self):
         self._td = tempfile.TemporaryDirectory(prefix="idalloc-test-")
         self.r = Repo(self._td.name, self.FMT)
+        # R8-3: the pass-level listing check of git_state_tips_table is off by default, so every test of a reader's OWN mechanism (its re-walk,
+        # its `lost`, its rows) is judged without the redundant net under it (a mutant of one mechanism must not be killed, or hidden, by another).
+        # The tests of the pass-level check turn it on with self.pass_check_on().
+        self._real_listing_diff = self.r.m._listing_diff
+        self.r.m._listing_diff = lambda a, b: ""
+
+    def pass_check_on(self):
+        self.r.m._listing_diff = self._real_listing_diff
 
     def tearDown(self):
         self._td.cleanup()
@@ -898,6 +906,7 @@ class _Common:
         X is moved into AAA_X and mytool/b is emptied (both new inodes, names unchanged, nothing vanishes). Each reader's own re-walk is
         quiet and the plan names are equal; only a pass-level check over ALL readers sees that a file read earlier has changed. AAA_X
         holds X at the end, so X is in use and the scan must return it (or be BLIND, never free)."""
+        self.pass_check_on()
         m, run = self._table()
         x, y = self.r.orphan(), self.r.orphan()
         aaa = self.r.put("AAA_X", y + "\n")
@@ -960,6 +969,50 @@ class _Common:
         if got is not None:
             self.assertIn(x, got)
 
+    def test_production_scan_keeps_the_names_of_an_earlier_pass(self):
+        """R2-1 for the scan in production: pass 1 reads X from mytool/a and then a file appears (the listing changed: pass 2 runs); the file
+        holding X is gone before pass 2 reads it: X stays a tip (the union of every pass)."""
+        m = self.r.m
+        common = m._git_path(self.r.top, "--git-common-dir", "common directory")
+        sha = self.r.orphan()
+        self.r.put("mytool/a", sha + "\n")
+        real, seen = m._git_dir_names, []
+
+        def spy(top, gd):
+            if gd != self.r.gd:
+                return real(top, gd)
+            seen.append(1)
+            if len(seen) == 1:
+                out = real(top, gd)
+                self.r.put("mytool/z", "unrelated\n")
+                return out
+            if os.path.exists(os.path.join(gd, "mytool/a")):
+                os.unlink(os.path.join(gd, "mytool/a"))
+            return real(top, gd)
+        m._git_dir_names = spy
+        got = m.git_state_tips(self.r.top, common, self.r.gd, m.Scan(prefix="CON"))
+        self.assertGreaterEqual(len(seen), 2, "precondition: a second pass ran")
+        self.assertIn(sha, got)
+
+    def test_production_scan_runs_again_when_a_listing_could_not_be_taken(self):
+        """A listing that lost an entry while it was taken (None) is no state of the directory: two such listings are not 'equal', another pass
+        runs (pins: None == None accepted as agreement)."""
+        m = self.r.m
+        common = m._git_path(self.r.top, "--git-common-dir", "common directory")
+        real_l, real_n, st = m._pass_listing, m._git_dir_names, {"l": 0, "n": 0}
+
+        def spy_l(d):
+            st["l"] += 1
+            return None if (st["l"] <= 2 and d == self.r.gd) else real_l(d)
+
+        def spy_n(top, gd):
+            if gd == self.r.gd:
+                st["n"] += 1
+            return real_n(top, gd)
+        m._pass_listing, m._git_dir_names = spy_l, spy_n
+        m.git_state_tips(self.r.top, common, self.r.gd, m.Scan(prefix="CON"))
+        self.assertGreaterEqual(st["n"], 2, "the pass whose listings were both None was run again")
+
     def test_the_reader_goes_on_after_a_planned_file_vanished(self):
         """R8-1 (reviewer mutant BRK: `break` after a lost file in _read_text_files): mytool/a is deleted right before the generic reader's
         first walk (lost), mytool/b holds X. The same walk still reads mytool/b: what an earlier pass read stays read (the union, R2-1),
@@ -990,6 +1043,7 @@ class _Common:
     def test_a_move_after_a_vanish_in_an_earlier_pass_is_found(self):
         """R8-1 scenario (reviewer probe, mode vanish): pass 1 loses mytool/a and reads mytool/b = X; in pass 2 X is moved from mytool/b into the
         already-read AAA_X. Result check (the union and the pass-level check both lead to X)."""
+        self.pass_check_on()
         m, run = self._table()
         x, y, z = self.r.orphan(), self.r.orphan(), self.r.orphan()
         aaa = self.r.put("AAA_X", y + "\n")
@@ -1136,7 +1190,7 @@ class _Common:
             "rec.lost.append(rel)",
             "c[\"acc\"] |= _root_file(c[\"top\"], c[\"d\"], name, c[\"lost\"])[0]",
             "c[\"lost\"].extend(getattr(rec, \"lost\", ()))",
-            "ctx = [{\"top\": top, \"d\": d, \"fmt\": fmt, \"supported\": supported, \"plan\": plan_of(d), \"own\": own, \"acc\": set(), \"cand\": set(), \"lost\": []} for d in dirs]",
+            "ctx.append({\"top\": top, \"d\": d, \"fmt\": fmt, \"supported\": supported, \"plan\": plan, \"listing\": listing, \"own\": own, \"acc\": set(), \"cand\": set(), \"lost\": []})",
             "if c[\"lost\"]:",
             "why = f\"{show(c['d'])}: a planned file vanished while it was read ({', '.join(sorted(set(c['lost']))[:3])})\"",
         ]

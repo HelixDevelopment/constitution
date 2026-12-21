@@ -461,7 +461,13 @@ class Churn(unittest.TestCase):
         for t in th:
             t.start()
         try:
-            runs = [self.fx.tool("next") for _ in range(12)]
+            runs = []
+            for _ in range(12):
+                for _try in range(3):   # R8-N1: under host load the real writers can outpace the scan's passes (BLIND "keeps changing", the safe answer): the scan is asked again, up to 3 times; a run that is BLIND three times in a row, or any other failure, still fails the test
+                    r = self.fx.tool("next")
+                    if r.returncode == 0 or "keeps changing" not in r.stderr:
+                        break
+                runs.append(r)
         finally:
             stop.set()
             for t in th:

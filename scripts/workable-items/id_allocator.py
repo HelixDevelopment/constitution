@@ -1688,27 +1688,85 @@ def _root_listing_tips(top: str, d: str, fmt: bytes, names: list) -> set:
     return listed
 
 
+def _pass_listing(d: str):
+    """Every entry of one git directory with its identity (path, kind, size, mtime_ns, inode, ctime_ns, device), the places no reader reads
+    left out (objects/, modules/, worktrees/, lfs/, pack-class files, the tool's own cache): the rows the pass-level check compares (R8-3).
+    None when an entry vanished while it was listed (the listing is not a state of the directory)."""
+    rec = _Rec(d)
+    stack = [d]
+    while stack:
+        base = stack.pop()
+        try:
+            with os.scandir(base) as it:
+                entries = sorted(it, key=lambda e: e.name)
+        except _VANISHED:
+            return None
+        except OSError as e:
+            raise Blind(f"the git directory {show(base)} cannot be listed ({e.strerror})") from e
+        for ent in entries:
+            if base == d and ent.name in _PASS_SKIP_TOP:
+                continue
+            if ent.name.endswith(_WALK_SKIP_SUFFIX):
+                continue
+            full = os.path.join(base, ent.name)
+            try:
+                st = os.lstat(full)
+            except _VANISHED:
+                return None
+            except OSError as e:
+                raise Blind(f"{show(full)} cannot be read ({e.strerror})") from e
+            rec.add(full, st)
+            if stat.S_ISDIR(st.st_mode):
+                stack.append(full)
+    return rec.listing()
+
+
+_PASS_SKIP_TOP = frozenset({"objects", "modules", "worktrees", "lfs"})
+
+
 def git_state_tips(top: str, common: str, gitdir: str, scan: "Scan | None" = None, own: "tuple[str, str] | None" = None) -> set:
     """The commits named by the root refs of this worktree, of every registration and of the common
     directory (both readers above), and by every reflog (reflog_tips); BLIND while a rebase, `git am`, a
-    cherry-pick/revert sequence or a notes merge is in progress in any of them."""
-    fmt, supported = _ref_format_supported(top)
+    cherry-pick/revert sequence or a notes merge is in progress in any of them.
+    The readers run as one PASS; a listing of every git directory taken before and after the pass must agree (R8-3: a content moved
+    from a file one reader reads later into a file another reader read earlier changes no name and no reader notices it). A
+    pass that saw a change is run again, the names of every pass are kept, and four such passes in a row are BLIND."""
     tips: set = set()
-    for d in [gitdir] + _other_worktree_dirs(common, gitdir):
-        for name in IN_PROGRESS:
-            if os.path.lexists(os.path.join(d, name)):
-                raise Blind(f"a rebase, `git am`, cherry-pick/revert sequence or notes merge is in progress ({show(os.path.join(d, name))}): "
-                            "the commits it holds are not read; finish or abort it (`git rebase --continue` or --abort, "
-                            "`git cherry-pick --abort`, `git notes merge --abort`), then retry")
-        names = _root_ref_files(d)
-        for name in names:
-            got, _ = _root_file(top, d, name)
-            tips |= got
-        tips |= _git_dir_names(top, d)
-        if supported:
-            tips |= _root_listing_tips(top, d, fmt, names)
-    tips |= reflog_tips(top, common, gitdir, scan, own)
-    return tips | _non_first_parents(top, tips)
+    why = ""
+    for _attempt in range(4):
+        fmt, supported = _ref_format_supported(top)
+        dirs = [gitdir] + _other_worktree_dirs(common, gitdir)
+        before = [_pass_listing(d) for d in dirs]
+        pass_scan = Scan(prefix=scan.prefix) if scan is not None else None
+        pass_tips: set = set()
+        for d in dirs:
+            for name in IN_PROGRESS:
+                if os.path.lexists(os.path.join(d, name)):
+                    raise Blind(f"a rebase, `git am`, cherry-pick/revert sequence or notes merge is in progress ({show(os.path.join(d, name))}): "
+                                "the commits it holds are not read; finish or abort it (`git rebase --continue` or --abort, "
+                                "`git cherry-pick --abort`, `git notes merge --abort`), then retry")
+            names = _root_ref_files(d)
+            for name in names:
+                got, _ = _root_file(top, d, name)
+                pass_tips |= got
+            pass_tips |= _git_dir_names(top, d)
+            if supported:
+                pass_tips |= _root_listing_tips(top, d, fmt, names)
+        pass_tips |= reflog_tips(top, common, gitdir, pass_scan, own)
+        tips |= pass_tips
+        after = [_pass_listing(d) for d in _dirs_now(common, gitdir)]
+        if None not in before and before == after:
+            if scan is not None:
+                for k, v in pass_scan.sources.items():
+                    scan.count(k, v)
+            return tips | _non_first_parents(top, tips)
+        why = "a git directory was listed differently before and after the pass"
+    raise Blind("the git directory keeps changing while it is read (a file read earlier changed or a registration came or went in four "
+                f"passes in a row; {why}): retry when no git command is running")
+
+
+def _dirs_now(common: str, gitdir: str) -> list:
+    return [gitdir] + _other_worktree_dirs(common, gitdir)
 
 
 _PLACES = None
