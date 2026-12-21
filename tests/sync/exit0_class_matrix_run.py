@@ -111,12 +111,13 @@ def run_cell(cell, scratch):
                 return res
         # B1 / B2: the harness produced the intended write
         old_out = cell["out"] in ("old-left", "old-back-before-write")
-        want_w1 = not old_out
-        if cell["hide"] not in C.SPARSE and any(v != want_w1 for v in w1.values()) and cell["out"] != "target-missing":
-            if not (old_out and cell["op"] in ("rm-f", "rm-x", "rm-l") and all(w1.values()) is False):
-                if any(v != want_w1 for v in w1.values()):
-                    res["class"], res["notes"] = "BLIND", ["B1 W1 %s expected %s" % (w1, want_w1)]
-                    return res
+        # B1: the harness produced the intended write. old-left / old-back: at least one path must NOT be what git would write (the
+        # old leaf is still there); every other out: every path is the reference state (the hook acts only after).
+        if cell["hide"] not in C.SPARSE and cell["out"] != "target-missing":
+            bad_b1 = (not any(v is False for v in w1.values())) if old_out else any(v is False for v in w1.values())
+            if bad_b1:
+                res["class"], res["notes"] = "BLIND", ["B1 W1 %s expected %s" % (w1, "some False" if old_out else "all True")]
+                return res
         res_g = E.GitResult(True, 0, "", "", None)
         back = r.run(d, E.CHANGED_ARGS, ok=(0,), final=True)
         recs, _clean = E.changed_tracked_records(back.out)
@@ -150,8 +151,10 @@ def run_cell(cell, scratch):
         # verdict class
         er = C.er_entry(cell)
         exp_done = all(w2.values())
-        if er is not None and er[1] in ("done", "not-done", "failed"):
+        if er is not None and er[1] in ("done", "not-done", "failed", "unsettled"):
             exp_done = er[1] == "done"
+            if er[1] == "unsettled" and tbl["verdict"] != "unsettled" and not settled:
+                res["class"], res["notes"] = "LABEL", ["ER pins unsettled, engine %s" % tbl["verdict"]]
         res["expected"], res["er"] = "done" if exp_done else "not-done", er[0] if er else None
         if settled and not exp_done:
             res["class"], res["notes"] = "FALSE-DONE", ["expected not-done (%s)" % (er[0] if er else "W2")]

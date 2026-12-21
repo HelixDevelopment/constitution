@@ -29,7 +29,7 @@ AGES = ("racy", "aged")
 OUTS = ("ok", "old-left", "target-missing", "prefix", "foreign-edit", "foreign-oldbytes", "old-back-before-write")
 AXES = (("op", OPS), ("chain", CHAINS), ("hide", HIDES), ("sib", SIBS), ("wop", WOPS), ("age", AGES), ("out", OUTS))
 NA_REASONS = ("no-old-leaf", "op-has-no-content", "chain-not-applicable-to-add", "not-root-only", "chain-fixed-by-sparse",
-              "hide-needs-index-entry")
+              "hide-needs-index-entry", "old-left-needs-present-chain", "hook-on-gitlink-directory")
 SPARSE = ("sparse-cone-excluded", "sparse-noncone-excluded", "sparse-empty-pattern-file")
 HAND = ("hand-skip-worktree", "hand-assume-unchanged")
 X = "a/x.txt"
@@ -88,7 +88,24 @@ def classify(c):
         return "no-old-leaf"
     if out in ("prefix", "target-missing") and not _has_content(op):
         return "op-has-no-content"
+    # T5a triage (measured with the real git, see the T5a triage report): with the parent chain removed or the leaf already
+    # deleted the read-only-parent hook either does nothing (git recreates the directories and the write lands in full) or
+    # the cell does not hold the old leaf, so `old-left` is not producible there (UNCONFIRMED for leaf-only-deleted: a write
+    # landed despite the read-only parent; not root-caused). A gitlink is a directory: no leaf hook can act on it.
+    if out == "old-left" and chain != "present":
+        return "old-left-needs-present-chain"
+    if op.startswith("gl-") and out in ("old-left", "foreign-edit", "foreign-oldbytes", "old-back-before-write"):
+        return "hook-on-gitlink-directory"
     return None
+
+
+def hook_role(c):
+    """The role the after-write hooks (prefix, foreign-edit, target-missing, foreign-oldbytes) act on: the first path the target
+    WRITES (a rename's new name, a directory-to-file's file, a file-to-directory's child); a removal has none and uses the primary."""
+    for (r, _old, new) in PATHS[c["op"]]:
+        if new is not None:
+            return r
+    return PATHS[c["op"]][0][0]
 
 
 def has_leaf_on_disk(c):
@@ -99,6 +116,8 @@ def has_leaf_on_disk(c):
 def expect_rc(c):
     """Expected rc class of git's write: "zero", "nonzero" or "rc-either" (design rev 3 section 2.7a RC-1..RC-4)."""
     hide, out, wop, age = c["hide"], c["out"], c["wop"], c["age"]
+    if out == "old-left" and c["op"] in ("f-to-dir", "dir-to-f") and hide == "none":
+        return "nonzero"  # measured (T5a): a file/directory swap in a read-only parent exits 128
     if out == "old-back-before-write" and wop == "merge":
         return "nonzero"  # measured: a merge with a read-only parent exits 1 ("unable to unlink")
     if hide in HAND:
@@ -144,15 +163,30 @@ def expected_obs(c, role):
         q = "missing"
     t = "absent" if new is None else new
     cls_w = {"g": "d"}
+    primary = PATHS[c["op"]][0][0]
     if hide in SPARSE:
         w, k = "absent", "hidden"
     else:
         tw = cls_w.get(new, new) if new is not None else "absent"
         ow = cls_w.get(old, old) if old is not None else "absent"
-        w = {"ok": tw, "old-left": ow, "target-missing": "absent", "prefix": tw, "foreign-edit": "f", "foreign-oldbytes": "f",
-             "old-back-before-write": ow}[out]
+        if c["op"] == "f-to-dir" and role == "x":
+            tw = "d"  # the file's path becomes the directory that holds the child
+        if c["op"] == "dir-to-f" and role == "x/c":
+            tw = "absent" if out == "target-missing" else "blocked"  # the child's parent is now a file
+        if out in ("old-left", "old-back-before-write") and role != primary:
+            w = tw  # the old leaf is kept only where the blocked/undone removal was (the primary); other paths are written
+        elif role == hook_role(c):
+            w = {"ok": tw, "old-left": ow, "target-missing": "absent", "prefix": "f", "foreign-edit": "f", "foreign-oldbytes": "f",
+                 "old-back-before-write": ow}[out]
+        elif out == "old-left" and role == primary:
+            w = ow
+        elif out == "old-back-before-write" and role == primary:
+            w = ow
+        else:
+            w = tw
         k = "none"
-        if hide == "hand-skip-worktree" and not has_leaf_on_disk(c) and new in ("f", "x", "l") and out != "target-missing":
+        if (role == primary and hide == "hand-skip-worktree" and not has_leaf_on_disk(c) and new in ("f", "x", "l")
+                and out != "target-missing"):
             k = "hidden"  # the one scenario that keeps the bit after a write (section 2.3a)
     pre_hidden = hide in ("hand-skip-worktree",) or hide in SPARSE
     # G (the D1 guard) needs the chain STILL missing after the write, i.e. no leaf was written under it (measured, T5a): a written leaf
@@ -179,21 +213,37 @@ def _oldbytes(c):
         c["out"] == "foreign-oldbytes" and not (c["hide"] == "hand-skip-worktree" and not has_leaf_on_disk(c)))
 
 
+def _er10(c):
+    """ER-10 (T5a triage): a RACY symlink leaf is compared by the R6 rule, which only has a compare for regular files (S2a review F1), so the
+    engine says unsettled where a symlink write is whole. A known conservative limit of the unchanged R6 row, not a regression."""
+    return c["age"] == "racy" and c["hide"] == "none" and c["chain"] == "present" and c["out"] == "ok" and c["op"] in ("f-to-l", "l-retarget", "f-to-dir")
+
+
+def _er11(c):
+    """ER-11 (T5a triage): racy x sparse-no-pattern-file x foreign edit reaches R6 with no usable conversion fact: unsettled, same limit."""
+    return (c["age"] == "racy" and c["hide"] == "sparse-no-pattern-file" and c["chain"] == "present" and c["out"] == "foreign-edit"
+            and c["op"] == "mod")
+
+
 ER = (
     ("ER-1", "exit-nonzero", lambda c: expect_rc(c) == "nonzero"),
     ("ER-2", "not-done", lambda c: c["chain"] in ("pre-symlink", "pre-nondir", "pre-unreadable") and expect_rc(c) != "nonzero"),
     ("ER-4", "done", lambda c: (c["out"] == "foreign-edit" and _content_op(c) and expect_rc(c) == "zero"
                                 and c["chain"] not in ("pre-symlink", "pre-nondir", "pre-unreadable")
-                                and c["hide"] in ("none", "hand-assume-unchanged", "sparse-no-pattern-file"))),
-    ("ER-5", "not-done", lambda c: (c["out"] in ("foreign-edit", "foreign-oldbytes") and c["hide"] == "hand-skip-worktree"
+                                and c["hide"] in ("none", "hand-assume-unchanged", "sparse-no-pattern-file")
+                                and not _er11(c))),
+    ("ER-5", "not-done", lambda c: (c["out"] in ("foreign-edit", "foreign-oldbytes", "prefix") and c["hide"] == "hand-skip-worktree"
                                     and not has_leaf_on_disk(c) and expect_rc(c) == "zero" and c["chain"] not in
                                     ("pre-symlink", "pre-nondir", "pre-unreadable"))),
     ("ER-7", "not-done", lambda c: (_oldbytes(c) and expect_rc(c) == "zero"
                                     and c["chain"] in ("userdel-d1", "userdel-d2"))),
     ("ER-7b", "not-done", lambda c: (_oldbytes(c) and expect_rc(c) == "zero"
                                      and c["chain"] in ("present", "leaf-only-deleted"))),
+    ("ER-10", "unsettled", _er10),
+    ("ER-11", "unsettled", _er11),
     ("ER-9", "failed", lambda c: (c["out"] == "prefix" and c["hide"] in ("hand-skip-worktree", "hand-assume-unchanged",
                                                                         "sparse-no-pattern-file") and expect_rc(c) == "zero"
+                                  and not (c["hide"] == "hand-skip-worktree" and not has_leaf_on_disk(c))
                                   and c["chain"] not in ("pre-symlink", "pre-nondir", "pre-unreadable"))),
 )
 

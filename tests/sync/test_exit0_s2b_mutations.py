@@ -19,9 +19,9 @@ ENGINE = os.path.join(HERE, "..", "..", "scripts", "sync", "sync_all_upstreams.p
 SUITES = [os.path.join(HERE, "test_exit0_s2b.py"), os.path.join(HERE, "test_exit0_s2a.py")]
 MUTANTS = [
     ("M1", "H from the PRE-write tags", "            tags = ctx.post_tags()\n", "            tags = pre_tags\n"),
-    ("M2", "no sparse-in-force guard in the table", "            h = h_effective(tags, p, ctx.sparse())\n", "            h = h_effective(tags, p, True)\n"),
-    ("M3", "D1 does not require the post-walk parent to be missing",
-     'h == "skip-worktree" and post["q"] == "missing" and (', 'h == "skip-worktree" and ('),
+    ("M2", "no sparse-in-force guard in the table", '            o["H"] = h_effective(tags, p, ctx.sparse())\n', '            o["H"] = h_effective(tags, p, True)\n'),
+    ("M3", "G does not require the post-walk parent to be missing",
+     'o["G"] = "pass" if post["q"] == "missing" and (', 'o["G"] = "pass" if ('),
     ("M4", "D1 does not require the pre-write tag S or an added path", ' or (pre_tags is not None and pre_tags.get(p) == b"S")', " or True"),
     ("M5", "D1 reads a lower-case tag as S", 'pre_tags.get(p) == b"S"', 'pre_tags.get(p) in (b"S", b"s")'),
     ("M6", "R6 compares against the rendering under the PRE-write attributes",
@@ -35,7 +35,7 @@ MUTANTS = [
      '    if False:\n        return "unsettled"\n    rt = render_with_attrs'),
     ("M12", "no blob-compare budget in the R6 compare", '    if budget[0] < 2:\n        return "unsettled"\n', ""),
     ("M13", "R6 shares the R5/R7 resolver (compare with the target only)",
-     '        elif v == "compare-pre":\n            pending.append((p, o, pre_ent, t_ent))\n            continue\n',
+     '        elif v == "compare-pre":\n            pending.append((p, o, pre_ent, t_ent, rule, reads))\n            continue\n',
      '        elif v == "compare-pre":\n            v = layer2_verdict(layer2_outcome(ctx, abs_b, p, tents[p][1], tents, budget)) if p in tents else "unsettled"\n'),
     ("M14", "a symlink entry is a symlink although core.symlinks is false", 'if c == "l" and not cmap[1]:', "if False:"),
     ("M15", "write_settled accepts anything but failed", '["verdict"] == "done"', '["verdict"] != "failed"'),
@@ -46,7 +46,7 @@ MUTANTS = [
     ("X4", "the old content is not told from the target by (class, bytes) of the PRE rendering", '    if w == pcls and data == rp:\n        return "failed"',
      '    if w == pcls and data == rp and False:\n        return "failed"'),
     ("X5", "without a pre-write snapshot the table says done", '    if pre_snap is None or pre_index is None:\n        return bad', '    if pre_snap is None or pre_index is None:\n        return {"verdict": "done", "path": None}'),
-    ("X6", "the D1 mapping needs no hidden tag", 'if o["Q"] == "missing" and h == "skip-worktree" and', 'if o["Q"] == "missing" and h != "unknown" and'),
+    ("X6", "K never reads a hidden tag", 'o["K"] = k_of_tags(reads, p)', 'o["K"] = "none"'),
     # round 2 (independent review R12, R15, R7; F1/F5/F6): the left-in-place old file in the usual (aged, not racy) case
     ("R12", "leaf identity always changed (a file left in place reads as a user's edit)",
      '                o["I"] = "same" if post["leaf"] == leaf0 else "changed"', '                o["I"] = "changed"'),
@@ -67,31 +67,29 @@ MUTANTS = [
      '    if attribute_file_unaccounted(abs_b, p, tents, tents):\n        return "undecidable"'),
     ("W22", "an unknown X record reads as none", 'o["X"] = "none" if xy is None else xy if xy in (" M", " T", " D") else "other"',
      'o["X"] = "none" if xy is None else xy if xy in (" M", " T", " D") else "none"'),
-    ("WH1a", "removal: the mapping applies for any pre-write Q (reviewer mutant A2)",
-     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] in ("absent", "d") and o["T"] == "absent":'),
-    ("WH1b", "removal: no Q=missing mapping at all", '        elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":',
-     "        elif False:"),
-    ("WH1e", "removal: the round-1 conjunct (post-walk parent still missing) restored (WH-1R)",
-     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing" and post["q"] == "missing":'),
-    ("WH1f", "blocked path: the mapping applies for any pre-write Q (reviewer mutant A5)",
-     'if o["Q"] == "missing" and o["C"] == "yes":', 'if o["C"] == "yes":'),
-    ("WH1g", "removal: the mapping only for a leaf that is absent, not for a directory the write created (reviewer mutant V8, WH-1R2)",
-     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] == "absent" and o["T"] == "absent" and o["Q"] == "missing":'),
-    ("WH1h", "removal: the mapping also for a file, link or unreadable leaf (reviewer mutant V1)",
-     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["T"] == "absent" and o["Q"] == "missing":'),
-    ("WH1i", "removal: the mapping also for a pre-write symlink or non-directory chain (reviewer mutant V5)",
-     'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] == "missing":', 'elif o["W"] in ("absent", "d") and o["T"] == "absent" and o["Q"] in ("missing", "symlink", "nondir"):'),
-    ("WH1c", "blocked path: Q=missing becomes real although the target did not put the blocker there",
-     'if o["Q"] == "missing" and o["C"] == "yes":', 'if o["Q"] == "missing":'),
-    ("WH1d", "blocked path: no Q=missing mapping at all", 'if o["Q"] == "missing" and o["C"] == "yes":', "if False:"),
+    # structural replacement (CON-537 rev 3.1): the Q mappings of the old WH-1 / D1 code are gone; these mutate their successors
+    ("WH1a", "R2p: old bytes put back at a removed path read done", '{"pre": "unsettled", "equal": "done", "other": "done", "prefix": "done"}',
+     '{"pre": "done", "equal": "done", "other": "done", "prefix": "done"}'),
+    ("WH1b", "the R2p row is removed", '    ("R2p", {"T": ("absent",), "W": _FXL, "I": ("changed",)}, "compare-rm"),\n', ""),
+    ("WH1c", "blocked path: the Q=real row needs no target-put blocker (C)", '"Q": ("real",), "C": ("yes",)}, "done")', '"Q": ("real",)}, "done")'),
+    ("WH1d", "MD-RM (a removal under a missing chain) is removed", '    ("MD-RM", {"T": ("absent",), "W": _FXL}, "unsettled"),\n', ""),
+    ("WH1e", "layer 2 never reports pre", "    if pre_blob is not None and oid == pre_blob:", "    if False:"),
+    ("WH1f", "the removal compare never reports pre", '    return "pre" if oid == pre_blob else "other"', '    return "other"'),
+    ("WH1g", "MD-A (an absent leaf under a missing chain) is removed",
+     '    ("MD-A", {"W": ("absent",), "T": ("f", "x", "l", "g"), "H": ("normal",)}, "unsettled"),\n', ""),
+    ("WH1h", "MD-H (a hidden absent leaf without the guard) is removed",
+     '    ("MD-H", {"W": ("absent",), "T": ("f", "x", "l", "g"), "H": ("skip-worktree",), "G": ("fail",)}, "unsettled"),\n', ""),
+    ("WH1i", "MD-GL (a gitlink target with a file under a missing chain) is removed", '    ("MD-GL", {"T": ("g",), "W": _FXL}, "unsettled"),\n', ""),
+    ("WH1j", "K reads only the second tag read", '    return "hidden" if any(p in t for t in reads) else "none"', '    return "hidden" if p in reads[-1] else "none"'),
+    ("WH1k", "R5h compares like R5a (other is done)", '"K": ("hidden", "unknown")}, "compare-strict")', '"K": ("hidden", "unknown")}, "compare")'),
+    ("WH1l", "the strict resolver reads other as done", '    return {"equal": "done", "prefix": "failed"}.get(outcome, "unsettled")',
+     '    return {"equal": "done", "prefix": "failed", "other": "done"}.get(outcome, "unsettled")'),
 ]
 
 
 # Survivors argued EQUIVALENT (no observable verdict changes), each with its reason; a survivor outside this list exits 1.
 EQUIVALENT = {
     "M12": "render_with_attrs counts the same budget and returns None when it is spent, so the early check only saves a git call",
-    "WH1i": "for W=absent or d with T=absent the table rows read Q only in R0a (Q=unreadable); Q=symlink and Q=nondir are inside the domain and R2a / R2b ignore them, so mapping them to real changes no verdict (pinned by test_WH1R2_pin_a_pre_write_symlink_or_nondir_chain_with_the_path_absent_after_is_done_by_row_R2a)",
-    "WH1c": "row R0 needs C=yes and R0b (W=blocked) is unsettled, so mapping Q=missing to real for a blocked path with C=no changes no verdict; the C test only states the intent",
 }
 
 

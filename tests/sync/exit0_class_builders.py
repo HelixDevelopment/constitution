@@ -146,7 +146,9 @@ def _chain(d, cell):
     parent = os.path.dirname(x)
     ch = cell["chain"]
     if ch == "leaf-only-deleted":
-        if os.path.lexists(x):
+        if os.path.isdir(x) and not os.path.islink(x):
+            shutil.rmtree(x, ignore_errors=True)  # a gitlink's (empty) directory is its leaf
+        elif os.path.lexists(x):
             os.remove(x)
     elif ch == "userdel-d1":
         shutil.rmtree(parent, ignore_errors=True)
@@ -195,8 +197,19 @@ def old_bytes_of(cell):
     return f1
 
 
+def _target_bytes(cell, role):
+    """The bytes the target writes at ``role`` (None for a link or a gitlink)."""
+    spec = _op_specs(cell["op"])[1].get(ROLE_PATH[role])
+    if isinstance(spec, tuple):
+        return None if spec[0] == "LINK" else spec[0]
+    return spec
+
+
 def _hooks(b, cell):
     x = os.path.join(b.d, primary_path(cell))
+    hr = CELLS.hook_role(cell)
+    hp = ROLE_PATH[hr]  # the after-write hooks act on the path the target WRITES (T5a triage), the pre-write ones on the primary
+    tb = _target_bytes(cell, hr) or NEW_BYTES
     parent = os.path.dirname(x)
     out = cell["out"]
     ob = old_bytes_of(cell) or OLD_BYTES
@@ -217,13 +230,13 @@ def _hooks(b, cell):
     elif out == "old-back-before-write":
         b.before = old_back
     elif out == "target-missing":
-        b.after = lambda: os.remove(x) if os.path.lexists(x) else None
+        b.after = lambda: os.remove(os.path.join(b.d, hp)) if os.path.lexists(os.path.join(b.d, hp)) else None
     elif out == "prefix":
-        b.after = lambda: put(b.d, primary_path(cell), NEW_BYTES[:3])
+        b.after = lambda: put(b.d, hp, tb[:3])  # a strict prefix of the bytes the TARGET writes there
     elif out == "foreign-edit":
-        b.after = lambda: put(b.d, primary_path(cell), FOREIGN)
+        b.after = lambda: put(b.d, hp, FOREIGN)
     elif out == "foreign-oldbytes":
-        b.after = lambda: put(b.d, primary_path(cell), ob)
+        b.after = lambda: put(b.d, hp, ob)
 
 
 def build(cell, root):
