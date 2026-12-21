@@ -105,11 +105,11 @@ chk "F2 the scope probe fails and the prlimit fallback is not permitted: BLIND r
 grep -q 'prlimit' "$EV/out" && grep -qi 'not permitted\|no recorded operator decision' "$EV/out" && ok "F2 the verdict names the fallback mode and why it was refused" || { bad "F2 the verdict does not state the fallback mode"; sed 's/^/    /' "$EV/out" | head -6; }
 chk "F2 global row FAIL-sandbox-unavailable" "$(sx_row all 5)" FAIL-sandbox-unavailable
 # mutant: a recorded decision lets the fallback run (shows the refusal is load-bearing) and the evidence states the mode
-SX_PRE='pyrep scripts/release/lib/ldc_sandbox.sh "MemorySwapMax=0 -p TasksMax" "MemorySwapMax=1M -p TasksMax" && pyrep scripts/release/lib/ldc_sandbox.sh "LDC_SB_PRLIMIT_DECISION=\"\"" "LDC_SB_PRLIMIT_DECISION=\"test-decision\""'
+SX_PRE='pyrep scripts/release/lib/ldc_sandbox.sh "MemorySwapMax=0 -p TasksMax" "MemorySwapMax=1M -p TasksMax" && pyrep scripts/release/lib/ldc_sandbox.sh "LDC_SB_PRLIMIT_DECISION=\"\"" "LDC_SB_PRLIMIT_DECISION=\"OPDEC-2026-12-21-fix2\""'
 sx_mk f2m; : >"$R/x"; sx_commit; sx_run; SX_PRE=""
 chk "F2 mutant (a recorded decision is present): the fallback runs, rc 0" "$LRC" 0
 chk "F2 mutant: sandbox_probe.txt states scope_mode prlimit" "$(awk -F '\t' '$1=="scope_mode"{print $2}' "$EV/sandbox_probe.txt")" prlimit
-chk "F2 mutant: sandbox_probe.txt names the decision" "$(awk -F '\t' '$1=="fallback_decision"{print $2}' "$EV/sandbox_probe.txt")" test-decision
+chk "F2 mutant: sandbox_probe.txt names the decision" "$(awk -F '\t' '$1=="fallback_decision"{print $2}' "$EV/sandbox_probe.txt")" OPDEC-2026-12-21-fix2
 
 # ---------------------------------------------------------------- F3: the sandbox working directory is /
 sx_mk f3; printf '#!/usr/bin/env bash\n[ "$(pwd)" = / ] || { echo "cwd is $(pwd)"; exit 1; }\nexit 0\n' > "$R/scripts/chk/strict.sh"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q --amend -m base ); BASEC="$(head_of)"; : >"$R/x"; sx_commit; sx_run

@@ -184,6 +184,7 @@ main() {
     [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || { jblind FAIL-duplicate-check "the check name '$name' is not valid"; return; }
     jpathok "$path" || { jblind FAIL-duplicate-check "the script path of $name is not valid"; return; }
     [ -n "$closure" ] || { jblind FAIL-closure-unreadable "the check $name declares no dependency closure"; return; }
+    case ",$closure," in *,,*|*$'\n'*|*$'\r'*) jblind FAIL-closure-unreadable "the closure of $name holds an empty item, a newline or a carriage return"; return ;; esac
     local c
     local -a clv=(); set -f; IFS=, read -r -a clv <<< "$closure"; set +f; IFS=$' \t\n'
     for c in "${clv[@]}"; do jpathok "${c%/}" || { jblind FAIL-closure-unreadable "the closure path '$c' of $name is not valid"; return; }; done
@@ -221,6 +222,9 @@ main() {
   declare -A ACC=()
   local item an ao
   local -a acc_items=()
+  # N3 (round-2 review): `read` stops at the first newline, so a newline would silently drop every later item; a newline, a carriage return and an empty item are refused
+  case "$accept" in *$'\n'*|*$'\r'*) jblind FAIL-acceptance-invalid "the accept list holds a newline or a carriage return: it is NAME@<full id> items separated by single commas, nothing else"; return ;; esac
+  case ",$accept," in *,,*) jblind FAIL-acceptance-invalid "the accept list holds an empty item (a leading, trailing or doubled comma)"; return ;; esac
   if [ -n "$accept" ]; then set -f; IFS=, read -r -a acc_items <<< "$accept"; set +f; IFS=$' \t\n'; fi   # no pathname expansion: a '*' stays literal and is refused
   for item in "${acc_items[@]}"; do
     if [[ "$item" =~ ^([A-Za-z0-9._-]+)@([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
@@ -235,6 +239,27 @@ main() {
     else jblind FAIL-acceptance-invalid "acceptance $an@$ao does not match the candidate head $revid or its tree $treeid"; return; fi
     R_acc[$an]=yes; R_bind[$an]="$ao (${ACC[$an]})"
   done
+
+  # 3b. N1 (round-2 review), the CLASS guard: candidate DATA must reach a base check as data, never as structure. A newline, a tab or a carriage return in a
+  # candidate path name is structure for every line- or tab-delimited reader (the badges facts lines, the gate-env census rows and its mapfile split, a
+  # listing). The names are read NUL-separated from the git object database of the candidate head and any control character is a global FAIL-path-name
+  # row, before any check runs, whatever the check: it covers the two checks of today and every check added later. Closed by construction elsewhere: the
+  # closure paths (jpathok charset), ls-tree -z records, git status (emptiness only).
+  local npn=0
+  jg ls-tree -r -z --name-only --full-tree "$head" > "$scratch/lst/candidate_paths.z" 2>/dev/null || { jblind FAIL-closure-unreadable "the path names of the candidate head cannot be listed"; return; }
+  npn=$(tr -cd '\n\t\r' < "$scratch/lst/candidate_paths.z" | wc -c)
+  if [ "$npn" -gt 0 ]; then
+    jlog "path-name guard: the landing candidate holds $npn control character(s) (newline, tab or carriage return) in its path names; a base check would read them as structure. Nothing was run. Offending names (git-quoted):"
+    jg ls-tree -r --name-only --full-tree "$head" 2>/dev/null | grep -E '\\[nrt]' | head -5 | while IFS= read -r line; do jlog "  $line"; done
+    GROWS+=("FAIL-path-name")
+    for n in "${ROWS[@]}"; do R_state[$n]=not-run; done
+    jwrite_tsv "$evdir/drift_checks.tsv"
+    cp "$evdir/drift_checks.tsv" "$evdir/drift_checks_phaseA.tsv"
+    printf 'phase A verdict: FAIL\n' > "$evdir/drift_verdict_phaseA.txt"
+    jlog "phase A frozen: FAIL"
+    ldc_sb_release
+    return 1
+  fi
 
   # 4. phase A: decide without executing candidate code; run the BASE's checks (sandboxed) from their staged base closure
   local argv rc st lstb lstc ret

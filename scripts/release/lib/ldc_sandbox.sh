@@ -24,7 +24,8 @@
 set +x +v
 LDC_SB_PATH=/usr/bin:/bin
 # The prlimit fallback bounds memory per process (RLIMIT_AS), not in total, and the probe cannot prove a total bound (CON-446 review F2, section 12.6).
-# It is therefore NOT permitted unless a recorded operator decision (section 11.4.66) is named here: the id or path of that decision. No decision is
+# It is therefore NOT permitted unless a recorded operator decision (section 11.4.66) is named here as its id, of the form OPDEC-YYYY-MM-DD-<name>
+# (round-2 review N4: free text is refused; whether the id resolves to a real record stays a review obligation, UNCONFIRMED). No decision is
 # recorded, so the value is empty and the judge is BLIND whenever the scope mode does not pass its probe. Do not invent a value.
 LDC_SB_PRLIMIT_DECISION=""
 
@@ -260,8 +261,8 @@ ldc_sb_probe() {
     SB_SCOPE_MODE=$mode
     if [ "$mode" = scope ] && ! PATH=$LDC_SB_PATH command -v systemd-run >/dev/null 2>&1; then continue; fi
     if [ "$mode" = prlimit ] && ! PATH=$LDC_SB_PATH command -v prlimit >/dev/null 2>&1; then continue; fi
-    if [ "$mode" = prlimit ] && [ -z "$LDC_SB_PRLIMIT_DECISION" ]; then
-      SB_WHYS="${SB_WHYS}${SB_WHYS:+; }[prlimit] not permitted: its memory bound is per process, not in total, and no recorded operator decision allows it (fallback mode refused, the judge is BLIND)"
+    if [ "$mode" = prlimit ] && ! [[ "$LDC_SB_PRLIMIT_DECISION" =~ ^OPDEC-[0-9]{4}-[0-9]{2}-[0-9]{2}-[A-Za-z0-9._-]+$ ]]; then
+      SB_WHYS="${SB_WHYS}${SB_WHYS:+; }[prlimit] not permitted: its memory bound is per process, not in total, and no recorded operator decision (an id of the form OPDEC-YYYY-MM-DD-name) allows it (fallback mode refused, the judge is BLIND)"
       continue
     fi
     pf="$w/probe_port"; : > "$pf"; rm -f -- "$w/probe_conn"

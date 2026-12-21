@@ -87,6 +87,9 @@ compute_facts() {
     local g n_gates=0 n_paired=0 n_unpaired=0 unpaired=""
     for g in "$root"/scripts/gates/cm_*.sh; do
         [ -e "$g" ] || continue
+        # N1 (round-2 review): a control character (newline, tab, carriage return) in a gate file name would print extra KEY=VALUE lines into the facts
+        # below (a forged GATES= line wins as the last value): refused, never counted
+        case "$g" in *[[:cntrl:]]*) echo "BLIND: a gate file name holds a control character (newline, tab or carriage return): $(printf '%q' "${g##*/}")" >&2; return 2 ;; esac
         case "$g" in *_mutation_test.sh|*_selftest.sh) continue ;; esac
         # a cm_<gate>_<suffix>_test.sh whose stem extends an existing gate cm_<gate>.sh is that gate's test DRIVER (oracle,
         # reviewer-mutants, helper tests), not a gate: derived from the pairing convention, no name list (R3 N2). A
@@ -107,8 +110,8 @@ compute_facts() {
         else n_unpaired=$((n_unpaired + 1)); unpaired="$unpaired $(basename "$g" .sh)"; fi
     done
     local n_mut n_mut_tg=0
-    n_mut="$(find "$root/scripts/gates" -maxdepth 1 -name '*_mutation_test.sh' | wc -l | tr -d ' ')"
-    [ -d "$root/tests/gates" ] && n_mut_tg="$(find "$root/tests/gates" -maxdepth 1 -name '*_mutation_test.sh' | wc -l | tr -d ' ')"
+    n_mut="$(find "$root/scripts/gates" -maxdepth 1 -name '*_mutation_test.sh' -print0 | tr -cd '\0' | wc -c | tr -d ' ')"   # NUL-separated: a newline in a name is one file, not two
+    [ -d "$root/tests/gates" ] && n_mut_tg="$(find "$root/tests/gates" -maxdepth 1 -name '*_mutation_test.sh' -print0 | tr -cd '\0' | wc -c | tr -d ' ')"
     n_mut=$((n_mut + n_mut_tg))
 
     # submodules: .gitmodules paths vs recorded gitlinks (mode 160000)
@@ -202,6 +205,7 @@ row_from_facts() {
     # a variable inside $(( )), so a non-numeric value there would be code.
     local _fl _fk _fv _numkeys=" INDEX_ANCHORS INDEX_GROUPS CATALOG_ANCHORS GATES GATES_PAIRED GATES_UNPAIRED MUTATION_TESTS SUBMODULES_DECLARED SUBMODULES_LINKED FORMATS_EXPORT TWIN_DOCS TWIN_DOCS_STALE "
     local _strkeys=" VERSION VERSION_STATE CANON_SHA INDEX_SHA CATALOG_SHA GATES_UNPAIRED_NAMES TWIN_DOCS_STALE_NAMES TWIN_STALE_TRACKED "
+    local _seen=" "
     while IFS= read -r _fl || [ -n "$_fl" ]; do
         [[ "$_fl" =~ ^([A-Z_]+)=(.*)$ ]] || continue
         _fk=${BASH_REMATCH[1]}; _fv=${BASH_REMATCH[2]}
@@ -209,6 +213,8 @@ row_from_facts() {
             [[ "$_fv" =~ ^[0-9]+$ ]] || { echo "BLIND: the facts key $_fk is not a decimal number" >&2; return 2; } ;;
         *) case "$_strkeys" in *" $_fk "*) : ;; *) continue ;; esac ;;
         esac
+        case "$_seen" in *" $_fk "*) echo "BLIND: duplicate facts key $_fk (the facts file prints each key once; a second line is forged input)" >&2; return 2 ;; esac
+        _seen="$_seen$_fk "
         printf -v "$_fk" '%s' "$_fv"
     done < "$facts"
     local c_ver=green c_anc=green c_grp=green c_gat=green c_mut=green c_prog=green c_sub=green c_twin=green

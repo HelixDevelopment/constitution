@@ -1533,6 +1533,10 @@ def main(argv):
             os.path.join(os.path.dirname(__file__), "..", "..", "..")
         )
     unresolved = []
+    # N1 (round-2 review): an input path that does not exist is BLIND, never silently ignored (a gate whose name was split elsewhere would drop out of the census)
+    for p in files:
+        if not os.path.isfile(p):
+            unresolved.append((os.path.relpath(os.path.abspath(p), root), 0, "input path does not exist or is not a file"))
     if closure_mode:
         files = closure(files, root, unresolved)
     for p in files:
