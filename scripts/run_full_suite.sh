@@ -217,6 +217,12 @@ for a in "$@"; do
     rws_prev="$a"
 done
 unset rws_prev
+# F1 (review): --preflight answers "the recent-work check and the manifest check pass"; a mode that skips the
+# recent-work check (rws_run=0) would make that claim without running it, so the combination is refused.
+if [ "$preflight" -eq 1 ] && [ "$rws_run" -eq 0 ]; then
+    printf 'run_full_suite: --preflight cannot be combined with --list, --verify-manifest, --sync-guide, --generate-manifest, --check-known-open or --help (those skip the recent-work check, so an OK answer would be false).\n' >&2
+    exit 2
+fi
 
 # ── --snapshot: run the same suite against a FROZEN copy of the tracked tree (section 11.4.40) ──
 # WHY, as measured (2026-12-06): the section 11.4.46 marker binds to `HEAD + working-tree status`
@@ -473,7 +479,9 @@ unset a
 if [ "$preflight" -eq 1 ]; then
     python3 -I -B "$HERE/full_suite/run_full_suite.py" --verify-manifest "${rws_argv[@]+"${rws_argv[@]}"}"
     pf_rc=$?
-    if [ "$pf_rc" -eq 0 ]; then
+    if [ "$pf_rc" -eq 0 ] && [ "$allow_rw" -eq 1 ]; then
+        printf 'run_full_suite: PREFLIGHT-OVERRIDDEN -- the manifest classification passes, but the recent-work check was SKIPPED by --allow-unvalidated-recent-work; this is NOT a pass of the recent-work precondition; no unit was run.\n'
+    elif [ "$pf_rc" -eq 0 ]; then
         printf 'run_full_suite: PREFLIGHT-OK -- recent-work precondition and manifest classification pass; no unit was run (the retest itself is unchanged).\n'
     else
         printf 'run_full_suite: PREFLIGHT REFUSED (exit %s) -- NOTHING WAS RUN; fix this before starting the multi-hour retest.\n' "$pf_rc" >&2

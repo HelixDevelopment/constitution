@@ -35,8 +35,18 @@ bash "$R" --root "$A" --preflight >"$T/c.log" 2>&1; chk "C recent-work missing -
 grep -q 'NOTHING WAS RUN' "$T/c.log"; chk "C says nothing was run" "$?" "0"
 # D: --snapshot is refused (preflight inspects the live tree)
 bash "$R" --root "$A" --preflight --snapshot >"$T/d.log" 2>&1; chk "D --preflight with --snapshot -> exit 2" "$?" "2"
-# E: no unit ran: no output directory created by the engine run
+# E: override: the recent-work check is SKIPPED, so the line must NOT claim OK (F1), and no unit ran (F7:
+# no engine output directory and no summary file was created under the fixture tmp dir).
 bash "$R" --root "$A" --preflight --allow-unvalidated-recent-work >"$T/e.log" 2>&1; chk "E override + valid manifest -> exit 0" "$?" "0"
+grep -q 'PREFLIGHT-OVERRIDDEN' "$T/e.log"; chk "E override prints PREFLIGHT-OVERRIDDEN" "$?" "0"
+grep -q 'PREFLIGHT-OK' "$T/e.log"; chk "E override never prints PREFLIGHT-OK" "$?" "1"
+ls "$T"/full_suite* "$T"/*/summary* >/dev/null 2>&1; chk "E no unit ran (no engine output)" "$?" "2"
+# G (F1): --preflight with a mode that skips the recent-work check must refuse, never print PREFLIGHT-OK
+for m in --list --verify-manifest --sync-guide --generate-manifest --check-known-open --help; do
+  bash "$R" --root "$A" --preflight "$m" >"$T/g.log" 2>&1; chk "G --preflight $m -> exit 2" "$?" "2"
+  grep -q 'PREFLIGHT-OK' "$T/g.log"; chk "G --preflight $m never prints PREFLIGHT-OK" "$?" "1"
+  bash "$R" --root "$A" "$m" --preflight >"$T/g2.log" 2>&1; chk "G $m --preflight (order swapped) -> exit 2" "$?" "2"
+done
 # F: release.sh --with-retest runs the preflight at the top of VALIDATE, before badges/manifest/digests/retest
 # (structural check -- LIMIT: source order only; the behaviour is covered by A-E).
 rel="$HERE/scripts/release/release_all.sh"
