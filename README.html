@@ -256,7 +256,7 @@ src="https://img.shields.io/badge/progressive-317_rules-green"
 alt="Progressive" /> <img
 src="https://img.shields.io/badge/submodules-29%2F29_linked-green"
 alt="Submodules" /> <img
-src="https://img.shields.io/badge/twins-0%2F7_current-red"
+src="https://img.shields.io/badge/twins-1%2F7_current-red"
 alt="Twins" /> <img
 src="https://img.shields.io/badge/readiness-blocked-red"
 alt="Readiness" /> <a
@@ -508,7 +508,7 @@ triage</a>.</p>
 <tbody>
 <tr>
 <td>Revision</td>
-<td>31</td>
+<td>32</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -516,7 +516,7 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-21T01:04:50Z</td>
+<td>2026-12-21T01:26:51Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -524,7 +524,13 @@ triage</a>.</p>
 </tr>
 <tr>
 <td>Status summary</td>
-<td>R31 2026-12-21 (unreleased): the badge row recomputed with
+<td>R32 2026-12-21 (unreleased): the README twins (README.html,
+README.pdf) regenerated in the same commit as the row, so the Twins
+badge reads 1/7 current (the badge counts git commit times: README.md
+and its twins in one commit are current; the other six root documents
+stay stale (their tracked twins are older than the Markdown), so Twins
+stays red and Readiness blocked); R31 2026-12-21 (unreleased): the badge
+row recomputed with
 <code>scripts/badges/compute_badges.sh --print</code> (it had drifted
 from the computed row; landing check <code>badges</code> failed on
 main); R30 2026-12-19: poppler probe is content-verified and the
