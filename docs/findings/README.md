@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 16
-**Last modified:** 2026-12-20T19:30:00Z
+**Revision:** 19
+**Last modified:** 2026-12-21T09:00:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,8 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**35 documents.** (Counted 2026-12-20 on the merge of `main` (95d3cd4c) into `task/con537-s1`: 36 `.md` files minus this index, 2 of them the CON-537 documents. Before that merge: 33. Counted 2026-12-20 after porting the release-tag readers finding; before it: 32. Counted 2026-12-20 on the merge of `main` into the dynamic-limits vehicle: 33 `.md` files minus
-this index; each is linked below.)
+**39 documents.** (Counted 2026-12-21 on the merge of `main` 7676d1d9 into `task/con537-s1`: 40 `.md` files minus this index, 2 of them the CON-537 documents; each is linked below.)
 
 | Document | What it holds |
 | --- | --- |
@@ -39,6 +38,10 @@ this index; each is linked below.)
 | [Anthropic subscriptions cannot be distinguished by credential — the guarantee must be honest](anthropic-identity-impossible.md) | The stored `anthropic` credential carries exactly four fields, none identifying the account, so the distinct-subscription guarantee must be stated honestly (a design constraint, not a bug). |
 | [Claude API failure — root cause: no slot is published, so every route returns 401](claude-api-failure-root-cause.md) | First diagnosis of the operator's Claude API failure (no slot published, every route 401); corrected by `live-model-verification.md`. |
 | [CON-653 — git-env class scrub, `scripts/gates/` slice (attempt 3)](con653_git_env_scrub_scripts_gates.md) | Census of 324 unscrubbed git-env files, the `scripts/gates/` slice scrubbed (104 files), 220 remaining after. |
+| [Triage group 6 — review round 2 follow-ups](g6_review_round2.md) | Options for the duplicate §11.4.212 checks (undecided), census-ratchet follow-up, BLIND-vs-FAIL note for the exported-doc gate. |
+| [Triage group 6 — review round 3 findings, structural round 4 and pending questions](g6_review_round3.md) | The verdict rule that replaced BLIND-over-FAIL in the exported-doc gate, the verdict matrix that replaced point-fixing after the round-5 NO-GO, the pending STEP 5e poppler question, the recorded decision on the two §11.4.212 gates, pre-existing items (UNFILED - owed). |
+| [Triage group 6 — review round 4 findings and round 5 (structural) fix](g6_review_round4.md) | Per-finding dispositions R4-1..R4-15 for the exported-doc gate, the axes added to its mutation test, and the trailer restatement list. |
+| [Triage group 6 — review round 5 findings and the review-protocol-v2 fix round](g6_review_round5.md) | Dispositions G6S-R5-1..18 for the exported-doc gate, the classes closed, the unfiled follow-ups and the trailer restatement. |
 | [TUI sluggishness — host oversubscription, measured, self-inflicted](host_saturation_from_oversubscription.md) | The measured cause of the sluggish TUI: the host was oversubscribed by the session's own load. |
 | [Kimi: the region was never the problem — the subscription has hit its weekly limit](kimi-quota-exhausted-not-region.md) | Decisive: the Kimi login worked and the subscription is at its weekly quota; replaces the region hypothesis. |
 | [Kimi region is HARDCODED to the mainland endpoint — the operator's subscriptions are global](kimi-region-hardcoded-wrong.md) | Upstream defect: the region is hardcoded to the mainland endpoint while the subscriptions are on kimi.ai; a workaround was applied. |

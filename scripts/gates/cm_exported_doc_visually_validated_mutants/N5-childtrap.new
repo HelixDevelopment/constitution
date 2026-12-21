@@ -1,0 +1,1 @@
+( umask 077; mkdir -- "$needle_dir" )
