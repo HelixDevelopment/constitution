@@ -2,15 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 9 |
+| Revision | 10 |
 | Created | 2026-11-12 |
-| Last modified | 2026-12-09T12:41:10Z |
+| Last modified | 2026-12-21T11:05:00Z (structural replacement note); 2026-12-09T12:41:10Z |
 | Status | PROVISIONAL (§11.4.290) |
 | Status summary | How to run the three `scripts/security/` tools. Every write path is tested only against a loopback fixture or a fake `gh`; no apply has been run against a real forge or against GitHub. |
 | Authority | Tool documentation for `scripts/security/`; no new anchor and no new CM-* token. §11.4.10 (credentials), §11.4.113 (no force push), §11.4.156 (no CI/CD), §11.4.201 / §11.4.273 (instrument honesty), §11.4.18 (script documentation) govern. |
 | Scope | Universal (§11.4.17) for the scan; the target and repository lists are this repository's DATA (§11.4.35). |
 | Issues | Force-push blocking on a Forgejo instance (Codeberg runs Forgejo; this concerns a Codeberg target a consuming project adds, since the Constitution itself has no Codeberg mirror) is UNCONFIRMED (no read-back field). How Gitea/Forgejo order a glob rule against an exact rule is UNCONFIRMED (a glob rule is reported, exit 6). A live run of the scan with the real gitleaks binary is owed (§11.4.289); whether the real gitleaks runs git with the inherited `GIT_NO_REPLACE_OBJECTS=1` is UNCONFIRMED (CON-425). The effect of disabling Actions on Dependabot for `terminator` is UNCONFIRMED. Round 3 (2026-11-12) is not yet independently reviewed. |
 | Generated twins | .html / .pdf / .docx not generated for this revision (honestly absent, §11.4.106(E)). |
+
+> **Structural replacement (2026-12-21, PROVISIONAL):** `gitleaks_run_scan.sh` and `history_secret_scan.sh` now delegate to `scripts/security/lib/scan_engine.py`. Changes: every object is scanned (replace refs, non-commit refs, tag chains, orphans), own orphan/wrapper/message findings FAIL (D1), `gitleaks:allow` never hides (D3), only a reviewed `-i` is honoured (D4), the default path allowlist and the whole-line `generic-api-key` entries are removed (D14, D15), shallow sources are BLIND. Details: `docs/scripts/scan_engine.md`.
 
 ## Table of contents
 

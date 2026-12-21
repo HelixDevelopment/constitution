@@ -3144,7 +3144,6 @@ tests/security/test_gitleaks_run_scan_replace.sh	timeout	tok(){ python3 -I -c 'i
 tests/security/test_history_read_time_hiding.sh	timeout	tok(){ python3 -I -c 'import secrets,string;a=string.ascii_letters+string.digits;print("gh"+"p_"+"".join(secrets.choice(a) for _ in range(36)))'; }	1
 tests/security/test_history_secret_scan.sh	timeout	fake_tok(){ printf 'gh%s_%s' p "$(python3 -I -c 'import secrets,string;a=string.ascii_letters+string.digits;print("".join(secrets.choice(a) for _ in range(36)))')"; }	1
 tests/security/test_history_secret_scan_caller_config.sh	timeout	env SCRATCH="$SCR" OUT="$SCR/out.tsv" "$@" timeout -k 5 120 bash "$SCRIPT" --exact-only --keys-file "$KF" "$url" > "$tmp/out" 2> "$tmp/err"; RC=$?	2
-tests/security/test_history_secret_scan_caller_config.sh	timeout	timeout -k 5 120 bash "$SCRIPT" --keys-file "$KF" "file://$REAL" > "$tmp/out" 2> "$tmp/err"; RC=$?	2
 tests/security/test_history_secret_scan_deadlock.sh	timeout	timeout -k 5 "$TMO" bash "$SCRIPT" "$@" > "$tmp/out" 2> "$tmp/err"; RC=$?	1
 tests/security/test_history_secret_scan_ref_collision.sh	timeout	TK=$(python3 -I -c 'import secrets,string;a=string.ascii_letters+string.digits;print("gh"+"p_"+"".join(secrets.choice(a) for _ in range(36)))')	1
 tests/security/test_history_secret_scan_ref_collision.sh	timeout	timeout -k 5 180 bash "$SCRIPT" "$@" > "$tmp/out" 2> "$tmp/err"; RC=$?	2

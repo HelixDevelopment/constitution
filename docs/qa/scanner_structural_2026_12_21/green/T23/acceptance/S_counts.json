@@ -1,0 +1,20 @@
+{
+ "groups": 964,
+ "findings_total": 1558,
+ "by_class": {
+  "src": 932,
+  "meta": 32
+ },
+ "by_rule": {
+  "generic-api-key": 815,
+  "curl-auth-user": 47,
+  "aws-access-token": 31,
+  "curl-auth-header": 24,
+  "github-pat": 21,
+  "private-key": 13,
+  "gitlab-pat": 6,
+  "gcp-api-key": 3,
+  "stripe-access-token": 3,
+  "aws-amazon-bedrock-api-key-short-lived": 1
+ }
+}

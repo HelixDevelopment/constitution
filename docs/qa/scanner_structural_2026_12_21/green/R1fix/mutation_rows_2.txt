@@ -1,0 +1,13 @@
+control ok   h
+control ok   verdict
+killed   SM-RM1h by h
+killed   SM-RM15h by h
+killed   SM-R13c by verdict
+NOT-RUN (design 7.4 rows without a row above; nothing counted as killed for them):
+  SM3, SM8b, SM9, SM48                  need a source fixture class (unreachable cell, forged commit-graph, swapped object, shallow source with a token) that T10 left OWED.
+  SM8, SM43, upload-pack OV row         recorded EQUIVALENT / defence in depth in the design: no killer exists.
+  SM10, SM21, SM22, SM26, SM38, SM39    need the runner matrices with a trusted-git wrapper, hang, budget and setsid harnesses; the engine matrices cover those paths but no mutant row was built this round.
+  SM14, SM25, SM27, SM29, SM30, SM35-37, SM40, SM44, SM46, SM47   anchors for the mutation were not built this round (generator, calibration, G5 text, needle-report identity).
+  RV3-7 / RV3-8  need the refs/custom needle cells (real binary), OWED with the needle kinds.
+RESULT: killed=3 survived=0 broken=0 equivalent_ok=0 equivalent_wrong=0 owed_killer_open=0 owed_now_killed=0
+rc=0

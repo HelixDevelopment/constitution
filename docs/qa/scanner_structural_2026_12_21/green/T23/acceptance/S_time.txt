@@ -1,0 +1,24 @@
+Command exited with non-zero status 1
+	Command being timed: "nice -n 15 python3 -I /mnt/DATA7TB/helix-work/wt-scanner/scripts/security/lib/scan_engine.py history --front S --evidence /mnt/DATA7TB/helix-work/wt-scanner/docs/qa/scanner_structural_2026_12_21/green/T23/acceptance/S_evidence /mnt/DATA7TB/claude-tmp/scanner_code_author/t23snap/constitution.git-clone"
+	User time (seconds): 1358.79
+	System time (seconds): 49.75
+	Percent of CPU this job got: 621%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 3:46.81
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 3169660
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 5
+	Minor (reclaiming a frame) page faults: 4912047
+	Voluntary context switches: 1538627
+	Involuntary context switches: 543806
+	Swaps: 0
+	File system inputs: 672
+	File system outputs: 2648488
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 1

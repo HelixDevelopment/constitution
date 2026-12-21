@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/mnt/DATA7TB/helix-work/wt-scanner/tests/security/lib/validate_matrix.py", line 68, in <module>
+    v = eng.validate(mk(report=one))
+  File "/mnt/DATA7TB/helix-work/wt-scanner/scripts/security/lib/zz_engine_sm40.py", line 1246, in validate
+    raise EngineError("scanner-error", "stderr is not the leaks line")
+scan_engine.EngineError: scanner-error: stderr is not the leaks line

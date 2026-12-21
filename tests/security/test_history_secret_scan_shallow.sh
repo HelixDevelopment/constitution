@@ -79,7 +79,7 @@ check "control: the value is redacted from stdout, stderr and every report file"
 run "$SCRIPT" "file://$SHALLOW"
 check "shallow source: exit 3 (BLIND), never a clean verdict" '[ $RC -eq 3 ]'
 check "shallow source: the run names the shallow mirror as the reason" \
-  'grep -q "^BLIND: the mirror is shallow" "$tmp/err"'
+  'grep -q "shallow-source" "$tmp/out"'
 check "shallow source: no key count is reported, so nothing reads as a searched-and-clean value" \
   '[ ! -s "$SCR/out.tsv.keys.tsv" ]'
 check "shallow source: the value is redacted from stdout, stderr and every report file" 'redacted'
@@ -87,17 +87,20 @@ check "shallow source: the value is redacted from stdout, stderr and every repor
 # ---- paired mutation: without the refusal the case would not exist ---------------------
 # The guard is only worth its cost if removing it makes the test fail, so the test
 # builds that mutant itself and asserts the silent clean verdict comes back.
-MUT="$tmp/mutant_no_shallow_refusal.sh"
-python3 -I - "$SCRIPT" "$MUT" <<'EOF' || { echo "env: cannot build the paired mutant" >&2; exit 2; }
-import re, sys
-src, dst = sys.argv[1], sys.argv[2]
-text = open(src, encoding="utf-8").read()
-pat = re.compile(r'^\[ ! -e "\$M/shallow" \].*$', re.MULTILINE)
-if not pat.search(text):
+MUT="$tmp/mut"; mkdir -p "$MUT"; cp -R "$here/scripts" "$here/config" "$MUT/" 2>/dev/null
+python3 -I - "$MUT/scripts/security/lib/scan_engine.py" <<'EOF2' || { echo "env: cannot build the paired mutant" >&2; exit 2; }
+import sys
+p = sys.argv[1]
+t = open(p, encoding="utf-8").read()
+k = 'o.add("shallow-source", "source repository is shallow")'
+if k not in t:
     sys.exit(1)
-open(dst, "w", encoding="utf-8").write(pat.sub(': # CON-437 paired mutant: shallow refusal removed', text, count=1))
-EOF
-run "$MUT" "file://$SHALLOW"
+i = t.index(k, t.index("def _main_h"))
+k2 = "\n            keys = None"
+assert t[i+len(k):i+len(k)+len(k2)] == k2
+open(p, "w", encoding="utf-8").write(t[:i] + "pass" + t[i+len(k)+len(k2):])
+EOF2
+run "$MUT/scripts/security/history_secret_scan.sh" "file://$SHALLOW"
 check "paired mutant (shallow refusal removed): exit 0 with MYKEY counted 0, the silent clean verdict this test guards against" \
   '[ $RC -eq 0 ] && [ "$(kcount MYKEY)" = 0 ]'
 

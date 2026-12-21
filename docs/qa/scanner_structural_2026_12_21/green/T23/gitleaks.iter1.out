@@ -1,0 +1,31 @@
+PASS L1-history argv = subcommand + exactly the common flags (+ log-opts for history)
+PASS L2-history no forbidden flag (--redact, size caps, config overrides)
+PASS L1-dir argv = subcommand + exactly the common flags (+ log-opts for history)
+PASS L2-dir no forbidden flag (--redact, size caps, config overrides)
+PASS L1-stdin argv = subcommand + exactly the common flags (+ log-opts for history)
+PASS L2-stdin no forbidden flag (--redact, size caps, config overrides)
+PASS L3 the history log-opts are exactly the 4.7 string
+PASS L4-history the process got the argv the builder produced
+PASS L5-history cwd = staged root for dir, the empty cwd otherwise
+PASS L6-history no GITLEAKS_* and no inherited variable reaches the scanner
+PASS L7-history the default ignore file is empty, 0600, inside the raw dir
+PASS L8-history rc 9 passed through, no raw report invented
+PASS L4-dir the process got the argv the builder produced
+PASS L5-dir cwd = staged root for dir, the empty cwd otherwise
+PASS L6-dir no GITLEAKS_* and no inherited variable reaches the scanner
+PASS L7-dir the default ignore file is empty, 0600, inside the raw dir
+PASS L8-dir rc 9 passed through, no raw report invented
+PASS L4-stdin the process got the argv the builder produced
+PASS L5-stdin cwd = staged root for dir, the empty cwd otherwise
+PASS L6-stdin no GITLEAKS_* and no inherited variable reaches the scanner
+PASS L7-stdin the default ignore file is empty, 0600, inside the raw dir
+PASS L8-stdin rc 9 passed through, no raw report invented
+PASS L9 stdin mode delivers the calibration line
+PASS L10 a stale report file at the report path is removed before the run
+PASS L11 unknown mode refused (internal)
+PASS L12 history: one finding, rc 9, stderr one WRN line of the G2 form, stdout empty
+PASS L13 history fingerprint form = <40-hex commit>:<path>:<rule>:<line>
+PASS L14 dir fingerprint form = <relative path>:<rule>:<line> (no scratch path)
+PASS L15 stdin calibration: rc 9, one finding with the github-pat rule
+PASS L16 `gitleaks:allow` lines are reported (--ignore-gitleaks-allow in force)
+RESULT 30/30

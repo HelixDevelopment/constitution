@@ -1,0 +1,1 @@
+RED: classify matrix iter1 rc=1 (16/19) then iter2 19/19 with the same code: random generic tokens are sometimes not detected by generic-api-key (measured 5/400, 19/1500 for random alphanumeric; 12/2500 even for 32 distinct characters). Cause: unknown scanner-side filter (UNCONFIRMED); fix: verified-token pool in scan_fixtures.rand_generic.

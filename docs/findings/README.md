@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 25
-**Last modified:** 2026-12-21T07:44:51Z
+**Revision:** 26
+**Last modified:** 2026-12-21T22:10:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**43 documents.** (2026-12-21, `task/v74-cycle-time`: +1 for the parked base-sweep cache note.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
+**44 documents.** (2026-12-21, `task/v74-scanner-cluster`: +1 for the scanner structural owed-items note.) (2026-12-21, `task/v74-cycle-time`: +1 for the parked base-sweep cache note.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
 
 | Document | What it holds |
 | --- | --- |
@@ -57,6 +57,7 @@ nothing here is invented (§11.4.6).
 | [TUI glitchiness — measured cause and the only real fix](tui_glitch_root_cause_measured.md) | The measured cause of the glitchy TUI when active-agent counts change, and the only real fix. |
 | [Warning triage — every warning emitted this cycle, classified](warning-triage.md) | Every warning emitted during the cycle, each classified (real and misdirecting, real and informational, cosmetic, false, or pre-existing advisory). |
 | [Scratch-root library: decision inventory](scratch_root_decision_inventory_2026-12-18.md) | The decisions, mutant count and mutation-run evidence behind `scratch_root.sh` / `scratch_root.py` and the signal-guarded mutation runner. |
+| [Scanner structural replacement — owed items not yet filed (UNFILED - owed), 2026-12-21](scanner_structural_owed_2026-12-21.md) | Acceptance-run triage (1558 findings, no bulk allow list) and the owed needles, fixtures, reasons, mutants and custody items. |
 
 
 ## Machine-readable companions

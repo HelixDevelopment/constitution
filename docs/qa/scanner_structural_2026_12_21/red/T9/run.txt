@@ -1,0 +1,3 @@
+# cmd: bash tests/security/test_scan_engine_discovery.sh <engine at HEAD (T7, no T9 surface)>
+FAIL D0 engine module loads with the T9 surface: AttributeError("module 'scan_engine' has no attribute 'runner'")
+rc=1

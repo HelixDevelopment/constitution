@@ -1,0 +1,13 @@
+PASS G1 staging finishes with a FIFO in the source (never opened)
+PASS G2 every path component named .git is left out (root and nested)
+PASS G3 the three root scanner config files are renamed to <name>.scanned-as-content
+PASS G3b a nested .gitleaksignore is kept under its name (only the root files steer the scanner)
+PASS G4 symlinks are listed and not followed; the FIFO is listed irregular
+PASS G5 file contents are copied byte for byte and the tree is 0700
+PASS G6 a file above max_object_bytes is INCONCLUSIVE budget-object-size
+PASS G6b a total above max_total_bytes is INCONCLUSIVE budget-total-bytes
+PASS G7 a path that is not a directory is usage
+PASS G8 six findings with staged-root-relative fingerprints <path>:<rule>:<line>
+PASS G9 a reviewed -i with one staged-root fingerprint suppresses exactly that finding (5 of 6)
+PASS G10 a root .gitleaksignore holding every fingerprint suppresses nothing (renamed; 6 of 6)
+RESULT 12/12

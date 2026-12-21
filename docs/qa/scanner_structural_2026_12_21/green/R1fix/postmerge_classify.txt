@@ -1,0 +1,21 @@
+PASS K1 a token in a reachable commit is class src with the commit id as source
+PASS K2 a token only in a commit message is class meta, source = that commit id
+PASS K3 an unreachable blob token is class orphan, source = the blob id
+PASS K4 a token only in an external alternate store is class alternate (SM31 counts it FAIL by default)
+PASS K5 --reference clone: message token class meta, blob token class src, zero alternate
+PASS K6 hostile in-source store: its unreachable token blob is class orphan (not alternate)
+PASS S1 the object-id allow list suppresses exactly the allowed object (two objects, one allowed; SM33 by rule only fails)
+PASS S2 a row naming an object outside O_src is reported stale
+PASS S3 a row with another rule id does not suppress
+PASS S4 src findings are never suppressed by the object-id list (only by the reviewed ignore file)
+PASS S5 a malformed allow row is refused (config-object-allow)
+PASS S6 a reviewed -i fingerprint suppresses the only finding (the run then has no finding: G5/G6 reason)
+PASS K7 a finding whose commit is outside every refs/scan ref -> ERROR finding-unmapped (SM46)
+PASS K8 a --no-git path outside the staged tree -> finding-unmapped
+PASS D1 two distinct generic values of one rule in one blob give two groups (SM42 dedup on the redacted Secret gives one)
+PASS D2 the duplicate of one value is counted inside its group
+PASS D3 no planted value appears in the evidence copy
+PASS D4 control needle: the same scan finds a value written to a probe file (the instrument can see)
+PASS D5 the hash map is separate from the evidence and every group has a hash
+RESULT 19/19
+rc=0

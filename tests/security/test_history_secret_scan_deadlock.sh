@@ -101,12 +101,12 @@ check "work directory removed" '[ "$(find "$SCR" -maxdepth 1 -name "hss.*" | wc 
 RUN_ENV=(); run --exact-only --keys-file "$KF" "$BIG"
 check "--exact-only on the big repo: exit 1, KEY_A=2, no deadlock" '[ $RC -eq 1 ] && [ "$(kcount KEY_A)" = 2 ]'
 check "--exact-only does not run the scanner" '[ ! -s "$SEC_TEST_LOG/gitleaks_argv.log" ] && grep -q "scanner not run (--exact-only)" "$tmp/out"'
-RUN_ENV=(GITLEAKS="$tmp/no/such/gitleaks"); run --exact-only --keys-file "$KF0" "$SMALL"
+RUN_ENV=(SCAN_ENGINE_GITLEAKS="$tmp/no/such/gitleaks"); run --exact-only --keys-file "$KF0" "$SMALL"
 check "--exact-only works without a scanner binary: clean repo -> exit 0" '[ $RC -eq 0 ] && [ "$(kcount KEY_A)" = 0 ]'
 check "--exact-only: zero short values still reported (never silent)" 'grep -q "not searched: 0 shorter than 12 characters ()" "$tmp/out"'
 RUN_ENV=(); run --exact-only "$SMALL"
 check "--exact-only without --keys-file -> usage 2" '[ $RC -eq 2 ] && grep -q "exact-only needs --keys-file" "$tmp/err"'
-RUN_ENV=(GITLEAKS="$tmp/no/such/gitleaks"); run --keys-file "$KF0" "$SMALL"
+RUN_ENV=(SCAN_ENGINE_GITLEAKS="$tmp/no/such/gitleaks"); run --keys-file "$KF0" "$SMALL"
 check "without --exact-only a missing scanner is still exit 4" '[ $RC -eq 4 ]'
 
 # ---- matcher gets unexpected replies from git ------------------------------------------------------

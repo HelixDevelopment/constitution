@@ -371,6 +371,7 @@ the guide's own `## Overview` opening.
 | [hawkscan_run_scan](hawkscan_run_scan.md) | Runs a real HawkScan (StackHawk) DAST scan through StackHawk's backend, or FAILS OPEN with a loud warning when the operator-only account setup is incomplete. |
 | [hawkscan_install_check](hawkscan_install_check.md) | Reports whether the LOCAL prerequisites for HawkScan are met (a container runtime, and the image cached or pullable) and then reports — WITHOUT failing — the state of the operator-only StackHawk account setup. |
 | [gitleaks_lib](gitleaks_lib.md) | Shared helpers for the gitleaks (secrets-in-history) integration. |
+| [scan_engine](scan_engine.md) | The structural secret-scan engine behind `gitleaks_run_scan.sh` and `history_secret_scan.sh`: scans every object through a scanner-owned mirror with control needles. |
 | [gitleaks_run_scan](gitleaks_run_scan.md) | Scans the invocation project's FULL git history for secrets with `gitleaks detect`, and captures the real findings as evidence. |
 | [gitleaks_install_check](gitleaks_install_check.md) | Proves the gitleaks CLI is installed and answers before any scan is attempted, and records the observed version as evidence. |
 | [sonarqube_lib](sonarqube_lib.md) | Shared helpers for the SonarQube integration: config resolvers, a host-readiness preflight, tool presence, server-status probes, the evidence-directory layout, and the automatic registry login that must happen before the compose stack pulls its images. |
