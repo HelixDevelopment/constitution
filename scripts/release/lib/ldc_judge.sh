@@ -224,7 +224,7 @@ main() {
   local -a acc_items=()
   # N3 (round-2 review): `read` stops at the first newline, so a newline would silently drop every later item; a newline, a carriage return and an empty item are refused
   case "$accept" in *$'\n'*|*$'\r'*) jblind FAIL-acceptance-invalid "the accept list holds a newline or a carriage return: it is NAME@<full id> items separated by single commas, nothing else"; return ;; esac
-  case ",$accept," in *,,*) jblind FAIL-acceptance-invalid "the accept list holds an empty item (a leading, trailing or doubled comma)"; return ;; esac
+  case "${accept:+,$accept,}" in *,,*) jblind FAIL-acceptance-invalid "the accept list holds an empty item (a leading, trailing or doubled comma)"; return ;; esac
   if [ -n "$accept" ]; then set -f; IFS=, read -r -a acc_items <<< "$accept"; set +f; IFS=$' \t\n'; fi   # no pathname expansion: a '*' stays literal and is refused
   for item in "${acc_items[@]}"; do
     if [[ "$item" =~ ^([A-Za-z0-9._-]+)@([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
