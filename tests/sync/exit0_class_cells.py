@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""tests/sync/exit0_class_cells.py -- CON-537 rev 3.1 (T4a): the generated cell set of the exit-0 class matrix.
+
+Pure and deterministic: no git, no file system, no engine import. A cell is one point of the product
+OP x CHAIN x HIDE x SIB x WOP x AGE x OUT (19 x 7 x 7 x 3 x 2 x 2 x 7 = 78,204 cells before `n-a`), identified by a sorted,
+stable id. `classify(cell)` returns None for a runnable cell or a reason from the closed `NA_REASONS`; `expect_rc(cell)` is the
+rc model of design rev 3 section 2.7a (RC-1..RC-4); `expect(cell)` derives the affected paths (B3) and the expected
+observation per path (B4, section 2.3a) from the AXES only, never from engine output; `er_entry(cell)` is the expectation
+register (ER-1..ER-9, a closed list; two matches are an instrument FAIL); `t_fast()` selects the blocking tier by the five rule
+groups S1..S5 (S5 is the M-1 amendment of rev 3.1).
+
+UNCONFIRMED until the T5a runner has run them (the B1/B4/B5 checks make a wrong expectation BLIND, never a pass): the `n-a`
+rule texts below (the design names the reasons, not their predicates), `expected_obs` for the 13 ops the design measured only by
+rule, and the RC-1..RC-4 rules for the 16 ops of section 2.7a that were not measured.
+
+Usage: python3 -I tests/sync/exit0_class_cells.py [--count]     Classification: universal (section 11.4.17).
+"""
+import itertools
+import sys
+
+OPS = ("add-f", "add-x", "add-l", "mod", "mode-fx", "mode-xf", "f-to-l", "l-to-f", "l-retarget", "rm-f", "rm-x", "rm-l", "f-to-dir",
+       "dir-to-f", "gl-add", "gl-update", "gl-rm", "rename-same-dir", "rename-cross-dir")
+CHAINS = ("present", "leaf-only-deleted", "userdel-d1", "userdel-d2", "pre-symlink", "pre-nondir", "pre-unreadable")
+HIDES = ("none", "hand-skip-worktree", "hand-assume-unchanged", "sparse-cone-excluded", "sparse-noncone-excluded",
+         "sparse-no-pattern-file", "sparse-empty-pattern-file")
+SIBS = ("none", "adds-sibling", "removes-others")
+WOPS = ("checkout", "merge")
+AGES = ("racy", "aged")
+OUTS = ("ok", "old-left", "target-missing", "prefix", "foreign-edit", "foreign-oldbytes", "old-back-before-write")
+AXES = (("op", OPS), ("chain", CHAINS), ("hide", HIDES), ("sib", SIBS), ("wop", WOPS), ("age", AGES), ("out", OUTS))
+NA_REASONS = ("no-old-leaf", "op-has-no-content", "chain-not-applicable-to-add", "not-root-only", "chain-fixed-by-sparse",
+              "hide-needs-index-entry")
+SPARSE = ("sparse-cone-excluded", "sparse-noncone-excluded", "sparse-empty-pattern-file")
+HAND = ("hand-skip-worktree", "hand-assume-unchanged")
+X = "a/x.txt"
+
+# per OP: [(role, old class, new class)]; classes f x l g (dir children are f). A role names the path in the expectation.
+PATHS = {
+    "add-f": (("x", None, "f"),), "add-x": (("x", None, "x"),), "add-l": (("x", None, "l"),),
+    "mod": (("x", "f", "f"),), "mode-fx": (("x", "f", "x"),), "mode-xf": (("x", "x", "f"),),
+    "f-to-l": (("x", "f", "l"),), "l-to-f": (("x", "l", "f"),), "l-retarget": (("x", "l", "l"),),
+    "rm-f": (("x", "f", None),), "rm-x": (("x", "x", None),), "rm-l": (("x", "l", None),),
+    "f-to-dir": (("x", "f", None), ("x/c", None, "f")), "dir-to-f": (("x/c", "f", None), ("x", None, "f")),
+    "gl-add": (("g", None, "g"),), "gl-update": (("g", "g", "g"),), "gl-rm": (("g", "g", None),),
+    "rename-same-dir": (("x", "f", None), ("y", None, "f")), "rename-cross-dir": (("x", "f", None), ("b/y", None, "f")),
+}
+ADDS = ("add-f", "add-x", "add-l", "gl-add")
+
+
+def cell_id(c):
+    return "|".join(c[k] for k, _ in AXES)
+
+
+def cells():
+    """Every cell, as a dict, in the deterministic order of the axes (lexicographic by axis position; ids sort identically)."""
+    for st in itertools.product(*[v for _, v in AXES]):
+        yield dict(zip([k for k, _ in AXES], st))
+
+
+def count():
+    n = 1
+    for _, v in AXES:
+        n *= len(v)
+    return n
+
+
+def _has_old_leaf(op):
+    return any(old is not None for (_, old, _) in PATHS[op][:1]) and op not in ADDS
+
+
+def _has_content(op):
+    """prefix / target-missing mean something only when the target is a regular file that carries bytes."""
+    return any(new in ("f", "x") for (_, _, new) in PATHS[op])
+
+
+def classify(c):
+    """None (runnable) or the first `n-a` reason of the closed set."""
+    op, chain, hide, sib, out = c["op"], c["chain"], c["hide"], c["sib"], c["out"]
+    if hide in SPARSE and chain != "present":
+        return "chain-fixed-by-sparse"
+    if op in ADDS and chain == "leaf-only-deleted":
+        return "chain-not-applicable-to-add"
+    if sib != "none" and op not in ("mod", "add-f", "rm-f"):
+        return "not-root-only"
+    if hide in HAND and op in ADDS:
+        return "hide-needs-index-entry"
+    if out in ("old-left", "foreign-oldbytes", "old-back-before-write") and not _has_old_leaf(op):
+        return "no-old-leaf"
+    if out in ("prefix", "target-missing") and not _has_content(op):
+        return "op-has-no-content"
+    return None
+
+
+def has_leaf_on_disk(c):
+    """A leaf exists on disk at the snapshot (CHAIN present, an op with an old leaf) -- the RC-1 condition."""
+    return c["chain"] == "present" and _has_old_leaf(c["op"])
+
+
+def expect_rc(c):
+    """Expected rc class of git's write: "zero", "nonzero" or "rc-either" (design rev 3 section 2.7a RC-1..RC-4)."""
+    hide, out, wop, age = c["hide"], c["out"], c["wop"], c["age"]
+    if out == "old-back-before-write" and wop == "merge":
+        return "nonzero"  # measured: a merge with a read-only parent exits 1 ("unable to unlink")
+    if hide in HAND:
+        if has_leaf_on_disk(c) or (out == "old-back-before-write"):
+            if out == "old-back-before-write":
+                return "nonzero" if age == "aged" else "rc-either"  # RC-2
+            return "nonzero"  # RC-1
+        return "zero"  # RC-3
+    return "zero"  # RC-4
+
+
+def affected(c):
+    """B3: the paths the write has to change, as roles (x, x/c, y, b/y, g, plus the sibling roles s and o)."""
+    roles = [r for (r, _, _) in PATHS[c["op"]]]
+    if c["sib"] == "adds-sibling":
+        roles.append("s")
+    elif c["sib"] == "removes-others":
+        roles.append("o")
+    return tuple(roles)
+
+
+def _old_new(c, role):
+    if role == "s":
+        return (None, "f")
+    if role == "o":
+        return ("f", None)
+    for (r, old, new) in PATHS[c["op"]]:
+        if r == role:
+            return (old, new)
+    raise KeyError(role)
+
+
+def expected_obs(c, role):
+    """B4: the expected observation of one affected path when git returned 0 -- {Qraw, T, W, K, G} from the axes (design
+    section 2.3a hide rule), never from engine output. W is a class: absent, d, f (a regular file, foreign bytes included), x, l."""
+    old, new = _old_new(c, role)
+    chain, hide, out = c["chain"], c["hide"], c["out"]
+    q = {"present": "real", "leaf-only-deleted": "real", "userdel-d1": "missing", "userdel-d2": "missing", "pre-symlink": "symlink",
+         "pre-nondir": "nondir", "pre-unreadable": "unreadable"}[chain]
+    if hide in SPARSE:
+        q = "missing"
+    t = "absent" if new is None else new
+    cls_w = {"g": "d"}
+    if hide in SPARSE:
+        w, k = "absent", "hidden"
+    else:
+        tw = cls_w.get(new, new) if new is not None else "absent"
+        ow = cls_w.get(old, old) if old is not None else "absent"
+        w = {"ok": tw, "old-left": ow, "target-missing": "absent", "prefix": tw, "foreign-edit": "f", "foreign-oldbytes": "f",
+             "old-back-before-write": ow}[out]
+        k = "none"
+        if hide == "hand-skip-worktree" and not has_leaf_on_disk(c) and new in ("f", "x", "l") and out != "target-missing":
+            k = "hidden"  # the one scenario that keeps the bit after a write (section 2.3a)
+    pre_hidden = hide in ("hand-skip-worktree",) or hide in SPARSE
+    g = "pass" if (q == "missing" and (old is None or pre_hidden)) else "fail"
+    return {"Qraw": q, "T": t, "W": w, "K": k, "G": g}
+
+
+def expect(c):
+    """The full expectation of a runnable cell: rc class, the affected roles and their expected observations."""
+    if classify(c) is not None:
+        return None
+    return {"rc": expect_rc(c), "affected": affected(c), "obs": {r: expected_obs(c, r) for r in affected(c)}}
+
+
+# ── the expectation register (closed list; a cell matching two entries is an instrument FAIL) ─────────────────────────────
+def _content_op(c):
+    return any(old is not None and new is not None for (_, old, new) in PATHS[c["op"]][:1])
+
+
+def _oldbytes(c):
+    """The old bytes put back: before the write (old-back) or as a foreign file after it, except the hidden-leafless case ER-5 owns."""
+    return c["out"] == "old-back-before-write" or (
+        c["out"] == "foreign-oldbytes" and not (c["hide"] == "hand-skip-worktree" and not has_leaf_on_disk(c)))
+
+
+ER = (
+    ("ER-1", "exit-nonzero", lambda c: expect_rc(c) == "nonzero"),
+    ("ER-2", "not-done", lambda c: c["chain"] in ("pre-symlink", "pre-nondir", "pre-unreadable") and expect_rc(c) != "nonzero"),
+    ("ER-4", "done", lambda c: (c["out"] == "foreign-edit" and _content_op(c) and expect_rc(c) == "zero"
+                                and c["chain"] not in ("pre-symlink", "pre-nondir", "pre-unreadable")
+                                and c["hide"] in ("none", "hand-assume-unchanged", "sparse-no-pattern-file"))),
+    ("ER-5", "not-done", lambda c: (c["out"] in ("foreign-edit", "foreign-oldbytes") and c["hide"] == "hand-skip-worktree"
+                                    and not has_leaf_on_disk(c) and expect_rc(c) == "zero" and c["chain"] not in
+                                    ("pre-symlink", "pre-nondir", "pre-unreadable"))),
+    ("ER-7", "not-done", lambda c: (_oldbytes(c) and expect_rc(c) == "zero"
+                                    and c["chain"] in ("userdel-d1", "userdel-d2"))),
+    ("ER-7b", "not-done", lambda c: (_oldbytes(c) and expect_rc(c) == "zero"
+                                     and c["chain"] in ("present", "leaf-only-deleted"))),
+    ("ER-9", "failed", lambda c: (c["out"] == "prefix" and c["hide"] in ("hand-skip-worktree", "hand-assume-unchanged",
+                                                                        "sparse-no-pattern-file") and expect_rc(c) == "zero"
+                                  and c["chain"] not in ("pre-symlink", "pre-nondir", "pre-unreadable"))),
+)
+
+
+def er_entries(c):
+    return [(i, d) for (i, d, f) in ER if f(c)]
+
+
+def er_entry(c):
+    """(id, direction) of the single matching entry, or None. Two matches raise (instrument FAIL, section 4.3)."""
+    m = er_entries(c)
+    if len(m) > 1:
+        raise ValueError("two ER entries match %s: %s" % (cell_id(c), [i for i, _ in m]))
+    return m[0] if m else None
+
+
+# ── T-fast: the blocking tier, five generated rule groups (rev 3 section 4.2 and the M-1 amendment) ─────────────────────────
+def _grp(c):
+    op, chain, hide, sib, wop, age, out = (c[k] for k, _ in AXES)
+    g = []
+    if (hide == "hand-skip-worktree" and sib == "none" and wop == "checkout" and op in ("mod", "mode-fx", "mode-xf", "f-to-l", "l-to-f")
+            and chain in ("leaf-only-deleted", "userdel-d1", "userdel-d2")
+            and out in ("ok", "prefix", "foreign-edit", "old-back-before-write")):
+        g.append("S1")
+    if (hide == "hand-skip-worktree" and sib == "adds-sibling" and wop == "checkout" and op == "mod" and chain == "userdel-d1"
+            and out in ("ok", "prefix")):
+        g.append("S1")
+    if (hide in ("hand-assume-unchanged", "sparse-no-pattern-file") and sib == "none" and wop == "checkout" and op == "mod"
+            and chain in ("present", "leaf-only-deleted", "userdel-d1")
+            and out in ("ok", "prefix", "foreign-edit", "old-back-before-write")):
+        g.append("S2")
+    if hide in ("sparse-cone-excluded", "sparse-empty-pattern-file") and sib == "none" and wop == "checkout" and op == "mod" \
+            and chain == "present" and out == "ok":
+        g.append("S2")
+    if hide == "none" and sib == "none" and out == "old-back-before-write":
+        if wop == "checkout" and op in ("mod", "mode-fx", "f-to-l", "rm-f") and chain in ("present", "userdel-d1"):
+            g.append("S3")
+        if wop == "merge" and op == "mod" and chain in ("present", "userdel-d1"):
+            g.append("S3")
+    if hide == "none" and sib == "none" and wop == "checkout" and chain in ("present", "leaf-only-deleted", "userdel-d1", "userdel-d2"):
+        if age == "aged" and out in ("ok", "old-left", "target-missing", "prefix"):
+            g.append("S4")
+        if age == "racy" and out in ("ok", "old-left"):
+            g.append("S4")
+    # S5 (M-1): gitlink updates / adds under a user-deleted parent with a foreign edit (MD-GL and MGL1 killers)
+    if (hide == "none" and sib == "none" and wop == "checkout" and age == "aged" and op in ("gl-update", "gl-add")
+            and chain in ("userdel-d1", "userdel-d2") and out == "foreign-edit"):
+        g.append("S5")
+    return g
+
+
+def t_fast():
+    """(cell, groups) for every runnable T-fast cell, in id order. The upper bound before `n-a` is 656 (652 + the 4 S5 cells)."""
+    out = []
+    for c in cells():
+        gs = _grp(c)
+        if gs and classify(c) is None:
+            out.append((c, sorted(set(gs))))
+    return out
+
+
+def t_fast_upper_bound():
+    return sum(1 for c in cells() if _grp(c))
+
+
+if __name__ == "__main__":
+    if "--count" in sys.argv:
+        print(count(), t_fast_upper_bound(), len(t_fast()))
