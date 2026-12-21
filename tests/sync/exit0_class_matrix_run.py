@@ -35,6 +35,8 @@ def _load(name, fn):
 S2B = _load("s2b_helpers", "test_exit0_s2b.py")  # pre_facts, git env, E (the engine under test)
 E = S2B.E
 B = _load("exit0_class_builders", "exit0_class_builders.py")
+R = _load("exit0_reach", "exit0_reach.py")
+NEEDLE = os.environ.get("CON537_NEEDLE", "")  # f / g: instrument needles (design 2.9.6); a / b / c / d / e mutate the engine copy
 C = B.CELLS
 
 
@@ -68,13 +70,19 @@ def reference_tree(d, rev, dest):
 def expected_state(cell, role, ref):
     if cell["hide"] in C.SPARSE:
         return ("absent",)  # the hide rule: an excluded path is not written
-    return state(ref, B.ROLE_PATH[role])
+    st = state(ref, B.ROLE_PATH[role])
+    if NEEDLE == "f" and st[0] == "x":  # needle f: a reference tree that ignores the mode bit
+        return ("f", st[1])
+    return st
 
 
 def run_cell(cell, scratch):
     cid = C.cell_id(cell)
     res = {"id": cid, "class": "PASS", "notes": []}
     exp = C.expect(cell)
+    if NEEDLE == "g":  # needle g: the expected W of the first affected role is deliberately wrong -> B4 must say BLIND
+        r0 = exp["affected"][0]
+        exp["obs"][r0] = dict(exp["obs"][r0], W="d" if exp["obs"][r0]["W"] != "d" else "absent")
     t0 = time.time()
     root = tempfile.mkdtemp(prefix="c.", dir=scratch)
     try:
@@ -188,7 +196,70 @@ def select(tier, only, shard):
     return cs
 
 
+# needles (design 2.9.6): (engine text anchor, replacement, cell selector, class that MUST appear). a-e mutate a copy of the engine and re-run
+# the matrix on a small subset; f and g mutate the instrument (CON537_NEEDLE). Every needle must produce its class or the matrix is blind.
+NEEDLES = {
+    "a": ('        o, prefix = dict(o, Q="real"), "EQ1:"', '        return "unsettled", "NEEDLE-a"', "mod|userdel-d1|none|none|checkout|aged|ok", "FALSE-REFUSAL"),
+    "b": ("    return exit0_aggregate([(p, verdicts[p]) for p in affected])", '    return {"verdict": "done", "path": None}',
+          "mod|present|none|none|checkout|aged|old-back-before-write", "FALSE-DONE"),
+    "c": ("        for name, cond, verdict in MISSING_DEVIATIONS:", "        for name, cond, verdict in ():",
+          "mod|userdel-d2|none|none|checkout|aged|target-missing", "VERDICT-CHANGE"),
+    "d": ('("R5h", {"T": _FXL, "W": "=T", "I": ("changed", "none"), "K": ("hidden", "unknown")}, "compare-strict"),',
+          '("R5h", {"T": _FXL, "W": "=T", "I": ("changed", "none"), "K": ("hidden", "unknown")}, "done"),',
+          "mod|leaf-only-deleted|hand-skip-worktree|none|checkout|aged|foreign-edit", "FALSE-DONE"),
+    "e": ("    if pre_blob is not None and oid == pre_blob:", "    if False:", "mod|present|none|none|checkout|aged|old-back-before-write", "FALSE-DONE"),
+    "f": (None, None, "mode-fx|present|none|none|checkout|aged|ok", "BLIND"),
+    "g": (None, None, "mod|present|none|none|checkout|aged|ok", "BLIND"),
+}
+
+
+def needle(name):
+    """Run one needle; 0 = it produced its class (the matrix can see this defect class), 1 = it did not (the matrix is blind to it)."""
+    anchor, repl, only, want = NEEDLES[name]
+    import subprocess
+    env = dict(os.environ, CON537_NEEDLE=name)
+    tmp = tempfile.mkdtemp(prefix="con537nd.")
+    try:
+        if anchor is not None:
+            src = open(S2B.ENGINE).read()
+            if src.count(anchor) != 1:
+                print("needle %s: anchor count %d (must be 1)" % (name, src.count(anchor)), file=sys.stderr)
+                return 1
+            mp = os.path.join(tmp, "engine_needle.py")
+            open(mp, "w").write(src.replace(anchor, repl))
+            env["SYNC_ENGINE_PY"] = mp
+        outf = os.path.join(tmp, "n.jsonl")
+        subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--tier", "fast", "--only", only, "--out", outf], env=env,
+                       capture_output=True, text=True)
+        rows = [json.loads(l) for l in open(outf)] if os.path.exists(outf) else []
+        if want == "VERDICT-CHANGE":
+            # the MISSING_DEVIATIONS rows only turn failed/done into unsettled (always safe), so no cell turns FALSE-DONE without them (measured
+            # 2026-12-21: gl-*, rm-f, target-missing cells all stay PASS); the needle is instead that the table verdict of the same cell moves.
+            base = os.path.join(tmp, "b.jsonl")
+            subprocess.run([sys.executable, "-I", os.path.abspath(__file__), "--tier", "fast", "--only", only, "--out", base],
+                           env=dict(os.environ, CON537_NEEDLE="", SYNC_ENGINE_PY=os.environ.get("SYNC_ENGINE_PY", "")), capture_output=True, text=True)
+            bv = {json.loads(l)["id"]: json.loads(l).get("table") for l in open(base)} if os.path.exists(base) else {}
+            got = sum(1 for r in rows if r["id"] in bv and r.get("table") != bv[r["id"]])
+        else:
+            got = sum(1 for r in rows if r["class"] == want)
+        print("needle %s: cells=%d want=%s got=%d" % (name, len(rows), want, got), file=sys.stderr)
+        return 0 if rows and got > 0 else 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def reach_check(files):
+    rows = [json.loads(l) for f in files for l in open(f)]
+    miss = R.missing(rows)
+    print("reach: observed=%d required=%d missing=%d %s" % (len(R.observed(rows)), len(R.REQUIRED), len(miss), miss), file=sys.stderr)
+    return 1 if miss else 0
+
+
 def main(argv):
+    if argv[:1] == ["--needle"]:
+        return needle(argv[1])
+    if argv[:1] == ["--reach-check"]:
+        return reach_check(argv[1:])
     a = dict(tier="fast", limit=None, only=None, shard=None, out=None)
     it = iter(argv)
     for x in it:
