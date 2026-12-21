@@ -4,8 +4,8 @@ max_worktrees	256	count	one C2 call per worktree dir
 max_source_file_bytes	268435456	bytes	safe reader cap (256 MiB)
 fetch_s	1800	seconds	review r1: 108.6 s for 726 MB
 fetch_rss_mb	4096	MiB	review r1: 1.11 GB
-mirror_call_s	1800	seconds	unmeasured; T23 measures
-mirror_call_rss_mb	4096	MiB	unmeasured; T23 measures
+mirror_call_s	1800	seconds	T23: whole run 227 s (S) / 252 s (H) on a 975 MB snapshot; per-call time not measured separately, ceiling kept
+mirror_call_rss_mb	4096	MiB	T23: whole run peak 3.17 GB (S) / 3.32 GB (H); per-call RSS not measured separately, ceiling kept
 max_mirror_calls	100000	count	cap against runaway loops
 gitleaks_s	3600	seconds	review r2: 195.7 s on the 726 MB clone
 gitleaks_rss_mb	8192	MiB	review r2: 2.93 GB, rev 3: 2.79 GB; about 2.8x headroom

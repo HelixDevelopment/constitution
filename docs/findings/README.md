@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 21
-**Last modified:** 2026-12-21T12:00:00Z
+**Revision:** 22
+**Last modified:** 2026-12-21T16:48:09Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,7 +9,7 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**39 documents.** (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
+**40 documents.** (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
 
 | Document | What it holds |
 | --- | --- |
@@ -27,6 +27,7 @@ nothing here is invented (§11.4.6).
 | [`release_all.sh --record-retest-evidence` — owed items not yet filed (UNFILED - owed), 2026-12-15](s1_retest_evidence_unfiled_2026-12-15.md) | Two pre-existing record-mode defects from the CON-2022 review round 4 (a failing `git status` read as clean; the log path written into the JSON unescaped) and one index gap, each with no tracker row, held here until the id allocator lands on `main`. |
 | [Phantom clause citations — 6 measured, not 17, not 0](phantom_clause_citations_2026-12-03.md) | The measured count of clause citations that resolve to no defined clause: 6, with the measurement that establishes it. |
 | [Phantom clause citations — per-citation analysis and mechanical repair plan](phantom_clause_citations_analysis.md) | Per-citation analysis of the six phantom citations measured on 2026-12-03, with the mechanical repair plan. |
+| [Scanner structural replacement — owed items not yet filed (UNFILED - owed), 2026-12-21](scanner_structural_owed_2026-12-21.md) | Acceptance-run triage (1558 findings, no bulk allow list) and the owed needles, fixtures, reasons, mutants and custody items. |
 | [CON-654 oracle annotation — review round 1 follow-ups (UNFILED - owed), 2026-12-21](con654_oracle_review_followups_2026-12-21.md) | Seven minor-class review findings (F1-F7) and five author proposals of the CON-654 oracle-annotation change, each with a `CON-PENDING-CON654-*` placeholder and no tracker row. |
 | [Release-tag readers — owed items not yet filed (UNFILED - owed), 2026-12-15](release_tag_readers_unfiled_2026-12-15.md) | Owed work from rounds 4 and 5 of the `-pre-N` grammar item: four round-4 items, two tag readers the round-4 inventory missed, the twelve round-5 findings, three surviving reviewer mutants, an id collision, two stale tracker rows and a gap in this index, plus the placeholders for the two operator decisions and the canon amendment, each with no tracker row, held here until the id allocator lands on `main`. |
 | [Dynamic host limits, review r2 — owed items not yet filed (UNFILED - owed), 2026-12-15](dynamic_limits_r2_unfiled_2026-12-15.md) | Three owed items found while fixing review r2 of `vehicle/dynamic-limits`: an unimplemented documented override, cgroup v1 not read, and one preflight branch no fixture can reach. |
