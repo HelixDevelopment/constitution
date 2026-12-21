@@ -2670,7 +2670,10 @@ EXIT0_TABLE = (
     ("R4h", {"T": ("g",), "W": _FXL, "I": ("changed",)}, "done"),
     ("R1", {"P": _FXL, "W": "=P", "I": ("same",)}, "failed"),
     ("R2a", {"T": ("absent",), "P": ("f", "x", "l", "g"), "W": ("absent",)}, "done"),
-    ("R2b", {"T": ("absent",), "W": _FXL + ("d",), "I": ("changed",)}, "done"),
+    # R2p (R3-1, O-7 A): a REMOVAL that left a file at the path is done only when that file is not the pre-write bytes (old bytes put back
+    # by a write that exited 0 is the false-done DR-2 reaches for removals); any other bytes (a foreign file) stay done.
+    ("R2p", {"T": ("absent",), "W": _FXL, "I": ("changed",)}, "compare-rm"),
+    ("R2b", {"T": ("absent",), "W": ("d",), "I": ("changed",)}, "done"),
     ("R3a", {"T": _FXL, "W": ("absent",), "H": ("normal",)}, "failed"),
     ("R3b", {"T": _FXL, "W": ("absent",), "H": ("skip-worktree",)}, "done"),
     ("R3c", {"T": _FXL, "W": ("absent",), "H": ("unknown",)}, "unsettled"),
@@ -2773,10 +2776,17 @@ def layer2_verdict_strict(outcome):
     return {"equal": "done", "prefix": "failed"}.get(outcome, "unsettled")
 
 
+def layer2_verdict_rm(outcome):
+    """R2p resolver (a removal with a leaf): the pre-write bytes back is unsettled; any other readable leaf is done; unreadable or unknown is unsettled."""
+    return {"pre": "unsettled", "equal": "done", "other": "done", "prefix": "done"}.get(outcome, "unsettled")
+
+
 def exit0_resolve(verdict, outcome):
     """A path verdict with `compare` (or `compare-strict`) resolved by its layer-2 outcome; other verdicts pass through."""
     if verdict == "compare-strict":
         return layer2_verdict_strict(outcome)
+    if verdict == "compare-rm":
+        return layer2_verdict_rm(outcome)
     return layer2_verdict(outcome) if verdict == "compare" else verdict
 
 
@@ -2884,7 +2894,17 @@ class Exit0Ctx:
         return self._conv
 
 
-def layer2_outcome(ctx, abs_b, p, blob, tents, budget):
+def removal_outcome(abs_b, p, pre_blob):
+    """The R2p compare: `pre` when the leaf's bytes equal the PRE-write index blob, `other` when they differ, `undecidable` when unreadable."""
+    if not pre_blob:
+        return "undecidable"
+    status, oid = fs_blob_sha(os.path.join(abs_b, p), len(pre_blob))
+    if status != "ok":
+        return "undecidable"
+    return "pre" if oid == pre_blob else "other"
+
+
+def layer2_outcome(ctx, abs_b, p, blob, tents, budget, pre_blob=None):
     """The R5/R7 compare of a work-tree file that has the target's class: equal / prefix / other / undecidable (the
     exit-0 rule: not the failure-path rule). Its resolver is exit0_resolve, never compare_pre_verdict's."""
     status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blob))
@@ -2892,6 +2912,8 @@ def layer2_outcome(ctx, abs_b, p, blob, tents, budget):
         return "undecidable"
     if oid == blob:
         return "equal"
+    if pre_blob is not None and oid == pre_blob:
+        return "pre"  # the work-tree still holds the PRE-write bytes: an exit-0 write that left old bytes is unsettled for every Q (O-7 A)
     if attribute_file_unaccounted(abs_b, p, tents, tents) or ctx.conv():
         return "undecidable"
     return blob_relation(ctx.r, ctx.repo, p, blob, budget)
@@ -3022,7 +3044,10 @@ def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags
         v, rule = exit0_path_verdict_rule(o)
         outcome = None
         if v in ("compare", "compare-strict"):
-            outcome = layer2_outcome(ctx, abs_b, p, tents[p][1], tents, budget) if p in tents else None
+            outcome = layer2_outcome(ctx, abs_b, p, tents[p][1], tents, budget, pre_ent[1] if pre_ent is not None else None) if p in tents else None
+            v = exit0_resolve(v, outcome)
+        elif v == "compare-rm":
+            outcome = removal_outcome(abs_b, p, pre_ent[1] if pre_ent is not None else None)
             v = exit0_resolve(v, outcome)
         elif v == "compare-pre":
             pending.append((p, o, pre_ent, t_ent, rule, reads))

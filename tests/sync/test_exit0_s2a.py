@@ -54,7 +54,9 @@ def _real_oracle(P, T, W, Q, I, H, X, C, G, K, racy_noconv=False):  # noqa: E741
     if T == "absent":
         if P != "absent" and W == "absent":
             return "done"
-        if W in FXL + ("d",) and I == "changed":
+        if W in FXL and I == "changed":
+            return "compare-rm"  # R2p (R3-1, O-7 A): old bytes put back at a removed path read unsettled; any other leaf is done
+        if W == "d" and I == "changed":
             return "done"
     if T in FXL and W == "absent":
         if H == "normal":
@@ -147,7 +149,7 @@ class WholeSpace(unittest.TestCase):
 
     def test_verdicts_are_in_the_closed_set(self):
         for name, cond, verdict in E.EXIT0_TABLE:
-            self.assertIn(verdict, ("done", "failed", "unsettled", "compare", "compare-strict", "r6"), name)
+            self.assertIn(verdict, ("done", "failed", "unsettled", "compare", "compare-strict", "compare-rm", "r6"), name)
             for k, v in cond.items():
                 self.assertIn(k, KEYS, name)
                 if isinstance(v, str):
@@ -271,7 +273,7 @@ class Rules(unittest.TestCase):
     def test_R2_removal(self):
         self.assertEqual(V(P="f", T="absent", W="absent", I="none"), "done")
         self.assertEqual(V(P="f", T="absent", W="f", I="same"), "failed")  # C4
-        self.assertEqual(V(P="f", T="absent", W="f", I="changed"), "done")
+        self.assertEqual(V(P="f", T="absent", W="f", I="changed"), "compare-rm")  # R2p (R3-1): resolved by the pre compare, see test_removal_resolver
         self.assertEqual(V(P="f", T="absent", W="u", I="changed"), "unsettled")  # BA13
         self.assertEqual(V(P="f", T="absent", W="o", I="changed"), "unsettled")
 
@@ -308,6 +310,25 @@ class Rules(unittest.TestCase):
         self.assertEqual(E.exit0_resolve("compare-strict", "equal"), "done")
         self.assertEqual(E.exit0_resolve("compare", "other"), "done")  # the ordinary resolver is unchanged
         self.assertEqual(E.layer2_verdict("pre"), "unsettled")  # O-7 A: pre is unsettled for every Q, ordinary resolver too
+
+    def test_R2p_removal_with_a_leaf_needs_the_pre_compare(self):  # R3-1: a removal that left a regular file may have left the OLD bytes
+        for p in ("f", "x", "l", "g", "absent"):
+            for w in ("f", "x", "l"):
+                self.assertEqual(V(P=p, T="absent", W=w, I="changed"), "compare-rm", (p, w))
+                self.assertEqual(R(P=p, T="absent", W=w, I="changed")[1], "R2p")
+            self.assertEqual(V(P=p, T="absent", W="d", I="changed"), "done")  # a directory stays R2b
+            self.assertEqual(R(P=p, T="absent", W="d", I="changed")[1], "R4b" if p == "g" else "R2b")
+        self.assertEqual(V(P="f", T="absent", W="f", I="same"), "failed")  # R1 first
+        self.assertEqual(V(P="f", T="absent", W="absent"), "done")  # R2a
+        self.assertEqual(V(P="f", T="absent", W="f", I="changed", Q="missing"), "unsettled")  # MD-RM before EQ-1
+
+    def test_removal_resolver(self):
+        m = E.exit0_resolve
+        self.assertEqual((m("compare-rm", "pre"), m("compare-rm", "equal"), m("compare-rm", "other"), m("compare-rm", "prefix"),
+                          m("compare-rm", "undecidable"), m("compare-rm", None)),
+                         ("unsettled", "done", "done", "done", "unsettled", "unsettled"))
+        self.assertEqual(E.layer2_verdict_rm("pre"), "unsettled")
+        self.assertEqual(E.layer2_verdict("pre"), "unsettled")
 
     def test_R6_unreliable(self):
         self.assertEqual(V(I="unreliable", W="f"), "unsettled")  # no sub-reason given
