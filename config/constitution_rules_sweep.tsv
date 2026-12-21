@@ -29,6 +29,7 @@
 #
 # check_id	rule	kind	runner	paired_test	notes	args
 S11-4-32-1-governance-cascade	§11.4.32(1)	gate	scripts/gates/covenant_propagation_suite.sh	scripts/gates/covenant_propagation_suite_accounting_mutation_test.sh	Landed equivalent of the named-but-absent scripts/verify-governance-cascade.sh: re-runs every CM-COVENANT-114-N-PROPAGATION gate + the engine/suite/verdict-set self-tests. Fast-fails nothing; a divergence FAILs.	gates
+S11-4-32-covenant-pack-pairing	§11.4.32(1) / §11.4.227	gate	scripts/gates/covenant_pack_pairing_check.sh	scripts/gates/covenant_pack_pairing_check_mutation_test.sh	Keeps the 116 on-demand CM-COVENANT-114-N rows honest after their move out of the default sweep (CON-PENDING-CYCLE-TIME, review F6): pack id, on-demand row, wrapper and paired mutation test must still pair; reads files only, runs no gate. Exit 2 = BLIND.	-
 CONST-051C-nested-own-org	§11.4.32(2) / CONST-051(C)	gate	scripts/gates/cm_hub_engine_no_ownorg_nesting.sh	scripts/gates/cm_hub_engine_no_ownorg_nesting_mutation_test.sh	Delegated, already landed. Exit 3 = no hub engine checked out (SKIP, never PASS).	-
 CONST-053-gitignore	§11.4.32(2) / CONST-053 / §11.4.30	builtin	const053_gitignore	-	Built-in (no landed gate existed): forbidden tracked classes vs a justified exception file; needle-paired.	-
 CONST-052-case	§11.4.32(2) / CONST-052 / §11.4.29	builtin	const052_case	-	Built-in: DIRECTORY-name snake_case only; the file-name half is a declared NOT-CHECKED gap (see the lib header).	-
