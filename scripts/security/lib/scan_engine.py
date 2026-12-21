@@ -1614,6 +1614,9 @@ def scan_history(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=N
     except runner.EngineInternal as e:
         o.add("internal", str(e))
         return o
+    except Exception as e:      # R1-3: an unexpected exception is ERROR internal, never a traceback with exit 1 (type only: no value is echoed)
+        o.add("internal", "unexpected %s" % type(e).__name__)
+        return o
     try:
         m = init_mirror(ctx, d, disk_need(stores, objs))
         collect = []
@@ -1669,6 +1672,8 @@ def scan_history(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=N
         _stop(o, e, "scan")
     except runner.EngineInternal as e:
         o.add("internal", str(e))
+    except Exception as e:      # R1-3 (see the discovery stage of scan_history)
+        o.add("internal", "unexpected %s" % type(e).__name__)
     return o
 
 
@@ -1862,6 +1867,8 @@ def scan_dir(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=None)
         _stop(o, e, "scan")
     except runner.EngineInternal as e:
         o.add("internal", str(e))
+    except Exception as e:      # R1-3 (see the discovery stage of scan_history)
+        o.add("internal", "unexpected %s" % type(e).__name__)
     return o
 
 
@@ -2156,6 +2163,8 @@ def _main_h(opts, urls, env):
         o.add("internal", str(e))
     except OSError as e:
         o.add("internal", "%s: %s" % (type(e).__name__, e.strerror or e))
+    except Exception as e:      # R1-3: S exit 2 / H exit 7 via ERROR internal, never a traceback with exit 1
+        o.add("internal", "unexpected %s" % type(e).__name__)
     finally:
         if work:
             shutil.rmtree(work, ignore_errors=True)
@@ -2210,6 +2219,8 @@ def main(argv, env=None):
         o.add("internal", str(e))
     except OSError as e:
         o.add("internal", "%s: %s" % (type(e).__name__, e.strerror or e))
+    except Exception as e:      # R1-3: S exit 2 / H exit 7 via ERROR internal, never a traceback with exit 1
+        o.add("internal", "unexpected %s" % type(e).__name__)
     finally:
         if work:
             shutil.rmtree(work, ignore_errors=True)

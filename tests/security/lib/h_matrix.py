@@ -89,5 +89,13 @@ rc, out, err, _ = run([sh2])
 case("H9 a shallow source is INCONCLUSIVE (3) with REASON shallow-source", rc == 3 and "shallow-source" in out, "%d %s" % (rc, out[:300]))
 rc, out, err, _ = run([clean.path], {"SCAN_ENGINE_GITLEAKS": "/nonexistent"})
 case("H10 scanner missing -> 4", rc == 4, "%d %s" % (rc, out[:200]))
+hb = fx.build_head_at_blob(SCRATCH)
+rc, out, err, _ = run([hb.path])
+case("H11 R1-2 an INCONCLUSIVE path (HEAD at a blob, source cannot be acquired) is exit 3 with VERDICT: INCONCLUSIVE, never 0 (RM15)",
+     rc == 3 and "VERDICT: INCONCLUSIVE" in out, "%d %s" % (rc, out[:300]))
+mt = fx.build_msg_token(SCRATCH)
+rc, out, err, _ = run([mt.path])
+case("H12 R1-1 a secret only in a commit message is exit 1 with VERDICT: FAIL (class meta), never 0 (RM1)",
+     rc == 1 and "VERDICT: FAIL" in out and "meta=" in out and "meta=0" not in out, "%d %s" % (rc, out[:300]))
 print("RESULT %d/%d" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)

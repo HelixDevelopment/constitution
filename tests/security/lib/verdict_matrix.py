@@ -83,6 +83,14 @@ lv = [eng.reason_level(r) for r in ("source-file-irregular:x/y", "needle-missing
                                      "needle-missing:", "superset-violation", "usage")]
 case("V9 families need a suffix; levels", lv == ["INCONCLUSIVE", "INCONCLUSIVE", "ERROR", None, None, "INCONCLUSIVE", "ERROR"], str(lv))
 
+# --- R1-1: every FAIL class gives FAIL exit 1 (a `meta` finding is a commit/tag/tree/ref-name secret) -------------------
+_fc = {c: V(O([], {c: 1})) for c in ("src", "orphan", "wrap", "meta")}
+case("V11 each of src/orphan/wrap/meta alone is FAIL 1 with its count printed (RM1: meta removed from FAIL_CLASSES)",
+     all(code == 1 and lines[0] == "VERDICT: FAIL" and any(x.startswith("REASON: findings") and ("%s=1" % c) in x for x in lines)
+         for c, (code, lines) in _fc.items()), str(_fc))
+_mc, _ml = V(O([], {"meta": 1}), "H")
+case("V11b a meta finding on the H front end is FAIL 1", _mc == 1 and _ml[0] == "VERDICT: FAIL", str((_mc, _ml)))
+
 src = open(ENGINE).read()
 lits = set(re.findall(r'EngineError\(\s*"([a-z0-9:_%-]+)"', src)) | set(re.findall(r'_note\(collect,\s*"([a-z0-9:_%-]+)"', src)) \
     | set(re.findall(r'reason="([a-z0-9:_%-]+)"', src)) | set(re.findall(r'"(shallow-source|closure-violation)"', src))
@@ -115,6 +123,7 @@ def run(path, budgets=None, git=None, **kw):
     return o, eng.verdict(o)
 
 
+_orig_sh = eng.scan_history
 tok = fx.rand_ghp()
 r = fx.Repo(os.path.join(SCRATCH, "tokrepo"))
 r.write("sub/a.txt", 'token = "%s"\n' % tok)
@@ -194,6 +203,61 @@ try:
 finally:
     for k, v in _orig.items():
         setattr(eng, k, v)
+
+# --- R1-1 end to end: a secret only in a commit message is FAIL 1 with meta >= 1 ------------------------------------------
+mf = fx.build_msg_token(SCRATCH)
+o, (code, lines) = run(mf.path)
+case("R9 a secret only in a commit message is FAIL 1 (class meta), never PASS",
+     code == 1 and lines[0] == "VERDICT: FAIL" and o.counts.get("meta", 0) >= 1 and mf.tokens["ghp"] not in "\n".join(lines),
+     str((code, o.counts, lines[:6])))
+
+# --- R1-3: an unexpected exception is ERROR internal (S 2, H 7), never a traceback with exit 1 -----------------------------
+import contextlib
+import io
+_o2 = {k: getattr(eng, k) for k in ("list_refs", "compute_reach", "acquire")}
+try:
+    def boom_v(*a, **k):
+        raise ValueError("injected")
+    def boom_k(*a, **k):
+        raise KeyError("injected")
+    eng.list_refs = boom_v
+    o, (code, lines) = run(clean.path)
+    case("R10 scan_history: an unexpected exception in the discovery stage is ERROR 2 with REASON internal, not an exception",
+         code == 2 and lines[0] == "VERDICT: ERROR" and "REASON: internal" in lines, str((code, lines[:6])))
+    eng.list_refs = _o2["list_refs"]
+    eng.compute_reach = boom_k
+    o, (code, lines) = run(clean.path)
+    case("R10b scan_history: an unexpected exception in the scan stage is ERROR 2 with REASON internal",
+         code == 2 and lines[0] == "VERDICT: ERROR" and "REASON: internal" in lines, str((code, lines[:6])))
+    eng.compute_reach = _o2["compute_reach"]
+
+    def run_main(argv, env_extra):
+        CTR[0] += 1
+        sc = os.path.join(SCRATCH, "m%d" % CTR[0])
+        os.makedirs(sc)
+        env = {"PATH": "/usr/bin:/bin", "HOME": sc, "LC_ALL": "C", "TMPDIR": sc, "SCAN_ENGINE_GITLEAKS": BIN}
+        env.update(env_extra(sc))
+        buf, err = io.StringIO(), io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(err):
+                rc = eng.main(argv, env)
+            return rc, buf.getvalue(), ""
+        except BaseException as e:      # a leaking exception is the defect under test
+            return None, buf.getvalue(), repr(e)
+
+    eng.scan_history = boom_k
+    rc, out, leaked = run_main(["history", clean.path], lambda sc: {})
+    case("R11 main (S): an unexpected exception is exit 2 with VERDICT: ERROR and REASON: internal, not a leaked exception or exit 1",
+         rc == 2 and "VERDICT: ERROR" in out and "REASON: internal" in out and not leaked, str((rc, out[:200], leaked)))
+    eng.scan_history = _orig_sh
+    eng.acquire = boom_v
+    rc, out, leaked = run_main(["history", "--front", "H", clean.path], lambda sc: {"SCRATCH": sc, "OUT": os.path.join(sc, "o.tsv")})
+    case("R11b main (H): an unexpected exception is exit 7 with VERDICT: ERROR and REASON: internal, not a leaked exception or exit 1",
+         rc == 7 and "VERDICT: ERROR" in out and "REASON: internal" in out and not leaked, str((rc, out[:200], leaked)))
+finally:
+    for k, v in _o2.items():
+        setattr(eng, k, v)
+    eng.scan_history = _orig_sh
 
 print("RESULT %d/%d" % (sum(results), len(results)))
 sys.exit(0 if all(results) else 1)
