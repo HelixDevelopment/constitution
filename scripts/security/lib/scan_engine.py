@@ -1659,6 +1659,106 @@ def scan_history(ctx, path, gl_bin, config, work, *, ignore=None, object_allow=N
         o.add("internal", str(e))
     return o
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# T19: --no-git staging (design 4.8). The scanned directory is copied through the safe reader into $WORK/tree: every
+# path component named `.git` is left out (history is the history mode's job), symlinks are not followed (listed),
+# FIFOs / sockets / devices are not opened (listed as source-file-irregular), and the three scanner config file names
+# at the staged root are renamed to <name>.scanned-as-content so gitleaks reads them as content, never as config.
+# ---------------------------------------------------------------------------------------------------------------
+STAGE_RENAME = (".gitleaksignore", ".gitleaks.toml", "gitleaks.toml")
+_STAGE_BIG = 64 << 20
+
+
+@dataclass
+class Staged:
+    tree: str
+    files: int = 0
+    bytes: int = 0
+    git_excluded: int = 0
+    symlinks: list = field(default_factory=list)       # relative paths of symlinks left out
+    irregular: list = field(default_factory=list)      # relative paths of FIFOs / sockets / devices left out
+    renamed: list = field(default_factory=list)
+
+
+def stage_worktree(ctx, path, work):
+    """Copy `path` to <work>/tree and return Staged. usage when `path` is not a directory; budget-object-size for a file
+    above max_object_bytes; budget-total-bytes above max_total_bytes; budget-disk below the free-space floor."""
+    src = os.path.realpath(path)
+    if not os.path.isdir(src):
+        raise EngineError("usage", "not a directory")
+    tree = os.path.join(work, "tree")
+    os.makedirs(tree, mode=0o700)
+    os.chmod(tree, 0o700)
+    st = Staged(tree)
+    b = ctx.budgets
+    check_disk(ctx, 0)
+    stack = [()]
+    while stack:
+        parts = stack.pop()
+        dfd = sio._open_dir(src, list(parts))
+        if not isinstance(dfd, int):
+            raise _irr("/".join(parts) or ".", dfd)
+        try:
+            with os.scandir(dfd) as it:
+                ents = sorted(it, key=lambda e: e.name)
+                rows = []
+                for e in ents:
+                    rel = "/".join(parts + (e.name,))
+                    if e.name == ".git":
+                        st.git_excluded += 1
+                    elif e.is_symlink():
+                        st.symlinks.append(rel)
+                    elif e.is_dir(follow_symlinks=False):
+                        rows.append(("dir", e.name))
+                    elif e.is_file(follow_symlinks=False):
+                        rows.append(("file", e.name))
+                    else:
+                        st.irregular.append(rel)
+        finally:
+            os.close(dfd)
+        for kind, name in rows:
+            rel = "/".join(parts + (name,))
+            if kind == "dir":
+                os.makedirs(os.path.join(tree, rel), mode=0o700, exist_ok=True)
+                stack.append(parts + (name,))
+                continue
+            f = sio.safe_open(src, rel, max_bytes=b.max_object_bytes)
+            if isinstance(f, sio.Absent):
+                st.irregular.append(rel)       # vanished while staging
+                continue
+            if isinstance(f, sio.Irregular):
+                if f.reason == "oversized":
+                    raise EngineError("budget-object-size", rel)
+                st.irregular.append(rel)
+                continue
+            try:
+                if f.size > _STAGE_BIG:
+                    check_disk(ctx, f.size)
+                dest_rel = rel + ".scanned-as-content" if (not parts and name in STAGE_RENAME) else rel
+                if dest_rel != rel:
+                    st.renamed.append(rel)
+                out = os.open(os.path.join(tree, dest_rel), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                try:
+                    total = 0
+                    while True:
+                        block = os.read(f.fd, 1 << 16)
+                        if not block:
+                            break
+                        total += len(block)
+                        if total > b.max_object_bytes:
+                            raise EngineError("budget-object-size", rel)
+                        os.write(out, block)
+                finally:
+                    os.close(out)
+            finally:
+                f.close()
+            st.files += 1
+            st.bytes += total
+            if st.bytes > b.max_total_bytes:
+                raise EngineError("budget-total-bytes", str(st.bytes))
+    return st
+
 if __name__ == "__main__":
     sys.stderr.write("scan_engine is a library until T18; no CLI yet\n")
     sys.exit(2)
