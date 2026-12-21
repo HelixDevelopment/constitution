@@ -16,6 +16,7 @@
 #           T6 MUTANT gate with the exit-code check stripped: T2's stub must
 #              then be wrongly accepted -> proves the rc check is load-bearing
 #           T7 the real sweep                       -> PASS (false-positive guard)
+#           T8 late syntax error -> FAIL; T9 selftest exit 124 -> BLIND; T10 stderr diagnostic quoted
 # Last verified: 2026-12-21
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,12 +36,20 @@ printf '#!/usr/bin/env bash\n[ "${1:-}" = --selftest ] && { echo "selftest OK go
 printf '#!/usr/bin/env bash\n[ "${1:-}" = --selftest ] && { echo "selftest FAIL expected 0 got 9"; exit 1; }\nexit 0\n' > "$W/bad.sh"
 printf '#!/usr/bin/env bash\nif then fi (\n' > "$W/syntax.sh"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$W/silent.sh"
+printf '#!/usr/bin/env bash\n[ "${1:-}" = --selftest ] && { echo "selftest OK"; exit 0; }\nexit 0\nif then fi (\n' > "$W/late_syntax.sh"
+printf '#!/usr/bin/env bash\n[ "${1:-}" = --selftest ] && exit 124\nexit 0\n' > "$W/timeout.sh"
 
 run "$GATE" "$W/good.sh";    chk T1 0 PASS  "$rc" "$out"
 run "$GATE" "$W/bad.sh";     chk T2 1 FAIL  "$rc" "$out"
 run "$GATE" "$W/absent.sh";  chk T3 2 BLIND "$rc" "$out"
 run "$GATE" "$W/syntax.sh";  chk T4 1 FAIL  "$rc" "$out"
 run "$GATE" "$W/silent.sh";  chk T5 2 BLIND "$rc" "$out"
+
+run "$GATE" "$W/late_syntax.sh"; chk T8 1 FAIL "$rc" "$out"   # late syntax error: only bash -n catches it
+run "$GATE" "$W/timeout.sh";     chk T9 2 BLIND "$rc" "$out"  # selftest exit 124 -> BLIND
+err="$(bash "$GATE" --root "$ROOT" --sweep "$W/bad.sh" 2>&1 >/dev/null)"
+if printf '%s' "$err" | grep -q 'expected 0 got 9'; then printf 'PASS T10 (stderr quotes the failing selftest line)\n'; pass=$((pass+1))
+else printf 'FAIL T10 (stderr diagnostic missing)\n'; fail=$((fail+1)); fi
 
 # T6 mutant: neutralise the non-zero-exit refusal; the golden-bad stub must now
 # slip through. If it still FAILs, the rc check was not what made T2 fail.
