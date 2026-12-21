@@ -19,3 +19,8 @@
 # set, and manufacturing a tracked-item id for each of them would have been a fabricated reference
 # (§11.4.6). The ceiling in config/full_suite_excluded_ratchet_baseline.txt records that adopted count;
 # from here on, growth pays for itself one row at a time.
+tests/sync/exit0_class_builders.py	CON-537	helper module of the CON-537 exit-0 class matrix (imported by tests/sync/test_exit0_*.py or run as its CLI); not an entry point, never shell-invoked, so it cannot be a member
+tests/sync/exit0_class_cells.py	CON-537	helper module of the CON-537 exit-0 class matrix (imported by tests/sync/test_exit0_*.py or run as its CLI); not an entry point, never shell-invoked, so it cannot be a member
+tests/sync/exit0_class_matrix.py	CON-537	helper module of the CON-537 exit-0 class matrix (imported by tests/sync/test_exit0_*.py or run as its CLI); not an entry point, never shell-invoked, so it cannot be a member
+tests/sync/exit0_class_matrix_run.py	CON-537	helper module of the CON-537 exit-0 class matrix (imported by tests/sync/test_exit0_*.py or run as its CLI); not an entry point, never shell-invoked, so it cannot be a member
+tests/sync/exit0_reach.py	CON-537	helper module of the CON-537 exit-0 class matrix (imported by tests/sync/test_exit0_*.py or run as its CLI); not an entry point, never shell-invoked, so it cannot be a member
