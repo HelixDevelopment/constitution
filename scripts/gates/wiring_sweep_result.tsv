@@ -1,5 +1,5 @@
 # wiring_sweep_result.tsv — FR-019 sweep result. GENERATED; do not hand-edit.
-# Regenerate: cm_unreferenced_gate_bound_or_retired.sh
+# Regenerate: cm_unreferenced_gate_bound_or_retired.sh --result scripts/gates/wiring_sweep_result.tsv
 # The fingerprint covers EXACTLY the inputs this sweep read (every gate
 # file, every declared seam file, and the four registries). Change any of
 # them and it changes, so a result computed against an earlier tree cannot

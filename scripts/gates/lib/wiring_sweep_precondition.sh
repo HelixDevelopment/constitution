@@ -90,7 +90,7 @@ wiring_sweep_precondition() {
 
     # 1. ABSENT
     if [ ! -e "$_wsp_result" ]; then
-        printf 'REFUSE: evidence_file_MISSING — the wiring sweep has produced no result at %s. FR-021: adoption is not accepted before the wiring step reports. Run cm_unreferenced_gate_bound_or_retired.sh first.\n' \
+        printf 'REFUSE: evidence_file_MISSING — the wiring sweep has produced no result at %s. FR-021: adoption is not accepted before the wiring step reports. Run cm_unreferenced_gate_bound_or_retired.sh --result <result-tsv> first (the bare run is report-only and writes nothing; --result is the explicit write path, e.g. scripts/gates/wiring_sweep_result.tsv).\n' \
             "$_wsp_result" >&2
         return 2
     fi

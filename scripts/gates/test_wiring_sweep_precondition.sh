@@ -66,6 +66,13 @@ if [ "$rc" -ne 0 ] && printf '%s' "$err" | grep -q 'evidence_file_MISSING'; then
 else
     bad "R1 ABSENT -> REFUSE" "rc=$rc out=$err"
 fi
+# R1b: the remediation text must name the explicit write path (--result); the
+# bare gate run no longer writes the tracked result file.
+if printf '%s' "$err" | grep -q -- '--result'; then
+    ok "R1b ABSENT remediation names --result (explicit write path)"
+else
+    bad "R1b ABSENT remediation names --result" "out=$err"
+fi
 
 # ── R2a UNREADABLE: zero bytes ──────────────────────────────────────────────
 : > "$TMP/empty.tsv"

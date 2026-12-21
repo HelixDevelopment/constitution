@@ -77,8 +77,8 @@ is tracked work rather than something this doc can assert is done.
 
 ## Usage examples
 ```bash
-# full sweep, writing the result file (default <gates-dir>/wiring_sweep_result.tsv)
-sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project
+# full sweep, writing the result file (only when --result is given; the bare run is report-only)
+sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project --result /path/to/wiring_sweep_result.tsv
 
 # report only; do not write the result file
 sh scripts/gates/cm_unreferenced_gate_bound_or_retired.sh --root /path/to/consumer-project --no-write

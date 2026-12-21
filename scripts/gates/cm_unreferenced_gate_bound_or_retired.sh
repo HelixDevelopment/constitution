@@ -153,7 +153,7 @@ covenant_propagation_wrappers_generate.sh'
 
 ROOT=${CONSUMER_ROOT:-}
 GATES_DIR=; SEAMS=; DISPATCH=; DEFERRALS=; REMOVALS=; RESULT=
-NOWRITE=0; MODE=check
+NOWRITE=0; NOWRITE_EXPLICIT=0; MODE=check
 STANDALONE=0   # --standalone-canon: the invocation DECLARES a canon with no consumer seams (only way to get the honest SKIP)
 
 while [ $# -gt 0 ]; do
@@ -165,7 +165,7 @@ while [ $# -gt 0 ]; do
         --deferrals)   DEFERRALS=${2:?}; shift 2 ;;
         --removals)    REMOVALS=${2:?}; shift 2 ;;
         --result)      RESULT=${2:?}; shift 2 ;;
-        --no-write)    NOWRITE=1; shift ;;
+        --no-write)    NOWRITE=1; NOWRITE_EXPLICIT=1; shift ;;
         --standalone-canon) STANDALONE=1; shift ;;
         --fingerprint) MODE=fingerprint; shift ;;
         --selftest)    MODE=selftest; shift ;;
@@ -423,7 +423,7 @@ run_sweep() {
     if [ "$NOWRITE" -eq 0 ]; then
         {
             printf '# wiring_sweep_result.tsv — FR-019 sweep result. GENERATED; do not hand-edit.\n'
-            printf '# Regenerate: cm_unreferenced_gate_bound_or_retired.sh\n'
+            printf '# Regenerate: cm_unreferenced_gate_bound_or_retired.sh --result <this-file>\n'
             printf '# The fingerprint covers EXACTLY the inputs this sweep read (every gate\n'
             printf '# file, every declared seam file, and the four registries). Change any of\n'
             printf '# them and it changes, so a result computed against an earlier tree cannot\n'
@@ -438,7 +438,11 @@ run_sweep() {
         } > "$RESULT"
         printf 'OK   result written: %s (fingerprint %s)\n' "$RESULT" "$fp"
     else
-        printf 'OK   --no-write: result NOT written (fingerprint would be %s)\n' "$fp"
+        if [ "$NOWRITE_EXPLICIT" -eq 1 ]; then
+            printf 'OK   --no-write: result NOT written (fingerprint would be %s)\n' "$fp"
+        else
+            printf 'OK   report-only: no --result given, result NOT written (fingerprint would be %s)\n' "$fp"
+        fi
     fi
 
     case $verdict in
