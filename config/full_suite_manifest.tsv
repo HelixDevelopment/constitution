@@ -1402,6 +1402,8 @@ tests/release/test_changelog_edit.sh	sh	entry	default	bash	-	auto
 tests/release/test_channel_census.sh	sh	entry	default	bash	-	auto
 tests/release/test_con446_516_517.sh	sh	entry	default	bash	-	auto
 tests/release/test_con446_fix2.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix3.sh	sh	entry	default	bash	-	auto
+tests/release/test_con446_fix3_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_con446_hardening.sh	sh	entry	default	bash	-	auto
 tests/release/test_con446_structural.sh	sh	entry	default	bash	-	auto
 tests/release/test_constitution_version_tags.sh	sh	entry	default	bash	-	auto
