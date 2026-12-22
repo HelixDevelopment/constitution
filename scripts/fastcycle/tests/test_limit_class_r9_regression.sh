@@ -144,7 +144,7 @@ old = ('    stream = kwargs.get("file", sys.stdout)\n'
        '    try:\n'
        '        _real_print(*args, **kwargs)\n'
        '        stream.flush()\n'
-       '    except Exception:\n'
+       '    except Exception:  # noqa: BLE001, S110 -- best-effort teardown: a failed flush must not mask the real exit path\n'
        '        pass\n')
 new = '    _real_print(*args, **kwargs)  # R9 GUARD-VIABILITY MUTATION: guard removed\n'
 if c.count(old) != 1:
