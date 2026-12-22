@@ -128,7 +128,32 @@ if git -C "$REPO_ROOT" cat-file -e "$G1_COMMIT" 2>/dev/null && git -C "$REPO_ROO
   ok "control-needle commits resolve in $REPO_ROOT ($G1_COMMIT, $G3_COMMIT)"
 else
   bad "control-needle commits do not resolve in $REPO_ROOT: this test targets the atmosphere-t1 history; run it against that checkout"
-  echo "SUMMARY pass=$PASS fail=$FAIL"
+  # E_FIXED_CONTRACT direct check: a reader that returns (None, None) must raise the NAMED, distinct
+# code (not E_FIXED_READ, not an AttributeError). A copy of the tool is imported, never the real file.
+cat > "$TMP/fixed_contract.py" <<'PY'
+import importlib.util, os, sys, tempfile
+spec = importlib.util.spec_from_file_location("ac_under_test", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+repo = tempfile.mkdtemp(dir=sys.argv[2])
+os.makedirs(os.path.join(repo, "docs"))
+open(os.path.join(repo, "docs", "Fixed.md"), "w").write("x\n")
+m._read_text_strict = lambda path: (None, None)
+try:
+    m.scan_closure_fixed_md(repo, "ATM-1", set())
+except m.SourceError as exc:
+    print("RAISED " + str(exc))
+except BaseException as exc:
+    print("OTHER %s" % type(exc).__name__)
+else:
+    print("NO-RAISE")
+PY
+FCOUT=$(python3 -I "$TMP/fixed_contract.py" "$IMPL" "$TMP" 2>&1)
+case "$FCOUT" in
+  "RAISED [E_FIXED_CONTRACT]"*) ok "E_FIXED_CONTRACT direct: a contract-breaking reader raises the distinct code";;
+  *) bad "E_FIXED_CONTRACT direct: got '$FCOUT'";;
+esac
+
+echo "SUMMARY pass=$PASS fail=$FAIL"
   exit 1
 fi
 fi
@@ -238,7 +263,32 @@ fi  # end of Step A (consumer data)
 if [ ! -f "$IMPL" ]; then
   echo "RED: anchor_citations.py absent at $IMPL (T039 not yet landed)"
   bad "anchor_citations.py exists"
-  echo "SUMMARY pass=$PASS fail=$FAIL"
+  # E_FIXED_CONTRACT direct check: a reader that returns (None, None) must raise the NAMED, distinct
+# code (not E_FIXED_READ, not an AttributeError). A copy of the tool is imported, never the real file.
+cat > "$TMP/fixed_contract.py" <<'PY'
+import importlib.util, os, sys, tempfile
+spec = importlib.util.spec_from_file_location("ac_under_test", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+repo = tempfile.mkdtemp(dir=sys.argv[2])
+os.makedirs(os.path.join(repo, "docs"))
+open(os.path.join(repo, "docs", "Fixed.md"), "w").write("x\n")
+m._read_text_strict = lambda path: (None, None)
+try:
+    m.scan_closure_fixed_md(repo, "ATM-1", set())
+except m.SourceError as exc:
+    print("RAISED " + str(exc))
+except BaseException as exc:
+    print("OTHER %s" % type(exc).__name__)
+else:
+    print("NO-RAISE")
+PY
+FCOUT=$(python3 -I "$TMP/fixed_contract.py" "$IMPL" "$TMP" 2>&1)
+case "$FCOUT" in
+  "RAISED [E_FIXED_CONTRACT]"*) ok "E_FIXED_CONTRACT direct: a contract-breaking reader raises the distinct code";;
+  *) bad "E_FIXED_CONTRACT direct: got '$FCOUT'";;
+esac
+
+echo "SUMMARY pass=$PASS fail=$FAIL"
   exit 1
 fi
 
@@ -846,6 +896,10 @@ UNREACHABLE = {
     # (E_REPO_TOPLEVEL was listed here until R4-04 showed a fixture CAN reach it: a work tree whose
     # top-level path holds a non-UTF-8 byte.)
     "E_INTERNAL": "reaching it requires a defect in the tool",
+    # The reader-contract guard in scan_closure_fixed_md: reaching it needs `_read_text_strict` to
+    # break its (text, None) / (None, reason) pairing, which no on-disk fixture can cause. It is
+    # exercised directly (reader monkeypatched) by the "E_FIXED_CONTRACT direct" check below.
+    "E_FIXED_CONTRACT": "needs the reader to break its pairing contract; covered by the direct check",
 }
 src = open(impl, encoding="utf-8").read()
 tree = ast.parse(src)
@@ -1269,6 +1323,31 @@ if python3 "$TMP/mutate.py" "$IMPL" "$TMP/a2.py" '_NUMERIC_RUN_RE = re.compile(r
 else
   bad "F17: could not build the A2 / self-check mutants"
 fi
+
+# E_FIXED_CONTRACT direct check: a reader that returns (None, None) must raise the NAMED, distinct
+# code (not E_FIXED_READ, not an AttributeError). A copy of the tool is imported, never the real file.
+cat > "$TMP/fixed_contract.py" <<'PY'
+import importlib.util, os, sys, tempfile
+spec = importlib.util.spec_from_file_location("ac_under_test", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+repo = tempfile.mkdtemp(dir=sys.argv[2])
+os.makedirs(os.path.join(repo, "docs"))
+open(os.path.join(repo, "docs", "Fixed.md"), "w").write("x\n")
+m._read_text_strict = lambda path: (None, None)
+try:
+    m.scan_closure_fixed_md(repo, "ATM-1", set())
+except m.SourceError as exc:
+    print("RAISED " + str(exc))
+except BaseException as exc:
+    print("OTHER %s" % type(exc).__name__)
+else:
+    print("NO-RAISE")
+PY
+FCOUT=$(python3 -I "$TMP/fixed_contract.py" "$IMPL" "$TMP" 2>&1)
+case "$FCOUT" in
+  "RAISED [E_FIXED_CONTRACT]"*) ok "E_FIXED_CONTRACT direct: a contract-breaking reader raises the distinct code";;
+  *) bad "E_FIXED_CONTRACT direct: got '$FCOUT'";;
+esac
 
 echo "SUMMARY pass=$PASS fail=$FAIL"
 if [ "$FAIL" -eq 0 ]; then fc_consumer_exit 0; else fc_consumer_exit 1; fi
