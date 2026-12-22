@@ -187,7 +187,9 @@ rm -rf "$N"
 # ROUND 6 (R5-F1): a probe whose descendant keeps stdout open must not delay the verdict past the bound, and nothing may outlive the call.
 lo_pids() { grep -la "FC_ORPH=$1" /proc/[0-9]*/environ 2>/dev/null | sed -n 's#^/proc/\([0-9]*\)/environ$#\1#p'; }
 lo_kill() { for p in $(lo_pids "$1"); do [ "$p" -gt 1 ] && kill -s KILL "$p" 2>/dev/null; done; return 0; }
-r6clean() { for m in r6a r6b r6c r6d r6e r6f; do lo_kill "$m$$"; done; rm -rf "$S" "$B" "$H" "$K" "$W" "$G" "$G2" "$G7" "$MKTPL" 2>/dev/null; }
+r6clean() { for m in r6a r6b r6c r6d r6e r6f; do lo_kill "$m$$"; done
+  for d in "$S" "$B" "$H" "$K" "$W" "$G" "$G2" "$G3" "$G4" "$G5" "$G6" "$G7" "$TD6" "$XC" "$XD" "$XP" "$PP" "$MKTPL" "$f6"; do
+    [ -n "$d" ] && rm -rf -- "$d" 2>/dev/null; done; }
 trap r6clean EXIT
 env FC_ORPH=r6c$$ sleep 30 & r6c=$!
 i=0; while [ -z "$(lo_pids r6c$$)" ] && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i + 1)); done

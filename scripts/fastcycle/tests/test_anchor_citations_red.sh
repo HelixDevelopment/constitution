@@ -1175,7 +1175,7 @@ mutate Z1_sha_mismatch_ignored '    elif index_sha256 != sha:' '    elif False:'
 mutate Z2_missing_sha_accepted "    if not index_sha256:${NL}        errors.append(" "    if False:${NL}        errors.append("
 mutate Z3_bold_only_ids_not_counted '    res["index_ids_not_heading_form"] = len(set(live_ids) - heads)' '    res["index_ids_not_heading_form"] = 0'
 mutate Z4_table_row_rule_removed '        if token.count(".") == 1 and _TABLE_ROW_AFTER_RE.match(' '        if False and _TABLE_ROW_AFTER_RE.match('
-mutate Z5_table_row_rule_any_word '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.I)' '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+\w", re.I)'
+mutate Z5_table_row_rule_any_word '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.IGNORECASE)' '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+\w", re.IGNORECASE)'
 mutate Z6_table_rows_not_counted '                tally.row_refs.append(token)' '                pass'
 mutate Z7_mixed_lines_not_sized '                stats["single_owner_mixed_line_anchors_credited"] += len(got)' '                stats["single_owner_mixed_line_anchors_credited"] += 0'
 mutate Z8_fixed_md_unreadable_is_empty "    if err:${NL}        raise SourceError(_site(\"E_FIXED_READ\"" "    if err:${NL}        return []${NL}        raise SourceError(_site(\"E_FIXED_READ\""
@@ -1231,7 +1231,7 @@ wmut W4_assert_error_path "    args.append(\"--format=%s\" % _COMMIT_FORMAT)${NL
 wmut W5_internal_error_exit1 "                                                      % (type(exc).__name__, exc)), file=sys.stderr)${NL}        return 4" "                                                      % (type(exc).__name__, exc)), file=sys.stderr)${NL}        return 1"
 wmut W6_toplevel_fallback "    repo_top = repo_toplevel(a.repo)${NL}" "    repo_top = repo_toplevel(a.repo)${NL}    if repo_top is None:${NL}        repo_top = os.path.abspath(a.repo)${NL}"
 wmut W7_row_rule_all_ids 'if token.count(".") == 1 and _TABLE_ROW_AFTER_RE.match(text[m.end() + len(token) - len(run):]):' 'if token.count(".") >= 1 and _TABLE_ROW_AFTER_RE.match(text[m.end() + len(token) - len(run):]):'
-wmut W8_row_rule_case_sensitive '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.I)' '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b")'
+wmut W8_row_rule_case_sensitive '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.IGNORECASE)' '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b")'
 wmut W10_no_sha_status_stale '        res["status"] = "stale" if (missing or index_sha256) else "error"' '        res["status"] = "stale"'
 wmut W15_bad_iadd_raw "    for exc in walk_errors:${NL}" "    if len(paths) > 10 ** 7:${NL}        bad += [\"too many record files\"]${NL}    for exc in walk_errors:${NL}"
 
