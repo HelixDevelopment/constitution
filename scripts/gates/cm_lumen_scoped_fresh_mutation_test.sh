@@ -154,7 +154,22 @@ fi
 cp "$D/ignore.bak" "$IGNORE"
 
 # ---- M10 the real repository's own scope regenerates and PASSes ----------
-rc="$(bash "$gate" --root "$repo_root" --no-freshness >"$OUT" 2>&1; echo $?)"
+# The generator lists the REAL children of each ancestor dir, so the tracked .lumenignore carries per-dir lines for
+# ignored/untracked dirs (.claude, .pytest_cache, ...) that exist only in a working checkout, and /.git/ is a FILE in a
+# linked worktree. Neither can be regenerated from the real tree on a fresh clone/worktree. So M10 runs on a scratch
+# copy in its own mktemp dir (never the real tree, §11.4.84): top-level entries copied except .git and submodules, then every
+# top-level "/name/" line of the tracked file that is missing is materialised as an empty directory.
+M10R="$(mktemp -d)"
+for m10_e in "$repo_root"/* "$repo_root"/.[!.]*; do
+  [ -e "$m10_e" ] || continue
+  case "$(basename "$m10_e")" in .git|submodules) continue ;; esac
+  cp -a "$m10_e" "$M10R/"
+done
+while IFS= read -r m10_l; do
+  case "$m10_l" in /*/) m10_n="${m10_l%/}"; [ -d "${M10R:?}${m10_n}" ] || mkdir -p "${M10R:?}${m10_n}" ;; esac
+done < "$repo_root/.lumenignore"
+rc="$(bash "$gate" --root "$M10R" --no-freshness >"$OUT" 2>&1; echo $?)"
+rm -rf "${M10R:?}"
 if [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; then
   ok "M10 real repository scope PASS or SKIP (rc=${rc}) — never a false FAIL"
 else

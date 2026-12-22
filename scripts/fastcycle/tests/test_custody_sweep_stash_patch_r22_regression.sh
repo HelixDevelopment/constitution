@@ -632,7 +632,7 @@ PAT="_CANONICAL_DIFF_HEADER_RE = re.compile(rb'^diff --git (?:a/.*|\"a/.*\") (?:
 # M1: derive the stash patch with `git stash show -p` again (the pre-fix code).
 mutation M1_stash_show "G3" \
   '["git", "-C", root, "diff"] + list(CANONICAL_PATCH_OPTS)
-                            + ["%s^1" % ref, ref]' \
+                            + [f"{ref}^1", ref]' \
   '["git", "-C", root, "stash", "show", "-p"] + list(CANONICAL_PATCH_OPTS)
                             + [ref]'
 # M2: drop the header self-check.
@@ -661,7 +661,7 @@ mutation RV4_loose_regex "Q1 Q2 Q3" "$PAT" \
   "_CANONICAL_DIFF_HEADER_RE = re.compile(rb'^diff --git (?:a/.*|\".*\") (?:b/.*|\".*\")\$')"
 # RV5: a failed git diff returns no cause text.
 mutation RV5_rc_why_dropped "F1" \
-  '        return None, "git diff %s^1 %s failed (rc=%s)" % (ref, ref, rc)' \
+  '        return None, f"git diff {ref}^1 {ref} failed (rc={rc})"' \
   '        return None, None'
 # L1 (CON-157): the pre-fix file list (first path of each header, DIFF_FILE_RE).
 mutation L1_old_file_list "G4 L1" \
