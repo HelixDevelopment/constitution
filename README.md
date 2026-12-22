@@ -743,7 +743,7 @@ implying it exists (§11.4.60 keeps the three formats in sync when export is ena
 | Document | Last modified | Revision | Markdown | HTML | PDF |
 |---|---|---|---|---|---|
 | Issues | 2026-12-09T14:18:29Z | 5 | [md](docs/Issues.md) | [html](docs/Issues.html) | [pdf](docs/Issues.pdf) |
-| Issues_Summary | 2026-12-22T02:22:40Z | 11 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
+| Issues_Summary | 2026-12-22T02:39:40Z | 12 | [md](docs/Issues_Summary.md) | [html](docs/Issues_Summary.html) | [pdf](docs/Issues_Summary.pdf) |
 | Fixed | 2026-12-09T14:18:35Z | 4 | [md](docs/Fixed.md) | [html](docs/Fixed.html) | [pdf](docs/Fixed.pdf) |
 | Fixed_Summary | 2026-12-09T14:19:57Z | 6 | [md](docs/Fixed_Summary.md) | [html](docs/Fixed_Summary.html) | [pdf](docs/Fixed_Summary.pdf) |
 | CONTINUATION | 2026-12-09T20:50:00Z | 22 | [md](docs/CONTINUATION.md) | [html](docs/CONTINUATION.html) | [pdf](docs/CONTINUATION.pdf) |
