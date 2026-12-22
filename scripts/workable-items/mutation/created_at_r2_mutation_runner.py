@@ -355,7 +355,7 @@ OWN_MUTANTS = [
      "a hard link or symlink to the live DB passes as evidence"),
     ("MR19-empty-sidecar-refused", R, "err == nil && si.Size() > 0 {", "err == nil && si.Size() >= 0 {",
      "an empty -wal/-journal is refused (false positive)"),
-    ("MR20-evidence-path-unchecked", R, "if err := checkEvidencePath(evRaw); err != nil {",
+    ("MR20-evidence-path-unchecked", R, "if err := checkEvidencePathAt(evidenceRootFor(*dbPath), evRaw); err != nil {",
      "if err := error(nil); err != nil {", "absolute / .. / out-of-repo evidence paths pass"),
     ("MR21-identity-and", R, "if r.typ != target.typ || r.title != target.title {\n\t\t\treturn rcaRefuse(\"EVIDENCE-ITEM-MISMATCH\"",
      "if r.typ != target.typ && r.title != target.title {\n\t\t\treturn rcaRefuse(\"EVIDENCE-ITEM-MISMATCH\"",
