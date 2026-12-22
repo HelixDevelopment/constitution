@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 22 |
+| Revision | 23 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-09T20:50:00Z |
+| Last modified | 2026-12-22T13:18:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
+- [REV 23 — 2026-12-22 state at 14:20 CET (READ FIRST; supersedes REV 22 where they differ)](#rev-23--2026-12-22-state-at-1420-cet-read-first-supersedes-rev-22-where-they-differ)
 - [REV 22 — 2026-12-09 night wrap-up (READ FIRST)](#rev-22--2026-12-09-night-wrap-up-read-first)
 - [READ THIS FIRST](#read-this-first)
 - [CURRENT STATE](#current-state)
@@ -49,6 +50,75 @@
   - [Still owed to the operator at rev 9](#still-owed-to-the-operator-at-rev-9)
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed)
 
+
+## REV 23 — 2026-12-22 state at 14:20 CET (READ FIRST; supersedes REV 22 where they differ)
+
+Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/main` = `2c9c09f5`, on the operator's order of
+2026-12-22 14:15 CET to keep every doc, workable item, issue, continuation doc and memory current. Facts below were read with
+`git` / `gh` that day; anything not read is marked. REV 22 below is still the record of the 2026-12-09 recovery state; its
+"no release tag yet" and wip-vehicle tables are history unless git says otherwise.
+
+### Where `main` is
+
+- `main` = `2c9c09f5` (merge of PR #99), read back at upstream `github_helixdevelopment` with `git ls-remote` at 14:17 CET. The
+  conductor's brief states it is at all 8 upstreams; only that one upstream was re-read for this file (**relayed**, not
+  re-verified for the other seven). Codeberg was removed from the declared upstream set.
+- PRs landed on 2026-12-22 (merge tips): #94 CON-537 slice 1, full-suite excluded set accepted (`0b7abe25`); #95 git-env census
+  CON-653, unscrubbed 18 to 0 (`23fa04b6`); #96 tracker refresh for PRs #76-#95, PROVISIONAL (`f593d307`); #97 section 11.4.305
+  fix plus in-repo independent digests (`6f0bf4bd`); #98 applier evidence-root regression, CON-313 (`7e171e85`); #99
+  recent-work aggregator coverage, CON-262 (`2c9c09f5`).
+- Placeholders those PRs left unfiled: [`docs/findings/unfiled_followups_prs_95_99_2026-12-22.md`](findings/unfiled_followups_prs_95_99_2026-12-22.md).
+  No id was minted by hand.
+
+### Recent-work validation history (section 11.4.46)
+
+- At `f593d307` the rehearsal (throwaway clone, fake HOME) gave `recent_work_validate.sh --write` verdict **FAIL**: items=57,
+  tests_run=40, pass=14, fail=4, skip=3, unmapped=49, red_missing=31; run A hit its own 1500 s cap (rc=124), run B rc=1 after
+  2592 s. Two failing tests were named (the CON-651 created_at mutation runners; Go "module lookup disabled by GOPROXY=off" is
+  likely caused by the empty HOME, **UNCONFIRMED**); the other two were not identified. Source: `/mnt/DATA7TB/claude-tmp/reviews/rehearsal/report.md`.
+- At `6f0bf4bd` a FAIL had three causes the conductor recorded: `nohup` leaves SIGHUP ignored, the applier evidence-root
+  regression (fixed by #98) and the `run_all.sh` budget (addressed by #99 as COVERED-BY-MEMBERS). **Relayed**, report not
+  re-read here.
+- Re-run at `2c9c09f5`: **result pending**. `/mnt/DATA7TB/claude-tmp/reviews/release_freeze/report3.md` did not exist when this
+  section was written; fill from that report only. PLACEHOLDER: `RECENT-WORK-RERUN-2c9c09f5: pending`.
+
+### Rules for the next runs (carry these)
+
+- **Same HOME:** the recent-work artefact and the retest must run under the same HOME, because the artefact lives under
+  `$HOME/.cache/helix/recent_work/` and `--preflight` reads it from there; a different HOME reads "MISSING".
+- **TMPDIR:** the runbook launches the full suite with `TMPDIR=/tmp`; do not inherit another TMPDIR.
+- **Launch rule:** never `nohup` (it leaves SIGHUP ignored, which the validator's children inherit). Use `setsid` with
+  `trap - HUP` in the wrapper so SIGHUP is default again.
+- **Retest estimate:** about 861 entry units (1620 manifest rows), 32 to 42 s per unit observed, so roughly 8 to 10 hours.
+  **UNCONFIRMED.** Entry point: `scripts/full_suite/run_full_suite_guarded.sh --include-heavy`.
+
+### Serial tail (A = agent can do it, O = operator only)
+
+The rehearsal report lists five measured steps, not eleven; the eleven-step checklist the conductor holds is **not in the
+repository** and is not reproduced here. What the rehearsal measured, in order, with who acts:
+
+| # | Step | Who | State at the rehearsal (`f593d307`) |
+| --- | --- | --- | --- |
+| 1 | `recent_work_validate.sh --write` must reach PASS or PARTIAL-* (not FAIL) | A | FAIL; re-run at `2c9c09f5` pending |
+| 2 | `run_full_suite.sh --preflight` accepts the artefact | A | rc=12 (artefact missing, then FAIL recorded) |
+| 3 | `require_independent_digests.sh` | A | rc=1 on section 11.4.305 only; #97 landed the in-repo digests; re-run owed |
+| 4 | `release_all.sh --dry-run --production --qa-after-tag` | A | rc=0 plan only; tag `helixconstitution-v74`, 7 targets, no Codeberg |
+| 5 | Full retest (`--include-heavy`) writes `retest-latest.json` | A, long | absent; about 8 to 10 h, unconfirmed |
+| 6 | `huge_blockers.tsv` written (only a template exists) | **O** | absent |
+| 7 | QA approval file `engine-written-qa-approval.txt` | **O** | not written |
+| 8 | Upstream parity read-back (network) | A | not run |
+| 9 | Release tokens present in the real HOME | **O** | absent under `env -i` in the rehearsal |
+
+### Operator-only items still open
+
+`huge_blockers.tsv`; the QA approval file `engine-written-qa-approval.txt`; credential rotations `CON-498`, `CON-574`,
+`CON-645` (as the conductor lists them; **relayed**); confirmation that the id allocator stays out of v74; `CON-668`; decisions
+D6 and D7 (names as relayed; their text is not in this repository, so not described here).
+
+### This PR
+
+HELD until after the retest evidence is recorded. Only generated-docs-only changes may follow the retest commit. The `.html` /
+`.pdf` twins of this file were not regenerated (exports are off unless `DOCS_EXPORT=1`); they lag this revision.
 
 ## REV 22 — 2026-12-09 night wrap-up (READ FIRST)
 
