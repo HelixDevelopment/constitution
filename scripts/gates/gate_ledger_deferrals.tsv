@@ -5,7 +5,7 @@
 #   it does not claim the gate passes on every checkout (see the per-gate note).
 # Removal used EXACT field-1 equality (never a substring match).
 #   CM-CODE-INDEX-COMPLETE-BEFORE-READY      -> scripts/gates/cm_code_index_complete_before_ready.sh (was OWED-GATE-097) — SKIP here (no index in a worktree, latent §11.4.96); paired test rc 0
-#   CM-LUMEN-SCOPED-FRESH                    -> scripts/gates/cm_lumen_scoped_fresh.sh (was OWED-GATE-099) — mutants M1-M9 killed; M10 (real repo) FAILs in a worktree: the generator emits rows only for directories present on disk (owed, see CLASSIFICATION.md)
+#   CM-LUMEN-SCOPED-FRESH                    -> scripts/gates/cm_lumen_scoped_fresh.sh (was OWED-GATE-099) — mutants M1-M9 killed; M10 (real repo) now runs on a names-only skeleton root and passes in clone, worktree and plain export; the gate itself still FAILs on a fresh clone because the generator emits rows only for directories present on disk (owed, see CLASSIFICATION.md)
 #   CM-CODEGRAPH-BULK-BY-BACKLOG             -> scripts/gates/cm_codegraph_bulk_by_backlog.sh (was OWED-GATE-104)
 #   CM-EXPORTED-DOC-VISUALLY-VALIDATED       -> scripts/gates/cm_exported_doc_visually_validated.sh (was OWED-GATE-192)
 #   CM-README-DOC-ENTRYPOINT-COMPLETE        -> scripts/gates/cm_readme_doc_entrypoint_complete.sh (was OWED-GATE-192) — FAILs on main: orphan-doc backlog (owed); paired test rc 0
