@@ -1,0 +1,137 @@
+PASS L1 honest candidate: rc 0
+PASS L1 badges row PASS
+PASS L2 stale candidate with the strict check: rc 1
+PASS L2 badges row FAIL
+PASS L3 weakened check script in the candidate: still rc 1
+PASS L3 badges row FAIL-check-changed (the base copy fails, the changed candidate copy passes)
+PASS L4 weakened sourced library in the candidate: still rc 1
+PASS L4 badges row FAIL-check-changed (the sourced library is in the check closure, so its change is a changed check)
+PASS L5 deleted check script: rc 1
+PASS L5 row FAIL-script-missing
+PASS L6 new check from the candidate: refused, never run (FAIL-new-check): rc 1
+PASS L6 row FAIL-new-check
+PASS L6 the log says nothing was run
+PASS L7 clone stays clean
+PASS L7 no scratch tree left behind
+PASS L8 unreadable base: rc 1
+PASS L9 running library equals the base copy: rc 0
+PASS L9 weakened running library (head carries it too): rc 1
+PASS L9 row FAIL-runner-untrusted
+On branch main
+nothing to commit, working tree clean
+PASS L10 caller equals the base copy: rc 0
+PASS L10 weakened calling script: rc 1
+PASS L10 row FAIL-runner-untrusted
+PASS L11 undeclared caller: rc 1
+PASS L11 row FAIL-runner-untrusted
+PASS L11 the reason names the missing declaration
+PASS L12 the refusal is logged
+PASS L13 base export-ignores the check (the candidate copy would pass): rc 1
+PASS L13 the base copy is staged from git objects (no attribute processing), judges it, the candidate copy is never run: FAIL-check-changed
+PASS L14 archive fails: rc 1
+PASS L14 row FAIL-trusted-base-unreadable
+PASS L15 tar fails: rc 1
+PASS L15 row FAIL-trusted-base-unreadable
+PASS L16 unrelated base and head: exit 1
+PASS L16 the reason is named
+PASS L17 library-only edit with the tripwire disabled, stale candidate: still rc 1
+PASS L17 the base's check list judged it: badges row FAIL
+PASS L18 edited safe_rm.sh (verdict variable, check list) and tripwire off, stale candidate: still rc 1
+PASS L18 badges row FAIL
+PASS L19 edited scripts/lib/safe_rm.sh: rc 1
+PASS L19 edited scripts/lib/safe_rm.sh: row FAIL-runner-untrusted
+PASS L19 edited scripts/lib/protected_paths.list: rc 1
+PASS L19 edited scripts/lib/protected_paths.list: row FAIL-runner-untrusted
+PASS L29 ls-tree of the base fails: rc 1
+PASS L29 row FAIL-runner-untrusted
+PASS L20 unreadable running caller: rc 1
+PASS L20 row FAIL-runner-untrusted
+PASS L20 the reason says the running file could not be read
+cp: '/tmp/con446_test.PXm8eH/l21/scripts/release/lib/.' and '/tmp/con446_test.PXm8eH/l21/scripts/release/lib/.' are the same file
+cp: '/tmp/con446_test.PXm8eH/l21/scripts/lib/safe_rm.sh' and '/tmp/con446_test.PXm8eH/l21/scripts/lib/safe_rm.sh' are the same file
+cp: '/tmp/con446_test.PXm8eH/l21/scripts/lib/protected_paths.list' and '/tmp/con446_test.PXm8eH/l21/scripts/lib/protected_paths.list' are the same file
+PASS L21 empty check list: rc 1
+PASS L21 row FAIL-no-checks
+PASS L22 control needle: the extractor finds the library sourced by pr_landing_check.sh
+PASS L22 negative needle: a fabricated name is not found
+PASS L22 golden-bad: a newly sourced file is seen by the extractor
+PASS L22 pr_landing_check.sh sources landing_drift_checks.sh: it is in LDC_TRUSTED_FILES
+PASS L22 dynamic source in pr_landing_check.sh (DYNAMIC:$SAFE_RM) is one of the known trusted-copy loads
+PASS L22 dynamic source in land_vehicle.sh (DYNAMIC:$_lv_lib) is one of the known trusted-copy loads
+PASS L22 dynamic source in land_vehicle.sh (DYNAMIC:$_lv_rc) is one of the known trusted-copy loads
+PASS L22 dynamic source in landing_drift_checks.sh (DYNAMIC:$lib) is one of the known trusted-copy loads
+PASS L22 ldc_judge.sh sources landing_drift_checks.sh: it is in LDC_TRUSTED_FILES
+PASS L22 ldc_judge.sh sources ldc_sandbox.sh: it is in LDC_TRUSTED_FILES
+PASS L23 pr_landing_check declares its own repository path (scripts/release/pr_landing_check.sh)
+PASS L23 land_vehicle declares its own repository path (scripts/release/land_vehicle.sh)
+PASS L23 negative needle: no fabricated declaration
+PASS L24 the head's own edited pr_landing_check.sh is refused: exit 1
+PASS L24 row FAIL-runner-untrusted
+PASS L24 control: started from the base's copy the same head passes: exit 0
+cp: '/tmp/con446_test.PXm8eH/l25/scripts/release/lib/.' and '/tmp/con446_test.PXm8eH/l25/scripts/release/lib/.' are the same file
+cp: '/tmp/con446_test.PXm8eH/l25/scripts/lib/safe_rm.sh' and '/tmp/con446_test.PXm8eH/l25/scripts/lib/safe_rm.sh' are the same file
+cp: '/tmp/con446_test.PXm8eH/l25/scripts/lib/protected_paths.list' and '/tmp/con446_test.PXm8eH/l25/scripts/lib/protected_paths.list' are the same file
+PASS L25 check changed together with its data, not accepted: rc 1
+PASS L25 row FAIL-check-changed
+PASS L25 the refusal names the way to accept a reviewed change
+PASS L26 the reviewed change accepted by name: rc 0
+PASS L26 row PASS-candidate-check
+PASS L27 acceptance of ANOTHER check does not accept this one: rc 1
+PASS L27 row FAIL-check-changed
+PASS L28 the candidate copy fails as well: acceptance never turns it into a pass: rc 1
+PASS L28 row FAIL-candidate-check
+PASS P1 control exit 0
+PASS P1 r1 tag
+PASS P2 push URL refused main, fetch URL looks done: exit 1
+PASS P2 RESULT FAIL
+PASS P2 r1 not reported already OK from the fetch URL
+PASS P2 push repository P has no tag
+PASS P3 push URL accepted, fetch URL lagging: exit 0
+PASS P3 P has the tag
+PASS P3 fetch repository untouched
+PASS P4 one of two push URLs refused: exit 1
+PASS P4 second push repository has no tag
+PASS P5 dry run, push-side main diverged: exit 1
+PASS P5 real run, push-side main diverged: exit 1
+PASS P5 nothing pushed to r2
+PASS P5 no push attempted
+PASS P6 dry run, push-side tag differs: exit 1
+PASS P6 real run, push-side tag differs: exit 1
+PASS P6 nothing pushed to r2
+PASS P5b dry run, second push url diverged: exit 1
+PASS P5b real run, second push url diverged: exit 1
+PASS P5b no tag on the first push repository
+PASS P5b no tag on the second
+PASS P5b no tag on r2
+PASS P6b dry run, second push url holds another tag object: exit 1
+PASS P6b real run, second push url holds another tag object: exit 1
+PASS P6b no tag on the first push repository
+PASS P6b no tag on r2
+PASS P7 one push url unreadable: exit 1
+PASS P7 no tag on the readable push repository
+PASS P7 no tag on r2
+PASS P7 main of r2 unchanged
+PASS P7 the pre-write abort line names push URL 2
+PASS P10 tag read of a push URL fails: exit 1
+PASS P10 the abort names the tag read
+PASS P10 no tag on the push repository
+PASS P10 no tag on r2
+PASS P9 dry run, push url unreadable: exit 5
+PASS P9 a would-gap line names it
+PASS P7b second push url vanished during the push: exit 1
+PASS P7b r1 reads as MISMATCH
+PASS P8 tag-only split: exit 1
+PASS P8 reads as SPLIT
+PASS D1 dry run with unconfirmed id de-duplication: exit 5
+PASS D1 RESULT GAPS dry-run
+PASS D1 a would-gap line names the unconfirmed check
+PASS D1 the push side is readable (the id check alone makes the gap)
+PASS D2 control: local remotes dry run exit 0
+PASS D2 RESULT OK
+PASS D3 duplicate repository: exit 1
+PASS D4 gh unauthenticated release leg: exit 5
+PASS D5 real run, id check unconfirmed: exit 5
+PASS D5 RESULT GAPS
+PASS D5 never RESULT: OK
+PASS D5 the push really happened (tag on the github-url repository)
+RESULT: pass=128 fail=0
