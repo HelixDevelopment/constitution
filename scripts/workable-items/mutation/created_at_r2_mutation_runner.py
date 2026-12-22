@@ -172,9 +172,9 @@ REVIEWER_R2_MUTANTS = [
      'if best == nil || v > *best {',
      "the lookup fallback carries the LATEST value of the item's other rows instead of the earliest"),
     ('VE02-fixed-transaction-nil-prior', P + 'sync.go',
-     'replaceDocumentWithSnapshot(db, "Fixed", items, segs, snap)',
-     'replaceDocumentWithSnapshot(db, "Fixed", items, segs, nil)',
-     "md-to-db's Fixed transaction gets no outer snapshot"),
+     'replaceDocumentsAtomic(db, docs, snap, true)',
+     'replaceDocumentsAtomic(db, docs, func() createdAtSnapshot { _ = snap; return nil }(), true)',
+     "md-to-db's atomic transaction gets no outer snapshot"),
     ('VE03-close-scan-error-ignored', P + 'crud.go',
      "\tif err := tx.QueryRow(`SELECT created_at FROM items WHERE atm_id=? AND current_location='Issues' AND representation=?`, id, src.repOrDefault()).Scan(&createdAt); err != nil {",
      "\tif err := tx.QueryRow(`SELECT created_at FROM items WHERE atm_id=? AND current_location='Issues' AND representation=?`, id, src.repOrDefault()).Scan(&createdAt); err != nil && false {",
@@ -453,6 +453,17 @@ OWN_MUTANTS = [
 ]
 
 MUTANTS = REVIEWER_MUTANTS + REVIEWER_R2_MUTANTS + REVIEWER_R3_MUTANTS + OWN_MUTANTS + OWN_R4_MUTANTS
+# Added with the sharding change (CON-313, 2026-12-22). Placed here, not in EQUIVALENT above, so the line numbers
+# the host-limit census records for the mutants above stay valid. Both mutants were killed before CON-456 made
+# md-to-db one transaction; at HEAD they survive and the survival is the proof of an equivalence:
+EQUIVALENT.update({
+    "RM04-sync-snapshot-after-issues": "replaceDocumentsAtomic (db.go) reads its own created_at snapshot from the same "
+                                       "rows INSIDE its transaction and only adds the caller's prior entries that the "
+                                       "inner snapshot lacks; sync.go takes the outer one from the same db handle with "
+                                       "no write in between, so the prior adds nothing (single writer)",
+    "VE02-fixed-transaction-nil-prior": "same argument as RM04: the outer snapshot passed to replaceDocumentsAtomic is "
+                                        "a subset of what its inner snapshot reads again, so passing nil changes nothing",
+})
 RUN_TARGETED = "^(TestCON339|TestRestoreCreatedAt)"
 SH_TEST = "docs/qa/engine_created_at_2026_11_13/round2/test_apply_restore_plan.sh"
 
@@ -467,12 +478,29 @@ def arg(name, default=None):
     return default
 
 
+def parse_shard(spec):
+    """`i/n` -> (i, n) with 0 <= i < n, else None (a malformed or out-of-range shard must never select nothing and pass)."""
+    try:
+        i, n = (int(x) for x in spec.split("/"))
+    except ValueError:
+        return None
+    return (i, n) if n >= 1 and 0 <= i < n else None
+
+
 def main():
+    shard = arg("--shard")
+    if shard and parse_shard(shard) is None:
+        print(f"--shard must be i/n with 0 <= i < n, got {shard!r}", file=sys.stderr)
+        return 64
     if "--list" in sys.argv:
-        for m in MUTANTS:
+        listed = MUTANTS
+        if shard:
+            i, n = parse_shard(shard)
+            listed = [m for k, m in enumerate(MUTANTS) if k % n == i]
+        for m in listed:
             print(m[0], "EQUIVALENT" if m[0] in EQUIVALENT else "", sep="\t")
-        print("total", len(MUTANTS), "reviewer", len(REVIEWER_MUTANTS) + len(REVIEWER_R2_MUTANTS) + len(REVIEWER_R3_MUTANTS),
-              "own", len(OWN_MUTANTS) + len(OWN_R4_MUTANTS))
+        print("total", len(listed), "reviewer", len(REVIEWER_MUTANTS) + len(REVIEWER_R2_MUTANTS) + len(REVIEWER_R3_MUTANTS),
+              "own", len(OWN_MUTANTS) + len(OWN_R4_MUTANTS), *(["shard", shard] if shard else []))
         return 0
     wt, gobin = arg("--worktree"), arg("--go", "go")
     if not wt:
@@ -502,7 +530,6 @@ def main():
         print("--mode must be targeted or full", file=sys.stderr)
         return 64
     only = set(arg("--only").split(",")) if arg("--only") else None
-    shard = arg("--shard")
     wt = os.path.abspath(wt)
     mod = os.path.join(wt, "scripts", "workable-items")
     if not os.path.isfile(os.path.join(mod, R)):
@@ -510,7 +537,7 @@ def main():
         return 3
     sel = [m for m in MUTANTS if only is None or m[0] in only]
     if shard:
-        i, n = (int(x) for x in shard.split("/"))
+        i, n = parse_shard(shard)
         sel = [m for k, m in enumerate(sel) if k % n == i]
     names = {m[0] for m in sel}
     if only and names != only:

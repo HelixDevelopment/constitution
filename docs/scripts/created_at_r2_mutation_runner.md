@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T09:32:00Z |
+| Last modified | 2026-12-22T15:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -73,6 +73,15 @@ classify (`KILLED` / `SURVIVED` / `STALE` / `BUILD-BROKEN` / `CENSUS-ONLY`) → 
 git-environment prelude clears the caller's `GIT_*` variables before any git call, so a calling
 repository cannot redirect the worktree operation.
 
+## Sharding (CON-313)
+
+The full-suite manifest runs the runner only through four wrappers,
+`created_at_r2_mutation_shard_<i>of4.sh`, each `--shard i/4` (33 or 34 of the 135 mutants). The un-sharded run
+did not fit the recent-work validator's 3600 s heavy budget on a loaded host. `--shard i/n` now refuses a
+malformed value (exit 64) and `--list --shard i/n` prints only that shard. `RM04-sync-snapshot-after-issues` and
+`VE02-fixed-transaction-nil-prior` are in the `EQUIVALENT` table since CON-456 (md-to-db is one transaction);
+VE02's anchor was updated to the current `replaceDocumentsAtomic` call.
+
 ## Related scripts
 
 `created_at_mutation_runner.py` (the round-1, symlink-mirror runner) · `states_mutation_runner.py` (the
@@ -82,4 +91,4 @@ mutates against).
 
 ## Last verified
 
-2026-11-13 (round 3 mutant set added).
+2026-12-22 (sharding added); 2026-11-13 (round 3 mutant set added).
