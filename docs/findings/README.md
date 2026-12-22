@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 27
-**Last modified:** 2026-12-22T13:18:01Z
+**Revision:** 28
+**Last modified:** 2026-12-22T14:37:43Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -9,11 +9,13 @@ is linked from here (§11.4.212 — no document may be unreachable from the READ
 purpose column are each document's own H1 and its own opening finding, read from the file itself;
 nothing here is invented (§11.4.6).
 
-**48 documents** (measured by row count 2026-12-22; the earlier "46" was already one low). (2026-12-22, `task/v74-docsync-2026-12-22`: +1 unfiled follow-up register.) (2026-12-21, `task/con537-s1`: +2 CON-537 documents on the merge of `main` 497dc7bd.) (2026-12-21, `task/v74-scanner-cluster`: +1 for the scanner structural owed-items note.) (2026-12-21, `task/v74-cycle-time`: +1 for the parked base-sweep cache note.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
+**50 documents** (measured 2026-12-22: 51 `.md` files minus this index; the earlier "46" and the first-draft "48" were low; the two long-unlisted CON-446/516/517 documents are now linked). (2026-12-22, `task/v74-docsync-2026-12-22`: +1 unfiled follow-up register.) (2026-12-21, `task/con537-s1`: +2 CON-537 documents on the merge of `main` 497dc7bd.) (2026-12-21, `task/v74-scanner-cluster`: +1 for the scanner structural owed-items note.) (2026-12-21, `task/v74-cycle-time`: +1 for the parked base-sweep cache note.) (2026-12-21, `task/v74-git-env-class`: +1 for the git-env review follow-ups; 40 `.md` files before this branch, 41 after, minus this index.) (2026-12-21, `task/main-spotted-fixes`: +1 for the mainfix review follow-ups; the 39 stated below are the count before this branch.) (Counted 2026-12-21 on the merge of `main` e3362778 into `task/v74-con654-oracle`: 40 `.md` files minus this index, including the CON-654 review follow-ups finding; each is linked below. Before this branch's document: 38.)
 
 | Document | What it holds |
 | --- | --- |
 | [Unfiled follow-up register — PRs #95 to #99 (2026-12-22)](unfiled_followups_prs_95_99_2026-12-22.md) | Every `CON-PENDING-*` placeholder named in PRs #95 to #99, one line each with its source PR; no id minted. |
+| [CON-446/516/517 round-3 follow-ups](con446_516_517_round3_followups_2026-12-20.md) | Items left open by round 3 of the landing-check judge branch, after reviews `con446_r2b` and `con446_r1b`; nothing claimed fixed. |
+| [CON-446/516/517 structural landing-check judge](con446_516_517_structural_2026-12-21.md) | Findings, break-glass and post-landing steps of the structural landing-check judge. |
 | [CON-537 sync-engine forward fix](con537_sync_engine_forward_fix_2026-12-18.md) | Review findings, fixes and owed items of the failed-write work-tree compare. |
 | [CON-537 settle-decision inventory](con537_settle_decision_inventory.md) | Every member of the "is this path provably not the write's" decision, with its test and breaking mutant. |
 | [Base-sweep verdict cache — parked (CON-PENDING-CYCLE-TIME-CACHE)](cycle_time_cache_parked_2026-12-21.md) | Review findings F2/F3/F4/F5/F9/F10 that a safe redo of the base-sweep cache must satisfy; the code is in commit 67aa66cd. |

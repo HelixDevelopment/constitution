@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 23 |
+| Revision | 24 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-22T13:18:00Z |
+| Last modified | 2026-12-22T14:37:43Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -12,7 +12,7 @@
 ## Table of contents
 
 - [REV 23 — 2026-12-22 state at 14:20 CET (READ FIRST; supersedes REV 22 where they differ)](#rev-23--2026-12-22-state-at-1420-cet-read-first-supersedes-rev-22-where-they-differ)
-- [REV 22 — 2026-12-09 night wrap-up (READ FIRST)](#rev-22--2026-12-09-night-wrap-up-read-first)
+- [REV 22 — 2026-12-09 night wrap-up (superseded by REV 23; kept as history)](#rev-22--2026-12-09-night-wrap-up-superseded-by-rev-23-kept-as-history)
 - [READ THIS FIRST](#read-this-first)
 - [CURRENT STATE](#current-state)
   - [Read these five sections first](#read-these-five-sections-first)
@@ -74,7 +74,7 @@ Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/mai
 
 - At `f593d307` the rehearsal (throwaway clone, fake HOME) gave `recent_work_validate.sh --write` verdict **FAIL**: items=57,
   tests_run=40, pass=14, fail=4, skip=3, unmapped=49, red_missing=31; run A hit its own 1500 s cap (rc=124), run B rc=1 after
-  2592 s. Two failing tests were named (the CON-651 created_at mutation runners; Go "module lookup disabled by GOPROXY=off" is
+  2592 s. Two failing tests were named (the created_at mutation runners, labelled CON-651 by the validator's mapping; PR #98 states that label is wrong: CON-651 is the exporter header item and the parent is CON-313; Go "module lookup disabled by GOPROXY=off" is
   likely caused by the empty HOME, **UNCONFIRMED**); the other two were not identified. Source: `/mnt/DATA7TB/claude-tmp/reviews/rehearsal/report.md`.
 - At `6f0bf4bd` a FAIL had three causes the conductor recorded: `nohup` leaves SIGHUP ignored, the applier evidence-root
   regression (fixed by #98) and the `run_all.sh` budget (addressed by #99 as COVERED-BY-MEMBERS). **Relayed**, report not
@@ -94,33 +94,48 @@ Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/mai
 
 ### Serial tail (A = agent can do it, O = operator only)
 
-The rehearsal report lists five measured steps, not eleven; the eleven-step checklist the conductor holds is **not in the
+The rehearsal report lists five measured steps (the rows below add the ones the report implies, marked as such), not eleven; the eleven-step checklist the conductor holds is **not in the
 repository** and is not reproduced here. What the rehearsal measured, in order, with who acts:
 
 | # | Step | Who | State at the rehearsal (`f593d307`) |
 | --- | --- | --- | --- |
 | 1 | `recent_work_validate.sh --write` must reach PASS or PARTIAL-* (not FAIL) | A | FAIL; re-run at `2c9c09f5` pending |
 | 2 | `run_full_suite.sh --preflight` accepts the artefact | A | rc=12 (artefact missing, then FAIL recorded) |
-| 3 | `require_independent_digests.sh` | A | rc=1 on section 11.4.305 only; #97 landed the in-repo digests; re-run owed |
+| 3 | `require_independent_digests.sh` | A | rc=1 on section 11.4.305 only at `f593d307`; #97 landed the in-repo digests and `release_freeze/report.md` records rc=0 at `6f0bf4bd`; a re-run at `2c9c09f5` is still owed |
 | 4 | `release_all.sh --dry-run --production --qa-after-tag` | A | rc=0 plan only; tag `helixconstitution-v74`, 7 targets, no Codeberg |
 | 5 | Full retest (`--include-heavy`) writes `retest-latest.json` | A, long | absent; about 8 to 10 h, unconfirmed |
 | 6 | `huge_blockers.tsv` written (only a template exists) | **O** | absent |
-| 7 | QA approval file `engine-written-qa-approval.txt` | **O** | not written |
+| 7 | QA approval file `engine-written-qa-approval.txt` | **O** | not written; with `--qa-after-tag` (D4) the §11.4.185 record is deferred until after the tag (the rehearsal report says so), so this file is needed before the tag only for an engine-written record, not for the flagged cut |
 | 8 | Upstream parity read-back (network) | A | not run |
 | 9 | Release tokens present in the real HOME | **O** | absent under `env -i` in the rehearsal |
+| 10 | Tag and publish (`release_all.sh --production --qa-after-tag`) | A, after steps 1 to 9 | not run; the tag named by the dry run is `helixconstitution-v74`; the latest tag read in the rehearsal was `v74-pre-2` (not re-read here, UNCONFIRMED) |
 
 ### Operator-only items still open
 
-`huge_blockers.tsv`; the QA approval file `engine-written-qa-approval.txt`; credential rotations `CON-498`, `CON-574`,
-`CON-645` (as the conductor lists them; **relayed**); confirmation that the id allocator stays out of v74; `CON-668`; decisions
-D6 and D7 (names as relayed; their text is not in this repository, so not described here).
+Source: [`docs/mission/v74/OPERATOR_ACTIONS.md`](mission/v74/OPERATOR_ACTIONS.md) and the tracker (read in this tree). The three operator acts are
+different things and are not all "credential rotations":
+
+- `CON-498` (section 1 there): **confirm or change the recorded author-only reviewer answer** (one line).
+- `CON-574` (section 2): **rotate the reported credentials** in 27 own-org repositories (the only rotation; independent of the tag).
+- `CON-645` (section 4): **consent to arm the §11.4.210 operator-request capture ledger** (the capture hook).
+
+Also open: `huge_blockers.tsv` (only a template exists); the QA approval file `engine-written-qa-approval.txt` (see step 7 above); confirmation that the id
+allocator stays out of v74 (relayed). `CON-668` is **not** operator-only: the tracker has it **Queued** (two of the 15 test types stay PARTIAL), and
+the bar proposal puts it outside the bar.
+
+Decisions, text in [`docs/mission/v74/BAR_RECONCILE_PROPOSAL.md`](mission/v74/BAR_RECONCILE_PROPOSAL.md) section 6 (lines 174-176; that file says D5, D6 and D7 are open;
+whether any was decided later is UNCONFIRMED):
+
+- **D5:** GitVerse release leg is SKIP-with-reason at the cut (tag still pushed to the GitVerse git remote and parity-read-back); proposed: approve.
+- **D6:** the operator acts above (confirm CON-498, rotate CON-574, arm the capture hook CON-645).
+- **D7:** the §11.4.298 state for this repository (no flashed hardware): N/A by recorded decision, or a named state.
 
 ### This PR
 
-HELD until after the retest evidence is recorded. Only generated-docs-only changes may follow the retest commit. The `.html` /
-`.pdf` twins of this file were not regenerated (exports are off unless `DOCS_EXPORT=1`); they lag this revision.
+HELD until after the retest evidence is recorded. Only changes matching the release engine's generated-path rule may follow the retest commit (`release_all.sh` `GENERATED_PATH_RE`: `docs/`, `CHANGELOG.md`, `README.md/.html/.pdf`, `VERSION`, `Stats.*`, `LICENSE`); this PR's hand-written docs fit it. The `.html` /
+`.pdf` twins of this file were not regenerated (exports are off unless `DOCS_EXPORT=1`); they lag this revision. The same lag applies to `README.html` / `README.pdf` (they still show the CONTINUATION row at revision 22, 2026-12-09); no repo script regenerates them from here without the export lib, so the lag is stated, not hidden; `CM-README-EXPORT-SYNC` may FAIL until the twins are regenerated (UNCONFIRMED, not run).
 
-## REV 22 — 2026-12-09 night wrap-up (READ FIRST)
+## REV 22 — 2026-12-09 night wrap-up (superseded by REV 23; kept as history)
 
 Written 2026-12-09T20:50Z (21:50 CET) on the vehicle `task/v74-wrapup-state`, cut from `github/main` =
 `5cb2370a`. Every commit hash, branch and count below was measured with `git` at that time (commands in

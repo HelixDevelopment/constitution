@@ -2,14 +2,15 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-22 |
-| Last modified | 2026-12-22T13:20:00Z |
+| Last modified | 2026-12-22T14:37:43Z |
 | Status | active |
 
 ## Table of contents
 
 - [What this is](#what-this-is)
+- [PR #94 — CON-537 slice 1 (what is recorded elsewhere, what is not)](#pr-94--con-537-slice-1-what-is-recorded-elsewhere-what-is-not)
 - [PR #95 — git-env census (CON-653)](#pr-95--git-env-census-con-653)
 - [PR #96 — tracker refresh](#pr-96--tracker-refresh)
 - [PR #97 — section 11.4.305 fix and independent digests](#pr-97--section-114305-fix-and-independent-digests)
@@ -23,8 +24,16 @@ Every `CON-PENDING-*` placeholder the bodies of PRs #95 to #99 name, copied with
 allocator or an operator-run filing step; until then it is an open follow-up, not a closed one. The descriptions are the PR
 bodies' own words (read with `gh pr view N`), shortened; nothing was verified again here. Merged tips: #95 `23fa04b6`,
 #96 `f593d307`, #97 `6f0bf4bd`, #98 `7e171e85`, #99 `2c9c09f5`. PR #94 (CON-537 slice 1) lists unminted follow-ups with
-different names (R2-2 to R2-6, R3-1, F-4, F-5, matrix-runner wiring); they are recorded in
-[`con537_settle_decision_inventory.md`](con537_settle_decision_inventory.md) and the CON-537 documents, not repeated here.
+different names; see the PR #94 section below for what is and is not recorded in this repository.
+
+## PR #94 — CON-537 slice 1 (what is recorded elsewhere, what is not)
+
+Read of `docs/findings/con537*` on 2026-12-22: only **F-4, F-5 and the matrix-runner wiring** are recorded in
+[`con537_settle_decision_inventory.md`](con537_settle_decision_inventory.md) (line 139). **R2-2, R2-3, R2-4, R2-5, R2-6 and R3-1 are NOT recorded in any
+`con537*` document**; their text exists only in the body of PR #94, which was not re-read for this register, so no description is given here and none is
+invented. The only `R3-1` in the `con537*` documents (`con537_sync_engine_forward_fix_2026-12-18.md:408`) is a design amendment and is not shown to be
+this PR's follow-up. Until their text is copied from the PR into a tracked item (id allocator or operator filing step), these six are **unfiled and
+unrecorded in the repository**, not covered by any CON-537 document.
 
 ## PR #95 — git-env census (CON-653)
 
