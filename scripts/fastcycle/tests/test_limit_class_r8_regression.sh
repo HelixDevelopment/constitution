@@ -112,10 +112,10 @@ with open(p, encoding="utf-8") as fh:
 old = ("            return cmd_place(place_args)\n"
        "        except SystemExit:\n")
 new_marker_ok = c.count(old) == 1
-old2 = "            raise\n        except Exception as exc:\n"
+old2 = "            raise\n        except Exception as exc"
 if not new_marker_ok or c.count(old2) != 1:
     sys.exit(1)
-c = c.replace(old2, "            raise\n        except fc_common.SAFE_EXCEPTIONS as exc:\n", 1)
+c = c.replace(old2, "            raise\n        except fc_common.SAFE_EXCEPTIONS as exc", 1)
 with open(p, "w", encoding="utf-8") as fh:
     fh.write(c)
 PYEOF
