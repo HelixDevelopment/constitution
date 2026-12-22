@@ -935,7 +935,7 @@ def totals(items: list[dict]) -> dict:
     return {
         "items": len(items),
         "tests_declared": len(tests),
-        "tests_run": sum(1 for t in tests if t.get("verdict")),
+        "tests_run": sum(1 for t in tests if t.get("verdict") not in (None, COVERED_VERDICT)),
         "pass": sum(1 for t in tests if t.get("verdict") == "PASS"),
         "fail": sum(1 for t in tests if t.get("verdict") in ("FAIL", "TIMEOUT")),
         # A documented SKIP (exit 77, section 11.4.3 / 11.4.69) and a BLIND run (the tree the tests
@@ -963,6 +963,8 @@ def overall_verdict(t: dict) -> str:
         return "FAIL"
     if t["skip"]:
         return "PARTIAL-SKIPS"
+    if t.get("covered"):
+        return "PARTIAL-COVERED"
     return "PASS"
 
 
@@ -1123,6 +1125,11 @@ def do_write(root, args, entries) -> int:
             "(exit 77, section 11.4.69 closed reason in `skip_reason`); they are neither a pass nor "
             "a failure, so this run is not PASS."
         )
+    if t["covered"]:
+        err(
+            f"RECENT-WORK: PARTIAL-COVERED -- {t['covered']} mapped aggregator(s) covered by member rows, "
+            "not executed here; this run is not PASS (section 11.4.40 runs them in full)."
+        )
     if args.strict and (t["unmapped"] or t["red_missing"] or t["skip"]):
         err(
             f"RECENT-WORK: STRICT -- {t['unmapped']} item(s) have no runnable mapped test, "
@@ -1130,7 +1137,7 @@ def do_write(root, args, entries) -> int:
             "skipped (11.4.69: a skip is not a green)."
         )
         return EXIT_NOT_FRESH
-    return EXIT_OK if verdict in ("PASS", "PARTIAL-SKIPS") else EXIT_NOT_FRESH
+    return EXIT_OK if verdict in ("PASS", "PARTIAL-SKIPS", "PARTIAL-COVERED") else EXIT_NOT_FRESH
 
 
 def do_check(root, args) -> int:
@@ -1198,7 +1205,7 @@ def do_check(root, args) -> int:
         )
         out("RECENT-WORK: BLIND")
         return EXIT_NOT_FRESH
-    if verdict_saved not in ("PASS", "PARTIAL-SKIPS") and not args.allow_failures:
+    if verdict_saved not in ("PASS", "PARTIAL-SKIPS", "PARTIAL-COVERED") and not args.allow_failures:
         err(
             "RECENT-WORK: FAIL -- the artefact records "
             f"{tot.get('fail', '?')} failing mapped test(s); re-validate after fixing, or pass "
@@ -1209,8 +1216,13 @@ def do_check(root, args) -> int:
     out(
         f"RECENT-WORK: FRESH items={tot.get('items', 0)} tests_run={tot.get('tests_run', 0)} "
         f"pass={tot.get('pass', 0)} fail={tot.get('fail', 0)} skip={tot.get('skip', 0)} "
-        f"verdict={verdict_saved} artifact={path}"
+        f"covered={tot.get('covered', 0)} verdict={verdict_saved} artifact={path}"
     )
+    if tot.get("covered"):
+        err(
+            f"RECENT-WORK: NOTE -- {tot.get('covered')} mapped aggregator(s) covered by member rows, "
+            "NOT executed by this validation (they run in the full-suite stage, section 11.4.40)."
+        )
     if tot.get("skip"):
         err(
             f"RECENT-WORK: NOTE -- {tot.get('skip')} mapped test(s) reported a documented SKIP "

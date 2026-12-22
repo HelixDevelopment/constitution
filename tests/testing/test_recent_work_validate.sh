@@ -443,7 +443,7 @@ EOF
 }
 aggv() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({(t.get("verdict")) for i in d["items"] for t in i["tests"] if t.get("path")=="tests/agg/run_all.sh"}))' "$1" 2>/dev/null; }
 F16="$W/agg_yes"; mkagg "$F16" yes
-run "$F16" --write --quiet --artifact "$W/agg16.json"
+run "$F16" --write --quiet --artifact "$W/agg16.json"; RC16=$RC
 check "16a an aggregator with declared member rows is recorded COVERED-BY-MEMBERS" "$(aggv "$W/agg16.json")" "['COVERED-BY-MEMBERS']"
 check "16b the aggregator itself was NOT executed with the per-item budget" "$([ -e "$F16/AGG_EXECUTED" ] && echo ran || echo not-run)" "not-run"
 has "16c the covered aggregator is announced, never silently counted as a pass" "$OUT" "covered=1"
@@ -462,6 +462,32 @@ check "16i a member row whose file is absent on disk does not cover the aggregat
 F16D="$W/agg_whole"; mkagg "$F16D" wholerunner
 run "$F16D" --write --quiet --artifact "$W/agg16d.json"
 check "16j only the runall-members runner is coverable: runall-whole is executed and FAILs" "$(aggv "$W/agg16d.json")" "['FAIL']"
+
+# 16k-16p (review round 1 F1/F2/F3): a covered aggregator is not a run test, is visible at --check, and
+# makes the verdict PARTIAL-COVERED (accepted like PARTIAL-SKIPS); a FAIL anywhere still wins.
+jq16() { python3 -c "import json,sys;d=json.load(open(sys.argv[1]));$2" "$1" 2>/dev/null; }
+check "16k tests_run counts only tests actually executed (the covered aggregator is excluded)" \
+    "$(jq16 "$W/agg16.json" 'x=d["totals"];print(x["tests_run"], x["tests_run"]==sum(1 for i in d["items"] for t in i["tests"] if t.get("verdict") not in (None,"COVERED-BY-MEMBERS")))')" "5 True"
+check "16l a run with a covered aggregator is PARTIAL-COVERED, never PASS" "$(jq16 "$W/agg16.json" 'print(d["verdict"])')" "PARTIAL-COVERED"
+check "16m --write exits 0 on PARTIAL-COVERED" "$RC16" "0"
+run "$F16" --check --artifact "$W/agg16.json"
+check "16n --check accepts a PARTIAL-COVERED artefact" "$RC" "0"
+has "16o the --check line shows covered=1" "$OUT" "covered=1"
+has "16p --check prints a NOTE naming the covered aggregator" "$OUT" "RECENT-WORK: NOTE -- 1 mapped aggregator(s) covered by member rows"
+F16E="$W/agg_fail"; mkagg "$F16E" yes
+printf '#!/usr/bin/env bash\nexit 1\n' >"$F16E/tests/x/test_fail.sh"; chmod +x "$F16E/tests/x/test_fail.sh"
+cat >>"$F16E/docs/Fixed.md" <<EOF
+## FIX-008 — a fix whose mapped test really fails
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T11:10:00Z
+**Regression-Test:** tests/x/test_fail.sh
+EOF
+gitc "$F16E" add -A; gitc "$F16E" commit -qm "failing test"
+run "$F16E" --write --quiet --artifact "$W/agg16e.json"
+check "16q a real FAIL still wins over a covered aggregator" "$(jq16 "$W/agg16e.json" 'print(d["verdict"])')" "FAIL"
+run "$F16E" --check --artifact "$W/agg16e.json"
+check "16r --check refuses a FAIL artefact even when it also carries a covered aggregator" "$RC" "1"
 
 # ── 14. the suite is load-bearing: mutate COPIES of the engine ------------------------------------
 # Each mutation targets ONE load-bearing decision the cases above police:
@@ -487,7 +513,7 @@ if [ -z "${NO_MUTATION:-}" ]; then
     cp "$ENGINE" "$MUT/m3.py"
     cp "$ENGINE" "$MUT/m4.py"
     cp "$ENGINE" "$MUT/m5.py"
-    for _m in m6 m7 m8 m9; do cp "$ENGINE" "$MUT/$_m.py"; done
+    for _m in m6 m7 m8 m9 m10 m11 m12 m13; do cp "$ENGINE" "$MUT/$_m.py"; done
     python3 - "$MUT" <<'PY'
 import re, sys
 mut = sys.argv[1]
@@ -528,6 +554,18 @@ patch(mut + "/m7.py", mut + "/m7.py",
 # M8: member files are not checked on disk.
 patch(mut + "/m8.py", mut + "/m8.py",
       "    if not all(os.path.isfile(os.path.join(root, m)) for m in members):\n        return 0\n", "")
+# M10: tests_run counts the covered aggregator again (F1).
+patch(mut + "/m10.py", mut + "/m10.py",
+      '"tests_run": sum(1 for t in tests if t.get("verdict") not in (None, COVERED_VERDICT)),',
+      '"tests_run": sum(1 for t in tests if t.get("verdict")),')
+# M11: the --check line drops the covered column (F2).
+patch(mut + "/m11.py", mut + "/m11.py", "covered={tot.get('covered', 0)} ", "")
+# M12: the verdict ignores covered (F3).
+patch(mut + "/m12.py", mut + "/m12.py", '    if t.get("covered"):\n        return "PARTIAL-COVERED"\n', "")
+# M13: the --check seam accepts a FAIL verdict.
+patch(mut + "/m13.py", mut + "/m13.py",
+      'verdict_saved not in ("PASS", "PARTIAL-SKIPS", "PARTIAL-COVERED")',
+      'verdict_saved not in ("PASS", "PARTIAL-SKIPS", "PARTIAL-COVERED", "FAIL")')
 # M9: the runner class is not checked (a runall-whole row becomes coverable).
 patch(mut + "/m9.py", mut + "/m9.py",
       'and f[4] == "runall-members"', 'and True')
@@ -590,6 +628,22 @@ if [ -z "${NO_MUTATION:-}" ]; then
             bad "14 ${_name^^} survived (the aggregator coverage rule is not load-bearing for $_lbl)"
         fi
     done
+fi
+
+if [ -z "${NO_MUTATION:-}" ]; then
+    vj() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["totals"]["tests_run"],d["verdict"])' "$1" 2>/dev/null; }
+    cp "$MUT/m10.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F16" --write --quiet --artifact "$W/m10art.json" >/dev/null 2>&1
+    [ "$(vj "$W/m10art.json" | cut -d' ' -f1)" != "5" ] && ok "14 M10 is CAUGHT (tests_run counts the covered aggregator again, case 16k fails)" || bad "14 M10 survived"
+    cp "$MUT/m11.py" "$MUT/testing/recent_work_validate.py"
+    m11="$(bash "$MUT/testing/recent_work_validate.sh" --root "$F16" --check --artifact "$W/agg16.json" 2>&1)"
+    case "$m11" in *"covered=1"*) bad "14 M11 survived" ;; *) ok "14 M11 is CAUGHT (--check line loses covered=, case 16o fails)" ;; esac
+    cp "$MUT/m12.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F16" --write --quiet --artifact "$W/m12art.json" >/dev/null 2>&1
+    [ "$(vj "$W/m12art.json" | cut -d' ' -f2)" = "PASS" ] && ok "14 M12 is CAUGHT (covered no longer changes the verdict, case 16l fails)" || bad "14 M12 survived"
+    cp "$MUT/m13.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F16E" --check --artifact "$W/agg16e.json" >/dev/null 2>&1; rc13=$?
+    [ "$rc13" -eq 0 ] && ok "14 M13 is CAUGHT (--check accepts a FAIL verdict, case 16r fails)" || bad "14 M13 survived"
 fi
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

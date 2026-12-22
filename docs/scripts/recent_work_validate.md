@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-22T00:00:00Z |
+| Last modified | 2026-12-22T12:23:54Z |
 | Status | active |
 
 ## Table of contents
@@ -123,7 +123,7 @@ point: it certifies one exact tree.
 
 ## Aggregators (`runall-members`)
 
-A test that the manifest declares as `kind=runall`, `class=entry`, runner `runall-members` (for example `scripts/fastcycle/tests/run_all.sh`, 186 serial members, hours long) cannot fit any per-item budget. It is therefore NOT executed by this validator: it is recorded with verdict `COVERED-BY-MEMBERS` (its own `covered=N` column in the totals and in the output line, `covered_by_members` and an explanatory tail in the artefact), never as a pass. Coverage is claimed only while at least one `member` row names the aggregator in `covered_by` AND every such member file exists on disk; otherwise (no members, a missing member file, runner `runall-whole`) the aggregator is run with the normal budget and a failure or timeout is recorded as such. The global `--timeout` is unchanged. The members themselves are validated by the full-suite stage (section 11.4.40) and by any tracker item that cites them directly; this validator does not claim to have run them.
+A test that the manifest declares as `kind=runall`, `class=entry`, runner `runall-members` (for example `scripts/fastcycle/tests/run_all.sh`, 186 serial members, hours long) cannot fit any per-item budget. It is therefore NOT executed by this validator: it is recorded with verdict `COVERED-BY-MEMBERS`: it is not counted in `tests_run` or `pass`, it has its own `covered=N` column (in the totals, the `--write` line and the `--check` line, with a NOTE), and a run with covered > 0 and no failure has the overall verdict `PARTIAL-COVERED` (accepted by `--check` like `PARTIAL-SKIPS`; any FAIL still wins). The artefact records `covered_by_members` and an explanatory tail. Coverage is claimed only while at least one `member` row names the aggregator in `covered_by` AND every such member file exists on disk; otherwise (no members, a missing member file, runner `runall-whole`) the aggregator is run with the normal budget and a failure or timeout is recorded as such. The global `--timeout` is unchanged. The members themselves are validated by the full-suite stage (section 11.4.40) and by any tracker item that cites them directly; this validator does not claim to have run them.
 
 ## Command safety
 
@@ -184,3 +184,7 @@ four in-file mutations (freshness dropped, Fixed window dropped, BLIND needle dr
 record's target dropped) each CAUGHT. Before this run the same suite was `PASS=51 FAIL=0`; cases
 13a-13d (the record names its subject) are the addition that made 4 new assertions and mutation M4
 necessary.
+
+### Aggregator coverage limits
+
+Coverage is keyed on the aggregator's script path only: a declared command that passes extra arguments (a narrowed directory, for example) is also treated as that aggregator. Whether the member rows are truly invoked by the aggregator is NOT checked here; that truth comes from the manifest gate `bash scripts/run_full_suite.sh --verify-manifest` (`MANIFEST-OK`), which this validator depends on and does not run. The run_all.sh budget change itself needs its own tracker item (CON-PENDING-RUNALL-BUDGET); it is not CON-262's acceptance.
