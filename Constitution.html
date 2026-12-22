@@ -43427,7 +43427,9 @@ state keeps its state; each contribution branch whose contribution has
 ended is retired under the §11.4.288 amendment note of 2026-12-07, and
 the fork kept, archived or deleted by the project’s declared retention
 rule under §9.2: a fork that another pin of the project still uses, or
-that holds an open fix or an <code>operator-retained-fork</code> fix, is
+that holds a fix whose row is in an open lifecycle state or in state
+<code>operator-retained-fork</code>, or that holds a contribution branch
+not yet retired under the §11.4.288 amendment note of 2026-12-07, is
 kept, and before a fork is archived or deleted, every fix commit of ours
 that no other repository of the project holds (the usual case when the
 upstream fixed the defect differently) is preserved in a
@@ -43513,10 +43515,12 @@ under the §11.4.288 amendment note of 2026-12-07 after every commit that
 note’s step (a) marks <code>+</code> is preserved in a verified
 <code>git bundle</code> (§9.2); such an escalation never offers
 decisions (1) to (4) and never changes the row. A fork that a decision
-retires before any pin (a row still <code>forked</code>) has its fix
-commits preserved the same way before it is archived or deleted. A
-register row in an open lifecycle state that is past its expiry with no
-such decision is a defect, never a quiet default.</p>
+retires before any pin (a row still <code>forked</code>) is kept while
+it holds a contribution branch not yet retired under the §11.4.288
+amendment note of 2026-12-07, and has its fix commits preserved the same
+way before it is archived or deleted. A register row in an open
+lifecycle state that is past its expiry with no such decision is a
+defect, never a quiet default.</p>
 <p><strong>(F) CLOSED VOCABULARIES.</strong> Lifecycle state of a
 fork-register row: <code>forked</code> / <code>fork-pinned</code> /
 <code>upstream-pr-prepared</code> / <code>upstream-pr-open</code> /

@@ -111,6 +111,19 @@ build() { # $1 sandbox dir -> fresh copy, clause rows of 11.4.305 removed
        "$HERE/cm_covenant_114_304_propagation.sh" "$sb/scripts/gates/"
     grep -v $'^11\\.4\\.305\t' "$HERE/covenant_clause_assertions.tsv" > "$sb/scripts/gates/covenant_clause_assertions.tsv"
     [ -f "$DPACK" ] && cp "$DPACK" "$sb/scripts/gates/"
+    # The sandbox is not a git repository and holds no review files, so a real independent-review: row (bound to a tracked
+    # review file of the canon repository) would make every baseline BLIND; the sandbox copy is re-labelled producer:
+    # so this test keeps isolating the digest layer. The independent-review binding itself is tested by the F cases.
+    [ -f "$sb/scripts/gates/covenant_reviewed_digests.tsv" ] && python3 -I - "$sb/scripts/gates/covenant_reviewed_digests.tsv" <<'PYB'
+import re, sys
+f = sys.argv[1]
+L = open(f, encoding="utf-8").read().split("\n")
+for i, l in enumerate(L):
+    a = l.split("\t")
+    if len(a) == 5 and a[4].startswith("independent-review:"):
+        a[4] = "producer: sandbox relabel of an independent-review row"; L[i] = "\t".join(a)
+open(f, "w", encoding="utf-8").write("\n".join(L))
+PYB
     # This test isolates the reviewed-digest layer: the compact-excerpt call is removed from the sandbox ENGINE COPY
     # (covenant_compact_excerpts_mutation_test.sh tests that layer); a removal that does not apply fails the run.
     plant '_cpe_excerpt_rc=0; _cpe_compact_excerpts || _cpe_excerpt_rc=$?' '_cpe_excerpt_rc=0' \
@@ -420,6 +433,15 @@ S="$TMPD/f8"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$R
 set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"
 expect "F8 BOUND-REVIEW-ACCEPTED-STRICT" 0 "bound to a tracked review file holding a GO line"
 F8="$S"
+# F8R (CON-PENDING-S305-MUTTEST-SANDBOX): the REAL pack with its real independent-review rows, in a sandbox that holds the
+# real tracked review file it names: accepted under the strict switch. build() relabels the pack to producer: for the
+# other cases; this case puts the real rows back so they stay exercised here.
+S="$TMPD/f8r"; build "$S"; cp "$DPACK" "$S/$DP"
+RF="$(awk -F'\t' '$1=="11.4.305" && $5 ~ /^independent-review: / {split($5,a," "); print a[2]; exit}' "$DPACK")"
+if [ -n "$RF" ] && [ -f "$REPO/$RF" ]; then
+    mkdir -p "$S/$(dirname "$RF")"; cp "$REPO/$RF" "$S/$RF"; git_track "$S" "$RF"; run_strict "$S"
+    expect "F8R REAL-INDEPENDENT-ROWS-ACCEPTED-STRICT" 0 "bound to a tracked review file holding a GO line"
+else echo "SKIP F8R (the real pack carries no independent-review row for 11.4.305 yet)"; fi
 # F8G (CON-653): the tracked-review-file check must ask the CANON repository whatever GIT_DIR an unscrubbed caller that
 # sources the engine inherits (the gate wrappers scrub, so the engine is sourced directly here). Paired mutation: the
 # call site back to bare git, which consults the ambient repository and reports the review file as not tracked.
