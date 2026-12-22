@@ -94,7 +94,10 @@
 # otherwise a "caught" mutant could just be a broken replica.
 #
 # Env: MUT_ONLY -- space-separated mutation ids to run (default all).
-# Exit: 0 every mutation caught (and the control passed); 1 otherwise.
+# Exit: 0 every mutation caught (and the control passed), a mutant whose oracle cell this host SKIPPED with a closed
+# topology reason (and the unmutated replica skips the same cell) is printed SKIPPED(host-topology: <code>), counted in
+# SUMMARY skip=N and is neither a kill nor a survivor; 77 when nothing but skips remain (ALL-SKIPPED); 1 on any survivor
+# or unexplained failure.
 # Runtime: several minutes (signal cases wait on real processes); run it in the
 # background (§11.4.89).
 # =============================================================================
@@ -106,6 +109,9 @@ exec python3 - "$FC" "$HERE" <<'PYEOF'
 import os, shutil, signal, subprocess, sys, tempfile
 
 FC, TESTS = sys.argv[1], sys.argv[2]
+sys.dont_write_bytecode = True
+sys.path.insert(0, TESTS)
+from r6_host_skip import mutant_outcome as _mutant_outcome, control_outcome as _control_outcome, exit_code as _exit_code     # host-skipped oracle vs real survivor (§11.4.3 / §11.4.69)
 if __name__ == "__main__" and signal.getsignal(signal.SIGHUP) == signal.SIG_IGN:
     # carry review round 1, F4: started with SIGHUP ignored (nohup) every HUP row of the suites it drives would report a
     # false product FAIL (the tool keeps a caller-ignored HUP ignored by design), and its mutants a false survival
@@ -162,7 +168,7 @@ MUTS = [
     # R6-M7 re-expressed (round 3): the stop handlers end the tool WITHOUT stopping the gate tree. Observable
     # only through a descendant that escapes the PDEATHSIG chain (keeper -> worker -> run -> gate), which
     # kills a plain gate by itself: the ownsess row's setsid child (measured: the "never" row let it survive).
-    ("R6-M7", SUP, [("    n = stop_tree(grace, label)\n    if n:\n        say(\"supervisor (%s): stopped", "    n = 0\n    if n:\n        say(\"supervisor (%s): stopped")],
+    ("R6-M7", SUP, [("    n = stop_tree(grace, label)\n    if n:\n        say(f\"supervisor ({label}): stopped", "    n = 0\n    if n:\n        say(f\"supervisor ({label}): stopped")],
      T_R2, SM("TERM", "main", "ownsess"), "NOT ok [SM] TERM-main-ownsess"),
     # ---- fixer mutations ----
     ("R6-M8", BDQ, [("    if missing:", "    if False:")], T_BDQ, {}, "FAIL: golden-bad-fp-missing-both"),
@@ -195,8 +201,8 @@ MUTS = [
     ("R6-M19", BR, [("DEFAULT_MIN_FREE_KB=70254592", "DEFAULT_MIN_FREE_KB=10485760")],
      T_R6, {"R6_ONLY": "F10"}, "NOT ok [R6-F10]"),
     # R6-M20 re-expressed (round 3): the worktree is removed BEFORE the gate tree is stopped
-    ("R6-M20", SUP, [("    n = stop_tree(grace, label)\n    if n:\n        say(\"supervisor (%s): stopped %d process(es) (%s)\" % (label, n, reason))\n    process_ledger(tmpdir, reason, statedir)\n",
-                      "    process_ledger(tmpdir, reason, statedir)\n    n = stop_tree(grace, label)\n    if n:\n        say(\"supervisor (%s): stopped %d process(es) (%s)\" % (label, n, reason))\n")],
+    ("R6-M20", SUP, [("    n = stop_tree(grace, label)\n    if n:\n        say(f\"supervisor ({label}): stopped {int(n)} process(es) ({reason})\")\n    process_ledger(tmpdir, reason, statedir)\n",
+                      "    process_ledger(tmpdir, reason, statedir)\n    n = stop_tree(grace, label)\n    if n:\n        say(f\"supervisor ({label}): stopped {int(n)} process(es) ({reason})\")\n")],
      T_R2, SM("TERM", "main", "ignterm"), "NOT ok [SM] TERM-main-ignterm"),
     # R6-M21 re-expressed (round 3): the main pid never forwards the stop to the supervisor
     ("R6-M21", SUP, [("    if Stop.target_fd is not None:\n        # forward the signal M RECEIVED", "    if False:\n        # forward the signal M RECEIVED")],
@@ -222,7 +228,7 @@ MUTS = [
     ("R6-M29", CB, [("        n_reopened = matched_by_type.get(itype, 0)", "        n_reopened = any_by_type.get(itype, 0)")],
      T_CB, {"CB_ONLY": "C-F22"}, "NOT ok [C-F22]"),
     ("R6-M30", CB, [("        if unknown:", "        if False:")], T_CB, {"CB_ONLY": "C-F21"}, "NOT ok [C-F21]"),
-    ("R6-M31", CB, [("    if harness_errors:\n        print(\"collect_baseline: BLIND", "    if False:\n        print(\"collect_baseline: BLIND")],
+    ("R6-M31", CB, [("    if harness_errors:\n        print(f'''collect_baseline: BLIND", "    if False:\n        print(f'''collect_baseline: BLIND")],
      T_CB, {"CB_ONLY": "C-HE"}, "NOT ok [C-HE]"),
     ("R6-M32", CB, [("    if a.fresh_execution_json and not os.path.isfile(a.fresh_execution_json):",
                      "    if False:")],
@@ -246,7 +252,7 @@ MUTS = [
     # V4-1: no session -> the gate's nested-timeout child survives
     # R2-M1/M2 re-expressed (round 3): no child subreaper in the main pid and the keeper ->
     # a gate child that calls setsid / double-forks escapes the tree
-    ("R2-M1", SUP, [("    _prctl(PR_SET_CHILD_SUBREAPER, 1)\n    _install_stop(entry_mask)\n    old = signal.pthread_sigmask", "    _install_stop(entry_mask)\n    old = signal.pthread_sigmask"),
+    ("R2-M1", SUP, [("    _prctl(PR_SET_CHILD_SUBREAPER, 1)\n    _install_stop(entry_mask)\n    signal.pthread_sigmask", "    _install_stop(entry_mask)\n    signal.pthread_sigmask"),
                     ("        _prctl(PR_SET_CHILD_SUBREAPER, 1)\n        _install_stop(entry_mask)\n        env = dict", "        _install_stop(entry_mask)\n        env = dict")],
      T_R2, SM("TERM", "main", "ownsess"), "NOT ok [SM] TERM-main-ownsess"),
     # V4-1: no token match -> a child that called setsid itself survives
@@ -294,8 +300,8 @@ MUTS = [
     # V4-3: "met" although an item has no measured run
     ("R2-M14", CB, [("            and not short):", "            ):")], T_CB, {"CB_ONLY": "C-V43"}, "NOT ok [C-V43]"),
     # V4-3: zero items exit 0
-    ("R2-M15", CB, [("    if not items:\n        return (\"UNMEASURED: the sample holds zero items",
-                     "    if False:\n        return (\"UNMEASURED: the sample holds zero items")],
+    ("R2-M15", CB, [("    if not items:\n        return ((\"UNMEASURED: the sample holds zero items",
+                     "    if False:\n        return ((\"UNMEASURED: the sample holds zero items")],
      T_CB, {"CB_ONLY": "C-V43"}, "NOT ok [C-V43]"),
     # V4-3 positive control: "met" can never be claimed
     ("R2-M16", CB, [("    if (a.cold_runs >= REPLAY_FULL_RUNS", "    if (False and a.cold_runs >= REPLAY_FULL_RUNS")],
@@ -506,8 +512,8 @@ MUTS = [
     # CENSUS blocked-TERM case de-flaked 2026-10-09 (it now waits for main's SigCgt+SigBlk set-up state instead
     # of matching its own launcher's argv): main no longer catches TERM -> the bounded SigCgt wait times out, the
     # TERM kills main by its default action (rc -15, not the handled 143) and the case must still say so
-    ("R5-F1i", SUP, [("    _install_stop(entry_mask)\n    old = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGS)\n",
-                      "    old = signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGS)\n")],
+    ("R5-F1i", SUP, [("    _install_stop(entry_mask)\n    signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGS)\n",
+                      "    signal.pthread_sigmask(signal.SIG_BLOCK, STOP_SIGS)\n")],
      T_V5, {"V5_ONLY": "CENSUS"}, "NOT ok [CENSUS] blocked TERM: no TERM handler"),
     # ---- T048 V4 round 6 (independent review of the round-5 pack: NO-GO 1 IMPORTANT + 7 MINOR) ----
     # F1 (IMPORTANT): main forwards a fixed SIGTERM again -- dropped by a keeper that keeps an entry-ignored TERM
@@ -615,7 +621,7 @@ MUTS = [
     # ---- T048 V4 round 8 (independent review of the round-7 pack: NO-GO 4 IMPORTANT + 2 MINOR + 1 NIT) ----
     # V4R8-1 (CLASS 2, caller streams): _flush / say no longer survive a CLOSED stream (None) -- round 7's catch;
     # main no longer repairs closed fds 0/1/2; the script no longer ignores SIGPIPE
-    ("V4R8-1a", SUP, [("        if stream is None:\n            continue\n        try:\n            stream.flush()\n        except Exception:  # noqa: BLE001\n            pass\n",
+    ("V4R8-1a", SUP, [("        if stream is None:\n            continue\n        try:\n            stream.flush()\n        except Exception:  # noqa: BLE001, S110 -- a flush failure at teardown never changes the exit path\n            pass\n",
                        "        try:\n            stream.flush()\n        except (OSError, ValueError):\n            pass\n")],
      T_V8, {"R8_ONLY": "R8MATRIX", "R8_STREAMS": "closed-out", "R8_SCENARIOS": "ok"}, "NOT ok [R8MATRIX] ok x closed-out"),
     # round 9: RE-EXPRESSED (say no longer goes through the stream object -- V4R9-1 (b)): say writes through
@@ -645,8 +651,8 @@ MUTS = [
     # V4R8-5: the reviewer's surviving mutants adopted VERBATIM
     ("V4R8-RVM02", SUP, [("    if Stop.sig:\n        return  # a second signal never shortens a stop already in progress (V4-N12 class)\n", "")],
      T_V5, {"V5_ONLY": "R8RVM02"}, "NOT ok [R8RVM02]"),
-    ("V4R8-DOC128", SUP, [("DOCUMENTED = frozenset(range(0, 5)) | frozenset(range(129, 129 + 64))",
-                           "DOCUMENTED = frozenset(range(0, 5)) | frozenset(range(128, 129 + 64))")],
+    ("V4R8-DOC128", SUP, [("DOCUMENTED = frozenset(range(5)) | frozenset(range(129, 129 + 64))",
+                           "DOCUMENTED = frozenset(range(5)) | frozenset(range(128, 129 + 64))")],
      T_V5, {"V5_ONLY": "R7TABLE"}, "NOT ok [R7TABLE] exited-undocumented-128"),
     ("V4R8-USR2ANY", SUP, [("    if os.getppid() != Stop.run_parent:\n        Stop.parent_gone = True\n", "    Stop.parent_gone = True\n")],
      T_V5, {"V5_ONLY": "R8USR2"}, "NOT ok [R8USR2]"),
@@ -949,8 +955,8 @@ MUTS = [
     ("V4R12-M3", SUP, [("st.st_mode & 0o022 and not st.st_mode & _st.S_ISVTX)", "st.st_mode & 0o022)")],
      T_R12, {"R12_ONLY": "PARITY"}, "NOT ok [R12PARITY-rootsticky]"),  # rule 1: the sticky exemption lost (/tmp refused;
                                                                 # the unit file stops at its first report_prepare)
-    ("V4R12-M4", SUP, [("                if not _trusted_ok(st):\n                    raise UnsafeFile(\"%s: a symlink owned by uid %d -- not followed\"",
-                        "                if False:\n                    raise UnsafeFile(\"%s: a symlink owned by uid %d -- not followed\"")],
+    ("V4R12-M4", SUP, [("                if not _trusted_ok(st):\n                    raise UnsafeFile(f\"{where}: a symlink owned by uid {int(st.st_uid)} -- not followed\"",
+                        "                if False:\n                    raise UnsafeFile(f\"{where}: a symlink owned by uid {int(st.st_uid)} -- not followed\"")],
      T_SUP, {}, "NOT ok [R12WALK-flink]"),                      # rule 2: another uid's symlink followed
     ("V4R12-M5", SUP, [("    fd, real = _walk(head or \".\")\n", "    fd, real = os.open(head or \".\", os.O_PATH | os.O_CLOEXEC), os.path.realpath(head or \".\")\n")],
      T_SUP, {}, "NOT ok [R12INTR-parent]"),                     # rule 2: path mode resolved by the kernel in one go
@@ -1066,7 +1072,7 @@ MUTS = [
      T_R13, {"R13_ONLY": "LOCK"}, "NOT ok [R13LOCK-old-held]"),    # the migration releases the old inode's lock
     ("V4R13-M11", SUP, [('    if [p for p in paths if "\\n" in p]:\n', "    if False:\n")],
      T_R13, {"R13_ONLY": "CLI"}, "NOT ok [R13CLI-newline]"),       # NIT-4
-    ("V4R13-M12", SUP, [('        return "refused: %s" % e\n', '        return "refused"\n')],
+    ("V4R13-M12", SUP, [('        return f"refused: {e}"\n', '        return "refused"\n')],
      T_R13, {"R13_ONLY": "CLI"}, "NOT ok [R13RM-dotdot-cli]"),     # NIT-3: the reason swallowed again
     ("V4R13-M13", BR, [('  _wr="$(_fc_safe mkdir --exclusive "$worktree_root")" || blind "replay: cannot create --worktree-root $worktree_root',
                         '  worktree_root="$(_fc_safe mkdir --exclusive "$worktree_root")" || blind "replay: cannot create --worktree-root $worktree_root')],
@@ -1075,12 +1081,12 @@ MUTS = [
      T_R13, {"R13_ONLY": "PY"}, "NOT ok [R13OWNED-own777]"),       # the group exemption also drops OTHER-write
     ("V4R13-M15", SUP, [("    if _private_group_write(st, ref):\n        return not (st.st_mode & 0o002 and not _st.S_ISVTX & st.st_mode)\n", "")],  # re-expressed r14
      T_R13, {"R13_ONLY": "SH"}, "NOT ok [R13UMASK-default]"),      # the round-6 code: the default umask-002 flow refused
-    ("V4R13-M16", CEN, [('        add(cm, w0, "VIOLATION", "a command word not in the census\'s tables (fail-closed: SH_NOOP / SH_READ / "\n                                 "SH_WRITE / git / python3 / this file\'s functions)")',
-                         '        return')],
+    ("V4R13-M16", CEN, [('        add(\n            cm,\n            w0,\n            "VIOLATION",\n            "a command word not in the census\'s tables (fail-closed: SH_NOOP / SH_READ / "\n            "SH_WRITE / git / python3 / this file\'s functions)",\n        )\n',
+                         '        return\n')],
      T_R13, {"R13_ONLY": "CENSUS"}, "NOT ok [R13CENSUS-self]"),    # the census no longer fails closed on an unknown command
-    ("V4R13-M17", CEN, [("for p in _params(fn) if f in calls_of}", "for p in _params(fn)}")],
+    ("V4R13-M17", CEN, [("for p in _params(fn) if f in calls_of\n    }", "for p in _params(fn)\n    }")],
      T_R13, {"R13_ONLY": "CENSUS"}, "NOT ok [R13CENSUS-self]"),    # a parameter with no call site read as proved (A14)
-    ("V4R13-M18", CEN, [('        if re.search(r"(^|/)\\.\\.(/|$)", rest) or "~" in rest', '        if "~" in rest')],
+    ("V4R13-M18", CEN, [('            re.search(r"(^|/)\\.\\.(/|$)", rest)\n            or "~" in rest\n', '            "~" in rest\n')],
      T_R13, {"R13_ONLY": "CENSUS"}, "NOT ok [R13CENSUS-self]"),    # '..' inside a proved operand accepted
     ("V4R13-M19", CEN, [('    roots = ("$(_fc_safe mkdtemp ", "$(_fc_safe mkdir --exclusive ", "$(_fc_mktemp)")',
                          '    roots = ("$(_fc_safe mkdtemp ", "$(_fc_safe mkdir ", "$(_fc_mktemp)")')],
@@ -1151,9 +1157,9 @@ MUTS = [
      T_R14, {'R14_ONLY': 'LOCK'}, 'NOT ok [R14LOCK-preplant]'),  # the pre-planted /tmp lock: BLIND 4 forever again (re-expressed: _passwd_home)
     ('V4R14-M14', CEN, [('        return ([(vals["v"], "set")] if "v" in vals else []), letters\n', '        return [], letters\n')],
      T_R14, {'R14_ONLY': 'CENSUS'}, 'NOT ok [R14CENSUS-escape]'),  # printf -v (re-expressed: _name_words)
-    ('V4R14-M15', CEN, [('            if w0 in ("local", "declare", "typeset") and "n" in letters and \\\n', '            if False and \\\n')],
+    ('V4R14-M15', CEN, [('                w0 in ("local", "declare", "typeset")\n                and "n" in letters\n', '                False\n                and "n" in letters\n')],
      T_R14, {'R14_ONLY': 'CENSUS'}, 'NOT ok [R14CENSUS-escape]'),  # namerefs (re-expressed)
-    ('V4R14-M16', CEN, [('        return ([] if letters & {"f"} else [(_dq_chars(a), "set") for a in ops]), letters\n', '        return [], letters\n')],
+    ('V4R14-M16', CEN, [('        return (\n            [] if letters & {"f"} else [(_dq_chars(a), "set") for a in ops]\n        ), letters\n', '        return [], letters\n')],
      T_R14, {'R14_ONLY': 'CENSUS'}, 'NOT ok [R14CENSUS-escape]'),  # unset of a proved variable (re-expressed: _name_words)
     ('V4R15-RV8-01', SUP, [('    return not [n for n in names if n.startswith("system.")]', '    return not [n for n in names if n.startswith("system.posix_acl")]')],
      T_R14, {'R14_ONLY': 'CLASS'}, 'NOT ok [R14ACL-names-nfs4_acl]'),  # NFSv4 / rich / CIFS ACL names dropped (verbatim)
@@ -1165,27 +1171,27 @@ MUTS = [
      T_R15, {'R15_ONLY': 'EXCL'}, 'NOT ok [R15EXCL-mkdtemp-0775]'),  # mkdtemp_path's exclusive check without its ref: umask-002 false refusal (verbatim)
     ('V4R15-RV8-05', SUP, [('        if exclusive and not _owned_ok(os.fstat(fd), _st.S_ISDIR, DIR_FORBID, fd):', '        if exclusive and not _owned_ok(os.fstat(fd), _st.S_ISDIR, DIR_FORBID, None):')],
      T_R15, {'R15_ONLY': 'EXCL'}, 'NOT ok [R15EXCL-mkdir-0775]'),  # ensure_dir's exclusive check without its ref: umask-002 false refusal (verbatim)
-    ('V4R15-RV8-06', CEN, [('                if j + 1 < len(ch):\n                    vals[c] = ch[j + 1:]\n', '                if j + 1 < len(ch):\n                    pass\n')],
+    ('V4R15-RV8-06', CEN, [('                if j + 1 < len(ch):\n                    vals[c] = ch[j + 1 :]\n', '                if j + 1 < len(ch):\n                    pass\n')],
      T_R14, {'R14_ONLY': 'CENSUS'}, 'NOT ok [R14CENSUS-self]'),  # printf -v attached form (-v_wr) dropped (re-expressed: _options)
-    ('V4R15-RV8-07', CEN, [('[a for a in args if (_lit(a) or "").startswith("-") and "n" in (_lit(a) or "")]', '[a for a in args if _lit(a) == "-n"]')],
+    ('V4R15-RV8-07', CEN, [('                    for a in args\n                    if (_lit(a) or "").startswith("-") and "n" in (_lit(a) or "")\n', '                    for a in args\n                    if _lit(a) == "-n"\n')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-rv8-sh]'),  # the nameref rule only for a bare -n (declare -gn / local -rn) (re-expressed)
     ('V4R15-M1', SUP, [('        home = pwd.getpwuid(os.geteuid()).pw_dir\n', '        home = os.environ.get("HOME", "")\n')],
      T_R15, {'R15_ONLY': 'LOCK'}, 'NOT ok [R15LOCK-home-env]'),  # V4R15-1: the home read from the ENVIRONMENT again
-    ('V4R15-M2', SUP, [('    except OSError as e:\n        say("BLIND: the per-user lock directory', '    except OSError as e:\n        return lock_dir\n        say("BLIND: the per-user lock directory')],
+    ('V4R15-M2', SUP, [('    except OSError as e:\n        say(f"BLIND: the per-user lock directory', '    except OSError as e:\n        return lock_dir\n        say(f"BLIND: the per-user lock directory')],
      T_R15, {'R15_ONLY': 'LOCK'}, 'NOT ok [R15LOCK-cache-shared]'),  # an unusable per-user lock dir falls back to the shared one (a second location)
     ('V4R15-M3', BR, [('lockdir="${FC_REPLAY_LOCK_DIR:-/tmp}"', 'lockdir="${FC_REPLAY_LOCK_DIR:-${XDG_RUNTIME_DIR:-/tmp}}"')],
      T_R15, {'R15_ONLY': 'SH'}, 'NOT ok [R15LOCK-noxdg]'),  # the class member: $XDG_RUNTIME_DIR as a default lock dir again
     ('V4R15-M4', CEN, [('            continue\n        if q is None and c in "\'\\"":\n            q = c\n            i += 1\n            continue\n', '            continue\n')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-rv8-sh]'),  # no quote removal for NAMEs (quoted names unseen)
-    ('V4R15-M5', CEN, [('                if [1 for _c, d in ch if d]:\n                    add(cm, w0 + " $NAME"', '                if False:\n                    add(cm, w0 + " $NAME"')],
+    ('V4R15-M5', CEN, [('                if [1 for _c, d in ch if d]:\n                    add(\n                        cm,\n                        w0 + " $NAME"', '                if False:\n                    add(\n                        cm,\n                        w0 + " $NAME"')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-rv8-sh]'),  # a non-literal NAME accepted
     ('V4R15-M6', CEN, [('        if guard and not m.group(2) and not (copy_ok and rest == ""):', '        if False:')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # the ${V:?} guard on the leading expansion dropped
     ('V4R15-M7', CEN, [('            if v not in known or (guard and not e.group(2)):', '            if v not in known:')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # the ${V:?} guard on an inner expansion dropped
-    ('V4R15-M8', CEN, [('            elif m.group(2) in proved:\n                add(no, "${V:=}"', '            elif False:\n                add(no, "${V:=}"')],
+    ('V4R15-M8', CEN, [('            elif m.group(2) in proved:\n                add(\n                    no,\n                    "${V:=}"', '            elif False:\n                add(\n                    no,\n                    "${V:=}"')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # ${V:=} of a proved variable accepted
-    ('V4R15-M9', CEN, [('            if m.group(1):\n                add(no, "${!R:=}"', '            if False:\n                add(no, "${!R:=}"')],
+    ('V4R15-M9', CEN, [('            if m.group(1):\n                add(\n                    no,\n                    "${!R:=}"', '            if False:\n                add(\n                    no,\n                    "${!R:=}"')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # ${!R:=} accepted
     ('V4R15-M10', CEN, [('            if [sp for sp in spans if pat.search(sp)]:', '            if False:')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-rv8-sh]'),  # arithmetic assignment to a proved variable accepted
@@ -1193,7 +1199,7 @@ MUTS = [
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # subscripts not scanned as arithmetic
     ('V4R15-M12', CEN, [('            elif not quoted:\n                out.append((no, raw))', '            elif False:\n                out.append((no, raw))')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-heredoc]'),  # an unquoted here-document body not scanned
-    ('V4R15-M13', CEN, [('            if m.group(1) in proved:\n                add(no, "{V}>"', '            if False:\n                add(no, "{V}>"')],
+    ('V4R15-M13', CEN, [('            if m.group(1) in proved:\n                add(\n                    no,\n                    "{V}>"', '            if False:\n                add(\n                    no,\n                    "{V}>"')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # a {V}> fd redirection to a proved variable accepted
     ('V4R15-M14', CEN, [('                if attrs:\n', '                if False:\n')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # declare -i / -l / -u ... on a proved variable accepted
@@ -1201,11 +1207,11 @@ MUTS = [
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # an option word holding an expansion accepted
     ('V4R15-M16', CEN, [('DECLARE_FAMILY = ("local", "declare", "typeset", "export", "readonly")', 'DECLARE_FAMILY = ("local", "declare", "export", "readonly")')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # typeset outside the provenance model again
-    ('V4R15-M17', CEN, [('                note(cm["func"], nm, w.split("=", 1)[1] if _ASSIGN_RE.match(w) else "<quoted assignment>")', '                if _ASSIGN_RE.match(w):\n                    note(cm["func"], nm, w.split("=", 1)[1])')],
+    ('V4R15-M17', CEN, [('                note(\n                    cm["func"],\n                    nm,\n                    w.split("=", 1)[1]\n                    if _ASSIGN_RE.match(w)\n                    else "<quoted assignment>",\n                )\n', '                if _ASSIGN_RE.match(w):\n                    note(cm["func"], nm, w.split("=", 1)[1])\n')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-self]'),  # a quoted NAME=VALUE assignment unseen by provenance
-    ('V4R15-M18', CEN, [('            rest += [v for v in vs if (func, v) not in PARAMS and proved_in(func, v) and\n                     not re.search(r"\\$\\{%s:\\?" % re.escape(v), u)]\n', '')],
+    ('V4R15-M18', CEN, [('            rest += [\n                v\n                for v in vs\n                if (func, v) not in PARAMS\n                and proved_in(func, v)\n                and not re.search(rf"\\$\\{{{re.escape(v)}:\\?", u)\n            ]\n', '')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-param-guard]'),  # the ${V:?} rule skipped for a param-tagged operand
-    ('V4R15-M19', CEN, [('PY_DYNAMIC = {"getattr", "setattr", "__import__", "eval", "exec", "compile", "globals", "vars",\n              "breakpoint"}', 'PY_DYNAMIC = {"getattr", "setattr", "__import__", "eval", "exec", "compile", "globals", "vars"}')],
+    ('V4R15-M19', CEN, [('    "vars",\n    "breakpoint",\n}', '    "vars",\n}')],
      T_R15, {'R15_ONLY': 'CENSUS'}, 'NOT ok [R15CENSUS-rv8-py]'),  # breakpoint() accepted
     # ---- ATM-1220 carry, review round 1 (scratchpad review_atm1220_carry_r1.md): F1 + the reviewer's RV1..RV3 ----
     # F1: the repair back where it was (in main(), AFTER `import ctypes`): libffi's CLOEXEC fd lands on 0 first
@@ -1228,8 +1234,8 @@ MUTS = [
     ("CARRY-RW1", SUP, [("nfd = os.open(os.devnull, os.O_RDWR)    # safepath:devnull", "nfd = os.open(os.devnull, os.O_RDONLY)    # safepath:devnull")],
      T_SUP, {}, "NOT ok [CARRY-F1-accmode]"),
     # RV3 (reviewer, verbatim): an undocumented exit code mapped to 0 instead of 4 (F6)
-    ("CARRY-RV3", SUP, [("documented exit code -- reported as 4 (BLIND)\" % (code,))\n        code = 4\n",
-                         "documented exit code -- reported as 4 (BLIND)\" % (code,))\n        code = 0\n")],
+    ("CARRY-RV3", SUP, [("documented exit code -- reported as 4 (BLIND)\")\n        code = 4\n",
+                         "documented exit code -- reported as 4 (BLIND)\")\n        code = 0\n")],
      T_SUP, {}, "NOT ok [CARRY-F6-exit]"),
     # ---- ATM-1220 (the four-signal block in front of the exec, 76ac981) + its round-4 fixes: the fix's own mutants
     # (author M1-M5 and B2/B3) and the surviving reviewer mutants R3M2/R3M4/R3M10/R3M11, each with its killing row ----
@@ -1419,6 +1425,14 @@ def run_test(root, test, extra_env):
     env["FC_BDQ_TOOL_UNDER_TEST"] = os.path.join(root, BDQ)
     env["FC_SUP_UNDER_TEST"] = os.path.join(root, SUP)
     env["FC_CENSUS_UNDER_TEST"] = os.path.join(root, CEN)
+    if test == T_V8 and os.path.exists("/usr/bin/gnuenv"):
+        # V4R8-1a needs an `env` that keeps closed fds 0-2 closed (uutils env reopens them): use GNU env, present on this
+        # host as gnuenv, ONLY when it exists, ahead of PATH for this one test (the matrix probes whichever env it gets)
+        _ed = os.path.join(root, "gnuenv_bin")
+        os.makedirs(_ed, exist_ok=True)
+        if not os.path.lexists(os.path.join(_ed, "env")):
+            os.symlink("/usr/bin/gnuenv", os.path.join(_ed, "env"))
+        env["PATH"] = _ed + os.pathsep + env.get("PATH", "")
     try:
         _rt = os.path.join(root, "tests", test)       # a replica built for a mutated TEST file runs its own (mutated) copy
         p = subprocess.run(["bash", _rt if os.path.exists(_rt) else os.path.join(TESTS, test)], env=env, capture_output=True, text=True,
@@ -1430,6 +1444,8 @@ def run_test(root, test, extra_env):
 
 
 passed = failed = 0
+host_skipped = 0
+_BASE = {}
 
 
 def report(ok, msg):
@@ -1460,8 +1476,12 @@ for cid, test, envx, want in CONTROLS:
     root = replica()
     try:
         rc, out = run_test(root, test, envx)
-        hit = any(l.startswith(want) for l in out.splitlines())
-        report(rc == 0 and hit, "%s: the UNMUTATED replica passes %s (%s) rc=%d" % (cid, test, want, rc))
+        kind, okc, msg = _control_outcome(cid, test, want, rc, out)
+        if kind == "SKIPPED":
+            host_skipped += 1
+            print(msg)
+        else:
+            report(okc, msg)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -1484,11 +1504,22 @@ for mid, target, pairs, test, envx, want in MUTS:
             continue
         open(path, "w").write(src)
         rc, out = run_test(root, test, envx)
-        hit = [l for l in out.splitlines() if l.startswith(want)]
-        if rc != 0 and hit:
-            report(True, "%s CAUGHT by %s: %s" % (mid, test, hit[0][:160]))
+        def _baseline(_t=test, _e=envx):
+            # the UNMUTATED replica, same test and env, run only when a skip could excuse this mutant (cached)
+            k = (_t, tuple(sorted(_e.items())))
+            if k not in _BASE:
+                _r = replica()
+                try:
+                    _BASE[k] = run_test(_r, _t, _e)
+                finally:
+                    shutil.rmtree(_r, ignore_errors=True)
+            return _BASE[k]
+        kind, okm, msg = _mutant_outcome(mid, test, want, rc, out, _baseline)
+        if kind == "SKIPPED":
+            host_skipped += 1
+            print(msg)
         else:
-            report(False, "%s SURVIVED %s (rc=%d, no line starting %r)" % (mid, test, rc, want))
+            report(okm, msg)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -1517,7 +1548,11 @@ for eid, target, pairs, test, envx, want, proof in EQUIVS:
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
+print("host-topology skips (mutants whose oracle was skipped by this host, listed above): %d" % host_skipped)
 print("----")
-print("SUMMARY pass=%d fail=%d" % (passed, failed))
-sys.exit(0 if failed == 0 else 1)
+print("SUMMARY pass=%d fail=%d skip=%d" % (passed, failed, host_skipped))
+_xc = _exit_code(passed, failed, host_skipped)
+if _xc == 77:
+    print("ALL-SKIPPED: nothing was observed on this host (honest skip, exit 77; run_all.sh counts it as a skip, not a pass)")
+sys.exit(_xc)
 PYEOF

@@ -26,7 +26,8 @@ PAT='(^|[^A-Za-z0-9_])\$\{?(ROOT|REPO_ROOT)\}?/constitution([^A-Za-z0-9_]|$)'
 # the real superproject (the consumer root), so <consumer>/constitution IS the canon there.
 ALLOW='test_anchor_citations_red.sh|CONSTITUTION_MD="$REPO_ROOT/constitution/Constitution.md"|Step C runs only with a superproject
 test_anchor_citations_red.sh|regenerate with: bash $REPO_ROOT/constitution/scripts/anchors/regenerate_if_stale.sh|Step C message, superproject only
-test_governance_subset_red.sh|if [ ! -d "$ROOT/constitution" ] || [ "$(cd "$ROOT/constitution" && pwd -P)" != "$(cd "$FC_CANON_ROOT" && pwd -P)" ]; then|checks WHETHER the consumer layout holds this canon (it does not read canon through it)'
+test_governance_subset_red.sh|if [ ! -d "$ROOT/constitution" ] || [ "$(cd "$ROOT/constitution" && pwd -P)" != "$(cd "$FC_CANON_ROOT" && pwd -P)" ]; then|checks WHETHER the consumer layout holds this canon (it does not read canon through it)
+test_gate_token_boundary.sh|/constitution/scripts/...|negative-case fixture text for the gate path matcher, never resolves a path'
 # Control needles: a positive fixture the census MUST flag, a negative fixture it must NOT.
 mkdir "$tmp/pos" "$tmp/neg"
 printf '%s\n' '#!/bin/sh' 'FC="$ROOT/constitution/scripts/fastcycle"' 'X="${REPO_ROOT}/constitution"' >"$tmp/pos/test_p.sh"

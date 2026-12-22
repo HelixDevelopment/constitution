@@ -507,15 +507,15 @@ unit_mut() {  # NAME OLD NEW CASE=WANTED_MUTANT_VALUE
 }
 unit_mut MU1_stash_tree_compare '        if got != tree:' '        if False:' U5_stash_wrong_tree=True
 unit_mut MU2_apply_rc_ignored '            if rc != 0:
-                return False, ("the backup does NOT apply onto a fresh checkout' \
+                return False, (f"the backup does NOT apply onto a fresh checkout' \
     '            if False:
-                return False, ("the backup does NOT apply onto a fresh checkout' U7_clean_worktree_garbage=True
+                return False, (f"the backup does NOT apply onto a fresh checkout' U7_clean_worktree_garbage=True
 unit_mut MU4_space_check '        if not space:' '        if False:' U8_no_scratch_space=True
 unit_mut MU5_scratch_inside_check '            if os.path.realpath(tmp).startswith(real_top + os.sep):' \
     '            if False:' U9_reason_named=False
 unit_mut MU3_problems_ignored '        if problems:
-            return False, ("%d path(s) differ' '        if False:
-            return False, ("%d path(s) differ' U1_worktree_wrong_content=True
+            return False, (f"{len(problems)} path(s) differ' '        if False:
+            return False, (f"{len(problems)} path(s) differ' U1_worktree_wrong_content=True
 
 echo
 echo "summary: $pass check(s) passed"
