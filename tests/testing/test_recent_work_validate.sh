@@ -403,6 +403,92 @@ print(r["verdict"])
 PY
 )" "BLIND"
 
+# ── 16. an aggregator (`runall-members`) is covered by its member rows, never run with the per-item budget ──
+# Live evidence (2026-12-22, report2): `bash scripts/fastcycle/tests/run_all.sh` (186 serial members,
+# individually declared in the manifest) hit the flat 300 s per-test budget and was recorded TIMEOUT,
+# a budget defect and not a product hang. The honest remedy is NOT a bigger global timeout and NOT a
+# silent pass: the aggregator is recorded COVERED-BY-MEMBERS with the member count as its reason, and
+# ONLY while its member rows exist in the manifest AND on disk. A failing aggregator whose members are
+# gone must still be RUN and FAIL.
+mkagg() {  # mkagg <dir> <members: yes|none|missingfile|wholerunner>
+    local d="$1" mode="$2" runner="runall-members"
+    fresh "$d"
+    mkdir -p "$d/tests/agg"
+    cat >"$d/tests/agg/run_all.sh" <<EOF
+#!/usr/bin/env bash
+touch "$d/AGG_EXECUTED"
+echo "aggregator really failing"
+exit 1
+EOF
+    printf '#!/usr/bin/env bash\nexit 0\n' >"$d/tests/agg/test_m1.sh"
+    [ "$mode" = "wholerunner" ] && runner="runall-whole"
+    printf 'tests/agg/run_all.sh\trunall\tentry\tdefault\t%s\t-\tauto\n' "$runner" >>"$d/config/full_suite_manifest.tsv"
+    case "$mode" in
+    yes | wholerunner)
+        printf 'tests/agg/test_m1.sh\tsh\tmember\tdefault\t-\ttests/agg/run_all.sh\tauto\n' >>"$d/config/full_suite_manifest.tsv" ;;
+    missingfile)
+        printf 'tests/agg/test_m1.sh\tsh\tmember\tdefault\t-\ttests/agg/run_all.sh\tauto\n' >>"$d/config/full_suite_manifest.tsv"
+        rm -f "$d/tests/agg/test_m1.sh" ;;
+    esac
+    cat >>"$d/docs/Fixed.md" <<EOF
+## FIX-007 — a fix whose declared test is an aggregator
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T11:00:00Z
+**Regression-Test:** tests/agg/run_all.sh
+EOF
+    chmod +x "$d"/tests/agg/*.sh
+    gitc "$d" add -A
+    gitc "$d" commit -qm "aggregator fixture"
+}
+aggv() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({(t.get("verdict")) for i in d["items"] for t in i["tests"] if t.get("path")=="tests/agg/run_all.sh"}))' "$1" 2>/dev/null; }
+F16="$W/agg_yes"; mkagg "$F16" yes
+run "$F16" --write --quiet --artifact "$W/agg16.json"; RC16=$RC
+check "16a an aggregator with declared member rows is recorded COVERED-BY-MEMBERS" "$(aggv "$W/agg16.json")" "['COVERED-BY-MEMBERS']"
+check "16b the aggregator itself was NOT executed with the per-item budget" "$([ -e "$F16/AGG_EXECUTED" ] && echo ran || echo not-run)" "not-run"
+has "16c the covered aggregator is announced, never silently counted as a pass" "$OUT" "covered=1"
+check "16d the reason (member count) is recorded in the artefact" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({str(t.get("covered_by_members")) for i in d["items"] for t in i["tests"] if t.get("path")=="tests/agg/run_all.sh"}))' "$W/agg16.json" 2>/dev/null)" "['1']"
+check "16e a covered aggregator is not counted in the pass column" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));t=d["totals"];print(t["covered"],t["pass"] == sum(1 for i in d["items"] for x in i["tests"] if x.get("verdict")=="PASS"))' "$W/agg16.json" 2>/dev/null)" "1 True"
+F16B="$W/agg_none"; mkagg "$F16B" none
+run "$F16B" --write --quiet --artifact "$W/agg16b.json"
+check "16f an aggregator with NO member rows is run and FAILs (coverage is not claimed)" "$(aggv "$W/agg16b.json")" "['FAIL']"
+check "16g ... and it really executed" "$([ -e "$F16B/AGG_EXECUTED" ] && echo ran || echo not-run)" "ran"
+check "16h ... and the run is not green" "$RC" "1"
+F16C="$W/agg_missing"; mkagg "$F16C" missingfile
+run "$F16C" --write --quiet --artifact "$W/agg16c.json"
+check "16i a member row whose file is absent on disk does not cover the aggregator (FAIL)" "$(aggv "$W/agg16c.json")" "['FAIL']"
+F16D="$W/agg_whole"; mkagg "$F16D" wholerunner
+run "$F16D" --write --quiet --artifact "$W/agg16d.json"
+check "16j only the runall-members runner is coverable: runall-whole is executed and FAILs" "$(aggv "$W/agg16d.json")" "['FAIL']"
+
+# 16k-16p (review round 1 F1/F2/F3): a covered aggregator is not a run test, is visible at --check, and
+# makes the verdict PARTIAL-COVERED (accepted like PARTIAL-SKIPS); a FAIL anywhere still wins.
+jq16() { python3 -c "import json,sys;d=json.load(open(sys.argv[1]));$2" "$1" 2>/dev/null; }
+check "16k tests_run counts only tests actually executed (the covered aggregator is excluded)" \
+    "$(jq16 "$W/agg16.json" 'x=d["totals"];print(x["tests_run"], x["tests_run"]==sum(1 for i in d["items"] for t in i["tests"] if t.get("verdict") not in (None,"COVERED-BY-MEMBERS")))')" "5 True"
+check "16l a run with a covered aggregator is PARTIAL-COVERED, never PASS" "$(jq16 "$W/agg16.json" 'print(d["verdict"])')" "PARTIAL-COVERED"
+check "16m --write exits 0 on PARTIAL-COVERED" "$RC16" "0"
+run "$F16" --check --artifact "$W/agg16.json"
+check "16n --check accepts a PARTIAL-COVERED artefact" "$RC" "0"
+has "16o the --check line shows covered=1" "$OUT" "covered=1"
+has "16p --check prints a NOTE naming the covered aggregator" "$OUT" "RECENT-WORK: NOTE -- 1 mapped aggregator(s) covered by member rows"
+F16E="$W/agg_fail"; mkagg "$F16E" yes
+printf '#!/usr/bin/env bash\nexit 1\n' >"$F16E/tests/x/test_fail.sh"; chmod +x "$F16E/tests/x/test_fail.sh"
+cat >>"$F16E/docs/Fixed.md" <<EOF
+## FIX-008 — a fix whose mapped test really fails
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T11:10:00Z
+**Regression-Test:** tests/x/test_fail.sh
+EOF
+gitc "$F16E" add -A; gitc "$F16E" commit -qm "failing test"
+run "$F16E" --write --quiet --artifact "$W/agg16e.json"
+check "16q a real FAIL still wins over a covered aggregator" "$(jq16 "$W/agg16e.json" 'print(d["verdict"])')" "FAIL"
+run "$F16E" --check --artifact "$W/agg16e.json"
+check "16r --check refuses a FAIL artefact even when it also carries a covered aggregator" "$RC" "1"
+
 # ── 14. the suite is load-bearing: mutate COPIES of the engine ------------------------------------
 # Each mutation targets ONE load-bearing decision the cases above police:
 #   M1 --check always succeeds (freshness dropped)       -> cases 2/5/6/7 must notice
@@ -410,6 +496,10 @@ PY
 #   M3 the BLIND control needle is dropped               -> case 9 must notice
 #   M4 the trimmed branch stops recording its subject    -> cases 13b/13d must notice
 #   M5 exit 77 is a FAIL again (the pre-fix vocabulary)  -> cases 15a/15c/15e must notice
+#   M6 aggregator coverage claimed with NO member rows   -> case 16f/16g must notice
+#   M7 aggregator coverage never claimed (pre-fix)       -> case 16a/16b must notice
+#   M8 member files on disk are not checked              -> case 16i must notice
+#   M9 aggregator runner class is not checked            -> case 16j must notice
 if [ -z "${NO_MUTATION:-}" ]; then
     MUT="$W/mut"
     mkdir -p "$MUT/testing"
@@ -423,6 +513,7 @@ if [ -z "${NO_MUTATION:-}" ]; then
     cp "$ENGINE" "$MUT/m3.py"
     cp "$ENGINE" "$MUT/m4.py"
     cp "$ENGINE" "$MUT/m5.py"
+    for _m in m6 m7 m8 m9 m10 m11 m12 m13; do cp "$ENGINE" "$MUT/$_m.py"; done
     python3 - "$MUT" <<'PY'
 import re, sys
 mut = sys.argv[1]
@@ -453,6 +544,31 @@ patch(mut + "/m4.py", mut + "/m4.py",
 patch(mut + "/m5.py", mut + "/m5.py",
       "    elif rc == SKIP_RC:\n        verdict = \"SKIP\"",
       "    elif False:\n        verdict = \"SKIP\"")
+# M6: an aggregator is "covered" even when no member row names it.
+patch(mut + "/m6.py", mut + "/m6.py",
+      "    if not is_agg or not members:\n        return 0",
+      "    if not is_agg:\n        return 0\n    if not members:\n        return 1")
+# M7: coverage is never claimed -> every aggregator is executed with the per-item budget (pre-fix).
+patch(mut + "/m7.py", mut + "/m7.py",
+      "            if _n_members:", "            if False and _n_members:")
+# M8: member files are not checked on disk.
+patch(mut + "/m8.py", mut + "/m8.py",
+      "    if not all(os.path.isfile(os.path.join(root, m)) for m in members):\n        return 0\n", "")
+# M10: tests_run counts the covered aggregator again (F1).
+patch(mut + "/m10.py", mut + "/m10.py",
+      '"tests_run": sum(1 for t in tests if t.get("verdict") not in (None, COVERED_VERDICT)),',
+      '"tests_run": sum(1 for t in tests if t.get("verdict")),')
+# M11: the --check line drops the covered column (F2).
+patch(mut + "/m11.py", mut + "/m11.py", "covered={tot.get('covered', 0)} ", "")
+# M12: the verdict ignores covered (F3).
+patch(mut + "/m12.py", mut + "/m12.py", '    if t.get("covered"):\n        return "PARTIAL-COVERED"\n', "")
+# M13: the --check seam accepts a FAIL verdict.
+patch(mut + "/m13.py", mut + "/m13.py",
+      'verdict_saved not in ("PASS", "PARTIAL-SKIPS", "PARTIAL-COVERED")',
+      'verdict_saved not in ("PASS", "PARTIAL-SKIPS", "PARTIAL-COVERED", "FAIL")')
+# M9: the runner class is not checked (a runall-whole row becomes coverable).
+patch(mut + "/m9.py", mut + "/m9.py",
+      'and f[4] == "runall-members"', 'and True')
 PY
     # M1: --check says FRESH on a tree with no artefact at all.
     FM1="$W/m1"; fresh "$FM1"
@@ -497,6 +613,37 @@ PY
     else
         bad "14 M5 survived (the SKIP verdict is not load-bearing in the artefact)"
     fi
+fi
+
+# M6..M9: each aggregator mutation must be killed by its case-16 fixture.
+if [ -z "${NO_MUTATION:-}" ]; then
+    for _mm in "m6:$F16B:agg_none:FAIL" "m7:$F16:agg_yes:COVERED-BY-MEMBERS" "m8:$F16C:agg_missing:FAIL" "m9:$F16D:agg_whole:FAIL"; do
+        IFS=: read -r _name _fx _lbl _want <<<"$_mm"
+        cp "$MUT/$_name.py" "$MUT/testing/recent_work_validate.py"
+        bash "$MUT/testing/recent_work_validate.sh" --root "$_fx" --write --quiet --artifact "$W/${_name}art.json" >/dev/null 2>&1
+        _got="$(aggv "$W/${_name}art.json")"
+        if [ "$_got" != "['$_want']" ]; then
+            ok "14 ${_name^^} is CAUGHT (aggregator mutation changed the $_lbl verdict to $_got, so case 16 fails)"
+        else
+            bad "14 ${_name^^} survived (the aggregator coverage rule is not load-bearing for $_lbl)"
+        fi
+    done
+fi
+
+if [ -z "${NO_MUTATION:-}" ]; then
+    vj() { python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(d["totals"]["tests_run"],d["verdict"])' "$1" 2>/dev/null; }
+    cp "$MUT/m10.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F16" --write --quiet --artifact "$W/m10art.json" >/dev/null 2>&1
+    [ "$(vj "$W/m10art.json" | cut -d' ' -f1)" != "5" ] && ok "14 M10 is CAUGHT (tests_run counts the covered aggregator again, case 16k fails)" || bad "14 M10 survived"
+    cp "$MUT/m11.py" "$MUT/testing/recent_work_validate.py"
+    m11="$(bash "$MUT/testing/recent_work_validate.sh" --root "$F16" --check --artifact "$W/agg16.json" 2>&1)"
+    case "$m11" in *"covered=1"*) bad "14 M11 survived" ;; *) ok "14 M11 is CAUGHT (--check line loses covered=, case 16o fails)" ;; esac
+    cp "$MUT/m12.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F16" --write --quiet --artifact "$W/m12art.json" >/dev/null 2>&1
+    [ "$(vj "$W/m12art.json" | cut -d' ' -f2)" = "PASS" ] && ok "14 M12 is CAUGHT (covered no longer changes the verdict, case 16l fails)" || bad "14 M12 survived"
+    cp "$MUT/m13.py" "$MUT/testing/recent_work_validate.py"
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F16E" --check --artifact "$W/agg16e.json" >/dev/null 2>&1; rc13=$?
+    [ "$rc13" -eq 0 ] && ok "14 M13 is CAUGHT (--check accepts a FAIL verdict, case 16r fails)" || bad "14 M13 survived"
 fi
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"

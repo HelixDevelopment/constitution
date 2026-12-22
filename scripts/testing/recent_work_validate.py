@@ -538,6 +538,43 @@ def manifest_timeout_class(root: str) -> dict:
     return out
 
 
+COVERED_VERDICT = "COVERED-BY-MEMBERS"
+
+
+def aggregator_members(root: str, path: str) -> int:
+    """How many member rows really cover the ``runall-members`` aggregator ``path``; 0 = not coverable.
+
+    MEASURED 2026-12-22: ``scripts/fastcycle/tests/run_all.sh`` runs 186 members serially (hours), so
+    NO per-item budget (300 s, or heavy 3600 s) can ever fit it -- it was recorded TIMEOUT, a budget
+    defect, not a product hang. Its members are individually declared in the manifest, so the honest
+    remedy is to record the aggregator as covered by them, not to raise a budget or to pass it.
+    Coverage is claimed ONLY when ALL of: the manifest row is ``kind=runall``, ``class=entry`` with
+    runner ``runall-members`` (``runall-whole`` is a real single run and is never coverable); at least
+    one ``member`` row names it in ``covered_by``; and EVERY such member file exists on disk. Any
+    other state returns 0 and the aggregator is executed, so a failing aggregator is never excused.
+    """
+    text = read_text(os.path.join(root, "config", "full_suite_manifest.tsv"))
+    if text is None:
+        return 0
+    is_agg = False
+    members: list[str] = []
+    for line in text.split("\n"):
+        if not line or line.startswith("#"):
+            continue
+        f = line.split("\t")
+        if len(f) < 6:
+            continue
+        if f[0].strip() == path and f[1] == "runall" and f[2] == "entry" and f[4] == "runall-members":
+            is_agg = True
+        elif f[2] == "member" and f[5].strip() == path:
+            members.append(f[0].strip())
+    if not is_agg or not members:
+        return 0
+    if not all(os.path.isfile(os.path.join(root, m)) for m in members):
+        return 0
+    return len(members)
+
+
 # A heavy test builds a fresh tree per mutation, so its cost is a multiple of a default test's.
 # MEASURED 2026-12-07, not guessed: cm_agent_type_label_mutation_test.sh runs M0..M14 (15 mutations)
 # and ONE gate run takes 78.5 s (902 traced commands, longest single gap 2.2 s -- it is thorough, not
@@ -898,12 +935,14 @@ def totals(items: list[dict]) -> dict:
     return {
         "items": len(items),
         "tests_declared": len(tests),
-        "tests_run": sum(1 for t in tests if t.get("verdict")),
+        "tests_run": sum(1 for t in tests if t.get("verdict") not in (None, COVERED_VERDICT)),
         "pass": sum(1 for t in tests if t.get("verdict") == "PASS"),
         "fail": sum(1 for t in tests if t.get("verdict") in ("FAIL", "TIMEOUT")),
         # A documented SKIP (exit 77, section 11.4.3 / 11.4.69) and a BLIND run (the tree the tests
         # needed was gone) are counted in their OWN columns: neither is a failure of the product.
         "skip": sum(1 for t in tests if t.get("verdict") == "SKIP"),
+        # Aggregators recorded as covered by their member rows: NOT run, NOT a pass (own column).
+        "covered": sum(1 for t in tests if t.get("verdict") == COVERED_VERDICT),
         "blind": sum(1 for t in tests if t.get("verdict") == "BLIND"),
         "unmapped": sum(1 for i in items if i["unmapped_reason"]),
         "red_missing": sum(1 for i in items if i["red_signal"] == "missing"),
@@ -924,6 +963,8 @@ def overall_verdict(t: dict) -> str:
         return "FAIL"
     if t["skip"]:
         return "PARTIAL-SKIPS"
+    if t.get("covered"):
+        return "PARTIAL-COVERED"
     return "PASS"
 
 
@@ -1021,6 +1062,18 @@ def do_write(root, args, entries) -> int:
             # Honour the manifest's own class: a test the project declares `heavy` gets
             # HEAVY_TIMEOUT_MULTIPLIER x the base budget instead of a flat timeout that punishes it
             # for being thorough (2026-12-07: 5 of 9 "failures" were exactly this).
+            _n_members = aggregator_members(root, test.get("path") or "")
+            if _n_members:
+                if not args.quiet:
+                    err(f"  covered {test['command']} ({item['id']}) -- aggregator of {_n_members} declared member row(s), not run")
+                test.update({
+                    "verdict": COVERED_VERDICT, "rc": None, "duration_s": 0.0,
+                    "covered_by_members": _n_members,
+                    "tail": [f"aggregator not executed: covered by {_n_members} member row(s) in config/full_suite_manifest.tsv"],
+                })
+                _ran[key] = {k: v for k, v in test.items()
+                             if k in ("verdict", "rc", "duration_s", "tail", "argv", "command", "path", "covered_by_members")}
+                continue
             _cls = _classes.get(test.get("path") or "", "")
             _tmo = args.timeout * HEAVY_TIMEOUT_MULTIPLIER if _cls == "heavy" else args.timeout
             if not args.quiet:
@@ -1056,7 +1109,7 @@ def do_write(root, args, entries) -> int:
     write_atomic(args.artifact, json.dumps(payload, indent=2, sort_keys=True) + "\n")
     out(
         f"RECENT-WORK: VALIDATED items={t['items']} tests_run={t['tests_run']} pass={t['pass']} "
-        f"fail={t['fail']} skip={t['skip']} blind={t['blind']} unmapped={t['unmapped']} "
+        f"fail={t['fail']} skip={t['skip']} covered={t['covered']} blind={t['blind']} unmapped={t['unmapped']} "
         f"red_missing={t['red_missing']} verdict={verdict} artifact={args.artifact}"
     )
     if verdict == "BLIND":
@@ -1072,6 +1125,11 @@ def do_write(root, args, entries) -> int:
             "(exit 77, section 11.4.69 closed reason in `skip_reason`); they are neither a pass nor "
             "a failure, so this run is not PASS."
         )
+    if t["covered"]:
+        err(
+            f"RECENT-WORK: PARTIAL-COVERED -- {t['covered']} mapped aggregator(s) covered by member rows, "
+            "not executed here; this run is not PASS (section 11.4.40 runs them in full)."
+        )
     if args.strict and (t["unmapped"] or t["red_missing"] or t["skip"]):
         err(
             f"RECENT-WORK: STRICT -- {t['unmapped']} item(s) have no runnable mapped test, "
@@ -1079,7 +1137,7 @@ def do_write(root, args, entries) -> int:
             "skipped (11.4.69: a skip is not a green)."
         )
         return EXIT_NOT_FRESH
-    return EXIT_OK if verdict in ("PASS", "PARTIAL-SKIPS") else EXIT_NOT_FRESH
+    return EXIT_OK if verdict in ("PASS", "PARTIAL-SKIPS", "PARTIAL-COVERED") else EXIT_NOT_FRESH
 
 
 def do_check(root, args) -> int:
@@ -1147,7 +1205,7 @@ def do_check(root, args) -> int:
         )
         out("RECENT-WORK: BLIND")
         return EXIT_NOT_FRESH
-    if verdict_saved not in ("PASS", "PARTIAL-SKIPS") and not args.allow_failures:
+    if verdict_saved not in ("PASS", "PARTIAL-SKIPS", "PARTIAL-COVERED") and not args.allow_failures:
         err(
             "RECENT-WORK: FAIL -- the artefact records "
             f"{tot.get('fail', '?')} failing mapped test(s); re-validate after fixing, or pass "
@@ -1158,8 +1216,13 @@ def do_check(root, args) -> int:
     out(
         f"RECENT-WORK: FRESH items={tot.get('items', 0)} tests_run={tot.get('tests_run', 0)} "
         f"pass={tot.get('pass', 0)} fail={tot.get('fail', 0)} skip={tot.get('skip', 0)} "
-        f"verdict={verdict_saved} artifact={path}"
+        f"covered={tot.get('covered', 0)} verdict={verdict_saved} artifact={path}"
     )
+    if tot.get("covered"):
+        err(
+            f"RECENT-WORK: NOTE -- {tot.get('covered')} mapped aggregator(s) covered by member rows, "
+            "NOT executed by this validation (they run in the full-suite stage, section 11.4.40)."
+        )
     if tot.get("skip"):
         err(
             f"RECENT-WORK: NOTE -- {tot.get('skip')} mapped test(s) reported a documented SKIP "
