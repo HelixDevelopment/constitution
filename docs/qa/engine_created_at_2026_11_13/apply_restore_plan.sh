@@ -7,6 +7,8 @@
 #   <engine> restore-created-at --db <db> --id <id for --landing> --evidence-id <vehicle_id>
 #       --value <value> --evidence <evidence_file> --evidence-sha256 <sha256> --reason <reason> [--dry-run]
 # from --root, so the evidence path the audit row records is the repository-relative one in the plan.
+# The engine also needs WORKABLE_ITEMS_EVIDENCE_ROOT=<--root>: it resolves a relative --evidence against that root
+# (the --db root by default), so without it a --db outside --root refuses with EVIDENCE-UNRESOLVED.
 #
 # Usage: apply_restore_plan.sh --engine <workable-items binary> --db <tracker db> --landing main|fix227
 #                              [--root <dir>] [--repo <git dir>] [--plan <tsv>] [--apply]
