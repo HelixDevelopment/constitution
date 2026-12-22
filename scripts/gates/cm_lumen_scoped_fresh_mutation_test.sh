@@ -154,7 +154,29 @@ fi
 cp "$D/ignore.bak" "$IGNORE"
 
 # ---- M10 the real repository's own scope regenerates and PASSes ----------
-rc="$(bash "$gate" --root "$repo_root" --no-freshness >"$OUT" 2>&1; echo $?)"
+# The generator lists only directory NAMES, so no file content is needed. M10 builds a skeleton root inside $D (already
+# covered by the EXIT trap; no copy of the working tree, no second mktemp, §12.9/§11.4.84): the tracked .lumenignore,
+# scope.json and the generator are copied, then one EMPTY directory is created per real top-level directory of the
+# checkout, submodules included (symlinks skipped), and finally every "/name/" line of the tracked file that is still
+# missing is materialised. Known limit (F4): that last loop creates the directory from the file under test, so a stale
+# "/name/" line is masked; the lines "/*/" match nested entries too, not only top-level ones. Needs the generator to
+# list names only; a generator change that reads file content must update this skeleton.
+M10R="$D/m10"
+mkdir -p "${M10R:?}/config/lumen" "${M10R:?}/scripts/lumen"
+cp -a "${repo_root:?}/.lumenignore" "${M10R:?}/.lumenignore"
+cp -a "${repo_root:?}/config/lumen/scope.json" "${M10R:?}/config/lumen/scope.json"
+cp -a "${repo_root:?}/scripts/lumen/gen_lumenignore.py" "${M10R:?}/scripts/lumen/gen_lumenignore.py"
+for m10_e in "${repo_root:?}"/* "${repo_root:?}"/.[!.]*; do
+  [ -d "$m10_e" ] && [ ! -L "$m10_e" ] || continue
+  m10_b="$(basename "$m10_e")"
+  [ "$m10_b" = ".git" ] && continue
+  mkdir -p "${M10R:?}/${m10_b:?}"
+done
+while IFS= read -r m10_l; do
+  case "$m10_l" in /*/) m10_n="${m10_l%/}"; [ -d "${M10R:?}${m10_n}" ] || mkdir -p "${M10R:?}${m10_n}" ;; esac
+done < "${repo_root:?}/.lumenignore"
+rc="$(bash "$gate" --root "$M10R" --no-freshness >"$OUT" 2>&1; echo $?)"
+rm -rf "${M10R:?}"
 if [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ]; then
   ok "M10 real repository scope PASS or SKIP (rc=${rc}) — never a false FAIL"
 else
