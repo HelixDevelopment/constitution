@@ -128,32 +128,7 @@ if git -C "$REPO_ROOT" cat-file -e "$G1_COMMIT" 2>/dev/null && git -C "$REPO_ROO
   ok "control-needle commits resolve in $REPO_ROOT ($G1_COMMIT, $G3_COMMIT)"
 else
   bad "control-needle commits do not resolve in $REPO_ROOT: this test targets the atmosphere-t1 history; run it against that checkout"
-  # E_FIXED_CONTRACT direct check: a reader that returns (None, None) must raise the NAMED, distinct
-# code (not E_FIXED_READ, not an AttributeError). A copy of the tool is imported, never the real file.
-cat > "$TMP/fixed_contract.py" <<'PY'
-import importlib.util, os, sys, tempfile
-spec = importlib.util.spec_from_file_location("ac_under_test", sys.argv[1])
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-repo = tempfile.mkdtemp(dir=sys.argv[2])
-os.makedirs(os.path.join(repo, "docs"))
-open(os.path.join(repo, "docs", "Fixed.md"), "w").write("x\n")
-m._read_text_strict = lambda path: (None, None)
-try:
-    m.scan_closure_fixed_md(repo, "ATM-1", set())
-except m.SourceError as exc:
-    print("RAISED " + str(exc))
-except BaseException as exc:
-    print("OTHER %s" % type(exc).__name__)
-else:
-    print("NO-RAISE")
-PY
-FCOUT=$(python3 -I "$TMP/fixed_contract.py" "$IMPL" "$TMP" 2>&1)
-case "$FCOUT" in
-  "RAISED [E_FIXED_CONTRACT]"*) ok "E_FIXED_CONTRACT direct: a contract-breaking reader raises the distinct code";;
-  *) bad "E_FIXED_CONTRACT direct: got '$FCOUT'";;
-esac
-
-echo "SUMMARY pass=$PASS fail=$FAIL"
+  echo "SUMMARY pass=$PASS fail=$FAIL"
   exit 1
 fi
 fi
@@ -263,31 +238,6 @@ fi  # end of Step A (consumer data)
 if [ ! -f "$IMPL" ]; then
   echo "RED: anchor_citations.py absent at $IMPL (T039 not yet landed)"
   bad "anchor_citations.py exists"
-  # E_FIXED_CONTRACT direct check: a reader that returns (None, None) must raise the NAMED, distinct
-# code (not E_FIXED_READ, not an AttributeError). A copy of the tool is imported, never the real file.
-cat > "$TMP/fixed_contract.py" <<'PY'
-import importlib.util, os, sys, tempfile
-spec = importlib.util.spec_from_file_location("ac_under_test", sys.argv[1])
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
-repo = tempfile.mkdtemp(dir=sys.argv[2])
-os.makedirs(os.path.join(repo, "docs"))
-open(os.path.join(repo, "docs", "Fixed.md"), "w").write("x\n")
-m._read_text_strict = lambda path: (None, None)
-try:
-    m.scan_closure_fixed_md(repo, "ATM-1", set())
-except m.SourceError as exc:
-    print("RAISED " + str(exc))
-except BaseException as exc:
-    print("OTHER %s" % type(exc).__name__)
-else:
-    print("NO-RAISE")
-PY
-FCOUT=$(python3 -I "$TMP/fixed_contract.py" "$IMPL" "$TMP" 2>&1)
-case "$FCOUT" in
-  "RAISED [E_FIXED_CONTRACT]"*) ok "E_FIXED_CONTRACT direct: a contract-breaking reader raises the distinct code";;
-  *) bad "E_FIXED_CONTRACT direct: got '$FCOUT'";;
-esac
-
 echo "SUMMARY pass=$PASS fail=$FAIL"
   exit 1
 fi
@@ -990,7 +940,9 @@ def is_run_passthrough(call, fn):
     v0, sep, v2 = a.values
     return (isinstance(v0, ast.FormattedValue) and getattr(v0.value, "id", None) == "name"
             and isinstance(sep, ast.Constant) and sep.value == ": "
-            and isinstance(v2, ast.FormattedValue) and getattr(v2.value, "id", None) == "exc")
+            and isinstance(v2, ast.FormattedValue) and getattr(v2.value, "id", None) == "exc"
+            and v0.conversion == -1 and v2.conversion == -1
+            and v0.format_spec is None and v2.format_spec is None)
 def is_index_errs_extend(call, fn):
     # collect: errors.extend(index_errs) -- index_errs is check_index's error list, checked below.
     a = call.args[0] if call.args else None
@@ -1299,6 +1251,10 @@ sitecheck_mut MC8_except_swallows 'except handler swallows the error' \
   "    except OSError as exc:${NL}        raise SourceError(_site(\"E_DIARY_LIST\"" "    except OSError as exc:${NL}        return []${NL}        raise SourceError(_site(\"E_DIARY_LIST\""
 sitecheck_mut MC9_passthrough_widened 'errors.append() of an error not phrased by _site()' \
   '            errors.append(f"{name}: {exc}")' '            errors.append(str(exc))'
+sitecheck_mut MC9b_passthrough_conversion 'errors.append() of an error not phrased by _site()' \
+  '            errors.append(f"{name}: {exc}")' '            errors.append(f"{name}: {exc!r}")'
+sitecheck_mut MC9c_passthrough_format_spec 'errors.append() of an error not phrased by _site()' \
+  '            errors.append(f"{name}: {exc}")' '            errors.append(f"{name}: {exc:.0}")'
 sitecheck_mut MC10_stale_tag "STALE '# not-an-error-site:' tag" \
   "def index_generated_from(anchor_index_path):${NL}" "def index_generated_from(anchor_index_path):${NL}    _unused = 0  # not-an-error-site: stale${NL}"
 sitecheck_mut MC11_untagged_error_branch "a branch on the error value 'err' does not route it" \
@@ -1325,7 +1281,7 @@ else
 fi
 
 # E_FIXED_CONTRACT direct check: a reader that returns (None, None) must raise the NAMED, distinct
-# code (not E_FIXED_READ, not an AttributeError). A copy of the tool is imported, never the real file.
+# code (not E_FIXED_READ, not an AttributeError). The real tool file is imported read-only (it may write a gitignored __pycache__); only the reader is monkeypatched in memory.
 cat > "$TMP/fixed_contract.py" <<'PY'
 import importlib.util, os, sys, tempfile
 spec = importlib.util.spec_from_file_location("ac_under_test", sys.argv[1])
