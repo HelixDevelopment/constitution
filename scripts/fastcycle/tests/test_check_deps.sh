@@ -16,6 +16,7 @@ failx() { fail=1; [ -z "$FC_TEST_FAILFAST" ] || exit 1; }  # FC_TEST_FAILFAST: s
 [ -x "$SUT" ] || { echo "FAIL: $SUT missing/not executable"; exit 1; }
 TOOLS="git sqlite3 strace pandoc weasyprint shellcheck python3 mmdc"
 # Case 1: scrubbed PATH = every present tool + helpers EXCEPT git (timeout included so ONLY git is absent)
+MKTPL=  # cleared BEFORE the trap exists: an inherited MKTPL must never be deleted by the EXIT trap (§11.4.287(C))
 S=$(mktemp -d); trap 'rm -rf "$S" "$MKTPL"' EXIT
 mkpath_build() { # dir : shim EVERY executable from the real PATH (so tool wrappers keep their interpreters);
   # the first PATH entry wins, as in a real lookup.
