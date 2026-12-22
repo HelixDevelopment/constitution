@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-22T15:00:00Z |
+| Last modified | 2026-12-22T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -66,7 +66,7 @@ drifting into "mutants the author already knew would be caught".
 
 ## Internal behaviour
 
-`main()` resolves `--worktree` / `--go` / `--mode` / `--only` / `--shard` / `--list`, prepares the
+`main()` resolves `--worktree` / `--go` / `--mode` / `--only` / `--shard` / `--list` / `--dry-run`, prepares the
 worktree, builds the unmutated engine once for the shell mutants, runs the go control and the shell
 control (either failing exits 3, `BLIND`), then iterates the mutant table: in-place apply → run →
 classify (`KILLED` / `SURVIVED` / `STALE` / `BUILD-BROKEN` / `CENSUS-ONLY`) → byte-exact restore. The
@@ -77,10 +77,29 @@ repository cannot redirect the worktree operation.
 
 The full-suite manifest runs the runner only through four wrappers,
 `created_at_r2_mutation_shard_<i>of4.sh`, each `--shard i/4` (33 or 34 of the 135 mutants). The un-sharded run
-did not fit the recent-work validator's 3600 s heavy budget on a loaded host. `--shard i/n` now refuses a
-malformed value (exit 64) and `--list --shard i/n` prints only that shard. `RM04-sync-snapshot-after-issues` and
-`VE02-fixed-transaction-nil-prior` are in the `EQUIVALENT` table since CON-456 (md-to-db is one transaction);
-VE02's anchor was updated to the current `replaceDocumentsAtomic` call.
+did not fit the recent-work validator's 3600 s heavy budget on a loaded host. `--shard i/n` takes `i` and `n`
+as plain ASCII digits in one separate argument (`--shard 1/4`); `--shard ""`, `--shard=1/4`, a bare `--shard`,
+`+1/4`, `1/ 4` and `4/4` all fail with the usage exit 64 and no traceback. One function, `select_mutants`,
+decides which mutants a shard holds for `--list`, `--dry-run` and the real run. `--list --shard i/n` prints
+only that shard; `--dry-run` walks the real run loop, prints `DRY <name>` per mutant and stops before any
+control or mutation (no worktree, no `go`); `tests/workable_items/test_created_at_r2_shards_partition.sh`
+runs every wrapper that way.
+
+`RM04-sync-snapshot-after-issues` and `VE02-fixed-transaction-nil-prior` are NOT equivalent mutants. They
+were once recorded as equivalent on the argument that the outer snapshot adds nothing to the one the rebuild
+transaction takes itself; that holds only when no other process writes between the two reads. The Go test
+`TestCON339_SyncMDToDBKeepsCreatedAtOfRowDeletedInSnapshotWindow` drives `sync md-to-db` with a concurrent
+delete in that window (the test seam `afterSnapshotHook` in `sync.go`, nil in production) and kills both.
+VE02's anchor was updated to the current `replaceDocumentsAtomic` call, with a replacement that keeps `snap`
+used so that it compiles.
+
+The label `CON-339` in the file headers of the runner and the wrappers is the older number of this work;
+at this tree `CON-339` is another item and the created_at work is `CON-313`, which is already in
+`docs/Fixed.md`. Whether the sharding is a reopen of `CON-313` or an item of its own is an owner decision,
+recorded as `CON-PENDING-R2RUNNER-ITEM`; no id is minted here.
+
+The recent-work validator maps the runner through one item and runs at most `--max-tests` tests per item; it
+now selects all four sibling shards together and counts them as one test (`docs/scripts/recent_work_validate.md`).
 
 ## Related scripts
 

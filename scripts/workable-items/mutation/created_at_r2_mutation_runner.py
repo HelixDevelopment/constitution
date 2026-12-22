@@ -2,7 +2,7 @@
 """Round-2 mutation runner for the engine created_at vehicle (CON-339, restore-created-at, apply_restore_plan.sh).
 
 usage: created_at_r2_mutation_runner.py [--worktree <git worktree root>] [--go <go binary>]
-                                         [--mode targeted|full] [--only N,N] [--shard i/n] [--list]
+                                         [--mode targeted|full] [--only N,N] [--shard i/n] [--list] [--dry-run]
 
 Without --worktree (the full-suite entry point) the runner adds a detached git worktree of the COMMITTED HEAD of
 this repository in a private temporary directory, runs there and removes it with `git worktree remove` (uncommitted
@@ -27,6 +27,7 @@ for _ge_v in "GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT
     _ge_os.environ.pop(_ge_v, None)
 import hashlib
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -453,17 +454,6 @@ OWN_MUTANTS = [
 ]
 
 MUTANTS = REVIEWER_MUTANTS + REVIEWER_R2_MUTANTS + REVIEWER_R3_MUTANTS + OWN_MUTANTS + OWN_R4_MUTANTS
-# Added with the sharding change (CON-313, 2026-12-22). Placed here, not in EQUIVALENT above, so the line numbers
-# the host-limit census records for the mutants above stay valid. Both mutants were killed before CON-456 made
-# md-to-db one transaction; at HEAD they survive and the survival is the proof of an equivalence:
-EQUIVALENT.update({
-    "RM04-sync-snapshot-after-issues": "replaceDocumentsAtomic (db.go) reads its own created_at snapshot from the same "
-                                       "rows INSIDE its transaction and only adds the caller's prior entries that the "
-                                       "inner snapshot lacks; sync.go takes the outer one from the same db handle with "
-                                       "no write in between, so the prior adds nothing (single writer)",
-    "VE02-fixed-transaction-nil-prior": "same argument as RM04: the outer snapshot passed to replaceDocumentsAtomic is "
-                                        "a subset of what its inner snapshot reads again, so passing nil changes nothing",
-})
 RUN_TARGETED = "^(TestCON339|TestRestoreCreatedAt)"
 SH_TEST = "docs/qa/engine_created_at_2026_11_13/round2/test_apply_restore_plan.sh"
 
@@ -472,37 +462,69 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
+class UsageError(Exception):
+    pass
+
+
 def arg(name, default=None):
+    """Value of `name`; a flag given without a value is a usage error (exit 64), never an IndexError."""
     if name in sys.argv:
-        return sys.argv[sys.argv.index(name) + 1]
+        k = sys.argv.index(name)
+        if k + 1 >= len(sys.argv):
+            raise UsageError(f"{name} needs a value")
+        return sys.argv[k + 1]
     return default
 
 
+SHARD_RE = re.compile(r"[0-9]+/[0-9]+")
+
+
 def parse_shard(spec):
-    """`i/n` -> (i, n) with 0 <= i < n, else None (a malformed or out-of-range shard must never select nothing and pass)."""
-    try:
-        i, n = (int(x) for x in spec.split("/"))
-    except ValueError:
+    """`i/n` (ASCII digits only) -> (i, n) with 0 <= i < n, else None (a malformed or out-of-range shard must never select nothing and pass)."""
+    if not SHARD_RE.fullmatch(spec):
         return None
+    i, n = (int(x) for x in spec.split("/"))
     return (i, n) if n >= 1 and 0 <= i < n else None
 
 
+def select_mutants(shard, only=None):
+    """The ONE selection used by --list, --dry-run and the real run: --only filter first, then the shard."""
+    sel = [m for m in MUTANTS if only is None or m[0] in only]
+    if shard is not None:
+        i, n = parse_shard(shard)
+        sel = [m for k, m in enumerate(sel) if k % n == i]
+    return sel
+
+
 def main():
-    shard = arg("--shard")
-    if shard and parse_shard(shard) is None:
-        print(f"--shard must be i/n with 0 <= i < n, got {shard!r}", file=sys.stderr)
+    try:
+        return run()
+    except UsageError as e:
+        print(str(e), file=sys.stderr)
         return 64
+
+
+def run():
+    if any(a.startswith("--shard=") for a in sys.argv):
+        raise UsageError("--shard takes its value as a separate argument: --shard i/n")
+    shard = arg("--shard")
+    if shard is not None and parse_shard(shard) is None:
+        raise UsageError(f"--shard must be i/n with 0 <= i < n, got {shard!r}")
+    mode = arg("--mode", "targeted")
+    if mode not in ("targeted", "full"):
+        raise UsageError("--mode must be targeted or full")
+    only = set(arg("--only").split(",")) if arg("--only") else None
+    dry = "--dry-run" in sys.argv
     if "--list" in sys.argv:
-        listed = MUTANTS
-        if shard:
-            i, n = parse_shard(shard)
-            listed = [m for k, m in enumerate(MUTANTS) if k % n == i]
+        listed = select_mutants(shard, only)
         for m in listed:
             print(m[0], "EQUIVALENT" if m[0] in EQUIVALENT else "", sep="\t")
         print("total", len(listed), "reviewer", len(REVIEWER_MUTANTS) + len(REVIEWER_R2_MUTANTS) + len(REVIEWER_R3_MUTANTS),
               "own", len(OWN_MUTANTS) + len(OWN_R4_MUTANTS), *(["shard", shard] if shard else []))
         return 0
     wt, gobin = arg("--worktree"), arg("--go", "go")
+    if not wt and dry:
+        wt = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     if not wt:
         repo = subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(__file__)), "rev-parse", "--show-toplevel"],
                               capture_output=True, text=True)
@@ -525,23 +547,15 @@ def main():
             subprocess.run(["git", "-C", top, "worktree", "remove", "--force", wt], capture_output=True)
             if os.path.isdir(parent) and not os.listdir(parent):
                 os.rmdir(parent)
-    mode = arg("--mode", "targeted")
-    if mode not in ("targeted", "full"):
-        print("--mode must be targeted or full", file=sys.stderr)
-        return 64
-    only = set(arg("--only").split(",")) if arg("--only") else None
     wt = os.path.abspath(wt)
     mod = os.path.join(wt, "scripts", "workable-items")
     if not os.path.isfile(os.path.join(mod, R)):
         print(f"BLIND: {wt} is not a worktree of the engine", file=sys.stderr)
         return 3
-    sel = [m for m in MUTANTS if only is None or m[0] in only]
-    if shard:
-        i, n = parse_shard(shard)
-        sel = [m for k, m in enumerate(sel) if k % n == i]
+    sel = select_mutants(shard, only)
     names = {m[0] for m in sel}
-    if only and names != only:
-        print(f"BLIND: unknown mutant names: {sorted(only - names)}", file=sys.stderr)
+    if only and not only <= {m[0] for m in MUTANTS}:
+        print(f"BLIND: unknown mutant names: {sorted(only - {m[0] for m in MUTANTS})}", file=sys.stderr)
         return 3
 
     def gotest():
@@ -560,8 +574,8 @@ def main():
         p = subprocess.run(["bash", os.path.join(wt, SH_TEST)], cwd=wt, env=env, capture_output=True, text=True)
         return p.returncode, p.stdout + p.stderr
 
-    need_go = any(not m[1].endswith(".sh") for m in sel)
-    need_sh = any(m[1].endswith(".sh") for m in sel)
+    need_go = not dry and any(not m[1].endswith(".sh") for m in sel)
+    need_sh = not dry and any(m[1].endswith(".sh") for m in sel)
     if need_go:
         rc, out = gotest()
         print(f"CONTROL go ({mode})", "PASS" if rc == 0 else "FAIL", flush=True)
@@ -580,6 +594,10 @@ def main():
             return 3
     res = {}
     for name, rel, old, new, intent in sel:
+        if dry:  # CON-313: --dry-run goes through THIS loop and stops before any mutation (the partition test reads it)
+            print("DRY", name, flush=True)
+            res[name] = "DRY"
+            continue
         f = os.path.join(wt, rel) if rel.endswith(".sh") else os.path.join(mod, rel)
         orig = open(f, "rb").read()
         text = orig.decode()
@@ -616,6 +634,10 @@ def main():
         if v == "BUILD-BROKEN":
             print(out[-1500:])
         res[name] = v
+    if dry:
+        print("DRY-TALLY", len(res), flush=True)
+        os.rmdir(tmpd)
+        return 0
     os.remove(engine) if os.path.exists(engine) else None
     os.rmdir(tmpd)
     st = subprocess.run(["git", "-C", wt, "status", "--porcelain", "--untracked-files=no"],

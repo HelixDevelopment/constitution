@@ -13,6 +13,10 @@ import (
 	"strings"
 )
 
+// afterSnapshotHook is nil in production. A test sets it to act as a concurrent
+// writer between sync's created_at snapshot and the rebuild transaction (CON-313).
+var afterSnapshotHook func(db *sql.DB)
+
 // syncMDToDB parses Issues.md + Fixed.md and upserts the DB.
 func syncMDToDB(args []string) int {
 	fs := flag.NewFlagSet("sync md-to-db", flag.ContinueOnError)
@@ -87,6 +91,9 @@ func syncMDToDB(args []string) int {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "sync md-to-db: snapshot created_at: %v\n", err)
 		return exitUsage
+	}
+	if afterSnapshotHook != nil {
+		afterSnapshotHook(db) // test seam: a concurrent writer acting inside the snapshot-to-transaction window
 	}
 	if err := replaceDocumentsAtomic(db, docs, snap, true); err != nil {
 		fmt.Fprintf(os.Stderr, "sync md-to-db: persist (nothing written): %v\n", err)

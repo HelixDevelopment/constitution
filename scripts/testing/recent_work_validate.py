@@ -708,6 +708,52 @@ def declared_commands(wide: dict) -> list[str]:
     return cmds
 
 
+SHARD_NAME_RE = re.compile(r"^(?P<stem>.+)_shard_(?P<idx>[0-9]+)of(?P<n>[0-9]+)\.(?P<ext>sh|py)$")
+
+
+def shard_group(path: str) -> str:
+    """`dir/x_shard_2of4.sh` -> `dir/x_shard_*of4.sh`; "" for a file that is not a shard wrapper."""
+    m = SHARD_NAME_RE.match(path)
+    if not m:
+        return ""
+    return f"{m.group('stem')}_shard_*of{m.group('n')}.{m.group('ext')}"
+
+
+def shard_siblings(root: str, path: str) -> list[str]:
+    """Every regular-file sibling shard of `path` (same stem, count and extension), sorted by shard index.
+
+    CON-313: the shards of ONE runner are one test split for time, not four alternatives; selecting one
+    and silently dropping the others would run a quarter of the runner and call it done.
+    """
+    m = SHARD_NAME_RE.match(path)
+    if not m:
+        return []
+    d = os.path.dirname(os.path.join(root, path))
+    found = []
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return []
+    for name in names:
+        sm = SHARD_NAME_RE.match(name)
+        if (
+            sm
+            and sm.group("n") == m.group("n")
+            and sm.group("ext") == m.group("ext")
+            and os.path.basename(sm.group("stem")) == os.path.basename(m.group("stem"))
+            and os.path.isfile(os.path.join(d, name))
+            and not os.path.islink(os.path.join(d, name))
+        ):
+            found.append((int(sm.group("idx")), os.path.relpath(os.path.join(d, name), root)))
+    return [rel for _, rel in sorted(found)]
+
+
+def slots_used(chosen: list[dict]) -> int:
+    """Cap accounting: the sibling shards of one runner count as ONE test against --max-tests."""
+    groups = {c["shard_group"] for c in chosen if c.get("shard_group")}
+    return sum(1 for c in chosen if not c.get("shard_group")) + len(groups)
+
+
 def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> dict:
     wide = item.get("fields", {})
     declared = declared_commands(wide)
@@ -759,17 +805,37 @@ def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> 
                 "runnable": bool(argv),
                 "argv": argv or [],
                 "refusal": refusal,
+                "shard_group": shard_group(target) if argv else "",
             }
         )
+        if argv and shard_group(target):
+            for sib in shard_siblings(root, target):
+                sib_cmd = f"{interpreter_for(sib)} {sib}"
+                if sib_cmd in seen or any(c["path"] == sib for c in chosen):
+                    continue
+                seen.add(sib_cmd)
+                chosen.append(
+                    {
+                        "command": sib_cmd,
+                        "declared_command": sib_cmd,
+                        "trimmed": False,
+                        "path": sib,
+                        "mapped_by": f"shard-sibling-of:{target}",
+                        "runnable": True,
+                        "argv": [interpreter_for(sib), sib],
+                        "refusal": "",
+                        "shard_group": shard_group(sib),
+                    }
+                )
 
     for cmd in declared:
-        if len(chosen) >= max_tests:
+        if slots_used(chosen) >= max_tests:
             break
         take(cmd, "declared-in-item")
 
-    if len(chosen) < max_tests and scope:
+    if slots_used(chosen) < max_tests and scope:
         for entry in entries:
-            if len(chosen) >= max_tests:
+            if slots_used(chosen) >= max_tests:
                 break
             for tok in scope:
                 if entry == tok or entry.startswith(tok.rstrip("/") + "/"):
@@ -784,7 +850,7 @@ def resolve_tests(root: str, item: dict, entries: list[str], max_tests: int) -> 
                     take(f"{interpreter_for(entry)} {entry}", f"module:{head}")
                     break
 
-    capped = len(chosen) >= max_tests
+    capped = slots_used(chosen) >= max_tests
     runnable = [c for c in chosen if c["runnable"]]
     unmapped = (
         ""

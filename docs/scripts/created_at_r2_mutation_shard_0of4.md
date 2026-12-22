@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-22 |
-| Last modified | 2026-12-22T15:00:00Z |
+| Last modified | 2026-12-22T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -48,8 +48,10 @@ Extra arguments go to the runner after `--shard 0/4`.
 **All four shards are needed.** One shard proves one quarter of the mutants. The partition (disjoint, union
 equal to all 135) is checked by `tests/workable_items/test_created_at_r2_shards_partition.sh`.
 
-**Equivalent survivors.** `RM04-sync-snapshot-after-issues` and `VE02-fixed-transaction-nil-prior` survive
-by design since CON-456 made md-to-db one transaction; the proof is in the runner's `EQUIVALENT` table.
+**No excused survivors.** `RM04-sync-snapshot-after-issues` and `VE02-fixed-transaction-nil-prior` are killed by
+`TestCON339_SyncMDToDBKeepsCreatedAtOfRowDeletedInSnapshotWindow` (a concurrent write between sync's snapshot
+and the rebuild transaction); they are not equivalent mutants. `--dry-run` lists the shard's mutants without
+running anything. The label `CON-339` in the file header is the older number of this work; see the runner guide.
 
 ## Internal behaviour
 
