@@ -1,7 +1,7 @@
 # Issues_Summary
 
-**Revision:** 12
-**Last modified:** 2026-12-22T02:39:40Z
+**Revision:** 13
+**Last modified:** 2026-12-22T02:42:49Z
 
 Open workable items (current_location = Issues), regenerated from the SQLite single-source-of-truth (§11.4.12).
 
@@ -9,9 +9,9 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 
 | Type | Status | Count |
 |---|---|---|
-| Bug | In progress | 9 |
+| Bug | In progress | 10 |
 | Bug | Queued | 116 |
-| Bug | Ready for testing | 11 |
+| Bug | Ready for testing | 10 |
 | Bug | Reopened | 3 |
 | Feature | In progress | 1 |
 | Feature | Queued | 20 |
@@ -365,7 +365,7 @@ Open workable items (current_location = Issues), regenerated from the SQLite sin
 | CON-432 | Bug | Queued | Low | test_review_record_gate_authority_r3_regression.sh:423 writes ev.bytes into a fifo before the reader starts (bounded deadlock shape) | UNSET | UNSET |
 | CON-433 | Bug | Queued | Low | scripts/forge/lib/credentials.sh: bracket ranges and classes in bash regexes are locale-dependent (no LC_ALL=C) (review I1) | UNSET | UNSET |
 | CON-434 | Bug | Queued | Low | tests/release/test_tag_and_release.sh C49: a /proc stderr race makes the case output nondeterministic (review) | UNSET | UNSET |
-| CON-435 | Bug | Ready for testing | medium | scripts/gitleaks/gitleaks_run_scan.sh: gitleaks detect over the full history never exports GIT_NO_REPLACE_OBJECTS, so a replace ref can hide a secret (CON-425 review F1)  **Verification:** provisional (section 11.4.290) -- job: bash tests/security/test_gitleaks_run_scan_replace.sh -- checks: tests/security/test_gitleaks_run_scan_replace.sh pass=8 fail=0 rc=0 -- layer: host-only plus gate-logic -- target: host, repo checkout -- artifact: main@23fa04b6 -- due: 2026-12-29 -- note run with the pinned gitleaks 8.30.1 (env GLRS_GITLEAKS); R8 SKIP because the real binary does not log its environment; the mutation suite GM1-GM8 was not re-run; sha256 of the binary matches docs/qa/gitleaks_replace_2026_11_16. Evidence: docs/qa/trackref_2026_12_22/con435.log sha256 de84a79af88fb1db8890b194353de8ed8903d1b9d54821c4e60d0e01898c5657 | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
+| CON-435 | Bug | In progress | medium | scripts/gitleaks/gitleaks_run_scan.sh: gitleaks detect over the full history never exports GIT_NO_REPLACE_OBJECTS, so a replace ref can hide a secret (CON-425 review F1) | reproduced-live — REPRODUCED | root-cause-found-with-evidence |
 | CON-439 | Task | Queued | low | CON-425 tests: reviewer mutant RVA6 (replace-ref count by grep instead of wc -l) survives the replace suites (review F5) | UNSET | UNSET |
 | CON-440 | Task | Queued | low | CON-425 tests: reviewer mutant RVA5 (remote index regex r[0-9]+ narrowed to r[0-9]) survives (review F6) | UNSET | UNSET |
 | CON-441 | Task | Queued | low | CON-425 tests: reviewer mutants RVA4 (unanchored refs/replace match) and RVA18 (refs/fetched/ narrowed to refs/fetched/r1/) survive (review F7) | UNSET | UNSET |

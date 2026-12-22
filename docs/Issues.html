@@ -10231,20 +10231,20 @@ id="con-435-scriptsgitleaksgitleaks_run_scan.sh-gitleaks-detect-over-the-full-hi
 — scripts/gitleaks/gitleaks_run_scan.sh: gitleaks detect over the full
 history never exports GIT_NO_REPLACE_OBJECTS, so a replace ref can hide
 a secret (CON-425 review F1)</h2>
-<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
+<p><strong>Status:</strong> In progress <strong>Type:</strong> Bug
 <strong>Severity:</strong> medium <strong>Created-By:</strong> AI
 <strong>Reproduction:</strong> reproduced-live — REPRODUCED — surface
 host-only — evidence
 <code>docs/qa/gitleaks_replace_2026_11_16/red/r2_red_real_1.txt</code> —
 red-command
-<code>GLRS_SCRIPT=COPY_OF_CB7008C4_GITLEAKS_RUN_SCAN_SH GLRS_GITLEAKS=GITLEAKS_8_30_1_BINARY bash tests/security/test_gitleaks_run_scan_replace.sh (4/8)</code>
+<code>GLRS_SCRIPT=&lt;copy of cb7008c4:scripts/gitleaks/gitleaks_run_scan.sh&gt; GLRS_GITLEAKS=&lt;gitleaks 8.30.1&gt; bash tests/security/test_gitleaks_run_scan_replace.sh (4/8)</code>
 — green-command
-<code>GLRS_GITLEAKS=GITLEAKS_8_30_1_BINARY bash tests/security/test_gitleaks_run_scan_replace.sh on the fixed script (8/8)</code>
+<code>GLRS_GITLEAKS=&lt;gitleaks 8.30.1&gt; bash tests/security/test_gitleaks_run_scan_replace.sh on the fixed script (8/8)</code>
 — env
 <code>host, clone of origin main cb7008c4, real gitleaks 8.30.1 (sha256 88f91962aa2f93ac), git 2.53.0, local repositories with refs/replace entries</code>
 — signature
 <code>commit replaced by a clean commit: exit 1 with 1 finding (only the control), hidden secret missing; blob replaced by a clean blob: exit 0, 0 findings (false PASS); core.useReplaceRefs=true in repo config or GIT_CONFIG_PARAMETERS: hidden secret missing</code>
-— updated 2026-12-22T02:38:59Z — by <code>Claude</code>
+— updated 2026-12-22T02:41:59Z — by <code>Claude</code>
 <strong>Investigation:</strong> root-cause-found-with-evidence —
 root-cause
 <code>gitleaks detect reads history through git log -p, which follows refs/replace/*; the script's git-env scrub unsets GIT_NO_REPLACE_OBJECTS and never sets it. Toggling only the export after the scrub (mutant GM1 = unfixed behaviour) brings back the miss with the real binary; with it every case passes</code>
@@ -10254,16 +10254,6 @@ root-cause
 <p>scripts/gitleaks/gitleaks_run_scan.sh: gitleaks detect over the full
 history never exports GIT_NO_REPLACE_OBJECTS, so a replace ref can hide
 a secret (CON-425 review F1)</p>
-<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
-bash tests/security/test_gitleaks_run_scan_replace.sh – checks:
-tests/security/test_gitleaks_run_scan_replace.sh pass=8 fail=0 rc=0 –
-layer: host-only plus gate-logic – target: host, repo checkout –
-artifact: main@23fa04b6 – due: 2026-12-29 – note run with the pinned
-gitleaks 8.30.1 (env GLRS_GITLEAKS); R8 SKIP because the real binary
-does not log its environment; the mutation suite GM1-GM8 was not re-run;
-sha256 of the binary matches docs/qa/gitleaks_replace_2026_11_16.
-Evidence: docs/qa/trackref_2026_12_22/con435.log sha256
-de84a79af88fb1db8890b194353de8ed8903d1b9d54821c4e60d0e01898c5657</p>
 <p>What: review F1 (pre-existing, important):
 scripts/gitleaks/gitleaks_run_scan.sh runs gitleaks detect over the full
 history and scrubs the git environment but never exports
