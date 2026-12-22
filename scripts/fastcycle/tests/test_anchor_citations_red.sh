@@ -238,7 +238,7 @@ fi  # end of Step A (consumer data)
 if [ ! -f "$IMPL" ]; then
   echo "RED: anchor_citations.py absent at $IMPL (T039 not yet landed)"
   bad "anchor_citations.py exists"
-  echo "SUMMARY pass=$PASS fail=$FAIL"
+echo "SUMMARY pass=$PASS fail=$FAIL"
   exit 1
 fi
 
@@ -846,6 +846,10 @@ UNREACHABLE = {
     # (E_REPO_TOPLEVEL was listed here until R4-04 showed a fixture CAN reach it: a work tree whose
     # top-level path holds a non-UTF-8 byte.)
     "E_INTERNAL": "reaching it requires a defect in the tool",
+    # The reader-contract guard in scan_closure_fixed_md: reaching it needs `_read_text_strict` to
+    # break its (text, None) / (None, reason) pairing, which no on-disk fixture can cause. It is
+    # exercised directly (reader monkeypatched) by the "E_FIXED_CONTRACT direct" check below.
+    "E_FIXED_CONTRACT": "needs the reader to break its pairing contract; covered by the direct check",
 }
 src = open(impl, encoding="utf-8").read()
 tree = ast.parse(src)
@@ -929,11 +933,16 @@ def is_bad_join(arg):  # "; ".join(bad): every element of `bad` is itself checke
 # Named pass-throughs: (function, construct) pairs that move an ALREADY-phrased error, each with the
 # reason. A pass-through that is no longer in the source is stale and fails.
 def is_run_passthrough(call, fn):
-    # collect.run: errors.append("%s: %s" % (name, exc)) -- exc is a SourceError whose text is a _site().
+    # collect.run: errors.append(f"{name}: {exc}") -- exc is a SourceError whose text is a _site().
     a = call.args[0] if call.args else None
-    return (fn is not None and fn.name == "run" and isinstance(a, ast.BinOp) and isinstance(a.op, ast.Mod)
-            and isinstance(a.left, ast.Constant) and a.left.value == "%s: %s"
-            and isinstance(a.right, ast.Tuple) and [getattr(e, "id", None) for e in a.right.elts] == ["name", "exc"])
+    if not (fn is not None and fn.name == "run" and isinstance(a, ast.JoinedStr) and len(a.values) == 3):
+        return False
+    v0, sep, v2 = a.values
+    return (isinstance(v0, ast.FormattedValue) and getattr(v0.value, "id", None) == "name"
+            and isinstance(sep, ast.Constant) and sep.value == ": "
+            and isinstance(v2, ast.FormattedValue) and getattr(v2.value, "id", None) == "exc"
+            and v0.conversion == -1 and v2.conversion == -1
+            and v0.format_spec is None and v2.format_spec is None)
 def is_index_errs_extend(call, fn):
     # collect: errors.extend(index_errs) -- index_errs is check_index's error list, checked below.
     a = call.args[0] if call.args else None
@@ -1135,15 +1144,15 @@ mutate M7_multi_owner_scans_whole_message '        if len(owners) > 1:' '       
 mutate M8_source_error_exits_zero '    rc = _emit(body, run_meta, a.out, code=4 if source_errors else 0)' '    rc = _emit(body, run_meta, a.out, code=0)'
 mutate M9_fixed_md_first_section_only "                sections.append(section)${NL}                section = None" "                sections.append(section)${NL}                break"
 mutate M10_null_location_closed '_CLOSED_LOCATIONS = ("fixed",)' '_CLOSED_LOCATIONS = ("fixed", "")'
-mutate M11_empty_item_id_accepted '    if not item_id or item_id != item_id.strip() or any(ch.isspace() for ch in item_id):' '    if False:'
+mutate M11_empty_item_id_accepted '    return not (not item_id or item_id != item_id.strip() or any(ch.isspace() for ch in item_id))' '    return True'
 mutate M12_review_schema_unchecked '        if doc.get("schema") != _REVIEW_SCHEMA:' '        if False:'
 mutate M13_diary_lossy_decode '    text, err = _read_text_strict(diary_path)  # diary' '    text, err = open(diary_path, encoding="utf-8", errors="replace").read(), None  # diary'
 # R2-03: the reviewer's surviving mutations N1, N2, N4, N5, N10, N12, adopted as paired mutations.
 mutate N1_fixed_md_bare_id_heading_not_owned '    if bracket_re.search(line) or bare_re.match(line):' '    if bracket_re.search(line):'
 mutate N2_blind_run_drops_partial_citations '            citations.extend(exc.partial)' '            pass'
-mutate N4_as_of_cutoff_at_midnight '        args.append("--until=%sT23:59:59" % as_of)' '        args.append("--until=%sT00:00:00" % as_of)'
+mutate N4_as_of_cutoff_at_midnight '        args.append(f"--until={as_of}T23:59:59")' '        args.append(f"--until={as_of}T00:00:00")'
 mutate N5_section_sign_window_one_char '    return _SECTION_SIGN_RE.search(text[max(0, start - 2):start]) is not None' '    return _SECTION_SIGN_RE.search(text[max(0, start - 1):start]) is not None'
-mutate N10_non_object_review_skipped '            bad.append(_site("E_REVIEW_NOT_OBJECT", "%s: not a JSON object" % path))' '            pass'
+mutate N10_non_object_review_skipped '            bad.append(_site("E_REVIEW_NOT_OBJECT", f"{path}: not a JSON object"))' '            pass'
 mutate N12_diary_isfile_not_lexists '    if not os.path.lexists(diary_path):' '    if not os.path.isfile(diary_path):'
 # This round's own mutations, one per R2-01/R2-02/R2-06/R2-07 behaviour.
 mutate X1_index_check_ignores_missing_headings '    missing = sorted(heads - set(live_ids))' '    missing = []'
@@ -1161,7 +1170,7 @@ mutate X11_single_owner_foreign_lines_credited '            if line_ids and item
 # Texts are the reviewer's, except where this round's source edit moved the target (Y6, Y14, Y17:
 # the error text is now phrased by _site(); the mutated BEHAVIOUR is unchanged).
 mutate Y3b_scope_rescue_even_if_subject_credited 'subject_line_credited = subject_line_credited or idx == 0' 'subject_line_credited = False'
-mutate Y4_scope_rescue_any_scope_naming_item 'family_re.findall(scope_m.group(1))} == {item_key}' 'family_re.findall(scope_m.group(1))} >= {item_key}'
+mutate Y4_scope_rescue_any_scope_naming_item 'family_re.findall(scope_text) if family_re else [])} == {item_key}' 'family_re.findall(scope_text) if family_re else [])} >= {item_key}'
 mutate Y6_unreadable_record_file_skipped "        if err:${NL}            bad.append(_site(\"E_REVIEW_READ\"" "        if err:${NL}            continue${NL}            bad.append(_site(\"E_REVIEW_READ\""
 mutate Y7_ambiguous_diary_first_pick "    if len(matches) > 1:${NL}        raise SourceError" "    if len(matches) > 99:${NL}        raise SourceError"
 mutate Y8_db_case_sensitive 'FROM items WHERE upper(atm_id) = ?' 'FROM items WHERE atm_id = ?'
@@ -1175,12 +1184,12 @@ mutate Z1_sha_mismatch_ignored '    elif index_sha256 != sha:' '    elif False:'
 mutate Z2_missing_sha_accepted "    if not index_sha256:${NL}        errors.append(" "    if False:${NL}        errors.append("
 mutate Z3_bold_only_ids_not_counted '    res["index_ids_not_heading_form"] = len(set(live_ids) - heads)' '    res["index_ids_not_heading_form"] = 0'
 mutate Z4_table_row_rule_removed '        if token.count(".") == 1 and _TABLE_ROW_AFTER_RE.match(' '        if False and _TABLE_ROW_AFTER_RE.match('
-mutate Z5_table_row_rule_any_word '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.I)' '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+\w", re.I)'
+mutate Z5_table_row_rule_any_word '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.IGNORECASE)' '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+\w", re.IGNORECASE)'
 mutate Z6_table_rows_not_counted '                tally.row_refs.append(token)' '                pass'
 mutate Z7_mixed_lines_not_sized '                stats["single_owner_mixed_line_anchors_credited"] += len(got)' '                stats["single_owner_mixed_line_anchors_credited"] += 0'
 mutate Z8_fixed_md_unreadable_is_empty "    if err:${NL}        raise SourceError(_site(\"E_FIXED_READ\"" "    if err:${NL}        return []${NL}        raise SourceError(_site(\"E_FIXED_READ\""
 mutate Z9_db_open_error_is_empty "        raise SourceError(_site(\"E_DB_OPEN\"," "        return []${NL}        raise SourceError(_site(\"E_DB_OPEN\","
-mutate Z10_git_decode_error_ignored '        failed, stdout = _site("E_GIT_RUN", "git log could not run: %s" % result), ""' '        failed, stdout = None, ""'
+mutate Z10_git_decode_error_ignored '        failed, stdout = _site("E_GIT_RUN", f"git log could not run: {result}"), ""' '        failed, stdout = None, ""'
 mutate Z11_index_status_ok_on_sha_mismatch '        res["status"] = "stale" if (missing or index_sha256) else "error"' '        res["status"] = "ok"'
 mutate Z12_index_blind_extractor_ignored '    if not heads or not (heads & set(live_ids)):' '    if False:'
 
@@ -1190,17 +1199,17 @@ sitecheck_mut MC1_new_site_without_fixture 'E_UNFIXTURED_NEW has no fixture' \
   '        raise SourceError(_site("E_DIARY_AMBIGUOUS",' \
   "        raise SourceError(_site(\"E_UNFIXTURED_NEW\", \"x\"))${NL}        raise SourceError(_site(\"E_DIARY_AMBIGUOUS\","
 sitecheck_mut MC2_raise_without_site 'SourceError raised without _site()' \
-  '        raise SourceError(_site("E_FIXED_READ", "cannot read %s" % err))' '        raise SourceError("cannot read %s" % err)'
+  '        raise SourceError(_site("E_FIXED_READ", f"cannot read {err}"))' '        raise SourceError(f"cannot read {err}")'
 sitecheck_mut MC3_bad_append_without_site 'bad.append() of an error not phrased by _site()' \
-  '            bad.append(_site("E_REVIEW_JSON", "%s: not valid JSON (%s)" % (path, exc)))' '            bad.append("%s: not valid JSON (%s)" % (path, exc))'
+  '            bad.append(_site("E_REVIEW_JSON", f"{path}: not valid JSON ({exc})"))' '            bad.append(f"{path}: not valid JSON ({exc})")'
 sitecheck_mut MC4_duplicate_code 'code E_DB_QUERY is used at 2 sites' \
   '        raise SourceError(_site("E_DB_OPEN",' '        raise SourceError(_site("E_DB_QUERY",'
 sitecheck_mut MC5_return4_without_site 'not preceded by a print of a _site() error' \
-  '        print("anchor_citations: BLIND -- %s" % _site("E_REPO_NOT_GIT", "--repo %r is not a readable git "' \
-  '        print("anchor_citations: BLIND -- %s" % ("--repo %r is not a readable git "'
+  '        print("anchor_citations: BLIND -- {}".format(_site("E_REPO_NOT_GIT", f"--repo {a.repo!r} is not a readable git "' \
+  '        print("anchor_citations: BLIND -- {}".format((f"--repo {a.repo!r} is not a readable git "'
 sitecheck_mut MC6_index_error_without_site 'error list not built from _site()' \
-  '        return res, None, [_site("E_INDEX_CONSTITUTION_READ", "anchor-index: cannot read Constitution.md %s" % err)]' \
-  '        return res, None, ["anchor-index: cannot read Constitution.md %s" % err]'
+  '        return res, None, [_site("E_INDEX_CONSTITUTION_READ", f"anchor-index: cannot read Constitution.md {err}")]' \
+  '        return res, None, [f"anchor-index: cannot read Constitution.md {err}"]'
 # A lost fixture: the same check fed a harness transcript with one observed code removed.
 sed 's/^\(OBSERVED-CODES: .*\)E_DIARY_LIST,/\1/' "$TMP/harness_real.out" > "$TMP/harness_lost.out"
 if cmp -s "$TMP/harness_real.out" "$TMP/harness_lost.out"; then
@@ -1227,11 +1236,11 @@ wmut() { # wmut <name> <old> <new>
 wmut W1_collect_raw_error "    errors.extend(index_errs)${NL}" "    errors.extend(index_errs)${NL}    if len(citations) > 10 ** 7:${NL}        errors.append(\"too many citations\")${NL}"
 wmut W2_raise_named_exception "        sections.append(section)${NL}    evidence = " "        sections.append(section)${NL}    if len(text) > 10 ** 9:${NL}        _e = SourceError(\"Fixed.md too large\")${NL}        raise _e${NL}    evidence = "
 wmut W3_sys_exit_in_helper "    bad = []${NL}    for path in _review_record_paths" "    bad = []${NL}    if len(review_records_dir) > 10 ** 5:${NL}        print(\"anchor_citations: BLIND -- path too long\", file=sys.stderr)${NL}        sys.exit(4)${NL}    for path in _review_record_paths"
-wmut W4_assert_error_path "    args.append(\"--format=%s\" % _COMMIT_FORMAT)${NL}" "    args.append(\"--format=%s\" % _COMMIT_FORMAT)${NL}    assert len(args) < 10 ** 6, \"too many git args\"${NL}"
-wmut W5_internal_error_exit1 "                                                      % (type(exc).__name__, exc)), file=sys.stderr)${NL}        return 4" "                                                      % (type(exc).__name__, exc)), file=sys.stderr)${NL}        return 1"
+wmut W4_assert_error_path "    args.append(f\"--format={_COMMIT_FORMAT}\")${NL}" "    args.append(f\"--format={_COMMIT_FORMAT}\")${NL}    assert len(args) < 10 ** 6, \"too many git args\"${NL}"
+wmut W5_internal_error_exit1 "{type(exc).__name__}: {exc}\")), file=sys.stderr)${NL}        return 4" "{type(exc).__name__}: {exc}\")), file=sys.stderr)${NL}        return 1"
 wmut W6_toplevel_fallback "    repo_top = repo_toplevel(a.repo)${NL}" "    repo_top = repo_toplevel(a.repo)${NL}    if repo_top is None:${NL}        repo_top = os.path.abspath(a.repo)${NL}"
 wmut W7_row_rule_all_ids 'if token.count(".") == 1 and _TABLE_ROW_AFTER_RE.match(text[m.end() + len(token) - len(run):]):' 'if token.count(".") >= 1 and _TABLE_ROW_AFTER_RE.match(text[m.end() + len(token) - len(run):]):'
-wmut W8_row_rule_case_sensitive '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.I)' '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b")'
+wmut W8_row_rule_case_sensitive '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b", re.IGNORECASE)' '_TABLE_ROW_AFTER_RE = re.compile(r"^[ \t]+rows?\b")'
 wmut W10_no_sha_status_stale '        res["status"] = "stale" if (missing or index_sha256) else "error"' '        res["status"] = "stale"'
 wmut W15_bad_iadd_raw "    for exc in walk_errors:${NL}" "    if len(paths) > 10 ** 7:${NL}        bad += [\"too many record files\"]${NL}    for exc in walk_errors:${NL}"
 
@@ -1241,14 +1250,18 @@ wmut W15_bad_iadd_raw "    for exc in walk_errors:${NL}" "    if len(paths) > 10
 sitecheck_mut MC8_except_swallows 'except handler swallows the error' \
   "    except OSError as exc:${NL}        raise SourceError(_site(\"E_DIARY_LIST\"" "    except OSError as exc:${NL}        return []${NL}        raise SourceError(_site(\"E_DIARY_LIST\""
 sitecheck_mut MC9_passthrough_widened 'errors.append() of an error not phrased by _site()' \
-  '            errors.append("%s: %s" % (name, exc))' '            errors.append(str(exc))'
+  '            errors.append(f"{name}: {exc}")' '            errors.append(str(exc))'
+sitecheck_mut MC9b_passthrough_conversion 'errors.append() of an error not phrased by _site()' \
+  '            errors.append(f"{name}: {exc}")' '            errors.append(f"{name}: {exc!r}")'
+sitecheck_mut MC9c_passthrough_format_spec 'errors.append() of an error not phrased by _site()' \
+  '            errors.append(f"{name}: {exc}")' '            errors.append(f"{name}: {exc:.0}")'
 sitecheck_mut MC10_stale_tag "STALE '# not-an-error-site:' tag" \
   "def index_generated_from(anchor_index_path):${NL}" "def index_generated_from(anchor_index_path):${NL}    _unused = 0  # not-an-error-site: stale${NL}"
 sitecheck_mut MC11_untagged_error_branch "a branch on the error value 'err' does not route it" \
   '    if err:  # not-an-error-site: load_live_anchor_ids' '    if err:  # load_live_anchor_ids'
 sitecheck_mut MC13_error_branch_returns_before_routing "a branch on the error value 'err' does not route it" \
   "    if err:${NL}        raise SourceError(_site(\"E_FIXED_READ\"" "    if err:${NL}        return []${NL}        raise SourceError(_site(\"E_FIXED_READ\""
-mutate MC12_error_line_without_leading_code '    return "[%s] %s" % (code, message)' '    return "%s [%s]" % (message, code)'
+mutate MC12_error_line_without_leading_code '    return f"[{code}] {message}"' '    return f"{message} [{code}]"'
 
 # R8 F17: the self-check must be able to fail. The A2 truncating tokenizer, on its own, must make the
 # tool refuse with exit 3 (self-check) on the fixture -- and the SAME mutant with the self-check
@@ -1266,6 +1279,31 @@ if python3 "$TMP/mutate.py" "$IMPL" "$TMP/a2.py" '_NUMERIC_RUN_RE = re.compile(r
 else
   bad "F17: could not build the A2 / self-check mutants"
 fi
+
+# E_FIXED_CONTRACT direct check: a reader that returns (None, None) must raise the NAMED, distinct
+# code (not E_FIXED_READ, not an AttributeError). The real tool file is imported read-only (it may write a gitignored __pycache__); only the reader is monkeypatched in memory.
+cat > "$TMP/fixed_contract.py" <<'PY'
+import importlib.util, os, sys, tempfile
+spec = importlib.util.spec_from_file_location("ac_under_test", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+repo = tempfile.mkdtemp(dir=sys.argv[2])
+os.makedirs(os.path.join(repo, "docs"))
+open(os.path.join(repo, "docs", "Fixed.md"), "w").write("x\n")
+m._read_text_strict = lambda path: (None, None)
+try:
+    m.scan_closure_fixed_md(repo, "ATM-1", set())
+except m.SourceError as exc:
+    print("RAISED " + str(exc))
+except BaseException as exc:
+    print("OTHER %s" % type(exc).__name__)
+else:
+    print("NO-RAISE")
+PY
+FCOUT=$(python3 -I "$TMP/fixed_contract.py" "$IMPL" "$TMP" 2>&1)
+case "$FCOUT" in
+  "RAISED [E_FIXED_CONTRACT]"*) ok "E_FIXED_CONTRACT direct: a contract-breaking reader raises the distinct code";;
+  *) bad "E_FIXED_CONTRACT direct: got '$FCOUT'";;
+esac
 
 echo "SUMMARY pass=$PASS fail=$FAIL"
 if [ "$FAIL" -eq 0 ]; then fc_consumer_exit 0; else fc_consumer_exit 1; fi
