@@ -538,6 +538,43 @@ def manifest_timeout_class(root: str) -> dict:
     return out
 
 
+COVERED_VERDICT = "COVERED-BY-MEMBERS"
+
+
+def aggregator_members(root: str, path: str) -> int:
+    """How many member rows really cover the ``runall-members`` aggregator ``path``; 0 = not coverable.
+
+    MEASURED 2026-12-22: ``scripts/fastcycle/tests/run_all.sh`` runs 186 members serially (hours), so
+    NO per-item budget (300 s, or heavy 3600 s) can ever fit it -- it was recorded TIMEOUT, a budget
+    defect, not a product hang. Its members are individually declared in the manifest, so the honest
+    remedy is to record the aggregator as covered by them, not to raise a budget or to pass it.
+    Coverage is claimed ONLY when ALL of: the manifest row is ``kind=runall``, ``class=entry`` with
+    runner ``runall-members`` (``runall-whole`` is a real single run and is never coverable); at least
+    one ``member`` row names it in ``covered_by``; and EVERY such member file exists on disk. Any
+    other state returns 0 and the aggregator is executed, so a failing aggregator is never excused.
+    """
+    text = read_text(os.path.join(root, "config", "full_suite_manifest.tsv"))
+    if text is None:
+        return 0
+    is_agg = False
+    members: list[str] = []
+    for line in text.split("\n"):
+        if not line or line.startswith("#"):
+            continue
+        f = line.split("\t")
+        if len(f) < 6:
+            continue
+        if f[0].strip() == path and f[1] == "runall" and f[2] == "entry" and f[4] == "runall-members":
+            is_agg = True
+        elif f[2] == "member" and f[5].strip() == path:
+            members.append(f[0].strip())
+    if not is_agg or not members:
+        return 0
+    if not all(os.path.isfile(os.path.join(root, m)) for m in members):
+        return 0
+    return len(members)
+
+
 # A heavy test builds a fresh tree per mutation, so its cost is a multiple of a default test's.
 # MEASURED 2026-12-07, not guessed: cm_agent_type_label_mutation_test.sh runs M0..M14 (15 mutations)
 # and ONE gate run takes 78.5 s (902 traced commands, longest single gap 2.2 s -- it is thorough, not
@@ -904,6 +941,8 @@ def totals(items: list[dict]) -> dict:
         # A documented SKIP (exit 77, section 11.4.3 / 11.4.69) and a BLIND run (the tree the tests
         # needed was gone) are counted in their OWN columns: neither is a failure of the product.
         "skip": sum(1 for t in tests if t.get("verdict") == "SKIP"),
+        # Aggregators recorded as covered by their member rows: NOT run, NOT a pass (own column).
+        "covered": sum(1 for t in tests if t.get("verdict") == COVERED_VERDICT),
         "blind": sum(1 for t in tests if t.get("verdict") == "BLIND"),
         "unmapped": sum(1 for i in items if i["unmapped_reason"]),
         "red_missing": sum(1 for i in items if i["red_signal"] == "missing"),
@@ -1021,6 +1060,18 @@ def do_write(root, args, entries) -> int:
             # Honour the manifest's own class: a test the project declares `heavy` gets
             # HEAVY_TIMEOUT_MULTIPLIER x the base budget instead of a flat timeout that punishes it
             # for being thorough (2026-12-07: 5 of 9 "failures" were exactly this).
+            _n_members = aggregator_members(root, test.get("path") or "")
+            if _n_members:
+                if not args.quiet:
+                    err(f"  covered {test['command']} ({item['id']}) -- aggregator of {_n_members} declared member row(s), not run")
+                test.update({
+                    "verdict": COVERED_VERDICT, "rc": None, "duration_s": 0.0,
+                    "covered_by_members": _n_members,
+                    "tail": [f"aggregator not executed: covered by {_n_members} member row(s) in config/full_suite_manifest.tsv"],
+                })
+                _ran[key] = {k: v for k, v in test.items()
+                             if k in ("verdict", "rc", "duration_s", "tail", "argv", "command", "path", "covered_by_members")}
+                continue
             _cls = _classes.get(test.get("path") or "", "")
             _tmo = args.timeout * HEAVY_TIMEOUT_MULTIPLIER if _cls == "heavy" else args.timeout
             if not args.quiet:
@@ -1056,7 +1107,7 @@ def do_write(root, args, entries) -> int:
     write_atomic(args.artifact, json.dumps(payload, indent=2, sort_keys=True) + "\n")
     out(
         f"RECENT-WORK: VALIDATED items={t['items']} tests_run={t['tests_run']} pass={t['pass']} "
-        f"fail={t['fail']} skip={t['skip']} blind={t['blind']} unmapped={t['unmapped']} "
+        f"fail={t['fail']} skip={t['skip']} covered={t['covered']} blind={t['blind']} unmapped={t['unmapped']} "
         f"red_missing={t['red_missing']} verdict={verdict} artifact={args.artifact}"
     )
     if verdict == "BLIND":

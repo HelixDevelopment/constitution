@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-07T00:28:03Z |
+| Last modified | 2026-12-22T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -120,6 +120,10 @@ The artefact carries `fingerprint.head` and `fingerprint.tree_state`. `--check` 
 refuses when either moved, then applies the age budget (`ttl_hours`, default 24, `0` disables). A
 commit, or any edit that shows up in `git status`, therefore invalidates the artefact — which is the
 point: it certifies one exact tree.
+
+## Aggregators (`runall-members`)
+
+A test that the manifest declares as `kind=runall`, `class=entry`, runner `runall-members` (for example `scripts/fastcycle/tests/run_all.sh`, 186 serial members, hours long) cannot fit any per-item budget. It is therefore NOT executed by this validator: it is recorded with verdict `COVERED-BY-MEMBERS` (its own `covered=N` column in the totals and in the output line, `covered_by_members` and an explanatory tail in the artefact), never as a pass. Coverage is claimed only while at least one `member` row names the aggregator in `covered_by` AND every such member file exists on disk; otherwise (no members, a missing member file, runner `runall-whole`) the aggregator is run with the normal budget and a failure or timeout is recorded as such. The global `--timeout` is unchanged. The members themselves are validated by the full-suite stage (section 11.4.40) and by any tracker item that cites them directly; this validator does not claim to have run them.
 
 ## Command safety
 
