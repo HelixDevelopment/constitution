@@ -92,7 +92,7 @@ while IFS=$'\t' read -r vid idmain idfix value commit gitpath sha evfile attests
   args=(restore-created-at --db "$DB" --id "$id" --evidence-id "$vid" --value "$value"
         --evidence "$evfile" --evidence-sha256 "$sha" --reason "$reason")
   [ "$APPLY" = 1 ] || args+=(--dry-run)
-  ( cd "$ROOT" && "$ENGINE" "${args[@]}" )
+  ( cd "$ROOT" && WORKABLE_ITEMS_EVIDENCE_ROOT="$ROOT" "$ENGINE" "${args[@]}" )
   rc=$?
   echo "   engine exit=$rc"
   [ "$rc" = 0 ] || refused=$((refused + 1))
