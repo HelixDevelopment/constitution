@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 24 |
+| Revision | 25 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-22T14:37:43Z |
+| Last modified | 2026-12-22T19:30:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -60,14 +60,12 @@ Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/mai
 
 ### Where `main` is
 
-- `main` = `2c9c09f5` (merge of PR #99), read back at upstream `github_helixdevelopment` with `git ls-remote` at 14:17 CET. The
-  conductor's brief states it is at all 8 upstreams; only that one upstream was re-read for this file (**relayed**, not
-  re-verified for the other seven). Codeberg was removed from the declared upstream set.
-- PRs landed on 2026-12-22 (merge tips): #94 CON-537 slice 1, full-suite excluded set accepted (`0b7abe25`); #95 git-env census
+- `main` = `9cd9dc10` (merge of PR #102), after #101 (`958757a0`) and #102 (`9cd9dc10`) landed. Parity: all 8 declared upstreams CURRENT at `9cd9dc10` (parity 8/8), per `/mnt/DATA7TB/claude-tmp/reviews/pr102/landed.md` (push_all_upstreams --apply then verify_upstream_parity, exit 0); that landing report was read, the upstreams were not re-read for this file. Earlier on 2026-12-22 `main` was `2c9c09f5` (merge of PR #99). Codeberg was removed from the declared upstream set.
+- PRs landed on 2026-12-22 (merge tips; #101 `958757a0` stale-anchor fixtures, #102 `9cd9dc10` created_at runner shards, also landed): #94 CON-537 slice 1, full-suite excluded set accepted (`0b7abe25`); #95 git-env census
   CON-653, unscrubbed 18 to 0 (`23fa04b6`); #96 tracker refresh for PRs #76-#95, PROVISIONAL (`f593d307`); #97 section 11.4.305
   fix plus in-repo independent digests (`6f0bf4bd`); #98 applier evidence-root regression, CON-313 (`7e171e85`); #99
-  recent-work aggregator coverage, CON-262 (`2c9c09f5`).
-- Placeholders those PRs left unfiled: [`docs/findings/unfiled_followups_prs_95_99_2026-12-22.md`](findings/unfiled_followups_prs_95_99_2026-12-22.md).
+  recent-work aggregator coverage, CON-262 (`2c9c09f5`); #101 and #102 as above.
+- Placeholders PRs #94 to #102 left unfiled: [`docs/findings/unfiled_followups_prs_94_102_2026-12-22.md`](findings/unfiled_followups_prs_94_102_2026-12-22.md).
   No id was minted by hand.
 
 ### Recent-work validation history (section 11.4.46)
@@ -77,10 +75,17 @@ Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/mai
   2592 s. Two failing tests were named (the created_at mutation runners, labelled CON-651 by the validator's mapping; PR #98 states that label is wrong: CON-651 is the exporter header item and the parent is CON-313; Go "module lookup disabled by GOPROXY=off" is
   likely caused by the empty HOME, **UNCONFIRMED**); the other two were not identified. Source: `/mnt/DATA7TB/claude-tmp/reviews/rehearsal/report.md`.
 - At `6f0bf4bd` a FAIL had three causes the conductor recorded: `nohup` leaves SIGHUP ignored, the applier evidence-root
-  regression (fixed by #98) and the `run_all.sh` budget (addressed by #99 as COVERED-BY-MEMBERS). **Relayed**, report not
-  re-read here.
-- Re-run at `2c9c09f5`: **result pending**. `/mnt/DATA7TB/claude-tmp/reviews/release_freeze/report3.md` did not exist when this
-  section was written; fill from that report only. PLACEHOLDER: `RECENT-WORK-RERUN-2c9c09f5: pending`.
+  regression (fixed by #98) and the `run_all.sh` budget (addressed by #99 as COVERED-BY-MEMBERS). The three causes are **relayed** (not re-read); only the digest result of `release_freeze/report.md` (step 3 below) was read.
+- Run at `2c9c09f5` (result known, `recent_work3.log` and its artefact): verdict **FAIL**, rc 1; items=57 tests_run=38 pass=18 fail=1 skip=0
+  covered=2 blind=0 unmapped=49 red_missing=31. The only failure is `created_at_r2_mutation_runner.py`, a runner TIMEOUT at 3600 s;
+  PR #102 has since split that runner into four shard rows. `release_freeze/report3.md` never existed; this entry cites the log and artefact instead.
+- Run at `9cd9dc10` (clone `const-9cd9dc10`, started 17:48 CET): **PENDING, still running when written**; log `recent_work4.log`; the process id is known only
+  to the operator. No result may be claimed from it. PLACEHOLDER: `RECENT-WORK-RERUN-9cd9dc10: pending`.
+- Retest risks found by a read-only probe at `9cd9dc10` (`/mnt/DATA7TB/claude-tmp/reviews/risk_probe/report.md`, not applied to this repository): three fastcycle
+  tests FAIL on `main` for stale anchors: `test_custody_sweep_r9_regression.sh` (R9-I1/R9-M2 anchor of `fc_entry.py` `diag()` after the ruff `noqa` change),
+  `test_fc_entry_r10_regression.sh` (M1 and M2 anchors, f-string rewrites) and `test_canon_root_rename_con097_red.sh` (census: `test_gate_token_boundary.sh:121` fixture text has no ALLOW row);
+  `test_canon_root_rename_con097_mutations.sh` fails because its RED test is the previous one. R9-M2 also needs a strict-stdout UTF-8 locale (under bare `env -i` python's stdout is surrogateescape, so the mutant is BLIND; the probe passed with `LANG=en_US.UTF-8`). A 51-line test-only fix exists in the probe's `test_only_fix.diff`; PR #103 is expected to carry such anchors and may land later, **UNCONFIRMED**. Placeholders: `CON-PENDING-R9R10-STALE-ANCHORS` (see the register).
+  Separately, 17 items show `all-mapped-tests-refused` because `recent_work_validate.py` REFUSES declared commands with `<placeholder>` arguments (REFUSED is neutral in `overall_verdict`, so these cannot fail the verdict; they only inflate tests_run). The literal count "19" is UNCONFIRMED.
 
 ### Rules for the next runs (carry these)
 
@@ -89,26 +94,25 @@ Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/mai
 - **TMPDIR:** the runbook launches the full suite with `TMPDIR=/tmp`; do not inherit another TMPDIR.
 - **Launch rule:** never `nohup` (it leaves SIGHUP ignored, which the validator's children inherit). Use `setsid` with
   `trap - HUP` in the wrapper so SIGHUP is default again.
-- **Retest estimate:** about 861 entry units (1620 manifest rows), 32 to 42 s per unit observed, so roughly 8 to 10 hours.
-  **UNCONFIRMED.** Entry point: `scripts/full_suite/run_full_suite_guarded.sh --include-heavy`.
+- **Retest estimate:** about 861 entry units (1620 manifest rows) was measured before #102; the manifest census is now 1626 rows (one 3600 s row became four shards), so the 861-unit figure is **pre-#102** and not recomputed here. 32 to 42 s per unit observed, so roughly 8 to 10 hours. **UNCONFIRMED.** Entry point: `scripts/full_suite/run_full_suite_guarded.sh --include-heavy`.
 
 ### Serial tail (A = agent can do it, O = operator only)
 
-The rehearsal report lists five measured steps (the rows below add the ones the report implies, marked as such), not eleven; the eleven-step checklist the conductor holds is **not in the
+The rehearsal report lists five measured steps (rows 6 to 10 below are implied by it and are not marked per row), not eleven; the eleven-step checklist the conductor holds is **not in the
 repository** and is not reproduced here. What the rehearsal measured, in order, with who acts:
 
 | # | Step | Who | State at the rehearsal (`f593d307`) |
 | --- | --- | --- | --- |
-| 1 | `recent_work_validate.sh --write` must reach PASS or PARTIAL-* (not FAIL) | A | FAIL; re-run at `2c9c09f5` pending |
+| 1 | `recent_work_validate.sh --write` must reach PASS or PARTIAL-* (not FAIL) | A | FAIL at `f593d307` and at `2c9c09f5`; the run at `9cd9dc10` is PENDING; the retest commit is whichever commit this validation passes on |
 | 2 | `run_full_suite.sh --preflight` accepts the artefact | A | rc=12 (artefact missing, then FAIL recorded) |
-| 3 | `require_independent_digests.sh` | A | rc=1 on section 11.4.305 only at `f593d307`; #97 landed the in-repo digests and `release_freeze/report.md` records rc=0 at `6f0bf4bd`; a re-run at `2c9c09f5` is still owed |
+| 3 | `require_independent_digests.sh` | A | rc=1 on section 11.4.305 only at `f593d307`; #97 landed the in-repo digests and `release_freeze/report.md` records rc=0 at `6f0bf4bd`; a re-run at `9cd9dc10` is still owed |
 | 4 | `release_all.sh --dry-run --production --qa-after-tag` | A | rc=0 plan only; tag `helixconstitution-v74`, 7 targets, no Codeberg |
 | 5 | Full retest (`--include-heavy`) writes `retest-latest.json` | A, long | absent; about 8 to 10 h, unconfirmed |
 | 6 | `huge_blockers.tsv` written (only a template exists) | **O** | absent |
 | 7 | QA approval file `engine-written-qa-approval.txt` | **O** | not written; with `--qa-after-tag` (D4) the §11.4.185 record is deferred until after the tag (the rehearsal report says so), so this file is needed before the tag only for an engine-written record, not for the flagged cut |
 | 8 | Upstream parity read-back (network) | A | not run |
 | 9 | Release tokens present in the real HOME | **O** | absent under `env -i` in the rehearsal |
-| 10 | Tag and publish (`release_all.sh --production --qa-after-tag`) | A, after steps 1 to 9 | not run; the tag named by the dry run is `helixconstitution-v74`; the latest tag read in the rehearsal was `v74-pre-2` (not re-read here, UNCONFIRMED) |
+| 10 | Tag and publish (`release_all.sh --production --qa-after-tag`) | A, after steps 1 to 9 | not run, and blocked until the CON-668 decision above is made; the tag named by the dry run is `helixconstitution-v74`; the latest v74 tag on GitHub is `helixconstitution-v74-pre-2` (read 2026-12-22) |
 
 ### Operator-only items still open
 
@@ -120,8 +124,7 @@ different things and are not all "credential rotations":
 - `CON-645` (section 4): **consent to arm the §11.4.210 operator-request capture ledger** (the capture hook).
 
 Also open: `huge_blockers.tsv` (only a template exists); the QA approval file `engine-written-qa-approval.txt` (see step 7 above); confirmation that the id
-allocator stays out of v74 (relayed). `CON-668` is **not** operator-only: the tracker has it **Queued** (two of the 15 test types stay PARTIAL), and
-the bar proposal puts it outside the bar.
+allocator stays out of v74 (relayed). `CON-668`: tracker status **Queued** (two of the 15 test types stay PARTIAL), **inside the 98-item bar, class PROVISIONAL** (`BAR_RECONCILE_PROPOSAL.md` section 5.5, `bar_reconcile_proposal.tsv:97`, `v74_scope.tsv:532`). **OPERATOR DECISION OPEN:** is it an unmet §11.4.260 invariant (L7)? If yes, an open (L7) entry blocks every release class, including the tag (section 4 of that proposal, the §11.4.230(F.3)(2) row). Only CON-459 is outside the bar. Decide this before the tag step (serial tail row 10).
 
 Decisions, text in [`docs/mission/v74/BAR_RECONCILE_PROPOSAL.md`](mission/v74/BAR_RECONCILE_PROPOSAL.md) section 6 (lines 174-176; that file says D5, D6 and D7 are open;
 whether any was decided later is UNCONFIRMED):
@@ -133,7 +136,7 @@ whether any was decided later is UNCONFIRMED):
 ### This PR
 
 HELD until after the retest evidence is recorded. Only changes matching the release engine's generated-path rule may follow the retest commit (`release_all.sh` `GENERATED_PATH_RE`: `docs/`, `CHANGELOG.md`, `README.md/.html/.pdf`, `VERSION`, `Stats.*`, `LICENSE`); this PR's hand-written docs fit it. The `.html` /
-`.pdf` twins of this file were not regenerated (exports are off unless `DOCS_EXPORT=1`); they lag this revision. The same lag applies to `README.html` / `README.pdf` (they still show the CONTINUATION row at revision 22, 2026-12-09); no repo script regenerates them from here without the export lib, so the lag is stated, not hidden; `CM-README-EXPORT-SYNC` may FAIL until the twins are regenerated (UNCONFIRMED, not run).
+`.pdf` twins of this file were not regenerated (exports are off unless `DOCS_EXPORT=1`); they lag this revision. The same lag applies to `README.html` / `README.pdf` (they still show the CONTINUATION row at revision 22, 2026-12-09). `scripts/testing/sync_readme_export.sh` with `DOCS_EXPORT=1` (it calls `export_docs_formats.sh`) regenerates them; it was **not run** here (not run outside a throwaway clone); the lag is stated, not hidden; `CM-README-EXPORT-SYNC` may FAIL until the twins are regenerated (UNCONFIRMED, not run).
 
 ## REV 22 — 2026-12-09 night wrap-up (superseded by REV 23; kept as history)
 

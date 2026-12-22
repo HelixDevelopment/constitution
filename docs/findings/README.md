@@ -1,7 +1,7 @@
 # Findings — index
 
-**Revision:** 28
-**Last modified:** 2026-12-22T14:37:43Z
+**Revision:** 29
+**Last modified:** 2026-12-22T19:30:00Z
 
 Index of every Markdown document under `docs/findings/`. This file exists so that no document below is
 an orphan: `docs/README.md` links this index by path, and every measured finding under `docs/findings/`
@@ -13,7 +13,7 @@ nothing here is invented (§11.4.6).
 
 | Document | What it holds |
 | --- | --- |
-| [Unfiled follow-up register — PRs #95 to #99 (2026-12-22)](unfiled_followups_prs_95_99_2026-12-22.md) | Every `CON-PENDING-*` placeholder named in PRs #95 to #99, one line each with its source PR; no id minted. |
+| [Unfiled follow-up register — PRs #94 to #102 (2026-12-22)](unfiled_followups_prs_94_102_2026-12-22.md) | Every `CON-PENDING-*` placeholder named in PRs #94 to #102 plus retest-risk findings, one line each with its source; no id minted. |
 | [CON-446/516/517 round-3 follow-ups](con446_516_517_round3_followups_2026-12-20.md) | Items left open by round 3 of the landing-check judge branch, after reviews `con446_r2b` and `con446_r1b`; nothing claimed fixed. |
 | [CON-446/516/517 structural landing-check judge](con446_516_517_structural_2026-12-21.md) | Findings, break-glass and post-landing steps of the structural landing-check judge. |
 | [CON-537 sync-engine forward fix](con537_sync_engine_forward_fix_2026-12-18.md) | Review findings, fixes and owed items of the failed-write work-tree compare. |
