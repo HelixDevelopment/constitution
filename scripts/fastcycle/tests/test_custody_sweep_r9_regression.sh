@@ -123,7 +123,7 @@ old = ('    stream = kwargs.get("file", sys.stdout)\n'
        '    try:\n'
        '        _real_print(*args, **kwargs)\n'
        '        stream.flush()\n'
-       '    except Exception:\n'
+       '    except Exception:  # noqa: BLE001, S110 -- best-effort teardown: a failed flush must not mask the real exit path\n'
        '        pass\n')
 new = '    _real_print(*args, **kwargs)  # R9 GUARD-VIABILITY MUTATION: guard removed\n'
 if c.count(old) != 1:
@@ -364,7 +364,7 @@ import subprocess, os, sys
 impl, tmp, repo = sys.argv[1], sys.argv[2], sys.argv[3]
 outname = os.path.join(tmp.encode(), b"h_out_\xff\xfe.json")
 cmd = [sys.executable.encode(), impl.encode(), b"inventory", b"--repo-root", repo.encode(), b"--out", outname]
-proc = subprocess.run(cmd, capture_output=True)
+proc = subprocess.run(cmd, capture_output=True, env=dict(os.environ, PYTHONIOENCODING="utf-8:strict"))  # locale-independent strict stdout
 ok = False
 if os.path.exists(outname):
     import json
