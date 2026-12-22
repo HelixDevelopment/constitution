@@ -334,7 +334,7 @@ import subprocess, os, sys
 impl, tmp, repo = sys.argv[1], sys.argv[2], sys.argv[3]
 outname = os.path.join(tmp.encode(), b"g_out_\xff\xfe.json")
 cmd = [sys.executable.encode(), impl.encode(), b"inventory", b"--repo-root", repo.encode(), b"--out", outname]
-proc = subprocess.run(cmd, capture_output=True)
+proc = subprocess.run(cmd, capture_output=True, env=dict(os.environ, PYTHONIOENCODING="utf-8:strict"))  # locale-independent strict stdout
 ok = False
 if os.path.exists(outname):
     import json

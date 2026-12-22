@@ -362,7 +362,7 @@ PYEOF
 strip_ge_scrub() {   # strip_ge_scrub FILE...
   python3 - "$@" <<'PYEOF'
 import re, sys
-pair = re.compile(r'^import os as _ge_os[^\n]*\nfor _ge_v in "[A-Z_ ]+"\.split\(\): _ge_os\.environ\.pop\(_ge_v, None\)\n', re.M)
+pair = re.compile(r'^import os as _ge_os[^\n]*\n\n?for _ge_v in "[A-Z_ ]+"\.split\(\):[^\n]*\n    _ge_os\.environ\.pop\(_ge_v, None\)\n', re.M)
 for f in sys.argv[1:]:
     t = open(f, encoding="utf-8").read()
     t2, n = pair.subn("", t)
@@ -407,7 +407,7 @@ mut_allows MB2_reflog_unanchored '    if lost:
         problems.append' '    if False:
         problems.append' "$B2/main" worktree wt retire "$B2/wt.patch"
 mut_allows MB3_per_worktree_ref_existence \
-  '                            problems.append("%s: a per-worktree ref (deleted with the worktree)" % rel)' \
+  '                            problems.append(f"{rel}: a per-worktree ref (deleted with the worktree)")' \
   '                            pass' "$B3m/main" worktree wt retire "$B3m/wt.patch"
 mut_allows MB4_in_progress_whitelisted '            if name in _ADMIN_HARMLESS:' \
   '            if name in _ADMIN_HARMLESS or name in _ADMIN_IN_PROGRESS:' "$M3/main" worktree wt retire "$M3/wt.patch"
@@ -416,8 +416,8 @@ mut_allows MB5_unknown_entry_allowed '            if name not in _ADMIN_CHECKED:
 mut_allows MB6_history_gate '    if history_problems:' '    if False:' \
   "$B1/main" worktree wt retire "$B1/wt.patch"
 mut_allows MI1_stash_history_check '    if lost:
-        return ["%d commit(s)' '    if False:
-        return ["%d commit(s)' "$I1/main" stash 'stash@{0}' land "$I1/st.patch"
+        return [f' '    if False:
+        return [f' "$I1/main" stash 'stash@{0}' land "$I1/st.patch"
 mut_allows MI2_stash_counts_as_anchor '        if ref == "refs/stash" or ref.startswith(_PER_WORKTREE_REF_PREFIXES):' \
   '        if ref.startswith(_PER_WORKTREE_REF_PREFIXES):' "$I1/main" stash 'stash@{0}' land "$I1/st.patch"
 # CON-451 round 3 (review R2-6): ONE vector, read by ME1 (the polarity control) and by both layer checks below, so
@@ -493,8 +493,8 @@ unit_mut() {  # NAME OLD NEW CASE=WANTED_MUTANT_VALUE
   fi
 }
 unit_mut MG5_stash_apply_rc_ignored '            if rc != 0:
-                return False, ("the backup does NOT apply onto the stash' '            if False:
-                return False, ("the backup does NOT apply onto the stash' G5_stash_garbage_backup=True
+                return False, (f"the backup does NOT apply onto the stash' '            if False:
+                return False, (f"the backup does NOT apply onto the stash' G5_stash_garbage_backup=True
 unit_mut MM2_oracle_rereads_path '                restorable, why = restore_oracle_worktree(live.get("path"), live.get("head"), backup_full, env=env)' \
   '                restorable, why = restore_oracle_worktree(live.get("path"), live.get("head"), os.path.abspath(full), env=env)' \
   M2_tamper_after_hash=REFUSED
