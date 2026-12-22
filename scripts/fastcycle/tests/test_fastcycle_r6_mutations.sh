@@ -94,7 +94,10 @@
 # otherwise a "caught" mutant could just be a broken replica.
 #
 # Env: MUT_ONLY -- space-separated mutation ids to run (default all).
-# Exit: 0 every mutation caught (and the control passed); 1 otherwise.
+# Exit: 0 every mutation caught (and the control passed), a mutant whose oracle cell this host SKIPPED with a closed
+# topology reason (and the unmutated replica skips the same cell) is printed SKIPPED(host-topology: <code>), counted in
+# SUMMARY skip=N and is neither a kill nor a survivor; 77 when nothing but skips remain (ALL-SKIPPED); 1 on any survivor
+# or unexplained failure.
 # Runtime: several minutes (signal cases wait on real processes); run it in the
 # background (§11.4.89).
 # =============================================================================
@@ -106,6 +109,9 @@ exec python3 - "$FC" "$HERE" <<'PYEOF'
 import os, shutil, signal, subprocess, sys, tempfile
 
 FC, TESTS = sys.argv[1], sys.argv[2]
+sys.dont_write_bytecode = True
+sys.path.insert(0, TESTS)
+from r6_host_skip import mutant_outcome as _mutant_outcome, control_outcome as _control_outcome, exit_code as _exit_code     # host-skipped oracle vs real survivor (§11.4.3 / §11.4.69)
 if __name__ == "__main__" and signal.getsignal(signal.SIGHUP) == signal.SIG_IGN:
     # carry review round 1, F4: started with SIGHUP ignored (nohup) every HUP row of the suites it drives would report a
     # false product FAIL (the tool keeps a caller-ignored HUP ignored by design), and its mutants a false survival
@@ -1419,6 +1425,14 @@ def run_test(root, test, extra_env):
     env["FC_BDQ_TOOL_UNDER_TEST"] = os.path.join(root, BDQ)
     env["FC_SUP_UNDER_TEST"] = os.path.join(root, SUP)
     env["FC_CENSUS_UNDER_TEST"] = os.path.join(root, CEN)
+    if test == T_V8 and os.path.exists("/usr/bin/gnuenv"):
+        # V4R8-1a needs an `env` that keeps closed fds 0-2 closed (uutils env reopens them): use GNU env, present on this
+        # host as gnuenv, ONLY when it exists, ahead of PATH for this one test (the matrix probes whichever env it gets)
+        _ed = os.path.join(root, "gnuenv_bin")
+        os.makedirs(_ed, exist_ok=True)
+        if not os.path.lexists(os.path.join(_ed, "env")):
+            os.symlink("/usr/bin/gnuenv", os.path.join(_ed, "env"))
+        env["PATH"] = _ed + os.pathsep + env.get("PATH", "")
     try:
         _rt = os.path.join(root, "tests", test)       # a replica built for a mutated TEST file runs its own (mutated) copy
         p = subprocess.run(["bash", _rt if os.path.exists(_rt) else os.path.join(TESTS, test)], env=env, capture_output=True, text=True,
@@ -1430,6 +1444,8 @@ def run_test(root, test, extra_env):
 
 
 passed = failed = 0
+host_skipped = 0
+_BASE = {}
 
 
 def report(ok, msg):
@@ -1460,8 +1476,12 @@ for cid, test, envx, want in CONTROLS:
     root = replica()
     try:
         rc, out = run_test(root, test, envx)
-        hit = any(l.startswith(want) for l in out.splitlines())
-        report(rc == 0 and hit, "%s: the UNMUTATED replica passes %s (%s) rc=%d" % (cid, test, want, rc))
+        kind, okc, msg = _control_outcome(cid, test, want, rc, out)
+        if kind == "SKIPPED":
+            host_skipped += 1
+            print(msg)
+        else:
+            report(okc, msg)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -1484,11 +1504,22 @@ for mid, target, pairs, test, envx, want in MUTS:
             continue
         open(path, "w").write(src)
         rc, out = run_test(root, test, envx)
-        hit = [l for l in out.splitlines() if l.startswith(want)]
-        if rc != 0 and hit:
-            report(True, "%s CAUGHT by %s: %s" % (mid, test, hit[0][:160]))
+        def _baseline(_t=test, _e=envx):
+            # the UNMUTATED replica, same test and env, run only when a skip could excuse this mutant (cached)
+            k = (_t, tuple(sorted(_e.items())))
+            if k not in _BASE:
+                _r = replica()
+                try:
+                    _BASE[k] = run_test(_r, _t, _e)
+                finally:
+                    shutil.rmtree(_r, ignore_errors=True)
+            return _BASE[k]
+        kind, okm, msg = _mutant_outcome(mid, test, want, rc, out, _baseline)
+        if kind == "SKIPPED":
+            host_skipped += 1
+            print(msg)
         else:
-            report(False, "%s SURVIVED %s (rc=%d, no line starting %r)" % (mid, test, rc, want))
+            report(okm, msg)
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -1517,7 +1548,11 @@ for eid, target, pairs, test, envx, want, proof in EQUIVS:
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
+print("host-topology skips (mutants whose oracle was skipped by this host, listed above): %d" % host_skipped)
 print("----")
-print("SUMMARY pass=%d fail=%d" % (passed, failed))
-sys.exit(0 if failed == 0 else 1)
+print("SUMMARY pass=%d fail=%d skip=%d" % (passed, failed, host_skipped))
+_xc = _exit_code(passed, failed, host_skipped)
+if _xc == 77:
+    print("ALL-SKIPPED: nothing was observed on this host (honest skip, exit 77; run_all.sh counts it as a skip, not a pass)")
+sys.exit(_xc)
 PYEOF

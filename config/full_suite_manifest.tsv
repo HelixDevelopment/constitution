@@ -278,6 +278,7 @@ scripts/fastcycle/tests/lib/shard_ref.py	py	excluded	-	-	-	reason: oracle: refer
 scripts/fastcycle/tests/lib/tce_normalize_ref.py	py	excluded	-	-	-	reason: oracle: reference implementation used as an oracle by test_mutation_reuse_red.sh (heavy tier only)
 scripts/fastcycle/tests/lib/triple_harness.sh	sh	excluded	-	-	-	reason: library: self-validation runner library used by fastcycle tests
 scripts/fastcycle/tests/mutate_tier_legs.py	py	excluded	-	-	-	reason: tool: ~30-minute enumerator of single-edit mutants of the review_record.py tier legs (run by hand); its output is the tracked equivalence list fixtures/review_record_tier_leg_equivalents.tsv
+scripts/fastcycle/tests/r6_host_skip.py	py	member	default	-	scripts/fastcycle/tests/test_r6_host_skip_red.sh	auto: invoked by scripts/fastcycle/tests/test_r6_host_skip_red.sh
 scripts/fastcycle/tests/run_all.sh	runall	entry	default	runall-members	-	auto: covers 12 heavy member(s)
 scripts/fastcycle/tests/sweep_review_record_subclauses.sh	sh	excluded	-	-	-	reason: tool: ~70-minute generator of fixtures/review_record_subclause_kills.tsv (run by hand with --out); its control logic is tested by test_sweep_review_record_subclauses_red.sh
 scripts/fastcycle/tests/test_2nd_display_triage_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -425,6 +426,7 @@ scripts/fastcycle/tests/test_precheck_sibling_search_unmeasured_literal_r6_regre
 scripts/fastcycle/tests/test_precheck_slicer_c2a_mutants.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_precheck_slicer_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_prefix_cache_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_r6_host_skip_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_render_keys_concurrent_edit_r5_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_render_keys_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_render_keys_wiring_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
