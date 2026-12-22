@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 25 |
+| Revision | 26 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-22T19:30:00Z |
+| Last modified | 2026-12-22T21:00:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -57,6 +57,15 @@ Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/mai
 2026-12-22 14:15 CET to keep every doc, workable item, issue, continuation doc and memory current. Facts below were read with
 `git` / `gh` that day; anything not read is marked. REV 22 below is still the record of the 2026-12-09 recovery state; its
 "no release tag yet" and wip-vehicle tables are history unless git says otherwise.
+
+### Refresh at `2fca6975` (revision 26) — V74 is NOT yet released
+
+- **V74 is NOT released.** No production tag exists. Do not report it as released.
+- `main` = `2fca6975` (merge of PR #106). Landed after #102: #103 `4278b62f` (stale anchors 2), #104 `3e66e599` (created_at runner stale equivalence), #105 `8ace00d8` (r6 host skip), #106 `2fca6975` (r22 lumen M10). Per the landing reports #103/#104 and #106 reached 8/8 upstreams CURRENT; the #105 landing report was not read for parity.
+- Unfiled follow-ups (placeholders only, no ids minted): #103 D1-D4, #104 E1, #105 N1-N7 (N1-N4, N5d, N6d, N7), #106 N1-N3 (`CON-PENDING-R22-LUMEN-N1..N3`); see the register [`unfiled_followups_prs_94_102_2026-12-22.md`](findings/unfiled_followups_prs_94_102_2026-12-22.md) revision 4.
+- Validation: run 4 at `9cd9dc10` ended **FAIL**, its only failure being the created_at runner stale-equivalence, fixed by #104. A new validation at `2fca6975` is **running; result PENDING** — no result may be claimed. The retest has **not** been run yet.
+- CON-668 stays an open OPERATOR decision (inside the 98-item bar). The operator-only items list is unchanged.
+- The sections below that name `9cd9dc10` as `main` describe the earlier state and are history.
 
 ### Where `main` is
 

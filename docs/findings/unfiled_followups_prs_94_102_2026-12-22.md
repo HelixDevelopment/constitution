@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-22 |
-| Last modified | 2026-12-22T19:30:00Z |
+| Last modified | 2026-12-22T21:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -18,6 +18,10 @@
 - [PR #99 — recent-work aggregator coverage (CON-262)](#pr-99--recent-work-aggregator-coverage-con-262)
 - [PR #101 — stale anchor fixtures](#pr-101--stale-anchor-fixtures)
 - [PR #102 — created_at runner shards](#pr-102--created_at-runner-shards)
+- [PR #103 — stale anchors 2](#pr-103--stale-anchors-2)
+- [PR #104 — created_at runner stale equivalence](#pr-104--created_at-runner-stale-equivalence)
+- [PR #105 — r6 host skip](#pr-105--r6-host-skip)
+- [PR #106 — r22 lumen M10](#pr-106--r22-lumen-m10)
 - [Retest-risk findings (read-only probe at 9cd9dc10)](#retest-risk-findings-read-only-probe-at-9cd9dc10)
 
 ## What this is
@@ -26,7 +30,7 @@ Every `CON-PENDING-*` placeholder the bodies of PRs #94 to #102 name, copied wit
 **Unfiled — id not minted by hand (§11.4.202 / §11.4.302).** Each row becomes a tracked item only through the engine's id
 allocator or an operator-run filing step; until then it is an open follow-up, not a closed one. The descriptions are the PR
 bodies' own words (read with `gh pr view N`), shortened; nothing was verified again here. Merged tips: #95 `23fa04b6`,
-#96 `f593d307`, #97 `6f0bf4bd`, #98 `7e171e85`, #99 `2c9c09f5`, #101 `958757a0`, #102 `9cd9dc10`. #101 and #102 entries come from their landing reports, not from re-reading the PR bodies. PR #94 (CON-537 slice 1) lists unminted follow-ups with
+#96 `f593d307`, #97 `6f0bf4bd`, #98 `7e171e85`, #99 `2c9c09f5`, #101 `958757a0`, #102 `9cd9dc10`, #103 `4278b62f`, #104 `3e66e599`, #105 `8ace00d8`, #106 `2fca6975` (revision 4 adds #103 to #106; see their sections). #101 and #102 entries come from their landing reports, not from re-reading the PR bodies. PR #94 (CON-537 slice 1) lists unminted follow-ups with
 different names; see the PR #94 section below for what is and is not recorded in this repository.
 
 ## PR #94 — CON-537 slice 1 (what is recorded elsewhere, what is not)
@@ -113,6 +117,47 @@ Read of `docs/findings/con537*` on 2026-12-22: only **F-4, F-5 and the matrix-ru
 | --- | --- | --- |
 | `CON-PENDING-R2RUNNER-TEST-GAPS` | Findings R2-3 and R3-1 of the #102 review: test gaps of the sharded created_at runner (names collide with the PR #94 R2-3 / R3-1 above; the source column is the identity) | #102 landing report |
 | `CON-PENDING-R2RUNNER-ITEM` | Owner decision: whether the sharded runner needs its own tracked item | #102 landing report |
+
+## PR #103 — stale anchors 2
+
+Landed as `4278b62f` (head `c5265c8d`), source: landing report `/mnt/DATA7TB/claude-tmp/reviews/pr103/landed.md` and round-2 review report `report2.md`. Placeholders only; no id minted.
+
+| Placeholder | Description | Source |
+| --- | --- | --- |
+| D1 (test-instrumentation, minor) | The r6 runner reports SURVIVED and exits 1 for V4R8-1a and V4R12-M4 on this host although their oracle cell was SKIPped, so a whole run here cannot be green; report a skipped oracle as its own state | #103 review |
+| D2 (process-doc, nit) | `CON-PENDING-STALE-ANCHORS-2` was a placeholder trailer; the item is to be filed and mapped | #103 review |
+| D3 (process-doc, nit) | Four merge commits of the branch carry no Roadmap-Item trailer; pushed commits are not rewritten, the trailer sits on the landing merge | #103 review |
+| D4 (test-instrumentation, nit) | The con097 ALLOW text is a fragment, so a real read on a line that also holds that literal is not flagged | #103 review |
+
+## PR #104 — created_at runner stale equivalence
+
+Landed as `3e66e599` (head `b88608da`); it fixes the only failure of validation run 4 (the created_at runner stale-equivalence). Source: `pr103/landed.md`.
+
+| Placeholder | Description | Source |
+| --- | --- | --- |
+| E1 | One follow-up of the #104 review; its text is in the #104 review report and PR body, **not copied here** (not read for this revision) | #104 |
+
+## PR #105 — r6 host skip
+
+Landed as `8ace00d8`. Source: `/mnt/DATA7TB/claude-tmp/reviews/pr105/report2.md`.
+
+| Placeholder | Description | Source |
+| --- | --- | --- |
+| N1 (test-instrumentation, minor) | Mutants N5, N6 and RV7 survive; add three cases (`mutant_outcome` non-skipping baseline, `control_outcome` on a failed control, a wanted string mid-line with rc 1) | #105 review |
+| N2 (test-instrumentation, minor) | HS-glue is a string search in the runner, so all 7 runner mutants survive; execute the loop with a stub `run_test` or move the loop bodies into the module | #105 review |
+| N3 (process-doc, minor) | `docs/scripts/r6_host_skip.md` claims a glue test that loads the real code path; the check is static | #105 review |
+| N4 (test-instrumentation, minor) | Prefix wants stay SURVIVED where gnuenv is absent, so a whole run is red on such a host | #105 review |
+| N5d (process-doc, nit) | `docs/scripts/README.md` has no row for `r6_host_skip.md` | #105 review |
+| N6d (process-doc, nit) | Trailer is the placeholder `CON-PENDING-R6-HOST-SKIP`; a real item id is needed | #105 review |
+| N7 (process-doc, minor) | No guide `docs/scripts/test_r6_host_skip_red.md`; `cm_script_docs_ratchet` missing_guide 123 on base, 124 on head | #105 review |
+
+## PR #106 — r22 lumen M10
+
+Landed as `2fca6975` (head `9363bd1d`). Source: `/mnt/DATA7TB/claude-tmp/reviews/pr106/landed.md`.
+
+| Placeholder | Description | Source |
+| --- | --- | --- |
+| `CON-PENDING-R22-LUMEN-N1` to `-N3` | Follow-ups N1 to N3 listed in the PR #106 body; their texts are **not copied here** (not read for this revision) | #106 |
 
 ## Retest-risk findings (read-only probe at 9cd9dc10)
 

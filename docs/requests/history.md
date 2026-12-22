@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 8 |
+| Revision | 9 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-22T19:30:00Z |
+| Last modified | 2026-12-22T21:00:00Z |
 | Status | active; **reconstruction** for requests before 2026-12-05 (§1); **measured capture** from 2026-12-07 to 2026-12-09, then a **gap 2026-12-09 to 2026-12-22 (nothing recorded)**, then four second-hand rows of 2026-12-22 (§1.1) |
 | Anchor | §11.4.208 (project-local, append-only, newest-first operator-request ledger) with §11.4.210 (capture must be mechanical) |
 | Scope | Requests the operator made **to this repository** (HelixDevelopment/HelixConstitution, the helix constitution canon). Requests the operator made to a *consuming* project about this repository are recorded by that project and summarised here only where this repository's own record cites them |
@@ -95,6 +95,7 @@ Columns: **ID** · **Request** (content, with the verbatim excerpt where one sur
 
 | ID | Request | Accepted | Track | Alias | Model / effort | Where it went |
 | --- | --- | --- | --- | --- | --- | --- |
+| `R-2026-12-22T-TIME-UNKNOWN-01` | "keep it up and do not stop! fan out subagents!" (**verbatim**, as copied into the docs-refresh subagent brief by the conductor) | 2026-12-22, time `UNKNOWN`, zone `UNKNOWN`, second-hand | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Recorded from the conductor brief of the docs-refresh dispatch, not from the transcript (not read). A dispatch instruction; no item records it. Written with refresh revision 9 (PRs #103 to #106 landed; V74 is NOT yet released). |
 | `R-2026-12-22T13-15-00Z` | "make sure we do keep updated all docs and mayerials, worlable items, Issues, continuation docs, memory and remembering!" (**verbatim**, operator's typos kept; conductor's brief dates it 14:15 CET, second-hand) | 2026-12-22 14:15 **CET** (UTC+1), second-hand (brief of 14:15) | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Recorded from the conductor's brief of 2026-12-22, not from the transcript (not read). Recorded here only; docs-sync PR `task/v74-docsync-2026-12-22` is the response (`docs/CONTINUATION.md` REV 23, the unfiled follow-up register). Ongoing instruction, no single item |
 | `R-2026-12-22T13-15-01Z` | "Let us know as so9n as V74 gets released to prpfuction fully" (**verbatim**, operator's typos kept) | 2026-12-22 14:15 **CET** (UTC+1), second-hand | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Recorded from the conductor's brief of 2026-12-22, not from the transcript (not read). Id note: the seconds `00`/`01` in `T13-15-00Z`/`T13-15-01Z` were not recorded, `01` only keeps the id unique, and the order of the two ids relative to each other is not known (the ledger is newest-first, but the two rows were written in one step). **No owner and no tracked item yet** (the notification is the conductor's to send when v74 is fully released to production; not resolved by the docs PR). Open |
 | `R-2026-12-22T13-03-00Z` | "keep it up, check progress regularly, fan out subagents" (**verbatim**; sent at 11:22 and again at 14:03 per the brief) | 2026-12-22 11:22 and 14:03 **CET** (UTC+1), second-hand | `UNKNOWN` | `UNKNOWN` | `UNKNOWN` | Recorded from the conductor's brief of 2026-12-22, not from the transcript (not read). A dispatch instruction (keep working, check progress, fan out subagents); no item records it. Not resolved by the docs PR |
