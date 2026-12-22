@@ -14,6 +14,6 @@
 # Dependencies  git, go, python3 (the runner).
 # See       docs/scripts/created_at_r2_mutation_shard_3of4.md, docs/scripts/created_at_r2_mutation_runner.md
 set -u
-HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 3
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)" || exit 3
 python3 "$HERE/created_at_r2_mutation_runner.py" --shard 3/4 "$@"
 exit $?
