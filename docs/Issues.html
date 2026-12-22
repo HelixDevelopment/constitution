@@ -3751,7 +3751,7 @@ space) adopted and killed in the r22 test.</p>
 id="con-158-meta_test_verification.sh-renamed-a-submodule-and-sed--i-edited-the-tracked-gate-in-place-and-its-mutation-2-was-a-syntax-error">CON-158
 — meta_test_verification.sh renamed a submodule and sed -i edited the
 tracked gate in place, and its mutation 2 was a syntax error</h2>
-<p><strong>Status:</strong> In progress <strong>Type:</strong> Bug
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
 <strong>Severity:</strong> High <strong>Created-By:</strong> Claude Opus
 5.5 (custody/host_guard structural round 3 subagent)
 <strong>Reproduction:</strong> reproduced-live — REPRODUCED — surface
@@ -3772,6 +3772,17 @@ root-cause
 <code>docs/qa/con146_con147_con150_fix_round3_2026_11_06.txt</code> —
 updated 2026-11-10T23:30:39Z — by
 <code>Claude Opus 5.5 (fsfix round 5 subagent)</code></p>
+<p>meta_test_verification.sh renamed a submodule and sed -i edited the
+tracked gate in place, and its mutation 2 was a syntax error</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash scripts/validation/test_meta_test_verification_r1_regression.sh –
+checks: scripts/validation/test_meta_test_verification_r1_regression.sh
+pass=75 fail=0 rc=0 – layer: host-only plus gate-logic – target: host,
+repo checkout – artifact: main@23fa04b6 – due: 2026-12-29 – note also
+pass=75 fail=0 at 0b7abe25; VERIFIED needs the same run at the frozen
+retest HEAD; the decision-mutant census was not re-run. Evidence:
+docs/qa/trackref_2026_12_22/con158.log sha256
+cdab1b9034cb7222a38d6dfd863cfb1e65c6d53940273fea9df093a13740de06</p>
 <p>Vehicle ids before re-mint: CON-120 (rounds 1 to 3), then CON-128
 (rounds 4 and 5, re-minted by merge 3d050dc3 of main 90efceb8 on
 2026-11-10, map CON-108..CON-120 -&gt; CON-116..CON-128); re-minted to
@@ -9541,20 +9552,19 @@ id="con-402-ambient-git-variables-git_dir-git_index_file-and-the-rest-of-the-14-
 14-name class) redirect a write into a foreign repository: whole class
 closed with a closed-world census over every tracked code file (landed
 from the gitenv vehicle rounds 1-4, review r4 GO-with-follow-ups)</h2>
-<p><strong>Status:</strong> In progress <strong>Type:</strong> Bug
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
 <strong>Severity:</strong> High <strong>Created-By:</strong> Claude Opus
 5.5 (lander subagent) <strong>Reproduction:</strong>
 reproduced-host-fixture — REPRODUCED — surface host-only — evidence
 <code>docs/qa/gitenv_class_2026_11_14/red2/arc_git_dir.result.txt</code>
 — red-command
-<code>bash docs/qa/gitenv_class_2026_11_14/tools/sentinel_run.sh.txt &lt;repo&gt; &lt;out&gt; arc_git_dir git_dir scripts/gates/cm_anchor_record_complete.sh (on 42fd1288)</code>
+<code>bash docs/qa/gitenv_class_2026_11_14/tools/sentinel_run.sh.txt REPO OUT arc_git_dir git_dir scripts/gates/cm_anchor_record_complete.sh (on 42fd1288)</code>
 — green-command
 <code>same command on the landed head; SENTINEL=UNCHANGED</code> — env
-<code>host, fresh sentinel repository, GIT_DIR=&lt;sentinel&gt;/.git</code>
-— signature
+<code>host, fresh sentinel repository, GIT_DIR=SENTINEL/.git</code> —
+signature
 <code>sentinel repository CHANGED under GIT_DIR while the gate exits 0</code>
-— updated 2026-11-15T20:22:33Z — by
-<code>Claude Opus 5.5 (lander subagent)</code>
+— updated 2026-12-22T02:38:58Z — by <code>Claude</code>
 <strong>Investigation:</strong> root-cause-found-with-evidence —
 root-cause
 <code>GIT_DIR beats git -C and cd; GIT_INDEX_FILE names the index every index-writing command uses; setting or clearing them toggles the sentinel change</code>
@@ -9562,6 +9572,21 @@ root-cause
 <code>docs/qa/gitenv_class_2026_11_14/red2/arc_none.result.txt</code> —
 updated 2026-11-15T20:18:26Z — by
 <code>Claude Opus 5.5 (lander subagent)</code></p>
+<p>Ambient git variables (GIT_DIR, GIT_INDEX_FILE and the rest of the
+14-name class) redirect a write into a foreign repository: whole class
+closed with a closed-world census over every tracked code file (landed
+from the gitenv vehicle rounds 1-4, review r4 GO-with-follow-ups)</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash tests/test_git_env_class.sh – checks: tests/test_git_env_class.sh
+pass=218 fail=0 skip=1 rc=0 – layer: host-only plus gate-logic – target:
+host, repo checkout – artifact: merge 23fa04b6 – due: 2026-12-29 – note
+run at 23fa04b6; the census python3 -I
+scripts/validation/git_env_class_census.py printed PASS members=1342
+hermetic=1095 exempt=247 unscrubbed=0 (RED was unscrubbed=18 at
+0b7abe25); PR 95 review GO-with-follow-ups on f7745ba7 whose tree equals
+landed 5996ae61. Evidence:
+docs/qa/trackref_2026_12_22/test_git_env_class.log sha256
+47f7d24f9c5479bd389e6a32d90fbdf03f06802d832ec10ec643d5a7577d091c</p>
 <p>What: a script that runs a writing git command under a caller that
 set GIT_DIR or GIT_INDEX_FILE (a pre-commit hook, a wrapper) wrote into
 the caller repository (RED on 42fd1288: cm_agent_type_label.sh made a
@@ -10219,13 +10244,16 @@ red-command
 <code>host, clone of origin main cb7008c4, real gitleaks 8.30.1 (sha256 88f91962aa2f93ac), git 2.53.0, local repositories with refs/replace entries</code>
 — signature
 <code>commit replaced by a clean commit: exit 1 with 1 finding (only the control), hidden secret missing; blob replaced by a clean blob: exit 0, 0 findings (false PASS); core.useReplaceRefs=true in repo config or GIT_CONFIG_PARAMETERS: hidden secret missing</code>
-— updated 2026-11-16T18:24:50Z — by <code>AI</code>
+— updated 2026-12-22T02:41:59Z — by <code>Claude</code>
 <strong>Investigation:</strong> root-cause-found-with-evidence —
 root-cause
 <code>gitleaks detect reads history through git log -p, which follows refs/replace/*; the script's git-env scrub unsets GIT_NO_REPLACE_OBJECTS and never sets it. Toggling only the export after the scrub (mutant GM1 = unfixed behaviour) brings back the miss with the real binary; with it every case passes</code>
 — evidence
 <code>docs/qa/gitleaks_replace_2026_11_16/mutations/mut_real_1.txt</code>
 — updated 2026-11-16T18:24:50Z — by <code>AI</code></p>
+<p>scripts/gitleaks/gitleaks_run_scan.sh: gitleaks detect over the full
+history never exports GIT_NO_REPLACE_OBJECTS, so a replace ref can hide
+a secret (CON-425 review F1)</p>
 <p>What: review F1 (pre-existing, important):
 scripts/gitleaks/gitleaks_run_scan.sh runs gitleaks detect over the full
 history and scrubs the git environment but never exports
@@ -10445,8 +10473,30 @@ merge 6c743898).</p>
 id="con-446-land_vehicle-publish-step-6b-runs-the-drift-check-scripts-from-the-vehicle-head-so-a-vehicle-can-weaken-the-check-it-is-judged-by">CON-446
 — land_vehicle publish step 6b runs the drift-check scripts from the
 vehicle head, so a vehicle can weaken the check it is judged by</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI</p>
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI
+<strong>Reproduction:</strong> none — UNREPRODUCED — updated
+2026-12-22T02:36:41Z — by <code>Claude</code></p>
+<p>land_vehicle publish step 6b runs the drift-check scripts from the
+vehicle head, so a vehicle can weaken the check it is judged by</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash tests/release/test_con446_516_517.sh; bash
+tests/release/test_pr_landing_check.sh; bash
+tests/release/test_tag_and_release.sh – checks:
+tests/release/test_con446_516_517.sh pass=128 fail=0 rc=0;
+tests/release/test_pr_landing_check.sh pass=33 fail=0 rc=0;
+tests/release/test_tag_and_release.sh pass=552 fail=0 rc=0 – layer:
+host-only plus gate-logic – target: host, repo checkout – artifact:
+merge b73e8976 – due: 2026-12-29 – note run at 23fa04b6 on the host; PR
+91 review GO-with-follow-ups on 1871545b; scoped-out class
+CON-PENDING-CON446-CHECK-ROBUSTNESS; reproduction UNREPRODUCED (nothing
+live-reproduced) and investigation UNSET, so reproduction debt.
+Evidence: docs/qa/trackref_2026_12_22/test_con446_516_517.sh.log sha256
+469d75eba5351c485df8c610c922b53398018791b27001bf15c96686ae96c0ce;
+docs/qa/trackref_2026_12_22/test_pr_landing_check.sh.log sha256
+167635f87bb29972a1a71e7e58f1a0f2fa0ef577e6cf979f4483224219c4afd6;
+docs/qa/trackref_2026_12_22/test_tag_and_release.sh.log sha256
+2c3e8f39311d3e1548c886e27d666604b057620505ec67d008b0491d385a0aa9</p>
 <p>What: review minor m4 (trust boundary). Step 6b executes
 compute_badges.sh and cm_gate_env_reads_allowlisted.sh from the tree
 being landed; a vehicle that edits either script (or
@@ -12111,8 +12161,31 @@ id="con-516-tag_and_release.sh-verifies-with-git-ls-remote-which-reads-the-remot
 — tag_and_release.sh verifies with git ls-remote, which reads the
 remote’s fetch URL, while git push uses its push URL; a remote whose two
 differ is verified against another server (rehearsal B-M3)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI</p>
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI
+<strong>Reproduction:</strong> none — UNREPRODUCED — updated
+2026-12-22T02:36:41Z — by <code>Claude</code></p>
+<p>tag_and_release.sh verifies with git ls-remote, which reads the
+remote’s fetch URL, while git push uses its push URL; a remote whose two
+differ is verified against another server (rehearsal B-M3)</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash tests/release/test_con446_516_517.sh; bash
+tests/release/test_pr_landing_check.sh; bash
+tests/release/test_tag_and_release.sh – checks:
+tests/release/test_con446_516_517.sh pass=128 fail=0 rc=0;
+tests/release/test_pr_landing_check.sh pass=33 fail=0 rc=0;
+tests/release/test_tag_and_release.sh pass=552 fail=0 rc=0 – layer:
+host-only plus gate-logic – target: host, repo checkout – artifact:
+merge b73e8976 – due: 2026-12-29 – note run at 23fa04b6 on the host; PR
+91 review GO-with-follow-ups on 1871545b; scoped-out class
+CON-PENDING-CON446-CHECK-ROBUSTNESS; reproduction UNREPRODUCED (nothing
+live-reproduced) and investigation UNSET, so reproduction debt.
+Evidence: docs/qa/trackref_2026_12_22/test_con446_516_517.sh.log sha256
+469d75eba5351c485df8c610c922b53398018791b27001bf15c96686ae96c0ce;
+docs/qa/trackref_2026_12_22/test_pr_landing_check.sh.log sha256
+167635f87bb29972a1a71e7e58f1a0f2fa0ef577e6cf979f4483224219c4afd6;
+docs/qa/trackref_2026_12_22/test_tag_and_release.sh.log sha256
+2c3e8f39311d3e1548c886e27d666604b057620505ec67d008b0491d385a0aa9</p>
 <p>What: rehearsal B-M3: git ls-remote R uses remote.R.url, git push R
 uses remote.R.pushurl. Demonstrated by the rehearsal on two local bare
 repositories (push landed in b, ls-remote read a). In the live checkout
@@ -12142,8 +12215,32 @@ id="con-517-tag_and_release.sh-dry-run-skips-the-ghglab-auth-check-the-github-re
 repository-id de-dup and the gitea token check, so a release leg that
 would be skipped or refused shows only in the real run (rehearsal
 B-M5)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
-<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI</p>
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
+<strong>Severity:</strong> Medium <strong>Created-By:</strong> AI
+<strong>Reproduction:</strong> none — UNREPRODUCED — updated
+2026-12-22T02:36:41Z — by <code>Claude</code></p>
+<p>tag_and_release.sh –dry-run skips the gh/glab auth check, the GitHub
+repository-id de-dup and the gitea token check, so a release leg that
+would be skipped or refused shows only in the real run (rehearsal
+B-M5)</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash tests/release/test_con446_516_517.sh; bash
+tests/release/test_pr_landing_check.sh; bash
+tests/release/test_tag_and_release.sh – checks:
+tests/release/test_con446_516_517.sh pass=128 fail=0 rc=0;
+tests/release/test_pr_landing_check.sh pass=33 fail=0 rc=0;
+tests/release/test_tag_and_release.sh pass=552 fail=0 rc=0 – layer:
+host-only plus gate-logic – target: host, repo checkout – artifact:
+merge b73e8976 – due: 2026-12-29 – note run at 23fa04b6 on the host; PR
+91 review GO-with-follow-ups on 1871545b; scoped-out class
+CON-PENDING-CON446-CHECK-ROBUSTNESS; reproduction UNREPRODUCED (nothing
+live-reproduced) and investigation UNSET, so reproduction debt.
+Evidence: docs/qa/trackref_2026_12_22/test_con446_516_517.sh.log sha256
+469d75eba5351c485df8c610c922b53398018791b27001bf15c96686ae96c0ce;
+docs/qa/trackref_2026_12_22/test_pr_landing_check.sh.log sha256
+167635f87bb29972a1a71e7e58f1a0f2fa0ef577e6cf979f4483224219c4afd6;
+docs/qa/trackref_2026_12_22/test_tag_and_release.sh.log sha256
+2c3e8f39311d3e1548c886e27d666604b057620505ec67d008b0491d385a0aa9</p>
 <p>What: rehearsal B-M5: –dry-run prints PLAN release for every spec and
 exits before any platform check (line 268 at 60177435: ‘RESULT: OK
 dry-run’), so the two specs for GitHub repository id 1238419173 both
@@ -15291,9 +15388,30 @@ minted here on base 02c10935 are re-minted by the lander if they collide
 id="con-585-secret-scanners-skip-a-tag-that-points-straight-at-a-blob-or-tree-pr-19-review-f3">CON-585
 — Secret scanners skip a tag that points straight at a blob or tree (PR
 #19 review F3)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
 <strong>Severity:</strong> High <strong>Created-By:</strong> Claude Opus
-5.5 (lander subagent)</p>
+5.5 (lander subagent) <strong>Reproduction:</strong> none — UNREPRODUCED
+— updated 2026-12-22T02:36:41Z — by <code>Claude</code></p>
+<p>Secret scanners skip a tag that points straight at a blob or tree (PR
+#19 review F3)</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash tests/security/test_scanner_cluster.sh; bash
+tests/security/test_gitleaks_run_scan_replace.sh – checks:
+tests/security/test_scanner_cluster.sh pass=162 fail=0 rc=124;
+tests/security/test_gitleaks_run_scan_replace.sh pass=8 fail=0 rc=0 –
+layer: host-only plus gate-logic – target: host, repo checkout –
+artifact: merge 497dc7bd – due: 2026-12-29 – note PARTIAL: the 258-case
+cluster run was killed by a 1500 s timeout after 162 ok and 0 FAIL with
+no RESULT line, a complete run is owed; the replace test ran with the
+pinned gitleaks 8.30.1 (env GLRS_GITLEAKS and SCAN_ENGINE_GITLEAKS); the
+PR 93 own-repository acceptance run exits 1 with 1558 findings
+(CON-PENDING-SCANNER-TRIAGE); PR 93 review round 2 GO-with-follow-ups on
+25a63341; reproduction UNREPRODUCED and investigation UNSET, so
+reproduction debt. Evidence:
+docs/qa/trackref_2026_12_22/test_scanner_cluster.log sha256
+d38bdfede6fc63d42f2ae3b60b61ca4354cfdf8961bd5512e2d21ddce1484ffc;
+docs/qa/trackref_2026_12_22/con435.log sha256
+de84a79af88fb1db8890b194353de8ed8903d1b9d54821c4e60d0e01898c5657</p>
 <p>A lightweight or annotated tag that points directly at a blob or tree
 is skipped by git log –all in both gitleaks_run_scan.sh and
 history_secret_scan.sh, so a secret stored that way is not scanned.
@@ -15306,9 +15424,30 @@ findings).</p>
 id="con-586-gitleaks_run_scan.sh-forced-log-options-after-the-callers-and-white-space-in-log-opts-give-a-false-pass-pr-19-review-f4">CON-586
 — gitleaks_run_scan.sh: forced log options after the caller’s – and
 white space in –log-opts give a false PASS (PR #19 review F4)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
 <strong>Severity:</strong> High <strong>Created-By:</strong> Claude Opus
-5.5 (lander subagent)</p>
+5.5 (lander subagent) <strong>Reproduction:</strong> none — UNREPRODUCED
+— updated 2026-12-22T02:36:42Z — by <code>Claude</code></p>
+<p>gitleaks_run_scan.sh: forced log options after the caller’s – and
+white space in –log-opts give a false PASS (PR #19 review F4)</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash tests/security/test_scanner_cluster.sh; bash
+tests/security/test_gitleaks_run_scan_replace.sh – checks:
+tests/security/test_scanner_cluster.sh pass=162 fail=0 rc=124;
+tests/security/test_gitleaks_run_scan_replace.sh pass=8 fail=0 rc=0 –
+layer: host-only plus gate-logic – target: host, repo checkout –
+artifact: merge 497dc7bd – due: 2026-12-29 – note PARTIAL: the 258-case
+cluster run was killed by a 1500 s timeout after 162 ok and 0 FAIL with
+no RESULT line, a complete run is owed; the replace test ran with the
+pinned gitleaks 8.30.1 (env GLRS_GITLEAKS and SCAN_ENGINE_GITLEAKS); the
+PR 93 own-repository acceptance run exits 1 with 1558 findings
+(CON-PENDING-SCANNER-TRIAGE); PR 93 review round 2 GO-with-follow-ups on
+25a63341; reproduction UNREPRODUCED and investigation UNSET, so
+reproduction debt. Evidence:
+docs/qa/trackref_2026_12_22/test_scanner_cluster.log sha256
+d38bdfede6fc63d42f2ae3b60b61ca4354cfdf8961bd5512e2d21ddce1484ffc;
+docs/qa/trackref_2026_12_22/con435.log sha256
+de84a79af88fb1db8890b194353de8ed8903d1b9d54821c4e60d0e01898c5657</p>
 <p>The forced -m –text –no-textconv options are appended after the
 caller’s –, where git reads them as pathspecs, so –log-opts containing –
 disables them; white space in log-opts is split. Apply the reviewer
@@ -15346,9 +15485,30 @@ findings).</p>
 id="con-589-gitleaks-self-check-ignores-gitleaks_config-and-may-fall-back-silently-when-the-config-file-is-missing-pr-19-review-item-7">CON-589
 — gitleaks self-check ignores GITLEAKS_CONFIG and may fall back silently
 when the config file is missing (PR #19 review item 7)</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
 <strong>Severity:</strong> Medium <strong>Created-By:</strong> Claude
-Opus 5.5 (lander subagent)</p>
+Opus 5.5 (lander subagent) <strong>Reproduction:</strong> none —
+UNREPRODUCED — updated 2026-12-22T02:36:42Z — by <code>Claude</code></p>
+<p>gitleaks self-check ignores GITLEAKS_CONFIG and may fall back
+silently when the config file is missing (PR #19 review item 7)</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash tests/security/test_scanner_cluster.sh; bash
+tests/security/test_gitleaks_run_scan_replace.sh – checks:
+tests/security/test_scanner_cluster.sh pass=162 fail=0 rc=124;
+tests/security/test_gitleaks_run_scan_replace.sh pass=8 fail=0 rc=0 –
+layer: host-only plus gate-logic – target: host, repo checkout –
+artifact: merge 497dc7bd – due: 2026-12-29 – note PARTIAL: the 258-case
+cluster run was killed by a 1500 s timeout after 162 ok and 0 FAIL with
+no RESULT line, a complete run is owed; the replace test ran with the
+pinned gitleaks 8.30.1 (env GLRS_GITLEAKS and SCAN_ENGINE_GITLEAKS); the
+PR 93 own-repository acceptance run exits 1 with 1558 findings
+(CON-PENDING-SCANNER-TRIAGE); PR 93 review round 2 GO-with-follow-ups on
+25a63341; reproduction UNREPRODUCED and investigation UNSET, so
+reproduction debt. Evidence:
+docs/qa/trackref_2026_12_22/test_scanner_cluster.log sha256
+d38bdfede6fc63d42f2ae3b60b61ca4354cfdf8961bd5512e2d21ddce1484ffc;
+docs/qa/trackref_2026_12_22/con435.log sha256
+de84a79af88fb1db8890b194353de8ed8903d1b9d54821c4e60d0e01898c5657</p>
 <p>The self-check runs gitleaks without –config, but gitleaks reads the
 GITLEAKS_CONFIG environment variable, so an inherited value changes the
 rules of the self-check; whether a missing file falls back silently is
@@ -16658,7 +16818,7 @@ id="con-653-git-env-census-does-not-pass-on-main-171-tracked-code-files-are-unsc
 — git-env census does not PASS on main: 171 tracked code files are
 UNSCRUBBED (160 added, 11 edited after the CON-402 landing) because no
 seam runs the census</h2>
-<p><strong>Status:</strong> Queued <strong>Type:</strong> Bug
+<p><strong>Status:</strong> Ready for testing <strong>Type:</strong> Bug
 <strong>Severity:</strong> High <strong>Reproduction:</strong>
 reproduced-live — REPRODUCED — surface host-only — evidence
 <code>docs/qa/con653_654_remeasured/con653-git-env-class-census.txt</code>
@@ -16672,6 +16832,20 @@ green-command <code>not yet: the census must exit 0 on main</code> — env
 <code>no seam runs the census: only tests/test_git_env_class.sh (a full-suite manifest entry) invokes it, so 160 files added and 11 files edited after the CON-402 landing joined the class unchecked</code>
 — evidence <code>docs/qa/gitenv_census_drift_2026_12_06/README.md</code>
 — updated 2026-12-07T15:49:03Z — by <code>AI</code></p>
+<p>git-env census does not PASS on main: 171 tracked code files are
+UNSCRUBBED (160 added, 11 edited after the CON-402 landing) because no
+seam runs the census</p>
+<p><strong>Verification:</strong> provisional (section 11.4.290) – job:
+bash tests/test_git_env_class.sh – checks: tests/test_git_env_class.sh
+pass=218 fail=0 skip=1 rc=0 – layer: host-only plus gate-logic – target:
+host, repo checkout – artifact: merge 23fa04b6 – due: 2026-12-29 – note
+run at 23fa04b6; the census python3 -I
+scripts/validation/git_env_class_census.py printed PASS members=1342
+hermetic=1095 exempt=247 unscrubbed=0 (RED was unscrubbed=18 at
+0b7abe25); PR 95 review GO-with-follow-ups on f7745ba7 whose tree equals
+landed 5996ae61. Evidence:
+docs/qa/trackref_2026_12_22/test_git_env_class.log sha256
+47f7d24f9c5479bd389e6a32d90fbdf03f06802d832ec10ec643d5a7577d091c</p>
 <p>REPRODUCED LIVE 2026-12-06 on head 549451ce (and again on 481f95f0):
 python3 scripts/validation/git_env_class_census.py exits 1 with
 members=979 hermetic=615 exempt=193 unscrubbed=171 (universe=2572,
