@@ -142,6 +142,7 @@ if m is None:
 replacement = '''def run_gate_on_tree(gate_path, tree_dir):
     """T085-R3-I1-MUTATION: reverted to the pre-fix pattern -- no process
     group, no cleanup on a normal return."""
+    import subprocess
     try:
         proc = subprocess.run(
             [gate_path, tree_dir], capture_output=True, text=True,
