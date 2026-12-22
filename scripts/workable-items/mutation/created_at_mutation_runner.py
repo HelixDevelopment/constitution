@@ -80,8 +80,10 @@ MUTANTS = [
      "\t\tif _, ok := snap[k]; !ok {\n\t\t\tsnap[k] = v\n",
      "\t\tif false {\n\t\t\tsnap[k] = v\n",
      "the caller's snapshot is dropped (a Markdown move Issues->Fixed loses created_at)"),
-    # md-to-db-sync-passes-nil moved to EQUIVALENT below (the atomic
-    # multi-document rebuild superseded the two-transaction plumbing).
+    ("md-to-db-sync-passes-nil", PKG + "/sync.go",
+     "\tsnap, err := takeCreatedAtSnapshot(db)\n",
+     "\tsnap, err := createdAtSnapshot{}, error(nil)\n",
+     "sync md-to-db hands the rebuild no snapshot (a row deleted in the snapshot window loses created_at)"),
     ("lookup-no-exact", PKG + "/db.go",
      "\tif v, ok := s[createdAtKey(id, loc, rep)]; ok {\n",
      "\tif v, ok := s[createdAtKey(id, loc, rep)]; ok && false {\n",
@@ -171,19 +173,6 @@ MUTANTS = [
 # EXPECTED and is reported, never counted as a gap. Declared when the engine's own
 # design makes the mutation unobservable, so no test CAN kill it.
 EQUIVALENT = [
-    ("md-to-db-sync-passes-nil", PKG + "/sync.go",
-     "\tsnap, err := takeCreatedAtSnapshot(db)\n",
-     "\tsnap, err := createdAtSnapshot{}, error(nil)\n",
-     (
-         "sync md-to-db hands the rebuild no snapshot of its own. Measured: the whole "
-         "CON339+RestoreCreatedAt suite PASSES with an empty snapshot (10.7 s), because "
-         "replaceDocumentsAtomic takes its OWN snapshot inside the single rebuild "
-         "transaction, before replacing either document, so a single-writer run cannot "
-         "distinguish. The only observable difference is a row DELETED between sync's "
-         "pre-read and that transaction (a concurrent writer); that window is pinned at "
-         "the seam by TestCON339_CallerSnapshotReachesTheInsert and by "
-         "md-to-db-ignores-prior, which kills the caller-snapshot merge itself."
-     )),
 ]
 
 

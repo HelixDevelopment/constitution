@@ -51,6 +51,8 @@ still survives.
 
 ## Edge cases
 
+Currently `EQUIVALENT` is empty: `md-to-db-sync-passes-nil` was declared equivalent until the round-3 test `TestCON339_SyncMDToDBKeepsCreatedAtOfRowDeletedInSnapshotWindow` started killing it, so it is a normal killed mutant (27 of 27).
+
 **Declared-equivalent mutants are kept, not deleted.** A mutation can stop being observable when the
 engine's own design supersedes it. Those are declared in `EQUIVALENT` **with the measured reason**,
 still applied and still run: one that survives is reported `EQUIVALENT` and does not fail the run,
