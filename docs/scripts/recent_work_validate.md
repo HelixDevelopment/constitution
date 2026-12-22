@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-22T12:23:54Z |
+| Last modified | 2026-12-22T18:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -100,6 +100,15 @@ Every mode prints one `RECENT-WORK: <VERDICT> …` line, so a caller never parse
 | 2 | usage or environment error |
 | 4 | internal error (a required sibling module is missing) |
 | 5 | `--write`: BLIND — a tracker has item headings and the parser matched none |
+
+### Sibling shards count as one test
+
+A mapped test whose file name is `<stem>_shard_<i>of<n>.<sh|py>` is one quarter of a runner that was split to fit
+the time budget, not an alternative to its siblings. When the engine selects one such wrapper it selects every
+regular-file sibling of the same stem, count and extension in the same directory (`mapped_by:
+shard-sibling-of:<path>`), and the whole group uses ONE slot of `--max-tests`; the other cap rules are
+unchanged. Proof: `tests/testing/test_recent_work_validate_shards.sh` (all four
+`created_at_r2_mutation_shard_<i>of4.sh` selected at the default cap of 4, none dropped).
 
 ## Where the artefact lives
 
