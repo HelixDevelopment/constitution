@@ -433,6 +433,15 @@ S="$TMPD/f8"; build "$S"; H="$(review_file "$S" "$REVF" go)"; git_track "$S" "$R
 set_rev "$S/$DP" "'independent-review: $REVF $H fixture'" && run_strict "$S"
 expect "F8 BOUND-REVIEW-ACCEPTED-STRICT" 0 "bound to a tracked review file holding a GO line"
 F8="$S"
+# F8R (CON-PENDING-S305-MUTTEST-SANDBOX): the REAL pack with its real independent-review rows, in a sandbox that holds the
+# real tracked review file it names: accepted under the strict switch. build() relabels the pack to producer: for the
+# other cases; this case puts the real rows back so they stay exercised here.
+S="$TMPD/f8r"; build "$S"; cp "$DPACK" "$S/$DP"
+RF="$(awk -F'\t' '$1=="11.4.305" && $5 ~ /^independent-review: / {split($5,a," "); print a[2]; exit}' "$DPACK")"
+if [ -n "$RF" ] && [ -f "$REPO/$RF" ]; then
+    mkdir -p "$S/$(dirname "$RF")"; cp "$REPO/$RF" "$S/$RF"; git_track "$S" "$RF"; run_strict "$S"
+    expect "F8R REAL-INDEPENDENT-ROWS-ACCEPTED-STRICT" 0 "bound to a tracked review file holding a GO line"
+else echo "SKIP F8R (the real pack carries no independent-review row for 11.4.305 yet)"; fi
 # F8G (CON-653): the tracked-review-file check must ask the CANON repository whatever GIT_DIR an unscrubbed caller that
 # sources the engine inherits (the gate wrappers scrub, so the engine is sourced directly here). Paired mutation: the
 # call site back to bare git, which consults the ambient repository and reports the review file as not tracked.
