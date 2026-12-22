@@ -75,6 +75,15 @@ python3 -I "$runner" --list --shard=1/4 >/dev/null 2>&1; rc=$?
 python3 -I "$runner" --list --shard >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 64 ] && ok "bare --shard without a value refused (exit 64, no traceback)" || bad "bare --shard exit $rc (want 64)"
 python3 -I "$runner" --list --shard >/dev/null 2>"$tmp/bare.err"; grep -q Traceback "$tmp/bare.err" && bad "bare --shard prints a traceback" || ok "bare --shard prints no traceback"
+# CON-313 round 2 R2-1: an empty selection is BLIND (exit 3), never a green with nothing run
+for spec in "--only RM01-prefix-no-separator --shard 1/4" "--shard 200/300"; do
+  python3 -I "$runner" --dry-run $spec >"$tmp/empty.out" 2>"$tmp/empty.err"; rc=$?
+  [ "$rc" -eq 3 ] && grep -q '^BLIND' "$tmp/empty.err" && ok "empty selection '$spec' is BLIND (exit 3)" || bad "empty selection '$spec' exit $rc (want 3 + BLIND line)"
+done
+python3 -I "$runner" --list --shard 200/300 >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 3 ] && ok "--list with an empty selection is BLIND (exit 3)" || bad "--list empty selection exit $rc (want 3)"
+bash "$dir/created_at_r2_mutation_shard_1of4.sh" --dry-run --only RM01-prefix-no-separator >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 3 ] && ok "wrapper 1of4 --only <mutant of another shard> is BLIND (exit 3)" || bad "wrapper 1of4 with empty selection exit $rc (want 3)"
 echo "total: $((pass+fail)) pass: $pass fail: $fail"
 if [ "$fail" -eq 0 ]; then echo "RESULT: PASS"; exit 0; fi
 echo "RESULT: FAIL"; exit 1

@@ -68,7 +68,7 @@ drifting into "mutants the author already knew would be caught".
 
 `main()` resolves `--worktree` / `--go` / `--mode` / `--only` / `--shard` / `--list` / `--dry-run`, prepares the
 worktree, builds the unmutated engine once for the shell mutants, runs the go control and the shell
-control (either failing exits 3, `BLIND`), then iterates the mutant table: in-place apply → run →
+control (either failing exits 3, `BLIND`; so does a selection that matches no mutant: `--only`/`--shard` leaving nothing, also with `--list` and `--dry-run`), then iterates the mutant table: in-place apply → run →
 classify (`KILLED` / `SURVIVED` / `STALE` / `BUILD-BROKEN` / `CENSUS-ONLY`) → byte-exact restore. The
 git-environment prelude clears the caller's `GIT_*` variables before any git call, so a calling
 repository cannot redirect the worktree operation.

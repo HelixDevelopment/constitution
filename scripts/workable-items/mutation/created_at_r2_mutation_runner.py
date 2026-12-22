@@ -515,6 +515,9 @@ def run():
         raise UsageError("--mode must be targeted or full")
     only = set(arg("--only").split(",")) if arg("--only") else None
     dry = "--dry-run" in sys.argv
+    if not select_mutants(shard, only):  # CON-313 R2-1: an empty selection must never run nothing and pass
+        print(f"BLIND: the selection (--only/--shard) matches no mutant: only={sorted(only) if only else None} shard={shard}", file=sys.stderr)
+        return 3
     if "--list" in sys.argv:
         listed = select_mutants(shard, only)
         for m in listed:

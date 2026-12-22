@@ -48,9 +48,9 @@ Extra arguments go to the runner after `--shard 3/4`.
 **All four shards are needed.** One shard proves one quarter of the mutants. The partition (disjoint, union
 equal to all 135) is checked by `tests/workable_items/test_created_at_r2_shards_partition.sh`.
 
-**No excused survivors.** `RM04-sync-snapshot-after-issues` and `VE02-fixed-transaction-nil-prior` are killed by
+**Excused survivors (EQUIVALENT, per the runner's table; verify with `--list --shard 3/4`):** `RR09-no-roundtrip-format-check`, `RR13-sha-of-other-file`, `MS11-git-show-failure-ignored` and `MV12-earliest-row-not-after`. Every other mutant of this shard must be KILLED. `RM04-sync-snapshot-after-issues` and `VE02-fixed-transaction-nil-prior` are not excused: they are killed by
 `TestCON339_SyncMDToDBKeepsCreatedAtOfRowDeletedInSnapshotWindow` (a concurrent write between sync's snapshot
-and the rebuild transaction); they are not equivalent mutants. `--dry-run` lists the shard's mutants without
+and the rebuild transaction). An empty selection (`--only`/`--shard` matching no mutant, or a shard number outside the list) exits 3 (BLIND), never 0. `--dry-run` lists the shard's mutants without
 running anything. The label `CON-339` in the file header is the older number of this work; see the runner guide.
 
 ## Internal behaviour
