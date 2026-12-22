@@ -147,11 +147,11 @@ with open(p, encoding="utf-8") as fh:
 old = ("        args = build_arg_parser().parse_args(argv)\n"
        "        cmd_name = args.cmd_name\n"
        "        return table[cmd_name](args)\n"
-       "    except Exception as exc:\n")
+       "    except Exception as exc")
 new = ("        args = build_arg_parser().parse_args(argv)\n"
        "        cmd_name = args.cmd_name\n"
        "        return table[cmd_name](args)\n"
-       "    except fc_common.SAFE_EXCEPTIONS as exc:\n")
+       "    except fc_common.SAFE_EXCEPTIONS as exc")
 if c.count(old) != 1:
     sys.exit(1)
 c = c.replace(old, new, 1)
