@@ -146,4 +146,9 @@ git -C "$T/proj/submodules/constitution" merge -q --ff-only origin/main; git -C 
 bash "$L" --root "$T/proj" --quiet >/dev/null; expect "L3 after fast-forward + pin -> 0" 0 $?
 git -C "$T/proj/submodules/constitution" submodule deinit -q -f submodules/nest; bash "$L" --root "$T/proj" --quiet >/dev/null; expect "L4 nested submodule uninitialised -> 1" 1 $?
 git -C "$T/proj/submodules/constitution" submodule update -q --init; git -C "$T/proj/submodules/constitution" remote set-url origin "$T/gone.git"; bash "$L" --root "$T/proj" --quiet >/dev/null; expect "L5 constitution upstream unreachable -> 2" 2 $?
+# M28 a dead mirror (stand-in for the removed Codeberg remote) blocks (2); once that remote is removed the remaining set passes (0),
+#     and an unreachable REMAINING mirror still blocks (2): removing a mirror never weakens parity
+mk "$W"; git -C "$W" remote set-url c "$T/dead-mirror.git"; bash "$V" --repo "$W" --quiet >/dev/null; expect "M28a dead mirror declared -> 2" 2 $?
+git -C "$W" remote remove c; bash "$V" --repo "$W" --quiet >/dev/null; expect "M28b dead mirror removed, remaining current -> 0" 0 $?
+git -C "$W" remote set-url b "$T/gone-too.git"; bash "$V" --repo "$W" --quiet >/dev/null; expect "M28c unreachable remaining mirror still blocks -> 2" 2 $?
 echo "RESULT: $PASS pass, $FAIL fail"; [ "$FAIL" = 0 ] && exit 0 || exit 1
