@@ -15,4 +15,5 @@
 # See       docs/scripts/created_at_r2_mutation_shard_0of4.md, docs/scripts/created_at_r2_mutation_runner.md
 set -u
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 3
-exec python3 "$here/created_at_r2_mutation_runner.py" --shard 0/4 "$@"
+root=$(cd -- "$here/../../.." && pwd) || exit 3
+exec python3 "$root/scripts/workable-items/mutation/created_at_r2_mutation_runner.py" --shard 0/4 "$@"
