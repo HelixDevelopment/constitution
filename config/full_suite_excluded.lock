@@ -18,6 +18,7 @@
 # accepted 2026-12-04T20:54:49Z accepted_by=i@mvasic.ru set=5025ff92a7113cd5 rows=89 chain=2cc532096e5c2e1d
 # accepted 2026-12-05T09:09:00Z accepted_by=i@mvasic.ru set=72935993fc3a58e5 rows=93 chain=66e2ab8c882c94b2
 # accepted 2026-12-07T09:22:51Z accepted_by=i@mvasic.ru set=c02e239a3db17cbf rows=100 chain=6eb0300bdb3dced8
+# accepted 2026-12-22T01:08:56Z accepted_by=i@mvasic.ru item=CON-537 set=55373598537874f7 rows=105 chain=40fc0e497ddac6b7
 docs/qa/land_vehicle_r4_2026_11_13/tools/mutants_r4.py	63c38a93d87363bb
 docs/qa/land_vehicle_r4_2026_11_13/tools/reviewer_mutants_r4.py	0837ba36a0a34a88
 docs/qa/land_vehicle_r5_2026_11_13/tools/edit_tests_r5.py	b2f4fc376f1c395c
@@ -115,6 +116,11 @@ tests/release/env_census.py	968cf36c778c35b7
 tests/release/net_probe.py	8ec600d3bbcbca9a
 tests/release/pvl_grid.py	90a905182007fd7d
 tests/replace_targets/lib/replace_targets.sh	b5e0a1114957f80a
+tests/sync/exit0_class_builders.py	63f5e9f47c663bf1
+tests/sync/exit0_class_cells.py	63f5e9f47c663bf1
+tests/sync/exit0_class_matrix.py	63f5e9f47c663bf1
+tests/sync/exit0_class_matrix_run.py	5e15bd1cca1ae60c
+tests/sync/exit0_reach.py	63f5e9f47c663bf1
 tests/update/reads_keys.sh	50e52f7479592ffb
 tests/wizard_ui/run_all.sh	e6fa7a63f8368ccc
 tests/workable_items/secret_shape_fixtures_r11.py	6d53b22ba44bc59c
