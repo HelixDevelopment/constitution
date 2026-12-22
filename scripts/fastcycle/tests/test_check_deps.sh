@@ -16,6 +16,7 @@ failx() { fail=1; [ -z "$FC_TEST_FAILFAST" ] || exit 1; }  # FC_TEST_FAILFAST: s
 [ -x "$SUT" ] || { echo "FAIL: $SUT missing/not executable"; exit 1; }
 TOOLS="git sqlite3 strace pandoc weasyprint shellcheck python3 mmdc"
 # Case 1: scrubbed PATH = every present tool + helpers EXCEPT git (timeout included so ONLY git is absent)
+MKTPL=  # cleared BEFORE the trap exists: an inherited MKTPL must never be deleted by the EXIT trap (§11.4.287(C))
 S=$(mktemp -d); trap 'rm -rf "$S" "$MKTPL"' EXIT
 mkpath_build() { # dir : shim EVERY executable from the real PATH (so tool wrappers keep their interpreters);
   # the first PATH entry wins, as in a real lookup.
@@ -187,7 +188,11 @@ rm -rf "$N"
 # ROUND 6 (R5-F1): a probe whose descendant keeps stdout open must not delay the verdict past the bound, and nothing may outlive the call.
 lo_pids() { grep -la "FC_ORPH=$1" /proc/[0-9]*/environ 2>/dev/null | sed -n 's#^/proc/\([0-9]*\)/environ$#\1#p'; }
 lo_kill() { for p in $(lo_pids "$1"); do [ "$p" -gt 1 ] && kill -s KILL "$p" 2>/dev/null; done; return 0; }
-r6clean() { for m in r6a r6b r6c r6d r6e r6f; do lo_kill "$m$$"; done; rm -rf "$S" "$B" "$H" "$K" "$W" "$G" "$G2" "$G7" "$MKTPL" 2>/dev/null; }
+r6clean() { for m in r6a r6b r6c r6d r6e r6f; do lo_kill "$m$$"; done
+  for d in "$S" "$B" "$H" "$K" "$W" "$G" "$G2" "$G3" "$G4" "$G5" "$G6" "$G7" "$TD6" "$XC" "$XD" "$XP" "$PP" "$M" "$MKTPL" "$f6"; do
+    [ -n "$d" ] && rm -rf -- "$d" 2>/dev/null; done; }
+# 11.4.287(C)(4): every name the trap deletes is cleared BEFORE the trap exists, so an inherited value can never be deleted.
+G=; G2=; G3=; G4=; G5=; G6=; G7=; TD6=; XC=; XD=; XP=; PP=; f6=; M=
 trap r6clean EXIT
 env FC_ORPH=r6c$$ sleep 30 & r6c=$!
 i=0; while [ -z "$(lo_pids r6c$$)" ] && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i + 1)); done

@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 34
-**Last modified:** 2026-12-21T07:20:25Z
+**Revision:** 35
+**Last modified:** 2026-12-22T15:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1250,6 +1250,10 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [consumer_section](consumer_section.md)
 - [created_at_mutation_runner](created_at_mutation_runner.md)
 - [created_at_r2_mutation_runner](created_at_r2_mutation_runner.md)
+- [created_at_r2_mutation_shard_0of4](created_at_r2_mutation_shard_0of4.md)
+- [created_at_r2_mutation_shard_1of4](created_at_r2_mutation_shard_1of4.md)
+- [created_at_r2_mutation_shard_2of4](created_at_r2_mutation_shard_2of4.md)
+- [created_at_r2_mutation_shard_3of4](created_at_r2_mutation_shard_3of4.md)
 - [credential_scan_lib](credential_scan_lib.md)
 - [crush-hook](crush-hook.md)
 - [custody_sweep](custody_sweep.md)

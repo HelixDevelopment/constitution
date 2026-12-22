@@ -1012,7 +1012,11 @@ scripts/validation/test_enumerate_decision_mutants_r2_regression.sh	sh	entry	def
 scripts/validation/test_meta_test_verification_r1_regression.sh	sh	entry	heavy	bash	-	auto
 scripts/workable-items	go	entry	default	go-test	-	auto: Go module with *_test.go
 scripts/workable-items/mutation/created_at_mutation_runner.py	py	entry	heavy	python3	-	override: tier heavy: builds one Go test binary per mutant (27 mutants, 17 to 23 minutes measured on 2026-11-13); CON-339
-scripts/workable-items/mutation/created_at_r2_mutation_runner.py	py	entry	heavy	python3	-	override: tier heavy: 135 mutants in a temporary worktree of HEAD, full mode about 60 minutes in two shards measured on 2026-11-14 at load 29 to 46; CON-339 rounds 2 to 4
+scripts/workable-items/mutation/created_at_r2_mutation_runner.py	py	member	heavy	-	scripts/workable-items/mutation/created_at_r2_mutation_shard_0of4.sh	override: tier heavy: 135 mutants in a temporary worktree of HEAD; run only through the four shard wrappers (1/4 of the mutants each) so no row exceeds the 3600 s heavy budget of the recent-work validator (CON-313); CON-339 rounds 2 to 4
+scripts/workable-items/mutation/created_at_r2_mutation_shard_0of4.sh	sh	entry	heavy	bash	-	override: tier heavy: shard 0 of 4 of created_at_r2_mutation_runner.py, 33 to 34 mutants (measured 235 s for 23 mutants at load 5); CON-313
+scripts/workable-items/mutation/created_at_r2_mutation_shard_1of4.sh	sh	entry	heavy	bash	-	override: tier heavy: shard 1 of 4 of created_at_r2_mutation_runner.py, 33 to 34 mutants (measured 235 s for 23 mutants at load 5); CON-313
+scripts/workable-items/mutation/created_at_r2_mutation_shard_2of4.sh	sh	entry	heavy	bash	-	override: tier heavy: shard 2 of 4 of created_at_r2_mutation_runner.py, 33 to 34 mutants (measured 235 s for 23 mutants at load 5); CON-313
+scripts/workable-items/mutation/created_at_r2_mutation_shard_3of4.sh	sh	entry	heavy	bash	-	override: tier heavy: shard 3 of 4 of created_at_r2_mutation_runner.py, 33 to 34 mutants (measured 235 s for 23 mutants at load 5); CON-313
 scripts/workable-items/mutation/states_mutation_runner.py	py	entry	heavy	python3	-	auto
 tests/action_prefix/meta_test_action_prefix_grammar.sh	sh	entry	heavy	bash	-	auto
 tests/action_prefix/test_action_prefix_grammar.sh	sh	entry	default	bash	-	auto
@@ -1587,6 +1591,7 @@ tests/testing/test_live_guard.py	py	entry	default	python3	-	auto
 tests/testing/test_live_model_matrix_guarded.py	py	entry	default	python3	-	auto
 tests/testing/test_pi_frontmatter_writer.sh	sh	entry	heavy	bash	-	auto: new 2026-12-08 (byte-exact frontmatter writer + 32 paired mutants, measured about 7 min, one run)
 tests/testing/test_recent_work_validate.sh	sh	entry	default	bash	-	auto
+tests/testing/test_recent_work_validate_shards.sh	sh	entry	default	bash	-	auto
 tests/testing/test_run_live_harness_mutants_defaults.py	py	entry	default	python3	-	override: a unit test of the mutation runner's defaults that starts no mutant, about 1 s
 tests/testing/test_sync_governance_twins.sh	sh	entry	default	bash	-	auto
 tests/testing/test_sync_issues_docs_flags.sh	sh	entry	default	bash	-	auto
@@ -1625,6 +1630,7 @@ tests/workable_items/remint_branch_sweep.py	py	entry	heavy	python3	-	auto
 tests/workable_items/remint_branch_sweep_mutations.py	py	entry	heavy	python3	-	auto
 tests/workable_items/secret_shape_fixtures.py	py	entry	default	python3	-	override: class entry: the shared secret-shape fixture rows; run alone it checks its own invariants (labels once, hit rows with their EXPECT_RULES tuple, miss rows with a reason, the reviewer lists at their verbatim sizes)
 tests/workable_items/secret_shape_fixtures_r11.py	py	excluded	-	-	-	override: reason: data: the round-10 reviewer's 51 positive and 25 negative probe rows, verbatim; no entry point of its own, it is read by tests/workable_items/test_secret_shapes_r11.py and docs/qa/tracker_intake_2026_11_16_v11/tools/leak_scan_test.py
+tests/workable_items/test_created_at_r2_shards_partition.sh	sh	entry	default	bash	-	override: tier default: --list and --dry-run only, no worktree, no go; proves the four shards partition the 135 mutants (CON-313)
 tests/workable_items/test_intake_lint.sh	sh	entry	default	bash	-	auto
 tests/workable_items/test_intake_lint_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/workable_items/test_remint_branch_sweep.sh	sh	entry	default	bash	-	auto
