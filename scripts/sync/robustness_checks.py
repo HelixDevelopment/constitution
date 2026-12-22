@@ -3759,7 +3759,7 @@ def c_marker_read_status_class(box):
     nothing it would not do; --apply (the tree is clean, nothing else is in progress) clears it as
     'write-marker-cleared:unknown-left-nothing' and fast-forwards (exit 0). Control: invalid JSON reads the same."""
     big = json.loads(EARLIER.decode())
-    big["pad"] = "x" * 5000
+    big["pad"] = "x" * (1024 * 1024 + 16)  # over MARKER_READ_CAP (1 MiB since CON-537 round 5; it was 4096)
     for kind in ("too_large", "unreadable", "invalid_json"):
         for mode in ("--check", "--apply"):
             tag = f"marker_read.{kind}.{mode[2:]}"
@@ -3781,7 +3781,7 @@ def c_marker_read_status_class(box):
                     os.chmod(mp, 0)
                 ok(
                     tag + ".fixture_size",
-                    kind != "too_large" or os.path.getsize(mp) > 4096,
+                    kind != "too_large" or os.path.getsize(mp) > 1024 * 1024,
                 )
                 rc, _so, se, rep, _ = b.run(
                     mode, "--root", work, "--quiet", timeout=300
@@ -3808,6 +3808,45 @@ def c_marker_read_status_class(box):
                         b.git(work, "rev-parse", "HEAD")
                         == b.git(work, "rev-parse", "origin/main"),
                     )
+            except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
+                ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
+            finally:
+                b.cleanup()
+
+
+def c_marker_absent_target(box):
+    """CON-537 v2, R5-G: a marker whose target field is a well-formed id whose object is NOT in the repository. With no
+    hidden path (assume-unchanged / skip-worktree) the clean repository decides nothing: --apply clears it. With a
+    hidden path present the marker is kept (--check and --apply both), and the note NAMES the absent target."""
+    for kind in ("no_hidden", "hidden_present"):
+        for mode in ("--check", "--apply"):
+            tag = f"marker_absent_target.{kind}.{mode[2:]}"
+            b = Box(f"mat_{kind}_{mode[2:]}")
+            try:
+                r_url, r_seed = b.bare("HelixDevelopment", "mat")
+                work = b.clone(r_url, "mat")
+                b.commit(r_seed, "upstream moves")
+                mp = os.path.join(work, ".git", MARKER)
+                plant_file(mp, EARLIER)
+                if kind == "hidden_present":
+                    b.git(work, "update-index", "--skip-worktree", "README")
+                rc, _so, se, rep, _ = b.run(mode, "--root", work, "--quiet", timeout=300)
+                notes = all_notes(rep)
+                if kind == "no_hidden":
+                    ok(tag + ".not_blind", rc != 6, f"rc={rc} {se[-300:]}")
+                    if mode == "--apply":
+                        ok(tag + ".cleared", "write-marker-cleared:fast-forward-left-nothing" in notes, notes)
+                        ok(tag + ".marker_removed", not os.path.lexists(mp))
+                    else:
+                        ok(tag + ".noted", "write-marker-present:fast-forward-left-nothing" in notes, notes)
+                else:
+                    ok(tag + ".kept", "write-marker-kept:hidden-paths-of-fast-forward" in notes, notes)
+                    ok(
+                        tag + ".names_target",
+                        ("write-marker-kept:target-object-absent:" + "0" * 40) in notes,
+                        notes,
+                    )
+                    ok(tag + ".marker_present", os.path.lexists(mp))
             except Exception as e:  # noqa: BLE001 - a fixture that raises must be a recorded FAIL, never a pass or a crash
                 ok(tag + ".fixture", False, f"{type(e).__name__}: {e}")
             finally:
@@ -5119,6 +5158,7 @@ CHECKS = [
     ("run_lock", c_run_lock_common),
     ("write_race", c_write_time_lock_race),
     ("marker_read", c_marker_read_status_class),
+    ("marker_absent_target", c_marker_absent_target),
     ("wt_only", c_work_tree_only_half_write),
     ("wt_target", c_worktree_target_content_half_write),
     # review round 11

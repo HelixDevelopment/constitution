@@ -141,6 +141,8 @@ GD_MOVES = {
     GD_INTERRUPTED: (),
 }
 MARKER_WRITTEN, MARKER_EXISTS, MARKER_UNWRITABLE = "written", "exists", "unwritable"
+MARKER_READ_CAP = 1024 * 1024  # a marker is read whole up to this size (it holds the pre_hidden list, below)
+PRE_HIDDEN_MARKER_MAX = 200000  # most bytes of the pre_hidden list a marker records; more: recorded as unknown
 TOKEN_REFUSALS = ("no-write-token", "write-token-stale", "write-marker-not-ours")
 # Lock files a killed write may leave (checked and listed in the report, never removed by the engine)
 # The lock files git itself takes for each engine write (review round 9, RV8-1; ground truth: git 2.53, strace of
@@ -195,6 +197,15 @@ STATUS_ARGS = [
     "--porcelain=v1",
     "--ignore-submodules=all",
     "--untracked-files=normal",
+]
+# The ONE shape that lists the TRACKED paths whose work-tree state differs (CON-537): NUL-separated (-z: no C-quoting
+# of a name with a space, a quote or a non-ASCII byte) and with git itself dropping untracked paths.
+CHANGED_ARGS = [
+    "status",
+    "--porcelain=v1",
+    "-z",
+    "--ignore-submodules=all",
+    "--untracked-files=no",
 ]
 
 
@@ -255,6 +266,7 @@ def check_object_names(sub, rest):
         ) or rest in (
             ["--show-toplevel"],
             ["--path-format=absolute", "--git-common-dir"],
+            ["--path-format=absolute", "--git-path", "info/sparse-checkout"],  # sparse_in_force (CON-537 S2b)
             [
                 "--absolute-git-dir",
                 "--path-format=absolute",
@@ -309,6 +321,18 @@ def check_object_names(sub, rest):
         raise GitRefused(
             "ls-tree: only -r -z [--name-only --full-tree] HEAD|<id>^{commit}"
         )
+    if sub == "cat-file":
+        # CON-537 round 2: ONLY the blob as git would write it to the work tree (smudge, eol, ident), named by its
+        # bare object id; the path is only the attribute lookup key
+        if (
+            len(rest) == 3
+            and rest[0] == "--filters"
+            and rest[1].startswith("--path=")
+            and len(rest[1]) > len("--path=")
+            and SHA_RE.fullmatch(rest[2])
+        ):
+            return
+        raise GitRefused("cat-file: only --filters --path=<path> <blob id>")
     if sub == "for-each-ref":
         if (
             len(rest) == 4
@@ -329,18 +353,21 @@ def check_object_names(sub, rest):
     ):  # review round 13 (RV12-5): the two shapes the engine uses, nothing else
         if rest in (
             ["-s", "-z"],
+            ["-v", "-z"],
             ["-z", "--others", "--ignored", "--exclude-standard"],
         ):
             return
         raise GitRefused(
-            "ls-files: only -s -z, or -z --others --ignored --exclude-standard"
+            "ls-files: only -s -z, -v -z, or -z --others --ignored --exclude-standard"
         )
     if (
         sub == "status"
     ):  # the engine's one shape; bare 'status' (no option, no path) stays for the runner tests
-        if rest in (STATUS_ARGS[1:], []):
+        if rest in (STATUS_ARGS[1:], CHANGED_ARGS[1:], []):
             return
-        raise GitRefused("status: only " + " ".join(STATUS_ARGS))
+        raise GitRefused(
+            "status: only " + " ".join(STATUS_ARGS) + " or " + " ".join(CHANGED_ARGS)
+        )
 
 
 def git_argv(git_bin, repo, args):
@@ -363,6 +390,7 @@ READ_SUBCOMMANDS = {
     "remote",
     "config",
     "symbolic-ref",
+    "cat-file",
 }
 WRITE_SUBCOMMANDS = {"fetch", "merge", "checkout", "add"}
 FORBIDDEN_TOKENS = {
@@ -437,6 +465,11 @@ def check_git_args(args):
     for a in args:
         if not isinstance(a, str) or "\n" in a or "\0" in a:
             raise GitRefused("non-string or control character in argument")
+    if args[0] == "--attr-source":  # CON-537 S2b: the attributes of one named commit, for the one cat-file shape only
+        if len(args) < 4 or args[2] != "cat-file" or not (SHA_RE.fullmatch(args[1]) or _exact_obj(args[1])):
+            raise GitRefused("--attr-source must be: --attr-source <id>[^{commit}] cat-file --filters --path=<p> <blob id>")
+        check_git_args(list(args[2:]))
+        return tuple(args)
     if args[0] == "fetch":  # exactly one of the two engine-owned shapes, nothing else
         rest = list(args[1:])
         remote = (
@@ -492,7 +525,9 @@ def check_git_args(args):
         # RV5-7): -z --get-regexp PATTERN, and --file .gitmodules -z --get-regexp PATTERN (that one file only)
         if (
             not (rest and rest[0] in ("--get", "--get-regexp"))
+            and rest != ["--type=bool", "--get", "core.sparseCheckout"]  # sparse_in_force (CON-537 S2b)
             and not (len(rest) == 3 and rest[:2] == ["-z", "--get-regexp"])
+            and not (len(rest) == 4 and rest[:3] == ["-z", "--type=bool", "--get-regexp"])  # config_class_map (CON-537 exit-0 S1)
             and not (
                 len(rest) == 5
                 and rest[:4] == ["--file", ".gitmodules", "-z", "--get-regexp"]
@@ -800,7 +835,8 @@ def proc_run_git(git_bin, repo, args, env, limit, level=1):
             err[nl + 1 :] if nl != -1 else bytearray()
         )
     rc = p.returncode
-    o, e = out.decode("utf-8", "replace"), err.decode("utf-8", "replace")
+    o, e = RawText(out.decode("utf-8", "replace")), err.decode("utf-8", "replace")
+    o.raw = bytes(out)
     if rc < 0:
         return "signal", -rc, o, e
     return "exit", rc, o, e
@@ -938,6 +974,14 @@ def git_env(base=None):
     env.update(OBJECT_VISIBILITY_PIN)
     env.update(PATH_LITERAL_PIN)
     return env
+
+
+class RawText(str):
+    """git's standard output as text (a byte that is not valid UTF-8 shows as U+FFFD) that REMEMBERS the exact bytes in
+    ``raw``. Text is for reading; every decision about a NAME or a CONTENT is made on ``raw`` (CON-537 round 3: a
+    decoded name cannot be rebuilt, two different non-UTF-8 names decode to one string)."""
+
+    raw = b""
 
 
 class GitResult:
@@ -1195,9 +1239,11 @@ def count_range(r, repo, a, b):
     return int(parts[0]), int(parts[1])
 
 
-def commit_present(r, repo, sha):
-    """True / False (rev-parse --verify -q exits 0 / 1), or None when it gave no answer (recorded)."""
-    res = r.run(repo, ["rev-parse", "--verify", "-q", obj(sha)], ok=(0, 1), want=SHA_RE)
+def commit_present(r, repo, sha, final=False):
+    """True / False (rev-parse --verify -q exits 0 / 1), or None when it gave no answer (recorded). ``final``: a read
+    of the state a write left (the settle decision, the next run's note) runs after a stop signal and past the run
+    deadline too (CON-537 v2 fix round 2, RG-1)."""
+    res = r.run(repo, ["rev-parse", "--verify", "-q", obj(sha)], ok=(0, 1), want=SHA_RE, final=final)
     return (res.rc == 0) if res.answered else None
 
 
@@ -1239,6 +1285,10 @@ KIND_OF_MODE = (
     (stat.S_ISCHR, "char-device"),
     (stat.S_ISBLK, "block-device"),
 )
+FS_BLOB_CAP = 1 << 30  # fs_blob_sha hashes no file larger than this (time bound; a larger one is not comparable)
+BLOB_TEXT_CAP = 64 * 1024 * 1024  # largest work-tree file compared as text against git's own materialisation
+RENDER_INPUTS_RE = r"^(filter\..*|core\.(autocrlf|eol|attributesfile))$"  # settings that change what cat-file --filters renders
+BLOB_COMPARE_MAX = 64  # most 'cat-file --filters' calls one compare makes; more is undecidable (not settled)
 READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC
 
 
@@ -1300,6 +1350,64 @@ def fs_read(path, cap):
         os.close(fd)
     data = b"".join(chunks)
     return ("too-large", b"") if len(data) > cap else ("ok", data)
+
+
+def fs_blob_sha(path, hexlen):
+    """(status, id) of the work-tree path ``path`` as a git BLOB object name, computed here (the object format's own
+    header; the algorithm follows ``hexlen``, the length of the ids git itself printed for this repository: 40 ->
+    sha1, 64 -> sha256). status is 'ok' (id is the name), 'absent', 'unreadable', or 'not-regular:<kind>'
+    (a directory, FIFO, socket or device is never opened), or 'too-large'. A symlink hashes its link text (git's own rule), taken
+    as raw bytes (``path`` may be str or bytes), so a non-UTF-8 target neither raises nor changes. A regular file is opened with READ_FLAGS and
+    checked again with fstat on the open descriptor; one that changed size while it was read is 'unreadable'.
+    Deliberately no git call (the closed subcommand allow-list has no hash-object) and no builtin open: a FIFO
+    would block it for ever (CON-537, review sync_up F1). The digests are identity compares against git's own
+    addressing scheme, never a security primitive (usedforsecurity=False says so, for both digests). A regular file
+    larger than FS_BLOB_CAP is 'too-large': it is not hashed (a bound on time, never on memory) and so is not
+    comparable."""
+    if hexlen == 40:
+        h = hashlib.sha1(usedforsecurity=False)
+    elif hexlen == 64:
+        h = hashlib.sha256(usedforsecurity=False)
+    else:
+        return "unreadable", ""
+    k = path_kind(path)
+    if k == "symlink":
+        try:
+            data = os.fsencode(os.readlink(path))
+        except OSError:
+            return "unreadable", ""
+        h.update(b"blob %d\0" % len(data))
+        h.update(data)
+        return "ok", h.hexdigest()
+    if k != "regular":
+        return (k if k in ("absent", "unreadable") else "not-regular:" + k), ""
+    try:
+        fd = os.open(path, READ_FLAGS)
+    except (FileNotFoundError, NotADirectoryError):
+        return "absent", ""
+    except OSError:
+        return "unreadable", ""
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            return "not-regular:" + kind_of_mode(st.st_mode), ""
+        if st.st_size > FS_BLOB_CAP:
+            return "too-large", ""
+        h.update(b"blob %d\0" % st.st_size)
+        n = 0
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            n += len(chunk)
+            h.update(chunk)
+    except OSError:
+        return "unreadable", ""
+    finally:
+        os.close(fd)
+    if n != st.st_size:
+        return "unreadable", ""
+    return "ok", h.hexdigest()
 
 
 def fs_create_excl(path, data):
@@ -1499,7 +1607,27 @@ def probe_child(r, path):
     return "repo"
 
 
+def names_collide(out):
+    """True when two different names in the NUL-separated listing ``out`` ('ls-files -s -z' or 'ls-tree -r -z') decode
+    to one string (two names that differ only in bytes that are not valid UTF-8): a dict keyed by the decoded name
+    would then hold one entry for two paths (CON-537 round 4, N2, the decoded-names class). A plain string cannot
+    be told (no bytes): False."""
+    if not isinstance(out, RawText):
+        return False
+    seen = {}
+    for rec in out.raw.split(b"\0"):
+        raw_name = rec.partition(b"\t")[2]
+        if not raw_name:
+            continue
+        key = raw_name.decode("utf-8", "replace")
+        if seen.setdefault(key, raw_name) != raw_name:
+            return True
+    return False
+
+
 def parse_ls_tree(out):
+    if names_collide(out):
+        return None
     res = {}
     for x in out.split("\0"):
         if not x:
@@ -1515,7 +1643,7 @@ def index_gitlinks(r, repo, final=False, raw=None):
     """{path: sha} of the gitlinks recorded in the index, or None when git gave no answer (recorded). ``raw``, a
     list, receives the whole 'ls-files -s -z' output (write_settled compares it after a failed write)."""
     res = r.run(repo, ["ls-files", "-s", "-z"], ok=(0,), final=final)
-    if not res.answered:
+    if not res.answered or names_collide(res.out):
         return None
     if raw is not None:
         raw.append(res.out)
@@ -1596,7 +1724,7 @@ def read_marker(gitdir):
     path = marker_path(gitdir)
     if not path:
         return None
-    status, data = fs_read(path, 4096)
+    status, data = fs_read(path, MARKER_READ_CAP)
     if status == "absent" or status.startswith(
         "not-regular:"
     ):  # not a marker: in_progress reports it (RV8-2/4)
@@ -1620,7 +1748,7 @@ def marker_write_id(gitdir):
     if not path:
         return None
     status, data = fs_read(
-        path, 4096
+        path, MARKER_READ_CAP
     )  # never blocks (RV8-2): a FIFO here is "not ours", never waited on
     if status != "ok":
         return None
@@ -1631,7 +1759,41 @@ def marker_write_id(gitdir):
     return wid if isinstance(wid, str) and wid else None
 
 
-def write_marker(gitdir, op, target, run_id, write_id=""):
+def marker_target(gitdir):
+    """The target id recorded in ``gitdir``'s marker, read now; None when there is no marker, it cannot be read, or
+    the value is not an object id (CON-537 round 4: the next run's hidden-path decision names the write's target)."""
+    path = marker_path(gitdir)
+    if not path:
+        return None
+    status, data = fs_read(path, MARKER_READ_CAP)
+    if status != "ok":
+        return None
+    try:
+        tgt = json.loads(data.decode("utf-8", "replace")).get("target")
+    except (ValueError, AttributeError):
+        return None
+    return tgt if isinstance(tgt, str) and SHA_RE.fullmatch(tgt) else None
+
+
+def marker_pre_hidden(gitdir):
+    """The hidden paths (and their kind) that were present before the write, as the marker recorded them
+    (decode_pre_hidden); None when there is no marker, it cannot be read, or it recorded nothing (an older marker, a stage-pin,
+    a list over PRE_HIDDEN_MARKER_MAX): 'unknown', which the one decision reads as 'a hidden path that is gone was
+    there' (blamed)."""
+    path = marker_path(gitdir)
+    if not path:
+        return None
+    status, data = fs_read(path, MARKER_READ_CAP)
+    if status != "ok":
+        return None
+    try:
+        enc = json.loads(data.decode("utf-8", "replace")).get("pre_hidden")
+    except (ValueError, AttributeError):
+        return None
+    return decode_pre_hidden(enc)
+
+
+def write_marker(gitdir, op, target, run_id, write_id="", pre_hidden=None):
     """CREATE the write-in-progress marker, exclusively (review round 8, RV7-1): MARKER_WRITTEN; MARKER_EXISTS when
     a marker (or anything else) is already at its path, which is never opened, overwritten or removed; or
     MARKER_UNWRITABLE. Only a file this call created is removed again when it cannot be written (a half marker
@@ -1647,6 +1809,7 @@ def write_marker(gitdir, op, target, run_id, write_id=""):
                 "target": target,
                 "run_id": run_id,
                 "write_id": write_id,
+                "pre_hidden": pre_hidden,
                 "started": now_utc(),
             }
         ).encode(),
@@ -1692,7 +1855,7 @@ def gitdir_write_block(r, gitdir):
     return None
 
 
-def begin_write(r, gitdir, op, target, final=False):
+def begin_write(r, gitdir, op, target, final=False, pre_hidden=None):
     """The ONE way a write gets its marker (review round 8, RV7-1). Returns (token, None) when the marker was
     created for this write, else (None, why): why None means run() refuses the write right now (a stop signal, the
     deadline; it then reports the refusal itself); 'blocked:...' means the git dir must not receive this write."""
@@ -1704,7 +1867,7 @@ def begin_write(r, gitdir, op, target, final=False):
     with r.lock:
         r.writes += 1
         write_id = f"{r.run_id}:{os.getpid()}:{r.writes}"
-    got = write_marker(gitdir, op, target, r.run_id, write_id)
+    got = write_marker(gitdir, op, target, r.run_id, write_id, pre_hidden)
     if got == MARKER_EXISTS:
         return None, "blocked:write-marker-present"
     if got != MARKER_WRITTEN:
@@ -1754,88 +1917,1196 @@ def locks_left(gitdir, branch, common=None, git_sub=None):
     ]
 
 
-def work_tree_blob_sha(root, rel, hexlen):
-    """The git blob object name of the work-tree path ``rel`` under ``root``, computed here with hashlib (the object
-    format's own header), or None when the path cannot be read. Deliberately no git call: the closed subcommand
-    allow-list has no hash-object and no diff, and this compare must not widen it (CON-537)."""
-    full = os.path.join(root, rel)
-    # The algorithm is GIT'S OWN object format (the caller passes the hex length of the ids git itself reported for
-    # this repository), so the digest can be compared with the blob id 'git ls-tree' printed; this is an identity
-    # compare against git's addressing scheme, never a security primitive (usedforsecurity=False says so).
-    h = hashlib.new("sha256" if hexlen == 64 else "sha1", usedforsecurity=False)
+def changed_tracked_records(out):
+    """The records of ``git status --porcelain=v1 -z`` output (CHANGED_ARGS) as (XY, path) pairs: records 'XY <path>'
+    separated by NUL; a rename or copy entry ('R' or 'C' in X or Y) is followed by one more field, the SOURCE name,
+    which is not a record. Returns (records, clean): clean is False when a path cannot be rebuilt (U+FFFD, the
+    decoder's mark for a byte that is not valid text) or a record is not 'XY <path>'."""
+    fields = out.split("\0")
+    if fields and fields[-1] == "":
+        fields.pop()
+    recs, clean, i = [], True, 0
+    while i < len(fields):
+        f = fields[i]
+        i += 1
+        if len(f) < 4 or f[2] != " ":
+            clean = False
+            continue
+        if f[0] in "RC" or f[1] in "RC":
+            i += 1  # the source name of a rename or copy
+        if "\ufffd" in f[3:]:
+            clean = False
+            continue
+        recs.append((f[:2], f[3:]))
+    return recs, clean
+
+
+def changed_tracked_paths(out):
+    """The paths of changed_tracked_records (the same clean flag)."""
+    recs, clean = changed_tracked_records(out)
+    return [p for _, p in recs], clean
+
+
+def raw_text(text):
+    """(bytes, lossy) of a git output: the exact bytes when ``text`` is a RawText (what the runner returns), else the
+    UTF-8 bytes of a plain string, ``lossy`` when that string holds U+FFFD (a decoded byte that is not valid UTF-8: the
+    original is gone, so nothing can be decided from it)."""
+    if isinstance(text, RawText):
+        return text.raw, False
+    return text.encode("utf-8", "surrogateescape"), "\ufffd" in text
+
+
+def tree_entries(raw, gitlinks=False):
+    """{path (bytes): (mode, object id)} of 'git ls-tree -r -z' output as bytes: blobs only (a gitlink is outside the
+    compare), or, with ``gitlinks`` (CON-537 exit-0 S1), the gitlinks ('commit' entries) too."""
+    ents = {}
+    for rec in raw.split(b"\0"):
+        meta, _, path = rec.partition(b"\t")
+        bits = meta.split()
+        if len(bits) == 3 and bits[1] == b"blob" and path:
+            ents[path] = (bits[0].decode("ascii", "replace"), bits[2].decode("ascii", "replace"))
+        elif gitlinks and len(bits) == 3 and bits[1] == b"commit" and path:
+            mode, oid = bits[0].decode("ascii", "replace"), bits[2].decode("ascii", "replace")
+            ents[path] = (mode, oid)
+    return ents
+
+
+def tree_blob_ids(raw):
+    """{path (bytes): blob id} of 'git ls-tree -r -z' output as bytes: blobs only (a gitlink is outside the compare)."""
+    return dict((p, e[1]) for p, e in tree_entries(raw).items())
+
+
+def index_blob_map(raw):
+    """{path (bytes): (mode, blob id)} of 'git ls-files -s -z' output as bytes (the entries as they are, stage included)."""
+    ent = {}
+    for rec in raw.split(b"\0"):
+        meta, _, path = rec.partition(b"\t")
+        bits = meta.split()
+        if len(bits) == 3 and path:
+            ent[path] = (bits[0].decode("ascii", "replace"), bits[1].decode("ascii", "replace"))
+    return ent
+
+
+PATH_CLASSES = "afxldou"  # a absent, f regular file, x executable file, l symlink, d directory, o other, u unreadable
+
+
+def fs_path_class(path):
+    """One letter for what is at ``path`` now (``PATH_CLASSES``), from ONE lstat: the kind and, for a regular file,
+    whether its owner-execute bit is set (git records 100755 for it, 100644 otherwise)."""
     try:
-        if os.path.islink(full):
-            data = os.readlink(full).encode()
-            h.update(b"blob %d\0" % len(data))
-            h.update(data)
-        else:
-            h.update(b"blob %d\0" % os.path.getsize(full))
-            with open(full, "rb") as f:
-                for chunk in iter(lambda: f.read(1 << 20), b""):
-                    h.update(chunk)
+        st = os.lstat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return "a"
     except OSError:
+        return "u"
+    k = kind_of_mode(st.st_mode)
+    if k == "regular":
+        return "x" if st.st_mode & stat.S_IXUSR else "f"
+    return {"symlink": "l", "dir": "d"}.get(k, "o")
+
+
+def mode_class(mode):
+    """The path class a git file mode names: 100644 f, 100755 x, 120000 l; None for any other mode (not compared)."""
+    return {"100644": "f", "100755": "x", "120000": "l"}.get(mode)
+
+
+SNAPSHOT_MAX = 200000  # most affected paths a pre-write snapshot takes; more: the snapshot is unavailable (CON-537 exit-0 S1)
+RACY_WINDOW_NS = 2 * 10**9  # a pre-write leaf younger than this (newer of mtime and ctime) is racy: identity cannot be trusted
+CLASS_MAP_KEYS_RE = r"^core\.(filemode|symlinks)$"  # the two settings that change what a mode or a link means to git
+
+
+def entry_class(mode, cmap):
+    """The path class a git entry mode names under the class map ``cmap`` = (core.fileMode, core.symlinks): 100644 f,
+    100755 x, 120000 l, 160000 g (gitlink); None for any other mode. fileMode false: x is read as f (git does not
+    track the bit); symlinks false: l is read as f (git writes a link as a regular file)."""
+    c = {"100644": "f", "100755": "x", "120000": "l", "160000": "g"}.get(mode)
+    if c == "x" and not cmap[0]:
+        c = "f"
+    if c == "l" and not cmap[1]:
+        c = "f"
+    return c
+
+
+def config_class_map(r, repo):
+    """(core.fileMode, core.symlinks) as git reads them (git's own boolean rules, ``--type=bool``; an unset key is true,
+    git's default); None when the read does not answer (an invalid value included): the mapping is then unknown and
+    no default is safe both ways."""
+    res = r.run(repo.abspath, ["config", "-z", "--type=bool", "--get-regexp", CLASS_MAP_KEYS_RE], ok=(0, 1), final=False)
+    if not res.answered:
         return None
-    return h.hexdigest()
+    vals = {"core.filemode": True, "core.symlinks": True}
+    for rec in res.out.split("\0"):
+        k, _, v = rec.partition("\n")
+        if k in vals:
+            if v.strip() not in ("true", "false"):
+                return None
+            vals[k] = v.strip() == "true"
+    return (vals["core.filemode"], vals["core.symlinks"])
 
 
-def work_tree_left_target_content(r, repo, target):
-    """True when the failed write left a TRACKED work-tree path holding the TARGET tree's content (CON-537). HEAD
-    and the index are unchanged (the caller proved it), so a path that differs from the index was changed after the
-    pre-write read; when what it now holds is byte-for-byte the write's target, the write wrote it (write-left-
-    changes). Content equal to neither is a user's edit and is NOT blamed (the autostash race): an UNTRACKED path is
-    never blamed either, a user creates those too. A read that does not answer is NOT settled (the engine's rule).
-    Two reads and a local hash: nothing is written, and this runs only for a write git answered with a failure."""
-    st = r.run(repo.abspath, STATUS_ARGS, ok=(0,), final=True)
+def affected_paths(index_map, tree_ents, cmap):
+    """Sorted paths (bytes) whose pre-write index entry and target tree entry differ: the class under ``cmap`` (an
+    unknown mode compares as its own text), the object, or one side missing. A mode difference git does not track
+    (core.fileMode false) does not put a path here. ``index_map`` is index_blob_map's, ``tree_ents`` tree_entries'
+    with gitlinks."""
+    def key(ent):
+        return None if ent is None else (entry_class(ent[0], cmap) or ent[0], ent[1])
+    return sorted(p for p in set(index_map) | set(tree_ents) if key(index_map.get(p)) != key(tree_ents.get(p)))
+
+
+def now_ns():
+    """Wall-clock nanoseconds since the epoch from ``datetime`` (never time.time: the gate's check b)."""
+    d = datetime.datetime.now(datetime.timezone.utc)  # noqa: UP017 -- the gate allow-lists datetime.timezone.utc by name
+    return int(d.timestamp()) * 10**9 + d.microsecond * 1000
+
+
+def pre_age_ns(mtime_ns, ctime_ns, now):
+    """Age of a leaf before the write: ``now`` minus the newer of its mtime and ctime. Negative (a future stamp) is
+    possible and counts as young (``is_racy``). ctime enters ONLY here, never the identity."""
+    return now - max(mtime_ns, ctime_ns)
+
+
+def is_racy(age_ns):
+    return age_ns < RACY_WINDOW_NS
+
+
+def timestamps_usable(mtime_ns, ctime_ns):
+    """False for a zero or negative stamp (a file system that keeps none): identity is then unreliable."""
+    return mtime_ns > 0 and ctime_ns > 0
+
+
+def fs_identity(st):
+    """(kind, ino, mtime_ns, size, mode) of an lstat result: the identity of a leaf. ctime is not part of it (a
+    metadata-only touch moves only ctime; the leaf is still the old one)."""
+    return (kind_of_mode(st.st_mode), st.st_ino, st.st_mtime_ns, st.st_size, st.st_mode)
+
+
+def fs_snapshot_path(abs_repo, rel):
+    """One path read by a NO-FOLLOW walk of its parents and ONE lstat of the leaf (bytes names). {"q": parent chain,
+    "leaf": identity tuple | "absent" | "unreadable" | "blocked", "ctime_ns": int | None}. ``q``: real (every parent
+    a real directory), symlink / nondir (a parent is one: the leaf is never read through it, leaf "blocked"),
+    missing (a parent is absent, leaf "absent"), unreadable (a parent cannot be read, leaf "blocked")."""
+    cur = abs_repo
+    parts = [x for x in rel.split(b"/") if x]
+    for comp in parts[:-1]:
+        cur = os.path.join(cur, comp)
+        try:
+            st = os.lstat(cur)
+        except (FileNotFoundError, NotADirectoryError):
+            return {"q": "missing", "leaf": "absent", "ctime_ns": None}
+        except OSError:
+            return {"q": "unreadable", "leaf": "blocked", "ctime_ns": None}
+        k = kind_of_mode(st.st_mode)
+        if k != "dir":
+            return {"q": "symlink" if k == "symlink" else "nondir", "leaf": "blocked", "ctime_ns": None}
+    try:
+        st = os.lstat(os.path.join(cur, parts[-1]) if parts else cur)
+    except (FileNotFoundError, NotADirectoryError):
+        return {"q": "real", "leaf": "absent", "ctime_ns": None}
+    except OSError:
+        return {"q": "real", "leaf": "unreadable", "ctime_ns": None}
+    return {"q": "real", "leaf": fs_identity(st), "ctime_ns": st.st_ctime_ns}
+
+
+def snapshot_before_write(r, repo, pre_index_raw, target):
+    """The pre-write snapshot (CON-537 exit-0 S1; verdict-neutral only while its reads answer: nothing reads the snapshot yet, but a read that gets no answer stops the write, so an APPLIED run becomes BLIND with no write): {"map", "now_ns",
+    "affected" (the sorted paths that differ), "paths": {path: fs_snapshot_path + age_ns, racy, usable}} for every
+    affected path that is in the pre-write index. None (unavailable) when the class map or the target tree cannot be
+    read, a name cannot be rebuilt, or more than SNAPSHOT_MAX affected paths are present in the pre-write index."""
+    cmap = config_class_map(r, repo)
+    raw = read_target_tree(r, repo, target)
+    if cmap is None or raw is None:
+        return None
+    if isinstance(pre_index_raw, bytes):
+        idx_raw, lossy = pre_index_raw, False
+    else:
+        idx_raw, lossy = raw_text(pre_index_raw)
+    if lossy:
+        return None
+    index_map = index_blob_map(idx_raw)
+    affected = affected_paths(index_map, tree_entries(raw, gitlinks=True), cmap)
+    present = [p for p in affected if p in index_map]
+    if len(present) > SNAPSHOT_MAX:
+        return None
+    now = now_ns()
+    abs_b = os.fsencode(repo.abspath)
+    paths = {}
+    for p in present:
+        s = fs_snapshot_path(abs_b, p)
+        leaf = s["leaf"]
+        if isinstance(leaf, tuple):
+            s["usable"] = timestamps_usable(leaf[2], s["ctime_ns"])
+            s["age_ns"] = pre_age_ns(leaf[2], s["ctime_ns"], now)
+            s["racy"] = is_racy(s["age_ns"])
+        paths[p] = s
+    return {"map": cmap, "now_ns": now, "affected": affected, "paths": paths}
+
+
+def hidden_present_before(r, repo, tags_out=None):
+    """{path (bytes): class letter} of the assume-unchanged / skip-worktree paths that are PRESENT in the work tree now
+    (the class is ``fs_path_class``: what the path was before the write, so a mode or type change by the write can be
+    told from a user's); None when that cannot be told (the read does not answer, or a name cannot be rebuilt). Read
+    right before a write (CON-537 round 4, N1): after a failed write, a hidden path the target changes and that is gone
+    is the write's only when it was there before; a sparse-checkout path that was never there is not."""
+    hidden = hidden_index_paths(r, repo, final=False)
+    if hidden is None:
+        return None
+    if tags_out is not None:
+        tags_out.append(dict(hidden))  # CON-537 S2b: every tag, absent paths included (D1 reads the pre-write tag)
+    abs_b = os.fsencode(repo.abspath)
+    pre = {}
+    for p in hidden:
+        c = fs_path_class(os.path.join(abs_b, p))
+        if c != "a":
+            pre[p] = c
+    return pre
+
+
+def encode_pre_hidden(pre):
+    """The marker's form of ``hidden_present_before``'s answer: a sorted list of [hex name, class]; None when ``pre``
+    is None (unknown) or the list is longer than PRE_HIDDEN_MARKER_MAX bytes (then it is unknown for the
+    decision too: write_git decides on decode_pre_hidden(encode_pre_hidden(...)), so the immediate decision and the
+    next run read exactly the same facts)."""
+    if pre is None:
+        return None
+    enc = [[p.hex(), c] for p, c in sorted(pre.items())]
+    if len(json.dumps(enc)) > PRE_HIDDEN_MARKER_MAX:
+        return None
+    return enc
+
+
+def decode_pre_hidden(enc):
+    """The dict ``encode_pre_hidden`` made; None (unknown) for anything that is not exactly that form."""
+    if not isinstance(enc, list):
+        return None
+    pre = {}
+    for ent in enc:
+        if not (isinstance(ent, list) and len(ent) == 2 and isinstance(ent[0], str) and ent[1] in PATH_CLASSES):
+            return None
+        try:
+            pre[bytes.fromhex(ent[0])] = ent[1]
+        except ValueError:
+            return None
+    return pre
+
+
+def hidden_index_paths(r, repo, final=True):
+    """{path (bytes): tag (bytes)} of the index entries that carry assume-unchanged (a lower-case tag) or skip-worktree
+    (S) ('git ls-files -v -z'): git status does not show a change of those paths. None when the read does not answer or
+    a name cannot be rebuilt."""
+    res = r.run(repo.abspath, ["ls-files", "-v", "-z"], ok=(0,), final=final)
+    if not res.answered:
+        return None
+    raw, lossy = raw_text(res.out)
+    if lossy:
+        return None
+    hidden = {}
+    for rec in raw.split(b"\0"):
+        if len(rec) > 2 and rec[1:2] == b" " and (rec[:1].islower() or rec[:1] == b"S"):
+            hidden[rec[2:]] = rec[:1]
+    return hidden
+
+
+SPARSE_PATTERNS_CAP = 16 * 1024 * 1024  # a patterns file larger than this is not read: sparse state cannot be told
+
+
+def sparse_in_force(r, repo):
+    """True when sparse checkout is IN FORCE in this repository's own work tree, as git decides it: core.sparseCheckout
+    is true by git's boolean rules AND the patterns file git loads (``rev-parse --git-path info/sparse-checkout``, so a
+    linked worktree gets its own) is a readable regular file (an EMPTY file counts: git loaded an empty list). False when
+    it is off, or on without a readable patterns file (git then keeps a hand-set skip-worktree bit and WRITES the path:
+    design review con537_s2b_dn F2). None when it cannot be told (a read that does not answer, an invalid value, an
+    unreadable size). Read-only."""
+    c = r.run(repo.abspath, ["config", "--type=bool", "--get", "core.sparseCheckout"], ok=(0, 1), final=True)
+    if not c.answered:
+        return None
+    if c.rc == 1 or c.out.strip() != "true":
+        return False
+    g = r.run(repo.abspath, ["rev-parse", "--path-format=absolute", "--git-path", "info/sparse-checkout"], ok=(0,), final=True)
+    if not g.answered:
+        return None
+    path = g.out.strip()
+    if not path.startswith("/"):
+        return None
+    status, _data = fs_read(path, SPARSE_PATTERNS_CAP)
+    if status == "ok":
+        return True
+    return None if status == "too-large" else False
+
+
+def h_effective(hidden, p, forced):
+    """The ``H`` dimension of the decision table for path ``p`` (bytes) from the POST-write index tags ``hidden``
+    (hidden_index_paths: {path: tag}, None = the read did not answer) and ``forced`` (sparse_in_force). skip-worktree only
+    when the tag is S AND sparse patterns are in force: otherwise git keeps a migrated bit and still writes the path, so
+    an absent file is not 'hidden' (design review con537_s2b_dn F1/F2). Any lower-case tag (assume-unchanged, also the
+    combined 's') is assume-unchanged."""
+    if hidden is None:
+        return "unknown"
+    tag = hidden.get(p)
+    if tag is None:
+        return "normal"
+    if tag == b"S":
+        return "skip-worktree" if forced is True else "unknown"
+    return "assume-unchanged"
+
+
+def ignorecase_folds(r, repo):
+    """False only when core.ignorecase is unset (git's default: names are exact) or one of the spellings of 'false' that
+    git itself reads as false. Every other answer (true, yes, on, 1, 2, a valueless key, an empty value, a spelling this
+    code does not know) and every read that does not answer is 'folds': names that fold together cannot be told apart
+    by the path alone. git's own boolean rules are not re-implemented, so an unknown spelling is never read as false."""
+    ic = r.run(repo.abspath, ["config", "--get", "core.ignorecase"], ok=(0, 1), final=True)
+    if not ic.answered:
+        return True
+    if ic.rc == 1:
+        return False
+    return ic.out.strip().lower() not in ("false", "no", "off", "0")
+
+
+def render_inputs_configured(r, repo):
+    """True when a setting that CHANGES what 'git cat-file --filters' renders, or runs a program to render it, is in
+    force (any scope: system, global, repository, worktree), by its EFFECTIVE value (the last one wins; CON-537 round
+    4, N3): core.autocrlf is 'false' or 'input' (spellings of false and input never convert on checkout) -> nothing; any
+    other value, a valueless key or an unknown spelling -> configured; core.eol 'lf' -> nothing, any other value ->
+    configured; core.attributesFile with any value -> configured (the file may name filters or eol rules); filter.<d>.smudge
+    or filter.<d>.process -> configured (the compare would RUN the program, which may not be deterministic; stated cost:
+    a driver that no attribute applies to the path, as git-lfs installs globally, is blamed too, because telling needs the
+    attribute files, which are not all read); other filter.<d>.* keys (clean, required, ...) render nothing. A read that
+    does not answer counts as configured: the compare then does not render (undecidable, blamed). Not read (stated limit):
+    attribute files outside the work tree ($GIT_DIR/info/attributes, the XDG and system attribute files)."""
+    res = r.run(repo.abspath, ["config", "-z", "--get-regexp", RENDER_INPUTS_RE], ok=(0, 1), final=True)
+    if not res.answered:
+        return True
+    if res.rc == 1:
+        return False
+    last = {}
+    for line in res.out.split("\0"):  # -z: 'key NL value NUL'; a value may hold a newline (CON-537 round 5, R4-I)
+        key, has_value, value = line.partition("\n")
+        if not key:
+            continue
+        if key.startswith("filter."):
+            if key.endswith((".smudge", ".process")):
+                return True
+        elif key in ("core.autocrlf", "core.eol", "core.attributesfile"):
+            last[key] = value.strip().lower() if has_value else None
+    if "core.attributesfile" in last:
+        return True
+    if "core.autocrlf" in last and last["core.autocrlf"] not in ("false", "no", "off", "0", "input"):
+        return True
+    return "core.eol" in last and last["core.eol"] != "lf"
+
+
+def attribute_file_unaccounted(abs_b, p, index, blobs):
+    """True when a .gitattributes in the directory of ``p`` or above it is neither an index entry nor a path of the
+    target (a file the user created: untracked, so no status read lists it) or cannot be looked at."""
+    d = p
+    while True:
+        d = os.path.dirname(d)
+        ga = os.path.join(d, b".gitattributes") if d else b".gitattributes"
+        if ga not in index and ga not in blobs and path_kind(os.path.join(abs_b, ga)) != "absent":
+            return True
+        if not d:
+            return False
+
+
+def blob_relation(r, repo, p, blob, budget):
+    """How the work-tree file at ``p`` (bytes) relates to the blob ``blob`` as git would write it to the work tree
+    (smudge, eol, ident and encoding filters applied: 'git cat-file --filters', read only), compared as BYTES:
+    'equal', 'prefix' (what is there is an exact prefix of it, the shape of a write that stopped half-way, EFBIG or
+    ENOSPC), 'other' (neither: not what a write puts there), 'absent', or 'undecidable' (cannot be told: the file or
+    git does not answer, it is too large, it is not a plain file, git's output cannot be taken as exact bytes, or
+    ``budget`` of git calls is spent). ``budget`` is a one-element list, counted down."""
+    status, data = fs_read(os.path.join(os.fsencode(repo.abspath), p), BLOB_TEXT_CAP)
+    if status == "absent":
+        return "absent"
+    if status == "not-regular:symlink":
+        return "other"  # a link whose text is not the target's (the raw compare above settled equal ones)
+    if status != "ok":
+        return "undecidable"
+    if budget[0] <= 0:
+        return "undecidable"
+    budget[0] -= 1
+    res = r.run(
+        repo.abspath,
+        ["cat-file", "--filters", "--path=" + os.fsdecode(p), blob],
+        ok=(0,),
+        final=True,
+    )
+    if not res.answered:
+        return "undecidable"
+    want, lossy = raw_text(res.out)
+    if lossy:
+        return "undecidable"
+    if data == want:
+        return "equal"
+    return "prefix" if want.startswith(data) else "other"
+
+
+def read_target_tree(r, repo, target):
+    """The exact bytes of 'git ls-tree -r -z <target>', or None when git does not answer or a name in it cannot be
+    rebuilt from lossy text (nothing can be decided then)."""
+    tree = r.run(repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True)
+    if not tree.answered:
+        return None
+    raw, lossy = raw_text(tree.out)
+    return None if lossy else raw
+
+
+def hidden_path_verdict(w, i, t, was):
+    """The ONE rule for a path that 'git status' cannot show (assume-unchanged or skip-worktree: ``hidden``), used by the
+    immediate decision after a failed write and by the next run's decision about the marker of an earlier write
+    (CON-537 round 5: two rules for one write were the recurring defect). Inputs, all facts the caller read:
+    ``w`` the path class now (PATH_CLASSES), ``i`` its index entry (mode, blob) or None, ``t`` the target's entry
+    (mode, blob) or None (the target does not have it as a blob: it removes it, or it is a gitlink), ``was`` its class
+    right before the write ('a' absent) or None (unknown). Returns 'leave' (the write put nothing there), 'blame'
+    (the write's, or it cannot be told: fail closed) or 'compare' (its content must be compared with the target's).
+    The state model, total over (w, i, t, was) (CON-537 v2: stated as invariants, each tested by a model that does not
+    read this function, tests/sync/test_unit.py Con537V2Verdict):
+      I1 t is a blob equal to i (same mode, same blob)  -> leave   (the target leaves the path alone)
+      I2 w absent                                       -> blame when it was present before the write or ``was`` is
+                                                          unknown (the write removed it); leave when it was absent
+                                                          before (a sparse checkout never had it)
+      I3 w is a directory, a special file or cannot be
+         looked at (d, o, u)                            -> blame   (fail closed, whatever the target does: the write
+                                                          may have made the type change, and nothing here can read it)
+      I4 w is a file, symlink or executable file, and:
+         t has a different blob than i (any mode)       -> compare (equal, prefix or rendered content: blame; a user's
+                                                          content, or a path that cannot be read: see compare)
+         t has the same blob, the mode differs          -> the class t names is not the class i names, and w is the class
+                                                          t names, and it was not so before: blame (mode or type
+                                                          change by the write); else leave
+         t is None (the target removes the path or puts
+         a directory or gitlink there)                  -> leave (a file, link or executable file is not what a
+                                                          write leaves at a path the target does not have as a blob:
+                                                          it removes it or makes a directory, I2 and I3 cover those;
+                                                          what is there is the user's)"""
+    if t is not None and i == t:
+        return "leave"
+    if w == "a":
+        return "blame" if was is None or was != "a" else "leave"
+    if w not in ("f", "x", "l"):
+        return "blame"
+    if t is None:
+        return "leave"
+    if i is not None and i[1] == t[1]:
+        tc, ic = mode_class(t[0]), mode_class(i[0])
+        if tc is None or ic is None:
+            return "blame"
+        return "blame" if w == tc and w != ic and was != w else "leave"
+    return "compare"
+
+
+def hidden_only_decision(r, repo, pre_hidden):
+    """The decision when nothing of the target is known (its id cannot be read, or its object is absent: CON-537 v2,
+    R5-G): every hidden path that is present counts as the write's, one that is gone does when it was present before or
+    ``pre_hidden`` is unknown; no hidden path decides nothing (False). A read that does not answer is True."""
+    abs_b = os.fsencode(repo.abspath)
+    hidden = hidden_index_paths(r, repo)
+    if hidden is None:
+        return True
+    for p in hidden:
+        if fs_path_class(os.path.join(abs_b, p)) != "a":
+            return True  # present, and nothing of the target is known: it may be the write's
+        if pre_hidden is None or pre_hidden.get(p, "a") != "a":
+            return True  # gone, and it was there before the write (or that is unknown): the write removed it
+    return False
+
+
+def work_tree_left_target_content(r, repo, target, index_out, pre_hidden=None):
+    """True when the failed write left a work-tree path in a state the write put there, OR when that cannot be told
+    (CON-537, rounds 2 to 5). HEAD and the index are unchanged (the caller proved it; ``index_out`` is the index read
+    ('ls-files -s -z' output)), and step 1 of the write proved the tree clean, with no untracked file, right before
+    it: so a path that differs from the index, or is a path of the target the index does not have, was changed by
+    the write. THE ONE PREDICATE: write_settled (right after the write) and earlier_write_left_hidden (the next run,
+    on the marker of that write) both call this function, with the target and ``pre_hidden`` the marker recorded, so
+    the two cannot disagree about one write. ``pre_hidden`` is {path: class} of the hidden paths present before the
+    write (hidden_present_before), or None (unknown: a hidden path that is gone counts as the write's).
+    Every member of the decision space has its row in docs/findings/con537_settle_decision_inventory.md (a test and
+    a mutant each). Names are bytes end to end: the listings are read as bytes (RawText.raw), the paths are bytes, a
+    name that cannot be rebuilt from lossy text is not decided (not settled).
+    Cleared: a path not in the target tree that still has content (a user's); a path of the target that is gone after
+    the status read (a race), or absent although the write never reached it; a path whose content is neither the
+    target's as git materialises it nor a byte prefix of it (a user's edit: the autostash race).
+    Blamed: a path the status shows deleted (the write removes the old file before it creates the new one); a tracked
+    path, or an untracked or ignored one the target adds, that holds the target's raw blob, or the target's content as
+    git writes it (eol, ident), or a prefix of either (a partial write); a hidden path (assume-unchanged or
+    skip-worktree, ``hidden_path_verdict``: the table of its states) that does the same, that the write removed, or
+    whose mode or type the write changed; and every path that cannot be compared: a status, ls-tree, ls-files, config
+    or cat-file read that does not answer, a name that cannot be rebuilt, a path that cannot be read, is not a file or
+    a link, or is too large, a case-folding repository (core.ignorecase), a .gitattributes that is changed, added or
+    created (the filters in force are not those of the target), a configured filter, core.autocrlf, core.eol or
+    core.attributesFile (what git renders is not decided by the target alone, and a filter program would run), more
+    than BLOB_COMPARE_MAX paths that need git to materialise them. ``target`` None (the marker's target cannot be
+    read): nothing of the target is known, so every hidden path that is present counts as the write's, and one that is
+    gone does when it was present before or ``pre_hidden`` is unknown; with no hidden path nothing is decided and the
+    answer is False (stated). Limits (stated): a gitlink (submodule) path is outside the compare
+    (--ignore-submodules=all, and the stage-pin logic reads it); attribute files outside the work tree are not read; a
+    work-tree file at a path of the target that a user edited to exactly the target's content, or to a prefix of it, is
+    blamed too (the coincidence the rule accepts). Reads: status, ls-tree, ls-files, config, cat-file; nothing is
+    written, nothing blocks."""
+    abs_b = os.fsencode(repo.abspath)
+    if target is None:
+        return hidden_only_decision(r, repo, pre_hidden)
+    st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
     if not st.answered:
         return True
-    changed = set()
-    for line in st.out.splitlines():
-        if len(line) < 4 or line[:2] in (
-            "??",
-            "!!",
-        ):  # an untracked or ignored path is never the write's
-            continue
-        changed.add(
-            line[3:].split(" -> ")[-1]
-        )  # a rename/copy entry names its destination last
-    if not changed:
-        return False
-    tree = r.run(
-        repo.abspath, ["ls-tree", "-r", "-z", obj(target)], ok=(0,), final=True
-    )
-    if not tree.answered:
+    recs, clean = changed_tracked_records(st.out)
+    if not clean:
         return True
-    blobs = {}
-    for rec in tree.out.split("\0"):
-        meta, _, path = rec.partition("\t")
-        bits = meta.split()
-        if len(bits) == 3 and bits[1] == "blob":
-            blobs[path] = bits[2]
-    return any(
-        work_tree_blob_sha(repo.abspath, p, len(blobs[p])) == blobs[p]
-        for p in changed & blobs.keys()
+    # CON-537 v2, R5-G: a well-formed id whose object is not in this repository is the same case as an unreadable field:
+    # nothing of the target is known. The probe comes BEFORE the ls-tree read, because a failed read is recorded as an
+    # unanswered one (blind, exit 6, every run). A probe that does not answer is not settled.
+    there = commit_present(r, repo.abspath, target, final=True)
+    if there is None:
+        return True
+    if not there:
+        return hidden_only_decision(r, repo, pre_hidden)
+    tree_raw = read_target_tree(r, repo, target)
+    index_raw, index_lossy = raw_text(index_out)
+    if tree_raw is None or index_lossy:
+        return True
+    entries = tree_entries(tree_raw)
+    blobs = dict((p, e[1]) for p, e in entries.items())
+    index = index_blob_map(index_raw)
+    hidden = hidden_index_paths(r, repo)
+    if hidden is None:
+        return True
+    candidates = dict((p.encode("utf-8", "surrogateescape"), xy) for xy, p in recs)
+    for p in blobs:
+        if p not in index and p not in candidates:  # the target ADDS it: untracked or ignored, not in CHANGED_ARGS
+            candidates[p] = "??"
+    for p in hidden:  # status shows no change of these (assume-unchanged, skip-worktree); the tag does not matter here
+        was = None if pre_hidden is None else pre_hidden.get(p, "a")
+        v = hidden_path_verdict(fs_path_class(os.path.join(abs_b, p)), index.get(p), entries.get(p), was)
+        if v == "blame":
+            return True
+        if v == "compare" and p not in candidates:
+            candidates[p] = "??"  # changed by the target and present: compared like the others
+    if not candidates:
+        return False
+    for p, xy in sorted(candidates.items()):
+        if "D" in xy:
+            return True  # the work tree lost a tracked path after step 1 proved it clean: the write's
+    if ignorecase_folds(r, repo):
+        return True  # names that fold together cannot be told apart by the path alone
+    attrs_moved = any(
+        os.path.basename(p) == b".gitattributes"
+        and (p in candidates or p not in blobs or p not in index or index[p][1] != blobs[p])
+        for p in set(blobs) | set(index) | set(candidates)
+    )
+    budget = [BLOB_COMPARE_MAX]
+    inputs = []  # the render-inputs read, made at most once and only when a content compare needs it
+    for p in sorted(candidates):
+        if p not in blobs:
+            continue
+        status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blobs[p]))
+        if status == "absent":
+            continue  # removed after the status read, or never written: not what the write put there
+        if status != "ok" or oid == blobs[p]:
+            return True  # the target's content, or a path that cannot be compared
+        if attrs_moved or attribute_file_unaccounted(abs_b, p, index, blobs):
+            return True  # the filters that decide what git writes are themselves changing: undecidable
+        if not inputs:
+            inputs.append(render_inputs_configured(r, repo))
+        if inputs[0]:
+            return True  # git's rendering depends on more than the target (a filter program would run): undecidable
+        rel = blob_relation(r, repo, p, blobs[p], budget)
+        if rel in ("equal", "prefix", "undecidable"):
+            return True
+    return False
+
+
+def earlier_write_left_hidden(r, repo, earlier, gitdir):
+    """True when the marker of an earlier write may stand for work-tree changes that 'git status' cannot show: an
+    assume-unchanged or skip-worktree path, or an ignored file the target adds. The next run's decision 'the
+    repository shows nothing, clear the marker' reads only 'git status', which hides exactly these. It is the SAME
+    decision as the one right after the write (CON-537 round 5): work_tree_left_target_content, called with the
+    marker's target and the ``pre_hidden`` the marker recorded; a read that does not answer is True. A marker whose
+    target cannot be read: see that function (a present hidden path keeps the marker). A stage-pin marker (the index of
+    the parent only) has no work-tree path of its own. Reads only: ls-files -s, ls-files -v, ls-tree, status, config
+    and, per path to compare, cat-file; they run for every earlier-write marker whose status is clean, before the
+    keep-or-clear decision."""
+    if earlier == "stage-pin":
+        return False
+    index_listing = []
+    if index_gitlinks(r, repo.abspath, final=True, raw=index_listing) is None or not index_listing:
+        return True
+    return work_tree_left_target_content(
+        r, repo, marker_target(gitdir), index_listing[0], marker_pre_hidden(gitdir)
     )
 
 
-def write_settled(r, repo, op, target, res, pre_index):
+def earlier_marker_verdict(r, repo, earlier, gd):
+    """What the next run does with the marker of an earlier write (``earlier`` = its op): 'leftovers' (git status
+    shows changes or an operation is in progress: the repository is blocked and they are attributed to that write),
+    'hidden' (git status shows nothing, but the one predicate work_tree_left_target_content says the write left a path
+    it cannot show: kept), or 'nothing' (the marker may be cleared in --apply)."""
+    if repo.rec.get("dirty") or repo.rec.get("in_progress"):
+        return "leftovers"
+    if earlier_write_left_hidden(r, repo, earlier, gd):
+        return "hidden"
+    return "nothing"
+
+
+def exit_zero_write_unfinished(r, repo, target, recs, pre_index):
+    """True when, after a write git ended with exit 0 (HEAD at the target, the index the target's), one of the tracked
+    status records ``recs`` [(XY, path)] is a path the write left unfinished, or that cannot be told. CON-537 v2 fix
+    round 2 (RG-2): a status record alone is not proof (a user's edit or a staged file between step 1 and the
+    read-back, or a path that stays modified by a rule of the target, are not the write's). Only a path OF THE TARGET
+    counts, and only in the shapes a write that stopped half-way leaves: the work-tree file is gone (' D': 'unable to
+    create file'), or holds a byte prefix of the content git writes (a partial write: the same compare as the failed-
+    write decision, blob_relation). Its raw blob or the rendered content is a completed path (the CRLF file a new
+    'text' attribute leaves modified); other content is the user's. Cannot be told: the tree, a path or git does not
+    answer, an unreadable or too large file, a configured filter, an attribute file the index does not know, more
+    than BLOB_COMPARE_MAX compares: unfinished (fail closed). CON-537 v2 fix round 4 (RG3-1, PRE-2): the OLD state
+    left in place is the third shape. git unlinks the old file before it writes the new one, so 'unable to unlink
+    old' (a read-only directory) ends 'checkout --detach' with exit 0 and the old content, mode or type still there.
+    ``pre_index`` (the 'ls-files -s -z' output read before the write) is the reference: a path whose work-tree blob
+    AND mode class equal its PRE-write entry while the target's entry differs from it is the write's (also a path
+    the target removes, left behind: untracked, so no status record lists it; every path of the pre-write index
+    that is not in the target tree is looked at, with or without ``recs``). Cannot be told (pre-write index not
+    readable): unfinished. Stated cost: a path of the target that a user deletes, or truncates to a prefix of its
+    new content, or reverts to exactly its pre-write state, between step 1 and the read-back is blamed too; the
+    CRLF file (pre-write entry equals the target's) and any other content stay the user's. Reads: ls-tree,
+    config, cat-file; all final."""
+    tree_raw = read_target_tree(r, repo, target)
+    if tree_raw is None:
+        return True
+    ents = tree_entries(tree_raw)
+    blobs = dict((p, e[1]) for p, e in ents.items())
+    if pre_index is None:
+        return True  # the reference state is unknown: cannot be told
+    pre_raw, pre_lossy = raw_text(pre_index)
+    if pre_lossy:
+        return True
+    pre = index_blob_map(pre_raw)
+    tree_paths = set()
+    for rec in tree_raw.split(b"\0"):
+        tree_paths.add(rec.partition(b"\t")[2])
+    index_listing = []
+    listed = index_gitlinks(r, repo.abspath, final=True, raw=index_listing)
+    if listed is None or not index_listing:
+        return True
+    index_raw, index_lossy = raw_text(index_listing[0])
+    if index_lossy:
+        return True
+    index = index_blob_map(index_raw)
+    abs_b = os.fsencode(repo.abspath)
+    budget = [BLOB_COMPARE_MAX]
+    # A path the target removes: git unlinks it; where it could not, the old file stays (untracked after exit 0).
+    for pb in sorted(pre):
+        pmode, pblob = pre[pb]
+        pcls = mode_class(pmode)
+        if pcls is None or pb in tree_paths:
+            continue
+        status, oid = fs_blob_sha(os.path.join(abs_b, pb), len(pblob))
+        if status == "absent" or status.startswith("not-regular"):
+            continue
+        if status != "ok":
+            return True
+        if oid == pblob and fs_path_class(os.path.join(abs_b, pb)) == pcls:
+            return True  # the old file the write had to remove is still there
+    todo = []
+    for xy, p in recs:
+        pb = p.encode("utf-8", "surrogateescape")
+        if pb not in blobs:
+            continue  # not a path of the target: not the write's
+        if xy[1] == "D":
+            return True  # the file the write had to create is not there
+        todo.append(pb)
+    inputs = []
+    for pb in sorted(todo):
+        status, oid = fs_blob_sha(os.path.join(abs_b, pb), len(blobs[pb]))
+        if status == "absent" or status.startswith("not-regular"):
+            continue  # gone again, or a directory or special file at the path: not a partial write of a file
+        if status != "ok":
+            return True  # unreadable or too large: cannot be told
+        pre_ent = pre.get(pb)
+        if pre_ent is not None and mode_class(pre_ent[0]) is not None:
+            tcls = mode_class(ents[pb][0])
+            if (pre_ent[1], mode_class(pre_ent[0])) != (blobs[pb], tcls):
+                if oid == pre_ent[1] and fs_path_class(os.path.join(abs_b, pb)) == mode_class(pre_ent[0]):
+                    return True  # the OLD state left in place (unable to unlink old): content, mode or type
+        if oid == blobs[pb]:
+            continue  # the target's own blob: the path is complete (it stays modified by a rule of the target)
+        if attribute_file_unaccounted(abs_b, pb, index, blobs):
+            return True
+        if not inputs:
+            inputs.append(render_inputs_configured(r, repo))
+        if inputs[0] is not False:
+            return True
+        if blob_relation(r, repo, pb, blobs[pb], budget) in ("prefix", "undecidable"):
+            return True
+    return False
+
+
+# CON-537 exit-0 verification S2a: the decision table, the class map applied and the checker. Pure data and functions
+# (no git, no file system); nothing calls them yet (S2b wires them), so no verdict changes. Design note section 6.
+# S2b step 1 (design review): H of a path is h_effective(), read from the tag AFTER the write and only when sparse checkout
+# is in force (sparse_in_force); the rows R3b, R4f and R3c use that H, never the tag before the write.
+EXIT0_DIMS = {"P": ("absent", "f", "x", "l", "g"), "T": ("absent", "f", "x", "l", "g"),
+              "W": ("absent", "f", "x", "l", "d", "o", "u", "blocked"),
+              "Q": ("real", "symlink", "nondir", "unreadable", "missing"),
+              "I": ("same", "changed", "none", "unreliable"), "H": ("normal", "skip-worktree", "assume-unchanged", "unknown"),
+              "X": ("none", " M", " T", " D", "??"), "C": ("yes", "no"),
+              # CON-537 structural replacement (design rev 3.1): Q=missing is a value of the table (EQ-1, MISSING_DEVIATIONS); G is the
+              # D1 guard (pass: a sparse-checkout path whose parent git never created), K says whether git status can be trusted as
+              # content evidence for the path (the RAW post-write index tag: none, hidden, unknown). A missing key is unsettled.
+              "G": ("pass", "fail"), "K": ("none", "hidden", "unknown")}
+_FXL = ("f", "x", "l")
+# Ordered rows (name, {dimension: allowed values or "=P"/"=T" (equals that observed class)}, verdict); first match wins,
+# a dimension not named is a wildcard. "compare" = layer 2 must decide; "r6" = the R6 rows (unsettled for every sub-reason until S2b).
+EXIT0_TABLE = (
+    ("R0a", {"Q": ("unreadable",)}, "unsettled"),
+    ("R0", {"W": ("blocked",), "Q": ("real",), "C": ("yes",)}, "done"),
+    ("R0b", {"W": ("blocked",)}, "unsettled"),
+    ("R4a", {"P": ("g",), "T": ("g",)}, "done"),
+    ("R4b", {"P": ("g",), "T": ("absent",), "W": ("d",)}, "done"),
+    ("R4c", {"P": ("g",), "T": ("absent",), "W": _FXL, "I": ("same",)}, "failed"),
+    ("R4d", {"T": ("g",), "W": ("d",)}, "done"),
+    ("R4e", {"T": ("g",), "W": ("absent",), "H": ("normal",)}, "failed"),
+    ("R4f", {"T": ("g",), "W": ("absent",), "H": ("skip-worktree",)}, "done"),
+    ("R4g", {"T": ("g",), "W": _FXL, "I": ("same",)}, "failed"),
+    ("R4h", {"T": ("g",), "W": _FXL, "I": ("changed",)}, "done"),
+    ("R1", {"P": _FXL, "W": "=P", "I": ("same",)}, "failed"),
+    ("R2a", {"T": ("absent",), "P": ("f", "x", "l", "g"), "W": ("absent",)}, "done"),
+    # R2p (R3-1, O-7 A): a REMOVAL that left a file at the path is done only when that file is not the pre-write bytes (old bytes put back
+    # by a write that exited 0 is the false-done DR-2 reaches for removals); any other bytes (a foreign file) stay done.
+    ("R2p", {"T": ("absent",), "W": _FXL, "I": ("changed",)}, "compare-rm"),
+    ("R2b", {"T": ("absent",), "W": ("d",), "I": ("changed",)}, "done"),
+    ("R3a", {"T": _FXL, "W": ("absent",), "H": ("normal",)}, "failed"),
+    ("R3b", {"T": _FXL, "W": ("absent",), "H": ("skip-worktree",)}, "done"),
+    ("R3c", {"T": _FXL, "W": ("absent",), "H": ("unknown",)}, "unsettled"),
+    # R5h (DR-1, O-7 A: every Q): a path that stays hidden after the write (or whose tag read did not answer) is invisible to git
+    # status, so X says nothing about its bytes: only byte equality with the target blob may say done (compare-strict).
+    ("R5h", {"T": _FXL, "W": "=T", "I": ("changed", "none"), "K": ("hidden", "unknown")}, "compare-strict"),
+    ("R5a", {"T": _FXL, "W": "=T", "I": ("changed",), "X": (" M", " T")}, "compare"),
+    ("R5b", {"T": _FXL, "W": "=T", "I": ("changed",)}, "done"),
+    ("R6", {"I": ("unreliable",)}, "r6"),
+    ("R7a", {"T": _FXL, "W": "=T", "I": ("none",), "X": (" M", " T")}, "compare"),
+    ("R7b", {"T": _FXL, "W": "=T", "I": ("none",)}, "done"),
+    ("R8", {}, "unsettled"),
+)
+
+
+# EQ-1 (design rev 3.1): for an observation with Q = missing the verdict is the verdict of the same observation with Q = real,
+# unless it matches one of these declared deviations, first match wins. Every deviation maps to unsettled and must change at least
+# one state against EQ-1 (a dead deviation fails the suite). MD-I is table level only (the builder never emits unreliable for a
+# missing chain; it stays as a fail-closed guard).
+MISSING_DEVIATIONS = (
+    ("MD-I", {"I": ("unreliable",)}, "unsettled"),
+    ("MD-H", {"W": ("absent",), "T": ("f", "x", "l", "g"), "H": ("skip-worktree",), "G": ("fail",)}, "unsettled"),
+    ("MD-A", {"W": ("absent",), "T": ("f", "x", "l", "g"), "H": ("normal",)}, "unsettled"),
+    ("MD-RM", {"T": ("absent",), "W": _FXL}, "unsettled"),
+    ("MD-GL", {"T": ("g",), "W": _FXL}, "unsettled"),
+)
+
+
+def apply_class_map(cls, cmap):
+    """A class under the (core.fileMode, core.symlinks) map M: x is f without fileMode, l is f without symlinks; None
+    = depends on an unknown M (cmap None)."""
+    if cls not in ("x", "l"):
+        return cls
+    if cmap is None:
+        return None
+    if cls == "x":
+        return "x" if cmap[0] else "f"
+    return "l" if cmap[1] else "f"
+
+
+def r6_sub_reason(over, racy, usable):
+    """The R6 sub-reason of an unreliable identity: over the bound, then unusable timestamps (F-B2: before racy), then racy."""
+    return "over" if over else "nots" if not usable else "racy" if racy else None
+
+
+def exit0_first_row(o, table=None):
+    """Index of the first table row that matches the observation o (P T W Q I H X C, already mapped by M), else None."""
+    for i, (_name, cond, _v) in enumerate(EXIT0_TABLE if table is None else table):
+        if all((o[k] == o[want[1]]) if isinstance(want, str) else (o[k] in want) for k, want in cond.items()):
+            return i
+    return None
+
+
+def exit0_path_verdict(o, table=None):
+    """done / failed / unsettled / compare / compare-strict for one affected path. See exit0_path_verdict_rule."""
+    return exit0_path_verdict_rule(o, table)[0]
+
+
+def exit0_path_verdict_rule(o, table=None):
+    """(verdict, rule) for one affected path. Optional keys of o: cmap (apply M first; unknown M makes a dependent path
+    unsettled), in_a=False (not an affected path: done; any other non-True value unsettled), sub and conv (R6). A value outside
+    its domain, or a missing one (G and K included, no default), is unsettled (fail closed). Q = missing (EQ-1): the first
+    matching MISSING_DEVIATIONS row decides (rule MD-*), else the observation is evaluated with Q = real (rule EQ1:<row>). The
+    rule names the table row, the deviation or the reason, for the trace."""
+    if "in_a" in o and o["in_a"] is not True:
+        return ("done", "NOT-AFFECTED") if o["in_a"] is False else ("unsettled", "IN-A-INVALID")  # only a real False is "not an affected path" (None, 0, "" fail closed)
+    if "cmap" in o:
+        o = dict(o, **{k: apply_class_map(o.get(k), o["cmap"]) for k in "PTW" if o.get(k) in ("x", "l")})
+    if any(o.get(k) not in vals for k, vals in EXIT0_DIMS.items()):
+        return "unsettled", "DOMAIN"
+    prefix = ""
+    if o["Q"] == "missing":
+        for name, cond, verdict in MISSING_DEVIATIONS:
+            if all(o[k] in want for k, want in cond.items()):
+                return verdict, name
+        o, prefix = dict(o, Q="real"), "EQ1:"
+    i = exit0_first_row(o, table)
+    v = "unsettled" if i is None else (EXIT0_TABLE if table is None else table)[i][2]
+    rule = "NOROW" if i is None else (EXIT0_TABLE if table is None else table)[i][0]
+    if v != "r6":
+        return v, prefix + rule
+    # R6 (S2b, design review D2/D3): only a racy identity with NO configured filter program, a target file (f, x, l) and a work-tree
+    # regular file or executable asks for the compare against the PRE-write entry (compare_pre_verdict, its own resolver);
+    # every other sub-reason (over the bound, no usable timestamps, a filter program that could run, any other class) stays
+    # unsettled. It must never use the R5/R7 target-blob resolution: a file the write left old would compare "other" and read
+    # as done (S2a review F1).
+    if o.get("sub") == "racy" and o.get("conv") is False and o["T"] in _FXL and o["W"] in ("f", "x"):
+        return "compare-pre", prefix + "R6"
+    return "unsettled", prefix + "R6"
+
+
+def layer2_verdict(outcome):
+    """The layer-2 compare outcome as a verdict (design note R5/R7): equal done, strict prefix failed, other done, anything else unsettled."""
+    return {"equal": "done", "prefix": "failed", "other": "done", "undecidable": "unsettled"}.get(outcome, "unsettled")
+
+
+def layer2_verdict_strict(outcome):
+    """R5h resolver (hidden or tag-unknown path): only byte equality with the target blob says done; a strict prefix is failed;
+    `other` is NOT done (X is blind, so a foreign edit cannot be told from a wrong write), and neither is `pre`, `undecidable` or anything else."""
+    return {"equal": "done", "prefix": "failed"}.get(outcome, "unsettled")
+
+
+def layer2_verdict_rm(outcome):
+    """R2p resolver (a removal with a leaf): the pre-write bytes back is unsettled; any other readable leaf is done; unreadable or unknown is unsettled."""
+    return {"pre": "unsettled", "equal": "done", "other": "done", "prefix": "done"}.get(outcome, "unsettled")
+
+
+def exit0_resolve(verdict, outcome):
+    """A path verdict with `compare` (or `compare-strict`) resolved by its layer-2 outcome; other verdicts pass through."""
+    if verdict == "compare-strict":
+        return layer2_verdict_strict(outcome)
+    if verdict == "compare-rm":
+        return layer2_verdict_rm(outcome)
+    return layer2_verdict(outcome) if verdict == "compare" else verdict
+
+
+def exit0_aggregate(items):
+    """[(path, verdict)] -> {"verdict", "path"}: any failed -> failed naming the first; else any unsettled (an unresolved
+    compare or an unknown verdict included) -> unsettled naming the first; else done."""
+    first_bad = None
+    for path, v in items:
+        if v == "failed":
+            return {"verdict": "failed", "path": path}
+        if v != "done" and first_bad is None:
+            first_bad = path
+    return {"verdict": "done", "path": None} if first_bad is None else {"verdict": "unsettled", "path": first_bad}
+
+
+# CON-537 exit-0 verification S2b: the observations of one exit-0 write, the two compares and the wiring of the table.
+# Design note: "S2b accepted rules". Every failure direction is safe: a read that does not answer, a bound that is spent,
+# a value outside its domain, a git that rejects an option -> unsettled, never done.
+def fs_w_class(post):
+    """W (the work-tree leaf now) of a ``fs_snapshot_path`` result: absent, f, x, l, d, o, u or blocked."""
+    q, leaf = post["q"], post["leaf"]
+    if q == "missing":
+        return "absent"
+    if q in ("symlink", "nondir"):
+        return "blocked"
+    if q == "unreadable" or leaf in ("unreadable", "blocked"):
+        return "u"
+    if leaf == "absent":
+        return "absent"
+    kind, mode = leaf[0], leaf[4]
+    if kind == "regular":
+        return "x" if mode & stat.S_IXUSR else "f"
+    return {"symlink": "l", "dir": "d"}.get(kind, "o")
+
+
+def fs_blocking_ancestor(abs_repo, rel):
+    """The parent path (bytes, relative) of ``rel`` that is the first component the no-follow walk meets that is not a
+    directory (a symlink or a file); None when there is none or a component cannot be told."""
+    cur, acc = abs_repo, []
+    for comp in [x for x in rel.split(b"/") if x][:-1]:
+        cur = os.path.join(cur, comp)
+        acc.append(comp)
+        try:
+            st = os.lstat(cur)
+        except OSError:
+            return None
+        if kind_of_mode(st.st_mode) != "dir":
+            return b"/".join(acc)
+    return None
+
+
+def fs_read_walked(abs_repo, rel, cap):
+    """(status, bytes) of the regular file ``rel`` read AFTER the S1 no-follow walk of its parents (CON-537 S2b, review F8):
+    'blocked' when a parent is not a real directory, 'unreadable' when it cannot be told, else fs_read's answer."""
+    s = fs_snapshot_path(abs_repo, rel)
+    if s["q"] != "real":
+        return "blocked", b""
+    return fs_read(os.path.join(abs_repo, rel), cap)
+
+
+def render_with_attrs(r, repo, treeish, p, blob, budget):
+    """The bytes git writes for ``blob`` at ``p`` under the attributes of the commit ``treeish`` ('git --attr-source <c>
+    cat-file --filters --path=<p> <blob>': what checkout writes; the work-tree attributes are the check-in side), or None
+    (not answered, a git that rejects the option, lossy output, or ``budget`` of git calls spent)."""
+    if budget[0] <= 0:
+        return None
+    budget[0] -= 1
+    res = r.run(repo.abspath, ["--attr-source", treeish, "cat-file", "--filters", "--path=" + os.fsdecode(p), blob], ok=(0,), final=True)
+    if not res.answered:
+        return None
+    data, lossy = raw_text(res.out)
+    return None if lossy else data
+
+
+def attr_chain(p):
+    """The paths (bytes) of the .gitattributes files that apply to ``p``: one per directory from its own up to the root."""
+    out, d = [], p
+    while True:
+        d = os.path.dirname(d)
+        out.append(os.path.join(d, b".gitattributes") if d else b".gitattributes")
+        if not d:
+            return out
+
+
+class Exit0Ctx:
+    """What one exit-0 verdict reads once and caches: the post-write tags, the sparse guard, the conversion flag."""
+
+    def __init__(self, r, repo):
+        self.r, self.repo = r, repo
+        self._tags, self._sparse, self._conv = False, False, False
+
+    def post_tags(self):
+        if self._tags is False:
+            self._tags = hidden_index_paths(self.r, self.repo, final=True)
+        return self._tags
+
+    def sparse(self):
+        if self._sparse is False:
+            self._sparse = sparse_in_force(self.r, self.repo)
+        return self._sparse
+
+    def conv(self):
+        if self._conv is False:
+            self._conv = render_inputs_configured(self.r, self.repo) is not False
+        return self._conv
+
+
+def removal_outcome(abs_b, p, pre_blob):
+    """The R2p compare: `pre` when the leaf's bytes equal the PRE-write index blob, `other` when they differ, `undecidable` when unreadable."""
+    if not pre_blob:
+        return "undecidable"
+    status, oid = fs_blob_sha(os.path.join(abs_b, p), len(pre_blob))
+    if status != "ok":
+        return "undecidable"
+    return "pre" if oid == pre_blob else "other"
+
+
+def layer2_outcome(ctx, abs_b, p, blob, tents, budget, pre_blob=None):
+    """The R5/R7 compare of a work-tree file that has the target's class: equal / prefix / other / undecidable (the
+    exit-0 rule: not the failure-path rule). Its resolver is exit0_resolve, never compare_pre_verdict's."""
+    status, oid = fs_blob_sha(os.path.join(abs_b, p), len(blob))
+    if status != "ok":
+        return "undecidable"
+    if oid == blob:
+        return "equal"
+    if pre_blob is not None and oid == pre_blob:
+        return "pre"  # the work-tree still holds the PRE-write bytes: an exit-0 write that left old bytes is unsettled for every Q (O-7 A)
+    if attribute_file_unaccounted(abs_b, p, tents, tents) or ctx.conv():
+        return "undecidable"
+    return blob_relation(ctx.r, ctx.repo, p, blob, budget)
+
+
+def compare_pre_verdict(ctx, abs_b, p, o, pre_ent, t_ent, pre_head, target, budget, attr_done):
+    """R6 (a racy leaf identity, no filter program configured): done / failed / unsettled for a work-tree regular file or
+    executable, by (class, bytes) against the RENDERING of the target and of the pre-write entry under the attributes
+    of their own commits (design note, S2b rules 1 to 6). done only when it IS the target's; failed when it is the
+    pre-write state or a strict prefix of the target's; anything else unsettled (never done). ``attr_done`` says whether
+    each tracked .gitattributes of the chain has its own verdict done."""
+    if pre_ent is None or t_ent is None or not isinstance(pre_head, str) or not SHA_RE.fullmatch(pre_head):
+        return "unsettled"
+    if budget[0] < 2:
+        return "unsettled"
+    for ga in attr_chain(p):
+        if ga in attr_done:
+            if not attr_done[ga]:
+                return "unsettled"  # a tracked attribute file of this update that is not itself settled
+        elif path_kind(os.path.join(abs_b, ga)) != "absent":
+            return "unsettled"  # an untracked or ignored attribute file: checkout reads it, --attr-source does not
+    status, data = fs_read_walked(abs_b, p, BLOB_TEXT_CAP)
+    if status != "ok":
+        return "unsettled"
+    rt = render_with_attrs(ctx.r, ctx.repo, obj(target), p, t_ent[1], budget)
+    rp = render_with_attrs(ctx.r, ctx.repo, pre_head, p, pre_ent[1], budget)
+    if rt is None or rp is None:
+        return "unsettled"
+    w, tcls, pcls = o["W"], o["T"], o["P"]
+    if w == tcls and data == rt:
+        return "done"
+    if w == pcls and data == rp:
+        return "failed"
+    if w == pcls:
+        st2, oid = fs_blob_sha(os.path.join(abs_b, p), len(pre_ent[1]))
+        if st2 == "ok" and oid == pre_ent[1]:
+            return "failed"
+    if w == tcls and len(data) < len(rt) and rt.startswith(data):
+        return "failed"
+    return "unsettled"
+
+
+_UNREAD = object()  # tags_before not supplied (a direct call): the single read after the status is the whole union
+
+
+def k_of_tags(reads, p):
+    """K of path ``p`` from the raw post-write tag reads ``reads`` (each the {path: tag} dict of hidden_index_paths, or None =
+    the read did not answer): unknown if any read did not answer, else hidden if any read carries a tag for ``p`` (S, s or any
+    lower-case tag), else none. K says whether git status can be trusted as content evidence for the path; it is NOT h_effective."""
+    if any(t is None for t in reads):
+        return "unknown"
+    return "hidden" if any(p in t for t in reads) else "none"
+
+
+def exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags, pre_head=None, trace=None, tags_before=_UNREAD):
+    """{"verdict": done | failed | unsettled, "path": first path that decided} for a write git ended with exit 0, by the
+    decision table over EVERY path the write had to change (the affected set of the pre-write snapshot), not only the
+    paths 'git status' lists. Observations (design note section 4): P, T from the pre-write index and the target tree
+    (class map applied), W and the post-walk by the no-follow walk now, Q the pre-write parent chain, I the leaf identity
+    against the snapshot, X the status record, H from the tags AFTER the write (h_effective, with the sparse guard), C the
+    ancestor the target changes. D1: Q=missing becomes real only for a skip-worktree path (guarded) whose parent is still missing; for a REMOVAL Q=missing
+    becomes real when the chain was missing BEFORE the write (WH-1, WH-1R, WH-1R2: the leaf is absent or a directory), and for a blocked path when the target itself put the blocker there. Anything that cannot be told is unsettled. ``pre_tags`` is {path: tag} before the write or None. ``trace`` (tests only; production never passes it): a list that receives one
+    (path, observation, raw tags read, layer-2 outcome, verdict, rule) per affected path, a pure side output."""
+    bad = {"verdict": "unsettled", "path": None}
+    if pre_snap is None or pre_index is None:
+        return bad
+    cmap = pre_snap["map"]
+    tree_raw = read_target_tree(r, repo, target)
+    if tree_raw is None:
+        return bad
+    tents = tree_entries(tree_raw, gitlinks=True)
+    pre_raw, lossy = raw_text(pre_index)
+    if lossy:
+        return bad
+    pmap = index_blob_map(pre_raw)
+    affected = pre_snap["affected"]
+    aset = set(affected)
+    abs_b = os.fsencode(repo.abspath)
+    xs = {}
+    for xy, p in recs:
+        xs[p.encode("utf-8", "surrogateescape")] = xy
+    ctx = Exit0Ctx(r, repo)
+    # K reads the RAW post-write tags TWICE and takes the union (never one read): once before git status ran (``tags_before``, taken
+    # by write_settled; a direct call without it has only the second read) and once now, after it. A bit git status could not see
+    # and that was cleared in between, or one set in between, still gives K = hidden (a strict compare, never a wider done).
+    reads = [ctx.post_tags()] if tags_before is _UNREAD else [tags_before, ctx.post_tags()]
+    budget = [BLOB_COMPARE_MAX]
+    verdicts, pending = {}, []
+    for p in affected:
+        post = fs_snapshot_path(abs_b, p)
+        pre_ent, t_ent = pmap.get(p), tents.get(p)
+        o = {"cmap": cmap, "in_a": True,
+             "P": "absent" if pre_ent is None else entry_class(pre_ent[0], cmap),
+             "T": "absent" if t_ent is None else entry_class(t_ent[0], cmap),
+             "W": fs_w_class(post), "C": "no", "H": "normal"}
+        sp = pre_snap["paths"].get(p)
+        if pre_ent is not None and sp is None:
+            verdicts[p] = "unsettled"
+            continue
+        if sp is None:
+            o["Q"], o["I"] = post["q"], "none"  # a path the target adds has no pre-write chain: the parent chain now
+        else:
+            o["Q"] = sp["q"]
+            leaf0 = sp["leaf"]
+            if not isinstance(leaf0, tuple):
+                o["I"] = "same" if (leaf0 == "absent" and post["leaf"] == "absent") else "changed" if leaf0 == "absent" else "unreliable"
+            elif not sp.get("usable") or sp.get("racy"):
+                o["I"] = "unreliable"
+                o["sub"] = r6_sub_reason(False, bool(sp.get("racy")), bool(sp.get("usable")))
+            else:
+                o["I"] = "same" if post["leaf"] == leaf0 else "changed"
+        xy = xs.get(p)
+        o["X"] = "none" if xy is None else xy if xy in (" M", " T", " D") else "other"
+        if o["W"] == "blocked":
+            anc = fs_blocking_ancestor(abs_b, p)
+            ae = tents.get(anc) if anc in aset else None
+            o["C"] = "yes" if ae is not None and entry_class(ae[0], cmap) in ("f", "x", "l", "g") else "no"
+        # Structural replacement (design rev 3.1): the builder emits the RAW observations. Q is the pre-write chain as measured (missing
+        # included); the table decides what a missing chain means (EQ-1, MISSING_DEVIATIONS), no mapping happens here. H keeps
+        # its h_effective meaning and is read only for a missing target leaf; G and K are read for every path.
+        o["G"] = "pass" if post["q"] == "missing" and (p not in pmap or (pre_tags is not None and pre_tags.get(p) == b"S")) else "fail"
+        o["K"] = k_of_tags(reads, p)
+        if o["W"] == "absent" and o["T"] in ("f", "x", "l", "g"):
+            tags = ctx.post_tags()
+            o["H"] = h_effective(tags, p, ctx.sparse())
+        if o["I"] == "unreliable" and o.get("sub") == "racy":
+            o["conv"] = ctx.conv()
+        v, rule = exit0_path_verdict_rule(o)
+        outcome = None
+        if v in ("compare", "compare-strict"):
+            outcome = layer2_outcome(ctx, abs_b, p, tents[p][1], tents, budget, pre_ent[1] if pre_ent is not None else None) if p in tents else None
+            v = exit0_resolve(v, outcome)
+        elif v == "compare-rm":
+            outcome = removal_outcome(abs_b, p, pre_ent[1] if pre_ent is not None else None)
+            v = exit0_resolve(v, outcome)
+        elif v == "compare-pre":
+            pending.append((p, o, pre_ent, t_ent, rule, reads))
+            continue
+        verdicts[p] = v
+        if trace is not None:
+            trace.append((p, dict(o), [None if t is None else t.get(p) for t in reads], outcome, v, rule))
+    attr_done = dict(
+        (p, p not in aset or verdicts.get(p) == "done") for p in set(tents) | aset if os.path.basename(p) == b".gitattributes"
+    )
+    for p, o, pre_ent, t_ent, rule, reads_p in pending:
+        verdicts[p] = compare_pre_verdict(ctx, abs_b, p, o, pre_ent, t_ent, pre_head, target, budget, attr_done)
+        if trace is not None:
+            trace.append((p, dict(o), [None if t is None else t.get(p) for t in reads_p], None, verdicts[p], rule))
+    return exit0_aggregate([(p, verdicts[p]) for p in affected])
+
+
+def write_settled(r, repo, op, target, res, pre_index, pre_hidden=None, pre_snap=None, pre_tags=None, pre_head=None):
     """True when the write ``op`` that git answered with ``res`` left the repository showing nothing of a half-done
     write (review round 9, RV8-1; ground truth: a merge or checkout that meets a held HEAD.lock or branch ref lock
-    rewrites the index and work tree, then exits 128). Exit 0: git completed the write (step 6 verifies where HEAD
-    is; a move by someone else is reported there, never attributed to this write). A FAILURE (exit != 0): HEAD is
+    rewrites the index and work tree, then exits 128). Exit 0: read back, never trusted alone (CON-537 v2, R5-B: see
+    the body); step 6 verifies where HEAD is; a move by someone else is reported there, never attributed to this write. A FAILURE (exit != 0): HEAD is
     unchanged and the index is byte-for-byte what it was before the write (``pre_index``, the 'ls-files -s -z'
     output read in step 3b); a failed stage-pin: the gitlink at its path is still the recorded one. Lock files are
     NOT read here: git removes its own locks before it answers, so a lock present now is another process's, and the
     next run's in_progress reports it either way. Every read is final; one that does not answer is NOT settled.
     Limit (stated; review round 10 tried and withdrew a 'git status must stay empty' check: it blamed the autostash
-    race fixture, a user's edit made between step 1 and the write). Since CON-537 the work tree is compared too: a
-    TRACKED path that differs from the (unchanged) index and holds the TARGET tree's content was changed BY THIS
-    WRITE -> not settled (write-left-changes, the marker is kept). Content equal to neither the index nor the target
-    is a user's edit and stays settled, and so does an untracked path (a user creates those too)."""
+    race fixture, a user's edit made between step 1 and the write; the exit-0 read-back repeated that mistake in CON-537
+    v2 and now blames only the shapes a write leaves, exit_zero_write_unfinished). Since CON-537 the work tree is compared too
+    (work_tree_left_target_content): a path whose state is one a write leaves (the target's content, as git writes
+    it, or a prefix of it; a path the write deleted or added) -> not settled (write-left-changes, the marker is
+    kept); a path that cannot be compared -> not settled; content that is neither is a user's edit and stays
+    settled."""
     rec = repo.rec
     if res.rc == 0:
-        return True
+        # CON-537 v2 (R5-B): an exit status of 0 is git's word, not the state: 'git checkout --detach' exits 0 after 'error:
+        # unable to create file' (HEAD moves, the file is missing). The tracked tree is read back (status -z, tracked
+        # paths). A record there is the write's only when it is a path the write could have left unfinished
+        # (exit_zero_write_unfinished); a user's edit or staged file, or a status that stays modified by a rule of
+        # the target (a renormalisation), is not (fix round 2, RG-2); a read that does not answer is not settled. A stage-pin has no work tree of its own. Hidden paths (assume-unchanged, skip-worktree)
+        # are not shown by that read: a limit (stated), on the owed list.
+        if op == "stage-pin":
+            return True
+        tags_before = hidden_index_paths(r, repo, final=True) if pre_snap is not None else None  # K: the first of two raw tag reads, before git status
+        back = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)
+        if not back.answered:
+            return False
+        recs, clean = changed_tracked_records(back.out)
+        if not clean:
+            return False
+        if pre_snap is None:
+            # no pre-write snapshot (the class map or the target tree could not be read before the write): the earlier
+            # whole-tree predicate stays, as before CON-537 S2b (stated; tracked CON-PENDING-CON537-S2B-SNAPSHOT-NONE)
+            return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)
+        return exit_zero_table_verdict(r, repo, target, recs, pre_index, pre_snap, pre_tags, pre_head, tags_before=tags_before)["verdict"] == "done"
     if op == "stage-pin":
-        links = index_gitlinks(r, repo.parent.abspath, final=True)
+        if "\ufffd" in rec["path_in_parent"]:
+            return False  # a name that cannot be rebuilt from lossy text is not decided (CON-537 round 4, N2)
+        links = index_gitlinks(r, repo.parent.abspath, final=True)  # None too when two names decode alike
         return links is not None and links.get(rec["path_in_parent"]) == rec.get(
             "recorded_gitlink"
         )
@@ -1843,9 +3114,13 @@ def write_settled(r, repo, op, target, res, pre_index):
     if head is None or head != rec.get("head_before"):
         return False
     now = r.run(repo.abspath, ["ls-files", "-s", "-z"], ok=(0,), final=True)
-    if not (now.answered and pre_index is not None and now.out == pre_index):
+    if not (now.answered and pre_index is not None):
         return False
-    return not work_tree_left_target_content(r, repo, target)
+    now_raw, now_lossy = raw_text(now.out)  # the index is compared as BYTES, never as decoded text (round 4, N2)
+    pre_raw, pre_lossy = raw_text(pre_index)
+    if now_lossy or pre_lossy or now_raw != pre_raw:
+        return False
+    return not work_tree_left_target_content(r, repo, target, now.out, pre_hidden)
 
 
 # ───────────────────────────── per-repository work ─────────────────────────────
@@ -2280,7 +3555,9 @@ def reasons_for(rec, strict_pins, branch):
     if rec.get("kept_on_branch"):
         reasons.append("kept-on-branch:" + rec["kept_on_branch"])
     earlier = rec.get("write_interrupted_earlier")
-    leftovers = bool(rec.get("dirty") or rec.get("in_progress"))
+    leftovers = bool(
+        rec.get("dirty") or rec.get("in_progress") or rec.get("write_hidden_leftovers")
+    )
     if (
         earlier and leftovers
     ):  # what the tree shows is attributed to that write, never blamed on the user (RV5-1)
@@ -2673,6 +3950,10 @@ def write_git(r, repo, op, target):
     #    move would change is never overwritten: blocked before git (review round 6, RV5-3; git itself would refuse
     #    the merge only half-way, as a failure)
     pre_index = []
+    pre_hidden = []  # the hidden paths present before the write (see hidden_present_before), read just before it
+    pre_snap = []  # CON-537 exit-0 S1: the identity snapshot of the affected paths (snapshot_before_write); S2b: the exit-0 table reads it
+    pre_tags = []  # CON-537 S2b: every hidden-index tag right before the write (D1 needs the tag of an absent path too)
+    pre_enc = None  # the same, in the marker's form (encode_pre_hidden); a stage-pin has no work tree: none
     links = index_gitlinks(r, p, raw=pre_index)
     if links is None:
         rec["actions"].append(
@@ -2729,7 +4010,18 @@ def write_git(r, repo, op, target):
     #    with an unresolved earlier write, a marker or a lock gets no write; the marker is created exclusively and
     #    only end_write of the write that created it removes it.
     gitdir = rec.get("_gitdir") or ""
-    tok, why = begin_write(r, gitdir, op, target)
+    if op != "stage-pin":  # the work tree is the write's here: which hidden paths are present, read right before it
+        got = hidden_present_before(r, repo, pre_tags)
+        if got is None:  # nothing is known about them: no write (a fault run showed the write ran blind)
+            rec["actions"].append({"op": "none", "why": "unresolved:hidden-before-write", "for": op})
+            return "no-answer"
+        pre_enc = encode_pre_hidden(got)  # what the marker records, and what the decision below reads: the same facts
+        pre_hidden.append(decode_pre_hidden(pre_enc))
+        pre_snap.append(snapshot_before_write(r, repo, pre_index[0] if pre_index else "", target))  # S1; S2b: read by the exit-0 verdict
+    if r.unresolved_for(p):  # a read made since step 0 (the snapshot's) did not answer: the repo is never written (CON-537 S1 review F-A1)
+        rec["actions"].append({"op": "none", "why": "unresolved:pre-write-read", "for": op})
+        return "no-answer"
+    tok, why = begin_write(r, gitdir, op, target, pre_hidden=pre_enc)
     if why:
         rec["actions"].append({"op": "none", "why": why, "for": op})
         return "blocked"
@@ -2754,7 +4046,13 @@ def write_git(r, repo, op, target):
         redact(res.err).strip()[-300:] if (res.rc or not res.answered) else ""
     )
     settled = (
-        write_settled(r, repo, op, target, res, pre_index[0] if pre_index else None)
+        write_settled(
+            r, repo, op, target, res, pre_index[0] if pre_index else None,
+            pre_hidden[0] if pre_hidden else None,
+            pre_snap[0] if pre_snap else None,
+            pre_tags[0] if pre_tags else None,
+            rec.get("head_before"),
+        )
         if res.answered
         else True
     )
@@ -2763,6 +4061,8 @@ def write_git(r, repo, op, target):
         res.answered and not settled
     ):  # git answered, the repository shows a half-done write (RV8-1): marker kept
         act["why"] = "write-left-changes:" + op
+        if not act["error"]:  # exit 0: git's own words about the error it ended with are the evidence (FU-R3-5)
+            act["error"] = redact(res.err).strip()[-300:]
         act["locks_left"] = locks_left(
             gitdir, rec.get("branch"), rec.get("_common_dir"), OP_GIT[op]
         )
@@ -3567,10 +4867,27 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
         if not earlier:
             continue
         gd = x.rec.get("_gitdir") or ""
-        if x.rec.get("dirty") or x.rec.get("in_progress"):
+        verdict = earlier_marker_verdict(r, x, earlier, gd)
+        if verdict == "leftovers":
             x.rec.setdefault("notes", []).append(
                 f"write-marker-kept:leftovers-of-{earlier}"
             )
+            if gd:
+                r.gd_move(gd, GD_EARLIER)
+        elif verdict == "hidden":
+            # git status shows nothing, but a hidden path (assume-unchanged, skip-worktree) or an ignored file the target
+            # adds may be the write's (N1, R4-B): the same decision as right after the write
+            x.rec["write_hidden_leftovers"] = True
+            x.rec.setdefault("notes", []).append(
+                f"write-marker-kept:hidden-paths-of-{earlier}"
+            )
+            tgt = marker_target(gd) if gd else None
+            if tgt and commit_present(r, x.abspath, tgt, final=True) is False:
+                # R5-G: say WHY the target could not be compared; clear it by fetching the object, or by removing the
+                # marker (the manual) once the hidden paths are checked by hand
+                x.rec["notes"].append(
+                    f"write-marker-kept:target-object-absent:{tgt}"
+                )
             if gd:
                 r.gd_move(gd, GD_EARLIER)
         elif mode == "apply":
@@ -3694,7 +5011,7 @@ def run(a, r, mode, root, run_id, out_dir, tty, held, root_common):
             "write_left_changes"
         ):  # git answered a write that it had half-applied (round 9, RV8-1)
             hints.append(
-                "write-left-changes recovery for {}: git ended a {} with an error after it changed the "
+                "write-left-changes recovery for {}: git ended a {} without finishing it (an error exit, or exit 0 after an error such as 'unable to create file') after it changed the "
                 "repository; inspect 'git -C {} status'; keep any leftovers with 'git -C {} stash push "
                 "--include-untracked -m helix-sync-write-left-changes'; remove a lock file only after making "
                 "sure no git process runs; the marker {} stays until a later --apply finds the tree clean".format(

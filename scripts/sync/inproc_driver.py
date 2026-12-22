@@ -278,10 +278,10 @@ def main(argv):
     if fault.startswith("plant-") and BEGIN:
         orig_begin = eng.begin_write
 
-        def begin(r, gitdir, op, target, final=False):
+        def begin(r, gitdir, op, target, final=False, **kw):  # kw: pre_hidden (CON-537 round 5), later keywords
             if SITES.get(fault[6:]) == op and os.path.realpath(gitdir) not in planted:
                 plant(gitdir)
-            return orig_begin(r, gitdir, op, target, final)
+            return orig_begin(r, gitdir, op, target, final, **kw)
 
         eng.begin_write = begin
 

@@ -1519,10 +1519,25 @@ tests/security/test_scanner_cluster_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/security/test_secret_scanner_fix_reverts.sh	sh	entry	default	bash	-	auto
 tests/security/test_security_scripts_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/stress/test_stress_mutations.sh	sh	entry	default	bash	-	override: tier: HEAVY_NAME matches "mutation" but this unit is not heavy — measured 1.91s/1.97s/2.04s over three runs (2026-12-05, direct, serial: no build, no network, no device; each run repeats the real test GREEN and then asserts it RED under one mutation); §1.1 paired mutation for the §11.4.27 stress type — runs the real tests/pi-constitution/test_stress_perf.sh twice through the PLAYER seam: GREEN against a healthy fixture subject, then non-zero with `FAIL stress player run` when that subject's governance mandates are removed
+tests/sync/exit0_class_builders.py	py	excluded	-	-	-	override: reason: library: python module of the CON-537 exit-0 class matrix, imported by tests/sync/test_exit0_*.py; has no entry point
+tests/sync/exit0_class_cells.py	py	excluded	-	-	-	override: reason: library: python module of the CON-537 exit-0 class matrix, imported by tests/sync/test_exit0_*.py; has no entry point
+tests/sync/exit0_class_matrix.py	py	excluded	-	-	-	override: reason: library: python module of the CON-537 exit-0 class matrix, imported by tests/sync/test_exit0_*.py; has no entry point
+tests/sync/exit0_class_matrix_run.py	py	excluded	-	-	-	override: reason: tool: CLI of the CON-537 exit-0 class matrix (--tier/--shard/--needle/--reach-check); run by hand and by test_exit0_* through subprocess, not a test entry point
+tests/sync/exit0_reach.py	py	excluded	-	-	-	override: reason: library: python module of the CON-537 exit-0 class matrix, imported by tests/sync/test_exit0_*.py; has no entry point
 tests/sync/run_all.sh	runall	entry	default	runall-members	-	auto: covers 5 heavy member(s)
 tests/sync/test_chaos.sh	sh	member	heavy	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/sync/test_determinism.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/sync/test_e2e.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
+tests/sync/test_exit0_class_builders.py	py	entry	default	python3	-	auto
+tests/sync/test_exit0_class_cells.py	py	entry	default	python3	-	auto
+tests/sync/test_exit0_s1.py	py	member	default	-	tests/sync/run_all.sh	auto: invoked by tests/sync/run_all.sh
+tests/sync/test_exit0_s1_mutations.py	py	member	heavy	-	tests/sync/run_all.sh	auto: invoked by tests/sync/run_all.sh
+tests/sync/test_exit0_s2a.py	py	member	default	-	tests/sync/run_all.sh	auto: invoked by tests/sync/run_all.sh
+tests/sync/test_exit0_s2a_mutations.py	py	member	heavy	-	tests/sync/run_all.sh	auto: invoked by tests/sync/run_all.sh
+tests/sync/test_exit0_s2b.py	py	member	default	-	tests/sync/run_all.sh	auto: invoked by tests/sync/run_all.sh
+tests/sync/test_exit0_s2b1.py	py	member	default	-	tests/sync/run_all.sh	auto: invoked by tests/sync/run_all.sh
+tests/sync/test_exit0_s2b1_mutations.py	py	member	heavy	-	tests/sync/run_all.sh	auto: invoked by tests/sync/run_all.sh
+tests/sync/test_exit0_s2b_mutations.py	py	member	heavy	-	tests/sync/run_all.sh	auto: invoked by tests/sync/run_all.sh
 tests/sync/test_faults.sh	sh	member	heavy	-	tests/sync/run_all.sh	override: tier heavy: about 213 full --apply runs, one fault each (skipped by run_all.sh --quick)
 tests/sync/test_full_automation.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/sync/test_hardening.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh

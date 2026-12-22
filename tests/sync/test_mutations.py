@@ -644,7 +644,7 @@ MUTANTS = [
      '            while not gone and time.monotonic() < t_end:', '            while False:',
      ["unit", "robustness:write_timeout"]),
     ("Q04", "RV5-1: no write-in-progress marker before a write",
-     '    got = write_marker(gitdir, op, target, r.run_id, write_id)', '    got = MARKER_WRITTEN',
+     '    got = write_marker(gitdir, op, target, r.run_id, write_id, pre_hidden)', '    got = MARKER_WRITTEN',
      ["unit", "robustness:write_kill,write_deadline"]),
     ("Q05", "RV5-1: the marker is not cleared when the write answered",
      '        if marker_write_id(token.gitdir) == token.write_id:\n            clear_marker(token.gitdir)',
@@ -699,8 +699,8 @@ MUTANTS = [
      'elif mode == "apply":',
      'elif True:', ['unit', 'robustness:refused_marker,refused_stage,marker_lock,flock_error', 'robustness:write_deadline,write_timeout,write_kill,marker_success,marker_inspect,stale_marker,staged_root,lock_open,update_none,sigterm_pin,ctrl_c,interrupted_labels', 'hardening', 'integration']),
     ('RV6B', 'an in-progress operation is not a leftover of an interrupted write (labels)',
-     'leftovers = bool(rec.get("dirty") or rec.get("in_progress"))',
-     'leftovers = bool(rec.get("dirty"))', ['unit', 'robustness:refused_marker,refused_stage,marker_lock,flock_error', 'robustness:write_deadline,write_timeout,write_kill,marker_success,marker_inspect,stale_marker,staged_root,lock_open,update_none,sigterm_pin,ctrl_c,interrupted_labels', 'hardening', 'integration']),
+     'leftovers = bool(\n        rec.get("dirty") or rec.get("in_progress") or rec.get("write_hidden_leftovers")\n    )',
+     'leftovers = bool(\n        rec.get("dirty") or rec.get("write_hidden_leftovers")\n    )', ['unit', 'robustness:refused_marker,refused_stage,marker_lock,flock_error', 'robustness:write_deadline,write_timeout,write_kill,marker_success,marker_inspect,stale_marker,staged_root,lock_open,update_none,sigterm_pin,ctrl_c,interrupted_labels', 'hardening', 'integration']),
     ('RV6C', 'proc_kill_group reaps the child while waiting (WNOWAIT dropped: pid/pgid may be reused before SIGKILL)',
      'os.WEXITED | os.WNOHANG | os.WNOWAIT',
      'os.WEXITED | os.WNOHANG', ['unit', 'robustness:refused_marker,refused_stage,marker_lock,flock_error', 'robustness:write_deadline,write_timeout,write_kill,marker_success,marker_inspect,stale_marker,staged_root,lock_open,update_none,sigterm_pin,ctrl_c,interrupted_labels', 'hardening', 'integration']),
@@ -850,8 +850,7 @@ MUTANTS = [
     # round 9: the round-8 reviewer's mutants W01-W10 (anchors verbatim, W04 and W06 re-anchored: same meaning; the
     # lines they mutated were replaced by the settled clear and fs_create_excl) and the round-9 fixer's own U01-U16
     ('W01', 'earlier marker cleared in --apply although an operation/lock is in progress (only dirty keeps it)',
-     '        if x.rec.get("dirty") or x.rec.get("in_progress"):',
-     '        if x.rec.get("dirty"):', ['unit', 'robustness', 'hardening', 'integration', 'chaos']),
+     '    if repo.rec.get("dirty") or repo.rec.get("in_progress"):\n        return "leftovers"', '    if repo.rec.get("dirty"):\n        return "leftovers"', ['unit', 'robustness', 'hardening', 'integration', 'chaos']),
     ('W02', 'a cleared git dir can never take a second write (sibling stage-pins after the first fail)',
      'GD_CLEARED: (GD_WRITING,),',
      'GD_CLEARED: (),', ['unit', 'robustness', 'hardening', 'integration', 'chaos']),
@@ -874,8 +873,8 @@ MUTANTS = [
      "    if res.why in TOKEN_REFUSALS:  # the marker on disk is not (or no longer) this write's: never touched\n        r.gd_move(token.gitdir, GD_INTERRUPTED)",
      "    if res.why in TOKEN_REFUSALS:  # the marker on disk is not (or no longer) this write's: never touched\n        r.gd_move(token.gitdir, GD_CLEARED)", ['unit', 'robustness', 'hardening', 'integration', 'chaos']),
     ('W09', 'begin_write moves the state to WRITING BEFORE the marker is created (a failed create leaves WRITING)',
-     '    got = write_marker(gitdir, op, target, r.run_id, write_id)\n    if got == MARKER_EXISTS:',
-     '    r.gd_move(gitdir, GD_WRITING)\n    got = write_marker(gitdir, op, target, r.run_id, write_id)\n    if got == MARKER_EXISTS:', ['unit', 'robustness', 'hardening', 'integration', 'chaos']),
+     '    got = write_marker(gitdir, op, target, r.run_id, write_id, pre_hidden)\n    if got == MARKER_EXISTS:',
+     '    r.gd_move(gitdir, GD_WRITING)\n    got = write_marker(gitdir, op, target, r.run_id, write_id, pre_hidden)\n    if got == MARKER_EXISTS:', ['unit', 'robustness', 'hardening', 'integration', 'chaos']),
     ('W10', 'the stage-pin begin_write is told the CHILD git dir (the root index is written with no root marker)',
      'tok2, why2 = begin_write(r, pgitdir, "stage-pin", target, final=True)',
      'tok2, why2 = begin_write(r, gitdir, "stage-pin", target, final=True)', ['unit', 'robustness', 'hardening', 'integration', 'chaos']),
@@ -1213,8 +1212,8 @@ MUTANTS = [
      '            repo.parent.rec["stage_pin_not_exact"] = verdict\n            repo.parent.rec["failed"] = True\n            rec["failed"] = True\n            return "failed"',
      '            repo.parent.rec["stage_pin_not_exact"] = verdict\n            return "done"', R14S),
     ('RV13G', 'status shape: any argument list starting with --porcelain=v1 accepted (a pathspec reaches status)',
-     '        if rest in (STATUS_ARGS[1:], []):',
-     '        if rest[:1] == STATUS_ARGS[1:2] or rest == []:', R14S),
+     '        if rest in (STATUS_ARGS[1:], CHANGED_ARGS[1:], []):',
+     '        if rest[:1] == STATUS_ARGS[1:2] or rest == CHANGED_ARGS[1:] or rest == []:', R14S),
     ('RV13H', 'index_entries ignores the stage number (a conflict entry collapses onto stage 0)',
      '        out[(path, f[2] if len(f) == 3 else "?")] = tuple(f)',
      '        out[(path, "0")] = tuple(f)', R14S),
@@ -1244,13 +1243,354 @@ MUTANTS = [
      'x.startswith("refs/remotes/%s/" % n) for n in configured', 'x.startswith("refs/remotes/%s" % n) for n in configured', R14S),
     ('AF07', 'restore_command restores a conflict stage by the stage-0 command',
      '    if stage != "0":\n        return None\n', '', R14S),
+    # CON-537 forward fix (review sync_up 2026-12-18, F4): CF01-CF05, CF07 and CF11 are the review's surviving or
+    # control mutants for the work-tree compare, CF06, CF08-CF10 are the fixer's own. Every one must die.
+    ('CF01', 'CON-537: a CHANGED_ARGS read that does not answer settles the write',
+     '    if not st.answered:\n        return True\n    recs, clean',
+     '    if not st.answered:\n        return False\n    recs, clean', ['unit']),
+    ('CF02', 'CON-537: an ls-tree read that does not answer settles the write',
+     '    if not tree.answered:\n        return None\n', '    if not tree.answered:\n        return b""\n', ['unit']),
+    ('CF03', 'CON-537: every repository is hashed as sha1 (a sha256 repository is never blamed)',
+     '    if hexlen == 40:\n        h = hashlib.sha1', '    if hexlen in (40, 64):\n        h = hashlib.sha1', ['unit']),
+    ('CF04', 'CON-537: the symlink branch of fs_blob_sha is off (a link is never hashed as its link text)',
+     '    if k == "symlink":\n        try:\n            data = os.fsencode(os.readlink(path))', '    if False:\n        try:\n            data = os.fsencode(os.readlink(path))', ['unit']),
+    ('CF05', 'CON-537 r2: the paths the target ADDS (untracked or ignored, not in the status read) are no longer candidates',
+     '        if p not in index and p not in candidates:', '        if False:', ['unit']),
+    ('CF06', 'CON-537: the source name of a rename entry is read as a record',
+     '            i += 1  # the source name of a rename or copy', '            pass', ['unit']),
+    ('CF07', 'CON-537: a path that cannot be compared (unreadable, too large, not a file) no longer counts as not settled',
+     '\n        if status != "ok" or oid == blobs[p]:', '\n        if oid == blobs[p]:', ['unit']),
+    # CF07 is NOT equivalent (round-2 review F6): when the hash read answers 'unreadable' (a swap to a symlink, a size
+    # change, a link removed between lstat and readlink) and the later fs_read succeeds, blob_relation can clear the path.
+    ('CF08', 'CON-537: a changed name that cannot be rebuilt (U+FFFD) settles the write',
+     '    if not clean:\n        return True\n    # CON-537 v2, R5-G', '    if not clean:\n        return False\n    # CON-537 v2, R5-G', ['unit']),
+    ('CF09', 'CON-537: a path that is gone after the status read counts as the write\'s',
+     '            continue  # removed after the status read, or never written: not what the write put there', '            return True', ['unit']),
+    ('CF10', 'CON-537: positive control, the blob compare is inverted (the write\'s content is blamed on a user edit)',
+     '\n        if status != "ok" or oid == blobs[p]:', '\n        if status != "ok" or oid != blobs[p]:', ['unit']),
+    ('CF11', 'CON-537: the symlink target is encoded strictly (a non-UTF-8 target raises and aborts the run)',
+     'data = os.fsencode(os.readlink(path))', 'data = os.readlink(path).encode("utf-8")', ['unit']),
+    ('CF12', 'CON-537 r2 N1: a path the status shows DELETED is no longer blamed on the write',
+     '        if "D" in xy:\n            return True', '        if False:\n            return True', ['unit']),
+    ('CF13', 'CON-537 r2 N2: a prefix of the target (a partial write) is read as a user edit',
+     '    return "prefix" if want.startswith(data) else "other"', '    return "other"', ['unit']),
+    ('CF14', 'CON-537 r2 N2: content equal to the target AS GIT WRITES IT (eol, smudge) is read as a user edit',
+     '    if data == want:\n        return "equal"', '    if data == want:\n        return "other"', ['unit']),
+    ('CF15', 'CON-537 r3: git\'s output that is only lossy text (no exact bytes) is compared anyway',
+     '    if lossy:\n        return "undecidable"\n    if data == want:', '    if False:\n        return "undecidable"\n    if data == want:', ['unit']),
+    ('CF16', 'CON-537 r2: a case-folding repository (core.ignorecase) is compared anyway',
+     '    if ignorecase_folds(r, repo):\n        return True', '    if False:\n        return True', ['unit']),
+    ('CF17', 'CON-537 r2: a changed .gitattributes no longer makes a non-matching path undecidable',
+     '        if attrs_moved or attribute_file_unaccounted(abs_b, p, index, blobs):\n            return True',
+     '        if attribute_file_unaccounted(abs_b, p, index, blobs):\n            return True', ['unit']),
+    ('CF18', 'CON-537 r2: the cap on git materialisations is not enforced',
+     '    if budget[0] <= 0:\n        return "undecidable"', '    if False:\n        return "undecidable"', ['unit']),
+    ('CF19', 'CON-537 r2: a cat-file read that does not answer is read as a user edit',
+     '    if not res.answered:\n        return "undecidable"\n    want, lossy', '    if not res.answered:\n        return "other"\n    want, lossy', ['unit']),
+    ('CF20', 'CON-537 r2: an undecidable relation is no longer blamed',
+     'if rel in ("equal", "prefix", "undecidable"):', 'if rel in ("equal", "prefix"):', ['unit']),
+    ('CF21', 'CON-537 r2: a file too large to compare is read as a user edit',
+     '    if status != "ok":\n        return "undecidable"\n    if budget[0]', '    if status != "ok":\n        return "other"\n    if budget[0]', ['unit']),
+    ('CF22', 'CON-537 r2 (M8): fs_blob_sha has no size cap',
+     '        if st.st_size > FS_BLOB_CAP:\n            return "too-large", ""', '        if False:\n            return "too-large", ""', ['unit']),
+    # CON-537 round 3 (structural): RV01-RV14 are the round-2 reviewer's mutants (same meaning, re-anchored to the byte
+    # based compare), N15-N36 are the fixer's own, derived from work_tree_left_target_content / fs_blob_sha / blob_relation.
+    ('RV01', 'CON-537 r3: target-added paths only at the top level of the tree',
+     '        if p not in index and p not in candidates:', '        if p not in index and p not in candidates and b"/" not in p:', ['unit']),
+    ('RV02', 'CON-537 r3: a changed path the target lacks ends the scan',
+     '        if p not in blobs:\n            continue\n        status, oid', '        if p not in blobs:\n            return False\n        status, oid', ['unit']),
+    ('RV03', 'CON-537 r3: an absent path ends the scan',
+     '        if status == "absent":\n            continue  # removed after the status read', '        if status == "absent":\n            return False  # removed after the status read', ['unit']),
+    ('RV04', 'CON-537 r3: file and git output are compared as lossy decoded text',
+     '    if data == want:\n        return "equal"\n    return "prefix"',
+     '    data, want = data.decode("utf-8", "ignore"), want.decode("utf-8", "ignore")\n    if data == want:\n        return "equal"\n    return "prefix"', ['unit']),
+    ('RV05', 'CON-537 r3: case folding only for the literal true',
+     'return ic.out.strip().lower() not in ("false", "no", "off", "0")', 'return ic.out.strip().lower() == "true"', ['unit']),
+    ('RV06', 'CON-537 r3: a .gitattributes change is looked for in the target only',
+     'for p in set(blobs) | set(index) | set(candidates)', 'for p in set(blobs)', ['unit']),
+    ('RV07', 'CON-537 r3: a deleted record is blamed only when the target has the path',
+     '        if "D" in xy:\n            return True', '        if "D" in xy and p in blobs:\n            return True', ['unit']),
+    ('RV08', 'CON-537 r3: the symlink blob header uses the character length of the link text',
+     '        h.update(b"blob %d\\0" % len(data))\n        h.update(data)', '        h.update(b"blob %d\\0" % len(os.fsdecode(data)))\n        h.update(data)', ['unit']),
+    ('RV09', 'CON-537 r3: only a top-level .gitattributes counts',
+     '        os.path.basename(p) == b".gitattributes"', '        p == b".gitattributes"', ['unit']),
+    ('RV11', 'CON-537 r3: fs_blob_sha answers absent for every non-regular kind',
+     '    if k != "regular":\n        return (k if k in ("absent", "unreadable") else "not-regular:" + k), ""\n    try:\n        fd = os.open(path, READ_FLAGS)\n    except (FileNotFoundError, NotADirectoryError):\n        return "absent", ""',
+     '    if k != "regular":\n        return "absent", ""\n    try:\n        fd = os.open(path, READ_FLAGS)\n    except (FileNotFoundError, NotADirectoryError):\n        return "absent", ""', ['unit']),
+    ('RV12', 'CON-537 r3: a core.ignorecase read that does not answer counts as answered',
+     '    if not ic.answered:\n        return True\n    if ic.rc == 1:', '    if False:\n        return True\n    if ic.rc == 1:', ['unit']),
+    ('RV13', 'CON-537 r3: a spent budget answers other instead of undecidable',
+     '    if budget[0] <= 0:\n        return "undecidable"', '    if budget[0] <= 0:\n        return "other"', ['unit']),
+    ('RV14', 'CON-537 r3: a status record with a replacement character is skipped without clean=False',
+     '        if "\\ufffd" in f[3:]:\n            clean = False\n            continue', '        if "\\ufffd" in f[3:]:\n            continue', ['unit']),
+    ('S15', 'CON-537 r3: a hidden-paths read that does not answer settles the write',
+     '    hidden = hidden_index_paths(r, repo)\n    if hidden is None:\n        return True\n    candidates = dict(', '    hidden = hidden_index_paths(r, repo)\n    if hidden is None:\n        return False\n    candidates = dict(', ['unit']),
+    ('S16', 'CON-537 r3: assume-unchanged and skip-worktree paths are never candidates',
+     '    for p in hidden:  # status shows no change', '    for p in ():  # status shows no change', ['unit']),
+    ('S17', 'CON-537 r5: a hidden path present before the write and gone after it is not blamed (unreadable marker target)',
+     '        if pre_hidden is None or pre_hidden.get(p, "a") != "a":\n            return True  # gone', '        if pre_hidden is None:\n            return True  # gone', ['unit']),
+    ('S18', 'CON-537 r3: lossy ls-tree / ls-files text is decided',
+     '    if tree_raw is None or index_lossy:\n        return True', '    if tree_raw is None:\n        tree_raw = b""\n    if index_lossy:\n        return True', ['unit']),
+    ('S19', 'CON-537 r3: a lossy index listing is decided',
+     '    if tree_raw is None or index_lossy:\n        return True', '    if tree_raw is None:\n        return True', ['unit']),
+    ('S20', 'CON-537 r3: the exact bytes of git output are ignored (the lossy text is used)',
+     '    if isinstance(text, RawText):\n        return text.raw, False', '    if False:\n        return text.raw, False', ['unit']),
+    ('S21', 'CON-537 r3: a configured filter / autocrlf / eol / attributesFile does not stop the render',
+     '        if inputs[0]:\n            return True', '        if False:\n            return True', ['unit']),
+    ('S22', 'CON-537 r3: a render-inputs read that does not answer counts as nothing configured',
+     '    if not res.answered:\n        return True\n    if res.rc == 1:\n        return False\n    last = {}', '    if not res.answered:\n        return False\n    if res.rc == 1:\n        return False\n    last = {}', ['unit']),
+    ('S23', 'CON-537 r3: core.attributesfile is not among the render inputs',
+     '(autocrlf|eol|attributesfile))$"', '(autocrlf|eol))$"', ['unit']),
+    ('S24', 'CON-537 r3: an untracked .gitattributes above the path is not looked for',
+     '        if ga not in index and ga not in blobs and path_kind(os.path.join(abs_b, ga)) != "absent":', '        if False:', ['unit']),
+    ('S25', 'CON-537 r3: the .gitattributes walk looks at the path\'s own directory only',
+     '        if not d:\n            return False\n', '        return False\n', ['unit']),
+    ('S26', 'CON-537 r3: a .gitattributes changed in the work tree (a candidate) is not a moved attribute file',
+     'and (p in candidates or p not in blobs', 'and (p not in blobs', ['unit']),
+    ('S37', 'CON-537 r5: a hidden path the target leaves alone is a candidate (the first row of the state model)',
+     '    if t is not None and i == t:\n        return "leave"', '    if False:\n        return "leave"', ['unit']),
+    ('S38', 'CON-537 r5: every hidden path the target has is left, changed or not',
+     '    if t is not None and i == t:\n        return "leave"', '    if t is not None:\n        return "leave"', ['unit']),
+    ('S39', 'CON-537 r4 N2: write_settled compares the index listing as decoded text',
+     'if now_lossy or pre_lossy or now_raw != pre_raw:', 'if now_lossy or pre_lossy or now.out != pre_index:', ['unit']),
+    ('S40', 'CON-537 r4 N2: a lossy index listing is compared anyway',
+     'if now_lossy or pre_lossy or now_raw != pre_raw:', 'if now_raw != pre_raw:', ['unit']),
+    ('S41', 'CON-537 r4 N2: a stage-pin path that cannot be rebuilt is decided',
+     '        if "\\ufffd" in rec["path_in_parent"]:\n            return False', '        if False:\n            return False', ['unit']),
+    ('S42', 'CON-537 r4 N2: names that decode alike never collide',
+     '    if not isinstance(out, RawText):\n        return False\n    seen = {}', '    if True:\n        return False\n    seen = {}', ['unit']),
+    ('S43', 'CON-537 r4 N2: the index gitlink read ignores colliding names',
+     'if not res.answered or names_collide(res.out):', 'if not res.answered:', ['unit']),
+    ('S44', 'CON-537 r4 N2: the tree gitlink parse ignores colliding names',
+     'def parse_ls_tree(out):\n    if names_collide(out):\n        return None', 'def parse_ls_tree(out):\n    if False:\n        return None', ['unit']),
+    ('S45', 'CON-537 r4 N3: core.autocrlf=false counts as a render input',
+     'if "core.autocrlf" in last and last["core.autocrlf"] not in ("false", "no", "off", "0", "input"):', 'if "core.autocrlf" in last:', ['unit']),
+    ('S46', 'CON-537 r4 N3: core.autocrlf=input counts as a render input',
+     '("false", "no", "off", "0", "input"):', '("false", "no", "off", "0"):', ['unit']),
+    ('S47', 'CON-537 r4 N3: the FIRST value of core.autocrlf wins',
+     'last[key] = value.strip().lower() if has_value else None', 'last.setdefault(key, value.strip().lower() if has_value else None)', ['unit']),
+    ('S48', 'CON-537 r4 N3: every filter key counts as a render input',
+     'if key.endswith((".smudge", ".process")):', 'if True:', ['unit']),
+    ('S49', 'CON-537 r4 N3: core.eol=lf counts as a render input',
+     'return "core.eol" in last and last["core.eol"] != "lf"', 'return "core.eol" in last', ['unit']),
+    ('S50', 'CON-537 r4 N3: a valueless core.autocrlf reads as false',
+     'last[key] = value.strip().lower() if has_value else None', 'last[key] = value.strip().lower() if has_value else "false"', ['unit']),
+    ('S51', 'CON-537 r5: the next run never looks at the hidden paths of an earlier write',
+     '    if earlier_write_left_hidden(r, repo, earlier, gd):\n        return "hidden"', '    if False:\n        return "hidden"', ['unit']),
+    ('S52', 'CON-537 r5: a stage-pin marker is checked for hidden paths',
+     '    if earlier == "stage-pin":\n        return False\n    index_listing = []', '    if False:\n        return False\n    index_listing = []', ['unit']),
+    ('S54', 'CON-537 r5: a hidden path that is gone is never the write\'s (the state model\'s absent row)',
+     '        return "blame" if was is None or was != "a" else "leave"', '        return "leave"', ['unit']),
+    ('S55', 'CON-537 r5: a path holding the target blob is left',
+     '        if status != "ok" or oid == blobs[p]:\n            return True  # the target\'s content, or a path that cannot be compared', '        if status != "ok":\n            return True  # the target\'s content, or a path that cannot be compared', ['unit']),
+    ('S56', 'CON-537 r5: an index read of the next run that does not answer clears the marker',
+     '    if index_gitlinks(r, repo.abspath, final=True, raw=index_listing) is None or not index_listing:\n        return True', '    if index_gitlinks(r, repo.abspath, final=True, raw=index_listing) is None or not index_listing:\n        return False', ['unit']),
+    ('S58', 'CON-537 r5: the hidden paths present before the write are not used by the decision (unknown: nothing was there)',
+     '        pre_hidden.append(decode_pre_hidden(pre_enc))', '        pre_hidden.append({})', ['unit']),
+    ('S59', 'CON-537 r5: a hidden path counts as present only when it is absent',
+     '        if c != "a":\n            pre[p] = c', '        if c == "a":\n            pre[p] = c', ['unit']),
+    ('S60', 'CON-537 r4 N5: a one-byte hidden path is dropped',
+     'if len(rec) > 2 and rec[1:2]', 'if len(rec) > 3 and rec[1:2]', ['unit']),
+    ('S61', 'CON-537 r4 N5: only the tag h is an assume-unchanged path',
+     'rec[:1].islower() or rec[:1] == b"S")', 'rec[:1] == b"h" or rec[:1] == b"S")', ['unit']),
+    ('S62', 'CON-537 r5: the next run ignores an unreadable marker target (no target = nothing changed)',
+     '    if target is None:\n        return hidden_only_decision(r, repo, pre_hidden)', '    if target is None:\n        return False', ['unit']),
+    ('S63', 'CON-537 r4 fault run: a hidden-presence read that does not answer still lets the write run',
+     '        if got is None:  # nothing is known about them: no write', '        if False:  # nothing is known about them: no write', ['unit']),
+    ('S28', 'CON-537 r3: an unset core.ignorecase counts as case folding',
+     '    if ic.rc == 1:\n        return False', '    if ic.rc == 1:\n        return True', ['unit']),
+    ('S29', 'CON-537 r3: the cat-file attribute path is decoded lossily',
+     '["cat-file", "--filters", "--path=" + os.fsdecode(p), blob]', '["cat-file", "--filters", "--path=" + p.decode("utf-8", "replace"), blob]', ['unit']),
+    ('S32', 'CON-537 r3: a status name is rebuilt as ASCII',
+     'dict((p.encode("utf-8", "surrogateescape"), xy) for xy, p in recs)', 'dict((p.encode("ascii", "ignore"), xy) for xy, p in recs)', ['unit']),
+    ('S34', 'CON-537 r3: a skip-worktree tag is not a hidden path',
+     'rec[:1].islower() or rec[:1] == b"S")', 'rec[:1].islower())', ['unit']),
+    ('S36', 'CON-537 r3: a gitlink of the target tree is compared as a blob',
+     'and bits[1] == b"blob" and path', 'and path', ['unit']),
+    ('RM1', 'CON-537 r2 N3: fs_blob_sha opens without O_NONBLOCK (a FIFO swapped in after the lstat blocks for ever)',
+     '    if k != "regular":\n        return (k if k in ("absent", "unreadable") else "not-regular:" + k), ""\n    try:\n        fd = os.open(path, READ_FLAGS)',
+     '    if k != "regular":\n        return (k if k in ("absent", "unreadable") else "not-regular:" + k), ""\n    try:\n        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)', ['unit']),
+    ('RM2', 'CON-537 r2 N3: fs_blob_sha does not recheck the open descriptor (a FIFO is hashed as the empty blob)',
+     '        if not stat.S_ISREG(st.st_mode):\n            return "not-regular:" + kind_of_mode(st.st_mode), ""\n        if st.st_size > FS_BLOB_CAP:',
+     '        if st.st_size > FS_BLOB_CAP:', ['unit']),
+    ('RM3', 'CON-537 r2 M1: a rename is recognised in the X column only (real git gives Y=R for a work-tree rename)',
+     '        if f[0] in "RC" or f[1] in "RC":', '        if f[0] in "RC":', ['unit']),
+    ('RM4', 'CON-537 r2 N3: a builtin open read after the kind check inside fs_blob_sha',
+     '    if k != "regular":\n        return (k if k in ("absent", "unreadable") else "not-regular:" + k), ""\n    try:\n        fd = os.open(path, READ_FLAGS)',
+     '    if k != "regular":\n        return (k if k in ("absent", "unreadable") else "not-regular:" + k), ""\n    open(path, "rb").close()\n    try:\n        fd = os.open(path, READ_FLAGS)', ['unit', 'gate']),
+    ('RM5', 'CON-537 r2 N4: a nested def named fs_peek with a builtin open inside the compare',
+     '    st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)\n    if not st.answered:\n        return True\n    recs, clean',
+     '    def fs_peek(q):\n        return open(q, "rb").read(1)\n\n    st = r.run(repo.abspath, CHANGED_ARGS, ok=(0,), final=True)\n    if not st.answered:\n        return True\n    recs, clean', ['gate']),
+    ('RM7', 'CON-537 r2 M2: fs_blob_sha does not check that it read as many bytes as fstat said',
+     '    if n != st.st_size:\n        return "unreadable", ""', '    if False:\n        return "unreadable", ""', ['unit']),
 ]
+# CON-537 round 5: the round-4 reviewer's RV4* mutants re-expressed on the one-predicate code, and the fixer's own AG* mutants
+RV = ['unit:Con537Round5Matrix,Con537RealGit,Con537RealGitRound4']
+V2 = ['unit:Con537V2Verdict,Con537V2Settle,Con537Round5Matrix,Con537V2PathClass,Con537RealGitRound4']
+V2R2 = ['unit:Con537V2FixRound2,Con537V2Settle']
+V2R4 = ['unit:Con537V2FixRound4,Con537V2FixRound2']
+MUTANTS += [
+    ('RV4A', 'CON-537 r5 (round-4 reviewer RV4A): presence before the write is read at the BASENAME of a hidden path (a sub-directory path looks absent)',
+     '        c = fs_path_class(os.path.join(abs_b, p))\n        if c != "a":', '        c = fs_path_class(os.path.join(abs_b, os.path.basename(p)))\n        if c != "a":', RV),
+    ('RV4B', 'CON-537 r5 (RV4B): the decision ignores hidden paths in sub-directories (immediate AND next run: one predicate)',
+     '    for p in hidden:  # status shows no change of these (assume-unchanged, skip-worktree); the tag does not matter here',
+     '    for p in [q for q in hidden if b"/" not in q]:  # status shows no change of these (assume-unchanged, skip-worktree); the tag does not matter here', RV),
+    ('RV4D', 'CON-537 r5 (RV4D): the decision stops after the FIRST hidden path the target changes',
+     '            candidates[p] = "??"  # changed by the target and present: compared like the others',
+     '            candidates[p] = "??"  # changed by the target and present: compared like the others\n        break', RV),
+    ('RV4E', 'CON-537 r5 (RV4E): an unreadable / non-regular hidden path is read as not the write\'s',
+     '        if status != "ok" or oid == blobs[p]:\n            return True  # the target\'s content, or a path that cannot be compared',
+     '        if status == "ok" and oid == blobs[p]:\n            return True  # the target\'s content, or a path that cannot be compared', RV),
+    ('RV4F', 'CON-537 r5 (RV4F): a checkout write (follow-pin / advance-pin) reads NO hidden path as present before it',
+     '        pre_hidden.append(decode_pre_hidden(pre_enc))', '        pre_hidden.append(decode_pre_hidden(pre_enc) if op == "fast-forward" else {})', RV),
+    ('RV4R', 'CON-537 r5 (RV4R): a hidden path counts as present before the write only when it is a regular file',
+     '        if c != "a":\n            pre[p] = c', '        if c in ("f", "x"):\n            pre[p] = c', RV),
+    ('RV4S', 'CON-537 r5 (RV4S): a GONE hidden path counts only when the target changes it, not when it removes it',
+     '        return "blame" if was is None or was != "a" else "leave"', '        return ("blame" if t is not None else "leave") if was is None or was != "a" else "leave"', RV),
+    ('RV4X', 'CON-537 r5 (RV4X): a PRESENT hidden path the target changes is never compared',
+     '        if v == "compare" and p not in candidates:', '        if False and p not in candidates:', RV),
+    ('RV4Z', 'CON-537 r5 (RV4Z): the next run decides hidden paths only for a fast-forward marker (checkout markers are cleared)',
+     '    if earlier_write_left_hidden(r, repo, earlier, gd):\n        return "hidden"', '    if earlier == "fast-forward" and earlier_write_left_hidden(r, repo, earlier, gd):\n        return "hidden"', RV),
+    ('RV4H', 'CON-537 r5 (RV4H): status names are rebuilt as Latin-1',
+     'candidates = dict((p.encode("utf-8", "surrogateescape"), xy) for xy, p in recs)', 'candidates = dict((p.encode("latin-1", "replace"), xy) for xy, p in recs)', RV),
+    ('RV4I', 'CON-537 r5 (RV4I): names_collide decodes with surrogateescape',
+     'key = raw_name.decode("utf-8", "replace")', 'key = raw_name.decode("utf-8", "surrogateescape")', ['unit']),
+    ('RV4K', 'CON-537 r5 (RV4K): index_gitlinks checks colliding names only when the caller asks for the raw listing',
+     'if not res.answered or names_collide(res.out):', 'if not res.answered or (raw is not None and names_collide(res.out)):', ['unit']),
+    ('RV4AA', 'CON-537 r5 (RV4AA): target-tree keys are rebuilt from lossy text',
+     '            ents[path] = (bits[0].decode("ascii", "replace"), bits[2].decode("ascii", "replace"))',
+     '            ents[path.decode("utf-8", "replace").encode("utf-8")] = (bits[0].decode("ascii", "replace"), bits[2].decode("ascii", "replace"))', RV),
+    ('RV4AB', 'CON-537 r5 (RV4AB): index keys are rebuilt from lossy text',
+     '            ent[path] = (bits[0].decode("ascii", "replace"), bits[1].decode("ascii", "replace"))',
+     '            ent[path.decode("utf-8", "replace").encode("utf-8")] = (bits[0].decode("ascii", "replace"), bits[1].decode("ascii", "replace"))', RV),
+    ('RV4AC', 'CON-537 r5 (RV4AC): hidden-path keys are rebuilt from lossy text',
+     '            hidden[rec[2:]] = rec[:1]', '            hidden[rec[2:].decode("utf-8", "replace").encode("utf-8")] = rec[:1]', RV),
+    ('RV4AD', 'CON-537 r5 (RV4AD): a status record whose name is lossy is kept instead of making the read unclean',
+     '        if "\\ufffd" in f[3:]:\n            clean = False\n            continue', '        if False:\n            clean = False\n            continue', RV),
+    ('AG01', 'CON-537 r5: the next run passes no pre_hidden (unknown) to the one predicate',
+     'r, repo, marker_target(gitdir), index_listing[0], marker_pre_hidden(gitdir)', 'r, repo, marker_target(gitdir), index_listing[0], None', RV),
+    ('AG02', 'CON-537 r5: the next run passes no target to the one predicate',
+     'r, repo, marker_target(gitdir), index_listing[0], marker_pre_hidden(gitdir)', 'r, repo, None, index_listing[0], marker_pre_hidden(gitdir)', RV),
+    ('AG03', 'CON-537 r5: the marker does not record pre_hidden',
+     '                "pre_hidden": pre_hidden,', '                "pre_hidden": None,', RV),
+    ('AG04', 'CON-537 r5: the marker\'s pre_hidden loses the path class',
+     '    enc = [[p.hex(), c] for p, c in sorted(pre.items())]', '    enc = [[p.hex(), "f"] for p, c in sorted(pre.items())]', RV),
+    ('AG05', 'CON-537 r5: a mode change to the target class is the write\'s even when the path was that class before it',
+     '        return "blame" if w == tc and w != ic and was != w else "leave"', '        return "blame" if w == tc and w != ic else "leave"', RV),
+    ('AG06', 'CON-537 r5: a hidden path that is not a file, link or executable (a directory, special, unreadable) is left',
+     '    if w not in ("f", "x", "l"):\n        return "blame"', '    if False:\n        return "blame"', RV),
+    ('AG07', 'CON-537 r5: a hidden path the target removes and that is still there (the user\'s) is the write\'s',
+     '    if t is None:\n        return "leave"', '    if t is None:\n        return "blame"', RV),
+    ('AG08', 'CON-537 r5: the execute bit is not part of a path class',
+     '        return "x" if st.st_mode & stat.S_IXUSR else "f"', '        return "f"', RV),
+    ('AG09', 'CON-537 r5: a path the target adds that the index lacks (ignored) is not a candidate',
+     '        if p not in index and p not in candidates:  # the target ADDS it', '        if False and p not in candidates:  # the target ADDS it', RV),
+    ('AG10', 'CON-537 r5: a marker is read only up to 4096 bytes (pre_hidden is lost)',
+     'MARKER_READ_CAP = 1024 * 1024', 'MARKER_READ_CAP = 4096', RV),
+    ('AG11', 'CON-537 r5: the pre_hidden list has no size cap',
+     'PRE_HIDDEN_MARKER_MAX = 200000', 'PRE_HIDDEN_MARKER_MAX = 200000000', RV),
+    ('AG12', 'CON-537 r5: the immediate decision reads the list as read, not as the marker records it',
+     '        pre_hidden.append(decode_pre_hidden(pre_enc))', '        pre_hidden.append(got)', RV),
+    ('AG13', 'CON-537 r5: with an unreadable marker target a present hidden path does not keep the marker',
+     '        if fs_path_class(os.path.join(abs_b, p)) != "a":\n            return True  # present, and nothing of the target is known: it may be the write\'s',
+     '        if fs_path_class(os.path.join(abs_b, p)) != "a":\n            continue  # present, and nothing of the target is known: it may be the write\'s', RV),
+    ('AG14', 'CON-537 r5: with an unreadable marker target and no hidden path the marker is kept',
+     '            return True  # gone, and it was there before the write (or that is unknown): the write removed it\n    return False\n',
+     '            return True  # gone, and it was there before the write (or that is unknown): the write removed it\n    return True\n', RV),
+    ('AG15', 'CON-537 r5: a pre_hidden class outside the known classes is accepted',
+     '        if not (isinstance(ent, list) and len(ent) == 2 and isinstance(ent[0], str) and ent[1] in PATH_CLASSES):',
+     '        if not (isinstance(ent, list) and len(ent) == 2 and isinstance(ent[0], str)):', RV),
+    ('AG16', 'CON-537 r5: a changed hidden path with a different blob is left, not compared',
+     '    return "compare"\n\n\ndef hidden_only_decision', '    return "leave"\n\n\ndef hidden_only_decision', RV),
+    ('AG17', 'CON-537 r5: the same-blob test of the mode branch compares modes, not blobs',
+     '    if i is not None and i[1] == t[1]:', '    if i is not None and i[0] == t[0]:', RV),
+    ('AG18', 'CON-537 r5 (R4-I): config values are read as lines, not NUL records',
+     '        key, has_value, value = line.partition("\\n")', '        key, has_value, value = line.partition(" ")', RV),
+    # CON-537 v2 (structural round): R5-A, R5-B, R5-E and the table's own invariants
+    ('AH01', 'CON-537 v2 (R5-B): an exit status of 0 settles the write without reading the tree back',
+     '        return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)', '        return True', V2),
+    ('AH02', 'CON-537 v2 (R5-B): a read-back that does not answer after exit 0 is settled',
+     '        if not back.answered:\n            return False\n        recs, clean = changed_tracked_records(back.out)',
+     '        if not back.answered:\n            return True\n        recs, clean = changed_tracked_records(back.out)', V2),
+    ('AH03', 'CON-537 v2 (R5-B): the read-back ignores a status record whose path is not clean text',
+     '        if not clean:\n            return False\n        if pre_snap is None:', '        if pre_snap is None:', V2),
+    ('AH04', 'CON-537 v2 (R5-A): a hidden path that is gone and was there before the write is the user\'s',
+     '        return "blame" if was is None or was != "a" else "leave"', '        return "leave"', V2),
+    ('AH05', 'CON-537 v2 (R5-A): a hidden path whose class is not known to be one a write leaves is left when the target has no blob',
+     '    if w not in ("f", "x", "l"):\n        return "blame"\n    if t is None:', '    if t is None:\n        return "leave"\n    if w not in ("f", "x", "l"):\n        return "blame"\n    if t is None:', V2),
+    ('AH06', 'CON-537 v2 (R5-E): an unreadable path is left when the target has the same blob',
+     '    if w not in ("f", "x", "l"):\n        return "blame"', '    if w not in ("f", "x", "l") and w != "u":\n        return "blame"', V2),
+    ('AH07', 'CON-537 v2: the write is judged settled when the index entry equals the target even for another mode',
+     '    if t is not None and i == t:\n        return "leave"\n    if w == "a":', '    if t is not None and i[1] == t[1]:\n        return "leave"\n    if w == "a":', V2),
+    ('AH08', 'CON-537 v2: the mode of a hidden path is not compared at all (a class the write sets is left)',
+     '        return "blame" if w == tc and w != ic and was != w else "leave"', '        return "leave"', V2),
+    ('AH09', 'CON-537 v2 (R5-K): the path class reads the GROUP execute bit instead of the owner bit',
+     '        return "x" if st.st_mode & stat.S_IXUSR else "f"', '        return "x" if st.st_mode & 0o010 else "f"', V2),
+    ('AH10', 'CON-537 v2 (R5-J): an unreadable present hidden path is not recorded as present before the write',
+     '        if c != "a":\n            pre[p] = c', '        if c not in ("a", "u"):\n            pre[p] = c', V2),
+    ('AH11', 'CON-537 v2 (R5-G): a marker whose target object is absent is not-settled instead of hidden-paths-only',
+     '    if not there:\n        return hidden_only_decision(r, repo, pre_hidden)', '    if not there:\n        return True', V2),
+    ('AH12', 'CON-537 v2 (R5-G): an object probe that does not answer is read as present',
+     '    if there is None:\n        return True\n    if not there:', '    if there is None:\n        there = True\n    if not there:', V2),
+    # CON-537 v2 fix round 2 (review round 2): RG-1, RG-2, OM03, OM09, OM10
+    ('AI01', 'CON-537 v2 r2 (RG-1, reviewer OM04 class): the object probe of the settle decision is not a final read',
+     '    there = commit_present(r, repo.abspath, target, final=True)', '    there = commit_present(r, repo.abspath, target)', V2R2),
+    ('AI02', 'CON-537 v2 r2 (RG-2): an exit-0 write is blamed for every tracked record of a path of the target',
+     '        todo.append(pb)', '        return True', V2R2),
+    ('AI03', 'CON-537 v2 r2 (RG-2, reviewer OM10): an exit-0 write is blamed only for a deleted path, never for a cut-short one',
+     '        if blob_relation(r, repo, pb, blobs[pb], budget) in ("prefix", "undecidable"):\n            return True\n    return False',
+     '        pass\n    return False', V2R2),
+    ('AI04', 'CON-537 v2 r2 (RG-2): a deleted path of the target after exit 0 is not the write\'s',
+     '        if xy[1] == "D":\n            return True  # the file the write had to create is not there', '        if False:\n            return True', V2R2),
+    ('AI05', 'CON-537 v2 r2 (RG-2): a work-tree file equal to the target\'s blob is compared again (a configured filter blames it)',
+     '        if oid == blobs[pb]:\n            continue  # the target\'s own blob: the path is complete (it stays modified by a rule of the target)', '        if False:\n            continue', V2R2),
+    ('AI06', 'CON-537 v2 r2 (RG-2): every record is blamed, also a path that is not a path of the target',
+     '        if pb not in blobs:\n            continue  # not a path of the target: not the write\'s', '        if False:\n            continue', V2R2),
+    ('AI07', 'CON-537 v2 r2 (OM03): target unknown: only a present regular hidden file counts as the write\'s',
+     '        if fs_path_class(os.path.join(abs_b, p)) != "a":\n            return True  # present, and nothing of the target',
+     '        if fs_path_class(os.path.join(abs_b, p)) in ("f", "x"):\n            return True  # present, and nothing of the target', V2R2),
+    ('AI08', 'CON-537 v2 r2 (OM09): target unknown: a hidden path that was unreadable before the write and is gone is not the write\'s',
+     '        if pre_hidden is None or pre_hidden.get(p, "a") != "a":', '        if pre_hidden is None or pre_hidden.get(p, "a") not in ("a", "u"):', V2R2),
+    # CON-537 v2 fix round 4 (review round 3): RG3-1, PRE-2, E6, E7
+    ('AJ01', 'CON-537 v2 r4 (RG3-1): the old state left in place after exit 0 (blob AND class equal the pre-write entry) is not the write\'s',
+     '                if oid == pre_ent[1] and fs_path_class(os.path.join(abs_b, pb)) == mode_class(pre_ent[0]):',
+     '                if False:', V2R4),
+    ('AJ02', 'CON-537 v2 r4 (RG3-1): the old state is told by the blob only (a mode-only change left in place is settled)',
+     '            if (pre_ent[1], mode_class(pre_ent[0])) != (blobs[pb], tcls):', '            if pre_ent[1] != blobs[pb]:', V2R4),
+    ('AJ03', 'CON-537 v2 r4 (RG3-1): the old state is told by the blob only, the class of the work-tree path is not compared',
+     '                if oid == pre_ent[1] and fs_path_class(os.path.join(abs_b, pb)) == mode_class(pre_ent[0]):',
+     '                if oid == pre_ent[1]:', V2R4),
+    ('AJ04', 'CON-537 v2 r4 (PRE-2): a file the target removes that is still there after exit 0 is not looked at',
+     '        if pcls is None or pb in tree_paths:\n            continue\n        status, oid',
+     '        continue\n        status, oid', V2R4),
+    ('AJ05', 'CON-537 v2 r4 (E6, reviewer RM02): an undecidable compare after exit 0 is settled',
+     '        if blob_relation(r, repo, pb, blobs[pb], budget) in ("prefix", "undecidable"):\n            return True\n    return False',
+     '        if blob_relation(r, repo, pb, blobs[pb], budget) == "prefix":\n            return True\n    return False', V2R4),
+    ('AJ06', 'CON-537 v2 r4 (E7, reviewer RM03): an attribute file the index does not know is ignored in the exit-0 compare',
+     '        if attribute_file_unaccounted(abs_b, pb, index, blobs):\n            return True\n        if not inputs:',
+     '        if not inputs:', V2R4),
+    ('AJ07', 'CON-537 v2 r4: a pre-write index that cannot be rebuilt from text does not make the exit-0 read-back unsettled',
+     '    if pre_lossy:\n        return True\n    pre = index_blob_map(pre_raw)', '    pre = index_blob_map(pre_raw)', V2R4),
+    ('AJ08', 'CON-537 v2 r4: an unknown pre-write index does not make the exit-0 read-back unsettled',
+     '    if pre_index is None:\n        return True  # the reference state is unknown: cannot be told', '    if pre_index is None:\n        pre_index = b""', V2R4),
+    ('AJ09', 'CON-537 v2 r4 (PRE-2): the exit-0 read-back is skipped when git status lists no record',
+     '        return not exit_zero_write_unfinished(r, repo, target, recs, pre_index)',
+     '        return not recs or not exit_zero_write_unfinished(r, repo, target, recs, pre_index)', V2R4),
+    ('AJ10', 'CON-537 v2 r4 (FU-R3-5): git\'s words are not recorded for an exit-0 write left unfinished',
+     '        if not act["error"]:  # exit 0: git\'s own words', '        if False:  # exit 0: git\'s own words', V2R4),
+]
+
 # id -> proof. A mutant listed here may survive; it is reported EQUIVALENT, never KILLED.
 # M59 is no longer listed (round 4): its round-2 proof ended with "head_after = head_before (None)", which stopped
 # being true when integrate() began to read every head after the pass (F2). A head that gave no answer before the
 # run and is read after it (a fault at inspect_local's read) makes the mutant report moved=True for a repository
 # that never moved; the record check of tests/sync/test_faults.sh catches it.
 EQUIVALENT = {
+    "RV4E": "Round 5: for every status fs_blob_sha answers other than ok or absent (unreadable, not-regular:<kind>, "
+            "too-large) the next call, blob_relation, calls fs_read on the same path and answers undecidable for every "
+            "status except ok, absent and a symlink (which fs_blob_sha already answers ok); an undecidable relation "
+            "returns True exactly as the removed early return does. The early return only saves a git call. Checked: "
+            "the unreadable_hidden_sw cell (chmod 0) survives the mutation, as it must.",
     "RV13X1": "Round-13 reviewer CONTROL (RVCX1): a docstring word; must survive, and does.",
     "AC10": "Round-11 reviewer: the module-level pop of the git variables is redundant for the engine's git calls: "
             "every spawn goes through proc_run_git with env=git_env(...), which copies the environment, drops every "
@@ -1290,12 +1630,25 @@ SUITES = {s: os.path.join(HERE, f"test_{s}.sh") for s in
           ("integration", "security", "chaos", "ui", "e2e", "determinism", "perf", "full_automation", "faults",
            "hardening", "robustness")}
 GATE = os.path.join(REPO, "scripts", "gates", "cm_sync_upstreams_ff_only.sh")
-LIMIT = {"faults": 2400, "robustness": 1500}
+# CON-537 v2 (R5-I): the faults suite took 2398 s against a 2400 s limit in the round-5 review (a timeout read as a kill).
+# The limit is raised, and a timeout is no longer a kill (see verdict_of).
+LIMIT = {"faults": 3600, "robustness": 1500, "unit": 1800}
+
+
+def verdict_of(rc, mid):
+    """The verdict of one mutant from the status of the suite that stopped the run (0: every suite passed). 'timeout'
+    is INCONCLUSIVE: the mutant was not shown to fail anything, so it is neither KILLED nor a survivor; it is a harness
+    error (the run exits non-zero). A non-zero status is KILLED; an all-pass run is EQUIVALENT only by proof."""
+    if rc == "timeout":
+        return "INCONCLUSIVE"
+    if rc != 0:
+        return "KILLED"
+    return "EQUIVALENT" if mid in EQUIVALENT else "SURVIVED"
 
 
 def run(cmd, env, timeout):
     """Runs one suite in its own session; on timeout the whole group is killed (no orphaned git or engine
-    process survives a hanging mutant) and the status "timeout" is returned, reported as a kill BY TIMEOUT."""
+    process survives a hanging mutant) and the status "timeout" is returned; verdict_of reads it as INCONCLUSIVE (a harness error), never as a kill."""
     t = time.monotonic()
     p = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
     try:
@@ -1316,11 +1669,11 @@ def run(cmd, env, timeout):
         return "timeout", out.decode("utf-8", "replace"), time.monotonic() - t
 
 
-USAGE = "usage: test_mutations.py [--only ID,ID] [--gate-only | --no-gate] [--list]"
+USAGE = "usage: test_mutations.py [--only ID,ID] [--unit-classes A,B] [--gate-only | --no-gate] [--list]"
 
 
 def main(argv):
-    only, mode = None, "all"
+    only, mode, unit_classes = None, "all", ""
     args = list(argv)
     if args == ["--list"]:
         for m in MUTANTS:
@@ -1330,13 +1683,15 @@ def main(argv):
         a = args.pop(0)
         if a == "--only" and args:
             only = set(args.pop(0).split(","))
+        elif a == "--unit-classes" and args:
+            unit_classes = args.pop(0)  # a plain "unit" suite runs only these test classes (a faster first pass)
         elif a in ("--gate-only", "--no-gate") and mode == "all":
             mode = a[2:]
         else:
             print(USAGE, file=sys.stderr)
             return 2
     for m in MUTANTS:
-        bad = [x for x in m[4] if x.split(":", 1)[0] not in SUITES and x not in ("gate", "unit")]
+        bad = [x for x in m[4] if x.split(":", 1)[0] not in SUITES and x.split(":", 1)[0] not in ("gate", "unit")]
         if bad:
             print(f"ERROR {m[0]} names unknown suites {bad}")
             return 1
@@ -1367,21 +1722,21 @@ def main(argv):
             by, dur, rc = "-", 0.0, 0
             for suite in suites:
                 name, _, only_ = suite.partition(":")
+                name_ = (only_ or unit_classes) if name == "unit" else ""
                 cmd = (["bash", GATE, "--root", d] if suite == "gate" else
-                       [sys.executable, "-I", os.path.join(HERE, "test_unit.py")] if suite == "unit" else
+                       [sys.executable, "-I", os.path.join(HERE, "test_unit.py")] + (name_.split(",") if name_ else []) if name == "unit" else
                        ["bash", SUITES[name]] + (["--only", only_] if only_ else []))
                 rc, _out, t = run(cmd, env, LIMIT.get(name, 600))
                 dur += t
                 if rc != 0:
                     by = suite + ("(timeout)" if rc == "timeout" else "")
                     break
-            if rc != 0:
+            verdict = verdict_of(rc, mid)
+            if verdict == "KILLED":
                 killed += 1
-                verdict = "KILLED"
-            elif mid in EQUIVALENT:
-                verdict = "EQUIVALENT"
-            else:
-                verdict = "SURVIVED"
+            elif verdict == "INCONCLUSIVE":
+                errors.append(f"{mid}: {by} timed out: not a kill (raise LIMIT or split the suite)")
+            elif verdict == "SURVIVED":
                 survivors.append(mid)
             rows.append((mid, verdict, by, f"{dur:.1f}", what))
             print("{:<4} {:<10} by {:<12} {:>6}s  {}".format(*rows[-1]), flush=True)
