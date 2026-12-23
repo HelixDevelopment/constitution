@@ -469,8 +469,35 @@ expect_exit 0 "ZERO-REGRESSION-CHECK (default --check still passes on the real r
     bash "$RECORDER" --check --item CON-260
 expect_has OUT "class=source" "ZERO-REGRESSION-CHECK still derives source by default"
 expect_has OUT "red_rc=1 ctl_rc=0 green_rc=0x3" "ZERO-REGRESSION-CHECK exit codes unchanged"
-expect_has OUT "red_fp=4506ad060443482d green_fp=ed8c72362de58187" \
-    "ZERO-REGRESSION-CHECK fingerprints byte-identical to the pre-change values"
+# The fingerprint is a content hash of the item's LIVE subject file (dispatch_stamp.sh
+# for CON-260), so a literal pinned here goes stale whenever that file is edited.
+# Instead the GREEN value is RECOMPUTED here, independently of the recorder, from the
+# live file: first 16 hex of sha256("<rel>\tsha256:<sha256 of the file>\n"). This catches
+# a recorder that drops the subject path or swaps the hash. RED differing from GREEN and
+# two-run determinism are checked on top; two EMPTY fingerprints can never satisfy either.
+_subj_rel="scripts/fastcycle/tokens/dispatch_stamp.sh"
+_exp_green="$(python3 -I - "$ROOT/$_subj_rel" "$_subj_rel" <<'PYX'
+import hashlib, sys
+d = hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()
+print(hashlib.sha256(("%s\tsha256:%s\n" % (sys.argv[2], d)).encode()).hexdigest()[:16])
+PYX
+)"
+_fp_line="$(grep -o 'red_fp=[0-9a-f]\{16\} green_fp=[0-9a-f]\{16\}' <<<"$OUT" | head -1)"
+_red_fp="$(sed -n 's/^red_fp=\([0-9a-f]\{16\}\) green_fp=.*/\1/p' <<<"$_fp_line")"
+_grn_fp="$(sed -n 's/^red_fp=.* green_fp=\([0-9a-f]\{16\}\)$/\1/p' <<<"$_fp_line")"
+if [ -n "$_red_fp" ] && [ -n "$_grn_fp" ] && [ "$_red_fp" != "$_grn_fp" ] && [ "$_grn_fp" = "$_exp_green" ]; then
+    ok "ZERO-REGRESSION-CHECK GREEN fingerprint equals the independently recomputed live-file value (${_grn_fp}) and differs from RED (${_red_fp})"
+else
+    bad "ZERO-REGRESSION-CHECK fingerprints wrong: red='${_red_fp}' green='${_grn_fp}' expected-green='${_exp_green}'"
+fi
+expect_exit 0 "ZERO-REGRESSION-CHECK second --check run" OUT2 \
+    bash "$RECORDER" --check --item CON-260
+_fp_line2="$(grep -o 'red_fp=[0-9a-f]\{16\} green_fp=[0-9a-f]\{16\}' <<<"$OUT2" | head -1)"
+if [ -n "$_fp_line" ] && [ "$_fp_line2" = "$_fp_line" ]; then
+    ok "ZERO-REGRESSION-CHECK fingerprints deterministic across two runs (non-empty)"
+else
+    bad "ZERO-REGRESSION-CHECK fingerprints empty or differ between two runs: '${_fp_line}' vs '${_fp_line2}'"
+fi
 
 # The four existing Task closures must still be complete, and none may now be
 # reported with an L4/L5 finding.
