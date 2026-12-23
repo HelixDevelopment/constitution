@@ -445,18 +445,18 @@ def cases(s):
 
     def unbind(d):
         c = sqlite3.connect(os.path.join(d, DB))
-        desc = c.execute("select description from items where atm_id=?", (item,)).fetchone()[0]
+        desc = c.execute("select body_md from items where atm_id=?", (item,)).fetchone()[0]
         lines = [l for l in desc.split("\n") if tp not in l or "egister row" not in l]
-        c.execute("update items set description=? where atm_id=?", ("\n".join(lines), item))
+        c.execute("update items set body_md=? where atm_id=?", ("\n".join(lines), item))
         c.commit()
         c.close()
     s.case("T13a binding line removed from the item", unbind, 1, item)
     s.case("T13b binding line duplicated",
-           lambda d: s.db(d, "update items set description = description || char(10) || "
-                             "(select description from items where atm_id=?) where atm_id=?", item, item), 1, item)
+           lambda d: s.db(d, "update items set body_md = body_md || char(10) || "
+                             "(select body_md from items where atm_id=?) where atm_id=?", item, item), 1, item)
     s.case("T13c a register-row line in an unbound item",
-           lambda d: s.db(d, "update items set description = description || ? where atm_id = "
-                             "(select atm_id from items where description not like '%egister row%' limit 1)",
+           lambda d: s.db(d, "update items set body_md = body_md || ? where atm_id = "
+                             "(select atm_id from items where body_md not like '%egister row%' limit 1)",
                           "\n**Register row:** TP-01 in `%s`" % REG), 1)
     s.case("T13d item state changed in the database (block differs)",
            lambda d: s.db(d, "update items set investigation_state='in-progress' where atm_id=?", item), 1)
@@ -563,9 +563,9 @@ def cases_r2(s, P, R):
     def bind_other(line):
         def f(d):
             c = sqlite3.connect(os.path.join(d, DB))
-            other = c.execute("select atm_id from items where description not like '%egister%row%' "
+            other = c.execute("select atm_id from items where body_md not like '%egister%row%' "
                               "order by atm_id limit 1").fetchone()[0]
-            c.execute("update items set description = description || ? where atm_id=?", ("\n" + line, other))
+            c.execute("update items set body_md = body_md || ? where atm_id=?", ("\n" + line, other))
             c.commit()
             c.close()
         return f
@@ -582,8 +582,8 @@ def cases_r2(s, P, R):
 
     def bound_variant(d):  # a bound item's binding written in the hyphen form: its exact line is then absent
         c = sqlite3.connect(os.path.join(d, DB))
-        desc = c.execute("select description from items where atm_id='CON-2002'").fetchone()[0]
-        c.execute("update items set description=? where atm_id='CON-2002'",
+        desc = c.execute("select body_md from items where atm_id='CON-2002'").fetchone()[0]
+        c.execute("update items set body_md=? where atm_id='CON-2002'",
                   (desc.replace("**Register row:**", "**Register-row:**"),))
         c.commit()
         c.close()
@@ -709,12 +709,12 @@ def cases_r3(s, P):
         return f
 
     def desc_add(item, line):
-        return lambda d: s.db(d, "update items set description = description || ? where atm_id=?", "\n" + line, item)
+        return lambda d: s.db(d, "update items set body_md = body_md || ? where atm_id=?", "\n" + line, item)
 
     def unbound_add(line):  # the first item that is neither bound nor listed in tp_mentions.tsv
         def f(d):
             c = sqlite3.connect(os.path.join(d, DB))
-            other = c.execute("select atm_id from items where description not like '%egister%row%' "
+            other = c.execute("select atm_id from items where body_md not like '%egister%row%' "
                               "order by atm_id limit 1").fetchone()[0]
             c.close()
             desc_add(other, line)(d)
@@ -1108,15 +1108,15 @@ def cases_r5(s, P):
         return f
 
     def desc_add(item, line):
-        return lambda d: s.db(d, "update items set description = description || ? where atm_id=?", "\n" + line, item)
+        return lambda d: s.db(d, "update items set body_md = body_md || ? where atm_id=?", "\n" + line, item)
 
     big = EV + "/pi_multi_account_upstream.txt"
 
     def embed_binding(d):  # the reviewer's RM7 input: the binding line kept, but after 'Note: ' on its line
         c = sqlite3.connect(os.path.join(d, DB))
         want = "**Register row:** TP-01 in `%s`" % REG
-        desc = c.execute("select description from items where atm_id='CON-2002'").fetchone()[0]
-        c.execute("update items set description=? where atm_id='CON-2002'", (desc.replace(want, "Note: " + want),))
+        desc = c.execute("select body_md from items where atm_id='CON-2002'").fetchone()[0]
+        c.execute("update items set body_md=? where atm_id='CON-2002'", (desc.replace(want, "Note: " + want),))
         c.commit()
         c.close()
 
