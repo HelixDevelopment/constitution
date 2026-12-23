@@ -185,7 +185,7 @@ t7_sum() { ( cd "$1" && find . -mindepth 1 \( -type f -o -type l -o -type d \) -
 t7_case() { # t7_case <n> <live|dangling> <out|evil> <leaf relative path>
     local kind=$2 where=$3 leaf=$4 pr out o before after said
     pr="$TMP/t7_$1"; mkdir -p "$pr/.claude"
-    if [ "$where" = evil ]; then o="$pr-evil"; else o="$TMP/t7_${1}_out"; fi
+    if [ "$where" = evil ]; then o="$pr-evil"; else o="$TMP/out_t7_${1}"; fi
     mkdir -p "$o"
     [ "$kind" = live ] && printf '{}\n' > "$o/target"
     ln -s "$o/target" "$pr/$leaf"
@@ -217,8 +217,11 @@ else
 fi
 # (d) positive control: CLAUDE.md -> AGENTS.md INSIDE the project is still written (the guard is not a blanket refusal)
 pr="$TMP/t7_pos"; mkdir -p "$pr"; printf 'doc\n' > "$pr/AGENTS.md"; ln -s AGENTS.md "$pr/CLAUDE.md"
-t7_run "$pr" >/dev/null
-if grep -q 'helix-agent-extensions:begin' "$pr/AGENTS.md" 2>/dev/null && [ -L "$pr/CLAUDE.md" ] && [ "$(readlink "$pr/CLAUDE.md")" = AGENTS.md ]; then
+# claude ALONE: with pi in the run, the pi row writes AGENTS.md first and the claude row reports already-present,
+# so the marker would be there even if CLAUDE.md were refused (review R3-1 of PR 111). Also fail on any REFUSED row.
+d_out=$(bash "$AUTH" --project-root "$pr" --home "$HOME" --scope project --platforms claude --only mcp,instructions,hooks --non-interactive --quiet 2>&1)
+case "$d_out" in *REFUSED*) d_refused=1 ;; *) d_refused=0 ;; esac
+if [ "$d_refused" -eq 0 ] && grep -q 'helix-agent-extensions:begin' "$pr/AGENTS.md" 2>/dev/null && [ -L "$pr/CLAUDE.md" ] && [ "$(readlink "$pr/CLAUDE.md")" = AGENTS.md ]; then
     P "LA-T7 positive control: CLAUDE.md -> AGENTS.md inside the project is still written through"
 else
     F "LA-T7 positive control: an in-project CLAUDE.md -> AGENTS.md link was refused or not written"
