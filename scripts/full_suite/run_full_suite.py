@@ -4514,6 +4514,83 @@ ENV_BASE = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "TZ
 # a declared root under the passwd home is accepted by design (the declaration is the consent). See docs/scripts/scratch_root.md.
 ENV_WORK = ("HELIX_WORK_DIR", "HELIX_WORK_DIR_FILE", "HELIX_WORK_VOLUMES")
 
+# Operator-declared passthrough (decision 2026-12-23, CON-PENDING-OPERATOR-DECISIONS-1223). A retest runner started from a stripped
+# environment lacks tools that live outside its PATH (sqlite3, mmdc) and the per-user session variables (XDG_RUNTIME_DIR,
+# DBUS_SESSION_BUS_ADDRESS), so units that need them fail for environment reasons. config/full_suite_env_passthrough.tsv (or
+# --env-passthrough FILE) names what may be passed, as DATA, one row per line, TAB separated:
+#   var<TAB>NAME        copy the variable NAME when it is set in the caller (the name is logged, never the value)
+#   tool<TAB>NAME       find the command NAME (first match on the caller PATH, then on the searchdir rows) and append its directory
+#                       to the unit PATH; a tool that is not found is skipped and reported, never an error
+#   searchdir<TAB>DIR   an absolute directory (or ~/...) searched for tool rows; it is NOT added to the unit PATH by itself
+# Fail closed: an unknown kind, a malformed row or name, a duplicate, a relative directory, or any variable name matching the deny
+# pattern (TOKEN, KEY, SECRET, PASSWORD, PASSWD, CREDENTIAL, case-insensitive) stops the run with exit 2. The deny pattern also
+# applies to --env-extra. A tty is not an environment item: units have no controlling terminal by design and none is passed.
+ENV_DENY = re.compile(r"(TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL)", re.I)
+ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+PASSTHROUGH_PATH = []  # directories appended to every unit PATH (set once by main from the tool rows)
+
+
+def env_name_ok(name, what):
+    if not ENV_NAME.match(name):
+        raise Fatal(2, f"bad {what} name {name!r}")
+    if ENV_DENY.search(name):
+        raise Fatal(2, f"{what} name {name!r} matches the secret deny pattern and is never passed")
+    return name
+
+
+def load_env_passthrough(path):
+    """Parse the passthrough file. Returns (vars, tools, searchdirs); raises Fatal(2) on anything not understood."""
+    try:
+        with open(path, encoding="utf-8") as fh:  # io: not-gov (read-only config)
+            lines = fh.read().split("\n")
+    except OSError as e:
+        raise Fatal(2, f"cannot read --env-passthrough {path}: {e.strerror}")
+    vs, ts, ds = [], [], []
+    for n, line in enumerate(lines, 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 2 or not cols[1] or cols[1] != cols[1].strip():
+            raise Fatal(2, f"{path}:{n}: want 'kind<TAB>value' with no stray blanks")
+        kind, val = cols
+        if kind == "var":
+            env_name_ok(val, f"{path}:{n} var")
+            tgt = vs
+        elif kind == "tool":
+            if not TOOL_NAME.match(val):
+                raise Fatal(2, f"{path}:{n}: bad tool name {val!r}")
+            tgt = ts
+        elif kind == "searchdir":
+            val = os.path.expanduser(val) if val.startswith("~/") else val
+            if not os.path.isabs(val) or ".." in val.split("/"):
+                raise Fatal(2, f"{path}:{n}: searchdir must be absolute (or ~/...), no '..'")
+            tgt = ds
+        else:
+            raise Fatal(2, f"{path}:{n}: unknown kind {kind!r} (var, tool, searchdir)")
+        if val in tgt:
+            raise Fatal(2, f"{path}:{n}: duplicate {kind} {val!r}")
+        tgt.append(val)
+    return vs, ts, ds
+
+
+def resolve_tool_dirs(tools, searchdirs, base_path):
+    """Directories to append to the unit PATH so each named tool resolves; returns (dirs, not_found)."""
+    have = [d for d in base_path.split(":") if d]
+    dirs, missing = [], []
+    for t in tools:
+        found = ""
+        for d in have + list(searchdirs):
+            f = os.path.join(d, t)
+            if os.path.isfile(f) and os.access(f, os.X_OK):
+                found = d
+                break
+        if not found:
+            missing.append(t)
+        elif found not in have and found not in dirs:
+            dirs.append(found)
+    return dirs, missing
+
 
 def unit_env_path():
     return os.environ.get("PATH") or "/usr/local/bin:/usr/bin:/bin"
@@ -4522,6 +4599,8 @@ def unit_env_path():
 def unit_env(home, token, runner, extras, gomodcache, gocache):
     env = {k: os.environ[k] for k in ENV_BASE + ENV_WORK if k in os.environ}
     env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
+    if PASSTHROUGH_PATH:
+        env["PATH"] = ":".join([env["PATH"]] + [d for d in PASSTHROUGH_PATH if d not in env["PATH"].split(":")])
     for k in extras:
         if k in os.environ:
             env[k] = os.environ[k]
@@ -5173,6 +5252,7 @@ def main(argv):
     )
     cap_mb = 64
     extras = []
+    passthrough = ""
     # Seeded from the module default so the --rotate-heavy branch only OVERRIDES it; without this the name is
     # local to main() and unset on every run that does not pass the flag (the UnboundLocalError above).
     rotate_heavy = DEFAULT_ROTATE_HEAVY
@@ -5229,7 +5309,10 @@ def main(argv):
             v = val()
             if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
                 raise Fatal(2, f"bad --env-extra name {v!r}")
+            env_name_ok(v, "--env-extra")
             extras.append(v)
+        elif x == "--env-passthrough":
+            passthrough = val()
         elif x == "--generate-manifest":
             gen = True
         elif x == "--write":
@@ -5261,6 +5344,15 @@ def main(argv):
         raise Fatal(2, f"scratch dir {scratch!r} is not an existing absolute directory")
     manifest = manifest or os.path.join(root, "config", "full_suite_manifest.tsv")
     known = known or os.path.join(root, "config", "full_suite_known_failures.tsv")
+    if not (gen or verify_only or lst or sync or kopen):
+        # Operator-declared passthrough: explicit FILE must exist; the default file is used only when present.
+        ptfile = passthrough or os.path.join(root, "config", "full_suite_env_passthrough.tsv")
+        if passthrough or os.path.isfile(ptfile):
+            pvars, ptools, psearch = load_env_passthrough(ptfile)
+            extras.extend(v for v in pvars if v not in extras)
+            dirs, missing = resolve_tool_dirs(ptools, psearch, os.environ.get("PATH") or "")
+            PASSTHROUGH_PATH[:] = dirs
+            out(f"env passthrough: vars={','.join(pvars) or '-'} tool_dirs={len(dirs)} tools_not_found={','.join(missing) or '-'}")
     if kdb and not kopen:
         raise Fatal(2, "--db is used with --check-known-open")
     if kopen:

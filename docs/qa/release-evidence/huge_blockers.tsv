@@ -1,0 +1,3 @@
+id	status	summary
+# Operator statement, 2026-12-23: no huge blocker is open. Given by the operator in a direct answer to the question whether a huge blocker is open; recorded here by an agent at the operator's instruction, not asserted by the agent on its own authority (the template header requires a human statement).
+# Maintained by hand from here on: add a row (status open or closed) the moment a huge blocker is found, and change this statement with a new dated line.

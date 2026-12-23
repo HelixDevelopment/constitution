@@ -1,7 +1,7 @@
 # `docs/qa/release-evidence/` — what the FULL release gate reads
 
-**Revision:** 4
-**Last modified:** 2026-12-20T21:00:00Z
+**Revision:** 5
+**Last modified:** 2026-12-23T17:00:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
 
 This directory holds the records that `scripts/release/release_all.sh` reads before it will
 label a release **FULL** (`--production`): the two below (retest and manual QA), plus the register and the
@@ -25,7 +25,7 @@ QA_EVIDENCE="$RELEASE_EVIDENCE_DIR/manual-qa-latest.confirmed"
 | `retest-latest.json` | §11.4.40 — the complete suite passed on a commit we still carry | The engine, on a real PASS (`record_retest_pass`), or `--record-retest-evidence` fed a real PASS log |
 | `manual-qa-latest.confirmed` | §11.4.185 — a human confirmed a build of that same code end-to-end | **A human**, by hand. The one engine writer is `--confirm-manual-qa` (below); its record says `engine-written: yes` and is **NOT accepted** by the plain FULL gate or by the `--qa-after-tag` chain check until the tracked file `engine-written-qa-approval.txt` exists (fields `approved-by:` and `decision:`, both real values). No such file ships: the operator's approval decision (§11.4.66) is **PENDING** |
 | `engine-written-qa-approval.txt` | the operator's approval of engine-written §11.4.185 records (§11.4.66) | The operator only. Absent today; its presence is the only thing that makes an engine-written record count. Template `engine-written-qa-approval.txt.TEMPLATE` (never read) |
-| `huge_blockers.tsv` | §11.4.129 — no open huge blocker (read only by `--qa-after-tag`) | A human maintains it; template `huge_blockers.tsv.TEMPLATE` |
+| `huge_blockers.tsv` | §11.4.129 — no open huge blocker (read only by `--qa-after-tag`) | A human maintains it; template `huge_blockers.tsv.TEMPLATE`. Present since 2026-12-23: header only (0 rows) plus comment lines recording the operator's statement that no huge blocker is open; add a row the moment one is found |
 
 ## Half 1 — `retest-latest.json`
 

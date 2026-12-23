@@ -1564,6 +1564,8 @@ tests/sync/test_ui.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tes
 tests/sync/test_unit.py	py	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/test_cli_agent_plugins.sh	sh	entry	default	bash	-	auto
 tests/test_export_docs_formats.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_env_passthrough.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_env_passthrough_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
 tests/test_gate_verdict_suite.sh	sh	entry	default	bash	-	auto

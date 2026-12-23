@@ -1,0 +1,19 @@
+# config/full_suite_env_passthrough.tsv -- what the section 11.4.40 full-suite runner passes to every unit from a STRIPPED caller
+# environment, beyond its fixed allowlist (operator decision 2026-12-23, CON-PENDING-OPERATOR-DECISIONS-1223).
+# Format (TAB separated, one row per line; '#' starts a comment): kind<TAB>value
+#   var<TAB>NAME        copy the variable NAME when it is set in the caller. Only the NAME is logged, never the value.
+#   tool<TAB>NAME       find the command NAME on the caller PATH, then in the searchdir rows, and append its directory to the unit PATH.
+#   searchdir<TAB>DIR   an absolute directory (or ~/...) searched for tool rows. It is not itself added to the unit PATH.
+# Fail closed: an unknown kind, a malformed row, a duplicate, or a variable name containing TOKEN, KEY, SECRET, PASSWORD, PASSWD or
+# CREDENTIAL (any case) stops the run with exit 2. A tool that is not found is skipped and reported. A tty is not an environment item:
+# units have no controlling terminal by design, so a unit that needs one is an environment case, not something this file can supply.
+# Host-specific directories (an Android platform-tools directory, a node tool directory) are operator data: add them as searchdir rows
+# for the host that needs them; do not commit a path that names a person or an account.
+var	XDG_RUNTIME_DIR
+var	DBUS_SESSION_BUS_ADDRESS
+tool	sqlite3
+tool	mmdc
+searchdir	/usr/local/bin
+searchdir	/usr/bin
+searchdir	/snap/bin
+searchdir	~/.local/bin
