@@ -4525,16 +4525,29 @@ ENV_WORK = ("HELIX_WORK_DIR", "HELIX_WORK_DIR_FILE", "HELIX_WORK_VOLUMES")
 # Fail closed: an unknown kind, a malformed row or name, a duplicate, a relative directory, or any variable name matching the deny
 # pattern (TOKEN, KEY, SECRET, PASSWORD, PASSWD, CREDENTIAL, case-insensitive) stops the run with exit 2. The deny pattern also
 # applies to --env-extra. A tty is not an environment item: units have no controlling terminal by design and none is passed.
-ENV_DENY = re.compile(r"(TOKEN|KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL)", re.I)
+# A tripwire over common secret-bearing names, NOT a guarantee that a name outside it is harmless: the operator who writes a row
+# owns that choice. Substrings, whole underscore-separated words, trailing words and exact process-steering names are refused.
+ENV_DENY = re.compile(
+    r"(TOKEN|KEY|SECRET|PASSWORD|PASSWD|PASSPHRASE|PASSFILE|CREDENTIAL|COOKIE|BEARER|AUTH)", re.I
+)
+ENV_DENY_WORDS = frozenset(("PAT", "PWD", "PW", "PASS", "DSN", "URL", "URI", "CERT", "SESSION"))
+ENV_DENY_EXACT = frozenset(
+    ("PATH", "HOME", "TMPDIR", "LD_PRELOAD", "LD_LIBRARY_PATH", "BASH_ENV", "ENV", "PYTHONPATH", "PYTHONSTARTUP", "NODE_OPTIONS", "IFS", "SHELLOPTS", "PS4")
+)
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+PT_KEY = []  # the bytes of the passthrough file used and the resolved directories (resume key)
 PASSTHROUGH_PATH = []  # directories appended to every unit PATH (set once by main from the tool rows)
 
 
 def env_name_ok(name, what):
     if not ENV_NAME.match(name):
         raise Fatal(2, f"bad {what} name {name!r}")
-    if ENV_DENY.search(name):
+    if (
+        ENV_DENY.search(name)
+        or name.upper() in ENV_DENY_EXACT
+        or any(w in ENV_DENY_WORDS for w in name.upper().split("_"))
+    ):
         raise Fatal(2, f"{what} name {name!r} matches the secret deny pattern and is never passed")
     return name
 
@@ -4542,10 +4555,14 @@ def env_name_ok(name, what):
 def load_env_passthrough(path):
     """Parse the passthrough file. Returns (vars, tools, searchdirs); raises Fatal(2) on anything not understood."""
     try:
-        with open(path, encoding="utf-8") as fh:  # io: not-gov (read-only config)
-            lines = fh.read().split("\n")
+        with open(path, "rb") as fh:  # io: not-gov (read-only config)
+            raw = fh.read()
+        PT_KEY.append(raw)
+        lines = raw.decode("utf-8").split("\n")
     except OSError as e:
         raise Fatal(2, f"cannot read --env-passthrough {path}: {e.strerror}")
+    except UnicodeDecodeError:
+        raise Fatal(2, f"{path} is not valid UTF-8")
     vs, ts, ds = [], [], []
     for n, line in enumerate(lines, 1):
         if not line.strip() or line.lstrip().startswith("#"):
@@ -4563,8 +4580,8 @@ def load_env_passthrough(path):
             tgt = ts
         elif kind == "searchdir":
             val = os.path.expanduser(val) if val.startswith("~/") else val
-            if not os.path.isabs(val) or ".." in val.split("/"):
-                raise Fatal(2, f"{path}:{n}: searchdir must be absolute (or ~/...), no '..'")
+            if not os.path.isabs(val) or ".." in val.split("/") or ":" in val:
+                raise Fatal(2, f"{path}:{n}: searchdir must be absolute (or ~/...), no '..' and no ':'")
             tgt = ds
         else:
             raise Fatal(2, f"{path}:{n}: unknown kind {kind!r} (var, tool, searchdir)")
@@ -4598,7 +4615,8 @@ def unit_env_path():
 
 def unit_env(home, token, runner, extras, gomodcache, gocache):
     env = {k: os.environ[k] for k in ENV_BASE + ENV_WORK if k in os.environ}
-    env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
+    if not env.get("PATH"):
+        env["PATH"] = "/usr/local/bin:/usr/bin:/bin"
     if PASSTHROUGH_PATH:
         env["PATH"] = ":".join([env["PATH"]] + [d for d in PASSTHROUGH_PATH if d not in env["PATH"].split(":")])
     for k in extras:
@@ -5352,7 +5370,10 @@ def main(argv):
             extras.extend(v for v in pvars if v not in extras)
             dirs, missing = resolve_tool_dirs(ptools, psearch, os.environ.get("PATH") or "")
             PASSTHROUGH_PATH[:] = dirs
-            out(f"env passthrough: vars={','.join(pvars) or '-'} tool_dirs={len(dirs)} tools_not_found={','.join(missing) or '-'}")
+            PT_KEY.append("\0".join(dirs).encode())
+            setv = [v for v in pvars if v in os.environ]
+            unsetv = [v for v in pvars if v not in os.environ]
+            out(f"env passthrough: vars={','.join(setv) or '-'} vars_unset={','.join(unsetv) or '-'} tool_dirs={len(dirs)} tools_not_found={','.join(missing) or '-'}")
     if kdb and not kopen:
         raise Fatal(2, "--db is used with --check-known-open")
     if kopen:
@@ -5529,6 +5550,8 @@ def main(argv):
         (b"excluded", lock_path),
     ):
         hrec(ch, tag, file_bytes(fp))
+    if PT_KEY:
+        hrec(ch, b"passthrough", b"\0".join(PT_KEY))
     ctx = ch.hexdigest()[:16]
     if not outdir:
         base = os.environ.get("XDG_CACHE_HOME") or os.path.join(

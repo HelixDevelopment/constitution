@@ -1,7 +1,7 @@
 # `docs/qa/release-evidence/` — what the FULL release gate reads
 
 **Revision:** 5
-**Last modified:** 2026-12-23T17:00:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
+**Last modified:** 2026-12-23T16:15:00Z (revision 5: `huge_blockers.tsv` now exists, header only, carrying the operator statement of 2026-12-23 that no huge blocker is open); 2026-12-20T21:00:00Z
 
 This directory holds the records that `scripts/release/release_all.sh` reads before it will
 label a release **FULL** (`--production`): the two below (retest and manual QA), plus the register and the

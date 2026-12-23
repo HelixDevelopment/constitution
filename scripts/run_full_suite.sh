@@ -119,7 +119,9 @@
 #   denied, Killed) is a fail signal; so is a fail word painted over by a CR progress update.
 #   Output over --log-cap-mb (default 64) => ERROR log_overflow; streamed, 1 MiB tail kept.
 # ISOLATION  `nice -n 15 ionice -c3`, own session, stdin /dev/null, clean environment
-#   (PATH LANG LC_ALL LC_CTYPE TERM USER LOGNAME TZ + --env-extra NAMEs), fresh HOME /
+#   (PATH LANG LC_ALL LC_CTYPE TERM USER LOGNAME TZ + --env-extra NAMEs + the operator-declared
+#   passthrough file config/full_suite_env_passthrough.tsv or --env-passthrough FILE: var/tool/searchdir
+#   rows, secret-looking names refused; see the runner guide), fresh HOME /
 #   TMPDIR / XDG_* per unit, per-unit token; leaked token-holding processes are killed and
 #   counted; process-group signals assert pgid > 1 (section 11.4.263); per-unit dirs are
 #   removed with safe_rm_rf (section 11.4.287).

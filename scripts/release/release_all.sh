@@ -1966,7 +1966,10 @@ else
         fi
         if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
             say "heavy retest (§11.4.40) — this takes hours"
-            if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy >"$RUN_TMP"/val_retest.log 2>&1; then
+            # HELIX_RETEST_ENV_PASSTHROUGH names an OUT-OF-TREE passthrough file (see config/full_suite_env_passthrough.tsv); when set it
+            # is handed to the runner as --env-passthrough. Unset: the runner's own default file is used (CON-PENDING-OPERATOR-DECISIONS-1223).
+            RETEST_PT=(); [ -n "${HELIX_RETEST_ENV_PASSTHROUGH:-}" ] && RETEST_PT=(--env-passthrough "$HELIX_RETEST_ENV_PASSTHROUGH")
+            if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy "${RETEST_PT[@]}" >"$RUN_TMP"/val_retest.log 2>&1; then
                 say "full retest: ok"
                 record_retest_pass
             else

@@ -24,17 +24,31 @@ case "$jobs" in ''|*[!0-9]*|0) echo "setup: RFS_UT_MUT_JOBS must be a positive i
 
 # id | expected (killed|survives) | old ||| new     (old and new are split at the first "|||")
 mutants=(
-  'EP1 the deny pattern is not applied to the file|killed|    if ENV_DENY.search(name):|||    if False:'
+  'EP1 the deny pattern is not applied to the file|killed|        ENV_DENY.search(name)|||        False'
   'EP2 the deny pattern is not applied to --env-extra|killed|            env_name_ok(v, "--env-extra")|||            pass'
   'EP3 an unknown kind is skipped instead of refused|killed|            raise Fatal(2, f"{path}:{n}: unknown kind {kind!r} (var, tool, searchdir)")|||            continue'
   'EP4 a duplicate row is accepted|killed|        if val in tgt:|||        if False:'
-  'EP5 a relative searchdir is accepted|killed|            if not os.path.isabs(val) or ".." in val.split("/"):|||            if False:'
+  'EP5 a relative searchdir is accepted|killed|            if not os.path.isabs(val) or ".." in val.split("/") or ":" in val:|||            if False:'
   'EP6 the tool directory is never appended to the unit PATH|killed|    if PASSTHROUGH_PATH:|||    if False:'
   'EP7 variable rows are not added to the passed names|killed|            extras.extend(v for v in pvars if v not in extras)|||            pass'
   'EP8 a missing explicit file is ignored|killed|        if passthrough or os.path.isfile(ptfile):|||        if os.path.isfile(ptfile):'
   'EP9 the variable value is logged|killed|tool_dirs={len(dirs)}|||tool_dirs={len(dirs)} v={os.environ.get(pvars[0], "") if pvars else ""}'
   'EP10 a row with the wrong column count is accepted|killed|        if len(cols) != 2 or not cols[1] or cols[1] != cols[1].strip():|||        if len(cols) < 2:'
   'EP11 a tool found nowhere is an error|killed|            missing.append(t)|||            raise Fatal(2, "tool missing")'
+  'EP12 CREDENTIAL dropped from the deny pattern|killed|PASSPHRASE|PASSFILE|CREDENTIAL|COOKIE|BEARER|AUTH)", re.I|||PASSPHRASE|PASSFILE|COOKIE|BEARER|AUTH)", re.I'
+  'EP13 PASSWD dropped from the deny pattern|killed|PASSWORD|PASSWD|PASSPHRASE|||PASSWORD|PASSPHRASE'
+  'EP14 PASSPHRASE dropped from the deny pattern|killed|PASSWD|PASSPHRASE|PASSFILE|||PASSWD|PASSFILE'
+  'EP15 the deny words are not applied|killed|        or any(w in ENV_DENY_WORDS for w in name.upper().split("_"))|||        or False'
+  'EP16 the exact names are not applied|killed|        or name.upper() in ENV_DENY_EXACT|||        or False'
+  'EP17 tool directories are PREPENDED to the unit PATH|killed|        env["PATH"] = ":".join([env["PATH"]] + [d for d in PASSTHROUGH_PATH if d not in env["PATH"].split(":")])|||        env["PATH"] = ":".join([d for d in PASSTHROUGH_PATH if d not in env["PATH"].split(":")] + [env["PATH"]])'
+  'EP18 no dedupe against the unit PATH|killed|[d for d in PASSTHROUGH_PATH if d not in env["PATH"].split(":")]|||[d for d in PASSTHROUGH_PATH]'
+  'EP19 the executable bit is not checked|killed|            if os.path.isfile(f) and os.access(f, os.X_OK):|||            if os.path.isfile(f):'
+  'EP20 searchdirs win over the caller PATH|killed|        for d in have + list(searchdirs):|||        for d in list(searchdirs) + have:'
+  'EP22 an empty caller PATH keeps the empty value|killed|    if not env.get("PATH"):|||    if "PATH" not in env:'
+  'EP23 a colon in a searchdir is accepted|killed| or ":" in val:|||:'
+  'EP24 a non-UTF-8 file escapes as an uncaught error|killed|    except UnicodeDecodeError:|||    except ZeroDivisionError:'
+  'EP25 the file is not part of the resume key|killed|    if PT_KEY:|||    if False:'
+  'EP26 the log names variables that are not set|killed|            setv = [v for v in pvars if v in os.environ]|||            setv = list(pvars)'
   'EP0 no-op: a comment appended to the name pattern line (must NOT be killed)|survives|TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")|||TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")  # no-op'
 )
 

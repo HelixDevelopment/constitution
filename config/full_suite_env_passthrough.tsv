@@ -7,10 +7,17 @@
 # Fail closed: an unknown kind, a malformed row, a duplicate, or a variable name containing TOKEN, KEY, SECRET, PASSWORD, PASSWD or
 # CREDENTIAL (any case) stops the run with exit 2. A tool that is not found is skipped and reported. A tty is not an environment item:
 # units have no controlling terminal by design, so a unit that needs one is an environment case, not something this file can supply.
-# Host-specific directories (an Android platform-tools directory, a node tool directory) are operator data: add them as searchdir rows
-# for the host that needs them; do not commit a path that names a person or an account.
-var	XDG_RUNTIME_DIR
-var	DBUS_SESSION_BUS_ADDRESS
+# NOT SHIPPED ON PURPOSE: XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS. Passing them makes the user session bus (and with it the
+# desktop keyring service, measured: org.freedesktop.secrets visible 0 -> 1) and $XDG_RUNTIME_DIR/containers/auth.json reachable from
+# every unit. Units that need `systemd-run --user` therefore stay honest environment failures or SKIPs. An operator who accepts that
+# exposure opts in with an OUT-OF-TREE file (see below), never by editing this tracked file. DBUS_SESSION_BUS_ADDRESS is also on the
+# deny list (word SESSION), so only XDG_RUNTIME_DIR can be opted in.
+# PUPPETEER_CACHE_DIR: units get a fresh HOME, so mmdc (Puppeteer) finds no Chrome unless the caller sets this to the host cache.
+# Host-specific directories (an Android platform-tools directory holding sqlite3, a node tool directory holding mmdc) are operator data
+# and are never committed. Put them in a file OUTSIDE the repository and pass it: --env-passthrough /path/to/host.tsv (the file
+# REPLACES this one for that run; copy these rows into it and add the host searchdir rows). Editing this tracked file instead dirties
+# the tree and the runner refuses to run (exit 10).
+var	PUPPETEER_CACHE_DIR
 tool	sqlite3
 tool	mmdc
 searchdir	/usr/local/bin
