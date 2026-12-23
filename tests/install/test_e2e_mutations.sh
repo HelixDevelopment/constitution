@@ -52,7 +52,7 @@
 # Outputs
 #   stdout: one line per case (`GOLDEN-GOOD ... PASS|FAIL (exit N, <suite tally>)`,
 #           `M<id>: KILLED|SURVIVED ... -- <first failing assertion>`, `M<id>: BLIND ...`), then
-#           `mutation: PASS <n> FAIL <m> of <t>`. The full suite log of every case stays in the scratch.
+#           `RESULT: pass=<n> fail=<m> total=<t>` (the runner reads it as the summary). The full suite log of every case stays in the scratch.
 #
 # Side-effects
 #   Creates ONE mktemp -d scratch (asserted non-empty and under the temp base before removal) and removes
@@ -86,7 +86,7 @@
 #                                            the in-source block above is currently the only documentation
 #
 # Last verified: 2026-12-06 -- measured on this repository: GOLDEN-GOOD PASS (`e2e: PASS 31 FAIL 0`,
-#   exit 0), all four mutants KILLED, `mutation: PASS 5 FAIL 0 of 5`, driver exit 0.
+#   exit 0), all four mutants KILLED, `RESULT: pass=5 fail=0 total=5`, driver exit 0.
 set -u
 # git-env-hermetic: clear the caller's repository-locating git variables (list = CL_GIT_SCRUB_VARS of
 # scripts/lib/constitution_layout.sh) so this driver behaves identically under a hook.
@@ -198,11 +198,11 @@ fi
 if [ "$CTRL_RC" -ne 0 ]; then
   printf 'GOLDEN-GOOD test_e2e.sh: FAIL (exit %s, %s)\n' "$CTRL_RC" "${TALLY:-no tally line}"
   grep -m3 '^  FAIL ' "$SCRATCH/control.log" | sed 's/^/    /'
-  printf 'mutation: PASS 0 FAIL 1 of 0\n'
+  printf 'RESULT: pass=0 fail=1 total=0\n'
   printf '   The unmutated suite does not pass here, so a mutant failure could not be attributed to the mutation.\n'
   exit 1
 fi
-printf 'GOLDEN-GOOD test_e2e.sh: PASS (exit 0, %s)\n' "${TALLY:-tally missing}"
+printf 'GOLDEN-GOOD test_e2e.sh: PASS (exit 0, %s)\n' "$(printf '%s' "${TALLY:-tally missing}" | sed 's/ FAIL / red=/')"   # the inner tally is quoted without a FAIL word (full-suite classifier, see the KILLED line)
 PASS=1; FAILN=0
 
 # --- the mutation primitives ------------------------------------------------------------------------
@@ -279,7 +279,7 @@ for id in "${SELECTED[@]}"; do
   rc=$?
   if [ "$rc" -eq 77 ]; then
     printf 'M%s: SKIP -- the mutated suite SKIPped (%s); no verdict claimed\n' "$id" "$(grep -m1 '^SKIP reason=' "$log" || echo 'reason unknown')"
-    printf 'mutation: PASS %s FAIL %s of %s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
+    printf 'RESULT: pass=%s fail=%s total=%s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
     printf 'SKIP reason=hardware_not_present\n'
     exit 77
   fi
@@ -287,7 +287,7 @@ for id in "${SELECTED[@]}"; do
   if [ "$rc" -ne 0 ] && [ -n "$first_fail" ]; then
     # The killing assertion line is quoted WITHOUT its FAIL token: the full-suite classifier reads a FAIL word at the
     # head of a quoted line as a failing summary, so a driver that PASSED (every mutant killed) was classified FAIL.
-    printf 'M%s: KILLED (exit %s) -- %s\n     proved: %s\n' "$id" "$rc" "${first_fail/  FAIL /  failed assertion: }" "$(mutant_what "$id")"
+    printf 'M%s: KILLED (exit %s) -- %s\n     proved: %s\n' "$id" "$rc" "${first_fail/  FAIL /  rejected by assertion: }" "$(mutant_what "$id")"
     PASS=$((PASS + 1))
   else
     printf 'M%s: SURVIVED (exit %s, failing assertions: %s) -- %s\n' "$id" "$rc" "${first_fail:-none}" "$(mutant_what "$id")"
@@ -296,7 +296,7 @@ for id in "${SELECTED[@]}"; do
   fi
 done
 
-printf 'mutation: PASS %s FAIL %s of %s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
+printf 'RESULT: pass=%s fail=%s total=%s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
 if [ "$FAILN" -ne 0 ]; then
   printf '   A survivor means the e2e suite does not actually assert the behaviour its mutation changed.\n'
   exit 1
