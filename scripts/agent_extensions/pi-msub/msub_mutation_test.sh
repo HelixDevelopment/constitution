@@ -618,10 +618,10 @@ case "$CLI_OUT" in
 PROVIDER=kimi-coding
 
 # ── verdict ─────────────────────────────────────────────────────────────────
-printf '\nclean pool   : %s\n' "$(printf '%s' "$CLEAN_OUT" | grep -m1 '^VERDICT: ')"
-printf 'duplicated   : %s\n' "$(printf '%s' "$DUP_OUT" | grep -m1 '^VERDICT: ')"
-printf 're-login     : %s\n' "$(printf '%s' "$RELOGIN_OUT" | grep -m1 '^VERDICT: ')"
-printf 'undetermined : %s\n' "$(printf '%s' "$UNDET_OUT" | grep -m1 '^VERDICT: ')"
+printf '\nclean pool   : %s\n' "$(printf '%s' "$CLEAN_OUT" | grep -m1 '^VERDICT: ' | sed 's/^VERDICT: /verifier verdict (shown, not this suite result): /')"
+printf 'duplicated   : %s\n' "$(printf '%s' "$DUP_OUT" | grep -m1 '^VERDICT: ' | sed 's/^VERDICT: /verifier verdict (shown, not this suite result): /')"
+printf 're-login     : %s\n' "$(printf '%s' "$RELOGIN_OUT" | grep -m1 '^VERDICT: ' | sed 's/^VERDICT: /verifier verdict (shown, not this suite result): /')"
+printf 'undetermined : %s\n' "$(printf '%s' "$UNDET_OUT" | grep -m1 '^VERDICT: ' | sed 's/^VERDICT: /verifier verdict (shown, not this suite result): /')"
 if [ "$fail" -gt 0 ]; then
     printf 'VERDICT: FAIL cases=%d failed=%d\n' "$pass" "$fail"
     exit 1
