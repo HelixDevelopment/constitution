@@ -36,7 +36,8 @@ BIN="${ENGINE_DIR}/bin/scheduled-work"
 log "[smoke] building binary"
 CGO_ENABLED=0 go build -o "$BIN" ./cmd/scheduled-work
 
-ADDR="127.0.0.1:8791"
+PORT="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
+ADDR="127.0.0.1:${PORT}"
 BASE="https://${ADDR}"
 
 log "[smoke] ============ (A) REST over TLS (h1/h2) ============"

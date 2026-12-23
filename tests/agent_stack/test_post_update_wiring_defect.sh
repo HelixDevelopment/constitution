@@ -55,6 +55,10 @@ build() { # <name> <installer rc> <platforms row or "">
     mkdir -p "$c/scripts/lib" "$c/scripts/agent_extensions" "$c/scripts/label-sync/hooks" "$p" "$h"
     cp "$HOOK_SRC" "$c/scripts/post_update_hook.sh"
     cp "$LIB_SRC" "$c/scripts/lib/agent_wiring_verdict.sh"
+    # the hook fails closed (BLIND, exit 1) when the 11.4.32 sweep engine is absent; this suite only
+    # exercises the wiring-verdict path, so the fixture carries a sweep stub that passes.
+    printf '#!/bin/sh\necho "SWEEP-RESULT|stub"\nexit 0\n' >"$c/scripts/verify-all-constitution-rules.sh"
+    chmod +x "$c/scripts/verify-all-constitution-rules.sh"
     printf '#!/bin/sh\necho "install_agent_extensions: detected=1 installed=0"\nexit %s\n' "$rc" \
         >"$c/scripts/agent_extensions/install_agent_extensions.sh"
     {
