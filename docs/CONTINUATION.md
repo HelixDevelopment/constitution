@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 26 |
+| Revision | 27 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-22T21:00:00Z |
+| Last modified | 2026-12-23T21:45:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -57,6 +57,22 @@ Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/mai
 2026-12-22 14:15 CET to keep every doc, workable item, issue, continuation doc and memory current. Facts below were read with
 `git` / `gh` that day; anything not read is marked. REV 22 below is still the record of the 2026-12-09 recovery state; its
 "no release tag yet" and wip-vehicle tables are history unless git says otherwise.
+
+### Refresh at `f12d3056` (revision 27, 2026-12-23) — V74 is NOT released; STOP after V74
+
+- **V74 is NOT released.** No production tag exists (read 2026-12-23: `git ls-remote --tags github` shows only `helixconstitution-v74-pre-1` and `-pre-2`). After V74 is released the work STOPS and waits for operator V75 materials (memory `project_stop_after_v74.md`, relayed).
+- `main` = `f12d3056` (merge of PR #119). Landed since `2fca6975`, with merge ids as GitHub reports them: #107 retest fixes 1, #108 retest fixes 2, #109 fk probe / anchor_lib / detect_mutation sharding, #110 retest fixes 4, #111 sweep-3 fixes, #112 declared per-unit timeout table, #113 intake-lint anchors, #114 retest fixes 8, #116 register test B2 plus header-only `huge_blockers.tsv`, #117 triage B3, #120 triage B4 (sigwin calibration, signal-launch hygiene), #118 runner env passthrough (replaces #115 part B), #119 triage B2 (stale anchors, review_record ledger regenerated: 345 mutants, all killed or listed equivalent). #115 was CLOSED unmerged (3-round cap, NO-GO; structural replacement #116 plus #118). Upstream parity of these landings was **not read** for this file.
+- **In progress, not landed:** #121 (triage B1: runner unit umask/signal defaults, export-freshness M0 on a scratch copy; draft, PROVISIONAL, review owed) and the B5 timeouts work (no PR number read). No result of either may be claimed. This docs PR is #100.
+- **Operator decisions of 2026-12-23 (relayed answers, about 16:20; zone not stated):** (1) register test B2 is updated to expect relinking (CON-655 link authority stays); implemented by #116. (2) The retest gets env passthrough, not SKIPs; implemented by #118 (`config/full_suite_env_passthrough.tsv`, `HELIX_RETEST_ENV_PASSTHROUGH`). (3) CON-668 is NOT an L7 invariant: it stays in the PROVISIONAL class and is listed in the changelog; this closes the decision recorded as open in the 2026-12-22 refresh below. (4) The operator states no huge blocker is open; `docs/qa/release-evidence/huge_blockers.tsv` is header only (#116). Recorded in the memory file `project_operator_decisions_2026_12_23.md`; no row was added to `docs/requests/history.md` (the ledger has no entries for 2026-12-23 and the verbatim prompts were not read).
+- **Follow-ups:** every `CON-PENDING-*` placeholder named in PRs #107 to #121 is in the register [`unfiled_followups_prs_94_102_2026-12-22.md`](findings/unfiled_followups_prs_94_102_2026-12-22.md) revision 5. No real id was minted by hand.
+- **Open operator questions (not decided; each is the operator's):**
+  1. Evidence census and structure reds (CON-446 owner): allow rows, or route the reads through the helper.
+  2. `XDG_RUNTIME_DIR` in the retest unit env: recommendation is to keep it out (#121 does not ship it).
+  3. The 36 unguarded done-claims (custody sweep, #117 unit (a)): demote/reopen, or register real guards.
+  4. Red-by-design tests `test_token_stability_red` (T119) and `test_tool_deferral_red` (T116): no repo convention for expected-red yet.
+  5. `test_check_deps` rm-guard PATH caveat: launch the retest from the operator's shell, not from an agent environment.
+  6. Open since earlier: tokens (release tokens in the real HOME), CON-574 rotation, CON-498 reviewer answer, CON-645 capture hook, and from #114 the `test_remint_ids` engine-vs-test question, the `landing_drift` allowlist and helper-module unit classification.
+- The retest has **not** been run; a validation at `f12d3056` is not claimed. The run state of 2026-12-22 below is history.
 
 ### Refresh at `2fca6975` (revision 26) — V74 is NOT yet released
 

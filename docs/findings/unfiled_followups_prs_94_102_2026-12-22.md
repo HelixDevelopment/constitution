@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-22 |
-| Last modified | 2026-12-22T21:00:00Z |
+| Last modified | 2026-12-23T21:45:00Z |
 | Status | active |
 
 ## Table of contents
@@ -22,6 +22,7 @@
 - [PR #104 — created_at runner stale equivalence](#pr-104--created_at-runner-stale-equivalence)
 - [PR #105 — r6 host skip](#pr-105--r6-host-skip)
 - [PR #106 — r22 lumen M10](#pr-106--r22-lumen-m10)
+- [PRs #107 to #121 (2026-12-23) — placeholders](#prs-107-to-121-2026-12-23--placeholders)
 - [Retest-risk findings (read-only probe at 9cd9dc10)](#retest-risk-findings-read-only-probe-at-9cd9dc10)
 
 ## What this is
@@ -158,6 +159,40 @@ Landed as `2fca6975` (head `9363bd1d`). Source: `/mnt/DATA7TB/claude-tmp/reviews
 | Placeholder | Description | Source |
 | --- | --- | --- |
 | `CON-PENDING-R22-LUMEN-N1` to `-N3` | Follow-ups N1 to N3 listed in the PR #106 body; their texts are **not copied here** (not read for this revision) | #106 |
+
+## PRs #107 to #121 (2026-12-23) — placeholders
+
+Read with `gh pr view N` on 2026-12-23 (PR bodies and their review follow-up lists, shortened). Merge tips (the merge-commit ids GitHub reports):
+#107 `f8fd0c53`, #108 `d7e6c88d`, #109 `69f6dd10`, #110 `1b8fc343`, #111 `e878c7b3`, #112 `0135b01d`, #113 `fbaea7b9`, #114 `e3bd7499`,
+#116 `bbbb0da7`, #117 `b434ee68`, #120 `1a2548cc`, #118 `f6666d9b`, #119 `f12d3056` (= `main` when this was written). #115 was CLOSED unmerged
+(structural replacement: part A is #116, part B is #118). #121 (triage B1) is OPEN, a draft, PROVISIONAL; its review is owed. **No id was minted.**
+A trailer or body that names a `CON-PENDING-*` value is a placeholder, never a tracker id. The #118 body was empty when read; its
+title is the only source for it. Short names (`F1`, `F2` ...) repeat across PRs for different findings: the source column is part of the identity.
+
+| Placeholder | Class | Description | Source |
+| --- | --- | --- | --- |
+| `CON-PENDING-MD-TO-DB-DESCRIPTION-OVERWRITE` | defect | `md-to-db` overwrites authored descriptions with derived one-line ones; `scripts/reporting/report_item.sh` still calls it; the intake-lint real-DB section SKIPs on it (owner named in the SKIP) | #107, #113 |
+| `CON-PENDING-MANIFEST-PER-ROW-TIMEOUT` | feature | Manifest had no per-row timeout; #112 added the declared per-unit table (and carries this as its trailer); `checker_mutations.py` measured 559 s | #107, #112 |
+| `CON-PENDING-F1` to `-F6` (#107) | minor/nit | F1 SM12d re-anchor reversed meaning (`if True:` should be `if False:`); F2 P12 caught for the wrong reason (18 vs 19 cells); F3 tracker_intake v11 SHA256SUMS stale for the edited tool; F4 `outside_dir()` leaves an empty dir on SIGTERM/`--keep`; F5 docs do not mention `body_md`; F6 placeholder Roadmap-Item / unused parameter | #107 review |
+| `CON-PENDING-INTAKE-LINT-ANCHORS` | test-instrumentation | Stale anchors of `test_intake_lint_mutations.sh`; worked in #113 (71 of 296 re-anchored); the placeholder trailer still stands | #107, #113 |
+| `CON-PENDING` F1 to F4 (#108) | minor | F1 `docs/scripts/msub_mutation_test.md:40-47` still shows the old demo lines as quoted verbatim; F2 placeholder Roadmap-Item (`CON-PENDING-RETEST-FIXES-2`); F3 `test_owed_report.py` does not catch dropping the `t_<stem>` form or the trailing `$`; F4 `test_parse_mutation.sh` does not pin the window start | #108 review |
+| `CON-PENDING-F1` to `-F8` (#109) | minor/nit | F1 stale host-limit baseline row for `timeout: 300000`; F2 no check that the 8 shards cover every mutant; F3 a timeout-only differential failure counts as a kill in shards 2-8; F4 placeholder Roadmap-Item (`CON-PENDING-RETEST-FIXES-3`); F5 shard 2-8 logs predate commit 2; F6 manifest row says 129 mutants, measured 143; F7 600 s reason is a slow-TMPDIR effect; F8 `--shard 1/1` runs no mutants, `--shard=2/8` is ignored | #109 review |
+| `CON-PENDING-RTFIX4-F2` | minor | The `--help` defect (output stops at the git-env scrub line) in six sibling gates: `cm_antimess_control_data_plane_split`, `cm_doc_reachability`, `cm_git_hooks_install_script`, `cm_no_force_push_absolute`, `cm_owned_submodule_layout`, `cm_workable_items_md_db_in_sync` | #110 review |
+| `CON-PENDING-RTFIX4-N1`, `-N2` | nit | git-env census lacks the `-c` row; script-docs ratchet needs a negative case for a leading `for ` line | #110 review |
+| `CON-PENDING-RETEST-FIXES-5` follow-ups (a), (b), (b2), (c) | mixed | (a) with `.claude` -> `cfg/c` inside the project, 12 skill links get a wrong relative target (pre-existing); (b) R3-4 `--only` documents a `skills` axis but `has_axis skills` is never consulted (pre-existing); (b2) `--dry-run` skips the containment check (R2-5, writes nothing); (c) unit 767 needs a per-unit timeout above 900 s or sharding (addressed in direction by #112); also the delegated installer drops the authority's CONFLICT detail from its message | #111 |
+| `CON-PENDING-FULL-SUITE-MUTATIONS-STALE-ANCHORS` | test-instrumentation | 62 of 201 mutant anchors in `tests/test_run_full_suite_mutations.sh` do not occur exactly once in the engine already at base `69f6dd10` | #112 |
+| `CON-PENDING-PR112-R3-1`, `-R2-4`, `-R2-5` | minor | Round 2 and 3 follow-ups of the per-unit timeout table review; texts are in the PR #112 body and review report, **not copied here** | #112 review |
+| `CON-PENDING-INTAKE-LINT-SURVIVOR-RVWA`, `-F5`, `-F6`, `-F7`, `-F9` | minor/nit | Intake-lint review follow-ups F4 to F9 (the survivor RVWA is F4); texts are in `/mnt/DATA7TB/claude-tmp/reviews/pr113/report.md`, **not copied here** | #113 review |
+| `CON-PENDING-FIXTURE-IDENTITY-LEAK` | minor | Commit `b166d689` has a fixture author e-mail; history not rewritten; how it leaked is UNKNOWN | #114 review (F4) |
+| `CON-PENDING-RETEST-FIXES-8` | process-doc | Placeholder trailer (N1); a real item is needed | #114 review |
+| `CON-PENDING-DEFAULT-SCAN-ROOT-STATIC-CHECK` (R2-1) | test-instrumentation | `test_default_scan_root` static check is spelling-bound (comment lines, `:-..` in any quoting); compensated by `covenant_propagation_default_root_test.sh` and `wrappers_generate --check` | #114 review |
+| `CON-PENDING-REDPIN-FIXTURE-LINES` (R2-2), `CON-PENDING-REDPIN-NOTE-ASSERT` (R2-3) | test-instrumentation | Trailing-space and bare `redpin:` lines for the `no_head_red_builder` fixture (mutants RP5, RP6); assert one MARKED line per reasoned marker (RP7, RP8) | #114 review |
+| `CON-PENDING-B3-F2`, `-F4`, `-F5b`, `-F5-APPLIER-TEST` | minor | F2 adapter ambiguity when several tables score above zero; F4 escaped-pipe class inventory (`splitTableRow` and other raw splitters); F5b tracked `docs/custody.db` is still schema_version 1; the applier ALTER has no automated test | #117 review |
+| `CON-PENDING-TRIAGE-B3` unit (a) | **operator** | 36 done-claims have no custody chain; `scripts/custody/custody_sweep_mutation_test.sh` stays 107 pass / 2 fail on the two REAL-TREE cases. Not widened or hidden. Action is the operator's: demote/reopen, or register real guards | #117 |
+| `CON-PENDING-B2-F1` to `-F6` | minor/nit | F1 stale `REAL_SCAN` comment; F2 mutants must assert named case ids; F3 placeholder ids, including the two red-by-design suites; F4 wording; F5 doc "Last modified" older than the ledger commit; F6 PR body stale (fixed in the PR) | #119 review |
+| `CON-PENDING-B4-F1` to `-F8` | minor/nit | F1 `test_triple_harness_red.sh` INT SKIP hides a real INT defect in batch runs; F2 add a `fastcycle-timeout-s` header; F3 Roadmap-Item trailer must sit directly above Co-Authored-By; F4 `sigwin_rig.sh` comments describe only the blocking wait4 form; F5 `test_sigwin_calib.sh` fixtures do not separate three awk rules; F6 `fc_timer_selftest.sh` re-exec (LC_CTYPE added, SigBlk not reset, absent python3 silent); F7 README 3/3 RED claim has no captured transcript; F8 trailing whitespace in `ft_mutations_full.txt` lines 23, 24, 30 | #120 review |
+| `CON-PENDING-TRIAGE-B1` | in progress | #121 (open draft): runner unit environment gaps (umask 077, signal defaults, 0700 unit HOME/TMPDIR chain, export-freshness M0 on a scratch copy). Not landed; nothing is claimed | #121 |
+| Roadmap-Item placeholders | process-doc | Trailers `CON-PENDING-RETEST-FIXES-2/3/5/8`, `-INTAKE-LINT-ANCHORS`, `-MANIFEST-PER-ROW-TIMEOUT`, `-OPERATOR-DECISIONS-1223/-A`, `-TRIAGE-B1..B4`, `-DOCSYNC` name no real item; map each to a real id once the allocator or an operator filing step exists | #108 to #121 |
 
 ## Retest-risk findings (read-only probe at 9cd9dc10)
 
