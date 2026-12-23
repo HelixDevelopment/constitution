@@ -1,0 +1,67 @@
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946278, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1946278
+wait4(-1, 0x7ffec8f7f2dc, WNOHANG, NULL) = -1 ECHILD (No child processes)
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1946287
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946287, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1946288
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946288, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+wait4(-1, 0x7ffec8f7f3bc, WNOHANG, NULL) = -1 ECHILD (No child processes)
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946291, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1946291
+wait4(-1, 0x7ffec8f7f33c, WNOHANG, NULL) = -1 ECHILD (No child processes)
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+wait4(-1, 0x7ffec8f7ecfc, WNOHANG, NULL) = 0
+rt_sigprocmask(SIG_SETMASK, ~[RTMIN RT_1], [], 8) = 0
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946293, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+rt_sigprocmask(SIG_SETMASK, [], ~[KILL STOP RTMIN RT_1], 8) = 0
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], WNOHANG, NULL) = 1946293
+wait4(-1, 0x7ffec8f7ecfc, WNOHANG, NULL) = -1 ECHILD (No child processes)
+kill(-1946293, SIGKILL)                 = 0
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946521, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1946521
+wait4(-1, 0x7ffec8f7f0ac, WNOHANG, NULL) = -1 ECHILD (No child processes)
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+wait4(-1, 0x7ffec8f7ecfc, WNOHANG, NULL) = 0
+rt_sigprocmask(SIG_SETMASK, ~[RTMIN RT_1], [], 8) = 0
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946526, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+rt_sigprocmask(SIG_SETMASK, [], ~[KILL STOP RTMIN RT_1], 8) = 0
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], WNOHANG, NULL) = 1946526
+wait4(-1, 0x7ffec8f7ecfc, WNOHANG, NULL) = -1 ECHILD (No child processes)
+kill(-1946526, SIGKILL)                 = 0
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946758, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1946758
+wait4(-1, 0x7ffec8f7f0ac, WNOHANG, NULL) = -1 ECHILD (No child processes)
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+wait4(-1, 0x7ffec8f7ecfc, WNOHANG, NULL) = 0
+rt_sigprocmask(SIG_SETMASK, ~[RTMIN RT_1], [], 8) = 0
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946764, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+rt_sigprocmask(SIG_SETMASK, [], ~[KILL STOP RTMIN RT_1], 8) = 0
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], WNOHANG, NULL) = 1946764
+wait4(-1, 0x7ffec8f7ecfc, WNOHANG, NULL) = -1 ECHILD (No child processes)
+kill(-1946764, SIGKILL)                 = 0
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946984, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1946984
+wait4(-1, 0x7ffec8f7f0ac, WNOHANG, NULL) = -1 ECHILD (No child processes)
+rt_sigprocmask(SIG_SETMASK, ~[RTMIN RT_1], NULL, 8) = 0
+rt_sigprocmask(SIG_SETMASK, [], ~[KILL STOP RTMIN RT_1], 8) = 0
+wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 1946990
+--- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=1946990, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+wait4(-1, 0x7ffec8f7f49c, WNOHANG, NULL) = -1 ECHILD (No child processes)
++++ exited with 1 +++

@@ -179,3 +179,58 @@ func TestSQLiteMissingFileSkips(t *testing.T) {
 		t.Fatalf("missing sqlite must yield ErrSourceUnavailable, got %v", err)
 	}
 }
+
+// A document may open with a Field/Value metadata table (the §11.4.61 revision
+// header) before the plan table. The adapter must select the table whose header
+// carries the mapped columns, not blindly the first table in the file.
+func TestMarkdownTablePicksPlanTableNotMetadataTable(t *testing.T) {
+	md := "# t\n\n| Field | Value |\n| --- | --- |\n| Revision | 1 |\n| Status | active |\n\n" +
+		"| № | Ticket | Task | Deadline |\n|---|---|---|---|\n| 1.1 | ATM-1 | Alpha | 2026-08-10 |\n| 1.2 | ATM-2 | Beta | 2026-08-20 |\n"
+	dir, name := writeTemp(t, "plan.md", md)
+	src := config.Source{ID: "plan", Kind: "markdown-table", Path: name, Columns: map[string]string{
+		"item_id": "№", "ticket": "Ticket", "name_en": "Task", "deadline": "Deadline",
+	}}
+	lr, err := Load(src, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lr.Records) != 2 || lr.Records[0].Ticket != "ATM-1" {
+		t.Fatalf("want the 2 plan rows, got %d records: %+v", len(lr.Records), lr.Records)
+	}
+	if !lr.PresentColumns["ticket"] || !lr.PresentColumns["deadline"] {
+		t.Fatalf("plan columns must be present: %+v", lr.PresentColumns)
+	}
+}
+
+// Tie rule: two tables carrying the same number of mapped columns -> the EARLIEST wins.
+func TestMarkdownTableTieGoesToEarliest(t *testing.T) {
+	md := "| Ticket | Task |\n|---|---|\n| ATM-1 | First |\n\n| Ticket | Task |\n|---|---|\n| ATM-2 | Second |\n"
+	dir, name := writeTemp(t, "plan.md", md)
+	src := config.Source{ID: "plan", Kind: "markdown-table", Path: name, Columns: map[string]string{
+		"ticket": "Ticket", "name_en": "Task",
+	}}
+	lr, err := Load(src, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lr.Records) != 1 || lr.Records[0].Ticket != "ATM-1" {
+		t.Fatalf("tie must go to the earliest table, got %+v", lr.Records)
+	}
+}
+
+// Scoring compares headers NORMALISED (case + inner whitespace), like the column lookup
+// that follows it; a raw comparison would score the plan table 0 and pick the metadata one.
+func TestMarkdownTableScoringNormalisesHeaders(t *testing.T) {
+	md := "| Field | Value |\n|---|---|\n| Revision | 1 |\n\n| TICKET | the   task |\n|---|---|\n| ATM-9 | Real |\n"
+	dir, name := writeTemp(t, "plan.md", md)
+	src := config.Source{ID: "plan", Kind: "markdown-table", Path: name, Columns: map[string]string{
+		"ticket": "Ticket", "name_en": "The Task",
+	}}
+	lr, err := Load(src, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(lr.Records) != 1 || lr.Records[0].Ticket != "ATM-9" {
+		t.Fatalf("must pick the plan table via normalised headers, got %+v", lr.Records)
+	}
+}

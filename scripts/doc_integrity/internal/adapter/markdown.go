@@ -11,8 +11,8 @@ import (
 	"github.com/HelixDevelopment/HelixConstitution/scripts/doc_integrity/internal/model"
 )
 
-// loadMarkdownTable parses a GFM pipe table. The FIRST table in the file whose
-// header row contains all mapped source headers is used. Each data row → Record;
+// loadMarkdownTable parses a GFM pipe table. The table whose header row carries
+// the most mapped source headers is used (earliest on a tie). Each data row → Record;
 // the locator is path:line so a finding pinpoints the offending line (§11.4.6).
 func loadMarkdownTable(src config.Source, path string) (LoadResult, error) {
 	data, err := os.ReadFile(path)
@@ -21,12 +21,29 @@ func loadMarkdownTable(src config.Source, path string) (LoadResult, error) {
 	}
 	lines := strings.Split(string(data), "\n")
 
-	// Find the header line: a pipe row immediately followed by a separator row.
-	headerLine, sepLine := -1, -1
+	// Find the plan table. A document may carry several tables (the §11.4.61
+	// Field/Value revision header, a legend, ...) before the one the source maps,
+	// so the table chosen is the one whose header carries the MOST mapped
+	// columns; ties go to the earliest. A document whose only table lacks a mapped
+	// column still loads (score 0), so a renamed column is reported as MISSING
+	// downstream rather than hidden.
+	headerLine, sepLine, bestScore := -1, -1, -1
 	for i := 0; i+1 < len(lines); i++ {
-		if isTableRow(lines[i]) && isSeparatorRow(lines[i+1]) {
-			headerLine, sepLine = i, i+1
-			break
+		if !(isTableRow(lines[i]) && isSeparatorRow(lines[i+1])) {
+			continue
+		}
+		have := map[string]bool{}
+		for _, h := range splitTableRow(lines[i]) {
+			have[normalizeHeader(h)] = true
+		}
+		score := 0
+		for _, h := range src.Columns {
+			if have[normalizeHeader(h)] {
+				score++
+			}
+		}
+		if score > bestScore {
+			headerLine, sepLine, bestScore = i, i+1, score
 		}
 	}
 	if headerLine < 0 {
