@@ -58,10 +58,12 @@ mkdir -p "$p/real_x"; echo keep > "$p/real_x/f"
 ln -s "$here/skills/constitution" "$p/.claude/skills/user_live_alias"
 ln -s "$p/real_x" "$p/.claude/skills/live_foreign"
 ln -s "${here}_other/skills/zz" "$p/.claude/skills/sib_prefix"
+ln -s "$one" "$p/.gemini/commands/my_live_alias.toml"   # live user alias into our generated dir (second reap, review R2-2)
 inst "$p"
 ck "B4 live user alias into our skills kept" "[ -L '$p/.claude/skills/user_live_alias' ] && [ \"\$(readlink '$p/.claude/skills/user_live_alias')\" = '$here/skills/constitution' ]"
 ck "B4 live foreign link kept" "[ \"\$(readlink '$p/.claude/skills/live_foreign')\" = '$p/real_x' ] && [ -f '$p/real_x/f' ]"
 ck "B4 sibling-prefix dangling link kept" "[ \"\$(readlink '$p/.claude/skills/sib_prefix')\" = '${here}_other/skills/zz' ]"
+ck "B4 live user alias into our generated commands kept" "[ \"\$(readlink '$p/.gemini/commands/my_live_alias.toml')\" = '$one' ]"
 
 # B3 every target dir symlinked outside the project: nothing written outside
 for d in .gemini .qwen prompts .claude; do
