@@ -82,13 +82,14 @@ JEV_BOOTSTRAP_STUB="$SBX/storm-stub.sh" \
   timeout --kill-after=5 120 bash "$GATE" > "$SBX/outC2.log" 2>&1
 n_guard=$(wc -l < "$SBX/c2.count")
 # Neutered copy: guard block removed and the child export renamed away.
-mkdir -p "$SBX/n2/gates"
-cp "$GATE" "$SBX/n2/gates/gate.sh"
-ln -s "$HERE/fixtures" "$SBX/n2/gates/fixtures"
-ln -s "$HERE/../post_update_hook.sh" "$SBX/n2/post_update_hook.sh"
-ln -s "$HERE/../deps_manifest" "$SBX/n2/deps_manifest"
-ln -s "$HERE/../lib" "$SBX/n2/lib"   # guard lib (gate_env_override.sh) beside the copy, else its stub override is ignored
-python3 - "$SBX/n2/gates/gate.sh" <<'PYEOF'
+GB="$(basename "$GATE")"   # a copy must keep the gate basename AND sit under a scripts/gates/ path: gate_env_override opens test seams per basename found on such a path
+mkdir -p "$SBX/n2/scripts/gates"
+cp "$GATE" "$SBX/n2/scripts/gates/$GB"
+ln -s "$HERE/fixtures" "$SBX/n2/scripts/gates/fixtures"
+ln -s "$HERE/../post_update_hook.sh" "$SBX/n2/scripts/post_update_hook.sh"
+ln -s "$HERE/../deps_manifest" "$SBX/n2/scripts/deps_manifest"
+ln -s "$HERE/../lib" "$SBX/n2/scripts/lib"   # guard lib (gate_env_override.sh) beside the copy, else its stub override is ignored
+python3 - "$SBX/n2/scripts/gates/$GB" <<'PYEOF'
 import re, sys
 p = sys.argv[1]; s = open(p).read()
 s2 = re.sub(r'(?s)if \[ -n "\$\{JEV_BOOTSTRAP_NESTED:-\}" \]; then\n.*?\nfi\n', '', s, count=1)
@@ -96,9 +97,9 @@ s2 = s2.replace('JEV_BOOTSTRAP_NESTED=1', 'JEV_NEUTERED_NOT_NESTED=1')
 assert s2 != s
 open(p, 'w').write(s2)
 PYEOF
-: > "$SBX/c3.count"; mkstorm "$SBX/storm-stub3.sh" "$SBX/c3.count" "$SBX/n2/gates/gate.sh"
+: > "$SBX/c3.count"; mkstorm "$SBX/storm-stub3.sh" "$SBX/c3.count" "$SBX/n2/scripts/gates/$GB"
 JEV_BOOTSTRAP_STUB="$SBX/storm-stub3.sh" \
-  timeout --kill-after=5 180 bash "$SBX/n2/gates/gate.sh" > "$SBX/outC3.log" 2>&1
+  timeout --kill-after=5 180 bash "$SBX/n2/scripts/gates/$GB" > "$SBX/outC3.log" 2>&1
 n_neut=$(wc -l < "$SBX/c3.count")
 if [ "$n_guard" -eq 4 ] && [ "$n_neut" -gt 4 ] && [ "$n_neut" -le 8 ]; then
   say "RED flip C2 asserted: guarded storm count=$n_guard (bounded, exact); neutered-guard count=$n_neut (>4) proves the test discriminates"
@@ -177,10 +178,10 @@ HELIX_TEST_MODE=1 HELIX_DEPS_FIELD_PY="$SBX/failreader.py" timeout --kill-after=
 if [ "$g1" -eq 2 ] && [ "$g2" -eq 2 ]; then say "G asserted: reader failure (no PyYAML / failing reader) is rc 2, never a pass"
 else say "MUTATION G FAILED: no-yaml rc=$g1, failing-reader rc=$g2 (want 2/2)"; rc=1; fi
 # Neutered copies prove E/F/G discriminate: M1 drops the reader-failure refusal; M2 restores the old first-match awk.
-mkdir -p "$SBX/n3/gates"
-for l in post_update_hook.sh jev deps_manifest lib; do ln -s "$HERE/../$l" "$SBX/n3/$l"; done   # lib: guard lib for the overrides
-ln -s "$HERE/fixtures" "$SBX/n3/gates/fixtures"
-python3 - "$GATE" "$SBX/n3/gates/m1.sh" "$SBX/n3/gates/m2.sh" <<'PYEOF'
+for m in m1 m2; do mkdir -p "$SBX/n3_$m/scripts/gates"
+  for l in post_update_hook.sh jev deps_manifest lib; do ln -s "$HERE/../$l" "$SBX/n3_$m/scripts/$l"; done   # lib: guard lib for the overrides
+  ln -s "$HERE/fixtures" "$SBX/n3_$m/scripts/gates/fixtures"; done
+python3 - "$GATE" "$SBX/n3_m1/scripts/gates/$GB" "$SBX/n3_m2/scripts/gates/$GB" <<'PYEOF'
 import sys
 s = open(sys.argv[1]).read()
 a = 'if [ "$frc" -ne 0 ] || [ -z "$DF_OUT" ]; then'
@@ -193,8 +194,8 @@ n1 = "  want_url=$(awk -v n=\"$tool\" '$0 ~ \"name: \"n {f=1} f && /ssh_url:/ {p
 n2 = "  want_ref=$(awk -v n=\"$tool\" '$0 ~ \"name: \"n {f=1} f && /ref:/ {print $2; exit}' \"$DEPS\")\n"
 open(sys.argv[3], 'w').write(s.replace(b1, n1).replace(b2, n2))
 PYEOF
-JEV_FIXTURE_DEPS="$SBX/dup.yaml" timeout --kill-after=5 120 bash "$SBX/n3/gates/m1.sh" > "$SBX/outM1.log" 2>&1; m1=$?
-JEV_FIXTURE_DEPS="$SBX/decoy.yaml" timeout --kill-after=5 180 bash "$SBX/n3/gates/m2.sh" > "$SBX/outM2.log" 2>&1; m2=$?
+JEV_FIXTURE_DEPS="$SBX/dup.yaml" timeout --kill-after=5 120 bash "$SBX/n3_m1/scripts/gates/$GB" > "$SBX/outM1.log" 2>&1; m1=$?
+JEV_FIXTURE_DEPS="$SBX/decoy.yaml" timeout --kill-after=5 180 bash "$SBX/n3_m2/scripts/gates/$GB" > "$SBX/outM2.log" 2>&1; m2=$?
 if [ "$m1" -ne 2 ]; then say "M1 killed: dropping the reader-failure refusal lets the duplicate-key manifest through (rc=$m1, not 2)"
 else say "MUTANT M1 SURVIVED: refusal removed yet duplicate-key manifest still rc 2"; rc=1; fi
 if [ "$m2" -ne 0 ]; then say "M2 killed: first-match awk misreads the decoy manifest (rc=$m2)"

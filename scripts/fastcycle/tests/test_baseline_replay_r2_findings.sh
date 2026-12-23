@@ -860,7 +860,7 @@ def nochildren_case():
     shutil.copytree(os.path.join(os.path.dirname(src_cycle), "lib"), os.path.join(rep_root, "lib"))
     supp = os.path.join(rep_root, "cycle", "fc_supervisor.py")
     src = open(supp).read()
-    mut = src.replace('"/proc/%d/task/%s/children"', '"/proc/%d/task/%s/children_absent_sm"')
+    mut = src.replace('/task/{tid}/children"', '/task/{tid}/children_absent_sm"')
     open(supp, "w").write(mut)
     p, wtr = launch(case, repo, gate, tok, "quick", cold=2,
                     script=os.path.join(rep_root, "cycle", os.path.basename(SCRIPT)))

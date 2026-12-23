@@ -540,7 +540,9 @@ if [ -f "$SEAM" ] && [ -f "$RELEASE_ALL" ]; then
     # opens before the step and closes before the heavy-retest step). VM1 is reviewer mutant MR2-6 adopted verbatim: the
     # guard names a file that never exists. VM2 is the round-2 guard itself (the pack file); V1 deletes the pack.
     open_old='        if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \'
-    close_old='        if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then'
+    # the retest `if` line now occurs twice in release_all.sh (a preflight copy precedes it); the following say line makes it unique
+    close_old='        if [ "$WITH_RETEST" -eq 1 ] && [ -x "$PROJECT_ROOT/scripts/run_full_suite.sh" ]; then
+            say "heavy retest'
     vwrap() { # $1 name  $2 guarded file — wrap the step in «if [ -f <file> ]; then … fi», run step 4 on V1
         local m="$TMPD/release_all.$1.sh"; cp "$RELEASE_ALL" "$m"
         if plant "$open_old" "        if [ -f \"$2\" ]; then
@@ -559,7 +561,10 @@ $close_old" "$m" >/dev/null; then
     step4 "$S4" 1
     expect "V7 VALIDATE-CANON-PACK-AND-ENGINE-ABSENT-REFUSES" 1 "independent-review digests: FAILED"
     m="$TMPD/release_all.VM4.sh"; cp "$RELEASE_ALL" "$m"
-    if plant 'if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e' 'if [ ! -e' "$m" >/dev/null; then
+    # the condition also occurs earlier in release_all.sh (outside step 4): anchor on the step-4 indentation and its say line
+    if plant '        if [ "$IS_CONSTITUTION" -ne 1 ] && [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \
+            && [ ! -e "$PROJECT_ROOT/scripts/gates/lib/covenant_propagation_engine.sh" ]; then' '        if [ ! -e "$PROJECT_ROOT/scripts/gates/covenant_reviewed_digests.tsv" ] \
+            && [ ! -e "$PROJECT_ROOT/scripts/gates/lib/covenant_propagation_engine.sh" ]; then' "$m" >/dev/null; then
         step4 "$S4" 1 "$m"
         if [ "$RC" -eq 0 ] && grep -q "not applicable" <<<"$OUT"; then pass=$((pass + 1)); echo "PASS VM4-CANON-CONDITION-DROPPED (killed by V7)"
         else fail=$((fail + 1)); echo "FAIL VM4-CANON-CONDITION-DROPPED (rc $RC: the mutant did not change step 4)"; fi

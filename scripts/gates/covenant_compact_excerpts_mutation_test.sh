@@ -105,6 +105,17 @@ run_raw() { # $1 sandbox  [$2 slug]  [$3 root]
 }
 rerecord() { # $1 sandbox — re-record the 11.4.305 digests from the gate's own computed values (digest step neutral)
     local sb="$1" pack="$1/scripts/gates/covenant_reviewed_digests.tsv"
+    # the real rows are independent-review rows bound to a tracked review file whose GO lines name the REAL digests; a
+    # sandbox that edits the text and re-records the digest cannot satisfy that binding, so its rows become producer-recorded
+    python3 -I - "$pack" <<'PY2' || true
+import sys
+L = open(sys.argv[1], encoding="utf-8").read().split("\n")
+for i, l in enumerate(L):
+    a = l.split("\t")
+    if len(a) == 5 and a[0] == "11.4.305" and a[4].startswith("independent-review:"):
+        a[4] = "producer: mutation sandbox"; L[i] = "\t".join(a)
+open(sys.argv[1], "w", encoding="utf-8").write("\n".join(L))
+PY2
     run_raw "$sb"
     printf '%s' "$OUT" > "$sb/gate_out.txt"
     python3 -I - "$pack" "$sb/gate_out.txt" <<'PY' || true

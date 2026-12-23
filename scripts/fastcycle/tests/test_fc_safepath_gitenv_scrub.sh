@@ -82,7 +82,7 @@ def bad(m):
     print("NOT ok " + m)
 
 
-PY_PAIR = re.compile(r'^import os as _ge_os[^\n]*\nfor _ge_v in "([A-Z_ ]+)"\.split\(\): _ge_os\.environ\.pop\(_ge_v, None\)$', re.M)
+PY_PAIR = re.compile(r'^import os as _ge_os[^\n]*\n\n?for _ge_v in "([A-Z_ ]+)"\.split\(\):(?: |[^\n]*\n    )_ge_os\.environ\.pop\(_ge_v, None\)$', re.M)
 SH_LINE = re.compile(r'^for _ge_v in ([A-Z_ ]+); do unset "\$_ge_v"; done; unset _ge_v[^\n]*$', re.M)
 mp, ms = PY_PAIR.search(SUP_SRC), SH_LINE.search(BR_SRC)
 if not mp or not ms:
@@ -412,9 +412,9 @@ MUTANTS = {
     "GE-mut-anywhere": ("    imp, loop = body[i], body[i + 1]\n",
                         "    i = next((k for k in range(len(body) - 1) if isinstance(body[k], ast.Import)\n"
                         "              and body[k].names[0].asname == \"_ge_os\"), i)\n    imp, loop = body[i], body[i + 1]\n"),
-    "GE-mut-sh-indent": ("""_GE_SH = re.compile(r'^for _ge_v in""", """_GE_SH = re.compile(r'^\\s*for _ge_v in"""),
+    "GE-mut-sh-indent": ("""r'^for _ge_v in""", """r'^\\s*for _ge_v in"""),
     "GE-mut-sh-no-heredoc": ("        if m and no not in inside:", "        if m:"),
-    "GE-mut-sh-drop-words": ('            out[no - 1] = "unset %s; unset _ge_v" % m.group(1)', '            out[no - 1] = "unset _ge_v"'),
+    "GE-mut-sh-drop-words": ('out[no - 1] = f"unset {m.group(1)}; unset _ge_v"', 'out[no - 1] = "unset _ge_v"'),
     # reviewer-style mutants (not derived from a case written first)
     "GE-mut-any-module": ('len(imp.names) == 1 and imp.names[0].name == "os"', "len(imp.names) == 1"),
     "GE-mut-any-method": ('isinstance(c.func, ast.Attribute) and c.func.attr == "pop"', "isinstance(c.func, ast.Attribute)"),
@@ -433,7 +433,7 @@ MUTANTS.update({
     "GE-mut-attr-any-name": ('            if not _GE_NAME.match(nm) or nm == "_ge_v":', '            if True:'),
     "GE-mut-attr-nameref-only": ('_GE_ATTR = set("lucin")', '_GE_ATTR = set("n")'),
     "GE-mut-unset-trusted": ('                    if fn_capable and lit in SH_TRUSTED_FUNCS:', '                    if False:'),
-    "GE-mut-RM2-trailing-anything": ("unset _ge_v(?:[ \\t]+#.*)?$')", "unset _ge_v(?:.*)?$')"),
+    "GE-mut-RM2-trailing-anything": ('r"unset _ge_v(?:[ \\t]+#.*)?$"', 'r"unset _ge_v(?:.*)?$"'),
     "GE-mut-RM3-any-expr-first": ("    i = 1 if (body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)\n"
                                   "              and isinstance(body[0].value.value, str)) else 0",
                                   "    i = 1 if (body and isinstance(body[0], ast.Expr)) else 0"),
@@ -494,8 +494,7 @@ MUTANTS.update({
                                    '    return comment_line and o >= 0x80'),
     "GE-mut-r4-code-nonascii-ok": ('    return comment_line and o >= 0x80 and unicodedata.category(ch)[0] in "LMNPS" and not ch.isspace()',
                                    '    return o >= 0x80 and unicodedata.category(ch)[0] in "LMNPS" and not ch.isspace()'),
-    "GE-mut-r4-c0-ok": ('    if ch == "\\t" or 0x20 <= o <= 0x7e:\n        return True\n    return comment_line',
-                        '    if ch == "\\t" or o < 0x7f:\n        return True\n    return comment_line'),
+    "GE-mut-r4-c0-ok": ('if ch == "\\t" or 0x20 <= o <= 0x7E:', 'if ch == "\\t" or o < 0x7f:'),
     "GE-mut-r4-utf8-lenient": ('        text = data.decode("utf-8")\n', '        text = data.decode("utf-8", "replace")\n'),
 })
 MUTANTS.update({
@@ -506,13 +505,13 @@ MUTANTS.update({
     "GE-mut-r5-hd-dollar-only": ('            elif not hd_quoted and ("$(" in raw or "`" in raw):', '            elif not hd_quoted and "$(" in raw:'),
     "GE-mut-r5-hd-no-open": ('            if _m:\n                hd_end, hd_quoted, hd_open = _m.group(2), bool(_m.group(1)), no', '            if False:\n                hd_end, hd_quoted, hd_open = _m.group(2), bool(_m.group(1)), no'),
     "GE-mut-r5-py-any-encoding": ('    if enc.lower() not in PY_ENCODINGS:', '    if False:'),
-    "GE-mut-r5-py-no-nul": ('    if b"\\0" in data:\n        return None, "the file holds a NUL', '    if False:\n        return None, "the file holds a NUL'),
+    "GE-mut-r5-py-no-nul": ('if b"\\0" in data:', 'if False:'),
     "SM1_lastline_skip": ('    for no, raw in enumerate(text.split("\\n"), 1):\n        if hd_end is not None:',
                           '    for no, raw in enumerate(text.split("\\n")[:-1] if not text.endswith("\\n") else text.split("\\n"), 1):\n        if hd_end is not None:'),
     "SM3_shebang_extra_arg": ('SH_SHEBANGS = ("#!/bin/bash", "#!/usr/bin/env bash")', 'SH_SHEBANGS = ("#!/bin/bash", "#!/usr/bin/env bash", "#!/bin/bash -O extdebug")'),
     "SM4_section_sign_anywhere": ('    return comment_line and o >= 0x80 and unicodedata.category(ch)[0] in "LMNPS" and not ch.isspace()',
                                   '    return (comment_line or ch == "\u00a7") and o >= 0x80 and unicodedata.category(ch)[0] in "LMNPS" and not ch.isspace()'),
-    "SM5_del_ok": ('    if ch == "\\t" or 0x20 <= o <= 0x7e:\n        return True\n    return comment_line', '    if ch == "\\t" or 0x20 <= o <= 0x7f:\n        return True\n    return comment_line'),
+    "SM5_del_ok": ('if ch == "\\t" or 0x20 <= o <= 0x7E:', 'if ch == "\\t" or 0x20 <= o <= 0x7f:'),
     "SM6_shebang_slash_prefix": ('        if no == 1 and raw.startswith("#!") and raw not in SH_SHEBANGS:', '        if no == 1 and raw.startswith("#!/") and raw not in SH_SHEBANGS:'),
     "SM8_first_char_only": ('        for col, ch in enumerate(raw, 1):\n            if not _sh_char_ok(ch, com):', '        for col, ch in enumerate(raw[:1], 1):\n            if not _sh_char_ok(ch, com):'),
 })
@@ -547,13 +546,107 @@ KILLERS = {   # rows tried first (time only; any broken row kills)
     "SM4_section_sign_anywhere": ("GE-r5-section-sign-code-SM4",), "SM5_del_ok": ("GE-r5-del-code-SM5",),
     "SM6_shebang_slash_prefix": ("GE-r4-shebang-space",), "SM8_first_char_only": ("GE-r4-nbsp-code-after",),
 }
+_TOK = re.compile(r"""[A-Za-z_][A-Za-z_0-9]*|\d+|'[^'\n]*'|"[^"\n]*"|[^\sA-Za-z_0-9]""")
+
+
+def _toks(t):
+    # Layout-insensitive view of Python source: (token, start, end) triples; the formatter (ruff) re-wraps lines, adds/drops a
+    # trailing comma and wrapping parentheses and normalises quote style, so an anchor is matched on its token sequence, never its exact whitespace.
+    out = []
+    for m in _TOK.finditer(t):
+        g = m.group(0)
+        if g in "()":      # ruff adds/drops wrapping parentheses when it re-wraps a long condition
+            continue
+        if g[0] == "'" and len(g) >= 2 and '"' not in g:     # ruff normalises single-quoted strings to double quotes
+            g = '"' + g[1:-1] + '"'
+        out.append((g, m.start(), m.end()))
+    return out
+
+
+def _anchor(src, anc):
+    """All (start, end) spans of `anc` in `src`: exact text first, else the layout-insensitive token sequence."""
+    n = src.count(anc)
+    if n:
+        return [(m.start(), m.start() + len(anc)) for m in re.finditer(re.escape(anc), src)]
+    a = [t for t, _s, _e in _toks(anc) if t != ","]
+    st = [(t, s, e) for t, s, e in _toks(src) if t != ","]
+    return [(st[i][1], st[i + len(a) - 1][2]) for i in range(len(st) - len(a) + 1) if [x[0] for x in st[i:i + len(a)]] == a]
+
+
+# Review F1: the token matcher cannot splice a replacement that carries its own parentheses (it ignores the source's), so the nine
+# mutants below are anchored by EXACT text of the formatted census; every mutated source is compile()d in the loop, and a
+# SyntaxError is reported as `bad`, never as a kill.
+_RET = """    return (
+        comment_line
+        and o >= 0x80
+        and unicodedata.category(ch)[0] in "LMNPS"
+        and not ch.isspace()
+    )"""
+_ISET = """_GE_ATTR = set(
+    "lucin"
+)"""
+_IEXPR = """    i = (
+        1
+        if (
+            body
+            and isinstance(body[0], ast.Expr)
+            and isinstance(body[0].value, ast.Constant)
+            and isinstance(body[0].value.value, str)
+        )
+        else 0
+    )"""
+_FN = """fn_capable = (
+                    "f" in u_letters or "v" not in u_letters
+                )"""
+_EXACT = {
+ "GE-mut-attr-nameref-only": (_ISET, '_GE_ATTR = set("n")'),
+ "RVM1-attr-set-luc": (_ISET, '_GE_ATTR = set("luc")'),
+ "GE-mut-RM3-any-expr-first": (_IEXPR, "    i = 1 if (body and isinstance(body[0], ast.Expr)) else 0"),
+ "GE-mut-RVM4-f-only": (_FN, 'fn_capable = "f" in u_letters'),
+ "GE-mut-helper-loop-ok": ("for k in range(a, uline + 1)", "for k in range(0)"),
+ "RV3M3-scoped-helper-no-loop-check": ("""        return not [
+            k
+            for k in range(a, uline + 1)""", """        return True or not [
+            k
+            for k in range(a, uline + 1)"""),
+ "GE-mut-r4-comment-any-char": (_RET, "    return comment_line and o >= 0x80"),
+ "GE-mut-r4-code-nonascii-ok": (_RET, _RET.replace("        comment_line\n        and o", "        o")),
+ "SM4_section_sign_anywhere": (_RET, _RET.replace("        comment_line\n", '        (comment_line or ch == "\u00a7")\n')),
+}
+_BAD = {"GE-mut-attr-nameref-only", "GE-mut-RM3-any-expr-first", "RVM1-attr-set-luc", "GE-mut-RVM4-f-only", "GE-mut-helper-loop-ok",
+        "RV3M3-scoped-helper-no-loop-check", "GE-mut-r4-comment-any-char", "GE-mut-r4-code-nonascii-ok", "SM4_section_sign_anywhere"}
+assert set(_EXACT) == _BAD
+MUTANTS.update(_EXACT)
+# no-op control (review F1): replacing an anchor with ITSELF must leave every row holding -- the harness must not kill it
+_ctl = '_GE_ATTR = set(\n    "lucin"\n)'
+_ctl_src = CEN_SRC.replace(_ctl, _ctl) if CEN_SRC.count(_ctl) == 1 else None
+if _ctl_src is None:
+    bad("[CONTROL-noop] control anchor found %d times (expected 1)" % CEN_SRC.count(_ctl))
+else:
+    _cp = os.path.join(work, "CONTROL_noop_census.py")
+    open(_cp, "w", encoding="utf-8").write(_ctl_src)
+    _cb = sorted(k for k, (held, _d) in suite(_cp).items() if not held)
+    if _cb:
+        bad("[CONTROL-noop] an identity mutation was KILLED by %s -- the harness kills no-ops" % ",".join(_cb))
+    else:
+        ok("[CONTROL-noop] an identity mutation is NOT killed (every row holds)")
 for name, (old, new) in MUTANTS.items():
-    n = CEN_SRC.count(old)
+    spans = _anchor(CEN_SRC, old)
+    n = len(spans)
     if n != 1:
         bad("[%s] mutation anchor found %d times (expected 1) -- source drifted" % (name, n))
         continue
     mp_ = os.path.join(work, name + "_census.py")
-    open(mp_, "w", encoding="utf-8").write(CEN_SRC.replace(old, new))
+    if CEN_SRC.count(old) == 1:
+        mut_src = CEN_SRC.replace(old, new)
+    else:
+        mut_src = CEN_SRC[:spans[0][0]] + new.strip() + CEN_SRC[spans[0][1]:]
+    open(mp_, "w", encoding="utf-8").write(mut_src)
+    try:    # a mutant that does not parse is "killed" by a SyntaxError, not by the rule it targets (review F1)
+        compile(mut_src, mp_, "exec")
+    except SyntaxError as e_:
+        bad("[%s] the mutated census does not parse (%s) -- a SyntaxError is not a kill; fix the anchor" % (name, e_.msg))
+        continue
     r = suite(mp_, first=KILLERS.get(name, ()), stop=True)
     broken = sorted(k for k, (held, _d) in r.items() if not held)
     if broken:

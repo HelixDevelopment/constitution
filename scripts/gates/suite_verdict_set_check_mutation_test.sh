@@ -311,10 +311,11 @@ if needle_sees "$RIDS"; then
 else bad "control needle BLIND: $nids rule id(s) read from the checker"; fi
 
 # ---------------------------------------------------------------- Part B: covenant suite, end to end
-SB="$TMPD/gates"; ROOTD="$TMPD/root"; STUBPACK="$TMPD/stub_pack.tsv"
-mkdir -p "$SB/lib" "$ROOTD" "$TMPD/lib"
+# under scripts/gates: gate_env_override opens HELIX_TEST_MODE seams only for a script on such a path
+SB="$TMPD/scripts/gates"; ROOTD="$TMPD/root"; STUBPACK="$TMPD/stub_pack.tsv"
+mkdir -p "$SB/lib" "$ROOTD" "$TMPD/scripts/lib"
 # the engine resolves the env-override guard at $SB/lib/../../lib (scripts/lib/gate_env_override.sh): without it the stub-pack override is ignored (fail closed)
-cp "$HERE/../lib/gate_env_override.sh" "$TMPD/lib/"
+cp "$HERE/../lib/gate_env_override.sh" "$TMPD/scripts/lib/"
 cp "$ENGINE" "$HERE/lib/pointer_carrier.sh" "$HERE/lib/covenant_propagation_mutation_engine.sh" "$SB/lib/"
 cp "$SUITE" "$ST" "$PACK" "$SB/"
 # the compact self-test needs the first data-pack row's gate wrapper and mutation wrapper beside it
