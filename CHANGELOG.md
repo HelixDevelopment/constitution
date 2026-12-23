@@ -1,5 +1,11 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Operator decisions of 2026-12-23, part A — register test and huge-blocker register (not a release; Roadmap-Item CON-PENDING-OPERATOR-DECISIONS-A; PROVISIONAL, awaiting review)
+
+- **`tests/constitution_cmd/test_register.sh` B2:** a foreign symlink at one of our skill paths is now expected to be RELINKED (rc 0, old target untouched), matching the CON-655 link authority; the control that a symlink at a path we do not own stays untouched is explicit. No production change.
+- **`docs/qa/release-evidence/huge_blockers.tsv`:** header only, with the operator question and answer of 2026-12-23 quoted as comment lines (no huge blocker open). Whether the engine tag gate accepts it is read from `huge_blocker_register()`: 0 rows, 0 open.
+- Replaces the first two slices of PR #115 (structural replacement after the 3-round cap, §11.4.276(H.5)); the env passthrough is part B.
+
 #### Gate timing store and hang-class guard for the sweep — 2026-12-19 (not a release; Roadmap-Item CON-PENDING-GATE-TIMING-STORE; PROVISIONAL, round-1 review findings fixed, awaiting round 2)
 
 - **Timing store:** `scripts/verify-all-constitution-rules.sh` appends one JSON line per check (id, kind, runner, tier, verdict, rc, wall_ms, timeout_s, head) to an append-only per-user store OUTSIDE the audited tree (`${XDG_STATE_HOME:-$HOME/.local/state}/helix-constitution/gate_timing/`; `--timing-store FILE|off`). An unavailable DEFAULT store is off with a visible NOTE and never changes the verdict; an explicitly requested file that cannot be written is BLIND; a lost record is `store_fail` and BLIND unless a FAIL already decided the run. `tier` is the runner's own `entry` row in `config/full_suite_manifest.tsv` (`default`/`heavy`), else `untiered`. `scripts/gates/gate_timing_report.sh` lists the slowest N and totals per tier and verdict and is BLIND (exit 2) on any malformed record line.
