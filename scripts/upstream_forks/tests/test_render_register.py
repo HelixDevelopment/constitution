@@ -281,6 +281,30 @@ ACCT = "zzacct9q"  # fabricated account segment; never a real name
 def cli_cases(tmp):
     """Review round 1 (F6, F7): the renderer's argparse errors and uncaught exceptions go through redact(),
     and a database path holding URI-special characters is opened as that file."""
+    # The root must be under neither $HOME nor the password-database home (the renderer redacts both to
+    # "<HOME>", see below), whatever TMPDIR is: put it under the first writable root outside every home.
+    import pwd
+    homes = set()
+    for h in (os.environ.get("HOME"), pwd.getpwuid(os.getuid()).pw_dir):
+        if h:
+            homes.update({h, os.path.realpath(h)})
+    base = None
+    for cand in ("/dev/shm", "/var/tmp", "/tmp"):
+        real = os.path.realpath(cand)
+        if os.path.isdir(real) and os.access(real, os.W_OK) and not any(
+                real == h or real.startswith(h.rstrip("/") + "/") for h in homes):
+            base = tempfile.mkdtemp(prefix="tp_render_cli_", dir=real)
+            break
+    if base is None:
+        case("cli: a scratch root outside every home directory exists", False, "none of /dev/shm, /var/tmp, /tmp")
+        return
+    try:
+        _cli_cases(base)
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def _cli_cases(tmp):
     root = os.path.join(tmp, ACCT, "cli")
     os.makedirs(root)
     db = make_fixture(root)

@@ -123,6 +123,31 @@ class Suite:
         self.gitlog = os.path.join(work, "git_calls.log")
         self.real_git = shutil.which("git")
         self.real_sums = shutil.which("sha256sum")
+        self._outside_base = None
+
+    def outside_dir(self):
+        """A directory (with the fabricated ACCT segment) that is under neither $HOME nor the password-database
+        home. The checker redacts a path under a home to "<HOME>/..." (rule 2) before "<abs>/..." (rule 3), and
+        the full-suite runner puts TMPDIR under HOME, so a scratch dir under TMPDIR makes T12a/b/d, U3 and U4
+        see "<HOME>" instead of the "<abs>" they test (measured: the same 5 cases fail on the unmodified base
+        2fca6975). The suite's own scratch stays under TMPDIR; only these paths move."""
+        if self._outside_base is None:
+            import pwd
+            homes = set()
+            for h in (os.environ.get("HOME"), pwd.getpwuid(os.getuid()).pw_dir):
+                if h:
+                    homes.update({h, os.path.realpath(h)})
+            for root in ("/dev/shm", "/var/tmp", "/tmp"):
+                real = os.path.realpath(root)
+                if os.path.isdir(real) and os.access(real, os.W_OK) and not any(
+                        real == h or real.startswith(h.rstrip("/") + "/") for h in homes):
+                    self._outside_base = tempfile.mkdtemp(prefix="tp_register_outside_", dir=real)
+                    break
+            else:
+                raise RuntimeError("no writable scratch root outside every home directory")
+        d = os.path.join(self._outside_base, ACCT, "outside")
+        os.makedirs(d, exist_ok=True)
+        return d
 
     # ---- setup -------------------------------------------------------------------------------------
     def build(self):
@@ -418,7 +443,7 @@ def cases(s):
     s.case("T11k SUMS name that is a symlink resolving outside its directory", link_out, 1, "resolves outside")
 
     # T12 output sink: the fabricated account segment must never appear; positive controls prove it would
-    outside = os.path.join(s.work, ACCT, "outside")
+    outside = s.outside_dir()
     os.makedirs(outside, exist_ok=True)
     s.case("T12a absolute --db outside the repo is redacted", None, 2, "<abs>/zz.db",
            args=("--offline", "--db", os.path.join(outside, "zz.db")), absent=ACCT)
@@ -647,7 +672,7 @@ def cases_r2(s, P, R):
            "TSV field line for dependency is unique")
 
     # F6 argparse output goes through the sink; F7 a database path with URI-special characters
-    outside = os.path.join(s.work, ACCT, "outside")
+    outside = s.outside_dir()
     s.case("U3 unknown option carrying an absolute path is redacted", None, 64,
            args=("--zz=%s/q" % outside,), absent=ACCT)
     s.case("U4 bad --timeout value carrying an absolute path is redacted", None, 64,
@@ -1233,6 +1258,8 @@ def main():
                         pass
             subprocess.run(["chmod", "-R", "u+rwX", work], capture_output=True)
             shutil.rmtree(work, ignore_errors=True)
+            if s._outside_base:
+                shutil.rmtree(s._outside_base, ignore_errors=True)
         else:
             print("kept: %s" % work)
     print("SUMMARY: passed %d failed %d skipped %d" % (s.passed, s.failed, s.skipped))
