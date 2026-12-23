@@ -36,6 +36,16 @@ process.on("exit", () => { if (path.basename(work).startsWith("pi-constitution-m
 // FAIL line and its exit status is null (non-zero), so a mutant that hangs a suite counts
 // as killed (the hang is the detected defect). The control run must finish all three
 // suites inside the timeout or the run aborts, so a timeout never counts for the control.
+// Sharding (full-suite runner limit of 900 s per unit; the whole run is far longer): `--shard K/N` (N >= 2) runs the
+// mutants whose zero-based index i satisfies i % (N - 1) === K - 2, on shards K >= 2; shard 1 runs no mutant. Every shard still checks that EVERY mutation applies
+// exactly once; shard 1 runs the full control (with the slow differential suite) and the scrub section, the
+// other shards run a control of the first two suites. Without the flag the run is unchanged.
+const _sh = process.argv.indexOf("--shard") >= 0 ? /^(\d+)\/(\d+)$/.exec(process.argv[process.argv.indexOf("--shard") + 1] || "") : null
+if (process.argv.includes("--shard") && !_sh) { console.log("ABORT: --shard needs K/N"); process.exit(2) }
+const SHARD_K = _sh ? Number(_sh[1]) : 0
+const SHARD_N = _sh ? Number(_sh[2]) : 0
+if (_sh && !(SHARD_N >= 1 && SHARD_K >= 1 && SHARD_K <= SHARD_N)) { console.log("ABORT: --shard K/N out of range"); process.exit(2) }
+const FIRST = !_sh || SHARD_K === 1
 const r = String.raw
 const MUTATIONS = [
   // --- retained from earlier rounds (edit target still exists, verbatim) ---
@@ -223,11 +233,11 @@ function runOne(testPath, srcPath) {
 }
 const TEST3 = path.join(HERE, "root_resolution_differential.test.mjs")
 // all: run every suite (control); otherwise stop at the first suite that kills.
-function run(srcPath, all = false) {
+function run(srcPath, all = false, skipDiff = false) {
   const tallies = []
   const failed = []
   let status = 0
-  for (const [label, t] of [["detect", TEST], ["rootres", TEST2], ["diff", TEST3]]) {
+  for (const [label, t] of [["detect", TEST], ["rootres", TEST2], ["diff", TEST3]].filter(([, t]) => !(skipDiff && t === TEST3))) {
     const r = runOne(t, srcPath)
     tallies.push(`${label} ${r.tally === "?" && t === TEST3 ? (r.status === 0 ? "green" : "red") : r.tally}`)
     failed.push(...r.failed)
@@ -241,7 +251,7 @@ for (const [k, v] of Object.entries(RETIRED)) console.log(`RETIRED  ${k} :: ${v}
 for (const [k, v] of Object.entries(EQUIVALENT)) console.log(`EQUIV    ${k} :: ${v}`)
 const ctl = path.join(work, "control.ts")
 fs.writeFileSync(ctl, src)
-const c = run(ctl, true)
+const c = run(ctl, true, !FIRST)
 console.log(`CONTROL (unmutated copy): exit=${c.status} ${c.tally} failed=[${c.failed}]`)
 if (c.status !== 0 || c.failed.length > 0) {
   console.log("ABORT: control run is not green")
@@ -249,8 +259,7 @@ if (c.status !== 0 || c.failed.length > 0) {
 }
 let survivors = 0
 let total = 0
-for (const [name, edits] of MUTATIONS) {
-  total++
+for (const [mi, [name, edits]] of MUTATIONS.entries()) {
   let mutated = src
   for (const [from, to] of edits) {
     const n = mutated.split(from).length - 1
@@ -260,6 +269,8 @@ for (const [name, edits] of MUTATIONS) {
     }
     mutated = mutated.replace(from, () => to)
   }
+  if (_sh && (SHARD_N < 2 || SHARD_K === 1 || mi % (SHARD_N - 1) !== SHARD_K - 2)) continue
+  total++
   const f = path.join(work, "mut.ts")
   fs.writeFileSync(f, mutated)
   const r = run(f)
@@ -275,6 +286,10 @@ for (const [name, edits] of MUTATIONS) {
 // PI_CONSTITUTION_TEST_CHILD (that skip only applies to the pi-constitution.ts mutants
 // above). Each mutant lives in a sandbox canon (own root triad, index, scripts/, .git) so the
 // suite's self-detection cases still pass and only the scrub can make it fail.
+if (!FIRST) {
+  console.log(`\n${total - survivors}/${total} mutations killed (shard ${SHARD_K}/${SHARD_N}; the scrub section runs in shard 1)`)
+  process.exit(survivors === 0 ? 0 : 1)
+}
 const testSrc = fs.readFileSync(TEST, "utf8")
 const canonLine = testSrc.split("\n").find((l) => l.startsWith("for (const _ge_v of ")) || ""
 const listMatch = canonLine.match(/^for \(const _ge_v of "([^"]+)"/)
