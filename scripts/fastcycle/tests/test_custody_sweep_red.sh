@@ -112,6 +112,7 @@ set -u
 
 repo_root() { cd "$(dirname "$0")/../../../.." && pwd; }
 ROOT=$(repo_root)
+. "$(dirname "$0")/lib/consumer_required.sh" && fc_require_consumer qa-results/agent_custody_20260926/backup_worktrees/a17eb3df7db2f148a/tracked.patch  # consumer-only backup artifact (gitignored qa-results/): SKIP on canon alone
 FC_CANON_ROOT=$(cd "$(dirname "$0")/../../.." && pwd)  # CON-097: canon resolved from this test's own location (three levels up), never as <consumer root>/constitution
 FC="$FC_CANON_ROOT/scripts/fastcycle"
 FIXDIR="$FC/tests/fixtures/custody_sweep"
