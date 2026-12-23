@@ -1,0 +1,6 @@
+R33 decision (autonomous, reversible). Host sha256sum: uutils coreutils 0.10.0.
+Evidence: with a directory named '-' in the cwd, original `(cd / && sha256sum)` and mutated `sha256sum` both hash stdin to
+98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4, rc=0 -> mutant equivalent on this host.
+Change: R33 probes the bug; reproduces -> still must be killed; else SKIP host_tool_version_not_affected (counted, no META FAIL).
+Isolated run: P33a OK, R33 SKIP, P33b OK, SKIPPED: 1, ISO-PASS. With emulated buggy tool forced, the kill branch is
+enforced (META FAIL when the gate passes) - assertion not weakened.

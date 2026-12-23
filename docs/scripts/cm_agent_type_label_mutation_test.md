@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-23T22:39:11Z |
+| Last modified | 2026-12-23T23:51:14Z |
 | Status | active |
 
 ## Table of contents
@@ -35,6 +35,7 @@ diagnosis:
   output), never overwriting hand-made files, `--check` must not always exit 0 (a blind drift
   check), frontmatter effort must agree with the type name, colours outside the supported set
   must fail, `max` must not be silently dropped.
+- **R33 probe** (`P33a`/`P33b`): R33 is killed only where the host `sha256sum` reproduces the empty-hash-with-`-`-directory bug (uutils 0.8.0); otherwise an honest `SKIP host_tool_version_not_affected` is printed and counted, never a PASS or META FAIL.
 - **Installer** (`M10`, `R5`, `R5c` (no-op control, must PASS), `R6`, `R7`, `R8`, `R9`, `R10`, `R11`, `R12`, `R13`, `RM3`,
   `RM4`, `R23`–`R32`) — pruning discipline and root safety: never prune hand-made files, never
   prune a declared-but-unresolvable track, never prune with no usable config, never accept a
