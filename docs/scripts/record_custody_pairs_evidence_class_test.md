@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-23T18:20:28Z |
+| Last modified | 2026-12-23T18:52:48Z |
 | Status | active |
 
 ## Table of contents
@@ -85,7 +85,7 @@ git checkout -- docs/qa/custody/
 | `ARTIFACT-BELOW-RUNTIME-FLOOR` | `artifact` is still below a `runtime` floor — the middle tier is derived, and is not a substitute for runtime evidence |
 | `REFUSED-MISSING-ARTIFACT` | an `--artifact` that does not exist is refused, naming the file |
 | `MUTATION` | the §1.1 pair: a copy carrying the "silently downgrade instead of refuse" mutation passes the `REFUSED-NO-PROBE` fixture, so that assertion discriminates |
-| `ZERO-REGRESSION-CHECK` | the default `source` path is byte-identical to the pre-change behaviour — same fingerprints (`red_fp=4506ad06…`, `green_fp=ed8c7236…`), same exit codes |
+| `ZERO-REGRESSION-CHECK` | the default `source` path is unperturbed — the GREEN fingerprint equals a value recomputed independently from the live subject file (`sha256("<rel>\tsha256:<file sha256>\n")`, first 16 hex), RED differs from GREEN, two `--check` runs agree (and are non-empty), same exit codes. No literal is pinned: the hash tracks the live file |
 | `ZERO-REGRESSION-REAL-TREE` | the real sweep still reports `complete>=4` and none of `CON-220/236/256/260` carries an L4/L5 finding |
 | `ZERO-REGRESSION-STORE` | the real `docs/custody.db` is untouched (8 verdict rows, none rewritten as `runtime`) |
 
@@ -118,7 +118,7 @@ git checkout -- docs/qa/custody/
 4. Apply the mutation to a copy of the recorder in `$TMP` and require the
    refusal fixture to pass under it.
 5. Run the real recorder with `--check` and the real sweep, asserting the
-   pre-change fingerprints and the four existing closures.
+   independently recomputed GREEN fingerprint and the four existing closures.
 
 Nothing outside `$TMP` is written. The recorder is run with `CUSTODY_ROOT` set
 to the real repository (so `git` and the declared guards resolve) and

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-23T18:20:28Z |
+| Last modified | 2026-12-23T18:52:48Z |
 | Status | active |
 
 ## Table of contents
@@ -158,6 +158,10 @@ VALUES ('G-ATM-001', 'ATM-001', 'GREEN', 0, 'fp-post-fix', 'runtime',
 - **A store predating `evidence_closures`** — `IF NOT EXISTS` creates the table
   and the `custody_meta` version is lifted `1 → 2` in place, so the applier's
   read-back can distinguish a current store from a stale one.
+- **A store predating `verdicts.evidence_sha256`** — the column is part of the schema
+  (nullable: rows recorded before it existed carry NULL). `CREATE TABLE IF NOT EXISTS`
+  cannot add a column, so `apply_custody_schema.sh` adds it with an idempotent
+  `ALTER TABLE` when absent; without it the recorder's insert would fail on an old store.
 
 ## Internal behaviour
 
