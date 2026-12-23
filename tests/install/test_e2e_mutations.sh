@@ -285,7 +285,9 @@ for id in "${SELECTED[@]}"; do
   fi
   first_fail="$(grep -m1 '^  FAIL ' "$log" || true)"
   if [ "$rc" -ne 0 ] && [ -n "$first_fail" ]; then
-    printf 'M%s: KILLED (exit %s) -- %s\n     proved: %s\n' "$id" "$rc" "$first_fail" "$(mutant_what "$id")"
+    # The killing assertion line is quoted WITHOUT its FAIL token: the full-suite classifier reads a FAIL word at the
+    # head of a quoted line as a failing summary, so a driver that PASSED (every mutant killed) was classified FAIL.
+    printf 'M%s: KILLED (exit %s) -- %s\n     proved: %s\n' "$id" "$rc" "${first_fail/  FAIL /  failed assertion: }" "$(mutant_what "$id")"
     PASS=$((PASS + 1))
   else
     printf 'M%s: SURVIVED (exit %s, failing assertions: %s) -- %s\n' "$id" "$rc" "${first_fail:-none}" "$(mutant_what "$id")"

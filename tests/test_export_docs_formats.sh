@@ -206,5 +206,5 @@ if [ "$fails" -gt 0 ]; then
     printf 'TEST: FAIL — %s check(s) failed (%s skipped/unverified).\n' "$fails" "$skipped"
     exit 1
 fi
-printf 'TEST: PASS — 0 failures, %s skipped/unverified (a skip is not a pass).\n' "$skipped"
+printf 'TEST: PASS — every check held, %s skipped/unverified (a skip is not a pass).\n' "$skipped"
 exit 0

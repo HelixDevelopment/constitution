@@ -325,6 +325,24 @@ check "13d no RUNNABLE record carries an empty path" \
     "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({bool((t.get("path") or "").strip()) for i in d["items"] for t in i["tests"] if t.get("runnable")}))' "$A13")" \
     "[True]"
 
+# 13e: a trimmed record must name its own subject even when NO sibling record shares its argv. In F13 the
+# untrimmed `Guard` line runs the same argv first and the later trimmed record is filled from that run's cache
+# (the dedupe), which masked the M4 mutant (the trimmed branch not recording its target) after the dedupe
+# landed -- measured 2026-12-23: M4 survived. F13B has ONLY the prose-bearing declaration, so the trimmed
+# branch is the sole source of that record's path.
+F13B="$W/trimpath_only"; fresh "$F13B"
+cat >>"$F13B/docs/Fixed.md" <<EOF
+## FIX-003 — a fix whose only declared green command carries tracker prose
+**Status:** Fixed (→ Fixed.md)
+**Type:** Bug
+**Reproduction:** reproduced-live — updated ${TODAY}T11:00:00Z — green-command \`bash tests/x/test_b.sh -> pass=1 fail=0\`
+EOF
+gitc "$F13B" commit -qam "add the prose-only item"
+bash "$WRAPPER" --root "$F13B" --write --quiet --artifact "$(art "$F13B")" >/dev/null 2>&1
+check "13e the prose-only trimmed record names its test file in path (no sibling run fills it)" \
+    "$(python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(sorted({t.get("path") for i in d["items"] if i["id"]=="FIX-003" for t in i["tests"] if t.get("trimmed")}))' "$(art "$F13B")")" \
+    "['tests/x/test_b.sh']"
+
 # ── 15. the verdict vocabulary: a documented SKIP, a lost root, a python target, a placeholder ──
 # Live evidence that motivated these cases (measured 2026-12-07 on the artefact
 # `full_suite_snapshot.constitution-a1115fd5e35b-a4261ed815ec`): 31 recorded failures of which 14 were
@@ -596,11 +614,11 @@ PY
         bad "14 M3 survived (the BLIND needle is not load-bearing)"
     fi
     cp "$MUT/m4.py" "$MUT/testing/recent_work_validate.py"
-    bash "$MUT/testing/recent_work_validate.sh" --root "$F13" --write --quiet \
+    bash "$MUT/testing/recent_work_validate.sh" --root "$F13B" --write --quiet \
         --artifact "$W/m4art.json" >/dev/null 2>&1
     if python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));print(any(t["runnable"] and not (t.get("path") or "").strip() for i in d["items"] for t in i["tests"]))' \
         "$W/m4art.json" 2>/dev/null | grep -q True; then
-        ok "14 M4 is CAUGHT (target dropped: a runnable record names no path again, so case 13b/13d fail)"
+        ok "14 M4 is CAUGHT (target dropped: a runnable record names no path again, so case 13e fails)"
     else
         bad "14 M4 survived (the trimmed branch's recorded subject is not load-bearing)"
     fi

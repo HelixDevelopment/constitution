@@ -35,7 +35,7 @@
 #
 # Outputs
 #   stdout: one line per case (`GOLDEN-GOOD ... PASS|FAIL`, `M<id>: KILLED|SURVIVED -- <first FAIL line>`),
-#           then `mutation: PASS <n> FAIL <m> of <t>`.
+#           then `mutation: killed <n> survived <m> of <t>`.
 #   Nothing but the log paths is written; all logs live inside the scratch sandbox.
 #
 # Side-effects
@@ -167,7 +167,7 @@ fi
 if [ "$CTRL_RC" -ne 0 ]; then
   printf 'GOLDEN-GOOD test_ddos_resilience.sh: FAIL (exit %s)\n' "$CTRL_RC"
   tail -20 "$SB/control.log"
-  printf 'mutation: PASS 0 FAIL 1 of 0\n'
+  printf 'mutation: killed 0 survived 1 of 0\n'
   printf '   The unmutated test does not pass here, so a mutant failure could not be attributed to the mutation.\n'
   exit 1
 fi
@@ -193,13 +193,13 @@ for id in "${MUTANT_IDS[@]}"; do
   rc=$?
   if [ "$rc" -eq 77 ]; then
     printf 'M%s: SKIP -- the mutated test SKIPped (%s); no verdict claimed\n' "$id" "$(grep -m1 '^SKIP reason=' "$log" || echo 'reason unknown')"
-    printf 'mutation: PASS %s FAIL %s of %s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
+    printf 'mutation: killed %s survived %s of %s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
     printf 'SKIP reason=hardware_not_present\n'
     exit 77
   fi
   first_fail="$(grep -m1 '^FAIL ' "$log" || true)"
   if [ "$rc" -ne 0 ] && [ -n "$first_fail" ]; then
-    printf 'M%s: KILLED (exit %s) -- %s\n     proved: %s\n' "$id" "$rc" "$first_fail" "$(mutant_what "$id")"
+    printf 'M%s: KILLED (exit %s) -- caught by: %s\n     proved: %s\n' "$id" "$rc" "${first_fail#FAIL }" "$(mutant_what "$id")"
     PASS=$((PASS + 1))
   else
     printf 'M%s: SURVIVED (exit %s, failing assertions: %s) -- %s\n' "$id" "$rc" "${first_fail:-none}" "$(mutant_what "$id")"
@@ -208,7 +208,7 @@ for id in "${MUTANT_IDS[@]}"; do
   fi
 done
 
-printf 'mutation: PASS %s FAIL %s of %s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
+printf 'mutation: killed %s survived %s of %s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
 if [ "$FAILN" -ne 0 ]; then
   printf '   A survivor means the ddos test does not actually assert the behaviour its mutation changed.\n'
   exit 1

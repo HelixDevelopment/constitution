@@ -62,12 +62,12 @@ GM5	A6	        return None\n    if not (net and failed):	        continue\n    i
 GM6	P	    if not (net and failed):	    if not net:
 GM7	P	    if not (net and failed):	    if False:
 GM9	A8,A14	os.path.isdir(os.path.join(ROOT, u["path"], "vendor"))	os.path.isdir(os.path.join(ROOT, "vendor"))
-GM12	A5	            names.add("%s@%s" % (m.group(1), m.group(2)))	            pass
+GM12	A5	            names.add(f"{m.group(1)}@{m.group(2)}")	            pass
 GM15	A7	\.go:\d+:\d+: (?:(?P<b>[^\s:]+@[^\s:]+): )?)"	\.go:\d+:\d+: (?P<b>))"
-GM16	P	GO_ABORT_NET = re.compile(r"^go: [^\s:]+@[^\s:]+: module lookup disabled by GOPROXY=off$")	GO_ABORT_NET = re.compile(r"^$NEVER")
-GM17	A2,A3,A4	r"module lookup disabled by GOPROXY=off$")\nGO_ABORT_NET	r"(?:module lookup disabled by GOPROXY=off|missing go\.sum entry.*)$")\nGO_ABORT_NET	        return None\n    if not (net and failed):	        if ln.startswith("\\t"):\n            continue\n        return None\n    if not (net and failed):
+GM16	P	GO_ABORT_NET = re.compile(\n    r"^go: [^\s:]+@[^\s:]+: module lookup disabled by GOPROXY=off$"\n)	GO_ABORT_NET = re.compile(r"^$NEVER")
+GM17	A2,A3,A4	r"module lookup disabled by GOPROXY=off$"\n)\nGO_ABORT_NET	r"(?:module lookup disabled by GOPROXY=off|missing go\.sum entry.*)$"\n)\nGO_ABORT_NET	        return None\n    if not (net and failed):	        if ln.startswith("\\t"):\n            continue\n        return None\n    if not (net and failed):
 GM19	A1,A6	        return None\n    if not (net and failed):	        continue\n    if False:
-GMF	A2,A5	"GOFLAGS": "-mod=readonly",\n                    "GOPROXY": "off"	"GOFLAGS": "-mod=mod",\n                    "GOPROXY": "off"
+GMF	A2,A5	"GOFLAGS": "-mod=readonly",\n                "GOPROXY": "off"	"GOFLAGS": "-mod=mod",\n                "GOPROXY": "off"
 GMP	A5	GO_POLICY = {"GOPROXY": "off", "GOFLAGS": "-mod=readonly"}	GO_POLICY = {"GOPROXY": "direct", "GOFLAGS": "-mod=readonly"}
 GMT	A9	        m = GO_NET_LINE.match(ln)\n        if m:	        m = GO_NET_LINE.match(ln) or re.match(r"^go: go\\.mod requires go >= .*(?P<a>)(?P<b>)$", ln)\n        if m:\n            failed = True
 GMM	A11	["go", "test", "-count=1", "./..."]	["go", "test", "-count=1", "./...", "./sub/..."]

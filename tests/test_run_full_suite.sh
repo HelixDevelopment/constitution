@@ -2540,6 +2540,8 @@ export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999
 chk "SNAPSHOT: the section 12.9 floor is measured and REFUSES" "$(snaprun "$T/o_s1h" --snapshot)" "2"
 has "SNAPSHOT: the floor refusal names the measured free space and the floor" \
   'REFUSED \(section 12\.9\): [0-9]+ MiB free on .*, the declared floor is 999999999 MiB' "$T/o_s1h.log"
+# The refusal case above raised the floor to an unreachable value; restore the permissive one the cases below were written under.
+export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=1
 # CONCURRENT WRITERS: the archived commit and the control needle are both read from the PINNED sha, so
 # a writer that moves the index or HEAD while the freeze is being built cannot change what runs. Both
 # cases were RED on the first implementation and were measured that way before the fix (2026-12-07):
