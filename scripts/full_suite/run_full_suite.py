@@ -4515,18 +4515,19 @@ ENV_BASE = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "TZ
 ENV_WORK = ("HELIX_WORK_DIR", "HELIX_WORK_DIR_FILE", "HELIX_WORK_VOLUMES")
 
 # Operator-declared passthrough (decision 2026-12-23, CON-PENDING-OPERATOR-DECISIONS-1223). A retest runner started from a stripped
-# environment lacks tools that live outside its PATH (sqlite3, mmdc) and the per-user session variables (XDG_RUNTIME_DIR,
-# DBUS_SESSION_BUS_ADDRESS), so units that need them fail for environment reasons. config/full_suite_env_passthrough.tsv (or
+# environment lacks tools that live outside its PATH (sqlite3, mmdc) and Puppeteer's cache location (PUPPETEER_CACHE_DIR), so units that
+# need them fail for environment reasons. XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS are deliberately NOT shipped (they expose the user
+# session bus and keyring; an operator may opt XDG_RUNTIME_DIR in through an out-of-tree file). config/full_suite_env_passthrough.tsv (or
 # --env-passthrough FILE) names what may be passed, as DATA, one row per line, TAB separated:
 #   var<TAB>NAME        copy the variable NAME when it is set in the caller (the name is logged, never the value)
 #   tool<TAB>NAME       find the command NAME (first match on the caller PATH, then on the searchdir rows) and append its directory
 #                       to the unit PATH; a tool that is not found is skipped and reported, never an error
 #   searchdir<TAB>DIR   an absolute directory (or ~/...) searched for tool rows; it is NOT added to the unit PATH by itself
 # Fail closed: an unknown kind, a malformed row or name, a duplicate, a relative directory, or any variable name matching the deny
-# pattern (TOKEN, KEY, SECRET, PASSWORD, PASSWD, CREDENTIAL, case-insensitive) stops the run with exit 2. The deny pattern also
+# list below stops the run with exit 2; no error message echoes the rejected text (it may hold a value). The deny list also
 # applies to --env-extra. A tty is not an environment item: units have no controlling terminal by design and none is passed.
 # A tripwire over common secret-bearing names, NOT a guarantee that a name outside it is harmless: the operator who writes a row
-# owns that choice. Substrings, whole underscore-separated words, trailing words and exact process-steering names are refused.
+# owns that choice. Substrings, whole underscore-separated words and exact process-steering names are refused (case-insensitive).
 ENV_DENY = re.compile(
     r"(TOKEN|KEY|SECRET|PASSWORD|PASSWD|PASSPHRASE|PASSFILE|CREDENTIAL|COOKIE|BEARER|AUTH)", re.I
 )
@@ -4542,7 +4543,7 @@ PASSTHROUGH_PATH = []  # directories appended to every unit PATH (set once by ma
 
 def env_name_ok(name, what):
     if not ENV_NAME.match(name):
-        raise Fatal(2, f"bad {what} name {name!r}")
+        raise Fatal(2, f"bad {what} name (the rejected text is not echoed: it may hold a value)")
     if (
         ENV_DENY.search(name)
         or name.upper() in ENV_DENY_EXACT
@@ -4576,7 +4577,7 @@ def load_env_passthrough(path):
             tgt = vs
         elif kind == "tool":
             if not TOOL_NAME.match(val):
-                raise Fatal(2, f"{path}:{n}: bad tool name {val!r}")
+                raise Fatal(2, f"{path}:{n}: bad tool name")
             tgt = ts
         elif kind == "searchdir":
             val = os.path.expanduser(val) if val.startswith("~/") else val
@@ -4584,7 +4585,7 @@ def load_env_passthrough(path):
                 raise Fatal(2, f"{path}:{n}: searchdir must be absolute (or ~/...), no '..' and no ':'")
             tgt = ds
         else:
-            raise Fatal(2, f"{path}:{n}: unknown kind {kind!r} (var, tool, searchdir)")
+            raise Fatal(2, f"{path}:{n}: unknown kind (var, tool, searchdir)")
         if val in tgt:
             raise Fatal(2, f"{path}:{n}: duplicate {kind} {val!r}")
         tgt.append(val)
@@ -5326,7 +5327,7 @@ def main(argv):
         elif x == "--env-extra":
             v = val()
             if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
-                raise Fatal(2, f"bad --env-extra name {v!r}")
+                raise Fatal(2, "bad --env-extra name (the rejected text is not echoed: it may hold a value)")
             env_name_ok(v, "--env-extra")
             extras.append(v)
         elif x == "--env-passthrough":

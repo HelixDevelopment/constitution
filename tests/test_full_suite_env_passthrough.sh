@@ -173,5 +173,52 @@ FSR_PT_VAR=vvv run "$B" "$T/o_rk" --include-heavy --timeout "$PT_TMO" --env-pass
 chk "resume key: first run with the file passes" "$(verdict "$T/o_rk" tests/a/test_var.sh)" "PASS"
 FSR_PT_VAR=vvv run "$B" "$T/o_rk" --include-heavy --timeout "$PT_TMO"
 chk "resume key: a later run without the file does not reuse the PASS" "$(verdict "$T/o_rk" tests/a/test_var.sh)" "FAIL"
+
+# 10 N1: a rejected cell or value is never echoed (it may hold a secret)
+FAKE=FAKEVALUE123
+badlog(){ # badlog <label> <file-row-text> : exit 2 and the fake value absent from the log
+  printf '%b\n' "$2" > "$T/echo.tsv"
+  run "$B" "$T/o_echo" --include-heavy --timeout "$PT_TMO" --env-passthrough "$T/echo.tsv"
+  chk "$1: refused (exit 2)" "$RC" "2"; hasnt "$1: the rejected value is not echoed" "$FAKE" "$T/o_echo.log"; }
+badlog "a var cell that holds NAME=value" "var\\tMY_NAME=$FAKE"
+badlog "a var cell that holds a value with a space" "var\\tMY NAME $FAKE"
+badlog "an unknown kind that is a value" "$FAKE\\tX"
+badlog "a tool cell that holds a value" "tool\\t$FAKE/x y"
+badlog "a three column row with a value" "var\\tFSR_PT_VAR\\t$FAKE"
+run "$B" "$T/o_echo2" --include-heavy --timeout "$PT_TMO" --env-extra "GITHUB_TOKEN=$FAKE"
+chk "--env-extra NAME=value: refused (exit 2)" "$RC" "2"; hasnt "--env-extra NAME=value: the value is not echoed" "$FAKE" "$T/o_echo2.log"
+run "$B" "$T/o_echo3" --include-heavy --timeout "$PT_TMO" --env-extra "FSR_OK_NAME=$FAKE"
+chk "--env-extra with a harmless name and a value: refused (exit 2)" "$RC" "2"; hasnt "--env-extra with a harmless name and a value: the value is not echoed" "$FAKE" "$T/o_echo3.log"
+
+# 11 N2: whole words and exact names are matched case-insensitively
+for n in my_pat my_pwd db_url my_dsn my_session my_cert path home ld_preload tmpdir pythonpath ps4 ifs; do bad "lower case $n is refused" 2 "var|$n"; done
+bad "mixed case My_Pat is refused" 2 'var|My_Pat'
+
+# 12 N3: the resume key holds the resolved directories, the file bytes, and the search finds every tool
+mkdir -p "$T/k1" "$T/k2"
+mkctr(){ # mkctr <relpath> <counter-file> : a unit that records each run and fails from the second run on
+  sut "$B" "$1" "echo x >> '$2'" "[ \"\$(wc -l < '$2')\" -lt 2 ] || { echo 'ran again'; exit 1; }" 'echo "passed=1 failed=0"'; }
+safe_rm_rf "$B/tests/a"; mkdir -p "$B/tests/a"; mkctr tests/a/test_ctr_dirs.sh "$T/ctr_dirs"; mkctr tests/a/test_ctr_bytes.sh "$T/ctr_bytes"; gen "$B"
+rm -f "$B/config/full_suite_env_passthrough.tsv" "$T/ctr_dirs" "$T/ctr_bytes"
+printf '#!/bin/sh\necho 2\n' > "$T/k2/fsr_pt_k"; chmod +x "$T/k2/fsr_pt_k"
+printf 'tool\tfsr_pt_k\nsearchdir\t%s\nsearchdir\t%s\n' "$T/k1" "$T/k2" > "$T/rk2.tsv"
+run "$B" "$T/o_rd" --include-heavy --timeout "$PT_TMO" --only tests/a/test_ctr_dirs.sh --env-passthrough "$T/rk2.tsv"
+chk "resolved dirs: first run passes" "$(verdict "$T/o_rd" tests/a/test_ctr_dirs.sh)" "PASS"
+rm -f "$T/k2/fsr_pt_k"; printf '#!/bin/sh\necho 1\n' > "$T/k1/fsr_pt_k"; chmod +x "$T/k1/fsr_pt_k"
+run "$B" "$T/o_rd" --include-heavy --timeout "$PT_TMO" --only tests/a/test_ctr_dirs.sh --env-passthrough "$T/rk2.tsv"
+chk "resolved dirs: same file bytes, other resolved directory -> the unit runs again (not resumed)" "$(verdict "$T/o_rd" tests/a/test_ctr_dirs.sh)" "FAIL"
+printf 'var\tFSR_PT_VAR\n' > "$T/rb.tsv"
+run "$B" "$T/o_rb" --include-heavy --timeout "$PT_TMO" --only tests/a/test_ctr_bytes.sh --env-passthrough "$T/rb.tsv"
+chk "file bytes: first run passes" "$(verdict "$T/o_rb" tests/a/test_ctr_bytes.sh)" "PASS"
+printf 'var\tFSR_PT_VAR\n# one more comment line, same variables, same directories\n' > "$T/rb.tsv"
+run "$B" "$T/o_rb" --include-heavy --timeout "$PT_TMO" --only tests/a/test_ctr_bytes.sh --env-passthrough "$T/rb.tsv"
+chk "file bytes: other bytes, same names and dirs -> the unit runs again (not resumed)" "$(verdict "$T/o_rb" tests/a/test_ctr_bytes.sh)" "FAIL"
+# the search continues after the first directory that is added
+mkdir -p "$T/s1" "$T/s2"; printf '#!/bin/sh\n:\n' > "$T/s1/fsr_pt_s1"; printf '#!/bin/sh\n:\n' > "$T/s2/fsr_pt_s2"; chmod +x "$T/s1/fsr_pt_s1" "$T/s2/fsr_pt_s2"
+safe_rm_rf "$B/tests/a"; mkdir -p "$B/tests/a"; sut "$B" tests/a/test_two.sh 'command -v fsr_pt_s1 >/dev/null && command -v fsr_pt_s2 >/dev/null || { echo "a tool is missing"; exit 1; }' 'echo "passed=1 failed=0"'; gen "$B"
+printf 'tool\tfsr_pt_s1\ntool\tfsr_pt_s2\nsearchdir\t%s\nsearchdir\t%s\n' "$T/s1" "$T/s2" > "$T/two.tsv"
+run "$B" "$T/o_two" --include-heavy --timeout "$PT_TMO" --env-passthrough "$T/two.tsv"
+chk "two tools in two searchdirs: both reach the unit PATH" "$(verdict "$T/o_two" tests/a/test_two.sh)" "PASS"
+has "two tools in two searchdirs: tool_dirs=2" 'tool_dirs=2 ' "$T/o_two.log"
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

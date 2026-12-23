@@ -453,10 +453,19 @@ evidence_commit() {
     sed -n "s/.*\"\?${key}\"\?[[:space:]]*[:=][[:space:]]*\"\?\([0-9a-f]\{7,40\}\)\"\?.*/\1/p" "$f" | head -1
 }
 
+retest_pt_args() { # RETEST_PT = the runner arguments for an out-of-tree passthrough file: empty unless HELIX_RETEST_ENV_PASSTHROUGH is non-empty
+    RETEST_PT=()
+    [ -z "${HELIX_RETEST_ENV_PASSTHROUGH:-}" ] || RETEST_PT=(--env-passthrough "$HELIX_RETEST_ENV_PASSTHROUGH")
+}
 record_retest_pass() { # called ONLY after run_full_suite.sh --include-heavy exited 0
     mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
-    printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy"}\n' \
-        "$(head_commit)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$RETEST_EVIDENCE" \
+    local ptnote=""
+    # an out-of-tree passthrough file shaped the retest environment: record its base name and sha256 (never its contents)
+    if [ -n "${HELIX_RETEST_ENV_PASSTHROUGH:-}" ] && [ -f "$HELIX_RETEST_ENV_PASSTHROUGH" ]; then
+        ptnote=",\"passthrough_file\":\"$(basename "$HELIX_RETEST_ENV_PASSTHROUGH" | tr -cd 'A-Za-z0-9._-')\",\"passthrough_sha256\":\"$(sha256sum "$HELIX_RETEST_ENV_PASSTHROUGH" | cut -d' ' -f1)\""
+    fi
+    printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy"%s}\n' \
+        "$(head_commit)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ptnote" >"$RETEST_EVIDENCE" \
         || die 1 "cannot write retest evidence $RETEST_EVIDENCE"
     say "recorded §11.4.40 retest evidence: ${RETEST_EVIDENCE#$PROJECT_ROOT/} (commit $(head_commit))"
 }
@@ -1968,7 +1977,7 @@ else
             say "heavy retest (§11.4.40) — this takes hours"
             # HELIX_RETEST_ENV_PASSTHROUGH names an OUT-OF-TREE passthrough file (see config/full_suite_env_passthrough.tsv); when set it
             # is handed to the runner as --env-passthrough. Unset: the runner's own default file is used (CON-PENDING-OPERATOR-DECISIONS-1223).
-            RETEST_PT=(); [ -n "${HELIX_RETEST_ENV_PASSTHROUGH:-}" ] && RETEST_PT=(--env-passthrough "$HELIX_RETEST_ENV_PASSTHROUGH")
+            retest_pt_args
             if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy "${RETEST_PT[@]}" >"$RUN_TMP"/val_retest.log 2>&1; then
                 say "full retest: ok"
                 record_retest_pass

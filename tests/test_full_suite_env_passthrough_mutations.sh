@@ -49,6 +49,15 @@ mutants=(
   'EP24 a non-UTF-8 file escapes as an uncaught error|killed|    except UnicodeDecodeError:|||    except ZeroDivisionError:'
   'EP25 the file is not part of the resume key|killed|    if PT_KEY:|||    if False:'
   'EP26 the log names variables that are not set|killed|            setv = [v for v in pvars if v in os.environ]|||            setv = list(pvars)'
+  'EP27 env_name_ok echoes the rejected text|killed|        raise Fatal(2, f"bad {what} name (the rejected text is not echoed: it may hold a value)")|||        raise Fatal(2, f"bad {what} name {name!r}")'
+  'EP28 --env-extra echoes the rejected text|killed|                raise Fatal(2, "bad --env-extra name (the rejected text is not echoed: it may hold a value)")|||                raise Fatal(2, f"bad --env-extra name {v!r}")'
+  'EP29 an unknown kind echoes the cell|killed|            raise Fatal(2, f"{path}:{n}: unknown kind (var, tool, searchdir)")|||            raise Fatal(2, f"{path}:{n}: unknown kind {kind!r}")'
+  'EP30 a bad tool name echoes the cell|killed|                raise Fatal(2, f"{path}:{n}: bad tool name")|||                raise Fatal(2, f"{path}:{n}: bad tool name {val!r}")'
+  'EP31 the whole-word check is case-sensitive|killed|name.upper().split("_")|||name.split("_")'
+  'EP32 the exact-name check is case-sensitive|killed|        or name.upper() in ENV_DENY_EXACT|||        or name in ENV_DENY_EXACT'
+  'EP33 the resolved directories are not in the resume key|killed|            PT_KEY.append("\0".join(dirs).encode())|||            pass'
+  'EP34 the file bytes are not in the resume key|killed|        PT_KEY.append(raw)|||        pass'
+  'EP35 the tool search stops after the first directory added|killed|            dirs.append(found)|||            dirs.append(found); break'
   'EP0 no-op: a comment appended to the name pattern line (must NOT be killed)|survives|TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")|||TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")  # no-op'
 )
 
