@@ -1823,7 +1823,7 @@ EXCL_RATCHET = (
 )
 ROSTER = "full_suite_operators.roster"
 UNIT_TIMEOUTS = "full_suite_unit_timeouts.tsv"
-UNIT_TIMEOUT_MAX = 86400
+UNIT_TIMEOUT_MAX = 14400
 WHO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,79}$")
 # A tracked-item id (§11.4.54 shape): a project key, then dash-separated groups ending in a number —
 # CON-118, ATM-1117, R20-669, OWED-GATE-191. The grammar is decidable; whether the id NAMES a real item is
@@ -4934,12 +4934,15 @@ def read_unit_timeouts(path, rows):
     --timeout default); a malformed, duplicate or unknown-path row is a problem, never skipped, so a stale row cannot
     silently stop applying."""
     table, probs = {}, []
-    if not os.path.isfile(path):
+    if not os.path.lexists(path):
         return table, probs
+    # a dangling symlink or a directory at the path is a defect, never "absent" (review F4)
+    if not os.path.isfile(path):
+        return table, [f"unit-timeouts: {path} exists but is not a readable regular file"]
     entries = {r[0] for r in rows if r[2] == "entry"}
     try:
         lines = gov_lines(path)
-    except GovLineError as e:
+    except (GovLineError, OSError) as e:
         return table, [f"unit-timeouts: {e}"]
     for n, line in lines:
         if not line or line.startswith("#"):
@@ -5339,6 +5342,11 @@ def main(argv):
         os.path.join(os.path.dirname(manifest), UNIT_TIMEOUTS), rows
     )
     probs = probs + tprobs
+    if unit_tmo and not tprobs:
+        out(
+            f"NOTE: {len(unit_tmo)} declared per-unit timer(s) in {UNIT_TIMEOUTS}, maximum {max(unit_tmo.values())} s "
+            f"(each only raises the default; a hung unit holds the run that long)"
+        )
     if verify_only and not probs:
         # review r4 K9: the pre-flight answer is the run's answer; plan() refuses two units with one key or one display
         # id, so verify asks it too, in both modes

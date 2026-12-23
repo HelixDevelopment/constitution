@@ -49,6 +49,8 @@ B="$T/b"; mkroot "$B"
 sut "$B" tests/a/test_slow.sh 'sleep 4' 'echo "passed=1 failed=0"'
 sut "$B" tests/a/test_hang.sh 'sleep 60'
 sut "$B" tests/a/test_fast.sh 'echo "passed=1 failed=0"'
+sut "$B" tests/c/test_slow.sh 'echo "passed=1 failed=0"'   # same basename as tests/a/test_slow.sh, other directory
+sut "$B" tests/b/run_all.sh 'echo "passed=1 failed=0"'      # a run_all unit: 2x default
 gen "$B"; commit "$B" manifest
 
 # 1 control: no table file -> the global timer applies to every unit
@@ -65,12 +67,19 @@ chk "row: recorded timer is the row value" "$(field "$T/o_row" tests/a/test_slow
 chk "no row: the hanging unit is still TIMEOUT at the default" "$(field "$T/o_row" tests/a/test_hang.sh verdict)" "TIMEOUT"
 chk "no row: its recorded timer is the default, not another unit's row" "$(field "$T/o_row" tests/a/test_hang.sh timeout)" "2"
 chk "no row: an unrelated fast unit keeps the default timer" "$(field "$T/o_row" tests/a/test_fast.sh timeout)" "2"
+chk "same basename in another directory does not get the row" "$(field "$T/o_row" tests/c/test_slow.sh timeout)" "2"
+chk "a run_all.sh unit keeps its 2x default (4 s at --timeout 2)" "$(field "$T/o_row" tests/b/run_all.sh timeout)" "4"
+has "the console states the count and maximum of declared timers" 'NOTE: 1 declared per-unit timer\(s\).*maximum 30 s' "$T/o_row.log"
+has "--verify-manifest states them too" 'NOTE: 1 declared per-unit timer' "$T/v_ok.log"
 
 # 3 the table only raises: a row below the default does not shorten the timer
 tab "$B" 'tests/a/test_slow.sh|1|a deliberately low row'; commit "$B" lowrow
 run "$B" "$T/o_low" --include-heavy --timeout 20
 chk "row below the default: the unit keeps --timeout (PASS at 20 s)" "$(field "$T/o_low" tests/a/test_slow.sh verdict)" "PASS"
 chk "row below the default: recorded timer is the default" "$(field "$T/o_low" tests/a/test_slow.sh timeout)" "20"
+tab "$B" 'tests/b/run_all.sh|3|a row below the 2x default'; commit "$B" lowrow2
+run "$B" "$T/o_low2" --include-heavy --timeout 2
+chk "run_all.sh row 3 below its 2x default 4: the timer stays 4" "$(field "$T/o_low2" tests/b/run_all.sh timeout)" "4"
 
 # 4 refusals (exit 3, nothing run): every malformed row is named
 bad(){ # $1 name, $2 expected message regex, rest: table lines
@@ -82,9 +91,21 @@ bad unknownpath 'tests/a/test_gone.sh is not a manifest row of class entry' 'tes
 bad dup 'duplicate path tests/a/test_slow.sh' 'tests/a/test_slow.sh|30|first' 'tests/a/test_slow.sh|40|second'
 bad zero 'bad seconds' 'tests/a/test_slow.sh|0|zero seconds'
 bad text 'bad seconds' 'tests/a/test_slow.sh|soon|not a number'
-bad huge 'bad seconds' 'tests/a/test_slow.sh|86401|above the cap'
+bad huge 'bad seconds' 'tests/a/test_slow.sh|14401|above the cap'
 bad noevidence 'want 3 TAB columns' 'tests/a/test_slow.sh|30|'
 bad twocols 'want 3 TAB columns' 'tests/a/test_slow.sh|30'
+bad nel 'unit-timeouts' "tests/a/test_slow.sh|30|evidence with a NEL byte"$'\xc2\x85'"here"
+# a table path that exists but is not a regular file (dangling symlink, directory) is a defect, not "absent"
+rm -f "$B/config/full_suite_unit_timeouts.tsv"; ln -s /nonexistent/table.tsv "$B/config/full_suite_unit_timeouts.tsv"; commit "$B" dangling
+vfy "$B" "$T/v_dangling.log"; chk "dangling symlink: --verify-manifest refuses (rc 3)" "$RC" "3"; has "dangling symlink: named" 'not a readable regular file' "$T/v_dangling.log"
+rm -f "$B/config/full_suite_unit_timeouts.tsv"; mkdir "$B/config/full_suite_unit_timeouts.tsv"; : > "$B/config/full_suite_unit_timeouts.tsv/x"; commit "$B" dirtable
+vfy "$B" "$T/v_dir.log"; chk "directory at the table path: --verify-manifest refuses (rc 3)" "$RC" "3"
+safe_rm_rf "${B:?}/config/full_suite_unit_timeouts.tsv"
+# an unreadable table (no permission) is a table defect (rc 3), not an uncaught PermissionError
+tab "$B" 'tests/a/test_slow.sh|30|valid row, then made unreadable'; commit "$B" unreadable
+chmod 000 "$B/config/full_suite_unit_timeouts.tsv"
+vfy "$B" "$T/v_perm.log"; chk "unreadable table: --verify-manifest refuses cleanly (rc 3)" "$RC" "3"; has "unreadable table: named, no traceback" 'unit-timeouts' "$T/v_perm.log"
+chmod 600 "$B/config/full_suite_unit_timeouts.tsv"
 
 # 5 a table that is absent entirely is the default (no override); removing it restores the default timer
 rm -f "$B/config/full_suite_unit_timeouts.tsv"; commit "$B" notable

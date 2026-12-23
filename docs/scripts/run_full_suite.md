@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-21T19:55:00Z |
+| Last modified | 2026-12-23T13:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -140,7 +140,7 @@ Exits `4`–`8`, `10` and `11` all end with `-- not a section 11.4.40 full retes
 `--allow-topology-gaps`, `--verify-manifest [--accept-excluded-change WHO]`, `--sync-guide`,
 `--generate-manifest [--write]`, `--check-known-open [--known FILE] [--db FILE]`.
 
-`--timeout` is seconds **per unit** (default 900; `run_all` and Go units get 2×).
+`--timeout` is seconds **per unit** (default 900; `run_all` and Go units get 2×). A unit named in `config/full_suite_unit_timeouts.tsv` gets `max(default, row)` (cap 14400 s); see the guide, "Unit timeouts".
 
 ## Internal behaviour
 

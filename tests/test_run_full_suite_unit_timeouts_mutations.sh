@@ -36,6 +36,13 @@ mutants=(
   'UT6 the seconds cap is dropped|killed| or int(c[1]) > UNIT_TIMEOUT_MAX:|||:'
   'UT7 table problems are not reported (verify and run accept a bad table)|killed|    probs = probs + tprobs|||    probs = probs'
   'UT8 the evidence column is not required|killed|        if len(c) != 3 or not c[0] or not c[2].strip():|||        if len(c) != 3 or not c[0]:'
+  'UT9 the run_all.sh / Go 2x default is dropped (reviewer RM1)|killed|        tmo * 2|||        tmo'
+  'UT10 a row is matched by basename and leaks to a same-named unit in another directory (reviewer RM2)|killed|    return max(t, table.get(u["path"], 0))|||    return max(t, max([v for k, v in table.items() if os.path.basename(k) == os.path.basename(u["path"])], default=0))'
+  'UT11 a governance-line error on the table is swallowed (reviewer RM3)|killed|        return table, [f"unit-timeouts: {e}"]|||        return table, []'
+  'UT12 a dangling symlink or directory at the table path reads as absent|killed|    if not os.path.lexists(path):|||    if not os.path.isfile(path):'
+  'UT13 the NOTE with count and maximum is not printed|killed|    if unit_tmo and not tprobs:|||    if False:'
+  'UT14 the seconds cap is raised back to 86400|killed|UNIT_TIMEOUT_MAX = 14400|||UNIT_TIMEOUT_MAX = 86400'
+  'UT15 an unreadable table is not caught (PermissionError escapes)|killed|    except (GovLineError, OSError) as e:|||    except GovLineError as e:'
   'UT0 no-op: a comment appended to the engine (must NOT be killed)|survives|    return max(t, table.get(u["path"], 0))|||    return max(t, table.get(u["path"], 0))  # no-op'
 )
 
