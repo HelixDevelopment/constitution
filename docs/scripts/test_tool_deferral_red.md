@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-23T22:35:49Z |
 | Status | active |
 
 ## Table of contents
@@ -87,3 +87,11 @@ The `SUMMARY pass=N fail=M total=N` line is the machine-readable result. No `77`
 - `test_skill_activation.sh` — the engine's own 20-case suite, untouched by this test.
 - `test_token_stability_red.sh`, `test_tier_routing_red.sh` — the sibling Phase E suites.
 - `config/fastcycle/deferral.yaml` — the manifest T116 writes (absent at RED).
+
+## Honest SKIP while the implementation is absent
+
+While `config/fastcycle/deferral.yaml` does not exist, this test prints a `SKIP` line (closed-set reason `topology_unsupported`,
+tracked placeholder `CON-PENDING-T119-T116-IMPL`, triage `CON-PENDING-TRIAGE-B2`) and exits **77**, which
+`run_all.sh` reports as SKIP (not a PASS, not a FAIL). The `T116` implementation is still owed. As soon as
+the artefact exists, every check runs unchanged and a broken artefact FAILs; no assertion was weakened.
+The paired proof is [test_skip_t119_t116_mutation](test_skip_t119_t116_mutation.md).

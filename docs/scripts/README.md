@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 35
-**Last modified:** 2026-12-22T15:00:00Z
+**Revision:** 36
+**Last modified:** 2026-12-23T22:35:54Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1621,6 +1621,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_token_attribution_red](test_token_attribution_red.md)
 - [test_token_stability_red](test_token_stability_red.md)
 - [test_tool_deferral_red](test_tool_deferral_red.md)
+- [test_skip_t119_t116_mutation](test_skip_t119_t116_mutation.md)
 - [test_tower_detector_red](test_tower_detector_red.md)
 - [test_triple_harness_red](test_triple_harness_red.md)
 - [test_tripwire](test_tripwire.md)

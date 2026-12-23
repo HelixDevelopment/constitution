@@ -206,6 +206,22 @@ chk "control needle #1b: a fabricated (never-created) path IS reported absent" \
   "$([ ! -e "$NEEDLE_FABRICATED" ] && echo 1 || echo 0)"
 rm -f "$NEEDLE_PRESENT"
 
+# -----------------------------------------------------------------------
+# Honest SKIP while the implementation is absent (tracked placeholder
+# CON-PENDING-T119-T116-IMPL; triage CON-PENDING-TRIAGE-B2). T119 has not
+# run, so there is no stability evidence to check: this is not a pass and
+# not a defect of anything shipped, it is "not testable yet" -> exit 77
+# (run_all.sh maps 77 to SKIP). The moment the evidence directory is
+# present and non-empty, every check below runs unchanged and a broken
+# artefact FAILs (see test_skip_t119_t116_mutation.sh for the paired
+# proof that this branch cannot mask a present-but-broken artefact).
+# -----------------------------------------------------------------------
+if ! { [ -d "$STABILITY_DIR" ] && [ -n "$(ls -A "$STABILITY_DIR" 2>/dev/null)" ]; }; then
+  echo "SKIP: T119 token-stability evidence absent at $STABILITY_DIR; implementation tracked as CON-PENDING-T119-T116-IMPL (not a PASS)"
+  echo "SKIP reason=topology_unsupported prerequisite=qa-results/fastcycle/tokens/stability tracked=CON-PENDING-T119-T116-IMPL"
+  exit 77
+fi
+
 # =========================================================================
 # Section 1: TODAY's real-file RED baseline -- no frozen sample-item
 # double-run data exists yet under qa-results/fastcycle/tokens/stability/

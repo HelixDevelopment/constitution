@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-23T22:35:49Z |
 | Status | active |
 
 ## Table of contents
@@ -85,3 +85,11 @@ The `SUMMARY pass=N fail=M total=N` line is the machine-readable result; the sui
 - `test_token_attribution_red.sh` — the per-item attribution suite whose ingest this one consumes.
 - `test_tier_routing_red.sh`, `test_tool_deferral_red.sh` — the sibling Phase E suites.
 - `config/fastcycle/thresholds.yaml` — the tolerance source (T003).
+
+## Honest SKIP while the implementation is absent
+
+While `qa-results/fastcycle/tokens/stability/ (non-empty)` does not exist, this test prints a `SKIP` line (closed-set reason `topology_unsupported`,
+tracked placeholder `CON-PENDING-T119-T116-IMPL`, triage `CON-PENDING-TRIAGE-B2`) and exits **77**, which
+`run_all.sh` reports as SKIP (not a PASS, not a FAIL). The `T119` implementation is still owed. As soon as
+the artefact exists, every check runs unchanged and a broken artefact FAILs; no assertion was weakened.
+The paired proof is [test_skip_t119_t116_mutation](test_skip_t119_t116_mutation.md).

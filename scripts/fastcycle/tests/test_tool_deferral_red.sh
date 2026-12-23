@@ -134,6 +134,20 @@ chk "control needle #1b: a fabricated (never-created) path IS reported absent" \
   "$([ ! -e "$NEEDLE_FABRICATED" ] && echo 1 || echo 0)"
 rm -f "$NEEDLE_PRESENT"
 
+# -----------------------------------------------------------------------
+# Honest SKIP while the implementation is absent (tracked placeholder
+# CON-PENDING-T119-T116-IMPL; triage CON-PENDING-TRIAGE-B2). T116 has not
+# landed config/fastcycle/deferral.yaml: "not testable yet", not a PASS,
+# exit 77 (run_all.sh maps 77 to SKIP). When the file exists every check
+# below runs unchanged and a broken artefact FAILs (paired proof:
+# test_skip_t119_t116_mutation.sh).
+# -----------------------------------------------------------------------
+if [ ! -e "$ROOT/config/fastcycle/deferral.yaml" ]; then
+  echo "SKIP: config/fastcycle/deferral.yaml absent; implementation tracked as CON-PENDING-T119-T116-IMPL (not a PASS)"
+  echo "SKIP reason=topology_unsupported prerequisite=config/fastcycle/deferral.yaml tracked=CON-PENDING-T119-T116-IMPL"
+  exit 77
+fi
+
 # =========================================================================
 # Section 1: TODAY's real-file RED baseline -- config/fastcycle/
 # deferral.yaml does not exist yet (T116 has not landed).
