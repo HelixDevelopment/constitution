@@ -78,7 +78,7 @@ PY
 n5_readme() { # n5_readme <forge|fence|dup|plain>: README.md = tip README (stale visible row) with the TRUE computed row hidden / duplicated / absent
   printf '#!/usr/bin/env bash\nexit 0\n' > "$CL/scripts/gates/cm_zz_unpaired.sh"   # the truth changes (an unpaired gate); recreated: reset --hard + clean removes it
   local want; want="$(bash "$TREE/scripts/badges/compute_badges.sh" --root "$CL" --print 2>/dev/null)"
-  git -C "$CL" show "$HC:README.md" > "$CL/README.md"
+  git -C "$CL" show "$HC:README.md" > "$CL/README.md"   # redpin: not-a-red-builder fixture setup: README of the sandbox clone read at its own commit, not a pre-fix RED artifact
   case "$1" in
     forge) { printf '<!--\n# badge\n%s\n-->\n' "$want"; cat "$CL/README.md"; } > "$W/rd" && mv "$W/rd" "$CL/README.md" ;;
     fence) { printf '```\n# badge\n%s\n```\n' "$want"; cat "$CL/README.md"; } > "$W/rd" && mv "$W/rd" "$CL/README.md" ;;

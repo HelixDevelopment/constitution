@@ -39,7 +39,8 @@ run_case() { # <label> <hub-rc> <llmctl-rc> <manifest-rc> <provisional-done-rc> 
     printf '#!/usr/bin/env bash\necho "$*" >"%s/ran.%s"\nexit %s\n' "$tmp/$label" "${g%%:*}" "${g##*:}" >"$c/scripts/gates/${g%%:*}.sh"
   done
   git -C "$c" init -q && git -C "$c" add -A && git -C "$c" commit -q -m a && git -C "$c" commit -q --allow-empty -m b
-  local out rc; out="$(cd "$p" && CONST_DIR="$c" PROJECT_ROOT="$p" bash "$c/scripts/post_update_hook.sh" 2>&1)"; rc=$?
+  # this suite tests the hub gates only: the §11.4.32 sweep (a BLIND error when its engine is absent from the fixture) is switched off
+  local out rc; out="$(cd "$p" && CONSTITUTION_RULES_SWEEP=off CONST_DIR="$c" PROJECT_ROOT="$p" bash "$c/scripts/post_update_hook.sh" 2>&1)"; rc=$?
   local ok=1
   for g in cm_hub_engine_no_ownorg_nesting cm_llmctl_submodule_nonrecursive cm_helix_deps_manifest_present cm_provisional_done_anchor_wired cm_repro_first_anchor_wired cm_scope_and_image_noworse_anchor_wired cm_state_fields_anchor_wired cm_geo_substitute_anchor_wired cm_github_issues_source_anchor_wired cm_pr_delivery_anchor_wired cm_pr_delivery_account_name_free cm_release_gate_anchor_wired cm_full_suite_manifest_complete; do
     [ -e "$tmp/$label/ran.$g" ] || { echo "BAD  $label: $g was NOT invoked"; ok=0; }
