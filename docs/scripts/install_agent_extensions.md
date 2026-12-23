@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T19:09:55Z |
+| Last modified | 2026-12-23T11:00:00Z (revision 4: leaf-file containment refusal documented); 2026-12-05T19:09:55Z |
 | Status | active |
 
 ## Table of contents
@@ -79,6 +79,12 @@ bash scripts/agent_extensions/install_agent_extensions.sh --off
 - **Project scope refuses to write outside the project.** If an agent directory (`.claude`, `.pi`, `.opencode`) is
   itself a symlink escaping the project root, the row is `failed` with a `REFUSED:` reason and nothing is written
   (checked before `mkdir`, so nothing can be created through the link).
+  The same refusal covers the files the MCP, instructions and hooks axes write (`.mcp.json`, `AGENTS.md`,
+  `CLAUDE.md`, `.claude/settings.json` and the like): a target whose directory resolves outside the project, or
+  that is itself a symlink (live or dangling) resolving outside it, is `failed` with a `REFUSED:` reason and the
+  outside file is not touched. A project whose `CLAUDE.md` links outside its root therefore gets a failed row and a
+  non-zero exit; a link that stays inside the project (`CLAUDE.md -> AGENTS.md`) is written through as before.
+  `--dry-run` does not run this check and may still report `would-install` for such a target; it writes nothing.
 - **An explicit `--platforms a,b` is the caller's declared intent** and is wired even when detection of that
   platform is inconclusive — the delegating installer knows which agent it is wiring. Detection remains the gate
   for the default `auto` sweep, where an unpopulated `--home` must read BLIND rather than clean.

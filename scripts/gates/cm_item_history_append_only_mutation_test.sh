@@ -536,7 +536,7 @@ if git -C "$REPO" cat-file -e "HEAD:./$DB" 2>/dev/null; then
     REAL_OK=1
     for c in H17 H17b; do
         mkdir -p "$F/$c/docs"; G "$F/$c" init -q -b main
-        git -C "$REPO" cat-file blob "HEAD:./$DB" > "$F/$c/$DB" || envfail "cannot read the real database"
+        git -C "$REPO" cat-file blob "HEAD:./$DB" > "$F/$c/$DB" || envfail "cannot read the real database"   # redpin: not-a-red-builder fixture setup: copies the real database into a sandbox repo, no pre-fix artifact is built
         commit "$F/$c" real; vehicle "$F/$c"
     done
     echo "H17 fixture: $(python3 -I "$TMP/fx.py" hr1 "$F/H17/$DB")"

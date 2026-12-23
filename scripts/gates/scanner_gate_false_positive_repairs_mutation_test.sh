@@ -58,28 +58,28 @@ kill_check m12_text_bare_exempt gates/cm_dangerous_combination_fail_closed.sh 'i
 kill_check m13_text_nested_exempt gates/cm_dangerous_combination_fail_closed.sh 'indent_of(lines[prev]) == tb_indent' 'indent_of(lines[prev]) > exc_indent' "nested assert exempted (text)"
 kill_check m14_lib_prunes_gitmodules lib/third_party_prune.sh "    printf '%s\\n' third_party site-packages" "    printf '%s\\n' third_party site-packages; sed -n 's/^[[:space:]]*path[[:space:]]*=[[:space:]]*//p' \"\$root/.gitmodules\" 2>/dev/null" "own-org .gitmodules paths pruned again (pre-2026-11-01 behaviour)"
 kill_check m15_lib_no_dirnames lib/third_party_prune.sh "    printf '%s\\n' third_party site-packages" "    :" "directory names third_party/site-packages no longer emitted by the resolver"
-kill_check m16_lib_wrong_default_path lib/third_party_prune.sh 'p="${path:-submodules/$name}"' 'p="${path:-submodules/x_$name}"' "third_party dep default path wrong"
-kill_check m17_lib_prunes_all_deps lib/third_party_prune.sh "if [ \"\$tp\" = 1 ]; then printf 'T" "if true; then printf 'T" "non-third_party helix-deps entries pruned"
+kill_check m16_lib_wrong_default_path lib/third_party_prune.sh 'pp="${path:-submodules/$n}"' 'pp="${path:-submodules/x_$n}"' "third_party dep default path wrong"
+kill_check m17_lib_prunes_all_deps lib/third_party_prune.sh '[ "$tpf" = 1 ] || continue' 'true || continue' "non-third_party helix-deps entries pruned"
 
-kill_check m18_lib_no_nested lib/third_party_prune.sh '[ "$depth" -lt 3 ] || return 0' 'return 0' "nested own-org manifests never read"
-kill_check m19_lib_nested_no_prefix lib/third_party_prune.sh '[ -n "$pre" ] && p="$pre/$p"' ':' "nested entries emitted without submodule prefix"
-kill_check m20_lib_nested_reads_pruned lib/third_party_prune.sh 'tps="$tps|$p|"' 'tps="$tps"' "third_party-marked submodule's own manifest still read"
-kill_check m21_lib_nested_ignores_listed_own lib/third_party_prune.sh 'else own="$own $p"; fi' 'else :; fi' "own-org deps named only by a non-third_party manifest path never descended"
-kill_check m22_lib_nested_no_raw_validation lib/third_party_prune.sh 'cm_third_party_prune_ok "$p" || continue   # validate the RAW path before prefixing' ':' "nested absolute path accepted after prefixing"
+kill_check m18_lib_no_nested lib/third_party_prune.sh '[ "$depth" -lt 3 ] || continue' 'continue' "nested own-org manifests never read"
+kill_check m19_lib_nested_no_prefix lib/third_party_prune.sh 'emitted["$rel"]=1; printf '"'"'%s\n'"'"' "${outpre:+$outpre/}$rel"; continue' 'emitted["$rel"]=1; printf '"'"'%s\n'"'"' "$rel"; continue' "nested entries emitted without submodule prefix"
+kill_check m20_lib_nested_reads_pruned lib/third_party_prune.sh 'printf '"'"'%s\n'"'"' "${outpre:+$outpre/}$rel"; continue' 'printf '"'"'%s\n'"'"' "${outpre:+$outpre/}$rel"' "third_party-marked submodule's own manifest still read"
+kill_check m21_lib_nested_ignores_listed_own lib/third_party_prune.sh 'sub="$(_cm_tp_descend "${prefix:+$prefix/}$rel" "${outpre:+$outpre/}$rel" $((depth+1)) "$g")"' 'sub=""' "populated unmarked gitlinks never descended"
+kill_check m22_lib_nested_no_raw_validation lib/third_party_prune.sh '                    cm_third_party_prune_ok "$pp" || continue' '                    :' "unsafe manifest path accepted"
 # round 4: the hand parser (and its m23-m25/m30/m31 mutants) is gone; these mutate the structural reader path instead
-kill_check m23_lib_tp_any_value lib/third_party_prune.sh 'if [ "$tp" = 1 ]; then printf' 'if [ -n "$tp" ]; then printf' "every dep treated as third_party (flag 0 read as true)"
-kill_check m24_lib_field_order lib/third_party_prune.sh 'read -r name path url ref tp' 'read -r path name url ref tp' "reader record fields misassigned (name/path swapped)"
+kill_check m23_lib_tp_any_value lib/third_party_prune.sh '[ "$tpf" = 1 ] || continue' '[ -n "$tpf" ] || continue' "every dep treated as third_party (flag 0 read as true)"
+kill_check m24_lib_field_order lib/third_party_prune.sh 'read -r n path u r2 tpf' 'read -r path n u r2 tpf' "reader record fields misassigned (name/path swapped)"
 kill_check m25_reader_tp_any deps_manifest/helix_deps_tsv.py '"1" if tp.strip() == "true" else "0"' '"1" if tp.strip() else "0"' "reader marks third_party: false as true"
-kill_check m26_lib_depth_unbounded lib/third_party_prune.sh '[ "$depth" -lt 3 ] || return 0' '[ "$depth" -lt 99 ] || return 0' "nested depth cap removed"
-kill_check m27_lib_depth_too_small lib/third_party_prune.sh '[ "$depth" -lt 3 ] || return 0' '[ "$depth" -lt 1 ] || return 0' "nested depth cap lowered"
-kill_check m28_lib_manifest_symlink lib/third_party_prune.sh '[ -f "$mf" ] && [ -r "$mf" ] && [ ! -L "$mf" ] || return 0' '[ -f "$mf" ] && [ -r "$mf" ] || return 0' "symlinked manifest followed"
+kill_check m26_lib_depth_unbounded lib/third_party_prune.sh '[ "$depth" -lt 3 ] || continue' '[ "$depth" -lt 99 ] || continue' "nested depth cap removed"
+kill_check m27_lib_depth_too_small lib/third_party_prune.sh '[ "$depth" -lt 3 ] || continue' '[ "$depth" -lt 1 ] || continue' "nested depth cap lowered"
+kill_check m28_lib_manifest_symlink lib/third_party_prune.sh 'if ! cm_tp_manifest_recorded "$mf"; then' 'if false; then' "recorded-copy check (symlink / untracked manifest refusal) bypassed"
 # round 3/4 mutants
-kill_check m30_lib_trailing_slash lib/third_party_prune.sh '        p="${p%/}"' '        :' "trailing-slash manifest path not normalised"
+kill_check m30_lib_trailing_slash lib/third_party_prune.sh 'pp="${pp%/}"' 'pp="$pp"' "trailing-slash manifest path not normalised"
 kill_check m31_reader_drops_path deps_manifest/helix_deps_tsv.py '("name", "path", "ssh_url", "ref")' '("name", "name", "ssh_url", "ref")' "reader loses the explicit path: field"
 kill_check m32_oracle_name_based_paths gates/cm_oracle_strategy_named_and_independent.sh 'cm_third_party_prune_find_expr "$root"' 'for _x in $(cm_third_party_prune_paths "$root"); do prune_expr+=(-name "${_x##*/}" -o); done' "manifest-derived prune matches by basename at any depth (M3)"
 kill_check m33_dcfc_name_based_paths gates/cm_dangerous_combination_fail_closed.sh 'cm_third_party_prune_find_expr "$root"' 'for _x in $(cm_third_party_prune_paths "$root"); do prune_expr+=(-name "${_x##*/}" -o); done' "manifest-derived prune matches by basename at any depth (M3)"
 n=$((n+1)); mkcopy m29_lib_symlink_dirs
-if mutate m29_lib_symlink_dirs lib/third_party_prune.sh '[ -d "$d" ] && [ ! -L "$d" ] || continue' '[ -d "$d" ] || continue' && mutate m29_lib_symlink_dirs lib/third_party_prune.sh '[ -d "$root/$c" ] && [ ! -L "$root/$c" ] || continue' '[ -d "$root/$c" ] || continue'; then
+if mutate m29_lib_symlink_dirs lib/third_party_prune.sh 'cm_tp_no_symlink "$base" "$pp" || continue' ':' && mutate m29_lib_symlink_dirs lib/third_party_prune.sh 'cm_tp_no_symlink "$base" "$rel" || continue' ':'; then
     if run_suite m29_lib_symlink_dirs; then echo "FAIL m29 SURVIVED: symlinked submodule dirs followed"; rc=1; else echo "ok   m29 killed: symlinked submodule dirs followed"; fi
 else echo "FAIL m29: mutation did not apply"; rc=1; fi
 echo "mutants: $n"

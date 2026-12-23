@@ -2,22 +2,22 @@
 # control_skipped_suites= none
 # tmpdir_chain=owner-only
 # control_passing_checks=460
-# tool_sha256=489cbe124267eafe323a3a411a26193d376c71b4f5e76346e577014db0995676
-# analyzer_sha256=c5750c7169d843077a27a209dbf9ac1d318cb941e636989fffd3eb0ae08ac8c1
+# tool_sha256=3f4cc8337cc3b0b9a40dd9f5458e3d6bc861703bfe93f78530db9c21dbbd83b8
+# analyzer_sha256=d6e8e44aca587db43173eecf502396431152e8e780d6d0be16d73229858ab346
 # genuine_sha256=f07f45cdb1758e3569974eec306572167cccc003d175bb5dda344c2350c66d09
 # suite test_review_record_store_tier_all_entries_regression.sh sha256=d548ff04bd5632ad589f0523ddad39c5c950ae1c4480151f6363a2f78b27b422
 # suite test_review_record_tier_legs_regression.sh sha256=b3bb7de21cb3a1afa43a1bf01cf344bf61ea4bc3ab142ee33fc17fcfe729d7bb
 # suite test_review_record_resolution_ground_truth.sh sha256=5ffe31cba2bdfd91c121f5ec703458ae6ce36b94ebb396da2b139159d04a9ac5
 # suite test_review_record_round_budget_boundary_regression.sh sha256=606916e255c2c11f64f35583e8602b57a5cf5493c3f153bd8f5585b9e18afc8e
-# suite test_review_record_red.sh sha256=824a73240a0c09cea062420ac4fe3905149031eb594c0ec50d79bc43fa0c1d51
+# suite test_review_record_red.sh sha256=f0f978c87da4d265f9d2d74a3c21336d00e514fffa2538193429c1bfd782eb84
 # suite test_review_record_finding_layer_red.sh sha256=cdb09c93eed1e7ce6d8b9a1c685d824768f632ffee3ce143411f89fbbc330e57
 # suite test_review_record_evidence_hash_r5_regression.sh sha256=30bfb1b5b4903f223440aea3954521972b72b96f7099e4593cac1056ff135f93
 # suite test_review_record_backfill_evidence_r2_regression.sh sha256=18aa8ce774fed399443f96b57ecb75c2b7d4ad22c30b6e7018a8e4a2936cbdc1
-# suite test_review_record_gate_authority_r4_regression.sh sha256=005adbcb91bca30cef251c799a3391742fb7eaf3950c890ecf8615c4d66e1cde
-# suite test_review_record_subclause_cases.sh sha256=9d3dac6e75280c6dfa4cff39da13a32d88d913f8a08149449c324304b6cc26bd
-# suite test_review_record_gate_authority_r1_regression.sh sha256=ea785ba9668240e8dd4ec5abdf4b0eefbf43ab70875ba17055b8d7b386c92469
-# suite test_review_record_gate_authority_r2_regression.sh sha256=9b9a51704be064734e95d78deb8e60a85a97496b880879e300be8e29ca0de8cc
-# suite test_review_record_gate_authority_r3_regression.sh sha256=904d2dcf3e1b31b7b496b5ea300e9cb0afc4828fcac053391eafed13df191f7f
+# suite test_review_record_gate_authority_r4_regression.sh sha256=efb2ed1aeb086deb8b0b810eb45cbb34e9dcedc40b50175c72747ccf41cfd2d8
+# suite test_review_record_subclause_cases.sh sha256=3f00b6f417949dcc764611fd56bb5972580a527df42fb453e95ec6a8c0041550
+# suite test_review_record_gate_authority_r1_regression.sh sha256=a82dafbb4f1870284caf597b9db303c56b77e0e20aaf1eacb673fb735456819c
+# suite test_review_record_gate_authority_r2_regression.sh sha256=4acad4c56f4f0ff3939b118fe5141dc30e7a98a23436d898a36316bfcf0194e9
+# suite test_review_record_gate_authority_r3_regression.sh sha256=e5732ac8d3e6b1d93e885275ee504c9800016e69100210109783fcf5d1faf263
 # columns: id<TAB>leaf<TAB>replacement<TAB>status<TAB>n_isolating_cases<TAB>first isolating cases
 G-B-BODY-HASH#1	rec.get('body_hash') != _body_hash_of(rec)	False	KILLED	1	test_review_record_gate_authority_r3_regression.sh::R3-B1: an edited backfill row (no re-hash) is inadmissible (exit 4, body_hash)|
 G-B-NO-LIVE-FIELDS#1	carried	False	KILLED	1	test_review_record_gate_authority_r1_regression.sh::BF2: a genuine live record relabelled source=backfill is inadmissible (exit 4: a backfill |
@@ -338,7 +338,7 @@ G-R-BUDGET-DEFAULT#1	a.round_budget is not None	(not (a.round_budget is not None
 G-R-REVIEWER-MATCHES-CLI#1	reviewer['model'] != a.tier	False	KILLED	1	test_review_record_gate_authority_r1_regression.sh::B1-G: record refuses (rc 1) when the reviewer's own model/effort disagrees with --tier/--e|
 G-R-REVIEWER-MATCHES-CLI#2	reviewer['effort'] != a.effort	False	KILLED	1	test_review_record_subclause_cases.sh::G-R-REVIEWER-MATCHES-CLI#2: a reviewer effort (high) that disagrees with --effort xhigh is|
 G-R-PRODUCER-NOT-REVIEWER#1	producer_id == reviewer['dispatch_id']	False	KILLED	1	test_review_record_gate_authority_r1_regression.sh::B1-A6: record refuses (rc 1, nothing written) when --producer-id equals the reviewer dispa|
-G-R-BINDING-VALID#1	err	False	KILLED	2	test_review_record_gate_authority_r2_regression.sh::P1e: record refuses (rc 2) a reviewer verdict carrying no review binding|test_review_record_gate_authority_r2_regression.sh::P1g2: a non-commit-shaped review_head is a usage error (2)|
+G-R-BINDING-VALID#1	err	False	KILLED	4	test_review_record_gate_authority_r3_regression.sh::R3-BD1: a binding missing a field is named as missing (2)|test_review_record_gate_authority_r3_regression.sh::R3-BD2: a padded binding batch_id is a usage error (2)|test_review_record_gate_authority_r3_regression.sh::R3-BD3: an empty binding change_ids is a usage error (2)|
 G-R-BATCH-CHANGES-OK#1	isinstance(b_changes, list)	True	KILLED	1	test_review_record_subclause_cases.sh::G-R-BATCH-CHANGES-OK#1,G-R-BINDING-BATCH#2: a batch whose changes is the STRING "c" (sorts|
 G-R-BATCH-CHANGES-OK#2	all((isinstance(c, str) for c in b_changes))	True	KILLED	1	test_review_record_subclause_cases.sh::G-R-BATCH-CHANGES-OK#2: a batch change list holding a non-string is refused as a binding m|
 G-R-BATCH-CHANGES-OK#3	len(set(b_changes)) == len(b_changes)	True	SURVIVED	0	-

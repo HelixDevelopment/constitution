@@ -2540,6 +2540,8 @@ export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=999999999
 chk "SNAPSHOT: the section 12.9 floor is measured and REFUSES" "$(snaprun "$T/o_s1h" --snapshot)" "2"
 has "SNAPSHOT: the floor refusal names the measured free space and the floor" \
   'REFUSED \(section 12\.9\): [0-9]+ MiB free on .*, the declared floor is 999999999 MiB' "$T/o_s1h.log"
+# The refusal case above raised the floor to an unreachable value; restore the permissive one the cases below were written under.
+export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=1
 # CONCURRENT WRITERS: the archived commit and the control needle are both read from the PINNED sha, so
 # a writer that moves the index or HEAD while the freeze is being built cannot change what runs. Both
 # cases were RED on the first implementation and were measured that way before the fix (2026-12-07):
@@ -2696,6 +2698,24 @@ vfy "$e" "$T/r5e2.log"
 chk "R5: a half-declared ceiling is REFUSED, never read as complete" "$RC" "3"
 has "R5: both declarations are demanded" 'must declare both .ceiling=<n>. and .adopted_rows=<n>.' "$T/r5e2.log"
 
+
+# PR 111 F4: the host Go caches reach NON-Go units (python/shell units that drive `go` themselves), with GOPROXY=off so
+# they can read but never download into the host cache; a Go unit keeps -mod=readonly and the host cache too.
+UE="$T/unit_env.out"
+python3 -I - "$ENGINE" > "$UE" 2>&1 <<'PYE'
+import importlib.util, sys, tempfile
+spec = importlib.util.spec_from_file_location("rfs", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+h = tempfile.mkdtemp()
+for runner in ("python3", "bash", "go-test"):
+    e = m.unit_env(h, "tok", runner, [], "/host/modcache", "/host/gocache")
+    print(runner, e.get("GOMODCACHE"), e.get("GOCACHE"), e.get("GOPROXY"), e.get("GOFLAGS"))
+e = m.unit_env(h, "tok", "python3", [], None, None)
+print("nohost", e.get("GOMODCACHE"), e.get("GOCACHE"), e.get("GOPROXY"))
+PYE
+has "F4: a python unit gets the host GOMODCACHE + GOCACHE with GOPROXY=off" '^python3 /host/modcache /host/gocache off None$' "$UE"
+has "F4: a shell unit gets the same" '^bash /host/modcache /host/gocache off None$' "$UE"
+has "F4: a Go unit gets the host caches, GOPROXY=off and -mod=readonly" '^go-test /host/modcache /host/gocache off -mod=readonly$' "$UE"
+has "F4: with no host cache known a non-Go unit gets none and no GOPROXY" '^nohost None None None$' "$UE"
 
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

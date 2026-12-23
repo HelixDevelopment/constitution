@@ -178,7 +178,10 @@ EQUIVALENT = [
 
 def run_tests(module_copy):
     env = dict(os.environ, GOPROXY="off", GOFLAGS=os.environ.get("GOFLAGS", ""))
-    p = subprocess.run(["go", "test", "-count=1", "-run", RUN, "./" + PKG + "/"],
+    # -timeout 25m: go's own 10m default panics the whole package on a loaded host (measured 2026-12-23: the
+    # UNMUTATED control alone ran past 10m at load ~8 under nice 15, which reads as CONTROL FAILED); the Python
+    # timeout below (1800 s) stays the outer bound.
+    p = subprocess.run(["go", "test", "-count=1", "-timeout", "25m", "-run", RUN, "./" + PKG + "/"],
                        cwd=module_copy, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        text=True, timeout=1800, check=False)
     failed = [ln.strip() for ln in p.stdout.splitlines() if ln.startswith(("--- FAIL", "FAIL\t"))]

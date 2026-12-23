@@ -281,10 +281,38 @@ ACCT = "zzacct9q"  # fabricated account segment; never a real name
 def cli_cases(tmp):
     """Review round 1 (F6, F7): the renderer's argparse errors and uncaught exceptions go through redact(),
     and a database path holding URI-special characters is opened as that file."""
+    # The root must be under neither $HOME nor the password-database home (the renderer redacts both to
+    # "<HOME>", see below), whatever TMPDIR is: put it under the first writable root outside every home.
+    import pwd
+    homes = set()
+    for h in (os.environ.get("HOME"), pwd.getpwuid(os.getuid()).pw_dir):
+        if h:
+            homes.update({h, os.path.realpath(h)})
+    base = None
+    for cand in ("/dev/shm", "/var/tmp", "/tmp"):
+        real = os.path.realpath(cand)
+        if os.path.isdir(real) and os.access(real, os.W_OK) and not any(
+                real == h or real.startswith(h.rstrip("/") + "/") for h in homes):
+            base = tempfile.mkdtemp(prefix="tp_render_cli_", dir=real)
+            break
+    if base is None:
+        case("cli: a scratch root outside every home directory exists", False, "none of /dev/shm, /var/tmp, /tmp")
+        return
+    try:
+        _cli_cases(base)
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+
+
+def _cli_cases(tmp):
     root = os.path.join(tmp, ACCT, "cli")
     os.makedirs(root)
     db = make_fixture(root)
     env = {k: v for k, v in os.environ.items() if not k.startswith("TP_")}
+    # The scratch root must not lie under the HOME the renderer redacts: the full-suite runner puts TMPDIR under
+    # HOME, and redaction rule 2 then leaves the path tail (with ACCT) after "<HOME>" by design. A HOME that is
+    # not an ancestor of the root keeps this case about rule 3 (any other absolute path), which it tests.
+    env["HOME"] = "/nonexistent-home-for-cli-case"
 
     def run(*args):
         r = subprocess.run([sys.executable, "-I", MODULE] + list(args), capture_output=True, text=True, env=env)

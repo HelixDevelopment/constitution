@@ -397,7 +397,11 @@ mkdir "$TD/tmpd2"
 for sg in TERM HUP INT; do
   # `set -m`: a plain `&` child ignores SIGINT from birth and an ignored-on-entry signal cannot be trapped (R7-F6: INT
   # must actually reach the harness's trap, as a terminal Ctrl-C does).
-  set -m
+  set -m 2>/dev/null
+  # B4 (CON-PENDING-TRIAGE-B4): without a controlling terminal (setsid, a CI-less batch runner) `set -m` cannot turn job control
+  # on, the `&` child then ignores SIGINT from birth, `kill -s INT` can never reach the harness's trap and the case would hang for
+  # the whole tool timeout and report a false FAIL. That is a property of the launch environment, not of the harness: say so.
+  case $- in *m*) ;; *) if [ "$sg" = INT ]; then set +m 2>/dev/null; echo "SKIP r6b signal INT: no_job_control (no controlling terminal: a background child ignores SIGINT from birth)"; continue; fi ;; esac
   env FC_ORPH=r6b$$ TMPDIR="$TD/tmpd2" FASTCYCLE_TOOL_TIMEOUT=60 sh "$H" --tool "$TD/hd.sh" --fixtures "$FX/sound" >/dev/null 2>&1 &
   hp=$!; set +m
   i=0; while [ -z "$(lo_pids r6b$$)" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done

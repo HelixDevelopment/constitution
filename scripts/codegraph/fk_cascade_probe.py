@@ -248,7 +248,7 @@ def main():
     ap.add_argument("--json-out")
     ap.add_argument("--work-dir")
     args = ap.parse_args()
-    doc: dict[str, object] = {}
+    doc: dict[str, object] = {"probe": "codegraph-fk-cascade", "verdict": "CANNOT_EVALUATE"}
     try:
         dist = args.dist or find_default_dist()
         doc["dist"] = dist

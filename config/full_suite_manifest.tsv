@@ -50,7 +50,15 @@ docs/research/quality/solutions/poc/sol09_detection_pressure/test_sol09.sh	sh	en
 docs/research/quality/solutions/poc/sol10_mu_layer/test_sol10.sh	sh	entry	default	bash	-	auto
 meta_test_inheritance.sh	sh	excluded	-	-	-	reason: tool: meta-test harness invoked as `meta_test_inheritance.sh <project-gate-cmd>`; a bare run prints usage and exits 2, so it is a tool, not a standalone test
 plugins/pi-constitution/detect.test.mjs	js	entry	default	node	-	auto
-plugins/pi-constitution/detect_mutation.test.mjs	js	entry	heavy	node	-	auto
+plugins/pi-constitution/detect_mutation.test.mjs	js	member	heavy	-	plugins/pi-constitution/detect_mutation_shard_1.sh	override: run in eight shards by plugins/pi-constitution/detect_mutation_shard_1.sh to _8 (--shard K/8, one unit each, under the runner's 900 s default; as one unit the 129 mutants plus control, scrub and the 379 s differential control passed 900 s, TIMEOUT at 900.0 s in the 2026-12-23 retest); covered_by names shard 1 (one entry per row); every shard wrapper is an entry
+plugins/pi-constitution/detect_mutation_shard_1.sh	sh	entry	heavy	bash	-	auto: shard 1 of 8 of plugins/pi-constitution/detect_mutation.test.mjs
+plugins/pi-constitution/detect_mutation_shard_2.sh	sh	entry	heavy	bash	-	auto: shard 2 of 8 of plugins/pi-constitution/detect_mutation.test.mjs
+plugins/pi-constitution/detect_mutation_shard_3.sh	sh	entry	heavy	bash	-	auto: shard 3 of 8 of plugins/pi-constitution/detect_mutation.test.mjs
+plugins/pi-constitution/detect_mutation_shard_4.sh	sh	entry	heavy	bash	-	auto: shard 4 of 8 of plugins/pi-constitution/detect_mutation.test.mjs
+plugins/pi-constitution/detect_mutation_shard_5.sh	sh	entry	heavy	bash	-	auto: shard 5 of 8 of plugins/pi-constitution/detect_mutation.test.mjs
+plugins/pi-constitution/detect_mutation_shard_6.sh	sh	entry	heavy	bash	-	auto: shard 6 of 8 of plugins/pi-constitution/detect_mutation.test.mjs
+plugins/pi-constitution/detect_mutation_shard_7.sh	sh	entry	heavy	bash	-	auto: shard 7 of 8 of plugins/pi-constitution/detect_mutation.test.mjs
+plugins/pi-constitution/detect_mutation_shard_8.sh	sh	entry	heavy	bash	-	auto: shard 8 of 8 of plugins/pi-constitution/detect_mutation.test.mjs
 plugins/pi-constitution/root_resolution.test.mjs	js	entry	default	node	-	auto
 plugins/pi-constitution/root_resolution_differential.test.mjs	js	entry	default	node	-	run 2026-12-17: exit 0, 3917 cases 0 failed, 379 s (over 1200 s once under load); the runner read the last line as a bare fail signal (ERROR unparsed_fail_signal); fixed 2026-12-18 by a final `RESULT: differential pass=N fail=M` line, judge_exit0 now returns PASS (p=3917 f=0)
 plugins/pi-context-pruner/prune.test.mjs	js	entry	default	node	-	auto
@@ -189,6 +197,7 @@ scripts/fastcycle/tests/fixtures/consumer_migrate/build_fixtures.sh	sh	fixture	-
 scripts/fastcycle/tests/fixtures/custody_sweep/_pinned/custody_sweep_pre_r6_fix.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/custody_sweep/_pinned/custody_sweep_pre_r7_fix.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/cycle_report/build_asof_scenario.py	py	fixture	-	-	-	fixture path (not a test entry point)
+scripts/fastcycle/tests/fixtures/db_scratch.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/evidence_ref/er_changed_input/verifier.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/evidence_ref/er_changed_target/verifier.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/evidence_ref/er_changed_verifier/verifier.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
@@ -331,6 +340,7 @@ scripts/fastcycle/tests/test_custody_sweep_stash_index_unpatched_r23_regression.
 scripts/fastcycle/tests/test_custody_sweep_stash_patch_r22_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_cycle_report_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_cycle_report_s12_fix_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_db_scratch_no_sidecars.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: invoked by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_disk_floor_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_dispatch_stamp_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_escape_classify_malformed_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -458,6 +468,7 @@ scripts/fastcycle/tests/test_run_all_skip77_con262_red.sh	sh	member	default	-	sc
 scripts/fastcycle/tests/test_select_sample_r5_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_shipped_workable_items_us3_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_sibling_search_check_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_sigwin_calib.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_sweep_review_record_subclauses_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_tier_route_failclosed.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_tier_routing_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -1435,6 +1446,8 @@ tests/release/test_provisional_verification_lines.sh	sh	entry	default	bash	-	aut
 tests/release/test_publish_gitea.sh	sh	entry	default	bash	-	auto
 tests/release/test_redact_cut.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_all.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_all_retest_passthrough.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_all_retest_passthrough_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_changelog.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_pre_grammar.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_pre_grammar_mutants.sh	sh	entry	heavy	bash	-	auto
@@ -1556,6 +1569,8 @@ tests/sync/test_ui.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tes
 tests/sync/test_unit.py	py	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/test_cli_agent_plugins.sh	sh	entry	default	bash	-	auto
 tests/test_export_docs_formats.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_env_passthrough.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_env_passthrough_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
 tests/test_gate_verdict_suite.sh	sh	entry	default	bash	-	auto
@@ -1573,6 +1588,8 @@ tests/test_run_full_suite_go_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_preflight.sh	sh	entry	default	bash	-	auto
+tests/test_run_full_suite_unit_timeouts.sh	sh	entry	default	bash	-	auto
+tests/test_run_full_suite_unit_timeouts_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_sweep_covenant_dedup.sh	sh	entry	default	bash	-	auto
 tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto

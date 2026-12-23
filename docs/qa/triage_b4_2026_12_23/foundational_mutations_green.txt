@@ -1,0 +1,17 @@
+ok   M1-body_hash-includes-run_meta: mutation caught
+ok   M2-harness-ignores-golden-bad: mutation caught
+ok   M3-host_guard-hardcoded-64: mutation caught
+ok   M4-harness-golden-good-always-ok: mutation caught
+ok   M5-schema-excluded-from-hash: mutation caught
+ok   M6-BLIND-excluded-from-hash: mutation caught
+ok   M7-driver-killtree-term-guard-weakened: mutation caught
+ok   M8-descendants-closure-filter-removed: mutation caught
+ok   M9-host_guard-exhaust-floors-to-one: mutation caught
+ok   M10-host_guard-memory-ceiling-gated-behind-per-job: mutation caught
+ok   M11-driver-killtree-kill-guard-weakened: mutation caught
+ok   M12-driver-killtree-root-guard-weakened: mutation caught
+ok   M13-host_guard-unreadable-ignores-exhausted: mutation caught
+ok   M14-host_guard-exhaust-overridden-by-unreadable: mutation caught
+ok   M15-fc_common-leader_reap_honest-always-true: mutation caught
+PASS foundational mutations (15/15)
+rc=0 dur=154

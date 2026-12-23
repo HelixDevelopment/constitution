@@ -164,9 +164,14 @@ fi
 
 # --- control needle #2: fixture ids must not collide with the live tracker DB ---
 if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
+  # Query a COPY of the tracker DB (WAL mode: even `sqlite3 -readonly` on the live file leaves -shm/-wal beside it; fixtures/db_scratch.sh).
+  . "$(dirname "$0")/fixtures/db_scratch.sh"
+  DBCOPY=$(fc_db_copy "$DB") || { echo "NOT ok control needle #2 BLIND: no scratch copy of the tracker DB"; failx; DBCOPY=; }
   COLLIDED=0
+  [ -n "$DBCOPY" ] || COLLIDED=1  # blind: no "ok" line below
   for fake_id in FC-TR-SAMPLE-001 FC-TR-SAMPLE-002 FC-TR-SAMPLE-003 FC-TR-SAMPLE-004; do
-    hit=$(sqlite3 -readonly "$DB" "SELECT atm_id FROM items WHERE atm_id='$fake_id';" 2>&1)
+    [ -n "$DBCOPY" ] || continue
+    hit=$(sqlite3 -readonly "${DBCOPY:?no scratch copy of the tracker DB (never the live file)}" "SELECT atm_id FROM items WHERE atm_id='$fake_id';" 2>&1)
     if [ -n "$hit" ]; then
       echo "NOT ok control needle #2 FAILED: synthetic fixture id '$fake_id' collides"
       echo "     with a REAL live-tracker item -- every fixture in this suite must use"
@@ -174,6 +179,7 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
       COLLIDED=1
     fi
   done
+  [ -z "$DBCOPY" ] || fc_db_copy_rm "$DBCOPY"
   if [ "$COLLIDED" = "0" ]; then
     echo "ok control needle #2: the synthetic fixture ids (FC-TR-SAMPLE-001..004) do"
     echo "   not collide with any real item in the live tracker DB"

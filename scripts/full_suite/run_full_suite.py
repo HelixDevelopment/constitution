@@ -1822,6 +1822,8 @@ EXCL_RATCHET = (
     "full_suite_excluded_ratchet_baseline.txt"  # monotone-decreasing ceiling (R-05)
 )
 ROSTER = "full_suite_operators.roster"
+UNIT_TIMEOUTS = "full_suite_unit_timeouts.tsv"
+UNIT_TIMEOUT_MAX = 14400
 WHO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,79}$")
 # A tracked-item id (§11.4.54 shape): a project key, then dash-separated groups ending in a number —
 # CON-118, ATM-1117, R20-669, OWED-GATE-191. The grammar is decidable; whether the id NAMES a real item is
@@ -4512,6 +4514,101 @@ ENV_BASE = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "USER", "LOGNAME", "TZ
 # a declared root under the passwd home is accepted by design (the declaration is the consent). See docs/scripts/scratch_root.md.
 ENV_WORK = ("HELIX_WORK_DIR", "HELIX_WORK_DIR_FILE", "HELIX_WORK_VOLUMES")
 
+# Operator-declared passthrough (decision 2026-12-23, CON-PENDING-OPERATOR-DECISIONS-1223). A retest runner started from a stripped
+# environment lacks tools that live outside its PATH (sqlite3, mmdc) and Puppeteer's cache location (PUPPETEER_CACHE_DIR), so units that
+# need them fail for environment reasons. XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS are deliberately NOT shipped (they expose the user
+# session bus and keyring; an operator may opt XDG_RUNTIME_DIR in through an out-of-tree file). config/full_suite_env_passthrough.tsv (or
+# --env-passthrough FILE) names what may be passed, as DATA, one row per line, TAB separated:
+#   var<TAB>NAME        copy the variable NAME when it is set in the caller (the name is logged, never the value)
+#   tool<TAB>NAME       find the command NAME (first match on the caller PATH, then on the searchdir rows) and append its directory
+#                       to the unit PATH; a tool that is not found is skipped and reported, never an error
+#   searchdir<TAB>DIR   an absolute directory (or ~/...) searched for tool rows; it is NOT added to the unit PATH by itself
+# Fail closed: an unknown kind, a malformed row or name, a duplicate, a relative directory, or any variable name matching the deny
+# list below stops the run with exit 2; no error message echoes the rejected text (it may hold a value). The deny list also
+# applies to --env-extra. A tty is not an environment item: units have no controlling terminal by design and none is passed.
+# A tripwire over common secret-bearing names, NOT a guarantee that a name outside it is harmless: the operator who writes a row
+# owns that choice. Substrings, whole underscore-separated words and exact process-steering names are refused (case-insensitive).
+ENV_DENY = re.compile(
+    r"(TOKEN|KEY|SECRET|PASSWORD|PASSWD|PASSPHRASE|PASSFILE|CREDENTIAL|COOKIE|BEARER|AUTH)", re.I
+)
+ENV_DENY_WORDS = frozenset(("PAT", "PWD", "PW", "PASS", "DSN", "URL", "URI", "CERT", "SESSION"))
+ENV_DENY_EXACT = frozenset(
+    ("PATH", "HOME", "TMPDIR", "LD_PRELOAD", "LD_LIBRARY_PATH", "BASH_ENV", "ENV", "PYTHONPATH", "PYTHONSTARTUP", "NODE_OPTIONS", "IFS", "SHELLOPTS", "PS4")
+)
+ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
+PT_KEY = []  # the bytes of the passthrough file used and the resolved directories (resume key)
+PASSTHROUGH_PATH = []  # directories appended to every unit PATH (set once by main from the tool rows)
+
+
+def env_name_ok(name, what):
+    if not ENV_NAME.match(name):
+        raise Fatal(2, f"bad {what} name (the rejected text is not echoed: it may hold a value)")
+    if (
+        ENV_DENY.search(name)
+        or name.upper() in ENV_DENY_EXACT
+        or any(w in ENV_DENY_WORDS for w in name.upper().split("_"))
+    ):
+        raise Fatal(2, f"{what} name {name!r} matches the secret deny pattern and is never passed")
+    return name
+
+
+def load_env_passthrough(path):
+    """Parse the passthrough file. Returns (vars, tools, searchdirs); raises Fatal(2) on anything not understood."""
+    try:
+        with open(path, "rb") as fh:  # io: not-gov (read-only config)
+            raw = fh.read()
+        PT_KEY.append(raw)
+        lines = raw.decode("utf-8").split("\n")
+    except OSError as e:
+        raise Fatal(2, f"cannot read --env-passthrough {path}: {e.strerror}")
+    except UnicodeDecodeError:
+        raise Fatal(2, f"{path} is not valid UTF-8")
+    vs, ts, ds = [], [], []
+    for n, line in enumerate(lines, 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        cols = line.split("\t")
+        if len(cols) != 2 or not cols[1] or cols[1] != cols[1].strip():
+            raise Fatal(2, f"{path}:{n}: want 'kind<TAB>value' with no stray blanks")
+        kind, val = cols
+        if kind == "var":
+            env_name_ok(val, f"{path}:{n} var")
+            tgt = vs
+        elif kind == "tool":
+            if not TOOL_NAME.match(val):
+                raise Fatal(2, f"{path}:{n}: bad tool name")
+            tgt = ts
+        elif kind == "searchdir":
+            val = os.path.expanduser(val) if val.startswith("~/") else val
+            if not os.path.isabs(val) or ".." in val.split("/") or ":" in val:
+                raise Fatal(2, f"{path}:{n}: searchdir must be absolute (or ~/...), no '..' and no ':'")
+            tgt = ds
+        else:
+            raise Fatal(2, f"{path}:{n}: unknown kind (var, tool, searchdir)")
+        if val in tgt:
+            raise Fatal(2, f"{path}:{n}: duplicate {kind} {val!r}")
+        tgt.append(val)
+    return vs, ts, ds
+
+
+def resolve_tool_dirs(tools, searchdirs, base_path):
+    """Directories to append to the unit PATH so each named tool resolves; returns (dirs, not_found)."""
+    have = [d for d in base_path.split(":") if d]
+    dirs, missing = [], []
+    for t in tools:
+        found = ""
+        for d in have + list(searchdirs):
+            f = os.path.join(d, t)
+            if os.path.isfile(f) and os.access(f, os.X_OK):
+                found = d
+                break
+        if not found:
+            missing.append(t)
+        elif found not in have and found not in dirs:
+            dirs.append(found)
+    return dirs, missing
+
 
 def unit_env_path():
     return os.environ.get("PATH") or "/usr/local/bin:/usr/bin:/bin"
@@ -4519,7 +4616,10 @@ def unit_env_path():
 
 def unit_env(home, token, runner, extras, gomodcache, gocache):
     env = {k: os.environ[k] for k in ENV_BASE + ENV_WORK if k in os.environ}
-    env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
+    if not env.get("PATH"):
+        env["PATH"] = "/usr/local/bin:/usr/bin:/bin"
+    if PASSTHROUGH_PATH:
+        env["PATH"] = ":".join([env["PATH"]] + [d for d in PASSTHROUGH_PATH if d not in env["PATH"].split(":")])
     for k in extras:
         if k in os.environ:
             env[k] = os.environ[k]
@@ -4547,8 +4647,6 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
                 "GOTELEMETRY": "off",
             }
         )
-        if gomodcache:
-            env["GOMODCACHE"] = gomodcache
         # The Go BUILD cache is shared with the host's own, for the same reason GOMODCACHE is: it is a cache of
         # content-addressed compile actions (the key covers toolchain + inputs + flags), never an input to the
         # verdict, so sharing it cannot change a verdict -- but a per-unit fresh GOCACHE forces a full stdlib
@@ -4556,6 +4654,16 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
         # `nice -n 15 ionice -c3`: 43.8s cold against 1.04s warm, which is what pushed the Go unit past its
         # timeout whenever the disk was busy. Falls back to the per-unit cache when the host cache is unknown.
         env["GOCACHE"] = gocache or os.path.join(home, ".cache", "go-build")
+    # Sweep finding: python/shell units that drive `go` themselves (workable-items mutation runners) need the
+    # host module cache too, or they fail "module lookup disabled by GOPROXY=off" in the fresh HOME.
+    if gomodcache:
+        env["GOMODCACHE"] = gomodcache
+    if gocache and runner != "go-test":
+        env["GOCACHE"] = gocache
+    if runner != "go-test" and (gomodcache or gocache):
+        # A non-Go unit that now sees the host caches must not be able to WRITE a download into them: with no
+        # network proxy the `go` it drives can only use what is already cached (review F2 of PR 111).
+        env["GOPROXY"] = "off"
     return env
 
 
@@ -4916,6 +5024,62 @@ def file_digest(p):
         return None
 
 
+def read_unit_timeouts(path, rows):
+    """The declared per-unit timeout table (CON-PENDING-MANIFEST-PER-ROW-TIMEOUT). Returns ({path: seconds}, problems).
+    Columns (TAB): path, seconds, evidence. `path` must be a manifest row of class entry (a member or fixture is not run
+    as a unit, so a timeout for it would never apply); `seconds` is a positive integer of at most UNIT_TIMEOUT_MAX;
+    `evidence` is a non-empty free-text pointer to the measurement. An absent file means no override (every unit keeps the
+    --timeout default); a malformed, duplicate or unknown-path row is a problem, never skipped, so a stale row cannot
+    silently stop applying."""
+    table, probs = {}, []
+    if not os.path.lexists(path):
+        return table, probs
+    # a dangling symlink or a directory at the path is a defect, never "absent" (review F4)
+    if not os.path.isfile(path):
+        return table, [f"unit-timeouts: {path} exists but is not a readable regular file"]
+    entries = {r[0] for r in rows if r[2] == "entry"}
+    try:
+        lines = gov_lines(path)
+    except (GovLineError, OSError) as e:
+        return table, [f"unit-timeouts: {e}"]
+    for n, line in lines:
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) != 3 or not c[0] or not c[2].strip():
+            probs.append(
+                f"unit-timeouts line {n}: want 3 TAB columns path, seconds, evidence (all non-empty)"
+            )
+            continue
+        if not re.match(r"^[1-9][0-9]{0,5}$", c[1]) or int(c[1]) > UNIT_TIMEOUT_MAX:
+            probs.append(
+                f"unit-timeouts line {n}: bad seconds {c[1]!r} (positive integer, at most {UNIT_TIMEOUT_MAX})"
+            )
+            continue
+        if c[0] in table:
+            probs.append(f"unit-timeouts line {n}: duplicate path {c[0]}")
+            continue
+        if c[0] not in entries:
+            probs.append(
+                f"unit-timeouts line {n}: {c[0]} is not a manifest row of class entry"
+            )
+            continue
+        table[c[0]] = int(c[1])
+    return table, probs
+
+
+def unit_timeout(u, tmo, table):
+    """The per-unit timer: the default (run_all and Go units 2x) unless the declared table gives this unit's path a
+    larger value. The table only RAISES the default, never lowers it, so a low --timeout cannot shorten a unit below
+    what was measured and a row cannot make a unit more fragile."""
+    t = (
+        tmo * 2
+        if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")
+        else tmo
+    )
+    return max(t, table.get(u["path"], 0))
+
+
 def load_known(path):
     rows = []
     if not os.path.isfile(path):
@@ -5087,6 +5251,14 @@ def lock_out(outdir):
     return fd
 
 
+def known_options():
+    """The options main() accepts, read from its own `x == "--opt"` / `x in ("--opt", ...)` branches."""
+    import inspect
+
+    src = inspect.getsource(main)
+    return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))
+
+
 def main(argv):
     global ROOT, SAFE_RM
     here = os.path.dirname(os.path.abspath(__file__))
@@ -5107,6 +5279,7 @@ def main(argv):
     )
     cap_mb = 64
     extras = []
+    passthrough = ""
     # Seeded from the module default so the --rotate-heavy branch only OVERRIDES it; without this the name is
     # local to main() and unset on every run that does not pass the flag (the UnboundLocalError above).
     rotate_heavy = DEFAULT_ROTATE_HEAVY
@@ -5162,8 +5335,11 @@ def main(argv):
         elif x == "--env-extra":
             v = val()
             if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", v):
-                raise Fatal(2, f"bad --env-extra name {v!r}")
+                raise Fatal(2, "bad --env-extra name (the rejected text is not echoed: it may hold a value)")
+            env_name_ok(v, "--env-extra")
             extras.append(v)
+        elif x == "--env-passthrough":
+            passthrough = val()
         elif x == "--generate-manifest":
             gen = True
         elif x == "--write":
@@ -5186,7 +5362,13 @@ def main(argv):
             usage()
             return 0
         else:
-            raise Fatal(2, f"unknown arg: {x}")
+            # A value can ride along (`--env-extra=NAME=value`) or arrive as a positional word (`--env-extra FOO value`): echo only
+            # the part of an option before its first `=`, and nothing of a positional word (review round 3, R2).
+            # B2 (review of PR 118): a word that starts with `-` can be a value too (`--env-extra FOO -VALUE`), so it is
+            # named only when it is a KNOWN option, read from this function's own option branches (it cannot drift).
+            name = x.split("=", 1)[0]
+            shown = name if name in known_options() else None
+            raise Fatal(2, f"unknown arg: {shown}" if shown else "unknown or unexpected argument (not echoed: it may hold a value)")
     if not os.path.isdir(root):
         raise Fatal(2, f"no such root: {root}")
     ROOT = root
@@ -5195,6 +5377,18 @@ def main(argv):
         raise Fatal(2, f"scratch dir {scratch!r} is not an existing absolute directory")
     manifest = manifest or os.path.join(root, "config", "full_suite_manifest.tsv")
     known = known or os.path.join(root, "config", "full_suite_known_failures.tsv")
+    if not (gen or verify_only or lst or sync or kopen):
+        # Operator-declared passthrough: explicit FILE must exist; the default file is used only when present.
+        ptfile = passthrough or os.path.join(root, "config", "full_suite_env_passthrough.tsv")
+        if passthrough or os.path.isfile(ptfile):
+            pvars, ptools, psearch = load_env_passthrough(ptfile)
+            extras.extend(v for v in pvars if v not in extras)
+            dirs, missing = resolve_tool_dirs(ptools, psearch, os.environ.get("PATH") or "")
+            PASSTHROUGH_PATH[:] = dirs
+            PT_KEY.append("\0".join(dirs).encode())
+            setv = [v for v in pvars if v in os.environ]
+            unsetv = [v for v in pvars if v not in os.environ]
+            out(f"env passthrough: vars={','.join(setv) or '-'} vars_unset={','.join(unsetv) or '-'} tool_dirs={len(dirs)} tools_not_found={','.join(missing) or '-'}")
     if kdb and not kopen:
         raise Fatal(2, "--db is used with --check-known-open")
     if kopen:
@@ -5272,6 +5466,15 @@ def main(argv):
         )
         eprobs = excl_check(lock_path, rows)
     probs = probs + eprobs
+    unit_tmo, tprobs = read_unit_timeouts(
+        os.path.join(os.path.dirname(manifest), UNIT_TIMEOUTS), rows
+    )
+    probs = probs + tprobs
+    if unit_tmo and not tprobs:
+        out(
+            f"NOTE: {len(unit_tmo)} declared per-unit timer(s) in {UNIT_TIMEOUTS}, maximum {max(unit_tmo.values())} s "
+            f"(each only raises the default; a hung unit holds the run that long)"
+        )
     if verify_only and not probs:
         # review r4 K9: the pre-flight answer is the run's answer; plan() refuses two units with one key or one display
         # id, so verify asks it too, in both modes
@@ -5362,6 +5565,8 @@ def main(argv):
         (b"excluded", lock_path),
     ):
         hrec(ch, tag, file_bytes(fp))
+    if PT_KEY:
+        hrec(ch, b"passthrough", b"\0".join(PT_KEY))
     ctx = ch.hexdigest()[:16]
     if not outdir:
         base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
@@ -5506,11 +5711,7 @@ def main(argv):
                 id_changed = "before unit {}: {}".format(u["id"], ident_diff(qid0, qid))
                 out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
                 break
-            t = (
-                tmo * 2
-                if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")
-                else tmo
-            )
+            t = unit_timeout(u, tmo, unit_tmo)
             u["tmo"] = t
             logrel = f"logs/{len(res.recs):06d}.log"
             rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = (

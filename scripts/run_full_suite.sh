@@ -119,7 +119,9 @@
 #   denied, Killed) is a fail signal; so is a fail word painted over by a CR progress update.
 #   Output over --log-cap-mb (default 64) => ERROR log_overflow; streamed, 1 MiB tail kept.
 # ISOLATION  `nice -n 15 ionice -c3`, own session, stdin /dev/null, clean environment
-#   (PATH LANG LC_ALL LC_CTYPE TERM USER LOGNAME TZ + --env-extra NAMEs), fresh HOME /
+#   (PATH LANG LC_ALL LC_CTYPE TERM USER LOGNAME TZ + --env-extra NAMEs + the operator-declared
+#   passthrough file config/full_suite_env_passthrough.tsv or --env-passthrough FILE: var/tool/searchdir
+#   rows, secret-looking names refused; see the runner guide), fresh HOME /
 #   TMPDIR / XDG_* per unit, per-unit token; leaked token-holding processes are killed and
 #   counted; process-group signals assert pgid > 1 (section 11.4.263); per-unit dirs are
 #   removed with safe_rm_rf (section 11.4.287).
@@ -167,7 +169,7 @@
 # USAGE  run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy] [--preflight]
 #   --preflight: run only the cheap refusals (recent-work artefact exit 12, manifest classification exit 3), no unit.
 #          [--known FILE] [--manifest FILE] [--rerun-nonpass] [--only REGEX]
-#          [--log-cap-mb N] [--env-extra NAME]... [--list] [--allow-topology-gaps]
+#          [--log-cap-mb N] [--env-extra NAME]... [--env-passthrough FILE] [--list] [--allow-topology-gaps]
 #          [--allow-unvalidated-recent-work]
 #          [--verify-manifest [--accept-excluded-change WHO [--accept-excluded-item ID]]]] [--sync-guide]
 #          [--generate-manifest [--write]] [--check-known-open [--known FILE] [--db FILE]]
@@ -177,7 +179,8 @@
 #   --snapshot-refresh: rebuild an existing snapshot directory instead of refusing it.
 #   --snapshot-keep: leave the snapshot on disk when the run ends (its path is printed), for a re-run
 #   or a post-mortem.
-#   --timeout: positive integer seconds per unit (default 900; run_all and Go units 2x).
+#   --timeout: positive integer seconds per unit (default 900; run_all and Go units 2x). A unit listed in
+#   config/full_suite_unit_timeouts.tsv (path, seconds, evidence) gets max(that default, its row): the table only raises.
 #   Scratch for per-unit homes: $FULL_SUITE_TMPDIR, else $TMPDIR, else /tmp.
 # SELFTEST  bash tests/test_run_full_suite.sh ; paired mutations:
 #   bash tests/test_run_full_suite_mutations.sh [ID ...]

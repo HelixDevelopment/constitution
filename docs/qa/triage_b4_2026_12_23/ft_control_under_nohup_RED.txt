@@ -1,0 +1,7 @@
+NOT ok control: the unmutated library FAILS through the mutation path (rc=1) -- runner is blind
+FAIL[77]: F1-HUP: a process killed by SIGHUP mid-frame records FAIL rc=129 and exits 129 (row='sig-HUP:WARN:result=aborted;rc=0;signals=untracked-nonclass ' rc=0)
+FAIL[78]: F1-INT: a process killed by SIGINT mid-frame records FAIL rc=130 and exits 130 (row='sig-INT:WARN:result=aborted;rc=0;signals=untracked-nonclass ' rc=0)
+FAIL[88]: F1-INT-signaled: the process dies BY SIGINT (python returncode 0, want -2)
+FAIL[138]: F-A-traps: a default install arms no signal trap; a later --signals arms all 11 class signals (default=[trap -- '' SIGHUP] armed=xxxxxxxxx )
+FAIL[142]: F-A-run-intquit: the child does NOT ignore SIGINT/SIGQUIT (SigIgn=0000000000000007; a bare background job ignores both)
+rc=1 dur=46
