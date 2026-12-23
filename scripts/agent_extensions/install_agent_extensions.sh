@@ -404,6 +404,21 @@ ae_contained_in_project() {
     return 1
 }
 
+# ae_write_target_contained <path> — a project-scope WRITE (MCP config, instruction file, hook settings) must land
+# inside $PROJECT_ROOT: the deepest existing ancestor of its directory must resolve inside, and a leaf that is itself
+# a symlink must resolve inside too. The skill/extension link axis already refuses an escaping agent directory
+# (ae_contained_in_project); this gives the three file-writing axes the same discipline (LA-T4, §11.4.287).
+ae_write_target_contained() {
+    local p=$1 leaf
+    [ "$SCOPE" = project ] || return 0
+    ae_contained_in_project "$(dirname -- "$p")" || return 1
+    if [ -L "$p" ]; then
+        leaf=$(readlink -m -- "$p" 2>/dev/null) || return 1
+        case "$leaf" in "$PROJECT_ROOT"/*) ;; *) return 1 ;; esac
+    fi
+    return 0
+}
+
 # link_one <kind> <platform> <ext-id> <canonical-src> <base-dir> <declared>
 #
 # The LINK NAME is part of the mechanism, not a cosmetic choice (§11.4.228(A)(2)):
@@ -541,6 +556,10 @@ wire_mcp() { # wire_mcp <platform-index>
         return 0
     fi
     path=$(scope_path "$rel" "$SCOPE")
+    if [ "$MODE" != dry-run ] && ! ae_write_target_contained "$path"; then
+        record "$pid" codegraph failed "REFUSED: $path resolves outside the project — nothing written"
+        return 0
+    fi
     local args=(--file "$path" --format "$fmt" --server codegraph --command "$MCP_SERVE")
     [ "$MODE" = dry-run ] && args+=(--dry-run)
     out=$(python3 "$MCP_HELPER" "${args[@]}" 2>&1) || true
@@ -592,6 +611,10 @@ wire_instructions() { # wire_instructions <platform-index>
         return 0
     fi
     path=$(scope_path "$name" "$SCOPE")
+    if [ "$MODE" != dry-run ] && ! ae_write_target_contained "$path"; then
+        record "$pid" instructions failed "REFUSED: $path resolves outside the project — nothing written"
+        return 0
+    fi
     want=$(instr_block)
 
     if [ -f "$path" ] && grep -qF "$INSTR_BEGIN" "$path"; then
@@ -744,6 +767,10 @@ wire_hooks() { # wire_hooks <platform-index>
         return 0
     fi
     path=$(scope_path "$rel" "$SCOPE")
+    if [ "$MODE" != dry-run ] && ! ae_write_target_contained "$path"; then
+        record "$pid" hook-mechanism failed "REFUSED: $path resolves outside the project — nothing written"
+        return 0
+    fi
     hook_args=()
     [ "$MODE" = dry-run ] && hook_args+=(--dry-run)
 

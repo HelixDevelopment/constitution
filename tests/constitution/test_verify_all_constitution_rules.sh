@@ -271,7 +271,10 @@ expect_eq "A23 the same gate with no on-demand registry is unbound -> exit 1" "$
 # audit was written for (252 of 372 gates unregistered before, 0 unclassified after)
 OUT="$(bash "$LIB" gate_coverage --root "$ROOT" --quiet 2>&1)"; RC=$?
 expect_eq "A20 the real tree has every gate bound -> exit 0" "$RC" "0"
-case "$OUT" in *'AUDIT|gate_coverage|PASS|0|372'*) ok "A20 passes over all 372 gate scripts" ;; *) bad "A20 unexpected census: $(printf '%s' "$OUT" | tail -1)" ;; esac
+# The gate-script count grows with every gate added; asserting a literal count made this check go red on every
+# unrelated gate addition. The census line must be a PASS with zero defects over a NON-EMPTY set (a zero-gate
+# census would be a blind instrument, §11.4.201(6)).
+case "$OUT" in *'AUDIT|gate_coverage|PASS|0|'[1-9]*) ok "A20 passes over every gate script (census: $(printf '%s' "$OUT" | tail -1))" ;; *) bad "A20 unexpected census: $(printf '%s' "$OUT" | tail -1)" ;; esac
 
 printf '\nRESULT tests=%d failures=%d\n' "$total" "$fail"
 [ "$fail" -eq 0 ] || exit 1

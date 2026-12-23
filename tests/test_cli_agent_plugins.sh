@@ -121,6 +121,10 @@ make_const() {
 	# install_cli_agent_plugins.sh optionally sources lib/constitution_layout.sh
 	mkdir -p "$dest/scripts/lib"
 	cp -a "$ROOT/scripts/lib/constitution_layout.sh" "$dest/scripts/lib/constitution_layout.sh"
+	# CON-655: skills are linked by the one link authority; without it install_cli_agent_plugins.sh stops at
+	# "link authority missing" before it links anything, so the sandbox copy must carry it and what it reads.
+	cp -a "$ROOT/scripts/agent_extensions" "$dest/scripts/agent_extensions"
+	cp -a "$ROOT/scripts/lib/." "$dest/scripts/lib/"
 }
 
 # hash_tree <dir> — stable sha256 manifest of every file under <dir>.

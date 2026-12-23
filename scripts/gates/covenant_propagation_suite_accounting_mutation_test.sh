@@ -68,7 +68,10 @@ SUM_SUITE="$(sha256sum "$SUITE" | cut -d' ' -f1)"
 SUM_ENGINE="$(sha256sum "$ENGINE" | cut -d' ' -f1)"
 TMPD="$(mktemp -d "${TMPDIR:-/tmp}/cps_accounting_mut.XXXXXX")" || exit 2
 trap 'rm -rf "$TMPD"' EXIT INT TERM
-# under scripts/gates: gate_env_override opens HELIX_TEST_MODE seams only for a script on such a path
+# The sandbox is laid out as <root>/scripts/gates + <root>/scripts/lib: the guard resolves the identity of the gate that sourced
+# it from a BASH_SOURCE frame under "*/scripts/gates/*" (CM_GATE_SELF), and without that identity the HELIX_TEST_MODE seam row for
+# (covenant_propagation_suite.sh, COVENANT_PROPAGATION_ANCHORS) is never matched, the stub pack is ignored and the REAL pack runs
+# (tally 116 on the "clean" direction). The path is a closed-world fact of the guard, not a naming choice.
 SB="$TMPD/scripts/gates"; ROOTD="$TMPD/root"; STUBPACK="$TMPD/stub_pack.tsv"
 mkdir -p "$SB/lib" "$ROOTD" "$TMPD/scripts/lib"
 # the engine resolves the env-override guard at $SB/lib/../../lib (scripts/lib/gate_env_override.sh): without it the stub-pack override is ignored (fail closed)
