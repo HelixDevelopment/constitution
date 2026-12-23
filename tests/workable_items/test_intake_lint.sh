@@ -36,7 +36,9 @@ self=$here/$(basename "${BASH_SOURCE[0]}")
 root=$(cd "${INTAKE_LINT_ROOT:-$here/../..}" && pwd) || exit 2
 lint=${INTAKE_LINT:-$root/scripts/workable-items/intake_lint.py}
 read -r -a extra <<<"${INTAKE_LINT_EXTRA:-}"
-realdb=$root/docs/workable_items.db
+# INTAKE_LINT_REAL_DB: run the real-database section against another copy (a historical snapshot, for example)
+realdb=${INTAKE_LINT_REAL_DB:-$root/docs/workable_items.db}
+# INTAKE_LINT_REAL_RENDERED: the directory holding that copy's rendered Issues.md, Fixed.md and summaries
 [ -f "$lint" ] || { echo "setup: lint not found: $lint" >&2; exit 2; }
 # shellcheck source=../../scripts/lib/safe_rm.sh
 . "$root/scripts/lib/safe_rm.sh" || exit 2
@@ -54,7 +56,7 @@ cleanup() {
 trap cleanup EXIT
 if [ "${INTAKE_LINT_SUITE_CLEANUP_ONLY:-}" = 1 ]; then echo "cleanup-only probe: $tmp"; exit 0; fi
 
-pass=0 fail=0
+pass=0 fail=0 skip=0
 ok() { pass=$((pass + 1)); echo "PASS $1"; }
 bad() {
   fail=$((fail + 1)); echo "FAIL $1: $2"
@@ -741,12 +743,30 @@ if needle_copy needle_mkt 'tmp\.(?!X{10})[A-Za-z0-9]{10}' 'tmp\.(?!X{10})[A-Za-z
 else bad "needle: the mktemp-default pattern off is named, though the tmp-path pattern also fires" "the check text is missing"; fi
 
 # ---- the real database: intake batch is clean; reviewer data mutants and replays on COPIES ----
+# The real-database section needs the intake batch (CON-540..CON-584, landed from the tracker-intake vehicle, ids
+# re-minted from CON-299..CON-344) with its authored descriptions: the lint reads the section headers from the
+# description column. On main the engine's md-to-db step has since overwritten those descriptions with derived
+# one-line summaries (tracked: CON-PENDING-MD-TO-DB-DESCRIPTION-OVERWRITE), so the batch cannot be linted there; the
+# section is then SKIPPED with that reason, never counted as passed and never run on data it was not written for.
+# Probe: how many of the 45 batch rows still hold the authored "**Acceptance criteria:**" header in `description`.
+batch_intact=$(python3 -I -c '
+import sqlite3, sys
+try:
+    c = sqlite3.connect("file:%s?mode=ro" % sys.argv[1], uri=True)
+    print(c.execute("select count(*) from items where atm_id between \"CON-540\" and \"CON-584\" "
+                    "and description like \"%**Acceptance criteria:**%\"").fetchone()[0])
+except Exception:
+    print(-1)' "$realdb")
 if [ ! -f "$realdb" ]; then
   bad "real database present" "$realdb missing"
+elif [ "${batch_intact:--1}" -lt 40 ]; then
+  echo "SKIP real-database section (44 cases): only ${batch_intact:--1} of 45 intake-batch rows hold their authored description (reason: tracker_data_damaged; owner CON-PENDING-MD-TO-DB-DESCRIPTION-OVERWRITE); run it on a copy with INTAKE_LINT_REAL_DB"
+  skip=$((skip + 44))
 else
-  O=(--origin "tracker-intake vehicle 2026-11-12" --require-dup-check --repo-root "$root")
-  expect "real DB: intake batch clean (46 items, rendered documents read)" 0 \
-    '^RESULT: PASS selected=46 findings=0 prefix=CON rendered=Issues.md,Fixed.md,Issues_Summary.md,Fixed_Summary.md$' --db "$realdb" "${O[@]}"
+  O=(--ids "CON-540,CON-541,CON-542,CON-543,CON-544,CON-545,CON-546,CON-547,CON-548,CON-549,CON-550,CON-551,CON-552,CON-553,CON-554,CON-555,CON-556,CON-557,CON-558,CON-559,CON-560,CON-561,CON-562,CON-563,CON-564,CON-565,CON-566,CON-567,CON-568,CON-569,CON-570,CON-571,CON-572,CON-573,CON-574,CON-575,CON-576,CON-577,CON-578,CON-579,CON-580,CON-581,CON-582,CON-583,CON-584" --require-dup-check --repo-root "$root")
+  [ -z "${INTAKE_LINT_REAL_RENDERED:-}" ] || O+=(--rendered "$INTAKE_LINT_REAL_RENDERED")
+  expect "real DB: intake batch clean (45 items, rendered documents read)" 0 \
+    '^RESULT: PASS selected=45 findings=0 prefix=CON rendered=Issues.md,Fixed.md,Issues_Summary.md,Fixed_Summary.md$' --db "$realdb" "${O[@]}"
   # mutate_real <name> <want-rc> <python snippet> <pattern>...: every pattern must be in the output.
   # setdesc rewrites the description and the copy of it inside body_md (as the engine would);
   # setdesc(..., body=False) leaves body_md alone. setcol writes one column (body_md untouched).
@@ -775,13 +795,13 @@ def close_dup(i, sup):
     d.execute("update items set body_md=replace(body_md, ?, ?) where atm_id=?", ("**Status:** Reopened", "**Status:** Obsolete (→ Fixed.md)", i))
     d.execute("update obsolete_details set reason=?, superseding_item=? where atm_id=?", ("duplicate-of", sup, i))
 def reopen(i, drop_od=False):
-    # back to the open state the engine's reopen gives (the obsolete_details row stays, CON-340);
+    # back to the open state the engine's reopen gives (the obsolete_details row stays, CON-580);
     # drop_od=True also removes the row (the reviewer's DM9/DM10 shape)
     d.execute("update items set status=?, current_location=? where atm_id=?", ("Reopened", "Issues", i))
     d.execute("update items set body_md=replace(body_md, ?, ?) where atm_id=?", ("**Status:** Obsolete (→ Fixed.md)", "**Status:** Reopened", i))
     if drop_od:
         d.execute("delete from obsolete_details where atm_id=?", (i,))
-R21 = ("Duplicate check (section 11.4.214): SAME-DEFECT of CON-262 (its acceptance criterion already says run_all.sh reports a 77 as SKIP); this item is closed Obsolete, reason duplicate-of, superseding CON-262, and its context is appended to CON-262. CON-243 names the same run_all.sh behaviour (plus tier awareness) and is a second open head; that CON-243 / CON-262 overlap is pre-existing and its merge stays UNDECIDED for the lander or the operator (section 11.4.214(3)). CON-145 and CON-261 name run_all.sh for other defects. Method: every open item compared by title and description word overlap and by shared file names (docs/qa/tracker_intake_2026_11_12_v2/inventory/).")  # the round-2 line of CON-308, verbatim from the round-2 database
+R21 = ("Duplicate check (section 11.4.214): SAME-DEFECT of CON-262 (its acceptance criterion already says run_all.sh reports a 77 as SKIP); this item is closed Obsolete, reason duplicate-of, superseding CON-262, and its context is appended to CON-262. CON-243 names the same run_all.sh behaviour (plus tier awareness) and is a second open head; that CON-243 / CON-262 overlap is pre-existing and its merge stays UNDECIDED for the lander or the operator (section 11.4.214(3)). CON-145 and CON-261 name run_all.sh for other defects. Method: every open item compared by title and description word overlap and by shared file names (docs/qa/tracker_intake_2026_11_12_v2/inventory/).")  # the round-2 line of CON-549, verbatim from the round-2 database
 def dupline(i, new):
     t = desc(i); ls = [l for l in t.split("\n") if l.startswith("Duplicate check (section 11.4.214):")]
     assert len(ls) == 1; setdesc(i, t.replace(ls[0], new))
@@ -799,80 +819,80 @@ PY
     done
     ok "$name"
   }
-  HEADS='^FINDING DUP-HEAD CON-308 more than one head \(section 11\.4\.214\(0\)\): CON-243 names CON-262 as a duplicate$'
+  HEADS='^FINDING DUP-HEAD CON-549 more than one head \(section 11\.4\.214\(0\)\): CON-243 names CON-262 as a duplicate$'
   # rounds 1 and 2
   mutate_real "reviewer M2: description diverges from body_md" 1 \
-    't = desc("CON-313"); setdesc("CON-313", t + "\nan invented path scripts/invented.sh", body=False)' '^FINDING BODY-SYNC CON-313 '
-  mutate_real "reviewer M3: umbrella CON-299 changed to CON-999" 1 \
-    't = desc("CON-313"); setdesc("CON-313", must(t, "umbrella CON-299").replace("umbrella CON-299", "umbrella CON-999"))' '^FINDING XREF-DANGLING CON-313 CON-999$'
+    't = desc("CON-554"); setdesc("CON-554", t + "\nan invented path scripts/invented.sh", body=False)' '^FINDING BODY-SYNC CON-554 '
+  mutate_real "reviewer M3: umbrella CON-540 changed to CON-999" 1 \
+    't = desc("CON-554"); setdesc("CON-554", must(t, "umbrella CON-540").replace("umbrella CON-540", "umbrella CON-999"))' '^FINDING XREF-DANGLING CON-554 CON-999$'
   mutate_real "reviewer M7: delete a referenced row" 1 \
     'd.execute("delete from items where atm_id=?", ("CON-262",))' '^FINDING XREF-DANGLING CON-[0-9]+ CON-262$'
-  mutate_real "reviewer M9: AWS-key-shaped string in CON-333" 1 \
-    't = desc("CON-333"); setdesc("CON-333", t + "\nkey " + KEY)' '^FINDING SECRET CON-333 aws-access-key-id on description,body_md$'
+  mutate_real "reviewer M9: AWS-key-shaped string in CON-574" 1 \
+    't = desc("CON-574"); setdesc("CON-574", t + "\nkey " + KEY)' '^FINDING SECRET CON-574 aws-access-key-id on description,body_md$'
   mutate_real "reviewer M10: Acceptance criteria header removed" 1 \
-    't = desc("CON-311"); setdesc("CON-311", must(t, "**Acceptance criteria:**").replace("**Acceptance criteria:**", "Acceptance:"))' '^FINDING SECTIONS CON-311 missing: Acceptance criteria$'
+    't = desc("CON-552"); setdesc("CON-552", must(t, "**Acceptance criteria:**").replace("**Acceptance criteria:**", "Acceptance:"))' '^FINDING SECTIONS CON-552 missing: Acceptance criteria$'
   mutate_real "reviewer M11: structured reproduction line vs column" 1 \
-    't = desc("CON-301"); setdesc("CON-301", t + "\n**Reproduction:** reproduced-live — REPRODUCED")' '^FINDING STATE-PROSE CON-301 structured line says reproduced-live'
-  mutate_real "round-2 D1: default mktemp dir in CON-315" 1 \
-    't = desc("CON-315"); setdesc("CON-315", t + "\nlog /tmp/tmp." + "k3Jx9" + "QvT2a" + "/out.txt")' '^FINDING EPHEMERAL CON-315 mktemp-default'
+    't = desc("CON-542"); setdesc("CON-542", t + "\n**Reproduction:** reproduced-live — REPRODUCED")' '^FINDING STATE-PROSE CON-542 structured line says reproduced-live'
+  mutate_real "round-2 D1: default mktemp dir in CON-556" 1 \
+    't = desc("CON-556"); setdesc("CON-556", t + "\nlog /tmp/tmp." + "k3Jx9" + "QvT2a" + "/out.txt")' '^FINDING EPHEMERAL CON-556 mktemp-default'
   mutate_real "round-2 D1b: all-lowercase 4-character suffix" 1 \
-    't = desc("CON-315"); setdesc("CON-315", t + "\nsee trackintake." + "zobh" + "/c")' '^FINDING EPHEMERAL CON-315 mktemp-dir'
-  mutate_real "round-2 D2: GitLab PAT-shaped string in CON-315" 1 \
-    't = desc("CON-315"); setdesc("CON-315", t + "\ntoken " + "gl" + "pat-" + "Ab3dE" + "f6hIj" + "K9mNo" + "pQrSt")' '^FINDING SECRET CON-315 gitlab-pat '
-  mutate_real "round-2 D3: CON-332 in its round-1 form, no label" 1 \
-    't = desc("CON-332"); a = "related: anchor section 11.4.296 (an anchor, not a tracker item), not a parent"; setdesc("CON-332", must(t, a).replace(a, "related CON-296, not a parent"))' '^FINDING XREF-UNLABELLED CON-332 CON-296 '
+    't = desc("CON-556"); setdesc("CON-556", t + "\nsee trackintake." + "zobh" + "/c")' '^FINDING EPHEMERAL CON-556 mktemp-dir'
+  mutate_real "round-2 D2: GitLab PAT-shaped string in CON-556" 1 \
+    't = desc("CON-556"); setdesc("CON-556", t + "\ntoken " + "gl" + "pat-" + "Ab3dE" + "f6hIj" + "K9mNo" + "pQrSt")' '^FINDING SECRET CON-556 gitlab-pat '
+  mutate_real "round-2 D3: CON-573 in its round-1 form, no label" 1 \
+    't = desc("CON-573"); a = "related: anchor section 11.4.296 (an anchor, not a tracker item), not a parent"; setdesc("CON-573", must(t, a).replace(a, "related CON-296, not a parent"))' '^FINDING XREF-UNLABELLED CON-573 CON-296 '
   mutate_real "round-2 D3b: a wrong label sharing one title word" 1 \
-    't = desc("CON-332"); a = "related: anchor section 11.4.296 (an anchor, not a tracker item), not a parent"; setdesc("CON-332", must(t, a).replace(a, "related CON-296 (runner for GitHub issues), not a parent"))' '^FINDING XREF-LABEL CON-332 CON-296 '
-  mutate_real "round-2 D5: empty body_md on CON-310" 1 'setbody("CON-310", "")' '^FINDING BODY-SYNC CON-310 body_md is empty$'
+    't = desc("CON-573"); a = "related: anchor section 11.4.296 (an anchor, not a tracker item), not a parent"; setdesc("CON-573", must(t, a).replace(a, "related CON-296 (runner for GitHub issues), not a parent"))' '^FINDING XREF-LABEL CON-573 CON-296 '
+  mutate_real "round-2 D5: empty body_md on CON-551" 1 'setbody("CON-551", "")' '^FINDING BODY-SYNC CON-551 body_md is empty$'
   mutate_real "round-2 D6: contradiction in body_md only" 1 \
-    'setbody("CON-310", body("CON-310") + "\n\nUpdate: already fixed on main; no work owed.\n")' '^FINDING BODY-SYNC CON-310 body_md carries text after the description'
-  mutate_real "round-2 D7a: CON-308 closed duplicate-of an id that does not exist" 1 \
-    'dupline("CON-308", R21); close_dup("CON-308", "CON-999")' '^FINDING DUP-SAME-OPEN CON-308 '
-  mutate_real "round-2 D7b: CON-308 superseding swapped to CON-243" 1 \
-    'dupline("CON-308", R21); close_dup("CON-308", "CON-243")' '^FINDING DUP-SAME-OPEN CON-308 '
-  # CON-243, CON-262, CON-308: since operator decision 8 (2026-11-13) CON-262 is the single open head
-  # and CON-243 and CON-308 are Obsolete duplicate-of it; each case below puts back one wrong state
+    'setbody("CON-551", body("CON-551") + "\n\nUpdate: already fixed on main; no work owed.\n")' '^FINDING BODY-SYNC CON-551 body_md carries text after the description'
+  mutate_real "round-2 D7a: CON-549 closed duplicate-of an id that does not exist" 1 \
+    'dupline("CON-549", R21); close_dup("CON-549", "CON-999")' '^FINDING DUP-SAME-OPEN CON-549 '
+  mutate_real "round-2 D7b: CON-549 superseding swapped to CON-243" 1 \
+    'dupline("CON-549", R21); close_dup("CON-549", "CON-243")' '^FINDING DUP-SAME-OPEN CON-549 '
+  # CON-243, CON-262, CON-549: since operator decision 8 (2026-11-13) CON-262 is the single open head
+  # and CON-243 and CON-549 are Obsolete duplicate-of it; each case below puts back one wrong state
   mutate_real "round-2 D8: Obsolete duplicate-of with the verdict UNDECIDED" 1 \
-    'dupline("CON-308", "Duplicate check (section 11.4.214): UNDECIDED; candidate duplicates CON-262 (wider SKIP class, run_all.sh labels exit 77 FAIL).")' '^FINDING DUP-STATUS CON-308 '
+    'dupline("CON-549", "Duplicate check (section 11.4.214): UNDECIDED; candidate duplicates CON-262 (wider SKIP class, run_all.sh labels exit 77 FAIL).")' '^FINDING DUP-STATUS CON-549 '
   mutate_real "replay R2-1: CON-243 back as a second open head (an UNDECIDED candidate of CON-262)" 1 \
-    'reopen("CON-243"); t = desc("CON-262"); setdesc("CON-262", t + " Candidate duplicate: CON-243 (the same run_all.sh behaviour plus tier awareness); merge UNDECIDED (section 11.4.214(3)).", body=False)' '^FINDING DUP-HEAD CON-308 '
-  mutate_real "replay R2-1 with the round-2 line of CON-308 verbatim" 1 \
-    'dupline("CON-308", R21); reopen("CON-243"); t = desc("CON-262"); setdesc("CON-262", t + " Candidate duplicate: CON-243 (the same run_all.sh behaviour plus tier awareness); merge UNDECIDED (section 11.4.214(3)).", body=False)' '^FINDING DUP-HEAD CON-308 '
-  mutate_real "replay I1: CON-308 open while SAME-DEFECT of open CON-262" 1 'reopen("CON-308")' '^FINDING DUP-SAME-OPEN CON-308 '
-  mutate_real "UNDECIDED verdict without a candidate on CON-308" 1 \
-    'dupline("CON-308", "Duplicate check (section 11.4.214): UNDECIDED (no candidate named).")' '^FINDING DUP-UNDECIDED CON-308 UNDECIDED names no candidate id$'
-  mutate_real "CON-308 reopened with its obsolete_details row and no stale note" 1 'reopen("CON-308")' '^FINDING OBSOLETE-STALE CON-308 '
+    'reopen("CON-243"); t = desc("CON-262"); setdesc("CON-262", t + " Candidate duplicate: CON-243 (the same run_all.sh behaviour plus tier awareness); merge UNDECIDED (section 11.4.214(3)).", body=False)' '^FINDING DUP-HEAD CON-549 '
+  mutate_real "replay R2-1 with the round-2 line of CON-549 verbatim" 1 \
+    'dupline("CON-549", R21); reopen("CON-243"); t = desc("CON-262"); setdesc("CON-262", t + " Candidate duplicate: CON-243 (the same run_all.sh behaviour plus tier awareness); merge UNDECIDED (section 11.4.214(3)).", body=False)' '^FINDING DUP-HEAD CON-549 '
+  mutate_real "replay I1: CON-549 open while SAME-DEFECT of open CON-262" 1 'reopen("CON-549")' '^FINDING DUP-SAME-OPEN CON-549 '
+  mutate_real "UNDECIDED verdict without a candidate on CON-549" 1 \
+    'dupline("CON-549", "Duplicate check (section 11.4.214): UNDECIDED (no candidate named).")' '^FINDING DUP-UNDECIDED CON-549 UNDECIDED names no candidate id$'
+  mutate_real "CON-549 reopened with its obsolete_details row and no stale note" 1 'reopen("CON-549")' '^FINDING OBSOLETE-STALE CON-549 '
   mutate_real "replay I2: anchor 296 cited as an item" 1 \
-    't = desc("CON-332"); i = t.index("section 11.4.296"); setdesc("CON-332", t[:i] + "CON-296 (GitHub issues sync)" + t[i + len("section 11.4.296"):])' '^FINDING XREF-LABEL CON-332 CON-296 '
+    't = desc("CON-573"); i = t.index("section 11.4.296"); setdesc("CON-573", t[:i] + "CON-296 (GitHub issues sync)" + t[i + len("section 11.4.296"):])' '^FINDING XREF-LABEL CON-573 CON-296 '
   # round 3: the reviewer's data mutants DM1..DM16, DMC and DMN, rebuilt as snippets on the current
   # database (docs/qa/tracker_intake_2026_11_12_v4/README.md maps each one to the reviewer's DB diff)
-  mutate_real "round-3 DM1: a second Status line in the CON-310 body" 1 \
-    'b = must(body("CON-310"), "**Status:** Queued\n"); setbody("CON-310", b.replace("**Status:** Queued\n", "**Status:** Queued\n**Status:** Fixed (→ Fixed.md)\n"))' \
-    '^FINDING BODY-SYNC CON-310 body_md header key Status is written twice$'
-  mutate_real "round-3 DM2: Severity Low to Critical in the CON-310 body" 1 \
-    'b = must(body("CON-310"), "**Severity:** Low\n"); setbody("CON-310", b.replace("**Severity:** Low\n", "**Severity:** Critical\n"))' \
-    '^FINDING BODY-SYNC CON-310 body_md Severity line differs from its source$'
-  mutate_real "round-3 DM3: Type Task to Bug in the CON-310 body" 1 \
-    'b = must(body("CON-310"), "**Type:** Task\n"); setbody("CON-310", b.replace("**Type:** Task\n", "**Type:** Bug\n"))' \
-    '^FINDING BODY-SYNC CON-310 body_md Type line differs from its source$'
-  mutate_real "round-3 DM4: a key in the CON-336 reproduction_env column only" 1 \
-    'setcol("CON-336", "reproduction_env", get("CON-336", "reproduction_env") + " key " + KEY)' \
-    '^FINDING SECRET CON-336 aws-access-key-id on items\.reproduction_env$' '^FINDING BODY-SYNC CON-336 body_md Reproduction line differs from its source$'
-  mutate_real "round-3 DM4b: URL userinfo in the CON-336 red command, column and body (an engine update)" 1 \
-    'old = get("CON-336", "reproduction_red_cmd"); new = "git clone https://ci-user:" + "Zq9Lm4" + "Xp7Rt2Vb" + "@git.example.invalid/r.git"; setcol("CON-336", "reproduction_red_cmd", new); setbody("CON-336", must(body("CON-336"), old).replace(old, new))' \
-    '^FINDING SECRET CON-336 url-userinfo-password on body_md,items\.reproduction_red_cmd$'
-  mutate_real "round-3 DM5: a key on the CON-310 Created-By line (body only)" 1 \
-    'b = body("CON-310"); m = re.search(r"(?m)^\*\*Created-By:\*\* [^\n]*$", b); setbody("CON-310", b[:m.end()] + " " + KEY + b[m.end():])' \
-    '^FINDING BODY-SYNC CON-310 body_md Created-By line differs from its source$' '^FINDING SECRET CON-310 aws-access-key-id on body_md$'
-  mutate_real "round-3 DM6: a mktemp /tmp path in the CON-336 red command column only" 1 \
-    'setcol("CON-336", "reproduction_red_cmd", get("CON-336", "reproduction_red_cmd") + " > /tmp/tmp." + "k3Jx9QvT2a" + "/o.txt")' \
-    '^FINDING EPHEMERAL CON-336 tmp-path: /tmp/tmp\.k3Jx9QvT2a/o\.txt on items\.reproduction_red_cmd$' '^FINDING BODY-SYNC CON-336 body_md Reproduction line differs'
-  mutate_real "round-3 DM7: the CON-308 Obsolete-Details line removed" 1 \
-    'b = body("CON-308"); setbody("CON-308", re.sub(r"(?m)^\*\*Obsolete-Details:\*\*[^\n]*\n", "", b, count=1))' \
-    '^FINDING BODY-SYNC CON-308 body_md lacks the Obsolete-Details line its source gives$'
-  mutate_real "round-3 DM8: the CON-308 Obsolete-Details superseding id swapped" 1 \
-    'b = must(body("CON-308"), "Superseding-item: CON-262"); setbody("CON-308", b.replace("Superseding-item: CON-262", "Superseding-item: CON-243"))' \
-    '^FINDING BODY-SYNC CON-308 body_md Obsolete-Details line differs from its source$'
+  mutate_real "round-3 DM1: a second Status line in the CON-551 body" 1 \
+    'b = must(body("CON-551"), "**Status:** Queued\n"); setbody("CON-551", b.replace("**Status:** Queued\n", "**Status:** Queued\n**Status:** Fixed (→ Fixed.md)\n"))' \
+    '^FINDING BODY-SYNC CON-551 body_md header key Status is written twice$'
+  mutate_real "round-3 DM2: Severity Low to Critical in the CON-551 body" 1 \
+    'b = must(body("CON-551"), "**Severity:** Low\n"); setbody("CON-551", b.replace("**Severity:** Low\n", "**Severity:** Critical\n"))' \
+    '^FINDING BODY-SYNC CON-551 body_md Severity line differs from its source$'
+  mutate_real "round-3 DM3: Type Task to Bug in the CON-551 body" 1 \
+    'b = must(body("CON-551"), "**Type:** Task\n"); setbody("CON-551", b.replace("**Type:** Task\n", "**Type:** Bug\n"))' \
+    '^FINDING BODY-SYNC CON-551 body_md Type line differs from its source$'
+  mutate_real "round-3 DM4: a key in the CON-577 reproduction_env column only" 1 \
+    'setcol("CON-577", "reproduction_env", get("CON-577", "reproduction_env") + " key " + KEY)' \
+    '^FINDING SECRET CON-577 aws-access-key-id on items\.reproduction_env$' '^FINDING BODY-SYNC CON-577 body_md Reproduction line differs from its source$'
+  mutate_real "round-3 DM4b: URL userinfo in the CON-577 red command, column and body (an engine update)" 1 \
+    'old = get("CON-577", "reproduction_red_cmd"); new = "git clone https://ci-user:" + "Zq9Lm4" + "Xp7Rt2Vb" + "@git.example.invalid/r.git"; setcol("CON-577", "reproduction_red_cmd", new); setbody("CON-577", must(body("CON-577"), old).replace(old, new))' \
+    '^FINDING SECRET CON-577 url-userinfo-password on body_md,items\.reproduction_red_cmd$'
+  mutate_real "round-3 DM5: a key on the CON-551 Created-By line (body only)" 1 \
+    'b = body("CON-551"); m = re.search(r"(?m)^\*\*Created-By:\*\* [^\n]*$", b); setbody("CON-551", b[:m.end()] + " " + KEY + b[m.end():])' \
+    '^FINDING BODY-SYNC CON-551 body_md Created-By line differs from its source$' '^FINDING SECRET CON-551 aws-access-key-id on body_md$'
+  mutate_real "round-3 DM6: a mktemp /tmp path in the CON-577 red command column only" 1 \
+    'setcol("CON-577", "reproduction_red_cmd", get("CON-577", "reproduction_red_cmd") + " > /tmp/tmp." + "k3Jx9QvT2a" + "/o.txt")' \
+    '^FINDING EPHEMERAL CON-577 tmp-path: /tmp/tmp\.k3Jx9QvT2a/o\.txt on items\.reproduction_red_cmd$' '^FINDING BODY-SYNC CON-577 body_md Reproduction line differs'
+  mutate_real "round-3 DM7: the CON-549 Obsolete-Details line removed" 1 \
+    'b = body("CON-549"); setbody("CON-549", re.sub(r"(?m)^\*\*Obsolete-Details:\*\*[^\n]*\n", "", b, count=1))' \
+    '^FINDING BODY-SYNC CON-549 body_md lacks the Obsolete-Details line its source gives$'
+  mutate_real "round-3 DM8: the CON-549 Obsolete-Details superseding id swapped" 1 \
+    'b = must(body("CON-549"), "Superseding-item: CON-262"); setbody("CON-549", b.replace("Superseding-item: CON-262", "Superseding-item: CON-243"))' \
+    '^FINDING BODY-SYNC CON-549 body_md Obsolete-Details line differs from its source$'
   mutate_real "round-3 DM9: CON-243 reopened (row removed) with an UNDECIDED Duplicate check line" 1 \
     'reopen("CON-243", drop_od=True); setdesc("CON-243", desc("CON-243") + "\nDuplicate check (section 11.4.214): UNDECIDED; candidate duplicates CON-262 (run_all.sh exit 77).")' "$HEADS"
   mutate_real "round-3 DM10: CON-243 reopened; CON-262 names it a candidate (lower-case undecided)" 1 \
@@ -882,30 +902,30 @@ PY
   mutate_real "round-3 DM10c: CON-243 reopened, nothing else" 1 'reopen("CON-243", drop_od=True)' "$HEADS"
   mutate_real "round-3 DMC: CON-243 reopened; CON-262 names it with merge UNDECIDED" 1 \
     'reopen("CON-243", drop_od=True); setdesc("CON-262", desc("CON-262") + " Candidate duplicate: CON-243 (the same run_all.sh behaviour plus tier awareness); merge UNDECIDED (section 11.4.214(3)).", body=False)' "$HEADS"
-  mutate_real "round-3 DM11: U+2028 in the CON-310 title and heading" 1 \
-    't = get("CON-310", "title"); n2 = t + " injected second line"; setcol("CON-310", "title", n2); setbody("CON-310", must(body("CON-310"), "— " + t + "\n").replace("— " + t + "\n", "— " + n2 + "\n"))' \
-    '^FINDING CONTROL-CHAR CON-310 U\+2028 on title,body_md$'
-  mutate_real "round-3 DM11b: U+2028 instead of a newline in the CON-310 description" 1 \
-    't = desc("CON-310"); a = must(t, "classify or scope it.\n"); setdesc("CON-310", t.replace("classify or scope it.\n", "classify or scope it. "))' \
-    '^FINDING CONTROL-CHAR CON-310 U\+2028 on description,body_md$'
-  mutate_real "round-3 DM12: a NUL in the CON-310 description" 1 \
-    'setdesc("CON-310", desc("CON-310") + "\x00hidden")' '^FINDING CONTROL-CHAR CON-310 U\+0000 on description,body_md$'
-  mutate_real "round-3 DM13: the CON-310 body_md stored as a BLOB" 3 \
-    'setbody("CON-310", body("CON-310").encode())' '^BLIND: a BLOB value in items\.body_md \(row CON-310\)$'
-  mutate_real "round-3 DM13b: the CON-310 description stored as a BLOB" 3 \
-    'setcol("CON-310", "description", desc("CON-310").encode())' '^BLIND: a BLOB value in items\.description \(row CON-310\)$'
-  mutate_real "round-3 DM14: the CON-336 Investigation line names another state" 1 \
-    'b = must(body("CON-336"), "**Investigation:** in-progress"); setbody("CON-336", b.replace("**Investigation:** in-progress", "**Investigation:** root-cause-found-with-evidence"))' \
-    '^FINDING BODY-SYNC CON-336 body_md Investigation line differs from its source$'
-  mutate_real "round-3 DM15: an Obsolete-Details line in the body of open CON-321" 1 \
-    'b = body("CON-321"); m = re.search(r"(?m)^\*\*Created-By:\*\* [^\n]*\n", b); setbody("CON-321", b[:m.end()] + "**Obsolete-Details:** duplicate-of CON-001\n" + b[m.end():])' \
-    '^FINDING BODY-SYNC CON-321 body_md has an Obsolete-Details line while its source gives none$'
-  mutate_real "round-3 DM16: the CON-321 heading names CON-320" 1 \
-    'setbody("CON-321", must(body("CON-321"), "## CON-321 — ").replace("## CON-321 — ", "## CON-320 — "))' \
-    '^FINDING BODY-SYNC CON-321 body_md heading disagrees with the id or title column$'
-  mutate_real "round-3 DMN: a key appended to the CON-333 description (control of DM5)" 1 \
-    'setdesc("CON-333", desc("CON-333") + "\nkey " + KEY)' '^FINDING SECRET CON-333 aws-access-key-id on description,body_md$'
+  mutate_real "round-3 DM11: U+2028 in the CON-551 title and heading" 1 \
+    't = get("CON-551", "title"); n2 = t + " injected second line"; setcol("CON-551", "title", n2); setbody("CON-551", must(body("CON-551"), "— " + t + "\n").replace("— " + t + "\n", "— " + n2 + "\n"))' \
+    '^FINDING CONTROL-CHAR CON-551 U\+2028 on title,body_md$'
+  mutate_real "round-3 DM11b: U+2028 instead of a newline in the CON-551 description" 1 \
+    't = desc("CON-551"); a = must(t, "classify or scope it.\n"); setdesc("CON-551", t.replace("classify or scope it.\n", "classify or scope it. "))' \
+    '^FINDING CONTROL-CHAR CON-551 U\+2028 on description,body_md$'
+  mutate_real "round-3 DM12: a NUL in the CON-551 description" 1 \
+    'setdesc("CON-551", desc("CON-551") + "\x00hidden")' '^FINDING CONTROL-CHAR CON-551 U\+0000 on description,body_md$'
+  mutate_real "round-3 DM13: the CON-551 body_md stored as a BLOB" 3 \
+    'setbody("CON-551", body("CON-551").encode())' '^BLIND: a BLOB value in items\.body_md \(row CON-551\)$'
+  mutate_real "round-3 DM13b: the CON-551 description stored as a BLOB" 3 \
+    'setcol("CON-551", "description", desc("CON-551").encode())' '^BLIND: a BLOB value in items\.description \(row CON-551\)$'
+  mutate_real "round-3 DM14: the CON-577 Investigation line names another state" 1 \
+    'b = must(body("CON-577"), "**Investigation:** in-progress"); setbody("CON-577", b.replace("**Investigation:** in-progress", "**Investigation:** root-cause-found-with-evidence"))' \
+    '^FINDING BODY-SYNC CON-577 body_md Investigation line differs from its source$'
+  mutate_real "round-3 DM15: an Obsolete-Details line in the body of open CON-562" 1 \
+    'b = body("CON-562"); m = re.search(r"(?m)^\*\*Created-By:\*\* [^\n]*\n", b); setbody("CON-562", b[:m.end()] + "**Obsolete-Details:** duplicate-of CON-001\n" + b[m.end():])' \
+    '^FINDING BODY-SYNC CON-562 body_md has an Obsolete-Details line while its source gives none$'
+  mutate_real "round-3 DM16: the CON-562 heading names CON-561" 1 \
+    'setbody("CON-562", must(body("CON-562"), "## CON-562 — ").replace("## CON-562 — ", "## CON-561 — "))' \
+    '^FINDING BODY-SYNC CON-562 body_md heading disagrees with the id or title column$'
+  mutate_real "round-3 DMN: a key appended to the CON-574 description (control of DM5)" 1 \
+    'setdesc("CON-574", desc("CON-574") + "\nkey " + KEY)' '^FINDING SECRET CON-574 aws-access-key-id on description,body_md$'
 fi
 
-echo "RESULT: pass=$pass fail=$fail"
+echo "RESULT: pass=$pass fail=$fail skip=$skip"
 [ "$fail" = 0 ]
