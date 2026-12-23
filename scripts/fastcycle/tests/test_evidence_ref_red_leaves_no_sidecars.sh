@@ -12,10 +12,15 @@ if [ -e "$DB-shm" ] || [ -e "$DB-wal" ]; then echo "SKIP: sidecars already prese
 fail=0
 bash "$SUT" >/dev/null 2>&1
 if [ -e "$DB-shm" ] || [ -e "$DB-wal" ]; then echo "FAIL the unmodified test left a sidecar"; rm -f "$DB-shm" "$DB-wal"; fail=1; else echo "ok   the unmodified test leaves no sidecar"; fi
+# The mutant runs against a scratch COPY of the database, so its sidecars cannot disturb a concurrent run in the real checkout.
+SCR=$(mktemp -d "${TMPDIR:-/tmp}/er_red_sc.XXXXXX") || exit 1
+: "${SCR:?}"; . "$ROOT/scripts/lib/safe_rm.sh" || exit 1
+cp "$DB" "$SCR/w.db"
 MUT="$HERE/.mut_evidence_ref_$$.sh"
-sed 's|"${DBCOPY:-$DB}"|"$DB"|' "$SUT" > "$MUT"
-cmp -s "$SUT" "$MUT" && { echo "FAIL stale mutant: the replacement matched nothing"; rm -f "$MUT"; exit 1; }
+sed -e 's|"${DBCOPY:-$DB}"|"$DB"|' -e "s|^DB=\"\$ROOT/docs/workable_items.db\"|DB=\"$SCR/w.db\"|" "$SUT" > "$MUT"
+cmp -s "$SUT" "$MUT" && { echo "FAIL stale mutant: the replacement matched nothing"; rm -f "$MUT"; TMPDIR="$(dirname "$SCR")" safe_rm_rf "$SCR"; exit 1; }
+grep -q "$SCR/w.db" "$MUT" || { echo "FAIL stale mutant: the scratch DB redirect matched nothing"; rm -f "$MUT"; TMPDIR="$(dirname "$SCR")" safe_rm_rf "$SCR"; exit 1; }
 bash "$MUT" >/dev/null 2>&1
-if [ -e "$DB-shm" ] || [ -e "$DB-wal" ]; then echo "ok   mutant (queries the live DB) leaves a sidecar: the test can fail"; else echo "FAIL mutant did not leave a sidecar: this test cannot discriminate"; fail=1; fi
-rm -f "$MUT" "$DB-shm" "$DB-wal"
+if [ -e "$SCR/w.db-shm" ] || [ -e "$SCR/w.db-wal" ]; then echo "ok   mutant (queries the live DB) leaves a sidecar: the test can fail"; else echo "FAIL mutant did not leave a sidecar: this test cannot discriminate"; fail=1; fi
+rm -f "$MUT"; TMPDIR="$(dirname "$SCR")" safe_rm_rf "$SCR"
 exit "$fail"
