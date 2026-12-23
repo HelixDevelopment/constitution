@@ -285,6 +285,10 @@ def cli_cases(tmp):
     os.makedirs(root)
     db = make_fixture(root)
     env = {k: v for k, v in os.environ.items() if not k.startswith("TP_")}
+    # The scratch root must not lie under the HOME the renderer redacts: the full-suite runner puts TMPDIR under
+    # HOME, and redaction rule 2 then leaves the path tail (with ACCT) after "<HOME>" by design. A HOME that is
+    # not an ancestor of the root keeps this case about rule 3 (any other absolute path), which it tests.
+    env["HOME"] = "/nonexistent-home-for-cli-case"
 
     def run(*args):
         r = subprocess.run([sys.executable, "-I", MODULE] + list(args), capture_output=True, text=True, env=env)
