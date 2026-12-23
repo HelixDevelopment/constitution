@@ -1,0 +1,2 @@
+rt_sigprocmask(SIG_BLOCK, ~[], [], 8)   = 0
+wait4(-1, 0x7ffc0, WNOHANG, NULL) = -1 ECHILD (No child processes)
