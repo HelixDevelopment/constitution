@@ -32,7 +32,7 @@ process.on("exit", () => { if (path.basename(work).startsWith("pi-constitution-m
 // Each mutation is [name, [[from, to], ...]]; every edit must match exactly once.
 // Suites run in order (detect.test.mjs, root_resolution.test.mjs,
 // root_resolution_differential.test.mjs) until one kills the mutant: exit non-zero with
-// at least one FAIL line. A suite that hits the 300 s timeout records TIMEOUT/<code> as a
+// at least one FAIL line. A suite that hits its timeout (300 s; 600 s for the differential suite) records TIMEOUT/<code> as a
 // FAIL line and its exit status is null (non-zero), so a mutant that hangs a suite counts
 // as killed (the hang is the detected defect). The control run must finish all three
 // suites inside the timeout or the run aborts, so a timeout never counts for the control.
@@ -225,7 +225,7 @@ function runOne(testPath, srcPath) {
   const r = spawnSync(process.execPath, [testPath], {
     env: { ...process.env, HOME: emptyHome, PI_CONSTITUTION_SRC: srcPath, PI_CONSTITUTION_TEST_CHILD: "1" /* detect.test.mjs and root_resolution.test.mjs re-run themselves; skipped here so mutants are not "killed" by a recursive failure */, TMPDIR: work, PI_CONSTITUTION_TEST_TMP: work },
     encoding: "utf8",
-    timeout: 300000,
+    timeout: path.basename(testPath) === "root_resolution_differential.test.mjs" ? 600000 : 300000, // the differential suite alone takes ~380 s on a loaded host (manifest note), so 300 s timed out its control run
   })
   const failed = (r.stdout || "").split("\n").filter((l) => l.startsWith("FAIL ")).map((l) => l.split(" ")[1])
   if (r.error) failed.push(`TIMEOUT/${r.error.code}`)
