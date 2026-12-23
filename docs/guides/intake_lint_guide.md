@@ -220,6 +220,18 @@ fixture rows of `tests/workable_items/secret_shape_fixtures_r11.py`, run by
   the same module's mutants (`CANON_MUTANTS`, through `LEAK_SCAN_CANON`). The counts are in the round-11
   evidence pack.
 
+- Re-anchoring (CON-PENDING-INTAKE-LINT-ANCHORS): after `intake_lint.py` was reformatted, 71 of the 296 mutants
+  no longer matched exactly once and were re-anchored with the same meaning (the mutation was replayed on the
+  pre-format source, both were formatted, and the one resulting hunk became the new text). The harness now
+  compiles every mutated copy (a mutant that does not parse is a failure, never a kill), requires a kill to
+  come from a failing suite case (`FAIL` line), and runs two no-op controls (a comment added to the lint and
+  to the canon) that must NOT be killed.
+- The suite's real-database section lints the tracker-intake batch (CON-540..CON-584, 45 items, re-minted
+  from CON-299..CON-344). It needs the authored descriptions; when the database does not hold them
+  (`tracker_data_damaged`, owner `CON-PENDING-MD-TO-DB-DESCRIPTION-OVERWRITE`) the section prints a
+  `SKIP` line and is not counted as a pass. `INTAKE_LINT_REAL_DB` and `INTAKE_LINT_REAL_RENDERED` run it
+  on a database copy and its rendered documents instead.
+
 ## Honest boundary
 
 Evidence class gate-logic only (§11.4.289): the lint proves its decisions on the text it reads. It
