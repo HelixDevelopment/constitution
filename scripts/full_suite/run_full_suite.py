@@ -4624,8 +4624,19 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
         if k in os.environ:
             env[k] = os.environ[k]
     tmp = os.path.join(home, "tmp")
-    for sub in ("tmp", ".config", ".cache", ".local/share", ".local/state"):
-        os.makedirs(os.path.join(home, sub), exist_ok=True)
+    # Private unit roots: every directory of the unit's HOME/TMPDIR chain is created 0700 whatever umask the runner
+    # was started under (a 0002 umask made the chain 0775 and the owner-only-chain checks of the review_record family
+    # refuse; triage batch B1). The mode is applied with chmod too because makedirs applies it under the umask only.
+    old_umask = os.umask(0o077)
+    try:
+        os.makedirs(home, mode=0o700, exist_ok=True)
+        os.chmod(home, 0o700)
+        for sub in ("tmp", ".config", ".cache", ".local", ".local/share", ".local/state"):
+            d = os.path.join(home, sub)
+            os.makedirs(d, mode=0o700, exist_ok=True)
+            os.chmod(d, 0o700)
+    finally:
+        os.umask(old_umask)
     env.update(
         {
             "HOME": home,
@@ -4740,6 +4751,18 @@ def go_test_needs_network(rc, text, complete, env, vendored):
     return sorted(names)
 
 
+def unit_child_setup():
+    """Runs in the forked unit process before exec. A unit gets a deterministic process state whatever the runner
+    inherited: umask 077 (units create owner-only files) and SIGHUP / SIGINT / SIGQUIT / SIGXFSZ / SIGPIPE back at their
+    default action and an empty blocked-signal mask. A runner started under `nohup` or as a background job (`&`) has SIGHUP / SIGINT ignored, and an ignored
+    disposition survives exec, so units that test signal handling (test_check_deps, test_run_all) failed only because
+    of how the runner was launched (triage batch B1). Only async-signal-safe calls; the runner has no threads."""
+    os.umask(0o077)
+    for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE):
+        signal.signal(sig, signal.SIG_DFL)
+    signal.pthread_sigmask(signal.SIG_SETMASK, ())  # an inherited blocked-signal mask survives exec too
+
+
 def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
     """Run one unit; stream its output into `log` up to `cap` bytes. Returns
     (rc, timed_out, secs, leaked, env_names, tail_text, overflow, log_sha256, go_env), where go_env holds the
@@ -4763,6 +4786,7 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         start_new_session=True,
+        preexec_fn=unit_child_setup,  # preexec-ok: no threads in the runner; umask + default signal dispositions
     )
     pgid = proc.pid
     fd = proc.stdout.fileno()
@@ -5256,7 +5280,7 @@ def known_options():
     import inspect
 
     src = inspect.getsource(main)
-    return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))
+    return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))  # io: not-gov (splits an in-memory source string, reads no file)
 
 
 def main(argv):
