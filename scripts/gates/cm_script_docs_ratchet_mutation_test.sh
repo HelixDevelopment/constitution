@@ -376,6 +376,22 @@ mk_bare_script "${ROOT}/scripts/beta/.mut_residue_$$.sh"
 expect_rc "T${case_no} FALSE-POSITIVE GUARD (dot-prefixed residue excluded by the E5 fence)" 0
 rm -f "${ROOT}/scripts/beta/.mut_residue_$$.sh"
 
+# ── T19: header block after the CON-653 git-env scrub line is still a header ─
+# ~235 scripts carry a generated one-line `for _ge_v in GIT_DIR ...; done` guard between the
+# shebang and the documentation block. It is code, but it must not end the header search: a
+# detector that stops at it reads every such documented script as undocumented (false-positive
+# debt, §11.4.201(1)). Golden-good has ZERO headroom, so a miscounted script FAILs the gate.
+next_case
+build_golden_good
+{
+    echo '#!/usr/bin/env bash'
+    echo 'for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic'
+    sed 1d "${ROOT}/scripts/alpha/documented_tool.sh"
+} > "${ROOT}/scripts/alpha/scrubbed_doc.sh"
+chmod +x "${ROOT}/scripts/alpha/scrubbed_doc.sh"
+mk_guide "${ROOT}/docs/scripts/scrubbed_doc.md"
+expect_rc "T${case_no} FALSE-POSITIVE GUARD (documented script with the git-env scrub line is documented)" 0
+
 # ── Verdict ─────────────────────────────────────────────────────────────────
 if [ "$fails" -ne 0 ]; then
     echo "MUTATION-TEST: FAIL — ${fails} of ${case_no} sub-case(s) misbehaved; the ratchet is decoration or broken (§1.1)"
