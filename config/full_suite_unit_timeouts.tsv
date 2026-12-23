@@ -1,0 +1,22 @@
+# config/full_suite_unit_timeouts.tsv -- declared per-unit timeouts for scripts/run_full_suite.sh (section 11.4.40).
+# The runner has ONE global --timeout (default 900 s; run_all.sh and Go units 2x). A unit that is slow but healthy
+# gets a larger timer here instead of a larger global one, so a hung ordinary unit is still stopped at the default.
+# Columns (TAB): path  seconds  evidence
+#   path      a manifest row of class entry (a member or fixture is never run as a unit: refused by --verify-manifest)
+#   seconds   positive integer, at most 86400. The effective timer is max(default for the unit, seconds): the table
+#             only raises a timer, never lowers it. A row with a bad value, a duplicate path or a path that is not
+#             an entry row makes the runner refuse (exit 3), so a stale row cannot silently stop applying.
+#   evidence  non-empty: the measurement behind the value, as "<observed wall time> ; <source>; value = observed x ~1.5"
+#             (or the stated reason a measurement is not yet possible). Re-measure and re-set a row when its unit changes.
+# Sources: PS3 = /mnt/DATA7TB/claude-tmp/reviews/probe_slow3/report.md (detached clone at 2fca6975, nice 15, load < 13);
+# RT1 = /mnt/DATA7TB/claude-tmp/reviews/rtfix1/report2.md and run3.log; RT5 = /mnt/DATA7TB/claude-tmp/reviews/rtfix5/report.md;
+# SW = /mnt/DATA7TB/claude-tmp/reviews/sweep{1..4}/results.tsv and /mnt/DATA7TB/helix-work/release/retest2.log (TIMEOUT rows).
+docs/qa/third_party_register_2026_12_07/tools/checker_mutations.py	2400	559 s unloaded (RT1 run3.log) but TIMEOUT at 900 s in the loaded full run (SW retest2.log row 2); planned >= 2400 s in RT1 report2.md
+scripts/gates/cm_gate_env_reads_allowlisted_mutation_test.sh	6500	4339 s, exit 0, kills every mutant (PS3); x 1.5 = 6509
+scripts/gates/cm_host_limits_derived_mutation_test.sh	6600	4407 s, exit 0, 0 survived (PS3); x 1.5 = 6610
+scripts/gates/cm_exported_doc_visually_validated_mutation_test.sh	2800	1858 s, exit 0, 231/231 green (PS3); x 1.5 = 2787
+scripts/workable-items/mutation/created_at_mutation_runner.py	6000	not yet measured to completion: a direct run ended rc=124 at 3000 s (RT5 report.md row 767); value is a stated upper bound, not x 1.5; green is UNCONFIRMED
+scripts/workable-items/mutation/created_at_r2_mutation_shard_0of4.sh	2400	TIMEOUT at 900 s (SW sweep3 row 768); sibling shard 3of4 took 657.8 s (SW row 771); value is a stated bound, re-measure
+scripts/workable-items/mutation/created_at_r2_mutation_shard_1of4.sh	2400	TIMEOUT at 900 s (SW sweep3 row 769); sibling shard 3of4 took 657.8 s (SW row 771); value is a stated bound, re-measure
+scripts/workable-items/mutation/created_at_r2_mutation_shard_2of4.sh	2400	TIMEOUT at 900 s (SW sweep3 row 770); sibling shard 3of4 took 657.8 s (SW row 771); value is a stated bound, re-measure
+scripts/workable-items/mutation/created_at_r2_mutation_shard_3of4.sh	1500	657.8 s (SW sweep3 row 771, rc_3 in that run); x 1.5 = 987, rounded up for load

@@ -11,6 +11,7 @@
 | Excluded lock | `config/full_suite_excluded.lock` |
 | Operator roster | `config/full_suite_operators.roster` (one operator, by operator decision of 2026-11-04: the operator's git identity) |
 | Known failures | `config/full_suite_known_failures.tsv` |
+| Unit timeouts | `config/full_suite_unit_timeouts.tsv` |
 | Self-test | `bash tests/test_run_full_suite.sh`; paired mutations `bash tests/test_run_full_suite_mutations.sh` |
 
 ## Table of contents
@@ -225,6 +226,8 @@ Each unit runs as `nice -n 15 ionice -c3 <runner> <path> [args]` in its own sess
 After a unit ends (on timeout: SIGTERM to its process group, SIGKILL after 10 s; the group id is checked to be an integer greater than 1 and not the runner's own group, §11.4.263), every own-uid process whose environment still holds the token is killed and counted as leaked.
 
 ## Known failures
+
+`config/full_suite_unit_timeouts.tsv` declares a larger per-unit timer for a healthy unit that is slower than `--timeout` (CON-PENDING-MANIFEST-PER-ROW-TIMEOUT). Columns (TAB): path, seconds, evidence. The path must be a manifest row of class `entry`; seconds is a positive integer of at most 86400; evidence names the measurement (observed wall time, source file, value about 1.5 times the observation). The effective timer of a unit is `max(default, seconds)`, where the default is `--timeout` (2x for `run_all.sh` and Go units): the table only raises a timer, so a unit with no row keeps the default and a low `--timeout` cannot shorten a declared row. A malformed row, a duplicate path or a path that is not an entry row is refused by `--verify-manifest` and by a run (exit 3, `MANIFEST-MISMATCH`), so a stale row cannot silently stop applying; the file may be absent (no overrides). The `timeout` recorded for each unit in the results is the effective timer. A row is a measured budget, not an exemption: the unit still has to pass, and a unit that exceeds even its declared timer is `TIMEOUT` as before.
 
 `config/full_suite_known_failures.tsv` lists OPEN failures only: path, signature (a literal substring of the unit log, or `reason:<code>`), tracked id, note. A failure is KNOWN only on an exact path match AND a matching signature. KNOWN is recomputed at every report from the CURRENT table and the unit log, and only when the log still has the sha256 recorded when it was written; an edited log is never matched. At this revision the table has two rows, `tests/gates/test_gate_env_census_jq_regions.sh` and `tests/gates/test_gate_env_census_closure.sh`, each with signature `reason:rc_3+tracked` and tracked as CON-047 (exit 3 means no FAIL and only the KNOWN-FAIL cases pinned to CON-047, and the unit log must name `[tracked CON-047]` and no other tracked id; exit 1 still fails the run). Every other failure fails the run. A run whose only failures are KNOWN ends `PASS-FULL-WITH-KNOWN` (exit 7), never `PASS-FULL`.
 

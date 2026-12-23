@@ -1822,6 +1822,8 @@ EXCL_RATCHET = (
     "full_suite_excluded_ratchet_baseline.txt"  # monotone-decreasing ceiling (R-05)
 )
 ROSTER = "full_suite_operators.roster"
+UNIT_TIMEOUTS = "full_suite_unit_timeouts.tsv"
+UNIT_TIMEOUT_MAX = 86400
 WHO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,79}$")
 # A tracked-item id (§11.4.54 shape): a project key, then dash-separated groups ending in a number —
 # CON-118, ATM-1117, R20-669, OWED-GATE-191. The grammar is decidable; whether the id NAMES a real item is
@@ -4916,6 +4918,59 @@ def file_digest(p):
         return None
 
 
+def read_unit_timeouts(path, rows):
+    """The declared per-unit timeout table (CON-PENDING-MANIFEST-PER-ROW-TIMEOUT). Returns ({path: seconds}, problems).
+    Columns (TAB): path, seconds, evidence. `path` must be a manifest row of class entry (a member or fixture is not run
+    as a unit, so a timeout for it would never apply); `seconds` is a positive integer of at most UNIT_TIMEOUT_MAX;
+    `evidence` is a non-empty free-text pointer to the measurement. An absent file means no override (every unit keeps the
+    --timeout default); a malformed, duplicate or unknown-path row is a problem, never skipped, so a stale row cannot
+    silently stop applying."""
+    table, probs = {}, []
+    if not os.path.isfile(path):
+        return table, probs
+    entries = {r[0] for r in rows if r[2] == "entry"}
+    try:
+        lines = gov_lines(path)
+    except GovLineError as e:
+        return table, [f"unit-timeouts: {e}"]
+    for n, line in lines:
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) != 3 or not c[0] or not c[2].strip():
+            probs.append(
+                f"unit-timeouts line {n}: want 3 TAB columns path, seconds, evidence (all non-empty)"
+            )
+            continue
+        if not re.match(r"^[1-9][0-9]{0,5}$", c[1]) or int(c[1]) > UNIT_TIMEOUT_MAX:
+            probs.append(
+                f"unit-timeouts line {n}: bad seconds {c[1]!r} (positive integer, at most {UNIT_TIMEOUT_MAX})"
+            )
+            continue
+        if c[0] in table:
+            probs.append(f"unit-timeouts line {n}: duplicate path {c[0]}")
+            continue
+        if c[0] not in entries:
+            probs.append(
+                f"unit-timeouts line {n}: {c[0]} is not a manifest row of class entry"
+            )
+            continue
+        table[c[0]] = int(c[1])
+    return table, probs
+
+
+def unit_timeout(u, tmo, table):
+    """The per-unit timer: the default (run_all and Go units 2x) unless the declared table gives this unit's path a
+    larger value. The table only RAISES the default, never lowers it, so a low --timeout cannot shorten a unit below
+    what was measured and a row cannot make a unit more fragile."""
+    t = (
+        tmo * 2
+        if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")
+        else tmo
+    )
+    return max(t, table.get(u["path"], 0))
+
+
 def load_known(path):
     rows = []
     if not os.path.isfile(path):
@@ -5272,6 +5327,10 @@ def main(argv):
         )
         eprobs = excl_check(lock_path, rows)
     probs = probs + eprobs
+    unit_tmo, tprobs = read_unit_timeouts(
+        os.path.join(os.path.dirname(manifest), UNIT_TIMEOUTS), rows
+    )
+    probs = probs + tprobs
     if verify_only and not probs:
         # review r4 K9: the pre-flight answer is the run's answer; plan() refuses two units with one key or one display
         # id, so verify asks it too, in both modes
@@ -5506,11 +5565,7 @@ def main(argv):
                 id_changed = "before unit {}: {}".format(u["id"], ident_diff(qid0, qid))
                 out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
                 break
-            t = (
-                tmo * 2
-                if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")
-                else tmo
-            )
+            t = unit_timeout(u, tmo, unit_tmo)
             u["tmo"] = t
             logrel = f"logs/{len(res.recs):06d}.log"
             rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = (
