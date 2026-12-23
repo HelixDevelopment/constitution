@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-23T18:15:21Z |
 | Status | active |
 
 ## Table of contents
@@ -95,3 +95,7 @@ so `$` must not expand.
 - `docs/scripts/test_precheck_pack_build_red.sh` — the pack builder's guards, where the shellcheck check was
   scoped to the batch's own changed files.
 - `docs/scripts/precheck_common.md` — shared precheck conventions.
+
+## Revision note (2026-12-23)
+
+The M13 and MD5 mutation needles were re-anchored to the current `precheck_pack_run.py` text (`"SC{}".format(...)` and `data.removeprefix(_BOM)`); each mutant was observed to flip its verdict.

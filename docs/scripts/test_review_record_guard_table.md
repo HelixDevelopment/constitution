@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-23T18:15:21Z |
 | Status | active |
 
 ## Table of contents
@@ -84,3 +84,7 @@ suite exists to prevent.
 - `test_review_record_gate_authority_mutations.sh` / `test_review_record_subclause_cases.sh` — the two
   sources M3's data-guard bindings and M4's kill evidence point at.
 - `lib/review_record_guard_analyzer.py` — the analyzer that defines the guarded set.
+
+## Revision note (2026-12-23)
+
+The two `if binding is None` type-narrowing checks in `review_record.py` carry `# not-a-guard:` tags with their reason, and the kill ledger was regenerated with `sweep_review_record_subclauses.sh --out`.

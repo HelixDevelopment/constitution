@@ -76,6 +76,11 @@ export CM_ANCHOR_BLOCK_SCAN="$REAL_SCAN"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/cm_anchor_block_mut.XXXXXX")" || exit 2
 trap 'rm -rf -- "${TMP:?}"' EXIT
 PASS=0; FAIL=0
+# scratch mirror of the layout the gate resolves its siblings from (HERE/lib extractor, HERE/../lib guard lib)
+mkdir -p "$TMP/gates/lib" "$TMP/lib"
+cp -- "$REAL_SCAN" "$TMP/gates/lib/anchor_block_scan.py" || exit 2
+[ -r "$HERE/../lib/gate_env_override.sh" ] || { echo "BLIND: guard lib missing at $HERE/../lib/gate_env_override.sh" >&2; exit 2; }
+cp -- "$HERE/../lib/gate_env_override.sh" "$TMP/lib/gate_env_override.sh" || exit 2
 ok()  { PASS=$((PASS + 1)); echo "PASS: $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "FAIL: $1"; }
 
@@ -170,7 +175,11 @@ expect() {
     local id="$1" want="$2" mode="$3" gate="$4" d out rc
     d="$TMP/case_${id}_$(basename "$gate" .sh)"
     fixture "$d" "$mode"
-    out="$(CM_ANCHOR_BLOCK_SCAN="$REAL_SCAN" bash "$gate" --root "$d" --quiet 2>&1)"; rc=$?
+    # A mutant sits in a scratch layout that mirrors the repo ($TMP/gates + $TMP/lib), so the gate's own
+    # self-relative lookups (guard lib, trusted extractor) resolve to byte-identical copies of the sanctioned
+    # files; the extractor passed in is the one trusted next to THAT gate (the real one for the real gate).
+    local scan="$REAL_SCAN"; [ "$(dirname "$gate")" = "$HERE" ] || scan="$(dirname "$gate")/lib/anchor_block_scan.py"
+    out="$(CM_ANCHOR_BLOCK_SCAN="$scan" bash "$gate" --root "$d" --quiet 2>&1)"; rc=$?
     if [ "$rc" -eq "$want" ]; then
         ok "${id} $(basename "$gate") -> exit $rc as expected"
     else
@@ -195,7 +204,7 @@ run_cases "$GATE"
 echo "== paired mutations =="
 mutate() { # mutate <name> <old> <new>
     local name="$1" old="$2" new="$3" m
-    m="$TMP/mut_${name}.sh"
+    m="$TMP/gates/mut_${name}.sh"
     if ! python3 - "$GATE" "$m" "$old" "$new" <<'PY'
 import sys
 src, dst, old, new = sys.argv[1:5]

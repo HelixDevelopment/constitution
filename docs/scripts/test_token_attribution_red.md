@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-23T18:15:21Z |
 | Status | active |
 
 ## Table of contents
@@ -96,3 +96,7 @@ one command is run, because other hooks on the same matcher make a broader asser
 - `test_token_stability_red.sh` — the double-run ±10 % stability suite for the same measurement pipeline.
 - `test_shipped_workable_items_us3_red.sh` — the other suite that pins a shipped-artifact (not source)
   behaviour of the workable-items tooling.
+
+## Revision note (2026-12-23)
+
+The G1 and G2 mutation anchors were re-anchored to the current text of `transcript_ingest.py` (its `.format` and f-string forms). The G1 mutant now lives in a scratch tree five directories deep, because the module reads `Path(__file__).resolve().parents[4]` at import; a flat copy used to die with `IndexError` before reaching the mutated line, and the old "non-zero exit" needle counted that as the crash it was meant to prove.
