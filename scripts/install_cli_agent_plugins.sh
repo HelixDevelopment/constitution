@@ -232,8 +232,9 @@ link_skills() {
   fi
 
   # Reap OUR dangling skill links only (a removed skill must not leave a broken link behind): a dangling link
-  # whose fully-resolved target lies under THIS constitution's skills dir. A user's own dangling link, whatever
-  # its text, is never touched. Reaping is a delete, not a link write, so it does not conflict with the link
+  # whose fully-resolved target lies under THIS constitution's skills dir. A user's own dangling link is kept unless its
+  # fully-resolved target lies under our skills dir (the same predicate as before CON-655: a user-named dangling alias
+  # pointing into our skills dir IS reaped). Reaping is a delete, not a link write, so it does not conflict with the link
   # authority (CON-655 moved the WRITING of these links there and dropped this reap by accident; its ownership
   # test, tests/constitution_cmd/test_install_cli_agent_plugins_ownership.sh, pins it).
   local stale

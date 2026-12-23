@@ -51,6 +51,17 @@ inst "$p"
 ck "own dangling command link reaped" "[ ! -L '$p/.gemini/commands/zz_removed.toml' ]"
 ck "own dangling skill link reaped" "[ ! -L '$p/.claude/skills/zz_removed_skill' ]"
 ck "user dangling still kept after 2nd run" "[ -L '$p/prompts/my_dangling.md' ] && [ -L '$p/.claude/skills/foo' ]"
+# B4 (reap must be dangling-only AND ownership-bound): a LIVE user alias into our skills dir, a LIVE foreign link and a
+# dangling link whose target only shares our path as a string prefix must all survive a run. Kills a reap that drops
+# the "dangling" test (it would delete live links) or loosens the ownership test (sibling prefix).
+mkdir -p "$p/real_x"; echo keep > "$p/real_x/f"
+ln -s "$here/skills/constitution" "$p/.claude/skills/user_live_alias"
+ln -s "$p/real_x" "$p/.claude/skills/live_foreign"
+ln -s "${here}_other/skills/zz" "$p/.claude/skills/sib_prefix"
+inst "$p"
+ck "B4 live user alias into our skills kept" "[ -L '$p/.claude/skills/user_live_alias' ] && [ \"\$(readlink '$p/.claude/skills/user_live_alias')\" = '$here/skills/constitution' ]"
+ck "B4 live foreign link kept" "[ \"\$(readlink '$p/.claude/skills/live_foreign')\" = '$p/real_x' ] && [ -f '$p/real_x/f' ]"
+ck "B4 sibling-prefix dangling link kept" "[ \"\$(readlink '$p/.claude/skills/sib_prefix')\" = '${here}_other/skills/zz' ]"
 
 # B3 every target dir symlinked outside the project: nothing written outside
 for d in .gemini .qwen prompts .claude; do

@@ -4560,6 +4560,10 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
         env["GOMODCACHE"] = gomodcache
     if gocache and runner != "go-test":
         env["GOCACHE"] = gocache
+    if runner != "go-test" and (gomodcache or gocache):
+        # A non-Go unit that now sees the host caches must not be able to WRITE a download into them: with no
+        # network proxy the `go` it drives can only use what is already cached (review F2 of PR 111).
+        env["GOPROXY"] = "off"
     return env
 
 
