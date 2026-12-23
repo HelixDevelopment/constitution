@@ -573,6 +573,63 @@ def _anchor(src, anc):
     return [(st[i][1], st[i + len(a) - 1][2]) for i in range(len(st) - len(a) + 1) if [x[0] for x in st[i:i + len(a)]] == a]
 
 
+# Review F1: the token matcher cannot splice a replacement that carries its own parentheses (it ignores the source's), so the nine
+# mutants below are anchored by EXACT text of the formatted census; every mutated source is compile()d in the loop, and a
+# SyntaxError is reported as `bad`, never as a kill.
+_RET = """    return (
+        comment_line
+        and o >= 0x80
+        and unicodedata.category(ch)[0] in "LMNPS"
+        and not ch.isspace()
+    )"""
+_ISET = """_GE_ATTR = set(
+    "lucin"
+)"""
+_IEXPR = """    i = (
+        1
+        if (
+            body
+            and isinstance(body[0], ast.Expr)
+            and isinstance(body[0].value, ast.Constant)
+            and isinstance(body[0].value.value, str)
+        )
+        else 0
+    )"""
+_FN = """fn_capable = (
+                    "f" in u_letters or "v" not in u_letters
+                )"""
+_EXACT = {
+ "GE-mut-attr-nameref-only": (_ISET, '_GE_ATTR = set("n")'),
+ "RVM1-attr-set-luc": (_ISET, '_GE_ATTR = set("luc")'),
+ "GE-mut-RM3-any-expr-first": (_IEXPR, "    i = 1 if (body and isinstance(body[0], ast.Expr)) else 0"),
+ "GE-mut-RVM4-f-only": (_FN, 'fn_capable = "f" in u_letters'),
+ "GE-mut-helper-loop-ok": ("for k in range(a, uline + 1)", "for k in range(0)"),
+ "RV3M3-scoped-helper-no-loop-check": ("""        return not [
+            k
+            for k in range(a, uline + 1)""", """        return True or not [
+            k
+            for k in range(a, uline + 1)"""),
+ "GE-mut-r4-comment-any-char": (_RET, "    return comment_line and o >= 0x80"),
+ "GE-mut-r4-code-nonascii-ok": (_RET, _RET.replace("        comment_line\n        and o", "        o")),
+ "SM4_section_sign_anywhere": (_RET, _RET.replace("        comment_line\n", '        (comment_line or ch == "\u00a7")\n')),
+}
+_BAD = {"GE-mut-attr-nameref-only", "GE-mut-RM3-any-expr-first", "RVM1-attr-set-luc", "GE-mut-RVM4-f-only", "GE-mut-helper-loop-ok",
+        "RV3M3-scoped-helper-no-loop-check", "GE-mut-r4-comment-any-char", "GE-mut-r4-code-nonascii-ok", "SM4_section_sign_anywhere"}
+assert set(_EXACT) == _BAD
+MUTANTS.update(_EXACT)
+# no-op control (review F1): replacing an anchor with ITSELF must leave every row holding -- the harness must not kill it
+_ctl = '_GE_ATTR = set(\n    "lucin"\n)'
+_ctl_src = CEN_SRC.replace(_ctl, _ctl) if CEN_SRC.count(_ctl) == 1 else None
+if _ctl_src is None:
+    bad("[CONTROL-noop] control anchor found %d times (expected 1)" % CEN_SRC.count(_ctl))
+else:
+    _cp = os.path.join(work, "CONTROL_noop_census.py")
+    open(_cp, "w", encoding="utf-8").write(_ctl_src)
+    _cb = sorted(k for k, (held, _d) in suite(_cp).items() if not held)
+    if _cb:
+        bad("[CONTROL-noop] an identity mutation was KILLED by %s -- the harness kills no-ops" % ",".join(_cb))
+    else:
+        ok("[CONTROL-noop] an identity mutation is NOT killed (every row holds)")
 for name, (old, new) in MUTANTS.items():
     spans = _anchor(CEN_SRC, old)
     n = len(spans)
@@ -581,9 +638,15 @@ for name, (old, new) in MUTANTS.items():
         continue
     mp_ = os.path.join(work, name + "_census.py")
     if CEN_SRC.count(old) == 1:
-        open(mp_, "w", encoding="utf-8").write(CEN_SRC.replace(old, new))
+        mut_src = CEN_SRC.replace(old, new)
     else:
-        open(mp_, "w", encoding="utf-8").write(CEN_SRC[:spans[0][0]] + new.strip() + CEN_SRC[spans[0][1]:])
+        mut_src = CEN_SRC[:spans[0][0]] + new.strip() + CEN_SRC[spans[0][1]:]
+    open(mp_, "w", encoding="utf-8").write(mut_src)
+    try:    # a mutant that does not parse is "killed" by a SyntaxError, not by the rule it targets (review F1)
+        compile(mut_src, mp_, "exec")
+    except SyntaxError as e_:
+        bad("[%s] the mutated census does not parse (%s) -- a SyntaxError is not a kill; fix the anchor" % (name, e_.msg))
+        continue
     r = suite(mp_, first=KILLERS.get(name, ()), stop=True)
     broken = sorted(k for k, (held, _d) in r.items() if not held)
     if broken:

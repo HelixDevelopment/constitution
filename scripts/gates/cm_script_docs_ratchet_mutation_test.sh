@@ -392,6 +392,20 @@ chmod +x "${ROOT}/scripts/alpha/scrubbed_doc.sh"
 mk_guide "${ROOT}/docs/scripts/scrubbed_doc.md"
 expect_rc "T${case_no} FALSE-POSITIVE GUARD (documented script with the git-env scrub line is documented)" 0
 
+# ── T20: NEGATIVE control of T19 — only the scrub line is skipped, never an ordinary first code line ──
+# A detector that skipped ANY first code line (not just the generated scrub guard) would pass T19 too, and would read
+# a script whose documentation block sits after real code as documented. Such a script is headerless: debt grows -> FAIL.
+next_case
+build_golden_good
+{
+    echo '#!/usr/bin/env bash'
+    echo 'echo "ordinary code before the comment block"'
+    sed 1d "${ROOT}/scripts/alpha/documented_tool.sh"
+} > "${ROOT}/scripts/alpha/code_first.sh"
+chmod +x "${ROOT}/scripts/alpha/code_first.sh"
+mk_guide "${ROOT}/docs/scripts/code_first.md"
+expect_rc "T${case_no} (a script whose first line after the shebang is ordinary code is NOT documented: debt grows)" 1
+
 # ── Verdict ─────────────────────────────────────────────────────────────────
 if [ "$fails" -ne 0 ]; then
     echo "MUTATION-TEST: FAIL — ${fails} of ${case_no} sub-case(s) misbehaved; the ratchet is decoration or broken (§1.1)"
