@@ -25,6 +25,7 @@
 #     R3  hook ignores the call's model/effort parameters  -> FAIL  (F2)
 #     R4  hook WARN payload built without JSON escaping    -> FAIL  (F7)
 #     R5  installer prunes declared tracks outside filter  -> FAIL  (F4)
+#     R5c no-op control at the R5 anchor (comment-only edit)  -> PASS (survives)
 #     R6  installer accepts a user-level config dir        -> FAIL  (F1)
 #     R7  installer does not resolve symlinks of user config dirs -> FAIL (R2-1)
 #     R8  installer allows an out-dir that contains a user config dir -> FAIL (R2-3, ME)
@@ -147,9 +148,14 @@ expect fail "R3 hook ignores the call's model/effort parameters" gate_in "$D"
 D=$(fresh_tree r4); mutate "$D" "$D/scripts/hooks/guard-track-branch-label.sh" '"$(_json_esc "$msg")"' '"$msg"' || rc=1
 expect fail "R4 WARN payload without JSON escaping" gate_in "$D"
 
-D=$(fresh_tree r5); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${DECLARED[${BASH_REMATCH[1]}]:-}" ] && continue\n' '' || rc=1
-mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${INFILTER[${BASH_REMATCH[2]}-${BASH_REMATCH[3]}]:-}" ] || continue' '    [ -n "${INFILTER[${BASH_REMATCH[2]}-${BASH_REMATCH[3]}]:-}" ] && [ -n "${DECLARED[${BASH_REMATCH[1]}]:-}" ] && continue' || rc=1
+D=$(fresh_tree r5); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${DECLARED[${base}]:-}" ] && continue\n' '' || rc=1
+mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" 'then [ -n "${INFILTER[${mo}-${ef}]:-}" ] || continue' 'then [ -n "${INFILTER[${mo}-${ef}]:-}" ] && [ -n "${DECLARED[${base}]:-}" ] && continue' || rc=1
 expect fail "R5 installer prunes a declared track's files outside the --models filter" gate_in "$D"
+
+# R5c: no-op control — a comment-only edit at the SAME anchor as the R5 mutant must NOT change the verdict
+# (proves the R5 anchor is applied and that the R5 FAIL comes from the behaviour change, not from any edit).
+D=$(fresh_tree r5c); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${DECLARED[${base}]:-}" ] && continue\n' '    [ -n "${DECLARED[${base}]:-}" ] && continue  # no-op control\n' || rc=1
+expect pass "R5c no-op control at the R5 anchor survives" gate_in "$D"
 
 D=$(fresh_tree r6); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" 'refuse6() { echo' 'refuse6() { return 0; echo' || rc=1
 expect fail "R6 installer accepts a user-level config dir" gate_in "$D"
@@ -160,7 +166,7 @@ expect fail "R7 installer does not resolve symlinked user config dirs" gate_in "
 D=$(fresh_tree r8); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '  under "$c" "$od_c" && refuse6' '  false && refuse6' || rc=1
 expect fail "R8 installer allows an out-dir containing a user config dir" gate_in "$D"
 
-D=$(fresh_tree r9); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${INFILTER[${BASH_REMATCH[2]}-${BASH_REMATCH[3]}]:-}" ] || continue' '    true' || rc=1
+D=$(fresh_tree r9); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" 'then [ -n "${INFILTER[${mo}-${ef}]:-}" ] || continue' 'then true' || rc=1
 expect fail "R9 installer prunes undeclared files outside the --models filter" gate_in "$D"
 
 D=$(fresh_tree r10); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '  under "$h" "$pr_c" && refuse6' '  false && refuse6' || rc=1
