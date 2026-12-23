@@ -1,0 +1,5 @@
+SKIP r6b signal INT: no_job_control (no controlling terminal: a background child ignores SIGINT from birth)
+SKIP r6b pid reuse: userns_unavailable (unshare -Urpf --mount-proc cannot run on this host)
+SKIP zsh_unavailable (signal window plainzsh)
+GREEN: T009
+rc=0 dur=150
