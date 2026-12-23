@@ -43,6 +43,9 @@ mutants=(
   'UT13 the NOTE with count and maximum is not printed|killed|    if unit_tmo and not tprobs:|||    if False:'
   'UT14 the seconds cap is raised back to 86400|killed|UNIT_TIMEOUT_MAX = 14400|||UNIT_TIMEOUT_MAX = 86400'
   'UT15 an unreadable table is not caught (PermissionError escapes)|killed|    except (GovLineError, OSError) as e:|||    except GovLineError as e:'
+  'UT16 the cap check accepts less than the cap (rejects exactly 14400) (reviewer RN2)|killed| or int(c[1]) > UNIT_TIMEOUT_MAX:|||  or int(c[1]) >= UNIT_TIMEOUT_MAX:'
+  'UT17 the NOTE prints the minimum instead of the maximum (reviewer RN3)|killed|maximum {max(unit_tmo.values())} s|||maximum {min(unit_tmo.values())} s'
+  'UT18 the Go half of the 2x default is removed (reviewer RN4)|killed|        if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")|||        if u["path"].endswith("run_all.sh")'
   'UT0 no-op: a comment appended to the engine (must NOT be killed)|survives|    return max(t, table.get(u["path"], 0))|||    return max(t, table.get(u["path"], 0))  # no-op'
 )
 

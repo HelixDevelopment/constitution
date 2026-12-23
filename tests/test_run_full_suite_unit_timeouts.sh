@@ -61,6 +61,10 @@ chk "no table: recorded timer is the default" "$(field "$T/o_none" tests/a/test_
 # 2 a row raises its unit's timer; a unit without a row keeps the default
 tab "$B" 'tests/a/test_slow.sh|30|measured 4 s in this fixture (x1.5 rounded up for load)'; commit "$B" table
 vfy "$B" "$T/v_ok.log"; chk "valid table: --verify-manifest rc 0" "$RC" "0"
+tab "$B" 'tests/a/test_slow.sh|14400|the cap itself is accepted' 'tests/a/test_fast.sh|30|a second, smaller row'; commit "$B" capedge
+vfy "$B" "$T/v_cap.log"; chk "a row of exactly 14400 is accepted (rc 0)" "$RC" "0"
+has "the NOTE names the maximum of two differing rows (14400, not 30) and the count 2" 'NOTE: 2 declared per-unit timer\(s\).*maximum 14400 s' "$T/v_cap.log"
+tab "$B" 'tests/a/test_slow.sh|30|measured 4 s in this fixture (x1.5 rounded up for load)'; commit "$B" table
 run "$B" "$T/o_row" --include-heavy --timeout 2
 chk "row: the healthy 4 s unit PASSES under its 30 s row" "$(field "$T/o_row" tests/a/test_slow.sh verdict)" "PASS"
 chk "row: recorded timer is the row value" "$(field "$T/o_row" tests/a/test_slow.sh timeout)" "30"
@@ -111,6 +115,18 @@ chmod 600 "$B/config/full_suite_unit_timeouts.tsv"
 rm -f "$B/config/full_suite_unit_timeouts.tsv"; commit "$B" notable
 run "$B" "$T/o_gone" --include-heavy --timeout 2
 chk "table removed: the unit is TIMEOUT at the default again" "$(field "$T/o_gone" tests/a/test_slow.sh verdict)" "TIMEOUT"
+
+# 5b the timer function itself: the Go unit and run_all.sh units get 2x the default; a row only raises
+ENG="$(dirname "$R")/full_suite/run_full_suite.py"
+gv=$(python3 -I - "$ENG" <<'PY'
+import importlib.util, sys
+sp = importlib.util.spec_from_file_location("rfs", sys.argv[1]); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
+u = lambda r, p: {"runner": r, "path": p}
+print(m.unit_timeout(u("go-test", "x/y"), 2, {}), m.unit_timeout(u("go-test", "x/y"), 2, {"x/y": 3}), m.unit_timeout(u("go-test", "x/y"), 2, {"x/y": 9}),
+      m.unit_timeout(u("bash", "a/run_all.sh"), 2, {}), m.unit_timeout(u("bash", "a/t.sh"), 2, {"a/t.sh": 9}), m.unit_timeout(u("bash", "a/t.sh"), 2, {}))
+PY
+)
+chk "unit_timeout: Go 2x default, row 3 below it keeps 4, row 9 raises, run_all 2x, plain row raises, plain default" "$gv" "4 4 9 4 9 2"
 
 # 6 the shipped table is valid against the shipped manifest
 mkdir -p "$T/h" && env -i HOME="$T/h" PATH="$PATH" bash "$R" --root "$HERE" --verify-manifest >"$T/v_real.log" 2>&1; RC=$?

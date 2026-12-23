@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-23T13:30:00Z |
+| Last modified | 2026-12-23T13:43:51Z |
 | Status | active. Reference manual for the §11.4.40 full-suite retest runner. Task-shaped: |
 
 ## Table of contents
