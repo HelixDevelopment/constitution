@@ -1,5 +1,12 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Triage batch B1 — runner unit environment gaps (not a release; Roadmap-Item CON-PENDING-TRIAGE-B1; PROVISIONAL, independent review owed)
+
+- **`scripts/full_suite/run_full_suite.py`:** every unit now starts with umask 077 and SIGHUP, SIGINT, SIGXFSZ, SIGPIPE at their default action (a `preexec_fn` child setup; a runner started under `nohup` or `&` passed ignored SIGHUP/SIGINT to units, which broke `test_check_deps` and `test_run_all` only by launch method), and the unit's HOME/TMPDIR chain is created 0700 whatever the runner's umask (a 0002 umask made it 0775 and six `review_record_*` owner-only checks refused).
+- **Export-freshness mutation tests** (`cm_fixed_column_alignment_mutation_test.sh`, `cm_universal_markdown_export_sync_mutation_test.sh`): root cause of the fresh-clone failure of case M0 was the case itself, not the gates: it ran the gate on the live checkout, where export-versus-Markdown mtime order is whatever order the clone wrote the files. M0 now judges the real documents on a scratch copy whose render mtimes are normalised (scratch only; no assertion weakened, the gates are unchanged, every planted-violation case still fails them). RED observed first: both M0 cases returned 1 on the unmodified tests in a fresh worktree.
+- **Not shipped:** `XDG_RUNTIME_DIR` for `systemd-run --user` (operator decision still open); those units stay an honest SKIP or environment failure.
+- **Tests:** `tests/test_full_suite_unit_env_b1.sh` (7 checks, run under a hostile umask 0002 and SIGHUP/SIGINT-ignored launch state with a negative control) and `tests/test_full_suite_unit_env_b1_mutations.sh` (8 mutants: UE1, UE2, UE3, UE6, UE7 killed; UE4, UE5 documented equivalent survivors; UE0 no-op survives). Guide revision 41, census re-synced (total 1647).
+
 #### Operator decisions of 2026-12-23, part A — register test and huge-blocker register (not a release; Roadmap-Item CON-PENDING-OPERATOR-DECISIONS-A; PROVISIONAL, awaiting review)
 
 - **`tests/constitution_cmd/test_register.sh` B2:** a foreign symlink at one of our skill paths is now expected to be RELINKED (rc 0, old target untouched), matching the CON-655 link authority; the control that a symlink at a path we do not own stays untouched is explicit. No production change.

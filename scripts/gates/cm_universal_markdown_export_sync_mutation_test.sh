@@ -92,9 +92,26 @@ mkdoc() {
 SCOPE_DEFAULT="docs/Issues.md docs/Fixed.md"
 GLOBS_DEFAULT="docs"
 
-rc=$(run_gate "$ROOT" "${CM_EXPORT_SCOPE:-$SCOPE_DEFAULT}" "${CM_EXPORT_PARITY_GLOBS:-docs}")
-if [ "$rc" -eq 0 ]; then ok "M0 consumer tree: gate PASSes (comparator needle reachable)"
-else bad "M0 consumer tree returned ${rc}, expected 0"; fi
+# M0 judges the consumer's real Markdown documents and renders on a scratch copy whose render mtimes are normalised
+# (touch, scratch only). Running the gate on the live checkout made M0 depend on the order a clone wrote the files and
+# failed in every fresh clone (triage batch B1); a real stale render of the live tree is still caught by the gate run on
+# the live tree itself, which this test does not replace. The copy holds the documents of the scope and of the parity
+# globs: every .md under the globs plus its rendered siblings, md first, renders touched afterwards.
+M0T="$WORK/m0_consumer_copy"
+mkdir -p "$M0T"
+for g in ${CM_EXPORT_PARITY_GLOBS:-docs}; do
+    [ -e "$ROOT/$g" ] || continue
+    ( cd "$ROOT" && find "$g" -type f \( -name '*.md' -o -name '*.html' -o -name '*.pdf' \) -print0 ) |
+        while IFS= read -r -d '' f; do
+            mkdir -p "$M0T/$(dirname "$f")"; cp -- "$ROOT/$f" "$M0T/$f"
+        done
+done
+for fmt in $FORMATS; do
+    find "$M0T" -type f -name "*.$fmt" -exec touch {} +
+done
+rc=$(run_gate "$M0T" "${CM_EXPORT_SCOPE:-$SCOPE_DEFAULT}" "${CM_EXPORT_PARITY_GLOBS:-docs}")
+if [ "$rc" -eq 0 ]; then ok "M0 consumer documents (scratch copy, render mtimes normalised): gate PASSes (comparator needle reachable)"
+else bad "M0 consumer documents returned ${rc}, expected 0"; fi
 
 CLEAN="$WORK/clean"
 mkdoc "$CLEAN" "docs/Issues.md" 0

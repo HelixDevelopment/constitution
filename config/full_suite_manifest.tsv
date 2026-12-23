@@ -1573,6 +1573,8 @@ tests/test_full_suite_env_passthrough.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_env_passthrough_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_unit_env_b1.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_unit_env_b1_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_gate_verdict_suite.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_census_differential.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_class.sh	sh	entry	default	bash	-	auto
