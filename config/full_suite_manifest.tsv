@@ -694,7 +694,7 @@ scripts/gates/cm_faq_from_real_questions_mutation_test.sh	sh	entry	heavy	bash	-	
 scripts/gates/cm_feature_directive_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_firebase_review_cadence_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_first_refusal_observed_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_fixed_column_alignment_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 1); FAILING: the CM-FIXED-COLUMN-ALIGNMENT gate itself returns 1 on the live tree (4 violation(s)), so M0 cannot pass
+scripts/gates/cm_fixed_column_alignment_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 1); was FAILING at this measurement: M0 ran the gate on the live checkout, where export mtime order is clone-dependent; since triage B1 M0 judges a scratch copy with normalised render mtimes and the test passes in a fresh clone
 scripts/gates/cm_fixed_summary_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 10.9s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_flaky_test_quarantine_wired.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test; its paired test is scripts/gates/cm_flaky_test_quarantine_wired_mutation_test.sh
 scripts/gates/cm_flaky_test_quarantine_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 740ms (2026-12-05, one direct run, rc 0)
@@ -843,7 +843,7 @@ scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_tracker_sync_idempotent_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 995ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unchecked_throwing_call_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_universal_markdown_export_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 11.0s (2026-12-05, one direct run, rc 1); FAILING: the CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC gate returns 1 on the consumer tree (4 violation(s)), so M0 cannot pass
+scripts/gates/cm_universal_markdown_export_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 11.0s (2026-12-05, one direct run, rc 1); was FAILING at this measurement: M0 ran the gate on the live checkout, where render mtime order is clone-dependent; since triage B1 M0 judges a scratch copy with normalised render mtimes and the test passes in a fresh clone
 scripts/gates/cm_unmerged_have_prs_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unreferenced_gate_bound_or_retired_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_upstream_parity_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1573,6 +1573,8 @@ tests/test_full_suite_env_passthrough.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_env_passthrough_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_unit_env_b1.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_unit_env_b1_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_gate_verdict_suite.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_census_differential.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_class.sh	sh	entry	default	bash	-	auto

@@ -98,12 +98,25 @@ make_tree() {
             mkdir -p "$d/$(dirname "$cand")"; cp -- "$ROOT/$cand" "$d/$cand"; break
         fi
     done
+    # Export-mtime ordering is a property of HOW the files reached the disk, not of their content: a fresh clone or
+    # checkout writes them in arbitrary order, so a render can be older than its Markdown with no defect in either. The
+    # copy therefore starts from a normalised, honest "render produced after its Markdown" state (touch, scratch tree
+    # only; the consumer tree is never written). Cases that need a stale/absent render plant it AFTER this (M5, M6).
+    for fmt in $FORMATS; do
+        [ -f "$d/${FIXED%.md}.$fmt" ] && touch -- "$d/${FIXED%.md}.$fmt"
+        [ -f "$d/${SUMMARY%.md}.$fmt" ] && touch -- "$d/${SUMMARY%.md}.$fmt"
+    done
     echo "$d"
 }
 
-rc=$(run_gate "$ROOT")
-if [ "$rc" -eq 0 ]; then ok "M0 unmutated consumer tree: gate PASSes (needles reachable)"
-else bad "M0 unmutated tree returned ${rc}, expected 0"; fi
+# M0 judges the CONTENT of the consumer's real tracker and exports (needles reachable, no violation in real files) on a
+# scratch copy whose export mtimes are normalised. Running the gate on the live checkout made M0 depend on checkout mtime
+# order and failed in every fresh clone (triage batch B1); a real mtime defect of the live tree is still caught by the
+# gate run itself on the live tree (pre-build sweep), which this test does not replace.
+M0T="$(make_tree m0_consumer_copy)"
+rc=$(run_gate "$M0T")
+if [ "$rc" -eq 0 ]; then ok "M0 unmutated consumer content (scratch copy, export mtimes normalised): gate PASSes (needles reachable)"
+else bad "M0 unmutated consumer content returned ${rc}, expected 0"; fi
 
 T="$(make_tree clean)"
 rc=$(run_gate "$T")
