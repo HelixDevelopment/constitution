@@ -111,8 +111,8 @@ contains "banner present by default" "install / update wizard" "$(cat "$WORK/wb.
 echo "== a genuinely failed step surfaces as FAILED in the summary =="
 # Drive the convention exactly as setup.sh does, with one failing level.
 bash -c '. "$1"; WU_COLOR=never; ui_init; ui_ok ok-step; ui_err "real failure"; ui_summary setup' _ "$WIZ" >"$WORK/s.out" 2>"$WORK/s.err" || true
-contains "summary states RESULT: FAILED" "RESULT: FAILED" "$(cat "$WORK/s.out" "$WORK/s.err")"
-contains "summary counts the failure" "failed:    1" "$(cat "$WORK/s.out")"
+contains "summary states the overall result as failed" "RESULT: FAILED" "$(cat "$WORK/s.out" "$WORK/s.err")"
+contains "summary counts one broken step" "failed:    1" "$(cat "$WORK/s.out")"
 # and setup.sh must feed its own failure counter into that tally
 contains "setup.sh syncs FAILS into the tally" 'WU_FAILED+=("verification failed' "$(cat "$SETUP")"
 
