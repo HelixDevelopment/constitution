@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-23T22:35:49Z |
+| Last modified | 2026-12-23T23:14:06Z |
 | Status | active |
 
 ## Table of contents
@@ -53,11 +53,12 @@ bash scripts/fastcycle/tests/test_tool_deferral_red.sh
 | Code | Meaning |
 | --- | --- |
 | `0` | Every case held. |
+| `77` | Honest SKIP: every artefact-free check passed and at least one consumer-data section was skipped (not a full PASS). |
 | `1` | Any case failed (including the golden-bad "deferral made a capability unlistable"). |
 | `2` | Setup failure. |
 | `130` / `143` | The `INT` / `TERM` traps fired: children reaped, temp dir removed, conventional status. |
 
-The `SUMMARY pass=N fail=M total=N` line is the machine-readable result. No `77`, no `4`.
+The `SUMMARY pass=N fail=M total=N` line is the machine-readable result. Exit `77` = honest per-section SKIP (see below); no `4`.
 
 ## Internal behaviour
 
@@ -90,8 +91,10 @@ The `SUMMARY pass=N fail=M total=N` line is the machine-readable result. No `77`
 
 ## Honest SKIP while the implementation is absent
 
-While `config/fastcycle/deferral.yaml` does not exist, this test prints a `SKIP` line (closed-set reason `topology_unsupported`,
-tracked placeholder `CON-PENDING-T119-T116-IMPL`, triage `CON-PENDING-TRIAGE-B2`) and exits **77**, which
-`run_all.sh` reports as SKIP (not a PASS, not a FAIL). The `T116` implementation is still owed. As soon as
-the artefact exists, every check runs unchanged and a broken artefact FAILs; no assertion was weakened.
+While `config/fastcycle/deferral.yaml` is absent under the resolved ROOT, only Sections 1 and 4 (the deferral.yaml checks) are skipped, one
+`SKIP-SECTION:` line each (reason `topology_unsupported`, the code of `lib/consumer_section.sh`; tracked placeholder
+`CON-PENDING-T119-T116-IMPL`, triage `CON-PENDING-TRIAGE-B2`), through `lib/consumer_section.sh`. Every other
+section still runs and a failure there is a FAIL; with no failure the exit is **77**, which `run_all.sh` reports as
+SKIP (not a PASS). The test prints the resolved ROOT. An artefact that is empty, unreadable, a dangling symlink, or
+present under the canon repository root but not under ROOT is a **FAIL**, never a SKIP. The real after-check does judge the file: a deferral naming an unlistable capability FAILs.
 The paired proof is [test_skip_t119_t116_mutation](test_skip_t119_t116_mutation.md).
