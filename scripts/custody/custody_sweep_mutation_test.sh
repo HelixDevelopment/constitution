@@ -223,7 +223,10 @@ mk_evidence() { # <dir> <relpath> [content]
     # a fixture that wants to trip the floor has to say so explicitly.
     mkdir -p "$(dirname "$1/$2")"
     printf '%s\n' "${3:-captured evidence: the README cell before and after the change,
-with the file digest recorded by the harness at run time.}" > "$1/$2"
+with the file digest recorded by the harness at run time. The capture is padded to a
+realistic size so that it clears the declared degeneracy floor (evidence_only_min_evidence_bytes
+= 200) and only the ONE deliberate variation can trip a finding: before, and after,
+the change; the digest; the target identity; and the exit status of the guard that ran.}" > "$1/$2"
 }
 
 # add_closure <dir> <item_id> <kind> <reason> <justification> <evidence_rel>
@@ -1086,6 +1089,10 @@ mk_pair_evidence "$d" "evidence/FIX-017e.green.txt" FIX-017e G-FIX-017e GREEN 0 
 # interleave the kind of noise a real capture carries
 printf '## control needle (§11.4.201(7)(b)): the SAME guard against the current artifact\nctl_exit_code: 0\nsubject_working_tree_fingerprint: deadbeef\n## RED output\nFAIL G1 the defect reproduced (rc 1)\n' \
     >> "$d/evidence/FIX-017e.red.txt"
+# the verdict rows the captures bind to (without them the case tripped
+# L4-NO-VALID-VERDICT-PAIR, so it never exercised the binding check at all)
+add_verdict "$d" G-FIX-017e FIX-017e RED 1 "fp-A" runtime "evidence/FIX-017e.red.txt" 1
+add_verdict "$d" G-FIX-017e FIX-017e GREEN 0 "fp-B" runtime "evidence/FIX-017e.green.txt" 3
 write_conf "$d"; mk_ratchet "$d"
 expect 0 PASS "PAIR-BINDING-GOLDEN-FALSE (a properly bound capture with extra capture noise -> PASS; the check is not a false refuser)" \
     sweep_of "$d"
