@@ -4549,8 +4549,6 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
                 "GOTELEMETRY": "off",
             }
         )
-        if gomodcache:
-            env["GOMODCACHE"] = gomodcache
         # The Go BUILD cache is shared with the host's own, for the same reason GOMODCACHE is: it is a cache of
         # content-addressed compile actions (the key covers toolchain + inputs + flags), never an input to the
         # verdict, so sharing it cannot change a verdict -- but a per-unit fresh GOCACHE forces a full stdlib
@@ -4558,6 +4556,16 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
         # `nice -n 15 ionice -c3`: 43.8s cold against 1.04s warm, which is what pushed the Go unit past its
         # timeout whenever the disk was busy. Falls back to the per-unit cache when the host cache is unknown.
         env["GOCACHE"] = gocache or os.path.join(home, ".cache", "go-build")
+    # Sweep finding: python/shell units that drive `go` themselves (workable-items mutation runners) need the
+    # host module cache too, or they fail "module lookup disabled by GOPROXY=off" in the fresh HOME.
+    if gomodcache:
+        env["GOMODCACHE"] = gomodcache
+    if gocache and runner != "go-test":
+        env["GOCACHE"] = gocache
+    if runner != "go-test" and (gomodcache or gocache):
+        # A non-Go unit that now sees the host caches must not be able to WRITE a download into them: with no
+        # network proxy the `go` it drives can only use what is already cached (review F2 of PR 111).
+        env["GOPROXY"] = "off"
     return env
 
 
