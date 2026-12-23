@@ -35,7 +35,7 @@ trap 'TMPDIR="$(dirname "$W")" safe_rm_rf "${W:?}" >/dev/null 2>&1' EXIT
 
 # id <TAB> target (tool|test) <TAB> old <TAB> new   (python escapes decoded)
 MUTANTS=$(cat <<'EOF'
-N1a	tool	sorted(filenames) + sorted(d for d in dirnames if os.path.islink(os.path.join(dirpath, d)))	sorted(filenames)
+N1a	tool	sorted(filenames) + sorted(\n            d for d in dirnames if os.path.islink(os.path.join(dirpath, d))\n        )	sorted(filenames)
 N1b	tool	out[rel] = ("l", os.readlink(full))	out[rel] = ("l", "")
 N1c	test	        print(line + " reason=topology_unsupported")\n        return 77	        print(line)\n        return 0
 RP3	tool	            if rel == RECEIPT_NAME:	            if rel in (RECEIPT_NAME, "bin/codegraph"):
