@@ -402,9 +402,15 @@ open(dst, "w").write(s.replace(old, new) if old else s)
 PY
 }
 
-# pycompiles <file>: the mutated Python source must compile; a mutant that does not parse would be "killed" by
+# pycompiles <file>: the mutated Python source must compile AND import; a mutant that does not parse would be "killed" by
 # the crash, not by the check it targets (a sibling test had exactly that false kill).
-pycompiles() { python3 -I -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$1" 2>/dev/null; }
+pycompiles() { python3 -I -c 'import importlib.util, os, sys
+p = sys.argv[1]
+compile(open(p).read(), p, "exec")  # it must parse ...
+sys.path.insert(0, os.path.dirname(os.path.abspath(p)))
+spec = importlib.util.spec_from_file_location("mutant_under_check", p)
+spec.loader.exec_module(importlib.util.module_from_spec(spec))  # ... and import (a NameError at import is a crash, not a kill)
+' "$1" >/dev/null 2>&1; }
 
 # one_mutant <index>: prints one verdict line; never touches files outside its own dir $tmp/m<index>
 one_mutant() {

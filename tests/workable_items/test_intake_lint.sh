@@ -56,7 +56,7 @@ cleanup() {
 trap cleanup EXIT
 if [ "${INTAKE_LINT_SUITE_CLEANUP_ONLY:-}" = 1 ]; then echo "cleanup-only probe: $tmp"; exit 0; fi
 
-pass=0 fail=0
+pass=0 fail=0 skip=0
 ok() { pass=$((pass + 1)); echo "PASS $1"; }
 bad() {
   fail=$((fail + 1)); echo "FAIL $1: $2"
@@ -761,6 +761,7 @@ if [ ! -f "$realdb" ]; then
   bad "real database present" "$realdb missing"
 elif [ "${batch_intact:--1}" -lt 40 ]; then
   echo "SKIP real-database section (44 cases): only ${batch_intact:--1} of 45 intake-batch rows hold their authored description (reason: tracker_data_damaged; owner CON-PENDING-MD-TO-DB-DESCRIPTION-OVERWRITE); run it on a copy with INTAKE_LINT_REAL_DB"
+  skip=$((skip + 44))
 else
   O=(--ids "CON-540,CON-541,CON-542,CON-543,CON-544,CON-545,CON-546,CON-547,CON-548,CON-549,CON-550,CON-551,CON-552,CON-553,CON-554,CON-555,CON-556,CON-557,CON-558,CON-559,CON-560,CON-561,CON-562,CON-563,CON-564,CON-565,CON-566,CON-567,CON-568,CON-569,CON-570,CON-571,CON-572,CON-573,CON-574,CON-575,CON-576,CON-577,CON-578,CON-579,CON-580,CON-581,CON-582,CON-583,CON-584" --require-dup-check --repo-root "$root")
   [ -z "${INTAKE_LINT_REAL_RENDERED:-}" ] || O+=(--rendered "$INTAKE_LINT_REAL_RENDERED")
@@ -926,5 +927,5 @@ PY
     'setdesc("CON-574", desc("CON-574") + "\nkey " + KEY)' '^FINDING SECRET CON-574 aws-access-key-id on description,body_md$'
 fi
 
-echo "RESULT: pass=$pass fail=$fail"
+echo "RESULT: pass=$pass fail=$fail skip=$skip"
 [ "$fail" = 0 ]
