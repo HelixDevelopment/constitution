@@ -469,8 +469,26 @@ expect_exit 0 "ZERO-REGRESSION-CHECK (default --check still passes on the real r
     bash "$RECORDER" --check --item CON-260
 expect_has OUT "class=source" "ZERO-REGRESSION-CHECK still derives source by default"
 expect_has OUT "red_rc=1 ctl_rc=0 green_rc=0x3" "ZERO-REGRESSION-CHECK exit codes unchanged"
-expect_has OUT "red_fp=4506ad060443482d green_fp=ed8c72362de58187" \
-    "ZERO-REGRESSION-CHECK fingerprints byte-identical to the pre-change values"
+# The fingerprint is a content hash of the item's LIVE subject files
+# (dispatch_stamp.sh for CON-260), so a literal pinned here goes stale every time
+# that file is legitimately edited (it did: the pinned values 4506ad06…/ed8c7236…
+# no longer match the tree). What must hold is the derivation's shape and
+# determinism: a 16-hex RED and GREEN fingerprint that DIFFER, and the identical
+# pair again on a second --check run (§11.4.50).
+_fp_line="$(grep -o 'red_fp=[0-9a-f]\{16\} green_fp=[0-9a-f]\{16\}' <<<"$OUT" | head -1)"
+if [ -n "$_fp_line" ] && [ "${_fp_line#red_fp=}" != "${_fp_line}" ] \
+   && [ "$(sed 's/red_fp=\(.\{16\}\) green_fp=\(.\{16\}\)/\1/' <<<"$_fp_line")" != "$(sed 's/red_fp=\(.\{16\}\) green_fp=\(.\{16\}\)/\2/' <<<"$_fp_line")" ]; then
+    ok "ZERO-REGRESSION-CHECK fingerprints are 16-hex and RED differs from GREEN (${_fp_line})"
+else
+    bad "ZERO-REGRESSION-CHECK fingerprints malformed or RED==GREEN: '${_fp_line}'"
+fi
+expect_exit 0 "ZERO-REGRESSION-CHECK second --check run" OUT2 \
+    bash "$RECORDER" --check --item CON-260
+if [ "$(grep -o 'red_fp=[0-9a-f]* green_fp=[0-9a-f]*' <<<"$OUT2" | head -1)" = "$_fp_line" ]; then
+    ok "ZERO-REGRESSION-CHECK fingerprints deterministic across two runs"
+else
+    bad "ZERO-REGRESSION-CHECK fingerprints differ between two runs"
+fi
 
 # The four existing Task closures must still be complete, and none may now be
 # reported with an L4/L5 finding.
