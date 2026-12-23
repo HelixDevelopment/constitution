@@ -71,7 +71,7 @@ print(n)' "$W/mut.sh" "$old" "$new" </dev/null)"
     res="$(printf '%s\n' "$out" | grep -a '^RESULT:' | tail -n1)"
     mf="${res##*fail=}"; case "$mf" in ''|*[!0-9]*) mf=-1 ;; esac
     if [ "$rc" -ne 0 ] || [ "$mf" -ne 0 ]; then
-        killed=$((killed+1)); pass=$((pass+1)); echo "PASS mutant $name killed ($res, rc=$rc)"
+        killed=$((killed+1)); pass=$((pass+1)); echo "PASS mutant $name killed (the inner suite reported $mf red assertion(s), rc=$rc)"   # no pass=/fail= pair here: a PASS line carrying one is read by the full-suite classifier as a failing summary
     else
         survived=$((survived+1)); fail=$((fail+1)); slist="$slist $name"; echo "FAIL mutant $name SURVIVED ($res)"
     fi

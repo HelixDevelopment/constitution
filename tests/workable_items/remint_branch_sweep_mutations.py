@@ -47,14 +47,14 @@ MUTANTS = [
      'return lo[lineno] + len(lines[lineno - 1].encode("utf-8")[:col].decode("utf-8"))',
      "return lo[lineno] + col"),
     ("SW14", "a setup error exits 1",
-     '        print("setup: %s" % err, file=sys.stderr)\n        sys.exit(2)',
-     '        print("setup: %s" % err, file=sys.stderr)\n        sys.exit(1)'),
+     '        print(f"setup: {err}", file=sys.stderr)\n        sys.exit(2)',
+     '        print(f"setup: {err}", file=sys.stderr)\n        sys.exit(1)'),
     ("SW15", "cmd_replay is not a target",
      '"Rewriter", "cmd_replay", "cmd_verify",', '"Rewriter", "cmd_verify",'),
     ("SW16", "conditional expressions are not walked",
      "            elif isinstance(ch, ast.IfExp):\n", "            elif False:\n"),
     ("SW17", "a suite that does not finish counts as KILLED",
-     '"TIMEOUT", "the suite did not finish', '"KILLED", "the suite did not finish'),
+     '"TIMEOUT", f"the suite did not finish', '"KILLED", f"the suite did not finish'),
     ("SW18", "a passing suite counts as KILLED",
      '        return key, line, "SURVIVED", ""\n', '        return key, line, "KILLED", "x"\n'),
 ]
@@ -98,11 +98,28 @@ def main():
     print(f"PASS control: the unmutated sweep passes its test ({res})")
     bad = 0
     with tempfile.TemporaryDirectory(prefix="sweep_mut.") as work:
+        # NO-OP control: the same copy-and-run path as a mutant with nothing replaced must PASS, otherwise a "kill"
+        # below could be the harness failing the copy and not the mutation failing the test.
+        noop = os.path.join(work, "NOOP.py")
+        compile(src, noop, "exec")
+        with open(noop, "w", encoding="utf-8") as f:
+            f.write(src)
+        nrc, _nf, nres = run(test, noop, env)
+        if nrc != 0:
+            print(f"FAIL no-op control: an unmutated copy run through the mutant path does not pass: rc={nrc:d} {nres}")
+            return 1
+        print(f"PASS no-op control: an unmutated copy run through the mutant path passes ({nres})")
         def one(m):
             mid, what, old, new = m
             path = os.path.join(work, mid + ".py")
+            mutated = src.replace(old, new)
+            try:
+                compile(mutated, path, "exec")
+            except SyntaxError as e:
+                # an unparsable mutant makes the test fail for the wrong reason; it must never count as a kill
+                return (mid, what, -1, [], f"UNPARSABLE mutant: {e}")
             with open(path, "w", encoding="utf-8") as f:
-                f.write(src.replace(old, new))
+                f.write(mutated)
             return (mid, what) + run(test, path, env)
         with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
             for mid, what, mrc, fails, res in ex.map(one, MUTANTS):
