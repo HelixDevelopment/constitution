@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T03:16:00Z |
+| Last modified | 2026-12-23T22:39:11Z |
 | Status | active |
 
 ## Table of contents
@@ -35,7 +35,7 @@ diagnosis:
   output), never overwriting hand-made files, `--check` must not always exit 0 (a blind drift
   check), frontmatter effort must agree with the type name, colours outside the supported set
   must fail, `max` must not be silently dropped.
-- **Installer** (`M10`, `R5`, `R6`, `R7`, `R8`, `R9`, `R10`, `R11`, `R12`, `R13`, `RM3`,
+- **Installer** (`M10`, `R5`, `R5c` (no-op control, must PASS), `R6`, `R7`, `R8`, `R9`, `R10`, `R11`, `R12`, `R13`, `RM3`,
   `RM4`, `R23`–`R32`) — pruning discipline and root safety: never prune hand-made files, never
   prune a declared-but-unresolvable track, never prune with no usable config, never accept a
   user-level config dir (after symlink resolution), never allow an out-dir that contains one,
