@@ -2142,15 +2142,14 @@ OLD = (
     '    except re.error as exc:\n'
     '        print(\n'
     '            "transcript_ingest: WARNING: the configured item-tag pattern "\n'
-    '            "(FC_DISPATCH_ITEM_ID_RE=%r FC_DISPATCH_EXTRA_ITEM_PREFIXES=%r) "\n'
-    '            "is not a valid regex (%s) -- falling back to the derived "\n'
+    '            "(FC_DISPATCH_ITEM_ID_RE={!r} FC_DISPATCH_EXTRA_ITEM_PREFIXES={!r}) "\n'
+    '            "is not a valid regex ({}) -- falling back to the derived "\n'
     '            "default prefix only for this run; item attribution via the "\n'
-    '            "misconfigured value is LOST until the env var is fixed"\n'
-    '            % (override, os.environ.get("FC_DISPATCH_EXTRA_ITEM_PREFIXES", ""), exc),\n'
+    '            "misconfigured value is LOST until the env var is fixed".format(override, os.environ.get("FC_DISPATCH_EXTRA_ITEM_PREFIXES", ""), exc),\n'
     '            file=sys.stderr,\n'
     '        )\n'
     '        fallback_prefix = _fc_default_item_prefix()\n'
-    '        return re.compile(ITEM_TAG_TEMPLATE % ("(?:%s)-[0-9]+" % fallback_prefix), re.ASCII)\n'
+    '        return re.compile(ITEM_TAG_TEMPLATE % (f"(?:{fallback_prefix})-[0-9]+"), re.ASCII)\n'
 )
 NEW = '    return re.compile(ITEM_TAG_TEMPLATE % value_re, re.ASCII)\n'
 if src.count(OLD) != 1:
@@ -2158,7 +2157,13 @@ if src.count(OLD) != 1:
     sys.exit(2)
 open(dst_path, "w", encoding="utf-8").write(src.replace(OLD, NEW, 1))
 PYEOF
-    MUT_G1="$WORK/transcript_ingest_mut_g1.py"
+    # The module computes DEFAULT_DB from Path(__file__).resolve().parents[4] at
+    # import time, so the mutant must live >= 5 directories deep (as G2's scratch
+    # tree does); a flat copy crashed with IndexError(4) BEFORE reaching the
+    # mutated line, which the "non-zero exit" needle read as a genuine crash
+    # (a coincidental pass, §11.4.199). Triage B2, 2026-12-23.
+    mkdir -p "$WORK/scratch_g1/constitution/scripts/fastcycle/tokens"
+    MUT_G1="$WORK/scratch_g1/constitution/scripts/fastcycle/tokens/transcript_ingest_mut_g1.py"
     MUT_G1_SETUP_ERR="$(python3 "$G1_MUT_GEN" "$TRANSCRIPT_INGEST" "$MUT_G1" 2>&1)"
     MUT_G1_SETUP_RC=$?
     if [ "$MUT_G1_SETUP_RC" -eq 0 ] && [ -f "$MUT_G1" ]; then
@@ -2252,8 +2257,8 @@ src = open(src_path, encoding="utf-8").read()
 OLD = (
     '    else:\n'
     '        print(\n'
-    '            "transcript_ingest: WARNING: %s not found -- falling back to "\n'
-    '            "the neutral \'WIT\' item-tag prefix for this run" % rp_script,\n'
+    '            f"transcript_ingest: WARNING: {rp_script} not found -- falling back to "\n'
+    '            "the neutral \'WIT\' item-tag prefix for this run",\n'
     '            file=sys.stderr,\n'
     '        )\n'
 )
