@@ -26,7 +26,7 @@ case "$jobs" in ''|*[!0-9]*|0) echo "setup: RFS_UT_MUT_JOBS must be a positive i
 mutants=(
   'EP1 the deny pattern is not applied to the file|killed|        ENV_DENY.search(name)|||        False'
   'EP2 the deny pattern is not applied to --env-extra|killed|            env_name_ok(v, "--env-extra")|||            pass'
-  'EP3 an unknown kind is skipped instead of refused|killed|            raise Fatal(2, f"{path}:{n}: unknown kind {kind!r} (var, tool, searchdir)")|||            continue'
+  'EP3 an unknown kind is skipped instead of refused|killed|            raise Fatal(2, f"{path}:{n}: unknown kind (var, tool, searchdir)")|||            continue'
   'EP4 a duplicate row is accepted|killed|        if val in tgt:|||        if False:'
   'EP5 a relative searchdir is accepted|killed|            if not os.path.isabs(val) or ".." in val.split("/") or ":" in val:|||            if False:'
   'EP6 the tool directory is never appended to the unit PATH|killed|    if PASSTHROUGH_PATH:|||    if False:'
