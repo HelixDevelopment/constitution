@@ -231,6 +231,18 @@ link_skills() {
     esac
   fi
 
+  # Reap OUR dangling skill links only (a removed skill must not leave a broken link behind): a dangling link
+  # whose fully-resolved target lies under THIS constitution's skills dir. A user's own dangling link, whatever
+  # its text, is never touched. Reaping is a delete, not a link write, so it does not conflict with the link
+  # authority (CON-655 moved the WRITING of these links there and dropped this reap by accident; its ownership
+  # test, tests/constitution_cmd/test_install_cli_agent_plugins_ownership.sh, pins it).
+  local stale
+  for stale in "$skills_dst"/*; do
+    if [ -L "$stale" ] && [ ! -e "$stale" ] && ic_link_owned "$stale" skills; then
+      rm -f -- "$stale"
+    fi
+  done
+
   local -a cmd
   cmd=(bash "$authority" --project-root "$project_root" --scope project \
        --platforms claude --non-interactive --quiet)

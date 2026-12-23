@@ -29,7 +29,10 @@ ck "nothing written outside the project (home + outside_target unchanged)" "[ '$
 # B1: a REGULAR file at the link path -> honest non-zero refusal, never a success line
 rm -f "$l"; printf 'mine\n' > "$l"
 run; ck "B1 regular file at link path: rc non-zero" "[ $RC -ne 0 ]"
-ck "B1 regular file: refusal message present" "grep -q 'REFUSED' '$sb/out'"
+# Since CON-655 the link is written by the one link authority and this installer reports what it verified on disk:
+# the operator-facing refusal text is "N skill(s) NOT linked into .claude/skills/ (verified on disk ...)" (the
+# authority's own CONFLICT detail is not echoed in full; that is a separate follow-up), not the old "REFUSED".
+ck "B1 regular file: refusal message present" "grep -q 'NOT linked' '$sb/out'"
 ck "B1 regular file: no false 'linked 1'" "! grep -q 'linked 1 skill' '$sb/out'"
 ck "B1 regular file left untouched" "[ \"\$(cat '$l')\" = mine ] && [ ! -L '$l' ]"
 rm -f "$l"

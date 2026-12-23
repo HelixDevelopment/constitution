@@ -14,6 +14,9 @@ trap 'safe_rm_rf "$sb"' EXIT
 # the real tracked generated sets. Every installer run below uses this throw-away constitution copy instead.
 here="$sb/const"; mkdir -p "$here/scripts" "$here/docs/guides"
 cp -a "$real"/scripts/*.sh "$here/scripts/"; cp -a "$real/scripts/lib" "$real/scripts/hooks" "$here/scripts/"
+# CON-655: skills are linked by the one link authority, so the throw-away constitution must carry it (without it the
+# installer stops at "link authority missing" before it reaches the skill section).
+cp -a "$real/scripts/agent_extensions" "$here/scripts/"
 cp -a "$real/actions" "$real/plugins" "$real/skills" "$here/"
 cp -a "$real/docs/guides/constitution_command_guide.md" "$here/docs/guides/"
 fail=0; ck(){ if eval "$2"; then echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }

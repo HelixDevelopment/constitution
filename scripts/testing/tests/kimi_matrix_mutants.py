@@ -20,7 +20,7 @@ O, C, L = "kimi_matrix/oracles.py", "kimi_matrix/collect.py", "kimi_matrix/cli.p
 
 # (id, old finding class/member it guards, file, old, new, tier)
 MUTANTS = [
-    ("O01", "exit precedence (FAIL first)", O, '    if "FAIL" in vs:\n        return 1', '    if "FAIL" in vs:\n        return 2', "A"),
+    ("O01", "exit precedence (red verdict first)", O, '    if "FAIL" in vs:\n        return 1', '    if "FAIL" in vs:\n        return 2', "A"),
     ("O02", "empty set is BLIND, never PASS", O, "return 2  # nothing measured", "return 0  # nothing measured", "A"),
     ("O03", "BLOCKED is not PASS", O, "if vs & set(BLOCKED):\n        return 4", "if vs & set(BLOCKED):\n        return 0", "A"),
     ("O04", "A: binary identity", O, "    if known != v:", "    if False:", "A"),
@@ -43,10 +43,10 @@ MUTANTS = [
     ("O21", "K9 expired, no refresh", O, '        if exp >= now:\n            return V("PASS", "access token unexpired; no refresh token"',
      '        if True:\n            return V("PASS", "access token unexpired; no refresh token"', "A"),
     ("O22", "R5-I2/V2: weekly quota window", O, '    if re.search(r"weekly|7-day", msg, re.I):', "    if False:", "A"),
-    ("O23", "R5-I2/V2: quota by error name", O, 'e.get("name") == "APIProviderQuotaExhaustedError" or ', "", "A"),
+    ("O23", "R5-I2/V2: quota by exception name", O, 'e.get("name") == "APIProviderQuotaExhaustedError" or ', "", "A"),
     ("O24", "V12: exact OK", O, '        if said != ["OK"]:', "        if not said:", "A"),
     ("O25", "H: stdout session id must match", O, "sid and sid == session_dir_name)", "sid)", "A"),
-    ("O26", "auth refusal is not FAIL/quota", O, '    if ev["error"]["status_code"] == "unauthorized" or', '    if False and', "A"),
+    ("O26", "auth refusal is neither red nor quota", O, '    if ev["error"]["status_code"] == "unauthorized" or', '    if False and', "A"),
     ("O27", "V13: K5 derived from K4", O, '    if v.startswith("BLOCKED_QUOTA"):', "    if False:", "A"),
     ("O28", "P1: budget 0 means no turn", O, "    if budget < 1:", "    if budget < 0:", "A"),
     ("C01", "P1/S: --unshare-net", C, '    a.append("--unshare-net")', "    pass", "A"),
@@ -65,7 +65,7 @@ MUTANTS = [
     ("L14", "K10 siblings of the target home only", L, 'r.kh.parent.glob(r.kh.name + "-*")', 'pathlib.Path(acct).glob(".kimi-code-*")', "B"),
     # ---- R2 guards (F1 seal, F2/F14 no live mode, F4 no credential read, F5/F6/F9/F10 oracle honesty, F7 probe, F8 redaction)
     ("O29", "F6: shape gate (PASS only for a captured version)", O, "or version in SHAPES_VALIDATED[check]:", "or True:", "A"),
-    ("O30", "F5: K3 never PASS/FAIL without capture", O, '    if r["verdict"] == "BLIND":\n        return r\n    return V("PROVISIONAL"', '    if True:\n        return r\n    return V("PROVISIONAL"', "A"),
+    ("O30", "F5: K3 never gives a verdict without capture", O, '    if r["verdict"] == "BLIND":\n        return r\n    return V("PROVISIONAL"', '    if True:\n        return r\n    return V("PROVISIONAL"', "A"),
     ("O33", "F10: K5 BLIND when K4 BLIND", O, '    if v == "BLIND":\n        return V("BLIND", "derived from K4', '    if False:\n        return V("BLIND", "derived from K4', "A"),
     ("O34", "F10: K5 NEEDS_OPERATOR passthrough", O, '    if v == "NEEDS_OPERATOR":', "    if False:", "A"),
     ("C10", "F1: sha re-check before every use", C, "        if sha != plan.binary.sha256:", "        if False:", "A"),
@@ -121,14 +121,14 @@ MUTANTS = [
     ("O31", "R2-04: unresolved server is BLIND", O, "    if any(c in UNRESOLVED for c in resolution):", "    if False:", "A"),
     ("O32", "R2-04: resolver control needle (canary)", O, "    if canary_resolution != CANARY_RESOLUTION:", "    if False:", "A"),
     ("O35", "R2-02: changed snapshot entry is BLIND", O, '    if snapshot_status != "complete":', "    if False:", "A"),
-    ("O36", "R2-04: empty resolution is instrument failure", O, "    if not isinstance(resolution, list) or not resolution:", "    if not isinstance(resolution, list):", "A"),
+    ("O36", "R2-04: empty resolution is instrument breakage", O, "    if not isinstance(resolution, list) or not resolution:", "    if not isinstance(resolution, list):", "A"),
     ("O37", "R2-07: K8 without config is BLIND", O, "    if not config_present:", "    if False:", "A"),
     ("O38", "closed vocabulary: version text", O, "    return v if v in VALIDATED_BINARIES.values() else UNRECOGNISED", "    return v", "A"),
     ("O39", "closed vocabulary: other server names counted", O, '"discovered_known": [x for x in found if x in (canary, server)],', '"discovered_known": found,', "A"),
     ("O40", "closed vocabulary: shaped fields", O, "    return v if isinstance(v, str) and re.fullmatch(pattern, v) else UNRECOGNISED", "    return v", "A"),
     ("L01", "F2/F14: no live mode (refuse every live flag)", L, "    if a.live or a.approval is not None or a.pin_sha is not None or a.budget > 0:", "    if a.live and a.budget > 0:", "A"),
     ("L02", "F14: an approval file alone is refused", L, "    if a.live or a.approval is not None or a.pin_sha is not None or a.budget > 0:", "    if a.live or a.budget > 0:", "A"),
-    ("L08", "R2-03: failed probe runs no kimi (K0 included)", L, "        if not r.isolation_proven:\n            for k in", "        if False:\n            for k in", "A"),
+    ("L08", "R2-03: unproven probe runs no kimi (K0 included)", L, "        if not r.isolation_proven:\n            for k in", "        if False:\n            for k in", "A"),
     ("L15", "R2-04: in-sandbox resolution passed to K7", L, "resolution=jev_res, canary_resolution=canary_res)", 'resolution=["lit"], canary_resolution=canary_res)', "A"),
     ("L18", "R2-03: Run.kimi refuses before the probe passed", L, "        if not self.isolation_proven:\n            raise", "        if False:\n            raise", "A"),
     ("L19", "R2-10: empty flag values refused", L, "    if a.live or a.approval is not None or a.pin_sha is not None or a.budget > 0:", "    if a.live or a.approval or a.pin_sha or a.budget > 0:", "A"),
@@ -165,13 +165,13 @@ MUTANTS = [
     ("O46", "F-B: no kimi number in a reason", O, 'f"doctor exited {rc_class(rc)}"', 'f"doctor exited {rc}"', "A"),
     ("L24", "F-B: CLI closes a leaking check to BLIND", L, "        if k in out and O.evidence_violations(out[k]):", "        if False:", "A"),
     ("L25", "F-B: failed-probe evidence is closed", L, 'kimi was not run", probe_ok=False)', 'kimi was not run", probe=probe)', "A"),
-    ("C51", "F-D: every open failure is a refusal", C, '    return Unsafe(f"unreadable:{name}")\n\n\ndef _refusing', "    return e\n\n\ndef _refusing", "A"),
+    ("C51", "F-D: every open-time problem is a refusal", C, '    return Unsafe(f"unreadable:{name}")\n\n\ndef _refusing', "    return e\n\n\ndef _refusing", "A"),
     ("C53", "F-D: OSError while reading is a refusal", C, "@_refusing\ndef read_beneath", "def read_beneath", "A"),
     ("C54", "F-D: OSError while listing is a refusal", C, "@_refusing\ndef _subdirs", "def _subdirs", "A"),
     ("C52", "F-D: cleanup unlocks mode-000 directories", C, "    _unlock_tree(p)\n    shutil.rmtree(p)", "    shutil.rmtree(p)", "A"),
     ("C55", "D-1: EINVAL is not a userns denial", C, 'USERNS_DENIED = ("ENOSPC", "EPERM")', 'USERNS_DENIED = ("ENOSPC", "EPERM", "EINVAL")', "A"),
     ("C56", "D-1: add_key needle uses the thread keyring", C, 'b"x", 1, -1)))', 'b"x", 1, -3)))', "A"),
-    ("L23", "R2-08: unexpected error is exit 2", L, '        print(f"ERROR: harness failed: {type(e).__name__}; no verdict is claimed", file=sys.stderr)\n        return 2', '        raise', "A"),
+    ("L23", "R2-08: unexpected exception is exit 2", L, '        print(f"ERROR: harness failed: {type(e).__name__}; no verdict is claimed", file=sys.stderr)\n        return 2', '        raise', "A"),
 ]
 
 

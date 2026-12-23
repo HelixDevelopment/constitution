@@ -31,12 +31,12 @@ PKG = "cmd/workable-items"
 # (name, file relative to the module, exact old text, new text, intent)
 MUTANTS = [
     ("drop-validate-states", PKG + "/sync.go",
-     "func statesValidation(db *sql.DB, items []item, violations *[]string) (bool, error) {\n",
-     "func statesValidation(db *sql.DB, items []item, violations *[]string) (bool, error) {\n\treturn true, nil\n",
+     "func statesValidation(db *sql.DB, items []item, evidenceRoot string, violations *[]string) (bool, error) {\n",
+     "func statesValidation(db *sql.DB, items []item, evidenceRoot string, violations *[]string) (bool, error) {\n\treturn true, nil\n",
      "validate runs no state invariant"),
     ("drop-record-problems", PKG + "/states.go",
-     "func stateRecordProblems(r stateRecord, resolveEvidence bool) []string {\n",
-     "func stateRecordProblems(r stateRecord, resolveEvidence bool) []string {\n\treturn nil\n",
+     "func stateRecordProblems(r stateRecord, resolveEvidence string) []string {\n",
+     "func stateRecordProblems(r stateRecord, resolveEvidence string) []string {\n\treturn nil\n",
      "no record invariant (evidence, blocker, details-need-state)"),
     ("drop-desync-detector", PKG + "/states.go",
      "func stateColumnBodyDesyncs(items []item) []string {\n",
