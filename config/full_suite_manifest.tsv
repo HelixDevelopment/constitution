@@ -344,6 +344,7 @@ scripts/fastcycle/tests/test_dispatch_stamp_red.sh	sh	member	default	-	scripts/f
 scripts/fastcycle/tests/test_escape_classify_malformed_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_escape_classify_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_evidence_ref_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_evidence_ref_red_leaves_no_sidecars.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: invoked by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_fastcycle_r6_mutations.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_fc_commit_stage_timer_mutations.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_fc_commit_stage_timer_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -1443,6 +1444,8 @@ tests/release/test_provisional_verification_lines.sh	sh	entry	default	bash	-	aut
 tests/release/test_publish_gitea.sh	sh	entry	default	bash	-	auto
 tests/release/test_redact_cut.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_all.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_all_retest_passthrough.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_all_retest_passthrough_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_changelog.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_pre_grammar.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_pre_grammar_mutants.sh	sh	entry	heavy	bash	-	auto
