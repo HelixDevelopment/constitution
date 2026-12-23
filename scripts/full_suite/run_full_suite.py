@@ -4629,6 +4629,7 @@ def unit_env(home, token, runner, extras, gomodcache, gocache):
     # refuse; triage batch B1). The mode is applied with chmod too because makedirs applies it under the umask only.
     old_umask = os.umask(0o077)
     try:
+        os.makedirs(home, mode=0o700, exist_ok=True)
         os.chmod(home, 0o700)
         for sub in ("tmp", ".config", ".cache", ".local", ".local/share", ".local/state"):
             d = os.path.join(home, sub)
@@ -4752,13 +4753,14 @@ def go_test_needs_network(rc, text, complete, env, vendored):
 
 def unit_child_setup():
     """Runs in the forked unit process before exec. A unit gets a deterministic process state whatever the runner
-    inherited: umask 077 (units create owner-only files) and SIGHUP / SIGINT / SIGXFSZ / SIGPIPE back at their default
-    action. A runner started under `nohup` or as a background job (`&`) has SIGHUP / SIGINT ignored, and an ignored
+    inherited: umask 077 (units create owner-only files) and SIGHUP / SIGINT / SIGQUIT / SIGXFSZ / SIGPIPE back at their
+    default action and an empty blocked-signal mask. A runner started under `nohup` or as a background job (`&`) has SIGHUP / SIGINT ignored, and an ignored
     disposition survives exec, so units that test signal handling (test_check_deps, test_run_all) failed only because
     of how the runner was launched (triage batch B1). Only async-signal-safe calls; the runner has no threads."""
     os.umask(0o077)
-    for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGXFSZ, signal.SIGPIPE):
+    for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE):
         signal.signal(sig, signal.SIG_DFL)
+    signal.pthread_sigmask(signal.SIG_SETMASK, ())  # an inherited blocked-signal mask survives exec too
 
 
 def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
@@ -5278,7 +5280,7 @@ def known_options():
     import inspect
 
     src = inspect.getsource(main)
-    return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))
+    return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))  # io: not-gov (splits an in-memory source string, reads no file)
 
 
 def main(argv):

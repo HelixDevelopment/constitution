@@ -28,12 +28,17 @@ case "$jobs" in ''|*[!0-9]*|0) echo "setup: RFS_UT_MUT_JOBS must be a positive i
 # asserts both signals are default, which is what the contract says).
 mutants=(
   'UE1 the unit child does not set umask 077|killed|    os.umask(0o077)|||    pass'
-  'UE2 SIGHUP is not reset to default in the unit|killed|(signal.SIGHUP, signal.SIGINT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGINT, signal.SIGXFSZ, signal.SIGPIPE)'
-  'UE3 SIGINT is not reset to default in the unit|killed|(signal.SIGHUP, signal.SIGINT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGHUP, signal.SIGXFSZ, signal.SIGPIPE)'
-  'UE4 SIGXFSZ entry dropped (equivalent: Popen restores it)|survives|(signal.SIGHUP, signal.SIGINT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGHUP, signal.SIGINT, signal.SIGPIPE)'
-  'UE5 SIGPIPE entry dropped (equivalent: Popen restores it)|survives|(signal.SIGHUP, signal.SIGINT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGHUP, signal.SIGINT, signal.SIGXFSZ)'
+  'UE2 SIGHUP is not reset to default in the unit|killed|(signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE)'
+  'UE3 SIGINT is not reset to default in the unit|killed|(signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGHUP, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE)'
+  'UE4 SIGXFSZ entry dropped (equivalent: Popen restores it)|survives|(signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGPIPE)'
+  'UE5 SIGPIPE entry dropped (equivalent: Popen restores it)|survives|(signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ)'
   'UE6 the child setup is not installed|killed|        preexec_fn=unit_child_setup,|||        preexec_fn=None,'
   'UE7 the HOME chain is made group/world readable (0775)|killed|            os.makedirs(d, mode=0o700, exist_ok=True)|||            os.makedirs(d, mode=0o775, exist_ok=True); os.chmod(d, 0o775); continue'
+  'UE8 SIGQUIT is not reset to default in the unit|killed|(signal.SIGHUP, signal.SIGINT, signal.SIGQUIT, signal.SIGXFSZ, signal.SIGPIPE)|||(signal.SIGHUP, signal.SIGINT, signal.SIGXFSZ, signal.SIGPIPE)'
+  'UE9 the blocked-signal mask is not reset|killed|    signal.pthread_sigmask(signal.SIG_SETMASK, ())|||    pass'
+  'UE10 the runner umask is not restored after unit_env|killed|        os.umask(old_umask)|||        pass'
+  'UE11 a missing HOME is not created|killed|        os.makedirs(home, mode=0o700, exist_ok=True)|||        pass'
+  'UE12 XDG_RUNTIME_DIR is handed to the unit|killed|            "HOME": home,|||            "XDG_RUNTIME_DIR": "/run/user/x", "HOME": home,'
   'UE0 no-op: a comment appended to the child umask line (must NOT be killed)|survives|    os.umask(0o077)|||    os.umask(0o077)  # no-op'
 )
 

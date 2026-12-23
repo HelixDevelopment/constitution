@@ -96,14 +96,26 @@ GLOBS_DEFAULT="docs"
 # (touch, scratch only). Running the gate on the live checkout made M0 depend on the order a clone wrote the files and
 # failed in every fresh clone (triage batch B1); a real stale render of the live tree is still caught by the gate run on
 # the live tree itself, which this test does not replace. The copy holds the documents of the scope and of the parity
-# globs: every .md under the globs plus its rendered siblings, md first, renders touched afterwards.
+# globs plus their renders in the configured formats, md first, renders touched afterwards.
 M0T="$WORK/m0_consumer_copy"
 mkdir -p "$M0T"
+copy_doc() { # copy_doc <repo-relative file>: one existing file into the scratch copy
+    [ -f "$ROOT/$1" ] || return 0
+    mkdir -p "$M0T/$(dirname "$1")"; cp -- "$ROOT/$1" "$M0T/$1"
+}
+# the documents of the configured scope and their renders in every configured format (an absent render stays absent,
+# so a real missing render of the consumer still fails M0 as it does in the gate)
+for f in ${CM_EXPORT_SCOPE:-$SCOPE_DEFAULT}; do
+    copy_doc "$f"
+    for fmt in $FORMATS; do copy_doc "${f%.md}.$fmt"; done
+done
+# every .md under the parity globs plus its renders in the configured formats
 for g in ${CM_EXPORT_PARITY_GLOBS:-docs}; do
     [ -e "$ROOT/$g" ] || continue
-    ( cd "$ROOT" && find "$g" -type f \( -name '*.md' -o -name '*.html' -o -name '*.pdf' \) -print0 ) |
+    ( cd "$ROOT" && find "$g" -type f -name '*.md' -print0 ) |
         while IFS= read -r -d '' f; do
-            mkdir -p "$M0T/$(dirname "$f")"; cp -- "$ROOT/$f" "$M0T/$f"
+            copy_doc "$f"
+            for fmt in $FORMATS; do copy_doc "${f%.md}.$fmt"; done
         done
 done
 for fmt in $FORMATS; do
