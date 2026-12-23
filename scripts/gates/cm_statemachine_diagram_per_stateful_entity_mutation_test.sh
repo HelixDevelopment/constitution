@@ -71,7 +71,7 @@ if bash "$GATE_SCRIPT" --root "$d" >/dev/null 2>&1; then bad C2 "a lifecycle tha
 d="$(seed c3)"; sed -i 's/\bFixed\b/FixedByOtherName/g' "${d}/${DOC_REL}"
 if bash "$GATE_SCRIPT" --root "$d" >/dev/null 2>&1; then bad C3 "a state surviving only as a substring still PASSed"; else ok C3 "substring match does not satisfy a whole state token"; fi
 
-d="$(seed c4)"; sed -i '0,/stateDiagram-v2/s/stateDiagram-v2/flowchart TD/' "${d}/${DOC_REL}"
+d="$(seed c4)"; sed -i 's/stateDiagram-v2/flowchart TD/' "${d}/${DOC_REL}"   # EVERY opener: the document carries several state diagrams, changing only the first leaves the rest standing
 if bash "$GATE_SCRIPT" --root "$d" >/dev/null 2>&1; then bad C4 "a flowchart standing in for a state machine still PASSed"; else ok C4 "wrong diagram class FAILs"; fi
 
 d="$(seed c5)"; printf '# nothing declared\n' > "${d}/${MANIFEST_REL}"
