@@ -200,6 +200,10 @@ fi
 # --- section-11.4.273 control needle #2: fixture ref_ids must not collide with the live tracker DB ---
 if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
   collide=0
+  # Query a COPY of the tracker DB: it is a WAL-mode database, and even `sqlite3 -readonly` on the live file creates
+  # docs/workable_items.db-shm / -wal beside it, which dirties the checkout (CON-PENDING-OPERATOR-DECISIONS-1223, review N6).
+  . "$(dirname "$0")/fixtures/db_scratch.sh"
+  DBCOPY=$(fc_db_copy "$DB") || { echo "NOT ok control needle #2 BLIND: no scratch copy of the tracker DB"; failx; DBCOPY=; }
   for scen in $SCENARIOS; do
     ref_id=$(python3 -c "import json; print(json.load(open('$FIXDIR/$scen/ref.json'))['ref_id'])" 2>/dev/null)
     if [ -z "$ref_id" ]; then
@@ -207,7 +211,7 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
       failx
       continue
     fi
-    hit=$(sqlite3 -readonly "$DB" "SELECT atm_id FROM items WHERE atm_id='$ref_id';" 2>&1)
+    hit=$(sqlite3 -readonly "${DBCOPY:?no scratch copy of the tracker DB (never the live file)}" "SELECT atm_id FROM items WHERE atm_id='$ref_id';" 2>&1)
     if [ -n "$hit" ]; then
       echo "NOT ok control needle #2 FAILED: synthetic fixture ref_id '$ref_id' collides"
       echo "     with a REAL live-tracker item -- every fixture in this suite must use"
@@ -216,6 +220,7 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
       failx
     fi
   done
+  [ -z "$DBCOPY" ] || fc_db_copy_rm "$DBCOPY"
   if [ "$collide" = 0 ]; then
     echo "ok control needle #2: none of the six synthetic fixture ref_id values"
     echo "   collide with any real item in the live tracker DB"

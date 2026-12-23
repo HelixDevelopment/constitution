@@ -1,0 +1,28 @@
+# config/full_suite_env_passthrough.tsv -- what the section 11.4.40 full-suite runner passes to every unit from a STRIPPED caller
+# environment, beyond its fixed allowlist (operator decision 2026-12-23, CON-PENDING-OPERATOR-DECISIONS-1223).
+# Format (TAB separated, one row per line; '#' starts a comment): kind<TAB>value
+#   var<TAB>NAME        copy the variable NAME when it is set in the caller. Only the NAME is logged, never the value.
+#   tool<TAB>NAME       find the command NAME on the caller PATH, then in the searchdir rows, and append its directory to the unit PATH.
+#   searchdir<TAB>DIR   an absolute directory (or ~/...) searched for tool rows. It is not itself added to the unit PATH.
+# Fail closed: an unknown kind, a malformed row, a duplicate, or a variable name that contains TOKEN, KEY, SECRET, PASSWORD, PASSWD,
+# PASSPHRASE, PASSFILE, CREDENTIAL, COOKIE, BEARER or AUTH, has a whole _-separated word PAT, PWD, PW, PASS, DSN, URL, URI, CERT or
+# SESSION, or is one of PATH, HOME, TMPDIR, LD_PRELOAD, LD_LIBRARY_PATH, BASH_ENV, ENV, PYTHONPATH, PYTHONSTARTUP, NODE_OPTIONS, IFS,
+# SHELLOPTS, PS4 (any case) stops the run with exit 2. The deny list is a tripwire, not a guarantee. The text of a rejected cell is not echoed (it may hold a value); a denied or duplicate variable NAME is printed by name, because names are meant to be visible, values never are. A tool that is not found is skipped and reported. A tty is not an environment item:
+# units have no controlling terminal by design, so a unit that needs one is an environment case, not something this file can supply.
+# NOT SHIPPED ON PURPOSE: XDG_RUNTIME_DIR and DBUS_SESSION_BUS_ADDRESS. Passing them makes the user session bus (and with it the
+# desktop keyring service, measured: org.freedesktop.secrets visible 0 -> 1) and $XDG_RUNTIME_DIR/containers/auth.json reachable from
+# every unit. Units that need `systemd-run --user` therefore stay honest environment failures or SKIPs. An operator who accepts that
+# exposure opts in with an OUT-OF-TREE file (see below), never by editing this tracked file. DBUS_SESSION_BUS_ADDRESS is also on the
+# deny list (word SESSION), so only XDG_RUNTIME_DIR can be opted in.
+# PUPPETEER_CACHE_DIR: units get a fresh HOME, so mmdc (Puppeteer) finds no Chrome unless the caller sets this to the host cache.
+# Host-specific directories (an Android platform-tools directory holding sqlite3, a node tool directory holding mmdc) are operator data
+# and are never committed. Put them in a file OUTSIDE the repository and pass it: --env-passthrough /path/to/host.tsv (the file
+# REPLACES this one for that run; copy these rows into it and add the host searchdir rows). Editing this tracked file instead dirties
+# the tree and the runner refuses to run (exit 10).
+var	PUPPETEER_CACHE_DIR
+tool	sqlite3
+tool	mmdc
+searchdir	/usr/local/bin
+searchdir	/usr/bin
+searchdir	/snap/bin
+searchdir	~/.local/bin

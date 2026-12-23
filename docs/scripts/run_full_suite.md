@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 4 |
+| Revision | 5 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-23T13:43:51Z |
+| Last modified | 2026-12-23T18:09:00Z |
 | Status | active |
 
 ## Table of contents
@@ -136,7 +136,7 @@ Exits `4`–`8`, `10` and `11` all end with `-- not a section 11.4.40 full retes
 ## Flags (from the script's own `USAGE` block)
 
 `--root DIR`, `--out DIR`, `--timeout SEC`, `--include-heavy`, `--known FILE`, `--manifest FILE`,
-`--rerun-nonpass`, `--only REGEX`, `--log-cap-mb N`, `--env-extra NAME` (repeatable), `--list`,
+`--rerun-nonpass`, `--only REGEX`, `--log-cap-mb N`, `--env-extra NAME` (repeatable), `--env-passthrough FILE` (operator-declared variables and tool directories; default `config/full_suite_env_passthrough.tsv`; an out-of-tree file replaces the default for that run; see the runner guide), `--list`,
 `--allow-topology-gaps`, `--verify-manifest [--accept-excluded-change WHO]`, `--sync-guide`,
 `--generate-manifest [--write]`, `--check-known-open [--known FILE] [--db FILE]`.
 
