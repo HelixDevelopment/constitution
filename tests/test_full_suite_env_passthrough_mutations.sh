@@ -59,9 +59,11 @@ mutants=(
   'EP34 the file bytes are not in the resume key|killed|        PT_KEY.append(raw)|||        pass'
   'EP35 the tool search stops after the first directory added|killed|            dirs.append(found)|||            dirs.append(found); break'
   'EP36 the resume key holds the file length, not its bytes|killed|        PT_KEY.append(raw)|||        PT_KEY.append(str(len(raw)).encode())'
-  'EP37 an unknown option echoes its whole text (value after the =)|killed|            shown = x.split("=", 1)[0] if x.startswith("-") else None|||            shown = x'
-  'EP38 a positional word is echoed|killed|f"unknown arg: {shown}" if shown else "unexpected positional argument (not echoed: it may hold a value)"|||f"unknown arg: {shown or x}"'
+  'EP37 an unknown option echoes its whole text (value after the =)|killed|            shown = name if name in known_options() else None|||            shown = x'
+  'EP38 a word that is not an option is echoed|killed|f"unknown arg: {shown}" if shown else "unknown or unexpected argument (not echoed: it may hold a value)"|||f"unknown arg: {shown or x}"'
   'EP39 a bad searchdir cell is echoed|killed|{path}:{n}: searchdir must be absolute|||{path}:{n}: searchdir {val!r} must be absolute'
+  'EP40 any word starting with a dash is echoed (B2)|killed|            shown = name if name in known_options() else None|||            shown = name if x.startswith("-") else None'
+  'EP41 the secret-name refusal prints the variable value (F1)|killed|matches the secret deny pattern and is never passed")|||matches the secret deny pattern and is never passed {os.environ.get(name)!r}")'
   'EP0 no-op: a comment appended to the name pattern line (must NOT be killed)|survives|TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")|||TOOL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")  # no-op'
 )
 

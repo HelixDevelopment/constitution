@@ -5251,6 +5251,14 @@ def lock_out(outdir):
     return fd
 
 
+def known_options():
+    """The options main() accepts, read from its own `x == "--opt"` / `x in ("--opt", ...)` branches."""
+    import inspect
+
+    src = inspect.getsource(main)
+    return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))
+
+
 def main(argv):
     global ROOT, SAFE_RM
     here = os.path.dirname(os.path.abspath(__file__))
@@ -5356,8 +5364,11 @@ def main(argv):
         else:
             # A value can ride along (`--env-extra=NAME=value`) or arrive as a positional word (`--env-extra FOO value`): echo only
             # the part of an option before its first `=`, and nothing of a positional word (review round 3, R2).
-            shown = x.split("=", 1)[0] if x.startswith("-") else None
-            raise Fatal(2, f"unknown arg: {shown}" if shown else "unexpected positional argument (not echoed: it may hold a value)")
+            # B2 (review of PR 118): a word that starts with `-` can be a value too (`--env-extra FOO -VALUE`), so it is
+            # named only when it is a KNOWN option, read from this function's own option branches (it cannot drift).
+            name = x.split("=", 1)[0]
+            shown = name if name in known_options() else None
+            raise Fatal(2, f"unknown arg: {shown}" if shown else "unknown or unexpected argument (not echoed: it may hold a value)")
     if not os.path.isdir(root):
         raise Fatal(2, f"no such root: {root}")
     ROOT = root

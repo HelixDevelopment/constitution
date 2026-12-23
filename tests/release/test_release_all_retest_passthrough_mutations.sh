@@ -24,6 +24,8 @@ mutants=(
   'RP10 the file name is not sanitised|killed|basename "$HELIX_RETEST_ENV_PASSTHROUGH" \| tr -cd '"'"'A-Za-z0-9._-'"'"'|||basename "$HELIX_RETEST_ENV_PASSTHROUGH"'
   'RP11 the call site of retest_pt_args is removed|killed|            retest_pt_args
             if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy|||            if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy'
+  'RP12 an inherited RETEST_PT_NOTE is not reset|killed|    RETEST_PT=(); RETEST_PT_NOTE=""|||    RETEST_PT=()'
+  'RP13 any existing path (a directory too) is hashed|killed|    if [ -f "$HELIX_RETEST_ENV_PASSTHROUGH" ]; then|||    if [ -e "$HELIX_RETEST_ENV_PASSTHROUGH" ]; then'
   'RP0 no-op: a comment on the function line (must NOT be killed)|survives|retest_pt_args() {|||retest_pt_args() { # no-op'
 )
 # the old/new text uses '\|' for a literal '|' (the field separator is '|')

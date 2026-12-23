@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-23T18:09:00Z |
+| Last modified | 2026-12-23T19:02:31Z (revision 6: a word that is not a known option is never echoed); 2026-12-23T18:09:00Z |
 | Status | active |
 
 ## Table of contents

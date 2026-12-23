@@ -65,5 +65,11 @@ chk "the file edited during the run: the record keeps the hash from BEFORE the r
 printf 'var\tFSR_ORIG\n' > "$T/run.tsv"
 evid "$T/run.tsv" "rm -f '$T/run.tsv'"
 chk "the file removed during the run: the record still names it and keeps the hash" "$(python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["passthrough_file"], d["passthrough_sha256"]==sys.argv[2])' "$T/ev.json" "$want" 2>&1)" "run.tsv True"
+# F6 (review of PR 118): an inherited note is reset, and a path that is not a regular file leaves no note
+RETEST_PT_NOTE=',"stale":"x"' evid UNSET
+chk "an inherited RETEST_PT_NOTE does not leak into the record when the variable is unset" "$(grep -c stale "$T/ev.json")" "0"
+mkdir -p "$T/adir"
+evid "$T/adir"
+chk "a passthrough path that is a directory: no file or hash fields in the record" "$(grep -c passthrough_ "$T/ev.json")" "0"
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

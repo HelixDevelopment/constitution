@@ -204,6 +204,7 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
   # docs/workable_items.db-shm / -wal beside it, which dirties the checkout (CON-PENDING-OPERATOR-DECISIONS-1223, review N6).
   . "$(dirname "$0")/fixtures/db_scratch.sh"
   DBCOPY=$(fc_db_copy "$DB") || { echo "NOT ok control needle #2 BLIND: no scratch copy of the tracker DB"; failx; DBCOPY=; }
+  [ -n "$DBCOPY" ] || collide=1  # blind: no "ok" line below
   for scen in $SCENARIOS; do
     ref_id=$(python3 -c "import json; print(json.load(open('$FIXDIR/$scen/ref.json'))['ref_id'])" 2>/dev/null)
     if [ -z "$ref_id" ]; then
@@ -211,6 +212,7 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
       failx
       continue
     fi
+    [ -n "$DBCOPY" ] || continue
     hit=$(sqlite3 -readonly "${DBCOPY:?no scratch copy of the tracker DB (never the live file)}" "SELECT atm_id FROM items WHERE atm_id='$ref_id';" 2>&1)
     if [ -n "$hit" ]; then
       echo "NOT ok control needle #2 FAILED: synthetic fixture ref_id '$ref_id' collides"

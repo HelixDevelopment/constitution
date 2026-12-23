@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 31 |
+| Revision | 32 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-23T18:09:00Z (revision 31: `HELIX_RETEST_ENV_PASSTHROUGH` documented) |
+| Last modified | 2026-12-23T19:02:31Z (revision 32: tests for an inherited note and a non-regular passthrough path; revision 31: `HELIX_RETEST_ENV_PASSTHROUGH` documented) |
 | Status | active |
 | Authority | Tool documentation; no new anchor. §11.4.151 (version naming), §11.4.230(F) (release train), §11.4.290 (provisional labelling), §11.4.299 (upstream parity), §11.4.10 (credentials), §11.4.18, §11.4.44 govern. |
 | Scope | Any project that incorporates the Constitution, and the Constitution itself. |

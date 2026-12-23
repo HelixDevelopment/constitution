@@ -243,5 +243,18 @@ chk "file bytes (same length): first run passes" "$(verdict "$T/o_rl" tests/a/te
 printf 'var\tFSR_PT_VAR\n# bbbbbbbb\n' > "$T/rl.tsv"
 run "$B" "$T/o_rl" --include-heavy --timeout "$PT_TMO" --only tests/a/test_ctr_len.sh --env-passthrough "$T/rl.tsv"
 chk "file bytes: other bytes, SAME length -> the unit runs again (not resumed)" "$(verdict "$T/o_rl" tests/a/test_ctr_len.sh)" "FAIL"
+
+# 15 B2 / F1 (review of PR 118): a word that starts with `-` can be a value; only a KNOWN option is ever named; a refused secret name never prints a value
+run "$B" "$T/o_echo7" --include-heavy --timeout "$PT_TMO" --env-extra FSR_OK_NAME "-$FAKE"
+chk "--env-extra NAME -VALUE: refused (exit 2)" "$RC" "2"; hasnt "--env-extra NAME -VALUE: the dash-value is not echoed" "$FAKE" "$T/o_echo7.log"
+run "$B" "$T/o_echo8" --include-heavy --timeout "$PT_TMO" --env-extra FSR_OK_NAME "--$FAKE"
+chk "--env-extra NAME --VALUE: refused (exit 2)" "$RC" "2"; hasnt "--env-extra NAME --VALUE: the double-dash value is not echoed" "$FAKE" "$T/o_echo8.log"
+run "$B" "$T/o_echo9" --include-heavy --timeout "$PT_TMO" "--$FAKE=more"
+hasnt "an unknown option with =value is not echoed" "$FAKE" "$T/o_echo9.log"
+( export MY_API_TOKEN="$FAKE"; run "$B" "$T/o_sec" --include-heavy --timeout "$PT_TMO" --env-extra MY_API_TOKEN )
+has "a secret-looking name is refused" 'deny pattern' "$T/o_sec.log"; hasnt "the refusal never prints the variable's value" "$FAKE" "$T/o_sec.log"
+printf 'var\tMY_API_TOKEN\n' > "$T/sec.tsv"
+( export MY_API_TOKEN="$FAKE"; run "$B" "$T/o_sec2" --include-heavy --timeout "$PT_TMO" --env-passthrough "$T/sec.tsv" )
+has "a secret-looking row is refused" 'deny pattern' "$T/o_sec2.log"; hasnt "the row refusal never prints the variable's value" "$FAKE" "$T/o_sec2.log"
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

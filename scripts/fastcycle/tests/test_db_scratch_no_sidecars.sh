@@ -36,14 +36,17 @@ ok(){ pass=$((pass+1)); echo "ok   $1"; }
 ko(){ fail=$((fail+1)); echo "FAIL $1"; }
 sidecars() { ls "$SDB-shm" "$SDB-wal" "$CDB-shm" "$CDB-wal" 2>/dev/null | tr '\n' ' '; }
 rm_scratch_sidecars() { rm -f "$SDB-shm" "$SDB-wal" "$CDB-shm" "$CDB-wal"; }   # scratch copies only: $SDB and $CDB are under $S
-run_reader() { # run_reader <script-path> <log> : stdin /dev/null, bounded, nice
-  nice -n 15 timeout -k 5 "$TMO" bash "$1" </dev/null >"$2" 2>&1; }
+mkdir -p "$S/tmp"
+run_reader() { # run_reader <script-path> <log> : stdin /dev/null, bounded, nice; temp copies go to $S/tmp so leftovers are visible
+  TMPDIR="$S/tmp" nice -n 15 timeout -k 5 "$TMO" bash "$1" </dev/null >"$2" 2>&1; }
+leftcopies() { ls "$S/tmp" 2>/dev/null | grep '^fc_dbcopy\.' | tr '\n' ' '; }
 driven=0; skipped=0
 for r in $READERS; do
   rm_scratch_sidecars
   run_reader "$T/$r" "$S/$r.log"; rc=$?
   left=$(sidecars)
   if [ -n "$left" ]; then ko "$r left sidecars in the scratch tree: $left"; else ok "$r leaves no -shm/-wal (rc=$rc)"; fi
+  lc=$(leftcopies); if [ -n "$lc" ]; then ko "$r left scratch copies of the tracker DB: $lc"; rm -f "$S"/tmp/fc_dbcopy.*; fi
   if grep -q '^ok control needle #2' "$S/$r.log"; then driven=$((driven+1)); ok "$r reached the database read (control needle #2 ok)"
   elif [ "$rc" = 77 ] && grep -q 'reason=topology_unsupported' "$S/$r.log"; then
     # the reader's own honest SKIP: it needs consumer-project files that the canon does not carry. Reported, never counted as driven.
@@ -51,6 +54,28 @@ for r in $READERS; do
   else ko "$r never reached the database read (rc=$rc); a leak test on it proves nothing: $(grep -m1 -E 'NOT ok|FAIL' "$S/$r.log" | cut -c1-120)"; fi
 done
 [ -n "${FC_SIDECAR_ONLY:-}" ] || { [ "$driven" -ge 4 ] && ok "at least 4 readers were driven (driven=$driven skipped=$skipped)" || ko "only $driven readers were driven (skipped=$skipped): the measurement is too thin"; }
+# (B1) a reader that cannot make its scratch copy must say BLIND, fail, and never print the "ok control needle #2" line
+cp "$T/fixtures/db_scratch.sh" "$S/db_scratch.sh.orig"
+printf '\nfc_db_copy() { return 1; }\n' >> "$T/fixtures/db_scratch.sh"
+for r in $READERS; do
+  run_reader "$T/$r" "$S/$r.blind.log"; rc=$?
+  if grep -q '^ok control needle #2' "$S/$r.blind.log"; then ko "$r prints 'ok control needle #2' although the scratch copy failed"
+  elif grep -q 'SKIP' "$S/$r.blind.log" && [ "$rc" = 77 ]; then echo "SKIP $r not driven here (blind check), its own exit 77"
+  elif [ "$rc" != 0 ] && grep -q 'NOT ok control needle #2 BLIND' "$S/$r.blind.log"; then ok "$r with a failing copy: BLIND, rc=$rc, no ok line"
+  else ko "$r with a failing copy: rc=$rc and no BLIND line"; fi
+done
+cp "$S/db_scratch.sh.orig" "$T/fixtures/db_scratch.sh"
+# static: every reader goes through the copy helper and never opens the live file with sqlite3 -readonly "$DB"
+for r in $READERS; do
+  if grep -q 'fixtures/db_scratch.sh' "$CANON/scripts/fastcycle/tests/$r" && ! grep -q 'sqlite3 -readonly "\$DB"' "$CANON/scripts/fastcycle/tests/$r"; then ok "$r uses the copy helper, never the live file (static)"; else ko "$r opens the live tracker or skips the helper (static)"; fi
+done
+# helper contract: fc_db_copy_rm refuses a name that is not fc_dbcopy.??????; fc_db_copy refuses a non-database
+. "$T/fixtures/db_scratch.sh"
+LIVE="$S/tmp/live.db"; echo x > "$LIVE"; echo w > "$LIVE-wal"
+fc_db_copy_rm "$LIVE" && ko "fc_db_copy_rm accepted a live-looking path" || { [ -f "$LIVE" ] && [ -f "$LIVE-wal" ] && ok "fc_db_copy_rm refuses a non-copy name and keeps the db and its wal"; }
+echo notadb > "$S/tmp/bad.db"
+if out=$(TMPDIR="$S/tmp" fc_db_copy "$S/tmp/bad.db"); then ko "fc_db_copy returned a copy of a non-database: $out"; else [ -z "$(leftcopies)" ] && ok "fc_db_copy refuses a non-database and leaves no temp file" || ko "fc_db_copy left temp files after a failure"; fi
+
 # paired mutation: the reverted reader (it queries the database file itself) must leave a sidecar
 rm_scratch_sidecars
 MUT="$T/.mut_reader_$$.sh"

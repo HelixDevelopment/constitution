@@ -149,9 +149,11 @@ fi
 if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
   # Query a COPY of the tracker DB (WAL mode: even `sqlite3 -readonly` on the live file leaves -shm/-wal beside it; fixtures/db_scratch.sh).
   . "$(dirname "$0")/fixtures/db_scratch.sh"
-  DBCOPY=$(fc_db_copy "$DB") || DBCOPY=
+  DBCOPY=$(fc_db_copy "$DB") || { echo "NOT ok control needle #2 BLIND: no scratch copy of the tracker DB"; failx; DBCOPY=; }
   COLLIDED=0
+  [ -n "$DBCOPY" ] || COLLIDED=1  # blind: no "ok" line below
   for fake_id in FC-AS-SAMPLE-001 FC-AS-SAMPLE-002 FC-AS-SAMPLE-003; do
+    [ -n "$DBCOPY" ] || continue
     hit=$(sqlite3 -readonly "${DBCOPY:?no scratch copy of the tracker DB (never the live file)}" "SELECT atm_id FROM items WHERE atm_id='$fake_id';" 2>&1)
     if [ -n "$hit" ]; then
       echo "NOT ok control needle #2 FAILED: synthetic fixture id '$fake_id' collides"
@@ -160,7 +162,7 @@ if command -v sqlite3 >/dev/null 2>&1 && [ -f "$DB" ]; then
       COLLIDED=1
     fi
   done
-  fc_db_copy_rm "$DBCOPY"
+  [ -z "$DBCOPY" ] || fc_db_copy_rm "$DBCOPY"
   if [ "$COLLIDED" = "0" ]; then
     echo "ok control needle #2: the synthetic fixture ids (FC-AS-SAMPLE-001..003) do"
     echo "   not collide with any real item in the live tracker DB"
