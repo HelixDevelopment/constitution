@@ -263,7 +263,8 @@ fi
 # --- 5. compile-stage errors: ast.parse accepts them, python3 refuses them before running a line ---
 py_ast_accepts() { python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1], "rb").read(), sys.argv[1])' "$1" >/dev/null 2>&1; }
 py_compile_rejects() { ! python3 -I -c 'import sys; compile(open(sys.argv[1], "rb").read(), sys.argv[1], "exec", dont_inherit=True)' "$1" >/dev/null 2>&1; }
-CS_NAMES="ret brk cont yld awt nonl glob fut brace dup"
+# `brace` (from __future__ import braces) is a compile-stage-only error up to Python 3.13; Python 3.14 rejects it already in ast.parse, so it is no longer a compile-leg fixture.
+CS_NAMES="ret brk cont yld awt nonl glob fut dup"
 cs_body() {
     case "$1" in
         ret)   printf '%s\n' 'return 1' ;;
