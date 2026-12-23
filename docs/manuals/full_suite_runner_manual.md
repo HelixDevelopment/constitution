@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:06Z |
+| Last modified | 2026-12-23T13:43:51Z |
 | Status | active. Reference manual for the §11.4.40 full-suite retest runner. Task-shaped: |
 
 ## Table of contents
@@ -300,7 +300,7 @@ run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy]
 ```
 
 `--timeout` is a positive integer number of seconds per unit (default 900; `run_all` and Go units get
-2×). Output defaults to `${XDG_CACHE_HOME:-$HOME/.cache}/full_suite_runner/<repo>-<sha12>-<tree12>`;
+2×). `config/full_suite_unit_timeouts.tsv` may raise (never lower) the timer of named entry units; see the guide section "Unit timeouts". Output defaults to `${XDG_CACHE_HOME:-$HOME/.cache}/full_suite_runner/<repo>-<sha12>-<tree12>`;
 an `--out` **inside** the repository is refused. Scratch for per-unit homes is `$FULL_SUITE_TMPDIR`,
 else `$TMPDIR`, else `/tmp`.
 

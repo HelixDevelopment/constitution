@@ -177,7 +177,8 @@
 #   --snapshot-refresh: rebuild an existing snapshot directory instead of refusing it.
 #   --snapshot-keep: leave the snapshot on disk when the run ends (its path is printed), for a re-run
 #   or a post-mortem.
-#   --timeout: positive integer seconds per unit (default 900; run_all and Go units 2x).
+#   --timeout: positive integer seconds per unit (default 900; run_all and Go units 2x). A unit listed in
+#   config/full_suite_unit_timeouts.tsv (path, seconds, evidence) gets max(that default, its row): the table only raises.
 #   Scratch for per-unit homes: $FULL_SUITE_TMPDIR, else $TMPDIR, else /tmp.
 # SELFTEST  bash tests/test_run_full_suite.sh ; paired mutations:
 #   bash tests/test_run_full_suite_mutations.sh [ID ...]

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-21T19:55:00Z |
+| Last modified | 2026-12-23T13:43:51Z |
 | Status | active |
 
 ## Table of contents
@@ -41,7 +41,7 @@ its verdict, and points at the guide for the rest.
   missing-commit submodule, an unknown flag or an unparseable status line is a **gap**: exit `9 REFUSED-TOPOLOGY`
   with nothing run.
 - `config/full_suite_manifest.tsv`, `config/full_suite_excluded.lock`, `config/full_suite_operators.roster`,
-  `config/full_suite_known_failures.tsv` — every census file needs exactly one manifest row.
+  `config/full_suite_known_failures.tsv`, optional `config/full_suite_unit_timeouts.tsv` — every census file needs exactly one manifest row.
 - Tools for the units you expect to run (`node`, `bats`, `go`, …). A unit whose runner is absent is
   `SKIP runner_not_installed`, and its absence does not fail the run.
 - Env vars (NAMES only): `FULL_SUITE_TMPDIR` (scratch for per-unit homes; else `TMPDIR`, else `/tmp`),
@@ -140,7 +140,7 @@ Exits `4`–`8`, `10` and `11` all end with `-- not a section 11.4.40 full retes
 `--allow-topology-gaps`, `--verify-manifest [--accept-excluded-change WHO]`, `--sync-guide`,
 `--generate-manifest [--write]`, `--check-known-open [--known FILE] [--db FILE]`.
 
-`--timeout` is seconds **per unit** (default 900; `run_all` and Go units get 2×).
+`--timeout` is seconds **per unit** (default 900; `run_all` and Go units get 2×). A unit named in `config/full_suite_unit_timeouts.tsv` gets `max(default, row)` (cap 14400 s); see the guide, "Unit timeouts".
 
 ## Internal behaviour
 
@@ -157,7 +157,7 @@ Exits `4`–`8`, `10` and `11` all end with `-- not a section 11.4.40 full retes
 - `tests/test_run_full_suite_mutations.sh` — paired §1.1 mutations.
   `bash tests/test_run_full_suite_mutations.sh [ID ...]`.
 - `config/full_suite_manifest.tsv`, `config/full_suite_excluded.lock`, `config/full_suite_operators.roster`,
-  `config/full_suite_known_failures.tsv`.
+  `config/full_suite_known_failures.tsv`, `config/full_suite_unit_timeouts.tsv` (declared per-unit timers; only raises the `--timeout` default).
 - `docs/guides/full_suite_runner_guide.md` — **the full guide** (`--sync-guide` keeps it in step).
 - `scripts/release.sh` — `--with-retest` runs this as the release validation gate. `docs/scripts/release.md`.
 
