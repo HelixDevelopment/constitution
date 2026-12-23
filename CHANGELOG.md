@@ -1,5 +1,11 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Operator decisions of 2026-12-23, part A — register test and huge-blocker register (not a release; Roadmap-Item CON-PENDING-OPERATOR-DECISIONS-A; PROVISIONAL, awaiting review)
+
+- **`tests/constitution_cmd/test_register.sh` B2:** a foreign symlink at one of our skill paths is now expected to be RELINKED (rc 0, old target untouched), matching the CON-655 link authority; the control that a symlink at a path we do not own stays untouched is explicit. No production change.
+- **`docs/qa/release-evidence/huge_blockers.tsv`:** header only, with the operator question and answer of 2026-12-23 quoted as comment lines (no huge blocker open). Whether the engine tag gate accepts it is read from `huge_blocker_register()`: 0 rows, 0 open.
+- Replaces the first two slices of PR #115 (structural replacement after the 3-round cap, §11.4.276(H.5)); the env passthrough is part B.
+
 #### Operator decisions of 2026-12-23, part B — environment passthrough for the full-suite retest (not a release; Roadmap-Item CON-PENDING-OPERATOR-DECISIONS-B; PROVISIONAL, awaiting review)
 
 - **Env passthrough:** `config/full_suite_env_passthrough.tsv` / `--env-passthrough FILE` in `scripts/full_suite/run_full_suite.py` (var, tool and searchdir rows; fail closed; secret-looking names refused, also for `--env-extra`; only names logged). `XDG_RUNTIME_DIR` and `DBUS_SESSION_BUS_ADDRESS` are NOT shipped (not shipped; operator decision N5 pending). `HELIX_RETEST_ENV_PASSTHROUGH` hands an out-of-tree file to the retest launched by `release_all.sh --with-retest`; the retest evidence records its base name and sha256, taken BEFORE the run.
