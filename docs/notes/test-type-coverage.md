@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 13 |
+| Revision | 14 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-23T11:30:00Z |
+| Last modified | 2026-12-23T13:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -18,7 +18,7 @@
 - [2026-12-06 (later the same day): the remaining seven types PROVEN — unproven 11 -> 0](#2026-12-06-later-the-same-day-the-remaining-seven-types-proven-unproven-11---0)
 - [Cross-references](#cross-references)
 
-**Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1287 rows),
+**Summary (one sentence):** as measured on 2026-12-06 against `config/full_suite_manifest.tsv` (1287 rows then; 1636 rows at the 2026-12-23 re-measure of the security and benchmarking rows, checker TOTALS rows=1636),
 **13 of the 15 §11.4.27 test types are COVERED, 2 are PARTIAL and 0 are SKIPPED** — `ddos` and `scaling`
 were closed on 2026-12-04, `ux` and `benchmarking` on 2026-12-05, `HelixQA` moved off SKIPPED on 2026-12-06
 (submodule declared + checked out, one real entry point registered) and is honestly PARTIAL because its Go

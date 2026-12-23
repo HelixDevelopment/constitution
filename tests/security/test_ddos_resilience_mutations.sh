@@ -35,7 +35,7 @@
 #
 # Outputs
 #   stdout: one line per case (`GOLDEN-GOOD ... PASS|FAIL`, `M<id>: KILLED|SURVIVED -- <first FAIL line>`),
-#           then `mutation: killed <n> survived <m> of <t>`.
+#           then `RESULT: pass=<n> fail=<m> total=<t>` (pass counts the golden-good control plus every killed mutant).
 #   Nothing but the log paths is written; all logs live inside the scratch sandbox.
 #
 # Side-effects
@@ -167,7 +167,7 @@ fi
 if [ "$CTRL_RC" -ne 0 ]; then
   printf 'GOLDEN-GOOD test_ddos_resilience.sh: FAIL (exit %s)\n' "$CTRL_RC"
   tail -20 "$SB/control.log"
-  printf 'mutation: killed 0 survived 1 of 0\n'
+  printf 'RESULT: pass=0 fail=1 total=1\n'
   printf '   The unmutated test does not pass here, so a mutant failure could not be attributed to the mutation.\n'
   exit 1
 fi
@@ -193,7 +193,7 @@ for id in "${MUTANT_IDS[@]}"; do
   rc=$?
   if [ "$rc" -eq 77 ]; then
     printf 'M%s: SKIP -- the mutated test SKIPped (%s); no verdict claimed\n' "$id" "$(grep -m1 '^SKIP reason=' "$log" || echo 'reason unknown')"
-    printf 'mutation: killed %s survived %s of %s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
+    printf 'RESULT: pass=%s fail=%s total=%s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
     printf 'SKIP reason=hardware_not_present\n'
     exit 77
   fi
@@ -208,7 +208,7 @@ for id in "${MUTANT_IDS[@]}"; do
   fi
 done
 
-printf 'mutation: killed %s survived %s of %s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
+printf 'RESULT: pass=%s fail=%s total=%s\n' "$PASS" "$FAILN" "$((PASS + FAILN))"
 if [ "$FAILN" -ne 0 ]; then
   printf '   A survivor means the ddos test does not actually assert the behaviour its mutation changed.\n'
   exit 1

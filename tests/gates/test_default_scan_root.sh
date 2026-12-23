@@ -98,8 +98,14 @@ got="$(GIT_DIR=/nonexistent bash -c '. "$1/scripts/lib/default_scan_root.sh"; cm
 for g in $GATES; do
     f="$canon_src/scripts/gates/$g.sh"
     resolver=default_scan_root.sh
-    # a gate that is a thin wrapper over the shared propagation engine resolves its default root inside the engine
-    if grep -q covenant_propagation_engine.sh "$f"; then f="$canon_src/scripts/gates/lib/covenant_propagation_engine.sh"; resolver=covenant_propagation_default_root; fi
+    # a gate that is a thin wrapper over the shared propagation engine resolves its default root inside the engine:
+    # check BOTH the wrapper and the engine for the ':-..' default, and require the resolver CALL (not only its definition)
+    if grep -q covenant_propagation_engine.sh "$f"; then
+        e="$canon_src/scripts/gates/lib/covenant_propagation_engine.sh"
+        ! grep -nE 'root="\$\{[A-Z_]+:-\.\.\}"' "$f" >/dev/null && ! grep -nE 'root="\$\{[A-Z_]+:-\.\.\}"' "$e" >/dev/null && grep -qE '\$\(covenant_propagation_default_root\)' "$e"
+        chk $? "static (source-level only): $g (wrapper+engine) has no ':-..' root default and the engine CALLS the resolver"
+        continue
+    fi
     ! grep -nE 'root="\$\{[A-Z_]+:-\.\.\}"' "$f" >/dev/null && grep -q "$resolver" "$f"; chk $? "static (source-level only): $g has no ':-..' root default and sources the resolver"
 done
 
