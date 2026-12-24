@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T07:40:00Z |
+| Last modified | 2026-12-23T23:14:06Z |
 | Status | active |
 
 ## Table of contents
@@ -52,11 +52,12 @@ bash scripts/fastcycle/tests/test_token_stability_red.sh
 | Code | Meaning |
 | --- | --- |
 | `0` | Every case held and no item fell outside the tolerance. |
+| `77` | Honest SKIP: every artefact-free check passed and at least one consumer-data section was skipped (not a full PASS). |
 | `1` | Any case failed, or a run pair exceeded the configured tolerance. |
 | `2` | Setup failure (scratch dir, missing tool, or unreadable thresholds file). |
 | `130` / `143` | The `INT` / `TERM` traps fired: children reaped, temp dir removed, conventional status returned. |
 
-The `SUMMARY pass=N fail=M total=N` line is the machine-readable result; the suite emits no `77` and no `4`.
+The `SUMMARY pass=N fail=M total=N` line is the machine-readable result; a run with consumer artefacts absent skips only the consumer-data sections and exits `77` (see below); no `4`.
 
 ## Internal behaviour
 
@@ -85,3 +86,13 @@ The `SUMMARY pass=N fail=M total=N` line is the machine-readable result; the sui
 - `test_token_attribution_red.sh` — the per-item attribution suite whose ingest this one consumes.
 - `test_tier_routing_red.sh`, `test_tool_deferral_red.sh` — the sibling Phase E suites.
 - `config/fastcycle/thresholds.yaml` — the tolerance source (T003).
+
+## Honest SKIP while the implementation is absent
+
+While `qa-results/fastcycle/tokens/stability/` is absent under the resolved ROOT, only Section 1 (the evidence-presence check) and the real-tolerance checks that read `config/fastcycle/thresholds.yaml` are skipped, one
+`SKIP-SECTION:` line each (reason `topology_unsupported`, the code of `lib/consumer_section.sh`; tracked placeholder
+`CON-PENDING-T119-T116-IMPL`, triage `CON-PENDING-TRIAGE-B2`), through `lib/consumer_section.sh`. Every other
+section still runs and a failure there is a FAIL; with no failure the exit is **77**, which `run_all.sh` reports as
+SKIP (not a PASS). The test prints the resolved ROOT. An artefact that is empty, unreadable, a dangling symlink, or
+present under the canon repository root but not under ROOT is a **FAIL**, never a SKIP. This test checks the PRESENCE of stability evidence only; it does not read or judge the evidence (its Section 7 says so), so garbage evidence does NOT make it fail.
+The paired proof is [test_skip_t119_t116_mutation](test_skip_t119_t116_mutation.md).

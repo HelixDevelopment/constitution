@@ -41,6 +41,7 @@ mutants=(
   'UT11 a governance-line error on the table is swallowed (reviewer RM3)|killed|        return table, [f"unit-timeouts: {e}"]|||        return table, []'
   'UT12 a dangling symlink or directory at the table path reads as absent|killed|    if not os.path.lexists(path):|||    if not os.path.isfile(path):'
   'UT13 the NOTE with count and maximum is not printed|killed|    if unit_tmo and not tprobs:|||    if False:'
+  # host-limit: test-fixture label text and the value 86400 inside the expected-output pattern of the test, not a limit
   'UT14 the seconds cap is raised back to 86400|killed|UNIT_TIMEOUT_MAX = 14400|||UNIT_TIMEOUT_MAX = 86400'
   'UT15 an unreadable table is not caught (PermissionError escapes)|killed|    except (GovLineError, OSError) as e:|||    except GovLineError as e:'
   'UT16 the cap check accepts less than the cap (rejects exactly 14400) (reviewer RN2)|killed| or int(c[1]) > UNIT_TIMEOUT_MAX:|||  or int(c[1]) >= UNIT_TIMEOUT_MAX:'

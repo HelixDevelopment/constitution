@@ -1,4 +1,5 @@
 #!/bin/bash
+# fastcycle-timeout-s: 492
 # Purpose: T154 (SpecKit-004 "fast-dev-cycles", User Story 7) RED baseline + functional suite for
 # `verify/repo_verify.py --recursive`, per contracts/recursive-verification.md (FR-020, FR-021,
 # SC-008) and this task's own line: "with fixtures per contract recursive-verification (one dirty

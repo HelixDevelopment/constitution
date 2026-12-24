@@ -352,6 +352,7 @@ if grep -q 'compute_badges.sh --check' "$T/d2/p.out" && grep -q 'cm_gate_env_rea
 drift_fixture d9 0 0 'exec sleep 30'; F=$T/d9; B=$(BASE_OF "$F")
 run "$F/p.out" prepare "$F"
 D9_T0=$SECONDS
+# host-limit: test-fixture fixture value of 2 s for the drift-check timeout under test so the stubbed hang trips it fast
 run "$F/out" env DRIFT_TIMEOUT=2 PATH="$T/shim:$PATH" "$LANDER" publish --workdir "$F/work" --remotes-file "$F/remotes.txt" --evidence-dir "$F/ev"
 D9_DT=$((SECONDS - D9_T0))
 refused "D9 a drift check that times out refuses publish" 1 'derived-file drift checks failed; nothing was pushed' "$F/out"

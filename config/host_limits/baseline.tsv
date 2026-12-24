@@ -53,7 +53,6 @@
 # None of the added rows is code written by this vehicle.
 plugins/pi-constitution/detect.test.mjs	timeout	const r = spawnSync("git", argv, { env: e, encoding: "utf8", timeout: 5000 })	1
 plugins/pi-constitution/detect_mutation.test.mjs	timeout	["RV8 (reviewer r5) the canonical-corpus threshold 500 lowered to 1 (p12)", [["const DETECT_ANCHOR_MIN = 500", "const DETECT_ANCHOR_MIN = 1"]]],	2
-plugins/pi-constitution/detect_mutation.test.mjs	timeout	timeout: 300000,	1
 plugins/pi-constitution/pi-constitution.ts	timeout	const DETECT_ANCHOR_MIN = 500	1
 plugins/pi-constitution/pi-constitution.ts	timeout	const result = await pi.exec("cat", [path], { timeout: 5_000 })	1
 plugins/pi-constitution/pi-constitution.ts	timeout	execFile("git", argv, { env, timeout: 5_000, maxBuffer: 1 << 20, encoding: "utf8", windowsHide: true }, (err, stdout, stderr) => {	1
@@ -1158,13 +1157,10 @@ scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	HELIX_TEST_MO
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	JEV_BOOTSTRAP_STUB="$SBX/net-stub.sh" timeout --kill-after=5 300 bash "$GATE" > "$SBX/outH.log" 2>&1	2
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	JEV_BOOTSTRAP_STUB="$SBX/noop-stub.sh" timeout --kill-after=5 120 bash "$GATE" > "$SBX/outD.log" 2>&1	2
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	JEV_FIXTURE_DEPS="$SBX/decoy.yaml" timeout --kill-after=5 180 bash "$GATE" > "$SBX/outE.log" 2>&1; erc=$?	2
-scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	JEV_FIXTURE_DEPS="$SBX/decoy.yaml" timeout --kill-after=5 180 bash "$SBX/n3/gates/m2.sh" > "$SBX/outM2.log" 2>&1; m2=$?	2
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	JEV_FIXTURE_DEPS="$SBX/dup.yaml" timeout --kill-after=5 120 bash "$GATE" > "$SBX/outF1.log" 2>&1; f1=$?	2
-scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	JEV_FIXTURE_DEPS="$SBX/dup.yaml" timeout --kill-after=5 120 bash "$SBX/n3/gates/m1.sh" > "$SBX/outM1.log" 2>&1; m1=$?	2
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	JEV_FIXTURE_DEPS="$SBX/unlisted.yaml" timeout --kill-after=5 120 bash "$GATE" > "$SBX/outF2.log" 2>&1; f2=$?	2
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	printf '#!/usr/bin/env bash\nn=$(wc -l < %q 2>/dev/null || echo 0)\n[ "$n" -lt 8 ] || exit 0\necho x >> %q\nHELIX_TEST_MODE=1 TMPDIR=%q JEV_BOOTSTRAP_STUB=%q timeout --kill-after=2 30 bash %q >/dev/null 2>&1\nexit 0\n' "$2" "$2" "$(dirname 	2
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	timeout --kill-after=5 120 bash "$GATE" > "$SBX/outC2.log" 2>&1	2
-scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	timeout --kill-after=5 180 bash "$SBX/n2/gates/gate.sh" > "$SBX/outC3.log" 2>&1	2
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	timeout --kill-after=5 300 bash "$SBX/tree/scripts/gates/$(basename "$GATE")" > "$SBX/outI.log" 2>&1	2
 scripts/gates/cm_jev_bootstrap_idempotent_mutation_test.sh	timeout	timeout --kill-after=5 60 bash "$GATE" > "$SBX/outC1.log" 2>&1	2
 scripts/gates/cm_jev_detection.sh	timeout	if command -v timeout >/dev/null 2>&1; then _run() { (trap '' TTIN TTOU; exec timeout --kill-after=2 "$_tmo" "$@"); }; else _run() { "$@"; }; fi	1
@@ -1381,9 +1377,7 @@ scripts/label-sync/adapters/tests/test_adapters.sh	sleep	( for _ in $(seq 50); d
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	LABEL_AGENT_RUN_TEST_SIGNAL_BEFORE_SPAWN=TERM bash "$R" --agent codex -- sleep 1; rc=$?	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	LABEL_SYNC_LABELCTL="$SHIM" bash "$R" --agent codex -- bash -c "touch '$ROOT/started.marker'; sleep 5" &	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIGNAL_BEFORE_SPAWN=TERM bash "$R" --agent codex -- sleep 30 </dev/null >/dev/null 2>&1; rc=$?	1
-scripts/label-sync/adapters/tests/test_adapters.sh	sleep	LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIGNAL_BEFORE_SPAWN=TERM bash "$R" --agent codex -- sleep 8; rc=$?	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	TTYO2="$( { sleep 4; } | "${TERMRUN[@]}" script -qec "bash '$R' --agent codex -- bash '$CNT2'" /dev/null 2>&1 | tr -d '\r')"	1
-scripts/label-sync/adapters/tests/test_adapters.sh	sleep	TTYO="$( { sleep 1; printf '\003'; sleep 3; } | "${TERMRUN[@]}" script -qec "bash '$R' --agent codex -- bash '$CNT'" /dev/null 2>&1 | tr -d '\r')"	2
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	bash "$EARLY/adapters/generic/label-agent-run.sh" --agent codex -- bash -c "touch '$ROOT/early.marker'; sleep 5" >/dev/null 2>&1 &	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	bash "$R" --agent codex -- sleep 30 &	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	for _ in $(seq 1 100); do [ -e "$mk" ] && break; sleep 0.05; done	1
@@ -1391,11 +1385,8 @@ scripts/label-sync/adapters/tests/test_adapters.sh	sleep	for _ in $(seq 1 50); d
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	for _ in $(seq 1 50); do [ -e "$ROOT/shim.done" ] && break; sleep 0.1; done # the slowed register really completed	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	ok "run: no orphan sleep left" bash -c "! pgrep -f 'sleep 30' -P $wp"	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	printf '#!/usr/bin/env bash\necho "$PPID" >"%s"\nn=0; trap '"'"'n=$((n+1))'"'"' INT\nfor _ in $(seq 25); do sleep 0.1 || :; done\necho "INTS=$n"\n' "$PIDF" >"$CNT2"	1
-scripts/label-sync/adapters/tests/test_adapters.sh	sleep	printf '#!/usr/bin/env bash\nn=0; trap '"'"'n=$((n+1))'"'"' INT\nfor _ in $(seq 25); do sleep 0.1 || :; done\necho "INTS=$n"\n' >"$CNT"	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	printf '#!/usr/bin/env bash\nr=0; [ "$1" = register ] && { sleep 1.5; r=1; }\n"%s/labelctl" "$@"; rc=$?\n[ "$r" = 1 ] && touch "%s/shim.done"\nexit $rc\n' "$LABEL_SYNC_BIN" "$ROOT" >"$SHIM"; chmod +x "$SHIM"	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	sleep 0.3	1
-scripts/label-sync/adapters/tests/test_adapters.sh	sleep	sleep 0.3; kill -TERM "$wp"; wait "$wp"; rc=$?	1
-scripts/label-sync/adapters/tests/test_adapters.sh	sleep	sleep 0.3; t0=$(date +%s%N); kill -TERM "$wp"; wait "$wp"; rc=$?; ms=$(( ($(date +%s%N) - t0) / 1000000 ))	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	started="$(field kimi-s1 started_at)"; sleep 1	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	wp=$!; sleep 0.2; kill -s TERM "$wp"; wait "$wp"; rc=$?	1
 scripts/label-sync/adapters/tests/test_adapters.sh	sleep	wp=$!; sleep 0.2; kill -s USR1 "$wp"; wait "$wp"; rc=$?	1
@@ -1773,7 +1764,6 @@ scripts/post_update_hook.sh	sleep	w=0; while kill -0 "$pid" 2>/dev/null && [ "$w
 scripts/post_update_hook.sh	timeout	tm="$(type -P -- timeout 2>/dev/null)" || tm="$(type -P -- gtimeout 2>/dev/null)" || tm=""	1
 scripts/pr/lib/lock.sh	sleep	if [ "$i" -lt "$wait_s" ]; then sleep 1; i=$((i + 1)); continue; fi	1
 scripts/pr/lib/steps.sh	sleep	sleep 2; i=$((i + 2))	1
-scripts/release/lib/landing_drift_checks.sh	timeout	DRIFT_TIMEOUT=900	1
 scripts/release/release_all.sh	timeout	-w '%{http_code} %{redirect_url}' --max-time 30 "$@" "$url" 2>/dev/null)"	1
 scripts/release/release_all.sh	timeout	again="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 \	1
 scripts/release/release_all.sh	timeout	code="$(curl -sS -o "$RUN_TMP"/az_refs.json -w '%{http_code}' --max-time 30 -u ":$tok" "$url")"	1
@@ -2262,7 +2252,6 @@ tests/install/test_round9.sh	timeout	OUT="$(cd "$p" && umask 022 && HOME="${SB:?
 tests/install/test_security.sh	timeout	OUT="$(cd "$RP" && HELIX_INSTALLER_TTY="$SB/answers" timeout 60 setsid -w bash "$INSTALLER" --run-setup off --upstream-url "$UP" --dry-run </dev/null 2>&1)"; RC=$?	1
 tests/install/test_security.sh	timeout	zrun() { (cd "$Z" && HELIX_INSTALLER_TEST=1 HELIX_INSTALLER_TTY=/dev/null timeout 60 bash -s 2>&1 <"$1"); }	1
 tests/install/test_setup_script.sh	sleep	( cd "$p" || exit 1; HELIX_FIXTURE_HOOK_SLEEP=30 HELIX_FIXTURE_PIDFILE="$pidf" PATH="$SAFE_PATH" bash -s -- --repo-url "$UP_F" --no-index <"$SETUP" >"$out" 2>&1 & echo $! >"$SB/t51.bash" )	1
-tests/install/test_setup_script.sh	sleep	( cd "$p" || exit 1; TMPDIR="$tdir" HELIX_SETUP_BASE_URL="file://$srv" HELIX_FIXTURE_HOOK_SLEEP=30 HELIX_FIXTURE_PIDFILE="$SB/t58.pids" PATH="$SAFE_PATH" bash -s -- --repo-url "$UP_F" --no-index <"$INSTALL_SH" >"$out" 2>&1 & echo $! >"$SB/t	1
 tests/install/test_setup_script.sh	sleep	for i in $(seq 1 100); do kill -0 "$spid" 2>/dev/null || break; sleep 0.2; done	2
 tests/install/test_setup_script.sh	sleep	for i in $(seq 1 150); do [ -s "$pidf" ] && break; sleep 0.2; done	1
 tests/install/test_setup_script.sh	sleep	for i in $(seq 1 200); do [ -s "$SB/t58.pids" ] && break; sleep 0.2; done	1

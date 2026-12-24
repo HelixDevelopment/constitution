@@ -25,6 +25,7 @@
 #     R3  hook ignores the call's model/effort parameters  -> FAIL  (F2)
 #     R4  hook WARN payload built without JSON escaping    -> FAIL  (F7)
 #     R5  installer prunes declared tracks outside filter  -> FAIL  (F4)
+#     R5c no-op control at the R5 anchor (comment-only edit)  -> PASS (survives)
 #     R6  installer accepts a user-level config dir        -> FAIL  (F1)
 #     R7  installer does not resolve symlinks of user config dirs -> FAIL (R2-1)
 #     R8  installer allows an out-dir that contains a user config dir -> FAIL (R2-3, ME)
@@ -147,9 +148,14 @@ expect fail "R3 hook ignores the call's model/effort parameters" gate_in "$D"
 D=$(fresh_tree r4); mutate "$D" "$D/scripts/hooks/guard-track-branch-label.sh" '"$(_json_esc "$msg")"' '"$msg"' || rc=1
 expect fail "R4 WARN payload without JSON escaping" gate_in "$D"
 
-D=$(fresh_tree r5); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${DECLARED[${BASH_REMATCH[1]}]:-}" ] && continue\n' '' || rc=1
-mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${INFILTER[${BASH_REMATCH[2]}-${BASH_REMATCH[3]}]:-}" ] || continue' '    [ -n "${INFILTER[${BASH_REMATCH[2]}-${BASH_REMATCH[3]}]:-}" ] && [ -n "${DECLARED[${BASH_REMATCH[1]}]:-}" ] && continue' || rc=1
+D=$(fresh_tree r5); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${DECLARED[${base}]:-}" ] && continue\n' '' || rc=1
+mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" 'then [ -n "${INFILTER[${mo}-${ef}]:-}" ] || continue' 'then [ -n "${INFILTER[${mo}-${ef}]:-}" ] && [ -n "${DECLARED[${base}]:-}" ] && continue' || rc=1
 expect fail "R5 installer prunes a declared track's files outside the --models filter" gate_in "$D"
+
+# R5c: no-op control — a comment-only edit at the SAME anchor as the R5 mutant must NOT change the verdict
+# (proves the R5 anchor is applied and that the R5 FAIL comes from the behaviour change, not from any edit).
+D=$(fresh_tree r5c); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${DECLARED[${base}]:-}" ] && continue\n' '    [ -n "${DECLARED[${base}]:-}" ] && continue  # no-op control\n' || rc=1
+expect pass "R5c no-op control at the R5 anchor survives" gate_in "$D"
 
 D=$(fresh_tree r6); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" 'refuse6() { echo' 'refuse6() { return 0; echo' || rc=1
 expect fail "R6 installer accepts a user-level config dir" gate_in "$D"
@@ -160,7 +166,7 @@ expect fail "R7 installer does not resolve symlinked user config dirs" gate_in "
 D=$(fresh_tree r8); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '  under "$c" "$od_c" && refuse6' '  false && refuse6' || rc=1
 expect fail "R8 installer allows an out-dir containing a user config dir" gate_in "$D"
 
-D=$(fresh_tree r9); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '    [ -n "${INFILTER[${BASH_REMATCH[2]}-${BASH_REMATCH[3]}]:-}" ] || continue' '    true' || rc=1
+D=$(fresh_tree r9); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" 'then [ -n "${INFILTER[${mo}-${ef}]:-}" ] || continue' 'then true' || rc=1
 expect fail "R9 installer prunes undeclared files outside the --models filter" gate_in "$D"
 
 D=$(fresh_tree r10); mutate "$D" "$D/scripts/multitrack/install_agent_label_defs.sh" '  under "$h" "$pr_c" && refuse6' '  false && refuse6' || rc=1
@@ -244,7 +250,27 @@ expect fail "R31 the generator hands an option-like relative out-dir (--) to its
 D=$(fresh_tree r32); mutate "$D" "$D/$I6" '*) _prd="./$project_root" ;;' '*) _prd="$project_root" ;;' || rc=1
 expect fail "R32 a relative --project-root '-' is entered bare (= OLDPWD)" gate_in "$D"
 D=$(fresh_tree r33); mutate "$D" "$D/scripts/multitrack/gen_agent_label_defs.sh" 'sha256_stdin() { (builtin cd / && sha256sum) |' 'sha256_stdin() { sha256sum |' || rc=1
-expect fail "R33 the generator hashes with sha256sum in a cwd holding a directory named '-' (uutils: empty hash)" gate_in "$D"
+# R33 must be killed on EVERY host, not only where the host sha256sum has the bug (uutils 0.8.0: no hash and an
+# error when the cwd holds a directory named '-'). So the case runs with a buggy sha256sum EMULATION first on PATH
+# (it delegates to the host tool except for stdin-only use in a cwd containing '-'). Controls: the emulation really
+# misbehaves with a '-' dir and hashes correctly without one (known sha256 of "probe\n" AND exit status checked),
+# and the clean tree PASSES under the same emulated PATH (so the R33 FAIL comes from the mutant, not the stub).
+REAL_SHA="$(command -v sha256sum)"; [ -x "$REAL_SHA" ] || { echo "META: no sha256sum on PATH" >&2; exit 2; }
+mkdir -p "$T/buggysha"
+printf '#!/bin/sh\n[ "$#" -eq 0 ] && [ -d ./- ] && { echo "sha256sum: -: Is a directory" >&2; exit 1; }\nexec "%s" "$@"\n' "$REAL_SHA" >"$T/buggysha/sha256sum"
+chmod +x "$T/buggysha/sha256sum"
+PROBE_HASH="$(printf 'probe\n' | "$REAL_SHA" | cut -d' ' -f1)"
+emu_check() { # -> 0 only if the emulation fails in a '-' dir (no hash, rc!=0) and is correct (hash + rc 0) elsewhere
+  local w h1 h2 r1 r2; w=$(mktemp -d "$T/shaprobe.XXXXXX") || return 1; mkdir "$w/-"
+  h1=$(cd "${w:?}" && printf 'probe\n' | PATH="$T/buggysha:$PATH" sha256sum 2>/dev/null); r1=$?
+  h2=$(cd / && printf 'probe\n' | PATH="$T/buggysha:$PATH" sha256sum 2>/dev/null | cut -d' ' -f1); r2=$?
+  rm -rf "${w:?}"
+  [ -z "$h1" ] && [ "$r1" -ne 0 ] && [ "$h2" = "$PROBE_HASH" ] && [ "$r2" -eq 0 ]
+}
+if emu_check; then note "OK    P33a emulated buggy sha256sum fails in a '-' dir and hashes correctly elsewhere"; else note "META FAIL: P33a the sha256sum emulation is not a faithful bug emulation"; rc=1; fi
+D0=$(fresh_tree r33c)
+expect pass "P33b clean tree passes under the emulated-bug PATH (control for R33)" env PATH="$T/buggysha:$PATH" bash "$D0/scripts/gates/cm_agent_type_label.sh" --quiet
+expect fail "R33 the generator hashes with sha256sum in a cwd holding a directory named '-' (emulated uutils bug on PATH)" env PATH="$T/buggysha:$PATH" bash "$D/scripts/gates/cm_agent_type_label.sh" --quiet
 # review round 7 (R7-1..R7-5): the reviewer's mutants X1-X4, X6 and one mutant per byte-exact capture
 G7="scripts/multitrack/gen_agent_label_defs.sh"
 D=$(fresh_tree x1); mutate "$D" "$D/$I6" '    [ "${#t}" -lt "$pmax" ] || return 1' '    [ "${#t}" -le "$pmax" ] || return 1' || rc=1

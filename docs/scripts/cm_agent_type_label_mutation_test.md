@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 4 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T03:16:00Z |
+| Last modified | 2026-12-24T00:06:20Z |
 | Status | active |
 
 ## Table of contents
@@ -35,7 +35,8 @@ diagnosis:
   output), never overwriting hand-made files, `--check` must not always exit 0 (a blind drift
   check), frontmatter effort must agree with the type name, colours outside the supported set
   must fail, `max` must not be silently dropped.
-- **Installer** (`M10`, `R5`, `R6`, `R7`, `R8`, `R9`, `R10`, `R11`, `R12`, `R13`, `RM3`,
+- **R33** (`P33a`, `P33b`, `R33`): R33 is killed on every host by putting an emulated buggy `sha256sum` (error and no hash when run on stdin in a cwd holding a `-` directory; delegates to the host tool otherwise) first on PATH. `P33a` checks the emulation (known hash of `probe\n`, exit status, both with and without a `-` directory), `P33b` requires the clean tree to PASS under the same PATH. There is no SKIP and no skip reason code; the unit exit code stays 0 / 1 / 2 as documented.
+- **Installer** (`M10`, `R5`, `R5c` (no-op control, must PASS), `R6`, `R7`, `R8`, `R9`, `R10`, `R11`, `R12`, `R13`, `RM3`,
   `RM4`, `R23`–`R32`) — pruning discipline and root safety: never prune hand-made files, never
   prune a declared-but-unresolvable track, never prune with no usable config, never accept a
   user-level config dir (after symlink resolution), never allow an out-dir that contains one,

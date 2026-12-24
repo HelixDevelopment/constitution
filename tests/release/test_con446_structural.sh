@@ -75,6 +75,7 @@ done
 # S7 the env acceptance channel is dead
 sx_mk s7; printf '#!/usr/bin/env bash\nexit 0\n' >"$R/scripts/chk/strict.sh"; : >"$R/STALE"; sx_commit
 EV="$W/ev7"; XT="$W/xt7"; mkdir -p "$EV" "$XT"; H=$(head_of)
+# host-limit: test-fixture file descriptor number of a stderr redirect, not a limit
 ( export LDC_ACCEPT_CHECK_CHANGES=strict; . "$R/scripts/release/lib/landing_drift_checks.sh"; LDC_GIT=rg LDC_LOG=rlog LDC_REF=refs/heads/main DRIFT_TIMEOUT=60 LDC_CALLER_FILE="$ROOT/scripts/release/pr_landing_check.sh" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh TMPDIR="$XT"; ldc_run "$R" "$BASEC" "$H" "$EV" ) >"$EV/out" 2>&1; chk "S7 LDC_ACCEPT_CHECK_CHANGES ignored: rc 1" "$?" 1
 grep -q 'is ignored' "$EV/out" && ok "S7 the ignore is visible" || bad "S7 the ignore is visible"
 # S8 a NEW check (the base lacks its script): FAIL-new-check, not run
@@ -101,6 +102,7 @@ sx_mk s11; printf '#!/usr/bin/env bash\nhead -c 600000 /dev/zero | tr "\\0" x\ne
 [ -z "$(find "$EV" -name '*.log' 2>/dev/null)" ] && ok "S11 no raw check log in the evidence dir" || bad "S11 raw log published"
 # S12 timeout
 sx_mk s12; printf '#!/usr/bin/env bash\nsleep 30\nexit 0\n' >"$R/scripts/chk/strict.sh"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q -m b2 ); BASEC="$(git -C "$R" rev-parse HEAD)"
+# host-limit: test-fixture per-command wall-clock cap of 3 s on this one fixture invocation so a hang fails the test, not the suite
 : >"$R/ping"; sx_commit; SX_TIMEOUT=3 sx_run; chk "S12 timeout: FAIL-timeout" "$(sx_row strict 5)" FAIL-timeout
 echo "RESULT: pass=$pass fail=$fail skip=$skip"
 [ "$fail" -eq 0 ]

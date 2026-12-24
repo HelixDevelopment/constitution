@@ -19,7 +19,24 @@
 # (a bound that silently fails to apply would read as a load-dependent false failure). A header
 # after line 10 is ignored. The header is the place to record a MEASURED need (see the file).
 # Recursion guard: FASTCYCLE_RUN_ALL_DEPTH caps nesting (test_run_all.sh invokes this with temp dirs).
+# Sharding (B9 / review F4): `run_all.sh --shard K/N [tests_dir]` runs only the tests whose basename checksum
+# (POSIX cksum, a number that does not depend on glob order or locale) modulo N equals K-1; K and N are integers
+# 1..99, K <= N. Every K in 1..N together run every test exactly once; the full suite runner starts one unit per K
+# (the `fastcycle-shards` count below, read by scripts/full_suite/run_full_suite.py). Without --shard every test runs.
+# fastcycle-shards: 7
+# Own unit: a test whose first 10 lines carry `# fastcycle-own-unit: <why>` is NOT run here (printed OWN-UNIT, not
+# counted); it has its own manifest row and its own timer (a header that does not match exactly never skips a test).
 here=$(cd "$(dirname "$0")" && pwd)
+shard_k=1; shard_n=1
+if [ "${1-}" = "--shard" ]; then
+  case ${2-} in
+    [1-9]/[1-9]|[1-9]/[1-9][0-9]|[1-9][0-9]/[1-9]|[1-9][0-9]/[1-9][0-9]) ;;
+    *) echo "run_all: --shard wants K/N, integers 1..99, K <= N: '${2-}'" >&2; exit 2 ;;
+  esac
+  shard_k=${2%/*}; shard_n=${2#*/}
+  [ "$shard_k" -le "$shard_n" ] || { echo "run_all: --shard K/N needs K <= N: '$2'" >&2; exit 2; }
+  shift 2
+fi
 dir=${1:-$here}
 [ -d "$dir" ] || { echo "run_all: not a directory: $dir" >&2; exit 2; }
 depth=${FASTCYCLE_RUN_ALL_DEPTH:-0}
@@ -82,6 +99,11 @@ trap on_signal HUP INT TERM
 count=0; failed=0; skipped=0
 for t in "$dir"/test_*.sh; do
   [ -f "$t" ] || continue
+  if head -n 10 "$t" | grep -q '^# fastcycle-own-unit: .'; then echo "OWN-UNIT $(basename "$t")"; continue; fi
+  if [ "$shard_n" -gt 1 ]; then
+    h=$(printf '%s' "$(basename "$t")" | cksum); h=${h%% *}
+    [ $((h % shard_n + 1)) -eq "$shard_k" ] || continue
+  fi
   count=$((count + 1))
   case $(head -n 1 "$t") in *bash*) interp="bash" ;; *) interp="sh" ;; esac
   bound=$(test_bound "$t"); bound=${bound:-$TEST_TIMEOUT_S}

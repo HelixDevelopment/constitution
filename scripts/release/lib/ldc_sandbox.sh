@@ -55,8 +55,8 @@ while True:
         w=b[:cap-kept]; os.write(fd,w); kept+=len(w)
 os.close(fd)
 open(cnt,"w").write(str(tot))'
-# the property probe, run inside Z3; prints key=value lines the judge checks. $1 C  $2 S  $3 listener port
-LDC_SB_PROBE_SH='C=$1; S=$2; port=$3
+# the property probe, run inside Z3; prints key=value lines the judge checks. $1 C  $2 S  $3 listener port  $4 connect wait in seconds (a fixed constant of the judge, never read from the environment)
+LDC_SB_PROBE_SH='C=$1; S=$2; port=$3; ct=$4
 echo "nnp=$(sed -n "s/^NoNewPrivs:[[:space:]]*//p" /proc/self/status)"
 fl=(/proc/$$/fd/*); f=""; for x in "${fl[@]}"; do [ -e "$x" ] && f="$f ${x##*/}"; done; echo "fds=$f"
 echo "uidmap=$(tr -s " \t" " " < /proc/self/uid_map | tr "\n" ";")"
@@ -67,11 +67,11 @@ echo "gcfg=$(sha256sum "$C/.git/config" 2>/dev/null | cut -d" " -f1)"
 echo "home=$(stat -f -c %T /home) [$(ls -A /home | tr "\n" " ")]"
 echo "tmp=$(stat -f -c "%b %S" /tmp) home=$(stat -f -c "%b %S" /home)"
 echo "conn=$(python3 -I -S -c "import socket,sys
-s=socket.socket(); s.settimeout(2)
+s=socket.socket(); s.settimeout(float(sys.argv[2]))
 try:
     s.connect((\"127.0.0.1\", int(sys.argv[1]))); print(\"connected\")
 except Exception:
-    print(\"refused\")" "$port" 2>&1)"
+    print(\"refused\")" "$port" "$ct" 2>&1)"
 echo "cwd=$(pwd)"
 echo "envn=$(env | wc -l)"'
 
@@ -103,6 +103,7 @@ ldc_sb_tools() { # resolve every tool to an absolute path once: fixed PATH, noth
 
 ldc_sb_limits() { # host-adaptive bounds: the values used are derived, never literals
   local avail_kb judges soft used head d f
+  # host-limit: constant 0 marks a failed MemAvailable read, which the next line refuses as unreadable
   avail_kb=$(PATH=$LDC_SB_PATH awk '/^MemAvailable:/ {print $2}' /proc/meminfo) || avail_kb=0
   case "$avail_kb" in ''|*[!0-9]*) ldc_sb_fail "cannot read MemAvailable"; return 1 ;; esac
   # concurrent judges of this uid share the headroom: live presence markers are counted
@@ -254,6 +255,10 @@ ldc_sb_run() {
 }
 
 # ldc_sb_probe <S0 dir> <work dir>: run the property probe through the real chain; scope first, prlimit second; return 1 (BLIND) when neither proves every property
+# host-limit: constant fixed wait of the in-sandbox connect attempt; the isolated connect is refused at once, this only bounds a broken sandbox
+SB_PROBE_CONNECT_S=2
+# host-limit: constant fixed lifetime of the host-side listener, long enough that a connect from a broken sandbox is accepted and seen
+SB_PROBE_ACCEPT_S=30
 ldc_sb_probe() {
   local s0=$1 w=$2 mode out port pf lpid rc
   SB_WHYS=""
@@ -267,19 +272,26 @@ ldc_sb_probe() {
     fi
     pf="$w/probe_port"; : > "$pf"; rm -f -- "$w/probe_conn"
     "$SB_PY" -I -S -c 'import socket,sys
-s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(1); s.settimeout(30)
+s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(1); s.settimeout(float(sys.argv[3]))
 open(sys.argv[1],"w").write(str(s.getsockname()[1]))
 try:
     c,_=s.accept(); open(sys.argv[2],"w").write("conn")
 except Exception:
-    pass' "$pf" "$w/probe_conn" </dev/null >/dev/null 2>&1 &
+    pass' "$pf" "$w/probe_conn" "$SB_PROBE_ACCEPT_S" </dev/null >/dev/null 2>&1 &
     lpid=$!
+    # host-limit: constant bounded wait of at most 2 s for the local listener to publish its port; expiry is refused below, never read as isolation
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -s "$pf" ] && break; sleep 0.1; done
     port=$(cat "$pf")
+    case "$port" in
+      ''|*[!0-9]*)
+        kill "$lpid" 2>/dev/null; wait "$lpid" 2>/dev/null
+        SB_WHYS="${SB_WHYS}${SB_WHYS:+; }[$mode] the host-side probe listener published no usable port ('$port'): the network-isolation probe cannot run, so nothing is proven"
+        continue ;;
+    esac
     ldc_sb_bwrap_args "$s0"
     out="$w/probe.$mode.out"
     printf '%s\n' "$LDC_SB_PROBE_SH" > "$s0/probe.sh"
-    ldc_sb_launch "$w/probe.$mode.side" "$w/probe.$mode.status" 60 /usr/bin/bash "$s0/probe.sh" "$SB_C" "$s0" "$port" > "$out" 2>&1
+    ldc_sb_launch "$w/probe.$mode.side" "$w/probe.$mode.status" 60 /usr/bin/bash "$s0/probe.sh" "$SB_C" "$s0" "$port" "$SB_PROBE_CONNECT_S" > "$out" 2>&1
     rc=$?
     kill "$lpid" 2>/dev/null; wait "$lpid" 2>/dev/null
     if ldc_sb_probe_check "$out" "$w/probe.$mode.side" "$w/probe_conn" "$rc"; then SB_WHY=""; return 0; fi

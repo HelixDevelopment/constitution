@@ -44,6 +44,10 @@ export LABEL_SYNC_LABELCTL="$LCTL"
 export LABEL_SYNC_CMD_MIN_INTERVAL=0
 export CLAUDE_CODE_SESSION_ID=""
 unset TMUX STY CLAUDE_CONFIG_DIR LABEL_SYNC_SHELL_ID LABEL_SYNC_PARENT_ID
+# TERM is an input of the title renderer (TERM=dumb => no title). A stripped caller environment (env -i, the full-suite
+# runner) has no TERM and bash then supplies "dumb", which silently turns every title case (B1, B2, B5, B6, C2, C4, G4,
+# G7) into "nothing written". Pin a real terminal type here; B4 and B4b still set TERM=dumb explicitly per command.
+export TERM=xterm-256color
 "$LCTL" --build >/dev/null || { echo "test_render: cannot build label-sync" >&2; exit 2; }
 
 PASS=0; FAIL=0
