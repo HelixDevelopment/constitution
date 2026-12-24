@@ -1,0 +1,35 @@
+Triage B9, 2026-12-24: timeout evidence for scripts/fastcycle/tests/run_all.sh and six of its members.
+
+Method (members): each member run alone, detached (setsid), nice 15, env -i with a fake HOME and a private TMPDIR,
+one at a time, under the interpreter run_all.sh picks from the shebang (bash when the first line contains "bash",
+else sh), load average 11 to 14 while running, a clean --no-local clone of the branch base, origin removed.
+
+member                                   interpreter  wall s  rc   earlier loaded sweep   header (1.5 x larger of the two)
+test_fc_supervisor_v4r8_stream_matrix.sh bash         984     0    stopped at 900 s timer 1476
+test_triple_harness_red.sh               sh           319     0    606                    909
+test_collect_baseline_red.sh             bash         292     0    536                    804
+test_repo_verify_red.sh                  bash         328     0    293                    492
+test_token_attribution_red.sh            bash         343     1*   279                    515
+test_plan_struct_landing_rulediff_red.sh bash         128     0    332                    none needed (under the 240 s default)
+
+* test_token_attribution_red.sh: 202 pass, 53 fail in that clone because the clone directory name makes the derived
+  default tracker prefix CLO; the time is valid, the verdict is not claimed. The earlier sweep also recorded it as FAIL.
+A first pass ran two of these under sh instead of bash (a mistake in the measuring script, found from "Bad substitution"
+in the log); it was discarded and the three affected members were measured again. triple_harness_red is #!/bin/sh and
+its first run was therefore already correct.
+
+Aggregate scripts/fastcycle/tests/run_all.sh (unit row in config/full_suite_unit_timeouts.tsv):
+  NOT measured as a whole. A whole run would execute test_fastcycle_r6_mutations.sh, which this task forbade running.
+  Planning figure: sum over 180 members of the larger of the earlier sweep time (sweep1..4 results.tsv, loaded) and
+  the measurements above, with v4r9_shutdown_windows 2499 s and baseline_replay_r2_findings 1241 s from the B5 evidence
+  = 9980 s; x 1.5 = 14970 s, which is over the 14400 s cap. Eleven members have no recorded time (custody_sweep_red,
+  consumer_migrate_red, db_scratch_no_sidecars, evidence_ref_red, fastcycle_r6_mutations, fc_safepath_gitenv_scrub,
+  fc_supervisor_v4r5_findings, run_all, sigwin_calib, skip_t119_t116_mutation, custody_sweep_stash_patch_r22); they are
+  not in the figure. So 14400 s is the cap, about 1.44 x the planning figure, not a proven
+  bound. A split into shards is proposed in the PR body.
+  test_fastcycle_r6_mutations.sh has no timeout header and is unmeasured: under run_all.sh it stops at the 240 s default
+  and run_all.sh then reports FAIL. That is a separate owed item (a header needs its measurement, which was forbidden here).
+
+CM-HOST-LIMITS-DERIVED (cm_host_limits_derived.sh --base-ref ffe50a8eb, the first parent of the B5 merge):
+  main at 53cdc62f3:   VERDICT: FAIL (137 ratchet violation(s) ...)   (125 new literals, 6 stale rows, 6 not-pre-existing rows)
+  this branch:         VERDICT: PASS (new literals, copies and stale rows checked; growth checked against ffe50a8eb; pre-existence checked over 3247 key(s) against ffe50a8eb)
