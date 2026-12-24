@@ -180,6 +180,138 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="triage-batch-b1-runner-unit-environment-gaps-not-a-release-roadmap-item-con-pending-triage-b1-provisional-independent-review-owed">Triage
+batch B1 — runner unit environment gaps (not a release; Roadmap-Item
+CON-PENDING-TRIAGE-B1; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong><code>scripts/full_suite/run_full_suite.py</code>:</strong>
+every unit now starts with umask 077 and SIGHUP, SIGINT, SIGQUIT,
+SIGXFSZ, SIGPIPE at their default action and an empty blocked-signal
+mask (a <code>preexec_fn</code> child setup; a runner started under
+<code>nohup</code> or <code>&amp;</code> passed ignored SIGHUP/SIGINT to
+units, which is one cause of the <code>test_check_deps</code> /
+<code>test_run_all</code> failures; both still fail from an agent
+session because the harness <code>rm</code> guard on the caller PATH
+defeats their restricted-PATH mocks, identically on the base, so the
+retest is launched from an operator shell), and the unit’s HOME/TMPDIR
+chain is created 0700 whatever the runner’s umask (a 0002 umask made it
+0775 and six <code>review_record_*</code> owner-only checks
+refused).</li>
+<li><strong>Export-freshness mutation tests</strong>
+(<code>cm_fixed_column_alignment_mutation_test.sh</code>,
+<code>cm_universal_markdown_export_sync_mutation_test.sh</code>): root
+cause of the fresh-clone failure of case M0 was the case itself, not the
+gates: it ran the gate on the live checkout, where
+export-versus-Markdown mtime order is whatever order the clone wrote the
+files. M0 now judges the real documents (scope documents and parity-glob
+Markdown plus renders in the configured formats) on a scratch copy whose
+render mtimes are normalised (scratch only; no assertion weakened, the
+gates are unchanged, every planted-violation case still fails them). RED
+observed first: both M0 cases returned 1 on the unmodified tests in a
+fresh worktree.</li>
+<li><strong>Not shipped:</strong> <code>XDG_RUNTIME_DIR</code> for
+<code>systemd-run --user</code> (operator decision still open); those
+units stay an honest SKIP or environment failure.</li>
+<li><strong>Tests:</strong>
+<code>tests/test_full_suite_unit_env_b1.sh</code> (11 checks
+incl. missing HOME, restored umask, SIGQUIT, signal mask, no
+XDG_RUNTIME_DIR/DBUS; run under a hostile umask 0002 and
+SIGHUP/SIGINT-ignored launch state with a negative control) and
+<code>tests/test_full_suite_unit_env_b1_mutations.sh</code> (13 mutants:
+UE1, UE2, UE3, UE6, UE7..UE12 killed; UE4, UE5 documented equivalent
+survivors; UE0 no-op survives). Guide revision 41, census re-synced
+(total 1647).</li>
+</ul>
+<h4
+id="operator-decisions-of-2026-12-23-part-a-register-test-and-huge-blocker-register-not-a-release-roadmap-item-con-pending-operator-decisions-a-provisional-awaiting-review">Operator
+decisions of 2026-12-23, part A — register test and huge-blocker
+register (not a release; Roadmap-Item CON-PENDING-OPERATOR-DECISIONS-A;
+PROVISIONAL, awaiting review)</h4>
+<ul>
+<li><strong><code>tests/constitution_cmd/test_register.sh</code>
+B2:</strong> a foreign symlink at one of our skill paths is now expected
+to be RELINKED (rc 0, old target untouched), matching the CON-655 link
+authority; the control that a symlink at a path we do not own stays
+untouched is explicit. No production change.</li>
+<li><strong><code>docs/qa/release-evidence/huge_blockers.tsv</code>:</strong>
+header only, with the operator question and answer of 2026-12-23 quoted
+as comment lines (no huge blocker open). Whether the engine tag gate
+accepts it is read from <code>huge_blocker_register()</code>: 0 rows, 0
+open.</li>
+<li>Replaces the first two slices of PR #115 (structural replacement
+after the 3-round cap, §11.4.276(H.5)); the env passthrough is part
+B.</li>
+</ul>
+<h4
+id="operator-decisions-of-2026-12-23-part-b-environment-passthrough-for-the-full-suite-retest-not-a-release-roadmap-item-con-pending-operator-decisions-b-provisional-awaiting-review">Operator
+decisions of 2026-12-23, part B — environment passthrough for the
+full-suite retest (not a release; Roadmap-Item
+CON-PENDING-OPERATOR-DECISIONS-B; PROVISIONAL, awaiting review)</h4>
+<ul>
+<li><strong>Env passthrough:</strong>
+<code>config/full_suite_env_passthrough.tsv</code> /
+<code>--env-passthrough FILE</code> in
+<code>scripts/full_suite/run_full_suite.py</code> (var, tool and
+searchdir rows; fail closed; secret-looking names refused, also for
+<code>--env-extra</code>; only names logged).
+<code>XDG_RUNTIME_DIR</code> and <code>DBUS_SESSION_BUS_ADDRESS</code>
+are NOT shipped (not shipped; operator decision N5 pending).
+<code>HELIX_RETEST_ENV_PASSTHROUGH</code> hands an out-of-tree file to
+the retest launched by <code>release_all.sh --with-retest</code>; the
+retest evidence records its base name and sha256, taken BEFORE the
+run.</li>
+<li><strong>Structural replacement of PR #115</strong> (3-round cap,
+NO-GO, §11.4.276(H.5)); this part carries the passthrough and the
+round-3 fixes R1 to R8: the sidecar test no longer deletes anything in
+the real checkout (it runs the readers in a scratch tree);
+<code>--env-extra=NAME=value</code>, <code>--env-extra FOO value</code>
+and a lone positional word no longer print the value; the fastcycle
+readers (<code>test_evidence_ref_red.sh</code>,
+<code>test_governance_subset_red.sh</code>,
+<code>test_resume_revalidate_red.sh</code>,
+<code>test_tier_routing_red.sh</code>,
+<code>test_limit_class_red.sh</code>,
+<code>test_alias_spread_red.sh</code>) query a temporary copy of the
+tracker database
+(<code>scripts/fastcycle/tests/fixtures/db_scratch.sh</code>); the
+sidecar test exits 77 on a skip; evidence fields are hashed before the
+run through stdin; new tests kill the surviving reviewer mutants S2, S6
+and Q5; wording corrected (names are printed, values are not); the
+executable bit of <code>tests/test_full_suite_env_passthrough.sh</code>
+is kept; the temp copy and its sidecars are removed.</li>
+<li><strong>Round 1 of PR 118:</strong> five readers printed
+<code>ok control needle #2</code> when the tracker copy could not be
+made; they now print BLIND, fail, and no ok line (the sidecar test fails
+if the copy always fails). <code>--env-extra FOO -VALUE</code> /
+<code>--VALUE</code> no longer echo the word (only a known option is
+named). <code>fc_db_copy_rm</code> deletes only
+<code>fc_dbcopy.??????</code> names; <code>fc_db_copy</code> checks each
+copy with <code>integrity_check</code> and retries (the old
+“point-in-time” comment was wrong). Tests for: a secret-name refusal
+never printing a value, copies never removed, a stale inherited evidence
+note, a directory as passthrough file; the frozen evidence-census row
+for <code>record_retest_pass</code> updated.</li>
+<li><strong>Tests:</strong>
+<code>tests/test_full_suite_env_passthrough.sh</code> (134 checks) and
+<code>tests/test_full_suite_env_passthrough_mutations.sh</code> (41
+mutants, every mutated engine is compile-checked, no-op control);
+<code>tests/release/test_release_all_retest_passthrough.sh</code> (16
+checks) and its mutation script (14 mutants, <code>bash -n</code>
+checked, no-op control);
+<code>scripts/fastcycle/tests/test_db_scratch_no_sidecars.sh</code>.</li>
+<li><strong>Open, not done here:</strong> mutants E1 (stray blanks in a
+passthrough row) and E2 (<code>isfile</code> to <code>exists</code>) of
+the review are not yet killed; the sidecar test cannot drive
+<code>limit_class</code> and <code>alias_spread</code> without consumer
+files (a static check covers them);
+<code>test_2nd_display_triage_red.sh</code>,
+<code>test_cycle_report_red.sh</code>,
+<code>test_cycle_report_s12_fix_red.sh</code>,
+<code>test_escape_classify_red.sh</code> and Python code under test that
+opens the tracker read-only have the same sidecar class in a consumer
+layout; they were not changed or measured here.</li>
+</ul>
+<h4
 id="gate-timing-store-and-hang-class-guard-for-the-sweep-2026-12-19-not-a-release-roadmap-item-con-pending-gate-timing-store-provisional-round-1-review-findings-fixed-awaiting-round-2">Gate
 timing store and hang-class guard for the sweep — 2026-12-19 (not a
 release; Roadmap-Item CON-PENDING-GATE-TIMING-STORE; PROVISIONAL,
@@ -5836,7 +5968,7 @@ this-track file allowed, other-track file BLOCKED, the refusal names
 <code>track 'track-&lt;N&gt;'</code>, the resolver text inside the
 refusal carries
 <code>but the change is on track 'track-&lt;N&gt;'</code>, a cwd reached
-through a symlink that lives outside the mount (physical = track-&lt;N&gt;)
+through a symlink that lives outside the mount (physical = track-<N>)
 BLOCKED, and a cwd reached through a symlink that lives inside the mount
 and points outside (physical = outside) allowed. The oracle is the
 hook’s own exit code and refusal text. Every ALLOW case checks that its
