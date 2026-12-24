@@ -828,6 +828,7 @@ scripts/gates/cm_session_resumption_file_present_mutation_test.sh	sh	entry	heavy
 scripts/gates/cm_setup_prompt_latest_present.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test (in the census only because 'latest' contains 'test'); its paired test is cm_setup_prompt_latest_present_mutation_test.sh; also run by the pre-build gate sweep
 scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh	sh	member	heavy	-	tests/prompts/run_all.sh	auto: run by tests/prompts/run_all.sh
 scripts/gates/cm_shell_exec_redirection_scoped_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.3s (2026-12-05, one direct run, rc 1); FAILING: L1 live: the CM-SHELL-EXEC-REDIRECTION-SCOPED gate exits 1 on the real repository (4 failing checks)
+scripts/gates/cm_skill_surface_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto: new (2026-12-24), 6 verdict-mapping cases + 4 wrapper mutants
 scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_state_tracker_mirror_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 1.2s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_statemachine_diagram_per_stateful_entity_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1075,6 +1076,8 @@ tests/constitution_cmd/test_wiring_cmd.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_session_usage.sh	sh	entry	default	bash	-	auto
 tests/context/test_session_usage_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_skill_budget_gate.sh	sh	entry	default	bash	-	auto
+tests/context/test_skill_budget_gate_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/decisions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/decisions/test_chaos_stress.sh
 tests/decisions/repo_guard.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/decisions/run_all.sh
 tests/decisions/run_all.sh	runall	entry	default	runall-members	-	auto: covers 5 heavy member(s)

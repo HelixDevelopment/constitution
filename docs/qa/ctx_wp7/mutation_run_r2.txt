@@ -1,0 +1,35 @@
+CONTROL clean copy passes
+KILLED   missing-dir-returns-zero
+KILLED   count-only-regular-files
+KILLED   hide-uncounted-disclosure
+KILLED   unreadable-dir-ignored
+KILLED   unreadable-skillmd-ignored
+KILLED   dangling-counted-active
+KILLED   file-as-dir-accepted
+KILLED   desc-limit-ignored
+KILLED   name-limit-ignored
+KILLED   needle-catches-link-blind-counter
+KILLED   needle-fires-on-real-dirs (rc=2 BLIND)
+KILLED   control-needle-removed
+CONFIRMED needle-is-the-catching-layer (rc=0 without it)
+KILLED   name-bytes-not-summed
+KILLED   desc-length-dropped
+KILLED   wrong-key-read
+KILLED   default-desc-limit-x10
+KILLED   default-name-limit-x10
+KILLED   count-capped-at-3
+KILLED   nonnumeric-desc-limit-accepted
+KILLED   nonnumeric-name-limit-accepted
+KILLED   block-scalar-unread
+KILLED   unsearchable-subdir-ignored
+KILLED   bytes-become-characters
+KILLED   needle-catches-name-bytes-off-by-one
+KILLED   needle-fires-on-name-byte-error (rc=2 BLIND)
+KILLED   needle-catches-residue-in-empty-dir
+KILLED   needle-fires-on-empty-dir-residue (rc=2 BLIND)
+KILLED   fragment-no-matcher
+KILLED   fragment-session-init-to-session-start
+KILLED   fragment-SessionStart-to-PreToolUse
+KILLED   fragment-skill_activate.sh-to-skill_activat.sh
+KILLED   fragment-broken-json
+RESULT killed=32 survived=0
