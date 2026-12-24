@@ -28,3 +28,18 @@ pin_shard_of() {
   h="$(pin_shard_hash "$r")" || return 2
   printf '%s\n' "$(( h % n + 1 ))"
 }
+# pin_default_jobs <host_capacity.sh path>: prints "<jobs>|<reason>" (the test's default MUT_JOBS), jobs capped at 8 (a job is
+# process-creation bound; more jobs thrash a loaded host). hc_jobs rc 0 gives its count; rc 3 (not even one job fits the memory,
+# thread or pids bound; the library prints 1) gives 1; rc 2 (memory unmeasurable, refused, fail closed) returns 2 and prints
+# nothing; a missing library or an unparsable answer gives 1 as well (never more jobs when the host cannot be measured). The
+# library's own notice is left on stderr.
+pin_default_jobs() {
+  local lib="${1-}" cap=8 out rc   # host-limit: constant upper bound on parallel classify jobs; the count itself is derived by hc_jobs
+  [ -r "$lib" ] || { printf '1|host capacity library missing, 1 job\n'; return 0; }
+  out="$( . "$lib" && hc_jobs 131072 16 )"; rc=$?
+  [ "$rc" -ne 2 ] || return 2
+  if [ "$rc" -eq 0 ] && [[ "$out" =~ ^[1-9][0-9]*$ ]]; then
+    [ "$out" -le "$cap" ] || out="$cap"; printf '%s|hc_jobs, capped at %s\n' "$out" "$cap"; return 0
+  fi
+  printf '1|hc_jobs rc %s (not even one job fits, or no usable answer), 1 job\n' "$rc"
+}
