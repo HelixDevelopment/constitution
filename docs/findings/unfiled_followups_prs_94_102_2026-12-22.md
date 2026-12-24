@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 5 |
+| Revision | 6 |
 | Created | 2026-12-22 |
-| Last modified | 2026-12-23T21:45:00Z |
+| Last modified | 2026-12-24T10:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -23,6 +23,7 @@
 - [PR #105 — r6 host skip](#pr-105--r6-host-skip)
 - [PR #106 — r22 lumen M10](#pr-106--r22-lumen-m10)
 - [PRs #107 to #121 (2026-12-23) — placeholders](#prs-107-to-121-2026-12-23--placeholders)
+- [PRs #121 to #129 (2026-12-24) — placeholders](#prs-121-to-129-2026-12-24--placeholders)
 - [Retest-risk findings (read-only probe at 9cd9dc10)](#retest-risk-findings-read-only-probe-at-9cd9dc10)
 
 ## What this is
@@ -193,6 +194,26 @@ title is the only source for it. Short names (`F1`, `F2` ...) repeat across PRs 
 | `CON-PENDING-B4-F1` to `-F8` | minor/nit | F1 `test_triple_harness_red.sh` INT SKIP hides a real INT defect in batch runs; F2 add a `fastcycle-timeout-s` header; F3 Roadmap-Item trailer must sit directly above Co-Authored-By; F4 `sigwin_rig.sh` comments describe only the blocking wait4 form; F5 `test_sigwin_calib.sh` fixtures do not separate three awk rules; F6 `fc_timer_selftest.sh` re-exec (LC_CTYPE added, SigBlk not reset, absent python3 silent); F7 README 3/3 RED claim has no captured transcript; F8 trailing whitespace in `ft_mutations_full.txt` lines 23, 24, 30 | #120 review |
 | `CON-PENDING-TRIAGE-B1` | in progress | #121 (open draft): runner unit environment gaps (umask 077, signal defaults, 0700 unit HOME/TMPDIR chain, export-freshness M0 on a scratch copy). Not landed; nothing is claimed | #121 |
 | Roadmap-Item placeholders | process-doc | Trailers `CON-PENDING-RETEST-FIXES-2/3/5/8`, `-INTAKE-LINT-ANCHORS`, `-MANIFEST-PER-ROW-TIMEOUT`, `-OPERATOR-DECISIONS-1223/-A`, `-TRIAGE-B1..B4`, `-DOCSYNC` name no real item; map each to a real id once the allocator or an operator filing step exists | #108 to #121 |
+
+## PRs #121 to #129 (2026-12-24) — placeholders
+
+Read with `gh pr view N` on 2026-12-24 (PR bodies, shortened). Merge tips as GitHub reports them: #121 `15961a4c`, #124 `8168308d`, #123 `23278a4f`, #122 `53cdc62f`, #125 `9ad9b3ab`, #126 `ffe50a8e`, #129 `f683efab`, #128 `65585fce` (= `main` when this was written). #127 is OPEN (draft, fix round). **No id was minted.** A `CON-PENDING-*` value is a placeholder, never a tracker id; the source column is part of the identity.
+
+| Placeholder | Class | Description | Source |
+| --- | --- | --- | --- |
+| `CON-PENDING-B1-N1`, `-N2` | nit | agent_stack T8 scratch copy omits `scripts/action_prefix_lib.sh`; wording leftovers (also the `test_link_authority` hermetic_lint flags, outside that PR) | #121 review |
+| `CON-PENDING-TRIAGE-B1` | process-doc | #121 is now merged; the placeholder trailer still names no real item | #121 |
+| `CON-PENDING-T119-F1` to `-F9` | mixed | F1 `art_state` reads a broken parent as absent (rc 77); F2 T119 evidence present but `thresholds.yaml` absent gives rc 77, should FAIL; F3 hardcoded `timeout -k 5 120` literal for CM-HOST-LIMITS-DERIVED; F4 doc exit rows read as judging evidence; F5 three reviewer mutants survive; F6 runner guide census line changed without revision bump; F7 README row order; F8 skip reason stays `topology_unsupported`; F9 a real id is owed for `CON-PENDING-T119-T116-IMPL` | #123 review |
+| `CON-PENDING-CENSUS-F1`, `-F2`, `-F3` | minor/nit | allowlist notes of the 8 `ldc_judge.sh` git-read rows; notes of the 3 tagger rows (kind `tag-remote-probe` fits better); wording (16 is the net change, the diff adds 22 rows) | #124 review |
+| `CON-PENDING-EVIDENCE-CENSUS` | process-doc | Roadmap-Item placeholder of #124 | #124 |
+| `CON-PENDING-TRIAGE-B5` | process-doc | placeholder trailer of #122, #125 and #127; #122 durations UNMEASURED for `prove_mutations.sh`, `prove_adapter_mutations.sh`, `states_mutation_runner.py` (need re-measurement under the real runner); no row for `fastcycle/tests/run_all.sh` aggregate (addressed in direction by #129) | #122, #125, #127 |
+| `CON-PENDING-TRIAGE-B6-F6`, `-F7` | minor | F6 both multitrack tests default to RED_MODE=1, which passes with and without the fix (only RED_MODE=0 guards it); F7 `prove_mutations` control fails with TMPDIR on a separate ext4 volume (304 s vs ~32 s on tmpfs), cause not isolated, disk latency suspected, unproven | #126 |
+| `CON-PENDING-TRIAGE-B6` | process-doc | placeholder trailer of #126 | #126 |
+| `CON-PENDING-TRIAGE-B9`, `-R2-5` | process-doc | placeholder trailer of #129; R2-5 placeholder kept | #129 |
+| (no placeholder named in the PR) | owed | #129: r6 unit row 14400 and shard row 7200 are planning caps NOT measured (`UNCONFIRMED:`); a sanctioned detached measurement of r6 and of the shards is owed | #129 |
+| (no placeholder named in the PR) | **operator** | #129 R2-4: a heavy run from a standalone clone ends PARTIAL-SKIPS because shards with exit-77 members are SKIP units; treat via topology map, supply consumer files, or accept. Plus `test_review_record_skip_status_red` K3 rc 1 (want 77), cause not established | #129 |
+| `CON-PENDING-TRIAGE-B5` (#127 open items) | open | #127: shard target of at most 3600 s per shard MISSED (about 56 s per name, about 12 shards would be needed); shards 2-6 NOT measured; `cm_script_docs_ratchet` fails in a throwaway clone with debt in untouched directories (not compared against base) | #127 |
+| `CON-PENDING-TRIAGE-B8` | process-doc | placeholder trailer of #128; round-2 follow-ups R2-1..R2-4 were answered in that PR (not open); one full-run figure there predates the review follow-up and was not re-run in full | #128 |
 
 ## Retest-risk findings (read-only probe at 9cd9dc10)
 

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 27 |
+| Revision | 28 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-23T21:45:00Z |
+| Last modified | 2026-12-24T10:00:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -57,6 +57,18 @@ Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/mai
 2026-12-22 14:15 CET to keep every doc, workable item, issue, continuation doc and memory current. Facts below were read with
 `git` / `gh` that day; anything not read is marked. REV 22 below is still the record of the 2026-12-09 recovery state; its
 "no release tag yet" and wip-vehicle tables are history unless git says otherwise.
+
+### Refresh at `65585fce` (revision 28, 2026-12-24) — V74 is NOT released; STOP after V74
+
+- **V74 is NOT released.** No production tag was read as existing in this refresh (the last read of `git ls-remote --tags github` was on 2026-12-23: only `helixconstitution-v74-pre-1` and `-pre-2`; not re-read now). After V74 is released the work STOPS and waits for operator V75 materials (memory `project_stop_after_v74.md`, relayed).
+- `main` = `65585fce` (merge of PR #128; read with `git log github/main` on 2026-12-24). Landed since `f12d3056` (merged state read with `gh pr view N`, merge ids as GitHub reports them): #121 `15961a4c` triage B1 (runner unit umask/signals, export-freshness M0 on a scratch copy; no longer a draft), #124 `8168308d` evidence census allowlist, #123 `23278a4f` honest SKIPs for T119/T116, #122 `53cdc62f` B5 slow-unit timeout rows, #125 `9ad9b3ab` CM-AGENT-TYPE-LABEL R5/R9 re-anchored and R33 emulated, #126 `ffe50a8e` B6 env-only units, #129 `f683efab` run_all.sh member timeouts, `--shard K/N` sharding, `CM-HOST-LIMITS-DERIVED` back to green, #128 `65585fce` B8 (ledger-kill rerun, states runner SKIP 77, label-sync test races, B2 mutant). Parity of the upstreams was NOT re-read for this file.
+- **In fix round, not landed:** #127 (slow mutation tests: item_history fsync, pin mutation jobs sharded `MUT_SHARD=k/6`, rulediff root); open, draft, review round 1 answered, head not re-read for this file. Its own body says the at-most-3600-s-per-shard target is MISSED (shard 1 of 6 measured 7009 s; shards 2-6 NOT measured, their rows are estimates). No result of #127 may be claimed. This docs PR is #100.
+- **The retest has NOT been run.** `recent_work_validate.sh --write` was not run at `65585fce` and no validation of `65585fce` is claimed; the retest (`run_full_suite_guarded.sh --include-heavy`) has not been run. Earlier validation entries below are history.
+- **Open question for the operator (from PR #129 body, R2-4): PARTIAL-SKIPS.** A shard containing members that exit 77 (honest SKIP) is itself a SKIP unit, so a heavy run from a standalone clone ends PARTIAL-SKIPS and cannot reach PASS-FULL. Nothing is masked. The question: treat it through a topology map, supply the consumer files, or accept PARTIAL-SKIPS? The PR names 42 members that returned rc=77 in the review sweeps (list in the PR #129 body; sweep conditions may differ from a shard run, per-shard split `UNCONFIRMED:`); also unexplained: `test_review_record_skip_status_red` K3 rc 1 (want 77), cause not established. This is NOT decided.
+- **Operator decisions already relayed (2026-12-23, unchanged):** register test B2 updated; env passthrough, not SKIPs; CON-668 is NOT an L7 invariant (stays PROVISIONAL); no huge blocker open. No new operator decision was recorded since, none is invented here.
+- **Operator-only list (unchanged, each is the operator's):** `CON-498` confirm or change the author-only reviewer answer; `CON-574` rotate reported credentials in 27 own-org repositories; `CON-645` consent to arm the §11.4.210 capture hook; release tokens in the real HOME; the QA approval file `engine-written-qa-approval.txt` (see serial tail row 7); `huge_blockers.tsv` (operator states none open; the file is the operator's to write); the PARTIAL-SKIPS answer above; and open questions 1-6 of the refresh at `f12d3056` below (question 4, the red-by-design T119/T116 tests, is partly answered in code by #123 as honest per-section SKIPs, the convention question itself stays open).
+- **Follow-ups:** every `CON-PENDING-*` placeholder named in PRs #121 to #129 is in the register [`unfiled_followups_prs_94_102_2026-12-22.md`](findings/unfiled_followups_prs_94_102_2026-12-22.md) revision 6. No real id was minted by hand and none is claimed; Roadmap-Item trailers naming `CON-PENDING-*` are placeholders, not tracker ids.
+- Validation state of this docs PR (own run, throwaway clone): see the PR body; the `.html` / `.pdf` twins of this file were not regenerated and lag this revision.
 
 ### Refresh at `f12d3056` (revision 27, 2026-12-23) — V74 is NOT released; STOP after V74
 
