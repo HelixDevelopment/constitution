@@ -9,3 +9,10 @@
 - tried and reverted: a one-file git init template (28 -> 11 files per repository) changed 31 verdict fields of the real gate
   (the gate answers differently in a template-less repository), so it is NOT applied
 - applied: host-derived MUT_JOBS default (3..12), core.fsync=none and gc.auto=0 in the throwaway HOME; part 1 verdict vector unchanged
+
+# Follow-up run (clone --no-local of c32e3d313, origin removed, env -i, fake HOME, TMPDIR on the work volume, nice 15, MUT_JOBS=8, host load 9 to 26 from other jobs)
+- started 2026-12-24 01:33 CET; part 1 (real vector, lints) finished after about 330 s; mutants launched: 40 at +15 min, 89 at +36 min, 152 at +56 min, 254 at +100 min, 352 at +145 min, 422 at +180 min, 460 at +205 min, 498 at +247 min
+- the rate fell from about 3.4 to about 0.5 launches per minute when the host load went above 20 (other jobs); stopped by me at 4.2 h with 498 mutants launched and no verdict summary produced
+- NO completed wall time and NO 'every mutant killed' claim exist for this test; the BAD/FAIL lines seen up to the stop: none printed (the log is written in order, results are collected after the launch loop, so this is not evidence of kills)
+- the earlier 6-job run (git init template experiment, reverted) showed the template change alters the real gate's verdicts
+- earlier 3-job run: 3 jobs gave about 1.2 launches per minute (about 8 h projected)
