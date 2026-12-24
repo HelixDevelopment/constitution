@@ -1,7 +1,7 @@
 # Context Efficiency Implementation Plan
 
-**Revision:** 3
-**Last modified:** 2026-12-24T17:49:31Z
+**Revision:** 4
+**Last modified:** 2026-12-24T18:30:00Z
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -11,7 +11,7 @@
 
 **Tech Stack:** Bash, Python 3 (standard library), the Claude Code hooks API, the existing `progressive/`, `scripts/fastcycle/context/`, `scripts/anchors/` and `scripts/skill_activation/` code.
 
-**Status:** DRAFT, revised after review rounds 1 and 2. Nothing in this plan is implemented. Byte counts are measured. Token counts marked "proxy" use the cl100k tokenizer, not Claude's.
+**Status:** DRAFT, revised after review rounds 1 to 3 and the confirmation round. Nothing in this plan is implemented. Byte counts are measured. Token counts marked "proxy" use the cl100k tokenizer, not Claude's.
 
 ## 1. Problem, measured
 
@@ -139,7 +139,7 @@ The documentation states these facts. A subagent runs the same tool hooks, and t
 - The ledger key is `(session_id, agent_id)`, with `main` for the conversation itself. Nothing delivered to a parent counts for a child, and one child never counts for another.
 - `SubagentStart` delivers the status line and the anchors declared for that `agent_type`. For a type that starts without project instructions (documented: Explore, Plan and `web-fetch`), it also delivers L0, under the exception in section 2.3. The documentation says project hooks do not run at the start of `web-fetch`, so that type gets nothing from us; it only fetches pages.
 - The task is classified on the parent side, at `PreToolUse` on the Agent tool, where the prompt is visible. The hook adds the selected ids and cards to the brief through `updatedInput`. That field replaces the whole input, so the hook returns every other Agent field unchanged.
-- In auto mode, Claude Code can deny a call whose input a hook changed. Claude can then issue the call again, and the changed input is dropped, so the brief arrives without cards. If the WP4 test shows this, the parent runs `context_brief --task <text>` and puts the result in the brief, and the hook reports a brief without it.
+- In auto mode, Claude Code can deny a call whose input a hook changed. Claude can then issue the changed call again. If it repeats the input exactly, the cards arrive and any new `updatedInput` is dropped. If it does not, the brief can arrive without cards. The WP4 live test decides which happens; if the brief can arrive without cards, the parent runs `context_brief --task <text>` and puts the result in the brief, and the hook reports a brief without it.
 - Cards inside a brief are not credited in the child's ledger, because the hook cannot prove which child got them. A repeated card costs little; a false credit loses a rule.
 - The child's own first tool call selects again from its real command and paths. High-risk checks use only the child's ledger.
 - A child compacts on its own, which removes rule text it has read. Its `full` credit is therefore valid only if the hook can prove that no compaction followed the read. The proof is a `PostCompact` event that carries the child's `agent_id`, or the `compact_boundary` record in the child's own transcript. WP4 tests both.
@@ -183,7 +183,7 @@ The pointer form (`## INHERITED FROM`) is rejected. §11.4.35 forbids it in the 
 
 | Gate, measured with thin carriers | Result without this change | Change in WP5a |
 | --- | --- | --- |
-| `cm_canonical_root_clarity` | Fails on the pointer heading | None needed. A thin carrier has no pointer heading, and a pinned consumer keeps the heading the gate requires (WP12). Its test gains both cases. |
+| `cm_canonical_root_clarity` | Fails on the pointer heading | None needed. A thin carrier has no pointer heading, and a pinned consumer keeps the heading the gate requires (WP12). Its test gains both cases. The gate accepts the heading alone, so it cannot detect a lost pin; the setup and installer checks of WP12 do (R3-1). |
 | `cm_canonical_mirror_body_lockstep` | Fails, §11.4.230 missing | Reads through `carrier_body` |
 | `cm_gemini_md_lockstep`, `cm_anchor_block_integrity` | Blind | Read through `carrier_body` |
 | 8 `cm_*_anchor_wired` gates | Blind | Read through `carrier_body` |
@@ -394,7 +394,7 @@ This is the riskiest package. It lands as two pull requests. Both keep the commi
 
 - [ ] RED: the runner refuses to start when an API key variable is set, when the alias is not a subscription alias, or when no confirmed run limit is recorded.
 - [ ] RED: the runner stops at the limit and on a rate-limit reply, keeps partial results, and reports them as incomplete.
-- [ ] Get the operator's confirmation of 246 planned runs and a cap of 260, and record it in the limit file. The runner refuses to start without it.
+- [ ] Record the operator's confirmed 246 planned runs and cap of 260 (answer to Q9) in the limit file. The runner refuses to start without it.
 - [ ] Run both arms in a separate checkout. The progressive arm uses `claudeMdExcludes` and a thin rules file, so no tracked carrier changes.
 - [ ] Publish every failure by probe id. Do not average failures away.
 
@@ -408,6 +408,8 @@ This is the riskiest package. It lands as two pull requests. Both keep the commi
 **Files, in one pull request:** `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`, `carriers/full/*.full.md`, `config/carrier_forms.tsv`, the exported copies, `README.md`, `CHANGELOG.md`, `docs/CONTINUATION.md`, `progressive/docs/ROLLOUT.md`.
 
 - [ ] Confirm the preconditions: WP8 passed, WP12 merged, and the `dual` log covers at least 30 real sessions and 300 routed events on at least 5 task types.
+- [ ] Precondition (review note N5): `monolith` mode must have its own signal. After the flip it loads the full text, but the thin carrier's L0 says to take no high-risk action without `HELIX-CTX ACTIVE`, which would forbid pushing in the emergency mode. A status line inside the linked full file is accepted by L0 as `HELIX-CTX MONOLITH`. RED: a monolith-mode session fixture is not told to refuse high-risk actions.
+- [ ] Precondition (review note N6): decide, from the WP4 result, what subagents may do if no compaction signal exists. Without one, a subagent cannot earn `full` credit, so after the flip it cannot push, delete recursively or edit governance text. Record that as an accepted limit or fix it first. The documentation describes `compact_boundary` in `subagents/agent-<id>.jsonl`, so a signal is likely.
 - [ ] Have someone other than the router's author label those events, without seeing the router's selection first. They read the local transcripts, which are not copied or committed.
 - [ ] Count misses. **A miss is an anchor that the labeller says applied and the router did not select.** Whether the model read the rule does not matter here, because `dual` asks for no reads.
 - [ ] Require zero missed `must` anchors, every missed `should` anchor turned into a fixture, and `unresolved` on at most 10% of events.
@@ -473,7 +475,7 @@ Approved to apply with backups. Proposals come first.
 
 Consumers import `constitution/CLAUDE.md`. After WP9 a submodule update would give them the thin text without hooks. This package lands before WP9.
 
-**Files:** create `scripts/context/consumer_mode.sh`, `tests/context/test_consumer_mode.sh`; modify `scripts/post_update_hook.sh`, `scripts/setup.sh`, `scripts/update.sh`, `progressive/docs/ROLLOUT.md`.
+**Files:** create `scripts/context/consumer_mode.sh`, `tests/context/test_consumer_mode.sh`; modify `scripts/post_update_hook.sh`, `scripts/setup.sh`, `scripts/install_constitution.sh`, `scripts/update.sh`, `progressive/docs/ROLLOUT.md`.
 
 **Interface:** `consumer_mode.sh check | pin-full | opt-in | undo --root <project>`.
 
@@ -488,9 +490,11 @@ Consumers import `constitution/CLAUDE.md`. After WP9 a submodule update would gi
 - [ ] RED: `cm_canonical_root_clarity.sh` must pass on a pinned fixture consumer, in both layouts. The import alone fails today, which is the negative control.
 - [ ] `opt-in` registers the hooks, verifies the `HELIX-CTX ACTIVE` line in a real session, and only then points the import at the thin file.
 - [ ] RED: `check` exits 1 for a consumer that imports the thin carrier without registered hooks. `post_update_hook.sh`, setup and update call it and print the command that fixes it.
+- [ ] `scripts/setup.sh`: `hs_has_inherit` (line ~995) accepts the pinned import (`@<path>/carriers/full/CLAUDE.full.md`) as well as the thin import, and setup's block writer never prepends, replaces or removes a pinned import, inside or outside its own block. `scripts/install_constitution.sh`: the `claude_import` check (line ~1932, today the exact line `@submodules/constitution/CLAUDE.md`) accepts the pinned import as well. Measured in review round 3 on fixtures: a pinned consumer was reported `prepended` (thin import added above the full one) or `replaced` (full import gone, thin left).
+- [ ] RED: pin a fixture consumer, run setup, and require the same bytes afterwards, for a pin inside setup's block and for one outside it, in both layouts. Today the first case yields `prepended` and the second `replaced`. A second RED: `install_constitution.sh` reports `claude_import` pass on a pinned consumer. Control: a thin-import consumer stays `unchanged`.
 - [ ] Pin every consumer checkout on this host before WP9, through each project's own pull request, and list the ones that could not be reached.
 
-**Mutations:** pass a consumer with the thin import and no hooks; opt in without the live check; pin to a missing path; pin with the import but no heading.
+**Mutations:** pass a consumer with the thin import and no hooks; opt in without the live check; pin to a missing path; pin with the import but no heading; restore the old `hs_has_inherit` that accepts only `CLAUDE.md`; make setup's block writer replace the pinned import; make the installer check require the thin line only. Each must fail the setup-bytes or installer test.
 **Evidence:** `check` output per consumer, and one live session each for a pinned and an opted-in fixture project.
 **Risk:** a consumer updates without running any of our scripts. The remaining protection is L0's own status check, which depends on the model. The release note says so.
 **Rollback:** `undo` in the consumer.
@@ -505,7 +509,7 @@ Consumers import `constitution/CLAUDE.md`. After WP9 a submodule update would gi
 - Report `input`, `cache_creation`, `cache_read` and `output` separately. A lower total caused only by caching is not a saving.
 - Session shapes: 10 turns, 30 turns with a compaction, and 10 turns with a subagent.
 
-Planned runs: 216 probe runs, 12 sensitivity runs and 18 sessions, 246 in total. The proposed cap is 260. The operator approved "at least 144, capped"; **the operator confirms these two numbers before WP8 starts**.
+Planned runs: 216 probe runs, 12 sensitivity runs and 18 sessions, 246 in total. The proposed cap is 260. The operator approved "at least 144, capped" and then confirmed these two numbers: **up to 260 live runs (246 planned) on a capped subscription alias**. The runner still refuses to start without the number recorded in its limit file.
 
 Pass: progressive first-turn static input is at most 20% of monolith, total input over 30 turns is at most 40%, and the cache prefix hash is the same on every turn between compactions.
 
@@ -524,7 +528,7 @@ Pass, all required:
 
 ### 5.3 The other three carriers
 
-`AGENTS.md`, `GEMINI.md` and `QWEN.md` use the `cards` form. Static proof covers all three: every anchor has its card in the file, and the gates pass on the full texts. Live probes run on each platform that has access without a pay-as-you-go key. A platform without such access is reported as "static proof only" (question Q8).
+`AGENTS.md`, `GEMINI.md` and `QWEN.md` use the `cards` form. Static proof covers all three: every anchor has its card in the file, and the gates pass on the full texts. Live probes run on each platform that has access without a pay-as-you-go key. A platform without such access is reported as "static proof only" (answer to Q8): its carrier may flip to the thin form on static proof alone (gates and golden fixtures, no live run), and the pull request and the changelog label it "static-proof".
 
 ### 5.4 What cannot be verified
 
@@ -558,7 +562,9 @@ Confirmed by the operator on 2026-12-24:
 | --- | --- | --- |
 | Q1 | Yes: register the context hooks in the project `.claude/settings.json`, through a reviewed pull request, with a rollback. | WP10 |
 | Q2 to Q4 | Apply the trims to the user-scope `CLAUDE.md`, plugins and hook texts, with timestamped backups and an undo command. | WP11 |
-| Q5 | Live runs are allowed on a subscription alias with a cap. No pay-as-you-go keys. The number is still to be confirmed (Q9). | WP8 |
+| Q5 | Live runs are allowed on a subscription alias with a cap. No pay-as-you-go keys. | WP8 |
+| Q9 | Up to 260 live runs (246 planned) on the capped subscription alias, at the cheapest tier that fits the context. | WP8 |
+| Q8 | A carrier whose platform cannot run live without a pay-as-you-go key may flip to the thin form on static proof only, labelled "static-proof" in the pull request and the changelog. | WP9 |
 | Q7 | All four carriers are finished before V74 is finalized. | WP9 |
 
 Still open:
@@ -566,8 +572,6 @@ Still open:
 | # | Question | Recommendation | Blocks |
 | --- | --- | --- | --- |
 | Q6 | Should the `claude_toolkit` launcher check the mode before a session starts? | Yes. It would fix a hash mismatch without a restart. | Nothing; section 2.5 works without it |
-| Q9 | Are 246 planned runs with a cap of 260 acceptable? The approved question said at least 144. | Yes. The review asked for a larger probe corpus. | WP8 |
-| Q8 | May WP9 flip a carrier with static proof only, if its platform has no access without a pay-as-you-go key? | Yes, in the `cards` form, reported as "static proof only". | WP9, only if such a platform exists |
 
 ## 8. Coverage of the request
 
