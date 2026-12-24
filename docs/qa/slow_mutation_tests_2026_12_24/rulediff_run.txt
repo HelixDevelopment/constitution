@@ -1,5 +1,352 @@
-# landing rulediff test after the fix (consumer layout of 5 governance files + scripts symlink)
-rc=0 secs=122
+# landing rulediff test (scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh), re-run complete 2026-12-24 (F7: the first copy was cut off inside the SUMMARY line)
+rc=0 secs=135
+ok control needle: known-present sibling /mnt/DATA7TB/claude-tmp/slowmut_b5r1/rd_clone/scripts/fastcycle/lib/fc_common.py resolves through
+   this test's own path construction -- the checks below can be
+   trusted
+ok control needle: known-present sibling /mnt/DATA7TB/claude-tmp/slowmut_b5r1/rd_clone/scripts/gates/gate_ledger.sh resolves through
+   this test's own path construction -- the checks below can be
+   trusted
+ok verify/plan_struct_check.py exists (T046 landed causes; T159
+   (this task) adds landing/rule-diff -- research/plan remain T179's
+   own separate scope, per its own module docstring) -- the
+   CLI-level checks below are the real evidence for THIS task
+info landing invocation today: rc=0 stderr=''
+ok landing subcommand exists and returned a genuine decided verdict
+   (rc=0 -- 0=clean or 1=violation(s) named; never argparse's
+   'invalid choice' usage error 2, never needle-failure 3, never BLIND 4)
+ok landing --out JSON carries schema plan-struct-landing/v1, one
+   anchor result for the requested 11.4.230, found=true, and a
+   well-formed violations list
+info rule-diff invocation today: rc=0 stderr=''
+ok rule-diff subcommand exists and returned the deterministically
+   correct verdict (rc=0, no violations) for --base HEAD against the
+   current, byte-identical Constitution.md
+ok rule-diff --out JSON carries schema plan-struct-rule-diff/v1 with
+   zero hunks and zero violations for the identical --base HEAD
+   comparison
+ok fixture gate token CM-T156-FIXTURE-NEEDLE-BAD occurs nowhere under
+   /mnt/DATA7TB/claude-tmp/slowmut_b5r1/rd_clone/scripts/gates today (grep-verified) -- the fixture genuinely tests
+   an absent seam, not an accidental real one
+ok golden-bad-landing independently confirmed via the REAL,
+   already-shipped gate_ledger.sh: a rule naming gate CM-T156-FIXTURE-NEEDLE-BAD
+   with NO seam anywhere in the real /mnt/DATA7TB/claude-tmp/slowmut_b5r1/rd_clone/scripts/gates tree and NO
+   ledger-deferral row is mechanically UNIMPLEMENTED today --
+   exactly the defect the future `landing` subcommand must flag
+   (contract SC-C-004, exit 1, naming the gate)
+ok false-positive guard (§11.4.201(1)): registering the SAME gate's
+   deferral (a real §11.4.227(A) ledger row, ATM-T156-FIXTURE) flips
+   the SAME instrument's verdict to DEFERRED -- this instrument
+   genuinely distinguishes 'no seam, no deferral' from 'no seam,
+   WITH a registered deferral'; it does not merely always report
+   UNIMPLEMENTED regardless of input
+ok golden-bad-rulediff-substantive independently confirmed:
+   changing an existing rule's wording (MUST -> SHOULD, nothing
+   else) is classified SUBSTANTIVE by this file's own embedded
+   classifier -- exactly the defect the future `rule-diff`
+   subcommand must catch (contract SC-C-005: any SUBSTANTIVE
+   => exit 1)
+ok negative control confirmed: an additive anchor extension (a new
+   paragraph appended, the existing sentence untouched) is
+   classified ADDITIVE by the SAME embedded classifier -- once T159
+   lands, this is the case `rule-diff` must PASS (contract
+   SC-C-005: only SUBSTANTIVE hunks fail)
+ok false-positive guard: an identical before/after pair classifies
+   UNCHANGED, never SUBSTANTIVE -- the classifier does not
+   spuriously flag a no-op diff as the defect it exists to catch
+
+=== I1 remediation: real end-to-end `landing` CLI over an isolated fixture ===
+ok golden-bad-landing REAL CLI: `landing` itself (not merely the independent
+   gate_ledger.sh instrument) exits 1 against the isolated fixture, naming BOTH
+   gate_unimplemented (the needle gate, no seam/no deferral) AND (B3, review round 1)
+   propagation_gate_not_registered (no wrapper registered for anchor 988 at all)
+ok negative control (landing, REAL CLI): once the needle gate's deferral is
+   registered AND a real, present, exit-0 propagation wrapper is registered for
+   anchor 988, `landing` itself genuinely reports a clean rc=0 -- it does not
+   always report a violation regardless of input
+ok mutation-catching proof (landing): a throwaway mutated copy that forces
+   rc=0 unconditionally WRONGLY passes the SAME golden-bad fixture the real
+   tool (rc=1) correctly failed -- proving the real-CLI assertion
+   above is exactly what would catch this exact regression class (I1)
+
+=== I1 remediation: real end-to-end `rule-diff` CLI over an isolated fixture ===
+ok golden-bad-rulediff-substantive REAL CLI: `rule-diff` itself exits 1,
+   naming substantive_change for 11.4.989, un-exempted
+ok I4 remediation REAL CLI: an --operator-decisions
+   11.4.989=DEC-T156-FIXTURE-CLI reference exempts the SAME substantive hunk
+   (rc=0) and the exempted hunk's own JSON entry names the decision reference
+   used, never merely implying exemption by omission
+ok I4 usage-error guard REAL CLI: a bare --operator-decisions anchor with no
+   referenced decision record is refused (rc=2), never silently accepted
+ok negative-control-rulediff REAL CLI: an additive anchor extension classifies
+   ADDITIVE and `rule-diff` itself reports rc=0
+ok false-positive guard REAL CLI (isolated fixture): --base == current on-disk
+   file classifies zero hunks, rc=0
+ok golden-bad-anchor-removed REAL CLI (B2, review round 1): `rule-diff`
+   itself exits 1 naming anchor_removed for 11.4.989, un-exempted, and reports
+   11.4.990 as a new anchor informationally
+ok B2 exemption REAL CLI: an --operator-decisions reference exempts a removed
+   anchor exactly like a SUBSTANTIVE hunk (rc=0), the removed_anchors entry
+   naming the decision reference used
+ok mutation-catching proof (rule-diff): a throwaway mutated copy that forces
+   rc=0 unconditionally WRONGLY passes the SAME golden-bad-rulediff-substantive
+   fixture the real tool (rc=1) correctly failed -- proving the
+   real-CLI assertion above is exactly what would catch this regression (I1)
+
+=== REVIEW ROUND 3: NB1 (dotted anchor §11.4.N.X keyed distinct from its own parent) ===
+ok golden-bad-NB1-reword REAL CLI: rewording a genuine DOTTED sub-anchor
+   (11.4.991.A) is detected as substantive_change, correctly keyed distinctly from
+   its own untouched parent 11.4.991 (which reports no violation at all)
+ok mutation-catching proof (NB1a, dotted capture): the throwaway copy with the
+   pre-round-3 bare-digit capture reports the SAME reword against the WRONG anchor
+   (11.4.991, its parent) instead of the real anchor (11.4.991.A) the fixed tool
+   (rc=1 above) correctly named -- proving the golden-bad-NB1-reword
+   assertion above is exactly what would catch this misattribution regression
+ok golden-bad-NB1-delete REAL CLI: deleting a genuine DOTTED sub-anchor (11.4.991.A)
+   outright is detected as anchor_removed, keyed distinctly from its own untouched
+   parent 11.4.991
+
+=== REVIEW ROUND 3: NB1b (rule-diff compares EVERY occurrence of a shared anchor key) ===
+ok golden-bad-NB1b REAL CLI: a reword landing ONLY on the SECOND genuine occurrence
+   of duplicated anchor 11.4.992 is detected (occurrence=1), never silently missed
+ok mutation-catching proof (NB1b, every-occurrence comparison): a throwaway copy
+   comparing only occ[0] of each shared key WRONGLY reports a clean rc=0 for the
+   SAME reword-to-the-second-occurrence the real tool (rc=1 above)
+   correctly caught -- proving the golden-bad-NB1b assertion above is exactly what
+   would catch this regression
+
+=== REVIEW ROUND 3: NB2 (a block ends at any top-level '## ' or non-anchor '### §' heading, never only the next §11.4.N anchor) ===
+ok golden-bad-NB2 REAL CLI (real corpus data, read-only): anchor §11.4.170's own
+   extracted block no longer absorbs any of §12's own gates -- its own reported
+   gate set names ONLY anchors genuinely belonging to §11.4.170 itself
+ok mutation-catching proof (NB2): the throwaway copy reverted to stopping a block
+   ONLY at the next §11.4.N anchor is caught by self_check_landing()'s OWN NB2
+   needle fixture (rc=3, no --out JSON written) BEFORE even reaching the real
+   corpus -- an even earlier catch than the golden-bad-NB2 real-data assertion
+   above, proving this regression class cannot pass silently either way
+
+=== REVIEW ROUND 3: NI2 (paragraph-level reflow vs. a real mid-sentence content change) ===
+ok golden-bad-NI2-insert REAL CLI: a mid-sentence 'NOT' line inserted between two
+   existing hard-wrapped lines (inverting the sentence's meaning) classifies
+   SUBSTANTIVE -- never the false-negative ADDITIVE a purely line-level classifier
+   would report
+ok negative-control-NI2-rewrap REAL CLI: purely re-wrapping an unchanged paragraph
+   (identical words, different line-break point) classifies STRUCTURAL (reported as
+   a hunk, but NEVER a violation, rc=0) -- never the false-positive SUBSTANTIVE a
+   purely line-level classifier would report
+ok mutation-catching proof (NI2): the throwaway copy reverted to a raw-line-only
+   difflib pass (skipping the paragraph tier entirely) is caught by
+   self_check_rule_diff()'s OWN NI2 needle fixture (rc=3, no --out JSON written)
+   BEFORE even diffing this section's own isolated fixture -- an even earlier catch
+   than the negative-control-NI2-rewrap real-data assertion above
+
+=== REVIEW ROUND 3: NI3 test-coverage gaps (c) -- CLI-level anchor_not_found / duplicate_block_in_corpus / propagation_gate_blind (exit 4) ===
+ok CLI-level anchor_not_found (NI3(c)): requesting a genuinely nonexistent anchor
+   against real corpus data reports anchor_not_found, rc=1, found=false
+ok CLI-level duplicate_block_in_corpus (NI3(c)): a genuinely duplicated (non-dotted)
+   anchor number reports duplicate_block_in_corpus with count=2, via the REAL landing
+   CLI (distinct from this file's own NB1 anchor_occurrence_count_changed, which is a
+   rule-diff BEFORE-vs-AFTER concept, not landing's own single-snapshot concept)
+ok CLI-level propagation_gate_blind / overall exit 4 (NI3(c)): an anchor whose ONLY
+   violation is a propagation wrapper exiting an unusual code reports the honest
+   BLIND verdict (rc=4), --out still written with BLIND: true (fc_common.cmd_emit's
+   own convention)
+
+=== FIX ROUND 4: I-R4-2 / I-R4-3 (logical-unit classifier) -- real CLI, isolated fixture ===
+ok fix-round-4 REAL CLI case unnest: classified SUBSTANTIVE, rc=1
+ok fix-round-4 REAL CLI case yamldedent: classified SUBSTANTIVE, rc=1
+ok fix-round-4 REAL CLI case mergeitems: classified SUBSTANTIVE, rc=1
+ok fix-round-4 REAL CLI case rowappend: classified ADDITIVE, rc=0
+ok fix-round-4 REAL CLI case itemappend: classified ADDITIVE, rc=0
+ok fix-round-4 REAL CLI case sentappend: classified ADDITIVE, rc=0
+ok fix-round-4 REAL CLI case ni2insert: classified SUBSTANTIVE, rc=1
+ok fix-round-4 REAL CLI case ni2rewrap: classified STRUCTURAL, rc=0
+ok fix-round-4 REAL CLI case rewrapchg: classified SUBSTANTIVE, rc=1
+ok fix-round-4 REAL CLI case reparent: classified SUBSTANTIVE, rc=1
+ok fix-round-4 REAL CLI case reindent: classified STRUCTURAL, rc=0
+ok fix-round-4 REAL CLI case unfinished: classified SUBSTANTIVE, rc=1
+ok mutation-catching proof (IR42): reverting the fix is caught by the self-check
+   needle ('self-check FAILED (I-R4-2, fix round 4)', rc=3, no --out written)
+ok mutation-catching proof (IR43): reverting the fix is caught by the self-check
+   needle ('self-check FAILED (I-R4-3, fix round 4)', rc=3, no --out written)
+
+=== FIX ROUND 4: I-R4-1 (an EXEMPTED occurrence-count change is still recorded) + M-R4-1 ===
+ok I-R4-1 control REAL CLI: an unexempted occurrence-count change is a violation AND is
+   recorded in occurrence_count_changes with exempted=null
+ok golden-bad-I-R4-1 REAL CLI: an EXEMPTED occurrence-count change exits 0 but stays
+   visible in --out with its decision reference (exempted='DEC-Y'), never silently vanishing
+ok mutation-catching proof (I-R4-1): the throwaway copy that drops the record exits 0 with
+   ZERO trace of DEC-Y -- exactly the silent-exemption defect golden-bad-I-R4-1 catches
+ok M-R4-1 REAL CLI: deleting the FIRST of two occurrences reports only the count change
+   (removed_occurrences=[0]); the untouched surviving occurrence is correctly paired by content
+ok M-R4-3 REAL CLI: landing reports gates named in EVERY occurrence of a duplicated anchor
+
+=== FIX ROUND 5: I-R5-1 trailing '---' separator move / I-R5-2 blockquote / M-R5-1..3 ===
+ok fix-round-5 REAL CLI case sepmove: rc=0, assertion held
+ok fix-round-5 REAL CLI case sepmovereword: rc=1, assertion held
+ok fix-round-5 REAL CLI case midbreak: rc=0, assertion held
+ok fix-round-5 REAL CLI case realcommit: rc=0, assertion held
+ok fix-round-5 REAL CLI case bqunnest: rc=1, assertion held
+ok fix-round-5 REAL CLI case bqyamldedent: rc=1, assertion held
+ok fix-round-5 REAL CLI case bqdepth: rc=1, assertion held
+ok fix-round-5 REAL CLI case bqappend: rc=0, assertion held
+ok fix-round-5 REAL CLI case bqrewrap: rc=0, assertion held
+ok fix-round-5 REAL CLI case htmlwrap: rc=1, assertion held
+ok fix-round-5 REAL CLI case htmlwrapblank: rc=1, assertion held
+ok fix-round-5 REAL CLI case htmlsingle: rc=0, assertion held
+ok fix-round-5 REAL CLI case setextunder: rc=1, assertion held
+ok fix-round-5 REAL CLI case bqinsertscope: rc=1, assertion held
+ok fix-round-5 REAL CLI case occreorder: rc=0, assertion held
+ok mutation-catching proof (IR51strip): reverting the fix is caught by the self-check
+   needle ('self-check FAILED (I-R5-1, fix round 5)', rc=3, no --out written)
+ok mutation-catching proof (IR51break): reverting the fix is caught by the self-check
+   needle ('self-check FAILED (I-R5-1, fix round 5)', rc=3, no --out written)
+ok mutation-catching proof (IR52): reverting the fix is caught by the self-check
+   needle ('self-check FAILED (I-R5-2, fix round 5)', rc=3, no --out written)
+
+=== T159 contract stub 1/5: subcommands GREEN against real data (SC-C-004/SC-C-005) ===
+VERIFIED (real invocation, sections (2)-(3) above -- REMEDIATED post-
+  landing from this file's own original RED-baseline absence check,
+  per this task's own minimal-edit instruction): both `landing` and
+  `rule-diff` now exist, accept their real --anchors/--base argument
+  shapes, and return a genuine decided verdict + well-formed --out
+  JSON against REAL repository data (a real anchor's real ledger/
+  propagation-gate state; the real, byte-identical current
+  Constitution.md diffed against itself via --base HEAD).
+
+=== T159 contract stub 2/5: the three checks THIS test pins ===
+VERIFIED (independent instruments, sections above -- Producer !=
+  Verifier, §11.4.240; each with its own §11.4.201(1) false-positive
+  guard): (a) a rule naming a gate with no real seam and no
+  §11.4.227(A) ledger-deferral row is mechanically UNIMPLEMENTED
+  today, via the REAL gate_ledger.sh (golden-bad-landing); (b) the
+  SAME gate, once its deferral is registered, is mechanically
+  DEFERRED, not UNIMPLEMENTED (the guard); (c) a diff that reworks an
+  existing rule's wording is classified SUBSTANTIVE (golden-bad-
+  rulediff); (d) a diff that only appends a new clause, leaving every
+  existing sentence untouched, is classified ADDITIVE (the negative
+  control); (e) an identical before/after pair classifies UNCHANGED,
+  never SUBSTANTIVE (the guard).
+
+=== T159 contract stub 3/5: OUT OF SCOPE for T156/T159 (honest disclosure) ===
+NOT covered by THIS file (separate contract clauses / a later task's
+  test, per plan-research-structural-check.md's own RED fixtures
+  table): STRUCTURAL hunk classification BEYOND pure whitespace/paragraph
+  reflow (heading-FORMAT normalization e.g. '###' <-> '**...**', and true
+  line MOVES ACROSS non-adjacent paragraphs -- the shipped classifier's
+  STRUCTURAL tier, extended in review round 3 (NI2) to also cover pure
+  paragraph rewrap + paragraph-boundary (blank-line) reflow, still does
+  NOT cover these two; see classify_diff()'s own docstring for this
+  honestly-disclosed narrower scope); full mirror-set content-hash
+  equality beyond the invoked per-anchor propagation-gate wrapper's own
+  result (landing genuinely invokes cm_covenant_114_<N>_propagation.sh
+  when one is registered for the requested anchor); `sc_bad_duplicate_block`
+  (a DIFFERENT FR-019 golden-bad fixture, anchor twice in one MIRROR file,
+  not this task's named check -- distinct from this file's own
+  anchor_occurrence_count_changed, which is a genuine duplicate WITHIN
+  Constitution.md itself, review round 3, NB1).
+NI1 (review round 3, HONEST DISCLOSURE, independent §11.4.209 Opus-xhigh
+  review round 2): BOTH `landing` and `rule-diff` are scoped, TODAY, to
+  §11.4.N-numbered anchors ONLY -- §1 through §10 (INCLUDING §9.2's own
+  force-push-authorization language), the §11.4 preamble text itself, and
+  §12 onward are NOT currently monitored for substantive changes by
+  either subcommand. A rewording of, say, §9.2's 'MUST be authorized' to
+  'MAY be skipped' is invisible to `rule-diff` today -- a KNOWN,
+  DELIBERATELY DISCLOSED gap (see plan_struct_check.py's own module
+  docstring for the identical disclosure), never silently assumed closed.
+
+=== T159 contract stub 4/5: REVIEW ROUND 1 REMEDIATION (B1/B2/B3/I1/I2/I3/I4) ===
+VERIFIED (real end-to-end CLI invocations against isolated fixture
+  trees, plus a throwaway-mutated-copy catch-proof, sections above --
+  I1): (B1) a mid-body citation bullet and a sub-clause heading naming
+  an anchor from inside a DIFFERENT anchor's own block are proven, via
+  self_check_landing()'s own decoy fixture, to NEVER be mistaken for a
+  new block-start; (B2) deleting a WHOLE existing anchor is a real,
+  reported `anchor_removed` violation, exempt-able the SAME way as a
+  SUBSTANTIVE hunk; (B3) an anchor with NO registered propagation
+  wrapper is a real, reported `propagation_gate_not_registered`
+  violation -- `landing` can no longer exit clean purely because
+  nothing was wired for the requested anchor; (I2) classify_diff()'s
+  own docstring now explicitly discloses that an ADDITIVE verdict is
+  purely mechanical and never implies a semantic override embedded in
+  new text is safe; (I3) a pure trailing/internal-whitespace reflow
+  now classifies STRUCTURAL, never a false-positive SUBSTANTIVE; (I4)
+  --operator-decisions now takes REFERENCED <anchor>=<decision-record>
+  pairs (a bare anchor number is a usage error, exit 2), and every
+  exempted hunk/removed-anchor's own --out JSON entry names the
+  decision reference used, never merely implying exemption by
+  omission -- all exercised here via the REAL `landing`/`rule-diff`
+  CLI against fully isolated, self-contained fixture trees, with a
+  throwaway mutated-copy proof (never the tracked file) demonstrating
+  these exact new assertions are what catch a force-pass regression.
+
+=== T159 contract stub 5/5: REVIEW ROUND 3 REMEDIATION (NB1/NB2/NI1/NI2/m1) ===
+VERIFIED (real end-to-end CLI invocations against isolated fixture trees
+  plus, for the two BLOCKING findings NB1/NB2, real read-only invocations
+  against the ACTUAL corpus data, each with a throwaway-mutated-copy
+  catch-proof, sections above): (NB1) an anchor's own key is now its FULL
+  dotted identifier (e.g. '11.4.991.A' genuinely distinct from its own
+  parent '11.4.991'), a reword or outright deletion of a dotted anchor is
+  detected and correctly attributed, and EVERY genuine occurrence of a
+  shared anchor key is compared (not merely occ[0]) -- a reword landing
+  ONLY on a SECOND genuine occurrence of a duplicated anchor number is
+  detected, and a change in the NUMBER of occurrences itself is its own
+  `anchor_occurrence_count_changed` violation; (NB2) an anchor's own
+  block now ends at the next top-level '## ' heading OR the next
+  non-anchor numbered '### §' heading, in ADDITION to the next §11.4.N
+  anchor -- proven directly against the REAL corpus: §11.4.170's own
+  block no longer absorbs any of §12's own gates; (NI1) the pre-existing
+  §1-§10/preamble/§12+ blindness is now explicitly, prominently disclosed
+  in this stub 3/5 section above AND in plan_struct_check.py's own
+  module docstring, never silently assumed covered; (NI2) classify_diff()
+  now additionally compares at PARAGRAPH granularity -- a single word
+  inserted mid-sentence (splitting an existing hard-wrapped line into an
+  extra one) is detected as SUBSTANTIVE, never the false-negative ADDITIVE
+  a purely line-level classifier reports, and a pure paragraph re-wrap
+  (identical words, different line-break point) classifies STRUCTURAL,
+  never the false-positive SUBSTANTIVE a purely line-level classifier
+  reports; (m1) the regex-boundary comment's own self-contradictory
+  '"--" (space, em-dash, space)' wording is corrected to consistently
+  describe the real Unicode em-dash character the code has always
+  required. (NI3, best-effort coverage additions, sections above):
+  (a) a GENUINE bold-paragraph-form heading (not merely the H3 form every
+  other needle exercises) is proven recognised by self_check_landing()'s
+  own new anchor-904 needle; (c) real CLI-level assertions now cover
+  anchor_not_found (against real corpus data), duplicate_block_in_corpus
+  (a genuinely duplicated non-dotted anchor), the propagation_gate_blind /
+  overall exit-4 BLIND path (a wrapper exiting an unusual code), and a
+  STRUCTURAL hunk (the NI2 rewrap fixture above, at CLI level); (d) the
+  sub-clause-heading self-check decoy now uses the REAL em-dash byte,
+  matching the actual real-corpus false-positive shape it guards against,
+  never the weaker plain-ASCII '--' an earlier draft used. NOT addressed
+  this round (honest disclosure, time-bounded per this task's own
+  instruction): a dedicated mutation-catching CLI proof for EACH of these
+  four NI3 sub-items specifically (they are covered by real-CLI/self-check
+  assertions, not by their own throwaway-mutated-copy catch-proof the way
+  NB1/NB2/NI2 above are).
+
+=== T159 contract stub 6/6: FIX ROUND 4 REMEDIATION (I-R4-1/I-R4-2/I-R4-3 + M-R4-1/2/3) ===
+VERIFIED (real end-to-end CLI invocations against isolated fixture trees, each
+  reviewer repro confirmed FAILING against the pre-round-4 classifier first, plus
+  throwaway-mutated-copy catch-proofs): (I-R4-1) an EXEMPTED occurrence-count change
+  is recorded in --out occurrence_count_changes with its decision reference, never
+  silently discarded; (I-R4-2/I-R4-3) classify_diff() is now a LOGICAL-UNIT diff
+  (list items / table rows / headings / fence+code lines / prose runs, nesting depth
+  and code indent part of each unit's identity, word-level tail-append detection
+  within a unit) -- un-nesting, YAML dedent inside a fence and merging two list items
+  are SUBSTANTIVE; appending a table row, a list item or a sentence is ADDITIVE; NI2's
+  mid-sentence insert stays SUBSTANTIVE and its pure rewrap STRUCTURAL; (M-R4-1)
+  duplicate occurrences are paired by content; (M-R4-2) letter-suffixed and H3
+  sub-clause headings are parsed correctly (self_check_landing needles); (M-R4-3)
+  landing checks gates named in EVERY occurrence. HONEST BOUNDARY: a sentence inserted
+  BETWEEN two existing sentences of one paragraph, or words continuing an unfinished
+  sentence, classify SUBSTANTIVE by design (conservative); see classify_diff().
+
+=== T159 contract stub 7/7: FIX ROUND 5 REMEDIATION (I-R5-1/I-R5-2 + M-R5-1/2/3) ===
+VERIFIED (real end-to-end CLI invocations against isolated fixture trees, each reviewer
+  repro confirmed FAILING against the pre-round-5 code first, plus throwaway-mutated-copy
+  catch-proofs through self_check_rule_diff()'s own round-5 needles): (I-R5-1) a new anchor
+  inserted before an existing anchor's trailing '---' leaves that anchor UNCHANGED, incl. the
+  REAL commit pair 91aa99d~1 -> 91aa99d (rc=0, no hunk on 11.4.191); (I-R5-2) un-nest /
   YAML dedent / quote-depth change INSIDE a blockquote are SUBSTANTIVE, an append inside one
   ADDITIVE, a rewrap STRUCTURAL; (M-R5-1) an HTML-comment wrap is SUBSTANTIVE; (M-R5-2) the
   [A,B,G] -> [B,A,G+Extra] repro reports ONE ADDITIVE hunk at occurrence 2; (M-R5-3, setext
@@ -7,4 +354,4 @@ rc=0 secs=122
   indented code block dedent is NOT modeled (latent false-PASS-capable, zero real instances);
   see classify_diff() boundaries (5)-(8).
 
-SUMMARY control_needle=ok landing_functional=yes rule_diff_functional=yes landing_fixture_verified=yes rulediff_fixtures_verified=yes landing_real_cli_verified=yes rulediff_real_cli_verified=yes nb1_v
+SUMMARY control_needle=ok landing_functional=yes rule_diff_functional=yes landing_fixture_verified=yes rulediff_fixtures_verified=yes landing_real_cli_verified=yes rulediff_real_cli_verified=yes nb1_verified=yes nb2_verified=yes ni2_verified=yes ni3_verified=yes r4_verified=yes r5_verified=yes fail=0

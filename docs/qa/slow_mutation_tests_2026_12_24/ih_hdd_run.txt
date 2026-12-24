@@ -1,7 +1,634 @@
-# item_history mutation test after the fix, TMPDIR on the rotating work volume, env -i, nice 15
-# wall time: secs=750
-  742.4 PASS: UOP5 killed by the Go oracle
-  745.4 PASS: UOP6 killed by the Go oracle
-  746.4 PASS: UOP7 killed by the Go oracle
-  748.6 PASS: UOP8 killed by the Go oracle
-  748.6 SUMMARY pass=415 fail=1
+# item_history mutation test, FULL run 2026-12-24 (fixer round 1, PR 127 review F2/F7); replaces the earlier truncated file
+# command: env -i HOME=<fake> TMPDIR=<rotating volume> GOMODCACHE=/mnt/DATA1TB/claude-work/gomodcache GOCACHE=/mnt/DATA1TB/claude-work/gocache GOFLAGS=-mod=readonly GOPROXY=off GOTOOLCHAIN=local nice -n 15 timeout 14400 bash scripts/gates/cm_item_history_append_only_mutation_test.sh (detached, throwaway --no-local clone, Go engine built)
+# result: rc=0 secs=1549 load_end=23.05 (host load 8 to 23 during the run); SUMMARY pass=625 fail=0
+# the earlier 750 s file ended 'SUMMARY pass=415 fail=1' with the FAIL line cut off: that run had no Go caches, the Go engine build failed, so it was NOT a pass (reviewer finding F2, F7)
+# reviewer measurements on the same volume: 1854 s (load 13-17), 1012 s (load 8-12)
+PASS: needle preflight: MUTANTS 197 — every needle occurs exactly once in its target
+H17 fixture: row 1310 on_date 2026-12-08T05:25:16Z -> 2026-12-08
+PASS: H1 expected exit 0, got 0
+PASS: H2 expected exit 1, got 1
+PASS: H3 expected exit 1, got 1
+PASS: H4 expected exit 1, got 1
+PASS: H5 expected exit 0, got 0
+PASS: H6 expected exit 1, got 1
+PASS: H7 expected exit 1, got 1
+PASS: H8 expected exit 0, got 0
+PASS: H9 expected exit 1, got 1
+PASS: H10 expected exit 1, got 1
+PASS: H11 expected exit 3, got 3
+PASS: H12 expected exit 2, got 2
+PASS: H13 expected exit 2, got 2
+PASS: H14 expected exit 1, got 1
+PASS: H15 expected exit 1, got 1
+PASS: H16 expected exit 0, got 0
+PASS: H18 expected exit 2, got 2
+PASS: H20 expected exit 1, got 1
+PASS: H21 expected exit 1, got 1
+PASS: H22 expected exit 1, got 1
+PASS: H23 expected exit 2, got 2
+PASS: H24 expected exit 3, got 3
+PASS: H25 expected exit 2, got 2
+PASS: H26 expected exit 2, got 2
+PASS: H27 expected exit 1, got 1
+PASS: H28 expected exit 1, got 1
+PASS: H29 expected exit 1, got 1
+PASS: H30 expected exit 1, got 1
+PASS: H31 expected exit 1, got 1
+PASS: H32 expected exit 1, got 1
+PASS: H33 expected exit 1, got 1
+PASS: H34 expected exit 1, got 1
+PASS: H35a expected exit 0, got 0
+PASS: H35b expected exit 0, got 0
+PASS: H35c expected exit 0, got 0
+PASS: H36 expected exit 1, got 1
+PASS: H37 expected exit 0, got 0
+PASS: H38 expected exit 1, got 1
+PASS: H39 expected exit 1, got 1
+PASS: H40 expected exit 1, got 1
+PASS: H41 expected exit 1, got 1
+PASS: H41s expected exit 1, got 1
+PASS: H41x expected exit 0, got 0
+PASS: H42 expected exit 2, got 2
+PASS: H43 expected exit 1, got 1
+PASS: H44 expected exit 0, got 0
+PASS: H45 expected exit 1, got 1
+PASS: H46 expected exit 0, got 0
+PASS: H48 expected exit 1, got 1
+PASS: H49 expected exit 1, got 1
+PASS: H50 expected exit 0, got 0
+PASS: H51 expected exit 1, got 1
+PASS: H52 expected exit 1, got 1
+PASS: H53 expected exit 2, got 2
+PASS: H54 expected exit 1, got 1
+PASS: H55 expected exit 1, got 1
+PASS: H56 expected exit 1, got 1
+PASS: H57 expected exit 1, got 1
+PASS: H58 expected exit 0, got 0
+PASS: H59 expected exit 2, got 2
+PASS: H60 expected exit 1, got 1
+PASS: H61 expected exit 2, got 2
+PASS: H62 expected exit 0, got 0
+PASS: H63 expected exit 0, got 0
+PASS: H64 expected exit 0, got 0
+PASS: H65 expected exit 0, got 0
+PASS: H66 expected exit 0, got 0
+PASS: H67 expected exit 0, got 0
+PASS: H68 expected exit 1, got 1
+PASS: H69 expected exit 1, got 1
+PASS: FAC expected exit 0, got 0
+PASS: FA1 expected exit 1, got 1
+PASS: FA2 expected exit 1, got 1
+PASS: FA3 expected exit 1, got 1
+PASS: FA5 expected exit 1, got 1
+PASS: FA6 expected exit 0, got 0
+PASS: FA7 expected exit 0, got 0
+PASS: FA8 expected exit 1, got 1
+PASS: FA9 expected exit 1, got 1
+PASS: FA10 expected exit 1, got 1
+PASS: FA11 expected exit 0, got 0
+PASS: FA12 expected exit 0, got 0
+PASS: FA14 expected exit 0, got 0
+PASS: FU1g expected exit 0, got 0
+PASS: FU1h expected exit 0, got 0
+PASS: FU2 expected exit 0, got 0
+PASS: FU3 expected exit 1, got 1
+PASS: FU4 expected exit 0, got 0
+PASS: FU5 expected exit 0, got 0
+PASS: FU6 expected exit 1, got 1
+PASS: EA expected exit 0, got 0
+PASS: EB expected exit 0, got 0
+PASS: EF expected exit 0, got 0
+PASS: EV expected exit 0, got 0
+PASS: ET expected exit 0, got 0
+PASS: EBS expected exit 0, got 0
+PASS: EQ expected exit 0, got 0
+PASS: EX1 expected exit 0, got 0
+PASS: EX7 expected exit 0, got 0
+PASS: EU1 expected exit 0, got 0
+PASS: EU2 expected exit 0, got 0
+PASS: EXS expected exit 0, got 0
+PASS: FA13 expected exit 1, got 1
+PASS: EN1 expected exit 1, got 1
+PASS: EN2 expected exit 1, got 1
+PASS: EN3 expected exit 1, got 1
+PASS: H80 expected exit 1, got 1
+PASS: H81 expected exit 1, got 1
+PASS: H82 expected exit 1, got 1
+PASS: H83 expected exit 1, got 1
+PASS: H84 expected exit 1, got 1
+PASS: H85 expected exit 1, got 1
+PASS: H86 expected exit 0, got 0
+PASS: H87 expected exit 0, got 0
+PASS: H88 expected exit 1, got 1
+PASS: H89 expected exit 1, got 1
+PASS: H90 expected exit 1, got 1
+PASS: H91 expected exit 1, got 1
+PASS: H92 expected exit 1, got 1
+PASS: H93 expected exit 1, got 1
+PASS: H94 expected exit 1, got 1
+PASS: H95 expected exit 0, got 0
+PASS: H96 expected exit 1, got 1
+PASS: H97 expected exit 0, got 0
+PASS: H98 expected exit 1, got 1
+PASS: H99 expected exit 1, got 1
+PASS: H99b expected exit 0, got 0
+PASS: H99c expected exit 0, got 0
+PASS: RX1 expected exit 1, got 1
+PASS: RX1c expected exit 0, got 0
+PASS: RX2 expected exit 1, got 1
+PASS: RX3 expected exit 1, got 1
+PASS: RX4 expected exit 1, got 1
+PASS: RX6 expected exit 1, got 1
+PASS: RX7 expected exit 0, got 0
+PASS: RX8 expected exit 0, got 0
+PASS: H100 expected exit 0, got 0
+PASS: H101 expected exit 1, got 1
+PASS: MV1 expected exit 1, got 1
+PASS: MV2 expected exit 0, got 0
+PASS: MV3 expected exit 2, got 2
+PASS: MV4 expected exit 0, got 0
+PASS: MV5 expected exit 0, got 0
+PASS: SY1 expected exit 2, got 2
+PASS: SY2 expected exit 2, got 2
+PASS: H102 expected exit 0, got 0
+PASS: H103 expected exit 1, got 1
+PASS: H104 expected exit 1, got 1
+PASS: H105 expected exit 2, got 2
+PASS: H106 expected exit 2, got 2
+PASS: H107 expected exit 2, got 2
+PASS: H108 expected exit 2, got 2
+PASS: H109 expected exit 2, got 2
+PASS: H110 expected exit 1, got 1
+PASS: H111 expected exit 2, got 2
+PASS: H112 expected exit 2, got 2
+PASS: H113 expected exit 2, got 2
+PASS: H114 expected exit 2, got 2
+PASS: H120 expected exit 1, got 1
+PASS: H121 expected exit 1, got 1
+PASS: H17 expected exit 1, got 1
+PASS: H17b expected exit 0, got 0
+PASS: H70 failing for-each-ref is BLIND (2), names the cause
+PASS: H70 control: same repo without the shim is not BLIND (exit 0)
+PASS: R510 mutant (for-each-ref status ignored) killed by H70 (exit 0)
+PASS: engine refuses --evidence-path ''
+PASS: engine refuses --evidence-path '   '
+PASS: engine refuses --evidence-path 'docs/qa/nothere.txt'
+PASS: engine refuses --evidence-path 'docs/qa/empty.txt'
+PASS: ENG1 the engine's own padded correction passes
+PASS: ENGW0 neither the engine's writer nor the gate holds a second copy of the audit-row grammar (evidence-corrected history_id=%d)
+PASS: ENGW1 --effects with the tracked table: the engine's correction passes
+PASS: PX1 killed: the gate no longer accepts the engine's own correction (exit 1, as declared)
+PASS: PX2 killed: the gate no longer accepts the engine's own correction (exit 2, as declared)
+PASS: PX3 killed: the gate no longer accepts the engine's own correction (exit 2, as declared)
+PASS: PX4 killed: the gate no longer accepts the engine's own correction (exit 1, as declared)
+PASS: PX5 killed: the gate no longer accepts the engine's own correction (exit 1, as declared)
+PASS: PX6 killed: the gate no longer accepts the engine's own correction (exit 1, as declared)
+PASS: PX7 killed: the gate no longer accepts the engine's own correction (exit 1, as declared)
+PASS: PX8 killed: the gate no longer accepts the engine's own correction (exit 2, as declared)
+PASS: GG7 killed through --effects (real exit 2, mutant exit 1)
+PASS: GG8 killed through --effects (real exit 2, mutant exit 0)
+PASS: GG9 killed through --effects (real exit 2, mutant exit 0)
+PASS: GG11 killed through --effects (real exit 2, mutant exit 1)
+PASS: ENGW2 a missing --effects file is BLIND (2)
+PASS: ENGW3 a stray CM_HISTORY_EFFECTS naming a missing file is ignored
+PASS: ENGW4 a non-default table is announced in a NOTE line
+PASS: ENG2 the same pair forged to erase the evidence FAILs
+PASS: ENGT closed/-/K/-: engine accepts K, gate exit 0
+PASS: ENGT closed/-/K/R: engine accepts K, gate exit 0
+PASS: ENGT closed/-/K/M: engine accepts K, gate exit 0
+PASS: ENGT closed/-/K/F: engine accepts K, gate exit 0
+PASS: ENGT closed/R/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/R/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/R/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/R/K/M: engine refuses K, gate exit 1
+PASS: ENGT closed/R/K/F: engine refuses K, gate exit 1
+PASS: ENGT closed/M/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/M/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/M/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/M/K/M: engine refuses K, gate exit 1
+PASS: ENGT closed/M/K/F: engine refuses K, gate exit 1
+PASS: ENGT closed/F/K/-: engine accepts K, gate exit 0
+PASS: ENGT closed/F/K/R: engine accepts K, gate exit 0
+PASS: ENGT closed/F/K/M: engine accepts K, gate exit 0
+PASS: ENGT closed/F/K/F: engine accepts K, gate exit 0
+PASS: ENGT closed/RC/K/-: engine accepts K, gate exit 0
+PASS: ENGT closed/RC/K/R: engine accepts K, gate exit 0
+PASS: ENGT closed/RC/K/M: engine accepts K, gate exit 0
+PASS: ENGT closed/RC/K/F: engine accepts K, gate exit 0
+PASS: ENGT closed/RR/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/RR/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/RR/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/RR/K/M: engine refuses K, gate exit 1
+PASS: ENGT closed/RR/K/F: engine refuses K, gate exit 1
+PASS: ENGT closed/RM/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/RM/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/RM/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/RM/K/M: engine refuses K, gate exit 1
+PASS: ENGT closed/RM/K/F: engine refuses K, gate exit 1
+PASS: ENGT closed/RF/K/-: engine accepts K, gate exit 0
+PASS: ENGT closed/RF/K/R: engine accepts K, gate exit 0
+PASS: ENGT closed/RF/K/M: engine accepts K, gate exit 0
+PASS: ENGT closed/RF/K/F: engine accepts K, gate exit 0
+PASS: ENGT closed/MC/K/-: engine accepts K, gate exit 0
+PASS: ENGT closed/MC/K/R: engine accepts K, gate exit 0
+PASS: ENGT closed/MC/K/M: engine accepts K, gate exit 0
+PASS: ENGT closed/MC/K/F: engine accepts K, gate exit 0
+PASS: ENGT closed/MR/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/MR/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/MR/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/MR/K/M: engine refuses K, gate exit 1
+PASS: ENGT closed/MR/K/F: engine refuses K, gate exit 1
+PASS: ENGT closed/MM/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/MM/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/MM/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/MM/K/M: engine refuses K, gate exit 1
+PASS: ENGT closed/MM/K/F: engine refuses K, gate exit 1
+PASS: ENGT closed/MF/K/-: engine accepts K, gate exit 0
+PASS: ENGT closed/MF/K/R: engine accepts K, gate exit 0
+PASS: ENGT closed/MF/K/M: engine accepts K, gate exit 0
+PASS: ENGT closed/MF/K/F: engine accepts K, gate exit 0
+PASS: ENGT closed/FR/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/FR/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/FR/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/FR/K/M: engine refuses K, gate exit 1
+PASS: ENGT closed/FR/K/F: engine refuses K, gate exit 1
+PASS: ENGT closed/FM/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/FM/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/FM/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/FM/K/M: engine refuses K, gate exit 1
+PASS: ENGT closed/FM/K/F: engine refuses K, gate exit 1
+PASS: ENGT closed/FF/K/-: engine accepts K, gate exit 0
+PASS: ENGT closed/FF/K/R: engine accepts K, gate exit 0
+PASS: ENGT closed/FF/K/M: engine accepts K, gate exit 0
+PASS: ENGT closed/FF/K/F: engine accepts K, gate exit 0
+PASS: ENGT closed/RCR/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/RCR/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/RCR/K/R: engine refuses K, gate exit 1
+PASS: ENGT closed/RRC/K/-: engine accepts K, gate exit 0
+PASS: ENGT closed/RRC/K/R: engine accepts K, gate exit 0
+PASS: ENGT closed/RRR/K/-: engine refuses K, gate exit 1
+PASS: ENGT closed/RRR/K/C: engine refuses K, gate exit 1
+PASS: ENGT closed/RRR/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/-/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/-/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/-/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/-/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/-/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/C/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/C/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/C/K/M: engine accepts K, gate exit 0
+PASS: ENGT reopened/C/K/F: engine accepts K, gate exit 0
+PASS: ENGT reopened/R/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/R/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/R/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/R/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/R/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/M/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/M/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/M/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/M/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/M/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/F/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/F/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/F/K/M: engine accepts K, gate exit 0
+PASS: ENGT reopened/F/K/F: engine accepts K, gate exit 0
+PASS: ENGT reopened/CR/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/CR/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/CR/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/CR/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/CR/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/RC/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/RC/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/RC/K/M: engine accepts K, gate exit 0
+PASS: ENGT reopened/RC/K/F: engine accepts K, gate exit 0
+PASS: ENGT reopened/RR/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/RR/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/RR/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/RR/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/RR/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/CM/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/CM/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/CM/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/CM/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/CM/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/CF/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/CF/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/CF/K/M: engine accepts K, gate exit 0
+PASS: ENGT reopened/CF/K/F: engine accepts K, gate exit 0
+PASS: ENGT reopened/RM/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/RM/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/RM/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/RM/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/RM/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/RF/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/RF/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/RF/K/M: engine accepts K, gate exit 0
+PASS: ENGT reopened/RF/K/F: engine accepts K, gate exit 0
+PASS: ENGT reopened/MC/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/MC/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/MC/K/M: engine accepts K, gate exit 0
+PASS: ENGT reopened/MC/K/F: engine accepts K, gate exit 0
+PASS: ENGT reopened/MR/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/MR/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/MR/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/MR/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/MR/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/MM/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/MM/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/MM/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/MM/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/MM/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/MF/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/MF/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/MF/K/M: engine accepts K, gate exit 0
+PASS: ENGT reopened/MF/K/F: engine accepts K, gate exit 0
+PASS: ENGT reopened/FR/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/FR/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/FR/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/FR/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/FR/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/FM/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/FM/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/FM/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/FM/K/M: engine refuses K, gate exit 1
+PASS: ENGT reopened/FM/K/F: engine refuses K, gate exit 1
+PASS: ENGT reopened/FF/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/FF/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/FF/K/M: engine accepts K, gate exit 0
+PASS: ENGT reopened/FF/K/F: engine accepts K, gate exit 0
+PASS: ENGT reopened/CRC/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/CRC/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/CRR/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/CRR/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/CRR/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/RCR/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/RCR/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/RCR/K/R: engine refuses K, gate exit 1
+PASS: ENGT reopened/RRC/K/-: engine accepts K, gate exit 0
+PASS: ENGT reopened/RRC/K/R: engine accepts K, gate exit 0
+PASS: ENGT reopened/RRR/K/-: engine refuses K, gate exit 1
+PASS: ENGT reopened/RRR/K/C: engine refuses K, gate exit 1
+PASS: ENGT reopened/RRR/K/R: engine refuses K, gate exit 1
+PASS: ENGM1 the engine's move row is 'status: Reopened -> Completed (→ Fixed.md) | why: done again'
+PASS: ENGM2 the engine's own move + correction passes
+PASS: ENGM3 the same move row as an older release wrote it (free --why) is BLIND
+PASS: ENVSEAM move: a stray CM_HISTORY_EFFECTS changes neither the exit code (1) nor a byte of the output
+PASS: ENVSEAM move control: the same permissive table through --effects DOES flip the verdict (exit 2), so the test could see an override
+PASS: ENVSEAM block: a stray CM_HISTORY_EFFECTS changes neither the exit code (1) nor a byte of the output
+PASS: ENVSEAM block control: the same permissive table through --effects DOES flip the verdict (exit 2), so the test could see an override
+PASS: ENGW5 GM3: an engine writing a different audit grammar is refused by the gate holding the tracked table (exit 1)
+PASS: ENGW6 the same engine and the same table through --effects agree again (writer and reader share one source)
+PASS: GG6 killed through --effects (real exit 0, mutant exit 1)
+PASS: ENGT table covered 176 realizable sequences (82 not buildable by the engine)
+PASS: GM0 equivalent as recorded: no case changes
+PASS: GMN equivalent as recorded: no case changes
+PASS: GM1 killed by H2(1->2)
+PASS: GM1N killed by H2(1->0)
+PASS: GM1N killed by H3(1->0)
+PASS: GM1N killed by H14(1->0)
+PASS: GM1N killed by H15(1->0)
+PASS: GM1N killed by H17(1->0)
+PASS: GM2N killed by H4(1->0)
+PASS: GM3N killed by H9(1->0)
+PASS: GM4N killed by H10(1->0)
+PASS: GM5N killed by H33(1->0)
+PASS: GM5N killed by H89(1->0)
+PASS: GM5N killed by H90(1->0)
+PASS: GM5N killed by H91(1->0)
+PASS: GM6N killed by H7(1->0)
+PASS: GM7N killed by H5(0->1)
+PASS: GM8N killed by H16(0->2)
+PASS: GM9 killed by H3(1->0)
+PASS: GM9 killed by H20(1->3)
+PASS: GM9 killed by H21(1->3)
+PASS: GM10 killed by H21(1->0)
+PASS: GM11 killed by H2(1->0)
+PASS: GM12 killed by H54(1->0)
+PASS: GM12 killed by H55(1->0)
+PASS: GM12 killed by H56(1->0)
+PASS: GM12 killed by H57(1->0)
+PASS: GM13 killed by H11(3->0)
+PASS: GM14 killed by H15(1->0)
+PASS: GM14 killed by H18(2->0)
+PASS: GM15 killed by H22(1->0)
+PASS: GM16 killed by H20(1->0)
+PASS: GM17 killed by H23(2->0)
+PASS: GM18 killed by H53(2->0)
+PASS: GM19 killed by H22(1->3)
+PASS: GM20 killed by H25(2->3)
+PASS: GM21 killed by H24(3->2)
+PASS: GM22 killed by H25(2->3)
+PASS: GM22 killed by H26(2->0)
+PASS: AHR1N killed by H27(1->0)
+PASS: AHR2N killed by H28(1->0)
+PASS: AHR3N killed by H29(1->0)
+PASS: AHR3N killed by H38(1->0)
+PASS: AHR4N equivalent as recorded: no case changes
+PASS: AHR5N killed by H30(1->0)
+PASS: AHR6N killed by H31(1->0)
+PASS: AHM1N killed by H32(1->0)
+PASS: AHM2N killed by H89(1->0)
+PASS: AHM3N killed by H35a(0->1)
+PASS: AHM3N killed by H35b(0->1)
+PASS: AHM3N killed by H35c(0->1)
+PASS: AHM7N killed by H34(1->0)
+PASS: AHM7N killed by H5(0->1)
+PASS: AHM4N killed by H35c(0->1)
+PASS: AHM5N killed by H36(1->0)
+PASS: AHM5N killed by H5(0->1)
+PASS: GG13 killed by H120(1->0)
+PASS: GG14 killed by H121(1->0)
+PASS: CW2N killed by H5(0->1)
+PASS: CW2N killed by H37(0->1)
+PASS: CW3N killed by H39(1->2)
+PASS: GM23 equivalent as recorded: no case changes
+PASS: GM24N killed by H51(1->2)
+PASS: AHM6N killed by H52(1->2)
+PASS: GM2324 killed by H51(1->0)
+PASS: GM23AHM6 killed by H52(1->0)
+PASS: EP1 killed by H80(1->0)
+PASS: EP1 killed by H81(1->0)
+PASS: EP1 killed by H82(1->0)
+PASS: EP2 killed by H88(1->0)
+PASS: EP3 killed by H90(1->0)
+PASS: EP4 killed by H91(1->0)
+PASS: EP5 killed by H92(1->0)
+PASS: EP6 killed by H93(1->0)
+PASS: EP7 killed by H94(1->0)
+PASS: EP8 killed by H83(1->0)
+PASS: EP8 killed by H84(1->0)
+PASS: EP8 killed by H85(1->0)
+PASS: EP8 killed by H103(1->0)
+PASS: EP9 killed by H85(1->0)
+PASS: EP10 killed by H84(1->0)
+PASS: EP11 killed by H96(1->0)
+PASS: EP11 killed by H98(1->0)
+PASS: EP11 killed by H101(1->0)
+PASS: EP12 killed by H100(0->1)
+PASS: EP12 killed by H101(1->0)
+PASS: EP13 killed by RX1(1->2)
+PASS: EP13 killed by RX2(1->2)
+PASS: EP13 killed by RX3(1->0)
+PASS: EP13b killed by H99b(0->1)
+PASS: EP13b killed by H99c(0->1)
+PASS: RVM1 killed by RX1c(0->1)
+PASS: RVM1 killed by H99b(0->1)
+PASS: EP13d killed by RX8(0->1)
+PASS: EP13e killed by H96(1->2)
+PASS: EP13e killed by RX4(1->0)
+PASS: EP13f killed by H97(0->1)
+PASS: EP13f killed by RX1c(0->1)
+PASS: EP13g killed by RX4(1->2)
+PASS: EP13h killed by RX6(1->0)
+PASS: EP13h killed by MV1(1->2)
+PASS: EP13i killed by RX7(0->1)
+PASS: EP13i killed by MV2(0->1)
+PASS: EP13j killed by RX2(1->2)
+PASS: EP13j killed by RX3(1->0)
+PASS: EP13k killed by H97(0->1)
+PASS: FC1 killed by SY1(2->0)
+PASS: FC1 killed by SY2(2->0)
+PASS: FC2 killed by SY1(2->0)
+PASS: FC2 killed by SY2(2->0)
+PASS: FC4 killed by MV5(0->2)
+PASS: FC3 killed by RX4(1->2)
+PASS: EP14 killed by H5(0->1)
+PASS: PR1 killed by H105(2->0)
+PASS: PR1 killed by H106(2->0)
+PASS: PR2 killed by H108(2->0)
+PASS: PR2 killed by H112(2->0)
+PASS: PR3 killed by H109(2->0)
+PASS: PR4 killed by H113(2->1)
+PASS: PR5 killed by H114(2->3)
+PASS: OM1 killed by FA13(1->0)
+PASS: OM2 equivalent as recorded: no case changes
+PASS: OM3 killed by H66(0->1)
+PASS: OM3 killed by FA6(0->1)
+PASS: OM3 killed by FA7(0->1)
+PASS: OM4 killed by H68(1->0)
+PASS: OM4 killed by FA1(1->0)
+PASS: OM4 killed by FA2(1->0)
+PASS: OM4 killed by FA3(1->0)
+PASS: OM4 killed by FA5(1->0)
+PASS: OM4 killed by FA8(1->0)
+PASS: OM4 killed by FA9(1->0)
+PASS: OM5 killed by H69(1->0)
+PASS: OM5 killed by FA13(1->0)
+PASS: OM6 killed by FA14(0->1)
+PASS: OM7 killed by FU3(1->0)
+PASS: OM7 killed by FU4(0->1)
+PASS: UQ1 killed by H63(0->1)
+PASS: UQ2 killed by H64(0->1)
+PASS: UQ3 killed by H5(0->1)
+PASS: BM1 killed by H40(1->2)
+PASS: BM1 killed by H41(1->2)
+PASS: BM1 killed by H41s(1->2)
+PASS: BM1 killed by H45(1->0)
+PASS: BM1 killed by H46(0->1)
+PASS: BM1S killed by H41x(0->1)
+PASS: BM2 killed by H43(1->0)
+PASS: BM2 killed by H44(0->1)
+PASS: BM3 killed by H42(2->0)
+PASS: BM4 killed by H49(1->0)
+PASS: BM5 killed by H50(0->1)
+PASS: BM6 killed by H57(1->0)
+PASS: BM7 killed by H58(0->1)
+PASS: BM8 killed by H2(1->2)
+PASS: BM9 killed by H59(2->0)
+PASS: BM10 killed by H2(1->0)
+PASS: BM11 killed by H60(1->2)
+PASS: BM12 killed by H61(2->0)
+PASS: BM13 killed by H62(0->1)
+PASS: BM14 equivalent as recorded: no case changes
+PASS: Go oracle: oracle records: 54880; TrimSpace, snippet, %q decoding and old_possible agree with Go
+PASS: CT closable_at table: 151790 sequences, 0 differ
+PASS: CT1 killed by the closable_at table
+PASS: CT2 killed by the closable_at table
+PASS: CT3 killed by the closable_at table
+PASS: CT4 killed by the closable_at table
+PASS: CT5 killed by the closable_at table
+PASS: CT6 killed by the closable_at table
+PASS: CT7 killed by the closable_at table
+PASS: CT8 killed by the closable_at table
+PASS: CT9 killed by the closable_at table
+PASS: CT11 killed by the closable_at table
+PASS: CT12 killed by the closable_at table
+PASS: CT13 killed by the closable_at table
+PASS: RC12 killed by the closable_at table
+PASS: RC16 killed by the closable_at table
+PASS: RC17 killed by the closable_at table
+PASS: P1 killed by the closable_at table
+PASS: P2 killed by the closable_at table
+PASS: P6 killed by the closable_at table
+PASS: P7 killed by the closable_at table
+PASS: P8 killed by the closable_at table
+PASS: RC18 killed by the closable_at table
+PASS: RC20 killed by the closable_at table
+PASS: RC21 killed by the closable_at table
+PASS: RC19 killed by the closable_at table
+PASS: RC2 killed by the closable_at table
+PASS: RC4 killed by the closable_at table
+PASS: RC6 killed by the closable_at table
+PASS: RC7 killed by the closable_at table
+PASS: RC14 killed by the closable_at table
+PASS: RC15 killed by the closable_at table
+PASS: RB1 killed by the closable_at table
+PASS: RB2 killed by the closable_at table
+PASS: JC1 killed by the closable_at table
+PASS: JC2 killed by the closable_at table
+PASS: JC3 killed by the closable_at table
+PASS: JT1 killed by the closable_at table
+PASS: JT2 killed by the closable_at table
+PASS: JU1 killed by the closable_at table
+PASS: JE1 killed by the closable_at table
+PASS: JP1 killed by the closable_at table
+PASS: JP2 killed by the closable_at table
+PASS: JP3 killed by the closable_at table
+PASS: JP3b killed by the closable_at table
+PASS: JP4 killed by the closable_at table
+PASS: JP5 killed by the closable_at table
+PASS: UOP9 killed by the Go oracle
+PASS: UOS1 killed by the Go oracle
+PASS: UOS2 killed by the Go oracle
+PASS: UOS3 killed by the Go oracle
+PASS: UOS4 killed by the Go oracle
+PASS: UOS5 killed by the Go oracle
+PASS: UOS6 killed by the Go oracle
+PASS: UOS7 killed by the Go oracle
+PASS: UOS8 killed by the Go oracle
+PASS: UOS9 killed by the Go oracle
+PASS: UOS10 killed by the Go oracle
+PASS: UOS11 killed by the Go oracle
+PASS: UOC1 equivalent as recorded
+PASS: UOC2 equivalent as recorded
+PASS: UOC3 killed by the Go oracle
+PASS: UOC4 killed by the Go oracle
+PASS: UOC5 killed by the Go oracle
+PASS: UOC6 killed by the Go oracle
+PASS: UOC7 killed by the Go oracle
+PASS: UOC8 killed by the Go oracle
+PASS: UOC9 equivalent as recorded
+PASS: UOE1 killed by the Go oracle
+PASS: UOE2 killed by the Go oracle
+PASS: UOE3 killed by the Go oracle
+PASS: UOE4 killed by the Go oracle
+PASS: UOE5 killed by the Go oracle
+PASS: UOE6 killed by the Go oracle
+PASS: UOE7 killed by the Go oracle
+PASS: UOE8 killed by the Go oracle
+PASS: UOE9 killed by the Go oracle
+PASS: UOE10 killed by the Go oracle
+PASS: UOE11 killed by the Go oracle
+PASS: UOE12 killed by the Go oracle
+PASS: UOE13 killed by the Go oracle
+PASS: UOE14 killed by the Go oracle
+PASS: UOP1 killed by the Go oracle
+PASS: UOP2 equivalent as recorded
+PASS: UOP3 equivalent as recorded
+PASS: UOP4 killed by the Go oracle
+PASS: UOP5 killed by the Go oracle
+PASS: UOP6 killed by the Go oracle
+PASS: UOP7 killed by the Go oracle
+PASS: UOP8 killed by the Go oracle
+SUMMARY pass=625 fail=0
+MUTATION PAIR VALID
