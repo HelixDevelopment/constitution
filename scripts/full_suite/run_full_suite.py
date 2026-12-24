@@ -5845,6 +5845,7 @@ def load_cache_adapter(here, mode, cache_dir, root, outdir):
         def before_unit(self, u): pass
         def after_unit(self, u, v, r, s): pass
         def abandon(self, u): pass
+        def seal(self, clean): pass
 
         def finish(self, o):
             if self.why:
@@ -6717,6 +6718,7 @@ def main(argv):
         fh.write("".join(esc_out(entry) + "\n" for entry in summ))
     for entry in summ:
         out(entry)
+    CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)  # CACHE-ADAPTER hook (N1): the only store write, after the end-of-run identity comparison
     CACHE_AD.finish(out)  # CACHE-ADAPTER hook: one summary line, nothing else
     cache_fail = CACHE_AD.verify_failure()  # CACHE-ADAPTER hook: verify mode only; decided BEFORE the RESULT line
     tail = f"SKIP={cats['SKIP']} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}"

@@ -109,5 +109,23 @@ eng_mut "F2c hook: a cache dir inside the root is accepted" 'if rc_ == rr_ or rc
 eng_mut "F2d hook: an adapter load fault is not contained" '        return mod.make_adapter(mode, root, cd, outdir)
     except Exception as ex:  # noqa: BLE001' '        return mod.make_adapter(mode, root, cd, outdir)
     except KeyboardInterrupt as ex:  # noqa: BLE001'
+unit_mut "N1a after_unit appends at once (no buffer)" 'self._buffer.append((key, u["id"], verdict, log_sha))  # N1: appended by seal(True), never here' 'self.store.append(key, u["id"], verdict, log_sha, self.run_id)'
+unit_mut "N1b seal(False) still stores" 'if not clean:
+                self.discarded' 'if False:
+                self.discarded'
+unit_mut "N3 lock timeout not latched" 'or (self.store.fault and "lock timeout" in self.store.fault):' 'or False:'
+eng_mut "N1c hook: seal always clean" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(True)'
+# N1d (seal ignores id_changed) was tried and SURVIVES: every identity change this engine can show here (a content change, a commit, a stray
+# file) also taints the unit (abandon) or moves tree_state, so the id_changed term of the seal condition is defence in depth that no
+# constructible fixture isolates. It is kept in the engine and listed as not independently verified (PR 135 round 2).
+eng_mut "N1e hook: tree change ignored by seal" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(not interrupted and not id_changed)'
+eng_mut "N1f hook: interrupt ignored by seal" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(not id_changed and tree_end == tree)'
+eng_mut "N4a pool seam: before_unit moved from start_unit to commit (key taken after the unit)" '            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: parent side, key from the inputs BEFORE the unit starts
+' '' '                emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha)
+                CACHE_AD.after_unit(' '                CACHE_AD.before_unit(u)
+                emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha)
+                CACHE_AD.after_unit('
+eng_mut "N4b pool seam: after_unit moved to start_unit (stored before the unit ran)" '                CACHE_AD.after_unit(u, verdict, reason, logsha)  # CACHE-ADAPTER hook: parent side, at commit, record only' '                pass' '            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: parent side, key from the inputs BEFORE the unit starts' '            CACHE_AD.before_unit(u)
+            CACHE_AD.after_unit(u, "PASS", "", "")'
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ]

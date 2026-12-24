@@ -84,6 +84,12 @@ reported (`store=TAMPERED: ...`) and fails a `verify` run; a `shadow` run record
 cached entry (the evidence stays). Appends take an exclusive file lock with a bounded wait (`HELIX_CACHE_LOCK_TIMEOUT_S`, default 10 s); a timeout is a recorded fault
 (`store-write-fault=...`), never a hang. A key whose latest entry already holds the same verdict is not appended again, so agreeing
 re-runs do not grow the store, and an append is O(1). Deleting BOTH `chain.jsonl` and `chain.head` reads as an empty, valid store.
+**When entries are written (round 2, N1).** The adapter does not append while the run is in progress: each fresh PASS or FAIL waits in memory and
+`seal(clean)` writes the whole batch once, after the end-of-run identity comparison, and only when the run was not interrupted, the identity
+did not change and the tree did not change. An unclean run discards the batch (`stored=0 discarded=N` in the summary line and a `seal` line in
+`cache_adapter.jsonl`), so a verdict from a tree that moved, or from a unit whose finish was committed by the interrupt path, never reaches the
+store. A held `chain.lock` costs one timeout per run, not one per unit (the rest of the batch is dropped after the first lock timeout, N3).
+
 A `shadow` run never changes the result or the exit status whatever happens in the adapter (unreadable store, unwritable report,
 held lock, adapter that fails to load); a `verify` run turns each of these into `RESULT: FAIL` and exit 1 *before* the RESULT line is printed,
 so the line and the status always agree (and `release_all --record-retest-evidence` cannot record it as a pass).

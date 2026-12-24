@@ -148,6 +148,122 @@ sys.exit(0 if nr and not (nr & recs) else 1)
 PY
 else ko "taint fixture: no identity change was seen"; fi
 
+# N1 (review r2 of PR 135): a verdict from a MOVED tree is never stored. The adapter buffers appends until the end-of-run identity
+# comparison is clean and the run was not interrupted.
+chain_len(){ python3 -c "
+import os,sys
+p=sys.argv[1]
+print(sum(1 for l in open(p) if l.strip()) if os.path.exists(p) else 0)" "$1/chain.jsonl"; }
+# route A: dirty root at start; unit 1 changes the CONTENT of an already modified file (same status letters), unit 2 FAILs
+RA=$T/ra; mkdir -p "$RA/tests" "$RA/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$RA/config/full_suite_excluded_ratchet_baseline.txt"
+printf 'v0\n' > "$RA/data.txt"
+printf '#!/bin/sh\nprintf v2 > "%s/data.txt"\nexit 0\n' "$RA" > "$RA/tests/test_a1.sh"
+printf '#!/bin/sh\nexit 1\n' > "$RA/tests/test_a2.sh"
+git init -q "$RA" && gitc "$RA" add -A && gitc "$RA" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RA" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$RA" add -A && gitc "$RA" commit -q -m manifest
+printf 'v1\n' > "$RA/data.txt"   # dirty at start: the unit changes it again, the status letters stay " M"
+env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$RA" --out "$T/na" --allow-topology-gaps --cache shadow --cache-dir "$T/nacache" >"$T/na.txt" 2>&1; NA_RC=$?
+grep -q '^RESULT: FAIL.*identity changed' "$T/na.txt" && ok "N1 route A: the end-of-run identity check sees the content change (RESULT FAIL, identity changed)" || ko "N1 route A fixture did not end in an identity change: $(grep '^RESULT' "$T/na.txt" | cut -c1-160)"
+[ "$(chain_len "$T/nacache")" = 0 ] && ok "N1 route A: nothing was stored in the cross-run store" || ko "N1 route A: $(chain_len "$T/nacache") entries stored from a moved tree"
+# route B: clean root; SIGTERM while the "after" identity check is pending; the engine COPY sleeps there (production timing untouched)
+RB=$T/rb; mkdir -p "$RB/tests" "$RB/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$RB/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\necho x > "%s/stray.txt"\nexit 0\n' "$RB" > "$RB/tests/test_b1.sh"
+git init -q "$RB" && gitc "$RB" add -A && gitc "$RB" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RB" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$RB" add -A && gitc "$RB" commit -q -m manifest
+E3=$T/eng3; mkdir -p "$E3/scripts"
+cp "$ENG/scripts/run_full_suite.sh" "$E3/scripts/"; cp -r "$ENG/scripts/full_suite" "$E3/scripts/full_suite"; cp -r "$ENG/scripts/lib" "$E3/scripts/lib"
+[ -d "$ENG/scripts/fastcycle" ] && cp -r "$ENG/scripts/fastcycle" "$E3/scripts/fastcycle"
+python3 - "$E3/scripts/full_suite/run_full_suite.py" <<'PY' || exit 2
+import sys
+p=sys.argv[1]; s=open(p).read()
+a='                    clean = check_identity(sorted(running), "after")'
+if s.count(a)!=1: sys.exit("hook target count %d" % s.count(a))
+b=('                    if os.environ.get("HX_TEST_SLEEP_MARK"):\n'
+   '                        open(os.environ["HX_TEST_SLEEP_MARK"], "w").write(str(os.getpid()))\n'
+   '                        time.sleep(30)\n'+a)
+open(p,"w").write(s.replace(a,b))
+PY
+rm -f "$T/mark"
+env -i PATH=/usr/bin:/bin HOME="$T" HX_TEST_SLEEP_MARK="$T/mark" nice -n 15 bash "$E3/scripts/run_full_suite.sh" --root "$RB" --out "$T/nb" --allow-topology-gaps --cache shadow --cache-dir "$T/nbcache" >"$T/nb.txt" 2>&1 &
+NBP=$!
+for _i in $(seq 1 200); do [ -s "$T/mark" ] && break; sleep 0.1; done
+if [ -s "$T/mark" ]; then kill -TERM "$(cat "$T/mark")" 2>/dev/null; wait "$NBP" 2>/dev/null
+  [ "$(chain_len "$T/nbcache")" = 0 ] && ok "N1 route B: SIGTERM during the after-identity check stores nothing" || ko "N1 route B: $(chain_len "$T/nbcache") entries stored by an interrupted run"
+else kill "$NBP" 2>/dev/null; wait "$NBP" 2>/dev/null; ko "N1 route B fixture: the sleep hook was never reached"; fi
+# one fixture per term of the engine's seal condition, so each term is load-bearing on its own
+# route C (identity only): a unit commits (HEAD moves, the tree content is the same)
+RC3=$T/rc3; mkdir -p "$RC3/tests" "$RC3/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$RC3/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\ngit -C "%s" -c user.email=a@b -c user.name=t commit -q --allow-empty -m moved\nexit 0\n' "$RC3" > "$RC3/tests/test_c1.sh"
+git init -q "$RC3" && gitc "$RC3" add -A && gitc "$RC3" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RC3" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$RC3" add -A && gitc "$RC3" commit -q -m manifest
+env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$RC3" --out "$T/nc3" --allow-topology-gaps --cache shadow --cache-dir "$T/nc3cache" >"$T/nc3.txt" 2>&1
+grep -q 'IDENTITY CHANGED\|identity changed' "$T/nc3.txt" && [ "$(chain_len "$T/nc3cache")" = 0 ] && ok "N1 route C: a HEAD move alone (same tree content) stores nothing" || ko "N1 route C: chain=$(chain_len "$T/nc3cache"); $(grep '^RESULT' "$T/nc3.txt" | cut -c1-120)"
+# route D (tree only): a unit writes an ignored file: the identity stays, the tree state moves
+RD=$T/rd; mkdir -p "$RD/tests" "$RD/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$RD/config/full_suite_excluded_ratchet_baseline.txt"
+printf 'junk/\n' > "$RD/.gitignore"
+printf '#!/bin/sh\nmkdir -p "%s/junk" && echo x > "%s/junk/f"\nexit 0\n' "$RD" "$RD" > "$RD/tests/test_d1.sh"
+git init -q "$RD" && gitc "$RD" add -A && gitc "$RD" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RD" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$RD" add -A && gitc "$RD" commit -q -m manifest
+env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$RD" --out "$T/nd" --allow-topology-gaps --cache shadow --cache-dir "$T/ndcache" >"$T/nd.txt" 2>&1
+grep -q 'TREE CHANGED' "$T/nd.txt" && [ "$(chain_len "$T/ndcache")" = 0 ] && ok "N1 route D: a tree change alone (ignored file written) stores nothing" || ko "N1 route D: chain=$(chain_len "$T/ndcache"); $(grep '^RESULT' "$T/nd.txt" | cut -c1-120)"
+# route E (interrupt only): SIGTERM at the same point, but the unit leaves the tree untouched
+RE=$T/re; mkdir -p "$RE/tests" "$RE/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$RE/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\nexit 0\n' > "$RE/tests/test_e1.sh"
+git init -q "$RE" && gitc "$RE" add -A && gitc "$RE" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RE" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$RE" add -A && gitc "$RE" commit -q -m manifest
+rm -f "$T/mark"
+env -i PATH=/usr/bin:/bin HOME="$T" HX_TEST_SLEEP_MARK="$T/mark" nice -n 15 bash "$E3/scripts/run_full_suite.sh" --root "$RE" --out "$T/ne" --allow-topology-gaps --cache shadow --cache-dir "$T/necache" >"$T/ne.txt" 2>&1 &
+NEP=$!
+for _i in $(seq 1 200); do [ -s "$T/mark" ] && break; sleep 0.1; done
+if [ -s "$T/mark" ]; then kill -TERM "$(cat "$T/mark")" 2>/dev/null; wait "$NEP" 2>/dev/null
+  [ "$(chain_len "$T/necache")" = 0 ] && grep -q 'resumed\|PASS' "$T/ne.txt" && ok "N1 route E: an interrupt alone (clean tree, clean identity) stores nothing" || ko "N1 route E: chain=$(chain_len "$T/necache")"
+else kill "$NEP" 2>/dev/null; wait "$NEP" 2>/dev/null; ko "N1 route E fixture: the sleep hook was never reached"; fi
+# control: a clean uninterrupted run does store (so "nothing stored" above is not an instrument that cannot see)
+env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$R" --out "$T/nc" --allow-topology-gaps --cache shadow --cache-dir "$T/nccache" >"$T/nc.txt" 2>&1
+[ "$(chain_len "$T/nccache")" -ge 1 ] && ok "N1 control: a clean uninterrupted run does store verdicts" || ko "N1 control: a clean run stored nothing"
+
+# N4 (review r2 of PR 135): before_unit runs at the pool's start seam, BEFORE the unit; after_unit at commit, AFTER it. An engine COPY
+# carries a recording proxy around the real adapter and the unit appends to the same order file (a path outside the root); a hook
+# moved to the commit seam (key taken after the unit) shows up as "unit, before, after".
+E4=$T/eng4; mkdir -p "$E4/scripts"
+cp "$ENG/scripts/run_full_suite.sh" "$E4/scripts/"; cp -r "$ENG/scripts/full_suite" "$E4/scripts/full_suite"; cp -r "$ENG/scripts/lib" "$E4/scripts/lib"
+[ -d "$ENG/scripts/fastcycle" ] && cp -r "$ENG/scripts/fastcycle" "$E4/scripts/fastcycle"
+cp "$E4/scripts/full_suite/verdict_cache_adapter.py" "$E4/scripts/full_suite/_real_adapter.py"
+cat > "$E4/scripts/full_suite/verdict_cache_adapter.py" <<'PY'
+import importlib.util, os
+_sp = importlib.util.spec_from_file_location("_real_adapter", os.path.join(os.path.dirname(os.path.abspath(__file__)), "_real_adapter.py"))
+_real = importlib.util.module_from_spec(_sp); _sp.loader.exec_module(_real)
+class _Proxy:
+    def __init__(self, ad): self._ad = ad
+    def _log(self, w):
+        with open(os.environ["HX_ORDER_FILE"], "a") as fh: fh.write(w + "\n")
+    def before_unit(self, u): self._log("before"); return self._ad.before_unit(u)
+    def after_unit(self, *a): self._log("after"); return self._ad.after_unit(*a)
+    def __getattr__(self, n): return getattr(self._ad, n)
+def make_adapter(*a, **k): return _Proxy(_real.make_adapter(*a, **k))
+PY
+RO=$T/ro; mkdir -p "$RO/tests" "$RO/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$RO/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\necho unit >> "%s"\nexit 0\n' "$T/order" > "$RO/tests/test_o1.sh"
+git init -q "$RO" && gitc "$RO" add -A && gitc "$RO" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RO" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$RO" add -A && gitc "$RO" commit -q -m manifest
+for _j in "" "--jobs 2"; do
+  rm -f "$T/order" "$T/order_o"
+  env -i PATH=/usr/bin:/bin HOME="$T" HX_ORDER_FILE="$T/order" nice -n 15 bash "$E4/scripts/run_full_suite.sh" --root "$RO" --out "$T/o1${_j// /_}" --allow-topology-gaps --cache shadow --cache-dir "$T/ocache${_j// /_}" $_j >"$T/o1.txt" 2>&1
+  [ "$(tr '\n' ' ' < "$T/order" 2>/dev/null)" = "before unit after " ] && ok "N4 pool seams${_j:+ ($_j)}: before_unit precedes the unit, after_unit follows it" || ko "N4 pool seams${_j:+ ($_j)}: order was '$(tr '\n' ' ' < "$T/order" 2>/dev/null)'"
+done
+
 # tamper: flip the first stored verdict (flag absent again, so the fresh results equal off's)
 python3 - "$CD/chain.jsonl" <<'PY'
 import sys,json

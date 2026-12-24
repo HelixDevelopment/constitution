@@ -58,6 +58,7 @@ class Base(unittest.TestCase):
         u = self.unit(rel)
         ad.before_unit(u)
         ad.after_unit(u, verdict, "", "sha-" + verdict)
+        ad.seal(True)  # N1: the engine seals after the end-of-run identity comparison
         return u
 
     def report(self, ad):
@@ -208,6 +209,51 @@ class Shadow(Base):
         self.assertTrue(any("adapter_error" in x for x in rep))  # the fault is recorded, not raised
         r = [x for x in rep if "unit" in x][0]
         self.assertEqual(r["prediction"], "would-miss")
+
+
+class Seal(Base):  # N1: nothing reaches the cross-run store before seal(True)
+    def test_nothing_is_stored_before_seal(self):
+        a = self.ad(); u = self.unit("tests/test_a.sh")
+        a.before_unit(u); a.after_unit(u, "PASS", "", "s")
+        self.assertFalse(os.path.exists(os.path.join(self.cache, "chain.jsonl")))
+        a.seal(True)
+        self.assertEqual(len(A._read_chain(self.cache)[0]), 1)
+
+    def test_unclean_seal_discards_and_says_so(self):
+        a = self.ad(); u = self.unit("tests/test_a.sh")
+        a.before_unit(u); a.after_unit(u, "PASS", "", "s")
+        a.seal(False)
+        self.assertFalse(os.path.exists(os.path.join(self.cache, "chain.jsonl")))
+        self.assertEqual(a.discarded, 1)
+        lines = []
+        a.finish(lines.append)
+        self.assertIn("discarded=1", lines[0])
+        self.assertEqual(a.fail_rc(0), 0)  # shadow stays observation-only
+
+    def test_a_later_seal_after_unclean_does_not_resurrect_entries(self):
+        a = self.ad()
+        u = self.unit("tests/test_a.sh")
+        a.before_unit(u); a.after_unit(u, "PASS", "", "s")
+        a.seal(False); a.seal(True)
+        self.assertFalse(os.path.exists(os.path.join(self.cache, "chain.jsonl")))
+
+    def test_lock_timeout_is_latched_once_per_run(self):  # N3
+        os.makedirs(self.cache)
+        fd = os.open(os.path.join(self.cache, "chain.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            os.environ["HELIX_CACHE_LOCK_TIMEOUT_S"] = "0.6"
+            a = self.ad()
+            for i in range(5):
+                u = self.unit("tests/test_a.sh"); u["id"] = f"tests/u{i}.sh"
+                a.before_unit(u); a.after_unit(u, "PASS", "", "s")
+            t0 = time.time(); a.seal(True); dt = time.time() - t0
+            self.assertLess(dt, 3.0)  # one timeout (0.6 s), not five
+            self.assertIn("lock timeout", a.store.fault or "")
+            self.assertEqual(a.stored, 0)
+        finally:
+            os.environ.pop("HELIX_CACHE_LOCK_TIMEOUT_S", None)
+            os.close(fd)
 
 
 class Verify(Base):
@@ -426,6 +472,7 @@ class KeyCompleteness(Base):
         a.before_unit(u)
         self.w("data/in1.txt", "the unit changed its own input")
         a.after_unit(u, "PASS", "", "s")
+        a.seal(True)
         self.assertEqual(a.store.latest[before]["key"], before)
         self.assertIn(before, a.store.latest)
 
@@ -434,7 +481,7 @@ def _appender(args):
     cache, n, tag = args
     st = None
     for i in range(n):
-        st = A.Store(cache)  # a fresh view each time: the other processes appended meanwhile
+        st = A.Store(cache, lock_timeout_s=300.0)  # N2: slow fsync must not turn the documented bounded timeout into a lost entry
         st.append(f"{tag}-{i:03d}".ljust(64, "0"), f"u{tag}{i}", "PASS", "s", "r")
     return True
 

@@ -383,6 +383,9 @@ class CacheAdapter:
         self._tv, self._repo = {}, None
         self._lock = threading.Lock()
         self._pending = {}
+        self._buffer = []  # N1: appends wait here until seal(True); nothing reaches the cross-run store before the end-of-run verdict
+        self.stored = 0
+        self.discarded = 0
         self.records = []
         self.errors = 0
         self.disagree = 0
@@ -520,7 +523,8 @@ class CacheAdapter:
                     with self._lock:
                         self.disagree += 1
             if key and verdict in STORED and not (hit and rec["agree"] is False):
-                self.store.append(key, u["id"], verdict, log_sha, self.run_id)
+                with self._lock:
+                    self._buffer.append((key, u["id"], verdict, log_sha))  # N1: appended by seal(True), never here
                 if not self.store.ok:
                     rec["note"] = "store_tampered: " + self.store.why
             with self._lock:
@@ -533,6 +537,26 @@ class CacheAdapter:
         with self._lock:
             self._pending.pop(u["id"], None)
 
+    def seal(self, clean):
+        """N1: the ONE place the cross-run store is written. Called by the engine AFTER the end-of-run identity comparison with
+        clean = (run not interrupted, identity unchanged, tree unchanged). Not clean: every buffered verdict is discarded (it may
+        come from a tree that moved), and that is recorded. A lock timeout is latched (N3): the rest of the buffer is not retried,
+        so a held chain.lock costs one timeout per run, not one per unit."""
+        def go():
+            with self._lock:
+                buf, self._buffer = self._buffer, []
+            if not clean:
+                self.discarded += len(buf)
+                self._write({"seal": "discarded", "entries": len(buf), "why": "run interrupted, identity or tree changed"})
+                return
+            for i, (key, unit, verdict, log_sha) in enumerate(buf):
+                if self.store.append(key, unit, verdict, log_sha, self.run_id):
+                    self.stored += 1
+                if not self.store.ok or (self.store.fault and "lock timeout" in self.store.fault):
+                    self.discarded += len(buf) - i - 1  # latched: the remainder is dropped, the fault is already recorded
+                    break
+        self._guard("seal", go)
+
     def finish(self, out):
         try:
             n = len(self.records)
@@ -540,7 +564,7 @@ class CacheAdapter:
             unk = sum(1 for r in self.records if str(r["basis"]).startswith("unknown"))
             line = (f"cache[{self.mode}]: units={n} would-hit={hits} would-miss={n - hits} (unknown inputs={unk}) "
                     f"disagreements={self.disagree} adapter-errors={self.errors} report-write-faults={self.write_faults} "
-                    f"store={'ok' if self.store.ok else 'TAMPERED: ' + self.store.why}"
+                    f"store={'ok' if self.store.ok else 'TAMPERED: ' + self.store.why} stored={self.stored} discarded={self.discarded}"
                     + (f" store-write-fault={self.store.fault}" if self.store.fault else "")
                     + " -- no verdict was reused; the results above are all fresh (section 11.4.40)")
             self._write({"summary": line})
@@ -583,6 +607,9 @@ class NullAdapter:
         pass
 
     def abandon(self, u):
+        pass
+
+    def seal(self, clean):
         pass
 
     def finish(self, out):
