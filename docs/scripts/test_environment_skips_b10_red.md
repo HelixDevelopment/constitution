@@ -22,7 +22,7 @@
 Triage B10 regression test (§11.4.3, §11.4.289(E), §11.4.201(1)). A test whose real dependency is missing from a
 stripped unit environment must end as an honest SKIP (exit 77 with a closed reason code on a `SKIP:` line), never
 as FAIL and never as PASS. It proves the guards: `test_token_attribution_red.sh` skips when `sqlite3` is not on
-`PATH`, and the five precheck tests skip (wholly or on their all_pass leg) when `systemd-run --user --scope` cannot give a hard memory cap
+`PATH`, and the six precheck tests skip (wholly or on their all_pass leg) when `systemd-run --user --scope` cannot give a hard memory cap
 (`precheck_pack.sh` fails closed BLIND there).
 
 ## Prerequisites
@@ -52,7 +52,7 @@ bash scripts/fastcycle/tests/test_environment_skips_b10_red.sh
 | **P1** | stub `sqlite3` / pass-through `systemd-run`, 20 s bound | no test takes the guard's SKIP when its dependency is present (kills an unconditional skip or a probe replaced by `true`) |
 | **S1a/S1b** | first line of `test_run_all.sh`; a one-off test with that first line run through `run_all.sh` under `setsid` | the file starts under bash and a background child under `set -m` keeps SIGINT unignored with no tty (dash refuses job control there) |
 
-The shared probe is `scripts/fastcycle/tests/fixtures/memory_cap_probe.sh`. Three of the five tests skip only the all_pass leg
+The shared probe is `scripts/fastcycle/tests/fixtures/memory_cap_probe.sh`. Three of the six tests skip only the all_pass leg
 (the per-check verdicts stay asserted); the other three skip the whole file because every check needs the capped linter.
 
 ## Edge cases

@@ -10,7 +10,7 @@
 #   E1  token_attribution with a PATH that has no sqlite3: exit 77, reason=topology_unsupported;
 #   E2  the six precheck tests (pack_build, shellcheck, multi_slice_sibling_search_r5, sibling_blast_radius, slicer, slicer_c2a_mutants) with a
 #       failing `systemd-run` first on PATH (no hard memory cap): exit 77, reason=topology_unsupported;
-#   P1  positive controls: with a stub sqlite3 (token) or a working pass-through systemd-run (the five), the test is still
+#   P1  positive controls: with a stub sqlite3 (token) or a working pass-through systemd-run (the six), the test is still
 #       running or ends with another status after 20 s -- it never takes the guard's SKIP;
 #   S1  test_run_all.sh starts under bash, and its sigint-reset prelude (extracted from the real file) makes a member started
 #       by run_all.sh -- a background job, SIGINT ignored on entry -- keep SIGINT unignored for its own background children.
@@ -18,6 +18,7 @@
 # Exit 0 = all checks passed; 1 = a check failed; 2 = setup error.
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
+SCDIR_EXTRA=""; _sc=$(command -v shellcheck 2>/dev/null) && SCDIR_EXTRA=":$(dirname "$_sc")"  # shellcheck stays reachable under env -i
 PASS=0; FAIL=0
 ok()  { echo "ok $*"; PASS=$((PASS + 1)); }
 bad() { echo "NOT ok $*"; FAIL=$((FAIL + 1)); }
@@ -43,14 +44,14 @@ if skipped "$rc" "$out"; then ok "E1: no sqlite3 -> exit 77 with reason=topology
 else bad "E1: rc=$rc (want 77); head: $(printf '%s' "$out" | head -c 200)"; fi
 
 for n in $PRE; do
-  out=$(env -i PATH="$T/shimfail:/usr/bin:/bin:/home/milosvasic/.local/bin" HOME="$T" TMPDIR="$T" bash "$HERE/$n.sh" 2>&1); rc=$?
+  out=$(env -i PATH="$T/shimfail:/usr/bin:/bin$SCDIR_EXTRA" HOME="$T" TMPDIR="$T" bash "$HERE/$n.sh" 2>&1); rc=$?
   if skipped "$rc" "$out"; then ok "E2 $n: no usable memory cap -> exit 77, reason=topology_unsupported"
   else bad "E2 $n: rc=$rc (want 77); tail: $(printf '%s' "$out" | tail -c 200)"; fi
 done
 
 # positive controls: a bounded run (20 s) must NOT end in the guard's SKIP
 pc() { # pc LABEL PATHPREFIX FILE
-  out=$(env -i PATH="$2:/usr/bin:/bin:/home/milosvasic/.local/bin" HOME="$T" TMPDIR="$T" timeout 20 bash "$3" 2>&1); rc=$?  # host-limit: test-fixture positive-control bound so a long real run is cut, not awaited
+  out=$(env -i PATH="$2:/usr/bin:/bin$SCDIR_EXTRA" HOME="$T" TMPDIR="$T" timeout 20 bash "$3" 2>&1); rc=$?  # host-limit: test-fixture positive-control bound so a long real run is cut, not awaited
   if skipped "$rc" "$out"; then bad "P1 $1: the guard skipped although its dependency is present (unconditional skip)"
   else ok "P1 $1: with the dependency present the test went past the guard (rc=$rc)"; fi
 }
@@ -69,6 +70,26 @@ chmod 755 "$T/sh1/test_sigint.sh"
 out=$(setsid -w sh "$HERE/run_all.sh" "$T/sh1" </dev/null 2>&1); rc=$?
 if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q '^PASS test_sigint.sh'; then ok "S1b: a member started by run_all.sh (SIGINT ignored on entry) with that first line and prelude keeps SIGINT unignored for a background child"
 else bad "S1b: rc=$rc; $(printf '%s' "$out" | tail -c 200)"; fi
+
+# U: unit checks of the shared helper fixtures/memory_cap_probe.sh (each in its own subshell, MC_OK forced; no systemd involved)
+PROBE="$HERE/fixtures/memory_cap_probe.sh"
+ucheck() { # ucheck LABEL WANT_RC WANT_RESULT_OR_- SNIPPET : run SNIPPET in a subshell that sourced the probe; compare exit status and MC_RESULT
+  _o=$(sh -c '. "$1"; '"$4"'; echo "RES=$MC_RESULT"' _ "$PROBE" 2>&1); _rc=$?
+  _want_rc=$2
+  if [ "$_want_rc" = "-" ]; then _rc_ok=1; else [ "$_rc" -eq "$_want_rc" ] && _rc_ok=1 || _rc_ok=0; fi
+  if [ "$3" = "-" ]; then _res_ok=1; else printf '%s\n' "$_o" | grep -qx "RES=$3" && _res_ok=1 || _res_ok=0; fi
+  if [ "$_rc_ok" -eq 1 ] && [ "$_res_ok" -eq 1 ]; then ok "U $1"; else bad "U $1: rc=$_rc want $_want_rc; $(printf '%s' "$_o" | tail -c 160)"; fi
+}
+ucheck "finish: a real FAIL beats a skipped leg (exit 1)" 1 - 'MC_SKIPS=2; mc_finish_exit 1'
+ucheck "finish: skips and no FAIL -> 77" 77 - 'MC_SKIPS=1; mc_finish_exit 0'
+ucheck "finish: no skips and no FAIL -> 0" 0 - 'MC_SKIPS=0; mc_finish_exit 0'
+ucheck "relax: cap missing and all_pass False -> only the token is relaxed, verdicts kept" - 'True PASS FAIL' 'MC_OK=0; mc_relax_all_pass x "False PASS FAIL"'
+ucheck "relax: cap present -> nothing relaxed" - 'False PASS FAIL' 'MC_OK=1; mc_relax_all_pass x "False PASS FAIL"'
+ucheck "relax: all_pass already True -> no skip recorded" 0 - 'MC_OK=0; mc_relax_all_pass x "True PASS"; mc_finish_exit 0'
+ucheck "relax: a relaxed leg is recorded, so the file ends 77" 77 - 'MC_OK=0; mc_relax_all_pass x "False PASS"; mc_finish_exit 0'
+echo '{"errors":[{"file":"<memory-cap>"}]}' > "$T/capjson"; echo '{"errors":[{"file":"a.sh"}]}' > "$T/otherjson"
+ucheck "relax: pack wrote its <memory-cap> row -> relaxed" - 'True PASS' "MC_OK=0; mc_relax_all_pass x 'False PASS' '$T/capjson'"
+ucheck "relax: all_pass False for ANOTHER reason (no <memory-cap> row) -> not relaxed" - 'False PASS' "MC_OK=0; mc_relax_all_pass x 'False PASS' '$T/otherjson'"
 
 echo "== RESULT: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]

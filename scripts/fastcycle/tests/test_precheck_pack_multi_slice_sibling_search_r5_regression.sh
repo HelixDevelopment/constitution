@@ -176,7 +176,7 @@ EOF
 sh "$PRECHECK" --batch "$TMP/batch_multi_slice_ok.json" --clean-checkout "$TMP/clean" \
     --out "$TMP/b_out.json" >"$TMP/b.out" 2>"$TMP/b.err"
 B_RC=$?
-B_RESULT=$(triple "$TMP/b_out.json"); mc_relax_all_pass "B (negative control)" "$B_RESULT"; B_RESULT=$MC_RESULT
+B_RESULT=$(triple "$TMP/b_out.json"); mc_relax_all_pass "B (negative control)" "$B_RESULT" "$TMP/b_out.json"; B_RESULT=$MC_RESULT
 if [ "$MC_OK" -eq 0 ] && [ "$B_RC" -eq 1 ]; then B_RC=0; fi  # all_pass False only because the cap is unavailable; per-check verdicts are still asserted below
 if [ "$B_RC" -eq 0 ] && [ "$B_RESULT" = "True PASS PASS" ]; then
     ok "B (negative control): a 2-slice batch where BOTH slices are genuinely measured correctly reports all_pass=true -- the fix does not over-reject a fully-measured multi-slice batch"

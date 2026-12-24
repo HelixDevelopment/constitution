@@ -12,9 +12,9 @@ mc_probe() {
   if systemd-run --user --scope --quiet --collect -p MemoryMax=64M -p MemorySwapMax=0 -- true >/dev/null 2>&1; then MC_OK=1; else MC_OK=0; fi  # host-limit: test-fixture capability probe with a tiny cap, not a host limit
 }
 mc_skip_leg() { MC_SKIPS=$((MC_SKIPS + 1)); echo "SKIP: $1 -- no hard memory cap (systemd-run --user --scope) here, precheck_pack.sh is BLIND by design reason=topology_unsupported"; }
-mc_relax_all_pass() {
+mc_relax_all_pass() { # NAME RESULT [OUT_JSON]: with OUT_JSON, relax only when the pack itself wrote its <memory-cap> BLIND row there
   MC_RESULT="$2"
-  if [ "$MC_OK" -eq 0 ]; then
+  if [ "$MC_OK" -eq 0 ] && { [ -z "${3:-}" ] || grep -q '<memory-cap>' "$3" 2>/dev/null; }; then
     case "$2" in "False "*) MC_RESULT="True ${2#False }"; mc_skip_leg "$1 (all_pass leg)" ;; esac
   fi
 }

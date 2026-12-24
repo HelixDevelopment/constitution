@@ -65,7 +65,8 @@ if [ -z "${NOSC:-}" ]; then
   # M1 blind: no user bus
   c=$(mk m1)
   run "$c" -i "PATH=$PATH" "HOME=$TMP/m1"; rc=$?
-  if [ "$rc" -ne 0 ] && [ "$(c2a_line)" -ge 1 ]; then ok "M1 blind shellcheck leg (files_linted 0): C2a FAILs"
+  # the bus is stripped on purpose: the file under test must not claim C2a on a BLIND leg; it ends in an honest SKIP (77)
+  if [ "$rc" -eq 77 ] && grep -q "^SKIP: C2a shellcheck leg.*reason=topology_unsupported" "$TMP/out" && ! grep -q "^PASS: C2a" "$TMP/out" && [ "$(c2a_line)" -eq 0 ]; then ok "M1 blind shellcheck leg (files_linted 0): honest SKIP 77, no C2a PASS claimed"
   else bad "M1 blind: rc=$rc c2a_fail=$(c2a_line) -- the test accepted a BLIND shellcheck leg"; fi
 
   # M2 nodefect: quote the variable in the planted file

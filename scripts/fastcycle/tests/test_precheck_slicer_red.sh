@@ -465,8 +465,10 @@ PY
             C2A_HAS_LINT=YES
         fi
     fi
-    case "$C2A_HAS_LINT" in "NO parse=True"*) if [ "$MC_OK" -eq 0 ]; then mc_skip_leg "C2a shellcheck leg"; C2A_HAS_LINT=YES; fi ;; esac  # no hard cap: the shellcheck leg is BLIND by design, the parse leg is still required
-    if [ "$C2A_ALL_PASS" = "False" ] && [ "$C2A_HAS_LINT" = "YES" ]; then
+    case "$C2A_HAS_LINT" in "NO parse=True"*) if [ "$MC_OK" -eq 0 ]; then mc_skip_leg "C2a shellcheck leg"; C2A_HAS_LINT=YES; C2A_RELAXED=1; fi ;; esac  # no hard cap: the shellcheck leg is BLIND by design, the parse leg is still required
+    if [ "${C2A_RELAXED:-0}" = 1 ]; then
+        :  # the shellcheck leg was skipped above (SKIP line printed); no C2a PASS is claimed for it
+    elif [ "$C2A_ALL_PASS" = "False" ] && [ "$C2A_HAS_LINT" = "YES" ]; then
         ok "C2a: precheck_pack.sh reports all_pass=false with a FAIL check"
         echo "   citing the planted SC2086/syntax defect -- the error is in"
         echo "   the pack, as the golden case requires"

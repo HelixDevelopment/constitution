@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-10-31 |
-| Last modified | 2026-12-20T18:38:55Z |
+| Last modified | 2026-12-24T13:00:00Z |
 | Status | draft |
 | Status summary | How a tagged release is published to GitHub, GitLab and the private Gitea. Built from the header of `scripts/release_publish_gitea.sh` and its `--help`; no live publish was made for this document. |
 | Authority | Tool documentation; no new anchor. §11.4.113 (no force-push), §11.4.10 (credentials), §11.4.201 (a skip is never a success), §11.4.18, §11.4.257 govern. |

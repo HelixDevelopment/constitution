@@ -198,7 +198,7 @@ EOF
 sh "$PRECHECK" --batch "$TMP/batch_real_fields.json" --clean-checkout "$TMP/clean" \
     --out "$TMP/b_out.json" >"$TMP/b.out" 2>"$TMP/b.err"
 B_RC=$?
-B_RESULT=$(triple "$TMP/b_out.json"); mc_relax_all_pass "B" "$B_RESULT"; B_RESULT=$MC_RESULT
+B_RESULT=$(triple "$TMP/b_out.json"); mc_relax_all_pass "B" "$B_RESULT" "$TMP/b_out.json"; B_RESULT=$MC_RESULT
 if [ "$MC_OK" -eq 0 ] && [ "$B_RC" -eq 1 ]; then B_RC=0; fi  # all_pass False only because the cap is unavailable; per-check verdicts still asserted
 if [ "$B_RC" -eq 0 ] && [ "$B_RESULT" = "True PASS PASS" ]; then
     ok "B: a batch carrying real, non-empty sibling_search_ref AND"
@@ -242,7 +242,7 @@ EOF
 sh "$PRECHECK" --batch "$TMP/batch_literal_unmeasured.json" --clean-checkout "$TMP/clean" \
     --out "$TMP/c_out.json" >"$TMP/c.out" 2>"$TMP/c.err"
 C_RC=$?
-C_RESULT=$(triple "$TMP/c_out.json"); mc_relax_all_pass "C" "$C_RESULT"; C_RESULT=$MC_RESULT
+C_RESULT=$(triple "$TMP/c_out.json"); mc_relax_all_pass "C" "$C_RESULT" "$TMP/c_out.json"; C_RESULT=$MC_RESULT
 if [ "$MC_OK" -eq 0 ] && [ "$C_RC" -eq 1 ]; then C_RC=0; fi  # same, see B
 if [ "$C_RC" -eq 0 ] && [ "$C_RESULT" = "True PASS PASS" ]; then
     ok "C: a batch whose sibling_search_ref field literally spells"
