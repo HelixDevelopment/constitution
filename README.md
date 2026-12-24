@@ -810,6 +810,7 @@ when it does not behave as documented.
 | Credential scanning (§11.4.10) | [manual](docs/manuals/credscan_manual.md) | [guide](docs/guides/credscan_user_guide.md) | [FAQ](docs/faq/credscan_faq.md) |
 | SonarQube registry authentication | [manual](docs/manuals/sonarqube_registry_auth_manual.md) | [guide](docs/guides/sonarqube_registry_auth_guide.md) | [FAQ](docs/faq/sonarqube_registry_auth_faq.md) |
 | Destructive-path safeguard (§11.4.287) | [manual](docs/manuals/destructive_path_safeguard_manual.md) | [guide](docs/guides/destructive_path_safeguard.md) | [FAQ](docs/faq/destructive_path_safeguard_faq.md) |
+| Review speed rules (§11.4.276(J)) | — | [guide](docs/guides/review_speed_process.md) | — |
 | Dependency manifests (§11.4.31) | [manual](docs/manuals/dependency_manifest_manual.md) | [guide](docs/guides/dependency_manifest_user_guide.md) | [FAQ](docs/faq/dependency_manifest_faq.md) |
 | Upstream sync and parity | [manual](docs/manuals/sync_upstreams_manual.md) | [guide](docs/guides/sync_upstreams_user_guide.md) | [FAQ](docs/faq/sync_upstreams_faq.md) |
 | Extensions: skills, MCP, per-platform wiring (§11.4.228) | [manual](docs/manuals/extensions_manual.md) | [guide](docs/guides/extensions_guide.md) | [FAQ](docs/faq/extensions_faq.md) |
