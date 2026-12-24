@@ -169,7 +169,7 @@
 # USAGE  run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy] [--preflight]
 #   --preflight: run only the cheap refusals (recent-work artefact exit 12, manifest classification exit 3), no unit.
 #          [--known FILE] [--manifest FILE] [--rerun-nonpass] [--only REGEX]
-#          [--log-cap-mb N] [--env-extra NAME]... [--env-passthrough FILE] [--list] [--allow-topology-gaps]
+#          [--jobs auto|N] [--log-cap-mb N] [--env-extra NAME]... [--env-passthrough FILE] [--list] [--allow-topology-gaps]
 #          [--allow-unvalidated-recent-work]
 #          [--verify-manifest [--accept-excluded-change WHO [--accept-excluded-item ID]]]] [--sync-guide]
 #          [--generate-manifest [--write]] [--check-known-open [--known FILE] [--db FILE]]
