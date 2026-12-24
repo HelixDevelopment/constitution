@@ -465,6 +465,82 @@ the tainted-window case.</li>
 <li>Reuse of a verdict is not built; it needs an operator decision.</li>
 </ul>
 <h4
+id="skill-surface-gate-and-minimal-core-wiring-wp7-not-a-release-roadmap-item-con-pending-ctxopt-wp7-provisional-independent-review-owed">Skill-surface
+gate and minimal-core wiring (WP7) (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP7; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong><code>scripts/skill_activation/skill_budget_gate.sh</code>:</strong>
+exits 2 (BLIND) when the root is not a directory,
+<code>.claude/skills</code> is missing, not a directory or unreadable,
+or a <code>SKILL.md</code> cannot be read; before it printed 0 skills
+and PASS. It runs its own counter on a scratch directory first (one
+linked skill must give 1, an empty one 0) and reports the root, entries
+found, active skills, entries not active, and a <code>NOT COUNTED</code>
+line for plugin, user-scope and built-in skills.</li>
+<li><strong><code>scripts/gates/cm_skill_surface_budget.sh</code>:</strong>
+the named gate site (PASS 0, FAIL 1, BLIND 2, SKIP 3 when no
+<code>.claude/skills</code> exists, BLIND instead with
+<code>HELIX_SKILL_SURFACE_REQUIRED=1</code>) with its paired mutation
+test; the <code>CM-SKILL-SURFACE-BUDGET</code> deferral row is removed
+and the gate is listed as <code>needs-runtime-topology</code> in
+<code>config/constitution_rules_sweep_unregistered.tsv</code>.</li>
+<li><strong><code>scripts/skill_activation/settings.session-init.fragment.json</code>:</strong>
+a <code>SessionStart</code> entry for <code>session-init</code>, for a
+consumer to merge into its own project settings. Nothing applies it, and
+no user-scope file was touched. The WP4 fragment does not exist yet; WP4
+takes this entry.</li>
+<li><strong>Tests:</strong>
+<code>tests/context/test_skill_budget_gate.sh</code> (RED first: 13
+passed, 13 failed; now 27 checks) and
+<code>tests/context/test_skill_budget_gate_mutation.sh</code> (16 of 16
+mutants killed);
+<code>scripts/gates/cm_skill_surface_budget_mutation_test.sh</code> (6
+cases, 4 of 4 mutants). Evidence in <code>docs/qa/ctx_wp7/</code>.</li>
+<li><strong>Docs:</strong> four new script guides,
+<code>skill_budget_gate</code> guide revision 2, the skill-activation
+README, manual (revision 2) and FAQ (revision 2); the scripts index
+regenerated (it also gained two guides that main had not indexed:
+<code>r6_host_skip</code>, <code>version_grammar</code>); the full-suite
+runner guide census regenerated;
+<code>docs/owed_gate_implementations.md</code> note R28.</li>
+<li>Not verified: the counted list was not compared with a real
+session's list (no session was started); the number of plugin skills a
+session adds is unknown; the fragment was not loaded by a live session;
+the 17 other FAIL and 18 BLIND rows of the whole sweep were not compared
+with <code>main</code>.</li>
+</ul>
+<h4
+id="pr-138-round-1-fixes--delta-only-label-context-wp6-not-a-release-roadmap-item-con-pending-ctxopt-wp6-provisional-independent-re-review-owed">PR
+138 round 1 fixes — delta-only label context (WP6) (not a release;
+Roadmap-Item CON-PENDING-CTXOPT-WP6; PROVISIONAL, independent re-review
+owed)</h4>
+<ul>
+<li><strong>F1 (<code>label-sync-session-start.sh</code>):</strong> the
+session's delta record <code>hooks/lastctx/&lt;sid&gt;</code> is deleted
+right after the payload is read, so a start, resume or compaction that
+fails later (no <code>labelctl</code>, state lock busy) leaves the next
+prompt emitting instead of silent on a stale record. Test section F
+(lock held during a compact SessionStart) and mutant
+<code>session_start_keeps_record</code>.</li>
+<li><strong>F4, F6 (<code>label-sync-lib.sh</code>):</strong> a failed
+record write removes the old record (blanks it in place when the
+directory is not writable); the move uses <code>mv -fT</code>.</li>
+<li><strong>F5 (<code>label-sync-session-end.sh</code>):</strong>
+SessionEnd removes <code>lastctx/&lt;sid&gt;</code>.</li>
+<li><strong>F3:</strong> tests for mode 0600/0700, branch change,
+symlinked record (file and directory), empty and unreadable record,
+failed write; mutants <code>symlink_check_removed</code>,
+<code>umask_022</code>, <code>unreadable_suppresses</code>,
+<code>failed_write_keeps_record</code>,
+<code>session_end_keeps_record</code>, <code>mv_without_T</code>. Suite
+28/0, mutations 13/13 killed.</li>
+<li><strong>F2:</strong> the full-suite runner guide census block
+regenerated (<code>--sync-guide</code>, 1654 to 1656 files). <strong>F8,
+F9:</strong> guides for the two new scripts; label-sync prompt, lib,
+session-start, session-end guides, the prompt hook header and HOOKS.md
+describe the delta-only context.</li>
+</ul>
+<h4
 id="parallel-retest-pool-review-round-2-of-pr-136-not-a-release-roadmap-item-con-pending-parallel-retest-provisional-independent-review-owed">Parallel
 retest pool, review round 2 of PR 136 (not a release; Roadmap-Item
 CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)</h4>
@@ -680,9 +756,25 @@ unreadable input as unknown; agreeing re-runs are not appended and an
 append is O(1); the hook points for the worker-pool PR (#136) are
 documented as parent-side <code>start_unit</code> /
 <code>commit</code>.</li>
+<li><strong>Round 2 review fixes (N1-N5):</strong> N1 the adapter
+buffers appends and <code>seal(clean)</code> writes them once, after the
+end-of-run identity comparison, only for an uninterrupted run with an
+unchanged identity and tree (a content change of an already modified
+file with the same status letters, and SIGTERM during the after-identity
+check, both stored a verdict before; engine tests for both routes, RED
+on the previous head: 2 FAIL); N2 the concurrent-process test uses a 300
+s lock timeout so slow fsync cannot turn the bounded timeout into a lost
+entry; N3 a lock timeout is latched, so a held <code>chain.lock</code>
+costs one timeout per run; N4 the engine test records the call order
+around the unit (a recording proxy in an engine copy) and the mutation
+test gains seal and pool-seam mutants; N5 listed as a follow-up. The
+pre-existing defect that the interrupt path of
+<code>run_full_suite.py</code> commits a finished unit whose
+after-identity check had not completed (#136) is NOT fixed here:
+follow-up <code>CON-PENDING-INTERRUPT-COMMIT-TAINT</code>.</li>
 <li><strong>Tests:</strong>
-<code>tests/test_verdict_cache_adapter.py</code> (64),
-<code>tests/test_run_full_suite_cache_adapter.sh</code> (24, real
+<code>tests/test_verdict_cache_adapter.py</code> (68),
+<code>tests/test_run_full_suite_cache_adapter.sh</code> (40, real
 engine, synthetic root),
 <code>tests/test_verdict_cache_adapter_mutation.sh</code> (all mutants
 killed, including the 7 reviewer mutants R1-R8). Guide
