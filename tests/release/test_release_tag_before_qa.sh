@@ -732,5 +732,32 @@ M="$W/ct"; b_lwtagger "$M"; mutant1 CT "$M" 's/^        case "$_tagback" in \*"$
 F27d="$W/f27d"; b_nolabel "$F27d"; b="$(tags_of "$F27d")"; rel "$F27d"; check "class: a changelog entry without the PENDING label is refused (exit 1)" "$RC" "1"; has "class: the refusal names the changelog entry label" "changelog entry" "$OUT"; check "class: no tag" "$(tags_of "$F27d")" "$b"
 M="$W/cc"; b_nolabel "$M"; mutant1 CC "$M" 's/^        grep -qF "$QA_PENDING_TEXT" "$PROJECT_ROOT\/$CHANGELOG_REL" || { say .*$/        :/' && { rel "$M"; check "class mutant (changelog label not read): the unlabelled changelog gets through, so the case DETECTS it" "$RC" "0"; }
 
+
+# --- 23. PR 133 round 2 (B1): --qa-after-tag also gates the gaps changelog; a gaps retest whose changelog omits a gap is refused -
+b_gaps() { # dir [with-gaps]
+    local d="$1" g
+    mkfix "$d"; put_register "$d"
+    mkdir -p "$d/docs/qa/release-evidence"
+    printf 'TOPOLOGY-SKIP  tests/a/test_m1.sh  reason=topology_unsupported  item=CON-PENDING-TOPOLOGY  evidence: e\nTOPOLOGY-SKIP  tests/a/test_m2.sh  reason=topology_unsupported  item=CON-PENDING-TOPOLOGY  evidence: e\n' >"$d/docs/qa/release-evidence/retest-topology-gaps.txt"
+    if [ -n "${2:-}" ]; then
+        sed -i 's/^- something landed$/- something landed\n\nTopology gaps:\n- tests\/a\/test_m1.sh\n- tests\/a\/test_m2.sh/' "$d/CHANGELOG.md"
+    fi
+    commit_all "$d" "gaps evidence"
+    g="$(head_of "$d")"
+    printf '{"commit":"%s","rc":13,"at":"2026-12-24T00:00:00Z","suite":"run_full_suite.sh --include-heavy","verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":2}\n' "$g" >"$d/docs/qa/release-evidence/retest-latest.json"
+    commit_all "$d" "gaps retest record"
+    g="$(head_of "$d")"
+    printf '{"commit":"%s","rc":13,"at":"2026-12-24T00:00:00Z","suite":"run_full_suite.sh --include-heavy","verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":2}\n' "$g" >"$d/docs/qa/release-evidence/retest-latest.json"
+}
+B1a="$W/b1a"; b_gaps "$B1a"; b="$(tags_of "$B1a")"; rel "$B1a"
+check "B1: --qa-after-tag with a gaps retest and a changelog omitting the gaps is refused (exit 1)" "$RC" "1"
+has "B1: the refusal names the changelog" "does not enumerate" "$OUT"
+check "B1: no tag was created" "$(tags_of "$B1a")" "$b"
+B1b="$W/b1b"; b_gaps "$B1b" yes; rel "$B1b"
+check "B1 control: the same release with the gaps listed in the changelog is accepted" "$RC" "0"
+
+M="$W/b1m"; b_gaps "$M"
+mutant1 B1m "$M" "$SEAMFN s/^        retest_gaps_changelog_ok || missing=1\$/        :/" && { rel "$M"; check "B1 mutant (gaps changelog not gated in --qa-after-tag): the omitted gaps get through, so the case DETECTS it" "$RC" "0"; }
+
 printf '\nPASS=%d FAIL=%d SKIP=%d\n' "$PASS" "$FAIL" "$SKIPN"
 [ "$FAIL" -eq 0 ]

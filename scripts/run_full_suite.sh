@@ -164,8 +164,12 @@
 #                          --allow-unvalidated-recent-work runs anyway and labels the run
 #                          PARTIAL-RECENT-WORK (the decision is announced, recorded in the RESULT
 #                          line and never counted as a section 11.4.40 full retest).
-#   Exits 4-8, 10, 11, 12 end with "-- not a section 11.4.40 full retest". Only exit 0 of a run with
-#   --include-heavy is a section 11.4.40 retest.
+#  13 PASS-FULL-WITH-TOPOLOGY-GAPS  every unit run, every SKIP is a member of the reviewed topology map
+#                          config/full_suite_topology_skips.tsv with its reported reason (section 11.4.135); gaps are
+#                          printed as TOPOLOGY-SKIP lines; one unmapped SKIP keeps exit 6. --topology-map FILE.
+#   Exits 4-8, 10, 11, 12 end with "-- not a section 11.4.40 full retest". Exit 0 of a run with
+#   --include-heavy is a section 11.4.40 retest; exit 13 is the same full run with honest, listed topology gaps
+#   (every unit run, the SKIP members named): release_all.sh records it as rc 13 and the release changelog must list every gap.
 # USAGE  run_full_suite.sh [--root DIR] [--out DIR] [--timeout SEC] [--include-heavy] [--preflight]
 #   --preflight: run only the cheap refusals (recent-work artefact exit 12, manifest classification exit 3), no unit.
 #          [--known FILE] [--manifest FILE] [--rerun-nonpass] [--only REGEX]
