@@ -52,7 +52,9 @@ want() { [ -z "$only" ] || [ "$only" = "$1" ]; }
 if want lib; then
 newstate
 EV="$AD/lib/label-adapter-event.sh"
-out="$(bash "$EV" --agent kimi --event register --session s1 --cwd "$LS" --model k3)"
+# an ambient Claude effort signal is set ON PURPOSE so the "effort NOT invented" check below can fail (review B2:
+# with no ambient signal the derive-leak mutant is unobservable and survives under a clean env -i runner)
+out="$(CLAUDE_EFFORT=high bash "$EV" --agent kimi --event register --session s1 --cwd "$LS" --model k3)"
 eq "lib: event CLI prints the entity id" "kimi-s1" "$out"
 eq "lib: alias is the agent name" "kimi" "$(field kimi-s1 alias)"
 eq "lib: kind=session" "session" "$(field kimi-s1 kind)"
@@ -242,12 +244,12 @@ TRAPC="$ROOT/trapchild.sh"
 # B8: the child touches child.ready AFTER its trap is installed, and the test waits for it (bounded) before sending TERM; a fixed
 # `sleep 0.3` raced the child's trap installation on a loaded host (TERM then hit the default action: rc 143, not 7).
 printf '#!/usr/bin/env bash\ntrap '"'"'echo CHILD_GOT_TERM >"%s"; exit 7'"'"' TERM\n: >"%s"\nsleep 30 & wait\n' "$ROOT/term.marker" "$ROOT/child.ready" >"$TRAPC"
-wait_child_ready() { local _; for _ in $(seq 1 300); do [ -e "$ROOT/child.ready" ] && return 0; sleep 0.1; done; return 1; }
+wait_child_ready() { local _; for _ in $(seq 1 300); do [ -e "$ROOT/child.ready" ] && return 0; sleep 0.1; done; return 1; }  # host-limit: test-fixture readiness-wait poll bound (30 s) for a stub child; fixed test fixture, not a host capacity limit
 rm -f "$ROOT/child.ready"
 bash "$R" --agent codex -- bash "$TRAPC" &
 wp=$!
 for _ in $(seq 1 50); do [ "$(count)" = 1 ] && break; sleep 0.1; done
-wait_child_ready; sleep 0.3; kill -TERM "$wp"; wait "$wp"; rc=$?
+wait_child_ready; sleep 0.3; kill -TERM "$wp"; wait "$wp"; rc=$?  # host-limit: test-fixture settle delay after the readiness handshake, fixture
 eq "run: TERM really forwarded (the child trapped it and exited 7)" "7" "$rc"
 ok "run: the child recorded the forwarded TERM" grep -q CHILD_GOT_TERM "$ROOT/term.marker"
 # 2026-11-04: the child exits WHILE the forwarding handler still runs (test seam LABEL_AGENT_RUN_TEST_SIG_DELAY, only
@@ -258,7 +260,7 @@ for sd in 0.5 15; do
   if [ "$sd" = 0.5 ]; then LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIG_DELAY=$sd bash "$R" --agent codex -- bash "$TRAPC" & wp=$!
   else LABEL_AGENT_RUN_TEST_SIG_DELAY=$sd bash "$R" --agent codex -- bash "$TRAPC" & wp=$!; fi
   for _ in $(seq 1 50); do [ "$(count)" = 1 ] && break; sleep 0.1; done
-  wait_child_ready; sleep 0.3; t0=$(date +%s%N); kill -TERM "$wp"; wait "$wp"; rc=$?; ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+  wait_child_ready; sleep 0.3; t0=$(date +%s%N); kill -TERM "$wp"; wait "$wp"; rc=$?; ms=$(( ($(date +%s%N) - t0) / 1000000 ))  # host-limit: test-fixture settle delay after the readiness handshake, fixture
   if [ "$sd" = 0.5 ]; then eq "run: a child that exits while the forwarding handler still runs gives ITS status (7)" "7" "$rc"
   else ok "run: the forwarding-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 15000)" test "$rc" = 7 -a "$ms" -lt 10000; fi
 done
@@ -300,7 +302,7 @@ eq "run: TERM during registration => no running ghost entity" "0" "$(ctl list --
 # the wrapper signals itself right before the spawn).
 newstate
 t0=$SECONDS
-LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIGNAL_BEFORE_SPAWN=TERM bash "$R" --agent codex -- sleep 40; rc=$?
+LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIGNAL_BEFORE_SPAWN=TERM bash "$R" --agent codex -- sleep 40; rc=$?  # host-limit: test-fixture stand-in long-running child killed by the test; fixture value
 el=$((SECONDS - t0))
 ok "run: a TERM in the spawn window still stops the agent (took ${el}s, rc $rc; the agent sleeps 40)" test "$el" -lt 20
 eq "run: ...the wrapper exits 143 for that TERM" "143" "$rc"
@@ -385,8 +387,8 @@ if command -v script >/dev/null 2>&1; then
   # B8: the agent touches cnt.ready after its INT trap is installed and the Ctrl-C is sent only then (bounded wait); a fixed
   # `sleep 1` fired before a slow wrapper start-up had spawned the agent on a loaded host (no INTS line at all).
   rm -f "$ROOT/cnt.ready"
-  printf '#!/usr/bin/env bash\nn=0; trap '"'"'n=$((n+1))'"'"' INT\n: >"%s"\nfor _ in $(seq 25); do sleep 0.1 || :; done\necho "INTS=$n"\n' "$ROOT/cnt.ready" >"$CNT"
-  TTYO="$( { for _ in $(seq 1 300); do [ -e "$ROOT/cnt.ready" ] && break; sleep 0.1; done; sleep 0.3; printf '\003'; sleep 3; } | "${TERMRUN[@]}" script -qec "bash '$R' --agent codex -- bash '$CNT'" /dev/null 2>&1 | tr -d '\r')"
+  printf '#!/usr/bin/env bash\nn=0; trap '"'"'n=$((n+1))'"'"' INT\n: >"%s"\nfor _ in $(seq 25); do sleep 0.1 || :; done\necho "INTS=$n"\n' "$ROOT/cnt.ready" >"$CNT"  # host-limit: test-fixture fake agent fixture polling its own INT trap
+  TTYO="$( { for _ in $(seq 1 300); do [ -e "$ROOT/cnt.ready" ] && break; sleep 0.1; done; sleep 0.3; printf '\003'; sleep 3; } | "${TERMRUN[@]}" script -qec "bash '$R' --agent codex -- bash '$CNT'" /dev/null 2>&1 | tr -d '\r')"  # host-limit: test-fixture tty Ctrl-C fixture: bounded readiness wait + settle delays
   case "$TTYO" in *"INTS=1"*) ok "run: tty Ctrl-C delivered to the agent exactly once (INT not ignored, not duplicated)" true ;;
     *) ok "run: tty Ctrl-C delivered exactly once (got: $(printf '%s' "$TTYO" | grep -o 'INTS=[0-9]*'))" false ;; esac
   PIDF="$ROOT/b2.pid"; rm -f "$PIDF"; CNT2="$ROOT/intcount2.sh"

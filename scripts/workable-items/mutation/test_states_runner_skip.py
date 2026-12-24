@@ -40,7 +40,7 @@ try:
         os.chmod(g, os.stat(g).st_mode | stat.S_IXUSR)
         env = dict(os.environ, PATH=b + os.pathsep + os.environ["PATH"])
         p = subprocess.run([sys.executable, "-I", RUNNER, "--only", "none"], env=env, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, text=True, timeout=300)
+                           stderr=subprocess.STDOUT, text=True, timeout=300)  # host-limit: test-fixture bound on a stand-in go run of the SKIP check
         return p.returncode, p.stdout
     rc, out = drive(SETUP)
     check("runner exits 77 with the closed-set SKIP line on a missing cache", rc == 77 and out.rstrip().splitlines()[-1] == "SKIP reason=topology_unsupported")
