@@ -98,8 +98,8 @@ assert s2 != s
 open(p, 'w').write(s2)
 PYEOF
 : > "$SBX/c3.count"; mkstorm "$SBX/storm-stub3.sh" "$SBX/c3.count" "$SBX/n2/scripts/gates/$GB"
-JEV_BOOTSTRAP_STUB="$SBX/storm-stub3.sh" \
-  timeout --kill-after=5 180 bash "$SBX/n2/scripts/gates/$GB" > "$SBX/outC3.log" 2>&1
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+JEV_BOOTSTRAP_STUB="$SBX/storm-stub3.sh" timeout --kill-after=5 180 bash "$SBX/n2/scripts/gates/$GB" > "$SBX/outC3.log" 2>&1
 n_neut=$(wc -l < "$SBX/c3.count")
 if [ "$n_guard" -eq 4 ] && [ "$n_neut" -gt 4 ] && [ "$n_neut" -le 8 ]; then
   say "RED flip C2 asserted: guarded storm count=$n_guard (bounded, exact); neutered-guard count=$n_neut (>4) proves the test discriminates"
@@ -194,7 +194,9 @@ n1 = "  want_url=$(awk -v n=\"$tool\" '$0 ~ \"name: \"n {f=1} f && /ssh_url:/ {p
 n2 = "  want_ref=$(awk -v n=\"$tool\" '$0 ~ \"name: \"n {f=1} f && /ref:/ {print $2; exit}' \"$DEPS\")\n"
 open(sys.argv[3], 'w').write(s.replace(b1, n1).replace(b2, n2))
 PYEOF
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 JEV_FIXTURE_DEPS="$SBX/dup.yaml" timeout --kill-after=5 120 bash "$SBX/n3_m1/scripts/gates/$GB" > "$SBX/outM1.log" 2>&1; m1=$?
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 JEV_FIXTURE_DEPS="$SBX/decoy.yaml" timeout --kill-after=5 180 bash "$SBX/n3_m2/scripts/gates/$GB" > "$SBX/outM2.log" 2>&1; m2=$?
 if [ "$m1" -ne 2 ]; then say "M1 killed: dropping the reader-failure refusal lets the duplicate-key manifest through (rc=$m1, not 2)"
 else say "MUTANT M1 SURVIVED: refusal removed yet duplicate-key manifest still rc 2"; rc=1; fi

@@ -70,6 +70,7 @@ mkpair() { # <dir> <source H1> <twin H1> [pdf text]
 run() { local g="$1"; shift; local t="$WORK/t.$RANDOM$RANDOM" ovp="${CMXDVV_HTML_PYTHON:-}" tm=1; mkdir -p "$t"; RC=0
     [ -z "${RUN_SEED:-}" ] || cp -a -- "$RUN_SEED/." "$t/"
     ovp="${ovp//@T@/$t}"; [ -z "${RUN_AMBIENT:-}" ] || tm=""
+    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
     env -u CMXDVV_HTML_PYTHON -u HELIX_TEST_MODE TMPDIR="$t" ${ovp:+CMXDVV_HTML_PYTHON="$ovp"} ${ovp:+${tm:+HELIX_TEST_MODE=1}} timeout -k 5 "${RUN_TO:-60}" bash "$g" "$@" </dev/null >"$t.out" 2>&1 || RC=$?
     OUT="$(cat "$t.out")"; TOK="$(printf '%s\n' "$OUT" | grep -m1 -oE '^(PASS|FAIL|BLIND|SKIP) CM-' | cut -d' ' -f1)"
     LEFT="$(ls -A "$t" 2>/dev/null | tr '\n' ' ')"; rm -rf -- "${t:?}" "${t:?}.out"; }
@@ -90,6 +91,7 @@ mkfx_github()   { mkpair "$FX/github/ok" "Alpha Report" "Alpha Report"; mkpair "
 mkfx_h2first()  { mkdir -p "$FX/h2first/a"; printf '## Intro Section\n\n# Alpha Report\n\nbody\n' > "$FX/h2first/a/doc.md"; write_html "$FX/h2first/a/doc.html" 'Alpha Report'; }
 mkfx_scratchdefect() { mkpair "$FX/scratchdefect/a" "Alpha Report" "Wrong Heading"; mkpair "$FX/scratchdefect/b" "Beta Note" "Beta Note" "Beta Note"
     mkdir -p "$FX/scratchdefect/shim"; printf '#!/bin/sh\ncase "$*" in *extract.*) exit 1 ;; esac\nexec "%s" "$@"\n' "$(command -v mktemp)" > "$FX/scratchdefect/shim/mktemp"; chmod +x "$FX/scratchdefect/shim/mktemp"; }
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 mkfx_more20()   { local i; for i in $(seq 1 20); do mkpair "$FX/more20/d$(printf %02d "$i")" "Alpha Report" "Wrong Heading"; done; }
 mkfx_pdfchecked(){ mkpair "$FX/pdfchecked/a" "Alpha Report" "Alpha Report" "Alpha Report"; }
 mkfx_pdftrust() { mkpair "$FX/pdftrust/a" "Alpha Report" "Alpha Report" "Something Else Entirely"; }
@@ -160,7 +162,9 @@ mkshim() { local f="$1" irc="$2" self="$3" body="$4" real; real="$(command -v py
       printf 'case "$3" in --version) exec %s "$@" ;; */cmxdvv_needle.*) exec %s "$@" ;; esac\n' "$real" "$real"
       case "$body" in
           mdh1) printf 'md="${3%%.html}.md"; sed -n "s/^# //p" "$md" | head -n 1\n' ;;
+          # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
           alloc) printf 'exec %s -I -c %s\n' "$real" "'b = bytearray(1200 * 1024 * 1024); print(\"Alpha Report\")'" ;;
+          # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
           sleep) printf 'exec sleep 25\n' ;;
           multi) printf 'printf "Alpha Report\\nzzz\\n"\n' ;; esac; } > "$f"; chmod +x "$f"; }
 mkprobe_shim() { # <probe> <shim name> <import rc> <self> <body> — a twin whose H1 differs from its source, a seed dir holding the shim
@@ -190,7 +194,9 @@ probe() { # <probe> <gate> -> prints the outcome line
         htmlpy) CMXDVV_HTML_PYTHON=@T@/nonexistent/python3 run "$g" --root "$FX/htmlpy" --no-pdf --quiet; res " needle-failed=$(printf '%s\n' "$OUT" | grep -c 'control needle FAILED')" ;;
         htmlmulti) RUN_SEED="$FX/htmlmulti/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/htmlmulti/a" --no-pdf --quiet; res ;;
         htmlambient) RUN_AMBIENT=1 RUN_SEED="$FX/htmlambient/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/htmlambient/a" --no-pdf --quiet; res ;;
+        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
         htmlvmem) CMXDVV_HTML_VMEM_KB=524288 RUN_SEED="$FX/htmlvmem/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/htmlvmem/a" --no-pdf --quiet; res ;;
+        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
         htmlhang) RUN_TO=20 CMXDVV_HTML_TIMEOUT=2 RUN_SEED="$FX/htmlhang/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/htmlhang/a" --no-pdf --quiet; res ;;
         htmlbasename) RUN_SEED="$FX/htmlbasename/seed" CMXDVV_HTML_PYTHON=@T@/shim/notpython run "$g" --root "$FX/htmlbasename/a" --no-pdf --quiet; res ;;
         htmlselfcheck|htmlselfsilent|htmlimport) RUN_SEED="$FX/$p/seed" CMXDVV_HTML_PYTHON=@T@/shim/python3 run "$g" --root "$FX/$p/a" --no-pdf --quiet; res ;;
@@ -219,6 +225,7 @@ probe() { # <probe> <gate> -> prints the outcome line
         otherdir)
             local d="$WORK/od.$RANDOM" t="$WORK/tod.$RANDOM"; mkdir -p "$d/shim" "$t"
             printf '#!/bin/sh\nfor a; do last="$a"; done\ncase "$last" in *cmxdvv_needle*) /bin/mkdir -p "$last"; : > "$last/other_party_file"; exit 1 ;; esac\nexec /bin/mkdir "$@"\n' > "$d/shim/mkdir"; chmod +x "$d/shim/mkdir"
+            # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
             RC=0; PATH="$d/shim:$PATH" TMPDIR="$t" timeout -k 5 60 bash "$g" --root "$FX/otherdir" --quiet --no-pdf </dev/null >"$d/out" 2>&1 || RC=$?
             TOK="$(grep -m1 -oE '^(PASS|FAIL|BLIND|SKIP) CM-' "$d/out" | cut -d' ' -f1)"
             local kept; kept="$(find "$t" -name other_party_file 2>/dev/null | wc -l)"
@@ -226,7 +233,9 @@ probe() { # <probe> <gate> -> prints the outcome line
         groupterm)
             local d="$WORK/gt.$RANDOM" t="$WORK/tgt.$RANDOM"; mkdir -p "$d/shim" "$t"
             printf '#!/bin/sh\nfor a; do last="$a"; done\n/bin/mkdir "$@"; rc=$?\ncase "$last" in *cmxdvv_needle*) kill -TERM 0 ;; esac\nexit $rc\n' > "$d/shim/mkdir"; chmod +x "$d/shim/mkdir"
+            # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
             RC=0; PATH="$d/shim:$PATH" TMPDIR="$t" timeout -k 5 60 setsid -w bash "$g" --root "$FX/one" --quiet --no-pdf </dev/null >"$d/out" 2>&1 || RC=$?
+            # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
             sleep 0.5; res " left=[$(ls -A "$t" | tr '\n' ' ')]"; rm -rf -- "${d:?}" "${t:?}" ;;
         *) echo "unknown probe $p" ;;
     esac

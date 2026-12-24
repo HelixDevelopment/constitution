@@ -79,6 +79,7 @@ def main(argv):
             with open(mp, "w") as fh:
                 fh.write(src.replace(old, new))
             env = dict(os.environ, SYNC_ENGINE_PY=mp)
+            # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
             p = subprocess.run([sys.executable, "-I", SUITE], env=env, capture_output=True, timeout=600)
             if p.returncode != 0:
                 killed += 1

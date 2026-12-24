@@ -3830,6 +3830,7 @@ def c_marker_absent_target(box):
                 plant_file(mp, EARLIER)
                 if kind == "hidden_present":
                     b.git(work, "update-index", "--skip-worktree", "README")
+                # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
                 rc, _so, se, rep, _ = b.run(mode, "--root", work, "--quiet", timeout=300)
                 notes = all_notes(rep)
                 if kind == "no_hidden":

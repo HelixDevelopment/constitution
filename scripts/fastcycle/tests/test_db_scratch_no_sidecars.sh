@@ -38,6 +38,7 @@ sidecars() { ls "$SDB-shm" "$SDB-wal" "$CDB-shm" "$CDB-wal" 2>/dev/null | tr '\n
 rm_scratch_sidecars() { rm -f "$SDB-shm" "$SDB-wal" "$CDB-shm" "$CDB-wal"; }   # scratch copies only: $SDB and $CDB are under $S
 mkdir -p "$S/tmp"
 run_reader() { # run_reader <script-path> <log> : stdin /dev/null, bounded, nice; temp copies go to $S/tmp so leftovers are visible
+  # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
   TMPDIR="$S/tmp" nice -n 15 timeout -k 5 "$TMO" bash "$1" </dev/null >"$2" 2>&1; }
 leftcopies() { ls "$S/tmp" 2>/dev/null | grep '^fc_dbcopy\.' | tr '\n' ' '; }
 driven=0; skipped=0

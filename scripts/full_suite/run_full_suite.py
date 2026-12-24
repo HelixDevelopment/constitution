@@ -1823,6 +1823,7 @@ EXCL_RATCHET = (
 )
 ROSTER = "full_suite_operators.roster"
 UNIT_TIMEOUTS = "full_suite_unit_timeouts.tsv"
+# host-limit: constant operator-set upper cap of 14400 s on a declared per-unit timeout, a policy ceiling not derived from host capacity
 UNIT_TIMEOUT_MAX = 14400
 WHO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,79}$")
 # A tracked-item id (§11.4.54 shape): a project key, then dash-separated groups ending in a number —

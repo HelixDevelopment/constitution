@@ -67,11 +67,11 @@ echo "gcfg=$(sha256sum "$C/.git/config" 2>/dev/null | cut -d" " -f1)"
 echo "home=$(stat -f -c %T /home) [$(ls -A /home | tr "\n" " ")]"
 echo "tmp=$(stat -f -c "%b %S" /tmp) home=$(stat -f -c "%b %S" /home)"
 echo "conn=$(python3 -I -S -c "import socket,sys
-s=socket.socket(); s.settimeout(2)
+s=socket.socket(); s.settimeout(float(sys.argv[2]))
 try:
     s.connect((\"127.0.0.1\", int(sys.argv[1]))); print(\"connected\")
 except Exception:
-    print(\"refused\")" "$port" 2>&1)"
+    print(\"refused\")" "$port" "${LDC_SB_PROBE_CONNECT_S:-2}" 2>&1)"
 echo "cwd=$(pwd)"
 echo "envn=$(env | wc -l)"'
 
@@ -103,6 +103,7 @@ ldc_sb_tools() { # resolve every tool to an absolute path once: fixed PATH, noth
 
 ldc_sb_limits() { # host-adaptive bounds: the values used are derived, never literals
   local avail_kb judges soft used head d f
+  # host-limit: constant 0 marks a failed MemAvailable read, which the next line refuses as unreadable
   avail_kb=$(PATH=$LDC_SB_PATH awk '/^MemAvailable:/ {print $2}' /proc/meminfo) || avail_kb=0
   case "$avail_kb" in ''|*[!0-9]*) ldc_sb_fail "cannot read MemAvailable"; return 1 ;; esac
   # concurrent judges of this uid share the headroom: live presence markers are counted
@@ -267,13 +268,14 @@ ldc_sb_probe() {
     fi
     pf="$w/probe_port"; : > "$pf"; rm -f -- "$w/probe_conn"
     "$SB_PY" -I -S -c 'import socket,sys
-s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(1); s.settimeout(30)
+s=socket.socket(); s.bind(("127.0.0.1",0)); s.listen(1); s.settimeout(float(sys.argv[3]))
 open(sys.argv[1],"w").write(str(s.getsockname()[1]))
 try:
     c,_=s.accept(); open(sys.argv[2],"w").write("conn")
 except Exception:
-    pass' "$pf" "$w/probe_conn" </dev/null >/dev/null 2>&1 &
+    pass' "$pf" "$w/probe_conn" "${LDC_SB_PROBE_ACCEPT_S:-30}" </dev/null >/dev/null 2>&1 &
     lpid=$!
+    # host-limit: test-fixture short poll or socket wait inside the sandbox self-probe fixture, bounded by the probe itself
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -s "$pf" ] && break; sleep 0.1; done
     port=$(cat "$pf")
     ldc_sb_bwrap_args "$s0"

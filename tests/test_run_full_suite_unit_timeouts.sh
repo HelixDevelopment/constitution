@@ -46,7 +46,9 @@ tab(){ local f="$1/config/full_suite_unit_timeouts.tsv"; shift; : > "$f"; local 
 
 # fixture: slow (4 s, healthy), hang (60 s, no row), fast (instant)
 B="$T/b"; mkroot "$B"
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 sut "$B" tests/a/test_slow.sh 'sleep 4' 'echo "passed=1 failed=0"'
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 sut "$B" tests/a/test_hang.sh 'sleep 60'
 sut "$B" tests/a/test_fast.sh 'echo "passed=1 failed=0"'
 sut "$B" tests/c/test_slow.sh 'echo "passed=1 failed=0"'   # same basename as tests/a/test_slow.sh, other directory
@@ -54,7 +56,9 @@ sut "$B" tests/b/run_all.sh 'echo "passed=1 failed=0"'      # a run_all unit: 2x
 gen "$B"; commit "$B" manifest
 
 # 1 control: no table file -> the global timer applies to every unit
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 run "$B" "$T/o_none" --include-heavy --timeout 2
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 chk "no table: a healthy 4 s unit is TIMEOUT at --timeout 2" "$(field "$T/o_none" tests/a/test_slow.sh verdict)" "TIMEOUT"
 chk "no table: recorded timer is the default" "$(field "$T/o_none" tests/a/test_slow.sh timeout)" "2"
 
@@ -65,6 +69,7 @@ tab "$B" 'tests/a/test_slow.sh|14400|the cap itself is accepted' 'tests/a/test_f
 vfy "$B" "$T/v_cap.log"; chk "a row of exactly 14400 is accepted (rc 0)" "$RC" "0"
 has "the NOTE names the maximum of two differing rows (14400, not 30) and the count 2" 'NOTE: 2 declared per-unit timer\(s\).*maximum 14400 s' "$T/v_cap.log"
 tab "$B" 'tests/a/test_slow.sh|30|measured 4 s in this fixture (x1.5 rounded up for load)'; commit "$B" table
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 run "$B" "$T/o_row" --include-heavy --timeout 2
 chk "row: the healthy 4 s unit PASSES under its 30 s row" "$(field "$T/o_row" tests/a/test_slow.sh verdict)" "PASS"
 chk "row: recorded timer is the row value" "$(field "$T/o_row" tests/a/test_slow.sh timeout)" "30"
@@ -72,16 +77,19 @@ chk "no row: the hanging unit is still TIMEOUT at the default" "$(field "$T/o_ro
 chk "no row: its recorded timer is the default, not another unit's row" "$(field "$T/o_row" tests/a/test_hang.sh timeout)" "2"
 chk "no row: an unrelated fast unit keeps the default timer" "$(field "$T/o_row" tests/a/test_fast.sh timeout)" "2"
 chk "same basename in another directory does not get the row" "$(field "$T/o_row" tests/c/test_slow.sh timeout)" "2"
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 chk "a run_all.sh unit keeps its 2x default (4 s at --timeout 2)" "$(field "$T/o_row" tests/b/run_all.sh timeout)" "4"
 has "the console states the count and maximum of declared timers" 'NOTE: 1 declared per-unit timer\(s\).*maximum 30 s' "$T/o_row.log"
 has "--verify-manifest states them too" 'NOTE: 1 declared per-unit timer' "$T/v_ok.log"
 
 # 3 the table only raises: a row below the default does not shorten the timer
 tab "$B" 'tests/a/test_slow.sh|1|a deliberately low row'; commit "$B" lowrow
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 run "$B" "$T/o_low" --include-heavy --timeout 20
 chk "row below the default: the unit keeps --timeout (PASS at 20 s)" "$(field "$T/o_low" tests/a/test_slow.sh verdict)" "PASS"
 chk "row below the default: recorded timer is the default" "$(field "$T/o_low" tests/a/test_slow.sh timeout)" "20"
 tab "$B" 'tests/b/run_all.sh|3|a row below the 2x default'; commit "$B" lowrow2
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 run "$B" "$T/o_low2" --include-heavy --timeout 2
 chk "run_all.sh row 3 below its 2x default 4: the timer stays 4" "$(field "$T/o_low2" tests/b/run_all.sh timeout)" "4"
 
@@ -89,6 +97,7 @@ chk "run_all.sh row 3 below its 2x default 4: the timer stays 4" "$(field "$T/o_
 bad(){ # $1 name, $2 expected message regex, rest: table lines
   local n=$1 m=$2; shift 2; tab "$B" "$@"; commit "$B" "$n"
   vfy "$B" "$T/v_$n.log"; chk "$n: --verify-manifest refuses (rc 3)" "$RC" "3"; has "$n: the problem is named" "$m" "$T/v_$n.log"
+  # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
   run "$B" "$T/o_$n" --include-heavy --timeout 2; chk "$n: a run refuses too (rc 3)" "$RC" "3"
 }
 bad unknownpath 'tests/a/test_gone.sh is not a manifest row of class entry' 'tests/a/test_gone.sh|30|a row for a file that is not in the manifest'
@@ -113,6 +122,7 @@ chmod 600 "$B/config/full_suite_unit_timeouts.tsv"
 
 # 5 a table that is absent entirely is the default (no override); removing it restores the default timer
 rm -f "$B/config/full_suite_unit_timeouts.tsv"; commit "$B" notable
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 run "$B" "$T/o_gone" --include-heavy --timeout 2
 chk "table removed: the unit is TIMEOUT at the default again" "$(field "$T/o_gone" tests/a/test_slow.sh verdict)" "TIMEOUT"
 

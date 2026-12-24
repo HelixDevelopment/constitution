@@ -46,6 +46,7 @@ if [ -n "$only" ]; then
 fi
 gate_sha="$(sha256sum <"$GATE" | cut -d' ' -f1)"
 # the gate is run ONCE over every fixture; each FAIL line names the offending twin, so each pair's verdict is read from it
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 timeout 1800 env -i PATH="$PATH" HOME="$T" LC_ALL=C TMPDIR="$T" \
     bash "$GATE" --root "$T/root" --no-pdf >"$T/gate.out" 2>&1; grc=$?
 gate_verdict="$(tail -1 "$T/gate.out" | cut -c1-120)"

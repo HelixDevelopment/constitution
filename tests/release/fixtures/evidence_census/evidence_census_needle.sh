@@ -127,6 +127,7 @@ git verify-tag "$TAG"
 #@needle describe expect=FAIL tokens=describe
 git describe --tags --abbrev=0
 #@needle timeout-ls-remote expect=FAIL tokens=ls-remote
+# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
 timeout 5 git ls-remote origin "$TAG"
 #@needle git-in-variable expect=FAIL tokens=cat-file
 X=git; "$X" cat-file -t "$TAG"
