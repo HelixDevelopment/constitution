@@ -36,7 +36,7 @@ pin_shard_of() {
 # measured). The library's own notice is left on stderr.
 pin_default_jobs() {
   local cap=8 out rc   # host-limit: constant upper bound on parallel classify jobs; the count itself is derived by hc_jobs
-  declare -F hc_jobs >/dev/null || { printf '1|host capacity library missing, 1 job\n'; return 0; }
+  declare -F hc_jobs >/dev/null || { printf '1|host capacity library missing, 1 job\n'; return 0; }   # host-limit: constant 1 job when the capacity library is missing (the safe floor, never more jobs on an unmeasured host)
   out="$(hc_jobs 131072 16)"; rc=$?
   [ "$rc" -ne 2 ] || return 2
   if [ "$rc" -eq 0 ] && [[ "$out" =~ ^[1-9][0-9]*$ ]]; then
