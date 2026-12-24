@@ -76,26 +76,48 @@ printf 'export KEY_A=%s\nexport KEY_B=%s\nexport KEY_12=%s\nexport KEY_11=%s\nex
 KF0="$tmp/keys0.sh"; printf 'export KEY_A=%s\n' "$KV" > "$KF0"; chmod 600 "$KF0"
 
 SCR="$tmp/scratch"; mkdir -p "$SCR"
+# Test-only budgets (production copy with ONE row changed, disk_floor_bytes -> 1 GiB) so the result does not depend on how much
+# free space the scratch volume has; the production budgets file is untouched.
+BUD="$tmp/budgets.tsv"
+sed -e $'s/^disk_floor_bytes\t[0-9]*\t/disk_floor_bytes\t1073741824\t/' "$here/config/security/scan_budgets.tsv" > "$BUD"
+grep -q $'^disk_floor_bytes\t1073741824\t' "$BUD" || { echo "env: test budgets row not rewritten" >&2; exit 2; }
+# The full-scan block needs a scanner that passes the engine's needle calibration: only the pinned real gitleaks does (the repo's
+# fake emulates `gitleaks git` only). No download. Without it that block is SKIPPED (rc 77, topology_unsupported), never red.
+REAL="${SCAN_ENGINE_GITLEAKS:-$(command -v gitleaks 2>/dev/null || true)}"; REAL_OK=0
+if [ -n "$REAL" ] && [ -x "$REAL" ]; then
+  want=$(grep -v '^#' "$here/config/security/gitleaks_release.sha256" | awk 'NF{print $1; exit}')
+  [ "$(sha256sum "$REAL" | awk '{print $1}')" = "$want" ] && REAL_OK=1
+fi
+skipped=0
+skip(){ n=$((n+1)); skipped=$((skipped+1)); echo "SKIP $n $1 [reason=topology_unsupported: pinned real gitleaks not available]"; }
+# The unpinned-scanner waiver is set ONLY while the repo's fake is the scanner, never for a real scanner.
+WAIVER="SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER=1"; RPATH="$FIX/bin:$PATH"
 declare -a RUN_ENV=()
 run(){
+  set -- --budgets "$BUD" "$@"
   : > "$SEC_TEST_LOG/gitleaks_argv.log"; rm -f "$SCR"/*.tsv
-  env PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" ${RUN_ENV[@]+"${RUN_ENV[@]}"} \
+  env $WAIVER PATH="$RPATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" ${RUN_ENV[@]+"${RUN_ENV[@]}"} \
     timeout -k 5 "$TMO" bash "$SCRIPT" "$@" > "$tmp/out" 2> "$tmp/err"; RC=$?
 }
 kcount(){ awk -F'\t' -v k="$1" '$1==k{print $2}' "$SCR/out.tsv.keys.tsv" 2>/dev/null; }
 leaked(){ grep -rqF -e "$KV" -e "$V12" -e "$V11" -e "$V3" -e "$KB" "$tmp/out" "$tmp/err" "$SCR" 2>/dev/null; }
 
 # ---- deadlock (the defect) -----------------------------------------------------------------------
-RUN_ENV=(); run --keys-file "$KF" "$BIG"
-check "exact-match pass over $nb blobs ends within ${TMO}s (no deadlock; 124 = timed out)" '[ $RC -ne 124 ] && [ $RC -ne 137 ]'
-check "big repo: exit 1 (KEY_A found)" '[ $RC -eq 1 ]'
-check "KEY_A counted in exactly the 2 blobs that hold it (every blob read)" '[ "$(kcount KEY_A)" = 2 ]'
-check "KEY_12 (12 characters, the minimum) is searched and counted in exactly 1 blob" '[ "$(kcount KEY_12)" = 1 ]'
-check "KEY_B (absent) counted 0" '[ "$(kcount KEY_B)" = 0 ]'
-check "short values skipped and named, count 2 (KEY_11, KEY_3)" 'grep -q "not searched: 2 shorter than 12 characters (KEY_11,KEY_3)" "$tmp/out"'
-check "short values are not in the searched list" '! grep -q -e "^KEY_11" -e "^KEY_3" "$SCR/out.tsv.keys.tsv"'
-check "no fake value in stdout, stderr or any output file" '! leaked'
-check "work directory removed" '[ "$(find "$SCR" -maxdepth 1 -name "hss.*" | wc -l)" = 0 ]'
+if [ "$REAL_OK" = 1 ]; then
+  WAIVER="SEC_TEST_REAL_SCANNER=1"; RPATH="$PATH"; RUN_ENV=(SCAN_ENGINE_GITLEAKS="$REAL"); run --keys-file "$KF" "$BIG"
+  check "exact-match pass over $nb blobs ends within ${TMO}s (no deadlock; 124 = timed out)" '[ $RC -ne 124 ] && [ $RC -ne 137 ]'
+  check "big repo: exit 1 (KEY_A found)" '[ $RC -eq 1 ]'
+  check "KEY_A counted in exactly the 2 blobs that hold it (every blob read)" '[ "$(kcount KEY_A)" = 2 ]'
+  check "KEY_12 (12 characters, the minimum) is searched and counted in exactly 1 blob" '[ "$(kcount KEY_12)" = 1 ]'
+  check "KEY_B (absent) counted 0" '[ "$(kcount KEY_B)" = 0 ]'
+  check "short values skipped and named, count 2 (KEY_11, KEY_3)" 'grep -q "not searched: 2 shorter than 12 characters (KEY_11,KEY_3)" "$tmp/out"'
+  check "short values are not in the searched list" '! grep -q -e "^KEY_11" -e "^KEY_3" "$SCR/out.tsv.keys.tsv"'
+  check "no fake value in stdout, stderr or any output file" '! leaked'
+  check "work directory removed" '[ "$(find "$SCR" -maxdepth 1 -name "hss.*" | wc -l)" = 0 ]'
+  WAIVER="SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER=1"; RPATH="$FIX/bin:$PATH"
+else
+  skip "deadlock block (full scan + exact-match pass over the big repo; the --exact-only block below covers the exact pass without a scanner)"
+fi
 
 # ---- --exact-only ---------------------------------------------------------------------------------
 RUN_ENV=(); run --exact-only --keys-file "$KF" "$BIG"
@@ -162,5 +184,7 @@ ENDR="$tmp/endrepo"; git init -q "$ENDR"; printf 'cfg=%s' "$KV" > "$ENDR/end.txt
 RUN_ENV=(); run --exact-only --keys-file "$KF0" "$ENDR"
 check "value as the last bytes of a blob without a trailing newline: exit 1, KEY_A counted 1" '[ $RC -eq 1 ] && [ "$(kcount KEY_A)" = 1 ]'
 
-echo "RESULT: $((n-bad))/$n passed"
-[ "$bad" -eq 0 ]
+echo "RESULT: $((n-bad-skipped))/$n passed, $skipped skipped"
+[ "$bad" -eq 0 ] || exit 1
+[ "$skipped" -eq 0 ] || { echo "SKIP reason=topology_unsupported: $skipped block(s) need the pinned real gitleaks (not available)"; exit 77; }
+exit 0
