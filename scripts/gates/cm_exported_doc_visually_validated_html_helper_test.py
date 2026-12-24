@@ -47,6 +47,7 @@ def load(path, name):
 
 
 def fold(s):
+    # host-limit: constant ASCII code point range for case folding, not a host limit
     return s.translate({c: c + 32 for c in range(65, 91)})
 
 
@@ -133,6 +134,7 @@ def main(argv):
             if extra_env:
                 env.update(extra_env)
             return subprocess.run([sys.executable, "-I", HELPER, *args, path] if path else [sys.executable, "-I", HELPER, *args],
+                                  # host-limit: test-fixture per-command wall-clock cap of 120 s on this one fixture invocation so a hang fails the test, not the suite
                                   capture_output=True, env=env, timeout=120)
 
         # 2. exit codes and determinism through the real process, three runs
@@ -175,6 +177,7 @@ def main(argv):
         rec("PASS" if p.returncode == 2 and b"byte cap 8388608" in p.stderr else "FAIL", "default-byte-cap-is-8388608-over-is-exit-2", "rc=%s" % p.returncode)
         cap_mid = os.path.join(tmp, "cap_mid.html")
         with open(cap_mid, "wb") as f:
+            # host-limit: test-fixture 3 MiB fixture payload that must exceed the helper's read cap under test
             f.write(b"<h1>Alpha</h1>" + b"y" * (3 * 1024 * 1024))
         p = run(cap_mid, {})
         rec("PASS" if p.returncode == 0 and p.stdout.strip().lower() == b"alpha" else "FAIL", "default-byte-cap-admits-3MiB", "rc=%s" % p.returncode)
@@ -368,6 +371,7 @@ def main(argv):
                 killers.append("byte-cap")
             mid_html = os.path.join(td, "mid.html")
             with open(mid_html, "wb") as f:
+                # host-limit: test-fixture 3 MiB fixture payload that must exceed the helper's read cap under test
                 f.write(b"<h1>x</h1>" + b"y" * (3 * 1024 * 1024))
             if call([mid_html], {}) != 0:
                 killers.append("default-cap-3MiB")

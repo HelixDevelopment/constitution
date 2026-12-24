@@ -1286,6 +1286,7 @@ KIND_OF_MODE = (
     (stat.S_ISBLK, "block-device"),
 )
 FS_BLOB_CAP = 1 << 30  # fs_blob_sha hashes no file larger than this (time bound; a larger one is not comparable)
+# host-limit: constant fixed per-file byte cap that bounds memory for one comparison, independent of host capacity
 BLOB_TEXT_CAP = 64 * 1024 * 1024  # largest work-tree file compared as text against git's own materialisation
 RENDER_INPUTS_RE = r"^(filter\..*|core\.(autocrlf|eol|attributesfile))$"  # settings that change what cat-file --filters renders
 BLOB_COMPARE_MAX = 64  # most 'cat-file --filters' calls one compare makes; more is undecidable (not settled)
@@ -2207,6 +2208,7 @@ def hidden_index_paths(r, repo, final=True):
     return hidden
 
 
+# host-limit: constant fixed per-file byte cap that bounds memory for one comparison, independent of host capacity
 SPARSE_PATTERNS_CAP = 16 * 1024 * 1024  # a patterns file larger than this is not read: sparse state cannot be told
 
 

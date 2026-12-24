@@ -4226,6 +4226,7 @@ class Con537ForwardFix(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             stdin=subprocess.DEVNULL,
+            # host-limit: test-fixture per-command wall-clock cap of 15 s on this one fixture invocation so a hang fails the test, not the suite
             timeout=15,  # a FIFO that blocks open() is killed here and the test FAILS (never hangs the suite)
             check=True,
         ).stdout.decode()
@@ -4256,6 +4257,7 @@ class Con537ForwardFix(unittest.TestCase):
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 stdin=subprocess.DEVNULL,
+                # host-limit: test-fixture per-command wall-clock cap of 15 s on this one fixture invocation so a hang fails the test, not the suite
                 timeout=15,  # an open that blocks on the FIFO is killed here and the test FAILS, never hangs the suite
             )
         except subprocess.TimeoutExpired:
@@ -4395,6 +4397,7 @@ class Con537ForwardFix(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             stdin=subprocess.DEVNULL,
+            # host-limit: test-fixture per-command wall-clock cap of 15 s on this one fixture invocation so a hang fails the test, not the suite
             timeout=15,
             check=True,
         ).stdout.decode()
@@ -4490,6 +4493,7 @@ class Con537ForwardFix(unittest.TestCase):
             self.put(n, b"user\n")
             tree += self.tree_rec("100644", self.hash_obj(b"target\n"), n)
             status += " M %s\0" % n
+        # host-limit: test-fixture 200 generated fixture entries, enough to exceed the tested batch or truncation threshold
         res, r = self.run_cmp(status, tree, cat=dict(("f%d" % i, "target\n") for i in range(200)))
         self.assertTrue(res)
         self.assertEqual(len([a for _, a in r.seen if a[0] == "cat-file"]), E.BLOB_COMPARE_MAX)
@@ -4580,6 +4584,7 @@ class Con537ForwardFix(unittest.TestCase):
         import random
 
         rnd = random.Random(537)
+        # host-limit: test-fixture 40000 pseudo-random bytes (byte values 0 to 255) of fixture content, sized above the helper's small-input path
         full = bytes(rnd.randrange(256) for _ in range(40000))
         self.put("big.bin", full[:16384])
         tree = self.tree_rec("100644", self.hash_obj(full), "big.bin")
@@ -4658,6 +4663,7 @@ class Con537ForwardFix(unittest.TestCase):
             self.put(n, b"user\n")
             tree += self.tree_rec("100644", self.hash_obj(b"target\n"), n)
             status += " M %s\0" % n
+        # host-limit: test-fixture 500 generated fixture entries, enough to exceed the tested batch or truncation threshold
         self.assertTrue(self.run_cmp(status, tree, cat=dict(("f%03d" % i, "target\n") for i in range(500)))[0])
 
     def test_inv_i12_non_utf8_name_added_by_the_target_exact_bytes(self):
@@ -5293,6 +5299,7 @@ class Con537RealGit(RealGitMixin, unittest.TestCase):
         import random
 
         rnd = random.Random(537)
+        # host-limit: test-fixture 40000 pseudo-random bytes (byte values 0 to 255) of fixture content, sized above the helper's small-input path
         full = bytes(rnd.randrange(256) for _ in range(40000))
         sc = self.scenario({"big.bin": b"a" * 2000}, {"big.bin": full}, fsize=16384, pad=3)
         have = self.rd(os.path.join(sc[0], "big.bin"))
@@ -5776,6 +5783,7 @@ class Con537RealGitRound4(RealGitMixin, unittest.TestCase):
         p = subprocess.run(
             ["env", "HOME=" + home, "python3", "-I", E.__file__, mode, "--no-fetch", "--jobs", "1", "--root", repo,
              "--out", os.path.join(out, "r"), "--run-id", "t"],
+            # host-limit: test-fixture per-command wall-clock cap of 300 s on this one fixture invocation so a hang fails the test, not the suite
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=300,
         )
         with open(os.path.join(out, "r", "sync_report.json"), encoding="utf-8") as f:
@@ -5829,6 +5837,7 @@ class Con537RealGitRound4(RealGitMixin, unittest.TestCase):
         up, seed, work = (os.path.join(base, n) for n in ("U.git", "seed", "W"))
         self.g(base, "init", "-q", "--bare", "-b", "main", up)
         subprocess.run([self.GIT, "clone", "-q", up, seed], check=True, stderr=subprocess.DEVNULL)
+        # host-limit: test-fixture 400 generated fixture entries, enough to exceed the tested batch or truncation threshold
         for i in range(400):
             self.put(seed, "pad_%03d.txt" % i, b"pad %d\n" % i)
         self.put(seed, "keep.txt", b"k\n")
@@ -5849,6 +5858,7 @@ class Con537RealGitRound4(RealGitMixin, unittest.TestCase):
         subprocess.run(
             ["env", "HOME=" + home, "PATH=" + os.path.join(base, "bin") + ":" + os.environ["PATH"], "python3", "-I",
              E.__file__, "--apply", "--no-fetch", "--jobs", "1", "--timeout", "30", "--root", work, "--out", out, "--run-id", "t"],
+            # host-limit: test-fixture per-command wall-clock cap of 300 s on this one fixture invocation so a hang fails the test, not the suite
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=300,
         )
         with open(os.path.join(out, "sync_report.json"), encoding="utf-8") as f:
@@ -5945,6 +5955,7 @@ class Con537Round5Matrix(unittest.TestCase):
         repo = os.path.join(tmp, "r")
         os.mkdir(repo)
         self.g(repo, "init", "-q", "-b", "main")
+        # host-limit: test-fixture 400 generated fixture entries, enough to exceed the tested batch or truncation threshold
         for i in range(400):
             self.put(repo, "pad_%03d.txt" % i, b"pad %d\n" % i)
         for rel, spec in base.items():
@@ -6194,6 +6205,7 @@ class Con537Round5Matrix(unittest.TestCase):
         self.assertIsNone(e.decode_pre_hidden([["zz", "f"]]))  # not hex
         self.assertIsNone(e.decode_pre_hidden([["61", "q"]]))  # not a class
         self.assertIsNone(e.decode_pre_hidden([["61"]]))
+        # host-limit: test-fixture 20000 generated fixture entries, enough to exceed the tested batch or truncation threshold
         big = dict((("p%06d" % i).encode(), "f") for i in range(20000))
         self.assertIsNone(e.encode_pre_hidden(big), "a list over the marker cap is unknown, for both decisions")
 
@@ -6203,6 +6215,7 @@ class Con537Round5Matrix(unittest.TestCase):
         e = fresh_engine("con537_r5_marker")
         d = tempfile.mkdtemp(prefix="con537m.")
         self.addCleanup(__import__("shutil").rmtree, d, True)
+        # host-limit: test-fixture 3000 generated fixture entries, enough to exceed the tested batch or truncation threshold
         pre = e.encode_pre_hidden(dict((("p%05d" % i).encode(), "f") for i in range(3000)))
         self.assertIsNotNone(pre)
         e.write_marker(d, "fast-forward", "a" * 40, "r", "r:1:1", pre)
@@ -6256,6 +6269,7 @@ class Con537Round5Matrix(unittest.TestCase):
         up, seed, work = (os.path.join(tmp, n) for n in ("U.git", "seed", "W"))
         self.g(tmp, "init", "-q", "--bare", "-b", "main", up)
         subprocess.run([self.GIT, "clone", "-q", up, seed], check=True, stderr=subprocess.DEVNULL)
+        # host-limit: test-fixture 400 generated fixture entries, enough to exceed the tested batch or truncation threshold
         for i in range(400):
             self.put(seed, "pad_%03d.txt" % i, b"pad %d\n" % i)
         for rel, spec in base.items():
@@ -6288,6 +6302,7 @@ class Con537Round5Matrix(unittest.TestCase):
                 ["env", "HOME=" + home, "GIT_CONFIG_NOSYSTEM=1", "PATH=" + os.path.join(tmp, "bin") + ":" + os.environ["PATH"],
                  "python3", "-I", E.__file__, "--apply", "--no-fetch", "--jobs", "1", "--timeout", "30", "--root", work,
                  "--out", o, "--run-id", "t%d" % n],
+                # host-limit: test-fixture per-command wall-clock cap of 300 s on this one fixture invocation so a hang fails the test, not the suite
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=300)
             with open(os.path.join(o, "sync_report.json"), encoding="utf-8") as fh:
                 recs.append(json.load(fh)["repos"][0])
@@ -6334,8 +6349,10 @@ class Con537Round5Matrix(unittest.TestCase):
         # reads the same unknown (a hidden path that is gone counts as the write's): one rule for both decisions
         e = fresh_engine("con537_r5_cap")
         base = {"local.cfg": b"d\n", "keep.txt": b"k\n"}
+        # host-limit: test-fixture 7000 generated fixture entries, enough to exceed the tested batch or truncation threshold
         base.update(dict(("h/f%05d.txt" % i, b"x\n") for i in range(7000)))
         repo, tid = self.build(base, {"local.cfg": None})
+        # host-limit: test-fixture 7000 generated fixture entries, enough to exceed the tested batch or truncation threshold
         names = [("h/f%05d.txt" % i) for i in range(7000)]
         self.g(repo, "update-index", "--skip-worktree", "--", "local.cfg", *names)
         os.unlink(self.full(repo, "local.cfg"))  # absent before the write: with the list known, leave; unknown, blame

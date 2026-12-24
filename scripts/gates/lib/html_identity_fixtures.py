@@ -183,6 +183,7 @@ for _i, (_t, _h, _v) in enumerate(EXPORT, 1):
 
 def fold(s):
     """the gate's own case fold: ASCII letters only, identically on both sides (a Cyrillic title is compared as is)"""
+    # host-limit: constant ASCII code point range for case folding, not a host limit
     return s.translate({c: c + 32 for c in range(65, 91)})
 
 
