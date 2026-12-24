@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-23T19:02:31Z (revision 6: a word that is not a known option is never echoed); 2026-12-23T18:09:00Z |
+| Last modified | 2026-12-24T11:05:00Z (revision 7: exit 13 and --topology-map); 2026-12-23T19:02:31Z (revision 6: a word that is not a known option is never echoed); 2026-12-23T18:09:00Z |
 | Status | active |
 
 ## Table of contents
@@ -107,6 +107,7 @@ not fire now. It cannot be combined with `--snapshot`, `--list`, `--verify-manif
 | `9` | `REFUSED-TOPOLOGY` | Submodule gaps without `--allow-topology-gaps`; **nothing run** |
 | `10` | `PARTIAL-DIRTY-TREE` | The tree differs from `HEAD` / the recorded submodule commits |
 | `11` | `PARTIAL-EXCLUSIONS-UNACCEPTED` | The excluded set was not accepted by a rostered operator |
+| `13` | `PASS-FULL-WITH-TOPOLOGY-GAPS` | Every unit run; every SKIP is a member of the reviewed `config/full_suite_topology_skips.tsv` with its reported reason (`--topology-map FILE` selects another); gaps printed as `TOPOLOGY-SKIP` lines. Any unmapped SKIP stays `6` |
 
 Exits `4`–`8`, `10` and `11` all end with `-- not a section 11.4.40 full retest` in the summary.
 

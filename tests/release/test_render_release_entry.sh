@@ -61,7 +61,9 @@ PASS-FULL-WITH-KNOWN 7 gap
 PARTIAL-TOPOLOGY 8 gap
 REFUSED-TOPOLOGY 9 gap-not-run
 PARTIAL-DIRTY-TREE 10 gap
-PARTIAL-EXCLUSIONS-UNACCEPTED 11 gap'
+PARTIAL-EXCLUSIONS-UNACCEPTED 11 gap
+PASS-FULL-WITH-TOPOLOGY-GAPS 13 retest-gaps'
+GAPSNOTE='[retest with enumerated topology gaps: the members listed under "Topology gaps:" were NOT run on the retest host (honest gaps, section 11.4.118; not passes); every other unit ran]'
 GAPNOTE='[gap: not a section 11.4.40 full retest; (L6) stays open]'
 NRNOTE='[gap: nothing was run; not a section 11.4.40 retest; (L6) stays open]'
 # (a) the runner's main() prints exactly these RESULT words followed by exactly these return codes (read with ast; the
@@ -117,6 +119,7 @@ want_tab="TABLE $(printf '%s\n' "$ORACLE" | awk '{printf "%s%s:%s:%s", (NR>1?" "
 # (b) every runner word is accepted and rendered with its class note
 printf '%s\n' "$ORACLE" >"$W/oracle.txt"
 while read -r wd rc cls; do
+  [ "$cls" = retest-gaps ] && continue   # needs its gap list: checked in the block after (c)
   printf '@@retest_statement\n%s (run_full_suite exit %s) on base abc, log L\n' "$wd" "$rc" >"$W/rm.txt"; run "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
   case "$cls" in
     retest|fail) want="retest: $wd (run_full_suite exit $rc) on base abc, log L" ;;
@@ -127,12 +130,22 @@ while read -r wd rc cls; do
 done <"$W/oracle.txt"
 # (c) no gap word ever renders bare (negative needle over every gap row), and PASS-FULL and FAIL never get a note
 while read -r wd rc cls; do
+  [ "$cls" = retest-gaps ] && continue
   printf '@@retest_statement\n%s\n' "$wd" >"$W/rm.txt"; run "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
   case "$cls" in
     gap*) if [ "$RC" = 0 ] && ! printf '%s\n' "$OUT" | grep -qxF "retest: $wd"; then ok "B-M1 $wd never rendered bare"; else bad "B-M1 $wd rendered bare or refused ($RC)"; fi ;;
     *) if [ "$RC" = 0 ] && ! printf '%s\n' "$OUT" | grep -qF 'gap:'; then ok "B-M1 $wd carries no gap note"; else bad "B-M1 $wd got a gap note or was refused ($RC)"; fi ;;
   esac
 done <"$W/oracle.txt"
+# (c2) retest-gaps (operator decision 2026-12-24, option D): PASS-FULL-WITH-TOPOLOGY-GAPS renders with its note ONLY when the
+# statement enumerates the gaps (`Topology gaps:` then `- <member>` lines); a bare word, a header without items, or items
+# before the header are refused (exit 3), so a changelog cannot count gaps without naming them.
+printf '@@retest_statement\nPASS-FULL-WITH-TOPOLOGY-GAPS on base abc, log L\nTopology gaps:\n- tests/a/test_y.sh (topology_unsupported)\n- tests/a/test_z.sh (hardware_not_present)\n' >"$W/rm.txt"; run "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
+if [ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -qxF "retest: PASS-FULL-WITH-TOPOLOGY-GAPS $GAPSNOTE on base abc, log L" && printf '%s\n' "$OUT" | grep -qxF -- '- tests/a/test_z.sh (hardware_not_present)'; then ok "C2 gaps statement with its list renders with the note and keeps every gap line"; else bad "C2 gaps statement with its list ($RC: $(cat "$W/err"))"; fi
+for v in 'PASS-FULL-WITH-TOPOLOGY-GAPS on base abc' 'PASS-FULL-WITH-TOPOLOGY-GAPS on base abc\nTopology gaps:' 'PASS-FULL-WITH-TOPOLOGY-GAPS on base abc\n- tests/a/test_y.sh\nTopology gaps:' 'PASS-FULL-WITH-TOPOLOGY-GAPS on base abc\n38 topology gaps, see the log'; do
+  printf '@@retest_statement\n'"$v"'\n' >"$W/rm.txt"; run "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
+  if [ "$RC" = 3 ] && [ -z "$OUT" ] && grep -q 'must enumerate the gaps' "$W/err"; then ok "C2 gaps verdict without an enumerated list refused: ${v%%\\n*}"; else bad "C2 gaps verdict without a list refused ($RC)"; fi
+done
 # (d) words that are not run verdicts stay refused: MANIFEST-OK (a --verify-manifest result), a lower-case word, a
 # prefix of a real word and a real word with a suffix (PASS-FULL-WITH must not match PASS-FULL)
 for v in 'MANIFEST-OK' 'partial-skips' 'PARTIAL' 'PASS-FULL-WITH' 'PARTIAL-TOPOLOGYX' 'REFUSED' 'PASS-FULL-WITH-KNOWNS'; do

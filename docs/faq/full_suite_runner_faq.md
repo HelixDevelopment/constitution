@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:06Z |
+| Last modified | 2026-12-24T11:05:00Z (revision 2: exit 13 PASS-FULL-WITH-TOPOLOGY-GAPS); 2026-12-04T20:59:06Z |
 | Status | active. Answers derived from the runner's own contract (`scripts/run_full_suite.sh` |
 
 ## Table of contents
@@ -12,6 +12,7 @@
 - [Interpreting a run](#interpreting-a-run)
   - [The run exited 5 with `PARTIAL-DEFAULT-SET`. Is that a pass?](#the-run-exited-5-with-partial-default-set-is-that-a-pass)
   - [Exit 6 `PARTIAL-SKIPS` — nothing failed, so why is this not green?](#exit-6-partial-skips-nothing-failed-so-why-is-this-not-green)
+  - [Exit 13 `PASS-FULL-WITH-TOPOLOGY-GAPS` — is that a full pass?](#exit-13-pass-full-with-topology-gaps-is-that-a-full-pass)
   - [Exit 8 vs exit 9 — both are about submodules.](#exit-8-vs-exit-9-both-are-about-submodules)
   - [Exit 10 `PARTIAL-DIRTY-TREE` — my working tree only has untracked scratch files.](#exit-10-partial-dirty-tree-my-working-tree-only-has-untracked-scratch-files)
   - [Exit 11 `PARTIAL-EXCLUSIONS-UNACCEPTED` — I did not touch the exclusions.](#exit-11-partial-exclusions-unaccepted-i-did-not-touch-the-exclusions)
@@ -63,6 +64,10 @@ verify anything. The skipped units are listed in `summary.txt`; read them. If ev
 genuinely absent topology with a closed-set reason code, that is honest and you should say so in the
 report. If a skip is hiding a real failure, the unit's own self-check is broken — that is the failure
 to fix.
+
+### Exit 13 `PASS-FULL-WITH-TOPOLOGY-GAPS` — is that a full pass?
+
+No. It is a retest in which every SKIP is an enumerated, reviewed gap: a member that tests a consumer layout (tracker database, device tree, `specs/`) that this host does not have, listed in `config/full_suite_topology_skips.tsv` with a closed §11.4.69 reason and a tracked item. The gaps are printed as `TOPOLOGY-SKIP` lines and the release changelog must list them. It is not a waiver (no expiry, no authoriser: it states a fact about the host). A skip that is not on the map, or that reports another reason, keeps the run at exit 6 `PARTIAL-SKIPS`. A `STALE topology row` line means a mapped member ran and did not skip on this host: remove or re-verify the row.
 
 ### Exit 8 vs exit 9 — both are about submodules.
 

@@ -24,7 +24,8 @@ so an entry never implies a pass; the word is checked, the base, tier and log th
 Verdict words (B-M1 of the v73.4 dry run): the words of RETEST_RESULTS in scripts/full_suite/run_full_suite.py (the
 runner's own table, read with ast.literal_eval and never imported; a missing or malformed table is refused with exit 3)
 plus NOT RUN (no run at all). A word of class "retest" (PASS-FULL) or "fail" (FAIL) and NOT RUN render as written. A
-word of class "gap" (PASS-FULL-WITH-KNOWN and every PARTIAL-*) renders with the fixed note
+word of class "retest-gaps" (PASS-FULL-WITH-TOPOLOGY-GAPS) renders with the fixed note naming the gaps and is refused unless
+the statement enumerates them (a line `Topology gaps:` then one `- <member>` line each); a word of class "gap" (PASS-FULL-WITH-KNOWN and every PARTIAL-*) renders with the fixed note
 "[gap: not a section 11.4.40 full retest; (L6) stays open]" right after it, and a word of class "gap-not-run"
 (MANIFEST-MISMATCH, REFUSED-TOPOLOGY) with "[gap: nothing was run; not a section 11.4.40 retest; (L6) stays open]",
 so a gap can never read as a pass. The longest word is matched first, so PASS-FULL-WITH-KNOWN is never PASS-FULL.
@@ -126,7 +127,8 @@ def die(msg, rc):
 RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "full_suite", "run_full_suite.py")
 NOTES = {"retest": "", "fail": "", "not-run": "",
          "gap": "[gap: not a section 11.4.40 full retest; (L6) stays open]",
-         "gap-not-run": "[gap: nothing was run; not a section 11.4.40 retest; (L6) stays open]"}
+         "gap-not-run": "[gap: nothing was run; not a section 11.4.40 retest; (L6) stays open]",
+         "retest-gaps": "[retest with enumerated topology gaps: the members listed under \"Topology gaps:\" were NOT run on the retest host (honest gaps, section 11.4.118; not passes); every other unit ran]"}
 
 
 def verdict_words():
@@ -149,6 +151,25 @@ def verdict_words():
         die(f"cannot read the verdict words: RETEST_RESULTS of {os.path.normpath(RUNNER)} is missing or malformed (B-M1: the runner's table is the one "
             "source; nothing is guessed)", 3)
     return sorted(words + [("NOT RUN", "not-run")], key=lambda x: -len(x[0]))
+
+
+GAP_HEAD = re.compile(r"(?m)^Topology gaps:[ \t]*$")
+GAP_ITEM = re.compile(r"(?m)^- \S.*$")
+
+
+def gaps_enumerated(val):
+    """A retest-gaps statement must carry a line `Topology gaps:` followed by at least one `- <member>` line (section 11.4.135,
+    11.4.118): the gaps are enumerated in the changelog, never only counted."""
+    m = GAP_HEAD.search(val)
+    return bool(m and GAP_ITEM.search(val, m.end()))
+
+
+def retest_class(val, words):
+    v = val.strip()
+    for w, c in words:
+        if v.startswith(w) and not re.match(r"[\w-]", v[len(w):len(w) + 1]):
+            return c
+    return None
 
 
 def retest_value(val, words):
@@ -237,6 +258,9 @@ def main(argv):
                 rv = retest_value(val, words)
                 if rv is None:
                     missing.append("MANUAL:retest_statement (must start with one of: {})".format(", ".join(sorted(w for w, _ in words))))
+                    return m.group(0)
+                if retest_class(val, words) == "retest-gaps" and not gaps_enumerated(val):
+                    missing.append("MANUAL:retest_statement (a PASS-FULL-WITH-TOPOLOGY-GAPS statement must enumerate the gaps: a line `Topology gaps:` then one `- <member>` line per gap)")
                     return m.group(0)
                 val = rv
             used.add(name)

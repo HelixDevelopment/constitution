@@ -1089,6 +1089,19 @@ real_log() {
     printf 'RESULT: %s (every unit run; SKIP=0 exit-code-only-PASS=3 KNOWN=0 NONDETERMINISTIC=0; 0 excluded (listed in summary.txt); %s)\n' "$w" "$id"
 }
 
+# gaps_log HEAD12 CLAIMED LINES [unmapped]: a log of a PASS-FULL-WITH-TOPOLOGY-GAPS run (runner shape): LINES TOPOLOGY-SKIP
+# lines, the verdict claiming CLAIMED gaps; a 4th argument adds an UNMAPPED-SKIP line.
+gaps_log() {
+    local h="$1" claimed="$2" lines="$3" id i
+    id="head=$h subs=none dirty=clean ign=0:0000000000000000"
+    printf 'full-suite runner  sha=%s tree=0123456789ab ctx=host mode=full out=/x/out\n' "${h:0:12}"
+    printf 'identity: %s\n' "$id"
+    printf 'topology map: config/full_suite_topology_skips.tsv (%s row(s)) sha256=0123456789abcdef; mapped SKIP member(s)=%s unmapped SKIP unit(s)=0 stale row(s)=0\n' "$lines" "$lines"
+    for i in $(seq 1 "$lines"); do printf 'TOPOLOGY-SKIP  tests/a/test_m%s.sh  reason=topology_unsupported  item=CON-PENDING-TOPOLOGY  evidence: consumer tree absent\n' "$i"; done
+    [ -z "${4:-}" ] || printf 'UNMAPPED-SKIP  tests/a/test_u.sh: not on the map\n'
+    printf 'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (every unit run; 3 SKIP unit(s), all %s skipped member(s) on the reviewed topology map config/full_suite_topology_skips.tsv sha256=0123456789abcdef, each with the reported reason; %s mapped topology gap(s) listed as TOPOLOGY-SKIP lines; no unexplained FAIL/TIMEOUT/ERROR; SKIP=3 exit-code-only-PASS=3 KNOWN=0 NONDETERMINISTIC=0; 0 excluded (listed in summary.txt); %s)\n' "$claimed" "$claimed" "$id"
+}
+
 # --- O. a retest that ran OUTSIDE the engine must be recordable, but only from a REAL log --------
 # §11.4.89 wants multi-hour ops run by the conductor, so the engine's own --with-retest is not the only
 # legitimate way to produce a retest. --record-retest-evidence consumes the finished log — and refuses
@@ -1264,10 +1277,19 @@ q_battery() {
     h40="$(cd "$fx" && git rev-parse HEAD)"; h12="${h40:0:12}"; other="0123456789abcdef"
     q_run() { # NAME WANT_RC  (log already in $W/q_log.txt)
         (cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/q_log.txt" >/dev/null 2>&1); rc=$?
-        rm -f "$fx/docs/qa/release-evidence/retest-latest.json"
+        rm -f "$fx/docs/qa/release-evidence/retest-latest.json" "$fx/docs/qa/release-evidence/retest-topology-gaps.txt"
         [ "$rc" = "$2" ] || bad_list="$bad_list|$1(rc=$rc want $2)"
     }
     real_log "$h12" PASS-FULL >"$W/q_log.txt"; q_run accept-pass-full 0
+    # PASS-FULL-WITH-TOPOLOGY-GAPS (operator decision 2026-12-24, option D): recorded only with a gap list that agrees with the
+    # verdict's own count, and never with an UNMAPPED-SKIP line; the bare word over a log with no gap lines (real_log) is refused below.
+    gaps_log "$h12" 2 2 >"$W/q_log.txt"; q_run accept-gaps-verdict 0
+    gaps_log "$h12" 2 1 >"$W/q_log.txt"; q_run refuse-gaps-count-above-lines 1
+    gaps_log "$h12" 1 2 >"$W/q_log.txt"; q_run refuse-gaps-count-below-lines 1
+    gaps_log "$h12" 0 0 >"$W/q_log.txt"; q_run refuse-gaps-zero 1
+    gaps_log "$h12" 2 2 unmapped >"$W/q_log.txt"; q_run refuse-gaps-with-unmapped-line 1
+    gaps_log "$h12" 2 2 | sed 's/ all 2 skipped member(s) on the reviewed topology map/ all two skipped member(s) on the reviewed topology map/' >"$W/q_log.txt"; q_run refuse-gaps-count-not-a-number 1
+    gaps_log "$h12" 2 2 | sed 's/^RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (/RESULT: PASS-FULL-WITH-TOPOLOGY-GAPSX (/' >"$W/q_log.txt"; q_run refuse-gaps-word-with-suffix 1
     real_log "$h12" PASS-FULL | sed 's/$/\r/' >"$W/q_log.txt"; q_run accept-pass-full-crlf 0
     while read -r w cls; do
         [ -n "$w" ] || continue
@@ -1321,7 +1343,7 @@ q_battery() {
     # review round 4 F3 (reviewer mutants R2/R3): the HEAD-format guards, through the test-only git above
     q_run_head() { # NAME WANT_RC FAKE_HEAD  (log already in $W/q_log.txt)
         (cd "$fx" && PATH="$QG:$PATH" RETEST_FAKE_HEAD="$3" bash scripts/release/release_all.sh --record-retest-evidence "$W/q_log.txt" >/dev/null 2>&1); rc=$?
-        rm -f "$fx/docs/qa/release-evidence/retest-latest.json"
+        rm -f "$fx/docs/qa/release-evidence/retest-latest.json" "$fx/docs/qa/release-evidence/retest-topology-gaps.txt"
         [ "$rc" = "$2" ] || bad_list="$bad_list|$1(rc=$rc want $2)"
     }
     real_log "$h12" PASS-FULL >"$W/q_log.txt"
@@ -1330,6 +1352,18 @@ q_battery() {
     q_run_head refuse-head-unknown 1 unknown
     q_run_head refuse-head-non-hex-40 1 "${h12}zzzzzzzzzzzzzzzzzzzzzzzzzzzz"
     q_run_head refuse-head-short-hex-20 1 "${h40:0:20}"
+    # the gaps record names the gaps; a later plain PASS-FULL removes a stale gap list
+    gaps_log "$h12" 2 2 >"$W/q_log.txt"
+    (cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/q_log.txt" >"$W/q_out.txt" 2>&1)
+    { [ "$(grep -c '^TOPOLOGY-SKIP  ' "$fx/docs/qa/release-evidence/retest-topology-gaps.txt" 2>/dev/null)" = 2 ] \
+        && grep -q '"verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":2' "$fx/docs/qa/release-evidence/retest-latest.json" \
+        && grep -q 'MUST enumerate them' "$W/q_out.txt"; } || bad_list="$bad_list|gaps-record-content"
+    real_log "$h12" PASS-FULL >"$W/q_log.txt"
+    # the records are untracked files: exclude them locally so the dirty-tree guard lets the second record run
+    printf 'docs/qa/release-evidence/retest-*\n' >>"$fx/.git/info/exclude"
+    (cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/q_log.txt" >/dev/null 2>&1)
+    [ ! -e "$fx/docs/qa/release-evidence/retest-topology-gaps.txt" ] || bad_list="$bad_list|stale-gaps-file-kept"
+    rm -f "$fx/docs/qa/release-evidence/retest-latest.json"
     printf '%s' "$bad_list"
 }
 qb="$(q_battery "$SRC")"
@@ -1376,6 +1410,10 @@ q_mutant header-count-unanchored "grep -c '^full-suite runner ' \"\$RECORD_EVIDE
 q_mutant identity-count-unanchored "grep -c '^identity: ' \"\$RECORD_EVIDENCE_FROM\"" "grep -c 'identity: ' \"\$RECORD_EVIDENCE_FROM\""
 # review round 4 (reviewer mutants R2/R3, finding F3): the two HEAD-format guards. git itself never prints a
 # non-hex or a short HEAD, so only the test-only git of section Q (RETEST_FAKE_HEAD) can reach them.
+q_mutant gaps-word-accepted-without-count-check '[ "$claimed" -ge 1 ] && [ "$claimed" = "$topo_n" ] \' 'true \'
+q_mutant gaps-unmapped-line-ignored '! grep -q '"'"'^UNMAPPED-SKIP  '"'"' "$RECORD_EVIDENCE_FROM" \' 'true \'
+q_mutant gaps-stale-list-kept 'rm -f "$TOPO_GAPS_FILE"' 'true'
+q_mutant gaps-word-prefix-loose "'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS ('*) log_gaps=yes ;;" "'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS'*) log_gaps=yes ;;"
 q_mutant head-hex-guard-removed '*[!0-9a-f]*|"")' '"")'
 q_mutant head-length-check-removed '[ "${#now_head}" -ge 40 ] ||' 'true ||'
 

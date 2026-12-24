@@ -154,6 +154,9 @@
 #   9 REFUSED-TOPOLOGY      submodule gaps, no --allow-topology-gaps; nothing run
 #  10 PARTIAL-DIRTY-TREE    the tree differs from HEAD / the recorded submodule commits
 #  11 PARTIAL-EXCLUSIONS-UNACCEPTED  excluded set not accepted by a rostered operator
+#  13 PASS-FULL-WITH-TOPOLOGY-GAPS  every unit run, every SKIP is a member of the reviewed topology map
+#                          config/full_suite_topology_skips.tsv with its reported reason (section 11.4.135); gaps are
+#                          printed as TOPOLOGY-SKIP lines; one unmapped SKIP keeps exit 6. --topology-map FILE.
 #  12 REFUSED-RECENT-WORK   section 11.4.46 precondition: this root carries a workable-items tracker
 #                          (docs/Issues.md or docs/Fixed.md) and NO FRESH recent-work validation
 #                          artefact covers this exact tree (HEAD + working-tree state). Nothing was

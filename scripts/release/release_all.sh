@@ -790,8 +790,13 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
     # RETEST_RESULTS of scripts/full_suite/run_full_suite.py (tests/release/test_release_all.sh section Q checks
     # this word against that table). Every RESULT line of the runner carries "exit-code-only-PASS=" in its tail, so
     # a substring test for PASS accepted FAIL, PARTIAL-* and PASS-FULL-WITH-KNOWN too (CON-2022 review F1).
+    # PASS-FULL-WITH-TOPOLOGY-GAPS (operator decision 2026-12-24, option D) is the one other recordable word: every SKIP
+    # unit was a member of the reviewed topology map. It is accepted only with its gap list (checked below) and the
+    # record names the gaps, so the release changelog can enumerate them (section 11.4.135 / 11.4.118).
+    log_gaps=""
     case "$log_verdict" in
         'RESULT: PASS-FULL ('*) : ;;
+        'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS ('*) log_gaps=yes ;;
         "") die 1 "--record-retest-evidence: the log has no RESULT: line, so it proves nothing (file: $RECORD_EVIDENCE_FROM)" ;;
         *) die 1 "--record-retest-evidence: the log's verdict is not a full retest (RESULT: PASS-FULL): $log_verdict" ;;
     esac
@@ -809,6 +814,19 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
         *"; ${log_ident})") : ;;
         *) die 1 "--record-retest-evidence: the verdict line does not end with the identity of the run in this log ($log_ident); the verdict and the identity are not from the same run" ;;
     esac
+    topo_n=0
+    if [ -n "$log_gaps" ]; then
+        # The verdict line says how many gaps it counted ("... all N skipped member(s) on the reviewed topology map");
+        # the log must carry exactly that many TOPOLOGY-SKIP lines, no UNMAPPED-SKIP line, and the map line, so a
+        # verdict word pasted over a log with a different gap set is refused.
+        claimed="$(printf '%s' "$log_verdict" | sed -n 's/.* all \([0-9][0-9]*\) skipped member(s) on the reviewed topology map .*/\1/p')"
+        topo_n="$(grep -c '^TOPOLOGY-SKIP  ' "$RECORD_EVIDENCE_FROM")"
+        case "$claimed" in ''|*[!0-9]*) die 1 "--record-retest-evidence: the PASS-FULL-WITH-TOPOLOGY-GAPS line does not state its gap count" ;; esac
+        [ "$claimed" -ge 1 ] && [ "$claimed" = "$topo_n" ] \
+            || die 1 "--record-retest-evidence: the verdict claims $claimed topology gap(s) but the log lists $topo_n TOPOLOGY-SKIP line(s)"
+        ! grep -q '^UNMAPPED-SKIP  ' "$RECORD_EVIDENCE_FROM" \
+            || die 1 "--record-retest-evidence: the log lists an UNMAPPED-SKIP unit, so the gaps verdict cannot stand"
+    fi
     grep -Eq '^full-suite runner .* mode=full( |$)' "$RECORD_EVIDENCE_FROM" \
         || die 1 "--record-retest-evidence: the log does not show a full-mode run (no 'full-suite runner ... mode=full' line); a default-set run did not execute the heavy units, so it is not a section 11.4.40 retest"
     [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no well-formed 'identity: head=' line), so it cannot be tied to a tree"
@@ -831,11 +849,27 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
         die 1 "--record-retest-evidence: the working tree is dirty; a retest of a clean commit cannot vouch for uncommitted changes"
     fi
     mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
-    printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy","log":"%s"}\n' \
-        "$now_head" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RECORD_EVIDENCE_FROM" >"$RETEST_EVIDENCE" \
-        || die 1 "cannot write $RETEST_EVIDENCE"
+    TOPO_GAPS_FILE="$RELEASE_EVIDENCE_DIR/retest-topology-gaps.txt"
+    if [ -n "$log_gaps" ]; then
+        printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy","verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":%s,"log":"%s"}\n' \
+            "$now_head" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$topo_n" "$RECORD_EVIDENCE_FROM" >"$RETEST_EVIDENCE" \
+            || die 1 "cannot write $RETEST_EVIDENCE"
+        grep '^TOPOLOGY-SKIP  ' "$RECORD_EVIDENCE_FROM" >"$TOPO_GAPS_FILE" \
+            || die 1 "cannot write $TOPO_GAPS_FILE"
+    else
+        printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy","log":"%s"}\n' \
+            "$now_head" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RECORD_EVIDENCE_FROM" >"$RETEST_EVIDENCE" \
+            || die 1 "cannot write $RETEST_EVIDENCE"
+        rm -f "$TOPO_GAPS_FILE"   # a stale gap list from an earlier record must never sit beside a clean PASS-FULL
+    fi
     printf 'recorded §11.4.40 retest evidence from a real PASS log:\n  %s\n  names commit %s\n' \
         "${RETEST_EVIDENCE#$PROJECT_ROOT/}" "$now_head"
+    if [ -n "$log_gaps" ]; then
+        printf 'VERDICT: PASS-FULL-WITH-TOPOLOGY-GAPS — %s member(s) were NOT run on this host (honest topology gaps, section 11.4.118).\n' "$topo_n"
+        printf 'The release changelog MUST enumerate them (render_release_entry.py refuses a retest_statement that does not); list:\n  %s\n' \
+            "${TOPO_GAPS_FILE#$PROJECT_ROOT/}"
+        sed 's/^/  /' "$TOPO_GAPS_FILE"
+    fi
     printf 'NOTE: a FULL label still additionally requires the HUMAN §11.4.185 record —\n  %s\n' \
         "${QA_EVIDENCE#$PROJECT_ROOT/}"
     exit 0
