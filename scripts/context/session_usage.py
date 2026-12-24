@@ -144,11 +144,12 @@ def cmd_usage(a):
         else:
             order.append(mid)
         by_id[mid] = vals
-        if isinstance(m, str) and m:
-            models.add(m)
-        v = rec.get("version")
-        if isinstance(v, str) and v:
-            versions.add(v)
+        if any(vals.values()):
+            if isinstance(m, str) and m:
+                models.add(m)
+            v = rec.get("version")
+            if isinstance(v, str) and v:
+                versions.add(v)
     zero_ids = [i for i in order if not any(by_id[i].values())]
     zero = len(zero_ids)
     zset = set(zero_ids)
@@ -294,7 +295,16 @@ def footprint_once(root, extra, enc):
     per_session = {}
     for plat, carrier in PLATFORM_CARRIER.items():
         keys = ([carrier] if carrier in present else []) + (extras if plat == "claude" else [])
-        b = sum(items[k]["bytes"] for k in keys) + sum(i["bytes"] for k in keys for i in per_item_imports.get(k, []))
+        # imports resolved per platform: skip only files already in THIS platform's own load,
+        # so an import shared with (or itself) another platform's carrier still counts here
+        own = {os.path.realpath(paths[k]) for k in keys}
+        plat_imp = {}
+        for k in keys:
+            if items[k]["cls"] in ("carrier", "user"):
+                got, _sk = find_imports(root, [paths[k]], own | set(plat_imp))
+                plat_imp.update(got)
+        ib_p = sum(measure(real, enc)["bytes"] for real in plat_imp)
+        b = sum(items[k]["bytes"] for k in keys) + ib_p
         per_session[plat] = {"items": keys, "bytes": b, "est_tokens": est_tokens(b) if keys else None}
     return {
         "items": items,
@@ -443,6 +453,12 @@ def cmd_compare(a):
                 raise Unmeasurable("usage record lacks field %s" % k)
         if not all(isinstance(r["first_turn"], dict) and f in r["first_turn"] for f in ("input", "cache_creation", "cache_read")):
             raise Unmeasurable("usage record first_turn incomplete")
+        for k in ("turns",) + tuple(x for x, _ in USAGE_FIELDS):
+            if isinstance(r[k], bool) or not isinstance(r[k], int):
+                raise Unmeasurable("usage record field %s is not an integer" % k)
+        for k in ("input", "cache_creation", "cache_read"):
+            if isinstance(r["first_turn"][k], bool) or not isinstance(r["first_turn"][k], int):
+                raise Unmeasurable("usage record first_turn.%s is not an integer" % k)
     for k in ("model", "cli_version"):
         if "unknown" in (b[k], c[k]):
             sys.stderr.write("compare: %s unresolved in an arm; not comparable\n" % k)

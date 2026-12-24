@@ -82,5 +82,16 @@ mut outside-import-not-noted 'skipped["outside_root"] += 1' 'pass'
 mut code-span-import-counted '(?<![\w/@`])@' '(?<![\w/@])@'
 mut extras-in-every-platform '(extras if plat == "claude" else [])' '(extras if True else [])'
 mut constitution-counted-as-loaded 'cls="reference" if name in UNLOADED_REFERENCE else "carrier"' 'cls="carrier"'
+# round-3 mutants
+mut shared-import-claimed-once 'got, _sk = find_imports(root, [paths[k]], own | set(plat_imp))' 'got, _sk = find_imports(root, [paths[k]], own | set(plat_imp) | seen_real | {i["label"] for i in imports} | {os.path.realpath(os.path.join(root, i["label"])) for i in imports})'
+mut per-platform-ignores-carrier-imports 'own = {os.path.realpath(paths[k]) for k in keys}' 'own = set(seen_real)'
+mut zero-detect-input-only 'zero_ids = [i for i in order if not any(by_id[i].values())]' 'zero_ids = [i for i in order if by_id[i]["input"] == 0]'
+mut zero-turn-adds-version '        if any(vals.values()):
+            if isinstance(m, str) and m:' '        if True:
+            if isinstance(m, str) and m:'
+mut compare-non-integer-accepted 'if isinstance(r[k], bool) or not isinstance(r[k], int):' 'if False:'
+mut compare-first-turn-type-unchecked 'if isinstance(r["first_turn"][k], bool) or not isinstance(r["first_turn"][k], int):' 'if False:'
+mut compare-first-turn-incomplete-accepted 'raise Unmeasurable("usage record first_turn incomplete")' 'pass'
+mut zeroed-repeat-counted-differing 'if by_id[mid] != vals and any(vals.values()):' 'if by_id[mid] != vals:'
 echo "RESULT killed=$killed survived=$survived"
 [ "$survived" -eq 0 ]

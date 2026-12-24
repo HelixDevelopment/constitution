@@ -58,6 +58,14 @@ chk U13-repeat-max-input "$(jget "$T/u13.json" input 2>/dev/null)" 15
 chk U13-repeat-max-cache-creation "$(jget "$T/u13.json" cache_creation 2>/dev/null)" 100
 chk U13-differing-counted "$(jget "$T/u13.json" repeated_ids_with_differing_usage 2>/dev/null)" 1
 run usage --transcript "$FX/transcript_repeatmax.jsonl" --out "$T/u14.json" >/dev/null 2>&1; chk U14-zeroed-repeat-exit0 $? 0
+# a real turn with input 0 but cached tokens is kept; an excluded all-zero turn adds no version
+run usage --transcript "$FX/transcript_zeroinput.jsonl" --out "$T/u17.json" >/dev/null 2>&1; chk U17-exit $? 0
+chk U17-keeps-cached-input0-turn "$(jget "$T/u17.json" turns 2>/dev/null)" 2
+chk U17-cache-read-kept "$(jget "$T/u17.json" cache_read 2>/dev/null)" 500
+chk U17-first-turn-is-cached-turn "$(jget "$T/u17.json" first_turn/cache_read 2>/dev/null)" 500
+chk U17-zero-turn-excluded "$(jget "$T/u17.json" excluded_all_zero_turns 2>/dev/null)" 1
+chk U17-excluded-turn-adds-no-version "$(jget "$T/u17.json" cli_version 2>/dev/null)" 1.0.0
+chk U14-zeroed-repeat-not-differing "$(jget "$T/u14.json" repeated_ids_with_differing_usage 2>/dev/null)" 0
 chk U14-keeps-200000 "$(jget "$T/u14.json" input 2>/dev/null)" 200000
 chk U15-first-turn-of-ok-input "$(jget "$T/u1.json" first_turn/input 2>/dev/null)" 10
 chk U15-first-turn-of-ok-cc "$(jget "$T/u1.json" first_turn/cache_creation 2>/dev/null)" 100
@@ -175,6 +183,29 @@ run compare --before "$T/g.json" --after "$T/a.json" --out "$T/cmp6.json" >/dev/
 run compare --before "$T/g.json" --after "$T/a.json" --out "$T/cmp6.json" 2>&1 | grep -q Traceback && bad M6-no-traceback || ok M6-no-traceback
 run compare --before "$T/a.json" --after "$T/b.json" --out "$T/no-dir/x.json" >/dev/null 2>&1; chk M7-missing-out-dir-exit2 $? 2
 py 'import json,sys;d=json.load(open(sys.argv[1]));print(d["fields"]["cache_read"]["ratio"])' "$T/cmp.json" | grep -q '^0.2$' && ok M8-ratio || bad M8-ratio
+
+py 'import json,sys;d=json.load(open(sys.argv[1]));d["input"]="12";json.dump(d,open(sys.argv[2],"w"))' "$T/a.json" "$T/s.json"
+run compare --before "$T/s.json" --after "$T/a.json" --out "$T/cmp7.json" >/dev/null 2>&1; chk M9-non-numeric-field-exit2 $? 2
+py 'import json,sys;d=json.load(open(sys.argv[1]));del d["first_turn"]["cache_read"];json.dump(d,open(sys.argv[2],"w"))' "$T/a.json" "$T/ft.json"
+run compare --before "$T/ft.json" --after "$T/a.json" --out "$T/cmp8.json" >/dev/null 2>&1; chk M10-incomplete-first-turn-exit2 $? 2
+
+py 'import json,sys;d=json.load(open(sys.argv[1]));d["first_turn"]["input"]="10";json.dump(d,open(sys.argv[2],"w"))' "$T/a.json" "$T/ft2.json"
+run compare --before "$T/ft2.json" --after "$T/a.json" --out "$T/cmp9.json" >/dev/null 2>&1; chk M11-non-numeric-first-turn-exit2 $? 2
+
+# ---- per-platform imports (round-2 R2-1): each carrier counts the imports it loads ----
+mk() { head -c 4000 /dev/zero | tr '\0' "$2" > "$1"; }
+R3="$T/root3"; mkdir -p "$R3"; mk "$R3/CLAUDE.md" a; mk "$R3/AGENTS.md" b; mk "$R3/core.md" c
+printf '\n@core.md\n' >> "$R3/CLAUDE.md"; printf '\n@core.md\n' >> "$R3/AGENTS.md"
+run footprint --root "$R3" --out "$T/f9.json" >/dev/null 2>&1; chk F17-exit $? 0
+chk F17-claude-counts-shared-import "$(jget "$T/f9.json" totals/per_session_load/claude/bytes 2>/dev/null)" 8010
+chk F17-agents-counts-shared-import "$(jget "$T/f9.json" totals/per_session_load/agents/bytes 2>/dev/null)" 8010
+chk F17-union-counts-import-once "$(jget "$T/f9.json" totals/all_files_with_imports_bytes 2>/dev/null)" 12020
+R4="$T/root4"; mkdir -p "$R4"; mk "$R4/CLAUDE.md" a; mk "$R4/AGENTS.md" b; printf '\n@AGENTS.md\n' >> "$R4/CLAUDE.md"
+run footprint --root "$R4" --out "$T/f10.json" >/dev/null 2>&1; chk F18-exit $? 0
+chk F18-claude-counts-carrier-import "$(jget "$T/f10.json" totals/per_session_load/claude/bytes 2>/dev/null)" 8012
+chk F18-agents-own-load "$(jget "$T/f10.json" totals/per_session_load/agents/bytes 2>/dev/null)" 4000
+R5="$T/root5"; mkdir -p "$R5"; mk "$R5/CLAUDE.md" a; mk "$R5/core.md" c; printf '\n@core.md\n' >> "$R5/CLAUDE.md"
+run footprint --root "$R5" --out "$T/f11.json" >/dev/null 2>&1; chk F19-control-single-importer "$(jget "$T/f11.json" totals/per_session_load/claude/bytes 2>/dev/null)" 8010
 
 echo "RESULT pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

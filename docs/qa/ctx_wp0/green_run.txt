@@ -28,6 +28,13 @@ PASS U13-repeat-max-input
 PASS U13-repeat-max-cache-creation
 PASS U13-differing-counted
 PASS U14-zeroed-repeat-exit0
+PASS U17-exit
+PASS U17-keeps-cached-input0-turn
+PASS U17-cache-read-kept
+PASS U17-first-turn-is-cached-turn
+PASS U17-zero-turn-excluded
+PASS U17-excluded-turn-adds-no-version
+PASS U14-zeroed-repeat-not-differing
 PASS U14-keeps-200000
 PASS U15-first-turn-of-ok-input
 PASS U15-first-turn-of-ok-cc
@@ -94,4 +101,15 @@ PASS M6-missing-field-exit2
 PASS M6-no-traceback
 PASS M7-missing-out-dir-exit2
 PASS M8-ratio
-RESULT pass=96 fail=0
+PASS M9-non-numeric-field-exit2
+PASS M10-incomplete-first-turn-exit2
+PASS M11-non-numeric-first-turn-exit2
+PASS F17-exit
+PASS F17-claude-counts-shared-import
+PASS F17-agents-counts-shared-import
+PASS F17-union-counts-import-once
+PASS F18-exit
+PASS F18-claude-counts-carrier-import
+PASS F18-agents-own-load
+PASS F19-control-single-importer
+RESULT pass=114 fail=0

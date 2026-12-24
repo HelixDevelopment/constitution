@@ -111,3 +111,4 @@ results; a difference exits 1. Records are written through a temporary file and 
 
 ## Last verified
 2026-12-24: round 2 (review of PR 139): 36 of 36 mutants killed, 96 test cases pass (see `docs/qa/ctx_wp0/`). The usage baseline (N=3) is `docs/qa/ctx_wp0/baseline_usage.json`.
+2026-12-24: round 3 (R2-1 per-platform imports, R2-2 to R2-4): 44 of 44 mutants killed, 114 test cases pass. Imports in per_session_load are resolved per platform; only all_files_with_imports_* is the de-duplicated union.

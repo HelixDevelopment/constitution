@@ -35,4 +35,12 @@ KILLED   outside-import-not-noted
 KILLED   code-span-import-counted
 KILLED   extras-in-every-platform
 KILLED   constitution-counted-as-loaded
-RESULT killed=36 survived=0
+KILLED   shared-import-claimed-once
+KILLED   per-platform-ignores-carrier-imports
+KILLED   zero-detect-input-only
+KILLED   zero-turn-adds-version
+KILLED   compare-non-integer-accepted
+KILLED   compare-first-turn-type-unchecked
+KILLED   compare-first-turn-incomplete-accepted
+KILLED   zeroed-repeat-counted-differing
+RESULT killed=44 survived=0

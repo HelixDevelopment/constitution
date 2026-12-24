@@ -58,3 +58,4 @@ Each mutant is one exact-string replacement checked to occur once. The test is p
 
 ## Last verified
 2026-12-24: round 2: 36 of 36 mutants killed, 96 test cases pass.
+2026-12-24: round 3: 44 of 44 mutants killed (8 added), 114 test cases pass.

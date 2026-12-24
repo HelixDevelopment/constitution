@@ -62,3 +62,4 @@ All scratch files live in one `mktemp -d` directory removed by a trap through `$
 
 ## Last verified
 2026-12-24: round 2: 96 pass, 0 fail (the earlier 52 cases kept or tightened; 44 added).
+2026-12-24: round 3: 114 pass, 0 fail (18 added: all-zero turn handling, compare type checks, per-platform shared imports).
