@@ -1167,7 +1167,7 @@ tests/gates/test_oracle_frozen_exclusions.sh	sh	entry	default	bash	-	auto
 tests/gates/test_oracle_ratchet_and_consumer_skips.sh	sh	entry	default	bash	-	auto
 tests/gates/test_oracle_verdict_fields.sh	sh	entry	default	bash	-	auto
 tests/gates/test_owed_accounted_lib.sh	sh	entry	default	bash	-	auto
-tests/gates/test_pin_mutation_shards.sh	sh	entry	default	bash	-	auto
+tests/gates/test_pin_mutation_shards.sh	sh	entry	default	bash	-	override: default tier on purpose, about 19 s (measured): it proves the shard partition over the 578 names without running a mutant, so the name word mutation does not make it heavy
 tests/gates/test_pre_update_ref_forwarding.sh	sh	entry	default	bash	-	auto
 tests/gates/test_source_hash.sh	sh	entry	default	bash	-	auto
 tests/gates/test_standalone_canon_gates.sh	sh	entry	default	bash	-	auto
