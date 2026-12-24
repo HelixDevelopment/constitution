@@ -5050,8 +5050,8 @@ def file_digest(p):
 
 def read_unit_timeouts(path, rows):
     """The declared per-unit timeout table (CON-PENDING-MANIFEST-PER-ROW-TIMEOUT). Returns ({path: seconds}, problems).
-    Columns (TAB): path, seconds, evidence. `path` must be a manifest row of class entry (a member or fixture is not run
-    as a unit, so a timeout for it would never apply); `seconds` is a positive integer of at most UNIT_TIMEOUT_MAX;
+    Columns (TAB): path, seconds, evidence. `path` must be a manifest row of class entry, or a default-tier member of a runall-members entry (run alone in a default run); any other member or a fixture is not run
+    as a unit, so a timeout for it would never apply; `seconds` is a positive integer of at most UNIT_TIMEOUT_MAX;
     `evidence` is a non-empty free-text pointer to the measurement. An absent file means no override (every unit keeps the
     --timeout default); a malformed, duplicate or unknown-path row is a problem, never skipped, so a stale row cannot
     silently stop applying."""
@@ -5062,6 +5062,15 @@ def read_unit_timeouts(path, rows):
     if not os.path.isfile(path):
         return table, [f"unit-timeouts: {path} exists but is not a readable regular file"]
     entries = {r[0] for r in rows if r[2] == "entry"}
+    # B8: a default-tier member of a runall-members entry is run ALONE in a default run (it is its own unit with its
+    # own timer), so its row applies and is accepted. Every other member (run only through its covering script) and every
+    # fixture is still refused: its timer would never apply.
+    byp = {r[0]: r for r in rows}
+    for r in rows:
+        if r[2] == "member" and r[3] == "default":
+            c = byp.get(r[5])
+            if c is not None and c[1] == "runall" and c[4] == "runall-members":
+                entries.add(r[0])
     try:
         lines = gov_lines(path)
     except (GovLineError, OSError) as e:

@@ -239,24 +239,28 @@ ok "run: no orphan sleep left" bash -c "! pgrep -f 'sleep 30' -P $wp"
 # exits 7), not inferred from 143 (which bash dying would also produce)
 newstate
 TRAPC="$ROOT/trapchild.sh"
-printf '#!/usr/bin/env bash\ntrap '"'"'echo CHILD_GOT_TERM >"%s"; exit 7'"'"' TERM\nsleep 30 & wait\n' "$ROOT/term.marker" >"$TRAPC"
+# B8: the child touches child.ready AFTER its trap is installed, and the test waits for it (bounded) before sending TERM; a fixed
+# `sleep 0.3` raced the child's trap installation on a loaded host (TERM then hit the default action: rc 143, not 7).
+printf '#!/usr/bin/env bash\ntrap '"'"'echo CHILD_GOT_TERM >"%s"; exit 7'"'"' TERM\n: >"%s"\nsleep 30 & wait\n' "$ROOT/term.marker" "$ROOT/child.ready" >"$TRAPC"
+wait_child_ready() { local _; for _ in $(seq 1 300); do [ -e "$ROOT/child.ready" ] && return 0; sleep 0.1; done; return 1; }
+rm -f "$ROOT/child.ready"
 bash "$R" --agent codex -- bash "$TRAPC" &
 wp=$!
 for _ in $(seq 1 50); do [ "$(count)" = 1 ] && break; sleep 0.1; done
-sleep 0.3; kill -TERM "$wp"; wait "$wp"; rc=$?
+wait_child_ready; sleep 0.3; kill -TERM "$wp"; wait "$wp"; rc=$?
 eq "run: TERM really forwarded (the child trapped it and exited 7)" "7" "$rc"
 ok "run: the child recorded the forwarded TERM" grep -q CHILD_GOT_TERM "$ROOT/term.marker"
 # 2026-11-04: the child exits WHILE the forwarding handler still runs (test seam LABEL_AGENT_RUN_TEST_SIG_DELAY, only
 # with LABEL_SYNC_TEST_MODE=1). bash reaps it during the handler, so a `kill -0` decision (the pre-fix loop) returned the
 # interrupted 143; the wrapper must re-wait and give the child's 7 (measured: fixed 8/8 = 7, pre-fix loop 8/8 = 143).
-for sd in 0.5 5; do
-  newstate; rm -f "$ROOT/term.marker"
+for sd in 0.5 15; do
+  newstate; rm -f "$ROOT/term.marker" "$ROOT/child.ready"
   if [ "$sd" = 0.5 ]; then LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIG_DELAY=$sd bash "$R" --agent codex -- bash "$TRAPC" & wp=$!
   else LABEL_AGENT_RUN_TEST_SIG_DELAY=$sd bash "$R" --agent codex -- bash "$TRAPC" & wp=$!; fi
   for _ in $(seq 1 50); do [ "$(count)" = 1 ] && break; sleep 0.1; done
-  sleep 0.3; t0=$(date +%s%N); kill -TERM "$wp"; wait "$wp"; rc=$?; ms=$(( ($(date +%s%N) - t0) / 1000000 ))
+  wait_child_ready; sleep 0.3; t0=$(date +%s%N); kill -TERM "$wp"; wait "$wp"; rc=$?; ms=$(( ($(date +%s%N) - t0) / 1000000 ))
   if [ "$sd" = 0.5 ]; then eq "run: a child that exits while the forwarding handler still runs gives ITS status (7)" "7" "$rc"
-  else ok "run: the forwarding-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 5000)" test "$rc" = 7 -a "$ms" -lt 4000; fi
+  else ok "run: the forwarding-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 15000)" test "$rc" = 7 -a "$ms" -lt 10000; fi
 done
 # review 2026-11-04 F-LS1: an agent whose OWN status is 127 after a forwarded TERM must give 127. The wrapper used to
 # treat any 127 after an interrupted wait as "bash lost the status" and returned the interrupted 143 (5 of 5). The child
@@ -296,9 +300,9 @@ eq "run: TERM during registration => no running ghost entity" "0" "$(ctl list --
 # the wrapper signals itself right before the spawn).
 newstate
 t0=$SECONDS
-LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIGNAL_BEFORE_SPAWN=TERM bash "$R" --agent codex -- sleep 8; rc=$?
+LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIGNAL_BEFORE_SPAWN=TERM bash "$R" --agent codex -- sleep 40; rc=$?
 el=$((SECONDS - t0))
-ok "run: a TERM in the spawn window still stops the agent (took ${el}s, rc $rc; the agent sleeps 8)" test "$el" -lt 5
+ok "run: a TERM in the spawn window still stops the agent (took ${el}s, rc $rc; the agent sleeps 40)" test "$el" -lt 20
 eq "run: ...the wrapper exits 143 for that TERM" "143" "$rc"
 # re-review 3 (control failure in the prover): the TERM forwarded right after
 # the fork could land in the child bash BEFORE it reset our inherited trap and
@@ -336,9 +340,9 @@ done
 eq "run: a child that exits while the readiness handler still runs gives ITS status (5 runs, handler delayed 0.3 s)" "0" "$bad"
 newstate; LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_READY_DELAY=0.3 bash "$R" --agent codex -- bash -c 'kill -s KILL $$' </dev/null >/dev/null 2>&1; rc=$?
 eq "run: ...and a child killed by a signal while the handler runs still gives 128+N (137)" "137" "$rc"
-newstate; t0=$(date +%s%N); LABEL_AGENT_RUN_TEST_READY_DELAY=5 bash "$R" --agent codex -- true </dev/null >/dev/null 2>&1; rc=$?
+newstate; t0=$(date +%s%N); LABEL_AGENT_RUN_TEST_READY_DELAY=15 bash "$R" --agent codex -- true </dev/null >/dev/null 2>&1; rc=$?
 ms=$(( ($(date +%s%N) - t0) / 1000000 ))
-ok "run: the ready-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 5000)" test "$rc" = 0 -a "$ms" -lt 4000
+ok "run: the ready-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 15000)" test "$rc" = 0 -a "$ms" -lt 10000
 # review 2026-11-04 F-LS5 / CON-020: a USR1 that arrived BEFORE `trap on_ready USR1`
 # killed the wrapper with the default action (rc 138 = 128+USR1). Measured 2026-12-06 on
 # the unmodified script: 10/10 deaths at a 0-10 ms delay after fork, 0/10 at 20 ms — a
@@ -378,8 +382,11 @@ if command -v script >/dev/null 2>&1; then
   # (an inherited SIG_IGN cannot be reset by any shell: "ignored upon entry")
   TERMRUN=(); env --default-signal=INT,QUIT true 2>/dev/null && TERMRUN=(env --default-signal=INT,QUIT)
   CNT="$ROOT/intcount.sh"
-  printf '#!/usr/bin/env bash\nn=0; trap '"'"'n=$((n+1))'"'"' INT\nfor _ in $(seq 25); do sleep 0.1 || :; done\necho "INTS=$n"\n' >"$CNT"
-  TTYO="$( { sleep 1; printf '\003'; sleep 3; } | "${TERMRUN[@]}" script -qec "bash '$R' --agent codex -- bash '$CNT'" /dev/null 2>&1 | tr -d '\r')"
+  # B8: the agent touches cnt.ready after its INT trap is installed and the Ctrl-C is sent only then (bounded wait); a fixed
+  # `sleep 1` fired before a slow wrapper start-up had spawned the agent on a loaded host (no INTS line at all).
+  rm -f "$ROOT/cnt.ready"
+  printf '#!/usr/bin/env bash\nn=0; trap '"'"'n=$((n+1))'"'"' INT\n: >"%s"\nfor _ in $(seq 25); do sleep 0.1 || :; done\necho "INTS=$n"\n' "$ROOT/cnt.ready" >"$CNT"
+  TTYO="$( { for _ in $(seq 1 300); do [ -e "$ROOT/cnt.ready" ] && break; sleep 0.1; done; sleep 0.3; printf '\003'; sleep 3; } | "${TERMRUN[@]}" script -qec "bash '$R' --agent codex -- bash '$CNT'" /dev/null 2>&1 | tr -d '\r')"
   case "$TTYO" in *"INTS=1"*) ok "run: tty Ctrl-C delivered to the agent exactly once (INT not ignored, not duplicated)" true ;;
     *) ok "run: tty Ctrl-C delivered exactly once (got: $(printf '%s' "$TTYO" | grep -o 'INTS=[0-9]*'))" false ;; esac
   PIDF="$ROOT/b2.pid"; rm -f "$PIDF"; CNT2="$ROOT/intcount2.sh"

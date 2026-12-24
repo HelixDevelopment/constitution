@@ -17,6 +17,7 @@ Usage: python3 -I states_mutation_runner.py [--only NAME[,NAME...]] [--keep]
 Evidence: one line per mutant on stdout, `KILLED|SURVIVED|STALE <name> ...`.
 """
 import argparse
+import re
 import os
 import shutil
 import subprocess
@@ -149,6 +150,20 @@ def run_tests(module_copy):
     return p.returncode, failed, buildfail, p.stdout
 
 
+def module_cache_lacks_dependency(out):
+    """True only for the pure setup failure: every failing package line is "[setup failed]" caused by
+    "module lookup disabled by GOPROXY=off" and the output carries no "[build failed]" and no compiler
+    diagnostic of the repository's own source (file.go:LINE:COL: that is not that lookup line)."""
+    if "[setup failed]" not in out or "module lookup disabled by GOPROXY=off" not in out:
+        return False
+    if "[build failed]" in out:
+        return False
+    for line in out.splitlines():
+        if re.match(r"^\S+\.go:\d+:\d+: ", line) and "module lookup disabled by GOPROXY=off" not in line:
+            return False
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="")
@@ -160,6 +175,14 @@ def main():
     try:
         ctl = build_mirror(os.path.join(work, "control"))
         code, failed, _, out = run_tests(ctl)
+        if code != 0 and module_cache_lacks_dependency(out):
+            # B8: the control could not even load a module dependency (go-sqlite3) because GOPROXY=off and the
+            # module cache of this host/HOME does not hold it. That is an absent topology, not a defect of the
+            # source: a source that does not compile prints "[build failed]" / compiler errors instead and
+            # still FAILs below. Section 11.4.69 closed code; the runner's rc 77 contract.
+            print("module cache lacks a dependency under GOPROXY=off; mutation proof cannot run on this host:\n" + out[-600:])
+            print("SKIP reason=topology_unsupported")
+            return 77
         if code != 0:
             print("CONTROL FAILED (unmutated tests must pass):\n" + out)
             return 2

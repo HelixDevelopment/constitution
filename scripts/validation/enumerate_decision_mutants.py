@@ -336,6 +336,25 @@ def is_stale_killed(verdict, key, ledger):
     return verdict in ("KILLED", "KILLED-TIMEOUT") and key in ledger
 
 
+LEDGER_KILL_RERUNS = 2
+
+
+def settle_ledger_kill(first, rerun_verdicts):
+    """B8 (CON-PENDING-TRIAGE-B8, section 11.4.102): a ledger entry holds a logical proof that no input
+    separates the mutant. A single kill of such a mutant measured under host load (the meta target's test
+    scales its signal delays to the measured run time) is a timing flake, not a refutation: the same mutant,
+    run alone, SURVIVED the test (EQUIVALENT) on the same tree. So a KILLED / KILLED-TIMEOUT verdict of a
+    LEDGERED mutant is confirmed by LEDGER_KILL_RERUNS reruns; the entry is STALE only when every rerun is
+    also a kill. When any rerun passes the verdict is "UNSTABLE" (counted as equivalent, reported on its own
+    line with the verdicts seen, never silent). Non-ledgered mutants are not re-run: a false kill there is
+    conservative."""
+    if first not in ("KILLED", "KILLED-TIMEOUT"):
+        return first
+    if all(v in ("KILLED", "KILLED-TIMEOUT") for v in rerun_verdicts):
+        return first
+    return "UNSTABLE"
+
+
 def run_bounded(cmd, cwd, env, timeout):
     p = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          start_new_session=True)
@@ -449,6 +468,17 @@ def main(argv):
                             v = "EQUIVALENT"
                         else:
                             v = "SURVIVED"
+                        if v in ("KILLED", "KILLED-TIMEOUT") and m["key"] in ledger:
+                            reruns = []
+                            for _ in range(LEDGER_KILL_RERUNS):
+                                rc2, _o2 = run_bounded(t["test"], work, e, t["timeout"])
+                                reruns.append("KILLED-TIMEOUT" if rc2 is None else ("KILLED" if rc2 != 0 else "PASSED"))
+                                if rc2 == 0:
+                                    break
+                            v2 = settle_ledger_kill(v, reruns)
+                            if v2 == "UNSTABLE":
+                                emit("UNSTABLE\t{}\t{}\tledgered mutant killed once ({}) but not on rerun {}: a load-dependent flake, equivalence proof stands".format(m["key"], name, v, reruns))
+                                v = "EQUIVALENT"
                 finally:
                     with open(tpath, "w", encoding="utf-8") as fh:
                         fh.write(orig)

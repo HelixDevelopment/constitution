@@ -2,7 +2,7 @@
 # The runner has ONE global --timeout (default 900 s; run_all.sh and Go units 2x). A unit that is slow but healthy
 # gets a larger timer here instead of a larger global one, so a hung ordinary unit is still stopped at the default.
 # Columns (TAB): path  seconds  evidence
-#   path      a manifest row of class entry (a member or fixture is never run as a unit: refused by --verify-manifest)
+#   path      a manifest row of class entry (a member run only through its covering script, or a fixture, is never run as a unit and is refused by --verify-manifest; a default-tier member of a runall-members entry IS run alone and is accepted)
 #   seconds   positive integer, at most 14400. The effective timer is max(default for the unit, seconds): the table
 #             only raises a timer, never lowers it. A row with a bad value, a duplicate path or a path that is not
 #             an entry row makes the runner refuse (exit 3), so a stale row cannot silently stop applying.
@@ -23,3 +23,5 @@ scripts/workable-items/mutation/created_at_r2_mutation_shard_2of4.sh	2400	TIMEOU
 scripts/workable-items/mutation/created_at_r2_mutation_shard_3of4.sh	1500	657.8 s (SW sweep3 row 771, rc_3 in that run); x 1.5 = 987, rounded up for load
 scripts/fastcycle/timing/fc_timer_selftest_mutations.sh	3200	2092 s (46 mutants, all killed, rc 0; TB4 full run, load 14, nice 15, 2026-12-23; docs/qa/triage_b4_2026_12_23/ft_mutations_full.txt); x 1.5 = 3138, rounded up for load
 scripts/label-sync/render/prove_mutations.sh	3900	2574 s observed span, an upper bound (control PASS + 33/33 mutants killed, exit 0; env -i, fake HOME, TMPDIR=/tmp, nice 15, load 5 to 15, 2026-12-24; log birth 01:20:28 to last write 02:03:22; run start itself not stamped; tracked copy docs/qa/full_suite_unit_timeouts_2026_12_23/TB6_prove_mutations_run.txt); x 1.5 = 3861, rounded up to 3900
+scripts/fastcycle/tests/test_baseline_replay_r2_findings.sh	1900	1241 s (rc 0, SUMMARY pass=214 fail=0; B5 driver, setsid env -i fake HOME, nice 15, load 10-14, 2026-12-24; host log /mnt/DATA7TB/helix-work/b5_runs/scripts_fastcycle_tests_test_baseline_replay_r2_findings.sh.log, also on branch task/v74-triage-b5); value = observed x ~1.5; a default member of the runall-members entry scripts/fastcycle/tests/run_all.sh, run alone in a default run
+scripts/fastcycle/tests/test_fc_supervisor_v4r9_shutdown_windows.sh	3750	2499 s (rc 0, SUMMARY pass=320 fail=0; B5 driver, setsid env -i fake HOME, nice 15, load 10-14, 2026-12-24; host log /mnt/DATA7TB/helix-work/b5_runs/scripts_fastcycle_tests_test_fc_supervisor_v4r9_shutdown_windows.sh.log, also on branch task/v74-triage-b5); value = observed x ~1.5; a default member of the runall-members entry scripts/fastcycle/tests/run_all.sh, run alone in a default run

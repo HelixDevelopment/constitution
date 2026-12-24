@@ -87,6 +87,11 @@ check("n2 KILLED mutant without a ledger entry is not stale", em.is_stale_killed
 check("n2 SURVIVED mutant with a ledger entry is not stale (reported as survived/equivalent)", em.is_stale_killed("SURVIVED", "k1", led) is False)
 check("n2 KILLED-TIMEOUT mutant with a ledger entry is stale (CON-220)", em.is_stale_killed("KILLED-TIMEOUT", "k1", led) is True)
 check("n2 KILLED-TIMEOUT mutant without a ledger entry is not stale (CON-220)", em.is_stale_killed("KILLED-TIMEOUT", "zz", led) is False)
+# B8: a ledgered mutant killed once under load but passing on a rerun is UNSTABLE (proof stands); killed on every rerun stays stale
+check("b8 ledgered kill that passes a rerun is UNSTABLE", em.settle_ledger_kill("KILLED", ["PASSED"]) == "UNSTABLE")
+check("b8 ledgered kill confirmed by every rerun keeps its verdict", em.settle_ledger_kill("KILLED", ["KILLED", "KILLED-TIMEOUT"]) == "KILLED")
+check("b8 timeout kill with a passing rerun is UNSTABLE", em.settle_ledger_kill("KILLED-TIMEOUT", ["KILLED", "PASSED"]) == "UNSTABLE")
+check("b8 a non-kill verdict is returned unchanged", em.settle_ledger_kill("SURVIVED", []) == "SURVIVED")
 # CON-217: section 11.4.263 refusal, os.kill stubbed so nothing can be signalled
 kills = []
 def _refuse(pid, sig):
@@ -138,7 +143,7 @@ PY
 run() { python3 -I "$TMP/drv.py" "$1" "$TMP" 2>&1; }
 OUT=$(run "$ENUM"); RC=$?
 printf '%s\n' "$OUT" | sed 's/^/  | /'
-if [ $RC = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^ok ')" = 18 ]; then ok "unmutated tool: all 18 checks pass"
+if [ $RC = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^ok ')" = 22 ]; then ok "unmutated tool: all 22 checks pass"
 else notok "unmutated tool fails ($(printf '%s\n' "$OUT" | grep -c '^NOT ok ') failing)"; fi
 
 mut() { # $1 name $2 old $3 new (exactly one occurrence in the whole file)
@@ -160,6 +165,9 @@ mut RG_drop_sid_le_1_refusal 'if not isinstance(sid, int) or sid <= 1:' 'if not 
 mut RI_stale_call_site_off 'if is_stale_killed(v, m["key"], ledger):' 'if False and is_stale_killed(v, m["key"], ledger):'
 # CON-220: the pre-fix classifier (KILLED only).
 mut M4_stale_ignores_timeout 'return verdict in ("KILLED", "KILLED-TIMEOUT") and key in ledger' 'return verdict == "KILLED" and key in ledger'
+
+mut M5_settle_never_unstable '    return "UNSTABLE"' '    return first'
+mut M6_settle_any_rerun_kills 'if all(v in ("KILLED", "KILLED-TIMEOUT") for v in rerun_verdicts):' 'if any(v in ("KILLED", "KILLED-TIMEOUT") for v in rerun_verdicts):'
 
 echo "=== enumerate_decision_mutants r2 (CON-162 n1 n2): pass=$pass fail=$fail ==="
 [ "$fail" = 0 ]

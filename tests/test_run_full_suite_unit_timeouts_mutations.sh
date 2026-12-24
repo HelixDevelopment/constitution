@@ -46,6 +46,8 @@ mutants=(
   'UT16 the cap check accepts less than the cap (rejects exactly 14400) (reviewer RN2)|killed| or int(c[1]) > UNIT_TIMEOUT_MAX:|||  or int(c[1]) >= UNIT_TIMEOUT_MAX:'
   'UT17 the NOTE prints the minimum instead of the maximum (reviewer RN3)|killed|maximum {max(unit_tmo.values())} s|||maximum {min(unit_tmo.values())} s'
   'UT18 the Go half of the 2x default is removed (reviewer RN4)|killed|        if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")|||        if u["path"].endswith("run_all.sh")'
+  'UT19 (B8) a runall-members default member row is refused like any member|killed|            if c is not None and c[1] == "runall" and c[4] == "runall-members":|||            if False:'
+  'UT20 (B8) every default member row is accepted (even of a plain run_all)|killed|            if c is not None and c[1] == "runall" and c[4] == "runall-members":|||            if True:'
   'UT0 no-op: a comment appended to the engine (must NOT be killed)|survives|    return max(t, table.get(u["path"], 0))|||    return max(t, table.get(u["path"], 0))  # no-op'
 )
 

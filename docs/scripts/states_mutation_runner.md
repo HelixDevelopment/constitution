@@ -47,6 +47,8 @@ python3 -I scripts/workable-items/mutation/states_mutation_runner.py --keep   # 
 
 Exit `0` only when the control passes and **every** mutant is killed.
 
+Exit `77` (last line `SKIP reason=topology_unsupported`) when the control fails *only* because the Go module cache of the host lacks a dependency (`go-sqlite3`) while `GOPROXY=off` (`[setup failed]` + `module lookup disabled by GOPROXY=off`). A broken source (`[build failed]`, compiler diagnostics) is never skipped: it stays exit `2`. Regression: `scripts/workable-items/mutation/test_states_runner_skip.py`.
+
 ## Edge cases
 
 **A stale mutant is a runner failure, never a silent skip.** When a mutant's anchor text is absent or
