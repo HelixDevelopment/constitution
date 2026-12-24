@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 35
-**Last modified:** 2026-12-22T15:00:00Z
+**Revision:** 37
+**Last modified:** 2026-12-23T23:14:06Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1615,6 +1615,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_skill_activation](test_skill_activation.md)
 - [test_static_badges](test_static_badges.md)
 - [test_status_summary_archive](test_status_summary_archive.md)
+- [test_skip_t119_t116_mutation](test_skip_t119_t116_mutation.md)
 - [test_sweep_review_record_subclauses_red](test_sweep_review_record_subclauses_red.md)
 - [test_tier_route_failclosed](test_tier_route_failclosed.md)
 - [test_tier_routing_red](test_tier_routing_red.md)
