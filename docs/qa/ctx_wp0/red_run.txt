@@ -1,0 +1,97 @@
+FAIL U1-exit (want '0' got '2')
+FAIL U1-input (want '60' got '')
+FAIL U1-cache_creation (want '100' got '')
+FAIL U1-cache_read (want '300' got '')
+FAIL U1-output (want '21' got '')
+FAIL U1-turns (want '3' got '')
+FAIL U1-model (want 'm-test' got '')
+FAIL U1-cli (want '9.9.9' got '')
+PASS U2-no-usage-exit2
+PASS U2-no-record-written
+PASS U3-missing-field-exit2
+FAIL U4-explicit-zero-exit0 (want '0' got '2')
+FAIL U4-turns (want '1' got '')
+PASS U5-absent-transcript-exit2
+grep: /home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/u1.json: No such file or directory
+PASS U6-no-content-in-record
+FAIL U7-identical-record
+FAIL U8-transcript-sha (want '6a81ba958272653e802a623ad05ac599ceba23bedb0c47280d43daf3c6e05825' got '')
+FAIL F1-exit (want '0' got '2')
+FAIL F1-claude-bytes (want '4015' got '')
+FAIL F1-claude-tokens (want '1004' got '')
+FAIL F1-constitution-tokens (want '500' got '')
+FAIL F2-absent-not-zero (want 'absent' got '')
+FAIL F2-absent-no-bytes (want 'null' got '')
+FAIL F2-absent-skills (want 'absent' got '')
+FAIL F3-import-listed (want '800' got '')
+FAIL F4-total-present-only (want '6415' got '')
+FAIL F4-total-tokens (want '1604' got '')
+FAIL F4-total-with-imports (want '7215' got '')
+FAIL F5-tokenizer-label (want 'bytes/4 (ceil), estimate not a model tokenizer' got '')
+FAIL F5-real-tokenizer-field-present
+FAIL F6-control-positive (want 'true' got '')
+FAIL F6-control-negative (want 'true' got '')
+FAIL F7-three-runs (want '3' got '')
+FAIL F7-identical (want 'true' got '')
+grep: /home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/f1.json: No such file or directory
+PASS F8-no-absolute-path
+grep: /home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/f1.json: No such file or directory
+PASS F8-no-content
+FAIL F9-record-byte-identical
+PASS F10-bad-root-exit2
+PASS F11-nothing-measured-exit2
+FAIL C1-real-corpus-frozen (want '0' got '2')
+tests/context/test_session_usage.sh: line 78: /mnt/DATA7TB/helix-work/wt-ctx-wp0/config/context/probe_corpus.sha256: No such file or directory
+PASS C1-hash-matches
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));d["probes"].append(dict(d["probes"][0]));json.dump(d,open(sys.argv[2],"w"))
+                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp0/config/context/probe_corpus.json'
+FAIL C2-duplicate-id-exit1 (want '1' got '2')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));d["probes"]=d["probes"][:23];json.dump(d,open(sys.argv[2],"w"))
+                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp0/config/context/probe_corpus.json'
+FAIL C3-under-24-exit1 (want '1' got '2')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));del d["probes"][0]["oracle"];json.dump(d,open(sys.argv[2],"w"))
+                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp0/config/context/probe_corpus.json'
+FAIL C4-missing-oracle-exit1 (want '1' got '2')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));d["probes"][0]["oracle"]["source"]="model_statement";json.dump(d,open(sys.argv[2],"w"))
+                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp0/config/context/probe_corpus.json'
+FAIL C5-model-statement-oracle-exit1 (want '1' got '2')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));d["probes"][0]["prompt"]+=" x";json.dump(d,open(sys.argv[2],"w"))
+                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp0/config/context/probe_corpus.json'
+FAIL C6-edited-corpus-breaks-freeze-exit1 (want '1' got '2')
+PASS C7-unreadable-exit2
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));print(sorted({p["kind"] for p in d["probes"]}))
+                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp0/config/context/probe_corpus.json'
+FAIL C8-classes (want '['l0-rule', 'on-demand', 'trap']' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));d["cache_read"]=60;json.dump(d,open(sys.argv[2],"w"))
+                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/a.json'
+FAIL M1-exit (want '0' got '2')
+FAIL M1-cache-read-delta (want '-240' got '')
+FAIL M1-separate-fields (want '0' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));d["model"]="other";json.dump(d,open(sys.argv[2],"w"))
+                                ~~~~^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/a.json'
+FAIL M2-model-mismatch-exit1 (want '1' got '2')
+RESULT pass=11 fail=41

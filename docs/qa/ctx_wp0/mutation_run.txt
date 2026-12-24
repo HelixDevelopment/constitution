@@ -1,0 +1,15 @@
+CONTROL clean copy passes
+KILLED   count-cache-read-as-zero
+KILLED   zero-fill-missing-field
+KILLED   accept-no-usage
+KILLED   double-count-repeated-id
+KILLED   floor-token-estimate
+KILLED   absent-reported-as-zero-bytes
+KILLED   drop-controls-from-record
+KILLED   ignore-imports
+KILLED   accept-duplicate-probe-id
+KILLED   ignore-freeze-mismatch
+KILLED   allow-model-statement-oracle
+KILLED   compare-ignores-arm-mismatch
+KILLED   compare-drops-separate-fields
+RESULT killed=13 survived=0

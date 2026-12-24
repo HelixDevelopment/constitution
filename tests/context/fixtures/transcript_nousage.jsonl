@@ -1,0 +1,2 @@
+{"type": "assistant", "version": "9.9.9", "message": {"id": "msg_a", "model": "m-test", "content": [{"type": "text", "text": "SECRET-CONTENT-MARKER"}]}}
+{"type": "user", "message": {"content": "x"}}
