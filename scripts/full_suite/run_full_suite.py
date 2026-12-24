@@ -3860,6 +3860,7 @@ def apply_heavy_rotation(units, n, cursor_path=None):
     return [u["id"] for u in picked], nxt, pool
 
 
+# host-limit: constant the digit pattern of the shard-count line format; a text grammar, not a host limit
 SHARDS_LINE = re.compile(r"^# fastcycle-shards: ([1-9][0-9]?)$")
 
 
@@ -3870,6 +3871,7 @@ def shard_count(root, path):
     aggregate back on one timer, which is the failure sharding exists to prevent."""
     try:
         with open(os.path.join(root, path)) as fh:  # io: not-gov (a run_all script's own shard-count line)
+            # host-limit: constant the shard-count line is read from the first 60 lines of the script, a text-format window, not a host limit
             head = [next(fh, "") for _ in range(60)]
     except OSError:
         return 0
@@ -3878,6 +3880,7 @@ def shard_count(root, path):
         return 0
     m = SHARDS_LINE.match(hits[0])
     if len(hits) != 1 or not m or int(m.group(1)) < 2:
+        # host-limit: constant exit code 3 and the quoted text of a refusal message, not host limits
         raise Fatal(3, f"{path}: malformed or repeated `# fastcycle-shards: N` line (want one, N 2..99): {hits[:2]}")
     return int(m.group(1))
 

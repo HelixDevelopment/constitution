@@ -12,6 +12,7 @@ T=$(mktemp -d) || { echo "cannot make temp dir" >&2; exit 2; }
 trap 'rm -rf "${T:?}"' EXIT
 mkdir -p "$T/tests"
 i=1
+# host-limit: test-fixture 31 generated fixture tests, enough to give every one of three shards several tests
 while [ "$i" -le 31 ]; do printf '#!/bin/sh\nexit 0\n' >"$T/tests/test_s$i.sh"; i=$((i + 1)); done
 printf '#!/bin/sh\n# fastcycle-own-unit: has its own manifest row\nexit 1\n' >"$T/tests/test_own.sh"
 printf '#!/bin/sh\n# fastcycle-own-unit:\nexit 0\n' >"$T/tests/test_badown.sh"   # empty reason: not a skip marker, runs
