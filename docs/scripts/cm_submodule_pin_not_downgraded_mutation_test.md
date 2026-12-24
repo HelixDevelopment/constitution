@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T05:09:00Z |
+| Last modified | 2026-12-24T08:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -15,6 +15,7 @@
   - [The date-skew rule](#the-date-skew-rule)
 - [Prerequisites](#prerequisites)
 - [Usage examples](#usage-examples)
+- [Sharding (MUT_SHARD) and run time](#sharding-mut_shard-and-run-time)
 - [Exit-code contract](#exit-code-contract)
 - [What a FAIL means, and the top three causes](#what-a-fail-means-and-the-top-three-causes)
 - [Related scripts](#related-scripts)
@@ -74,8 +75,32 @@ cross-check), `mktemp -d`. Clears the caller's repository-locating git variables
 ```bash
 bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
 MUT_JOBS=6 bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_shard_1of6.sh          # 1/6 of the mutants (the full-suite rows)
+MUT_SHARD=2/6 bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
 MUT_ONLY='^K0' bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh   # diagnosis only
 ```
+
+## Sharding (MUT_SHARD) and run time
+
+One process classifies about 576 mutants, each of about 200 gate runs (a gate run is process-creation bound: about 300
+`execve`, 18 of them `git`), and measured runs of the un-sharded proof did not finish: 14400 s with 3 jobs (rc 124), and a run
+with 8 jobs was stopped at 15100 s with 498 mutants launched (projection: roughly 4 to 8 h depending on load). The runner's maximum
+per unit is 14400 s, so the proof is split into six shards, `MUT_SHARD=k/6`, run by the wrappers
+`cm_submodule_pin_not_downgraded_mutation_shard_<k>of6.sh`. Every shard runs Part 1 and Part 3 in full (about 5 to 6 minutes of Part 1)
+and 1/6 of Part 2. A mutant runs in the shard of the root of its connected group, so no cross-mutant check is split:
+the dynamic lints judge the rows a shard owns and refuse a row split over shards. The partition is proved without running a mutant by
+`tests/gates/test_pin_mutation_shards.sh` and `cm_submodule_pin_not_downgraded_shards.py check 6` (578 names, 351 groups, per shard
+118, 100, 93, 93, 95, 79). `MUT_SHARD` and `MUT_ONLY` are exclusive. An unset `MUT_SHARD` is the whole proof in one process (not run by
+the full suite). Measured: shard 1 (118 of 578 names, the largest) took 7009 s with 8 jobs at host load 8 to 33 (rc 0); shards 2 to 6 are NOT
+measured, their rows in `config/full_suite_unit_timeouts.tsv` are proportional estimates and say so (evidence:
+`docs/qa/slow_mutation_tests_2026_12_24/shard_runs.txt`). The 3600 s per shard target is missed: about 56 s per name needs about 12
+shards for it (`N` is a parameter; open item). The earlier projection "4 h" in the code comment was wrong; one process for all
+names would be 9 h or more (extrapolated).
+
+**Scratch volume.** Part 2 writes and deletes many small git repositories. Measured on this host with the same 9 jobs, 3 at a time:
+1932 s with `TMPDIR` on the rotating work volume (busier host) against 713 s on tmpfs. A RAM-backed or SSD `TMPDIR` is a cheap
+speed-up (about 128 MiB per job, deleted when its result is written); it does not change any verdict. The runner's own per-unit
+scratch follows `FULL_SUITE_TMPDIR`, else `TMPDIR`.
 
 ## Exit-code contract
 
@@ -106,5 +131,5 @@ and `inconclusive` is re-run.
 
 ## Last verified
 
-2026-12-05T05:09:00Z — read directly from
+2026-12-24: sharding added (see above; shard timings in the evidence directory). Earlier text 2026-12-05T05:09:00Z — read directly from
 `scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh` (lines 1–30 and the tail). Not executed here.
