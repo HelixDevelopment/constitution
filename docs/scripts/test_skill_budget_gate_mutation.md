@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 1 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T22:10:00Z |
+| Last modified | 2026-12-24T21:29:34Z |
 | Status | active |
 
 ## Table of contents
@@ -45,4 +45,4 @@ directory, either budget limit ignored), the control needle, and four edits of t
 [test_skill_budget_gate](test_skill_budget_gate.md).
 
 ## Last verified
-2026-12-24: 16 of 16 killed, 1 confirmation (`docs/qa/ctx_wp7/mutation_run.txt`).
+2026-12-24: 16 of 16 killed, 1 confirmation (`docs/qa/ctx_wp7/mutation_run.txt`). Round 2: 32 killed, 0 survived, 1 confirmation (`docs/qa/ctx_wp7/mutation_run_r2.txt`), adding the review's survivors (name bytes, description length, wrong key, default limits x10, count cap, needle byte checks) and the new BLIND paths.

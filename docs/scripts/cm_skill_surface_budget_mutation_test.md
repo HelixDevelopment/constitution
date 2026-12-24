@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 1 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T22:10:00Z |
+| Last modified | 2026-12-24T21:29:34Z |
 | Status | active |
 
 ## Table of contents
@@ -18,7 +18,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Paired §1.1 test of [cm_skill_surface_budget](cm_skill_surface_budget.md): six verdict cases on scratch projects, then four
+Paired §1.1 test of [cm_skill_surface_budget](cm_skill_surface_budget.md): seven verdict cases on scratch projects, then five
 mutants of the wrapper, each of which must change at least one verdict.
 
 ## Prerequisites
@@ -40,4 +40,4 @@ The mutants map FAIL to PASS, an absent directory to PASS, ignore `HELIX_SKILL_S
 [cm_skill_surface_budget](cm_skill_surface_budget.md).
 
 ## Last verified
-2026-12-24: 6 cases pass, 4 of 4 mutants killed (`docs/qa/ctx_wp7/gate_wrapper_mutation_run.txt`).
+2026-12-24: 6 cases pass, 4 of 4 mutants killed (`docs/qa/ctx_wp7/gate_wrapper_mutation_run.txt`). Round 2: 7 cases pass (unsearchable `.claude` is BLIND), 5 of 5 mutants killed (`docs/qa/ctx_wp7/gate_wrapper_mutation_run_r2.txt`).

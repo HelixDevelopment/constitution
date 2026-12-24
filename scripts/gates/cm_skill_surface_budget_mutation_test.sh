@@ -22,6 +22,10 @@ want "no .claude/skills -> SKIP (never PASS)" 3 "$GATE" "$T/none" X=1
 want "no .claude/skills, required -> BLIND" 2 "$GATE" "$T/none" HELIX_SKILL_SURFACE_REQUIRED=1
 printf 'x' > "$T/filepath.f"; mkdir -p "$T/isfile/.claude"; : > "$T/isfile/.claude/skills"
 want "skills path is a file -> BLIND" 2 "$GATE" "$T/isfile" X=1
+if [ "$(id -u)" != 0 ]; then
+  mkdir -p "$T/noaccess/.claude/skills"; chmod 000 "$T/noaccess/.claude"
+  want "unsearchable .claude -> BLIND (cannot see is not absent)" 2 "$GATE" "$T/noaccess" X=1
+fi
 want "engine missing -> BLIND" 2 "$GATE" "$T/good" CM_SKILL_SURFACE_ENGINE="$T/absent.sh"
 # mutants of the wrapper
 mutant() { # name old new  -> runs the discriminating cases against the mutated copy
@@ -39,11 +43,13 @@ PY
   bash "$g" "$T/none" >/dev/null 2>&1; rc=$?; [ "$rc" = 3 ] || bad=1
   env HELIX_SKILL_SURFACE_REQUIRED=1 bash "$g" "$T/none" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   bash "$g" "$T/isfile" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
+  if [ "$(id -u)" != 0 ]; then bash "$g" "$T/noaccess" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1; fi
   unset CM_SKILL_SURFACE_ENGINE
   if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
 mutant fail-mapped-to-pass "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant absent-dir-is-pass "printf 'VERDICT\\tSKIP\\n'; exit 3" "printf 'VERDICT\\tPASS\\n'; exit 0"
 mutant required-flag-ignored '[ "${HELIX_SKILL_SURFACE_REQUIRED:-0}" != "1" ]' 'true'
+mutant unsearchable-claude-treated-as-absent '[ ! -r "$ROOT/.claude" ] || [ ! -x "$ROOT/.claude" ]' 'false'
 mutant blind-mapped-to-pass "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

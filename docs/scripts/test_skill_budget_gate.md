@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 1 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T22:10:00Z |
+| Last modified | 2026-12-24T21:29:34Z |
 | Status | active |
 
 ## Table of contents
@@ -44,4 +44,4 @@ Each check prints `PASS`/`FAIL`; the exit status is non-zero when any check fail
 [test_skill_budget_gate_mutation](test_skill_budget_gate_mutation.md), [skill_budget_gate](skill_budget_gate.md).
 
 ## Last verified
-2026-12-24: 27 checks pass.
+2026-12-24: 27 checks pass. Round 2 (PR #140 review): 49 checks pass (exact bytes with five skills, both default-limit boundaries, non-numeric limits, block scalars, unsearchable subdirectory, byte units, fragment matcher); RED run in docs/qa/ctx_wp7/red_run_r2.txt.

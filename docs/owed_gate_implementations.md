@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 37 |
 | Created | 2026-08-20 |
-| Last modified | 2026-12-24T22:10:00Z |
+| Last modified | 2026-12-24T21:29:34Z |
 | Status | active |
 
 ## Table of contents
@@ -1897,6 +1897,12 @@ assertions pass — that stays the hook test's own execution (§11.4.115(F)).
 ## R22 (2026-12-18, triage group 6) — four names formerly under OWED-GATE-192 retired
 
 `CM-EXPORTED-DOC-VISUALLY-VALIDATED`, `CM-README-DOC-ENTRYPOINT-COMPLETE`, `CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO` and `CM-WORKABLE-ITEMS-MD-DB-IN-SYNC` each have a declaring script in `scripts/gates/` plus a paired mutation test; their `OWED-GATE-192` rows were removed from `scripts/gates/gate_ledger_deferrals.tsv`. The first two are slow and are bound to the on-demand registry `config/constitution_rules_sweep_ondemand.tsv` (run with `scripts/verify-all-constitution-rules.sh --registry config/constitution_rules_sweep_ondemand.tsv`; operator decision 2026-12-18), so each still has a running seam. `CM-REOPENS-DOC-EXISTS-WHEN-COUNT-GT-ZERO` currently FAILs on a live data defect (CON-651 has reopen history and no `Reopens.md`): UNFILED - owed (CON-651 Reopens.md). The OWED-GATE-192 count in this document's heading is not re-derived by this change.
+
+**Owed after review of PR #140 (round 2), tracked under placeholder `CON-PENDING-CTXOPT-WP7-SEAM` (no real item id exists yet; the id is a placeholder and no gate name is invented):**
+(1) a running seam for the gate: it is in `config/constitution_rules_sweep_unregistered.tsv` (`needs-runtime-topology`) and no default sweep calls it, so it only runs when a consumer project wires `.claude/skills` and calls `scripts/gates/cm_skill_surface_budget.sh` itself; a consumer-side seam, or an on-demand registry row once the sweep runner's handling of a SKIP (3) verdict is confirmed, is owed;
+(2) the plan step "compare the counted list with a session's own list" and the plan step "count the plugin skills a session adds" were not done (no model call, no session started; the plugin skill count is UNKNOWN);
+(3) the plan's change to `skill-manifest.default.yaml` was NOT made by this PR;
+(4) nothing applies `scripts/skill_activation/settings.session-init.fragment.json` to a project's `.claude/settings.json`.
 
 
 ## R28 (2026-12-24, context-efficiency WP7) — `CM-SKILL-SURFACE-BUDGET` retired from OWED-GATE-192

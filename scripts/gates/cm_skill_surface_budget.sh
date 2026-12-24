@@ -19,6 +19,10 @@ G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENGINE="${CM_SKILL_SURFACE_ENGINE:-$G/../skill_activation/skill_budget_gate.sh}"
 ROOT="${1:-$(cd "$G/../.." && pwd)}"
 [ -r "$ENGINE" ] || { echo "CM-SKILL-SURFACE-BUDGET: engine not readable: $ENGINE" >&2; printf 'VERDICT\tBLIND\n'; exit 2; }
+if [ -d "$ROOT" ] && [ -e "$ROOT/.claude" ] && { [ ! -r "$ROOT/.claude" ] || [ ! -x "$ROOT/.claude" ]; }; then
+  echo "CM-SKILL-SURFACE-BUDGET: cannot search $ROOT/.claude — the skill surface cannot be seen (BLIND, not SKIP)" >&2
+  printf 'VERDICT\tBLIND\n'; exit 2
+fi
 if [ -d "$ROOT" ] && [ ! -e "$ROOT/.claude/skills" ] && [ ! -L "$ROOT/.claude/skills" ] && [ "${HELIX_SKILL_SURFACE_REQUIRED:-0}" != "1" ]; then
   echo "CM-SKILL-SURFACE-BUDGET: no $ROOT/.claude/skills — no project skill surface is wired, nothing to budget (SKIP, not PASS)"
   printf 'VERDICT\tSKIP\n'; exit 3

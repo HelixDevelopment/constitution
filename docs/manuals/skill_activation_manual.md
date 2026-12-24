@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-24T22:10:00Z |
+| Last modified | 2026-12-24T21:29:34Z |
 | Status | active. Reference manual for the dynamic skill-activation engine (§11.4.272). |
 
 ## Table of contents
@@ -53,7 +53,7 @@ source, so it stays listed and re-activatable.
 | `skill_activation_lib.sh` | The library every other piece sources: paths, session identity, manifest parsing, claims, pool discovery, prune policy. |
 | `resolve_engine.sh` | Locates the engine on hosts **with** or **without** the constitution submodule; exits 3 when it cannot. |
 | `skill-activate-wrapper.sh` | Thin wrapper that resolves the engine first and then execs the CLI. |
-| `skill_budget_gate.sh` | The `CM-SKILL-SURFACE-BUDGET` gate: budgets both render modes. Exit 0 PASS, 1 FAIL, 2 BLIND (cannot see `.claude/skills`, or its counter failed its control needle). |
+| `skill_budget_gate.sh` | The `CM-SKILL-SURFACE-BUDGET` gate: budgets both render modes. Exit 0 PASS, 1 FAIL, 2 BLIND (cannot see `.claude/skills` or a skill in it, a limit is not an integer, or its counter failed its control needle). |
 | `skill-manifest.default.yaml` | Shipped default manifest (consumer overrides it). |
 | `test_skill_activation.sh` | The engine's own integration suite, including paired §1.1 mutations. |
 | `README.md` | The subsystem's summary sheet, with the measurements behind the design. |
@@ -263,7 +263,7 @@ which mode blew the budget and what to do about it. It also prints the root it u
 entries that are not active, and a `NOT COUNTED` line: plugin, user-scope and built-in skills are not counted.
 A missing, unreadable or non-directory `.claude/skills` is BLIND (exit 2), never `0` and PASS. The wrapper
 `scripts/gates/cm_skill_surface_budget.sh` maps an absent directory to SKIP (3). To start each session with only the
-declared core active, merge `scripts/skill_activation/settings.session-init.fragment.json` into the project's own
+declared core active, merge `scripts/skill_activation/settings.session-init.fragment.json` (matcher `startup`, so resume, clear and compact do not re-run it and prune skills activated since) into the project's own
 `.claude/settings.json` (never the user-scope file). Byte accounting per skill is
 `len(name)+3` for name-only and `len(name)+len(description)+5` for name+description. Exit 0 PASS,
 1 FAIL, 2 BLIND.

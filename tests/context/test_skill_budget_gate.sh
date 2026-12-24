@@ -115,5 +115,74 @@ print("fragment ok")
 PY
 chk "$?" 0 "T13 settings fragment is valid and wires session-init to a real script"
 
+# ---- round-2 additions (review F2, F3, F5, F9): exact bytes, boundaries, unmeasurable inputs ----
+rep(){ head -c "$1" /dev/zero | tr '\0' "${2:-x}"; }   # N copies of one ASCII character
+mkd(){ mkdir -p "$1/$2"; printf -- '---\nname: %s\ndescription: %s\n---\nbody\n' "$2" "$3" > "$1/$2/SKILL.md"; }
+bn(){ sed -n 's/^  render name-only  *: \([0-9]*\) B.*/\1/p' "$T/out" | head -1; }
+bd(){ sed -n 's/^  render name+description  *: \([0-9]*\) B.*/\1/p' "$T/out" | head -1; }
+
+# T14 exact bytes, five skills: name-only = sum(len+3); name+desc = sum(len(name)+len(desc)+5)
+P="$T/p14/.claude/skills"; mkdir -p "$P"
+mkd "$P" s1 "aaaa"; mkd "$P" s22 "bbbbbbbb"; mkd "$P" s333 "c"; mkd "$P" s4444 "dd"; mkd "$P" s55555 "eeeeeeeeeeeeeeee"
+chk "$(run "$T/p14")" 0 "T14 five skills exits 0"
+chk "$(bn)" 35 "T14 name-only bytes are exactly 35"
+chk "$(bd)" 76 "T14 name+description bytes are exactly 76"
+has "$T/out" 'active skills +: 5' "T14 counts all 5 (not capped at 3)"
+has "$T/out" 'longest description +: s55555 \(16 B\)' "T14 names the longest description"
+
+# T15 default description limit boundary (24576): exactly at the limit PASSes, one over FAILs
+mkdir -p "$T/p15a/.claude/skills" "$T/p15b/.claude/skills"
+mkd "$T/p15a/.claude/skills" x "$(rep 24570)"; mkd "$T/p15b/.claude/skills" x "$(rep 24571)"
+chk "$(run "$T/p15a")" 0 "T15 name+description 24576 B (the default limit) exits 0"
+chk "$(bd)" 24576 "T15 reports 24576 B"
+chk "$(run "$T/p15b")" 1 "T15 name+description 24577 B exits 1"
+
+# T16 default name limit boundary (4096): 16 skills of 253-char names = 4096 PASS; one name 1 char longer FAILs
+mkdir -p "$T/p16a/.claude/skills" "$T/p16b/.claude/skills"
+for i in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do n="$(printf 'k%02d' "$i")$(rep 250 y)"; mkd "$T/p16a/.claude/skills" "$n" "d"; mkd "$T/p16b/.claude/skills" "$n" "d"; done
+chk "$(run "$T/p16a")" 0 "T16 name-only 4096 B (the default limit) exits 0"
+chk "$(bn)" 4096 "T16 reports 4096 B"
+mkd "$T/p16b/.claude/skills" "k15$(rep 251 y)" "d"; rm -rf "$T/p16b/.claude/skills/k15$(rep 250 y)"
+chk "$(run "$T/p16b")" 1 "T16 name-only 4097 B exits 1"
+
+# T17 a non-numeric limit is BLIND, not a PASS (names are checked as well)
+HELIX_SKILL_BUDGET_DESC_BYTES=24k "$GATE" "$T/p4" >"$T/out" 2>"$T/err"; chk "$?" 2 "T17 DESC limit 24k exits 2"
+has "$T/err" 'BLIND' "T17 stderr says BLIND"
+HELIX_SKILL_BUDGET_NAME_BYTES=abc "$GATE" "$T/p4" >/dev/null 2>&1; chk "$?" 2 "T17 NAME limit abc exits 2"
+HELIX_SKILL_BUDGET_NAME_BYTES= HELIX_SKILL_BUDGET_DESC_BYTES=-5 "$GATE" "$T/p4" >/dev/null 2>&1; chk "$?" 2 "T17 negative limit exits 2"
+
+# T18 YAML block scalars are measured, not counted as 2 characters
+mkdir -p "$T/p18/.claude/skills/f" "$T/p18/.claude/skills/l" "$T/p18/.claude/skills/s"
+printf -- '---\nname: f\ndescription: >-\n  alpha beta\n  gamma\n---\n' > "$T/p18/.claude/skills/f/SKILL.md"
+printf -- '---\nname: l\ndescription: |\n  alpha\n  beta\n---\n' > "$T/p18/.claude/skills/l/SKILL.md"
+printf -- '---\nname: s\ndescription: >\n  %s\nother: 1\n---\n' "$(rep 30000)" > "$T/p18/.claude/skills/s/SKILL.md"
+chk "$(run "$T/p18")" 1 "T18 a 30000-char folded description fails the default budget"
+has "$T/out" 'longest description +: s \(30000 B\)' "T18 folded long description measured as 30000"
+# f: folded, strip -> "alpha beta gamma" = 16 ; l: literal, clip -> "alpha\nbeta\n" = 11
+mkdir -p "$T/p18b/.claude/skills"; cp -r "$T/p18/.claude/skills/f" "$T/p18/.claude/skills/l" "$T/p18b/.claude/skills/"
+chk "$(run "$T/p18b")" 0 "T18 two small block scalars exit 0"
+chk "$(bd)" $((1+16+5 + 1+10+5)) "T18 block scalar bytes exact (folded 16, literal 10)"
+
+# T19 an unreadable skill SUBDIRECTORY is BLIND, not "not active"
+if [ "$(id -u)" != 0 ]; then
+  mkdir -p "$T/p19/.claude/skills"; mkskill "$T/p19/.claude/skills" a; mkskill "$T/p19/.claude/skills" b
+  chmod 000 "$T/p19/.claude/skills/b"
+  chk "$(run "$T/p19")" 2 "T19 unsearchable skill subdirectory exits 2"
+  chmod 755 "$T/p19/.claude/skills/b"
+fi
+
+# T20 byte counts are bytes: 10 Cyrillic letters are 20 bytes whatever the caller's locale
+mkd "$T/p20/.claude/skills" c "$(printf 'абвгдежзик')" 2>/dev/null || { mkdir -p "$T/p20/.claude/skills"; mkd "$T/p20/.claude/skills" c "$(printf 'абвгдежзик')"; }
+LC_ALL=C.UTF-8 "$GATE" "$T/p20" >"$T/out" 2>&1; chk "$(bd)" $((1+20+5)) "T20 10 Cyrillic letters count as 20 bytes under UTF-8"
+
+# T21 the session-init fragment fires on startup only (resume/clear/compact would prune activated skills)
+python3 -I - "$FRAG" >"$T/m.out" 2>&1 <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]))
+assert d["hooks"]["SessionStart"][0].get("matcher")=="startup", "matcher"
+print("matcher ok")
+PY
+chk "$?" 0 "T21 fragment has matcher startup"
+
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

@@ -54,10 +54,33 @@ mut needle-catches-link-blind-counter '    [ -e "$e" ] || [ -L "$e" ] || continu
     [ -L "$e" ] && continue'
 "$T/needle-catches-link-blind-counter/skill_budget_gate.sh" "$T/real" >/dev/null 2>&1; rc=$?
 if [ "$rc" = 2 ]; then echo "KILLED   needle-fires-on-real-dirs (rc=2 BLIND)"; killed=$((killed+1)); else echo "SURVIVED needle-fires-on-real-dirs (rc=$rc)"; survived=$((survived+1)); fi
-mut control-needle-removed '[ "$_pos" = "1" ] && [ "$_neg" = "0" ] || blind' ': || blind' '    [ -e "$e" ] || [ -L "$e" ] || continue' '    [ -e "$e" ] || [ -L "$e" ] || continue
+mut control-needle-removed '[ "$_pos" = "2" ] && [ "$_pn" = "15" ] && [ "$_pd" = "38" ] && [ "$_neg" = "0" ] && [ "$_nn" = "0" ] && [ "$_nd" = "0" ] \' ': \' '    [ -e "$e" ] || [ -L "$e" ] || continue' '    [ -e "$e" ] || [ -L "$e" ] || continue
     [ -L "$e" ] && continue'
 "$T/control-needle-removed/skill_budget_gate.sh" "$T/real" >/dev/null 2>&1; rc=$?
 if [ "$rc" = 0 ]; then echo "CONFIRMED needle-is-the-catching-layer (rc=0 without it)"; else echo "SURVIVED needle-is-the-catching-layer (rc=$rc)"; survived=$((survived+1)); fi
+# round-2 mutants (review F2/F3): each of these survived or was unguarded in round 1
+mut name-bytes-not-summed '    C_BNAME=$((C_BNAME + ${#nm} + 3))' '    C_BNAME=$((${#nm} + 3))'
+mut desc-length-dropped '    C_BDESC=$((C_BDESC + ${#nm} + ${#dsc} + 5))' '    C_BDESC=$((C_BDESC + ${#nm} + 5))'
+mut wrong-key-read "/^description:/ && !seen" "/^descriptio:/ && !seen"
+mut default-desc-limit-x10 'LIM_DESC="${HELIX_SKILL_BUDGET_DESC_BYTES:-24576}"' 'LIM_DESC="${HELIX_SKILL_BUDGET_DESC_BYTES:-245760}"'
+mut default-name-limit-x10 'LIM_NAME="${HELIX_SKILL_BUDGET_NAME_BYTES:-4096}"' 'LIM_NAME="${HELIX_SKILL_BUDGET_NAME_BYTES:-40960}"'
+mut count-capped-at-3 '    C_ACTIVE=$((C_ACTIVE+1))' '    [ $C_ACTIVE -lt 3 ] && C_ACTIVE=$((C_ACTIVE+1))'
+mut nonnumeric-desc-limit-accepted "case \"\$LIM_DESC\" in ''|*[!0-9]*)" "case \"\$LIM_DESC\" in ''|ZZZZ)"
+mut nonnumeric-name-limit-accepted "case \"\$LIM_NAME\" in ''|*[!0-9]*)" "case \"\$LIM_NAME\" in ''|ZZZZ)"
+mut block-scalar-unread 'if (v ~ /^[>|][-+0-9]*[ \t]*$/) {' 'if (0) {'
+mut unsearchable-subdir-ignored '    if [ -d "$e" ] && { [ ! -r "$e" ] || [ ! -x "$e" ]; }; then return 2; fi' '    :'
+mut bytes-become-characters '  local LC_ALL=C   # ${#x} then counts BYTES, which is what the report says' '  :'
+# the needle's byte checks (round 2): a counter that is off by one in the name bytes, or that leaves residue in the
+# description bytes of an empty directory, must be caught by the needle on a project whose own answer would pass.
+mut needle-catches-name-bytes-off-by-one '    C_BNAME=$((C_BNAME + ${#nm} + 3))' '    C_BNAME=$((C_BNAME + ${#nm} + 2))'
+"$T/needle-catches-name-bytes-off-by-one/skill_budget_gate.sh" "$T/real" >/dev/null 2>&1; rc=$?
+if [ "$rc" = 2 ]; then echo "KILLED   needle-fires-on-name-byte-error (rc=2 BLIND)"; killed=$((killed+1)); else echo "SURVIVED needle-fires-on-name-byte-error (rc=$rc)"; survived=$((survived+1)); fi
+mut needle-catches-residue-in-empty-dir '  C_FOUND=0; C_ACTIVE=0; C_NOTACTIVE=0; C_BNAME=0; C_BDESC=0;' '  C_FOUND=0; C_ACTIVE=0; C_NOTACTIVE=0; C_BNAME=0; C_BDESC=0; [ -z "$(ls -A "$d" 2>/dev/null)" ] && C_BDESC=7;'
+"$T/needle-catches-residue-in-empty-dir/skill_budget_gate.sh" "$T/real" >/dev/null 2>&1; rc=$?
+if [ "$rc" = 2 ]; then echo "KILLED   needle-fires-on-empty-dir-residue (rc=2 BLIND)"; killed=$((killed+1)); else echo "SURVIVED needle-fires-on-empty-dir-residue (rc=$rc)"; survived=$((survived+1)); fi
+# fragment matcher removed
+sed '/"matcher": "startup",/d' "$SRC/settings.session-init.fragment.json" > "$T/fragment-no-matcher.json"
+if FRAG="$T/fragment-no-matcher.json" GATE="$T/clean/skill_budget_gate.sh" nice -n 15 bash "$HERE/test_skill_budget_gate.sh" >"$T/fnm.out" 2>&1; then echo "SURVIVED fragment-no-matcher"; survived=$((survived+1)); else echo "KILLED   fragment-no-matcher"; killed=$((killed+1)); fi
 # settings fragment mutants (the test reads FRAG)
 for m in 'session-init:session-start' 'SessionStart:PreToolUse' 'skill_activate.sh:skill_activat.sh' ; do
   old="${m%%:*}"; new="${m#*:}"; nm="fragment-${old}-to-${new}"

@@ -1,8 +1,9 @@
 {
-  "_comment": "Fragment, not applied by anything in this repository. A consuming project merges it into its OWN .claude/settings.json (never the user-scope file) so each session starts with only the declared core skills active (§11.4.272). The WP4 settings fragment of the context-efficiency plan takes the same entry. The path assumes the constitution is vendored at <project>/constitution.",
+  "_comment": "Fragment, not applied by anything in this repository. A consuming project merges it into its OWN .claude/settings.json (never the user-scope file) so each fresh session (matcher startup: not resume, clear or compact, which would prune skills activated since) starts with only the declared core skills active (§11.4.272). The WP4 settings fragment of the context-efficiency plan takes the same entry. The path assumes the constitution is vendored at <project>/constitution.",
   "hooks": {
     "SessionStart": [
       {
+        "matcher": "startup",
         "hooks": [
           {
             "type": "command",

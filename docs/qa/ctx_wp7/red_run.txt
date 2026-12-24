@@ -6,7 +6,7 @@
   PASS  T4 three links exits 0 (got 0)
   FAIL  T4 reports 3 entries found (pattern 'entries found +: 3' absent)
   PASS  T4 reports 3 active skills
-  FAIL  T4 reports the root it used (pattern 'root +: /home/milosvasic/.cache/claude-tmp/tmp.yrNOUrFprj/p4' absent)
+  FAIL  T4 reports the root it used (pattern 'root +: <scratch>/p4' absent)
   PASS  T5 three directories exits 0 (got 0)
   PASS  T5 reports 3 active skills
   PASS  T6 dangling link exits 0 (got 0)

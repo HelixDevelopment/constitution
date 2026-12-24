@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
 **Revision:** 41
-**Last modified:** 2026-12-24T22:10:00Z
+**Last modified:** 2026-12-24T21:29:34Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1890,7 +1890,7 @@ it to a curated section — never edit this block.
 | [`cm_shell_exec_redirection_scoped`](cm_shell_exec_redirection_scoped.md) | The `CM-SHELL-EXEC-REDIRECTION-SCOPED` gate for **§11.4.67(6)**, which the anchor states verbatim: a command-less `exec` *"applies EVERY redirection on its … |
 | [`cm_shell_exec_redirection_scoped_mutation_test`](cm_shell_exec_redirection_scoped_mutation_test.md) | The paired §1.1 mutation test for `cm_shell_exec_redirection_scoped.sh` (`CM-SHELL-EXEC-REDIRECTION-SCOPED`, §11.4.67(6)). |
 | [`cm_skill_surface_budget`](cm_skill_surface_budget.md) | The named gate site of the skill-surface budget (§11.4.272(F)). |
-| [`cm_skill_surface_budget_mutation_test`](cm_skill_surface_budget_mutation_test.md) | Paired §1.1 test of [cm_skill_surface_budget](cm_skill_surface_budget.md): six verdict cases on scratch projects, then four mutants of the wrapper, each of … |
+| [`cm_skill_surface_budget_mutation_test`](cm_skill_surface_budget_mutation_test.md) | Paired §1.1 test of [cm_skill_surface_budget](cm_skill_surface_budget.md): seven verdict cases on scratch projects, then five mutants of the wrapper, each of … |
 | [`cm_status_summary_exists_for_every_status`](cm_status_summary_exists_for_every_status.md) | The `CM-STATUS-SUMMARY-EXISTS-FOR-EVERY-STATUS` gate for **§11.4.56**, which gives every integration `Status.md` a two-audience `Status_Summary.md` companion … |
 | [`cm_status_summary_exists_for_every_status_mutation_test`](cm_status_summary_exists_for_every_status_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_status_summary_exists_for_every_status.sh` (§11.4.56). |
 | [`cm_status_summary_revision_header`](cm_status_summary_revision_header.md) | Every `docs/**/Status_Summary.md` must carry the §11.4.44 revision header — a `**Revision:** <int>` line and a `**Last modified:** <ISO-8601 UTC>` line — … |
