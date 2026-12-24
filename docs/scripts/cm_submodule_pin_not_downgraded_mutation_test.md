@@ -75,7 +75,7 @@ cross-check), `mktemp -d`. Clears the caller's repository-locating git variables
 ```bash
 bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
 MUT_JOBS=6 bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
-bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_shard_1of6.sh          # 1/6 of the mutants (the full-suite rows)
+bash scripts/gates/submodule_pin_not_downgraded_mutation_shard_1of6.sh          # 1/6 of the mutants (the full-suite rows)
 MUT_SHARD=2/6 bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
 MUT_ONLY='^K0' bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh   # diagnosis only
 ```
@@ -86,7 +86,7 @@ One process classifies about 576 mutants, each of about 200 gate runs (a gate ru
 `execve`, 18 of them `git`), and measured runs of the un-sharded proof did not finish: 14400 s with 3 jobs (rc 124), and a run
 with 8 jobs was stopped at 15100 s with 498 mutants launched (one process for all names is an extrapolated 9 h or more; the earlier "4 to 8 h" is withdrawn). The runner's maximum
 per unit is 14400 s, so the proof is split into six shards, `MUT_SHARD=k/6`, run by the wrappers
-`cm_submodule_pin_not_downgraded_mutation_shard_<k>of6.sh`. Every shard runs Part 1 and Part 3 in full (about 5 to 6 minutes of Part 1)
+`submodule_pin_not_downgraded_mutation_shard_<k>of6.sh`. Every shard runs Part 1 and Part 3 in full (about 5 to 6 minutes of Part 1)
 and 1/6 of Part 2. A mutant runs in the shard of the root of its connected group, so no cross-mutant check is split:
 the dynamic lints judge the rows a shard owns and refuse a row split over shards. The partition is proved without running a mutant by
 `tests/gates/test_pin_mutation_shards.sh` and `cm_submodule_pin_not_downgraded_shards.py check 6` (578 names, 351 groups, per shard

@@ -1,4 +1,4 @@
-# cm_submodule_pin_not_downgraded_mutation_shard_6of6.sh — shard 6 of 6 of the pin-not-downgraded mutation proof
+# submodule_pin_not_downgraded_mutation_shard_6of6.sh — shard 6 of 6 of the pin-not-downgraded mutation proof
 
 | Field | Value |
 | --- | --- |
@@ -32,8 +32,8 @@ vector under two dates, fixtures, static lints) and Part 3 (hook end to end) in 
 ## Usage examples
 
 ```bash
-bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_shard_6of6.sh
-MUT_JOBS=4 bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_shard_6of6.sh
+bash scripts/gates/submodule_pin_not_downgraded_mutation_shard_6of6.sh
+MUT_JOBS=4 bash scripts/gates/submodule_pin_not_downgraded_mutation_shard_6of6.sh
 ```
 
 ## Edge cases
@@ -49,7 +49,7 @@ Clears the repository-locating git variables, resolves its own directory and `ex
 
 ## Related scripts
 
-`cm_submodule_pin_not_downgraded_mutation_test.sh`, `cm_submodule_pin_not_downgraded_shard_lib.sh`, `cm_submodule_pin_not_downgraded_shards.py` and the five sibling wrappers.
+`cm_submodule_pin_not_downgraded_mutation_test.sh`, `submodule_pin_not_downgraded_shard_lib.sh`, `cm_submodule_pin_not_downgraded_shards.py` and the five sibling wrappers.
 
 ## Last verified
 

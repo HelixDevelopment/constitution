@@ -50,7 +50,7 @@ for the check by the bash library (one bash process) so a drift between the two 
 
 ## Related scripts
 
-`cm_submodule_pin_not_downgraded_shard_lib.sh`, `cm_submodule_pin_not_downgraded_mutation_test.sh`, `tests/gates/test_pin_mutation_shards.sh`.
+`submodule_pin_not_downgraded_shard_lib.sh`, `cm_submodule_pin_not_downgraded_mutation_test.sh`, `tests/gates/test_pin_mutation_shards.sh`.
 
 ## Last verified
 

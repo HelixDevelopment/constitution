@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cm_submodule_pin_not_downgraded_shard_lib.sh -- sourced library: which shard of cm_submodule_pin_not_downgraded_mutation_test.sh
+# submodule_pin_not_downgraded_shard_lib.sh -- sourced library: which shard of cm_submodule_pin_not_downgraded_mutation_test.sh
 # runs a given mutant or equivalence proof (CON-PENDING-TRIAGE-B5).
 #
 # Purpose   The pin mutation proof classifies about 576 mutants (about 200 gate runs each) and does not finish inside the
@@ -8,12 +8,12 @@
 #           GROUP the name belongs to: names that the guard inventory names together in one row (mutants and proofs), and a
 #           generated member with the proof that claims it equivalent, always share a root, so every cross-mutant check of
 #           the test (a row's union of fail directions, a proof that must pass for a member) is decided inside one shard.
-# Usage     . cm_submodule_pin_not_downgraded_shard_lib.sh ; pin_shard_hash <string> ; pin_shard_of <root> <N>  ; pin_default_jobs  (hc_jobs already sourced by the caller; default MUT_JOBS as "<jobs>|<reason>": hc_jobs capped at 8; rc 3 gives 1; rc 2 returns 2)
+# Usage     . submodule_pin_not_downgraded_shard_lib.sh ; pin_shard_hash <string> ; pin_shard_of <root> <N>  ; pin_default_jobs  (hc_jobs already sourced by the caller; default MUT_JOBS as "<jobs>|<reason>": hc_jobs capped at 8; rc 3 gives 1; rc 2 returns 2)
 # Inputs    arguments only. Output: one decimal integer on stdout. No side effects, no files, no environment.
 # Exit      0 for valid arguments; 2 for a non-decimal N or an empty string.
 # Dependencies  bash >= 4 (printf -v, arithmetic). The python twin pin_shard_hash() in cm_submodule_pin_not_downgraded_shards.py
 #           MUST compute the same values (checked name by name by `shards.py check`).
-# See       docs/scripts/cm_submodule_pin_not_downgraded_shard_lib.md, docs/scripts/cm_submodule_pin_not_downgraded_shards.md
+# See       docs/scripts/submodule_pin_not_downgraded_shard_lib.md, docs/scripts/cm_submodule_pin_not_downgraded_shards.md
 # Hash      h = 5381; for each byte c: h = (h * 33 + c) mod 2147483647 (djb2, bytes of the string under LC_ALL=C).
 pin_shard_hash() {
   local s="${1-}" h=5381 i c LC_ALL=C

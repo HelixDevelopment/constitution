@@ -1,4 +1,4 @@
-# cm_submodule_pin_not_downgraded_shard_lib.sh — which shard runs a mutant of the pin proof
+# submodule_pin_not_downgraded_shard_lib.sh — which shard runs a mutant of the pin proof
 
 | Field | Value |
 | --- | --- |
@@ -30,7 +30,7 @@ of N shards, decided by the root of its connected group (see `cm_submodule_pin_n
 ## Usage examples
 
 ```bash
-. scripts/gates/cm_submodule_pin_not_downgraded_shard_lib.sh
+. scripts/gates/submodule_pin_not_downgraded_shard_lib.sh
 pin_shard_of downgrade-never-detected 6
 ```
 

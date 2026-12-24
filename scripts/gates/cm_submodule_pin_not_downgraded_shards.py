@@ -21,7 +21,7 @@ import sys
 
 DIR = os.path.dirname(os.path.abspath(__file__))
 TEST = 'cm_submodule_pin_not_downgraded_mutation_test.sh'
-LIB = 'cm_submodule_pin_not_downgraded_shard_lib.sh'
+LIB = 'submodule_pin_not_downgraded_shard_lib.sh'
 SELFTESTS = ('selftest-date-skew', 'selftest-resource-failure')
 
 

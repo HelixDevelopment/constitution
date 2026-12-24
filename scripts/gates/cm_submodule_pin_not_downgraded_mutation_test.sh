@@ -1419,7 +1419,7 @@ print(",".join(sorted(s)) or "-")' "$1" "$2"; }
 unset PIN_OWNED_FILE   # a stray value in the caller environment must not narrow the lints of an un-sharded run
 shK="${shK:-0}"; shN="${shN:-0}"; declare -A shroot=(); shtot=0; shown=0
 if [ -n "${MUT_SHARD:-}" ]; then
-  . "$here/cm_submodule_pin_not_downgraded_shard_lib.sh" || { echo "META: shard library missing" >&2; exit 2; }
+  . "$here/submodule_pin_not_downgraded_shard_lib.sh" || { echo "META: shard library missing" >&2; exit 2; }
   while IFS=$'\t' read -r _sn _sr; do [ -n "$_sn" ] && shroot[$_sn]="$_sr"; done < <(python3 -I "$here/cm_submodule_pin_not_downgraded_shards.py" map)
   [ "${#shroot[@]}" -gt 0 ] || { echo "META: shard group map is empty (blind)" >&2; exit 2; }
   : >"$tmp/owned.names"; export PIN_OWNED_FILE="$tmp/owned.names"
@@ -1445,7 +1445,7 @@ pin_owned() { # name: 0 when this process classifies the mutant or proof (always
 # INCONCLUSIVE and re-run (resclean), never a verdict. A refusal of the library is honoured, never turned into more jobs
 # (pin_default_jobs in the shard library): hc_jobs rc 3 (not even one job fits) gives 1 job, rc 2 (memory unmeasurable) exits 2.
 if [ -z "${MUT_JOBS:-}" ]; then
-  . "$here/cm_submodule_pin_not_downgraded_shard_lib.sh" || { echo "META: shard library missing" >&2; exit 2; }
+  . "$here/submodule_pin_not_downgraded_shard_lib.sh" || { echo "META: shard library missing" >&2; exit 2; }
   . "$here/../lib/host_capacity.sh" 2>/dev/null || :   # a missing library leaves hc_jobs undefined: 1 job
   _mj="$(pin_default_jobs)"; _mjrc=$?   # the library's own notice stays on stderr
   [ "$_mjrc" -eq 0 ] || { echo "META: hc_jobs refused to give a job count (memory unmeasurable, fail closed): set MUT_JOBS to force one" >&2; exit 2; }

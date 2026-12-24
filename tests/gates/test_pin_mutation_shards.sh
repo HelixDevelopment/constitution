@@ -42,7 +42,7 @@ sed -n '/^pin_owned() {/,/^}/p' "$T" >"$sb/pin_owned.fn"
 ownrun() { # k: the names owned by shard k, from the extracted function
   bash -c '. "$1"; . "$2"; shK="$3"; shN="$4"; declare -A shroot=(); shtot=0; shown=0; MUT_SHARD="$3/$4"; export PIN_OWNED_FILE="$5"; : >"$5"
     while IFS=$(printf "\t") read -r a b; do [ -n "$a" ] && shroot[$a]="$b"; done <"$6"
-    . "$7"; while IFS= read -r nm; do pin_owned "$nm"; done <"$8"; cat "$5"' _ "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$sb/pin_owned.fn" "$1" "$N" "$sb/own.$1" "$sb/map" "$sb/pin_owned.fn" "$sb/names" 2>"$sb/own.$1.err"
+    . "$7"; while IFS= read -r nm; do pin_owned "$nm"; done <"$8"; cat "$5"' _ "$G/submodule_pin_not_downgraded_shard_lib.sh" "$sb/pin_owned.fn" "$1" "$N" "$sb/own.$1" "$sb/map" "$sb/pin_owned.fn" "$sb/names" 2>"$sb/own.$1.err"
 }
 : >"$sb/allowned"
 for k in 1 2 3 4 5 6; do ownrun "$k" >"$sb/o$k"; rc_o=$?; if [ "$rc_o" = 0 ] && [ -s "$sb/o$k" ]; then cat "$sb/o$k" >>"$sb/allowned"; else echo "  shard $k: rc $rc_o"; fi; done
@@ -53,9 +53,9 @@ n_each="$(for k in 1 2 3 4 5 6; do wc -l <"$sb/o$k"; done | tr '\n' ' ')"; chk 0
 
 # W: wrappers
 w_ok=0
-for k in 1 2 3 4 5 6; do f="$G/cm_submodule_pin_not_downgraded_mutation_shard_${k}of6.sh"
+for k in 1 2 3 4 5 6; do f="$G/submodule_pin_not_downgraded_mutation_shard_${k}of6.sh"
   if [ -x "$f" ] && grep -q "^MUT_SHARD=$k/6 exec bash " "$f" && [ "$(grep -c "^MUT_SHARD=" "$f")" = 1 ]; then :; else w_ok=1; echo "  wrapper $k wrong"; fi; done
-[ "$w_ok" = 0 ] && [ "$(ls "$G"/cm_submodule_pin_not_downgraded_mutation_shard_*of*.sh | wc -l)" = 6 ]; chk $? "W1 six wrappers, each sets MUT_SHARD=k/6 for its own k"
+[ "$w_ok" = 0 ] && [ "$(ls "$G"/submodule_pin_not_downgraded_mutation_shard_*of*.sh | wc -l)" = 6 ]; chk $? "W1 six wrappers, each sets MUT_SHARD=k/6 for its own k"
 # S: every registration path asks pin_owned
 s_ok=0
 for fn in 'mutant()' 'mutpath()' 'hkmutf()' 'eqp()'; do
@@ -64,14 +64,14 @@ grep -q 'pin_owned selftest-date-skew' "$T" && grep -q 'pin_owned selftest-resou
 [ "$s_ok" = 0 ]; chk $? "S1 mutant, mutpath, hkmutf, eqp and both self-tests ask pin_owned"
 
 # R3: each shard's owned list equals the helper's assignment (root of the group -> pin_shard_of), not only "exactly once"
-. "$G/cm_submodule_pin_not_downgraded_shard_lib.sh"
+. "$G/submodule_pin_not_downgraded_shard_lib.sh"
 declare -A _rt=(); while IFS=$'\t' read -r _a _b; do [ -n "$_a" ] && _rt[$_a]="$_b"; done <"$sb/map"
 : >"$sb/exp"; while IFS= read -r _nm; do printf '%s %s\n' "$(pin_shard_of "${_rt[$_nm]:-$_nm}" "$N")" "$_nm"; done <"$sb/names" | LC_ALL=C sort >"$sb/exp"
 assign_cmp() { # fn-file: the lists the extracted pin_owned produces, as "k name" lines, against the helper's assignment
   : >"$sb/got.raw"; local k
   for k in 1 2 3 4 5 6; do bash -c '. "$1"; . "$2"; shK="$3"; shN="$4"; declare -A shroot=(); shtot=0; shown=0; MUT_SHARD="$3/$4"; export PIN_OWNED_FILE="$5"; : >"$5"
     while IFS=$(printf "\t") read -r a b; do [ -n "$a" ] && shroot[$a]="$b"; done <"$6"
-    . "$7"; while IFS= read -r nm; do pin_owned "$nm"; done <"$8"; cat "$5"' _ "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$1" "$k" "$N" "$sb/own.$k" "$sb/map" "$1" "$sb/names" 2>/dev/null | sed "s/^/$k /" >>"$sb/got.raw"; done
+    . "$7"; while IFS= read -r nm; do pin_owned "$nm"; done <"$8"; cat "$5"' _ "$G/submodule_pin_not_downgraded_shard_lib.sh" "$1" "$k" "$N" "$sb/own.$k" "$sb/map" "$1" "$sb/names" 2>/dev/null | sed "s/^/$k /" >>"$sb/got.raw"; done
   LC_ALL=C sort "$sb/got.raw" | cmp -s - "$sb/exp"; }
 assign_cmp "$sb/pin_owned.fn"; rcx=$?; [ "$rcx" = 0 ] || { LC_ALL=C sort "$sb/got.raw" | diff - "$sb/exp" | head -5; }; [ "$rcx" = 0 ]; chk $? "R3 the six owned lists equal the helper's assignment name by name"
 sed 's/local r="${shroot\[\$1\]:-\$1}"/local r="$1"/' "$sb/pin_owned.fn" >"$sb/pin_owned.mutD"
@@ -86,19 +86,19 @@ mkdir "$sb/hc"
 printf 'hc_jobs() { echo 14; return 0; }\n' >"$sb/hc/ok.sh"
 printf 'hc_jobs() { echo "hc_jobs: no job fits" >&2; echo 1; return 3; }\n' >"$sb/hc/rc3.sh"   # host-limit: test-fixture stub of hc_jobs refusing with rc 3; not a host limit
 printf 'hc_jobs() { echo "hc_jobs: memory unmeasurable; refused" >&2; return 2; }\n' >"$sb/hc/rc2.sh"   # host-limit: test-fixture stub of hc_jobs refusing with rc 2; not a host limit
-pdj() { bash -c '. "$1"; if [ -r "$2" ]; then . "$2"; fi; pin_default_jobs' _ "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$1"; }
+pdj() { bash -c '. "$1"; if [ -r "$2" ]; then . "$2"; fi; pin_default_jobs' _ "$G/submodule_pin_not_downgraded_shard_lib.sh" "$1"; }
 o="$(pdj "$sb/hc/ok.sh" 2>&1)"; rc=$?; [ "$rc" = 0 ] && [ "${o%%|*}" = 8 ]; chk $? "J1 hc_jobs 14 -> capped at 8 (got '$o')"
 o="$(pdj "$sb/hc/rc3.sh" 2>"$sb/rc3.err")"; rc=$?; [ "$rc" = 0 ] && [ "${o%%|*}" = 1 ] && grep -q 'no job fits' "$sb/rc3.err"; chk $? "J2 hc_jobs rc 3 -> 1 job, the library notice stays on stderr (got '$o')"
 o="$(pdj "$sb/hc/rc2.sh" 2>"$sb/rc2.err")"; rc=$?; [ "$rc" = 2 ] && [ -z "$o" ] && grep -q 'unmeasurable' "$sb/rc2.err"; chk $? "J3 hc_jobs rc 2 (memory unmeasurable) -> rc 2, no job count, notice kept (rc $rc)"
 o="$(pdj "$sb/hc/none.sh" 2>&1)"; [ "${o%%|*}" = 1 ]; chk $? "J4 missing library -> 1 job"
-cp "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$sb/m7lib.sh"; sed -i 's/^  \[ "\$rc" -ne 2 \] || return 2$/  :/' "$sb/m7lib.sh"
-cp "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$sb/m8lib.sh"; sed -i "s/printf '1|hc_jobs rc %s/printf '3|hc_jobs rc %s/" "$sb/m8lib.sh"
+cp "$G/submodule_pin_not_downgraded_shard_lib.sh" "$sb/m7lib.sh"; sed -i 's/^  \[ "\$rc" -ne 2 \] || return 2$/  :/' "$sb/m7lib.sh"
+cp "$G/submodule_pin_not_downgraded_shard_lib.sh" "$sb/m8lib.sh"; sed -i "s/printf '1|hc_jobs rc %s/printf '3|hc_jobs rc %s/" "$sb/m8lib.sh"
 o="$(bash -c '. "$1"; . "$2"; pin_default_jobs' _ "$sb/m7lib.sh" "$sb/hc/rc2.sh" 2>/dev/null)"; rc=$?; [ "$rc" != 2 ]; chk $? "J3m mutant: rc 2 no longer refused -> J3 detects it (rc $rc, out '$o')"
 o="$(bash -c '. "$1"; . "$2"; pin_default_jobs' _ "$sb/m8lib.sh" "$sb/hc/rc3.sh" 2>/dev/null)"; [ "${o%%|*}" != 1 ]; chk $? "J2m mutant: rc 3 gives 3 jobs -> J2 detects it (got '$o')"
 
 # M: paired mutations of a scratch copy of the shard files (fresh directory each, nothing is deleted)
-mk() { mkdir "$sb/m$1" && cp "$G"/cm_submodule_pin_not_downgraded_{mutation_test.sh,shard_lib.sh,shards.py,inventory.tsv,members.tsv,members_eq.tsv} "$sb/m$1"/; }
-mk 1; sed -i 's/h \* 33 + c/h * 31 + c/' "$sb/m1/cm_submodule_pin_not_downgraded_shard_lib.sh"
+mk() { mkdir "$sb/m$1" && cp "$G"/cm_submodule_pin_not_downgraded_{mutation_test.sh,shards.py,inventory.tsv,members.tsv,members_eq.tsv} "$sb/m$1"/ && cp "$G"/submodule_pin_not_downgraded_shard_lib.sh "$sb/m$1"/; }
+mk 1; sed -i 's/h \* 33 + c/h * 31 + c/' "$sb/m1/submodule_pin_not_downgraded_shard_lib.sh"
 python3 -I "$sb/m1/cm_submodule_pin_not_downgraded_shards.py" check "$N" >"$sb/m1.out" 2>&1; rc_m1=$?
 [ "$rc_m1" = 1 ] && grep -q '^BAD  HASH' "$sb/m1.out"; chk $? "M1 bash hash drifts from the python hash -> check fails (rc $rc_m1)"
 mk 2; sed -i 's/^            for m in ns\[1:\]:$/            for m in []:/' "$sb/m2/cm_submodule_pin_not_downgraded_shards.py"

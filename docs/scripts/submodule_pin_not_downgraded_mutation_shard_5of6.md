@@ -1,4 +1,4 @@
-# cm_submodule_pin_not_downgraded_mutation_shard_4of6.sh — shard 4 of 6 of the pin-not-downgraded mutation proof
+# submodule_pin_not_downgraded_mutation_shard_5of6.sh — shard 5 of 6 of the pin-not-downgraded mutation proof
 
 | Field | Value |
 | --- | --- |
@@ -19,8 +19,8 @@
 
 ## Overview
 
-A one-line wrapper that runs `MUT_SHARD=4/6` of `cm_submodule_pin_not_downgraded_mutation_test.sh`: the
-mutants and equivalence proofs whose connected group hashes to shard 4 (about a sixth of the 578 names). It
+A one-line wrapper that runs `MUT_SHARD=5/6` of `cm_submodule_pin_not_downgraded_mutation_test.sh`: the
+mutants and equivalence proofs whose connected group hashes to shard 5 (about a sixth of the 578 names). It
 exists because `config/full_suite_manifest.tsv` has no column for arguments and the whole proof does not finish in
 the runner's 14400 s maximum (CON-PENDING-TRIAGE-B5, review F3 of PR 127). Every shard also runs Part 1 (real
 vector under two dates, fixtures, static lints) and Part 3 (hook end to end) in full.
@@ -32,8 +32,8 @@ vector under two dates, fixtures, static lints) and Part 3 (hook end to end) in 
 ## Usage examples
 
 ```bash
-bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_shard_4of6.sh
-MUT_JOBS=4 bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_shard_4of6.sh
+bash scripts/gates/submodule_pin_not_downgraded_mutation_shard_5of6.sh
+MUT_JOBS=4 bash scripts/gates/submodule_pin_not_downgraded_mutation_shard_5of6.sh
 ```
 
 ## Edge cases
@@ -45,11 +45,11 @@ Exit codes are the test's: 0 = proof holds for this shard, 1 = a survivor, miscl
 
 ## Internal behaviour
 
-Clears the repository-locating git variables, resolves its own directory and `exec`s the test with `MUT_SHARD=4/6`.
+Clears the repository-locating git variables, resolves its own directory and `exec`s the test with `MUT_SHARD=5/6`.
 
 ## Related scripts
 
-`cm_submodule_pin_not_downgraded_mutation_test.sh`, `cm_submodule_pin_not_downgraded_shard_lib.sh`, `cm_submodule_pin_not_downgraded_shards.py` and the five sibling wrappers.
+`cm_submodule_pin_not_downgraded_mutation_test.sh`, `submodule_pin_not_downgraded_shard_lib.sh`, `cm_submodule_pin_not_downgraded_shards.py` and the five sibling wrappers.
 
 ## Last verified
 
