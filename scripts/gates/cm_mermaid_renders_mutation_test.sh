@@ -125,6 +125,21 @@ run_gate() { # DIR -> sets rc and out
     rc=$?
 }
 
+# ── preflight: can this host's renderer see at all? ─────────────────────────
+# The gate's own control needle (section 11.4.273) renders a known-good block. When that fails the INSTRUMENT is unusable
+# here (no mmdc, or its headless Chrome is not found: units run with a fresh HOME, so Puppeteer needs PUPPETEER_CACHE_DIR
+# from config/full_suite_env_passthrough.tsv). The honest outcome is a SKIP with a closed reason (exit 77, section 11.4.3):
+# T1 to T5 cannot be judged without a renderer, and a PASS would be a bluff. A host that CAN render is not skipped, and
+# T6 (the BLIND path) still runs there.
+mkdir -p "$scratch/t0/docs"
+{ printf '# t0\n\n'; good_block; printf '\n'; } >"$scratch/t0/docs/good.md"
+pre_out="$("$gate" --root "$scratch/t0" 2>&1)"
+pre_rc=$?
+if [ "$pre_rc" -eq 2 ]; then
+    printf 'SKIP: topology_unsupported — the renderer cannot render the known-good control block on this host (set PUPPETEER_CACHE_DIR to the host Puppeteer cache, or install mmdc): %s\n' "$(printf '%s' "$pre_out" | head -n 2 | tr '\n' ' ')"
+    exit 77
+fi
+
 # ── T1: golden-GOOD ──────────────────────────────────────────────────────────
 mkdir -p "$scratch/t1/docs"
 { printf '# t1\n\n'; good_block; printf '\n'; } >"$scratch/t1/docs/good.md"

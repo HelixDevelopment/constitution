@@ -19,8 +19,20 @@ GATE="$HERE/cm_tracker_sync_idempotent.sh"
 ROOT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || (cd "$HERE/../.." && pwd))"
 REALBIN="$ROOT/scripts/workable-items/workable-items"
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
-[ -x "$REALBIN" ] || { echo "mutation test: BLIND (real renderer absent: $REALBIN)"; exit 2; }
-command -v sqlite3 >/dev/null 2>&1 || { echo "mutation test: BLIND (sqlite3 not found)"; exit 2; }
+# The real renderer is a gitignored build product (scripts/workable-items/.gitignore), so a fresh clone does not hold it.
+# Build it through the sanctioned path (go build of ./cmd/workable-items, module cache only, no network) when it is absent.
+# When it cannot be built on this host (no go toolchain, or the module cache is empty) the honest outcome is a SKIP with a
+# closed reason (exit 77, section 11.4.3), never a stub standing in for the renderer (section 11.4.289) and never a PASS.
+if [ ! -x "$REALBIN" ]; then
+  if command -v go >/dev/null 2>&1 && ( cd "$ROOT/scripts/workable-items" && GOPROXY=off go build -o "$REALBIN" ./cmd/workable-items ) >"$T/build.log" 2>&1 && [ -x "$REALBIN" ]; then
+    echo "mutation test: built real renderer via go build ($REALBIN)"
+  else
+    rm -f "$REALBIN" 2>/dev/null
+    echo "mutation test: SKIP topology_unsupported (real renderer absent and not buildable on this host; go=$(command -v go >/dev/null 2>&1 && echo present || echo absent))"
+    exit 77
+  fi
+fi
+command -v sqlite3 >/dev/null 2>&1 || { echo "mutation test: SKIP topology_unsupported (sqlite3 not found on this host)"; exit 77; }
 sum0="$(sha256sum "$REALBIN" | cut -d' ' -f1)"
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "META OK:   $1"; }
