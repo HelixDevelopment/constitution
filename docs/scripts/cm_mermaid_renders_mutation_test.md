@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T05:48:00Z |
+| Last modified | 2026-12-24T03:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -70,3 +70,14 @@ bash scripts/gates/cm_mermaid_renders_mutation_test.sh
 
 2026-12-05T05:48:00Z — read directly from `scripts/gates/cm_mermaid_renders_mutation_test.sh` (lines 1–16).
 Not executed here.
+
+## Amendment 2026-12-24 (B6, PR 126): SKIP 77 and the independent probe
+
+The table above is superseded on one point. The script now has a third code:
+
+| Code | Meaning |
+| --- | --- |
+| `77` | SKIP `topology_unsupported`: the gate answered BLIND for a known-good tree AND an independent `mmdc` run on the same block also failed (no mmdc, or headless Chrome not found: set `PUPPETEER_CACHE_DIR`). T6 (the no-renderer BLIND path) runs first; T1-T5 and T7 are not judged. |
+| `1` | also: the gate answered BLIND although `mmdc` renders the known-good block directly. A gate broken towards BLIND is never skipped. |
+
+The host is probed by running `mmdc` itself, never by asking the gate under test.

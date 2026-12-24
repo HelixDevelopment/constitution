@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T19:00:00Z |
+| Last modified | 2026-12-24T03:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -161,3 +161,7 @@ See also `docs/scripts/labelctl.md` and `docs/scripts/bincache.md` (the code und
 2026-12-04 — `bash -n scripts/label-sync/prove_mutations.sh` → exit `0`. `bash
 scripts/label-sync/prove_mutations.sh --list` prints the mutant names and exits `0` (listing does not run
 the proof).
+
+## Amendment 2026-12-24 (B6, PR 126)
+
+A full run takes up to 2574 s (observed upper bound); `config/full_suite_unit_timeouts.tsv` carries a 3900 s row. Run it with TMPDIR on tmpfs `/tmp`: on a separate ext4 volume the control fails (cause not isolated). The renderer tests it drives now pin `TERM`, see `docs/scripts/test_render.md`.
