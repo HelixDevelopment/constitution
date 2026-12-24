@@ -8,6 +8,7 @@
 #         NM1-NM9 with their killers KNM1-KNM6, KNM9, and (round 6) one mutant per remaining guard of the gate's class
 #         inventory (fixtures in inventory()). Mutants run in parallel, MUT_JOBS at a time (default: hc_jobs of the host, capped at 8;
 #         3 only when the capacity library cannot answer), each in its own temp dir. MUT_ONLY=<regex> restricts Part 2 to mutant names matching it (diagnosis only; a full proof runs all).
+#         MUT_SHARD=k/N runs the k-th of N group-closed shares of Part 2 (Part 1 and Part 3 always in full; exclusive with MUT_ONLY).
 # Round 8 (CON-146, re-minted 2026-11-11 as CON-194 and again at the merge of main f25acdee as CON-280; later mentions keep CON-146): the four round-7 reviewer probes are adopted verbatim (cm_submodule_pin_not_downgraded_probes/,
 #         members8), the "UNCONFIRMED-equivalent" category is retired (its three claims were false), the member mutants
 #         below the inventory's granularity are GENERATED (cm_submodule_pin_not_downgraded_members.py, ledger
@@ -1431,8 +1432,10 @@ pin_owned() { # name: 0 when this process classifies the mutant or proof (always
   shown=$((shown+1)); printf '%s\n' "$1" >>"$PIN_OWNED_FILE"
 }
 # CON-PENDING-TRIAGE-B5 (measured): the proof is process-creation bound. One classify is about 200 gate runs (0.2 s each on an idle
-# host, 0.5 s under contention, ~18 git processes per run) and the suite classifies about 576 mutants, so a fixed 3 jobs meant
-# about 8 h (a B5 run with 3 jobs hit its 14400 s cap and a second run with 8 jobs was stopped at 15100 s, 498 launches).
+# host, 0.5 s under contention, ~18 git processes per run) and the suite classifies about 576 mutants. Observed: a B5 run with 3 jobs hit
+# its 14400 s cap; a run with 8 jobs was stopped at 15100 s with 498 launches; shard 1 of 6 (118 of 578 names) took 7009 s with 8 jobs
+# (rc 0, load 8-33), so one process for everything is an extrapolated 9 h or more (about 56 s per name, NOT observed as one run).
+# That is why the proof runs as six shards (MUT_SHARD=k/6, see shard_lib.sh and shards.py), each its own unit of the full suite.
 # The job count is DERIVED from the host by the library's one implementation, hc_jobs (scripts/lib/host_capacity.sh: cores minus
 # the reserve, the §12.6 memory ceiling, the RLIMIT_NPROC and cgroup pids headroom; HELIX_JOBS overrides it, never above the
 # memory/thread bounds), capped at 8 because a job is process-creation bound and more jobs on a loaded host thrash (measured:
