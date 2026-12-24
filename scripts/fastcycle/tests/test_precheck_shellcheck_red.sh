@@ -44,6 +44,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
+# triage B10 (11.4.3): this suite exercises the shellcheck check END TO END, and the check runs only inside a hard memory cap;
+# without one (no user bus in a stripped unit environment) 128 checks are BLIND by design, not defective. Honest SKIP, not FAIL.
+. "$HERE/lib/memory_cap_probe.sh"; mc_probe
+if [ "$MC_OK" -eq 0 ]; then mc_skip_leg "the whole suite (every check drives the capped shellcheck)"; echo "SKIP reason=topology_unsupported"; exit 77; fi
 # host-adaptive shellcheck memory cap (2026-12-09): the expected cap is computed INDEPENDENTLY here (review F15:
 # never from the function under test) = min(8192, 60% of min(MemTotal, the smallest cgroup v2 memory.max/high))
 MEMCAP=$(

@@ -1,15 +1,19 @@
 #!/bin/bash
-# fastcycle-timeout-s: 120
+# fastcycle-timeout-s: 600
 # test_environment_skips_b10_red.sh
 #
 # Triage B10 (11.4.3, 11.4.289(E), 11.4.201(1)): a test whose real dependency is missing from a stripped unit environment
-# must end as an honest SKIP (exit 77, a closed reason code on a "SKIP:" line), never as FAIL and never as PASS.
+# must end as an honest SKIP (exit 77 with a closed reason code on a "SKIP:" line), never as FAIL and never as PASS, AND the
+# skip must be conditional: with the dependency present the test must go past the guard (positive control; an unconditional
+# `exit 77` or a probe replaced by `true` is killed).
 #
-#   E1  test_token_attribution_red.sh with a PATH that has no sqlite3: exit 77, reason=topology_unsupported;
-#   E2  test_precheck_pack_build_red.sh with a failing `systemd-run` first on PATH (no hard memory cap): exit 77,
-#       reason=topology_unsupported;
-#   E3  control needle: a PATH that DOES carry a working sqlite3 does not take the E1 SKIP path (the guard is not a
-#       blanket skip) -- checked by reading the guard's own condition against a real sqlite3 when one exists.
+#   E1  token_attribution with a PATH that has no sqlite3: exit 77, reason=topology_unsupported;
+#   E2  the five precheck tests (pack_build, shellcheck, multi_slice_sibling_search_r5, sibling_blast_radius, slicer) with a
+#       failing `systemd-run` first on PATH (no hard memory cap): exit 77, reason=topology_unsupported;
+#   P1  positive controls: with a stub sqlite3 (token) or a working pass-through systemd-run (the five), the test is still
+#       running or ends with another status after 20 s -- it never takes the guard's SKIP;
+#   S1  test_run_all.sh is started by run_all.sh under bash (its first line), and a test with that first line keeps SIGINT
+#       unignored for background children under job control with no controlling terminal (dash refuses `set -m` there).
 #
 # Exit 0 = all checks passed; 1 = a check failed; 2 = setup error.
 set -u
@@ -17,33 +21,52 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PASS=0; FAIL=0
 ok()  { echo "ok $*"; PASS=$((PASS + 1)); }
 bad() { echo "NOT ok $*"; FAIL=$((FAIL + 1)); }
-for f in "$HERE/test_token_attribution_red.sh" "$HERE/test_precheck_pack_build_red.sh"; do
-  [ -f "$f" ] || { echo "setup: missing $f" >&2; exit 2; }
-done
+TOK="$HERE/test_token_attribution_red.sh"
+PRE="test_precheck_pack_build_red test_precheck_shellcheck_red test_precheck_pack_multi_slice_sibling_search_r5_regression test_precheck_sibling_blast_radius_honest_verdict_red test_precheck_slicer_red"
+for f in "$TOK" "$HERE/test_run_all.sh" "$HERE/run_all.sh"; do [ -f "$f" ] || { echo "setup: missing $f" >&2; exit 2; }; done
+for n in $PRE; do [ -f "$HERE/$n.sh" ] || { echo "setup: missing $n.sh" >&2; exit 2; }; done
 T=$(mktemp -d) || { echo "setup: mktemp" >&2; exit 2; }
 trap 'rm -rf -- "${T:?}"' EXIT
-mkdir -p "$T/bin" "$T/shim"
-# a PATH with the tools these two tests need up to their guard, and no sqlite3
-for c in bash sh env git python3 grep sed awk cat mktemp dirname basename date head tail sort tr rm mkdir ls id uname timeout; do
+mkdir -p "$T/bin" "$T/shimfail" "$T/shimok" "$T/stub"
+for c in bash sh env git python3 grep sed awk cat mktemp dirname basename date head tail sort tr rm mkdir ls id uname timeout setsid ps; do
   p=$(command -v "$c" 2>/dev/null) && [ -x "$p" ] && ln -sf "$p" "$T/bin/$c"
 done
 [ ! -e "$T/bin/sqlite3" ] || { echo "setup: sqlite3 leaked into the stand-in PATH" >&2; exit 2; }
+printf '#!/bin/sh\nexit 1\n' > "$T/shimfail/systemd-run"
+printf '#!/bin/sh\nwhile [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done\nshift\nexec "$@"\n' > "$T/shimok/systemd-run"
+printf '#!/bin/sh\nexit 0\n' > "$T/stub/sqlite3"
+chmod 755 "$T/shimfail/systemd-run" "$T/shimok/systemd-run" "$T/stub/sqlite3"
+skipped() { [ "$1" -eq 77 ] && printf '%s\n' "$2" | grep -q '^SKIP: .*reason=topology_unsupported'; }
 
-out=$(env -i PATH="$T/bin" HOME="$T" TMPDIR="$T" bash "$HERE/test_token_attribution_red.sh" 2>&1); rc=$?
-if [ "$rc" -eq 77 ] && printf '%s\n' "$out" | grep -q '^SKIP: .*reason=topology_unsupported'; then
-  ok "E1: no sqlite3 -> exit 77 with reason=topology_unsupported"
+out=$(env -i PATH="$T/bin" HOME="$T" TMPDIR="$T" bash "$TOK" 2>&1); rc=$?
+if skipped "$rc" "$out"; then ok "E1: no sqlite3 -> exit 77 with reason=topology_unsupported"
 else bad "E1: rc=$rc (want 77); head: $(printf '%s' "$out" | head -c 200)"; fi
 
-printf '#!/bin/sh\nexit 1\n' > "$T/shim/systemd-run"; chmod 755 "$T/shim/systemd-run"
-out=$(env -i PATH="$T/shim:/usr/bin:/bin" HOME="$T" TMPDIR="$T" bash "$HERE/test_precheck_pack_build_red.sh" 2>&1); rc=$?
-if [ "$rc" -eq 77 ] && printf '%s\n' "$out" | grep -q '^SKIP: .*reason=topology_unsupported'; then
-  ok "E2: no usable memory cap -> exit 77 with reason=topology_unsupported"
-else bad "E2: rc=$rc (want 77); head: $(printf '%s' "$out" | head -c 200)"; fi
+for n in $PRE; do
+  out=$(env -i PATH="$T/shimfail:/usr/bin:/bin:/home/milosvasic/.local/bin" HOME="$T" TMPDIR="$T" bash "$HERE/$n.sh" 2>&1); rc=$?
+  if skipped "$rc" "$out"; then ok "E2 $n: no usable memory cap -> exit 77, reason=topology_unsupported"
+  else bad "E2 $n: rc=$rc (want 77); tail: $(printf '%s' "$out" | tail -c 200)"; fi
+done
 
-# E3: the guard line is the only early exit tied to sqlite3, and it tests presence, not a fixed host
-if grep -q '^command -v sqlite3 >/dev/null 2>&1 || {.*exit 77' "$HERE/test_token_attribution_red.sh"; then
-  ok "E3: the sqlite3 guard tests presence on PATH (a host with sqlite3 runs the real checks)"
-else bad "E3: the sqlite3 presence guard is missing or not a presence test"; fi
+# positive controls: a bounded run (20 s) must NOT end in the guard's SKIP
+pc() { # pc LABEL PATHPREFIX FILE
+  out=$(env -i PATH="$2:/usr/bin:/bin:/home/milosvasic/.local/bin" HOME="$T" TMPDIR="$T" timeout 20 bash "$3" 2>&1); rc=$?  # host-limit: test-fixture positive-control bound so a long real run is cut, not awaited
+  if skipped "$rc" "$out"; then bad "P1 $1: the guard skipped although its dependency is present (unconditional skip)"
+  else ok "P1 $1: with the dependency present the test went past the guard (rc=$rc)"; fi
+}
+pc token "$T/stub" "$TOK"
+for n in $PRE; do pc "$n" "$T/shimok" "$HERE/$n.sh"; done
+
+# S1: the shebang run_all.sh will honour, and the behaviour that shebang gives with no controlling terminal
+first=$(head -n 1 "$HERE/test_run_all.sh")
+case "$first" in *bash*) ok "S1a: test_run_all.sh starts under bash ($first)" ;; *) bad "S1a: test_run_all.sh first line is '$first' (dash refuses job control without a tty)" ;; esac
+mkdir -p "$T/sh1"
+{ printf '%s\n' "$first"
+  printf 'set -m\nsleep 4 &\np=$!\nv=$(awk '"'"'/^SigIgn/{print $2}'"'"' /proc/$p/status)\nkill "$p" 2>/dev/null\n[ $((0x$v & 2)) -eq 0 ]\n'; } > "$T/sh1/test_sigint.sh"
+chmod 755 "$T/sh1/test_sigint.sh"
+out=$(setsid -w sh "$HERE/run_all.sh" "$T/sh1" </dev/null 2>&1); rc=$?
+if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q '^PASS test_sigint.sh'; then ok "S1b: a test with that first line keeps SIGINT unignored for a background child without a tty"
+else bad "S1b: rc=$rc; $(printf '%s' "$out" | tail -c 200)"; fi
 
 echo "== RESULT: $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ]
