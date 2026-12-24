@@ -84,8 +84,8 @@ grep -q 'a registered mutant was never launched' "$T" || s2=1
 # J: the default job count honours the capacity library's refusals (pin_default_jobs)
 mkdir "$sb/hc"
 printf 'hc_jobs() { echo 14; return 0; }\n' >"$sb/hc/ok.sh"
-printf 'hc_jobs() { echo "hc_jobs: no job fits" >&2; echo 1; return 3; }\n' >"$sb/hc/rc3.sh"
-printf 'hc_jobs() { echo "hc_jobs: memory unmeasurable; refused" >&2; return 2; }\n' >"$sb/hc/rc2.sh"
+printf 'hc_jobs() { echo "hc_jobs: no job fits" >&2; echo 1; return 3; }\n' >"$sb/hc/rc3.sh"   # host-limit: test-fixture stub of hc_jobs refusing with rc 3; not a host limit
+printf 'hc_jobs() { echo "hc_jobs: memory unmeasurable; refused" >&2; return 2; }\n' >"$sb/hc/rc2.sh"   # host-limit: test-fixture stub of hc_jobs refusing with rc 2; not a host limit
 pdj() { bash -c '. "$1"; pin_default_jobs "$2"' _ "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$1"; }
 o="$(pdj "$sb/hc/ok.sh" 2>&1)"; rc=$?; [ "$rc" = 0 ] && [ "${o%%|*}" = 8 ]; chk $? "J1 hc_jobs 14 -> capped at 8 (got '$o')"
 o="$(pdj "$sb/hc/rc3.sh" 2>"$sb/rc3.err")"; rc=$?; [ "$rc" = 0 ] && [ "${o%%|*}" = 1 ] && grep -q 'no job fits' "$sb/rc3.err"; chk $? "J2 hc_jobs rc 3 -> 1 job, the library notice stays on stderr (got '$o')"
