@@ -85,7 +85,7 @@ set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 FC=$(cd "$HERE/.." && pwd)
-. "$HERE/lib/memory_cap_probe.sh"; mc_probe  # triage B10: shared hard-memory-cap probe
+. "$HERE/fixtures/memory_cap_probe.sh"; mc_probe  # triage B10: shared hard-memory-cap probe
 REVIEW_DIR="$FC/review"
 PRECHECK="$REVIEW_DIR/precheck_pack.sh"
 RUN_PY="$REVIEW_DIR/lib/precheck_pack_run.py"

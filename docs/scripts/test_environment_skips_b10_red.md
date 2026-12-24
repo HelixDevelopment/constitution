@@ -52,7 +52,7 @@ bash scripts/fastcycle/tests/test_environment_skips_b10_red.sh
 | **P1** | stub `sqlite3` / pass-through `systemd-run`, 20 s bound | no test takes the guard's SKIP when its dependency is present (kills an unconditional skip or a probe replaced by `true`) |
 | **S1a/S1b** | first line of `test_run_all.sh`; a one-off test with that first line run through `run_all.sh` under `setsid` | the file starts under bash and a background child under `set -m` keeps SIGINT unignored with no tty (dash refuses job control there) |
 
-The shared probe is `scripts/fastcycle/tests/lib/memory_cap_probe.sh`. Three of the five tests skip only the all_pass leg
+The shared probe is `scripts/fastcycle/tests/fixtures/memory_cap_probe.sh`. Three of the five tests skip only the all_pass leg
 (the per-check verdicts stay asserted); the other three skip the whole file because every check needs the capped linter.
 
 ## Edge cases

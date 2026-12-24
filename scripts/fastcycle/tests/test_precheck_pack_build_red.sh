@@ -68,7 +68,7 @@ bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 
 # triage B10 (11.4.3 / 11.4.289(E)): precheck_pack.sh lints inside a hard cgroup memory cap and FAILS CLOSED (BLIND) when none is
 # available (no user bus in a stripped unit environment), so every all_pass=true leg would FAIL for an environment reason. Honest SKIP.
-. "$HERE/lib/memory_cap_probe.sh"; mc_probe
+. "$HERE/fixtures/memory_cap_probe.sh"; mc_probe
 if [ "$MC_OK" -eq 0 ]; then mc_skip_leg "the whole suite"; exit 77; fi
 
 TMP=$(mktemp -d) || { echo "cannot create temp dir (TMPDIR unusable)" >&2; exit 2; }

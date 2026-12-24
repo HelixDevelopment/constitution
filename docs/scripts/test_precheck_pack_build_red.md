@@ -53,7 +53,7 @@ sh scripts/fastcycle/tests/test_precheck_pack_build_red.sh
 | --- | --- | --- |
 | `0` | suite | Every check held — `[ "$FAIL" -eq 0 ]`. |
 | `1` | suite | Any FAIL. |
-| `77` | suite | Honest SKIP (`reason=topology_unsupported`): no hard memory cap (`systemd-run --user --scope`, e.g. no user bus in a stripped unit environment), so `precheck_pack.sh` is BLIND by design (triage B10; probe in `lib/memory_cap_probe.sh`). |
+| `77` | suite | Honest SKIP (`reason=topology_unsupported`): no hard memory cap (`systemd-run --user --scope`, e.g. no user bus in a stripped unit environment), so `precheck_pack.sh` is BLIND by design (triage B10; probe in `fixtures/memory_cap_probe.sh`). |
 | `2` | suite | Early exit: `mktemp` could not create a temp dir (`TMPDIR` unusable). |
 | `130` | suite | The `INT` trap: `reap_children; cleanup_worktrees; cleanup_modes; rm -rf "$TMP"; exit 130`. |
 | `143` | suite | The `TERM` trap, same cleanup with `exit 143`. |
