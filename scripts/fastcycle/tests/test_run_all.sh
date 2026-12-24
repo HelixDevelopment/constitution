@@ -338,7 +338,7 @@ sig_case() {
   # triage B10: "a process exists" is not "its TERM handler is installed" -- a TERM sent in that window kills the test
   # with no mark (observed as a flaky graceful-TERM failure). A test that needs its trap armed names a ready file (arg 6).
   if [ -n "${6-}" ]; then
-    i=0; while [ ! -e "$6" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+    i=0; while [ ! -e "$6" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done  # host-limit: test-fixture ready wait, bounded at 10 s so a hang fails the test, not the suite
     [ -e "$6" ] || { echo "NOT ok r7f2 $lbl: the test never signalled that its handler is armed"; kill -s KILL "$rp" 2>/dev/null; wait "$rp" 2>/dev/null; lo_kill "r8ra$$"; failx; return 0; }
   fi
   if [ "$tgt" = group ]; then
