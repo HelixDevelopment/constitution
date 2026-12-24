@@ -243,6 +243,7 @@ scripts/fastcycle/tests/fixtures/host_guard/shim_psfail/ps	sh	fixture	-	-	-	fixt
 scripts/fastcycle/tests/fixtures/io_trace/dynamic_path_gate/dynamic_path_gate.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/io_trace/needle_gate.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/io_trace/own_dir_only_gate/own_dir_only_gate.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
+scripts/fastcycle/tests/fixtures/memory_cap_probe.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/mutation_reuse/gate_script.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/mutation_reuse/gate_script_v2.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/mutation_reuse/mr_tce_distinct/mutant_a.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
@@ -343,6 +344,7 @@ scripts/fastcycle/tests/test_cycle_report_s12_fix_red.sh	sh	member	default	-	scr
 scripts/fastcycle/tests/test_db_scratch_no_sidecars.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: invoked by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_disk_floor_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_dispatch_stamp_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_environment_skips_b10_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: invoked by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_escape_classify_malformed_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_escape_classify_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_evidence_ref_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh

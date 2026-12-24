@@ -1448,6 +1448,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_dispatch_stamp_r6_mutations](test_dispatch_stamp_r6_mutations.md)
 - [test_dispatch_stamp_r7_matrix](test_dispatch_stamp_r7_matrix.md)
 - [test_dispatch_stamp_red](test_dispatch_stamp_red.md)
+- [test_environment_skips_b10_red](test_environment_skips_b10_red.md)
 - [test_enumerate_decision_mutants](test_enumerate_decision_mutants.md)
 - [test_enumerate_decision_mutants_r2_regression](test_enumerate_decision_mutants_r2_regression.md)
 - [test_escape_classify_malformed_red](test_escape_classify_malformed_red.md)
