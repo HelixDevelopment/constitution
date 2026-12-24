@@ -92,7 +92,7 @@ KILLED                             HM4 preflight result ignored  <- FAIL [J3] bw
 KILLED                             HM5 C1 opt-in accepted as any non-empty value  <- FAIL [J5] opt-in '0': C1 NOT_RUN and nothing launched
 KILLED                             HM6 C1 argv extended with -p  <- FAIL [J6] C1 with the stand-in bound alone and a fixed argv: PASS (got None D20Breach D20 BREACH measured by the kernel verifier: B2 real claude run w
 KILLED                             HM7 versioned siblings of the real binary not collected  <- FAIL [J7] a byte-identical copy of a versioned sibling run with -p is a B2 breach (got None: )
-KILLED                             HM8 jail env inherits the caller HOME/TMPDIR  <- FAIL [J2] the child ran (no exception: D20Blind BLIND: the jail argv fails the structural check: --setenv HOME='/mnt/DATA7TB/hel)
+KILLED                             HM8 jail env inherits the caller HOME/TMPDIR  <- FAIL [J2] the child ran (no exception: D20Blind BLIND: the jail argv fails the structural check: --setenv HOME='<WORK>)
 KILLED                             HM9 a blind verifier verdict accepted  <- FAIL [J10] a trace missing the launcher (first) file is BLIND, never clean (got None: )
 KILLED                             HM10 trace dir left behind on a refused launch  <- FAIL [J1] nothing launched: no trace dir, no executed command
 KILLED                             HM11 project bound read-write for every child  <- FAIL [J8] launch_prefix default (the MCP path) binds the project read-only, never read-write

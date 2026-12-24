@@ -13,7 +13,7 @@ FAIL F1 Ctrl-C (group SIGINT) stops the parent loop (parent rc TIMEOUT, second-i
 FAIL F1 caller observes 130 for INT [] left=1
 PASS F1 caller observes 143 for TERM [rc1=143 rc2=0 ] left=0
 PASS F1 caller observes 129 for HUP [rc1=129 rc2=0 ] left=0
-  (F1: 3 assertion(s) failed against /mnt/DATA7TB/helix-work/clone_b5/scripts/lib/tmp_run_dir.sh)
+  (F1: 3 assertion(s) failed against <WORK>)
 PASS N N1 sub: SIGTERM to the sub kills the CHILD (parent sees [sub=143 ] want [sub=143 ]), parent continued=1, child alive=0, left=0
 PASS N N1 pipe: SIGTERM to the pipe kills the CHILD (parent sees [sub=143 ] want [sub=143 ]), parent continued=1, child alive=0, left=0
 PASS N N1 sub: SIGHUP to the sub kills the CHILD (parent sees [sub=129 ] want [sub=129 ]), parent continued=1, child alive=0, left=0
@@ -26,7 +26,7 @@ PASS N N2 pre: caller EXIT trap fires on SIGHUP (marker=1, run dirs left=0, chil
 PASS N N2 post: caller EXIT trap fires on SIGHUP (marker=1, run dirs left=0, child alive=0, rc=-1)
 PASS N N2 pre: still dies BY SIGTERM after running the caller trap (rc=-15 want -15)
 PASS N N2 post: still dies BY SIGHUP after running the caller trap (rc=-1 want -1)
-  (N1/N2: 2 assertion(s) failed against /mnt/DATA7TB/helix-work/clone_b5/scripts/lib/tmp_run_dir.sh)
+  (N1/N2: 2 assertion(s) failed against <WORK>)
 PASS N2 normal exit: pre-installed caller trap chained, exit status 7 preserved, 0 left
 PASS S S1 ( ): parent EXIT trap does not run in the subshell (lines after subshell=0 want 0; final [2899492 ] want only parent pid 2899492; left=0)
 PASS S S1 $( ): parent EXIT trap does not run in the command substitution (after=0 want 0; final [2899835 ]; left=0)
@@ -41,7 +41,7 @@ PASS S S2 set -e, the FIRST removal attempt FAILS: our own cleanup still retries
 PASS S S3 normal exit, SIGTERM lands DURING the removal: rc=143 want 143, left=0 want 0, caller trap ran 1x want 1
 PASS S S3 SECOND SIGTERM during the signal path's removal: rc=143 want 143, left=0 want 0, caller trap ran 1x want 1
 PASS S S3 the first removal attempt FAILS: it is retried SILENTLY and succeeds (rc=0, first attempt failed=yes, left=0 want 0, stderr=[] want empty)
-PASS S S3 an unremovable run dir is ANNOUNCED on stderr, never silent (rc=0, left=1 want 1, stderr=[tmp_run_dir: could not remove run dir /mnt/DATA7TB/helix-work/b5_runs/])
+PASS S S3 an unremovable run dir is ANNOUNCED on stderr, never silent (rc=0, left=1 want 1, stderr=[tmp_run_dir: could not remove run dir <WORK>])
 PASS S S3 REAL rm -rf of 30000 files interrupted by a group SIGTERM leaves 0 run dirs (injection landed mid-removal: OK(partial=29989); python said [inject=OK(partial=29989) rc=-15]; left=0)
 PASS S S4 POSIX mode + set -e, exit 0: rc=0 want 0, stderr=[] want empty, left=0
 PASS S S4 POSIX mode, pre-init caller trap, exit 3: rc=3 want 3, caller trap ran=yes, stderr=[], left=0
