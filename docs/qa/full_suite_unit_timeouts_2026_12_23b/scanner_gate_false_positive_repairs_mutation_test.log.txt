@@ -1,0 +1,36 @@
+ok   golden-TRUE: unmutated copy passes the suite
+ok   m1_oracle_no_prune killed: oracle default prune disabled
+ok   m2_dcfc_no_prune killed: dcfc default prune disabled
+ok   m3_lib_accepts_unsafe killed: unsafe manifest paths no longer dropped
+ok   m4_lib_no_helix_deps killed: helix-deps third_party ignored
+ok   m5_matcher_no_terminator killed: prose with trailing words parsed as annotation
+ok   m6_matcher_no_prefix killed: mid-sentence prose parsed as annotation
+ok   m7_ast_idiom_off killed: assert-False idiom flagged again (AST)
+ok   m8_ast_broad_exempt killed: broad/AssertionError handlers exempted (AST)
+ok   m9_ast_non_test_exempt killed: non-test helpers exempted (AST)
+ok   m10_ast_first_stmt killed: non-terminal assert exempted (AST)
+ok   m11_text_idiom_off killed: assert-False idiom flagged again (text)
+ok   m12_text_bare_exempt killed: bare except exempted (text)
+ok   m13_text_nested_exempt killed: nested assert exempted (text)
+ok   m14_lib_prunes_gitmodules killed: own-org .gitmodules paths pruned again (pre-2026-11-01 behaviour)
+ok   m15_lib_no_dirnames killed: directory names third_party/site-packages no longer emitted by the resolver
+ok   m16_lib_wrong_default_path killed: third_party dep default path wrong
+ok   m17_lib_prunes_all_deps killed: non-third_party helix-deps entries pruned
+ok   m18_lib_no_nested killed: nested own-org manifests never read
+ok   m19_lib_nested_no_prefix killed: nested entries emitted without submodule prefix
+ok   m20_lib_nested_reads_pruned killed: third_party-marked submodule's own manifest still read
+ok   m21_lib_nested_ignores_listed_own killed: populated unmarked gitlinks never descended
+ok   m22_lib_nested_no_raw_validation killed: unsafe manifest path accepted
+ok   m23_lib_tp_any_value killed: every dep treated as third_party (flag 0 read as true)
+ok   m24_lib_field_order killed: reader record fields misassigned (name/path swapped)
+ok   m25_reader_tp_any killed: reader marks third_party: false as true
+ok   m26_lib_depth_unbounded killed: nested depth cap removed
+ok   m27_lib_depth_too_small killed: nested depth cap lowered
+ok   m28_lib_manifest_symlink killed: recorded-copy check (symlink / untracked manifest refusal) bypassed
+ok   m30_lib_trailing_slash killed: trailing-slash manifest path not normalised
+ok   m31_reader_drops_path killed: reader loses the explicit path: field
+ok   m32_oracle_name_based_paths killed: manifest-derived prune matches by basename at any depth (M3)
+ok   m33_dcfc_name_based_paths killed: manifest-derived prune matches by basename at any depth (M3)
+ok   m29 killed: symlinked submodule dirs followed
+mutants: 33
+META PASS — every mutant killed

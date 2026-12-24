@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 3 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T21:02:24Z |
+| Last modified | 2026-12-24T04:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -44,3 +44,7 @@ bash scripts/gates/cm_tracker_sync_idempotent\_mutation_test.sh   # prints META 
 
 ## Last verified
 2026-12-06 — all mutations killed on this tree.
+
+## Amendment 2026-12-24 (B6, PR 126): build step and exit 77
+
+The real renderer `scripts/workable-items/workable-items` is gitignored and absent in a fresh clone. When absent, the test builds it with `GOPROXY=off go build ./cmd/workable-items` (module cache only) and removes that binary again on exit; a binary that was already there is never touched. Exit codes: `0` all cases behaved; `1` a case failed OR the build failed for a reason that is not a missing host prerequisite (the log tail is printed); `77` SKIP `topology_unsupported` only when go is absent, a module is missing from the cache (`module lookup disabled by GOPROXY=off`, `could not create module cache`), no C compiler is found (checked before the build, which uses `CGO_ENABLED=1`), or sqlite3 is absent. An undeclared import in the source (`cannot find module providing ...`) is a real defect and exits 1. No stub ever stands in for the renderer.

@@ -23,6 +23,10 @@
 # Exit    : 0 every mutant killed and control green | 1 a mutant survived or the
 #           control failed | 2 environment (no jq/go, copy failure, a mutation
 #           that did not change its file) — never a pass.
+# Known limit (measured 2026-12-24, TB6): run it with TMPDIR on tmpfs /tmp (the full-suite runner's default scratch). With TMPDIR on
+#           a separate ext4 volume (even 0700) the CONTROL fails cases C1/C1b/C2/C4/C4b/C11/C12/C13b/D7b of test_render.sh
+#           (shell entity registration lags); hand-driven runs on that volume register fine, so the cause is NOT isolated (UNCONFIRMED).
+#           A full run was observed at up to 2574 s (upper bound): its row in config/full_suite_unit_timeouts.tsv is 3900 s.
 # Side-effects: temp dir under $TMPDIR (trap-removed); each test run uses its own
 #           temp state dir. Never edits the real tree. Heavy (each run ~30-60 s):
 #           run niced, one at a time (§12.6/§12.8).

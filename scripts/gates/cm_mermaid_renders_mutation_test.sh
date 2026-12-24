@@ -63,8 +63,9 @@
 #   (control needle), §11.4.84 (scratch tree, never the real working tree).
 #
 # ── Exit codes ───────────────────────────────────────────────────────────────
-#   0 — every sub-case behaved as required (or the host honestly SKIPped).
-#   1 — at least one sub-case behaved incorrectly (gate is decoration or broken).
+#   0 — every sub-case behaved as required (or the host honestly SKIPped via MERMAID_OK=0).
+#   77 — SKIP topology_unsupported: the host cannot render the known-good block (independent mmdc probe failed); T6 ran first.
+#   1 — at least one sub-case behaved incorrectly (gate is decoration or broken), OR the gate answered BLIND although mmdc renders the known-good block directly.
 #
 # Classification: universal (§11.4.17).
 
@@ -124,6 +125,46 @@ run_gate() { # DIR -> sets rc and out
     out="$("$gate" --root "$1" 2>&1)"
     rc=$?
 }
+
+# ── preflight: can this host's renderer see at all? (independent probe, never the gate under test) ─────────────────
+# When the gate under test answers BLIND (exit 2) for a known-good tree there are two readings: the HOST cannot render (no
+# mmdc, or its headless Chrome is not found: units run with a fresh HOME, so Puppeteer needs PUPPETEER_CACHE_DIR from
+# config/full_suite_env_passthrough.tsv), or the GATE is broken towards BLIND. The gate cannot be asked which. So the host is
+# probed INDEPENDENTLY: mmdc is run directly on the same known-good block. Probe renders => the host can render and the gate's
+# BLIND is a FAILURE of the gate (exit 1). Probe fails => honest SKIP (exit 77, topology_unsupported, section 11.4.3), and T6
+# (the BLIND path, which needs no renderer) is still run before skipping.
+mkdir -p "$scratch/t0/docs"
+{ printf '# t0\n\n'; good_block; printf '\n'; } >"$scratch/t0/docs/good.md"
+pre_out="$("$gate" --root "$scratch/t0" 2>&1)"
+pre_rc=$?
+if [ "$pre_rc" -eq 2 ]; then
+    probe_ok=0
+    if command -v mmdc >/dev/null 2>&1; then
+        good_block | sed '1d;$d' >"$scratch/probe.mmd"
+        printf '{"args":["--no-sandbox","--disable-setuid-sandbox","--disable-dev-shm-usage"]}\n' >"$scratch/probe_pp.json"
+        if mmdc -i "$scratch/probe.mmd" -o "$scratch/probe.svg" -p "$scratch/probe_pp.json" --quiet >"$scratch/probe.log" 2>&1 && [ -s "$scratch/probe.svg" ]; then
+            probe_ok=1
+        fi
+    fi
+    if [ "$probe_ok" -eq 1 ]; then
+        printf 'FAIL: the gate answered BLIND (exit 2) for a known-good tree although mmdc renders the same block directly on this host -- the gate is broken towards BLIND: %s\n' "$(printf '%s' "$pre_out" | head -n 2 | tr '\n' ' ')"
+        exit 1
+    fi
+    blindbin="$scratch/blindbin"
+    mkdir -p "$blindbin"
+    for t in bash sed grep awk mktemp rm mkdir cat find sort dirname basename python3; do
+        p="$(command -v "$t" 2>/dev/null)" && ln -sf "$p" "$blindbin/$t"
+    done
+    out="$(PATH="$blindbin" "$gate" --root "$scratch/t0" 2>&1)"
+    rc=$?
+    if [ "$rc" -ne 2 ]; then
+        printf 'FAIL: T6 no renderer should be exit 2 (BLIND is never a pass), got rc=%s: %s\n' "$rc" "$out"
+        exit 1
+    fi
+    printf 'PASS: T6 no renderer -> exit 2 (BLIND is never a pass)\n'
+    printf 'SKIP: topology_unsupported -- the renderer cannot render the known-good control block on this host (T1-T5, T7 not judged; set PUPPETEER_CACHE_DIR to the host Puppeteer cache, or install mmdc): %s\n' "$(printf '%s' "$pre_out" | head -n 2 | tr '\n' ' ')"
+    exit 77
+fi
 
 # ── T1: golden-GOOD ──────────────────────────────────────────────────────────
 mkdir -p "$scratch/t1/docs"
