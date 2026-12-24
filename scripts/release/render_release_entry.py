@@ -2,7 +2,8 @@
 """scripts/release/render_release_entry.py — fill a release-entry template mechanically (§11.4.274).
 
 Usage:
-  python3 -I scripts/release/render_release_entry.py [--draft] TEMPLATE FACTS MANUAL > entry.md
+  python3 -I scripts/release/render_release_entry.py [--draft] [--gaps GAPFILE] TEMPLATE FACTS MANUAL > entry.md
+  python3 -I scripts/release/render_release_entry.py --check-changelog-gaps GAPFILE CHANGELOG
 
 TEMPLATE  Markdown with {{key}} placeholders (keys of FACTS) and {{MANUAL:name}} placeholders; a
           leading HTML comment (the template's own instructions) is dropped.
@@ -24,7 +25,10 @@ so an entry never implies a pass; the word is checked, the base, tier and log th
 Verdict words (B-M1 of the v73.4 dry run): the words of RETEST_RESULTS in scripts/full_suite/run_full_suite.py (the
 runner's own table, read with ast.literal_eval and never imported; a missing or malformed table is refused with exit 3)
 plus NOT RUN (no run at all). A word of class "retest" (PASS-FULL) or "fail" (FAIL) and NOT RUN render as written. A
-word of class "gap" (PASS-FULL-WITH-KNOWN and every PARTIAL-*) renders with the fixed note
+word of class "retest-gaps" (PASS-FULL-WITH-TOPOLOGY-GAPS) renders with the fixed note naming the gaps and is refused unless
+the statement enumerates exactly the recorded gap set (a line `Topology gaps:` then one `- <member>` line each, compared as a SET with the
+TOPOLOGY-SKIP lines of the file named by `--gaps FILE`; a statement with no --gaps file is refused); `--check-changelog-gaps GAPFILE CHANGELOG` makes the
+same comparison against the first `## ` section of a changelog (the tagging gate calls it); a word of class "gap" (PASS-FULL-WITH-KNOWN and every PARTIAL-*) renders with the fixed note
 "[gap: not a section 11.4.40 full retest; (L6) stays open]" right after it, and a word of class "gap-not-run"
 (MANIFEST-MISMATCH, REFUSED-TOPOLOGY) with "[gap: nothing was run; not a section 11.4.40 retest; (L6) stays open]",
 so a gap can never read as a pass. The longest word is matched first, so PASS-FULL-WITH-KNOWN is never PASS-FULL.
@@ -126,7 +130,8 @@ def die(msg, rc):
 RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "full_suite", "run_full_suite.py")
 NOTES = {"retest": "", "fail": "", "not-run": "",
          "gap": "[gap: not a section 11.4.40 full retest; (L6) stays open]",
-         "gap-not-run": "[gap: nothing was run; not a section 11.4.40 retest; (L6) stays open]"}
+         "gap-not-run": "[gap: nothing was run; not a section 11.4.40 retest; (L6) stays open]",
+         "retest-gaps": "[retest with enumerated topology gaps: the members listed under \"Topology gaps:\" were NOT run on the retest host (honest gaps, section 11.4.118; not passes); every other unit ran]"}
 
 
 def verdict_words():
@@ -149,6 +154,78 @@ def verdict_words():
         die(f"cannot read the verdict words: RETEST_RESULTS of {os.path.normpath(RUNNER)} is missing or malformed (B-M1: the runner's table is the one "
             "source; nothing is guessed)", 3)
     return sorted(words + [("NOT RUN", "not-run")], key=lambda x: -len(x[0]))
+
+
+GAP_HEAD = re.compile(r"(?m)^Topology gaps:[ \t]*$")
+GAP_ITEM_LINE = re.compile(r"- (\S.*)$")
+GAP_FILE_LINE = re.compile(r"TOPOLOGY-SKIP  (\S+)  ")
+
+
+def statement_gaps(val):
+    """The set of gap paths a statement lists: the contiguous `- <path> ...` lines right after a line `Topology gaps:`
+    (the first token of an item, backticks stripped); None when there is no header or no item (section 11.4.135, 11.4.118)."""
+    m = GAP_HEAD.search(val)
+    if not m:
+        return None
+    items = []
+    for line in val[m.end():].lstrip("\n").split("\n"):
+        im = GAP_ITEM_LINE.match(line)
+        if not im:
+            break
+        items.append(im.group(1).split()[0].strip("`"))
+    return set(items) if items else None
+
+
+def recorded_gaps(path):
+    """The gap set the retest record names (the TOPOLOGY-SKIP lines of docs/qa/release-evidence/retest-topology-gaps.txt);
+    exit 3 when the file is unreadable or holds none, since nothing can then back a gaps statement."""
+    try:
+        txt = open(path, encoding="utf-8").read()
+    except OSError as e:
+        die("cannot read the recorded gap list {}: {}".format(path, e.strerror), 3)
+    got = {m.group(1) for m in GAP_FILE_LINE.finditer(txt)}
+    if not got:
+        die("the recorded gap list {} names no gap".format(path), 3)
+    return got
+
+
+def gap_set_problem(listed, recorded, path):
+    """None when the listed set equals the recorded one, else the sentence naming the difference (F2: count and members)."""
+    if listed == recorded:
+        return None
+    return "the listed gaps differ from {} ({} listed, {} recorded): missing {}; unexpected {}".format(
+        path, len(listed or ()), len(recorded), sorted(recorded - (listed or set())) or "none", sorted((listed or set()) - recorded) or "none")
+
+
+def first_section(text):
+    """The text of the FIRST `## ` section of a changelog (the heading line included)."""
+    heads = [m.start() for m in re.finditer(r"(?m)^## (?!#)", text)]
+    if not heads:
+        return ""
+    return text[heads[0]:heads[1]] if len(heads) > 1 else text[heads[0]:]
+
+
+def check_changelog_gaps(gaps_path, changelog):
+    """--check-changelog-gaps GAPS CHANGELOG: exit 0 only when the changelog's first release section lists exactly the
+    recorded gap set after a `Topology gaps:` line; the tagging gate calls this so a changelog cannot drop a gap."""
+    rec = recorded_gaps(gaps_path)
+    try:
+        txt = open(changelog, encoding="utf-8").read()
+    except OSError as e:
+        die("cannot read the changelog {}: {}".format(changelog, e.strerror), 3)
+    listed = statement_gaps(first_section(txt))
+    why = gap_set_problem(listed, rec, gaps_path)
+    if why:
+        die("the first section of {} must enumerate the gaps of the retest: {}".format(changelog, why), 3)
+    return 0
+
+
+def retest_class(val, words):
+    v = val.strip()
+    for w, c in words:
+        if v.startswith(w) and not re.match(r"[\w-]", v[len(w):len(w) + 1]):
+            return c
+    return None
 
 
 def retest_value(val, words):
@@ -192,11 +269,20 @@ def read_facts(path):
 
 
 def main(argv):
-    draft = len(argv) > 1 and argv[1] == "--draft"
-    if draft:
-        argv = argv[:1] + argv[2:]
+    if len(argv) == 4 and argv[1] == "--check-changelog-gaps":
+        return check_changelog_gaps(argv[2], argv[3])
+    draft, gaps_file, rest = False, "", list(argv[1:])
+    while rest and rest[0].startswith("--"):
+        flag = rest.pop(0)
+        if flag == "--draft":
+            draft = True
+        elif flag == "--gaps" and rest:
+            gaps_file = rest.pop(0)
+        else:
+            die("usage: render_release_entry.py [--draft] [--gaps GAPFILE] TEMPLATE FACTS MANUAL | --check-changelog-gaps GAPFILE CHANGELOG", 2)
+    argv = argv[:1] + rest
     if len(argv) != 4 or any(a.startswith("--") for a in argv[1:]):
-        die("usage: render_release_entry.py [--draft] TEMPLATE FACTS MANUAL", 2)
+        die("usage: render_release_entry.py [--draft] [--gaps GAPFILE] TEMPLATE FACTS MANUAL | --check-changelog-gaps GAPFILE CHANGELOG", 2)
     tpl = open(argv[1], encoding="utf-8").read()
     tpl = re.sub(r"\A\s*<!--.*?-->\s*", "", tpl, count=1, flags=re.DOTALL)
     facts = read_facts(argv[2])
@@ -238,6 +324,14 @@ def main(argv):
                 if rv is None:
                     missing.append("MANUAL:retest_statement (must start with one of: {})".format(", ".join(sorted(w for w, _ in words))))
                     return m.group(0)
+                if retest_class(val, words) == "retest-gaps":
+                    if not gaps_file:
+                        missing.append("MANUAL:retest_statement (a PASS-FULL-WITH-TOPOLOGY-GAPS statement needs --gaps FILE, the recorded gap list, to be checked against)")
+                        return m.group(0)
+                    why = gap_set_problem(statement_gaps(val), recorded_gaps(gaps_file), gaps_file)
+                    if why:
+                        missing.append("MANUAL:retest_statement (a PASS-FULL-WITH-TOPOLOGY-GAPS statement must enumerate the gaps: a line `Topology gaps:` then one `- <member>` line per gap; {})".format(why))
+                        return m.group(0)
                 val = rv
             used.add(name)
             return val

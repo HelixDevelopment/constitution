@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 1 |
 | Created | 2026-12-21 |
-| Last modified | 2026-12-21T11:05:00Z |
+| Last modified | 2026-12-24T12:00:00Z |
 | Status | PROVISIONAL (implemented and tested with the real scanner on planted repositories; no census of host repositories, see Scope outs) |
 
 ## Table of contents
@@ -58,7 +58,7 @@ S: 0 PASS, 1 FAIL, 2 usage or configuration, 3 INCONCLUSIVE. H: 1 FAIL, 2 usage/
 
 ## Tests
 
-`tests/security/test_scan_engine_{cli,h,reader,runner,transfer,wrap,...}.sh` (matrices; pass the absolute engine path, the runner matrix takes `scan_runner.py`), `test_scan_engine_real_gitleaks.sh`, `test_scan_engine_mutations.sh` (the killer map over those matrices), and the realigned S/H suites listed in `docs/design/scanner_test_ids.tsv`. Test-only switch `SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER` lets the cli matrix (case C8c) run a stand-in scanner; it is read only by the engine under test and exercised by that case.
+`tests/security/test_scan_engine_{cli,h,reader,runner,transfer,wrap,...}.sh` (matrices; pass the absolute engine path, the runner matrix takes `scan_runner.py`), `test_scan_engine_real_gitleaks.sh`, `test_scan_engine_mutations.sh` (the killer map over those matrices), and the realigned S/H suites listed in `docs/design/scanner_test_ids.tsv`. Test-only switch `SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER` lets the cli matrix (case C8c) run a stand-in scanner; it is read only by the engine under test and exercised by that case. The history-scan tests `test_history_secret_scan_deadlock.sh` and `test_history_secret_scan_ref_collision.sh` set it only while the repository's fake gitleaks (which emulates `gitleaks git` only, not the stdin calibration mode) is the scanner; with the pinned real gitleaks (`SCAN_ENGINE_GITLEAKS`) they do not set it, and the scan-dependent cases exit 77 `SKIP reason=topology_unsupported` when no pinned scanner is available. KNOWN LIMIT (pending item `CON-PENDING-SCANNER-WAIVER-AMBIENT`): the engine reads the switch from the ambient environment in production use too, and any non-empty value, including `0`, waives the pin.
 
 ## Scope outs and PROVISIONAL list
 
