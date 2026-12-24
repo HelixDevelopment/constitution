@@ -1,0 +1,17 @@
+CONTROL    unmutated server passes
+KILLED     M1 alias filter ignored (--- FAIL: TestListFilters (2.84s))
+KILLED     M2 switch does not call the bus (--- FAIL: TestRegisterExplicitAliasPinsAliaslessFollows (1.44s))
+KILLED     M3 malformed JSON silently accepted (--- FAIL: TestMalformedJSON32700AndServerKeepsServing (0.00s))
+KILLED     M4 unknown method answered OK (--- FAIL: TestUnknownMethod32601 (0.00s))
+KILLED     M5 notification answered (--- FAIL: TestInitializeHandshake (0.00s))
+KILLED     M6 session_id lookup ignored (--- FAIL: TestGetByIDBySessionIDAndErrors (0.49s))
+KILLED     M7 EOF does not wait for in-flight responses (--- FAIL: TestRegisterExplicitAliasPinsAliaslessFollows (0.00s))
+KILLED     M8 pid range unchecked (--- FAIL: TestPidOutOfRangeRefusedAtArgumentLayer (0.00s))
+KILLED     M9 ping result omitted (--- FAIL: TestOversizedLineRejectedAndServingContinues (0.02s))
+KILLED     M10 invalid kind filter accepted (--- FAIL: TestListFilters (2.62s))
+KILLED     M11 pipelined requests not ordered (--- FAIL: TestConcurrentToolCalls (2.57s))
+KILLED     M12 explicit alias does not pin (--- FAIL: TestRegisterExplicitAliasPinsAliaslessFollows (1.57s))
+KILLED     M13 follow_active default flipped (--- FAIL: TestRegisterExplicitAliasPinsAliaslessFollows (2.32s))
+KILLED     M14 request line not size-capped (--- FAIL: TestOversizedLineRejectedAndServingContinues (0.13s))
+---
+prove_mcp_mutations: 14/14 mutants killed

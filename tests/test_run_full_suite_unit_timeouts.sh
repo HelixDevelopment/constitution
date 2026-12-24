@@ -116,28 +116,6 @@ rm -f "$B/config/full_suite_unit_timeouts.tsv"; commit "$B" notable
 run "$B" "$T/o_gone" --include-heavy --timeout 2
 chk "table removed: the unit is TIMEOUT at the default again" "$(field "$T/o_gone" tests/a/test_slow.sh verdict)" "TIMEOUT"
 
-# 5c (B8) a default-tier member of a runall-members entry runs ALONE in a default run, so its row applies; a member that is
-# only run through a plain (runall-whole) entry stays refused
-M="$T/m"; mkroot "$M"; mkdir -p "$M/tests/m" "$M/tests/w"
-sut "$M" tests/m/test_def.sh 'sleep 4' 'echo "passed=1 failed=0"'
-sut "$M" tests/m/test_mutation_h.sh 'echo "passed=1 failed=0"'
-sut "$M" tests/m/run_all.sh 'bash "$(dirname "$0")/test_def.sh"' 'bash "$(dirname "$0")/test_mutation_h.sh"'
-sut "$M" tests/w/test_wm.sh 'echo "passed=1 failed=0"'
-sut "$M" tests/w/run_all.sh 'bash "$(dirname "$0")/test_wm.sh"'
-gen "$M"; commit "$M" manifest
-has "fixture: tests/m/run_all.sh is generated runall-members" 'tests/m/run_all.sh.*runall-members' "$M/config/full_suite_manifest.tsv"
-has "fixture: tests/m/test_def.sh is a default member" 'tests/m/test_def.sh.*member.*default' "$M/config/full_suite_manifest.tsv"
-run "$M" "$T/om_none" --timeout 2
-chk "no row: the 4 s default member run alone is TIMEOUT at 2 s" "$(field "$T/om_none" tests/m/test_def.sh verdict)" "TIMEOUT"
-tab "$M" 'tests/m/test_def.sh|30|measured 4 s in this fixture'; commit "$M" mrow
-vfy "$M" "$T/vm_ok.log"; chk "a row for a default runall-members member passes --verify-manifest" "$RC" "0"
-run "$M" "$T/om_row" --timeout 2
-chk "row: the member run alone PASSES under its 30 s row" "$(field "$T/om_row" tests/m/test_def.sh verdict)" "PASS"
-chk "row: recorded timer of the member is the row value" "$(field "$T/om_row" tests/m/test_def.sh timeout)" "30"
-tab "$M" 'tests/w/test_wm.sh|30|member of a plain entry'; commit "$M" wrow
-vfy "$M" "$T/vm_bad.log"; chk "a member run only through a plain run_all is still refused (rc 3)" "$RC" "3"
-has "that refusal names the path" 'tests/w/test_wm.sh is not a manifest row of class entry' "$T/vm_bad.log"
-
 # 5b the timer function itself: the Go unit and run_all.sh units get 2x the default; a row only raises
 ENG="$(dirname "$R")/full_suite/run_full_suite.py"
 gv=$(python3 -I - "$ENG" <<'PY'

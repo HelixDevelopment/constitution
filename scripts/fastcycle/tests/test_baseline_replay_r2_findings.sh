@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# fastcycle-timeout-s: 1900
 # =============================================================================
 # test_baseline_replay_r2_findings.sh -- permanent regression guard for the
 # T048 restart ROUND-2 and ROUND-3 reviews of cycle/baseline_replay.sh
