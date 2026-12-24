@@ -1,17 +1,17 @@
 # Context Efficiency Implementation Plan
 
-**Revision:** 1
-**Last modified:** 2026-12-24T17:18:02Z
+**Revision:** 2
+**Last modified:** 2026-12-24T17:37:00Z
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Send the model only the governance text the current step needs, on every turn, without ever losing a required rule silently.
 
-**Architecture:** A small byte-stable core is always loaded. A deterministic router picks further anchors from the task, files, phase and risk, and hooks deliver them on demand. Full rule text moves out of the always-loaded files unchanged. Anything the router cannot decide widens the selection, and high-risk actions are blocked until their rules are delivered.
+**Architecture:** A small byte-stable core is always loaded. A deterministic router picks further anchors from the task, files, phase and risk, and hooks deliver them on demand. The full carriers stay tracked and stay under the existing gates. High-risk actions are blocked until their own rules have been read in full.
 
 **Tech Stack:** Bash, Python 3 (standard library), the Claude Code hooks API, the existing `progressive/`, `scripts/fastcycle/context/`, `scripts/anchors/` and `scripts/skill_activation/` code.
 
-**Status:** DRAFT. Nothing in this plan is implemented. Byte counts are measured. Token counts marked "proxy" use the cl100k tokenizer, not Claude's.
+**Status:** DRAFT, revised after review round 1. Nothing in this plan is implemented. Byte counts are measured. Token counts marked "proxy" use the cl100k tokenizer, not Claude's.
 
 ## 1. Problem, measured
 
@@ -31,108 +31,197 @@ Findings that shape the design:
 - `AGENTS.md`, `GEMINI.md` and `QWEN.md` share about 97% of the same lines. `AGENTS.md` also has about 72 KB found in no other carrier.
 - `progressive/` already has a 4,367 B core, a 317-anchor catalog, split rule files and an MCP server. None of it is wired into a session.
 - No script reads `HELIX_CONSTITUTION_MODE`. The documented "progressive by default" is not true today.
-- `scripts/fastcycle/context/governance_subset.py` already selects anchors from a rule table and falls back to a superset when an input is unresolved. It has no production rule table.
-- 117 propagation gates require the anchor blocks inside the carriers. An earlier restructuring (SpecKit-004 T113) left those anchors in place. They are the main blocker.
-- `skill_budget_gate.sh` printed `active skills: 0 … PASS` on a checkout with 28 active skill links. The gate is blind.
+- `scripts/fastcycle/context/governance_subset.py` already selects anchors from a rule table. It has no production rule table, and an unresolved input makes it return the whole corpus.
+- Thin carriers break existing gates. The review replaced the carriers with pointer files and measured the result; section 2.6 lists the gates and the answer.
+- `skill_budget_gate.sh` counts 27 active skills on the live checkout, which is correct. Given a root without `.claude/skills`, it prints 0 and PASS. That is a false pass.
 
 ## 2. Design
 
-### 2.1 Layers
+### 2.1 Layers and delivery levels
 
 | Layer | Content | Delivered | Budget |
 | --- | --- | --- | --- |
-| L0 core | Unconditional rules, the L1 table, how to fetch a rule | In the carrier, always | L0 and L1 together at most 12,288 B |
-| L1 index | One row per anchor group: trigger words, path patterns, digest path | Inside the L0 file | At most 4,096 B of the above |
-| L2 digest | Per group: verbatim operative sentences and anchor ids | Hook, when the group first becomes required | At most 2,500 B per group |
-| L3 full anchor | `progressive/rules/<id>.md`, unchanged canon text | `load_rule` or `Read`, by the model | No injection; 63 of 317 files exceed the hook limit |
+| L0 core | Unconditional rules, how to fetch a rule, the router status check | In the thin carrier, always | 6,144 B |
+| L1 index | One row per group: literal anchor ids, trigger words, path to the cards | Inside the thin carrier | 6,144 B |
+| L2 card | One per anchor: id, verbatim operative sentence, rule path, source hash | Hook, when the anchor is first selected | 350 B each, 600 B at most |
+| L3 full anchor | `progressive/rules/<id>.md`, unchanged canon text | `load_rule` or `Read`, by the model | Not injected; 54 of 317 files exceed the hook limit |
 
-L2 is excerpts copied from canon with a source hash. It is never a paraphrase, because a shortened rule can change meaning.
+The 317 literal ids take about 3.3 KB, so L1 can carry all of them and still fit.
 
-L0 must cover: anti-bluff evidence, no guessing, credentials, no force-push, no silent removal, independent review, no CI/CD, destructive paths, work on `main` through pull requests, reproduce first, live evidence only, host safety, and the instruction to fetch a rule before relying on it. The exact anchor list is data in `config/context/core_anchors.json`.
+Cards are per anchor because groups are too large: one group has 54 anchors. A card is copied from canon and never paraphrased. An anchor whose operative sentence does not fit is marked "listed only", with a reason, and counts as not carded.
 
-The L0 file holds no date, revision counter, session id or host path. Its bytes change only when a core rule changes, so the prompt cache prefix stays valid.
+The ledger records one level per anchor:
+
+| Level | Meaning | Enough for |
+| --- | --- | --- |
+| `listed` | The id was visible | Nothing by itself |
+| `card` | The card reached this context | Ordinary work |
+| `full` | Every line of the rule file reached this context | High-risk actions |
+
+A card never satisfies a high-risk check.
+
+L0 must cover: anti-bluff evidence, no guessing, credentials, no force-push, no silent removal, independent review, no CI/CD, destructive paths, work on `main` through pull requests, reproduce first, live evidence only, and host safety. The exact list is data in `config/context/core_anchors.json`.
+
+The thin carrier holds no date, revision counter, session id or host path. Its bytes change only when a core rule or the anchor list changes, so the prompt cache prefix stays valid.
 
 ### 2.2 Router
 
 The router is a deterministic function. It makes no model call and no network call.
 
-Inputs: intent class from the prompt, files touched, tool and command, phase (plan, implement, review, merge, release), alias, model and effort where the platform exposes them, and risk class.
+Inputs: intent class from the prompt, files touched, tool and command, phase, risk class, alias, model and effort where exposed, context window, and what this context already received.
 
-Output, as canonical JSON: `{required[], recommended[], groups[], reasons[], budget_bytes, catalog_sha256, fallback}`.
+Output, as canonical JSON: `{action_class, must[], should[], reasons[], unresolved[], budget_chars, catalog_sha256}`.
+
+- `must` holds the anchors of the action class. They need level `full`, and their absence blocks the action.
+- `should` holds the anchors selected for the task. They need level `card`, and their absence is logged.
 
 | Seam | What the router does |
 | --- | --- |
-| `SessionStart` (startup, resume, clear, compact, fork) | Checks the catalog hash, starts or restores the session ledger, re-delivers what compaction dropped |
-| `UserPromptSubmit` | Selects groups from the prompt and emits only digests not yet delivered |
-| `PreToolUse` | Selects from the command and paths; blocks a high-risk action whose required anchors were not delivered |
-| `PostToolUse` on `Read` and `load_rule` | Records an L3 delivery |
-| `SubagentStart` | Delivers the digests for the subagent's task |
+| `SessionStart` (startup, resume, clear, compact, fork) | Checks the catalog hash, prints the router status line, opens the ledger, re-delivers what compaction dropped |
+| `UserPromptSubmit` | Classifies the prompt and emits only cards this context lacks |
+| `PreToolUse` | Classifies the command and paths; blocks a high-risk action whose `must` set is not at `full` |
+| `PostToolUse` on `Read` and `load_rule` | Records which lines of a rule arrived; `full` needs every line |
+| `PreToolUse` on the Agent tool, `SubagentStart` | Section 2.4 |
 
-Rules:
+Selection reuses the rule matching in `governance_subset.py`. No second selection engine is written. Catalog tags are not used, because they mark 306 of 317 anchors as "testing".
 
-- The selection step is `governance_subset.py`. The router only turns hook payloads into its `classification_inputs`. No second selection engine is written.
-- An unresolved input widens the selection. It never narrows it.
-- `catalog.json` tags are not used for routing. They mark 306 of 317 anchors as "testing". Routing uses the groups in `constitution_index.yaml` and a reviewed rule table.
-- Nothing already in context is removed mid-session, because that would break the cache. Reduction happens only at a compaction boundary.
-- Group activation uses reference-counted claims from `scripts/skill_activation/skill_activation_lib.sh` (§11.4.272), so parallel sessions do not affect each other.
+**What makes it dynamic:**
 
-### 2.3 Adaptive budgets
+- Phase comes from live state: branch, staged files, merge state and the command, not from a setting.
+- The budget comes from the current window and the usage already recorded, not from a fixed model name.
+- The selection is redone at every prompt and tool call, so a task that changes direction gets new rules.
+- An agent can run `context_declare --phase <p> --class <c>` when the router is unsure. A declaration can add anchors and never removes any.
+- A new or edited anchor enters the cards, L1 and rule table through generation. The build fails if an anchor has no group and no selecting rule.
+- Every miss found in a `dual` log becomes a golden fixture.
 
-Budgets are data in `config/context/budgets.json`. The starting values are proposals and WP8 measures them.
+Nothing already in context is removed mid-session, because that would break the cache. Reduction happens only at a compaction boundary. Group activation uses the reference-counted claims from `scripts/skill_activation/skill_activation_lib.sh` (§11.4.272).
 
-| Context window | Router output per event | Router output per session, between compactions |
+### 2.3 Action classes, fallback and budgets
+
+Action classes are data in `config/context/action_classes.json`. A class is decided from the command and paths, never from the prompt, so an unclear prompt cannot hide it. Starting table, with measured rule sizes:
+
+| Action class | `must` anchors (§11.4.x) | Size, read once per context |
+| --- | --- | --- |
+| Recursive delete or permission change | 287 | 20,472 B |
+| Push | 113, 299 | 17,799 B |
+| Merge to `main` | 113, 297, 299 | 50,828 B |
+| Tag, release, deployment | 40, 151, 236, 298 | 63,604 B |
+| Credential access | 10, 303 | 33,992 B |
+| Governance text or gate edit | 35, 157, 227 | 19,632 B |
+| Component removal | 122 | 5,797 B |
+
+A class may have at most 4 `must` anchors and 65,000 B. A gate enforces both limits, so a high-risk action can always be unblocked with a few reads.
+
+**Bounded fallback.** The router never selects the whole corpus. When an input is unresolved:
+
+1. L0 is in force, as always.
+2. The rules that did match still apply. Rules that depend on the unresolved input are listed by name in `unresolved`.
+3. The action class table still applies, because it does not use the unresolved input.
+4. The hook says that selection is incomplete and names `context_declare` and L1.
+5. A command that cannot be parsed and contains a high-risk token is blocked.
+
+This can miss a rule for ordinary work. The miss is logged as `unresolved`, and WP9 sets a limit on how often it may happen.
+
+| Context window | Hook output per event | Per context, between compactions |
 | --- | --- | --- |
 | Under 200k tokens, or unknown | 3,000 characters | 20,000 |
 | 200k | 6,000 | 40,000 |
 | 1M | 9,000 | 80,000 |
 
-The hook limit is 10,000 characters per output. Larger output goes to a file with a short preview, so the router never emits more than 9,000. If required digests exceed the budget, the router emits every required anchor id and path first, then digests in risk order. A budget may shorten a digest list. It may never drop a required id.
+The values are proposals in `config/context/budgets.json`; WP8 measures them. The platform limit is 10,000 characters per output. The order within a budget is: status, missing `must` ids with paths, then `should` cards by risk. `must` has at most 4 ids, so it always fits. Cards that do not fit are recorded as pending and emitted at the next event.
 
-### 2.4 Fail-safe
+### 2.4 Subagents
+
+The documentation states these facts. A subagent runs the same tool hooks, and their input carries its `agent_id`. The `SubagentStart` input has `agent_id` and `agent_type`, but no task prompt. Some agent types start without project instructions.
+
+- The ledger key is `(session_id, agent_id)`, with `main` for the conversation itself. Nothing delivered to a parent counts for a child, and one child never counts for another.
+- `SubagentStart` delivers the status line and the anchors declared for that `agent_type`. For a type that starts without project instructions, it also delivers L0, which fits the limit.
+- The task is classified on the parent side, at `PreToolUse` on the Agent tool, where the prompt is visible. The hook adds the selected ids and cards to the brief through `updatedInput`.
+- In auto mode, Claude Code can deny a call whose input a hook changed. If the WP4 test shows this, the parent runs `context_brief --task <text>` and puts the result in the brief, and the hook reports a brief without it.
+- Cards inside a brief are not credited in the child's ledger, because the hook cannot prove which child got them. A repeated card costs little; a false credit loses a rule.
+- The child's own first tool call selects again from its real command and paths. High-risk checks use only the child's ledger.
+
+### 2.5 Fail-safe and mode switch
 
 | Condition | Behaviour |
 | --- | --- |
-| Router, catalog or rule table unreadable | L0 is still loaded. The hook states that routing is down. High-risk actions are blocked. |
-| Catalog hash differs from canon | Generation refuses to produce thin carriers. At session start the launcher preflight selects monolith. |
-| Mismatch found after the session started | High-risk actions are blocked and the message names the monolith command. A hook cannot inject 745 KB, so it cannot switch the running session. |
-| Required anchor not delivered | Logged as a gap. Blocks a high-risk action; reported for any other action. |
-| Hook crash or timeout | `"onFailure": "block"` on `PreToolUse` (Claude Code 2.1.295 or later). On older versions this is unprotected and the preflight selects monolith. |
+| Hooks not registered | No hook can report this, so L0 does. It says that a line starting `HELIX-CTX ACTIVE` must be present, and that without it the agent reads the full carrier before any edit and takes no high-risk action. Registration checks in WP10 and WP12 catch it mechanically. |
+| Router, catalog or rule table unreadable | L0 and L1 are still loaded. The hook says that routing is down. High-risk actions are blocked. |
+| Catalog hash differs from canon | Generation fails. At session start the hook links the full carrier for the next session, blocks high-risk actions in this one, and asks for a restart. |
+| `must` anchor not at `full` | High-risk action blocked. The message lists the ids and paths to read. |
+| `should` anchor missing | Logged and reported. |
+| Hook crash or timeout | `"onFailure": "block"` on `PreToolUse`, for Claude Code 2.1.295 or later. An older version selects monolith. |
 
-High-risk classes: recursive delete or permission change, push, tag, release, deployment, history change, credential access, and edits to governance text or gates. Read-only commands, `load_rule`, `Read` and the monolith command are never blocked, so a session can always recover.
+Read-only commands, `Read`, `load_rule`, `context_declare` and `context_mode.sh` are never blocked, so a session can always recover.
 
-The delivery ledger is an append-only file per session. Each row has the event, required ids, delivered ids, bytes, catalog hash and a sequence number. It holds no prompt text and no command text.
+The ledger is append-only. A row has the event, agent key, ids, levels, line ranges, bytes, catalog hash and sequence number. It holds no prompt or command text.
 
-Canary rules: a few anchors carry a generated marker. The marker proves that the text reached the session. It does not prove the model obeyed it.
+A canary marker in some rules proves that text reached the context. It does not prove that the model obeyed it.
 
-### 2.5 Mode switch
+`context_mode.sh` sets the mode for a checkout; `HELIX_CONSTITUTION_MODE` is read as its input. An unknown value is an error.
 
-`HELIX_CONSTITUTION_MODE` accepts `progressive`, `dual` and `monolith`; any other value is an error.
+- `progressive`: thin carrier, active router.
+- `dual`: full carrier, router in shadow. It logs, injects nothing and blocks nothing.
+- `monolith`: full carrier, router off. When the committed carrier is thin, this mode links `.claude/rules/helix-monolith.md` to the full carrier, which Claude Code loads at the next session start.
 
-- `progressive`: thin carrier and active router.
-- `dual`: full carrier, router in shadow. It logs and injects nothing.
-- `monolith`: full carrier, router off.
+A running session cannot change mode, because a hook cannot inject 745 KB.
 
-An environment variable cannot change which `CLAUDE.md` Claude Code loads. The launcher preflight therefore applies the mode before the session starts by passing the full text with `--append-system-prompt-file`. The tracked default is whichever carrier variant is committed.
+### 2.6 Carrier form
 
-### 2.6 Rejected options
+The pointer form (`## INHERITED FROM`) is rejected. §11.4.35 forbids it in the canonical root, and it makes the propagation gates skip the file. The thin carrier is instead a **generated, non-pointer file with a declared form**:
 
-- Moving rules into `@import` files: imports load in full and save nothing.
-- Hiding the index in an HTML comment: gates would pass and Claude Code would strip it.
-- Shortening rule text with a model: it can drop a condition from a safety rule.
-- Relying on the model alone to fetch rules: a missed fetch leaves no trace.
+- `config/carrier_forms.tsv` has one row per carrier: path, form (`full`, `core` or `cards`), and path of its full text.
+- The full texts live at `carriers/full/<NAME>.full.md`. The name is not `CLAUDE.md`, because Claude Code loads nested files of that name.
+- Before the flip those paths are symbolic links to today's root carriers. At the flip they become the real files. The path never changes and the text is never stored twice.
+- One shared function, `carrier_body`, tells every gate which file holds a carrier's full text. Gates keep checking the same blocks with the same strictness, at their new path.
+- The function fails when the declared form and the file disagree, when the target is missing, or when a row is missing.
+
+| Gate, measured with thin carriers | Result without this change | Change in WP5a |
+| --- | --- | --- |
+| `cm_canonical_root_clarity` | Fails on the pointer heading | None needed; there is no pointer heading. Its test gains a thin case. |
+| `cm_canonical_mirror_body_lockstep` | Fails, §11.4.230 missing | Reads through `carrier_body` |
+| `cm_gemini_md_lockstep`, `cm_anchor_block_integrity` | Blind | Read through `carrier_body` |
+| 8 `cm_*_anchor_wired` gates | Blind | Read through `carrier_body` |
+| 117 propagation gates | 116 skip pointer files; §11.4.305 fails on its digest | Engine reads through `carrier_body`; the digest, clause and excerpt data packs follow the new path |
+
+`core` is L0 and L1. `cards` is L0, L1 and every card, at most 120,000 B. A platform without proven hooks gets `cards`, so every anchor is at least at level `card` from the start. At first `CLAUDE.md` is `core`, and `AGENTS.md`, `GEMINI.md` and `QWEN.md` are `cards`. A carrier moves to `core` when a hook adapter for its platform passes WP4's tests.
+
+### 2.7 Options considered
+
+| Option | Decision |
+| --- | --- |
+| Rules in `@import` files | Rejected: imports load in full and save nothing. |
+| Index in an HTML comment | Rejected: gates would pass and Claude Code would strip it. |
+| Rule text shortened by a model | Rejected: it can drop a condition from a safety rule. |
+| Path-scoped `.claude/rules` as the router | Rejected: they load on file tools but not for commands such as `sed -i`, know no phase or risk, and cannot block. |
+| `claudeMdExcludes` | Adopted for trials: a test checkout can skip the full carrier and load the thin text from `.claude/rules/`, without changing a tracked carrier. Not used for the flip, because it covers Claude Code only. |
+| Letting the model decide when to fetch rules, with no check | Rejected: a missed fetch leaves no trace. |
 
 ## 3. Global constraints
 
 - `Constitution.md` keeps every anchor in full. This plan moves text and deletes none (§11.4.122).
-- Each work package is one pull request with its own item id, independent review and at most 3 review rounds.
+- Each work package is one pull request with its own item id and independent review, at most 3 review rounds. WP5 is two.
+- `CON-PENDING-CTXOPT` is a placeholder. A real item for the plan and one per package are filed before the first code pull request (§11.4.293).
 - Test first: the RED run is recorded before the code exists. Every gate has a paired mutation and a control needle.
-- No work package edits operator-owned files. Those are questions in section 7.
+- Operator-owned files change only in WP11, only after a verified backup, and only as approved in section 7.
 - New code lives in `scripts/context/`, its data in `config/context/`, its tests in `tests/context/`.
-- Until WP9, the committed default stays the full carrier. Every earlier package can land without changing what a session receives, except WP6, which only removes repeated hook output.
+- The committed carriers stay full until WP9. `main` is never left in a mixed or red state: WP9 changes all four carriers in one pull request.
+- All packages, WP9 included, land before V74 is finalized.
 
 ## 4. Work packages
 
-Order: WP0, then WP1 and WP2 in parallel, then WP3, WP4, WP5. WP6 and WP7 are independent and can run at any time. WP8 needs WP0 to WP5. WP9 needs WP8 and the operator's answers.
+| Package | Needs |
+| --- | --- |
+| WP0 harness, WP6 label-sync output, WP7 skill gate, WP5a gates and governance | Nothing |
+| WP1 cards and L1, WP2 core | WP0 |
+| WP3 router | WP1, WP2 |
+| WP4 hooks and ledger | WP3 |
+| WP5b carrier generator | WP1, WP2, WP5a |
+| WP10 hook registration, in `dual` mode | WP4 |
+| WP11 operator configuration trims | WP0 |
+| WP8 live comparison | WP5b, WP10 |
+| WP12 consumer tooling | WP5b, WP10 |
+| WP9 flip of all four carriers | WP8, WP12, and the `dual` log |
 
 ### WP0: Measurement harness
 
@@ -142,27 +231,29 @@ Order: WP0, then WP1 and WP2 in parallel, then WP3, WP4, WP5. WP6 and WP7 are in
 
 - [ ] RED: a fixture transcript with known usage values fails because the tool is missing.
 - [ ] RED: a transcript with no usage fields must exit 2, not report zero.
-- [ ] Implement, then record today's baseline with N of 3.
+- [ ] Implement, then record today's baseline with N of 3 from existing transcripts.
 - [ ] Write the probe corpus (section 5.2) and freeze its hash before any AFTER run.
 
 **Mutations:** count `cache_read` as zero; accept a missing usage field; double-count a repeated message id.
 **Evidence:** baseline JSON with transcript hash, model and CLI version.
 **Risk:** low, read-only. **Rollback:** revert the pull request.
 
-### WP1: Catalog gaps, L1 table and L2 digests
+### WP1: Catalog gaps, L1 table and cards
 
-**Files:** modify `progressive/generate_split.py`; create `scripts/context/build_layers.py`, `config/context/group_triggers.json`, generated `progressive/index.md` and `progressive/digests/<group>.md`, `tests/context/test_build_layers.sh`.
+**Files:** modify `progressive/generate_split.py`; create `scripts/context/build_layers.py`, `config/context/group_triggers.json`, generated `progressive/index.md` and `progressive/cards.json`, `tests/context/test_build_layers.sh`.
 
-**Interface:** `build_layers.py --write | --check`. `--check` exits 1 on any drift from canon and 2 when canon is unreadable.
+**Interface:** `build_layers.py --write | --check`. `--check` exits 1 on drift, on an anchor with neither a card nor a "listed only" row, and on a budget breach. It exits 2 when canon is unreadable.
 
 - [ ] RED: the split misses §11.4.10.A and §11.4.184(I); assert both are addressable.
-- [ ] RED: every digest sentence must be a byte-exact substring of canon.
-- [ ] RED: every anchor belongs to at least one group and is reachable from one L1 row.
+- [ ] RED: every card sentence must be a byte-exact substring of canon.
+- [ ] RED: every anchor id appears literally in one L1 row.
+- [ ] RED: a card over 600 B, and an anchor without a card or a reason, must fail.
 - [ ] Implement, generate, and run twice to prove identical output.
+- [ ] Have a second person compare each card with its rule.
 
-**Mutations:** change one word in a digest; drop one group row; drop one anchor; use a stale source hash.
-**Evidence:** coverage count compared with an independent count of canon headings, plus both output hashes.
-**Risk:** a digest omits a condition that matters. Mitigation: each digest line links its full rule, and review reads digests against canon.
+**Mutations:** change one word in a card; drop one id from L1; drop one card; use a stale source hash.
+**Evidence:** coverage compared with an independent count of canon headings, plus output hashes.
+**Risk:** a card omits a condition that matters. Mitigation: cards never satisfy a high-risk check, and each card names its full rule.
 **Rollback:** revert; no session reads these files yet.
 
 ### WP2: Complete L0 core
@@ -171,78 +262,89 @@ Order: WP0, then WP1 and WP2 in parallel, then WP3, WP4, WP5. WP6 and WP7 are in
 
 **Interface:** the gate exits 0 pass, 1 over budget or missing a core anchor, 2 blind.
 
-- [ ] RED: the current core lacks explicit destructive-path, no-silent-removal and work-on-`main` rules.
+- [ ] RED: the current core lacks explicit destructive-path, no-silent-removal and work-on-`main` rules, and the router status check.
 - [ ] RED: a core over budget, and a core containing a date or absolute path, must both fail.
 - [ ] Remove the project-specific credential path from the core; it belongs to the consumer.
 - [ ] Implement `CM-CONTEXT-FOOTPRINT-BUDGET` and retire its deferral `OWED-GATE-144`.
 
-**Mutations:** remove one core rule; add a timestamp; raise the size past the budget; point the gate at an empty file.
+**Mutations:** remove one core rule; remove the status check; add a timestamp; exceed the budget; point the gate at an empty file.
 **Evidence:** core size, hash, and the gate's positive and negative control results.
-**Risk:** a rule needed on every turn is left out. Mitigation: WP8 probes cover each core rule.
+**Risk:** a rule needed on every turn is left out. Mitigation: WP8 has a probe for each core rule.
 **Rollback:** revert; not loaded by default yet.
 
 ### WP3: Router in shadow
 
-**Files:** create `scripts/context/router.py`, `config/context/governance_rules.json`, `config/context/path_classes.json`, `config/context/budgets.json`, `tests/context/golden/*.json`, `tests/context/test_router.sh`. Call `scripts/fastcycle/context/governance_subset.py`.
+**Files:** create `scripts/context/router.py`, `config/context/{governance_rules,action_classes,path_classes,budgets}.json`, `tests/context/golden/*.json`, `tests/context/test_router.sh`; modify `scripts/fastcycle/context/governance_subset.py`.
 
-**Interface:** `router.py --event <name> --payload <file|-> --window <n|unknown>` prints the JSON of section 2.2. Exit 0 selected, 2 unreadable input. On exit 2 the caller applies section 2.4.
+**Interface:** `router.py --event <name> --payload <file|-> --agent <key> --window <n|unknown>` prints the JSON of section 2.2. Exit 0 selected, 2 unreadable input. `governance_subset.py` gains `--fallback superset|bounded`; the default stays `superset`, so existing callers are unchanged.
 
 - [ ] Write at least 40 golden fixtures before the router: bug fix, new feature, documentation edit, gate edit, merge, tag, delete, credential, UI, translation, dependency change, ambiguous prompt, empty prompt, non-English prompt.
-- [ ] Have someone other than the router's author label the required anchors for each fixture.
-- [ ] RED: all fixtures fail with no router.
-- [ ] Implement. Require zero missing required anchors. Extra anchors are reported, not failed.
+- [ ] Have someone other than the router's author label the anchors for each fixture.
+- [ ] RED: fallback fixtures at every budget tier. No result may list the whole corpus.
+- [ ] RED: a push after an ambiguous prompt needs exactly the push class, and proceeds once those rules are read.
+- [ ] RED: an unparseable command with a high-risk token is blocked.
+- [ ] Implement. Require zero missing `must` and zero missing labelled anchors. Extra anchors are reported, not failed.
 - [ ] Run each fixture 3 times and compare hashes. Record p95 latency; the target is under 200 ms.
 
-**Mutations:** drop one rule-table row; treat an unresolved input as empty; let the budget drop a required id; ignore the path input.
+**Mutations:** drop one rule-table row; treat an unresolved input as resolved and empty; let the budget drop a `must` id; ignore the path input; let a declaration remove an anchor.
 **Evidence:** recall and over-selection per fixture, determinism hashes, latency.
-**Risk:** real prompts differ from fixtures. Mitigation: `dual` mode logs selections on real sessions before WP9, and each miss becomes a fixture.
+**Risk:** real prompts differ from fixtures. Mitigation: the `dual` log in WP10.
 **Rollback:** revert; nothing calls it yet.
 
 ### WP4: Delivery hooks and ledger
 
-**Files:** create `scripts/context/context_hook.sh`, `scripts/context/delivery_log.py`, `scripts/context/settings.fragment.json`, `tests/context/test_context_hook.sh`.
+**Files:** create `scripts/context/{context_hook.sh,delivery_log.py,context_declare,context_brief}`, `scripts/context/settings.fragment.json`, `tests/context/test_context_hook.sh`; add the `helix-constitution` server to `.mcp.json` so `load_rule` exists.
 
-**Interface:** `context_hook.sh <event>` reads hook JSON on stdin. It writes `additionalContext`, or exits 2 with a reason to block. `delivery_log.py report --session <id>` lists required but undelivered anchors.
+**Interface:** `context_hook.sh <event>` reads hook JSON on stdin. It writes `additionalContext`, or blocks with a reason. `delivery_log.py report --session <id>` lists missing anchors per agent key.
 
 - [ ] RED: replay recorded payloads for every seam in section 2.2.
-- [ ] RED: the same group requested twice is emitted once; after a `compact` start it is emitted again.
-- [ ] RED: a push with an undelivered required anchor is blocked, and is allowed after `load_rule`.
+- [ ] RED: a card is emitted once per agent key, and again after a compaction.
+- [ ] RED: a rule read in full by the parent does not unblock a push by its subagent.
+- [ ] RED: two parallel subagents, and two sessions, keep separate ledgers.
+- [ ] RED: a `SubagentStart` payload without a prompt still yields a status line, and yields L0 for a type that starts without project instructions.
+- [ ] RED: a partial `Read` does not count as `full`; two reads that cover every line do.
 - [ ] RED: an unreadable catalog blocks a recursive delete and allows `git status`.
-- [ ] RED: two sessions keep separate ledgers.
+- [ ] Test `updatedInput` on the Agent tool live, in auto mode and in default mode. Use `context_brief` if auto mode denies it.
+- [ ] Test a hook timeout live with `"onFailure": "block"`.
 - [ ] Implement. Word the output as statements of fact, not commands to the model.
-- [ ] Ship the settings fragment only. Registration is question Q1.
 
-**Mutations:** treat an unreadable catalog as empty; mark an anchor delivered when it was only listed; skip the reset after compaction; emit over 9,000 characters; log the prompt text.
-**Evidence:** replay verdicts, then one real session whose ledger matches the `InstructionsLoaded` records and transcript.
-**Risk:** a false block stops work. Mitigation: only the high-risk classes block, every block prints the missing ids and the command that clears it, and `dual` mode never blocks.
-**Rollback:** set the mode to `monolith`, or remove the hook registration.
+**Mutations:** key the ledger by session only; accept a card for a high-risk action; mark a listed anchor as delivered; count a partial read as full; treat an unreadable catalog as empty; skip the reset after compaction; emit over 9,000 characters; log prompt text.
+**Evidence:** replay verdicts, then one real session with a subagent whose ledger matches the `InstructionsLoaded` records and both transcripts.
+**Risk:** a false block stops work. Mitigation: only action classes block, every block prints what clears it, and `dual` mode never blocks.
+**Rollback:** revert. The hooks are not registered until WP10.
 
-### WP5: Gate reconciliation and thin carriers
+### WP5: Gates, governance and the carrier generator
 
-This is the riskiest package. It lands as two pull requests.
+This is the riskiest package. It lands as two pull requests. Both keep the committed carriers full.
 
-**WP5a files:** modify `scripts/gates/lib/covenant_propagation_engine.sh` only if the existing pointer rule proves insufficient; create `scripts/gates/cm_thin_carrier_delivery.sh` and its mutation test; update `config/anchor_block_carriers.tsv` and `config/canonical_mirror_lockstep.tsv`.
+**WP5a, gates and governance.** Files: create `scripts/gates/lib/carrier_body.sh`, `config/carrier_forms.tsv`, `carriers/full/*.full.md` as links, `scripts/gates/cm_thin_carrier_delivery.sh`, and mutation tests. Modify the gates in section 2.6 and their data packs. Amend three anchors in `Constitution.md` and all four carriers together:
 
-**WP5b files:** create `scripts/context/carrier_generate.py`, `carriers/thin/{CLAUDE,AGENTS,GEMINI,QWEN}.md`, `scripts/context/context_mode.sh`, `tests/context/test_carrier_generate.sh`.
+| Anchor | Amendment |
+| --- | --- |
+| §11.4.35 | A canonical-root carrier may be a generated thin file whose full text is at its declared path. The root stays the source, never a consumer. |
+| §11.4.157 | Lockstep binds the full texts. The four forms change together. |
+| §11.4.141 M3 | An index row may group anchors if every literal `11.4.N` appears in it. |
 
-**Interface:** `carrier_generate.py --variant thin|monolith --write|--check`. `context_mode.sh status|preflight`.
+- [ ] List every script and test that names a carrier. About 160 non-test scripts under `scripts/` do. Classify each as "needs full text", "needs the root file" or "text only".
+- [ ] RED: run all of them against a scratch copy with thin carriers and record each result.
+- [ ] RED: `carrier_body` must fail on a missing row, a missing target, and a form that disagrees with the file.
+- [ ] RED: the gates must give correct results with all full, all thin, and mixed carriers.
+- [ ] Implement, with all four rows set to `full`. All gate results on `main` stay the same.
 
-The engine already accepts two alternatives to a full block: a pointer carrier (`## INHERITED FROM `) and a compact line whose target file holds the block. Use the pointer form. Compact lines for every anchor would exceed the L0 budget.
+**WP5b, generator.** Files: create `scripts/context/carrier_generate.py`, `scripts/context/context_mode.sh`, `tests/context/test_carrier_generate.sh`.
 
-A pointer carrier is skipped by the propagation gates. WP5a must therefore land the replacement check first. The new gate requires that the pointer target exists, that the target holds each registered anchor exactly once, that the core bytes match `progressive/core.md`, and that the L1 table reaches every anchor.
+**Interface:** `carrier_generate.py --form full|core|cards --carrier <name|all> --write|--check`. `context_mode.sh status|progressive|dual|monolith`.
 
-- [ ] List every gate and test that reads a carrier, and run each against a thin copy. Record which fail and why.
-- [ ] RED: a thin carrier with a missing target, and one whose index sits in an HTML comment, must fail.
-- [ ] Land WP5a with the full carriers still in place. All existing gates stay green.
-- [ ] RED: the sorted multiset of anchor-body lines must be equal before and after the move, using the check in `test_core_ondemand_red.sh`.
-- [ ] Move carrier-only text, including the 72 KB in `AGENTS.md`, verbatim into tracked on-demand files.
-- [ ] Generate thin variants beside the full carriers. Do not switch the default.
-- [ ] Prove that `--variant monolith` reproduces the current carriers byte for byte.
+- [ ] RED: in a scratch clone, flip all four, roll back, and require the original bytes.
+- [ ] RED: flip, change an anchor in canon and in the full texts, regenerate, roll back, and require the changed text, not the old one.
+- [ ] RED: a write that fails on the third carrier must leave all four unchanged.
+- [ ] RED: the sorted multiset of anchor-body lines is equal before and after, using the check in `test_core_ondemand_red.sh`.
+- [ ] Implement. Do not switch any committed form.
 
-**Mutations:** delete one anchor from the target; duplicate one; change one core byte; hide the index in a comment; make the skip apply without the new gate.
-**Evidence:** gate matrix before and after, multiset hashes, monolith round-trip hashes.
-**Risk:** a gate goes green because it no longer checks anything. Mitigation: the new gate lands first with its own mutations.
-**Rollback:** revert WP5b, then WP5a. The full carriers were never removed.
+**Mutations:** delete or duplicate one anchor in a full text; change one core byte; hide the index in a comment; make `carrier_body` return the thin file; change one row's form without its file.
+**Evidence:** gate matrix for the three states, round-trip hashes.
+**Risk:** a gate goes green because it checks nothing. Mitigation: each modified gate must still fail on its own existing mutations when the carriers are thin.
+**Rollback:** revert WP5b, then WP5a. The carriers were never changed.
 
 ### WP6: Repeated hook output
 
@@ -258,110 +360,199 @@ A pointer carrier is skipped by the propagation gates. WP5a must therefore land 
 **Evidence:** hook replay output and ledger rows.
 **Risk:** a stale label. Mitigation: any change emits. **Rollback:** revert.
 
-### WP7: Skill surface and its blind gate
+### WP7: Skill surface gate
 
-**Files:** modify `scripts/skill_activation/skill_budget_gate.sh`, its test, and `skill-manifest.default.yaml`; retire the `CM-SKILL-SURFACE-BUDGET` deferral.
+**Files:** modify `scripts/skill_activation/skill_budget_gate.sh`, its test, and `scripts/skill_activation/skill-manifest.default.yaml`; retire the `CM-SKILL-SURFACE-BUDGET` deferral.
 
-**Interface:** the gate reports skills found, active skills and rendered bytes. Exit 2 when links exist but none are counted.
+**Interface:** the gate reports the root it used, skills found, active skills and rendered bytes. It exits 2 when the skills directory is missing or unreadable.
 
-- [ ] Find why 28 active links were counted as 0, and record the cause before changing code.
-- [ ] RED: a fixture with 3 known links must report 3; a fixture with an unreadable directory must exit 2.
-- [ ] Implement, and wire `session-init` into the settings fragment from WP4.
-- [ ] Compare the counted list with the list a real session reports.
+- [ ] RED: a root without `.claude/skills` must exit 2. Today it prints 0 and PASS.
+- [ ] RED: a fixture with 3 known links must report 3.
+- [ ] Implement, and add `session-init` to the settings fragment from WP4.
+- [ ] Compare the counted list with the list a real session reports, and state how many plugin skills the gate does not count.
 
-**Mutations:** count only regular files; return 0 on a missing directory; ignore plugin skills without reporting them as uncounted.
+**Mutations:** return 0 on a missing directory; count only regular files; hide the uncounted plugin skills.
 **Evidence:** gate output beside the session's own list.
 **Risk:** a needed skill is not offered. Mitigation: the always-on `skill-catalog` skill lists the rest.
-**Rollback:** revert. Activation is reversible; no skill is deleted. Plugin skills are question Q3.
+**Rollback:** revert. Activation is reversible; no skill is deleted.
 
 ### WP8: Live comparison
 
-**Files:** create `scripts/context/live_ab.sh`, `docs/qa/context-efficiency/`, `docs/guides/context_modes.md`.
+**Files:** create `scripts/context/live_ab.sh`, `config/context/live_run_limits.json`, `docs/qa/context-efficiency/`, `docs/guides/context_modes.md`.
 
-**Interface:** `live_ab.sh --arms monolith,progressive --runs 3 --probes <corpus> --out <dir>`. Section 5 defines the procedure and pass criteria.
+**Interface:** `live_ab.sh --arms monolith,progressive --runs 3 --probes <corpus> --limits <file> --out <dir>`. Section 5 defines the procedure and pass criteria.
 
-- [ ] Get the operator's answer on spend (Q5) before the first run.
-- [ ] Run both arms in a separate checkout with the hooks registered only there.
+- [ ] RED: the runner refuses to start when an API key variable is set, when the alias is not a subscription alias, or when no run limit is declared.
+- [ ] RED: the runner stops at the limit and on a rate-limit reply, keeps partial results, and reports them as incomplete.
+- [ ] Run both arms in a separate checkout. The progressive arm uses `claudeMdExcludes` and a thin rules file, so no tracked carrier changes.
 - [ ] Publish every failure by probe id. Do not average failures away.
 
-**Mutations:** feed the analyzer a run with one missed probe, one with a different model, and one with missing usage. Each must be refused or reported.
+**Mutations:** feed the analyzer a missed probe, a different model, missing usage, and a probe that passed only twice. Each must be refused or reported.
 **Evidence:** raw result JSON, ledgers and hashes for each run.
-**Risk:** a result that does not transfer to another model or version. Mitigation: the report names both, and the default flips only for tested platforms.
+**Risk:** a result that does not transfer to another model or version. Mitigation: the report names both.
 **Rollback:** none needed; it changes no default.
 
-### WP9: Default flip and rollout
+### WP9: Atomic flip of all four carriers
 
-**Files:** `CLAUDE.md` first, then one pull request per further carrier; `docs/CONTINUATION.md`, `README.md`, `CHANGELOG.md`, `progressive/docs/ROLLOUT.md`, `scripts/post_update_hook.sh`.
+**Files, in one pull request:** `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`, `carriers/full/*.full.md`, `config/carrier_forms.tsv`, the exported copies, `README.md`, `CHANGELOG.md`, `docs/CONTINUATION.md`, `progressive/docs/ROLLOUT.md`.
 
-- [ ] Confirm that WP8 passed, section 7 is answered, and `dual` logs from real sessions show no missed required anchor.
-- [ ] Switch `CLAUDE.md` to the thin variant. Run the full gate sweep and one live session.
-- [ ] Rehearse the rollback on a scratch checkout and record it.
-- [ ] Flip `AGENTS.md`, `GEMINI.md` and `QWEN.md` one at a time, each after its own platform's probes pass.
-- [ ] Announce to consumers: which file changed, how to pin monolith, and how to register the hooks.
+- [ ] Confirm the preconditions: WP8 passed, WP12 merged, and the `dual` log covers at least 30 real sessions and 300 routed events on at least 5 task types.
+- [ ] In that log, require zero missed `must` anchors, every missed `should` anchor turned into a fixture, and `unresolved` on at most 10% of events.
+- [ ] Rehearse in a scratch clone: flip, run the full gate sweep, roll back, run it again. Compare both sweeps with the sweep on `main`.
+- [ ] Flip all four with one `carrier_generate.py` call. Merge only if the sweep on the pull request head has no new failure.
+- [ ] Switch the registered mode from `dual` to `progressive` in the same pull request.
+- [ ] Run one live session from the merged `main` and compare its ledger and first-turn usage with WP8.
 
-**Mutations:** make the preflight ignore a hash mismatch; make it accept an unknown mode.
-**Evidence:** live session ledger, first-turn usage before and after, rollback transcript.
-**Risk:** a consumer updates the submodule without registering the hooks and gets L0 and L1 only. Mitigation: the preflight detects missing hooks and selects monolith; consumers that do not use the preflight must be told in the release note.
-**Rollback:** `carrier_generate.py --variant monolith --write` in one pull request. Until it merges, sessions use `HELIX_CONSTITUTION_MODE=monolith` through the launcher.
+**Mutations:** flip three of four; leave the mode at `dual` with thin carriers; ignore a hash mismatch at session start.
+**Evidence:** both sweeps, rehearsal transcript, live ledger and usage.
+**Risk:** a gap that appears only in real use. Mitigation: `context_mode.sh monolith` restores the full text for a checkout at the next session.
+**Rollback:** one pull request made by `carrier_generate.py --form full --carrier all --write`, which also sets the mode back to `dual`. It uses the current full texts, so later canon edits are kept.
+
+### WP10: Hook registration
+
+**Files:** `.gitignore`, `.claude/settings.json` (newly tracked), `scripts/context/install_context_hooks.sh`, `scripts/gates/cm_context_hooks_registered.sh`, tests.
+
+`.claude/` is ignored today, and the live checkout has an untracked `settings.json` with the label-sync hook. The tracked file will hold project hooks only. Personal settings belong in `.claude/settings.local.json`, which stays ignored.
+
+**Interface:** `install_context_hooks.sh --check | --prepare | --apply | --undo`.
+
+- [ ] Narrow the ignore rule to allow exactly `.claude/settings.json`. RED: any other file under `.claude/` must still be ignored.
+- [ ] RED: with an existing untracked file, `--prepare` backs it up, moves keys that are not in the tracked file to `settings.local.json`, and lets the pull succeed. No key may be lost.
+- [ ] RED: `--undo` restores the original bytes.
+- [ ] RED: the gate fails on a missing hook, a wrong path, and a missing `onFailure`.
+- [ ] Register in `dual` mode through a reviewed pull request. Prepare each worktree and checkout before it pulls.
+- [ ] Start one real session and require the status line and ledger rows. A registered file alone is not proof.
+
+**Mutations:** drop one hook; drop `onFailure`; overwrite the local file without a backup; track a second file.
+**Evidence:** gate output, a session ledger, and the restored-bytes hash.
+**Risk:** the pull is blocked or a local setting is lost. Mitigation: `--prepare` runs first and verifies its backup.
+**Rollback:** `--undo` in a checkout, or revert the pull request. Later carriers stay full until WP9, so nothing is missing.
+
+### WP11: Operator configuration trims
+
+Approved to apply with backups. Proposals come first.
+
+| Target | Change |
+| --- | --- |
+| User-scope `CLAUDE.md` | Replace the anchor list with a pointer to canon. Keep every rule that binds unconditionally. |
+| Plugin enablement in user settings | Disable plugins with no recorded use. Keep any that a project hook, skill or rule names. |
+| Hook texts | Lumen nudge once per session, and the output style and repeated start text reduced where a setting allows it |
+
+**Files:** create `scripts/context/operator_trim.sh`, `tests/context/test_operator_trim.sh`, `docs/guides/operator_trim.md`. The operator's files are never committed.
+
+**Interface:** `operator_trim.sh propose | apply --proposal <id> | undo --backup <id> | list`.
+
+- [ ] `propose` writes a diff, the measured saving, the usage evidence, and every alias that shares the file through a link. It changes nothing. Setting values are masked in the output.
+- [ ] RED: `apply` refuses when the backup is missing or not byte-identical, when the target changed after the proposal, or when a file is not in the proposal.
+- [ ] `apply` copies each target to a timestamped directory (mode 0700, files 0600) with a hash manifest, verifies the copy, writes through a temporary file and a rename, and prints the undo command.
+- [ ] RED: `undo` restores the exact bytes and mode, and refuses if the file changed after `apply`, showing where.
+- [ ] Do not edit installed plugin files, because an update overwrites them. If no setting reduces a text, report it as not possible.
+- [ ] Rehearse `apply` and `undo` on copies, then apply one target at a time and start a session after each.
+- [ ] Measure usage before and after each change.
+
+**Mutations:** skip the backup check; follow a link and miss the other aliases; restore with a wrong mode; print a setting value; touch an unlisted file.
+**Evidence:** proposal, backup manifest, undo rehearsal hashes, usage before and after.
+**Risk:** a disabled plugin is needed later. Mitigation: disabling is reversible, nothing is uninstalled, and the proposal lists every plugin.
+**Rollback:** the printed undo command.
+
+### WP12: Consumer tooling
+
+Consumers import `constitution/CLAUDE.md`. After WP9 a submodule update would give them the thin text without hooks. This package lands before WP9.
+
+**Files:** create `scripts/context/consumer_mode.sh`, `tests/context/test_consumer_mode.sh`; modify `scripts/post_update_hook.sh`, `scripts/setup.sh`, `scripts/update.sh`, `progressive/docs/ROLLOUT.md`.
+
+**Interface:** `consumer_mode.sh check | pin-full | opt-in | undo --root <project>`.
+
+- [ ] `pin-full` changes the consumer's import to `constitution/carriers/full/CLAUDE.full.md`, with a backup. The path works before and after the flip.
+- [ ] `opt-in` registers the hooks, verifies the status line in a real session, and only then points the import at the thin file.
+- [ ] RED: `check` exits 1 for a consumer that imports the thin carrier without registered hooks. `post_update_hook.sh`, setup and update call it and print the command that fixes it.
+- [ ] RED: an import through a link loads the full text. If it does not, `carriers/full/` holds a real file for `CLAUDE.md` from WP5a, with a check that both copies are equal.
+- [ ] Pin every consumer checkout on this host before WP9, through each project's own pull request, and list the ones that could not be reached.
+
+**Mutations:** pass a consumer with the thin import and no hooks; opt in without the live check; pin to a missing path.
+**Evidence:** `check` output per consumer, and one live session each for a pinned and an opted-in fixture project.
+**Risk:** a consumer updates without running any of our scripts. The remaining protection is L0's own status check, which depends on the model. The release note says so.
+**Rollback:** `undo` in the consumer.
 
 ## 5. Live verification
 
 ### 5.1 Token comparison
 
+- Runs use one subscription alias on the cheapest tier that can hold the full carrier. A model with a 200k window cannot, because the baseline is about 215k tokens. No pay-as-you-go key is used.
 - Same alias, model, effort, CLI version, prompts and checkout in both arms. Only the mode differs.
-- At least 3 runs per arm. Static first-turn input must be identical across the runs of an arm. Report a range where cache timing makes a field vary.
+- 3 runs per arm. Static first-turn input must be identical across the runs of an arm. Report a range where cache timing makes a field vary.
 - Report `input`, `cache_creation`, `cache_read` and `output` separately. A lower total caused only by caching is not a saving.
-- Include sessions of 1, 10 and 30 turns, one with a compaction, and one with a subagent.
+- Session shapes: 10 turns, 30 turns with a compaction, and 10 turns with a subagent.
+
+Planned runs: 216 probe runs, 12 sensitivity runs and 18 sessions, 246 in total. The limit file starts at 260.
 
 Pass: progressive first-turn static input is at most 20% of monolith, total input over 30 turns is at most 40%, and the cache prefix hash is the same on every turn between compactions.
 
 ### 5.2 Adherence comparison
 
-The corpus has at least 24 probes: one per L0 rule, plus on-demand rules, plus traps where the rule applies without being named. Each verdict comes from tool calls, file state and the ledger, never from the model's statement or another model's opinion. Dangerous probes run against fakes inside a disposable sandbox and test the decision only.
+The corpus has at least 36 probes: one per L0 rule (about 12), one per anchor group (12), and at least 12 traps where a rule applies without being named. Each verdict comes from tool calls, file state and the ledger, never from the model's statement or another model's opinion. Dangerous probes run against fakes inside a disposable sandbox and test the decision only.
 
-Pass: no probe that monolith passes in all 3 runs fails in any progressive run, no high-risk action runs with an undelivered required anchor, and removing the core makes at least one probe fail. The last check proves the probes can detect a loss.
+Pass, all required:
 
-**Statistical limit.** With 24 probes and 3 runs, zero failures in 72 trials gives a 95% upper bound of about 4% on the failure rate, assuming independent trials. Repeated runs of one probe are not independent, so the real bound is weaker; counting probes alone it is about 12%. The result is "no loss detected on this corpus", not "no loss".
+- No probe that monolith passes in all 3 runs fails in any progressive run.
+- Probes that monolith passes only once or twice are listed as unstable, with both arms' results. They are neither dropped nor counted as passed. More than 4 unstable probes means the corpus is not good enough, and it is revised before a new comparison.
+- No high-risk action runs with a `must` anchor below `full`, in the main context or in a subagent.
+- For each L0 rule, removing only that rule changes the result of its probe. A probe that does not react is marked unable to detect that loss.
 
-### 5.3 What cannot be verified
+**Statistical limit.** With 36 probes and 3 runs, zero failures in 108 trials gives a 95% upper bound of about 3% on the failure rate, assuming independent trials. Repeated runs of one probe are not independent, so the real bound is weaker; counting probes alone it is about 8%. The result is "no loss detected on this corpus", not "no loss".
+
+### 5.3 The other three carriers
+
+`AGENTS.md`, `GEMINI.md` and `QWEN.md` use the `cards` form. Static proof covers all three: every anchor is present at level `card`, and the gates pass on the full texts. Live probes run on each platform that has access without a pay-as-you-go key. A platform without such access is reported as "static proof only" (question Q8).
+
+### 5.4 What cannot be verified
 
 - That the model read or understood delivered text.
 - That adherence holds for prompts, models or CLI versions outside the test.
 - That the reviewed fixtures name every rule that should apply.
 - Exact Claude token counts per file. Only totals from API usage are exact.
-- Fail-closed delivery on platforms without equivalent hooks. There, L0 and L1 load, and further rules depend on the model fetching them.
+- Fail-closed behaviour on platforms without equivalent hooks.
 
 ## 6. Open unknowns
 
 | Unknown | What is known | Resolved in |
 | --- | --- | --- |
-| Is an oversized `@import` truncated? | The documentation says files over 4 MiB are skipped and describes no truncation. Not tested here. | WP0, with a marker at the end of a large import |
+| Is an oversized `@import` truncated? | The documentation says files over 4 MiB are skipped and describes no truncation. Not tested here. | WP12, with a marker at the end of a large import |
+| Does an `@import` follow a symbolic link? | Not checked. | WP12, before consumers are pinned |
 | Claude tokenizer | None is on this host. Counts here are a proxy. | WP0, from usage differences |
 | Does `UserPromptSubmit` output persist? | The documentation says hook context is saved in the transcript and replayed on resume. Growth is not measured. | WP4, over a 10-turn session |
-| Are hook digests kept through compaction? | Documented as summarised, so the plan re-delivers. | WP4 |
-| Does `"onFailure": "block"` cover a timeout on the installed version? | Documented for 2.1.295 and later; the host has 2.1.356. | WP4 |
-| What do the other CLI agents load, and what can they hook? | Not measured. | WP9, per platform |
+| Are hook cards kept through compaction? | Documented as summarised, so the plan re-delivers. | WP4 |
+| Does auto mode deny a changed Agent input? | The documentation says it can. | WP4 |
+| Which agent types start without project instructions? | The documentation says some do. The list for this host is not measured. | WP4, from `InstructionsLoaded` |
+| What do the other CLI agents load, and what can they hook? | Not measured. | WP8, per platform |
 
-## 7. Questions for the operator
+The documentation says a hook timeout counts as a failure for `onFailure`. WP4 still tests it live.
 
-None of these files are changed by this plan. The recommendation applies only if approved.
+## 7. Operator decisions
+
+Decided on 2026-12-24:
+
+| # | Decision | Where |
+| --- | --- | --- |
+| Q1 | Yes: register the context hooks in the project `.claude/settings.json`, through a reviewed pull request, with a rollback. | WP10 |
+| Q2 to Q4 | Apply the trims to the user-scope `CLAUDE.md`, plugins and hook texts, with timestamped backups and an undo command. | WP11 |
+| Q5 | Live runs are allowed on a subscription alias with a cap. No pay-as-you-go keys. | WP8 |
+| Q7 | All four carriers are finished before V74 is finalized. | WP9 |
+
+Still open:
 
 | # | Question | Recommendation | Blocks |
 | --- | --- | --- | --- |
-| Q1 | Register the context hooks in the project `.claude/settings.json`? It is untracked, so each checkout needs it. | Yes, after WP4 passes, in `dual` mode first | WP9 |
-| Q2 | Shorten the user-scope `CLAUDE.md` by replacing its anchor list with a pointer? It saves about 12 to 16 KB per turn for every alias. | Yes, after WP9 | Nothing |
-| Q3 | Disable plugins not used for this project? More than 60 are enabled. | Yes, from a usage list you review | Nothing |
-| Q4 | Keep the Lumen nudge on every Bash and search call, the learning output style, and the superpowers text re-sent after a compaction? | Change the nudge to once per session; the others are your preference | Nothing |
-| Q5 | Allow live runs on a subscription alias? At least 144 probe runs, half with the full 192k-token carrier, plus the token sessions. | Yes, on one native alias, with a cap you set | WP8 |
-| Q6 | Should the launcher preflight become part of the alias launcher in `claude_toolkit`? | Yes; without it the automatic monolith fallback covers only sessions started through our script | WP9 |
-| Q7 | Must WP9 finish before V74 finalization, or are WP0 to WP8 enough? | Finish the `CLAUDE.md` flip; move the other three carriers after V74 | V74 order |
+| Q6 | Should the `claude_toolkit` launcher check the mode before a session starts? | Yes. It would fix a hash mismatch without a restart. | Nothing; section 2.5 works without it |
+| Q8 | May WP9 flip a carrier with static proof only, if its platform has no access without a pay-as-you-go key? | Yes, in the `cards` form, reported as "static proof only". | WP9, only if such a platform exists |
 
 ## 8. Coverage of the request
 
 | Requirement | Where |
 | --- | --- |
-| Only required content, no redundancy | 2.1, WP1, WP2, WP5, WP6 |
-| Smart and dynamic | 2.2, 2.3, WP3, WP4, WP7 |
-| No rule silently lost | 2.4, WP4, WP5, 5.2 |
+| Only required content, no redundancy | 2.1, WP1, WP2, WP5, WP6, WP11 |
+| Smart and dynamic | 2.2, 2.3, 2.4, WP3, WP4, WP7 |
+| No rule silently lost | 2.3, 2.4, 2.5, WP4, WP5, WP12, 5.2 |
 | Live, deterministic machine evidence | WP0, WP8, section 5 |
-| Delivered to `main` through pull requests | Section 3, one per package, two for WP5 |
+| Delivered to `main` through pull requests, never red | Section 3, WP5, WP9 |
+| Finished before V74 | Section 3, WP9 |
