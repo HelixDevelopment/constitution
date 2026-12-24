@@ -168,6 +168,15 @@ if [ "$RC" = 3 ] && grep -q 'tests/a/test_z.sh' "$W/err"; then ok "G2 a gap miss
 printf '# C\n\n## v9 -- d\n\n- nothing about gaps\n' >"$W/cl3.md"
 OUT="$(python3 -I "$S" --check-changelog-gaps "$W/gaps.txt" "$W/cl3.md" 2>"$W/err")"; RC=$?
 if [ "$RC" = 3 ]; then ok "G3 a first section with no gap list is refused"; else bad "G3 ($RC)"; fi
+printf '# C\n\n## v9 -- d\n\n- nothing about gaps\n\n## v8 -- d\n\nTopology gaps:\n- tests/a/test_y.sh (r)\n- tests/a/test_z.sh (r)\n' >"$W/cl3b.md"
+OUT="$(python3 -I "$S" --check-changelog-gaps "$W/gaps.txt" "$W/cl3b.md" 2>"$W/err")"; RC=$?
+if [ "$RC" = 3 ]; then ok "G3b an OLDER section carrying the exact list does not satisfy a first section without one (PR 133 round 2, N2)"; else bad "G3b ($RC)"; fi
+# mutant: the check reads the whole changelog instead of the first section -> G3b must flip to accepted
+sed 's/statement_gaps(first_section(txt))/statement_gaps(txt)/' "$S" >"$W/mut_n2.py"
+if ! cmp -s "$S" "$W/mut_n2.py"; then
+  python3 -I "$W/mut_n2.py" --check-changelog-gaps "$W/gaps.txt" "$W/cl3b.md" >/dev/null 2>&1; mrc=$?
+  if [ "$mrc" = 0 ]; then ok "G3b mutant reading the whole changelog accepts it (so G3b has teeth)"; else bad "G3b mutant not detected ($mrc)"; fi
+else bad "G3b mutant anchor missing"; fi
 OUT="$(python3 -I "$S" --check-changelog-gaps "$W/gaps.txt" "$W/nonexistent.md" 2>"$W/err")"; RC=$?
 if [ "$RC" = 3 ] || [ "$RC" = 2 ]; then ok "G4 a missing changelog is refused"; else bad "G4 ($RC)"; fi
 # (d) words that are not run verdicts stay refused: MANIFEST-OK (a --verify-manifest result), a lower-case word, a

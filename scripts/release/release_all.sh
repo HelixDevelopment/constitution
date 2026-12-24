@@ -756,6 +756,10 @@ require_qa_after_tag_seams() { # called in VALIDATE, after the readiness trio ha
         dig="not applicable (a consumer root with no digest pack and no propagation engine)"
     fi
     evidence_half_retest || missing=1
+    # the gaps changelog is gated in this mode too: at VALIDATE time the first section is still the tag's own entry (PR 133 round 2, B1)
+    if [ "$missing" -eq 0 ] && [ "${RETEST_GAPS:-0}" -eq 1 ]; then
+        retest_gaps_changelog_ok || missing=1
+    fi
     huge_blocker_register || missing=1
     # An earlier production tag that was cut with its manual QA pending and was never confirmed blocks the next one:
     # the relaxation is one deferred confirmation at a time, never an unbounded chain (§11.4.185, §11.4.290).

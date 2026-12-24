@@ -239,9 +239,23 @@ assert mem==[] and why
 PY
 then ok "M13 mutant reading a missing log as empty text maps the unit and loses C16b"; else ko "M13 mutant not detected by C16b"; fi
 restore
-# Reviewer mutants E1 (a flipping SKIP counted as mapped) and E2 (unit-log sha not compared in the summary) are EQUIVALENT behind
-# existing guards, so no test can separate them from the real engine: a flipping unit also adds to `bad` (RESULT: FAIL, exit 1)
-# before the gaps verdict is reached, and an altered or removed log never reaches the summary because the results-integrity check
-# at load refuses the run (exit 2, C15/C16).
+# Reviewer mutant E1 (a flipping SKIP counted as mapped) is EQUIVALENT behind an existing guard: a flipping unit also adds to
+# `bad` (RESULT: FAIL, exit 1) before the gaps verdict is reached.
+# E2 (unit-log sha not compared in the summary) is NOT equivalent: the load-time results-integrity check runs only when a run
+# is RESUMED, so a log altered DURING a fresh run (here by a later unit) reaches the summary and only the sha compare stops it
+# (PR 133 round 2, N5; the C15/C16 cases above are the resume path and do not cover this).
+mk "$T/n5"; mkdir -p "$T/n5/tests/z"; setmap "$T/n5" "$RY" "$RZ"
+printf '#!/bin/sh\nfor f in $(grep -rl "SKIP y reason" "%s"/o_n5*/logs 2>/dev/null); do echo tampered >>"$f"; done\nexit 0\n' "$T" > "$T/n5/tests/z/test_zz.sh"
+chmod +x "$T/n5/tests/z/test_zz.sh"; gitc "$T/n5" add -A; gitc "$T/n5" commit -q -m late-unit
+bash "$R" --root "$T/n5" --generate-manifest --write >/dev/null 2>&1; gitc "$T/n5" add -A; gitc "$T/n5" commit -q -m late-manifest
+nice -n 15 env -i PATH=/usr/bin:/bin HOME="$T" bash "$R" --root "$T/n5" --out "$T/o_n5" >"$T/out" 2>&1; rc=$?
+if [ "$rc" = 6 ] && grep -q 'log missing or does not match its recorded sha256' "$T/out" && ! grep -q '^RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS' "$T/out"; then ok "N5 a unit log altered by a later unit of the SAME run is refused (exit 6), not excused as a mapped gap"
+else ko "N5 later-unit log tamper (rc $rc)"; grep -E '^(RESULT|UNMAPPED|run_full)' "$T/out" | head -5; fi
+# N5 mutant: the summary no longer compares the unit-log sha256 (reviewer mutant E2), so the tampered log is read as it is
+restore; mutate 'and hashlib.sha256(body_).hexdigest() == o["log_sha256"]' 'and True' || exit 2
+nice -n 15 env -i PATH=/usr/bin:/bin HOME="$T" bash "$T/m/scripts/run_full_suite.sh" --root "$T/n5" --out "$T/o_n5m" >"$T/out" 2>&1; rc=$?
+mkdir -p "$T/o_n5m"
+if [ "$rc" = 13 ]; then ok "N5 mutant without the unit-log sha compare excuses the tampered unit as a gap (so the N5 case has teeth)"; else ko "N5 mutant not detected (rc $rc)"; fi
+restore
 echo "test_run_full_suite_topology_gaps: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

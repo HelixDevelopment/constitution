@@ -1,5 +1,13 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### PR 133 round 2 fixes — gaps changelog gated in `--qa-after-tag`, census regenerated, two survivors killed (not a release; Roadmap-Item CON-PENDING-TOPOLOGY; PROVISIONAL, independent re-review owed)
+
+- **B1 (`scripts/release/release_all.sh`):** `require_qa_after_tag_seams` now calls `retest_gaps_changelog_ok` when the retest record is a gaps record, so `--production --qa-after-tag` refuses a changelog that omits a gap (before: it tagged). Test and mutant in `tests/release/test_release_tag_before_qa.sh` (section 23, 309 checks).
+- **B2:** `tests/release/evidence_read_census.tsv` and `evidence_structure_expected_red.txt` regenerated; the engine FAIL-row count is 83 (69 on base + 14 raw evidence reads in the new gaps functions, owed to the pass-1b rewire onto `lib/evidence.sh`); `test_evidence_census.sh` 58/0, `test_evidence_structure.sh` 11/0.
+- **N2, N5:** `test_render_release_entry.sh` G3b (older section carrying the exact list does not satisfy the first section) with its mutant; `test_run_full_suite_topology_gaps.sh` N5 (a unit log altered by a later unit of the same fresh run is refused, exit 6) with its mutant; the two wrong "equivalent mutant" comments corrected.
+- **FU5:** the manual lists the exits that print "not a section 11.4.40 full retest" correctly (4, 5, 6, 8, 10, 11).
+- **Owed (not done):** `scripts/release/lib/evidence.sh` accepts only `rc 0` in its generic retest validator (a rc-13 record is refused there, the safe direction; widening it needs its own review); no hash of the gap file is recorded in the retest record (FU4).
+
 #### PR 133 review fixes — topology gaps recorded against the committed map (not a release; Roadmap-Item CON-PENDING-TOPOLOGY; PROVISIONAL, independent re-review owed)
 
 - **`scripts/release/release_all.sh` (F1, F3, F5):** `--record-retest-evidence` binds a `PASS-FULL-WITH-TOPOLOGY-GAPS` log to the COMMITTED `config/full_suite_topology_skips.tsv` (one `topology map:` line, its sha256 equal to the hash of HEAD's file and to the RESULT line's, unmapped=0, mapped = TOPOLOGY-SKIP count, every gap a committed path+reason row) and writes `"rc":13`; `evidence_half_retest` accepts rc 13 only with that verdict and a gap list of the stated count and prints the count; the tagging gate refuses a changelog whose first section omits a recorded gap; the inline `--with-retest` path accepts exit 13 under the same checks and clears a stale gap list after a clean exit 0.
