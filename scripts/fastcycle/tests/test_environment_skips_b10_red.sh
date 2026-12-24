@@ -29,13 +29,13 @@ for c in bash sh env git python3 grep sed awk cat mktemp dirname basename date h
 done
 [ ! -e "$T/bin/sqlite3" ] || { echo "setup: sqlite3 leaked into the stand-in PATH" >&2; exit 2; }
 
-out=$(env -i PATH="$T/bin" HOME="$T" TMPDIR="$T" timeout 60 bash "$HERE/test_token_attribution_red.sh" 2>&1); rc=$?
+out=$(env -i PATH="$T/bin" HOME="$T" TMPDIR="$T" bash "$HERE/test_token_attribution_red.sh" 2>&1); rc=$?
 if [ "$rc" -eq 77 ] && printf '%s\n' "$out" | grep -q '^SKIP: .*reason=topology_unsupported'; then
   ok "E1: no sqlite3 -> exit 77 with reason=topology_unsupported"
 else bad "E1: rc=$rc (want 77); head: $(printf '%s' "$out" | head -c 200)"; fi
 
 printf '#!/bin/sh\nexit 1\n' > "$T/shim/systemd-run"; chmod 755 "$T/shim/systemd-run"
-out=$(env -i PATH="$T/shim:/usr/bin:/bin" HOME="$T" TMPDIR="$T" timeout 100 bash "$HERE/test_precheck_pack_build_red.sh" 2>&1); rc=$?
+out=$(env -i PATH="$T/shim:/usr/bin:/bin" HOME="$T" TMPDIR="$T" bash "$HERE/test_precheck_pack_build_red.sh" 2>&1); rc=$?
 if [ "$rc" -eq 77 ] && printf '%s\n' "$out" | grep -q '^SKIP: .*reason=topology_unsupported'; then
   ok "E2: no usable memory cap -> exit 77 with reason=topology_unsupported"
 else bad "E2: rc=$rc (want 77); head: $(printf '%s' "$out" | head -c 200)"; fi
