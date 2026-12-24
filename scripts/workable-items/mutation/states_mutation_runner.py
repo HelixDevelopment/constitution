@@ -160,8 +160,8 @@ def module_cache_lacks_dependency(out):
         return False
     # F4 (review of PR 128): a source import of a module that does not exist prints "cannot find module providing
     # package X: module lookup disabled by GOPROXY=off" (reproduced with an ambient GOFLAGS=-mod=mod). That is a
-    # defect of the source, not a cache gap: a dependency that go.mod already names fails with "X@vN: module lookup
-    # disabled" and never with this sentence.
+    # defect of the source, not a cache gap: a dependency that go.mod already names fails with
+    # "file.go:L:C: module lookup disabled by GOPROXY=off" and never with this sentence.
     if "cannot find module providing package" in out:
         return False
     for line in out.splitlines():
