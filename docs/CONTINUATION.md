@@ -2,16 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 22 |
+| Revision | 29 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-09T20:50:00Z |
+| Last modified | 2026-12-24T11:05:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
-- [REV 22 — 2026-12-09 night wrap-up (READ FIRST)](#rev-22--2026-12-09-night-wrap-up-read-first)
+- [REV 23 — 2026-12-22 state at 14:20 CET (READ FIRST; supersedes REV 22 where they differ)](#rev-23-base-refreshed-through-revision-29-2026-12-24--read-first-supersedes-rev-22-where-they-differ)
+- [REV 22 — 2026-12-09 night wrap-up (superseded by REV 23; kept as history)](#rev-22--2026-12-09-night-wrap-up-superseded-by-rev-23-kept-as-history)
 - [READ THIS FIRST](#read-this-first)
 - [CURRENT STATE](#current-state)
   - [Read these five sections first](#read-these-five-sections-first)
@@ -50,7 +51,140 @@
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed)
 
 
-## REV 22 — 2026-12-09 night wrap-up (READ FIRST)
+## REV 23 base, refreshed through revision 29 (2026-12-24) — READ FIRST; supersedes REV 22 where they differ
+
+Written 2026-12-22 on vehicle `task/v74-docsync-2026-12-22` cut from `github/main` = `2c9c09f5`, on the operator's order of
+2026-12-22 14:15 CET to keep every doc, workable item, issue, continuation doc and memory current. Facts below were read with
+`git` / `gh` that day; anything not read is marked. REV 22 below is still the record of the 2026-12-09 recovery state; its
+"no release tag yet" and wip-vehicle tables are history unless git says otherwise.
+
+### Refresh of revision 29 (2026-12-24) — corrections to revision 28, read this first
+
+- **Retest evidence, stated precisely.** Revision 28 said "the retest has NOT been run"; that was false and is withdrawn. Two retest launches exist under `/mnt/DATA7TB/helix-work/release/` (read, not re-run): `retest1` (2026-12-23 00:56, commit `2fca6975`, rc 9, REFUSED-TOPOLOGY: five nested submodules uninitialised, nothing ran; launch trap: initialise the nested submodules first) and `retest2` (same commit, 2026-12-23 01:01 to 14:44, about 13 h 42 min, rc 1, `RESULT: FAIL`, the tree changed during the run). Raw line-prefix counts in the retest2 log: 188 PASS, 79 FAIL, 44 ERROR, 27 TIMEOUT, 48 SKIP, 279 NOT-RUN (raw prefixes, not the runner's own totals). Many of the triage PRs #107 to #131 exist because of its findings. True now: **no retest has been run at `65585fce` (or any later commit) and there is no passing retest evidence** (only `retest-latest.json.TEMPLATE`). The retest estimate of 8 to 10 hours is superseded by that 13 h 42 min measurement (which did not complete).
+- **Validation at `2fca6975` ended** 2026-12-22T23:53:17Z with verdict PARTIAL-COVERED, items=57 tests_run=41 pass=22 fail=0 (covered=2 unmapped=49 red_missing=31); it is no longer PENDING. The run at `9cd9dc10` ended FAIL (revision 26). Wording below that calls either run pending is history.
+- **PARTIAL-SKIPS is DECIDED** (operator answer to an interactive question, 2026-12-24 about 11:45 CET, relayed by the conductor, option D): add a reviewed `PASS-FULL-WITH-TOPOLOGY-GAPS` verdict with a checked-in per-member skip map. Implementation is in progress on branch `task/v74-topology-gaps`; nothing of it is landed, so the retest still cannot reach PASS-FULL. Context: 42 fastcycle members skip for lack of consumer data (31 honest, 5 partial, 4 other, per the conductor's question text).
+- **`huge_blockers.tsv`** is on `main` since #116 (header only, no rows; the operator stated no huge blocker is open). It is not an open operator item. **CON-668 is decided** (not an L7 invariant; PROVISIONAL class); any older text below saying "OPERATOR DECISION OPEN" or blocking the tag on it is superseded.
+- **Open drafts at this refresh** (state read with `gh pr view`): #127 (slow mutation tests, head `f0625d25`), #130 (triage of the 36 unguarded done-claims, proposal), #131 (triage B10, retest residuals), #132 (CON-423/CON-436 history scan tests). Not landed; nothing of them is claimed. `main` is still `65585fce` (merge of #128). `CM-HOST-LIMITS-DERIVED`: the PASS reported for #129 was on its own branch with `--base-ref ffe50a8e`, not measured on `main` after #128 (the "back to green" wording of revision 28 came from the PR title).
+- Revision 28's own operator-only bullet is amended by the two points above (PARTIAL-SKIPS decided; `huge_blockers.tsv` removed from the list).
+
+### Refresh at `65585fce` (revision 28, 2026-12-24) — V74 is NOT released; STOP after V74
+
+- **V74 is NOT released.** No production tag was read as existing in this refresh (the last read of `git ls-remote --tags github` was on 2026-12-23: only `helixconstitution-v74-pre-1` and `-pre-2`; not re-read now). After V74 is released the work STOPS and waits for operator V75 materials (memory `project_stop_after_v74.md`, relayed).
+- `main` = `65585fce` (merge of PR #128; read with `git log github/main` on 2026-12-24). Landed since `f12d3056` (merged state read with `gh pr view N`, merge ids as GitHub reports them): #121 `15961a4c` triage B1 (runner unit umask/signals, export-freshness M0 on a scratch copy; no longer a draft), #124 `8168308d` evidence census allowlist, #123 `23278a4f` honest SKIPs for T119/T116, #122 `53cdc62f` B5 slow-unit timeout rows, #125 `9ad9b3ab` CM-AGENT-TYPE-LABEL R5/R9 re-anchored and R33 emulated, #126 `ffe50a8e` B6 env-only units, #129 `f683efab` run_all.sh member timeouts, `--shard K/N` sharding, `CM-HOST-LIMITS-DERIVED` back to green, #128 `65585fce` B8 (ledger-kill rerun, states runner SKIP 77, label-sync test races, B2 mutant). Parity of the upstreams was NOT re-read for this file.
+- **In fix round, not landed:** #127 (slow mutation tests: item_history fsync, pin mutation jobs sharded `MUT_SHARD=k/6`, rulediff root); open, draft, review round 1 answered, head not re-read for this file. Its own body says the at-most-3600-s-per-shard target is MISSED (shard 1 of 6 measured 7009 s; shards 2-6 NOT measured, their rows are estimates). No result of #127 may be claimed. This docs PR is #100.
+- **No retest at `65585fce`.** `recent_work_validate.sh --write` was not run at `65585fce` and no validation of it is claimed; no `run_full_suite_guarded.sh --include-heavy` run exists at `65585fce`. (Correction in revision 29: retest1 and retest2 DID run at `2fca6975`; see the revision 29 refresh above.)
+- **PARTIAL-SKIPS (from PR #129 body, R2-4; DECIDED, see the revision 29 refresh above, option D).** A shard containing members that exit 77 (honest SKIP) is itself a SKIP unit, so a heavy run from a standalone clone ends PARTIAL-SKIPS and cannot reach PASS-FULL. Nothing is masked. The options were a topology map, supplying the consumer files, or accepting PARTIAL-SKIPS. The PR names 42 members that returned rc=77 in the review sweeps (list in the PR #129 body; sweep conditions may differ from a shard run, per-shard split `UNCONFIRMED:`); also unexplained: `test_review_record_skip_status_red` K3 rc 1 (want 77), cause not established. 
+- **Operator decisions already relayed (2026-12-23, unchanged):** register test B2 updated; env passthrough, not SKIPs; CON-668 is NOT an L7 invariant (stays PROVISIONAL); no huge blocker open. No new operator decision was recorded since, none is invented here.
+- **Operator-only list (unchanged, each is the operator's):** `CON-498` confirm or change the author-only reviewer answer; `CON-574` rotate reported credentials in 27 own-org repositories; `CON-645` consent to arm the §11.4.210 capture hook; release tokens in the real HOME; the QA approval file `engine-written-qa-approval.txt` (see serial tail row 7); and open questions 1-6 of the refresh at `f12d3056` below (question 4, the red-by-design T119/T116 tests, is partly answered in code by #123 as honest per-section SKIPs, the convention question itself stays open).
+- **Follow-ups:** every `CON-PENDING-*` placeholder named in PRs #121 to #129 is in the register [`unfiled_followups_prs_94_102_2026-12-22.md`](findings/unfiled_followups_prs_94_102_2026-12-22.md) revision 6. No real id was minted by hand and none is claimed; Roadmap-Item trailers naming `CON-PENDING-*` are placeholders, not tracker ids.
+- Validation state of this docs PR (own run, throwaway clone): see the PR body; the `.html` / `.pdf` twins of this file were not regenerated and lag this revision.
+
+### Refresh at `f12d3056` (revision 27, 2026-12-23) — V74 is NOT released; STOP after V74
+
+- **V74 is NOT released.** No production tag exists (read 2026-12-23: `git ls-remote --tags github` shows only `helixconstitution-v74-pre-1` and `-pre-2`). After V74 is released the work STOPS and waits for operator V75 materials (memory `project_stop_after_v74.md`, relayed).
+- `main` = `f12d3056` (merge of PR #119). Landed since `2fca6975`, with merge ids as GitHub reports them: #107 retest fixes 1, #108 retest fixes 2, #109 fk probe / anchor_lib / detect_mutation sharding, #110 retest fixes 4, #111 sweep-3 fixes, #112 declared per-unit timeout table, #113 intake-lint anchors, #114 retest fixes 8, #116 register test B2 plus header-only `huge_blockers.tsv`, #117 triage B3, #120 triage B4 (sigwin calibration, signal-launch hygiene), #118 runner env passthrough (replaces #115 part B), #119 triage B2 (stale anchors, review_record ledger regenerated: 345 mutants, all killed or listed equivalent). #115 was CLOSED unmerged (3-round cap, NO-GO; structural replacement #116 plus #118). Upstream parity of these landings was **not read** for this file.
+- **In progress, not landed:** #121 (triage B1: runner unit umask/signal defaults, export-freshness M0 on a scratch copy; draft, PROVISIONAL, review owed) and the B5 timeouts work (no PR number read). No result of either may be claimed. This docs PR is #100.
+- **Operator decisions of 2026-12-23 (relayed answers, about 16:20; zone not stated):** (1) register test B2 is updated to expect relinking (CON-655 link authority stays); implemented by #116. (2) The retest gets env passthrough, not SKIPs; implemented by #118 (`config/full_suite_env_passthrough.tsv`, `HELIX_RETEST_ENV_PASSTHROUGH`). (3) CON-668 is NOT an L7 invariant: it stays in the PROVISIONAL class and is listed in the changelog; this closes the decision recorded as open in the 2026-12-22 refresh below. (4) The operator states no huge blocker is open; `docs/qa/release-evidence/huge_blockers.tsv` is header only (#116). Recorded in the memory file `project_operator_decisions_2026_12_23.md`; no row was added to `docs/requests/history.md` (the ledger has no entries for 2026-12-23 and the verbatim prompts were not read).
+- **Follow-ups:** every `CON-PENDING-*` placeholder named in PRs #107 to #121 is in the register [`unfiled_followups_prs_94_102_2026-12-22.md`](findings/unfiled_followups_prs_94_102_2026-12-22.md) revision 5. No real id was minted by hand.
+- **Open operator questions (not decided; each is the operator's):**
+  1. Evidence census and structure reds (CON-446 owner): allow rows, or route the reads through the helper.
+  2. `XDG_RUNTIME_DIR` in the retest unit env: recommendation is to keep it out (#121 does not ship it).
+  3. The 36 unguarded done-claims (custody sweep, #117 unit (a)): demote/reopen, or register real guards.
+  4. Red-by-design tests `test_token_stability_red` (T119) and `test_tool_deferral_red` (T116): no repo convention for expected-red yet.
+  5. `test_check_deps` rm-guard PATH caveat: launch the retest from the operator's shell, not from an agent environment.
+  6. Open since earlier: tokens (release tokens in the real HOME), CON-574 rotation, CON-498 reviewer answer, CON-645 capture hook, and from #114 the `test_remint_ids` engine-vs-test question, the `landing_drift` allowlist and helper-module unit classification.
+- No validation at `f12d3056` is claimed. (Revision 29: the retest runs retest1/retest2 at `2fca6975` exist; see above.) The run state of 2026-12-22 below is history.
+
+### Refresh at `2fca6975` (revision 26) — V74 is NOT yet released
+
+- **V74 is NOT released.** No production tag exists. Do not report it as released.
+- `main` = `2fca6975` (merge of PR #106). Landed after #102: #103 `4278b62f` (stale anchors 2), #104 `3e66e599` (created_at runner stale equivalence), #105 `8ace00d8` (r6 host skip), #106 `2fca6975` (r22 lumen M10). Per the landing reports #103/#104 and #106 reached 8/8 upstreams CURRENT; the #105 landing report was not read for parity.
+- Unfiled follow-ups (placeholders only, no ids minted): #103 D1-D4, #104 E1, #105 N1-N7 (N1-N4, N5d, N6d, N7), #106 N1-N3 (`CON-PENDING-R22-LUMEN-N1..N3`); see the register [`unfiled_followups_prs_94_102_2026-12-22.md`](findings/unfiled_followups_prs_94_102_2026-12-22.md) revision 4.
+- Validation: run 4 at `9cd9dc10` ended **FAIL**, its only failure being the created_at runner stale-equivalence, fixed by #104. The validation at `2fca6975` later ended PARTIAL-COVERED, 0 failures (revision 29). The retest was run twice at that commit (retest1 REFUSED-TOPOLOGY, retest2 FAIL; revision 29).
+- CON-668 stays an open OPERATOR decision (inside the 98-item bar). The operator-only items list is unchanged.
+- The sections below that name `9cd9dc10` as `main` describe the earlier state and are history.
+
+### Where `main` is
+
+- `main` = `9cd9dc10` (merge of PR #102), after #101 (`958757a0`) and #102 (`9cd9dc10`) landed. Parity: all 8 declared upstreams CURRENT at `9cd9dc10` (parity 8/8), per `/mnt/DATA7TB/claude-tmp/reviews/pr102/landed.md` (push_all_upstreams --apply then verify_upstream_parity, exit 0); that landing report was read, the upstreams were not re-read for this file. Earlier on 2026-12-22 `main` was `2c9c09f5` (merge of PR #99). Codeberg was removed from the declared upstream set.
+- PRs landed on 2026-12-22 (merge tips; #101 `958757a0` stale-anchor fixtures, #102 `9cd9dc10` created_at runner shards, also landed): #94 CON-537 slice 1, full-suite excluded set accepted (`0b7abe25`); #95 git-env census
+  CON-653, unscrubbed 18 to 0 (`23fa04b6`); #96 tracker refresh for PRs #76-#95, PROVISIONAL (`f593d307`); #97 section 11.4.305
+  fix plus in-repo independent digests (`6f0bf4bd`); #98 applier evidence-root regression, CON-313 (`7e171e85`); #99
+  recent-work aggregator coverage, CON-262 (`2c9c09f5`); #101 and #102 as above.
+- Placeholders PRs #94 to #102 left unfiled: [`docs/findings/unfiled_followups_prs_94_102_2026-12-22.md`](findings/unfiled_followups_prs_94_102_2026-12-22.md).
+  No id was minted by hand.
+
+### Recent-work validation history (section 11.4.46)
+
+- At `f593d307` the rehearsal (throwaway clone, fake HOME) gave `recent_work_validate.sh --write` verdict **FAIL**: items=57,
+  tests_run=40, pass=14, fail=4, skip=3, unmapped=49, red_missing=31; run A hit its own 1500 s cap (rc=124), run B rc=1 after
+  2592 s. Two failing tests were named (the created_at mutation runners, labelled CON-651 by the validator's mapping; PR #98 states that label is wrong: CON-651 is the exporter header item and the parent is CON-313; Go "module lookup disabled by GOPROXY=off" is
+  likely caused by the empty HOME, **UNCONFIRMED**); the other two were not identified. Source: `/mnt/DATA7TB/claude-tmp/reviews/rehearsal/report.md`.
+- At `6f0bf4bd` a FAIL had three causes the conductor recorded: `nohup` leaves SIGHUP ignored, the applier evidence-root
+  regression (fixed by #98) and the `run_all.sh` budget (addressed by #99 as COVERED-BY-MEMBERS). The three causes are **relayed** (not re-read); only the digest result of `release_freeze/report.md` (step 3 below) was read.
+- Run at `2c9c09f5` (result known, `recent_work3.log` and its artefact): verdict **FAIL**, rc 1; items=57 tests_run=38 pass=18 fail=1 skip=0
+  covered=2 blind=0 unmapped=49 red_missing=31. The only failure is `created_at_r2_mutation_runner.py`, a runner TIMEOUT at 3600 s;
+  PR #102 has since split that runner into four shard rows. `release_freeze/report3.md` never existed; this entry cites the log and artefact instead.
+- Run at `9cd9dc10` (clone `const-9cd9dc10`, started 17:48 CET): **ended FAIL (see revision 26); the "pending" wording is history**; log `recent_work4.log`; the process id is known only
+  to the operator. No result may be claimed from it. PLACEHOLDER: `RECENT-WORK-RERUN-9cd9dc10: pending`.
+- Retest risks found by a read-only probe at `9cd9dc10` (`/mnt/DATA7TB/claude-tmp/reviews/risk_probe/report.md`, not applied to this repository): three fastcycle
+  tests FAIL on `main` for stale anchors: `test_custody_sweep_r9_regression.sh` (R9-I1/R9-M2 anchor of `fc_entry.py` `diag()` after the ruff `noqa` change),
+  `test_fc_entry_r10_regression.sh` (M1 and M2 anchors, f-string rewrites) and `test_canon_root_rename_con097_red.sh` (census: `test_gate_token_boundary.sh:121` fixture text has no ALLOW row);
+  `test_canon_root_rename_con097_mutations.sh` fails because its RED test is the previous one. R9-M2 also needs a strict-stdout UTF-8 locale (under bare `env -i` python's stdout is surrogateescape, so the mutant is BLIND; the probe passed with `LANG=en_US.UTF-8`). A 51-line test-only fix exists in the probe's `test_only_fix.diff`; PR #103 is expected to carry such anchors and may land later, **UNCONFIRMED**. Placeholders: `CON-PENDING-R9R10-STALE-ANCHORS` (see the register).
+  Separately, 17 items show `all-mapped-tests-refused` because `recent_work_validate.py` REFUSES declared commands with `<placeholder>` arguments (REFUSED is neutral in `overall_verdict`, so these cannot fail the verdict; they only inflate tests_run). The literal count "19" is UNCONFIRMED.
+
+### Rules for the next runs (carry these)
+
+- **Same HOME:** the recent-work artefact and the retest must run under the same HOME, because the artefact lives under
+  `$HOME/.cache/helix/recent_work/` and `--preflight` reads it from there; a different HOME reads "MISSING".
+- **TMPDIR:** the runbook launches the full suite with `TMPDIR=/tmp`; do not inherit another TMPDIR.
+- **Launch rule:** never `nohup` (it leaves SIGHUP ignored, which the validator's children inherit). Use `setsid` with
+  `trap - HUP` in the wrapper so SIGHUP is default again.
+- **Retest estimate:** about 861 entry units (1620 manifest rows) was measured before #102; the manifest census is now 1626 rows (one 3600 s row became four shards), so the 861-unit figure is **pre-#102** and not recomputed here. 32 to 42 s per unit observed, so roughly 8 to 10 hours. **UNCONFIRMED.** Entry point: `scripts/full_suite/run_full_suite_guarded.sh --include-heavy`.
+
+### Serial tail (A = agent can do it, O = operator only)
+
+The rehearsal report lists five measured steps (rows 6 to 10 below are implied by it and are not marked per row), not eleven; the eleven-step checklist the conductor holds is **not in the
+repository** and is not reproduced here. What the rehearsal measured, in order, with who acts:
+
+| # | Step | Who | State at the rehearsal (`f593d307`) |
+| --- | --- | --- | --- |
+| 1 | `recent_work_validate.sh --write` must reach PASS or PARTIAL-* (not FAIL) | A | FAIL at `f593d307` and at `2c9c09f5`; the run at `9cd9dc10` ended FAIL, the one at `2fca6975` PARTIAL-COVERED; the retest commit is whichever commit this validation passes on |
+| 2 | `run_full_suite.sh --preflight` accepts the artefact | A | rc=12 (artefact missing, then FAIL recorded) |
+| 3 | `require_independent_digests.sh` | A | rc=1 on section 11.4.305 only at `f593d307`; #97 landed the in-repo digests and `release_freeze/report.md` records rc=0 at `6f0bf4bd`; a re-run at `9cd9dc10` is still owed |
+| 4 | `release_all.sh --dry-run --production --qa-after-tag` | A | rc=0 plan only; tag `helixconstitution-v74`, 7 targets, no Codeberg |
+| 5 | Full retest (`--include-heavy`) writes `retest-latest.json` | A, long | absent; about 8 to 10 h, unconfirmed |
+| 6 | `huge_blockers.tsv` | A | on `main` since #116 (header only; operator: no huge blocker open) |
+| 7 | QA approval file `engine-written-qa-approval.txt` | **O** | not written; with `--qa-after-tag` (D4) the §11.4.185 record is deferred until after the tag (the rehearsal report says so), so this file is needed before the tag only for an engine-written record, not for the flagged cut |
+| 8 | Upstream parity read-back (network) | A | not run |
+| 9 | Release tokens present in the real HOME | **O** | absent under `env -i` in the rehearsal |
+| 10 | Tag and publish (`release_all.sh --production --qa-after-tag`) | A, after steps 1 to 9 | not run, and blocked until the CON-668 decision above is made; the tag named by the dry run is `helixconstitution-v74`; the latest v74 tag on GitHub is `helixconstitution-v74-pre-2` (read 2026-12-22) |
+
+### Operator-only items still open
+
+Source: [`docs/mission/v74/OPERATOR_ACTIONS.md`](mission/v74/OPERATOR_ACTIONS.md) and the tracker (read in this tree). The three operator acts are
+different things and are not all "credential rotations":
+
+- `CON-498` (section 1 there): **confirm or change the recorded author-only reviewer answer** (one line).
+- `CON-574` (section 2): **rotate the reported credentials** in 27 own-org repositories (the only rotation; independent of the tag).
+- `CON-645` (section 4): **consent to arm the §11.4.210 operator-request capture ledger** (the capture hook).
+
+Also open: the QA approval file `engine-written-qa-approval.txt` (see step 7 above); confirmation that the id
+allocator stays out of v74 (relayed). `CON-668`: tracker status **Queued** (two of the 15 test types stay PARTIAL), **inside the 98-item bar, class PROVISIONAL** (`BAR_RECONCILE_PROPOSAL.md` section 5.5, `bar_reconcile_proposal.tsv:97`, `v74_scope.tsv:532`). **DECIDED 2026-12-23 (superseded text): not an L7 invariant.** The question was: is it an unmet §11.4.260 invariant (L7)? If yes, an open (L7) entry blocks every release class, including the tag (section 4 of that proposal, the §11.4.230(F.3)(2) row). Only CON-459 is outside the bar. This no longer blocks the tag step (serial tail row 10).
+
+Decisions, text in [`docs/mission/v74/BAR_RECONCILE_PROPOSAL.md`](mission/v74/BAR_RECONCILE_PROPOSAL.md) section 6 (lines 174-176; that file says D5, D6 and D7 are open;
+whether any was decided later is UNCONFIRMED):
+
+- **D5:** GitVerse release leg is SKIP-with-reason at the cut (tag still pushed to the GitVerse git remote and parity-read-back); proposed: approve.
+- **D6:** the operator acts above (confirm CON-498, rotate CON-574, arm the capture hook CON-645).
+- **D7:** the §11.4.298 state for this repository (no flashed hardware): N/A by recorded decision, or a named state.
+
+### This PR
+
+HELD until after the retest evidence is recorded. Only changes matching the release engine's generated-path rule may follow the retest commit (`release_all.sh` `GENERATED_PATH_RE`: `docs/`, `CHANGELOG.md`, `README.md/.html/.pdf`, `VERSION`, `Stats.*`, `LICENSE`); this PR's hand-written docs fit it. The `.html` /
+`.pdf` twins of this file were not regenerated (exports are off unless `DOCS_EXPORT=1`); they lag this revision. The same lag applies to `README.html` / `README.pdf` (they still show the CONTINUATION row at revision 22, 2026-12-09). `scripts/testing/sync_readme_export.sh` with `DOCS_EXPORT=1` (it calls `export_docs_formats.sh`) regenerates them; it was **not run** here (not run outside a throwaway clone); the lag is stated, not hidden; `CM-README-EXPORT-SYNC` may FAIL until the twins are regenerated (UNCONFIRMED, not run).
+
+## REV 22 — 2026-12-09 night wrap-up (superseded by REV 23; kept as history)
 
 Written 2026-12-09T20:50Z (21:50 CET) on the vehicle `task/v74-wrapup-state`, cut from `github/main` =
 `5cb2370a`. Every commit hash, branch and count below was measured with `git` at that time (commands in
