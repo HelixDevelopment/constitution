@@ -20,16 +20,25 @@ ROOT="$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || (cd "$HERE/../..
 REALBIN="$ROOT/scripts/workable-items/workable-items"
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 # The real renderer is a gitignored build product (scripts/workable-items/.gitignore), so a fresh clone does not hold it.
-# Build it through the sanctioned path (go build of ./cmd/workable-items, module cache only, no network) when it is absent.
-# When it cannot be built on this host (no go toolchain, or the module cache is empty) the honest outcome is a SKIP with a
-# closed reason (exit 77, section 11.4.3), never a stub standing in for the renderer (section 11.4.289) and never a PASS.
+# When it is absent it is built at that gitignored path (the gate under test reads its default renderer there, and M4/G1 need
+# exactly that) through the sanctioned path: go build of ./cmd/workable-items, module cache only (GOPROXY=off). Because a
+# lingering binary would change a later run of the gate itself from BLIND to a real verdict, a binary THIS test built is
+# removed again on exit; a binary that was already there is never touched. SKIP 77 topology_unsupported (section 11.4.3) ONLY when the host lacks a prerequisite: no go toolchain,
+# a module missing from the cache ("module lookup disabled by GOPROXY=off"), or no C compiler. ANY OTHER build failure (a
+# compile error in the tree under test, say) is a real defect: the log tail is printed and the test exits 1. No stub is
+# ever used as the renderer (section 11.4.289).
 if [ ! -x "$REALBIN" ]; then
-  if command -v go >/dev/null 2>&1 && ( cd "$ROOT/scripts/workable-items" && GOPROXY=off go build -o "$REALBIN" ./cmd/workable-items ) >"$T/build.log" 2>&1 && [ -x "$REALBIN" ]; then
-    echo "mutation test: built real renderer via go build ($REALBIN)"
+  BUILT="$REALBIN"
+  if ! command -v go >/dev/null 2>&1; then
+    echo "mutation test: SKIP topology_unsupported (go toolchain absent; real renderer not built)"; exit 77
+  fi
+  if ( cd "$ROOT/scripts/workable-items" && GOPROXY=off go build -o "$BUILT" ./cmd/workable-items ) >"$T/build.log" 2>&1 && [ -x "$BUILT" ]; then
+    trap 'rm -f "${BUILT:?}"; rm -rf "${T:?}"' EXIT
+    echo "mutation test: built real renderer via go build ($REALBIN); removed again on exit"
+  elif rm -f "$BUILT"; grep -qE 'module lookup disabled by GOPROXY=off|could not create module cache|cannot find module providing|no required module provides|gcc: (executable file )?not found|C compiler .* not found|exec: "(gcc|cc)"' "$T/build.log"; then
+    echo "mutation test: SKIP topology_unsupported (go build prerequisite missing on this host: module cache or C compiler)"; tail -n 5 "$T/build.log"; exit 77
   else
-    rm -f "$REALBIN" 2>/dev/null
-    echo "mutation test: SKIP topology_unsupported (real renderer absent and not buildable on this host; go=$(command -v go >/dev/null 2>&1 && echo present || echo absent))"
-    exit 77
+    echo "mutation test: FAIL go build of the renderer failed for a reason that is not a missing host prerequisite:"; tail -n 20 "$T/build.log"; exit 1
   fi
 fi
 command -v sqlite3 >/dev/null 2>&1 || { echo "mutation test: SKIP topology_unsupported (sqlite3 not found on this host)"; exit 77; }
