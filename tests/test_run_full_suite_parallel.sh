@@ -58,6 +58,12 @@ def iv(n):
 a,b=iv(sys.argv[1]),iv(sys.argv[2])
 print("yes" if a[0]<b[1] and b[0]<a[1] else "no")' "$1" "$2" "$3"; }
 
+# a calm pressure reading for every run that is not about pressure: the real host PSI would make the pool pause and
+# serialise the fixture units on a loaded host, which would make the overlap checks depend on the load of the day
+CALM="$T/psi_calm"; mkdir -p "$CALM"
+printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n' > "$CALM/memory"
+printf 'some avg10=0.00 avg60=0.00 avg300=0.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n' > "$CALM/io"
+export FULL_SUITE_PSI_DIR="$CALM"
 MARKS="$T/marks"; mkdir -p "$MARKS"
 # a timed unit: records "<name> <start> <end>" outside the repository, sleeps $2 s, passes
 tsut(){ # tsut <root> <rel> <name> <seconds>
@@ -106,10 +112,10 @@ chk "pressure: calm / mem some / mem full / io / unmeasurable" "$(printf '%s' "$
 
 # ---------------------------------------------------------------- fixture: 4 parallel-lane units, 1 serial, 1 unlisted
 B="$T/b"; mkroot "$B"
-tsut "$B" tests/a/test_p1.sh p1 4
-tsut "$B" tests/a/test_p2.sh p2 4
-tsut "$B" tests/a/test_p3.sh p3 4
-tsut "$B" tests/a/test_p4.sh p4 4
+tsut "$B" tests/a/test_p1.sh p1 8
+tsut "$B" tests/a/test_p2.sh p2 8
+tsut "$B" tests/a/test_p3.sh p3 8
+tsut "$B" tests/a/test_p4.sh p4 8
 tsut "$B" tests/a/test_a1_s1.sh s1 2
 tsut "$B" tests/a/test_p5_u1.sh u1 2
 gen "$B"
@@ -178,7 +184,7 @@ rm -f "$M/mutated_by_unit.txt"
 
 # ---------------------------------------------------------------- completion order is NOT manifest order, the commit order is
 O="$T/ord"; mkroot "$O"
-tsut "$O" tests/a/test_o1_slow.sh o1 4
+tsut "$O" tests/a/test_o1_slow.sh o1 10
 tsut "$O" tests/a/test_o2_fast.sh o2 1
 tsut "$O" tests/a/test_o3_fast.sh o3 1
 gen "$O"; lanes "$O" 'tests/a/test_o*|parallel|fixture'; commit "$O" fx
