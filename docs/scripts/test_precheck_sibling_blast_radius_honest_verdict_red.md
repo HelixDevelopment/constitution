@@ -84,3 +84,7 @@ Clean `0`/`1`; no `2`/`3`/`4` anywhere in the file.
 - `docs/scripts/test_precheck_sibling_search_unmeasured_literal_r6_regression.md` — Round 6, where the
   literal `"UNMEASURED"` value defeated presence-only tracking.
 - `docs/scripts/test_precheck_pack_build_red.sh` — the pack builder's guards.
+
+## Honest SKIP without a memory cap (triage B10)
+
+When `systemd-run --user --scope` cannot give a hard memory cap (no user bus in a stripped unit environment), `precheck_pack.sh` is BLIND by design. The probe `lib/memory_cap_probe.sh` makes this test end in an honest SKIP (exit `77`, `reason=topology_unsupported`) for the legs that need the capped linter, instead of a FAIL; see [test_environment_skips_b10_red](test_environment_skips_b10_red.md).

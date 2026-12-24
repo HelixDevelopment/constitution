@@ -99,3 +99,7 @@ so `$` must not expand.
 ## Revision note (2026-12-23)
 
 The M13 and MD5 mutation needles were re-anchored to the current `precheck_pack_run.py` text (`"SC{}".format(...)` and `data.removeprefix(_BOM)`); each mutant was observed to flip its verdict.
+
+## Honest SKIP without a memory cap (triage B10)
+
+When `systemd-run --user --scope` cannot give a hard memory cap (no user bus in a stripped unit environment), `precheck_pack.sh` is BLIND by design. The probe `lib/memory_cap_probe.sh` makes this test end in an honest SKIP (exit `77`, `reason=topology_unsupported`) for the legs that need the capped linter, instead of a FAIL; see [test_environment_skips_b10_red](test_environment_skips_b10_red.md).

@@ -8,7 +8,7 @@
 # `exit 77` or a probe replaced by `true` is killed).
 #
 #   E1  token_attribution with a PATH that has no sqlite3: exit 77, reason=topology_unsupported;
-#   E2  the five precheck tests (pack_build, shellcheck, multi_slice_sibling_search_r5, sibling_blast_radius, slicer) with a
+#   E2  the six precheck tests (pack_build, shellcheck, multi_slice_sibling_search_r5, sibling_blast_radius, slicer, slicer_c2a_mutants) with a
 #       failing `systemd-run` first on PATH (no hard memory cap): exit 77, reason=topology_unsupported;
 #   P1  positive controls: with a stub sqlite3 (token) or a working pass-through systemd-run (the five), the test is still
 #       running or ends with another status after 20 s -- it never takes the guard's SKIP;
@@ -22,7 +22,7 @@ PASS=0; FAIL=0
 ok()  { echo "ok $*"; PASS=$((PASS + 1)); }
 bad() { echo "NOT ok $*"; FAIL=$((FAIL + 1)); }
 TOK="$HERE/test_token_attribution_red.sh"
-PRE="test_precheck_pack_build_red test_precheck_shellcheck_red test_precheck_pack_multi_slice_sibling_search_r5_regression test_precheck_sibling_blast_radius_honest_verdict_red test_precheck_slicer_red"
+PRE="test_precheck_pack_build_red test_precheck_shellcheck_red test_precheck_pack_multi_slice_sibling_search_r5_regression test_precheck_sibling_blast_radius_honest_verdict_red test_precheck_slicer_red test_precheck_slicer_c2a_mutants"
 for f in "$TOK" "$HERE/test_run_all.sh" "$HERE/run_all.sh"; do [ -f "$f" ] || { echo "setup: missing $f" >&2; exit 2; }; done
 for n in $PRE; do [ -f "$HERE/$n.sh" ] || { echo "setup: missing $n.sh" >&2; exit 2; }; done
 T=$(mktemp -d) || { echo "setup: mktemp" >&2; exit 2; }

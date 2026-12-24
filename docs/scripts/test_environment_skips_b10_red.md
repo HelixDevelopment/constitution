@@ -48,12 +48,12 @@ bash scripts/fastcycle/tests/test_environment_skips_b10_red.sh
 | Case | Fixture | Assertion |
 | --- | --- | --- |
 | **E1** | `PATH` of symlinks without `sqlite3`, `env -i` | the token-attribution test exits 77 and prints `SKIP: ... reason=topology_unsupported` |
-| **E2** | a failing `systemd-run` first on `PATH`, for each of the five precheck tests (pack_build, shellcheck, multi_slice_sibling_search_r5, sibling_blast_radius, slicer) | each exits 77 with the same reason |
+| **E2** | a failing `systemd-run` first on `PATH`, for each of the six precheck tests (pack_build, shellcheck, multi_slice_sibling_search_r5, sibling_blast_radius, slicer, slicer_c2a_mutants) | each exits 77 with the same reason |
 | **P1** | stub `sqlite3` / pass-through `systemd-run`, 20 s bound | no test takes the guard's SKIP when its dependency is present (kills an unconditional skip or a probe replaced by `true`) |
 | **S1a/S1b** | first line of `test_run_all.sh`; a one-off test with that first line run through `run_all.sh` under `setsid` | the file starts under bash and a background child under `set -m` keeps SIGINT unignored with no tty (dash refuses job control there) |
 
 The shared probe is `scripts/fastcycle/tests/lib/memory_cap_probe.sh`. Three of the five tests skip only the all_pass leg
-(the per-check verdicts stay asserted); the other two skip the whole file because every check needs the capped linter.
+(the per-check verdicts stay asserted); the other three skip the whole file because every check needs the capped linter.
 
 ## Edge cases
 

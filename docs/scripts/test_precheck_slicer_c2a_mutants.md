@@ -96,3 +96,7 @@ correctly on a given input; it does not prove the real pack behaves that way.
 - `docs/scripts/test_precheck_slicer_red.md` — the suite whose `C2a` case this file mutates.
 - `docs/scripts/slicer.md`, `docs/scripts/precheck_pack.md` — the tools under that suite.
 - `docs/scripts/prove_mutations.md`, `docs/scripts/mutation_harness.md` — the mutation-harness family.
+
+## Honest SKIP without a memory cap (triage B10)
+
+When `systemd-run --user --scope` cannot give a hard memory cap (no user bus in a stripped unit environment), `precheck_pack.sh` is BLIND by design. The probe `lib/memory_cap_probe.sh` makes this test end in an honest SKIP (exit `77`, `reason=topology_unsupported`) for the legs that need the capped linter, instead of a FAIL; see [test_environment_skips_b10_red](test_environment_skips_b10_red.md).

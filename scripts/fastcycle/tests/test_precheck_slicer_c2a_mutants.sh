@@ -17,6 +17,9 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 FC=$(cd "$HERE/.." && pwd)
+# triage B10 (11.4.3): B0/M1/M2/M4 drive the real pack's capped shellcheck leg; without a hard memory cap it is BLIND by design.
+. "$HERE/lib/memory_cap_probe.sh"; mc_probe
+if [ "$MC_OK" -eq 0 ]; then mc_skip_leg "the whole suite (the mutants need the capped shellcheck leg)"; echo "SKIP reason=topology_unsupported"; exit 77; fi
 TEST_UNDER=${C2A_TEST_UNDER:-$HERE/test_precheck_slicer_red.sh}
 [ -f "$TEST_UNDER" ] || { echo "no test file: $TEST_UNDER" >&2; exit 2; }
 FAIL=0; PASS=0
