@@ -171,6 +171,13 @@ rm -f "$W/A" "$W/B"; mkdir -p "$W/cl/t/scripts/lib"; printf 'safe_rm_rf(){ touch
 ( . "$R/scripts/release/lib/landing_drift_checks.sh"; LDC_LOG=rlog; ldc_cleanup "$W/cl" ) >/dev/null 2>&1
 [ -e "$W/B" ] && ok "H10 mutant (running copy first): detected" || bad "H10 mutant not detected"
 
+# H11 (review PR 129 F2): a probe listener that publishes no port must make the sandbox probe BLIND, never read an empty port as "refused"
+SX_PRE='pyrep scripts/release/lib/ldc_sandbox.sh "open(sys.argv[1],\"w\").write(str(s.getsockname()[1]))" "pass"'
+sx_mk h11; : >"$R/x"; sx_commit; sx_run; SX_PRE=""
+chk "H11 listener without a port: BLIND rc 2" "$LRC" 2
+grep -q 'FAIL-sandbox-unavailable' "$EV/drift_checks.tsv" && ok "H11 the row is FAIL-sandbox-unavailable" || bad "H11 no FAIL-sandbox-unavailable row"
+grep -q 'published no usable port' "$EV/out" "$EV/drift_checks.tsv" 2>/dev/null && ok "H11 the reason names the missing port" || bad "H11 the reason does not name the missing port"
+
 echo "RESULT: pass=$pass fail=$fail skip=$skip"
 [ "$fail" -eq 0 ] || exit 1
 exit 0
