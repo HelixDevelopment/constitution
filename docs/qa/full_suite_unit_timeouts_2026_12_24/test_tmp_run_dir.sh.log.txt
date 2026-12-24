@@ -1,0 +1,80 @@
+PASS normal exit leaves 0 (rc=0)
+PASS control needle: run dir populated before the signal
+PASS SIGTERM removes run dir (rc=143)
+PASS SIGINT removes run dir (rc=130)
+PASS SIGHUP removes run dir (rc=129)
+PASS SIGKILL leaves exactly 1 dir for 5 mktemps
+PASS TMPDIR restored, init idempotent
+PASS control needle: bare mktemp leaves 2
+FAIL F1 SIGINT: dies BY the signal (returncode TIMEOUT, want -2) and leaves 1 run dirs
+PASS F1 SIGTERM: dies BY the signal (returncode -15, want -15) and leaves 0 run dirs
+PASS F1 SIGHUP: dies BY the signal (returncode -1, want -1) and leaves 0 run dirs
+FAIL F1 Ctrl-C (group SIGINT) stops the parent loop (parent rc TIMEOUT, second-iteration ran=0, left=1)
+FAIL F1 caller observes 130 for INT [] left=1
+PASS F1 caller observes 143 for TERM [rc1=143 rc2=0 ] left=0
+PASS F1 caller observes 129 for HUP [rc1=129 rc2=0 ] left=0
+  (F1: 3 assertion(s) failed against /mnt/DATA7TB/helix-work/clone_b5/scripts/lib/tmp_run_dir.sh)
+PASS N N1 sub: SIGTERM to the sub kills the CHILD (parent sees [sub=143 ] want [sub=143 ]), parent continued=1, child alive=0, left=0
+PASS N N1 pipe: SIGTERM to the pipe kills the CHILD (parent sees [sub=143 ] want [sub=143 ]), parent continued=1, child alive=0, left=0
+PASS N N1 sub: SIGHUP to the sub kills the CHILD (parent sees [sub=129 ] want [sub=129 ]), parent continued=1, child alive=0, left=0
+PASS N N1 pipe: SIGHUP to the pipe kills the CHILD (parent sees [sub=129 ] want [sub=129 ]), parent continued=1, child alive=0, left=0
+FAIL N N2 pre: caller EXIT trap fires on SIGINT (marker=0, run dirs left=1, child alive=1, rc=ALIVE)
+FAIL N N2 post: caller EXIT trap fires on SIGINT (marker=0, run dirs left=1, child alive=1, rc=ALIVE)
+PASS N N2 pre: caller EXIT trap fires on SIGTERM (marker=1, run dirs left=0, child alive=0, rc=-15)
+PASS N N2 post: caller EXIT trap fires on SIGTERM (marker=1, run dirs left=0, child alive=0, rc=-15)
+PASS N N2 pre: caller EXIT trap fires on SIGHUP (marker=1, run dirs left=0, child alive=0, rc=-1)
+PASS N N2 post: caller EXIT trap fires on SIGHUP (marker=1, run dirs left=0, child alive=0, rc=-1)
+PASS N N2 pre: still dies BY SIGTERM after running the caller trap (rc=-15 want -15)
+PASS N N2 post: still dies BY SIGHUP after running the caller trap (rc=-1 want -1)
+  (N1/N2: 2 assertion(s) failed against /mnt/DATA7TB/helix-work/clone_b5/scripts/lib/tmp_run_dir.sh)
+PASS N2 normal exit: pre-installed caller trap chained, exit status 7 preserved, 0 left
+PASS S S1 ( ): parent EXIT trap does not run in the subshell (lines after subshell=0 want 0; final [2899492 ] want only parent pid 2899492; left=0)
+PASS S S1 $( ): parent EXIT trap does not run in the command substitution (after=0 want 0; final [2899835 ]; left=0)
+PASS S S1 SIGTERM to the subshell: dies BY it (sub=143), parent trap not run there (after=0 want 0), left=0
+PASS S S1 control: a trap the SUBSHELL itself installed before init IS chained (own=yes, left=0)
+PASS S S1 a FOREIGN shell instance running the EXIT handler / signal handler never removes the owner's run dir (alive1=y alive2=y), owner still cleans at exit (left=0)
+PASS S S2 set -e, pre-init trap, exit 7: rc=7 want 7, caller trap ran=yes, left=0
+PASS S S2 set -e, pre-init trap, SIGTERM: rc=143 want 143, caller trap ran=yes, left=0
+PASS S S2 set -e, POST-init trap, SIGTERM: rc=143 want 143, caller trap ran=yes, left=0
+PASS S S2 set -e, a command FAILS (errexit trips): rc=1 want 1, caller trap ran=yes, notreached=no, left=0
+PASS S S2 set -e, the FIRST removal attempt FAILS: our own cleanup still retries and the chain runs (rc=0 want 0, first-attempt-failed=yes, caller trap ran=yes, left=0 want 0)
+PASS S S3 normal exit, SIGTERM lands DURING the removal: rc=143 want 143, left=0 want 0, caller trap ran 1x want 1
+PASS S S3 SECOND SIGTERM during the signal path's removal: rc=143 want 143, left=0 want 0, caller trap ran 1x want 1
+PASS S S3 the first removal attempt FAILS: it is retried SILENTLY and succeeds (rc=0, first attempt failed=yes, left=0 want 0, stderr=[] want empty)
+PASS S S3 an unremovable run dir is ANNOUNCED on stderr, never silent (rc=0, left=1 want 1, stderr=[tmp_run_dir: could not remove run dir /mnt/DATA7TB/helix-work/b5_runs/])
+PASS S S3 REAL rm -rf of 30000 files interrupted by a group SIGTERM leaves 0 run dirs (injection landed mid-removal: OK(partial=29989); python said [inject=OK(partial=29989) rc=-15]; left=0)
+PASS S S4 POSIX mode + set -e, exit 0: rc=0 want 0, stderr=[] want empty, left=0
+PASS S S4 POSIX mode, pre-init caller trap, exit 3: rc=3 want 3, caller trap ran=yes, stderr=[], left=0
+PASS S S5 dash: refuses loudly (out=[after-source rc=1 TMP_RUN_DIR=[] ] err=[tmp_run_dir.sh: this library supports bash only (sourced by ]), creates nothing (left=0)
+PASS S S5 busybox sh: refuses loudly (out=[after-source rc=1 TMP_RUN_DIR=[] ] err=[tmp_run_dir.sh: this library supports bash only (sourced by ]), creates nothing (left=0)
+PASS S S5 no $BASHPID (bash<4 simulated): still dies BY SIGTERM (returncode -15 want -15), left=0
+PASS S S5 when the re-raise itself fails the difference is ANNOUNCED (rc=143 want 143, stderr=[tmp_run_dir: could not re-raise SIGTERM (signal blocked or ignored?); exiting wi]), left=0
+PASS S S6 relative TMPDIR=rel: run dir is absolute and inside rel (rd=[<HOME>/tmp.AC1RHukLdv/case.QvFiQ3/rel/s.lfqF6e]), cleaned (left in rel=0 want 0), stderr=[]
+PASS S S6 relative TMPDIR that is not a directory: init fails loudly (out=[init_rc=1] err=[tmp_run_dir: TMPDIR 'nonexistent_rel' is relative and is not a directo])
+PASS S S6 the caller's original (relative) TMPDIR is restored after cleanup and the run dir is gone (out=[TMPDIR=rel], left in rel=0)
+PASS S S7 sourcing twice keeps the first run dir (kept=y, changed=n), the caller trap still runs (=y), left=0
+PASS S RMD pre-init caller trap calls exit 3 + SIGTERM: still dies BY SIGTERM (returncode -15 want -15), left=0
+PASS S RMD post-init caller trap calls exit 3 + SIGTERM: still dies BY SIGTERM (returncode -15 want -15), left=0
+PASS mutation F1-swallow-signal is caught: 5 assertion(s) fail (want >= 3)
+PASS mutation N1-kill-dollar-dollar is caught: 6 assertion(s) fail (want >= 4)
+PASS mutation N2-drop-caller-trap-on-signal is caught: 6 assertion(s) fail (want >= 6)
+PASS mutation N2-replace-not-chain is caught: 4 assertion(s) fail (want >= 3)
+PASS mutation S1-read-exit-trap-before-signal-traps is caught: 3 assertion(s) fail (want >= 2)
+PASS mutation S1-no-owner-check-in-exit-handler is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation S1-no-owner-check-in-signal-handler is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation S2-chain-behind-failing-subshell(exit path) is caught: 2 assertion(s) fail (want >= 2)
+PASS mutation S2-chain-behind-failing-subshell(signal path) is caught: 2 assertion(s) fail (want >= 2)
+PASS mutation S2-no-sete-in-our-own-cleanup is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation RMD-caller-trap-without-subshell is caught: 2 assertion(s) fail (want >= 2)
+PASS mutation S3-forget-path-before-removal is caught: 2 assertion(s) fail (want >= 2)
+PASS mutation S3-do-not-ignore-signals-during-handler is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation S3-single-removal-attempt is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation S3-silent-unremovable is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation S4-posix-dash-executed is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation S5-no-bash-guard is caught: 2 assertion(s) fail (want >= 2)
+PASS mutation S5-no-sh-fallback-reraise is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation S5-silent-failed-reraise is caught: 1 assertion(s) fail (want >= 1)
+PASS mutation S6-relative-tmpdir-not-normalised is caught: 2 assertion(s) fail (want >= 1)
+PASS mutation S6-restore-caller-TMPDIR-before-removal is caught: 2 assertion(s) fail (want >= 1)
+PASS mutation S7-no-double-source-guard is caught: 1 assertion(s) fail (want >= 1)
+RESULT: test_tmp_run_dir pass=72 fail=5

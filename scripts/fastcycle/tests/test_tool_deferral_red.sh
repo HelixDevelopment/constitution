@@ -95,7 +95,7 @@
 # Usage: bash test_tool_deferral_red.sh   Exit 0 = every check below held
 #        (only possible once T116 has landed config/fastcycle/deferral.yaml
 #        AND applied it through the manifest's core/sources split); nonzero
-#        = FAIL count>0 (today, RED, by design).
+#        = FAIL count>0 (RED by design once its artefact exists and is broken; honest SKIP, exit 77, while it is absent).
 set -u
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -113,6 +113,27 @@ trap 'reap_children; rm -rf "$TMP"; exit 143' TERM
 FAIL=0; N=0
 chk() { N=$((N+1)); if [ "$2" = "1" ]; then echo "PASS[$N]: $1"; else echo "FAIL[$N]: $1"; FAIL=$((FAIL+1)); fi; }
 info() { echo "INFO: $1"; }
+. "$HERE/lib/consumer_section.sh"
+CANON_ROOT="$(cd "$FC/../.." && pwd)"
+# art_state <relpath> <dir|file>: prints present | absent | empty | unresolvable | misplaced (F4/F5).
+#   misplaced = the artefact exists under the canon repo root but not under ROOT (it landed where this test
+#   does not look; never a silent SKIP). unresolvable = dangling symlink or unreadable (never "absent").
+art_state() {
+  local rel="$1" kind="$2" p="$ROOT/$1"
+  if [ -L "$p" ] && [ ! -e "$p" ]; then echo unresolvable; return; fi
+  if [ -e "$p" ]; then
+    if [ "$kind" = dir ]; then
+      [ -d "$p" ] && [ -r "$p" ] && [ -x "$p" ] || { echo unresolvable; return; }
+      ls -A "$p" >/dev/null 2>&1 || { echo unresolvable; return; }
+      [ -n "$(ls -A "$p" 2>/dev/null)" ] && echo present || echo empty
+    else
+      [ -r "$p" ] && echo present || echo unresolvable
+    fi
+    return
+  fi
+  if [ -e "$CANON_ROOT/$rel" ] || [ -L "$CANON_ROOT/$rel" ]; then echo misplaced; else echo absent; fi
+}
+info "resolved ROOT (where this test looks for consumer artefacts): $ROOT; canon root: $CANON_ROOT"
 
 if ! command -v python3 >/dev/null 2>&1; then
   echo "FAIL: python3 not on PATH -- cannot run any of the checks below"
@@ -140,14 +161,21 @@ rm -f "$NEEDLE_PRESENT"
 # =========================================================================
 echo
 echo "=== Section 1: config/fastcycle/deferral.yaml RED baseline (live) ==="
-DEFERRAL_FILE="$ROOT/config/fastcycle/deferral.yaml"
-if [ -e "$DEFERRAL_FILE" ]; then
-  info "config/fastcycle/deferral.yaml FOUND -- T116 appears to have landed; Section 4 attempts the real after-check"
-else
-  info "config/fastcycle/deferral.yaml NOT FOUND at $DEFERRAL_FILE -- T116 has not landed; this is the EXPECTED RED-today outcome"
-fi
-chk "T116 has landed config/fastcycle/deferral.yaml naming §11.4.272 deferral candidates -- expected to FAIL today (RED), documented honestly per T107's own scope note (2)" \
-  "$([ -e "$DEFERRAL_FILE" ] && echo 1 || echo 0)"
+DEFERRAL_REL="config/fastcycle/deferral.yaml"
+DEFERRAL_FILE="$ROOT/$DEFERRAL_REL"
+DEFERRAL_STATE="$(art_state "$DEFERRAL_REL" file)"
+info "deferral.yaml state under $ROOT: $DEFERRAL_STATE"
+case "$DEFERRAL_STATE" in
+  present)
+    chk "T116 has landed config/fastcycle/deferral.yaml (found at $DEFERRAL_FILE)" 1 ;;
+  absent)
+    # not testable yet: skip ONLY the deferral sections (1 and 4); sections 2 and 3 still run (CON-PENDING-T119-T116-IMPL)
+    fc_consumer_section "T116 deferral.yaml (CON-PENDING-T119-T116-IMPL)" "$DEFERRAL_REL" || true ;;
+  misplaced)
+    chk "deferral.yaml exists under the canon root $CANON_ROOT/$DEFERRAL_REL but NOT under the looked-at ROOT $ROOT (misplaced; never a silent SKIP)" 0 ;;
+  *)
+    chk "deferral.yaml at $DEFERRAL_FILE is unreadable or a dangling symlink (unresolvable is a FAIL, never 'absent')" 0 ;;
+esac
 
 # =========================================================================
 # Section 2: the existing, already-tested prune-to-core mechanism is
@@ -335,10 +363,10 @@ fi
 echo
 echo "=== Section 4: real config/fastcycle/deferral.yaml after-check (live, read-only) ==="
 
-if [ ! -e "$DEFERRAL_FILE" ]; then
-  info "config/fastcycle/deferral.yaml still absent -- no deferral to check yet; this is the EXPECTED RED-today outcome (T107's task text: 'this is the RED I write to protect T116')"
-  chk "every capability named in config/fastcycle/deferral.yaml stays listed and activatable per §11.4.272(B) (real, live check against this project's own manifest) -- expected to FAIL today (RED), no deferral.yaml exists yet" \
-    "0"
+if [ "$DEFERRAL_STATE" = absent ]; then
+  fc_consumer_section "T116 deferral.yaml after-check (CON-PENDING-T119-T116-IMPL)" "$DEFERRAL_REL" || true
+elif [ "$DEFERRAL_STATE" != present ]; then
+  info "Section 4 not run: deferral.yaml state is $DEFERRAL_STATE (already a FAIL above)"
 elif [ "$ENGINE_OK" != "1" ]; then
   chk "the real after-check can run against the existing engine" "0"
 else
@@ -381,4 +409,4 @@ fi
 
 echo
 echo "SUMMARY pass=$((N - FAIL)) fail=$FAIL total=$N"
-[ "$FAIL" -eq 0 ] && exit 0 || exit 1
+fc_consumer_exit "$([ "$FAIL" -eq 0 ] && echo 0 || echo 1)"

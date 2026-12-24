@@ -197,6 +197,7 @@ scripts/fastcycle/tests/fixtures/consumer_migrate/build_fixtures.sh	sh	fixture	-
 scripts/fastcycle/tests/fixtures/custody_sweep/_pinned/custody_sweep_pre_r6_fix.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/custody_sweep/_pinned/custody_sweep_pre_r7_fix.py	py	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/cycle_report/build_asof_scenario.py	py	fixture	-	-	-	fixture path (not a test entry point)
+scripts/fastcycle/tests/fixtures/db_scratch.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/evidence_ref/er_changed_input/verifier.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/evidence_ref/er_changed_target/verifier.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
 scripts/fastcycle/tests/fixtures/evidence_ref/er_changed_verifier/verifier.sh	sh	fixture	-	-	-	fixture path (not a test entry point)
@@ -339,6 +340,7 @@ scripts/fastcycle/tests/test_custody_sweep_stash_index_unpatched_r23_regression.
 scripts/fastcycle/tests/test_custody_sweep_stash_patch_r22_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_cycle_report_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_cycle_report_s12_fix_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_db_scratch_no_sidecars.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: invoked by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_disk_floor_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_dispatch_stamp_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_escape_classify_malformed_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -466,6 +468,8 @@ scripts/fastcycle/tests/test_run_all_skip77_con262_red.sh	sh	member	default	-	sc
 scripts/fastcycle/tests/test_select_sample_r5_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_shipped_workable_items_us3_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_sibling_search_check_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_sigwin_calib.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
+scripts/fastcycle/tests/test_skip_t119_t116_mutation.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_sweep_review_record_subclauses_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_tier_route_failclosed.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_tier_routing_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -691,7 +695,7 @@ scripts/gates/cm_faq_from_real_questions_mutation_test.sh	sh	entry	heavy	bash	-	
 scripts/gates/cm_feature_directive_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_firebase_review_cadence_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_first_refusal_observed_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_fixed_column_alignment_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 1); FAILING: the CM-FIXED-COLUMN-ALIGNMENT gate itself returns 1 on the live tree (4 violation(s)), so M0 cannot pass
+scripts/gates/cm_fixed_column_alignment_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 2.0s (2026-12-05, one direct run, rc 1); was FAILING at this measurement: M0 ran the gate on the live checkout, where export mtime order is clone-dependent; since triage B1 M0 judges a scratch copy with normalised render mtimes and the test passes in a fresh clone
 scripts/gates/cm_fixed_summary_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 10.9s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_flaky_test_quarantine_wired.sh	sh	excluded	-	-	-	reason: gate: a gate, not a test; its paired test is scripts/gates/cm_flaky_test_quarantine_wired_mutation_test.sh
 scripts/gates/cm_flaky_test_quarantine_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 740ms (2026-12-05, one direct run, rc 0)
@@ -840,7 +844,7 @@ scripts/gates/cm_tracked_symlink_not_absolute_mutation_test.sh	sh	entry	heavy	ba
 scripts/gates/cm_tracker_sync_idempotent_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 995ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_unchallenged_capability_blocks_release_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unchecked_throwing_call_ratchet_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_universal_markdown_export_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 11.0s (2026-12-05, one direct run, rc 1); FAILING: the CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC gate returns 1 on the consumer tree (4 violation(s)), so M0 cannot pass
+scripts/gates/cm_universal_markdown_export_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 11.0s (2026-12-05, one direct run, rc 1); was FAILING at this measurement: M0 ran the gate on the live checkout, where render mtime order is clone-dependent; since triage B1 M0 judges a scratch copy with normalised render mtimes and the test passes in a fresh clone
 scripts/gates/cm_unmerged_have_prs_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_unreferenced_gate_bound_or_retired_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_upstream_parity_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1443,6 +1447,8 @@ tests/release/test_provisional_verification_lines.sh	sh	entry	default	bash	-	aut
 tests/release/test_publish_gitea.sh	sh	entry	default	bash	-	auto
 tests/release/test_redact_cut.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_all.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_all_retest_passthrough.sh	sh	entry	default	bash	-	auto
+tests/release/test_release_all_retest_passthrough_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/release/test_release_changelog.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_pre_grammar.sh	sh	entry	default	bash	-	auto
 tests/release/test_release_pre_grammar_mutants.sh	sh	entry	heavy	bash	-	auto
@@ -1564,8 +1570,12 @@ tests/sync/test_ui.sh	sh	member	default	-	tests/sync/run_all.sh	auto: run by tes
 tests/sync/test_unit.py	py	member	default	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
 tests/test_cli_agent_plugins.sh	sh	entry	default	bash	-	auto
 tests/test_export_docs_formats.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_env_passthrough.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_env_passthrough_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_full_suite_manifest_gate_git_env.sh	sh	entry	default	bash	-	auto
 tests/test_full_suite_tree_ident_submodules.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_unit_env_b1.sh	sh	entry	default	bash	-	auto
+tests/test_full_suite_unit_env_b1_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_gate_verdict_suite.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_census_differential.sh	sh	entry	default	bash	-	auto
 tests/test_git_env_class.sh	sh	entry	default	bash	-	auto

@@ -48,6 +48,14 @@ ok() { echo "ok $*"; }
 not_ok() { echo "NOT ok $*"; fail=1; }
 
 TMP=$(mktemp -d) || { echo "NOT ok mktemp failed"; exit 2; }
+# Hermetic git identity. Fixture commits made in repos this test did not configure
+# itself (the submodule checkouts created by `git submodule add`) fell back to the
+# host identity and, under a fake HOME, died with "unable to auto-detect email address",
+# so the fixture never reached its intended state (DIRTY_TREE instead of
+# POINTER_UNFETCHABLE). A clearly synthetic identity in THIS process's environment fixes
+# that without writing any git config, and the real identity is never read or used.
+export GIT_AUTHOR_NAME=fastcycle GIT_AUTHOR_EMAIL=fc@example.invalid
+export GIT_COMMITTER_NAME=fastcycle GIT_COMMITTER_EMAIL=fc@example.invalid
 trap 'rm -rf "$TMP"' EXIT
 
 # --- §11.4.273 control needle: prove this test's OWN dirty/clean detection can see -----------
@@ -1143,12 +1151,12 @@ fi
 cat >"$MUTMARK/ca026_old.txt" <<'EOF'
     if branch:
         rc, out, _err = _run(["git", "--git-dir", isolated_dir, "ls-remote", "--", url,
-                               "refs/heads/%s" % branch], repo_path, timeout_s)
+                               f"refs/heads/{branch}"], repo_path, timeout_s)
 EOF
 cat >"$MUTMARK/ca026_new.txt" <<'EOF'
     if branch:
         rc, out, _err = _run(["git", "ls-remote", "--", url,  # PAIRED MUTATION (CA-026: drop --git-dir isolation)
-                               "refs/heads/%s" % branch], repo_path, timeout_s)
+                               f"refs/heads/{branch}"], repo_path, timeout_s)
 EOF
 if mk_mutant "mutant_ca026" "$MUTMARK/ca026_old.txt" "$MUTMARK/ca026_new.txt" 2>"$TMP/mutant_ca026.err"; then
   rm -f "$CA26_MARKER"
@@ -1226,12 +1234,12 @@ fi
 cat >"$MUTMARK/ca026_oi_old.txt" <<'EOF'
     if branch:
         rc, out, _err = _run(["git", "--git-dir", isolated_dir, "ls-remote", "--", url,
-                               "refs/heads/%s" % branch], repo_path, timeout_s)
+                               f"refs/heads/{branch}"], repo_path, timeout_s)
 EOF
 cat >"$MUTMARK/ca026_oi_new.txt" <<'EOF'
     if branch:
         rc, out, _err = _run(["git", "--git-dir", isolated_dir, "ls-remote", url,  # PAIRED MUTATION (CA-026 round 2: drop the -- end-of-options marker only)
-                               "refs/heads/%s" % branch], repo_path, timeout_s)
+                               f"refs/heads/{branch}"], repo_path, timeout_s)
 EOF
 if mk_mutant "mutant_ca026_oi" "$MUTMARK/ca026_oi_old.txt" "$MUTMARK/ca026_oi_new.txt" 2>"$TMP/mutant_ca026_oi.err"; then
   rm -f "$OI26_MARKER"
@@ -1299,7 +1307,7 @@ cat >"$MUTMARK2/i1_old.txt" <<'EOF'
             repo_path, timeout_s, extra_env=extra_env)
         unpushed = "UNKNOWN"
         if fetched == 0:
-            rc, out, _err = _run(["git", "rev-list", "--count", "%s..HEAD" % tip], repo_path, timeout_s,
+            rc, out, _err = _run(["git", "rev-list", "--count", f"{tip}..HEAD"], repo_path, timeout_s,
                                   extra_env=extra_env)
             if rc == 0 and out.strip().isdigit():
                 unpushed = int(out.strip())
@@ -1646,7 +1654,7 @@ cat >"$MUTMARK3/i3n_old.txt" <<'EOF'
             repo_path, timeout_s, extra_env=extra_env)
         unpushed = "UNKNOWN"
         if fetched == 0:
-            rc, out, _err = _run(["git", "rev-list", "--count", "%s..HEAD" % tip], repo_path, timeout_s,
+            rc, out, _err = _run(["git", "rev-list", "--count", f"{tip}..HEAD"], repo_path, timeout_s,
                                   extra_env=extra_env)
             if rc == 0 and out.strip().isdigit():
                 unpushed = int(out.strip())
@@ -2243,8 +2251,8 @@ if [ "$i51_all_ok" -eq 1 ] && [ "$i51_needle" -eq 1 ]; then
 else
   not_ok "rv_i51_push_log (I5-1): all_ok=$i51_all_ok needle=$i51_needle -- see lines above"
 fi
-printf '%s' 'return "REJECTED(%s)" % _sanitize_push_message(entry.get("message", ""))' >"$TMP/r5m1_old.txt"
-printf '%s' 'return "REJECTED(%s)" % entry.get("message", "")' >"$TMP/r5m1_new.txt"
+printf '%s' 'return "REJECTED({})".format(_sanitize_push_message(entry.get("message", "")))' >"$TMP/r5m1_old.txt"
+printf '%s' 'return "REJECTED({})".format(entry.get("message", ""))' >"$TMP/r5m1_new.txt"
 if mk_mutant mutant_r5m1 "$TMP/r5m1_old.txt" "$TMP/r5m1_new.txt" 2>"$TMP/mutant_r5m1.err"; then
   write_push_log "$PL/repo" stderr
   python3 "$TMP/mutant_r5m1/verify/repo_verify.py" --recursive --root "$PL/repo" --out "$TMP/i51_mut.json" \
@@ -2358,7 +2366,7 @@ printf '%s' '' >"$TMP/r5m4_new.txt"
 strip_ge_scrub() {   # strip_ge_scrub FILE... -- remove the one canonical python scrub pair of each file (exactly one)
   python3 - "$@" <<'PY2'
 import re, sys
-pair = re.compile(r'^import os as _ge_os[^\n]*\nfor _ge_v in "[A-Z_ ]+"\.split\(\): _ge_os\.environ\.pop\(_ge_v, None\)\n', re.M)
+pair = re.compile(r'^import os as _ge_os[^\n]*\n\n?for _ge_v in "[A-Z_ ]+"\.split\(\):[^\n]*\n[ \t]+_ge_os\.environ\.pop\(_ge_v, None\)\n', re.M)
 for f in sys.argv[1:]:
     t = open(f, encoding="utf-8").read()
     t2, n = pair.subn("", t)

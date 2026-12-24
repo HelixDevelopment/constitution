@@ -107,6 +107,15 @@ err="$("$SQLITE" "$DB" < "$SCHEMA" 2>&1 >/dev/null)" || {
     exit 1
 }
 
+# CREATE TABLE IF NOT EXISTS cannot add a column to a store built from an older
+# schema, so a store predating verdicts.evidence_sha256 would read APPLIED and still
+# make the recorder fail on insert. Upgrade it in place (nullable, so every existing
+# row stays valid), only when the column is genuinely absent (idempotent).
+if [ "$("$SQLITE" -readonly "$DB" "SELECT COUNT(*) FROM pragma_table_info('verdicts') WHERE name='evidence_sha256';" 2>/dev/null)" = "0" ]; then
+    "$SQLITE" "$DB" "ALTER TABLE verdicts ADD COLUMN evidence_sha256 TEXT;" 2>/dev/null || {
+        echo "SCHEMA: FAIL could not add verdicts.evidence_sha256 to $DB"; exit 1; }
+fi
+
 # Verification is a READ-BACK of the applied state, not the apply's exit status
 # (§11.4.200: a tool's own success message is not proof). Count the objects we
 # promised and read the recorded schema version back out of the store.
