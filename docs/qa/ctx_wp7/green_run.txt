@@ -1,0 +1,29 @@
+  PASS  T1 no .claude/skills exits 2 (got 2)
+  PASS  T1 stderr says BLIND
+  PASS  T1 stdout does not say PASS
+  PASS  T2 missing root exits 2 (got 2)
+  PASS  T3 skills path is a file exits 2 (got 2)
+  PASS  T4 three links exits 0 (got 0)
+  PASS  T4 reports 3 entries found
+  PASS  T4 reports 3 active skills
+  PASS  T4 reports the root it used
+  PASS  T5 three directories exits 0 (got 0)
+  PASS  T5 reports 3 active skills
+  PASS  T6 dangling link exits 0 (got 0)
+  PASS  T6 reports 4 entries
+  PASS  T6 reports 3 active
+  PASS  T6 reports 1 not active
+  PASS  T7 readable empty dir exits 0 (got 0)
+  PASS  T7 reports 0 active
+  PASS  T8 unreadable dir exits 2 (got 2)
+  PASS  T9 unreadable SKILL.md exits 2 (got 2)
+  PASS  T10 names the uncounted plugin skills
+  PASS  T10 names the uncounted user-scope skills
+  PASS  T11 name-only limit exceeded exits 1 (got 1)
+  PASS  T11 description limit exceeded exits 1 (got 1)
+  PASS  T12 gate on the minimal-core project exits 0 (got 0)
+  PASS  T12 exactly the 2 declared core skills are active
+  PASS  T12 an activated on-demand skill is counted (3)
+  PASS  T13 settings fragment is valid and wires session-init to a real script (got 0)
+
+27 passed, 0 failed

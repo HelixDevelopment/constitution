@@ -6,6 +6,23 @@
 - **Tests:** `tests/test_run_full_suite_cache_adapter.sh` gains shadow under `--jobs 2` and serial (same records, same RESULT) and the tainted-window case.
 - Reuse of a verdict is not built; it needs an operator decision.
 
+#### Skill-surface gate and minimal-core wiring (WP7) (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP7; PROVISIONAL, independent review owed)
+
+- **`scripts/skill_activation/skill_budget_gate.sh`:** exits 2 (BLIND) when the root is not a directory, `.claude/skills` is missing, not a directory or unreadable, or a `SKILL.md` cannot be read; before it printed 0 skills and PASS. It runs its own counter on a scratch directory first (one linked skill must give 1, an empty one 0) and reports the root, entries found, active skills, entries not active, and a `NOT COUNTED` line for plugin, user-scope and built-in skills.
+- **`scripts/gates/cm_skill_surface_budget.sh`:** the named gate site (PASS 0, FAIL 1, BLIND 2, SKIP 3 when no `.claude/skills` exists, BLIND instead with `HELIX_SKILL_SURFACE_REQUIRED=1`) with its paired mutation test; the `CM-SKILL-SURFACE-BUDGET` deferral row is removed and the gate is listed as `needs-runtime-topology` in `config/constitution_rules_sweep_unregistered.tsv`.
+- **`scripts/skill_activation/settings.session-init.fragment.json`:** a `SessionStart` entry for `session-init`, for a consumer to merge into its own project settings. Nothing applies it, and no user-scope file was touched. The WP4 fragment does not exist yet; WP4 takes this entry.
+- **Tests:** `tests/context/test_skill_budget_gate.sh` (RED first: 13 passed, 13 failed; now 27 checks) and `tests/context/test_skill_budget_gate_mutation.sh` (16 of 16 mutants killed); `scripts/gates/cm_skill_surface_budget_mutation_test.sh` (6 cases, 4 of 4 mutants). Evidence in `docs/qa/ctx_wp7/`.
+- **Docs:** four new script guides, `skill_budget_gate` guide revision 2, the skill-activation README, manual (revision 2) and FAQ (revision 2); the scripts index regenerated (it also gained two guides that main had not indexed: `r6_host_skip`, `version_grammar`); the full-suite runner guide census regenerated; `docs/owed_gate_implementations.md` note R28.
+- Not verified: the counted list was not compared with a real session's list (no session was started); the number of plugin skills a session adds is unknown; the fragment was not loaded by a live session; the 17 other FAIL and 18 BLIND rows of the whole sweep were not compared with `main`.
+
+#### PR 138 round 1 fixes — delta-only label context (WP6) (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP6; PROVISIONAL, independent re-review owed)
+
+- **F1 (`label-sync-session-start.sh`):** the session's delta record `hooks/lastctx/<sid>` is deleted right after the payload is read, so a start, resume or compaction that fails later (no `labelctl`, state lock busy) leaves the next prompt emitting instead of silent on a stale record. Test section F (lock held during a compact SessionStart) and mutant `session_start_keeps_record`.
+- **F4, F6 (`label-sync-lib.sh`):** a failed record write removes the old record (blanks it in place when the directory is not writable); the move uses `mv -fT`.
+- **F5 (`label-sync-session-end.sh`):** SessionEnd removes `lastctx/<sid>`.
+- **F3:** tests for mode 0600/0700, branch change, symlinked record (file and directory), empty and unreadable record, failed write; mutants `symlink_check_removed`, `umask_022`, `unreadable_suppresses`, `failed_write_keeps_record`, `session_end_keeps_record`, `mv_without_T`. Suite 28/0, mutations 13/13 killed.
+- **F2:** the full-suite runner guide census block regenerated (`--sync-guide`, 1654 to 1656 files). **F8, F9:** guides for the two new scripts; label-sync prompt, lib, session-start, session-end guides, the prompt hook header and HOOKS.md describe the delta-only context.
+
 #### Parallel retest pool, review round 2 of PR 136 (not a release; Roadmap-Item CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)
 
 - **`scripts/full_suite/run_full_suite.py` (F1):** when an identity check fails, every unit of the window (started since the last clean check, still running, or about to start) is marked tainted: no verdict is stored for it, the summary shows it NOT-RUN, so a rerun with the same `--out` on the restored tree cannot resume a PASS from the moved tree. The identity is now checked before EVERY unit start (units running or not); on a failed start check the running units are ended. A clean check keeps the still-running units in the window.
