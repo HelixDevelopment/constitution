@@ -1446,7 +1446,8 @@ pin_owned() { # name: 0 when this process classifies the mutant or proof (always
 # (pin_default_jobs in the shard library): hc_jobs rc 3 (not even one job fits) gives 1 job, rc 2 (memory unmeasurable) exits 2.
 if [ -z "${MUT_JOBS:-}" ]; then
   . "$here/cm_submodule_pin_not_downgraded_shard_lib.sh" || { echo "META: shard library missing" >&2; exit 2; }
-  _mj="$(pin_default_jobs "${PIN_HC_LIB:-$here/../lib/host_capacity.sh}")"; _mjrc=$?   # the library's own notice stays on stderr
+  . "$here/../lib/host_capacity.sh" 2>/dev/null || :   # a missing library leaves hc_jobs undefined: 1 job
+  _mj="$(pin_default_jobs)"; _mjrc=$?   # the library's own notice stays on stderr
   [ "$_mjrc" -eq 0 ] || { echo "META: hc_jobs refused to give a job count (memory unmeasurable, fail closed): set MUT_JOBS to force one" >&2; exit 2; }
   _why="${_mj#*|}"; MUT_JOBS="${_mj%%|*}"; echo "mutant jobs: $MUT_JOBS ($_why; set MUT_JOBS to override)"
 fi

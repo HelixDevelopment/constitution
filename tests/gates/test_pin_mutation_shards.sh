@@ -86,15 +86,15 @@ mkdir "$sb/hc"
 printf 'hc_jobs() { echo 14; return 0; }\n' >"$sb/hc/ok.sh"
 printf 'hc_jobs() { echo "hc_jobs: no job fits" >&2; echo 1; return 3; }\n' >"$sb/hc/rc3.sh"   # host-limit: test-fixture stub of hc_jobs refusing with rc 3; not a host limit
 printf 'hc_jobs() { echo "hc_jobs: memory unmeasurable; refused" >&2; return 2; }\n' >"$sb/hc/rc2.sh"   # host-limit: test-fixture stub of hc_jobs refusing with rc 2; not a host limit
-pdj() { bash -c '. "$1"; pin_default_jobs "$2"' _ "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$1"; }
+pdj() { bash -c '. "$1"; if [ -r "$2" ]; then . "$2"; fi; pin_default_jobs' _ "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$1"; }
 o="$(pdj "$sb/hc/ok.sh" 2>&1)"; rc=$?; [ "$rc" = 0 ] && [ "${o%%|*}" = 8 ]; chk $? "J1 hc_jobs 14 -> capped at 8 (got '$o')"
 o="$(pdj "$sb/hc/rc3.sh" 2>"$sb/rc3.err")"; rc=$?; [ "$rc" = 0 ] && [ "${o%%|*}" = 1 ] && grep -q 'no job fits' "$sb/rc3.err"; chk $? "J2 hc_jobs rc 3 -> 1 job, the library notice stays on stderr (got '$o')"
 o="$(pdj "$sb/hc/rc2.sh" 2>"$sb/rc2.err")"; rc=$?; [ "$rc" = 2 ] && [ -z "$o" ] && grep -q 'unmeasurable' "$sb/rc2.err"; chk $? "J3 hc_jobs rc 2 (memory unmeasurable) -> rc 2, no job count, notice kept (rc $rc)"
 o="$(pdj "$sb/hc/none.sh" 2>&1)"; [ "${o%%|*}" = 1 ]; chk $? "J4 missing library -> 1 job"
 cp "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$sb/m7lib.sh"; sed -i 's/^  \[ "\$rc" -ne 2 \] || return 2$/  :/' "$sb/m7lib.sh"
 cp "$G/cm_submodule_pin_not_downgraded_shard_lib.sh" "$sb/m8lib.sh"; sed -i "s/printf '1|hc_jobs rc %s/printf '3|hc_jobs rc %s/" "$sb/m8lib.sh"
-o="$(bash -c '. "$1"; pin_default_jobs "$2"' _ "$sb/m7lib.sh" "$sb/hc/rc2.sh" 2>/dev/null)"; rc=$?; [ "$rc" != 2 ]; chk $? "J3m mutant: rc 2 no longer refused -> J3 detects it (rc $rc, out '$o')"
-o="$(bash -c '. "$1"; pin_default_jobs "$2"' _ "$sb/m8lib.sh" "$sb/hc/rc3.sh" 2>/dev/null)"; [ "${o%%|*}" != 1 ]; chk $? "J2m mutant: rc 3 gives 3 jobs -> J2 detects it (got '$o')"
+o="$(bash -c '. "$1"; . "$2"; pin_default_jobs' _ "$sb/m7lib.sh" "$sb/hc/rc2.sh" 2>/dev/null)"; rc=$?; [ "$rc" != 2 ]; chk $? "J3m mutant: rc 2 no longer refused -> J3 detects it (rc $rc, out '$o')"
+o="$(bash -c '. "$1"; . "$2"; pin_default_jobs' _ "$sb/m8lib.sh" "$sb/hc/rc3.sh" 2>/dev/null)"; [ "${o%%|*}" != 1 ]; chk $? "J2m mutant: rc 3 gives 3 jobs -> J2 detects it (got '$o')"
 
 # M: paired mutations of a scratch copy of the shard files (fresh directory each, nothing is deleted)
 mk() { mkdir "$sb/m$1" && cp "$G"/cm_submodule_pin_not_downgraded_{mutation_test.sh,shard_lib.sh,shards.py,inventory.tsv,members.tsv,members_eq.tsv} "$sb/m$1"/; }

@@ -53,4 +53,4 @@ Pure arithmetic in a loop over the string's bytes under `LC_ALL=C`; no subproces
 
 ## pin_default_jobs
 
-`pin_default_jobs <host_capacity.sh>` prints `<jobs>|<reason>`, the default `MUT_JOBS`: the library's `hc_jobs 131072 16` count capped at 8; rc 3 (not even one job fits) gives 1; rc 2 (memory unmeasurable, fail closed) returns 2 and prints nothing, and the test then exits 2 (set `MUT_JOBS` to force a count); a missing library gives 1. The library's own notice stays on stderr. Covered by assertions J1-J4 of `tests/gates/test_pin_mutation_shards.sh`.
+`pin_default_jobs` prints `<jobs>|<reason>`, the default `MUT_JOBS`: the library's `hc_jobs 131072 16` count capped at 8; rc 3 (not even one job fits) gives 1; rc 2 (memory unmeasurable, fail closed) returns 2 and prints nothing, and the test then exits 2 (set `MUT_JOBS` to force a count); a missing library gives 1. The library's own notice stays on stderr. Covered by assertions J1-J4 of `tests/gates/test_pin_mutation_shards.sh`.
