@@ -1823,6 +1823,7 @@ EXCL_RATCHET = (
 )
 ROSTER = "full_suite_operators.roster"
 UNIT_TIMEOUTS = "full_suite_unit_timeouts.tsv"
+# host-limit: constant operator-set upper cap of 14400 s on a declared per-unit timeout, a policy ceiling not derived from host capacity
 UNIT_TIMEOUT_MAX = 14400
 WHO_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@+-]{0,79}$")
 # A tracked-item id (§11.4.54 shape): a project key, then dash-separated groups ending in a number —
@@ -2715,6 +2716,23 @@ def verify(root, rows):
         if path in scripts and kind != scripts[path]:
             probs.append(f"{path}: kind {kind} but the census says {scripts[path]}")
         b = os.path.basename(path)
+        if kind in ("sh", "py") and path in scripts:
+            # the own-unit header (run_all.sh skips such a test) and the entry class must agree both ways (review R2-2):
+            # a header on a member would drop the test silently, an entry that claims it without the header would
+            # run twice
+            has_hdr = any(
+                x.startswith("# fastcycle-own-unit: ") and len(x) > len("# fastcycle-own-unit: ")
+                # host-limit: constant the own-unit header is read from the first 10 lines of a script, a text-format window, not a host limit
+                for x in read_text(root, path).split("\n")[:10]
+            )
+            if has_hdr and cls != "entry":
+                probs.append(
+                    f"{path}: has a `# fastcycle-own-unit:` header (run_all.sh skips it) but is class {cls}, not entry: no unit would run it"
+                )
+            if cls == "entry" and not has_hdr and "fastcycle-own-unit" in note:
+                probs.append(
+                    f"{path}: the note claims an own unit but the file has no `# fastcycle-own-unit:` header"
+                )
         if cls in ("fixture", "excluded"):
             if tier != "-" or runner != "-" or cover != "-":
                 probs.append(f"{path}: {cls} rows take tier/runner/covered_by '-'")
@@ -3859,6 +3877,31 @@ def apply_heavy_rotation(units, n, cursor_path=None):
     return [u["id"] for u in picked], nxt, pool
 
 
+# host-limit: constant the digit pattern of the shard-count line format; a text grammar, not a host limit
+SHARDS_LINE = re.compile(r"^# fastcycle-shards: ([1-9][0-9]?)$")
+
+
+def shard_count(root, path):
+    """How many shard units a heavy run starts for the run_all.sh `path`: the N of its `# fastcycle-shards: N` line
+    (first 60 lines; N 2..99), else 0 = one unit. A line that starts `# fastcycle-shards` but does not match, a
+    second such line, or N = 1 is a Fatal 3: a shard count that silently fails to apply would put the whole
+    aggregate back on one timer, which is the failure sharding exists to prevent."""
+    try:
+        with open(os.path.join(root, path)) as fh:  # io: not-gov (a run_all script's own shard-count line)
+            # host-limit: constant the shard-count line is read from the first 60 lines of the script, a text-format window, not a host limit
+            head = [next(fh, "") for _ in range(60)]
+    except OSError:
+        return 0
+    hits = [x.rstrip("\n") for x in head if x.startswith("# fastcycle-shards")]
+    if not hits:
+        return 0
+    m = SHARDS_LINE.match(hits[0])
+    if len(hits) != 1 or not m or int(m.group(1)) < 2:
+        # host-limit: constant exit code 3 and the quoted text of a refusal message, not host limits
+        raise Fatal(3, f"{path}: malformed or repeated `# fastcycle-shards: N` line (want one, N 2..99): {hits[:2]}")
+    return int(m.group(1))
+
+
 def plan(rows, heavy_mode, alone=()):
     """Units: list of dicts {id, path, runner, args, tier, run (bool), why}. `alone`: member paths whose cover
     discards their status (P5); each is also planned as its own unit."""
@@ -3945,7 +3988,13 @@ def plan(rows, heavy_mode, alone=()):
                 add(path, "bash", [] if heavy_mode else ["--quick"], tier, True)
             elif runner == "runall-members":
                 if heavy_mode:
-                    add(path, "bash", [], "heavy", True)
+                    n_shards = shard_count(globals().get("ROOT") or os.getcwd(), path)
+                    if n_shards:
+                        # one unit per shard: a run_all.sh of ~180 members does not fit one timer (B9 / review F4)
+                        for k in range(1, n_shards + 1):
+                            add(path, "bash", ["--shard", f"{k}/{n_shards}"], "heavy", True)
+                    else:
+                        add(path, "bash", [], "heavy", True)
                 else:
                     add(
                         path,

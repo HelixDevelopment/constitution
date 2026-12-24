@@ -35,6 +35,7 @@ mk() { # $1 name -> consumer root $TMP/$1 with the canon copy at $TMP/$1/constit
   echo "$TMP/$1"
 }
 run() { # $1 consumer-root $2 test ; sets RC OUT
+  # host-limit: test-fixture per-command wall-clock cap of 120 s (5 s kill grace) on this fixture invocation so a hang fails the test, not the suite
   OUT="$(cd "$1/constitution" && timeout -k 5 120 bash "scripts/fastcycle/tests/$2" </dev/null 2>&1)"; RC=$?
 }
 has() { printf '%s\n' "$OUT" | grep -q -- "$1" && echo 1 || echo 0; }
