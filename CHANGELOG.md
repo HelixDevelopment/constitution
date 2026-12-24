@@ -1,5 +1,13 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### PR 138 round 1 fixes — delta-only label context (WP6) (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP6; PROVISIONAL, independent re-review owed)
+
+- **F1 (`label-sync-session-start.sh`):** the session's delta record `hooks/lastctx/<sid>` is deleted right after the payload is read, so a start, resume or compaction that fails later (no `labelctl`, state lock busy) leaves the next prompt emitting instead of silent on a stale record. Test section F (lock held during a compact SessionStart) and mutant `session_start_keeps_record`.
+- **F4, F6 (`label-sync-lib.sh`):** a failed record write removes the old record (blanks it in place when the directory is not writable); the move uses `mv -fT`.
+- **F5 (`label-sync-session-end.sh`):** SessionEnd removes `lastctx/<sid>`.
+- **F3:** tests for mode 0600/0700, branch change, symlinked record (file and directory), empty and unreadable record, failed write; mutants `symlink_check_removed`, `umask_022`, `unreadable_suppresses`, `failed_write_keeps_record`, `session_end_keeps_record`, `mv_without_T`. Suite 28/0, mutations 13/13 killed.
+- **F2:** the full-suite runner guide census block regenerated (`--sync-guide`, 1654 to 1656 files). **F8, F9:** guides for the two new scripts; label-sync prompt, lib, session-start, session-end guides, the prompt hook header and HOOKS.md describe the delta-only context.
+
 #### Parallel retest pool, review round 2 of PR 136 (not a release; Roadmap-Item CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)
 
 - **`scripts/full_suite/run_full_suite.py` (F1):** when an identity check fails, every unit of the window (started since the last clean check, still running, or about to start) is marked tainted: no verdict is stored for it, the summary shows it NOT-RUN, so a rerun with the same `--out` on the restored tree cannot resume a PASS from the moved tree. The identity is now checked before EVERY unit start (units running or not); on a failed start check the running units are ended. A clean check keeps the still-running units in the window.

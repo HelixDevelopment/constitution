@@ -445,6 +445,37 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="pr-138-round-1-fixes--delta-only-label-context-wp6-not-a-release-roadmap-item-con-pending-ctxopt-wp6-provisional-independent-re-review-owed">PR
+138 round 1 fixes — delta-only label context (WP6) (not a release;
+Roadmap-Item CON-PENDING-CTXOPT-WP6; PROVISIONAL, independent re-review
+owed)</h4>
+<ul>
+<li><strong>F1 (<code>label-sync-session-start.sh</code>):</strong> the
+session's delta record <code>hooks/lastctx/&lt;sid&gt;</code> is deleted
+right after the payload is read, so a start, resume or compaction that
+fails later (no <code>labelctl</code>, state lock busy) leaves the next
+prompt emitting instead of silent on a stale record. Test section F
+(lock held during a compact SessionStart) and mutant
+<code>session_start_keeps_record</code>.</li>
+<li><strong>F4, F6 (<code>label-sync-lib.sh</code>):</strong> a failed
+record write removes the old record (blanks it in place when the
+directory is not writable); the move uses <code>mv -fT</code>.</li>
+<li><strong>F5 (<code>label-sync-session-end.sh</code>):</strong>
+SessionEnd removes <code>lastctx/&lt;sid&gt;</code>.</li>
+<li><strong>F3:</strong> tests for mode 0600/0700, branch change,
+symlinked record (file and directory), empty and unreadable record,
+failed write; mutants <code>symlink_check_removed</code>,
+<code>umask_022</code>, <code>unreadable_suppresses</code>,
+<code>failed_write_keeps_record</code>,
+<code>session_end_keeps_record</code>, <code>mv_without_T</code>. Suite
+28/0, mutations 13/13 killed.</li>
+<li><strong>F2:</strong> the full-suite runner guide census block
+regenerated (<code>--sync-guide</code>, 1654 to 1656 files). <strong>F8,
+F9:</strong> guides for the two new scripts; label-sync prompt, lib,
+session-start, session-end guides, the prompt hook header and HOOKS.md
+describe the delta-only context.</li>
+</ul>
+<h4
 id="parallel-retest-pool-review-round-2-of-pr-136-not-a-release-roadmap-item-con-pending-parallel-retest-provisional-independent-review-owed">Parallel
 retest pool, review round 2 of PR 136 (not a release; Roadmap-Item
 CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)</h4>
