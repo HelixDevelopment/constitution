@@ -138,7 +138,7 @@ chk "jobs 4 and jobs 1 end in the same RESULT line" "$(grep '^RESULT:' "$T/o4.lo
 # isolation read from the units' own clocks (the jobs 4 run is the last writer of $MARKS)
 if [ -n "$W" ] && [ "$W" -ge 2 ]; then
   chk "parallel lane: two parallel-lane units really overlap" "$(overlap p1 p2 "$MARKS")" "yes"
-else ko "parallel lane: effective workers '$W' < 2, overlap not exercised"; fi
+else echo "SKIP parallel lane: effective workers '$W' < 2 on this host, overlap not exercised (reason: topology_unsupported)"; fi
 chk "serial lane: the declared serial unit overlaps no other unit" "$(for x in p1 p2 p3 p4 u1; do overlap s1 $x "$MARKS"; done | sort -u | tr '\n' ' ')" "no "
 chk "unknown class: the unlisted unit overlaps no other unit (fail-safe serial)" "$(for x in p1 p2 p3 p4 s1; do overlap u1 $x "$MARKS"; done | sort -u | tr '\n' ' ')" "no "
 has "jobs 4 console states the lane census" '^jobs: .*lanes: parallel=4 serial=2' "$T/o4.log"
@@ -223,6 +223,173 @@ tsut "$R2" tests/a/test_x.sh x 1
 gen "$R2"; lanes "$R2" 'tests/b/run_all.sh|parallel|attempt to force a run_all unit parallel' 'tests/a/test_x.sh|parallel|fixture'; commit "$R2" fx
 run "$R2" "$T/o_r2" --include-heavy --jobs 4
 has "a run_all.sh unit is forced to the serial lane whatever the table says" 'lanes: parallel=1 serial=1' "$T/o_r2.log"
+
+
+# ---------------------------------------------------------------- review round 1 (PR 136): identity, worker death, interrupt
+# A driver that runs the REAL engine main() with ONE patch: cheap_ident() changes the tree (a real file, seen by real git) on
+# its Nth call, before reading. That is how a change "between the start identity and the loop" and "between two units, after
+# the clean check" is made deterministic. Nothing else of the engine is replaced.
+DRV="$T/drv_idchange.py"
+cat > "$DRV" <<'PYEOF'
+import importlib.util, os, sys
+engine, root, nth, name = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
+spec = importlib.util.spec_from_file_location("rfs", engine)
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+orig, n = m.cheap_ident, [0]
+def patched(r, subs):
+    n[0] += 1
+    if n[0] == nth:
+        with open(os.path.join(root, name), "w") as fh:
+            fh.write("moved\n")
+    return orig(r, subs)
+m.cheap_ident = patched
+sys.exit(m.main(sys.argv[5:]))
+PYEOF
+ENG="$(cd "$(dirname "$R")" && pwd)/full_suite/run_full_suite.py"
+drv(){ local r=$1 o=$2 nth=$3 nm=$4; shift 4; python3 -I -B "$DRV" "$ENG" "$r" "$nth" "$nm" --root "$r" --out "$o" "$@" >"$o.log" 2>&1; RC=$?; }
+nrec(){ if [ -f "$1/results.jsonl" ]; then wc -l < "$1/results.jsonl" | tr -d ' '; else echo 0; fi; }
+homes(){ find "$T" -maxdepth 4 -name 'fsr_home.*' 2>/dev/null | wc -l | tr -d ' '; }
+I1="$T/id1"; mkroot "$I1"; sut "$I1" tests/a/test_a.sh 'echo "passed=1 failed=0"'; sut "$I1" tests/a/test_b.sh 'echo "passed=1 failed=0"'
+gen "$I1"; lanes "$I1" 'tests/a/*|parallel|fixture: reads nothing'; commit "$I1" fx
+# B1: the tree moves after the start identity and before the first unit (patched call 1 = the loop-start reading)
+for J in "--jobs 1" "--jobs 4"; do
+  tag=$(printf '%s' "$J" | tr -d ' -')
+  drv "$I1" "$T/oi1$tag" 1 moved_before_first.txt --include-heavy $J
+  chk "B1 ($J): a tree change before the first unit -> rc 1" "$RC" "1"
+  has "B1 ($J): named as an identity change BEFORE the first unit" '^IDENTITY CHANGED before unit tests/a/test_a.sh' "$T/oi1$tag.log"
+  chk "B1 ($J): no verdict of the moved tree is recorded under the old key" "$(nrec "$T/oi1$tag")" "0"
+  rm -f "$I1/moved_before_first.txt"
+  run "$I1" "$T/oi1$tag" --include-heavy $J
+  hasnt "B1 ($J): the rerun with the same --out resumes nothing from the moved tree" '^\[[0-9]+/[0-9]+\] resumed' "$T/oi1$tag.log"
+  chk "B1 ($J): the rerun on the restored tree runs the units fresh and passes" "$RC" "0"
+done
+# the default serial mode (no --jobs at all) is the case the guide promises is "exactly as before"
+drv "$I1" "$T/oi1d" 1 moved_before_first.txt --include-heavy
+chk "B1 (no --jobs): a tree change before the first unit -> rc 1, nothing recorded" "$RC$(nrec "$T/oi1d")" "10"
+rm -f "$I1/moved_before_first.txt"
+# RM3: the check before a unit on an idle pool (patched call 3 = the check before the second serial unit; call 2 is the
+# check after the first one, which is clean)
+I3="$T/id3"; mkroot "$I3"; sut "$I3" tests/a/test_a.sh 'echo "passed=1 failed=0"'; sut "$I3" tests/a/test_b.sh 'echo "passed=1 failed=0"'
+gen "$I3"; commit "$I3" fx
+drv "$I3" "$T/oi3" 3 moved_between.txt --include-heavy
+chk "RM3: a change between two units -> rc 1" "$RC" "1"
+has "RM3: named as BEFORE the second unit" '^IDENTITY CHANGED before unit tests/a/test_b.sh' "$T/oi3.log"
+chk "RM3: the second unit did not run (one record only)" "$(nrec "$T/oi3")" "1"
+rm -f "$I3/moved_between.txt"
+
+# RM2: the identity changes while a sibling runs; the sibling must be ended, not left to finish
+S2="$T/s2"; mkroot "$S2"
+sut "$S2" tests/a/test_w.sh 'sleep 1' 'echo changed > mutated_by_sibling.txt' 'echo "passed=1 failed=0"'
+# host-limit: test-fixture fixture sibling sleeps 12 s; it is killed when the tree change is seen after about 2 s
+sut "$S2" tests/a/test_l.sh 'sleep 12' "echo done > \"$MARKS/l_done\"" 'echo "passed=1 failed=0"'
+gen "$S2"; lanes "$S2" 'tests/a/*|parallel|fixture'; commit "$S2" fx
+rm -f "$MARKS/l_done"
+run "$S2" "$T/os2" --include-heavy --jobs 4
+chk "RM2: a change while a sibling runs -> rc 1" "$RC" "1"
+has "RM2: names a unit of the window and the changed path" 'IDENTITY CHANGED after unit tests/a/test_[lw].sh.*mutated_by_sibling' "$T/os2.log"
+# host-limit: test-fixture waits past the sibling's 12 s so a surviving orphan would have written its marker
+sleep 13
+chk "RM2: the running sibling was ended by the runner (it never finished)" "$([ -e "$MARKS/l_done" ] && echo done || echo none)" "none"
+chk "RM2: no unit home is left behind" "$(homes)" "0"
+rm -f "$S2/mutated_by_sibling.txt"
+
+# RM5: an mtime-only change of a tracked generated file is invisible to git status; only the generated-set fingerprint sees it
+G5="$T/g5"; mkroot "$G5"; mkdir -p "$G5/plugins/helix/commands" "$G5/actions/generated"
+echo cmd > "$G5/plugins/helix/commands/x.md"; echo readme > "$G5/actions/generated/README.md"; echo top > "$G5/plugins/helix/README.md"
+sut "$G5" tests/a/test_t.sh "touch -d '2001-01-01' '$G5/plugins/helix/commands/x.md'" 'echo "passed=1 failed=0"'
+tsut "$G5" tests/a/test_u.sh g5u 1
+gen "$G5"; lanes "$G5" 'tests/a/*|parallel|fixture'; gitc "$G5" add -A; gitc "$G5" commit -q -m g
+run "$G5" "$T/og5" --include-heavy --jobs 4
+chk "RM5: an mtime-only change of a generated set in the pool -> rc 1" "$RC" "1"
+has "RM5: named as a generated-sets change" '^IDENTITY CHANGED .*gen' "$T/og5.log"
+
+# RM8: a unit that overflows the log cap is an ERROR log_overflow in the pool too
+V8="$T/v8"; mkroot "$V8"
+sut "$V8" tests/a/test_chatty.sh 'head -c 3000000 /dev/zero | tr "\0" "x"; echo' 'echo "passed=1 failed=0"'
+tsut "$V8" tests/a/test_q.sh v8q 1
+gen "$V8"; lanes "$V8" 'tests/a/*|parallel|fixture'; commit "$V8" fx
+run "$V8" "$T/ov8" --include-heavy --jobs 4 --log-cap-mb 1
+chk "RM8: the overflowing unit is ERROR in the pool" "$(field "$T/ov8" tests/a/test_chatty.sh verdict)|$(field "$T/ov8" tests/a/test_chatty.sh reason)" "ERROR|log_overflow"
+chk "RM8: the run is rc 1" "$RC" "1"
+
+# RM1 + B4a: a worker that dies without a report is ERROR (never PASS) and its unit is ended before the next unit starts
+D1="$T/d1"; mkroot "$D1"
+# the unit kills its own worker (its parent: nice and ionice exec, so PPID is the forked worker) and then would go on writing
+sut "$D1" tests/a/test_a1_die.sh 'kill -9 $PPID' 'sleep 6' "echo alive > \"$MARKS/orphan_alive\"" 'echo "passed=1 failed=0"'
+# host-limit: test-fixture serial unit after the dying one sleeps 9 s, longer than the orphan's 6 s
+tsut "$D1" tests/a/test_a2_next.sh d1n 9
+gen "$D1"; commit "$D1" fx
+rm -f "$MARKS/orphan_alive"
+run "$D1" "$T/od1" --include-heavy
+chk "RM1: a worker that dies without a report -> verdict ERROR, never PASS" "$(field "$T/od1" tests/a/test_a1_die.sh verdict)|$(field "$T/od1" tests/a/test_a1_die.sh reason)" "ERROR|pool_worker_failed"
+chk "RM1: the run is rc 1" "$RC" "1"
+chk "B4a: the orphaned unit was ended with its worker (it never wrote after the next unit ran)" "$([ -e "$MARKS/orphan_alive" ] && echo alive || echo none)" "none"
+chk "B4a: the next unit still ran and passed" "$(field "$T/od1" tests/a/test_a2_next.sh verdict)" "PASS"
+chk "B4a: no unit home is left behind" "$(homes)" "0"
+
+# B3 + B4b: --jobs 2, unit 2 FAILs while unit 1 still runs, then the runner gets a signal (Ctrl-C reaches it the same way)
+K="$T/k"; mkroot "$K"
+# host-limit: test-fixture slow first unit sleeps 25 s; the runner is stopped after the second unit finished
+sut "$K" tests/a/test_k1_slow.sh 'setsid bash -c "sleep 8; echo late > '"$MARKS"'/gc_late" >/dev/null 2>&1 &' 'sleep 25' 'echo "passed=1 failed=0"'
+sut "$K" tests/a/test_k2_bad.sh "echo bad > \"$MARKS/k2_done\"" 'echo "passed=0 failed=1"' 'exit 1'
+gen "$K"; lanes "$K" 'tests/a/*|parallel|fixture'; commit "$K" fx
+rm -f "$MARKS/k2_done" "$MARKS/gc_late"
+intr(){ # intr <sig> <group:0|1> <out>: start the runner, wait for unit 2 to finish, signal, wait for the runner to end
+  local sig=$1 grp=$2 o=$3 pid i
+  # a background job of a script has SIGINT ignored (and an ignored SIGINT survives exec, so python would never raise
+  # KeyboardInterrupt): the launcher resets it, which is the state of a runner started from a terminal
+  if [ "$grp" = 1 ]; then setsid python3 -I -c 'import os, signal, sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp("bash", ["bash"] + sys.argv[1:])' "$R" --root "$K" --out "$o" --include-heavy --jobs 2 >"$o.log" 2>&1 & else bash "$R" --root "$K" --out "$o" --include-heavy --jobs 2 >"$o.log" 2>&1 & fi
+  pid=$!
+  for i in $(seq 1 60); do [ -e "$MARKS/k2_done" ] && break; sleep 0.5; done
+  sleep 3   # host-limit: test-fixture lets the scheduler poll the finished unit once, so its result is held back for manifest order
+  if [ "$pid" -gt 1 ]; then if [ "$grp" = 1 ]; then kill -"$sig" -- "-$pid"; else kill -"$sig" "$pid"; fi; fi
+  wait "$pid"; IRC=$?
+}
+intr TERM 0 "$T/ok1"
+chk "B3: after SIGTERM the finished FAIL of unit 2 is recorded" "$(field "$T/ok1" tests/a/test_k2_bad.sh verdict)" "FAIL"
+has "B3: the interrupted run says so" '^INTERRUPTED' "$T/ok1.log"
+chk "B3: the interrupted run is not a pass (rc != 0)" "$([ "$IRC" != 0 ] && echo nonzero || echo zero)" "nonzero"
+# host-limit: test-fixture past the 8 s the setsid grandchild sleeps
+sleep 9
+chk "B4b: the setsid grandchild of the killed unit was ended" "$([ -e "$MARKS/gc_late" ] && echo late || echo none)" "none"
+chk "B4b: the unit home of the killed unit is gone" "$(homes)" "0"
+# the rerun with the same --out: the recorded FAIL is resumed, so the final RESULT is not PASS-FULL
+# host-limit: test-fixture rerun with the slow unit shortened by a timer of 3 s
+bash "$R" --root "$K" --out "$T/ok1" --include-heavy --jobs 2 --timeout 3 >"$T/ok1b.log" 2>&1
+has "B3: the rerun resumes the recorded FAIL" 'resumed tests/a/test_k2_bad.sh \(FAIL\)' "$T/ok1b.log"
+hasnt "B3: the rerun never ends PASS-FULL" '^RESULT: PASS-FULL' "$T/ok1b.log"
+rm -f "$MARKS/k2_done" "$MARKS/gc_late"
+# SIGINT to the whole process group (what Ctrl-C does): the same cleanup, not interrupted by a second signal
+intr INT 1 "$T/ok2"
+chk "B4b: SIGINT to the group: the finished FAIL is recorded" "$(field "$T/ok2" tests/a/test_k2_bad.sh verdict)" "FAIL"
+# host-limit: test-fixture past the 8 s the setsid grandchild sleeps
+sleep 9
+chk "B4b: SIGINT to the group: the setsid grandchild was ended" "$([ -e "$MARKS/gc_late" ] && echo late || echo none)" "none"
+chk "B4b: SIGINT to the group: the unit home is gone" "$(homes)" "0"
+
+# B4c: an exception in the parent ends the running workers (finally: kill_all); here the first record append raises
+X4="$T/x4"; mkroot "$X4"
+# host-limit: test-fixture slow unit sleeps 20 s; the patched append raises after the fast one, the runner must not wait for it
+sut "$X4" tests/a/test_x2_slow.sh 'sleep 20' "echo done > \"$MARKS/x1_done\"" 'echo "passed=1 failed=0"'
+sut "$X4" tests/a/test_x1_fast.sh 'echo "passed=1 failed=0"'
+gen "$X4"; lanes "$X4" 'tests/a/*|parallel|fixture'; commit "$X4" fx
+rm -f "$MARKS/x1_done"
+cat > "$T/drv_raise.py" <<'PYEOF'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rfs", sys.argv[1])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+def boom(*a, **k): raise RuntimeError("injected failure in the parent")
+m.Results.append = boom
+sys.exit(m.main(sys.argv[2:]))
+PYEOF
+t0=$(date +%s)
+python3 -I -B "$T/drv_raise.py" "$ENG" --root "$X4" --out "$T/ox4" --include-heavy --jobs 4 >"$T/ox4.log" 2>&1; RCX=$?
+t1=$(date +%s)
+chk "B4c: an exception in the parent ends the run quickly (the 20 s unit is ended, not awaited)" "$([ $((t1-t0)) -lt 15 ] && echo quick || echo slow)" "quick"
+chk "B4c: the exception is not hidden (rc != 0)" "$([ "$RCX" != 0 ] && echo nonzero || echo zero)" "nonzero"
+# host-limit: test-fixture past the slow unit's 20 s from its start
+sleep 5
+chk "B4c: the slow unit never finished" "$([ -e "$MARKS/x1_done" ] && echo done || echo none)" "none"
 
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ]

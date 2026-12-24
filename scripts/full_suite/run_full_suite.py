@@ -4812,12 +4812,16 @@ def unit_child_setup():
     signal.pthread_sigmask(signal.SIG_SETMASK, ())  # an inherited blocked-signal mask survives exec too
 
 
-def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
+def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap, token=None, home=None):
     """Run one unit; stream its output into `log` up to `cap` bytes. Returns
     (rc, timed_out, secs, leaked, env_names, tail_text, overflow, log_sha256, go_env), where go_env holds the
-    values of the GO_POLICY variables the unit really ran with (read by go_test_needs_network)."""
-    home = tempfile.mkdtemp(prefix="fsr_home.", dir=scratch)
-    token = secrets.token_hex(16)
+    values of the GO_POLICY variables the unit really ran with (read by go_test_needs_network).
+    `token` and `home` are made by the caller when it must be able to reap them itself (the pool parent: a worker that
+    dies leaves nobody else who knows them); None makes them here."""
+    if home is None:
+        home = tempfile.mkdtemp(prefix="fsr_home.", dir=scratch)
+    if token is None:
+        token = secrets.token_hex(16)
     env = unit_env(home, token, u["runner"], extras, gomodcache, gocache)
     if u["runner"] == "go-test":
         argv, cwd = ["go", "test", "-count=1", "./..."], os.path.join(ROOT, u["path"])
@@ -4880,10 +4884,17 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
                 h.update(note)
         rc = proc.wait()
     except BaseException:
-        killpg_checked(pgid, signal.SIGKILL)
-        proc.wait()
-        reap_token(token)
-        rm_tree(home, scratch)
+        # the cleanup of an interrupted unit must not itself be interrupted: a second SIGTERM / SIGINT (the pool parent's
+        # kill_all follows a Ctrl-C) would leave the unit's HOME and its setsid grandchildren behind. Blocked signals are
+        # delivered after the cleanup, when the exception is already on its way out.
+        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT, signal.SIGHUP})
+        try:
+            killpg_checked(pgid, signal.SIGKILL)
+            proc.wait()
+            reap_token(token)
+            rm_tree(home, scratch)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
         raise
     finally:
         proc.stdout.close()
@@ -5163,9 +5174,12 @@ def status_paths(raw):
 def pool_child(conn, payload):
     """Runs in a forked worker: one unit, its judgement, the go-test reclassification. Sends one picklable dict and exits."""
     try:
-        (u, t, log, scratch, extras, gomodcache, gocache, cap) = payload
+        # a Ctrl-C reaches the whole foreground process group, workers included: the PARENT decides how everything ends
+        # (SIGTERM from Pool.kill_all after it has stopped scheduling), so a worker ignores SIGINT
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        (u, t, log, scratch, extras, gomodcache, gocache, cap, token, home) = payload
         rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = run_unit(
-            u, t, log, scratch, extras, gomodcache, gocache, cap
+            u, t, log, scratch, extras, gomodcache, gocache, cap, token, home
         )
         notes = []
         if overflow and not timed_out:
@@ -5218,19 +5232,32 @@ def pool_child(conn, payload):
 class Pool:
     """Forked workers, one per running unit; no threads. start() forks, wait() collects, kill_all() ends everything."""
 
-    def __init__(self):
+    def __init__(self, scratch):
         import multiprocessing
 
         self.mp = multiprocessing
         self.ctx = multiprocessing.get_context("fork")
-        self.run = {}  # idx -> (process, parent conn, t0)
+        self.scratch = scratch
+        self.run = {}  # idx -> (process, parent conn, t0, unit token, unit home)
 
     def start(self, idx, payload):
+        """payload = (u, timeout, log, scratch, extras, gomodcache, gocache, cap). The PARENT makes the unit's token and
+        HOME and keeps them: when the worker is killed (OOM, SIGKILL) nobody else can reap the unit it started
+        (parent-side seam of the pool, see the guide section Parallel pool)."""
+        home = tempfile.mkdtemp(prefix="fsr_home.", dir=self.scratch)
+        token = secrets.token_hex(16)
         a, b = self.ctx.Pipe(duplex=False)
-        p = self.ctx.Process(target=pool_child, args=(b, payload), daemon=False)
+        p = self.ctx.Process(target=pool_child, args=(b, tuple(payload) + (token, home)), daemon=False)
         p.start()
         b.close()
-        self.run[idx] = (p, a, time.time())
+        self.run[idx] = (p, a, time.time(), token, home)
+
+    def _reap(self, token, home):
+        """Parent-side backstop: end every own-uid process that carries the unit token (ownership proven by the token in its
+        environment, pid > 1 asserted inside reap_token) and remove the unit HOME. Idempotent."""
+        reap_token(token)
+        if os.path.lexists(home):
+            rm_tree(home, self.scratch)
 
     def wait(self, timeout):
         """[(idx, result dict)] of workers that finished; a worker that died without a report gives ok=False."""
@@ -5242,7 +5269,7 @@ class Pool:
         idxs = sorted({conns.get(r, procs.get(r)) for r in ready})
         done = []
         for idx in idxs:
-            p, a, _t0 = self.run.pop(idx)
+            p, a, _t0, token, home = self.run.pop(idx)
             res = None
             try:
                 if a.poll(0.5):
@@ -5253,20 +5280,26 @@ class Pool:
                 res = {"ok": False, "why": "worker ended without a report (rc=%r)" % (p.exitcode,)}
             a.close()
             p.join(10)  # host-limit: constant seconds a finished worker may take to exit (a shutdown bound)
+            if not res.get("ok"):
+                self._reap(token, home)  # a worker that died without a report: its unit must not run on beside the next one
             done.append((idx, res))
         return done
 
     def kill_all(self):
-        for p, a, _t in self.run.values():
-            if p.pid and p.is_alive():
+        """End every running worker AND its unit. A worker is our own forked child (pid known from the Process object, > 1
+        asserted before each signal); its unit is found by the token only the parent and the unit hold."""
+        for p, a, _t, _tok, _home in self.run.values():
+            if p.pid and p.pid > 1 and p.is_alive():
                 os.kill(p.pid, signal.SIGTERM)  # the worker's handler raises KeyboardInterrupt in run_unit, which ends the unit's group
         end = time.time() + 15  # host-limit: constant grace seconds before a worker is killed (a shutdown bound)
-        for p, a, _t in self.run.values():
+        for p, a, _t, _tok, _home in self.run.values():
             p.join(max(0.1, end - time.time()))
             if p.is_alive() and p.pid and p.pid > 1:
                 os.kill(p.pid, signal.SIGKILL)
                 p.join(5)  # host-limit: constant seconds after SIGKILL before the worker is given up (a shutdown bound)
             a.close()
+        for _p, _a, _t, token, home in self.run.values():
+            self._reap(token, home)  # a worker that was SIGKILLed after its grace could not clean up
         self.run.clear()
 
 
@@ -6133,6 +6166,12 @@ def main(argv):
             f"read at the start and the end)"
         )
     pool = None
+    done_res = {}  # index -> worker result, run units only (finished, not necessarily committed yet)
+    committed = set()
+    committing = None  # the index being committed right now (an interrupt in the middle of it is not committed again)
+    running = {}  # index -> unit
+    commit = None
+    tmp_log = None
     try:
         qc0, stat0 = cheap_ident(root, subs0)
         # per unit: what to do with it, decided now (a record of another unit never changes it)
@@ -6151,17 +6190,32 @@ def main(argv):
                 else:
                     u["tmo"] = unit_timeout(u, tmo, unit_tmo)
                     todo.append(("run", None))
-        pool = Pool()
-        done_res = {}  # index -> worker result, run units only
-        running = {}  # index -> unit
+        pool = Pool(scratch)
         win = []  # indexes that ran (or run) since the last identity check
         next_commit = next_start = 0
         stop = False
-        idle_clean = True  # nothing has run since the last clean identity check
+        started_any = False  # the first unit is checked against the start identity (below); every later start is checked too
         last_derive = time.time()
         limit = eff_jobs
         pause = pressure(hm0) if jobs_arg and jobs_arg != "1" else None
         tmp_log = lambda k: os.path.join(outdir, "logs", f".pending-{k:06d}.log")  # noqa: E731
+
+        # The identity read at the start of the loop must equal the start identity (qid0, read before anything else): a tree
+        # that moved in between is not a baseline to adopt (review r1 of PR 136, B1; the serial loop did this before).
+        # Unknown counts as changed. Nothing is started; the units that did not run are NOT-RUN in the summary.
+        def drop_pending(running_):
+            """Remove the temporary logs of units that were ended before they finished (no record refers to them)."""
+            for k_ in list(running_):
+                try:
+                    os.unlink(tmp_log(k_))
+                except OSError:
+                    pass
+
+        first_run = next((units[k]["id"] for k in range(total) if todo[k][0] == "run"), None)
+        if first_run is not None and (qc0 != qid0 or ident_unknown(qc0)):
+            id_changed = "before unit {}: {}".format(first_run, ident_diff(qid0, qc0))
+            out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
+            stop = True
 
         def check_identity(where_idx, phase):
             """Compare the cheap identity with the start; on a change name the unit, the window and the paths."""
@@ -6221,8 +6275,6 @@ def main(argv):
             kind = todo[k][0]
             return kind in ("none", "skipped-heavy", "resumed", "runner-absent") or k in done_res
 
-        committed = set()
-
         def pick_commit():
             """The ONE unit to commit now: the lowest uncommitted index, and only when its result is in (manifest order)."""
             k = next_commit
@@ -6243,7 +6295,9 @@ def main(argv):
                 if k is None:
                     break
                 if todo[k][0] != "none":
+                    committing = k
                     commit(k)
+                    committing = None
                 committed.add(k)
                 while next_commit in committed:
                     next_commit += 1
@@ -6275,13 +6329,12 @@ def main(argv):
                             break
                         if len(running) >= limit or pause is not None:
                             break
-                    elif not idle_clean:
+                    elif started_any:
                         if not check_identity([k], "before"):
                             break
-                        idle_clean = True
                     start_unit(k)
+                    started_any = True
                     win.append(k)
-                    idle_clean = False
                     next_start += 1
                     if serial_now:
                         break
@@ -6295,10 +6348,9 @@ def main(argv):
                     clean = check_identity(sorted(running), "after")
                     if clean:
                         win.clear()
-                        if not running:
-                            idle_clean = True
                     else:
                         pool.kill_all()
+                        drop_pending(running)
                         running.clear()
             elif next_start >= total:
                 # nothing running, nothing left to start: whatever is uncommitted cannot become committable
@@ -6307,12 +6359,30 @@ def main(argv):
                         commit(k)
                         committed.add(k)
                 break
-        pool.kill_all()
     except KeyboardInterrupt:
         interrupted = True
         if pool is not None:
             pool.kill_all()
+            for k_ in list(running):
+                if tmp_log is not None:
+                    try:
+                        os.unlink(tmp_log(k_))
+                    except OSError:
+                        pass
+        # a unit that FINISHED but waited for the manifest-order commit is a verdict like any other: recorded now, in index
+        # order, so a rerun resumes it (review r1 of PR 136, B3). Units that were still running have no verdict and are
+        # NOT-RUN. (A SIGKILL or crash of the runner itself cannot do this: the rerun then runs those units again.)
+        try:
+            for k in sorted(done_res):
+                if k not in committed and k != committing and commit is not None and todo[k][0] == "run":
+                    commit(k)
+                    committed.add(k)
+        except BaseException as e:  # a second signal here must not lose the summary
+            err(f"WARN: finished results could not all be recorded after the interrupt: {type(e).__name__}")
         out("INTERRUPTED: stopping; the summary below is partial")
+    finally:
+        if pool is not None:
+            pool.kill_all()  # idempotent; an exception anywhere above must not leave workers or their units behind
 
     # ---------------------------------------------------------------- summary
     cats = {v: 0 for v in VERDICTS}
