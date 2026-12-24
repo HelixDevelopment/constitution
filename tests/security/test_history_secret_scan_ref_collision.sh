@@ -63,26 +63,53 @@ git -C "$D" update-ref refs/fetched/needle/pos "$(git -C "$D" rev-parse HEAD)"
 git -C "$B" check-ref-format refs/heads/x || { echo "env: fixture B has no branch x" >&2; exit 2; }
 
 SCR="$tmp/scratch"; mkdir -p "$SCR"
+# Test-only budgets (a copy of the production file with ONE row changed, disk_floor_bytes -> 1 GiB): the production
+# floor is 20 GiB free on the scratch volume (section 12.9) and can never hold on a small tmpfs /tmp, where it ended every
+# scan as INCONCLUSIVE budget-disk. The production budgets file is not touched.
+BUD="$tmp/budgets.tsv"
+sed -e $'s/^disk_floor_bytes\t[0-9]*\t/disk_floor_bytes\t1073741824\t/' "$here/config/security/scan_budgets.tsv" > "$BUD"
+grep -q $'^disk_floor_bytes\t1073741824\t' "$BUD" || { echo "env: test budgets row not rewritten" >&2; exit 2; }
+# The scan cases need a scanner that passes the engine's needle calibration (stdin mode, real rules): only the pinned real
+# gitleaks does. No download is attempted. Without it those cases are SKIPPED (exit 77, topology_unsupported), never red.
+REAL="${SCAN_ENGINE_GITLEAKS:-$(command -v gitleaks 2>/dev/null || true)}"; REAL_OK=0
+if [ -n "$REAL" ] && [ -x "$REAL" ]; then
+  want=$(grep -v '^#' "$here/config/security/gitleaks_release.sha256" | awk 'NF{print $1; exit}')
+  [ "$(sha256sum "$REAL" | awk '{print $1}')" = "$want" ] && REAL_OK=1
+fi
+skipped=0
+skip(){ n=$((n+1)); skipped=$((skipped+1)); echo "SKIP $n $1 [reason=topology_unsupported: pinned real gitleaks not available]"; }
+FAKE_ENV="SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER=1"; FAKE_PATH="$FIX/bin:$PATH"
+SCANNER_ENV="$FAKE_ENV"; SCAN_PATH="$FAKE_PATH"
+use_real(){ SCANNER_ENV="SCAN_ENGINE_GITLEAKS=$REAL"; SCAN_PATH="$PATH"; }
+use_fake(){ SCANNER_ENV="$FAKE_ENV"; SCAN_PATH="$FAKE_PATH"; }
 run(){ # URL...
+  set -- --budgets "$BUD" "$@"
   rm -f "$SCR"/*.tsv
-  env SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER=1 PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" \
+  env $SCANNER_ENV PATH="$SCAN_PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" \
     timeout -k 5 180 bash "$SCRIPT" "$@" > "$tmp/out" 2> "$tmp/err"; RC=$?
 }
 run_mutant(){ # SCRIPT URL...
   local s=$1; shift
+  set -- --budgets "$BUD" "$@"
   rm -f "$SCR"/*.tsv
-  env SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER=1 PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" SAFE_RM="$here/scripts/lib/safe_rm.sh" \
+  env $SCANNER_ENV PATH="$SCAN_PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" SAFE_RM="$here/scripts/lib/safe_rm.sh" \
     timeout -k 5 180 bash "$s" "$@" > "$tmp/out" 2> "$tmp/err"; RC=$?
 }
 fcount(){ { wc -l < "$SCR/out.tsv"; } 2>/dev/null || echo missing; }
 redacted(){ ! grep -rqF -e "$TK" "$tmp/out" "$tmp/err" "$SCR" 2>/dev/null; }
 
 # ---- control: remote #1 alone scans its held ref and finds the token ------------------
-run "file://$A"
-check "control, remote #1 alone: exit 1 with one finding (the token in the held ref is scanned)" \
-  '[ $RC -eq 1 ] && [ "$(fcount)" = 1 ]'
-check "control: the token is redacted from stdout, stderr and every report file" 'redacted'
-cp -f "$SCR/out.tsv" "$tmp/control.tsv" 2>/dev/null || true
+if [ "$REAL_OK" = 1 ]; then
+  use_real; run "file://$A"
+  check "control, remote #1 alone: exit 1 with one finding (the token in the held ref is scanned)" \
+    '[ $RC -eq 1 ] && [ "$(fcount)" = 1 ]'
+  check "control: the token is redacted from stdout, stderr and every report file" 'redacted'
+  cp -f "$SCR/out.tsv" "$tmp/control.tsv" 2>/dev/null || true
+  use_fake
+else
+  skip "control, remote #1 alone: exit 1 with one finding"
+  skip "control: the token is redacted from stdout, stderr and every report file"
+fi
 
 # ---- the refusal: a forced fetch must never overwrite a held ref ---------------------
 run "file://$A" "file://$B"
@@ -99,13 +126,20 @@ check "remote #1 holding the needle namespace: exit 7 with the held ref named" \
 # ---- no over-refusal: an ordinary two-remote scan still runs ------------------------
 # A clean pair must reach a clean verdict (exit 0), and a pair whose token is in
 # the ordinary history of the first remote must still be found (exit 1).
-run "file://$C" "file://$B"
-check "ordinary two-remote scan, clean pair: exit 0 with no findings (the refusal does not fire on a plain pair)" \
-  '[ $RC -eq 0 ] && [ "$(fcount)" = 0 ]'
-E="$tmp/E"; git init -q "$E"; printf 'T=%s\n' "$TK" > "$E/s.env"; git -C "$E" add -A; git -C "$E" commit -qm s
-run "file://$E" "file://$C"
-check "ordinary two-remote scan, token in remote #1's history: exit 1 with one finding" \
-  '[ $RC -eq 1 ] && [ "$(fcount)" = 1 ]'
+if [ "$REAL_OK" = 1 ]; then
+  use_real
+  run "file://$C" "file://$B"
+  check "ordinary two-remote scan, clean pair: exit 0 with no findings (the refusal does not fire on a plain pair)" \
+    '[ $RC -eq 0 ] && [ "$(fcount)" = 0 ]'
+  E="$tmp/E"; git init -q "$E"; printf 'T=%s\n' "$TK" > "$E/s.env"; git -C "$E" add -A; git -C "$E" commit -qm s
+  run "file://$E" "file://$C"
+  check "ordinary two-remote scan, token in remote #1's history: exit 1 with one finding" \
+    '[ $RC -eq 1 ] && [ "$(fcount)" = 1 ]'
+  use_fake
+else
+  skip "ordinary two-remote scan, clean pair: exit 0 with no findings"
+  skip "ordinary two-remote scan, token in remote #1's history: exit 1 with one finding"
+fi
 
 # ---- paired mutation: without the guard the silent clean verdict returns -------------
 # Ported (T21): the guard now lives in the engine (acquire(): `if held:`), so the paired mutant is a COPY of the scripts and config
@@ -121,12 +155,17 @@ if old not in t:
 open(p, "w", encoding="utf-8").write(t.replace(old, "        if False:\n            raise EngineError(\"internal\", \"git error: the mirror already holds a ref under refs/fetched/r%d/", 1))
 EOF2
 MUT="$MT/scripts/security/history_secret_scan.sh"
-run_mutant "$MUT" "file://$A" "file://$B"
-# Ported (design rev 3): with the guard removed the engine still never reports a clean verdict, because it enumerates every object of
-# the mirror and the overwritten ref's object is still there: the old silent clean exit 0 can no longer happen. The guard stays as
-# defence in depth (its refusal is asserted above); the observable that remains for the mutant is "never exit 0, the orphan is found".
-check "paired mutant (collision guard removed): still never a clean verdict (exit 1, the orphaned object is found); the guard is defence in depth" \
-  '[ $RC -eq 1 ] && grep -q "^REASON: findings src=0 orphan=1" "$tmp/out"'
+if [ "$REAL_OK" = 1 ]; then
+  use_real; run_mutant "$MUT" "file://$A" "file://$B"
+  # With the guard removed the engine still never reports a clean verdict (it enumerates every object of the mirror);
+  # the guard stays as defence in depth (its refusal is asserted above).
+  check "paired mutant (collision guard removed): still never a clean verdict (exit 1, the orphaned object is found); the guard is defence in depth" \
+    '[ $RC -eq 1 ] && grep -q "^REASON: findings src=0 orphan=1" "$tmp/out"'
+else
+  skip "paired mutant (collision guard removed): still never a clean verdict"
+fi
 
-echo "RESULT: $((n-bad))/$n passed"
-[ "$bad" -eq 0 ]
+echo "RESULT: $((n-bad-skipped))/$n passed, $skipped skipped"
+[ "$bad" -eq 0 ] || exit 1
+[ "$skipped" -eq 0 ] || { echo "SKIP reason=topology_unsupported: $skipped scan case(s) need the pinned real gitleaks (not installed here)"; exit 77; }
+exit 0
