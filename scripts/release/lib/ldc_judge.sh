@@ -162,7 +162,7 @@ main() {
   umask 077
   export LC_ALL=C
   [ $# -eq 10 ] || { echo "ldc_judge: usage: ldc_judge.sh <root> <base> <head> <evidence dir> <ref> <trusted dir> <timeout> <accept list> <reviewed head> <scratch dir>" >&2; return 2; }
-  # host-limit: constant derived the bound is the caller-supplied timeout argument, not a literal limit
+  # host-limit: derived the wall-clock bound is the caller-supplied timeout argument, not a literal limit
   root=$1 base=$2 head=$3 evdir=$4 ref=$5 trusted=$6 timeout_s=$7 accept=$8 reviewed=$9 scratch=${10}
   local JHERE
   JHERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

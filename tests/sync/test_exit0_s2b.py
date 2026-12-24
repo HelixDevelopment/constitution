@@ -94,7 +94,7 @@ def two_commits(files1, files2, config=()):
     return d, c1, c2
 
 
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture mtime offset of one hour into the future that makes the fixture file look newer than the checked time, not a host limit
 FUTURE_S = 3600  # a pre-write stamp this far ahead of now: its age is negative, so it is racy whatever the load (F2)
 
 
@@ -231,7 +231,7 @@ class D3Racy(unittest.TestCase):
         self.assertFalse(ok, t)  # the mode change did not happen
 
     def test_D3_6_cut_short_by_file_size_limit(self):
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture 20000 generated fixture entries, enough to exceed the tested batch or truncation threshold
         big = b"".join(b"line %06d\n" % i for i in range(20000))
         d, c1, c2 = two_commits({"a.txt": b"one\n"}, {"a.txt": big})
 

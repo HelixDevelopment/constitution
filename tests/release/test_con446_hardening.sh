@@ -67,7 +67,7 @@ CHK_EXIT1='#!/usr/bin/env bash\nroot=""; while [ $# -gt 0 ]; do case "$1" in --r
 CL="$W/realclone"; git clone -q --no-hardlinks "$TREE" "$CL" 2>/dev/null; HC="$(git -C "$CL" rev-parse HEAD)"
 real_run() { # real_run <repo> <base> <head>: the REAL DRIFT_CHECKS of the repo's own lib
   EV="$W/ev_$RANDOM"; XT="$W/xt_$RANDOM"; mkdir -p "$EV" "$XT"
-  # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+  # host-limit: test-fixture per-command wall-clock cap of 300 s on this one fixture invocation so a hang fails the test, not the suite
   ( . "$1/scripts/release/lib/landing_drift_checks.sh"; LDC_GIT=cg LDC_LOG=rlog LDC_REF=HEAD DRIFT_TIMEOUT=300
     LDC_CALLER_FILE="$1/scripts/release/pr_landing_check.sh" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh; export TMPDIR="$XT"
     ldc_run "$1" "$2" "$3" "$EV" "" "$3" ) >"$EV/out" 2>&1; LRC=$?
@@ -95,10 +95,10 @@ real_run "$CL" "$HM" "$HM"; [ "$(sx_row badges 5)" != PASS ] && ok "H1 M1f: badg
 
 # H2 (T2.1(k)): a high fd (200, soft limit 100) of the caller must not reach the sandboxed check; mutant M2k'': closerange bounded by the soft limit
 hi_mk() { SX_PRE="${SX_PRE:-}"; sx_mk "$1"; printf "$CHK_EXIT1"'[ -e /proc/$$/fd/300 ] && { echo LEAK; exit 1; }\nexit 0\n' >"$R/scripts/chk/strict.sh"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q --amend -m base ); BASEC="$(git -C "$R" rev-parse HEAD)"; }
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture file descriptor 300 held open and a soft descriptor limit of 256 set in the sandbox fixture, so the sandbox must close a descriptor above the limit
 hi_mk h2; : >"$R/x"; sx_commit; SX_RUN_PRE='exec 300>"$W/fd300"; ulimit -Sn 256' sx_run; chk "H2 high fd 300 not inherited: PASS" "$(sx_row strict 5)" PASS; [ "$(sx_row strict 5)" = PASS ] || sed 's/^/    /' "$EV/out" | head -12
 SX_PRE='pyrep scripts/release/lib/ldc_sandbox.sh "os.closerange(4, 2**31-1); os.execv" "os.closerange(4, __import__(\"resource\").getrlimit(7)[0]); os.execv"'
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture file descriptor 300 held open and a soft descriptor limit of 256 set in the sandbox fixture, so the sandbox must close a descriptor above the limit
 hi_mk h2m; : >"$R/x"; sx_commit; SX_RUN_PRE='exec 300>"$W/fd300"; ulimit -Sn 256' sx_run; chk "H2 mutant M2k'' (closerange to the soft limit 256): the property probe sees the leaked fd and the judge is BLIND (rc 2, never a pass)" "$LRC" 2; grep -q "file descriptors inside the sandbox" "$EV/out" && ok "H2 mutant: the probe names the leaked descriptors" || bad "H2 mutant: the probe did not name the descriptors"
 
 # H4: a sandbox that never starts the child is BLIND (rc 2), never FAIL-check-changed
@@ -127,14 +127,14 @@ PAY_PID='python3 -c "
 import threading,time
 for _ in range('"${H3_THREADS:-4400}"'): threading.Thread(target=time.sleep,args=(12,)).start()
 " 2>/dev/null; exit 0\n'
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture per-command wall-clock cap of 90 s on this one fixture invocation so a hang fails the test, not the suite
 res_mk h3a; printf "$PAY_MEM" >"$R/payload.sh"; sx_commit; SX_TIMEOUT=90 sx_run
 if grep -q '^scope_mode.*scope' "$EV/sandbox_probe.txt" 2>/dev/null || grep -q 'scope_mode[^a-z]*scope$' "$EV/sandbox_probe.txt" 2>/dev/null; then
   chk "H3 memory payload: FAIL-resource-limit" "$(sx_row strict 5)" FAIL-resource-limit; [ "$(sx_row strict 5)" = FAIL-resource-limit ] || { sed 's/^/    /' "$EV/out" | head -12; cat "$EV"/*.tsv | head -3; }
-  # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+  # host-limit: test-fixture per-command wall-clock cap of 90 s on this one fixture invocation so a hang fails the test, not the suite
   res_mk h3b; printf "$PAY_PID" >"$R/payload.sh"; sx_commit; SX_TIMEOUT=90 sx_run; chk "H3 pids payload: FAIL-resource-limit" "$(sx_row strict 5)" FAIL-resource-limit
   SX_PRE='pyrep scripts/release/lib/ldc_sandbox.sh "  [ \"\$SB_TASKS\" -le 4096 ] || SB_TASKS=4096" "  SB_TASKS=400000"'
-  # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+  # host-limit: test-fixture per-command wall-clock cap of 90 s on this one fixture invocation so a hang fails the test, not the suite
   res_mk h3c; printf "$PAY_PID" >"$R/payload.sh"; sx_commit; SX_TIMEOUT=90 sx_run; SX_PRE=""
   [ "$(sx_row strict 5)" = PASS ] && ok "H3 mutant M2p (task cap removed): the pids payload is no longer stopped" || bad "H3 mutant M2p survived as '$(sx_row strict 5)'"
 else echo "SKIP H3 resource payloads: the scope mode is not in use on this host ($(cat "$EV/sandbox_probe.txt" 2>/dev/null | tr '\n' ' ' | cut -c1-200))"; skip=$((skip+1)); fi

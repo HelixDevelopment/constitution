@@ -61,7 +61,7 @@ sut "$B" tests/a/test_signals.sh 'ig=$(awk "/^SigIgn:/{print \$2}" /proc/$$/stat
   'bk=$(awk "/^SigBlk:/{print \$2}" /proc/$$/status); [ $(( 0x$bk >> 9 & 1 )) = 0 ] || { echo "SIGUSR1 still blocked (SigBlk=$bk)"; exit 1; }' \
   'for b in 1 2 13 25; do [ $(( 0x$ig >> (b-1) & 1 )) = 0 ] || { echo "signal $b ignored (SigIgn=$ig)"; exit 1; }; done' 'echo "passed=1 failed=0"'
 # a unit that INSTALLS its own handler still works (the reset is to default, not to a blocked state)
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture process sleeps 2 s so the test can observe a running unit or force its timeout
 sut "$B" tests/a/test_trap_works.sh 'trap "echo got; exit 0" HUP' 'kill -HUP $$' 'sleep 2' 'echo "not reached"; exit 1'
 # a desktop-session variable of the runner is not handed to the unit
 sut "$B" tests/a/test_no_session_vars.sh '[ -z "${XDG_RUNTIME_DIR:-}" ] || { echo "XDG_RUNTIME_DIR leaked"; exit 1; }' '[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] || { echo "DBUS leaked"; exit 1; }' 'echo "passed=1 failed=0"'

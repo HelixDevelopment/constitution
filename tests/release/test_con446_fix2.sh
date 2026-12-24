@@ -63,7 +63,7 @@ CL="$W/realclone"; git clone -q --no-hardlinks "$TREE" "$CL" 2>/dev/null; HC="$(
 cg() { git -C "$CL" "$@"; }
 real_run() { # real_run <repo> <base> <head>
   EV="$W/ev_$RANDOM"; XT="$W/xt_$RANDOM"; mkdir -p "$EV" "$XT"
-  # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+  # host-limit: test-fixture per-command wall-clock cap of 300 s on this one fixture invocation so a hang fails the test, not the suite
   ( . "$1/scripts/release/lib/landing_drift_checks.sh"; LDC_GIT=cg LDC_LOG=rlog LDC_REF=HEAD DRIFT_TIMEOUT=300
     LDC_CALLER_FILE="$1/scripts/release/pr_landing_check.sh" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh; export TMPDIR="$XT"
     ldc_run "$1" "$2" "$3" "$EV" "" "$3" ) >"$EV/out" 2>&1; LRC=$?
@@ -126,10 +126,10 @@ chk "F4 and the run is rc 1" "$LRC" 1
 grep -qi 'differs from the reviewed head' "$EV/out" && ok "F4 the log says why" || bad "F4 the log does not say why"
 
 # ---------------------------------------------------------------- F6: an outside ref move during the checks reaches the final rc
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture stub script text of this test, whose counter values are not host limits
 f6_mk() { sx_mk "$1"; printf '#!/usr/bin/env bash\nroot=""; while [ $# -gt 0 ]; do case "$1" in --root) root=$2; shift 2 ;; *) shift ;; esac; done\nfor i in $(seq 1 300); do [ -e "$root/GO" ] && exit 0; sleep 0.1; done\nexit 0\n' > "$R/scripts/chk/strict.sh"; printf 'GO\n' > "$R/.gitignore"; ( cd "$R" && "${G[@]}" add -A && "${G[@]}" commit -q --amend -m base ); BASEC="$(head_of)"; : >"$R/x"; sx_commit; }
 f6_mk f6; git -C "$R" branch side; X="$("${G[@]}" -C "$R" commit-tree -m outside "$(git -C "$R" rev-parse 'HEAD^{tree}')" -p HEAD)"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture process sleeps 4 s so the test can observe a running unit or force its timeout
 ( sleep 4; git -C "$R" update-ref refs/heads/side "$X"; : > "$R/GO" ) & MV=$!
 SX_REF=refs/heads/side sx_run; wait "$MV" 2>/dev/null
 chk "F6 a ref that moves while the checks run: rc 1 although every row passed" "$LRC" 1
@@ -147,7 +147,7 @@ sx_mk f9b; : >"$R/x"; sx_commit; sx_run "nosuch@$(head_of)"; chk "F9 an acceptan
 sx_mk f9c; : >"$R/x"; sx_commit; sx_run "strict@$(head_of)" "$(head_of | cut -c1-12)"; chk "F9 a short reviewed head: FAIL-acceptance-invalid" "$(sx_row all 5)" FAIL-acceptance-invalid
 # F10: a '*' in the accept list stays a literal (refused as an invalid acceptance), never expands to file names of the caller's directory
 sx_mk f10; : >"$R/x"; sx_commit; mkdir -p "$W/glob"; : >"$W/glob/strict@$(head_of)"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
 ( cd "$W/glob" && EV="$W/ev_f10"; mkdir -p "$EV" "$W/xt_f10"; . "$R/scripts/release/lib/landing_drift_checks.sh"; LDC_GIT=rg LDC_LOG=rlog LDC_REF=refs/heads/main; DRIFT_TIMEOUT=60
   LDC_CALLER_FILE="$ROOT/scripts/release/pr_landing_check.sh" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh; export TMPDIR="$W/xt_f10"
   ldc_run "$R" "$BASEC" "$(head_of)" "$EV" "*" "$(head_of)" ) >"$W/ev_f10.out" 2>&1; f10rc=$?
@@ -171,7 +171,7 @@ rm -f "$W/A" "$W/B"
 # MX12: the old environment channel is dead: LDC_ACCEPT_CHECK_CHANGES in the caller's environment accepts nothing
 sx_mk f8b; printf 'strict() { return 0; }\n' >"$R/scripts/chk/lib.sh"; sx_commit weak; : >"$R/STALE"; sx_commit stale
 EV="$W/ev_mx12"; mkdir -p "$EV"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture file descriptor number of a stderr redirect, not a limit
 ( cd "$W" && env -i PATH=/usr/bin:/bin HOME="$W/home8" TMPDIR="$W/tmp8" LDC_ACCEPT_CHECK_CHANGES=strict bash -c '. "$1/scripts/release/lib/landing_drift_checks.sh"; RR=$1; rg() { git -C "$RR" "$@"; }; rlog() { echo "$*"; }; LDC_GIT=rg LDC_LOG=rlog LDC_REF=refs/heads/main; DRIFT_TIMEOUT=60; LDC_CALLER_FILE="$2"; LDC_CALLER_PATH=scripts/release/pr_landing_check.sh; ldc_run "$1" "$4" "$5" "$3" "" "$5"' _ "$R" "$ROOT/scripts/release/pr_landing_check.sh" "$EV" "$BASEC" "$(head_of)" ) >"$W/mx12.out" 2>&1; sed 's/^/    mx12: /' "$W/mx12.out" | head -8
 chk "F8 MX12 the environment channel accepts nothing: the changed check is FAIL-check-changed" "$(sx_row strict 5)" FAIL-check-changed
 

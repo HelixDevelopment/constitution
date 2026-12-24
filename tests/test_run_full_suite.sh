@@ -2484,7 +2484,7 @@ snaprun() { # $1 out, rest: flags -> RC; log in $1.log
 # the real defaults would put a 200 MB copy under /tmp and refuse on a small host, which is a property
 # of the host, not of this case. The refusal itself is exercised below with an impossible floor.
 export FULL_SUITE_SNAPSHOT_DIR="$T/snapshots"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture 1 MB free-space floor so the snapshot step passes on any host; the test targets other logic
 export FULL_SUITE_SNAPSHOT_MIN_FREE_MB=1
 s1="$T/snap1"; mkroot "$s1"; snapfix "$s1"; gen "$s1"
 gitc "$s1" add -A; gitc "$s1" commit -q -m fx

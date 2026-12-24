@@ -400,7 +400,7 @@ fi
 # ══ THE MATRIX (structural round, G6-R5): every cell of {extractor state} x {HTML outcome} x
 # {PDF outcome} x {pair count} against ONE table, scripts/gates/cm_exported_doc_visually_validated_matrix.tsv ══
 MATRIX="${CMXDVV_MATRIX:-$HERE/cm_exported_doc_visually_validated_matrix.tsv}"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture value of 20 s for the per-tool timeout of every cell, far below the runner timer
 export CMXDVV_PDFTOTEXT_TIMEOUT=20   # G6S-R3-3: 20 s for every cell; the timeout-state cells (cell_run) and C6/C7/C8/T1 set 2 explicitly
 V_STATES="ok absent broken-127 broken-garbage broken-failrc exit0-empty probe-partial timeout"
 V_HTML="clean defect"; V_PDF="valid defective missing unreadable"
@@ -412,7 +412,7 @@ printf '#!/bin/sh\nprintf "<block>\\n<line>\\n<word>zzz</word>\\n</line>\\n</blo
 [ "$have_pdftotext" -eq 1 ] && printf '#!/bin/sh\n"%s" "$@"\nexit 1\n' "$REAL_PDFTOTEXT" > "$WORK/sh_broken-failrc/pdftotext"
 printf '#!/bin/sh\nexit 0\n' > "$WORK/sh_exit0-empty/pdftotext"
 printf '#!/bin/sh\nprintf "<block>\\n<line>\\n<word>Control Probe</word>\\n</line>\\n</block>\\n"\nexit 0\n' > "$WORK/sh_probe-partial/pdftotext"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture process sleeps 60 s so the test can observe a running unit or force its timeout
 printf '#!/bin/sh\nexec sleep 60\n' > "$WORK/sh_timeout/pdftotext"
 chmod +x "$WORK"/sh_*/pdftotext 2>/dev/null
 
@@ -493,11 +493,11 @@ cell_run() { # <gate> <state> <root> -> exit code on stdout, output in $WORK/cel
     [ "$st" = timeout ] && tl=2   # only the timeout state needs a short limit (G6S-R3-3); every other cell uses 20 s so host load cannot cause a spurious timeout
     rm -f "$WORK/cell_leak"
     case "$st" in
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture per-command wall-clock cap of 40 s on this invocation so a hang fails the test, not the suite
         ok)     CMXDVV_PDFTOTEXT_TIMEOUT="$tl" timeout 40 "$gate" --root "$root" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture per-command wall-clock cap of 40 s on this invocation so a hang fails the test, not the suite
         absent) PATH="$SHIM" CMXDVV_PDFTOTEXT_TIMEOUT="$tl" timeout 40 "$gate" --root "$root" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture per-command wall-clock cap of 40 s on this invocation so a hang fails the test, not the suite
         *)      PATH="$WORK/sh_$st:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT="$tl" timeout 40 "$gate" --root "$root" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$? ;;
     esac
     scratch_after
@@ -739,9 +739,9 @@ walk_check() { # <gate> <ok|absent> [walk|ax|axr]: 0 when the gate's whole outpu
     done
     n=${#exp[@]}
     rm -f "$WORK/cell_leak"
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 120 s on this one fixture invocation so a hang fails the test, not the suite
     if [ "$st" = absent ]; then PATH="$SHIM" timeout 120 "$gate" --root "$dir" </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 120 s on this one fixture invocation so a hang fails the test, not the suite
     else PATH="$shimd:$PATH" timeout 120 "$gate" --root "$dir" </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?; fi
     scratch_after
     [ "$rc" = 1 ] || { echo "$tree($st): exit $rc, expected 1" > "$WORK/cell_why"; return 1; }
@@ -778,7 +778,7 @@ rootlink_check() { # <gate>
     local gate="$1" rc=0 base="$WORK/rl"
     if [ ! -d "$base" ]; then mkdir -p "$base/real/docs"; printf '# Alpha Report\n\nbody\n' > "$base/real/docs/doc.md"; write_html "$base/real/docs/doc.html" 'Wrong Heading' x; ln -s real "$base/link"; fi
     rm -f "$WORK/cell_leak"
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
     timeout 60 "$gate" --root "$base/link" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?
     scratch_after
     [ "$rc" = 1 ] || { echo "symlinked --root: exit $rc, expected 1 (a defective pair under it), not a SKIP with 0 files" > "$WORK/cell_why"; return 1; }
@@ -796,7 +796,7 @@ nl_check() { # <gate>
         printf '# Alpha Report\n\nbody\n' > "$base/z/doc.md"; write_html "$base/z/doc.html" 'Alpha Report' x
     fi
     rm -f "$WORK/cell_leak"
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
     timeout 60 "$gate" --root "$base" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?
     scratch_after
     [ "$rc" = 1 ] || { echo "newline in a directory name: exit $rc, expected 1" > "$WORK/cell_why"; return 1; }
@@ -819,7 +819,7 @@ term_check() { # <gate>
     PATH="$t/shim:$PATH" TMPDIR="$tmp" "$gate" --root "$t/tree" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 &
     gp=$!
     for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25; do
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture fixture process sleeps 0.2 s so the test can observe a running unit or force its timeout
         [ -n "$(ls -A "$tmp" 2>/dev/null)" ] && { seen=1; break; }; sleep 0.2
     done
     kill -TERM "$gp" 2>/dev/null; wait "$gp" 2>/dev/null
@@ -983,14 +983,14 @@ stdin_check() { # <gate>
             rc=0; rest=""
             rm -f "$WORK/cell_leak"
             case "$st" in
-                # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+                # host-limit: test-fixture fixture value of 6 s for the per-tool timeout under test, inside a 60 s cap on the whole invocation
                 closed) PATH="$WORK/sh_walk:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=6 timeout 60 "$gate" --root "$d/$t" >"$out" 2>&1 <&- || rc=$? ;;
                 pipe) exec 7<>"$fifo"; cat "$d/lines.txt" >&7
-                      # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+                      # host-limit: test-fixture fixture value of 6 s for the per-tool timeout under test, inside a 60 s cap on the whole invocation
                       PATH="$WORK/sh_walk:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=6 timeout 60 "$gate" --root "$d/$t" >"$out" 2>&1 <&7 || rc=$?
-                      # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+                      # host-limit: test-fixture per-command wall-clock cap of 1 s on this one fixture invocation so a hang fails the test, not the suite
                       timeout 1 cat <&7 >"$d/rest.txt"; exec 7>&-; rest="$(cat "$d/rest.txt")" ;;
-                # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+                # host-limit: test-fixture fixture value of 6 s for the per-tool timeout under test, inside a 60 s cap on the whole invocation
                 file) { PATH="$WORK/sh_walk:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=6 timeout 60 "$gate" --root "$d/$t" >"$out" 2>&1 || rc=$?; cat >"$d/rest.txt"; } <"$d/lines.txt"; rest="$(cat "$d/rest.txt")" ;;
             esac
             scratch_after
@@ -1018,7 +1018,7 @@ symdir_check() { # <gate>
         printf '# Alpha Report\n\nbody\n' > "$d/outside/src.md"; ln -s ../../outside/src.md "$d/root/c/ln.md"; write_html "$d/root/c/ln.html" 'Wrong Heading' x
     fi
     rm -f "$WORK/cell_leak"
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
     timeout 60 "$gate" --root "$d/root" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?
     scratch_after
     [ "$rc" = 0 ] || { echo "symlinked directory/.md inside the root: exit $rc, expected 0 (they are not followed)" > "$WORK/cell_why"; return 1; }
@@ -1037,7 +1037,7 @@ frt_check() { # <gate>
     fi
     for r in .fc_worktrees/x submodules/y; do
         rc=0; rm -f "$WORK/cell_leak"
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
         timeout 60 "$gate" --root "$d/$r" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?
         scratch_after
         [ "$rc" = 1 ] || { echo "--root under $r: exit $rc, expected 1 (a defective pair, not a SKIP with a false reason)" > "$WORK/cell_why"; return 1; }
@@ -1056,10 +1056,10 @@ left_check() { # <gate>
             printf '# Beta Note Title\n\nbody\n' > "$d/$t/b/doc.md"; write_html "$d/$t/b/doc.html" 'Beta Note Title' x; mkpdf "$d/$t/b/doc.pdf" 'Beta Note Title'
         done
         # b1: A's extraction leaves a writer that fires 1 s later; B's extraction is slow and then prints something short
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture fixture process sleeps 1 s so the test can observe a running unit or force its timeout
         printf '#!/bin/sh\nc="%s/sh1/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n" ;; 2) printf "<block>\\n<line>\\n<word>Alpha Report</word>\\n</line>\\n</block>\\n"; ( sleep 1; printf "<block>\\n<line>\\n<word>Beta Note Title</word>\\n</line>\\n</block>\\n" ) & ;; *) sleep 3; printf "<block>\\n<line>\\n<word>W</word>\\n</line>\\n</block>\\n" ;; esac\nexit 0\n' "$d" > "$d/sh1/pdftotext"
         # b2: A's extraction ignores TERM and leaves a session-detached writer that fires after the limit; B is slow
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture fixture process sleeps 7 s so the test can observe a running unit or force its timeout
         printf '#!/bin/sh\nc="%s/sh2/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n" ;; 2) trap "" TERM; setsid sh -c '"'"'sleep 7; printf "<block>\\n<line>\\n<word>xx Beta Note Title</word>\\n</line>\\n</block>\\n"'"'"' & while :; do sleep 1; done ;; *) sleep 3; printf "<block>\\n<line>\\n<word>W</word>\\n</line>\\n</block>\\n" ;; esac\nexit 0\n' "$d" > "$d/sh2/pdftotext"
         # growth: the number of entries in the gate's scratch directory must be the same at every extraction
         printf '#!/bin/sh\nc="%s/sh3/count"; n=$(cat "$c" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "$c"\ncase $n in 1) printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n" ;; *) o=$(readlink /proc/$$/fd/1 2>/dev/null); [ -f "$o" ] && ls -A "$(dirname "$o")" | wc -l >> "%s/sh3/counts"; printf "<block>\\n<line>\\n<word>Alpha Report</word>\\n</line>\\n</block>\\n" ;; esac\nexit 0\n' "$d" "$d" > "$d/sh3/pdftotext"
@@ -1069,17 +1069,17 @@ left_check() { # <gate>
     fi
     rm -f "$d/sh1/count" "$d/sh2/count" "$d/sh3/count" "$d/sh3/counts"
     rc=0; rm -f "$WORK/cell_leak"
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture fixture value of 10 s for the per-tool timeout under test, inside a 60 s cap on the whole invocation
     PATH="$d/sh1:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=10 timeout 60 "$gate" --root "$d/b1" </dev/null >"$out" 2>&1 || rc=$?; scratch_after
     { [ "$rc" = 1 ] && grep -Fq -- "b/doc.pdf H1-ABSENT" "$out" && ! grep -Fq -- "a/doc.pdf" "$out"; } || { echo "leftover writer (b1): exit $rc; pair B's H1-ABSENT must be reported alone (the writer left by pair A must not reach pair B's output)" > "$WORK/cell_why"; return 1; }
     if command -v setsid >/dev/null 2>&1; then
         rc=0; rm -f "$WORK/cell_leak"
-        # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+        # host-limit: test-fixture fixture value of 4 s for the per-tool timeout under test, inside a 90 s cap on the whole invocation
         PATH="$d/sh2:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=4 timeout 90 "$gate" --root "$d/b2" </dev/null >"$out" 2>&1 || rc=$?; scratch_after
         { [ "$rc" = 1 ] && grep -Fq -- "a/doc.pdf PDF-UNREADABLE" "$out" && grep -Fq -- "b/doc.pdf H1-ABSENT" "$out" && grep -Fq -- "2 defect(s)" "$out"; } || { echo "leftover writer (b2, a TERM-ignoring session-detached grandchild): exit $rc; expected A's PDF-UNREADABLE and B's H1-ABSENT (2 defects)" > "$WORK/cell_why"; return 1; }
     fi
     rc=0; rm -f "$WORK/cell_leak"
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture fixture value of 10 s for the per-tool timeout under test, inside a 60 s cap on the whole invocation
     PATH="$d/sh3:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=10 timeout 60 "$gate" --root "$d/b3" --quiet </dev/null >"$out" 2>&1 || rc=$?; scratch_after
     [ -s "$d/sh3/counts" ] || { echo "growth: the extractor never saw a regular output file in a scratch directory (the per-extraction file is gone or is not a file)" > "$WORK/cell_why"; return 1; }
     [ "$(sort -u "$d/sh3/counts" | wc -l)" = 1 ] || { echo "growth: the scratch directory holds a different number of entries at successive extractions ($(tr '\n' ' ' < "$d/sh3/counts")), so a per-extraction file survives" > "$WORK/cell_why"; return 1; }
@@ -1097,7 +1097,7 @@ mkt_check() { # <gate>
         printf '# Alpha Report\n\nbody\n' > "$d/tree/a/doc.md"; write_html "$d/tree/a/doc.html" 'Alpha Report' x; mkpdf "$d/tree/a/doc.pdf" 'Alpha Report'
     fi
     rm -f "$WORK/cell_leak"
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
     PATH="$d/shim:$PATH" timeout 60 "$gate" --root "$d/tree" </dev/null >"$WORK/cell_out.txt" 2>&1 || rc=$?; scratch_after
     { [ "$rc" = 2 ] && grep -q 'no scratch file' "$WORK/cell_out.txt"; } || { echo "no extractor-output file: exit $rc, expected 2 BLIND naming the scratch file" > "$WORK/cell_why"; return 1; }
     return 0
@@ -1112,7 +1112,7 @@ umask_check() { # <gate>
         printf '# Alpha Report\n\nbody\n' > "$d/tree/a/doc.md"; write_html "$d/tree/a/doc.html" 'Alpha Report' x; mkpdf "$d/tree/a/doc.pdf" 'Alpha Report'
     fi
     rm -f "$d/modes" "$WORK/cell_leak"
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
     ( umask 022; PATH="$d/sh:$PATH" timeout 60 "$gate" --root "$d/tree" </dev/null >"$WORK/cell_out.txt" 2>&1 ) || rc=$?; scratch_after
     [ "$rc" = 0 ] || { echo "umask 022 run: exit $rc, expected 0" > "$WORK/cell_why"; return 1; }
     [ -s "$d/modes" ] || { echo "umask 022 run: the extractor never saw an output file to measure" > "$WORK/cell_why"; return 1; }
@@ -1129,9 +1129,9 @@ uniq_check() { # <gate>
         printf '#!/bin/sh\nsleep 2\ncat >/dev/null\nexec "%s" "$@"\n' "$REAL_PDFTOTEXT" > "$d/sh/pdftotext"; chmod +x "$d/sh/pdftotext"
         printf '# Alpha Report\n\nbody\n' > "$d/tree/a/doc.md"; write_html "$d/tree/a/doc.html" 'Alpha Report' x; mkpdf "$d/tree/a/doc.pdf" 'Alpha Report'
     fi
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
     ( PATH="$d/sh:$PATH" TMPDIR="$tmp" timeout 60 "$gate" --root "$d/tree" --quiet </dev/null >"$d/o1.txt" 2>&1 ) & p1=$!
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
     ( PATH="$d/sh:$PATH" TMPDIR="$tmp" timeout 60 "$gate" --root "$d/tree" --quiet </dev/null >"$d/o2.txt" 2>&1 ) & p2=$!
     wait "$p1" || r1=$?; wait "$p2" || r2=$?
     [ -z "$(ls -A "$tmp" 2>/dev/null)" ] || { rm -rf -- "${tmp:?}"/* ; echo "two concurrent runs left scratch behind" > "$WORK/cell_why"; return 1; }
@@ -1150,15 +1150,13 @@ termpre_check() { # <gate>
     for e in "$tmp"/* "$tmp"/.[!.]*; do [ -e "$e" ] && rm -rf -- "${e:?}"; done
     PATH="$t/shim:$PATH" TMPDIR="$tmp" "$gate" --root "$t/tree" --no-pdf </dev/null >"$WORK/cell_out.txt" 2>&1 &
     gp=$!
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture poll loop of 50 iterations that waits for the fixture process, bounded far below the suite timer
     for i in $(seq 1 50); do [ -e "$t/started" ] && { seen=1; break; }; sleep 0.1; done
     kill -TERM "$gp" 2>/dev/null; wait "$gp" 2>/dev/null
     [ "$seen" -eq 1 ] || { echo "TERM-before cell: the gate never started creating its scratch directory" > "$WORK/cell_why"; return 1; }
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture poll loop of 60 iterations that waits for the fixture process, bounded far below the suite timer
     for i in $(seq 1 60); do [ -e "$t/done" ] && break; sleep 0.1; done
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture fixture process sleeps 0.3 s so the test can observe a running unit or force its timeout
     sleep 0.3
     left="$(ls -A "$tmp" 2>/dev/null)"
     if [ -n "$left" ]; then for e in "$tmp"/* "$tmp"/.[!.]*; do [ -e "$e" ] && rm -rf -- "${e:?}"; done; echo "TERM-before cell: a TERM during the scratch creation left '$left' behind" > "$WORK/cell_why"; return 1; fi
@@ -1219,7 +1217,7 @@ for v in 0 007 abc 1.5 -3; do
     rc=0; CMXDVV_PDFTOTEXT_TIMEOUT="$v" "$GATE_SRC" --root "$WORK/g1" --quiet </dev/null >"$WORK/out_t1.txt" 2>&1 || rc=$?
     { [ "$rc" = 2 ] && grep -q "^BLIND CM-EXPORTED-DOC-VISUALLY-VALIDATED USAGE" "$WORK/out_t1.txt"; } || { t1_bad=1; echo "    CMXDVV_PDFTOTEXT_TIMEOUT=$v gave exit $rc, expected 2 BLIND USAGE"; }
 done
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture file descriptor number of a stderr redirect, not a limit
 rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=5 "$GATE_SRC" --root "$WORK/g1" --quiet </dev/null >"$WORK/out_t1.txt" 2>&1 || rc=$?
 [ "$t1_bad" -eq 0 ] && [ "$rc" = 0 ] && ok "T1 time-limit value: 0, 007, abc, 1.5 and -3 are refused as BLIND USAGE; 5 is accepted" || bad "T1 time-limit value validation (rc for 5: $rc)"
 
@@ -1281,11 +1279,10 @@ else skp "LO skipped-with-reason: no en_US UTF-8 locale is installed on this hos
 
 # ── C7 an extractor that IGNORES TERM is still bounded by the kill-after (G6S-R1-2, R15 / R23): status 137 is reported as timed out ──
 mkdir -p "$WORK/sh_ignterm"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture process sleeps 1 s so the test can observe a running unit or force its timeout
 printf '#!/bin/sh\nn=$(cat "%s/sh_ignterm/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_ignterm/count"\nif [ "$n" -le 1 ]; then printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n"; exit 0; fi\ntrap "" TERM\ni=0; while [ $i -lt 15 ]; do sleep 1; i=$((i+1)); done\n' "$WORK" "$WORK" > "$WORK/sh_ignterm/pdftotext"; chmod +x "$WORK/sh_ignterm/pdftotext"
 R_C7="$WORK/c7"; build_cell "$R_C7" clean valid 1 -
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture value of 2 s for the per-tool timeout under test, inside a 40 s cap on the whole invocation
 c7_run() { local gate="$1" rc=0 t0=$SECONDS; rm -f "$WORK/sh_ignterm/count"; PATH="$WORK/sh_ignterm:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$gate" --root "$R_C7" --quiet </dev/null >"$WORK/out_c7.txt" 2>&1 || rc=$?; C7_SECS=$((SECONDS - t0)); C7_RC=$rc; }
 c7_run "$GATE_SRC"; rc="$C7_RC"
 if [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/out_c7.txt" && grep -q "timed out" "$WORK/out_c7.txt" && [ "$C7_SECS" -le 11 ]; then
@@ -1302,7 +1299,7 @@ printf '#!/bin/sh\nn=$(cat "%s/sh_gchild/count" 2>/dev/null || echo 0); n=$((n+1
 c8_check() { # <gate>: 0 when the gate still reports 'timed out' and returns within 12 s; sets C8_SECS, C8_RC
     local gate="$1" rc=0 t0
     rm -f "$WORK/sh_gchild/count" "$WORK/cell_leak"; t0=$SECONDS
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture fixture value of 2 s for the per-tool timeout under test, inside a 60 s cap on the whole invocation
     PATH="$WORK/sh_gchild:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 60 "$gate" --root "$R_C7" --quiet </dev/null >"$WORK/out_c8.txt" 2>&1 || rc=$?
     C8_SECS=$((SECONDS - t0)); C8_RC=$rc; scratch_after
     [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/out_c8.txt" && grep -q "timed out" "$WORK/out_c8.txt" && [ "$C8_SECS" -le 12 ]
@@ -1321,7 +1318,7 @@ if [ "$have_pdftotext" -eq 1 ]; then
         for f in "$d"/*; do b="${f##*/}"; [ "$b" = timeout ] && continue; [ -e "$SHIM_NT/$b" ] || ln -s "$f" "$SHIM_NT/$b" 2>/dev/null || true; done
     done
     R_N2="$WORK/n2"; make_pair "$R_N2" 'Alpha Report' 'Alpha Report'; mkpdf "$R_N2/docs/doc.pdf" 'Alpha Report'
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture file descriptor number of the stderr redirect, not a limit
     if [ -z "$(PATH="$SHIM_NT" command -v timeout 2>/dev/null)" ]; then
         rc=0; PATH="$SHIM_NT" "$GATE_SRC" --root "$R_N2" --quiet </dev/null >"$WORK/out_n2.txt" 2>&1 || rc=$?
         [ "$rc" = 2 ] && grep -c "HTML arm CANNOT run" "$WORK/out_n2.txt" | grep -qx 1 && grep -c "PDF extractor runs without a time limit" "$WORK/out_n2.txt" | grep -qx 1 && ok "N2 no timeout(1): the PDF arm says so and still opens the PDF, the HTML arm is BLIND (exit 2), one notice per arm" || bad "N2 no timeout(1): exit ${rc}, expected 2 with the PDF notice once and 'HTML arm CANNOT run' once"
@@ -1401,10 +1398,10 @@ else skp "WALK/RL/NL/TERM/AXES skipped-with-reason: pdftotext is not installed (
 
 # (4) per-file hang: extractor fine on the probe and on nothing after (probe then sleep) => FAIL PDF-UNREADABLE "timed out"
 mkdir -p "$WORK/sh_hang1"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture process sleeps 60 s so the test can observe a running unit or force its timeout
 printf '#!/bin/sh\nn=$(cat "%s/sh_hang1/count" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "%s/sh_hang1/count"\nif [ "$n" -le 1 ]; then printf "<block>\\n<line>\\n<word>Control Probe Phrase</word>\\n</line>\\n</block>\\n"; exit 0; fi\nexec sleep 60\n' "$WORK" "$WORK" > "$WORK/sh_hang1/pdftotext"; chmod +x "$WORK/sh_hang1/pdftotext"
 R_H="$WORK/hang1"; build_cell "$R_H" clean valid 1 -; rm -f "$WORK/sh_hang1/count"
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture fixture value of 2 s for the per-tool timeout under test, inside a 40 s cap on the whole invocation
 rc="$(PATH="$WORK/sh_hang1:$PATH" CMXDVV_PDFTOTEXT_TIMEOUT=2 timeout 40 "$GATE_SRC" --root "$R_H" --quiet </dev/null >"$WORK/cell_out.txt" 2>&1; echo $?)"
 [ "$rc" = 1 ] && grep -q "PDF-UNREADABLE" "$WORK/cell_out.txt" && grep -q "timed out" "$WORK/cell_out.txt" \
     && ok "C6 per-file hang after a good probe => exit 1 PDF-UNREADABLE, 'timed out' stated" || bad "C6 per-file hang: exit ${rc}, expected 1 PDF-UNREADABLE timed out"
@@ -1671,11 +1668,11 @@ fi
 
 # (5c) mutants of the named cases added for G6S-R1-2/-3/-5/-6
 if mkmut R3 "case \"\$pdf_timeout\" in ''|*[!0-9]*|0*) blind" "case \"\$pdf_timeout\" in ''|*[!0-9]*) blind"; then
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 40 s on this invocation so a hang fails the test, not the suite; the zero in the env var is the value under test
     rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=0 timeout 40 "$MUTPATH" --root "$WORK/g1" --quiet </dev/null >"$WORK/out_t1.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R3 mutant SURVIVED: a time limit of 0 is still refused" || ok "R3 mutant killed: without the value check a limit of 0 is accepted (exit $rc, the intact gate says 2)"
 else bad "R3 mutant could not be built"; fi
 if mkmut R3b "''|*[!0-9]*|0*) blind USAGE \"CMXDVV" "''|*[!0-9]*|00*) blind USAGE \"CMXDVV"; then
-    # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+    # host-limit: test-fixture per-command wall-clock cap of 40 s on this invocation so a hang fails the test, not the suite; the zero in the env var is the value under test
     rc=0; CMXDVV_PDFTOTEXT_TIMEOUT=0 timeout 40 "$MUTPATH" --root "$WORK/g1" --quiet </dev/null >"$WORK/out_t1.txt" 2>&1 || rc=$?; [ "$rc" = 2 ] && bad "R3b mutant SURVIVED: a limit of 0 is still refused" || ok "R3b mutant killed: with a weakened leading-zero rule a limit of 0 is accepted (exit $rc)"
 else bad "R3b mutant could not be built"; fi
 if mkmut R20 "case \"\${2:-}\${3:-}\${4:-}\" in ''|*[!0-9]*) blind USAGE" "case \"\${2:-}\${3:-}\${4:-}\" in '') blind USAGE"; then
@@ -1685,7 +1682,7 @@ mutant_case R5b "the HTML twin discovery requires non-empty instead of existing 
 if mkmut R9 'if [ "$needle_h1" != "needle document title" ] || [ "$needle_seen" != "no" ]; then' 'if false; then'; then
     rc="$(nd_run "$MUTPATH")"; [ "$rc" = 0 ] && ok "R9 mutant killed on ND: with the needle off a blind extractor PASSes (exit 0), the intact gate says exit 2" || bad "R9 mutant SURVIVED on ND (exit $rc)"
 else bad "R9 mutant could not be built"; fi
-# host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+# host-limit: test-fixture per-command wall-clock cap of 40 s on this one fixture invocation so a hang fails the test, not the suite
 np_run() { local gate="$1" rc=0; timeout 40 "$gate" --root "$R_NP" --quiet --no-pdf </dev/null >"$WORK/out_np.txt" 2>&1 || rc=$?; echo "$rc"; }
 if mkmut R19 '--no-pdf)    do_pdf=0; shift ;;' '--no-pdf)    shift ;;'; then
     rc="$(np_run "$MUTPATH")"; [ "$rc" = 0 ] && bad "R19 mutant SURVIVED: --no-pdf still passes a defective-PDF tree" || ok "R19 mutant killed: with --no-pdf ignored the defective PDF twin is judged (exit $rc, the intact gate says 0)"

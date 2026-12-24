@@ -48,7 +48,7 @@ rg_nolstree() { if [ "${1:-}" = ls-tree ]; then return 1; fi; git -C "$R" "$@"; 
 ld_run() { # ld_run: sets LRC and EV; runs ldc_run on R from BASEC to HEAD in a subshell with the library under test
   # a private TMPDIR per case (CON-446 F5): the scratch-tree check counts only this case's directories
   EV="$W/ev_$$_$RANDOM"; XT="$W/xt_$RANDOM"; mkdir -p "$EV" "$XT"
-  # host-limit: test-fixture bound or size of a test fixture run, chosen to be far below the runner timeout, not a host limit
+  # host-limit: test-fixture per-command wall-clock cap of 60 s on this one fixture invocation so a hang fails the test, not the suite
   ( . "${LD_LIB:-$LIB}"; LDC_GIT="${LD_GITFN:-rg}" LDC_LOG=rlog LDC_REF=refs/heads/main; DRIFT_TIMEOUT=60
     LDC_CALLER_FILE="${LD_CALLER:-$ROOT/scripts/release/pr_landing_check.sh}" LDC_CALLER_PATH=scripts/release/pr_landing_check.sh
     export TMPDIR="$XT"; ldc_head="$(git -C "$R" rev-parse HEAD)"; ldc_acc=""; _la="${LD_ACCEPT:-}"; for _n in ${_la//,/ }; do ldc_acc="${ldc_acc:+$ldc_acc,}$_n@$ldc_head"; done; [ -z "${LD_PATH:-}" ] || export PATH="$LD_PATH:$PATH"; [ -z "${LD_NOHOME:-}" ] || unset HOME

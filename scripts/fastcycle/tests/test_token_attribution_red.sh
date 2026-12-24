@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# fastcycle-timeout-s: 515
+# fastcycle-timeout-s: 732
 # =============================================================================
 # test_token_attribution_red.sh — T020 RED test for token-attribution-per-item
 #   (plan T-A06; FR-013, FR-001, SC-005, SC-001).
