@@ -258,7 +258,7 @@ Universal CLAUDE.md</h1>
 <tbody>
 <tr>
 <td>Revision</td>
-<td>100</td>
+<td>101</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -266,7 +266,7 @@ Universal CLAUDE.md</h1>
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-15T21:51:02Z</td>
+<td>2026-12-24T14:10:00Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -5970,16 +5970,22 @@ are all minor-class reaches build-eligibility on the verdict
 follow-up item for the next iteration. Every other
 <code>source-defect</code> still blocks as above, and the conservative
 default (unclassifiable means <code>source-defect</code>) is unchanged.
-Where this clause and §11.4.276(G) differ, (G) governs.</em> <em>Amended
-2026-12-19 by §11.4.276(H.4) (PENDING an OPEN OPERATOR DECISION,
-§11.4.66; operator order quoted in §11.4.276(H)): if the operator
-decides so, an <code>important</code> non-regression finding found in
-round 2 or later, off every critical surface of §11.4.276(H.9) and
-recorded as a follow-up with item id, owner and deadline, no longer
-blocks and the verdict is <code>GO-with-follow-ups</code>; until the
-operator decides, the conservative reading applies and this clause
-governs unchanged. Where this clause and §11.4.276(H.4) differ, (H.4)
-governs only after that decision.</em></p>
+Where this clause and §11.4.276(G) differ, (G) governs.</em> <em>Decided
+2026-12-24 by §11.4.276(J.1): YES for an <code>important</code> finding
+that concerns only the test safety net (layer
+<code>test-instrumentation</code>, no shipped behaviour, not on any
+(H.9) surface); every other <code>important</code> non-regression
+finding keeps blocking. The text that follows is kept as originally
+written and now applies to that class.</em> <em>Amended 2026-12-19 by
+§11.4.276(H.4) (PENDING an OPEN OPERATOR DECISION, §11.4.66; operator
+order quoted in §11.4.276(H)): if the operator decides so, an
+<code>important</code> non-regression finding found in round 2 or later,
+off every critical surface of §11.4.276(H.9) and recorded as a follow-up
+with item id, owner and deadline, no longer blocks and the verdict is
+<code>GO-with-follow-ups</code>; until the operator decides, the
+conservative reading applies and this clause governs unchanged. Where
+this clause and §11.4.276(H.4) differ, (H.4) governs only after that
+decision.</em></p>
 <p><strong>(E) GROUP-COMPLETE ⇒ BACKGROUND FLASHABLE BUILD ⇒ FLASH EVERY
 AVAILABLE TARGET ⇒ LIVE VERIFICATION OF SANITY + EVERY CONTAINED ITEM,
 WITH A DECIMAL-CARRY VERSION INCREMENT ON EVERY DEPLOYED IMAGE (operator
@@ -9068,31 +9074,56 @@ integrity), or is otherwise not minor-class under (G.2) (a finding on a
 (G.2)-excluded surface, §11.4.239 included, at any severity), and
 everything else that is minor-class under (G.2) is a tracked follow-up
 under <code>GO-with-follow-ups</code> (an off-surface
-<code>important</code> finding is a follow-up only after an OPEN
-OPERATOR DECISION; until then it blocks); default cap 3 rounds (a pilot
-value chosen by the conductor, consumer DATA, not operator-mandated; the
-15-mutant and 400-line figures likewise) for non-critical items (a
-critical item may use 5 only by a recorded operator decision), then ONE
-structural replacement after a design-note review, the second cap of 3
-(total 3 plus 3) only by a recorded operator decision, a second
-replacement likewise; regression checks cover callers and callees of the
-fix delta; pilot metrics logged per round, trend only. Own-history
-additions: pre-review checklist script (trailers, revision headers,
-counts) before round 1, reviewer mutants as patch files replayed in
-round 2, scope ceiling per fix round, one structural restart after a
-design-note review (bound in (H.5): the second cap of 3, total 3 plus 3,
-only by recorded operator decision), per-round
-<code>findings.json</code>; severity calibration is an OPEN operator
-decision, not taken. Data safety, security, host safety, §11.4.239
-critical-invariant surfaces, gate verdicts, proof of the batch, the
-§11.4.134 bar, the §11.4.209 substrate and every release seam are NOT
-lowered. Clause (I) Gate budget (no new anchor number): a new gate needs
-a cited failure or operator order and replaces or absorbs an existing
-gate or justifies its cost; tiers T0 to T3; gate count and T0 time may
-only ratchet down; a per-gate timing store is required; the §1.1
-paired-mutation mandate is NOT changed here and its relaxation is an
-open operator decision. <strong>Canonical authority:</strong>
-constitution submodule <a
+<code>important</code> finding is a follow-up only for the
+test-safety-net class decided 2026-12-24 in (J.1); any other still
+blocks); default cap 3 rounds (a pilot value chosen by the conductor,
+consumer DATA, not operator-mandated; the 15-mutant and 400-line figures
+likewise) for non-critical items (a critical item may use 5 only by a
+recorded operator decision), then ONE structural replacement after a
+design-note review, the second cap of 3 (total 3 plus 3) only by a
+recorded operator decision, a second replacement likewise; regression
+checks cover callers and callees of the fix delta; pilot metrics logged
+per round, trend only. Own-history additions: pre-review checklist
+script (trailers, revision headers, counts) before round 1, reviewer
+mutants as patch files replayed in round 2, scope ceiling per fix round,
+one structural restart after a design-note review (bound in (H.5): the
+second cap of 3, total 3 plus 3, only by recorded operator decision),
+per-round <code>findings.json</code>; severity calibration is an OPEN
+operator decision, not taken. Data safety, security, host safety,
+§11.4.239 critical-invariant surfaces, gate verdicts, proof of the
+batch, the §11.4.134 bar, the §11.4.209 substrate and every release seam
+are NOT lowered. Clause (I) Gate budget (no new anchor number): a new
+gate needs a cited failure or operator order and replaces or absorbs an
+existing gate or justifies its cost; tiers T0 to T3; gate count and T0
+time may only ratchet down; a per-gate timing store is required; the
+§1.1 paired-mutation mandate is NOT changed here and its relaxation is
+an open operator decision. <strong>Amended 2026-12-24 by clause (J)
+Review speed rules (operator decisions P3 and P4, recorded in the
+operator decision of 2026-12-24 (paraphrased); PILOT):</strong> (J.1)
+YES: in round 2 or later an <code>important</code> finding that concerns
+only the test safety net (layer <code>test-instrumentation</code>, no
+shipped behaviour, not on any (H.9) surface) is a tracked follow-up with
+item id, owner and deadline, verdict <code>GO-with-follow-ups</code>; a
+regression from the fix diff still blocks; a round-1 finding left
+unfixed does not qualify and only a NEW finding first recorded in round
+2 or later does (the conductor’s conservative reading, open for operator
+confirmation); this answers the open question of (H.4) for that class
+only, other off-surface <code>important</code> findings still block;
+(J.2) YES: hard stop after round 3 without GO, the slices that hold
+their own GO land, the rest moves into a new strictly smaller item with
+<code>split_from</code> and a design-note review that inherits the
+consumed round count, a further budget only by a recorded operator
+decision (open for operator confirmation), no automatic fresh budget
+(reverses the 2026-12-18 default); (J.3) round 0 machine check, one
+exhaustive round 1, reviewer mutants as patch files replayed, delta
+rounds by the same reviewer where possible; (J.4) pilot pull request
+target (consumer DATA, not operator-mandated) of at most 15 files and
+1000 inserted lines; (J.5) land at once on GO, fragment files owed;
+(J.6) sweep verdict cache per main commit is a design note only, the
+§11.4.40 retest is excluded; (J.7) quota-aware dispatch with timestamps.
+The hard surfaces of (H.9) are NOT lowered; the seams are owed
+placeholders <code>CON-PENDING-SPEED-*</code>, to be filed, not claimed
+shipped. <strong>Canonical authority:</strong> constitution submodule <a
 href="Constitution.md"><code>Constitution.md</code></a> §11.4.276.
 Non-compliance is a release blocker. No escape hatch — no
 <code>--unbounded-review-rounds</code>,
@@ -9879,7 +9910,9 @@ issues can stay but to be tackled in next iterations.”): a
 <code>GO-with-follow-ups</code> verdict under §11.4.276(G.2), where
 every open finding is minor-class and is a tracked follow-up item,
 counts as a source-correctness GO for landing on <code>main</code>; it
-is never reported as a zero-finding GO.</em></p>
+is never reported as a zero-finding GO.</em> <em>Amended 2026-12-24 by
+§11.4.276(J.1): the same holds for a <code>GO-with-follow-ups</code>
+whose open findings include a (J.1) test-safety-net follow-up.</em></p>
 <p><strong>(A) Scope: all work, current and future, in every own
 repository, recursively.</strong> Every change to an own repository
 (code, tests, gates, documents, configuration, governance text,

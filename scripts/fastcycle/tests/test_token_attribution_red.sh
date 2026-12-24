@@ -78,7 +78,7 @@
 #          only, removed on exit (trap). Never touches
 #          docs/requests/agent_registry.jsonl, never touches
 #          docs/research/tokens/ws1_token_waste_baseline/POC/usage_telemetry.db.
-# Dependencies: bash, python3, grep, mktemp, sqlite3 (PART C/D query the
+# Dependencies: bash, python3, grep, mktemp, sqlite3 (the oracle checks query the
 #          transcript_ingest.py-produced DB directly, independent of its own
 #          Python internals — §11.4.240 producer≠verifier oracle).
 # Cross-references: §11.4.6, §11.4.10, §11.4.224, §11.4.240, §11.4.273,
@@ -86,6 +86,10 @@
 #          T020/T036/T037/T038, contracts/common-conventions.md C-001..C-007.
 # =============================================================================
 set -u
+
+# triage B10 (11.4.3): the oracle checks query the produced DB with sqlite3 as the producer-independent oracle. A host or a stripped unit PATH
+# without sqlite3 cannot run them; that is an environment case, an honest SKIP (exit 77, closed reason), never a FAIL or a stub.
+command -v sqlite3 >/dev/null 2>&1 || { echo "SKIP: sqlite3 is not on PATH, the producer-independent sqlite3 oracle cannot run reason=topology_unsupported"; exit 77; }
 
 # M-d (round-3 independent Opus-xhigh review, 2026-10-03, verbatim
 # finding: "the I2(d) cross-check's REPO_ROOT resolution assumes a fixed

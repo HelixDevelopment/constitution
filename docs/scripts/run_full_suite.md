@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-23T19:02:31Z (revision 6: a word that is not a known option is never echoed); 2026-12-23T18:09:00Z |
+| Last modified | 2026-12-24T17:00:00Z (revision 7: `--jobs auto|N` documented); 2026-12-23T19:02:31Z (revision 6: a word that is not a known option is never echoed); 2026-12-23T18:09:00Z |
 | Status | active |
 
 ## Table of contents
@@ -136,7 +136,7 @@ Exits `4`–`8`, `10` and `11` all end with `-- not a section 11.4.40 full retes
 ## Flags (from the script's own `USAGE` block)
 
 `--root DIR`, `--out DIR`, `--timeout SEC`, `--include-heavy`, `--known FILE`, `--manifest FILE`,
-`--rerun-nonpass`, `--only REGEX`, `--log-cap-mb N`, `--env-extra NAME` (repeatable), `--env-passthrough FILE` (operator-declared variables and tool directories; default `config/full_suite_env_passthrough.tsv`; an out-of-tree file replaces the default for that run; see the runner guide), `--list`,
+`--rerun-nonpass`, `--only REGEX`, `--jobs auto|N` (units of the `parallel` lane run in a derived pool of forked workers, everything else alone; results are committed in manifest order; see the guide, "Parallel pool"), `--log-cap-mb N`, `--env-extra NAME` (repeatable), `--env-passthrough FILE` (operator-declared variables and tool directories; default `config/full_suite_env_passthrough.tsv`; an out-of-tree file replaces the default for that run; see the runner guide), `--list`,
 `--allow-topology-gaps`, `--verify-manifest [--accept-excluded-change WHO]`, `--sync-guide`,
 `--generate-manifest [--write]`, `--check-known-open [--known FILE] [--db FILE]`.
 

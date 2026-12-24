@@ -257,7 +257,7 @@
 <tbody>
 <tr>
 <td>Revision</td>
-<td>106</td>
+<td>107</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -265,7 +265,7 @@
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-19T13:55:07Z</td>
+<td>2026-12-24T14:10:00Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -16487,12 +16487,17 @@ zero warnings) in its own loop, so the zero-finding bar is moved to the
 follow-up, never dropped; a <code>GO-with-follow-ups</code> is never
 reported as a clean GO (§11.4.6). Any other open finding keeps the loop
 running within the §11.4.276 budget. Where this clause and §11.4.276(G)
-differ, (G) governs. <em>Amended 2026-12-19 by §11.4.276(H.4) (PENDING
-an OPEN OPERATOR DECISION, §11.4.66; operator order quoted in
-§11.4.276(H)): if the operator decides so, an <code>important</code>
-non-regression finding found in round 2 or later, off every critical
-surface of §11.4.276(H.9) and recorded as a follow-up with item id,
-owner and deadline, no longer blocks and the verdict is
+differ, (G) governs. <em>Decided 2026-12-24 by §11.4.276(J.1): YES for
+an <code>important</code> finding that concerns only the test safety net
+(layer <code>test-instrumentation</code>, no shipped behaviour, not on
+any (H.9) surface); every other <code>important</code> non-regression
+finding keeps blocking. The text that follows is kept as originally
+written and now applies to that class.</em> <em>Amended 2026-12-19 by
+§11.4.276(H.4) (PENDING an OPEN OPERATOR DECISION, §11.4.66; operator
+order quoted in §11.4.276(H)): if the operator decides so, an
+<code>important</code> non-regression finding found in round 2 or later,
+off every critical surface of §11.4.276(H.9) and recorded as a follow-up
+with item id, owner and deadline, no longer blocks and the verdict is
 <code>GO-with-follow-ups</code>; until the operator decides, the
 conservative reading applies and this clause governs unchanged. Where
 this clause and §11.4.276(H.4) differ, (H.4) governs only after that
@@ -29473,16 +29478,22 @@ are all minor-class reaches build-eligibility on the verdict
 follow-up item for the next iteration. Every other
 <code>source-defect</code> still blocks as above, and the conservative
 default (unclassifiable means <code>source-defect</code>) is unchanged.
-Where this clause and §11.4.276(G) differ, (G) governs.</em> <em>Amended
-2026-12-19 by §11.4.276(H.4) (PENDING an OPEN OPERATOR DECISION,
-§11.4.66; operator order quoted in §11.4.276(H)): if the operator
-decides so, an <code>important</code> non-regression finding found in
-round 2 or later, off every critical surface of §11.4.276(H.9) and
-recorded as a follow-up with item id, owner and deadline, no longer
-blocks and the verdict is <code>GO-with-follow-ups</code>; until the
-operator decides, the conservative reading applies and this clause
-governs unchanged. Where this clause and §11.4.276(H.4) differ, (H.4)
-governs only after that decision.</em></p>
+Where this clause and §11.4.276(G) differ, (G) governs.</em> <em>Decided
+2026-12-24 by §11.4.276(J.1): YES for an <code>important</code> finding
+that concerns only the test safety net (layer
+<code>test-instrumentation</code>, no shipped behaviour, not on any
+(H.9) surface); every other <code>important</code> non-regression
+finding keeps blocking. The text that follows is kept as originally
+written and now applies to that class.</em> <em>Amended 2026-12-19 by
+§11.4.276(H.4) (PENDING an OPEN OPERATOR DECISION, §11.4.66; operator
+order quoted in §11.4.276(H)): if the operator decides so, an
+<code>important</code> non-regression finding found in round 2 or later,
+off every critical surface of §11.4.276(H.9) and recorded as a follow-up
+with item id, owner and deadline, no longer blocks and the verdict is
+<code>GO-with-follow-ups</code>; until the operator decides, the
+conservative reading applies and this clause governs unchanged. Where
+this clause and §11.4.276(H.4) differ, (H.4) governs only after that
+decision.</em></p>
 <p><strong>(E) GROUP-COMPLETE ⇒ BACKGROUND FLASHABLE BUILD ⇒ FLASH EVERY
 AVAILABLE TARGET ⇒ LIVE VERIFICATION OF SANITY + EVERY CONTAINED ITEM,
 WITH A DECIMAL-CARRY VERSION INCREMENT ON EVERY DEPLOYED IMAGE (operator
@@ -34796,10 +34807,12 @@ every release seam (§11.4.40, §11.4.185, §11.4.236). A
 <code>GO-with-follow-ups</code> is a source-correctness GO for
 §11.4.235(A) only because no open finding is above minor-class; that is
 the dated relaxation recorded in place in §11.4.134, §11.4.235(D) and
-the §11.4.288 Terms. Honest boundary (§11.4.6): (G) moves minor work to
-the next iteration and caps the loop; it does not make a deferred minor
-finding harmless, so every follow-up stays tracked and visible until
-closed.</p>
+the §11.4.288 Terms. A <code>GO-with-follow-ups</code> that (J.1) grants
+for a test-safety-net finding is likewise a source-correctness GO for
+§11.4.235(A) and for landing (§11.4.288), never a zero-finding GO.
+Honest boundary (§11.4.6): (G) moves minor work to the next iteration
+and caps the loop; it does not make a deferred minor finding harmless,
+so every follow-up stays tracked and visible until closed.</p>
 <p><strong>(G) gates.</strong> The contract of
 <code>CM-REVIEW-ROUND-BUDGET</code> (OWED-GATE-111) is amended:
 <code>R_max</code> 5 unless a recorded operator decision names the item
@@ -34846,12 +34859,12 @@ becomes the cap), clause (G.1) (default and ceiling 5) and clause (G.3)
 (the extension cycle); where they differ, (H) governs for the rounds
 count and for what blocks a GO; clause (G.2) (minor-class findings end
 the loop as <code>GO-with-follow-ups</code>) is the follow-up mechanism
-of (H)(7). (H.4) extends that mechanism in ONE respect only, an OPEN
-OPERATOR DECISION stated there, and until the operator decides, the
-conservative reading applies and (G.2) to (G.4), §11.4.235(D) and
-§11.4.134 govern unchanged; the dated relaxation notes are in place in
-§11.4.134 and §11.4.235(D). The members of (H.9) that (G.2) does not
-list are stricter than (G.2) in direction by design (an
+of (H)(7). (H.4) extends that mechanism in ONE respect only; the
+operator decided it on 2026-12-24 for the test-safety-net class
+(§11.4.276(J.1)), and for every other finding (G.2) to (G.4),
+§11.4.235(D) and §11.4.134 govern unchanged; the dated notes are in
+place in §11.4.134 and §11.4.235(D). The members of (H.9) that (G.2)
+does not list are stricter than (G.2) in direction by design (an
 <code>important</code> finding on them is critical from round 2), and
 that stricter rule never relaxes (G.2). The numbers 3, 15, 400 and the
 total bound of (H.5) are PILOT VALUES chosen by the conductor, not
@@ -34913,36 +34926,38 @@ finding recorded in round 2 or later BLOCKS the GO if (a) it is a
 regression introduced by the fix diff, or (b) it is critical and real,
 <code>critical</code> having the single definition of (H.9), or (c) it
 is not minor-class under (G.2) (a finding on a (G.2)-excluded surface,
-§11.4.239 included, at any severity; it follows (G.2) to (G.4)), and,
-until the operator decides the open question below, also if it is a
-non-regression finding of severity <code>important</code> off every
-(H.9) surface. Every other new finding that is minor-class under (G.2)
-is recorded as a tracked follow-up item (§11.4.93 store, §11.4.197, with
-item id, named owner and deadline recorded in the verdict as in (G.2))
-and the verdict is <code>GO-with-follow-ups</code>, never reported as a
-clean GO (§11.4.6). OPEN OPERATOR DECISION (§11.4.66), NOT TAKEN HERE:
-whether a non-regression finding of severity <code>important</code>, off
-every surface of (H.9) (a §11.4.239 critical-invariant surface is an
-(H.9) surface, so it is never covered by this question), that round 1
-missed may be a follow-up. Clause (G.2) says an <code>important</code>
-finding is never minor-class and (G.3)/(G.4) route it only through a
-recorded operator decision; §11.4.235(D) and §11.4.134 block on it.
-Until the operator decides, the conservative reading applies: such a
-finding BLOCKS (it follows (G.2) to (G.4)); once the operator decides
-yes, it is a follow-up under the recording just stated and the dated
-relaxation notes in §11.4.134 and §11.4.235(D) take effect. A finding of
-severity <code>minor</code> or <code>nit</code> off every (H.9) surface
-is minor-class and a follow-up already under (G.2); a finding on a
-(G.2)-excluded surface (including a §11.4.239 critical-invariant
-surface) is never minor-class, whatever its severity, and is never a
-follow-up here. A defect outside the scope manifest does not block THIS
-item in any round, whatever its severity; a critical one is filed at
-once as its own top-priority item (§11.4.302) and named in the verdict,
-any other is a follow-up; a critical pre-existing defect INSIDE the
-scope manifest blocks under (b). Follow-up items are new items with
-their own budget (H.7); the length of a chain of follow-ups is not
-bounded by this clause (an accepted pilot gap, to be tuned on the (H.8)
-data).</p>
+§11.4.239 included, at any severity; it follows (G.2) to (G.4)), and
+also if it is a non-regression finding of severity
+<code>important</code> off every (H.9) surface, except the
+test-safety-net class decided in (J.1). Every other new finding that is
+minor-class under (G.2) is recorded as a tracked follow-up item
+(§11.4.93 store, §11.4.197, with item id, named owner and deadline
+recorded in the verdict as in (G.2)) and the verdict is
+<code>GO-with-follow-ups</code>, never reported as a clean GO (§11.4.6).
+OPERATOR DECISION OF 2026-12-24 (§11.4.66), TAKEN BY (J.1) FOR THE
+TEST-SAFETY-NET CLASS ONLY, the wider question below stays open
+(original text kept): whether a non-regression finding of severity
+<code>important</code>, off every surface of (H.9) (a §11.4.239
+critical-invariant surface is an (H.9) surface, so it is never covered
+by this question), that round 1 missed may be a follow-up. Clause (G.2)
+says an <code>important</code> finding is never minor-class and
+(G.3)/(G.4) route it only through a recorded operator decision;
+§11.4.235(D) and §11.4.134 block on it. Until the operator decides, the
+conservative reading applies: such a finding BLOCKS (it follows (G.2) to
+(G.4)); once the operator decides yes, it is a follow-up under the
+recording just stated and the dated relaxation notes in §11.4.134 and
+§11.4.235(D) take effect. A finding of severity <code>minor</code> or
+<code>nit</code> off every (H.9) surface is minor-class and a follow-up
+already under (G.2); a finding on a (G.2)-excluded surface (including a
+§11.4.239 critical-invariant surface) is never minor-class, whatever its
+severity, and is never a follow-up here. A defect outside the scope
+manifest does not block THIS item in any round, whatever its severity; a
+critical one is filed at once as its own top-priority item (§11.4.302)
+and named in the verdict, any other is a follow-up; a critical
+pre-existing defect INSIDE the scope manifest blocks under (b).
+Follow-up items are new items with their own budget (H.7); the length of
+a chain of follow-ups is not bounded by this clause (an accepted pilot
+gap, to be tuned on the (H.8) data).</p>
 <p><strong>(H.5) ROUND CAP, DEFAULT 3, FOR NON-CRITICAL ITEMS (PILOT
 VALUE).</strong> The cap is consumer DATA
 (<code>review_round_cap</code>, §11.4.35) whose default is 3. The review
@@ -35149,6 +35164,154 @@ synthesis (several of its sources are secondary or unverified:
 UNCONFIRMED); the gate counts of the supporting analysis are the
 conductor’s measurements of this repository on 2026-12-19 and were not
 re-run by this change.</p>
+<p><strong>(J) REVIEW SPEED RULES — DECISIONS P3 AND P4 AND THE PROCESS
+THAT CARRIES THEM (amendment, operator decisions 2026-12-24; PILOT; no
+new anchor number).</strong> Operator order of 2026-12-24 (relayed by
+the conductor of a consuming project, identifier UNCONFIRMED): make the
+development and delivery cycle much faster, with research, bottleneck
+analysis and deterministic evidence, and apply the new rules to the next
+release. The analysis behind it (read-only, window PR #64..#83 of this
+repository, 112 review reports) is summarised in
+<code>docs/guides/review_speed_process.md</code> with its UNCONFIRMED
+marks; it measured about 85 percent NO-GO code-review rounds after
+protocol v2 and 59 percent of the calendar time between rounds spent in
+waits of more than 8 hours, and it estimated 2 to 2.5 times, not 10
+times, for the combined rules (UNCONFIRMED), because most NO-GO rounds
+of an earlier 97-round set were classed by a keyword heuristic
+(UNCONFIRMED, about plus or minus 15 percent) as critical or important
+source-defects, not as trivia, and the causes of the waits per gap are
+UNCONFIRMED. The operator answers of 2026-12-24 are recorded in the
+operator decision of that date (paraphrased, not verbatim): P3 yes, with
+the qualifier restated in (J.1); P4 yes, “NO automatic fresh budget”.
+PRECEDENCE: (J.1) resolves the OPEN OPERATOR DECISION of (H.4) and (J.2)
+amends (H.5); where (J) and (H) differ, (J) governs; (J) does not
+override clause (A) or (E)(3): where (J.2) and (A), (E)(3) or (H.5)
+differ, the stricter reading (no automatic budget, no reset of the round
+count) applies; the dated notes in §11.4.134 and §11.4.235(D) now read
+as taken. <strong>(J.1) DECIDED YES (P3): A FINDING THAT CONCERNS ONLY
+THE TEST SAFETY NET IS A FOLLOW-UP.</strong> Operator decision
+2026-12-24: in round 2 or later, a finding of severity
+<code>important</code> that concerns only the test safety net (a
+surviving mutant, a missing guard, a weak assertion of a guard whose
+protected behaviour was already proven; finding layer
+<code>test-instrumentation</code>), with no shipped behaviour and not on
+a data-safety, security, host-safety, gate-verdict or proof-of-batch
+surface (nor any other surface of (H.9)), is a tracked follow-up item
+with item id, named owner and deadline, and the verdict is
+<code>GO-with-follow-ups</code>, never reported as a clean GO (§11.4.6).
+The open question of (H.4) is answered for exactly that class and for no
+wider one: a non-regression <code>important</code> finding off every
+(H.9) surface whose layer is <code>source-defect</code> or
+<code>process-doc</code> is NOT covered by this decision and keeps
+blocking under (G.2) to (G.4) (an operator decision for it is not taken
+here, §11.4.66). A regression introduced by the fix diff still blocks. A
+test gap that lets a false PASS through a gate or hides a defect of the
+proof of the batch is a <code>source-defect</code> by §11.4.235(D) and
+stays blocking. Round 1 is unchanged and stays exhaustive: an open
+<code>important</code> finding of this class found in round 1 blocks
+under (G.2), and a round-1 finding left unfixed does not become a
+follow-up in round 2; only a NEW finding first recorded in round 2 or
+later qualifies (this narrowing is the conductor’s conservative reading
+of the recorded P3 answer, OPEN for operator confirmation). The
+follow-up stays owed to the release seam (§11.4.135) and has its own
+clean-GO loop (H.7); it moves the zero-finding bar and never drops it.
+<strong>(J.2) DECIDED YES (P4): HARD STOP AFTER 3 ROUNDS WITHOUT GO, NO
+AUTOMATIC FRESH BUDGET.</strong> Operator decision 2026-12-24, reversing
+the 2026-12-18 default of an automatic structural replacement with a
+fresh budget: when round 3 of an item ends without GO or
+<code>GO-with-follow-ups</code>, the item STOPS. The slices of the item
+that hold their own GO (per-slice verdicts, §11.4.235(D)) are landed
+(§11.4.288, §11.4.297); the rest of the scope is moved into a NEW,
+strictly smaller item (§11.4.148 slicing) that records
+<code>split_from</code> the stopped item, starts with a design-note
+review (no code) as (H.5) describes, and INHERITS the consumed round
+count of the stopped item (clause (A): a split does not reset the
+count); a further budget opens only by a recorded operator decision
+(clause (E)(3)). This is the conductor’s conservative reading of the
+operator’s “NO automatic fresh budget” and is OPEN for operator
+confirmation. No automatic replacement, extension or second cap follows
+the stop; (H.5)’s second cap, a second replacement, and a cap above 3
+for a critical item (up to 5) stay available only by a recorded operator
+decision naming the item. A slice that touches a surface of (H.9) lands
+only with its own clean GO; a slice with an open critical finding does
+not land. The chain of <code>split_from</code> links is recorded so that
+a repeated split of one scope is visible in the (H.8) data, never hidden
+by the new item id (§11.4.214). <strong>(J.3) ROUND 0 AND ROUND 1
+PRE-WORK (P1, P2).</strong> Round 0 is machine-checked before a review
+is dispatched: one pre-review check script (consumer DATA path) covers
+the commit trailers (<code>Roadmap-Item:</code> directly above
+<code>Co-Authored-By:</code>, a blank line before the block), revision
+headers, counts quoted in documents, README and table-of-contents
+reachability and the changelog row; the author’s class inventory
+(<code>CLASS</code>, <code>MEMBERS</code>, <code>CLOSED</code>,
+control-needled, clause (C)) and the survivors of the author-run mutant
+set are in the brief. Round 1 is one exhaustive independent review
+(H.2); every reviewer mutant is submitted as a patch file, the fixer
+kills all of them before round 2, and round 2 replays the same files and
+starts no new mutant hunt. A delta round is done by the SAME reviewer
+instance where it can be continued (its context holds the finding list),
+otherwise by a fresh reviewer that receives the cumulative
+<code>findings.json</code> and the mutant files; independence from the
+author and the §11.4.209 substrate are unchanged either way. A review is
+not dispatched while round 0 fails; the dispatch-seam refusal is owed
+work (J.9), not claimed shipped. <strong>(J.4) SPLIT PULL REQUESTS
+(P5).</strong> PILOT VALUES, consumer DATA (§11.4.35), not
+operator-mandated: the target for a pull request is at most 15 files AND
+at most 1000 inserted lines, generated and fixture files counted apart
+in their own pull request; the (H.1) limit of about 400 changed lines
+per review slice stays the limit of a slice, and this target is the
+coarser bound of one pull request that may carry several slices; a
+larger one states in its body why it cannot be split. It is a target,
+never a gate. Each slice reaches its own GO and lands alone
+(§11.4.235(D), §11.4.297(B)). <strong>(J.5) LANDING (P6).</strong> A
+pull request whose exact head holds its GO, its self-review and its
+reviewer read-back lands at once through the declared merger
+(§11.4.297(C)); batching landings behind a hold needs a recorded
+decision. Fragment files for the shared single files (full-suite
+manifest, changelog, sweep and deferral rows) concatenated by a
+generator with a check mode would shrink the serialisation of
+§11.4.297(B), but they change what the manifest gate reads (a critical
+surface), so they are an own reviewed item and are NOT implemented here
+(J.9). <strong>(J.6) SWEEP VERDICT CACHE (P7), DESIGN NOTE
+ONLY.</strong> A sweep verdict set may be published once per main commit
+and reused by a reviewer who runs only the branch or the affected set
+and diffs against it, under these conditions: the key is the sha256 of
+the gate script, its declared input tree hashes, the tool versions, the
+allow-listed environment and the mutant-set id; any mismatch, an
+undeclared input, a missing or unreadable record is BLIND, never a hit
+(§11.4.201); a golden-bad control needle runs on every use; a sampled
+forced full re-run is recorded; the record is tamper-evident
+(§11.4.268). The release-seam retest of §11.4.40 is NOT covered: reusing
+its unit verdicts is a separate operator decision (§11.4.66) not taken
+here. <strong>(J.7) QUOTA-AWARE DISPATCH (P9).</strong> Review and fix
+agents bind through the alias orchestrator and rebind to the next
+operational alias before a known limit (§11.4.196, §11.4.147(e)); a
+fixer commits work in progress to its vehicle branch at an interval
+(consumer DATA) so a quota kill does not leave unreviewed state; the
+next review is dispatched automatically when the fix commit lands; and
+each round logs its dispatch and verdict timestamps (an addition to
+(H.8), trend only) so the share of the wait that is dispatch latency can
+be measured instead of estimated. <strong>(J.8) WHAT (J) DOES NOT
+CHANGE.</strong> Everything in (H.9) holds unchanged: data safety,
+security, host safety, gate verdicts, the proof of the batch, §11.4.239
+surfaces, the §11.4.134 bar for every finding that is not a (J.1)
+follow-up and for every follow-up in its own loop, the §11.4.209
+substrate, §11.4.262 evidence, every release seam, the force-push ban
+and fast-forward-only landing. (J.1) to (J.7) are PILOT rules under
+(H.8); the numbers 15 and 1000 are consumer DATA. <strong>(J.9) OWED,
+NOT CLAIMED SHIPPED (§11.4.6, §11.4.227(A)).</strong> No gate name is
+minted here. Owed placeholders, to be filed (not yet in
+<code>docs/Issues.md</code>):
+<code>CON-PENDING-SPEED-PRECHECK-SEAM</code> (the round-0 script and the
+dispatch-seam refusal), <code>CON-PENDING-SPEED-FRAGMENT-FILES</code>
+(J.5 generator), <code>CON-PENDING-SPEED-VERDICT-CACHE</code> (J.6
+implementation), <code>CON-PENDING-SPEED-QUOTA-DISPATCH</code> (J.7
+wiring and timestamps), <code>CON-PENDING-SPEED-J12-GATES</code> (a
+check that a (J.1) follow-up carries id, owner and deadline and that a
+stopped item carries its <code>split_from</code> record; the existing
+contracts of <code>CM-REVIEW-ROUND-BUDGET</code> and
+<code>CM-REVIEW-FOLLOW-UPS-REGISTERED</code> are read to include them,
+as (H.5) already did for (H.4)).</p>
 <p><strong>Honest boundary (§11.4.6).</strong> This anchor does not
 promise that every item converges within <code>R_max</code> rounds. Some
 problems are hard, and a determined adversarial reviewer can keep
@@ -37099,7 +37262,9 @@ issues can stay but to be tackled in next iterations.”): a
 <code>GO-with-follow-ups</code> verdict under §11.4.276(G.2), where
 every open finding is minor-class and is a tracked follow-up item,
 counts as a source-correctness GO for landing on <code>main</code>; it
-is never reported as a zero-finding GO.</em></p>
+is never reported as a zero-finding GO.</em> <em>Amended 2026-12-24 by
+§11.4.276(J.1): the same holds for a <code>GO-with-follow-ups</code>
+whose open findings include a (J.1) test-safety-net follow-up.</em></p>
 <p><strong>(A) Scope: all work, current and future, in every own
 repository, recursively.</strong> Every change to an own repository
 (code, tests, gates, documents, configuration, governance text,
