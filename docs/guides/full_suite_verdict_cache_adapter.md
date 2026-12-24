@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T15:00:07Z |
+| Last modified | 2026-12-24T21:20:00Z (revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
 | Status | draft; independent review owed (section 11.4.142); Roadmap-Item CON-PENDING-CACHE-ADAPTER |
 | Module | `scripts/full_suite/verdict_cache_adapter.py` |
 | Hook | `scripts/full_suite/run_full_suite.py` (marked `CACHE-ADAPTER hook`) |
@@ -121,6 +121,14 @@ and re-running `--sync-guide`). `scripts/run_full_suite.sh` and the manifest mer
 24/24 on the merged engine and a `--jobs 2 --cache shadow` run of three synthetic units gives would-miss=3, then would-hit=3, no
 disagreement, RESULT PASS-FULL. The units of that run were all in the serial lane, so a unit that really runs in a parallel worker is not
 exercised. Whichever PR lands second performs this resolution.
+
+**Landed (revision 3, merged with #136 at main 604eb9e0).** The hooks are on the parent-side seams: `before_unit(u)` in `start_unit(k)`,
+`after_unit(...)` in `commit(k)` (manifest order, after `emit`), and `abandon(u)` in the `commit(k)` branch of a unit whose window was
+tainted (the tree moved while it ran; #136 shows it `NOT-RUN` and stores no verdict). `abandon` drops the pending key; such a unit has no
+cache record and nothing is appended to the store. A forked worker never touches the cache. Shadow stays observation-only under
+`--jobs`: no verdict is reused and PASS/FAIL, the RESULT line and the exit status are those of the same run without `--cache`.
+Tests: `tests/test_run_full_suite_cache_adapter.sh` (shadow and verify under `--jobs 2` and serial on synthetic roots with a lane table,
+and a tainted window). Reuse of a verdict stays unbuilt and needs an operator decision.
 
 ## What is not verified
 

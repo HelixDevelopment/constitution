@@ -445,6 +445,180 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="parallel-retest-pool-review-round-2-of-pr-136-not-a-release-roadmap-item-con-pending-parallel-retest-provisional-independent-review-owed">Parallel
+retest pool, review round 2 of PR 136 (not a release; Roadmap-Item
+CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong><code>scripts/full_suite/run_full_suite.py</code>
+(F1):</strong> when an identity check fails, every unit of the window
+(started since the last clean check, still running, or about to start)
+is marked tainted: no verdict is stored for it, the summary shows it
+NOT-RUN, so a rerun with the same <code>--out</code> on the restored
+tree cannot resume a PASS from the moved tree. The identity is now
+checked before EVERY unit start (units running or not); on a failed
+start check the running units are ended. A clean check keeps the
+still-running units in the window.</li>
+<li><strong>Tests:</strong>
+<code>tests/test_run_full_suite_parallel.sh</code> gains N1 (change
+while three units run) and START-AFTER (a unit that would start after
+the change, while another runs), both RED on the round-1 engine
+(START-AFTER rerun was PASS-FULL), and a second held-back result in the
+interrupt case (97 checks; <code>test_run_full_suite.sh</code> 1269/0,
+unit timeouts 49/0); mutants PL26 to PL29 added and PL19 re-anchored,
+all five killed (run one at a time).</li>
+<li><strong>Merge:</strong> main b585d6f0 merged (conflicts in this
+file, the timer table, the guide and the script doc: both sides kept);
+guide revision 47, script doc revision 8.</li>
+<li>Not done: the interrupt-layer survivors RE, RF, RG (each removes one
+of two overlapping layers) have no test; two TERMs 0.2 s apart still end
+with a traceback after the results are recorded.</li>
+</ul>
+<h4
+id="parallel-retest-pool-review-round-1-of-pr-136-not-a-release-roadmap-item-con-pending-parallel-retest-provisional-independent-review-owed">Parallel
+retest pool, review round 1 of PR 136 (not a release; Roadmap-Item
+CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong><code>scripts/full_suite/run_full_suite.py</code>:</strong>
+<code>--jobs auto|N</code> starts the units of the <code>parallel</code>
+lane (<code>config/full_suite_parallel_lanes.tsv</code>) in forked
+workers; everything else runs alone. Round 1 fixes: the identity read at
+the start of the loop is compared with the start identity (a moved tree
+no longer passes as a baseline, serial mode included); finished units
+are recorded when the runner is interrupted; the parent reaps the unit
+of a dead worker and workers are ended in a <code>finally</code>;
+workers ignore SIGINT and block signals during their own cleanup.</li>
+<li><strong>Lane table:</strong> evidence cells now say what the scan
+found (git only in the unit's own scratch repository); eight units
+seeded <code>parallel</code> by the scan move to <code>serial</code>
+(one writes into the repository, seven are timing-sensitive or measure
+the host area); two slow-unit timers raised above the siblings they
+cite.</li>
+<li><strong>Tests:</strong>
+<code>tests/test_run_full_suite_parallel.sh</code> (84 checks); eight
+stale mutation rows were re-anchored (M6 M29 I1 RW2 RW3, UT8 UT12 UT15)
+and nine pool mutants added (PL17-PL25; eight killed, PL18 is a measured
+equivalent that survives because the finally kill_all covers it);
+<code>tests/test_run_full_suite.sh</code> 1269/0. Not run here: the full
+mutation tables, a real retest (no speed-up is claimed).</li>
+<li><strong>Docs:</strong>
+<code>docs/guides/full_suite_runner_guide.md</code> revision 45,
+<code>docs/scripts/run_full_suite.md</code> revision 7
+(<code>--jobs</code>).</li>
+</ul>
+<h4
+id="pr-133-round-2-fixes--gaps-changelog-gated-in---qa-after-tag-census-regenerated-two-survivors-killed-not-a-release-roadmap-item-con-pending-topology-provisional-independent-re-review-owed">PR
+133 round 2 fixes — gaps changelog gated in <code>--qa-after-tag</code>,
+census regenerated, two survivors killed (not a release; Roadmap-Item
+CON-PENDING-TOPOLOGY; PROVISIONAL, independent re-review owed)</h4>
+<ul>
+<li><strong>B1 (<code>scripts/release/release_all.sh</code>):</strong>
+<code>require_qa_after_tag_seams</code> now calls
+<code>retest_gaps_changelog_ok</code> when the retest record is a gaps
+record, so <code>--production --qa-after-tag</code> refuses a changelog
+that omits a gap (before: it tagged). Test and mutant in
+<code>tests/release/test_release_tag_before_qa.sh</code> (section 23,
+309 checks).</li>
+<li><strong>B2:</strong>
+<code>tests/release/evidence_read_census.tsv</code> and
+<code>evidence_structure_expected_red.txt</code> regenerated; the engine
+FAIL-row count is 83 (69 on base + 14 raw evidence reads in the new gaps
+functions, owed to the pass-1b rewire onto
+<code>lib/evidence.sh</code>); <code>test_evidence_census.sh</code>
+58/0, <code>test_evidence_structure.sh</code> 11/0.</li>
+<li><strong>N2, N5:</strong> <code>test_render_release_entry.sh</code>
+G3b (older section carrying the exact list does not satisfy the first
+section) with its mutant;
+<code>test_run_full_suite_topology_gaps.sh</code> N5 (a unit log altered
+by a later unit of the same fresh run is refused, exit 6) with its
+mutant; the two wrong "equivalent mutant" comments corrected.</li>
+<li><strong>FU5:</strong> the manual lists the exits that print "not a
+section 11.4.40 full retest" correctly (4, 5, 6, 8, 10, 11).</li>
+<li><strong>Round 4 (R3-1):</strong> CHANGELOG.html and CHANGELOG.pdf
+regenerated after the last CHANGELOG.md edit; the
+<code>--qa-after-tag</code> row of
+<code>docs/scripts/release_all.md</code> repaired.</li>
+<li><strong>Owed (not done):</strong>
+<code>scripts/release/lib/evidence.sh</code> accepts only
+<code>rc 0</code> in its generic retest validator (a rc-13 record is
+refused there, the safe direction; widening it needs its own review); no
+hash of the gap file is recorded in the retest record (FU4).</li>
+</ul>
+<h4
+id="pr-133-review-fixes--topology-gaps-recorded-against-the-committed-map-not-a-release-roadmap-item-con-pending-topology-provisional-independent-re-review-owed">PR
+133 review fixes — topology gaps recorded against the committed map (not
+a release; Roadmap-Item CON-PENDING-TOPOLOGY; PROVISIONAL, independent
+re-review owed)</h4>
+<ul>
+<li><strong><code>scripts/release/release_all.sh</code> (F1, F3,
+F5):</strong> <code>--record-retest-evidence</code> binds a
+<code>PASS-FULL-WITH-TOPOLOGY-GAPS</code> log to the COMMITTED
+<code>config/full_suite_topology_skips.tsv</code> (one
+<code>topology map:</code> line, its sha256 equal to the hash of HEAD's
+file and to the RESULT line's, unmapped=0, mapped = TOPOLOGY-SKIP count,
+every gap a committed path+reason row) and writes <code>"rc":13</code>;
+<code>evidence_half_retest</code> accepts rc 13 only with that verdict
+and a gap list of the stated count and prints the count; the tagging
+gate refuses a changelog whose first section omits a recorded gap; the
+inline <code>--with-retest</code> path accepts exit 13 under the same
+checks and clears a stale gap list after a clean exit 0.</li>
+<li><strong><code>scripts/full_suite/run_full_suite.py</code> (F1, F6,
+F7):</strong> the verdict says "reviewed" only for the root's default
+map (an external map is worded as external, which the release refuses);
+a run_all.sh unit's <code>run_all: N skipped</code> count must equal the
+named members; a map row whose file does not exist stops the run (exit
+2).</li>
+<li><strong><code>scripts/release/render_release_entry.py</code>
+(F2):</strong> the listed gaps are compared as a SET (count and members)
+with the recorded list (<code>--gaps</code>,
+<code>--check-changelog-gaps</code>).</li>
+<li><strong>Tests (F4):</strong> the runner suite gains C11-C20 and
+mutants M5-M13 (E3-E7 killed; E1, E2, E8 are equivalent behind the
+flip-also-fails and results-integrity guards, reasoning in the test);
+<code>test_release_all.sh</code> gains the map checks, an rc-13 gate
+battery and the inline path with mutants;
+<code>test_render_release_entry.sh</code> the set comparison.</li>
+<li><strong>Docs (F8-F10):</strong> placeholder tracked id stays a
+placeholder (map header); owed T119 noted on the
+<code>test_token_stability_red.sh</code> row; guide exit-13 wording and
+precedence fixed; <code>scripts/run_full_suite.sh</code> header lists 12
+before 13.</li>
+</ul>
+<h4
+id="review-speed-rules--operator-decisions-p3-and-p4-of-2026-12-24-not-a-release-roadmap-item-con-pending-speed-rules-provisional-independent-review-owed">Review
+speed rules — operator decisions P3 and P4 of 2026-12-24 (not a release;
+Roadmap-Item CON-PENDING-SPEED-RULES; PROVISIONAL, independent review
+owed)</h4>
+<ul>
+<li><strong>§11.4.276(J) added</strong> (new clause, no new anchor
+number): (J.1) (narrowed to a NEW finding first recorded in round 2 or
+later: the conductor's conservative reading, open for operator
+confirmation) an <code>important</code> finding that concerns only the
+test safety net (layer <code>test-instrumentation</code>, no shipped
+behaviour, no surface of (H.9)) found in round 2 or later is a tracked
+follow-up, verdict <code>GO-with-follow-ups</code>; this answers the
+open question of (H.4) for that class only. (J.2) hard stop after round
+3 without GO: slices holding their own GO land, the rest moves into a
+new smaller item, no automatic fresh budget (reverses the 2026-12-18
+default). (J.3) to (J.7): round-0 machine check, one exhaustive round 1,
+mutant patch files replayed, same-reviewer delta rounds, pull request
+size target, landing on GO, sweep verdict cache as a design note,
+quota-aware dispatch.</li>
+<li><strong>Dated notes</strong> in §11.4.134, §11.4.235(D) and the
+(H.4) text now read as decided for that class; mirrors
+(<code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>GEMINI.md</code>,
+<code>QWEN.md</code>) carry the same notes and a compact (J)
+sentence.</li>
+<li><strong>Guide:</strong>
+<code>docs/guides/review_speed_process.md</code>.</li>
+<li><strong>Not shipped (owed, named placeholders):</strong>
+<code>CON-PENDING-SPEED-PRECHECK-SEAM</code>,
+<code>CON-PENDING-SPEED-FRAGMENT-FILES</code>,
+<code>CON-PENDING-SPEED-VERDICT-CACHE</code>,
+<code>CON-PENDING-SPEED-QUOTA-DISPATCH</code>,
+<code>CON-PENDING-SPEED-J12-GATES</code>. No gate name was minted. The
+hard surfaces of (H.9) are unchanged.</li>
+</ul>
+<h4
 id="triage-batch-b1--runner-unit-environment-gaps-not-a-release-roadmap-item-con-pending-triage-b1-provisional-independent-review-owed">Triage
 batch B1 — runner unit environment gaps (not a release; Roadmap-Item
 CON-PENDING-TRIAGE-B1; PROVISIONAL, independent review owed)</h4>

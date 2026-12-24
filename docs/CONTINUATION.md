@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 22 |
+| Revision | 23 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-09T20:50:00Z |
+| Last modified | 2026-12-24T14:10:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -125,8 +125,8 @@ exists on `github` except `task/remove-codeberg-mirror` and `task/v74-pre-1-rele
 ### Resume plan (in this order; then STOP)
 
 1. Land reviewed items only, each through its own PR with a merge commit (never squash/rebase,
-   §11.4.297). Every item needs a fresh §11.4.209 review to GO first; budget per §11.4.276 with the
-   automatic structural replacement at round 5 (operator decision 2026-12-09).
+   §11.4.297). Every item needs a fresh §11.4.209 review to GO first; budget per §11.4.276; since 2026-12-24 a hard stop after round 3 without GO (§11.4.276(J.2)),
+   no automatic structural replacement (it reverses the 2026-12-09 decision).
 2. The `-pre-N` grammar (`task/release-accept-pre-n`) first — it blocks the production tag.
 3. Then S1 (`task/retest-evidence-head-length`, CON-2022) — it blocks the §11.4.40 retest record.
 4. CodeGraph full rebuild only through `codegraph_safe.sh`, only after dynamic-limits has landed, with a

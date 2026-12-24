@@ -100,6 +100,54 @@ BRES=$(grep '^RESULT:' "$T/bk1.txt" | sed 's/head=.*//')
 env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$E2/scripts/run_full_suite.sh" --root "$R" --out "$T/bk2" --allow-topology-gaps --cache verify --cache-dir "$T/cache5" >"$T/bk2.txt" 2>&1; BRC=$?
 [ "$BRC" = 1 ] && grep -q '^RESULT: FAIL (verdict-cache verify: adapter unavailable' "$T/bk2.txt" && ok "verify: an adapter that cannot load fails the run, RESULT says FAIL" || ko "verify with a broken adapter (rc $BRC)"
 
+# ---- the worker pool (PR 136): the hooks sit on the PARENT-side start_unit/commit seams; shadow stays observation-only
+R2=$T/r2; mkdir -p "$R2/tests" "$R2/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$R2/config/full_suite_excluded_ratchet_baseline.txt"
+for n in 1 2 3; do printf '#!/bin/sh\nsleep 1\nexit 0\n' > "$R2/tests/test_p$n.sh"; done
+printf '#!/bin/sh\nexit 1\n' > "$R2/tests/test_p4.sh"
+git init -q "$R2" && gitc "$R2" add -A && gitc "$R2" commit -q -m init
+rr(){ env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$R2" "$@"; }
+rr --generate-manifest --write >/dev/null 2>&1 || exit 2
+printf 'tests/test_p*\tparallel\tfixture: private scratch only\n' > "$R2/config/full_suite_parallel_lanes.tsv"
+gitc "$R2" add -A && gitc "$R2" commit -q -m manifest
+go2(){ local o=$1; shift; rr --out "$T/$o" --allow-topology-gaps "$@" >"$T/$o.txt" 2>&1; RC=$?; RESULT=$(grep '^RESULT:' "$T/$o.txt" | sed 's/head=.*//'); }
+go2 pj0 --jobs 2; PJ_RC=$RC; PJ_RES=$RESULT; PJ_V=$(verdicts pj0)
+go2 pj_s --jobs 2 --cache shadow --cache-dir "$T/pcache"
+[ "$RC" = "$PJ_RC" ] && [ "$RESULT" = "$PJ_RES" ] && [ "$(verdicts pj_s)" = "$PJ_V" ] && ok "--jobs 2 shadow: same exit status, RESULT line and verdicts as --jobs 2 without the cache" || ko "--jobs 2 shadow changed the result (rc $RC vs $PJ_RC)"
+grep -q 'cache\[shadow\]: units=4 would-hit=0 would-miss=4' "$T/pj_s.txt" && ok "--jobs 2 shadow run 1: four records, all would-miss" || ko "--jobs 2 shadow run 1 summary"
+go2 pj_s2 --jobs 2 --cache shadow --cache-dir "$T/pcache"
+grep -q 'would-hit=' "$T/pj_s2.txt" && grep -q 'would-hit=[0-9]' "$T/pj_s2.txt" && [ "$RESULT" = "$PJ_RES" ] && ok "--jobs 2 shadow run 2: result unchanged" || ko "--jobs 2 shadow run 2"
+[ "$(python3 -c "import json;print(sum(1 for l in open('$T/pj_s2/cache_adapter.jsonl') if 'unit' in __import__('json').loads(l)))")" = 4 ] && ok "--jobs 2: one record per unit, written by the parent (no duplicates)" || ko "--jobs 2 record count"
+# the same units serially: same keys and predictions
+go2 sr_s --cache shadow --cache-dir "$T/pcache2"
+python3 - "$T/pj_s/cache_adapter.jsonl" "$T/sr_s/cache_adapter.jsonl" <<'PY' && ok "serial and --jobs 2 produce the same keys and fresh verdicts" || ko "serial vs --jobs 2 cache records differ"
+import json,sys
+k=lambda p: sorted((d["unit"],d["key"],d["fresh_verdict"]) for d in (d for d in map(json.loads,open(p)) if "unit" in d))
+sys.exit(0 if k(sys.argv[1])==k(sys.argv[2]) else 1)
+PY
+# verify under --jobs 2 on an untouched store passes like off; a tainted window stores nothing
+go2 pj_v --jobs 2 --cache verify --cache-dir "$T/pcache"
+[ "$RC" = "$PJ_RC" ] && ok "--jobs 2 verify on a consistent store: exit status as without the cache" || ko "--jobs 2 verify (rc $RC vs $PJ_RC)"
+# tainted window: a unit declared parallel that writes into the tree. Its window's units are NOT-RUN and leave no cache record.
+R3=$T/r3; mkdir -p "$R3/tests" "$R3/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$R3/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\nsleep 2\nexit 0\n' > "$R3/tests/test_q1.sh"
+printf '#!/bin/sh\nsleep 1\necho x > %s/stray.txt\nexit 0\n' "$R3" > "$R3/tests/test_q2.sh"
+printf '#!/bin/sh\nsleep 1\nexit 0\n' > "$R3/tests/test_q3.sh"
+git init -q "$R3" && gitc "$R3" add -A && gitc "$R3" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$R3" --generate-manifest --write >/dev/null 2>&1 || exit 2
+printf 'tests/test_q*\tparallel\tfixture: declared parallel for the taint test\n' > "$R3/config/full_suite_parallel_lanes.tsv"
+gitc "$R3" add -A && gitc "$R3" commit -q -m manifest
+env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$R3" --out "$T/tw" --allow-topology-gaps --jobs 3 --cache shadow --cache-dir "$T/tcache" >"$T/tw.txt" 2>&1
+if grep -q 'IDENTITY CHANGED' "$T/tw.txt"; then
+  python3 - "$T/tw/cache_adapter.jsonl" "$T/tw.txt" <<'PY' && ok "tainted window: every unit shown NOT-RUN has no cache record and nothing was stored" || ko "tainted window left a cache record"
+import json,sys,re,os
+recs=set(d["unit"] for d in map(json.loads,open(sys.argv[1])) if "unit" in d) if os.path.exists(sys.argv[1]) else set()
+nr=set(re.findall(r"NOT-RUN (\S+)",open(sys.argv[2]).read()))
+sys.exit(0 if nr and not (nr & recs) else 1)
+PY
+else ko "taint fixture: no identity change was seen"; fi
+
 # tamper: flip the first stored verdict (flag absent again, so the fresh results equal off's)
 python3 - "$CD/chain.jsonl" <<'PY'
 import sys,json

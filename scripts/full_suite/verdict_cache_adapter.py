@@ -528,6 +528,11 @@ class CacheAdapter:
             self._write(rec)
         self._guard("after_unit", go)
 
+    def abandon(self, u):
+        """A unit whose window was tainted (the tree moved while it ran): nothing is stored, nothing is recorded."""
+        with self._lock:
+            self._pending.pop(u["id"], None)
+
     def finish(self, out):
         try:
             n = len(self.records)
@@ -575,6 +580,9 @@ class NullAdapter:
         pass
 
     def after_unit(self, u, verdict, reason, log_sha):
+        pass
+
+    def abandon(self, u):
         pass
 
     def finish(self, out):

@@ -1747,7 +1747,9 @@ VERDICTS = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR", "SKIPPED-heavy", "NOT-RU
 # main() returns after printing it and its class for a release entry: retest = a section 11.4.40 retest only when
 # the run had --include-heavy; fail; gap = a run that is not a full retest; gap-not-run = nothing was run. It is the
 # ONE source of the verdict words scripts/release/render_release_entry.py accepts (B-M1 of the v73.4 dry run, read
-# there with ast.literal_eval, never imported); tests/release/test_render_release_entry.sh checks it against the
+# there with ast.literal_eval, never imported); class retest-gaps = a full retest in which every SKIP unit is an
+# enumerated, reviewed topology gap of config/full_suite_topology_skips.tsv (section 11.4.135 topology map, 11.4.118
+# honest gaps; NOT a waiver, 11.4.271); tests/release/test_render_release_entry.sh checks it against the
 # RESULT lines and return codes of main(). Exit 2 (usage, configuration, results integrity, lock) has no word.
 RETEST_RESULTS = (
     ("PASS-FULL", 0, "retest"),
@@ -1761,6 +1763,7 @@ RETEST_RESULTS = (
     ("REFUSED-TOPOLOGY", 9, "gap-not-run"),
     ("PARTIAL-DIRTY-TREE", 10, "gap"),
     ("PARTIAL-EXCLUSIONS-UNACCEPTED", 11, "gap"),
+    ("PASS-FULL-WITH-TOPOLOGY-GAPS", 13, "retest-gaps"),
 )
 EXECUTED = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR")
 BAD = ("FAIL", "TIMEOUT", "ERROR")
@@ -4812,12 +4815,16 @@ def unit_child_setup():
     signal.pthread_sigmask(signal.SIG_SETMASK, ())  # an inherited blocked-signal mask survives exec too
 
 
-def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
+def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap, token=None, home=None):
     """Run one unit; stream its output into `log` up to `cap` bytes. Returns
     (rc, timed_out, secs, leaked, env_names, tail_text, overflow, log_sha256, go_env), where go_env holds the
-    values of the GO_POLICY variables the unit really ran with (read by go_test_needs_network)."""
-    home = tempfile.mkdtemp(prefix="fsr_home.", dir=scratch)
-    token = secrets.token_hex(16)
+    values of the GO_POLICY variables the unit really ran with (read by go_test_needs_network).
+    `token` and `home` are made by the caller when it must be able to reap them itself (the pool parent: a worker that
+    dies leaves nobody else who knows them); None makes them here."""
+    if home is None:
+        home = tempfile.mkdtemp(prefix="fsr_home.", dir=scratch)
+    if token is None:
+        token = secrets.token_hex(16)
     env = unit_env(home, token, u["runner"], extras, gomodcache, gocache)
     if u["runner"] == "go-test":
         argv, cwd = ["go", "test", "-count=1", "./..."], os.path.join(ROOT, u["path"])
@@ -4880,10 +4887,17 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
                 h.update(note)
         rc = proc.wait()
     except BaseException:
-        killpg_checked(pgid, signal.SIGKILL)
-        proc.wait()
-        reap_token(token)
-        rm_tree(home, scratch)
+        # the cleanup of an interrupted unit must not itself be interrupted: a second SIGTERM / SIGINT (the pool parent's
+        # kill_all follows a Ctrl-C) would leave the unit's HOME and its setsid grandchildren behind. Blocked signals are
+        # delivered after the cleanup, when the exception is already on its way out.
+        old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT, signal.SIGHUP})
+        try:
+            killpg_checked(pgid, signal.SIGKILL)
+            proc.wait()
+            reap_token(token)
+            rm_tree(home, scratch)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
         raise
     finally:
         proc.stdout.close()
@@ -4902,6 +4916,394 @@ def run_unit(u, tmo, log, scratch, extras, gomodcache, gocache, cap):
         h.hexdigest(),
         go_env,
     )
+
+
+# ----------------------------------------------------------------------------- parallel pool (CON-PENDING-PARALLEL-RETEST)
+# `--jobs auto|N` runs the units of the `parallel` lane in worker processes while every other unit runs ALONE
+# (a serial-lane unit starts only when no other unit runs, and nothing starts while it runs). Verdict semantics are
+# unchanged: results are committed to results.jsonl and printed in MANIFEST ORDER whatever finishes first, the RESULT
+# precedence is untouched, and a unit that cannot be shown parallel-safe is serial (fail-safe, section 11.4.201(4)).
+# Workers are forked processes of a single-threaded parent (no threads: unit_child_setup's preexec_fn stays safe).
+LANES = "full_suite_parallel_lanes.tsv"
+LANE_PARALLEL, LANE_SERIAL = "parallel", "serial"
+# PSI values above which no NEW unit is dispatched while another one runs. Memory: the section 11.4.277(E)(3) start-gate
+# values. IO: this runner's own value, UNCONFIRMED against a measured stall (a stated bound, tune with evidence).
+# host-limit: constant memory PSI some avg10 pause value, the section 11.4.277(E)(3) reference value (policy, not derived)
+PSI_MEM_SOME_MAX = 10.0
+# host-limit: constant memory PSI full avg10 pause value, the section 11.4.277(E)(3) reference value (policy, not derived)
+PSI_MEM_FULL_MAX = 2.0
+# host-limit: constant IO PSI full avg10 pause value, a stated bound with no measurement behind it (UNCONFIRMED)
+PSI_IO_FULL_MAX = 60.0
+# host-limit: override per-worker memory in KiB; consumer DATA FULL_SUITE_PER_JOB_KB, default 2 GiB (UNCONFIRMED p95 unit RSS)
+DEFAULT_PER_JOB_KB = 2097152
+# host-limit: override threads one worker's unit may need; consumer DATA FULL_SUITE_THREADS_PER_JOB, default 8
+DEFAULT_THREADS_PER_JOB = 8
+# host-limit: constant seconds between two live re-derivations of the worker limit (a measurement cadence)
+REDERIVE_EVERY_S = 15
+
+
+def _hc_lib():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib", "host_capacity.sh")
+
+
+def _env_int(name, default):
+    v = os.environ.get(name, "")
+    return int(v) if re.match(r"^[1-9][0-9]{0,17}$", v) else default
+
+
+def measure_host():
+    """Live capacity from scripts/lib/host_capacity.sh (cgroup-aware) plus /proc/pressure. A value that cannot be read is
+    None, never guessed; derive_workers() and pressure() read None as 'serial' (fail-safe)."""
+    script = (
+        '. "$1" || exit 2\n'
+        'for k in cores mem_avail_kb mem_total_kb nproc_limit threads_used pids_headroom load_x100; do\n'
+        '  v=$(hc_measure_$k 2>/dev/null) || v=""\n'
+        '  printf "%s=%s\\n" "$k" "$v"\n'
+        "done\n"
+    )
+    p = subprocess.run(
+        ["bash", "-c", script, "_", _hc_lib()],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    m = {}
+    for line in p.stdout.decode(errors="replace").splitlines():  # io: not-gov (the output of the measuring subprocess, in memory)
+        k, _, v = line.partition("=")
+        m[k] = v.strip() or None
+    h = {
+        "cores": m.get("cores"),
+        "mem_avail_kb": m.get("mem_avail_kb"),
+        "mem_total_kb": m.get("mem_total_kb"),
+        "nproc_limit": m.get("nproc_limit"),
+        "threads_used": m.get("threads_used"),
+        "pids": m.get("pids_headroom"),
+        "load_x100": m.get("load_x100"),
+    }
+    for k in ("cores", "mem_avail_kb", "mem_total_kb", "threads_used", "load_x100"):
+        h[k] = int(h[k]) if h[k] and h[k].isdigit() else None
+    h.update(read_psi())
+    return h
+
+
+def read_psi(base=None):
+    """avg10 of memory some/full and io full; None when the file or the field cannot be read."""
+    base = base or os.environ.get("FULL_SUITE_PSI_DIR") or "/proc/pressure"  # FULL_SUITE_PSI_DIR: test seam, a /proc/pressure-shaped directory
+    r = {"psi_mem_some": None, "psi_mem_full": None, "psi_io_full": None}
+    for res, kind, key in (
+        ("memory", "some", "psi_mem_some"),
+        ("memory", "full", "psi_mem_full"),
+        ("io", "full", "psi_io_full"),
+    ):
+        try:
+            with open(os.path.join(base, res), "rb") as fh:  # io: not-gov (/proc/pressure)
+                text = fh.read().decode(errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():  # io: not-gov (the text of /proc/pressure, in memory)
+            f = line.split()
+            if f and f[0] == kind:
+                for tok in f[1:]:
+                    if tok.startswith("avg10="):
+                        try:
+                            r[key] = float(tok[6:])
+                        except ValueError:
+                            pass
+    return r
+
+
+def derive_workers(h, per_job_kb, threads_per_job=None):
+    """Upper bound of concurrent workers for capacity `h`: scripts/lib/host_capacity.sh hc_derive_jobs (min of cores minus
+    the reserve, min(MemAvailable, the section 12.6 60% ceiling) / per-worker memory, RLIMIT_NPROC headroom after the
+    section 12.12 reserve, cgroup pids slack). Returns (n >= 1, reason). Anything unmeasurable, or a requirement that
+    exceeds the ceiling, gives 1 (serial)."""
+    need = ("cores", "mem_avail_kb", "mem_total_kb", "nproc_limit", "threads_used", "pids")
+    if any(h.get(k) in (None, "") for k in need):
+        return 1, "capacity unmeasurable (" + ",".join(k for k in need if h.get(k) in (None, "")) + "): 1 worker"
+    tpj = threads_per_job or _env_int("FULL_SUITE_THREADS_PER_JOB", DEFAULT_THREADS_PER_JOB)
+    p = subprocess.run(
+        [
+            "bash",
+            "-c",
+            '. "$1" || exit 2; shift; hc_derive_jobs "$@"',
+            "_",
+            _hc_lib(),
+            str(h["cores"]),
+            str(h["mem_avail_kb"]),
+            str(h["mem_total_kb"]),
+            str(per_job_kb),
+            str(h["nproc_limit"]),
+            str(h["threads_used"]),
+            str(tpj),
+            str(h["pids"]),
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    txt = p.stdout.decode(errors="replace").strip()
+    if p.returncode not in (0, 3) or not txt.isdigit():
+        return 1, f"hc_derive_jobs failed (rc={p.returncode}): 1 worker"
+    n = max(1, int(txt))
+    return n, ("derived from host capacity" if p.returncode == 0 else "one worker does not fit the memory/thread bounds: 1 worker")
+
+
+def pressure(h):
+    """A reason string when new dispatch must wait (host pressure, or PSI unreadable), else None."""
+    ms, mf, io = h.get("psi_mem_some"), h.get("psi_mem_full"), h.get("psi_io_full")
+    if ms is None or mf is None or io is None:
+        return "pressure (PSI) unreadable"
+    if ms > PSI_MEM_SOME_MAX:
+        return f"memory PSI some avg10 {ms} > {PSI_MEM_SOME_MAX}"
+    if mf > PSI_MEM_FULL_MAX:
+        return f"memory PSI full avg10 {mf} > {PSI_MEM_FULL_MAX}"
+    if io > PSI_IO_FULL_MAX:
+        return f"IO PSI full avg10 {io} > {PSI_IO_FULL_MAX}"
+    return None
+
+
+def read_lanes(path, rows):
+    """The declared lane table: rows `pattern<TAB>lane<TAB>evidence`. `pattern` is an entry path or a glob over entry paths
+    (fnmatch; it must match at least one entry row, so a stale row cannot silently stop applying); `lane` is parallel or
+    serial; `evidence` is non-empty. Returns ([(pattern, lane)], problems). First matching row wins. An absent file means
+    every unit is serial."""
+    table, probs = [], []
+    if not os.path.lexists(path):
+        return table, probs
+    if not os.path.isfile(path):
+        return table, [f"parallel-lanes: {path} exists but is not a readable regular file"]
+    entries = sorted(r[0] for r in rows if r[2] == "entry")
+    try:
+        lines = gov_lines(path)
+    except (GovLineError, OSError) as e:
+        return table, [f"parallel-lanes: {e}"]
+    seen = set()
+    for n, line in lines:
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) != 3 or not c[0] or not c[2].strip():
+            probs.append(f"parallel-lanes line {n}: want 3 TAB columns pattern, lane, evidence (all non-empty)")
+            continue
+        if c[1] not in (LANE_PARALLEL, LANE_SERIAL):
+            probs.append(f"parallel-lanes line {n}: bad lane {c[1]!r} (parallel or serial)")
+            continue
+        if c[0] in seen:
+            probs.append(f"parallel-lanes line {n}: duplicate pattern {c[0]}")
+            continue
+        seen.add(c[0])
+        if not any(fnmatch.fnmatchcase(e, c[0]) for e in entries):
+            probs.append(f"parallel-lanes line {n}: {c[0]} matches no manifest row of class entry")
+            continue
+        table.append((c[0], c[1]))
+    return table, probs
+
+
+def lane_of(u, table):
+    """Lane of a unit. FAIL-SAFE: only a table row that says `parallel` makes a unit parallel; a run_all.sh unit, a unit
+    run alone because its covering script discards its status, a unit that has no row, and a unit whose FIRST matching row
+    says serial are all serial."""
+    if u.get("alone") or u["path"].endswith("run_all.sh") or u["runner"] in ("-",):
+        return LANE_SERIAL
+    for pat, lane in table:
+        if fnmatch.fnmatchcase(u["path"], pat):
+            return lane
+    return LANE_SERIAL
+
+
+def fast_heads(root, subs):
+    """HEAD of the root and of every submodule without starting git for the submodules: read `.git` (a gitdir pointer) and
+    the HEAD file. Anything irregular (a symbolic HEAD, an unreadable file) falls back to `git rev-parse HEAD` for that
+    one repository. Same values and order as quick_ident()."""
+    heads = []
+    for rel in [None] + list(subs):
+        d = os.path.join(root, rel) if rel is not None else root
+        val = None
+        try:
+            g = os.path.join(d, ".git")
+            if os.path.isfile(g):
+                with open(g, "rb") as fh:  # io: not-gov (.git pointer file)
+                    t = fh.read().decode().strip()
+                if t.startswith("gitdir: "):
+                    gd = t[8:]
+                    g = gd if os.path.isabs(gd) else os.path.normpath(os.path.join(d, gd))
+            with open(os.path.join(g, "HEAD"), "rb") as fh:  # io: not-gov (a HEAD file)
+                h = fh.read().decode().strip()
+            if re.match(r"^[0-9a-f]{40,64}$", h):
+                val = h
+        except (OSError, UnicodeDecodeError):
+            val = None
+        if val is None:
+            q = subprocess.run(
+                ["git", "-C", d, "rev-parse", "HEAD"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            val = os.fsdecode(q.stdout).strip() if q.returncode == 0 else None
+        heads.append((rel, val))
+    return tuple(heads)
+
+
+def cheap_ident(root, subs):
+    """The per-check identity of a pooled run: every HEAD (fast_heads), the sha256 of the root `git status --porcelain=v1 -z
+    --untracked-files=all --ignore-submodules=none` (tracked, untracked and submodule changes) and the generated-set
+    fingerprint. It reads the same fields as quick_ident (same values), without 35 git processes. Returns (QuickIdent,
+    status_bytes) so a change can be named."""
+    st = subprocess.run(
+        ["git", "-C", root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=none"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    status = hashlib.sha256(st.stdout).hexdigest()[:16] if st.returncode == 0 else None
+    return QuickIdent(fast_heads(root, subs), status, gen_fingerprint(root)), (st.stdout if st.returncode == 0 else b"")
+
+
+def status_paths(raw):
+    """Paths named by a `git status --porcelain=v1 -z` byte string, as strings."""
+    out_, parts = [], raw.split(b"\0")
+    i = 0
+    while i < len(parts):
+        e = parts[i]
+        if len(e) > 3:
+            out_.append(os.fsdecode(e[3:]))
+            if e[:1] in (b"R", b"C"):
+                i += 1  # a rename or copy carries the source path as the next field
+        i += 1
+    return out_
+
+
+def pool_child(conn, payload):
+    """Runs in a forked worker: one unit, its judgement, the go-test reclassification. Sends one picklable dict and exits."""
+    try:
+        # a Ctrl-C reaches the whole foreground process group, workers included: the PARENT decides how everything ends
+        # (SIGTERM from Pool.kill_all after it has stopped scheduling), so a worker ignores SIGINT
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        (u, t, log, scratch, extras, gomodcache, gocache, cap, token, home) = payload
+        rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = run_unit(
+            u, t, log, scratch, extras, gomodcache, gocache, cap, token, home
+        )
+        notes = []
+        if overflow and not timed_out:
+            verdict, reason, source, counts = "ERROR", "log_overflow", "runner-log-cap", None
+        else:
+            verdict, reason, source, counts = judge(rc, timed_out, tail, u["runner"])
+        if u["runner"] == "go-test" and verdict == "FAIL" and not timed_out:
+            complete = not overflow and os.path.getsize(log) < TAIL_BYTES
+            vendored = os.path.isdir(os.path.join(ROOT, u["path"], "vendor"))
+            fetch = go_test_needs_network(rc, tail, complete, go_env, vendored)
+            if fetch is not None:
+                verdict, reason, source, counts = "SKIP", "network_unreachable_external", "go-test-output", None
+                notes.append(
+                    f"note: go_test_needs_network: {' '.join(fetch) or '(module not named by go)'} (GOPROXY=off by runner policy; prepare the module cache: `go -C {u['path']} mod download`, see the guide) {u['id']}"
+                )
+            elif vendored and go_test_needs_network(rc, tail, complete, go_env, False) is not None:
+                notes.append(
+                    "note: vendor/ present: the runner's GOFLAGS=-mod=readonly does not use vendor/; with "
+                    "vendor/modules.txt the module is in the repository, without it plain `go test` fails with "
+                    f"inconsistent vendoring; not reclassified {u['id']}"
+                )
+        conn.send(
+            {
+                "ok": True,
+                "verdict": verdict,
+                "reason": reason,
+                "source": source,
+                "rc": rc,
+                "secs": secs,
+                "leaked": leaked,
+                "env_names": env_names,
+                "counts": counts,
+                "logsha": logsha,
+                "timed_out": timed_out,
+                "notes": notes,
+            }
+        )
+    except BaseException as e:  # a worker that cannot report is an ERROR verdict in the parent, never a PASS
+        try:
+            conn.send({"ok": False, "why": f"{type(e).__name__}: {e}"[:300]})
+        except BaseException:
+            pass
+    finally:
+        try:
+            conn.close()
+        except BaseException:
+            pass
+
+
+class Pool:
+    """Forked workers, one per running unit; no threads. start() forks, wait() collects, kill_all() ends everything."""
+
+    def __init__(self, scratch):
+        import multiprocessing
+
+        self.mp = multiprocessing
+        self.ctx = multiprocessing.get_context("fork")
+        self.scratch = scratch
+        self.run = {}  # idx -> (process, parent conn, t0, unit token, unit home)
+
+    def start(self, idx, payload):
+        """payload = (u, timeout, log, scratch, extras, gomodcache, gocache, cap). The PARENT makes the unit's token and
+        HOME and keeps them: when the worker is killed (OOM, SIGKILL) nobody else can reap the unit it started
+        (parent-side seam of the pool, see the guide section Parallel pool)."""
+        home = tempfile.mkdtemp(prefix="fsr_home.", dir=self.scratch)
+        token = secrets.token_hex(16)
+        a, b = self.ctx.Pipe(duplex=False)
+        p = self.ctx.Process(target=pool_child, args=(b, tuple(payload) + (token, home)), daemon=False)
+        p.start()
+        b.close()
+        self.run[idx] = (p, a, time.time(), token, home)
+
+    def _reap(self, token, home):
+        """Parent-side backstop: end every own-uid process that carries the unit token (ownership proven by the token in its
+        environment, pid > 1 asserted inside reap_token) and remove the unit HOME. Idempotent."""
+        reap_token(token)
+        if os.path.lexists(home):
+            rm_tree(home, self.scratch)
+
+    def wait(self, timeout):
+        """[(idx, result dict)] of workers that finished; a worker that died without a report gives ok=False."""
+        if not self.run:
+            return []
+        conns = {v[1]: k for k, v in self.run.items()}
+        procs = {v[0].sentinel: k for k, v in self.run.items()}
+        ready = self.mp.connection.wait(list(conns) + list(procs), timeout)
+        idxs = sorted({conns.get(r, procs.get(r)) for r in ready})
+        done = []
+        for idx in idxs:
+            p, a, _t0, token, home = self.run.pop(idx)
+            res = None
+            try:
+                if a.poll(0.5):
+                    res = a.recv()
+            except (EOFError, OSError):
+                res = None
+            if res is None:
+                res = {"ok": False, "why": "worker ended without a report (rc=%r)" % (p.exitcode,)}
+            a.close()
+            p.join(10)  # host-limit: constant seconds a finished worker may take to exit (a shutdown bound)
+            if not res.get("ok"):
+                self._reap(token, home)  # a worker that died without a report: its unit must not run on beside the next one
+            done.append((idx, res))
+        return done
+
+    def kill_all(self):
+        """End every running worker AND its unit. A worker is our own forked child (pid known from the Process object, > 1
+        asserted before each signal); its unit is found by the token only the parent and the unit hold."""
+        for p, a, _t, _tok, _home in self.run.values():
+            if p.pid and p.pid > 1 and p.is_alive():
+                os.kill(p.pid, signal.SIGTERM)  # the worker's handler raises KeyboardInterrupt in run_unit, which ends the unit's group
+        end = time.time() + 15  # host-limit: constant grace seconds before a worker is killed (a shutdown bound)
+        for p, a, _t, _tok, _home in self.run.values():
+            p.join(max(0.1, end - time.time()))
+            if p.is_alive() and p.pid and p.pid > 1:
+                os.kill(p.pid, signal.SIGKILL)
+                p.join(5)  # host-limit: constant seconds after SIGKILL before the worker is given up (a shutdown bound)
+            a.close()
+        for _p, _a, _t, token, home in self.run.values():
+            self._reap(token, home)  # a worker that was SIGKILLed after its grace could not clean up
+        self.run.clear()
 
 
 # ----------------------------------------------------------------------------- results (hash chain)
@@ -5228,6 +5630,102 @@ def match_known(known, path, reason, logtext):
     return ""
 
 
+# ----------------------------------------------------------------------------- topology map (section 11.4.135)
+# config/full_suite_topology_skips.tsv: the reviewed list of members that honestly SKIP on a host that lacks the
+# consumer layout they test. A run whose every SKIP unit is on the list, with the reason the unit really reported,
+# ends PASS-FULL-WITH-TOPOLOGY-GAPS (every other PASS-FULL condition unchanged); one SKIP unit that is not on the
+# list, or is on it with another reason, keeps the run at PARTIAL-SKIPS. It is not a waiver (section 11.4.271): it
+# has no expiry and no authoriser; it states a fact about the topology, and the gaps are printed in every run.
+# Reason codes: the closed set of section 11.4.69 (the file's own header names it); no code is invented here.
+TOPO_REASONS = (
+    "geo_restricted",
+    "operator_attended",
+    "hardware_not_present",
+    "topology_unsupported",
+    "network_unreachable_external",
+    "feature_disabled_by_config",
+    "artifact_not_yet_built",
+)
+TOPO_MEMBER_RE = re.compile(r"^SKIP (\S+)[ \t]*$", re.M)
+TOPO_COUNT_RE = re.compile(r"^run_all: ([0-9]+) skipped\b", re.M)
+
+
+def load_topology(path, root):
+    """{member path: (reason, evidence, tracked_id)}, state text. An absent file is an EMPTY map (nothing is
+    excused), never a refusal; a malformed row is Fatal 2 (a silently ignored row would excuse nothing while looking
+    like it did). A row for a file that does not exist under the root is Fatal 2 too: it can never match a unit, so it
+    would sit in the map as a promise nobody checks (review F7)."""
+    rows = {}
+    if not os.path.isfile(path):
+        return rows, "absent"
+    try:
+        lines = gov_lines(path)
+    except GovLineError as e:
+        raise Fatal(2, f"topology map: {e}")
+    for n, line in lines:
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) != 4 or not all(x.strip() for x in c):
+            raise Fatal(
+                2,
+                f"topology map {path} line {n}: want 4 non-empty TAB columns path, reason, evidence, tracked_id",
+            )
+        p_, reason, evid, tid = c
+        if p_.startswith("/") or ".." in p_.split("/") or p_ != p_.strip():
+            raise Fatal(2, f"topology map {path} line {n}: path must be repository-relative, with no `..`")
+        if not os.path.isfile(os.path.join(root, p_)):
+            raise Fatal(2, f"topology map {path} line {n}: path {p_!r} does not exist under the root {root}")
+        if reason not in TOPO_REASONS:
+            raise Fatal(
+                2,
+                f"topology map {path} line {n}: reason {reason!r} is not in the closed section 11.4.69 set ({', '.join(TOPO_REASONS)})",
+            )
+        if p_ in rows:
+            raise Fatal(2, f"topology map {path} line {n}: duplicate path {p_}")
+        rows[p_] = (reason, evid, tid)
+    return rows, f"{len(rows)} row(s)"
+
+
+def topo_classify(u, reason, body, rows):
+    """For one SKIP unit: (mapped member paths, "") when every skip it reports is on the map, else ([], why).
+    A run_all.sh style unit names its skipped members on `SKIP <file>` lines; each must have a row (the member's own
+    unit, run alone, is classified by its own reason). Any other unit needs a row for its own path, with the reason
+    the unit reported. Missing log text is never read as mapped."""
+    path = u["path"]
+    if body is None:
+        return [], "log missing or does not match its recorded sha256"
+    names = TOPO_MEMBER_RE.findall(body) if path.endswith("run_all.sh") else []
+    if names:
+        # The unit's own count line must agree with the names found: a `SKIP file` line glued to unterminated output
+        # is missed by the name scan, and a member that prints a fake `SKIP file` line adds a name (review F6).
+        cm_ = TOPO_COUNT_RE.findall(body)
+        if len(cm_) != 1 or int(cm_[0]) != len(names):
+            return [], (
+                f"skip count mismatch: {len(names)} `SKIP <file>` name(s) in the log, "
+                f"`run_all: N skipped` line(s) say {', '.join(cm_) or 'none'}"
+            )
+        d = os.path.dirname(path)
+        mem, bad = [], []
+        for nm in names:
+            mp = os.path.join(d, nm) if d else nm
+            if "/" in nm or not nm.endswith(".sh"):
+                bad.append(nm)
+            elif mp in rows:
+                mem.append(mp)
+            else:
+                bad.append(mp)
+        if bad:
+            return [], "skipped member(s) not on the map: " + ", ".join(sorted(set(bad)))
+        return sorted(set(mem)), ""
+    row = rows.get(path)
+    if row is None:
+        return [], "not on the map"
+    if row[0] != reason:
+        return [], f"reported reason {reason!r} but the map row says {row[0]!r}"
+    return [path], ""
+
+
 def check_known_open(known, db):
     """--check-known-open: every row of the known-failures table must name a tracked item that is still open
     (current_location Issues) in the workable-items DB; a row for a closed or unknown item is STALE and must be
@@ -5346,6 +5844,7 @@ def load_cache_adapter(here, mode, cache_dir, root, outdir):
 
         def before_unit(self, u): pass
         def after_unit(self, u, v, r, s): pass
+        def abandon(self, u): pass
 
         def finish(self, o):
             if self.why:
@@ -5378,7 +5877,7 @@ def main(argv):
     here = os.path.dirname(os.path.abspath(__file__))
     SAFE_RM = os.path.realpath(os.path.join(here, "..", "lib", "safe_rm.sh"))
     root = os.path.realpath(os.path.join(here, "..", ".."))
-    outdir = known = only = manifest = accept = accept_item = kdb = ""
+    outdir = known = only = manifest = accept = accept_item = kdb = topo_map = ""
     kopen = False
     allow_topo = False
     tmo, heavy, rerun, lst, gen, write, verify_only, sync = (
@@ -5392,6 +5891,7 @@ def main(argv):
         False,
     )
     cap_mb = 64
+    jobs_arg = ""  # "" = not given (one unit at a time, no `jobs:` line), "auto", or a positive integer
     extras = []
     passthrough = ""
     # Seeded from the module default so the --rotate-heavy branch only OVERRIDES it; without this the name is
@@ -5439,8 +5939,14 @@ def main(argv):
                 raise Fatal(2, f"bad --cache {cache_mode!r} (off, shadow or verify; reusing a verdict is not available)")
         elif x == "--cache-dir":  # CACHE-ADAPTER hook
             cache_dir = val()
+        elif x == "--jobs":
+            jobs_arg = val()
+            if jobs_arg != "auto" and not re.match(r"^[1-9][0-9]{0,2}$", jobs_arg):
+                raise Fatal(2, f"bad --jobs {jobs_arg!r} (auto or a positive integer of at most 3 digits)")
         elif x == "--known":
             known = val()
+        elif x == "--topology-map":
+            topo_map = val()
         elif x == "--check-known-open":
             kopen = True
         elif x == "--db":
@@ -5498,6 +6004,7 @@ def main(argv):
         raise Fatal(2, f"scratch dir {scratch!r} is not an existing absolute directory")
     manifest = manifest or os.path.join(root, "config", "full_suite_manifest.tsv")
     known = known or os.path.join(root, "config", "full_suite_known_failures.tsv")
+    topo_map = topo_map or os.path.join(root, "config", "full_suite_topology_skips.tsv")
     if not (gen or verify_only or lst or sync or kopen):
         # Operator-declared passthrough: explicit FILE must exist; the default file is used only when present.
         ptfile = passthrough or os.path.join(root, "config", "full_suite_env_passthrough.tsv")
@@ -5591,6 +6098,8 @@ def main(argv):
         os.path.join(os.path.dirname(manifest), UNIT_TIMEOUTS), rows
     )
     probs = probs + tprobs
+    lane_table, lprobs = read_lanes(os.path.join(os.path.dirname(manifest), LANES), rows)
+    probs = probs + lprobs
     if unit_tmo and not tprobs:
         out(
             f"NOTE: {len(unit_tmo)} declared per-unit timer(s) in {UNIT_TIMEOUTS}, maximum {max(unit_tmo.values())} s "
@@ -5705,6 +6214,13 @@ def main(argv):
         _lockfd = lock_out(outdir)
     res = Results(os.path.join(outdir, "results.jsonl"))
     known_rows, known_state = load_known(known)
+    topo_rows, topo_state = load_topology(topo_map, root)
+    topo_sha = (
+        hashlib.sha256(file_bytes(topo_map) or b"").hexdigest()[:16]
+        if os.path.isfile(topo_map)
+        else "-"
+    )
+    topo_ok, topo_bad = {}, []  # mapped member path -> unit ids that reported it; unmapped SKIP units + why
     gomodcache = gocache = ""
     if any(u["runner"] == "go-test" and u["run"] for u in units):
 
@@ -5789,134 +6305,263 @@ def main(argv):
     signal.signal(signal.SIGTERM, handler)
     global CACHE_AD
     CACHE_AD = load_cache_adapter(here, cache_mode, cache_dir, root, outdir)  # CACHE-ADAPTER hook
+
+    # ---- the unit loop: a pool of forked workers (CON-PENDING-PARALLEL-RETEST). With no --jobs, or --jobs 1, one unit
+    # runs at a time, exactly as before. Results are committed (results.jsonl, console) in MANIFEST ORDER.
+    lanes_of = [lane_of(u, lane_table) if u["run"] else LANE_SERIAL for u in units]
+    eff_jobs, derived_n = 1, None
+    if jobs_arg:
+        if jobs_arg == "1":  # host-limit: constant the literal request of one worker, not a limit
+            derived_n = None
+        else:
+            hm0 = measure_host()
+            derived_n, why_n = derive_workers(hm0, _env_int("FULL_SUITE_PER_JOB_KB", DEFAULT_PER_JOB_KB))
+            eff_jobs = derived_n if jobs_arg == "auto" else min(int(jobs_arg), derived_n)
+        n_par = sum(1 for k, u in enumerate(units) if u["run"] and lanes_of[k] == LANE_PARALLEL)
+        n_ser = sum(1 for k, u in enumerate(units) if u["run"] and lanes_of[k] == LANE_SERIAL)
+        out(
+            f"jobs: requested={jobs_arg} derived={'n/a' if derived_n is None else derived_n} effective={eff_jobs} "
+            f"lanes: parallel={n_par} serial={n_ser} (per unit: root HEAD, every submodule HEAD, root status hash and "
+            f"generated-set fingerprint are re-checked after each batch of finished units; the full 'identity:' above is "
+            f"read at the start and the end)"
+        )
+    pool = None
+    done_res = {}  # index -> worker result, run units only (finished, not necessarily committed yet)
+    committed = set()
+    committing = None  # the index being committed right now (an interrupt in the middle of it is not committed again)
+    running = {}  # index -> unit
+    commit = None
+    tmp_log = None
     try:
+        qc0, stat0 = cheap_ident(root, subs0)
+        # per unit: what to do with it, decided now (a record of another unit never changes it)
+        todo = []
         for n, u in enumerate(units, 1):
             if not u["run"]:
-                if not any(
-                    key_ok(o, u) and o["verdict"] == "SKIPPED-heavy" for o in res.recs
-                ):
-                    emit(
-                        u, "SKIPPED-heavy", u["why"], "plan", 0, 0, 0, [], None, "", ""
-                    )
-                out(f"[{n}/{total}] SKIPPED-heavy {u['id']}  ({u['why']})")
-                continue
-            if only and not rx.search(u["id"]):
-                continue
-            prior = [o for o in res.recs if key_ok(o, u) and o["verdict"] in EXECUTED]
-            if prior:
-                lv = prior[-1]["verdict"]
-                if not (rerun and lv != "PASS"):
-                    out(f"[{n}/{total}] resumed {u['id']} ({lv})")
-                    continue
-            if (
-                u["runner"] in ("node", "bats")
-                and shutil.which(u["runner"], path=unit_env_path()) is None
-            ):
-                emit(
-                    u,
-                    "SKIP",
-                    "runner_not_installed",
-                    "runner-absent",
-                    0,
-                    0,
-                    0,
-                    [],
-                    None,
-                    "",
-                    "",
-                )
-                out(
-                    f"[{n}/{total}] SKIP (runner_not_installed: {u['runner']}) {u['id']}"
-                )
-                continue
-            qid = quick_ident(root, subs0)
-            if qid != qid0 or ident_unknown(qid):
-                id_changed = "before unit {}: {}".format(u["id"], ident_diff(qid0, qid))
-                out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
-                break
-            t = unit_timeout(u, tmo, unit_tmo)
-            u["tmo"] = t
-            logrel = f"logs/{len(res.recs):06d}.log"
-            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: key from the inputs as they are BEFORE the unit runs
-            rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = (
-                run_unit(
-                    u,
-                    t,
-                    os.path.join(outdir, logrel),
-                    scratch,
-                    extras,
-                    gomodcache,
-                    gocache,
-                    cap_mb << 20,
-                )
-            )
-            if overflow and not timed_out:
-                verdict, reason, source, counts = (
-                    "ERROR",
-                    "log_overflow",
-                    "runner-log-cap",
-                    None,
-                )
+                todo.append(("skipped-heavy", None))
+            elif only and not rx.search(u["id"]):
+                todo.append(("none", None))
             else:
-                verdict, reason, source, counts = judge(
-                    rc, timed_out, tail, u["runner"]
+                prior = [o for o in res.recs if key_ok(o, u) and o["verdict"] in EXECUTED]
+                if prior and not (rerun and prior[-1]["verdict"] != "PASS"):
+                    todo.append(("resumed", prior[-1]["verdict"]))
+                elif u["runner"] in ("node", "bats") and shutil.which(u["runner"], path=unit_env_path()) is None:
+                    todo.append(("runner-absent", None))
+                else:
+                    u["tmo"] = unit_timeout(u, tmo, unit_tmo)
+                    todo.append(("run", None))
+        pool = Pool(scratch)
+        win = []  # indexes that ran (or run) since the last identity check
+        tainted = set()  # indexes whose verdict must not be stored: they ran on a tree that moved (review r2 of PR 136, F1)
+        next_commit = next_start = 0
+        stop = False
+        started_any = False  # the first unit is checked against the start identity (below); every later start is checked too
+        last_derive = time.time()
+        limit = eff_jobs
+        pause = pressure(hm0) if jobs_arg and jobs_arg != "1" else None
+        tmp_log = lambda k: os.path.join(outdir, "logs", f".pending-{k:06d}.log")  # noqa: E731
+
+        # The identity read at the start of the loop must equal the start identity (qid0, read before anything else): a tree
+        # that moved in between is not a baseline to adopt (review r1 of PR 136, B1; the serial loop did this before).
+        # Unknown counts as changed. Nothing is started; the units that did not run are NOT-RUN in the summary.
+        def drop_pending(running_):
+            """Remove the temporary logs of units that were ended before they finished (no record refers to them)."""
+            for k_ in list(running_):
+                try:
+                    os.unlink(tmp_log(k_))
+                except OSError:
+                    pass
+
+        first_run = next((units[k]["id"] for k in range(total) if todo[k][0] == "run"), None)
+        if first_run is not None and (qc0 != qid0 or ident_unknown(qc0)):
+            id_changed = "before unit {}: {}".format(first_run, ident_diff(qid0, qc0))
+            out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
+            stop = True
+
+        def check_identity(where_idx, phase):
+            """Compare the cheap identity with the start; on a change name the unit, the window and the paths."""
+            nonlocal id_changed, stop, qc0, stat0
+            q, st = cheap_ident(root, subs0)
+            if q == qc0 and not ident_unknown(q):
+                return True
+            names = sorted(set(win + list(where_idx)))
+            # every unit of the window ran (or is about to start) on a tree that is not the one the keys name: none of them
+            # may leave a reusable verdict behind (review r2 of PR 136, F1); the summary shows them NOT-RUN
+            tainted.update(names)
+            first = units[names[0]]["id"] if names else "?"
+            extra = f" (one of {len(names)} units in the window: {', '.join(units[k]['id'] for k in names[:4])})" if len(names) > 1 else ""
+            gone = sorted((set(status_paths(st)) ^ set(status_paths(stat0))))[:8]
+            id_changed = "{} unit {}{}: {}{}".format(
+                phase, first, extra, ident_diff(qc0, q), f"; paths: {', '.join(gone)}" if gone else ""
+            )
+            out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
+            stop = True
+            return False
+
+        def commit(k):
+            u = units[k]
+            kind, lv = todo[k]
+            n = k + 1
+            if kind == "skipped-heavy":
+                if not any(key_ok(o, u) and o["verdict"] == "SKIPPED-heavy" for o in res.recs):
+                    emit(u, "SKIPPED-heavy", u["why"], "plan", 0, 0, 0, [], None, "", "")
+                out(f"[{n}/{total}] SKIPPED-heavy {u['id']}  ({u['why']})")
+            elif kind == "resumed":
+                out(f"[{n}/{total}] resumed {u['id']} ({lv})")
+            elif kind == "runner-absent":
+                emit(u, "SKIP", "runner_not_installed", "runner-absent", 0, 0, 0, [], None, "", "")
+                out(f"[{n}/{total}] SKIP (runner_not_installed: {u['runner']}) {u['id']}")
+            elif kind == "run" and k in tainted:
+                # this unit ran, or was started, while the tree differed from the start identity (F1): a verdict stored under
+                # the old key would be resumed by a rerun on the restored tree and could end PASS-FULL
+                try:
+                    os.unlink(tmp_log(k))
+                except OSError:
+                    pass
+                CACHE_AD.abandon(u)  # CACHE-ADAPTER hook: a tainted window is never stored, never recorded
+                out(f"[{n}/{total}] NOT-RUN {u['id']}  (the tree changed while it ran; no verdict is stored)")
+            elif kind == "run":
+                r = done_res[k]
+                logrel = ""
+                if r["ok"]:
+                    logrel = f"logs/{len(res.recs):06d}.log"
+                    os.replace(tmp_log(k), os.path.join(outdir, logrel))
+                    verdict, reason, source, rc, secs = r["verdict"], r["reason"], r["source"], r["rc"], r["secs"]
+                    leaked, env_names, counts, logsha = r["leaked"], r["env_names"], r["counts"], r["logsha"]
+                    for note in r["notes"]:
+                        out(f"[{n}/{total}] {note}")
+                else:
+                    verdict, reason, source, rc, secs = "ERROR", "pool_worker_failed", "runner-pool", -1, 0
+                    leaked, env_names, counts, logsha = 0, [], None, ""
+                    out(f"[{n}/{total}] note: the pool worker of {u['id']} failed: {r.get('why')}")
+                emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha)
+                CACHE_AD.after_unit(u, verdict, reason, logsha)  # CACHE-ADAPTER hook: parent side, at commit, record only
+                out(
+                    f"[{n}/{total}] {verdict}{f' ({reason})' if reason else ''} {u['id']} {secs}s{f' leaked={leaked}' if leaked else ''}"
                 )
-            if u["runner"] == "go-test" and verdict == "FAIL" and not timed_out:
-                lp = os.path.join(outdir, logrel)
-                complete = not overflow and os.path.getsize(lp) < TAIL_BYTES
-                # G4-1 (review round 4): any vendor/ directory keeps the FAIL (fail-closed, section 11.4.201(4)).
-                vendored = os.path.isdir(os.path.join(ROOT, u["path"], "vendor"))
-                fetch = go_test_needs_network(rc, tail, complete, go_env, vendored)
-                if fetch is not None:
-                    # No section 11.4.69 code names "dependency not in the offline module cache"; the true one is
-                    # network_unreachable_external: Go itself said it had to reach the network (module proxy or
-                    # checksum database), which the runner's GOPROXY=off makes unreachable. A SKIP is never a PASS.
-                    verdict, reason, source, counts = (
-                        "SKIP",
-                        "network_unreachable_external",
-                        "go-test-output",
-                        None,
-                    )
+                if verdict == "TIMEOUT":
                     out(
-                        f"[{n}/{total}] note: go_test_needs_network: {' '.join(fetch) or '(module not named by go)'} (GOPROXY=off by runner policy; prepare the module cache: `go -C {u['path']} mod download`, see the guide) {u['id']}"
+                        f"[{n}/{total}] TIMEOUT: no verdict exists for {u['id']}; it ran {secs} s of its {u['tmo']} s timer and was "
+                        f"stopped (a declared timer is a row of config/{UNIT_TIMEOUTS}; the default is --timeout)"
                     )
-                elif (
-                    vendored
-                    and go_test_needs_network(rc, tail, complete, go_env, False)
-                    is not None
-                ):
-                    out(
-                        f"[{n}/{total}] note: vendor/ present: the runner's GOFLAGS=-mod=readonly does not use vendor/; with "
-                        "vendor/modules.txt the module is in the repository, without it plain `go test` fails with "
-                        f"inconsistent vendoring; not reclassified {u['id']}"
-                    )
-            emit(
-                u,
-                verdict,
-                reason,
-                source,
-                rc,
-                secs,
-                leaked,
-                env_names,
-                counts,
-                logrel,
-                logsha,
+
+        def committable(k):
+            kind = todo[k][0]
+            return kind in ("none", "skipped-heavy", "resumed", "runner-absent") or k in done_res
+
+        def pick_commit():
+            """The ONE unit to commit now: the lowest uncommitted index, and only when its result is in (manifest order)."""
+            k = next_commit
+            return k if k < total and committable(k) and (not stop or k < next_start) else None
+
+        def start_unit(k):
+            u = units[k]
+            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: parent side, key from the inputs BEFORE the unit starts
+            pool.start(
+                k,
+                (u, u["tmo"], tmp_log(k), scratch, extras, gomodcache, gocache, cap_mb << 20),
             )
-            CACHE_AD.after_unit(u, verdict, reason, logsha)  # CACHE-ADAPTER hook: record only, never a result
-            out(
-                f"[{n}/{total}] {verdict}{f' ({reason})' if reason else ''} {u['id']} {secs}s{f' leaked={leaked}' if leaked else ''}"
-            )
-            qid = quick_ident(root, subs0)  # RULE:C02-after-unit
-            if qid != qid0 or ident_unknown(
-                qid
-            ):  # review r4 K5: on a QuickIdent, unknown is None, never "?"
-                id_changed = "after unit {}: {}".format(u["id"], ident_diff(qid0, qid))
-                out(f"IDENTITY CHANGED {id_changed}; no further unit is run")
+            running[k] = u
+
+        while True:
+            # 1. commit, in manifest order, every unit whose result is in; after a stop only what already ran
+            while True:
+                k = pick_commit()
+                if k is None:
+                    break
+                if todo[k][0] != "none":
+                    committing = k
+                    commit(k)
+                    committing = None
+                committed.add(k)
+                while next_commit in committed:
+                    next_commit += 1
+            if next_commit >= total:
+                break
+            if stop and not running:
+                # a stop (identity changed): units that had finished are still committed, in manifest order
+                for k in range(next_commit, next_start):
+                    if k not in committed and committable(k) and todo[k][0] != "none":
+                        commit(k)
+                        committed.add(k)
+                break
+            # 2. dispatch
+            if not stop:
+                if jobs_arg and jobs_arg != "1" and time.time() - last_derive >= REDERIVE_EVERY_S:
+                    hm = measure_host()
+                    dn, _w = derive_workers(hm, _env_int("FULL_SUITE_PER_JOB_KB", DEFAULT_PER_JOB_KB))
+                    limit = dn if jobs_arg == "auto" else min(int(jobs_arg), dn)
+                    pause = pressure(hm)
+                    last_derive = time.time()
+                while next_start < total:
+                    k = next_start
+                    if todo[k][0] != "run":
+                        next_start += 1
+                        continue
+                    serial_now = lanes_of[k] == LANE_SERIAL
+                    if running:
+                        if serial_now or any(lanes_of[j] == LANE_SERIAL for j in running):
+                            break
+                        if len(running) >= limit or pause is not None:
+                            break
+                    if started_any:  # before EVERY start, while other units run too (review r2 of PR 136, F1)
+                        if not check_identity([k], "before"):
+                            if running:  # they run on a moved tree: ended, never recorded
+                                pool.kill_all()
+                                drop_pending(running)
+                                running.clear()
+                            break
+                    start_unit(k)
+                    started_any = True
+                    win.append(k)
+                    next_start += 1
+                    if serial_now:
+                        break
+            # 3. wait for a worker
+            if running:
+                finished = pool.wait(1.0)  # host-limit: constant poll interval in seconds of the scheduler, not a limit
+                for k, r in finished:
+                    done_res[k] = r
+                    running.pop(k, None)
+                if finished:
+                    clean = check_identity(sorted(running), "after")
+                    if clean:
+                        win[:] = sorted(running)  # a unit that still runs was not checked at its end: it stays in the window
+                    else:
+                        pool.kill_all()
+                        drop_pending(running)
+                        running.clear()
+            elif next_start >= total:
+                # nothing running, nothing left to start: whatever is uncommitted cannot become committable
+                for k in range(next_commit, total):
+                    if k not in committed and committable(k) and todo[k][0] != "none":
+                        commit(k)
+                        committed.add(k)
                 break
     except KeyboardInterrupt:
         interrupted = True
+        if pool is not None:
+            pool.kill_all()
+            for k_ in list(running):
+                if tmp_log is not None:
+                    try:
+                        os.unlink(tmp_log(k_))
+                    except OSError:
+                        pass
+        # a unit that FINISHED but waited for the manifest-order commit is a verdict like any other: recorded now, in index
+        # order, so a rerun resumes it (review r1 of PR 136, B3). Units that were still running have no verdict and are
+        # NOT-RUN. (A SIGKILL or crash of the runner itself cannot do this: the rerun then runs those units again.)
+        try:
+            for k in sorted(done_res):
+                if k not in committed and k != committing and commit is not None and todo[k][0] == "run":
+                    commit(k)
+                    committed.add(k)
+        except BaseException as e:  # a second signal here must not lose the summary
+            err(f"WARN: finished results could not all be recorded after the interrupt: {type(e).__name__}")
         out("INTERRUPTED: stopping; the summary below is partial")
+    finally:
+        if pool is not None:
+            pool.kill_all()  # idempotent; an exception anywhere above must not leave workers or their units behind
 
     # ---------------------------------------------------------------- summary
     cats = {v: 0 for v in VERDICTS}
@@ -5938,6 +6583,23 @@ def main(argv):
         v = o["verdict"]
         cats[v] += 1
         kid = ""
+        if v == "SKIP":
+            lp_ = os.path.join(outdir, o["log"])
+            body_ = file_bytes(lp_)
+            txt_ = (
+                body_.decode("utf-8", errors="replace")
+                if body_ is not None
+                and hashlib.sha256(body_).hexdigest() == o["log_sha256"]
+                else None
+            )
+            mem_, why_ = topo_classify(u, o["reason"], txt_, topo_rows)
+            if mem_ and not flip:
+                for m_ in mem_:
+                    topo_ok.setdefault(m_, []).append(u["id"])
+            else:
+                topo_bad.append(
+                    f"{u['id']}: " + (why_ or "the unit's records disagree (nondeterministic)")
+                )
         if v in BAD:
             lp = os.path.join(outdir, o["log"])
             body = file_bytes(lp)
@@ -6004,6 +6666,20 @@ def main(argv):
     )
     summ.append(f"leaked processes killed after their unit: {leaks}")
     summ.append(topo_line)
+    # Topology map (section 11.4.135): the gap lines are printed in EVERY run, mapped or not, so the release
+    # changelog can enumerate them; a mapped row whose unit ran and no longer skipped is STALE (listed, not fatal).
+    run_paths = {u["path"] for u in units if u["run"]}
+    stale_rows = sorted(p_ for p_ in topo_rows if p_ in run_paths and p_ not in topo_ok)
+    summ.append(
+        f"topology map: {topo_map} ({topo_state}) sha256={topo_sha}; mapped SKIP member(s)={len(topo_ok)} unmapped SKIP unit(s)={len(topo_bad)} stale row(s)={len(stale_rows)}"
+    )
+    for p_ in sorted(topo_ok):
+        r_, ev_, ti_ = topo_rows[p_]
+        summ.append(f"TOPOLOGY-SKIP  {p_}  reason={r_}  item={ti_}  evidence: {ev_}")
+    for b_ in topo_bad:
+        summ.append("UNMAPPED-SKIP  " + b_)
+    for p_ in stale_rows:
+        summ.append(f"STALE topology row (the unit ran and did not skip; remove or re-verify the row): {p_}")
     for g in gaps:
         summ.append("TOPOLOGY GAP (allowed): " + g)
     summ.append(f"identity of the code that ran: {ident}")
@@ -6080,7 +6756,8 @@ def main(argv):
             f"RESULT: PARTIAL-DEFAULT-SET ({cats['SKIPPED-heavy']} heavy unit(s) NOT run; {tail}){nf}; run with --include-heavy"
         )
         return 5
-    if cats["SKIP"]:
+    topo_gaps = bool(cats["SKIP"]) and not topo_bad and bool(topo_ok)
+    if cats["SKIP"] and not topo_gaps:
         out(
             f"RESULT: PARTIAL-SKIPS ({cats['SKIP']} unit(s) SKIPPED, listed in summary.txt; {tail}){nf}"
         )
@@ -6095,9 +6772,23 @@ def main(argv):
         return 11
     if known_n:
         out(
-            f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, none skipped; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}"
+            f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, {'none skipped' if not topo_gaps else str(len(topo_ok)) + ' mapped topology gap(s) skipped'}; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}"
         )
         return 7
+    if topo_gaps:
+        # Only the committed map is the reviewed one; any other file named by --topology-map is labelled external, so the
+        # release record (which reads this very wording) refuses it (review F1).
+        map_word = (
+            "reviewed"
+            if os.path.realpath(topo_map)
+            == os.path.realpath(os.path.join(root, "config", "full_suite_topology_skips.tsv"))
+            else "external"
+        )
+        map_note = "" if map_word == "reviewed" else " (NOT the committed reviewed one)"
+        out(
+            f"RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (every unit run; {cats['SKIP']} SKIP unit(s), all {len(topo_ok)} skipped member(s) on the {map_word} topology map{map_note} {topo_map} sha256={topo_sha}, each with the reported reason; {len(topo_ok)} mapped topology gap(s) listed as TOPOLOGY-SKIP lines; no unexplained FAIL/TIMEOUT/ERROR; {tail})"
+        )
+        return 13
     out(
         f"RESULT: PASS-FULL (every unit run, none skipped, no unexplained FAIL/TIMEOUT/ERROR; {tail})"
     )
