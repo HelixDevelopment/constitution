@@ -1598,6 +1598,7 @@ tests/test_run_full_suite_own_unit.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_parallel.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_parallel_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_preflight.sh	sh	entry	default	bash	-	auto
+tests/test_run_full_suite_topology_gaps.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_unit_timeouts.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_unit_timeouts_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_sweep_covenant_dedup.sh	sh	entry	default	bash	-	auto

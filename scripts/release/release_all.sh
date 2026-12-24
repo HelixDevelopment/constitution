@@ -465,11 +465,74 @@ retest_pt_args() { # BEFORE the retest launch: RETEST_PT = the runner arguments 
         RETEST_PT_NOTE=",\"passthrough_file\":\"$(basename "$HELIX_RETEST_ENV_PASSTHROUGH" | tr -cd 'A-Za-z0-9._-')\",\"passthrough_sha256\":\"$h\""
     fi
 }
+TOPO_MAP_REL="config/full_suite_topology_skips.tsv"
+# gaps_log_vs_committed_map LOG PREFIX: a PASS-FULL-WITH-TOPOLOGY-GAPS log is recordable only when it was produced against the
+# COMMITTED reviewed map (review F1, PR 133). A runner given another map (--topology-map) or an edited uncommitted one prints the
+# same verdict word, so the log is bound here to the map at HEAD: exactly one `topology map:` line naming the default path, its
+# sha256 equal to the hash of HEAD's file bytes (also the one in the RESULT line), unmapped=0, mapped=the TOPOLOGY-SKIP count, and
+# every TOPOLOGY-SKIP path+reason a committed row. Dies (exit 1) naming the first failure; prints nothing on success.
+gaps_log_vs_committed_map() {
+    local log="$1" pfx="$2" n_map mline want_sha line_sha res_sha line_unm line_mapped n_skip bad_rows
+    local committed_rows log_rows
+    git -C "$PROJECT_ROOT" cat-file -e "HEAD:$TOPO_MAP_REL" 2>/dev/null \
+        || die 1 "$pfx: HEAD carries no committed $TOPO_MAP_REL, so the gaps verdict has no reviewed map to be checked against"
+    want_sha="$(git -C "$PROJECT_ROOT" show "HEAD:$TOPO_MAP_REL" | sha256sum | cut -c1-16)"
+    n_map="$(grep -c '^topology map: ' "$log")"
+    [ "$n_map" = 1 ] || die 1 "$pfx: the log holds $n_map 'topology map:' line(s); exactly one is required to bind the gaps verdict to a map"
+    mline="$(grep '^topology map: ' "$log" | head -1)"
+    case "$mline" in
+        "topology map: $TOPO_MAP_REL ("*|"topology map: /"*"/$TOPO_MAP_REL ("*) : ;;   # the runner prints the path it was given: the root-relative default or its absolute form
+        *) die 1 "$pfx: the run used a map other than the committed $TOPO_MAP_REL ($mline); only the committed reviewed map may back a recorded retest" ;;
+    esac
+    line_sha="$(printf '%s' "$mline" | sed -n 's/.*) sha256=\([0-9a-f]\{16\}\); mapped SKIP member(s)=.*/\1/p')"
+    line_mapped="$(printf '%s' "$mline" | sed -n 's/.*; mapped SKIP member(s)=\([0-9][0-9]*\) unmapped SKIP unit(s)=.*/\1/p')"
+    line_unm="$(printf '%s' "$mline" | sed -n 's/.* unmapped SKIP unit(s)=\([0-9][0-9]*\) stale row(s)=.*/\1/p')"
+    [ -n "$line_sha" ] && [ -n "$line_mapped" ] && [ -n "$line_unm" ] \
+        || die 1 "$pfx: the 'topology map:' line is not in the runner's shape: $mline"
+    [ "$line_sha" = "$want_sha" ] \
+        || die 1 "$pfx: the run's topology map hash $line_sha is not the committed $TOPO_MAP_REL hash $want_sha"
+    res_sha="$(grep -E '^RESULT:' "$log" | tail -1 | sed -n "s#.* [^ ]*$TOPO_MAP_REL sha256=\([0-9a-f]\{16\}\),.*#\1#p")"
+    [ "$res_sha" = "$want_sha" ] \
+        || die 1 "$pfx: the RESULT line names map hash '${res_sha:-<none>}', not the committed $want_sha"
+    [ "$line_unm" = 0 ] || die 1 "$pfx: the map line reports $line_unm unmapped SKIP unit(s)"
+    n_skip="$(grep -c '^TOPOLOGY-SKIP  ' "$log")"
+    [ "$line_mapped" = "$n_skip" ] \
+        || die 1 "$pfx: the map line reports $line_mapped mapped SKIP member(s) but the log lists $n_skip TOPOLOGY-SKIP line(s)"
+    committed_rows="$(git -C "$PROJECT_ROOT" show "HEAD:$TOPO_MAP_REL" | awk -F'\t' '!/^#/ && NF >= 4 { print $1 "\t" $2 }' | sort -u)"
+    log_rows="$(grep '^TOPOLOGY-SKIP  ' "$log" | while IFS= read -r line; do
+        p_="${line#TOPOLOGY-SKIP  }"; p_="${p_%%  *}"
+        r_="${line#*  reason=}"; r_="${r_%%  *}"
+        printf '%s\t%s\n' "$p_" "$r_"
+    done | sort -u)"
+    bad_rows="$(comm -23 <(printf '%s\n' "$log_rows") <(printf '%s\n' "$committed_rows") | tr '\t' ' ' | head -5)"
+    [ -z "$bad_rows" ] || die 1 "$pfx: TOPOLOGY-SKIP member(s) that are not a committed row (path reason): $(printf '%s' "$bad_rows" | tr '\n' ';')"
+}
+record_retest_gaps_inline() { # LOG: the --with-retest run ended with exit 13; record it as rc 13 with its gap list, or die
+    local log="$1" verdict claimed n
+    verdict="$(grep -E '^RESULT:' "$log" | tail -1)"
+    case "$verdict" in
+        'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS ('*) : ;;
+        *) die 1 "--with-retest: the runner exited 13 but its RESULT line is not PASS-FULL-WITH-TOPOLOGY-GAPS: ${verdict:-<none>}" ;;
+    esac
+    claimed="$(printf '%s' "$verdict" | sed -n 's/.* all \([0-9][0-9]*\) skipped member(s) on the reviewed topology map .*/\1/p')"
+    n="$(grep -c '^TOPOLOGY-SKIP  ' "$log")"
+    case "$claimed" in ''|*[!0-9]*) die 1 "--with-retest: the gaps verdict does not state its gap count (or names an external map)" ;; esac
+    { [ "$claimed" -ge 1 ] && [ "$claimed" = "$n" ]; } || die 1 "--with-retest: the verdict claims $claimed gap(s) but the log lists $n TOPOLOGY-SKIP line(s)"
+    ! grep -q '^UNMAPPED-SKIP  ' "$log" || die 1 "--with-retest: the log lists an UNMAPPED-SKIP unit, so the gaps verdict cannot stand"
+    gaps_log_vs_committed_map "$log" "--with-retest"
+    mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
+    printf '{"commit":"%s","rc":13,"at":"%s","suite":"run_full_suite.sh --include-heavy","verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":%s%s}\n' \
+        "$(head_commit)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$n" "${RETEST_PT_NOTE:-}" >"$RETEST_EVIDENCE" \
+        || die 1 "cannot write retest evidence $RETEST_EVIDENCE"
+    grep '^TOPOLOGY-SKIP  ' "$log" >"$RELEASE_EVIDENCE_DIR/retest-topology-gaps.txt" || die 1 "cannot write the gap list"
+    say "recorded §11.4.40 retest evidence with $n topology gap(s): ${RETEST_EVIDENCE#$PROJECT_ROOT/}; the release changelog MUST enumerate them (render_release_entry.py --gaps)"
+}
 record_retest_pass() { # called ONLY after run_full_suite.sh --include-heavy exited 0; RETEST_PT_NOTE was set by retest_pt_args before the launch
     mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
     printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy"%s}\n' \
         "$(head_commit)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${RETEST_PT_NOTE:-}" >"$RETEST_EVIDENCE" \
         || die 1 "cannot write retest evidence $RETEST_EVIDENCE"
+    rm -f "$RELEASE_EVIDENCE_DIR/retest-topology-gaps.txt"   # a stale gap list must never sit beside a clean PASS-FULL (review F5)
     say "recorded §11.4.40 retest evidence: ${RETEST_EVIDENCE#$PROJECT_ROOT/} (commit $(head_commit))"
 }
 
@@ -531,8 +594,25 @@ evidence_half_retest() {
         say "§11.4.40 retest evidence is unreadable or EMPTY: ${RETEST_EVIDENCE#$PROJECT_ROOT/}"
         return 1
     fi
-    if ! grep -q '"rc":0[,}]' "$RETEST_EVIDENCE" 2>/dev/null; then
-        say "§11.4.40 retest evidence does not record rc 0: ${RETEST_EVIDENCE#$PROJECT_ROOT/}"
+    RETEST_GAPS=0
+    if grep -q '"rc":0[,}]' "$RETEST_EVIDENCE" 2>/dev/null; then
+        :
+    elif grep -q '"rc":13,' "$RETEST_EVIDENCE" 2>/dev/null \
+        && grep -q '"verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":[1-9][0-9]*[,}]' "$RETEST_EVIDENCE" 2>/dev/null; then
+        # The runner's exit code 13 IS the gaps verdict (review F3): accepted only with that verdict, a positive gap count and a
+        # gap list whose TOPOLOGY-SKIP count equals it. Any other rc 13 (no verdict word, count 0) falls through to the refusal.
+        local gcount gfile gn
+        gcount="$(sed -n 's/.*"topology_gaps":\([0-9][0-9]*\)[,}].*/\1/p' "$RETEST_EVIDENCE" | head -1)"
+        gfile="$RELEASE_EVIDENCE_DIR/retest-topology-gaps.txt"
+        gn="$(grep -c '^TOPOLOGY-SKIP  ' "$gfile" 2>/dev/null)"
+        if [ -z "$gcount" ] || [ "${gn:-0}" != "$gcount" ]; then
+            say "§11.4.40 retest evidence records $gcount topology gap(s) but ${gfile#$PROJECT_ROOT/} lists ${gn:-0}"
+            return 1
+        fi
+        RETEST_GAPS=1; RETEST_GAPS_COUNT="$gcount"
+        say "§11.4.40 retest: PASS-FULL-WITH-TOPOLOGY-GAPS — $gcount member(s) were NOT run on the retest host (honest gaps, §11.4.118); list ${gfile#$PROJECT_ROOT/}"
+    else
+        say "§11.4.40 retest evidence does not record rc 0 (or rc 13 with the topology-gaps verdict): ${RETEST_EVIDENCE#$PROJECT_ROOT/}"
         return 1
     fi
     c="$(evidence_commit "$RETEST_EVIDENCE" commit)"
@@ -547,6 +627,17 @@ evidence_half_retest() {
         return 1
     fi
     RETEST_COMMIT_OK="$c"
+    return 0
+}
+retest_gaps_changelog_ok() { # the first changelog section (the tag's entry at gate time) must list exactly the recorded gap set
+    local r="$PROJECT_ROOT/scripts/release/render_release_entry.py" why
+    if [ ! -f "$r" ]; then
+        say "§11.4.40 retest has topology gaps but ${r#$PROJECT_ROOT/} is missing, so the changelog cannot be checked"; return 1
+    fi
+    if ! why="$(python3 -I "$r" --check-changelog-gaps "$RELEASE_EVIDENCE_DIR/retest-topology-gaps.txt" "$PROJECT_ROOT/$CHANGELOG_REL" 2>&1)"; then
+        say "§11.4.40 retest has ${RETEST_GAPS_COUNT:-?} topology gap(s) and the changelog does not enumerate them: $(printf '%s' "$why" | tail -1)"
+        return 1
+    fi
     return 0
 }
 evidence_half_qa() {
@@ -575,6 +666,10 @@ require_full_release_evidence() {
     local missing=0
     # --- half 1: §11.4.40 the complete suite passed on a commit we still carry ---
     evidence_half_retest || missing=1
+    # a gaps retest is released only with a changelog entry that lists EVERY recorded gap (review F3; §11.4.135, §11.4.118)
+    if [ "$missing" -eq 0 ] && [ "${RETEST_GAPS:-0}" -eq 1 ]; then
+        retest_gaps_changelog_ok || missing=1
+    fi
     # --- half 2: §11.4.185 a human confirmed a build end-to-end ---
     evidence_half_qa || missing=1
     [ "$missing" -eq 0 ] && return 0
@@ -661,6 +756,10 @@ require_qa_after_tag_seams() { # called in VALIDATE, after the readiness trio ha
         dig="not applicable (a consumer root with no digest pack and no propagation engine)"
     fi
     evidence_half_retest || missing=1
+    # the gaps changelog is gated in this mode too: at VALIDATE time the first section is still the tag's own entry (PR 133 round 2, B1)
+    if [ "$missing" -eq 0 ] && [ "${RETEST_GAPS:-0}" -eq 1 ]; then
+        retest_gaps_changelog_ok || missing=1
+    fi
     huge_blocker_register || missing=1
     # An earlier production tag that was cut with its manual QA pending and was never confirmed blocks the next one:
     # the relaxation is one deferred confirmation at a time, never an unbounded chain (§11.4.185, §11.4.290).
@@ -790,8 +889,13 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
     # RETEST_RESULTS of scripts/full_suite/run_full_suite.py (tests/release/test_release_all.sh section Q checks
     # this word against that table). Every RESULT line of the runner carries "exit-code-only-PASS=" in its tail, so
     # a substring test for PASS accepted FAIL, PARTIAL-* and PASS-FULL-WITH-KNOWN too (CON-2022 review F1).
+    # PASS-FULL-WITH-TOPOLOGY-GAPS (operator decision 2026-12-24, option D) is the one other recordable word: every SKIP
+    # unit was a member of the reviewed topology map. It is accepted only with its gap list (checked below) and the
+    # record names the gaps, so the release changelog can enumerate them (section 11.4.135 / 11.4.118).
+    log_gaps=""
     case "$log_verdict" in
         'RESULT: PASS-FULL ('*) : ;;
+        'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS ('*) log_gaps=yes ;;
         "") die 1 "--record-retest-evidence: the log has no RESULT: line, so it proves nothing (file: $RECORD_EVIDENCE_FROM)" ;;
         *) die 1 "--record-retest-evidence: the log's verdict is not a full retest (RESULT: PASS-FULL): $log_verdict" ;;
     esac
@@ -809,6 +913,21 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
         *"; ${log_ident})") : ;;
         *) die 1 "--record-retest-evidence: the verdict line does not end with the identity of the run in this log ($log_ident); the verdict and the identity are not from the same run" ;;
     esac
+    topo_n=0
+    if [ -n "$log_gaps" ]; then
+        # The verdict line says how many gaps it counted ("... all N skipped member(s) on the reviewed topology map");
+        # the log must carry exactly that many TOPOLOGY-SKIP lines, no UNMAPPED-SKIP line, and the map line, so a
+        # verdict word pasted over a log with a different gap set is refused.
+        claimed="$(printf '%s' "$log_verdict" | sed -n 's/.* all \([0-9][0-9]*\) skipped member(s) on the reviewed topology map .*/\1/p')"
+        topo_n="$(grep -c '^TOPOLOGY-SKIP  ' "$RECORD_EVIDENCE_FROM")"
+        case "$claimed" in ''|*[!0-9]*) die 1 "--record-retest-evidence: the PASS-FULL-WITH-TOPOLOGY-GAPS line does not state its gap count" ;; esac
+        [ "$claimed" -ge 1 ] && [ "$claimed" = "$topo_n" ] \
+            || die 1 "--record-retest-evidence: the verdict claims $claimed topology gap(s) but the log lists $topo_n TOPOLOGY-SKIP line(s)"
+        ! grep -q '^UNMAPPED-SKIP  ' "$RECORD_EVIDENCE_FROM" \
+            || die 1 "--record-retest-evidence: the log lists an UNMAPPED-SKIP unit, so the gaps verdict cannot stand"
+        # review F1: the verdict must rest on the COMMITTED reviewed map, not on any map the runner was handed.
+        gaps_log_vs_committed_map "$RECORD_EVIDENCE_FROM" "--record-retest-evidence"
+    fi
     grep -Eq '^full-suite runner .* mode=full( |$)' "$RECORD_EVIDENCE_FROM" \
         || die 1 "--record-retest-evidence: the log does not show a full-mode run (no 'full-suite runner ... mode=full' line); a default-set run did not execute the heavy units, so it is not a section 11.4.40 retest"
     [ -n "$log_head" ] || die 1 "--record-retest-evidence: the log does not record the commit it ran against (no well-formed 'identity: head=' line), so it cannot be tied to a tree"
@@ -831,11 +950,27 @@ if [ -n "$RECORD_EVIDENCE_FROM" ]; then
         die 1 "--record-retest-evidence: the working tree is dirty; a retest of a clean commit cannot vouch for uncommitted changes"
     fi
     mkdir -p "$RELEASE_EVIDENCE_DIR" || die 1 "cannot create $RELEASE_EVIDENCE_DIR"
-    printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy","log":"%s"}\n' \
-        "$now_head" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RECORD_EVIDENCE_FROM" >"$RETEST_EVIDENCE" \
-        || die 1 "cannot write $RETEST_EVIDENCE"
+    TOPO_GAPS_FILE="$RELEASE_EVIDENCE_DIR/retest-topology-gaps.txt"
+    if [ -n "$log_gaps" ]; then
+        printf '{"commit":"%s","rc":13,"at":"%s","suite":"run_full_suite.sh --include-heavy","verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":%s,"log":"%s"}\n' \
+            "$now_head" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$topo_n" "$RECORD_EVIDENCE_FROM" >"$RETEST_EVIDENCE" \
+            || die 1 "cannot write $RETEST_EVIDENCE"
+        grep '^TOPOLOGY-SKIP  ' "$RECORD_EVIDENCE_FROM" >"$TOPO_GAPS_FILE" \
+            || die 1 "cannot write $TOPO_GAPS_FILE"
+    else
+        printf '{"commit":"%s","rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy","log":"%s"}\n' \
+            "$now_head" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$RECORD_EVIDENCE_FROM" >"$RETEST_EVIDENCE" \
+            || die 1 "cannot write $RETEST_EVIDENCE"
+        rm -f "$TOPO_GAPS_FILE"   # a stale gap list from an earlier record must never sit beside a clean PASS-FULL
+    fi
     printf 'recorded §11.4.40 retest evidence from a real PASS log:\n  %s\n  names commit %s\n' \
         "${RETEST_EVIDENCE#$PROJECT_ROOT/}" "$now_head"
+    if [ -n "$log_gaps" ]; then
+        printf 'VERDICT: PASS-FULL-WITH-TOPOLOGY-GAPS — %s member(s) were NOT run on this host (honest topology gaps, section 11.4.118).\n' "$topo_n"
+        printf 'The release changelog MUST enumerate them (render_release_entry.py --gaps FILE refuses a retest_statement that does not, and the tagging gate refuses a changelog that omits one); list:\n  %s\n' \
+            "${TOPO_GAPS_FILE#$PROJECT_ROOT/}"
+        sed 's/^/  /' "$TOPO_GAPS_FILE"
+    fi
     printf 'NOTE: a FULL label still additionally requires the HUMAN §11.4.185 record —\n  %s\n' \
         "${QA_EVIDENCE#$PROJECT_ROOT/}"
     exit 0
@@ -1981,9 +2116,14 @@ else
             # HELIX_RETEST_ENV_PASSTHROUGH names an OUT-OF-TREE passthrough file (see config/full_suite_env_passthrough.tsv); when set it
             # is handed to the runner as --env-passthrough. Unset: the runner's own default file is used (CON-PENDING-OPERATOR-DECISIONS-1223).
             retest_pt_args
-            if bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy "${RETEST_PT[@]}" >"$RUN_TMP"/val_retest.log 2>&1; then
+            bash "$PROJECT_ROOT/scripts/run_full_suite.sh" --include-heavy "${RETEST_PT[@]}" >"$RUN_TMP"/val_retest.log 2>&1; retest_rc=$?
+            if [ "$retest_rc" -eq 0 ]; then
                 say "full retest: ok"
                 record_retest_pass
+            elif [ "$retest_rc" -eq 13 ]; then
+                # review F5: the runner's exit 13 is PASS-FULL-WITH-TOPOLOGY-GAPS; recorded only after the same map checks as --record-retest-evidence
+                say "full retest: PASS-FULL-WITH-TOPOLOGY-GAPS (exit 13)"
+                record_retest_gaps_inline "$RUN_TMP"/val_retest.log
             else
                 say "full retest: FAILED"; tail -5 "$RUN_TMP"/val_retest.log 2>/dev/null | sed 's/^/      /'; validate_fail=1
             fi

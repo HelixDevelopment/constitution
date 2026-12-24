@@ -1,11 +1,35 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Parallel retest pool, review round 2 of PR 136 (not a release; Roadmap-Item CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)
+
+- **`scripts/full_suite/run_full_suite.py` (F1):** when an identity check fails, every unit of the window (started since the last clean check, still running, or about to start) is marked tainted: no verdict is stored for it, the summary shows it NOT-RUN, so a rerun with the same `--out` on the restored tree cannot resume a PASS from the moved tree. The identity is now checked before EVERY unit start (units running or not); on a failed start check the running units are ended. A clean check keeps the still-running units in the window.
+- **Tests:** `tests/test_run_full_suite_parallel.sh` gains N1 (change while three units run) and START-AFTER (a unit that would start after the change, while another runs), both RED on the round-1 engine (START-AFTER rerun was PASS-FULL), and a second held-back result in the interrupt case; mutants PL26 to PL29 added, PL19 re-anchored.
+- **Merge:** main b585d6f0 merged (conflicts in this file, the timer table, the guide and the script doc: both sides kept); guide revision 47, script doc revision 8.
+- Not done: the interrupt-layer survivors RE, RF, RG (each removes one of two overlapping layers) have no test; two TERMs 0.2 s apart still end with a traceback after the results are recorded.
+
 #### Parallel retest pool, review round 1 of PR 136 (not a release; Roadmap-Item CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)
 
 - **`scripts/full_suite/run_full_suite.py`:** `--jobs auto|N` starts the units of the `parallel` lane (`config/full_suite_parallel_lanes.tsv`) in forked workers; everything else runs alone. Round 1 fixes: the identity read at the start of the loop is compared with the start identity (a moved tree no longer passes as a baseline, serial mode included); finished units are recorded when the runner is interrupted; the parent reaps the unit of a dead worker and workers are ended in a `finally`; workers ignore SIGINT and block signals during their own cleanup.
 - **Lane table:** evidence cells now say what the scan found (git only in the unit's own scratch repository); eight units seeded `parallel` by the scan move to `serial` (one writes into the repository, seven are timing-sensitive or measure the host area); two slow-unit timers raised above the siblings they cite.
 - **Tests:** `tests/test_run_full_suite_parallel.sh` (84 checks); eight stale mutation rows were re-anchored (M6 M29 I1 RW2 RW3, UT8 UT12 UT15) and nine pool mutants added (PL17-PL25; eight killed, PL18 is a measured equivalent that survives because the finally kill_all covers it); `tests/test_run_full_suite.sh` 1269/0. Not run here: the full mutation tables, a real retest (no speed-up is claimed).
 - **Docs:** `docs/guides/full_suite_runner_guide.md` revision 45, `docs/scripts/run_full_suite.md` revision 7 (`--jobs`).
+
+#### PR 133 round 2 fixes — gaps changelog gated in `--qa-after-tag`, census regenerated, two survivors killed (not a release; Roadmap-Item CON-PENDING-TOPOLOGY; PROVISIONAL, independent re-review owed)
+
+- **B1 (`scripts/release/release_all.sh`):** `require_qa_after_tag_seams` now calls `retest_gaps_changelog_ok` when the retest record is a gaps record, so `--production --qa-after-tag` refuses a changelog that omits a gap (before: it tagged). Test and mutant in `tests/release/test_release_tag_before_qa.sh` (section 23, 309 checks).
+- **B2:** `tests/release/evidence_read_census.tsv` and `evidence_structure_expected_red.txt` regenerated; the engine FAIL-row count is 83 (69 on base + 14 raw evidence reads in the new gaps functions, owed to the pass-1b rewire onto `lib/evidence.sh`); `test_evidence_census.sh` 58/0, `test_evidence_structure.sh` 11/0.
+- **N2, N5:** `test_render_release_entry.sh` G3b (older section carrying the exact list does not satisfy the first section) with its mutant; `test_run_full_suite_topology_gaps.sh` N5 (a unit log altered by a later unit of the same fresh run is refused, exit 6) with its mutant; the two wrong "equivalent mutant" comments corrected.
+- **FU5:** the manual lists the exits that print "not a section 11.4.40 full retest" correctly (4, 5, 6, 8, 10, 11).
+- **Round 4 (R3-1):** CHANGELOG.html and CHANGELOG.pdf regenerated after the last CHANGELOG.md edit; the `--qa-after-tag` row of `docs/scripts/release_all.md` repaired.
+- **Owed (not done):** `scripts/release/lib/evidence.sh` accepts only `rc 0` in its generic retest validator (a rc-13 record is refused there, the safe direction; widening it needs its own review); no hash of the gap file is recorded in the retest record (FU4).
+
+#### PR 133 review fixes — topology gaps recorded against the committed map (not a release; Roadmap-Item CON-PENDING-TOPOLOGY; PROVISIONAL, independent re-review owed)
+
+- **`scripts/release/release_all.sh` (F1, F3, F5):** `--record-retest-evidence` binds a `PASS-FULL-WITH-TOPOLOGY-GAPS` log to the COMMITTED `config/full_suite_topology_skips.tsv` (one `topology map:` line, its sha256 equal to the hash of HEAD's file and to the RESULT line's, unmapped=0, mapped = TOPOLOGY-SKIP count, every gap a committed path+reason row) and writes `"rc":13`; `evidence_half_retest` accepts rc 13 only with that verdict and a gap list of the stated count and prints the count; the tagging gate refuses a changelog whose first section omits a recorded gap; the inline `--with-retest` path accepts exit 13 under the same checks and clears a stale gap list after a clean exit 0.
+- **`scripts/full_suite/run_full_suite.py` (F1, F6, F7):** the verdict says "reviewed" only for the root's default map (an external map is worded as external, which the release refuses); a run_all.sh unit's `run_all: N skipped` count must equal the named members; a map row whose file does not exist stops the run (exit 2).
+- **`scripts/release/render_release_entry.py` (F2):** the listed gaps are compared as a SET (count and members) with the recorded list (`--gaps`, `--check-changelog-gaps`).
+- **Tests (F4):** the runner suite gains C11-C20 and mutants M5-M13 (E3-E7 killed; E1, E2, E8 are equivalent behind the flip-also-fails and results-integrity guards, reasoning in the test); `test_release_all.sh` gains the map checks, an rc-13 gate battery and the inline path with mutants; `test_render_release_entry.sh` the set comparison.
+- **Docs (F8-F10):** placeholder tracked id stays a placeholder (map header); owed T119 noted on the `test_token_stability_red.sh` row; guide exit-13 wording and precedence fixed; `scripts/run_full_suite.sh` header lists 12 before 13.
 
 #### Review speed rules — operator decisions P3 and P4 of 2026-12-24 (not a release; Roadmap-Item CON-PENDING-SPEED-RULES; PROVISIONAL, independent review owed)
 

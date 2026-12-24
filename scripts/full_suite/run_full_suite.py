@@ -1747,7 +1747,9 @@ VERDICTS = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR", "SKIPPED-heavy", "NOT-RU
 # main() returns after printing it and its class for a release entry: retest = a section 11.4.40 retest only when
 # the run had --include-heavy; fail; gap = a run that is not a full retest; gap-not-run = nothing was run. It is the
 # ONE source of the verdict words scripts/release/render_release_entry.py accepts (B-M1 of the v73.4 dry run, read
-# there with ast.literal_eval, never imported); tests/release/test_render_release_entry.sh checks it against the
+# there with ast.literal_eval, never imported); class retest-gaps = a full retest in which every SKIP unit is an
+# enumerated, reviewed topology gap of config/full_suite_topology_skips.tsv (section 11.4.135 topology map, 11.4.118
+# honest gaps; NOT a waiver, 11.4.271); tests/release/test_render_release_entry.sh checks it against the
 # RESULT lines and return codes of main(). Exit 2 (usage, configuration, results integrity, lock) has no word.
 RETEST_RESULTS = (
     ("PASS-FULL", 0, "retest"),
@@ -1761,6 +1763,7 @@ RETEST_RESULTS = (
     ("REFUSED-TOPOLOGY", 9, "gap-not-run"),
     ("PARTIAL-DIRTY-TREE", 10, "gap"),
     ("PARTIAL-EXCLUSIONS-UNACCEPTED", 11, "gap"),
+    ("PASS-FULL-WITH-TOPOLOGY-GAPS", 13, "retest-gaps"),
 )
 EXECUTED = ("PASS", "FAIL", "SKIP", "TIMEOUT", "ERROR")
 BAD = ("FAIL", "TIMEOUT", "ERROR")
@@ -5627,6 +5630,102 @@ def match_known(known, path, reason, logtext):
     return ""
 
 
+# ----------------------------------------------------------------------------- topology map (section 11.4.135)
+# config/full_suite_topology_skips.tsv: the reviewed list of members that honestly SKIP on a host that lacks the
+# consumer layout they test. A run whose every SKIP unit is on the list, with the reason the unit really reported,
+# ends PASS-FULL-WITH-TOPOLOGY-GAPS (every other PASS-FULL condition unchanged); one SKIP unit that is not on the
+# list, or is on it with another reason, keeps the run at PARTIAL-SKIPS. It is not a waiver (section 11.4.271): it
+# has no expiry and no authoriser; it states a fact about the topology, and the gaps are printed in every run.
+# Reason codes: the closed set of section 11.4.69 (the file's own header names it); no code is invented here.
+TOPO_REASONS = (
+    "geo_restricted",
+    "operator_attended",
+    "hardware_not_present",
+    "topology_unsupported",
+    "network_unreachable_external",
+    "feature_disabled_by_config",
+    "artifact_not_yet_built",
+)
+TOPO_MEMBER_RE = re.compile(r"^SKIP (\S+)[ \t]*$", re.M)
+TOPO_COUNT_RE = re.compile(r"^run_all: ([0-9]+) skipped\b", re.M)
+
+
+def load_topology(path, root):
+    """{member path: (reason, evidence, tracked_id)}, state text. An absent file is an EMPTY map (nothing is
+    excused), never a refusal; a malformed row is Fatal 2 (a silently ignored row would excuse nothing while looking
+    like it did). A row for a file that does not exist under the root is Fatal 2 too: it can never match a unit, so it
+    would sit in the map as a promise nobody checks (review F7)."""
+    rows = {}
+    if not os.path.isfile(path):
+        return rows, "absent"
+    try:
+        lines = gov_lines(path)
+    except GovLineError as e:
+        raise Fatal(2, f"topology map: {e}")
+    for n, line in lines:
+        if not line or line.startswith("#"):
+            continue
+        c = line.split("\t")
+        if len(c) != 4 or not all(x.strip() for x in c):
+            raise Fatal(
+                2,
+                f"topology map {path} line {n}: want 4 non-empty TAB columns path, reason, evidence, tracked_id",
+            )
+        p_, reason, evid, tid = c
+        if p_.startswith("/") or ".." in p_.split("/") or p_ != p_.strip():
+            raise Fatal(2, f"topology map {path} line {n}: path must be repository-relative, with no `..`")
+        if not os.path.isfile(os.path.join(root, p_)):
+            raise Fatal(2, f"topology map {path} line {n}: path {p_!r} does not exist under the root {root}")
+        if reason not in TOPO_REASONS:
+            raise Fatal(
+                2,
+                f"topology map {path} line {n}: reason {reason!r} is not in the closed section 11.4.69 set ({', '.join(TOPO_REASONS)})",
+            )
+        if p_ in rows:
+            raise Fatal(2, f"topology map {path} line {n}: duplicate path {p_}")
+        rows[p_] = (reason, evid, tid)
+    return rows, f"{len(rows)} row(s)"
+
+
+def topo_classify(u, reason, body, rows):
+    """For one SKIP unit: (mapped member paths, "") when every skip it reports is on the map, else ([], why).
+    A run_all.sh style unit names its skipped members on `SKIP <file>` lines; each must have a row (the member's own
+    unit, run alone, is classified by its own reason). Any other unit needs a row for its own path, with the reason
+    the unit reported. Missing log text is never read as mapped."""
+    path = u["path"]
+    if body is None:
+        return [], "log missing or does not match its recorded sha256"
+    names = TOPO_MEMBER_RE.findall(body) if path.endswith("run_all.sh") else []
+    if names:
+        # The unit's own count line must agree with the names found: a `SKIP file` line glued to unterminated output
+        # is missed by the name scan, and a member that prints a fake `SKIP file` line adds a name (review F6).
+        cm_ = TOPO_COUNT_RE.findall(body)
+        if len(cm_) != 1 or int(cm_[0]) != len(names):
+            return [], (
+                f"skip count mismatch: {len(names)} `SKIP <file>` name(s) in the log, "
+                f"`run_all: N skipped` line(s) say {', '.join(cm_) or 'none'}"
+            )
+        d = os.path.dirname(path)
+        mem, bad = [], []
+        for nm in names:
+            mp = os.path.join(d, nm) if d else nm
+            if "/" in nm or not nm.endswith(".sh"):
+                bad.append(nm)
+            elif mp in rows:
+                mem.append(mp)
+            else:
+                bad.append(mp)
+        if bad:
+            return [], "skipped member(s) not on the map: " + ", ".join(sorted(set(bad)))
+        return sorted(set(mem)), ""
+    row = rows.get(path)
+    if row is None:
+        return [], "not on the map"
+    if row[0] != reason:
+        return [], f"reported reason {reason!r} but the map row says {row[0]!r}"
+    return [path], ""
+
+
 def check_known_open(known, db):
     """--check-known-open: every row of the known-failures table must name a tracked item that is still open
     (current_location Issues) in the workable-items DB; a row for a closed or unknown item is STALE and must be
@@ -5736,7 +5835,7 @@ def main(argv):
     here = os.path.dirname(os.path.abspath(__file__))
     SAFE_RM = os.path.realpath(os.path.join(here, "..", "lib", "safe_rm.sh"))
     root = os.path.realpath(os.path.join(here, "..", ".."))
-    outdir = known = only = manifest = accept = accept_item = kdb = ""
+    outdir = known = only = manifest = accept = accept_item = kdb = topo_map = ""
     kopen = False
     allow_topo = False
     tmo, heavy, rerun, lst, gen, write, verify_only, sync = (
@@ -5797,6 +5896,8 @@ def main(argv):
                 raise Fatal(2, f"bad --jobs {jobs_arg!r} (auto or a positive integer of at most 3 digits)")
         elif x == "--known":
             known = val()
+        elif x == "--topology-map":
+            topo_map = val()
         elif x == "--check-known-open":
             kopen = True
         elif x == "--db":
@@ -5854,6 +5955,7 @@ def main(argv):
         raise Fatal(2, f"scratch dir {scratch!r} is not an existing absolute directory")
     manifest = manifest or os.path.join(root, "config", "full_suite_manifest.tsv")
     known = known or os.path.join(root, "config", "full_suite_known_failures.tsv")
+    topo_map = topo_map or os.path.join(root, "config", "full_suite_topology_skips.tsv")
     if not (gen or verify_only or lst or sync or kopen):
         # Operator-declared passthrough: explicit FILE must exist; the default file is used only when present.
         ptfile = passthrough or os.path.join(root, "config", "full_suite_env_passthrough.tsv")
@@ -6063,6 +6165,13 @@ def main(argv):
         _lockfd = lock_out(outdir)
     res = Results(os.path.join(outdir, "results.jsonl"))
     known_rows, known_state = load_known(known)
+    topo_rows, topo_state = load_topology(topo_map, root)
+    topo_sha = (
+        hashlib.sha256(file_bytes(topo_map) or b"").hexdigest()[:16]
+        if os.path.isfile(topo_map)
+        else "-"
+    )
+    topo_ok, topo_bad = {}, []  # mapped member path -> unit ids that reported it; unmapped SKIP units + why
     gomodcache = gocache = ""
     if any(u["runner"] == "go-test" and u["run"] for u in units):
 
@@ -6420,6 +6529,23 @@ def main(argv):
         v = o["verdict"]
         cats[v] += 1
         kid = ""
+        if v == "SKIP":
+            lp_ = os.path.join(outdir, o["log"])
+            body_ = file_bytes(lp_)
+            txt_ = (
+                body_.decode("utf-8", errors="replace")
+                if body_ is not None
+                and hashlib.sha256(body_).hexdigest() == o["log_sha256"]
+                else None
+            )
+            mem_, why_ = topo_classify(u, o["reason"], txt_, topo_rows)
+            if mem_ and not flip:
+                for m_ in mem_:
+                    topo_ok.setdefault(m_, []).append(u["id"])
+            else:
+                topo_bad.append(
+                    f"{u['id']}: " + (why_ or "the unit's records disagree (nondeterministic)")
+                )
         if v in BAD:
             lp = os.path.join(outdir, o["log"])
             body = file_bytes(lp)
@@ -6486,6 +6612,20 @@ def main(argv):
     )
     summ.append(f"leaked processes killed after their unit: {leaks}")
     summ.append(topo_line)
+    # Topology map (section 11.4.135): the gap lines are printed in EVERY run, mapped or not, so the release
+    # changelog can enumerate them; a mapped row whose unit ran and no longer skipped is STALE (listed, not fatal).
+    run_paths = {u["path"] for u in units if u["run"]}
+    stale_rows = sorted(p_ for p_ in topo_rows if p_ in run_paths and p_ not in topo_ok)
+    summ.append(
+        f"topology map: {topo_map} ({topo_state}) sha256={topo_sha}; mapped SKIP member(s)={len(topo_ok)} unmapped SKIP unit(s)={len(topo_bad)} stale row(s)={len(stale_rows)}"
+    )
+    for p_ in sorted(topo_ok):
+        r_, ev_, ti_ = topo_rows[p_]
+        summ.append(f"TOPOLOGY-SKIP  {p_}  reason={r_}  item={ti_}  evidence: {ev_}")
+    for b_ in topo_bad:
+        summ.append("UNMAPPED-SKIP  " + b_)
+    for p_ in stale_rows:
+        summ.append(f"STALE topology row (the unit ran and did not skip; remove or re-verify the row): {p_}")
     for g in gaps:
         summ.append("TOPOLOGY GAP (allowed): " + g)
     summ.append(f"identity of the code that ran: {ident}")
@@ -6557,7 +6697,8 @@ def main(argv):
             f"RESULT: PARTIAL-DEFAULT-SET ({cats['SKIPPED-heavy']} heavy unit(s) NOT run; {tail}){nf}; run with --include-heavy"
         )
         return 5
-    if cats["SKIP"]:
+    topo_gaps = bool(cats["SKIP"]) and not topo_bad and bool(topo_ok)
+    if cats["SKIP"] and not topo_gaps:
         out(
             f"RESULT: PARTIAL-SKIPS ({cats['SKIP']} unit(s) SKIPPED, listed in summary.txt; {tail}){nf}"
         )
@@ -6572,9 +6713,23 @@ def main(argv):
         return 11
     if known_n:
         out(
-            f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, none skipped; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}"
+            f"RESULT: PASS-FULL-WITH-KNOWN (every unit run, {'none skipped' if not topo_gaps else str(len(topo_ok)) + ' mapped topology gap(s) skipped'}; {known_n} FAIL/TIMEOUT/ERROR matched to open rows of the known-failures table; {tail}){nf}"
         )
         return 7
+    if topo_gaps:
+        # Only the committed map is the reviewed one; any other file named by --topology-map is labelled external, so the
+        # release record (which reads this very wording) refuses it (review F1).
+        map_word = (
+            "reviewed"
+            if os.path.realpath(topo_map)
+            == os.path.realpath(os.path.join(root, "config", "full_suite_topology_skips.tsv"))
+            else "external"
+        )
+        map_note = "" if map_word == "reviewed" else " (NOT the committed reviewed one)"
+        out(
+            f"RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (every unit run; {cats['SKIP']} SKIP unit(s), all {len(topo_ok)} skipped member(s) on the {map_word} topology map{map_note} {topo_map} sha256={topo_sha}, each with the reported reason; {len(topo_ok)} mapped topology gap(s) listed as TOPOLOGY-SKIP lines; no unexplained FAIL/TIMEOUT/ERROR; {tail})"
+        )
+        return 13
     out(
         f"RESULT: PASS-FULL (every unit run, none skipped, no unexplained FAIL/TIMEOUT/ERROR; {tail})"
     )
