@@ -1,9 +1,9 @@
 # landing rulediff test (scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh), re-run complete 2026-12-24 (F7: the first copy was cut off inside the SUMMARY line)
 rc=0 secs=135
-ok control needle: known-present sibling /mnt/DATA7TB/claude-tmp/slowmut_b5r1/rd_clone/scripts/fastcycle/lib/fc_common.py resolves through
+ok control needle: known-present sibling <clone>/scripts/fastcycle/lib/fc_common.py resolves through
    this test's own path construction -- the checks below can be
    trusted
-ok control needle: known-present sibling /mnt/DATA7TB/claude-tmp/slowmut_b5r1/rd_clone/scripts/gates/gate_ledger.sh resolves through
+ok control needle: known-present sibling <clone>/scripts/gates/gate_ledger.sh resolves through
    this test's own path construction -- the checks below can be
    trusted
 ok verify/plan_struct_check.py exists (T046 landed causes; T159
@@ -25,11 +25,11 @@ ok rule-diff --out JSON carries schema plan-struct-rule-diff/v1 with
    zero hunks and zero violations for the identical --base HEAD
    comparison
 ok fixture gate token CM-T156-FIXTURE-NEEDLE-BAD occurs nowhere under
-   /mnt/DATA7TB/claude-tmp/slowmut_b5r1/rd_clone/scripts/gates today (grep-verified) -- the fixture genuinely tests
+   <clone>/scripts/gates today (grep-verified) -- the fixture genuinely tests
    an absent seam, not an accidental real one
 ok golden-bad-landing independently confirmed via the REAL,
    already-shipped gate_ledger.sh: a rule naming gate CM-T156-FIXTURE-NEEDLE-BAD
-   with NO seam anywhere in the real /mnt/DATA7TB/claude-tmp/slowmut_b5r1/rd_clone/scripts/gates tree and NO
+   with NO seam anywhere in the real <clone>/scripts/gates tree and NO
    ledger-deferral row is mechanically UNIMPLEMENTED today --
    exactly the defect the future `landing` subcommand must flag
    (contract SC-C-004, exit 1, naming the gate)

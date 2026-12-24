@@ -1,5 +1,5 @@
 # item_history mutation test, FULL run 2026-12-24 (fixer round 1, PR 127 review F2/F7); replaces the earlier truncated file
-# command: env -i HOME=<fake> TMPDIR=<rotating volume> GOMODCACHE=/mnt/DATA1TB/claude-work/gomodcache GOCACHE=/mnt/DATA1TB/claude-work/gocache GOFLAGS=-mod=readonly GOPROXY=off GOTOOLCHAIN=local nice -n 15 timeout 14400 bash scripts/gates/cm_item_history_append_only_mutation_test.sh (detached, throwaway --no-local clone, Go engine built)
+# command: env -i HOME=<fake> TMPDIR=<rotating volume> GOMODCACHE=<gomodcache> GOCACHE=<gocache> GOFLAGS=-mod=readonly GOPROXY=off GOTOOLCHAIN=local nice -n 15 timeout 14400 bash scripts/gates/cm_item_history_append_only_mutation_test.sh (detached, throwaway --no-local clone, Go engine built)
 # result: rc=0 secs=1549 load_end=23.05 (host load 8 to 23 during the run); SUMMARY pass=625 fail=0
 # the earlier 750 s file ended 'SUMMARY pass=415 fail=1' with the FAIL line cut off: that run had no Go caches, the Go engine build failed, so it was NOT a pass (reviewer finding F2, F7)
 # reviewer measurements on the same volume: 1854 s (load 13-17), 1012 s (load 8-12)

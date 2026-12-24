@@ -8,7 +8,7 @@
 #           GROUP the name belongs to: names that the guard inventory names together in one row (mutants and proofs), and a
 #           generated member with the proof that claims it equivalent, always share a root, so every cross-mutant check of
 #           the test (a row's union of fail directions, a proof that must pass for a member) is decided inside one shard.
-# Usage     . cm_submodule_pin_not_downgraded_shard_lib.sh ; pin_shard_hash <string> ; pin_shard_of <root> <N>
+# Usage     . cm_submodule_pin_not_downgraded_shard_lib.sh ; pin_shard_hash <string> ; pin_shard_of <root> <N>  ; pin_default_jobs <host_capacity.sh>  (default MUT_JOBS as "<jobs>|<reason>": hc_jobs capped at 8; rc 3 gives 1; rc 2 returns 2)
 # Inputs    arguments only. Output: one decimal integer on stdout. No side effects, no files, no environment.
 # Exit      0 for valid arguments; 2 for a non-decimal N or an empty string.
 # Dependencies  bash >= 4 (printf -v, arithmetic). The python twin pin_shard_hash() in cm_submodule_pin_not_downgraded_shards.py

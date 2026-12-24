@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-24T08:00:00Z |
+| Last modified | 2026-12-24T11:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -35,7 +35,7 @@ change either file.
   are written against the current gate — an important detail: re-running Part 2 against an old gate would
   score meaningless survivors.
 - **Part 2 — mutants of a scratch gate copy.** Each must change the verdict vector (be killed). The
-  mutants run in **parallel**, `MUT_JOBS` at a time (default: `hc_jobs` of the host, capped at 8, 3 only when the capacity library cannot answer), each in its own temp dir. `MUT_ONLY=<regex>`
+  mutants run in **parallel**, `MUT_JOBS` at a time (default: `hc_jobs` of the host, capped at 8, 1 job when the library says not even one fits, exit 2 when it cannot measure memory), each in its own temp dir. `MUT_ONLY=<regex>`
   restricts Part 2 to matching mutant names for diagnosis only — **a full proof runs all of them.**
 
 ### Eleven rounds of reviewer mutants, adopted verbatim
@@ -84,7 +84,7 @@ MUT_ONLY='^K0' bash scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.
 
 One process classifies about 576 mutants, each of about 200 gate runs (a gate run is process-creation bound: about 300
 `execve`, 18 of them `git`), and measured runs of the un-sharded proof did not finish: 14400 s with 3 jobs (rc 124), and a run
-with 8 jobs was stopped at 15100 s with 498 mutants launched (projection: roughly 4 to 8 h depending on load). The runner's maximum
+with 8 jobs was stopped at 15100 s with 498 mutants launched (one process for all names is an extrapolated 9 h or more; the earlier "4 to 8 h" is withdrawn). The runner's maximum
 per unit is 14400 s, so the proof is split into six shards, `MUT_SHARD=k/6`, run by the wrappers
 `cm_submodule_pin_not_downgraded_mutation_shard_<k>of6.sh`. Every shard runs Part 1 and Part 3 in full (about 5 to 6 minutes of Part 1)
 and 1/6 of Part 2. A mutant runs in the shard of the root of its connected group, so no cross-mutant check is split:

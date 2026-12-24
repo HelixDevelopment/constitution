@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T08:00:00Z |
+| Last modified | 2026-12-24T11:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -50,3 +50,7 @@ Pure arithmetic in a loop over the string's bytes under `LC_ALL=C`; no subproces
 ## Last verified
 
 2026-12-24 by `tests/gates/test_pin_mutation_shards.sh` (hash agreement for 351 group roots, paired mutation M1).
+
+## pin_default_jobs
+
+`pin_default_jobs <host_capacity.sh>` prints `<jobs>|<reason>`, the default `MUT_JOBS`: the library's `hc_jobs 131072 16` count capped at 8; rc 3 (not even one job fits) gives 1; rc 2 (memory unmeasurable, fail closed) returns 2 and prints nothing, and the test then exits 2 (set `MUT_JOBS` to force a count); a missing library gives 1. The library's own notice stays on stderr. Covered by assertions J1-J4 of `tests/gates/test_pin_mutation_shards.sh`.
