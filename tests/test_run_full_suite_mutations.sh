@@ -92,7 +92,7 @@ MUTANTS=$(cat <<'EOF'
 M1	    if rc in (124, 137):\n        return "ERROR", "rc_%d_without_runner_timeout" % rc, "exit-code", None	    if rc in (124, 137):\n        return "PASS", "", "exit-code", None
 M2	return (rec_key(o) == u["key"] and o["sha"] == sha and	return (rec_key(o) == u["key"] and
 M3	BAD = ("FAIL", "TIMEOUT", "ERROR")	BAD = ("FAIL", "ERROR")
-M6	                if not (rerun and lv != "PASS"):	                if True:
+M6	if prior and not (rerun and prior[-1]["verdict"] != "PASS"):	if prior and not (rerun and True):
 M7	and o["tree"] == tree and	and
 M10	        if p != path:	        if p not in path:
 M11	    env = {k: os.environ[k] for k in ENV_BASE if k in os.environ}	    env = dict(os.environ)
@@ -111,7 +111,7 @@ M25	        if HEAVY_NAME.search(b) and tier != "heavy" and not o:	        if Fa
 M26	                if r[3] == "default" and r[0] not in q:	                if False:
 M27	        if sig.startswith("reason:"):\n            code = sig[len("reason:"):]\n            need_tracked = code.endswith("+tracked")\n            if need_tracked:\n                code = code[:-len("+tracked")]\n            if reason != code:\n                continue\n            if need_tracked:\n                ids = set(TRACKED_RE.findall(logtext))\n                if ids != {tid}:\n                    continue\n            return tid\n        elif sig in logtext:	        if True:
 M28	        return 6\n	        return 0\n
-M29	            if overflow and not timed_out:	            if False:
+M29	        if overflow and not timed_out:	        if False:
 M30	        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)	        pass
 M31	            if o["seq"] != n or o["prev"] != want_prev:	            if False:
 M32	        hrec(h, b"I", f)\n        hrec(h, b"D", file_digest(os.path.join(os.fsencode(root), f)))	        pass
@@ -176,7 +176,7 @@ W2	    if who not in ids:\n        return "excluded set last accepted by %r, who
 W3	    if t.returncode != 0 or d.returncode != 0:	    if False:
 W4	        if ch != acc_chain(prev, ts, who, seth, rows):	        if False:
 W5	    if excl_who:\n        out("RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED	    if False:\n        out("RESULT: PARTIAL-EXCLUSIONS-UNACCEPTED
-I1	            if qid != qid0 or ident_unknown(qid):\n                id_changed = "before unit	            if False:\n                id_changed = "before unit
+I1	            if q == qc0 and not ident_unknown(q):\n                return True	            if True:\n                return True
 I2	    if not id_changed:\n        qid = quick_ident(root, subs0)	    if False:\n        qid = quick_ident(root, subs0)
 I3	    if id_changed:\n        out("RESULT: FAIL (%sidentity	    if False:\n        out("RESULT: FAIL (%sidentity
 L1	    if os.path.islink(path):\n        return set(), "operator roster	    if False:\n        return set(), "operator roster
@@ -235,8 +235,8 @@ H3b	        fh.write("".join(esc_out(l) + "\\n" for l in summ))	        fh.write
 H3c	        bad = LINE_BREAKERS.search(f) or ("\\t" if "\\t" in f else None)	        bad = re.search("[\\n\\t]", f)
 H3d	    return LINE_BREAKERS.sub(one, s)	    return s
 RW1	    return q.status is None or any(v is None for _p, v in q.heads)	    return any(v is None for _p, v in q.heads)
-RW2	    status = hashlib.sha256(st.stdout).hexdigest()[:16] if st.returncode == 0 else None	    status = "s"
-RW3	    status = hashlib.sha256(st.stdout).hexdigest()[:16] if st.returncode == 0 else None	    status = hashlib.sha256(st.stdout).hexdigest()[:16]
+RW2	    status = hashlib.sha256(st.stdout).hexdigest()[:16] if st.returncode == 0 else None\n    return QuickIdent(tuple(heads), status, gen_fingerprint(root))	    status = "s"\n    return QuickIdent(tuple(heads), status, gen_fingerprint(root))
+RW3	    status = hashlib.sha256(st.stdout).hexdigest()[:16] if st.returncode == 0 else None\n    return QuickIdent(tuple(heads), status, gen_fingerprint(root))	    status = hashlib.sha256(st.stdout).hexdigest()[:16] \n    return QuickIdent(tuple(heads), status, gen_fingerprint(root))
 RW4	        h.update(tag + b"-;")	        h.update(tag + b"0:")
 RW5	        if path in seen:	        if path in seen and flag == " ":
 RW6	    return (rec_key(o) == u["key"] and	    return (rec_key(o)[0] == u["key"][0] and

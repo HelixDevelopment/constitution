@@ -445,6 +445,67 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="parallel-retest-pool-review-round-2-of-pr-136-not-a-release-roadmap-item-con-pending-parallel-retest-provisional-independent-review-owed">Parallel
+retest pool, review round 2 of PR 136 (not a release; Roadmap-Item
+CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong><code>scripts/full_suite/run_full_suite.py</code>
+(F1):</strong> when an identity check fails, every unit of the window
+(started since the last clean check, still running, or about to start)
+is marked tainted: no verdict is stored for it, the summary shows it
+NOT-RUN, so a rerun with the same <code>--out</code> on the restored
+tree cannot resume a PASS from the moved tree. The identity is now
+checked before EVERY unit start (units running or not); on a failed
+start check the running units are ended. A clean check keeps the
+still-running units in the window.</li>
+<li><strong>Tests:</strong>
+<code>tests/test_run_full_suite_parallel.sh</code> gains N1 (change
+while three units run) and START-AFTER (a unit that would start after
+the change, while another runs), both RED on the round-1 engine
+(START-AFTER rerun was PASS-FULL), and a second held-back result in the
+interrupt case (97 checks; <code>test_run_full_suite.sh</code> 1269/0,
+unit timeouts 49/0); mutants PL26 to PL29 added and PL19 re-anchored,
+all five killed (run one at a time).</li>
+<li><strong>Merge:</strong> main b585d6f0 merged (conflicts in this
+file, the timer table, the guide and the script doc: both sides kept);
+guide revision 47, script doc revision 8.</li>
+<li>Not done: the interrupt-layer survivors RE, RF, RG (each removes one
+of two overlapping layers) have no test; two TERMs 0.2 s apart still end
+with a traceback after the results are recorded.</li>
+</ul>
+<h4
+id="parallel-retest-pool-review-round-1-of-pr-136-not-a-release-roadmap-item-con-pending-parallel-retest-provisional-independent-review-owed">Parallel
+retest pool, review round 1 of PR 136 (not a release; Roadmap-Item
+CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong><code>scripts/full_suite/run_full_suite.py</code>:</strong>
+<code>--jobs auto|N</code> starts the units of the <code>parallel</code>
+lane (<code>config/full_suite_parallel_lanes.tsv</code>) in forked
+workers; everything else runs alone. Round 1 fixes: the identity read at
+the start of the loop is compared with the start identity (a moved tree
+no longer passes as a baseline, serial mode included); finished units
+are recorded when the runner is interrupted; the parent reaps the unit
+of a dead worker and workers are ended in a <code>finally</code>;
+workers ignore SIGINT and block signals during their own cleanup.</li>
+<li><strong>Lane table:</strong> evidence cells now say what the scan
+found (git only in the unit's own scratch repository); eight units
+seeded <code>parallel</code> by the scan move to <code>serial</code>
+(one writes into the repository, seven are timing-sensitive or measure
+the host area); two slow-unit timers raised above the siblings they
+cite.</li>
+<li><strong>Tests:</strong>
+<code>tests/test_run_full_suite_parallel.sh</code> (84 checks); eight
+stale mutation rows were re-anchored (M6 M29 I1 RW2 RW3, UT8 UT12 UT15)
+and nine pool mutants added (PL17-PL25; eight killed, PL18 is a measured
+equivalent that survives because the finally kill_all covers it);
+<code>tests/test_run_full_suite.sh</code> 1269/0. Not run here: the full
+mutation tables, a real retest (no speed-up is claimed).</li>
+<li><strong>Docs:</strong>
+<code>docs/guides/full_suite_runner_guide.md</code> revision 45,
+<code>docs/scripts/run_full_suite.md</code> revision 7
+(<code>--jobs</code>).</li>
+</ul>
+<h4
 id="pr-133-round-2-fixes--gaps-changelog-gated-in---qa-after-tag-census-regenerated-two-survivors-killed-not-a-release-roadmap-item-con-pending-topology-provisional-independent-re-review-owed">PR
 133 round 2 fixes — gaps changelog gated in <code>--qa-after-tag</code>,
 census regenerated, two survivors killed (not a release; Roadmap-Item
