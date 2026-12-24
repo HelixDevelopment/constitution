@@ -20,7 +20,7 @@
 set -uo pipefail
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 CROOT="$(cd "$SELF/../.." && pwd)"
-MUTANTS="always_emit never_emit_once_recorded skip_ledger_write shared_state_across_sessions session_start_no_record prompt_no_record"
+MUTANTS="always_emit never_emit_once_recorded skip_ledger_write shared_state_across_sessions session_start_no_record prompt_no_record session_start_keeps_record symlink_check_removed umask_022 unreadable_suppresses failed_write_keeps_record session_end_keeps_record mv_without_T"
 [ "${1:-}" = "--list" ] && { printf '%s\n' $MUTANTS; exit 0; }
 command -v python3 >/dev/null && command -v jq >/dev/null || { echo "ENV: python3 and jq required" >&2; exit 2; }
 W="$(mktemp -d "${TMPDIR:-/tmp}/ls_deltamut.XXXXXX")"
@@ -61,6 +61,13 @@ for m in $MUTANTS; do
       && mutate "$r" $H/label-sync-lib.sh 'f="$d/$LS_SID"' 'f="$d/shared"' ;;
     session_start_no_record) mutate "$r" $H/label-sync-session-start.sh '  ls_ctx_record "$lbl"' '  :' ;;
     prompt_no_record) mutate "$r" $H/label-sync-prompt.sh '  ls_ctx_record "$eff"' '  :' ;;
+    session_start_keeps_record) mutate "$r" $H/label-sync-session-start.sh '  ls_valid_id "${LS_SID:-}" && rm -f -- "${LS_HOOKSTATE:?}/lastctx/$LS_SID" 2>/dev/null' '  :' ;;
+    symlink_check_removed) mutate "$r" $H/label-sync-lib.sh '[ -f "$f" ] && [ ! -L "$f" ] || return 0' '[ -f "$f" ] || return 0' ;;
+    umask_022) mutate "$r" $H/label-sync-lib.sh "( umask 077; printf '%s\\n' \"\$1\" >\"\$t\" )" "( umask 022; printf '%s\\n' \"\$1\" >\"\$t\" )" ;;
+    unreadable_suppresses) mutate "$r" $H/label-sync-lib.sh '  IFS= read -r last <"$f" 2>/dev/null || return 0' '  IFS= read -r last <"$f" 2>/dev/null || return 1' ;;
+    failed_write_keeps_record) mutate "$r" $H/label-sync-lib.sh '    rm -f -- "$f" 2>/dev/null || { [ -f "$f" ] && [ ! -L "$f" ] && : >"$f"; } 2>/dev/null' '    :' ;;
+    session_end_keeps_record) mutate "$r" $H/label-sync-session-end.sh ' "$LS_HOOKSTATE/lastctx/$LS_SID"' '' ;;
+    mv_without_T) mutate "$r" $H/label-sync-lib.sh 'mv -fT --' 'mv -f --' ;;
   esac
   mrc=$?
   if [ "$mrc" -ne 0 ]; then echo "NOT-APPLIED  $m"; rc=2; continue; fi

@@ -1,7 +1,7 @@
 # label-sync hooks and wiring
 
-**Revision:** 7
-**Last modified:** 2026-12-24T12:00:00Z
+**Revision:** 8
+**Last modified:** 2026-12-24T19:00:00Z
 
 | Field | Value |
 | --- | --- |
@@ -11,7 +11,7 @@
 | Implements | §11.4.182 (label), §11.4.208 / §11.4.210 (request ledger auto-capture), §11.4.228(D) / §11.4.164 (auto-wiring on pull), §11.4.233 (level-triggered), §11.4.18 (script docs) |
 | Builds on | [`CONTRACT.md`](CONTRACT.md) (data contract), [`README.md`](README.md) (core quick start) |
 | Code | `scripts/label-sync/hooks/`, `scripts/label-sync/toolkit/`, `scripts/label-sync/install_label_sync.sh` |
-| Tests | `scripts/hooks/test_label_sync_hooks.sh` (530 assertions, measured 2026-10-15), `scripts/label-sync/prove_hook_mutations.sh` + table `scripts/label-sync/hook_mutants.py` (69 mutants; a kill needs a `❌ FAIL` assertion line, else UNDETERMINED, exit 2), gate `scripts/gates/cm_label_sync_hooks.sh` |
+| Tests | `scripts/hooks/test_label_sync_hooks.sh` (530 assertions, measured 2026-10-15), `scripts/hooks/test_label_sync_prompt_delta.sh` (28 assertions, delta-only context) with `scripts/label-sync/prove_prompt_delta_mutations.sh` (13 mutants), `scripts/label-sync/prove_hook_mutations.sh` + table `scripts/label-sync/hook_mutants.py` (69 mutants; a kill needs a `❌ FAIL` assertion line, else UNDETERMINED, exit 2), gate `scripts/gates/cm_label_sync_hooks.sh` |
 
 ## Table of contents
 
@@ -121,7 +121,7 @@ active context. **No hook reads or writes `active.json`.**
 
 | Script | Event / matcher | Payload fields read | Effect |
 | --- | --- | --- | --- |
-| `label-sync-session-start.sh` | `SessionStart` `*` | `session_id`, `cwd`, `source`, `model` | `register --kind session` with `--session`, `--cwd`, the pid of the owning `claude` process, track/branch/alias/model/effort from the canonical labeler (`scripts/multitrack/track_branch_label.sh`, run with `CLAUDE_CODE_SESSION_ID` exported), `--follow-active false` when an alias was derived. A string `model` in the payload wins over the labeler's transcript lookup. Resumed under another alias ⇒ simply re-pinned; the core re-renders the subtree. Output: `additionalContext` with the label `register` printed. |
+| `label-sync-session-start.sh` | `SessionStart` `*` | `session_id`, `cwd`, `source`, `model` | `register --kind session` with `--session`, `--cwd`, the pid of the owning `claude` process, track/branch/alias/model/effort from the canonical labeler (`scripts/multitrack/track_branch_label.sh`, run with `CLAUDE_CODE_SESSION_ID` exported), `--follow-active false` when an alias was derived. A string `model` in the payload wins over the labeler's transcript lookup. Resumed under another alias ⇒ simply re-pinned; the core re-renders the subtree. It first deletes the session's delta record `hooks/lastctx/<sid>` (so a SessionStart that fails later leaves the next prompt emitting), and on success records the label it emits. `label-sync-session-end.sh` removes the record. Output: `additionalContext` with the label `register` printed. |
 | `label-sync-prompt.sh` | `UserPromptSubmit` | `session_id`, `cwd`, `prompt` | ledger row (§5, opt-in); ONE `update --state running` that re-asserts the derived fields **and the pinned binding** (`--alias A --follow-active false`); re-registers if the entity is missing; `additionalContext` = the effective label `update` printed, **only when it differs from the last one emitted in this session** (WP6: state file `hooks/lastctx/<sid>`, one line, 0600; a missing or unreadable file means emit; the ledger row is written on every prompt regardless). `label-sync-session-start.sh` (start, resume, compaction) always emits and records its label, so prompts after it stay silent until the label changes. |
 | `label-sync-agent-register.sh` | `PreToolUse` `Agent\|Task` | `tool_name`, `tool_use_id`, `tool_input.description`, `tool_input.subagent_type`, `tool_input.model`, optional `agent_id` | parses the `(T<N>/<branch> - <alias>[ - <model>[ - <effort>]])` prefix; registers `subagent:<tool_use_id>` under the session (or under the PAIRED subagent when the payload's `agent_id` belongs to one — a nested dispatch); writes `pending/<sid>/<tool_use_id>` (entity id, subagent_type). Keyed by `tool_use_id`, so a double delivery is one registration; an absent id gets a deterministic hash, never a time-based one. Never blocks, prints nothing. **Composition with `guard-track-branch-label.sh`**: the guard (unchanged) blocks unlabelled and stale-alias dispatches; this hook registers only a dispatch the guard will allow. |
 | `label-sync-subagent-start.sh` | `SubagentStart` | `session_id`, `agent_id`, `agent_type` | candidates = pending registrations whose `subagent_type` equals `agent_type` (an empty type on either side matches): exactly one ⇒ `agentmap/<agent_id>` (entity id, session id); **two or more ⇒ AMBIGUOUS: nothing is paired**; an `agent_id` already paired ⇒ no-op (double delivery never re-pairs). |

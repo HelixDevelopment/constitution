@@ -6,9 +6,10 @@
 #           last prompt; re-registers if the entity is missing — level-triggered,
 #           §11.4.233); (2) appends the §11.4.208 per-prompt request-history
 #           ledger row EXACTLY ONCE via request_history_append.sh; (3) emits the
-#           live (effective) label as additionalContext so the model itself
-#           always sees its current track/alias/model/effort — the session's OWN
-#           (pinned) binding, re-asserted in the single update.
+#           live (effective) label as additionalContext — the session's OWN
+#           (pinned) binding, re-asserted in the single update — but ONLY when it
+#           differs from the last label emitted in the session (WP6, delta-only;
+#           SessionStart always emits the full label).
 # Usage   : configured in settings.json hooks.UserPromptSubmit; stdin = hook JSON
 #           ({session_id, cwd, prompt}).
 # Inputs  : stdin JSON; env CLAUDE_CONFIG_DIR, LABEL_SYNC_REQUEST_LEDGER (the

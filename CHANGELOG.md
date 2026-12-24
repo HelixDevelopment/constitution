@@ -1,5 +1,13 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### PR 138 round 1 fixes — delta-only label context (WP6) (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP6; PROVISIONAL, independent re-review owed)
+
+- **F1 (`label-sync-session-start.sh`):** the session's delta record `hooks/lastctx/<sid>` is deleted right after the payload is read, so a start, resume or compaction that fails later (no `labelctl`, state lock busy) leaves the next prompt emitting instead of silent on a stale record. Test section F (lock held during a compact SessionStart) and mutant `session_start_keeps_record`.
+- **F4, F6 (`label-sync-lib.sh`):** a failed record write removes the old record (blanks it in place when the directory is not writable); the move uses `mv -fT`.
+- **F5 (`label-sync-session-end.sh`):** SessionEnd removes `lastctx/<sid>`.
+- **F3:** tests for mode 0600/0700, branch change, symlinked record (file and directory), empty and unreadable record, failed write; mutants `symlink_check_removed`, `umask_022`, `unreadable_suppresses`, `failed_write_keeps_record`, `session_end_keeps_record`, `mv_without_T`. Suite 28/0, mutations 13/13 killed.
+- **F2:** the full-suite runner guide census block regenerated (`--sync-guide`, 1654 to 1656 files). **F8, F9:** guides for the two new scripts; label-sync prompt, lib, session-start, session-end guides, the prompt hook header and HOOKS.md describe the delta-only context.
+
 #### PR 133 round 2 fixes — gaps changelog gated in `--qa-after-tag`, census regenerated, two survivors killed (not a release; Roadmap-Item CON-PENDING-TOPOLOGY; PROVISIONAL, independent re-review owed)
 
 - **B1 (`scripts/release/release_all.sh`):** `require_qa_after_tag_seams` now calls `retest_gaps_changelog_ok` when the retest record is a gaps record, so `--production --qa-after-tag` refuses a changelog that omits a gap (before: it tagged). Test and mutant in `tests/release/test_release_tag_before_qa.sh` (section 23, 309 checks).

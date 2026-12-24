@@ -31,6 +31,9 @@ main() {
   LS_EVENT=SessionStart
   ls_init || return 0
   ls_read_payload || return 0
+  # Drop the delta record FIRST: a SessionStart (start, resume, compaction) that
+  # fails below must leave the next prompt emitting, never silent on a stale record.
+  ls_valid_id "${LS_SID:-}" && rm -f -- "${LS_HOOKSTATE:?}/lastctx/$LS_SID" 2>/dev/null
   ls_have_bin || return 0
   LS_PAYLOAD_MODEL="$LS_TOMODEL"            # SessionStart's own `model` (string only)
   # a SessionStart carrying its own model is fresher than any earlier switch record

@@ -409,7 +409,14 @@ ls_ctx_record() {
   d="$LS_HOOKSTATE/lastctx"; f="$d/$LS_SID"
   ( umask 077; mkdir -p "$d" ) 2>/dev/null || return 0
   t="$f.$$"
-  ( umask 077; printf '%s\n' "$1" >"$t" ) 2>/dev/null && mv -f -- "$t" "$f" 2>/dev/null || rm -f -- "$t" 2>/dev/null
+  # -T: never move into a directory a symlink at $f points to. On any failure the
+  # OLD record is removed too, so a stale record cannot suppress a later emission.
+  if ( umask 077; printf '%s\n' "$1" >"$t" ) 2>/dev/null && mv -fT -- "$t" "$f" 2>/dev/null; then :
+  else
+    rm -f -- "$t" 2>/dev/null
+    # removal needs a writable directory; when it is not, blank the file in place (empty => emit)
+    rm -f -- "$f" 2>/dev/null || { [ -f "$f" ] && [ ! -L "$f" ] && : >"$f"; } 2>/dev/null
+  fi
   return 0
 }
 
