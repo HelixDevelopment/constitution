@@ -4965,7 +4965,7 @@ def measure_host():
         check=False,
     )
     m = {}
-    for line in p.stdout.decode(errors="replace").splitlines():
+    for line in p.stdout.decode(errors="replace").splitlines():  # io: not-gov (the output of the measuring subprocess, in memory)
         k, _, v = line.partition("=")
         m[k] = v.strip() or None
     h = {
@@ -4997,7 +4997,7 @@ def read_psi(base=None):
                 text = fh.read().decode(errors="replace")
         except OSError:
             continue
-        for line in text.splitlines():
+        for line in text.splitlines():  # io: not-gov (the text of /proc/pressure, in memory)
             f = line.split()
             if f and f[0] == kind:
                 for tok in f[1:]:

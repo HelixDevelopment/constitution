@@ -50,6 +50,15 @@ mutants=(
   'PL14 an unknown lane word is accepted in the lane table|killed|        if c[1] not in (LANE_PARALLEL, LANE_SERIAL):|||        if False:'
   'PL15 a duplicate lane pattern is accepted|killed|        if c[0] in seen:|||        if False:'
   'PL16 a lane pattern that matches no entry row is accepted|killed|        if not any(fnmatch.fnmatchcase(e, c[0]) for e in entries):|||        if False:'
+  'PL17 a worker that dies without a report is recorded PASS (review r1 RM1)|killed|"ERROR", "pool_worker_failed", "runner-pool", -1, 0|||"PASS", "", "runner-pool", 0, 0'
+  'PL18 no kill_all when the identity changes (RM2)|killed|pool.kill_all()\n                        drop_pending(running)|||drop_pending(running)'
+  'PL19 no identity check before a unit on a started pool (RM3)|killed|                    elif started_any:|||                    elif False:'
+  'PL20 the generated-set fingerprint is dropped from the batch check (RM5)|killed|status, gen_fingerprint(root)), (st.stdout|||status, ""), (st.stdout'
+  'PL21 no finally kill_all: an exception leaves workers and units (B4c)|killed|        if pool is not None:\n            pool.kill_all()  # idempotent|||        if False:\n            pool.kill_all()  # idempotent'
+  'PL22 the log-overflow ERROR is dropped in the pool worker (RM8)|killed|        if overflow and not timed_out:|||        if False:'
+  'PL23 the loop-start identity is not compared with the start identity (B1)|killed|if first_run is not None and (qc0 != qid0 or ident_unknown(qc0)):|||if False:'
+  'PL24 a finished FAIL is not recorded on interrupt (B3)|killed|if k not in committed and k != committing and commit is not None and todo[k][0] == "run":|||if False:'
+  'PL25 the unit of a dead worker is not reaped (B4a)|killed|self._reap(token, home)  # a worker that died without a report: its unit must not run on beside the next one|||pass'
   'PL0 no-op: a comment appended to the engine (must NOT be killed)|survives|def lane_of(u, table):|||def lane_of(u, table):  # no-op'
 )
 
@@ -61,6 +70,7 @@ apply() { # apply <engine> <old> <new>: exactly one occurrence
   python3 -I - "$1" "$2" "$3" <<'PY'
 import sys
 p, old, new = sys.argv[1:4]
+old, new = old.replace("\\n", "\n"), new.replace("\\n", "\n")  # a literal backslash-n in a row is a line break
 s = open(p).read()
 n = s.count(old)
 if n != 1:

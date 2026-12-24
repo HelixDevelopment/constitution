@@ -35,15 +35,15 @@ mutants=(
   'UT5 a duplicate path is accepted|killed|        if c[0] in table:|||        if False:'
   'UT6 the seconds cap is dropped|killed| or int(c[1]) > UNIT_TIMEOUT_MAX:|||:'
   'UT7 table problems are not reported (verify and run accept a bad table)|killed|    probs = probs + tprobs|||    probs = probs'
-  'UT8 the evidence column is not required|killed|        if len(c) != 3 or not c[0] or not c[2].strip():|||        if len(c) != 3 or not c[0]:'
+  'UT8 the evidence column is not required|killed|        if len(c) != 3 or not c[0] or not c[2].strip():\n            probs.append(\n|||        if len(c) != 3 or not c[0]:\n            probs.append(\n'
   'UT9 the run_all.sh / Go 2x default is dropped (reviewer RM1)|killed|        tmo * 2|||        tmo'
   'UT10 a row is matched by basename and leaks to a same-named unit in another directory (reviewer RM2)|killed|    return max(t, table.get(u["path"], 0))|||    return max(t, max([v for k, v in table.items() if os.path.basename(k) == os.path.basename(u["path"])], default=0))'
   'UT11 a governance-line error on the table is swallowed (reviewer RM3)|killed|        return table, [f"unit-timeouts: {e}"]|||        return table, []'
-  'UT12 a dangling symlink or directory at the table path reads as absent|killed|    if not os.path.lexists(path):|||    if not os.path.isfile(path):'
+  'UT12 a dangling symlink or directory at the table path reads as absent|killed|    table, probs = {}, []\n    if not os.path.lexists(path):|||    table, probs = {}, []\n    if not os.path.isfile(path):'
   'UT13 the NOTE with count and maximum is not printed|killed|    if unit_tmo and not tprobs:|||    if False:'
   # host-limit: test-fixture label text and the value 86400 inside the expected-output pattern of the test, not a limit
   'UT14 the seconds cap is raised back to 86400|killed|UNIT_TIMEOUT_MAX = 14400|||UNIT_TIMEOUT_MAX = 86400'
-  'UT15 an unreadable table is not caught (PermissionError escapes)|killed|    except (GovLineError, OSError) as e:|||    except GovLineError as e:'
+  'UT15 an unreadable table is not caught (PermissionError escapes)|killed|    except (GovLineError, OSError) as e:\n        return table, [f"unit-timeouts|||    except GovLineError as e:\n        return table, [f"unit-timeouts'
   'UT16 the cap check accepts less than the cap (rejects exactly 14400) (reviewer RN2)|killed| or int(c[1]) > UNIT_TIMEOUT_MAX:|||  or int(c[1]) >= UNIT_TIMEOUT_MAX:'
   'UT17 the NOTE prints the minimum instead of the maximum (reviewer RN3)|killed|maximum {max(unit_tmo.values())} s|||maximum {min(unit_tmo.values())} s'
   'UT18 the Go half of the 2x default is removed (reviewer RN4)|killed|        if u["runner"] in ("go-test",) or u["path"].endswith("run_all.sh")|||        if u["path"].endswith("run_all.sh")'
@@ -58,6 +58,7 @@ apply() { # apply <engine> <old> <new>: exactly one occurrence
   python3 -I - "$1" "$2" "$3" <<'PY'
 import sys
 p, old, new = sys.argv[1:4]
+old, new = old.replace("\\n", "\n"), new.replace("\\n", "\n")  # a literal backslash-n in a table row means a line break (anchors that must be unique among the twin table readers)
 s = open(p).read()
 n = s.count(old)
 if n != 1:
