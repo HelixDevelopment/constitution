@@ -332,7 +332,10 @@ def is_stale_killed(verdict, key, ledger):
     counts as well. An equivalent mutant behaves like the original, and the original's
     test finished inside the same budget (the control needle), so a timeout either
     refutes the proof or leaves it unconfirmed (for example a load-induced timeout);
-    either way the entry is re-examined, never passed silently (fail closed)."""
+    either way the entry is re-examined, never passed silently (fail closed).
+    B8: main() first confirms a ledgered kill by LEDGER_KILL_RERUNS reruns (settle_ledger_kill); this
+    classifier sees the verdict AFTER that step, so a kill reaching it was confirmed by every rerun, and a
+    kill that a rerun contradicted was counted as UNSTABLE (reported with an unstable=N summary field)."""
     return verdict in ("KILLED", "KILLED-TIMEOUT") and key in ledger
 
 
@@ -424,7 +427,7 @@ def main(argv):
     if a.only:
         allm = [m for m in allm if m["key"] in a.only]
     res = {"KILLED": 0, "KILLED-TIMEOUT": 0, "SURVIVED": 0, "EQUIVALENT": 0, "INVALID": 0, "BLIND": 0,
-           "STALE": 0}
+           "STALE": 0, "UNSTABLE": 0}
     outfh = open(a.out, "w", encoding="utf-8") if a.out else None  # noqa: SIM115 -- kept open across the `finally` that removes the scratch tree because the run summary is emitted after it; closed at the end of this function
 
     def emit(line):
@@ -477,7 +480,8 @@ def main(argv):
                                     break
                             v2 = settle_ledger_kill(v, reruns)
                             if v2 == "UNSTABLE":
-                                emit("UNSTABLE\t{}\t{}\tledgered mutant killed once ({}) but not on rerun {}: a load-dependent flake, equivalence proof stands".format(m["key"], name, v, reruns))
+                                emit("UNSTABLE\t{}\t{}\tledgered mutant killed once ({}) but not on every rerun {}: counted EQUIVALENT, UNCONFIRMED (a load-dependent flake or an intermittently-killed false entry; re-examine the entry when this count is not 0)".format(m["key"], name, v, reruns))
+                                res["UNSTABLE"] += 1
                                 v = "EQUIVALENT"
                 finally:
                     with open(tpath, "w", encoding="utf-8") as fh:

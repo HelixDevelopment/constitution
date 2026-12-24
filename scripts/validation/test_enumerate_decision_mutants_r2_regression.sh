@@ -137,13 +137,38 @@ check("m3 main(): KILLED mutant with a ledger entry prints its STALE line (CON-2
 check("m3 main(): ... and returns 1 (CON-218)", rc == 1, "rc=%r" % (rc,))
 rc0, out0 = run_main(False)
 check("m3 control: no ledger entry -> main() returns 0, no STALE line", rc0 == 0 and "STALE" not in out0 and ("KILLED\t%s" % key) in out0, "rc=%r out=%r" % (rc0, out0[-400:]))
+# F2/F3 (B8 review): main() call site of the ledger-kill rerun, driven on the synthetic target with a test that
+# kills only on chosen invocations (counter file outside the scratch copy). Invocation 0 is the control run.
+def flaky_main(kill_calls, with_entry):
+    cnt = os.path.join(tmp, "cnt"); open(cnt, "w").write("0")
+    ks = " ".join(str(n) for n in kill_calls)
+    open(os.path.join(syn, "scripts", "test_syn.sh"), "w").write(
+        'n=$(cat %s); echo $((n+1)) >%s; for k in %s; do [ "$n" = "$k" ] && exit 1; done; exit 0\n' % (cnt, cnt, ks))
+    with open(ledp, "w") as fh:
+        if with_entry:
+            fh.write("%s\tsyn\tnz_flip\t%s\tclaimed equivalent (planted by the test)\n" % (key, nz[0]["old"].strip() if nz else ""))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc_ = em.main(["--target", "syn", "--root", syn, "--only", key])
+    return rc_, buf.getvalue(), int(open(cnt).read())
+em.TARGETS["syn"]["test"] = ["sh", "scripts/test_syn.sh"]
+rc1, o1, n1 = flaky_main([1], True)   # ledgered, killed on the first mutant run only
+check("b8 main(): ledgered flaky kill prints an UNSTABLE line", ("UNSTABLE\t%s\t" % key) in o1, o1[-300:])
+check("b8 main(): ...counts it EQUIVALENT, not KILLED, no STALE, rc 0", ("EQUIVALENT\t%s\t" % key) in o1 and "STALE" not in o1 and rc1 == 0, "rc=%r" % rc1)
+check("b8 main(): ...and the summary carries unstable=1 (F3)", "unstable=1" in o1 and "stale=0" in o1, o1[-200:])
+check("b8 main(): ...with control + mutant + exactly one rerun (3 test runs)", n1 == 3, "n=%d" % n1)
+rc2, o2, n2 = flaky_main([1], False)  # NOT ledgered: no rerun, a real mutant stays KILLED
+check("b8 main(): an unledgered kill is never re-run and never made EQUIVALENT", ("KILLED\t%s\t" % key) in o2 and "UNSTABLE" not in o2 and "EQUIVALENT" not in o2 and n2 == 2, "n=%d out=%r" % (n2, o2[-200:]))
+rc3, o3, n3 = flaky_main([1, 2, 3, 4], True)   # killed on every run: STALE after exactly LEDGER_KILL_RERUNS reruns
+check("b8 main(): a ledgered kill confirmed by both reruns is STALE, rc 1, 4 test runs", "STALE\t%s\t" % key in o3 and rc3 == 1 and n3 == 4 and "unstable=0" in o3, "n=%d rc=%r" % (n3, rc3))
+check("b8 LEDGER_KILL_RERUNS is 2", em.LEDGER_KILL_RERUNS == 2)
 del em.TARGETS["syn"]
 sys.exit(1 if bad else 0)
 PY
 run() { python3 -I "$TMP/drv.py" "$1" "$TMP" 2>&1; }
 OUT=$(run "$ENUM"); RC=$?
 printf '%s\n' "$OUT" | sed 's/^/  | /'
-if [ $RC = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^ok ')" = 22 ]; then ok "unmutated tool: all 22 checks pass"
+if [ $RC = 0 ] && [ "$(printf '%s\n' "$OUT" | grep -c '^ok ')" = 29 ]; then ok "unmutated tool: all 29 checks pass"
 else notok "unmutated tool fails ($(printf '%s\n' "$OUT" | grep -c '^NOT ok ') failing)"; fi
 
 mut() { # $1 name $2 old $3 new (exactly one occurrence in the whole file)
@@ -168,6 +193,13 @@ mut M4_stale_ignores_timeout 'return verdict in ("KILLED", "KILLED-TIMEOUT") and
 
 mut M5_settle_never_unstable '    return "UNSTABLE"' '    return first'
 mut M6_settle_any_rerun_kills 'if all(v in ("KILLED", "KILLED-TIMEOUT") for v in rerun_verdicts):' 'if any(v in ("KILLED", "KILLED-TIMEOUT") for v in rerun_verdicts):'
+# F2 reviewer mutants E1/E2/E5/E6/E7 of the PR 128 review
+mut E1_rerun_branch_off 'if v in ("KILLED", "KILLED-TIMEOUT") and m["key"] in ledger:' 'if False and m["key"] in ledger:'
+mut E2_rerun_unledgered_kills 'if v in ("KILLED", "KILLED-TIMEOUT") and m["key"] in ledger:' 'if v in ("KILLED", "KILLED-TIMEOUT"):'
+mut E5_one_rerun 'LEDGER_KILL_RERUNS = 2' 'LEDGER_KILL_RERUNS = 1'
+mut E6_no_rerun 'LEDGER_KILL_RERUNS = 2' 'LEDGER_KILL_RERUNS = 0'
+mut E7_unstable_line_silent 'emit("UNSTABLE\t{}' 'None and emit("UNSTABLE\t{}'
+mut E8_unstable_not_counted 'res["UNSTABLE"] += 1' 'pass'
 
 echo "=== enumerate_decision_mutants r2 (CON-162 n1 n2): pass=$pass fail=$fail ==="
 [ "$fail" = 0 ]

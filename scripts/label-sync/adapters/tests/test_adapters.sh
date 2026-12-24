@@ -255,14 +255,14 @@ ok "run: the child recorded the forwarded TERM" grep -q CHILD_GOT_TERM "$ROOT/te
 # 2026-11-04: the child exits WHILE the forwarding handler still runs (test seam LABEL_AGENT_RUN_TEST_SIG_DELAY, only
 # with LABEL_SYNC_TEST_MODE=1). bash reaps it during the handler, so a `kill -0` decision (the pre-fix loop) returned the
 # interrupted 143; the wrapper must re-wait and give the child's 7 (measured: fixed 8/8 = 7, pre-fix loop 8/8 = 143).
-for sd in 0.5 15; do
+for sd in 0.5 9; do
   newstate; rm -f "$ROOT/term.marker" "$ROOT/child.ready"
   if [ "$sd" = 0.5 ]; then LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_SIG_DELAY=$sd bash "$R" --agent codex -- bash "$TRAPC" & wp=$!
   else LABEL_AGENT_RUN_TEST_SIG_DELAY=$sd bash "$R" --agent codex -- bash "$TRAPC" & wp=$!; fi
   for _ in $(seq 1 50); do [ "$(count)" = 1 ] && break; sleep 0.1; done
   wait_child_ready; sleep 0.3; t0=$(date +%s%N); kill -TERM "$wp"; wait "$wp"; rc=$?; ms=$(( ($(date +%s%N) - t0) / 1000000 ))  # host-limit: test-fixture settle delay after the readiness handshake, fixture
   if [ "$sd" = 0.5 ]; then eq "run: a child that exits while the forwarding handler still runs gives ITS status (7)" "7" "$rc"
-  else ok "run: the forwarding-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 15000)" test "$rc" = 7 -a "$ms" -lt 10000; fi
+  else ok "run: the forwarding-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 9000; value 9 is the largest the seam accepts)" test "$rc" = 7 -a "$ms" -lt 8000; fi
 done
 # review 2026-11-04 F-LS1: an agent whose OWN status is 127 after a forwarded TERM must give 127. The wrapper used to
 # treat any 127 after an interrupted wait as "bash lost the status" and returned the interrupted 143 (5 of 5). The child
@@ -342,9 +342,9 @@ done
 eq "run: a child that exits while the readiness handler still runs gives ITS status (5 runs, handler delayed 0.3 s)" "0" "$bad"
 newstate; LABEL_SYNC_TEST_MODE=1 LABEL_AGENT_RUN_TEST_READY_DELAY=0.3 bash "$R" --agent codex -- bash -c 'kill -s KILL $$' </dev/null >/dev/null 2>&1; rc=$?
 eq "run: ...and a child killed by a signal while the handler runs still gives 128+N (137)" "137" "$rc"
-newstate; t0=$(date +%s%N); LABEL_AGENT_RUN_TEST_READY_DELAY=15 bash "$R" --agent codex -- true </dev/null >/dev/null 2>&1; rc=$?
+newstate; t0=$(date +%s%N); LABEL_AGENT_RUN_TEST_READY_DELAY=9 bash "$R" --agent codex -- true </dev/null >/dev/null 2>&1; rc=$?
 ms=$(( ($(date +%s%N) - t0) / 1000000 ))
-ok "run: the ready-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 15000)" test "$rc" = 0 -a "$ms" -lt 10000
+ok "run: the ready-delay seam is inert without LABEL_SYNC_TEST_MODE=1 (rc $rc, ${ms} ms; the seam would add 9000; value 9 is the largest the seam accepts)" test "$rc" = 0 -a "$ms" -lt 8000
 # review 2026-11-04 F-LS5 / CON-020: a USR1 that arrived BEFORE `trap on_ready USR1`
 # killed the wrapper with the default action (rc 138 = 128+USR1). Measured 2026-12-06 on
 # the unmodified script: 10/10 deaths at a 0-10 ms delay after fork, 0/10 at 20 ms — a
