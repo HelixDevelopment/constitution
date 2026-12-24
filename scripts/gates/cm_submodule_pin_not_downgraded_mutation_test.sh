@@ -6,8 +6,8 @@
 #         reviewer mutants RM1-RM5, the round-3 reviewer mutants RV1, RV3-RV7, the round-4 reviewer mutants RM8-RM14
 #         and their killer fixtures (K1-K14), the round-5 mutants for M-1, M-2 and N-4, the round-5 reviewer mutants
 #         NM1-NM9 with their killers KNM1-KNM6, KNM9, and (round 6) one mutant per remaining guard of the gate's class
-#         inventory (fixtures in inventory()). Mutants run in parallel, MUT_JOBS at a time (default 3), each in its own
-#         temp dir. MUT_ONLY=<regex> restricts Part 2 to mutant names matching it (diagnosis only; a full proof runs all).
+#         inventory (fixtures in inventory()). Mutants run in parallel, MUT_JOBS at a time (default: hc_jobs of the host, 3..8 here;
+#         3 only when the capacity library cannot answer), each in its own temp dir. MUT_ONLY=<regex> restricts Part 2 to mutant names matching it (diagnosis only; a full proof runs all).
 # Round 8 (CON-146, re-minted 2026-11-11 as CON-194 and again at the merge of main f25acdee as CON-280; later mentions keep CON-146): the four round-7 reviewer probes are adopted verbatim (cm_submodule_pin_not_downgraded_probes/,
 #         members8), the "UNCONFIRMED-equivalent" category is retired (its three claims were false), the member mutants
 #         below the inventory's granularity are GENERATED (cm_submodule_pin_not_downgraded_members.py, ledger
@@ -1392,19 +1392,23 @@ for k in set(a)|set(b):
 print(",".join(sorted(s)) or "-")' "$1" "$2"; }
 # ── Part 2: mutants (skipped under GATE_UNDER_TEST: the seds target the current gate text) ──
 # Each mutant is classified in a background job with its own temp dir; MUT_JOBS jobs at a time (bounded, §12.8).
-# CON-PENDING-TRIAGE-B5 (measured): the proof is CPU-bound, not wait-bound. One classify is about 200 gate runs (0.2 s each on an idle
-# host, 0.5 s under contention, ~18 git processes per run) and the suite classifies about 600 mutants, so a fixed 3 jobs meant ~4 h
-# (one B5 run hit its 14400 s cap). The default is now derived from the host: the cores that are idle by the 1-minute load average,
-# minus 2 kept free, three quarters of them, clamped to 3..12 (never fewer than the old 3, and a busy host keeps 3). An explicit
-# MUT_JOBS still wins and keeps its 1..99 check. Each job is one bash with a few children and ~100 MB of scratch, far from the
-# §12.6/§12.12 ceilings, and a refused fork is already INCONCLUSIVE and re-run (resclean), never a verdict.
+# CON-PENDING-TRIAGE-B5 (measured): the proof is process-creation bound. One classify is about 200 gate runs (0.2 s each on an idle
+# host, 0.5 s under contention, ~18 git processes per run) and the suite classifies about 576 mutants, so a fixed 3 jobs meant
+# about 8 h (a B5 run with 3 jobs hit its 14400 s cap and a second run with 8 jobs was stopped at 15100 s, 498 launches).
+# The job count is DERIVED from the host by the library's one implementation, hc_jobs (scripts/lib/host_capacity.sh: cores minus
+# the reserve, the §12.6 memory ceiling, the RLIMIT_NPROC and cgroup pids headroom; HELIX_JOBS overrides it, never above the
+# memory/thread bounds), capped at 8 because a job is process-creation bound and more jobs on a loaded host thrash (measured:
+# 8 jobs fell to 0.5 launches per minute at load above 20). An explicit MUT_JOBS still wins and keeps its 1..99 check. Each job
+# is one bash with a few children and ~128 MiB of scratch (the per-job memory input below), and a refused fork is already
+# INCONCLUSIVE and re-run (resclean), never a verdict.
 if [ -z "${MUT_JOBS:-}" ]; then
-  _cpu="$(nproc 2>/dev/null || echo 4)"; _ld="$(cut -d. -f1 /proc/loadavg 2>/dev/null || echo 0)"
-  [[ "$_cpu" =~ ^[0-9]+$ ]] || _cpu=4; [[ "$_ld" =~ ^[0-9]+$ ]] || _ld=0
-  _mj=$(( (_cpu - _ld - 2) * 3 / 4 )); [ "$_mj" -ge 3 ] || _mj=3; [ "$_mj" -le 12 ] || _mj=12
-  MUT_JOBS="$_mj"; echo "mutant jobs: $MUT_JOBS (host-derived: $_cpu cores, 1-minute load $_ld; set MUT_JOBS to override)"
+  _mj_cap=8  # host-limit: constant upper bound on parallel classify jobs; the count itself is derived by hc_jobs, this only stops a many-core host from thrashing the process table
+  _mj="$( . "$here/../lib/host_capacity.sh" 2>/dev/null && hc_jobs 131072 16 2>/dev/null )" || _mj=""
+  if [[ "$_mj" =~ ^[1-9][0-9]*$ ]]; then [ "$_mj" -le "$_mj_cap" ] || _mj="$_mj_cap"; _why="hc_jobs, capped at $_mj_cap"
+  else _mj=3; _why="hc_jobs unavailable, conservative fallback"; fi  # host-limit: constant fallback job count when the capacity library cannot answer
+  MUT_JOBS="$_mj"; echo "mutant jobs: $MUT_JOBS ($_why; set MUT_JOBS to override)"
 fi
-n=0; mj="${MUT_JOBS:-3}"; [[ "$mj" =~ ^[1-9][0-9]?$ ]] || { echo "META: MUT_JOBS must be 1..99" >&2; exit 2; }; mnames=()
+n=0; mj="${MUT_JOBS:?}"; [[ "$mj" =~ ^[1-9][0-9]?$ ]] || { echo "META: MUT_JOBS must be 1..99" >&2; exit 2; }; mnames=()  # host-limit: override MUT_JOBS is the consumer override of the derived job count; 1..99 is only its syntax check
 mutant() { # name sed-expr
   if [ -n "${MUT_ONLY:-}" ] && ! [[ "$1" =~ $MUT_ONLY ]]; then return; fi
   local m="$tmp/m$((++n)).sh"; sed "$2" "$gate" >"$m"; mnames[n]="$1"

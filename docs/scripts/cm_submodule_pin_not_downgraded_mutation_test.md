@@ -34,7 +34,7 @@ change either file.
   are written against the current gate — an important detail: re-running Part 2 against an old gate would
   score meaningless survivors.
 - **Part 2 — mutants of a scratch gate copy.** Each must change the verdict vector (be killed). The
-  mutants run in **parallel**, `MUT_JOBS` at a time (default 3), each in its own temp dir. `MUT_ONLY=<regex>`
+  mutants run in **parallel**, `MUT_JOBS` at a time (default: `hc_jobs` of the host, capped at 8, 3 only when the capacity library cannot answer), each in its own temp dir. `MUT_ONLY=<regex>`
   restricts Part 2 to matching mutant names for diagnosis only — **a full proof runs all of them.**
 
 ### Eleven rounds of reviewer mutants, adopted verbatim
