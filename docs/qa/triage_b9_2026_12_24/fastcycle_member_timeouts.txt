@@ -27,17 +27,18 @@ Aggregate scripts/fastcycle/tests/run_all.sh (review F4: --include-heavy ran it 
   - run_all.sh --shard K/7 runs the members whose basename cksum modulo 7 is K-1 (no dependence on glob order or locale).
     The line "# fastcycle-shards: 7" makes the planner start 7 units in a heavy run; default runs are unchanged.
   - test_fastcycle_r6_mutations.sh carries "# fastcycle-own-unit:", is skipped by run_all.sh and is its own heavy entry with
-    its own timer row 8100 s. NOT measured as a whole (forbidden here); 8100 = 1.5 x the 5400 s planning figure.
-  - six members whose header exceeds the 900 s timer a default member gets alone are tier heavy and run under the shards, where
-    their headers apply: anchor_citations_red 1500, baseline_replay_r2_findings 1900, custody_sweep_stash_patch_r22 1200,
-    fc_supervisor_v4r8 1476, fc_supervisor_v4r9 3800, sweep_review_record_subclauses_red 1500. (triple_harness_red has header 909
+    its own timer row 14400 s (the cap). NOT measured as a whole (forbidden here); CON-014 says about 100 minutes (6000 s), 1.5 x 6000 = 9000 s at least (review R2-1).
+  - four members whose measured need exceeds the 900 s timer a default member gets alone are tier heavy and run under the shards,
+    where their headers apply: baseline_replay_r2_findings 1900 (1241 s), custody_sweep_stash_patch_r22 1200 (no recorded time),
+    fc_supervisor_v4r8 1476 (984 s), fc_supervisor_v4r9 3800 (2499 s). anchor_citations_red (281 s) and
+    sweep_review_record_subclauses_red (75 s) fit in 900 s and are default members again (review R2-3). (triple_harness_red has header 909
     but a measured 319 to 606 s, so it stays a default member.)
   Per-member times: the larger of the loaded sweep time (/mnt/DATA7TB/claude-tmp/reviews/sweep1..4/results.tsv) and the
   standalone measurements above; v4r9 2499 s and baseline_replay_r2_findings 1241 s are from the B5 evidence. Shard sums
   (7 shards): 1064 1677 1779 2776 2279 301 243 s. Ten members have no recorded time (consumer_migrate_red, custody_sweep_red,
   custody_sweep_stash_patch_r22, db_scratch_no_sidecars, evidence_ref_red, fc_safepath_gitenv_scrub, fc_supervisor_v4r5_findings,
   sigwin_calib, skip_t119_t116_mutation, run_all); each keeps its header or the 240 s bound and is added to its shard's
-  figure at that bound. Row for run_all.sh = ceil(1.5 x 2776) + 240 = 4404 s, applied to each shard unit.
+  figure at that bound. Planning figure ceil(1.5 x 2776) + 240 = 4404 s; the row is 7200 s (review R2-1: shard 4 may overrun 1.3 to 1.55 x), applied to each shard unit.
   NOT measured as whole shard runs; the shard rows are planning caps from per-member times, not proven bounds.
   run_all.sh itself and the 17 checks of the new scripts/fastcycle/tests/test_run_all_shard.sh (3 paired mutations) pass; a shard
   split of a fake test directory runs every test exactly once.

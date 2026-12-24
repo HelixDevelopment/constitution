@@ -288,12 +288,12 @@ scripts/fastcycle/tests/lib/tce_normalize_ref.py	py	excluded	-	-	-	reason: oracl
 scripts/fastcycle/tests/lib/triple_harness.sh	sh	excluded	-	-	-	reason: library: self-validation runner library used by fastcycle tests
 scripts/fastcycle/tests/mutate_tier_legs.py	py	excluded	-	-	-	reason: tool: ~30-minute enumerator of single-edit mutants of the review_record.py tier legs (run by hand); its output is the tracked equivalence list fixtures/review_record_tier_leg_equivalents.tsv
 scripts/fastcycle/tests/r6_host_skip.py	py	member	default	-	scripts/fastcycle/tests/test_r6_host_skip_red.sh	auto: invoked by scripts/fastcycle/tests/test_r6_host_skip_red.sh
-scripts/fastcycle/tests/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 25 heavy member(s); a heavy run starts 7 shard units (fastcycle-shards: 7)
+scripts/fastcycle/tests/run_all.sh	runall	entry	default	runall-members	-	auto: invokes 23 heavy member(s); a heavy run starts 7 shard units (fastcycle-shards: 7)
 scripts/fastcycle/tests/sweep_review_record_subclauses.sh	sh	excluded	-	-	-	reason: tool: ~70-minute generator of fixtures/review_record_subclause_kills.tsv (run by hand with --out); its control logic is tested by test_sweep_review_record_subclauses_red.sh
 scripts/fastcycle/tests/test_2nd_display_triage_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_affected_set_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_alias_spread_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
-scripts/fastcycle/tests/test_anchor_citations_red.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	override: tier heavy, its fastcycle-timeout-s header exceeds the 900 s timer a default member gets when run alone; run by the run_all.sh shards in a heavy run (triage B9)
+scripts/fastcycle/tests/test_anchor_citations_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_backstop_compare_exit_codes_r2_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_backstop_compare_r3_regression.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_backstop_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -471,7 +471,7 @@ scripts/fastcycle/tests/test_shipped_workable_items_us3_red.sh	sh	member	default
 scripts/fastcycle/tests/test_sibling_search_check_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_sigwin_calib.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_skip_t119_t116_mutation.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
-scripts/fastcycle/tests/test_sweep_review_record_subclauses_red.sh	sh	member	heavy	-	scripts/fastcycle/tests/run_all.sh	override: tier heavy, its fastcycle-timeout-s header exceeds the 900 s timer a default member gets when run alone; run by the run_all.sh shards in a heavy run (triage B9)
+scripts/fastcycle/tests/test_sweep_review_record_subclauses_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_tier_route_failclosed.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_tier_routing_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
 scripts/fastcycle/tests/test_token_attribution_red.sh	sh	member	default	-	scripts/fastcycle/tests/run_all.sh	auto: run by scripts/fastcycle/tests/run_all.sh
@@ -1591,6 +1591,7 @@ tests/test_run_full_suite_go.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_go_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
+tests/test_run_full_suite_own_unit.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_preflight.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_unit_timeouts.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_unit_timeouts_mutations.sh	sh	entry	heavy	bash	-	auto

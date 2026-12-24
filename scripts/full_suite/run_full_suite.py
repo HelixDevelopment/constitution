@@ -2716,6 +2716,23 @@ def verify(root, rows):
         if path in scripts and kind != scripts[path]:
             probs.append(f"{path}: kind {kind} but the census says {scripts[path]}")
         b = os.path.basename(path)
+        if kind in ("sh", "py") and path in scripts:
+            # the own-unit header (run_all.sh skips such a test) and the entry class must agree both ways (review R2-2):
+            # a header on a member would drop the test silently, an entry that claims it without the header would
+            # run twice
+            has_hdr = any(
+                x.startswith("# fastcycle-own-unit: ") and len(x) > len("# fastcycle-own-unit: ")
+                # host-limit: constant the own-unit header is read from the first 10 lines of a script, a text-format window, not a host limit
+                for x in read_text(root, path).split("\n")[:10]
+            )
+            if has_hdr and cls != "entry":
+                probs.append(
+                    f"{path}: has a `# fastcycle-own-unit:` header (run_all.sh skips it) but is class {cls}, not entry: no unit would run it"
+                )
+            if cls == "entry" and not has_hdr and "fastcycle-own-unit" in note:
+                probs.append(
+                    f"{path}: the note claims an own unit but the file has no `# fastcycle-own-unit:` header"
+                )
         if cls in ("fixture", "excluded"):
             if tier != "-" or runner != "-" or cover != "-":
                 probs.append(f"{path}: {cls} rows take tier/runner/covered_by '-'")
