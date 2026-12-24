@@ -56,7 +56,7 @@ GATE="$HERE/cm_agent_type_label.sh"
 T="$(mktemp -d "${TMPDIR:-/tmp}/cm_atl_mut.XXXXXX")"
 trap 'rm -rf "$T"' EXIT
 rc=0
-ncase=0; tsum=0; nskip=0
+ncase=0; tsum=0
 note() { echo "$@"; }
 expect() { # want(pass|fail) desc cmd...
   local want="$1" desc="$2"; shift 2
@@ -250,23 +250,27 @@ expect fail "R31 the generator hands an option-like relative out-dir (--) to its
 D=$(fresh_tree r32); mutate "$D" "$D/$I6" '*) _prd="./$project_root" ;;' '*) _prd="$project_root" ;;' || rc=1
 expect fail "R32 a relative --project-root '-' is entered bare (= OLDPWD)" gate_in "$D"
 D=$(fresh_tree r33); mutate "$D" "$D/scripts/multitrack/gen_agent_label_defs.sh" 'sha256_stdin() { (builtin cd / && sha256sum) |' 'sha256_stdin() { sha256sum |' || rc=1
-# R33 is only a kill-able mutant on a host whose sha256sum HAS the bug (uutils 0.8.0: empty hash when the cwd holds
-# a directory named '-'). The probe reproduces the bug with the host's own sha256sum (a PATH-supplied emulation of the
-# buggy tool is the positive control, case P33a/P33b). Bug reproduces -> R33 must be killed as before; it does not
-# reproduce -> the mutant is behaviourally equivalent on this host: honest SKIP (not a kill, not a PASS, no META FAIL).
-sha_bug_reproduces() { # [PATH-prefix dir] -> 0 when sha256sum yields no valid hash with a '-' dir in the cwd
-  local w h; w=$(mktemp -d "$T/shaprobe.XXXXXX"); mkdir "$w/-"
-  h=$(cd "$w" && echo probe | PATH="${1:+$1:}$PATH" sha256sum 2>/dev/null | cut -d' ' -f1)
-  rm -rf "$w"; [[ "$h" =~ ^[0-9a-f]{64}$ ]] && return 1 || return 0
+# R33 must be killed on EVERY host, not only where the host sha256sum has the bug (uutils 0.8.0: no hash and an
+# error when the cwd holds a directory named '-'). So the case runs with a buggy sha256sum EMULATION first on PATH
+# (it delegates to the host tool except for stdin-only use in a cwd containing '-'). Controls: the emulation really
+# misbehaves with a '-' dir and hashes correctly without one (known sha256 of "probe\n" AND exit status checked),
+# and the clean tree PASSES under the same emulated PATH (so the R33 FAIL comes from the mutant, not the stub).
+REAL_SHA="$(command -v sha256sum)"; [ -x "$REAL_SHA" ] || { echo "META: no sha256sum on PATH" >&2; exit 2; }
+mkdir -p "$T/buggysha"
+printf '#!/bin/sh\n[ "$#" -eq 0 ] && [ -d ./- ] && { echo "sha256sum: -: Is a directory" >&2; exit 1; }\nexec "%s" "$@"\n' "$REAL_SHA" >"$T/buggysha/sha256sum"
+chmod +x "$T/buggysha/sha256sum"
+PROBE_HASH="$(printf 'probe\n' | "$REAL_SHA" | cut -d' ' -f1)"
+emu_check() { # -> 0 only if the emulation fails in a '-' dir (no hash, rc!=0) and is correct (hash + rc 0) elsewhere
+  local w h1 h2 r1 r2; w=$(mktemp -d "$T/shaprobe.XXXXXX") || return 1; mkdir "$w/-"
+  h1=$(cd "${w:?}" && printf 'probe\n' | PATH="$T/buggysha:$PATH" sha256sum 2>/dev/null); r1=$?
+  h2=$(cd / && printf 'probe\n' | PATH="$T/buggysha:$PATH" sha256sum 2>/dev/null | cut -d' ' -f1); r2=$?
+  rm -rf "${w:?}"
+  [ -z "$h1" ] && [ "$r1" -ne 0 ] && [ "$h2" = "$PROBE_HASH" ] && [ "$r2" -eq 0 ]
 }
-mkdir -p "$T/buggysha"; printf '#!/bin/sh\n[ -d ./- ] && { echo "sha256sum: -: Is a directory" >&2; exit 1; }\nexec /usr/bin/sha256sum "$@"\n' >"$T/buggysha/sha256sum"; chmod +x "$T/buggysha/sha256sum"
-if sha_bug_reproduces "$T/buggysha"; then note "OK    P33a probe positive control: emulated buggy sha256sum is detected"; else note "META FAIL: P33a probe misses an emulated buggy sha256sum"; rc=1; fi
-if sha_bug_reproduces; then
-  expect fail "R33 the generator hashes with sha256sum in a cwd holding a directory named '-' (uutils: empty hash)" gate_in "$D"
-else
-  nskip=$((nskip+1)); note "SKIP  R33 host_tool_version_not_affected: $(sha256sum --version 2>&1 | head -1) hashes correctly with a '-' directory in the cwd, so the mutant is equivalent here (not a kill, not a PASS)"
-  note "OK    P33b probe negative control: this host's sha256sum is not affected"
-fi
+if emu_check; then note "OK    P33a emulated buggy sha256sum fails in a '-' dir and hashes correctly elsewhere"; else note "META FAIL: P33a the sha256sum emulation is not a faithful bug emulation"; rc=1; fi
+D0=$(fresh_tree r33c)
+expect pass "P33b clean tree passes under the emulated-bug PATH (control for R33)" env PATH="$T/buggysha:$PATH" bash "$D0/scripts/gates/cm_agent_type_label.sh" --quiet
+expect fail "R33 the generator hashes with sha256sum in a cwd holding a directory named '-' (emulated uutils bug on PATH)" env PATH="$T/buggysha:$PATH" bash "$D/scripts/gates/cm_agent_type_label.sh" --quiet
 # review round 7 (R7-1..R7-5): the reviewer's mutants X1-X4, X6 and one mutant per byte-exact capture
 G7="scripts/multitrack/gen_agent_label_defs.sh"
 D=$(fresh_tree x1); mutate "$D" "$D/$I6" '    [ "${#t}" -lt "$pmax" ] || return 1' '    [ "${#t}" -le "$pmax" ] || return 1' || rc=1
@@ -334,6 +338,5 @@ echo "----------------------------------------------------------------------"
 # Per-case cost, measured, never guessed (§11.4.6): a case is one fresh_tree + one FULL gate run,
 # and the fixture copy is negligible (~0.03s) — the gate is the cost. Recorded so a suite-level
 # timeout can be set from evidence instead of from a guess (and so a gate that slows down is seen).
-echo "SKIPPED: ${nskip} case(s) (host_tool_version_not_affected, see SKIP lines)"
 echo "TIMING: ${ncase} cases, ${tsum}s total, mean $(awk -v s="$tsum" -v n="$ncase" 'BEGIN{printf "%.1f", (n>0?s/n:0)}')s/case (fixture copy contributes ~0.03s of it)"
 [ "$rc" -eq 0 ] && { echo "META: PASS — CM-AGENT-TYPE-LABEL is not a bluff gate"; exit 0; } || { echo "META: FAIL — see above"; exit 1; }
