@@ -133,6 +133,13 @@ set is untouched — never a silent no-op.
 - `skill_budget_gate.sh` — `CM-SKILL-SURFACE-BUDGET`. Budgets BOTH render modes,
   so an upstream switch to description-eager rendering fails LOUDLY.
   Limits: `HELIX_SKILL_BUDGET_NAME_BYTES` (4096), `HELIX_SKILL_BUDGET_DESC_BYTES` (24576).
+  Exit 2 (BLIND) when it cannot see `<root>/.claude/skills` or its own counter fails a control needle;
+  it never prints PASS for a root it could not read. It counts only that directory (not plugin, user-scope
+  or built-in skills) and says so. Named wrapper: `../gates/cm_skill_surface_budget.sh` (SKIP 3 when no
+  skills directory exists). Tests: `tests/context/test_skill_budget_gate.sh` and its `_mutation.sh`.
+- `settings.session-init.fragment.json` — a fragment a consumer merges into its OWN project
+  `.claude/settings.json` so `session-init` runs at `SessionStart` (minimal declared core per session).
+  Nothing in this repository applies it; never the user-scope file.
 - `test_skill_activation.sh` — 42 integration checks, 7 of them paired §1.1
   mutations that must FAIL when the invariant is broken. The prune mutations
   run against a **copy** of the engine, never the live tree (§11.4.84

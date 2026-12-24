@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T10:00:00Z |
+| Last modified | 2026-12-24T22:10:00Z |
 | Status | active |
 
 ## Table of contents
@@ -42,7 +42,9 @@ HELIX_SKILL_BUDGET_NAME_BYTES=2048 HELIX_SKILL_BUDGET_DESC_BYTES=16384 \
   bash scripts/skill_activation/skill_budget_gate.sh
 ```
 
-Exit `0` PASS · `1` FAIL with an explicit reason. Never silent.
+Exit `0` PASS · `1` FAIL (a budget is exceeded, with the reason) · `2` BLIND (see below). Never silent. The report names
+the root it used, the entries found, the active skills, the entries that are not active, both render sizes, and
+what it does not count.
 
 ## Edge cases
 
@@ -57,7 +59,19 @@ roughly the point at which a description-eager render stops being cheap; it is n
 gate exists to catch, so a projection over budget fails even when the current name-only surface is
 small.
 
-**An empty active set passes.** A project with nothing active has nothing to budget; the gate reports
+**BLIND (exit 2), WP7.** Before, a root with no `.claude/skills` printed 0 skills and PASS, the same output as a project
+with a minimal core. Now exit 2 when the root is not a directory, `.claude/skills` is missing, is not a directory or
+cannot be read, or a `SKILL.md` exists but cannot be read (the count would be too low silently). Before it counts, the gate
+runs its own counter on a scratch directory holding one linked skill (must give 1) and an empty directory (must give
+0); a counter that fails is BLIND. The named wrapper [cm_skill_surface_budget](cm_skill_surface_budget.md) turns an absent
+directory into SKIP (3), never PASS.
+
+**What is not counted.** Only the entries of `<root>/.claude/skills`. Plugin skills, user-scope skills
+(`~/.claude/skills`) and built-in skills are listed by a real session and are not counted; the gate prints that
+line every time. The number of plugin skills is not known to the gate: the session list in the evidence directory
+(`docs/qa/ctx_wp7/README.md`) states what was and was not compared.
+
+**An empty active set passes** when the directory is readable. A project with nothing active has nothing to budget; the gate reports
 the measured bytes so the number is visible rather than merely tolerated.
 
 ## Internal behaviour
@@ -69,9 +83,9 @@ breach prints the mode, the measured bytes and the limit before exiting `1`.
 
 ## Related scripts
 
-`skill_activation_lib.sh` (the paths and catalogue it measures) · `skill_activate.sh` (the CLI that
+[cm_skill_surface_budget](cm_skill_surface_budget.md) (the named gate site) · [test_skill_budget_gate](test_skill_budget_gate.md) · [test_skill_budget_gate_mutation](test_skill_budget_gate_mutation.md) · `skill_activation_lib.sh` (the paths and catalogue it measures) · `skill_activate.sh` (the CLI that
 changes the active set) · `test_skill_activation.sh` (proves the gate can fail).
 
 ## Last verified
 
-2026-11-04.
+2026-11-04. 2026-12-24: BLIND exit, control needle and entry report added (WP7); 27 checks pass, 16 of 16 mutants killed.

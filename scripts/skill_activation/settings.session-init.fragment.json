@@ -1,0 +1,16 @@
+{
+  "_comment": "Fragment, not applied by anything in this repository. A consuming project merges it into its OWN .claude/settings.json (never the user-scope file) so each session starts with only the declared core skills active (§11.4.272). The WP4 settings fragment of the context-efficiency plan takes the same entry. The path assumes the constitution is vendored at <project>/constitution.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/constitution/scripts/skill_activation/skill_activate.sh\" session-init \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

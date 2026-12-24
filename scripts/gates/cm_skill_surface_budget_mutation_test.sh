@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic
+# cm_skill_surface_budget_mutation_test.sh — §1.1 paired mutation test for cm_skill_surface_budget.sh.
+# Purpose : prove the wrapper maps the engine's verdicts correctly and that each mapping can FAIL.
+# Usage   : bash scripts/gates/cm_skill_surface_budget_mutation_test.sh
+# Output  : one ok/FAIL line per case, one KILLED/SURVIVED line per mutant; exit 0 only when all pass.
+# Side-effects: writes only inside a mktemp -d directory it removes at the end.
+set -uo pipefail
+G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GATE="$G/cm_skill_surface_budget.sh"
+T="$(mktemp -d)"; : "${T:?}"; trap 'chmod -R u+rwx "${T:?}" 2>/dev/null; rm -rf -- "${T:?}"' EXIT
+pass=0; fail=0
+want() { # name want-rc gate root [env...]
+  local n="$1" w="$2" g="$3" r="$4"; shift 4
+  env "$@" bash "$g" "$r" >"$T/o" 2>&1; local rc=$?
+  if [ "$rc" = "$w" ]; then pass=$((pass+1)); printf 'ok   %-44s rc=%s | %s\n' "$n" "$rc" "$(tail -1 "$T/o")"; else fail=$((fail+1)); printf 'FAIL %-44s rc=%s want=%s\n' "$n" "$rc" "$w"; fi; }
+mk() { mkdir -p "$1/.claude/skills"; for s in a b c; do mkdir -p "$1/.claude/skills/$s"; printf -- '---\nname: %s\ndescription: d\n---\n' "$s" > "$1/.claude/skills/$s/SKILL.md"; done; }
+mk "$T/good"; mkdir -p "$T/none"; mk "$T/over"
+want "3 skills within budget -> PASS" 0 "$GATE" "$T/good" X=1
+want "budget exceeded -> FAIL" 1 "$GATE" "$T/over" HELIX_SKILL_BUDGET_NAME_BYTES=1
+want "no .claude/skills -> SKIP (never PASS)" 3 "$GATE" "$T/none" X=1
+want "no .claude/skills, required -> BLIND" 2 "$GATE" "$T/none" HELIX_SKILL_SURFACE_REQUIRED=1
+printf 'x' > "$T/filepath.f"; mkdir -p "$T/isfile/.claude"; : > "$T/isfile/.claude/skills"
+want "skills path is a file -> BLIND" 2 "$GATE" "$T/isfile" X=1
+want "engine missing -> BLIND" 2 "$GATE" "$T/good" CM_SKILL_SURFACE_ENGINE="$T/absent.sh"
+# mutants of the wrapper
+mutant() { # name old new  -> runs the discriminating cases against the mutated copy
+  local n="$1"; mkdir -p "$T/m/$n"; cp "$GATE" "$T/m/$n/cm_skill_surface_budget.sh"
+  python3 -I - "$T/m/$n/cm_skill_surface_budget.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
+import sys
+p,o,n=sys.argv[1:4]; s=open(p).read()
+if s.count(o)!=1: sys.exit(3)
+open(p,"w").write(s.replace(o,n))
+PY
+  local g="$T/m/$n/cm_skill_surface_budget.sh" bad=0 rc
+  # the wrapper resolves the engine next to itself: point it at the real one
+  export CM_SKILL_SURFACE_ENGINE="$G/../skill_activation/skill_budget_gate.sh"
+  env HELIX_SKILL_BUDGET_NAME_BYTES=1 bash "$g" "$T/over" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  bash "$g" "$T/none" >/dev/null 2>&1; rc=$?; [ "$rc" = 3 ] || bad=1
+  env HELIX_SKILL_SURFACE_REQUIRED=1 bash "$g" "$T/none" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
+  bash "$g" "$T/isfile" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
+  unset CM_SKILL_SURFACE_ENGINE
+  if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
+mutant fail-mapped-to-pass "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
+mutant absent-dir-is-pass "printf 'VERDICT\\tSKIP\\n'; exit 3" "printf 'VERDICT\\tPASS\\n'; exit 0"
+mutant required-flag-ignored '[ "${HELIX_SKILL_SURFACE_REQUIRED:-0}" != "1" ]' 'true'
+mutant blind-mapped-to-pass "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
+printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]

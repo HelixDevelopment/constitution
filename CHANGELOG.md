@@ -1,5 +1,14 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Skill-surface gate and minimal-core wiring (WP7) (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP7; PROVISIONAL, independent review owed)
+
+- **`scripts/skill_activation/skill_budget_gate.sh`:** exits 2 (BLIND) when the root is not a directory, `.claude/skills` is missing, not a directory or unreadable, or a `SKILL.md` cannot be read; before it printed 0 skills and PASS. It runs its own counter on a scratch directory first (one linked skill must give 1, an empty one 0) and reports the root, entries found, active skills, entries not active, and a `NOT COUNTED` line for plugin, user-scope and built-in skills.
+- **`scripts/gates/cm_skill_surface_budget.sh`:** the named gate site (PASS 0, FAIL 1, BLIND 2, SKIP 3 when no `.claude/skills` exists, BLIND instead with `HELIX_SKILL_SURFACE_REQUIRED=1`) with its paired mutation test; the `CM-SKILL-SURFACE-BUDGET` deferral row is removed and the gate is listed as `needs-runtime-topology` in `config/constitution_rules_sweep_unregistered.tsv`.
+- **`scripts/skill_activation/settings.session-init.fragment.json`:** a `SessionStart` entry for `session-init`, for a consumer to merge into its own project settings. Nothing applies it, and no user-scope file was touched. The WP4 fragment does not exist yet; WP4 takes this entry.
+- **Tests:** `tests/context/test_skill_budget_gate.sh` (RED first: 13 passed, 13 failed; now 27 checks) and `tests/context/test_skill_budget_gate_mutation.sh` (16 of 16 mutants killed); `scripts/gates/cm_skill_surface_budget_mutation_test.sh` (6 cases, 4 of 4 mutants). Evidence in `docs/qa/ctx_wp7/`.
+- **Docs:** four new script guides, `skill_budget_gate` guide revision 2, the skill-activation README, manual (revision 2) and FAQ (revision 2); the scripts index regenerated (it also gained two guides that main had not indexed: `r6_host_skip`, `version_grammar`); the full-suite runner guide census regenerated; `docs/owed_gate_implementations.md` note R28.
+- Not verified: the counted list was not compared with a real session's list (no session was started); the number of plugin skills a session adds is unknown; the fragment was not loaded by a live session; the 17 other FAIL and 18 BLIND rows of the whole sweep were not compared with `main`.
+
 #### PR 138 round 1 fixes — delta-only label context (WP6) (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP6; PROVISIONAL, independent re-review owed)
 
 - **F1 (`label-sync-session-start.sh`):** the session's delta record `hooks/lastctx/<sid>` is deleted right after the payload is read, so a start, resume or compaction that fails later (no `labelctl`, state lock busy) leaves the next prompt emitting instead of silent on a stale record. Test section F (lock held during a compact SessionStart) and mutant `session_start_keeps_record`.

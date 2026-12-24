@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:06Z |
+| Last modified | 2026-12-24T22:10:00Z |
 | Status | active. Reference manual for the dynamic skill-activation engine (§11.4.272). |
 
 ## Table of contents
@@ -53,7 +53,7 @@ source, so it stays listed and re-activatable.
 | `skill_activation_lib.sh` | The library every other piece sources: paths, session identity, manifest parsing, claims, pool discovery, prune policy. |
 | `resolve_engine.sh` | Locates the engine on hosts **with** or **without** the constitution submodule; exits 3 when it cannot. |
 | `skill-activate-wrapper.sh` | Thin wrapper that resolves the engine first and then execs the CLI. |
-| `skill_budget_gate.sh` | The `CM-SKILL-SURFACE-BUDGET` gate: budgets both render modes. Exit 0 PASS, 1 FAIL. |
+| `skill_budget_gate.sh` | The `CM-SKILL-SURFACE-BUDGET` gate: budgets both render modes. Exit 0 PASS, 1 FAIL, 2 BLIND (cannot see `.claude/skills`, or its counter failed its control needle). |
 | `skill-manifest.default.yaml` | Shipped default manifest (consumer overrides it). |
 | `test_skill_activation.sh` | The engine's own integration suite, including paired §1.1 mutations. |
 | `README.md` | The subsystem's summary sheet, with the measurements behind the design. |
@@ -259,16 +259,21 @@ instead of costing ~14× silently. Limits are consumer DATA:
 
 It prints `CM-SKILL-SURFACE-BUDGET`, the active count, both byte figures with their `bytes/4`
 estimates and limits, the longest description and its owner, then `PASS` or a `FAIL:` line naming
-which mode blew the budget and what to do about it. Byte accounting per skill is
+which mode blew the budget and what to do about it. It also prints the root it used, the entries found, the
+entries that are not active, and a `NOT COUNTED` line: plugin, user-scope and built-in skills are not counted.
+A missing, unreadable or non-directory `.claude/skills` is BLIND (exit 2), never `0` and PASS. The wrapper
+`scripts/gates/cm_skill_surface_budget.sh` maps an absent directory to SKIP (3). To start each session with only the
+declared core active, merge `scripts/skill_activation/settings.session-init.fragment.json` into the project's own
+`.claude/settings.json` (never the user-scope file). Byte accounting per skill is
 `len(name)+3` for name-only and `len(name)+len(description)+5` for name+description. Exit 0 PASS,
-1 FAIL.
+1 FAIL, 2 BLIND.
 
 ## 10. Exit codes (all pieces)
 
 | Piece | 0 | 1 | 3 |
 | --- | --- | --- | --- |
 | `skill_activate.sh` | success (including "nothing to do" and every prune outcome) | failure with an explicit reason on stderr | — |
-| `skill_budget_gate.sh` | PASS | budget exceeded | — |
+| `skill_budget_gate.sh` | PASS | budget exceeded | — (exit 2 = BLIND) |
 | `resolve_engine.sh` | engine directory printed on stdout | — | engine absent |
 
 Every diagnostic is prefixed: `SKILL-ACTIVATION-FAILED: ` for failures, `skill-activation: WARN: `
