@@ -1,5 +1,12 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Review speed rules — operator decisions P3 and P4 of 2026-12-24 (not a release; Roadmap-Item CON-PENDING-SPEED-RULES; PROVISIONAL, independent review owed)
+
+- **§11.4.276(J) added** (new clause, no new anchor number): (J.1) (narrowed to a NEW finding first recorded in round 2 or later: the conductor's conservative reading, open for operator confirmation) an `important` finding that concerns only the test safety net (layer `test-instrumentation`, no shipped behaviour, no surface of (H.9)) found in round 2 or later is a tracked follow-up, verdict `GO-with-follow-ups`; this answers the open question of (H.4) for that class only. (J.2) hard stop after round 3 without GO: slices holding their own GO land, the rest moves into a new smaller item, no automatic fresh budget (reverses the 2026-12-18 default). (J.3) to (J.7): round-0 machine check, one exhaustive round 1, mutant patch files replayed, same-reviewer delta rounds, pull request size target, landing on GO, sweep verdict cache as a design note, quota-aware dispatch.
+- **Dated notes** in §11.4.134, §11.4.235(D) and the (H.4) text now read as decided for that class; mirrors (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) carry the same notes and a compact (J) sentence.
+- **Guide:** `docs/guides/review_speed_process.md`.
+- **Not shipped (owed, named placeholders):** `CON-PENDING-SPEED-PRECHECK-SEAM`, `CON-PENDING-SPEED-FRAGMENT-FILES`, `CON-PENDING-SPEED-VERDICT-CACHE`, `CON-PENDING-SPEED-QUOTA-DISPATCH`, `CON-PENDING-SPEED-J12-GATES`. No gate name was minted. The hard surfaces of (H.9) are unchanged.
+
 #### Triage batch B1 — runner unit environment gaps (not a release; Roadmap-Item CON-PENDING-TRIAGE-B1; PROVISIONAL, independent review owed)
 
 - **`scripts/full_suite/run_full_suite.py`:** every unit now starts with umask 077 and SIGHUP, SIGINT, SIGQUIT, SIGXFSZ, SIGPIPE at their default action and an empty blocked-signal mask (a `preexec_fn` child setup; a runner started under `nohup` or `&` passed ignored SIGHUP/SIGINT to units, which is one cause of the `test_check_deps` / `test_run_all` failures; both still fail from an agent session because the harness `rm` guard on the caller PATH defeats their restricted-PATH mocks, identically on the base, so the retest is launched from an operator shell), and the unit's HOME/TMPDIR chain is created 0700 whatever the runner's umask (a 0002 umask made it 0775 and six `review_record_*` owner-only checks refused).
