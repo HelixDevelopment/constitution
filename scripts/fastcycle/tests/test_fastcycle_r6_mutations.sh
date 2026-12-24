@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# fastcycle-own-unit: about 393 mutants, roughly 1.5 h in one run; run_all.sh does not run it, it is its own full-suite unit with its own timer
 # =============================================================================
 # test_fastcycle_r6_mutations.sh -- paired §1.1 mutations for the T048 restart
 # round-1 R6 fixes (baseline_replay.sh, collect_baseline.py,

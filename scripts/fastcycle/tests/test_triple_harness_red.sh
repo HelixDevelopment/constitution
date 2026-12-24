@@ -1,4 +1,5 @@
 #!/bin/sh
+# fastcycle-timeout-s: 909
 # T009 RED test (spec 004-fast-dev-cycles, C-005, FR-022, SC-003).
 # Drives tests/lib/triple_harness.sh (absent until T010).
 # UNCONFIRMED: contracts leave the harness CLI unspecified. Literal shape chosen for T010:

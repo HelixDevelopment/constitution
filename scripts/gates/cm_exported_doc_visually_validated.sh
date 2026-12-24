@@ -401,6 +401,7 @@ echo "$GATE: exclusion fence — $EXCLUDE_GLOBS (third-party and captured-eviden
 pdf_timeout="${CMXDVV_PDFTOTEXT_TIMEOUT:-20}"
 # a positive integer without a leading zero: 0 would switch the limit off (timeout 0 = no limit) and 007 is ambiguous
 case "$pdf_timeout" in ''|*[!0-9]*|0*) blind USAGE "CMXDVV_PDFTOTEXT_TIMEOUT '$pdf_timeout' is not a positive integer without a leading zero (0 would switch the limit off); nothing was measured." ;; esac
+# host-limit: constant the 2 is the stderr file descriptor of the redirection 2>/dev/null, not a duration
 timeout_bin="$(command -v timeout 2>/dev/null || true)"
 # pdf_run <args...> — pdftotext under a time limit. `timeout` makes its own process group and
 # signals only that, so no group id of ours (or 0/1) is ever signalled (§11.4.263).

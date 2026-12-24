@@ -162,6 +162,7 @@ main() {
   umask 077
   export LC_ALL=C
   [ $# -eq 10 ] || { echo "ldc_judge: usage: ldc_judge.sh <root> <base> <head> <evidence dir> <ref> <trusted dir> <timeout> <accept list> <reviewed head> <scratch dir>" >&2; return 2; }
+  # host-limit: derived the wall-clock bound is the caller-supplied timeout argument, not a literal limit
   root=$1 base=$2 head=$3 evdir=$4 ref=$5 trusted=$6 timeout_s=$7 accept=$8 reviewed=$9 scratch=${10}
   local JHERE
   JHERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -170,6 +171,7 @@ main() {
   . "$JHERE/landing_drift_checks.sh" || { jlog "cannot load the drift-check library next to the judge"; return 2; }
   # shellcheck source=scripts/release/lib/ldc_sandbox.sh
   . "$JHERE/ldc_sandbox.sh" || { jlog "cannot load the sandbox library next to the judge"; return 2; }
+  # host-limit: constant the timeout value is supplied by the caller; this literal is only the fallback for a non-numeric argument
   case "$timeout_s" in ''|*[!0-9]*) timeout_s=900 ;; esac
   [ "${#DRIFT_CHECKS[@]}" -gt 0 ] || { jlog "no drift check is configured (an empty check list is never a pass)"; printf 'check\tscript\trequired\trc\tresult\nall\t-\tyes\t-\tFAIL-no-checks\n' > "$evdir/drift_checks.tsv"; return 1; }
   local cap=262144

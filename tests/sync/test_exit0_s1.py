@@ -238,6 +238,7 @@ class Snapshot(unittest.TestCase):
     def test_ctime_not_in_identity(self):
         p = self.w("c.txt", b"abc")
         a = self.snap(b"c.txt")
+        # host-limit: test-fixture fixture pause of 0.02 s between polls of the process under test
         time.sleep(0.02)
         os.chmod(p, os.lstat(p).st_mode)  # same-mode chmod: ctime moves, nothing else
         os.link(p, p + ".hl")  # a hard link moves ctime too
