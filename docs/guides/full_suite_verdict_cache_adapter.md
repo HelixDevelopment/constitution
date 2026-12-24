@@ -113,7 +113,14 @@ process emits results. The two unit hooks therefore go in the parent: `before_un
 into `pool_child` (the forked child's memory, including the adapter's pending table, is lost when it exits). The adapter keeps all state
 in the parent, so no cross-process state is needed. Consequence of parallel starts: a unit's key is taken when it is *started*, while
 sibling units may still be running and changing the tree; a unit that reads another unit's output is therefore a would-hit candidate
-that `verify` is expected to expose as a disagreement. Trial merge result: see the pull request description.
+that `verify` is expected to expose as a disagreement. Trial merge (2026-12-24, scratch `git clone --no-local`, PR #136 head `ae3b8ffe`): git reports conflicts in exactly two files:
+`scripts/full_suite/run_full_suite.py` (four hunks: the option branches next to `--jobs`; the `CACHE_AD` load line next to the pool set-up;
+the two unit-loop bodies the pool rewrites, resolved by taking #136's side and re-adding the two parent-side hook lines) and
+`docs/guides/full_suite_runner_guide.md` (the revision header and the census line, resolved by taking #136's header, bumping the revision
+and re-running `--sync-guide`). `scripts/run_full_suite.sh` and the manifest merge cleanly. After that resolution the adapter test passes
+24/24 on the merged engine and a `--jobs 2 --cache shadow` run of three synthetic units gives would-miss=3, then would-hit=3, no
+disagreement, RESULT PASS-FULL. The units of that run were all in the serial lane, so a unit that really runs in a parallel worker is not
+exercised. Whichever PR lands second performs this resolution.
 
 ## What is not verified
 
