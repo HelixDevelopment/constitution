@@ -140,12 +140,36 @@ done <"$W/oracle.txt"
 # (c2) retest-gaps (operator decision 2026-12-24, option D): PASS-FULL-WITH-TOPOLOGY-GAPS renders with its note ONLY when the
 # statement enumerates the gaps (`Topology gaps:` then `- <member>` lines); a bare word, a header without items, or items
 # before the header are refused (exit 3), so a changelog cannot count gaps without naming them.
-printf '@@retest_statement\nPASS-FULL-WITH-TOPOLOGY-GAPS on base abc, log L\nTopology gaps:\n- tests/a/test_y.sh (topology_unsupported)\n- tests/a/test_z.sh (hardware_not_present)\n' >"$W/rm.txt"; run "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
-if [ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -qxF "retest: PASS-FULL-WITH-TOPOLOGY-GAPS $GAPSNOTE on base abc, log L" && printf '%s\n' "$OUT" | grep -qxF -- '- tests/a/test_z.sh (hardware_not_present)'; then ok "C2 gaps statement with its list renders with the note and keeps every gap line"; else bad "C2 gaps statement with its list ($RC: $(cat "$W/err"))"; fi
+printf 'TOPOLOGY-SKIP  tests/a/test_y.sh  reason=topology_unsupported  item=X  evidence: e\nTOPOLOGY-SKIP  tests/a/test_z.sh  reason=hardware_not_present  item=X  evidence: e\n' >"$W/gaps.txt"
+printf '@@retest_statement\nPASS-FULL-WITH-TOPOLOGY-GAPS on base abc, log L\nTopology gaps:\n- tests/a/test_y.sh (topology_unsupported)\n- `tests/a/test_z.sh` (hardware_not_present)\n' >"$W/rm.txt"; run --gaps "$W/gaps.txt" "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
+if [ "$RC" = 0 ] && printf '%s\n' "$OUT" | grep -qxF "retest: PASS-FULL-WITH-TOPOLOGY-GAPS $GAPSNOTE on base abc, log L" && printf '%s\n' "$OUT" | grep -qxF -- '- `tests/a/test_z.sh` (hardware_not_present)'; then ok "C2 gaps statement listing exactly the recorded gap set renders with the note and keeps every gap line"; else bad "C2 gaps statement with its list ($RC: $(cat "$W/err"))"; fi
+# the same statement WITHOUT the recorded gap list cannot be checked: refused
+printf '@@retest_statement\nPASS-FULL-WITH-TOPOLOGY-GAPS on base abc\nTopology gaps:\n- tests/a/test_y.sh\n- tests/a/test_z.sh\n' >"$W/rm.txt"; run "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
+if [ "$RC" = 3 ] && [ -z "$OUT" ] && grep -q 'needs --gaps' "$W/err"; then ok "C2 gaps verdict with no --gaps file is refused (nothing to compare the list with)"; else bad "C2 no --gaps file ($RC)"; fi
 for v in 'PASS-FULL-WITH-TOPOLOGY-GAPS on base abc' 'PASS-FULL-WITH-TOPOLOGY-GAPS on base abc\nTopology gaps:' 'PASS-FULL-WITH-TOPOLOGY-GAPS on base abc\n- tests/a/test_y.sh\nTopology gaps:' 'PASS-FULL-WITH-TOPOLOGY-GAPS on base abc\n38 topology gaps, see the log'; do
-  printf '@@retest_statement\n'"$v"'\n' >"$W/rm.txt"; run "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
+  printf '@@retest_statement\n'"$v"'\n' >"$W/rm.txt"; run --gaps "$W/gaps.txt" "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
   if [ "$RC" = 3 ] && [ -z "$OUT" ] && grep -q 'must enumerate the gaps' "$W/err"; then ok "C2 gaps verdict without an enumerated list refused: ${v%%\\n*}"; else bad "C2 gaps verdict without a list refused ($RC)"; fi
 done
+# review round 1 F2: the listed items are compared with the recorded gap set (count and members), not accepted as one bullet
+for v in 'Topology gaps:\n- x' 'Topology gaps:\n- tests/a/test_y.sh' 'Topology gaps:\n- tests/a/test_y.sh\n- tests/a/test_z.sh\n- tests/a/test_extra.sh' 'Topology gaps:\n- tests/a/test_y.sh\n- tests/a/test_other.sh'; do
+  printf '@@retest_statement\nPASS-FULL-WITH-TOPOLOGY-GAPS on base abc\n'"$v"'\n' >"$W/rm.txt"; run --gaps "$W/gaps.txt" "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
+  if [ "$RC" = 3 ] && [ -z "$OUT" ] && grep -q 'must enumerate the gaps' "$W/err" && grep -q 'differ from' "$W/err"; then ok "F2 listed items that are not the recorded set refused: $(printf '%s' "$v" | tr '\n' ' ' | cut -c1-70)"; else bad "F2 wrong gap set accepted or refused for another reason ($RC: $(cat "$W/err"))"; fi
+done
+# an empty recorded gap file cannot back a gaps statement
+: >"$W/gaps0.txt"; printf '@@retest_statement\nPASS-FULL-WITH-TOPOLOGY-GAPS on base abc\nTopology gaps:\n- tests/a/test_y.sh\n' >"$W/rm.txt"; run --gaps "$W/gaps0.txt" "$W/rt.md" "$W/rf.txt" "$W/rm.txt"
+if [ "$RC" = 3 ] && grep -q 'names no gap' "$W/err"; then ok "F2 an empty recorded gap file never backs a gaps statement"; else bad "F2 empty gap file ($RC)"; fi
+# the tagging gate's check mode: --check-changelog-gaps GAPS CHANGELOG exits 0 only when the FIRST release section lists exactly the recorded set
+printf '# C\n\n## v9 -- d\n\nretest: PASS-FULL-WITH-TOPOLOGY-GAPS x\nTopology gaps:\n- tests/a/test_y.sh (r)\n- tests/a/test_z.sh (r)\n\n- unrelated bullet\n\n## v8 -- d\n\nTopology gaps:\n- tests/a/test_zz.sh\n' >"$W/cl.md"
+OUT="$(python3 -I "$S" --check-changelog-gaps "$W/gaps.txt" "$W/cl.md" 2>"$W/err")"; RC=$?
+if [ "$RC" = 0 ]; then ok "G1 the changelog's first section lists exactly the recorded gaps (an older section's list is ignored)"; else bad "G1 ($RC: $(cat "$W/err"))"; fi
+printf '# C\n\n## v9 -- d\n\nTopology gaps:\n- tests/a/test_y.sh (r)\n\n## v8 -- d\n\nTopology gaps:\n- tests/a/test_z.sh\n' >"$W/cl2.md"
+OUT="$(python3 -I "$S" --check-changelog-gaps "$W/gaps.txt" "$W/cl2.md" 2>"$W/err")"; RC=$?
+if [ "$RC" = 3 ] && grep -q 'tests/a/test_z.sh' "$W/err"; then ok "G2 a gap missing from the first section is named and refused (a list further down does not count)"; else bad "G2 ($RC: $(cat "$W/err"))"; fi
+printf '# C\n\n## v9 -- d\n\n- nothing about gaps\n' >"$W/cl3.md"
+OUT="$(python3 -I "$S" --check-changelog-gaps "$W/gaps.txt" "$W/cl3.md" 2>"$W/err")"; RC=$?
+if [ "$RC" = 3 ]; then ok "G3 a first section with no gap list is refused"; else bad "G3 ($RC)"; fi
+OUT="$(python3 -I "$S" --check-changelog-gaps "$W/gaps.txt" "$W/nonexistent.md" 2>"$W/err")"; RC=$?
+if [ "$RC" = 3 ] || [ "$RC" = 2 ]; then ok "G4 a missing changelog is refused"; else bad "G4 ($RC)"; fi
 # (d) words that are not run verdicts stay refused: MANIFEST-OK (a --verify-manifest result), a lower-case word, a
 # prefix of a real word and a real word with a suffix (PASS-FULL-WITH must not match PASS-FULL)
 for v in 'MANIFEST-OK' 'partial-skips' 'PARTIAL' 'PASS-FULL-WITH' 'PARTIAL-TOPOLOGYX' 'REFUSED' 'PASS-FULL-WITH-KNOWNS'; do

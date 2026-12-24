@@ -1092,14 +1092,14 @@ real_log() {
 # gaps_log HEAD12 CLAIMED LINES [unmapped]: a log of a PASS-FULL-WITH-TOPOLOGY-GAPS run (runner shape): LINES TOPOLOGY-SKIP
 # lines, the verdict claiming CLAIMED gaps; a 4th argument adds an UNMAPPED-SKIP line.
 gaps_log() {
-    local h="$1" claimed="$2" lines="$3" id i
+    local h="$1" claimed="$2" lines="$3" id i sha="${GAPS_SHA:-0123456789abcdef}"
     id="head=$h subs=none dirty=clean ign=0:0000000000000000"
     printf 'full-suite runner  sha=%s tree=0123456789ab ctx=host mode=full out=/x/out\n' "${h:0:12}"
     printf 'identity: %s\n' "$id"
-    printf 'topology map: config/full_suite_topology_skips.tsv (%s row(s)) sha256=0123456789abcdef; mapped SKIP member(s)=%s unmapped SKIP unit(s)=0 stale row(s)=0\n' "$lines" "$lines"
+    printf 'topology map: config/full_suite_topology_skips.tsv (%s row(s)) sha256=%s; mapped SKIP member(s)=%s unmapped SKIP unit(s)=0 stale row(s)=0\n' "$lines" "$sha" "$lines"
     for i in $(seq 1 "$lines"); do printf 'TOPOLOGY-SKIP  tests/a/test_m%s.sh  reason=topology_unsupported  item=CON-PENDING-TOPOLOGY  evidence: consumer tree absent\n' "$i"; done
     [ -z "${4:-}" ] || printf 'UNMAPPED-SKIP  tests/a/test_u.sh: not on the map\n'
-    printf 'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (every unit run; 3 SKIP unit(s), all %s skipped member(s) on the reviewed topology map config/full_suite_topology_skips.tsv sha256=0123456789abcdef, each with the reported reason; %s mapped topology gap(s) listed as TOPOLOGY-SKIP lines; no unexplained FAIL/TIMEOUT/ERROR; SKIP=3 exit-code-only-PASS=3 KNOWN=0 NONDETERMINISTIC=0; 0 excluded (listed in summary.txt); %s)\n' "$claimed" "$claimed" "$id"
+    printf 'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (every unit run; 3 SKIP unit(s), all %s skipped member(s) on the reviewed topology map config/full_suite_topology_skips.tsv sha256=%s, each with the reported reason; %s mapped topology gap(s) listed as TOPOLOGY-SKIP lines; no unexplained FAIL/TIMEOUT/ERROR; SKIP=3 exit-code-only-PASS=3 KNOWN=0 NONDETERMINISTIC=0; 0 excluded (listed in summary.txt); %s)\n' "$claimed" "$sha" "$claimed" "$id"
 }
 
 # --- O. a retest that ran OUTSIDE the engine must be recordable, but only from a REAL log --------
@@ -1268,13 +1268,24 @@ exec "$REAL_GIT" "\$@"
 EOF
 chmod +x "$QG/git"
 
+# mk_topo_map FILE: the fixture's committed topology map (4 TAB columns), rows for tests/a/test_m1..m3.sh
+mk_topo_map() {
+    local i
+    { printf '# fixture topology map\n'
+      for i in 1 2 3; do printf 'tests/a/test_m%s.sh\ttopology_unsupported\tconsumer tree absent\tCON-PENDING-TOPOLOGY\n' "$i"; done; } >"$1"
+}
+
 # q_battery SRC -> one line per expectation violated ("" when the engine behaves)
 q_battery() {
     local src="$1" fx="$W/qfx_$RANDOM" h40 h12 other bad_list="" w cls rc
     mkfix "$fx" helixconstitution-v73.9; cp "$src" "$fx/scripts/release/release_all.sh"
+    # the committed topology map the gaps verdict is checked against (review F1): rows for the three members gaps_log names
+    mk_topo_map "$fx/config/full_suite_topology_skips.tsv"
+    ( cd "$fx" && git add config/full_suite_topology_skips.tsv && { git diff --quiet --cached || git commit -qm "topology map"; } )
     ( cd "$fx" && { git diff --quiet || git commit -qam "engine under test"; } )
     [ -z "$(cd "$fx" && git status --porcelain)" ] || { printf '|fixture-not-clean'; return; }
     h40="$(cd "$fx" && git rev-parse HEAD)"; h12="${h40:0:12}"; other="0123456789abcdef"
+    local msha; msha="$(sha256sum <"$fx/config/full_suite_topology_skips.tsv" | cut -c1-16)"; export GAPS_SHA="$msha"
     q_run() { # NAME WANT_RC  (log already in $W/q_log.txt)
         (cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/q_log.txt" >/dev/null 2>&1); rc=$?
         rm -f "$fx/docs/qa/release-evidence/retest-latest.json" "$fx/docs/qa/release-evidence/retest-topology-gaps.txt"
@@ -1290,6 +1301,18 @@ q_battery() {
     gaps_log "$h12" 2 2 unmapped >"$W/q_log.txt"; q_run refuse-gaps-with-unmapped-line 1
     gaps_log "$h12" 2 2 | sed 's/ all 2 skipped member(s) on the reviewed topology map/ all two skipped member(s) on the reviewed topology map/' >"$W/q_log.txt"; q_run refuse-gaps-count-not-a-number 1
     gaps_log "$h12" 2 2 | sed 's/^RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (/RESULT: PASS-FULL-WITH-TOPOLOGY-GAPSX (/' >"$W/q_log.txt"; q_run refuse-gaps-word-with-suffix 1
+    # review F1: the gaps verdict is bound to the COMMITTED map, not to whatever map the runner was handed
+    GAPS_SHA="$other" gaps_log "$h12" 2 2 >"$W/q_log.txt"; q_run refuse-gaps-map-hash-differs 1
+    gaps_log "$h12" 2 2 | sed "s/^RESULT: \(.*\) sha256=$msha,/RESULT: \1 sha256=$other,/" >"$W/q_log.txt"; q_run refuse-gaps-result-hash-differs 1
+    gaps_log "$h12" 2 2 | sed "s/^topology map: \(.*\) sha256=$msha;/topology map: \1 sha256=$other;/" >"$W/q_log.txt"; q_run refuse-gaps-map-line-hash-differs 1
+    gaps_log "$h12" 2 2 | grep -v '^topology map:' >"$W/q_log.txt"; q_run refuse-gaps-no-map-line 1
+    { gaps_log "$h12" 2 2; gaps_log "$h12" 2 2 | grep '^topology map:'; } >"$W/q_log.txt"; q_run refuse-gaps-two-map-lines 1
+    gaps_log "$h12" 2 2 | sed 's/unmapped SKIP unit(s)=0/unmapped SKIP unit(s)=1/' >"$W/q_log.txt"; q_run refuse-gaps-map-line-unmapped-nonzero 1
+    gaps_log "$h12" 2 2 | sed 's/mapped SKIP member(s)=2/mapped SKIP member(s)=3/' >"$W/q_log.txt"; q_run refuse-gaps-map-line-count-differs 1
+    gaps_log "$h12" 2 2 | sed 's#tests/a/test_m1.sh#tests/a/test_zz.sh#' >"$W/q_log.txt"; q_run refuse-gaps-member-not-on-map 1
+    gaps_log "$h12" 2 2 | sed '0,/reason=topology_unsupported/s//reason=hardware_not_present/' >"$W/q_log.txt"; q_run refuse-gaps-reason-differs-from-row 1
+    gaps_log "$h12" 2 2 | sed 's#^topology map: config/full_suite_topology_skips.tsv#topology map: /tmp/other_map.tsv#' >"$W/q_log.txt"; q_run refuse-gaps-external-map-path 1
+    gaps_log "$h12" 2 2 | sed 's/on the reviewed topology map/on the external topology map (NOT the committed reviewed one)/' >"$W/q_log.txt"; q_run refuse-gaps-external-wording 1
     real_log "$h12" PASS-FULL | sed 's/$/\r/' >"$W/q_log.txt"; q_run accept-pass-full-crlf 0
     while read -r w cls; do
         [ -n "$w" ] || continue
@@ -1356,6 +1379,7 @@ q_battery() {
     gaps_log "$h12" 2 2 >"$W/q_log.txt"
     (cd "$fx" && bash scripts/release/release_all.sh --record-retest-evidence "$W/q_log.txt" >"$W/q_out.txt" 2>&1)
     { [ "$(grep -c '^TOPOLOGY-SKIP  ' "$fx/docs/qa/release-evidence/retest-topology-gaps.txt" 2>/dev/null)" = 2 ] \
+        && grep -q '"rc":13,' "$fx/docs/qa/release-evidence/retest-latest.json" \
         && grep -q '"verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":2' "$fx/docs/qa/release-evidence/retest-latest.json" \
         && grep -q 'MUST enumerate them' "$W/q_out.txt"; } || bad_list="$bad_list|gaps-record-content"
     real_log "$h12" PASS-FULL >"$W/q_log.txt"
@@ -1414,8 +1438,90 @@ q_mutant gaps-word-accepted-without-count-check '[ "$claimed" -ge 1 ] && [ "$cla
 q_mutant gaps-unmapped-line-ignored '! grep -q '"'"'^UNMAPPED-SKIP  '"'"' "$RECORD_EVIDENCE_FROM" \' 'true \'
 q_mutant gaps-stale-list-kept 'rm -f "$TOPO_GAPS_FILE"' 'true'
 q_mutant gaps-word-prefix-loose "'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS ('*) log_gaps=yes ;;" "'RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS'*) log_gaps=yes ;;"
+q_mutant gaps-map-hash-not-compared '[ "$line_sha" = "$want_sha" ]' 'true'
+q_mutant gaps-result-hash-not-compared '[ "$res_sha" = "$want_sha" ]' 'true'
+q_mutant gaps-map-line-count-not-checked '[ "$n_map" = 1 ]' 'true'
+q_mutant gaps-unmapped-count-not-checked '[ "$line_unm" = 0 ]' 'true'
+q_mutant gaps-mapped-count-not-checked '[ "$line_mapped" = "$n_skip" ]' 'true'
+q_mutant gaps-rows-not-checked '[ -z "$bad_rows" ]' 'true'
+q_mutant gaps-map-path-not-checked '"topology map: $TOPO_MAP_REL ("*|"topology map: /"*"/$TOPO_MAP_REL ("*) : ;;' '*) : ;;'
+q_mutant gaps-record-rc-zero '"rc":13,"at":"%s","suite":"run_full_suite.sh --include-heavy","verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":%s,"log"' '"rc":0,"at":"%s","suite":"run_full_suite.sh --include-heavy","verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":%s,"log"'
 q_mutant head-hex-guard-removed '*[!0-9a-f]*|"")' '"")'
 q_mutant head-length-check-removed '[ "${#now_head}" -ge 40 ] ||' 'true ||'
+
+# --- N2. review F3 (PR 133): the runner's exit 13 is recorded as rc 13 and gated, never as rc 0 -----------------------
+# g_battery SRC -> one token per violated expectation ("" when the gate behaves). Evidence of a gaps retest is accepted only
+# with the gaps verdict, a count equal to the gap list, and a changelog entry that lists every recorded gap.
+g_battery() {
+    local src="$1" fg="$W/gfx_$RANDOM" gh evg out rc bad_list=""
+    mkfix "$fg" helixconstitution-v73.9; cp "$src" "$fg/scripts/release/release_all.sh"
+    ( cd "$fg" && { git diff --quiet || git commit -qam "engine under test"; } )
+    gh="$(cd "$fg" && git rev-parse HEAD)"; evg="$fg/docs/qa/release-evidence"; mkdir -p "$evg"
+    printf 'reviewer: operator@example\ncommit: %s\ndate: 2026-12-24T00:00:00Z\nwhat: fixture\n' "$gh" >"$evg/manual-qa-latest.confirmed"
+    printf 'TOPOLOGY-SKIP  tests/a/test_m1.sh  reason=topology_unsupported  item=CON-PENDING-TOPOLOGY  evidence: e\nTOPOLOGY-SKIP  tests/a/test_m2.sh  reason=topology_unsupported  item=CON-PENDING-TOPOLOGY  evidence: e\n' >"$evg/retest-topology-gaps.txt"
+    g_json() { printf '{"commit":"%s","rc":13,"at":"2026-12-24T00:00:00Z","suite":"run_full_suite.sh --include-heavy"%s}\n' "$gh" "$1" >"$evg/retest-latest.json"; }
+    g_run() { out="$(cd "$fg" && bash scripts/release/release_all.sh --production --yes --no-publish 2>&1)"; rc=$?; }
+    # 1. a valid rc-13 record but a changelog that omits the gaps -> refused, naming the changelog
+    g_json ',"verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":2'; g_run
+    { [ "$rc" = 1 ] && case "$out" in *"does not enumerate"*) true ;; *) false ;; esac; } || bad_list="$bad_list|changelog-omits-gaps(rc=$rc)"
+    # the changelog now lists them (committed, so the engine's pending-work commit leaves it alone)
+    sed -i 's/^- something landed$/- something landed\n\nTopology gaps:\n- tests\/a\/test_m1.sh\n- tests\/a\/test_m2.sh/' "$fg/CHANGELOG.md"
+    ( cd "$fg" && git commit -qam "list the gaps" )
+    # 2. rc 13 with no gaps verdict -> refused
+    g_json ',"topology_gaps":2'; g_run; [ "$rc" = 1 ] || bad_list="$bad_list|rc13-without-verdict(rc=$rc)"
+    # 3. the recorded count differs from the gap list -> refused
+    g_json ',"verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":3'; g_run; [ "$rc" = 1 ] || bad_list="$bad_list|count-differs-from-list(rc=$rc)"
+    # 4. everything agrees -> the evidence gate accepts, and the count is printed
+    g_json ',"verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":2'; g_run
+    { [ "$rc" = 0 ] && case "$out" in *"2 member(s) were NOT run"*) true ;; *) false ;; esac; } || bad_list="$bad_list|valid-gaps-record(rc=$rc)"
+    printf '%s' "$bad_list"
+}
+gb="$(g_battery "$SRC")"
+if [ -z "$gb" ]; then ok "N2: an rc-13 gaps retest is accepted only with its verdict, a matching gap list and a changelog that lists every gap"
+else bad "N2 gate violations: $gb"; fi
+g_mutant() { # NAME FROM TO
+    local name="$1" mut="$W/gm_$1.sh" res
+    python3 -I - "$SRC" "$mut" "$2" "$3" <<'PYEOF'
+import sys
+src, dst, a, b = sys.argv[1:5]
+t = open(src).read()
+if a not in t:
+    sys.exit(3)
+open(dst, "w").write(t.replace(a, b, 1))
+PYEOF
+    [ "$?" = 0 ] || { bad "N2 mutant $name: the mutation target text is gone"; return; }
+    res="$(g_battery "$mut")"
+    if [ -n "$res" ]; then ok "N2 mutant $name is killed ($res)"; else bad "N2 mutant $name SURVIVED"; fi
+}
+g_mutant gaps-changelog-check-removed 'retest_gaps_changelog_ok || missing=1' 'true'
+g_mutant rc13-verdict-not-required '"verdict":"PASS-FULL-WITH-TOPOLOGY-GAPS","topology_gaps":[1-9][0-9]*[,}]' '"rc":13,'
+g_mutant gap-count-vs-list-not-compared '[ -z "$gcount" ] || [ "${gn:-0}" != "$gcount" ]' '[ -z "$gcount" ]'
+
+# --- N3. review F5 (PR 133): the inline --with-retest path accepts the runner's exit 13 and clears a stale gap list ---------
+FI="$W/fi"; mkfix "$FI" helixconstitution-v73.9
+mk_topo_map "$FI/config/full_suite_topology_skips.tsv"
+printf 'docs/qa/release-evidence/retest-*\n' >>"$FI/.git/info/exclude"
+( cd "$FI" && git add config/full_suite_topology_skips.tsv && git commit -qm "topology map" )
+fi_sha="$(sha256sum <"$FI/config/full_suite_topology_skips.tsv" | cut -c1-16)"
+GAPS_SHA="$fi_sha" gaps_log "$(cd "$FI" && git rev-parse HEAD | cut -c1-12)" 2 2 >"$W/fi_runner.log"
+printf '#!/usr/bin/env bash\ncase " $* " in *" --include-heavy "*) cat \"%s\"; exit \"${FIXTURE_RETEST_RC:-13}\" ;; esac\nexit 0\n' "$W/fi_runner.log" >"$FI/scripts/run_full_suite.sh"
+chmod +x "$FI/scripts/run_full_suite.sh"; ( cd "$FI" && git add -A && git commit -qm "stub runner" )
+outI1="$(cd "$FI" && bash scripts/release/release_all.sh --prerelease --with-retest --yes --no-publish 2>&1)"; rcI1=$?
+check "an inline --with-retest that ends in the runner's exit 13 (valid gaps log) completes" "$rcI1" "0"
+{ grep -q '"rc":13,' "$FI/docs/qa/release-evidence/retest-latest.json" 2>/dev/null \
+    && [ "$(grep -c '^TOPOLOGY-SKIP  ' "$FI/docs/qa/release-evidence/retest-topology-gaps.txt" 2>/dev/null)" = 2 ]; } \
+    && ok "the inline path records rc 13 and the gap list" || bad "the inline path did not record rc 13 + the gap list ($(tail -3 <<<"$outI1" | tr '\n' '|'))"
+# the same exit 13 over a log whose map hash is not the committed one is refused, never recorded
+rm -f "$FI/docs/qa/release-evidence/retest-latest.json"
+GAPS_SHA="0123456789abcdef" gaps_log "$(cd "$FI" && git rev-parse HEAD | cut -c1-12)" 2 2 >"$W/fi_runner.log"
+outI2="$(cd "$FI" && bash scripts/release/release_all.sh --prerelease --with-retest --yes --no-publish 2>&1)"; rcI2=$?
+check "an inline exit 13 over a log with another map hash is refused" "$rcI2" "1"
+[ ! -e "$FI/docs/qa/release-evidence/retest-latest.json" ] && ok "a refused inline gaps log records nothing" || bad "a refused inline gaps log still wrote evidence"
+# a clean exit 0 removes the stale gap list left by the earlier gaps record
+printf 'TOPOLOGY-SKIP  tests/a/test_m1.sh  reason=topology_unsupported  item=X  evidence: e\n' >"$FI/docs/qa/release-evidence/retest-topology-gaps.txt"
+outI3="$(cd "$FI" && FIXTURE_RETEST_RC=0 bash scripts/release/release_all.sh --prerelease --with-retest --yes --no-publish 2>&1)"; rcI3=$?
+{ [ "$rcI3" = 0 ] && [ ! -e "$FI/docs/qa/release-evidence/retest-topology-gaps.txt" ] && grep -q '"rc":0,' "$FI/docs/qa/release-evidence/retest-latest.json"; } \
+    && ok "an inline exit 0 removes a stale gap list" || bad "an inline exit 0 left the stale gap list (rc=$rcI3)"
 
 printf '\ntotal: PASS=%d FAIL=%d\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] && { printf 'RESULT: PASS\n'; exit 0; } || { printf 'RESULT: FAIL\n'; exit 1; }

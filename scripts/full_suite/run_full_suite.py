@@ -5248,12 +5248,14 @@ TOPO_REASONS = (
     "artifact_not_yet_built",
 )
 TOPO_MEMBER_RE = re.compile(r"^SKIP (\S+)[ \t]*$", re.M)
+TOPO_COUNT_RE = re.compile(r"^run_all: ([0-9]+) skipped\b", re.M)
 
 
-def load_topology(path):
+def load_topology(path, root):
     """{member path: (reason, evidence, tracked_id)}, state text. An absent file is an EMPTY map (nothing is
     excused), never a refusal; a malformed row is Fatal 2 (a silently ignored row would excuse nothing while looking
-    like it did)."""
+    like it did). A row for a file that does not exist under the root is Fatal 2 too: it can never match a unit, so it
+    would sit in the map as a promise nobody checks (review F7)."""
     rows = {}
     if not os.path.isfile(path):
         return rows, "absent"
@@ -5273,6 +5275,8 @@ def load_topology(path):
         p_, reason, evid, tid = c
         if p_.startswith("/") or ".." in p_.split("/") or p_ != p_.strip():
             raise Fatal(2, f"topology map {path} line {n}: path must be repository-relative, with no `..`")
+        if not os.path.isfile(os.path.join(root, p_)):
+            raise Fatal(2, f"topology map {path} line {n}: path {p_!r} does not exist under the root {root}")
         if reason not in TOPO_REASONS:
             raise Fatal(
                 2,
@@ -5294,6 +5298,14 @@ def topo_classify(u, reason, body, rows):
         return [], "log missing or does not match its recorded sha256"
     names = TOPO_MEMBER_RE.findall(body) if path.endswith("run_all.sh") else []
     if names:
+        # The unit's own count line must agree with the names found: a `SKIP file` line glued to unterminated output
+        # is missed by the name scan, and a member that prints a fake `SKIP file` line adds a name (review F6).
+        cm_ = TOPO_COUNT_RE.findall(body)
+        if len(cm_) != 1 or int(cm_[0]) != len(names):
+            return [], (
+                f"skip count mismatch: {len(names)} `SKIP <file>` name(s) in the log, "
+                f"`run_all: N skipped` line(s) say {', '.join(cm_) or 'none'}"
+            )
         d = os.path.dirname(path)
         mem, bad = [], []
         for nm in names:
@@ -5747,7 +5759,7 @@ def main(argv):
         _lockfd = lock_out(outdir)
     res = Results(os.path.join(outdir, "results.jsonl"))
     known_rows, known_state = load_known(known)
-    topo_rows, topo_state = load_topology(topo_map)
+    topo_rows, topo_state = load_topology(topo_map, root)
     topo_sha = (
         hashlib.sha256(file_bytes(topo_map) or b"").hexdigest()[:16]
         if os.path.isfile(topo_map)
@@ -6171,8 +6183,17 @@ def main(argv):
         )
         return 7
     if topo_gaps:
+        # Only the committed map is the reviewed one; any other file named by --topology-map is labelled external, so the
+        # release record (which reads this very wording) refuses it (review F1).
+        map_word = (
+            "reviewed"
+            if os.path.realpath(topo_map)
+            == os.path.realpath(os.path.join(root, "config", "full_suite_topology_skips.tsv"))
+            else "external"
+        )
+        map_note = "" if map_word == "reviewed" else " (NOT the committed reviewed one)"
         out(
-            f"RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (every unit run; {cats['SKIP']} SKIP unit(s), all {len(topo_ok)} skipped member(s) on the reviewed topology map {topo_map} sha256={topo_sha}, each with the reported reason; {len(topo_ok)} mapped topology gap(s) listed as TOPOLOGY-SKIP lines; no unexplained FAIL/TIMEOUT/ERROR; {tail})"
+            f"RESULT: PASS-FULL-WITH-TOPOLOGY-GAPS (every unit run; {cats['SKIP']} SKIP unit(s), all {len(topo_ok)} skipped member(s) on the {map_word} topology map{map_note} {topo_map} sha256={topo_sha}, each with the reported reason; {len(topo_ok)} mapped topology gap(s) listed as TOPOLOGY-SKIP lines; no unexplained FAIL/TIMEOUT/ERROR; {tail})"
         )
         return 13
     out(

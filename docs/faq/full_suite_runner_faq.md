@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-24T11:05:00Z (revision 2: exit 13 PASS-FULL-WITH-TOPOLOGY-GAPS); 2026-12-04T20:59:06Z |
+| Last modified | 2026-12-24T14:00:00Z (revision 3: recording against the committed map, rc 13); 2026-12-24T11:05:00Z (revision 2: exit 13 PASS-FULL-WITH-TOPOLOGY-GAPS); 2026-12-04T20:59:06Z |
 | Status | active. Answers derived from the runner's own contract (`scripts/run_full_suite.sh` |
 
 ## Table of contents
@@ -67,7 +67,7 @@ to fix.
 
 ### Exit 13 `PASS-FULL-WITH-TOPOLOGY-GAPS` — is that a full pass?
 
-No. It is a retest in which every SKIP is an enumerated, reviewed gap: a member that tests a consumer layout (tracker database, device tree, `specs/`) that this host does not have, listed in `config/full_suite_topology_skips.tsv` with a closed §11.4.69 reason and a tracked item. The gaps are printed as `TOPOLOGY-SKIP` lines and the release changelog must list them. It is not a waiver (no expiry, no authoriser: it states a fact about the host). A skip that is not on the map, or that reports another reason, keeps the run at exit 6 `PARTIAL-SKIPS`. A `STALE topology row` line means a mapped member ran and did not skip on this host: remove or re-verify the row.
+No. It is a retest in which every SKIP is an enumerated, reviewed gap: a member that tests a consumer layout (tracker database, device tree, `specs/`) that this host does not have, listed in `config/full_suite_topology_skips.tsv` with a closed §11.4.69 reason and a tracked item. The gaps are printed as `TOPOLOGY-SKIP` lines and the release changelog must list them (the tagging gate compares the listed set with the recorded gap list). `release_all.sh --record-retest-evidence` accepts the verdict only for a log made against the COMMITTED map (map hash, one map line, no unmapped unit, every gap a committed row) and records the real exit code 13. It is not a waiver (no expiry, no authoriser: it states a fact about the host). A skip that is not on the map, or that reports another reason, keeps the run at exit 6 `PARTIAL-SKIPS`. A `STALE topology row` line means a mapped member ran and did not skip on this host: remove or re-verify the row.
 
 ### Exit 8 vs exit 9 — both are about submodules.
 

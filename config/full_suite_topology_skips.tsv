@@ -9,7 +9,8 @@
 #   tracked_id  the tracked item that owns running the member against consumer data (placeholder until the item is filed)
 # A SKIP unit counts only when its path has a row AND the reason the unit reports equals the row's reason; a skipped member
 # not listed here, or skipped for another reason, keeps the run at PARTIAL-SKIPS. A row whose member ran and did not skip is
-# reported as STALE (not fatal). A malformed row, a code outside the closed set, a duplicate or an absolute or '..' path stops the run (exit 2).
+# reported as STALE (not fatal). A malformed row, a code outside the closed set, a duplicate or an absolute or '..' path stops the run (exit 2). A row whose path is not a file under the root also stops the run (exit 2), and a run_all.sh unit must print exactly as many SKIP lines as it names members (else exit 6).
+# tracked_id: every row carries the placeholder CON-PENDING-TOPOLOGY on purpose: it is not a filed item and is never presented as one; the run, the release evidence and the changelog name it as a placeholder until the owning item is filed (review F8).
 # NOT mapped on purpose: members that skip only because sqlite3 or another host tool is missing (fixable on the host, section 11.4.201).
 scripts/fastcycle/tests/test_2nd_display_triage_red.sh	topology_unsupported	consumer-project layout files absent in a canon-only checkout (test targets a consumer layout)	CON-PENDING-TOPOLOGY
 scripts/fastcycle/tests/test_alias_spread_red.sh	topology_unsupported	consumer-project layout files absent in a canon-only checkout (test targets a consumer layout)	CON-PENDING-TOPOLOGY
@@ -46,6 +47,6 @@ scripts/fastcycle/tests/test_prebuild_tsv_root_wiring_red.sh	topology_unsupporte
 scripts/fastcycle/tests/test_render_keys_red.sh	topology_unsupported	consumer-project layout files absent in a canon-only checkout (test targets a consumer layout)	CON-PENDING-TOPOLOGY
 scripts/fastcycle/tests/test_render_keys_wiring_red.sh	topology_unsupported	consumer-project layout files absent in a canon-only checkout (test targets a consumer layout)	CON-PENDING-TOPOLOGY
 scripts/fastcycle/tests/test_select_sample_r5_regression.sh	topology_unsupported	consumer-project layout files absent in a canon-only checkout (test targets a consumer layout)	CON-PENDING-TOPOLOGY
-scripts/fastcycle/tests/test_token_stability_red.sh	topology_unsupported	a consumer-data section of the test is skipped; every other section ran and passed	CON-PENDING-TOPOLOGY
+scripts/fastcycle/tests/test_token_stability_red.sh	topology_unsupported	a consumer-data section of the test is skipped; every other section ran and passed. Owed: T119 (CON-PENDING-T119-T116-IMPL) is the test's own implementation item, not yet filed	CON-PENDING-TOPOLOGY
 scripts/fastcycle/tests/test_verdict_cache_red.sh	topology_unsupported	a consumer-data section of the test is skipped; every other section ran and passed	CON-PENDING-TOPOLOGY
 scripts/fastcycle/tokens/test_dispatch_stamp_r6_mutations.sh	topology_unsupported	needs a superproject checkout (constitution used standalone has none)	CON-PENDING-TOPOLOGY
