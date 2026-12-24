@@ -1,7 +1,7 @@
 # Scanner structural replacement — owed items not yet filed (UNFILED - owed), 2026-12-21
 
 **Revision:** 1
-**Last modified:** 2026-12-21T16:48:09Z
+**Last modified:** 2026-12-24T12:00:00Z
 **Status:** UNFILED - owed. Items found or left open by the scanner structural replacement
 (branch `task/v74-scanner-cluster`, Roadmap-Item `CON-PENDING-V74-SCANNER-CLUSTER`). None has a tracker row: no
 hand-minted ids (§11.4.54, §11.4.214); each row carries a `CON-PENDING-SCANNER-*` placeholder to be replaced when the
@@ -35,4 +35,4 @@ aws-amazon-bedrock-api-key-short-lived 1. Counts: `docs/qa/scanner_structural_20
 | CON-PENDING-SCANNER-PROVENANCE | The scanner binary's provenance is a same-origin checksum only; the H network URL transport is PROVISIONAL (tested with paths and `file://` only); the keys-pass positive control is weak. |
 | CON-PENDING-SCANNER-BUDGETS | `mirror_call_s` and `mirror_call_rss_mb` are ceilings kept from the design; only whole-run figures were measured. |
 | CON-PENDING-SCANNER-TESTID | `has()` in the realigned old tests proves "a finding exists and the raw value is absent from the evidence", weaker than the old by-value check; per-file checks use `hasfile`. The git-lying shim cases Y1/Y7/Y8 became skips (covered by the engine reader/transfer/wrap matrices). |
-| CON-PENDING-SCANNER-UNPINNED | `SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER` is kept as a documented test-only switch, exercised by cli case C8c. |
+| CON-PENDING-SCANNER-UNPINNED | `SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER` is kept as a documented test-only switch, exercised by cli case C8c and by the two history-scan tests (only with the repo fake as scanner). Open: the engine reads it from the ambient environment and any non-empty value (including `0`) waives the pin in production; tracked as CON-PENDING-SCANNER-WAIVER-AMBIENT. |
