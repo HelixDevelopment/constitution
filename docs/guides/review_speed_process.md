@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-24 |
 | Last modified | 2026-12-24T16:00:00Z |
 | Status | active |
@@ -30,8 +30,8 @@
 
 A read-only analysis of this repository on 2026-12-24 (window: pull requests 64 to 83, 112 review reports) found:
 
-- About 85 percent of code-review rounds after protocol v2 ended NO-GO. Most were genuine blockers on safety or gate surfaces, so the rules below cannot remove them.
-- About 59 percent of the calendar time between rounds was spent in waits longer than 8 hours (quota kills, overnight, landing holds). The median round itself took about 2.3 hours.
+- About 85 percent of code-review rounds after protocol v2 ended NO-GO. Most were, by a keyword heuristic (UNCONFIRMED), critical or important source-defects rather than trivia, so the rules below cannot remove them.
+- About 59 percent of the calendar time between rounds was spent in waits longer than 8 hours; known candidate causes are quota kills, overnight and landing holds, but the cause per gap is UNCONFIRMED. The median round itself took about 2.3 hours.
 - Two oversized pull requests carried about two thirds of the inserted lines of the window and the longest spans.
 - Restarts with a fresh budget did not reduce the number of blockers per round (3.31 before, 3.28 after, UNCONFIRMED heuristic).
 
@@ -61,7 +61,7 @@ What it does not cover: an `important` finding whose layer is `source-defect` or
 If round 3 ends without GO or `GO-with-follow-ups`, the item stops. There is no automatic fresh budget (this reverses the 2026-12-18 default).
 
 1. Land the slices that hold their own GO (per-slice verdicts, §11.4.235(D); landing per §11.4.288 and §11.4.297).
-2. Move the rest of the scope into a new, strictly smaller item. Record `split_from` the stopped item. Start it with a design-note review (no code).
+2. Move the rest of the scope into a new, strictly smaller item. Record `split_from` the stopped item. Start it with a design-note review (no code). It inherits the consumed round count (a split does not reset it); a further budget needs a recorded operator decision. This is the conductor's conservative reading, open for operator confirmation.
 3. A slice on an (H.9) surface lands only with its own clean GO.
 4. A second cap, a second replacement, or up to 5 rounds for a critical item need a recorded operator decision naming the item.
 
@@ -71,7 +71,7 @@ If round 3 ends without GO or `GO-with-follow-ups`, the item stops. There is no 
 | --- | --- |
 | P1 round 0 | Run the pre-review check (trailers: `Roadmap-Item:` directly above `Co-Authored-By:`, blank line before; revision headers; counts; README reachability; changelog row). Put the class inventory (`CLASS`, `MEMBERS`, `CLOSED`, control-needled) and the author-run mutant survivors in the brief. Do not dispatch a review while it fails. |
 | P2 one exhaustive round | Round 1 enumerates everything against the fixed rubric. Reviewer mutants are patch files; the fixer kills all before round 2; round 2 replays the same files and hunts no new ones. Delta rounds go to the same reviewer instance where it can be continued; otherwise a fresh reviewer gets `findings.json` and the mutant files. Independence and the §11.4.209 substrate are unchanged. |
-| P5 split pull requests | Target at most 15 files or 1000 inserted lines; generated and fixture files in their own pull request. A target, not a gate: state in the body why a larger one cannot be split. |
+| P5 split pull requests | Pilot target (consumer DATA, not operator-mandated) of at most 15 files and 1000 inserted lines per pull request; a review slice stays at about 400 changed lines (§11.4.276(H.1)); generated and fixture files in their own pull request. A target, not a gate: state in the body why a larger one cannot be split. |
 | P6 landing | Land at once when the exact head has its GO, self-review and reviewer read-back (§11.4.297(C)). Do not batch landings behind a hold without a recorded decision. |
 | P9 dispatch | Bind through the alias orchestrator and rebind before a known limit (§11.4.196); commit work in progress to the vehicle branch at an interval; dispatch the next review automatically when the fix commit lands; log dispatch and verdict timestamps per round. |
 
@@ -82,7 +82,7 @@ If round 3 ends without GO or `GO-with-follow-ups`, the item stops. There is no 
 
 ## Owed work items
 
-Named placeholders; none is shipped and no gate name is minted by this change (§11.4.227(A)):
+Placeholders, to be filed (not yet in `docs/Issues.md`); none is shipped and no gate name is minted by this change (§11.4.227(A)):
 
 | Item | Content |
 | --- | --- |
