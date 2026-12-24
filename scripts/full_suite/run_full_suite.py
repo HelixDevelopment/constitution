@@ -3860,6 +3860,28 @@ def apply_heavy_rotation(units, n, cursor_path=None):
     return [u["id"] for u in picked], nxt, pool
 
 
+SHARDS_LINE = re.compile(r"^# fastcycle-shards: ([1-9][0-9]?)$")
+
+
+def shard_count(root, path):
+    """How many shard units a heavy run starts for the run_all.sh `path`: the N of its `# fastcycle-shards: N` line
+    (first 60 lines; N 2..99), else 0 = one unit. A line that starts `# fastcycle-shards` but does not match, a
+    second such line, or N = 1 is a Fatal 3: a shard count that silently fails to apply would put the whole
+    aggregate back on one timer, which is the failure sharding exists to prevent."""
+    try:
+        with open(os.path.join(root, path)) as fh:  # io: not-gov (a run_all script's own shard-count line)
+            head = [next(fh, "") for _ in range(60)]
+    except OSError:
+        return 0
+    hits = [x.rstrip("\n") for x in head if x.startswith("# fastcycle-shards")]
+    if not hits:
+        return 0
+    m = SHARDS_LINE.match(hits[0])
+    if len(hits) != 1 or not m or int(m.group(1)) < 2:
+        raise Fatal(3, f"{path}: malformed or repeated `# fastcycle-shards: N` line (want one, N 2..99): {hits[:2]}")
+    return int(m.group(1))
+
+
 def plan(rows, heavy_mode, alone=()):
     """Units: list of dicts {id, path, runner, args, tier, run (bool), why}. `alone`: member paths whose cover
     discards their status (P5); each is also planned as its own unit."""
@@ -3946,7 +3968,13 @@ def plan(rows, heavy_mode, alone=()):
                 add(path, "bash", [] if heavy_mode else ["--quick"], tier, True)
             elif runner == "runall-members":
                 if heavy_mode:
-                    add(path, "bash", [], "heavy", True)
+                    n_shards = shard_count(globals().get("ROOT") or os.getcwd(), path)
+                    if n_shards:
+                        # one unit per shard: a run_all.sh of ~180 members does not fit one timer (B9 / review F4)
+                        for k in range(1, n_shards + 1):
+                            add(path, "bash", ["--shard", f"{k}/{n_shards}"], "heavy", True)
+                    else:
+                        add(path, "bash", [], "heavy", True)
                 else:
                     add(
                         path,
