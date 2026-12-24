@@ -87,6 +87,10 @@
 # =============================================================================
 set -u
 
+# triage B10 (11.4.3): PART C/D query the produced DB with sqlite3 as the producer-independent oracle. A host or a stripped unit PATH
+# without sqlite3 cannot run them; that is an environment case, an honest SKIP (exit 77, closed reason), never a FAIL or a stub.
+command -v sqlite3 >/dev/null 2>&1 || { echo "SKIP: sqlite3 is not on PATH, the producer-independent oracle of PART C/D cannot run reason=topology_unsupported"; exit 77; }
+
 # M-d (round-3 independent Opus-xhigh review, 2026-10-03, verbatim
 # finding: "the I2(d) cross-check's REPO_ROOT resolution assumes a fixed
 # four-level directory layout, matching a pre-existing assumption already

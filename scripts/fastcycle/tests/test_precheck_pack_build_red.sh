@@ -66,6 +66,15 @@ FAIL=0; PASS=0
 ok()  { PASS=$((PASS+1)); echo "PASS: $1"; }
 bad() { FAIL=$((FAIL+1)); echo "FAIL: $1"; }
 
+# triage B10 (11.4.3 / 11.4.289(E)): precheck_pack.sh lints inside a hard cgroup memory cap and FAILS CLOSED (BLIND) when none is
+# available. Under a stripped caller environment (no XDG_RUNTIME_DIR / user bus, the shape the full-suite runner gives every unit by
+# design) `systemd-run --user --scope` cannot connect, so every "all_pass=true" leg below would FAIL for an environment reason, not a
+# defect. Probe the same capability the tool needs and SKIP honestly (exit 77, closed reason) instead of reporting FAIL.
+if ! systemd-run --user --scope --quiet --collect -p MemoryMax=64M -p MemorySwapMax=0 -- true >/dev/null 2>&1; then
+    echo "SKIP: no hard memory cap (systemd-run --user --scope) on this host or in this environment, so precheck_pack.sh is BLIND by design reason=topology_unsupported"
+    exit 77
+fi
+
 TMP=$(mktemp -d) || { echo "cannot create temp dir (TMPDIR unusable)" >&2; exit 2; }
 WT_CLEANUP_LIST="$TMP/.worktrees_to_remove"
 : >"$WT_CLEANUP_LIST"

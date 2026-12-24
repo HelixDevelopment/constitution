@@ -335,6 +335,12 @@ sig_case() {
   set +m
   i=0; while [ -z "$(lo_pids r8ra$$)" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
   [ -n "$(lo_pids r8ra$$)" ] || { echo "NOT ok r7f2 $lbl: test never started"; kill -s KILL "$rp" 2>/dev/null; wait "$rp" 2>/dev/null; failx; return 0; }
+  # triage B10: "a process exists" is not "its TERM handler is installed" -- a TERM sent in that window kills the test
+  # with no mark (observed as a flaky graceful-TERM failure). A test that needs its trap armed names a ready file (arg 6).
+  if [ -n "${6-}" ]; then
+    i=0; while [ ! -e "$6" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+    [ -e "$6" ] || { echo "NOT ok r7f2 $lbl: the test never signalled that its handler is armed"; kill -s KILL "$rp" 2>/dev/null; wait "$rp" 2>/dev/null; lo_kill "r8ra$$"; failx; return 0; }
+  fi
   if [ "$tgt" = group ]; then
     pg=$(ps -o pgid= -p "$rp" 2>/dev/null | tr -d ' ')
     if [ "$pg" != "$rp" ]; then echo "SKIP r7f2 $lbl: job control gave no own process group (pgid=$pg)"; kill -s KILL "$rp" 2>/dev/null; wait "$rp" 2>/dev/null; lo_kill "r8ra$$"; return 0; fi
@@ -355,8 +361,10 @@ sig_case() {
 }
 for sg in TERM HUP INT; do sig_case "pid-$sg" "$sg" pid; done
 # A TERM must be GRACEFUL first: the test gets its own TERM (a chance to clean up its temp files) before any KILL.
-mkdir "$tmp/sigg"; printf '#!/bin/sh\ntrap '"'"'echo term >"%s/g.mark"; exit 0'"'"' TERM\nsleep 47 &\nwait\n' "$tmp" >"$tmp/sigg/test_g.sh"
-sig_case "graceful-TERM" TERM pid "" "$tmp/sigg"
+# The test sleeps 1 s BEFORE arming its handler and then writes g.ready: without the ready wait in sig_case the TERM
+# lands before the trap exists (deterministic RED of the old harness); with it the handler always runs.
+mkdir "$tmp/sigg"; printf '#!/bin/sh\nsleep 1\ntrap '"'"'echo term >"%s/g.mark"; exit 0'"'"' TERM\n: >"%s/g.ready"\nsleep 47 &\nwait\n' "$tmp" "$tmp" >"$tmp/sigg/test_g.sh"
+sig_case "graceful-TERM" TERM pid "" "$tmp/sigg" "$tmp/g.ready"
 [ -s "$tmp/g.mark" ] && echo "ok r7f2 graceful-TERM: the test ran its own TERM handler" || { echo "NOT ok r7f2 graceful-TERM: the test never got a TERM before the KILL"; failx; }
 for sg in INT TERM; do sig_case "group-$sg" "$sg" group; done
 # A `timeout` that IGNORES TERM (a python stand-in that leads its own group, ignores TERM and lets its child inherit the
