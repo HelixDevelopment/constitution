@@ -1,0 +1,19 @@
+R33 decision v2 (supersedes the SKIP approach; review of PR #125 head 867f5362 F1-F8).
+Host: sha256sum (uutils coreutils) 0.10.0
+Equivalence on this host (cwd with a '-' dir, input 'hi\n'):
+$ (cd / && sha256sum)  vs  sha256sum  (stdin hi)
+98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4  -
+rc=0
+98ea6e4f216f2fb4b69fff9b3a44842c38686ca685f3f55dc48c5d3fb1107be4  -
+rc=0
+
+Isolated run of the new R33 block (P33a, P33b, R33):
+======================================================================
+§1.1 paired-mutation meta-test for CM-AGENT-TYPE-LABEL
+OK    P33a emulated buggy sha256sum fails in a '-' dir and hashes correctly elsewhere
+OK    P33b clean tree passes under the emulated-bug PATH (control for R33) (gate passed as required, 54.6s)
+OK    R33 the generator hashes with sha256sum in a cwd holding a directory named '-' (emulated uutils bug on PATH) (gate failed as required, 55.8s)
+TIMING 2
+ISO-PASS
+
+Judge: run_full_suite.py judge() on the committed full log with the old R33 META FAIL block replaced by this block -> ('PASS', '', 'exit-code-only', None). A full 82-case run is NOT repeated for this head.
