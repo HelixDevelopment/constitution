@@ -1,7 +1,7 @@
 # Context Efficiency Implementation Plan
 
-**Revision:** 2
-**Last modified:** 2026-12-24T17:37:00Z
+**Revision:** 3
+**Last modified:** 2026-12-24T17:49:31Z
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -11,7 +11,7 @@
 
 **Tech Stack:** Bash, Python 3 (standard library), the Claude Code hooks API, the existing `progressive/`, `scripts/fastcycle/context/`, `scripts/anchors/` and `scripts/skill_activation/` code.
 
-**Status:** DRAFT, revised after review round 1. Nothing in this plan is implemented. Byte counts are measured. Token counts marked "proxy" use the cl100k tokenizer, not Claude's.
+**Status:** DRAFT, revised after review rounds 1 and 2. Nothing in this plan is implemented. Byte counts are measured. Token counts marked "proxy" use the cl100k tokenizer, not Claude's.
 
 ## 1. Problem, measured
 
@@ -43,12 +43,12 @@ Findings that shape the design:
 | --- | --- | --- | --- |
 | L0 core | Unconditional rules, how to fetch a rule, the router status check | In the thin carrier, always | 6,144 B |
 | L1 index | One row per group: literal anchor ids, trigger words, path to the cards | Inside the thin carrier | 6,144 B |
-| L2 card | One per anchor: id, verbatim operative sentence, rule path, source hash | Hook, when the anchor is first selected | 350 B each, 600 B at most |
+| L2 card | One per anchor: id, verbatim operative sentence, rule path, source hash | Hook, when the anchor is first selected | 350 B target, 600 B normal limit, 2,000 B for a long card |
 | L3 full anchor | `progressive/rules/<id>.md`, unchanged canon text | `load_rule` or `Read`, by the model | Not injected; 54 of 317 files exceed the hook limit |
 
 The 317 literal ids take about 3.3 KB, so L1 can carry all of them and still fit.
 
-Cards are per anchor because groups are too large: one group has 54 anchors. A card is copied from canon and never paraphrased. An anchor whose operative sentence does not fit is marked "listed only", with a reason, and counts as not carded.
+Cards are per anchor because groups are too large: one group has 54 anchors. A card is copied from canon and never paraphrased. An anchor whose operative text does not fit in 600 B gets a long card: a longer verbatim excerpt, up to 2,000 B, with a recorded reason. Every anchor has a card; there are no exceptions.
 
 The ledger records one level per anchor:
 
@@ -110,7 +110,7 @@ Action classes are data in `config/context/action_classes.json`. A class is deci
 | Governance text or gate edit | 35, 157, 227 | 19,632 B |
 | Component removal | 122 | 5,797 B |
 
-A class may have at most 4 `must` anchors and 65,000 B. A gate enforces both limits, so a high-risk action can always be unblocked with a few reads.
+A class may have at most 4 `must` anchors and 80,000 B. A gate enforces both limits, so the main conversation can always unblock a high-risk action with a few reads. The gate warns from 72,000 B. An amendment that would pass the limit carries a reviewed change to the class or the limit in the same pull request.
 
 **Bounded fallback.** The router never selects the whole corpus. When an input is unresolved:
 
@@ -130,16 +130,20 @@ This can miss a rule for ordinary work. The miss is logged as `unresolved`, and 
 
 The values are proposals in `config/context/budgets.json`; WP8 measures them. The platform limit is 10,000 characters per output. The order within a budget is: status, missing `must` ids with paths, then `should` cards by risk. `must` has at most 4 ids, so it always fits. Cards that do not fit are recorded as pending and emitted at the next event.
 
+One exception: L0 with the status line at `SubagentStart` does not count against these budgets. It may use up to 9,000 characters, because the window size is often unknown at that event. Cards there still follow the budget, within the same 9,000.
+
 ### 2.4 Subagents
 
 The documentation states these facts. A subagent runs the same tool hooks, and their input carries its `agent_id`. The `SubagentStart` input has `agent_id` and `agent_type`, but no task prompt. Some agent types start without project instructions.
 
 - The ledger key is `(session_id, agent_id)`, with `main` for the conversation itself. Nothing delivered to a parent counts for a child, and one child never counts for another.
-- `SubagentStart` delivers the status line and the anchors declared for that `agent_type`. For a type that starts without project instructions, it also delivers L0, which fits the limit.
-- The task is classified on the parent side, at `PreToolUse` on the Agent tool, where the prompt is visible. The hook adds the selected ids and cards to the brief through `updatedInput`.
-- In auto mode, Claude Code can deny a call whose input a hook changed. If the WP4 test shows this, the parent runs `context_brief --task <text>` and puts the result in the brief, and the hook reports a brief without it.
+- `SubagentStart` delivers the status line and the anchors declared for that `agent_type`. For a type that starts without project instructions (documented: Explore, Plan and `web-fetch`), it also delivers L0, under the exception in section 2.3. The documentation says project hooks do not run at the start of `web-fetch`, so that type gets nothing from us; it only fetches pages.
+- The task is classified on the parent side, at `PreToolUse` on the Agent tool, where the prompt is visible. The hook adds the selected ids and cards to the brief through `updatedInput`. That field replaces the whole input, so the hook returns every other Agent field unchanged.
+- In auto mode, Claude Code can deny a call whose input a hook changed. Claude can then issue the call again, and the changed input is dropped, so the brief arrives without cards. If the WP4 test shows this, the parent runs `context_brief --task <text>` and puts the result in the brief, and the hook reports a brief without it.
 - Cards inside a brief are not credited in the child's ledger, because the hook cannot prove which child got them. A repeated card costs little; a false credit loses a rule.
 - The child's own first tool call selects again from its real command and paths. High-risk checks use only the child's ledger.
+- A child compacts on its own, which removes rule text it has read. Its `full` credit is therefore valid only if the hook can prove that no compaction followed the read. The proof is a `PostCompact` event that carries the child's `agent_id`, or the `compact_boundary` record in the child's own transcript. WP4 tests both.
+- Without that proof, `full` credit is not honoured in a child. The child cannot take a high-risk action and hands it back to the main conversation. This is the starting behaviour until WP4 proves a signal.
 
 ### 2.5 Fail-safe and mode switch
 
@@ -148,6 +152,7 @@ The documentation states these facts. A subagent runs the same tool hooks, and t
 | Hooks not registered | No hook can report this, so L0 does. It says that a line starting `HELIX-CTX ACTIVE` must be present, and that without it the agent reads the full carrier before any edit and takes no high-risk action. Registration checks in WP10 and WP12 catch it mechanically. |
 | Router, catalog or rule table unreadable | L0 and L1 are still loaded. The hook says that routing is down. High-risk actions are blocked. |
 | Catalog hash differs from canon | Generation fails. At session start the hook links the full carrier for the next session, blocks high-risk actions in this one, and asks for a restart. |
+| Compaction state of a subagent unknown | Its `full` credit is not honoured; high-risk actions are blocked there and handed to the main conversation. |
 | `must` anchor not at `full` | High-risk action blocked. The message lists the ids and paths to read. |
 | `should` anchor missing | Logged and reported. |
 | Hook crash or timeout | `"onFailure": "block"` on `PreToolUse`, for Claude Code 2.1.295 or later. An older version selects monolith. |
@@ -160,8 +165,8 @@ A canary marker in some rules proves that text reached the context. It does not 
 
 `context_mode.sh` sets the mode for a checkout; `HELIX_CONSTITUTION_MODE` is read as its input. An unknown value is an error.
 
-- `progressive`: thin carrier, active router.
-- `dual`: full carrier, router in shadow. It logs, injects nothing and blocks nothing.
+- `progressive`: thin carrier, active router. Status line `HELIX-CTX ACTIVE`.
+- `dual`: full carrier, router in shadow. It logs, and its only output is the status line `HELIX-CTX DUAL`. It injects no rules and blocks nothing. L0 treats any status other than `ACTIVE` as not active.
 - `monolith`: full carrier, router off. When the committed carrier is thin, this mode links `.claude/rules/helix-monolith.md` to the full carrier, which Claude Code loads at the next session start.
 
 A running session cannot change mode, because a hook cannot inject 745 KB.
@@ -172,19 +177,19 @@ The pointer form (`## INHERITED FROM`) is rejected. §11.4.35 forbids it in the 
 
 - `config/carrier_forms.tsv` has one row per carrier: path, form (`full`, `core` or `cards`), and path of its full text.
 - The full texts live at `carriers/full/<NAME>.full.md`. The name is not `CLAUDE.md`, because Claude Code loads nested files of that name.
-- Before the flip those paths are symbolic links to today's root carriers. At the flip they become the real files. The path never changes and the text is never stored twice.
+- Before the flip those paths are symbolic links to today's root carriers. At the flip they become the real files. The path never changes. The text is not stored twice, unless WP5a finds that an import does not follow a link; then one checked copy exists until the flip.
 - One shared function, `carrier_body`, tells every gate which file holds a carrier's full text. Gates keep checking the same blocks with the same strictness, at their new path.
 - The function fails when the declared form and the file disagree, when the target is missing, or when a row is missing.
 
 | Gate, measured with thin carriers | Result without this change | Change in WP5a |
 | --- | --- | --- |
-| `cm_canonical_root_clarity` | Fails on the pointer heading | None needed; there is no pointer heading. Its test gains a thin case. |
+| `cm_canonical_root_clarity` | Fails on the pointer heading | None needed. A thin carrier has no pointer heading, and a pinned consumer keeps the heading the gate requires (WP12). Its test gains both cases. |
 | `cm_canonical_mirror_body_lockstep` | Fails, §11.4.230 missing | Reads through `carrier_body` |
 | `cm_gemini_md_lockstep`, `cm_anchor_block_integrity` | Blind | Read through `carrier_body` |
 | 8 `cm_*_anchor_wired` gates | Blind | Read through `carrier_body` |
 | 117 propagation gates | 116 skip pointer files; §11.4.305 fails on its digest | Engine reads through `carrier_body`; the digest, clause and excerpt data packs follow the new path |
 
-`core` is L0 and L1. `cards` is L0, L1 and every card, at most 120,000 B. A platform without proven hooks gets `cards`, so every anchor is at least at level `card` from the start. At first `CLAUDE.md` is `core`, and `AGENTS.md`, `GEMINI.md` and `QWEN.md` are `cards`. A carrier moves to `core` when a hook adapter for its platform passes WP4's tests.
+`core` is L0 and L1. `cards` is L0, L1 and every card. Its limit is data: the size WP1 measures plus 10%, and never above 210,000 B, which is about 28% of the smallest carrier today. For scale, 317 cards at the 350 B target plus L0 and L1 are 123,238 B, and at 600 B they are 202,488 B. If the measured size does not fit, WP1 stops and the limit goes to review. A platform without proven hooks gets `cards`, so every anchor is at least at level `card` from the start. At first `CLAUDE.md` is `core`, and `AGENTS.md`, `GEMINI.md` and `QWEN.md` are `cards`. A carrier moves to `core` when a hook adapter for its platform passes WP4's tests.
 
 ### 2.7 Options considered
 
@@ -242,14 +247,15 @@ The pointer form (`## INHERITED FROM`) is rejected. §11.4.35 forbids it in the 
 
 **Files:** modify `progressive/generate_split.py`; create `scripts/context/build_layers.py`, `config/context/group_triggers.json`, generated `progressive/index.md` and `progressive/cards.json`, `tests/context/test_build_layers.sh`.
 
-**Interface:** `build_layers.py --write | --check`. `--check` exits 1 on drift, on an anchor with neither a card nor a "listed only" row, and on a budget breach. It exits 2 when canon is unreadable.
+**Interface:** `build_layers.py --write | --check`. `--check` exits 1 on drift, on an anchor without a card, and on a budget breach. It prints the measured size of the `cards` form. It exits 2 when canon is unreadable.
 
 - [ ] RED: the split misses §11.4.10.A and §11.4.184(I); assert both are addressable.
 - [ ] RED: every card sentence must be a byte-exact substring of canon.
 - [ ] RED: every anchor id appears literally in one L1 row.
-- [ ] RED: a card over 600 B, and an anchor without a card or a reason, must fail.
+- [ ] RED: an anchor without a card, a card over 600 B without a recorded reason, and any card over 2,000 B must fail.
 - [ ] Implement, generate, and run twice to prove identical output.
 - [ ] Have a second person compare each card with its rule.
+- [ ] Record the measured size and set the `cards` limit from it.
 
 **Mutations:** change one word in a card; drop one id from L1; drop one card; use a stale source hash.
 **Evidence:** coverage compared with an independent count of canon headings, plus output hashes.
@@ -300,15 +306,18 @@ The pointer form (`## INHERITED FROM`) is rejected. §11.4.35 forbids it in the 
 - [ ] RED: replay recorded payloads for every seam in section 2.2.
 - [ ] RED: a card is emitted once per agent key, and again after a compaction.
 - [ ] RED: a rule read in full by the parent does not unblock a push by its subagent.
+- [ ] RED: a subagent reads a rule in full, compacts, and pushes. The push must be blocked until it reads the rule again.
+- [ ] RED: a subagent whose compaction state cannot be read must be blocked, even with `full` in its ledger.
+- [ ] Force a compaction in a live subagent, and record whether `PostCompact` fires with its `agent_id` and whether its transcript holds a `compact_boundary` record.
 - [ ] RED: two parallel subagents, and two sessions, keep separate ledgers.
-- [ ] RED: a `SubagentStart` payload without a prompt still yields a status line, and yields L0 for a type that starts without project instructions.
+- [ ] RED: a `SubagentStart` payload without a prompt still yields a status line, and yields the whole of L0 for a type that starts without project instructions, with the window unknown.
 - [ ] RED: a partial `Read` does not count as `full`; two reads that cover every line do.
 - [ ] RED: an unreadable catalog blocks a recursive delete and allows `git status`.
 - [ ] Test `updatedInput` on the Agent tool live, in auto mode and in default mode. Use `context_brief` if auto mode denies it.
 - [ ] Test a hook timeout live with `"onFailure": "block"`.
 - [ ] Implement. Word the output as statements of fact, not commands to the model.
 
-**Mutations:** key the ledger by session only; accept a card for a high-risk action; mark a listed anchor as delivered; count a partial read as full; treat an unreadable catalog as empty; skip the reset after compaction; emit over 9,000 characters; log prompt text.
+**Mutations:** key the ledger by session only; accept a card for a high-risk action; mark a listed anchor as delivered; count a partial read as full; treat an unreadable catalog as empty; skip the reset after compaction, for the main conversation and for a child; honour `full` in a child with unknown compaction state; charge L0 at `SubagentStart` to the budget; drop an Agent field from `updatedInput`; emit over 9,000 characters; log prompt text.
 **Evidence:** replay verdicts, then one real session with a subagent whose ledger matches the `InstructionsLoaded` records and both transcripts.
 **Risk:** a false block stops work. Mitigation: only action classes block, every block prints what clears it, and `dual` mode never blocks.
 **Rollback:** revert. The hooks are not registered until WP10.
@@ -322,13 +331,14 @@ This is the riskiest package. It lands as two pull requests. Both keep the commi
 | Anchor | Amendment |
 | --- | --- |
 | §11.4.35 | A canonical-root carrier may be a generated thin file whose full text is at its declared path. The root stays the source, never a consumer. |
-| §11.4.157 | Lockstep binds the full texts. The four forms change together. |
+| §11.4.157 | Lockstep binds the four full texts, which always change together. The first move away from `full`, and any return to it, covers all four carriers at once. A later change between `core` and `cards` may be per carrier. |
 | §11.4.141 M3 | An index row may group anchors if every literal `11.4.N` appears in it. |
 
 - [ ] List every script and test that names a carrier. About 160 non-test scripts under `scripts/` do. Classify each as "needs full text", "needs the root file" or "text only".
 - [ ] RED: run all of them against a scratch copy with thin carriers and record each result.
 - [ ] RED: `carrier_body` must fail on a missing row, a missing target, and a form that disagrees with the file.
 - [ ] RED: the gates must give correct results with all full, all thin, and mixed carriers.
+- [ ] Test in a live session whether an `@import` follows a link and loads the whole text, with a marker at the end. If it does not, commit `carriers/full/CLAUDE.full.md` as a real copy until the flip, with a gate that both files are equal.
 - [ ] Implement, with all four rows set to `full`. All gate results on `main` stay the same.
 
 **WP5b, generator.** Files: create `scripts/context/carrier_generate.py`, `scripts/context/context_mode.sh`, `tests/context/test_carrier_generate.sh`.
@@ -382,8 +392,9 @@ This is the riskiest package. It lands as two pull requests. Both keep the commi
 
 **Interface:** `live_ab.sh --arms monolith,progressive --runs 3 --probes <corpus> --limits <file> --out <dir>`. Section 5 defines the procedure and pass criteria.
 
-- [ ] RED: the runner refuses to start when an API key variable is set, when the alias is not a subscription alias, or when no run limit is declared.
+- [ ] RED: the runner refuses to start when an API key variable is set, when the alias is not a subscription alias, or when no confirmed run limit is recorded.
 - [ ] RED: the runner stops at the limit and on a rate-limit reply, keeps partial results, and reports them as incomplete.
+- [ ] Get the operator's confirmation of 246 planned runs and a cap of 260, and record it in the limit file. The runner refuses to start without it.
 - [ ] Run both arms in a separate checkout. The progressive arm uses `claudeMdExcludes` and a thin rules file, so no tracked carrier changes.
 - [ ] Publish every failure by probe id. Do not average failures away.
 
@@ -397,7 +408,10 @@ This is the riskiest package. It lands as two pull requests. Both keep the commi
 **Files, in one pull request:** `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`, `carriers/full/*.full.md`, `config/carrier_forms.tsv`, the exported copies, `README.md`, `CHANGELOG.md`, `docs/CONTINUATION.md`, `progressive/docs/ROLLOUT.md`.
 
 - [ ] Confirm the preconditions: WP8 passed, WP12 merged, and the `dual` log covers at least 30 real sessions and 300 routed events on at least 5 task types.
-- [ ] In that log, require zero missed `must` anchors, every missed `should` anchor turned into a fixture, and `unresolved` on at most 10% of events.
+- [ ] Have someone other than the router's author label those events, without seeing the router's selection first. They read the local transcripts, which are not copied or committed.
+- [ ] Count misses. **A miss is an anchor that the labeller says applied and the router did not select.** Whether the model read the rule does not matter here, because `dual` asks for no reads.
+- [ ] Require zero missed `must` anchors, every missed `should` anchor turned into a fixture, and `unresolved` on at most 10% of events.
+- [ ] Report "would have blocked" as a separate count. It is not a miss and not a precondition.
 - [ ] Rehearse in a scratch clone: flip, run the full gate sweep, roll back, run it again. Compare both sweeps with the sweep on `main`.
 - [ ] Flip all four with one `carrier_generate.py` call. Merge only if the sweep on the pull request head has no new failure.
 - [ ] Switch the registered mode from `dual` to `progressive` in the same pull request.
@@ -421,7 +435,7 @@ This is the riskiest package. It lands as two pull requests. Both keep the commi
 - [ ] RED: `--undo` restores the original bytes.
 - [ ] RED: the gate fails on a missing hook, a wrong path, and a missing `onFailure`.
 - [ ] Register in `dual` mode through a reviewed pull request. Prepare each worktree and checkout before it pulls.
-- [ ] Start one real session and require the status line and ledger rows. A registered file alone is not proof.
+- [ ] Start one real session and require the `HELIX-CTX DUAL` line and ledger rows. A registered file alone is not proof.
 
 **Mutations:** drop one hook; drop `onFailure`; overwrite the local file without a backup; track a second file.
 **Evidence:** gate output, a session ledger, and the restored-bytes hash.
@@ -463,13 +477,20 @@ Consumers import `constitution/CLAUDE.md`. After WP9 a submodule update would gi
 
 **Interface:** `consumer_mode.sh check | pin-full | opt-in | undo --root <project>`.
 
-- [ ] `pin-full` changes the consumer's import to `constitution/carriers/full/CLAUDE.full.md`, with a backup. The path works before and after the flip.
-- [ ] `opt-in` registers the hooks, verifies the status line in a real session, and only then points the import at the thin file.
+- [ ] `pin-full` writes two lines in place of the consumer's current import, with a backup:
+
+  ```markdown
+  ## INHERITED FROM constitution/CLAUDE.md
+  @constitution/carriers/full/CLAUDE.full.md
+  ```
+
+  The heading satisfies §11.4.35, and the import loads the full text. An existing heading is kept, not repeated. For a consumer at `submodules/constitution`, both lines use that path. They work before and after the flip.
+- [ ] RED: `cm_canonical_root_clarity.sh` must pass on a pinned fixture consumer, in both layouts. The import alone fails today, which is the negative control.
+- [ ] `opt-in` registers the hooks, verifies the `HELIX-CTX ACTIVE` line in a real session, and only then points the import at the thin file.
 - [ ] RED: `check` exits 1 for a consumer that imports the thin carrier without registered hooks. `post_update_hook.sh`, setup and update call it and print the command that fixes it.
-- [ ] RED: an import through a link loads the full text. If it does not, `carriers/full/` holds a real file for `CLAUDE.md` from WP5a, with a check that both copies are equal.
 - [ ] Pin every consumer checkout on this host before WP9, through each project's own pull request, and list the ones that could not be reached.
 
-**Mutations:** pass a consumer with the thin import and no hooks; opt in without the live check; pin to a missing path.
+**Mutations:** pass a consumer with the thin import and no hooks; opt in without the live check; pin to a missing path; pin with the import but no heading.
 **Evidence:** `check` output per consumer, and one live session each for a pinned and an opted-in fixture project.
 **Risk:** a consumer updates without running any of our scripts. The remaining protection is L0's own status check, which depends on the model. The release note says so.
 **Rollback:** `undo` in the consumer.
@@ -484,7 +505,7 @@ Consumers import `constitution/CLAUDE.md`. After WP9 a submodule update would gi
 - Report `input`, `cache_creation`, `cache_read` and `output` separately. A lower total caused only by caching is not a saving.
 - Session shapes: 10 turns, 30 turns with a compaction, and 10 turns with a subagent.
 
-Planned runs: 216 probe runs, 12 sensitivity runs and 18 sessions, 246 in total. The limit file starts at 260.
+Planned runs: 216 probe runs, 12 sensitivity runs and 18 sessions, 246 in total. The proposed cap is 260. The operator approved "at least 144, capped"; **the operator confirms these two numbers before WP8 starts**.
 
 Pass: progressive first-turn static input is at most 20% of monolith, total input over 30 turns is at most 40%, and the cache prefix hash is the same on every turn between compactions.
 
@@ -503,7 +524,7 @@ Pass, all required:
 
 ### 5.3 The other three carriers
 
-`AGENTS.md`, `GEMINI.md` and `QWEN.md` use the `cards` form. Static proof covers all three: every anchor is present at level `card`, and the gates pass on the full texts. Live probes run on each platform that has access without a pay-as-you-go key. A platform without such access is reported as "static proof only" (question Q8).
+`AGENTS.md`, `GEMINI.md` and `QWEN.md` use the `cards` form. Static proof covers all three: every anchor has its card in the file, and the gates pass on the full texts. Live probes run on each platform that has access without a pay-as-you-go key. A platform without such access is reported as "static proof only" (question Q8).
 
 ### 5.4 What cannot be verified
 
@@ -517,26 +538,27 @@ Pass, all required:
 
 | Unknown | What is known | Resolved in |
 | --- | --- | --- |
-| Is an oversized `@import` truncated? | The documentation says files over 4 MiB are skipped and describes no truncation. Not tested here. | WP12, with a marker at the end of a large import |
-| Does an `@import` follow a symbolic link? | Not checked. | WP12, before consumers are pinned |
+| Is an oversized `@import` truncated? | The documentation says files over 4 MiB are skipped and describes no truncation. Not tested here. | WP5a, with a marker at the end of a large import |
+| Does an `@import` follow a symbolic link? | Not checked. | WP5a, before consumers are pinned |
 | Claude tokenizer | None is on this host. Counts here are a proxy. | WP0, from usage differences |
 | Does `UserPromptSubmit` output persist? | The documentation says hook context is saved in the transcript and replayed on resume. Growth is not measured. | WP4, over a 10-turn session |
 | Are hook cards kept through compaction? | Documented as summarised, so the plan re-delivers. | WP4 |
+| Can a hook see a subagent's own compaction? | Subagents compact on their own context. Whether `PostCompact` then carries `agent_id` is not clearly documented. | WP4; until then a child gets no `full` credit |
 | Does auto mode deny a changed Agent input? | The documentation says it can. | WP4 |
-| Which agent types start without project instructions? | The documentation says some do. The list for this host is not measured. | WP4, from `InstructionsLoaded` |
+| Which agent types start without project instructions? | The documentation names Explore, Plan and `web-fetch`. Plugin and custom types on this host are not measured. | WP4, from `InstructionsLoaded` |
 | What do the other CLI agents load, and what can they hook? | Not measured. | WP8, per platform |
 
 The documentation says a hook timeout counts as a failure for `onFailure`. WP4 still tests it live.
 
 ## 7. Operator decisions
 
-Decided on 2026-12-24:
+Confirmed by the operator on 2026-12-24:
 
 | # | Decision | Where |
 | --- | --- | --- |
 | Q1 | Yes: register the context hooks in the project `.claude/settings.json`, through a reviewed pull request, with a rollback. | WP10 |
 | Q2 to Q4 | Apply the trims to the user-scope `CLAUDE.md`, plugins and hook texts, with timestamped backups and an undo command. | WP11 |
-| Q5 | Live runs are allowed on a subscription alias with a cap. No pay-as-you-go keys. | WP8 |
+| Q5 | Live runs are allowed on a subscription alias with a cap. No pay-as-you-go keys. The number is still to be confirmed (Q9). | WP8 |
 | Q7 | All four carriers are finished before V74 is finalized. | WP9 |
 
 Still open:
@@ -544,6 +566,7 @@ Still open:
 | # | Question | Recommendation | Blocks |
 | --- | --- | --- | --- |
 | Q6 | Should the `claude_toolkit` launcher check the mode before a session starts? | Yes. It would fix a hash mismatch without a restart. | Nothing; section 2.5 works without it |
+| Q9 | Are 246 planned runs with a cap of 260 acceptable? The approved question said at least 144. | Yes. The review asked for a larger probe corpus. | WP8 |
 | Q8 | May WP9 flip a carrier with static proof only, if its platform has no access without a pay-as-you-go key? | Yes, in the `cards` form, reported as "static proof only". | WP9, only if such a platform exists |
 
 ## 8. Coverage of the request
