@@ -1,7 +1,7 @@
 # Context Efficiency Implementation Plan
 
-**Revision:** 4
-**Last modified:** 2026-12-24T18:30:00Z
+**Revision:** 5
+**Last modified:** 2026-12-24T19:30:00Z
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -166,8 +166,8 @@ A canary marker in some rules proves that text reached the context. It does not 
 `context_mode.sh` sets the mode for a checkout; `HELIX_CONSTITUTION_MODE` is read as its input. An unknown value is an error.
 
 - `progressive`: thin carrier, active router. Status line `HELIX-CTX ACTIVE`.
-- `dual`: full carrier, router in shadow. It logs, and its only output is the status line `HELIX-CTX DUAL`. It injects no rules and blocks nothing. L0 treats any status other than `ACTIVE` as not active.
-- `monolith`: full carrier, router off. When the committed carrier is thin, this mode links `.claude/rules/helix-monolith.md` to the full carrier, which Claude Code loads at the next session start.
+- `dual`: full carrier, router in shadow. It logs, and its only output is the status line `HELIX-CTX DUAL`. It injects no rules and blocks nothing. L0 treats any status other than `ACTIVE` or `MONOLITH` as not active.
+- `monolith`: full carrier, router off. When the committed carrier is thin, this mode links `.claude/rules/helix-monolith.md` to the full carrier, which Claude Code loads at the next session start. Status line `HELIX-CTX MONOLITH`, placed in that rules file (`.claude/rules/helix-monolith.md`), not in the full carrier (review note F1).
 
 A running session cannot change mode, because a hook cannot inject 745 KB.
 
@@ -183,7 +183,7 @@ The pointer form (`## INHERITED FROM`) is rejected. §11.4.35 forbids it in the 
 
 | Gate, measured with thin carriers | Result without this change | Change in WP5a |
 | --- | --- | --- |
-| `cm_canonical_root_clarity` | Fails on the pointer heading | None needed. A thin carrier has no pointer heading, and a pinned consumer keeps the heading the gate requires (WP12). Its test gains both cases. The gate accepts the heading alone, so it cannot detect a lost pin; the setup and installer checks of WP12 do (R3-1). |
+| `cm_canonical_root_clarity` | Fails on the pointer heading | None needed. A thin carrier has no pointer heading, and a pinned consumer keeps the heading the gate requires (WP12). Its test gains both cases. The gate accepts the heading alone, so it cannot detect a lost pin; `consumer_mode.sh check` does, and the WP12 setup-bytes test proves that setup does not remove one (R3-1). |
 | `cm_canonical_mirror_body_lockstep` | Fails, §11.4.230 missing | Reads through `carrier_body` |
 | `cm_gemini_md_lockstep`, `cm_anchor_block_integrity` | Blind | Read through `carrier_body` |
 | 8 `cm_*_anchor_wired` gates | Blind | Read through `carrier_body` |
@@ -408,7 +408,7 @@ This is the riskiest package. It lands as two pull requests. Both keep the commi
 **Files, in one pull request:** `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`, `carriers/full/*.full.md`, `config/carrier_forms.tsv`, the exported copies, `README.md`, `CHANGELOG.md`, `docs/CONTINUATION.md`, `progressive/docs/ROLLOUT.md`.
 
 - [ ] Confirm the preconditions: WP8 passed, WP12 merged, and the `dual` log covers at least 30 real sessions and 300 routed events on at least 5 task types.
-- [ ] Precondition (review note N5): `monolith` mode must have its own signal. After the flip it loads the full text, but the thin carrier's L0 says to take no high-risk action without `HELIX-CTX ACTIVE`, which would forbid pushing in the emergency mode. A status line inside the linked full file is accepted by L0 as `HELIX-CTX MONOLITH`. RED: a monolith-mode session fixture is not told to refuse high-risk actions.
+- [ ] Precondition (review note N5): `monolith` mode must have its own signal. After the flip it loads the full text, but the thin carrier's L0 says to take no high-risk action without `HELIX-CTX ACTIVE`, which would forbid pushing in the emergency mode. A status line `HELIX-CTX MONOLITH`, placed in the linked rules file and not in the full carrier, is accepted by L0. RED: a monolith-mode session fixture is not told to refuse high-risk actions.
 - [ ] Precondition (review note N6): decide, from the WP4 result, what subagents may do if no compaction signal exists. Without one, a subagent cannot earn `full` credit, so after the flip it cannot push, delete recursively or edit governance text. Record that as an accepted limit or fix it first. The documentation describes `compact_boundary` in `subagents/agent-<id>.jsonl`, so a signal is likely.
 - [ ] Have someone other than the router's author label those events, without seeing the router's selection first. They read the local transcripts, which are not copied or committed.
 - [ ] Count misses. **A miss is an anchor that the labeller says applied and the router did not select.** Whether the model read the rule does not matter here, because `dual` asks for no reads.
@@ -491,10 +491,10 @@ Consumers import `constitution/CLAUDE.md`. After WP9 a submodule update would gi
 - [ ] `opt-in` registers the hooks, verifies the `HELIX-CTX ACTIVE` line in a real session, and only then points the import at the thin file.
 - [ ] RED: `check` exits 1 for a consumer that imports the thin carrier without registered hooks. `post_update_hook.sh`, setup and update call it and print the command that fixes it.
 - [ ] `scripts/setup.sh`: `hs_has_inherit` (line ~995) accepts the pinned import (`@<path>/carriers/full/CLAUDE.full.md`) as well as the thin import, and setup's block writer never prepends, replaces or removes a pinned import, inside or outside its own block. `scripts/install_constitution.sh`: the `claude_import` check (line ~1932, today the exact line `@submodules/constitution/CLAUDE.md`) accepts the pinned import as well. Measured in review round 3 on fixtures: a pinned consumer was reported `prepended` (thin import added above the full one) or `replaced` (full import gone, thin left).
-- [ ] RED: pin a fixture consumer, run setup, and require the same bytes afterwards, for a pin inside setup's block and for one outside it, in both layouts. Today the first case yields `prepended` and the second `replaced`. A second RED: `install_constitution.sh` reports `claude_import` pass on a pinned consumer. Control: a thin-import consumer stays `unchanged`.
+- [ ] RED: pin a fixture consumer, run setup, and require the same bytes afterwards, for a pin inside setup's block and for one outside it, in both layouts. Today the pin inside the block yields `replaced` and the pin outside it yields `prepended`. A second RED: `install_constitution.sh` reports `claude_import` pass on a pinned consumer. Control: a thin-import consumer stays `unchanged`.
 - [ ] Pin every consumer checkout on this host before WP9, through each project's own pull request, and list the ones that could not be reached.
 
-**Mutations:** pass a consumer with the thin import and no hooks; opt in without the live check; pin to a missing path; pin with the import but no heading; restore the old `hs_has_inherit` that accepts only `CLAUDE.md`; make setup's block writer replace the pinned import; make the installer check require the thin line only. Each must fail the setup-bytes or installer test.
+**Mutations:** pass a consumer with the thin import and no hooks; opt in without the live check; pin to a missing path; pin with the import but no heading; restore the old `hs_has_inherit` that accepts only `CLAUDE.md`; make setup's block writer replace the pinned import; make the installer check require the thin line only. The last three must fail the setup-bytes or installer test.
 **Evidence:** `check` output per consumer, and one live session each for a pinned and an opted-in fixture project.
 **Risk:** a consumer updates without running any of our scripts. The remaining protection is L0's own status check, which depends on the model. The release note says so.
 **Rollback:** `undo` in the consumer.
@@ -509,7 +509,7 @@ Consumers import `constitution/CLAUDE.md`. After WP9 a submodule update would gi
 - Report `input`, `cache_creation`, `cache_read` and `output` separately. A lower total caused only by caching is not a saving.
 - Session shapes: 10 turns, 30 turns with a compaction, and 10 turns with a subagent.
 
-Planned runs: 216 probe runs, 12 sensitivity runs and 18 sessions, 246 in total. The proposed cap is 260. The operator approved "at least 144, capped" and then confirmed these two numbers: **up to 260 live runs (246 planned) on a capped subscription alias**. The runner still refuses to start without the number recorded in its limit file.
+Planned runs: 216 probe runs, 12 sensitivity runs and 18 sessions, 246 in total. The cap is 260. The operator approved "at least 144, capped" and then confirmed these two numbers: **up to 260 live runs (246 planned) on a capped subscription alias**. The runner still refuses to start without the number recorded in its limit file.
 
 Pass: progressive first-turn static input is at most 20% of monolith, total input over 30 turns is at most 40%, and the cache prefix hash is the same on every turn between compactions.
 
