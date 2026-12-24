@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 37
-**Last modified:** 2026-12-23T23:14:06Z
+**Revision:** 38
+**Last modified:** 2026-12-24T20:07:36Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1673,6 +1673,8 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [con122_skill_session_liveness_live](con122_skill_session_liveness_live.md)
 - [con312_installer_sigpipe_live](con312_installer_sigpipe_live.md)
 - [con437_shallow_history_blind_live](con437_shallow_history_blind_live.md)
+- [test_label_sync_prompt_delta](test_label_sync_prompt_delta.md)
+- [prove_prompt_delta_mutations](prove_prompt_delta_mutations.md)
 
 | Document | Purpose |
 | --- | --- |
