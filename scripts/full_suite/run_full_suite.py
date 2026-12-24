@@ -5337,22 +5337,40 @@ CACHE_AD = None  # CACHE-ADAPTER hook: set by main(); the NullAdapter when --cac
 
 def load_cache_adapter(here, mode, cache_dir, root, outdir):
     """CACHE-ADAPTER hook (CON-PENDING-CACHE-ADAPTER). Loads scripts/full_suite/verdict_cache_adapter.py BY PATH (this
-    engine runs with python3 -I, so no sys.path import). Mode off never imports it. Logic and docs: that module."""
-    if mode == "off":
-        class _Off:
-            def before_unit(self, u): pass
-            def after_unit(self, u, v, r, s): pass
-            def finish(self, o): pass
-            def fail_rc(self, rc): return rc
-        return _Off()
-    import importlib.util
+    engine runs with python3 -I, so no sys.path import). Mode off never imports it; any fault in loading it is a recorded
+    "adapter unavailable" (fails only a verify run), never a traceback. Logic and docs: that module."""
 
-    sp = importlib.util.spec_from_file_location("verdict_cache_adapter", os.path.join(here, "verdict_cache_adapter.py"))
-    mod = importlib.util.module_from_spec(sp)
-    sp.loader.exec_module(mod)
+    class _Off:
+        def __init__(self, why=None):
+            self.why = why
+
+        def before_unit(self, u): pass
+        def after_unit(self, u, v, r, s): pass
+
+        def finish(self, o):
+            if self.why:
+                o(f"cache: adapter unavailable ({self.why}); no cache record was made")
+
+        def verify_failure(self):
+            return f"adapter unavailable: {self.why}" if self.why and mode == "verify" else None
+
+    if mode == "off":
+        return _Off()
     cd = cache_dir or os.environ.get("HELIX_FULL_SUITE_CACHE_DIR") or os.path.join(
         os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "helix", "full_suite", "verdict_cache")
-    return mod.make_adapter(mode, root, cd, outdir)
+    rc_ = os.path.realpath(cd)
+    rr_ = os.path.realpath(root)
+    if rc_ == rr_ or rc_.startswith(rr_ + os.sep) or rr_.startswith(rc_ + os.sep):
+        raise Fatal(2, "the verdict-cache dir must lie outside the repository (a store inside it would change the tree under test): " + cd)
+    try:
+        import importlib.util
+
+        sp = importlib.util.spec_from_file_location("verdict_cache_adapter", os.path.join(here, "verdict_cache_adapter.py"))
+        mod = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(mod)
+        return mod.make_adapter(mode, root, cd, outdir)
+    except Exception as ex:  # noqa: BLE001
+        return _Off(f"{type(ex).__name__}: {str(ex)[:120]}")
 
 
 def main(argv):
@@ -6024,8 +6042,12 @@ def main(argv):
     for entry in summ:
         out(entry)
     CACHE_AD.finish(out)  # CACHE-ADAPTER hook: one summary line, nothing else
+    cache_fail = CACHE_AD.verify_failure()  # CACHE-ADAPTER hook: verify mode only; decided BEFORE the RESULT line
     tail = f"SKIP={cats['SKIP']} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}"
     nf = " -- not a section 11.4.40 full retest"
+    if cache_fail:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree
+        out(f"RESULT: FAIL (verdict-cache verify: {cache_fail}; {tail})")
+        return 1
     if id_changed:
         out(
             "RESULT: FAIL ({}identity changed during the run {}; {})".format(
@@ -6084,8 +6106,7 @@ def main(argv):
 
 if __name__ == "__main__":
     try:
-        _rc = main(sys.argv[1:])
-        sys.exit(CACHE_AD.fail_rc(_rc) if CACHE_AD is not None else _rc)  # CACHE-ADAPTER hook: verify mode only
+        sys.exit(main(sys.argv[1:]))
     except Fatal as e:
         err(f"run_full_suite: {e}")
         if e.code == 3:

@@ -4,7 +4,7 @@
 # changes the run's result; keys depend only on declared inputs; unknown inputs always miss; the store is a hash chain.
 # EVIDENCE CLASS  gate-logic only (section 11.4.289): the units are fake files under a mktemp root. EXIT 0 all pass, 1 any failure.
 # The module under test is read from $ADAPTER_PATH when set (the paired mutation test points it at a mutated copy).
-import importlib.util, json, os, shutil, sys, tempfile, unittest
+import fcntl, importlib.util, json, multiprocessing, os, shutil, stat, subprocess, sys, tempfile, threading, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATH = os.environ.get("ADAPTER_PATH") or os.path.join(HERE, "..", "scripts", "full_suite", "verdict_cache_adapter.py")
@@ -306,6 +306,297 @@ class Chain(Base):
         p = self.seed(); L = self.lines(p)
         d = json.loads(L[-1]); d["key"] = "f" * 64; d["verdict"] = "PASS"
         self.assert_tampered(p, L[:-1] + [json.dumps(d)])
+
+
+class KeyCompleteness(Base):
+    """Review F4: every change of an input the unit can see must move the key, or the key must be UNKNOWN."""
+    def mk(self, ins, **extra):
+        m = {"schema": 1, "units": {"tests/test_a.sh": dict({"inputs": ins}, **extra)}}
+        return self.ad(imap=m)
+
+    def key(self, ins, **extra):
+        return self.mk(ins, **extra).compute_key(self.unit("tests/test_a.sh"))
+
+    def test_symlink_target_content_change_moves_key(self):
+        os.symlink("in1.txt", os.path.join(self.root, "data", "lnk"))
+        k1 = self.key(["data/lnk"])[0]
+        self.assertIsNotNone(k1)
+        self.w("data/in1.txt", "changed")
+        self.assertNotEqual(k1, self.key(["data/lnk"])[0])
+
+    def test_symlink_to_dir_inside_declared_dir_moves_key(self):
+        os.makedirs(os.path.join(self.root, "d1")); os.makedirs(os.path.join(self.root, "d2"))
+        self.w("d1/f", "1"); self.w("d2/f", "2")
+        os.symlink("../d1", os.path.join(self.root, "data", "dl"))
+        k1 = self.key(["data/"])[0]
+        self.w("d1/f", "1b")
+        k2 = self.key(["data/"])[0]
+        self.assertNotEqual(k1, k2)
+        os.unlink(os.path.join(self.root, "data", "dl")); os.symlink("../d2", os.path.join(self.root, "data", "dl"))
+        self.assertNotEqual(k2, self.key(["data/"])[0])
+
+    def test_symlink_escaping_root_is_unknown(self):  # R1
+        os.symlink(self.tmp, os.path.join(self.root, "data", "out"))
+        k, basis = self.key(["data/"])
+        self.assertIsNone(k)
+        self.assertIn("outside the root", basis)
+
+    def test_dangling_symlink_is_unknown(self):
+        os.symlink("nowhere", os.path.join(self.root, "data", "dang"))
+        self.assertIsNone(self.key(["data/"])[0])
+
+    def test_symlink_cycle_is_unknown(self):
+        os.symlink("b", os.path.join(self.root, "data", "a")); os.symlink("a", os.path.join(self.root, "data", "b"))
+        self.assertIsNone(self.key(["data/"])[0])
+
+    def test_unreadable_subdirectory_is_unknown(self):
+        sub = os.path.join(self.root, "data", "sub"); os.makedirs(sub); self.w("data/sub/f", "x")
+        os.chmod(sub, 0)
+        try:
+            if os.access(sub, os.R_OK):
+                self.skipTest("running as a user that ignores directory modes")
+            k, basis = self.key(["data/"])
+            self.assertIsNone(k)
+            self.assertIn("unreadable", basis)
+        finally:
+            os.chmod(sub, 0o700)
+
+    def test_nonexistent_declared_input_is_unknown(self):
+        k, basis = self.key(["data/typo.txt"])
+        self.assertIsNone(k)
+        self.assertIn("missing", basis)
+
+    def test_exec_bit_moves_key_declared_and_fallback(self):
+        k1 = self.key(["data/in1.txt"])[0]
+        f1 = self.ad().compute_key(self.unit("tests/test_b.sh"))[0]
+        os.chmod(os.path.join(self.root, "data", "in1.txt"), 0o755)
+        os.chmod(os.path.join(self.root, "other.txt"), 0o755)
+        self.assertNotEqual(k1, self.key(["data/in1.txt"])[0])
+        self.assertNotEqual(f1, self.ad().compute_key(self.unit("tests/test_b.sh"))[0])
+
+    def test_empty_directory_added_moves_key(self):
+        k1 = self.key(["data/"])[0]
+        os.makedirs(os.path.join(self.root, "data", "emptydir"))
+        self.assertNotEqual(k1, self.key(["data/"])[0])
+
+    def test_mutants_given_as_string_is_unknown(self):
+        k, basis = self.key(["data/"], mutants="other.txt")
+        self.assertIsNone(k)
+
+    def test_script_symlink_target_change_moves_key(self):
+        self.w("tests/real.sh", "#!/bin/sh\nexit 0\n")
+        os.symlink("real.sh", os.path.join(self.root, "tests", "link.sh"))
+        a = self.mk(["data/"])
+        k1 = a.compute_key(self.unit("tests/link.sh"))[0]
+        self.assertIsNotNone(k1)
+        self.w("tests/real.sh", "#!/bin/sh\nexit 1\n")
+        self.assertNotEqual(k1, a.compute_key(self.unit("tests/link.sh"))[0])
+
+    def test_args_are_part_of_the_key(self):  # R3
+        u1, u2 = self.unit("tests/test_a.sh"), dict(self.unit("tests/test_a.sh"), args=["--x"])
+        a = self.ad()
+        self.assertNotEqual(a.compute_key(u1)[0], a.compute_key(u2)[0])
+
+    def test_unit_id_is_part_of_the_key(self):  # R4
+        u1, u2 = self.unit("tests/test_a.sh"), dict(self.unit("tests/test_a.sh"), id="other-id")
+        a = self.ad()
+        self.assertNotEqual(a.compute_key(u1)[0], a.compute_key(u2)[0])
+
+    def test_untracked_file_moves_a_fallback_key_in_a_git_root(self):  # R2
+        subprocess.run(["git", "init", "-q", self.root], check=True)
+        subprocess.run(["git", "-C", self.root, "add", "-A"], check=True)
+        subprocess.run(["git", "-C", self.root, "-c", "user.email=a@b", "-c", "user.name=t", "commit", "-qm", "i"], check=True)
+        a = self.ad()
+        k1 = a.compute_key(self.unit("tests/test_b.sh"))[0]
+        self.w("untracked_new.txt", "u")
+        self.assertNotEqual(k1, self.ad().compute_key(self.unit("tests/test_b.sh"))[0])
+
+    def test_unreadable_map_file_makes_every_unit_unknown(self):  # R7
+        os.makedirs(os.path.join(self.root, "config"))
+        self.w("config/gate_inputs_map.json", "{not json")
+        a = A.make_adapter("shadow", self.root, self.cache, self.out, tool_version_fn=tv)
+        k, basis = a.compute_key(self.unit("tests/test_b.sh"))
+        self.assertIsNone(k)
+        self.assertIn("map-unreadable", basis)
+
+    def test_key_is_taken_before_the_unit_runs(self):  # R8
+        a = self.ad()
+        u = self.unit("tests/test_a.sh")
+        before = a.compute_key(u)[0]
+        a.before_unit(u)
+        self.w("data/in1.txt", "the unit changed its own input")
+        a.after_unit(u, "PASS", "", "s")
+        self.assertEqual(a.store.latest[before]["key"], before)
+        self.assertIn(before, a.store.latest)
+
+
+def _appender(args):
+    cache, n, tag = args
+    st = None
+    for i in range(n):
+        st = A.Store(cache)  # a fresh view each time: the other processes appended meanwhile
+        st.append(f"{tag}-{i:03d}".ljust(64, "0"), f"u{tag}{i}", "PASS", "s", "r")
+    return True
+
+
+class Robustness(Base):
+    def rd(self, n):
+        with open(os.path.join(self.cache, n)) as fh:
+            return fh.read()
+
+    def wr(self, n, text):
+        with open(os.path.join(self.cache, n), "w") as fh:
+            fh.write(text)
+
+    def test_concurrent_processes_keep_one_valid_chain(self):  # R5: no file lock => interleaved appends break the chain
+        procs = [multiprocessing.Process(target=_appender, args=((self.cache, 15, t),)) for t in "abcd"]
+        for p in procs: p.start()
+        for p in procs: p.join(120)
+        ok, why = A.verify_chain(self.cache)
+        self.assertTrue(ok, why)
+        self.assertEqual(len(A._read_chain(self.cache)[0]), 60)
+
+    def test_interrupted_append_is_recoverable_not_tampered(self):  # F3
+        st = A.Store(self.cache)
+        st.append("a" * 64, "u1", "PASS", "s", "r")
+        head = self.rd("chain.head")
+        st.append("b" * 64, "u2", "PASS", "s", "r")
+        self.wr("chain.head", head)  # the stop landed between the chain append and the head replace
+        ok, why = A.verify_chain(self.cache)
+        self.assertTrue(ok, why)
+        a = self.ad("verify"); self.run_unit(a, "tests/test_a.sh")
+        self.assertIsNone(a.verify_failure())
+        self.assertTrue(a.store.ok)
+        a.store.append("c" * 64, "u3", "PASS", "s", "r")  # the next writer repairs the head
+        self.assertTrue(A.verify_chain(self.cache)[0])
+        self.assertEqual(len(A._read_chain(self.cache)[0]), 4 if a.store.latest.get(a.compute_key(self.unit("tests/test_a.sh"))[0]) else 3)
+
+    def test_two_entries_past_the_head_is_still_tampering(self):
+        st = A.Store(self.cache)
+        for k in "abc":
+            st.append(k * 64, "u", "PASS", "s", "r")
+        hp = os.path.join(self.cache, "chain.head")
+        L = self.rd("chain.jsonl").splitlines()
+        self.wr("chain.head", "1 " + json.loads(L[0])["hash"] + "\n")
+        self.assertFalse(A.verify_chain(self.cache)[0])
+
+    def test_unterminated_last_line_is_in_flight_not_tampering(self):
+        st = A.Store(self.cache)
+        st.append("a" * 64, "u1", "PASS", "s", "r")
+        with open(os.path.join(self.cache, "chain.jsonl"), "a") as fh:
+            fh.write('{"seq": 2, "prev": "x"')  # a writer is mid-write
+        self.assertTrue(A.verify_chain(self.cache)[0])
+        st2 = A.Store(self.cache)
+        self.assertTrue(st2.append("b" * 64, "u2", "PASS", "s", "r"))  # the writer under the lock cuts the torn tail
+        self.assertTrue(A.verify_chain(self.cache)[0])
+        self.assertEqual(len(A._read_chain(self.cache)[0]), 2)
+
+    def test_unlocked_readers_never_see_a_false_tamper(self):  # F3
+        stop = []
+        bad = []
+        def writer():
+            st = A.Store(self.cache)
+            for i in range(60):
+                st.append(f"w{i:03d}".ljust(64, "0"), "u", "PASS", "s", "r")
+            stop.append(1)
+        t = threading.Thread(target=writer); t.start()
+        while not stop:
+            ok, why = A.verify_chain(self.cache)
+            if not ok:
+                bad.append(why)
+        t.join()
+        self.assertEqual(bad, [])
+
+    def test_agreeing_rerun_does_not_grow_the_store(self):  # F5
+        for _ in range(3):
+            a = self.ad(); self.run_unit(a, "tests/test_a.sh")
+        self.assertEqual(len(A._read_chain(self.cache)[0]), 1)
+        a = self.ad(); self.run_unit(a, "tests/test_a.sh", "FAIL")  # a changed verdict for the same key IS recorded... but a verify disagreement is not
+        self.assertEqual(len(A._read_chain(self.cache)[0]), 1)
+
+    def test_append_does_not_reread_the_chain(self):  # F5: O(1) append
+        st = A.Store(self.cache)
+        st.append("a" * 64, "u", "PASS", "s", "r")
+        calls = []
+        orig = A._read_chain
+        A._read_chain = lambda d: (calls.append(1), orig(d))[1]
+        try:
+            for i in range(20):
+                st.append(f"n{i:03d}".ljust(64, "0"), "u", "PASS", "s", "r")
+        finally:
+            A._read_chain = orig
+        self.assertEqual(calls, [])
+        self.assertTrue(A.verify_chain(self.cache)[0])
+
+    # ---- F2: shadow never aborts, hangs or changes a run
+    def test_unreadable_chain_file_is_a_recorded_fault_not_a_traceback(self):
+        os.makedirs(self.cache)
+        os.makedirs(os.path.join(self.cache, "chain.jsonl"))  # a directory where the chain should be
+        a = self.ad("shadow"); self.run_unit(a, "tests/test_a.sh")
+        self.assertFalse(a.store.ok)
+        self.assertEqual(a.fail_rc(0), 0)
+        v = self.ad("verify"); self.run_unit(v, "tests/test_a.sh")
+        self.assertEqual(v.fail_rc(0), 1)
+
+    def test_unwritable_report_never_raises_and_fails_only_verify(self):
+        os.makedirs(os.path.join(self.out, "cache_adapter.jsonl"))
+        for mode, want in (("shadow", 0), ("verify", 1)):
+            a = self.ad(mode); self.run_unit(a, "tests/test_a.sh")
+            lines = []
+            a.finish(lines.append)
+            self.assertTrue(lines)
+            self.assertEqual(a.fail_rc(0), want)
+
+    def test_unwritable_store_dir_is_a_recorded_fault_not_an_exception(self):
+        os.makedirs(self.cache)
+        a = self.ad("shadow")
+        os.chmod(self.cache, 0o500)  # the store directory becomes read-only after the adapter was built
+        try:
+            if os.access(self.cache, os.W_OK):
+                self.skipTest("directory permissions are not enforced for this user")
+            self.run_unit(a, "tests/test_a.sh")  # must not raise
+            self.assertTrue(a.store.fault)
+            self.assertEqual(a.fail_rc(0), 0)
+            v = self.ad("verify"); self.run_unit(v, "tests/test_a.sh")
+            self.assertEqual(v.fail_rc(0), 1)
+        finally:
+            os.chmod(self.cache, 0o700)
+
+    def test_held_lock_times_out_with_a_recorded_fault(self):
+        os.makedirs(self.cache)
+        fd = os.open(os.path.join(self.cache, "chain.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        try:
+            os.environ["HELIX_CACHE_LOCK_TIMEOUT_S"] = "0.5"
+            a = self.ad("shadow"); t0 = time.time(); self.run_unit(a, "tests/test_a.sh")
+            self.assertLess(time.time() - t0, 5)
+            self.assertIn("lock timeout", a.store.fault or "")
+            self.assertEqual(a.fail_rc(0), 0)
+            v = self.ad("verify"); self.run_unit(v, "tests/test_a.sh")
+            self.assertEqual(v.fail_rc(0), 1)
+        finally:
+            os.environ.pop("HELIX_CACHE_LOCK_TIMEOUT_S", None)
+            os.close(fd)
+
+    def test_verify_failure_is_decided_before_any_result_line(self):  # F1: verify_failure() is what the engine prints in RESULT
+        self.run_unit(self.ad("verify"), "tests/test_a.sh", "PASS")
+        a = self.ad("verify"); self.run_unit(a, "tests/test_a.sh", "FAIL")
+        self.assertIn("differ", a.verify_failure())
+        self.assertIsNone(self.ad("shadow").verify_failure())
+
+    def test_constructor_fault_gives_a_null_adapter_that_says_why(self):
+        bad = A.make_adapter("verify", self.root, self.cache, self.out, tool_version_fn=tv)
+        self.assertTrue(bad.enabled)
+        orig = A.CacheAdapter.__init__
+        def boom(*a, **k): raise RuntimeError("ctor")
+        A.CacheAdapter.__init__ = boom
+        try:
+            sh = A.make_adapter("shadow", self.root, self.cache, self.out)
+            vf = A.make_adapter("verify", self.root, self.cache, self.out)
+        finally:
+            A.CacheAdapter.__init__ = orig
+        self.assertIsNone(sh.verify_failure())
+        self.assertIn("unavailable", vf.verify_failure())
 
 
 if __name__ == "__main__":

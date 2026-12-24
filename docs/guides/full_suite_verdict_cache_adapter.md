@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T00:00:00Z |
+| Last modified | 2026-12-24T15:00:07Z |
 | Status | draft; independent review owed (section 11.4.142); Roadmap-Item CON-PENDING-CACHE-ADAPTER |
 | Module | `scripts/full_suite/verdict_cache_adapter.py` |
 | Hook | `scripts/full_suite/run_full_suite.py` (marked `CACHE-ADAPTER hook`) |
@@ -43,7 +43,8 @@ every result is the fresh one, and the RESULT line and exit status are the ones 
 | `--cache verify` | As shadow, and on a would-hit compares the fresh result with the cached one. | Yes: exit 1 on a disagreement, on a tampered store, or on an adapter error |
 
 `--cache-dir DIR` sets the store (default `$HELIX_FULL_SUITE_CACHE_DIR`, else `${XDG_CACHE_HOME:-~/.cache}/helix/full_suite/verdict_cache`).
-The store is never inside the repository, so it cannot trip the "tree changed during the run" check.
+The store must lie outside the repository: a directory inside (or containing) the root is refused with exit 2 before any unit runs, because
+a store inside the tree would change the tree under test.
 
 A fresh result of SKIP, ERROR, TIMEOUT or another non-PASS/FAIL class on a would-hit is recorded as `agree: null` (incomparable), not as a
 disagreement, and is never stored (VC-003).
@@ -52,7 +53,9 @@ disagreement, and is never stored (VC-003).
 
 `sha256` over (unit script bytes, unit id and arguments, the declared inputs as (path, sha256), tool identity, mutant set), by
 `verdict_cache.compute_key`. A directory input is hashed as its recursive listing (names and contents), so a new or renamed file changes the
-key. Tool identity is the resolved executable's real path and content hash, not a `--version` string (dash has none).
+key. File content includes the exec bit; a symlink contributes its text and the content of its target (which must lie inside the root);
+a missing or unreadable input, a dangling or escaping or cyclic link, and an unreadable subdirectory make the key UNKNOWN. Git history
+(HEAD) and non-runner tools a unit calls are not part of the key. Tool identity is the resolved executable's real path and content hash, not a `--version` string (dash has none).
 
 | Situation | Basis | Result |
 | --- | --- | --- |
@@ -74,9 +77,16 @@ malformed file makes every unit unknown.
 
 `<cache dir>/chain.jsonl` is append-only: one JSON entry per line with `seq`, `prev`, `key`, `unit`, `verdict`, `log_sha256`, `run_id` and
 `hash = sha256(prev + canonical body)`. `chain.head` holds the last `seq hash`. Verification (`verify_chain`) detects a modified entry, a
-deleted or reordered entry, a forged or garbage line, and a truncated tail. A store that fails verification answers **no** lookups, is
+deleted or reordered entry, a forged or garbage line, and a truncated tail. A stop between the chain append and the head replace is a *recoverable partial write* (one valid linked entry past the head): readers accept
+it and the next writer repairs the head; unlocked readers re-read a few times so a concurrent append is never reported as tampering. A
+store that fails verification answers **no** lookups, is
 reported (`store=TAMPERED: ...`) and fails a `verify` run; a `shadow` run records it and carries on. A disagreement does not overwrite the
-cached entry (the evidence stays). Appends take an exclusive file lock, so concurrent runs and the worker-pool branch do not interleave.
+cached entry (the evidence stays). Appends take an exclusive file lock with a bounded wait (`HELIX_CACHE_LOCK_TIMEOUT_S`, default 10 s); a timeout is a recorded fault
+(`store-write-fault=...`), never a hang. A key whose latest entry already holds the same verdict is not appended again, so agreeing
+re-runs do not grow the store, and an append is O(1). Deleting BOTH `chain.jsonl` and `chain.head` reads as an empty, valid store.
+A `shadow` run never changes the result or the exit status whatever happens in the adapter (unreadable store, unwritable report,
+held lock, adapter that fails to load); a `verify` run turns each of these into `RESULT: FAIL` and exit 1 *before* the RESULT line is printed,
+so the line and the status always agree (and `release_all --record-retest-evidence` cannot record it as a pass).
 
 ## Reading the output
 
@@ -92,12 +102,18 @@ future `use` mode would have produced a wrong PASS. Such a unit must be declared
 
 ## Where the hook sits (merge point)
 
-Six small additions in `run_full_suite.py`, all tagged `CACHE-ADAPTER hook`: the `--cache` and `--cache-dir` option branches in `main`; the
-`load_cache_adapter` function and the `CACHE_AD` global above `main`; one `CACHE_AD.before_unit(u)` just before `run_unit(...)`; one
-`CACHE_AD.after_unit(...)` just after the `emit(...)` of that unit; one `CACHE_AD.finish(out)` after the summary lines; and the exit in the
-`__main__` block. The worker-pool branch (`task/v74-parallel-retest`) rewrites the unit loop (`for n, u in enumerate(units, 1)` and the
-`run_unit` call): the two `before_unit` / `after_unit` lines move with the call and the `emit`; the adapter is thread-safe (one lock per
-store and per report) and keys by unit id.
+Tagged `CACHE-ADAPTER hook` in `run_full_suite.py`: the `--cache` / `--cache-dir` option branches in `main`; `load_cache_adapter` and the
+`CACHE_AD` global above `main`; one `CACHE_AD.before_unit(u)` just before `run_unit(...)`; one `CACHE_AD.after_unit(...)` just after the
+`emit(...)` of that unit; `CACHE_AD.finish(out)` and the `verify_failure()` check (which prints `RESULT: FAIL (verdict-cache verify: ...)`
+and returns 1) between the summary and the RESULT line.
+
+**With the worker-pool PR (#136, `task/v74-parallel-retest`).** Units there run in *forked* pool workers (no threads); only the parent
+process emits results. The two unit hooks therefore go in the parent: `before_unit(u)` at the top of its `start_unit(k)` (before
+`pool.start(...)`), and `after_unit(...)` in its `commit(k)` straight after `emit(...)` in the `kind == "run"` branch. They must **not** go
+into `pool_child` (the forked child's memory, including the adapter's pending table, is lost when it exits). The adapter keeps all state
+in the parent, so no cross-process state is needed. Consequence of parallel starts: a unit's key is taken when it is *started*, while
+sibling units may still be running and changing the tree; a unit that reads another unit's output is therefore a would-hit candidate
+that `verify` is expected to expose as a disagreement. Trial merge result: see the pull request description.
 
 ## What is not verified
 

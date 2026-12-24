@@ -50,23 +50,66 @@ grep -q 'no verdict was reused' "$T/s2.txt" && ok "summary states that nothing w
 
 # the unit whose result depends on a file the key cannot see: flag appears => same key, different fresh result
 : > "$FLAG"
+go off2 off2; OFF2_RC=$RC; OFF2_RES=$RESULT
+case "$OFF2_RES" in "RESULT: PASS"*) ok "control: with the flag present a plain run passes ($OFF2_RC)";; *) ko "control run should pass: $OFF2_RES";; esac
 go sh3 sh3 --cache shadow --cache-dir "$CD"
 grep -q 'disagreements=1' "$T/sh3.txt" && ok "shadow: the disagreement is recorded" || ko "shadow did not record the disagreement"
-go off2 off2; [ "$RC" = "$(go sh4 sh4 --cache shadow --cache-dir "$CD"; echo $RC)" ] && ok "shadow: exit status unchanged by the disagreement" || ko "shadow changed the exit status on a disagreement"
+[ "$RC" = "$OFF2_RC" ] && [ "$RESULT" = "$OFF2_RES" ] && ok "shadow: exit status and RESULT line unchanged by the disagreement" || ko "shadow changed the result on a disagreement ($RC / $RESULT)"
 go v1 v1 --cache verify --cache-dir "$CD"
 [ "$RC" = 1 ] && grep -q 'disagreements=1' "$T/v1.txt" && ok "verify: a would-hit with a different fresh result fails the run (exit 1)" || ko "verify did not fail on the disagreement (rc $RC)"
+case "$RESULT" in "RESULT: FAIL (verdict-cache verify:"*) ok "verify: the RESULT line says FAIL, agreeing with the exit status (review F1)";; *) ko "verify RESULT line disagrees with exit 1: $RESULT";; esac
+[ "$(grep -c '^RESULT: PASS' "$T/v1.txt")" = 0 ] && ok "verify: no PASS RESULT line is printed" || ko "verify printed a PASS RESULT line"
 rm -f "$FLAG"
 
-# tamper: flip the first stored verdict
+# review F2: a cache dir inside the repository would change the tree under test: refused before any unit runs
+for d in "$R/cachedir"; do
+  runner --out "$T/in1" --cache shadow --cache-dir "$d" --allow-topology-gaps >"$T/in1.txt" 2>&1; IRC=$?
+  [ "$IRC" = 2 ] && [ ! -s "$T/in1/results.jsonl" ] && grep -q 'outside the repository' "$T/in1.txt" && ok "cache dir inside the root: exit 2, no unit ran" || ko "in-root cache dir (rc $IRC)"
+done
+env -i PATH=/usr/bin:/bin HOME="$T" HELIX_FULL_SUITE_CACHE_DIR="$R/envdir" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$R" --out "$T/in2" --cache verify --allow-topology-gaps >"$T/in2.txt" 2>&1; [ $? = 2 ] && ok "HELIX_FULL_SUITE_CACHE_DIR inside the root: exit 2" || ko "env cache dir inside the root"
+# an unreadable chain (a directory where chain.jsonl belongs): shadow is unchanged, no traceback; verify fails with a FAIL line
+CD2=$T/cache2; mkdir -p "$CD2/chain.jsonl"
+go off3 off3; O3=$RC; O3R=$RESULT
+go sh6 sh6 --cache shadow --cache-dir "$CD2"
+[ "$RC" = "$O3" ] && [ "$RESULT" = "$O3R" ] && ! grep -q Traceback "$T/sh6.txt" && ok "shadow: unreadable store: result unchanged, no traceback" || ko "shadow with an unreadable store (rc $RC)"
+go v3 v3 --cache verify --cache-dir "$CD2"
+[ "$RC" = 1 ] && ! grep -q Traceback "$T/v3.txt" && ok "verify: unreadable store fails the run, no traceback" || ko "verify with an unreadable store (rc $RC)"
+# an unwritable report: a directory where cache_adapter.jsonl belongs
+mkdir -p "$T/ur/cache_adapter.jsonl"
+go sh7 ur --cache shadow --cache-dir "$T/cache3"
+[ "$RC" = "$O3" ] && ! grep -q Traceback "$T/ur.txt" && ok "shadow: unwritable report: result unchanged, no traceback" || ko "shadow with an unwritable report (rc $RC)"
+# another process holding chain.lock: bounded wait, result unchanged
+mkdir -p "$T/cache4"
+python3 -I - "$T/cache4/chain.lock" <<'PY' &
+import fcntl, os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600); fcntl.flock(fd, fcntl.LOCK_EX); time.sleep(40)
+PY
+HOLD=$!; sleep 1
+HELIX_CACHE_LOCK_TIMEOUT_S=1 go sh8 sh8 --cache shadow --cache-dir "$T/cache4"
+kill "$HOLD" 2>/dev/null; wait "$HOLD" 2>/dev/null
+[ "$RC" = "$O3" ] && grep -q 'store-write-fault=lock timeout' "$T/sh8.txt" && ok "shadow: a held chain.lock times out, is reported, and changes nothing" || ko "shadow with a held lock (rc $RC)"
+
+# an adapter module that cannot even be loaded (a copy of the engine whose adapter raises on import): shadow is unchanged, verify fails
+E2=$T/eng2; mkdir -p "$E2/scripts"
+cp "$ENG/scripts/run_full_suite.sh" "$E2/scripts/"; cp -r "$ENG/scripts/full_suite" "$E2/scripts/full_suite"; cp -r "$ENG/scripts/lib" "$E2/scripts/lib"
+[ -d "$ENG/scripts/fastcycle" ] && cp -r "$ENG/scripts/fastcycle" "$E2/scripts/fastcycle"
+printf 'raise RuntimeError("broken adapter")\n' > "$E2/scripts/full_suite/verdict_cache_adapter.py"
+env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$E2/scripts/run_full_suite.sh" --root "$R" --out "$T/bk1" --allow-topology-gaps --cache shadow --cache-dir "$T/cache5" >"$T/bk1.txt" 2>&1; BRC=$?
+BRES=$(grep '^RESULT:' "$T/bk1.txt" | sed 's/head=.*//')
+[ "$BRC" = "$O3" ] && [ "$BRES" = "$O3R" ] && ! grep -q Traceback "$T/bk1.txt" && grep -q 'adapter unavailable' "$T/bk1.txt" && ok "shadow: an adapter that cannot load is reported and changes nothing" || ko "shadow with a broken adapter (rc $BRC)"
+env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$E2/scripts/run_full_suite.sh" --root "$R" --out "$T/bk2" --allow-topology-gaps --cache verify --cache-dir "$T/cache5" >"$T/bk2.txt" 2>&1; BRC=$?
+[ "$BRC" = 1 ] && grep -q '^RESULT: FAIL (verdict-cache verify: adapter unavailable' "$T/bk2.txt" && ok "verify: an adapter that cannot load fails the run, RESULT says FAIL" || ko "verify with a broken adapter (rc $BRC)"
+
+# tamper: flip the first stored verdict (flag absent again, so the fresh results equal off's)
 python3 - "$CD/chain.jsonl" <<'PY'
 import sys,json
 p=sys.argv[1]; L=open(p).read().splitlines(); d=json.loads(L[0]); d["verdict"]="PASS" if d["verdict"]=="FAIL" else "FAIL"
 L[0]=json.dumps(d,sort_keys=True); open(p,"w").write("\n".join(L)+"\n")
 PY
 go sh5 sh5 --cache shadow --cache-dir "$CD"
-[ "$RC" = "$OFF_RC" ] && grep -q 'store=TAMPERED' "$T/sh5.txt" && ok "shadow: tampered store reported, exit status unchanged" || ko "shadow with a tampered store (rc $RC)"
+[ "$RC" = "$O3" ] && [ "$RESULT" = "$O3R" ] && grep -q 'store=TAMPERED' "$T/sh5.txt" && ok "shadow: tampered store reported, exit status and RESULT unchanged" || ko "shadow with a tampered store (rc $RC)"
 go v2 v2 --cache verify --cache-dir "$CD"
-[ "$RC" = 1 ] && grep -q 'store=TAMPERED' "$T/v2.txt" && ok "verify: a tampered store fails the run" || ko "verify with a tampered store (rc $RC)"
+[ "$RC" = 1 ] && grep -q 'store=TAMPERED' "$T/v2.txt" && case "$RESULT" in "RESULT: FAIL (verdict-cache verify:"*) true;; *) false;; esac && ok "verify: a tampered store fails the run, RESULT says FAIL" || ko "verify with a tampered store (rc $RC; $RESULT)"
 
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ]

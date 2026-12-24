@@ -4,9 +4,9 @@ verdict-cache key formula (scripts/fastcycle/gates/verdict_cache.py, VC-001).  C
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T00:00:00Z |
+| Last modified | 2026-12-24T15:01:35Z |
 | Status | draft; independent review owed (section 11.4.142) |
 | Guide | docs/guides/full_suite_verdict_cache_adapter.md |
 | Tests | tests/test_verdict_cache_adapter.py, tests/test_verdict_cache_adapter_mutation.sh, tests/test_run_full_suite_cache_adapter.sh |
@@ -31,11 +31,12 @@ come from, in order:
 
 STORE: <cache dir>/chain.jsonl, one JSON entry per line, entry.hash = sha256(prev_hash + canonical body); <cache dir>/chain.head
 holds the last "<seq> <hash>".  Deletion, reordering, modification, a forged line and tail truncation are all detected
-(verify_chain).  Only PASS and FAIL are stored (VC-003).  Honest limit: the head file sits beside the chain, so an actor who
-rewrites BOTH consistently is not caught by this layer (section 11.4.268 anchors that to a separate append-only location; owed).
+(verify_chain); a stop between the chain append and the head replace is a recoverable partial write (one valid linked entry past
+the head), not tampering.  Only PASS and FAIL are stored (VC-003).  Honest limit: the head file sits beside the chain, so an actor who
+rewrites BOTH consistently (or deletes both files: an empty store) is not caught by this layer (section 11.4.268 anchors that to a separate append-only location; owed).
 
 HOOK: the engine loads this module by path (it runs with `python3 -I`, so no sys.path import) and calls make_adapter(),
-before_unit(), after_unit(), finish() and fail_rc().  Every call is guarded: in shadow mode an adapter fault is recorded and
+before_unit(), after_unit(), finish() and verify_failure() (decided before the RESULT line).  Every call is guarded: in shadow mode an adapter fault is recorded and
 never propagates.
 """
 import hashlib
@@ -45,6 +46,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 try:
     import fcntl
@@ -65,6 +67,10 @@ def _load_verdict_cache():
     return m
 
 
+class Unknown(Exception):
+    """An input whose content cannot be fully and safely read: the unit's key is UNKNOWN (always a miss)."""
+
+
 def _sha_file(p):
     h = hashlib.sha256()
     with open(p, "rb") as fh:
@@ -73,22 +79,52 @@ def _sha_file(p):
     return h.hexdigest()
 
 
-def _sha_path(p):
-    """Digest of a file, a symlink (its target text) or a directory (recursive, names included)."""
-    if os.path.islink(p):
-        return "L:" + hashlib.sha256(os.readlink(p).encode("utf-8", "surrogateescape")).hexdigest()
-    if os.path.isdir(p):
+def _inside_root(real, root):
+    try:
+        return os.path.commonpath([real, root]) == root
+    except ValueError:
+        return False
+
+
+def digest(p, root, follow=True, _seen=None):
+    """Digest of a file (content + exec bit), a directory (recursive: names, kinds, modes, contents; an empty directory is
+    visible) or a symlink (its text AND, when follow, the content of its target, which must lie inside root).
+    Raises Unknown for anything unreadable, dangling, escaping root, cyclic or not a plain file/dir/link."""
+    try:
+        st = os.lstat(p)
+    except OSError as ex:
+        raise Unknown(f"missing or unreadable: {type(ex).__name__}")
+    import stat as _st
+
+    if _st.S_ISLNK(st.st_mode):
+        txt = os.readlink(p)
+        if not follow:
+            return "L:" + hashlib.sha256(txt.encode("utf-8", "surrogateescape")).hexdigest()
+        real = os.path.realpath(p)
+        if not _inside_root(real, root):
+            raise Unknown("symlink target outside the root")
+        seen = set(_seen or ())
+        if real in seen:
+            raise Unknown("symlink cycle")
+        seen.add(real)
+        return "L:" + hashlib.sha256(txt.encode("utf-8", "surrogateescape")).hexdigest() + ">" + digest(real, root, follow, seen)
+    if _st.S_ISDIR(st.st_mode):
+        try:
+            names = sorted(os.listdir(p))
+        except OSError as ex:
+            raise Unknown(f"unreadable directory: {type(ex).__name__}")
         h = hashlib.sha256()
-        for dp, dns, fns in os.walk(p):
-            dns[:] = sorted(d for d in dns if d != ".git")
-            for n in sorted(fns):
-                fp = os.path.join(dp, n)
-                h.update(os.path.relpath(fp, p).encode("utf-8", "surrogateescape") + b"\0")
-                h.update(_sha_path(fp).encode() + b"\0")
+        for n in names:
+            if n == ".git":
+                continue
+            h.update(n.encode("utf-8", "surrogateescape") + b"\0" + digest(os.path.join(p, n), root, follow, _seen).encode() + b"\0")
         return "D:" + h.hexdigest()
-    if os.path.isfile(p):
-        return "F:" + _sha_file(p)
-    return "MISSING"
+    if _st.S_ISREG(st.st_mode):
+        try:
+            return "F%o:" % (st.st_mode & 0o111) + _sha_file(p)
+        except OSError as ex:
+            raise Unknown(f"unreadable file: {type(ex).__name__}")
+    raise Unknown("not a regular file, directory or symlink")
 
 
 def _canon(body):
@@ -101,83 +137,170 @@ def _entry_hash(prev, body):
 
 # ----------------------------------------------------------------------------------------------------- store
 def _read_chain(cache_dir):
-    """-> (entries, ok, why).  entries are only trustworthy when ok."""
+    """-> (entries, ok, why, partial, size).  Read the head FIRST, then the chain: a writer appends the chain before it replaces
+    the head, so head <= chain always holds for an untampered store and an unlocked reader never sees a false break.
+    Exactly one valid, correctly linked entry past the head is an INTERRUPTED APPEND (partial): ok, repaired by the next writer.
+    A final line without its newline is a write in flight (or torn by a crash): ignored."""
     p = os.path.join(cache_dir, "chain.jsonl")
     hp = os.path.join(cache_dir, "chain.head")
-    entries, prev = [], GENESIS
+    head = None
+    if os.path.exists(hp):
+        try:
+            with open(hp) as hf:
+                seq, hh = hf.read().split()
+            head = (int(seq), hh)
+        except Exception as ex:  # noqa: BLE001
+            return [], False, f"chain.head unreadable ({type(ex).__name__})", False, 0
+    entries, prev, size = [], GENESIS, 0
     if os.path.exists(p):
-        with open(p, "r", encoding="utf-8", errors="surrogateescape") as fh:
-            lines = fh.read().splitlines()
+        try:
+            with open(p, "rb") as fh:
+                raw = fh.read()
+        except OSError as ex:
+            return [], False, f"chain.jsonl unreadable ({type(ex).__name__})", False, 0
+        cut = raw.rfind(b"\n") + 1  # bytes up to the last complete line
+        size = cut
+        lines = raw[:cut].decode("utf-8", "surrogateescape").splitlines()
         for i, line in enumerate(lines, 1):
             try:
                 e = json.loads(line)
                 h = e.pop("hash")
                 if e.get("prev") != prev or e.get("seq") != i or _entry_hash(prev, e) != h:
-                    return entries, False, f"entry {i}: chain break (modified, deleted, reordered or forged)"
+                    return entries, False, f"entry {i}: chain break (modified, deleted, reordered or forged)", False, size
             except Exception as ex:  # noqa: BLE001 -- any parse fault is tamper evidence
-                return entries, False, f"entry {i}: unreadable ({type(ex).__name__})"
+                return entries, False, f"entry {i}: unreadable ({type(ex).__name__})", False, size
             e["hash"] = h
             entries.append(e)
             prev = h
-    if os.path.exists(hp):
-        try:
-            with open(hp) as hf:
-                seq, h = hf.read().split()
-            if int(seq) != len(entries) or h != prev:
-                return entries, False, f"head says {seq} entries, chain holds {len(entries)} (tail truncated or head forged)"
-        except Exception as ex:  # noqa: BLE001
-            return entries, False, f"chain.head unreadable ({type(ex).__name__})"
-    elif entries:
-        return entries, False, "chain.head missing while the chain is not empty"
-    return entries, True, "ok"
+    n = len(entries)
+    hseq, hh = head if head is not None else (0, GENESIS)  # no head yet = an empty store (the first append may be in flight)
+    if hseq == n and hh == prev:
+        return entries, True, "ok", False, size
+    if n == hseq + 1 and hseq >= 0 and (hseq == 0 or entries[hseq - 1]["hash"] == hh) and hseq <= n:
+        return entries, True, "ok (interrupted append, repaired by the next writer)", True, size
+    return entries, False, f"head says {hseq} entries, chain holds {n} (tail truncated, head forged or entries removed)", False, size
+
+
+def _read_chain_stable(cache_dir):
+    """Unlocked read for a reader that may overlap writers: a head/chain mismatch can be a writer that moved on between our two
+    reads, so it is re-read a few times; a chain-internal break is definitive at once. Only a PERSISTENT mismatch is tampering."""
+    for i in range(40):
+        r = _read_chain(cache_dir)
+        if r[1] or not r[2].startswith("head says") or i == 39:
+            return r
+        time.sleep(0.025)
+    return r
 
 
 def verify_chain(cache_dir):
-    _, ok, why = _read_chain(cache_dir)
+    try:
+        _, ok, why, _p, _s = _read_chain_stable(cache_dir)
+    except Exception as ex:  # noqa: BLE001
+        return False, f"unreadable ({type(ex).__name__})"
     return ok, why
 
 
 class Store:
-    def __init__(self, cache_dir):
+    def __init__(self, cache_dir, lock_timeout_s=10.0):
         self.dir = cache_dir
+        self.lock_timeout_s = lock_timeout_s
         self.lock = threading.Lock()
-        self.entries, self.ok, self.why = _read_chain(cache_dir)
+        self.fault = None  # a write-side fault (lock timeout, disk): recorded, never raised
+        try:
+            self.entries, self.ok, self.why, self._partial, self._size = _read_chain_stable(cache_dir)
+        except Exception as ex:  # noqa: BLE001
+            self.entries, self.ok, self.why, self._partial, self._size = [], False, f"unreadable ({type(ex).__name__})", False, 0
         self.latest = {e["key"]: e for e in self.entries}  # lookup() answers only while self.ok
+        self.tail = (len(self.entries), self.entries[-1]["hash"] if self.entries else GENESIS)
 
     def lookup(self, key):
         return self.latest.get(key) if self.ok else None
 
+    def _flock(self, fd):
+        if not fcntl:
+            return True
+        end = time.time() + self.lock_timeout_s
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return True
+            except OSError:
+                if time.time() >= end:
+                    return False
+                time.sleep(0.05)
+
     def append(self, key, unit, verdict, log_sha, run_id):
+        """True when the entry was written. Never raises: a fault is kept in self.fault. A key whose latest entry already holds
+        the same verdict is NOT appended again (bounded growth)."""
         if not self.ok:
             return False
-        with self.lock:
-            os.makedirs(self.dir, exist_ok=True)
-            lk = os.open(os.path.join(self.dir, "chain.lock"), os.O_RDWR | os.O_CREAT, 0o600)
-            try:
-                if fcntl:
-                    fcntl.flock(lk, fcntl.LOCK_EX)
-                entries, ok, why = _read_chain(self.dir)  # another process may have appended
-                if not ok:
-                    self.ok, self.why = False, why
-                    return False
-                prev = entries[-1]["hash"] if entries else GENESIS
-                body = {"seq": len(entries) + 1, "prev": prev, "key": key, "unit": unit, "verdict": verdict,
-                        "log_sha256": log_sha, "run_id": run_id}
-                body["hash"] = _entry_hash(prev, {k: v for k, v in body.items() if k != "hash"})
-                with open(os.path.join(self.dir, "chain.jsonl"), "a", encoding="utf-8") as fh:
-                    fh.write(json.dumps(body, sort_keys=True) + "\n")
-                    fh.flush()
-                    os.fsync(fh.fileno())
-                tmp = os.path.join(self.dir, "chain.head.tmp")
-                with open(tmp, "w") as fh:
-                    fh.write(f"{body['seq']} {body['hash']}\n")
-                    fh.flush()
-                    os.fsync(fh.fileno())
-                os.replace(tmp, os.path.join(self.dir, "chain.head"))
-                self.latest[key] = body
-                return True
-            finally:
-                os.close(lk)
+        cur = self.latest.get(key)
+        if cur is not None and cur["verdict"] == verdict:
+            return False
+        try:
+            with self.lock:
+                os.makedirs(self.dir, exist_ok=True)
+                lk = os.open(os.path.join(self.dir, "chain.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+                try:
+                    if not self._flock(lk):
+                        self.fault = f"lock timeout after {self.lock_timeout_s}s (another process holds chain.lock)"
+                        return False
+                    cp, hp = os.path.join(self.dir, "chain.jsonl"), os.path.join(self.dir, "chain.head")
+                    fast = False
+                    if not self._partial:
+                        try:  # O(1) path: nothing but us has touched the store since we read it
+                            if os.path.exists(hp) and os.path.exists(cp):
+                                with open(hp) as hf:
+                                    hs = hf.read().split()
+                                fast = (int(hs[0]), hs[1]) == self.tail and os.path.getsize(cp) == self._size
+                            elif not os.path.exists(hp) and not os.path.exists(cp):
+                                fast = self.tail[0] == 0
+                        except Exception:  # noqa: BLE001
+                            fast = False
+                    if not fast:
+                        entries, ok, why, partial, size = _read_chain(self.dir)
+                        if not ok:
+                            self.ok, self.why = False, why
+                            return False
+                        if os.path.exists(cp) and os.path.getsize(cp) != size:  # a torn final line of a crashed writer: we hold the lock
+                            with open(cp, "r+b") as fh:
+                                fh.truncate(size)
+                        self.entries = entries
+                        self.latest = {e["key"]: e for e in entries}
+                        self.tail = (len(entries), entries[-1]["hash"] if entries else GENESIS)
+                        self._size, self._partial = size, False
+                        if partial:  # finish the interrupted append: the head catches up with the chain
+                            self._write_head(*self.tail)
+                        cur = self.latest.get(key)
+                        if cur is not None and cur["verdict"] == verdict:
+                            return False
+                    seq, prev = self.tail
+                    body = {"seq": seq + 1, "prev": prev, "key": key, "unit": unit, "verdict": verdict,
+                            "log_sha256": log_sha, "run_id": run_id}
+                    body["hash"] = _entry_hash(prev, {k: v for k, v in body.items() if k != "hash"})
+                    line = (json.dumps(body, sort_keys=True) + "\n").encode()
+                    with open(cp, "ab") as fh:
+                        fh.write(line)
+                        fh.flush()
+                        os.fsync(fh.fileno())
+                    self._size += len(line)
+                    self._write_head(body["seq"], body["hash"])  # a stop between these two writes is a recoverable partial append
+                    self.tail = (body["seq"], body["hash"])
+                    self.latest[key] = body
+                    return True
+                finally:
+                    os.close(lk)
+        except Exception as ex:  # noqa: BLE001
+            self.fault = f"{type(ex).__name__}: {str(ex)[:120]}"
+            return False
+
+    def _write_head(self, seq, h):
+        tmp = os.path.join(self.dir, "chain.head.tmp")
+        with open(tmp, "w") as fh:
+            fh.write(f"{seq} {h}\n")
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, os.path.join(self.dir, "chain.head"))
 
 
 # ------------------------------------------------------------------------------------------------- key logic
@@ -213,7 +336,8 @@ def load_map(root):
 
 
 def repo_digest(root):
-    """Conservative whole-repository digest: every file's content and name (git's view when root is a git repo)."""
+    """Conservative whole-repository digest: every file's name, exec bit and content (git's view when root is a git repo, tracked
+    and untracked-not-ignored; symlinks by their text, not followed)."""
     h = hashlib.sha256()
     names = None
     if os.path.exists(os.path.join(root, ".git")):
@@ -231,21 +355,29 @@ def repo_digest(root):
             names += [os.path.relpath(os.path.join(dp, f), root) for f in fns]
         names.sort()
     for n in names:
-        h.update(n.encode("utf-8", "surrogateescape") + b"\0")
-        h.update(_sha_path(os.path.join(root, n)).encode() + b"\0")
+        try:
+            d = digest(os.path.join(root, n), root, follow=False)
+        except Unknown as ex:
+            d = "U:" + str(ex)  # a file git lists but that is gone or unreadable: part of the key, not a crash
+        h.update(n.encode("utf-8", "surrogateescape") + b"\0" + d.encode() + b"\0")
     return h.hexdigest()
 
 
 class CacheAdapter:
     enabled = True
 
-    def __init__(self, mode, root, cache_dir, out_dir, imap, tool_version_fn=None, run_id=""):
+    def __init__(self, mode, root, cache_dir, out_dir, imap, tool_version_fn=None, run_id="", lock_timeout_s=None):
         if mode not in ("shadow", "verify"):
             raise ValueError(f"bad cache mode {mode!r}")
         self.mode, self.root, self.out_dir = mode, os.path.realpath(root), out_dir
         self.imap = imap  # None = unreadable map
         self.tvfn = tool_version_fn or default_tool_version
-        self.store = Store(cache_dir)
+        if lock_timeout_s is None:
+            try:
+                lock_timeout_s = float(os.environ.get("HELIX_CACHE_LOCK_TIMEOUT_S", "10"))
+            except ValueError:
+                lock_timeout_s = 10.0
+        self.store = Store(cache_dir, lock_timeout_s)
         self.run_id = run_id or str(os.getpid())
         self.vc = _load_verdict_cache()
         self._tv, self._repo = {}, None
@@ -254,8 +386,12 @@ class CacheAdapter:
         self.records = []
         self.errors = 0
         self.disagree = 0
-        os.makedirs(out_dir, exist_ok=True)
+        self.write_faults = 0
         self._report = os.path.join(out_dir, "cache_adapter.jsonl")
+        try:
+            os.makedirs(out_dir, exist_ok=True)
+        except OSError:
+            self.write_faults += 1
 
     # -- key
     def _tool(self, runner):
@@ -271,28 +407,35 @@ class CacheAdapter:
             return self._repo
 
     def _inside(self, rel):
+        """The path under root for a root-relative `rel` (no absolute path, no `..` escape), else None."""
         if not isinstance(rel, str) or not rel or os.path.isabs(rel):
             return None
         n = os.path.normpath(rel)
         if n == ".." or n.startswith(".." + os.sep):
             return None
-        full = os.path.join(self.root, n)
-        if os.path.commonpath([os.path.realpath(full), self.root]) != self.root:
-            return None
-        return full
+        return os.path.join(self.root, n)
 
     def compute_key(self, u):
         """-> (key | None, basis).  None means UNKNOWN inputs: always a miss."""
+        try:
+            return self._compute_key(u)
+        except Unknown as ex:
+            return None, "unknown:" + str(ex)
+
+    def _compute_key(self, u):
         if self.imap is None:
             return None, "unknown:map-unreadable"
         script = self._inside(u["path"])
-        if script is None or not os.path.exists(script):
+        if script is None:
+            return None, "unknown:unit-script-missing"
+        try:
+            script_digest = digest(script, self.root).encode()
+        except Unknown:
             return None, "unknown:unit-script-missing"
         runner = u.get("runner", "")
         ver = self._tool(runner)
         if not ver:
             return None, "unknown:tool-version-unresolved"
-        script_digest = _sha_path(script).encode()
         ent = self.imap.get("units", {}).get(u["path"])
         mutants = []
         if ent is None:
@@ -309,23 +452,32 @@ class CacheAdapter:
                 full = self._inside(rel)
                 if full is None:
                     return None, "unknown:input-escapes-root"
-                obs.append({"path": os.path.normpath(rel), "sha256": _sha_path(full)})
-            for rel in ent.get("mutants") or []:
+                try:
+                    obs.append({"path": os.path.normpath(rel), "sha256": digest(full, self.root)})
+                except Unknown as ex:
+                    return None, "unknown:input " + str(ex)
+            ms = ent.get("mutants") or []
+            if not isinstance(ms, list):
+                return None, "unknown:mutants-not-a-list"
+            for rel in ms:
                 full = self._inside(rel)
                 if full is None:
                     return None, "unknown:mutant-escapes-root"
-                mutants.append(os.path.normpath(rel) + "=" + _sha_path(full))
+                try:
+                    mutants.append(os.path.normpath(rel) + "=" + digest(full, self.root))
+                except Unknown as ex:
+                    return None, "unknown:mutant " + str(ex)
         env = {
             "gate_id": u["id"] + "\x1e" + "\x1e".join(u.get("args") or []),
             "observed_inputs": obs,
-            "tool_versions": {runner: ver, "keyschema": "1"},
+            "tool_versions": {runner: ver, "keyschema": "2"},
             "env_allowlist": {},
             "target_fingerprint": "",
             "mutation_id": hashlib.sha256("\x1e".join(sorted(mutants)).encode()).hexdigest() if mutants else "none",
         }
         return self.vc.compute_key(env, script_digest), basis
 
-    # -- hooks (all guarded)
+    # -- hooks (all guarded: a fault is counted and recorded, never raised)
     def _guard(self, what, fn):
         try:
             return fn()
@@ -336,9 +488,12 @@ class CacheAdapter:
             return None
 
     def _write(self, rec):
-        with self._lock:
-            with open(self._report, "a", encoding="utf-8") as fh:
-                fh.write(json.dumps(rec, sort_keys=True) + "\n")
+        try:
+            with self._lock:
+                with open(self._report, "a", encoding="utf-8") as fh:
+                    fh.write(json.dumps(rec, sort_keys=True) + "\n")
+        except Exception:  # noqa: BLE001 -- an unwritable report is counted (verify fails on it), never raised
+            self.write_faults += 1
 
     def before_unit(self, u):
         def go():
@@ -365,7 +520,8 @@ class CacheAdapter:
                     with self._lock:
                         self.disagree += 1
             if key and verdict in STORED and not (hit and rec["agree"] is False):
-                if not self.store.append(key, u["id"], verdict, log_sha, self.run_id) and not self.store.ok:
+                self.store.append(key, u["id"], verdict, log_sha, self.run_id)
+                if not self.store.ok:
                     rec["note"] = "store_tampered: " + self.store.why
             with self._lock:
                 self.records.append(rec)
@@ -373,23 +529,47 @@ class CacheAdapter:
         self._guard("after_unit", go)
 
     def finish(self, out):
-        n = len(self.records)
-        hits = sum(1 for r in self.records if r["prediction"] == "would-hit")
-        unk = sum(1 for r in self.records if str(r["basis"]).startswith("unknown"))
-        line = (f"cache[{self.mode}]: units={n} would-hit={hits} would-miss={n - hits} (unknown inputs={unk}) "
-                f"disagreements={self.disagree} adapter-errors={self.errors} store={'ok' if self.store.ok else 'TAMPERED: ' + self.store.why}"
-                f" -- no verdict was reused; the results above are all fresh (section 11.4.40)")
-        self._write({"summary": line})
-        out(line)
+        try:
+            n = len(self.records)
+            hits = sum(1 for r in self.records if r["prediction"] == "would-hit")
+            unk = sum(1 for r in self.records if str(r["basis"]).startswith("unknown"))
+            line = (f"cache[{self.mode}]: units={n} would-hit={hits} would-miss={n - hits} (unknown inputs={unk}) "
+                    f"disagreements={self.disagree} adapter-errors={self.errors} report-write-faults={self.write_faults} "
+                    f"store={'ok' if self.store.ok else 'TAMPERED: ' + self.store.why}"
+                    + (f" store-write-fault={self.store.fault}" if self.store.fault else "")
+                    + " -- no verdict was reused; the results above are all fresh (section 11.4.40)")
+            self._write({"summary": line})
+            out(line)
+        except Exception as ex:  # noqa: BLE001
+            self.errors += 1
+            try:
+                out(f"cache[{self.mode}]: summary unavailable ({type(ex).__name__})")
+            except Exception:  # noqa: BLE001
+                pass
+
+    def verify_failure(self):
+        """Why a `verify` run must FAIL (decided BEFORE the RESULT line is printed), or None. Always None in shadow mode."""
+        if self.mode != "verify":
+            return None
+        why = []
+        if self.disagree:
+            why.append(f"{self.disagree} cached result(s) differ from the fresh result")
+        if not self.store.ok:
+            why.append("store tampered or unreadable: " + self.store.why)
+        if self.errors or self.write_faults or self.store.fault:
+            why.append(f"adapter fault(s): errors={self.errors} report-write-faults={self.write_faults}"
+                       + (f" store={self.store.fault}" if self.store.fault else ""))
+        return "; ".join(why) or None
 
     def fail_rc(self, rc):
-        if self.mode == "verify" and (self.disagree or self.errors or not self.store.ok):
-            return 1
-        return rc
+        return 1 if self.verify_failure() else rc
 
 
 class NullAdapter:
     enabled = False
+
+    def __init__(self, why=None, strict=False):
+        self.why, self.strict = why, strict
 
     def before_unit(self, u):
         pass
@@ -398,15 +578,24 @@ class NullAdapter:
         pass
 
     def finish(self, out):
-        return None
+        if self.why:
+            out(f"cache: adapter unavailable ({self.why}); no cache record was made")
+
+    def verify_failure(self):
+        return f"adapter unavailable: {self.why}" if self.why and self.strict else None
 
     def fail_rc(self, rc):
-        return rc
+        return 1 if self.verify_failure() else rc
 
 
 def make_adapter(mode, root, cache_dir, out_dir, tool_version_fn=None, run_id=""):
+    """off -> NullAdapter. shadow/verify -> CacheAdapter; a fault while building it gives a NullAdapter that says why (and, in
+    verify mode, fails the run) instead of an exception."""
     if mode == "off":
         return NullAdapter()
     if mode not in MODES:
         raise ValueError(f"cache mode {mode!r} is not available (off, shadow, verify)")
-    return CacheAdapter(mode, root, cache_dir, out_dir, load_map(root), tool_version_fn, run_id)
+    try:
+        return CacheAdapter(mode, root, cache_dir, out_dir, load_map(root), tool_version_fn, run_id)
+    except Exception as ex:  # noqa: BLE001
+        return NullAdapter(f"{type(ex).__name__}: {str(ex)[:120]}", strict=(mode == "verify"))
