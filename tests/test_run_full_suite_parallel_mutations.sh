@@ -52,13 +52,17 @@ mutants=(
   'PL16 a lane pattern that matches no entry row is accepted|killed|        if not any(fnmatch.fnmatchcase(e, c[0]) for e in entries):|||        if False:'
   'PL17 a worker that dies without a report is recorded PASS (review r1 RM1)|killed|"ERROR", "pool_worker_failed", "runner-pool", -1, 0|||"PASS", "", "runner-pool", 0, 0'
   'PL18 no kill_all in the identity-change branch: EQUIVALENT, the finally kill_all runs right after the loop break and ends the same workers (measured: suite passes; RM2 itself is guarded by the finally, see PL21)|survives|pool.kill_all()\n                        drop_pending(running)|||drop_pending(running)'
-  'PL19 no identity check before a unit on a started pool (RM3)|killed|                    elif started_any:|||                    elif False:'
+  'PL19 no identity check before a unit on a started pool (RM3)|killed|                    if started_any:  # before EVERY start|||                    if False:  # before EVERY start'
   'PL20 the generated-set fingerprint is dropped from the batch check (RM5)|killed|status, gen_fingerprint(root)), (st.stdout|||status, ""), (st.stdout'
   'PL21 no finally kill_all: an exception leaves workers and units (B4c)|killed|        if pool is not None:\n            pool.kill_all()  # idempotent|||        if False:\n            pool.kill_all()  # idempotent'
   'PL22 the log-overflow ERROR is dropped in the pool worker (RM8)|killed|        if overflow and not timed_out:|||        if False:'
   'PL23 the loop-start identity is not compared with the start identity (B1)|killed|if first_run is not None and (qc0 != qid0 or ident_unknown(qc0)):|||if False:'
   'PL24 a finished FAIL is not recorded on interrupt (B3)|killed|if k not in committed and k != committing and commit is not None and todo[k][0] == "run":|||if False:'
   'PL25 the unit of a dead worker is not reaped (B4a)|killed|self._reap(token, home)  # a worker that died without a report: its unit must not run on beside the next one|||pass'
+  'PL26 the held-back results are recorded in reverse order on an interrupt (review r2 RD)|killed|            for k in sorted(done_res):|||            for k in sorted(done_res, reverse=True):'
+  'PL27 a unit that ran on a moved tree is stored (the taint skip is removed) (review r2 F1)|killed|            elif kind == "run" and k in tainted:|||            elif False:'
+  'PL28 the identity is checked before a start only on an idle pool (review r2 F1)|killed|                    if started_any:  # before EVERY start|||                    if started_any and not running:  # before EVERY start'
+  'PL29 the window units are not marked tainted when the check fails (review r2 F1)|killed|            tainted.update(names)|||            pass'
   'PL0 no-op: a comment appended to the engine (must NOT be killed)|survives|def lane_of(u, table):|||def lane_of(u, table):  # no-op'
 )
 

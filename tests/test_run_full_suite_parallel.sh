@@ -332,6 +332,7 @@ K="$T/k"; mkroot "$K"
 # host-limit: test-fixture slow first unit sleeps 25 s; the runner is stopped after the second unit finished
 sut "$K" tests/a/test_k1_slow.sh 'setsid bash -c "sleep 8; echo late > '"$MARKS"'/gc_late" >/dev/null 2>&1 &' 'sleep 25' 'echo "passed=1 failed=0"'
 sut "$K" tests/a/test_k2_bad.sh "echo bad > \"$MARKS/k2_done\"" 'echo "passed=0 failed=1"' 'exit 1'
+sut "$K" tests/a/test_k3_bad.sh 'echo "passed=0 failed=1"' 'exit 1'  # a second finished result held back at the interrupt (RD)
 gen "$K"; lanes "$K" 'tests/a/*|parallel|fixture'; commit "$K" fx
 rm -f "$MARKS/k2_done" "$MARKS/gc_late"
 intr(){ # intr <sig> <group:0|1> <out>: start the runner, wait for unit 2 to finish, signal, wait for the runner to end
@@ -347,6 +348,7 @@ intr(){ # intr <sig> <group:0|1> <out>: start the runner, wait for unit 2 to fin
 }
 intr TERM 0 "$T/ok1"
 chk "B3: after SIGTERM the finished FAIL of unit 2 is recorded" "$(field "$T/ok1" tests/a/test_k2_bad.sh verdict)" "FAIL"
+chk "B3: both held-back results are recorded, in manifest order" "$(order "$T/ok1")" "test_k2_bad.sh test_k3_bad.sh"
 has "B3: the interrupted run says so" '^INTERRUPTED' "$T/ok1.log"
 chk "B3: the interrupted run is not a pass (rc != 0)" "$([ "$IRC" != 0 ] && echo nonzero || echo zero)" "nonzero"
 # host-limit: test-fixture past the 8 s the setsid grandchild sleeps
@@ -390,6 +392,50 @@ chk "B4c: the exception is not hidden (rc != 0)" "$([ "$RCX" != 0 ] && echo nonz
 # host-limit: test-fixture past the slow unit's 20 s from its start
 sleep 5
 chk "B4c: the slow unit never finished" "$([ -e "$MARKS/x1_done" ] && echo done || echo none)" "none"
+
+# ---------------------------------------------------------------- F1 (review r2): a unit that ran on a moved tree is never stored
+# N1: the tree moves while three units run side by side. Two of them pass only because of the change (the flag file).
+# The moved run ends rc 1; a rerun with the SAME --out on the restored tree must run them again (here: FAIL), never resume
+# a PASS from the moved tree and never end PASS-FULL.
+N1="$T/n1"; mkroot "$N1"
+# host-limit: test-fixture units sleep 4 to 6 s so the change at about 2.5 s lands while all three run
+sut "$N1" tests/a/test_a.sh 'sleep 6' 'echo "passed=1 failed=0"'
+sut "$N1" tests/a/test_b.sh 'sleep 5' "if [ -e \"$N1/flag\" ]; then echo 'passed=1 failed=0'; else echo 'passed=0 failed=1'; exit 1; fi"
+sut "$N1" tests/a/test_c.sh 'sleep 4' "if [ -e \"$N1/flag\" ]; then echo 'passed=1 failed=0'; else echo 'passed=0 failed=1'; exit 1; fi"
+gen "$N1"; lanes "$N1" 'tests/a/*|parallel|fixture'; commit "$N1" fx
+( sleep 2.5; touch "$N1/flag" ) &
+run "$N1" "$T/on1" --include-heavy --jobs 4
+wait
+chk "N1: the moved run ends rc 1" "$RC" "1"
+has "N1: the change is named" '^IDENTITY CHANGED' "$T/on1.log"
+chk "N1: no verdict of a unit that ran on the moved tree is stored" "$(grep -c '"verdict": "PASS"' "$T/on1/results.jsonl" 2>/dev/null || echo 0)" "0"
+rm -f "$N1/flag"
+run "$N1" "$T/on1" --include-heavy --jobs 4
+chk "N1: the rerun with the same --out is not PASS-FULL (rc 1)" "$RC" "1"
+hasnt "N1: the rerun resumes no unit of the moved run" '^\[[0-9]+/[0-9]+\] resumed' "$T/on1.log"
+has "N1: the unit that passes only on the moved tree FAILs when run again" 'FAIL.* tests/a/test_b.sh' "$T/on1.log"
+
+# START-AFTER: a unit that STARTS after the tree moved, while another unit still runs. The pool is paused by memory pressure
+# when the run begins, so the second unit waits; the change happens during the pause; the pause lifts (re-derived every
+# REDERIVE_EVERY_S) while the first unit runs; the second unit must not start on the moved tree.
+SA="$T/sa"; mkroot "$SA"; PSA="$T/psi_sa"; mkdir -p "$PSA"
+printf 'some avg10=55.00 avg60=1.00 avg300=1.00 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=1\n' > "$PSA/memory"
+cp "$CALM/io" "$PSA/io"
+# host-limit: test-fixture first unit runs 24 s so the pressure pause (re-derived every 15 s) lifts while it still runs
+sut "$SA" tests/a/test_a.sh 'sleep 24' 'echo "passed=1 failed=0"'
+sut "$SA" tests/a/test_b.sh "if [ -e \"$SA/flag\" ]; then echo 'passed=1 failed=0'; else echo 'passed=0 failed=1'; exit 1; fi"
+gen "$SA"; lanes "$SA" 'tests/a/*|parallel|fixture'; commit "$SA" fx
+( sleep 3; touch "$SA/flag"; sleep 1; cp "$CALM/memory" "$PSA/memory" ) &
+FULL_SUITE_PSI_DIR="$PSA" run "$SA" "$T/osa" --include-heavy --jobs 2
+wait
+chk "START-AFTER: the moved run ends rc 1" "$RC" "1"
+has "START-AFTER: named as a change BEFORE the second unit" '^IDENTITY CHANGED before unit .*test_b\.sh' "$T/osa.log"
+chk "START-AFTER: the unit that would start on the moved tree is not stored" "$(grep -c 'test_b.sh' "$T/osa/results.jsonl" 2>/dev/null || echo 0)" "0"
+rm -f "$SA/flag"
+FULL_SUITE_PSI_DIR="$CALM" run "$SA" "$T/osa" --include-heavy --jobs 2
+chk "START-AFTER: the rerun with the same --out is not PASS-FULL (rc 1)" "$RC" "1"
+hasnt "START-AFTER: the rerun resumes nothing from the moved run" '^\[[0-9]+/[0-9]+\] resumed' "$T/osa.log"
+chk "START-AFTER: no unit home is left behind" "$(homes)" "0"
 
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ]

@@ -6192,6 +6192,7 @@ def main(argv):
                     todo.append(("run", None))
         pool = Pool(scratch)
         win = []  # indexes that ran (or run) since the last identity check
+        tainted = set()  # indexes whose verdict must not be stored: they ran on a tree that moved (review r2 of PR 136, F1)
         next_commit = next_start = 0
         stop = False
         started_any = False  # the first unit is checked against the start identity (below); every later start is checked too
@@ -6224,6 +6225,9 @@ def main(argv):
             if q == qc0 and not ident_unknown(q):
                 return True
             names = sorted(set(win + list(where_idx)))
+            # every unit of the window ran (or is about to start) on a tree that is not the one the keys name: none of them
+            # may leave a reusable verdict behind (review r2 of PR 136, F1); the summary shows them NOT-RUN
+            tainted.update(names)
             first = units[names[0]]["id"] if names else "?"
             extra = f" (one of {len(names)} units in the window: {', '.join(units[k]['id'] for k in names[:4])})" if len(names) > 1 else ""
             gone = sorted((set(status_paths(st)) ^ set(status_paths(stat0))))[:8]
@@ -6247,6 +6251,14 @@ def main(argv):
             elif kind == "runner-absent":
                 emit(u, "SKIP", "runner_not_installed", "runner-absent", 0, 0, 0, [], None, "", "")
                 out(f"[{n}/{total}] SKIP (runner_not_installed: {u['runner']}) {u['id']}")
+            elif kind == "run" and k in tainted:
+                # this unit ran, or was started, while the tree differed from the start identity (F1): a verdict stored under
+                # the old key would be resumed by a rerun on the restored tree and could end PASS-FULL
+                try:
+                    os.unlink(tmp_log(k))
+                except OSError:
+                    pass
+                out(f"[{n}/{total}] NOT-RUN {u['id']}  (the tree changed while it ran; no verdict is stored)")
             elif kind == "run":
                 r = done_res[k]
                 logrel = ""
@@ -6329,8 +6341,12 @@ def main(argv):
                             break
                         if len(running) >= limit or pause is not None:
                             break
-                    elif started_any:
+                    if started_any:  # before EVERY start, while other units run too (review r2 of PR 136, F1)
                         if not check_identity([k], "before"):
+                            if running:  # they run on a moved tree: ended, never recorded
+                                pool.kill_all()
+                                drop_pending(running)
+                                running.clear()
                             break
                     start_unit(k)
                     started_any = True
@@ -6347,7 +6363,7 @@ def main(argv):
                 if finished:
                     clean = check_identity(sorted(running), "after")
                     if clean:
-                        win.clear()
+                        win[:] = sorted(running)  # a unit that still runs was not checked at its end: it stays in the window
                     else:
                         pool.kill_all()
                         drop_pending(running)
