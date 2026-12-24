@@ -1073,6 +1073,8 @@ tests/constitution_cmd/test_install_cli_agent_plugins_ownership.sh	sh	entry	defa
 tests/constitution_cmd/test_register.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_session_usage.sh	sh	entry	default	bash	-	auto
+tests/context/test_session_usage_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/decisions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/decisions/test_chaos_stress.sh
 tests/decisions/repo_guard.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/decisions/run_all.sh
 tests/decisions/run_all.sh	runall	entry	default	runall-members	-	auto: covers 5 heavy member(s)
@@ -1597,6 +1599,8 @@ tests/test_run_full_suite_go_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations_table.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_own_unit.sh	sh	entry	default	bash	-	auto
+tests/test_run_full_suite_parallel.sh	sh	entry	default	bash	-	auto
+tests/test_run_full_suite_parallel_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_preflight.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_topology_gaps.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_unit_timeouts.sh	sh	entry	default	bash	-	auto
