@@ -10,6 +10,17 @@
 # single-quoted printf format string (e.g. `printf '...\necho $PPID...' >"$d8/tests/$f.sh"`); the
 # embedded $VAR MUST stay literal here so the generated script's OWN shell expands it later, not this
 # script writing it out.
+# --- sigint-reset prelude begin (triage B10, review F2) ---
+# run_all.sh starts every member as a background job of a non-interactive sh, and POSIX gives such a job SIGINT ignored; an
+# ignored-on-entry signal can neither be trapped nor reset by this shell, and `set -m` below does not undo it, so the INT cases of
+# this file could never run in the full-suite shape (observed: 7 NOT ok). Re-exec once through python3 with SIGINT/SIGQUIT back to default.
+if [ -z "${FC_TRA_REEXEC:-}" ]; then
+  _ign=$(awk '/^SigIgn/{print $2}' /proc/$$/status 2>/dev/null)
+  if [ -n "$_ign" ] && [ $((0x$_ign & 6)) -ne 0 ]; then
+    FC_TRA_REEXEC=1 exec python3 -I -c 'import os,signal,sys; signal.signal(signal.SIGINT,signal.SIG_DFL); signal.signal(signal.SIGQUIT,signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' bash "$0" "$@"
+  fi
+fi
+# --- sigint-reset prelude end ---
 here=$(cd "$(dirname "$0")" && pwd)
 runner="$here/run_all.sh"
 tmp=$(mktemp -d) || exit 2

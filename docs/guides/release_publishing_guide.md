@@ -27,6 +27,8 @@
 - Push the tag to every upstream first; the release is created for an existing tag.
 - Until the tag is pushed, the installer's default `--ref` and the raw-URL snippets in the [README](../../README.md) have nothing to serve.
 
+- **Regenerate the CHANGELOG twins as the last step of the release entry.** `CHANGELOG.html` and `CHANGELOG.pdf` must not be older than `CHANGELOG.md` in git commit time, or the README Twins badge reads 6/7 (red) and the landing check `badges` fails. After the last `CHANGELOG.md` commit run `DOCS=CHANGELOG bash scripts/render/render-governance-twins.sh` and commit the two twins (the `.docx` is untracked). Every later `CHANGELOG.md` commit needs the same step. The twins use the governance template (the PDF is about 2.2 MB, up from 0.9 MB with pandoc's default template); the HTML footer names pandoc 3.10 because the script hard-codes it.
+
 ## GitHub and GitLab
 
 Use the forge CLIs: `gh release create <TAG> --notes-file <FILE>` for GitHub and `glab release create <TAG> --notes-file <FILE>` for GitLab. These two commands are standard CLI usage and were not run for this guide.

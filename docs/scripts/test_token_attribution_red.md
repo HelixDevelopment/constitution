@@ -57,7 +57,7 @@ bash scripts/fastcycle/tests/test_token_attribution_red.sh
 | `1` | Any property failed — which, in the RED state, is the expected result. |
 | `2` | Setup failure: `mktemp -d` could not create the work dir. |
 
-The suite emits no `77` and no `4`. Its `SUMMARY` line also prints `derived_default_prefix=<…>` and
+The suite emits `77` (honest SKIP, `reason=topology_unsupported`) when `sqlite3` is not on `PATH` (triage B10; the whole file needs it as the producer-independent oracle, PARTs B, C, D, E, F and H), and no `4`. Its `SUMMARY` line also prints `derived_default_prefix=<…>` and
 `derived_default_prefix_blind=<…>` — the prefix derivation and whether it went BLIND this run are reported in
 the line a human re-reads, not only in an early banner.
 

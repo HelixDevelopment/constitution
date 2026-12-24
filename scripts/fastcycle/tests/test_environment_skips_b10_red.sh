@@ -12,8 +12,8 @@
 #       failing `systemd-run` first on PATH (no hard memory cap): exit 77, reason=topology_unsupported;
 #   P1  positive controls: with a stub sqlite3 (token) or a working pass-through systemd-run (the five), the test is still
 #       running or ends with another status after 20 s -- it never takes the guard's SKIP;
-#   S1  test_run_all.sh is started by run_all.sh under bash (its first line), and a test with that first line keeps SIGINT
-#       unignored for background children under job control with no controlling terminal (dash refuses `set -m` there).
+#   S1  test_run_all.sh starts under bash, and its sigint-reset prelude (extracted from the real file) makes a member started
+#       by run_all.sh -- a background job, SIGINT ignored on entry -- keep SIGINT unignored for its own background children.
 #
 # Exit 0 = all checks passed; 1 = a check failed; 2 = setup error.
 set -u
@@ -62,10 +62,12 @@ first=$(head -n 1 "$HERE/test_run_all.sh")
 case "$first" in *bash*) ok "S1a: test_run_all.sh starts under bash ($first)" ;; *) bad "S1a: test_run_all.sh first line is '$first' (dash refuses job control without a tty)" ;; esac
 mkdir -p "$T/sh1"
 { printf '%s\n' "$first"
+  sed -n '/sigint-reset prelude begin/,/sigint-reset prelude end/p' "$HERE/test_run_all.sh"
   printf 'set -m\nsleep 4 &\np=$!\nv=$(awk '"'"'/^SigIgn/{print $2}'"'"' /proc/$p/status)\nkill "$p" 2>/dev/null\n[ $((0x$v & 2)) -eq 0 ]\n'; } > "$T/sh1/test_sigint.sh"
+grep -q 'sigint-reset prelude end' "$T/sh1/test_sigint.sh" || { bad "S1b: the prelude markers are missing from test_run_all.sh"; }
 chmod 755 "$T/sh1/test_sigint.sh"
 out=$(setsid -w sh "$HERE/run_all.sh" "$T/sh1" </dev/null 2>&1); rc=$?
-if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q '^PASS test_sigint.sh'; then ok "S1b: a test with that first line keeps SIGINT unignored for a background child without a tty"
+if [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q '^PASS test_sigint.sh'; then ok "S1b: a member started by run_all.sh (SIGINT ignored on entry) with that first line and prelude keeps SIGINT unignored for a background child"
 else bad "S1b: rc=$rc; $(printf '%s' "$out" | tail -c 200)"; fi
 
 echo "== RESULT: $PASS passed, $FAIL failed =="
