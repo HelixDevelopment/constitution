@@ -5830,6 +5830,49 @@ def known_options():
     return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))  # io: not-gov (splits an in-memory source string, reads no file)
 
 
+CACHE_AD = None  # CACHE-ADAPTER hook: set by main(); the NullAdapter when --cache is off
+
+
+def load_cache_adapter(here, mode, cache_dir, root, outdir):
+    """CACHE-ADAPTER hook (CON-PENDING-CACHE-ADAPTER). Loads scripts/full_suite/verdict_cache_adapter.py BY PATH (this
+    engine runs with python3 -I, so no sys.path import). Mode off never imports it; any fault in loading it is a recorded
+    "adapter unavailable" (fails only a verify run), never a traceback. Logic and docs: that module."""
+
+    class _Off:
+        def __init__(self, why=None):
+            self.why = why
+
+        def before_unit(self, u): pass
+        def after_unit(self, u, v, r, s): pass
+        def abandon(self, u): pass
+        def seal(self, clean): pass
+
+        def finish(self, o):
+            if self.why:
+                o(f"cache: adapter unavailable ({self.why}); no cache record was made")
+
+        def verify_failure(self):
+            return f"adapter unavailable: {self.why}" if self.why and mode == "verify" else None
+
+    if mode == "off":
+        return _Off()
+    cd = cache_dir or os.environ.get("HELIX_FULL_SUITE_CACHE_DIR") or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "helix", "full_suite", "verdict_cache")
+    rc_ = os.path.realpath(cd)
+    rr_ = os.path.realpath(root)
+    if rc_ == rr_ or rc_.startswith(rr_ + os.sep) or rr_.startswith(rc_ + os.sep):
+        raise Fatal(2, "the verdict-cache dir must lie outside the repository (a store inside it would change the tree under test): " + cd)
+    try:
+        import importlib.util
+
+        sp = importlib.util.spec_from_file_location("verdict_cache_adapter", os.path.join(here, "verdict_cache_adapter.py"))
+        mod = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(mod)
+        return mod.make_adapter(mode, root, cd, outdir)
+    except Exception as ex:  # noqa: BLE001
+        return _Off(f"{type(ex).__name__}: {str(ex)[:120]}")
+
+
 def main(argv):
     global ROOT, SAFE_RM
     here = os.path.dirname(os.path.abspath(__file__))
@@ -5855,6 +5898,7 @@ def main(argv):
     # Seeded from the module default so the --rotate-heavy branch only OVERRIDES it; without this the name is
     # local to main() and unset on every run that does not pass the flag (the UnboundLocalError above).
     rotate_heavy = DEFAULT_ROTATE_HEAVY
+    cache_mode, cache_dir = "off", ""  # CACHE-ADAPTER hook (CON-PENDING-CACHE-ADAPTER): shadow/verify only, no `use`
     a = list(argv)
     while a:
         x = a.pop(0)
@@ -5890,6 +5934,12 @@ def main(argv):
                     raise ValueError
             except (TypeError, ValueError):
                 raise Fatal(2, "bad --rotate-heavy (non-negative integer)")
+        elif x == "--cache":  # CACHE-ADAPTER hook
+            cache_mode = val()
+            if cache_mode not in ("off", "shadow", "verify"):
+                raise Fatal(2, f"bad --cache {cache_mode!r} (off, shadow or verify; reusing a verdict is not available)")
+        elif x == "--cache-dir":  # CACHE-ADAPTER hook
+            cache_dir = val()
         elif x == "--jobs":
             jobs_arg = val()
             if jobs_arg != "auto" and not re.match(r"^[1-9][0-9]{0,2}$", jobs_arg):
@@ -6254,6 +6304,8 @@ def main(argv):
         raise KeyboardInterrupt()
 
     signal.signal(signal.SIGTERM, handler)
+    global CACHE_AD
+    CACHE_AD = load_cache_adapter(here, cache_mode, cache_dir, root, outdir)  # CACHE-ADAPTER hook
 
     # ---- the unit loop: a pool of forked workers (CON-PENDING-PARALLEL-RETEST). With no --jobs, or --jobs 1, one unit
     # runs at a time, exactly as before. Results are committed (results.jsonl, console) in MANIFEST ORDER.
@@ -6367,6 +6419,7 @@ def main(argv):
                     os.unlink(tmp_log(k))
                 except OSError:
                     pass
+                CACHE_AD.abandon(u)  # CACHE-ADAPTER hook: a tainted window is never stored, never recorded
                 out(f"[{n}/{total}] NOT-RUN {u['id']}  (the tree changed while it ran; no verdict is stored)")
             elif kind == "run":
                 r = done_res[k]
@@ -6383,6 +6436,7 @@ def main(argv):
                     leaked, env_names, counts, logsha = 0, [], None, ""
                     out(f"[{n}/{total}] note: the pool worker of {u['id']} failed: {r.get('why')}")
                 emit(u, verdict, reason, source, rc, secs, leaked, env_names, counts, logrel, logsha)
+                CACHE_AD.after_unit(u, verdict, reason, logsha)  # CACHE-ADAPTER hook: parent side, at commit, record only
                 out(
                     f"[{n}/{total}] {verdict}{f' ({reason})' if reason else ''} {u['id']} {secs}s{f' leaked={leaked}' if leaked else ''}"
                 )
@@ -6403,6 +6457,7 @@ def main(argv):
 
         def start_unit(k):
             u = units[k]
+            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: parent side, key from the inputs BEFORE the unit starts
             pool.start(
                 k,
                 (u, u["tmo"], tmp_log(k), scratch, extras, gomodcache, gocache, cap_mb << 20),
@@ -6663,8 +6718,14 @@ def main(argv):
         fh.write("".join(esc_out(entry) + "\n" for entry in summ))
     for entry in summ:
         out(entry)
+    CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)  # CACHE-ADAPTER hook (N1): the only store write, after the end-of-run identity comparison
+    CACHE_AD.finish(out)  # CACHE-ADAPTER hook: one summary line, nothing else
+    cache_fail = CACHE_AD.verify_failure()  # CACHE-ADAPTER hook: verify mode only; decided BEFORE the RESULT line
     tail = f"SKIP={cats['SKIP']} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}"
     nf = " -- not a section 11.4.40 full retest"
+    if cache_fail:  # CACHE-ADAPTER hook: the RESULT line and the exit status must agree
+        out(f"RESULT: FAIL (verdict-cache verify: {cache_fail}; {tail})")
+        return 1
     if id_changed:
         out(
             "RESULT: FAIL ({}identity changed during the run {}; {})".format(

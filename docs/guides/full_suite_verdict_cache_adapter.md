@@ -1,0 +1,152 @@
+# Full-suite verdict-cache adapter (`--cache shadow` / `--cache verify`)
+
+| Field | Value |
+| --- | --- |
+| Revision | 3 |
+| Created | 2026-12-24 |
+| Last modified | 2026-12-24T21:20:00Z (revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
+| Status | draft; independent review owed (section 11.4.142); Roadmap-Item CON-PENDING-CACHE-ADAPTER |
+| Module | `scripts/full_suite/verdict_cache_adapter.py` |
+| Hook | `scripts/full_suite/run_full_suite.py` (marked `CACHE-ADAPTER hook`) |
+| Input map | `config/gate_inputs_map.json` |
+| Tests | `tests/test_verdict_cache_adapter.py`, `tests/test_verdict_cache_adapter_mutation.sh`, `tests/test_run_full_suite_cache_adapter.sh` |
+
+## Table of contents
+
+- [What it is, and what it is not](#what-it-is-and-what-it-is-not)
+- [Modes](#modes)
+- [How the key is built](#how-the-key-is-built)
+- [The input map](#the-input-map)
+- [The store and tamper detection](#the-store-and-tamper-detection)
+- [Reading the output](#reading-the-output)
+- [Where the hook sits (merge point)](#where-the-hook-sits-merge-point)
+- [What is not verified](#what-is-not-verified)
+- [Related](#related)
+
+## What it is, and what it is not
+
+The speed-up audit (`gates.md`, 2026-12-24) found that a content-addressed verdict cache, an affected-set selector and a mutation-reuse
+engine already exist under `scripts/fastcycle/gates/` but are wired into neither full-suite runner. This change wires the key formula
+(`verdict_cache.compute_key`, VC-001) into the engine as an **observer**. It measures how often a unit's result could have been
+predicted from its inputs, and whether any prediction would have been wrong.
+
+It reuses **no verdict as a result**. Section 11.4.40 requires a complete, fresh retest of the release candidate; every unit still runs,
+every result is the fresh one, and the RESULT line and exit status are the ones the unit results produce. There is no `use` mode and no
+`CACHED` verdict class (`--cache use` is refused with exit 2).
+
+## Modes
+
+| Mode | What it does | Can it change the exit status? |
+| --- | --- | --- |
+| `--cache off` (default) | Nothing is imported, written or read. | No |
+| `--cache shadow` | Computes each unit's key before it runs; records would-hit / would-miss next to the fresh result; stores fresh PASS and FAIL results. A fault in the adapter is recorded, never raised. | **Never** |
+| `--cache verify` | As shadow, and on a would-hit compares the fresh result with the cached one. | Yes: exit 1 on a disagreement, on a tampered store, or on an adapter error |
+
+`--cache-dir DIR` sets the store (default `$HELIX_FULL_SUITE_CACHE_DIR`, else `${XDG_CACHE_HOME:-~/.cache}/helix/full_suite/verdict_cache`).
+The store must lie outside the repository: a directory inside (or containing) the root is refused with exit 2 before any unit runs, because
+a store inside the tree would change the tree under test.
+
+A fresh result of SKIP, ERROR, TIMEOUT or another non-PASS/FAIL class on a would-hit is recorded as `agree: null` (incomparable), not as a
+disagreement, and is never stored (VC-003).
+
+## How the key is built
+
+`sha256` over (unit script bytes, unit id and arguments, the declared inputs as (path, sha256), tool identity, mutant set), by
+`verdict_cache.compute_key`. A directory input is hashed as its recursive listing (names and contents), so a new or renamed file changes the
+key. File content includes the exec bit; a symlink contributes its text and the content of its target (which must lie inside the root);
+a missing or unreadable input, a dangling or escaping or cyclic link, and an unreadable subdirectory make the key UNKNOWN. Git history
+(HEAD) and non-runner tools a unit calls are not part of the key. Tool identity is the resolved executable's real path and content hash, not a `--version` string (dash has none).
+
+| Situation | Basis | Result |
+| --- | --- | --- |
+| Unit has a map entry with an `inputs` list | `declared` | keyed on those inputs only |
+| Unit has no map entry | `fallback-whole-repo` | keyed on every file of the repository (git's view): any change anywhere is a miss |
+| Entry with `"inputs": null`, an `"uncacheable"` reason, an input or mutant path outside the root | `unknown:*` | **always a miss** (fail-safe) |
+| Unit script missing, tool not resolvable, map file unreadable | `unknown:*` | **always a miss** |
+
+An unknown input is never guessed.
+
+## The input map
+
+`config/gate_inputs_map.json`: `{"schema": 1, "units": {"<unit path>": {"inputs": ["rel/path", "rel/dir/"], "mutants": ["rel/path"]}}}`.
+It ships **empty**: every unit therefore uses the whole-repository fallback. Entries must come from a measured trace (`scripts/fastcycle/gates/io_trace.sh`),
+never from reading a script; populating the map is the next step, not part of this change. An absent file is the empty map; a present but
+malformed file makes every unit unknown.
+
+## The store and tamper detection
+
+`<cache dir>/chain.jsonl` is append-only: one JSON entry per line with `seq`, `prev`, `key`, `unit`, `verdict`, `log_sha256`, `run_id` and
+`hash = sha256(prev + canonical body)`. `chain.head` holds the last `seq hash`. Verification (`verify_chain`) detects a modified entry, a
+deleted or reordered entry, a forged or garbage line, and a truncated tail. A stop between the chain append and the head replace is a *recoverable partial write* (one valid linked entry past the head): readers accept
+it and the next writer repairs the head; unlocked readers re-read a few times so a concurrent append is never reported as tampering. A
+store that fails verification answers **no** lookups, is
+reported (`store=TAMPERED: ...`) and fails a `verify` run; a `shadow` run records it and carries on. A disagreement does not overwrite the
+cached entry (the evidence stays). Appends take an exclusive file lock with a bounded wait (`HELIX_CACHE_LOCK_TIMEOUT_S`, default 10 s); a timeout is a recorded fault
+(`store-write-fault=...`), never a hang. A key whose latest entry already holds the same verdict is not appended again, so agreeing
+re-runs do not grow the store, and an append is O(1). Deleting BOTH `chain.jsonl` and `chain.head` reads as an empty, valid store.
+**When entries are written (round 2, N1).** The adapter does not append while the run is in progress: each fresh PASS or FAIL waits in memory and
+`seal(clean)` writes the whole batch once, after the end-of-run identity comparison, and only when the run was not interrupted, the identity
+did not change and the tree did not change. An unclean run discards the batch (`stored=0 discarded=N` in the summary line and a `seal` line in
+`cache_adapter.jsonl`), so a verdict from a tree that moved, or from a unit whose finish was committed by the interrupt path, never reaches the
+store. A held `chain.lock` costs one timeout per run, not one per unit (the rest of the batch is dropped after the first lock timeout, N3).
+
+A `shadow` run never changes the result or the exit status whatever happens in the adapter (unreadable store, unwritable report,
+held lock, adapter that fails to load); a `verify` run turns each of these into `RESULT: FAIL` and exit 1 *before* the RESULT line is printed,
+so the line and the status always agree (and `release_all --record-retest-evidence` cannot record it as a pass).
+
+## Reading the output
+
+Each run prints one line after the summary and writes one record per unit to `<out>/cache_adapter.jsonl`:
+
+```
+cache[shadow]: units=2 would-hit=2 would-miss=0 (unknown inputs=0) disagreements=0 adapter-errors=0 store=ok -- no verdict was reused; ...
+{"unit": "...", "key": "...", "basis": "declared", "prediction": "would-hit", "cached_verdict": "PASS", "fresh_verdict": "PASS", "agree": true}
+```
+
+A shadow run with `disagreements>0` is the finding that matters: the key missed an input (an undeclared file, the environment, time), so a
+future `use` mode would have produced a wrong PASS. Such a unit must be declared `uncacheable` or have its map entry fixed first.
+
+## Where the hook sits (merge point)
+
+Tagged `CACHE-ADAPTER hook` in `run_full_suite.py`: the `--cache` / `--cache-dir` option branches in `main`; `load_cache_adapter` and the
+`CACHE_AD` global above `main`; one `CACHE_AD.before_unit(u)` just before `run_unit(...)`; one `CACHE_AD.after_unit(...)` just after the
+`emit(...)` of that unit; `CACHE_AD.finish(out)` and the `verify_failure()` check (which prints `RESULT: FAIL (verdict-cache verify: ...)`
+and returns 1) between the summary and the RESULT line.
+
+**With the worker-pool PR (#136, `task/v74-parallel-retest`).** Units there run in *forked* pool workers (no threads); only the parent
+process emits results. The two unit hooks therefore go in the parent: `before_unit(u)` at the top of its `start_unit(k)` (before
+`pool.start(...)`), and `after_unit(...)` in its `commit(k)` straight after `emit(...)` in the `kind == "run"` branch. They must **not** go
+into `pool_child` (the forked child's memory, including the adapter's pending table, is lost when it exits). The adapter keeps all state
+in the parent, so no cross-process state is needed. Consequence of parallel starts: a unit's key is taken when it is *started*, while
+sibling units may still be running and changing the tree; a unit that reads another unit's output is therefore a would-hit candidate
+that `verify` is expected to expose as a disagreement. Trial merge (2026-12-24, scratch `git clone --no-local`, PR #136 head `ae3b8ffe`): git reports conflicts in exactly two files:
+`scripts/full_suite/run_full_suite.py` (four hunks: the option branches next to `--jobs`; the `CACHE_AD` load line next to the pool set-up;
+the two unit-loop bodies the pool rewrites, resolved by taking #136's side and re-adding the two parent-side hook lines) and
+`docs/guides/full_suite_runner_guide.md` (the revision header and the census line, resolved by taking #136's header, bumping the revision
+and re-running `--sync-guide`). `scripts/run_full_suite.sh` and the manifest merge cleanly. After that resolution the adapter test passes
+24/24 on the merged engine and a `--jobs 2 --cache shadow` run of three synthetic units gives would-miss=3, then would-hit=3, no
+disagreement, RESULT PASS-FULL. The units of that run were all in the serial lane, so a unit that really runs in a parallel worker is not
+exercised. Whichever PR lands second performs this resolution.
+
+**Landed (revision 3, merged with #136 at main 604eb9e0).** The hooks are on the parent-side seams: `before_unit(u)` in `start_unit(k)`,
+`after_unit(...)` in `commit(k)` (manifest order, after `emit`), and `abandon(u)` in the `commit(k)` branch of a unit whose window was
+tainted (the tree moved while it ran; #136 shows it `NOT-RUN` and stores no verdict). `abandon` drops the pending key; such a unit has no
+cache record and nothing is appended to the store. A forked worker never touches the cache. Shadow stays observation-only under
+`--jobs`: no verdict is reused and PASS/FAIL, the RESULT line and the exit status are those of the same run without `--cache`.
+Tests: `tests/test_run_full_suite_cache_adapter.sh` (shadow and verify under `--jobs 2` and serial on synthetic roots with a lane table,
+and a tainted window). Reuse of a verdict stays unbuilt and needs an operator decision.
+
+## What is not verified
+
+- No run of the real full suite was made: all evidence is on synthetic units under a temporary root.
+- The hit rate on the real suite is **unmeasured**; the empty map means the first real shadow run reports mostly whole-repository keys.
+- Undeclared inputs of real units are not yet traced; `verify` against the real suite is the way to find them.
+- The head file sits beside the chain: an actor who rewrites both consistently is not caught here (anchoring in a separate append-only
+  location is the section 11.4.268 pattern, owed).
+- Not a `CACHED` verdict class, not a `use` mode, not affected-set selection, not mutation reuse, not per-anchor-block inputs.
+
+## Related
+
+- `docs/scripts/verdict_cache.md`: the key formula and the SQLite store this reuses the formula of.
+- `docs/guides/full_suite_runner_guide.md`: the runner.
+- `docs/scripts/verdict_cache_adapter.md`: reference card for the module.
