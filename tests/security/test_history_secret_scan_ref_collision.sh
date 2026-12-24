@@ -65,13 +65,13 @@ git -C "$B" check-ref-format refs/heads/x || { echo "env: fixture B has no branc
 SCR="$tmp/scratch"; mkdir -p "$SCR"
 run(){ # URL...
   rm -f "$SCR"/*.tsv
-  env PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" \
+  env SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER=1 PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" \
     timeout -k 5 180 bash "$SCRIPT" "$@" > "$tmp/out" 2> "$tmp/err"; RC=$?
 }
 run_mutant(){ # SCRIPT URL...
   local s=$1; shift
   rm -f "$SCR"/*.tsv
-  env PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" SAFE_RM="$here/scripts/lib/safe_rm.sh" \
+  env SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER=1 PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" SAFE_RM="$here/scripts/lib/safe_rm.sh" \
     timeout -k 5 180 bash "$s" "$@" > "$tmp/out" 2> "$tmp/err"; RC=$?
 }
 fcount(){ { wc -l < "$SCR/out.tsv"; } 2>/dev/null || echo missing; }

@@ -79,7 +79,7 @@ SCR="$tmp/scratch"; mkdir -p "$SCR"
 declare -a RUN_ENV=()
 run(){
   : > "$SEC_TEST_LOG/gitleaks_argv.log"; rm -f "$SCR"/*.tsv
-  env PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" ${RUN_ENV[@]+"${RUN_ENV[@]}"} \
+  env SCAN_ENGINE_TEST_ALLOW_UNPINNED_SCANNER=1 PATH="$FIX/bin:$PATH" SCRATCH="$SCR" OUT="$SCR/out.tsv" ${RUN_ENV[@]+"${RUN_ENV[@]}"} \
     timeout -k 5 "$TMO" bash "$SCRIPT" "$@" > "$tmp/out" 2> "$tmp/err"; RC=$?
 }
 kcount(){ awk -F'\t' -v k="$1" '$1==k{print $2}' "$SCR/out.tsv.keys.tsv" 2>/dev/null; }
