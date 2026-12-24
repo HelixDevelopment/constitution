@@ -1,10 +1,10 @@
-# Unfiled follow-up register — placeholders named in PRs #94 to #102 (2026-12-22)
+# Unfiled follow-up register — placeholders named in PRs #94 to #129 (2026-12-22; file name kept)
 
 | Field | Value |
 | --- | --- |
-| Revision | 6 |
+| Revision | 7 |
 | Created | 2026-12-22 |
-| Last modified | 2026-12-24T10:00:00Z |
+| Last modified | 2026-12-24T11:05:00Z |
 | Status | active |
 
 ## Table of contents
@@ -24,6 +24,7 @@
 - [PR #106 — r22 lumen M10](#pr-106--r22-lumen-m10)
 - [PRs #107 to #121 (2026-12-23) — placeholders](#prs-107-to-121-2026-12-23--placeholders)
 - [PRs #121 to #129 (2026-12-24) — placeholders](#prs-121-to-129-2026-12-24--placeholders)
+- [Open drafts after #128 (read 2026-12-24)](#open-drafts-after-128-read-2026-12-24)
 - [Retest-risk findings (read-only probe at 9cd9dc10)](#retest-risk-findings-read-only-probe-at-9cd9dc10)
 
 ## What this is
@@ -159,7 +160,8 @@ Landed as `2fca6975` (head `9363bd1d`). Source: `/mnt/DATA7TB/claude-tmp/reviews
 
 | Placeholder | Description | Source |
 | --- | --- | --- |
-| `CON-PENDING-R22-LUMEN-N1` to `-N3` | Follow-ups N1 to N3 listed in the PR #106 body; their texts are **not copied here** (not read for this revision) | #106 |
+| `CON-PENDING-R22-LUMEN-N1` to `-N3` | N1 `cm_lumen_scoped_fresh` F4 accepts `/submodules/|/upstreams/`, require a line per existing dir; N2 comment that only top-level allow roots are supported by the skeleton; N3 comment should also mention masked missing lines for dirs absent on disk (texts from the #106 body, read 2026-12-24) | #106 |
+| `CON-PENDING-R22-LUMEN-M10` | Roadmap-Item placeholder trailer of #106 (M10 scratch-copy rework) | #106 |
 
 ## PRs #107 to #121 (2026-12-23) — placeholders
 
@@ -214,6 +216,10 @@ Read with `gh pr view N` on 2026-12-24 (PR bodies, shortened). Merge tips as Git
 | (no placeholder named in the PR) | **operator** | #129 R2-4: a heavy run from a standalone clone ends PARTIAL-SKIPS because shards with exit-77 members are SKIP units; treat via topology map, supply consumer files, or accept. Plus `test_review_record_skip_status_red` K3 rc 1 (want 77), cause not established | #129 |
 | `CON-PENDING-TRIAGE-B5` (#127 open items) | open | #127: shard target of at most 3600 s per shard MISSED (about 56 s per name, about 12 shards would be needed); shards 2-6 NOT measured; `cm_script_docs_ratchet` fails in a throwaway clone with debt in untouched directories (not compared against base) | #127 |
 | `CON-PENDING-TRIAGE-B8` | process-doc | placeholder trailer of #128; round-2 follow-ups R2-1..R2-4 were answered in that PR (not open); one full-run figure there predates the review follow-up and was not re-run in full | #128 |
+
+## Open drafts after #128 (read 2026-12-24)
+
+#127 (head `f0625d25`), #130 (triage of 36 unguarded done-claims, proposal), #131 (triage B10), #132 (CON-423/CON-436 history scan tests) are open drafts; their placeholders are not read into this register until they land.
 
 ## Retest-risk findings (read-only probe at 9cd9dc10)
 
