@@ -445,6 +445,26 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="verdict-cache-adapter-re-aimed-to-the-worker-pool-seams-not-a-release-roadmap-item-con-pending-cache-adapter-provisional-independent-review-owed">Verdict-cache
+adapter re-aimed to the worker-pool seams (not a release; Roadmap-Item
+CON-PENDING-CACHE-ADAPTER; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>Merge:</strong> github/main 604eb9e0 (PR 136, parallel pool)
+merged into this branch; engine conflicts resolved by keeping both
+sides. The shadow hooks now sit on the parent-side seams:
+<code>before_unit</code> in <code>start_unit(k)</code>,
+<code>after_unit</code> in <code>commit(k)</code> (manifest order),
+<code>abandon</code> for a unit of a tainted window (the tree moved
+while it ran: nothing is stored or recorded). Workers never consult or
+write the cache. Shadow stays observation-only: no verdict is reused,
+PASS/FAIL is unchanged.</li>
+<li><strong>Tests:</strong>
+<code>tests/test_run_full_suite_cache_adapter.sh</code> gains shadow
+under <code>--jobs 2</code> and serial (same records, same RESULT) and
+the tainted-window case.</li>
+<li>Reuse of a verdict is not built; it needs an operator decision.</li>
+</ul>
+<h4
 id="parallel-retest-pool-review-round-2-of-pr-136-not-a-release-roadmap-item-con-pending-parallel-retest-provisional-independent-review-owed">Parallel
 retest pool, review round 2 of PR 136 (not a release; Roadmap-Item
 CON-PENDING-PARALLEL-RETEST; PROVISIONAL, independent review owed)</h4>
@@ -617,6 +637,56 @@ sentence.</li>
 <code>CON-PENDING-SPEED-QUOTA-DISPATCH</code>,
 <code>CON-PENDING-SPEED-J12-GATES</code>. No gate name was minted. The
 hard surfaces of (H.9) are unchanged.</li>
+</ul>
+<h4
+id="full-suite-verdict-cache-adapter-shadow-and-verify-only-not-a-release-roadmap-item-con-pending-cache-adapter-provisional-independent-review-owed">Full-suite
+verdict-cache adapter, shadow and verify only (not a release;
+Roadmap-Item CON-PENDING-CACHE-ADAPTER; PROVISIONAL, independent review
+owed)</h4>
+<ul>
+<li><strong><code>scripts/full_suite/verdict_cache_adapter.py</code>
+(new) + a small hook in <code>run_full_suite.py</code>:</strong>
+<code>--cache {off,shadow,verify}</code> (default <code>off</code>;
+<code>--cache use</code> is refused, exit 2) and
+<code>--cache-dir</code>. The adapter computes each unit's input-hash
+key with the existing <code>verdict_cache.compute_key</code> (unit
+script bytes, declared inputs from
+<code>config/gate_inputs_map.json</code> or the whole-repository
+fallback, tool identity, mutant set; unknown inputs always miss),
+records would-hit / would-miss next to the real result in a hash-chained
+append-only store, and in <code>verify</code> mode fails the run on a
+would-hit whose fresh result differs, on a tampered store, or on an
+adapter error. <strong>No verdict is reused</strong>: section 11.4.40's
+fresh retest is untouched, and <code>shadow</code> never changes a
+result, the RESULT line or the exit status. No <code>CACHED</code>
+verdict class yet.</li>
+<li><strong>Not verified:</strong> nothing was run on the real suite;
+the map ships empty (all units use the whole-repository fallback), so
+the real hit rate and the undeclared inputs of real units are
+unmeasured. Merge point with <code>task/v74-parallel-retest</code>: the
+<code>before_unit</code> / <code>after_unit</code> lines around
+<code>run_unit(...)</code> and <code>emit(...)</code> in the unit
+loop.</li>
+<li><strong>Round 1 review fixes (F1-F8):</strong> a failed
+<code>verify</code> run now prints
+<code>RESULT: FAIL (verdict-cache verify: ...)</code> and exits 1 (line
+and status agree); a cache dir inside the repository is refused with
+exit 2 before any unit runs; shadow is unchanged by an unreadable store,
+unwritable report, held <code>chain.lock</code> (bounded wait) or an
+adapter that cannot load; an interrupted append is a recoverable partial
+write and unlocked readers never see a false TAMPERED; keys now cover
+symlink targets, directory symlinks, exec bit, and treat a missing or
+unreadable input as unknown; agreeing re-runs are not appended and an
+append is O(1); the hook points for the worker-pool PR (#136) are
+documented as parent-side <code>start_unit</code> /
+<code>commit</code>.</li>
+<li><strong>Tests:</strong>
+<code>tests/test_verdict_cache_adapter.py</code> (64),
+<code>tests/test_run_full_suite_cache_adapter.sh</code> (24, real
+engine, synthetic root),
+<code>tests/test_verdict_cache_adapter_mutation.sh</code> (all mutants
+killed, including the 7 reviewer mutants R1-R8). Guide
+<code>docs/guides/full_suite_verdict_cache_adapter.md</code>.</li>
 </ul>
 <h4
 id="triage-batch-b1--runner-unit-environment-gaps-not-a-release-roadmap-item-con-pending-triage-b1-provisional-independent-review-owed">Triage
