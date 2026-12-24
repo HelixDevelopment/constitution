@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-10-31 |
-| Last modified | 2026-12-20T18:38:55Z |
+| Last modified | 2026-12-24T13:00:00Z |
 | Status | draft |
 | Status summary | How a tagged release is published to GitHub, GitLab and the private Gitea. Built from the header of `scripts/release_publish_gitea.sh` and its `--help`; no live publish was made for this document. |
 | Authority | Tool documentation; no new anchor. §11.4.113 (no force-push), §11.4.10 (credentials), §11.4.201 (a skip is never a success), §11.4.18, §11.4.257 govern. |
@@ -26,6 +26,8 @@
 - Use an annotated tag (`git tag -a`). Never retag an existing tag and never force-push (§11.4.113); a mistake is fixed by a new tag.
 - Push the tag to every upstream first; the release is created for an existing tag.
 - Until the tag is pushed, the installer's default `--ref` and the raw-URL snippets in the [README](../../README.md) have nothing to serve.
+
+- **Regenerate the CHANGELOG twins as the last step of the release entry.** `CHANGELOG.html` and `CHANGELOG.pdf` must not be older than `CHANGELOG.md` in git commit time, or the README Twins badge reads 6/7 (red) and the landing check `badges` fails. After the last `CHANGELOG.md` commit run `DOCS=CHANGELOG bash scripts/render/render-governance-twins.sh` and commit the two twins (the `.docx` is untracked). Every later `CHANGELOG.md` commit needs the same step. The twins use the governance template (the PDF is about 2.2 MB, up from 0.9 MB with pandoc's default template); the HTML footer names pandoc 3.10 because the script hard-codes it.
 
 ## GitHub and GitLab
 
