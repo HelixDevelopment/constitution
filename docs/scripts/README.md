@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 37
-**Last modified:** 2026-12-23T23:14:06Z
+**Revision:** 40
+**Last modified:** 2026-12-24T20:30:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -37,6 +37,7 @@ state.
 | Test-catalog engine | 12 |
 | Dependency-manifest verification (§11.4.31) | 6 |
 | Agent-stack posture (§11.4.252, CON-656) | 5 |
+| Context-efficiency measurement (WP0) | 3 |
 
 The area sections below are a hand-curated navigation aid, so the per-area counts above are not
 exhaustive and are not the completeness guarantee. Completeness is guaranteed instead by the generated
@@ -932,6 +933,17 @@ NOT follow the `4 = SKIP` convention.
 | [test_adoption_sweep_fresh](test_adoption_sweep_fresh.md) | Proves the adoption gate produces its own fresh wiring-sweep result (no tracked copy) and refuses a stale, forged or fingerprint-less one. |
 | [test_wiring_sweep_precondition](test_wiring_sweep_precondition.md) | A behaviour test (not a static check) for the *wiring-sweep precondition* predicate. |
 
+## Context-efficiency measurement (WP0)
+
+The deterministic harness of the context-efficiency plan: exact API usage accounting, the static per-turn footprint of
+the carriers (with a stated token estimate), the frozen probe corpus and the BEFORE/AFTER comparer.
+
+| Guide | Summary |
+| --- | --- |
+| [session_usage](session_usage.md) | The measurement harness: `usage`, `footprint`, `corpus` and `compare` subcommands; token counts of files are an estimate (bytes/4), usage counts are exact API fields. |
+| [test_session_usage](test_session_usage.md) | The suite for `session_usage.py`, written before the tool; 114 cases. |
+| [test_session_usage_mutation](test_session_usage_mutation.md) | Paired mutants of `session_usage.py`; each must make the suite fail. |
+
 ## Link hygiene
 
 - [cm_tracked_symlink_not_absolute](cm_tracked_symlink_not_absolute.md)
@@ -1456,6 +1468,7 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_dispatch_stamp_r6_mutations](test_dispatch_stamp_r6_mutations.md)
 - [test_dispatch_stamp_r7_matrix](test_dispatch_stamp_r7_matrix.md)
 - [test_dispatch_stamp_red](test_dispatch_stamp_red.md)
+- [test_environment_skips_b10_red](test_environment_skips_b10_red.md)
 - [test_enumerate_decision_mutants](test_enumerate_decision_mutants.md)
 - [test_enumerate_decision_mutants_r2_regression](test_enumerate_decision_mutants_r2_regression.md)
 - [test_escape_classify_malformed_red](test_escape_classify_malformed_red.md)
@@ -1680,6 +1693,8 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [con122_skill_session_liveness_live](con122_skill_session_liveness_live.md)
 - [con312_installer_sigpipe_live](con312_installer_sigpipe_live.md)
 - [con437_shallow_history_blind_live](con437_shallow_history_blind_live.md)
+- [test_label_sync_prompt_delta](test_label_sync_prompt_delta.md)
+- [prove_prompt_delta_mutations](prove_prompt_delta_mutations.md)
 
 | Document | Purpose |
 | --- | --- |

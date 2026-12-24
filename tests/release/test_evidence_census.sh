@@ -49,7 +49,7 @@ out="$(evc -- --root "$W/emptyroot" --needles "$HERE" --allowlist /dev/null 2>"$
 evc -- --root "$ROOT" >"$W/census.tsv" 2>"$W/e6"; rc=$?
 [ "$rc" = 0 ] && cmp -s "$W/census.tsv" "$FROZEN" && ok "census: the output equals the frozen tests/release/evidence_read_census.tsv ($(wc -l <"$FROZEN") rows)" || bad "census: rc=$rc diff=$(diff "$W/census.tsv" "$FROZEN" | head -4)"
 nfail=$(awk -F'\t' '$3=="FAIL"' "$FROZEN" | wc -l); nallow=$(awk -F'\t' '$3=="allow"' "$FROZEN" | wc -l)
-[ "$nfail" = 69 ] && [ "$nallow" = 67 ] && ok "census: 67 allow rows and 69 FAIL rows (the FAIL rows are all release_all.sh, frozen as the expected red of pass 1b)" || bad "census: fail=$nfail allow=$nallow"
+[ "$nfail" = 83 ] && [ "$nallow" = 67 ] && ok "census: 67 allow rows and 83 FAIL rows (69 on base + 14 from the PR 133 topology-gaps functions, owed to the pass-1b rewire) (the FAIL rows are all release_all.sh, frozen as the expected red of pass 1b)" || bad "census: fail=$nfail allow=$nallow"
 [ "$(awk -F'\t' '$3=="FAIL" && $1!="scripts/release/release_all.sh"' "$FROZEN" | wc -l)" = 0 ] && ok "census: no FAIL row outside release_all.sh" || bad "census: FAIL row outside release_all.sh"
 evc -- --root "$ROOT" --mode counts >"$W/counts" 2>&1; rc=$?
 ra=$(awk -F'\t' '$1=="scripts/release/release_all.sh"{print $2}' "$W/counts"); lv=$(awk -F'\t' '$1=="scripts/release/land_vehicle.sh"{print $2}' "$W/counts")
