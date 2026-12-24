@@ -1,6 +1,6 @@
-#!/bin/sh
+#!/bin/bash
 # Purpose: test run_all.sh (empty-glob needle, pass, fail propagation).
-# Usage: sh test_run_all.sh   Exit 0 = all assertions hold.
+# Usage: bash test_run_all.sh   Exit 0 = all assertions hold.
 # shellcheck disable=SC2015 # audited every occurrence in this file (T014 round-10 MINOR-9 sweep):
 # always the `<cond> && echo "ok ..." || { echo "NOT ok ..."; failx; }` TAP-style assertion idiom, or a
 # chain of pure `[ ]` / `grep -q` boundary conditions with no side-effecting middle command -- so the
@@ -323,7 +323,8 @@ else
   else echo "ok r8b D6: no marked process survived the driver"; fi
   lo_kill "r8rb$$"
 fi
-# sig_case <label> <signal> <pid|group> [<PATH-dir prefix> [<tests dir>]]: 'group' signals the runner's whole process group
+# sig_case <label> <signal> <pid|group> [<PATH-dir prefix> [<tests dir> [<ready file>]]]: a ready file (arg 6) is waited for before
+# the signal so a test that arms a trap is signalled only once armed; 'group' signals the runner's whole process group
 # (a terminal Ctrl-C: the runner is its own group leader under job control), 'pid' only the runner.
 sig_case() {
   lbl=$1; sg=$2; tgt=$3; pd=${4-}; sdir=${5:-$tmp/sig}; rm -rf "$tmp/sigtmp"; mkdir "$tmp/sigtmp"
