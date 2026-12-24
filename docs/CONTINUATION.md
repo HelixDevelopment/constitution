@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 22 |
+| Revision | 23 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-09T20:50:00Z |
+| Last modified | 2026-12-24T14:10:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |

@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 2 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T16:00:00Z |
+| Last modified | 2026-12-24T14:10:00Z |
 | Status | active |
 | Status summary | Task-oriented guide for the review and delivery rules of §11.4.276(J): what each rule says, how to follow it, what is decided, what is only a design note, what is owed. |
 | Authority | Constitution §11.4.276(J) (amendment of 2026-12-24) — the canonical text wins where this guide and the constitution disagree. |

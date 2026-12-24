@@ -1167,7 +1167,7 @@
   },
   "§11.4.276": {
    "file": "progressive/rules/11.4.276.md",
-   "hash": "sha256:2dfca9cdeb3a00cc49b217d9dd0187c5a711e89db0c152e717fb3b5c9039d244",
+   "hash": "sha256:ab4ffa39f02d7d4f67e7e9a01f48a63035516f33eb48bb3c108d28cf2b7c0ab7",
    "line_end": 12447,
    "line_start": 12369
   },
@@ -1906,5 +1906,5 @@
  },
  "schema_version": 1,
  "source": "Constitution.md",
- "source_sha256": "28681775c86075074664e86ed4359058510245b348669469a401003bd51a50e0"
+ "source_sha256": "c975081ad1b65ec82fbdbb254398eb81fbdce57c5a36f8b98e3bd1b1fbf19570"
 }
