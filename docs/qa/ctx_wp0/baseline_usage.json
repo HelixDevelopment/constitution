@@ -1,0 +1,76 @@
+{
+ "kind": "usage-baseline",
+ "measuring_cli_version": "2.1.356",
+ "n": 3,
+ "note": "WP0 BEFORE baseline: exact API usage of three existing transcripts of sessions in this repository; no model call was made. Each is a different session, so the three are a spread, not three runs of one workload. Each record carries the transcript hash, model and CLI version of that transcript.",
+ "reader_command": "python3 -I scripts/context/session_usage.py usage --transcript <transcript N> --out <record N>",
+ "records": [
+  {
+   "cache_creation": 322582,
+   "cache_read": 11837,
+   "cli_version": "2.1.333",
+   "excluded_all_zero_turns": 0,
+   "excluded_synthetic_rows": 0,
+   "first_turn": {
+    "cache_creation": 322582,
+    "cache_read": 11837,
+    "input": 2
+   },
+   "input": 2,
+   "kind": "usage",
+   "model": "claude-sonnet-5-5",
+   "output": 11,
+   "repeated_ids_with_differing_usage": 0,
+   "schema": 1,
+   "skipped_unparsable_lines": 0,
+   "source": "api usage fields only; <synthetic> and all-zero turns excluded; repeated message ids counted once (per-field maximum)",
+   "transcript_sha256": "97ecaba70ce51f47fcb075e516267c58559e14215848f2a36f5cf84cc961353f",
+   "turns": 1
+  },
+  {
+   "cache_creation": 331934,
+   "cache_read": 13851,
+   "cli_version": "2.1.340",
+   "excluded_all_zero_turns": 0,
+   "excluded_synthetic_rows": 0,
+   "first_turn": {
+    "cache_creation": 331934,
+    "cache_read": 13851,
+    "input": 2
+   },
+   "input": 2,
+   "kind": "usage",
+   "model": "claude-sonnet-5-5",
+   "output": 48,
+   "repeated_ids_with_differing_usage": 0,
+   "schema": 1,
+   "skipped_unparsable_lines": 0,
+   "source": "api usage fields only; <synthetic> and all-zero turns excluded; repeated message ids counted once (per-field maximum)",
+   "transcript_sha256": "cb93d5d7a2a53e6448aedb11bc31977b250bcea8e48e4b8395e90fcf776b7775",
+   "turns": 1
+  },
+  {
+   "cache_creation": 399677,
+   "cache_read": 8872076,
+   "cli_version": "2.1.334",
+   "excluded_all_zero_turns": 0,
+   "excluded_synthetic_rows": 0,
+   "first_turn": {
+    "cache_creation": 327819,
+    "cache_read": 11837,
+    "input": 2
+   },
+   "input": 48,
+   "kind": "usage",
+   "model": "claude-sonnet-5-5",
+   "output": 43148,
+   "repeated_ids_with_differing_usage": 0,
+   "schema": 1,
+   "skipped_unparsable_lines": 0,
+   "source": "api usage fields only; <synthetic> and all-zero turns excluded; repeated message ids counted once (per-field maximum)",
+   "transcript_sha256": "0608b1a56a635111a9bd6124a55814766045cafb1377484f114ec7879a1de274",
+   "turns": 24
+  }
+ ],
+ "schema": 1
+}

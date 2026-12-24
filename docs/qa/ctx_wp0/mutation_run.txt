@@ -12,4 +12,27 @@ KILLED   ignore-freeze-mismatch
 KILLED   allow-model-statement-oracle
 KILLED   compare-ignores-arm-mismatch
 KILLED   compare-drops-separate-fields
-RESULT killed=13 survived=0
+KILLED   compare-ignores-cli-version
+KILLED   compare-accepts-non-usage-record
+KILLED   compare-unknown-model-matches
+KILLED   compare-missing-field-unchecked
+KILLED   write-error-not-exit2
+KILLED   failed-control-ignored
+KILLED   differing-runs-ignored
+KILLED   first-turn-from-last
+KILLED   repeated-id-min-not-max
+KILLED   repeated-id-last-wins
+KILLED   import-escape-allowed
+KILLED   skipped-lines-not-counted
+KILLED   synthetic-rows-kept
+KILLED   zero-turns-kept
+KILLED   sandbox-check-removed
+KILLED   per-kind-minimum-removed
+KILLED   model-statement-assert-allowed
+KILLED   carrier-anchor-check-removed
+KILLED   duplicate-item-accepted
+KILLED   outside-import-not-noted
+KILLED   code-span-import-counted
+KILLED   extras-in-every-platform
+KILLED   constitution-counted-as-loaded
+RESULT killed=36 survived=0

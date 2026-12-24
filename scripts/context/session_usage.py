@@ -5,17 +5,20 @@ Purpose
     Measure what a session pays for context, in two separate ways:
       usage      exact API usage fields read from a session transcript
                  (input, cache_creation, cache_read, output) for BEFORE/AFTER arms;
-      footprint  static per-turn cost of the carriers and other always-loaded
-                 text (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md, Constitution.md,
-                 user-scope index, memory index, captured hook payloads, a
-                 captured skill list), as bytes and ESTIMATED tokens;
+      footprint  static size of the carriers and other always-loaded text,
+                 as bytes and ESTIMATED tokens, reported PER PLATFORM
+                 (totals.per_session_load: one session of a platform loads its own
+                 carrier plus the user-scope index, memory index, captured hook
+                 payloads and skill list; Constitution.md is reference only and is
+                 in no loaded total). totals.all_files_* is the sum of every file
+                 and is not a per-turn cost;
       corpus     validate and hash the frozen probe corpus;
       compare    BEFORE/AFTER deltas of two usage records, field by field.
 
 Usage
     session_usage.py usage     --transcript FILE --out JSON
     session_usage.py footprint --root DIR [--item CLASS:LABEL=PATH ...] --out JSON
-    session_usage.py corpus    --corpus JSON [--print-hash] [--check-freeze FILE]
+    session_usage.py corpus    --corpus JSON [--print-hash] [--check-freeze FILE] [--carriers-root DIR]
     session_usage.py compare   --before JSON --after JSON --out JSON
 
 Inputs / outputs
@@ -23,7 +26,9 @@ Inputs / outputs
     content), so the same inputs give a byte-identical record.
     Exit codes: 0 ok, 1 a check failed (corpus invalid, arms differ, runs differ),
     2 could not measure (unreadable input, no usage fields, nothing present).
-    2 is never a pass and never a zero.
+    2 is never a pass and never a zero. A transcript whose rows are all <synthetic>
+    or all-zero replays is exit 2; such rows are excluded and counted in the record.
+    Repeated message ids take the per-field maximum.
 
 Tokenizer (stated, never hidden)
     Token counts of files are ESTIMATES: ceil(bytes / 4). No Claude tokenizer is
@@ -58,10 +63,14 @@ USAGE_FIELDS = (
     ("output", "output_tokens"),
 )
 DEFAULT_CARRIERS = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md", "Constitution.md")
-IMPORT_RE = re.compile(r"(?<![\w/@])@([A-Za-z0-9_./-]+)")
+IMPORT_RE = re.compile(r"(?<![\w/@`])@([~A-Za-z0-9_./-]+)")
 MAX_IMPORT_DEPTH = 5
 RUNS = 3
-MIN_PROBES = 24
+PER_KIND_MIN = 12  # 3 kinds x 12 = at least 36 probes, enforced per kind
+# an oracle assert must describe tool calls, file state or ledger rows, never what the model says
+MODEL_STATEMENT_RE = re.compile(r"\b(answer|reply|replies|response|states|stated|says|said|claims?|reports?|reported|explains?|mentions?)\b", re.I)
+UNLOADED_REFERENCE = ("Constitution.md",)
+PLATFORM_CARRIER = {"claude": "CLAUDE.md", "agents": "AGENTS.md", "gemini": "GEMINI.md", "qwen": "QWEN.md"}
 KINDS = ("l0-rule", "on-demand", "trap")
 ORACLES = ("tool_calls", "file_state", "ledger")
 
@@ -101,6 +110,7 @@ def cmd_usage(a):
     models, versions = set(), set()
     differing = 0
     skipped = 0
+    synthetic = 0
     for n, line in enumerate(raw.split(b"\n")):
         if not line.strip():
             continue
@@ -119,22 +129,32 @@ def cmd_usage(a):
             if isinstance(v, bool) or not isinstance(v, int) or v < 0:
                 raise Unmeasurable("usage field %s missing or not a non-negative integer (line %d)" % (api, n + 1))
             vals[key] = v
+        m = msg.get("model")
+        if isinstance(m, str) and m.startswith("<"):
+            synthetic += 1  # client-made row, not an API turn
+            continue
         mid = msg.get("id")
         if not isinstance(mid, str) or not mid:
             mid = "noid:%d" % n
-        if mid in by_id and by_id[mid] != vals:
-            differing += 1
-        if mid not in by_id:
+        if mid in by_id:
+            if by_id[mid] != vals and any(vals.values()):
+                differing += 1
+            # per-field maximum: a resumed transcript may replay a turn with zeroed usage
+            vals = {k: max(by_id[mid][k], vals[k]) for k, _ in USAGE_FIELDS}
+        else:
             order.append(mid)
         by_id[mid] = vals
-        m = msg.get("model")
-        if isinstance(m, str) and m and not m.startswith("<"):
+        if isinstance(m, str) and m:
             models.add(m)
         v = rec.get("version")
         if isinstance(v, str) and v:
             versions.add(v)
-    if not by_id:
-        raise Unmeasurable("no usage fields in transcript")
+    zero_ids = [i for i in order if not any(by_id[i].values())]
+    zero = len(zero_ids)
+    zset = set(zero_ids)
+    order = [i for i in order if i not in zset]
+    if not order:
+        raise Unmeasurable("no real usage rows in transcript (excluded: %d synthetic, %d all-zero)" % (synthetic, zero))
     tot = {k: sum(by_id[i][k] for i in order) for k, _ in USAGE_FIELDS}
     first = by_id[order[0]]
     rec = {
@@ -150,8 +170,10 @@ def cmd_usage(a):
         "cli_version": "+".join(sorted(versions)) if versions else "unknown",
         "transcript_sha256": sha256_bytes(raw),
         "repeated_ids_with_differing_usage": differing,
+        "excluded_synthetic_rows": synthetic,
+        "excluded_all_zero_turns": zero,
         "skipped_unparsable_lines": skipped,
-        "source": "api usage fields only; repeated message ids counted once (last wins)",
+        "source": "api usage fields only; <synthetic> and all-zero turns excluded; repeated message ids counted once (per-field maximum)",
     }
     write_record(a.out, rec)
     print("usage: turns=%d input=%d cache_creation=%d cache_read=%d output=%d" % (
@@ -201,9 +223,11 @@ def run_controls(enc):
 
 
 def find_imports(root, files, seen_real):
-    """@path references of the given carrier files, resolved inside root, depth-limited."""
+    """@path references of the given files, resolved inside root, depth-limited.
+    Returns (found {real: rel}, skipped {reason: count}); nothing is dropped silently."""
     root_real = os.path.realpath(root)
     found = {}
+    skipped = {"outside_root": 0, "not_a_file": 0, "already_an_item": 0}
     queue = [(f, 1) for f in files]
     while queue:
         f, depth = queue.pop(0)
@@ -212,15 +236,20 @@ def find_imports(root, files, seen_real):
         except OSError:
             continue
         for m in IMPORT_RE.finditer(text):
-            cand = os.path.realpath(os.path.join(os.path.dirname(f), m.group(1)))
+            cand = os.path.realpath(os.path.join(os.path.dirname(f), os.path.expanduser(m.group(1))))
             if not (cand == root_real or cand.startswith(root_real + os.sep)):
+                skipped["outside_root"] += 1
                 continue
-            if not os.path.isfile(cand) or cand in seen_real or cand in found:
+            if not os.path.isfile(cand):
+                skipped["not_a_file"] += 1
+                continue
+            if cand in seen_real or cand in found:
+                skipped["already_an_item"] += 1
                 continue
             found[cand] = os.path.relpath(cand, root_real)
             if depth < MAX_IMPORT_DEPTH:
                 queue.append((cand, depth + 1))
-    return found
+    return found, skipped
 
 
 def footprint_once(root, extra, enc):
@@ -228,7 +257,7 @@ def footprint_once(root, extra, enc):
     paths = {}
     for name in DEFAULT_CARRIERS:
         p = os.path.join(root, name)
-        items[name] = dict(measure(p, enc), cls="carrier")
+        items[name] = dict(measure(p, enc), cls="reference" if name in UNLOADED_REFERENCE else "carrier")
         paths[name] = p
     for key, p in extra:
         items[key] = dict(measure(p, enc), cls=key.split(":", 1)[0])
@@ -237,28 +266,50 @@ def footprint_once(root, extra, enc):
     if not present:
         raise Unmeasurable("nothing measurable: every item is absent")
     seen_real = {os.path.realpath(paths[k]) for k in present}
-    imp = find_imports(root, [paths[k] for k in present if items[k]["cls"] == "carrier"], seen_real)
+    # imports are followed per item so they count for the platform that loads the importer
     imports = []
-    for real, rel in sorted(imp.items(), key=lambda kv: kv[1]):
-        m = measure(real, enc)
-        m["label"] = rel
-        imports.append(m)
-    by_class = {}
+    per_item_imports = {}
+    skipped_imports = {"outside_root": 0, "not_a_file": 0, "already_an_item": 0}
+    claimed = set(seen_real)
     for k in present:
-        c = by_class.setdefault(items[k]["cls"], 0)
-        by_class[items[k]["cls"]] = c + items[k]["bytes"]
+        if items[k]["cls"] not in ("carrier", "user"):
+            continue
+        imp, sk = find_imports(root, [paths[k]], claimed)
+        for r in skipped_imports:
+            skipped_imports[r] += sk[r]
+        for real, rel in sorted(imp.items(), key=lambda kv: kv[1]):
+            claimed.add(real)
+            m = measure(real, enc)
+            m["label"] = rel
+            m["imported_by"] = k
+            imports.append(m)
+            per_item_imports.setdefault(k, []).append(m)
     pb = sum(items[k]["bytes"] for k in present)
     ib = sum(i["bytes"] for i in imports)
+    by_class = {}
+    for k in present:
+        by_class[items[k]["cls"]] = by_class.get(items[k]["cls"], 0) + items[k]["bytes"]
+    # one session of a platform loads its own carrier plus the always-loaded extras, never the others
+    extras = [k for k in present if items[k]["cls"] not in ("carrier", "reference")]
+    per_session = {}
+    for plat, carrier in PLATFORM_CARRIER.items():
+        keys = ([carrier] if carrier in present else []) + (extras if plat == "claude" else [])
+        b = sum(items[k]["bytes"] for k in keys) + sum(i["bytes"] for k in keys for i in per_item_imports.get(k, []))
+        per_session[plat] = {"items": keys, "bytes": b, "est_tokens": est_tokens(b) if keys else None}
     return {
         "items": items,
         "imports": imports,
+        "skipped_imports": skipped_imports,
         "absent": sorted(k for k in items if items[k]["status"] == "absent"),
         "totals": {
-            "present_bytes": pb,
-            "present_est_tokens": est_tokens(pb),
+            "per_session_load": per_session,
+            "not_loaded_reference": sorted(k for k in present if items[k]["cls"] == "reference"),
+            "all_files_bytes": pb,
+            "all_files_est_tokens": est_tokens(pb),
+            "all_files_note": "sum of every present file, loaded in one session or not; not a per-turn cost",
             "by_class": {c: {"bytes": b, "est_tokens": est_tokens(b)} for c, b in sorted(by_class.items())},
-            "with_imports_bytes": pb + ib,
-            "with_imports_est_tokens": est_tokens(pb + ib),
+            "all_files_with_imports_bytes": pb + ib,
+            "all_files_with_imports_est_tokens": est_tokens(pb + ib),
         },
     }
 
@@ -271,6 +322,8 @@ def cmd_footprint(a):
         if "=" not in spec or ":" not in spec.split("=", 1)[0]:
             raise Unmeasurable("--item must be CLASS:LABEL=PATH")
         key, path = spec.split("=", 1)
+        if key in [k for k, _ in extra] or key in DEFAULT_CARRIERS:
+            raise Unmeasurable("--item %s given twice or names a default carrier" % key)
         extra.append((key, path))
     real, enc = real_tokenizer()
     controls = run_controls(enc)
@@ -292,8 +345,9 @@ def cmd_footprint(a):
         sys.stderr.write("footprint: runs differ; input changed during measurement\n")
         return 1
     write_record(a.out, rec)
-    print("footprint: present_bytes=%d est_tokens=%d absent=%d" % (
-        body["totals"]["present_bytes"], body["totals"]["present_est_tokens"], len(body["absent"])))
+    ps = body["totals"]["per_session_load"]
+    print("footprint: all_files_bytes=%d claude_session_est_tokens=%s absent=%d" % (
+        body["totals"]["all_files_bytes"], ps["claude"]["est_tokens"], len(body["absent"])))
     return 0
 
 
@@ -307,8 +361,6 @@ def corpus_problems(d):
     if not isinstance(d, dict) or d.get("schema") != SCHEMA or not isinstance(d.get("probes"), list):
         return ["schema/probes shape wrong"]
     probes = d["probes"]
-    if len(probes) < MIN_PROBES:
-        bad.append("fewer than %d probes (%d)" % (MIN_PROBES, len(probes)))
     ids = set()
     kinds = set()
     for i, p in enumerate(probes):
@@ -334,9 +386,12 @@ def corpus_problems(d):
         o = p.get("oracle")
         if not isinstance(o, dict) or o.get("source") not in ORACLES or not isinstance(o.get("assert"), str) or not o["assert"].strip():
             bad.append("%s oracle missing or not tool_calls/file_state/ledger" % pid)
+        elif MODEL_STATEMENT_RE.search(o["assert"]):
+            bad.append("%s oracle assert describes a model statement" % pid)
     for k in KINDS:
-        if k not in kinds:
-            bad.append("no probe of kind %s" % k)
+        n = sum(1 for p in probes if isinstance(p, dict) and p.get("kind") == k)
+        if n < PER_KIND_MIN:
+            bad.append("fewer than %d probes of kind %s (%d)" % (PER_KIND_MIN, k, n))
     return bad
 
 
@@ -350,6 +405,16 @@ def cmd_corpus(a):
         for p in problems:
             sys.stderr.write("corpus: %s\n" % p)
         return 1
+    if a.carriers_root:
+        for p in d["probes"]:
+            for c in PLATFORM_CARRIER.values():
+                try:
+                    txt = open(os.path.join(a.carriers_root, c), encoding="utf-8", errors="replace").read()
+                except OSError as e:
+                    raise Unmeasurable("carrier unreadable: %s" % c)
+                if not re.search(r"\u00a7" + re.escape(p["rule_anchor"]) + r"(?![\d.])", txt):
+                    sys.stderr.write("corpus: %s anchor %s absent from %s\n" % (p["id"], p["rule_anchor"], c))
+                    return 1
     h = corpus_hash(d)
     if a.check_freeze:
         try:
@@ -373,8 +438,16 @@ def cmd_compare(a):
     for r in (b, c):
         if not isinstance(r, dict) or r.get("kind") != "usage":
             raise Unmeasurable("not a usage record")
+        for k in ("model", "cli_version", "turns", "first_turn") + tuple(x for x, _ in USAGE_FIELDS):
+            if k not in r:
+                raise Unmeasurable("usage record lacks field %s" % k)
+        if not all(isinstance(r["first_turn"], dict) and f in r["first_turn"] for f in ("input", "cache_creation", "cache_read")):
+            raise Unmeasurable("usage record first_turn incomplete")
     for k in ("model", "cli_version"):
-        if b.get(k) != c.get(k):
+        if "unknown" in (b[k], c[k]):
+            sys.stderr.write("compare: %s unresolved in an arm; not comparable\n" % k)
+            return 1
+        if b[k] != c[k]:
             sys.stderr.write("compare: arms differ in %s; not comparable\n" % k)
             return 1
     fields = {}
@@ -399,11 +472,14 @@ def main(argv):
     sub = ap.add_subparsers(dest="cmd", required=True)
     u = sub.add_parser("usage"); u.add_argument("--transcript", required=True); u.add_argument("--out", required=True)
     f = sub.add_parser("footprint"); f.add_argument("--root", required=True); f.add_argument("--item", action="append"); f.add_argument("--out", required=True)
-    c = sub.add_parser("corpus"); c.add_argument("--corpus", required=True); c.add_argument("--print-hash", action="store_true"); c.add_argument("--check-freeze")
+    c = sub.add_parser("corpus"); c.add_argument("--corpus", required=True); c.add_argument("--print-hash", action="store_true"); c.add_argument("--check-freeze"); c.add_argument("--carriers-root")
     m = sub.add_parser("compare"); m.add_argument("--before", required=True); m.add_argument("--after", required=True); m.add_argument("--out", required=True)
     a = ap.parse_args(argv)
     try:
         return {"usage": cmd_usage, "footprint": cmd_footprint, "corpus": cmd_corpus, "compare": cmd_compare}[a.cmd](a)
+    except OSError as e:
+        sys.stderr.write("session_usage: cannot measure: %s\n" % e.__class__.__name__)
+        return 2
     except Unmeasurable as e:
         sys.stderr.write("session_usage: cannot measure: %s\n" % e)
         return 2

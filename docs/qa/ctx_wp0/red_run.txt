@@ -12,7 +12,7 @@ PASS U3-missing-field-exit2
 FAIL U4-explicit-zero-exit0 (want '0' got '2')
 FAIL U4-turns (want '1' got '')
 PASS U5-absent-transcript-exit2
-grep: /home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/u1.json: No such file or directory
+grep: /<home>/.cache/claude-tmp/tmp.sycNwmVXo1/u1.json: No such file or directory
 PASS U6-no-content-in-record
 FAIL U7-identical-record
 FAIL U8-transcript-sha (want '6a81ba958272653e802a623ad05ac599ceba23bedb0c47280d43daf3c6e05825' got '')
@@ -33,9 +33,9 @@ FAIL F6-control-positive (want 'true' got '')
 FAIL F6-control-negative (want 'true' got '')
 FAIL F7-three-runs (want '3' got '')
 FAIL F7-identical (want 'true' got '')
-grep: /home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/f1.json: No such file or directory
+grep: /<home>/.cache/claude-tmp/tmp.sycNwmVXo1/f1.json: No such file or directory
 PASS F8-no-absolute-path
-grep: /home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/f1.json: No such file or directory
+grep: /<home>/.cache/claude-tmp/tmp.sycNwmVXo1/f1.json: No such file or directory
 PASS F8-no-content
 FAIL F9-record-byte-identical
 PASS F10-bad-root-exit2
@@ -84,7 +84,7 @@ Traceback (most recent call last):
   File "<string>", line 1, in <module>
     import json,sys;d=json.load(open(sys.argv[1]));d["cache_read"]=60;json.dump(d,open(sys.argv[2],"w"))
                                 ~~~~^^^^^^^^^^^^^
-FileNotFoundError: [Errno 2] No such file or directory: '/home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/a.json'
+FileNotFoundError: [Errno 2] No such file or directory: '/<home>/.cache/claude-tmp/tmp.sycNwmVXo1/a.json'
 FAIL M1-exit (want '0' got '2')
 FAIL M1-cache-read-delta (want '-240' got '')
 FAIL M1-separate-fields (want '0' got '')
@@ -92,6 +92,6 @@ Traceback (most recent call last):
   File "<string>", line 1, in <module>
     import json,sys;d=json.load(open(sys.argv[1]));d["model"]="other";json.dump(d,open(sys.argv[2],"w"))
                                 ~~~~^^^^^^^^^^^^^
-FileNotFoundError: [Errno 2] No such file or directory: '/home/milosvasic/.cache/claude-tmp/tmp.sycNwmVXo1/a.json'
+FileNotFoundError: [Errno 2] No such file or directory: '/<home>/.cache/claude-tmp/tmp.sycNwmVXo1/a.json'
 FAIL M2-model-mismatch-exit1 (want '1' got '2')
 RESULT pass=11 fail=41

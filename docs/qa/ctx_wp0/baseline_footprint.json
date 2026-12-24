@@ -12,7 +12,7 @@
   }
  },
  "determinism": {
-  "body_sha256": "a606af797d1609333dd022c7f2fd8db874531238f7c8757b45142e501faefff0",
+  "body_sha256": "0ff7e6834df7c1ba04dca3beea31cce22b1233778e893463386f549b354714f9",
   "identical": true,
   "runs": 3
  },
@@ -34,7 +34,7 @@
   },
   "Constitution.md": {
    "bytes": 2474006,
-   "cls": "carrier",
+   "cls": "reference",
    "est_tokens": 618502,
    "sha256": "c975081ad1b65ec82fbdbb254398eb81fbdce57c5a36f8b98e3bd1b1fbf19570",
    "status": "present"
@@ -70,6 +70,11 @@
  },
  "kind": "footprint",
  "schema": 1,
+ "skipped_imports": {
+  "already_an_item": 0,
+  "not_a_file": 8,
+  "outside_root": 1
+ },
  "tokenizer": {
   "estimate": "bytes/4 (ceil), estimate not a model tokenizer",
   "real": {
@@ -79,23 +84,63 @@
   }
  },
  "totals": {
+  "all_files_bytes": 5543948,
+  "all_files_est_tokens": 1385987,
+  "all_files_note": "sum of every present file, loaded in one session or not; not a per-turn cost",
+  "all_files_with_imports_bytes": 5543948,
+  "all_files_with_imports_est_tokens": 1385987,
   "by_class": {
    "carrier": {
-    "bytes": 5515556,
-    "est_tokens": 1378889
+    "bytes": 3041550,
+    "est_tokens": 760388
    },
    "memory": {
     "bytes": 5492,
     "est_tokens": 1373
+   },
+   "reference": {
+    "bytes": 2474006,
+    "est_tokens": 618502
    },
    "user": {
     "bytes": 22900,
     "est_tokens": 5725
    }
   },
-  "present_bytes": 5543948,
-  "present_est_tokens": 1385987,
-  "with_imports_bytes": 5543948,
-  "with_imports_est_tokens": 1385987
+  "not_loaded_reference": [
+   "Constitution.md"
+  ],
+  "per_session_load": {
+   "agents": {
+    "bytes": 809130,
+    "est_tokens": 202283,
+    "items": [
+     "AGENTS.md"
+    ]
+   },
+   "claude": {
+    "bytes": 775195,
+    "est_tokens": 193799,
+    "items": [
+     "CLAUDE.md",
+     "memory:index",
+     "user:index"
+    ]
+   },
+   "gemini": {
+    "bytes": 746264,
+    "est_tokens": 186566,
+    "items": [
+     "GEMINI.md"
+    ]
+   },
+   "qwen": {
+    "bytes": 739353,
+    "est_tokens": 184839,
+    "items": [
+     "QWEN.md"
+    ]
+   }
+  }
  }
 }

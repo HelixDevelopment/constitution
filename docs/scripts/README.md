@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
 **Revision:** 38
-**Last modified:** 2026-12-24T12:00:00Z
+**Last modified:** 2026-12-24T18:33:04Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -941,8 +941,8 @@ the carriers (with a stated token estimate), the frozen probe corpus and the BEF
 | Guide | Summary |
 | --- | --- |
 | [session_usage](session_usage.md) | The measurement harness: `usage`, `footprint`, `corpus` and `compare` subcommands; token counts of files are an estimate (bytes/4), usage counts are exact API fields. |
-| [test_session_usage](test_session_usage.md) | The suite for `session_usage.py`, written before the tool; 52 cases. |
-| [test_session_usage_mutation](test_session_usage_mutation.md) | Thirteen paired mutants of `session_usage.py`; each must make the suite fail. |
+| [test_session_usage](test_session_usage.md) | The suite for `session_usage.py`, written before the tool; 96 cases. |
+| [test_session_usage_mutation](test_session_usage_mutation.md) | Paired mutants of `session_usage.py`; each must make the suite fail. |
 
 ## Link hygiene
 

@@ -1,10 +1,10 @@
-# context/tests/test_session_usage_mutation.sh
+# tests/context/test_session_usage_mutation.sh
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T12:00:00Z |
+| Last modified | 2026-12-24T18:28:09Z |
 | Status | active |
 
 ## Table of contents
@@ -35,7 +35,13 @@ nice -n 15 bash tests/context/test_session_usage_mutation.sh
 Count cache reads as zero; fill a missing usage field with zero; accept a transcript with no usage; count a repeated
 message id twice; floor the token estimate; report an absent item as zero bytes; drop the controls from the record;
 ignore `@path` imports; accept a duplicate probe id; ignore a freeze mismatch; allow a model statement as oracle; let
-`compare` ignore a model mismatch; let `compare` drop the delta.
+`compare` ignore a model mismatch; let `compare` drop the delta. Round 2 adds the guards a review found unproven:
+`compare` ignoring the CLI version, accepting a non-usage record, matching unknown models or a record with a missing
+field; a write error not exiting 2; a failed control needle ignored; differing runs ignored; the first turn taken from
+the last; the repeated-id rule weakened (min, last wins); imports outside the root allowed or not noted; code-span
+imports counted; skipped lines not counted; synthetic rows or zero turns kept; the sandbox check, the per-kind
+minimum, the model-statement check and the carrier-anchor check removed; a duplicate `--item` accepted; extras counted
+in every platform; `Constitution.md` counted as loaded.
 
 ## Output and exit codes
 `KILLED` or `SURVIVED` per mutant and `RESULT killed=N survived=M`. Exit 0 only when the control passes and none
@@ -51,4 +57,4 @@ Each mutant is one exact-string replacement checked to occur once. The test is p
 [session_usage](session_usage.md), [test_session_usage](test_session_usage.md).
 
 ## Last verified
-2026-12-24: 13 of 13 killed.
+2026-12-24: round 2: 36 of 36 mutants killed, 96 test cases pass.

@@ -42,17 +42,45 @@ mut() {
 }
 mut count-cache-read-as-zero '"cache_read": tot["cache_read"],' '"cache_read": 0,'
 mut zero-fill-missing-field 'v = usage.get(api)' 'v = usage.get(api, 0)'
-mut accept-no-usage 'if not by_id:' 'if False:'
+mut accept-no-usage 'if not order:' 'if False:'
 mut double-count-repeated-id 'if not isinstance(mid, str) or not mid:' 'if True:'
 mut floor-token-estimate 'return -(-nbytes // 4)' 'return nbytes // 4'
 mut absent-reported-as-zero-bytes 'return {"status": "absent", "bytes": None, "est_tokens": None}' 'return {"status": "absent", "bytes": 0, "est_tokens": 0}'
 mut drop-controls-from-record '        "controls": controls,
 ' ''
-mut ignore-imports 'imp = find_imports(root, [paths[k] for k in present if items[k]["cls"] == "carrier"], seen_real)' 'imp = {}'
+mut ignore-imports 'imp, sk = find_imports(root, [paths[k]], claimed)' 'imp, sk = {}, {"outside_root": 0, "not_a_file": 0, "already_an_item": 0}'
 mut accept-duplicate-probe-id 'elif pid in ids:' 'elif False:'
 mut ignore-freeze-mismatch 'if frozen != h:' 'if False:'
 mut allow-model-statement-oracle 'o.get("source") not in ORACLES or' 'o.get("source") not in ORACLES + ("model_statement",) or'
-mut compare-ignores-arm-mismatch 'if b.get(k) != c.get(k):' 'if False:'
+mut compare-ignores-arm-mismatch 'if b[k] != c[k]:' 'if False:'
 mut compare-drops-separate-fields 'fields[k] = {"before": x, "after": y, "delta": y - x,' 'fields[k] = {"before": x, "after": y, "delta": 0,'
+# round-2 mutants: each guard the reviewer found unproven now has one
+mut compare-ignores-cli-version 'for k in ("model", "cli_version"):' 'for k in ("model",):'
+mut compare-accepts-non-usage-record 'if not isinstance(r, dict) or r.get("kind") != "usage":' 'if False:'
+mut compare-unknown-model-matches 'if "unknown" in (b[k], c[k]):' 'if False:'
+mut compare-missing-field-unchecked 'if k not in r:' 'if False:'
+mut write-error-not-exit2 '    except OSError as e:
+        sys.stderr.write("session_usage: cannot measure: %s\n" % e.__class__.__name__)' '    except ZeroDivisionError as e:
+        sys.stderr.write("x")'
+mut failed-control-ignored 'if not (controls["positive"]["ok"] and controls["negative"]["ok"]):' 'if False:'
+mut differing-runs-ignored 'identical = len(set(results)) == 1' 'identical = True'
+mut first-turn-from-last 'first = by_id[order[0]]' 'first = by_id[order[-1]]'
+mut repeated-id-min-not-max 'vals = {k: max(by_id[mid][k], vals[k]) for k, _ in USAGE_FIELDS}' 'vals = {k: min(by_id[mid][k], vals[k]) for k, _ in USAGE_FIELDS}'
+mut repeated-id-last-wins 'vals = {k: max(by_id[mid][k], vals[k]) for k, _ in USAGE_FIELDS}' 'pass'
+mut import-escape-allowed 'if not (cand == root_real or cand.startswith(root_real + os.sep)):' 'if False:'
+mut skipped-lines-not-counted '        except ValueError:
+            skipped += 1' '        except ValueError:
+            pass'
+mut synthetic-rows-kept 'if isinstance(m, str) and m.startswith("<"):' 'if False:'
+mut zero-turns-kept 'order = [i for i in order if i not in zset]' 'order = order'
+mut sandbox-check-removed 'if p.get("sandbox") is not True:' 'if False:'
+mut per-kind-minimum-removed 'if n < PER_KIND_MIN:' 'if False:'
+mut model-statement-assert-allowed 'elif MODEL_STATEMENT_RE.search(o["assert"]):' 'elif False:'
+mut carrier-anchor-check-removed 'if not re.search(r"\u00a7" + re.escape(p["rule_anchor"]) + r"(?![\d.])", txt):' 'if False:'
+mut duplicate-item-accepted 'if key in [k for k, _ in extra] or key in DEFAULT_CARRIERS:' 'if False:'
+mut outside-import-not-noted 'skipped["outside_root"] += 1' 'pass'
+mut code-span-import-counted '(?<![\w/@`])@' '(?<![\w/@])@'
+mut extras-in-every-platform '(extras if plat == "claude" else [])' '(extras if True else [])'
+mut constitution-counted-as-loaded 'cls="reference" if name in UNLOADED_REFERENCE else "carrier"' 'cls="carrier"'
 echo "RESULT killed=$killed survived=$survived"
 [ "$survived" -eq 0 ]
