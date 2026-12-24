@@ -73,6 +73,9 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 export TZ=UTC
 unset EMAIL
 git config --global protocol.file.allow always; git config --global init.defaultBranch main; git config --global advice.graftFileDeprecated false
+# CON-PENDING-TRIAGE-B5: the fixtures are throwaway, so git need not fsync them (core.fsync=none changes durability only, never an object or ref)
+# and background gc must not start inside a fixture; the scratch volume may be a rotating disk shared with other jobs.
+git config --global core.fsync none; git config --global gc.auto 0
 # ── round 9 (CON-146, review F3): the date implementation is PINNED. The gate needs `date -d` (GNU coreutils). The suite
 # finds GNU date (`date`, `gnudate` or `gdate`, the first whose --version says "GNU coreutils"), puts it first on PATH as
 # `date` for everything it runs, and prints its version. When the host's default `date` is NOT GNU (uutils on the
@@ -1389,6 +1392,18 @@ for k in set(a)|set(b):
 print(",".join(sorted(s)) or "-")' "$1" "$2"; }
 # ── Part 2: mutants (skipped under GATE_UNDER_TEST: the seds target the current gate text) ──
 # Each mutant is classified in a background job with its own temp dir; MUT_JOBS jobs at a time (bounded, §12.8).
+# CON-PENDING-TRIAGE-B5 (measured): the proof is CPU-bound, not wait-bound. One classify is about 200 gate runs (0.2 s each on an idle
+# host, 0.5 s under contention, ~18 git processes per run) and the suite classifies about 600 mutants, so a fixed 3 jobs meant ~4 h
+# (one B5 run hit its 14400 s cap). The default is now derived from the host: the cores that are idle by the 1-minute load average,
+# minus 2 kept free, three quarters of them, clamped to 3..12 (never fewer than the old 3, and a busy host keeps 3). An explicit
+# MUT_JOBS still wins and keeps its 1..99 check. Each job is one bash with a few children and ~100 MB of scratch, far from the
+# §12.6/§12.12 ceilings, and a refused fork is already INCONCLUSIVE and re-run (resclean), never a verdict.
+if [ -z "${MUT_JOBS:-}" ]; then
+  _cpu="$(nproc 2>/dev/null || echo 4)"; _ld="$(cut -d. -f1 /proc/loadavg 2>/dev/null || echo 0)"
+  [[ "$_cpu" =~ ^[0-9]+$ ]] || _cpu=4; [[ "$_ld" =~ ^[0-9]+$ ]] || _ld=0
+  _mj=$(( (_cpu - _ld - 2) * 3 / 4 )); [ "$_mj" -ge 3 ] || _mj=3; [ "$_mj" -le 12 ] || _mj=12
+  MUT_JOBS="$_mj"; echo "mutant jobs: $MUT_JOBS (host-derived: $_cpu cores, 1-minute load $_ld; set MUT_JOBS to override)"
+fi
 n=0; mj="${MUT_JOBS:-3}"; [[ "$mj" =~ ^[1-9][0-9]?$ ]] || { echo "META: MUT_JOBS must be 1..99" >&2; exit 2; }; mnames=()
 mutant() { # name sed-expr
   if [ -n "${MUT_ONLY:-}" ] && ! [[ "$1" =~ $MUT_ONLY ]]; then return; fi

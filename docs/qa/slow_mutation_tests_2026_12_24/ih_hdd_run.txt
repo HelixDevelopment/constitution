@@ -1,0 +1,7 @@
+# item_history mutation test after the fix, TMPDIR on the rotating work volume, env -i, nice 15
+# wall time: secs=750
+  742.4 PASS: UOP5 killed by the Go oracle
+  745.4 PASS: UOP6 killed by the Go oracle
+  746.4 PASS: UOP7 killed by the Go oracle
+  748.6 PASS: UOP8 killed by the Go oracle
+  748.6 SUMMARY pass=415 fail=1

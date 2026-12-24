@@ -1,0 +1,10 @@
+# landing rulediff test after the fix (consumer layout of 5 governance files + scripts symlink)
+rc=0 secs=122
+  YAML dedent / quote-depth change INSIDE a blockquote are SUBSTANTIVE, an append inside one
+  ADDITIVE, a rewrap STRUCTURAL; (M-R5-1) an HTML-comment wrap is SUBSTANTIVE; (M-R5-2) the
+  [A,B,G] -> [B,A,G+Extra] repro reports ONE ADDITIVE hunk at occurrence 2; (M-R5-3, setext
+  half) a '---' under a paragraph is SUBSTANTIVE. HONEST BOUNDARY: an unfenced 4-space
+  indented code block dedent is NOT modeled (latent false-PASS-capable, zero real instances);
+  see classify_diff() boundaries (5)-(8).
+
+SUMMARY control_needle=ok landing_functional=yes rule_diff_functional=yes landing_fixture_verified=yes rulediff_fixtures_verified=yes landing_real_cli_verified=yes rulediff_real_cli_verified=yes nb1_v

@@ -1,0 +1,11 @@
+# Pin-mutation test profile (CON-PENDING-TRIAGE-B5), measured 2026-12-24, 16 logical cores (8 physical), rotating work volume
+- one gate run: 0.16 s solo, 301 execve (266 PATH-probe ENOENT, 18 git), sys 0.141 s of 0.159 s: process-creation bound
+- one classify = about 203 gate runs + about 60 fixtures; about 600 classifies (154 generated, 17 equivalence rows, ~254 inline, equivalents twice)
+- Part 1 (real vector under two dates + lints): 320 s
+- measured rate with the host-derived 6 jobs: about 1.8 to 3.6 classifies per minute at load 11 to 16, jbd2/sda1 and kswapd0 busy, 16 % iowait
+  => estimated 3 to 5.5 h; the full run was not completed (stopped by me), so NO completed wall time is claimed
+- mutated-gate content hashes: about 8 of ~410 duplicate; memoising gives about 2 %, not applied
+- early exit on first kill is unsound: 398 mutants feed the dirs.tsv direction lints with their full vectors
+- tried and reverted: a one-file git init template (28 -> 11 files per repository) changed 31 verdict fields of the real gate
+  (the gate answers differently in a template-less repository), so it is NOT applied
+- applied: host-derived MUT_JOBS default (3..12), core.fsync=none and gc.auto=0 in the throwaway HOME; part 1 verdict vector unchanged
