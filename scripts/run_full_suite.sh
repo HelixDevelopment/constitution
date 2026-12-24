@@ -57,6 +57,9 @@
 #   included) ends the run PARTIAL-DIRTY-TREE (exit 10), never PASS-FULL.
 #   The identity (HEAD of root and submodules, root status) is re-checked before every unit and
 #   at the end; any change stops the run and ends FAIL (exit 1). Roster and lock: no symlinks.
+# CACHE  --cache {off,shadow,verify} [--cache-dir DIR] (default off). shadow records, next to each REAL result, whether the unit's input-hash key
+#   would have been a verdict-cache hit; verify also fails the run (exit 1) when a would-hit's cached result differs from the fresh one
+#   or the store is tampered. NO verdict is ever reused (section 11.4.40); `--cache use` is refused. docs/guides/full_suite_verdict_cache_adapter.md.
 # SNAPSHOT  --snapshot runs the SAME suite against a FROZEN COPY of the tracked tree instead of the
 #   live checkout, so a concurrent writer can no longer invalidate the run mid-flight. The freeze is
 #   `git archive HEAD` extracted into

@@ -5332,6 +5332,29 @@ def known_options():
     return set(re.findall(r'"(-{1,2}[A-Za-z][A-Za-z0-9-]*)"', "\n".join(l for l in src.splitlines() if l.lstrip().startswith(("if x", "elif x")))))  # io: not-gov (splits an in-memory source string, reads no file)
 
 
+CACHE_AD = None  # CACHE-ADAPTER hook: set by main(); the NullAdapter when --cache is off
+
+
+def load_cache_adapter(here, mode, cache_dir, root, outdir):
+    """CACHE-ADAPTER hook (CON-PENDING-CACHE-ADAPTER). Loads scripts/full_suite/verdict_cache_adapter.py BY PATH (this
+    engine runs with python3 -I, so no sys.path import). Mode off never imports it. Logic and docs: that module."""
+    if mode == "off":
+        class _Off:
+            def before_unit(self, u): pass
+            def after_unit(self, u, v, r, s): pass
+            def finish(self, o): pass
+            def fail_rc(self, rc): return rc
+        return _Off()
+    import importlib.util
+
+    sp = importlib.util.spec_from_file_location("verdict_cache_adapter", os.path.join(here, "verdict_cache_adapter.py"))
+    mod = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(mod)
+    cd = cache_dir or os.environ.get("HELIX_FULL_SUITE_CACHE_DIR") or os.path.join(
+        os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache"), "helix", "full_suite", "verdict_cache")
+    return mod.make_adapter(mode, root, cd, outdir)
+
+
 def main(argv):
     global ROOT, SAFE_RM
     here = os.path.dirname(os.path.abspath(__file__))
@@ -5356,6 +5379,7 @@ def main(argv):
     # Seeded from the module default so the --rotate-heavy branch only OVERRIDES it; without this the name is
     # local to main() and unset on every run that does not pass the flag (the UnboundLocalError above).
     rotate_heavy = DEFAULT_ROTATE_HEAVY
+    cache_mode, cache_dir = "off", ""  # CACHE-ADAPTER hook (CON-PENDING-CACHE-ADAPTER): shadow/verify only, no `use`
     a = list(argv)
     while a:
         x = a.pop(0)
@@ -5391,6 +5415,12 @@ def main(argv):
                     raise ValueError
             except (TypeError, ValueError):
                 raise Fatal(2, "bad --rotate-heavy (non-negative integer)")
+        elif x == "--cache":  # CACHE-ADAPTER hook
+            cache_mode = val()
+            if cache_mode not in ("off", "shadow", "verify"):
+                raise Fatal(2, f"bad --cache {cache_mode!r} (off, shadow or verify; reusing a verdict is not available)")
+        elif x == "--cache-dir":  # CACHE-ADAPTER hook
+            cache_dir = val()
         elif x == "--known":
             known = val()
         elif x == "--check-known-open":
@@ -5739,6 +5769,8 @@ def main(argv):
         raise KeyboardInterrupt()
 
     signal.signal(signal.SIGTERM, handler)
+    global CACHE_AD
+    CACHE_AD = load_cache_adapter(here, cache_mode, cache_dir, root, outdir)  # CACHE-ADAPTER hook
     try:
         for n, u in enumerate(units, 1):
             if not u["run"]:
@@ -5787,6 +5819,7 @@ def main(argv):
             t = unit_timeout(u, tmo, unit_tmo)
             u["tmo"] = t
             logrel = f"logs/{len(res.recs):06d}.log"
+            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: key from the inputs as they are BEFORE the unit runs
             rc, timed_out, secs, leaked, env_names, tail, overflow, logsha, go_env = (
                 run_unit(
                     u,
@@ -5852,6 +5885,7 @@ def main(argv):
                 logrel,
                 logsha,
             )
+            CACHE_AD.after_unit(u, verdict, reason, logsha)  # CACHE-ADAPTER hook: record only, never a result
             out(
                 f"[{n}/{total}] {verdict}{f' ({reason})' if reason else ''} {u['id']} {secs}s{f' leaked={leaked}' if leaked else ''}"
             )
@@ -5989,6 +6023,7 @@ def main(argv):
         fh.write("".join(esc_out(entry) + "\n" for entry in summ))
     for entry in summ:
         out(entry)
+    CACHE_AD.finish(out)  # CACHE-ADAPTER hook: one summary line, nothing else
     tail = f"SKIP={cats['SKIP']} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}"
     nf = " -- not a section 11.4.40 full retest"
     if id_changed:
@@ -6049,7 +6084,8 @@ def main(argv):
 
 if __name__ == "__main__":
     try:
-        sys.exit(main(sys.argv[1:]))
+        _rc = main(sys.argv[1:])
+        sys.exit(CACHE_AD.fail_rc(_rc) if CACHE_AD is not None else _rc)  # CACHE-ADAPTER hook: verify mode only
     except Fatal as e:
         err(f"run_full_suite: {e}")
         if e.code == 3:

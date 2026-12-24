@@ -24,6 +24,7 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Extensions Guide - installing and managing constitution extensions](extensions_guide.md)
 - [Feature Research Engine Guide — task by task](feature_research_engine_guide.md)
 - [Full-suite retest runner (§11.4.40)](full_suite_runner_guide.md)
+- [Full-suite verdict-cache adapter (`--cache shadow` / `verify`)](full_suite_verdict_cache_adapter.md)
 - [Governance Anchor Tooling Guide — task by task](governance_anchor_tooling_guide.md)
 - [Gate System Guide — task by task](gate_system_guide.md)
 - [Guard-hook registration — how the PreToolUse guards actually get wired into a project](guard_hook_registration.md)

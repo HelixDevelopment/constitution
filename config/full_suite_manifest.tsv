@@ -1590,6 +1590,7 @@ tests/test_no_head_red_builder.sh	sh	entry	default	bash	-	auto
 tests/test_no_head_red_builder_mutations.sh	sh	entry	default	bash	-	override: fast (measured 5.6 s, one shared clone, no sweep); paired mutations of the redpin census guard
 tests/test_post_update_hub_gates.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite.sh	sh	entry	default	bash	-	auto
+tests/test_run_full_suite_cache_adapter.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_go.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_go_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_run_full_suite_mutations.sh	sh	entry	heavy	bash	-	auto
@@ -1600,6 +1601,8 @@ tests/test_run_full_suite_unit_timeouts.sh	sh	entry	default	bash	-	auto
 tests/test_run_full_suite_unit_timeouts_mutations.sh	sh	entry	heavy	bash	-	auto
 tests/test_sweep_covenant_dedup.sh	sh	entry	default	bash	-	auto
 tests/test_type_coverage.sh	sh	entry	default	bash	-	auto
+tests/test_verdict_cache_adapter.py	py	entry	default	python3	-	auto
+tests/test_verdict_cache_adapter_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/test_verify_helix_deps_manifests.sh	sh	entry	default	bash	-	auto
 tests/testing/fixtures/fake_agent_cli.py	py	fixture	-	-	-	fixture path (not a test entry point)
 tests/testing/fixtures/fake_curl.py	py	fixture	-	-	-	fixture path (not a test entry point)
