@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-06 |
-| Last modified | 2026-12-06T00:00:00Z |
+| Last modified | 2026-12-24T20:50:15Z |
 | Status | active |
 
 ## Table of contents
@@ -95,6 +95,10 @@ A lag FAIL names the literal the fleet propagates but the subject lacks:
 4. **`CM_ANCHOR_BLOCK_SCAN`** overrides only WHERE the extractor loads from, so
    a one-place mutant copy of the gate in a scratch directory is judged with the
    real extractor and caught for the check it disables.
+
+## Carrier full text (WP5a)
+
+This tool reads each governance carrier through `carrier_body` (`scripts/gates/lib/carrier_body.sh`, see `carrier_body.md`): the file that holds the carrier's FULL text, never a thin carrier. While a carrier is declared `full` in `config/carrier_forms.tsv` the file read is the root carrier itself, so every result is unchanged. Evidence: `docs/qa/ctx_wp5a/matrix_after.tsv`.
 
 ## Related scripts
 

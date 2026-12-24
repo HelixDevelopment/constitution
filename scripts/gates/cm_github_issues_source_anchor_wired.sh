@@ -156,9 +156,15 @@ has "$TMP/nc.txt" "NEEDLE-PHRASE"                 || blind "carrier block extrac
 CANON="$ROOT/Constitution.md"
 [ -f "$CANON" ] || blind "Constitution.md not found under $ROOT"
 [ "$(count_heads "$CANON" 286)" = 1 ]             || blind "real-file control needle: expected exactly one §11.4.286 heading in Constitution.md"
+# carrier_body (WP5a): read each carrier through the one function that names its full text.
+# shellcheck source=lib/carrier_body.sh
+_cb_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$_cb_dir/lib/carrier_body.sh" ]; then . "$_cb_dir/lib/carrier_body.sh"
+elif [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then . "$ROOT/scripts/gates/lib/carrier_body.sh"   # a mutation harness runs a copy of this gate
+else cbp() { printf '%s\n' "$1/$2"; }; fi
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
-    [ -f "$ROOT/$f" ] || continue
-    [ "$(count_blockstarts "$ROOT/$f" 286)" = 1 ] || blind "real-file control needle: expected exactly one §11.4.286 block-start in $f"
+    [ -f "$(cbp "$ROOT" "$f")" ] || continue
+    [ "$(count_blockstarts "$(cbp "$ROOT" "$f")" 286)" = 1 ] || blind "real-file control needle: expected exactly one §11.4.286 block-start in $f"
 done
 
 # The eleven clause headings of §11.4.296, (A) to (K), as they open in the canon block.
@@ -266,7 +272,7 @@ done
 
 # ── 3. the four context mirrors ──────────────────────────────────────────────
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
-    P="$ROOT/$f"
+    P="$(cbp "$ROOT" "$f")"
     if [ ! -f "$P" ]; then fail "mirror $f: file missing"; continue; fi
     CB="$TMP/car_$f.txt"; carrier_block "$P" "$N" >"$CB"
     chk "mirror $f: exactly one §11.4.$N block-start" [ "$(count_blockstarts "$P" "$N")" = 1 ]

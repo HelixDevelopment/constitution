@@ -98,6 +98,11 @@ while [ $# -gt 0 ]; do
 done
 [ -d "$ROOT" ] || { echo "${GATE}: BLIND -- root not found: $ROOT" >&2; exit 2; }
 ROOT="$(cd "$ROOT" && pwd)"
+# carrier_body (WP5a): a carrier is read at the file that holds its FULL text.
+# shellcheck source=lib/carrier_body.sh
+if [ -f "$HERE/lib/carrier_body.sh" ]; then . "$HERE/lib/carrier_body.sh"
+elif [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then . "$ROOT/scripts/gates/lib/carrier_body.sh"   # a mutation harness runs a copy of this gate
+else cbp() { printf '%s\n' "$1/$2"; }; fi
 # verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
 _ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
 # shellcheck source=/dev/null
@@ -180,10 +185,10 @@ highest_of() { # highest_of <id-col stream on stdin>
     awk -F'\t' '{ n=$1; sub(/^§11\.4\./, "", n); split(n, p, "."); print p[1] }' | sort -n | tail -1
 }
 
-[ -f "$ROOT/$subj_path" ] || fail "C1 lockstep-subject carrier '$subj_path' is absent at $ROOT/$subj_path"
+[ -f "$(cbp "$ROOT" "$subj_path")" ] || fail "C1 lockstep-subject carrier '$subj_path' is absent at $ROOT/$subj_path"
 [ "$FAILN" -eq 0 ] || { echo "❌ ${GATE}: FAIL -- $FAILN check(s) failed"; exit 1; }
 
-subj_abs="$ROOT/$subj_path"
+subj_abs="$(cbp "$ROOT" "$subj_path")"
 subj_ids="$(anchor_set "$subj_abs" "$subj_form")" || blind "the extractor could not read $subj_path"
 subj_n="$(printf '%s' "$subj_ids" | grep -c . || true)"
 [ "${subj_n:-0}" -gt 0 ] || blind "C2 $subj_path yields ZERO block-starts — blindness, never a clean lockstep (§11.4.201(6))"
@@ -193,11 +198,11 @@ subj_high="$(printf '%s\n' "$subj_ids" | highest_of)"
 lags=0
 while IFS=$'\t' read -r m_path m_form _m_role; do
     [ -n "${m_path:-}" ] || continue
-    if [ ! -f "$ROOT/$m_path" ]; then
+    if [ ! -f "$(cbp "$ROOT" "$m_path")" ]; then
         fail "C2 mirror '$m_path' is absent at $ROOT/$m_path — a vanished carrier cannot be in lockstep"
         continue
     fi
-    m_ids="$(anchor_set "$ROOT/$m_path" "$m_form")" || blind "the extractor could not read $m_path"
+    m_ids="$(anchor_set "$(cbp "$ROOT" "$m_path")" "$m_form")" || blind "the extractor could not read $m_path"
     m_n="$(printf '%s' "$m_ids" | grep -c . || true)"
     [ "${m_n:-0}" -gt 0 ] || blind "C2 $m_path yields ZERO block-starts — blindness, never a clean lockstep"
     m_high="$(printf '%s\n' "$m_ids" | highest_of)"

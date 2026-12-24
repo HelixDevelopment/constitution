@@ -866,6 +866,25 @@ covenant_propagation_main() {
     carriers="$(printf '%s\n' "$_cpe_found" | sort)"
     fi
 
+    # carrier_body (WP5a, plan section 2.6): a carrier at the audited root is read at the file
+    # that holds its FULL text. A root carrier declared `full` is its own full text and is left
+    # as it is (messages and digests unchanged); only a thin (core/cards) root carrier is
+    # replaced by its declared full-text path. Errors keep the root path, so the checks below
+    # still see the thin file and report it; the CM-THIN-CARRIER-DELIVERY gate names the cause.
+    if [ -r "${_cpe_lib_dir:-$(dirname "${BASH_SOURCE[0]}")}/carrier_body.sh" ] && [ -e "$root/config/carrier_forms.tsv" ]; then
+        . "${_cpe_lib_dir:-$(dirname "${BASH_SOURCE[0]}")}/carrier_body.sh"
+        local _cpe_n _cpe_b _cpe_mapped=""
+        while IFS= read -r _cpe_n; do
+            [ -n "$_cpe_n" ] || continue
+            case "$_cpe_n" in
+                "$root"/CLAUDE.md|"$root"/AGENTS.md|"$root"/GEMINI.md|"$root"/QWEN.md)
+                    if _cpe_b="$(carrier_body "$root" "${_cpe_n##*/}" 2>/dev/null)" && [ -f "$_cpe_b" ]; then _cpe_n="$_cpe_b"; fi ;;
+            esac
+            _cpe_mapped="${_cpe_mapped}${_cpe_n}"$'\n'
+        done <<< "$carriers"
+        carriers="$(printf '%s' "$_cpe_mapped" | sed '/^$/d')"
+    fi
+
     # Honest gap enumeration — never a silent narrowing (§11.4.135 / §11.4.6).
     if [ "${#excl_report[@]}" -gt 0 ] && [ "${QUIET:-0}" != "1" ]; then
         echo "${GATE}: consumer exclusions applied (${#excl_report[@]}) from ${excl_file}:"
@@ -938,8 +957,15 @@ covenant_propagation_main() {
         # NO PIPELINE (see the CORRECTED note above): pure-bash whole-line
         # membership test. Quoted expansions inside a `case` pattern are
         # LITERAL, so glob metacharacters in a path cannot be interpreted.
+        # WP5a: a thin root carrier is audited at its declared full-text path, so that path
+        # (from carrier_body) counts as the discovery of the root file.
+        local _cpe_alt="${root}/${_needle}"
+        if declare -F carrier_body >/dev/null 2>&1; then
+            _cpe_alt="$(carrier_body "$root" "$_needle" 2>/dev/null)" || _cpe_alt="${root}/${_needle}"
+        fi
         if case "${_cpe_nl}${carriers}${_cpe_nl}" in
                *"${_cpe_nl}${root}/${_needle}${_cpe_nl}"*) true ;;
+               *"${_cpe_nl}${_cpe_alt}${_cpe_nl}"*) true ;;
                *) false ;;
            esac; then
             _needle_found=$((_needle_found + 1))

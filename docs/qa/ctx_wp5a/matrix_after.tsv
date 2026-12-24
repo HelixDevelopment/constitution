@@ -1,0 +1,39 @@
+AFTER	full	cm_canonical_mirror_body_lockstep	0	PASS CM-CANONICAL-MIRROR-BODY-LOCKSTEP — every one of the 2 declared row(s) satisfies its declared form; bodie
+AFTER	full	cm_gemini_md_lockstep	0	✅ CM-GEMINI-MD-LOCKSTEP: PASS — GEMINI.md is in lockstep with every mirror (same anchors, no depth lag)
+AFTER	full	cm_anchor_block_integrity	0	✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle
+AFTER	full	cm_repro_first_anchor_wired	0	CM-REPRO-FIRST-ANCHOR-WIRED: PASS — 174/174 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/ful
+AFTER	full	cm_state_fields_anchor_wired	0	CM-STATE-FIELDS-ANCHOR-WIRED: PASS — 242/242 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/fu
+AFTER	full	cm_provisional_done_anchor_wired	0	CM-PROVISIONAL-DONE-ANCHOR-WIRED: PASS — 117/117 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3
+AFTER	full	cm_scope_and_image_noworse_anchor_wired	0	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: PASS — 171/171 checks (root: /home/milosvasic/.cache/claude-tmp/thinm
+AFTER	full	cm_pr_delivery_anchor_wired	0	CM-PR-DELIVERY-ANCHOR-WIRED: PASS — 307/307 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/ful
+AFTER	full	cm_release_gate_anchor_wired	0	CM-RELEASE-GATE-ANCHOR-WIRED: PASS — 273/273 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/fu
+AFTER	full	cm_geo_substitute_anchor_wired	0	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: PASS — 137/137 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/
+AFTER	full	cm_github_issues_source_anchor_wired	0	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: PASS — 161/161 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.i
+AFTER	full	cm_covenant_114_230_propagation	0	✅ CM-COVENANT-114-230-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.230 blo
+AFTER	full	cm_covenant_114_286_propagation	0	✅ CM-COVENANT-114-286-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.286 blo
+AFTER	thin	cm_canonical_mirror_body_lockstep	0	PASS CM-CANONICAL-MIRROR-BODY-LOCKSTEP — every one of the 2 declared row(s) satisfies its declared form; bodie
+AFTER	thin	cm_gemini_md_lockstep	0	✅ CM-GEMINI-MD-LOCKSTEP: PASS — GEMINI.md is in lockstep with every mirror (same anchors, no depth lag)
+AFTER	thin	cm_anchor_block_integrity	0	✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle
+AFTER	thin	cm_repro_first_anchor_wired	0	CM-REPRO-FIRST-ANCHOR-WIRED: PASS — 174/174 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/thi
+AFTER	thin	cm_state_fields_anchor_wired	0	CM-STATE-FIELDS-ANCHOR-WIRED: PASS — 242/242 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/th
+AFTER	thin	cm_provisional_done_anchor_wired	0	CM-PROVISIONAL-DONE-ANCHOR-WIRED: PASS — 117/117 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3
+AFTER	thin	cm_scope_and_image_noworse_anchor_wired	0	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: PASS — 171/171 checks (root: /home/milosvasic/.cache/claude-tmp/thinm
+AFTER	thin	cm_pr_delivery_anchor_wired	0	CM-PR-DELIVERY-ANCHOR-WIRED: PASS — 307/307 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/thi
+AFTER	thin	cm_release_gate_anchor_wired	0	CM-RELEASE-GATE-ANCHOR-WIRED: PASS — 273/273 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/th
+AFTER	thin	cm_geo_substitute_anchor_wired	0	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: PASS — 137/137 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/
+AFTER	thin	cm_github_issues_source_anchor_wired	0	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: PASS — 161/161 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.i
+AFTER	thin	cm_covenant_114_230_propagation	0	✅ CM-COVENANT-114-230-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.230 blo
+AFTER	thin	cm_covenant_114_286_propagation	0	✅ CM-COVENANT-114-286-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.286 blo
+AFTER	mixed	cm_canonical_mirror_body_lockstep	0	PASS CM-CANONICAL-MIRROR-BODY-LOCKSTEP — every one of the 2 declared row(s) satisfies its declared form; bodie
+AFTER	mixed	cm_gemini_md_lockstep	0	✅ CM-GEMINI-MD-LOCKSTEP: PASS — GEMINI.md is in lockstep with every mirror (same anchors, no depth lag)
+AFTER	mixed	cm_anchor_block_integrity	0	✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle
+AFTER	mixed	cm_repro_first_anchor_wired	0	CM-REPRO-FIRST-ANCHOR-WIRED: PASS — 174/174 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/mix
+AFTER	mixed	cm_state_fields_anchor_wired	0	CM-STATE-FIELDS-ANCHOR-WIRED: PASS — 242/242 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/mi
+AFTER	mixed	cm_provisional_done_anchor_wired	0	CM-PROVISIONAL-DONE-ANCHOR-WIRED: PASS — 117/117 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3
+AFTER	mixed	cm_scope_and_image_noworse_anchor_wired	0	CM-SCOPE-AND-IMAGE-NOWORSE-ANCHOR-WIRED: PASS — 171/171 checks (root: /home/milosvasic/.cache/claude-tmp/thinm
+AFTER	mixed	cm_pr_delivery_anchor_wired	0	CM-PR-DELIVERY-ANCHOR-WIRED: PASS — 307/307 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/mix
+AFTER	mixed	cm_release_gate_anchor_wired	0	CM-RELEASE-GATE-ANCHOR-WIRED: PASS — 273/273 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/mi
+AFTER	mixed	cm_geo_substitute_anchor_wired	0	CM-GEO-SUBSTITUTE-ANCHOR-WIRED: PASS — 137/137 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.ig0c3i/
+AFTER	mixed	cm_github_issues_source_anchor_wired	0	CM-GITHUB-ISSUES-SOURCE-ANCHOR-WIRED: PASS — 161/161 checks (root: /home/milosvasic/.cache/claude-tmp/thinmx.i
+AFTER	mixed	cm_covenant_114_230_propagation	0	✅ CM-COVENANT-114-230-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.230 blo
+AFTER	mixed	cm_covenant_114_286_propagation	0	✅ CM-COVENANT-114-286-PROPAGATION: PASS — every owned carrier carries exactly one byte-identical §11.4.286 blo

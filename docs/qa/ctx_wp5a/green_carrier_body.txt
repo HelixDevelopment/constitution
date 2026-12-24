@@ -1,0 +1,14 @@
+ok   C1 full form returns the carrier file
+ok   C2 core form returns the full text, not the thin file
+ok   C3 missing row fails (rc 2)
+ok   C4 missing target fails (rc 2)
+ok   C5 dangling link fails (rc 2)
+ok   C6 core row with a full file fails
+ok   C7 full row with a different file fails
+ok   C8 unknown form fails
+ok   C9 no config: root file
+ok   C10 non-carrier passes through
+ok   C11 duplicate row fails
+ok   C12 path outside the root refused
+ok   C13 sourced function
+RESULT: 13 passed, 0 failed

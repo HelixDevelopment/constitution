@@ -178,6 +178,17 @@ def compare(canon_bodies, mirror_bodies):
     b = mirror_bodies[0] if mirror_bodies else ""
     return ("MATCH" if a == b else "MISMATCH"), digest(a), digest(b)
 
+def carrier_path(repo, name):
+    """The file holding a mirror's FULL text (WP5a): carrier_body for the four carriers."""
+    import subprocess
+    lib = os.path.join(os.environ.get("CMBL_LIB_DIR", ""), "carrier_body.sh")
+    if name in ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md") and os.path.isfile(lib):
+        r = subprocess.run(["bash", lib, repo, name], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            return r.stdout.strip()
+        return os.path.join(repo, "__CARRIER_BODY_ERROR__", name)
+    return os.path.join(repo, name)
+
 def read_rows(config):
     rows = []
     with open(config, encoding='utf-8', errors='replace') as fh:
@@ -202,7 +213,7 @@ def cmd_measure(repo, config):
             print(f"BADCONFIG line={n} anchor={anchor}"); return 2
         if form not in ("full-block", "compact-pointer"):
             print(f"BADCONFIG line={n} form={form}"); return 2
-        mpath = os.path.join(repo, mirror)
+        mpath = carrier_path(repo, mirror)
         if not os.path.isfile(mpath):
             print(f"BLIND mirror-absent {mirror}"); return 2
         canon = blocks(os.path.join(repo, "Constitution.md"))
@@ -267,7 +278,7 @@ if __name__ == "__main__":
     sys.exit(2)
 PY
 
-out="$(python3 "$impl" measure "$repo" "$config")"
+out="$(CMBL_LIB_DIR="$here/lib" python3 "$impl" measure "$repo" "$config")"
 rc=$?
 if [ -n "$out" ] && [ "$quiet" -eq 1 ]; then
     printf '%s\n' "$out" | grep -v '^ROW ' || true

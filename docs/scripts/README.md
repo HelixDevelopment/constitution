@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 40
-**Last modified:** 2026-12-24T20:30:00Z
+**Revision:** 41
+**Last modified:** 2026-12-24T20:50:15Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -1687,6 +1687,11 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [con437_shallow_history_blind_live](con437_shallow_history_blind_live.md)
 - [test_label_sync_prompt_delta](test_label_sync_prompt_delta.md)
 - [prove_prompt_delta_mutations](prove_prompt_delta_mutations.md)
+- [carrier_body](carrier_body.md)
+- [test_carrier_body](test_carrier_body.md)
+- [cm_thin_carrier_delivery](cm_thin_carrier_delivery.md)
+- [cm_thin_carrier_delivery_mutation_test](cm_thin_carrier_delivery_mutation_test.md)
+- [prove_thin_carrier_matrix](prove_thin_carrier_matrix.md)
 
 | Document | Purpose |
 | --- | --- |
@@ -1798,6 +1803,11 @@ it to a curated section — never edit this block.
 | [`cm_gate_mutation_class`](cm_gate_mutation_class.md) | `CM-GATE-MUTATION-CLASS` answers one question per gate: **when the paired mutation test fails the gate, what did the mutation actually change?** |
 | [`cm_gate_mutation_class_mutation_test`](cm_gate_mutation_class_mutation_test.md) | Proves `cm_gate_mutation_class.sh` is load-bearing: that it detects a mutation test which never leaves the artefact, **and that such a pair cannot be smuggled … |
 | [`cm_gate_reconciled_not_fake_passed`](cm_gate_reconciled_not_fake_passed.md) | §11.4.227(A) refuses silent gate debt: every `CM-*` gate named in the corpus is EITHER implemented OR covered by a registered deferral row. |
+| [`cm_thin_carrier_delivery`](cm_thin_carrier_delivery.md) | Checks the carrier form declaration: one row per carrier, form agrees with file, four carriers in lockstep (WP5a). |
+| [`cm_thin_carrier_delivery_mutation_test`](cm_thin_carrier_delivery_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_thin_carrier_delivery.sh` and the carrier_body wiring (WP5a). |
+| [`carrier_body`](carrier_body.md) | The one function that names the file holding a carrier's full text (WP5a). |
+| [`test_carrier_body`](test_carrier_body.md) | Test-first suite for `carrier_body` (WP5a). |
+| [`prove_thin_carrier_matrix`](prove_thin_carrier_matrix.md) | Runs the carrier-reading gates in three carrier states and prints the matrix (WP5a). |
 | [`cm_gemini_md_lockstep`](cm_gemini_md_lockstep.md) | Implements the `CM-GEMINI-MD-LOCKSTEP` gate named by §11.4.157. |
 | [`cm_gemini_md_lockstep_mutation_test`](cm_gemini_md_lockstep_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_gemini_md_lockstep.sh` (§11.4.157). |
 | [`cm_generated_artifacts_single_writer`](cm_generated_artifacts_single_writer.md) | Six of the eight most-churned committed files in this repository are build derivatives: the same build output born, changed and re-committed 9–14 separate … |

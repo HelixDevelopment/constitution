@@ -1,0 +1,9 @@
+cm_state_fields_anchor_wired rc=0 secs=453 last=[mutation:statefields] PASS: 275 RED/BLIND cases and 8 GREEN cases (1 control + 7 golden-FALSE) beha
+cm_provisional_done_anchor_wired rc=0 secs=113 last=[mutation:pdone] PASS: 120 RED/BLIND cases and 5 GREEN cases (1 control + 4 golden-FALSE) behaved as
+cm_scope_and_image_noworse_anchor_wired rc=1 secs=204 last=
+cm_scope_and_image_noworse_anchor_wired rc=0 (rerun after the tolerant-source fix) [mutation:noworse] PASS: 193 RED/BLIND cases and 7 GREEN cases (1 control + 6 golden-FALSE) behaved as required — cm_scope_and_image_noworse
+cm_pr_delivery_anchor_wired rc=0 secs=670 last=[mutation:pr-delivery] PASS: 376 RED/BLIND cases and 13 GREEN cases (1 control + 12 golden-FALSE) be
+cm_release_gate_anchor_wired rc=0 secs=570 last=[mutation:release-gate] PASS: 342 RED/BLIND cases and 12 GREEN cases (1 control + 11 golden-FALSE) b
+cm_geo_substitute_anchor_wired rc=0 secs=149 last=[mutation:geo] PASS: 149 RED/BLIND cases and 6 GREEN cases (1 control + 5 golden-FALSE) behaved as r
+cm_github_issues_source_anchor_wired rc=0 secs=177 last=[mutation:ghissues] PASS: 171 RED/BLIND cases and 6 GREEN cases (1 control + 5 golden-FALSE) behaved
+DONE

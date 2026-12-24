@@ -108,6 +108,11 @@ while [ $# -gt 0 ]; do
 done
 [ -d "$ROOT" ] || { echo "${GATE}: BLIND -- root not found: $ROOT" >&2; exit 2; }
 ROOT="$(cd "$ROOT" && pwd)"
+# carrier_body (WP5a): a carrier is read at the file that holds its FULL text.
+# shellcheck source=lib/carrier_body.sh
+if [ -f "$HERE/lib/carrier_body.sh" ]; then . "$HERE/lib/carrier_body.sh"
+elif [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then . "$ROOT/scripts/gates/lib/carrier_body.sh"   # a mutation harness runs a copy of this gate
+else cbp() { printf '%s\n' "$1/$2"; }; fi
 cm_gate_env_set SCAN CM_ANCHOR_BLOCK_SCAN "$HERE/lib/anchor_block_scan.py" path --trusted "$HERE/lib/anchor_block_scan.py"
 [ -r "$SCAN" ] || { echo "${GATE}: BLIND -- shared extractor missing at $SCAN" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "${GATE}: BLIND -- python3 required by the shared extractor" >&2; exit 2; }
@@ -191,7 +196,7 @@ fi
 # ── C2/C3/C4: per-carrier existence, non-empty extraction, duplication ──────
 while IFS=$'\t' read -r c_path c_form c_role; do
     [ -n "${c_path:-}" ] || continue
-    abs="$ROOT/$c_path"
+    abs="$(cbp "$ROOT" "$c_path")"
     if [ ! -f "$abs" ]; then
         fail "C2 declared carrier '$c_path' (role $c_role) is absent — a vanished carrier is §11.4.157 drift, not an empty result"
         continue

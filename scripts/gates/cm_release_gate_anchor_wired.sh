@@ -159,9 +159,15 @@ has "$TMP/nc.txt" "NEEDLE-PHRASE"                 || blind "carrier block extrac
 CANON="$ROOT/Constitution.md"
 [ -f "$CANON" ] || blind "Constitution.md not found under $ROOT"
 [ "$(count_heads "$CANON" 286)" = 1 ]             || blind "real-file control needle: expected exactly one §11.4.286 heading in Constitution.md"
+# carrier_body (WP5a): read each carrier through the one function that names its full text.
+# shellcheck source=lib/carrier_body.sh
+_cb_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$_cb_dir/lib/carrier_body.sh" ]; then . "$_cb_dir/lib/carrier_body.sh"
+elif [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then . "$ROOT/scripts/gates/lib/carrier_body.sh"   # a mutation harness runs a copy of this gate
+else cbp() { printf '%s\n' "$1/$2"; }; fi
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
-    [ -f "$ROOT/$f" ] || continue
-    [ "$(count_blockstarts "$ROOT/$f" 286)" = 1 ] || blind "real-file control needle: expected exactly one §11.4.286 block-start in $f"
+    [ -f "$(cbp "$ROOT" "$f")" ] || continue
+    [ "$(count_blockstarts "$(cbp "$ROOT" "$f")" 286)" = 1 ] || blind "real-file control needle: expected exactly one §11.4.286 block-start in $f"
 done
 
 # The eight clause headings of §11.4.298, (A) to (H).
@@ -215,7 +221,7 @@ pin_chk() { # pin_chk <label> <pinned digest> <text file>
 }
 block_of "$CANON" "$N" >"$TMP/pin_canon.txt"
 block_of "$CANON" 293 | note_para '**Refinement note (2026-11-07, release gate).**' >"$TMP/pin_note_293.txt"
-for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do [ -f "$ROOT/$f" ] && carrier_block "$ROOT/$f" "$N" >"$TMP/pin_car_$f.txt"; done
+for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do [ -f "$(cbp "$ROOT" "$f")" ] && carrier_block "$(cbp "$ROOT" "$f")" "$N" >"$TMP/pin_car_$f.txt"; done
 for n in 289 293; do block_of "$CANON" "$n" | note_para '**Refinement note (2026-12-01, hosted static files).**' >"$TMP/pin_note_hs_$n.txt"; done
 if [ "$PRINT" = 1 ]; then
     printf "PIN_CANON='%s'\n" "$(digest <"$TMP/pin_canon.txt")"
@@ -226,7 +232,7 @@ if [ "$PRINT" = 1 ]; then
 fi
 pin_chk "pinned: the §11.4.$N block of Constitution.md matches PIN_CANON" "$PIN_CANON" "$TMP/pin_canon.txt"
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
-    [ -f "$ROOT/$f" ] || continue
+    [ -f "$(cbp "$ROOT" "$f")" ] || continue
     pin_chk "pinned: mirror $f §11.4.$N block matches PIN_CARRIER" "$PIN_CARRIER" "$TMP/pin_car_$f.txt"
 done
 pin_chk "pinned: the §11.4.293 refinement note (2026-11-07, release gate) matches PIN_NOTE_293" "$PIN_NOTE_293" "$TMP/pin_note_293.txt"
@@ -438,7 +444,7 @@ done
 
 # ── 3. the four context mirrors ──────────────────────────────────────────────
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
-    P="$ROOT/$f"
+    P="$(cbp "$ROOT" "$f")"
     if [ ! -f "$P" ]; then fail "mirror $f: file missing"; continue; fi
     CB="$TMP/car_$f.txt"; carrier_block "$P" "$N" >"$CB"
     chk "mirror $f: exactly one §11.4.$N block-start" [ "$(count_blockstarts "$P" "$N")" = 1 ]
