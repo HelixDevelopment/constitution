@@ -35,6 +35,7 @@ Mission tracking. Every phase artefact is indexed here so none is an orphan (§1
 | [P6_release_readiness.md](v74/P6_release_readiness.md) | release dry-run blockers and tag convention |
 | [P6_release_evidence_prep.md](v74/P6_release_evidence_prep.md) | the FULL-gate evidence schema quoted from `release_all.sh`, the two `docs/qa/release-evidence/` templates, and what stays UNCONFIRMED |
 | [P8_pr_merge_survey.md](v74/P8_pr_merge_survey.md) | per-branch merge survey for both repos (survey only, nothing merged) |
+| [triage_b11_unguarded_done_claims.md](v74/triage_b11_unguarded_done_claims.md) | proposal table for the 36 unguarded done-claims (no tracker change) |
 | [P4_custody_evidence_floor.md](v74/P4_custody_evidence_floor.md) | why CON-411 cannot close on artifact evidence and CON-313 has no executable guard |
 | [P2_gate_crash_scan.md](v74/P2_gate_crash_scan.md) | 5 dead gates (sh vs bash-only lib), 8 suspects cleared, 254 unbound rules |
 | [P2_astgrep_rule_scope.md](v74/P2_astgrep_rule_scope.md) | why 66 unchecked-throwing-call findings are not defects (3 proofs) |
