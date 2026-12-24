@@ -274,6 +274,7 @@ scripts/fastcycle/tests/lib/bb_ref_bisect.py	py	excluded	-	-	-	reason: oracle: r
 scripts/fastcycle/tests/lib/consumer_required.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/fastcycle/tests/test_churn_rank_red.sh
 scripts/fastcycle/tests/lib/consumer_section.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/fastcycle/tests/test_anchor_citations_red.sh
 scripts/fastcycle/tests/lib/dec07_key_ref.py	py	excluded	-	-	-	reason: oracle: reference implementation used as an oracle by test_verdict_cache_red.sh (test_batch_bisect_red.sh and test_gate_shard_red.sh name it only in comments)
+scripts/fastcycle/tests/lib/memory_cap_probe.sh	sh	excluded	-	-	-	reason: helper: sourced by the precheck tests that need a hard memory cap (test_precheck_pack_build_red.sh and five more)
 scripts/fastcycle/tests/lib/dec15_flake_ref.py	py	excluded	-	-	-	reason: oracle: reference implementation used as an oracle by test_flake_ledger_red.sh
 scripts/fastcycle/tests/lib/dec17_drift_ref.py	py	excluded	-	-	-	reason: oracle: reference implementation used as an oracle by test_backstop_red.sh
 scripts/fastcycle/tests/lib/dec23_key_ref.py	py	excluded	-	-	-	reason: oracle: reference implementation used as an oracle by test_mutation_reuse_red.sh (heavy tier only)
