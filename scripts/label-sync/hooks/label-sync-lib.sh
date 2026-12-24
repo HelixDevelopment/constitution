@@ -389,6 +389,30 @@ ls_emit_context() {
   printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$ev" "$t"
 }
 
+# ls_ctx_changed <label> : delta-only context (WP6). Returns 0 (emit) when the
+# label differs from the last one emitted for THIS session, or when no record
+# exists / is unreadable (fail towards emitting); returns 1 (suppress) when it
+# is identical. State: $LS_HOOKSTATE/lastctx/<sid>, one line, per session, 0600.
+ls_ctx_changed() {
+  local f last
+  ls_valid_id "${LS_SID:-}" && [ -d "${LS_HOOKSTATE:-}" ] || return 0
+  f="$LS_HOOKSTATE/lastctx/$LS_SID"
+  [ -f "$f" ] && [ ! -L "$f" ] || return 0
+  IFS= read -r last <"$f" 2>/dev/null || return 0
+  [ "$last" = "$1" ] && return 1
+  return 0
+}
+# ls_ctx_record <label> : remember the label just emitted (atomic, per session).
+ls_ctx_record() {
+  local d f t
+  ls_valid_id "${LS_SID:-}" && [ -d "${LS_HOOKSTATE:-}" ] || return 0
+  d="$LS_HOOKSTATE/lastctx"; f="$d/$LS_SID"
+  ( umask 077; mkdir -p "$d" ) 2>/dev/null || return 0
+  t="$f.$$"
+  ( umask 077; printf '%s\n' "$1" >"$t" ) 2>/dev/null && mv -f -- "$t" "$f" 2>/dev/null || rm -f -- "$t" 2>/dev/null
+  return 0
+}
+
 # ls_hook_run <main-function> : run it fail-soft (stderr dropped, any failure
 # swallowed), print its stdout once if non-empty, ALWAYS exit 0. A hook must
 # never block, never delay (each call is bounded by the settings.json timeout) and never add noise.

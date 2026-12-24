@@ -904,6 +904,7 @@ scripts/hooks/test_guard_track_branch_label.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_guard_work_track_binding.sh	sh	entry	default	bash	-	auto
 scripts/hooks/test_issue_sync_hooks.sh	sh	entry	heavy	bash	-	auto
 scripts/hooks/test_label_sync_hooks.sh	sh	entry	default	bash	-	auto
+scripts/hooks/test_label_sync_prompt_delta.sh	sh	entry	default	bash	-	auto
 scripts/host_limits/test_gate_sweep_seam.sh	sh	entry	default	bash	-	auto
 scripts/host_limits/test_scan_host_literals_base.py	py	entry	default	python3	-	auto
 scripts/issue_sync/tests/test_adapters.py	py	entry	default	python3	-	auto
@@ -927,6 +928,7 @@ scripts/label-sync/hook_mutants.py	py	excluded	-	-	-	reason: library: mutant cat
 scripts/label-sync/mcp/prove_mcp_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/prove_adapter_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/prove_hook_mutations.sh	sh	entry	heavy	bash	-	auto
+scripts/label-sync/prove_prompt_delta_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/prove_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/prove_mutations.sh	sh	entry	heavy	bash	-	auto
 scripts/label-sync/render/tests/a4_precondition.sh	sh	excluded	-	-	-	reason: helper: sourced by scripts/label-sync/render/tests/test_render.sh

@@ -42,6 +42,7 @@ main() {
   # derived from this process; otherwise the session follows the active alias.
   local how="follows the operator's active alias: no alias could be derived for this process"
   [ -n "${LS_SESSION_PINNED:-}" ] && how="pinned to the alias this session runs under"
+  ls_ctx_record "$lbl"   # start/compaction emits in full; prompts then emit only changes
   ls_emit_context SessionStart "[label-sync] work-stream label of this session: $lbl ($how)"
 }
 ls_hook_run main

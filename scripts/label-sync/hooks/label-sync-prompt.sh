@@ -16,6 +16,8 @@
 #           CLAUDE_PROJECT_DIR), LABEL_SYNC_*. Large prompts (> 64 Ki chars) go
 #           from the payload to the ledger's 0600 temp file without ever being a
 #           shell variable or an argv (8 MiB: ~1.5 s on a loaded host).
+#           The context line is delta-only: emitted when the label differs from
+#           the last one emitted in the session (state hooks/lastctx/<sid>).
 # Outputs : stdout: ONE JSON line with hookSpecificOutput.additionalContext
 #           ("[label-sync] current work-stream label: ...") or nothing.
 # Exit    : ALWAYS 0; never blocks the prompt; median < 150 ms.
@@ -81,6 +83,10 @@ main() {
   fi
   eff="${eff%%$'\n'*}"
   [ -n "$eff" ] || return 0
+  # delta-only (WP6): the ledger row above is written on every prompt; the
+  # context line only when the label changed since the last emission.
+  ls_ctx_changed "$eff" || return 0
+  ls_ctx_record "$eff"
   ls_emit_context UserPromptSubmit "[label-sync] current work-stream label: $eff"
 }
 ls_hook_run main

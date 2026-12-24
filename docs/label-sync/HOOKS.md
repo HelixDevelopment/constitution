@@ -1,7 +1,7 @@
 # label-sync hooks and wiring
 
-**Revision:** 6
-**Last modified:** 2026-12-04T16:22:02Z
+**Revision:** 7
+**Last modified:** 2026-12-24T12:00:00Z
 
 | Field | Value |
 | --- | --- |
@@ -122,7 +122,7 @@ active context. **No hook reads or writes `active.json`.**
 | Script | Event / matcher | Payload fields read | Effect |
 | --- | --- | --- | --- |
 | `label-sync-session-start.sh` | `SessionStart` `*` | `session_id`, `cwd`, `source`, `model` | `register --kind session` with `--session`, `--cwd`, the pid of the owning `claude` process, track/branch/alias/model/effort from the canonical labeler (`scripts/multitrack/track_branch_label.sh`, run with `CLAUDE_CODE_SESSION_ID` exported), `--follow-active false` when an alias was derived. A string `model` in the payload wins over the labeler's transcript lookup. Resumed under another alias ⇒ simply re-pinned; the core re-renders the subtree. Output: `additionalContext` with the label `register` printed. |
-| `label-sync-prompt.sh` | `UserPromptSubmit` | `session_id`, `cwd`, `prompt` | ledger row (§5, opt-in); ONE `update --state running` that re-asserts the derived fields **and the pinned binding** (`--alias A --follow-active false`); re-registers if the entity is missing; `additionalContext` = the effective label `update` printed. |
+| `label-sync-prompt.sh` | `UserPromptSubmit` | `session_id`, `cwd`, `prompt` | ledger row (§5, opt-in); ONE `update --state running` that re-asserts the derived fields **and the pinned binding** (`--alias A --follow-active false`); re-registers if the entity is missing; `additionalContext` = the effective label `update` printed, **only when it differs from the last one emitted in this session** (WP6: state file `hooks/lastctx/<sid>`, one line, 0600; a missing or unreadable file means emit; the ledger row is written on every prompt regardless). `label-sync-session-start.sh` (start, resume, compaction) always emits and records its label, so prompts after it stay silent until the label changes. |
 | `label-sync-agent-register.sh` | `PreToolUse` `Agent\|Task` | `tool_name`, `tool_use_id`, `tool_input.description`, `tool_input.subagent_type`, `tool_input.model`, optional `agent_id` | parses the `(T<N>/<branch> - <alias>[ - <model>[ - <effort>]])` prefix; registers `subagent:<tool_use_id>` under the session (or under the PAIRED subagent when the payload's `agent_id` belongs to one — a nested dispatch); writes `pending/<sid>/<tool_use_id>` (entity id, subagent_type). Keyed by `tool_use_id`, so a double delivery is one registration; an absent id gets a deterministic hash, never a time-based one. Never blocks, prints nothing. **Composition with `guard-track-branch-label.sh`**: the guard (unchanged) blocks unlabelled and stale-alias dispatches; this hook registers only a dispatch the guard will allow. |
 | `label-sync-subagent-start.sh` | `SubagentStart` | `session_id`, `agent_id`, `agent_type` | candidates = pending registrations whose `subagent_type` equals `agent_type` (an empty type on either side matches): exactly one ⇒ `agentmap/<agent_id>` (entity id, session id); **two or more ⇒ AMBIGUOUS: nothing is paired**; an `agent_id` already paired ⇒ no-op (double delivery never re-pairs). |
 | `label-sync-subagent-stop.sh` | `SubagentStop` | `session_id`, `agent_id` | `unregister` (state `done`) the paired entity; an unpaired/ambiguous agent changes nothing. |
@@ -426,7 +426,7 @@ switch on resume — the session simply re-pins).
 * **Limits (§11.4.6):** parallel same-type subagent dispatches stay unpaired until Stop/SessionEnd
   (§3); a genuinely identical prompt re-sent within 2 s is recorded once (§5); the model of a
   background subagent introspecting its own transcript is the labeler's documented open
-  limitation; the `UserPromptSubmit` additionalContext line adds ~25 tokens per prompt; live
+  limitation; the `UserPromptSubmit` additionalContext line (~39 tokens) is now emitted only when the label changes (WP6, delta-only; tests `scripts/hooks/test_label_sync_prompt_delta.sh`, mutations `scripts/label-sync/prove_prompt_delta_mutations.sh`, 6 mutants); live
   delivery of any hook in a real session was not observed by this stream.
 
 ## 11. Review findings addressed (revision 2)
