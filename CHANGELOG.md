@@ -4,7 +4,7 @@
 
 - **`scripts/full_suite/run_full_suite.py`:** `--jobs auto|N` starts the units of the `parallel` lane (`config/full_suite_parallel_lanes.tsv`) in forked workers; everything else runs alone. Round 1 fixes: the identity read at the start of the loop is compared with the start identity (a moved tree no longer passes as a baseline, serial mode included); finished units are recorded when the runner is interrupted; the parent reaps the unit of a dead worker and workers are ended in a `finally`; workers ignore SIGINT and block signals during their own cleanup.
 - **Lane table:** evidence cells now say what the scan found (git only in the unit's own scratch repository); eight units seeded `parallel` by the scan move to `serial` (one writes into the repository, seven are timing-sensitive or measure the host area); two slow-unit timers raised above the siblings they cite.
-- **Tests:** `tests/test_run_full_suite_parallel.sh` (84 checks); the older mutation tables were re-anchored. Not run here: the full mutation tables, a real retest (no speed-up is claimed).
+- **Tests:** `tests/test_run_full_suite_parallel.sh` (84 checks); eight stale mutation rows were re-anchored (M6 M29 I1 RW2 RW3, UT8 UT12 UT15) and nine pool mutants added (PL17-PL25; eight killed, PL18 is a measured equivalent that survives because the finally kill_all covers it); `tests/test_run_full_suite.sh` 1269/0. Not run here: the full mutation tables, a real retest (no speed-up is claimed).
 - **Docs:** `docs/guides/full_suite_runner_guide.md` revision 45, `docs/scripts/run_full_suite.md` revision 7 (`--jobs`).
 
 #### Review speed rules — operator decisions P3 and P4 of 2026-12-24 (not a release; Roadmap-Item CON-PENDING-SPEED-RULES; PROVISIONAL, independent review owed)

@@ -51,7 +51,7 @@ mutants=(
   'PL15 a duplicate lane pattern is accepted|killed|        if c[0] in seen:|||        if False:'
   'PL16 a lane pattern that matches no entry row is accepted|killed|        if not any(fnmatch.fnmatchcase(e, c[0]) for e in entries):|||        if False:'
   'PL17 a worker that dies without a report is recorded PASS (review r1 RM1)|killed|"ERROR", "pool_worker_failed", "runner-pool", -1, 0|||"PASS", "", "runner-pool", 0, 0'
-  'PL18 no kill_all when the identity changes (RM2)|killed|pool.kill_all()\n                        drop_pending(running)|||drop_pending(running)'
+  'PL18 no kill_all in the identity-change branch: EQUIVALENT, the finally kill_all runs right after the loop break and ends the same workers (measured: suite passes; RM2 itself is guarded by the finally, see PL21)|survives|pool.kill_all()\n                        drop_pending(running)|||drop_pending(running)'
   'PL19 no identity check before a unit on a started pool (RM3)|killed|                    elif started_any:|||                    elif False:'
   'PL20 the generated-set fingerprint is dropped from the batch check (RM5)|killed|status, gen_fingerprint(root)), (st.stdout|||status, ""), (st.stdout'
   'PL21 no finally kill_all: an exception leaves workers and units (B4c)|killed|        if pool is not None:\n            pool.kill_all()  # idempotent|||        if False:\n            pool.kill_all()  # idempotent'
