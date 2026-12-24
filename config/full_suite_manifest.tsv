@@ -1039,6 +1039,7 @@ scripts/workable-items/mutation/created_at_r2_mutation_shard_1of4.sh	sh	entry	he
 scripts/workable-items/mutation/created_at_r2_mutation_shard_2of4.sh	sh	entry	heavy	bash	-	override: tier heavy: shard 2 of 4 of created_at_r2_mutation_runner.py, 33 to 34 mutants (measured 235 s for 23 mutants at load 5); CON-313
 scripts/workable-items/mutation/created_at_r2_mutation_shard_3of4.sh	sh	entry	heavy	bash	-	override: tier heavy: shard 3 of 4 of created_at_r2_mutation_runner.py, 33 to 34 mutants (measured 235 s for 23 mutants at load 5); CON-313
 scripts/workable-items/mutation/states_mutation_runner.py	py	entry	heavy	python3	-	auto
+scripts/workable-items/mutation/test_states_runner_skip.py	py	entry	default	python3	-	auto
 tests/action_prefix/meta_test_action_prefix_grammar.sh	sh	entry	heavy	bash	-	auto
 tests/action_prefix/test_action_prefix_grammar.sh	sh	entry	default	bash	-	auto
 tests/action_prefix/test_hook_e2e.sh	sh	entry	default	bash	-	auto

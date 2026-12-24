@@ -332,8 +332,30 @@ def is_stale_killed(verdict, key, ledger):
     counts as well. An equivalent mutant behaves like the original, and the original's
     test finished inside the same budget (the control needle), so a timeout either
     refutes the proof or leaves it unconfirmed (for example a load-induced timeout);
-    either way the entry is re-examined, never passed silently (fail closed)."""
+    either way the entry is re-examined, never passed silently (fail closed).
+    B8: main() first confirms a ledgered kill by LEDGER_KILL_RERUNS reruns (settle_ledger_kill); this
+    classifier sees the verdict AFTER that step, so a kill reaching it was confirmed by every rerun, and a
+    kill that a rerun contradicted was counted as UNSTABLE (reported with an unstable=N summary field)."""
     return verdict in ("KILLED", "KILLED-TIMEOUT") and key in ledger
+
+
+LEDGER_KILL_RERUNS = 2
+
+
+def settle_ledger_kill(first, rerun_verdicts):
+    """B8 (CON-PENDING-TRIAGE-B8, section 11.4.102): a ledger entry holds a logical proof that no input
+    separates the mutant. A single kill of such a mutant measured under host load (the meta target's test
+    scales its signal delays to the measured run time) is a timing flake, not a refutation: the same mutant,
+    run alone, SURVIVED the test (EQUIVALENT) on the same tree. So a KILLED / KILLED-TIMEOUT verdict of a
+    LEDGERED mutant is confirmed by LEDGER_KILL_RERUNS reruns; the entry is STALE only when every rerun is
+    also a kill. When any rerun passes the verdict is "UNSTABLE" (counted as equivalent, reported on its own
+    line with the verdicts seen, never silent). Non-ledgered mutants are not re-run: a false kill there is
+    conservative."""
+    if first not in ("KILLED", "KILLED-TIMEOUT"):
+        return first
+    if all(v in ("KILLED", "KILLED-TIMEOUT") for v in rerun_verdicts):
+        return first
+    return "UNSTABLE"
 
 
 def run_bounded(cmd, cwd, env, timeout):
@@ -405,7 +427,7 @@ def main(argv):
     if a.only:
         allm = [m for m in allm if m["key"] in a.only]
     res = {"KILLED": 0, "KILLED-TIMEOUT": 0, "SURVIVED": 0, "EQUIVALENT": 0, "INVALID": 0, "BLIND": 0,
-           "STALE": 0}
+           "STALE": 0, "UNSTABLE": 0}
     outfh = open(a.out, "w", encoding="utf-8") if a.out else None  # noqa: SIM115 -- kept open across the `finally` that removes the scratch tree because the run summary is emitted after it; closed at the end of this function
 
     def emit(line):
@@ -449,6 +471,18 @@ def main(argv):
                             v = "EQUIVALENT"
                         else:
                             v = "SURVIVED"
+                        if v in ("KILLED", "KILLED-TIMEOUT") and m["key"] in ledger:
+                            reruns = []
+                            for _ in range(LEDGER_KILL_RERUNS):
+                                rc2, _o2 = run_bounded(t["test"], work, e, t["timeout"])
+                                reruns.append("KILLED-TIMEOUT" if rc2 is None else ("KILLED" if rc2 != 0 else "PASSED"))
+                                if rc2 == 0:
+                                    break
+                            v2 = settle_ledger_kill(v, reruns)
+                            if v2 == "UNSTABLE":
+                                emit("UNSTABLE\t{}\t{}\tledgered mutant killed once ({}) but not on every rerun {}: counted EQUIVALENT, UNCONFIRMED (a load-dependent flake or an intermittently-killed false entry; re-examine the entry when this count is not 0)".format(m["key"], name, v, reruns))
+                                res["UNSTABLE"] += 1
+                                v = "EQUIVALENT"
                 finally:
                     with open(tpath, "w", encoding="utf-8") as fh:
                         fh.write(orig)
