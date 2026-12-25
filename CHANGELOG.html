@@ -772,6 +772,28 @@ pre-existing defect that the interrupt path of
 <code>run_full_suite.py</code> commits a finished unit whose
 after-identity check had not completed (#136) is NOT fixed here:
 follow-up <code>CON-PENDING-INTERRUPT-COMMIT-TAINT</code>.</li>
+<li><strong>Round 3 review fixes (P1-P6, one extra round granted for
+this item):</strong> P1 <code>seal</code> writes the whole batch with
+one <code>chain.lock</code> acquisition, one chain fsync and one head
+write (<code>Store.append_many</code>; 300 entries no longer cost 600
+fsyncs), stops at once on SIGTERM/interrupt (rest
+<code>discarded</code>, <code>seal: interrupted</code> record) and tells
+the engine, which then ends as an interrupted run:
+<code>RESULT: PARTIAL-NOT-RUN</code>, exit 4, as without the cache
+(engine test with a lock held by another process: RED on 71dd1a644 with
+no RESULT line and a traceback); P2 the mutation test no longer counts a
+timeout (rc 124/137) as a kill (INCONCLUSIVE, except the F2a hang mutant
+by design) and the unit test counts fsyncs through <code>_fsync</code>
+instead of waiting for the disk (about 10 s instead of minutes); P3
+route C gains a clean unit before the committing one and the N1d mutant
+is enabled again; P4 the restored-file residual (a later unit restores a
+file an earlier one changed, on a root that was dirty at the start) is
+stated honestly in the guide, follow-up
+<code>CON-PENDING-CACHE-SEAL-RESTORED-FILE</code>, not fixed; P5 the
+order test delays <code>before_unit</code>, so a hook moved behind
+<code>pool.start</code> is seen, with its mutant; P6 the guide's hook
+section lists <code>seal</code> and <code>abandon</code> and the
+accounting of the lock-timeout entry.</li>
 <li><strong>Tests:</strong>
 <code>tests/test_verdict_cache_adapter.py</code> (68),
 <code>tests/test_run_full_suite_cache_adapter.sh</code> (40, real
