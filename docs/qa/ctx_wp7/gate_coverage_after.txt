@@ -1,0 +1,11 @@
+verify-all-constitution-rules (§11.4.32) — root=/mnt/DATA7TB/helix-work/wt-ctx-wp7 head=942a53fb0d05
+registry=/mnt/DATA7TB/helix-work/wt-ctx-wp7/config/constitution_rules_sweep.tsv
+CHECK                              VERDICT DETAIL
+---------------------------------- ------ ------
+CM-GATE-COVERAGE-CLASSIFIED        PASS   PASS gate_coverage — all 385 gate scripts are bound: 292 registered in the sweep, 93 declared with a closed-class reason
+SWEEP|CM-GATE-COVERAGE-CLASSIFIED|PASS|0|§11.4.32 / §11.4.227(A) / §11.4.118 / §11.4.302
+AUDIT|gate_coverage|PASS|0|385
+
+SWEEP-RESULT|PASS|checks=1|pass=1|fail=0|blind=0|skip=0|timeout=0|store_fail=0
+
+PASS — all 1 declared check(s) ran and passed on 942a53fb0d05.

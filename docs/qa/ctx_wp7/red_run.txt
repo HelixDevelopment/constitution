@@ -1,0 +1,28 @@
+  FAIL  T1 no .claude/skills exits 2 (expected 2, got 0)
+  FAIL  T1 stderr says BLIND (pattern 'BLIND' absent)
+  FAIL  T1 stdout must not say PASS
+  FAIL  T2 missing root exits 2 (expected 2, got 0)
+  FAIL  T3 skills path is a file exits 2 (expected 2, got 0)
+  PASS  T4 three links exits 0 (got 0)
+  FAIL  T4 reports 3 entries found (pattern 'entries found +: 3' absent)
+  PASS  T4 reports 3 active skills
+  FAIL  T4 reports the root it used (pattern 'root +: <scratch>/p4' absent)
+  PASS  T5 three directories exits 0 (got 0)
+  PASS  T5 reports 3 active skills
+  PASS  T6 dangling link exits 0 (got 0)
+  FAIL  T6 reports 4 entries (pattern 'entries found +: 4' absent)
+  PASS  T6 reports 3 active
+  FAIL  T6 reports 1 not active (pattern 'not active +: 1' absent)
+  PASS  T7 readable empty dir exits 0 (got 0)
+  PASS  T7 reports 0 active
+  FAIL  T8 unreadable dir exits 2 (expected 2, got 0)
+  FAIL  T9 unreadable SKILL.md exits 2 (expected 2, got 0)
+  FAIL  T10 names the uncounted plugin skills (pattern 'NOT COUNTED.*plugin' absent)
+  FAIL  T10 names the uncounted user-scope skills (pattern 'NOT COUNTED.*user' absent)
+  PASS  T11 name-only limit exceeded exits 1 (got 1)
+  PASS  T11 description limit exceeded exits 1 (got 1)
+  PASS  T12 gate on the minimal-core project exits 0 (got 0)
+  PASS  T12 exactly the 2 declared core skills are active
+  PASS  T12 an activated on-demand skill is counted (3)
+
+13 passed, 13 failed
