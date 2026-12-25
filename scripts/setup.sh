@@ -1746,6 +1746,7 @@ hs_main() {
       CM_OUT="$(hs_to 60 bash "$SUB/scripts/context/consumer_mode.sh" check --root "$ROOT" </dev/null 2>&1)" || CM_RC=$?
       case "$CM_RC" in
         0|3) hs_say "  consumer import form: ${CM_OUT%%$'\n'*}" ;;
+        124|137) hs_warn "consumer import form: the check timed out and was skipped" ;;
         *) hs_warn "consumer import form: ${CM_OUT//$'\n'/ }" ;;
       esac
     fi

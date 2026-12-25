@@ -1699,6 +1699,8 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [test_carrier_body](test_carrier_body.md)
 - [consumer_mode](consumer_mode.md)
 - [test_consumer_mode](test_consumer_mode.md)
+- [test_consumer_mode_safety](test_consumer_mode_safety.md)
+- [test_consumer_hook_step](test_consumer_hook_step.md)
 - [test_consumer_setup_bytes](test_consumer_setup_bytes.md)
 - [test_consumer_update_wiring](test_consumer_update_wiring.md)
 - [test_consumer_mode_mutation](test_consumer_mode_mutation.md)
@@ -1822,6 +1824,8 @@ it to a curated section — never edit this block.
 | [`test_carrier_body`](test_carrier_body.md) | Test-first suite for `carrier_body` (WP5a). |
 | [`consumer_mode`](consumer_mode.md) | The consumer import forms: check, pin-full, opt-in, undo (WP12). |
 | [`test_consumer_mode`](test_consumer_mode.md) | Test-first suite for `consumer_mode` (WP12). |
+| [`test_consumer_mode_safety`](test_consumer_mode_safety.md) | Data-safety, check-verdict, BOM and attestation suite for `consumer_mode` (WP12 round 2). |
+| [`test_consumer_hook_step`](test_consumer_hook_step.md) | Runs the real post_update_hook STEP 4h function on a fixture (WP12). |
 | [`test_consumer_setup_bytes`](test_consumer_setup_bytes.md) | Setup and installer byte tests for the pinned import (WP12). |
 | [`test_consumer_update_wiring`](test_consumer_update_wiring.md) | The update.sh consumer-check wiring test (WP12). |
 | [`test_consumer_mode_mutation`](test_consumer_mode_mutation.md) | Paired mutation runner for WP12. |

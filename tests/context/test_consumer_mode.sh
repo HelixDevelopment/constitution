@@ -51,8 +51,8 @@ mk_consumer() {
   git -C "$R" init -q 2>/dev/null
   printf '## INHERITED FROM %s/CLAUDE.md\n\n@%s/CLAUDE.md\n\nProject rules below.\n' "$REL" "$REL" >"$R/CLAUDE.md"
 }
-reg_hooks() { # root: register fixture hooks carrying the default marker in SessionStart and PreToolUse
-  mkdir -p "$1/.claude"
+reg_hooks() { # root: register fixture hooks carrying the default marker in SessionStart and PreToolUse (the hook files exist)
+  mkdir -p "$1/.claude" "$1/$REL/scripts/context/hooks"; : >"$1/$REL/scripts/context/hooks/session_start.sh"; : >"$1/$REL/scripts/context/hooks/pre_tool.sh"
   printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bash scripts/context/hooks/session_start.sh"}]}],"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"bash scripts/context/hooks/pre_tool.sh"}]}]}}\n' >"$1/.claude/settings.json"
 }
 gate_rc() { env -i PATH=/usr/bin:/bin HOME="$HOMEDIR" TMPDIR="$SB" bash "$GATE" --const-dir "$1" --consumer-root "$2" --quiet >/dev/null 2>&1; echo $?; }
@@ -129,7 +129,7 @@ for LAYOUT in sub legacy; do
 
   # ---- opt-in ---------------------------------------------------------------------------
   mk_consumer $LAYOUT core; run_cm pin-full --root "$R"; pinned="$(sha "$R/CLAUDE.md")"
-  printf 'HELIX-CTX ACTIVE mode=dual\n' >"$SB/live_ok.txt"; printf 'nothing here\n' >"$SB/live_bad.txt"
+  printf 'HELIX-CTX ACTIVE ts=%s project=%s\n' "$(date +%s)" "$R" >"$SB/live_ok.txt"; printf 'nothing here\n' >"$SB/live_bad.txt"
   run_cm opt-in --root "$R" --live-evidence "$SB/live_ok.txt"
   eq "$LAYOUT opt-in without registered hooks: exit 1" 1 "$RC"; eq "$LAYOUT that refusal leaves the pin" "$pinned" "$(sha "$R/CLAUDE.md")"
   reg_hooks "$R"
@@ -158,7 +158,7 @@ run_cm pin-full --root "$R"; eq "pin-full with no import to pin: exit 2" 2 "$RC"
 mk_consumer sub core; printf '@%s/CLAUDE.md\n@%s/CLAUDE.md\n' "$REL" "$REL" >"$R/CLAUDE.md"
 run_cm pin-full --root "$R"; eq "pin-full with two thin imports (ambiguous): exit 2" 2 "$RC"
 # the marker is configurable data
-mk_consumer sub core; mkdir -p "$R/.claude"
+mk_consumer sub core; mkdir -p "$R/.claude" "$C/x/other_marker"; : >"$C/x/other_marker/a"; : >"$C/x/other_marker/b"
 printf '{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"x/other_marker/a"}]}],"PreToolUse":[{"hooks":[{"type":"command","command":"x/other_marker/b"}]}]}}\n' >"$R/.claude/settings.json"
 run_cm_env HELIX_CTX_HOOK_MARKER=other_marker check --root "$R"; eq "a declared hook marker is honoured" 0 "$RC"
 run_cm check --root "$R"; eq "the default marker does not match another marker" 1 "$RC"

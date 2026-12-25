@@ -50,6 +50,8 @@ mk unsafe core thin; b=$(sha "$R/CLAUDE.md"); run_upd "$R"
 [ "$RC" -eq 0 ] && ok "W1 update exits 0 despite an unsafe consumer" || bad "W1 exit $RC: $OUT"
 has "W1 warning names the consumer import form" "consumer import form" "$OUT"
 has "W1 warning carries the fix command" "consumer_mode.sh pin-full" "$OUT"
+ERRONLY="$(env -i PATH=/usr/bin:/bin HOME="$HOMEDIR" TMPDIR="$SB" LC_ALL=C CONSTITUTION_JEV_HOOK=off bash "$UPD" --root "$R" --no-fetch --no-hook 2>&1 >/dev/null)"
+has "W1 the unsafe verdict is a warning on stderr, not a normal line" "consumer import form" "$ERRONLY"
 [ "$b" = "$(sha "$R/CLAUDE.md")" ] && ok "W1 CLAUDE.md untouched" || bad "W1 CLAUDE.md changed"
 
 mk pinned core pin; b=$(sha "$R/CLAUDE.md"); run_upd "$R"
@@ -64,6 +66,13 @@ hasnt "W3 no unsafe warning" "unsafe:" "$OUT"
 
 mk dry core thin; OUT="$(env -i PATH=/usr/bin:/bin HOME="$HOMEDIR" TMPDIR="$SB" LC_ALL=C CONSTITUTION_JEV_HOOK=off bash "$UPD" --root "$R" --no-fetch --no-hook --dry-run 2>&1)"
 hasnt "W4 --dry-run skips the check" "consumer import form" "$OUT"
+
+# W5: a check that stalls is bounded (HELIX_CTX_CHECK_TIMEOUT): the update ends, exits 0, warns, and does not wait for it
+mk slow core thin; printf '#!/usr/bin/env bash\nexec sleep 40\n' >"$R/submodules/constitution/scripts/context/consumer_mode.sh"
+t0=$(date +%s); OUT="$(env -i PATH=/usr/bin:/bin HOME="$HOMEDIR" TMPDIR="$SB" LC_ALL=C CONSTITUTION_JEV_HOOK=off HELIX_CTX_CHECK_TIMEOUT=2 bash "$UPD" --root "$R" --no-fetch --no-hook 2>&1)"; RC=$?; el=$(( $(date +%s) - t0 ))
+[ "$RC" -eq 0 ] && ok "W5 update exits 0 when the check stalls" || bad "W5 exit $RC"
+[ "$el" -lt 25 ] && ok "W5 the update did not wait for the stalled check (${el}s)" || bad "W5 waited ${el}s"
+has "W5 the timeout is reported" "timed out" "$OUT"
 
 echo "RESULT: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

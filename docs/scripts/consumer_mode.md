@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
 | Last modified | 2026-12-25T00:00:00Z |
 | Status | active |
@@ -19,7 +19,15 @@
 
 ## Overview
 
-Manages how a consumer project imports the constitution. `check` is read-only and reports whether the consumer is safe when the constitution's carriers become thin; `pin-full` replaces the thin import with the pinned import of the full carrier under the heading `## INHERITED FROM <path>/CLAUDE.md`; `opt-in` returns to the thin import and is refused unless the context hooks are registered (the marker `HELIX_CTX_HOOK_MARKER`, default `scripts/context/hooks/`, in both SessionStart and PreToolUse of `.claude/settings*.json`) and `--live-evidence <file>` holds a line starting `HELIX-CTX ACTIVE`; `undo` restores the backup. Both layouts (`submodules/constitution` and legacy `constitution`) are handled. Writes go through a temporary file and a rename, keep mode, CRLF, BOM and a missing final newline, take a hash-verified backup under `<git-dir>/helix-consumer-mode/` (directory 0700, files 0600), and are checked afterwards (restored on failure).
+Manages how a consumer project imports the constitution. `check` is read-only and reports whether the consumer is safe when the constitution's carriers become thin; `pin-full` replaces the thin import with the pinned import of the full carrier under the heading `## INHERITED FROM <path>/CLAUDE.md`; `opt-in` returns to the thin import and is refused unless the hooks are registered and an attestation file is given; `undo` restores the backup. Both layouts (`submodules/constitution` and legacy `constitution`) are handled.
+
+**What `check` calls unsafe (round 2).** A thin import (or setup's `> Base agent rules:` text pointer) is safe only when (a) the constitution's CLAUDE.md is non-empty while the carrier form is `full`, or (b) both SessionStart and PreToolUse in `.claude/settings.json` or `settings.local.json` run a hook command that names an EXISTING file under the marker (`HELIX_CTX_HOOK_MARKER`, default `scripts/context/hooks/`), outside a shell comment, with `disableAllHooks` not true in either file. A carrier form that cannot be read (unreadable table, no CLAUDE.md row, a value other than full/core/cards) is `unknown` = unsafe; an absent table is an old checkout = `full`. Import lines inside fenced code blocks never count; a trailing space or CR, `@./x` and an absolute `@<root>/x` are the same import (as setup accepts them); a symlinked CLAUDE.md is read through but never written. An empty or missing full text makes a pin unsafe. The printed fix command is shell-quoted; with no import line `check` does not suggest `pin-full`.
+
+**Write safety (F1).** Writes go to a temporary file in the same directory; every write status is checked (including the last command and the flush); the temporary file is verified before the rename (size = head + inserted + tail, the unchanged head and tail byte-compared with the original); the hash-verified backup is under `<git-dir>/helix-consumer-mode/` (directory 0700, files 0600) and the state row is written BEFORE the rename. A failed or short write never replaces CLAUDE.md (exit 2, original untouched, temporary file removed also on INT/TERM). After the rename the result is re-hashed and the import state re-checked; a failed post-check is restored through `undo` (exit 1), and if the restore itself fails the exit is 4 and the message prints the backup path to copy back. Mode, CRLF, a missing final newline and a BOM on the import line are kept byte for byte.
+
+**`opt-in` evidence is an attestation, not proof (F6).** `--live-evidence <file>` must hold a line at column 1 `HELIX-CTX ACTIVE ts=<epoch seconds> project=<canonical project root>`; the project must equal this root, `ts` must be within `HELIX_CTX_EVIDENCE_WINDOW_S` (default 86400 s, future skew at most 300 s) and the file's own mtime must be within the same window. Anyone who can write a file can forge such a line; the residual (proof that a live agent session ran the hooks) is closed only by the live-session proof of WP9. `opt-in` does NOT register hooks (that is the operator's step; this deviates from the plan text that implied it) and on an already thin consumer it returns the result of `check`.
+
+**Timeouts (F10).** Callers (`update.sh`, post-update STEP 4h, `setup.sh`) run `check` under `timeout -k 5 ${HELIX_CTX_CHECK_TIMEOUT:-60}` with stdin detached; a timeout is reported as a warning "check timed out and was skipped" and never fails the caller.
 
 ## Prerequisites
 
@@ -36,15 +44,15 @@ bash scripts/context/consumer_mode.sh undo --root <project>
 
 ## Exit codes
 
-`0` ok or done; `1` unsafe or refused (the message names the fix command); `2` usage error or an error with nothing changed; `3` not applicable (no constitution checkout under the root).
+`0` ok or done; `1` unsafe or refused, or the post-check failed and the original was restored (the message names the fix command); `2` usage error or an error with nothing changed (including a failed or short write); `3` not applicable (no constitution checkout under the root); `4` renamed in, post-check failed AND the restore failed (the message prints the backup path).
 
 ## Edge cases
 
-Refuses a symlinked `CLAUDE.md`, a missing full text (never pins to a path that does not exist), no import line, and more than one import line. `undo` refuses when `CLAUDE.md` changed after the recorded operation. The live hook check is provisional until the WP10 hooks exist. `opt-in` was tested on fixtures only.
+Refuses `pin-full`/`opt-in`/`undo` writes through a symlinked `CLAUDE.md`, a missing or empty full text (never pins to a path that does not exist), no import line, and more than one import line. `undo` refuses when `CLAUDE.md` changed after the recorded operation or the backup hash differs, and is a no-op when the file already equals the backup. Honest boundary: the tests cover fixtures only (real ENOSPC on a size-limited tmpfs via `bwrap`, failing writers as PATH shims); no live agent session was run; whether Claude Code ignores imports in code fences was taken from its documented behaviour and not re-tested live; the inserted-bytes comparison is defense in depth that no mutation can isolate (the writer is a shell builtin); the post-check after `opt-in` is effectively unreachable defensive code.
 
 ## Related scripts
 
-`scripts/setup.sh`, `scripts/install_constitution.sh`, `scripts/update.sh`, `scripts/post_update_hook.sh` (STEP 4h), `scripts/gates/cm_canonical_root_clarity.sh`, `docs/scripts/test_consumer_mode.md`.
+`scripts/setup.sh`, `scripts/install_constitution.sh`, `scripts/update.sh`, `scripts/post_update_hook.sh` (STEP 4h), `scripts/gates/cm_canonical_root_clarity.sh`, `docs/scripts/test_consumer_mode.md`, `docs/scripts/test_consumer_mode_safety.md`, `docs/scripts/test_consumer_hook_step.md`.
 
 ## Last verified
 

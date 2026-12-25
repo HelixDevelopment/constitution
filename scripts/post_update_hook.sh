@@ -1066,10 +1066,17 @@ check_consumer_mode() {
         info "PROJECT_ROOT is the constitution checkout itself — not a consumer, nothing to check."
         return 0
     fi
-    out="$(bash "$cm" check --root "$PROJECT_ROOT" 2>&1)" || rc=$?
+    # time-limited (HELIX_CTX_CHECK_TIMEOUT, default 60 s), stdin detached: a stalled read must not hold the hook
+    if command -v timeout >/dev/null 2>&1; then
+        out="$(timeout -k 5 "${HELIX_CTX_CHECK_TIMEOUT:-60}" bash "$cm" check --root "$PROJECT_ROOT" 2>&1 </dev/null)" || rc=$?
+    else
+        out="$(bash "$cm" check --root "$PROJECT_ROOT" 2>&1 </dev/null)" || rc=$?
+    fi
     case "$rc" in
         0) info "  $out" ;;
         3) info "  $out" ;;
+        124|137) warn "consumer import form: the check timed out and was skipped (HELIX_CTX_CHECK_TIMEOUT)"
+           WARNINGS+=("consumer import form check timed out (exit $rc)") ;;
         *) warn "consumer import form: ${out//$'\n'/ }"
            WARNINGS+=("consumer import form unsafe (check exit $rc): ${out//$'\n'/ }") ;;
     esac

@@ -45,6 +45,9 @@ mk_fixture_upstream() { # builds $SB/up.git: a TEST FIXTURE constitution that ca
   printf '#!/usr/bin/env bash\n# TEST FIXTURE hook installer\nexit 0\n' >"$w/scripts/setup.sh"
   printf '#!/usr/bin/env bash\n# TEST FIXTURE\nexit 0\n' >"$w/scripts/post_update_hook.sh"
   printf 'schema_version: 1\ndeps: []\n' >"$w/helix-deps.yaml"
+  # the read-only consumer check setup.sh runs (WP12): the real script, and a table that says the carriers are thin (form core)
+  mkdir -p "$w/scripts/context" "$w/config"; cp "$REPO/scripts/context/consumer_mode.sh" "$w/scripts/context/"
+  printf 'CLAUDE.md\tcore\tcarriers/full/CLAUDE.full.md\n' >"$w/config/carrier_forms.tsv"
   git -C "$w" add -A && git -C "$w" commit -q -m "fixture constitution" || return 1
   git clone -q --bare "$w" "$SB/up.git" || return 1
 }
@@ -96,6 +99,19 @@ part_a() {
     newp $L; printf '# Mine\n\n@%s/carriers/full/OTHER.full.md\n' "$REL" >"$P/CLAUDE.md"; git -C "$P" add CLAUDE.md; git -C "$P" commit -q -m wrong
     before="$(sha "$P/CLAUDE.md")"; run_setup "$P" --repo-url "$SB/up.git" --no-index --skip-hooks
     [ "$before" != "$(sha "$P/CLAUDE.md")" ] && ok "$L control: a foreign full-text import is not an inheritance (setup writes its block)" || nok "$L control: a foreign full-text import was accepted"
+    # control: a pin whose path is not .../carriers/full/ (the directory is part of the rule)
+    newp $L; printf '# Mine\n\n@%s/other/full/CLAUDE.full.md\n' "$REL" >"$P/CLAUDE.md"; git -C "$P" add CLAUDE.md; git -C "$P" commit -q -m wrongdir
+    mkdir -p "$P/$REL/other/full"; cp "$P/$REL/carriers/full/CLAUDE.full.md" "$P/$REL/other/full/CLAUDE.full.md"
+    before="$(sha "$P/CLAUDE.md")"; run_setup "$P" --repo-url "$SB/up.git" --no-index --skip-hooks
+    [ "$before" != "$(sha "$P/CLAUDE.md")" ] && ok "$L control: a full-text import from another directory is not an inheritance" || nok "$L control: a pin from .../other/full/ was accepted"
+    # setup reports the consumer import form (read-only): unsafe thin consumer warns with the fix command, a pinned one says ok
+    newp $L; printf '# Mine\n\n## INHERITED FROM %s/CLAUDE.md\n\n@%s/CLAUDE.md\n' "$REL" "$REL" >"$P/CLAUDE.md"; git -C "$P" add CLAUDE.md; git -C "$P" commit -q -m thin
+    before="$(sha "$P/CLAUDE.md")"; run_setup "$P" --repo-url "$SB/up.git" --no-index --skip-hooks
+    case "$OUT" in *"consumer import form: "*"unsafe"*"pin-full"*) ok "$L setup warns about an unsafe thin consumer and names the fix command" ;; *) nok "$L setup did not warn about the unsafe thin consumer: $(printf '%s' "$OUT" | grep -i 'consumer import' | head -2)" ;; esac
+    eq "$L the check wrote nothing" "$before" "$(sha "$P/CLAUDE.md")"
+    newp $L; printf '# Mine\n\n## INHERITED FROM %s/CLAUDE.md\n\n@%s/carriers/full/CLAUDE.full.md\n' "$REL" "$REL" >"$P/CLAUDE.md"; git -C "$P" add CLAUDE.md; git -C "$P" commit -q -m pin2
+    run_setup "$P" --repo-url "$SB/up.git" --no-index --skip-hooks
+    case "$OUT" in *"consumer import form: ok: "*) ok "$L setup reports a pinned consumer as ok" ;; *) nok "$L setup did not report the pinned consumer as ok: $(printf '%s' "$OUT" | grep -i 'consumer import' | head -2)" ;; esac
     # control: a dangling pin (the full text is absent in the checkout) does not count either
     newp $L; printf '# Mine\n\n@%s/carriers/full/CLAUDE.full.md\n' "$REL" >"$P/CLAUDE.md"
     git -C "$P/$REL" -c advice.detachedHead=false rm -q -f --cached carriers/full/CLAUDE.full.md >/dev/null 2>&1; rm -f "$P/$REL/carriers/full/CLAUDE.full.md"

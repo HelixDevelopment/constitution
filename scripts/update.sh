@@ -1897,9 +1897,12 @@ main() {
   # own files). Output names the fix command; an unsafe consumer is a warning, never a failed update. Nothing is written.
   if [ -n "$cdir" ] && [ "$cdir" != "$ROOT_ABS" ] && [ -f "$cdir/scripts/context/consumer_mode.sh" ] && [ "$DRY" = 0 ]; then
     local _cm_out _cm_rc=0
-    cap _cm_out bash -c 'bash "$1" check --root "$2" 2>&1' _ "$cdir/scripts/context/consumer_mode.sh" "$ROOT_ABS" || _cm_rc=$?
+    # time-limited (HELIX_CTX_CHECK_TIMEOUT, default 60 s): a stalled read of a project file must not hold the update; cap ignores INT and
+    # TERM, so timeout also gets a KILL after 5 s
+    cap _cm_out bash -c 'if command -v timeout >/dev/null 2>&1; then timeout -k 5 "${HELIX_CTX_CHECK_TIMEOUT:-60}" bash "$1" check --root "$2" 2>&1; else bash "$1" check --root "$2" 2>&1; fi' _ "$cdir/scripts/context/consumer_mode.sh" "$ROOT_ABS" || _cm_rc=$?
     case "$_cm_rc" in
       0|3) say "  consumer import form: ${_cm_out%%$'\n'*}" ;;
+      124|137) warn "update.sh: consumer import form: the check timed out and was skipped (HELIX_CTX_CHECK_TIMEOUT)" ;;
       *) warn "update.sh: consumer import form: ${_cm_out//$'\n'/ }" ;;
     esac
   fi

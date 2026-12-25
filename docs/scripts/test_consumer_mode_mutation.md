@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
 | Last modified | 2026-12-25T00:00:00Z |
 | Status | active |
@@ -19,7 +19,7 @@
 
 ## Overview
 
-Applies nine one-edit mutants (thin import without hooks passes; opt-in without the live hook check, or without evidence; pin to a missing path; pin without heading; the old `hs_has_inherit`; setup replacing a pin; installer accepting only the thin line; update wiring removed) to copies placed next to the originals, runs the matching suite on each and requires it to fail.
+Applies the one-edit mutants of `tests/context/consumer_mutants.py` / `consumer_mutants_rows.py` (backup hash unchecked, write status ignored, size or byte checks removed, post-check removed, restore-failure exit, in-place write, settings.local.json ignored, evidence not bound to project/time, comment hook accepted, `disableAllHooks` ignored, unknown carrier form read as full, fence skipped, BOM dropped, quoting dropped, normalisation removed, setup/update/hook wiring and timeouts, and the original nine) to copies placed next to the originals, runs the matching suites on each (consumer_mode + safety, setup, update wiring, hook step) and requires every one to fail.
 
 ## Prerequisites
 
@@ -41,7 +41,7 @@ Each mutant copy must parse (`bash -n`) and the edit must apply exactly once, ot
 
 ## Related scripts
 
-`tests/context/test_consumer_mode.sh`, `tests/context/test_consumer_setup_bytes.sh`, `tests/context/test_consumer_update_wiring.sh`.
+`tests/context/test_consumer_mode.sh`, `tests/context/test_consumer_mode_safety.sh`, `tests/context/test_consumer_hook_step.sh`, `tests/context/test_consumer_setup_bytes.sh`, `tests/context/test_consumer_update_wiring.sh`.
 
 ## Last verified
 
