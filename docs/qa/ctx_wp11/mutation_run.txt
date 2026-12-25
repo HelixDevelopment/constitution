@@ -1,0 +1,31 @@
+CONTROL clean copy passes
+KILLED   skip-backup-verify
+KILLED   skip-changed-after-plan-check
+SURVIVED skip-not-in-proposal-check
+KILLED   ignore-expect-plan
+KILLED   restore-wrong-mode
+KILLED   write-wrong-mode
+KILLED   print-setting-value
+KILLED   miss-other-aliases-through-link
+KILLED   undo-ignores-later-change
+KILLED   skip-temp-verify
+KILLED   no-rollback-on-midway-failure
+KILLED   plan-writes-backup-root
+KILLED   backup-dir-world-readable
+KILLED   backup-file-world-readable
+KILLED   allow-hooks-target
+KILLED   disable-plugin-named-by-project
+KILLED   accept-odd-fence-line
+SURVIVED manifest-hash-unchecked
+KILLED   backup-file-hash-unchecked
+KILLED   apply-without-target-flag
+SURVIVED plugins-without-alias-scope
+SURVIVED unknown-plugin-accepted
+KILLED   fault-honoured-without-testing-flag
+RESULT killed=19 survived=4
+CONTROL clean copy passes
+KILLED   skip-not-in-proposal-check
+KILLED   manifest-hash-unchecked
+KILLED   plugins-without-alias-scope
+KILLED   unknown-plugin-accepted
+RESULT killed=4 survived=0

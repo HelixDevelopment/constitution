@@ -1082,6 +1082,8 @@ tests/constitution_cmd/test_install_cli_agent_plugins_ownership.sh	sh	entry	defa
 tests/constitution_cmd/test_register.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_operator_trims.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_operator_trims_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_session_usage.sh	sh	entry	default	bash	-	auto
 tests/context/test_session_usage_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_skill_budget_gate.sh	sh	entry	default	bash	-	auto

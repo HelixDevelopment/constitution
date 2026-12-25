@@ -1,0 +1,114 @@
+PASS P1-plan-exit
+PASS P2-plan-readonly
+PASS P2b-no-backup-dir-created
+PASS P3-claude-md-status
+PASS P3b-bytes-before
+PASS P3c-bytes-removed-ge
+PASS P3d-aliases-through-links
+PASS P3e-est-tokens
+PASS P4-no-file-content-printed
+PASS P4b-no-setting-value-printed
+PASS P4c-text-mode-no-content
+PASS P5-plugin-p1-skills
+PASS P5b-p1-listing-bytes
+PASS P5c-p2-named-by-project
+PASS P5d-disabled-not-listed
+PASS P6-hook-command-length
+PASS P6b-hooks-not-reducible
+PASS A0-apply-exit
+PASS P7-already-trimmed
+PASS P7b-saves-zero
+PASS P8-no-heading-exit
+PASS P8b-not-applicable
+PASS P8c-apply-refuses
+PASS P8d-no-change
+PASS P9-plan-continues
+PASS P9b-broken-flagged
+PASS P10-no-home-exit2
+PASS A1-no-flags-refused
+PASS A1b-no-change
+PASS A11-hooks-not-possible
+PASS A11b-no-change
+PASS A11c-hooks-with-claude-md-refused
+PASS A11d-no-change
+PASS A4pre-plan-saved
+PASS A4-changed-after-plan-refused
+PASS A4b-unchanged
+PASS A4c-no-backup
+PASS A9-file-not-in-plan-refused
+PASS A9c-reason
+PASS A9b-unchanged
+PASS A2-apply-exit
+PASS A2b-symlinks-kept
+PASS A2c-mode-kept
+PASS A2d-kept-rules
+PASS A2e-anchor-lines-gone
+PASS A2f-pointer-marker
+PASS A2g-one-backup
+PASS A2h-backup-dir-mode
+PASS A2i-backup-file-modes
+PASS A2j-backup-bytes-identical
+PASS A2k-prints-undo-command
+PASS A2l-manifest-hash
+PASS A10-second-apply-noop
+PASS A10b-no-new-backup
+PASS L1-list-shows-backup
+PASS U1-undo-exit
+PASS U1b-exact-bytes
+PASS U1c-exact-mode
+PASS U1d-symlink-kept
+PASS U1e-second-undo-noop
+PASS U1f-still-original
+PASS U2-changed-refused
+PASS U2b-file-untouched
+PASS U2c-shows-where
+PASS U3-tampered-backup-refused
+PASS U3b-untouched
+PASS U4-tampered-manifest-refused
+PASS U4b-reason
+PASS U4c-untouched
+PASS U5-traversal-refused
+PASS U5b-unknown-refused
+PASS U5c-missing-arg
+PASS A8-odd-fence-line-refused
+PASS A8b-no-change
+PASS A5-backup-root-unusable-refused
+PASS A5b-no-change
+PASS A5c-corrupt-backup-refused
+PASS A5d-target-untouched
+PASS A5e-corrupt-write-refused
+PASS A5f-target-untouched
+PASS A5g-no-temp-left
+PASS A5h-fault-ignored-without-testing-flag
+PASS A12-midway-failure-exit
+PASS A12b-rolled-back
+PASS A7-refuse[--plugins --alias a]
+PASS A7-nochange[--plugins --alias a]
+PASS A7-reason[--plugins --alias a]
+PASS A7-refuse[--plugins --disable-plugin p1@mk]
+PASS A7-nochange[--plugins --disable-plugin p1@mk]
+PASS A7-reason[--plugins --disable-plugin p1@mk]
+PASS A7-refuse[--plugins --alias a --disable-plugin nope@mk]
+PASS A7-nochange[--plugins --alias a --disable-plugin nope@mk]
+PASS A7-reason[--plugins --alias a --disable-plugin nope@mk]
+PASS A7-refuse[--plugins --alias a --disable-plugin p3@mk]
+PASS A7-nochange[--plugins --alias a --disable-plugin p3@mk]
+PASS A7-reason[--plugins --alias a --disable-plugin p3@mk]
+PASS A7-refuse[--plugins --alias a --disable-plugin p2@mk]
+PASS A7-nochange[--plugins --alias a --disable-plugin p2@mk]
+PASS A7-reason[--plugins --alias a --disable-plugin p2@mk]
+PASS A7-refuse[--plugins --alias zz --disable-plugin p1@mk]
+PASS A7-nochange[--plugins --alias zz --disable-plugin p1@mk]
+PASS A7-reason[--plugins --alias zz --disable-plugin p1@mk]
+PASS A6-plugin-apply-exit
+PASS A6b-only-that-line-changed
+PASS A6c-value-flipped
+PASS A6d-other-alias-untouched
+PASS A6e-mode-kept
+PASS A6f-undo-exit
+PASS A6g-undo-exact
+PASS A6h-apply-prints-no-value
+PASS A6i-all-aliases-exit
+PASS A6j-both-flipped
+PASS A13-unlisted-file-untouched
+operator_trims tests: pass=113 fail=0

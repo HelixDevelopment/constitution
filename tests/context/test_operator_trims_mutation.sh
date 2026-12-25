@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# test_operator_trims_mutation.sh — paired mutations for scripts/context/operator_trims.py.
+# Purpose  : prove test_operator_trims.sh can FAIL: each mutant of the engine must make it fail.
+# Usage    : bash tests/context/test_operator_trims_mutation.sh   (slow: runs the whole suite once per mutant; MUTANT_FILTER=regex runs a subset)
+# Inputs   : the real engine; the real test (run against a mutated copy via OPERATOR_TRIMS_PY).
+# Outputs  : one KILLED/SURVIVED line per mutant; exit 0 only if the clean copy passes and every mutant is killed.
+# Side-effects: writes only inside a mktemp -d directory it removes at the end.
+# Depends  : bash, python3 (stdlib only).
+# See also : docs/scripts/test_operator_trims_mutation.md
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+TOOL="$ROOT/scripts/context/operator_trims.py"
+T="$(mktemp -d)"; : "${T:?}"
+trap 'rm -rf -- "${T:?}"' EXIT
+survived=0; killed=0
+apply() { # name old new -> writes $T/<name>.py, fails when old is not found exactly once
+  python3 -I - "$TOOL" "$T/$1.py" "$2" "$3" <<'PY'
+import sys
+src=open(sys.argv[1]).read(); old,new=sys.argv[3],sys.argv[4]
+if src.count(old)!=1:
+    sys.stderr.write("mutation anchor found %d times\n"%src.count(old)); sys.exit(3)
+open(sys.argv[2],"w").write(src.replace(old,new))
+PY
+}
+cp "$TOOL" "$T/clean.py"
+if OPERATOR_TRIMS_PY="$T/clean.py" nice -n 15 bash "$HERE/test_operator_trims.sh" >"$T/clean.out" 2>&1; then
+  echo "CONTROL clean copy passes"
+else
+  echo "CONTROL FAILED: clean copy does not pass"; tail -3 "$T/clean.out"; exit 1
+fi
+mut() {
+  local name="$1"
+  if [ -n "${MUTANT_FILTER:-}" ] && ! [[ "$name" =~ $MUTANT_FILTER ]]; then return; fi   # MUTANT_FILTER=regex: re-run a subset
+  if ! apply "$@"; then echo "BROKEN $name (mutation anchor missing)"; survived=$((survived+1)); return; fi
+  if OPERATOR_TRIMS_PY="$T/$name.py" nice -n 15 bash "$HERE/test_operator_trims.sh" >"$T/$name.out" 2>&1; then
+    echo "SURVIVED $name"; survived=$((survived+1))
+  else
+    echo "KILLED   $name"; killed=$((killed+1))
+  fi
+}
+mut skip-backup-verify 'if read_bytes(bp) != ch["before"] or sha_bytes(read_bytes(bp)) != sha_bytes(ch["before"]):' 'if False:'
+mut skip-changed-after-plan-check 'if known[ch["real"]] != sha_bytes(ch["before"]):' 'if False:'
+mut skip-not-in-proposal-check 'if ch["real"] not in known:' 'if False:'
+mut ignore-expect-plan 'if args.expect_plan:' 'if False:'
+mut restore-wrong-mode 'atomic_write(t["path"], bef, int(t["mode"], 8))' 'atomic_write(t["path"], bef, 0o644)'
+mut write-wrong-mode 'os.chmod(tmp, mode)' 'os.chmod(tmp, 0o644)'
+mut print-setting-value '"enabled_plugins": enabled,' '"enabled_plugins": enabled, "env": obj.get("env"),'
+mut miss-other-aliases-through-link 'g.setdefault(os.path.realpath(p), []).append(alias_of(c))' 'g.setdefault(p, []).append(alias_of(c))'
+mut undo-ignores-later-change 'elif h == t["sha256_after"]:' 'elif True:'
+mut skip-temp-verify 'if sha_bytes(read_bytes(tmp)) != sha_bytes(data) or stat.S_IMODE(os.stat(tmp).st_mode) != mode:' 'if False:'
+mut no-rollback-on-midway-failure '            atomic_write(ch["real"], ch["before"], ch["mode"])
+        raise Refuse("%s; %d earlier' '            pass
+        raise Refuse("%s; %d earlier'
+mut plan-writes-backup-root 'claude = plan_claude_md(home)' 'claude = plan_claude_md(home); os.makedirs(backup_root(home), exist_ok=True)'
+mut backup-dir-world-readable '    os.chmod(bdir, 0o700)' '    os.chmod(bdir, 0o755)'
+mut backup-file-world-readable '    os.chmod(path, 0o600)' '    os.chmod(path, 0o644)'
+mut allow-hooks-target 'if args.hooks:' 'if False:'
+mut disable-plugin-named-by-project 'if surface[n]["named_by_project"]:' 'if False:'
+mut accept-odd-fence-line 'if len(block) < MIN_ANCHOR_LINES or bad:' 'if len(block) < MIN_ANCHOR_LINES:'
+mut manifest-hash-unchecked 'if sha_bytes(raw) != want:' 'if False:'
+mut backup-file-hash-unchecked 'if sha_bytes(bef) != t["sha256_before"] or sha_bytes(aft) != t["sha256_after"]:' 'if False:'
+mut apply-without-target-flag 'if not (args.claude_md or args.plugins):' 'if False:'
+mut plugins-without-alias-scope 'if not (args.alias or args.all_aliases):' 'if False:'
+mut unknown-plugin-accepted 'if n not in surface:' 'if False:'
+mut fault-honoured-without-testing-flag 'FAULT = os.environ.get("OPERATOR_TRIMS_FAULT", "") if TESTING else ""' 'FAULT = os.environ.get("OPERATOR_TRIMS_FAULT", "")'
+echo "RESULT killed=$killed survived=$survived"
+[ "$survived" -eq 0 ]
