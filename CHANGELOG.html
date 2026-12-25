@@ -1,14 +1,11 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.11" />
+  <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>CHANGELOG</title>
   <style>
-    /* Default styles provided by pandoc.
-    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
-    */
     html {
       color: #1a1a1a;
       background-color: #fdfdfd;
@@ -41,6 +38,7 @@
       body {
         background-color: transparent;
         color: black;
+        font-size: 12pt;
       }
       p, h2, h3 {
         orphans: 3;
@@ -90,7 +88,6 @@
       color: #606060;
     }
     code {
-      white-space: pre-wrap;
       font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
       font-size: 85%;
       margin: 0;
@@ -154,13 +151,10 @@
     #TOC a:not(:hover) {
       text-decoration: none;
     }
+    code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
-    div.columns{display: flex; gap: 1.5em;}
-    div.column{flex: auto;}
-    @media screen {
-    div.columns{gap: min(4vw, 1.5em);}
-    div.column{overflow-x: auto;}
-    }
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
     div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
     /* The extra [class] is a hack that increases specificity enough to
        override a similar rule in reveal.js */
@@ -171,6 +165,7 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
   </style>
 </head>
 <body>
@@ -208,16 +203,43 @@ release note.</li>
 <li><strong>Tests (RED recorded first,
 <code>docs/qa/ctx_wp12/</code>):</strong>
 <code>test_consumer_mode.sh</code> 96 of 96,
-<code>test_consumer_setup_bytes.sh</code> 22 of 22 (was 12 and 10
-failed) and 7 of 7 (was 5 and 2),
-<code>test_consumer_update_wiring.sh</code> 11 of 11, mutation runner 9
-mutants.</li>
+<code>test_consumer_mode_safety.sh</code> 111 of 111 (real ENOSPC sweep
+included), <code>test_consumer_hook_step.sh</code> 24 of 24,
+<code>test_consumer_update_wiring.sh</code> 15 of 15,
+<code>test_consumer_setup_bytes.sh</code> 37 of 37, mutation runner 55
+mutants (4 equivalent mutants documented).</li>
+<li><strong>Round 2 (review of PR 143, NO-GO fixed):</strong> (F1) every
+write status is checked and the new file is verified (size, unchanged
+head and tail bytes) before the rename; a failed or short write never
+replaces <code>CLAUDE.md</code>; the state row is written before the
+rename; a failed post-check restores through <code>undo</code> (exit 1)
+and a failed restore exits 4 and prints the backup path; proven with
+failing writers and a real size-limited tmpfs. (F3) <code>check</code>
+reports unsafe for a comment-only hook, <code>disableAllHooks</code>, a
+missing or unreadable carrier-form row, an import inside a code fence
+and an empty full text. (F4) the BOM is kept byte for byte. (F6) the
+<code>opt-in</code> evidence is an attestation line
+<code>HELIX-CTX ACTIVE ts=&lt;epoch&gt; project=&lt;root&gt;</code>
+bound to this project and a time window
+(<code>HELIX_CTX_EVIDENCE_WINDOW_S</code>); it is forgeable and is
+documented as such. (F7 to F10) <code>opt-in</code> on an unsafe thin
+consumer exits 1; the printed fix command is quoted; trailing space,
+<code>./</code>, absolute and symlinked <code>CLAUDE.md</code> forms are
+read as <code>setup.sh</code> reads them; <code>update.sh</code>,
+<code>setup.sh</code> and STEP 4h time-limit the check
+(<code>HELIX_CTX_CHECK_TIMEOUT</code>). (F5) STEP 4h is tested by
+running the real function text on a fixture.</li>
+<li><strong>Disclosure:</strong> the full <code>test_setup_script</code>
+run shows the same 18 failures on this branch and on its base
+(<code>t14</code> plus 17 others: t29, t41, t45, t47, t53b, t62c); they
+are not caused by this change and are not fixed here.</li>
 <li><strong>Not done, not claimed:</strong> no live agent session (no
 <code>HELIX-CTX ACTIVE</code> line exists; the hook marker is
 provisional until the WP10 hooks exist); <code>opt-in</code> tested on
-fixtures only; <code>post_update_hook.sh</code> STEP 4h not run end to
-end; pinning every consumer checkout on this host (each project’s own
-pull request); no independent review.</li>
+fixtures only and does not register hooks;
+<code>post_update_hook.sh</code> as a whole not run end to end (only the
+real STEP 4h function, on a fixture); pinning every consumer checkout on
+this host (each project’s own pull request); no independent review.</li>
 </ul>
 <h4
 id="context-efficiency-wp5a-carrier-form-declaration-carrier_body-thin-carrier-gates-not-a-release-roadmap-item-con-pending-ctxopt-wp5a-provisional-independent-review-owed">Context
@@ -6336,7 +6358,7 @@ this-track file allowed, other-track file BLOCKED, the refusal names
 <code>track 'track-&lt;N&gt;'</code>, the resolver text inside the
 refusal carries
 <code>but the change is on track 'track-&lt;N&gt;'</code>, a cwd reached
-through a symlink that lives outside the mount (physical = track-<N>)
+through a symlink that lives outside the mount (physical = track-&lt;N&gt;)
 BLOCKED, and a cwd reached through a symlink that lives inside the mount
 and points outside (physical = outside) allowed. The oracle is the
 hook’s own exit code and refusal text. Every ALLOW case checks that its
