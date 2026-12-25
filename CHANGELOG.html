@@ -450,6 +450,21 @@ efficiency WP1: generated L1 index, L2 cards, layer limits and gate (not
 a release; Roadmap-Item CON-PENDING-CTXOPT-WP1; PROVISIONAL, independent
 review owed)</h4>
 <ul>
+<li><strong>WP1 round 3 (review R2 NO-GO fixes):</strong> override cards
+now state the live rule: §11.4.65 and §11.4.60 lead with the 2026-10-26
+amendment (exports off by default), §11.4.54 is no longer cut inside a
+code span, §11.4.269, .271, .50, .112, .210, .213, .263 and .71 carry
+their operative text, and 11.4.44, .58, .93, .124 were repaired; 64
+overrides in all, each with a <code>reviewed_sha</code> that fails the
+build when its rule file changes, and a <code>see</code> card ends with
+a governed-by note so §11.4.41 and §9.2 cannot read as if force-push
+could be authorised. <code>bad_shape()</code> normalises whitespace and
+refuses odd backticks and label-only text (also for hand-reviewed cards
+and the committed files); the census gets a real C7
+(<code>--max-preamble</code>) and tests for C1, C2, C3; 22 new mutants
+(79 in all). F8 keeps the placeholder id
+<code>CON-PENDING-CTXOPT-WP1</code> by design: no id is minted by
+hand.</li>
 <li><strong>WP1 round 2 (review NO-GO fixes F1 to F8):</strong> the
 generator, <code>build_layers.py</code> and
 <code>validate_structure.py</code> now accept the
