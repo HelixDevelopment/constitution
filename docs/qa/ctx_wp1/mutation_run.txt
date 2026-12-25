@@ -70,3 +70,35 @@ KILLED   short-trigger-allowed
 KILLED   duplicate-trigger-allowed
 KILLED   stale-rule-file-kept
 SUMMARY killed=10 survived=0
+round 3 (review R2): 22 new mutants run with MUT_ONLY, in two runs (the first left 4 survivors: reviewed-sha-not-required, backtick-check-off-in-shape, whitespace-not-normalised-in-shape, census-c1-id-mismatch-off; tests were fixed and those four re-run with the six census mutants not reached)
+CONTROL clean copy passes
+KILLED   only-first-span-verified
+KILLED   reviewed-sha-check-off
+SURVIVED reviewed-sha-not-required
+KILLED   see-note-not-appended
+KILLED   committed-see-note-unchecked
+KILLED   committed-shape-check-off
+KILLED   committed-override-shape-off
+KILLED   override-problem-off
+KILLED   backtick-check-off-in-override
+SURVIVED backtick-check-off-in-shape
+KILLED   label-only-check-off-in-shape
+SURVIVED whitespace-not-normalised-in-shape
+KILLED   label-expansion-off
+KILLED   label-rule-word-exemption-everywhere
+SURVIVED census-c1-id-mismatch-off
+---
+CONTROL clean copy passes
+KILLED   reviewed-sha-not-required
+KILLED   backtick-check-off-in-shape
+KILLED   whitespace-not-normalised-in-shape
+KILLED   census-c1-id-mismatch-off
+KILLED   census-c1-underivable-off
+KILLED   census-c2-off
+KILLED   census-c3-first-off
+KILLED   census-c3-last-off
+KILLED   census-c7-limit-off
+KILLED   census-c7-title-off
+SUMMARY killed=10 survived=0
+
+NOT re-run in round 3: the 57 earlier mutants against the changed generator (all 57 were killed in round 2)

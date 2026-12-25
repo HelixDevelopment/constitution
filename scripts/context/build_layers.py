@@ -141,6 +141,42 @@ LABEL_ONLY_RE = re.compile(r"^\*{1,2}[^*\n]{3,160}\*{1,2}$")
 HOLLOW_LEAD_RE = re.compile(
     r"^(?:\d{1,2}[.)]\s|[-*]\s|Rules?:|Per\s|(?:They|It|Its|This|These|Those|Such|Their|Each such|The operation|MUST|Must|Never|NEVER)\b|[a-z])")
 LEAD_STRIP_RE = re.compile(r"^[*_ \"“`(\[]+")
+BOLD_RUN_RE = re.compile(r"\*\*[^*]+\*\*")
+RULE_WORD_RE = re.compile(r"\b(MUST|NEVER|FORBIDDEN|SHALL|REQUIRED|PROHIBITED|MAY NOT|MUST NOT)\b|\b(must|never|forbidden)\b")
+# the note a hand-reviewed card with a 'see' pointer ends with: it gives the pointer its meaning in the card text itself
+SEE_NOTE_RE = re.compile(r"\[governed by (§[^\]:]+): where this card and that anchor differ, that anchor governs\]$")
+
+
+def see_note(ids):
+    return "[governed by " + ", ".join(ids) + ": where this card and that anchor differ, that anchor governs]"
+
+
+def split_see_note(text: str, see):
+    """(spans_text, problem|None): drop the trailing governed-by note of a card that has a 'see' pointer."""
+    if not see:
+        return text, None
+    tail = JOIN + see_note(see)
+    if text.endswith(tail):
+        return text[:-len(tail)], None
+    return text, "the card has a 'see' pointer but does not end with its governed-by note"
+
+
+def override_problem(t: str):
+    """Why a HAND-REVIEWED card text is still not acceptable (the cut and label shapes a reviewer can overlook), or None."""
+    if t.count("`") % 2:
+        return "unbalanced backtick (the card is cut inside a code span)"
+    if label_only(t):
+        return "only bold labels, no rule text"
+    return None
+
+
+def label_only(t: str) -> bool:
+    """True when the text is nothing but bold labels / list markers (no sentence of its own)."""
+    if any(RULE_WORD_RE.search(m.group(0)) for m in BOLD_RUN_RE.finditer(t)):
+        return False   # a bold run that itself carries a rule word is the rule, not a label
+    rest = BOLD_RUN_RE.sub(" ", t)
+    rest = re.sub(r"\([A-Za-z0-9]\)|[*_`#>:.,;—-]", " ", rest)
+    return len(re.sub(r"\s+", "", rest)) < 20 and bool(BOLD_RUN_RE.search(t) or len(t) < 200)
 
 
 def sentences(block: str):
@@ -178,9 +214,14 @@ def bare(t: str) -> str:
 
 def bad_shape(t: str):
     """Why a HEURISTIC card text is not acceptable as an operative card, or None. Hand-reviewed cards skip this."""
+    t = re.sub(r"\s+", " ", t)     # a line break inside a phrase must not hide it from the patterns below
     u = bare(t)
     if len(t) < MIN_SENTENCE:
         return "too short"
+    if t.count("`") % 2:
+        return "unbalanced backtick (cut inside a code span)"
+    if label_only(t):
+        return "only bold labels, no rule text"
     stripped = t.rstrip("*_ \n`")
     if stripped.endswith(":"):
         return "ends in a colon (a list lead-in with no list)"
@@ -233,8 +274,9 @@ def operative(clause_text: str):
                 score += 4
             if re.search(r"\bMUST\b|\bNEVER\b", t[:160]):
                 score += 1
-            if bad_shape(t):
-                score -= 8
+            bs = bad_shape(t)
+            if bs and not (bs.startswith("only bold labels") and LABEL_ONLY_RE.match(t)):
+                score -= 8     # (a bold label alone is expanded with the sentence that follows it, below)
             if HOLLOW_LEAD_RE.match(u):
                 score -= 5     # a list item, a bare label or a pronoun with no antecedent states no rule on its own
             ov = len(title_words & set(w for w in re.findall(r"[a-z][a-z-]{4,}", t.lower())))
@@ -393,8 +435,9 @@ def read_overrides(cfg: Path):
         if not (isinstance(v, dict) and isinstance(v.get("spans"), list) and v["spans"]
                 and all(isinstance(x, str) and x.strip() for x in v["spans"])
                 and isinstance(v.get("why"), str) and v["why"].strip()
+                and isinstance(v.get("reviewed_sha"), str) and re.fullmatch(r"[0-9a-f]{%d}" % SHA_LEN, v["reviewed_sha"])
                 and (v.get("see") is None or (isinstance(v["see"], list) and all(isinstance(x, str) and x for x in v["see"])))):
-            raise Fatal(f"{p}: override {k}: needs a non-empty 'spans' list of strings, a 'why' and, optionally, a 'see' list of anchor ids")
+            raise Fatal(f"{p}: override {k}: needs a non-empty 'spans' list of strings, a 'why', the 'reviewed_sha' of the rule file it was reviewed against and, optionally, a 'see' list of anchor ids")
     return c
 
 
@@ -420,11 +463,22 @@ def build_into(src: Path, out: Path, cfg_in: Path):
         ov = overrides.get(c["id"])
         if ov:
             text = JOIN.join(ov["spans"])
+            if ov["reviewed_sha"] != sha256_bytes(rule_bytes)[:SHA_LEN]:
+                raise Fatal(f"override of {c['id']} was reviewed against rule file {ov['reviewed_sha']}, which is now "
+                            f"{sha256_bytes(rule_bytes)[:SHA_LEN]}: the rule changed, re-review the card and update reviewed_sha")
+            op = override_problem(text)
+            if op:
+                raise Fatal(f"override of {c['id']}: {op}")
+            if ov.get("see"):
+                text_spans = text
+                text = text + JOIN + see_note(ov["see"])
+            else:
+                text_spans = text
             n = len(text.encode("utf-8"))
             reason = None if n <= CARD_NORMAL_MAX else f"hand-reviewed card is {n} B, over {CARD_NORMAL_MAX} B"
             if n > CARD_LONG_MAX:
                 raise Fatal(f"override of {c['id']} is {n} B, over {CARD_LONG_MAX} B")
-            vp = verbatim_problem(text, rule_bytes.decode("utf-8"))
+            vp = verbatim_problem(text_spans, rule_bytes.decode("utf-8"))
             if vp:
                 raise Fatal(f"override of {c['id']}: {vp}")
             bad_see = sorted(set(ov.get("see") or []) - {x["id"] for x in clauses})
@@ -562,8 +616,9 @@ def do_check(src, out, cfg):
             problems.append(f"no card for {a['id']}")
     for c in committed:
         rp = out / "rules" / (gs_rule_name(c["id"]))
+        ctext, snp = split_see_note(c["text"], c.get("see"))
         try:
-            vp = verbatim_problem(c["text"], rp.read_text(encoding="utf-8"))
+            vp = snp or verbatim_problem(ctext, rp.read_text(encoding="utf-8"))
         except OSError:
             vp = "its rule file is unreadable"
         if vp:
@@ -574,6 +629,10 @@ def do_check(src, out, cfg):
             why = bad_shape(c["text"])
             if why:
                 problems.append(f"card {c['id']} has a bad shape: {why}")
+        else:
+            op = override_problem(ctext)
+            if op:
+                problems.append(f"card {c['id']} (hand-reviewed) has a bad shape: {op}")
         n = len(c["text"].encode("utf-8"))
         if n > CARD_LONG_MAX:
             problems.append(f"card {c['id']} is {n} B, over {CARD_LONG_MAX} B")

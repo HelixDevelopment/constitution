@@ -19,11 +19,11 @@ Purpose
       C5  every non-blank canon line after the preamble is counted once in the rule files (sum check);
       C6  control needles: a heading known to be present is found (the instrument can see), a fabricated
           id is not found (it does not match everything);
-      C7  nothing before the first heading is heading-shaped (the preamble is only the title, table of
-          contents and introduction).
+      C7  the preamble before the first heading is the title block and at most --max-preamble lines
+          (default 200; the real one is about 130): a long untitled run of text there is held by no rule file.
 
 Usage
-    canon_census.py [--canon F] [--manifest F] [--rules-dir D] [--needle-present ID] [--needle-absent ID]
+    canon_census.py [--canon F] [--manifest F] [--rules-dir D] [--needle-present ID] [--needle-absent ID] [--max-preamble N]
     defaults: <repo>/Constitution.md, <repo>/progressive/rules_manifest.json, <repo>/progressive/rules
     The default needles are the section '§1' (present) and '§11.4.999' (absent).
 
@@ -80,7 +80,7 @@ def census(lines):
     return out
 
 
-def check(canon_text: str, manifest: dict, rule_files: dict, needle_present: str, needle_absent: str):
+def check(canon_text: str, manifest: dict, rule_files: dict, needle_present: str, needle_absent: str, max_preamble: int = 200):
     """rule_files: {manifest file path: bytes}. Returns (problems, stats)."""
     problems = []
     lines = canon_text.split("\n")
@@ -108,6 +108,10 @@ def check(canon_text: str, manifest: dict, rule_files: dict, needle_present: str
     first = min(n for n, _, _ in cen)
     # C7 preamble
     stats["preamble_lines"] = first - 1
+    if first - 1 > max_preamble:
+        problems.append(f"C7 the preamble before the first heading is {first - 1} lines, above the limit {max_preamble}: text there is held by no rule file")
+    if not lines or not lines[0].startswith("# "):
+        problems.append("C7 line 1 is not the document title ('# ...'): the preamble is not the title block")
     # C3 tiling
     ordered = sorted(rules.items(), key=lambda kv: kv[1]["line_start"])
     if ordered:
@@ -151,6 +155,7 @@ def main(argv=None):
     ap.add_argument("--rules-dir", default=None, help="directory the manifest 'file' paths are relative to (default: repo root of the manifest's progressive/)")
     ap.add_argument("--needle-present", default="§1")
     ap.add_argument("--needle-absent", default="§11.4.999")
+    ap.add_argument("--max-preamble", type=int, default=200, help="most lines allowed before the first heading (the real preamble is about 130)")
     a = ap.parse_args(argv)
     try:
         canon = Path(a.canon).read_text(encoding="utf-8")
@@ -164,7 +169,7 @@ def main(argv=None):
     except (OSError, ValueError, KeyError) as e:
         print(f"canon_census: input unreadable: {e.__class__.__name__}: {e}", file=sys.stderr)
         return 2
-    problems, st = check(canon, manifest, files, a.needle_present, a.needle_absent)
+    problems, st = check(canon, manifest, files, a.needle_present, a.needle_absent, a.max_preamble)
     print(f"census: {st.get('census_headings')} heading-shaped canon lines, {st.get('distinct_ids')} distinct ids, "
           f"{st.get('manifest_rules')} manifest rules; preamble {st.get('preamble_lines')} lines; "
           f"non-blank lines after preamble: canon {st.get('canon_nonblank_after_preamble')}, rule files {st.get('rule_files_nonblank')}")

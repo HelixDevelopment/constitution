@@ -73,7 +73,11 @@ assert [c["id"] for c in cards]==[a["id"] for a in cat["anchors"]]
 for c in cards:
     rp=os.path.dirname(prog)+"/"+c["rule"]
     d=open(rp,"rb").read()
-    spans=c["text"].split(" […] ") if c.get("rev") else [c["text"]]   # hand-reviewed cards join verbatim spans
+    ct=c["text"]
+    if c.get("see"):   # the trailing pointer note is generated, not canon text
+        n="[governed by "+", ".join(c["see"])+": where this card and that anchor differ, that anchor governs]"
+        assert ct.endswith(" […] "+n), ("see note missing",c["id"]); ct=ct[:-len(" […] "+n)]
+    spans=ct.split(" […] ") if c.get("rev") else [ct]   # hand-reviewed cards join verbatim spans
     for sp in spans:
         t=sp.encode("utf-8")
         assert t and t in src, c["id"]
@@ -287,15 +291,18 @@ cat > "$T/c20.md" <<'MD'
 Every feature MUST be proven with captured evidence, never a bluff of any kind, before it is called done.
 MD
 mkcfg "$T/cfg20"
-printf '{"cards":{"§11.4.1":{"spans":["Every feature MUST be proven with captured evidence"],"why":"fixture"}}}\n' > "$T/cfg20/card_overrides.json"
+# reviewed_sha of the fixture's rule file: build once with no overrides, hash the generated rule
+bl --write --source "$T/c20.md" --out "$T/o20pre" --config "$T/cfg20" >/dev/null 2>&1
+RS20=$(python3 -I -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()[:16])' "$T/o20pre/rules/11.4.1.md")
+printf '{"cards":{"§11.4.1":{"spans":["Every feature MUST be proven with captured evidence"],"why":"fixture","reviewed_sha":"'"$RS20"'"}}}\n' > "$T/cfg20/card_overrides.json"
 bl --write --source "$T/c20.md" --out "$T/o20" --config "$T/cfg20" >/dev/null 2>"$T/e20"; chk $? 0 "T20b a verbatim span is accepted"
-printf '{"cards":{"§11.4.1":{"spans":["Every feature MUST be proven with captured evidence and nothing else"],"why":"fixture"}}}\n' > "$T/cfg20/card_overrides.json"
+printf '{"cards":{"§11.4.1":{"spans":["Every feature MUST be proven with captured evidence and nothing else"],"why":"fixture","reviewed_sha":"'"$RS20"'"}}}\n' > "$T/cfg20/card_overrides.json"
 bl --write --source "$T/c20.md" --out "$T/o20b" --config "$T/cfg20" >/dev/null 2>"$T/e20b"; chk $? 1 "T20c a non-verbatim span fails the build"
 grep -q '11.4.1' "$T/e20b" && grep -qi 'verbatim' "$T/e20b" && ok "T20c names the anchor and the verbatim rule" || no "T20c message does not name anchor+verbatim"
-printf '{"cards":{"§11.4.1":{"spans":["Every feature MUST be proven with captured evidence"],"why":"fixture","see":["§11.4.8888"]}}}\n' > "$T/cfg20/card_overrides.json"
+printf '{"cards":{"§11.4.1":{"spans":["Every feature MUST be proven with captured evidence"],"why":"fixture","reviewed_sha":"'"$RS20"'","see":["§11.4.8888"]}}}\n' > "$T/cfg20/card_overrides.json"
 bl --write --source "$T/c20.md" --out "$T/o20s" --config "$T/cfg20" >/dev/null 2>"$T/e20s"; chk $? 1 "T20c2 an override whose 'see' names an anchor canon does not have fails"
 grep -q '11.4.8888' "$T/e20s" && grep -q "'see'" "$T/e20s" && ok "T20c2 the missing 'see' anchor is named" || no "T20c2 'see' error does not name the anchor: $(head -c 150 "$T/e20s")"
-printf '{"cards":{"§11.4.7777":{"spans":["x"],"why":"fixture"}}}\n' > "$T/cfg20/card_overrides.json"
+printf '{"cards":{"§11.4.7777":{"spans":["x"],"why":"fixture","reviewed_sha":"'"$RS20"'"}}}\n' > "$T/cfg20/card_overrides.json"
 bl --write --source "$T/c20.md" --out "$T/o20c" --config "$T/cfg20" >/dev/null 2>"$T/e20c"; chk $? 1 "T20d an override for an anchor canon does not have fails"
 # a committed card whose text was edited is caught by --check
 fresh e20e; python3 -I - "$T/e20e/cards.json" <<'PY'
@@ -304,6 +311,92 @@ p=sys.argv[1]; t=open(p,encoding="utf-8").read(); t=t.replace("MUST","MAY",1); o
 PY
 bl --check --out "$T/e20e" >/dev/null 2>"$T/e20e.err"; chk $? 1 "T20e an edited card text fails --check"
 grep -q 'not verbatim canon' "$T/e20e.err" && ok "T20e names the non-verbatim card" || no "T20e does not name the non-verbatim card"
+# override fixtures need the sha of the rule file they review: ovr <md> <anchor-id> <spans-json> <extra-json-members> <cfgdir>
+ovr(){ # md id spans extra cfg
+  local pre="$T/pre.$$.$RANDOM"
+  printf '{"cards":{}}\n' > "$5/card_overrides.json"
+  bl --write --source "$1" --out "$pre" --config "$5" >/dev/null 2>&1
+  local rs; rs=$(python3 -I -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()[:16])' "$pre/rules/$2.md")
+  printf '{"cards":{"§%s":{"spans":%s,"why":"fixture","reviewed_sha":"%s"%s}}}\n' "$2" "$3" "$rs" "$4" > "$5/card_overrides.json"
+}
+# T20g F2/R2-6: EVERY span of a multi-span override is checked, not only the first
+printf '{"cards":{}}\n' > "$T/cfg20/card_overrides.json"
+ovr "$T/c20.md" 11.4.1 '["Every feature MUST be proven with captured evidence","a second span that is not canon at all"]' '' "$T/cfg20"
+bl --write --source "$T/c20.md" --out "$T/o20g" --config "$T/cfg20" >/dev/null 2>"$T/e20g"; chk $? 1 "T20g a bad second span fails the build"
+grep -q 'verbatim' "$T/e20g" && ok "T20g the non-verbatim second span is named" || no "T20g message does not say verbatim: $(head -c 150 "$T/e20g")"
+ovr "$T/c20.md" 11.4.1 '["a first span that is not canon","Every feature MUST be proven with captured evidence"]' '' "$T/cfg20"
+bl --write --source "$T/c20.md" --out "$T/o20g1" --config "$T/cfg20" >/dev/null 2>&1; chk $? 1 "T20g2 a bad first span fails the build"
+ovr "$T/c20.md" 11.4.1 '["Every feature MUST be proven with captured evidence","never a bluff of any kind"]' '' "$T/cfg20"
+bl --write --source "$T/c20.md" --out "$T/o20g2" --config "$T/cfg20" >/dev/null 2>&1; chk $? 0 "T20g3 two verbatim spans are accepted"
+# T20h R2-4: a stale or missing reviewed_sha fails (the rule changed since the card was reviewed)
+printf '{"cards":{"§11.4.1":{"spans":["Every feature MUST be proven with captured evidence"],"why":"fixture","reviewed_sha":"0000000000000000"}}}\n' > "$T/cfg20/card_overrides.json"
+bl --write --source "$T/c20.md" --out "$T/o20h" --config "$T/cfg20" >/dev/null 2>"$T/e20h"; chk $? 1 "T20h a stale reviewed_sha fails the build"
+grep -q 'reviewed_sha' "$T/e20h" && grep -q '11.4.1' "$T/e20h" && ok "T20h names the anchor and reviewed_sha" || no "T20h message: $(head -c 150 "$T/e20h")"
+printf '{"cards":{"§11.4.1":{"spans":["Every feature MUST be proven with captured evidence"],"why":"fixture"}}}\n' > "$T/cfg20/card_overrides.json"
+bl --write --source "$T/c20.md" --out "$T/o20h2" --config "$T/cfg20" >/dev/null 2>"$T/e20h2"; chk $? 1 "T20h2 an override with no reviewed_sha fails the build"
+grep -q 'FATAL' "$T/e20h2" && grep -q "needs a non-empty 'spans'" "$T/e20h2" && grep -q 'reviewed_sha' "$T/e20h2" && ok "T20h2 the missing reviewed_sha is named by the override schema message" || no "T20h2 message: $(head -c 150 "$T/e20h2")"
+# T20i R2-2/R2-3: an override cut inside a code span, a label-only override and a line-break-split lead are refused
+cat > "$T/c20i.md" <<'MD'
+# T
+### §11.4.1 — One
+**(A) The heading label.** Every feature MUST be proven with `captured evidence, never a bluff` of any kind, before it is called done.
+MD
+mkcfg "$T/cfg20i"
+ovr "$T/c20i.md" 11.4.1 '["Every feature MUST be proven with `captured"]' '' "$T/cfg20i"
+bl --write --source "$T/c20i.md" --out "$T/o20i" --config "$T/cfg20i" >/dev/null 2>"$T/e20i"; chk $? 1 "T20i an override cut inside a code span fails the build"
+grep -q 'code span' "$T/e20i" && ok "T20i names the code span" || no "T20i message: $(head -c 150 "$T/e20i")"
+ovr "$T/c20i.md" 11.4.1 '["**(A) The heading label.**"]' '' "$T/cfg20i"
+bl --write --source "$T/c20i.md" --out "$T/o20i2" --config "$T/cfg20i" >/dev/null 2>"$T/e20i2"; chk $? 1 "T20i2 a label-only override fails the build"
+grep -qi 'label' "$T/e20i2" && ok "T20i2 names the label" || no "T20i2 message: $(head -c 150 "$T/e20i2")"
+# a rule split by a line break must not evade the lead filter ('The\ndiscipline exists' is a lead that states no rule)
+printf '# T\n### §11.4.1 — One\nThe\ndiscipline exists because people forget things.\n' > "$T/c20j.md"
+mkcfg "$T/cfg20j"; bl --write --source "$T/c20j.md" --out "$T/o20j" --config "$T/cfg20j" >/dev/null 2>"$T/e20j"; chk $? 1 "T20j a line break inside a hollow lead does not evade the filter"
+# T20l the heuristic path: a card cut inside a code span, and a phrase split by a line break, are bad shapes with a message that names them
+printf '# T\n### §11.4.1 — One\nEvery feature MUST be tested with the `captured evidence flag always before done.\n' > "$T/c20l.md"
+mkcfg "$T/cfg20l"; bl --write --source "$T/c20l.md" --out "$T/o20l" --config "$T/cfg20l" >/dev/null 2>"$T/e20l"; chk $? 1 "T20l a heuristic card cut inside a code span fails the build"
+grep -q 'unbalanced backtick' "$T/e20l" && ok "T20l names the unbalanced backtick" || no "T20l message: $(head -c 200 "$T/e20l")"
+printf '# T\n### §11.4.1 — One\nThis lists the paired\n§1.1 mutation set that every gate in the project carries today.\n' > "$T/c20m.md"
+mkcfg "$T/cfg20m"; bl --write --source "$T/c20m.md" --out "$T/o20m" --config "$T/cfg20m" >/dev/null 2>"$T/e20m"; chk $? 1 "T20m a phrase split by a line break does not evade the shape filter"
+grep -q 'describes a gap' "$T/e20m" && ok "T20m names the about-the-rule shape" || no "T20m message: $(head -c 200 "$T/e20m")"
+# T20k R2-6/R2-4: the COMMITTED files are checked, not only the build: a missing see-note, a cut code span, a bad-shape heuristic card
+fresh e20k1; python3 -I - "$T/e20k1/cards.json" <<'PY'
+import sys,json,re
+p=sys.argv[1]; out=[]
+for l in open(p,encoding="utf-8").read().split("\n"):
+    if l.startswith('{"id":"§9.2"'):
+        c=json.loads(l.rstrip(",")); c["text"]=c["text"].split(" […] [governed by")[0]; l=json.dumps(c,ensure_ascii=False,separators=(",",":"))+("," if l.endswith(",") else "")
+    out.append(l)
+open(p,"w",encoding="utf-8").write("\n".join(out))
+PY
+bl --check --out "$T/e20k1" >/dev/null 2>"$T/e20k1.err"; chk $? 1 "T20k a committed 'see' card without its governed-by note fails --check"
+grep -q '§9.2' "$T/e20k1.err" && grep -qi 'governed' "$T/e20k1.err" && ok "T20k names the card and the governed-by note" || no "T20k message: $(head -c 200 "$T/e20k1.err")"
+fresh e20k2; python3 -I - "$T/e20k2/cards.json" <<'PY'
+import sys,json
+p=sys.argv[1]; out=[]; done=False
+for l in open(p,encoding="utf-8").read().split("\n"):
+    if l.startswith('{"id"') and not done:
+        c=json.loads(l.rstrip(","))
+        if not c.get("rev") and not c.get("see"):
+            c["text"]=c["text"][:12]; done=True; l=json.dumps(c,ensure_ascii=False,separators=(",",":"))+("," if l.endswith(",") else "")
+    out.append(l)
+open(p,"w",encoding="utf-8").write("\n".join(out))
+PY
+bl --check --out "$T/e20k2" >/dev/null 2>"$T/e20k2.err"; chk $? 1 "T20k2 a committed heuristic card of a bad shape fails --check"
+grep -q 'has a bad shape' "$T/e20k2.err" && ok "T20k2 names the bad shape" || no "T20k2 message: $(head -c 300 "$T/e20k2.err")"
+fresh e20k3; python3 -I - "$T/e20k3/cards.json" <<'PY'
+import sys,json
+p=sys.argv[1]; out=[]; done=False
+for l in open(p,encoding="utf-8").read().split("\n"):
+    if l.startswith('{"id"') and not done:
+        c=json.loads(l.rstrip(","))
+        if c.get("rev") and not c.get("see") and "`" in c["text"].split(" […] ")[0]:
+            first=c["text"].split(" […] ")[0]; c["text"]=first[:first.index("`")+3]; done=True; l=json.dumps(c,ensure_ascii=False,separators=(",",":"))+("," if l.endswith(",") else "")
+    out.append(l)
+assert done
+open(p,"w",encoding="utf-8").write("\n".join(out))
+PY
+bl --check --out "$T/e20k3" >/dev/null 2>"$T/e20k3.err"; chk $? 1 "T20k3 a committed hand-reviewed card cut inside a code span fails --check"
+grep -q 'hand-reviewed) has a bad shape' "$T/e20k3.err" && ok "T20k3 names the hand-reviewed bad shape" || no "T20k3 message: $(head -c 300 "$T/e20k3.err")"
 # a heuristic card with a bad shape and no override fails the build
 cat > "$T/c20f.md" <<'MD'
 # T
@@ -338,6 +431,33 @@ need("§11.4.290","marked done at once","contrary evidence")
 need("§11.4.10","credentials",see="§11.4.303")
 need("§11","End-user quality covenant",see="§11.4")
 need("§1","four layers")
+# R2-1/R2-3/R2-8: the cards a reviewer found contradicting, stating no rule or carrying side content
+need("§11.4.65","SUPERSEDES the export mandate","off by default")
+assert "MUST have" not in cards["§11.4.65"]["text"].split("SUPERSEDES")[0], "11.4.65 leads with the superseded mandate"
+need("§11.4.60","Eight documentation classes","Amendment 2026-10-26")
+need("§11.4.54","Renumbered","Decremented","## §X.Y. [ATM-NNN]")
+assert cards["§11.4.54"]["text"].count("`")%2==0, "11.4.54 is cut inside a code span"
+need("§11.4.269","ADVISORY-ONLY","never as the mechanism that decides","SUPPORT IS AN UNGOVERNED CRITIC")
+need("§11.4.271","ROSTERED IDENTITY","EXPIRY IS REQUIRED","NAMES THE DEBT")
+need("§11.4.50","MECHANICALLY","identical")
+need("§11.4.112","PROVES","never re-attempt" if False else "same impossibility")
+need("§11.4.210","CAPTURED","TRACKED","PROCESSED")
+need("§11.4.213","FEATURE","never synchronously")
+need("§11.4.263","NEVER signal pgid ≤ 1","int > 1")
+need("§11.4.71","Fetch all remotes","Then push")
+need("§11.4.44","revision","header") if False else need("§11.4.44","header")
+need("§11.4.124","seemingly-dead","PROOF")
+need("§11.4.58","(PWU) pipeline","five pipeline stages")
+need("§11.4.93","DB")
+# a bold label with its sentence: the sentence after the label is part of the card (label expansion, finding N13)
+need("§11.4.102","On ANY spotted issue")
+need("§11.4.104","relate inbound")
+need("§11.4.154","ONLY the window")
+need("§11.4.198","every OPERATIONAL claude-NATIVE alias")
+need("§11.4.225","throttling accounting")
+# every card with a 'see' pointer carries the governed-by note, so the pointer has a defined meaning in the card text
+for i,c in cards.items():
+    if c.get("see"): assert c["text"].endswith("[governed by "+", ".join(c["see"])+": where this card and that anchor differ, that anchor governs]"), (i,"note")
 for i,c in cards.items():
     assert "Full anchor" not in c["text"][:30], i
 PY
@@ -495,6 +615,40 @@ grep -q "C3 gap or overlap" "$T/cen7.out" && ok "T26j2 the gap is named by check
 printf 'one more non-blank line\n' >> "$T/cenroot/progressive/rules/1.md"
 python3 -I "$CENSUS" --canon "$T/cen.md" --manifest "$T/cenroot/progressive/rules_manifest.json" --rules-dir "$T/cenroot" --needle-present '§1' >"$T/cen8.out" 2>&1; chk $? 1 "T26k a rule file with an extra non-blank line fails the census"
 grep -q "C5 canon has" "$T/cen8.out" && ok "T26k2 the count mismatch is named by check C5" || no "T26k2 C5 not reported: $(head -c 200 "$T/cen8.out")"
+# T26m census checks C1 id mismatch, C1 underivable id, C2, C3 first/last boundary and C7, one at a time, asserting the named message
+python3 -I - "$CENSUS" <<'PY' && ok "T26m census checks C1/C2/C3/C7 each fire alone with their own message" || no "T26m a census check does not fire alone or names the wrong check"
+import importlib.util,sys,copy
+sp=importlib.util.spec_from_file_location("cc",sys.argv[1]); cc=importlib.util.module_from_spec(sp); sp.loader.exec_module(cc)
+CANON="# Title\nintro\n## 1. First\nRule one MUST hold.\n### §11.4.1 — A\nClause text MUST hold.\n### §11.4.2 — B\nMore text MUST hold.\n"
+def base(canon=CANON):
+    lines=canon.split("\n"); cen=[(n,c) for n,c,_ in cc.census(lines) if c]
+    n_lines=len(lines)-1
+    rules={}; files={}
+    for k,(n,c) in enumerate(cen):
+        end=(cen[k+1][0]-1) if k+1<len(cen) else n_lines
+        f="rules/%s.md"%c.lstrip("§")
+        rules[c]={"line_start":n,"line_end":end,"file":f}
+        files[f]=("\n".join(lines[n-1:end]).rstrip("\n")+"\n").encode()
+    return {"rules":rules},files
+def run(canon,man,files,**kw):
+    p,_=cc.check(canon,man,files,"§1","§11.4.999",**kw); return p
+def has(p,pfx): return any(x.startswith(pfx) for x in p)
+def only(p,pfx): return has(p,pfx) and not any(not x.startswith(pfx) for x in p)
+m,f=base(); assert run(CANON,m,f)==[], run(CANON,m,f)
+# C1 id mismatch: the manifest id at a heading line differs from the census id
+m2=copy.deepcopy(m); m2["rules"]["§11.4.9"]=m2["rules"].pop("§11.4.2"); p=run(CANON,m2,f); assert has(p,"C1 line") and any("!= manifest id" in x for x in p), p
+# C1 underivable id: a heading-shaped line with no id
+c2=CANON+"## § bad\nbody MUST hold.\n"; m3,f3=base(c2); p=run(c2,m3,f3); assert any("no id derivable" in x for x in p), p
+# C2: a manifest rule that starts on a non-heading line
+m4=copy.deepcopy(m); m4["rules"]["§11.4.7"]={"line_start":4,"line_end":4,"file":"rules/x.md"}; p=run(CANON,m4,f); assert any(x.startswith("C2 rule §11.4.7") for x in p), p
+# C3 first boundary: first rule starts one line late
+m5=copy.deepcopy(m); r=sorted(m5["rules"].items(),key=lambda kv:kv[1]["line_start"]); r[0][1]["line_start"]+=1; p=run(CANON,m5,f); assert any(x.startswith("C3 first rule") for x in p), p
+# C3 last boundary: last rule ends one line early
+m6=copy.deepcopy(m); r=sorted(m6["rules"].items(),key=lambda kv:kv[1]["line_start"]); r[-1][1]["line_end"]-=1; p=run(CANON,m6,f); assert any(x.startswith("C3 last rule") for x in p), p
+# C7: preamble over the limit, and a canon that does not open with a title
+assert only(run(CANON,m,f,max_preamble=1),"C7"), run(CANON,m,f,max_preamble=1)
+c8=CANON.replace("# Title\n","Title\n",1); m8,f8=base(c8); p=run(c8,m8,f8); assert any(x.startswith("C7 line 1") for x in p), p
+PY
 # control needles: an instrument that cannot see (needle absent) or that sees everything is refused
 python3 -I "$CENSUS" --needle-present '§11.4.999' >"$T/cen5.out" 2>&1; chk $? 1 "T26g a present-needle that is not in canon fails (instrument cannot see)"
 python3 -I "$CENSUS" --needle-absent '§1' >"$T/cen6.out" 2>&1; chk $? 1 "T26h an absent-needle that IS in canon fails (instrument sees everything)"

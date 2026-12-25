@@ -1,10 +1,121 @@
+  PASS  T0 committed layers pass --check (got 0)
+  PASS  T1 §11.4.10.A, §11.4.184(I), §11.4.184(J), §1.1, §2.1 are catalog ids with a rule file
+  PASS  T1b rules/11.4.184_I.md and rules/11.4.10.A.md exist
+canon openers 332 catalog 332 missing [] extra []
+  PASS  T2 independent count of canon clause openers == catalog anchors
+  PASS  T3 every card text is byte-exact canon text; rule path and hash resolve
+  PASS  T4 every anchor id is a literal token in exactly one L1 group row
+  PASS  T5 L1 <= 6144 B; cards <= 600 B or long with a reason; none > 2000 B
+  PASS  T6 three --write runs hash identically (03ddf2a4e46dc81b)
+  PASS  T6b a fresh write equals the committed generated files
+  PASS  T7a edited index.md is drift (got 1)
+  PASS  T7b a dropped card is drift (got 1)
+  PASS  T7c a one-word change in a card is drift (got 1)
+  PASS  T7d a stale source hash is drift (got 1)
+  PASS  T7e an id dropped from L1 is drift (got 1)
+  PASS  T7f a missing rule file is drift (got 1)
+  PASS  T7g a >600 B card with no reason fails (got 1)
+  PASS  T7g names the missing reason
+  PASS  T7h a >2000 B card fails even with a reason (got 1)
+  PASS  T7h names the 2000 B breach
+  PASS  T7i an oversize L1 fails (got 1)
+  PASS  T7i names the L1 breach
+  PASS  T7j a missing card is named
+  PASS  T12 a stale rule file is removed, real ones are written
+  PASS  T13 trigger entries for groups no anchor uses fail the build (got 1)
+  PASS  T13b the unused group is named
+  PASS  T13c a group with no trigger words fails the build (got 1)
+  PASS  T13d the group without triggers is named
+  PASS  T8 L1 over its limit fails --check (got 1)
+  PASS  T8b cards form over its limit fails --check (got 1)
+  PASS  T8c a hand-loosened limit is refused (got 1)
+  PASS  T8c names the limits file
+  PASS  T9 anchor with no group exits 1 (got 1)
+  PASS  T9b the unmapped id is named
+  PASS  T10 --check with missing canon exits 2 (got 2)
+  PASS  T10b --write with missing canon exits 2 (got 2)
+  PASS  T11 --check prints the measured cards form size
+  PASS  T20 bad_shape flags gap/incident/citation/mutation/quote/cut sentences and accepts rules
+  PASS  T20b a verbatim span is accepted (got 0)
+  PASS  T20c a non-verbatim span fails the build (got 1)
+  PASS  T20c names the anchor and the verbatim rule
+  PASS  T20c2 an override whose 'see' names an anchor canon does not have fails (got 1)
+  PASS  T20c2 the missing 'see' anchor is named
+  PASS  T20d an override for an anchor canon does not have fails (got 1)
+  PASS  T20e an edited card text fails --check (got 1)
+  PASS  T20e names the non-verbatim card
+  PASS  T20g a bad second span fails the build (got 1)
+  PASS  T20g the non-verbatim second span is named
+  PASS  T20g2 a bad first span fails the build (got 1)
+  PASS  T20g3 two verbatim spans are accepted (got 0)
+  PASS  T20h a stale reviewed_sha fails the build (got 1)
+  PASS  T20h names the anchor and reviewed_sha
+  PASS  T20h2 an override with no reviewed_sha fails the build (got 1)
+  PASS  T20h2 the missing reviewed_sha is named by the override schema message
+  PASS  T20i an override cut inside a code span fails the build (got 1)
+  PASS  T20i names the code span
+  PASS  T20i2 a label-only override fails the build (got 1)
+  PASS  T20i2 names the label
+  PASS  T20j a line break inside a hollow lead does not evade the filter (got 1)
+  PASS  T20l a heuristic card cut inside a code span fails the build (got 1)
+  PASS  T20l names the unbalanced backtick
+  PASS  T20m a phrase split by a line break does not evade the shape filter (got 1)
+  PASS  T20m names the about-the-rule shape
+  PASS  T20k a committed 'see' card without its governed-by note fails --check (got 1)
+  PASS  T20k names the card and the governed-by note
+  PASS  T20k2 a committed heuristic card of a bad shape fails --check (got 1)
+  PASS  T20k2 names the bad shape
+  PASS  T20k3 a committed hand-reviewed card cut inside a code span fails --check (got 1)
+  PASS  T20k3 names the hand-reviewed bad shape
+  PASS  T20f a bad-shape heuristic card with no override fails the build (got 1)
+  PASS  T20f says bad shape
+  PASS  T21 named cards carry the rule: 11.4.41/.113/.167/.211/.224/.241/.287/.292/.302/.303/9.2/11
+  PASS  T22 a limit above the hard ceiling fails --check (got 1)
+  PASS  T22b the ceiling breach is named
+  PASS  T22c a canon whose cards exceed the hard ceiling fails the build
+  PASS  T22d limit clamped to the ceiling when measured+10% would exceed it
+  PASS  T23 an extra rules/ txt is drift (got 1)
+  PASS  T23 the extra txt is named
+  PASS  T23 an extra rules/ dir is drift (got 1)
+  PASS  T23 the extra dir is named
+  PASS  T23 an extra rules/ link is drift (got 1)
+  PASS  T23 the extra link is named
+  PASS  T23 an extra rules/ emptydir is drift (got 1)
+  PASS  T23 the extra emptydir is named
+  PASS  T23 an extra rules/ swap is drift (got 1)
+  PASS  T23 the extra swap is named
+  PASS  T23 --write removes an extra sub-directory
+  PASS  T23 --write removes an extra non-.md file
+  PASS  T24 trigger "red" is refused (got 1)
+  PASS  T24 trigger "ab" is refused (got 1)
+  PASS  T24 trigger "zzqxnonsense" is refused (got 1)
+  PASS  T24 a nonsense trigger is named as ungrounded
+  PASS  T24 a 2-character trigger is refused (got 1)
+  PASS  T24 the short trigger is named
+  PASS  T24 the generic trigger is named
+  PASS  T24 a duplicated trigger is refused (got 1)
+  PASS  T24 the cross-group duplicate is named
+  PASS  T25 ordinary prompts fire no trigger; 11.4.303/.8/.150/.78/.79/.80/.275/.76/.161/.173 topics reach their group
+  PASS  T26 the independent census of the real canon passes (got 0)
+  PASS  T26b the census counted 332 heading-shaped canon lines
+  PASS  T26c '## N.' sections and appendices are anchors the census accounts for (got 0)
+  PASS  T26d the generator made rules for §1 and Appendix.A
+  PASS  T26e a new heading form the generator swallows fails the census (got 1)
+  PASS  T26e2 the swallowed heading is named by check C1
+  PASS  T26f a canon edit with rule files not regenerated fails the census (got 1)
+  PASS  T26f2 the stale rule file is named by check C4
+  PASS  T26j a manifest range with a gap fails the census (got 1)
+  PASS  T26j2 the gap is named by check C3
+  PASS  T26k a rule file with an extra non-blank line fails the census (got 1)
+  PASS  T26k2 the count mismatch is named by check C5
+  PASS  T26m census checks C1/C2/C3/C7 each fire alone with their own message
+  PASS  T26g a present-needle that is not in canon fails (instrument cannot see) (got 1)
+  PASS  T26h an absent-needle that IS in canon fails (instrument sees everything) (got 1)
   PASS  T26i unreadable canon is exit 2 (got 2)
   PASS  T27 validate_structure: catalog_complete, anchor_integrity, independent_census do not fail
-90 passed, 0 failed
+114 passed, 0 failed
 anchors      : 332
 L1 index     : 5047 B (limit 6144 B)
-cards        : 141863 B in cards.json; card text median 262 B, max 1613 B, over target 122, long 30
-cards form   : 153054 B (L0 budget 6144 + L1 5047 + cards 141863); limit 168360 B; est tokens 38264 (bytes/4, not a tokenizer)
+cards        : 151221 B in cards.json; card text median 287 B, max 1613 B, over target 132, long 42
+cards form   : 162412 B (L0 budget 6144 + L1 5047 + cards 151221); limit 178654 B; est tokens 40603 (bytes/4, not a tokenizer)
 check: reproducible and complete (336 progressive file(s), 332 card(s))
-census: 332 heading-shaped canon lines, 332 distinct ids, 332 manifest rules; preamble 132 lines; non-blank lines after preamble: canon 9752, rule files 9752
-canon_census: OK (every canon line after the preamble is in its own section's rule file; control needles ok)

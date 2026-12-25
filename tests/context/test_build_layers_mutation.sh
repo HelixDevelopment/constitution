@@ -101,6 +101,9 @@ mut check-never-fails $BL '    if problems:
         print("check: FAIL", file=sys.stderr)'
 # --- the independent census (the real generator is untouched, the census instrument is mutated)
 CC=scripts/context/canon_census.py
+mut only-first-span-verified $BL '    for p in parts:
+        if not p.strip():' '    for p in parts[:1]:
+        if not p.strip():'
 mut census-digit-headings-not-seen $CC 'HEADING_SHAPE = re.compile(r"^(#{1,6})[ \t]+(§|\d|Appendix\b)")' 'HEADING_SHAPE = re.compile(r"^(#{1,6})[ \t]+(§|Appendix\b)")'
 mut census-needle-present-unchecked $CC '    if needle_present not in ids:' '    if False:'
 mut census-needle-absent-unchecked $CC '    if needle_absent in ids:' '    if False:'
@@ -130,5 +133,51 @@ mut rule-file-name-keeps-parentheses $GS 'return re.sub(r"\(([A-Z])\)", r"_\1", 
 # --- the anchor library
 mut section-8-group-removed $AL '    "8": "testing-and-tdd",' '    "8x": "testing-and-tdd",'
 mut section-11-group-removed $AL '    "11": "anti-bluff-and-evidence",' '    "11x": "anti-bluff-and-evidence",'
+# --- R2: reviewed_sha, governed-by note, code-span / label shapes, committed-file checks, census boundaries
+CC=scripts/context/canon_census.py
+mut reviewed-sha-check-off $BL '            if ov["reviewed_sha"] != sha256_bytes(rule_bytes)[:SHA_LEN]:' '            if False:'
+mut reviewed-sha-not-required $BL '                and isinstance(v.get("reviewed_sha"), str) and re.fullmatch(r"[0-9a-f]{%d}" % SHA_LEN, v["reviewed_sha"])
+' '
+'
+mut see-note-not-appended $BL '                text = text + JOIN + see_note(ov["see"])' '                text = text'
+mut committed-see-note-unchecked $BL '    return text, "the card has a '"'"'see'"'"' pointer but does not end with its governed-by note"' '    return text, None'
+mut committed-shape-check-off $BL '            why = bad_shape(c["text"])
+            if why:
+                problems.append' '            why = None
+            if why:
+                problems.append'
+mut committed-override-shape-off $BL '            op = override_problem(ctext)
+            if op:
+                problems.append' '            op = None
+            if op:
+                problems.append'
+mut override-problem-off $BL '            op = override_problem(text)
+            if op:
+                raise Fatal' '            op = None
+            if op:
+                raise Fatal'
+mut backtick-check-off-in-override $BL '    if t.count("`") % 2:
+        return "unbalanced backtick (the card is cut inside a code span)"' '    pass'
+mut backtick-check-off-in-shape $BL '    if t.count("`") % 2:
+        return "unbalanced backtick (cut inside a code span)"' '    pass'
+mut label-only-check-off-in-shape $BL '    if label_only(t):
+        return "only bold labels, no rule text"
+    stripped' '    stripped'
+mut whitespace-not-normalised-in-shape $BL '    t = re.sub(r"\s+", " ", t)     # a line break inside a phrase must not hide it from the patterns below' '    pass'
+mut label-expansion-off $BL '    if LABEL_ONLY_RE.match(src[a:b].strip()):
+        nxt' '    if False:
+        nxt'
+mut label-rule-word-exemption-everywhere $BL '    if any(RULE_WORD_RE.search(m.group(0)) for m in BOLD_RUN_RE.finditer(t)):
+        return False' '    if True:
+        return False'
+mut census-c1-id-mismatch-off $CC '        elif got[0] != cid:' '        elif False:'
+mut census-c1-underivable-off $CC '        if cid is None:
+            problems.append' '        if False:
+            problems.append'
+mut census-c2-off $CC '        if r["line_start"] not in cen_starts:' '        if False:'
+mut census-c3-first-off $CC '        if ordered[0][1]["line_start"] != first:' '        if False:'
+mut census-c3-last-off $CC '        if ordered[-1][1]["line_end"] != len(lines)' '        if False and ordered[-1][1]["line_end"] != len(lines)'
+mut census-c7-limit-off $CC '    if first - 1 > max_preamble:' '    if False:'
+mut census-c7-title-off $CC '    if not lines or not lines[0].startswith("# "):' '    if False:'
 echo "SUMMARY killed=$killed survived=$survived"
 [ "$survived" -eq 0 ]
