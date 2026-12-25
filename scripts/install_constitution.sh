@@ -1929,7 +1929,11 @@ hi_verify() { # strict: 1 when only installer-controlled changes are expected
     && hi_check submodule_clean pass || hi_check submodule_clean fail
   if [ "$O_EDIT_DOCS" = on ]; then
     for f in CLAUDE.md AGENTS.md; do hi_has_block "$f" && hi_check "inheritance_${f%.md}" pass || hi_check "inheritance_${f%.md}" fail; done
-    grep -qxF '@submodules/constitution/CLAUDE.md' "$O_ROOT/CLAUDE.md" 2>/dev/null && hi_check claude_import pass || hi_check claude_import fail
+    # the import is either the thin line or the PINNED full-text line (context-efficiency WP12, R3-1: scripts/context/consumer_mode.sh pin-full);
+    # a pin counts only when the full text exists in the checkout, so a dangling pin is still a failure
+    if grep -qxF '@submodules/constitution/CLAUDE.md' "$O_ROOT/CLAUDE.md" 2>/dev/null \
+       || { grep -qxF '@submodules/constitution/carriers/full/CLAUDE.full.md' "$O_ROOT/CLAUDE.md" 2>/dev/null && [ -f "$O_ROOT/$HI_SUB/carriers/full/CLAUDE.full.md" ]; }; then
+      hi_check claude_import pass; else hi_check claude_import fail; fi
     blk=""; for f in ${S_WRITTEN[@]+"${S_WRITTEN[@]}"}; do
       blk+="$(awk -v b="$HI_MARK_BEGIN" -v e="$HI_MARK_END" '$0 == b { on = 1 } on { print } $0 == e { on = 0 }' "$O_ROOT/$f" 2>/dev/null)"$'\n'; done
     if hi_legacy_path_in "$blk"; then hi_check no_legacy_path_in_written fail

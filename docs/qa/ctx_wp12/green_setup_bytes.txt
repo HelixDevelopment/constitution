@@ -1,0 +1,25 @@
+== setup, layout: sub
+  ok   sub setup exit 0 (pin outside the block)
+  ok   sub pin outside the block: CLAUDE.md bytes identical after setup
+  ok   sub pin outside the block not reported as changed
+  ok   sub no thin import was added
+  ok   sub setup exit 0 (pin inside the block)
+  ok   sub pin inside the block: CLAUDE.md bytes identical after setup
+  ok   sub the full import is still there
+  ok   sub a second run changes nothing
+  ok   sub control: a thin-import consumer stays unchanged
+  ok   sub control: a foreign full-text import is not an inheritance (setup writes its block)
+  ok   sub control: a dangling pin is not an inheritance
+== setup, layout: legacy
+  ok   legacy setup exit 0 (pin outside the block)
+  ok   legacy pin outside the block: CLAUDE.md bytes identical after setup
+  ok   legacy pin outside the block not reported as changed
+  ok   legacy no thin import was added
+  ok   legacy setup exit 0 (pin inside the block)
+  ok   legacy pin inside the block: CLAUDE.md bytes identical after setup
+  ok   legacy the full import is still there
+  ok   legacy a second run changes nothing
+  ok   legacy control: a thin-import consumer stays unchanged
+  ok   legacy control: a foreign full-text import is not an inheritance (setup writes its block)
+  ok   legacy control: a dangling pin is not an inheritance
+consumer-setup-bytes: PASS 22 FAIL 0

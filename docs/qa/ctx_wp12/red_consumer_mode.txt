@@ -1,0 +1,2 @@
+FAIL consumer_mode.sh missing: /mnt/DATA7TB/helix-work/wt-ctx-wp12/scripts/context/consumer_mode.sh
+RESULT: 0 passed, 1 failed
