@@ -173,6 +173,11 @@ nz "X1b lib removed + 286 deleted: anchor_block" "$(GR "$IX" cm_anchor_block_int
 nz "X1c lib removed: gemini lockstep" "$(GR "$IX" cm_gemini_md_lockstep)"
 nz "X1d lib removed: wired gate" "$(GR "$IX" cm_pr_delivery_anchor_wired)"
 nz "X1e lib removed: mirror lockstep" "$(GR "$IX" cm_canonical_mirror_body_lockstep --repo)"
+nz "X1f lib removed: state_fields wired gate (R2-4)" "$(GR "$IX" cm_state_fields_anchor_wired)"
+mv "$IX/config/carrier_forms.tsv" "$W/ix_cfg2.mv"   # lib removed AND tsv removed, carriers/full left: still declared, never the root file
+nz "X1g lib+tsv removed, carriers/full left: state_fields wired gate (R2-4)" "$(GR "$IX" cm_state_fields_anchor_wired)"
+nz "X1h lib+tsv removed, carriers/full left: mirror lockstep (R2-4)" "$(GR "$IX" cm_canonical_mirror_body_lockstep --repo)"
+mv "$W/ix_cfg2.mv" "$IX/config/carrier_forms.tsv"
 mv "$W/ix_lib.mv" "$IX/scripts/gates/lib/carrier_body.sh"
 # X5 form word typo
 sed -i 's/\tcards\t/\tcard\t/' "$IX/config/carrier_forms.tsv"

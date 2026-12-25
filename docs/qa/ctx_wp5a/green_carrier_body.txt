@@ -11,4 +11,13 @@ ok   C10 non-carrier passes through
 ok   C11 duplicate row fails
 ok   C12 path outside the root refused
 ok   C13 sourced function
-RESULT: 13 passed, 0 failed
+ok   C14 a row naming another carrier's full text is refused
+ok   C15 absolute symlink out of the root refused
+ok   C16 relative symlink escape refused
+ok   C17a --check on a good tree
+ok   C17b --check names a broken carrier (rc 2)
+ok   C17c --check with no declaration passes through
+ok   C17d carrier_forms_check function (rc 2)
+ok   C18 carriers/full without a declaration refused
+ok   C18b --check refuses it too
+RESULT: 22 passed, 0 failed
