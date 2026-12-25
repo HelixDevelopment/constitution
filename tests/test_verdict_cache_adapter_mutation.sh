@@ -35,18 +35,25 @@ PY
 nice -n 15 env ADAPTER_PATH="$ADP" python3 -I "$E/tests/test_verdict_cache_adapter.py" >"$T/c1" 2>&1 && ok "control: unit tests pass on the unmutated copy" || { ko "control unit tests"; tail -5 "$T/c1"; exit 1; }
 nice -n 15 env ENGINE_ROOT="$E" bash "$HERE/tests/test_run_full_suite_cache_adapter.sh" >"$T/c2" 2>&1 && ok "control: engine test passes on the unmutated copy" || { ko "control engine test"; tail -5 "$T/c2"; exit 1; }
 orig_adp=$T/adp.orig; orig_eng=$T/eng.orig; cp "$ADP" "$orig_adp"; cp "$ENGPY" "$orig_eng"
+verdict_of() { # name rc : rc 0 = survived; 124/137 = timeout = INCONCLUSIVE (a mutant is killed by a failed assertion, never by a clock), except a mutant
+  # that is meant to hang (F2a: the lock wait becomes unbounded), where the timeout IS the observable effect (P2, review r3)
+  case "$2" in
+    0) ko "$1: SURVIVED";;
+    124|137) if [[ "$1" == F2a* ]]; then ok "$1: killed (hang, by design)"; else ko "$1: INCONCLUSIVE (timeout rc $2; not counted as a kill)"; fi;;
+    *) ok "$1: killed (rc $2)";;
+  esac; }
 unit_mut() { # name old new   (MUT_ONLY=regex runs a subset; a hang counts as killed after 120 s)
   [ -n "${MUT_ONLY:-}" ] && ! [[ "$1" =~ $MUT_ONLY ]] && return
   cp "$orig_adp" "$ADP"
   mutate "$ADP" "$2" "$3" || { ko "$1: mutation did not apply"; return; }
-  if nice -n 15 timeout -k 5 120 env ADAPTER_PATH="$ADP" python3 -I "$E/tests/test_verdict_cache_adapter.py" >"$T/m" 2>&1; then ko "$1: SURVIVED"; else ok "$1: killed"; fi
+  nice -n 15 timeout -k 5 120 env ADAPTER_PATH="$ADP" python3 -I "$E/tests/test_verdict_cache_adapter.py" >"$T/m" 2>&1; verdict_of "$1" $?
   cp "$orig_adp" "$ADP"; }
 eng_mut() { # name old new [old2 new2]
   [ -n "${MUT_ONLY:-}" ] && ! [[ "$1" =~ $MUT_ONLY ]] && return
   cp "$orig_eng" "$ENGPY"
   mutate "$ENGPY" "$2" "$3" || { ko "$1: mutation did not apply"; return; }
   if [ $# -ge 5 ]; then mutate "$ENGPY" "$4" "$5" || { ko "$1: second mutation did not apply"; return; }; fi
-  if nice -n 15 timeout -k 5 300 env ENGINE_ROOT="$E" bash "$HERE/tests/test_run_full_suite_cache_adapter.sh" >"$T/m" 2>&1; then ko "$1: SURVIVED"; else ok "$1: killed"; fi
+  nice -n 15 timeout -k 5 300 env ENGINE_ROOT="$E" bash "$HERE/tests/test_run_full_suite_cache_adapter.sh" >"$T/m" 2>&1; verdict_of "$1" $?
   cp "$orig_eng" "$ENGPY"; }
 unit_mut "M1 key ignores a declared input's content" 'obs.append({"path": os.path.normpath(rel), "sha256": digest(full, self.root)})' 'obs.append({"path": os.path.normpath(rel), "sha256": "x"})'
 unit_mut "M2 shadow can change the exit status (verify_failure ignores the mode)" 'if self.mode != "verify":
@@ -115,9 +122,7 @@ unit_mut "N1b seal(False) still stores" 'if not clean:
                 self.discarded'
 unit_mut "N3 lock timeout not latched" 'or (self.store.fault and "lock timeout" in self.store.fault):' 'or False:'
 eng_mut "N1c hook: seal always clean" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(True)'
-# N1d (seal ignores id_changed) was tried and SURVIVES: every identity change this engine can show here (a content change, a commit, a stray
-# file) also taints the unit (abandon) or moves tree_state, so the id_changed term of the seal condition is defence in depth that no
-# constructible fixture isolates. It is kept in the engine and listed as not independently verified (PR 135 round 2).
+eng_mut "N1d hook: identity change ignored by seal" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(not interrupted and tree_end == tree)'
 eng_mut "N1e hook: tree change ignored by seal" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(not interrupted and not id_changed)'
 eng_mut "N1f hook: interrupt ignored by seal" 'CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)' 'CACHE_AD.seal(not id_changed and tree_end == tree)'
 eng_mut "N4a pool seam: before_unit moved from start_unit to commit (key taken after the unit)" '            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: parent side, key from the inputs BEFORE the unit starts
@@ -127,5 +132,24 @@ eng_mut "N4a pool seam: before_unit moved from start_unit to commit (key taken a
                 CACHE_AD.after_unit('
 eng_mut "N4b pool seam: after_unit moved to start_unit (stored before the unit ran)" '                CACHE_AD.after_unit(u, verdict, reason, logsha)  # CACHE-ADAPTER hook: parent side, at commit, record only' '                pass' '            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: parent side, key from the inputs BEFORE the unit starts' '            CACHE_AD.before_unit(u)
             CACHE_AD.after_unit(u, "PASS", "", "")'
+eng_mut "P5 pool seam: before_unit moved to just after pool.start (key races with the unit)" '            CACHE_AD.before_unit(u)  # CACHE-ADAPTER hook: parent side, key from the inputs BEFORE the unit starts
+' '' '            running[k] = u' '            CACHE_AD.before_unit(u)
+            running[k] = u'
+unit_mut "P1a seal does not stop on an interrupt" 'except KeyboardInterrupt:
+                # P1' 'except ZeroDivisionError:
+                # P1'
+unit_mut "P1b seal writes one entry per lock and fsync pair" 'self.stored += self.store.append_many(buf, self.run_id)  # one lock, one fsync (P1)' 'self.stored += sum(self.store.append_many([b], self.run_id) for b in buf)'
+unit_mut "P1c batch appends are not deduplicated within the batch" 'cur = seen.get(key) or self.latest.get(key)' 'cur = self.latest.get(key)'
+eng_mut "P1e hook: an interrupted seal is not reported as an interrupted run (RESULT PASS, exit 0)" 'if CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree) == "interrupted":' 'if False and CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree) == "interrupted":'
+# P1d: both the adapter catch and the engine backstop removed -> the interrupt reaches the engine uncaught: no RESULT line
+if [ -z "${MUT_ONLY:-}" ] || [[ "P1d" =~ $MUT_ONLY ]]; then
+  cp "$orig_adp" "$ADP"; cp "$orig_eng" "$ENGPY"
+  if mutate "$ADP" 'except KeyboardInterrupt:
+                # P1' 'except ZeroDivisionError:
+                # P1' && mutate "$ENGPY" '    except KeyboardInterrupt:  # backstop (r3 P1)' '    except ZeroDivisionError:  # backstop (r3 P1)'; then
+    nice -n 15 timeout -k 5 300 env ENGINE_ROOT="$E" bash "$HERE/tests/test_run_full_suite_cache_adapter.sh" >"$T/m" 2>&1; verdict_of "P1d no interrupt handling in seal or in the engine" $?
+  else ko "P1d: mutation did not apply"; fi
+  cp "$orig_adp" "$ADP"; cp "$orig_eng" "$ENGPY"
+fi
 echo "passed=$pass failed=$fail"
 [ "$fail" = 0 ]

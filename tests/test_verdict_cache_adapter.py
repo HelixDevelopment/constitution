@@ -20,6 +20,8 @@ def tv(runner):
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="vca.")
+        self.fsyncs = []
+        A._fsync = lambda fd: self.fsyncs.append(fd)  # P2: no disk wait in the unit test; the count is asserted where it matters
         self.root = os.path.join(self.tmp, "root")
         self.cache = os.path.join(self.tmp, "cache")
         self.out = os.path.join(self.tmp, "out")
@@ -236,6 +238,39 @@ class Seal(Base):  # N1: nothing reaches the cross-run store before seal(True)
         a.before_unit(u); a.after_unit(u, "PASS", "", "s")
         a.seal(False); a.seal(True)
         self.assertFalse(os.path.exists(os.path.join(self.cache, "chain.jsonl")))
+
+    def test_seal_writes_a_batch_with_one_lock_and_two_fsyncs(self):  # P1: 300 entries must not cost 600 fsyncs
+        a = self.ad()
+        for i in range(300):
+            u = self.unit("tests/test_a.sh"); u["id"] = f"tests/u{i}.sh"
+            a.before_unit(u); a.after_unit(u, "PASS", "", "s")
+        self.assertEqual(self.fsyncs, [])
+        t0 = time.time(); a.seal(True); dt = time.time() - t0
+        self.assertEqual(a.stored, 300)
+        self.assertEqual(len(self.fsyncs), 2)  # the chain once, the head once
+        self.assertLess(dt, 10.0)
+        self.assertTrue(A.verify_chain(self.cache)[0])
+        self.assertEqual(len(A._read_chain(self.cache)[0]), 300)
+
+    def test_batch_skips_a_repeat_of_the_same_key_and_verdict(self):
+        st = A.Store(self.cache)
+        n = st.append_many([("a" * 64, "u1", "PASS", "s"), ("a" * 64, "u2", "PASS", "s"), ("a" * 64, "u3", "FAIL", "s")], "r")
+        self.assertEqual(n, 2)
+        self.assertTrue(A.verify_chain(self.cache)[0])
+
+    def test_interrupt_while_the_store_is_written_stops_seal_and_does_not_raise(self):  # P1
+        a = self.ad(); u = self.unit("tests/test_a.sh")
+        a.before_unit(u); a.after_unit(u, "PASS", "", "s")
+        def boom(batch, run_id):
+            raise KeyboardInterrupt()
+        a.store.append_many = boom
+        self.assertEqual(a.seal(True), "interrupted")  # returns (does not raise) and tells the engine
+        self.assertEqual(a.discarded, 1)
+        self.assertEqual(a.stored, 0)
+        lines = []
+        a.finish(lines.append)
+        self.assertIn("discarded=1", lines[0])
+        self.assertEqual(a.fail_rc(0), 0)
 
     def test_lock_timeout_is_latched_once_per_run(self):  # N3
         os.makedirs(self.cache)
@@ -479,6 +514,7 @@ class KeyCompleteness(Base):
 
 def _appender(args):
     cache, n, tag = args
+    A._fsync = lambda fd: None  # P2: the child may not inherit the patch of Base.setUp (start method); the chain logic is what is under test
     st = None
     for i in range(n):
         st = A.Store(cache, lock_timeout_s=300.0)  # N2: slow fsync must not turn the documented bounded timeout into a lost entry

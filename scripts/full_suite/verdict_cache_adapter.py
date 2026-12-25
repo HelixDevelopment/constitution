@@ -200,6 +200,9 @@ def verify_chain(cache_dir):
     return ok, why
 
 
+_fsync = os.fsync  # indirection so the unit test can count calls and skip the disk wait (P2); production always uses os.fsync
+
+
 class Store:
     def __init__(self, cache_dir, lock_timeout_s=10.0):
         self.dir = cache_dir
@@ -230,13 +233,17 @@ class Store:
                 time.sleep(0.05)
 
     def append(self, key, unit, verdict, log_sha, run_id):
-        """True when the entry was written. Never raises: a fault is kept in self.fault. A key whose latest entry already holds
-        the same verdict is NOT appended again (bounded growth)."""
-        if not self.ok:
-            return False
-        cur = self.latest.get(key)
-        if cur is not None and cur["verdict"] == verdict:
-            return False
+        """One entry (a batch of one). True when it was written. Never raises (an interrupt excepted): see append_many."""
+        return self.append_many([(key, unit, verdict, log_sha)], run_id) == 1
+
+    def append_many(self, batch, run_id):
+        """Append a BATCH of (key, unit, verdict, log_sha) under ONE chain.lock acquisition, with ONE fsync of the chain and ONE
+        head write (review r3 P1: the per-entry lock and two fsyncs made 300 new entries take minutes). Returns how many entries
+        were written. Never raises on a fault (kept in self.fault); KeyboardInterrupt/SystemExit propagate, and an interrupt
+        between the chain write and the head write is the already recoverable partial append. A key whose latest entry (or an
+        earlier entry of the same batch) already holds the same verdict is NOT appended again (bounded growth)."""
+        if not self.ok or not batch:
+            return 0
         try:
             with self.lock:
                 os.makedirs(self.dir, exist_ok=True)
@@ -244,7 +251,7 @@ class Store:
                 try:
                     if not self._flock(lk):
                         self.fault = f"lock timeout after {self.lock_timeout_s}s (another process holds chain.lock)"
-                        return False
+                        return 0
                     cp, hp = os.path.join(self.dir, "chain.jsonl"), os.path.join(self.dir, "chain.head")
                     fast = False
                     if not self._partial:
@@ -261,7 +268,7 @@ class Store:
                         entries, ok, why, partial, size = _read_chain(self.dir)
                         if not ok:
                             self.ok, self.why = False, why
-                            return False
+                            return 0
                         if os.path.exists(cp) and os.path.getsize(cp) != size:  # a torn final line of a crashed writer: we hold the lock
                             with open(cp, "r+b") as fh:
                                 fh.truncate(size)
@@ -271,35 +278,44 @@ class Store:
                         self._size, self._partial = size, False
                         if partial:  # finish the interrupted append: the head catches up with the chain
                             self._write_head(*self.tail)
-                        cur = self.latest.get(key)
-                        if cur is not None and cur["verdict"] == verdict:
-                            return False
                     seq, prev = self.tail
-                    body = {"seq": seq + 1, "prev": prev, "key": key, "unit": unit, "verdict": verdict,
-                            "log_sha256": log_sha, "run_id": run_id}
-                    body["hash"] = _entry_hash(prev, {k: v for k, v in body.items() if k != "hash"})
-                    line = (json.dumps(body, sort_keys=True) + "\n").encode()
+                    seen, new, lines = {}, [], []
+                    for key, unit, verdict, log_sha in batch:
+                        cur = seen.get(key) or self.latest.get(key)
+                        if cur is not None and cur["verdict"] == verdict:
+                            continue
+                        seq += 1
+                        body = {"seq": seq, "prev": prev, "key": key, "unit": unit, "verdict": verdict,
+                                "log_sha256": log_sha, "run_id": run_id}
+                        body["hash"] = _entry_hash(prev, {k: v for k, v in body.items() if k != "hash"})
+                        prev = body["hash"]
+                        seen[key] = body
+                        new.append(body)
+                        lines.append((json.dumps(body, sort_keys=True) + "\n").encode())
+                    if not new:
+                        return 0
+                    data = b"".join(lines)
                     with open(cp, "ab") as fh:
-                        fh.write(line)
+                        fh.write(data)
                         fh.flush()
-                        os.fsync(fh.fileno())
-                    self._size += len(line)
-                    self._write_head(body["seq"], body["hash"])  # a stop between these two writes is a recoverable partial append
-                    self.tail = (body["seq"], body["hash"])
-                    self.latest[key] = body
-                    return True
+                        _fsync(fh.fileno())
+                    self._size += len(data)
+                    self._write_head(new[-1]["seq"], new[-1]["hash"])  # a stop between these two writes is a recoverable partial append
+                    self.tail = (new[-1]["seq"], new[-1]["hash"])
+                    self.latest.update(seen)
+                    return len(new)
                 finally:
                     os.close(lk)
         except Exception as ex:  # noqa: BLE001
             self.fault = f"{type(ex).__name__}: {str(ex)[:120]}"
-            return False
+            return 0
 
     def _write_head(self, seq, h):
         tmp = os.path.join(self.dir, "chain.head.tmp")
         with open(tmp, "w") as fh:
             fh.write(f"{seq} {h}\n")
             fh.flush()
-            os.fsync(fh.fileno())
+            _fsync(fh.fileno())
         os.replace(tmp, os.path.join(self.dir, "chain.head"))
 
 
@@ -386,6 +402,7 @@ class CacheAdapter:
         self._buffer = []  # N1: appends wait here until seal(True); nothing reaches the cross-run store before the end-of-run verdict
         self.stored = 0
         self.discarded = 0
+        self.seal_interrupted = False
         self.records = []
         self.errors = 0
         self.disagree = 0
@@ -549,13 +566,19 @@ class CacheAdapter:
                 self.discarded += len(buf)
                 self._write({"seal": "discarded", "entries": len(buf), "why": "run interrupted, identity or tree changed"})
                 return
-            for i, (key, unit, verdict, log_sha) in enumerate(buf):
-                if self.store.append(key, unit, verdict, log_sha, self.run_id):
-                    self.stored += 1
-                if not self.store.ok or (self.store.fault and "lock timeout" in self.store.fault):
-                    self.discarded += len(buf) - i - 1  # latched: the remainder is dropped, the fault is already recorded
-                    break
+            try:
+                self.stored += self.store.append_many(buf, self.run_id)  # one lock, one fsync (P1)
+            except KeyboardInterrupt:
+                # P1: a SIGTERM/interrupt while the store is written stops the seal here and the run goes on to its RESULT line.
+                # Anything not yet durable is dropped; the chain stays valid (a stop between its two writes is a recoverable partial append).
+                self.discarded += len(buf)
+                self._write({"seal": "interrupted", "entries": len(buf), "why": "interrupt while the store was written; entries dropped"})
+                self.seal_interrupted = True
+                return
+            if not self.store.ok or (self.store.fault and "lock timeout" in self.store.fault):
+                self.discarded += len(buf)  # nothing was written (lock timeout / unreadable store); the fault is already recorded
         self._guard("seal", go)
+        return "interrupted" if self.seal_interrupted else None  # the engine then ends as an interrupted run (PARTIAL-NOT-RUN, exit 4)
 
     def finish(self, out):
         try:

@@ -6718,7 +6718,13 @@ def main(argv):
         fh.write("".join(esc_out(entry) + "\n" for entry in summ))
     for entry in summ:
         out(entry)
-    CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree)  # CACHE-ADAPTER hook (N1): the only store write, after the end-of-run identity comparison
+    try:
+        if CACHE_AD.seal(not interrupted and not id_changed and tree_end == tree) == "interrupted":  # CACHE-ADAPTER hook (N1): the only store write, after the end-of-run identity comparison
+            interrupted = True  # r3 P1: an interrupt that stopped the seal ends the run like any other interrupt
+            out("INTERRUPTED: the cache store was not (completely) written; no verdict was reused")
+    except KeyboardInterrupt:  # backstop (r3 P1): an interrupt that reaches here still ends in the RESULT line, status of an interrupted run
+        interrupted = True
+        out("INTERRUPTED: the cache store was not (completely) written; no verdict was reused")
     CACHE_AD.finish(out)  # CACHE-ADAPTER hook: one summary line, nothing else
     cache_fail = CACHE_AD.verify_failure()  # CACHE-ADAPTER hook: verify mode only; decided BEFORE the RESULT line
     tail = f"SKIP={cats['SKIP']} exit-code-only-PASS={exit_only} KNOWN={known_n} NONDETERMINISTIC={nondet}; {len(ex)} excluded (listed in summary.txt); {ident}"

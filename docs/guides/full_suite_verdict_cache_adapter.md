@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-24 |
-| Last modified | 2026-12-24T21:20:00Z (revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
+| Last modified | 2026-12-25T09:00:00Z (revision 4: seal writes one batch under one lock and stops cleanly on an interrupt, restored-file limit stated; revision 3: merged with #136 main 604eb9e0, hooks landed on the parent-side seams, `abandon` for tainted windows) |
 | Status | draft; independent review owed (section 11.4.142); Roadmap-Item CON-PENDING-CACHE-ADAPTER |
 | Module | `scripts/full_suite/verdict_cache_adapter.py` |
 | Hook | `scripts/full_suite/run_full_suite.py` (marked `CACHE-ADAPTER hook`) |
@@ -84,11 +84,23 @@ reported (`store=TAMPERED: ...`) and fails a `verify` run; a `shadow` run record
 cached entry (the evidence stays). Appends take an exclusive file lock with a bounded wait (`HELIX_CACHE_LOCK_TIMEOUT_S`, default 10 s); a timeout is a recorded fault
 (`store-write-fault=...`), never a hang. A key whose latest entry already holds the same verdict is not appended again, so agreeing
 re-runs do not grow the store, and an append is O(1). Deleting BOTH `chain.jsonl` and `chain.head` reads as an empty, valid store.
-**When entries are written (round 2, N1).** The adapter does not append while the run is in progress: each fresh PASS or FAIL waits in memory and
+**When entries are written (round 2, N1; round 4, P1).** The adapter does not append while the run is in progress: each fresh PASS or FAIL waits in memory and
 `seal(clean)` writes the whole batch once, after the end-of-run identity comparison, and only when the run was not interrupted, the identity
 did not change and the tree did not change. An unclean run discards the batch (`stored=0 discarded=N` in the summary line and a `seal` line in
 `cache_adapter.jsonl`), so a verdict from a tree that moved, or from a unit whose finish was committed by the interrupt path, never reaches the
-store. A held `chain.lock` costs one timeout per run, not one per unit (the rest of the batch is dropped after the first lock timeout, N3).
+store in the cases listed here. The batch is written under **one** `chain.lock` acquisition with **one** fsync of the chain and one of the head
+(300 new entries cost two fsyncs, not 600). A held `chain.lock` costs one timeout per run, not one per unit: after a timeout, or an unreadable store,
+the whole batch counts as `discarded` (so `stored + discarded` covers every buffered entry; an entry whose key already holds the same verdict is
+in neither). A SIGTERM or interrupt while the store is being written stops the seal at once: the rest of the batch is `discarded`, a
+`seal: interrupted` line is written, and the run still prints its RESULT line with the status and exit code an interrupted run has without the
+cache (`PARTIAL-NOT-RUN`, exit 4). A stop between the chain write and the head write is the recoverable partial append described above.
+**Known limit (round 4, P4): a restored file.** The end-of-run check compares the tree at the start with the tree at the end. If the root was
+dirty at the start, and one unit changes the content of an already modified file, a later unit reads it, and a third unit restores the original
+content, the start and end states are equal and that run is sealed; the verdict of the middle unit is stored under the key of the original content.
+The statement "a verdict from a moved tree never reaches the store" therefore holds for a change that is still visible at the end of the run, not for
+one that is undone before the end. Impact today: `shadow` and `verify` reuse nothing, so the cost is a wrong measurement, never a wrong result. Before
+any `use` mode exists this must be closed (do not seal when the root was dirty at the start, or compare the tree state per unit window); tracked as
+follow-up `CON-PENDING-CACHE-SEAL-RESTORED-FILE`.
 
 A `shadow` run never changes the result or the exit status whatever happens in the adapter (unreadable store, unwritable report,
 held lock, adapter that fails to load); a `verify` run turns each of these into `RESULT: FAIL` and exit 1 *before* the RESULT line is printed,
@@ -109,8 +121,9 @@ future `use` mode would have produced a wrong PASS. Such a unit must be declared
 ## Where the hook sits (merge point)
 
 Tagged `CACHE-ADAPTER hook` in `run_full_suite.py`: the `--cache` / `--cache-dir` option branches in `main`; `load_cache_adapter` and the
-`CACHE_AD` global above `main`; one `CACHE_AD.before_unit(u)` just before `run_unit(...)`; one `CACHE_AD.after_unit(...)` just after the
-`emit(...)` of that unit; `CACHE_AD.finish(out)` and the `verify_failure()` check (which prints `RESULT: FAIL (verdict-cache verify: ...)`
+`CACHE_AD` global above `main`; one `CACHE_AD.before_unit(u)` in `start_unit(k)` just before `pool.start(...)`; one `CACHE_AD.after_unit(...)` just after the
+`emit(...)` of that unit in `commit(k)`; one `CACHE_AD.abandon(u)` for a unit whose window was tainted; `CACHE_AD.seal(clean)` (inside a `try` that turns an
+interrupt into `interrupted`), `CACHE_AD.finish(out)` and the `verify_failure()` check (which prints `RESULT: FAIL (verdict-cache verify: ...)`
 and returns 1) between the summary and the RESULT line.
 
 **With the worker-pool PR (#136, `task/v74-parallel-retest`).** Units there run in *forked* pool workers (no threads); only the parent

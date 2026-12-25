@@ -195,9 +195,11 @@ if [ -s "$T/mark" ]; then kill -TERM "$(cat "$T/mark")" 2>/dev/null; wait "$NBP"
   [ "$(chain_len "$T/nbcache")" = 0 ] && ok "N1 route B: SIGTERM during the after-identity check stores nothing" || ko "N1 route B: $(chain_len "$T/nbcache") entries stored by an interrupted run"
 else kill "$NBP" 2>/dev/null; wait "$NBP" 2>/dev/null; ko "N1 route B fixture: the sleep hook was never reached"; fi
 # one fixture per term of the engine's seal condition, so each term is load-bearing on its own
-# route C (identity only): a unit commits (HEAD moves, the tree content is the same)
+# route C (identity only): unit c0 does nothing, unit c1 commits (HEAD moves, the tree content is the same). c0's verdict is clean
+# on its own; only the identity term of the seal condition keeps it out (review r3 P3: with a single tainted unit that term was invisible).
 RC3=$T/rc3; mkdir -p "$RC3/tests" "$RC3/config"
 printf 'ceiling=0\nadopted_rows=0\n' > "$RC3/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\nexit 0\n' > "$RC3/tests/test_c0.sh"   # P3: a clean unit BEFORE the commit, so the identity term is the only thing that can keep its verdict out
 printf '#!/bin/sh\ngit -C "%s" -c user.email=a@b -c user.name=t commit -q --allow-empty -m moved\nexit 0\n' "$RC3" > "$RC3/tests/test_c1.sh"
 git init -q "$RC3" && gitc "$RC3" add -A && gitc "$RC3" commit -q -m init
 env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RC3" --generate-manifest --write >/dev/null 2>&1 || exit 2
@@ -228,6 +230,33 @@ for _i in $(seq 1 200); do [ -s "$T/mark" ] && break; sleep 0.1; done
 if [ -s "$T/mark" ]; then kill -TERM "$(cat "$T/mark")" 2>/dev/null; wait "$NEP" 2>/dev/null
   [ "$(chain_len "$T/necache")" = 0 ] && grep -q 'resumed\|PASS' "$T/ne.txt" && ok "N1 route E: an interrupt alone (clean tree, clean identity) stores nothing" || ko "N1 route E: chain=$(chain_len "$T/necache")"
 else kill "$NEP" 2>/dev/null; wait "$NEP" 2>/dev/null; ko "N1 route E fixture: the sleep hook was never reached"; fi
+# P1 (review r3 of PR 135): SIGTERM while seal() waits for chain.lock (another process holds it) stops the seal, the entries are
+# discarded, and the run still prints its RESULT line with the status an interrupted run has without the cache (PARTIAL-NOT-RUN, exit 4).
+RS=$T/rs; mkdir -p "$RS/tests" "$RS/config"
+printf 'ceiling=0\nadopted_rows=0\n' > "$RS/config/full_suite_excluded_ratchet_baseline.txt"
+printf '#!/bin/sh\nexit 0\n' > "$RS/tests/test_s1.sh"; printf '#!/bin/sh\nexit 0\n' > "$RS/tests/test_s2.sh"
+git init -q "$RS" && gitc "$RS" add -A && gitc "$RS" commit -q -m init
+env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root "$RS" --generate-manifest --write >/dev/null 2>&1 || exit 2
+gitc "$RS" add -A && gitc "$RS" commit -q -m manifest
+mkdir -p "$T/nscache"
+python3 -I - "$T/nscache/chain.lock" <<'PY' &
+import fcntl, os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600); fcntl.flock(fd, fcntl.LOCK_EX); time.sleep(45)
+PY
+SHOLD=$!; sleep 1
+env -i PATH=/usr/bin:/bin HOME="$T" HELIX_CACHE_LOCK_TIMEOUT_S=40 nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$RS" --out "$T/ns" --allow-topology-gaps --cache shadow --cache-dir "$T/nscache" >"$T/ns.txt" 2>&1 &
+NSP=$!
+for _i in $(seq 1 300); do grep -q '^--- non-PASS' "$T/ns.txt" 2>/dev/null && break; sleep 0.1; done
+if grep -q '^--- non-PASS' "$T/ns.txt"; then
+  sleep 1
+  pkill -TERM -f "run_full_suite.py.*--out $T/ns" 2>/dev/null
+  for _i in $(seq 1 150); do kill -0 "$NSP" 2>/dev/null || break; sleep 0.1; done
+  if kill -0 "$NSP" 2>/dev/null; then pkill -KILL -f "run_full_suite.py.*--out $T/ns" 2>/dev/null; NS_HUNG=1; else NS_HUNG=0; fi
+  wait "$NSP" 2>/dev/null; NS_RC=$?
+  [ "$NS_HUNG" = 0 ] && [ "$NS_RC" = 4 ] && grep -q '^RESULT: PARTIAL-NOT-RUN' "$T/ns.txt" && ! grep -q Traceback "$T/ns.txt" && ok "P1: SIGTERM during seal (lock held elsewhere): no traceback, RESULT PARTIAL-NOT-RUN, exit 4" || ko "P1: SIGTERM during seal (hung=$NS_HUNG rc=$NS_RC; $(grep -c '^RESULT' "$T/ns.txt") RESULT line(s); $(grep -c Traceback "$T/ns.txt") traceback line(s))"
+  [ "$(chain_len "$T/nscache")" = 0 ] && ok "P1: the interrupted seal stored nothing" || ko "P1: the interrupted seal stored entries"
+else kill "$NSP" 2>/dev/null; wait "$NSP" 2>/dev/null; ko "P1 fixture: the run never reached the summary"; fi
+kill "$SHOLD" 2>/dev/null; wait "$SHOLD" 2>/dev/null
 # control: a clean uninterrupted run does store (so "nothing stored" above is not an instrument that cannot see)
 env -i PATH=/usr/bin:/bin HOME="$T" nice -n 15 bash "$ENG/scripts/run_full_suite.sh" --root "$R" --out "$T/nc" --allow-topology-gaps --cache shadow --cache-dir "$T/nccache" >"$T/nc.txt" 2>&1
 [ "$(chain_len "$T/nccache")" -ge 1 ] && ok "N1 control: a clean uninterrupted run does store verdicts" || ko "N1 control: a clean run stored nothing"
@@ -247,7 +276,9 @@ class _Proxy:
     def __init__(self, ad): self._ad = ad
     def _log(self, w):
         with open(os.environ["HX_ORDER_FILE"], "a") as fh: fh.write(w + "\n")
-    def before_unit(self, u): self._log("before"); return self._ad.before_unit(u)
+    def before_unit(self, u):
+        __import__("time").sleep(float(os.environ.get("HX_BEFORE_DELAY", "0")))  # P5: a before_unit moved behind pool.start logs AFTER the unit
+        self._log("before"); return self._ad.before_unit(u)
     def after_unit(self, *a): self._log("after"); return self._ad.after_unit(*a)
     def __getattr__(self, n): return getattr(self._ad, n)
 def make_adapter(*a, **k): return _Proxy(_real.make_adapter(*a, **k))
@@ -260,7 +291,7 @@ env -i PATH=/usr/bin:/bin HOME="$T" bash "$ENG/scripts/run_full_suite.sh" --root
 gitc "$RO" add -A && gitc "$RO" commit -q -m manifest
 for _j in "" "--jobs 2"; do
   rm -f "$T/order" "$T/order_o"
-  env -i PATH=/usr/bin:/bin HOME="$T" HX_ORDER_FILE="$T/order" nice -n 15 bash "$E4/scripts/run_full_suite.sh" --root "$RO" --out "$T/o1${_j// /_}" --allow-topology-gaps --cache shadow --cache-dir "$T/ocache${_j// /_}" $_j >"$T/o1.txt" 2>&1
+  env -i PATH=/usr/bin:/bin HOME="$T" HX_ORDER_FILE="$T/order" HX_BEFORE_DELAY=1 nice -n 15 bash "$E4/scripts/run_full_suite.sh" --root "$RO" --out "$T/o1${_j// /_}" --allow-topology-gaps --cache shadow --cache-dir "$T/ocache${_j// /_}" $_j >"$T/o1.txt" 2>&1
   [ "$(tr '\n' ' ' < "$T/order" 2>/dev/null)" = "before unit after " ] && ok "N4 pool seams${_j:+ ($_j)}: before_unit precedes the unit, after_unit follows it" || ko "N4 pool seams${_j:+ ($_j)}: order was '$(tr '\n' ' ' < "$T/order" 2>/dev/null)'"
 done
 
