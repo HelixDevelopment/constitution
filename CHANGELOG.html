@@ -450,6 +450,27 @@ efficiency WP1: generated L1 index, L2 cards, layer limits and gate (not
 a release; Roadmap-Item CON-PENDING-CTXOPT-WP1; PROVISIONAL, independent
 review owed)</h4>
 <ul>
+<li><strong>WP1 round 2 (review NO-GO fixes F1 to F8):</strong> the
+generator, <code>build_layers.py</code> and
+<code>validate_structure.py</code> now accept the
+<code>## N. Title</code> numbered sections (§1 to §7) and
+<code>Appendix.A</code> to <code>Appendix.C</code>, so the canon holds
+332 anchors and 332 cards (L1 5,047 B; cards.json 141,863 B; cards form
+153,054 B, limit 168,360 B, hard ceiling 210,000 B); every canon line
+lands in its own section's rule file. New independent census
+<code>scripts/context/canon_census.py</code> (raw line scan, control
+needles, shares no parser with the generator). Card selection skips gap,
+incident, citation, mutation and quote sentences; 49 hand-reviewed
+overrides of verbatim spans live in
+<code>config/context/card_overrides.json</code> (the gate fails on a
+non-verbatim span; superseded rules carry a <code>see</code> pointer).
+<code>--check</code> covers non-<code>.md</code> files and
+subdirectories under <code>rules/</code>; triggers are validated (3
+characters or more, not generic, grounded in their group, no cross-group
+duplicates) and topic triggers added for §11.4.303, §11.4.8, §11.4.150,
+§11.4.78 to §11.4.80, §11.4.275, §11.4.76, §11.4.161 and §11.4.173.
+Tests: card quality, hard ceiling, extra files, trigger validation,
+false-trigger risk and the census.</li>
 <li><strong>New (nothing flips; carriers stay full):</strong>
 <code>scripts/context/build_layers.py</code> (<code>--write</code>,
 <code>--check</code>) generates <code>progressive/index.md</code> (L1:

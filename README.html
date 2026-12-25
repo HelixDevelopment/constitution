@@ -452,7 +452,7 @@ src="https://img.shields.io/badge/anchors-317-green" alt="Anchors" />
 alt="Gates" /> <img
 src="https://img.shields.io/badge/mutation__tests-375-green"
 alt="Mutation" /> <img
-src="https://img.shields.io/badge/progressive-322_rules-green"
+src="https://img.shields.io/badge/progressive-332_rules-green"
 alt="Progressive" /> <img
 src="https://img.shields.io/badge/submodules-29%2F29_linked-green"
 alt="Submodules" /> <img
@@ -1033,13 +1033,17 @@ reference; the maximum is 304)</td>
 </tr>
 <tr>
 <td>Progressive rules</td>
-<td><strong>322</strong> rule files generated from the canon by
-<code>progressive/generate_split.py</code> (the catalog now holds every
-canon heading: the 317 indexed anchors plus §8, §9, §10, §11 and §12,
-which <code>constitution_index.yaml</code> does not index; §1.1, §2.1,
-§11.4.10.A, §11.4.184(I) and §11.4.184(J), which the earlier split
-missed, are generated since WP1 of the context-efficiency plan); the L1
-index <code>progressive/index.md</code> and the L2 cards
+<td><strong>332</strong> rule files generated from the canon by
+<code>progressive/generate_split.py</code> (the catalog holds every
+canon heading, checked by the independent raw-line census
+<code>scripts/context/canon_census.py</code>: the 317 indexed anchors
+plus the numbered sections <code>## 1.</code> to <code>## 7.</code>, §8
+to §12 and <code>Appendix.A</code> to <code>Appendix.C</code>, which
+<code>constitution_index.yaml</code> does not index; §1.1, §2.1,
+§11.4.10.A, §11.4.184(I) and §11.4.184(J) are generated since WP1 of the
+context-efficiency plan; hand-reviewed verbatim card overrides are in
+<code>config/context/card_overrides.json</code>); the L1 index
+<code>progressive/index.md</code> and the L2 cards
 <code>progressive/cards.json</code> are generated from the same canon by
 <code>scripts/context/build_layers.py</code> (gate
 <code>CM-CONTEXT-LAYERS-GENERATED</code>); earlier recorded
