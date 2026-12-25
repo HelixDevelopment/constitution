@@ -1,0 +1,14 @@
+ok   3 skills within budget -> PASS               rc=0 | VERDICT	PASS
+ok   budget exceeded -> FAIL                      rc=1 | VERDICT	FAIL
+ok   no .claude/skills -> SKIP (never PASS)       rc=3 | VERDICT	SKIP
+ok   no .claude/skills, required -> BLIND         rc=2 | VERDICT	BLIND
+ok   skills path is a file -> BLIND               rc=2 | VERDICT	BLIND
+ok   unsearchable .claude -> BLIND (cannot see is not absent) rc=2 | VERDICT	BLIND
+ok   engine missing -> BLIND                      rc=2 | VERDICT	BLIND
+KILLED   fail-mapped-to-pass
+KILLED   absent-dir-is-pass
+KILLED   required-flag-ignored
+KILLED   unsearchable-claude-treated-as-absent
+KILLED   blind-mapped-to-pass
+
+7 passed/killed, 0 failed
