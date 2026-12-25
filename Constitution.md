@@ -4,7 +4,7 @@
 | --- | --- |
 | Revision | 108 |
 | Created | 2026-05-14 |
-| Last modified | 2026-12-24T20:45:39Z |
+| Last modified | 2026-12-25T01:53:47Z |
 | Status | active |
 | Status summary | Merge 2026-10-27: upstream v72 merged on top of v71; the optimistic-done anchor landed under the next free number (v72 owns 287-289). Older entries of this cell (verbatim, none dropped) are kept on demand in docs/amendment-log/status-summary-constitution.md; per §11.4.61(A) this cell is a one-line current-state hook, so record each new amendment in CHANGELOG.md and, when this cell grows, rotate it with scripts/amendment_log/status_summary_archive.py. |
 | Issues | none |
@@ -3090,7 +3090,7 @@ violation regardless of intent. The fix is `git mv` + commit per
 invariant 7, not "leave both copies in place to be safe" —
 duplicates silently diverge over time.
 
-**Amendment note (2026-12-24, context-efficiency WP5a; plan `docs/superpowers/plans/2026-12-24-context-efficiency.md`, section 2.6).** A carrier at the canonical root (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) MAY be a generated thin file of a declared form (`core` or `cards`), provided its full text is kept at the path declared for it in `config/carrier_forms.tsv` and every gate reads the carrier through `scripts/gates/lib/carrier_body.sh`. A thin carrier is not a pointer file: it has no `## INHERITED FROM` heading and the prohibition of a pointer-form canonical root stands. The canonical root stays the source of the rules and is never a consumer. A consumer carrier that inherits through the heading keeps it. At this amendment all four carriers are declared `full`; no committed carrier changes with it.
+**Amendment note (2026-12-24, context-efficiency WP5a; plan `docs/superpowers/plans/2026-12-24-context-efficiency.md`, section 2.6).** A carrier at the canonical root (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) MAY be a generated thin file of a declared form (`core` or `cards`), provided its full text is kept at the path declared for it in `config/carrier_forms.tsv` and every gate reads the carrier through `scripts/gates/lib/carrier_body.sh`; the declared path is the carrier's own `carriers/full/<STEM>.full.md`, and a gate that cannot resolve a declared carrier (library missing, an error, a path that is not that one or that leaves the root) is BLIND, never a read of the thin or root file. A thin carrier is not a pointer file: it has no `## INHERITED FROM` heading and the prohibition of a pointer-form canonical root stands. The canonical root stays the source of the rules and is never a consumer. A consumer carrier that inherits through the heading keeps it. At this amendment all four carriers are declared `full`; no committed carrier changes with it.
 
 ### §11.4.36 — Mandatory install_upstreams on clone/add Mandate (User mandate, 2026-05-15)
 
