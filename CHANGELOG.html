@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.11" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <title>CHANGELOG</title>
   <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
     html {
       color: #1a1a1a;
       background-color: #fdfdfd;
@@ -38,7 +41,6 @@
       body {
         background-color: transparent;
         color: black;
-        font-size: 12pt;
       }
       p, h2, h3 {
         orphans: 3;
@@ -88,6 +90,7 @@
       color: #606060;
     }
     code {
+      white-space: pre-wrap;
       font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
       font-size: 85%;
       margin: 0;
@@ -151,10 +154,13 @@
     #TOC a:not(:hover) {
       text-decoration: none;
     }
-    code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
-    div.columns{display: flex; gap: min(4vw, 1.5em);}
-    div.column{flex: auto; overflow-x: auto;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
     div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
     /* The extra [class] is a hack that increases specificity enough to
        override a similar rule in reveal.js */
@@ -165,7 +171,6 @@
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
   </style>
 </head>
 <body>
@@ -229,6 +234,21 @@ read as <code>setup.sh</code> reads them; <code>update.sh</code>,
 <code>setup.sh</code> and STEP 4h time-limit the check
 (<code>HELIX_CTX_CHECK_TIMEOUT</code>). (F5) STEP 4h is tested by
 running the real function text on a fixture.</li>
+<li><strong>Round 3 (review of PR 143, one blocker R1):</strong> fence
+tracking now follows CommonMark (character and length remembered,
+closing line rules, a backtick info string is not a fence, fences after
+list markers); an import after an inline triple-backtick span, after a
+4-backtick block holding a 3-backtick line or after a list-item fence is
+accepted, and one inside a 4-backtick block is fenced; a hook command is
+cut at the shell operators and judged on the simple command that runs it
+(<code>bash &lt;hook&gt;; exit 0</code> ok;
+<code>true &lt;hook&gt;</code>, <code>echo &lt;hook&gt;</code>,
+<code>false &amp;&amp; bash &lt;hook&gt;</code> not ok);
+<code>setup.sh</code> now honours <code>HELIX_CTX_CHECK_TIMEOUT</code>
+like <code>update.sh</code> and STEP 4h; tests kill the five surviving
+reviewer mutants and cover the new rules
+(<code>docs/qa/ctx_wp12/</code>: <code>green_suites_r3.txt</code>,
+<code>mutation_r3.txt</code>).</li>
 <li><strong>Disclosure:</strong> the full <code>test_setup_script</code>
 run shows the same 18 failures on this branch and on its base
 (<code>t14</code> plus 17 others: t29, t41, t45, t47, t53b, t62c); they
