@@ -146,6 +146,7 @@ for n in CLAUDE AGENTS GEMINI QWEN; do
 done
 GR() { # GR <tree> <gate> [opt]  -> rc
   local t="$1" g="$2" o="${3:---root}"
+  # host-limit: test-fixture per-command wall-clock cap of 600 s on this invocation so a hang fails the test, not the suite
   (cd "$t" && nice -n 15 timeout -k 5 600 bash "scripts/gates/$g.sh" "$o" "$t" >"$W/out" 2>&1 </dev/null; echo $?)
 }
 nz() { # nz <name> <rc>: the verdict is not PASS (FAIL or BLIND)

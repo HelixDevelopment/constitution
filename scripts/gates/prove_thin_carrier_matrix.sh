@@ -64,6 +64,7 @@ for st in full thin mixed; do
     f="$D/scripts/gates/$g.sh"
     [ -f "$f" ] || { printf '%s\t%s\t%s\t-\tABSENT\n' "$LABEL" "$st" "$g"; continue; }
     opt="--root"; [ "$g" = cm_canonical_mirror_body_lockstep ] && opt="--repo"
+    # host-limit: test-fixture per-command wall-clock cap of 600 s on this invocation so a hang fails the test, not the suite
     out="$(cd "$D" && nice -n 15 timeout -k 5 600 bash "$f" $opt "$D" 2>&1 </dev/null)"; rc=$?
     line="$(printf '%s\n' "$out" | grep -E 'PASS|FAIL|BLIND|SKIP' | tail -n 1 | tr '\t' ' ' | cut -c1-110)"
     printf '%s\t%s\t%s\t%s\t%s\n' "$LABEL" "$st" "$g" "$rc" "${line:-no verdict line}"

@@ -874,19 +874,19 @@ covenant_propagation_main() {
     # carrier_body.sh is missing, or carrier_body returns an error, the audit is BLIND with the
     # reason; the thin or root file is never kept (a thin file with one block-start per anchor
     # would pass an audit of text it does not contain).
-    local _cpe_n _cpe_d _cpe_b _cpe_mapped="" _cpe_cbl="${_cpe_lib_dir:-$(dirname "${BASH_SOURCE[0]}")}/carrier_body.sh" _cpe_cbloaded=0 _cpe_cberr
+    local _cpe_n _cpe_d _cpe_b _cpe_mapped="" _cpe_cbl="${_cpe_lib_dir:-$(dirname "${BASH_SOURCE[0]}")}/carrier_body.sh" _cpe_cb_sourced=0 _cpe_cberr
     while IFS= read -r _cpe_n; do
         [ -n "$_cpe_n" ] || continue
         case "${_cpe_n##*/}" in
             CLAUDE.md|AGENTS.md|GEMINI.md|QWEN.md)
                 _cpe_d="${_cpe_n%/*}"
                 if [ -e "$_cpe_d/config/carrier_forms.tsv" ] || [ -d "$_cpe_d/carriers/full" ]; then
-                    if [ "$_cpe_cbloaded" = 0 ]; then
+                    if [ "$_cpe_cb_sourced" = 0 ]; then
                         if [ ! -r "$_cpe_cbl" ]; then
                             echo "${GATE}: BLIND — ${_cpe_d} declares carrier forms but ${_cpe_cbl} is missing: a carrier cannot be read at its full text (§11.4.201); refusing to audit the thin or root file" >&2
                             return 2
                         fi
-                        . "$_cpe_cbl"; _cpe_cbloaded=1
+                        . "$_cpe_cbl"; _cpe_cb_sourced=1
                     fi
                     if ! _cpe_b="$(carrier_body "$_cpe_d" "${_cpe_n##*/}" 2>&1)"; then
                         _cpe_cberr="$_cpe_b"
