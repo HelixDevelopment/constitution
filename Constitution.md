@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 107 |
+| Revision | 108 |
 | Created | 2026-05-14 |
-| Last modified | 2026-12-24T14:10:00Z |
+| Last modified | 2026-12-25T01:53:47Z |
 | Status | active |
 | Status summary | Merge 2026-10-27: upstream v72 merged on top of v71; the optimistic-done anchor landed under the next free number (v72 owns 287-289). Older entries of this cell (verbatim, none dropped) are kept on demand in docs/amendment-log/status-summary-constitution.md; per §11.4.61(A) this cell is a one-line current-state hook, so record each new amendment in CHANGELOG.md and, when this cell grows, rotate it with scripts/amendment_log/status_summary_archive.py. |
 | Issues | none |
@@ -3089,6 +3089,8 @@ for the classification rule.
 violation regardless of intent. The fix is `git mv` + commit per
 invariant 7, not "leave both copies in place to be safe" —
 duplicates silently diverge over time.
+
+**Amendment note (2026-12-24, context-efficiency WP5a; plan `docs/superpowers/plans/2026-12-24-context-efficiency.md`, section 2.6).** A carrier at the canonical root (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) MAY be a generated thin file of a declared form (`core` or `cards`), provided its full text is kept at the path declared for it in `config/carrier_forms.tsv` and every gate reads the carrier through `scripts/gates/lib/carrier_body.sh`; the declared path is the carrier's own `carriers/full/<STEM>.full.md`, and a gate that cannot resolve a declared carrier (library missing, an error, a path that is not that one or that leaves the root) is BLIND, never a read of the thin or root file. A thin carrier is not a pointer file: it has no `## INHERITED FROM` heading and the prohibition of a pointer-form canonical root stands. The canonical root stays the source of the rules and is never a consumer. A consumer carrier that inherits through the heading keeps it. At this amendment all four carriers are declared `full`; no committed carrier changes with it.
 
 ### §11.4.36 — Mandatory install_upstreams on clone/add Mandate (User mandate, 2026-05-15)
 
@@ -9513,7 +9515,7 @@ Composes with §11.4.5 / §11.4.6 / §11.4.20 / §11.4.40 / §11.4.50 / §11.4.5
 **EXTENSION — Measures M2–M9: the always-loaded-context budget (operator mandate 2026-10-17).** Research-derived from a measured subscription-exhaustion incident: the dominant, repeating token cost of a session is not task volume but the files the harness re-injects as system context on EVERY turn. The founding consumer measured 1,610,148 bytes (~402,000 tokens) of always-loaded project instruction files, of which ~98% was verbatim duplication of anchor text already present in `Constitution.md` and in the constitution's own `AGENTS.md`. M1 (prompt caching) cannot help when the prefix itself is enormous. Measures:
 
 - **M2 — Always-loaded byte budget, mechanically enforced.** Every consumer declares, as DATA (§11.4.35), a byte ceiling per always-loaded agent file (`CLAUDE.md` / `AGENTS.md` / `QWEN.md` / `GEMINI.md`) in a checked-in config, and enforces it from a script that FAILS on a budget violation, on a missing always-loaded file, and on divergence between `AGENTS.md` and `CLAUDE.md` (they must carry identical rules; only the title and the constitution pointer differ). Ceilings at roughly 2× the current size prevent drift without blocking ordinary edits. The measuring script carries a POSITIVE and a NEGATIVE control (§11.4.273) proving it sees a known-present file and reports an absent one as `MISSING` rather than `0`.
-- **M3 — Progressive disclosure is mandatory; inlining governance text is forbidden.** Canonical anchor text lives in `Constitution.md`. A consumer's always-loaded files carry a compact core plus LINKS to on-demand documents (a `docs/context/*` note, an area `CLAUDE.md`, the governance-anchor index). Restating anchor bodies in an always-loaded file is exactly the defect M2 budgets against, and is already prohibited by this anchor's `--inline-all-governance` escape-hatch line.
+- **M3 — Progressive disclosure is mandatory; inlining governance text is forbidden.** Canonical anchor text lives in `Constitution.md`. A consumer's always-loaded files carry a compact core plus LINKS to on-demand documents (a `docs/context/*` note, an area `CLAUDE.md`, the governance-anchor index). Restating anchor bodies in an always-loaded file is exactly the defect M2 budgets against, and is already prohibited by this anchor's `--inline-all-governance` escape-hatch line. *Amended 2026-12-24 (context-efficiency WP5a, plan `docs/superpowers/plans/2026-12-24-context-efficiency.md`): an index row of the always-loaded index may group several anchors on one row, provided every literal `11.4.N` of every grouped anchor appears in that row, so a literal-presence check still finds each one. The row is an index entry, not an anchor body, and this does not allow restating bodies.*
 - **M4 — One task = one session; no mid-session account/provider switch.** The prompt cache keys on the account/provider and on the accumulated prefix, so a mid-session switch forces a full-price re-write of the entire context. Switch only at a session boundary, and hand off through the standing resumption artefacts (§11.4.127 / §11.4.131 / §12.10) — never by carrying an open session across accounts.
 - **M5 — Rare procedures are on-demand artefacts.** A procedure executed rarely is a document or skill loaded when needed, never prose re-read on every turn.
 - **M6 — Mechanically checkable rules belong in a seam, not in prose.** A rule a script can check MUST be checked by a hook or gate (§11.4.205's test: if nobody implemented the check, would anything catch it?) — prose re-read every turn is the most expensive possible enforcement mechanism and the least reliable.
@@ -9849,6 +9851,8 @@ Classification: universal (§11.4.17) — a platform-neutral context-carrier-par
 **Canonical authority:** constitution submodule [`Constitution.md`](Constitution.md) §11.4.157.
 
 Non-compliance is a release blocker regardless of context. No escape hatch — no `--skip-gemini-md`, `--gemini-optional`, `--gemini-lag-OK`, `--four-carrier-suffices` flag.
+
+**Amendment note (2026-12-24, context-efficiency WP5a; plan `docs/superpowers/plans/2026-12-24-context-efficiency.md`, section 2.6).** The lockstep this anchor requires binds the FULL TEXTS of the four per-agent carriers (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`), which always change together. Where a carrier is a generated thin file (§11.4.35 amendment note of the same date), its full text is the file declared for it in `config/carrier_forms.tsv`, found through `scripts/gates/lib/carrier_body.sh`, and that full text is what stays in lockstep. The first move of any carrier away from form `full`, and any return to `full`, covers all four carriers at once: either all four are `full` or none is. A later change between `core` and `cards` may be per carrier. Gate `CM-THIN-CARRIER-DELIVERY` checks this (`scripts/gates/cm_thin_carrier_delivery.sh`, with a paired mutation test). At this amendment all four are `full`; no form changes with it.
 
 ### §11.4.158 — Intensive all-feature/flow/edge-case video-recording + read-the-screen content-verification mandate (User mandate, 2026-06-16)
 

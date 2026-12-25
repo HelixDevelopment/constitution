@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-04 |
-| Last modified | 2026-12-04T20:59:00Z |
+| Last modified | 2026-12-24T20:50:15Z |
 | Status | active |
 
 ## Table of contents
@@ -88,6 +88,10 @@ that emits the BLIND reason and exits 2, then runs the control needles before an
 the flag list and the composed-anchor citations; then the four mirrors for one compact block-start each with the
 required tokens; then the generated artefacts and the five seam files. Each surface prints an OK/FAIL line; a
 FAIL count of zero exits 0, otherwise 1.
+
+## Carrier full text (WP5a)
+
+This tool reads each governance carrier through `carrier_body` (`scripts/gates/lib/carrier_body.sh`, see `carrier_body.md`): the file that holds the carrier's FULL text, never a thin carrier. While a carrier is declared `full` in `config/carrier_forms.tsv` the file read is the root carrier itself, so every result is unchanged. Evidence: `docs/qa/ctx_wp5a/matrix_after.tsv`.
 
 ## Related scripts
 - `scripts/gates/cm_geo_substitute_anchor_wired_mutation_test.sh` — the paired §1.1 mutation test; it deletes a

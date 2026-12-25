@@ -257,7 +257,7 @@
 <tbody>
 <tr>
 <td>Revision</td>
-<td>107</td>
+<td>108</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -265,7 +265,7 @@
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-24T14:10:00Z</td>
+<td>2026-12-25T01:53:47Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -3952,6 +3952,25 @@ classification rule.</p>
 a §11.4.35 violation regardless of intent. The fix is
 <code>git mv</code> + commit per invariant 7, not “leave both copies in
 place to be safe” — duplicates silently diverge over time.</p>
+<p><strong>Amendment note (2026-12-24, context-efficiency WP5a; plan
+<code>docs/superpowers/plans/2026-12-24-context-efficiency.md</code>,
+section 2.6).</strong> A carrier at the canonical root
+(<code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>GEMINI.md</code>,
+<code>QWEN.md</code>) MAY be a generated thin file of a declared form
+(<code>core</code> or <code>cards</code>), provided its full text is
+kept at the path declared for it in
+<code>config/carrier_forms.tsv</code> and every gate reads the carrier
+through <code>scripts/gates/lib/carrier_body.sh</code>; the declared
+path is the carrier’s own
+<code>carriers/full/&lt;STEM&gt;.full.md</code>, and a gate that cannot
+resolve a declared carrier (library missing, an error, a path that is
+not that one or that leaves the root) is BLIND, never a read of the thin
+or root file. A thin carrier is not a pointer file: it has no
+<code>## INHERITED FROM</code> heading and the prohibition of a
+pointer-form canonical root stands. The canonical root stays the source
+of the rules and is never a consumer. A consumer carrier that inherits
+through the heading keeps it. At this amendment all four carriers are
+declared <code>full</code>; no committed carrier changes with it.</p>
 <h3
 id="mandatory-install_upstreams-on-cloneadd-mandate-user-mandate-2026-05-15">§11.4.36
 — Mandatory install_upstreams on clone/add Mandate (User mandate,
@@ -17127,8 +17146,14 @@ compact core plus LINKS to on-demand documents (a
 <code>docs/context/*</code> note, an area <code>CLAUDE.md</code>, the
 governance-anchor index). Restating anchor bodies in an always-loaded
 file is exactly the defect M2 budgets against, and is already prohibited
-by this anchor’s <code>--inline-all-governance</code> escape-hatch
-line.</li>
+by this anchor’s <code>--inline-all-governance</code> escape-hatch line.
+<em>Amended 2026-12-24 (context-efficiency WP5a, plan
+<code>docs/superpowers/plans/2026-12-24-context-efficiency.md</code>):
+an index row of the always-loaded index may group several anchors on one
+row, provided every literal <code>11.4.N</code> of every grouped anchor
+appears in that row, so a literal-presence check still finds each one.
+The row is an index entry, not an anchor body, and this does not allow
+restating bodies.</em></li>
 <li><strong>M4 — One task = one session; no mid-session account/provider
 switch.</strong> The prompt cache keys on the account/provider and on
 the accumulated prefix, so a mid-session switch forces a full-price
@@ -19078,6 +19103,23 @@ href="Constitution.md"><code>Constitution.md</code></a> §11.4.157.</p>
 hatch — no <code>--skip-gemini-md</code>,
 <code>--gemini-optional</code>, <code>--gemini-lag-OK</code>,
 <code>--four-carrier-suffices</code> flag.</p>
+<p><strong>Amendment note (2026-12-24, context-efficiency WP5a; plan
+<code>docs/superpowers/plans/2026-12-24-context-efficiency.md</code>,
+section 2.6).</strong> The lockstep this anchor requires binds the FULL
+TEXTS of the four per-agent carriers (<code>CLAUDE.md</code>,
+<code>AGENTS.md</code>, <code>GEMINI.md</code>, <code>QWEN.md</code>),
+which always change together. Where a carrier is a generated thin file
+(§11.4.35 amendment note of the same date), its full text is the file
+declared for it in <code>config/carrier_forms.tsv</code>, found through
+<code>scripts/gates/lib/carrier_body.sh</code>, and that full text is
+what stays in lockstep. The first move of any carrier away from form
+<code>full</code>, and any return to <code>full</code>, covers all four
+carriers at once: either all four are <code>full</code> or none is. A
+later change between <code>core</code> and <code>cards</code> may be per
+carrier. Gate <code>CM-THIN-CARRIER-DELIVERY</code> checks this
+(<code>scripts/gates/cm_thin_carrier_delivery.sh</code>, with a paired
+mutation test). At this amendment all four are <code>full</code>; no
+form changes with it.</p>
 <h3
 id="intensive-all-featureflowedge-case-video-recording-read-the-screen-content-verification-mandate-user-mandate-2026-06-16">§11.4.158
 — Intensive all-feature/flow/edge-case video-recording + read-the-screen

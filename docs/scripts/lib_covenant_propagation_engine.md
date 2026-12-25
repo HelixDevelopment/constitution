@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-08T23:30:00Z |
+| Last modified | 2026-12-24T20:50:15Z |
 | Status | active |
 
 ## Table of contents
@@ -136,6 +136,10 @@ the root is the canon repository (the repository the engine copy lives in); in a
 | `_cpe_compact_excerpts` | `covenant_compact_excerpt_anchors.tsv` | the compact block is one line equal, byte for byte, to the line `lib/compact_excerpts.awk` rebuilds from the canonical block and the selection rows (place, length in sentences, first words): the canonical title, then whole canonical sentences in canonical order, runs adjacent in one paragraph joined by one space and every other pair by ` […] `; a reordered, dropped, duplicated, cut, injected or pointer-only line FAILs, and so does a selection whose runs are out of order, adjacent without a paragraph break, or unbalanced; an anchor in the engine's static floor `_CPE_EXCERPT_FLOOR`, or whose canonical block names the pack, must have rows; the program is control-needled on every run (BLIND when it cannot tell the rebuilt line from the same line plus one byte) | `covenant_compact_excerpts_mutation_test.sh` |
 
 The order is clause assertions, then digests, then excerpts. Any step's FAIL (exit 1) makes the gate FAIL, and a FAIL beats a BLIND: the gate is BLIND (exit 2) only when no step failed and at least one could not be evaluated. The floors are engine code, so removing an anchor from a floor is an engine edit a review sees, not a data-pack edit.
+
+## Carrier full text (WP5a)
+
+This tool reads each governance carrier through `carrier_body` (`scripts/gates/lib/carrier_body.sh`, see `carrier_body.md`): the file that holds the carrier's FULL text, never a thin carrier. A carrier is mapped wherever its directory declares carrier forms (the audited root, or a hub nested in a consumer root). If the declaration exists and the library is missing, or `carrier_body` returns an error, the audit is BLIND with the reason; the thin or root file is never kept. While a carrier is declared `full` in `config/carrier_forms.tsv` the file read is the root carrier itself, so every result is unchanged. Evidence: `docs/qa/ctx_wp5a/matrix_after.tsv`.
 
 ## Related scripts
 
