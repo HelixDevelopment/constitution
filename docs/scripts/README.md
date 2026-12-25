@@ -1709,6 +1709,13 @@ Every guide under `docs/scripts/`. Generated one row per file so no guide is an 
 - [prove_prompt_delta_mutations](prove_prompt_delta_mutations.md)
 - [carrier_body](carrier_body.md)
 - [test_carrier_body](test_carrier_body.md)
+- [consumer_mode](consumer_mode.md)
+- [test_consumer_mode](test_consumer_mode.md)
+- [test_consumer_mode_safety](test_consumer_mode_safety.md)
+- [test_consumer_hook_step](test_consumer_hook_step.md)
+- [test_consumer_setup_bytes](test_consumer_setup_bytes.md)
+- [test_consumer_update_wiring](test_consumer_update_wiring.md)
+- [test_consumer_mode_mutation](test_consumer_mode_mutation.md)
 - [cm_thin_carrier_delivery](cm_thin_carrier_delivery.md)
 - [cm_thin_carrier_delivery_mutation_test](cm_thin_carrier_delivery_mutation_test.md)
 - [prove_thin_carrier_matrix](prove_thin_carrier_matrix.md)
@@ -1824,6 +1831,18 @@ it to a curated section — never edit this block.
 | [`cm_gate_mutation_class`](cm_gate_mutation_class.md) | `CM-GATE-MUTATION-CLASS` answers one question per gate: **when the paired mutation test fails the gate, what did the mutation actually change?** |
 | [`cm_gate_mutation_class_mutation_test`](cm_gate_mutation_class_mutation_test.md) | Proves `cm_gate_mutation_class.sh` is load-bearing: that it detects a mutation test which never leaves the artefact, **and that such a pair cannot be smuggled … |
 | [`cm_gate_reconciled_not_fake_passed`](cm_gate_reconciled_not_fake_passed.md) | §11.4.227(A) refuses silent gate debt: every `CM-*` gate named in the corpus is EITHER implemented OR covered by a registered deferral row. |
+| [`cm_thin_carrier_delivery`](cm_thin_carrier_delivery.md) | Checks the carrier form declaration: one row per carrier, form agrees with file, four carriers in lockstep (WP5a). |
+| [`cm_thin_carrier_delivery_mutation_test`](cm_thin_carrier_delivery_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_thin_carrier_delivery.sh` and the carrier_body wiring (WP5a). |
+| [`carrier_body`](carrier_body.md) | The one function that names the file holding a carrier's full text (WP5a). |
+| [`test_carrier_body`](test_carrier_body.md) | Test-first suite for `carrier_body` (WP5a). |
+| [`consumer_mode`](consumer_mode.md) | The consumer import forms: check, pin-full, opt-in, undo (WP12). |
+| [`test_consumer_mode`](test_consumer_mode.md) | Test-first suite for `consumer_mode` (WP12). |
+| [`test_consumer_mode_safety`](test_consumer_mode_safety.md) | Data-safety, check-verdict, BOM and attestation suite for `consumer_mode` (WP12 round 2). |
+| [`test_consumer_hook_step`](test_consumer_hook_step.md) | Runs the real post_update_hook STEP 4h function on a fixture (WP12). |
+| [`test_consumer_setup_bytes`](test_consumer_setup_bytes.md) | Setup and installer byte tests for the pinned import (WP12). |
+| [`test_consumer_update_wiring`](test_consumer_update_wiring.md) | The update.sh consumer-check wiring test (WP12). |
+| [`test_consumer_mode_mutation`](test_consumer_mode_mutation.md) | Paired mutation runner for WP12. |
+| [`prove_thin_carrier_matrix`](prove_thin_carrier_matrix.md) | Runs the carrier-reading gates in three carrier states and prints the matrix (WP5a). |
 | [`cm_gemini_md_lockstep`](cm_gemini_md_lockstep.md) | Implements the `CM-GEMINI-MD-LOCKSTEP` gate named by §11.4.157. |
 | [`cm_gemini_md_lockstep_mutation_test`](cm_gemini_md_lockstep_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_gemini_md_lockstep.sh` (§11.4.157). |
 | [`cm_generated_artifacts_single_writer`](cm_generated_artifacts_single_writer.md) | Six of the eight most-churned committed files in this repository are build derivatives: the same build output born, changed and re-committed 9–14 separate … |

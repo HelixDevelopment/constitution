@@ -1,0 +1,311 @@
+=== test_consumer_mode
+== layout: sub
+ok   sub check thin import + full constitution: exit 0
+ok   sub check thin import + core constitution + NO hooks: exit 1
+ok   sub check prints the fix command
+ok   sub check thin import + core constitution + hooks registered: exit 0
+ok   sub check with only SessionStart registered (PreToolUse missing): exit 1
+ok   sub control: the thin import is accepted by the gate
+ok   sub pin-full exit 0
+ok   sub pin-full result bytes (heading kept, import swapped, rest kept)
+ok   sub pinned consumer passes cm_canonical_root_clarity
+ok   sub check on a pinned consumer (core constitution, no hooks): exit 0
+ok   sub pin-full keeps the file mode
+ok   sub pin-full again: exit 0, unchanged
+ok   sub pin-full again leaves identical bytes
+ok   sub undo exit 0
+ok   sub undo restores the exact original bytes
+ok   sub undo restores the mode
+ok   sub undo with nothing to undo: exit 1
+ok   sub pin-full on an import without heading: exit 0
+ok   sub heading added directly above the import
+ok   sub user text kept
+ok   sub gate passes after the heading was added
+ok   sub negative control: pinned import alone FAILS the gate
+ok   sub check refuses a pinned import without the heading: exit 1
+ok   sub pin-full to a missing path: exit 2
+ok   sub pin-full to a missing path leaves the file
+ok   sub check: a pin whose target is missing: exit 1
+ok   sub pin-full inside a setup block: exit 0
+ok   sub block markers kept
+ok   sub exactly one heading
+ok   sub the import is the pinned one, once
+ok   sub no thin import is left
+ok   sub CRLF and missing final newline are kept
+ok   sub undo of a file changed after pin-full: exit 1
+ok   sub that refusal leaves the file alone
+ok   sub opt-in without registered hooks: exit 1
+ok   sub that refusal leaves the pin
+ok   sub opt-in without live evidence: exit 1
+ok   sub that refusal leaves the pin
+ok   sub opt-in with evidence lacking the ACTIVE line: exit 1
+ok   sub opt-in with hooks and the live line: exit 0
+ok   sub opt-in points the import at the thin file, heading kept
+ok   sub gate passes after opt-in
+ok   sub undo of opt-in restores the pin
+== layout: legacy
+ok   legacy check thin import + full constitution: exit 0
+ok   legacy check thin import + core constitution + NO hooks: exit 1
+ok   legacy check prints the fix command
+ok   legacy check thin import + core constitution + hooks registered: exit 0
+ok   legacy check with only SessionStart registered (PreToolUse missing): exit 1
+ok   legacy control: the thin import is accepted by the gate
+ok   legacy pin-full exit 0
+ok   legacy pin-full result bytes (heading kept, import swapped, rest kept)
+ok   legacy pinned consumer passes cm_canonical_root_clarity
+ok   legacy check on a pinned consumer (core constitution, no hooks): exit 0
+ok   legacy pin-full keeps the file mode
+ok   legacy pin-full again: exit 0, unchanged
+ok   legacy pin-full again leaves identical bytes
+ok   legacy undo exit 0
+ok   legacy undo restores the exact original bytes
+ok   legacy undo restores the mode
+ok   legacy undo with nothing to undo: exit 1
+ok   legacy pin-full on an import without heading: exit 0
+ok   legacy heading added directly above the import
+ok   legacy user text kept
+ok   legacy gate passes after the heading was added
+ok   legacy negative control: pinned import alone FAILS the gate
+ok   legacy check refuses a pinned import without the heading: exit 1
+ok   legacy pin-full to a missing path: exit 2
+ok   legacy pin-full to a missing path leaves the file
+ok   legacy check: a pin whose target is missing: exit 1
+ok   legacy pin-full inside a setup block: exit 0
+ok   legacy block markers kept
+ok   legacy exactly one heading
+ok   legacy the import is the pinned one, once
+ok   legacy no thin import is left
+ok   legacy CRLF and missing final newline are kept
+ok   legacy undo of a file changed after pin-full: exit 1
+ok   legacy that refusal leaves the file alone
+ok   legacy opt-in without registered hooks: exit 1
+ok   legacy that refusal leaves the pin
+ok   legacy opt-in without live evidence: exit 1
+ok   legacy that refusal leaves the pin
+ok   legacy opt-in with evidence lacking the ACTIVE line: exit 1
+ok   legacy opt-in with hooks and the live line: exit 0
+ok   legacy opt-in points the import at the thin file, heading kept
+ok   legacy gate passes after opt-in
+ok   legacy undo of opt-in restores the pin
+ok   no arguments: exit 2
+ok   unknown operation: exit 2
+ok   no --root: exit 2
+ok   missing root: exit 2
+ok   root without a constitution: exit 3 (not applicable)
+ok   pin-full through a symlinked CLAUDE.md: exit 2
+ok   pin-full with no import to pin: exit 2
+ok   pin-full with two thin imports (ambiguous): exit 2
+ok   a declared hook marker is honoured
+ok   the default marker does not match another marker
+RESULT: 96 passed, 0 failed
+exit=0
+=== test_consumer_mode_safety
+== F1 write failures (PATH shims)
+ok   F1 head_c: pin-full does not exit 0
+ok   F1 head_c: CLAUDE.md is byte-identical to the original
+ok   F1 head_c: no temporary file is left
+ok   F1 head_c: the message names the backup
+ok   F1 head_c: the failed write itself is reported
+ok   F1 tail_c: pin-full does not exit 0
+ok   F1 tail_c: CLAUDE.md is byte-identical to the original
+ok   F1 tail_c: no temporary file is left
+ok   F1 tail_c: the message names the backup
+ok   F1 tail_c: the failed write itself is reported
+ok   F1 tail_short: pin-full does not exit 0
+ok   F1 tail_short: CLAUDE.md is byte-identical to the original
+ok   F1 tail_short: no temporary file is left
+ok   F1 tail_short: the message names the backup
+ok   F1 tail_short: the short file is reported by its size
+ok   F1 head_wrong: pin-full does not exit 0
+ok   F1 head_wrong: CLAUDE.md is byte-identical to the original
+ok   F1 head_wrong: no temporary file is left
+ok   F1 head_wrong: the message names the backup
+ok   F1 head_wrong: wrong bytes of the right length are caught by the verification
+ok   F1 tail_wrong: pin-full does not exit 0
+ok   F1 tail_wrong: CLAUDE.md is byte-identical to the original
+ok   F1 tail_wrong: no temporary file is left
+ok   F1 tail_wrong: the message names the backup
+ok   F1 tail_wrong: wrong bytes of the right length are caught by the verification
+ok   F1 corrupt backup: pin-full does not exit 0
+ok   F1 corrupt backup: CLAUDE.md untouched
+ok   F1 corrupt backup: reported
+== F1 post-check and restore
+ok   F1 post-check failure after the rename: exit 1 (restored)
+ok   F1 post-check failure: the original bytes are back
+ok   F1 post-check failure says it restored
+ok   F1 failing restore: exit 4
+ok   F1 failing restore: says RESTORE FAILED
+ok   F1 failing restore: prints the backup path
+ok   F1 failing restore: the backup is the original
+ok   F1 opt-in: a file that differs from the verified new file after the rename: exit 4
+ok   F1 opt-in: that is reported
+ok   F1 opt-in: and the backup path is printed
+ok   F1 the file is replaced by a rename (new inode), not rewritten in place
+ok   F1 backup directory mode
+ok   F1 backup file mode
+ok   F1 undo with a tampered backup: exit 1
+ok   F1 that refusal leaves CLAUDE.md
+ok   F1 undo through a symlinked CLAUDE.md: exit 1
+ok   F1 the symlink is still a symlink
+ok   F1 undo when the file already equals the backup (killed between rename and state): exit 0
+== F1 real ENOSPC sweep (size-limited tmpfs)
+ok   F1 ENOSPC pin-full: no free-space value leaves a corrupt CLAUDE.md
+ok   F1 ENOSPC pin-full: exit 0 only when the file is the complete new file
+ok   F1 ENOSPC pin-full: the sweep reached refusals (9) and successes (9)
+ok   F1 ENOSPC opt-in: no free-space value leaves a corrupt CLAUDE.md
+ok   F1 ENOSPC opt-in: exit 0 only when the file is the complete new file
+ok   F1 ENOSPC opt-in: the sweep reached refusals (9) and successes (9)
+== F3 check verdicts
+ok   F3 a hook command that only mentions the marker in a shell comment: unsafe
+ok   F3 control: a real hook command is accepted
+ok   F3 disableAllHooks true: unsafe
+ok   F3 disableAllHooks true in settings.local.json: unsafe
+ok   F3 the hook file does not exist: unsafe
+ok   F3 carrier_forms.tsv without a CLAUDE.md row: unsafe (not 'still full')
+ok   F3 ... and the message says unknown
+ok   F3 unreadable carrier_forms.tsv: unsafe
+ok   F3 a form outside {full,core,cards}: unsafe
+ok   F3 an absent table (an old checkout) stays full: ok
+ok   F3 a FIFO as carrier_forms.tsv does not hang and is unsafe
+ok   F3 the import only inside a code fence: not an import (unsafe)
+ok   F3 pin-full finds nothing to pin in a code fence: exit 2
+ok   F3 ... and leaves the file
+ok   F3 a real import after a closed fence counts
+ok   F3 an empty full text under a pin: unsafe
+ok   F3 pin-full refuses an empty full text: exit 2
+ok   F3 thin import while the constitution CLAUDE.md is empty: unsafe
+ok   F3 a look-alike heading is not the heading: unsafe
+ok   F3 hooks registered in settings.local.json count
+ok   F3 SessionStart without PreToolUse: unsafe
+ok   F3 PreToolUse without SessionStart: unsafe
+== F4 BOM
+ok   F4 pin-full with a BOM on the import line: exit 0
+ok   F4 the BOM is the first three bytes of the result
+ok   F4 undo restores the BOM
+ok   F4 a BOM on the heading line is kept
+== F6 evidence
+ok   F6 a bare 'HELIX-CTX ACTIVE' line (the old evidence) is refused
+ok   F6 a forged prefix is refused
+ok   F6 the line must start at column 1 (anchored)
+ok   F6 evidence for another project is refused
+ok   F6 an old timestamp is refused
+ok   F6 a timestamp in the future is refused
+ok   F6 an old evidence FILE is refused
+ok   F6 a line without ts is refused
+ok   F6 every refusal left the pin
+ok   F6 a valid attestation line (CRLF, among other lines) is accepted
+ok   F6 a valid line does not rescue hooks that are not runnable
+== F7 F8 F9
+ok   F7 opt-in on an already thin but unsafe consumer: exit 1 (same verdict as check)
+ok   F8 state none: unsafe
+ok   F8 state none does not recommend pin-full
+ok   F8 check printed a fix command
+ok   F8 the printed fix command works when pasted (project path with a space)
+ok   F8 ... and pinned the import
+ok   F8 the undo hint is printed
+ok   F9 check accepts: a trailing space on the import line
+ok   F9 check accepts: a ./ prefix
+ok   F9 check accepts: an absolute path to the checkout
+ok   F9 check accepts: CLAUDE.md as a symlink to an AGENTS.md that imports
+ok   F9 pin-full through a symlink to an AGENTS.md that imports (thin): exit 2
+ok   F9 ... and says why (a symlink), not a bogus disk-full message
+ok   F9 ... target untouched
+ok   F9 ... the symlink is still a symlink
+ok   F9 check accepts: a symlink to an AGENTS.md with setup's text pointer (carriers still full)
+ok   F9 ... without the untrue 'does not import' message
+ok   F9 pin-full still refuses to write through the symlink: exit 2
+ok   F9 ... and leaves the target
+== F11
+ok   F11 --help exits 0
+ok   F11 --help prints the usage
+ok   F11 check --help exits 0
+RESULT: 111 passed, 0 failed, 0 skipped
+exit=0
+=== test_consumer_hook_step
+ok   S0 check_consumer_mode found in the hook
+ok   S1 an unsafe consumer: the step returns 0 (never fails the hook)
+ok   S1 ... as a WARNING that carries the fix command
+ok   S1 ... shown as a WARN line (not INFO)
+ok   S1 ... recorded in WARNINGS
+ok   S1 CLAUDE.md untouched (read-only)
+ok   S1 no backup store was created
+ok   S2 a pinned consumer: step returns 0
+ok   S2 ... no warning
+ok   S2 ... no WARN line
+ok   S3 thin import while carriers are full: info, no warning
+ok   S4 PROJECT_ROOT is the constitution itself: skipped, rc 0
+ok   S4 ... no warning
+ok   S5 the check script absent: skipped, rc 0
+ok   S5 ... says so
+ok   S6 a project without a constitution (exit 3): rc 0, no warning
+ok   S7 a stalled check: step returns 0
+ok   S7 ... reports the timeout
+ok   S7 ... and did not wait for it (2s)
+ok   S8 stdin is detached: a check that reads it does not block (0s)
+ok   S9 a crashing check (exit 7): rc 0 and a warning
+ok   S9 ... shown as a WARN line
+ok   S9 ... recorded
+ok   S10 main runs check_consumer_mode in both the no-change path and the full path
+RESULT: 24 passed, 0 failed
+exit=0
+=== test_consumer_update_wiring
+ok   W1 update exits 0 despite an unsafe consumer
+ok   W1 warning names the consumer import form
+ok   W1 warning carries the fix command
+ok   W1 the unsafe verdict is a warning on stderr, not a normal line
+ok   W1 CLAUDE.md untouched
+ok   W2 update exits 0 on a pinned consumer
+ok   W2 reports the import form
+ok   W2 no fix command for a pinned consumer
+ok   W2 CLAUDE.md untouched
+ok   W3 thin import while carriers are full: reported ok, not unsafe
+ok   W3 no unsafe warning
+ok   W4 --dry-run skips the check
+ok   W5 update exits 0 when the check stalls
+ok   W5 the update did not wait for the stalled check (7s)
+ok   W5 the timeout is reported
+RESULT: 15 passed, 0 failed
+exit=0
+=== test_consumer_setup_bytes
+== setup, layout: sub
+  ok   sub setup exit 0 (pin outside the block)
+  ok   sub pin outside the block: CLAUDE.md bytes identical after setup
+  ok   sub pin outside the block not reported as changed
+  ok   sub no thin import was added
+  ok   sub setup exit 0 (pin inside the block)
+  ok   sub pin inside the block: CLAUDE.md bytes identical after setup
+  ok   sub the full import is still there
+  ok   sub a second run changes nothing
+  ok   sub control: a thin-import consumer stays unchanged
+  ok   sub control: a foreign full-text import is not an inheritance (setup writes its block)
+  ok   sub control: a full-text import from another directory is not an inheritance
+  ok   sub setup warns about an unsafe thin consumer and names the fix command
+  ok   sub the check wrote nothing
+  ok   sub setup reports a pinned consumer as ok
+  ok   sub control: a dangling pin is not an inheritance
+== setup, layout: legacy
+  ok   legacy setup exit 0 (pin outside the block)
+  ok   legacy pin outside the block: CLAUDE.md bytes identical after setup
+  ok   legacy pin outside the block not reported as changed
+  ok   legacy no thin import was added
+  ok   legacy setup exit 0 (pin inside the block)
+  ok   legacy pin inside the block: CLAUDE.md bytes identical after setup
+  ok   legacy the full import is still there
+  ok   legacy a second run changes nothing
+  ok   legacy control: a thin-import consumer stays unchanged
+  ok   legacy control: a foreign full-text import is not an inheritance (setup writes its block)
+  ok   legacy control: a full-text import from another directory is not an inheritance
+  ok   legacy setup warns about an unsafe thin consumer and names the fix command
+  ok   legacy the check wrote nothing
+  ok   legacy setup reports a pinned consumer as ok
+  ok   legacy control: a dangling pin is not an inheritance
+== installer claude_import
+  ok   installer exit 0 on a fresh project
+  ok   control: thin import -> claude_import pass
+  ok   consumer_mode pin-full on the installed consumer: exit 0
+  ok   installer exit 0 on a pinned consumer
+  ok   pinned consumer: claude_import pass
+  ok   pinned consumer: CLAUDE.md bytes identical after the installer
+  ok   negative control: a foreign import fails claude_import
+consumer-setup-bytes: PASS 37 FAIL 0
+exit=0
