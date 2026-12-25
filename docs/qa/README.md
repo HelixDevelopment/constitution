@@ -1,7 +1,7 @@
 # QA evidence — index
 
-**Revision:** 32
-**Last modified:** 2026-12-20T13:59:05Z
+**Revision:** 33
+**Last modified:** 2026-12-25T10:10:00Z
 
 Index of every Markdown document under `docs/qa/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -34,6 +34,7 @@ files, so the 332 / 104 previously stated here were stale by 29 / 15 before this
 measurement: a known file counted 1, a fabricated name counted 0.)
 
 - [Claim-vs-reality ledger (section 11.4.266)](claim_reality_ledger.md)
+- [Context efficiency WP1: generated L1 index, L2 cards and gate — evidence (CON-PENDING-CTXOPT-WP1; the document count above was not re-measured for this link)](ctx_wp1/README.md)
 - [Scope note — SKILL.md frontmatter fix, structural item (round-5 re-scope)](skill_frontmatter_structural_scope_note.md)
 - [Mandated-artefact audit, 2026-12-05 (section 11.4.227 — existence, wiring and freshness of every mandated artefact; CON-671)](mandated_artefact_audit_2026-12-05/AUDIT.md)
 - [Auto-commit pin review, 2026-10-31](auto_commit_pin_review_2026_10_31.md)

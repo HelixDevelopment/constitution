@@ -1,0 +1,15 @@
+ok   untouched layers -> PASS                       rc=0 | VERDICT	PASS
+ok   edited index.md -> FAIL                        rc=1 | VERDICT	FAIL
+ok   a card removed -> FAIL                         rc=1 | VERDICT	FAIL
+ok   limits file removed -> FAIL                    rc=1 | VERDICT	FAIL
+ok   canon missing -> BLIND (not checked is not clean) rc=2 | VERDICT	BLIND
+ok   engine missing -> BLIND                        rc=2 | VERDICT	BLIND
+ok   engine crash (exit 7) -> BLIND                 rc=2 | VERDICT	BLIND
+KILLED   fail-mapped-to-pass
+KILLED   blind-mapped-to-pass
+KILLED   blind-mapped-to-fail
+KILLED   engine-check-dropped
+KILLED   check-mode-dropped
+KILLED   source-path-wrong
+
+7 passed/killed, 0 failed

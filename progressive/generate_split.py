@@ -47,8 +47,21 @@ RULES = OUT / "rules"
 # Two definition styles are used by the source:
 #   heading   '### §11.4.141 — Title'
 #   bold-prose '**§11.4.182 — Title ...**' (a full clause on one line)
-CLAUSE_RE = re.compile(r"^(#{2,6})\s+§(\d+(?:\.\d+)*)\.?(?:\s|—|-|$)(.*)$")
-BOLD_RE = re.compile(r"^\*\*§(\d+(?:\.\d+)*)\s*(?:—|-)\s*(.*?)\*\*")
+# WP1 (context-efficiency plan) widened the grammar to the same three extra shapes
+# scripts/anchors/anchor_lib.py already accepts, so the split and the index agree:
+#   '### §11.4.10.A — Title'     a lettered heading         (id suffix '.A')
+#   '**§11.4.184(I) — Title**'   a lettered bold clause     (id suffix '(I)')
+#   '### 1.1 Title'              a bare numbered heading    (no '§')
+CLAUSE_RE = re.compile(r"^(#{2,6})\s+§(\d+(?:\.\d+)*(?:\.[A-Z])?)\.?(?:\s|—|-|$)(.*)$")
+BARE_RE = re.compile(r"^(#{3})\s+(\d+\.\d+)(?![\d.])\s+(\S.*)$")
+BOLD_RE = re.compile(r"^\*\*§(\d+(?:\.\d+)*(?:\([A-Z]\))?)\s*(?:—|-)\s*(.*?)\*\*")
+# WP1 round 2 (review F1): the numbered canon sections '## 1. Title' .. '## 7. Title' and the three
+# appendices '## Appendix A — Title' are canon sections with MUST text; they are clauses too.
+#   '## 3. Submodule changes ...'      id '3'          (rule file 3.md)
+#   '## Appendix B — Recursive ...'    id 'Appendix.B' (rule file Appendix.B.md)
+SECTION_RE = re.compile(r"^(##)\s+(\d+)\.\s+(\S.*)$")
+APPENDIX_RE = re.compile(r"^(##)\s+Appendix\s+([A-Z])\s*(?:—|-)\s*(\S.*)$")
+ID_RE = re.compile(r"\d+(?:\.\d+)*(?:\.[A-Z]|\([A-Z]\))?|Appendix\.[A-Z]")
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -66,6 +79,18 @@ def parse(src: Path):
             cid = m.group(2)
             title = m.group(3).strip().lstrip("—-").strip()
             heads.append((i, level, cid, title))
+            continue
+        sec = SECTION_RE.match(line)
+        if sec:
+            heads.append((i, 2, sec.group(2), sec.group(3).strip()))
+            continue
+        app = APPENDIX_RE.match(line)
+        if app:
+            heads.append((i, 2, "Appendix." + app.group(2), app.group(3).strip()))
+            continue
+        bare = BARE_RE.match(line)
+        if bare:
+            heads.append((i, 3, bare.group(2), bare.group(3).strip()))
             continue
         b = BOLD_RE.match(line)
         if b:
@@ -86,7 +111,7 @@ def parse(src: Path):
         if cid in seen:
             raise SystemExit(f"FATAL: duplicate clause id §{cid} at line {i + 1}")
         seen.add(cid)
-        if not re.fullmatch(r"\d+(?:\.\d+)*", cid):
+        if not ID_RE.fullmatch(cid):
             raise SystemExit(f"FATAL: malformed anchor id §{cid} at line {i + 1}")
         clauses.append({
             "id": f"§{cid}",
@@ -99,6 +124,11 @@ def parse(src: Path):
     if not clauses:
         raise SystemExit("FATAL: no clause headings found")
     return clauses
+
+
+def rule_file_name(anchor_id: str) -> str:
+    """'§11.4.184(I)' -> '11.4.184_I.md'; every other id keeps its text ('§11.4.10.A' -> '11.4.10.A.md')."""
+    return re.sub(r"\(([A-Z])\)", r"_\1", anchor_id.lstrip("§")) + ".md"
 
 
 def one_liner(title: str, text: str, limit: int = 64) -> str:
@@ -152,7 +182,7 @@ def build(src: Path, out_dir: Path) -> dict:
     rules_dir.mkdir(parents=True, exist_ok=True)
     entries = []
     for c in clauses:
-        fname = f"{c['id'].lstrip('§')}.md"
+        fname = rule_file_name(c["id"])
         data = c["text"].encode("utf-8")
         (rules_dir / fname).write_bytes(data)
         t = re.sub(r"\s+", " ", c["title"]).strip()
@@ -203,6 +233,24 @@ def file_hashes(d: Path) -> dict:
     return out
 
 
+def rules_tree(out: Path) -> dict:
+    """Every entry under out/rules/ at any depth, keyed 'rules/<relative path>': files by sha256, anything
+    else (a subdirectory, a symlink, a special file) as 'NOT-A-REGULAR-FILE' so it is reported as extra.
+    WP1 round 2 (review F5): the old check read only rules/*.md and missed a stray non-.md file or a subdirectory."""
+    have = {}
+    base = out / "rules"
+    if base.is_dir():
+        for p in sorted(base.rglob("*")):
+            rel = "rules/" + str(p.relative_to(base))
+            if p.is_symlink() or not (p.is_file() or p.is_dir()):
+                have[rel] = "NOT-A-REGULAR-FILE"
+            elif p.is_dir():
+                have[rel + "/"] = "DIRECTORY"
+            else:
+                have[rel] = sha256_bytes(p.read_bytes())
+    return have
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
@@ -225,9 +273,7 @@ def main() -> int:
                 p = out / rel
                 if p.is_file():
                     have[rel] = sha256_bytes(p.read_bytes())
-            if (out / "rules").is_dir():
-                for p in sorted((out / "rules").glob("*.md")):
-                    have[f"rules/{p.name}"] = sha256_bytes(p.read_bytes())
+            have.update(rules_tree(out))
             missing = sorted(set(want) - set(have))
             extra = sorted(set(have) - set(want))
             drift = sorted(k for k in set(want) & set(have) if want[k] != have[k])

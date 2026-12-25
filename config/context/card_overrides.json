@@ -1,0 +1,502 @@
+{
+ "cards": {
+  "§11": {
+   "reviewed_sha": "c539d6f0f941384a",
+   "see": [
+    "§11.4"
+   ],
+   "spans": [
+    "## §11. End-user quality covenant"
+   ],
+   "why": "hand-reviewed: heading-only section; the covenant text lives in §11.4 and its sub-anchors"
+  },
+  "§11.4": {
+   "reviewed_sha": "9a0a08eb7828b15c",
+   "spans": [
+    "**Operative rule:** the bar for shipping is not \"tests pass\" but\n**\"users can use the feature.\"** Every PASS in this codebase MUST\ncarry positive evidence captured during execution that the feature\nworks for the end user. Metadata-only PASS, configuration-only PASS,\n\"absence-of-error\" PASS, and grep-based PASS without runtime\nevidence are all critical defects regardless of how green the\nsummary line looks."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.10": {
+   "reviewed_sha": "79af5253ea15d915",
+   "see": [
+    "§11.4.303",
+    "§11.4.10.A"
+   ],
+   "spans": [
+    "All credentials, secrets, API tokens, passwords, phone numbers,\nOAuth refresh tokens, signing keys, encryption keys, and any other\nauthentication-or-authorization-bearing data used by test scripts,\nbuild automation, or any project tooling MUST be handled per the\nfollowing rules without exception:",
+    "1. **No tracked-file storage.** Credentials NEVER live in any file\n   that git tracks. Placeholder templates with `<replace ...>` or\n   `EXAMPLE_VALUE_DO_NOT_USE` placeholders ARE allowed in `.example`\n   files committed to show operators what keys to populate."
+   ],
+   "why": "hand-reviewed: heuristic took the forensic quote; see §11.4.303 for the later private-submodule precedence"
+  },
+  "§11.4.112": {
+   "reviewed_sha": "70c33ff1e9e9657e",
+   "spans": [
+    "When deep research per §11.4.8 PROVES (with cited authoritative sources AND, where applicable, reproducible captured evidence) that a goal is structurally impossible on the target platform — i.e. forbidden by the platform's design / a hardware/protocol constraint / a documented kernel-or-API limitation, not merely unimplemented or hard — the goal MUST be: (1) **classified `Won't-fix` and closed** per the §11.4.90 terminal-status discipline, with obsolescence/closure reason `structurally-impossible` (a value in the §11.4.90 closed reason vocabulary); (2) **documented with the impossibility evidence** — the cited authoritative source URLs (per §11.4.99 latest-source verification where the platform docs may evolve) PLUS the reproducible probe/captured evidence that demonstrates the constraint, recorded in the tracker entry and the relevant `docs/` guide so the verdict is auditable; (3) **NOT re-attempted in future cycles** — the closed entry is the canonical answer; a future agent that re-opens it MUST cite NEW evidence that the platform constraint changed (per §11.4.34 reopened-source attribution + §11.4.7 demotion-evidence), never merely re-derive the same impossibility;",
+    "**(5) SCOPE-STATEMENT + ADJACENT-GOAL ENUMERATION — an impossibility verdict is bounded, and MUST say where its edge is"
+   ],
+   "why": "hand-reviewed (round 2): the mandate: classify Won't-fix, document evidence, never re-attempt without new evidence"
+  },
+  "§11.4.124": {
+   "reviewed_sha": "99b8ce1c022ec9b5",
+   "spans": [
+    "Before removing ANY seemingly-dead codebase element (a zero-importer / never-called / unwired / unreferenced function, method, type, file, module, package, asset, config, or build target), the agent MUST FIRST investigate via git history (`git log --follow`, `git log -S<symbol>` / `-G<regex>` pickaxe across all history, `git log --diff-filter`, blame on the deletion of the former call-site) to establish, as captured FACT (§11.4.6):",
+    "Removal is permitted ONLY when the investigation produces captured PROOF the element is genuinely no longer needed (its purpose is fully superseded, its former caller is intentionally and permanently gone, no hidden reference exists).",
+    "If the investigation does NOT yield proof the element is unneeded, the element MUST NOT be removed."
+   ],
+   "why": "hand-reviewed (round 2): investigate-first, proof-or-keep, own separate commit"
+  },
+  "§11.4.149": {
+   "reviewed_sha": "9a2ff5a68ffc9ed5",
+   "spans": [
+    "every workable item MUST carry a TESTING DIARY — a chronological, append-only record of every test run against it"
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.167": {
+   "reviewed_sha": "f40dce5c0d13ccf4",
+   "see": [
+    "§11.4.288"
+   ],
+   "spans": [
+    "Every BIG work item — a new feature OR a drastic/large fix — MUST be developed as\nits own isolated **feature work-stream**: its OWN full project copy in a sibling\ndirectory, its OWN feature branch, its OWN per-feature flashable builds + feature\nrelease tags, kept SEPARATE from the trunk until manually approved after testing",
+    "*Amendment of 2026-10-26 (§11.4.288(C.4), operator decisions (1) and (3), i.e. questions D-1 and D-4, relayed by the conductor, not verbatim): the work of a stream lands on `main` fast-forward-only as soon as it holds its source-correctness GO; the operator approval, the §11.4.40 full-suite retest GREEN and the §11.4.185 live manual QA are preconditions of a RELEASE TAG cut from `main`, not of the landing, and unfinished work is kept latent on `main` (§11.4.230(D.2)). A `feature/<slug>` branch and the sibling copies of clauses (A)/(B) are vehicles under §11.4.288(B): used only when strictly necessary, landed and retired before the item counts done."
+   ],
+   "why": "hand-reviewed: superseded in part by §11.4.288 (work lands on main); the card carries the in-anchor amendment"
+  },
+  "§11.4.181": {
+   "reviewed_sha": "977f4318a433be6f",
+   "spans": [
+    "§11.4.181 — Consistent controlled feature-branch naming: one feature/logic-group ⇒ exactly ONE canonical branch name across the main repo + all owned submodules"
+   ],
+   "why": "hand-reviewed: heading states the mandate"
+  },
+  "§11.4.190": {
+   "reviewed_sha": "697bd2b783634906",
+   "spans": [
+    "§11.4.190 — Website engineering-quality mandate: every project website MUST be fully responsive + completely SEO-optimized + uniquely OpenDesign-authored + bleeding-edge enterprise-quality, each PROVEN with captured evidence"
+   ],
+   "why": "hand-reviewed: heading states the mandate (responsive, SEO, OpenDesign, enterprise quality)"
+  },
+  "§11.4.194": {
+   "reviewed_sha": "ea3e762ae13b2a00",
+   "spans": [
+    "§11.4.194 — Exhaustive all-scenario, all-angle code-review + verify-against-captured-runtime-evidence mandate (User mandate, 2026-07-14)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.210": {
+   "reviewed_sha": "41d7e5cf8a2e63b4",
+   "spans": [
+    "Every operator request / prompt MUST be (a) **CAPTURED** — recorded in the §11.4.208 request-history ledger MECHANICALLY at intake, never depending on manual vigilance; (b) **TRACKED** — mapped to a tracked action / workable item (§11.4.202 report→item, §11.4.197 completion) OR an explicit evidence-backed no-op-with-reason; and (c) **PROCESSED** — respected, acted upon, executed, never skipped / ignored / avoided / dropped."
+   ],
+   "why": "hand-reviewed (round 2): the three-stage rule: captured, tracked, processed"
+  },
+  "§11.4.211": {
+   "reviewed_sha": "fa76821f02f0f0c1",
+   "spans": [
+    "Any merge-CONFLICT resolution performed while integrating the canonical trunk (`main`/`master`) into a feature / product / flavor branch — the §11.4.188 regular main→feature merge cadence, the §11.4.195 branch-taxonomy integration, the §11.4.41 merge-first pipeline, the §11.4.167(D) trunk-into-stream sync AND the §11.4.167(C) approval-gated back-merge — MUST be carried out on the **Opus model at `xhigh` effort** as PRIMARY substrate. This is the merge-resolution analogue of §11.4.209 (which pins the same model + effort for code-REVIEW): §11.4.211 pins it for the DECISION-MAKING of conflict resolution (which side to keep, how to UNION both sides without loss, marker removal, semantic reconciliation of divergent edits).",
+    "**(A) PRIMARY substrate Opus-xhigh + genuine-unavailability SONNET FALLBACK (amended 2026-10-04) — no Fable:** Opus at `xhigh` is the PRIMARY and preferred conflict-resolution substrate; Fable is NOT permitted in any role, ever, and no lower effort for Opus itself is acceptable."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.213": {
+   "reviewed_sha": "a0a800d48c25005d",
+   "spans": [
+    "extend the §11.4.202 reporting-directive family with a fourth registered action, `FEATURE`, that turns a plain-language feature description into a SCHEDULED, deep, enterprise-grade research-and-planning effort — mirroring EXACTLY how `ISSUE` / `BUG` / `TASK` turn a report into a tracked workable item, but for RESEARCH SCHEDULING rather than defect/task/feature reporting: the directive itself creates the tracked item and enqueues it durably; the multi-day research/planning/documentation work it describes is EXECUTED LATER by the project's standing autonomous loop when it claims that item, never synchronously by the directive engine."
+   ],
+   "why": "hand-reviewed (round 2): the mandate: FEATURE schedules research, never executes it synchronously"
+  },
+  "§11.4.224": {
+   "reviewed_sha": "624a45b5e2923620",
+   "spans": [
+    "**(A) TEST-FIRST BINDS ALL WORK, not only fixes.** For EVERY work product with an executable surface — a change, a new feature, an implementation, a wiring/integration, a refactor, a pre-build gate, a §1.1 mutation, a Challenge, test-harness code itself, AND **bash / shell scripts** — the test is WRITTEN FIRST, RUN FIRST, and OBSERVED TO FAIL for the right reason before the implementation exists; only then is the implementation written to make it pass.",
+    "**(B) CODE-COVERAGE FLOOR — ≥ 85% MINIMUM, ~100% TARGET.** Every governed codebase carries a measured code-coverage figure that MUST NOT fall below **85%**, with **as close to 100% as the domain permits** as the standing target"
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.228": {
+   "reviewed_sha": "a32ce742ac56456a",
+   "spans": [
+    "**(A) Cross-agent extension compatibility.** Every extension governed by this constitution — Skill, MCP server, ACP bridge, LSP, plugin, provider alias, embedding, daemon, or any future extension class — MUST:\n1. **Ship a per-platform compatibility declaration** listing every governed CLI agent platform at minimum: Claude Code, OpenCode, Gemini CLI, Qwen Code. The declaration states, per platform, one of the closed vocabulary: `SUPPORTED` (verified working with a recorded per-platform liveness probe), `UNTESTED` (present but not yet verified — honest gap, tracked per §11.4.197), `UNSUPPORTED` (platform genuinely cannot load this extension class — per §11.4.112 structural-impossibility, with cited evidence), or `CONFIG-ONLY` (declared in config, never verified as wired per §11.4.139)."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.229": {
+   "reviewed_sha": "ebada84bede3a178",
+   "spans": [
+    "The agent's LIVE IN-SESSION TASK/TODO TRACKER — the harness-provided task list / `TodoWrite`-class todo tool / any equivalent moment-to-moment execution-state surface the runtime exposes DURING a session — MUST ALWAYS be kept up to date and FULLY IN SYNC with the real live work state: never stale, never showing completed work as pending, never showing pending / blocked / abandoned work as done or in-progress."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.230": {
+   "reviewed_sha": "91c410a905b92334",
+   "spans": [
+    "§11.4.230 — Parallelized-pipeline methodology: build↔validate overlap + affected-stages-only re-run + parallel multi-device testing/recording + fan-out-subagents-always + incremental delivery granularity with a declared QA-build cadence + a quick visible first deliverable with a hardening status and ledger tracked to production readiness + a continuous release train that never stops at a release (research-derived, 2026-07-26; clause (D) added 2026-10-04; clause (E) added 2026-10-12; clause (F) added 2026-10-30)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.231": {
+   "reviewed_sha": "8f6972c79b135442",
+   "spans": [
+    "§11.4.231 — Nano-precision model-tier selection: lightest-capable-model-first with dynamic mid-task escalation (User mandate, 2026-07-26, `CRITICAL`)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.233": {
+   "reviewed_sha": "aa07c8073e7cd4fa",
+   "spans": [
+    "§11.4.233 — Standing anti-mess control plane: a level-triggered, idempotent, invariant-catalogue reconciliation loop over the WHOLE persistent System state, orchestrating every per-domain enforcer, refusing gated transitions on un-reconciled drift (research-derived, 2026-07-26)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.239": {
+   "reviewed_sha": "e415b0662cfad6e8",
+   "spans": [
+    "§11.4.239 — Critical-invariant work-class Definition of Done mandate — money/safety/availability/integrity code MUST include failure-path scenarios as gates, not merely happy-path passes"
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.241": {
+   "reviewed_sha": "efc328f7098aee4e",
+   "spans": [
+    "§11.4.241 — Illegal-state-unrepresentability preference: types before API-shape before lint before property-test before runtime-assertion",
+    "Anchor establishes the closed ordered ladder (1) TYPE SYSTEM → (2) API SHAPE → (3) LINT → (4) PROPERTY-BASED TEST → (5) RUNTIME ASSERTION for every load-bearing invariant; a defect preventable at rung N caught only at rung > N is a finding."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.248": {
+   "reviewed_sha": "b706f098feb44553",
+   "spans": [
+    "§11.4.248 — Flaky-test quarantine + protected-regression-spec gate via `[PROTECTED-SPEC: ATM-NNN]` tag + CODEOWNERS required reviewer (operator decision, 2026-08-15)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.250": {
+   "reviewed_sha": "5c7e45ec963bd76b",
+   "spans": [
+    "§11.4.250 — Heuristic-tower signals a primitive defect: when N heuristic layers stack to compensate, the primitive is broken (research-derived, 2026-08-15)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.261": {
+   "reviewed_sha": "bc46e505c9a5e518",
+   "spans": [
+    "§11.4.261 — Zero-shortcomings / zero-gaps / zero-weak-spots / zero-danger-zones invariant with a mechanical audit ratchet: at all times the project holds exactly zero of these; every finding is closed OR tracked-with-honest-mitigation, and the audit-run count of open findings is MONOTONE-DECREASING (BACKGROUND :: REMINDER :: IMPORTANT operator mandate, 2026-08-15)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.263": {
+   "reviewed_sha": "c2d11c18748b5bb2",
+   "spans": [
+    "Process-group signal-safety mandate: NEVER signal pgid ≤ 1, NEVER trust a mock-derived pid/pgid — validate as int > 1 before every `killpg` / `kill(-pid, sig)` / `pkill` / `killall` call",
+    "**(A) NEVER signal pgid ≤ 1.** No project, no language binding, no code path may call `os.killpg(pgid, sig)` / `kill(-pid, sig)` / `killpg(2)` (POSIX) / `pkill -<pgid>` / `subprocess.killpg` / `Process.killpg` where `pgid` (or `pid` in the negative-pid form of `kill(2)`) is `≤ 1`. On Linux, `killpg(1, sig)` and `kill(-1, sig)` are equivalent and BOTH signal every process the caller has permission to signal — under a non-root UID, that includes the user's session manager, GUI, shell, and every daemon in the same UID scope. This is the disaster syscall.",
+    "**(B) VALIDATE pid + pgid as `int > 1` BEFORE every process-group signal call.**"
+   ],
+   "why": "hand-reviewed (round 2): title rule plus (A) never signal pgid <= 1 and (B) validate int > 1"
+  },
+  "§11.4.264": {
+   "reviewed_sha": "facaaaf80c66d280",
+   "spans": [
+    "§11.4.264 — Build once, promote ONE immutable content-addressed artifact through every environment; never rebuild per stage"
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.268": {
+   "reviewed_sha": "3bc53d3b4bf4f7f4",
+   "spans": [
+    "§11.4.268 — Tamper-evident evidence chain + periodic anchor record: deletion, reordering, and tail-truncation of an accepted evidence record are DETECTED, not merely content-mutation (spec-derived, speckit 002-anti-slop-enforcement, 2026-08-26)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.269": {
+   "reviewed_sha": "f97802fecb2b7fdb",
+   "spans": [
+    "it MUST be admitted in an ADVISORY-ONLY role at THAT seam, never as the mechanism that decides accept/refuse there.",
+    "**(B) A CLAIM WHOSE ONLY SUPPORT IS AN UNGOVERNED CRITIC/CONSENSUS SIGNAL IS REFUSED.** Per spec.md:163 (FR-023): *\"Given a claim whose only support is a critic consensus or confidence score, the seam MUST refuse it\"* — naming the missing receipt. A recorded receipt — a machine-written §11.4.115(F) verdict, a captured evidence-chain entry per §11.4.268, OR a mandatory independent review's own recorded GO/NO-GO under §11.4.125/§11.4.134/§11.4.142/ §11.4.165/§11.4.209/§11.4.237/§11.4.256 — remains the ONLY basis on which producer-verifier disagreement is adjudicated; confidence or argument quality UNBACKED by such a receipt, however produced, is never a substitute.",
+    "**(F) THIS BAN IS SCOPED TO THE EVIDENCE-ACCEPTANCE / CLAIM-ADJUDICATION SEAM — IT DOES NOT WEAKEN, OVERRIDE, OR SUBSTITUTE FOR THE MANDATORY INDEPENDENT-REVIEW-VERDICT FAMILY.**"
+   ],
+   "why": "hand-reviewed (round 2): the advisory-only rule, the receipt requirement (B) and the scope limit (F) that leaves the seven mandatory review anchors in force"
+  },
+  "§11.4.27": {
+   "reviewed_sha": "ed160e752c32bc77",
+   "spans": [
+    "**(A) No-fakes-beyond-unit-tests.** Mocks, stubs, fakes,\nplaceholders, in-memory facsimile implementations, `TODO`,\n`FIXME`, \"for now\", \"in production this would\", or any\nempty-implementation pattern are PERMITTED only inside unit-test\nsources (e.g., `*_test.go` files invoked WITHOUT the integration\nbuild tag; `tests/unit/`; equivalent per-language conventions).\nEvery other test type — integration, end-to-end, full automation,\nsecurity, DDoS, scaling, chaos, stress, performance, benchmarking,\nUI, UX, Challenges, HelixQA suites — MUST exercise the **real,\nfully implemented system** against real infrastructure (real\ndatabases, real HTTP endpoints, real containers, real downstream\nservices, real captured devices). A non-unit test that imports\nmocks, in-memory repositories, fabricated provider responses, or\nplaceholder structs is a §11.4.27 violation regardless of how\ngreen its summary line looks — severity-equivalent to a §11.4\nPASS-bluff. The same prohibition extends to **production code**:\nno mock import path may be reachable from any code path that runs\nin production binaries. Pre-build gate\n`CM-NO-FAKES-BEYOND-UNIT-TESTS` scans the non-unit test trees and\nproduction trees for the forbidden patterns; paired mutation\nplants a fake → gate FAILs."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.270": {
+   "reviewed_sha": "77383b6bef962f45",
+   "spans": [
+    "§11.4.270 — Dependency-existence-verdict register: every proposed dependency carries a closed-set existence verdict {VERIFIED, AMBIGUOUS, UNVERIFIED} with citable evidence; adoption is gated behind resolution and behind the wiring-sweep result (spec-derived, speckit 002-anti-slop-enforcement, 2026-08-26)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.271": {
+   "reviewed_sha": "952216ad747365d4",
+   "spans": [
+    "every project needs, on rare occasion, a mechanism to ALLOW a change to proceed despite a normally-blocking missing-evidence condition — never a silent, never a permanent bypass, but a tracked, expiring, human-authorised exception.",
+    "**(B) AUTHORISATION MUST RESOLVE TO A ROSTERED IDENTITY, NEVER THE PRODUCER.** Per spec.md:157 (FR-040): *\"Given a waiver whose authorisation value does not resolve to an identity in the declared authoriser roster, the seam MUST refuse it\"* — a free-text authorisation (\"looks fine\") is refused exactly as an absent one is",
+    "**(C) EXPIRY IS REQUIRED AND MUST NOT HAVE ELAPSED.** Per spec.md:158 (FR-041): a waiver with NO expiry, or whose expiry HAS elapsed, is refused",
+    "**(D) A TRACKED ITEM NAMES THE DEBT; A WAIVER NAMING NONE IS REFUSED.** Per spec.md:159 (FR-042): *\"Given a waiver, it MUST name a tracked item for the blocker that remains open, and a waiver naming none MUST be refused"
+   ],
+   "why": "hand-reviewed (round 2): the waiver schema: rostered non-producer authoriser, unelapsed expiry, tracked item"
+  },
+  "§11.4.273": {
+   "reviewed_sha": "5e3bff9863e2b38a",
+   "spans": [
+    "§11.4.273 — Measuring-instrument verification: a census that INFORMS a decision must be control-needled before its result is believed (research-derived, 2026-09-08)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.276": {
+   "reviewed_sha": "ab4ffa39f02d7d4f",
+   "spans": [
+    "**(A) DECLARED ROUND BUDGET, HARD CEILING 7.** Every work item that passes through the §11.4.125 / §11.4.134 / §11.4.142 / §11.4.194 review loop carries a round budget `R_max`, declared by the consuming project as DATA (§11.4.35) in the closed range 5 ≤ `R_max` ≤ 7; an absent declaration resolves to 5 (the conservative value — the escalation in (E) fires earliest; §11.4.101).",
+    "**(G) DEFAULT AND HARD CEILING 5 ROUNDS, AN EXTENSION ONLY WHEN ABSOLUTELY NEEDED, AND MINOR FINDINGS RIDE THE NEXT ITERATION (amendment, operator mandate 2026-10-30, `CRITICAL`)."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.28": {
+   "reviewed_sha": "9e648a666dca0c2d",
+   "spans": [
+    "**(A) Equal-codebase invariant.** Every owned-by-us submodule is\nan **equal part** of the consuming project's codebase.",
+    "**(B) Decoupling / reusability invariant.** Owned submodules MUST\nremain **fully decoupled** from any specific consuming project."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.287": {
+   "reviewed_sha": "cf6f2deeb3e636ee",
+   "spans": [
+    "§11.4.287 — Destructive-path safeguard: no agent, script, hook, test or subagent may recursively delete, re-permission or sync-delete the filesystem root, a system directory, /home, a home directory, an ancestor of it or a protected child of it",
+    "**(B) The runtime helper (last line of defence).** Scripts that delete recursively MUST call `safe_rm_rf` from `scripts/lib/safe_rm.sh` instead of a bare recursive delete."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.290": {
+   "reviewed_sha": "da31f426925e1b1f",
+   "spans": [
+    "**(A) THE RULE.** When the implementing agent judges an item implemented AND wired (§11.4.197: used by default, not parked behind a dead flag), the item is marked done at once, without waiting for the verification chain, and work proceeds: dependents unblock, the roadmap and burndown count it, a release may be cut ASAP. Verification is not skipped, deferred or optional: it runs ALWAYS, in PARALLEL with continuing work, in the BACKGROUND, against MACHINE evidence (§11.4.262 / §11.4.207: a harness-written verdict, artifact path + sha256 + timestamp). \"Until it is proved not done, consider it done\": the presumption of done is the planning default and is rebutted only by contrary evidence (D)."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.292": {
+   "reviewed_sha": "4e922d98c989926e",
+   "spans": [
+    "**(A) THE RULE — reproduce first, live.** For every issue being fixed (Type `Bug`, and any `Task` or `Feature` whose closure claims that a defect was removed), the FIRST work act is to reproduce the reported symptom LIVE and to record the reproduction (clause (C))."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.294": {
+   "reviewed_sha": "2955c0c749315822",
+   "spans": [
+    "§11.4.294 — Reproduction and investigation states are workable-item fields: every defect item carries a reproduction state and an investigation state from closed vocabularies, they gate the lifecycle transitions and the PROVISIONAL-DONE / VERIFIED-DONE levels, a regressed reproduction reopens the item, and every derived document and the external-tracker mirror QUOTE both states from the parent item and never retype them (User mandate, 2026-11-03)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.295": {
+   "reviewed_sha": "027d2362bd404483",
+   "spans": [
+    "§11.4.295 — Substitute app, same verdict: when a content API is geo-restricted the refusal is recorded as GEO_RESTRICTED and the SAME test runs with a substitute app under the SAME pass/fail criteria; the restriction is never reported as a failure and never lowers the bar (User mandate, 2026-11-03)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.298": {
+   "reviewed_sha": "4d9c67bbadd83ef2",
+   "spans": [
+    "§11.4.298 — Release gate per product: a deployable build is deployed or tagged only after a full, deterministic LIVE run of every existing test on connected target hardware of its product and a §11.4.293 comparison against the build that hardware carried before; a product without connected hardware or without a baseline is BLOCKED, never green (User mandate, 2026-11-07)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.300": {
+   "reviewed_sha": "dc22626d97e4832b",
+   "spans": [
+    "§11.4.300 — Workable items are mirrored to the Issues of every declared upstream, recursively and always in sync, as a default-OFF mechanism a project turns on: the database is the source of truth, the tracker is a one-way mirror, visibility follows the owning repository, an undetermined leg is UNCONFIRMED and never in sync (User mandate, 2026-11-24)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.302": {
+   "reviewed_sha": "1c0e2a122fd4624f",
+   "spans": [
+    "§11.4.302 — Every spotted issue is fixed, never left behind: any issue, bug, defect, gap or broken test that any agent, human, gate, review or audit spots, inside or outside the current task, becomes its own tracked item and is driven to a FIXED state; tracking, a mitigation, a note or a report is never the end state",
+    "**(C) DRIVE TO FIXED.** Every such item is driven, by the spotter or through the standing work queue (§11.4.87, §11.4.103, §11.4.126), through reproduction (§11.4.292), root cause (§11.4.102), the fix, the §11.4.108 four-layer verification and a §11.4.135 permanent regression guard."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.303": {
+   "reviewed_sha": "5b88b5bf92c828c2",
+   "spans": [
+    "§11.4.303 — Sensitive data lives only in a PRIVATE nested git submodule: every key, token, credential, certificate, personal record and sensitive configuration a project keeps under version control is committed ONLY to a private own-org repository nested as a submodule at a declared path; public repositories hold its gitlink and its declaration, never the data; privacy is read back from the hosting platform before and after every push, never assumed; an absent private submodule makes every dependent build, signing and deployment refuse, never fall back; keys are encrypted at rest with a passphrase only the operator holds; a secret that reached a remote not read back as private is rotated, never purged by rewriting that remote's history",
+    "**(A) ONE PLACE FOR SENSITIVE DATA.** Sensitive data a project keeps under version control is committed ONLY inside the private submodule. It is never committed to the consuming repository, to any public submodule, to the constitution or to a hub engine, and never put in a public tracker, a public issue, a pull request on a public repository, a log, an evidence file or a document of a public repository."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.305": {
+   "reviewed_sha": "d25f99b38e075a2e",
+   "spans": [
+    "§11.4.305 — Upstream fork-fix-contribute-return: a defect found in a third-party component is root-caused, fixed in a fork the project controls, pinned to that fork at a recorded commit only for as long as it is needed, contributed back through the upstream's official contribution channel (a pull request, or the review ref or patch list the upstream documents), and the pin returns to the mainstream release or upstream `main` once a re-run of the original reproduction proves the defect gone there; every fork pin is a tracked item with an expiry, a security fix stays private until its disclosure point, and a fork never becomes permanent without a recorded operator decision (User mandate, 2026-12-07)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.41": {
+   "reviewed_sha": "83d3de510b0ec819",
+   "see": [
+    "§11.4.113"
+   ],
+   "spans": [
+    "Any force-push (`git push --force`,\n`git push --force-with-lease`, `git push +<ref>`, equivalent\nhistory-rewriting operation on any remote) authorised under\n§9.2 / CONST-043 MUST be preceded by a mechanical 4-step merge-\nfirst pipeline that brings every remote-side commit into the\nlocal tree, resolves every conflict carefully, and verifies\nnothing is lost or corrupted on EITHER side BEFORE the\noverwriting push is executed."
+   ],
+   "why": "hand-reviewed: rule is a merge-first pipeline; §11.4.113 later forbids force-push outright"
+  },
+  "§11.4.44": {
+   "reviewed_sha": "3476acbd2702c1b6",
+   "spans": [
+    "Every IN-scope tracked Markdown document MUST\ncarry a header block directly below the H1 title containing two\nMANDATORY fields:\n\n- `**Revision:** N` where N is a monotonic positive integer (1, 2,\n  3, ...). Never decremented. Never reset on rewrite. A freshly-\n  created IN-scope document starts at Revision 1.\n- `**Last modified:** YYYY-MM-DDTHH:MM:SSZ` (ISO 8601 UTC)."
+   ],
+   "why": "hand-reviewed (round 2): the mandate: revision header with Revision and Last modified directly below the H1"
+  },
+  "§11.4.5": {
+   "reviewed_sha": "4f6314c97506028d",
+   "spans": [
+    "§11.4.2 mandates *captured* evidence; §11.4.5 mandates the **content**\nof that evidence be analyzed for quality, not merely for presence."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.50": {
+   "reviewed_sha": "f25918e5786530d4",
+   "spans": [
+    "§11.4.50\ncloses that gap MECHANICALLY by requiring every PASS to come from\nN identical iterations rather than from a single observation.",
+    "Every test that PASSes\n   MUST have been executed N times (default N=3, N=10 for cycle-\n   validation suites) against the same firmware MD5 + same device\n   + same topology and produced IDENTICAL PASS in every iteration.\n   A test whose outcome diverges across iterations is auto-FAIL\n   per this mandate"
+   ],
+   "why": "hand-reviewed (round 2): why-line plus operative element 1: N identical iterations, divergence is auto-FAIL"
+  },
+  "§11.4.54": {
+   "reviewed_sha": "f089a34ba2b01134",
+   "spans": [
+    "Every workable item in `docs/Issues.md` AND\n`docs/Fixed.md` MUST carry a `[ATM-NNN]` ticket identifier in its\nheading, in the form `## §X.Y. [ATM-NNN] <title>` (or `### §X.Y.`\nfor nested items). NNN is a positive integer, zero-padded to at\nleast 3 digits (`ATM-001`, `ATM-042`, `ATM-127`, …). Identifiers are\nallocated by a **canonical helper script** (`scripts/testing/\nassign_atm_ticket_ids.sh`) that maintains an append-only state file\n(`scripts/testing/.atm_ticket_state.json`). Once assigned to an\nitem, an ATM-NNN MUST NEVER be:\n\n1. **Renumbered** — the bind is permanent.\n2. **Reused** for a different item even if the original item is\n   force-deleted (the helper's state file detects collisions).\n3. **Decremented** — counter is monotonic-only.\n4. **Skipped intentionally** — gaps are forbidden in the assignment\n   sequence (gaps indicate state-file corruption and trigger gate\n   FAIL).",
+    "**EXTENSION (2026-10-08) — per-project ticket-id key.** Extend, never restate (§11.4.227): the ticket-id KEY is per-project DATA, not the literal `ATM`.",
+    "read it as `<KEY>-NNN`"
+   ],
+   "why": "hand-reviewed (round 2): operative rule: id form and the four never-renumbered/reused/decremented/skipped duties"
+  },
+  "§11.4.58": {
+   "reviewed_sha": "37f2091a82f475c2",
+   "spans": [
+    "Project work proceeds through the Parallel Work\nUnit (PWU) pipeline rather than sequential phase-chain.",
+    "PWUs execute\nthrough five pipeline stages: **Stage 1 DEVELOP** (parallel, N PWU\nagents in isolated worktrees), **Stage 2 MERGE** (serial, conductor\nprocesses one PWU at a time via `commit_all.sh` flock + §11.4.41 4-\nstep merge-first pipeline), **Stage 3 REBUILD+FLASH** (parallel where\npossible: AOSP build inside §12.7 bounded scope, D3+D4 flash serialised\non USB hardware), **Stage 4 VALIDATE** (parallel on D3+D4+meta-test+\ncoverage-audit), **Stage 5 SWEEP** (parallel: HelixQA Challenge bank,\nIssues→Fixed migration, README.md doc-link refresh per §11.4.57,\nHTML+PDF exports). Stage 1 of round N+1 starts WHILE Stages 4+5 of\nround N are still running — this is the primary throughput multiplier."
+   ],
+   "why": "hand-reviewed (round 2): the PWU pipeline and its five stages"
+  },
+  "§11.4.60": {
+   "reviewed_sha": "98526e74ede5e95a",
+   "spans": [
+    "Eight documentation classes constitute the\nproject's living state surface. They MUST be in sync at all times\nacross markdown + HTML + PDF artefacts.",
+    "**Amendment 2026-10-26 (operator order, call 2026-10-23 task 2).** **Agents work only with Markdown; format exports are off by default (the `formats_export` flag, `config/formats_export.conf`, shipped `false`); a PDF is produced only on request, by one `pandoc` command, via the consuming repository's `scripts/md_to_pdf.sh`.** The covenant's\n\"in sync at all times across markdown + HTML + PDF artefacts\" is replaced by \"the `.md` is the single source of truth and is\nin sync with the project's state\"; the HTML/PDF legs bind ONLY while the switch is explicitly on, and `CM-DOCS-COMPOSITE-SYNC`\nthen skips with an announced reason (§11.4.106(E)) instead of demanding siblings."
+   ],
+   "why": "hand-reviewed (round 2): covenant sentence plus the 2026-10-26 amendment that replaces its HTML/PDF sync leg"
+  },
+  "§11.4.65": {
+   "reviewed_sha": "8c73a3f766703c40",
+   "spans": [
+    "**AMENDMENT 2026-10-26 — operator order (call 2026-10-23, task 2); SUPERSEDES the export mandate below.** **Agents work only with Markdown; format exports are off by default (the `formats_export` flag, `config/formats_export.conf`, shipped `false`); a PDF is produced only on request, by one `pandoc` command, via the consuming repository's `scripts/md_to_pdf.sh`.**",
+    "(2) `.html` / `.pdf` /\n`.docx` siblings of Markdown are NOT produced, demanded or checked by default: ONE switch owns that — `config/formats_export.conf`\n(`formats_export=false`) read through `scripts/formats_export_lib.sh` — and a consuming repository may opt IN only explicitly\n(`DOCS_EXPORT=1` for one run, or an `enabled=1` line in its own policy file), never silently.",
+    "(5) Agent service files\n(`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md` and their kin) are never exported in any format.",
+    "The verbatim 2026-05-19 mandate and the protections below are kept as the forensic record and bind\nONLY while the switch is explicitly on."
+   ],
+   "why": "hand-reviewed (round 2): rule file opens with the 2026-10-26 amendment that SUPERSEDES the export mandate; the card carries the live rule (exports off by default), not the superseded one"
+  },
+  "§11.4.7": {
+   "reviewed_sha": "644a28671249ef59",
+   "spans": [
+    "A demotion from any FAIL classification (`OPEN`, `POSSIBLE PRODUCT\nDEFECT`, `FAIL`) to a lower-severity classification (`INVESTIGATED`,\n`MITIGATED`, `RESOLVED`, `WORKING-AS-INTENDED`) requires positive\nevidence captured under the SAME CONDITIONS that originally exposed\nthe defect:\n\n1. **Same target** — defect on Target-A needs Target-A evidence;\n   cross-target claims need every target.\n2. **Same build** — evidence captured BEFORE a relevant fix landed\n   does not validate post-fix behaviour.\n3. **Same cycle position** — a stress-soak FAIL is not refuted by\n   an isolated-test PASS.\n4. **Same load profile** — a contention-mode FAIL is not refuted by\n   a quiescent-mode PASS.\n\n\"I cannot reproduce in isolation\" is a HYPOTHESIS, not a finding.\nPer §11.4.6 it MUST be tagged `UNCONFIRMED:` until same-conditions\nretest produces positive evidence."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.71": {
+   "reviewed_sha": "1244900fc28bcd97",
+   "spans": [
+    "**The mandatory 5-step pre-push cycle (every push, every repository — main + every submodule):**\n\n1. **Fetch all remotes** — `git fetch --all --prune --tags` (or per-remote loop if `--all` is unavailable). Capture stdout for the audit trail.",
+    "2. **Pull all upstream branches** — `git pull --no-rebase <remote> <branch>` for each configured remote whose tip differs from the local branch. Resolve any merge conflict per §11.4.41 step 2 (rebase / merge / cherry-pick per consumer judgment, NOT auto-`--ours` or `--theirs`).",
+    "3. **Investigate the diff vs OUR previous HEAD** — `git log --oneline <previous-head>..HEAD` + `git diff --stat <previous-head>..HEAD` + read EVERY commit's body.",
+    "4. **Integrate mandatory changes + cover with full anti-bluff test coverage** — if the pulled-in work mandates anything (new §-anchor, new gate, new propagation requirement), implement it per §11.4.4(b) four-layer coverage",
+    "5. **Then push** — only after Steps 1–4 land. Push to every configured remote in the per-repo cascade order (canonical first, then mirrors). Verify the push landed with `git ls-remote <remote> <branch>` post-push."
+   ],
+   "why": "hand-reviewed (round 2): the pre-push cycle: fetch all remotes, pull and integrate, investigate, then push and verify"
+  },
+  "§11.4.89": {
+   "reviewed_sha": "07f6820bb17a08bc",
+   "spans": [
+    "**(A) Long-running tests run detached.** Any test cycle expected to exceed ~30 seconds — `pre_build_verification.sh`, `meta_test_false_positive_proof.sh`, `test_all_fixes.sh`, `recent_work_validate.sh`, HelixQA Challenge banks, on-device 4-phase cycles, full-suite retests per §11.4.40, audio_loop_supervisor.sh, dual_display_record.sh harnesses, `verify-all-constitution-rules.sh` — MUST be spawned via `nohup ... > <log> 2>&1 &` + `disown` and `<log>` placed under a known directory (e.g. `qa-results/<test_id>_<timestamp>.log`) for later inspection."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§11.4.93": {
+   "reviewed_sha": "a2f7f50b110ffa0a",
+   "spans": [
+    "The current text-based Issues.md / Fixed.md / Issues_Summary.md / Fixed_Summary.md / CONTINUATION.md / Status.md tracker constellation is converted to a **SQLite-database-backed single source of truth** with bidirectional regeneration between DB and Markdown. The DB is the authoritative source; all Markdown / HTML / PDF / Status / Summary surfaces are generator output. Sync drift is mechanically impossible because every regeneration starts from the DB.",
+    "Every commit that mutates workable items MUST stage + push the DB file alongside the Markdown regen output."
+   ],
+   "why": "hand-reviewed (round 2): single-source-of-truth statement and the stage-the-DB-with-the-regen duty"
+  },
+  "§11.4.98": {
+   "reviewed_sha": "4d98cfc79d5ff7e2",
+   "spans": [
+    "§11.4.98 — Full-Automation Anti-Bluff Mandate — Live tests MUST be re-runnable end-to-end without manual intervention (User mandate, 2026-05-28)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§11.4.99": {
+   "reviewed_sha": "91cc77508b0df1c9",
+   "spans": [
+    "§11.4.99 — Latest-Source Documentation Cross-Reference Mandate — instructions, guides, and manuals MUST be verified against the latest official online sources BEFORE publication (User mandate, 2026-05-28)"
+   ],
+   "why": "hand-reviewed: heading line states the mandate; heuristic sentence was a sub-clause that misleads"
+  },
+  "§12.1": {
+   "reviewed_sha": "3f7e8b43ae1ac798",
+   "spans": [
+    "§12.1 Forbidden operations — directly OR indirectly\n\n1. **Suspending the host**: `systemctl suspend`, `pm-suspend`,\n   `loginctl suspend`, DBus `org.freedesktop.login1.Suspend`, GNOME\n   idle-suspend, lid-close handler.\n2. **Hibernating / hybrid-sleeping**: any `Hibernate` / `HybridSleep`\n   / `SuspendThenHibernate` method.\n3. **Logging out the user**: `loginctl terminate-session`,\n   `pkill -u <user>`, `systemctl --user --kill`, anything that\n   signals `user@<uid>.service`."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§3": {
+   "reviewed_sha": "741bb3d673d74e27",
+   "spans": [
+    "When a change lands in any submodule of the project:\n\n1. **Commit inside the submodule first** (the submodule's own\n   `git add` + `git commit`), since the parent project's commit\n   wrapper does not commit submodule source — it only captures the\n   updated submodule pointer.\n2. **Push the submodule commit** to **all** remotes of that submodule.\n3. **Then** run the parent project's commit wrapper to capture the\n   updated submodule pointer in main and push main."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§5": {
+   "reviewed_sha": "778d0e622f6b1c67",
+   "spans": [
+    "Every tagged release MUST ship:\n\n1. A new `docs/changelogs/<tag>.md` entry describing user-visible\n   changes, developer-visible changes, and known caveats.\n2. Exports of that entry to `docs/changelogs/<tag>.{html,json,txt}`\n   so external tooling (release portals, ticketing systems, package\n   indices) can consume without needing a Markdown parser. **Amended\n   2026-10-26:** these exports are produced ONLY while the formats-export\n   switch is explicitly on (`formats_export`, shipped `false`; see §11.4.65\n   as amended) — by default the `.md` entry IS the changelog.\n3. An update to a cumulative `docs/changelogs/CHANGELOG.md` (reverse\n   chronological)."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§8": {
+   "reviewed_sha": "2f27a3a7c6ba1f5a",
+   "spans": [
+    "The acceptance bar for shipping a project change is **not** \"tests\npass and source compiles\" — that is the floor. The acceptance bar is:\n\n> **The user, on a freshly-deployed system, sees the expected effect\n> when they perform the documented action — confirmed end-to-end, with\n> captured evidence, on the actual target environment."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§9.1": {
+   "reviewed_sha": "c0a68380435420ed",
+   "spans": [
+    "Every destructive operation MUST execute, in strict order:\n\n1. **Full backup before touching anything.** Hardlinked mirror of\n   `.git` to a sibling backup directory:\n   ```\n   cp -al .git <backup>/<repo>.git.mirror\n   ```\n   This is near-instant on the same filesystem and uses zero\n   additional disk. If `.git` is small, also create\n   `git bundle create <backup>/main.bundle --all`."
+   ],
+   "why": "hand-reviewed: heuristic card missed the operative rule"
+  },
+  "§9.2": {
+   "reviewed_sha": "f66213e842978847",
+   "see": [
+    "§11.4.113"
+   ],
+   "spans": [
+    "Force-pushing (including `push --force`, `push --force-with-lease`,\nor any divergence-recovery code path inside an automated wrapper)\noverwrites the remote's view of history. On any shared branch this\nis irreversible.",
+    "Automated push wrappers MUST NOT auto-force-push as a fallback to\n  any kind of failure (size rejection, divergence, server error,\n  anything). The historical divergence-recovery code that silently\n  force-resets the remote is forbidden and must be removed or gated\n  behind an explicit flag."
+   ],
+   "why": "hand-reviewed: rule present; §11.4.113 is the later absolute no-force-push mandate"
+  }
+ }
+}
