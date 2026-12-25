@@ -351,6 +351,18 @@ grep -qi 'label' "$T/e20i2" && ok "T20i2 names the label" || no "T20i2 message: 
 # a rule split by a line break must not evade the lead filter ('The\ndiscipline exists' is a lead that states no rule)
 printf '# T\n### §11.4.1 — One\nThe\ndiscipline exists because people forget things.\n' > "$T/c20j.md"
 mkcfg "$T/cfg20j"; bl --write --source "$T/c20j.md" --out "$T/o20j" --config "$T/cfg20j" >/dev/null 2>"$T/e20j"; chk $? 1 "T20j a line break inside a hollow lead does not evade the filter"
+# T20n R3-6: a committed card whose 'see' names an anchor with no card fails --check with that message (note kept consistent so only the target is wrong)
+fresh e20n; python3 -I - "$T/e20n/cards.json" <<'PY'
+import sys,json
+p=sys.argv[1]; out=[]
+for l in open(p,encoding="utf-8").read().split("\n"):
+    if l.startswith('{"id":"§9.2"'):
+        c=json.loads(l.rstrip(",")); c["see"]=["§11.4.8888"]; c["text"]=c["text"].replace("§11.4.113","§11.4.8888"); l=json.dumps(c,ensure_ascii=False,separators=(",",":"))+("," if l.endswith(",") else "")
+    out.append(l)
+open(p,"w",encoding="utf-8").write("\n".join(out))
+PY
+bl --check --out "$T/e20n" >/dev/null 2>"$T/e20n.err"; chk $? 1 "T20n a committed 'see' naming an anchor with no card fails --check"
+grep -q "'see' names anchor(s) with no card" "$T/e20n.err" && grep -q '11.4.8888' "$T/e20n.err" && ok "T20n names the missing 'see' target" || no "T20n message: $(head -c 300 "$T/e20n.err")"
 # T20l the heuristic path: a card cut inside a code span, and a phrase split by a line break, are bad shapes with a message that names them
 printf '# T\n### §11.4.1 — One\nEvery feature MUST be tested with the `captured evidence flag always before done.\n' > "$T/c20l.md"
 mkcfg "$T/cfg20l"; bl --write --source "$T/c20l.md" --out "$T/o20l" --config "$T/cfg20l" >/dev/null 2>"$T/e20l"; chk $? 1 "T20l a heuristic card cut inside a code span fails the build"
@@ -444,7 +456,9 @@ need("§11.4.112","PROVES","never re-attempt" if False else "same impossibility"
 need("§11.4.210","CAPTURED","TRACKED","PROCESSED")
 need("§11.4.213","FEATURE","never synchronously")
 need("§11.4.263","NEVER signal pgid ≤ 1","int > 1")
-need("§11.4.71","Fetch all remotes","Then push")
+need("§11.4.71","Fetch all remotes","Investigate the diff","Integrate mandatory changes","Then push")
+need("§11.4.112","SCOPE-STATEMENT")
+need("§11.4.54","<KEY>-NNN")
 need("§11.4.44","revision","header") if False else need("§11.4.44","header")
 need("§11.4.124","seemingly-dead","PROOF")
 need("§11.4.58","(PWU) pipeline","five pipeline stages")
@@ -455,6 +469,21 @@ need("§11.4.104","relate inbound")
 need("§11.4.154","ONLY the window")
 need("§11.4.198","every OPERATIONAL claude-NATIVE alias")
 need("§11.4.225","throttling accounting")
+# R3-2: the DIRECTION of every 'see' pointer is an explicit allow-list: card -> the anchor that supersedes it, with the reason.
+# A new pointer, a reversed one or a cycle fails here, so no card can say "that anchor governs" the wrong way round.
+ALLOW={("§11.4.41","§11.4.113"):"force-push is absolutely forbidden; 11.4.113 supersedes the old overwrite pipeline",
+       ("§9.2","§11.4.113"):"same: force-push is forbidden, 11.4.113 governs",
+       ("§11.4.167","§11.4.288"):"11.4.288 amends the feature work-stream rule (all work on main)",
+       ("§11.4.10","§11.4.303"):"11.4.303 overrides 11.4.10 rules (1) and (2) inside the private submodule",
+       ("§11.4.10","§11.4.10.A"):"the pre-store audit sub-anchor of the same rule",
+       ("§11","§11.4"):"the section is a heading only; the covenant text is in 11.4"}
+got={(i,t) for i,c in cards.items() for t in c.get("see",[])}
+assert got==set(ALLOW), ("see pointers differ from the allow-list",sorted(got^set(ALLOW)))
+assert not any((b,a) in got for a,b in got), "two cards govern each other"
+def reach(a,seen=()):
+    for x,y in got:
+        if x==a and y not in seen: yield y; yield from reach(y,seen+(y,))
+assert not any(a in set(reach(a)) for a in {x for x,_ in got}), "a cycle of 'see' pointers"
 # every card with a 'see' pointer carries the governed-by note, so the pointer has a defined meaning in the card text
 for i,c in cards.items():
     if c.get("see"): assert c["text"].endswith("[governed by "+", ".join(c["see"])+": where this card and that anchor differ, that anchor governs]"), (i,"note")

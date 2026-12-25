@@ -102,3 +102,5 @@ KILLED   census-c7-title-off
 SUMMARY killed=10 survived=0
 
 NOT re-run in round 3: the 57 earlier mutants against the changed generator (all 57 were killed in round 2)
+
+round 4: committed-see-target-unchecked (new) KILLED; manual mutant 11.4.303 see 11.4.10 restored: T21 FAIL (killed)

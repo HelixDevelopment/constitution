@@ -3,11 +3,11 @@
  "card_long_max_bytes": 2000,
  "card_normal_max_bytes": 600,
  "card_target_bytes": 350,
- "cards_bytes": 151221,
+ "cards_bytes": 151835,
  "cards_form_hard_ceiling_bytes": 210000,
- "cards_form_limit_bytes": 178654,
+ "cards_form_limit_bytes": 179329,
  "l0_budget_bytes": 6144,
  "l1_bytes": 5047,
  "l1_max_bytes": 6144,
- "measured_cards_form_bytes": 162412
+ "measured_cards_form_bytes": 163026
 }

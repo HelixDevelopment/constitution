@@ -177,6 +177,7 @@ mut census-c1-underivable-off $CC '        if cid is None:
 mut census-c2-off $CC '        if r["line_start"] not in cen_starts:' '        if False:'
 mut census-c3-first-off $CC '        if ordered[0][1]["line_start"] != first:' '        if False:'
 mut census-c3-last-off $CC '        if ordered[-1][1]["line_end"] != len(lines)' '        if False and ordered[-1][1]["line_end"] != len(lines)'
+mut committed-see-target-unchecked $BL '        elif c.get("see") and not set(c["see"]) <= cids:' '        elif False:'
 mut census-c7-limit-off $CC '    if first - 1 > max_preamble:' '    if False:'
 mut census-c7-title-off $CC '    if not lines or not lines[0].startswith("# "):' '    if False:'
 echo "SUMMARY killed=$killed survived=$survived"

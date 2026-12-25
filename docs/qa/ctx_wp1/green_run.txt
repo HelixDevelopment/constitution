@@ -6,7 +6,7 @@ canon openers 332 catalog 332 missing [] extra []
   PASS  T3 every card text is byte-exact canon text; rule path and hash resolve
   PASS  T4 every anchor id is a literal token in exactly one L1 group row
   PASS  T5 L1 <= 6144 B; cards <= 600 B or long with a reason; none > 2000 B
-  PASS  T6 three --write runs hash identically (03ddf2a4e46dc81b)
+  PASS  T6 three --write runs hash identically (164d4055d1cbb20b)
   PASS  T6b a fresh write equals the committed generated files
   PASS  T7a edited index.md is drift (got 1)
   PASS  T7b a dropped card is drift (got 1)
@@ -57,6 +57,8 @@ canon openers 332 catalog 332 missing [] extra []
   PASS  T20i2 a label-only override fails the build (got 1)
   PASS  T20i2 names the label
   PASS  T20j a line break inside a hollow lead does not evade the filter (got 1)
+  PASS  T20n a committed 'see' naming an anchor with no card fails --check (got 1)
+  PASS  T20n names the missing 'see' target
   PASS  T20l a heuristic card cut inside a code span fails the build (got 1)
   PASS  T20l names the unbalanced backtick
   PASS  T20m a phrase split by a line break does not evade the shape filter (got 1)
@@ -113,9 +115,9 @@ canon openers 332 catalog 332 missing [] extra []
   PASS  T26h an absent-needle that IS in canon fails (instrument sees everything) (got 1)
   PASS  T26i unreadable canon is exit 2 (got 2)
   PASS  T27 validate_structure: catalog_complete, anchor_integrity, independent_census do not fail
-114 passed, 0 failed
+116 passed, 0 failed
 anchors      : 332
 L1 index     : 5047 B (limit 6144 B)
-cards        : 151221 B in cards.json; card text median 287 B, max 1613 B, over target 132, long 42
-cards form   : 162412 B (L0 budget 6144 + L1 5047 + cards 151221); limit 178654 B; est tokens 40603 (bytes/4, not a tokenizer)
+cards        : 151835 B in cards.json; card text median 287 B, max 1613 B, over target 132, long 42
+cards form   : 163026 B (L0 budget 6144 + L1 5047 + cards 151835); limit 179329 B; est tokens 40757 (bytes/4, not a tokenizer)
 check: reproducible and complete (336 progressive file(s), 332 card(s))

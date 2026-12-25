@@ -32,7 +32,8 @@
   "§11.4.112": {
    "reviewed_sha": "70c33ff1e9e9657e",
    "spans": [
-    "When deep research per §11.4.8 PROVES (with cited authoritative sources AND, where applicable, reproducible captured evidence) that a goal is structurally impossible on the target platform — i.e. forbidden by the platform's design / a hardware/protocol constraint / a documented kernel-or-API limitation, not merely unimplemented or hard — the goal MUST be: (1) **classified `Won't-fix` and closed** per the §11.4.90 terminal-status discipline, with obsolescence/closure reason `structurally-impossible` (a value in the §11.4.90 closed reason vocabulary); (2) **documented with the impossibility evidence** — the cited authoritative source URLs (per §11.4.99 latest-source verification where the platform docs may evolve) PLUS the reproducible probe/captured evidence that demonstrates the constraint, recorded in the tracker entry and the relevant `docs/` guide so the verdict is auditable; (3) **NOT re-attempted in future cycles** — the closed entry is the canonical answer; a future agent that re-opens it MUST cite NEW evidence that the platform constraint changed (per §11.4.34 reopened-source attribution + §11.4.7 demotion-evidence), never merely re-derive the same impossibility;"
+    "When deep research per §11.4.8 PROVES (with cited authoritative sources AND, where applicable, reproducible captured evidence) that a goal is structurally impossible on the target platform — i.e. forbidden by the platform's design / a hardware/protocol constraint / a documented kernel-or-API limitation, not merely unimplemented or hard — the goal MUST be: (1) **classified `Won't-fix` and closed** per the §11.4.90 terminal-status discipline, with obsolescence/closure reason `structurally-impossible` (a value in the §11.4.90 closed reason vocabulary); (2) **documented with the impossibility evidence** — the cited authoritative source URLs (per §11.4.99 latest-source verification where the platform docs may evolve) PLUS the reproducible probe/captured evidence that demonstrates the constraint, recorded in the tracker entry and the relevant `docs/` guide so the verdict is auditable; (3) **NOT re-attempted in future cycles** — the closed entry is the canonical answer; a future agent that re-opens it MUST cite NEW evidence that the platform constraint changed (per §11.4.34 reopened-source attribution + §11.4.7 demotion-evidence), never merely re-derive the same impossibility;",
+    "**(5) SCOPE-STATEMENT + ADJACENT-GOAL ENUMERATION — an impossibility verdict is bounded, and MUST say where its edge is"
    ],
    "why": "hand-reviewed (round 2): the mandate: classify Won't-fix, document evidence, never re-attempt without new evidence"
   },
@@ -324,9 +325,6 @@
   },
   "§11.4.303": {
    "reviewed_sha": "5b88b5bf92c828c2",
-   "see": [
-    "§11.4.10"
-   ],
    "spans": [
     "§11.4.303 — Sensitive data lives only in a PRIVATE nested git submodule: every key, token, credential, certificate, personal record and sensitive configuration a project keeps under version control is committed ONLY to a private own-org repository nested as a submodule at a declared path; public repositories hold its gitlink and its declaration, never the data; privacy is read back from the hosting platform before and after every push, never assumed; an absent private submodule makes every dependent build, signing and deployment refuse, never fall back; keys are encrypted at rest with a passphrase only the operator holds; a secret that reached a remote not read back as private is rotated, never purged by rewriting that remote's history",
     "**(A) ONE PLACE FOR SENSITIVE DATA.** Sensitive data a project keeps under version control is committed ONLY inside the private submodule. It is never committed to the consuming repository, to any public submodule, to the constitution or to a hub engine, and never put in a public tracker, a public issue, a pull request on a public repository, a log, an evidence file or a document of a public repository."
@@ -375,7 +373,9 @@
   "§11.4.54": {
    "reviewed_sha": "f089a34ba2b01134",
    "spans": [
-    "Every workable item in `docs/Issues.md` AND\n`docs/Fixed.md` MUST carry a `[ATM-NNN]` ticket identifier in its\nheading, in the form `## §X.Y. [ATM-NNN] <title>` (or `### §X.Y.`\nfor nested items). NNN is a positive integer, zero-padded to at\nleast 3 digits (`ATM-001`, `ATM-042`, `ATM-127`, …). Identifiers are\nallocated by a **canonical helper script** (`scripts/testing/\nassign_atm_ticket_ids.sh`) that maintains an append-only state file\n(`scripts/testing/.atm_ticket_state.json`). Once assigned to an\nitem, an ATM-NNN MUST NEVER be:\n\n1. **Renumbered** — the bind is permanent.\n2. **Reused** for a different item even if the original item is\n   force-deleted (the helper's state file detects collisions).\n3. **Decremented** — counter is monotonic-only.\n4. **Skipped intentionally** — gaps are forbidden in the assignment\n   sequence (gaps indicate state-file corruption and trigger gate\n   FAIL)."
+    "Every workable item in `docs/Issues.md` AND\n`docs/Fixed.md` MUST carry a `[ATM-NNN]` ticket identifier in its\nheading, in the form `## §X.Y. [ATM-NNN] <title>` (or `### §X.Y.`\nfor nested items). NNN is a positive integer, zero-padded to at\nleast 3 digits (`ATM-001`, `ATM-042`, `ATM-127`, …). Identifiers are\nallocated by a **canonical helper script** (`scripts/testing/\nassign_atm_ticket_ids.sh`) that maintains an append-only state file\n(`scripts/testing/.atm_ticket_state.json`). Once assigned to an\nitem, an ATM-NNN MUST NEVER be:\n\n1. **Renumbered** — the bind is permanent.\n2. **Reused** for a different item even if the original item is\n   force-deleted (the helper's state file detects collisions).\n3. **Decremented** — counter is monotonic-only.\n4. **Skipped intentionally** — gaps are forbidden in the assignment\n   sequence (gaps indicate state-file corruption and trigger gate\n   FAIL).",
+    "**EXTENSION (2026-10-08) — per-project ticket-id key.** Extend, never restate (§11.4.227): the ticket-id KEY is per-project DATA, not the literal `ATM`.",
+    "read it as `<KEY>-NNN`"
    ],
    "why": "hand-reviewed (round 2): operative rule: id form and the four never-renumbered/reused/decremented/skipped duties"
   },
@@ -417,6 +417,8 @@
    "spans": [
     "**The mandatory 5-step pre-push cycle (every push, every repository — main + every submodule):**\n\n1. **Fetch all remotes** — `git fetch --all --prune --tags` (or per-remote loop if `--all` is unavailable). Capture stdout for the audit trail.",
     "2. **Pull all upstream branches** — `git pull --no-rebase <remote> <branch>` for each configured remote whose tip differs from the local branch. Resolve any merge conflict per §11.4.41 step 2 (rebase / merge / cherry-pick per consumer judgment, NOT auto-`--ours` or `--theirs`).",
+    "3. **Investigate the diff vs OUR previous HEAD** — `git log --oneline <previous-head>..HEAD` + `git diff --stat <previous-head>..HEAD` + read EVERY commit's body.",
+    "4. **Integrate mandatory changes + cover with full anti-bluff test coverage** — if the pulled-in work mandates anything (new §-anchor, new gate, new propagation requirement), implement it per §11.4.4(b) four-layer coverage",
     "5. **Then push** — only after Steps 1–4 land. Push to every configured remote in the per-repo cascade order (canonical first, then mirrors). Verify the push landed with `git ls-remote <remote> <branch>` post-push."
    ],
    "why": "hand-reviewed (round 2): the pre-push cycle: fetch all remotes, pull and integrate, investigate, then push and verify"
