@@ -26,6 +26,9 @@ PROG = ROOT / "progressive"
 CATALOG = PROG / "catalog.json"
 RULES = PROG / "rules"
 ANCHOR_RE = re.compile(r"§\d+(?:\.\d+)*")
+# WP1: lettered ids ('§11.4.10.A', '§11.4.184(I)') are anchors too. A twin that names one counts as
+# mirroring it, but a lettered clause that is not an anchor ('§11.4.115(G)') is never an invention.
+LETTERED_RE = re.compile(r"§\d+(?:\.\d+)*(?:\.[A-Z]\b|\([A-Z]\))")
 
 
 def load_catalog():
@@ -82,11 +85,16 @@ def test_anchor_integrity(cat) -> tuple[bool, str]:
     # headings are the contract; a bare reference is not a definition
     heads = set()
     for line in src.splitlines():
-        m = re.match(r"^#{2,6}\s+(§\d+(?:\.\d+)*)", line)
+        m = re.match(r"^#{2,6}\s+(§\d+(?:\.\d+)*(?:\.[A-Z])?)", line)
         if m:
             heads.add(m.group(1))
             continue
-        b = re.match(r"^\*\*(§\d+(?:\.\d+)*)\s*(?:—|-)", line)
+        # WP1: the bare numbered heading '### 1.1 Title' is a clause opener too (no section sign)
+        bare = re.match(r"^#{3}\s+(\d+\.\d+)(?![\d.])\s", line)
+        if bare:
+            heads.add("§" + bare.group(1))
+            continue
+        b = re.match(r"^\*\*(§\d+(?:\.\d+)*(?:\([A-Z]\))?)\s*(?:—|-)", line)
         if b:
             heads.add(b.group(1))
     cat_ids = set(a["id"] for a in cat["anchors"]) if cat else set()
@@ -113,7 +121,9 @@ def test_twin_consistency(cat) -> tuple[bool, str]:
     referenced = set()
     invented = []
     for name in twins:
-        refs = set(ANCHOR_RE.findall((ROOT / name).read_text(encoding="utf-8", errors="ignore")))
+        twin_text = (ROOT / name).read_text(encoding="utf-8", errors="ignore")
+        refs = set(ANCHOR_RE.findall(twin_text))
+        referenced |= set(LETTERED_RE.findall(twin_text)) & defined
         referenced |= refs
         invented += [f"{name}:{r}" for r in sorted(refs - known)]
     if invented:
@@ -150,8 +160,8 @@ def test_no_placeholders() -> tuple[bool, str]:
     for p in sorted(PROG.rglob("*")):
         # rules/ are VERBATIM copies of the source; a banned word there is the
         # source's own prose, not a placeholder in delivered code.
-        if "rules" in p.parts or "EVIDENCE" in p.parts:
-            # rules/ are verbatim source copies; EVIDENCE/ is generated output
+        if "rules" in p.parts or "EVIDENCE" in p.parts or p.name == "cards.json":
+            # rules/ and cards.json (WP1) are verbatim source copies; EVIDENCE/ is generated output
             # that legitimately QUOTES a banned marker when it reports one.
             continue
         if p.is_file() and p.suffix in (".py", ".md", ".json") and p.name != "validate_structure.py":

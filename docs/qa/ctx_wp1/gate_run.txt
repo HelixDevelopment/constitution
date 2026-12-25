@@ -1,0 +1,6 @@
+anchors      : 322
+L1 index     : 4792 B (limit 6144 B)
+cards        : 113934 B in cards.json; card text median 237 B, max 867 B, over target 83, long 7
+cards form   : 124870 B (L0 budget 6144 + L1 4792 + cards 113934); limit 137357 B; est tokens 31218 (bytes/4, not a tokenizer)
+check: reproducible and complete (326 progressive file(s), 322 card(s))
+VERDICT	PASS

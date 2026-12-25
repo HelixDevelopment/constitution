@@ -1,0 +1,28 @@
+CONTROL clean copy passes
+KILLED   card-text-altered-no-guard
+KILLED   card-verbatim-guard-removed-and-text-cut
+KILLED   first-card-dropped
+KILLED   stale-source-hash
+KILLED   cards-keys-unsorted
+KILLED   lowercase-required-is-modal
+KILLED   id-dropped-from-l1
+KILLED   l1-header-not-deterministic
+KILLED   group-fallback-instead-of-error
+KILLED   unused-trigger-group-allowed
+KILLED   missing-trigger-group-allowed
+KILLED   limit-has-no-headroom
+KILLED   limits-file-not-compared
+KILLED   reasonless-long-card-allowed
+KILLED   over-2000-allowed
+KILLED   l1-over-budget-allowed
+KILLED   missing-card-not-reported
+KILLED   check-never-fails
+KILLED   canon-unreadable-is-exit-1
+KILLED   stale-rule-file-kept
+KILLED   bare-heading-form-dropped
+KILLED   lettered-heading-form-dropped
+KILLED   lettered-bold-form-dropped
+KILLED   rule-file-name-keeps-parentheses
+KILLED   section-8-group-removed
+KILLED   section-11-group-removed
+SUMMARY killed=26 survived=0

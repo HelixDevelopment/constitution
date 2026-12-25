@@ -22,3 +22,6 @@
 §8
 §9.3
 §9.4
+# added 2026-12-25 (context-efficiency WP1): lettered anchors the split now emits; no twin names them.
+§11.4.184(I)
+§11.4.184(J)

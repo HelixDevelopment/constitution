@@ -1,0 +1,17 @@
+{
+ "_note": "Trigger words per anchor group for the L1 index (WP1). Data, not generated: edit here and run scripts/context/build_layers.py --write. Lowercase words or short phrases; the router (WP3) matches them against the prompt, the files and the command. A group listed in progressive/index.md must have an entry here.",
+ "groups": {
+  "anti-bluff-and-evidence": ["bluff", "evidence", "verified", "passing", "claim done", "no guessing", "guess", "proof", "live test", "mock", "stub", "fake", "oracle", "false positive"],
+  "code-review-and-quality": ["review", "reviewer", "code review", "go verdict", "finding", "review round", "quality", "model tier", "effort", "opus", "sonnet"],
+  "design-system-and-ui": ["ui", "design", "theme", "dark mode", "css", "token", "component", "screen", "layout", "responsive", "website", "seo", "accessibility"],
+  "documentation-and-export": ["readme", "document", "docs", "guide", "faq", "manual", "diagram", "export", "pdf", "docx", "badge", "revision header", "changelog"],
+  "git-and-data-safety": ["git", "commit", "push", "force", "merge", "rebase", "branch", "submodule", "pull request", "delete", "rm -rf", "credential", "secret", "token", "backup", "upstream"],
+  "governance-and-constitution-meta": ["constitution", "anchor", "carrier", "claude.md", "agents.md", "gate", "gate ledger", "governance", "propagation", "mirror", "twin", "skill", "extension", "hook"],
+  "host-and-resource-safety": ["host", "memory", "oom", "thread", "cpu", "disk", "swap", "suspend", "reboot", "pgrep", "kill", "process", "load", "build parallelism", "container"],
+  "multi-track-and-parallelism": ["track", "multitrack", "subagent", "agent", "parallel", "worker", "alias", "label", "dispatch", "worktree", "lock", "lease"],
+  "project-lifecycle-and-release": ["release", "tag", "version", "deploy", "flash", "build", "cycle", "image", "manual qa", "hardening", "provisional", "roadmap", "pipeline"],
+  "testing-and-tdd": ["test", "tdd", "red", "green", "mutation", "coverage", "regression", "reproduce", "root cause", "debug", "flaky", "e2e", "integration", "benchmark"],
+  "translation-and-localization": ["translate", "translation", "locale", "language", "i18n", "l10n"],
+  "workable-items-and-tracking": ["issue", "bug", "task", "feature", "workable item", "tracker", "ticket", "status", "reopen", "item id", "roadmap item", "backlog"]
+ }
+}

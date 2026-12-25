@@ -47,8 +47,14 @@ RULES = OUT / "rules"
 # Two definition styles are used by the source:
 #   heading   '### §11.4.141 — Title'
 #   bold-prose '**§11.4.182 — Title ...**' (a full clause on one line)
-CLAUSE_RE = re.compile(r"^(#{2,6})\s+§(\d+(?:\.\d+)*)\.?(?:\s|—|-|$)(.*)$")
-BOLD_RE = re.compile(r"^\*\*§(\d+(?:\.\d+)*)\s*(?:—|-)\s*(.*?)\*\*")
+# WP1 (context-efficiency plan) widened the grammar to the same three extra shapes
+# scripts/anchors/anchor_lib.py already accepts, so the split and the index agree:
+#   '### §11.4.10.A — Title'     a lettered heading         (id suffix '.A')
+#   '**§11.4.184(I) — Title**'   a lettered bold clause     (id suffix '(I)')
+#   '### 1.1 Title'              a bare numbered heading    (no '§')
+CLAUSE_RE = re.compile(r"^(#{2,6})\s+§(\d+(?:\.\d+)*(?:\.[A-Z])?)\.?(?:\s|—|-|$)(.*)$")
+BARE_RE = re.compile(r"^(#{3})\s+(\d+\.\d+)(?![\d.])\s+(\S.*)$")
+BOLD_RE = re.compile(r"^\*\*§(\d+(?:\.\d+)*(?:\([A-Z]\))?)\s*(?:—|-)\s*(.*?)\*\*")
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -66,6 +72,10 @@ def parse(src: Path):
             cid = m.group(2)
             title = m.group(3).strip().lstrip("—-").strip()
             heads.append((i, level, cid, title))
+            continue
+        bare = BARE_RE.match(line)
+        if bare:
+            heads.append((i, 3, bare.group(2), bare.group(3).strip()))
             continue
         b = BOLD_RE.match(line)
         if b:
@@ -86,7 +96,7 @@ def parse(src: Path):
         if cid in seen:
             raise SystemExit(f"FATAL: duplicate clause id §{cid} at line {i + 1}")
         seen.add(cid)
-        if not re.fullmatch(r"\d+(?:\.\d+)*", cid):
+        if not re.fullmatch(r"\d+(?:\.\d+)*(?:\.[A-Z]|\([A-Z]\))?", cid):
             raise SystemExit(f"FATAL: malformed anchor id §{cid} at line {i + 1}")
         clauses.append({
             "id": f"§{cid}",
@@ -99,6 +109,11 @@ def parse(src: Path):
     if not clauses:
         raise SystemExit("FATAL: no clause headings found")
     return clauses
+
+
+def rule_file_name(anchor_id: str) -> str:
+    """'§11.4.184(I)' -> '11.4.184_I.md'; every other id keeps its text ('§11.4.10.A' -> '11.4.10.A.md')."""
+    return re.sub(r"\(([A-Z])\)", r"_\1", anchor_id.lstrip("§")) + ".md"
 
 
 def one_liner(title: str, text: str, limit: int = 64) -> str:
@@ -152,7 +167,7 @@ def build(src: Path, out_dir: Path) -> dict:
     rules_dir.mkdir(parents=True, exist_ok=True)
     entries = []
     for c in clauses:
-        fname = f"{c['id'].lstrip('§')}.md"
+        fname = rule_file_name(c["id"])
         data = c["text"].encode("utf-8")
         (rules_dir / fname).write_bytes(data)
         t = re.sub(r"\s+", " ", c["title"]).strip()

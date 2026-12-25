@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done
+# test_build_layers_mutation.sh — paired mutants for scripts/context/build_layers.py, progressive/generate_split.py
+#                                 and the two group entries added to scripts/anchors/anchor_lib.py (WP1).
+# Purpose  : prove tests/context/test_build_layers.sh can FAIL: each mutant of the generator must make it fail.
+# Usage    : bash tests/context/test_build_layers_mutation.sh        (about 12 minutes: one full test run per mutant)
+# Inputs   : the real generator files, copied into a scratch tree whose other entries are symlinks to the real tree.
+# Outputs  : one KILLED/SURVIVED/BROKEN line per mutant; exit 0 only if the clean copy passes and every mutant is killed.
+# Side-effects: writes only inside a mktemp -d directory it removes at the end; no tracked file is edited.
+# Depends  : bash, python3 (stdlib only).
+# See also : docs/scripts/test_build_layers_mutation.md
+set -u
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+T="$(mktemp -d)"; : "${T:?}"
+trap 'chmod -R u+rwx "${T:?}" 2>/dev/null; rm -rf -- "${T:?}"' EXIT
+killed=0; survived=0
+mkcopy() { # name : a scratch repo whose three generator files are private copies and everything else is a link
+  local d="$T/$1"; mkdir -p "$d/scripts/context" "$d/scripts/anchors" "$d/progressive" "$d/config"
+  cp "$ROOT/scripts/context/build_layers.py" "$d/scripts/context/"
+  cp "$ROOT/scripts/anchors/anchor_lib.py" "$d/scripts/anchors/"
+  cp "$ROOT/progressive/generate_split.py" "$d/progressive/"
+  ln -s "$ROOT/Constitution.md" "$d/Constitution.md"
+  ln -s "$ROOT/config/context" "$d/config/context"
+  local e; for e in "$ROOT"/progressive/*; do
+    case "$(basename "$e")" in generate_split.py) ;; *) ln -s "$e" "$d/progressive/$(basename "$e")";; esac
+  done
+}
+runtest() { BUILD="$T/$1/scripts/context/build_layers.py" nice -n 15 bash "$HERE/test_build_layers.sh" >"$T/$1.out" 2>&1; }
+mkcopy clean
+if runtest clean; then echo "CONTROL clean copy passes"; else echo "CONTROL FAILED: clean copy does not pass"; tail -5 "$T/clean.out"; exit 1; fi
+mut() { # name file old new [old new ...]
+  local n="$1" f="$2"; shift 2; mkcopy "$n"
+  if ! python3 -I - "$T/$n/$f" "$@" <<'PY'
+import sys
+p=sys.argv[1]; a=sys.argv[2:]; s=open(p).read()
+for old,new in zip(a[0::2],a[1::2]):
+    if s.count(old)!=1:
+        sys.stderr.write("mutation anchor found %d times: %r\n"%(s.count(old),old[:60])); sys.exit(3)
+    s=s.replace(old,new)
+open(p,"w").write(s)
+PY
+  then echo "BROKEN   $n (anchor missing)"; survived=$((survived+1)); return; fi
+  if runtest "$n"; then echo "SURVIVED $n"; survived=$((survived+1)); else echo "KILLED   $n"; killed=$((killed+1)); fi
+}
+BL=scripts/context/build_layers.py; GS=progressive/generate_split.py; AL=scripts/anchors/anchor_lib.py
+# --- cards
+mut card-text-altered-no-guard $BL '        if text.encode("utf-8") not in rule_bytes:' '        text = text.replace(" ", "  ", 1)
+        if False:'
+mut card-verbatim-guard-removed-and-text-cut $BL '        if text.encode("utf-8") not in rule_bytes:' '        text = text[:-1]
+        if False:'
+mut first-card-dropped $BL '        cards.append(card)' '        if c["id"] != "§7.1":
+            cards.append(card)'
+mut stale-source-hash $BL 'sha256_bytes(rule_bytes)[:SHA_LEN]' 'sha256_bytes(rule_bytes + b"x")[:SHA_LEN]'
+mut cards-keys-unsorted $BL 'json.dumps(c, sort_keys=True, ensure_ascii=False, separators=(",", ":")) for c in cards]' 'json.dumps(c, sort_keys=False, ensure_ascii=False, separators=(",", ":")) for c in cards]'
+mut lowercase-required-is-modal $BL 'MODAL1_RE = re.compile(r"\b(MUST|NEVER|FORBIDDEN|REQUIRED|MANDATORY|SHALL)\b")' 'MODAL1_RE = re.compile(r"\b(MUST|NEVER|FORBIDDEN|REQUIRED|MANDATORY|SHALL|required)\b")'
+# --- L1
+mut id-dropped-from-l1 $BL '        ids = [e["id"].lstrip("§") for e in entries if e["group"] == g]' '        ids = [e["id"].lstrip("§") for e in entries if e["group"] == g][1:]'
+mut l1-header-not-deterministic $BL 'do not edit.",' 'do not edit. " + str(__import__("time").time_ns()),'
+mut group-fallback-instead-of-error $BL '        raise Fatal(f"anchor {anchor_id} has no group (add it to EXPLICIT_ID_GROUPS or an id range in scripts/anchors/anchor_lib.py)")' '        return "testing-and-tdd"'
+mut unused-trigger-group-allowed $BL '    if unused:' '    if False:'
+mut missing-trigger-group-allowed $BL '    if missing:' '    if False:'
+# --- limits and budgets
+mut limit-has-no-headroom $BL '-(-measured * 11 // 10)' 'measured'
+mut limits-file-not-compared $BL '    elif lp.read_bytes() != limits_bytes(info["limits"]):' '    elif False:'
+mut reasonless-long-card-allowed $BL '        elif n > CARD_NORMAL_MAX and not c.get("long"):' '        elif False:'
+mut over-2000-allowed $BL '        if n > CARD_LONG_MAX:
+            problems.append' '        if False:
+            problems.append'
+mut l1-over-budget-allowed $BL '    if l1 > L1_MAX:' '    if False:'
+mut missing-card-not-reported $BL '        if a["id"] not in cids:' '        if False:'
+# --- check and write behaviour
+mut check-never-fails $BL '    if problems:
+        print("check: FAIL", file=sys.stderr)' '    if False:
+        print("check: FAIL", file=sys.stderr)'
+mut canon-unreadable-is-exit-1 $BL 'raise Fatal(f"canon unreadable: {src}", 2)' 'raise Fatal(f"canon unreadable: {src}", 1)'
+mut stale-rule-file-kept $BL '        if p.name not in want_rules:
+            p.unlink()' '        if False:
+            p.unlink()'
+# --- the split
+mut bare-heading-form-dropped $GS '        bare = BARE_RE.match(line)' '        bare = None'
+mut lettered-heading-form-dropped $GS 'CLAUSE_RE = re.compile(r"^(#{2,6})\s+§(\d+(?:\.\d+)*(?:\.[A-Z])?)\.?' 'CLAUSE_RE = re.compile(r"^(#{2,6})\s+§(\d+(?:\.\d+)*)\.?'
+mut lettered-bold-form-dropped $GS 'BOLD_RE = re.compile(r"^\*\*§(\d+(?:\.\d+)*(?:\([A-Z]\))?)' 'BOLD_RE = re.compile(r"^\*\*§(\d+(?:\.\d+)*)'
+mut rule-file-name-keeps-parentheses $GS 'return re.sub(r"\(([A-Z])\)", r"_\1", anchor_id.lstrip("§")) + ".md"' 'return anchor_id.lstrip("§") + ".md"'
+# --- the anchor library
+mut section-8-group-removed $AL '    "8": "testing-and-tdd",' '    "8x": "testing-and-tdd",'
+mut section-11-group-removed $AL '    "11": "anti-bluff-and-evidence",' '    "11x": "anti-bluff-and-evidence",'
+echo "SUMMARY killed=$killed survived=$survived"
+[ "$survived" -eq 0 ]

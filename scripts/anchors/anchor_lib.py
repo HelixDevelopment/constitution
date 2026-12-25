@@ -653,6 +653,13 @@ EXPLICIT_ID_GROUPS = {
     # and push mechanics").
     "1.1": "testing-and-tdd",
     "2.1": "git-and-data-safety",
+    # --- added 2026-12-25 (context-efficiency WP1) — top-level section anchors the
+    # progressive split carries (§8, §10, §11 are `## §N.` sections with their own rule
+    # text) but the constitution_index.yaml generator never listed. The L1 layer builder
+    # needs a group for every anchor the split emits and fails when one has none.
+    "8": "testing-and-tdd",
+    "10": "governance-and-constitution-meta",
+    "11": "anti-bluff-and-evidence",
 }
 
 

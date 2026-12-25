@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
-**Revision:** 41
-**Last modified:** 2026-12-24T21:29:34Z
+**Revision:** 42
+**Last modified:** 2026-12-25T10:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -944,6 +944,18 @@ the carriers (with a stated token estimate), the frozen probe corpus and the BEF
 | [test_session_usage](test_session_usage.md) | The suite for `session_usage.py`, written before the tool; 114 cases. |
 | [test_session_usage_mutation](test_session_usage_mutation.md) | Paired mutants of `session_usage.py`; each must make the suite fail. |
 
+## Context-efficiency delivery layers (WP1)
+
+Generated L1 index and L2 cards of the context-efficiency plan, and the gate that keeps them reproducible.
+
+| Guide | Summary |
+| --- | --- |
+| [build_layers](build_layers.md) | Generates `progressive/index.md`, `progressive/cards.json` and the derived limits from `Constitution.md`; `--write` and `--check`. |
+| [test_build_layers](test_build_layers.md) | The suite for `build_layers.py`, written before the tool; 36 checks. |
+| [test_build_layers_mutation](test_build_layers_mutation.md) | Paired mutants of `build_layers.py`; each must make the suite fail. |
+| [cm_context_layers](cm_context_layers.md) | Gate `CM-CONTEXT-LAYERS-GENERATED`: the tracked layers equal the generated ones. |
+| [cm_context_layers_mutation_test](cm_context_layers_mutation_test.md) | Paired §1.1 test of the gate. |
+
 ## Link hygiene
 
 - [cm_tracked_symlink_not_absolute](cm_tracked_symlink_not_absolute.md)
@@ -1811,11 +1823,6 @@ it to a curated section — never edit this block.
 | [`cm_gate_mutation_class`](cm_gate_mutation_class.md) | `CM-GATE-MUTATION-CLASS` answers one question per gate: **when the paired mutation test fails the gate, what did the mutation actually change?** |
 | [`cm_gate_mutation_class_mutation_test`](cm_gate_mutation_class_mutation_test.md) | Proves `cm_gate_mutation_class.sh` is load-bearing: that it detects a mutation test which never leaves the artefact, **and that such a pair cannot be smuggled … |
 | [`cm_gate_reconciled_not_fake_passed`](cm_gate_reconciled_not_fake_passed.md) | §11.4.227(A) refuses silent gate debt: every `CM-*` gate named in the corpus is EITHER implemented OR covered by a registered deferral row. |
-| [`cm_thin_carrier_delivery`](cm_thin_carrier_delivery.md) | Checks the carrier form declaration: one row per carrier, form agrees with file, four carriers in lockstep (WP5a). |
-| [`cm_thin_carrier_delivery_mutation_test`](cm_thin_carrier_delivery_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_thin_carrier_delivery.sh` and the carrier_body wiring (WP5a). |
-| [`carrier_body`](carrier_body.md) | The one function that names the file holding a carrier's full text (WP5a). |
-| [`test_carrier_body`](test_carrier_body.md) | Test-first suite for `carrier_body` (WP5a). |
-| [`prove_thin_carrier_matrix`](prove_thin_carrier_matrix.md) | Runs the carrier-reading gates in three carrier states and prints the matrix (WP5a). |
 | [`cm_gemini_md_lockstep`](cm_gemini_md_lockstep.md) | Implements the `CM-GEMINI-MD-LOCKSTEP` gate named by §11.4.157. |
 | [`cm_gemini_md_lockstep_mutation_test`](cm_gemini_md_lockstep_mutation_test.md) | The §1.1 paired mutation test for `scripts/gates/cm_gemini_md_lockstep.sh` (§11.4.157). |
 | [`cm_generated_artifacts_single_writer`](cm_generated_artifacts_single_writer.md) | Six of the eight most-churned committed files in this repository are build derivatives: the same build output born, changed and re-committed 9–14 separate … |

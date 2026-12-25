@@ -1,6 +1,12 @@
 {
- "anchor_count": 317,
+ "anchor_count": 322,
  "rules": {
+  "§1.1": {
+   "file": "progressive/rules/1.1.md",
+   "hash": "sha256:785d2792bb78a0ea00bdde44d852e09ba1786e847820bed57dd976fb1d495768",
+   "line_end": 184,
+   "line_start": 147
+  },
   "§10": {
    "file": "progressive/rules/10.md",
    "hash": "sha256:24596ed75db5b9eb17333ba77239a74c0b5c7b0e929c7ddbebb32ecb16e4b902",
@@ -27,9 +33,15 @@
   },
   "§11.4.10": {
    "file": "progressive/rules/11.4.10.md",
-   "hash": "sha256:c21dc578da021a22e98070cf40887190bf01437302c4302186d55316e391b37a",
-   "line_end": 828,
+   "hash": "sha256:79af5253ea15d915d0535a8e71dde949b6e5e3f6fa649269ef0810c8aaa907bc",
+   "line_end": 757,
    "line_start": 714
+  },
+  "§11.4.10.A": {
+   "file": "progressive/rules/11.4.10.A.md",
+   "hash": "sha256:a67b626f849384dd2181c4fe6269a6684182b2cf3aec138a7db9b83181cf3924",
+   "line_end": 828,
+   "line_start": 758
   },
   "§11.4.100": {
    "file": "progressive/rules/11.4.100.md",
@@ -579,9 +591,21 @@
   },
   "§11.4.184": {
    "file": "progressive/rules/11.4.184.md",
-   "hash": "sha256:f4271cc7d521464e1a57fa51a57bd50a065fa12c2efa3a0e60a092cf5f86ff43",
-   "line_end": 10675,
+   "hash": "sha256:49f85f1dff56634bb9cb1fa329e53d6f637323335acb118994652a18a4d4baad",
+   "line_end": 10655,
    "line_start": 10654
+  },
+  "§11.4.184(I)": {
+   "file": "progressive/rules/11.4.184_I.md",
+   "hash": "sha256:c7e62765ccb9063502bad47b879e284a8f026abb6609799df4fc6be8e798f447",
+   "line_end": 10672,
+   "line_start": 10656
+  },
+  "§11.4.184(J)": {
+   "file": "progressive/rules/11.4.184_J.md",
+   "hash": "sha256:dc29decf0ab024bbc10198ee254d8a58cdb111bc82dc4dcc38d40bd10de95eab",
+   "line_end": 10675,
+   "line_start": 10673
   },
   "§11.4.185": {
    "file": "progressive/rules/11.4.185.md",
@@ -1860,6 +1884,12 @@
    "hash": "sha256:704266a1ad3d7d6e7959c276f01a2f5c8da970c56829c1ba3824ee87443f696d",
    "line_end": 10503,
    "line_start": 10354
+  },
+  "§2.1": {
+   "file": "progressive/rules/2.1.md",
+   "hash": "sha256:fc0d438e1eafa309de2094649259441a41f509dee0b23ba86ac9ee60e626ab39",
+   "line_end": 284,
+   "line_start": 185
   },
   "§7.1": {
    "file": "progressive/rules/7.1.md",

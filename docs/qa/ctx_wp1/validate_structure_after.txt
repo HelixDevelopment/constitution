@@ -1,0 +1,6 @@
+PASS: test_catalog_complete — 322 anchors, catalog==manifest ids, every rule file hash-verified
+PASS: test_anchor_integrity — 322 clause headings == catalog ids
+FAIL: test_twin_consistency — 4 defined anchor(s) are mirrored by no twin and not declared in progressive/twin_exceptions.txt: ['§11.4.137', '§11.4.139', '§11.4.149', '§11.4.163']
+PASS: test_split_reproducible — check: reproducible (324 artifact(s), byte-identical)
+FAIL: test_no_placeholders — 1 placeholder marker(s): ['progressive/evidence/STRUCTURE.json:26']
+STRUCTURE: FAIL

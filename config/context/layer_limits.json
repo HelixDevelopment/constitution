@@ -1,0 +1,13 @@
+{
+ "_note": "Derived by scripts/context/build_layers.py --write; do not edit. cards_form_limit_bytes = measured + 10%, never above the hard ceiling (plan section 2.6).",
+ "card_long_max_bytes": 2000,
+ "card_normal_max_bytes": 600,
+ "card_target_bytes": 350,
+ "cards_bytes": 113934,
+ "cards_form_hard_ceiling_bytes": 210000,
+ "cards_form_limit_bytes": 137357,
+ "l0_budget_bytes": 6144,
+ "l1_bytes": 4792,
+ "l1_max_bytes": 6144,
+ "measured_cards_form_bytes": 124870
+}
