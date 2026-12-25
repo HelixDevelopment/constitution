@@ -96,13 +96,13 @@ unit_mut "F4b a symlink target is not followed" 'if not follow:
 unit_mut "F4c a missing declared input is keyed" 'raise Unknown(f"missing or unreadable: {type(ex).__name__}")' 'return "missing"'
 unit_mut "F4d an unreadable directory is keyed" 'raise Unknown(f"unreadable directory: {type(ex).__name__}")' 'names = []'
 unit_mut "F5 agreeing re-runs are appended again" 'if cur is not None and cur["verdict"] == verdict:
-            return False
-        try:' 'try:'
+                            continue' 'if False:
+                            continue'
 unit_mut "F2a lock wait is unbounded" 'if time.time() >= end:
                     return False' 'if False:
                     return False'
 unit_mut "F2b a store fault raises out of append" 'self.fault = f"{type(ex).__name__}: {str(ex)[:120]}"
-            return False' 'raise'
+            return 0' 'raise'
 unit_mut "F1 verify_failure never reports a tampered store" 'if not self.store.ok:
             why.append("store tampered' 'if False:
             why.append("store tampered'

@@ -286,6 +286,7 @@ class Seal(Base):  # N1: nothing reaches the cross-run store before seal(True)
             self.assertLess(dt, 3.0)  # one timeout (0.6 s), not five
             self.assertIn("lock timeout", a.store.fault or "")
             self.assertEqual(a.stored, 0)
+            self.assertEqual(a.discarded, 5)  # the whole batch is accounted for (review r3 P6): stored + discarded = buffered
         finally:
             os.environ.pop("HELIX_CACHE_LOCK_TIMEOUT_S", None)
             os.close(fd)
