@@ -466,9 +466,11 @@ pull-request delivery), and §11.4.102 (investigate before fixing) is
 added. L0 is 5,445 B of 6,144 B. §12 reboot, poweroff and halt are not
 in the §12 rule files (only in a table elsewhere), so they are not
 claimed.</li>
-<li><strong>A truncated rule can no longer pass (F7, F14).</strong> New
-independent oracle <code>config/context/core_required.json</code> (rule
-anchors and required phrases, read by the gate and by
+<li><strong>A rule dropped, or cut so that a required phrase is gone, no
+longer passes (F7, F14); a rule hollowed out while its phrases stay is
+still open (R2-2, follow-up).</strong> New independent oracle
+<code>config/context/core_required.json</code> (rule anchors and
+required phrases, read by the gate and by
 <code>test_core_layer.sh</code>, never by the data that builds the
 core); the gate FAILs when a rule has no core line or no longer says its
 phrases (a rule dropped from the data, §11.4.287 cut to "no agent",
@@ -501,18 +503,32 @@ crash guard, limits array).
 row and the runner-guide census is synced. Two mutants are equivalent
 and documented (core-form limit in the builder is bounded by the two
 layer budgets; the second unknown-anchor check).</li>
+<li><strong>Round 3 (R2-1, R2-3, R2-5, R2-6):</strong> the §12.1 core
+line now states all six forbidden classes (suspend, hibernate, log out
+incl. <code>systemctl --user --kill</code> and
+<code>user@&lt;uid&gt;.service</code>, unbounded-memory operations,
+rfkill/lid/power-button handlers, disabling logind/GDM/session
+managers), with matching phrases in <code>core_required.json</code>; L0
+is 5,913 B of 6,144 B. Date refusals now also reject "December 2026",
+"25/12/2026" and "20261225"; an empty <code>status_phrases</code> is
+BLIND; §11.4.6 again says "when describing CAUSES". R2-2 (hollowed-out
+rule with phrases intact) stays an open follow-up.</li>
 <li><strong>What the old hand-written core dropped (F15),
 disclosed:</strong> the FAIL-bluff rule, the paired-mutation rule,
 "deterministic script logic is supreme", the no-placeholder rule, the
 hardlinked <code>.git</code> backup rule, the
 credentials-in-<code>accounts.md</code> pointer, the review-round
 budget, the definition of done and the
-<code>HELIX_CONSTITUTION_MODE</code> help text. They remain in L1/L2/L3;
-whether any returns to L0 is a review decision (about 700 B are free).
-Stale docs fixed: README "Lean core" row, <code>generate_split.py</code>
-docstring, <code>PROGRESSIVE_DISCLOSURE.md</code>, the
-helix-constitution SKILL.md line (the core's status check cannot be
-satisfied until a router exists).</li>
+<code>HELIX_CONSTITUTION_MODE</code> help text, token efficiency,
+progressive disclosure, one-task-one-session, the ban on squashing
+reviewed commits, and the old bounded-heavy-work and session-manager
+lines (those are restored in the §12.1 line, round 3). They remain in
+L1/L2/L3; whether any returns to L0 is a review decision (about 700 B
+are free). Stale docs fixed: README "Lean core" row,
+<code>generate_split.py</code> docstring,
+<code>PROGRESSIVE_DISCLOSURE.md</code>, the helix-constitution SKILL.md
+line (the core's status check cannot be satisfied until a router
+exists).</li>
 </ul></li>
 <li><strong>New (nothing flips; carriers stay full, router
 unchanged):</strong> <code>progressive/core.md</code> (L0) is now

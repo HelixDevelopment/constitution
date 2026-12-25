@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Measures the always-loaded footprint of the delivery layers (WP2): bytes and a token proxy (`ceil(bytes/4)`, not a tokenizer count) of L0 `progressive/core.md`, L1 `progressive/index.md`, L2 `progressive/cards.json`, of the `core` and `cards` forms, and of each carrier as shipped and its full text. It writes the measurement as a machine-written JSON file and judges it against `config/context/layer_limits.json`.
+Measures the footprint of the generated context layers (WP2): bytes and a token proxy (`ceil(bytes/4)`, not a tokenizer count) of L0 `progressive/core.md`, L1 `progressive/index.md`, L2 `progressive/cards.json`, of the `core` and `cards` forms, and of each carrier as shipped and its full text. It writes the measurement as a machine-written JSON file and judges it against `config/context/layer_limits.json`.
 
 ## Prerequisites
 `python3`; a checkout holding `Constitution.md`, `progressive/`, `config/context/` and `scripts/context/build_layers.py`.

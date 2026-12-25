@@ -3,7 +3,7 @@
  "status_phrases": ["HELIX-CTX ACTIVE", "HELIX-CTX MONOLITH", "progressive/index.md", "progressive/cards.json", "progressive/rules/"],
  "rules": {
   "§11.4": ["users can use the feature", "Metadata-only PASS", "positive evidence captured during execution"],
-  "§11.4.6": ["MUST NOT use words like", "Prove the cause", "UNCONFIRMED"],
+  "§11.4.6": ["MUST NOT use words like", "Prove the cause", "UNCONFIRMED", "when describing"],
   "§11.4.10": ["MUST NOT leak", "NEVER live in any file", "MUST NEVER print, log", "Rotate at provider"],
   "§11.4.102": ["NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST"],
   "§11.4.113": ["STRICTLY FORBIDDEN", "git push --force-with-lease", "every upstream of each"],
@@ -16,6 +16,6 @@
   "§11.4.292": ["reproduce the reported symptom LIVE"],
   "§11.4.289": ["Doubles are forbidden as the source of any PASS"],
   "§12": ["FORBIDDEN", "MUST respect host-session safety"],
-  "§12.1": ["Suspending the host", "Hibernating", "Logging out the user"]
+  "§12.1": ["Suspending the host", "Hibernating", "Logging out the user", "systemctl --user --kill", "user@<uid>.service", "Unbounded-memory operations", "rfkill", "Disabling systemd-logind"]
  }
 }

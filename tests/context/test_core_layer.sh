@@ -111,7 +111,7 @@ bl --check --out "$T/o9" >/dev/null 2>&1; chk $? 1 "C9 hand-edited core.md fails
 fresh o9b; rm "$T/o9b/core.md"
 bl --check --out "$T/o9b" >/dev/null 2>&1; chk $? 1 "C9b missing core.md fails --check"
 
-# C10 data errors: an unknown anchor, a duplicate anchor, a missing status check, an empty rule list all fail
+# C10 data errors (C10b duplicates the shortest rule so the L0 budget cannot be the refusal): an unknown anchor, a duplicate anchor, a missing status check, an empty rule list all fail
 mkcfg "$T/cfg10"
 python3 -I - "$T/cfg10/core_anchors.json" <<'PY'
 import json,sys
@@ -121,7 +121,7 @@ bl --write --source "$SRC" --out "$T/o10" --config "$T/cfg10" >/dev/null 2>&1; c
 mkcfg "$T/cfg10b"
 python3 -I - "$T/cfg10b/core_anchors.json" <<'PY'
 import json,sys
-p=sys.argv[1]; d=json.load(open(p)); d["rules"].append(dict(d["rules"][0])); json.dump(d,open(p,"w"),ensure_ascii=False,indent=1)
+p=sys.argv[1]; d=json.load(open(p)); d["rules"].append(dict(next(r for r in d["rules"] if r["anchor"]=="§11.4.289"))); json.dump(d,open(p,"w"),ensure_ascii=False,indent=1)
 PY
 bl --write --source "$SRC" --out "$T/o10b" --config "$T/cfg10b" >/dev/null 2>&1; chk $? 1 "C10b a duplicate core anchor fails the build"
 mkcfg "$T/cfg10c"
@@ -208,7 +208,7 @@ chk $? 0 "C17 line 1 of the status check names ACTIVE and MONOLITH"
 
 # C18 (F12) the date and path refusals cover long dates, slash dates, ~/, /opt/ and /srv/
 n=0
-for bad in "Checked 25 December 2026." "Checked 2026/12/25." "See ~/scripts." "See /opt/tool." "See /srv/data." "Checked Dec 25, 2026."; do
+for bad in "Checked 25 December 2026." "Checked 2026/12/25." "See ~/scripts." "See /opt/tool." "See /srv/data." "Checked Dec 25, 2026." "Checked December 2026." "Checked 25/12/2026." "Checked 20261225."; do
   n=$((n+1)); mkcfg "$T/cfg18_$n"
   python3 -I - "$T/cfg18_$n/core_anchors.json" "$bad" <<'PY'
 import json,sys

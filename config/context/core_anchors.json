@@ -21,7 +21,7 @@
    "label": "No guessing",
    "reviewed_sha": "0ad371272ff5da57",
    "spans": [
-    "MUST NOT use words like `likely`,\n`probably`, `maybe`, `might`, `possibly`, `presumably`, `seems`,\n`appears to`, `guess`",
+    "MUST NOT use words like `likely`,\n`probably`, `maybe`, `might`, `possibly`, `presumably`, `seems`,\n`appears to`, `guess`, `seemingly`, `apparently`, `perhaps`,\n`supposedly`, `conjectured`, or their synonyms when describing\nCAUSES of test failures, system behaviour, or fix effectiveness.",
     "**Prove the cause** with captured forensic evidence",
     "**Explicitly mark UNCONFIRMED + PENDING_FORENSICS** with a\n   tracked-task ID for follow-up."
    ]
@@ -137,7 +137,10 @@
     "Forbidden operations — directly OR indirectly",
     "**Suspending the host**",
     "**Hibernating / hybrid-sleeping**",
-    "**Logging out the user**: `loginctl terminate-session`,\n   `pkill -u <user>`"
+    "**Logging out the user**: `loginctl terminate-session`,\n   `pkill -u <user>`, `systemctl --user --kill`, anything that\n   signals `user@<uid>.service`.",
+    "**Unbounded-memory operations** inside `user@<uid>.service`\n   cgroup.",
+    "**Programmatic rfkill toggles, lid-switch handlers, or\n   power-button handlers**",
+    "**Disabling systemd-logind, GDM, or session managers**"
    ]
   }
  ],

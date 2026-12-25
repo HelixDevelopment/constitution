@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""footprint.py — measure the always-loaded footprint of the delivery layers and judge it (WP2).
+"""footprint.py — measure the generated context layers of the delivery layers and judge it (WP2).
 
 Purpose
     Context-efficiency plan, WP2 and gate CM-CONTEXT-FOOTPRINT-BUDGET. Measures, per layer and per
@@ -44,7 +44,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_ROOT = HERE.parent.parent
-DATE_RE = re.compile(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\b\d{1,2}(?:st|nd|rd|th)? (?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\b,? \d{4}|\b(?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}", re.I)
+DATE_RE = re.compile(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\b\d{1,2}(?:st|nd|rd|th)? (?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\b,? \d{4}|\b(?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}|\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?,? \d{4}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b|\b(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\b", re.I)
 HOST_PATH_RE = re.compile(r"(?<![\w.])(?:/(?:home|mnt|Users|tmp|root|var|opt|srv)/|~/)")
 CARRIERS = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md")
 
@@ -154,7 +154,7 @@ def _main(argv=None):
     try:
         req = json.loads((root / "config" / "context" / "core_required.json").read_text(encoding="utf-8"))
         if not isinstance(req, dict) or not isinstance(req.get("rules"), dict) or not req["rules"] \
-                or not isinstance(req.get("status_phrases"), list) \
+                or not isinstance(req.get("status_phrases"), list) or not req["status_phrases"] \
                 or not all(isinstance(v, list) and v and all(isinstance(x, str) and x for x in v) for v in req["rules"].values()):
             raise ValueError("shape")
     except (OSError, ValueError) as e:

@@ -19,7 +19,9 @@ evidence are all critical defects regardless of how green the
 summary line looks.
 - **No guessing** (§11.4.6): MUST NOT use words like `likely`,
 `probably`, `maybe`, `might`, `possibly`, `presumably`, `seems`,
-`appears to`, `guess` […] **Prove the cause** with captured forensic evidence […] **Explicitly mark UNCONFIRMED + PENDING_FORENSICS** with a
+`appears to`, `guess`, `seemingly`, `apparently`, `perhaps`,
+`supposedly`, `conjectured`, or their synonyms when describing
+CAUSES of test failures, system behaviour, or fix effectiveness. […] **Prove the cause** with captured forensic evidence […] **Explicitly mark UNCONFIRMED + PENDING_FORENSICS** with a
    tracked-task ID for follow-up.
 - **Credentials (see also §11.4.303)** (§11.4.10): Credentials or any secret and sensitive data MUST NOT leak! […] **No tracked-file storage.** Credentials NEVER live in any file
    that git tracks. […] **No echo / no log.** Test scripts MUST NEVER print, log, or
@@ -39,7 +41,10 @@ summary line looks.
 - **Host safety** (§12): Host-session safety — directly OR indirectly signing the user out is FORBIDDEN […] Every script, test, helper, and AI agent governed by this
 Constitution MUST respect host-session safety.
 - **Forbidden host operations** (§12.1): Forbidden operations — directly OR indirectly […] **Suspending the host** […] **Hibernating / hybrid-sleeping** […] **Logging out the user**: `loginctl terminate-session`,
-   `pkill -u <user>`
+   `pkill -u <user>`, `systemctl --user --kill`, anything that
+   signals `user@<uid>.service`. […] **Unbounded-memory operations** inside `user@<uid>.service`
+   cgroup. […] **Programmatic rfkill toggles, lid-switch handlers, or
+   power-button handlers** […] **Disabling systemd-logind, GDM, or session managers**
 
 ## Where the rest lives
 

@@ -27,7 +27,7 @@ mkroot() { local d="$T/$1"; mkdir -p "$d/progressive" "$d/config"
   cp -r "$REAL/progressive/rules" "$d/progressive/rules"; }
 # the builder is the real one (the staleness check is its --check); scratch roots keep private copies of the layers
 export CM_CONTEXT_FOOTPRINT_BUILDER="$REAL/scripts/context/build_layers.py"
-for r in good norule nostatus stamp stamp2 hostp big cards l1big empty nocore nolimits nodata noreq limarr stale nocanon dropdata trunc; do mkroot "$r"; done
+for r in good norule nostatus stamp stamp2 hostp big cards l1big empty nocore nolimits nodata noreq limarr stale nocanon dropdata trunc nostat; do mkroot "$r"; done
 python3 -I - "$T" <<'PY'
 import sys,re,json
 T=sys.argv[1]
@@ -38,7 +38,7 @@ s="\n".join(l for l in s.split("\n") if not l.startswith("- **No force-push**"))
 p=rw("nostatus","core.md"); s=open(p,encoding="utf-8").read()
 s=s.replace("HELIX-CTX ACTIVE","HELIX-CTX-OK"); open(p,"w",encoding="utf-8").write(s)
 p=rw("stamp","core.md"); open(p,"a",encoding="utf-8").write("Generated 2026-12-25.\n")
-p=rw("stamp2","core.md"); open(p,"a",encoding="utf-8").write("Checked on 25 December 2026 and 2026/12/25.\n")
+p=rw("stamp2","core.md"); open(p,"a",encoding="utf-8").write("Checked on 25 December 2026 and 2026/12/25 and December 2026 and 25/12/2026 and 20261225.\n")
 p=rw("hostp","core.md"); open(p,"a",encoding="utf-8").write("See ~/scripts and /opt/x and /srv/y.\n")
 p=rw("big","core.md"); open(p,"a",encoding="utf-8").write("padding "*1000+"\n")
 open(rw("empty","core.md"),"w").close()
@@ -52,6 +52,10 @@ import json,sys
 p=sys.argv[1]; d=json.load(open(p)); d["l1_max_bytes"]=1000; json.dump(d,open(p,"w"),indent=1,sort_keys=True)
 PY
 printf '[]' > "$T/limarr/config/context/layer_limits.json"
+python3 -I - "$T/nostat/config/context/core_required.json" <<'PY'
+import json,sys
+p=sys.argv[1]; d=json.load(open(p)); d["status_phrases"]=[]; json.dump(d,open(p,"w"),indent=1)
+PY
 rm "$T/nocore/progressive/core.md" "$T/nolimits/config/context/layer_limits.json" "$T/nodata/config/context/core_anchors.json" "$T/noreq/config/context/core_required.json"
 # F14/F7: the core data and the core are regenerated CONSISTENTLY (the builder's own --check passes), so only the
 # independent oracle config/context/core_required.json can notice a rule that is gone or cut short
@@ -83,6 +87,7 @@ want "core.md missing -> BLIND" 2 "$GATE" "$T/nocore" "missing or unreadable" X=
 want "limits file missing -> BLIND" 2 "$GATE" "$T/nolimits" "layer_limits.json unreadable" X=1
 want "core data missing -> BLIND (the builder cannot judge)" 2 "$GATE" "$T/nodata" "could not complete" X=1
 want "core oracle config missing -> BLIND" 2 "$GATE" "$T/noreq" "core_required.json unreadable" X=1
+want "empty status_phrases in the oracle -> BLIND" 2 "$GATE" "$T/nostat" "core_required.json unreadable" X=1
 want "layer_limits.json is a JSON array -> BLIND, no traceback" 2 "$GATE" "$T/limarr" "layer_limits.json unreadable" X=1
 want "a rule dropped from the core data and the core regenerated -> FAIL (F14)" 1 "$GATE" "$T/dropdata" "core anchor §11.4.113 has no rule line" X=1
 want "a rule cut to two words, core regenerated -> FAIL (F7)" 1 "$GATE" "$T/trunc" "core rule §11.4.287 no longer says" X=1
@@ -155,7 +160,7 @@ PY
   for c in "norule|1|core anchor §11.4.113 has no rule line" "nostatus|1|lacks the required text" "stamp|1|holds a date" \
            "big|1|over its budget" "big|1|core form (L0 + L1)" "cards|1|cards form is" "stale|1|stale versus canon" \
            "empty|2|is empty" "nocore|2|missing or unreadable" "nolimits|2|layer_limits.json unreadable" \
-           "nodata|2|could not complete" "noreq|2|core_required.json unreadable" "limarr|2|layer_limits.json unreadable" "dropdata|1|has no rule line" "trunc|1|no longer says" "stamp2|1|holds a date" "hostp|1|host path" "l1big|1|L1 index is" "nocanon|2|Constitution.md unreadable"; do
+           "nodata|2|could not complete" "noreq|2|core_required.json unreadable" "limarr|2|layer_limits.json unreadable" "dropdata|1|has no rule line" "trunc|1|no longer says" "stamp2|1|holds a date" "hostp|1|host path" "l1big|1|L1 index is" "nocanon|2|Constitution.md unreadable" "nostat|2|core_required.json unreadable"; do
     root="${c%%|*}"; wrc="${c#*|}"; pat="${wrc#*|}"; wrc="${wrc%%|*}"
     bash "$g" "$T/$root" >"$T/mo" 2>&1; rc=$?; { [ "$rc" = "$wrc" ] && grep -q -- "$pat" "$T/mo"; } || bad=1
   done
