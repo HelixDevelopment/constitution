@@ -1,0 +1,18 @@
+# Pin-mutation test profile (CON-PENDING-TRIAGE-B5), measured 2026-12-24, 16 logical cores (8 physical), rotating work volume
+- one gate run: 0.16 s solo, 301 execve (266 PATH-probe ENOENT, 18 git), sys 0.141 s of 0.159 s: process-creation bound
+- one classify = about 203 gate runs + about 60 fixtures; about 600 classifies (154 generated, 17 equivalence rows, ~254 inline, equivalents twice)
+- Part 1 (real vector under two dates + lints): 320 s
+- measured rate with the host-derived 6 jobs: about 1.8 to 3.6 classifies per minute at load 11 to 16, jbd2/sda1 and kswapd0 busy, 16 % iowait
+  => estimated 3 to 5.5 h (SUPERSEDED 2026-12-24: shard 1 of 6 took 7009 s for 118 of 578 names, so one process is 9 h or more, see shard_runs.txt); the full run was not completed (stopped by me), so NO completed wall time is claimed
+- mutated-gate content hashes: about 8 of ~410 duplicate; memoising gives about 2 %, not applied
+- early exit on first kill is unsound: 398 mutants feed the dirs.tsv direction lints with their full vectors
+- tried and reverted: a one-file git init template (28 -> 11 files per repository) changed 31 verdict fields of the real gate
+  (the gate answers differently in a template-less repository), so it is NOT applied
+- applied (SUPERSEDED: the default is now hc_jobs capped at 8, 1 job when none fits, exit 2 when memory is unmeasurable): host-derived MUT_JOBS default (3..12), core.fsync=none and gc.auto=0 in the throwaway HOME; part 1 verdict vector unchanged
+
+# Follow-up run (clone --no-local of c32e3d313, origin removed, env -i, fake HOME, TMPDIR on the work volume, nice 15, MUT_JOBS=8, host load 9 to 26 from other jobs)
+- started 2026-12-24 01:33 CET; part 1 (real vector, lints) finished after about 330 s; mutants launched: 40 at +15 min, 89 at +36 min, 152 at +56 min, 254 at +100 min, 352 at +145 min, 422 at +180 min, 460 at +205 min, 498 at +247 min
+- the rate fell from about 3.4 to about 0.5 launches per minute when the host load went above 20 (other jobs); stopped by me at 4.2 h with 498 mutants launched and no verdict summary produced
+- NO completed wall time and NO 'every mutant killed' claim exist for this test; the BAD/FAIL lines seen up to the stop: none printed (the log is written in order, results are collected after the launch loop, so this is not evidence of kills)
+- the earlier 6-job run (git init template experiment, reverted) showed the template change alters the real gate's verdicts
+- earlier 3-job run: 3 jobs gave about 1.2 launches per minute (about 8 h projected)

@@ -206,7 +206,19 @@ fi
 #     naming a real violation), never a specific one, so this test does not silently start
 #     failing the moment a real gate lands or a deferral is registered (§11.4.6: asserting a
 #     status this file has not independently verified would itself be a guess).
-python3 "$TOOL" landing --constitution "$FC_CANON_ROOT/" --anchors 11.4.230 \
+# CON-PENDING-TRIAGE-B5 (measured root cause): `landing` derives the propagation gates' --root as the
+#   PARENT of the --constitution directory. Handing it the checkout itself made that parent the
+#   directory holding every sibling clone/worktree of the host (hundreds of thousands of files), so the
+#   real wrapper's carrier scan exceeded the tool's 180 s subprocess timeout -> propagation_gate_blind
+#   -> rc 4 (a test-environment defect: the verdict was never reached, not a product defect). A real
+#   consumer's parent is the consumer root; this builds exactly that, small: <scratch>/consumer/constitution
+#   holding COPIES of the five governance carriers (find -type f ignores symlinks) plus a symlink to the
+#   canon scripts/ tree, so the SAME real wrapper still runs and returns a decided verdict (0 or 1).
+LCONS="$TMP/landing_consumer/constitution"
+mkdir -p "$LCONS"
+for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md Constitution.md; do cp "$FC_CANON_ROOT/$f" "$LCONS/$f"; done
+ln -s "$FC_CANON_ROOT/scripts" "$LCONS/scripts"
+python3 "$TOOL" landing --constitution "$LCONS/" --anchors 11.4.230 \
   --out "$TMP/landing.json" >"$TMP/landing_invoke.out" 2>"$TMP/landing_invoke.err"
 LANDING_RC=$?
 LANDING_ERR=$(cat "$TMP/landing_invoke.err" 2>/dev/null)
