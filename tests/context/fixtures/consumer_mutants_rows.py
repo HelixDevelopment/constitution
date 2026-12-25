@@ -1,4 +1,4 @@
-"""tests/context/consumer_mutants_rows.py
+"""tests/context/fixtures/consumer_mutants_rows.py
 
 Purpose : the rows of the WP12 mutant table (see consumer_mutants.py). fill(add, CM) calls add(name, source, kind, old, new) once per mutant.
 Usage   : imported by consumer_mutants.py only.

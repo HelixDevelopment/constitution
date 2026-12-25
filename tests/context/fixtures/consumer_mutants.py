@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tests/context/consumer_mutants.py
+"""tests/context/fixtures/consumer_mutants.py
 
 Purpose : mutant table of the WP12 mutation runner (tests/context/test_consumer_mode_mutation.sh). Each row is one edit of a
           shipped script: name, source file, the suite kind that must kill it, the exact old text (must occur exactly once), the new text.
@@ -22,7 +22,7 @@ def add(name, src, kind, old, new):
 
 
 # Rows are filled by consumer_mutants_rows.py (kept separate so each edit is one readable line).
-sys.path.insert(0, 'tests/context')
+sys.path.insert(0, 'tests/context/fixtures')
 import consumer_mutants_rows as R  # noqa: E402
 
 R.fill(add, CM)

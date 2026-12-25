@@ -19,7 +19,7 @@
 
 ## Overview
 
-Applies the one-edit mutants of `tests/context/consumer_mutants.py` / `consumer_mutants_rows.py` (backup hash unchecked, write status ignored, size or byte checks removed, post-check removed, restore-failure exit, in-place write, settings.local.json ignored, evidence not bound to project/time, comment hook accepted, `disableAllHooks` ignored, unknown carrier form read as full, fence skipped, BOM dropped, quoting dropped, normalisation removed, setup/update/hook wiring and timeouts, and the original nine) to copies placed next to the originals, runs the matching suites on each (consumer_mode + safety, setup, update wiring, hook step) and requires every one to fail.
+Applies the one-edit mutants of `tests/context/fixtures/consumer_mutants.py` / `consumer_mutants_rows.py` (backup hash unchecked, write status ignored, size or byte checks removed, post-check removed, restore-failure exit, in-place write, settings.local.json ignored, evidence not bound to project/time, comment hook accepted, `disableAllHooks` ignored, unknown carrier form read as full, fence skipped, BOM dropped, quoting dropped, normalisation removed, setup/update/hook wiring and timeouts, and the original nine) to copies placed next to the originals, runs the matching suites on each (consumer_mode + safety, setup, update wiring, hook step) and requires every one to fail.
 
 ## Prerequisites
 

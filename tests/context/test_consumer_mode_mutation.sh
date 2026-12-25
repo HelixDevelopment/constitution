@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tests/context/test_consumer_mode_mutation.sh
 #
-# Purpose : paired §1.1 mutation runner for context-efficiency WP12. Each mutant (table: tests/context/consumer_mutants.py + _rows.py)
+# Purpose : paired §1.1 mutation runner for context-efficiency WP12. Each mutant (table: tests/context/fixtures/consumer_mutants.py + _rows.py)
 #           is a one-edit copy of a shipped script; the matching suite MUST fail on it (KILLED). A mutant that survives is a defect
 #           of the suites and fails this runner. The unmutated scripts are the baseline of each suite (run the suites themselves).
 # Usage   : bash tests/context/test_consumer_mode_mutation.sh [mutant-name ...]   (default: all, one at a time)
@@ -28,7 +28,7 @@ while read -r name kind; do
   [ -n "$name" ] || continue
   if [ "${#want[@]}" -gt 0 ]; then m=0; for w in "${want[@]}"; do [ "$w" = "$name" ] && m=1; done; [ "$m" = 1 ] || continue; fi
   tmp="$(mktemp "${TMPDIR:-/tmp}/mutsrc.XXXXXX")" || exit 2
-  src="$(python3 -I "$T/consumer_mutants.py" apply "$name" "$tmp" 2>/dev/null)" || { echo "BAD-MUTANT $name (edit did not apply exactly once)"; b=$((b+1)); rm -f -- "${tmp:?}"; continue; }
+  src="$(python3 -I "$T/fixtures/consumer_mutants.py" apply "$name" "$tmp" 2>/dev/null)" || { echo "BAD-MUTANT $name (edit did not apply exactly once)"; b=$((b+1)); rm -f -- "${tmp:?}"; continue; }
   mut="$(dirname "$src")/.mut_${name}.sh"; MUT_FILES+=("$mut")
   mv -f -- "$tmp" "$mut"; chmod +x "$mut"
   if ! bash -n "$mut" 2>/dev/null; then echo "BAD-MUTANT $name (does not parse)"; b=$((b+1)); rm -f -- "${mut:?}"; continue; fi
@@ -43,6 +43,6 @@ while read -r name kind; do
   esac
   if [ "$rc" -ne 0 ]; then echo "KILLED $name"; k=$((k+1)); else echo "SURVIVED $name"; s=$((s+1)); fi
   rm -f -- "${mut:?}"
-done < <(python3 -I "$T/consumer_mutants.py" list)
+done < <(python3 -I "$T/fixtures/consumer_mutants.py" list)
 echo "RESULT: $k killed, $s survived, $b bad"
 [ "$s" -eq 0 ] && [ "$b" -eq 0 ]

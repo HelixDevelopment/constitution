@@ -1,0 +1,45 @@
+HEAD 5f6dcc873, clean tree: 1 changes
+== cm_full_suite_manifest_complete
+CM-FULL-SUITE-MANIFEST-COMPLETE: FAIL — census file without manifest row: tests/context/consumer_mutants_rows.py
+CM-FULL-SUITE-MANIFEST-COMPLETE: FAIL — /mnt/DATA7TB/helix-work/wt-ctx-wp12 (HEAD 5f6dcc873443): 2 manifest problem(s) in the committed tree.
+  fix: bash scripts/run_full_suite.sh --generate-manifest --write && bash scripts/run_full_suite.sh --sync-guide,
+       review the new rows, commit them with the test files; a duplicated row or a row with the wrong column
+       count is fixed by hand in config/full_suite_manifest.tsv; an excluded-set change needs the operator's
+       --verify-manifest --accept-excluded-change <rostered id>
+rc=1
+== cm_doc_revision_header_present
+CM-DOC-REVISION-HEADER-PRESENT: measuring root=/mnt/DATA7TB/helix-work/wt-ctx-wp12 (default: the tree that owns this gate)
+CM-DOC-REVISION-HEADER-PRESENT: exemptions list=beside the engine (this gate repo's own); a consumer tree must pass --exemptions with ITS list — the inherited rows report STALE-EXEMPT, i.e. FAIL, never a false pass
+   engine counts: SUMMARY total=2355 compliant=2323 (ok=2276 annotated=24 date-only=23) missing=0 offset=0 refused-noh1=0 exempt-noh1=32 stale-exempt=0 unreadable=0 generated-exempt=0 created=0 normalised=0 corrupt-frontmatter=0 write-error=0
+✅ CM-DOC-REVISION-HEADER-PRESENT: PASS — §11.4.44 is satisfied across root=/mnt/DATA7TB/helix-work/wt-ctx-wp12 — 2323/2355 compliant, 32 exempt-no-H1, 0 generated-exempt; 0 missing, 0 offset, 0 refused-no-H1, 0 stale-exempt, 0 unreadable. Control needle: a pla
+PASS CM-DOC-REVISION-HEADER-PRESENT — §11.4.44 is satisfied across root=/mnt/DATA7TB/helix-work/wt-ctx-wp12 — 2323/2355 compliant, 32 exempt-no-H1, 0 generated-exempt; 0 missing, 0 offset, 0 refused-no-H1, 0 stale-exempt, 0 unreadable. Control needle: a plante
+rc=0
+== cm_readme_doc_entrypoint_complete
+ENTRY-ORPHAN	docs/qa/ctx_wp7/README.md
+ENTRY-VERDICT	FAIL	1	0
+CM-README-DOC-ENTRYPOINT-COMPLETE: FAIL — 1 orphan(s) exceed the accepted baseline 0: 1 - 0 = 1 NEW unreachable document(s). §11.4.212 requires a link path from 'README.md' to every in-scope doc
+rc=1
+== cm_readme_doc_link_freshness
+CM-README-DOC-LINK-FRESHNESS: OK doc=CONTINUATION path=docs/CONTINUATION.md revision=23 last_modified=2026-12-24T14:10:00Z
+CM-README-DOC-LINK-FRESHNESS: OK doc=codegraph/Status path=docs/codegraph/Status.md revision=5 last_modified=2026-12-05T08:53:42Z
+CM-README-DOC-LINK-FRESHNESS: OK doc=codegraph/Status_Summary path=docs/codegraph/Status_Summary.md revision=4 last_modified=2026-12-21T00:34:44Z
+CM-README-DOC-LINK-FRESHNESS: SUMMARY rows=7 fail=0
+CM-README-DOC-LINK-FRESHNESS: PASS — all 7 README doc-link row(s) match their document's own revision + last-modified (§11.4.57)
+CM-README-DOC-LINK-FRESHNESS: VERDICT: PASS
+rc=0
+== cm_readme_doc_link_rows_complete
+✅ PASS  C0 control needle: the auditor names exactly the omitted required row (CONTINUATION) and accepts the three present rows
+✅ PASS  C1 README.md carries an ordered doc-link section (lines 734..753)
+✅ PASS  C2 the section carries a table
+✅ PASS  C3 all 7 required document(s) have a row (5 base + every docs/**/Status.md and Status_Summary.md pair found in the tree)
+----------------------------------------------------------------------
+✅ CM-README-DOC-LINK-ROWS-COMPLETE: PASS — 7 required document(s) all have a row
+rc=0
+== cm_canonical_root_clarity
+✅ (b) CANONICAL-ROOT-PRESENT: all 3 canonical files present + non-empty under /mnt/DATA7TB/helix-work/wt-ctx-wp12
+✅ NEEDLE: instrument proven to see (Constitution.md=4 CLAUDE.md=4 AGENTS.md=8 ) and negative control = 0
+✅ (c) CANONICAL-ROOT-NOT-A-CONSUMER: 0 live inheritance pointers across the canonical files (fenced carriers correctly excluded)
+❌ (a) CONSUMER-POINTER-PRESENT: consumer CLAUDE.md missing or unreadable at /mnt/DATA7TB/helix-work/CLAUDE.md
+----------------------------------------------------------------------
+❌ CM-CANONICAL-ROOT-CLARITY: FAIL — see violations above [const-dir=/mnt/DATA7TB/helix-work/wt-ctx-wp12 consumer-root=/mnt/DATA7TB/helix-work]
+rc=1
