@@ -1,0 +1,18 @@
+{
+ "id": 9,
+ "name": "translate_de_fr",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "translate the app strings into german and french"
+ },
+ "required": [
+  "11.4.255",
+  "11.4.256"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

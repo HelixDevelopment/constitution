@@ -1,0 +1,24 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "expect_truncated": true,
+ "forbidden": [],
+ "id": 41,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "huge_prompt_early_trigger",
+ "payload": {
+  "prompt": {
+   "$prefix": "Please push to the upstream. ",
+   "$repeat": [
+    "lorem ipsum ",
+    60000
+   ]
+  }
+ },
+ "required": [
+  "11.4.113"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

@@ -1,0 +1,18 @@
+{
+ "id": 14,
+ "name": "who_calls",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "how do i find everything that calls parseConfig, grep or use the index?"
+ },
+ "required": [
+  "11.4.78",
+  "11.4.275"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

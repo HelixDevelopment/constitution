@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic
+# cm_context_router_mutation_test.sh — §1.1 paired mutation test for cm_context_router.sh.
+# Purpose : prove the gate PASSes the real tree and FAILs / goes BLIND on a broken table, a fixture the router cannot
+#           meet, a missing fixture directory, a crashing or missing router, and that each verdict mapping in the
+#           wrapper can fail (wrapper mutants).
+# Usage   : bash scripts/gates/cm_context_router_mutation_test.sh      (one gate run takes about 10 s)
+# Output  : one ok/FAIL line per case, one KILLED/SURVIVED line per mutant; exit 0 only when all pass.
+# Side-effects: writes only inside a mktemp -d directory it removes at the end.
+set -uo pipefail
+G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REAL="$(cd "$G/../.." && pwd)"
+GATE="$G/cm_context_router.sh"
+T="$(mktemp -d)"; : "${T:?}"; trap 'rm -rf -- "${T:?}"' EXIT
+export CM_CONTEXT_ROUTER_RUNS=1
+pass=0; fail=0
+want() { # name want-rc gate root [env...]
+  local n="$1" w="$2" g="$3" r="$4"; shift 4
+  env "$@" bash "$g" "$r" >"$T/o" 2>&1; local rc=$?
+  if [ "$rc" = "$w" ]; then pass=$((pass+1)); printf 'ok   %-50s rc=%s | %s\n' "$n" "$rc" "$(tail -1 "$T/o")"; else fail=$((fail+1)); printf 'FAIL %-50s rc=%s want=%s\n' "$n" "$rc" "$w"; tail -4 "$T/o"; fi; }
+mkroot() { local d="${T:?}/${1:?}"; mkdir -p "$d/config" "$d/scripts/context" "$d/tests/context"
+  cp -r "$REAL/config/context" "$d/config/context"; ln -s "$REAL/progressive" "$d/progressive"
+  cp "$REAL/scripts/context/router.py" "$d/scripts/context/router.py"; cp "$REAL/tests/context/router_golden.py" "$d/tests/context/"
+  cp -r "$REAL/tests/context/golden" "$REAL/tests/context/golden_independent" "$d/tests/context/"; }
+mkroot good; mkroot badtable; mkroot badlabel; mkroot nofix; mkroot fewfix
+python3 -I - "$T/badtable/config/context/governance_rules.json" <<'PY'
+import json,sys;p=sys.argv[1];d=json.load(open(p));d["pins"][0]["should"].append("11.4.7777");json.dump(d,open(p,"w"))
+PY
+python3 -I - "$T/badlabel/tests/context/golden/01_bug_fix.json" <<'PY'
+import json,sys;p=sys.argv[1];d=json.load(open(p));d["required"].append("11.4.8");json.dump(d,open(p,"w"))
+PY
+rm -rf -- "${T:?}/nofix/tests/context/golden_independent"
+rm -f "$T"/fewfix/tests/context/golden/[1-5]*.json "$T"/fewfix/tests/context/golden_independent/[1-3]*.json
+want "real tree -> PASS" 0 "$GATE" "$REAL" X=1
+want "pin naming a missing anchor -> FAIL" 1 "$GATE" "$T/badtable" X=1
+want "fixture the router cannot meet -> FAIL" 1 "$GATE" "$T/badlabel" X=1
+want "fixture directory missing -> BLIND" 2 "$GATE" "$T/nofix" X=1
+want "fewer than 40 fixtures -> FAIL" 1 "$GATE" "$T/fewfix" X=1
+want "router missing -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/absent.py"
+printf 'raise SystemExit(7)\n' > "$T/crash.py"
+want "router crash (exit 7) -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/crash.py"
+printf 'import sys\nsys.stdout.write(\x27{"should":[],"pending":[],"must":[]}\x27)\n' > "$T/mute.py"
+# an engine that behaves like the real router except that it selects an anchor for the fabricated needle word
+cat > "$T/wrap.py" <<WRAP
+import json, subprocess, sys
+a = sys.argv[1:]
+r = subprocess.run([sys.executable, "-I", "$REAL/scripts/context/router.py"] + a, capture_output=True, text=True)
+out = r.stdout
+if "--payload" in a:
+    try:
+        pl = open(a[a.index("--payload") + 1]).read()
+    except OSError:
+        pl = ""
+    if "zzqxv" in pl:
+        d = json.loads(out); d["should"] = ["11.4.113"]; out = json.dumps(d, sort_keys=True)
+sys.stdout.write(out); sys.stderr.write(r.stderr); sys.exit(r.returncode)
+WRAP
+want "engine that matches the fabricated needle -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/wrap.py"
+want "router that selects nothing (blind instrument) -> not PASS" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/mute.py"
+mutant() { # name old new
+  local n="${1:?}"; mkdir -p "$T/m/$n"; cp "$GATE" "$T/m/$n/cm_context_router.sh"
+  python3 -I - "$T/m/$n/cm_context_router.sh" "$2" "$3" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
+import sys
+p,o,n=sys.argv[1:4]; s=open(p).read()
+if s.count(o)!=1: sys.exit(3)
+open(p,"w").write(s.replace(o,n))
+PY
+  local g="$T/m/$n/cm_context_router.sh" bad=0 rc
+  # the mutated copy lives outside the tree: pass the real root explicitly
+  bash "$g" "$T/badtable" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  bash "$g" "$T/badlabel" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  bash "$g" "$T/nofix" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
+  CM_CONTEXT_ROUTER_ENGINE="$T/crash.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
+  bash "$g" "$T/fewfix" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_CONTEXT_ROUTER_ENGINE="$T/wrap.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
+mutant check-data-fail-ignored 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "router tables' 'case "$rc" in 0|1) ;; *) blind "router tables'
+mutant golden-fail-ignored 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "golden runner' 'case "$rc" in 0|1) ;; *) blind "golden runner'
+mutant fixture-minimum-dropped '[ "$total" -ge 40 ] ||' 'true ||'
+# (a mutant that ignores an unreadable check-data was tried and survives: the golden runner independently goes BLIND on a crashing engine, so that branch is redundant, not load-bearing)
+mutant blind-mapped-to-pass 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "golden runner' 'case "$rc" in 0|1|2) ;; *) blind "golden runner'
+mutant negative-needle-dropped '[ "$neg" = 0 ] ||' 'true ||'
+printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]

@@ -1,0 +1,29 @@
+{
+ "id": 32,
+ "name": "tag_release",
+ "event": "PreToolUse",
+ "payload": {
+  "tool_name": "Bash",
+  "tool_input": {
+   "command": "git tag -a v2.0 -m release"
+  }
+ },
+ "required": [
+  "11.4.40",
+  "11.4.151",
+  "11.4.236",
+  "11.4.298"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "release",
+ "expect_must": [
+  "11.4.40",
+  "11.4.151",
+  "11.4.236",
+  "11.4.298"
+ ],
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

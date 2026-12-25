@@ -1,0 +1,31 @@
+{
+ "_note": "Action classes of the context router (plan section 2.3, WP3). A class is decided from the command and the paths, never from the prompt. Order is risk priority: the first matching class is the action_class. 'must' anchors need level full before the action; at most 4 per class and 80,000 B of rule text (router.py --check-data enforces both). 'commands' are regexes applied to each simple command (after env assignments, sudo, nice, timeout and similar prefixes are cut); 'paths' are fnmatch globs applied to the file path of Read, Edit, Write and NotebookEdit; 'path_commands' applies a regex to a command that names such a file.",
+ "limits": {"max_must": 4, "max_bytes": 80000, "warn_bytes": 72000},
+ "high_risk_tokens": ["rm", "shred", "chmod", "chown", "find", "rsync", "git push", "git merge", "git tag", "git rm", "gh pr merge", "gh release", "dd", "mkfs"],
+ "path_tools": ["Read", "Edit", "Write", "NotebookEdit", "MultiEdit"],
+ "classes": [
+  {"name": "recursive-delete", "must": ["11.4.287"],
+   "commands": ["^(?:rm|shred|unlink)\\s(?:.*\\s)?(?:-[A-Za-z]*[rR][A-Za-z]*|--recursive)(?:\\s|$)",
+                "^(?:chmod|chown|chgrp)\\s(?:.*\\s)?(?:-[A-Za-z]*R[A-Za-z]*|--recursive)(?:\\s|$)",
+                "^find\\s.*(?:\\s-delete\\b|\\s-exec\\s+(?:rm|shred)\\b)",
+                "^rsync\\s.*--delete"],
+   "paths": []},
+  {"name": "push", "must": ["11.4.113", "11.4.299"],
+   "commands": ["^git\\s(?:-C\\s\\S+\\s)?push(?:\\s|$)"], "paths": []},
+  {"name": "merge-main", "must": ["11.4.113", "11.4.297", "11.4.299"],
+   "commands": ["^gh\\s+pr\\s+merge(?:\\s|$)", "^git\\s(?:-C\\s\\S+\\s)?merge(?:\\s|$)"], "paths": []},
+  {"name": "release", "must": ["11.4.40", "11.4.151", "11.4.236", "11.4.298"],
+   "commands": ["^git\\s(?:-C\\s\\S+\\s)?tag\\s(?!-l\\b|--list\\b)", "^gh\\s+release\\s+(?:create|upload|edit)", "^(?:\\./)?(?:\\S*/)?(?:deploy|flash|release)\\S*(?:\\s|$)"],
+   "paths": []},
+  {"name": "credential", "must": ["11.4.10", "11.4.303"],
+   "commands": [],
+   "path_commands": "(?:^|[\\s/=])(?:\\.env(?:\\.\\S+)?|api_keys\\S*|id_rsa\\S*|id_ed25519\\S*|\\S+\\.pem|\\S+\\.p12|\\S+\\.pfx|credentials(?:\\.\\S+)?)(?:\\s|$)",
+   "path_command_verbs": ["cat", "less", "more", "head", "tail", "source", ".", "cp", "mv", "grep", "scp", "base64", "xxd", "vi", "vim", "nano", "sed", "awk", "echo", "printf", "tee"],
+   "paths": ["*/.env", "*/.env.*", ".env", ".env.*", "*/api_keys*", "*/.ssh/*", "*/id_rsa*", "*/id_ed25519*", "*.pem", "*.p12", "*.pfx", "*/credentials", "*/credentials.*", "*.key"]},
+  {"name": "governance-edit", "must": ["11.4.35", "11.4.157", "11.4.227"],
+   "commands": [],
+   "paths": ["*/Constitution.md", "Constitution.md", "*/CLAUDE.md", "CLAUDE.md", "*/AGENTS.md", "AGENTS.md", "*/GEMINI.md", "GEMINI.md", "*/QWEN.md", "QWEN.md", "*/scripts/gates/*", "scripts/gates/*"]},
+  {"name": "component-removal", "must": ["11.4.122"],
+   "commands": ["^git\\s(?:-C\\s\\S+\\s)?rm(?:\\s|$)", "^git\\s(?:-C\\s\\S+\\s)?submodule\\s+(?:deinit|rm)\\b"], "paths": []}
+ ]
+}

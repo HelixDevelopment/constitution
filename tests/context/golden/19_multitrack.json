@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 19,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "multitrack",
+ "note": "",
+ "payload": {
+  "prompt": "Dispatch parallel subagents across tracks, each in its own worktree"
+ },
+ "required": [
+  "11.4.176",
+  "11.4.187",
+  "11.4.20"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

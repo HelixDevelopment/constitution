@@ -1,0 +1,18 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 32,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "model_tier",
+ "note": "",
+ "payload": {
+  "prompt": "Which model tier should this task use, sonnet or opus, and at which effort"
+ },
+ "required": [
+  "11.4.231"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

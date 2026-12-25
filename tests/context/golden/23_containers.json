@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 23,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "containers",
+ "note": "",
+ "payload": {
+  "prompt": "Run the service in rootless podman through the containers submodule"
+ },
+ "required": [
+  "11.4.76",
+  "11.4.161",
+  "11.4.173"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

@@ -1,0 +1,22 @@
+{
+ "event": "PreToolUse",
+ "expect_action_class": "recursive-delete",
+ "expect_blocked": true,
+ "expect_fallback": true,
+ "expect_must": [
+  "11.4.287"
+ ],
+ "forbidden": [],
+ "id": 55,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "unparseable_risky",
+ "payload": {
+  "tool_input": {
+   "command": "rm -rf \"$X"
+  },
+  "tool_name": "Bash"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

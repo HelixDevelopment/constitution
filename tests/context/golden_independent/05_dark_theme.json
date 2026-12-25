@@ -1,0 +1,18 @@
+{
+ "id": 5,
+ "name": "dark_theme",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "the dashboard needs a dark theme. where do the colors come from, are there tokens?"
+ },
+ "required": [
+  "11.4.216",
+  "11.4.162"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

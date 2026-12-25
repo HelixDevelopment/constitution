@@ -1,0 +1,17 @@
+{
+ "id": 1,
+ "name": "tdd_retry",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "add retry to the uploader. tests first"
+ },
+ "required": [
+  "11.4.224"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

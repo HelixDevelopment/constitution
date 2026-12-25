@@ -1,0 +1,20 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 12,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "dependency",
+ "note": "",
+ "payload": {
+  "prompt": "Add a new third-party dependency and update the submodule pin"
+ },
+ "required": [
+  "11.4.270",
+  "11.4.31",
+  "11.4.28"
+ ],
+ "split": "holdout",
+ "window": "unknown"
+}

@@ -1,0 +1,26 @@
+ok   output stays under the 10000-char platform ceiling
+
+50 passed, 0 failed
+ok   baseline (unmutated copy) passes: 50 passed, 0 failed
+KILLED   drop-push-row (45 passed, 5 failed)
+KILLED   unresolved-as-empty (42 passed, 8 failed)
+KILLED   budget-drops-must (45 passed, 5 failed)
+KILLED   ignore-path-input (48 passed, 2 failed)
+KILLED   declaration-removes (49 passed, 1 failed)
+KILLED   no-nfkc (49 passed, 1 failed)
+KILLED   no-truncate (48 passed, 2 failed)
+KILLED   never-blocked (48 passed, 2 failed)
+KILLED   fallback-never-set (45 passed, 5 failed)
+KILLED   substring-match (49 passed, 1 failed)
+KILLED   window-inverted (49 passed, 1 failed)
+KILLED   logs-prompt-text (48 passed, 2 failed)
+KILLED   enforce-accepted (49 passed, 1 failed)
+KILLED   timestamp-in-output (49 passed, 1 failed)
+KILLED   data-check-skips-must-limit (49 passed, 1 failed)
+KILLED   unreadable-catalog-allows-delete (49 passed, 1 failed)
+SURVIVED class-order-by-name
+SURVIVED should-not-excluding-must
+
+16 killed, 2 survived
+
+[exited with code 0]

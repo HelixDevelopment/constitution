@@ -1,0 +1,66 @@
+FAIL golden fixtures: zero missing labelled anchors, zero forbidden, expectations met, 3 identical runs (got '2' want '0')
+ok   at least 40 golden fixtures (59)
+ok   every trigger group has a fixture whose labelled anchors belong to it
+FAIL fallback tier unknown: exit 0 (got '2' want '0')
+FAIL fallback tier unknown: bounded and L1 included (got '' want 'True')
+FAIL fallback tier unknown: lists far fewer ids than the corpus (<=24 of 332) (got '' want 'True')
+FAIL fallback tier unknown: unresolved names the cause (got '' want 'True')
+FAIL fallback tier 200000: exit 0 (got '2' want '0')
+FAIL fallback tier 200000: bounded and L1 included (got '' want 'True')
+FAIL fallback tier 200000: lists far fewer ids than the corpus (<=24 of 332) (got '' want 'True')
+FAIL fallback tier 200000: unresolved names the cause (got '' want 'True')
+FAIL fallback tier 1000000: exit 0 (got '2' want '0')
+FAIL fallback tier 1000000: bounded and L1 included (got '' want 'True')
+FAIL fallback tier 1000000: lists far fewer ids than the corpus (<=24 of 332) (got '' want 'True')
+FAIL fallback tier 1000000: unresolved names the cause (got '' want 'True')
+FAIL push: class push (got '' want 'push')
+FAIL push: must is exactly 113 and 299 (got '' want '['11.4.113', '11.4.299']')
+FAIL push: not blocked by the router in shadow mode (got '' want 'False')
+FAIL unparseable risky command is blocked (got '' want 'True')
+FAIL unparseable risky command still names the delete class (got '' want '['11.4.287']')
+FAIL unparseable benign command is not blocked (got '' want 'False')
+FAIL unparseable benign command reports unresolved (got '' want 'True')
+ok   invalid payload json: exit 2
+FAIL invalid payload json: fail-closed output, fallback bounded (got '' want 'True')
+ok   unknown event: exit 2
+ok   missing payload file: exit 2
+ok   bad window value: exit 2 or unresolved window, never a crash
+ok   no catalog: exit 2
+FAIL no catalog: recursive delete is blocked (got '' want 'True')
+FAIL no catalog: git status is not blocked (got '' want 'False')
+FAIL no catalog: git status still flags the fallback (got '' want 'bounded')
+FAIL shadow: mode is shadow (got '' want 'shadow')
+tests/context/test_router.sh: line 89: ~/.cache/claude-tmp/tmp.FRy5trfcry/shadow.jsonl: No such file or directory
+FAIL shadow: one log record written (got '' want '1')
+grep: ~/.cache/claude-tmp/tmp.FRy5trfcry/shadow.jsonl: No such file or directory
+FAIL shadow: the log holds no prompt text (got '' want '0')
+ok   enforce mode is refused (exit 2)
+FAIL an unwritable shadow log never changes the result (exit 0) (got '2' want '0')
+FAIL declaration keeps 113 and 299 (never removes) (got '' want 'True')
+FAIL declaration adds the declared class and anchor (got '' want 'True')
+ok   same input, byte-identical output regardless of cwd
+FAIL --check-data passes on the real tables (got '2' want '0')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '~/.cache/claude-tmp/tmp.FRy5trfcry/r/config/context/action_classes.json'
+FAIL --check-data fails a class with 5 must ids (got '2' want '1')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '~/.cache/claude-tmp/tmp.FRy5trfcry/r/config/context/action_classes.json'
+FAIL --check-data fails a dangling must id (got '2' want '1')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '~/.cache/claude-tmp/tmp.FRy5trfcry/r/config/context/governance_rules.json'
+FAIL --check-data fails a dangling pin id (got '2' want '1')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '~/.cache/claude-tmp/tmp.FRy5trfcry/r/config/context/action_classes.json'
+FAIL --check-data fails a class over its byte limit (got '2' want '1')
+ok   --check-data: unreadable table is BLIND (2)
+FAIL needle (positive): a known trigger selects 11.4.113 (got '' want 'True')
+FAIL needle (negative): a fabricated word selects nothing (got '' want '0')
+python3: can't open file '/mnt/DATA7TB/helix-work/wt-ctx-wp3/scripts/context/router.py': [Errno 2] No such file or directory
+FAIL huge prompt: exit 0, truncated reported (got '2:' want '0:True')
+ok   output stays under the 10000-char platform ceiling
+
+11 passed, 38 failed
