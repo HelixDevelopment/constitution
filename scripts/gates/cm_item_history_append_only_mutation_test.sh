@@ -367,7 +367,12 @@ BASE = [  # id 5 is a gap: H9 fills it
 ]
 
 def con(p):
-    return sqlite3.connect(p)
+    # CON-PENDING-TRIAGE-B5: fixture databases are throwaway; a per-commit fsync cost 13x the whole setup on a rotating
+    # disk (measured 2.1 s -> 26.8 s for the H17 step alone). synchronous=OFF changes durability only, never the bytes
+    # or rows written, so every case sees the same database.
+    c = sqlite3.connect(p)
+    c.execute("pragma synchronous=off")
+    return c
 
 def x(p, sql, *a):
     c = con(p); c.execute(sql, a); c.commit(); c.close()
@@ -1080,7 +1085,7 @@ PY
                         want=1   # forge exactly what correct_evidence.go would have written had it accepted
                         python3 -I - "$d/$DB" "$HIDT" <<'PY' || envfail "ENGT forge"
 import sqlite3, sys
-c = sqlite3.connect(sys.argv[1]); hid = int(sys.argv[2])
+c = sqlite3.connect(sys.argv[1]); c.execute("pragma synchronous=off"); hid = int(sys.argv[2])
 c.execute("update item_history set evidence_path=? where id=?", ("docs/qa/second.txt", hid))
 c.execute("insert into item_history (atm_id, event_type, by, on_date, reason, evidence_path, occurred_at, occurred_at_source) values (?,?,?,date('now'),?,?,NULL,'UNKNOWN')",
           ("TBL-001", "Updated", "AI", 'evidence-corrected history_id=%d event=Fixed old="docs/qa/first.txt" reason=fixture' % hid, "docs/qa/second.txt"))
@@ -1121,7 +1126,7 @@ PY
         forge_corr() { # forge_corr <dir> <history id> : the exact rows correct_evidence.go would have written had it accepted
             python3 -I - "$1/$DB" "$2" <<'PY' || envfail "ENVSEAM forge"
 import sqlite3, sys
-c = sqlite3.connect(sys.argv[1]); hid = int(sys.argv[2])
+c = sqlite3.connect(sys.argv[1]); c.execute("pragma synchronous=off"); hid = int(sys.argv[2])
 c.execute("update item_history set evidence_path=? where id=?", ("docs/qa/second.txt", hid))
 c.execute("insert into item_history (atm_id, event_type, by, on_date, reason, evidence_path, occurred_at, occurred_at_source) values (?,?,?,date('now'),?,?,NULL,'UNKNOWN')",
           ("TBL-001", "Updated", "AI", 'evidence-corrected history_id=%d event=Fixed old="docs/qa/first.txt" reason=fixture' % hid, "docs/qa/second.txt"))
