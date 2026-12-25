@@ -1891,6 +1891,22 @@ main() {
     fi
   fi
 
+  # ─── consumer import form (context-efficiency WP12) ───────────────────────
+  # Read-only: a consumer on the thin import without registered hooks loses rules once the constitution's carriers are flipped.
+  # Runs after every update (also under --no-hook, and also when the constitution did not move: the answer depends on the consumer's
+  # own files). Output names the fix command; an unsafe consumer is a warning, never a failed update. Nothing is written.
+  if [ -n "$cdir" ] && [ "$cdir" != "$ROOT_ABS" ] && [ -f "$cdir/scripts/context/consumer_mode.sh" ] && [ "$DRY" = 0 ]; then
+    local _cm_out _cm_rc=0
+    # time-limited (HELIX_CTX_CHECK_TIMEOUT, default 60 s): a stalled read of a project file must not hold the update; cap ignores INT and
+    # TERM, so timeout also gets a KILL after 5 s
+    cap _cm_out bash -c 'if command -v timeout >/dev/null 2>&1; then timeout -k 5 "${HELIX_CTX_CHECK_TIMEOUT:-60}" bash "$1" check --root "$2" 2>&1; else bash "$1" check --root "$2" 2>&1; fi' _ "$cdir/scripts/context/consumer_mode.sh" "$ROOT_ABS" || _cm_rc=$?
+    case "$_cm_rc" in
+      0|3) say "  consumer import form: ${_cm_out%%$'\n'*}" ;;
+      124|137) warn "update.sh: consumer import form: the check timed out and was skipped (HELIX_CTX_CHECK_TIMEOUT)" ;;
+      *) warn "update.sh: consumer import form: ${_cm_out//$'\n'/ }" ;;
+    esac
+  fi
+
   # ─── cross-agent extension wiring (§11.4.228(D)) ──────────────────────────
   # post_update_hook.sh STEP 4g normally wires this, but that hook runs ONLY when
   # the constitution HEAD MOVED (the branch above) and never under --no-hook. So a

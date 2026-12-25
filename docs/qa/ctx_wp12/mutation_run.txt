@@ -1,0 +1,11 @@
+KILLED m1_thin_no_hooks_passes
+KILLED m2_optin_without_live_hook_check
+KILLED m2b_optin_evidence_not_checked
+KILLED m3_pin_to_missing_path
+KILLED m4_pin_without_heading
+KILLED m5_old_hs_has_inherit
+KILLED m6_setup_replaces_pin
+KILLED m7_installer_thin_only
+KILLED m8_update_wiring_removed
+RESULT: 9 killed, 0 survived, 0 bad
+exit=0

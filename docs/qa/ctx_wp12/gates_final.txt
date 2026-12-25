@@ -1,0 +1,30 @@
+HEAD db1164216, tree changes: 0
+== cm_full_suite_manifest_complete (run on the PR head itself, no work-tree difference)
+CM-FULL-SUITE-MANIFEST-COMPLETE: control needle seen (missing row, stale row, unaccepted excluded set, stale guide block, duplicated row)
+CM-FULL-SUITE-MANIFEST-COMPLETE: NOTE: 35 declared per-unit timer(s) in full_suite_unit_timeouts.tsv, maximum 14400 s (each only raises the default; a hung unit holds the run that long)
+CM-FULL-SUITE-MANIFEST-COMPLETE: PASS — /mnt/DATA7TB/helix-work/wt-ctx-wp12 (HEAD db1164216f9a): manifest matches the census (1680 census file(s))
+rc=0
+== cm_doc_revision_header_present
+CM-DOC-REVISION-HEADER-PRESENT: exemptions list=beside the engine (this gate repo's own); a consumer tree must pass --exemptions with ITS list — the inherited rows report STALE-EXEMPT, i.e. FAIL, never a false pass
+   engine counts: SUMMARY total=2355 compliant=2323 (ok=2276 annotated=24 date-only=23) missing=0 offset=0 refused-noh1=0 exempt-noh1=32 stale-exempt=0 unreadable=0 generated-exempt=0 created=0 normalised=0 corrupt-frontmatter=0 write-error=0
+✅ CM-DOC-REVISION-HEADER-PRESENT: PASS — §11.4.44 is satisfied across root=/mnt/DATA7TB/helix-work/wt-ctx-wp12 — 2323/2355 compliant, 32 exempt-no-H1, 0 generated-exempt; 0 missing, 0 offset, 0 refused-no-H1, 0 stale-exempt, 0 unreadable. Control needle: a pla
+PASS CM-DOC-REVISION-HEADER-PRESENT — §11.4.44 is satisfied across root=/mnt/DATA7TB/helix-work/wt-ctx-wp12 — 2323/2355 compliant, 32 exempt-no-H1, 0 generated-exempt; 0 missing, 0 offset, 0 refused-no-H1, 0 stale-exempt, 0 unreadable. Control needle: a plante
+rc=0
+== cm_readme_doc_entrypoint_complete
+ENTRY-ORPHAN	docs/qa/ctx_wp7/README.md
+ENTRY-VERDICT	FAIL	1	0
+CM-README-DOC-ENTRYPOINT-COMPLETE: FAIL — 1 orphan(s) exceed the accepted baseline 0: 1 - 0 = 1 NEW unreachable document(s). §11.4.212 requires a link path from 'README.md' to every in-scope doc
+rc=1
+== cm_readme_doc_link_freshness
+CM-README-DOC-LINK-FRESHNESS: OK doc=codegraph/Status_Summary path=docs/codegraph/Status_Summary.md revision=4 last_modified=2026-12-21T00:34:44Z
+CM-README-DOC-LINK-FRESHNESS: SUMMARY rows=7 fail=0
+CM-README-DOC-LINK-FRESHNESS: PASS — all 7 README doc-link row(s) match their document's own revision + last-modified (§11.4.57)
+CM-README-DOC-LINK-FRESHNESS: VERDICT: PASS
+rc=0
+== cm_readme_doc_link_rows_complete
+✅ PASS  C2 the section carries a table
+✅ PASS  C3 all 7 required document(s) have a row (5 base + every docs/**/Status.md and Status_Summary.md pair found in the tree)
+----------------------------------------------------------------------
+✅ CM-README-DOC-LINK-ROWS-COMPLETE: PASS — 7 required document(s) all have a row
+rc=0
+NOTE: cm_readme_doc_entrypoint_complete FAIL = docs/qa/ctx_wp7/README.md orphan, pre-existing on main (not touched by WP12); cm_canonical_root_clarity needs a consumer root outside this worktree and was not run here

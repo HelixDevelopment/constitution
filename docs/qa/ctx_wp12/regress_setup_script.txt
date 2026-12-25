@@ -1,0 +1,191 @@
+  ok   control needle: real codegraph is not on the restricted PATH
+  ok   control needle: real lumen is not on the restricted PATH
+  ok   control needle: git is on the restricted PATH
+t01 fresh project install
+  ok   t01 exit 0
+  ok   t01 verdict OK
+  ok   t01 submodule checked out
+  ok   t01 .gitmodules written
+  ok   t01 gitlink in the index
+  ok   t01 CLAUDE.md created
+  ok   t01 CLAUDE.md has the inheritance heading
+  ok   t01 AGENTS.md created
+  ok   t01 AGENTS.md has the inheritance heading
+  ok   t01 QWEN.md created
+  ok   t01 QWEN.md has the inheritance heading
+  ok   t01 GEMINI.md created
+  ok   t01 GEMINI.md has the inheritance heading
+  ok   t01 CLAUDE.md has the @import line
+  ok   t01 AGENTS.md has the pointer line
+  ok   t01 nested own-org a initialised
+  ok   t01 nested own-org b initialised
+  ok   t01 third-party nested NOT initialised
+  ok   t01 hook installer called once with --project-root
+  ok   t01 nothing committed (HEAD unchanged)
+  ok   t01 no push possible/needed: project has no remote
+t02 idempotent second run
+  ok   t02 first run ok
+  ok   t02 second run exit 0
+  ok   t02 project state unchanged by the second run
+  ok   t02 carrier bytes unchanged
+  ok   t02 second run reports unchanged
+t03 already installed and up to date: no update step
+  ok   t03 exit 0
+  ok   t03 update.sh not called
+  ok   t03 update_constitution.sh not called
+  ok   t03 says up to date
+t04 behind latest: update seam, variants (fixtures mirror the flags of the real scripts)
+  ok   t04 up_full exit 0
+  ok   t04 up_full checkout moved to the upstream tip
+  ok   t04 up_full reports the update
+  ok   t04 up_full used update.sh with the REAL flags
+  ok   t04 up_full did not need update_constitution.sh
+  ok   t04 up_full gitlink staged at the new tip
+  ok   t04 up_uc exit 0
+  ok   t04 up_uc checkout moved to the upstream tip
+  ok   t04 up_uc reports the update
+  ok   t04 up_uc fell back to update_constitution.sh with the EXPLICIT target
+  ok   t04 up_uc gitlink staged at the new tip
+  ok   t04 up_none exit 0
+  ok   t04 up_none checkout moved to the upstream tip
+  ok   t04 up_none reports the update
+  ok   t04 up_none used the built-in fast-forward (no script called)
+  ok   t04 up_none gitlink staged at the new tip
+  ok   t04 up_us exit 0
+  ok   t04 up_us checkout moved to the upstream tip
+  ok   t04 up_us reports the update
+  ok   t04 up_us used update.sh with the REAL flags
+  ok   t04 up_us gitlink staged at the new tip
+  ok   t04 update.sh exit 2 falls back to update_constitution.sh
+  ok   t04 old-interface update.sh: not called with --root
+  ok   t04 old-interface update.sh: fallback used
+  ok   t04 old-interface update.sh: exit 0
+  ok   t04 --force-update calls update.sh
+  ok   t04 failed update: exit 3
+  ok   t04 failed update: no indexing
+t05 only parent files that exist are linked
+  ok   t05 exit 0
+  ok   t05 CLAUDE.md created
+  ok   t05 QWEN.md created
+  ok   t05 GEMINI.md NOT created (no parent in the constitution)
+t06 existing carrier without inheritance: block at the TOP, content kept byte for byte
+  ok   t06 exit 0
+  ok   t06 CLAUDE.md first line is the block marker
+  ok   t06 CLAUDE.md original content intact below the block
+  ok   t06 AGENTS.md (CRLF) original content intact below the block
+  ok   t06 empty QWEN.md got the block
+  ok   t06 content before the block does not exist (block is the first line)
+t07 existing inheritance (the installer's block WITH its resolving pointer, a resolving @pointer): file untouched; a bare heading is not inheritance
+  ok   t07 exit 0
+  ok   t07 the @pointer file and the installer-block file are byte-identical
+  ok   t07 a heading-only file got the block
+  ok   t07 a free-text file got the block
+  ok   t07 their original text is kept
+  ok   t07 a bare mention does not count: block added
+t08 not a git repository
+  ok   t08 refused with exit 3
+  ok   t08 nothing changed
+  ok   t08 message names --init-git
+  ok   t08 --init-git: exit 0
+  ok   t08 --init-git: repository created
+  ok   t08 --init-git: submodule added
+t09 curl-pipe style from a subdirectory; --dir
+  ok   t09 exit 0 from a subdirectory
+  ok   t09 installed at the git root, not the subdirectory
+  ok   t09 no stray files in the subdirectory
+  ok   t09 --dir works from elsewhere (file form)
+  ok   t09 --dir target installed
+t10 truncated download executes nothing
+  ok   t10 87 cut points: project never changed
+  ok   t10 enough cut points exercised (87)
+  ok   t10 a cut to the middle of the dispatch fails to parse (control: the cut script is invalid)
+  ok   t10 control: the whole script does change the project
+t11 codegraph (through the writer entry) / lumen
+  ok   t11 tools absent: exit 0
+  ok   t11 absent codegraph skipped with a message
+  ok   t11 absent lumen skipped with a message
+  ok   t11 no indexing calls recorded
+  ok   t11 present: exit 0
+  ok   t11 call order: usage probe, then the WRITER ENTRY (init), then lumen; no stock codegraph call
+  ok   t11 stock codegraph (init/sync .) is never run by setup
+  ok   t11 run in the project root
+  ok   t11 second run: sync because .codegraph exists
+  ok   t11 failing writer: still exit 0
+  ok   t11 failure reported as a warning
+  ok   t11 failing writer: lumen still ran
+  ok   t11 verdict shows the warning
+  ok   t11 failing lumen: exit 0
+  ok   t11 lumen failure reported
+  ok   t11 --no-index: no calls
+  ok   t11 no writer entry: exit 0
+  ok   t11 no writer entry: stock codegraph not run
+  ok   t11 no writer entry: said why
+t12 verification failure: no indexing
+  ok   t12 exit 5
+  ok   t12 verdict FAILED
+  ok   t12 codegraph not called
+  ok   t12 lumen not called
+  ok   t12 says why indexing was skipped
+  ok   t12 no unqualified 'installed hooks match' line
+  ok   t12 the check-only line says what it does and does not prove
+t13 dry-run changes nothing
+  ok   t13 fresh: exit 0
+  ok   t13 fresh: project state unchanged
+  ok   t13 fresh: git dir unchanged (no .gitmodules/modules)
+  ok   t13 installed: exit 0
+  ok   t13 installed: project state unchanged (carrier would be amended, is not)
+  ok   t13 installed: no update script called
+  ok   t13 no indexing
+  ok   t13 output says DRY RUN
+t14 no secrets printed
+  ok   t14 env secrets not printed
+  ok   t14 password URL refused (exit 2)
+  ok   t14 URL password not printed
+  ok   t14 query token not printed
+  FAIL t14 the script never reads or echoes credential variables
+t15 determinism: three identical runs
+  ok   t15 run 1 output identical to run 1 (normalised)
+  ok   t15 run 2 output identical to run 1 (normalised)
+  ok   t15 run 3 output identical to run 1 (normalised)
+t16 mirror fallback and offline
+  ok   t16 second URL used: exit 0
+  ok   t16 unreachable first URL reported
+  ok   t16 installed from the second URL
+  ok   t16 no URL answers: exit 1
+  ok   t16 nothing created
+  ok   t16 offline + installed: exit 0 (verify only)
+  ok   t16 offline is reported
+  ok   t16 offline: no update attempted
+t17 refuses to run inside the constitution repository itself
+  ok   t17 exit 3
+  ok   t17 nothing changed
+t18 mode selection
+  ok   t18 legacy --help documents both modes
+  ok   t18 --bootstrap --help prints the bootstrap help
+  ok   t18 hook mode: unknown flag exit 2 (legacy behaviour kept)
+  ok   t18 bootstrap: unknown flag exit 2
+  ok   t18 a downloaded copy defaults to bootstrap mode
+  ok   t18 --version belongs to bootstrap only
+  ok   t18 hs_main without the sentinel returns 64 and does nothing
+t19 constitution already installed at the legacy path
+  ok   t19 exit 0
+  ok   t19 no duplicate submodules/constitution created
+  ok   t19 carriers point at constitution/
+t20 install.sh forwarder
+  ok   t20 local forward: exit 0
+  ok   t20 forwarded to setup.sh bootstrap help
+  ok   t20 local forward installs
+  ok   t20 forwarded run installed the submodule
+  ok   t20 piped: exit 0
+  ok   t20 piped: installed
+  ok   t20 truncated download: exit 67
+  ok   t20 truncated download: nothing ran
+  ok   t20 missing download: exit 67
+  ok   t20 truncated install.sh never changes the project
+  ok   t20 install.sh is executable in git
+t21 mirror table equals the installer's table
+  ok   t21 names, https and ssh URLs identical
+  ok   t21 table not empty
+t22 against the REAL constitution scripts (hooks installer, helix-deps scaffold)
+NOTE: stopped by me at t22 after >13 min (t22 hung/slow; baseline not compared)
+NOTE: t14 FAIL is pre-existing (TOKEN_EFFICIENCY matches the grep on HEAD setup.sh too); 166 ok before stop

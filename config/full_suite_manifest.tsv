@@ -1084,6 +1084,14 @@ tests/constitution_cmd/test_install_cli_agent_plugins_ownership.sh	sh	entry	defa
 tests/constitution_cmd/test_register.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd.sh	sh	entry	default	bash	-	auto
 tests/constitution_cmd/test_wiring_cmd_mutations.sh	sh	entry	heavy	bash	-	auto
+tests/context/fixtures/consumer_mutants.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/fixtures/consumer_mutants_rows.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/test_consumer_mode.sh	sh	entry	default	bash	-	auto
+tests/context/test_consumer_mode_safety.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_consumer_hook_step.sh	sh	entry	default	bash	-	auto
+tests/context/test_consumer_mode_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_consumer_setup_bytes.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_consumer_update_wiring.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_core_layer.sh	sh	entry	default	bash	-	auto

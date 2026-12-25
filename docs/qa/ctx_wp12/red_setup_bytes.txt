@@ -1,0 +1,25 @@
+== setup, layout: sub
+  ok   sub setup exit 0 (pin outside the block)
+  FAIL sub pin outside the block: CLAUDE.md bytes identical after setup (expected [5de71e71dd48f8b930eaedfa1ca2f4845d47c292ff7667924963d4d3a01810fb] got [727e5e97ea3b3e0b4e35119e1ee308a3409272955ef335c9be990c909d515537])
+  FAIL sub pin outside the block reported as changed
+  FAIL sub no thin import was added (expected [0] got [1])
+  ok   sub setup exit 0 (pin inside the block)
+  FAIL sub pin inside the block: CLAUDE.md bytes identical after setup (expected [95b35836ccccb191697158349a5fbf26c693db3f0c4d17a9a9862b42418d30e3] got [d86fa1af8a82283655dbd653eeb9784681674e5af7e7726e6d14543532717e8b])
+  FAIL sub the full import is still there (expected [1] got [0])
+  ok   sub a second run changes nothing
+  ok   sub control: a thin-import consumer stays unchanged
+  ok   sub control: a foreign full-text import is not an inheritance (setup writes its block)
+  ok   sub control: a dangling pin is not an inheritance
+== setup, layout: legacy
+  ok   legacy setup exit 0 (pin outside the block)
+  FAIL legacy pin outside the block: CLAUDE.md bytes identical after setup (expected [23fc3174c673a34173dca181a5c36415222bf3ece6b462a3783dd483c787849b] got [7e2df88196ef2ab8d3759ed6baad68c08bf796886f3ead1a3699ca38139a344f])
+  FAIL legacy pin outside the block reported as changed
+  FAIL legacy no thin import was added (expected [0] got [1])
+  ok   legacy setup exit 0 (pin inside the block)
+  FAIL legacy pin inside the block: CLAUDE.md bytes identical after setup (expected [bd6da91bdd3cd281b12533550fb7634be7bb3e8fdd3dbb65f23430172eb76bb7] got [9e1ef24b8312de094f2c59785ebf4bc45604d3a26eb995459b28defd2ab89782])
+  FAIL legacy the full import is still there (expected [1] got [0])
+  ok   legacy a second run changes nothing
+  ok   legacy control: a thin-import consumer stays unchanged
+  ok   legacy control: a foreign full-text import is not an inheritance (setup writes its block)
+  ok   legacy control: a dangling pin is not an inheritance
+consumer-setup-bytes: PASS 12 FAIL 10
