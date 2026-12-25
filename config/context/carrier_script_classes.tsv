@@ -1,6 +1,6 @@
-# config/context/carrier_script_classes.tsv — classification of every tracked file under scripts/ that names a
-# governance carrier (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md) by literal name (context-efficiency WP5a follow-up
-# FU-WP5A-F7; it unblocks WP5b, thin carriers next to full ones). DATA per §11.4.35.
+# config/context/carrier_script_classes.tsv — classification of every tracked file under scripts/, tests/, skills/,
+# plugins/, .pi/ and templates/ that names a governance carrier (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md) by literal name, or
+# reads carriers through a carrier list (context-efficiency WP5a follow-up FU-WP5A-F7; it unblocks WP5b). DATA per §11.4.35.
 # Checked by scripts/gates/cm_carrier_script_classes.sh (CM-CARRIER-SCRIPT-CLASSES). TAB-separated; `#` comments.
 # Columns: path  class  target  wp5b  line  reason
 #   class   closed set, one per file, the strongest use wins (generator > writes-carrier > reads-carrier-text >
@@ -23,9 +23,25 @@
 #   line    a line of the file (1-based) that names a carrier; checked. For a code class it is the first line
 #           that is not a comment, if the file has one.
 #   reason  one line of evidence
-# Scope: scripts/ only. Not covered (see docs/scripts/cm_carrier_script_classes.md): tests/, skills/, plugins/,
-# .pi/, templates/ and scripts that reach a carrier only through a config list or carrier_body without naming it.
+# Scope: the census is tracked files under scripts tests skills plugins .pi templates that name a carrier by literal name or
+# mention carrier_forms, anchor_block_carriers, canonical_mirror_lockstep, carriers/full, carrier_body or agent_carriers. Not
+# covered (docs/scripts/cm_carrier_script_classes.md): callers of an already-classified library (for example the propagation engine)
+# and other config lists that do not enumerate carriers; the library row stands for them.
 # path	class	target	wp5b	line	reason
+.pi/extensions/pi-constitution.ts	reads-carrier-text	canonical-root	adapt	34	reads the text of the governance carriers of the Constitution submodule it is bound to (readFileSafe, then a mandate-section search); with thin carriers the searched sections can be absent
+plugins/pi-constitution/INSTALL.md	only-names-path	none	none	203	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/README.md	only-names-path	none	none	5	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/SPEC.md	only-names-path	none	none	222	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/TROUBLESHOOTING.md	only-names-path	none	none	117	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/USAGE.md	only-names-path	none	none	38	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/detect.test.mjs	test-fixture	fixture	none	143	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/detect_mutation.test.mjs	test-fixture	fixture	none	84	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/pi-constitution.ts	reads-carrier-text	canonical-root	adapt	34	reads the text of the governance carriers of the Constitution submodule it is bound to (readFileSafe, then a mandate-section search); with thin carriers the searched sections can be absent
+plugins/pi-constitution/plugin.json	only-names-path	none	none	10	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/root_resolution.test.mjs	test-fixture	fixture	none	115	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/root_resolution_differential.test.mjs	test-fixture	fixture	none	335	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/root_resolution_oracle.mjs	test-fixture	fixture	none	29	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/root_resolution_table.mjs	test-fixture	fixture	none	22	builds its own triad files in a temp project; independent of the real root carriers
 scripts/agent_extensions/platforms.tsv	only-names-path	none	none	36	data file naming carrier filenames; no executing consumer reads carrier text
 scripts/amendment_log/status_summary_archive.py	writes-carrier	canonical-root	adapt	6	rewrites carrier text in place
 scripts/amendment_log/tests/test_status_summary_archive.sh	reads-carrier-text	canonical-root	adapt	241	reads the root carrier text (body of the real file)
@@ -65,12 +81,14 @@ scripts/fastcycle/tests/test_io_trace_red.sh	only-names-path	canonical-root	none
 scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh	reads-carrier-text	canonical-root	adapt	219	copies or reads the real root carriers into a sandbox that a gate then reads
 scripts/fastcycle/verify/plan_struct_check.py	only-names-path	none	none	1073	prose or comment only
 scripts/gates/binding_docs_registry.tsv	only-names-path	none	none	10	data file naming carrier filenames; no executing consumer reads carrier text
+scripts/gates/cm_anchor_block_integrity.sh	reads-carrier-text	canonical-root	adapted-wp5a	113	reads carriers through carrier_body (WP5a) and the registry config/anchor_block_carriers.tsv, naming no carrier in code
 scripts/gates/cm_anchor_block_integrity_mutation_test.sh	test-fixture	fixture	none	96	builds its own sandbox carriers; independent of the root carriers
 scripts/gates/cm_canonical_mirror_body_lockstep.sh	reads-carrier-text	canonical-root	adapted-wp5a	186	reads each carrier through carrier_body (WP5a), at the file that holds its full text
 scripts/gates/cm_canonical_mirror_body_lockstep_mutation_test.sh	reads-carrier-text	canonical-root	adapt	75	copies or reads the real root carriers into a sandbox that a gate then reads
 scripts/gates/cm_canonical_root_clarity.sh	reads-carrier-text	canonical-root	adapt	245	reads the root carrier text (body of the real file)
 scripts/gates/cm_canonical_root_clarity_mutation_test.sh	test-fixture	fixture	none	93	builds its own sandbox carriers; independent of the root carriers
-scripts/gates/cm_carrier_script_classes_mutation_test.sh	test-fixture	fixture	none	33	builds its own sandbox tree whose scripts name carriers
+scripts/gates/cm_carrier_script_classes.sh	only-names-path	none	none	49	this gate: names the carrier-reader config files and carrier_body in a pattern and a needle; reads no carrier text
+scripts/gates/cm_carrier_script_classes_mutation_test.sh	test-fixture	fixture	none	35	builds its own sandbox tree whose scripts name carriers
 scripts/gates/cm_covenant_114_162_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
 scripts/gates/cm_covenant_114_167_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
 scripts/gates/cm_covenant_114_176_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
@@ -238,6 +256,7 @@ scripts/gates/lib/covenant_propagation_engine.sh	reads-carrier-text	canonical-ro
 scripts/gates/lib/covenant_propagation_mutation_engine.sh	test-fixture	fixture	none	157	builds its own sandbox carriers; independent of the root carriers
 scripts/gates/lib/pointer_carrier.sh	reads-carrier-text	consumer	none	91	reads a consumer project carrier (migration/audit tooling); not the canonical root
 scripts/gates/print_compact_excerpts.sh	writes-carrier	canonical-root	adapt	43	rewrites carrier text in place
+scripts/gates/prove_thin_carrier_matrix.sh	test-fixture	fixture	none	45	builds scratch trees with thin carriers and runs gates there; never reads the real root carriers as input
 scripts/gates/test_289_clause_d_not_overbroad.sh	reads-carrier-text	canonical-root	adapt	17	reads the root carrier text (body of the real file)
 scripts/gates/test_carrier_body.sh	test-fixture	fixture	none	41	builds its own sandbox carriers; independent of the root carriers
 scripts/gates/upstream_fork_transitions.tsv	only-names-path	none	none	37	data file naming carrier filenames; no executing consumer reads carrier text
@@ -252,3 +271,65 @@ scripts/testing/doc_revision_bump.sh	only-names-path	none	none	63	carrier names 
 scripts/testing/tests/fixtures/kimi_matrix/real_wire_completed_turn_r3c1.jsonl	test-fixture	fixture	none	4	shipped fixture data; consumed only by a test that builds its own expectations
 scripts/token_efficiency/context_compactor.sh	only-names-path	none	none	63	prose or comment only
 scripts/workable-items/cmd/workable-items/testdata/fx_shape1_bjsource.md	test-fixture	fixture	none	34	shipped fixture data; consumed only by a test that builds its own expectations
+skills/media-validator/register.sh	only-names-path	none	none	7	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+skills/session-sync/SKILL.md	only-names-path	none	none	109	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+skills/session-sync/session-sync.sh	writes-carrier	consumer	none	337	rsyncs the user provider-directory CLAUDE.md (a per-user file, not a repository carrier) between machines
+templates/AGENTS.project.md.template	only-names-path	consumer	none	1	template that a consumer project renders into its own carrier; a script reads it as data, not as carrier text
+templates/CLAUDE.project.md.template	only-names-path	consumer	none	1	template that a consumer project renders into its own carrier; a script reads it as data, not as carrier text
+tests/challenges/banks/constitution-hub.bank.json	only-names-path	canonical-root	none	100	tests that the root carrier files exist (os.Stat, file count); no carrier text is read
+tests/challenges/harness/main.go	only-names-path	canonical-root	none	204	tests that the root carrier files exist (os.Stat, file count); no carrier text is read
+tests/context/test_session_usage.sh	test-fixture	fixture	none	77	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/lib.sh	test-fixture	fixture	none	28	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/repo_guard.sh	reads-carrier-text	canonical-root	adapt	35	reads the real root carrier text (hash of the managed-block region, or grep and cp of the real file)
+tests/decisions/test_chaos_stress.sh	test-fixture	fixture	none	12	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_core.sh	test-fixture	fixture	none	43	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round10.sh	test-fixture	fixture	none	34	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round11.sh	test-fixture	fixture	none	28	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round2.sh	test-fixture	fixture	none	29	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round3.sh	test-fixture	fixture	none	78	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round4.sh	test-fixture	fixture	none	38	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round5.sh	test-fixture	fixture	none	69	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round6.sh	test-fixture	fixture	none	63	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round9.sh	test-fixture	fixture	none	27	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/deps/test_pdftotext_setup_dependency.sh	test-fixture	fixture	none	89	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/docs/test_no_dead_methodology_link.sh	test-fixture	fixture	none	52	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/extensions/test_install_agent_extensions.sh	test-fixture	fixture	none	392	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/extensions/test_link_authority.sh	test-fixture	fixture	none	203	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/mutants_setup_script.sh	test-fixture	fixture	none	68	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_agent.sh	test-fixture	fixture	none	66	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_chaos.sh	test-fixture	fixture	none	31	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_determinism.sh	test-fixture	fixture	none	24	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_e2e.sh	test-fixture	fixture	none	30	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_e2e_mutations.sh	test-fixture	fixture	none	112	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_integration.sh	test-fixture	fixture	none	23	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_security.sh	test-fixture	fixture	none	57	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_setup_script.sh	test-fixture	fixture	none	154	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_stress_perf.sh	test-fixture	fixture	none	50	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/jev/test_anchor_renumber_integrity.sh	reads-carrier-text	canonical-root	adapt	109	reads the real root carrier text (hash of the managed-block region, or grep and cp of the real file)
+tests/jev_live/lib.sh	test-fixture	fixture	none	36	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/layout/lib_layout_harness.sh	reads-carrier-text	canonical-root	adapt	77	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_canonical_root_layout.sh	test-fixture	fixture	none	18	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/layout/test_constitution_layout_lib.sh	test-fixture	fixture	none	40	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/layout/test_fastcycle_layout.sh	test-fixture	fixture	none	26	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/layout/test_layout_mutations.sh	reads-carrier-text	canonical-root	adapt	63	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round4_hardening.sh	reads-carrier-text	canonical-root	adapt	215	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round7_ambient.sh	reads-carrier-text	canonical-root	adapt	139	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round8_git_env.sh	reads-carrier-text	canonical-root	adapt	170	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_templates_layout.sh	test-fixture	fixture	none	13	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/lib.sh	test-fixture	fixture	none	101	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_attacks.sh	test-fixture	fixture	none	46	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_cli.sh	test-fixture	fixture	none	33	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_integration.sh	test-fixture	fixture	none	24	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_mutations.sh	test-fixture	fixture	none	70	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_unit.sh	test-fixture	fixture	none	99	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/prompts/allowlist_bypass_forms.py	test-fixture	fixture	none	56	string constants of attack forms fed to a guard under test; nothing is read from a carrier
+tests/prompts/test_setup_prompt_behaviour.sh	test-fixture	fixture	none	143	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/prompts/test_setup_prompt_round3.sh	test-fixture	fixture	none	188	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/prompts/test_setup_prompt_round4.sh	test-fixture	fixture	none	277	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/prompts/test_setup_prompt_round5_stops.sh	test-fixture	fixture	none	72	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/prompts/test_setup_prompt_round7.sh	test-fixture	fixture	none	109	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/stress/test_stress_mutations.sh	test-fixture	fixture	none	113	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/sync/test_full_automation.sh	reads-carrier-text	canonical-root	adapt	89	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/test_no_head_red_builder.sh	test-fixture	fixture	none	209	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/testing/test_doc_revision_bump.sh	test-fixture	fixture	none	178	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/testing/test_sync_governance_twins.sh	test-fixture	fixture	none	95	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers

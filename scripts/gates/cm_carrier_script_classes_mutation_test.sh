@@ -4,7 +4,9 @@
 # Purpose : the §1.1 paired mutation test for scripts/gates/cm_carrier_script_classes.sh. It builds a small
 #           git work tree whose scripts name a carrier, runs the gate on a correct classification
 #           (golden-good, must PASS), on a correct one that holds a carrier-naming decoy
-#           (golden-FALSE, must PASS), and on twelve mutations (each must FAIL or go BLIND as stated).
+#           (golden-FALSE, must PASS), and on sixteen mutations (each must FAIL or go BLIND as stated).
+#           The census covers scripts tests skills plugins .pi templates and files that reach a carrier
+#           only through a carrier list (carrier_forms, anchor_block_carriers, ...); docs/ is outside it.
 # Usage   : bash scripts/gates/cm_carrier_script_classes_mutation_test.sh
 # Inputs  : none (builds its own tree under mktemp; HOME is not touched).
 # Outputs : one line per case, then a summary.
@@ -25,7 +27,7 @@ ok() { PASS=$((PASS+1)); echo "ok   $*"; }
 bad() { FAILN=$((FAILN+1)); echo "FAIL $*"; }
 HDR='# header
 # path	class	target	wp5b	line	reason'
-# build <dir>: a tree with four scripts and a correct classification.
+# build <dir>: a tree with seven files in three census directories and a correct classification.
 build() {
   local d="$1"
   mkdir -p "$d/scripts/gates/lib" "$d/config/context"
@@ -34,12 +36,20 @@ build() {
   printf '#!/bin/sh\n# reads\ncat CLAUDE.md\n' > "$d/scripts/reader.sh"
   printf '#!/bin/sh\n# only a comment about AGENTS.md\necho hi\n' > "$d/scripts/namer.sh"
   printf '#!/bin/sh\n. lib/carrier_body.sh\ncarrier_body . GEMINI.md\n' > "$d/scripts/viabody.sh"
+  mkdir -p "$d/tests" "$d/skills/s" "$d/docs"
+  printf '#!/bin/sh\n# fixture\nprintf x > "$P/CLAUDE.md"\n' > "$d/tests/fixt.sh"
+  printf '#!/bin/sh\n# reads the registry only\nawk 1 config/anchor_block_carriers.tsv\n' > "$d/scripts/cfgonly.sh"
+  printf 'the skill mentions AGENTS.md in prose\n' > "$d/skills/s/SKILL.md"
+  printf 'docs outside the census name CLAUDE.md\n' > "$d/docs/note.md"
   printf '%s\n' "$HDR" > "$d/config/context/carrier_script_classes.tsv"
   {
     printf 'scripts/gates/lib/carrier_body.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t2\thelper\n'
     printf 'scripts/reader.sh\treads-carrier-text\tcanonical-root\tadapt\t3\tcats it\n'
     printf 'scripts/namer.sh\tonly-names-path\tnone\tnone\t2\tcomment\n'
     printf 'scripts/viabody.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t3\tvia helper\n'
+    printf 'tests/fixt.sh\ttest-fixture\tfixture\tnone\t3\town fixture\n'
+    printf 'scripts/cfgonly.sh\treads-carrier-text\tcanonical-root\tadapt\t3\treads through the registry\n'
+    printf 'skills/s/SKILL.md\tonly-names-path\tnone\tnone\t1\tprose\n'
   } >> "$d/config/context/carrier_script_classes.tsv"
   git -C "$d" add -A >/dev/null 2>&1; git -C "$d" -c user.email=t@t -c user.name=t commit -qm x >/dev/null 2>&1
 }
@@ -68,7 +78,12 @@ build "$W/m7"; printf '#!/bin/sh\n# x\ncp CLAUDE.md /tmp/y\n' > "$W/m7/scripts/n
 build "$W/m8"; printf 'scripts/namer.sh\tonly-names-path\tnone\tnone\t2\tdup\n' >> "$(T "$W/m8")"; commit "$W/m8"; chk "M8 duplicate row" 1 "$W/m8" "duplicate row"
 build "$W/m9"; rm "$(T "$W/m9")"; chk "M9 data file absent is BLIND" 2 "$W/m9" "BLIND"
 mkdir -p "$W/m10/scripts" "$W/m10/config/context"; printf '%s\n' "$HDR" > "$W/m10/config/context/carrier_script_classes.tsv"; chk "M10 not a git work tree is BLIND" 2 "$W/m10" "BLIND"
-build "$W/m11"; git -C "$W/m11" rm -qf scripts/namer.sh scripts/reader.sh scripts/viabody.sh >/dev/null 2>&1; printf '%s\n' "$HDR" > "$(T "$W/m11")"; sed -i 's/CLAUDE.md/the carrier/' "$W/m11/scripts/gates/lib/carrier_body.sh"; commit "$W/m11"; chk "M11 census blind (needle file no longer names a carrier)" 2 "$W/m11" "BLIND"
+build "$W/m11"; git -C "$W/m11" rm -qf scripts/namer.sh scripts/reader.sh scripts/viabody.sh >/dev/null 2>&1; printf '%s\n' "$HDR" > "$(T "$W/m11")"; printf '#!/bin/sh\necho nothing\n' > "$W/m11/scripts/gates/lib/carrier_body.sh"; commit "$W/m11"; chk "M11 census blind (needle file no longer names a carrier)" 2 "$W/m11" "BLIND"
 build "$W/m12"; sed -i 's#^scripts/namer.sh\(.*\)$#scripts/namer.sh\1\textra#' "$(T "$W/m12")"; commit "$W/m12"; chk "M12 seven fields" 1 "$W/m12" "six non-empty fields"
+build "$W/m13"; sed -i '/^tests\/fixt.sh/d' "$(T "$W/m13")"; commit "$W/m13"; chk "M13 a tests/ file naming a carrier has no row" 1 "$W/m13" "no row for tests/fixt.sh"
+build "$W/m14"; sed -i '/^scripts\/cfgonly.sh/d' "$(T "$W/m14")"; commit "$W/m14"; chk "M14 a reader that names no carrier but its list has no row" 1 "$W/m14" "no row for scripts/cfgonly.sh"
+build "$W/m15"; sed -i 's#^\(scripts/cfgonly.sh\t[^\t]*\t[^\t]*\t[^\t]*\t\)3#\11#' "$(T "$W/m15")"; commit "$W/m15"; chk "M15 evidence line of a list reader names neither" 1 "$W/m15" "does not name a carrier or a carrier list"
+build "$W/m16"; printf '#!/bin/sh\n# x\ncp CLAUDE.md /tmp/y\n' > "$W/m16/tests/fixt.sh"; sed -i 's#^tests/fixt.sh.*#tests/fixt.sh\tonly-names-path\tnone\tnone\t3\tlooks harmless#' "$(T "$W/m16")"; commit "$W/m16"; chk "M16 tests/ file called only-names-path that copies a carrier" 1 "$W/m16" "reads a carrier"
+# a docs/ file is outside the census: build() already holds docs/note.md without a row and G1 passes (golden-FALSE).
 echo "cases passed: $PASS, failed: $FAILN"
 [ "$FAILN" -eq 0 ]

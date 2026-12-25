@@ -1,3 +1,5 @@
+.pi/extensions/pi-constitution.ts	reads-carrier-text	canonical-root	adapt	34	reads the text of the governance carriers of the Constitution submodule it is bound to (readFileSafe, then a mandate-section search); with thin carriers the searched sections can be absent
+plugins/pi-constitution/pi-constitution.ts	reads-carrier-text	canonical-root	adapt	34	reads the text of the governance carriers of the Constitution submodule it is bound to (readFileSafe, then a mandate-section search); with thin carriers the searched sections can be absent
 scripts/amendment_log/status_summary_archive.py	writes-carrier	canonical-root	adapt	6	rewrites carrier text in place
 scripts/amendment_log/tests/test_status_summary_archive.sh	reads-carrier-text	canonical-root	adapt	241	reads the root carrier text (body of the real file)
 scripts/anchors/tests/test_translation_anchor_citations.py	reads-carrier-text	canonical-root	adapt	33	reads the root carrier text (body of the real file)
@@ -23,3 +25,11 @@ scripts/gates/covenant_propagation_engine_compact_mutation_test.sh	reads-carrier
 scripts/gates/covenant_reviewed_digests_mutation_test.sh	reads-carrier-text	canonical-root	adapt	89	copies or reads the real root carriers into a sandbox that a gate then reads
 scripts/gates/print_compact_excerpts.sh	writes-carrier	canonical-root	adapt	43	rewrites carrier text in place
 scripts/gates/test_289_clause_d_not_overbroad.sh	reads-carrier-text	canonical-root	adapt	17	reads the root carrier text (body of the real file)
+tests/decisions/repo_guard.sh	reads-carrier-text	canonical-root	adapt	35	reads the real root carrier text (hash of the managed-block region, or grep and cp of the real file)
+tests/jev/test_anchor_renumber_integrity.sh	reads-carrier-text	canonical-root	adapt	109	reads the real root carrier text (hash of the managed-block region, or grep and cp of the real file)
+tests/layout/lib_layout_harness.sh	reads-carrier-text	canonical-root	adapt	77	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_layout_mutations.sh	reads-carrier-text	canonical-root	adapt	63	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round4_hardening.sh	reads-carrier-text	canonical-root	adapt	215	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round7_ambient.sh	reads-carrier-text	canonical-root	adapt	139	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round8_git_env.sh	reads-carrier-text	canonical-root	adapt	170	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/sync/test_full_automation.sh	reads-carrier-text	canonical-root	adapt	89	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read

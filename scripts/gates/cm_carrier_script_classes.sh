@@ -2,13 +2,16 @@
 # scripts/gates/cm_carrier_script_classes.sh
 #
 # Purpose : CM-CARRIER-SCRIPT-CLASSES (context-efficiency WP5a follow-up FU-WP5A-F7). Proves that every
-#           tracked file under scripts/ that names a governance carrier by literal name has exactly one row
-#           in config/context/carrier_script_classes.tsv, with a class from a closed set, a target, a
+#           tracked file under scripts/, tests/, skills/, plugins/, .pi/ or templates/ that names a
+#           governance carrier by literal name, or reaches carriers through a carrier list (carrier_forms,
+#           anchor_block_carriers, canonical_mirror_lockstep, carriers/full, carrier_body, agent_carriers),
+#           has exactly one row in config/context/carrier_script_classes.tsv, with a class from a closed set, a target, a
 #           WP5b verdict derived from them, and an evidence line that really names a carrier. UNCLASSIFIED
 #           is a FAIL. The rows that say `adapt` are the scripts WP5b must change before a root carrier
 #           body can be a pointer (--list-adapt prints them).
 # Usage   : bash scripts/gates/cm_carrier_script_classes.sh [--root DIR] [--tsv FILE] [--list-adapt]
-# Inputs  : <root>/config/context/carrier_script_classes.tsv, the tracked files under <root>/scripts.
+# Inputs  : <root>/config/context/carrier_script_classes.tsv, the tracked files under the six census
+#           directories of <root>.
 # Outputs : one FAIL line per defect, then a verdict line. --list-adapt: the adapt rows, TAB-separated.
 # Exit    : 0 PASS | 1 FAIL | 2 BLIND (a control needle failed, no git work tree, or the data file is
 #           absent or unreadable) | 64 usage.
@@ -32,7 +35,7 @@ while [ $# -gt 0 ]; do
     --root) [ $# -ge 2 ] || { echo "usage: --root DIR" >&2; exit 64; }; ROOT="$2"; shift 2 ;;
     --tsv) [ $# -ge 2 ] || { echo "usage: --tsv FILE" >&2; exit 64; }; TSV="$2"; shift 2 ;;
     --list-adapt) LIST=1; shift ;;
-    -h|--help) sed -n 2,26p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,30p "$0"; exit 0 ;;
     *) echo "usage: $0 [--root DIR] [--tsv FILE] [--list-adapt]" >&2; exit 64 ;;
   esac
 done
@@ -43,17 +46,23 @@ blind() { echo "$GATE: BLIND -- $*" >&2; exit 2; }
 git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || blind "$ROOT is not a git work tree (the census is git ls-files)"
 
 NAMES='(CLAUDE|AGENTS|GEMINI|QWEN)\.md'
+READERS='carrier_forms|anchor_block_carriers|canonical_mirror_lockstep|carriers/full|carrier_body|agent_carriers'
+EVID="$NAMES|$READERS"
+DIRS="scripts tests skills plugins .pi templates"
 TMP="$(mktemp -d)" || blind "mktemp failed"
 trap 'rm -rf "${TMP:?}"' EXIT
 
-# Census: tracked files under scripts/ that name a carrier. A deleted-but-tracked path is skipped.
-git -C "$ROOT" ls-files -z -- scripts | while IFS= read -r -d '' f; do
-  [ -f "$ROOT/$f" ] && grep -qE -- "$NAMES" "$ROOT/$f" 2>/dev/null && printf '%s\n' "$f"
+# Census: tracked files under the census directories that name a carrier or a carrier list. A
+# deleted-but-tracked path is skipped.
+# shellcheck disable=SC2086
+git -C "$ROOT" ls-files -z -- $DIRS | while IFS= read -r -d '' f; do
+  [ -f "$ROOT/$f" ] && grep -qE -- "$EVID" "$ROOT/$f" 2>/dev/null && printf '%s\n' "$f"
 done | LC_ALL=C sort > "$TMP/census"
 # Control needles (§11.4.273): the census must find a file known to name a carrier, and not a fabricated path.
 if [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then
   grep -qx 'scripts/gates/lib/carrier_body.sh' "$TMP/census" || blind "control needle: the census missed scripts/gates/lib/carrier_body.sh"
 fi
+grep -qx 'scripts/gates/cm_anchor_block_integrity.sh' "$TMP/census" || [ ! -f "$ROOT/scripts/gates/cm_anchor_block_integrity.sh" ] || blind "control needle: the census missed scripts/gates/cm_anchor_block_integrity.sh (a reader that names no carrier)"
 grep -qx 'scripts/no_such_file_for_the_needle.sh' "$TMP/census" && blind "control needle: the census found a fabricated path"
 [ -s "$TMP/census" ] || blind "the census is empty: a tree whose scripts name no carrier cannot be told from a blind census"
 
@@ -67,9 +76,9 @@ uniq "$TMP/rowpaths" > "$TMP/rowuniq"
 dups="$(uniq -d "$TMP/rowpaths")"
 [ -z "$dups" ] || { printf '%s\n' "$dups" > "$TMP/l"; while IFS= read -r p; do fail "duplicate row for $p"; done < "$TMP/l"; }
 missing="$(LC_ALL=C comm -23 "$TMP/census" "$TMP/rowuniq")"
-[ -z "$missing" ] || { printf '%s\n' "$missing" > "$TMP/l"; while IFS= read -r p; do fail "no row for $p (it names a carrier and is unclassified)"; done < "$TMP/l"; }
+[ -z "$missing" ] || { printf '%s\n' "$missing" > "$TMP/l"; while IFS= read -r p; do fail "no row for $p (it names a carrier or a carrier list and is unclassified)"; done < "$TMP/l"; }
 stale="$(LC_ALL=C comm -13 "$TMP/census" "$TMP/rowuniq")"
-[ -z "$stale" ] || { printf '%s\n' "$stale" > "$TMP/l"; while IFS= read -r p; do fail "stale row for $p (it no longer names a carrier or is not tracked)"; done < "$TMP/l"; }
+[ -z "$stale" ] || { printf '%s\n' "$stale" > "$TMP/l"; while IFS= read -r p; do fail "stale row for $p (it no longer names a carrier or a carrier list, or is not tracked)"; done < "$TMP/l"; }
 
 CLASSES=" reads-carrier-text writes-carrier generator only-names-path test-fixture "
 TARGETS=" canonical-root consumer fixture none "
@@ -84,7 +93,7 @@ while IFS=$'\t' read -r path cls tgt wp line reason extra; do
   [ -f "$ROOT/$path" ] || continue
   case "$line" in ''|*[!0-9]*) fail "$path: line '$line' is not a number"; continue ;; esac
   txt="$(sed -n "${line}p" "$ROOT/$path")"
-  printf '%s' "$txt" | grep -qE -- "$NAMES" || fail "$path: line $line does not name a carrier"
+  printf '%s' "$txt" | grep -qE -- "$EVID" || fail "$path: line $line does not name a carrier or a carrier list"
   # derived wp5b
   want=none
   case "$cls" in reads-carrier-text|writes-carrier|generator)

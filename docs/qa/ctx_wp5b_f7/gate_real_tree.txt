@@ -1,5 +1,1 @@
-# gate on the real tree
-PASS CM-CARRIER-SCRIPT-CLASSES: 226 files classified
-rc=0
-bash -n and sh -n ok: scripts/gates/cm_carrier_script_classes.sh
-bash -n and sh -n ok: scripts/gates/cm_carrier_script_classes_mutation_test.sh
+PASS CM-CARRIER-SCRIPT-CLASSES: 305 files classified

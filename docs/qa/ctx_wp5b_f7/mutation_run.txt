@@ -12,5 +12,8 @@ ok   M9 data file absent is BLIND (rc=2)
 ok   M10 not a git work tree is BLIND (rc=2)
 ok   M11 census blind (needle file no longer names a carrier) (rc=2)
 ok   M12 seven fields (rc=1)
-cases passed: 14, failed: 0
-rc=0
+ok   M13 a tests/ file naming a carrier has no row (rc=1)
+ok   M14 a reader that names no carrier but its list has no row (rc=1)
+ok   M15 evidence line of a list reader names neither (rc=1)
+ok   M16 tests/ file called only-names-path that copies a carrier (rc=1)
+cases passed: 18, failed: 0

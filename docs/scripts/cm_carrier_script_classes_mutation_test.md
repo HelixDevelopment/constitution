@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T18:44:53Z |
+| Last modified | 2026-12-25T19:18:21Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 
 ## Overview
 
-The §1.1 paired mutation test for `scripts/gates/cm_carrier_script_classes.sh`. It builds a four-script git work tree under `mktemp` and runs the gate on a correct classification (golden-good, must PASS), on a correct one with a decoy (an `only-names-path` script that greps its own output for a carrier name, must PASS), and on twelve mutations: a missing row, a stale row, `UNCLASSIFIED`, a class outside the closed set, a wrong WP5b verdict, an evidence line that names no carrier, an `only-names-path` script that copies a carrier, a duplicate row, an absent data file (BLIND), a tree that is not a git work tree (BLIND), a census that cannot find its needle file (BLIND), and a row with seven fields.
+The §1.1 paired mutation test for `scripts/gates/cm_carrier_script_classes.sh`. It builds a seven-file git work tree (scripts, a tests/ file, a skills/ file, a docs/ decoy and a reader that names no carrier but its list) under `mktemp` and runs the gate on a correct classification (golden-good, must PASS), on a correct one with a decoy (an `only-names-path` script that greps its own output for a carrier name, must PASS), and on sixteen mutations: a missing row, a stale row, `UNCLASSIFIED`, a class outside the closed set, a wrong WP5b verdict, an evidence line that names no carrier, an `only-names-path` script that copies a carrier, a duplicate row, an absent data file (BLIND), a tree that is not a git work tree (BLIND), a census that cannot find its needle file (BLIND), a row with seven fields, a `tests/` file with no row, a reader of the carrier list with no row, an evidence line of a list reader that names neither, and a `tests/` file called `only-names-path` that copies a carrier. A `docs/` file naming a carrier without a row is outside the census and must not fire.
 
 ## Prerequisites
 
@@ -45,4 +45,4 @@ Each case prints one line. The temp tree is removed on exit through a `${W:?}`-g
 
 ## Last verified
 
-2026-12-25T18:44:53Z: 14 of 14 cases (evidence under `docs/qa/ctx_wp5b_f7/`).
+2026-12-25T19:18:21Z: 18 of 18 cases (G1, G2, M1 to M16; evidence under `docs/qa/ctx_wp5b_f7/`).
