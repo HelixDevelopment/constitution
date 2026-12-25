@@ -866,24 +866,40 @@ covenant_propagation_main() {
     carriers="$(printf '%s\n' "$_cpe_found" | sort)"
     fi
 
-    # carrier_body (WP5a, plan section 2.6): a carrier at the audited root is read at the file
-    # that holds its FULL text. A root carrier declared `full` is its own full text and is left
-    # as it is (messages and digests unchanged); only a thin (core/cards) root carrier is
-    # replaced by its declared full-text path. Errors keep the root path, so the checks below
-    # still see the thin file and report it; the CM-THIN-CARRIER-DELIVERY gate names the cause.
-    if [ -r "${_cpe_lib_dir:-$(dirname "${BASH_SOURCE[0]}")}/carrier_body.sh" ] && [ -e "$root/config/carrier_forms.tsv" ]; then
-        . "${_cpe_lib_dir:-$(dirname "${BASH_SOURCE[0]}")}/carrier_body.sh"
-        local _cpe_n _cpe_b _cpe_mapped=""
-        while IFS= read -r _cpe_n; do
-            [ -n "$_cpe_n" ] || continue
-            case "$_cpe_n" in
-                "$root"/CLAUDE.md|"$root"/AGENTS.md|"$root"/GEMINI.md|"$root"/QWEN.md)
-                    if _cpe_b="$(carrier_body "$root" "${_cpe_n##*/}" 2>/dev/null)" && [ -f "$_cpe_b" ]; then _cpe_n="$_cpe_b"; fi ;;
-            esac
-            _cpe_mapped="${_cpe_mapped}${_cpe_n}"$'\n'
-        done <<< "$carriers"
-        carriers="$(printf '%s' "$_cpe_mapped" | sed '/^$/d')"
-    fi
+    # carrier_body (WP5a, plan section 2.6): a discovered carrier whose directory declares carrier
+    # forms (config/carrier_forms.tsv, or a carriers/full directory without one) is audited at the
+    # file that holds its FULL text, wherever that directory is (the audited root, or a hub nested
+    # in a consumer root). A carrier declared `full` is its own full text and is left as it is
+    # (messages and digests unchanged). Fail closed (§11.4.201): if the declaration exists and
+    # carrier_body.sh is missing, or carrier_body returns an error, the audit is BLIND with the
+    # reason; the thin or root file is never kept (a thin file with one block-start per anchor
+    # would pass an audit of text it does not contain).
+    local _cpe_n _cpe_d _cpe_b _cpe_mapped="" _cpe_cbl="${_cpe_lib_dir:-$(dirname "${BASH_SOURCE[0]}")}/carrier_body.sh" _cpe_cbloaded=0 _cpe_cberr
+    while IFS= read -r _cpe_n; do
+        [ -n "$_cpe_n" ] || continue
+        case "${_cpe_n##*/}" in
+            CLAUDE.md|AGENTS.md|GEMINI.md|QWEN.md)
+                _cpe_d="${_cpe_n%/*}"
+                if [ -e "$_cpe_d/config/carrier_forms.tsv" ] || [ -d "$_cpe_d/carriers/full" ]; then
+                    if [ "$_cpe_cbloaded" = 0 ]; then
+                        if [ ! -r "$_cpe_cbl" ]; then
+                            echo "${GATE}: BLIND — ${_cpe_d} declares carrier forms but ${_cpe_cbl} is missing: a carrier cannot be read at its full text (§11.4.201); refusing to audit the thin or root file" >&2
+                            return 2
+                        fi
+                        . "$_cpe_cbl"; _cpe_cbloaded=1
+                    fi
+                    if ! _cpe_b="$(carrier_body "$_cpe_d" "${_cpe_n##*/}" 2>&1)"; then
+                        _cpe_cberr="$_cpe_b"
+                        echo "${GATE}: BLIND — carrier_body failed for ${_cpe_n}: ${_cpe_cberr}; refusing to audit the thin or root file (§11.4.201)" >&2
+                        return 2
+                    fi
+                    [ -f "$_cpe_b" ] || { echo "${GATE}: BLIND — carrier_body named a missing file for ${_cpe_n}: ${_cpe_b}" >&2; return 2; }
+                    _cpe_n="$_cpe_b"
+                fi ;;
+        esac
+        _cpe_mapped="${_cpe_mapped}${_cpe_n}"$'\n'
+    done <<< "$carriers"
+    carriers="$(printf '%s' "$_cpe_mapped" | sed '/^$/d')"
 
     # Honest gap enumeration — never a silent narrowing (§11.4.135 / §11.4.6).
     if [ "${#excl_report[@]}" -gt 0 ] && [ "${QUIET:-0}" != "1" ]; then
@@ -961,7 +977,7 @@ covenant_propagation_main() {
         # (from carrier_body) counts as the discovery of the root file.
         local _cpe_alt="${root}/${_needle}"
         if declare -F carrier_body >/dev/null 2>&1; then
-            _cpe_alt="$(carrier_body "$root" "$_needle" 2>/dev/null)" || _cpe_alt="${root}/${_needle}"
+            _cpe_alt="$(carrier_body "$root" "$_needle" 2>/dev/null)" || _cpe_alt="${root}/__CARRIER_BODY_ERROR__/${_needle}"
         fi
         if case "${_cpe_nl}${carriers}${_cpe_nl}" in
                *"${_cpe_nl}${root}/${_needle}${_cpe_nl}"*) true ;;

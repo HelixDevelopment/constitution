@@ -34,11 +34,11 @@ bash scripts/gates/lib/carrier_body.sh . CLAUDE.md          # prints the path to
 
 ## Exit codes
 
-`0` the path is printed; `2` an error, nothing on stdout, the reason on stderr (no row, duplicate row, unknown form, an absolute or root-escaping path, a missing target or dangling link, or a form that disagrees with the file: `full` with a file that differs from the full text, `core` or `cards` with a file equal to it).
+`0` the path is printed; `2` an error, nothing on stdout, the reason on stderr (no row, duplicate row, unknown form, a path that is not the carrier's own `carriers/full/<STEM>.full.md`, a missing target or dangling link, a target whose symlink resolution leaves the root, or a form that disagrees with the file: `full` with a file that differs from the full text, `core` or `cards` with a file equal to it).
 
 ## Edge cases
 
-No `config/carrier_forms.tsv` means a tree that has not adopted WP5a: the root file is returned. A name that is not one of the four carriers (for example `Constitution.md`) is returned unchanged. The helper never guesses a path. Whether Claude Code's `@import` follows a symbolic link is NOT verified (no model call was made); the full-text links are therefore not imported by anything yet.
+No `config/carrier_forms.tsv` and no `carriers/full` directory means a tree that has not adopted WP5a: the root file is returned. A `carriers/full` directory without a declaration is an error (a deleted declaration must not read as an unadopted tree). `carrier_body.sh --check <root>` (function `carrier_forms_check`) checks all four carriers at once: the gates call it and are BLIND (rc 2) when it fails; a gate whose tree declares carrier forms but cannot find this library is BLIND too, never a fall-back to the root file. A name that is not one of the four carriers (for example `Constitution.md`) is returned unchanged. The helper never guesses a path. Whether Claude Code's `@import` follows a symbolic link is NOT verified (no model call was made); the full-text links are therefore not imported by anything yet.
 
 ## Related scripts
 

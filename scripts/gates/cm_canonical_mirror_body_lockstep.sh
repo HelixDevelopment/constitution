@@ -179,15 +179,23 @@ def compare(canon_bodies, mirror_bodies):
     return ("MATCH" if a == b else "MISMATCH"), digest(a), digest(b)
 
 def carrier_path(repo, name):
-    """The file holding a mirror's FULL text (WP5a): carrier_body for the four carriers."""
+    """The file holding a mirror's FULL text (WP5a): carrier_body for the four carriers.
+    A tree that declares carrier forms (or has carriers/full) and cannot resolve a carrier
+    gets a path that does not exist, so the caller reports BLIND; never the root file."""
     import subprocess
+    if name not in ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md"):
+        return os.path.join(repo, name)
     lib = os.path.join(os.environ.get("CMBL_LIB_DIR", ""), "carrier_body.sh")
-    if name in ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md") and os.path.isfile(lib):
-        r = subprocess.run(["bash", lib, repo, name], capture_output=True, text=True)
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip()
-        return os.path.join(repo, "__CARRIER_BODY_ERROR__", name)
-    return os.path.join(repo, name)
+    declared = (os.path.exists(os.path.join(repo, "config", "carrier_forms.tsv"))
+                or os.path.isdir(os.path.join(repo, "carriers", "full")))
+    if not os.path.isfile(lib):
+        if declared:
+            return os.path.join(repo, "__CARRIER_BODY_ERROR__", name)
+        return os.path.join(repo, name)
+    r = subprocess.run(["bash", lib, repo, name], capture_output=True, text=True)
+    if r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip()
+    return os.path.join(repo, "__CARRIER_BODY_ERROR__", name)
 
 def read_rows(config):
     rows = []

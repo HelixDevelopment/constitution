@@ -19,7 +19,7 @@
 
 ## Overview
 
-Runs 13 carrier-reading gates against a scratch copy of a tree in three carrier states (all `full`, all `core`, one `core`) and prints one TSV line per gate and state. Run on `git archive github/main` it is the recorded RED (`matrix_before.tsv`: 11 gates blind or failing with thin carriers); run on this tree it is the GREEN (`matrix_after.tsv`: 13 of 13 exit 0 in all three states).
+Runs 13 carrier-reading gates against a scratch copy of a tree in three carrier states (all `full`, all `core`, one `core`) and prints one TSV line per gate and state. Run on `git archive github/main` it is the recorded RED (`matrix_before.tsv`: all 13 gates blind or failing with thin carriers (10 BLIND, 3 FAIL, in both thin states)); run on this tree it is the GREEN (`matrix_after.tsv`: 13 of 13 exit 0 in all three states).
 
 ## Prerequisites
 

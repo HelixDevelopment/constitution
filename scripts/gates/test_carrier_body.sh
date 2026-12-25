@@ -96,10 +96,39 @@ run "$W/k" CLAUDE.md >/dev/null; rc=$?
 # C12 a declared full-text path that leaves the root is refused
 mk "$W/l"; sed -i 's#carriers/full/QWEN.full.md#../../etc/passwd#' "$W/l/config/carrier_forms.tsv"
 run "$W/l" QWEN.md >/dev/null; rc=$?
-[ $rc -eq 2 ] && grep -q 'outside' "$W/err" && ok "C12 path outside the root refused" || bad "C12 rc=$rc"
+[ $rc -eq 2 ] && ok "C12 path outside the root refused" || bad "C12 rc=$rc"
 
 # C13 sourced function form works too
 ( . "$LIB"; carrier_body "$W/a" AGENTS.md ) >"$W/o" 2>/dev/null; [ "$(cat "$W/o")" = "$W/a/AGENTS.md" ] && ok "C13 sourced function" || bad "C13"
+
+# C14 (F3) a row pointing at ANOTHER carrier's full text is refused
+mk "$W/m"; sed -i 's#^CLAUDE.md\tfull\tcarriers/full/CLAUDE.full.md#CLAUDE.md\tfull\tcarriers/full/AGENTS.full.md#' "$W/m/config/carrier_forms.tsv"
+run "$W/m" CLAUDE.md >/dev/null; rc=$?
+[ $rc -eq 2 ] && grep -q 'own full text' "$W/err" && ok "C14 a row naming another carrier's full text is refused" || bad "C14 rc=$rc"
+
+# C15 (F5) an absolute symlink target outside the root is refused (core form)
+mk "$W/n"; mkdir -p "$W/outside"; printf 'elsewhere\n' > "$W/outside/x.md"
+rm "$W/n/carriers/full/CLAUDE.full.md"; ln -s "$W/outside/x.md" "$W/n/carriers/full/CLAUDE.full.md"
+sed -i 's/^CLAUDE.md\tfull/CLAUDE.md\tcore/' "$W/n/config/carrier_forms.tsv"; printf 'thin\n' > "$W/n/CLAUDE.md"
+run "$W/n" CLAUDE.md >/dev/null; rc=$?
+[ $rc -eq 2 ] && grep -q 'leaves the root' "$W/err" && ok "C15 absolute symlink out of the root refused" || bad "C15 rc=$rc"
+# C16 (F5) a relative symlink escape is refused too
+mk "$W/rel"; rm "$W/rel/carriers/full/CLAUDE.full.md"; ln -s "../../../outside/x.md" "$W/rel/carriers/full/CLAUDE.full.md"
+sed -i 's/^CLAUDE.md\tfull/CLAUDE.md\tcore/' "$W/rel/config/carrier_forms.tsv"; printf 'thin\n' > "$W/rel/CLAUDE.md"
+run "$W/rel" CLAUDE.md >/dev/null; rc=$?
+[ $rc -eq 2 ] && grep -q 'leaves the root' "$W/err" && ok "C16 relative symlink escape refused" || bad "C16 rc=$rc"
+
+# C17 --check: every carrier resolves (0) / one does not (2) / no declaration (0, nothing adopted)
+run --check "$W/a" >/dev/null; rc=$?; [ $rc -eq 0 ] && ok "C17a --check on a good tree" || bad "C17a rc=$rc"
+run --check "$W/d" >/dev/null; rc=$?; [ $rc -eq 2 ] && ok "C17b --check names a broken carrier (rc 2)" || bad "C17b rc=$rc"
+run --check "$W/i" >/dev/null; rc=$?; [ $rc -eq 0 ] && ok "C17c --check with no declaration passes through" || bad "C17c rc=$rc"
+( . "$LIB"; carrier_forms_check "$W/d" ) >/dev/null 2>&1; rc=$?; [ $rc -eq 2 ] && ok "C17d carrier_forms_check function (rc 2)" || bad "C17d rc=$rc"
+
+# C18 (RM5) a deleted declaration with carriers/full left in place is an error, not an unadopted tree
+mk "$W/p"; rm "$W/p/config/carrier_forms.tsv"
+run "$W/p" CLAUDE.md >/dev/null; rc=$?
+[ $rc -eq 2 ] && grep -q 'carriers/full exists' "$W/err" && ok "C18 carriers/full without a declaration refused" || bad "C18 rc=$rc"
+run --check "$W/p" >/dev/null; rc=$?; [ $rc -eq 2 ] && ok "C18b --check refuses it too" || bad "C18b rc=$rc"
 
 echo "RESULT: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

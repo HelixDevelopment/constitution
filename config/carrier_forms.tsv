@@ -7,7 +7,9 @@
 #   2 form   full  — the root file IS the full text (today: all four)
 #            core  — generated thin file: L0 and L1
 #            cards — generated thin file: L0, L1 and every card
-#   3 path   repository-relative path of the full text (never absolute, never leaves the root)
+#   3 path   repository-relative path of the full text: exactly carriers/full/<STEM>.full.md for the
+#            carrier's own stem (CLAUDE.md -> carriers/full/CLAUDE.full.md); it must be a regular
+#            file whose symlink resolution stays under the root
 # While a carrier is `full` its path is a symbolic link to the root file; at the flip (WP5b+)
 # the link becomes the real file and the root file becomes the thin one. The path never changes.
 # §11.4.157 as amended: the four always change form together at the first move away from

@@ -102,7 +102,10 @@ ROOT="$(cd "$ROOT" && pwd)"
 # shellcheck source=lib/carrier_body.sh
 if [ -f "$HERE/lib/carrier_body.sh" ]; then . "$HERE/lib/carrier_body.sh"
 elif [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then . "$ROOT/scripts/gates/lib/carrier_body.sh"   # a mutation harness runs a copy of this gate
-else cbp() { printf '%s\n' "$1/$2"; }; fi
+elif [ -e "$ROOT/config/carrier_forms.tsv" ] || [ -d "$ROOT/carriers/full" ]; then
+  echo "${GATE}: BLIND -- $ROOT declares carrier forms (config/carrier_forms.tsv or carriers/full) but carrier_body.sh is missing: a carrier cannot be read at its full text (never a fall-back to the root file)" >&2; exit 2
+else cbp() { printf '%s\n' "$1/$2"; }; carrier_forms_check() { return 0; }; fi
+carrier_forms_check "$ROOT" || { echo "${GATE}: BLIND -- the carrier declaration at $ROOT does not resolve (reason above); refusing to read a carrier at a guessed path" >&2; exit 2; }
 # verdict-affecting ambient overrides are guarded (11.4.201(6)-(8)): honoured only under HELIX_TEST_MODE=1 (+ temp path for paths)
 _ge_lib="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" && pwd)/../lib/gate_env_override.sh"
 # shellcheck source=/dev/null

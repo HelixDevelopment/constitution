@@ -139,7 +139,7 @@ The order is clause assertions, then digests, then excerpts. Any step's FAIL (ex
 
 ## Carrier full text (WP5a)
 
-This tool reads each governance carrier through `carrier_body` (`scripts/gates/lib/carrier_body.sh`, see `carrier_body.md`): the file that holds the carrier's FULL text, never a thin carrier. While a carrier is declared `full` in `config/carrier_forms.tsv` the file read is the root carrier itself, so every result is unchanged. Evidence: `docs/qa/ctx_wp5a/matrix_after.tsv`.
+This tool reads each governance carrier through `carrier_body` (`scripts/gates/lib/carrier_body.sh`, see `carrier_body.md`): the file that holds the carrier's FULL text, never a thin carrier. A carrier is mapped wherever its directory declares carrier forms (the audited root, or a hub nested in a consumer root). If the declaration exists and the library is missing, or `carrier_body` returns an error, the audit is BLIND with the reason; the thin or root file is never kept. While a carrier is declared `full` in `config/carrier_forms.tsv` the file read is the root carrier itself, so every result is unchanged. Evidence: `docs/qa/ctx_wp5a/matrix_after.tsv`.
 
 ## Related scripts
 

@@ -112,7 +112,10 @@ ROOT="$(cd "$ROOT" && pwd)"
 # shellcheck source=lib/carrier_body.sh
 if [ -f "$HERE/lib/carrier_body.sh" ]; then . "$HERE/lib/carrier_body.sh"
 elif [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then . "$ROOT/scripts/gates/lib/carrier_body.sh"   # a mutation harness runs a copy of this gate
-else cbp() { printf '%s\n' "$1/$2"; }; fi
+elif [ -e "$ROOT/config/carrier_forms.tsv" ] || [ -d "$ROOT/carriers/full" ]; then
+  echo "${GATE}: BLIND -- $ROOT declares carrier forms (config/carrier_forms.tsv or carriers/full) but carrier_body.sh is missing: a carrier cannot be read at its full text (never a fall-back to the root file)" >&2; exit 2
+else cbp() { printf '%s\n' "$1/$2"; }; carrier_forms_check() { return 0; }; fi
+carrier_forms_check "$ROOT" || { echo "${GATE}: BLIND -- the carrier declaration at $ROOT does not resolve (reason above); refusing to read a carrier at a guessed path" >&2; exit 2; }
 cm_gate_env_set SCAN CM_ANCHOR_BLOCK_SCAN "$HERE/lib/anchor_block_scan.py" path --trusted "$HERE/lib/anchor_block_scan.py"
 [ -r "$SCAN" ] || { echo "${GATE}: BLIND -- shared extractor missing at $SCAN" >&2; exit 2; }
 command -v python3 >/dev/null 2>&1 || { echo "${GATE}: BLIND -- python3 required by the shared extractor" >&2; exit 2; }

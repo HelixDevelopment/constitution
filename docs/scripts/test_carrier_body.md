@@ -19,7 +19,7 @@
 
 ## Overview
 
-Thirteen cases over scratch roots: all-full, core form, missing row, missing target, dangling link, both form disagreements, unknown form, no declaration, a non-carrier name, duplicate row, a path outside the root, and the sourced-function form. Written before the library; its first run (library absent) is the recorded RED in `docs/qa/ctx_wp5a/red_carrier_body.txt`.
+Twenty-two cases over scratch roots: all-full, core form, missing row, missing target, dangling link, both form disagreements, unknown form, no declaration, a non-carrier name, duplicate row, a path outside the root, the sourced-function form, a row naming another carrier's full text, an absolute and a relative symlink escape, `--check` on a good, a broken and an undeclared tree, and a `carriers/full` directory without a declaration. Written before the library; its first run (library absent) is the recorded RED in `docs/qa/ctx_wp5a/red_carrier_body.txt`.
 
 ## Prerequisites
 

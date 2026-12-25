@@ -18,6 +18,17 @@
 #   M10 one anchor deleted from a full text (thin tree) -> wired gate FAIL (1)
 #   M11 one anchor duplicated in a full text (thin tree) -> wired gate FAIL (1)
 #   M12 a thin tree, unmutated, wired gate and lockstep gate -> PASS (0)  (the control)
+#   Fail-closed set (review round 1, F2/F3/F4), on a thin tree whose thin carriers are an INDEX
+#   (one block-start line per anchor, form cards), so the thin file alone can still satisfy a
+#   block-start count; every case below must end in FAIL or BLIND (rc 1 or 2), never PASS:
+#   X0  the index tree, unmutated                    -> propagation 286, anchor_block, gemini: PASS
+#   X1  lib removed, section 286 deleted from all full texts (RM1b)
+#   X2  all four full texts missing (RM2)
+#   X3  CLAUDE row points at AGENTS full text (RM3)
+#   X4  declaration deleted, carriers/full left in place (RM5)
+#   X5  form word typo `cards` -> `card` (RM9)
+#   X6  thin hub nested at constitution/ under a consumer root, 286 deleted (RM7); control passes
+#   X7  carrier_body errors for a present declaration (duplicate row): the root path is not kept
 # Usage   : bash scripts/gates/cm_thin_carrier_delivery_mutation_test.sh
 # Inputs  : the tree this file lives in (read-only); scratch copies under mktemp.
 # Outputs : one KILLED/SURVIVED line per mutant and a summary.
@@ -120,5 +131,85 @@ j=next(k for k in range(i+1,len(L)) if L[k].startswith('**§11.4.'))
 open(p,'w').write('\n'.join(L[:j]+L[i:j]+L[j:]))
 PY
 res "M11 anchor duplicated in a full text" 1 "$(WG)"
+
+# ── fail-closed set: an INDEX-style thin tree (the thin file still has one block-start per anchor)
+IX="$W/ix"; mkdir -p "$IX"
+for n in "$REAL"/* "$REAL"/.[!.]*; do
+  case "${n##*/}" in docs|submodules|specs|assets|tests|.git|*.pdf|*.html|carriers) continue ;; esac
+  [ -e "$n" ] && cp -aL "$n" "$IX/" 2>/dev/null
+done
+mkdir -p "$IX/carriers/full"; : > "$IX/config/carrier_forms.tsv"
+for n in CLAUDE AGENTS GEMINI QWEN; do
+  cp -L "$REAL/$n.md" "$IX/carriers/full/$n.full.md"
+  { head -n 30 "$REAL/$n.md"; grep -E '^(\*\*|### |- )§11\.4\.[0-9]' "$REAL/$n.md" | cut -c1-70; echo "<!-- thin index -->"; } > "$IX/$n.md"
+  printf '%s.md\tcards\tcarriers/full/%s.full.md\n' "$n" "$n" >> "$IX/config/carrier_forms.tsv"
+done
+GR() { # GR <tree> <gate> [opt]  -> rc
+  local t="$1" g="$2" o="${3:---root}"
+  (cd "$t" && nice -n 15 timeout -k 5 600 bash "scripts/gates/$g.sh" "$o" "$t" >"$W/out" 2>&1 </dev/null; echo $?)
+}
+nz() { # nz <name> <rc>: the verdict is not PASS (FAIL or BLIND)
+  if [ "$2" = 1 ] || [ "$2" = 2 ]; then pass=$((pass+1)); echo "KILLED   $1 (rc $2)"; else fail=$((fail+1)); echo "SURVIVED $1 (rc $2, want 1 or 2)"; fi
+}
+del286() { python3 -c '
+import sys
+p=sys.argv[1]; L=open(p).read().split("\n")
+i=next(k for k,l in enumerate(L) if l.startswith("**§11.4.286"))
+j=next(k for k in range(i+1,len(L)) if L[k].startswith("**§11.4."))
+open(p,"w").write("\n".join(L[:i]+L[j:]))
+' "$1"; }
+res "X0a index tree: propagation 286 PASS (control)" 0 "$(GR "$IX" cm_covenant_114_286_propagation)"
+res "X0b index tree: anchor_block PASS (control)" 0 "$(GR "$IX" cm_anchor_block_integrity)"
+res "X0c index tree: gemini lockstep PASS (control)" 0 "$(GR "$IX" cm_gemini_md_lockstep)"
+res "X0d index tree: delivery PASS (control)" 0 "$(G "$IX")"
+# X1 lib removed + 286 deleted from every full text
+for n in CLAUDE AGENTS GEMINI QWEN; do cp "$IX/carriers/full/$n.full.md" "$W/ix_$n.bak"; del286 "$IX/carriers/full/$n.full.md"; done
+cp "$IX/scripts/gates/lib/carrier_body.sh" "$W/ix_lib.bak"
+res "X1p control: lib present, 286 deleted -> propagation FAIL" 1 "$(GR "$IX" cm_covenant_114_286_propagation)"
+mv "$IX/scripts/gates/lib/carrier_body.sh" "$W/ix_lib.mv"
+nz "X1a lib removed + 286 deleted: propagation 286" "$(GR "$IX" cm_covenant_114_286_propagation)"
+nz "X1b lib removed + 286 deleted: anchor_block" "$(GR "$IX" cm_anchor_block_integrity)"
+nz "X1c lib removed: gemini lockstep" "$(GR "$IX" cm_gemini_md_lockstep)"
+nz "X1d lib removed: wired gate" "$(GR "$IX" cm_pr_delivery_anchor_wired)"
+nz "X1e lib removed: mirror lockstep" "$(GR "$IX" cm_canonical_mirror_body_lockstep --repo)"
+mv "$W/ix_lib.mv" "$IX/scripts/gates/lib/carrier_body.sh"
+# X5 form word typo
+sed -i 's/\tcards\t/\tcard\t/' "$IX/config/carrier_forms.tsv"
+nz "X5a form typo + 286 deleted: propagation 286" "$(GR "$IX" cm_covenant_114_286_propagation)"
+nz "X5b form typo: anchor_block" "$(GR "$IX" cm_anchor_block_integrity)"
+sed -i 's/\tcard\t/\tcards\t/' "$IX/config/carrier_forms.tsv"
+# X3 CLAUDE row names AGENTS full text
+cp "$IX/config/carrier_forms.tsv" "$W/ix_cfg.bak"
+sed -i 's#^CLAUDE.md\tcards\tcarriers/full/CLAUDE.full.md#CLAUDE.md\tcards\tcarriers/full/AGENTS.full.md#' "$IX/config/carrier_forms.tsv"
+nz "X3a row names another carrier's full text: propagation 286" "$(GR "$IX" cm_covenant_114_286_propagation)"
+nz "X3b row names another carrier's full text: wired gate" "$(GR "$IX" cm_pr_delivery_anchor_wired)"
+nz "X3c row names another carrier's full text: delivery gate" "$(G "$IX")"
+cp "$W/ix_cfg.bak" "$IX/config/carrier_forms.tsv"
+# X4 declaration deleted, carriers/full left
+mv "$IX/config/carrier_forms.tsv" "$W/ix_cfg.mv"
+nz "X4a declaration deleted: propagation 286" "$(GR "$IX" cm_covenant_114_286_propagation)"
+nz "X4b declaration deleted: anchor_block" "$(GR "$IX" cm_anchor_block_integrity)"
+nz "X4c declaration deleted: gemini lockstep" "$(GR "$IX" cm_gemini_md_lockstep)"
+mv "$W/ix_cfg.mv" "$IX/config/carrier_forms.tsv"
+# X2 all full texts missing
+mkdir "$W/ix_fullsave"; mv "$IX/carriers/full/"*.full.md "$W/ix_fullsave/"
+nz "X2a all full texts missing: propagation 230" "$(GR "$IX" cm_covenant_114_230_propagation)"
+nz "X2b all full texts missing: propagation 286" "$(GR "$IX" cm_covenant_114_286_propagation)"
+nz "X2c all full texts missing: anchor_block" "$(GR "$IX" cm_anchor_block_integrity)"
+mv "$W/ix_fullsave/"*.full.md "$IX/carriers/full/"
+# X7 carrier_body errors for a present declaration (duplicate row): the root path is not kept
+printf 'QWEN.md\tcards\tcarriers/full/QWEN.full.md\n' >> "$IX/config/carrier_forms.tsv"
+nz "X7a carrier_body error (duplicate row) + 286 deleted: propagation 286" "$(GR "$IX" cm_covenant_114_286_propagation)"
+cp "$W/ix_cfg.bak" "$IX/config/carrier_forms.tsv"
+for n in CLAUDE AGENTS GEMINI QWEN; do cp "$W/ix_$n.bak" "$IX/carriers/full/$n.full.md"; done
+res "X0e index tree restored: propagation 286 PASS" 0 "$(GR "$IX" cm_covenant_114_286_propagation)"
+# X6 consumer root with the thin hub nested at constitution/
+CR="$W/consumer"; mkdir -p "$CR"
+for n in CLAUDE AGENTS GEMINI QWEN; do cp -L "$REAL/$n.md" "$CR/$n.md"; done
+cp -a "$IX" "$CR/constitution"
+P286C() { (cd "$CR" && nice -n 15 bash "$CR/constitution/scripts/gates/cm_covenant_114_286_propagation.sh" --root "$CR" >"$W/out" 2>&1 </dev/null; echo $?); }
+res "X6a consumer root, thin hub nested: propagation 286 PASS (control)" 0 "$(P286C)"
+del286 "$CR/constitution/carriers/full/CLAUDE.full.md"
+nz "X6b consumer root, thin hub nested, 286 deleted from the hub's full text" "$(P286C)"
 echo "SUMMARY: $pass killed/ok, $fail survived/failed"
 [ "$fail" -eq 0 ]
