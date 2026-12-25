@@ -685,6 +685,10 @@ BASE_ROWS = [
 
 def mkdb(path, rows, schema=SCHEMA):
     con = sqlite3.connect(path)
+    # CON-PENDING-TRIAGE-B5: the needle database is throwaway scratch, so its durability is irrelevant; the default fsync per
+    # commit cost about 6 s per gate run on a rotating scratch volume (measured 6.3 s -> 0.11 s with this line), which made
+    # the paired mutation test run for hours. Rows and bytes written are unchanged.
+    con.execute("pragma synchronous=off")
     con.execute(schema)
     con.executemany("insert into item_history values (%s)" % ",".join("?" * len(rows[0])), rows)
     con.commit()

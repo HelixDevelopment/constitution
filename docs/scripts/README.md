@@ -1183,6 +1183,14 @@ and the divergence is reported as a finding rather than documented as normal.
 | [cm_state_fields_anchor_wired_mutation_test](cm_state_fields_anchor_wired_mutation_test.md) | §11.4.294 wiring: all nine transition rows, both six-value vocabularies, the item template and both skills. |
 | [cm_storage_floor_and_scratch_budget_mutation_test](cm_storage_floor_and_scratch_budget_mutation_test.md) | The stub-that-always-returns-0 case that a presence-only gate would still pass, plus eight reviewer mutants that all survived the previous gate. |
 | [cm_submodule_pin_not_downgraded_mutation_test](cm_submodule_pin_not_downgraded_mutation_test.md) | Eleven review rounds: parallel mutant jobs, MUT_ONLY for diagnosis only, date-skew jobs declared INCONCLUSIVE never killed, and a control-needled site table. |
+| [submodule_pin_not_downgraded_mutation_shard_1of6](submodule_pin_not_downgraded_mutation_shard_1of6.md) | Shard 1 of 6 of the pin mutation proof (MUT_SHARD=1/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_2of6](submodule_pin_not_downgraded_mutation_shard_2of6.md) | Shard 2 of 6 of the pin mutation proof (MUT_SHARD=2/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_3of6](submodule_pin_not_downgraded_mutation_shard_3of6.md) | Shard 3 of 6 of the pin mutation proof (MUT_SHARD=3/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_4of6](submodule_pin_not_downgraded_mutation_shard_4of6.md) | Shard 4 of 6 of the pin mutation proof (MUT_SHARD=4/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_5of6](submodule_pin_not_downgraded_mutation_shard_5of6.md) | Shard 5 of 6 of the pin mutation proof (MUT_SHARD=5/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_mutation_shard_6of6](submodule_pin_not_downgraded_mutation_shard_6of6.md) | Shard 6 of 6 of the pin mutation proof (MUT_SHARD=6/6); heavy full-suite unit |
+| [submodule_pin_not_downgraded_shard_lib](submodule_pin_not_downgraded_shard_lib.md) | The one hash and shard-of function the test and the partition checker share |
+| [cm_submodule_pin_not_downgraded_shards](cm_submodule_pin_not_downgraded_shards.md) | Partition map and checker for the pin mutation shards (map, names, check N) |
 | [cm_subsystem_shortcuts_mutation_test](cm_subsystem_shortcuts_mutation_test.md) | M4 keeps the WIRING call present while neutering the lookup, so only a runtime check can catch it. |
 | [cm_sync_upstreams_ff_only_mutation_test](cm_sync_upstreams_ff_only_mutation_test.md) | The git choke point cannot be bypassed: verb classification, spawn containment, killpg guards, import aliasing, and REFUSE-ALL as its own control needle. |
 | [cm_test_mock_pid_explicit_int_mutation_test](cm_test_mock_pid_explicit_int_mutation_test.md) | The BOB-126 mock-pid shape must fail, the fix idiom must pass in both assignment forms, and a never-read pid must not be flagged. |

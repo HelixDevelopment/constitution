@@ -837,7 +837,13 @@ scripts/gates/cm_status_summary_exists_for_every_status_mutation_test.sh	sh	entr
 scripts/gates/cm_status_summary_revision_header_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 139ms (2026-12-05, one direct run, rc 1); FAILING: META FAIL G1: the CM-STATUS-SUMMARY-REVISION-HEADER gate does not PASS on an untouched copy
 scripts/gates/cm_status_summary_two_audience_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 262ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_storage_floor_and_scratch_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto
-scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh	sh	member	heavy	-	scripts/gates/submodule_pin_not_downgraded_mutation_shard_1of6.sh	override: run in six shards (MUT_SHARD=k/6, one wrapper per shard, each its own timer row); as one unit it did not finish in the 14400 s cap (B5 run rc 124); covered_by names shard 1 (one entry per row); every shard wrapper is an entry; partition proved by tests/gates/test_pin_mutation_shards.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_1of6.sh	sh	entry	heavy	bash	-	auto: shard 1 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_2of6.sh	sh	entry	heavy	bash	-	auto: shard 2 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_3of6.sh	sh	entry	heavy	bash	-	auto: shard 3 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_4of6.sh	sh	entry	heavy	bash	-	auto: shard 4 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_5of6.sh	sh	entry	heavy	bash	-	auto: shard 5 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
+scripts/gates/submodule_pin_not_downgraded_mutation_shard_6of6.sh	sh	entry	heavy	bash	-	auto: shard 6 of 6 of scripts/gates/cm_submodule_pin_not_downgraded_mutation_test.sh
 scripts/gates/cm_subsystem_shortcuts_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_summary_clarity_descriptions_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 456ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_sync_upstreams_ff_only_mutation_test.sh	sh	member	heavy	-	tests/sync/run_all.sh	auto: run by tests/sync/run_all.sh
@@ -1174,6 +1180,7 @@ tests/gates/test_oracle_frozen_exclusions.sh	sh	entry	default	bash	-	auto
 tests/gates/test_oracle_ratchet_and_consumer_skips.sh	sh	entry	default	bash	-	auto
 tests/gates/test_oracle_verdict_fields.sh	sh	entry	default	bash	-	auto
 tests/gates/test_owed_accounted_lib.sh	sh	entry	default	bash	-	auto
+tests/gates/test_pin_mutation_shards.sh	sh	entry	default	bash	-	override: default tier on purpose, about 19 s (measured): it proves the shard partition over the 578 names without running a mutant, so the name word mutation does not make it heavy
 tests/gates/test_pre_update_ref_forwarding.sh	sh	entry	default	bash	-	auto
 tests/gates/test_source_hash.sh	sh	entry	default	bash	-	auto
 tests/gates/test_standalone_canon_gates.sh	sh	entry	default	bash	-	auto
