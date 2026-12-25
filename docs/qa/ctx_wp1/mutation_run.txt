@@ -1,4 +1,15 @@
 CONTROL clean copy passes
+KILLED   card-shape-check-off
+KILLED   card-bad-lead-never-matches
+KILLED   card-quote-lead-allowed
+KILLED   card-verbatim-check-off
+KILLED   override-verbatim-check-off
+SURVIVED override-see-unchecked
+KILLED   stale-override-allowed
+KILLED   list-marker-split-allowed
+KILLED   abbreviation-split-allowed
+KILLED   last-modal-sentence-wins
+KILLED   summary-label-bonus-removed
 KILLED   card-text-altered-no-guard
 KILLED   card-verbatim-guard-removed-and-text-cut
 KILLED   first-card-dropped
@@ -10,6 +21,10 @@ KILLED   l1-header-not-deterministic
 KILLED   group-fallback-instead-of-error
 KILLED   unused-trigger-group-allowed
 KILLED   missing-trigger-group-allowed
+KILLED   hard-ceiling-raised
+KILLED   hard-ceiling-build-check-off
+SURVIVED hard-ceiling-limit-not-clamped
+KILLED   hard-ceiling-limits-file-unchecked
 KILLED   limit-has-no-headroom
 KILLED   limits-file-not-compared
 KILLED   reasonless-long-card-allowed
@@ -17,12 +32,41 @@ KILLED   over-2000-allowed
 KILLED   l1-over-budget-allowed
 KILLED   missing-card-not-reported
 KILLED   check-never-fails
+KILLED   census-digit-headings-not-seen
+KILLED   census-needle-present-unchecked
+KILLED   census-needle-absent-unchecked
+SURVIVED census-unlisted-heading-ignored
+SURVIVED census-rule-file-content-unchecked
+SURVIVED census-tiling-unchecked
+SURVIVED census-count-unchecked
+KILLED   extra-rule-files-ignored
+SURVIVED extra-dirs-and-links-not-odd
+KILLED   extra-non-md-written-kept
+KILLED   generic-trigger-allowed
+SURVIVED short-trigger-allowed
+SURVIVED duplicate-trigger-allowed
+KILLED   ungrounded-trigger-allowed
 KILLED   canon-unreadable-is-exit-1
-KILLED   stale-rule-file-kept
+mutation anchor found 0 times: '        if p.name not in want_rules:\n            p.unlink()'
+BROKEN   stale-rule-file-kept (anchor missing)
+KILLED   numbered-section-form-dropped
+KILLED   appendix-form-dropped
 KILLED   bare-heading-form-dropped
 KILLED   lettered-heading-form-dropped
 KILLED   lettered-bold-form-dropped
 KILLED   rule-file-name-keeps-parentheses
 KILLED   section-8-group-removed
 KILLED   section-11-group-removed
-SUMMARY killed=26 survived=0
+SUMMARY killed=47 survived=10
+CONTROL clean copy passes
+KILLED   override-see-unchecked
+KILLED   hard-ceiling-limit-not-clamped
+KILLED   census-unlisted-heading-ignored
+KILLED   census-rule-file-content-unchecked
+KILLED   census-tiling-unchecked
+KILLED   census-count-unchecked
+KILLED   extra-dirs-and-links-not-odd
+KILLED   short-trigger-allowed
+KILLED   duplicate-trigger-allowed
+KILLED   stale-rule-file-kept
+SUMMARY killed=10 survived=0

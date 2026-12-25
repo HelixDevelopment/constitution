@@ -94,6 +94,15 @@ def test_anchor_integrity(cat) -> tuple[bool, str]:
         if bare:
             heads.add("§" + bare.group(1))
             continue
+        # WP1 round 2 (review F1): the numbered canon sections '## 1.' to '## 7.' and the appendices
+        sec = re.match(r"^##\s+(\d+)\.\s", line)
+        if sec:
+            heads.add("§" + sec.group(1))
+            continue
+        app = re.match(r"^##\s+Appendix\s+([A-Z])\s*(?:—|-)", line)
+        if app:
+            heads.add("§Appendix." + app.group(1))
+            continue
         b = re.match(r"^\*\*(§\d+(?:\.\d+)*(?:\([A-Z]\))?)\s*(?:—|-)", line)
         if b:
             heads.add(b.group(1))
@@ -103,6 +112,18 @@ def test_anchor_integrity(cat) -> tuple[bool, str]:
     if missing or extra:
         return False, f"missing={missing[:5]} extra={extra[:5]}"
     return True, f"{len(heads)} clause headings == catalog ids"
+
+
+def test_independent_census(cat) -> tuple[bool, str]:
+    """scripts/context/canon_census.py shares no parser with the generator: it accounts for every
+    canon line after the preamble and for every heading-shaped line (WP1 round 2, review F1)."""
+    eng = ROOT / "scripts" / "context" / "canon_census.py"
+    if not eng.is_file():
+        return False, "scripts/context/canon_census.py missing (a missing check is never a pass)"
+    rc = subprocess.run([sys.executable, "-I", str(eng), "--canon", str(ROOT / "Constitution.md"),
+                         "--manifest", str(MANIFEST)], capture_output=True, text=True)
+    out = (rc.stdout + rc.stderr).strip().splitlines()
+    return rc.returncode == 0, (out[-1] if out else f"rc={rc.returncode}")
 
 
 def test_twin_consistency(cat) -> tuple[bool, str]:
@@ -180,6 +201,7 @@ def test_no_placeholders() -> tuple[bool, str]:
 CHECKS = [
     ("test_catalog_complete", test_catalog_complete),
     ("test_anchor_integrity", test_anchor_integrity),
+    ("test_independent_census", test_independent_census),
     ("test_twin_consistency", test_twin_consistency),
     ("test_split_reproducible", lambda cat: test_split_reproducible()),
     ("test_no_placeholders", lambda cat: test_no_placeholders()),

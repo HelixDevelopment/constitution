@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-The suite for `build_layers.py`, written before the tool (RED recorded in `docs/qa/ctx_wp1/red_run.txt`). 36 checks: the canon heading count against the catalog, each card a byte-exact substring of its rule file, every id literally in exactly one L1 row, the budgets, three-run hash identity, named drift messages, stale-rule and trigger-data cases.
+The suite for `build_layers.py`, written before the tool (RED recorded in `docs/qa/ctx_wp1/red_run.txt`). 73 checks after round 2 (card quality, ceiling, extra files, triggers, census); the original 36: the canon heading count against the catalog, each card a byte-exact substring of its rule file, every id literally in exactly one L1 row, the budgets, three-run hash identity, named drift messages, stale-rule and trigger-data cases.
 
 ## Prerequisites
 `bash`, `python3`.

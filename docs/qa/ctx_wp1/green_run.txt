@@ -1,23 +1,10 @@
-  PASS  T0 committed layers pass --check (got 0)
-  PASS  T1 §11.4.10.A, §11.4.184(I), §11.4.184(J), §1.1, §2.1 are catalog ids with a rule file
-canon openers 322 catalog 322 missing [] extra []
-  PASS  T2 independent count of canon clause openers == catalog anchors
-  PASS  T3 every card text is byte-exact canon text; rule path and hash resolve
-  PASS  T4 every anchor id is a literal token in exactly one L1 group row
-  PASS  T5 L1 <= 6144 B; cards <= 600 B or long with a reason; none > 2000 B
-  PASS  T6 three --write runs hash identically (04cc8491647afca5)
-  PASS  T6b a fresh write equals the committed generated files
-  PASS  T7a edited index.md is drift (got 1)
-  PASS  T7b a dropped card is drift (got 1)
-  PASS  T7c a one-word change in a card is drift (got 1)
-  PASS  T7d a stale source hash is drift (got 1)
-  PASS  T7e an id dropped from L1 is drift (got 1)
-  PASS  T7f a missing rule file is drift (got 1)
-  PASS  T8 L1 over its limit fails --check (got 1)
-  PASS  T8b cards form over its limit fails --check (got 1)
-  PASS  T9 anchor with no group exits 1 (got 1)
-  PASS  T9b the unmapped id is named
-  PASS  T10 --check with missing canon exits 2 (got 2)
-  PASS  T10b --write with missing canon exits 2 (got 2)
-  PASS  T11 --check prints the measured cards form size
-21 passed, 0 failed
+  PASS  T26i unreadable canon is exit 2 (got 2)
+  PASS  T27 validate_structure: catalog_complete, anchor_integrity, independent_census do not fail
+90 passed, 0 failed
+anchors      : 332
+L1 index     : 5047 B (limit 6144 B)
+cards        : 141863 B in cards.json; card text median 262 B, max 1613 B, over target 122, long 30
+cards form   : 153054 B (L0 budget 6144 + L1 5047 + cards 141863); limit 168360 B; est tokens 38264 (bytes/4, not a tokenizer)
+check: reproducible and complete (336 progressive file(s), 332 card(s))
+census: 332 heading-shaped canon lines, 332 distinct ids, 332 manifest rules; preamble 132 lines; non-blank lines after preamble: canon 9752, rule files 9752
+canon_census: OK (every canon line after the preamble is in its own section's rule file; control needles ok)

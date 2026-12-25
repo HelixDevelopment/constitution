@@ -45,3 +45,5 @@ Parses with `generate_split.parse`, assigns groups with `anchor_lib.assign_group
 
 ## Last verified
 2026-12-25: `--check` reproducible and complete (326 progressive files, 322 cards); L1 4,792 B; cards.json 113,934 B; three `--write` runs give one hash (`docs/qa/ctx_wp1/green_run.txt`).
+
+2026-12-25 (round 2): `--check` reproducible and complete (336 progressive files, 332 cards); L1 5,047 B; cards.json 141,863 B. Card text is chosen by `operative()` scoring with `bad_shape()` rejection, or taken from `config/context/card_overrides.json` (`{"cards":{"§id":{"spans":[verbatim...],"why":"...","see":["§id"]}}}`; spans joined by ` […] `; each span must be a verbatim substring of its rule file). Triggers in `config/context/group_triggers.json` are validated: at least 3 characters, not on the generic stoplist, grounded in the group's own anchors, no duplicates across groups.

@@ -25,3 +25,12 @@
 # added 2026-12-25 (context-efficiency WP1): lettered anchors the split now emits; no twin names them.
 §11.4.184(I)
 §11.4.184(J)
+# added 2026-12-25 (context-efficiency WP1 round 2, review F1): the appendices are canon sections with their own rule file; no twin names them.
+§Appendix.A
+§Appendix.B
+§Appendix.C
+# added 2026-12-25 (WP1 round 2, review F1): numbered canon sections the split now emits; no twin names them as a bare section.
+§4
+§5
+§6
+§7

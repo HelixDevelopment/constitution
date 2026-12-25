@@ -79,7 +79,6 @@ MODAL1_RE = re.compile(r"\b(MUST|NEVER|FORBIDDEN|REQUIRED|MANDATORY|SHALL)\b")
 MODAL2_RE = re.compile(r"\b(must|never|forbidden|mandatory)\b")
 SKIP_LEAD_RE = re.compile(r"^[*_ \"]*(Forensic|Verbatim|Operator mandate|User mandate)\b")
 PRIMARY_WINDOW = 8
-ABBREV = {"e.g.", "i.e.", "vs.", "cf.", "no."}
 
 
 class Fatal(Exception):
@@ -113,8 +112,39 @@ def sha256_bytes(b: bytes) -> str:
 
 
 # --------------------------------------------------------------------- cards
+# Single words that fire on ordinary prompts ("make it red", "load the page", "build the table"); a trigger must be a
+# specific word or phrase. Reviewed list, extend when a false trigger is found (tests/context/test_build_layers.sh T21).
+GENERIC_TRIGGERS = frozenset({"red", "green", "load", "build", "gate", "force", "tag", "process", "agent", "ui", "token",
+                              "delete", "lock", "label", "image", "cycle", "effort", "quality", "guess", "status",
+                              "feature", "component", "screen", "hook", "kill", "item", "run", "file", "code", "change"})
+
+JOIN = " […] "   # separates the verbatim spans of a hand-reviewed card; each span is a verbatim substring of canon
+ABBREV_TOK = {"e.g.", "i.e.", "vs.", "cf.", "no.", "etc.", "approx."}
+LIST_MARK_TOK = re.compile(r"^[(\[*`\"_]*(?:\d{1,2}|[A-Za-z])[.)]$")
+SECTION_TOK = re.compile(r"^[(\[*`\"_]*§[\d.]*\.$")
+# A sentence that is ABOUT the rule (a gap, an incident, a citation note, a mutation list, a quotation) is
+# never the operative sentence. Matched on the sentence with leading emphasis marks and a label removed.
+BAD_LEAD_RE = re.compile(
+    r"^(?:spec\.md|\w+\.md:\d|Forensic|Verbatim|Operator mandate|User mandate|Operator decision|Measured|FACT|Honest (?:boundary|scope)|"
+    r"Classification|Composes|Propagation gate|Canonical authority|Non-compliance|No escape hatch|Provenance|"
+    r"CITATION|Citation|Gate\b|The gap|The GAP|Why a new|Why NEW|Terms\b|Process note|Amended|Amendment|Precedence note|"
+    r"Interim|Status:|Evidence|Reference|Gaps this|Not claimed|Forensic motivation|Research grounding|"
+    r"No anchor|No rule|None of|Neither|Nothing in|Full anchor text|This shall be|Dated|See also|Example|Examples|"
+    r"Recommended|Gates?:|Paired|Mutation|Golden|Prior mandate|The lesson|The fix|The remediation|The discipline exists|"
+    r"The 20\d\d|Because|Removing|Across one|Triggered|Both organisations|Refines|Extends|Strengthens|§\d)\b", re.I)
+BAD_ANY_RE = re.compile(
+    r"(?:\bNo anchor\b|\bpaired §1\.1 mutation\b|\bgate-code\b|\bpropagation gate\b|\bforensic\b|\bverbatim (?:operator|user) mandate\b|"
+    r"\bFull anchor text\b|\bnot claimed shipped\b|\bmeasured \d|\bCITATION NOTE\b)", re.I)
+SUMMARY_LABEL_RE = re.compile(r"^[*_ ]*(?:Compact summary|Summary|The mandate|Operative rule|The rule|Rule)[:.]?[*_ ]*:?[*_ ]*", re.I)
+FULL_ANCHOR_PREFIX_RE = re.compile(r"^Full anchor per Phase 3 landing brief §[\d.]+\.\s*")
+LABEL_ONLY_RE = re.compile(r"^\*{1,2}[^*\n]{3,160}\*{1,2}$")
+HOLLOW_LEAD_RE = re.compile(
+    r"^(?:\d{1,2}[.)]\s|[-*]\s|Rules?:|Per\s|(?:They|It|Its|This|These|Those|Such|Their|Each such|The operation|MUST|Must|Never|NEVER)\b|[a-z])")
+LEAD_STRIP_RE = re.compile(r"^[*_ \"“`(\[]+")
+
+
 def sentences(block: str):
-    """Yield (start, end) spans of sentences of one paragraph block. Spans are slices of the block."""
+    """Spans (start, end) of the sentences of one paragraph block. Spans are slices of the block."""
     out = []
     start = 0
     n = len(block)
@@ -129,7 +159,8 @@ def sentences(block: str):
         if not (nxt.isupper() or nxt.isdigit() or nxt in "*`(§\"[<_"):
             continue
         tok = re.search(r"(\S+)$", block[:end]).group(1)
-        if tok.lower() in ABBREV or re.match(r"^[(\[*`\"_]*§[\d.]*\.$", tok) or re.match(r"^\(?[A-Z]\.$", tok):
+        low = tok.lower().lstrip("([*`\"_")
+        if low in ABBREV_TOK or SECTION_TOK.match(tok) or LIST_MARK_TOK.match(tok):
             continue
         out.append((start, end))
         start = end
@@ -138,41 +169,133 @@ def sentences(block: str):
     return out
 
 
+def bare(t: str) -> str:
+    """The sentence with leading emphasis marks, quotes and a 'Compact summary:' style label removed (for matching only)."""
+    u = LEAD_STRIP_RE.sub("", t)
+    u2 = SUMMARY_LABEL_RE.sub("", u)
+    return LEAD_STRIP_RE.sub("", u2) if u2 != u else u
+
+
+def bad_shape(t: str):
+    """Why a HEURISTIC card text is not acceptable as an operative card, or None. Hand-reviewed cards skip this."""
+    u = bare(t)
+    if len(t) < MIN_SENTENCE:
+        return "too short"
+    stripped = t.rstrip("*_ \n`")
+    if stripped.endswith(":"):
+        return "ends in a colon (a list lead-in with no list)"
+    if re.search(r"(?:\(e\.g\.|\(i\.e\.|\bvs\.|\be\.g\.|\bi\.e\.)\s*$", stripped):
+        return "cut at an abbreviation"
+    if re.search(r"(?:\*\*|:)\s*(?:\d{1,2}|\([A-Za-z0-9]\))[.)]?\s*$", stripped):
+        return "cut at a list marker"
+    if t.lstrip().startswith(">"):
+        return "a quotation, not the rule"
+    if t.count('"') % 2:
+        return "unbalanced quote"
+    if BAD_LEAD_RE.match(u) or BAD_ANY_RE.search(t):
+        return "describes a gap, incident, citation, mutation, quotation or gate instead of stating the rule"
+    return None
+
+
 def operative(clause_text: str):
     """Return (text, reason|None) for one rule file text. The text is a verbatim slice of clause_text."""
     lines = clause_text.split("\n")
     head = lines[0]
-    bold = re.match(r"^\*\*§\d+(?:\.\d+)*(?:\([A-Z]\))?\s*(?:—|-)\s*.*?\*\*", head)
+    bold = re.match(r"^\*\*(?:§\d+(?:\.\d+)*(?:\([A-Z]\))?|§?Appendix\.[A-Z])\s*(?:—|-)\s*.*?\*\*", head)
     if bold:
         src = head[bold.end():] + "\n" + "\n".join(lines[1:])
     else:
         src = "\n".join(lines[1:])
-    cands = []
+    title_words = set(re.findall(r"[a-z][a-z-]{4,}", head.lower()))
+    cands = []   # (score, order, abs_start, abs_end)
     pos = 0
+    order = 0
     for block in src.split("\n\n"):
         bstart = pos
         pos += len(block) + 2
         lead = block.lstrip()
         if not lead or lead.startswith(("#", "|", ">", "```", "---", "- ", "* ")):
             continue
-        for s, e in sentences(block):
-            t = block[s:e].strip()
+        for k, (s, e) in enumerate(sentences(block)):
+            raw = block[s:e]
+            t = raw.strip()
             if len(t) < MIN_SENTENCE or SKIP_LEAD_RE.match(t) or t.count('"') % 2 or t.startswith(("\"", "“")):
                 continue
-            cands.append(t)
+            off = len(raw) - len(raw.lstrip())
+            a = bstart + s + off
+            u = bare(t)
+            score = 0
+            if MODAL1_RE.search(t):
+                score += 3
+            elif MODAL2_RE.search(t):
+                score += 1
+            if SUMMARY_LABEL_RE.match(LEAD_STRIP_RE.sub("", t)) or re.match(r"^\(A\)", u) or re.match(r"^\*{0,2}\(A\)", t.lstrip("*_ ")):
+                score += 4
+            if re.search(r"\bMUST\b|\bNEVER\b", t[:160]):
+                score += 1
+            if bad_shape(t):
+                score -= 8
+            if HOLLOW_LEAD_RE.match(u):
+                score -= 5     # a list item, a bare label or a pronoun with no antecedent states no rule on its own
+            ov = len(title_words & set(w for w in re.findall(r"[a-z][a-z-]{4,}", t.lower())))
+            score += min(ov, 4)
+            if len(t.encode("utf-8")) > CARD_NORMAL_MAX:
+                score -= 2
+            cands.append((score, order, a, a + len(t)))
+            order += 1
     if not cands:
         t = head.strip()
         if not t:
             raise Fatal("empty clause text")
         return t, None
-    pool = ([t for t in cands if MODAL1_RE.search(t)] or [t for t in cands if MODAL2_RE.search(t)] or cands)
-    pick = None
-    for t in pool[:PRIMARY_WINDOW]:
-        if len(t.encode("utf-8")) <= CARD_NORMAL_MAX:
-            pick = t
-            break
-    if pick is None:
-        pick = pool[0]
+    best = max(cands, key=lambda c: (c[0], -c[1]))
+    a, b = best[2], best[3]
+    m = FULL_ANCHOR_PREFIX_RE.match(src[a:b])
+    if m:
+        a += m.end()
+    # a bold label alone ('**(A) Heading.**') carries the sentence that follows it (possibly in the next paragraph)
+    if LABEL_ONLY_RE.match(src[a:b].strip()):
+        nxt = re.compile(r"\s+").match(src, b)
+        c0 = nxt.end() if nxt else b
+        sents = None
+        blk_end = src.find("\n\n", c0)
+        blk = src[c0:blk_end if blk_end != -1 else len(src)]
+        for (s2, e2) in sentences(blk):
+            if e2 - s2 >= MIN_SENTENCE:
+                b = c0 + e2
+                break
+    # a list lead-in ('...MUST verify:') carries its first items, whole lines, inside the normal limit
+    # (the first item is always carried, even over the limit; a blank line before the list is allowed)
+    if src[a:b].rstrip("*_ `").endswith(":"):
+        rest = src[b:].split("\n")           # rest[0] is the remainder of the lead-in line (empty)
+        end = b
+        taken = 0
+        off = b
+        for k, ln in enumerate(rest):
+            if k > 0:
+                off += 1                       # the newline before this line
+            if k == 0:
+                off += len(ln)
+                continue
+            if not ln.strip():
+                off += len(ln)
+                continue
+            if not re.match(r"^\s*(?:[-*]|\d{1,2}[.)])\s", ln) and taken == 0:
+                break
+            if not re.match(r"^\s*(?:[-*]|\d{1,2}[.)]|\S)", ln):
+                break
+            if taken and len(src[a:off + len(ln)].encode("utf-8")) > CARD_NORMAL_MAX:
+                break
+            if taken and re.match(r"^\S", ln) and not re.match(r"^(?:[-*]|\d{1,2}[.)])\s", ln):
+                break
+            off += len(ln)
+            end = off
+            taken += 1
+            if len(src[a:end].encode("utf-8")) > CARD_NORMAL_MAX:
+                break
+        if end > b:
+            b = end
+    pick = src[a:b].rstrip()
     n = len(pick.encode("utf-8"))
     if n <= CARD_NORMAL_MAX:
         return pick, None
@@ -183,6 +306,17 @@ def operative(clause_text: str):
     if sp > CARD_LONG_MAX // 2:
         cut = cut[:sp]
     return cut, f"operative sentence is {n} B; a verbatim prefix of at most {CARD_LONG_MAX} B is carried"
+
+
+def verbatim_problem(card_text: str, rule_text: str):
+    """None when every ' […] '-separated span of the card is a verbatim, non-empty substring of the rule text."""
+    parts = card_text.split(JOIN)
+    for p in parts:
+        if not p.strip():
+            return "empty span"
+        if p not in rule_text:
+            return "span is not a verbatim substring of the rule file: " + p[:50].replace("\n", " ")
+    return None
 
 
 def render_cards(cards) -> str:
@@ -217,7 +351,51 @@ def read_triggers(cfg: Path):
         if not (isinstance(v, list) and v and all(isinstance(w, str) and w and w == w.strip().lower() for w in v)
                 and len(set(v)) == len(v)):
             raise Fatal(f"{p}: group {k}: triggers must be a non-empty list of unique lowercase words")
+    seen = {}
+    for k, v in g.items():
+        for w in v:
+            if len(w) < 3:
+                raise Fatal(f"{p}: group {k}: trigger {w!r} is shorter than 3 characters")
+            if w in GENERIC_TRIGGERS:
+                raise Fatal(f"{p}: group {k}: trigger {w!r} is a generic word that fires on ordinary prompts; use a specific phrase")
+            if w in seen:
+                raise Fatal(f"{p}: trigger {w!r} is in both {seen[w]} and {k}; a trigger names one group")
+            seen[w] = k
     return g
+
+
+def check_triggers_grounded(triggers, entries, clauses):
+    """Every trigger must occur in the text of an anchor of its own group (kills nonsense triggers)."""
+    text = {}
+    group = {e["id"]: e["group"] for e in entries}
+    for c in clauses:
+        text[group[c["id"]]] = text.get(group[c["id"]], "") + "\n" + c["text"].lower()
+    for g, words in triggers.items():
+        for w in words:
+            if w not in text.get(g, ""):
+                raise Fatal(f"trigger {w!r} of group {g} occurs in no anchor of that group; triggers must come from the canon text")
+
+
+def read_overrides(cfg: Path):
+    """config/context/card_overrides.json: {"cards": {"§id": {"spans": ["verbatim span", ...], "why": "..."}}}.
+    Hand-reviewed cards for anchors whose heuristic card is misleading or empty of a rule. Optional file."""
+    p = cfg / "card_overrides.json"
+    if not p.is_file():
+        return {}
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise Fatal(f"cannot read {p}: {e.__class__.__name__}", 2)
+    c = d.get("cards")
+    if not isinstance(c, dict):
+        raise Fatal(f"{p}: no 'cards' object", 2)
+    for k, v in c.items():
+        if not (isinstance(v, dict) and isinstance(v.get("spans"), list) and v["spans"]
+                and all(isinstance(x, str) and x.strip() for x in v["spans"])
+                and isinstance(v.get("why"), str) and v["why"].strip()
+                and (v.get("see") is None or (isinstance(v["see"], list) and all(isinstance(x, str) and x for x in v["see"])))):
+            raise Fatal(f"{p}: override {k}: needs a non-empty 'spans' list of strings, a 'why' and, optionally, a 'see' list of anchor ids")
+    return c
 
 
 def build_into(src: Path, out: Path, cfg_in: Path):
@@ -226,6 +404,7 @@ def build_into(src: Path, out: Path, cfg_in: Path):
     if not src.is_file():
         raise Fatal(f"canon unreadable: {src}", 2)
     triggers = read_triggers(cfg_in)
+    overrides = read_overrides(cfg_in)
     clauses = gs.parse(src)
     with tempfile.TemporaryDirectory() as td:
         gs.build(src, Path(td))
@@ -238,11 +417,32 @@ def build_into(src: Path, out: Path, cfg_in: Path):
     for c in clauses:
         fname = gs.rule_file_name(c["id"])
         rule_bytes = files["rules/" + fname]
-        text, reason = operative(c["text"])
-        if text.encode("utf-8") not in rule_bytes:
-            raise Fatal(f"card text of {c['id']} is not a verbatim substring of its rule file")
+        ov = overrides.get(c["id"])
+        if ov:
+            text = JOIN.join(ov["spans"])
+            n = len(text.encode("utf-8"))
+            reason = None if n <= CARD_NORMAL_MAX else f"hand-reviewed card is {n} B, over {CARD_NORMAL_MAX} B"
+            if n > CARD_LONG_MAX:
+                raise Fatal(f"override of {c['id']} is {n} B, over {CARD_LONG_MAX} B")
+            vp = verbatim_problem(text, rule_bytes.decode("utf-8"))
+            if vp:
+                raise Fatal(f"override of {c['id']}: {vp}")
+            bad_see = sorted(set(ov.get("see") or []) - {x["id"] for x in clauses})
+            if bad_see:
+                raise Fatal(f"override of {c['id']}: 'see' names anchor(s) canon does not have: " + ", ".join(bad_see))
+        else:
+            text, reason = operative(c["text"])
+            if text.encode("utf-8") not in rule_bytes:
+                raise Fatal(f"card text of {c['id']} is not a verbatim substring of its rule file")
+            why = bad_shape(text)
+            if why:
+                raise Fatal(f"card of {c['id']} has a bad shape ({why}): {text[:70]!r}; add a hand-reviewed span to config/context/card_overrides.json")
         card = {"id": c["id"], "rule": "progressive/rules/" + fname,
                 "sha": sha256_bytes(rule_bytes)[:SHA_LEN], "text": text}
+        if ov:
+            card["rev"] = 1
+            if ov.get("see"):
+                card["see"] = list(ov["see"])
         if reason:
             card["long"] = reason
         cards.append(card)
@@ -254,6 +454,10 @@ def build_into(src: Path, out: Path, cfg_in: Path):
         raise Fatal("group(s) without trigger words in group_triggers.json: " + ", ".join(missing))
     if unused:
         raise Fatal("group_triggers.json names group(s) no anchor uses: " + ", ".join(unused))
+    stale = sorted(set(overrides) - {c["id"] for c in clauses})
+    if stale:
+        raise Fatal("card_overrides.json names anchor(s) canon does not have: " + ", ".join(stale))
+    check_triggers_grounded(triggers, entries, clauses)
     index = render_index(entries, groups, triggers)
     files["index.md"] = index.encode("utf-8")
     files["cards.json"] = render_cards(cards).encode("utf-8")
@@ -280,6 +484,10 @@ def build_into(src: Path, out: Path, cfg_in: Path):
     return files, info
 
 
+def gs_rule_name(anchor_id: str) -> str:
+    return split_module().rule_file_name(anchor_id)
+
+
 def limits_bytes(limits) -> bytes:
     return (json.dumps(limits, indent=1, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8")
 
@@ -289,9 +497,17 @@ def do_write(src, out, cfg):
     out.mkdir(parents=True, exist_ok=True)
     (out / "rules").mkdir(parents=True, exist_ok=True)
     want_rules = {n.split("/", 1)[1] for n in files if n.startswith("rules/")}
-    for p in (out / "rules").glob("*.md"):
-        if p.name not in want_rules:
-            p.unlink()
+    base = out / "rules"
+    for p in sorted(base.rglob("*"), key=lambda q: -len(q.parts)):   # deepest first
+        rel = str(p.relative_to(base))
+        if p.is_symlink() or p.is_file():
+            if rel not in want_rules:
+                p.unlink()
+        elif p.is_dir():
+            try:
+                p.rmdir()          # only an empty directory goes; one that still holds a wanted file cannot be there
+            except OSError:
+                pass
     for name, data in files.items():
         (out / name).write_bytes(data)
     cfg.mkdir(parents=True, exist_ok=True)
@@ -309,12 +525,20 @@ def do_check(src, out, cfg):
         p = out / rel
         if p.is_file():
             have[rel] = p.read_bytes()
-    if (out / "rules").is_dir():
-        for p in sorted((out / "rules").glob("*.md")):
-            have["rules/" + p.name] = p.read_bytes()
+    # every entry under rules/ at any depth: a stray non-.md file, a subdirectory or a link is drift too
+    # (WP1 round 2, review F5)
+    odd = set()
+    base = out / "rules"
+    if base.is_dir():
+        for p in sorted(base.rglob("*")):
+            rel = "rules/" + str(p.relative_to(base))
+            if p.is_symlink() or p.is_dir() or not p.is_file():
+                odd.add(rel)
+            else:
+                have[rel] = p.read_bytes()
     for k in sorted(set(files) - set(have)):
         problems.append(f"missing: {k}")
-    for k in sorted(set(have) - set(files)):
+    for k in sorted((set(have) - set(files)) | odd):
         problems.append(f"extra: {k}")
     for k in sorted(set(files) & set(have)):
         if files[k] != have[k]:
@@ -337,6 +561,19 @@ def do_check(src, out, cfg):
         if a["id"] not in cids:
             problems.append(f"no card for {a['id']}")
     for c in committed:
+        rp = out / "rules" / (gs_rule_name(c["id"]))
+        try:
+            vp = verbatim_problem(c["text"], rp.read_text(encoding="utf-8"))
+        except OSError:
+            vp = "its rule file is unreadable"
+        if vp:
+            problems.append(f"card {c['id']} is not verbatim canon: {vp}")
+        elif c.get("see") and not set(c["see"]) <= cids:
+            problems.append(f"card {c['id']} 'see' names anchor(s) with no card: " + ", ".join(sorted(set(c["see"]) - cids)))
+        elif not c.get("rev"):
+            why = bad_shape(c["text"])
+            if why:
+                problems.append(f"card {c['id']} has a bad shape: {why}")
         n = len(c["text"].encode("utf-8"))
         if n > CARD_LONG_MAX:
             problems.append(f"card {c['id']} is {n} B, over {CARD_LONG_MAX} B")
@@ -350,6 +587,8 @@ def do_check(src, out, cfg):
             lim = json.loads(lp.read_text(encoding="utf-8"))
             if lim.get("l1_max_bytes", 0) < l1:
                 problems.append(f"L1 {l1} B exceeds the limits file's l1_max_bytes {lim.get('l1_max_bytes')}")
+            if lim.get("cards_form_limit_bytes", 0) > CARDS_FORM_HARD_CEILING:
+                problems.append(f"layer_limits.json: cards_form_limit_bytes {lim.get('cards_form_limit_bytes')} is over the hard ceiling {CARDS_FORM_HARD_CEILING} B")
             if lim.get("cards_form_limit_bytes", 0) < info["measured"]:
                 problems.append(f"cards form {info['measured']} B exceeds the limits file's {lim.get('cards_form_limit_bytes')} B")
         except ValueError:
@@ -382,6 +621,10 @@ def main(argv=None):
     ap.add_argument("--config", default=str(ROOT / "config" / "context"))
     a = ap.parse_args(argv)
     src, out, cfg = Path(a.source), Path(a.out), Path(a.config)
+    if a.write and (ROOT / "config" / "context" / "card_overrides.json").is_file() and not (cfg / "card_overrides.json").is_file() \
+            and not (cfg / "group_triggers.json").is_file():
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / "card_overrides.json").write_bytes((ROOT / "config" / "context" / "card_overrides.json").read_bytes())
     if a.write and not (cfg / "group_triggers.json").is_file():
         # a fresh --config directory: seed the hand-edited input from the repository copy
         default = ROOT / "config" / "context" / "group_triggers.json"

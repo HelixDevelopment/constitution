@@ -19,6 +19,7 @@ mkcopy() { # name : a scratch repo whose three generator files are private copie
   local d="$T/$1"; mkdir -p "$d/scripts/context" "$d/scripts/anchors" "$d/progressive" "$d/config"
   cp "$ROOT/scripts/context/build_layers.py" "$d/scripts/context/"
   cp "$ROOT/scripts/anchors/anchor_lib.py" "$d/scripts/anchors/"
+  cp "$ROOT/scripts/context/canon_census.py" "$d/scripts/context/"
   cp "$ROOT/progressive/generate_split.py" "$d/progressive/"
   ln -s "$ROOT/Constitution.md" "$d/Constitution.md"
   ln -s "$ROOT/config/context" "$d/config/context"
@@ -26,11 +27,13 @@ mkcopy() { # name : a scratch repo whose three generator files are private copie
     case "$(basename "$e")" in generate_split.py) ;; *) ln -s "$e" "$d/progressive/$(basename "$e")";; esac
   done
 }
-runtest() { BUILD="$T/$1/scripts/context/build_layers.py" nice -n 15 bash "$HERE/test_build_layers.sh" >"$T/$1.out" 2>&1; }
+runtest() { BUILD="$T/$1/scripts/context/build_layers.py" CENSUS="$T/$1/scripts/context/canon_census.py" nice -n 15 bash "$HERE/test_build_layers.sh" >"$T/$1.out" 2>&1; }
 mkcopy clean
 if runtest clean; then echo "CONTROL clean copy passes"; else echo "CONTROL FAILED: clean copy does not pass"; tail -5 "$T/clean.out"; exit 1; fi
 mut() { # name file old new [old new ...]
-  local n="$1" f="$2"; shift 2; mkcopy "$n"
+  local n="$1" f="$2"; shift 2
+  if [ -n "${MUT_ONLY:-}" ] && ! printf '%s\n' "$MUT_ONLY" | tr ',' '\n' | grep -qx "$n"; then return 0; fi   # MUT_ONLY=a,b reruns just those mutants
+  mkcopy "$n"
   if ! python3 -I - "$T/$n/$f" "$@" <<'PY'
 import sys
 p=sys.argv[1]; a=sys.argv[2:]; s=open(p).read()
@@ -45,6 +48,25 @@ PY
 }
 BL=scripts/context/build_layers.py; GS=progressive/generate_split.py; AL=scripts/anchors/anchor_lib.py
 # --- cards
+mut card-shape-check-off $BL '    u = bare(t)
+    if len(t) < MIN_SENTENCE:' '    return None
+    u = bare(t)
+    if len(t) < MIN_SENTENCE:'
+mut card-bad-lead-never-matches $BL '    if BAD_LEAD_RE.match(u) or BAD_ANY_RE.search(t):' '    if False:'
+mut card-quote-lead-allowed $BL '    if t.lstrip().startswith(">"):' '    if False:'
+mut card-verbatim-check-off $BL '    parts = card_text.split(JOIN)' '    return None
+    parts = card_text.split(JOIN)'
+mut override-verbatim-check-off $BL '            vp = verbatim_problem(text, rule_bytes.decode("utf-8"))
+            if vp:' '            vp = None
+            if vp:'
+mut override-see-unchecked $BL '            if bad_see:' '            if False:'
+mut stale-override-allowed $BL '    if stale:
+        raise Fatal("card_overrides.json' '    if False:
+        raise Fatal("card_overrides.json'
+mut list-marker-split-allowed $BL '        if low in ABBREV_TOK or SECTION_TOK.match(tok) or LIST_MARK_TOK.match(tok):' '        if low in ABBREV_TOK or SECTION_TOK.match(tok):'
+mut abbreviation-split-allowed $BL '        if low in ABBREV_TOK or SECTION_TOK.match(tok) or LIST_MARK_TOK.match(tok):' '        if SECTION_TOK.match(tok) or LIST_MARK_TOK.match(tok):'
+mut last-modal-sentence-wins $BL 'MODAL1_RE = re.compile(r"\b(MUST|NEVER|FORBIDDEN|REQUIRED|MANDATORY|SHALL)\b")' 'MODAL1_RE = re.compile(r"\b(MUST|NEVER|FORBIDDEN|REQUIRED|MANDATORY|SHALL)\b$")'
+mut summary-label-bonus-removed $BL 'SUMMARY_LABEL_RE = re.compile(r"^[*_ ]*(?:Compact summary|Summary|The mandate|Operative rule|The rule|Rule)[:.]?' 'SUMMARY_LABEL_RE = re.compile(r"^[*_ ]*(?:Compactsummary|Summaryx|The mandatex|Operative rulex|The rulex|Rulex)[:.]?'
 mut card-text-altered-no-guard $BL '        if text.encode("utf-8") not in rule_bytes:' '        text = text.replace(" ", "  ", 1)
         if False:'
 mut card-verbatim-guard-removed-and-text-cut $BL '        if text.encode("utf-8") not in rule_bytes:' '        text = text[:-1]
@@ -61,6 +83,10 @@ mut group-fallback-instead-of-error $BL '        raise Fatal(f"anchor {anchor_id
 mut unused-trigger-group-allowed $BL '    if unused:' '    if False:'
 mut missing-trigger-group-allowed $BL '    if missing:' '    if False:'
 # --- limits and budgets
+mut hard-ceiling-raised $BL 'CARDS_FORM_HARD_CEILING = 210000' 'CARDS_FORM_HARD_CEILING = 21000000'
+mut hard-ceiling-build-check-off $BL '    if measured > CARDS_FORM_HARD_CEILING:' '    if False:'
+mut hard-ceiling-limit-not-clamped $BL 'min(-(-measured * 11 // 10), CARDS_FORM_HARD_CEILING)' '-(-measured * 11 // 10)'
+mut hard-ceiling-limits-file-unchecked $BL '            if lim.get("cards_form_limit_bytes", 0) > CARDS_FORM_HARD_CEILING:' '            if False:'
 mut limit-has-no-headroom $BL '-(-measured * 11 // 10)' 'measured'
 mut limits-file-not-compared $BL '    elif lp.read_bytes() != limits_bytes(info["limits"]):' '    elif False:'
 mut reasonless-long-card-allowed $BL '        elif n > CARD_NORMAL_MAX and not c.get("long"):' '        elif False:'
@@ -73,11 +99,30 @@ mut missing-card-not-reported $BL '        if a["id"] not in cids:' '        if 
 mut check-never-fails $BL '    if problems:
         print("check: FAIL", file=sys.stderr)' '    if False:
         print("check: FAIL", file=sys.stderr)'
+# --- the independent census (the real generator is untouched, the census instrument is mutated)
+CC=scripts/context/canon_census.py
+mut census-digit-headings-not-seen $CC 'HEADING_SHAPE = re.compile(r"^(#{1,6})[ \t]+(§|\d|Appendix\b)")' 'HEADING_SHAPE = re.compile(r"^(#{1,6})[ \t]+(§|Appendix\b)")'
+mut census-needle-present-unchecked $CC '    if needle_present not in ids:' '    if False:'
+mut census-needle-absent-unchecked $CC '    if needle_absent in ids:' '    if False:'
+mut census-unlisted-heading-ignored $CC '        if got is None:' '        if False:'
+mut census-rule-file-content-unchecked $CC '        if data != want.encode("utf-8"):' '        if False:'
+mut census-tiling-unchecked $CC '            if ra["line_end"] + 1 != rb["line_start"]:' '            if False:'
+mut census-count-unchecked $CC '    if canon_nonblank != rule_nonblank:' '    if False:'
+# --- extra files, triggers
+mut extra-rule-files-ignored $BL '    for k in sorted((set(have) - set(files)) | odd):' '    for k in sorted(set(have) - set(files) - {"rules/notes.txt"}):'
+mut extra-dirs-and-links-not-odd $BL '            if p.is_symlink() or p.is_dir() or not p.is_file():' '            if False:'
+mut extra-non-md-written-kept $BL '        for p in sorted(Path(td).rglob("*")):' '        for p in sorted(Path(td).rglob("*.md")):'
+mut generic-trigger-allowed $BL '            if w in GENERIC_TRIGGERS:' '            if False:'
+mut short-trigger-allowed $BL '            if len(w) < 3:' '            if False:'
+mut duplicate-trigger-allowed $BL '            if w in seen:' '            if False:'
+mut ungrounded-trigger-allowed $BL '            if w not in text.get(g, ""):' '            if False:'
 mut canon-unreadable-is-exit-1 $BL 'raise Fatal(f"canon unreadable: {src}", 2)' 'raise Fatal(f"canon unreadable: {src}", 1)'
-mut stale-rule-file-kept $BL '        if p.name not in want_rules:
-            p.unlink()' '        if False:
-            p.unlink()'
+mut stale-rule-file-kept $BL '            if rel not in want_rules:
+                p.unlink()' '            if False:
+                p.unlink()'
 # --- the split
+mut numbered-section-form-dropped $GS '        sec = SECTION_RE.match(line)' '        sec = None'
+mut appendix-form-dropped $GS '        app = APPENDIX_RE.match(line)' '        app = None'
 mut bare-heading-form-dropped $GS '        bare = BARE_RE.match(line)' '        bare = None'
 mut lettered-heading-form-dropped $GS 'CLAUSE_RE = re.compile(r"^(#{2,6})\s+§(\d+(?:\.\d+)*(?:\.[A-Z])?)\.?' 'CLAUSE_RE = re.compile(r"^(#{2,6})\s+§(\d+(?:\.\d+)*)\.?'
 mut lettered-bold-form-dropped $GS 'BOLD_RE = re.compile(r"^\*\*§(\d+(?:\.\d+)*(?:\([A-Z]\))?)' 'BOLD_RE = re.compile(r"^\*\*§(\d+(?:\.\d+)*)'

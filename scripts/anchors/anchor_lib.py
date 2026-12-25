@@ -660,6 +660,19 @@ EXPLICIT_ID_GROUPS = {
     "8": "testing-and-tdd",
     "10": "governance-and-constitution-meta",
     "11": "anti-bluff-and-evidence",
+    # --- added 2026-12-25 (context-efficiency WP1 round 2, review F1) — the numbered canon
+    # sections '## 1.' to '## 7.' and the three appendices. Each is a section of canon with MUST
+    # text and now has its own rule file, so each needs a group.
+    "1": "testing-and-tdd",
+    "2": "git-and-data-safety",
+    "3": "git-and-data-safety",
+    "4": "project-lifecycle-and-release",
+    "5": "documentation-and-export",
+    "6": "documentation-and-export",
+    "7": "anti-bluff-and-evidence",
+    "Appendix.A": "testing-and-tdd",
+    "Appendix.B": "governance-and-constitution-meta",
+    "Appendix.C": "git-and-data-safety",
 }
 
 

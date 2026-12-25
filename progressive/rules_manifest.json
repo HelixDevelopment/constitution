@@ -1,10 +1,16 @@
 {
- "anchor_count": 322,
+ "anchor_count": 332,
  "rules": {
+  "§1": {
+   "file": "progressive/rules/1.md",
+   "hash": "sha256:d8b0f6f043b15114b9bc97a8ba8581a0b9fafff8570d0230d3595c0d245774bd",
+   "line_end": 146,
+   "line_start": 133
+  },
   "§1.1": {
    "file": "progressive/rules/1.1.md",
-   "hash": "sha256:785d2792bb78a0ea00bdde44d852e09ba1786e847820bed57dd976fb1d495768",
-   "line_end": 184,
+   "hash": "sha256:272836b14b3c829b81c314b1f5106e68cf5ad4914cd86aa9c4c5e8bf34b2bfc9",
+   "line_end": 167,
    "line_start": 147
   },
   "§10": {
@@ -657,8 +663,8 @@
   },
   "§11.4.192": {
    "file": "progressive/rules/11.4.192.md",
-   "hash": "sha256:3fab4276bc0581dbd9e41f48481e127a389c381f8864cac1e96651559e5b8744",
-   "line_end": 10711,
+   "hash": "sha256:c913cc4613443b265911eea8a63154568e0e6b72807b7f6492ccafaeb9959dea",
+   "line_end": 10695,
    "line_start": 10692
   },
   "§11.4.193": {
@@ -1857,8 +1863,8 @@
   },
   "§12.12": {
    "file": "progressive/rules/12.12.md",
-   "hash": "sha256:69071ce04c1482f58ee666b3fdb4f452d08d45e81840042fad7a075dab0273c3",
-   "line_end": 10629,
+   "hash": "sha256:a76c908bf612e4b61720a3015ea894f901b638ff2fe738fd44ecdb923b3894c4",
+   "line_end": 10589,
    "line_start": 10566
   },
   "§12.2": {
@@ -1885,11 +1891,47 @@
    "line_end": 10503,
    "line_start": 10354
   },
+  "§2": {
+   "file": "progressive/rules/2.md",
+   "hash": "sha256:b39730d64bd206f87ba07c2d792f33364197266f8770c332e8e2cd31529bab4e",
+   "line_end": 184,
+   "line_start": 168
+  },
   "§2.1": {
    "file": "progressive/rules/2.1.md",
-   "hash": "sha256:fc0d438e1eafa309de2094649259441a41f509dee0b23ba86ac9ee60e626ab39",
-   "line_end": 284,
+   "hash": "sha256:6d6f900796660642e908af5c0d684a0e3dc45be911cdb69e77516cc3b80ac8cf",
+   "line_end": 200,
    "line_start": 185
+  },
+  "§3": {
+   "file": "progressive/rules/3.md",
+   "hash": "sha256:741bb3d673d74e272b23f427eab7c26d207ead08e824327c22d5110c8b89dc74",
+   "line_end": 217,
+   "line_start": 201
+  },
+  "§4": {
+   "file": "progressive/rules/4.md",
+   "hash": "sha256:5c1f3170ed6f68c6fd5e8a545db24b17dcad777436a8702e718c51e056ed52d6",
+   "line_end": 228,
+   "line_start": 218
+  },
+  "§5": {
+   "file": "progressive/rules/5.md",
+   "hash": "sha256:778d0e622f6b1c677c8024b6a0d53ce77f8689f9c8369a2a2e80936b00cebf8c",
+   "line_end": 249,
+   "line_start": 229
+  },
+  "§6": {
+   "file": "progressive/rules/6.md",
+   "hash": "sha256:1c1453a001e3939997b601b7eaa41bd8efa6a00b2b00f76a147053e1697123a7",
+   "line_end": 267,
+   "line_start": 250
+  },
+  "§7": {
+   "file": "progressive/rules/7.md",
+   "hash": "sha256:5493c701de4d8e9a462998fc1188ab1f1d277cafcab90d56b8057f4bde4cca92",
+   "line_end": 284,
+   "line_start": 268
   },
   "§7.1": {
    "file": "progressive/rules/7.1.md",
@@ -1932,6 +1974,24 @@
    "hash": "sha256:2557a99b02acc9169b19842823809366bb326c9a80ffa5df26a00d78fce3c97c",
    "line_end": 444,
    "line_start": 432
+  },
+  "§Appendix.A": {
+   "file": "progressive/rules/Appendix.A.md",
+   "hash": "sha256:45f6c206f5cda104a0d1ba1bbb3333ab5b2949d216ba2515d32b448055df397c",
+   "line_end": 10616,
+   "line_start": 10590
+  },
+  "§Appendix.B": {
+   "file": "progressive/rules/Appendix.B.md",
+   "hash": "sha256:5876926e8bf9c6b729a9d9c0454e30861ac354e5b5ccc96596b9aaf888a83400",
+   "line_end": 10629,
+   "line_start": 10617
+  },
+  "§Appendix.C": {
+   "file": "progressive/rules/Appendix.C.md",
+   "hash": "sha256:d41a077ae172c8efd54d9bd3aae87eba843f21e9f3c8d204106732bc1ce03c5a",
+   "line_end": 10711,
+   "line_start": 10696
   }
  },
  "schema_version": 1,
