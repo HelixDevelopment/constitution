@@ -1,0 +1,25 @@
+scripts/amendment_log/status_summary_archive.py	writes-carrier	canonical-root	adapt	6	rewrites carrier text in place
+scripts/amendment_log/tests/test_status_summary_archive.sh	reads-carrier-text	canonical-root	adapt	241	reads the root carrier text (body of the real file)
+scripts/anchors/tests/test_translation_anchor_citations.py	reads-carrier-text	canonical-root	adapt	33	reads the root carrier text (body of the real file)
+scripts/context/session_usage.py	reads-carrier-text	canonical-root	adapt	65	reads the root carrier text (body of the real file)
+scripts/fastcycle/tests/test_core_ondemand_red.sh	reads-carrier-text	canonical-root	adapt	193	reads the root carrier text (body of the real file)
+scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh	reads-carrier-text	canonical-root	adapt	219	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_canonical_mirror_body_lockstep_mutation_test.sh	reads-carrier-text	canonical-root	adapt	75	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_canonical_root_clarity.sh	reads-carrier-text	canonical-root	adapt	245	reads the root carrier text (body of the real file)
+scripts/gates/cm_covenant_12_9_propagation.sh	reads-carrier-text	canonical-root	adapt	107	reads the root carrier text (body of the real file)
+scripts/gates/cm_geo_substitute_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	62	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_github_issues_source_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	63	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_pr_delivery_account_name_free.sh	reads-carrier-text	canonical-root	adapt	421	reads the root carrier text (body of the real file)
+scripts/gates/cm_pr_delivery_account_name_free_mutation_test.sh	reads-carrier-text	canonical-root	adapt	95	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	73	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_provisional_done_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	59	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_release_gate_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	71	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_repro_first_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	64	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_scope_and_image_noworse_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	64	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	70	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/covenant_clause_assertions_mutation_test.sh	reads-carrier-text	canonical-root	adapt	80	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/covenant_compact_excerpts_mutation_test.sh	reads-carrier-text	canonical-root	adapt	73	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/covenant_propagation_engine_compact_mutation_test.sh	reads-carrier-text	canonical-root	adapt	119	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/covenant_reviewed_digests_mutation_test.sh	reads-carrier-text	canonical-root	adapt	89	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/print_compact_excerpts.sh	writes-carrier	canonical-root	adapt	43	rewrites carrier text in place
+scripts/gates/test_289_clause_d_not_overbroad.sh	reads-carrier-text	canonical-root	adapt	17	reads the root carrier text (body of the real file)

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# scripts/gates/cm_carrier_script_classes_mutation_test.sh
+#
+# Purpose : the §1.1 paired mutation test for scripts/gates/cm_carrier_script_classes.sh. It builds a small
+#           git work tree whose scripts name a carrier, runs the gate on a correct classification
+#           (golden-good, must PASS), on a correct one that holds a carrier-naming decoy
+#           (golden-FALSE, must PASS), and on twelve mutations (each must FAIL or go BLIND as stated).
+# Usage   : bash scripts/gates/cm_carrier_script_classes_mutation_test.sh
+# Inputs  : none (builds its own tree under mktemp; HOME is not touched).
+# Outputs : one line per case, then a summary.
+# Exit    : 0 all cases as expected | 1 a case was not | 2 setup failed.
+# Side-effects: a mktemp dir, removed on exit.
+# Deps    : bash, git, mktemp.
+# Cross-refs: scripts/gates/cm_carrier_script_classes.sh, §1.1, §11.4.201, §11.4.273.
+# Classification: universal (§11.4.17).
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+G="$HERE/cm_carrier_script_classes.sh"
+[ -f "$G" ] || { echo "setup: gate missing"; exit 2; }
+W="$(mktemp -d)" || exit 2
+trap 'rm -rf "${W:?}"' EXIT
+export HOME="$W/home"; mkdir -p "$HOME"
+PASS=0; FAILN=0
+ok() { PASS=$((PASS+1)); echo "ok   $*"; }
+bad() { FAILN=$((FAILN+1)); echo "FAIL $*"; }
+HDR='# header
+# path	class	target	wp5b	line	reason'
+# build <dir>: a tree with four scripts and a correct classification.
+build() {
+  local d="$1"
+  mkdir -p "$d/scripts/gates/lib" "$d/config/context"
+  git -C "$d" init -q . || exit 2
+  printf '#!/bin/sh\n# the carrier_body helper names CLAUDE.md\ncarrier_body() { echo x; }\n' > "$d/scripts/gates/lib/carrier_body.sh"
+  printf '#!/bin/sh\n# reads\ncat CLAUDE.md\n' > "$d/scripts/reader.sh"
+  printf '#!/bin/sh\n# only a comment about AGENTS.md\necho hi\n' > "$d/scripts/namer.sh"
+  printf '#!/bin/sh\n. lib/carrier_body.sh\ncarrier_body . GEMINI.md\n' > "$d/scripts/viabody.sh"
+  printf '%s\n' "$HDR" > "$d/config/context/carrier_script_classes.tsv"
+  {
+    printf 'scripts/gates/lib/carrier_body.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t2\thelper\n'
+    printf 'scripts/reader.sh\treads-carrier-text\tcanonical-root\tadapt\t3\tcats it\n'
+    printf 'scripts/namer.sh\tonly-names-path\tnone\tnone\t2\tcomment\n'
+    printf 'scripts/viabody.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t3\tvia helper\n'
+  } >> "$d/config/context/carrier_script_classes.tsv"
+  git -C "$d" add -A >/dev/null 2>&1; git -C "$d" -c user.email=t@t -c user.name=t commit -qm x >/dev/null 2>&1
+}
+run() { bash "$G" --root "$1" 2>&1; }
+# case <name> <expected rc> <dir> [needle in output]
+chk() {
+  local name="$1" want="$2" d="$3" needle="${4:-}" out rc
+  out="$(run "$d")"; rc=$?
+  if [ "$rc" = "$want" ] && { [ -z "$needle" ] || printf '%s' "$out" | grep -qF -- "$needle"; }; then ok "$name (rc=$rc)"; else bad "$name: rc=$rc want $want needle='$needle' out=$(printf '%s' "$out" | head -n2)"; fi
+}
+T() { printf '%s' "$1/config/context/carrier_script_classes.tsv"; }
+commit() { git -C "$1" add -A >/dev/null 2>&1; git -C "$1" -c user.email=t@t -c user.name=t commit -qm m >/dev/null 2>&1; }
+
+build "$W/g"; chk "G1 golden-good" 0 "$W/g" "PASS"
+# golden-FALSE: an only-names-path file that greps its own output mentioning the carrier name must not fire the floor
+build "$W/gf"; printf '#!/bin/sh\n# note\nout=$(echo CLAUDE.md); echo "$out" | grep -c CLAUDE.md\n' > "$W/gf/scripts/namer.sh"; sed -i 's#^scripts/namer.sh.*#scripts/namer.sh\tonly-names-path\tnone\tnone\t3\tgrep on output#' "$(T "$W/gf")"; commit "$W/gf"
+chk "G2 golden-FALSE grep on output stays PASS" 0 "$W/gf" "PASS"
+
+build "$W/m1"; sed -i '/^scripts\/reader.sh/d' "$(T "$W/m1")"; commit "$W/m1"; chk "M1 missing row" 1 "$W/m1" "no row for scripts/reader.sh"
+build "$W/m2"; printf 'scripts/ghost.sh\tonly-names-path\tnone\tnone\t1\tghost\n' >> "$(T "$W/m2")"; commit "$W/m2"; chk "M2 stale row" 1 "$W/m2" "stale row for scripts/ghost.sh"
+build "$W/m3"; sed -i 's#^scripts/namer.sh\tonly-names-path#scripts/namer.sh\tUNCLASSIFIED#' "$(T "$W/m3")"; commit "$W/m3"; chk "M3 UNCLASSIFIED" 1 "$W/m3" "UNCLASSIFIED"
+build "$W/m4"; sed -i 's#^scripts/namer.sh\tonly-names-path#scripts/namer.sh\tinvented-class#' "$(T "$W/m4")"; commit "$W/m4"; chk "M4 class outside the closed set" 1 "$W/m4" "closed set"
+build "$W/m5"; sed -i 's#^scripts/reader.sh\(.*\)adapt\t#scripts/reader.sh\1none\t#' "$(T "$W/m5")"; commit "$W/m5"; chk "M5 wrong wp5b (reader marked none)" 1 "$W/m5" "give 'adapt'"
+build "$W/m6"; sed -i 's#^\(scripts/reader.sh\t[^\t]*\t[^\t]*\t[^\t]*\t\)3#\11#' "$(T "$W/m6")"; commit "$W/m6"; chk "M6 evidence line names no carrier" 1 "$W/m6" "does not name a carrier"
+build "$W/m7"; printf '#!/bin/sh\n# x\ncp CLAUDE.md /tmp/y\n' > "$W/m7/scripts/namer.sh"; sed -i 's#^scripts/namer.sh.*#scripts/namer.sh\tonly-names-path\tnone\tnone\t3\tlooks harmless#' "$(T "$W/m7")"; commit "$W/m7"; chk "M7 only-names-path file that copies a carrier" 1 "$W/m7" "reads a carrier"
+build "$W/m8"; printf 'scripts/namer.sh\tonly-names-path\tnone\tnone\t2\tdup\n' >> "$(T "$W/m8")"; commit "$W/m8"; chk "M8 duplicate row" 1 "$W/m8" "duplicate row"
+build "$W/m9"; rm "$(T "$W/m9")"; chk "M9 data file absent is BLIND" 2 "$W/m9" "BLIND"
+mkdir -p "$W/m10/scripts" "$W/m10/config/context"; printf '%s\n' "$HDR" > "$W/m10/config/context/carrier_script_classes.tsv"; chk "M10 not a git work tree is BLIND" 2 "$W/m10" "BLIND"
+build "$W/m11"; git -C "$W/m11" rm -qf scripts/namer.sh scripts/reader.sh scripts/viabody.sh >/dev/null 2>&1; printf '%s\n' "$HDR" > "$(T "$W/m11")"; sed -i 's/CLAUDE.md/the carrier/' "$W/m11/scripts/gates/lib/carrier_body.sh"; commit "$W/m11"; chk "M11 census blind (needle file no longer names a carrier)" 2 "$W/m11" "BLIND"
+build "$W/m12"; sed -i 's#^scripts/namer.sh\(.*\)$#scripts/namer.sh\1\textra#' "$(T "$W/m12")"; commit "$W/m12"; chk "M12 seven fields" 1 "$W/m12" "six non-empty fields"
+echo "cases passed: $PASS, failed: $FAILN"
+[ "$FAILN" -eq 0 ]

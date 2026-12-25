@@ -1,0 +1,16 @@
+ok   G1 golden-good (rc=0)
+ok   G2 golden-FALSE grep on output stays PASS (rc=0)
+ok   M1 missing row (rc=1)
+ok   M2 stale row (rc=1)
+ok   M3 UNCLASSIFIED (rc=1)
+ok   M4 class outside the closed set (rc=1)
+ok   M5 wrong wp5b (reader marked none) (rc=1)
+ok   M6 evidence line names no carrier (rc=1)
+ok   M7 only-names-path file that copies a carrier (rc=1)
+ok   M8 duplicate row (rc=1)
+ok   M9 data file absent is BLIND (rc=2)
+ok   M10 not a git work tree is BLIND (rc=2)
+ok   M11 census blind (needle file no longer names a carrier) (rc=2)
+ok   M12 seven fields (rc=1)
+cases passed: 14, failed: 0
+rc=0
