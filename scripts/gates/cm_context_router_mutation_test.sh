@@ -22,20 +22,40 @@ mkroot() { local d="${T:?}/${1:?}"; mkdir -p "$d/config" "$d/scripts/context" "$
   cp -r "$REAL/config/context" "$d/config/context"; ln -s "$REAL/progressive" "$d/progressive"
   cp "$REAL/scripts/context/router.py" "$d/scripts/context/router.py"; cp "$REAL/tests/context/router_golden.py" "$d/tests/context/"
   cp -r "$REAL/tests/context/golden" "$REAL/tests/context/golden_independent" "$d/tests/context/"; }
-mkroot good; mkroot badtable; mkroot badlabel; mkroot nofix; mkroot fewfix
+mkroot good; mkroot badtable; mkroot badlabel; mkroot badind; mkroot nofix; mkroot fewfix
 python3 -I - "$T/badtable/config/context/governance_rules.json" <<'PY'
 import json,sys;p=sys.argv[1];d=json.load(open(p));d["pins"][0]["should"].append("11.4.7777");json.dump(d,open(p,"w"))
 PY
 python3 -I - "$T/badlabel/tests/context/golden/01_bug_fix.json" <<'PY'
 import json,sys;p=sys.argv[1];d=json.load(open(p));d["required"].append("11.4.8");json.dump(d,open(p,"w"))
 PY
+python3 -I - "$T"/badind/tests/context/golden_independent/01_*.json <<'PY'
+import json,sys;p=sys.argv[1];d=json.load(open(p));d["required"].append("11.4.8");json.dump(d,open(p,"w"))
+PY
 rm -rf -- "${T:?}/nofix/tests/context/golden_independent"
-rm -f "$T"/fewfix/tests/context/golden/[1-5]*.json "$T"/fewfix/tests/context/golden_independent/[1-3]*.json
+# fewfix keeps 20 + 10 = 30 fixtures: below the minimum of 40 but above a weakened minimum of 25
+ls "$T"/fewfix/tests/context/golden/*.json | tail -n +21 | while read -r f; do rm -f -- "${f:?}"; done
+ls "$T"/fewfix/tests/context/golden_independent/*.json | tail -n +11 | while read -r f; do rm -f -- "${f:?}"; done
 want "real tree -> PASS" 0 "$GATE" "$REAL" X=1
 want "pin naming a missing anchor -> FAIL" 1 "$GATE" "$T/badtable" X=1
 want "fixture the router cannot meet -> FAIL" 1 "$GATE" "$T/badlabel" X=1
 want "fixture directory missing -> BLIND" 2 "$GATE" "$T/nofix" X=1
-want "fewer than 40 fixtures -> FAIL" 1 "$GATE" "$T/fewfix" X=1
+want "independent fixture the router cannot meet -> FAIL" 1 "$GATE" "$T/badind" X=1
+want "fewer than 40 fixtures (30) -> FAIL" 1 "$GATE" "$T/fewfix" X=1
+# an engine whose output differs between two runs of the same input (determinism is only checked with RUNS >= 2)
+cat > "$T/flaky.py" <<FLAKY
+import json, os, subprocess, sys
+r = subprocess.run([sys.executable, "-I", "$REAL/scripts/context/router.py"] + sys.argv[1:], capture_output=True, text=True)
+c = "$T/flaky.count"
+n = int(open(c).read()) + 1 if os.path.exists(c) else 1
+open(c, "w").write(str(n))
+try:
+    d = json.loads(r.stdout); d["jitter"] = n; out = json.dumps(d, sort_keys=True) + "\\n"
+except ValueError:
+    out = r.stdout
+sys.stdout.write(out); sys.stderr.write(r.stderr); sys.exit(r.returncode)
+FLAKY
+want "non-deterministic engine with 3 runs -> FAIL" 1 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=3
 want "router missing -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/absent.py"
 printf 'raise SystemExit(7)\n' > "$T/crash.py"
 want "router crash (exit 7) -> BLIND" 2 "$GATE" "$T/good" CM_CONTEXT_ROUTER_ENGINE="$T/crash.py"
@@ -72,6 +92,8 @@ PY
   bash "$g" "$T/nofix" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   CM_CONTEXT_ROUTER_ENGINE="$T/crash.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   bash "$g" "$T/fewfix" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  bash "$g" "$T/badind" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_CONTEXT_ROUTER_ENGINE="$T/flaky.py" CM_CONTEXT_ROUTER_RUNS=3 bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_CONTEXT_ROUTER_ENGINE="$T/wrap.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
 mutant check-data-fail-ignored 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "router tables' 'case "$rc" in 0|1) ;; *) blind "router tables'
@@ -79,6 +101,9 @@ mutant golden-fail-ignored 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "golden run
 mutant fixture-minimum-dropped '[ "$total" -ge 40 ] ||' 'true ||'
 # (a mutant that ignores an unreadable check-data was tried and survives: the golden runner independently goes BLIND on a crashing engine, so that branch is redundant, not load-bearing)
 mutant blind-mapped-to-pass 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "golden runner' 'case "$rc" in 0|1|2) ;; *) blind "golden runner'
+mutant independent-failure-ignored 'case "$rc" in 0) ;; 1) bad=1 ;; *) blind "golden runner' 'case "$rc" in 0) ;; 1) [ "$d" = golden_independent ] || bad=1 ;; *) blind "golden runner'
+mutant runs-forced-to-one 'RUNS="${CM_CONTEXT_ROUTER_RUNS:-3}"' 'RUNS=1'
+mutant fixture-minimum-weakened '[ "$total" -ge 40 ] ||' '[ "$total" -ge 25 ] ||'
 mutant negative-needle-dropped '[ "$neg" = 0 ] ||' 'true ||'
 printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

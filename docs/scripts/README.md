@@ -964,6 +964,8 @@ Deterministic task-aware router, run in shadow mode only, with its golden fixtur
 | --- | --- |
 | [router](router.md) | Deterministic, dependency-free task-aware router of the context-efficiency plan (WP3); shadow mode only. |
 | [router_golden](router_golden.md) | Golden runner and recall measurement for the router. |
+| [router_cases](router_cases.md) | Class-wise cases of the router: classifier shapes, fail-closed, tables, shapes, logs. |
+| [router_unseen](router_unseen.md) | Non-gating measured recall on the 56 unseen reviewer prompts. |
 | [test_router](test_router.md) | Suite for `router.py`, written before the router. |
 | [test_router_mutation](test_router_mutation.md) | Paired mutants of `router.py`; each must make the suite fail. |
 | [test_governance_subset_bounded](test_governance_subset_bounded.md) | Suite for the bounded fallback of `governance_subset.py`. |

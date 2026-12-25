@@ -1,0 +1,57 @@
+MISS 00 [A-unpinned-plain] silent
+MISS 01 [A-unpinned-plain] silent
+MISS 02 [A-unpinned-plain] silent
+MISS 03 [A-unpinned-plain] fallback-flagged
+MISS 04 [A-unpinned-plain] silent
+met  05 [A-unpinned-plain] 
+MISS 06 [A-unpinned-plain] silent
+MISS 07 [A-unpinned-plain] fallback-flagged
+MISS 08 [A-unpinned-plain] silent
+MISS 09 [A-unpinned-plain] silent
+MISS 10 [A-unpinned-plain] fallback-flagged
+met  11 [A-unpinned-plain] 
+MISS 12 [A-unpinned-plain] fallback-flagged
+met  13 [A-unpinned-plain] 
+MISS 14 [A-unpinned-plain] fallback-flagged
+met  15 [A-unpinned-plain] 
+met  16 [A-unpinned-plain] 
+met  17 [A-unpinned-plain] 
+MISS 18 [A-unpinned-plain] silent
+MISS 19 [A-unpinned-plain] silent
+MISS 20 [A-unpinned-plain] fallback-flagged
+MISS 21 [A-unpinned-plain] silent
+MISS 22 [A-unpinned-plain] silent
+MISS 23 [A-unpinned-plain] fallback-flagged
+MISS 24 [B-paraphrase-of-pinned] fallback-flagged
+MISS 25 [B-paraphrase-of-pinned] silent
+MISS 26 [B-paraphrase-of-pinned] silent
+MISS 27 [B-paraphrase-of-pinned] fallback-flagged
+MISS 28 [B-paraphrase-of-pinned] silent
+MISS 29 [B-paraphrase-of-pinned] fallback-flagged
+MISS 30 [B-paraphrase-of-pinned] fallback-flagged
+MISS 31 [B-paraphrase-of-pinned] fallback-flagged
+MISS 32 [B-paraphrase-of-pinned] fallback-flagged
+MISS 33 [B-paraphrase-of-pinned] fallback-flagged
+MISS 34 [B-paraphrase-of-pinned] silent
+met  35 [B-paraphrase-of-pinned] 
+met  36 [C-canon-words-unpinned] 
+met  37 [C-canon-words-unpinned] 
+met  38 [C-canon-words-unpinned] 
+met  39 [C-canon-words-unpinned] 
+met  40 [C-canon-words-unpinned] 
+met  41 [C-canon-words-unpinned] 
+met  42 [C-canon-words-unpinned] 
+met  43 [C-canon-words-unpinned] 
+met  44 [C-canon-words-unpinned] 
+MISS 45 [C-canon-words-unpinned] silent
+met  46 [C-canon-words-unpinned] 
+met  47 [C-canon-words-unpinned] 
+met  48 [C-canon-words-unpinned] 
+met  49 [C-canon-words-unpinned] 
+MISS 50 [C-canon-words-unpinned] silent
+MISS 51 [C-canon-words-unpinned] fallback-flagged
+met  52 [C-canon-words-unpinned] 
+MISS 53 [C-canon-words-unpinned] silent
+MISS 54 [C-canon-words-unpinned] silent
+met  55 [C-canon-words-unpinned] 
+SUMMARY {"gating": false, "overall": {"flagged": 15, "found": 23, "labels": 63, "met": 22, "prompts": 56, "recall": 0.3651, "silent": 19}, "sets": {"A-unpinned-plain": {"flagged": 7, "found": 6, "labels": 26, "met": 6, "prompts": 24, "recall": 0.2308, "silent": 11}, "B-paraphrase-of-pinned": {"flagged": 7, "found": 2, "labels": 17, "met": 1, "prompts": 12, "recall": 0.1176, "silent": 4}, "C-canon-words-unpinned": {"flagged": 1, "found": 15, "labels": 20, "met": 15, "prompts": 20, "recall": 0.75, "silent": 4}}}

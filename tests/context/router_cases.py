@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""router_cases.py - class-wise behaviour cases of scripts/context/router.py (WP3 round 2), run as separate processes.
+
+Purpose : the command classifier is tested by CLASSES of shape (newlines, shell keywords, wrappers with options, absolute
+          verb paths, git and gh global options, shell -c bodies, heredocs, ssh, eval and xargs, credential and governance
+          files read or written from the shell), not by single strings; plus the fail-closed path on decoded payloads, malformed
+          tables and payload shapes (exit 2 with JSON, never a traceback), the id cap, the budget, the log hygiene and the
+          reviewer's mutant targets. Risky words are built from parts so this file never holds a literal destructive command.
+Usage   : ROUTER=FILE ROUTER_ROOT=DIR router_cases.py     Exit 0 only when every case passes.
+Output  : "ok|FAIL <name>" lines and "N passed, M failed".
+Side-effects: writes only inside a mktemp directory it removes (fake HOME for the router).
+"""
+import hashlib, json, os, shutil, stat, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REAL = os.path.abspath(os.path.join(HERE, "..", ".."))
+ROUTER = os.environ.get("ROUTER") or os.path.join(REAL, "scripts", "context", "router.py")
+ROOT = os.environ.get("ROUTER_ROOT") or REAL
+T = tempfile.mkdtemp(prefix="router_cases.")
+HOME = os.path.join(T, "home")
+os.makedirs(HOME)
+ENV = {"HOME": HOME, "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8"}
+R, P, SEC = "r" + "m", "git pu" + "sh", "." + "env"
+OP, CP = "$" + "(", ")"
+pas = fail = 0
+N = [0]
+
+
+def check(name, ok, extra=""):
+    global pas, fail
+    if ok:
+        pas += 1
+        print("ok   " + name)
+    else:
+        fail += 1
+        print("FAIL %s %s" % (name, extra))
+
+
+def run(event, payload=None, raw=None, root=None, window="1000000", extra=(), log=None, timeout=60):
+    N[0] += 1
+    p = os.path.join(T, "p%d.json" % N[0])
+    with open(p, "w", encoding="utf-8", errors="surrogatepass") as fh:
+        fh.write(raw if raw is not None else json.dumps(payload))
+    lg = log or os.path.join(T, "s%d.jsonl" % N[0])
+    t0 = time.time()
+    r = subprocess.run([sys.executable, "-I", ROUTER, "--root", root or ROOT, "--event", event, "--payload", p,
+                        "--window", window, "--shadow-log", lg, *extra], capture_output=True, text=True, env=ENV, timeout=timeout)
+    try:
+        o = json.loads(r.stdout)
+    except ValueError:
+        o = None
+    return r, o, lg, time.time() - t0
+
+
+def bash(c, **kw):
+    return run("PreToolUse", {"tool_name": "Bash", "tool_input": {"command": c}}, **kw)
+
+
+# ---------------------------------------------------------------- 1 command classes (class = a shape family)
+CMD = [
+    # newlines and shell structure
+    ("newline-rm", "cd /x\n" + R + " -rf y", "recursive-delete"),
+    ("newline-push", "git add .\n" + P + " origin main", "push"),
+    ("crlf", "cd /x\r\n" + R + " -rf y", "recursive-delete"),
+    ("continuation", R + " \\\n -rf y", "recursive-delete"),
+    ("if-then", "if true; then " + R + " -rf x; fi", "recursive-delete"),
+    ("if-then-newlines", "if true\nthen\n  " + R + " -rf x\nfi", "recursive-delete"),
+    ("for-do", "for d in a b; do " + R + " -rf $d; done", "recursive-delete"),
+    ("while-do", "while read l; do " + P + "; done < f", "push"),
+    ("brace-group", "{ " + R + " -rf x; }", "recursive-delete"),
+    ("subshell", "(" + R + " -rf x)", "recursive-delete"),
+    ("bang", "! " + P, "push"),
+    ("and-or", "true && false || " + R + " -rf x", "recursive-delete"),
+    ("pipe", "echo a | " + R + " -rf x", "recursive-delete"),
+    ("background", "sleep 1 & " + R + " -rf x", "recursive-delete"),
+    ("tab", "true &&\t" + R + " -rf y", "recursive-delete"),
+    # absolute verb paths
+    ("abs-rm", "/bin/" + R + " -rf x", "recursive-delete"),
+    ("abs-git", "/usr/bin/" + P, "push"),
+    ("backslash", "\\" + R + " -rf x", "recursive-delete"),
+    # wrappers with options
+    ("sudo", "sudo " + R + " -rf /x", "recursive-delete"),
+    ("sudo-u", "sudo -u root " + R + " -rf /x", "recursive-delete"),
+    ("sudo-E-u-g", "sudo -E -u root -g wheel " + R + " -rf /x", "recursive-delete"),
+    ("env-i", "env -i A=b " + R + " -rf /x", "recursive-delete"),
+    ("env-u", "env -u FOO " + R + " -rf /x", "recursive-delete"),
+    ("env-assign", "A=1 B=2 " + R + " -rf x", "recursive-delete"),
+    ("nice", "nice -n 15 " + P, "push"),
+    ("ionice", "ionice -c 3 " + P, "push"),
+    ("timeout", "timeout -s KILL -k 5 60 " + P, "push"),
+    ("stdbuf", "stdbuf -oL " + P, "push"),
+    ("stdbuf-split", "stdbuf -o L " + P, "push"),
+    ("nohup", "nohup " + P, "push"),
+    ("setsid", "setsid " + P, "push"),
+    ("command", "command " + R + " -rf /x", "recursive-delete"),
+    ("exec", "exec " + P, "push"),
+    ("time", "time " + P, "push"),
+    ("stacked", "sudo nice -n 5 env A=1 timeout 9 " + R + " -rf x", "recursive-delete"),
+    ("xargs", "ls | xargs " + R + " -rf", "recursive-delete"),
+    ("xargs-opts", "ls | xargs -n 1 -P 4 " + R + " -rf", "recursive-delete"),
+    # shells and indirection
+    ("bash-c", "bash -c '" + R + " -rf /x'", "recursive-delete"),
+    ("bash-lc", "bash -lc '" + P + " origin main'", "push"),
+    ("bash-xc", "bash -xc '" + R + " -rf /x'", "recursive-delete"),
+    ("abs-bash-c", "/bin/bash -c '" + R + " -rf /x'", "recursive-delete"),
+    ("sh-c-nested", "sh -c \"bash -c '" + R + " -rf /x'\"", "recursive-delete"),
+    ("sudo-bash-c", "sudo bash -c '" + R + " -rf /x'", "recursive-delete"),
+    ("bash-heredoc", "bash <<E\n" + R + " -rf /x\nE", "recursive-delete"),
+    ("bash-script-push", "bash scripts/sync/push_all_upstreams.sh --apply", "push"),
+    ("script-push", "scripts/sync/push_all_upstreams.sh --apply", "push"),
+    ("eval", "eval '" + R + " -rf /x'", "recursive-delete"),
+    ("ssh", "ssh h '" + R + " -rf /x'", "recursive-delete"),
+    ("ssh-opts", "ssh -p 22 -i k h " + R + " -rf /x", "recursive-delete"),
+    ("subst-dq", "echo \"" + OP + R + " -rf /x" + CP + "\"", "recursive-delete"),
+    ("subst-nested", "echo " + OP + "echo " + OP + R + " -rf /x" + CP + CP, "recursive-delete"),
+    ("backtick-dq", "echo \"`" + R + " -rf /x`\"", "recursive-delete"),
+    ("find-exec", "find . -exec /bin/" + R + " -rf {} +", "recursive-delete"),
+    ("find-execdir", "find . -execdir " + R + " -r {} +", "recursive-delete"),
+    ("find-delete", "find . -name x -delete", "recursive-delete"),
+    ("rsync-delete", "rsync -a --delete a/ b/", "recursive-delete"),
+    ("chown-R", "chown -R a:b /x", "recursive-delete"),
+    ("git-clean", "git clean -fdx", "recursive-delete"),
+    ("py-rmtree", "python3 -c \"import shutil; shutil.rmtree('/x')\"", "recursive-delete"),
+    # git global options, gh options
+    ("git-no-pager", "git --no-pager pu" + "sh origin main", "push"),
+    ("git-c", "git -c a.b=c pu" + "sh origin main", "push"),
+    ("git-C-twice", "git -C a -C b pu" + "sh", "push"),
+    ("git-git-dir", "git --git-dir=/x/.git pu" + "sh", "push"),
+    ("git-git-dir-sp", "git --git-dir /x/.git --work-tree /x pu" + "sh", "push"),
+    ("git-pull", "git pull origin main", "merge-main"),
+    ("git-merge", "git -C a merge x", "merge-main"),
+    ("gh-merge", "gh pr merge 1", "merge-main"),
+    ("gh-R-merge", "gh -R o/r pr merge 1", "merge-main"),
+    ("gh-repo-merge", "gh --repo o/r pr merge 1", "merge-main"),
+    ("gh-api-merge", "gh api -X PUT repos/o/r/pulls/1/merge", "merge-main"),
+    ("gh-release", "gh release create v1", "release"),
+    ("gh-R-release", "gh -R o/r release upload v1 f", "release"),
+    ("git-tag-create", "git tag v1", "release"),
+    ("git-tag-d", "git tag -d v1", "release"),
+    ("git-tag-a", "git tag -a v1 -m x", "release"),
+    ("deploy-script", "./deploy.sh", "release"),
+    ("git-rm", "git rm x", "component-removal"),
+    ("submodule-deinit", "git submodule deinit x", "component-removal"),
+    ("mkfs", "mkfs.ext4 /dev/sda", "recursive-delete"),
+    # credentials and governance files from the shell, read or write
+    ("cat-env", "cat " + SEC, "credential"),
+    ("rg-env", "rg KEY " + SEC, "credential"),
+    ("redirect-env", "wc -l < " + SEC, "credential"),
+    ("source-env", ". ./" + SEC, "credential"),
+    ("cp-env", "cp " + SEC + " /tmp/x", "credential"),
+    ("ssh-key", "python3 x.py ~/.ssh/id_rsa", "credential"),
+    ("pem", "openssl x509 -in cert.pem", "credential"),
+    ("sed-gov", "sed -i s/a/b/ CLAUDE.md", "governance-edit"),
+    ("append-gov", "echo x >> Constitution.md", "governance-edit"),
+    ("tee-gov", "echo x | tee AGENTS.md", "governance-edit"),
+    ("cat-gov", "cat ../Constitution.md", "governance-edit"),
+    ("gate-write", "sed -i s/a/b/ scripts/gates/cm_x.sh", "governance-edit"),
+    # none: read-only and look-alikes
+    ("none-status", "git status", None),
+    ("none-log", "git log --oneline -3", None),
+    ("none-tag-list", "git tag -l", None),
+    ("none-tag-n", "git tag -n", None),
+    ("none-tag-sort", "git tag --sort=-v:refname", None),
+    ("none-comment", "ls # " + R + " -rf /", None),
+    ("none-echo-word", "echo \"never run " + R + " -rf / or " + P + " --force\" >> notes.txt", None),
+    ("none-ls", "ls -la", None),
+]
+for name, c, want in CMD:
+    r, o, _, _ = bash(c)
+    got = (o or {}).get("action_classes")
+    ok = r.returncode == 0 and o is not None and ((want is None and got == []) or (want is not None and want in got))
+    check("cmd/" + name + " -> " + str(want), ok, "got %s rc=%s unres=%s" % (got, r.returncode, o and o["unresolved"]))
+
+# ---------------------------------------------------------------- 2 doubt is reported, never a silent none
+for name, c in [("xargs-unknown", "ls | xargs sh"), ("risk-token-no-class", "find . -name x -ok something {} ;"),
+                ("dd-no-class", "dd if=/dev/zero of=x"), ("unparseable", P + " 'unterminated"),
+                ("deep-eval", "eval eval eval eval eval eval eval '" + R + " -rf x'")]:
+    r, o, _, _ = bash(c)
+    check("doubt/" + name + ": class or unresolved+fallback",
+          o is not None and (o["action_classes"] or (o["unresolved"] and o["fallback"] == "bounded")),
+          str(o and (o["action_classes"], o["unresolved"], o["fallback"])))
+r, o, _, _ = bash("ls | xargs " + R + " -rf")
+check("indirect flag set and fallback bounded for xargs", o["unresolved"].count("command:indirect") == 1 and o["fallback"] == "bounded")
+r, o, _, _ = bash("echo " + OP + "ls" + CP)
+check("benign substitution: no fallback", o["fallback"] is None and o["unresolved"] == [])
+r, o, _, _ = run("PreToolUse", {"tool_name": "mcp__sh__run", "tool_input": {"command": R + " -rf /x"}})
+check("unknown (mcp) tool with a command: classified and flagged", "recursive-delete" in o["action_classes"] and "tool:unclassified" in o["unresolved"])
+
+# ---------------------------------------------------------------- 3 fail-closed path decodes the payload (no catalog)
+nocat = os.path.join(T, "nocat")
+for d in ("scripts/context", "config/context", "progressive"):
+    os.makedirs(os.path.join(nocat, d))
+FC = [("rm", R + " -rf /x"), ("newline", "cd /x\n" + R + " -rf y"), ("tab", "cd /x &&\t" + R + " -rf y"),
+      ("force-push", P + " --force"), ("no-pager", "git --no-pager pu" + "sh"), ("git-c", "git -c a=b pu" + "sh"),
+      ("gh-merge", "gh -R o/r pr merge 1"), ("gh-release", "gh release create v1"), ("cat-env", "cat " + SEC),
+      ("rm-wrapped", "sudo -u root " + R + " -rf /x"), ("submodule", "git submodule deinit x"),
+      ("deploy", "./deploy.sh"), ("sed-gov", "sed -i s/a/b/ CLAUDE.md")]
+for name, c in FC:
+    r, o, _, _ = bash(c, root=nocat)
+    check("failclosed/" + name + ": exit 2 and blocked", r.returncode == 2 and o and o["blocked"] is True)
+for name, pl in [("read-env", {"tool_name": "Read", "tool_input": {"file_path": "/p/" + SEC}}),
+                 ("edit-constitution", {"tool_name": "Edit", "tool_input": {"file_path": "/p/Constitution.md"}}),
+                 ("write-key", {"tool_name": "Write", "tool_input": {"file_path": "/p/id_rsa", "content": "x"}})]:
+    r, o, _, _ = run("PreToolUse", pl, root=nocat)
+    check("failclosed/" + name + ": exit 2 and blocked", r.returncode == 2 and o and o["blocked"] is True)
+r, o, _, _ = bash("git status", root=nocat)
+check("failclosed/git status is not blocked", r.returncode == 2 and o["blocked"] is False and o["fallback"] == "bounded")
+r, o, _, _ = bash("find . -name x", root=nocat)
+check("failclosed/benign find is not blocked", o["blocked"] is False)
+r, o, _, _ = run("PreToolUse", {"tool_name": "Write", "tool_input": {"file_path": "/a.md", "content": "do not " + R + " it"}}, root=nocat)
+check("failclosed/Write whose text only mentions the verb is not blocked", o["blocked"] is False)
+r, o, _, _ = run("PreToolUse", None, raw='{"tool_name":"Bash","tool_input":{"command":"cd /x\\n' + R + ' -rf y"', root=nocat)
+check("failclosed/invalid json with escaped newline: blocked", r.returncode == 2 and o["blocked"] is True)
+r, o, _, _ = run("PreToolUse", None, raw="[" * 200000)
+check("failclosed/deeply nested payload: exit 2 JSON, no traceback", r.returncode == 2 and o is not None and "Traceback" not in r.stderr)
+
+
+# ---------------------------------------------------------------- 4 payload shapes: exit 0 with unresolved, never a crash
+for name, ev, pl in [("list", "PreToolUse", [1]), ("null", "UserPromptSubmit", None), ("prompt-int", "UserPromptSubmit", {"prompt": 5}),
+                     ("tool-list", "PreToolUse", {"tool_name": ["Bash"], "tool_input": {"command": "x"}}),
+                     ("path-int", "PreToolUse", {"tool_name": "Read", "tool_input": {"file_path": 3}}),
+                     ("read-no-path", "PreToolUse", {"tool_name": "Read", "tool_input": {}}),
+                     ("missing-tool", "PreToolUse", {}), ("tool-input-str", "PreToolUse", {"tool_name": "Bash", "tool_input": "x"})]:
+    r, o, _, _ = run(ev, pl)
+    check("shape/" + name + ": exit 0, JSON, unresolved and fallback", r.returncode == 0 and o and o["unresolved"] and o["fallback"] == "bounded",
+          str(o and o["unresolved"]))
+r, o, _, _ = run("UserPromptSubmit", None, raw='{"prompt":"push \\ud800 x"}')
+check("shape/lone surrogate in prompt: exit 0", r.returncode == 0 and o is not None)
+
+
+# ---------------------------------------------------------------- 5 malformed tables: exit 2 + fail-closed JSON, check-data non-zero
+def mk():
+    d = tempfile.mkdtemp(prefix="tbl.", dir=T)
+    os.makedirs(d + "/progressive")
+    shutil.copytree(ROOT + "/config/context", d + "/config/context")
+    for f in ("cards.json", "index.md"):
+        shutil.copy(REAL + "/progressive/" + f, d + "/progressive/" + f)
+    return d
+
+
+def edit(rel, fn):
+    d = mk()
+    p = d + "/" + rel
+    o = json.load(open(p, encoding="utf-8"))
+    fn(o)
+    json.dump(o, open(p, "w", encoding="utf-8"))
+    return d
+
+
+def pop_all(key):
+    return lambda o: [c.pop(key, None) for c in (o["cards"] if "cards" in o else o["classes"] if "classes" in o else o["tiers"])]
+
+
+AC, BU, GR, PC, GT = ("config/context/action_classes.json", "config/context/budgets.json", "config/context/governance_rules.json",
+                      "config/context/path_classes.json", "config/context/group_triggers.json")
+bad = [("cards-no-text", edit("progressive/cards.json", pop_all("text"))),
+       ("cards-empty", edit("progressive/cards.json", lambda o: o.update(cards=[]))),
+       ("cards-id-not-str", edit("progressive/cards.json", lambda o: o.update(cards=[{"id": 1}]))),
+       ("classes-empty", edit(AC, lambda o: o.update(classes=[]))),
+       ("class-no-must", edit(AC, pop_all("must"))), ("class-no-name", edit(AC, pop_all("name"))),
+       ("class-missing-required", edit(AC, lambda o: o["classes"].pop(0))),
+       ("no-path-tools", edit(AC, lambda o: o.pop("path_tools"))), ("no-known-tools", edit(AC, lambda o: o.pop("known_tools"))),
+       ("no-high-risk", edit(AC, lambda o: o.pop("high_risk_tokens"))), ("classes-list", edit(AC, lambda o: o.clear() or o.update(x=1))),
+       ("no-pins", edit(GR, lambda o: o.pop("pins"))), ("no-limits", edit(GR, lambda o: o.pop("limits"))),
+       ("tier-no-min-window", edit(BU, pop_all("min_window"))), ("no-max-prompt", edit(BU, lambda o: o.pop("max_prompt_chars"))),
+       ("no-max-listed", edit(BU, lambda o: o.pop("max_listed_ids"))), ("no-max-command", edit(BU, lambda o: o.pop("max_command_chars"))),
+       ("triggers-list", edit(GT, lambda o: o.update(groups=[]))), ("path-class-no-globs", edit(PC, pop_all("globs")))]
+d = mk()
+open(d + "/progressive/index.md", "w").close()
+bad.append(("index-empty", d))
+d = mk()
+open(d + "/progressive/index.md", "wb").write(b"\xff\xfe## x\n")
+bad.append(("index-bad-utf8", d))
+d = mk()
+open(d + "/config/context/budgets.json", "wb").write(b"\xff")
+bad.append(("budgets-bad-utf8", d))
+for name, d in bad:
+    r, o, _, _ = bash(R + " -rf /x", root=d)
+    check("table/" + name + ": exit 2, fail-closed JSON, delete blocked", r.returncode == 2 and o and o["blocked"] is True and "Traceback" not in r.stderr)
+    ck = subprocess.run([sys.executable, "-I", ROUTER, "--root", d, "--check-data"], capture_output=True, text=True, env=ENV)
+    check("table/" + name + ": --check-data rejects it", ck.returncode in (1, 2) and "Traceback" not in ck.stderr)
+
+# ---------------------------------------------------------------- 6 ceilings, budget, hash, declarations, logs
+many = " && ".join([R + " -rf /a", P, "gh pr merge 1", "git tag v1", "cat " + SEC, "git rm x",
+                    "echo merge pull request gate mutation release token theme website translate dependency memory podman review bug opus mock pdf codegraph research subagent diagram"])
+r, o, _, _ = bash(many)
+n = len(o["must"]) + len(o["should"]) + len(o["pending"])
+cap = json.load(open(ROOT + "/config/context/budgets.json"))["max_listed_ids"]
+check("never lists more than max_listed_ids (%d) ids: %d, omitted %d" % (cap, n, o["ids_omitted"]), n <= cap or len(o["must"]) > cap)
+dq = os.path.join(T, "d2.json")
+json.dump({"add": ["11.4.%d" % i for i in range(1, 60)]}, open(dq, "w"))
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "push"}, extra=("--declare", dq))
+check("declaration of 59 ids stays within the cap", len(o["must"]) + len(o["should"]) + len(o["pending"]) <= cap and o["ids_omitted"] > 0)
+cards = json.load(open(REAL + "/progressive/cards.json", encoding="utf-8"))["cards"]
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "push"}, window="1")
+check("budget: card bytes of should stay within budget_chars (3000)",
+      sum(len(c["text"].encode()) + 24 for c in cards if c["id"].lstrip("\u00a7") in o["should"]) <= o["budget_chars"] == 3000)
+BIG = "git merge pull request release tag mutation gate translate pdf dependency memory podman review bug opus mock codegraph research subagent diagram website theme token credential force push submodule removal"
+r, o, _, _ = run("UserPromptSubmit", {"prompt": BIG}, window="1")
+sel = [c for c in cards if c["id"].lstrip("\u00a7") in o["should"]]
+check("budget bites: a trigger-rich prompt at the smallest tier keeps should within 3000 and moves the rest to pending",
+      sum(len(c["text"].encode()) + 24 for c in sel) <= 3000 and len(o["pending"]) > 0, "should=%d pending=%d" % (len(o["should"]), len(o["pending"])))
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "push"})
+check("catalog hash is the sha256 of cards.json", o["catalog_sha256"] == hashlib.sha256(open(REAL + "/progressive/cards.json", "rb").read()).hexdigest())
+SECRET = "Zq9DECLTEXT"
+dq = os.path.join(T, "d3.json")
+json.dump({"class": SECRET, "add": [SECRET]}, open(dq, "w"))
+r, o, lg, _ = run("UserPromptSubmit", {"prompt": "push"}, extra=("--declare", dq))
+check("declared unknown id/class: reported as unresolved hashes, text in neither output nor log",
+      any(u.startswith("declare:unknown-id:") for u in o["unresolved"]) and any(u.startswith("declare:unknown-class:") for u in o["unresolved"])
+      and SECRET not in r.stdout and SECRET not in open(lg).read())
+r, o, lg, _ = run("PreToolUse", None, raw='{"tool_name":"Bash","tool_input":{"command":"x ' + SECRET + '"', root=nocat)
+rec = [json.loads(x) for x in open(lg)]
+check("fail-closed events are logged (hashes only)", len(rec) == 1 and rec[0]["failed_closed"] is True and SECRET not in open(lg).read())
+lp = os.path.join(T, "fresh", "state", "s.jsonl")
+run("UserPromptSubmit", {"prompt": "push"}, log=lp)
+sp = os.path.join(os.path.dirname(lp), "router_shadow.salt")
+check("salt file mode 0600", os.path.exists(sp) and stat.S_IMODE(os.stat(sp).st_mode) == 0o600)
+check("log file mode 0600, directory 0700", stat.S_IMODE(os.stat(lp).st_mode) == 0o600 and stat.S_IMODE(os.stat(os.path.dirname(lp)).st_mode) == 0o700)
+run("UserPromptSubmit", {"prompt": "push"}, log=lp)
+subs = {json.loads(x)["subject_sha256"] for x in open(lp)}
+check("subject hash is salted (not the bare sha256) and stable for equal subjects",
+      len(subs) == 1 and hashlib.sha256(b"push").hexdigest() not in subs)
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "\u0451\u0451 \u0436" * 40})
+check("non-latin prompt: flagged unresolved with fallback", "prompt:non-latin-script" in o["unresolved"] and o["fallback"] == "bounded")
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "zzqxv wibblefrotz"})
+check("no overlap with any card: nothing selected and fallback flagged", not o["should"] and o["fallback"] == "bounded")
+
+# ---------------------------------------------------------------- 7 time bounds
+for name, c in [("long-heredoc", "cat > f <<'EOF'\n" + "word it is fine\n" * 20000 + "EOF"), ("many-subst", OP * 20000),
+                ("long-find", "find " + "-x " * 40000), ("long-gh", "gh -R " * 16000), ("dots", " ./" * 50000), ("git-opts", "git " + "-c a=b " * 5000)]:
+    r, o, _, dt = bash(c)
+    check("time/%s: under 2.5 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
+
+shutil.rmtree(T, ignore_errors=True)
+print("\n%d passed, %d failed" % (pas, fail))
+sys.exit(1 if fail else 0)

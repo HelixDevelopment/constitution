@@ -38,12 +38,36 @@ import unicodedata
 
 EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse")
 SEPARATORS = set(";&|()")
-WRAPPERS = {"sudo", "doas", "nohup", "time", "command", "exec", "setsid", "builtin"}
-SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
-# used only when the action class table cannot be read: a command that holds one of these is blocked
+# shell keywords that may start a simple command's segment (if/then/for/do/{ ...)
+KEYWORDS = frozenset("if then elif else fi while until do done for select case esac function { } ! time".split())
+# command wrappers: name -> options that take a separate argument; the wrapper and its options are cut
+PREFIX_ARGS = {
+    "sudo": {"-u", "-g", "-C", "-h", "-p", "-r", "-t", "-U", "-D", "-R", "-T", "--user", "--group", "--host",
+             "--prompt", "--role", "--type", "--chdir", "--other-user", "--close-from"},
+    "doas": {"-u", "-C"}, "env": {"-u", "--unset", "-C", "--chdir"}, "nice": {"-n"}, "ionice": {"-c", "-n", "-p", "-t"},
+    "timeout": {"-s", "--signal", "-k", "--kill-after"}, "stdbuf": {"-i", "-o", "-e"}, "nohup": set(), "command": set(),
+    "exec": {"-a"}, "setsid": set(), "builtin": set(), "chrt": set(), "xargs": {"-n", "-I", "-P", "-d", "-L", "-s", "-E", "-a", "-l"},
+}
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "su"}
+GIT_ARG = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
+SSH_ARG = {"-p", "-i", "-l", "-o", "-F", "-J", "-L", "-R", "-D", "-b", "-c", "-e", "-m", "-O", "-Q", "-S", "-W", "-w", "-B", "-E"}
+MAX_DEPTH = 4
+# Risk tokens used (a) when the class table cannot be read and (b) to flag a command that holds one but matched no class.
+# Matched on the decoded command, so a newline or tab is real whitespace.
+_GIT = r"(?<![\w-])git(?:\s+(?:-[cC]\s+[^\s-]\S{0,200}|--[\w-]{1,60}(?:=\S{1,200})?|-[A-Za-z])){0,30}\s+"
 BUILTIN_HIGH_RISK = re.compile(
-    r"(?<![\w-])(?:rm|shred|chmod|chown|find|rsync|dd|mkfs)(?![\w-])"
-    r"|git\s+(?:-C\s+\S+\s+)?(?:push|merge|tag|rm)\b|gh\s+(?:pr\s+merge|release)\b")
+    r"(?<![\w.-])(?:rm|shred|unlink|chmod|chown|chgrp|truncate|dd|wipefs|mkfs\S{0,20})(?![\w-])"
+    r"|(?<![\w.-])find\b(?:\s+\S{1,200}){0,60}?\s+-(?:delete|exec|execdir|ok|okdir)\b"
+    r"|(?<![\w.-])rsync\b"
+    r"|" + _GIT + r"(?:push|merge|pull|tag|rm|clean|reset|rebase|submodule\s+(?:deinit|rm))\b"
+    r"|(?<![\w-])gh(?:\s+(?:-R|--repo)\s+\S{1,200}){0,5}\s+(?:pr\s+merge|release|api)\b"
+    r"|(?:^|[;&|(\n])[ \t]{0,20}(?:\./)?(?:\S{0,200}/)?(?:deploy|flash|release|push_all_upstreams|commit-push-all)\S*"
+    r"|(?:^|[\s/='\"<>])(?:\.env(?:\.[\w.-]{1,100})?|api_keys[\w.-]{0,100}|id_rsa[\w.-]{0,100}|id_ed25519[\w.-]{0,100}|[\w.-]{1,100}\.(?:pem|p12|pfx|key))(?=$|[\s'\"<>;|&)])"
+    r"|\.ssh/|/credentials(?![\w-])|credentials\.(?:json|ya?ml|ini|toml|txt|xml|csv)\b"
+    r"|(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md\b|scripts/gates/")
+CONFIDENT_SCORE = 3     # card-word overlap below which, with no pin hit, a prompt selection is low confidence (fallback)
+RISK_SCAN_CHARS = 100000   # the risk scan never reads more than this many characters (bounded time)
+KNOWN_TOOLS_DEFAULT = ()
 STOP = frozenset("that this with from have will your what when where which should would could about into than "
                  "then them they their there these those been being were does done make made just also only "
                  "more most some such very like need want please using used use able".split())
@@ -57,12 +81,70 @@ def jload(path):
     try:
         with open(path, encoding="utf-8") as fh:
             return json.load(fh)
-    except (OSError, ValueError) as exc:
-        raise DataError("%s: %s" % (os.path.basename(path), exc))
+    except (OSError, ValueError, RecursionError) as exc:
+        raise DataError("%s: %s" % (os.path.basename(path), type(exc).__name__))
 
 
 def id_key(i):
     return tuple((0, int(p)) if p.isdigit() else (1, p) for p in re.findall(r"\d+|[A-Za-z_]+", i))
+
+
+REQUIRED_CLASSES = ("recursive-delete", "push", "merge-main", "release", "credential", "governance-edit",
+                    "component-removal")
+
+
+def _need(ok, msg):
+    if not ok:
+        raise DataError("table shape: " + msg)
+
+
+def _strs(v):
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def _int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def validate_shape(d):
+    """Every key the router reads must exist with the right type; a malformed table is a DataError, never a crash."""
+    cl = d["classes"]
+    _need(isinstance(cl, dict), "action_classes is not an object")
+    _need(isinstance(cl.get("limits"), dict) and all(_int(cl["limits"].get(k)) for k in
+          ("max_must", "max_bytes", "warn_bytes")), "action_classes.limits")
+    for k in ("high_risk_tokens", "path_tools", "known_tools"):
+        _need(_strs(cl.get(k)), "action_classes." + k)
+    _need(isinstance(cl.get("classes"), list) and cl["classes"], "action_classes.classes is empty or not a list")
+    names = []
+    for c in cl["classes"]:
+        _need(isinstance(c, dict) and isinstance(c.get("name"), str) and _strs(c.get("must"))
+              and _strs(c.get("commands", [])) and _strs(c.get("paths", [])), "a class lacks name, must, commands or paths")
+        pc = c.get("path_commands", [])
+        _need(_strs(pc if isinstance(pc, list) else [pc]), "class path_commands")
+        names.append(c["name"])
+    _need(len(set(names)) == len(names), "duplicate class name")
+    miss = [n for n in REQUIRED_CLASSES if n not in names]
+    _need(not miss, "required classes missing: %s" % ",".join(miss))
+    b = d["budgets"]
+    _need(isinstance(b, dict) and all(_int(b.get(k)) and b[k] > 0 for k in
+          ("max_prompt_chars", "max_listed_ids", "max_command_chars")), "budgets limits")
+    _need(isinstance(b.get("tiers"), list) and b["tiers"] and all(
+        isinstance(t, dict) and _int(t.get("min_window")) and _int(t.get("budget_chars")) for t in b["tiers"]), "budget tiers")
+    r = d["rules"]
+    _need(isinstance(r, dict) and isinstance(r.get("limits"), dict) and all(_int(r["limits"].get(k)) for k in
+          ("max_should", "per_group", "total_ranked")), "governance_rules.limits")
+    _need(isinstance(r.get("pins"), list) and all(
+        isinstance(p, dict) and isinstance(p.get("id"), str) and _strs(p.get("any")) and _strs(p.get("should"))
+        for p in r["pins"]), "governance_rules.pins")
+    _need(isinstance(d["triggers"], dict) and all(_strs(v) for v in d["triggers"].values()), "group triggers")
+    _need(isinstance(d["paths"], list) and all(
+        isinstance(p, dict) and isinstance(p.get("name"), str) and _strs(p.get("globs")) and _strs(p.get("should", []))
+        for p in d["paths"]), "path classes")
+    _need(isinstance(d["groups"], dict) and d["groups"], "index groups empty")
+    _need(d["cards"], "card catalog empty")
+    for i, c in d["cards"].items():
+        _need(isinstance(i, str) and isinstance(c, dict) and isinstance(c.get("text"), str)
+              and isinstance(c.get("rule", ""), str), "a card lacks id, text or rule")
 
 
 def load_data(root):
@@ -78,8 +160,8 @@ def load_data(root):
     try:
         cards = json.loads(raw.decode("utf-8"))["cards"]
         d["cards"] = {c["id"].lstrip("\u00a7"): c for c in cards}
-    except (ValueError, KeyError, TypeError) as exc:
-        raise DataError("cards.json: %s" % exc)
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError) as exc:
+        raise DataError("cards.json: %s" % type(exc).__name__)
     groups, cur = {}, None
     try:
         with open(os.path.join(prog, "index.md"), encoding="utf-8") as fh:
@@ -89,8 +171,8 @@ def load_data(root):
                     groups[cur] = []
                 elif line.startswith("ids: ") and cur:
                     groups[cur] = [x for x in line[5:].strip().split(",") if x]
-    except OSError as exc:
-        raise DataError("index.md: %s" % exc)
+    except (OSError, ValueError) as exc:
+        raise DataError("index.md: %s" % type(exc).__name__)
     d["groups"] = groups
     try:
         d["triggers"] = jload(os.path.join(cfg, "group_triggers.json"))["groups"]
@@ -98,13 +180,20 @@ def load_data(root):
         d["budgets"] = jload(os.path.join(cfg, "budgets.json"))
         d["paths"] = jload(os.path.join(cfg, "path_classes.json"))["classes"]
         d["rules"] = jload(os.path.join(cfg, "governance_rules.json"))
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise DataError("table shape: %s" % type(exc).__name__)
+    try:
+        validate_shape(d)
         for c in d["classes"]["classes"]:
             c["_cmd"] = [re.compile(x) for x in c.get("commands", [])]
-            c["_pcmd"] = re.compile(c["path_commands"]) if c.get("path_commands") else None
-        d["budgets"]["tiers"][-1]["budget_chars"]
-        d["rules"]["limits"]["max_should"]
-    except (re.error, KeyError, TypeError, IndexError) as exc:
-        raise DataError("table shape: %s" % exc)
+            pc = c.get("path_commands", [])
+            c["_pcmd"] = [re.compile(x) for x in (pc if isinstance(pc, list) else [pc])]
+    except re.error as exc:
+        raise DataError("table shape: bad regex")
+    except DataError:
+        raise
+    except Exception as exc:
+        raise DataError("table shape: %s" % type(exc).__name__)
     return d
 
 
@@ -136,30 +225,41 @@ def non_latin(text):
 
 
 # ---------------------------------------------------------------- command analysis
-def strip_prefix(tokens):
-    i = 0
-    while i < len(tokens):
-        t = tokens[i]
-        if re.match(r"^[A-Za-z_]\w*=", t) or t in WRAPPERS or t == "env":
-            i += 1
-        elif t in ("nice", "ionice"):
-            i += 1
-            while i < len(tokens) and tokens[i].startswith("-"):
-                i += 2 if tokens[i] in ("-n", "-c") else 1
-        elif t == "timeout":
-            i += 1
-            while i < len(tokens) and tokens[i].startswith("-"):
-                i += 2 if tokens[i] in ("-s", "-k") else 1
-            if i < len(tokens) and re.match(r"^\d", tokens[i]):
+def split_lines(cmd):
+    """An unquoted newline ends a command like `;`; a backslash-newline is a continuation."""
+    out, q, i, n = [], None, 0, len(cmd)
+    while i < n:
+        ch = cmd[i]
+        if q is None:
+            if ch == "\\" and i + 1 < n:
+                if cmd[i + 1] != "\n":
+                    out.append(cmd[i:i + 2])
+                i += 2
+                continue
+            if ch in "'\"":
+                q = ch
+            elif ch == "\n":
+                out.append(" ; ")
                 i += 1
+                continue
+        elif q == "'":
+            if ch == "'":
+                q = None
         else:
-            break
-    return tokens[i:]
+            if ch == "\\" and i + 1 < n:
+                out.append(cmd[i:i + 2])
+                i += 2
+                continue
+            if ch == '"':
+                q = None
+        out.append(ch)
+        i += 1
+    return "".join(out)
 
 
 def split_segments(cmd):
     """Token lists of the simple commands of cmd. Raises ValueError when cmd cannot be parsed."""
-    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+    lex = shlex.shlex(split_lines(cmd), posix=True, punctuation_chars=True)
     lex.whitespace_split = True
     lex.commenters = ""
     segs, cur = [], []
@@ -175,43 +275,158 @@ def split_segments(cmd):
     return segs
 
 
-def command_segments(cmd, depth=0):
-    """Every simple command of cmd as a string, following `bash -c`, command substitution and backticks."""
-    out, indirect = [], False
-    for seg in split_segments(cmd):
-        seg = strip_prefix(seg)
-        if not seg:
+def substitutions(cmd):
+    """Bodies of $(...) and backticks, also inside double quotes (not inside single quotes)."""
+    res, i, n, sq = [], 0, len(cmd), False
+    while i < n and len(res) < 64:
+        ch = cmd[i]
+        if ch == "\\":
+            i += 2
             continue
-        if seg[0] in SHELLS and "-c" in seg[1:] and depth < 3:
-            k = seg.index("-c", 1)
-            if k + 1 < len(seg):
-                o, ind = command_segments(seg[k + 1], depth + 1)
-                out += o
-                indirect = indirect or ind
-                continue
-        if seg[0] in ("eval", "xargs"):
-            indirect = True
-        out.append(" ".join(seg))
-    if depth < 3:
-        for m in re.finditer(r"\$\(([^()]*)\)|`([^`]*)`", cmd):
-            inner = m.group(1) or m.group(2) or ""
-            if inner.strip():
-                try:
-                    o, ind = command_segments(inner, depth + 1)
-                except ValueError:
-                    o, ind = [inner.strip()], True
-                out += o
-                indirect = indirect or ind
-    return out, indirect
+        if sq:
+            sq = ch != "'"
+        elif ch == "'":
+            sq = True
+        elif cmd.startswith("$(", i) or cmd.startswith("<(", i) or cmd.startswith(">(", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                depth += (cmd[j] == "(") - (cmd[j] == ")")
+                j += 1
+            res.append(cmd[i + 2:j - 1] if depth == 0 else cmd[i + 2:])
+            i = j
+            continue
+        elif ch == "`":
+            j = i + 1
+            while j < n and cmd[j] != "`":
+                j += 2 if cmd[j] == "\\" else 1
+            res.append(cmd[i + 1:j])
+            i = j + 1
+            continue
+        i += 1
+    return res
+
+
+def strip_prefix(tokens):
+    """Cut env assignments, shell keywords, wrappers (sudo, env, nice, timeout, xargs, ...) and their options.
+    Returns (tokens, indirect)."""
+    i, n, ind = 0, len(tokens), False
+    while i < n:
+        t = tokens[i]
+        b = os.path.basename(t) if t.startswith("/") else t
+        if re.match(r"^[A-Za-z_]\w*=", t) or b in KEYWORDS:
+            i += 1
+        elif b in PREFIX_ARGS:
+            takes = PREFIX_ARGS[b]
+            ind = ind or b == "xargs"
+            i += 1
+            while i < n and tokens[i].startswith("-") and len(tokens[i]) > 1:
+                o = tokens[i]
+                i += 1
+                if o == "--":
+                    break
+                if o in takes:
+                    i += 1
+            if b == "timeout" and i < n and re.match(r"^\d", tokens[i]):
+                i += 1
+        else:
+            break
+    return tokens[i:], ind
+
+
+def seg_strings(toks, depth):
+    """Simple-command strings of one token list, after wrappers, absolute verb paths, git/gh global options,
+    shell -c bodies, eval and ssh remote commands. Returns (strings, indirect)."""
+    out, ind = [], False
+    for _ in range(8):
+        toks, i2 = strip_prefix(toks)
+        ind = ind or i2
+        if not toks:
+            return out, ind
+        v = os.path.basename(toks[0]) if toks[0].startswith("/") else toks[0]
+        toks = [v] + toks[1:]
+        if v == "git":
+            k = 1
+            while k < len(toks) and toks[k].startswith("-"):
+                k += 2 if toks[k] in GIT_ARG else 1
+            toks = ["git"] + toks[k:]
+        elif v == "gh":
+            rest, k = [], 1
+            while k < len(toks):
+                if toks[k] in ("-R", "--repo"):
+                    k += 2
+                    continue
+                if toks[k].startswith(("--repo=", "-R=")):
+                    k += 1
+                    continue
+                rest.append(toks[k])
+                k += 1
+            toks = ["gh"] + rest
+        elif v in SHELLS:
+            k = next((j for j in range(1, len(toks)) if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", toks[j])), None)
+            if k is not None and k + 1 < len(toks):
+                o, ii = analyse(toks[k + 1], depth + 1)
+                return out + o, ind or ii
+            k = 1
+            while k < len(toks) and toks[k].startswith("-"):
+                k += 1
+            toks = toks[k:]           # `bash script.sh`: the script is the command
+            continue
+        elif v == "eval":
+            o, ii = analyse(" ".join(toks[1:]), depth + 1)
+            return out + o, True
+        elif v == "ssh":
+            k = 1
+            while k < len(toks) and toks[k].startswith("-"):
+                k += 2 if toks[k] in SSH_ARG else 1
+            k += 1                    # the host
+            if k < len(toks):
+                o, ii = analyse(" ".join(toks[k:]), depth + 1)
+                return out + o, ind or ii
+            return out, ind
+        out.append(" ".join(toks))
+        return out, ind
+    return out, True
+
+
+def analyse(cmd, depth=0):
+    """Every simple command of cmd as a string; indirect is True when a command was only partly visible.
+    Raises ValueError when cmd cannot be parsed."""
+    if depth > MAX_DEPTH:
+        return [cmd], True
+    out, ind = [], False
+    for toks in split_segments(cmd):
+        o, i2 = seg_strings(toks, depth)
+        out += o
+        ind = ind or i2
+    for inner in substitutions(cmd):
+        if inner.strip():
+            try:
+                o, i2 = analyse(inner, depth + 1)
+            except ValueError:
+                o, i2 = [inner.strip()], True
+            out += o
+            ind = ind or i2
+    return out, ind
+
+
+def lenient_segments(cmd):
+    """Split an unparseable command on separators and whitespace only (no quote handling)."""
+    out, ind = [], False
+    for part in re.split(r"[;&|()\n]+", cmd):
+        try:
+            o, i2 = seg_strings(part.split(), MAX_DEPTH)
+        except ValueError:
+            o, i2 = [part.strip()], True
+        out += o
+        ind = ind or i2
+    return out, ind
 
 
 def classes_for_segments(classes, segs):
     hit = []
     for c in classes:
         for s in segs:
-            first = s.split(" ", 1)[0]
-            if any(r.search(s) for r in c["_cmd"]) or (
-                    c["_pcmd"] is not None and first in c.get("path_command_verbs", []) and c["_pcmd"].search(s)):
+            if any(r.search(s) for r in c["_cmd"]) or any(r.search(s) for r in c["_pcmd"]):
                 hit.append(c["name"])
                 break
     return hit
@@ -229,8 +444,17 @@ def window_tier(budgets, window):
     return budgets["tiers"][-1]
 
 
+def card_tokens(d, i):
+    cache = d.setdefault("_ctoks", {})
+    t = cache.get(i)
+    if t is None:
+        t = cache[i] = {w for w in re.findall(r"\w+", normalize(d["cards"][i]["text"])) if len(w) >= 4}
+    return t
+
+
 def select_text(d, text, reasons, with_rank):
-    """Pins first (table order), then ranked cards of the matched groups. Returns the ordered ids."""
+    """Pins first (table order), then ranked cards of the matched groups; with no group matched, every card is
+    ranked (weaker evidence, reported by the caller as low confidence). Returns (ordered ids, confident)."""
     ordered, seen = [], set()
 
     def add(i, why):
@@ -239,9 +463,11 @@ def select_text(d, text, reasons, with_rank):
             ordered.append(i)
             reasons.append(why + "->" + i)
 
+    confident = False
     for pin in d["rules"]["pins"]:
         hit = [p for p in pin["any"] if term_re(p).search(text)]
         if hit:
+            confident = True
             for i in pin["should"]:
                 add(i, "pin:%s:%s" % (pin["id"], hit[0]))
     matched = {}
@@ -250,33 +476,50 @@ def select_text(d, text, reasons, with_rank):
         if hit:
             matched[g] = hit
             reasons.append("trigger:%s:%s" % (g, ",".join(sorted(hit))))
-    if with_rank and matched:
+    if with_rank:
         ptoks = {w for w in re.findall(r"\w+", text) if len(w) >= 4 and w not in STOP}
         lim = d["rules"]["limits"]
         scored = []
-        for g, hits in matched.items():
-            hw = {w for h in hits for w in re.findall(r"\w+", h)}
+        if matched:
+            for g, hits in matched.items():
+                hw = {w for h in hits for w in re.findall(r"\w+", h)}
+                per = []
+                for i in d["groups"].get(g, []):
+                    if i not in d["cards"]:
+                        continue
+                    ctoks = card_tokens(d, i)
+                    sc = len(ptoks & ctoks) + 2 * len(hw & ctoks)
+                    if sc > 0:
+                        per.append((-sc, id_key(i), i, g))
+                per.sort()
+                scored += per[: lim["per_group"]]
+        else:
+            # no group matched: rank the whole corpus, but only on at least two shared words
             per = []
-            for i in d["groups"].get(g, []):
-                c = d["cards"].get(i)
-                if not c:
-                    continue
-                ctoks = {w for w in re.findall(r"\w+", normalize(c["text"])) if len(w) >= 4}
-                sc = len(ptoks & ctoks) + 2 * len(hw & ctoks)
-                if sc > 0:
-                    per.append((-sc, id_key(i), i, g))
+            for i in d["cards"]:
+                sc = len(ptoks & card_tokens(d, i))
+                if sc >= 2:
+                    per.append((-sc, id_key(i), i, "all"))
             per.sort()
             scored += per[: lim["per_group"]]
         scored.sort()
+        # low confidence: no pin and no card shares enough words with the prompt (the caller reports the fallback)
+        if scored and -scored[0][0] >= CONFIDENT_SCORE:
+            confident = True
         for _, _, i, g in scored[: lim["total_ranked"]]:
             add(i, "rank:%s" % g)
-    return ordered
+    return ordered, confident
+
+
+def tag(prefix, text):
+    """A declaration or payload value is never copied into the output: only a short hash of it."""
+    return "%s:%s" % (prefix, hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:8])
 
 
 def build(d, event, payload, window, declare):
     out = {"action_class": "none", "action_classes": [], "must": [], "should": [], "pending": [], "reasons": [],
            "unresolved": [], "fallback": None, "layers": [], "blocked": False, "blocked_reason": "",
-           "truncated": False}
+           "truncated": False, "ids_omitted": 0}
     tier = window_tier(d["budgets"], window)
     out["budget_chars"] = tier["budget_chars"]
     if window == "invalid":
@@ -285,8 +528,12 @@ def build(d, event, payload, window, declare):
     classes = d["classes"]["classes"]
     cls_by_name = {c["name"]: c for c in classes}
     fallback = False
+    if not isinstance(payload, dict):
+        out["unresolved"].append("payload:not-object")
+        fallback = True
+        payload = {}
     if event == "UserPromptSubmit":
-        prompt = payload.get("prompt") if isinstance(payload, dict) else None
+        prompt = payload.get("prompt")
         if not isinstance(prompt, str):
             prompt = ""
             out["unresolved"].append("prompt:missing")
@@ -300,61 +547,57 @@ def build(d, event, payload, window, declare):
         elif non_latin(text):
             out["unresolved"].append("prompt:non-latin-script")
             fallback = True
-        ordered = select_text(d, text, reasons, True)
+        ordered, confident = select_text(d, text, reasons, True)
         should += ordered
-        if not ordered and not fallback:
+        if not confident and not fallback:
             out["unresolved"].append("prompt:no-group-matched")
             fallback = True
     elif event == "PreToolUse":
-        tool = payload.get("tool_name") if isinstance(payload, dict) else None
-        tin = payload.get("tool_input") if isinstance(payload, dict) else None
-        tin = tin if isinstance(tin, dict) else {}
-        if tool == "Bash":
-            cmd = tin.get("command")
+        tool = payload.get("tool_name")
+        tin = payload.get("tool_input")
+        if not isinstance(tin, dict):
+            tin = {}
+        if not isinstance(tool, str) or not tool:
+            out["unresolved"].append("tool:missing")
+            fallback = True
+            tool = ""
+        elif tool != "Bash" and tool not in d["classes"]["path_tools"] and tool not in d["classes"]["known_tools"]:
+            out["unresolved"].append("tool:unclassified")
+            fallback = True
+        cmd = tin.get("command")
+        if tool == "Bash" or (tool not in d["classes"]["path_tools"] and isinstance(cmd, str)):
             if not isinstance(cmd, str) or not cmd.strip():
                 out["unresolved"].append("command:missing")
                 fallback = True
             else:
-                try:
-                    segs, indirect = command_segments(cmd)
-                    cls_names += classes_for_segments(classes, segs)
-                    if indirect:
-                        out["unresolved"].append("command:indirect")
-                    should += select_text(d, normalize(" ".join(segs)), reasons, False)
-                except ValueError:
-                    out["unresolved"].append("command:unparseable")
-                    fallback = True
-                    lenient = [p.strip() for p in re.split(r"[;&|\n]+", cmd) if p.strip()]
-                    cls_names += classes_for_segments(classes, lenient)
-                    risky = BUILTIN_HIGH_RISK.search(cmd) or any(
-                        re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(t), cmd)
-                        for t in d["classes"]["high_risk_tokens"])
-                    if cls_names or risky:
-                        out["blocked"] = True
-                        out["blocked_reason"] = "unparseable command holds a high-risk token"
+                fallback = analyse_command(d, cmd, out, cls_names, should, reasons) or fallback
         path = tin.get("file_path") or tin.get("notebook_path") or tin.get("path")
-        if tool in d["classes"]["path_tools"] and isinstance(path, str) and path:
-            cls_names += classes_for_path(classes, path)
-            for pc in d["paths"]:
-                if any(fnmatch.fnmatchcase(path, g) for g in pc["globs"]):
-                    for i in pc.get("should", []):
-                        if i in d["cards"] and i not in should:
-                            should.append(i)
-                            reasons.append("path:%s->%s" % (pc["name"], i))
+        if tool in d["classes"]["path_tools"]:
+            if not isinstance(path, str) or not path:
+                out["unresolved"].append("path:missing-or-not-string")
+                fallback = True
+            else:
+                cls_names += classes_for_path(classes, path)
+                for pc in d["paths"]:
+                    if any(fnmatch.fnmatchcase(path, g) for g in pc["globs"]):
+                        for i in pc.get("should", []):
+                            if i in d["cards"] and i not in should:
+                                should.append(i)
+                                reasons.append("path:%s->%s" % (pc["name"], i))
     # a declaration only adds, it never removes
     for n in declare.get("class_names", []):
         if n in cls_by_name:
             cls_names.append(n)
             reasons.append("declare:class:%s" % n)
         else:
-            out["unresolved"].append("declare:unknown-class:%s" % n)
+            out["unresolved"].append(tag("declare:unknown-class", n))
     for i in declare.get("add", []):
         if i in d["cards"]:
             if i not in should:
                 should.append(i)
                 reasons.append("declare:add->%s" % i)
         else:
-            out["unresolved"].append("declare:unknown-id:%s" % i)
+            out["unresolved"].append(tag("declare:unknown-id", i))
     order = [c["name"] for c in classes]
     cls_names = [n for n in order if n in set(cls_names)]
     out["action_classes"] = cls_names
@@ -377,6 +620,13 @@ def build(d, event, payload, window, declare):
             break
         used += size
         keep.append(i)
+    # never list more than max_listed_ids ids: must is kept whole, should then pending are cut to fit
+    room = max(0, d["budgets"]["max_listed_ids"] - len(must))
+    omitted = max(0, len(keep) + len(pending) - room)
+    if omitted:
+        keep = keep[:room]
+        pending = pending[: max(0, room - len(keep))]
+    out["ids_omitted"] = omitted
     out["should"], out["pending"] = keep, pending
     if fallback:
         out["fallback"] = "bounded"
@@ -387,12 +637,89 @@ def build(d, event, payload, window, declare):
     return out
 
 
+def analyse_command(d, cmd, out, cls_names, should, reasons):
+    """Classify a shell command into cls_names; returns True when the bounded fallback is needed (a doubt)."""
+    classes = d["classes"]["classes"]
+    doubt = False
+    cap = d["budgets"]["max_command_chars"]
+    head = cmd
+    if len(cmd) > cap:
+        head = cmd[:cap]
+        out["truncated"] = True
+        out["unresolved"].append("command:truncated")
+        doubt = True
+    try:
+        segs, indirect = analyse(head)
+        if indirect:
+            out["unresolved"].append("command:indirect")
+            doubt = True
+        should += select_text(d, normalize(" ".join(segs)), reasons, False)[0]
+    except (ValueError, RecursionError):
+        segs, indirect = lenient_segments(head)
+        out["unresolved"].append("command:unparseable")
+        doubt = True
+        risky = has_risk(cmd, d)
+        cls_names += classes_for_segments(classes, segs)
+        if cls_names or risky:
+            out["blocked"] = True
+            out["blocked_reason"] = "unparseable command holds a high-risk token"
+        return doubt
+    found = classes_for_segments(classes, segs)
+    cls_names += found
+    # echo and printf only print their words: a risky word there is text, not an action
+    visible = "\n".join(x for x in segs if x.split(" ", 1)[0] not in ("echo", "printf"))
+    if not found and has_risk(visible, d):
+        # a high-risk token is present but no class matched: never a silent "none"
+        out["unresolved"].append("command:risk-token-unclassified")
+        doubt = True
+    return doubt
+
+
+def has_risk(text, d=None):
+    """True when text holds a high-risk token (built-in patterns or the table's high_risk_tokens)."""
+    t = text[:RISK_SCAN_CHARS]
+    if BUILTIN_HIGH_RISK.search(t):
+        return True
+    toks = (d or {}).get("classes", {}).get("high_risk_tokens", [])
+    return any(re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(x), t) for x in toks)
+
+
+def risk_texts(payload_text):
+    """The strings of a hook payload that a risky action can hide in, decoded from JSON so that a newline or tab
+    is real whitespace; falls back to the raw text with the JSON escapes \\n \\t \\r read as whitespace."""
+    texts = []
+    try:
+        obj = json.loads(payload_text)
+    except (ValueError, RecursionError):
+        obj = None
+    if isinstance(obj, dict) and isinstance(obj.get("tool_input"), dict):
+        tin = obj["tool_input"]
+        for k in ("command", "file_path", "notebook_path", "path"):
+            if isinstance(tin.get(k), str):
+                texts.append(tin[k])
+    elif obj is not None:
+        stack, seen = [obj], 0
+        while stack and seen < 2000:
+            x = stack.pop()
+            seen += 1
+            if isinstance(x, str):
+                texts.append(x)
+            elif isinstance(x, dict):
+                stack.extend(x.values())
+            elif isinstance(x, list):
+                stack.extend(x)
+    if obj is None or not texts:
+        texts.append(re.sub(r"\\[ntr]", " ", payload_text[:RISK_SCAN_CHARS]))
+    return texts
+
+
 def fail_closed(event, payload_text, why):
     out = {"mode": "shadow", "event": event, "error": why, "fallback": "bounded", "layers": ["L1"], "must": [],
            "should": [], "pending": [], "action_class": "none", "action_classes": [], "blocked": False,
            "blocked_reason": "", "unresolved": ["input:unreadable"], "reasons": [], "truncated": False,
-           "budget_chars": 3000, "catalog_sha256": ""}
-    if event == "PreToolUse" and payload_text and BUILTIN_HIGH_RISK.search(payload_text):
+           "budget_chars": 3000, "catalog_sha256": "", "ids_omitted": 0}
+    if event == "PreToolUse" and payload_text and any(BUILTIN_HIGH_RISK.search(t[:RISK_SCAN_CHARS])
+                                                     for t in risk_texts(payload_text)):
         out["blocked"] = True
         out["blocked_reason"] = "input unreadable and holds a high-risk token"
     return out
@@ -402,13 +729,43 @@ def dumps(o):
     return json.dumps(o, sort_keys=True, ensure_ascii=True, separators=(",", ":")) + "\n"
 
 
-def shadow_log(path, rec):
+def subject_salt(path):
+    """A random per-log salt (0600, next to the log) so a short subject cannot be guessed from its hash."""
+    sp = os.path.join(os.path.dirname(path) or ".", "router_shadow.salt")
+    try:
+        with open(sp, "rb") as fh:
+            salt = fh.read()
+        if len(salt) >= 16:
+            return salt
+    except OSError:
+        pass
+    salt = os.urandom(32)
+    fd = os.open(sp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(salt)
+    return salt
+
+
+def shadow_log(path, rec, subject):
+    """Append one record: hashes and counts only, never prompt, command, path or declaration text."""
     try:
         os.makedirs(os.path.dirname(path) or ".", mode=0o700, exist_ok=True)
-        with open(path, "a", encoding="utf-8") as fh:
+        rec["subject_sha256"] = hashlib.sha256(subject_salt(path) + subject.encode("utf-8", "replace")).hexdigest()
+        rec["subject_chars"] = len(subject)
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with os.fdopen(fd, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, sort_keys=True, separators=(",", ":")) + "\n")
     except OSError as exc:
         sys.stderr.write("router: shadow log not written: %s\n" % exc)
+
+
+def log_record(path, event, agent, window, out, text, subject, catalog):
+    shadow_log(path, {"v": 1, "ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                      "event": event, "agent": agent, "window": window, "action_class": out["action_class"],
+                      "must": out["must"], "should": out["should"], "pending": out["pending"],
+                      "fallback": out["fallback"], "blocked": out["blocked"], "unresolved": out["unresolved"],
+                      "failed_closed": "error" in out, "output_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                      "catalog_sha256": catalog}, subject)
 
 
 # ---------------------------------------------------------------- data check
@@ -450,9 +807,6 @@ def check_data(root):
         for i in pc.get("should", []):
             if i not in cards:
                 errs.append("path class %s: %s is not an anchor" % (pc["name"], i))
-        for g in pc.get("groups", []):
-            if g not in d["groups"]:
-                errs.append("path class %s: group %s unknown" % (pc["name"], g))
     for g in d["triggers"]:
         if g not in d["groups"]:
             errs.append("trigger group %s is not in the L1 index" % g)
@@ -473,6 +827,13 @@ def check_data(root):
     return 1 if errs else 0
 
 
+def subject_of(payload, raw):
+    if isinstance(payload, dict):
+        tin = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
+        return str(payload.get("prompt") or tin.get("command") or tin.get("file_path") or "")
+    return raw if isinstance(raw, str) else ""
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=os.path.abspath(
@@ -488,6 +849,20 @@ def main(argv):
     a = ap.parse_args(argv)
     if a.check_data:
         return check_data(a.root)
+    path = a.shadow_log or os.environ.get("HELIX_CONTEXT_SHADOW_LOG") or os.path.join(
+        os.environ.get("HOME", "."), ".local", "state", "helix-context", "router_shadow.jsonl")
+    window = "unknown"
+    if a.window != "unknown":
+        window = int(a.window) if re.fullmatch(r"\d{1,12}", a.window) else "invalid"
+
+    def closed(raw, why, rc=2):
+        out = fail_closed(a.event, raw, why)
+        text = dumps(out)
+        sys.stdout.write(text)
+        if a.event in EVENTS:
+            log_record(path, a.event, a.agent, window, out, text, raw if isinstance(raw, str) else "", "")
+        return rc
+
     if a.event not in EVENTS or not a.payload:
         sys.stdout.write(dumps(fail_closed(a.event, "", "unknown event or no payload")))
         sys.stderr.write("router: --event must be one of %s and --payload is required\n" % ", ".join(EVENTS))
@@ -495,16 +870,11 @@ def main(argv):
     try:
         raw = sys.stdin.read() if a.payload == "-" else open(a.payload, encoding="utf-8", errors="replace").read()
     except OSError as exc:
-        sys.stdout.write(dumps(fail_closed(a.event, "", "payload unreadable: %s" % exc)))
-        return 2
-    window = "unknown"
-    if a.window != "unknown":
-        window = int(a.window) if re.fullmatch(r"\d{1,12}", a.window) else "invalid"
+        return closed("", "payload unreadable: %s" % type(exc).__name__)
     try:
         payload = json.loads(raw)
-    except ValueError as exc:
-        sys.stdout.write(dumps(fail_closed(a.event, raw, "payload is not json: %s" % exc)))
-        return 2
+    except (ValueError, RecursionError) as exc:
+        return closed(raw, "payload is not usable json: %s" % type(exc).__name__)
     declare = {}
     if a.declare:
         try:
@@ -512,32 +882,20 @@ def main(argv):
             declare = {"class_names": [dj["class"]] if isinstance(dj.get("class"), str) else [],
                        "add": [x for x in dj.get("add", []) if isinstance(x, str)]}
         except (DataError, AttributeError, TypeError) as exc:
-            sys.stdout.write(dumps(fail_closed(a.event, raw, "declaration unreadable: %s" % exc)))
-            return 2
+            return closed(raw, "declaration unreadable: %s" % type(exc).__name__)
     try:
         d = load_data(a.root)
     except DataError as exc:
-        sys.stdout.write(dumps(fail_closed(a.event, raw, "data unreadable: %s" % exc)))
-        return 2
-    out = build(d, a.event, payload, window, declare)
+        return closed(raw, "data unreadable: %s" % exc)
+    try:
+        out = build(d, a.event, payload, window, declare)
+    except Exception as exc:        # any defect of the router itself fails closed with exit 2, never a traceback
+        return closed(raw, "internal error: %s" % type(exc).__name__)
     out.update({"mode": "shadow", "event": a.event, "agent": a.agent, "catalog_sha256": d["catalog_sha256"],
                 "window": window})
     text = dumps(out)
     sys.stdout.write(text)
-    path = a.shadow_log or os.environ.get("HELIX_CONTEXT_SHADOW_LOG") or os.path.join(
-        os.environ.get("HOME", "."), ".local", "state", "helix-context", "router_shadow.jsonl")
-    subject = ""
-    if isinstance(payload, dict):
-        tin = payload.get("tool_input") if isinstance(payload.get("tool_input"), dict) else {}
-        subject = str(payload.get("prompt") or tin.get("command") or tin.get("file_path") or "")
-    shadow_log(path, {"v": 1, "ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                      "event": a.event, "agent": a.agent, "window": window,
-                      "subject_sha256": hashlib.sha256(subject.encode("utf-8", "replace")).hexdigest(),
-                      "subject_chars": len(subject), "action_class": out["action_class"], "must": out["must"],
-                      "should": out["should"], "pending": out["pending"], "fallback": out["fallback"],
-                      "blocked": out["blocked"], "unresolved": out["unresolved"],
-                      "output_sha256": hashlib.sha256(text.encode()).hexdigest(),
-                      "catalog_sha256": d["catalog_sha256"]})
+    log_record(path, a.event, a.agent, window, out, text, subject_of(payload, raw), d["catalog_sha256"])
     return 0
 
 

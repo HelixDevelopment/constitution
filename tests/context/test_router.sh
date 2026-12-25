@@ -143,4 +143,13 @@ route PreToolUse '{"tool_name":"Bash","tool_input":{"command":"git push origin m
 chk "push with a rich prompt-less window: should never repeats a must anchor" "$(jq_ 'len(set(d["must"])&set(d["should"]))')" 0
 route UserPromptSubmit '{"prompt":"please git push the branch and review the push credentials rule"}' 1M
 chk "prompt naming must anchors: should disjoint from must" "$(jq_ 'len(set(d["must"])&set(d["should"]))')" 0
+# 14 class-wise cases (command classifier, fail-closed decoding, malformed tables, shapes, ceilings, logs, time bounds)
+ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_cases.py" > "$T/cases.txt" 2>&1; rc=$?
+chk "class-wise cases (router_cases.py): all pass" "$rc" 0
+[ "$rc" = 0 ] || grep -E '^FAIL' "$T/cases.txt" | head -20
+# 15 unseen measured set: reported (never gating), but the runner must work and the counts must match the data
+nice -n 15 python3 -I "$H/router_unseen.py" --root "$DR" --router "$R" > "$T/unseen.txt" 2>&1; rc=$?
+chk "unseen set runner works (exit 0)" "$rc" 0
+chk "unseen set has 56 prompts and 63 labels" "$(grep -c -E '"labels": 63.*"prompts": 56|"prompts": 56.*"labels": 63' "$T/unseen.txt")" 1
+grep '^SUMMARY' "$T/unseen.txt"
 printf '\n%s passed, %s failed\n' "$pass" "$fail"; [ "$fail" -eq 0 ]
