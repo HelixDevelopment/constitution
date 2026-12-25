@@ -32,7 +32,6 @@ import re
 import signal
 import stat
 import sys
-import tempfile
 import time
 
 POINTER_MARK = "<!-- ctx-wp11:anchor-pointer -->"
@@ -252,21 +251,37 @@ def project_names_plugin(project_root, name):
     if not project_root or not os.path.isdir(project_root):
         return None
     base = name.split("@")[0]
+    norm = re.sub(r"[^A-Za-z0-9_-]", "_", base)  # a dotted name may be spelled with underscores in tool names (unconfirmed; over-detect)
+    spell = {base, base.replace("-", "_"), norm, norm.replace("-", "_")}
     pats = [re.compile(r"(?<![\w-])" + re.escape(base) + r"@"), re.compile(r"(?<![\w-])" + re.escape(base) + r":[\w-]"),
-            re.compile(r"plugin:" + re.escape(base) + r"(?![\w-])"),
-            re.compile(r"mcp__plugin_" + re.escape(base) + r"_"),
-            re.compile(r"mcp__plugin_" + re.escape(base.replace("-", "_")) + r"_")]
+            re.compile(r"plugin:" + re.escape(base) + r"(?![\w-])")]
+    pats += [re.compile(r"mcp__plugin_" + re.escape(x) + r"_") for x in sorted(spell)]
     files = []
     c = os.path.join(project_root, ".claude")
-    for dp, _dn, fn in os.walk(c):
-        for f in fn:
-            files.append(os.path.join(dp, f))
+    if os.path.lexists(c) and not os.path.isdir(c):
+        return None  # a broken link or a plain file where the directory should be: cannot tell
+    if os.path.isdir(c):
+        failed = []
+        seen = set()
+        # follow linked directories (common under .claude) with a loop guard; any listing error means "cannot tell"
+        for dp, dn, fn in os.walk(c, onerror=failed.append, followlinks=True):
+            real = os.path.realpath(dp)
+            if real in seen:
+                dn[:] = []
+                continue
+            seen.add(real)
+            for f in fn:
+                files.append(os.path.join(dp, f))
+        if failed:
+            return None
     for f in ("CLAUDE.md", "AGENTS.md"):
         p = os.path.join(project_root, f)
         if os.path.isfile(p):
             files.append(p)
     for p in files:
         try:
+            if not stat.S_ISREG(os.stat(p).st_mode):
+                return None  # FIFO, socket or device: never opened (a read could hang); cannot tell
             if os.path.getsize(p) > 20_000_000:
                 return None
             t = open(p, "rb").read().decode("utf-8", "replace")
@@ -373,7 +388,8 @@ def atomic_write(path, data, mode, *, fault_key=None, expect_before=None):
     d = os.path.dirname(path)
     tmp = None
     try:
-        fd, tmp = tempfile.mkstemp(prefix=".trims-", dir=d)
+        tmp = os.path.join(d, ".trims-" + os.urandom(6).hex())  # name known before the file exists, so a signal cannot leak it
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         if FAULT == "oserror-mkstemp" and fault_key == "apply-second":
             raise OSError(28, "No space left on device")
         with os.fdopen(fd, "wb") as f:
@@ -390,6 +406,8 @@ def atomic_write(path, data, mode, *, fault_key=None, expect_before=None):
             raise Refuse("target changed just before the rename; not overwritten")
         os.replace(tmp, path)
         tmp = None
+        if FAULT == "interrupt-after-rename" and fault_key == "apply":
+            raise KeyboardInterrupt()
         fsync_dir(d)
     except OSError as e:
         raise Refuse("write failed: %s" % (e.strerror or "error"))
@@ -588,9 +606,13 @@ def do_apply(args, home):
     state = {i: "untouched" for i in range(len(changes))}
     old_handlers = {}
 
+    termsigs = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+
     def _term(signum, frame):
+        for s_ in termsigs:  # the first signal ends the writing: later ones (together with it) must not interrupt the rollback
+            signal.signal(s_, signal.SIG_IGN)
         raise KeyboardInterrupt()
-    for s in (signal.SIGTERM, signal.SIGHUP):
+    for s in termsigs:
         old_handlers[s] = signal.signal(s, _term)
     failure = None
     try:
@@ -600,37 +622,56 @@ def do_apply(args, home):
                     f.write(b"\nedited by someone else\n")
             if read_bytes(ch["real"]) != ch["before"]:
                 raise Refuse("%s changed before it could be written" % tilde(ch["real"], home))
-            if FAULT in ("write-fail-second", "rollback-fail") and i == 1:
+            if FAULT in ("write-fail-second", "rollback-fail", "signal-in-rollback") and i == 1:
+                raise Refuse("injected write failure")
+            if FAULT in ("rollback-fail-third", "stat-vanish-rollback") and i == 2:
+                raise Refuse("injected write failure")
+            if FAULT == "edit-first-then-fail-second" and i == 1:
+                with open(changes[0]["real"], "ab") as f:
+                    f.write(b"\nedited by someone else after our write\n")
                 raise Refuse("injected write failure")
             if FAULT == "interrupt-second" and i == 1:
                 raise KeyboardInterrupt()
             if FAULT == "sigterm-second" and i == 1:
                 os.kill(os.getpid(), signal.SIGTERM)
+            if FAULT == "sighup-second" and i == 1:
+                os.kill(os.getpid(), signal.SIGHUP)
+            if FAULT == "multisig-second" and i == 1:  # three termination signals pending at once, delivered together
+                sset = {signal.SIGTERM, signal.SIGHUP, signal.SIGINT}
+                signal.pthread_sigmask(signal.SIG_BLOCK, sset)
+                for s_ in sorted(sset):
+                    os.kill(os.getpid(), s_)
+                signal.pthread_sigmask(signal.SIG_UNBLOCK, sset)
             state[i] = "write-started"
             atomic_write(ch["real"], ch["after"], ch["mode"], fault_key=("apply" if i == 0 else "apply-second"),
                          expect_before=sha_bytes(ch["before"]))
             state[i] = "written"
+        for s in termsigs:  # all targets written: from here on no signal may leave a half-reported apply
+            signal.signal(s, signal.SIG_IGN)
     except BaseException as e:  # Refuse, OSError, KeyboardInterrupt, SIGTERM, anything: roll back, never leave a partial apply
         failure = e
     if failure is not None:
-        for s in old_handlers:
+        for s in termsigs:
             signal.signal(s, signal.SIG_IGN)
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        if FAULT == "signal-in-rollback":
+            os.kill(os.getpid(), signal.SIGHUP)  # must be ignored here
         for i, ch in enumerate(changes):
             if state[i] == "untouched":
                 continue
-            try:
-                cur = read_bytes(ch["real"])
-            except OSError:
-                cur = None
-            if cur is not None and sha_bytes(cur) == sha_bytes(ch["before"]) and stat.S_IMODE(os.stat(ch["real"]).st_mode) == ch["mode"]:
-                state[i] = "original (not changed)"
-                continue
-            if cur is not None and sha_bytes(cur) != sha_bytes(ch["after"]) and sha_bytes(cur) != sha_bytes(ch["before"]):
-                state[i] = "left as is (changed by someone else; original is in backup %s)" % bid
-                continue
-            try:
-                if FAULT == "rollback-fail":
+            try:  # one target's trouble never stops the others
+                if FAULT == "stat-vanish-rollback" and i == 0:
+                    raise FileNotFoundError(2, "vanished")  # simulates a stat error inside the loop
+                try:
+                    cur = read_bytes(ch["real"])
+                except OSError:
+                    cur = None
+                if cur is not None and sha_bytes(cur) == sha_bytes(ch["before"]) and stat.S_IMODE(os.stat(ch["real"]).st_mode) == ch["mode"]:
+                    state[i] = "original (not changed)"
+                    continue
+                if cur is not None and sha_bytes(cur) != sha_bytes(ch["after"]) and sha_bytes(cur) != sha_bytes(ch["before"]):
+                    state[i] = "left as is (changed by someone else; original is in backup %s)" % bid
+                    continue
+                if FAULT in ("rollback-fail", "rollback-fail-third"):
                     raise Refuse("injected rollback failure")
                 atomic_write(ch["real"], ch["before"], ch["mode"])
                 state[i] = "rolled back to original"
@@ -641,13 +682,19 @@ def do_apply(args, home):
         what = str(failure) if isinstance(failure, Refuse) else ("interrupted" if isinstance(failure, KeyboardInterrupt) else
                                                                   "unexpected %s" % type(failure).__name__)
         raise Refuse("%s; backup %s kept" % (what, bid))
-    for s, h in old_handlers.items():
-        signal.signal(s, h)
-    mk = os.path.join(bdir, "applied")
-    write_private(mk + ".new", ("applied %d target(s)\n" % len(changes)).encode())
-    os.replace(mk + ".new", mk)
     for t_ in man["targets"]:
         print("applied %-10s %s  bytes %d -> %d" % (t_["kind"], tilde(t_["path"], home), t_["size_before"], t_["size_after"]))
+    mk = os.path.join(bdir, "applied")
+    try:  # the marker is best effort: the targets ARE changed and undo works without it
+        if FAULT == "marker-fail":
+            raise OSError(28, "No space left on device")
+        write_private(mk + ".new", ("applied %d target(s)\n" % len(changes)).encode())
+        os.replace(mk + ".new", mk)
+    except BaseException as e:
+        print("WARNING: the targets above ARE changed, but the applied marker could not be written (%s); "
+              "undo still works: operator_trims.sh undo --backup %s" % (type(e).__name__, bid))
+    for s, h in old_handlers.items():
+        signal.signal(s, h)
     return 0
 
 

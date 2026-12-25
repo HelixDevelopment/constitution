@@ -289,6 +289,60 @@ chk F8b-saved-mode "$(mode "$T/f8.json")" 600
 # F12: --claude-md needs --file naming a listed file
 run apply --claude-md --project-root "$H/proj" >/dev/null 2>&1; chk F12-needs-file $? 1
 run apply --claude-md --file "$H/proj/.claude/settings.json" --project-root "$H/proj" >/dev/null 2>&1; chk F12b-unlisted-file-refused $? 1
+
+# ---------- review round 2 / 3 (B1..B5) ----------
+trio() { H="$1"; mkfix "$H"; CM="$H/.claude-shared/CLAUDE.md"; S1="$H/.claude-a/settings.json"; S2="$H/.claude-b/settings.json"; c0="$(sha "$CM")"; s1="$(sha "$S1")"; s2="$(sha "$S2")"; }
+TRIO_ARGS=(--plugins --all-aliases --disable-plugin p1@mk)
+for fault in multisig-second sighup-second signal-in-rollback; do
+  trio "$T/b1$fault"
+  TESTING=1 FAULT=$fault run apply --claude-md --file "$CM" "${TRIO_ARGS[@]}" --project-root "$H/proj" >"$T/b1.out" 2>&1; chk "B1-$fault-exit" $? 1
+  chk "B1-$fault-all-restored" "$(sha "$CM")$(sha "$S1")$(sha "$S2")" "$c0$s1$s2"
+  grep -q 'rolled back to original' "$T/b1.out" && ok "B1-$fault-reports" || bad "B1-$fault-reports"
+done
+# N1: interrupted right after the rename of a target: that target is rolled back, not called untouched
+trio "$T/n1"; TESTING=1 FAULT=interrupt-after-rename run apply --claude-md --file "$CM" --project-root "$H/proj" >"$T/n1.out" 2>&1; chk N1-exit $? 1
+chk N1-restored "$(sha "$CM")" "$c0"; grep -q 'rolled back to original' "$T/n1.out" && ok N1-reports || bad N1-reports
+# N5: another writer's edit is kept and reported as left as is
+trio "$T/n5"; TESTING=1 FAULT=edit-first-then-fail-second run apply --claude-md --file "$CM" "${TRIO_ARGS[@]}" --project-root "$H/proj" >"$T/n5.out" 2>&1; chk N5-exit $? 1
+grep -q 'left as is' "$T/n5.out" && ok N5-reports-left-as-is || bad N5-reports-left-as-is
+chk N5-others-edit-kept "$(grep -c 'edited by someone else after our write' "$CM")" 1
+# N6: a failed rollback of one target does not stop the others; undo then restores everything
+trio "$T/n6"; TESTING=1 FAULT=rollback-fail-third run apply --claude-md --file "$CM" "${TRIO_ARGS[@]}" --project-root "$H/proj" >"$T/n6.out" 2>&1; chk N6-exit $? 1
+chk N6-both-named "$(grep -c 'STILL CHANGED' "$T/n6.out")" 2
+id6="$(ls "$H/.helix-operator-trims" | head -1)"; run undo --backup "$id6" >/dev/null 2>&1; chk N6-undo-exit $? 0
+chk N6-undo-restores-all "$(sha "$CM")$(sha "$S1")$(sha "$S2")" "$c0$s1$s2"
+# B5: an error inside the rollback loop for one target does not abort the rest
+trio "$T/b5"; TESTING=1 FAULT=stat-vanish-rollback run apply --claude-md --file "$CM" "${TRIO_ARGS[@]}" --project-root "$H/proj" >"$T/b5.out" 2>&1; chk B5-exit $? 1
+grep -q 'settings.json: rolled back to original' "$T/b5.out" && ok B5-later-targets-still-visited || bad B5-later-targets-still-visited
+grep -q 'STILL CHANGED' "$T/b5.out" && ok B5-failed-target-named || bad B5-failed-target-named
+id5="$(ls "$H/.helix-operator-trims" | head -1)"; run undo --backup "$id5" >/dev/null 2>&1; chk B5-undo-restores "$(sha "$CM")" "$c0"
+# B4: marker write failure after the last target says the targets changed and points to undo
+trio "$T/b4"; TESTING=1 FAULT=marker-fail run apply --claude-md --file "$CM" --project-root "$H/proj" >"$T/b4.out" 2>&1; chk B4-exit $? 0
+grep -q 'ARE changed' "$T/b4.out" && grep -q 'undo --backup' "$T/b4.out" && ok B4-says-changed-and-undo || bad B4-says-changed-and-undo
+id4b="$(ls "$H/.helix-operator-trims" | head -1)"; run undo --backup "$id4b" >/dev/null 2>&1; chk B4-undo-works $? 0; chk B4-undo-exact "$(sha "$CM")" "$c0"
+# R5: text between the intro and the fence is never deleted unseen
+trio "$T/r5"; python3 -I -c 'import sys;p=sys.argv[1];t=open(p).read().replace("\n```\n11.4.1 ","\nNEVER run X on the host.\n```\n11.4.1 ",1);open(p,"w").write(t)' "$CM"
+b="$(tree)"; run apply --claude-md --file "$CM" --project-root "$H/proj" >"$T/r5.out" 2>&1; chk R5-text-before-fence-refused $? 1; chk R5b-unchanged "$(tree)" "$b"
+# B2 / N3 / N4: the project-name guard fails closed
+pg() { # name setup-command ; expects refusal "cannot tell" (rc 1)
+  trio "$T/$1"; eval "$2"
+  timeout 30 env -i PATH="$PATH" HOME="$H" TMPDIR="$T" OPERATOR_TRIMS_PY="${OPERATOR_TRIMS_PY:-}" nice -n 15 bash "$TOOL" apply --plugins --alias a --disable-plugin p1@mk --project-root "$H/proj" >"$T/$1.out" 2>&1; echo $?
+}
+if [ "$(id -u)" != 0 ]; then
+  chk N3-unreadable-file-fails-closed "$(pg n3 'echo "x" >"$H/proj/.claude/secret.md"; chmod 000 "$H/proj/.claude/secret.md"')" 1; grep -q 'cannot tell' "$T/n3.out" && ok N3b-reason || bad N3b-reason
+  chmod 644 "$T/n3/proj/.claude/secret.md" 2>/dev/null
+  chk B2a-unreadable-subdir-fails-closed "$(pg b2a 'mkdir "$H/proj/.claude/commands"; chmod 000 "$H/proj/.claude/commands"')" 1; grep -q 'cannot tell' "$T/b2a.out" && ok B2a-reason || bad B2a-reason
+  chmod 755 "$T/b2a/proj/.claude/commands"
+  chk B2b-unreadable-claude-dir-fails-closed "$(pg b2b 'chmod 000 "$H/proj/.claude"')" 1; chmod 755 "$T/b2b/proj/.claude"
+fi
+chk N4-huge-file-fails-closed "$(pg n4 'truncate -s 21000000 "$H/proj/.claude/big.bin"')" 1; grep -q 'cannot tell' "$T/n4.out" && ok N4b-reason || bad N4b-reason
+chk B2c-linked-dir-is-followed "$(pg b2c 'mkdir "$H/real-cmds"; echo "use p1@mk here" >"$H/real-cmds/a.md"; ln -s "$H/real-cmds" "$H/proj/.claude/commands"')" 1; grep -q 'named by the project' "$T/b2c.out" && ok B2c-reason || bad B2c-reason
+chk B2d-link-loop-terminates "$(pg b2d 'mkdir "$H/proj/.claude/loop"; ln -s .. "$H/proj/.claude/loop/up"')" 0
+chk B2e-fifo-fails-closed "$(pg b2e 'mkfifo "$H/proj/.claude/pipe"')" 1; grep -q 'cannot tell' "$T/b2e.out" && ok B2e-reason || bad B2e-reason
+# dotted plugin name matched through the underscore spelling
+trio "$T/dot"; python3 -I -c 'import sys;p=sys.argv[1];t=open(p).read().replace("pa-b@mk","pa.b@mk");open(p,"w").write(t)' "$S1"
+printf '{"permissions": {"allow": ["mcp__plugin_pa_b_srv__tool"]}}\n' >"$H/proj/.claude/settings.json"
+run apply --plugins --alias a --disable-plugin pa.b@mk --project-root "$H/proj" >"$T/dot.out" 2>&1; chk DOT-dotted-name-kept $? 1; grep -q 'named by the project' "$T/dot.out" && ok DOT-reason || bad DOT-reason
 echo
 echo "operator_trims tests: pass=$pass fail=$fail"
 [ "$fail" -eq 0 ]

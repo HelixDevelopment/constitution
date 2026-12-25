@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T21:00:00Z |
+| Last modified | 2026-12-26T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -29,6 +29,7 @@ Run: `bash tests/context/test_operator_trims.sh` (about two minutes). `OPERATOR_
   the one settings line; never touches an unlisted file.
 - undo: exact bytes and mode, a second undo is a no-op, refuses when changed after apply (and says which line), when a backup file
   or the manifest was tampered with, for a path-like or unknown id, and without `--backup`.
+- review round 3: two or three termination signals delivered together (all roll back), a signal during rollback, an interrupt right after a rename, an edit by someone else kept and reported as left as is, a failed rollback of one target not stopping the others, an error inside the rollback loop, a failed applied marker (targets changed, undo named), text between the intro and the fence refused, and the project-name guard failing closed for unreadable, too large, FIFO and unreadable-directory cases while following linked directories (with a loop guard) and matching dotted names.
 
 ## Related scripts
 [operator_trims.md](operator_trims.md), [test_operator_trims_mutation.md](test_operator_trims_mutation.md).

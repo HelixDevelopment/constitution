@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T21:00:00Z |
+| Last modified | 2026-12-26T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -29,7 +29,7 @@ Targets:
 
 | Target | What `apply` does | Opt-in |
 | --- | --- | --- |
-| User-scope `CLAUDE.md` (the file the `~/.claude*/CLAUDE.md` links point at) | Replaces ONLY the fenced anchor list under `## Anchor index` with a short pointer to canon; refuses unless the text between the heading and the fence is exactly the known intro (so a rule placed there is never deleted) and the heading is unique. Every other line stays. | `--claude-md --file PATH` (PATH must be one file the plan lists) |
+| User-scope `CLAUDE.md` (the file the `~/.claude*/CLAUDE.md` links point at) | Replaces ONLY the fenced anchor list under `## Anchor index` with a short pointer to canon; refuses unless the text between the heading and the fence is exactly the known intro (so a rule placed there is never deleted) and the heading is unique. The three intro lines and the list are replaced by the pointer; every other line stays. | `--claude-md --file PATH` (PATH must be one file the plan lists) |
 | Plugin enablement in per-alias `settings.json` | Flips `enabledPlugins.<name>` from true to false for the named plugins in the named aliases. Plugin files are never edited. | `--plugins --alias A ...` or `--all-aliases`, plus `--disable-plugin NAME@MARKETPLACE` |
 | Hook texts | Not possible: no setting reduces a hook's output text. `plan` reports command lengths; `apply --hooks` refuses. | none |
 
@@ -69,20 +69,21 @@ exact undo command.
 ## Edge cases
 - `apply` refuses before the first write when any selected target is in doubt; it never trims part of a selection.
 - Writes go through a temp file in the target's directory, are verified (hash and mode), then renamed; links keep pointing
-  at the real file. ANY failure after the first write (refusal, OSError, interrupt, SIGTERM, SIGHUP) rolls every touched target back, per target, from the verified backup; the backup id and each target's final state (`original (not changed)`, `rolled back to original`, or `STILL CHANGED - restore with: undo --backup ID`) are always printed.
+  at the real file. ANY failure after the first write (refusal, OSError, interrupt, SIGTERM, SIGHUP) rolls every touched target back, per target, from the verified backup; the backup id and each target's final state (`untouched`, `original (not changed)`, `rolled back to original`, `left as is (changed by someone else; original is in the backup)`, or `STILL CHANGED - restore with: undo --backup ID`) are always printed.
+- Termination signals: the first SIGTERM, SIGHUP or SIGINT during `apply` stops the writing and switches all three to ignored, so signals arriving together cannot interrupt the rollback. Once the last target is written they stay ignored; if the applied marker then cannot be written, the command still exits 0 and says the targets ARE changed and how to undo.
 - The backup manifest is written once, before the first target is touched, and never rewritten; "applied" is a separate marker file, so `undo` works after a completed apply.
-- A project that cannot be checked (`--project-root` missing or mistyped, a project file unreadable) keeps the plugin: fail closed. Both spellings of a plugin's tool prefix (`mcp__plugin_a-b_` and `mcp__plugin_a_b_`) count as naming it.
+- A project that cannot be checked (`--project-root` missing or mistyped, a project file or directory unreadable or too large, a special file such as a FIFO, a broken `.claude` link) keeps the plugin: fail closed. Linked directories under `.claude` are followed (with a loop guard). A dotted name (`a.b`) is also matched as `mcp__plugin_a_b_`. Both spellings of a plugin's tool prefix (`mcp__plugin_a-b_` and `mcp__plugin_a_b_`) count as naming it.
 - A selected settings file that is unreadable (including with `--all-aliases`) is a refusal naming the aliases, never skipped. A directory or file that is not writable is refused before the backup is made.
 - `plan --json` carries no hook matcher, event name or setting value, only a command byte count.
 - `undo` checks every backup hash first. A file that equals the applied version is restored; one that equals the original
   is left alone (a second undo is a no-op); anything else is refused with the first differing line, and nothing is written.
 - Settings are edited by replacing `true` with `false` for the one matching key, then re-parsed and compared with the
   intended object, so formatting and every other byte stay. A duplicate key or a key found twice is a refusal.
-- `OPERATOR_TRIMS_FAULT` (backup-corrupt, write-corrupt, write-fail-second, oserror-mkstemp, interrupt-second, rollback-fail, touch-before-write) works only with `OPERATOR_TRIMS_TESTING=1`; the tests use it for the refusal paths.
+- `OPERATOR_TRIMS_FAULT` (backup-corrupt, write-corrupt, write-fail-second, oserror-mkstemp, interrupt-second, rollback-fail, touch-before-write, edit-first-then-fail-second, rollback-fail-third, stat-vanish-rollback, signal-in-rollback, multisig-second, sighup-second, interrupt-after-rename, marker-fail) works only with `OPERATOR_TRIMS_TESTING=1`; the tests use it for the refusal paths.
 - The saved size of the `CLAUDE.md` trim is per session; the same file is loaded by every alias that links to it.
 
 ## Known limits (not fixed in this change)
-- Hard links and ACLs on a target are not preserved or detected (review F10); fsync of the temp file and directory is not done, so power loss during apply is not covered (F14); a settings.json that a running session rewrites between plan and apply is only caught by the pre-rename hash check, not locked (F13).
+- Hard links and ACLs on a target are not preserved or detected (review F10); the temp file and the target's directory are fsynced, but the new backup directories are not, so power loss during apply is not fully covered (F14); a settings.json that a running session rewrites between plan and apply is only caught by the pre-rename hash check, not locked (F13).
 
 ## Internal behaviour
 `operator_trims.sh` is a thin wrapper that runs `operator_trims.py` (`OPERATOR_TRIMS_PY` selects another copy for mutation tests).
