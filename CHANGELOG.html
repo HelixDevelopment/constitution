@@ -180,6 +180,46 @@
 <h1 id="changelog-helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp12-consumer-forms-consumer_mode.sh-pinned-import-accepted-by-setup-and-installer-not-a-release-roadmap-item-con-pending-ctxopt-wp12-provisional-independent-review-owed">Context
+efficiency WP12: consumer forms, <code>consumer_mode.sh</code>, pinned
+import accepted by setup and installer (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP12; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>New (nothing flips; all four carriers stay
+<code>full</code>):</strong>
+<code>scripts/context/consumer_mode.sh</code> with <code>check</code>
+(read-only; exit 1 and the fix command for a thin import without
+registered hooks once the carriers are thin), <code>pin-full</code>
+(heading <code>## INHERITED FROM &lt;path&gt;/CLAUDE.md</code> plus
+<code>@&lt;path&gt;/carriers/full/CLAUDE.full.md</code>, both layouts,
+hash-verified backup, byte-preserving, refuses a missing full text),
+<code>opt-in</code> (refused without registered hooks in SessionStart
+and PreToolUse and without a <code>HELIX-CTX ACTIVE</code> evidence
+line) and <code>undo</code>.</li>
+<li><strong>Accepted by the tooling (R3-1):</strong>
+<code>setup.sh</code> <code>hs_has_inherit</code> accepts the pinned
+import (it counts only when the full text exists) and never prepends,
+replaces or removes a pin; <code>install_constitution.sh</code>
+<code>verify.claude_import</code> accepts it; <code>update.sh</code> and
+<code>post_update_hook.sh</code> (STEP 4h) run <code>check</code>
+read-only and warn with the fix command, never failing the update.
+<code>progressive/docs/ROLLOUT.md</code> documents the forms and the
+release note.</li>
+<li><strong>Tests (RED recorded first,
+<code>docs/qa/ctx_wp12/</code>):</strong>
+<code>test_consumer_mode.sh</code> 96 of 96,
+<code>test_consumer_setup_bytes.sh</code> 22 of 22 (was 12 and 10
+failed) and 7 of 7 (was 5 and 2),
+<code>test_consumer_update_wiring.sh</code> 11 of 11, mutation runner 9
+mutants.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session (no
+<code>HELIX-CTX ACTIVE</code> line exists; the hook marker is
+provisional until the WP10 hooks exist); <code>opt-in</code> tested on
+fixtures only; <code>post_update_hook.sh</code> STEP 4h not run end to
+end; pinning every consumer checkout on this host (each project’s own
+pull request); no independent review.</li>
+</ul>
+<h4
 id="context-efficiency-wp5a-carrier-form-declaration-carrier_body-thin-carrier-gates-not-a-release-roadmap-item-con-pending-ctxopt-wp5a-provisional-independent-review-owed">Context
 efficiency WP5a: carrier form declaration, <code>carrier_body</code>,
 thin-carrier gates (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP5A;
@@ -6296,7 +6336,7 @@ this-track file allowed, other-track file BLOCKED, the refusal names
 <code>track 'track-&lt;N&gt;'</code>, the resolver text inside the
 refusal carries
 <code>but the change is on track 'track-&lt;N&gt;'</code>, a cwd reached
-through a symlink that lives outside the mount (physical = track-&lt;N&gt;)
+through a symlink that lives outside the mount (physical = track-<N>)
 BLOCKED, and a cwd reached through a symlink that lives inside the mount
 and points outside (physical = outside) allowed. The oracle is the
 hook’s own exit code and refusal text. Every ALLOW case checks that its
