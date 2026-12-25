@@ -992,29 +992,44 @@ hs_block_range() {
     seen && index($0, "<!-- END helix-constitution-inheritance") == 1 { print b, NR; ok = 1; exit }
     END { exit ok ? 0 : 1 }' "$1" 2>/dev/null
 }
+# hs_ptr_inherits FILE NAME PTR SUBP — PTR (a path as written in FILE, ending in a file name) is an inheritance pointer for carrier NAME into
+# the real checkout SUBP: either `<dir>/NAME` (the thin import) or the PINNED full-text import `<dir>/carriers/full/<stem>.full.md`
+# (context-efficiency WP12, R3-1: a consumer pins the full carrier so that a flip of the constitution's carriers cannot unload its
+# rules; setup must neither flag, prepend nor replace it). A pin counts only when the full text really exists in the checkout.
+hs_ptr_inherits() {
+  local f="$1" name="$2" ptr="$3" subp="$4" stem="${2%.md}" base d1 d2
+  base="${ptr##*/}"
+  if [ "$base" = "$name" ]; then
+    ptr="${ptr%/*}"; [ -n "$ptr" ] || return 1
+    hs_ptr_resolves "$f" "$ptr" "$subp"; return $?
+  fi
+  [ "$base" = "$stem.full.md" ] || return 1
+  d1="${ptr%/*}"; [ "${d1##*/}" = full ] || return 1
+  d2="${d1%/*}"; [ "${d2##*/}" = carriers ] || return 1
+  d2="${d2%/*}"; [ -n "$d2" ] || return 1
+  [ -f "$subp/carriers/full/$stem.full.md" ] || return 1
+  hs_ptr_resolves "$f" "$d2" "$subp"
+}
 hs_has_inherit() {
-  local f="$1" name="$2" sub="${3:-}" esc="${2//./\\.}" line ptr subp rng b e
+  local f="$1" name="$2" sub="${3:-}" esc="${2//./\\.}" line ptr subp rng b e stemesc
+  stemesc="${esc%\\.md}"
   [ -L "$f" ] && return 1
   [ -f "$f" ] || return 1
   [ -n "$sub" ] || return 1
   subp="$(cd "$sub" 2>/dev/null && pwd -P)" || return 1
-  # (a) a pointer line anywhere in the file
+  # (a) a pointer line anywhere in the file: the thin import `@<path>/NAME` or the pinned import `@<path>/carriers/full/<stem>.full.md`
   while IFS= read -r line; do
     line="${line%$'\r'}"
     ptr="${line#@}"; ptr="${ptr%%[[:space:]]*}"
-    [ "${ptr##*/}" = "$name" ] || continue
-    ptr="${ptr%/*}"; [ -n "$ptr" ] || continue
-    hs_ptr_resolves "$f" "$ptr" "$subp" && return 0
-  done < <(grep -E "^@[^[:space:]]*/${esc}[[:space:]]*\$" "$f" 2>/dev/null)
+    hs_ptr_inherits "$f" "$name" "$ptr" "$subp" && return 0
+  done < <(grep -E "^@[^[:space:]]*/(${esc}|carriers/full/${stemesc}\\.full\\.md)[[:space:]]*\$" "$f" 2>/dev/null)
   # (b) inside setup's own block: the AGENTS-style `> Base agent rules: <path>/NAME` line (a block with no resolving pointer is stale)
   rng="$(hs_block_range "$f")" || return 1
   b="${rng% *}"; e="${rng#* }"
   while IFS= read -r line; do
     line="${line%$'\r'}"
     case "$line" in '> Base agent rules: '*) ptr="${line#> Base agent rules: }"; ptr="${ptr%%[[:space:]]*}" ;; *) continue ;; esac
-    [ "${ptr##*/}" = "$name" ] || continue
-    ptr="${ptr%/*}"; [ -n "$ptr" ] || continue
-    hs_ptr_resolves "$f" "$ptr" "$subp" && return 0
+    hs_ptr_inherits "$f" "$name" "$ptr" "$subp" && return 0
   done < <(sed -n "${b},${e}p" "$f" 2>/dev/null)
   return 1
 }
@@ -1724,6 +1739,16 @@ hs_main() {
         else chk bad "$name is a symlink that does not lead to an inheriting carrier"; fi
       elif hs_has_inherit "$ROOT/$name" "$name" "$SUB"; then chk ok "$name inherits $SUBREL/$name"; else chk bad "$name does not inherit $SUBREL/$name"; fi
     done
+    # consumer import form (context-efficiency WP12): a consumer on the thin import without registered hooks loses rules once the
+    # carriers are flipped; the check is read-only and its output names the fix command. A warning, never a failure of setup.
+    if [ -f "$SUB/scripts/context/consumer_mode.sh" ]; then
+      local CM_OUT CM_RC=0
+      CM_OUT="$(hs_to 60 bash "$SUB/scripts/context/consumer_mode.sh" check --root "$ROOT" </dev/null 2>&1)" || CM_RC=$?
+      case "$CM_RC" in
+        0|3) hs_say "  consumer import form: ${CM_OUT%%$'\n'*}" ;;
+        *) hs_warn "consumer import form: ${CM_OUT//$'\n'/ }" ;;
+      esac
+    fi
     if [ "$SKIP_HOOKS" != 1 ]; then
       [ "$HOOKS_RC" = 0 ] && chk ok "hook installer exited 0" || chk bad "hook installer failed (exit $HOOKS_RC): its own run reported a failure (see its output above); the installed hook files are judged separately below"
       if [ -f "$SUB/scripts/setup.sh" ]; then
