@@ -1,0 +1,12 @@
+CONTROL clean copy passes
+KILLED   date-in-data-allowed
+KILLED   l0-budget-ignored
+KILLED   duplicate-anchor-allowed
+KILLED   empty-status-check-allowed
+KILLED   core-not-compared-in-check
+KILLED   span-verbatim-not-checked
+KILLED   reviewed-sha-not-checked
+KILLED   l0-bytes-wrong-in-limits
+KILLED   core-form-limit-wrong
+KILLED   missing-core-data-passes
+killed 10, survived 0

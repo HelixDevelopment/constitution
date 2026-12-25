@@ -1,0 +1,73 @@
+{
+ "_note": "Hand-edited DATA read by scripts/context/build_layers.py to generate progressive/core.md (L0). Each rule names an anchor; its text is that anchor's card (verbatim canon) unless `spans` (verbatim substrings of the rule file, with reviewed_sha) is given. No date, host path or project-specific path may appear here.",
+ "intro": "Generated from Constitution.md by scripts/context/build_layers.py; do not edit. Always loaded. It holds the rules that apply on every turn and pointers to the rest.",
+ "pointers": [
+  "L1 index (every anchor id, grouped, with trigger words): `progressive/index.md`.",
+  "L2 cards (one verbatim operative excerpt per anchor): `progressive/cards.json`.",
+  "L3 full rule text: `progressive/rules/<id>.md`, or `load_rule(\"<id>\")` on the local MCP server, or `Constitution.md`.",
+  "A card never satisfies a high-risk check: read the full rule (L3) before a high-risk action."
+ ],
+ "rules": [
+  {
+   "anchor": "§11.4",
+   "label": "Anti-bluff evidence"
+  },
+  {
+   "anchor": "§11.4.6",
+   "label": "No guessing"
+  },
+  {
+   "anchor": "§11.4.10",
+   "label": "Credentials"
+  },
+  {
+   "anchor": "§11.4.113",
+   "label": "No force-push"
+  },
+  {
+   "anchor": "§11.4.122",
+   "label": "No silent removal"
+  },
+  {
+   "anchor": "§11.4.142",
+   "label": "Independent review"
+  },
+  {
+   "anchor": "§11.4.156",
+   "label": "No CI/CD"
+  },
+  {
+   "anchor": "§11.4.287",
+   "label": "Destructive paths",
+   "reviewed_sha": "cf6f2deeb3e636ee",
+   "spans": [
+    "no agent, script, hook, test or subagent may recursively delete, re-permission or sync-delete the filesystem root, a system directory, /home, a home directory, an ancestor of it or a protected child of it"
+   ]
+  },
+  {
+   "anchor": "§11.4.288",
+   "label": "Work on main"
+  },
+  {
+   "anchor": "§11.4.292",
+   "label": "Reproduce first"
+  },
+  {
+   "anchor": "§11.4.289",
+   "label": "Live evidence only",
+   "reviewed_sha": "3d386eb5802057de",
+   "spans": [
+    "Doubles are forbidden as the source of any PASS, verification or validation claim outside unit tests."
+   ]
+  },
+  {
+   "anchor": "§12",
+   "label": "Host safety"
+  }
+ ],
+ "status_check": [
+  "A line starting `HELIX-CTX ACTIVE` must be present in this context. Without it, read the full carrier before any edit and take no high-risk action (push, tag, delete, deploy, credential use).",
+  "Any status other than `HELIX-CTX ACTIVE` or `HELIX-CTX MONOLITH` counts as not active. If the line says routing is down, high-risk actions are blocked."
+ ],
+ "title": "# Helix Constitution — L0 core"
+}

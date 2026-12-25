@@ -1,0 +1,24 @@
+  PASS  C0 progressive/core.md exists
+  PASS  C0b committed layers (core included) pass --check (got 0)
+  PASS  C0c config/context/core_anchors.json exists
+  PASS  C1 --write reproduces the committed core.md byte for byte
+  PASS  C2 three runs, one core hash (f4b277523ca21ddf25fed8afd8ec4173e765177a1f9b5b516b7804d74be9cdc5)
+  PASS  C3 every core rule: id present, text verbatim canon
+  PASS  C4 core_anchors.json names the twelve required rules
+  PASS  C5 core has no date, host path, credential path or volatile token
+  PASS  C6 core states the router status check and points to L1, L2 and L3
+  PASS  C7 L0 is 4973 B (limit 6144)
+  PASS  C7b core form is 10020 B (limit 12288)
+  PASS  C7c layer_limits.json records the L0 size and the core-form limit
+  PASS  C8 a layer stale versus canon fails --check (got 1)
+  PASS  C9 hand-edited core.md fails --check (got 1)
+  PASS  C9b missing core.md fails --check (got 1)
+  PASS  C10 an anchor canon does not have fails the build (got 1)
+  PASS  C10b a duplicate core anchor fails the build (got 1)
+  PASS  C10c an empty status check fails the build (got 1)
+  PASS  C10d missing core_anchors.json is BLIND (2), never a pass (got 2)
+  PASS  C11 a date in core data fails the build (got 1)
+  PASS  C12 an L0 over 6144 B fails the build (got 1)
+  PASS  C13 canon unreadable -> exit 2 (got 2)
+
+22 passed, 0 failed

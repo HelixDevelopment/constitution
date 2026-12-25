@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 37 |
+| Revision | 38 |
 | Created | 2026-08-20 |
-| Last modified | 2026-12-24T21:29:34Z |
+| Last modified | 2026-12-25T21:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -99,6 +99,7 @@
 - [R21 (2026-12-07) — three gate names IMPLEMENTED, deferral rows removed](#r21-2026-12-07-three-gate-names-implemented-deferral-rows-removed)
 - [R22 (2026-12-18, triage group 6) — four names formerly under OWED-GATE-192 retired](#r22-2026-12-18-triage-group-6--four-names-formerly-under-owed-gate-192-retired)
 - [R28 (2026-12-24, context-efficiency WP7) — `CM-SKILL-SURFACE-BUDGET` retired from OWED-GATE-192](#r28-2026-12-24-context-efficiency-wp7--cm-skill-surface-budget-retired-from-owed-gate-192)
+- [R29 (2026-12-25, context-efficiency WP2) — `CM-CONTEXT-FOOTPRINT-BUDGET` IMPLEMENTED, OWED-GATE-144 retired](#r29-2026-12-25-context-efficiency-wp2--cm-context-footprint-budget-implemented-owed-gate-144-retired)
 
 **Description:** The tracked work items every row of `scripts/gates/gate_ledger_deferrals.tsv` points at.
 **Authority:** §11.4.227(A) (named-gate ledger + monotone-decrease ratchet), §11.4.197 (started work reaches a terminal state), §11.4.6 (no-guessing).
@@ -1030,7 +1031,7 @@ missing.
 
 ### §11.4.141 M2/M3 (named 2026-10-17 in f9290df without deferral rows; registered 2026-10-21 to restore the §11.4.227(A) ratchet)
 
-- **OWED-GATE-144** — `CM-CONTEXT-FOOTPRINT-BUDGET`
+- **OWED-GATE-144** — `CM-CONTEXT-FOOTPRINT-BUDGET` — **IMPLEMENTED 2026-12-25, row removed (see R29)**
   - **Must assert:** a declared always-loaded byte budget exists, is mechanically enforced, and its measuring instrument is control-needled (§11.4.141 M2, §11.4.273)
   - **Blocked on:** no always-loaded-footprint harness exists in-repo (§11.4.141, gate-code declared a separate work item; named in f9290df on 2026-10-17 without a deferral row, registered 2026-10-21)
   - **Paired §1.1 mutation:** owed together with the harness — per §11.4.115(F) observation-before-trust the gate is not trusted until a paired mutation has been OBSERVED to make it FAIL, and per §11.4.227(A) the row leaves the TSV and the baseline ratchets down once it is implemented.
@@ -1908,3 +1909,8 @@ assertions pass — that stays the hook test's own execution (§11.4.115(F)).
 ## R28 (2026-12-24, context-efficiency WP7) — `CM-SKILL-SURFACE-BUDGET` retired from OWED-GATE-192
 
 `CM-SKILL-SURFACE-BUDGET` now has a gate site in `scripts/gates/cm_skill_surface_budget.sh` plus a paired mutation test; its `OWED-GATE-192` row was removed from `scripts/gates/gate_ledger_deferrals.tsv`. The measuring engine is `scripts/skill_activation/skill_budget_gate.sh`, which now exits 2 (BLIND) when it cannot see `.claude/skills` or its own counter fails a control needle. The gate needs a consumer project with a wired skills directory (`.claude/` is gitignored here), so it is listed in `config/constitution_rules_sweep_unregistered.tsv` as `needs-runtime-topology`, and exits SKIP (3) on this repository. The OWED-GATE-192 count in this document's heading is not re-derived by this change.
+
+
+## R29 (2026-12-25, context-efficiency WP2) — `CM-CONTEXT-FOOTPRINT-BUDGET` IMPLEMENTED, OWED-GATE-144 retired
+
+`CM-CONTEXT-FOOTPRINT-BUDGET` now has a gate site in `scripts/gates/cm_context_footprint_budget.sh` (engine `scripts/context/footprint.py`) plus a paired mutation test; its `OWED-GATE-144` row was removed from `scripts/gates/gate_ledger_deferrals.tsv`. It asserts the declared always-loaded budget (L0 core 6,144 B, core form L0 + L1 12,288 B, cards form measured + 10 %), the presence of every declared core anchor, the absence of a date or host path in the core, and freshness of every layer versus canon; its measurement is machine-written and control-needled, and BLIND (exit 2) is never a pass. `OWED-GATE-145` (`CM-NO-INLINED-GOVERNANCE-IN-ALWAYS-LOADED-FILE`) is unchanged and still owed.

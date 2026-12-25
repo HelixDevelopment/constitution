@@ -1,0 +1,40 @@
+ok   untouched layers -> PASS                             rc=0
+ok   one core rule removed -> FAIL                        rc=1
+ok   status check removed -> FAIL                         rc=1
+ok   a timestamp added to the core -> FAIL                rc=1
+ok   core over its budget -> FAIL                         rc=1
+ok   core form over its limit -> FAIL                     rc=1
+ok   empty core.md (gate pointed at an empty file) -> BLIND rc=2
+ok   core.md missing -> BLIND                             rc=2
+ok   limits file missing -> BLIND                         rc=2
+ok   core data missing -> BLIND                           rc=2
+ok   cards form over its limit -> FAIL                    rc=1
+ok   layer stale versus canon -> FAIL                     rc=1
+ok   canon missing -> BLIND (not checked is not clean)    rc=2
+ok   engine missing -> BLIND                              rc=2
+ok   engine crash (exit 7) -> BLIND                       rc=2
+ok   builder missing -> BLIND                             rc=2
+ok   builder exit 2 (canon unreadable) -> BLIND           rc=2
+ok   builder crash (exit 7) -> BLIND                      rc=2
+ok   a failing positive control -> BLIND                  rc=2
+ok   real tree -> PASS, four carriers measured
+ok   measurement JSON: layers, forms, carriers, controls
+ok   two runs write identical measurement bytes
+KILLED   fail-mapped-to-pass
+KILLED   blind-mapped-to-pass
+KILLED   blind-mapped-to-fail
+KILLED   engine-check-dropped
+KILLED   l0-budget-ignored
+KILLED   core-form-limit-ignored
+KILLED   cards-form-limit-ignored
+KILLED   core-anchor-check-dropped
+KILLED   status-check-dropped
+KILLED   date-check-dropped
+KILLED   stale-as-pass
+KILLED   stale-ignored
+KILLED   empty-file-ok
+KILLED   absent-as-zero-bytes
+KILLED   control-failure-ignored
+
+22 passed/killed, 0 failed
+done
