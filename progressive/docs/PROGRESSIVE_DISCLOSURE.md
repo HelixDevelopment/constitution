@@ -17,8 +17,8 @@
 
 ## Three layers
 
-1. **Core (`core.md`, 999 tokens)** — covenant, pointers, cross-cutting
-   invariants. This is the only constitution text loaded up front.
+1. **Core (`core.md`, generated, about 1,360 tokens by the bytes/4 proxy)** — the
+   non-negotiable rules as verbatim canon, a status check, and pointers. This is the only constitution text loaded up front.
 2. **Catalog (`catalog.json`)** — one entry per anchor: id, title, one-line
    description, tags, rule path. Never loaded in full by an agent; queried
    through the MCP server. Digests and line ranges live in `rules_manifest.json`,

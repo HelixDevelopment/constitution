@@ -9,4 +9,9 @@ KILLED   reviewed-sha-not-checked
 KILLED   l0-bytes-wrong-in-limits
 KILLED   core-form-limit-wrong
 KILLED   missing-core-data-passes
-killed 10, survived 0
+KILLED   host-path-in-data-allowed
+KILLED   generated-core-scan-dropped
+KILLED   invalid-json-exits-0
+KILLED   date-refusal-iso-only
+KILLED   path-refusal-narrow
+killed 15, survived 0

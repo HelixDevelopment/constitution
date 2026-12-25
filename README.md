@@ -200,7 +200,7 @@ untouched: every existing reader keeps working.
 
 | Piece | Path | Measured |
 | --- | --- | --- |
-| Lean core | `progressive/core.md` | 1,117 tokens (budget 3,000) |
+| Lean core (L0, generated) | `progressive/core.md` | 5,445 bytes, about 1,362 tokens by the bytes/4 proxy (budget 6,144 bytes) |
 | Catalog (id, title, one-line description, tags, path) | `progressive/catalog.json` | 23,093 tokens, 3.9 % of the 596,487-token monolith |
 | Rule files, one per anchor | `progressive/rules/<id>.md` | 316 files; largest is §11.4.230 (98,554 bytes, 25,653 tokens) |
 | Digests and line ranges | `progressive/rules_manifest.json` | read only by `verify` and the validators |

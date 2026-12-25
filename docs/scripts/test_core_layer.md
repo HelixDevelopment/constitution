@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T21:00:00Z |
+| Last modified | 2026-12-25T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Behaviour proof for the generated L0 core (WP2), written before the generator code: `progressive/core.md` is generated, reproducible, holds each core rule as verbatim canon, carries the router status check and the pointers, has no date, host path or project-specific path, fits L0 (6,144 B) and core form (12,288 B), and `--check` fails on a stale or hand-edited core and on bad core data.
+Behaviour proof for the generated L0 core (WP2), written before the generator code: `progressive/core.md` is generated, reproducible, holds each core rule as verbatim canon, carries the router status check and the pointers, has no date, host path or project-specific path, fits L0 (6,144 B) and core form (12,288 B), and `--check` fails on a stale or hand-edited core and on bad core data. Round 2 added (40 checks): every core rule still holds its required phrases (oracle `config/context/core_required.json`), the status check names both statuses on line 1, long dates, slash dates, `~/`, `/opt/` and `/srv/` are refused, an invalid `core_anchors.json` is BLIND (2), and a date inside a card is refused after rendering.
 
 ## Prerequisites
 `bash`, `python3`.

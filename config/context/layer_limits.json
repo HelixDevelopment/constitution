@@ -6,10 +6,10 @@
  "cards_bytes": 151835,
  "cards_form_hard_ceiling_bytes": 210000,
  "cards_form_limit_bytes": 179329,
- "core_form_bytes": 10020,
+ "core_form_bytes": 10492,
  "core_form_limit_bytes": 12288,
  "l0_budget_bytes": 6144,
- "l0_bytes": 4973,
+ "l0_bytes": 5445,
  "l1_bytes": 5047,
  "l1_max_bytes": 6144,
  "measured_cards_form_bytes": 163026

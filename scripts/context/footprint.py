@@ -6,8 +6,8 @@ Purpose
     carrier form, the bytes and a token proxy (ceil(bytes / 4); NOT a tokenizer count, and said so in
     the output), writes the measurement as a machine-written JSON file, and judges it:
       FAIL   L0 core over its budget; core form (L0 + L1) over its limit; cards form over its limit;
-             L1 over its limit; a core anchor named in config/context/core_anchors.json missing from
-             core.md; a date, host path or project-specific path in core.md; a layer stale versus canon
+             L1 over its limit; a core anchor named in config/context/core_required.json missing from
+             core.md or no longer saying its required phrases; a date, host path or project-specific path in core.md; a layer stale versus canon
              (scripts/context/build_layers.py --check reports drift: one implementation, no second one).
       BLIND  the measurement cannot be taken: a layer file missing or empty, the limits or the core data
              unreadable, the builder missing or crashed, or either control needle fails. BLIND is
@@ -44,8 +44,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DEFAULT_ROOT = HERE.parent.parent
-DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-HOST_PATH_RE = re.compile(r"(?<![\w.])/(?:home|mnt|Users|tmp|root|var)/")
+DATE_RE = re.compile(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\b\d{1,2}(?:st|nd|rd|th)? (?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\b,? \d{4}|\b(?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}", re.I)
+HOST_PATH_RE = re.compile(r"(?<![\w.])(?:/(?:home|mnt|Users|tmp|root|var|opt|srv)/|~/)")
 CARRIERS = ("CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md")
 
 
@@ -96,6 +96,16 @@ def carrier_rows(root: Path):
     return rows
 
 
+def rule_segment(text: str, anchor: str):
+    """The whitespace-collapsed text of the core.md rule line for `anchor`, or None when there is none."""
+    m = re.search(r"^- \*\*[^\n]*?\*\* \(" + re.escape(anchor) + r"\): ", text, re.M)
+    if not m:
+        return None
+    rest = text[m.end():]
+    e = re.search(r"\n(?:- \*\*|## )", rest)
+    return " ".join((rest[:e.start()] if e else rest).split())
+
+
 def run_builder(builder: Path, root: Path):
     """Run build_layers.py --check; returns (rc, stderr tail). rc outside 0/1 is BLIND."""
     try:
@@ -105,10 +115,12 @@ def run_builder(builder: Path, root: Path):
             capture_output=True, text=True, timeout=600)
     except (OSError, subprocess.SubprocessError) as e:
         return 2, f"builder could not run: {type(e).__name__}"
+    if "Traceback (most recent call last)" in (r.stderr or ""):
+        return 2, "builder crashed with a traceback"
     return r.returncode, (r.stderr or "").strip()[-600:]
 
 
-def main(argv=None):
+def _main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=str(DEFAULT_ROOT))
     ap.add_argument("--out")
@@ -135,16 +147,19 @@ def main(argv=None):
         for k in ("l0_budget_bytes", "l1_max_bytes", "core_form_limit_bytes", "cards_form_limit_bytes"):
             if not isinstance(limits.get(k), int):
                 raise ValueError(k)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, AttributeError, TypeError) as e:
         blind.append(f"config/context/layer_limits.json unreadable or incomplete ({type(e).__name__})")
         limits = None
-    core_ids = None
+    req = None
     try:
-        core_ids = [r["anchor"] for r in json.loads((root / "config" / "context" / "core_anchors.json").read_text(encoding="utf-8"))["rules"]]
-        if not core_ids:
-            raise ValueError("no rules")
-    except (OSError, ValueError, KeyError, TypeError) as e:
-        blind.append(f"config/context/core_anchors.json unreadable or empty ({type(e).__name__})")
+        req = json.loads((root / "config" / "context" / "core_required.json").read_text(encoding="utf-8"))
+        if not isinstance(req, dict) or not isinstance(req.get("rules"), dict) or not req["rules"] \
+                or not isinstance(req.get("status_phrases"), list) \
+                or not all(isinstance(v, list) and v and all(isinstance(x, str) and x for x in v) for v in req["rules"].values()):
+            raise ValueError("shape")
+    except (OSError, ValueError) as e:
+        blind.append(f"config/context/core_required.json unreadable or malformed ({type(e).__name__})")
+        req = None
     if not (root / "Constitution.md").is_file():
         blind.append("Constitution.md unreadable: staleness cannot be judged")
     if not builder.is_file():
@@ -172,13 +187,19 @@ def main(argv=None):
             fail.append(f"core form (L0 + L1) is {forms['core']['bytes']} B, over its limit of {limits['core_form_limit_bytes']} B")
         if forms["cards"]["bytes"] > limits["cards_form_limit_bytes"]:
             fail.append(f"cards form is {forms['cards']['bytes']} B, over its limit of {limits['cards_form_limit_bytes']} B")
-    if core_ids and layers["l0"]["status"] == "present" and layers["l0"].get("bytes"):
+    if req and layers["l0"]["status"] == "present" and layers["l0"].get("bytes"):
         text = (prog / "core.md").read_text(encoding="utf-8", errors="replace")
-        for cid in core_ids:
-            if f"({cid})" not in text:
-                fail.append(f"core anchor {cid} is missing from core.md")
-        for need in ("HELIX-CTX ACTIVE", "progressive/index.md", "progressive/cards.json", "progressive/rules/"):
-            if need not in text:
+        flat = " ".join(text.split())
+        for cid, phrases in req["rules"].items():
+            seg = rule_segment(text, cid)
+            if seg is None:
+                fail.append(f"core anchor {cid} has no rule line in core.md")
+                continue
+            for ph in phrases:
+                if " ".join(ph.split()) not in seg:
+                    fail.append(f"core rule {cid} no longer says {ph!r}")
+        for need in req["status_phrases"]:
+            if " ".join(need.split()) not in flat:
                 fail.append(f"core.md lacks the required text {need!r}")
         if DATE_RE.search(text):
             fail.append("core.md holds a date (the always-loaded prefix must be byte-stable)")
@@ -205,6 +226,18 @@ def main(argv=None):
         print("FAIL: " + m, file=sys.stderr)
     print(f"verdict: {verdict}")
     return {"PASS": 0, "FAIL": 1, "BLIND": 2}[verdict]
+
+
+def main(argv=None):
+    """Any crash of the instrument is BLIND (exit 2), never a traceback that reads as FAIL or PASS."""
+    try:
+        return _main(argv)
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001 - the instrument must report blindness, whatever broke
+        print(f"BLIND: the footprint instrument crashed ({type(e).__name__}); nothing was judged", file=sys.stderr)
+        print("verdict: BLIND")
+        return 2
 
 
 if __name__ == "__main__":

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T21:00:00Z |
+| Last modified | 2026-12-25T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Gate `CM-CONTEXT-FOOTPRINT-BUDGET` (retires `OWED-GATE-144`): the always-loaded footprint has a declared, enforced byte budget and a control-needled measuring instrument. It wraps `scripts/context/footprint.py` and maps its exit code to a verdict.
+Gate `CM-CONTEXT-FOOTPRINT-BUDGET` (retires `OWED-GATE-144` for the generated layers): the GENERATED layers (L0, L1, cards) have declared, enforced byte budgets and a control-needled measuring instrument; every rule in `config/context/core_required.json` must still have its core line and its required phrases. The four root carriers are measured and printed, not judged: their ceiling and a FAIL on a missing carrier are owed as `OWED-GATE-213` (`CM-CONTEXT-CARRIER-FOOTPRINT-CEILING`) until WP9. It wraps `scripts/context/footprint.py` and maps its exit code to a verdict.
 
 ## Prerequisites
 `bash`, `python3`.

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T21:30:00Z |
+| Last modified | 2026-12-25T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Paired mutation test for the core-layer part of `scripts/context/build_layers.py`. It copies the builder, applies one mutation at a time (date check off, L0 budget off, duplicate anchor allowed, empty status check allowed, core not compared by `--check`, span verbatim check off, reviewed_sha check off, wrong L0 bytes or core-form limit in the limits file, missing core data passing) and runs `tests/context/test_core_layer.sh` against each. A mutant that survives is a test gap.
+Paired mutation test for the core-layer part of `scripts/context/build_layers.py`. It copies the builder, applies one mutation at a time (date check off, host-path check off, generated-core scan off, invalid JSON exiting 0, ISO-only dates, narrow paths, L0 budget off, duplicate anchor allowed, empty status check allowed, core not compared by `--check`, span verbatim check off, reviewed_sha check off, wrong L0 bytes or core-form limit in the limits file, missing core data passing) and runs `tests/context/test_core_layer.sh` against each. A mutant that survives is a test gap.
 
 ## Prerequisites
 `bash`, `python3`, a scratch `TMPDIR` with room for a copy of the tree.
@@ -42,4 +42,4 @@ One full run of `test_core_layer.sh` per mutant (about 20 s each), sequential. T
 [test_core_layer](test_core_layer.md), [build_layers](build_layers.md).
 
 ## Last verified
-2026-12-25: 10 killed, 0 survived (`docs/qa/ctx_wp2/core_layer_mutation_run.txt`).
+2026-12-25 (round 2): 15 killed, 0 survived (`docs/qa/ctx_wp2/core_layer_mutation_run.txt`).

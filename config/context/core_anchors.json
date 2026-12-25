@@ -10,31 +10,75 @@
  "rules": [
   {
    "anchor": "§11.4",
-   "label": "Anti-bluff evidence"
+   "label": "Anti-bluff evidence",
+   "reviewed_sha": "9a0a08eb7828b15c",
+   "spans": [
+    "**Operative rule:** the bar for shipping is not \"tests pass\" but\n**\"users can use the feature.\"** Every PASS in this codebase MUST\ncarry positive evidence captured during execution that the feature\nworks for the end user. Metadata-only PASS, configuration-only PASS,\n\"absence-of-error\" PASS, and grep-based PASS without runtime\nevidence are all critical defects regardless of how green the\nsummary line looks."
+   ]
   },
   {
    "anchor": "§11.4.6",
-   "label": "No guessing"
+   "label": "No guessing",
+   "reviewed_sha": "0ad371272ff5da57",
+   "spans": [
+    "MUST NOT use words like `likely`,\n`probably`, `maybe`, `might`, `possibly`, `presumably`, `seems`,\n`appears to`, `guess`",
+    "**Prove the cause** with captured forensic evidence",
+    "**Explicitly mark UNCONFIRMED + PENDING_FORENSICS** with a\n   tracked-task ID for follow-up."
+   ]
   },
   {
    "anchor": "§11.4.10",
-   "label": "Credentials"
+   "label": "Credentials (see also §11.4.303)",
+   "reviewed_sha": "79af5253ea15d915",
+   "spans": [
+    "Credentials or any secret and sensitive data MUST NOT leak!",
+    "**No tracked-file storage.** Credentials NEVER live in any file\n   that git tracks.",
+    "**No echo / no log.** Test scripts MUST NEVER print, log, or\n   include credentials in error paths, stack traces, screen\n   recordings, or output artifacts.",
+    "**Rotation on suspected leak.** Rotate at provider, update local\n   files, audit captured artifacts."
+   ]
+  },
+  {
+   "anchor": "§11.4.102",
+   "label": "Investigate before fixing",
+   "reviewed_sha": "588ffd6b69e5e2dd",
+   "spans": [
+    "the agent MUST activate the structured root-cause-investigation skill",
+    "**Iron Law: NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST.**"
+   ]
   },
   {
    "anchor": "§11.4.113",
-   "label": "No force-push"
+   "label": "No force-push",
+   "reviewed_sha": "230a2a1012787341",
+   "spans": [
+    "**The mandate — force-push is STRICTLY FORBIDDEN, with NO exception.** Any force-push — `git push --force`, `git push --force-with-lease`, `git push +<ref>`, or any history-rewriting operation that overwrites a remote ref non-fast-forward — is forbidden against every repository this Constitution governs (every consuming project's main repo, this constitution submodule, every owned submodule, every nested submodule, every upstream of each)."
+   ]
   },
   {
    "anchor": "§11.4.122",
-   "label": "No silent removal"
+   "label": "No silent removal",
+   "reviewed_sha": "e9e7a88f7310eaec",
+   "spans": [
+    "No application, system component, service, package, feature, driver, module, library, prebuilt asset, or any other already-existing capability of the existing codebase / shipped System may be removed",
+    "WITHOUT FIRST interactively asking the operator and receiving an EXPLICIT keep-or-remove decision.",
+    "NEVER a silent removal justified post-hoc, NEVER an autonomous removal decision"
+   ]
   },
   {
    "anchor": "§11.4.142",
-   "label": "Independent review"
+   "label": "Independent review",
+   "reviewed_sha": "37340ab973fe1411",
+   "spans": [
+    "EVERY change made to ANY repository this Constitution governs — without exception — MUST pass through an INDEPENDENT code-review step BEFORE it is accepted, committed, or built."
+   ]
   },
   {
    "anchor": "§11.4.156",
-   "label": "No CI/CD"
+   "label": "No CI/CD",
+   "reviewed_sha": "6f1d30f60eeae6d8",
+   "spans": [
+    "Every repository this Constitution governs — the main repo, this constitution submodule, and every owned + nested submodule we author and push — MUST ship with ALL server-side CI/CD automation DISABLED."
+   ]
   },
   {
    "anchor": "§11.4.287",
@@ -46,11 +90,27 @@
   },
   {
    "anchor": "§11.4.288",
-   "label": "Work on main"
+   "label": "Work on main",
+   "reviewed_sha": "185999a7441fafd9",
+   "spans": [
+    "**(A) Scope: all work, current and future, in every own repository, recursively.** Every change to an own repository (code, tests, gates, documents, configuration, governance text, generated artefacts that are tracked) is made on `main` and lands on `main`."
+   ]
+  },
+  {
+   "anchor": "§11.4.302",
+   "label": "Changes land via pull request",
+   "reviewed_sha": "1c0e2a122fd4624f",
+   "spans": [
+    "Every change, a fix or any other, lands on `main` of its own repository through a pull request (§11.4.297 where the project declares pull-request delivery; §11.4.288 otherwise lands it on `main`)"
+   ]
   },
   {
    "anchor": "§11.4.292",
-   "label": "Reproduce first"
+   "label": "Reproduce first",
+   "reviewed_sha": "4e922d98c989926e",
+   "spans": [
+    "**(A) THE RULE — reproduce first, live.** For every issue being fixed (Type `Bug`, and any `Task` or `Feature` whose closure claims that a defect was removed), the FIRST work act is to reproduce the reported symptom LIVE and to record the reproduction (clause (C))."
+   ]
   },
   {
    "anchor": "§11.4.289",
@@ -62,12 +122,28 @@
   },
   {
    "anchor": "§12",
-   "label": "Host safety"
+   "label": "Host safety",
+   "reviewed_sha": "f0fd0e6da75f88a5",
+   "spans": [
+    "Host-session safety — directly OR indirectly signing the user out is FORBIDDEN",
+    "Every script, test, helper, and AI agent governed by this\nConstitution MUST respect host-session safety."
+   ]
+  },
+  {
+   "anchor": "§12.1",
+   "label": "Forbidden host operations",
+   "reviewed_sha": "3f7e8b43ae1ac798",
+   "spans": [
+    "Forbidden operations — directly OR indirectly",
+    "**Suspending the host**",
+    "**Hibernating / hybrid-sleeping**",
+    "**Logging out the user**: `loginctl terminate-session`,\n   `pkill -u <user>`"
+   ]
   }
  ],
  "status_check": [
-  "A line starting `HELIX-CTX ACTIVE` must be present in this context. Without it, read the full carrier before any edit and take no high-risk action (push, tag, delete, deploy, credential use).",
-  "Any status other than `HELIX-CTX ACTIVE` or `HELIX-CTX MONOLITH` counts as not active. If the line says routing is down, high-risk actions are blocked."
+  "A line starting `HELIX-CTX ACTIVE` or `HELIX-CTX MONOLITH` must be present in this context. Without one of them, read the full carrier before any edit and take no high-risk action (push, tag, delete, deploy, credential use).",
+  "Any other status, or a line saying routing is down, counts as not active: high-risk actions are blocked."
  ],
  "title": "# Helix Constitution — L0 core"
 }

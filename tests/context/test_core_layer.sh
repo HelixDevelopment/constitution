@@ -177,5 +177,60 @@ PY
 bl --write --source "$SRC" --out "$T/o15" --config "$T/cfg15" >/dev/null 2>"$T/e15"; chk $? 1 "C15 a stale reviewed_sha fails the build"
 grep -q 'reviewed against' "$T/e15" && ok "C15b the message names the stale review" || no "C15b message: $(head -c 150 "$T/e15")"
 
+# C16 (F7) every core rule still says its rule: the independent oracle config/context/core_required.json names, per
+# anchor, the phrases its core line must hold; core.md is read here, the data that built it is not
+python3 -I - "$PROG/core.md" "$CFG/core_required.json" <<'PY'
+import json,re,sys
+text=open(sys.argv[1],encoding="utf-8").read(); req=json.load(open(sys.argv[2],encoding="utf-8"))
+bad=[]
+for a,phrases in req["rules"].items():
+    m=re.search(r"^- \*\*[^\n]*?\*\* \("+re.escape(a)+r"\): ",text,re.M)
+    if not m: bad.append("no line for "+a); continue
+    rest=text[m.end():]; e=re.search(r"\n(?:- \*\*|## )",rest); seg=" ".join((rest[:e.start()] if e else rest).split())
+    for ph in phrases:
+        if " ".join(ph.split()) not in seg: bad.append(a+" lacks "+ph)
+flat=" ".join(text.split())
+for ph in req["status_phrases"]:
+    if ph not in flat: bad.append("status lacks "+ph)
+if len(req["rules"])<15: bad.append("oracle names fewer than 15 rules")
+print("\n".join(bad)); sys.exit(1 if bad else 0)
+PY
+chk $? 0 "C16 every core rule holds its required phrases (oracle: core_required.json)"
+
+# C17 (F8) the first status line accepts both statuses, so the two lines cannot contradict each other
+python3 -I - "$PROG/core.md" <<'PY'
+import sys
+L=[l for l in open(sys.argv[1],encoding="utf-8").read().split("\n")]
+i=L.index("## Status check"); first=L[i+2]
+sys.exit(0 if "HELIX-CTX ACTIVE" in first and "HELIX-CTX MONOLITH" in first and "Without one of them" in first else 1)
+PY
+chk $? 0 "C17 line 1 of the status check names ACTIVE and MONOLITH"
+
+# C18 (F12) the date and path refusals cover long dates, slash dates, ~/, /opt/ and /srv/
+n=0
+for bad in "Checked 25 December 2026." "Checked 2026/12/25." "See ~/scripts." "See /opt/tool." "See /srv/data." "Checked Dec 25, 2026."; do
+  n=$((n+1)); mkcfg "$T/cfg18_$n"
+  python3 -I - "$T/cfg18_$n/core_anchors.json" "$bad" <<'PY'
+import json,sys
+p=sys.argv[1]; d=json.load(open(p)); d["pointers"].append(sys.argv[2]); json.dump(d,open(p,"w"),ensure_ascii=False,indent=1)
+PY
+  bl --write --source "$SRC" --out "$T/o18_$n" --config "$T/cfg18_$n" >/dev/null 2>"$T/e18_$n"; rc=$?
+  if [ "$rc" = 1 ] && grep -q "'pointers' holds a date or a host path" "$T/e18_$n"; then ok "C18.$n refused in the data: $bad"; else no "C18.$n not refused in the data ($bad; rc=$rc)"; fi
+done
+
+# C19 (F13/M9) a core_anchors.json that is not JSON is BLIND (2), never a pass
+mkcfg "$T/cfg19"; printf '{ not json' > "$T/cfg19/core_anchors.json"
+bl --check --source "$SRC" --out "$T/o19" --config "$T/cfg19" >/dev/null 2>&1; chk $? 2 "C19 invalid core_anchors.json -> exit 2"
+bl --write --source "$SRC" --out "$T/o19w" --config "$T/cfg19" >/dev/null 2>&1; chk $? 2 "C19b invalid core_anchors.json with --write -> exit 2"
+
+# C20 (F13/M6) a card text that holds a date is refused AFTER rendering, even though the data holds none
+mkcfg "$T/cfg20"
+python3 -I - "$T/cfg20/core_anchors.json" <<'PY'
+import json,sys
+p=sys.argv[1]; d=json.load(open(p)); d["rules"].append({"anchor":"§11.4.99","label":"Dated card"}); json.dump(d,open(p,"w"),ensure_ascii=False,indent=1)
+PY
+bl --write --source "$SRC" --out "$T/o20" --config "$T/cfg20" >/dev/null 2>"$T/e20"; chk $? 1 "C20 a rendered date or path fails the build"
+grep -q "the generated core holds a date" "$T/e20" && ok "C20b refused by the scan of the generated core" || no "C20b message: $(head -c 150 "$T/e20")"
+
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

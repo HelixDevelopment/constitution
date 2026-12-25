@@ -7,7 +7,14 @@ ok   core form over its limit -> FAIL                     rc=1
 ok   empty core.md (gate pointed at an empty file) -> BLIND rc=2
 ok   core.md missing -> BLIND                             rc=2
 ok   limits file missing -> BLIND                         rc=2
-ok   core data missing -> BLIND                           rc=2
+ok   core data missing -> BLIND (the builder cannot judge) rc=2
+ok   core oracle config missing -> BLIND                  rc=2
+ok   layer_limits.json is a JSON array -> BLIND, no traceback rc=2
+ok   a rule dropped from the core data and the core regenerated -> FAIL (F14) rc=1
+ok   a rule cut to two words, core regenerated -> FAIL (F7) rc=1
+ok   a long-form date in the core -> FAIL                 rc=1
+ok   ~/, /opt/ and /srv/ in the core -> FAIL              rc=1
+ok   L1 over its limit -> FAIL                            rc=1
 ok   cards form over its limit -> FAIL                    rc=1
 ok   layer stale versus canon -> FAIL                     rc=1
 ok   canon missing -> BLIND (not checked is not clean)    rc=2
@@ -15,8 +22,11 @@ ok   engine missing -> BLIND                              rc=2
 ok   engine crash (exit 7) -> BLIND                       rc=2
 ok   builder missing -> BLIND                             rc=2
 ok   builder exit 2 (canon unreadable) -> BLIND           rc=2
+ok   builder traceback (exit 1) -> BLIND, never 'stale'   rc=2
+ok   unwritable --out -> BLIND, no traceback            rc=2
 ok   builder crash (exit 7) -> BLIND                      rc=2
 ok   a failing positive control -> BLIND                  rc=2
+ok   a failing negative control -> BLIND                  rc=2
 ok   real tree -> PASS, four carriers measured
 ok   measurement JSON: layers, forms, carriers, controls
 ok   two runs write identical measurement bytes
@@ -28,6 +38,13 @@ KILLED   l0-budget-ignored
 KILLED   core-form-limit-ignored
 KILLED   cards-form-limit-ignored
 KILLED   core-anchor-check-dropped
+KILLED   phrase-check-dropped
+KILLED   l1-limit-ignored
+KILLED   host-path-check-dropped
+KILLED   neg-control-ignored
+KILLED   traceback-as-stale
+KILLED   crash-guard-dropped
+KILLED   limits-array-crashes
 KILLED   status-check-dropped
 KILLED   date-check-dropped
 KILLED   stale-as-pass
@@ -36,5 +53,4 @@ KILLED   empty-file-ok
 KILLED   absent-as-zero-bytes
 KILLED   control-failure-ignored
 
-22 passed/killed, 0 failed
-done
+32 passed/killed, 0 failed

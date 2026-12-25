@@ -1,0 +1,21 @@
+{
+ "_note": "Independent oracle for the L0 core (WP2 review round 1, F7 and F14). The gate and tests/context/test_core_layer.sh read THIS file, never core_anchors.json, to decide what core.md must say. Each key is an anchor that must have its own rule line in core.md; each phrase must appear in that line (whitespace collapsed). Edit it only after reading the canon rule.",
+ "status_phrases": ["HELIX-CTX ACTIVE", "HELIX-CTX MONOLITH", "progressive/index.md", "progressive/cards.json", "progressive/rules/"],
+ "rules": {
+  "§11.4": ["users can use the feature", "Metadata-only PASS", "positive evidence captured during execution"],
+  "§11.4.6": ["MUST NOT use words like", "Prove the cause", "UNCONFIRMED"],
+  "§11.4.10": ["MUST NOT leak", "NEVER live in any file", "MUST NEVER print, log", "Rotate at provider"],
+  "§11.4.102": ["NO FIXES WITHOUT ROOT CAUSE INVESTIGATION FIRST"],
+  "§11.4.113": ["STRICTLY FORBIDDEN", "git push --force-with-lease", "every upstream of each"],
+  "§11.4.122": ["WITHOUT FIRST interactively asking the operator", "keep-or-remove decision", "NEVER a silent removal"],
+  "§11.4.142": ["INDEPENDENT code-review step BEFORE it is accepted"],
+  "§11.4.156": ["CI/CD automation DISABLED"],
+  "§11.4.287": ["no agent, script, hook, test or subagent may recursively delete", "protected child of it"],
+  "§11.4.288": ["is made on `main` and lands on `main`"],
+  "§11.4.302": ["through a pull request"],
+  "§11.4.292": ["reproduce the reported symptom LIVE"],
+  "§11.4.289": ["Doubles are forbidden as the source of any PASS"],
+  "§12": ["FORBIDDEN", "MUST respect host-session safety"],
+  "§12.1": ["Suspending the host", "Hibernating", "Logging out the user"]
+ }
+}

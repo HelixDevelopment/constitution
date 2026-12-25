@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE GIT_SHALLOW_FILE GIT_GRAFT_FILE GIT_REPLACE_REF_BASE GIT_NO_REPLACE_OBJECTS GIT_QUARANTINE_PATH GIT_INTERNAL_SUPER_PREFIX; do unset "$_ge_v"; done; unset _ge_v  # git-env-hermetic
-# cm_context_footprint_budget.sh — CM-CONTEXT-FOOTPRINT-BUDGET (context-efficiency plan, WP2; retires OWED-GATE-144).
+# cm_context_footprint_budget.sh — CM-CONTEXT-FOOTPRINT-BUDGET (context-efficiency plan, WP2; retires OWED-GATE-144 for the generated layers).
 #
-# Purpose : the always-loaded footprint has a declared, mechanically enforced byte budget and a measuring
-#           instrument that is control-needled (section 11.4.141 M2, section 11.4.273). The measurement
-#           (bytes and a bytes/4 token proxy per layer and per carrier form) is machine-written to a JSON
-#           file. The gate FAILs when L0 or the core form (L0 + L1) or the cards form is over its limit, when a
-#           declared core anchor is missing from core.md, when a layer is stale versus canon, and is BLIND
-#           (never a pass) when the measurement cannot be taken. One engine: scripts/context/footprint.py.
+# Purpose : the GENERATED always-loaded layers (L0 core, L1 index, cards) have declared, mechanically enforced byte
+#           budgets and a measuring instrument that is control-needled (section 11.4.141 M2, section 11.4.273). The
+#           measurement (bytes and a bytes/4 token proxy per layer and per carrier form) is machine-written to a JSON
+#           file. The gate FAILs when L0, L1, the core form (L0 + L1) or the cards form is over its limit, when a rule
+#           named in the independent oracle config/context/core_required.json has no line in core.md or no longer says
+#           its required phrases, when core.md holds a date or host path, or when a layer is stale versus canon, and is
+#           BLIND (never a pass) when the measurement cannot be taken or the instrument crashes. NOT judged: the four
+#           root carriers. They are measured and printed only; a per-carrier ceiling and a FAIL on a missing carrier
+#           (the carrier half of M2) are owed as CM-CONTEXT-CARRIER-FOOTPRINT-CEILING (OWED-GATE-213) until WP9.
+#           One engine: scripts/context/footprint.py.
 #             0 PASS   1 FAIL   2 BLIND
 # Usage   : cm_context_footprint_budget.sh [PROJECT_ROOT] [--out FILE]
 # Env     : CM_CONTEXT_FOOTPRINT_ENGINE overrides the engine path; CM_CONTEXT_FOOTPRINT_BUILDER the builder path

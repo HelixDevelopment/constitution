@@ -78,8 +78,8 @@ CARD_LONG_MAX = 2000
 CARDS_FORM_HARD_CEILING = 210000
 CORE_FORM_LIMIT = 12288          # L0 + L1 (WP2, plan section 2.1)
 CORE_DATA = "core_anchors.json"
-DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
-HOST_PATH_RE = re.compile(r"(?<![\w.])/(?:home|mnt|Users|tmp|root|var)/")
+DATE_RE = re.compile(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\b\d{1,2}(?:st|nd|rd|th)? (?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\b,? \d{4}|\b(?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}", re.I)
+HOST_PATH_RE = re.compile(r"(?<![\w.])(?:/(?:home|mnt|Users|tmp|root|var|opt|srv)/|~/)")
 SHA_LEN = 16
 MIN_SENTENCE = 40
 

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T21:00:00Z |
+| Last modified | 2026-12-25T23:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -19,6 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
+Round 2 (PR 146 review): 32 cases and 22 mutants. New cases: a rule dropped from the data with the core regenerated, a rule cut to two words, long-form dates, `~/` `/opt/` `/srv/`, L1 over its limit, `layer_limits.json` as an array, a builder traceback, an unwritable `--out`, a failing negative control and a missing oracle file.
 Paired §1.1 test of the footprint gate. It builds scratch roots (good, a core rule removed, status check removed, timestamp added, core over budget, cards form over limit, empty core, missing core, missing limits, missing core data, stale versus canon, missing canon), checks the verdict AND the message of each, runs the real tree, checks the measurement JSON, and then mutates the wrapper and the engine 15 times; each mutant must be caught.
 
 ## Prerequisites

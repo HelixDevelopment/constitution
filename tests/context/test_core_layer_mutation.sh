@@ -50,6 +50,12 @@ mut core-form-limit-wrong '"core_form_limit_bytes": CORE_FORM_LIMIT,' '"core_for
 mut missing-core-data-passes 'except OSError as e:
         raise Fatal(f"cannot read {p}: {e}", 2)' 'except OSError as e:
         raise Fatal(f"cannot read {p}: {e}", 0)'
+mut host-path-in-data-allowed 'if DATE_RE.search(blob) or HOST_PATH_RE.search(blob):' 'if DATE_RE.search(blob):'
+mut generated-core-scan-dropped 'if DATE_RE.search(out) or HOST_PATH_RE.search(out) or "docs/accesses" in out:' 'if False:'
+mut invalid-json-exits-0 'raise Fatal(f"{p} is not valid JSON: {e}", 2)' 'raise Fatal(f"{p} is not valid JSON: {e}", 0)'
+mut date-refusal-iso-only 'DATE_RE = re.compile(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|' 'DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}|'
+mut path-refusal-narrow 'var|opt|srv)/|~/)")' 'var)/)")'
+# core-form-limit in build/check: with L0 <= 6144 and L1 <= 6144 the sum cannot pass 12288, so removing that check is an equivalent mutant (the per-layer budgets already bound it).
 # unknown-anchor: the early check in render_core and the later one in build_into name the same condition; removing one is an equivalent mutant (defence in depth), so it is not listed.
 echo "killed $killed, survived $survived"
 [ "$survived" -eq 0 ]
