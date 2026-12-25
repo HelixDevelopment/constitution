@@ -1,10 +1,11 @@
-    157 only-names-path	none	none
-     85 test-fixture	fixture	none
-     33 reads-carrier-text	canonical-root	adapt
+    163 only-names-path	none	none
+     86 test-fixture	fixture	none
+     44 reads-carrier-text	canonical-root	adapt
      14 reads-carrier-text	canonical-root	adapted-wp5a
-      4 reads-carrier-text	consumer	none
+      5 reads-carrier-text	consumer	none
       3 writes-carrier	consumer	none
       3 only-names-path	canonical-root	none
       2 writes-carrier	canonical-root	adapt
       2 only-names-path	consumer	none
-      2 generator	consumer	none
+      1 generator	consumer	none
+      1 generator	canonical-root	adapt

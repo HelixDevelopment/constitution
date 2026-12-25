@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T19:18:21Z |
+| Last modified | 2026-12-25T21:41:55Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 
 ## Overview
 
-The §1.1 paired mutation test for `scripts/gates/cm_carrier_script_classes.sh`. It builds a seven-file git work tree (scripts, a tests/ file, a skills/ file, a docs/ decoy and a reader that names no carrier but its list) under `mktemp` and runs the gate on a correct classification (golden-good, must PASS), on a correct one with a decoy (an `only-names-path` script that greps its own output for a carrier name, must PASS), and on sixteen mutations: a missing row, a stale row, `UNCLASSIFIED`, a class outside the closed set, a wrong WP5b verdict, an evidence line that names no carrier, an `only-names-path` script that copies a carrier, a duplicate row, an absent data file (BLIND), a tree that is not a git work tree (BLIND), a census that cannot find its needle file (BLIND), a row with seven fields, a `tests/` file with no row, a reader of the carrier list with no row, an evidence line of a list reader that names neither, and a `tests/` file called `only-names-path` that copies a carrier. A `docs/` file naming a carrier without a row is outside the census and must not fire.
+The §1.1 paired mutation test for `scripts/gates/cm_carrier_script_classes.sh`. It builds a nine-file git work tree (readers, a writer, a generator, a namer, a helper user, a tests/ file, a skills/ file, a docs/ decoy and a reader that names no carrier but its list) under `mktemp` and runs the gate on a correct classification (golden-good, must PASS), on correct ones that hold decoys (golden-FALSE: `find -name`, a quoted grep pattern; `--list-adapt` on a good table), and on thirty mutations (each must FAIL or go BLIND as stated). Round 2 adds: a grep or head read in an `only-names-path` file, a writer or generator marked `none`, each of the four control needles (fabricated path, `cm_anchor_block_integrity.sh`, `progressive/validate_structure.py`, `render-governance-twins.sh`), a bare-word `carrier_body` claimed as `adapted-wp5a`, a real reader relabelled `test-fixture` or `consumer`, a code file and a bare-name list outside the six directories with no row, and `--list-adapt` on a defective table.
 
 ## Prerequisites
 
@@ -45,4 +45,4 @@ Each case prints one line. The temp tree is removed on exit through a `${W:?}`-g
 
 ## Last verified
 
-2026-12-25T19:18:21Z: 18 of 18 cases (G1, G2, M1 to M16; evidence under `docs/qa/ctx_wp5b_f7/`).
+2026-12-25T21:41:55Z: 33 of 33 cases (G1 to G3, M1 to M30; evidence under `docs/qa/ctx_wp5b_f7/`). The eight gate mutants of the round-2 review are each killed by at least one case.

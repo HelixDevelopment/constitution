@@ -48,28 +48,38 @@ git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || blind "$ROOT i
 NAMES='(CLAUDE|AGENTS|GEMINI|QWEN)\.md'
 READERS='carrier_forms|anchor_block_carriers|canonical_mirror_lockstep|carriers/full|carrier_body|agent_carriers'
 EVID="$NAMES|$READERS"
+# A carrier named without ".md" (a bare-name list such as for n in CLAUDE AGENTS GEMINI QWEN) in code.
+PAIR='\b(CLAUDE|AGENTS|GEMINI|QWEN)\b.*\b(CLAUDE|AGENTS|GEMINI|QWEN)\b'
 DIRS="scripts tests skills plugins .pi templates"
+CODEX="*.sh *.py *.go *.ts *.mjs *.js *.awk *.pl *.rb"
 TMP="$(mktemp -d)" || blind "mktemp failed"
 trap 'rm -rf "${TMP:?}"' EXIT
 
-# Census: tracked files under the census directories that name a carrier or a carrier list. A
-# deleted-but-tracked path is skipped.
-# shellcheck disable=SC2086
-git -C "$ROOT" ls-files -z -- $DIRS | while IFS= read -r -d '' f; do
-  [ -f "$ROOT/$f" ] && grep -qE -- "$EVID" "$ROOT/$f" 2>/dev/null && printf '%s\n' "$f"
-done | LC_ALL=C sort > "$TMP/census"
-# Control needles (§11.4.273): the census must find a file known to name a carrier, and not a fabricated path.
-if [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then
-  grep -qx 'scripts/gates/lib/carrier_body.sh' "$TMP/census" || blind "control needle: the census missed scripts/gates/lib/carrier_body.sh"
-fi
-grep -qx 'scripts/gates/cm_anchor_block_integrity.sh' "$TMP/census" || [ ! -f "$ROOT/scripts/gates/cm_anchor_block_integrity.sh" ] || blind "control needle: the census missed scripts/gates/cm_anchor_block_integrity.sh (a reader that names no carrier)"
+# Census (git grep over tracked files; a deleted-but-tracked path is skipped). Three passes, no directory
+# allowlist for code: (A) every tracked file of any kind under the six directories that names a carrier or a
+# carrier list; (B) every tracked code-kind file (extensions in CODEX) ANYWHERE except submodules/ that does;
+# (C) every code-kind file that names two carriers by bare name. Disclosed exclusions: submodules/ (third-party
+# or separately governed trees), non-code kinds outside the six directories (prose, evidence logs, data), code
+# without a CODEX extension outside the six directories, and carriers named by a dynamically built string.
+set -f; CODEPS=""; for e in $CODEX; do CODEPS="$CODEPS ':(glob)**/$e' '$e'"; done; set +f
+{
+  # shellcheck disable=SC2086
+  git -C "$ROOT" grep -lIE -e "$EVID" -- $DIRS ':(exclude)submodules' 2>/dev/null
+  eval "git -C \"\$ROOT\" grep -lIE -e \"\$EVID\" -- $CODEPS ':(exclude)submodules' 2>/dev/null"
+  eval "git -C \"\$ROOT\" grep -lIE -e \"\$PAIR\" -- $CODEPS ':(exclude)submodules' 2>/dev/null"
+} | LC_ALL=C sort -u > "$TMP/census0"
+while IFS= read -r f; do [ -f "$ROOT/$f" ] && printf '%s\n' "$f"; done < "$TMP/census0" > "$TMP/census"
+# Control needles (§11.4.273): the census must find files known to read a carrier, and not a fabricated path.
+for n in scripts/gates/lib/carrier_body.sh scripts/gates/cm_anchor_block_integrity.sh progressive/validate_structure.py scripts/render/render-governance-twins.sh; do
+  if [ -f "$ROOT/$n" ]; then grep -qx "$n" "$TMP/census" || blind "control needle: the census missed $n"; fi
+done
 grep -qx 'scripts/no_such_file_for_the_needle.sh' "$TMP/census" && blind "control needle: the census found a fabricated path"
 [ -s "$TMP/census" ] || blind "the census is empty: a tree whose scripts name no carrier cannot be told from a blind census"
 
 # Rows: skip comments and blanks.
 awk -F'\t' '/^[[:space:]]*#/ || /^[[:space:]]*$/ {next} {print}' "$TSV" > "$TMP/rows"
 FAILS=0
-fail() { echo "FAIL $GATE: $*"; FAILS=$((FAILS+1)); }
+fail() { if [ "$LIST" = 1 ]; then echo "FAIL $GATE: $*" >&2; else echo "FAIL $GATE: $*"; fi; FAILS=$((FAILS+1)); }
 
 awk -F'\t' '{print $1}' "$TMP/rows" | LC_ALL=C sort > "$TMP/rowpaths"
 uniq "$TMP/rowpaths" > "$TMP/rowuniq"
@@ -79,6 +89,23 @@ missing="$(LC_ALL=C comm -23 "$TMP/census" "$TMP/rowuniq")"
 [ -z "$missing" ] || { printf '%s\n' "$missing" > "$TMP/l"; while IFS= read -r p; do fail "no row for $p (it names a carrier or a carrier list and is unclassified)"; done < "$TMP/l"; }
 stale="$(LC_ALL=C comm -13 "$TMP/census" "$TMP/rowuniq")"
 [ -z "$stale" ] || { printf '%s\n' "$stale" > "$TMP/l"; while IFS= read -r p; do fail "stale row for $p (it no longer names a carrier or a carrier list, or is not tracked)"; done < "$TMP/l"; }
+
+# A file really uses the carrier_body helper only when a non-comment line sources it or calls it with an argument,
+# or (embedded Python) joins/executes the path carrier_body.sh. A bare word in a comment or a string is not use.
+SH_USE='(^|[;&[:space:](])(\.|source)[[:space:]]+[^#]*carrier_body\.sh|(^|[;&|(`{[:space:]]|\$\()carrier_body[[:space:]]+["$]'
+PY_USE='(join|subprocess|check_output|run|Popen|bash|source)[^#]*carrier_body\.sh'
+uses_carrier_body() {
+  # no `grep -v | grep -q` pipe: under pipefail the early exit of grep -q (SIGPIPE) turns a hit into a miss on big files
+  grep -vE '^[[:space:]]*(#|//)' "$1" > "$TMP/code_lines" 2>/dev/null
+  grep -qE -e "$SH_USE" -e "$PY_USE" "$TMP/code_lines"
+}
+# Reads of a carrier by tools other than cp/cat: grep, head, awk, sed, wc and friends.
+READ_TOOLS='(^|[^[:alnum:]_])(cp|cat|sed|sha256sum|md5sum|cmp|diff|grep|egrep|head|tail|awk|wc|cut|od|xxd|pandoc|mv|ln|tee|stat)[[:space:]]+([^|;&'"'"']*[[:space:]"/=])?(CLAUDE|AGENTS|GEMINI|QWEN)\.md|<[[:space:]]*[^|;&]*(CLAUDE|AGENTS|GEMINI|QWEN)\.md|read_text|open\(|readFileSync|os\.Open|ReadFile'
+# A real root carrier named through a variable that points at the real tree (not at a fixture): $REAL/CLAUDE.md,
+# $REPO_ROOT/$n.md, $LAYOUT_SRC_ROOT/$f (the loop variable may hold a carrier name).
+REALPATH='\$\{?[A-Z_]*(REAL|REPO|SRC|CONST)[A-Z_]*\}?/+(\.\./)*(carriers/full/)?(\$\{?[A-Za-z_]+\}?(\.full)?(\.md)?|(CLAUDE|AGENTS|GEMINI|QWEN)\.md)'
+REAL_READ='(^|[^[:alnum:]_])(cp|cat|sed|sha256sum|md5sum|cmp|diff|grep|egrep|head|tail|awk|wc|cut|od|xxd|pandoc|mv|ln|tee|stat|rsync)[[:space:]]+[^|;&]*('"$REALPATH"')|<[[:space:]]*"?('"$REALPATH"')'
+
 
 CLASSES=" reads-carrier-text writes-carrier generator only-names-path test-fixture "
 TARGETS=" canonical-root consumer fixture none "
@@ -93,22 +120,28 @@ while IFS=$'\t' read -r path cls tgt wp line reason extra; do
   [ -f "$ROOT/$path" ] || continue
   case "$line" in ''|*[!0-9]*) fail "$path: line '$line' is not a number"; continue ;; esac
   txt="$(sed -n "${line}p" "$ROOT/$path")"
-  printf '%s' "$txt" | grep -qE -- "$EVID" || fail "$path: line $line does not name a carrier or a carrier list"
+  printf '%s' "$txt" | grep -qE -e "$EVID" -e "$PAIR" || fail "$path: line $line does not name a carrier or a carrier list"
   # derived wp5b
   want=none
   case "$cls" in reads-carrier-text|writes-carrier|generator)
     if [ "$tgt" = canonical-root ]; then
-      if grep -q 'carrier_body' "$ROOT/$path"; then want=adapted-wp5a; else want=adapt; fi
+      if uses_carrier_body "$ROOT/$path"; then want=adapted-wp5a; else want=adapt; fi
     fi ;; esac
   [ "$wp" = "$want" ] || fail "$path: wp5b is '$wp' but class $cls + target $tgt give '$want'"
-  # floor (scripts only, not data files): an only-names-path file must not copy, cat, sed, hash, compare or open a carrier in code
+  # floor (scripts only, not data files): an only-names-path file must not read a carrier in code by any tool
   if [ "$cls" = only-names-path ] && case "$path" in *.sh|*.py) true ;; *) false ;; esac; then
-    bad="$(grep -nE -- "$NAMES" "$ROOT/$path" | grep -vE '^[0-9]+:[[:space:]]*(#|//)' | grep -E '(^|[^[:alnum:]_])(cp|cat|sed|sha256sum|cmp|diff)[[:space:]]|read_text|open\(' | head -n1)"
+    bad="$(grep -nE -- "$NAMES" "$ROOT/$path" | grep -vE '^[0-9]+:[[:space:]]*(#|//)' | grep -E -- "$READ_TOOLS" | head -n1)"
     [ -z "$bad" ] || fail "$path: classified only-names-path but a code line reads a carrier: $(printf '%s' "$bad" | cut -c1-100)"
+  fi
+  # relabelled real reader (F3a): a test-fixture, consumer, fixture or none row must not read a real root carrier
+  if [ "$tgt" != canonical-root ] && case "$path" in *.sh|*.py) true ;; *) false ;; esac; then
+    bad="$(grep -nE -- "$REAL_READ" "$ROOT/$path" | grep -vE '^[0-9]+:[[:space:]]*(#|//)' | head -n1)"
+    [ -z "$bad" ] || fail "$path: row says target $tgt but a code line reads a real root carrier: $(printf '%s' "$bad" | cut -c1-100)"
   fi
 done < "$TMP/rows"
 
 if [ "$LIST" = 1 ]; then
+  if [ "$FAILS" -gt 0 ]; then echo "FAIL $GATE: $FAILS defect(s); the adapt list is not trustworthy" >&2; exit 1; fi
   awk -F'\t' '$4=="adapt"' "$TMP/rows" | LC_ALL=C sort
   exit 0
 fi

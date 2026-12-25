@@ -4,7 +4,7 @@
 # Purpose : the §1.1 paired mutation test for scripts/gates/cm_carrier_script_classes.sh. It builds a small
 #           git work tree whose scripts name a carrier, runs the gate on a correct classification
 #           (golden-good, must PASS), on a correct one that holds a carrier-naming decoy
-#           (golden-FALSE, must PASS), and on sixteen mutations (each must FAIL or go BLIND as stated).
+#           (golden-FALSE, must PASS), and on thirty mutations (each must FAIL or go BLIND as stated).
 #           The census covers scripts tests skills plugins .pi templates and files that reach a carrier
 #           only through a carrier list (carrier_forms, anchor_block_carriers, ...); docs/ is outside it.
 # Usage   : bash scripts/gates/cm_carrier_script_classes_mutation_test.sh
@@ -27,13 +27,15 @@ ok() { PASS=$((PASS+1)); echo "ok   $*"; }
 bad() { FAILN=$((FAILN+1)); echo "FAIL $*"; }
 HDR='# header
 # path	class	target	wp5b	line	reason'
-# build <dir>: a tree with seven files in three census directories and a correct classification.
+# build <dir>: a tree with nine files in three census directories and a correct classification.
 build() {
   local d="$1"
   mkdir -p "$d/scripts/gates/lib" "$d/config/context"
   git -C "$d" init -q . || exit 2
-  printf '#!/bin/sh\n# the carrier_body helper names CLAUDE.md\ncarrier_body() { echo x; }\n' > "$d/scripts/gates/lib/carrier_body.sh"
+  printf '#!/bin/sh\n# the carrier_body helper names CLAUDE.md\ncarrier_body() { echo x; }\ncarrier_body "$1" CLAUDE.md\n' > "$d/scripts/gates/lib/carrier_body.sh"
   printf '#!/bin/sh\n# reads\ncat CLAUDE.md\n' > "$d/scripts/reader.sh"
+  printf '#!/bin/sh\n# writes\nsed -i s/a/b/ AGENTS.md\n' > "$d/scripts/writer.sh"
+  printf '#!/bin/sh\n# generates\nprintf x > QWEN.md\n' > "$d/scripts/gen.sh"
   printf '#!/bin/sh\n# only a comment about AGENTS.md\necho hi\n' > "$d/scripts/namer.sh"
   printf '#!/bin/sh\n. lib/carrier_body.sh\ncarrier_body . GEMINI.md\n' > "$d/scripts/viabody.sh"
   mkdir -p "$d/tests" "$d/skills/s" "$d/docs"
@@ -45,6 +47,8 @@ build() {
   {
     printf 'scripts/gates/lib/carrier_body.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t2\thelper\n'
     printf 'scripts/reader.sh\treads-carrier-text\tcanonical-root\tadapt\t3\tcats it\n'
+    printf 'scripts/writer.sh\twrites-carrier\tcanonical-root\tadapt\t3\tseds AGENTS.md\n'
+    printf 'scripts/gen.sh\tgenerator\tcanonical-root\tadapt\t3\tcreates QWEN.md\n'
     printf 'scripts/namer.sh\tonly-names-path\tnone\tnone\t2\tcomment\n'
     printf 'scripts/viabody.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t3\tvia helper\n'
     printf 'tests/fixt.sh\ttest-fixture\tfixture\tnone\t3\town fixture\n'
@@ -65,8 +69,8 @@ commit() { git -C "$1" add -A >/dev/null 2>&1; git -C "$1" -c user.email=t@t -c 
 
 build "$W/g"; chk "G1 golden-good" 0 "$W/g" "PASS"
 # golden-FALSE: an only-names-path file that greps its own output mentioning the carrier name must not fire the floor
-build "$W/gf"; printf '#!/bin/sh\n# note\nout=$(echo CLAUDE.md); echo "$out" | grep -c CLAUDE.md\n' > "$W/gf/scripts/namer.sh"; sed -i 's#^scripts/namer.sh.*#scripts/namer.sh\tonly-names-path\tnone\tnone\t3\tgrep on output#' "$(T "$W/gf")"; commit "$W/gf"
-chk "G2 golden-FALSE grep on output stays PASS" 0 "$W/gf" "PASS"
+build "$W/gf"; printf '%s\n' '#!/bin/sh' '# note' "find . -name CLAUDE.md | sort; grep -c 'x/CLAUDE.md' out" > "$W/gf/scripts/namer.sh"; sed -i 's#^scripts/namer.sh.*#scripts/namer.sh\tonly-names-path\tnone\tnone\t3\tgrep on output#' "$(T "$W/gf")"; commit "$W/gf"
+chk "G2 golden-FALSE find and a quoted grep pattern stay PASS" 0 "$W/gf" "PASS"
 
 build "$W/m1"; sed -i '/^scripts\/reader.sh/d' "$(T "$W/m1")"; commit "$W/m1"; chk "M1 missing row" 1 "$W/m1" "no row for scripts/reader.sh"
 build "$W/m2"; printf 'scripts/ghost.sh\tonly-names-path\tnone\tnone\t1\tghost\n' >> "$(T "$W/m2")"; commit "$W/m2"; chk "M2 stale row" 1 "$W/m2" "stale row for scripts/ghost.sh"
@@ -84,6 +88,35 @@ build "$W/m13"; sed -i '/^tests\/fixt.sh/d' "$(T "$W/m13")"; commit "$W/m13"; ch
 build "$W/m14"; sed -i '/^scripts\/cfgonly.sh/d' "$(T "$W/m14")"; commit "$W/m14"; chk "M14 a reader that names no carrier but its list has no row" 1 "$W/m14" "no row for scripts/cfgonly.sh"
 build "$W/m15"; sed -i 's#^\(scripts/cfgonly.sh\t[^\t]*\t[^\t]*\t[^\t]*\t\)3#\11#' "$(T "$W/m15")"; commit "$W/m15"; chk "M15 evidence line of a list reader names neither" 1 "$W/m15" "does not name a carrier or a carrier list"
 build "$W/m16"; printf '#!/bin/sh\n# x\ncp CLAUDE.md /tmp/y\n' > "$W/m16/tests/fixt.sh"; sed -i 's#^tests/fixt.sh.*#tests/fixt.sh\tonly-names-path\tnone\tnone\t3\tlooks harmless#' "$(T "$W/m16")"; commit "$W/m16"; chk "M16 tests/ file called only-names-path that copies a carrier" 1 "$W/m16" "reads a carrier"
+
+# --- round 2 (review of PR 144) -------------------------------------------------------------------------
+# F4: the floor catches every reading tool, not only cp
+build "$W/m17"; printf '#!/bin/sh\n# x\ngrep -q foo CLAUDE.md\n' > "$W/m17/scripts/namer.sh"; sed -i 's#^scripts/namer.sh.*#scripts/namer.sh\tonly-names-path\tnone\tnone\t3\tlooks harmless#' "$(T "$W/m17")"; commit "$W/m17"; chk "M17 only-names-path file that greps a carrier file" 1 "$W/m17" "reads a carrier"
+build "$W/m18"; printf '#!/bin/sh\n# x\nhead -n 8 "$d/AGENTS.md"\n' > "$W/m18/scripts/namer.sh"; sed -i 's#^scripts/namer.sh.*#scripts/namer.sh\tonly-names-path\tnone\tnone\t3\tlooks harmless#' "$(T "$W/m18")"; commit "$W/m18"; chk "M18 only-names-path file that heads a carrier file" 1 "$W/m18" "reads a carrier"
+# F4: a writer and a generator of the root carriers are adapt rows
+build "$W/m19"; sed -i 's#^\(scripts/writer.sh\t[^\t]*\t[^\t]*\t\)adapt#\1none#' "$(T "$W/m19")"; commit "$W/m19"; chk "M19 writes-carrier marked none" 1 "$W/m19" "give 'adapt'"
+build "$W/m20"; sed -i 's#^\(scripts/gen.sh\t[^\t]*\t[^\t]*\t\)adapt#\1none#' "$(T "$W/m20")"; commit "$W/m20"; chk "M20 generator marked none" 1 "$W/m20" "give 'adapt'"
+# F4: each control needle is load-bearing
+build "$W/m21"; printf '#!/bin/sh\ncat CLAUDE.md\n' > "$W/m21/scripts/no_such_file_for_the_needle.sh"; printf 'scripts/no_such_file_for_the_needle.sh\treads-carrier-text\tcanonical-root\tadapt\t2\tneedle\n' >> "$(T "$W/m21")"; commit "$W/m21"; chk "M21 the fabricated-path needle fires" 2 "$W/m21" "fabricated path"
+build "$W/m22"; printf '#!/bin/sh\necho hi\n' > "$W/m22/scripts/gates/cm_anchor_block_integrity.sh"; commit "$W/m22"; chk "M22 the anchor-integrity needle fires" 2 "$W/m22" "cm_anchor_block_integrity.sh"
+build "$W/m23"; mkdir -p "$W/m23/progressive"; printf 'print(1)\n' > "$W/m23/progressive/validate_structure.py"; commit "$W/m23"; chk "M23 the progressive/validate_structure.py needle fires" 2 "$W/m23" "validate_structure.py"
+build "$W/m24"; mkdir -p "$W/m24/scripts/render"; printf '#!/bin/sh\necho hi\n' > "$W/m24/scripts/render/render-governance-twins.sh"; commit "$W/m24"; chk "M24 the bare-name-list needle fires" 2 "$W/m24" "render-governance-twins.sh"
+# F1: a bare word carrier_body (comment, string) is not use of the helper
+build "$W/m25"; printf '#!/bin/sh\n# carrier_body would be nice\necho "carrier_body"\ncat CLAUDE.md\n' > "$W/m25/scripts/reader.sh"; sed -i '/^scripts\/reader.sh/d' "$(T "$W/m25")"; printf 'scripts/reader.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t4\tclaims the helper\n' >> "$(T "$W/m25")"; commit "$W/m25"; chk "M25 carrier_body only in a comment and a string is not adapted" 1 "$W/m25" "give 'adapt'"
+# F3a (the variable names are assembled so that this file itself holds no real-root carrier read): a real reader relabelled test-fixture, or consumer, is refused
+RV1=RE""AL; RV2=REPO_""ROOT
+build "$W/m26"; printf '#!/bin/sh\n# x\ncp "$%s/CLAUDE.md" "$T/"\n' "$RV1" > "$W/m26/tests/fixt.sh"; commit "$W/m26"; chk "M26 real reader relabelled test-fixture" 1 "$W/m26" "reads a real root carrier"
+build "$W/m27"; printf '#!/bin/sh\n# x\nfor n in CLAUDE AGENTS; do cp -L "$%s/$n.md" "$T/"; done\n' "$RV2" > "$W/m27/scripts/viabody.sh"; sed -i 's#^scripts/viabody.sh.*#scripts/viabody.sh\treads-carrier-text\tconsumer\tnone\t3\trelabelled#' "$(T "$W/m27")"; commit "$W/m27"; chk "M27 real reader relabelled consumer" 1 "$W/m27" "reads a real root carrier"
+# F2: no directory allowlist for code
+build "$W/m28"; mkdir -p "$W/m28/tools"; printf 'print(open("CLAUDE.md").read())\n' > "$W/m28/tools/x.py"; commit "$W/m28"; chk "M28 a code file outside the six directories that names a carrier has no row" 1 "$W/m28" "no row for tools/x.py"
+build "$W/m29"; mkdir -p "$W/m29/tools"; printf '#!/bin/sh\nfor n in CLAUDE AGENTS GEMINI QWEN; do echo "$n"; done\n' > "$W/m29/tools/y.sh"; commit "$W/m29"; chk "M29 a bare-name carrier list outside the six directories has no row" 1 "$W/m29" "no row for tools/y.sh"
+# F5: --list-adapt exits non-zero on a defective table and prints FAIL on stderr only
+build "$W/m30"; sed -i '/^scripts\/reader.sh/d' "$(T "$W/m30")"; commit "$W/m30"
+o30="$(bash "$G" --root "$W/m30" --list-adapt 2>/dev/null)"; r30=$?; e30="$(bash "$G" --root "$W/m30" --list-adapt 2>&1 >/dev/null)"
+if [ "$r30" = 1 ] && [ -z "$o30" ] && printf '%s' "$e30" | grep -q '^FAIL'; then ok "M30 --list-adapt on a defective table: rc 1, nothing on stdout, FAIL on stderr"; else bad "M30: rc=$r30 stdout='$o30' stderr='$e30'"; fi
+# golden-FALSE for F5: a good table lists the adapt rows and exits 0
+o31="$(bash "$G" --root "$W/g" --list-adapt 2>&1)"; r31=$?
+if [ "$r31" = 0 ] && printf '%s' "$o31" | grep -q '^scripts/reader.sh' && ! printf '%s' "$o31" | grep -q 'scripts/namer.sh'; then ok "G3 --list-adapt on a good table lists adapt rows only (rc 0)"; else bad "G3: rc=$r31 out=$o31"; fi
 # a docs/ file is outside the census: build() already holds docs/note.md without a row and G1 passes (golden-FALSE).
 echo "cases passed: $PASS, failed: $FAILN"
 [ "$FAILN" -eq 0 ]

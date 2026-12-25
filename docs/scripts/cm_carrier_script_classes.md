@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T19:18:21Z |
+| Last modified | 2026-12-25T21:41:55Z |
 | Status | active |
 
 ## Table of contents
@@ -19,7 +19,7 @@
 
 ## Overview
 
-Checks that every tracked file under `scripts/`, `tests/`, `skills/`, `plugins/`, `.pi/` or `templates/` that names a governance carrier (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) by literal name, or reaches carriers through a carrier list (`carrier_forms`, `anchor_block_carriers`, `canonical_mirror_lockstep`, `carriers/full`, `carrier_body`, `agent_carriers`), has exactly one row in `config/context/carrier_script_classes.tsv`. A row has a closed class (`reads-carrier-text`, `writes-carrier`, `generator`, `only-names-path`, `test-fixture`), a target (`canonical-root`, `consumer`, `fixture`, `none`), a WP5b verdict (`adapt`, `adapted-wp5a`, `none`) and an evidence line that names a carrier or a carrier list. The WP5b verdict is derived, not typed: a file that reads, writes or generates the root carriers (the carriers of this repository, also when a consumer sees them as its constitution submodule) is `adapted-wp5a` if it already uses `carrier_body` and `adapt` if not; every other row is `none`. `UNCLASSIFIED` fails. The `adapt` rows are the scripts WP5b must change before a root carrier body can be a pointer; `--list-adapt` prints them.
+Checks that every tracked file that names a governance carrier (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) by literal name, or by bare name next to another carrier (`for n in CLAUDE AGENTS GEMINI QWEN`), or reaches carriers through a carrier list (`carrier_forms`, `anchor_block_carriers`, `canonical_mirror_lockstep`, `carriers/full`, `carrier_body`, `agent_carriers`), has exactly one row in `config/context/carrier_script_classes.tsv`: a class from a closed set, a target, a WP5b verdict derived from them, and an evidence line that really names a carrier. The census is a whole-tree `git grep` with no directory allowlist for code: any tracked file of the six directories `scripts/ tests/ skills/ plugins/ .pi/ templates/`, and any tracked code-kind file (`.sh .py .go .ts .mjs .js .awk .pl .rb`) anywhere except `submodules/`. UNCLASSIFIED is a FAIL. The rows that say `adapt` are the scripts WP5b must change before a root carrier body can be a pointer (`--list-adapt` prints them; it exits 1 and prints `FAIL` lines on stderr, nothing on stdout, when the table is defective). `adapted-wp5a` is derived only from real use of `carrier_body`: a non-comment line that sources `carrier_body.sh` or calls `carrier_body` with an argument, or embedded Python that joins or runs the path `carrier_body.sh`; the bare word in a comment or a string is not use. Rows whose target is not `canonical-root` (test-fixture, consumer, fixture, none) are refused when a code line copies, cats, greps, heads, awks, seds or counts a real root carrier through a variable naming the real tree (`$REAL`, `$REPO_ROOT`, `$SRC`, `$CONST*`, `$LAYOUT_SRC_ROOT` and similar); an `only-names-path` script is refused when a code line reads a carrier with cp, cat, sed, grep, head, tail, awk, wc, cut, cmp, diff, a hash tool, a redirect, `read_text` or `open(`.
 
 ## Prerequisites
 
@@ -35,11 +35,15 @@ bash scripts/gates/cm_carrier_script_classes.sh --root /path/to/tree --tsv /path
 
 ## Exit codes
 
-`0` PASS; `1` FAIL (a missing, stale, duplicate, malformed or UNCLASSIFIED row, a derived verdict that disagrees, an evidence line that names no carrier, or an `only-names-path` script with a code line that copies, cats, seds, hashes, compares or opens a carrier); `2` BLIND (no data file, not a git work tree, empty census, or a control needle failed: a known carrier-naming file was not found, or a fabricated path was); `64` usage.
+`0` PASS; `1` FAIL (a missing, stale, duplicate, malformed or UNCLASSIFIED row, a derived verdict that disagrees, an evidence line that names no carrier, an `only-names-path` script with a code line that reads a carrier, a non-`canonical-root` row whose code reads a real root carrier, or `--list-adapt` on a defective table); `2` BLIND (no data file, not a git work tree, empty census, or a control needle failed: a known carrier-naming file was not found, or the fabricated path was); `64` usage.
 
 ## Edge cases
 
-The census is a grep over the tracked files of six directories for a literal carrier name or one of the carrier-list words above. Not covered: a file that reaches a carrier only by calling an already-classified library (for example `scripts/gates/lib/covenant_propagation_engine.sh`, `scripts/gates/lib/pointer_carrier.sh`); the library row stands for its callers, and the roughly 25 such callers found were not given rows. Other config lists (`config/covenant_propagation_exclusions.tsv`, `config/delivery.conf`) hold path globs or shared file names, not a carrier list, and are not read as one. Files outside the six directories (for example `docs/`) are ignored. The floor check only looks at `.sh` and `.py` rows. Classes of `only-names-path` and `test-fixture` rows were assigned from the naming lines plus a search for copies of the real root carriers, not from a full read of each file; the floor check catches a code line that reads a carrier, not every way a file might. A `tests/` file that copies the real root carriers into a sandbox is classed `reads-carrier-text` (the copy is a read) even where it is not shown that the sandbox consumer reads their text. `docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv` holds the runs on a scratch copy with thin carriers.
+**Not seen by the census (disclosed exclusions):** `submodules/`; non-code files outside the six directories (prose, evidence logs, data lists, for example under `docs/`: an md or html that merely quotes a carrier name); code files without one of the listed extensions outside the six directories (an extensionless script there); a carrier named by a string built at run time (`"CLAUDE"+".md"`, `$n.md` with `n` from a variable); symlinks (git grep does not follow them: `.pi/extensions/pi-constitution.ts` is a link to `plugins/pi-constitution/pi-constitution.ts`, which carries the row); and a file that reaches a carrier only by calling an already-classified library (for example `scripts/gates/lib/covenant_propagation_engine.sh`, `scripts/gates/lib/pointer_carrier.sh`): the library row stands for its callers. Other config lists (`config/covenant_propagation_exclusions.tsv`, `config/delivery.conf`) hold path globs or shared file names, not a carrier list.
+
+**Limits of the static checks:** they are lexical. A reader that gets the real root through a variable not named like the real tree, or through an option (`--carriers-root "$ROOT"`, which is how `tests/context/test_session_usage.sh` reads the real carriers), is not seen by the relabelling check; only a thin-vs-full run shows it. A string that contains text shaped like a call to `carrier_body` counts as use. The grep-style read check cannot tell a pattern from a file (`grep -c CLAUDE.md` on a pipe is flagged; a single-quoted first argument is not). Classes of `only-names-path` and `test-fixture` rows come from the naming lines plus these checks, not from a full read of each file.
+
+**Thin-vs-full runs** (scratch copy, four carriers cut to 30 lines plus a pointer; `docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv` round 1, `..._round2.tsv` round 2) are the check that really shows a dependency. Round 2: 54 test-fixture or none scripts, one at a time with a 60 or 90 s cap per state: 21 no change, 1 RED (`tests/context/test_session_usage.sh`, re-classed `adapt`), 15 INVALID (they fail in the full scratch state too, so no verdict), 17 UNVERIFIED (a state hit the cap; their rows say so in the reason). The INVALID and UNVERIFIED scripts (32; a few are `adapt` rows already) stay as classified only because nothing shows otherwise; they are not proven independent of the root carriers.
 
 ## Related scripts
 
@@ -47,4 +51,4 @@ The census is a grep over the tracked files of six directories for a literal car
 
 ## Last verified
 
-2026-12-25T19:18:21Z: gate PASS on the real tree (305 files), mutation test 18 of 18 cases, and 5 of the `adapt` rows turned RED on a scratch copy with thin carriers (evidence under `docs/qa/ctx_wp5b_f7/`).
+2026-12-25T21:41:55Z: gate PASS on the real tree (324 files, 47 `adapt` rows), mutation test 33 of 33 cases; eight gate mutants (floor cut to `cp`, writer or generator not deriving `adapt`, each of the two needles removed, bare-word `carrier_body` accepted, relabel check removed, `--list-adapt` exiting 0 on a defective table, census restricted to the six directories) are each killed (evidence under `docs/qa/ctx_wp5b_f7/`).
