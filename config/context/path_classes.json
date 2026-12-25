@@ -1,0 +1,11 @@
+{
+ "_note": "Path classes of the context router (WP3). A file path of a tool call adds the listed groups (trigger groups of group_triggers.json) and optional anchors to the selection. fnmatch globs, first-to-last, all matches apply. Never narrows a selection.",
+ "classes": [
+  {"name": "documentation", "globs": ["*/docs/*", "docs/*", "*/README.md", "README.md", "*.md"], "groups": ["documentation-and-export"], "should": ["11.4.212"]},
+  {"name": "gates-and-scripts", "globs": ["*/scripts/gates/*", "scripts/gates/*"], "groups": ["governance-and-constitution-meta", "testing-and-tdd"], "should": ["11.4.201", "1.1"]},
+  {"name": "tests", "globs": ["*/tests/*", "tests/*", "*/test_*.sh", "test_*.sh"], "groups": ["testing-and-tdd"], "should": ["11.4.224"]},
+  {"name": "styles-and-ui", "globs": ["*.css", "*.scss", "*.html", "*.svg"], "groups": ["design-system-and-ui"], "should": ["11.4.162", "11.4.216"]},
+  {"name": "tracker", "globs": ["*/docs/workable_items*", "*/Issues*.md", "*/Fixed*.md"], "groups": ["workable-items-and-tracking"], "should": ["11.4.15"]},
+  {"name": "containers", "globs": ["*/Containerfile*", "*/Dockerfile*", "*/compose*.y*ml"], "groups": ["governance-and-constitution-meta"], "should": ["11.4.76", "11.4.161"]}
+ ]
+}

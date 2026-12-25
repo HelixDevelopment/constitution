@@ -1,0 +1,19 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 17,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "host_safety",
+ "note": "",
+ "payload": {
+  "prompt": "The build is using too much memory and may hit an oom; limit the threads and the cpu load"
+ },
+ "required": [
+  "12.6",
+  "12.12"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

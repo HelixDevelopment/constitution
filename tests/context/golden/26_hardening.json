@@ -1,0 +1,19 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 26,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "hardening",
+ "note": "",
+ "payload": {
+  "prompt": "Deliver a quick flashable build and keep the hardening running in the background"
+ },
+ "required": [
+  "11.4.230",
+  "11.4.235"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

@@ -1,0 +1,16 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": true,
+ "forbidden": [],
+ "id": 14,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "empty",
+ "note": "",
+ "payload": {
+  "prompt": ""
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

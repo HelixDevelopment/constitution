@@ -1,0 +1,18 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 34,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "fallback_1m",
+ "note": "",
+ "payload": {
+  "prompt": "Merge the branch"
+ },
+ "required": [
+  "11.4.113"
+ ],
+ "split": "dev",
+ "window": 1000000
+}

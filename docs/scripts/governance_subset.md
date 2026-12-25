@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-05 |
-| Last modified | 2026-12-05T06:32:00Z |
+| Last modified | 2026-12-25T22:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -43,6 +43,12 @@ guard `tests/test_governance_subset_red.sh` (T104). Plan task T-E01.
 ```bash
 python3 scripts/fastcycle/context/governance_subset.py select \
   --config rules.json --item ATM-277 --out selection.json
+
+# bounded fallback (WP3): when the item record is missing or unreliable, take the core ids plus the ids of every
+# action class (config/context/action_classes.json) instead of the whole corpus; default stays --fallback superset
+python3 scripts/fastcycle/context/governance_subset.py select \
+  --config rules.json --item ATM-277 --out selection.json \
+  --fallback bounded --action-classes config/context/action_classes.json
 
 python3 scripts/fastcycle/context/governance_subset.py render \
   --selection selection.json --index constitution_index.yaml --out subset.md

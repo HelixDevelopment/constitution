@@ -1,0 +1,16 @@
+{
+ "event": "SessionStart",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "expect_must": [],
+ "forbidden": [],
+ "id": 59,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "session_start",
+ "payload": {
+  "source": "startup"
+ },
+ "required": [],
+ "split": "dev",
+ "window": "unknown"
+}

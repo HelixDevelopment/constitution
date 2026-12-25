@@ -1,0 +1,16 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": true,
+ "forbidden": [],
+ "id": 35,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "fallback_200k",
+ "note": "",
+ "payload": {
+  "prompt": "an unclear request about stuff"
+ },
+ "required": [],
+ "split": "dev",
+ "window": 200000
+}

@@ -1,0 +1,18 @@
+{
+ "id": 22,
+ "name": "changelog_header",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "write the changelog for tag v1.4 and add the revision header to the doc"
+ },
+ "required": [
+  "5",
+  "11.4.44"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

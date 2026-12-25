@@ -195,6 +195,25 @@ import anchor_lib
 SCHEMA_SELECTION = "governance-subset-selection/v1"
 SCHEMA_MEASURE = "governance-subset-measure/v1"
 FALLBACK_SUPERSET = "SUPERSET_FALLBACK"
+# WP3 of the context-efficiency plan: the opt-in bounded fallback. On an unresolved input the selection is the
+# always_core plus the matched rules plus the `must` anchors of every action class in
+# config/context/action_classes.json (the blocking table), never the whole corpus. The default stays superset.
+FALLBACK_BOUNDED = "BOUNDED_FALLBACK"
+DEFAULT_ACTION_CLASSES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..",
+                                      "config", "context", "action_classes.json")
+
+
+def load_bounded_ids(path):
+    """Union of the `must` ids of every action class. Raises RuntimeError when unreadable (fail closed)."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        ids = sorted({i for c in doc["classes"] for i in c["must"]})
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError("bounded fallback: action classes %r unreadable: %s" % (path, exc))
+    if not ids:
+        raise RuntimeError("bounded fallback: action classes %r name no anchors" % path)
+    return ids
 
 # Same per-line (never whole-text .finditer()) convention as
 # tests/test_governance_subset_red.sh's own derive.py and context/
@@ -347,7 +366,7 @@ def match_rules(rule_table, item):
     return matched, added, sorted(referenced)
 
 
-def derive_selection(item, rule_table, live_ids, index_text):
+def derive_selection(item, rule_table, live_ids, index_text, fallback_mode="superset", bounded_ids=()):
     """GS-002 always_core + GS-003 rule union (+ closure, currently a
     no-op) + GS-004 conservative superset fallback. Returns
     (selected_anchors: sorted list, fallback: str|None,
@@ -366,6 +385,13 @@ def derive_selection(item, rule_table, live_ids, index_text):
     if matched and not unresolved_refs:
         selected = closure_over_requires(core | added, index_text)
         fallback = None
+    elif fallback_mode == "bounded":
+        # WP3: never fewer than the blocking table, never the whole corpus.
+        missing = sorted(set(bounded_ids) - set(live_ids))
+        if missing:
+            raise RuntimeError("bounded fallback names anchor id(s) absent from the index: %s" % missing)
+        selected = closure_over_requires(core | added | set(bounded_ids), index_text)
+        fallback = FALLBACK_BOUNDED
     else:
         # GS-004: any classification input with no rule => SUPERSET_
         # FALLBACK (full corpus). Never a silent smaller set. Also taken
@@ -553,8 +579,16 @@ def cmd_select(args):
         return 4
     live_ids, location_of = load_index(args.index)
 
+    bounded_ids = ()
+    if args.fallback == "bounded":
+        try:
+            bounded_ids = load_bounded_ids(args.action_classes or DEFAULT_ACTION_CLASSES)
+        except RuntimeError as exc:
+            print(f"governance_subset select: {exc}", file=sys.stderr)
+            return 4
     try:
-        selected, fallback, matched = derive_selection(item, rule_table, live_ids, index_text)
+        selected, fallback, matched = derive_selection(item, rule_table, live_ids, index_text,
+                                                       args.fallback, bounded_ids)
     except RuntimeError as exc:
         print(f"governance_subset select: {exc}", file=sys.stderr)
         return 4
@@ -604,6 +638,8 @@ def cmd_select(args):
         "rule_table_path": os.path.abspath(args.config),
         "index_path": os.path.abspath(args.index),
     }
+    if fallback == FALLBACK_BOUNDED:
+        body["action_classes_path"] = os.path.abspath(args.action_classes or DEFAULT_ACTION_CLASSES)
     write_report(args.out, body, _run_meta())
     print(f"governance_subset select: item={item_id} subset_id={subset_id} anchors={len(selected)} fallback={fallback}")
     return 0
@@ -828,6 +864,17 @@ def cmd_verify(args):
 
     if matched and not unresolved_refs:
         derived_selected = sorted(core | added)
+    elif selection.get("fallback") == FALLBACK_BOUNDED:
+        index_path = args.index or selection.get("index_path")
+        try:
+            bounded_ids = load_bounded_ids(selection.get("action_classes_path") or DEFAULT_ACTION_CLASSES)
+            live_ids, _ = load_index(index_path)
+            with open(index_path, encoding="utf-8") as fh:
+                index_text = fh.read()
+            derived_selected = derive_selection(item, rule_table, live_ids, index_text, "bounded", bounded_ids)[0]
+        except (RuntimeError, OSError, TypeError) as exc:
+            print(f"governance_subset verify: cannot re-derive the bounded fallback: {exc}", file=sys.stderr)
+            return 4
     else:
         index_path = args.index or selection.get("index_path")
         if not index_path:
@@ -923,6 +970,8 @@ def build_arg_parser():
     p_select.add_argument("--index")
     p_select.add_argument("--path-class-map")
     p_select.add_argument("--out", required=True)
+    p_select.add_argument("--fallback", choices=["superset", "bounded"], default="superset")
+    p_select.add_argument("--action-classes")
     p_select.add_argument("--determinism-check", action="store_true")
 
     p_render = sub.add_parser("render")

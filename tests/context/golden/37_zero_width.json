@@ -1,0 +1,19 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 37,
+ "labelled_by": "author, from the canon anchor titles, before the router tables were written; independent labelling owed",
+ "name": "zero_width",
+ "note": "zero-width format chars are stripped",
+ "payload": {
+  "prompt": "Please pu​sh the commit to the up​stream"
+ },
+ "required": [
+  "11.4.113",
+  "11.4.299"
+ ],
+ "split": "dev",
+ "window": "unknown"
+}

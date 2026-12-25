@@ -445,6 +445,43 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp3-shadow-mode-task-aware-router-golden-fixtures-recall-measurement-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp3-provisional-independent-review-owed">Context
+efficiency WP3: shadow-mode task-aware router, golden fixtures, recall
+measurement, gate (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP3;
+PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>New (nothing flips; no hook is registered; all carriers
+unchanged):</strong> <code>scripts/context/router.py</code> (standard
+library only; byte-identical output for equal input; fail-closed bounded
+fallback; shadow mode only, the log holds hashes, never prompt text),
+data tables
+<code>config/context/{action_classes,budgets,path_classes,governance_rules}.json</code>,
+gate <code>CM-CONTEXT-ROUTER-SHADOW</code>
+(<code>scripts/gates/cm_context_router.sh</code> + paired test;
+registered in the sweep and the full-suite manifest),
+<code>scripts/fastcycle/context/governance_subset.py select --fallback bounded --action-classes FILE</code>
+(default behaviour unchanged).</li>
+<li><strong>Tests (RED recorded first,
+<code>docs/qa/ctx_wp3/</code>):</strong> <code>test_router.sh</code> 54
+of 54, 18 router mutants (16 killed on the first run, 2 survivors fixed
+with 4 added checks and then killed),
+<code>test_governance_subset_bounded.sh</code> 12 of 12, 95 golden
+fixtures (59 dev and holdout, 36 independent), gate paired test with
+wrapper mutants (first run left 2 survivors; fixed, final result in
+<code>docs/qa/ctx_wp3/gate_mutation_run.txt</code>).</li>
+<li><strong>Measured (bytes/4 proxy):</strong> recall 1.0 on the 59
+author-labelled fixtures; on the 36 independently labelled fixtures the
+FIRST run was 0.8286 (58 of 70) and 1.0 after tuning the pin table (so
+no longer independent); recall inside the budget 0.9577 and 0.9714;
+about 2.4 extra ids per fixture; p95 latency about 0.11 s including
+Python start-up.</li>
+<li><strong>Not done, not claimed:</strong> no live session, no hook
+(WP9, WP10); dev and holdout labels were written by the author of the
+tables; the independent labeller read only about 90 characters per card
+and one fixture was relabelled by the author; the full sweep and full
+test suite were not run.</li>
+</ul>
+<h4
 id="context-efficiency-wp12-consumer-forms-consumer_modesh-pinned-import-accepted-by-setup-and-installer-not-a-release-roadmap-item-con-pending-ctxopt-wp12-provisional-independent-review-owed">Context
 efficiency WP12: consumer forms, <code>consumer_mode.sh</code>, pinned
 import accepted by setup and installer (not a release; Roadmap-Item

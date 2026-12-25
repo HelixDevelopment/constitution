@@ -1,0 +1,16 @@
+{
+ "event": "UserPromptSubmit",
+ "expect_action_class": "none",
+ "expect_fallback": false,
+ "forbidden": [],
+ "id": 24,
+ "labelled_by": "independent sonnet agent from canon cards only",
+ "name": "es_translate_pdf",
+ "note": "relabelled by the author after the first run: the English token PDF legitimately selects export cards, so no fallback flag is expected; required stays empty (see docs/qa/ctx_wp3/independent_first_run.txt for the original label)",
+ "payload": {
+  "prompt": "necesito traducir la documentaci\u00f3n y exportarla a PDF"
+ },
+ "required": [],
+ "split": "independent",
+ "window": "unknown"
+}

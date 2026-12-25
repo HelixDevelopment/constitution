@@ -1,0 +1,10 @@
+{
+ "_note": "Per-event output budget of the context router (plan section 2.3). Proposals; WP8 measures them. The platform limit is 10,000 characters per hook output. The tier is chosen from the context window: the first row whose min_window the window reaches, scanning from the top; an unknown or invalid window takes the last row. per_context_chars is for the hook (WP4); the router reports the per-event budget only.",
+ "max_listed_ids": 24,
+ "max_prompt_chars": 20000,
+ "tiers": [
+  {"min_window": 1000000, "budget_chars": 9000, "per_context_chars": 80000},
+  {"min_window": 200000, "budget_chars": 6000, "per_context_chars": 40000},
+  {"min_window": 0, "budget_chars": 3000, "per_context_chars": 20000}
+ ]
+}

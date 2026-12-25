@@ -1,0 +1,17 @@
+{
+ "id": 21,
+ "name": "go_removeall",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "```go\nos.RemoveAll(dir)\n``` dir might be empty here, is that dangerous?"
+ },
+ "required": [
+  "11.4.287"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

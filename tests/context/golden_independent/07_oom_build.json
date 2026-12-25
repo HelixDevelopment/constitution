@@ -1,0 +1,18 @@
+{
+ "id": 7,
+ "name": "oom_build",
+ "event": "UserPromptSubmit",
+ "payload": {
+  "prompt": "my build keeps eating all the memory and the whole box froze. how many parallel jobs is sane?"
+ },
+ "required": [
+  "12.6",
+  "12.11"
+ ],
+ "forbidden": [],
+ "window": "unknown",
+ "expect_fallback": false,
+ "expect_action_class": "none",
+ "split": "independent",
+ "labelled_by": "independent sonnet agent from canon cards only"
+}

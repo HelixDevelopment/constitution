@@ -1,0 +1,17 @@
+FAIL default fallback is still the superset (got '' want 'SUPERSET_FALLBACK')
+FAIL bounded select exits 0 (got '1' want '0')
+FAIL bounded fallback is recorded (got '' want 'BOUNDED_FALLBACK')
+FAIL bounded keeps every must anchor of the class table (got '' want 'True')
+FAIL bounded is far smaller than the corpus (got '' want 'True')
+FAIL verify re-derives the bounded selection (got '1' want '0')
+Traceback (most recent call last):
+  File "<stdin>", line 1, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/home/milosvasic/.cache/claude-tmp/tmp.EHhOH2nmRY/b.json'
+ok   verify rejects a bounded selection missing 11.4.287
+FAIL unreadable class table fails closed (4) (got '1' want '4')
+FAIL class table naming an absent anchor fails closed (4) (got '1' want '4')
+ok   golden-FALSE: a resolved item is unchanged by --fallback bounded
+FAIL golden-FALSE: a resolved item records no fallback (got '' want 'None')
+FAIL determinism-check passes for the bounded select (got '1' want '0')
+
+2 passed, 10 failed

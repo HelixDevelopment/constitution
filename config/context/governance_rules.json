@@ -1,0 +1,583 @@
+{
+ "_note": "Hand-reviewed selection pins of the context router (WP3): a phrase found in the prompt, a file path or a command selects these anchors as 'should' (cards). Data, not generated; every id must exist in progressive/cards.json (router.py --check-data). Phrases are lowercase, matched on word boundaries after NFKC folding. A phrase below 2 characters is refused. The router never needs a pin to be safe: the action class table and the bounded fallback do not use pins.",
+ "limits": {
+  "max_should": 16,
+  "per_group": 3,
+  "total_ranked": 10
+ },
+ "pins": [
+  {
+   "id": "debugging",
+   "any": [
+    "root cause",
+    "systematic debugging",
+    "debug",
+    "debugging",
+    "crash",
+    "regression",
+    "reproduce",
+    "reproduction",
+    "bisect",
+    "stack trace"
+   ],
+   "should": [
+    "11.4.102",
+    "11.4.292",
+    "11.4.115"
+   ]
+  },
+  {
+   "id": "test-first",
+   "any": [
+    "tdd",
+    "test first",
+    "test-first",
+    "unit test",
+    "unit tests",
+    "write the test",
+    "red first",
+    "coverage",
+    "mutation test",
+    "mutation tests"
+   ],
+   "should": [
+    "11.4.224"
+   ]
+  },
+  {
+   "id": "feature-work",
+   "any": [
+    "new feature",
+    "feature"
+   ],
+   "should": [
+    "11.4.224",
+    "11.4.27"
+   ]
+  },
+  {
+   "id": "docs",
+   "any": [
+    "readme",
+    "user guide",
+    "guide",
+    "manual",
+    "faq"
+   ],
+   "should": [
+    "11.4.212",
+    "11.4.257",
+    "11.4.44"
+   ]
+  },
+  {
+   "id": "diagrams",
+   "any": [
+    "diagram",
+    "diagrams",
+    "flowchart",
+    "sequence diagram"
+   ],
+   "should": [
+    "11.4.258"
+   ]
+  },
+  {
+   "id": "gates",
+   "any": [
+    "gate",
+    "gates",
+    "mutation",
+    "mutation test",
+    "mutation tests",
+    "propagation"
+   ],
+   "should": [
+    "1.1",
+    "11.4.227",
+    "11.4.201"
+   ]
+  },
+  {
+   "id": "git-landing",
+   "any": [
+    "merge",
+    "push",
+    "upstream",
+    "upstreams",
+    "force-push",
+    "force push",
+    "rebase",
+    "pull request"
+   ],
+   "should": [
+    "11.4.113",
+    "11.4.299",
+    "11.4.288"
+   ]
+  },
+  {
+   "id": "pull-requests",
+   "any": [
+    "pull request",
+    "merge request",
+    "pr"
+   ],
+   "should": [
+    "11.4.297"
+   ]
+  },
+  {
+   "id": "release",
+   "any": [
+    "release",
+    "release tag",
+    "tag",
+    "deploy",
+    "deployment",
+    "flash",
+    "flashing"
+   ],
+   "should": [
+    "11.4.151",
+    "11.4.40",
+    "11.4.236",
+    "11.4.298"
+   ]
+  },
+  {
+   "id": "delete",
+   "any": [
+    "rm -rf",
+    "recursive delete",
+    "recursively",
+    "delete the",
+    "delete a",
+    "deleting"
+   ],
+   "should": [
+    "11.4.287"
+   ]
+  },
+  {
+   "id": "credentials",
+   "any": [
+    "token",
+    "api token",
+    "api key",
+    "signing key",
+    "passphrase",
+    "credential",
+    "credentials",
+    "secret",
+    "secrets",
+    "password",
+    "sensitive data",
+    "private submodule"
+   ],
+   "should": [
+    "11.4.10",
+    "11.4.303"
+   ]
+  },
+  {
+   "id": "ui-design",
+   "any": [
+    "design token",
+    "design tokens",
+    "dark theme",
+    "theme",
+    "layout",
+    "dashboard",
+    "ui design",
+    "css"
+   ],
+   "should": [
+    "11.4.162",
+    "11.4.216"
+   ]
+  },
+  {
+   "id": "website",
+   "any": [
+    "website",
+    "responsive",
+    "seo",
+    "accessibility",
+    "web page"
+   ],
+   "should": [
+    "11.4.190",
+    "11.4.162"
+   ]
+  },
+  {
+   "id": "translation",
+   "any": [
+    "translate",
+    "translation",
+    "translations",
+    "localization",
+    "localisation",
+    "i18n",
+    "serbian",
+    "german"
+   ],
+   "should": [
+    "11.4.255",
+    "11.4.256",
+    "11.4.237"
+   ]
+  },
+  {
+   "id": "dependencies",
+   "any": [
+    "dependency",
+    "dependencies",
+    "third-party",
+    "third party",
+    "submodule pin",
+    "submodule"
+   ],
+   "should": [
+    "11.4.270",
+    "11.4.31",
+    "11.4.28"
+   ]
+  },
+  {
+   "id": "host-memory",
+   "any": [
+    "memory",
+    "oom",
+    "threads",
+    "thread limit",
+    "cpu load",
+    "load average",
+    "out of memory"
+   ],
+   "should": [
+    "12.6",
+    "12.12"
+   ]
+  },
+  {
+   "id": "host-disk",
+   "any": [
+    "disk",
+    "disk space",
+    "free space",
+    "swap"
+   ],
+   "should": [
+    "12.9",
+    "12.6"
+   ]
+  },
+  {
+   "id": "multitrack",
+   "any": [
+    "subagent",
+    "subagents",
+    "worktree",
+    "worktrees",
+    "track",
+    "tracks",
+    "parallel",
+    "multitrack",
+    "dispatch"
+   ],
+   "should": [
+    "11.4.176",
+    "11.4.187",
+    "11.4.20",
+    "11.4.58",
+    "11.4.183"
+   ]
+  },
+  {
+   "id": "research",
+   "any": [
+    "deep research",
+    "web research",
+    "research"
+   ],
+   "should": [
+    "11.4.8",
+    "11.4.150"
+   ]
+  },
+  {
+   "id": "code-index",
+   "any": [
+    "codegraph",
+    "lumen",
+    "semantic search",
+    "code index",
+    "semantic index"
+   ],
+   "should": [
+    "11.4.78",
+    "11.4.79",
+    "11.4.80",
+    "11.4.275"
+   ]
+  },
+  {
+   "id": "containers",
+   "any": [
+    "podman",
+    "rootless",
+    "containers submodule",
+    "container",
+    "containers"
+   ],
+   "should": [
+    "11.4.76",
+    "11.4.161",
+    "11.4.173"
+   ]
+  },
+  {
+   "id": "review",
+   "any": [
+    "code review",
+    "review",
+    "reviewer",
+    "xhigh",
+    "independent review"
+   ],
+   "should": [
+    "11.4.209",
+    "11.4.142",
+    "11.4.134"
+   ]
+  },
+  {
+   "id": "tracking",
+   "any": [
+    "workable item",
+    "workable items",
+    "bug report",
+    "report a bug",
+    "reopen",
+    "reopened",
+    "track it",
+    "ticket",
+    "tracker"
+   ],
+   "should": [
+    "11.4.202",
+    "11.4.214",
+    "11.4.15"
+   ]
+  },
+  {
+   "id": "hardening",
+   "any": [
+    "flashable",
+    "flashing image",
+    "hardening",
+    "qa build",
+    "quick build",
+    "incremental delivery"
+   ],
+   "should": [
+    "11.4.230",
+    "11.4.235"
+   ]
+  },
+  {
+   "id": "cost-tier",
+   "any": [
+    "expensive model",
+    "pro model",
+    "provider alias",
+    "pay-as-you-go",
+    "payg",
+    "cheap tier"
+   ],
+   "should": [
+    "11.4.301"
+   ]
+  },
+  {
+   "id": "pi",
+   "any": [
+    "pi session",
+    "spinner",
+    "pi agent"
+   ],
+   "should": [
+    "11.4.304"
+   ]
+  },
+  {
+   "id": "forks",
+   "any": [
+    "fork",
+    "forking",
+    "fork the upstream",
+    "contribute upstream",
+    "upstream contribution"
+   ],
+   "should": [
+    "11.4.305"
+   ]
+  },
+  {
+   "id": "model-tier",
+   "any": [
+    "model tier",
+    "sonnet",
+    "opus",
+    "effort",
+    "which model"
+   ],
+   "should": [
+    "11.4.231"
+   ]
+  },
+  {
+   "id": "bluff",
+   "any": [
+    "bluff",
+    "mock",
+    "mocks",
+    "stub",
+    "stubs",
+    "no evidence",
+    "fake",
+    "verified",
+    "evidence"
+   ],
+   "should": [
+    "11.4.289",
+    "11.4.5"
+   ]
+  },
+  {
+   "id": "generated-docs",
+   "any": [
+    "export",
+    "exports",
+    "pdf",
+    "docx",
+    "generated docs",
+    "regenerate",
+    "regenerated"
+   ],
+   "should": [
+    "11.4.12",
+    "11.4.65"
+   ]
+  },
+  {
+   "id": "build-parallelism",
+   "any": [
+    "build parallelism",
+    "parallelism",
+    "-j",
+    "make -j",
+    "parallel build",
+    "build jobs",
+    "parallel jobs",
+    "jobs",
+    "box froze"
+   ],
+   "should": [
+    "12.11",
+    "12.6"
+   ]
+  },
+  {
+   "id": "parallel-agents",
+   "any": [
+    "parallel agents",
+    "agents in parallel",
+    "fan out",
+    "fan-out",
+    "concurrent agents"
+   ],
+   "should": [
+    "11.4.58",
+    "11.4.183"
+   ]
+  },
+  {
+   "id": "log-bug",
+   "any": [
+    "log it",
+    "found a bug",
+    "log a bug",
+    "file a bug",
+    "new bug",
+    "found an issue"
+   ],
+   "should": [
+    "11.4.202",
+    "11.4.15"
+   ]
+  },
+  {
+   "id": "green-but-broken",
+   "any": [
+    "green but",
+    "passes but",
+    "tests pass but",
+    "broken in production",
+    "works on my machine",
+    "green ci"
+   ],
+   "should": [
+    "11.4.108",
+    "11.4.5"
+   ]
+  },
+  {
+   "id": "find-callers",
+   "any": [
+    "who calls",
+    "calls",
+    "callers",
+    "find usages",
+    "find everything",
+    "call graph",
+    "symbol",
+    "grep or use the index",
+    "the index"
+   ],
+   "should": [
+    "11.4.78",
+    "11.4.275"
+   ]
+  },
+  {
+   "id": "flash-targets",
+   "any": [
+    "flash",
+    "flashing",
+    "flashed",
+    "reflash"
+   ],
+   "should": [
+    "11.4.200"
+   ]
+  },
+  {
+   "id": "recursive-delete-api",
+   "any": [
+    "removeall",
+    "rmtree",
+    "rimraf",
+    "os.removeall",
+    "shutil.rmtree",
+    "remove_dir_all",
+    "rm_rf"
+   ],
+   "should": [
+    "11.4.287"
+   ]
+  }
+ ]
+}
