@@ -26,6 +26,9 @@ PROG = ROOT / "progressive"
 CATALOG = PROG / "catalog.json"
 RULES = PROG / "rules"
 ANCHOR_RE = re.compile(r"§\d+(?:\.\d+)*")
+# WP1: lettered ids ('§11.4.10.A', '§11.4.184(I)') are anchors too. A twin that names one counts as
+# mirroring it, but a lettered clause that is not an anchor ('§11.4.115(G)') is never an invention.
+LETTERED_RE = re.compile(r"§\d+(?:\.\d+)*(?:\.[A-Z]\b|\([A-Z]\))")
 
 
 def load_catalog():
@@ -82,11 +85,25 @@ def test_anchor_integrity(cat) -> tuple[bool, str]:
     # headings are the contract; a bare reference is not a definition
     heads = set()
     for line in src.splitlines():
-        m = re.match(r"^#{2,6}\s+(§\d+(?:\.\d+)*)", line)
+        m = re.match(r"^#{2,6}\s+(§\d+(?:\.\d+)*(?:\.[A-Z])?)", line)
         if m:
             heads.add(m.group(1))
             continue
-        b = re.match(r"^\*\*(§\d+(?:\.\d+)*)\s*(?:—|-)", line)
+        # WP1: the bare numbered heading '### 1.1 Title' is a clause opener too (no section sign)
+        bare = re.match(r"^#{3}\s+(\d+\.\d+)(?![\d.])\s", line)
+        if bare:
+            heads.add("§" + bare.group(1))
+            continue
+        # WP1 round 2 (review F1): the numbered canon sections '## 1.' to '## 7.' and the appendices
+        sec = re.match(r"^##\s+(\d+)\.\s", line)
+        if sec:
+            heads.add("§" + sec.group(1))
+            continue
+        app = re.match(r"^##\s+Appendix\s+([A-Z])\s*(?:—|-)", line)
+        if app:
+            heads.add("§Appendix." + app.group(1))
+            continue
+        b = re.match(r"^\*\*(§\d+(?:\.\d+)*(?:\([A-Z]\))?)\s*(?:—|-)", line)
         if b:
             heads.add(b.group(1))
     cat_ids = set(a["id"] for a in cat["anchors"]) if cat else set()
@@ -95,6 +112,18 @@ def test_anchor_integrity(cat) -> tuple[bool, str]:
     if missing or extra:
         return False, f"missing={missing[:5]} extra={extra[:5]}"
     return True, f"{len(heads)} clause headings == catalog ids"
+
+
+def test_independent_census(cat) -> tuple[bool, str]:
+    """scripts/context/canon_census.py shares no parser with the generator: it accounts for every
+    canon line after the preamble and for every heading-shaped line (WP1 round 2, review F1)."""
+    eng = ROOT / "scripts" / "context" / "canon_census.py"
+    if not eng.is_file():
+        return False, "scripts/context/canon_census.py missing (a missing check is never a pass)"
+    rc = subprocess.run([sys.executable, "-I", str(eng), "--canon", str(ROOT / "Constitution.md"),
+                         "--manifest", str(MANIFEST)], capture_output=True, text=True)
+    out = (rc.stdout + rc.stderr).strip().splitlines()
+    return rc.returncode == 0, (out[-1] if out else f"rc={rc.returncode}")
 
 
 def test_twin_consistency(cat) -> tuple[bool, str]:
@@ -113,7 +142,9 @@ def test_twin_consistency(cat) -> tuple[bool, str]:
     referenced = set()
     invented = []
     for name in twins:
-        refs = set(ANCHOR_RE.findall((ROOT / name).read_text(encoding="utf-8", errors="ignore")))
+        twin_text = (ROOT / name).read_text(encoding="utf-8", errors="ignore")
+        refs = set(ANCHOR_RE.findall(twin_text))
+        referenced |= set(LETTERED_RE.findall(twin_text)) & defined
         referenced |= refs
         invented += [f"{name}:{r}" for r in sorted(refs - known)]
     if invented:
@@ -150,8 +181,8 @@ def test_no_placeholders() -> tuple[bool, str]:
     for p in sorted(PROG.rglob("*")):
         # rules/ are VERBATIM copies of the source; a banned word there is the
         # source's own prose, not a placeholder in delivered code.
-        if "rules" in p.parts or "EVIDENCE" in p.parts:
-            # rules/ are verbatim source copies; EVIDENCE/ is generated output
+        if "rules" in p.parts or "EVIDENCE" in p.parts or p.name == "cards.json":
+            # rules/ and cards.json (WP1) are verbatim source copies; EVIDENCE/ is generated output
             # that legitimately QUOTES a banned marker when it reports one.
             continue
         if p.is_file() and p.suffix in (".py", ".md", ".json") and p.name != "validate_structure.py":
@@ -170,6 +201,7 @@ def test_no_placeholders() -> tuple[bool, str]:
 CHECKS = [
     ("test_catalog_complete", test_catalog_complete),
     ("test_anchor_integrity", test_anchor_integrity),
+    ("test_independent_census", test_independent_census),
     ("test_twin_consistency", test_twin_consistency),
     ("test_split_reproducible", lambda cat: test_split_reproducible()),
     ("test_no_placeholders", lambda cat: test_no_placeholders()),

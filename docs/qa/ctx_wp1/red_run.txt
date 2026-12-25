@@ -1,0 +1,58 @@
+  FAIL  T0 committed layers pass --check (expected 0, got 2)
+Traceback (most recent call last):
+  File "<stdin>", line 5, in <module>
+AssertionError: §11.4.10.A
+  FAIL  T1 a missed anchor is still not addressable
+canon openers 322 catalog 317 missing ['§1.1', '§11.4.10.A', '§11.4.184(I)', '§11.4.184(J)', '§2.1'] extra []
+Traceback (most recent call last):
+  File "<stdin>", line 12, in <module>
+AssertionError
+  FAIL  T2 canon openers and catalog disagree
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp1/progressive/cards.json'
+  FAIL  T3 a card is not byte-exact canon text or points nowhere
+Traceback (most recent call last):
+  File "<stdin>", line 5, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp1/progressive/index.md'
+  FAIL  T4 an anchor id is missing from L1 or in two rows
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+  File "<frozen genericpath>", line 86, in getsize
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp1/progressive/index.md'
+  FAIL  T5 a budget is breached
+  PASS  T6 three --write runs hash identically (abcfa6a9d4df344d)
+  FAIL  T6b committed progressive/ differs from a fresh write
+  FAIL  T7a edited index.md is drift (expected 1, got 2)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.zd0wWC1xLO/d2/cards.json'
+  FAIL  T7b a dropped card is drift (expected 1, got 2)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.zd0wWC1xLO/d3/cards.json'
+  FAIL  T7c a one-word change in a card is drift (expected 1, got 2)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.zd0wWC1xLO/d4/cards.json'
+  FAIL  T7d a stale source hash is drift (expected 1, got 2)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.zd0wWC1xLO/d5/index.md'
+  FAIL  T7e an id dropped from L1 is drift (expected 1, got 2)
+rm: cannot remove '/mnt/DATA7TB/claude-tmp/tmp.zd0wWC1xLO/d6/rules/11.4.10.A.md': No such file or directory
+  FAIL  T7f a missing rule file is drift (expected 1, got 2)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.zd0wWC1xLO/cfg8/layer_limits.json'
+  FAIL  T8 L1 over its limit fails --check (expected 1, got 2)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.zd0wWC1xLO/cfg8b/layer_limits.json'
+  FAIL  T8b cards form over its limit fails --check (expected 1, got 2)
+  FAIL  T9 anchor with no group exits 1 (expected 1, got 2)
+  FAIL  T9b the unmapped id is not named
+  PASS  T10 --check with missing canon exits 2 (got 2)
+  PASS  T10b --write with missing canon exits 2 (got 2)
+  FAIL  T11 no measured size line
+3 passed, 18 failed
