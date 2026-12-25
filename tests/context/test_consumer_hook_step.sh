@@ -75,7 +75,7 @@ mk core thin; mkdir -p "$SB/not-a-project"; step "$C" "$SB/not-a-project"; has "
 # a check that hangs or reads stdin
 mk core thin; printf '#!/usr/bin/env bash\nexec sleep 40\n' >"$C/scripts/context/consumer_mode.sh"
 t0=$(date +%s); step "$C" "$R" HELIX_CTX_CHECK_TIMEOUT=2; el=$(( $(date +%s) - t0 ))
-has "S7 a stalled check: step returns 0" "STEP-RC=0" "$OUT"; has "S7 ... reports the timeout" "timed out" "$OUT"
+has "S7 a stalled check: step returns 0" "STEP-RC=0" "$OUT"; has "S7 ... reports the timeout" "timed out" "$OUT"; has "S7 ... as a WARN line, not info" "WARN consumer import form: the check timed out" "$OUT"; has "S7 ... and records it" "WARNING-ENTRY consumer import form check timed out" "$OUT"
 [ "$el" -lt 25 ] && ok "S7 ... and did not wait for it (${el}s)" || bad "S7 waited ${el}s"
 mk core thin; printf '#!/usr/bin/env bash\ncat >/dev/null\necho read-stdin-done\n' >"$C/scripts/context/consumer_mode.sh"
 mkfifo "$SB/stdin.fifo"; exec 8<>"$SB/stdin.fifo"

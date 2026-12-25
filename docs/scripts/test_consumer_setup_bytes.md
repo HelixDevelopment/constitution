@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T00:00:00Z |
+| Last modified | 2026-12-25T15:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -47,3 +47,5 @@ Honors `SETUP_UNDER_TEST`, `INSTALLER_UNDER_TEST`, `CONSUMER_MODE_UNDER_TEST`. T
 ## Last verified
 
 2026-12-25: evidence under `docs/qa/ctx_wp12/` (RED and GREEN runs, mutation run). PROVISIONAL: independent review owed; no live agent session was run.
+
+Round 3: a stalled check (a stub that sleeps) with `HELIX_CTX_CHECK_TIMEOUT=2` must be reported by setup as timed out and skipped, within the bound.

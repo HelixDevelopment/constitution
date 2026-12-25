@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T00:00:00Z |
+| Last modified | 2026-12-25T15:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -47,3 +47,5 @@ Without `bwrap` or a usable tmpfs the full-disk case is an honest SKIP, never a 
 ## Last verified
 
 2026-12-25: evidence under `docs/qa/ctx_wp12/` (RED and GREEN runs, mutation run). PROVISIONAL: independent review owed; no live agent session was run.
+
+Round 3 adds the `R3` sections: fence cases (inline span, 4-backtick block, list-item fence, other fence char, length, info string), hook command operator cases (`;`, `||`, redirections, `true`/`echo`/`false &&` not ok), a failing state-file write, and a missing evidence file.

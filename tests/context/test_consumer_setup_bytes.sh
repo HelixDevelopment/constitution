@@ -27,6 +27,7 @@ SETUP="${SETUP_UNDER_TEST:-$REPO/scripts/setup.sh}"
 INSTALLER="${INSTALLER_UNDER_TEST:-$INSTALLER}"
 new_sandbox
 export NO_COLOR=1
+RS_ENV=""
 BIN="$SB/bin"; mkdir -p "$BIN"
 SAFE_PATH="$BIN:/usr/bin:/bin"
 HOMEDIR="$SB/home"; mkdir -p "$HOMEDIR"
@@ -62,7 +63,7 @@ newp() {
 }
 run_setup() { # PROJECT ARGS... -> OUT RC (the curl-pipe form)
   local p="$1"; shift
-  OUT="$( cd "$p" && env -i PATH="$SAFE_PATH" HOME="$HOMEDIR" TMPDIR="$SB" GIT_CONFIG_GLOBAL="$GIT_CONFIG_GLOBAL" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 NO_COLOR=1 CONSTITUTION_JEV_HOOK=off bash -s -- "$@" <"$SETUP" 2>&1 )"; RC=$?
+  OUT="$( cd "$p" && env -i PATH="$SAFE_PATH" HOME="$HOMEDIR" TMPDIR="$SB" GIT_CONFIG_GLOBAL="$GIT_CONFIG_GLOBAL" GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 NO_COLOR=1 CONSTITUTION_JEV_HOOK=off $RS_ENV bash -s -- "$@" <"$SETUP" 2>&1 )"; RC=$?
 }
 PIN_BLOCK_B='<!-- BEGIN helix-constitution-inheritance (written by setup.sh; keep this block) -->'
 PIN_BLOCK_E='<!-- END helix-constitution-inheritance -->'
@@ -112,6 +113,11 @@ part_a() {
     newp $L; printf '# Mine\n\n## INHERITED FROM %s/CLAUDE.md\n\n@%s/carriers/full/CLAUDE.full.md\n' "$REL" "$REL" >"$P/CLAUDE.md"; git -C "$P" add CLAUDE.md; git -C "$P" commit -q -m pin2
     run_setup "$P" --repo-url "$SB/up.git" --no-index --skip-hooks
     case "$OUT" in *"consumer import form: ok: "*) ok "$L setup reports a pinned consumer as ok" ;; *) nok "$L setup did not report the pinned consumer as ok: $(printf '%s' "$OUT" | grep -i 'consumer import' | head -2)" ;; esac
+    # a stalled check must not hold setup: HELIX_CTX_CHECK_TIMEOUT bounds it and setup warns that it timed out and was skipped
+    newp $L; printf '#!/usr/bin/env bash\nexec sleep 40\n' >"$P/$REL/scripts/context/consumer_mode.sh"
+    t0=$(date +%s); RS_ENV="HELIX_CTX_CHECK_TIMEOUT=2" run_setup "$P" --repo-url "$SB/up.git" --no-index --skip-hooks; RS_ENV=""; el=$(( $(date +%s) - t0 ))
+    case "$OUT" in *"consumer import form: the check timed out and was skipped"*) ok "$L setup reports a stalled check as timed out and skipped" ;; *) nok "$L setup did not report the stalled check: $(printf '%s' "$OUT" | grep -i 'consumer import' | head -2)" ;; esac
+    [ "$el" -lt 40 ] && ok "$L setup did not wait for the stalled check (${el}s)" || nok "$L setup waited ${el}s for a stalled check"
     # control: a dangling pin (the full text is absent in the checkout) does not count either
     newp $L; printf '# Mine\n\n@%s/carriers/full/CLAUDE.full.md\n' "$REL" >"$P/CLAUDE.md"
     git -C "$P/$REL" -c advice.detachedHead=false rm -q -f --cached carriers/full/CLAUDE.full.md >/dev/null 2>&1; rm -f "$P/$REL/carriers/full/CLAUDE.full.md"

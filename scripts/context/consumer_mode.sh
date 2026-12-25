@@ -114,11 +114,20 @@ function norm(s,   r) {
   return "@" r
 }
 { s = $0; if (NR == 1) sub(/^\357\273\277/, "", s)
-  if (match(s, /^ ? ? ?(```+|~~~+)/)) {
-    ch = substr(s, RSTART + RLENGTH - 1, 1)
-    if (!fence) { fence = ch; next } else if (ch == fence) { fence = ""; next }
+  fl = s; lst = 0
+  if (match(fl, /^ *([-*+]|[0-9]+[.)])[ \t]+/)) { fl = substr(fl, RLENGTH + 1); lst = 1 }
+  sub(/^ ? ? ?/, "", fl)
+  if (fence == "") {
+    if (match(fl, /^(```+|~~~+)/)) {
+      c = substr(fl, 1, 1); n = RLENGTH; rest = substr(fl, n + 1)
+      if (!(c == "`" && index(rest, "`"))) { fence = c; flen = n; flist = lst; next }
+    }
+  } else {
+    u = s
+    if (flist) sub(/^[ \t]+/, "", u); else sub(/^ ? ? ?/, "", u)
+    if (match(u, /^(```+|~~~+)/) && substr(u, 1, 1) == fence && RLENGTH >= flen && substr(u, RLENGTH + 1) ~ /^[ \t\r]*$/) { fence = ""; next }
   }
-  if (fence) next
+  if (fence != "") next
 }'
 # line_exact FILE TEXT — line numbers of the lines that are the import TEXT (see AWK_NORM)
 line_exact() { awk -v t="$2" -v root="$ROOT" "$AWK_NORM"' { if (norm(s) == t) print NR }' "$1"; }
@@ -136,15 +145,34 @@ carrier_form() { # prints full | core | cards | unknown   (a missing table = an 
 }
 # hook_command_ok COMMAND — the command runs a file under the marker: the marker word is not inside a shell comment, and the
 # file it names exists (project-relative, constitution-relative or absolute; $CLAUDE_PROJECT_DIR is the project root)
+hook_file_ok() { # hook_file_ok WORD — the word names an existing file under the marker
+  local p="${1//\"/}"
+  p="${p//\'/}"
+  case "$p" in *"$MARK"*) ;; *) return 1 ;; esac
+  p="${p//\$\{CLAUDE_PROJECT_DIR\}/$ROOT}"; p="${p//\$CLAUDE_PROJECT_DIR/$ROOT}"
+  case "$p" in /*) [ -f "$p" ] ;; *) [ -f "$ROOT/$p" ] || [ -f "$CONST/$p" ] ;; esac
+}
+# The command is cut at the shell operators (; & | ( ) < >) into simple commands; a hook counts only when a simple command RUNS it:
+# the file is its first word, or follows an interpreter word (bash, sh, python3, node, env, ...) and its flags. A file that is only
+# an argument (`echo <hook>`) does not count, and neither does any hook after a command that cannot run it (`false && bash <hook>`,
+# `true; bash <hook>`): fail-safe, unknown is not ok. Conditional chains that start with a real command (`cd d && bash <hook>`) pass.
 hook_command_ok() {
-  local -a w; local x p
-  read -ra w <<<"$1"
+  local c="$1" o x st=0 poison=0 skip=0 b
+  local -a w
+  for o in ';' '&' '|' '(' ')' '<' '>'; do c="${c//"$o"/ $o }"; done
+  read -ra w <<<"$c"
   for x in "${w[@]}"; do
     case "$x" in '#'*) return 1 ;; esac
-    case "$x" in *"$MARK"*) ;; *) continue ;; esac
-    p="${x//\"/}"; p="${p//\'/}"
-    p="${p//\$\{CLAUDE_PROJECT_DIR\}/$ROOT}"; p="${p//\$CLAUDE_PROJECT_DIR/$ROOT}"
-    case "$p" in /*) [ -f "$p" ] && return 0 ;; *) { [ -f "$ROOT/$p" ] || [ -f "$CONST/$p" ]; } && return 0 ;; esac
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$x" in ';'|'&'|'|'|'('|')') st=0; continue ;; '<'|'>') skip=1; continue ;; esac
+    case "$x" in *=*) case "$x" in */*) ;; *) continue ;; esac ;; esac
+    b="${x##*/}"
+    case "$st" in
+      0) if hook_file_ok "$x"; then [ "$poison" = 0 ] && return 0; st=2
+         else case "$b" in bash|sh|zsh|dash|python|python3|node|env|exec|nice|sudo) st=1 ;; true|false|echo|printf|exit|:|test|'[') poison=1; st=2 ;; *) st=2 ;; esac; fi ;;
+      1) case "$x" in -c|-*c) st=2 ;; -*) ;; *) if hook_file_ok "$x"; then [ "$poison" = 0 ] && return 0; st=2
+         else case "$b" in bash|sh|zsh|dash|python|python3|node|env|exec|nice|sudo) ;; *) st=2 ;; esac; fi ;; esac ;;
+    esac
   done
   return 1
 }

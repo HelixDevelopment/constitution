@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T00:00:00Z |
+| Last modified | 2026-12-25T15:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -46,3 +46,5 @@ Honest boundary: the whole hook runs about twenty other steps and is NOT run her
 ## Last verified
 
 2026-12-25: evidence under `docs/qa/ctx_wp12/` (RED and GREEN runs, mutation run). PROVISIONAL: independent review owed; no live agent session was run.
+
+Round 3: S7 also asserts the timeout is shown as a `WARN` line and recorded as a warning entry.

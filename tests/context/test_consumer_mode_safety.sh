@@ -261,6 +261,45 @@ mk_consumer full; printf '<!-- BEGIN helix-constitution-inheritance (written by 
 run_cm check --root "$R"; eq "F9 check accepts: a symlink to an AGENTS.md with setup's text pointer (carriers still full)" 0 "$RC"; hasnt "F9 ... without the untrue 'does not import' message" "does not import" "$OUT"
 b="$(sha "$R/AGENTS.md")"; run_cm pin-full --root "$R"; eq "F9 pin-full still refuses to write through the symlink: exit 2" 2 "$RC"; eq "F9 ... and leaves the target" "$b" "$(sha "$R/AGENTS.md")"
 
+# ===== round 3: fence tracking, hook operators, surviving mutants ============================================
+echo "== R3 fences"
+fence_case() { # LABEL WANT-RC CONTENT(printf format, %s = REL)
+  mk_consumer core; reg_hooks "$R"; printf "$3" "$REL" "$REL" "$REL" >"$R/CLAUDE.md"; run_cm check --root "$R"; eq "R3 $1" "$2" "$RC"
+}
+fence_case "an import after an inline triple-backtick span is a real import" 0 '## INHERITED FROM %s/CLAUDE.md\n\n```inline``` and more\n@%s/CLAUDE.md\n'
+fence_case "an import after a 4-backtick block holding a 3-backtick line is a real import" 0 '## INHERITED FROM %s/CLAUDE.md\n\n````\n```\n````\n@%s/CLAUDE.md\n'
+fence_case "an import after a list-item fence is a real import" 0 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  code\n  ```\n@%s/CLAUDE.md\n'
+fence_case "an import INSIDE a 4-backtick block after a 3-backtick line is fenced" 1 '## INHERITED FROM %s/CLAUDE.md\n\n````\n```\n@%s/CLAUDE.md\n````\n'
+fence_case "a ~~~ line does not close a backtick fence" 1 '## INHERITED FROM %s/CLAUDE.md\n\n```\n~~~\n@%s/CLAUDE.md\n```\n'
+fence_case "a fence line with an info string does not close a fence" 1 '## INHERITED FROM %s/CLAUDE.md\n\n```\n``` text\n@%s/CLAUDE.md\n```\n'
+fence_case "a shorter closing run does not close a longer fence" 1 '## INHERITED FROM %s/CLAUDE.md\n\n~~~~\n~~~\n@%s/CLAUDE.md\n~~~~\n'
+mk_consumer core; reg_hooks "$R"; printf '## INHERITED FROM %s/CLAUDE.md\n\n```inline``` x\n@%s/CLAUDE.md\n' "$REL" "$REL" >"$R/CLAUDE.md"
+run_cm pin-full --root "$R"; eq "R3 pin-full works on an import that follows an inline span" 0 "$RC"
+
+echo "== R3 hook command operators"
+hook_case() { # LABEL WANT-RC COMMAND
+  mk_consumer core; reg_hooks "$R" "$3"; run_cm check --root "$R"; eq "R3 hook $1" "$2" "$RC"
+}
+hook_case "'bash <hook>; exit 0' runs the hook" 0 'bash scripts/context/hooks/session_start.sh; exit 0'
+hook_case "'<hook>||true' runs the hook" 0 'bash scripts/context/hooks/session_start.sh||true'
+hook_case "'bash <hook> >/dev/null 2>&1' runs the hook" 0 'bash scripts/context/hooks/session_start.sh >/dev/null 2>&1'
+hook_case "'cd . && bash <hook>' runs the hook" 0 'cd . && bash scripts/context/hooks/session_start.sh'
+hook_case "'FOO=1 bash <hook>' runs the hook" 0 'FOO=1 bash scripts/context/hooks/session_start.sh'
+hook_case "a hook that is only inside a comment is not run" 1 'cd . # note; bash scripts/context/hooks/session_start.sh'
+hook_case "'echo <hook>' does not run it" 1 'echo scripts/context/hooks/session_start.sh'
+hook_case "'true <hook>' does not run it" 1 'true scripts/context/hooks/session_start.sh'
+hook_case "'false && bash <hook>' does not run it" 1 'false && bash scripts/context/hooks/session_start.sh'
+hook_case "'exit 0; bash <hook>' does not run it" 1 'exit 0; bash scripts/context/hooks/session_start.sh'
+
+echo "== R3 write and evidence failures"
+mk_consumer core; reg_hooks "$R"; b="$(sha "$R/CLAUDE.md")"; mkshim
+shim chmod 'for last; do :; done; case "$last" in *.new) exit 1 ;; esac; exec /usr/bin/chmod "$@"'
+run_cms pin-full --root "$R"; eq "R3 a failing state-file write: pin-full does not exit 0" 2 "$RC"
+eq "R3 ... and CLAUDE.md is untouched" "$b" "$(sha "$R/CLAUDE.md")"; has "R3 ... and the message says so" "cannot write the state file" "$OUT"
+mk_consumer core; run_cm pin-full --root "$R"; reg_hooks "$R"; pinned="$(sha "$R/CLAUDE.md")"
+run_cm opt-in --root "$R" --live-evidence "$SB/no_such_evidence_file"; eq "R3 opt-in with a missing evidence file is refused" 1 "$RC"
+hasnt "R3 ... with no shell error noise" "syntax error" "$OUT"; hasnt "R3 ... and no stat error" "cannot stat" "$OUT"; eq "R3 ... pin unchanged" "$pinned" "$(sha "$R/CLAUDE.md")"
+
 # ===== F11 =======================================================================================================
 echo "== F11"
 run_cm --help; eq "F11 --help exits 0" 0 "$RC"; has "F11 --help prints the usage" "Usage" "$OUT"

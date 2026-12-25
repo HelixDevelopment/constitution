@@ -1743,7 +1743,7 @@ hs_main() {
     # carriers are flipped; the check is read-only and its output names the fix command. A warning, never a failure of setup.
     if [ -f "$SUB/scripts/context/consumer_mode.sh" ]; then
       local CM_OUT CM_RC=0
-      CM_OUT="$(hs_to 60 bash "$SUB/scripts/context/consumer_mode.sh" check --root "$ROOT" </dev/null 2>&1)" || CM_RC=$?
+      CM_OUT="$(hs_to "${HELIX_CTX_CHECK_TIMEOUT:-60}" bash "$SUB/scripts/context/consumer_mode.sh" check --root "$ROOT" </dev/null 2>&1)" || CM_RC=$?
       case "$CM_RC" in
         0|3) hs_say "  consumer import form: ${CM_OUT%%$'\n'*}" ;;
         124|137) hs_warn "consumer import form: the check timed out and was skipped" ;;
