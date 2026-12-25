@@ -14,6 +14,11 @@
 #   R0..R2  the REAL bash pin_owned() of the test, extracted from the file and run for k = 1..6: every name is owned by exactly one shard
 #   W1      the six wrapper scripts exist, each sets MUT_SHARD=k/6 for its own k and nothing else
 #   S1      the test calls pin_owned in all four registration functions and for both self-tests (a path that skips it would run in every shard)
+#   R3      each shard's owned list equals the helper's assignment, name by name; R3m/R3d paired mutant D (pin_owned ignores the group map)
+#   S2      the registration functions return when not owned, with the exact guard line; the launched-vs-classified check exists
+#   J1..J4  pin_default_jobs: hc_jobs rc 0 caps at 8, rc 3 gives 1 job, rc 2 exits 2 with the notice, missing library gives 1 job; J2m/J3m paired mutants
+#   U1      the un-sharded pin_owned() counts every name it owns (shown = names asked); U1m paired mutant: the early return before counting
+#   L1      every library the mutation test sources by name exists next to it; L1m paired mutant: a stale name
 #   M1..M5  paired mutations of a scratch copy: hash drift bash vs python, groups no longer united, an inventory row naming an
 #           unregistered mutant, more shards than names (empty shard), a name's shard that depends on the name and not its group
 #           -> each must make `check` fail
@@ -112,5 +117,20 @@ python3 -I "$H" check 400 >"$sb/m4.out" 2>&1; rc_m4=$?
 mk 5; sed -i 's/shard = {x: int(bh.get(root(x), .0.)) % n + 1 for x in nm}/shard = {x: (int(bh.get(root(x), "0")) + len(x)) % n + 1 for x in nm}/' "$sb/m5/cm_submodule_pin_not_downgraded_shards.py"
 python3 -I "$sb/m5/cm_submodule_pin_not_downgraded_shards.py" check "$N" >"$sb/m5.out" 2>&1; rc_m5=$?
 [ "$rc_m5" = 1 ] && grep -q '^BAD  SPLIT' "$sb/m5.out"; chk $? "M5 a name's shard depends on the name, not its group root -> groups split, check fails (rc $rc_m5)"
+# U: the un-sharded mode (no MUT_SHARD) counts every name it classifies, so the "classified vs launched" check of the test holds there too (PR 127 R3-2)
+unsh() { bash -c '. "$1"; . "$2"; declare -A shroot=(); shtot=0; shown=0; unset MUT_SHARD
+    while IFS= read -r nm; do pin_owned "$nm"; done <"$3"; echo "$shown $shtot"' _ "$G/submodule_pin_not_downgraded_shard_lib.sh" "$1" "$sb/names" 2>/dev/null; }
+o="$(unsh "$sb/pin_owned.fn")"; nn="$(wc -l <"$sb/names")"
+[ "$o" = "$nn $nn" ] && [ "$nn" -ge 500 ]; chk $? "U1 un-sharded pin_owned: shown equals the number of names asked ('$o', names $nn)"
+sed 's/^  shtot=\$((shtot+1)); \[ -z "\${MUT_SHARD:-}" \] && { shown=\$((shown+1)); return 0; }$/  shtot=$((shtot+1)); [ -z "${MUT_SHARD:-}" ] \&\& return 0/' "$sb/pin_owned.fn" >"$sb/pin_owned.m6"
+! cmp -s "$sb/pin_owned.fn" "$sb/pin_owned.m6"; chk $? "U1m mutant is real: the old un-sharded early return differs from the function"
+o="$(unsh "$sb/pin_owned.m6")"; [ "$o" != "$nn $nn" ]; chk $? "U1m mutant: early return before counting -> U1 detects it (got '$o')"
+# L: every library the mutation test sources by name exists (a stale name only fails after Part 1, with exit 2) (PR 127 R3-3)
+l_ok=0; nl=0
+while IFS= read -r ln; do nl=$((nl+1)); [ -f "$G/$ln" ] || { l_ok=1; echo "  missing: $ln"; }; done < <(grep -o '\. "\$here/[^"]*"' "$T" | sed 's|^\. "\$here/||; s|"$||' | grep -v '^\.\./' | sort -u)
+[ "$l_ok" = 0 ] && [ "$nl" -ge 1 ]; chk $? "L1 each library sourced next to the mutation test exists ($nl names)"
+cp "$T" "$sb/mc.sh"; sed -i 's|submodule_pin_not_downgraded_shard_lib.sh"|submodule_pin_not_downgraded_shard_lib_gone.sh"|' "$sb/mc.sh"
+lm=0; while IFS= read -r ln; do [ -f "$G/$ln" ] || lm=1; done < <(grep -o '\. "\$here/[^"]*"' "$sb/mc.sh" | sed 's|^\. "\$here/||; s|"$||' | grep -v '^\.\./' | sort -u)
+[ "$lm" = 1 ]; chk $? "L1m mutant: a stale library name is detected"
 echo "RESULT: $([ "$fail" = 0 ] && echo PASS || echo FAIL) (pass $pass, fail $fail)"
 [ "$fail" = 0 ]

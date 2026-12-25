@@ -1426,7 +1426,7 @@ if [ -n "${MUT_SHARD:-}" ]; then
   echo "shard $shK/$shN: ${#shroot[@]} names in multi-name groups"
 fi
 pin_owned() { # name: 0 when this process classifies the mutant or proof (always, without MUT_SHARD); records the question
-  shtot=$((shtot+1)); [ -z "${MUT_SHARD:-}" ] && return 0
+  shtot=$((shtot+1)); [ -z "${MUT_SHARD:-}" ] && { shown=$((shown+1)); return 0; }
   [ -z "${MUT_SHARD_NAMES_OUT:-}" ] || printf '%s\n' "$1" >>"$MUT_SHARD_NAMES_OUT"
   local r="${shroot[$1]:-$1}"
   [ "$(pin_shard_of "$r" "$shN")" = "$shK" ] || return 1
