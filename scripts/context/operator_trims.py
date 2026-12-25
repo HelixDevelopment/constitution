@@ -29,6 +29,7 @@ import json
 import math
 import os
 import re
+import signal
 import stat
 import sys
 import tempfile
@@ -40,6 +41,13 @@ POINTER_LINES = [
     "The per-anchor list is not inlined here (context trim, WP11). Anchors are `§11.4.N`; the canonical block of any",
     "anchor is one hop away: `grep -n '§11\\.4\\.<N> —' constitution/Constitution.md`, or the L1 index",
     "`constitution/progressive/index.md` in a checkout that carries it. Canon wins over any index.",
+]
+KNOWN_INTRO = [
+    "",
+    "One line per anchor, carrying the literal `11.4.N` token. Titles are",
+    "abbreviated navigation labels, **not** the rule. Read the block in",
+    "`constitution/Constitution.md` before relying on any of them.",
+    "",
 ]
 ANCHOR_LINE = re.compile(r"^11\.4\.\d+(\.[A-Za-z0-9]+)? \S")
 MIN_ANCHOR_LINES = 20
@@ -114,9 +122,11 @@ def analyze_claude_md(data):
         return {"status": "not-applicable", "reason": "heading '## Anchor index' found %d times" % len(heads), "new": None}
     h = heads[0]
     fences = [i for i in range(h + 1, len(lines)) if lines[i] == "```"]
-    if len(fences) < 2 or fences[0] - h > 12:
+    if len(fences) < 2:
         return {"status": "doubt", "reason": "anchor list fence not found where expected", "new": None}
     o, c = fences[0], fences[1]
+    if lines[h + 1:o] != KNOWN_INTRO:
+        return {"status": "doubt", "reason": "text between the heading and the fence is not the known intro (it would be deleted)", "new": None}
     block = lines[o + 1:c]
     bad = [i for i, l in enumerate(block) if not ANCHOR_LINE.match(l)]
     if len(block) < MIN_ANCHOR_LINES or bad:
@@ -237,10 +247,14 @@ def plugin_surface(cfg, name):
 
 
 def project_names_plugin(project_root, name):
-    """True when text under <project>/.claude or its CLAUDE.md/AGENTS.md names the plugin. Over-detects on purpose."""
+    """True/False when text under <project>/.claude or its CLAUDE.md/AGENTS.md names the plugin (over-detects on
+    purpose). None = cannot tell (root missing, a file unreadable or too large): the caller must treat it as kept."""
+    if not project_root or not os.path.isdir(project_root):
+        return None
     base = name.split("@")[0]
     pats = [re.compile(r"(?<![\w-])" + re.escape(base) + r"@"), re.compile(r"(?<![\w-])" + re.escape(base) + r":[\w-]"),
             re.compile(r"plugin:" + re.escape(base) + r"(?![\w-])"),
+            re.compile(r"mcp__plugin_" + re.escape(base) + r"_"),
             re.compile(r"mcp__plugin_" + re.escape(base.replace("-", "_")) + r"_")]
     files = []
     c = os.path.join(project_root, ".claude")
@@ -253,11 +267,11 @@ def project_names_plugin(project_root, name):
             files.append(p)
     for p in files:
         try:
-            if os.path.getsize(p) > 2_000_000:
-                continue
+            if os.path.getsize(p) > 20_000_000:
+                return None
             t = open(p, "rb").read().decode("utf-8", "replace")
         except OSError:
-            continue
+            return None
         if any(x.search(t) for x in pats):
             return True
     return False
@@ -287,8 +301,7 @@ def plan_settings(home, project_root):
         for ev, groups_ in (obj.get("hooks") or {}).items():
             for g in groups_ if isinstance(groups_, list) else []:
                 for h in g.get("hooks", []) if isinstance(g, dict) else []:
-                    hooks_settings.append({"event": ev, "matcher": g.get("matcher", ""), "type": h.get("type", ""),
-                                           "command_bytes": len(str(h.get("command", "")).encode()), "aliases": aliases})
+                    hooks_settings.append({"command_bytes": len(str(h.get("command", "")).encode()), "alias_count": len(aliases)})
         for name in enabled:
             if name not in surface:
                 surface[name] = plugin_surface(cfg_of[real], name)
@@ -296,7 +309,7 @@ def plan_settings(home, project_root):
             surface[name]["enabled_in"] = sorted(set(surface[name]["enabled_in"]) | set(aliases))
     rows = []
     for name, s in sorted(surface.items()):
-        s["named_by_project"] = project_names_plugin(project_root, name) if project_root else False
+        s["named_by_project"] = project_names_plugin(project_root, name)
         s["usage_evidence"] = "UNCONFIRMED: use is not measured by this tool"
         rows.append(s)
     rows.sort(key=lambda r: (-r["listing_bytes_est"], r["name"]))
@@ -325,6 +338,7 @@ def print_plan(p):
     for c in p["claude_md"]:
         w("\n[claude-md] %s  aliases sharing it: %s" % (c["path"], ", ".join(c["aliases"])))
         w("  status: %s%s" % (c["status"], (" — " + c["reason"]) if c.get("reason") else ""))
+        w("  apply this one with: apply --claude-md --file %s" % c["path"])
         if "bytes_before" in c:
             w("  bytes %d -> %d (remove %d, %d lines); est tokens %d -> %d (save %d per session)" % (
                 c["bytes_before"], c["bytes_after"], c["bytes_removed"], c["lines_removed"], c["est_tokens_before"],
@@ -333,7 +347,7 @@ def print_plan(p):
     for s in p["plugins"]["surface"]:
         w("  %-48s skills=%d agents=%d commands=%d mcp=%d hooks=%d listing~%dB in %d alias(es)%s" % (
             s["name"], s["skills"], s["agents"], s["commands"], s["mcp_servers"], s["hook_commands"], s["listing_bytes_est"],
-            len(s["enabled_in"]), "  KEEP(named by project)" if s["named_by_project"] else ("" if s["found"] else "  (files not found)")))
+            len(s["enabled_in"]), "  KEEP(named by project)" if s["named_by_project"] else ("  KEEP(project check impossible)" if s["named_by_project"] is None else "" if s["found"] else "  (files not found)")))
     w("  total listing text of all enabled plugins: ~%d B (~%d est tokens), once per session that enables them" % (
         p["plugins"]["listing_bytes_total_est"], p["plugins"]["listing_est_tokens_total"]))
     w("  settings files: %d, unreadable: %d" % (len(p["settings_files"]), sum(1 for f in p["settings_files"] if f["status"] != "ok")))
@@ -353,11 +367,15 @@ def fsync_dir(d):
         pass
 
 
-def atomic_write(path, data, mode, *, fault_key=None):
-    """temp file in the same dir -> verify bytes -> chmod -> rename. Raises Refuse; leaves the target untouched on failure."""
+def atomic_write(path, data, mode, *, fault_key=None, expect_before=None):
+    """temp file in the same dir -> verify bytes -> (recheck target) -> chmod -> rename. Raises Refuse; the target is
+    untouched on failure. expect_before: sha256 the target must still have just before the rename."""
     d = os.path.dirname(path)
-    fd, tmp = tempfile.mkstemp(prefix=".trims-", dir=d)
+    tmp = None
     try:
+        fd, tmp = tempfile.mkstemp(prefix=".trims-", dir=d)
+        if FAULT == "oserror-mkstemp" and fault_key == "apply-second":
+            raise OSError(28, "No space left on device")
         with os.fdopen(fd, "wb") as f:
             f.write(data if FAULT != "write-corrupt" or fault_key != "apply" else data + b"X")
             f.flush()
@@ -365,6 +383,11 @@ def atomic_write(path, data, mode, *, fault_key=None):
         os.chmod(tmp, mode)
         if sha_bytes(read_bytes(tmp)) != sha_bytes(data) or stat.S_IMODE(os.stat(tmp).st_mode) != mode:
             raise Refuse("temp file did not verify (hash or mode); target untouched")
+        if FAULT == "touch-in-atomic" and fault_key == "apply":
+            with open(path, "ab") as f:
+                f.write(b"\nedited inside the write window\n")
+        if expect_before is not None and sha_bytes(read_bytes(path)) != expect_before:
+            raise Refuse("target changed just before the rename; not overwritten")
         os.replace(tmp, path)
         tmp = None
         fsync_dir(d)
@@ -440,7 +463,13 @@ def build_changes(args, home, p):
     if args.claude_md:
         if not p["claude_md"]:
             raise Refuse("no user-scope CLAUDE.md found")
-        for c in p["claude_md"]:
+        if not args.file:
+            raise Refuse("--claude-md needs --file PATH naming ONE CLAUDE.md (plan lists them); one target at a time")
+        want = os.path.realpath(args.file)
+        sel_md = [c for c in p["claude_md"] if c["real"] == want]
+        if not sel_md:
+            raise Refuse("--file is not one of the CLAUDE.md files the plan lists")
+        for c in sel_md:
             if c["status"] == "already-trimmed":
                 continue
             if c["status"] != "trimmable":
@@ -462,9 +491,17 @@ def build_changes(args, home, p):
         for n in names:
             if n not in surface:
                 raise Refuse("plugin '%s' is not enabled in any readable settings file" % n)
+            if surface[n]["named_by_project"] is None:
+                raise Refuse("cannot tell whether the project names plugin '%s' (--project-root missing, or a file unreadable); not disabling" % n)
             if surface[n]["named_by_project"]:
                 raise Refuse("plugin '%s' is named by the project; it is kept" % n)
         files = [f for f in p["settings_files"] if f["status"] == "ok"]
+        bad = [f for f in p["settings_files"] if f["status"] != "ok"]
+        want_alias = set(args.alias or [])
+        bad_sel = [f for f in bad if args.all_aliases or want_alias & set(f["aliases"])]
+        if bad_sel:
+            raise Refuse("%d selected settings file(s) are unreadable (%s); fix them first, nothing changed"
+                         % (len(bad_sel), ", ".join(sorted({a for f in bad_sel for a in f["aliases"]}))))
         want_alias = set(args.alias or [])
         sel = [f for f in files if args.all_aliases or want_alias & set(f["aliases"])]
         known = {a for f in files for a in f["aliases"]}
@@ -511,6 +548,9 @@ def do_apply(args, home):
         return 0
     if args.expect_plan:
         check_expected(args.expect_plan, changes, home)
+    else:
+        print("WARNING: no --expect-plan: this apply is bound only to a plan computed a moment ago, not to one you reviewed. "
+              "Use 'plan --save FILE' and 'apply --expect-plan FILE'. Close running sessions first: they rewrite settings.", file=sys.stderr)
     for ch in changes:  # preflight: every target writable, mode known
         d = os.path.dirname(ch["real"])
         if not os.access(d, os.W_OK) or not os.access(ch["real"], os.W_OK):
@@ -519,8 +559,9 @@ def do_apply(args, home):
     root = backup_root(home)
     if os.path.exists(root) and not os.path.isdir(root):
         raise Refuse("backup root is not a directory: %s" % tilde(root, home))
-    os.makedirs(root, mode=0o700, exist_ok=True)
-    os.chmod(root, 0o700)
+    if not os.path.isdir(root):
+        os.makedirs(root, mode=0o700)
+        os.chmod(root, 0o700)
     bid = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + "-" + os.urandom(4).hex()
     bdir = os.path.join(root, bid)
     os.mkdir(bdir, 0o700)
@@ -528,7 +569,7 @@ def do_apply(args, home):
     fdir = os.path.join(bdir, "files")
     os.mkdir(fdir, 0o700)
     os.chmod(fdir, 0o700)
-    man = {"schema": 1, "id": bid, "tool": "operator_trims", "targets": [], "applied": False}
+    man = {"schema": 1, "id": bid, "tool": "operator_trims", "targets": []}
     for i, ch in enumerate(changes):
         bp = os.path.join(fdir, "%d.before" % i)
         ap = os.path.join(fdir, "%d.after" % i)
@@ -540,26 +581,73 @@ def do_apply(args, home):
                                "sha256_before": sha_bytes(ch["before"]), "size_before": len(ch["before"]),
                                "sha256_after": sha_bytes(ch["after"]), "size_after": len(ch["after"]),
                                "aliases": ch["aliases"], "detail": ch["detail"]})
-    write_manifest(bdir, man)
-    written = []
-    try:
-        for i, ch in enumerate(changes):
-            if read_bytes(ch["real"]) != ch["before"]:
-                raise Refuse("%s changed before it could be written" % tilde(ch["real"], home))
-            if FAULT == "write-fail-second" and i == 1:
-                raise Refuse("injected write failure")
-            atomic_write(ch["real"], ch["after"], ch["mode"], fault_key="apply")
-            written.append(ch)
-    except Refuse as e:
-        for ch in written:  # roll back what was written, from the verified backup bytes
-            atomic_write(ch["real"], ch["before"], ch["mode"])
-        raise Refuse("%s; %d earlier write(s) rolled back; backup %s kept" % (e, len(written), bid))
-    man["applied"] = True
-    write_manifest(bdir, man)
-    for t in man["targets"]:
-        print("applied %-10s %s  bytes %d -> %d" % (t["kind"], tilde(t["path"], home), t["size_before"], t["size_after"]))
+    write_manifest(bdir, man)  # written once, before any target is touched; never rewritten (undo must always work)
     print("backup: %s" % tilde(bdir, home))
     print("undo:   operator_trims.sh undo --backup %s" % bid)
+    sys.stdout.flush()
+    state = {i: "untouched" for i in range(len(changes))}
+    old_handlers = {}
+
+    def _term(signum, frame):
+        raise KeyboardInterrupt()
+    for s in (signal.SIGTERM, signal.SIGHUP):
+        old_handlers[s] = signal.signal(s, _term)
+    failure = None
+    try:
+        for i, ch in enumerate(changes):
+            if FAULT == "touch-before-write" and i == 0:
+                with open(ch["real"], "ab") as f:
+                    f.write(b"\nedited by someone else\n")
+            if read_bytes(ch["real"]) != ch["before"]:
+                raise Refuse("%s changed before it could be written" % tilde(ch["real"], home))
+            if FAULT in ("write-fail-second", "rollback-fail") and i == 1:
+                raise Refuse("injected write failure")
+            if FAULT == "interrupt-second" and i == 1:
+                raise KeyboardInterrupt()
+            if FAULT == "sigterm-second" and i == 1:
+                os.kill(os.getpid(), signal.SIGTERM)
+            state[i] = "write-started"
+            atomic_write(ch["real"], ch["after"], ch["mode"], fault_key=("apply" if i == 0 else "apply-second"),
+                         expect_before=sha_bytes(ch["before"]))
+            state[i] = "written"
+    except BaseException as e:  # Refuse, OSError, KeyboardInterrupt, SIGTERM, anything: roll back, never leave a partial apply
+        failure = e
+    if failure is not None:
+        for s in old_handlers:
+            signal.signal(s, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        for i, ch in enumerate(changes):
+            if state[i] == "untouched":
+                continue
+            try:
+                cur = read_bytes(ch["real"])
+            except OSError:
+                cur = None
+            if cur is not None and sha_bytes(cur) == sha_bytes(ch["before"]) and stat.S_IMODE(os.stat(ch["real"]).st_mode) == ch["mode"]:
+                state[i] = "original (not changed)"
+                continue
+            if cur is not None and sha_bytes(cur) != sha_bytes(ch["after"]) and sha_bytes(cur) != sha_bytes(ch["before"]):
+                state[i] = "left as is (changed by someone else; original is in backup %s)" % bid
+                continue
+            try:
+                if FAULT == "rollback-fail":
+                    raise Refuse("injected rollback failure")
+                atomic_write(ch["real"], ch["before"], ch["mode"])
+                state[i] = "rolled back to original"
+            except BaseException:
+                state[i] = "STILL CHANGED - restore with: operator_trims.sh undo --backup %s" % bid
+        for i, ch in enumerate(changes):
+            print("target %-10s %s: %s" % (ch["kind"], tilde(ch["real"], home), state[i]))
+        what = str(failure) if isinstance(failure, Refuse) else ("interrupted" if isinstance(failure, KeyboardInterrupt) else
+                                                                  "unexpected %s" % type(failure).__name__)
+        raise Refuse("%s; backup %s kept" % (what, bid))
+    for s, h in old_handlers.items():
+        signal.signal(s, h)
+    mk = os.path.join(bdir, "applied")
+    write_private(mk + ".new", ("applied %d target(s)\n" % len(changes)).encode())
+    os.replace(mk + ".new", mk)
+    for t_ in man["targets"]:
+        print("applied %-10s %s  bytes %d -> %d" % (t_["kind"], tilde(t_["path"], home), t_["size_before"], t_["size_after"]))
     return 0
 
 
@@ -621,7 +709,7 @@ def do_list(args, home):
         if ID_RE.match(n):
             try:
                 m = read_manifest(os.path.join(root, n))
-                print("%s  targets=%d applied=%s" % (n, len(m["targets"]), m.get("applied")))
+                print("%s  targets=%d applied=%s" % (n, len(m["targets"]), os.path.exists(os.path.join(root, n, "applied"))))
             except (Refuse, ValueError):
                 print("%s  UNREADABLE manifest" % n)
     return 0
@@ -642,6 +730,7 @@ def main(argv):
     ap.add_argument("--all-aliases", action="store_true")
     ap.add_argument("--disable-plugin", action="append")
     ap.add_argument("--expect-plan")
+    ap.add_argument("--file")
     ap.add_argument("--backup")
     try:
         args = ap.parse_args(argv)
@@ -660,7 +749,8 @@ def main(argv):
             if args.save:
                 if os.path.exists(args.save):
                     raise Refuse("--save target exists; not overwriting")
-                with open(args.save, "w") as f:
+                fd = os.open(args.save, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "w") as f:
                     json.dump(p, f, sort_keys=True)
             if args.json:
                 print(json.dumps(p, sort_keys=True, indent=1))

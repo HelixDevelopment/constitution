@@ -16,6 +16,7 @@ PASS P5d-disabled-not-listed
 PASS P6-hook-command-length
 PASS P6b-hooks-not-reducible
 PASS A0-apply-exit
+PASS A0b-warns-without-expect-plan
 PASS P7-already-trimmed
 PASS P7b-saves-zero
 PASS P8-no-heading-exit
@@ -30,6 +31,7 @@ PASS A1b-no-change
 PASS A11-hooks-not-possible
 PASS A11b-no-change
 PASS A11c-hooks-with-claude-md-refused
+PASS A11e-hooks-reason
 PASS A11d-no-change
 PASS A4pre-plan-saved
 PASS A4-changed-after-plan-refused
@@ -50,6 +52,8 @@ PASS A2i-backup-file-modes
 PASS A2j-backup-bytes-identical
 PASS A2k-prints-undo-command
 PASS A2l-manifest-hash
+PASS A2m-manifest-has-no-applied-key
+PASS A2n-applied-marker-separate
 PASS A10-second-apply-noop
 PASS A10b-no-new-backup
 PASS L1-list-shows-backup
@@ -77,11 +81,16 @@ PASS A5b-no-change
 PASS A5c-corrupt-backup-refused
 PASS A5d-target-untouched
 PASS A5e-corrupt-write-refused
+PASS A5e2-temp-verify-reason
 PASS A5f-target-untouched
 PASS A5g-no-temp-left
 PASS A5h-fault-ignored-without-testing-flag
 PASS A12-midway-failure-exit
 PASS A12b-rolled-back
+PASS A12c-rollback-mode
+PASS A12d-manifest-valid-after-failure
+PASS A12e-prints-backup-id
+PASS A12f-prints-target-state
 PASS A7-refuse[--plugins --alias a]
 PASS A7-nochange[--plugins --alias a]
 PASS A7-reason[--plugins --alias a]
@@ -111,4 +120,57 @@ PASS A6h-apply-prints-no-value
 PASS A6i-all-aliases-exit
 PASS A6j-both-flipped
 PASS A13-unlisted-file-untouched
-operator_trims tests: pass=113 fail=0
+PASS F1-oserror-mkstemp-exit
+PASS F1-oserror-mkstemp-all-restored
+PASS F1-oserror-mkstemp-mode
+PASS F1-oserror-mkstemp-reports
+PASS F1-oserror-mkstemp-no-temp
+PASS F1-interrupt-second-exit
+PASS F1-interrupt-second-all-restored
+PASS F1-interrupt-second-mode
+PASS F1-interrupt-second-reports
+PASS F1-interrupt-second-no-temp
+PASS F1-sigterm-second-exit
+PASS F1-sigterm-second-all-restored
+PASS F1-sigterm-second-mode
+PASS F1-sigterm-second-reports
+PASS F1-sigterm-second-no-temp
+PASS F1c-rollback-failure-exit
+PASS F1d-names-target-still-changed
+PASS F1e-file-is-in-the-changed-state-as-reported
+PASS F1f-undo-recovers
+PASS F1g-undo-exact
+PASS F1h-edit-before-write-refused
+PASS F1i-others-edit-kept
+PASS F1t-edit-in-write-window-refused
+PASS F1t2-reason
+PASS F1t3-others-edit-kept
+PASS F2-undo-without-marker
+PASS F2b-exact
+PASS F3-extra-section-refused
+PASS F3b-unchanged
+PASS F3c-reason
+PASS F3d-duplicate-heading-refused
+PASS X1-exact-bytes[nl=0]
+PASS X1-exact-bytes[nl=1]
+PASS F4-hyphen-spelling-kept
+PASS F4b-reason
+PASS F4c-underscore-spelling-kept
+PASS F4d-missing-root-fails-closed
+PASS F4e-reason
+PASS R3-ambiguous-key-refused
+PASS R3b-reason
+PASS F7-all-aliases-unreadable-refused
+PASS F7b-no-change
+PASS F7c-reason
+PASS R9-unwritable-refused
+PASS R9b-claude-md-untouched
+PASS R9c-no-backup-made
+PASS R9d-reason
+PASS R11-mode-repaired
+PASS F8-no-hook-names
+PASS F8b-saved-mode
+PASS F12-needs-file
+PASS F12b-unlisted-file-refused
+
+operator_trims tests: pass=174 fail=0

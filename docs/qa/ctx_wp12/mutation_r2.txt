@@ -1,0 +1,63 @@
+KILLED m1_thin_no_hooks_passes
+KILLED m2_optin_hooks_unchecked
+KILLED m2b_optin_evidence_unchecked
+KILLED m3_pin_to_missing_text
+KILLED m4_pin_without_heading_ok
+KILLED r1_backup_hash_unchecked
+KILLED r2_write_status_chain_broken
+KILLED r2b_size_not_verified
+KILLED r2c_head_bytes_not_verified
+KILLED r2d_tail_bytes_not_verified
+KILLED r3_postcheck_removed
+KILLED r3b_restore_failure_exit_1
+KILLED r3c_rename_mismatch_exit_1
+KILLED r4_backup_dir_not_private
+SURVIVED r5_undo_backup_hash_unchecked
+SURVIVED r5b_undo_temp_hash_unchecked
+KILLED r6_only_sessionstart
+KILLED r7_undo_through_symlink
+KILLED r8_in_place_write
+KILLED r9_heading_substring
+KILLED r10_settings_local_ignored_events
+KILLED r10b_settings_local_disable_ignored
+KILLED r11_evidence_project_unbound
+KILLED r11c_evidence_ts_unbound
+KILLED r11d_evidence_file_age_unbound
+SURVIVED r11e_evidence_unanchored
+KILLED f3a_comment_hook_accepted
+KILLED f3b_disable_all_hooks_ignored
+KILLED f3c_hook_file_not_required
+KILLED f3d_unknown_form_is_full
+KILLED f3d2_unreadable_table_is_full
+KILLED f3e_fence_ignored
+KILLED f3f_empty_full_text_ok
+KILLED f3g_empty_constitution_claude_ok
+KILLED f4_bom_dropped
+KILLED f7_optin_thin_always_ok
+KILLED f8_unquoted_root
+KILLED f9_dot_slash_not_normalised
+KILLED f9b_trailing_space_not_normalised
+KILLED f9c_symlink_not_read_through
+KILLED f9d_pointer_not_recognised
+SURVIVED f10_pin_through_symlink
+KILLED f11_help_disabled
+KILLED f11b_undo_equal_not_noop
+SURVIVED s_setup_pin_any_dir
+KILLED s_setup_pin_without_text
+KILLED s_setup_check_block_off
+KILLED s_setup_pin_not_accepted
+KILLED u_update_check_off
+SURVIVED u_update_warn_dropped
+KILLED u_update_no_timeout
+KILLED h_hook_no_run_step_nochange
+SURVIVED h_hook_warning_dropped
+KILLED h_hook_no_timeout
+KILLED h_hook_stdin_attached
+RESULT: 48 killed, 7 survived, 0 bad
+--- rerun after tests were added for 3 survivors (f10, u_update_warn_dropped, h_hook_warning_dropped):
+SURVIVED f10_pin_through_symlink
+KILLED u_update_warn_dropped
+KILLED h_hook_warning_dropped
+RESULT: 2 killed, 1 survived, 0 bad
+KILLED f10_pin_through_symlink (after the message assertion was added)
+--- EQUIVALENT, removed from the table with the reason in tests/context/consumer_mutants_rows.py: r5, r5b (the two backup hash checks of undo cover each other), r11e (unanchored evidence regex, later anchored sub() leaves the line unequal to the root), s_setup_pin_any_dir (the grep that selects pointer lines only matches carriers/full)

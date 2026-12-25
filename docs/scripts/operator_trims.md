@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T18:47:22Z |
+| Last modified | 2026-12-25T21:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -29,7 +29,7 @@ Targets:
 
 | Target | What `apply` does | Opt-in |
 | --- | --- | --- |
-| User-scope `CLAUDE.md` (the file the `~/.claude*/CLAUDE.md` links point at) | Replaces the fenced anchor list under `## Anchor index` with a four-line pointer to canon. Every other line stays. | `--claude-md` |
+| User-scope `CLAUDE.md` (the file the `~/.claude*/CLAUDE.md` links point at) | Replaces ONLY the fenced anchor list under `## Anchor index` with a short pointer to canon; refuses unless the text between the heading and the fence is exactly the known intro (so a rule placed there is never deleted) and the heading is unique. Every other line stays. | `--claude-md --file PATH` (PATH must be one file the plan lists) |
 | Plugin enablement in per-alias `settings.json` | Flips `enabledPlugins.<name>` from true to false for the named plugins in the named aliases. Plugin files are never edited. | `--plugins --alias A ...` or `--all-aliases`, plus `--disable-plugin NAME@MARKETPLACE` |
 | Hook texts | Not possible: no setting reduces a hook's output text. `plan` reports command lengths; `apply --hooks` refuses. | none |
 
@@ -45,12 +45,12 @@ on purpose). Use of a plugin is not measured; the report says `UNCONFIRMED`.
 ```bash
 operator_trims.sh plan --project-root "$PWD"                  # read-only report
 operator_trims.sh plan --json --save /scratch/plan.json       # also keep the proposal
-operator_trims.sh apply --claude-md --expect-plan /scratch/plan.json
+operator_trims.sh apply --claude-md --file ~/.claude-shared/CLAUDE.md --expect-plan /scratch/plan.json
 operator_trims.sh apply --plugins --alias claude1 --disable-plugin some-plugin@marketplace
 operator_trims.sh list
 operator_trims.sh undo --backup 20261225T101500Z-1a2b3c4d
 ```
-`--expect-plan FILE` refuses when a file to be written is not in the saved plan or changed after it.
+`--expect-plan FILE` refuses when a file to be written is not in the saved plan or changed after it. Without it, `apply` prints a loud WARNING on stderr: the plan is then computed just now, so close running sessions first and prefer `--expect-plan` on the real HOME.
 Backups live in `$HELIX_TRIMS_BACKUP_ROOT` (default `$HOME/.helix-operator-trims`): directory mode 0700, files 0600,
 a manifest with sha256 of every before and after copy, and `manifest.sha256`.
 
@@ -69,13 +69,20 @@ exact undo command.
 ## Edge cases
 - `apply` refuses before the first write when any selected target is in doubt; it never trims part of a selection.
 - Writes go through a temp file in the target's directory, are verified (hash and mode), then renamed; links keep pointing
-  at the real file. A failure after the first write rolls the earlier writes back from the verified backup.
+  at the real file. ANY failure after the first write (refusal, OSError, interrupt, SIGTERM, SIGHUP) rolls every touched target back, per target, from the verified backup; the backup id and each target's final state (`original (not changed)`, `rolled back to original`, or `STILL CHANGED - restore with: undo --backup ID`) are always printed.
+- The backup manifest is written once, before the first target is touched, and never rewritten; "applied" is a separate marker file, so `undo` works after a completed apply.
+- A project that cannot be checked (`--project-root` missing or mistyped, a project file unreadable) keeps the plugin: fail closed. Both spellings of a plugin's tool prefix (`mcp__plugin_a-b_` and `mcp__plugin_a_b_`) count as naming it.
+- A selected settings file that is unreadable (including with `--all-aliases`) is a refusal naming the aliases, never skipped. A directory or file that is not writable is refused before the backup is made.
+- `plan --json` carries no hook matcher, event name or setting value, only a command byte count.
 - `undo` checks every backup hash first. A file that equals the applied version is restored; one that equals the original
   is left alone (a second undo is a no-op); anything else is refused with the first differing line, and nothing is written.
 - Settings are edited by replacing `true` with `false` for the one matching key, then re-parsed and compared with the
   intended object, so formatting and every other byte stay. A duplicate key or a key found twice is a refusal.
-- `OPERATOR_TRIMS_FAULT` (backup-corrupt, write-corrupt, write-fail-second) works only with `OPERATOR_TRIMS_TESTING=1`; the tests use it for the refusal paths.
+- `OPERATOR_TRIMS_FAULT` (backup-corrupt, write-corrupt, write-fail-second, oserror-mkstemp, interrupt-second, rollback-fail, touch-before-write) works only with `OPERATOR_TRIMS_TESTING=1`; the tests use it for the refusal paths.
 - The saved size of the `CLAUDE.md` trim is per session; the same file is loaded by every alias that links to it.
+
+## Known limits (not fixed in this change)
+- Hard links and ACLs on a target are not preserved or detected (review F10); fsync of the temp file and directory is not done, so power loss during apply is not covered (F14); a settings.json that a running session rewrites between plan and apply is only caught by the pre-rename hash check, not locked (F13).
 
 ## Internal behaviour
 `operator_trims.sh` is a thin wrapper that runs `operator_trims.py` (`OPERATOR_TRIMS_PY` selects another copy for mutation tests).

@@ -49,9 +49,17 @@ mut print-setting-value '"enabled_plugins": enabled,' '"enabled_plugins": enable
 mut miss-other-aliases-through-link 'g.setdefault(os.path.realpath(p), []).append(alias_of(c))' 'g.setdefault(p, []).append(alias_of(c))'
 mut undo-ignores-later-change 'elif h == t["sha256_after"]:' 'elif True:'
 mut skip-temp-verify 'if sha_bytes(read_bytes(tmp)) != sha_bytes(data) or stat.S_IMODE(os.stat(tmp).st_mode) != mode:' 'if False:'
-mut no-rollback-on-midway-failure '            atomic_write(ch["real"], ch["before"], ch["mode"])
-        raise Refuse("%s; %d earlier' '            pass
-        raise Refuse("%s; %d earlier'
+mut no-rollback-on-midway-failure '                atomic_write(ch["real"], ch["before"], ch["mode"])
+                state[i] = "rolled back to original"' '                state[i] = "rolled back to original"'
+mut intro-check-dropped 'if lines[h + 1:o] != KNOWN_INTRO:' 'if False:'
+mut project-check-impossible-allowed 'if surface[n]["named_by_project"] is None:' 'if False:'
+mut underscore-spelling-not-matched 're.compile(r"mcp__plugin_" + re.escape(base.replace("-", "_")) + r"_")]' 're.compile(r"(?!x)x")]'
+mut hyphen-spelling-not-matched 're.compile(r"mcp__plugin_" + re.escape(base) + r"_"),' 're.compile(r"(?!x)x"),'
+mut unreadable-settings-skipped 'raise Refuse("%d selected settings file(s) are unreadable' 'pass; ("%d selected settings file(s) are unreadable'
+mut unwritable-dir-not-checked 'if not os.access(d, os.W_OK) or not os.access(ch["real"], os.W_OK):' 'if False:'
+mut expect-before-unchecked 'if expect_before is not None and sha_bytes(read_bytes(path)) != expect_before:' 'if False:'
+mut sigterm-handler-dropped 'for s in (signal.SIGTERM, signal.SIGHUP):' 'for s in ():'
+mut rollback-overwrites-others-edit 'if cur is not None and sha_bytes(cur) != sha_bytes(ch["after"]) and sha_bytes(cur) != sha_bytes(ch["before"]):' 'if False:'
 mut plan-writes-backup-root 'claude = plan_claude_md(home)' 'claude = plan_claude_md(home); os.makedirs(backup_root(home), exist_ok=True)'
 mut backup-dir-world-readable '    os.chmod(bdir, 0o700)' '    os.chmod(bdir, 0o755)'
 mut backup-file-world-readable '    os.chmod(path, 0o600)' '    os.chmod(path, 0o644)'

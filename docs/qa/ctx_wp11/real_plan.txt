@@ -1,12 +1,13 @@
-# Read-only 'plan' against the operator's real files, 2026-12-25. Alias names omitted. Real files hashed before and after: identical (156 files); no backup directory created.
 operator_trims plan (read-only). Tokens are estimates: bytes/4.
 
-[claude-md] ~/.claude-shared/CLAUDE.md  aliases sharing it: (names omitted)
+[claude-md] ~/.claude-shared/CLAUDE.md  aliases sharing it: (list omitted from this evidence file)
   status: trimmable
+  apply this one with: apply --claude-md --file ~/.claude-shared/CLAUDE.md
   bytes 22900 -> 7448 (remove 15452, 272 lines); est tokens 5725 -> 1862 (save 3863 per session)
 
-[claude-md] ~/.claude/CLAUDE.md  aliases sharing it: (names omitted)
+[claude-md] ~/.claude/CLAUDE.md  aliases sharing it: (list omitted from this evidence file)
   status: trimmable
+  apply this one with: apply --claude-md --file ~/.claude/CLAUDE.md
   bytes 22890 -> 7438 (remove 15452, 272 lines); est tokens 5723 -> 1860 (save 3863 per session)
 
 [plugins] enabled plugin surface (usage evidence UNCONFIRMED for all)
