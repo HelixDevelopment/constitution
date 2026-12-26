@@ -49,7 +49,7 @@ grep -qvE '^[[:space:]]*(#|$)' "$LIST" || { echo "the list $LIST has no script: 
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/thintree.XXXXXX")" || exit 2
 . "$SRC/scripts/lib/safe_rm.sh" 2>/dev/null || true
-cleanup() { if type safe_rm_rf >/dev/null 2>&1; then safe_rm_rf "${W:?}"; else rm -rf -- "${W:?}"; fi; }
+cleanup() { chmod -R u+w "${W:?}" 2>/dev/null; if type safe_rm_rf >/dev/null 2>&1; then safe_rm_rf "${W:?}"; else rm -rf -- "${W:?}"; fi; }   # tests may leave read-only Go module caches under TMPDIR=$W
 trap cleanup EXIT
 sha="$(git -C "$SRC" rev-parse "$REV")" || exit 2
 for st in full thin; do
