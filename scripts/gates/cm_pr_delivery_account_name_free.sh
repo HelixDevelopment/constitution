@@ -449,6 +449,8 @@ while IFS= read -r -d '' rel; do
         *) cpath="$ROOT/$rel" ;;
     esac
     add_scan "$rel" "$cpath"; NFIXED=$((NFIXED + 1))
+    # a thin root file is a corpus file too (it is what an agent loads): scan it as well as the full text
+    case "$rel" in CLAUDE.md|AGENTS.md|QWEN.md|GEMINI.md) [ "$cpath" = "$ROOT/$rel" ] || add_scan "$rel (thin root)" "$ROOT/$rel" ;; esac
 done <"$FIXED"
 in_fixed() { local x; while IFS= read -r -d '' x; do [ "$x" = "$1" ] && return 0; done <"$FIXED"; return 1; }
 NCHANGED=0; NEXCL=0; NSQL=0; NIDX=0; NNAMES=0; EXCL_LIST=""; SQL_LIST=""
@@ -547,7 +549,8 @@ else
 fi
 for f in CLAUDE.md AGENTS.md QWEN.md GEMINI.md; do
     [ -f "$ROOT/$f" ] || { fail "structure: mirror $f missing"; continue; }
-    carrier_block "$ROOT/$f" "$N" >"$TMP/cb.txt"
+    cbody="$(carrier_body "$ROOT" "$f")" || { fail "structure: cannot resolve the full text of mirror $f"; continue; }
+    carrier_block "$cbody" "$N" >"$TMP/cb.txt"
     if [ ! -s "$TMP/cb.txt" ]; then fail "structure: mirror $f carries no §11.4.$N block"
     elif grep -n -E -- "$MENTION_RE" "$TMP/cb.txt" >"$TMP/m.txt"; then fail "structure: mirror $f §11.4.$N block carries an @-mention: $(head -n1 "$TMP/m.txt")"
     else pass "structure: mirror $f §11.4.$N block carries no @-mention"; fi

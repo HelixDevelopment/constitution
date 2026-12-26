@@ -213,7 +213,8 @@ lt_check "I-C golden-FALSE: .git/hooks -> a dir inside .git -> accepted (rc=$rc)
 # ============================================================================
 RC="$LT_SB/realc"; mkdir -p "$RC"; lt_git init -q "$RC"
 for p in scripts templates .claude-plugin plugins actions skills mcp Constitution.md CLAUDE.md AGENTS.md helix-deps.yaml; do
-    [ -e "$LAYOUT_SRC_ROOT/$p" ] && cp -a "$LAYOUT_SRC_ROOT/$p" "$RC/$p"
+    [ -e "$LAYOUT_SRC_ROOT/$p" ] || continue
+    case "$p" in CLAUDE.md|AGENTS.md) cp -a "$(carrier_body "$LAYOUT_SRC_ROOT" "$p")" "$RC/$p" ;; *) cp -a "$LAYOUT_SRC_ROOT/$p" "$RC/$p" ;; esac
 done
 find "$RC" -name __pycache__ -type d -prune -exec rm -r {} + 2>/dev/null
 lt_git -C "$RC" add -A >/dev/null; lt_git -C "$RC" commit -q -m v1; RV1="$(git -C "$RC" rev-parse HEAD)"

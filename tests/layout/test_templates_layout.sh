@@ -31,7 +31,9 @@ P="$LT_SB/tpl proj"; R="$P/submodules/constitution"
 mkdir -p "$R/scripts/gates" "$R/scripts/lib"
 cp "$LAYOUT_SRC_ROOT/scripts/gates/cm_canonical_root_clarity.sh" "$R/scripts/gates/"
 cp "$LAYOUT_SRC_ROOT/scripts/lib/constitution_layout.sh" "$R/scripts/lib/" 2>/dev/null
-for f in Constitution.md CLAUDE.md AGENTS.md; do cp "$LAYOUT_SRC_ROOT/$f" "$R/$f"; done
+for f in Constitution.md CLAUDE.md AGENTS.md; do
+    case "$f" in CLAUDE.md|AGENTS.md) cp "$(carrier_body "$LAYOUT_SRC_ROOT" "$f")" "$R/$f" ;; *) cp "$LAYOUT_SRC_ROOT/$f" "$R/$f" ;; esac
+done
 sed 's/<PROJECT NAME>/Layout Fixture/' "$CL" > "$P/CLAUDE.md"
 bash "$R/scripts/gates/cm_canonical_root_clarity.sh" --quiet >"$LT_SB/g.out" 2>&1; rc=$?
 lt_check "rendered CLAUDE template passes CM-CANONICAL-ROOT-CLARITY (standard layout, derived root) rc=$rc" test "$rc" -eq 0

@@ -20,7 +20,7 @@ S="$(mktemp -d "${TMPDIR:-/tmp}/cgtest.XXXXXX")" || { echo "mktemp failed"; exit
 trap 'rm -rf "${S:?}"' EXIT
 pass=0; fail=0
 ok()  { pass=$((pass+1)); echo "ok   $*"; }
-bad() { fail=$((fail+1)); echo "FAIL $*"; }
+bad() { fail=$((fail+1)); echo "FAIL $*"; if [ -n "${CG_FAILFAST:-}" ]; then echo "RESULT: $pass passed, $fail failed (stopped at the first failure: CG_FAILFAST)"; exit 1; fi; }
 check() { local d="$1"; shift; if "$@"; then ok "$d"; else bad "$d"; fi; }
 
 mk() { # mk DIR: a scratch tree with everything the generator reads
@@ -88,7 +88,7 @@ run "$T" --form core --carrier all --write >/dev/null
 for n in CLAUDE AGENTS GEMINI QWEN; do printf '\nCHANGED-IN-FULL-TEXT-%s\n' "$n" >> "$T/carriers/full/$n.full.md"; done
 sed -i 's/^### §11\.4\.9 — Batch/CHANGED-IN-CANON\n\n&/' "$T/Constitution.md"
 python3 -I "$T/scripts/context/build_layers.py" --write --source "$T/Constitution.md" --out "$T/progressive" --config "$T/config/context" >/dev/null 2>&1
-run "$T" --form core --carrier all --write >/dev/null; check "C7 regenerate the thin form after a canon change (exit 0)" test $? -eq 0
+run "$T" --form core --carrier all --write --accept-full-change >/dev/null; check "C7 regenerate the thin form after a canon change (exit 0)" test $? -eq 0
 run "$T" --form full --carrier all --write >/dev/null
 check "C7b the rolled-back carriers hold the changed text, not the old one" bash -c 'for n in CLAUDE AGENTS GEMINI QWEN; do grep -q "CHANGED-IN-FULL-TEXT-$n" "$1/$n.md" || exit 1; done' _ "$T"
 check "C7c the stale layers are refused (canon changed, layers not regenerated)" bash -c '
@@ -116,6 +116,17 @@ snap "$T" > "$S/p0.snap"
 run "$T" --form cards --carrier all --write --skip-layer-check >/dev/null 2>&1; check "C10 partly full carriers are refused (exit 1)" test $? -eq 1
 snap "$T" > "$S/p1.snap"; check "C10b the refusal changed nothing" cmp -s "$S/p0.snap" "$S/p1.snap"
 
+# C10c a CONSISTENT partly-full tree (QWEN really thin, the other three full) is refused by the lockstep rule itself
+rm -rf "${T:?}"; mk "$T"
+run "$T" --form core --carrier all --emit "$S/pf" --skip-layer-check >/dev/null 2>&1
+rm -f "$T/carriers/full/QWEN.full.md"; cp "$T/QWEN.md" "$T/carriers/full/QWEN.full.md"; cp "$S/pf/QWEN.md" "$T/QWEN.md"
+sed -i 's/^\(QWEN\.md\t\)full\t[^\t]*/\1core\tcarriers\/full\/QWEN.full.md/' "$T/config/carrier_forms.tsv"
+snap "$T" > "$S/pf0.snap"
+run "$T" --form cards --carrier all --write --skip-layer-check >"$S/pf.out" 2>&1; rc=$?
+check "C10c a consistent partly-full tree is refused (exit 1)" test $rc -eq 1
+check "C10d ... by the lockstep rule" grep -q 'partly full' "$S/pf.out"
+snap "$T" > "$S/pf1.snap"; check "C10e ... and nothing changed" cmp -s "$S/pf0.snap" "$S/pf1.snap"
+
 # C12 a failing post-check undoes the whole write
 rm -rf "${T:?}"; mk "$T"; snap "$T" > "$S/q0.snap"
 printf '#!/usr/bin/env bash\nexit 1\n' > "$T/scripts/gates/lib/carrier_body.sh"
@@ -129,7 +140,11 @@ o="$("$T/scripts/context/context_mode.sh" status --root "$T")"; check "C11 statu
 "$T/scripts/context/context_mode.sh" dual --root "$T" >/dev/null 2>&1; check "C11c dual without a router is refused (exit 3)" test $? -eq 3
 HELIX_CONSTITUTION_MODE=bogus "$T/scripts/context/context_mode.sh" status --root "$T" >/dev/null 2>&1; check "C11d an unknown HELIX_CONSTITUTION_MODE is an error (exit 2)" test $? -eq 2
 "$T/scripts/context/context_mode.sh" monolith --root "$T" >/dev/null; check "C11e monolith with full carriers writes the status line only" bash -c 'printf "HELIX-CTX MONOLITH\n" | cmp -s - "$1/.claude/rules/helix-monolith.md"' _ "$T"
-touch "$T/scripts/context/router.py"
+: > "$T/scripts/context/router.py"
+"$T/scripts/context/context_mode.sh" progressive --root "$T" >/dev/null 2>&1; check "C11e2 an EMPTY router.py does not satisfy the router precondition (exit 3)" test $? -eq 3
+printf 'def main(:\n' > "$T/scripts/context/router.py"
+"$T/scripts/context/context_mode.sh" dual --root "$T" >/dev/null 2>&1; check "C11e3 a router.py that does not parse does not satisfy it (exit 3)" test $? -eq 3
+printf 'print(1)\n' > "$T/scripts/context/router.py"
 "$T/scripts/context/context_mode.sh" progressive --root "$T" >/dev/null 2>&1; check "C11f progressive with full carriers is refused (exit 1)" test $? -eq 1
 run "$T" --form cards --carrier all --write >/dev/null
 "$T/scripts/context/context_mode.sh" progressive --root "$T" >/dev/null; check "C11g progressive with thin carriers and a router is recorded" test $? -eq 0
@@ -138,5 +153,183 @@ check "C11h the progressive record removed the monolith rules file" test ! -e "$
 check "C11i monolith with thin carriers imports the full text" grep -q '^@../../carriers/full/CLAUDE.full.md$' "$T/.claude/rules/helix-monolith.md"
 check "C11j status after progressive/monolith reports the recorded mode" bash -c '"$1/scripts/context/context_mode.sh" status --root "$1" | grep -q "^mode=monolith"' _ "$T"
 
+# ---- review round 2 (F1..F11): data safety, content, interrupts, refusals ----
+# the layers were proven current above (C4, C7c); the checks below are about the carriers, so skip the 1 s layer check
+run() { python3 -I "$CG" --root "$1" "${@:2}" --skip-layer-check; }
+fresh() { rm -rf "${T:?}"; mk "$T"; snap "$T" > "$S/o.snap"; }
+fsha() { ( cd "$1" && sha256sum CLAUDE.md AGENTS.md GEMINI.md QWEN.md | awk '{print $1}' | tr '\n' ' ' ); }
+ORIGSHA="$(fsha "$REAL")"
+fullsha() { ( cd "$1" && for n in CLAUDE AGENTS GEMINI QWEN; do sha256sum "carriers/full/$n.full.md" | awk '{print $1}'; done | tr '\n' ' ' ); }
+
+# C13 the thin text really carries the layers: core.md, index.md and cards.json verbatim, in order; all four equal but for their name
+fresh; run "$T" --form cards --carrier all --emit "$S/x13" >/dev/null
+check "C13 the cards form holds core.md, then index.md, then cards.json verbatim" python3 -I - "$S/x13/CLAUDE.md" "$T/progressive" <<'PY'
+import sys
+t=open(sys.argv[1],encoding="utf-8").read(); d=sys.argv[2]
+core=open(d+"/core.md",encoding="utf-8").read().rstrip("\n"); idx=open(d+"/index.md",encoding="utf-8").read().rstrip("\n"); cards=open(d+"/cards.json",encoding="utf-8").read().rstrip("\n")
+a=t.find(core); b=t.find(idx); c=t.find(cards)
+sys.exit(0 if 0<=a<b<c and "<!--" not in t[b-5:b] and len(cards)>1000 else 1)
+PY
+check "C13b the core form holds core.md and index.md verbatim and no cards" python3 -I - "$S/c1/CLAUDE.md" "$T/progressive" <<'PY'
+import sys
+t=open(sys.argv[1],encoding="utf-8").read(); d=sys.argv[2]
+core=open(d+"/core.md",encoding="utf-8").read().rstrip("\n"); idx=open(d+"/index.md",encoding="utf-8").read().rstrip("\n"); cards=open(d+"/cards.json",encoding="utf-8").read().rstrip("\n")
+sys.exit(0 if core in t and idx in t and cards[:200] not in t else 1)
+PY
+for n in AGENTS GEMINI QWEN; do check "C14 the thin $n.md (cards form) equals the thin CLAUDE.md but for the carrier names" bash -c 'diff <(sed -E "s/CLAUDE|AGENTS|GEMINI|QWEN/X/g" "$1/CLAUDE.md") <(sed -E "s/CLAUDE|AGENTS|GEMINI|QWEN/X/g" "$1/$2.md") >/dev/null' _ "$S/x13" "$n"; done
+for n in CLAUDE AGENTS GEMINI QWEN; do check "C14c the thin $n.md points at its own full text carriers/full/$n.full.md" grep -qF "carriers/full/$n.full.md" "$S/x13/$n.md"; done
+check "C14d ... and at no other carrier's full text" bash -c '! grep -F "carriers/full/" "$1/AGENTS.md" | grep -v AGENTS | grep -q .' _ "$S/x13"
+check "C14b the index is not inside a comment: no line of the thin text opens an HTML comment" bash -c '! grep -q "<!--" "$1"' _ "$S/x13/CLAUDE.md"
+
+# C15 file modes survive a flip and a roll back
+fresh; chmod 640 "$T/CLAUDE.md"; chmod 600 "$T/QWEN.md"
+run "$T" --form core --carrier all --write >/dev/null
+check "C15 root modes are kept by the flip (640, 600)" test "$(stat -c %a "$T/CLAUDE.md")$(stat -c %a "$T/QWEN.md")" = "640600"
+check "C15b the full-text files keep the modes of the old root files" test "$(stat -c %a "$T/carriers/full/CLAUDE.full.md")$(stat -c %a "$T/carriers/full/QWEN.full.md")" = "640600"
+run "$T" --form full --carrier all --write >/dev/null
+check "C15c modes survive the roll back" test "$(stat -c %a "$T/CLAUDE.md")$(stat -c %a "$T/QWEN.md")" = "640600"
+
+# C16 --check looks at content: a hand-edited thin root is drift; the cards limit is enforced
+fresh; run "$T" --form cards --carrier all --write >/dev/null
+printf 'x\n' >> "$T/GEMINI.md"; run "$T" --form cards --carrier all --check >/dev/null 2>&1; check "C16 a hand-edited thin root is drift (exit 1)" test $? -eq 1
+fresh; python3 - "$T/config/context/layer_limits.json" <<'PY'
+import json,sys
+p=sys.argv[1]; d=json.load(open(p)); d["cards_form_limit_bytes"]=100; json.dump(d,open(p,"w"))
+PY
+run "$T" --form cards --carrier all --write --skip-layer-check >/dev/null 2>&1; check "C16b a cards form over its limit is refused (exit 1)" test $? -eq 1
+snap "$T" > "$S/n.snap"; check "C16c the refusal changed nothing" cmp -s "$S/o.snap" "$S/n.snap"
+
+# C17 an extra row in the declaration is an error and changes nothing
+fresh; printf 'FOO.md\tfull\tcarriers/full/FOO.full.md\n' >> "$T/config/carrier_forms.tsv"; snap "$T" > "$S/o.snap"
+run "$T" --form core --carrier all --write >/dev/null 2>&1; check "C17 a row for a non-carrier is an error (exit 2)" test $? -eq 2
+snap "$T" > "$S/n.snap"; check "C17b nothing changed" cmp -s "$S/o.snap" "$S/n.snap"
+
+# C18 a failure at every step restores every byte, link and the declaration; no temp file, no journal is left
+fresh; HELIX_CARRIER_GENERATE_FAIL_AFTER_FULL=1 run "$T" --form cards --carrier all --write >/dev/null 2>&1; rc=$?
+check "C18 failure after the four full texts, before any root (exit 2)" test $rc -eq 2
+snap "$T" > "$S/n.snap"; check "C18b every byte, link and the declaration are as before" cmp -s "$S/o.snap" "$S/n.snap"
+check "C18c no temp file and no journal remain" bash -c '[ -z "$(find "$1" \( -name ".*.cg-*" -o -name helix-carrier-journal \) 2>/dev/null)" ]' _ "$T"
+for k in 1 2 3; do fresh; HELIX_CARRIER_GENERATE_FAIL_AFTER=$k run "$T" --form core --carrier all --write >/dev/null 2>&1; rc=$?
+  snap "$T" > "$S/n.snap"; check "C18d failure after $k root carrier(s): exit 2 and state restored" bash -c '[ "$1" -eq 2 ] && cmp -s "$2" "$3"' _ $rc "$S/o.snap" "$S/n.snap"; done
+fresh; run "$T" --form cards --carrier all --write >/dev/null; snap "$T" > "$S/o.snap"
+HELIX_CARRIER_GENERATE_FAIL_AFTER=2 run "$T" --form full --carrier all --write >/dev/null 2>&1; rc=$?
+snap "$T" > "$S/n.snap"; check "C18e a failing roll back to full is itself undone (exit 2, state as before)" bash -c '[ "$1" -eq 2 ] && cmp -s "$2" "$3"' _ $rc "$S/o.snap" "$S/n.snap"
+
+# C19 SIGKILL after 2 of 4 root carriers: the journal exists, nothing reads a thin root as full text, the next run recovers
+fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1; rc=$?
+check "C19 the killed run died by SIGKILL (137)" test $rc -eq 137
+check "C19b the journal is on disk and the declaration still says full" bash -c '[ -f "$1/.git/helix-carrier-journal/journal.json" ] && awk -F"\t" "\$0!~/^#/ && \$2==\"full\"" "$1/config/carrier_forms.tsv" | wc -l | grep -qx 4' _ "$T"
+check "C19c two roots are thin and two are still full text" test "$(grep -l '^> Generated thin carrier' "$T"/CLAUDE.md "$T"/AGENTS.md "$T"/GEMINI.md "$T"/QWEN.md | wc -l)" -eq 2
+check "C19k at the moment of the kill the full text of every carrier is on disk outside the journal (root or a real full-text file)" python3 -I - "$T" "$REAL" <<'PY'
+import hashlib,os,sys
+t,r=sys.argv[1:3]
+def h(p): return hashlib.sha256(open(p,"rb").read()).hexdigest()
+bad=[]
+for n in ("CLAUDE","AGENTS","GEMINI","QWEN"):
+    want=h(r+"/%s.md"%n); rp=t+"/%s.md"%n; fp=t+"/carriers/full/%s.full.md"%n
+    ok=(h(rp)==want) or (os.path.isfile(fp) and not os.path.islink(fp) and h(fp)==want)
+    if not ok: bad.append(n)
+sys.exit(1 if bad else 0)
+PY
+run "$T" --form full --carrier all --check >/dev/null 2>&1; check "C19d --check refuses to report the half-done tree as in form (exit 2)" test $? -eq 2
+run "$T" --form full --carrier all --write >/dev/null 2>&1; check "C19e --form full --write recovers (exit 0)" test $? -eq 0
+check "C19f the four root carriers are the original full text again" test "$(fsha "$T")" = "$ORIGSHA"
+check "C19g every state is as before the killed run, and no journal remains" bash -c 'cmp -s "$1" <(cd "$2" && sha256sum CLAUDE.md AGENTS.md GEMINI.md QWEN.md config/carrier_forms.tsv; for n in CLAUDE AGENTS GEMINI QWEN; do printf "%s %s\n" "$n" "$(readlink carriers/full/$n.full.md || echo FILE)"; done) && [ ! -e "$2/.git/helix-carrier-journal" ]' _ "$S/o.snap" "$T"
+fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
+run "$T" --form cards --carrier all --write >/dev/null 2>&1; check "C19h a later --write of ANOTHER form recovers first and then completes (exit 0)" test $? -eq 0
+check "C19i the full texts are intact after recovery + flip" test "$(fullsha "$T")" = "$ORIGSHA"
+check "C19j the form is cards for all four" test "$(awk -F'\t' '$0!~/^#/ && $2=="cards"' "$T/config/carrier_forms.tsv" | wc -l)" -eq 4
+
+# C20 SIGTERM and SIGINT while writing: undone, exit 2, nothing left
+for sg in TERM INT; do fresh; rm -f "$S/pause"
+  HELIX_CARRIER_GENERATE_PAUSE_FILE="$S/pause" python3 -I "$CG" --root "$T" --form core --carrier all --write >/dev/null 2>&1 &
+  pid=$!; for _ in $(seq 1 100); do [ -e "$S/pause" ] && break; sleep 0.1; done
+  [ -e "$S/pause" ] || { bad "C20 $sg: the run never reached the pause point"; kill -9 "$pid" 2>/dev/null; continue; }
+  kill -"$sg" "$pid"; wait "$pid"; rc=$?
+  snap "$T" > "$S/n.snap"; check "C20 SIG$sg during the write: exit 2 and every byte, link, declaration restored" bash -c '[ "$1" -eq 2 ] && cmp -s "$2" "$3" && [ ! -e "$4/.git/helix-carrier-journal" ]' _ $rc "$S/o.snap" "$S/n.snap" "$T"
+done
+
+# C21 a thin root declared `full` is never taken as full text (the journal is gone, the declaration was left full)
+fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
+rm -f "$T"/.git/helix-carrier-journal/*; rmdir "$T/.git/helix-carrier-journal"; snap "$T" > "$S/d.snap"; before="$(fullsha "$T")"
+for f in full core cards; do run "$T" --form $f --carrier all --write >/dev/null 2>&1; rc=$?; snap "$T" > "$S/d2.snap"
+  check "C21 --form $f --write on a thin-root-declared-full tree is refused (exit 1) and changes nothing" bash -c '[ "$1" -eq 1 ] && cmp -s "$2" "$3"' _ $rc "$S/d.snap" "$S/d2.snap"; done
+check "C21b the full-text files are untouched" test "$(fullsha "$T")" = "$before"
+
+# C22 --emit refuses the repository, its carriers and links; --check/--write/--emit are exclusive
+fresh
+run "$T" --form core --carrier all --emit "$T" >/dev/null 2>&1; check "C22 --emit into the repository root is refused (exit 1)" test $? -eq 1
+ln -s "$T" "$S/lnk"; run "$T" --form core --carrier all --emit "$S/lnk" >/dev/null 2>&1; check "C22b --emit into a symlink that resolves to the root is refused (exit 1)" test $? -eq 1
+run "$T" --form core --carrier all --emit "$T/carriers/full" >/dev/null 2>&1; check "C22c --emit into carriers/full is refused (exit 1)" test $? -eq 1
+mkdir "$S/ed"; ln -s "$T/CLAUDE.md" "$S/ed/CLAUDE.md"; run "$T" --form core --carrier all --emit "$S/ed" >/dev/null 2>&1; check "C22d --emit through a symlink named like a carrier is refused (exit 1)" test $? -eq 1
+snap "$T" > "$S/n.snap"; check "C22e none of this changed the tree" cmp -s "$S/o.snap" "$S/n.snap"
+check "C22f the target of the planted symlink is unchanged" test "$(sha256sum < "$T/CLAUDE.md")" = "$(sha256sum < "$REAL/CLAUDE.md")"
+run "$T" --form core --carrier all --check --write >/dev/null 2>&1; check "C22g --check --write is a usage error (64)" test $? -eq 64
+run "$T" --form core --carrier all --emit "$S/q" --write >/dev/null 2>&1; check "C22h --emit D --write is a usage error (64)" test $? -eq 64
+check "C22i ... and wrote nothing" bash -c '[ ! -e "$1/q" ]' _ "$S"
+run "$T" --form core --form cards --carrier all --write >/dev/null 2>&1; check "C22j a repeated --form is a usage error (64)" test $? -eq 64
+
+mkdir "$S/ed2"; printf 'victim\n' > "$S/v2"; ln -s "$S/v2" "$S/ed2/CLAUDE.md"; run "$T" --form core --carrier all --emit "$S/ed2" >/dev/null 2>&1
+check "C22k --emit through a planted symlink to an unrelated file is refused and writes nothing through it" bash -c '[ "$1" -eq 1 ] && [ "$(cat "$2")" = victim ]' _ $? "$S/v2"
+
+# C27 a damaged journal copy is never used (its sha256 is verified first) and is never deleted
+fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
+printf 'x' >> "$T/.git/helix-carrier-journal/CLAUDE.md.root"; snap "$T" > "$S/d.snap"
+run "$T" --form full --carrier all --write >/dev/null 2>&1; rc=$?; snap "$T" > "$S/d2.snap"
+check "C27 a journal copy that fails its sha256 is refused (exit 2), the tree is left as it was" bash -c '[ "$1" -eq 2 ] && cmp -s "$2" "$3"' _ $rc "$S/d.snap" "$S/d2.snap"
+check "C27b the journal is kept" test -f "$T/.git/helix-carrier-journal/journal.json"
+
+# C28 a thin root with the declaration and the links still saying `full` is not taken as the full text
+fresh; run "$T" --form core --carrier all --emit "$S/x28" >/dev/null; cp "$S/x28/CLAUDE.md" "$T/CLAUDE.md"; snap "$T" > "$S/d.snap"
+run "$T" --form core --carrier all --write >/dev/null 2>&1; rc=$?; snap "$T" > "$S/d2.snap"
+check "C28 a thin CLAUDE.md under a full declaration (links intact) is refused (exit 1), nothing changes" bash -c '[ "$1" -eq 1 ] && cmp -s "$2" "$3"' _ $rc "$S/d.snap" "$S/d2.snap"
+
+# C23 --check compares with the recorded sha256: an emptied, thin or edited full text fails; --accept-full-change accepts a deliberate edit
+fresh; run "$T" --form cards --carrier all --write >/dev/null
+: > "$T/carriers/full/CLAUDE.full.md"; run "$T" --form cards --carrier all --check >/dev/null 2>&1; check "C23 an emptied full text fails --check (exit 1)" test $? -eq 1
+run "$T" --form full --carrier all --write >/dev/null 2>&1; check "C23b ... and a roll back to full refuses to take it (exit 1)" test $? -eq 1
+check "C23c the thin root was not replaced by the empty file" bash -c 'grep -q "^> Generated thin carrier" "$1/CLAUDE.md"' _ "$T"
+cp "$T/CLAUDE.md" "$T/carriers/full/CLAUDE.full.md"; run "$T" --form full --carrier all --write >/dev/null 2>&1; check "C23d a thin file in place of the full text is refused (exit 1)" test $? -eq 1
+fresh; run "$T" --form cards --carrier all --write >/dev/null
+printf '\nedited\n' >> "$T/carriers/full/CLAUDE.full.md"
+run "$T" --form cards --carrier all --check >/dev/null 2>&1; check "C23e an edited full text differs from the recorded sha256 (--check exit 1)" test $? -eq 1
+run "$T" --form cards --carrier all --check --accept-full-change >/dev/null 2>&1; check "C23f --accept-full-change accepts a deliberate edit (exit 0)" test $? -eq 0
+fresh; run "$T" --form full --carrier all --check >/dev/null 2>&1; run "$T" --form cards --carrier all --write >/dev/null; run "$T" --form full --carrier all --write >/dev/null
+printf '\nedited\n' >> "$T/CLAUDE.md"; run "$T" --form full --carrier all --check >/dev/null 2>&1; check "C23g form full: a root that differs from the recorded sha256 fails --check (exit 1)" test $? -eq 1
+
+# C24 planted symlink at a root carrier: refused, the target is untouched
+fresh; printf 'victim\n' > "$S/victim"; rm "$T/QWEN.md"; ln -s "$S/victim" "$T/QWEN.md"
+run "$T" --form core --carrier all --write >/dev/null 2>&1; check "C24 a symlinked root carrier is refused (exit 1)" test $? -eq 1
+check "C24b the symlink target is unchanged" test "$(cat "$S/victim")" = victim
+check "C24c the other carriers are unchanged" test "$(fsha "$T" | cut -d' ' -f1-3)" = "$(echo "$ORIGSHA" | cut -d' ' -f1-3)"
+
+# C25 a second run is refused while the first holds the lock; errors are clean (no traceback)
+fresh; python3 -I - "$T/.git/helix-carrier-generate.lock" "$S/held" <<'PY' &
+import fcntl, os, sys, time
+fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600); fcntl.flock(fd, fcntl.LOCK_EX)
+open(sys.argv[2], "w").write("1"); time.sleep(8)
+PY
+lp=$!; for _ in $(seq 1 50); do [ -e "$S/held" ] && break; sleep 0.1; done
+run "$T" --form core --carrier all --write >/dev/null 2>&1; check "C25 a concurrent --write is refused with exit 75" test $? -eq 75
+kill "$lp" 2>/dev/null; wait "$lp" 2>/dev/null
+fresh; printf '{broken' > "$T/config/context/layer_limits.json"
+run "$T" --form core --carrier all --write --skip-layer-check >"$S/e.out" 2>"$S/e.err"; rc=$?
+check "C25b a damaged layer_limits.json is a clean error (exit 2, no traceback)" bash -c '[ "$1" -eq 2 ] && ! grep -q Traceback "$2"' _ $rc "$S/e.err"
+run "$T" --form core --carrier all --emit "$T/CLAUDE.md/sub" --skip-layer-check >/dev/null 2>"$S/e.err"; rc=$?
+check "C25c an unwritable --emit directory is a clean error (exit 2, no traceback)" bash -c '[ "$1" -eq 2 ] && ! grep -q Traceback "$2"' _ $rc "$S/e.err"
+fresh; run "$T" --form cards --carrier all --write >/dev/null; rm "$T/config/context/layer_limits.json"
+run "$T" --form full --carrier all --write >/dev/null 2>&1; check "C25d a roll back to full does not need layer_limits.json (exit 0)" test $? -eq 0
+check "C25e ... and restores the original text" test "$(fsha "$T")" = "$ORIGSHA"
+
+# C26 context_mode.sh: stale record, operator-owned rules file, symlinks
+fresh; printf 'print(1)\n' > "$T/scripts/context/router.py"; run "$T" --form cards --carrier all --write >/dev/null
+"$T/scripts/context/context_mode.sh" progressive --root "$T" >/dev/null; rm "$T/scripts/context/router.py"
+o="$("$T/scripts/context/context_mode.sh" status --root "$T")"; check "C26 status flags a recorded mode whose router is gone as STALE" bash -c 'grep -q "STALE" <<<"$1"' _ "$o"
+fresh; mkdir -p "$T/.claude/rules"; printf 'operator text\n' > "$T/.claude/rules/helix-monolith.md"
+"$T/scripts/context/context_mode.sh" monolith --root "$T" >/dev/null 2>&1; check "C26b an operator-owned helix-monolith.md is not overwritten (exit 1)" test $? -eq 1
+check "C26c ... and is unchanged" test "$(cat "$T/.claude/rules/helix-monolith.md")" = "operator text"
+fresh; mkdir -p "$S/elsewhere/rules"; ln -s "$S/elsewhere" "$T/.claude"
+"$T/scripts/context/context_mode.sh" monolith --root "$T" >/dev/null 2>&1; check "C26d a symlinked .claude is refused (exit 1)" test $? -eq 1
+check "C26e ... and nothing was written through it" test -z "$(ls -A "$S/elsewhere/rules")"
 echo "RESULT: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

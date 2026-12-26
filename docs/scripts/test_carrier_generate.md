@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-26 |
 | Last modified | 2026-12-26T00:00:00Z |
 | Status | active |
@@ -19,7 +19,7 @@
 
 ## Overview
 
-The test builds scratch trees and checks: determinism, thin text properties (the `head -n 8` Helix-constitution regex of `scripts/setup.sh`, no pointer heading), lockstep refusal, flip and byte-exact rollback including symlinks, equal sorted multiset of anchor-body lines, a canon change surviving a flip and rollback, stale-layer refusal, injected-failure rollback, size limit, failing post-check undone, and `context_mode.sh`. The mutation test runs the same suite against deliberately broken copies of the generator and requires each to fail (no rollback, declaration not updated, a timestamp in the output, lockstep or limit removed, full text not kept, post-check or layer check removed, partly-full allowed, link not restored).
+The test builds scratch trees and checks: determinism, thin text properties, lockstep refusal, flip and byte-exact rollback including symlinks, a canon change surviving a flip, stale-layer refusal, injected-failure rollback (after N roots, after the full texts), SIGKILL recovery from the journal, SIGTERM and SIGINT rollback, refusal of a thin root declared full, `--emit` refusals (repository root, carriers, symbolic links), exactly-one-mode usage errors, `--check --form full` against the recorded sha256 (an emptied or thin full text fails), symlinked roots, the lock and clean errors, a damaged journal, and `context_mode.sh` (empty or unparseable router, stale record, operator-owned monolith file). The mutation test runs the same suite with `CG_FAILFAST=1` against 29 deliberately broken copies of the generator (M01 to M30 without M16, an equivalent mutant removed: root written before the full text, index dropped, QWEN body differing, core truncated, rollback without sha verification, recorded sha not compared, symlink target followed, and so on) and requires each to fail; an unmutated control must pass first.
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@ The test builds scratch trees and checks: determinism, thin text properties (the
 
 ```bash
 bash tests/context/test_carrier_generate.sh
-bash tests/context/test_carrier_generate_mutation.sh   # about nine minutes
+bash tests/context/test_carrier_generate_mutation.sh   # about one hour (29 mutants)
 ```
 
 ## Exit codes

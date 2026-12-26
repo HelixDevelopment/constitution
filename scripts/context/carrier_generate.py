@@ -11,20 +11,47 @@ Purpose
       cards  as core, plus every L2 card (progressive/cards.json, verbatim)
     This tool derives the thin text as a pure function of progressive/core.md, progressive/index.md and
     progressive/cards.json (themselves generated from Constitution.md by build_layers.py), and moves a
-    checkout between forms ATOMICALLY across the carriers. This pull request ships the tool only: no
-    committed carrier is switched (the flip is WP9). Run it on a scratch clone to see the thin form.
+    checkout between forms across the four carriers with a journal, so an interrupted run never loses the
+    full text. This pull request ships the tool only: no committed carrier is switched (the flip is WP9).
+    Run it on a scratch clone to see the thin form.
 
 Usage
-    carrier_generate.py --form full|core|cards --carrier NAME|all  --write | --check | --emit DIR
-                        [--root DIR] [--skip-layer-check]
-      --check    exit 0 when the root files and config/carrier_forms.tsv already are in the target form
-                 (for `full`: each root file equals its full text); 1 on drift; nothing is written
-      --emit DIR print nothing, write the thin text of the target form to DIR/<NAME> (form core|cards only);
-                 the checkout is not touched
-      --write    switch the selected carriers to the target form and update carrier_forms.tsv, as one unit:
-                 every new file is staged first, then renamed in; any failure restores every carrier and the
-                 declaration to the bytes they had. `full` restores the root file from carriers/full.
+    carrier_generate.py --form full|core|cards --carrier NAME|all  (--write | --check | --emit DIR)
+                        [--root DIR] [--skip-layer-check] [--accept-full-change]
+    Exactly one of --write, --check, --emit; each option at most once; anything else is a usage error (64).
+      --check    exit 0 when the root files and config/carrier_forms.tsv already are in the target form;
+                 1 on drift; nothing is written. It also fails when a full text is empty, looks like a
+                 generated thin file, is not a regular file (thin forms) or is not the link back to the root
+                 (form full), and when a full text differs from the sha256 recorded by the last write
+                 (unless --accept-full-change).
+      --emit DIR write the thin text of the target form (core|cards) to DIR/<NAME>. DIR must not be, or
+                 resolve to, the repository root, and a target that is a symbolic link or resolves to a
+                 carrier or full-text file is refused. The checkout is not touched.
+      --write    switch the selected carriers to the target form, update carrier_forms.tsv and record the
+                 sha256 of each full text. See "Data safety".
+      --accept-full-change  accept that a full text differs from the recorded sha256 (a deliberate edit).
     NAME is a carrier file name (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md) or `all`.
+
+Data safety (--write)
+    1. Preconditions, all read-only: the declared form agrees with the files (a root file declared `full`
+       that looks like a generated thin file is refused: a thin root is never taken as full text), every full
+       text is non-empty, not a generated thin file and equal to its recorded sha256, enough free space.
+    2. A JOURNAL is written under the git directory (helix-carrier-journal/): a byte copy of every root
+       carrier, every real full-text file and the declaration, and journal.json with the sha256 and size of
+       each. Copies are read back and verified before anything changes.
+    3. Order of changes: the four full-text files are created (or verified) FIRST, read back and compared
+       with the journal; only then the root carriers; then the declaration; then the post-check
+       (scripts/gates/lib/carrier_body.sh --check) and a read-back of every file. At every point the full
+       text exists in the root file, in the full-text file, and in the journal copy.
+    4. Any failure, including SIGINT, SIGTERM and SIGHUP, rolls everything back from the journal, verifying
+       the sha256 of every copy before it is used and of every file after it is restored. A rollback that
+       cannot finish (for example no space) leaves the journal in place and says so.
+    5. A run killed without a chance to clean up (SIGKILL, power loss) leaves the journal; the NEXT run (any
+       mode) finds it: --write rolls back to the state recorded in it first and then continues; --check and
+       --emit report it (exit 2 for --check). A journal that cannot be verified is never used and is never
+       deleted.
+    Temporary files are created exclusively (O_EXCL, random names) next to their target, never through a
+    symbolic link. A lock file (flock) refuses concurrent runs (exit 75).
 
 Rules (§11.4.157 as amended by WP5a)
     - A move that takes a carrier away from `full`, or back to it, must cover all four carriers (--carrier all).
@@ -32,25 +59,41 @@ Rules (§11.4.157 as amended by WP5a)
     - Unless --skip-layer-check, build_layers.py --check must pass first: a stale layer set would make a
       stale thin carrier.
     - The thin text holds no date, revision, session id or host path; running twice gives the same bytes.
-    - Thin text size must fit config/context/layer_limits.json (core_form_limit_bytes / cards_form_limit_bytes).
-    - After a write, scripts/gates/lib/carrier_body.sh --check must pass, else the whole write is undone.
+    - Thin text size must fit config/context/layer_limits.json (core_form_limit_bytes / cards_form_limit_bytes);
+      a move to `full` does not read that file.
 
 Exit codes
-    0 done / in the target form   1 --check drift, or a refused move (lockstep, size limit, post-check)
-    2 an unreadable or inconsistent input, or a write that failed and was undone   64 usage
+    0 done / in the target form   1 --check drift, or a refused move (lockstep, size limit, free space,
+    a precondition of Data safety 1)   2 an unreadable or inconsistent input, an interrupted-run journal found
+    by --check, or a write that failed and was undone   64 usage   75 another run holds the lock
 
-Env (test hook, never set in production): HELIX_CARRIER_GENERATE_FAIL_AFTER=N fails the write after N
-    carriers were switched, to prove the rollback.
-Side effects: --write rewrites the four root carriers, carriers/full/*.full.md and config/carrier_forms.tsv.
+Env (test hooks, never set in production): HELIX_CARRIER_GENERATE_FAIL_AFTER=N fails after N root carriers
+    were written; HELIX_CARRIER_GENERATE_FAIL_AFTER_FULL=1 fails after the four full texts were written, before
+    any root carrier; HELIX_CARRIER_GENERATE_KILL_AFTER=N sends SIGKILL to itself after N root carriers;
+    HELIX_CARRIER_GENERATE_PAUSE_FILE=PATH creates PATH after the first root carrier and waits up to 30 s.
+    HELIX_CARRIER_GENERATE_DEBUG=1 prints a traceback for an unexpected error.
+Side effects: --write rewrites the four root carriers, carriers/full/*.full.md, config/carrier_forms.tsv and,
+    under the git directory, helix-carrier-state.json, helix-carrier-generate.lock and (during a write)
+    helix-carrier-journal/.
 Deps: python3 standard library, bash (post-check), scripts/context/build_layers.py.
 Classification: universal (§11.4.17).
 """
+import fcntl
+import hashlib
+import json
 import os
+import secrets
+import signal
 import subprocess
 import sys
+import time
 
 CARRIERS = ["CLAUDE.md", "AGENTS.md", "GEMINI.md", "QWEN.md"]
 FORMS = ("full", "core", "cards")
+THIN_MARKER = b"> Generated thin carrier (form: "
+JOURNAL_DIR = "helix-carrier-journal"
+STATE_FILE = "helix-carrier-state.json"
+LOCK_FILE = "helix-carrier-generate.lock"
 
 
 class Refused(Exception):
@@ -59,6 +102,18 @@ class Refused(Exception):
 
 class Broken(Exception):
     """An unreadable or inconsistent input, or a failed write that was undone (exit 2)."""
+
+
+class Busy(Exception):
+    """Another run holds the lock (exit 75)."""
+
+
+class Interrupted(BaseException):
+    """SIGINT, SIGTERM or SIGHUP arrived."""
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
 
 
 def read_bytes(path):
@@ -77,6 +132,21 @@ def full_rel(name):
     return "carriers/full/%s.full.md" % stem(name)
 
 
+def looks_thin(data):
+    return THIN_MARKER in data[:400]
+
+
+def real(path):
+    return os.path.realpath(path)
+
+
+def inside(root, path):
+    r = real(root)
+    p = real(path)
+    return p == r or p.startswith(r.rstrip("/") + "/")
+
+
+# ------------------------------------------------------------------ declaration
 def parse_forms(root):
     """Return (lines, {name: form}) of config/carrier_forms.tsv; every carrier needs exactly one row."""
     path = os.path.join(root, "config", "carrier_forms.tsv")
@@ -115,6 +185,7 @@ def render_forms(lines, forms):
     return "\n".join(out).encode("utf-8")
 
 
+# ------------------------------------------------------------------ thin text
 def thin_text(root, name, form):
     """The thin carrier text: a pure function of the three generated layer files."""
     core = read_bytes(os.path.join(root, "progressive", "core.md")).decode("utf-8")
@@ -133,8 +204,10 @@ def thin_text(root, name, form):
 
 
 def load_limits(root):
-    import json
-    return json.loads(read_bytes(os.path.join(root, "config", "context", "layer_limits.json")).decode("utf-8"))
+    try:
+        return json.loads(read_bytes(os.path.join(root, "config", "context", "layer_limits.json")).decode("utf-8"))
+    except ValueError as exc:
+        raise Broken("config/context/layer_limits.json is not valid JSON: %s" % exc)
 
 
 def layer_check(root):
@@ -148,15 +221,165 @@ def layer_check(root):
         raise Broken("build_layers.py --check failed (rc %d): %s" % (r.returncode, (r.stdout + r.stderr).strip()[-300:]))
 
 
-def current_full_bytes(root, name, form):
-    """The bytes of the full text of a carrier in its CURRENT form."""
+# ------------------------------------------------------------------ safe file writes
+def fsync_dir(d):
+    fd = os.open(d, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def tmp_name(path):
+    d, b = os.path.split(path)
+    return os.path.join(d, ".%s.cg-%s" % (b, secrets.token_hex(8)))
+
+
+def atomic_write(path, data, mode, root=None):
+    """Create the file exclusively next to the target (O_EXCL, O_NOFOLLOW, random name), fsync, rename in,
+    fsync the directory, read back and compare. Never writes through a symbolic link."""
+    d = os.path.dirname(path)
+    if root is not None and not inside(root, d):
+        raise Broken("%s resolves outside %s: refused" % (d, root))
+    tmp = tmp_name(path)
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        try:
+            view = memoryview(data)
+            while view:
+                n = os.write(fd, view)
+                view = view[n:]
+            os.fsync(fd)
+            os.fchmod(fd, mode)
+        finally:
+            os.close(fd)
+        os.replace(tmp, path)
+        tmp = None
+        fsync_dir(d)
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    back = read_bytes(path)
+    if back != data:
+        raise OSError("read-back of %s differs from what was written" % path)
+
+
+def atomic_link(path, target, root=None):
+    d = os.path.dirname(path)
+    if root is not None and not inside(root, d):
+        raise Broken("%s resolves outside %s: refused" % (d, root))
+    tmp = tmp_name(path)
+    try:
+        os.symlink(target, tmp)
+        os.replace(tmp, path)
+        tmp = None
+        fsync_dir(d)
+    finally:
+        if tmp is not None:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    if os.readlink(path) != target:
+        raise OSError("read-back of link %s differs" % path)
+
+
+# ------------------------------------------------------------------ context (paths, state, lock)
+class Ctx:
+    def __init__(self, root):
+        self.root = root
+        self.gitdir = self._gitdir()
+        self.jdir = os.path.join(self.gitdir, JOURNAL_DIR)
+        self.state_path = os.path.join(self.gitdir, STATE_FILE)
+        self.lock_path = os.path.join(self.gitdir, LOCK_FILE)
+        self.lock_fd = None
+
+    def _gitdir(self):
+        try:
+            r = subprocess.run(["git", "-C", self.root, "rev-parse", "--show-toplevel", "--absolute-git-dir"],
+                               capture_output=True, text=True, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                                                                    "HOME": os.environ.get("HOME", "/")})
+            top, gd = r.stdout.split("\n")[:2]
+            if r.returncode == 0 and real(top) == real(self.root) and os.path.isdir(gd):
+                return gd
+        except (OSError, ValueError):
+            pass
+        return os.path.join(self.root, ".helix-carrier")
+
+    def lock(self, shared):
+        os.makedirs(self.gitdir, exist_ok=True)
+        fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
+            raise Busy("another carrier_generate run holds %s" % self.lock_path)
+        self.lock_fd = fd
+
+    def load_state(self):
+        if not os.path.exists(self.state_path):
+            return {}
+        try:
+            d = json.loads(read_bytes(self.state_path).decode("utf-8"))
+            return d["carriers"]
+        except (ValueError, KeyError, TypeError):
+            raise Broken("%s is damaged: remove it by hand only after checking the full texts" % self.state_path)
+
+    def save_state(self, carriers):
+        os.makedirs(self.gitdir, exist_ok=True)
+        data = json.dumps({"version": 1, "carriers": carriers}, indent=1, sort_keys=True).encode("utf-8") + b"\n"
+        atomic_write(self.state_path, data, 0o600)
+
+
+# ------------------------------------------------------------------ state inspection
+def regular(path):
+    """True for a regular file that is not a symbolic link."""
+    return os.path.isfile(path) and not os.path.islink(path)
+
+
+def full_text(ctx, name, form, forms_declared=True):
+    """Read the full text of a carrier in its declared form, verifying it is a plausible full text."""
+    root = ctx.root
+    rp = os.path.join(root, name)
+    fp = os.path.join(root, full_rel(name))
+    if not regular(rp):
+        raise Refused("%s is not a regular file (symbolic link or missing): refusing" % name)
     if form == "full":
-        return read_bytes(os.path.join(root, name))
-    return read_bytes(os.path.join(root, full_rel(name)))
+        data = read_bytes(rp)
+        if looks_thin(data):
+            raise Refused("%s is declared `full` but is a generated thin file: refusing to take it as the full text "
+                          "(an interrupted run? recover with the journal or restore %s)" % (name, full_rel(name)))
+        if not os.path.islink(fp) or real(fp) != real(rp):
+            raise Refused("%s is declared `full` but %s is not a link to it: refusing" % (name, full_rel(name)))
+    else:
+        if not regular(fp):
+            raise Refused("%s is declared %s but %s is not a regular file: refusing" % (name, form, full_rel(name)))
+        data = read_bytes(fp)
+        if looks_thin(data):
+            raise Refused("the full text %s is a generated thin file: refusing" % full_rel(name))
+        if not looks_thin(read_bytes(rp)):
+            raise Refused("%s is declared %s but is not a generated thin file: refusing" % (name, form))
+    if not data.strip():
+        raise Refused("the full text of %s is empty: refusing" % name)
+    return data
 
 
-def plan(root, forms, form, names):
-    """For each selected carrier: the new root bytes and the new full-path action."""
+def verify_recorded(ctx, name, data, accept):
+    rec = ctx.load_state().get(name)
+    if rec is None or accept:
+        return
+    if rec.get("sha256") != sha(data):
+        raise Refused("the full text of %s differs from the sha256 recorded by the last write "
+                      "(%d B recorded, %d B now); if the edit is deliberate, repeat with --accept-full-change"
+                      % (name, rec.get("bytes", -1), len(data)))
+
+
+def plan(ctx, forms, form, names, accept):
+    """For each selected carrier: the full text now, and the new root bytes and full-path action."""
+    root = ctx.root
     states = [forms[c] for c in CARRIERS]
     nfull = states.count("full")
     if 0 < nfull < 4:
@@ -165,115 +388,326 @@ def plan(root, forms, form, names):
     changes_fullness = any((forms[n] == "full") != (form == "full") for n in names)
     if changes_fullness and sorted(names) != sorted(CARRIERS):
         raise Refused("a move away from or back to `full` must cover all four carriers (--carrier all)")
-    limits = load_limits(root)
+    limits = load_limits(root) if form != "full" else None
     out = {}
     for n in names:
-        full = current_full_bytes(root, n, forms[n])
+        full = full_text(ctx, n, forms[n])
+        verify_recorded(ctx, n, full, accept)
         if form == "full":
-            out[n] = {"root": full, "full": "link"}
+            out[n] = {"full_old": full, "root": full, "full": "link"}
         else:
             thin = thin_text(root, n, form)
             lim = limits["cards_form_limit_bytes"] if form == "cards" else limits["core_form_limit_bytes"]
             if len(thin) > lim:
                 raise Refused("%s thin text %d B exceeds the %s limit %d B" % (n, len(thin), form, lim))
-            out[n] = {"root": thin, "full": full}
+            out[n] = {"full_old": full, "root": thin, "full": full}
     return out
 
 
-def snapshot(root, name):
-    """Everything needed to restore one carrier: root bytes + mode, and the full-path state."""
-    rp = os.path.join(root, name)
-    fp = os.path.join(root, full_rel(name))
-    snap = {"root": read_bytes(rp), "root_mode": os.stat(rp).st_mode & 0o7777}
-    if os.path.islink(fp):
-        snap["full"] = ("link", os.readlink(fp))
-    elif os.path.isfile(fp):
-        snap["full"] = ("file", read_bytes(fp), os.stat(fp).st_mode & 0o7777)
-    else:
-        raise Broken("%s is neither a link nor a regular file" % fp)
-    return snap
+# ------------------------------------------------------------------ journal
+def space_free(path):
+    st = os.statvfs(path)
+    return st.f_bavail * st.f_frsize
 
 
-def put_file(path, data, mode):
-    tmp = path + ".tmp-cg"
-    with open(tmp, "wb") as fh:
-        fh.write(data)
-        fh.flush()
-        os.fsync(fh.fileno())
-    os.chmod(tmp, mode)
-    os.replace(tmp, path)
+def write_journal(ctx, forms, form, names, spec, cfg_old):
+    """Back up every root carrier, real full-text file and the declaration; then write journal.json. Nothing
+    of the checkout changes before this returns."""
+    root, jd = ctx.root, ctx.jdir
+    need = len(cfg_old)
+    for n in names:
+        need += 3 * len(read_bytes(os.path.join(root, n))) + 3 * len(spec[n]["full_old"]) + len(spec[n]["root"])
+    need += 1 << 20
+    for d in (root, ctx.gitdir):
+        if space_free(d) < need:
+            raise Refused("not enough free space on %s for a safe write (%d B needed, %d B free)" % (d, need, space_free(d)))
+    if os.path.lexists(jd):
+        raise Broken("a journal exists at %s: recover it first" % jd)
+    os.mkdir(jd, 0o700)
+    rec = {"version": 1, "form": form, "names": names, "pid": os.getpid(), "time": int(time.time()),
+           "root": root, "carriers": {}}
+    try:
+        for n in names:
+            rp = os.path.join(root, n)
+            fp = os.path.join(root, full_rel(n))
+            rb = read_bytes(rp)
+            ent = {"root_sha": sha(rb), "root_bytes": len(rb), "root_mode": os.stat(rp).st_mode & 0o7777,
+                   "new_root_sha": sha(spec[n]["root"]), "new_root_bytes": len(spec[n]["root"])}
+            atomic_write(os.path.join(jd, n + ".root"), rb, 0o600)
+            if os.path.islink(fp):
+                ent["full_kind"] = "link"
+                ent["full_link"] = os.readlink(fp)
+            else:
+                fb = read_bytes(fp)
+                ent.update({"full_kind": "file", "full_sha": sha(fb), "full_bytes": len(fb),
+                            "full_mode": os.stat(fp).st_mode & 0o7777})
+                atomic_write(os.path.join(jd, n + ".fullfile"), fb, 0o600)
+            # the full text itself (whatever its location), kept as an independent third copy
+            atomic_write(os.path.join(jd, n + ".fulltext"), spec[n]["full_old"], 0o600)
+            ent["fulltext_sha"] = sha(spec[n]["full_old"])
+            ent["fulltext_bytes"] = len(spec[n]["full_old"])
+            rec["carriers"][n] = ent
+        atomic_write(os.path.join(jd, "carrier_forms.tsv"), cfg_old, 0o600)
+        rec["cfg_sha"] = sha(cfg_old)
+        rec["cfg_bytes"] = len(cfg_old)
+        atomic_write(os.path.join(jd, "journal.json"), json.dumps(rec, indent=1, sort_keys=True).encode("utf-8") + b"\n", 0o600)
+    except BaseException:
+        drop_journal(jd)
+        raise
+    return rec
 
 
-def put_link(path, target):
-    tmp = path + ".tmp-cg"
-    if os.path.lexists(tmp):
-        os.unlink(tmp)
-    os.symlink(target, tmp)
-    os.replace(tmp, path)
+def drop_journal(jd):
+    """Remove a journal directory: only the files this tool creates, then the directory itself."""
+    if not os.path.isdir(jd) or os.path.islink(jd):
+        return
+    for f in os.listdir(jd):
+        p = os.path.join(jd, f)
+        if os.path.isfile(p) and not os.path.islink(p):
+            os.unlink(p)
+    os.rmdir(jd)
 
 
-def restore(root, name, snap):
-    put_file(os.path.join(root, name), snap["root"], snap["root_mode"])
-    fp = os.path.join(root, full_rel(name))
-    if snap["full"][0] == "link":
-        put_link(fp, snap["full"][1])
-    else:
-        put_file(fp, snap["full"][1], snap["full"][2])
+def rollback(ctx, rec):
+    """Restore every carrier and the declaration to the journalled bytes. Each copy is verified against its
+    sha256 BEFORE use and each restored file after. Raises Broken when a copy fails verification (the journal
+    is then left untouched)."""
+    root, jd = ctx.root, ctx.jdir
+    # 1. verify every copy first: nothing is touched when one is bad
+    copies = {}
+    for n, ent in rec["carriers"].items():
+        rb = read_bytes(os.path.join(jd, n + ".root"))
+        if sha(rb) != ent["root_sha"] or len(rb) != ent["root_bytes"]:
+            raise Broken("journal copy of %s does not match its recorded sha256: not used" % n)
+        ft = read_bytes(os.path.join(jd, n + ".fulltext"))
+        if sha(ft) != ent["fulltext_sha"] or len(ft) != ent["fulltext_bytes"]:
+            raise Broken("journal copy of the full text of %s does not match its recorded sha256: not used" % n)
+        fb = None
+        if ent["full_kind"] == "file":
+            fb = read_bytes(os.path.join(jd, n + ".fullfile"))
+            if sha(fb) != ent["full_sha"] or len(fb) != ent["full_bytes"]:
+                raise Broken("journal copy of carriers/full for %s does not match its recorded sha256: not used" % n)
+        copies[n] = (rb, fb)
+    cb = read_bytes(os.path.join(jd, "carrier_forms.tsv"))
+    if sha(cb) != rec["cfg_sha"]:
+        raise Broken("journal copy of carrier_forms.tsv does not match its recorded sha256: not used")
+    # 2. restore. Order keeps a full text on disk at all times: roots first when the old root was the full text
+    errs = []
+    for n, ent in rec["carriers"].items():
+        rb, fb = copies[n]
+        fp = os.path.join(root, full_rel(n))
+        try:
+            if ent["full_kind"] == "file":
+                atomic_write(fp, fb, ent["full_mode"], root)
+                atomic_write(os.path.join(root, n), rb, ent["root_mode"], root)
+            else:
+                atomic_write(os.path.join(root, n), rb, ent["root_mode"], root)
+                atomic_link(fp, ent["full_link"], root)
+        except Exception as exc:  # keep going, restore as much as possible
+            errs.append("%s: %s" % (n, exc))
+    try:
+        atomic_write(os.path.join(root, "config", "carrier_forms.tsv"), cb, 0o644, root)
+    except Exception as exc:
+        errs.append("carrier_forms.tsv: %s" % exc)
+    # 3. verify the outcome against the journal
+    for n, ent in rec["carriers"].items():
+        try:
+            if sha(read_bytes(os.path.join(root, n))) != ent["root_sha"]:
+                errs.append("%s: restored root differs from the journal" % n)
+            fp = os.path.join(root, full_rel(n))
+            if ent["full_kind"] == "link":
+                if not os.path.islink(fp) or os.readlink(fp) != ent["full_link"]:
+                    errs.append("%s: full-text link not restored" % n)
+            elif sha(read_bytes(fp)) != ent["full_sha"]:
+                errs.append("%s: restored full-text file differs from the journal" % n)
+        except Exception as exc:
+            errs.append("%s: %s" % (n, exc))
+    if errs:
+        raise Broken("rollback incomplete, the journal %s is kept (the full texts are in it): %s" % (jd, "; ".join(errs)))
+    drop_journal(jd)
 
 
-def apply_one(root, name, spec, snap):
-    fp = os.path.join(root, full_rel(name))
-    if spec["full"] == "link":
-        # back to full: root keeps the full bytes, the full path becomes the link again
-        put_file(os.path.join(root, name), spec["root"], snap["root_mode"])
-        put_link(fp, "../../" + name)
-    else:
-        mode = snap["root_mode"]
-        put_file(fp, spec["full"], mode)          # the full text becomes a real file (or is rewritten)
-        put_file(os.path.join(root, name), spec["root"], mode)
+def load_journal(ctx):
+    jf = os.path.join(ctx.jdir, "journal.json")
+    if not os.path.exists(jf):
+        return None
+    try:
+        rec = json.loads(read_bytes(jf).decode("utf-8"))
+        rec["carriers"], rec["cfg_sha"]
+    except (ValueError, KeyError, TypeError):
+        raise Broken("the journal %s cannot be read: nothing was changed; resolve it by hand (it holds copies of the "
+                     "full texts)" % ctx.jdir)
+    if real(rec.get("root", "")) != real(ctx.root):
+        raise Broken("the journal %s belongs to another tree (%s)" % (ctx.jdir, rec.get("root")))
+    return rec
 
 
-def write(root, forms_lines, forms, form, names, spec):
-    snaps = {n: snapshot(root, n) for n in names}
+def journal_present(ctx):
+    return os.path.lexists(ctx.jdir)
+
+
+def recover(ctx):
+    """Run at the start of --write: a journal means an earlier run did not finish."""
+    if not journal_present(ctx):
+        return False
+    rec = load_journal(ctx)
+    if rec is None:
+        # copies were being made and journal.json was never completed: no change to the checkout can have been made
+        drop_journal(ctx.jdir)
+        print("carrier_generate: removed an incomplete journal (the checkout had not been changed)")
+        return True
+    print("carrier_generate: found the journal of an interrupted run (pid %s); rolling back to the recorded state"
+          % rec.get("pid"))
+    rollback(ctx, rec)
+    print("carrier_generate: rolled back; every carrier and the declaration equal the journalled bytes")
+    return True
+
+
+# ------------------------------------------------------------------ write
+def hook_int(name):
+    v = os.environ.get(name)
+    return int(v) if v not in (None, "") else None
+
+
+def write(ctx, forms_lines, forms, form, names, spec):
+    root = ctx.root
     cfg = os.path.join(root, "config", "carrier_forms.tsv")
     cfg_old = read_bytes(cfg)
-    fail_after = int(os.environ.get("HELIX_CARRIER_GENERATE_FAIL_AFTER", "-1"))
-    done = []
+    rec = write_journal(ctx, forms, form, names, spec, cfg_old)
+    fail_after = hook_int("HELIX_CARRIER_GENERATE_FAIL_AFTER")
+    kill_after = hook_int("HELIX_CARRIER_GENERATE_KILL_AFTER")
+    pause_file = os.environ.get("HELIX_CARRIER_GENERATE_PAUSE_FILE")
     try:
+        # (a) the four full texts exist as real files, read back, BEFORE any root carrier changes
+        if form != "full":
+            for n in names:
+                fp = os.path.join(root, full_rel(n))
+                if forms[n] == "full":
+                    atomic_write(fp, spec[n]["full"], os.stat(os.path.join(root, n)).st_mode & 0o7777, root)
+                if sha(read_bytes(fp)) != rec["carriers"][n]["fulltext_sha"]:
+                    raise OSError("the full text of %s was not created intact" % n)
+        else:
+            for n in names:
+                if sha(read_bytes(os.path.join(root, full_rel(n)))) != rec["carriers"][n]["fulltext_sha"]:
+                    raise OSError("the full text of %s changed under us" % n)
+        if hook_int("HELIX_CARRIER_GENERATE_FAIL_AFTER_FULL") == 1:
+            raise OSError("injected failure after the full texts")
+        # (b) the root carriers
         for i, n in enumerate(names):
-            if fail_after >= 0 and i >= fail_after:
+            if fail_after is not None and i >= fail_after:
                 raise OSError("injected failure after %d carrier(s)" % i)
-            apply_one(root, n, spec[n], snaps[n])
-            done.append(n)
+            atomic_write(os.path.join(root, n), spec[n]["root"], rec["carriers"][n]["root_mode"], root)
+            if i == 0 and pause_file:
+                atomic_write(pause_file, b"paused\n", 0o600)
+                for _ in range(300):
+                    time.sleep(0.1)
+            if kill_after is not None and i + 1 >= kill_after:
+                os.kill(os.getpid(), signal.SIGKILL)
+        # (c) form full: the full-text path becomes the link back
+        if form == "full":
+            for n in names:
+                atomic_link(os.path.join(root, full_rel(n)), "../../" + n, root)
+        # (d) the declaration, the post-check and a read-back of everything
         new_forms = dict(forms)
         for n in names:
             new_forms[n] = form
-        put_file(cfg, render_forms(forms_lines, new_forms), 0o644)
+        atomic_write(cfg, render_forms(forms_lines, new_forms), 0o644, root)
         post = subprocess.run(["bash", os.path.join(root, "scripts", "gates", "lib", "carrier_body.sh"),
                                "--check", root], capture_output=True, text=True)
         if post.returncode != 0:
             raise OSError("carrier_body --check failed after the write: " + post.stderr.strip()[-300:])
-    except Exception as exc:  # undo everything, in reverse order, then report
-        errs = []
-        for n in reversed(done + ([names[len(done)]] if len(done) < len(names) else [])):
-            try:
-                restore(root, n, snaps[n])
-            except Exception as e2:  # keep going: restore as much as possible
-                errs.append("%s: %s" % (n, e2))
+        for n in names:
+            if sha(read_bytes(os.path.join(root, n))) != rec["carriers"][n]["new_root_sha"]:
+                raise OSError("%s differs from what was written" % n)
+            ft = read_bytes(os.path.join(root, n if form == "full" else full_rel(n)))
+            if sha(ft) != rec["carriers"][n]["fulltext_sha"]:
+                raise OSError("the full text of %s differs from the journal after the write" % n)
+        carriers = ctx.load_state() if os.path.exists(ctx.state_path) else {}
+        for n in CARRIERS:
+            if n in names:
+                carriers[n] = {"sha256": rec["carriers"][n]["fulltext_sha"], "bytes": rec["carriers"][n]["fulltext_bytes"]}
+            elif n not in carriers:
+                carriers[n] = {"sha256": sha(full_text(ctx, n, forms[n])), "bytes": len(full_text(ctx, n, forms[n]))}
+        ctx.save_state(carriers)
+    except BaseException as exc:  # includes Interrupted and KeyboardInterrupt: undo from the journal
+        saved = {s: signal.signal(s, signal.SIG_IGN) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
         try:
-            put_file(cfg, cfg_old, 0o644)
-        except Exception as e2:
-            errs.append("carrier_forms.tsv: %s" % e2)
-        msg = "write failed and was undone: %s" % exc
-        if errs:
-            msg += " (RESTORE ERRORS: %s)" % "; ".join(errs)
+            try:
+                rollback(ctx, rec)
+                msg = "write failed and was undone: %s" % (exc if str(exc) else type(exc).__name__)
+            except Exception as e2:
+                msg = "write failed (%s) and the rollback did not finish: %s" % (exc, e2)
+        finally:
+            for s, h in saved.items():
+                signal.signal(s, h)
         raise Broken(msg)
+    drop_journal(ctx.jdir)
+
+
+# ------------------------------------------------------------------ check
+def check(ctx, forms, form, names, accept):
+    """Drift report for --check: list of strings (empty = in form)."""
+    bad = []
+    root = ctx.root
+    state = ctx.load_state()
+    for n in names:
+        if forms[n] != form:
+            bad.append("%s is declared %s, not %s" % (n, forms[n], form))
+            continue
+        try:
+            data = full_text(ctx, n, form)
+        except Refused as exc:
+            bad.append(str(exc))
+            continue
+        rec = state.get(n)
+        if rec is not None and not accept and rec.get("sha256") != sha(data):
+            bad.append("the full text of %s differs from the sha256 recorded by the last write (use --accept-full-change "
+                       "after a deliberate edit)" % n)
+        if form != "full" and read_bytes(os.path.join(root, n)) != thin_text(root, n, form):
+            bad.append("%s differs from the generated %s form" % (n, form))
+    return bad
+
+
+# ------------------------------------------------------------------ emit
+def emit(ctx, form, names, outdir):
+    root = ctx.root
+    od = real(outdir)
+    rr = real(root)
+    if od == rr:
+        raise Refused("--emit DIR is the repository root (%s): refusing" % outdir)
+    protect = set()
+    for n in CARRIERS:
+        protect.add(real(os.path.join(root, n)))
+        protect.add(real(os.path.join(root, full_rel(n))))
+    if od == real(os.path.join(root, "carriers", "full")):
+        raise Refused("--emit DIR is carriers/full: refusing")
+    os.makedirs(outdir, exist_ok=True)
+    for n in names:
+        target = os.path.join(outdir, n)
+        if os.path.islink(target):
+            raise Refused("%s is a symbolic link: refusing to write through it" % target)
+        if real(target) in protect or any(os.path.exists(target) and os.path.samefile(target, p)
+                                           for p in protect if os.path.exists(p)):
+            raise Refused("%s is, or resolves to, a root carrier or a full-text file: refusing" % target)
+    for n in names:
+        atomic_write(os.path.join(outdir, n), thin_text(root, n, form), 0o644)
+
+
+# ------------------------------------------------------------------ main
+def _on_signal(signum, frame):
+    raise Interrupted("interrupted by signal %d" % signum)
+
+
+def usage(msg):
+    print("carrier_generate: %s" % msg, file=sys.stderr)
+    return 64
 
 
 def main(argv):
-    form = carrier = mode = outdir = None
+    opts = {}
+    modes = []
     root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-    skip_layer = False
+    skip_layer = accept = False
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -282,69 +716,90 @@ def main(argv):
             return 0
         if a in ("--form", "--carrier", "--root", "--emit"):
             if i + 1 >= len(argv):
-                print("carrier_generate: %s needs a value" % a, file=sys.stderr)
-                return 64
-            v = argv[i + 1]
+                return usage("%s needs a value" % a)
+            if a in opts:
+                return usage("%s given twice" % a)
+            opts[a] = argv[i + 1]
+            if a == "--emit":
+                modes.append("emit")
             i += 2
-            if a == "--form":
-                form = v
-            elif a == "--carrier":
-                carrier = v
-            elif a == "--root":
-                root = os.path.abspath(v)
-            else:
-                mode, outdir = "emit", v
             continue
         if a in ("--write", "--check"):
-            mode = a[2:]
+            modes.append(a[2:])
         elif a == "--skip-layer-check":
             skip_layer = True
+        elif a == "--accept-full-change":
+            accept = True
         else:
-            print("carrier_generate: unknown argument %r" % a, file=sys.stderr)
-            return 64
+            return usage("unknown argument %r" % a)
         i += 1
-    if form not in FORMS or carrier is None or mode is None:
-        print("carrier_generate: need --form full|core|cards, --carrier NAME|all and --write|--check|--emit DIR",
-              file=sys.stderr)
-        return 64
+    if len(modes) != 1:
+        return usage("give exactly one of --write, --check, --emit DIR (got %s)" % (", ".join(modes) or "none"))
+    mode = modes[0]
+    form, carrier = opts.get("--form"), opts.get("--carrier")
+    if "--root" in opts:
+        root = os.path.abspath(opts["--root"])
+    if form not in FORMS or carrier is None:
+        return usage("need --form full|core|cards, --carrier NAME|all and one of --write|--check|--emit DIR")
     names = list(CARRIERS) if carrier == "all" else [carrier]
     if any(n not in CARRIERS for n in names):
-        print("carrier_generate: unknown carrier %r" % carrier, file=sys.stderr)
-        return 64
+        return usage("unknown carrier %r" % carrier)
     if mode == "emit" and form == "full":
-        print("carrier_generate: --emit needs form core or cards", file=sys.stderr)
-        return 64
+        return usage("--emit needs form core or cards")
+    if mode == "emit" and accept:
+        return usage("--accept-full-change does not apply to --emit")
+    for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, _on_signal)
+    ctx = None
     try:
+        if not os.path.isdir(root):
+            raise Broken("root %s is not a directory" % root)
+        ctx = Ctx(root)
+        if mode != "emit":
+            ctx.lock(shared=(mode == "check"))
         lines, forms = parse_forms(root)
-        if form != "full" and not skip_layer:
-            layer_check(root)
-        if mode == "emit":
-            os.makedirs(outdir, exist_ok=True)
-            for n in names:
-                with open(os.path.join(outdir, n), "wb") as fh:
-                    fh.write(thin_text(root, n, form))
-            return 0
-        spec = plan(root, forms, form, names)
         if mode == "check":
-            bad = []
-            for n in names:
-                if forms[n] != form:
-                    bad.append("%s is declared %s, not %s" % (n, forms[n], form))
-                elif read_bytes(os.path.join(root, n)) != spec[n]["root"]:
-                    bad.append("%s differs from the generated %s form" % (n, form))
+            if journal_present(ctx):
+                raise Broken("an interrupted --write left its journal at %s: run --write (any form) to roll back, "
+                             "or read docs/scripts/carrier_generate.md" % ctx.jdir)
+            if form != "full" and not skip_layer:
+                layer_check(root)
+            bad = check(ctx, forms, form, names, accept)
             if bad:
                 print("carrier_generate: DRIFT: " + "; ".join(bad))
                 return 1
             print("carrier_generate: %s in form %s" % (",".join(names), form))
             return 0
-        write(root, lines, forms, form, names, spec)
+        if mode == "emit":
+            if form != "full" and not skip_layer:
+                layer_check(root)
+            emit(ctx, form, names, opts["--emit"])
+            return 0
+        if recover(ctx):
+            lines, forms = parse_forms(root)
+        if form != "full" and not skip_layer:
+            layer_check(root)
+        spec = plan(ctx, forms, form, names, accept)
+        write(ctx, lines, forms, form, names, spec)
         print("carrier_generate: wrote form %s for %s" % (form, ",".join(names)))
         return 0
     except Refused as exc:
         print("carrier_generate: REFUSED: %s" % exc, file=sys.stderr)
         return 1
+    except Busy as exc:
+        print("carrier_generate: BUSY: %s" % exc, file=sys.stderr)
+        return 75
     except Broken as exc:
         print("carrier_generate: ERROR: %s" % exc, file=sys.stderr)
+        return 2
+    except Interrupted as exc:
+        print("carrier_generate: ERROR: %s (nothing is left half done: see the journal rule in --help)" % exc,
+              file=sys.stderr)
+        return 2
+    except Exception as exc:
+        if os.environ.get("HELIX_CARRIER_GENERATE_DEBUG"):
+            raise
+        print("carrier_generate: ERROR: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
         return 2
 
 
