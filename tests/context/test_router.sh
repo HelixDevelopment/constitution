@@ -147,6 +147,10 @@ chk "prompt naming must anchors: should disjoint from must" "$(jq_ 'len(set(d["m
 ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_cases.py" > "$T/cases.txt" 2>&1; rc=$?
 chk "class-wise cases (router_cases.py): all pass" "$rc" 0
 [ "$rc" = 0 ] || grep -E '^FAIL' "$T/cases.txt" | head -20
+# 14b reviewer shapes (103 risky shapes never silent, exact cases, masking matrix, fail-closed pass, ordinary-command rate)
+ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_shapes.py" > "$T/shapes.txt" 2>&1; rc=$?
+chk "reviewer shapes (router_shapes.py): all pass" "$rc" 0
+[ "$rc" = 0 ] || grep -E '^FAIL' "$T/shapes.txt" | head -20
 # 15 unseen measured set: reported (never gating), but the runner must work and the counts must match the data
 nice -n 15 python3 -I "$H/router_unseen.py" --root "$DR" --router "$R" > "$T/unseen.txt" 2>&1; rc=$?
 chk "unseen set runner works (exit 0)" "$rc" 0

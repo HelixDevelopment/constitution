@@ -332,6 +332,121 @@ for name, c in [("long-heredoc", "cat > f <<'EOF'\n" + "word it is fine\n" * 200
     r, o, _, dt = bash(c)
     check("time/%s: under 2.5 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
 
+# ---------------------------------------------------------------- 8 round 3: reviewer-mutant targets, ordinary commands, hostile time bounds, salt race
+import importlib.util, io, contextlib, threading
+
+# (O2) a command longer than max_command_chars is flagged truncated with the fallback, the part after the cap is not read
+cap_c = json.load(open(ROOT + "/config/context/budgets.json"))["max_command_chars"]
+r, o, _, _ = bash("echo " + "a" * (cap_c + 100) + "; " + R + " -rf /x")
+check("O2/truncated command: truncated, unresolved command:truncated and fallback",
+      o["truncated"] is True and "command:truncated" in o["unresolved"] and o["fallback"] == "bounded")
+# (O4) an internal error of the router exits 2 with fail-closed JSON, never 0 (in process: the router module with build() failing)
+spec = importlib.util.spec_from_file_location("router_under_test", ROUTER)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+
+def boom(*a, **k):
+    raise RuntimeError("injected")
+
+
+mod.build = boom
+pf = os.path.join(T, "ie.json")
+json.dump({"prompt": "push"}, open(pf, "w"))
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    rc = mod.main(["--root", ROOT, "--event", "UserPromptSubmit", "--payload", pf, "--shadow-log", os.path.join(T, "ie.jsonl")])
+check("O4/internal error: exit 2 and fail-closed JSON", rc == 2 and json.loads(buf.getvalue())["fallback"] == "bounded")
+# (O5) every substitution is inspected, and a command with more than 64 of them is flagged
+r, o, _, _ = bash("echo " + OP + "date" + CP + " " + OP + R + " -rf /x" + CP)
+check("O5/second substitution is inspected", "recursive-delete" in o["action_classes"])
+r, o, _, _ = bash("echo " + (OP + "date" + CP + " ") * 70 + OP + R + " -rf /x" + CP)
+check("O5/more than 64 substitutions: flagged indirect with the fallback", "command:indirect" in o["unresolved"] and o["fallback"] == "bounded")
+r, o, _, _ = bash("echo " + (OP + "date" + CP + " ") * 64 + "'x'")
+check("O5/70 harmless substitutions: the ceiling is reported as indirect with the fallback", "command:indirect" in o["unresolved"] and o["fallback"] == "bounded")
+# (O8, O9) table rows
+r, o, _, _ = bash("cat ~/.aws/credentials")
+check("O8/credentials file without extension: credential", "credential" in o["action_classes"])
+r, o, _, _ = bash("gh api repos/o/r/releases -X POST")
+check("O9/gh api releases: release", "release" in o["action_classes"])
+# (O10) a prompt that matches a group with only a weak word overlap is low confidence (the pin and trigger tables are the data)
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "thread abandoned"})
+check("O10/weak overlap: ids selected but fallback with prompt:no-group-matched", o["should"] and "prompt:no-group-matched" in o["unresolved"] and o["fallback"] == "bounded",
+      str(o["should"]))
+# (O11) nesting beyond the depth limit is reported as indirect
+inner = "ls"
+for _ in range(7):
+    inner = "bash -c " + "'" + inner.replace("'", "'\\''") + "'"
+r, o, _, _ = bash(inner)
+check("O11/nesting beyond the depth limit: indirect and fallback", "command:indirect" in o["unresolved"] and o["fallback"] == "bounded", str(o["unresolved"]))
+# (G1) apostrophes inside double quotes do not hide later substitutions
+for name, c, want in [("dq-apostrophe-subst", "echo \"it's " + OP + R + " -rf /x" + CP + "\"", "recursive-delete"),
+                      ("dq-apostrophe-backtick", "MSG=\"can't `" + P + " -f`\"", "push"),
+                      ("two-assignments", "x=\"it's\"; y=\"" + OP + R + " -rf /x" + CP + "\"", "recursive-delete"),
+                      ("commit-message", "git commit -m \"don't " + OP + R + " -rf /x" + CP + "\"", "recursive-delete"),
+                      ("sq-then-subst", "echo 'it'\"'\"'s' " + OP + R + " -rf /x" + CP, "recursive-delete")]:
+    r, o, _, _ = bash(c)
+    check("G1/" + name, want in o["action_classes"], str(o["action_classes"]))
+# (G2) one matched class never masks another risky command of the same call
+r, o, _, _ = bash("cat CLAUDE.md; busybox " + R + " -rf /x")
+check("G2/carrier read then unknown wrapper: governance class and the risky tail flagged",
+      "governance-edit" in o["action_classes"] and "command:risk-token-unclassified" in o["unresolved"] and o["fallback"] == "bounded")
+# (G3) a shell that reads a pipe runs what is printed
+for name, c in [("echo-pipe-bash", "echo '" + R + " -rf /x' | bash"), ("printf-pipe-sh", "printf '" + P + "\\n' | sh"),
+                ("echo-pipe-sudo-bash", "echo " + P + " | sudo bash")]:
+    r, o, _, _ = bash(c)
+    check("G3/" + name + ": flagged with the fallback", o["fallback"] == "bounded" and "command:risk-token-unclassified" in o["unresolved"])
+r, o, _, _ = bash("echo '" + R + " -rf /x' | tee notes.txt")
+check("G3/echo piped to tee (not a shell): text, no flag", o["fallback"] is None)
+# (G7) ordinary commands: the share that needs the fallback stays under 10 percent; named look-alikes need none
+ordinary = [x for x in open(os.path.join(HERE, "router_ordinary.txt"), encoding="utf-8").read().split("\n") if x]
+ordinary += ["git commit -m \"$(cat <<'EOF'\nfix(ctx): classify the command per simple command\n\nRoadmap-Item: CON-PENDING-CTXOPT-WP3\nEOF\n)\"",
+             "python3 - <<'EOF'\nprint('hello')\nEOF", "cat <<'EOF' > notes.txt\nsome notes\nEOF"]
+need = []
+for c in ordinary:
+    r, o, _, _ = bash(c)
+    if r.returncode != 0 or o is None or o["fallback"]:
+        need.append(c)
+rate = len(need) / len(ordinary)
+check("G7/ordinary commands: %d of %d need the fallback (%.1f percent, limit 10)" % (len(need), len(ordinary), 100 * rate), rate < 0.10, str(need[:8]))
+for c in ["find . -name '*.py'", "git tag -l", "git merge-base a b", "ls scripts/gates/"]:
+    r, o, _, _ = bash(c)
+    check("G7/" + c + ": no class, no fallback", o["action_classes"] == [] and o["fallback"] is None, str(o["unresolved"]))
+# (G5) hostile inputs stay fast on the healthy path (20,000 characters)
+for name, c in [("rm-flags", R + " -" + "r" * 20000 + "!"), ("chmod-flags", "chmod -" + "R" * 20000 + "!"), ("clean-flags", "git clean -" + "f" * 20000 + "!"),
+                ("rm-flags-letter", R + " -" + "r" * 19990 + "a x"), ("env-many", "A=1 " * 5000 + R + " -rf x"), ("dots-env", "." + "env" * 5000),
+                ("sed-many", "sed " + "-n " * 6000), ("make-many", "make " + "a " * 6000 + "deploy"), ("quotes", "'a' " * 5000 + R + " -rf"),
+                ("brace", "{" + "a," * 5000 + "b}"), ("backticks", "`" * 20000), ("upper-glob", "A" + "*" * 20000 + ".md")]:
+    r, o, _, dt = bash(c)
+    check("G5/%s: under 2.5 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
+r, o, _, dt = run("UserPromptSubmit", {"prompt": "\ufdfa" * 20000})
+check("G5/NFKC-expanding prompt: under 2.5 s, truncated reported", r.returncode == 0 and o is not None and dt < 2.5 and o["truncated"] is True, "%.2fs" % dt)
+# the raw prompt is cut before it is normalised: format characters do not buy extra room past the ceiling
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "\u200b" * 20000 + "git push"})
+check("G5/raw prompt cut before normalisation: truncated, the words after the ceiling are not read", o["truncated"] is True and "push" not in " ".join(o["reasons"]) and "prompt:empty" in o["unresolved"], str(o["unresolved"]))
+# (G6) twelve parallel first runs keep all their log records and all use one complete salt
+lp = os.path.join(T, "race", "state", "s.jsonl")
+errs = []
+
+
+def one():
+    r_, _, _, _ = run("UserPromptSubmit", {"prompt": "push"}, log=lp)
+    errs.append(r_.stderr)
+
+
+ths = [threading.Thread(target=one) for _ in range(12)]
+[t.start() for t in ths]
+[t.join() for t in ths]
+lines = open(lp).read().splitlines()
+salt_len = os.path.getsize(os.path.join(os.path.dirname(lp), "router_shadow.salt"))
+check("G6/parallel first runs: 12 records, no error, a 32-byte salt, one subject hash",
+      len(lines) == 12 and not any(errs) and salt_len == 32 and len({json.loads(x)["subject_sha256"] for x in lines}) == 1, "%d lines %s" % (len(lines), errs[:2]))
+sp2 = os.path.join(T, "race2", "router_shadow.salt")
+os.makedirs(os.path.dirname(sp2))
+open(sp2, "w").write("short")
+r, o, lg, _ = run("UserPromptSubmit", {"prompt": "push"}, log=os.path.join(os.path.dirname(sp2), "s.jsonl"))
+check("G6/a salt file shorter than 16 bytes is replaced, logging works", os.path.exists(os.path.join(os.path.dirname(sp2), "s.jsonl")) and os.path.getsize(sp2) == 32)
+
 shutil.rmtree(T, ignore_errors=True)
 print("\n%d passed, %d failed" % (pas, fail))
 sys.exit(1 if fail else 0)

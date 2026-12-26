@@ -21,6 +21,8 @@
 ## Overview
 Class-wise behaviour cases of the router, run as separate processes. The command classifier is tested by classes of shape (newlines and shell keywords, wrappers with options, absolute verb paths, git and gh global options, shell -c bodies, substitutions, ssh, eval and xargs, credential and governance files), not by single strings. It also covers the fail-closed path on decoded payloads, 20 malformed-table cases with `--check-data`, odd payload shapes, the id cap, the budget, the catalog hash, declaration and log hygiene (no raw text, mode 0600, salted hash) and time bounds on hostile inputs. Risky words are built from parts, so the file holds no literal destructive command.
 
+Round 3 adds: reviewer-mutant targets (truncated command, internal error exit 2, substitutions, credential and release rows, low confidence, nesting depth), apostrophe-in-double-quote cases, per-command masking, shells fed by pipes, the ordinary-command rate (under 10 percent), hostile-input time bounds and the parallel-first-run salt race.
+
 ## Prerequisites
 `python3` (standard library only).
 

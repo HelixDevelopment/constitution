@@ -42,8 +42,16 @@ Text is NFKC-normalised, format characters stripped and case-folded; terms match
 
 Disclosure: this file is a second selection engine next to `scripts/context/governance_subset.py`; plan section 2.2 said there would be no second selection engine. It is kept separate because the router is shadow-only and event-driven; unifying them is not done. Measured recall: the golden 1.0 is author-labelled and tuned; on the 56 prompts of the unseen reviewer set the recall is 0.3651 (23 of 63 labels; 19 prompts miss silently, 15 flag the fallback), see `router_unseen.md`. Plain-language prompts without a trigger word are largely not matched by this keyword router; that is a known limit, not a fixed one. No clock or random value reaches the output, so equal input gives byte-identical output.
 
+## Round 3 behaviour (PR 147 third review)
+- The risk check runs per simple command (`analyse_command`): a class matched by one command never silences a risky word in another (`cat CLAUDE.md; busybox rm -rf /x`). `echo`/`printf` only print, unless a shell reads the output (`echo '...' | bash`): a bare shell emits the `SINK` marker. Substitutions are found outside single quotes and inside double quotes; an apostrophe inside double quotes is a plain character. A command with more than 64 substitutions, or nesting beyond the depth limit, is `command:indirect` with the fallback.
+- Two regex sets: `RISK_NARROW` (verbs with risky flags, cannot fire on `find . -name x` or `git tag -l`) classifies the working path; `BUILTIN_HIGH_RISK` (narrow plus broad plain verbs and carrier names) is used only when the tables or the command cannot be read (fail-closed), where a false block is the safe side. The fail-closed path blocks quoted verbs, git options, continuation lines and any text longer than the scan ceiling (100,000 characters, the rest was not read). Flag regexes are linear (no nested quantifiers): 20,000-character hostile inputs finish in about a second.
+- The salt file is created through a private temp file and `os.link`, so parallel first runs share one complete salt and keep every log record; a salt shorter than 16 bytes is replaced atomically.
+- `tests/context/router_shapes.py` adopts the 103 reviewer shapes (never a silent none: a class or `unresolved` plus the fallback), a masking matrix, the fail-closed pass over the same shapes and the ordinary-command rate; `router_ordinary.txt` is the ordinary-command corpus (fallback share must stay under 10 percent).
+- **For WP4 and WP9:** `should` is a ranked suggestion that is NOT complete: a rule missing from `should` does not mean it does not apply. Neither work package may treat `should` as the full set of applicable rules, and neither may act on `action_class == "none"` without `fallback` being null.
+- Unseen recall: the 56 prompts were used to choose the all-cards ranking after they were seen, so they are no longer strictly unseen; the 0.3651 figure (23 of 63) is reported as measured and is an optimistic proxy, not pinned or tuned against.
+
 ## Related scripts
-[cm_context_router](cm_context_router.md), [test_router](test_router.md), [router_golden](router_golden.md), [build_layers](build_layers.md).
+[cm_context_router](cm_context_router.md), [test_router](test_router.md), [router_shapes](router_shapes.md), [router_golden](router_golden.md), [build_layers](build_layers.md).
 
 ## Last verified
 2026-12-25: see `docs/qa/ctx_wp3/README.md` for the captured runs. PROVISIONAL: independent review owed.

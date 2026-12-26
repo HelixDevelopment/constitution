@@ -475,6 +475,24 @@ FIRST run was 0.8286 (58 of 70) and 1.0 after tuning the pin table (so
 no longer independent); recall inside the budget 0.9577 and 0.9714;
 about 2.4 extra ids per fixture; p95 latency about 0.11 s including
 Python start-up.</li>
+<li><strong>WP3 round 3 (last review round of PR 147):</strong> (G1)
+double-quote aware substitution scan (an apostrophe inside double quotes
+no longer hides later <code>$(...)</code> or backticks); (G2) the risk
+check runs per simple command, so a matched class never masks another
+risky command; (G3) all 103 reviewer shapes are classified or
+<code>unresolved</code> with the fallback (zero silent none), adopted in
+<code>router_shapes.py</code> with a masking matrix; (G4) the
+unreadable-catalog fail-closed path blocks all of them, quoted verbs and
+text beyond 100,000 characters; (G5) quadratic regexes removed,
+20,000-character hostile input finishes in about a second; (G6) the salt
+file is created atomically, parallel first runs keep every log record;
+(G7) narrow and broad risk sets so ordinary commands rarely raise the
+fallback (measured under 10 percent on a 154-command corpus); (G8) the
+14 reviewer mutants and 20 round-3 mutants are adopted in the mutation
+script; (G9) trailing whitespace removed.
+<code>docs/scripts/router.md</code> states that WP4 and WP9 must not
+treat <code>should</code> as complete. Unseen recall unchanged and
+disclosed: 0.3651 (23 of 63); the set is no longer strictly unseen.</li>
 <li><strong>WP3 round 2 (review of PR 147, NO-GO fixed):</strong> (F1)
 the command classifier works by classes: it splits on newlines,
 <code>;</code>, <code>&amp;&amp;</code>, <code>||</code>, pipes and
@@ -508,6 +526,235 @@ done: F11.</li>
 tables; the independent labeller read only about 90 characters per card
 and one fixture was relabelled by the author; the full sweep and full
 test suite were not run.</li>
+</ul>
+<h4
+id="context-efficiency-wp5a-follow-up-f7-round-3-review-of-pr-144-round-2-no-eval-pinned-adapt-set-survivors-killed-not-a-release-roadmap-item-con-pending-ctxopt-f7-provisional-independent-review-owed">Context
+efficiency WP5a follow-up F7, round 3 (review of PR 144 round 2): no
+eval, pinned adapt set, survivors killed (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-F7; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>R2-1 (blocking):</strong> the two
+<code>eval "git ... grep ..."</code> lines in
+<code>cm_carrier_script_classes.sh</code> are gone; the code-kind
+pathspecs are a bash array (<code>CODEPS+=(...)</code>,
+<code>"${CODEPS[@]}"</code>). No new uncovered indirect read for
+CM-GATE-ENV-READS-ALLOWLISTED (count back to the 4 of main).</li>
+<li><strong>R2-2:</strong> the reviewed adapt set is pinned in
+<code>config/context/carrier_adapt_pinned.txt</code> (47 paths). A
+pinned path whose row is missing or no longer canonical-root
+<code>adapt</code>/<code>adapted-wp5a</code> FAILs, so relabelling
+<code>prove_thin_carrier_matrix.sh</code> or
+<code>cm_thin_carrier_delivery_mutation_test.sh</code> as fixture/none
+is caught; an <code>adapt</code> row that is not pinned FAILs; an absent
+pinned list is BLIND.</li>
+<li><strong>R2-3, R2-4:</strong> survivors R1, R2, R4 to R7 of review
+round 2 and the trailing-comment case are adopted as cases M31 to M43
+(46 cases in total) and each mutant is killed; a trailing
+<code># carrier_body "$x"</code> no longer derives
+<code>adapted-wp5a</code>.</li>
+<li><strong>R2-5, R2-7:</strong> rows of tests that clone the real
+repository (<code>make_upstream</code>, <code>git clone</code>: 16 rows)
+now say CLONES THE REAL REPOSITORY instead of "independent of the real
+root carriers"; the <code>test_consumer_setup_bytes.sh</code> row is
+marked INVALID with its round-2 evidence file; gate and test headers
+describe the whole-tree scope and the pinned set. Not changed: the 32
+INVALID or UNVERIFIED scripts still have no thin-vs-full verdict; WP5b
+should run the whole suite on a thinned tree before the flip. F8: the
+Roadmap-Item stays a placeholder (no id is minted).</li>
+</ul>
+<h4
+id="context-efficiency-wp5a-follow-up-f7-round-2-review-of-pr-144-no-go-fixed-whole-tree-census-real-use-of-carrier_body-relabel-checks-not-a-release-roadmap-item-con-pending-ctxopt-f7-provisional-independent-review-owed">Context
+efficiency WP5a follow-up F7, round 2 (review of PR 144, NO-GO fixed):
+whole-tree census, real use of carrier_body, relabel checks (not a
+release; Roadmap-Item CON-PENDING-CTXOPT-F7; PROVISIONAL, independent
+review owed)</h4>
+<ul>
+<li><strong>F1 (blocking):</strong>
+<code>cm_thin_carrier_delivery_mutation_test.sh</code> and
+<code>prove_thin_carrier_matrix.sh</code> were wrongly
+<code>none</code>/fixture: they copy the real root carriers and go RED
+or BLIND on thin ones (44/0 vs 35 ok / 9 failed; rc 0 vs rc 1, review
+round 1). Both are now <code>reads-carrier-text</code> /
+<code>canonical-root</code> / <code>adapt</code>. The gate no longer
+takes the bare word <code>carrier_body</code> as proof of
+<code>adapted-wp5a</code>: it needs a non-comment line that sources
+<code>carrier_body.sh</code> or calls <code>carrier_body</code> with an
+argument (or embedded Python joining the path
+<code>carrier_body.sh</code>). Rows that only mentioned it are now
+<code>adapt</code> (the two of F1).</li>
+<li><strong>F2 (blocking):</strong> the census is now a whole-tree
+<code>git grep</code> with no directory allowlist for code: any tracked
+file of the six directories plus any tracked
+<code>.sh .py .go .ts .mjs .js .awk .pl .rb</code> file anywhere except
+<code>submodules/</code>, matching a carrier name, a carrier-list word,
+or two bare carrier names on one line
+(<code>for n in CLAUDE AGENTS GEMINI QWEN</code>). 324 files (305 + the
+merged WP12 files + 20 found outside the old six directories or by bare
+names:
+<code>progressive/{validate_structure,mutation_matrix,token_harness,gen_evidence}.py</code>,
+<code>docs/mission/v74/p2_anchor_enforcement_audit.py</code>,
+<code>scripts/render/render-governance-twins.sh</code>,
+<code>scripts/testing/sync_governance_twins.sh</code>, the badge and
+release scripts, six <code>tests/context</code> files). Two more control
+needles (<code>progressive/validate_structure.py</code>,
+<code>render-governance-twins.sh</code>). Disclosed exclusions are
+written in the guide and the data header: <code>submodules/</code>,
+non-code kinds outside the six directories, extensionless code outside
+them, run-time built names, symlinks.</li>
+<li><strong>F3 (blocking):</strong> (a) a test-fixture, consumer,
+fixture or none row is refused when a code line
+cp/cats/greps/heads/awks/seds/counts a real root carrier through a
+variable naming the real tree; (c) the <code>only-names-path</code>
+floor now covers grep, head, tail, awk, wc, cut, cmp, diff, hashes,
+redirects, <code>read_text</code>, <code>open(</code>; (b) see F1.
+Thin-vs-full runs of the other test-fixture and none rows: 54 scripts
+run, one at a time, 60 or 90 s cap per state: 21 no change, 1 RED
+(<code>tests/context/test_session_usage.sh</code>, which reads the real
+carriers through <code>--carriers-root</code>, now <code>adapt</code>),
+15 INVALID (fail in the full scratch state too) and 17 UNVERIFIED (hit
+the cap); those 32 are marked in their rows, not claimed
+independent.</li>
+<li><strong>F4:</strong> the four surviving mutants are killed (floor
+cut to <code>cp</code>; writer and generator not deriving
+<code>adapt</code>; the fabricated-path needle removed; the second
+needle removed) together with four new ones (bare-word
+<code>carrier_body</code>, relabel check removed,
+<code>--list-adapt</code> exiting 0, census restricted to the six
+directories). Mutation test: 33 of 33 cases.</li>
+<li><strong>F5:</strong> <code>--list-adapt</code> on a defective table
+exits 1, prints <code>FAIL</code> on stderr and nothing on stdout.
+<strong>F6:</strong> <code>tests/layout/test_templates_layout.sh</code>
+is <code>adapt</code> like its siblings (it copies the real CLAUDE.md
+and AGENTS.md; outcome on thin carriers is unchanged, 15 pass / 0 fail).
+<strong>F7:</strong> reasons corrected for
+<code>tests/docs/test_no_dead_methodology_link.sh</code> (scans and
+copies the real carriers; PASS with both; stays on the adapt list
+because of the rule) and <code>scripts/setup.sh</code> (adapt; WP5b
+constraint: <code>hs_is_helix_const</code> reads <code>head -n 8</code>
+of the canonical CLAUDE.md for the Helix header and falls back to
+Constitution.md, so a thin carrier must keep the header in its first 8
+lines). <strong>F9:</strong> trailing whitespace removed; the
+<code>cm_canonical_root_clarity</code> row of the thin runs is labelled
+INVALID. F8: the Roadmap-Item is still a placeholder, not minted.</li>
+<li><strong>Result:</strong> 324 files classified, 47 <code>adapt</code>
+rows (<code>docs/qa/ctx_wp5b_f7/wp5b_adapt_list.tsv</code>), 14
+<code>adapted-wp5a</code>. A defect found while writing:
+<code>grep -v | grep -q</code> under <code>pipefail</code> turned a hit
+into a miss on a big file (SIGPIPE); the use test now reads a temp
+file.</li>
+<li><strong>Not done, not claimed:</strong> the 32 INVALID or UNVERIFIED
+scripts have no thin-vs-full verdict; the <code>progressive/*.py</code>,
+<code>docs/mission</code> and render or sync twins rows are static
+readings, not thin runs; relabelling through an option or a differently
+named variable is not seen by the static checks; no carrier
+changed.</li>
+</ul>
+<h4
+id="context-efficiency-wp5a-follow-up-f7-part-2-census-widened-to-tests-skills-plugins-pi-templates-and-carrier-list-readers-not-a-release-roadmap-item-con-pending-ctxopt-f7-provisional-independent-review-owed">Context
+efficiency WP5a follow-up F7, part 2: census widened to tests, skills,
+plugins, .pi, templates and carrier-list readers (not a release;
+Roadmap-Item CON-PENDING-CTXOPT-F7; PROVISIONAL, independent review
+owed)</h4>
+<ul>
+<li><strong>Census widened:</strong>
+<code>config/context/carrier_script_classes.tsv</code> now has 305 rows
+(226 before): every tracked file under <code>scripts/</code>,
+<code>tests/</code>, <code>skills/</code>, <code>plugins/</code>,
+<code>.pi/</code> and <code>templates/</code> that names a carrier or
+one of <code>carrier_forms</code>, <code>anchor_block_carriers</code>,
+<code>canonical_mirror_lockstep</code>, <code>carriers/full</code>,
+<code>carrier_body</code>, <code>agent_carriers</code>. The 79 new rows:
+57 under <code>tests/</code>, 14 under <code>plugins/</code> and
+<code>.pi/</code>, 3 under <code>skills/</code>, 2 templates, and 3
+under <code>scripts/</code> that reach a carrier through a list or
+<code>carrier_body</code> (<code>cm_anchor_block_integrity.sh</code>,
+the gate itself, <code>prove_thin_carrier_matrix.sh</code>). No
+UNCLASSIFIED row.</li>
+<li><strong>WP5b adapt list: 35 rows</strong> (25 before;
+<code>docs/qa/ctx_wp5b_f7/wp5b_adapt_list.tsv</code>), 10 new: the Pi
+extension (two identical copies,
+<code>.pi/extensions/pi-constitution.ts</code> and
+<code>plugins/pi-constitution/pi-constitution.ts</code>, read the
+carrier text of the bound constitution submodule and search it for
+mandate sections), <code>tests/decisions/repo_guard.sh</code>,
+<code>tests/jev/test_anchor_renumber_integrity.sh</code>, and six tests
+that copy the real root carriers into a sandbox
+(<code>tests/layout/*</code> x5,
+<code>tests/sync/test_full_automation.sh</code>).
+<code>cm_anchor_block_integrity.sh</code> is
+<code>adapted-wp5a</code>.</li>
+<li><strong>Gate and mutation test extended:</strong>
+<code>CM-CARRIER-SCRIPT-CLASSES</code> takes six directories and the
+carrier-list words, adds a second control needle (a reader that names no
+carrier), and its evidence-line check accepts a carrier list; the paired
+mutation test has 18 cases (4 new: a <code>tests/</code> file with no
+row, a list reader with no row, a list reader's evidence line, a
+<code>tests/</code> file that copies a carrier; a <code>docs/</code>
+decoy must not fire).</li>
+<li><strong>Thin-carrier RED runs (scratch copy, four carriers cut to 30
+lines plus a pointer,
+<code>docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv</code>):</strong> 9
+scripts were run, 2 states each (full as control, thin). 5 turned RED
+with a PASS control: <code>cm_pr_delivery_account_name_free</code> (0 to
+1), <code>test_289_clause_d_not_overbroad</code> (0 to 2),
+<code>tests/jev/test_anchor_renumber_integrity.sh</code> (0 to 1),
+<code>test_status_summary_archive.sh</code> (0 to 1),
+<code>cm_repro_first_anchor_wired_mutation_test</code> (0 to 2).
+<code>cm_covenant_12_9_propagation</code> stays exit 0 but turns into a
+vacuous PASS ("no carrier enumerates the axes, 4 skipped");
+<code>test_translation_anchor_citations</code> is exit 0 in both
+(vacuous); <code>cm_anchor_block_integrity</code> (already adapted) is
+exit 0 in both; <code>cm_canonical_root_clarity</code> gave no valid
+control (it also failed in the full state: it needs a consumer root) and
+is not evidence.</li>
+<li><strong>Not done, not claimed:</strong> the other 26
+<code>adapt</code> rows were not run thin (the Pi extension needs node
+and a Pi host and was not run); callers of an already-classified library
+(about 25 files that source <code>covenant_propagation_engine.sh</code>
+or <code>pointer_carrier.sh</code>) have no rows of their own;
+<code>tests/</code> rows classed <code>test-fixture</code> or
+<code>only-names-path</code> came from the naming lines and a search for
+copies of the real root carriers, not a full read; the six sandbox-copy
+rows count the copy as a read without showing that the sandbox consumer
+reads its text. No carrier changed.</li>
+</ul>
+<h4
+id="context-efficiency-wp5a-follow-up-f7-classification-of-the-scripts-that-name-a-carrier-not-a-release-roadmap-item-con-pending-ctxopt-f7-provisional-independent-review-owed">Context
+efficiency WP5a follow-up F7: classification of the scripts that name a
+carrier (not a release; Roadmap-Item CON-PENDING-CTXOPT-F7; PROVISIONAL,
+independent review owed)</h4>
+<ul>
+<li><strong>New data:</strong>
+<code>config/context/carrier_script_classes.tsv</code> has one row for
+each of the 226 tracked files under <code>scripts/</code> that name
+<code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>GEMINI.md</code>
+or <code>QWEN.md</code> by literal name: class (reads-carrier-text,
+writes-carrier, generator, only-names-path, test-fixture), target
+(canonical-root, consumer, fixture, none), a derived WP5b verdict
+(adapt, adapted-wp5a, none), an evidence line and a reason. Result: 25
+rows say <code>adapt</code> (23 read and 2 write the root carriers
+without <code>carrier_body</code>), 13 are already
+<code>adapted-wp5a</code>, 188 need nothing.</li>
+<li><strong>New gate <code>CM-CARRIER-SCRIPT-CLASSES</code></strong>
+(<code>scripts/gates/cm_carrier_script_classes.sh</code>, paired
+<code>..._mutation_test.sh</code>, 14 of 14 cases): census by git
+ls-files with control needles, closed vocabularies, derived verdict,
+evidence line check, a floor check on <code>only-names-path</code> code
+rows; <code>UNCLASSIFIED</code> and any missing, stale or duplicate row
+FAIL. <code>--list-adapt</code> prints what WP5b must change. Registered
+in <code>config/constitution_rules_sweep.tsv</code> and
+<code>config/full_suite_manifest.tsv</code>; two guides under
+<code>docs/scripts/</code>; evidence under
+<code>docs/qa/ctx_wp5b_f7/</code>.</li>
+<li><strong>Not done, not claimed:</strong> no carrier changed; the RED
+run of every script on a scratch copy with thin carriers was not done
+(the <code>adapt</code> rows come from reading the naming lines and the
+<code>cp</code>/read sites, not from running each script thin);
+<code>tests/</code>, <code>skills/</code>, <code>plugins/</code>,
+<code>.pi/</code>, <code>templates/</code> and scripts that reach a
+carrier only through a config list are outside the census;
+only-names-path and test-fixture rows were classified from the naming
+lines, not a full read of each file.</li>
 </ul>
 <h4
 id="context-efficiency-wp12-consumer-forms-consumer_modesh-pinned-import-accepted-by-setup-and-installer-not-a-release-roadmap-item-con-pending-ctxopt-wp12-provisional-independent-review-owed">Context

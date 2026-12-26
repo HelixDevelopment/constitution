@@ -52,19 +52,49 @@ SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "su"}
 GIT_ARG = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
 SSH_ARG = {"-p", "-i", "-l", "-o", "-F", "-J", "-L", "-R", "-D", "-b", "-c", "-e", "-m", "-O", "-Q", "-S", "-W", "-w", "-B", "-E"}
 MAX_DEPTH = 4
-# Risk tokens used (a) when the class table cannot be read and (b) to flag a command that holds one but matched no class.
-# Matched on the decoded command, so a newline or tab is real whitespace.
+# Risk tokens.  RISK_NARROW is used per simple command on the healthy path (a command that matched no class but holds
+# one is `unresolved`, never a silent none); RISK_BROAD is RISK_NARROW plus plain verbs and is used when the tables
+# cannot be read or the command cannot be parsed.  Matched on the decoded command, so a newline or tab is real whitespace.
+# Every repetition is bounded and no two unbounded quantifiers can overlap (no quadratic backtracking).
+_BEF = r"(?:^|[\s/='\"<>@:,{])"                 # characters that may stand before a secret or carrier file name
+_AFT = r"(?=$|[\s'\"<>;|&)*{},/])"              # ... and after it (a glob star, a brace, a path slash)
 _GIT = r"(?<![\w-])git(?:\s+(?:-[cC]\s+[^\s-]\S{0,200}|--[\w-]{1,60}(?:=\S{1,200})?|-[A-Za-z])){0,30}\s+"
-BUILTIN_HIGH_RISK = re.compile(
-    r"(?<![\w.-])(?:rm|shred|unlink|chmod|chown|chgrp|truncate|dd|wipefs|mkfs\S{0,20})(?![\w-])"
-    r"|(?<![\w.-])find\b(?:\s+\S{1,200}){0,60}?\s+-(?:delete|exec|execdir|ok|okdir)\b"
-    r"|(?<![\w.-])rsync\b"
-    r"|" + _GIT + r"(?:push|merge|pull|tag|rm|clean|reset|rebase|submodule\s+(?:deinit|rm))\b"
-    r"|(?<![\w-])gh(?:\s+(?:-R|--repo)\s+\S{1,200}){0,5}\s+(?:pr\s+merge|release|api)\b"
-    r"|(?:^|[;&|(\n])[ \t]{0,20}(?:\./)?(?:\S{0,200}/)?(?:deploy|flash|release|push_all_upstreams|commit-push-all)\S*"
-    r"|(?:^|[\s/='\"<>])(?:\.env(?:\.[\w.-]{1,100})?|api_keys[\w.-]{0,100}|id_rsa[\w.-]{0,100}|id_ed25519[\w.-]{0,100}|[\w.-]{1,100}\.(?:pem|p12|pfx|key))(?=$|[\s'\"<>;|&)])"
-    r"|\.ssh/|/credentials(?![\w-])|credentials\.(?:json|ya?ml|ini|toml|txt|xml|csv)\b"
-    r"|(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md\b|scripts/gates/")
+_TAG_LIST = r"(?:-l|--list|-n\d*|--sort|--contains|--no-contains|--merged|--no-merged|--points-at|--format|-v|--verify)"
+CRED_SRC = (_BEF + r"(?:\.env(?:rc|\.[\w.-]{1,100})?|\.netrc|\.git-credentials|api_keys[\w.-]{0,100}|id_rsa[\w.-]{0,100}"
+            r"|id_ed25519[\w.-]{0,100}|[\w.-]{1,100}\.(?:pem|p12|pfx|key))" + _AFT)
+SSH_SRC = r"(?:^|[\s/='\"<>@:])\.ssh(?=$|[\s/'\"<>;|&)*])"
+CRED_SRC2 = r"/credentials(?![\w-])|credentials\.(?:json|ya?ml|ini|toml|txt|xml|csv)\b"
+GOV_SRC = _BEF + r"(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md" + _AFT
+_NARROW = [
+    r"(?<![\w.-])(?:rm|shred|unlink|chmod|chown|chgrp)(?![\w-])(?:\s+\S{1,200}){0,12}?\s+-(?:[A-Za-z]*[rRfF]|-recursive|-force)(?![\w-])",
+    r"(?<![\w.-])(?:dd\s+\S{1,200}=|wipefs|mkfs\S{0,20})(?![\w-])",
+    r"(?<![\w.-])find\b(?:\s+\S{1,200}){0,60}?\s+-(?:delete|exec|execdir|ok|okdir)\b",
+    r"(?<![\w.-])rsync\b",
+    _GIT + r"(?:push|merge|pull|reset|rebase|clean|rm|apply|am|send-pack|filter-branch|update-ref"
+           r"|tag\s+(?!" + _TAG_LIST + r"(?:\s|=|$))\S|submodule\s+(?:deinit|rm))(?![\w-])",
+    _GIT + r"[$`]",
+    r"(?<![\w-])git\s+-c\s+alias\.",
+    r"(?:^|[;&|(\n])[ \t]{0,20}\{[^\s{}]{1,200},[^\s{}]{1,200}\}",          # brace expansion as the command word
+    r"(?<![\w-])gh(?:\s+(?:-R|--repo)\s+\S{1,200}){0,5}\s+(?:pr\s+merge|release|api)\b",
+    r"(?<![\w-])(?:podman|docker|buildah|skopeo|crane)(?:\s+\S{1,100}){0,5}?\s+push(?![\w-])",
+    r"(?<![\w-])make(?:\s+\S{1,100}){0,6}?\s+(?:deploy|release|flash|publish|push)(?![\w-])",
+    r"(?:^|[;&|(\n])[ \t]{0,20}(?:\./)?(?:\S{0,200}/)?(?:deploy|flash|release|push_all_upstreams|commit-push-all)\S*",
+    r"(?<![\w-])(?:shutil\.rmtree|rmtree|os\.(?:remove|unlink|rmdir|removedirs|system|popen)|subprocess|Popen|child_process"
+    r"|execSync|spawnSync|rmSync|rimraf|FileUtils\.rm|fs\.rm)(?![\w-])",
+    r"\$\{?IFS\b",
+    r"(?:^|[\s;&|(])cd\s+\S{0,200}scripts/gates",
+    r"(?:^|[\s/='\"])[A-Z][\w-]{0,40}\*[\w.*-]{0,40}\.md\b|\{(?:[A-Z]\w{0,20},){1,6}[A-Z]\w{0,20}\}\.md",
+    CRED_SRC, SSH_SRC, CRED_SRC2, GOV_SRC,
+]
+_BROAD_EXTRA = [
+    r"(?<![\w.-])(?:rm|shred|unlink|chmod|chown|chgrp|truncate|dd|wipefs|mkfs\S{0,20})(?![\w-])",
+    _GIT + r"(?:push|merge|pull|tag|rm|clean|reset|rebase|submodule\s+(?:deinit|rm))(?![\w-])",
+    r"(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md\b|scripts/gates/",
+    r"(?<![\w.-])(?:sed|perl)(?:\s+\S{1,100}){0,6}?\s+-[A-Za-z]*i\b",      # in-place edit of files whose names the text may not show
+]
+RISK_NARROW = re.compile("|".join(_NARROW))
+BUILTIN_HIGH_RISK = re.compile("|".join(_NARROW + _BROAD_EXTRA))
+SINK = "<shell-reads-stdin>"      # marker segment: a shell with no script, so it runs what is piped to it
 CONFIDENT_SCORE = 3     # card-word overlap below which, with no pin hit, a prompt selection is low confidence (fallback)
 RISK_SCAN_CHARS = 100000   # the risk scan never reads more than this many characters (bounded time)
 KNOWN_TOOLS_DEFAULT = ()
@@ -275,45 +305,69 @@ def split_segments(cmd):
     return segs
 
 
-def substitutions(cmd):
-    """Bodies of $(...) and backticks, also inside double quotes (not inside single quotes)."""
-    res, i, n, sq = [], 0, len(cmd), False
-    while i < n and len(res) < 64:
+def substitution_spans(cmd):
+    """Top-level (start, end, body) of $(...), <(...), >(...) and backtick substitutions, found outside single quotes
+    and also inside double quotes (an apostrophe inside double quotes is a plain character). The second result is
+    True when the 64-span ceiling cut the scan (the rest of the command was not inspected)."""
+    res, i, n, sq, dq = [], 0, len(cmd), False, False
+    while i < n:
+        if len(res) >= 64:
+            return res, True
         ch = cmd[i]
-        if ch == "\\":
-            i += 2
-            continue
         if sq:
             sq = ch != "'"
-        elif ch == "'":
+        elif ch == "\\":
+            i += 2
+            continue
+        elif ch == "'" and not dq:
             sq = True
-        elif cmd.startswith("$(", i) or cmd.startswith("<(", i) or cmd.startswith(">(", i):
+        elif ch == '"':
+            dq = not dq
+        elif cmd.startswith("$(", i) or (not dq and (cmd.startswith("<(", i) or cmd.startswith(">(", i))):
             depth, j = 1, i + 2
             while j < n and depth:
                 depth += (cmd[j] == "(") - (cmd[j] == ")")
                 j += 1
-            res.append(cmd[i + 2:j - 1] if depth == 0 else cmd[i + 2:])
+            res.append((i, j, cmd[i + 2:j - 1] if depth == 0 else cmd[i + 2:]))
             i = j
             continue
         elif ch == "`":
             j = i + 1
             while j < n and cmd[j] != "`":
                 j += 2 if cmd[j] == "\\" else 1
-            res.append(cmd[i + 1:j])
+            res.append((i, j + 1, cmd[i + 1:j]))
             i = j + 1
             continue
         i += 1
-    return res
+    return res, False
+
+
+SUBST = "__SUBST__"
+
+
+def mask_substitutions(cmd, spans):
+    """cmd with every substitution replaced by a placeholder word, so that `$(echo x) -rf y` shows a verb that is
+    only known at run time instead of splitting at its parentheses."""
+    out, pos = [], 0
+    for st, en, _ in spans:
+        out.append(cmd[pos:st])
+        out.append(SUBST)
+        pos = en
+    out.append(cmd[pos:])
+    return "".join(out)
 
 
 def strip_prefix(tokens):
     """Cut env assignments, shell keywords, wrappers (sudo, env, nice, timeout, xargs, ...) and their options.
-    Returns (tokens, indirect)."""
-    i, n, ind = 0, len(tokens), False
+    Returns (tokens, indirect, values of the cut assignments)."""
+    i, n, ind, vals = 0, len(tokens), False, []
     while i < n:
         t = tokens[i]
         b = os.path.basename(t) if t.startswith("/") else t
-        if re.match(r"^[A-Za-z_]\w*=", t) or b in KEYWORDS:
+        if re.match(r"^[A-Za-z_]\w*=", t):
+            vals.append(t.split("=", 1)[1])
+            i += 1
+        elif b in KEYWORDS:
             i += 1
         elif b in PREFIX_ARGS:
             takes = PREFIX_ARGS[b]
@@ -330,7 +384,7 @@ def strip_prefix(tokens):
                 i += 1
         else:
             break
-    return tokens[i:], ind
+    return tokens[i:], ind, vals
 
 
 def seg_strings(toks, depth):
@@ -338,16 +392,21 @@ def seg_strings(toks, depth):
     shell -c bodies, eval and ssh remote commands. Returns (strings, indirect)."""
     out, ind = [], False
     for _ in range(8):
-        toks, i2 = strip_prefix(toks)
+        toks, i2, vals = strip_prefix(toks)
         ind = ind or i2
+        out += [x for x in vals if RISK_NARROW.search(x[:RISK_SCAN_CHARS])]     # `CMD='rm -rf x'; bash -c "$CMD"`
         if not toks:
             return out, ind
         v = os.path.basename(toks[0]) if toks[0].startswith("/") else toks[0]
+        if v.startswith(SUBST) or v[:1] in "$`":
+            ind = True                  # the command word is only known at run time
         toks = [v] + toks[1:]
         if v == "git":
             k = 1
             while k < len(toks) and toks[k].startswith("-"):
                 k += 2 if toks[k] in GIT_ARG else 1
+            if any(x.startswith("alias.") for x in toks[1:k]):
+                out.append(" ".join(toks))      # `git -c alias.p=push p`: the alias hides the verb, keep the full text
             toks = ["git"] + toks[k:]
         elif v == "gh":
             rest, k = [], 1
@@ -363,13 +422,21 @@ def seg_strings(toks, depth):
             toks = ["gh"] + rest
         elif v in SHELLS:
             k = next((j for j in range(1, len(toks)) if re.fullmatch(r"-[A-Za-z]*c[A-Za-z]*", toks[j])), None)
-            if k is not None and k + 1 < len(toks):
-                o, ii = analyse(toks[k + 1], depth + 1)
-                return out + o, ind or ii
+            if k is not None:
+                body = next((j for j in range(k + 1, len(toks)) if not toks[j].startswith("-")), None)
+                if body is not None:
+                    o, ii = analyse(toks[body], depth + 1)
+                    rest = toks[body + 1:]
+                    if rest:            # `bash -c '"$@"' _ rm -rf x`: the arguments after $0 are the real command
+                        ii = True
+                        o = o + (analyse(" ".join(rest[1:]), depth + 1)[0] if len(rest) > 1 else [])
+                    return out + o, ind or ii
             k = 1
             while k < len(toks) and toks[k].startswith("-"):
                 k += 1
             toks = toks[k:]           # `bash script.sh`: the script is the command
+            if not toks:
+                return out + [SINK], ind    # no script: the shell runs what is piped to it
             continue
         elif v == "eval":
             o, ii = analyse(" ".join(toks[1:]), depth + 1)
@@ -393,12 +460,13 @@ def analyse(cmd, depth=0):
     Raises ValueError when cmd cannot be parsed."""
     if depth > MAX_DEPTH:
         return [cmd], True
-    out, ind = [], False
-    for toks in split_segments(cmd):
+    out = []
+    spans, ind = substitution_spans(cmd)
+    for toks in split_segments(mask_substitutions(cmd, spans)):
         o, i2 = seg_strings(toks, depth)
         out += o
         ind = ind or i2
-    for inner in substitutions(cmd):
+    for _, _, inner in spans:
         if inner.strip():
             try:
                 o, i2 = analyse(inner, depth + 1)
@@ -541,6 +609,9 @@ def build(d, event, payload, window, declare):
             prompt = prompt[: d["budgets"]["max_prompt_chars"]]
             out["truncated"] = True
         text = normalize(prompt)
+        if len(text) > d["budgets"]["max_prompt_chars"]:         # NFKC can expand a character into many
+            text = text[: d["budgets"]["max_prompt_chars"]]
+            out["truncated"] = True
         if not text:
             out["unresolved"].append("prompt:empty")
             fallback = True
@@ -653,25 +724,33 @@ def analyse_command(d, cmd, out, cls_names, should, reasons):
         if indirect:
             out["unresolved"].append("command:indirect")
             doubt = True
-        should += select_text(d, normalize(" ".join(segs)), reasons, False)[0]
+        should += select_text(d, normalize(" ".join(x for x in segs if x != SINK)), reasons, False)[0]
     except (ValueError, RecursionError):
         segs, indirect = lenient_segments(head)
         out["unresolved"].append("command:unparseable")
         doubt = True
         risky = has_risk(cmd, d)
-        cls_names += classes_for_segments(classes, segs)
+        cls_names += classes_for_segments(classes, [x for x in segs if x != SINK])
         if cls_names or risky:
             out["blocked"] = True
             out["blocked_reason"] = "unparseable command holds a high-risk token"
         return doubt
-    found = classes_for_segments(classes, segs)
-    cls_names += found
-    # echo and printf only print their words: a risky word there is text, not an action
-    visible = "\n".join(x for x in segs if x.split(" ", 1)[0] not in ("echo", "printf"))
-    if not found and has_risk(visible, d):
-        # a high-risk token is present but no class matched: never a silent "none"
-        out["unresolved"].append("command:risk-token-unclassified")
-        doubt = True
+    # the check is made per simple command: a class matched by one command never silences a risky word in another
+    sink = SINK in segs
+    segs = [x for x in segs if x != SINK]
+    for seg in segs:
+        found = classes_for_segments(classes, [seg])
+        cls_names += found
+        if found:
+            continue
+        # echo and printf only print their words: a risky word there is text, not an action, unless a shell
+        # reads what is printed (`echo '...' | bash`)
+        if not sink and seg.split(" ", 1)[0] in ("echo", "printf"):
+            continue
+        if RISK_NARROW.search(seg[:RISK_SCAN_CHARS]):
+            # a high-risk token is present but no class matched: never a silent "none"
+            out["unresolved"].append("command:risk-token-unclassified")
+            doubt = True
     return doubt
 
 
@@ -684,33 +763,54 @@ def has_risk(text, d=None):
     return any(re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(x), t) for x in toks)
 
 
+def strings_of(obj, skip=("content",), cap=2000):
+    """Every string of a decoded JSON value (at most `cap` nodes), except the values of the keys in `skip`."""
+    texts, stack, seen = [], [obj], 0
+    while stack and seen < cap:
+        x = stack.pop()
+        seen += 1
+        if isinstance(x, str):
+            texts.append(x)
+        elif isinstance(x, dict):
+            stack.extend(v for k, v in x.items() if k not in skip)
+        elif isinstance(x, list):
+            stack.extend(x)
+    return texts
+
+
 def risk_texts(payload_text):
     """The strings of a hook payload that a risky action can hide in, decoded from JSON so that a newline or tab
-    is real whitespace; falls back to the raw text with the JSON escapes \\n \\t \\r read as whitespace."""
-    texts = []
+    is real whitespace: every string of tool_input except `content` (a command, a path, an MCP argument, in any
+    key); falls back to the raw text with the JSON escapes for a newline, tab and carriage return read as whitespace."""
     try:
         obj = json.loads(payload_text)
     except (ValueError, RecursionError):
         obj = None
+    texts = []
     if isinstance(obj, dict) and isinstance(obj.get("tool_input"), dict):
-        tin = obj["tool_input"]
-        for k in ("command", "file_path", "notebook_path", "path"):
-            if isinstance(tin.get(k), str):
-                texts.append(tin[k])
+        texts = strings_of(obj["tool_input"])
     elif obj is not None:
-        stack, seen = [obj], 0
-        while stack and seen < 2000:
-            x = stack.pop()
-            seen += 1
-            if isinstance(x, str):
-                texts.append(x)
-            elif isinstance(x, dict):
-                stack.extend(x.values())
-            elif isinstance(x, list):
-                stack.extend(x)
+        texts = strings_of(obj, skip=())
     if obj is None or not texts:
-        texts.append(re.sub(r"\\[ntr]", " ", payload_text[:RISK_SCAN_CHARS]))
+        texts.append(re.sub(r"\\(?:[ntr]|u000[9aAdD])", " ", payload_text[:RISK_SCAN_CHARS + 1]))
     return texts
+
+
+def fail_closed_risky(t):
+    """Tables unreadable: True when t may hold a high-risk action. Needs no table: the raw text and the simple
+    commands the shell analyser finds (so quoted verbs, git options and continuations are read). A text longer than the
+    scan ceiling is risky (the part after the ceiling was not read)."""
+    if len(t) > RISK_SCAN_CHARS:
+        return True
+    if BUILTIN_HIGH_RISK.search(t):
+        return True
+    try:
+        segs, _ = analyse(t)
+    except (ValueError, RecursionError):
+        segs = lenient_segments(t)[0]
+    except Exception:
+        return False
+    return any(BUILTIN_HIGH_RISK.search(x) for x in segs)
 
 
 def fail_closed(event, payload_text, why):
@@ -718,8 +818,7 @@ def fail_closed(event, payload_text, why):
            "should": [], "pending": [], "action_class": "none", "action_classes": [], "blocked": False,
            "blocked_reason": "", "unresolved": ["input:unreadable"], "reasons": [], "truncated": False,
            "budget_chars": 3000, "catalog_sha256": "", "ids_omitted": 0}
-    if event == "PreToolUse" and payload_text and any(BUILTIN_HIGH_RISK.search(t[:RISK_SCAN_CHARS])
-                                                     for t in risk_texts(payload_text)):
+    if event == "PreToolUse" and payload_text and any(fail_closed_risky(t) for t in risk_texts(payload_text)):
         out["blocked"] = True
         out["blocked_reason"] = "input unreadable and holds a high-risk token"
     return out
@@ -730,20 +829,43 @@ def dumps(o):
 
 
 def subject_salt(path):
-    """A random per-log salt (0600, next to the log) so a short subject cannot be guessed from its hash."""
+    """A random per-log salt (0600, next to the log) so a short subject cannot be guessed from its hash. Created
+    atomically (a private temp file, then a hard link that fails when the salt exists), so parallel first runs all
+    end up with the same complete salt and none loses its record."""
     sp = os.path.join(os.path.dirname(path) or ".", "router_shadow.salt")
-    try:
-        with open(sp, "rb") as fh:
-            salt = fh.read()
-        if len(salt) >= 16:
-            return salt
-    except OSError:
-        pass
+
+    def read():
+        try:
+            with open(sp, "rb") as fh:
+                salt = fh.read()
+            return salt if len(salt) >= 16 else None
+        except OSError:
+            return None
+
+    salt = read()
+    if salt:
+        return salt
     salt = os.urandom(32)
-    fd = os.open(sp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    tmp = "%s.%d.%s.tmp" % (sp, os.getpid(), salt[:4].hex())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as fh:
         fh.write(salt)
-    return salt
+    try:
+        try:
+            os.link(tmp, sp)
+        except FileExistsError:
+            other = read()
+            if other:
+                return other
+            os.replace(tmp, sp)         # an existing salt shorter than 16 bytes is replaced atomically
+        except OSError:
+            os.replace(tmp, sp)         # no hard links on this file system
+    finally:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+    return read() or salt
 
 
 def shadow_log(path, rec, subject):

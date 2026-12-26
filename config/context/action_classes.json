@@ -35,11 +35,11 @@
     "11.4.287"
    ],
    "commands": [
-    "^(?:rm|shred|unlink)\\s(?:.*\\s)?(?:-[A-Za-z]*[rR][A-Za-z]*|--recursive)(?:\\s|$)",
-    "^(?:chmod|chown|chgrp)\\s(?:.*\\s)?(?:-[A-Za-z]*R[A-Za-z]*|--recursive)(?:\\s|$)",
+    "^(?:rm|shred|unlink)\\s(?:.*\\s)?(?:-(?=[A-Za-z]*[rR])[A-Za-z]+|--recursive)(?:\\s|$)",
+    "^(?:chmod|chown|chgrp)\\s(?:.*\\s)?(?:-(?=[A-Za-z]*R)[A-Za-z]+|--recursive)(?:\\s|$)",
     "^find\\s.*(?:\\s-delete\\b|\\s-exec(?:dir)?\\s+(?:\\S*/)?(?:rm|shred)\\b)",
     "^rsync\\s.*--delete",
-    "^git\\s+clean\\s(?:.*\\s)?(?:-[A-Za-z]*f[A-Za-z]*|--force)(?:\\s|$)",
+    "^git\\s+clean\\s(?:.*\\s)?(?:-(?=[A-Za-z]*f)[A-Za-z]+|--force)(?:\\s|$)",
     "^(?:python[0-9.]*|perl|ruby|node)\\s.*(?:rmtree|os\\.(?:remove|unlink|rmdir|removedirs)|rmSync|fs\\.rm|rimraf|FileUtils\\.rm|File\\.delete)",
     "^(?:mkfs\\S*|wipefs)(?:\\s|$)",
     "^dd\\s.*\\sof=/dev/"
@@ -96,8 +96,8 @@
    ],
    "commands": [],
    "path_commands": [
-    "(?:^|[\\s/='\"<>])(?:\\.env(?:\\.[\\w.-]{1,100})?|api_keys[\\w.-]{0,100}|id_rsa[\\w.-]{0,100}|id_ed25519[\\w.-]{0,100}|[\\w.-]{1,100}\\.(?:pem|p12|pfx|key))(?=$|[\\s'\"<>;|&)])",
-    "\\.ssh/",
+    "(?:^|[\\s/='\\\"<>@:,{])(?:\\.env(?:rc|\\.[\\w.-]{1,100})?|\\.netrc|\\.git-credentials|api_keys[\\w.-]{0,100}|id_rsa[\\w.-]{0,100}|id_ed25519[\\w.-]{0,100}|[\\w.-]{1,100}\\.(?:pem|p12|pfx|key))(?=$|[\\s'\\\"<>;|&)*{},/])",
+    "(?:^|[\\s/='\\\"<>@:])\\.ssh(?=$|[\\s/'\\\"<>;|&)*])",
     "/credentials(?![\\w-])",
     "credentials\\.(?:json|ya?ml|ini|toml|txt|xml|csv)\\b"
    ],
@@ -141,7 +141,7 @@
     "scripts/gates/*"
    ],
    "path_commands": [
-    "(?:^|[\\s/='\"<>])(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\\.md(?=$|[\\s'\"<>;|&)])",
+    "(?:^|[\\s/='\\\"<>@:,{])(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\\.md(?=$|[\\s'\\\"<>;|&)*{},/])",
     "^(?:sed\\s.*-i|perl\\s.*-i|tee|cp|mv|install|truncate|rm)\\s.*scripts/gates/",
     "(?:>>?|\\btee)\\s*\\S*scripts/gates/"
    ]
