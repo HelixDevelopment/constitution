@@ -1,5 +1,14 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Context efficiency WP12 follow-ups: hook-command recogniser and list-item fences (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL, independent review owed)
+
+- **Closes the blocking follow-ups B1 and B2 of PR 143 (GO-with-follow-ups) and the cheap ones T2, R4, R5.** `scripts/context/consumer_mode.sh` only; data-safety code (writes, backup, verify, rename, undo) is untouched.
+- **B1 (hook recogniser):** ordinary commands that wrap the registered hook are accepted (`timeout 10 bash H`, `nice -n 5 bash H`, `[ -f H ] && bash H`, `FOO=/opt/x bash H`, `true; bash H`, `env -i`, `ionice`, `nohup`, `false || bash H`); a structural exact-match path accepts the command the constitution declares in the optional `config/ctx_hook_commands.tsv` (byte for byte, hook file must exist; no table ships yet, WP10 declares it); reachability is tracked (`exit 0; ...`, `false && ...`, `true || ...` still refuse). A command that does not run the hook is never accepted. `bash -n H` / `sh -n H` (T2) no longer count as running it.
+- **B2 (fences):** a list-item fence ends where its item ends; a fence line at column 0 opens a new block (an import inside is code, no false ok); a never-closed list fence no longer swallows a later real import; list-like lines indented 4 or more outside a list are not fences.
+- **R4:** a heading inserted before a last-line import without a line end takes the file's CRLF. **R5:** the project root is passed to `awk` through the environment; a path with a backslash passes `opt-in`.
+- **Tests (RED first, 21 cases failed on the PR 143 script):** `test_consumer_mode_safety.sh` 136 to 176 cases, 14 new mutants in the table (all killed; 2 more, a deep list marker and a list-fence closing indent, are equivalent and documented). Other consumer suites unchanged: 96 / 26 / 15 / 41.
+- **Not done, not claimed:** no live agent session; `bash -c '...'`, `eval`, unknown wrappers and paths with a space are still "not ok" (fail-safe); no `config/ctx_hook_commands.tsv` is shipped (WP10); independent review owed.
+
 #### Context efficiency WP12: consumer forms, `consumer_mode.sh`, pinned import accepted by setup and installer (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP12; PROVISIONAL, independent review owed)
 
 - **New (nothing flips; all four carriers stay `full`):** `scripts/context/consumer_mode.sh` with `check` (read-only; exit 1 and the fix command for a thin import without registered hooks once the carriers are thin), `pin-full` (heading `## INHERITED FROM <path>/CLAUDE.md` plus `@<path>/carriers/full/CLAUDE.full.md`, both layouts, hash-verified backup, byte-preserving, refuses a missing full text), `opt-in` (refused without registered hooks in SessionStart and PreToolUse and without a `HELIX-CTX ACTIVE` evidence line) and `undo`.

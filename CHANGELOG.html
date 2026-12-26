@@ -445,6 +445,49 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp12-follow-ups-hook-command-recogniser-and-list-item-fences-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed">Context
+efficiency WP12 follow-ups: hook-command recogniser and list-item fences
+(not a release; Roadmap-Item CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL,
+independent review owed)</h4>
+<ul>
+<li><strong>Closes the blocking follow-ups B1 and B2 of PR 143
+(GO-with-follow-ups) and the cheap ones T2, R4, R5.</strong>
+<code>scripts/context/consumer_mode.sh</code> only; data-safety code
+(writes, backup, verify, rename, undo) is untouched.</li>
+<li><strong>B1 (hook recogniser):</strong> ordinary commands that wrap
+the registered hook are accepted (<code>timeout 10 bash H</code>,
+<code>nice -n 5 bash H</code>, <code>[ -f H ] &amp;&amp; bash H</code>,
+<code>FOO=/opt/x bash H</code>, <code>true; bash H</code>,
+<code>env -i</code>, <code>ionice</code>, <code>nohup</code>,
+<code>false || bash H</code>); a structural exact-match path accepts the
+command the constitution declares in the optional
+<code>config/ctx_hook_commands.tsv</code> (byte for byte, hook file must
+exist; no table ships yet, WP10 declares it); reachability is tracked
+(<code>exit 0; ...</code>, <code>false &amp;&amp; ...</code>,
+<code>true || ...</code> still refuse). A command that does not run the
+hook is never accepted. <code>bash -n H</code> / <code>sh -n H</code>
+(T2) no longer count as running it.</li>
+<li><strong>B2 (fences):</strong> a list-item fence ends where its item
+ends; a fence line at column 0 opens a new block (an import inside is
+code, no false ok); a never-closed list fence no longer swallows a later
+real import; list-like lines indented 4 or more outside a list are not
+fences.</li>
+<li><strong>R4:</strong> a heading inserted before a last-line import
+without a line end takes the file's CRLF. <strong>R5:</strong> the
+project root is passed to <code>awk</code> through the environment; a
+path with a backslash passes <code>opt-in</code>.</li>
+<li><strong>Tests (RED first, 21 cases failed on the PR 143
+script):</strong> <code>test_consumer_mode_safety.sh</code> 136 to 176
+cases, 14 new mutants in the table (all killed; 2 more, a deep list
+marker and a list-fence closing indent, are equivalent and documented).
+Other consumer suites unchanged: 96 / 26 / 15 / 41.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session;
+<code>bash -c '...'</code>, <code>eval</code>, unknown wrappers and
+paths with a space are still "not ok" (fail-safe); no
+<code>config/ctx_hook_commands.tsv</code> is shipped (WP10); independent
+review owed.</li>
+</ul>
+<h4
 id="context-efficiency-wp12-consumer-forms-consumer_modesh-pinned-import-accepted-by-setup-and-installer-not-a-release-roadmap-item-con-pending-ctxopt-wp12-provisional-independent-review-owed">Context
 efficiency WP12: consumer forms, <code>consumer_mode.sh</code>, pinned
 import accepted by setup and installer (not a release; Roadmap-Item
