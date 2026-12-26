@@ -445,6 +445,64 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp12-follow-ups-closed-list-hook-recogniser-and-container-stack-fences-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed">Context
+efficiency WP12 follow-ups: closed-list hook recogniser and
+container-stack fences (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>Round 2 replaces the shell-parsing recogniser (review of PR
+149, NO-GO: 60 false "ok" over 161 command shapes, 18 of them also on
+<code>main</code>).</strong>
+<code>scripts/context/consumer_mode.sh</code> only; data-safety code is
+untouched. A registered hook command now counts only when it is (a) byte
+for byte the form <code>config/ctx_hook_commands.tsv</code> declares for
+that event (one line, FILE tied to COMMAND, a CRLF table and a last row
+without a newline are read, a malformed row is ignored with a note), or
+(b) one of a closed list of templates:
+<code>[timeout N[smhd] ](bash|sh|python3|node) PATH</code>, one line,
+single spaces, no flags, PATH being
+<code>"$CLAUDE_PROJECT_DIR/rel"</code>,
+<code>$CLAUDE_PROJECT_DIR/rel</code> or a project-root-relative
+<code>rel</code> that contains the marker, has no <code>..</code> or
+<code>//</code>, exists and is readable under the project root, fits the
+interpreter (<code>.sh</code>/<code>.bash</code> for bash and sh,
+<code>.py</code>, <code>.js</code>/<code>.mjs</code>/<code>.cjs</code>)
+and, when the table exists, is a file the table declares. A command with
+a line break is skipped by the <code>jq</code> filter.</li>
+<li><strong>Refused on the safe side (documented, not bugs):</strong>
+flags (<code>bash -e</code>, <code>timeout -k</code>), wrappers
+(<code>nice</code>, <code>env</code>, <code>nohup</code>,
+<code>ionice</code>), redirects, <code>|| true</code>,
+<code>; exit 0</code>, <code>&amp;&amp;</code> chains,
+<code>cd d &amp;&amp; bash H</code>, <code>if [ -f H ]</code>,
+<code>. H</code>, <code>time</code>, <code>bash -o pipefail</code>,
+<code>bash -c</code>, a constitution-relative path that exits 127 from
+the project root (F2), a path with a space. Register
+<code>bash &lt;project-relative hook&gt;</code> or the declared
+form.</li>
+<li><strong>Fences (F3, F4):</strong> a container-stack model (open list
+items with content columns, lazy continuation, empty items, tab-aware
+columns) replaces the two flags; checked against CommonMark
+(markdown-it) on the 36 review shapes (0 differ) and a 3000-document
+fuzz (0 false ok; one false refusal, a blockquote with an empty list
+item before a fence, on the safe side). <strong>F5:</strong> the exact
+table reads CRLF and a missing final newline and ties FILE to COMMAND.
+<strong>F8:</strong> <code>heol</code> is local in
+<code>swap_import</code>.</li>
+<li><strong>Tests:</strong> new
+<code>tests/context/test_consumer_mode_shapes.sh</code> (all 161 review
+shapes plus 22 own, each executed with bash, soundness and precision
+against an independent template oracle; 36 fence shapes; exact-table,
+path and interpreter cases). Consumer suites after the change: 96 / 184
+/ 26 / 15 / 41 and the shapes suite. The 12 review mutants are adopted
+(a2 to a6 and a11 re-expressed on the new seams, a7 and a9 equivalent),
+40 mutants on the new code, and the runner starts with an unmutated
+control run of the suites it uses.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session; the
+closed list does not recognise every command that runs a hook (it
+refuses where unsure); independent review owed.</li>
+</ul>
+<h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
 efficiency WP2: generated L0 core and footprint gate (not a release;
 Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review
