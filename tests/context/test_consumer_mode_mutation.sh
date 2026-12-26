@@ -24,6 +24,12 @@ cleanup() { local f; for f in "${MUT_FILES[@]}"; do [ -n "$f" ] && rm -f -- "${f
 trap cleanup EXIT
 k=0; s=0; b=0
 want=("$@")
+# Control: the UNMUTATED script must PASS each suite the runner starts; otherwise a "KILLED" could be a suite that never started (review F6).
+ctl=0
+for s_ in test_consumer_mode_shapes.sh test_consumer_mode.sh; do
+  nice -n 15 bash "$T/$s_" "$REPO/scripts/context/consumer_mode.sh" >/dev/null 2>&1 || { echo "CONTROL-FAIL $s_ (unmutated script does not pass: the runner cannot trust KILLED)"; ctl=1; }
+done
+[ "$ctl" -eq 0 ] || exit 2
 while read -r name kind; do
   [ -n "$name" ] || continue
   if [ "${#want[@]}" -gt 0 ]; then m=0; for w in "${want[@]}"; do [ "$w" = "$name" ] && m=1; done; [ "$m" = 1 ] || continue; fi
@@ -35,6 +41,9 @@ while read -r name kind; do
   rc=0
   case "$kind" in
     cm)    nice -n 15 bash "$T/test_consumer_mode.sh" "$REPO/$mut" >/dev/null 2>&1 || rc=1
+           [ "$rc" -ne 0 ] || { CM_SKIP_ENOSPC=1 nice -n 15 bash "$T/test_consumer_mode_safety.sh" "$REPO/$mut" >/dev/null 2>&1 || rc=1; } ;;
+    hk)    nice -n 15 bash "$T/test_consumer_mode_shapes.sh" "$REPO/$mut" >/dev/null 2>&1 || rc=1
+           [ "$rc" -ne 0 ] || { nice -n 15 bash "$T/test_consumer_mode.sh" "$REPO/$mut" >/dev/null 2>&1 || rc=1; }
            [ "$rc" -ne 0 ] || { CM_SKIP_ENOSPC=1 nice -n 15 bash "$T/test_consumer_mode_safety.sh" "$REPO/$mut" >/dev/null 2>&1 || rc=1; } ;;
     setup) SETUP_UNDER_TEST="$REPO/$mut" nice -n 15 bash "$T/test_consumer_setup_bytes.sh" A >/dev/null 2>&1 || rc=1 ;;
     wire)  nice -n 15 bash "$T/test_consumer_update_wiring.sh" "$REPO/$mut" >/dev/null 2>&1 || rc=1 ;;

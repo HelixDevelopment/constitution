@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-26T12:00:00Z |
+| Last modified | 2026-12-26T14:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -51,3 +51,5 @@ Without `bwrap` or a usable tmpfs the full-disk case is an honest SKIP, never a 
 2026-12-25: evidence under `docs/qa/ctx_wp12/` (RED and GREEN runs, mutation run). PROVISIONAL: independent review owed; no live agent session was run.
 
 Round 3 adds the `R3` sections: fence cases (inline span, 4-backtick block, list-item fence, other fence char, length, info string), hook command operator cases (`;`, `||`, redirections, `true`/`echo`/`false &&` not ok), a failing state-file write, and a missing evidence file.
+
+Round 2 of the follow-up (CON-PENDING-CTXOPT-WP12-FU): the hook cases use the closed list (`bash $REL/scripts/context/hooks/...`, project-relative paths; constitution-relative paths are refused, F2). The `FU B1` block now holds accept cases for `timeout 10`, `timeout 1.5s sh` and the quoted/unquoted `$CLAUDE_PROJECT_DIR` forms and about 25 refusals (flags, wrappers, two-line commands, `command -v`, interpreter mismatch). The exhaustive shape table is in `test_consumer_mode_shapes.sh`.

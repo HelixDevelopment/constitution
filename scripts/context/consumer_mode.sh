@@ -41,10 +41,13 @@
 #           gate cm_canonical_root_clarity requires), §11.4.157, §11.4.201, §11.4.224, §11.4.287,
 #           docs/scripts/consumer_mode.md.
 # Honest boundary (§11.4.6): the hook check reads the project settings: SessionStart and PreToolUse must each carry a
-#           command that RUNS an existing file under the marker (exactly the form declared in config/ctx_hook_commands.tsv, or
-#           a reachable simple command that runs it, optionally behind known wrappers such as timeout, nice, env; not a syntax
-#           check, not inside a shell comment), and
-#           `disableAllHooks` must not be true; it does not run a session. `opt-in` does NOT register hooks (that is the
+#           command that is EXACTLY a form declared in config/ctx_hook_commands.tsv (byte for byte, one line), or one of a closed
+#           list of templates: [timeout <number>] then bash|sh|python3|node then the hook path (project-root relative, or with a
+#           "$CLAUDE_PROJECT_DIR/" prefix), no flag, no operator, no substitution. Everything else is REFUSED, including commands
+#           that do run the hook (a redirect, `|| true`, `; exit 0`, `cd d &&`, env/nice/nohup, `bash -e`): the safe side. No shell
+#           is parsed; the hook file must exist under the project root as the hook would run, and (when the table exists) be a
+#           file the table declares. It does not run a session.
+#           `disableAllHooks` must not be true. `opt-in` does NOT register hooks (that is the
 #           operator's step) and its evidence is an ATTESTATION, not proof: a line `HELIX-CTX ACTIVE ts=<epoch>
 #           project=<this root>` in a file that is no older than HELIX_CTX_EVIDENCE_WINDOW_S (default 86400 s). Anyone
 #           who can write a file can forge it; the residual is closed only by the live-session proof of WP9.
@@ -107,7 +110,7 @@ sha() { sha256sum -- "$1" | cut -d' ' -f1; }
 # `@x`, an absolute `@<root>/x` equals `@x` (setup.sh accepts these forms); lines inside a fenced code block never count
 # (Claude Code does not evaluate imports in code blocks).
 AWK_NORM='
-BEGIN { root = ENVIRON["CM_ROOT"]; inl = 0 }
+BEGIN { root = ENVIRON["CM_ROOT"]; d = 0; para = 0; fence = "" }
 function norm(s,   r) {
   sub(/\r$/, "", s); sub(/[ \t]+$/, "", s)
   if (substr(s, 1, 1) != "@") return s
@@ -117,9 +120,11 @@ function norm(s,   r) {
   return "@" r
 }
 # indent(str): the width in columns of the leading white space (a tab goes to the next multiple of 4)
-function indent(str,   i, c, w) {
+function indent(str) { return wsw(str, 0) }
+# wsw(str, col0): the width of the leading white space of str when str starts at column col0
+function wsw(str, col0,   i, c, w) {
   w = 0
-  for (i = 1; i <= length(str); i++) { c = substr(str, i, 1); if (c == " ") w++; else if (c == "\t") w += 4 - (w % 4); else break }
+  for (i = 1; i <= length(str); i++) { c = substr(str, i, 1); if (c == " ") w++; else if (c == "\t") w += 4 - ((col0 + w) % 4); else break }
   return w
 }
 # strip_cols(str, n): remove n columns of leading white space
@@ -128,29 +133,57 @@ function strip_cols(str, n,   i, c, w) {
   for (i = 1; i <= length(str) && w < n; i++) { c = substr(str, i, 1); if (c == " ") w++; else if (c == "\t") w += 4 - (w % 4); else break }
   return substr(str, i)
 }
+# The container model: ci[1..d] are the content columns of the open list items (a stack). A line first closes the items it is not
+# indented into (unless it is a lazy continuation of a paragraph), then may open items (a marker, also `- - x`) and then a fence.
+# A fence inside items ends where its innermost item ends: a non-blank line indented less than fcind.
 { s = $0; if (NR == 1) sub(/^\357\273\277/, "", s)
   blank = (s ~ /^[ \t\r]*$/)
-  # a list-item fence ends where the item ends: a non-blank line indented less than the item content is ordinary content
-  if (fence != "" && flist && !blank && indent(s) < cind) fence = ""
+  if (fence != "" && flist && !blank && indent(s) < fcind) fence = ""
   if (fence == "") {
-    fl = s; lst = 0; mk = 0
-    if (match(fl, /^ *([-*+]|[0-9]+[.)])/)) {
-      m1 = RLENGTH; rest = substr(fl, m1 + 1); lead = indent(fl)
-      if (rest ~ /^[ \t]/ && (lead <= 3 || inl)) {
-        sp = indent(rest); cind = m1 + (sp >= 5 ? 1 : sp); lst = 1; mk = 1
-        fl = substr(fl, m1 + 1); sub(/^[ \t]+/, "", fl); if (sp >= 5) fl = "x"
+    if (blank) { para = 0; if (lastempty && d > 0) d--; lastempty = 0 }
+    else {
+      ind = indent(s); d0 = d
+      while (d > 0 && ci[d] > ind) d--
+      base = (d > 0) ? ci[d] : 0
+      fl = (d > 0) ? strip_cols(s, base) : s
+      lead = 0; while (substr(fl, lead + 1, 1) == " ") lead++
+      code = (substr(fl, 1, 1) == "\t" || lead >= 4)
+      ismk = 0; bs = 0; opened = 0; empty = 0
+      if (!code) {
+        fl = substr(fl, lead + 1); col = base + lead
+        if (fl !~ /^([-*_][ \t]*){3,}[ \t\r]*$/) {
+          while (match(fl, /^([-*+]|[0-9]+[.)])/)) {
+            mw = RLENGTH; mtxt = substr(fl, 1, mw)
+            if (mtxt ~ /^[0-9]/ && mw - 1 > 9) break
+            r = substr(fl, mw + 1); sub(/\r$/, "", r)
+            if (r != "" && r !~ /^[ \t]/) break
+            if (para && d == d0 && !ismk && (r ~ /^[ \t]*$/ || (mtxt ~ /^[0-9]/ && mtxt !~ /^0*1[.)]$/))) break
+            sp = wsw(r, col + mw)
+            if (r ~ /^[ \t]*$/) { w = 1; fl = ""; empty = 1 }
+            else if (sp >= 5) { w = 1; fl = "x" }
+            else { w = sp; fl = r; sub(/^[ \t]+/, "", fl) }
+            d++; ci[d] = col + mw + w; col = ci[d]; ismk = 1
+            if (fl == "x" || empty) break
+          }
+        }
+        if (ismk) bs = 1
+        if (match(fl, /^(```+|~~~+)/)) {
+          c = substr(fl, 1, 1); n = RLENGTH; rest = substr(fl, n + 1)
+          if (!(c == "`" && index(rest, "`"))) { fence = c; flen = n; flist = (d > 0); fcind = (d > 0) ? ci[d] : 0; para = 0; lastempty = 0; next }
+        }
+        if (fl ~ /^#+([ \t\r]|$)/ || fl ~ /^>/ || fl ~ /^([-*_][ \t]*){3,}[ \t\r]*$/) bs = 1
       }
-    }
-    if (mk) inl = 1; else if (!blank && indent(s) == 0) inl = 0
-    sub(/^ ? ? ?/, "", fl)
-    if (match(fl, /^(```+|~~~+)/)) {
-      c = substr(fl, 1, 1); n = RLENGTH; rest = substr(fl, n + 1)
-      if (!(c == "`" && index(rest, "`"))) { fence = c; flen = n; flist = lst; next }
+      if (!bs && para && d < d0) d = d0
+      lastempty = (ismk && empty)
+      if (ismk) para = (!empty && fl != "x")
+      else if (code) { if (!para) para = 0 }
+      else if (fl ~ /^#+([ \t\r]|$)/ || fl ~ /^([-*_][ \t]*){3,}[ \t\r]*$/) para = 0
+      else para = 1
     }
   } else {
     u = s
-    if (flist) { u = strip_cols(u, cind); sub(/^ ? ? ?/, "", u) } else sub(/^ ? ? ?/, "", u)
-    if (match(u, /^(```+|~~~+)/) && substr(u, 1, 1) == fence && RLENGTH >= flen && substr(u, RLENGTH + 1) ~ /^[ \t\r]*$/) { fence = ""; next }
+    if (flist) { u = strip_cols(u, fcind); sub(/^ ? ? ?/, "", u) } else sub(/^ ? ? ?/, "", u)
+    if (match(u, /^(```+|~~~+)/) && substr(u, 1, 1) == fence && RLENGTH >= flen && substr(u, RLENGTH + 1) ~ /^[ \t\r]*$/) { fence = ""; para = 0; next }
   }
   if (fence != "") next
 }'
@@ -168,124 +201,81 @@ carrier_form() { # prints full | core | cards | unknown   (a missing table = an 
   v="$(awk -F'\t' '$0 !~ /^#/ && $1 == "CLAUDE.md" { print $2; exit }' "$f" 2>/dev/null)" || v=""
   case "$v" in full|core|cards) echo "$v" ;; *) echo unknown ;; esac
 }
-# hook_command_ok COMMAND — the command runs a file under the marker: the marker word is not inside a shell comment, and the
-# file it names exists (project-relative, constitution-relative or absolute; $CLAUDE_PROJECT_DIR is the project root)
-hook_file_ok() { # hook_file_ok WORD — the word names an existing file under the marker
-  local p="${1//\"/}"
-  p="${p//\'/}"
-  case "$p" in *"$MARK"*) ;; *) return 1 ;; esac
-  p="${p//\$\{CLAUDE_PROJECT_DIR\}/$ROOT}"; p="${p//\$CLAUDE_PROJECT_DIR/$ROOT}"
-  case "$p" in /*) [ -f "$p" ] ;; *) [ -f "$ROOT/$p" ] || [ -f "$CONST/$p" ] ;; esac
-}
-# hook_exact_ok COMMAND EVENT — the command is byte-for-byte a form the constitution declares in config/ctx_hook_commands.tsv
-# (rows: EVENT TAB COMMAND TAB FILE; `{REL}` in COMMAND stands for the checkout path; FILE is constitution-relative and must exist).
-# An absent table declares nothing (the tolerant parser below still applies). A declared form needs no shell parsing.
-hook_exact_ok() {
-  local f="$CONST/config/ctx_hook_commands.tsv" e cmd file
-  [ -f "$f" ] && [ -r "$f" ] && [ -n "$2" ] || return 1
-  while IFS=$'\t' read -r e cmd file; do
+# ── the hook-command recogniser (a CLOSED list: refusing too much is the safe side) ──────────────────────────────────────────
+# A registered command is accepted ONLY when it is (a) byte for byte a form declared in config/ctx_hook_commands.tsv, or (b) one of the
+# templates below. There is no shell parsing: anything that is not exactly one of these is refused, so a command that does not run
+# the hook can never be accepted by a parser gap.
+#   (b) [timeout <number>[s|m|h|d] ]<bash|sh|python3|node> <PATH>      one line, single spaces, no flag of any kind
+#       PATH = "$CLAUDE_PROJECT_DIR/<rel>" | $CLAUDE_PROJECT_DIR/<rel> | <rel>   (also the ${CLAUDE_PROJECT_DIR} spelling)
+#       The interpreter must fit the file name: bash|sh with .sh or .bash, python3 with .py, node with .js, .mjs or .cjs.
+#       <rel> holds only letters, digits and _ . / -, contains the marker, no `..`, no `//`, no leading `.` or `/`; it is relative to the
+#       PROJECT ROOT (as the hook runs), so a path that exists only inside the constitution checkout is refused unless <rel> names it
+#       with the checkout prefix; the file must exist there. With a declared table the file must be one the table declares.
+# Refused: newlines, backslashes, quotes other than the one pair around PATH, every operator and substitution (; & | < > ( ) ` ! # *
+# ? [ ] { } ~ =), `command`, `exec`, `nohup`, `env`, `nice`, VAR=value, `cd`, a flag of timeout or of the interpreter (bash --version, -s, -D,
+# -n, -c, -e, python3 -V, -h, -c, -m, node --check, -v, -e, -p), a non-numeric or missing duration, a single-quoted $CLAUDE_PROJECT_DIR.
+HOOK_TABLE_NOTE=0
+# hook_table_rows — prints "EVENT<TAB>COMMAND<TAB>FILE" for every valid row of config/ctx_hook_commands.tsv with {REL} expanded. A row is
+# valid when EVENT, COMMAND and FILE are non-empty, COMMAND is one line that CONTAINS "<rel>/<FILE>" (the file is tied to the command: a row
+# `true` with FILE Constitution.md is ignored), and FILE is relative without `..`. A CRLF table is tolerated (a trailing CR is cut off the FILE
+# column); a last row without a newline is read. An ignored row is reported once on stderr. Exit 1 when the table is absent.
+hook_table_rows() {
+  local f="$CONST/config/ctx_hook_commands.tsv" e cmd file bad=0
+  [ -f "$f" ] && [ -r "$f" ] || return 1
+  while IFS=$'\t' read -r e cmd file || [ -n "$e$cmd$file" ]; do
+    file="${file%$'\r'}"
     case "$e" in ''|'#'*) continue ;; esac
-    [ "$e" = "$2" ] && [ -n "$cmd" ] && [ -n "$file" ] || continue
     cmd="${cmd//\{REL\}/$REL}"
-    if [ "$cmd" = "$1" ] && [ -f "$CONST/$file" ]; then return 0; fi
+    if [ -n "$cmd" ] && [ -n "$file" ] && [[ "$file" != /* ]] && [[ "$file" != *..* ]] && [[ "$cmd" != *[$'\r']* ]] && [[ "$cmd" == *"$REL/$file"* ]]; then
+      printf '%s\t%s\t%s\n' "$e" "$cmd" "$file"
+    else bad=1; fi
   done <"$f"
+  if [ "$bad" = 1 ] && [ "$HOOK_TABLE_NOTE" = 0 ]; then HOOK_TABLE_NOTE=1; err "note: a row of $f was ignored (it needs EVENT, COMMAND and FILE separated by tabs, and COMMAND must name $REL/<FILE>)"; fi
+  return 0
+}
+# hook_exact_ok COMMAND EVENT — byte for byte a declared form for that event; the declared file exists (constitution-relative)
+hook_exact_ok() {
+  local e cmd file rows
+  [ -n "$2" ] && [[ "$1" != *[$'\n\r']* ]] || return 1
+  rows="$(hook_table_rows)" || return 1
+  while IFS=$'\t' read -r e cmd file; do
+    [ -n "$e" ] || continue
+    if [ "$e" = "$2" ] && [ "$cmd" = "$1" ] && [ -f "$CONST/$file" ] && [ -r "$CONST/$file" ]; then return 0; fi
+  done <<<"$rows"
   return 1
 }
-# cmd_kind WORD... — prints true | false | term | other: what the simple command does to the commands after it
-cmd_kind() {
-  local -a a=("$@"); local i=0 n=$# b
-  while [ "$i" -lt "$n" ] && [[ "${a[i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do i=$((i+1)); done
-  [ "$i" -lt "$n" ] || { echo other; return; }
-  b="${a[i]##*/}"
-  case "$b" in true|:|echo|printf) echo true ;; false) echo false ;; exit|return) echo term ;; *) echo other ;; esac
+# hook_template_ok COMMAND — the closed template (b) above
+hook_template_ok() {
+  local c="$1" p rel intr rows e cmd file decl=0 hit=0
+  local re_cmd='^(timeout [0-9]+(\.[0-9]+)?[smhd]? )?(bash|sh|python3|node) (.+)$'
+  local re_q='^"(\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})/([A-Za-z0-9_][A-Za-z0-9_./-]*)"$'
+  local re_u='^(\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})/([A-Za-z0-9_][A-Za-z0-9_./-]*)$'
+  local re_r='^[A-Za-z0-9_][A-Za-z0-9_./-]*$'
+  [[ "$c" != *[$'\n\r\t\\']* ]] || return 1
+  [[ "$c" =~ $re_cmd ]] || return 1
+  intr="${BASH_REMATCH[3]}"; p="${BASH_REMATCH[4]}"
+  if   [[ "$p" =~ $re_q ]]; then rel="${BASH_REMATCH[2]}"
+  elif [[ "$p" =~ $re_u ]]; then
+    rel="${BASH_REMATCH[2]}"
+    [[ "$ROOT" =~ [^A-Za-z0-9_./:@%+,=-] ]] && return 1   # an unquoted expansion of a project path with a special character would split or glob
+  elif [[ "$p" =~ $re_r ]]; then rel="$p"
+  else return 1; fi
+  [[ "$rel" == *"$MARK"* ]] || return 1
+  case "$intr:$rel" in bash:*.sh|bash:*.bash|sh:*.sh|python3:*.py|node:*.js|node:*.mjs|node:*.cjs) ;; *) return 1 ;; esac   # the interpreter must fit the file
+  case "$rel" in *..*|*//*) return 1 ;; esac
+  [ -f "$ROOT/$rel" ] && [ -r "$ROOT/$rel" ] || return 1
+  if [ -f "$CONST/config/ctx_hook_commands.tsv" ]; then   # a table exists: the file must be one it declares (a broken table declares nothing: refuse)
+    rows="$(hook_table_rows)" || return 1
+    while IFS=$'\t' read -r e cmd file; do
+      [ -n "$e" ] || continue
+      decl=1; [ "$REL/$file" = "$rel" ] && hit=1
+    done <<<"$rows"
+    [ "$decl" = 1 ] && [ "$hit" = 1 ] || return 1
+  fi
+  return 0
 }
-# hook_runs WORD... — 0 when the simple command RUNS a hook file: the file is the first word, or follows leading VAR=value
-# words and any chain of known wrappers (timeout, nice, ionice, env, nohup, exec, command, sudo) and, for an interpreter
-# (bash sh zsh dash python python3 node), its flags. A syntax-check or inline-code flag (bash -n / -c, python -c / -m, node -e /
-# -p / -c) means the file is not run. Anything else (an argument of echo, an unknown command) is not ok: fail-safe.
-hook_runs() {
-  local -a a=("$@"); local i=0 n=$# x b y
-  while [ "$i" -lt "$n" ] && [[ "${a[i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do i=$((i+1)); done
-  while [ "$i" -lt "$n" ]; do
-    x="${a[i]}"; b="${x##*/}"
-    hook_file_ok "$x" && return 0
-    i=$((i+1))
-    case "$b" in
-      bash|sh|zsh|dash|python|python3|node)
-        while [ "$i" -lt "$n" ]; do
-          y="${a[i]}"
-          case "$y" in
-            --) i=$((i+1)); break ;;
-            -*) case "$b" in
-                  bash|sh|zsh|dash) [[ "$y" =~ ^-[a-zA-Z]*[cn] ]] && return 1 ;;
-                  python|python3) [[ "$y" =~ ^-[a-zA-Z]*[cm] ]] && return 1 ;;
-                  node) [[ "$y" =~ ^-[a-zA-Z]*[epc] ]] && return 1 ;;
-                esac ;;
-            *) break ;;
-          esac
-          i=$((i+1))
-        done
-        [ "$i" -lt "$n" ] && hook_file_ok "${a[i]}" && return 0
-        return 1 ;;
-      timeout)
-        while [ "$i" -lt "$n" ]; do case "${a[i]}" in -k|-s|--kill-after|--signal) i=$((i+2)) ;; -*) i=$((i+1)) ;; *) break ;; esac; done
-        i=$((i+1)) ;;   # the duration
-      nice) while [ "$i" -lt "$n" ]; do case "${a[i]}" in -n|--adjustment) i=$((i+2)) ;; -*) i=$((i+1)) ;; *) break ;; esac; done ;;
-      ionice) while [ "$i" -lt "$n" ]; do case "${a[i]}" in -c|-n|-t|-p) i=$((i+2)) ;; -*) i=$((i+1)) ;; *) break ;; esac; done ;;
-      env)
-        while [ "$i" -lt "$n" ]; do
-          y="${a[i]}"
-          case "$y" in
-            -S|--split-string*) return 1 ;;
-            -u|--unset|-C|--chdir) i=$((i+2)) ;;
-            -*) i=$((i+1)) ;;
-            *) if [[ "$y" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then i=$((i+1)); else break; fi ;;
-          esac
-        done ;;
-      nohup|exec|command|sudo) while [ "$i" -lt "$n" ]; do case "${a[i]}" in -*) i=$((i+1)) ;; *) break ;; esac; done ;;
-      *) return 1 ;;
-    esac
-  done
-  return 1
-}
-# hook_command_ok COMMAND [EVENT] — either the exact declared form, or (tolerant but safe) a command whose simple commands are
-# cut at the shell operators (; & | ( ) < >) and one of which RUNS a hook file (hook_runs) and is REACHABLE: it is not after
-# `exit`/`return`, not after `false &&`, not after `true ||` (a `true;` or `cd d &&` before it is fine). Comments end the
-# command. Not looked into: `bash -c '...'`, eval, a wrapper script, command substitution, a path with a space (not ok).
-hook_command_ok() {
-  local c="$1" ev="${2:-}" o x skip=0 stop=0 reach=1 lastreach=1 lastk=other lastop='' conn doubled
-  local -a w cmd=()
-  hook_exact_ok "$c" "$ev" && return 0
-  for o in ';' '&' '|' '(' ')' '<' '>'; do c="${c//"$o"/ $o }"; done
-  read -ra w <<<"$c"
-  for x in "${w[@]}" ';'; do
-    if [ "$skip" = 1 ]; then skip=0; continue; fi
-    case "$x" in
-      '<'|'>') skip=1; continue ;;
-      '#'*) x=';'; stop=1 ;;
-      ';'|'&'|'|'|'('|')') ;;
-      *) cmd+=("$x"); continue ;;
-    esac
-    doubled=0
-    if [ "${#cmd[@]}" -gt 0 ]; then
-      [ "$reach" = 1 ] && hook_runs "${cmd[@]}" && return 0
-      lastk="$(cmd_kind "${cmd[@]}")"; lastreach="$reach"; cmd=()
-    elif [ "$x" = "$lastop" ] && { [ "$x" = '&' ] || [ "$x" = '|' ]; }; then
-      doubled=1
-    else
-      lastop="$x"; [ "$stop" = 1 ] && break; continue
-    fi
-    conn="$x"; [ "$doubled" = 1 ] && conn="$x$x"
-    if [ "$lastk" = term ]; then reach=0
-    else case "$conn" in
-      '&&') if [ "$lastk" = false ]; then reach=0; else reach="$lastreach"; fi ;;
-      '||') if [ "$lastk" = true ]; then reach=0; else reach="$lastreach"; fi ;;
-      *) reach="$lastreach" ;;
-    esac; fi
-    lastop="$x"; [ "$stop" = 1 ] && break
-  done
-  return 1
-}
+# hook_command_ok COMMAND [EVENT] — the declared exact form for EVENT, or a closed template
+hook_command_ok() { hook_exact_ok "$1" "${2:-}" || hook_template_ok "$1"; }
 hooks_registered() { # 0 when SessionStart AND PreToolUse each run an existing hook file under the marker and hooks are not disabled
   command -v jq >/dev/null 2>&1 || { err "jq is required to read the registered hooks"; return 2; }
   local ev s ok c
@@ -299,7 +289,7 @@ hooks_registered() { # 0 when SessionStart AND PreToolUse each run an existing h
       [ -f "$s" ] || continue
       while IFS= read -r c; do
         if hook_command_ok "$c" "$ev"; then ok=0; break; fi
-      done < <(jq -r --arg e "$ev" '(.hooks[$e] // [])[]? | (.hooks // [])[]? | (.command // empty)' "$s" 2>/dev/null)
+      done < <(jq -r --arg e "$ev" '(.hooks[$e] // [])[]? | (.hooks // [])[]? | (.command // empty) | select(type == "string" and (test("[\\n\\r]") | not))' "$s" 2>/dev/null)
       [ "$ok" = 0 ] && break
     done
     [ "$ok" = 0 ] || return 1
@@ -334,7 +324,7 @@ flush_file() { if sync --help 2>&1 | grep -q 'FILE'; then sync -- "$1" 2>/dev/nu
 
 # swap_import FROM_IMPORT TO_IMPORT OPNAME — replace the one FROM line by TO, adding the heading when absent
 swap_import() {
-  local from="$1" to="$2" op="$3" n total eol sd mode lastnl before after hadhead=0 stamp bak bom="" off len size taillen ins inslen tsha tsize
+  local from="$1" to="$2" op="$3" n total eol heol sd mode lastnl before after hadhead=0 stamp bak bom="" off len size taillen ins inslen tsha tsize
   n="$(line_exact "$CF" "$from")"; total="$(awk 'END{print NR}' "$CF")"
   [ -n "$n" ] || die "no line equal to $from in $CF; nothing changed"
   heading_present "$CF" && hadhead=1

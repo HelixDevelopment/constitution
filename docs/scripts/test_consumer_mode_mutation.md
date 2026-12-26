@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T15:00:00Z |
+| Last modified | 2026-12-26T14:30:00Z |
 | Status | active |
 
 ## Table of contents
@@ -47,3 +47,5 @@ Each mutant copy must parse (`bash -n`) and the edit must apply exactly once, ot
 
 2026-12-25: evidence under `docs/qa/ctx_wp12/` (RED and GREEN runs, mutation run). PROVISIONAL: independent review owed; no live agent session was run.
 Round 3 adds mutants n3, n15 to n25 (fence character, length, info string, inline span, list-item fence; hook operator cutting and the true/echo rule; state-write failure; missing evidence file; the STEP 4h and setup timeout branches).
+
+Round 2 of the follow-up: the runner starts with a control run of the UNMUTATED script on the shapes and base suites (exit 2 `CONTROL-FAIL` when they do not pass, so a "KILLED" cannot come from a suite that never started); kind `hk` runs the shapes suite, then the base and safety suites. Rows a1..a12 adopt the 12 mutants of the PR 149 review (a2..a6, a11 re-expressed on the closed-list seams; a7 and a9 equivalent), plus rows on the interpreter fit, table membership, FILE-to-COMMAND tie, newline filter, unquoted-root check, event match and the fence container stack.
