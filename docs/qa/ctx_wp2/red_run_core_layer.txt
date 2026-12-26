@@ -1,0 +1,58 @@
+  PASS  C0 progressive/core.md exists
+  PASS  C0b committed layers (core included) pass --check (got 0)
+  FAIL  C0c core_anchors.json missing
+  FAIL  C1 committed core.md is not the generated one
+sha256sum: /mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/d1/core.md: No such file or directory
+sha256sum: /mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/d2/core.md: No such file or directory
+sha256sum: /mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/d3/core.md: No such file or directory
+  PASS  C2 three runs, one core hash ()
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp2/config/context/core_anchors.json'
+  FAIL  C3 a core rule is missing or not verbatim
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/helix-work/wt-ctx-wp2/config/context/core_anchors.json'
+  FAIL  C4 a required core anchor is absent from the data
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+AssertionError: ('\\d{4}-\\d{2}-\\d{2}', '2026-10-18')
+  FAIL  C5 core carries a volatile or project-specific string
+Traceback (most recent call last):
+  File "<stdin>", line 4, in <module>
+AssertionError: HELIX-CTX ACTIVE
+  FAIL  C6 status check or pointer missing
+  PASS  C7 L0 is 4367 B (limit 6144)
+  PASS  C7b core form is 9414 B (limit 12288)
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+KeyError: 'core_form_limit_bytes'
+  FAIL  C7c limits file lacks core fields
+  PASS  C8 a layer stale versus canon fails --check (got 1)
+  FAIL  C9 hand-edited core.md fails --check (expected 1, got 0)
+  FAIL  C9b missing core.md fails --check (expected 1, got 0)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/cfg10/core_anchors.json'
+  FAIL  C10 an anchor canon does not have fails the build (expected 1, got 0)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/cfg10b/core_anchors.json'
+  FAIL  C10b a duplicate core anchor fails the build (expected 1, got 0)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/cfg10c/core_anchors.json'
+  FAIL  C10c an empty status check fails the build (expected 1, got 0)
+rm: cannot remove '/mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/cfg10d/core_anchors.json': No such file or directory
+  FAIL  C10d missing core data did not fail (rc 0)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/cfg11/core_anchors.json'
+  FAIL  C11 a date in core data fails the build (expected 1, got 0)
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.wT2OVaUfRT/cfg12/core_anchors.json'
+  FAIL  C12 an L0 over 6144 B fails the build (expected 1, got 0)
+  PASS  C13 canon unreadable -> exit 2 (got 2)
+
+7 passed, 15 failed
