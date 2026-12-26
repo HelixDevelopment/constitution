@@ -497,7 +497,12 @@ path and interpreter cases). Consumer suites after the change: 96 / 184
 / 26 / 15 / 41 and the shapes suite. The 12 review mutants are adopted
 (a2 to a6 and a11 re-expressed on the new seams, a7 and a9 equivalent),
 40 mutants on the new code, and the runner starts with an unmutated
-control run of the suites it uses.</li>
+control run of the suites it uses. Full mutation run (93 mutants): 91
+killed, 2 survived (e2, e5: two exact-table cases pointed at a doubled
+path); the cases were corrected and both mutants then fail the shapes
+suite when run alone (the full runner was not repeated). One mutant
+(<code>heol</code> not local, F8) is equivalent in behaviour and has no
+row.</li>
 <li><strong>Not done, not claimed:</strong> no live agent session; the
 closed list does not recognise every command that runs a hook (it
 refuses where unsure); independent review owed.</li>
