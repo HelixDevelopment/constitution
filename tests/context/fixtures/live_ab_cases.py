@@ -5,7 +5,7 @@ Class of every case: GATE-LOGIC UNIT TEST (section 11.4.289(C)(2)). They prove t
 on declared inputs. They start no real claude, kimi, pi or opencode, touch no network and never pass --live.
 Transcript, record and usage data below are FIXTURE INPUTS written here; a record made by a fixture runner is
 labelled gate-logic-fixture and the report generator must not count it.
-Usage : LIVE_AB=<path to live_ab.py> python3 -I live_ab_cases.py <repo-root>
+Usage : LIVE_AB=<path to live_ab.py> python3 -I tests/context/fixtures/live_ab_cases.py <repo-root>
 """
 import copy
 import importlib.util

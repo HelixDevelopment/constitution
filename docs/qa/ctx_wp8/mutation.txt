@@ -32,3 +32,4 @@ KILLED   model-mismatch-accepted
 KILLED   timeout-counted-done
 KILLED   report-counts-failed-runs
 SUMMARY killed=32 survived=0
+FIN

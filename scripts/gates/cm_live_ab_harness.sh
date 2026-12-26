@@ -52,10 +52,11 @@ for t in L.get("tiers_cheapest_first", []):
     if re.search("fable", json.dumps(t), re.I): bad.append("a fable tier is listed")
 if not L.get("tiers_cheapest_first"): bad.append("no tier listed")
 if len(L.get("payg_key_vars", [])) < 3: bad.append("payg variable list is too short to be a guard")
-tdir = os.path.join(root, "tests", "context")
-for f in sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []:
-    if f.startswith(("test_live_ab", "live_ab_cases")):
-        if re.search(r"""['"]--live['"]""", open(os.path.join(tdir, f)).read()): bad.append("%s passes the live flag" % f)
+for sub in ("tests/context", "tests/context/fixtures"):
+    tdir = os.path.join(root, sub)
+    for f in sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []:
+        if f.startswith(("test_live_ab", "live_ab_cases")) and os.path.isfile(os.path.join(tdir, f)):
+            if re.search(r"""['"]--live['"]""", open(os.path.join(tdir, f)).read()): bad.append("%s passes the live flag" % f)
 for b in bad: print("FAIL " + b)
 sys.exit(1 if bad else 0)
 PY

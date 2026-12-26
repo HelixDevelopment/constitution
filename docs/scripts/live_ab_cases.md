@@ -1,4 +1,4 @@
-# tests/context/live_ab_cases.py — cases of the WP8 harness suite
+# tests/context/fixtures/live_ab_cases.py — cases of the WP8 harness suite
 
 | Field | Value |
 | --- | --- |
@@ -25,14 +25,14 @@ The Python cases run by `test_live_ab.sh`. Transcript, record and usage data in 
 
 ## Usage examples
 ```bash
-LIVE_AB=scripts/context/live_ab.py python3 -I tests/context/live_ab_cases.py .
+LIVE_AB=scripts/context/live_ab.py python3 -I tests/context/fixtures/live_ab_cases.py .
 ```
 
 ## Output and exit codes
 PASS/FAIL per case and a `SUMMARY` line; exit 1 on any failure.
 
 ## Edge cases
-Not a test entry point on its own (manifest class `excluded`); it is run by `test_live_ab.sh`.
+Not a test entry point on its own (manifest class `fixture`); it is run by `test_live_ab.sh`.
 
 ## Related scripts
 [test_live_ab](test_live_ab.md).

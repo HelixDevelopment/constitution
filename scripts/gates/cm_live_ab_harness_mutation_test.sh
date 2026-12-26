@@ -19,7 +19,7 @@ want() { local n="$1" w="$2" g="$3" r="$4"; shift 4
 mkroot() { local d="$T/$1"; mkdir -p "$d/scripts/context" "$d/tests/context"
   cp -r "$REAL/config" "$d/config" 2>/dev/null || { mkdir -p "$d/config"; cp -r "$REAL/config/context" "$d/config/context"; }
   cp "$REAL/scripts/context/live_ab.py" "$REAL/scripts/context/session_usage.py" "$d/scripts/context/"
-  cp "$REAL/tests/context/test_live_ab.sh" "$REAL/tests/context/live_ab_cases.py" "$d/tests/context/"; }
+  mkdir -p "$d/tests/context/fixtures"; cp "$REAL/tests/context/test_live_ab.sh" "$d/tests/context/"; cp "$REAL/tests/context/fixtures/live_ab_cases.py" "$d/tests/context/fixtures/"; }
 edit() { python3 -I - "$@" <<'PY'
 import sys, json
 p, key, val = sys.argv[1:4]

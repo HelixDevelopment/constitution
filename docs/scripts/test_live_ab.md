@@ -18,7 +18,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Runs `tests/context/live_ab_cases.py` (76 cases) in a fake HOME. The cases are gate-logic unit tests: they prove the harness plans 246 runs under the 260 cap, refuses pay-as-you-go keys, fable and unconfirmed tiers, records only provider usage, labels fixture records, stops on rate limits, resumes without retrying failures and reports honestly. They start no real CLI, use no network and never pass `--live`.
+Runs `tests/context/fixtures/live_ab_cases.py` (76 cases) in a fake HOME. The cases are gate-logic unit tests: they prove the harness plans 246 runs under the 260 cap, refuses pay-as-you-go keys, fable and unconfirmed tiers, records only provider usage, labels fixture records, stops on rate limits, resumes without retrying failures and reports honestly. They start no real CLI, use no network and never pass `--live`.
 
 ## Prerequisites
 `bash`, `python3`.

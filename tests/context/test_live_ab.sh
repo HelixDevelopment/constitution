@@ -7,6 +7,7 @@
 # Usage    : bash tests/context/test_live_ab.sh          (LIVE_AB=<path> tests a copy, used by the mutation runner)
 # Outputs  : one PASS/FAIL line per case; exit 0 only if every case passes.
 # Side-effects: writes only inside a mktemp -d directory under TMPDIR, removed at the end.
+# Cases   : tests/context/fixtures/live_ab_cases.py
 # See also : docs/scripts/test_live_ab.md, test_live_ab_mutation.sh
 set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,4 +15,4 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 export TMPDIR="${TMPDIR:-/mnt/DATA7TB/claude-tmp}"
 H="$(mktemp -d)"; : "${H:?}"
 trap 'rm -rf -- "${H:?}"' EXIT
-env -i HOME="$H" PATH="$PATH" TMPDIR="$TMPDIR" LIVE_AB="${LIVE_AB:-}" nice -n 15 python3 -I "$HERE/live_ab_cases.py" "$ROOT"
+env -i HOME="$H" PATH="$PATH" TMPDIR="$TMPDIR" LIVE_AB="${LIVE_AB:-}" nice -n 15 python3 -I "$HERE/fixtures/live_ab_cases.py" "$ROOT"
