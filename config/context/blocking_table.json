@@ -1,0 +1,24 @@
+{
+ "_note": "Per-action-class blocking table of the context hook (plan sections 2.3 to 2.5, WP4). One row per class of config/context/action_classes.json (context_hook.py --check-data enforces both directions). 'block' true means: at PreToolUse the action is refused unless every 'must' anchor of the class is at level full for the calling agent key. A class the router returns that has no row here is blocked (fail closed). 'clears' is the sentence the block message prints. Never-blocked tools and commands let a session always recover.",
+ "min_level": "full",
+ "unknown_class": "block",
+ "classes": {
+  "recursive-delete": {"block": true, "clears": "Read the listed rule files in full, then repeat the command. Prefer safe_rm_rf or a ${VAR:?}-guarded path."},
+  "push": {"block": true, "clears": "Read the listed rule files in full, then repeat the push. A push is fast-forward only and goes to every upstream."},
+  "merge-main": {"block": true, "clears": "Read the listed rule files in full, then repeat the merge. Work lands on main through a reviewed pull request."},
+  "release": {"block": true, "clears": "Read the listed rule files in full, then repeat the tag, release or deployment."},
+  "credential": {"block": true, "clears": "Read the listed rule files in full, then repeat the access. Secret values are never printed."},
+  "governance-edit": {"block": true, "clears": "Read the listed rule files in full, then repeat the edit. Carriers and gates change together."},
+  "component-removal": {"block": true, "clears": "Read the listed rule files in full, then ask the operator for an explicit keep-or-remove decision."}
+ },
+ "child": {
+  "full_credit_requires": "transcript-proof",
+  "handback": "This agent's compaction state cannot be proven, so a rule it read does not count. Hand this action to the main conversation."
+ },
+ "never_blocked": {
+  "tools": ["load_rule", "context_declare", "ToolSearch"],
+  "tool_prefixes": ["mcp__helix-constitution__"],
+  "rule_path_globs": ["*/progressive/rules/*.md", "progressive/rules/*.md", "*/progressive/core.md", "*/progressive/index.md"],
+  "recovery_commands": ["context_declare", "context_brief", "context_mode.sh"]
+ }
+}

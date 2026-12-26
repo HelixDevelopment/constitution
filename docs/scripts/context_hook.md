@@ -1,0 +1,47 @@
+# scripts/context/context_hook.py and context_hook.sh
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-12-26 |
+| Last modified | 2026-12-26T12:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Output and exit codes](#output-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Internal behaviour](#internal-behaviour)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
+## Overview
+The delivery hook of the context-efficiency plan (WP4). It reads a Claude Code hook payload on stdin, asks the router which rules apply, emits only the rule cards this agent context does not hold yet, records what it delivered in a per-session ledger, and at PreToolUse refuses a high-risk action (recursive delete, push, merge to main, release, credential, governance edit, component removal) until the rules of that action class were read in full by the calling agent. Blocking is table driven (`config/context/blocking_table.json`) and fail-closed. The shell wrapper `context_hook.sh` makes a crash of the python hook read as a block for a high-risk PreToolUse and as a notice otherwise. Nothing registers the hook: registration is WP10 (`scripts/context/settings.fragment.json` is a fragment only).
+
+## Prerequisites
+`python3` (standard library only) and `bash`. The router, catalog and rule files of WP1 to WP3 (`scripts/context/router.py`, `progressive/`).
+
+## Usage examples
+```bash
+echo '{"session_id":"s1","tool_name":"Bash","tool_input":{"command":"git push origin main"}}' | HELIX_CONTEXT_STATE_DIR=$(mktemp -d) bash scripts/context/context_hook.sh PreToolUse   # exit 2, reason on stderr
+python3 -I scripts/context/context_hook.py --check-data                     # tables agree with the router tables
+python3 -I scripts/context/context_hook.py --brief --task 'publish a release'   # card block for a subagent brief
+```
+
+## Output and exit codes
+Exit 0 allow (optional hook JSON with `additionalContext` on stdout); exit 2 block, or an unusable invocation (never read as success). `--check-data` exits 0 ok, 1 on a table disagreement, 2 when the tables cannot be read. A block prints the action class, the missing rule files with the level held, and how to clear it.
+
+## Edge cases
+`HELIX_CONSTITUTION_MODE`: `progressive` (default) active; `dual` status and logging only, never blocks or injects; `monolith` silent; any other value is reported as an error and runs as progressive. A missing session id, an unreadable or edited ledger, an unreadable catalog, a stale catalog or a class without a table row blocks high-risk actions only; read-only actions and the recovery commands (`context_declare`, `context_brief`, `context_mode.sh`, reads of rule files) are never blocked. A child agent's full credit needs a transcript proof of its compaction count; otherwise the action is handed back to the main conversation. Output is capped at 9,000 characters; stdin at 8 MiB (over the cap a PreToolUse blocks).
+
+## Internal behaviour
+Handlers per event (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, SubagentStart, PostCompact) share `compose` for the status line, missing-must list and cards under the per-event and per-context budgets of `config/context/budgets.json`. PostToolUse credits a Read of `progressive/rules/<id>.md` or a `load_rule` result only when the last requested line arrived. The Agent-tool PreToolUse appends cards to the brief through `updatedInput`, idempotent through the marker `HELIX-CTX BRIEF`, and credits nothing. The ledger is written by `delivery_log.py`.
+
+## Related scripts
+[delivery_log](delivery_log.md), [context_declare](context_declare.md), [context_brief](context_brief.md), [router](router.md), [hook_cases](hook_cases.md), [cm_context_delivery](cm_context_delivery.md).
+
+## Last verified
+2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 147; independent review owed. No live Claude Code session has run this hook.
