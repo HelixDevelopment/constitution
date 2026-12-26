@@ -1,0 +1,36 @@
+# thin-carrier RED runs: label, state, exit code, last two output lines (scratch copy, 4 carriers cut to 30 lines + pointer; the full state is the control)
+cm_canonical_root_clarity	full	1	---------------------------------------------------------------------- ❌ CM-CANONICAL-ROOT-CLARITY: FAIL — see violations above [const-dir=<ROOT> consumer-root=/mnt/DATA7TB/claude-tmp/redrun.Qcr1PW]
+cm_canonical_root_clarity	thin	1	---------------------------------------------------------------------- ❌ CM-CANONICAL-ROOT-CLARITY: FAIL — see violations above [const-dir=<ROOT> consumer-root=/mnt/DATA7TB/claude-tmp/redrun.Qcr1PW]
+# VERDICT cm_canonical_root_clarity: INVALID (no verdict): exit 1 in the full state too; the scratch setup lacks the consumer root this gate also needs, so thin-vs-full says nothing
+
+cm_covenant_12_9_propagation	full	0	  carrier propagates §12.9: GEMINI.md CM-COVENANT-12-9-PROPAGATION: PASS — 4 carrier(s) propagate the §12.9 axis (0 not applicable).
+cm_covenant_12_9_propagation	thin	0	  not a carrier for this rule (does not enumerate all three axes): GEMINI.md CM-COVENANT-12-9-PROPAGATION: PASS (canon ok; no carrier enumerates the §12 axes — nothing for this rule to reach, 4 skipped)
+# VERDICT cm_covenant_12_9_propagation: CHANGED, NOT RED: exit 0 in both, but the verdict goes from "4 carriers propagate" to "nothing to reach, 4 skipped" (a vacuous PASS)
+
+cm_pr_delivery_account_name_free	full	0	PASS  account #1 of 1 appears in none of the 357 corpus files CM-PR-DELIVERY-ACCOUNT-NAME-FREE: PASS — 6/6 checks: 1 declared account(s) (1 reviewer and 1 assignee entries read) appear in none of the 357 corpus files (357 fixed; 0
+cm_pr_delivery_account_name_free	thin	1	PASS  account #1 of 1 appears in none of the 357 corpus files CM-PR-DELIVERY-ACCOUNT-NAME-FREE: FAIL — 4 of 6 checks failed over 357 corpus files (357 fixed; 0 changed, 0 staged versions and 0 changed path names named by --changed
+# VERDICT cm_pr_delivery_account_name_free: RED (exit 0 -> 1: 4 of 6 checks fail on thin carriers)
+
+test_289_clause_d_not_overbroad	full	0	PASS 289(D) not over-broad (carriers: 6, others: 2)
+test_289_clause_d_not_overbroad	thin	2	BLIND: no 11.4.289 in QWEN.md BLIND: no 11.4.289 in GEMINI.md
+# VERDICT test_289_clause_d_not_overbroad: RED (exit 0 -> 2 BLIND: anchor text absent in the thin carriers)
+
+test_anchor_renumber_integrity	full	0	ok 16 - CLAUDE_ANCHORS_FULL.md attaches no Jev meaning to 11.4.277/278 # test_anchor_renumber_integrity.sh: pass=16 fail=0 skip=0
+test_anchor_renumber_integrity	thin	1	ok 10 - CLAUDE_ANCHORS_FULL.md attaches no Jev meaning to 11.4.277/278 # test_anchor_renumber_integrity.sh: pass=10 fail=6 skip=0
+# VERDICT test_anchor_renumber_integrity: RED (exit 0 -> 1: 16 pass -> 10 pass, 6 fail)
+
+test_status_summary_archive	full	0	  PASS  real GEMINI.md: mutant inline killed by verify (rc 1: status_summary_archive verify: FAIL cell is not compact: older entries (' Prior: ' / ' Pri) == RESULT: 39 passed, 0 failed ==
+test_status_summary_archive	thin	1	  PASS  real GEMINI.md: mutant inline killed by verify (rc 1: status_summary_archive verify: FAIL cell is not compact: older entries (' Prior: ' / ' Pri) == RESULT: 37 passed, 2 failed ==
+# VERDICT test_status_summary_archive: RED (exit 0 -> 1: 39 pass -> 37 pass, 2 fail)
+
+test_translation_anchor_citations	full	0	PASS no stale translation-sense 140/141 citation in GEMINI.md PASS no stale translation-sense 140/141 citation in docs/translations.md
+test_translation_anchor_citations	thin	0	PASS no stale translation-sense 140/141 citation in GEMINI.md PASS no stale translation-sense 140/141 citation in docs/translations.md
+# VERDICT test_translation_anchor_citations: NO CHANGE: exit 0 in both (vacuous: a thin carrier holds no stale citation); first runs exit 1 in both states because the scratch copy lacked docs/translations.md
+
+cm_repro_first_anchor_wired_mutation_test	full	0	[mutation:repro] BLIND asserted: real-file control needle (§11.4.286 heading) lost [mutation:repro] PASS: 199 RED/BLIND cases and 6 GREEN cases (1 control + 5 golden-FALSE) behaved as required — cm_repro_first_anchor_wired.sh genu
+cm_repro_first_anchor_wired_mutation_test	thin	2	NOOP: range not found: carrier 292 [mutation:repro] SETUP FAILURE: operator 'del-carrier CLAUDE.md' failed (a no-op mutation is a test bug)
+# VERDICT cm_repro_first_anchor_wired_mutation_test: RED (exit 0 -> 2: mutation operator finds no carrier text to change)
+
+cm_anchor_block_integrity_adapted_control	full	0	---------------------------------------------------------------------- ✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle-certified
+cm_anchor_block_integrity_adapted_control	thin	0	---------------------------------------------------------------------- ✅ CM-ANCHOR-BLOCK-INTEGRITY: PASS — every declared governance carrier defines each anchor at most once, needle-certified
+# VERDICT cm_anchor_block_integrity_adapted_control: CONTROL (already adapted in WP5a): exit 0 in both states, as expected

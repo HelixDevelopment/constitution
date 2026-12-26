@@ -1,0 +1,363 @@
+# config/context/carrier_script_classes.tsv — classification of every tracked file under scripts/, tests/, skills/,
+# plugins/, .pi/ and templates/ that names a governance carrier (CLAUDE.md, AGENTS.md, GEMINI.md, QWEN.md) by literal name, or
+# reads carriers through a carrier list (context-efficiency WP5a follow-up FU-WP5A-F7; it unblocks WP5b). DATA per §11.4.35.
+# Checked by scripts/gates/cm_carrier_script_classes.sh (CM-CARRIER-SCRIPT-CLASSES). TAB-separated; `#` comments.
+# Columns: path  class  target  wp5b  line  reason
+#   class   closed set, one per file, the strongest use wins (generator > writes-carrier > reads-carrier-text >
+#           only-names-path):
+#             reads-carrier-text  reads the carrier's text (grep, sed, cp, cmp, open, a sandbox copy that a gate reads)
+#             writes-carrier      edits an existing carrier in place
+#             generator           creates a carrier or its inheritance block whole
+#             only-names-path     names the file only (existence test, find, constant list, refusal, comment, data)
+#             test-fixture        builds or ships its own carrier fixtures, independent of the real root carriers (a row that says CLONES THE REAL REPOSITORY clones the real tree, so the real root carriers are its upstream content)
+#           UNCLASSIFIED is allowed in no committed row: the gate FAILs on it.
+#   target  whose carrier the script touches: canonical-root (this repository's root carriers) | consumer (a
+#           consumer project's carriers) | fixture (shipped fixture data) | none
+#   wp5b    adapt          must change when the root carriers become thin: it reads/writes/generates the root
+#                          carrier text and does not go through carrier_body
+#           adapted-wp5a   reads the root carrier through carrier_body already (WP5a)
+#           none           breaks nothing when a root carrier body is a pointer
+#           Derived, and checked, from class + target + whether the file uses carrier_body:
+#             class in {reads-carrier-text, writes-carrier, generator} and target canonical-root ->
+#               adapted-wp5a if the file really USES carrier_body (a non-comment line sources carrier_body.sh or calls
+#               carrier_body with an argument, or embedded Python joins/runs the path carrier_body.sh); a bare word in a
+#               comment or a string is not use. Otherwise adapt. Every other row -> none.
+#           Also checked: a row whose target is not canonical-root (test-fixture, consumer, fixture, none) must have no
+#           code line that cp/cat/greps/heads/... a real root carrier through a variable naming the real tree
+#           ($REAL, $REPO_ROOT, $SRC, $CONST*, $LAYOUT_SRC_ROOT ...); an only-names-path script must read no carrier.
+#   line    a line of the file (1-based) that names a carrier; checked. For a code class it is the first line
+#           that is not a comment, if the file has one.
+#   reason  one line of evidence
+# Scope: every tracked file that names a carrier by literal name or mentions carrier_forms, anchor_block_carriers,
+# canonical_mirror_lockstep, carriers/full, carrier_body or agent_carriers, of ANY kind under scripts tests skills plugins .pi
+# templates, plus every tracked code-kind file (.sh .py .go .ts .mjs .js .awk .pl .rb) ANYWHERE in the tree, and every such
+# code file that names two carriers by bare name (for n in CLAUDE AGENTS GEMINI QWEN). Disclosed exclusions
+# (docs/scripts/cm_carrier_script_classes.md): submodules/; non-code kinds outside the six directories (prose, evidence logs,
+# data lists); code without one of those extensions outside the six directories; a carrier named by a dynamically built
+# string; symlinks (git grep does not follow them: the target file carries the row, for example .pi/extensions/pi-constitution.ts);
+# and callers of an already-classified library (the library row stands for them).
+# path	class	target	wp5b	line	reason
+docs/mission/v74/p2_anchor_enforcement_audit.py	reads-carrier-text	canonical-root	adapt	398	loops over the four root carriers by bare name and reads their anchor text (a measurement of anchor enforcement in the carriers); not run thin, static reading
+plugins/pi-constitution/INSTALL.md	only-names-path	none	none	203	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/README.md	only-names-path	none	none	5	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/SPEC.md	only-names-path	none	none	222	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/TROUBLESHOOTING.md	only-names-path	none	none	117	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/USAGE.md	only-names-path	none	none	38	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/detect.test.mjs	test-fixture	fixture	none	143	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/detect_mutation.test.mjs	test-fixture	fixture	none	84	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/pi-constitution.ts	reads-carrier-text	canonical-root	adapt	34	reads the text of the governance carriers of the Constitution submodule it is bound to (readFileSafe, then a mandate-section search); with thin carriers the searched sections can be absent
+plugins/pi-constitution/plugin.json	only-names-path	none	none	10	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+plugins/pi-constitution/root_resolution.test.mjs	test-fixture	fixture	none	115	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/root_resolution_differential.test.mjs	test-fixture	fixture	none	335	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/root_resolution_oracle.mjs	test-fixture	fixture	none	29	builds its own triad files in a temp project; independent of the real root carriers
+plugins/pi-constitution/root_resolution_table.mjs	test-fixture	fixture	none	22	builds its own triad files in a temp project; independent of the real root carriers
+progressive/gen_evidence.py	reads-carrier-text	canonical-root	adapt	67	TWINS and SCAN_FILES name the four root carriers and the generator scans their text; not run thin, static reading
+progressive/mutation_matrix.py	reads-carrier-text	canonical-root	adapt	53	reads the four twins of the constitution tree to build mutants; not run thin, static reading
+progressive/token_harness.py	reads-carrier-text	canonical-root	adapt	13	reads the root CLAUDE.md as the BEFORE arm of the token measurement; with a thin carrier the BEFORE arm measures the thin file, so the measurement changes meaning (review round 1: noted by the reviewer; not run thin)
+progressive/validate_structure.py	reads-carrier-text	canonical-root	adapt	7	reads all four root carriers (twin consistency, anchors resolve to clauses); review round 1 measured 4 -> 264 unmirrored findings with thin carriers
+scripts/agent_extensions/platforms.tsv	only-names-path	none	none	36	data file naming carrier filenames; no executing consumer reads carrier text
+scripts/amendment_log/status_summary_archive.py	writes-carrier	canonical-root	adapt	6	rewrites carrier text in place
+scripts/amendment_log/tests/test_status_summary_archive.sh	reads-carrier-text	canonical-root	adapt	241	reads the root carrier text (body of the real file)
+scripts/anchors/anchor_lib.py	only-names-path	none	none	10	prose or comment only
+scripts/anchors/constitution_wiring_audit.py	only-names-path	none	none	27	carrier names appear as a constant list or a refusal; the script never reads carrier text
+scripts/anchors/tests/test_link_check.py	only-names-path	none	none	29	prose or comment only; thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+scripts/anchors/tests/test_translation_anchor_citations.py	reads-carrier-text	canonical-root	adapt	33	reads the root carrier text (body of the real file)
+scripts/badges/compute_badges.sh	only-names-path	none	none	143	names the four carriers by bare name in a loop that tests existence and git-log timestamps; reads no carrier text
+scripts/context/consumer_mode.sh	reads-carrier-text	consumer	none	90	reads the constitution submodule carriers (carriers/full) of a CONSUMER project to decide pinned vs thin; written for thin carriers (WP12)
+scripts/context/session_usage.py	reads-carrier-text	canonical-root	adapt	65	reads the root carrier text (body of the real file)
+scripts/custody/guards/con497_selfconsumer_root_config_live.sh	test-fixture	fixture	none	135	builds its own sandbox carriers; independent of the root carriers
+scripts/decisions/constitution_decisions.sh	writes-carrier	consumer	none	6	writes or amends a managed block in a consumer carrier
+scripts/decisions/decisions_engine.py	writes-carrier	consumer	none	60	writes or amends a managed block in a consumer carrier
+scripts/doc_integrity/NOTES_FOR_CONDUCTOR.md	only-names-path	none	none	58	prose or comment only
+scripts/enable_prompt_caching.md	only-names-path	none	none	23	prose or comment only
+scripts/extensions/install_speckit_superpowers_bridge_test.sh	test-fixture	fixture	none	370	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
+scripts/extensions/probe_bridge_layers.sh	only-names-path	none	none	42	finds or tests the carrier path only (find/-f); text is not read
+scripts/fastcycle/consumers/_enumerate_impl.py	reads-carrier-text	consumer	none	17	reads a consumer project carrier (migration/audit tooling); not the canonical root
+scripts/fastcycle/consumers/audit.py	reads-carrier-text	consumer	none	45	reads a consumer project carrier (migration/audit tooling); not the canonical root
+scripts/fastcycle/consumers/migrate.sh	reads-carrier-text	consumer	none	2628	reads a consumer project carrier (migration/audit tooling); not the canonical root
+scripts/fastcycle/cycle/collect_baseline.py	only-names-path	none	none	176	prose or comment only
+scripts/fastcycle/gates/lib/io_trace_build_map.py	only-names-path	none	none	22	prose or comment only
+scripts/fastcycle/tests/fixtures/consumer_enumerate/known_needles.json	test-fixture	fixture	none	10	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/consumer_migrate/build_fixtures.sh	test-fixture	fixture	none	34	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/core_ondemand/baseline_lines_sorted.txt	test-fixture	fixture	none	6344	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_162_propagation.sh	test-fixture	fixture	none	8	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_167_propagation.sh	test-fixture	fixture	none	93	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_176_propagation.sh	test-fixture	fixture	none	8	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_187_propagation.sh	test-fixture	fixture	none	8	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/cm_covenant_114_190_propagation.sh	test-fixture	fixture	none	8	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/lib/covenant_propagation_engine.sh	test-fixture	fixture	none	279	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/gate_audit/_shared/real_sample/lib/pointer_carrier.sh	test-fixture	fixture	none	91	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/io_trace/README.md	test-fixture	fixture	none	9	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/fixtures/io_trace/needle_gate.sh	test-fixture	fixture	none	17	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/fastcycle/tests/lib/guard_freshness_ref.py	only-names-path	none	none	16	prose or comment only
+scripts/fastcycle/tests/test_consumer_migrate_red.sh	test-fixture	fixture	none	595	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+scripts/fastcycle/tests/test_core_ondemand_red.sh	reads-carrier-text	canonical-root	adapt	193	reads the root carrier text (body of the real file)
+scripts/fastcycle/tests/test_io_trace_red.sh	only-names-path	canonical-root	none	31	asserts only that the root carrier path exists; the traced needle gate reads it with output discarded; thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+scripts/fastcycle/tests/test_plan_struct_landing_rulediff_red.sh	reads-carrier-text	canonical-root	adapt	219	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/fastcycle/verify/plan_struct_check.py	only-names-path	none	none	1073	prose or comment only
+scripts/gates/binding_docs_registry.tsv	only-names-path	none	none	10	data file naming carrier filenames; no executing consumer reads carrier text
+scripts/gates/cm_anchor_block_integrity.sh	reads-carrier-text	canonical-root	adapted-wp5a	113	reads carriers through carrier_body (WP5a) and the registry config/anchor_block_carriers.tsv, naming no carrier in code
+scripts/gates/cm_anchor_block_integrity_mutation_test.sh	test-fixture	fixture	none	96	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
+scripts/gates/cm_canonical_mirror_body_lockstep.sh	reads-carrier-text	canonical-root	adapted-wp5a	186	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_canonical_mirror_body_lockstep_mutation_test.sh	reads-carrier-text	canonical-root	adapt	75	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_canonical_root_clarity.sh	reads-carrier-text	canonical-root	adapt	245	reads the root carrier text (body of the real file)
+scripts/gates/cm_canonical_root_clarity_mutation_test.sh	test-fixture	fixture	none	93	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
+scripts/gates/cm_carrier_script_classes.sh	only-names-path	none	none	54	this gate: names the carrier-reader config files and carrier_body in a pattern and a needle; reads no carrier text
+scripts/gates/cm_carrier_script_classes_mutation_test.sh	test-fixture	fixture	none	35	builds its own sandbox tree whose scripts name carriers
+scripts/gates/cm_covenant_114_162_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_167_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_176_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_187_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_190_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_191_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_192_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_193_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_195_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_196_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_197_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_198_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_199_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_200_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_201_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_202_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_207_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_208_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_209_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_210_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_211_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_212_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_213_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_214_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_215_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_216_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_217_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_218_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_219_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_220_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_221_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_222_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_223_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_224_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_225_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_226_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_227_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_228_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_229_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_230_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_231_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_232_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_233_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_234_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_235_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_236_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_237_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_238_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_239_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_240_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_241_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_242_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_243_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_244_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_245_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_246_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_247_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_248_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_249_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_250_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_251_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_252_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_253_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_254_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_255_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_256_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_257_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_258_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_259_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_260_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_261_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_262_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_263_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_264_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_265_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_266_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_267_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_268_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_269_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_270_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_271_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_272_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_273_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_274_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_275_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_276_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_277_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_278_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_279_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_27_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_280_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_281_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_282_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_283_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_284_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_285_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_286_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_287_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_288_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_289_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_290_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_291_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_292_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_293_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_294_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_295_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_296_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_297_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_298_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_299_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_300_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_301_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_302_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_303_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_304_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_114_305_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
+scripts/gates/cm_covenant_12_9_propagation.sh	reads-carrier-text	canonical-root	adapt	107	reads the root carrier text (body of the real file)
+scripts/gates/cm_covenant_12_9_propagation_mutation_test.sh	test-fixture	fixture	none	55	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
+scripts/gates/cm_decisions_override_valid.sh	test-fixture	fixture	none	69	builds its own sandbox carriers; independent of the root carriers
+scripts/gates/cm_decisions_override_valid_mutation_test.sh	test-fixture	fixture	none	21	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+scripts/gates/cm_decisions_wizard_safety.sh	test-fixture	fixture	none	40	builds its own sandbox carriers; independent of the root carriers
+scripts/gates/cm_gemini_md_lockstep.sh	reads-carrier-text	canonical-root	adapted-wp5a	8	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_gemini_md_lockstep_mutation_test.sh	test-fixture	fixture	none	97	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
+scripts/gates/cm_generated_artifacts_single_writer.sh	only-names-path	none	none	44	prose or comment only
+scripts/gates/cm_geo_substitute_anchor_wired.sh	reads-carrier-text	canonical-root	adapted-wp5a	170	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_geo_substitute_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	62	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_github_issues_source_anchor_wired.sh	reads-carrier-text	canonical-root	adapted-wp5a	168	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_github_issues_source_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	63	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_installer_no_push_no_force_mutation_test.sh	test-fixture	fixture	none	168	builds its own sandbox carriers; independent of the root carriers
+scripts/gates/cm_opendesign_ui_system_mutation_test.sh	test-fixture	fixture	none	88	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
+scripts/gates/cm_pr_delivery_account_name_free.sh	reads-carrier-text	canonical-root	adapt	421	reads the root carrier text (body of the real file)
+scripts/gates/cm_pr_delivery_account_name_free_mutation_test.sh	reads-carrier-text	canonical-root	adapt	95	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_pr_delivery_anchor_wired.sh	reads-carrier-text	canonical-root	adapted-wp5a	187	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_pr_delivery_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	73	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_provisional_done_anchor_wired.sh	reads-carrier-text	canonical-root	adapted-wp5a	159	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_provisional_done_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	59	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_release_badge_settle.sh	only-names-path	none	none	12	names the carriers in a comment only
+scripts/gates/cm_release_gate_anchor_wired.sh	reads-carrier-text	canonical-root	adapted-wp5a	171	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_release_gate_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	71	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_repro_first_anchor_wired.sh	reads-carrier-text	canonical-root	adapted-wp5a	180	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_repro_first_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	64	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_scope_and_image_noworse_anchor_wired.sh	reads-carrier-text	canonical-root	adapted-wp5a	176	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_scope_and_image_noworse_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	64	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_setup_prompt_latest_present_mutation_test.sh	test-fixture	fixture	none	69	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+scripts/gates/cm_state_fields_anchor_wired.sh	reads-carrier-text	canonical-root	adapted-wp5a	201	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_state_fields_anchor_wired_mutation_test.sh	reads-carrier-text	canonical-root	adapt	70	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/cm_thin_carrier_delivery.sh	reads-carrier-text	canonical-root	adapted-wp5a	44	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/cm_thin_carrier_delivery_mutation_test.sh	reads-carrier-text	canonical-root	adapt	54	copies the REAL root carriers into its sandbox (cp -L "$REAL/$n.md", head -n 30 of them); thin-vs-full run in review round 1: 44 pass / 0 fail with full carriers, 35 ok / 9 failed with thin ones
+scripts/gates/covenant_clause_assertions_mutation_test.sh	reads-carrier-text	canonical-root	adapt	80	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/covenant_compact_excerpt_anchors.tsv	only-names-path	none	none	3	data file naming carrier filenames; no executing consumer reads carrier text
+scripts/gates/covenant_compact_excerpts_mutation_test.sh	reads-carrier-text	canonical-root	adapt	73	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/covenant_propagation_anchors.tsv	only-names-path	none	none	162	data file naming carrier filenames; no executing consumer reads carrier text
+scripts/gates/covenant_propagation_engine_compact_mutation_test.sh	reads-carrier-text	canonical-root	adapt	119	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/covenant_propagation_suite.sh	only-names-path	none	none	102	finds or tests the carrier path only (find/-f); text is not read
+scripts/gates/covenant_propagation_superspec_exclusion_test.sh	only-names-path	none	none	3	finds or tests the carrier path only (find/-f); text is not read; thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+scripts/gates/covenant_propagation_superspec_exclusion_topology_test.sh	only-names-path	none	none	35	finds or tests the carrier path only (find/-f); text is not read; thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+scripts/gates/covenant_propagation_third_party_hub_exclusion_test.sh	only-names-path	none	none	4	finds or tests the carrier path only (find/-f); text is not read; thin-vs-full run (round 2): no change
+scripts/gates/covenant_propagation_wrappers_generate.sh	only-names-path	none	none	74	carrier names appear as a constant list or a refusal; the script never reads carrier text
+scripts/gates/covenant_reviewed_digests.tsv	only-names-path	none	none	14	data file naming carrier filenames; no executing consumer reads carrier text
+scripts/gates/covenant_reviewed_digests_mutation_test.sh	reads-carrier-text	canonical-root	adapt	89	copies or reads the real root carriers into a sandbox that a gate then reads
+scripts/gates/gate_ledger.sh	only-names-path	none	none	133	prose or comment only
+scripts/gates/gate_mutation_class_coverage.tsv	only-names-path	none	none	84	data file naming carrier filenames; no executing consumer reads carrier text
+scripts/gates/lib/anchor_block_scan.py	only-names-path	none	none	22	prose or comment only
+scripts/gates/lib/carrier_body.sh	reads-carrier-text	canonical-root	adapted-wp5a	33	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/lib/covenant_propagation_engine.sh	reads-carrier-text	canonical-root	adapted-wp5a	860	reads each carrier through carrier_body (WP5a), at the file that holds its full text
+scripts/gates/lib/covenant_propagation_mutation_engine.sh	test-fixture	fixture	none	157	builds its own sandbox carriers; independent of the root carriers
+scripts/gates/lib/pointer_carrier.sh	reads-carrier-text	consumer	none	91	reads a consumer project carrier (migration/audit tooling); not the canonical root
+scripts/gates/print_compact_excerpts.sh	writes-carrier	canonical-root	adapt	43	rewrites carrier text in place
+scripts/gates/prove_thin_carrier_matrix.sh	reads-carrier-text	canonical-root	adapt	45	copies the whole real tree ($SRC) and cp -L of its root carriers into scratch trees; thin-vs-full run in review round 1: rc 0 on full carriers, rc 1 on thin ones
+scripts/gates/test_289_clause_d_not_overbroad.sh	reads-carrier-text	canonical-root	adapt	17	reads the root carrier text (body of the real file)
+scripts/gates/test_carrier_body.sh	test-fixture	fixture	none	41	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
+scripts/gates/upstream_fork_transitions.tsv	only-names-path	none	none	37	data file naming carrier filenames; no executing consumer reads carrier text
+scripts/install_constitution.sh	generator	consumer	none	235	creates consumer carriers or their inheritance block from templates
+scripts/lib/constitution_layout.sh	only-names-path	none	none	111	finds or tests the carrier path only (find/-f); text is not read
+scripts/multitrack/multitrack_host_budget.sh	only-names-path	none	none	17	prose or comment only
+scripts/post_update_hook.sh	only-names-path	none	none	1057	names CLAUDE.md in comments only (the step never writes it)
+scripts/release/release_all.sh	only-names-path	none	none	2046	names the carriers in a comment only
+scripts/render/README.md	only-names-path	none	none	5	prose or comment only
+scripts/render/render-governance-twins.sh	reads-carrier-text	canonical-root	adapt	30	DOCS list names the four carriers by bare name; pandoc reads each $d.md and renders the html/pdf/docx twins, so thin carriers would render thin twins
+scripts/setup.sh	generator	canonical-root	adapt	865	generates consumer carriers or their inheritance block; WP5b CONSTRAINT: hs_is_helix_const reads `head -n 8` of the canonical CLAUDE.md for the Helix header and falls back to Constitution.md, so a thin carrier must keep that header in its first 8 lines
+scripts/skill_activation/resolve_engine.sh	only-names-path	none	none	18	prose or comment only
+scripts/testing/doc_header_scaffold.py	only-names-path	none	none	32	carrier names appear as a constant list or a refusal; the script never reads carrier text
+scripts/testing/doc_revision_bump.sh	only-names-path	none	none	63	carrier names appear as a constant list or a refusal; the script never reads carrier text
+scripts/testing/sync_governance_twins.sh	reads-carrier-text	canonical-root	adapt	47	GOV_DOCS names the four carriers by bare name; it compares their timestamps and exports their md to the twins, so thin carriers would export thin twins
+scripts/testing/tests/fixtures/kimi_matrix/real_wire_completed_turn_r3c1.jsonl	test-fixture	fixture	none	4	shipped fixture data; consumed only by a test that builds its own expectations
+scripts/token_efficiency/context_compactor.sh	only-names-path	none	none	63	prose or comment only
+scripts/workable-items/cmd/workable-items/testdata/fx_shape1_bjsource.md	test-fixture	fixture	none	34	shipped fixture data; consumed only by a test that builds its own expectations
+skills/media-validator/register.sh	only-names-path	none	none	7	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+skills/session-sync/SKILL.md	only-names-path	none	none	109	prose or manifest naming the governance triad the plugin checks; nothing reads carrier text
+skills/session-sync/session-sync.sh	writes-carrier	consumer	none	337	rsyncs the user provider-directory CLAUDE.md (a per-user file, not a repository carrier) between machines
+templates/AGENTS.project.md.template	only-names-path	consumer	none	1	template that a consumer project renders into its own carrier; a script reads it as data, not as carrier text
+templates/CLAUDE.project.md.template	only-names-path	consumer	none	1	template that a consumer project renders into its own carrier; a script reads it as data, not as carrier text
+tests/challenges/banks/constitution-hub.bank.json	only-names-path	canonical-root	none	100	tests that the root carrier files exist (os.Stat, file count); no carrier text is read
+tests/challenges/harness/main.go	only-names-path	canonical-root	none	204	tests that the root carrier files exist (os.Stat, file count); no carrier text is read
+tests/context/fixtures/consumer_mutants_rows.py	test-fixture	fixture	none	46	builds its own consumer project and fixture carriers; independent of the real root carriers (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv)
+tests/context/test_consumer_hook_step.sh	test-fixture	fixture	none	49	builds its own consumer project and fixture carriers; independent of the real root carriers (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv)
+tests/context/test_consumer_mode.sh	test-fixture	fixture	none	45	builds its own consumer project and fixture carriers; independent of the real root carriers (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv)
+tests/context/test_consumer_mode_safety.sh	test-fixture	fixture	none	45	builds its own consumer project and fixture carriers; independent of the real root carriers (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv)
+tests/context/test_consumer_setup_bytes.sh	test-fixture	fixture	none	41	builds its own consumer project and fixture carriers; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture) (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv); thin-vs-full run (round 2) INVALID: rc 2 in the full state too (make_upstream failed in the scratch copy), no verdict (docs/qa/ctx_wp5b_f7/thin_carrier_red_runs_round2.tsv)
+tests/context/test_consumer_update_wiring.sh	test-fixture	fixture	none	34	builds its own consumer project and fixture carriers; independent of the real root carriers (thin-vs-full run recorded in docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv)
+tests/context/test_session_usage.sh	reads-carrier-text	canonical-root	adapt	77	line 160: runs the corpus check against the REAL root carriers (--carriers-root "$ROOT", C12/C13: anchors in all carriers); thin-vs-full run (review round 2): 114 pass / 0 fail with full carriers, 113 pass / 1 fail with thin ones (RED)
+tests/decisions/lib.sh	test-fixture	fixture	none	28	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/repo_guard.sh	reads-carrier-text	canonical-root	adapt	35	reads the real root carrier text (hash of the managed-block region, or grep and cp of the real file)
+tests/decisions/run_all.sh	only-names-path	none	none	9	names the carriers in a comment only
+tests/decisions/test_chaos_stress.sh	test-fixture	fixture	none	12	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/decisions/test_core.sh	test-fixture	fixture	none	43	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2): no change
+tests/decisions/test_round10.sh	test-fixture	fixture	none	34	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/decisions/test_round11.sh	test-fixture	fixture	none	28	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/decisions/test_round2.sh	test-fixture	fixture	none	29	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/decisions/test_round3.sh	test-fixture	fixture	none	78	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/decisions/test_round4.sh	test-fixture	fixture	none	38	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/decisions/test_round5.sh	test-fixture	fixture	none	69	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/decisions/test_round6.sh	test-fixture	fixture	none	63	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/decisions/test_round9.sh	test-fixture	fixture	none	27	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2): no change
+tests/deps/test_pdftotext_setup_dependency.sh	test-fixture	fixture	none	89	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/docs/test_no_dead_methodology_link.sh	reads-carrier-text	canonical-root	adapt	52	scans the real root carriers and copies them into its scratch project; PASS with full and with thin carriers (review round 1), so it breaks nothing, but the rule makes a canonical-root reader an adapt row and WP5b re-checks it
+tests/extensions/test_install_agent_extensions.sh	test-fixture	fixture	none	392	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/extensions/test_link_authority.sh	test-fixture	fixture	none	203	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/install/mutants_setup_script.sh	test-fixture	fixture	none	68	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/install/test_agent.sh	test-fixture	fixture	none	66	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+tests/install/test_chaos.sh	test-fixture	fixture	none	31	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture)
+tests/install/test_determinism.sh	test-fixture	fixture	none	24	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+tests/install/test_e2e.sh	test-fixture	fixture	none	30	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+tests/install/test_e2e_mutations.sh	test-fixture	fixture	none	112	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture)
+tests/install/test_integration.sh	test-fixture	fixture	none	23	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture)
+tests/install/test_security.sh	test-fixture	fixture	none	57	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+tests/install/test_setup_script.sh	test-fixture	fixture	none	154	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/install/test_stress_perf.sh	test-fixture	fixture	none	50	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture)
+tests/jev/test_anchor_renumber_integrity.sh	reads-carrier-text	canonical-root	adapt	109	reads the real root carrier text (hash of the managed-block region, or grep and cp of the real file)
+tests/jev_live/lib.sh	test-fixture	fixture	none	36	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/layout/lib_layout_harness.sh	reads-carrier-text	canonical-root	adapt	77	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_canonical_root_layout.sh	test-fixture	fixture	none	18	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/layout/test_constitution_layout_lib.sh	test-fixture	fixture	none	40	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2): no change
+tests/layout/test_fastcycle_layout.sh	test-fixture	fixture	none	26	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2): no change
+tests/layout/test_layout_mutations.sh	reads-carrier-text	canonical-root	adapt	63	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round4_hardening.sh	reads-carrier-text	canonical-root	adapt	215	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round7_ambient.sh	reads-carrier-text	canonical-root	adapt	139	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_round8_git_env.sh	reads-carrier-text	canonical-root	adapt	170	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/layout/test_templates_layout.sh	reads-carrier-text	canonical-root	adapt	13	line 34 copies the real Constitution.md, CLAUDE.md and AGENTS.md ($LAYOUT_SRC_ROOT/$f) into its temp project, like the sibling layout tests; outcome unchanged on thin carriers (15 pass / 0 fail, review round 1); on the adapt list for consistency, WP5b re-checks it
+tests/pi-constitution/lib.sh	test-fixture	fixture	none	101	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_attacks.sh	test-fixture	fixture	none	46	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_cli.sh	test-fixture	fixture	none	33	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/pi-constitution/test_integration.sh	test-fixture	fixture	none	24	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_mutations.sh	test-fixture	fixture	none	70	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers
+tests/pi-constitution/test_unit.sh	test-fixture	fixture	none	99	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2): no change
+tests/prompts/allowlist_bypass_forms.py	test-fixture	fixture	none	56	string constants of attack forms fed to a guard under test; nothing is read from a carrier
+tests/prompts/test_setup_prompt_behaviour.sh	test-fixture	fixture	none	143	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+tests/prompts/test_setup_prompt_content.sh	only-names-path	none	none	36	carrier names are grep patterns searched in the setup prompt text, not carriers
+tests/prompts/test_setup_prompt_round3.sh	test-fixture	fixture	none	188	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/prompts/test_setup_prompt_round4.sh	test-fixture	fixture	none	277	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+tests/prompts/test_setup_prompt_round5_stops.sh	test-fixture	fixture	none	72	writes its own carrier files in a temp project or stub submodule; CLONES THE REAL REPOSITORY (upstream content is the real tree, real root carriers included; only what it writes itself is fixture); thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+tests/prompts/test_setup_prompt_round7.sh	test-fixture	fixture	none	109	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) INVALID: fails in the full scratch state too, no verdict
+tests/stress/test_stress_mutations.sh	test-fixture	fixture	none	113	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2): no change
+tests/sync/test_full_automation.sh	reads-carrier-text	canonical-root	adapt	89	copies the real root carriers into a sandbox tree that the scripts under test then use; whether a sandbox consumer reads their text is not shown, so the copy counts as a read
+tests/test_no_head_red_builder.sh	test-fixture	fixture	none	209	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2) UNVERIFIED: hit the cap, no verdict
+tests/testing/test_doc_revision_bump.sh	test-fixture	fixture	none	178	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2): no change
+tests/testing/test_sync_governance_twins.sh	test-fixture	fixture	none	95	writes its own carrier files in a temp project or stub submodule; independent of the real root carriers; thin-vs-full run (round 2): no change
