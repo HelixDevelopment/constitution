@@ -539,6 +539,7 @@ scripts/gates/cm_constitution_auto_propagation_mutation_test.sh	sh	entry	heavy	b
 scripts/gates/cm_constitution_extensions_auto_wired_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 460ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_constitution_index_fresh_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_constitution_never_enables_llmctl_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 704ms (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_context_footprint_budget_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_layers_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_continuation_doc_insync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 748ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_continuum_resume_engine_present_mutation_test.sh	sh	entry	heavy	bash	-	auto
@@ -1096,6 +1097,8 @@ tests/context/test_consumer_setup_bytes.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_update_wiring.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_core_layer.sh	sh	entry	default	bash	-	auto
+tests/context/test_core_layer_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_session_usage.sh	sh	entry	default	bash	-	auto
 tests/context/test_session_usage_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_skill_budget_gate.sh	sh	entry	default	bash	-	auto

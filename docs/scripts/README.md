@@ -1,7 +1,7 @@
 # Script guides — index (§11.4.18 companion docs)
 
 **Revision:** 43
-**Last modified:** 2026-12-25T20:00:00Z
+**Last modified:** 2026-12-25T21:00:00Z
 
 Index of every `docs/scripts/*.md` companion guide. Each `scripts/**` tool a governed project runs
 carries one in-source documentation block **and** one guide here (§11.4.18). This file is the entry
@@ -948,9 +948,9 @@ the carriers (with a stated token estimate), the frozen probe corpus and the BEF
 | [test_operator_trims](test_operator_trims.md) | The suite for `operator_trims.sh`, written before the tool; fixture HOMEs only. |
 | [test_operator_trims_mutation](test_operator_trims_mutation.md) | Paired mutants of `operator_trims.py`; each must make the suite fail. |
 
-## Context-efficiency delivery layers (WP1)
+## Context-efficiency delivery layers (WP1, WP2)
 
-Generated L1 index and L2 cards of the context-efficiency plan, and the gate that keeps them reproducible.
+Generated L0 core, L1 index and L2 cards of the context-efficiency plan, the gates that keep them reproducible and inside their byte budgets.
 
 | Guide | Summary |
 | --- | --- |
@@ -959,6 +959,11 @@ Generated L1 index and L2 cards of the context-efficiency plan, and the gate tha
 | [test_build_layers_mutation](test_build_layers_mutation.md) | Paired mutants of `build_layers.py`; each must make the suite fail. |
 | [cm_context_layers](cm_context_layers.md) | Gate `CM-CONTEXT-LAYERS-GENERATED`: the tracked layers equal the generated ones. |
 | [cm_context_layers_mutation_test](cm_context_layers_mutation_test.md) | Paired §1.1 test of the gate. |
+| [test_core_layer](test_core_layer.md) | The suite for the generated L0 core (WP2), written before the generator code; 43 checks. |
+| [test_core_layer_mutation](test_core_layer_mutation.md) | Paired mutation test for the core part of the layer builder; 15 mutants. |
+| [footprint](footprint.md) | Measures bytes and a bytes/4 token proxy per layer and carrier form, writes the JSON, judges the budgets. |
+| [cm_context_footprint_budget](cm_context_footprint_budget.md) | Gate `CM-CONTEXT-FOOTPRINT-BUDGET`: L0 and core-form budgets, core anchors present, no stale layer; BLIND never passes. |
+| [cm_context_footprint_budget_mutation_test](cm_context_footprint_budget_mutation_test.md) | Paired §1.1 test of the footprint gate, with 15 engine and wrapper mutants. |
 
 ## Link hygiene
 
