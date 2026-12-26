@@ -1050,6 +1050,16 @@ la.execute_one(_run_r, _ctx_r, fixture_runner(good), la.Ledger(os.path.join(T, "
 check("s1-execute-one-registers-its-secrets-for-stored-files", "regsecret_Q7w8e9r0t1y2" in la.STORED_SECRETS)
 la.STORED_SECRETS.clear()
 
+
+# ---- coordinator addendum: a DIFFERENT key sharing the first 8+ characters of the own token is removed whole
+OWN4 = "tok_9f8e7d6c5b4a3210zyxw"
+OTHER4 = "tok_9f8e7d6cDIFFERENTTAILabc123"
+for lbl_, pre_ in (("plain", b"key="), ("newline-escape", b"a\\n"), ("letter", b"zz"), ("json-in-string", b'{"k":"')):
+    rb_, nb_ = la.redact(pre_ + OTHER4.encode() + b" end " + OWN4.encode(), [OWN4], ())
+    check("s1-other-key-sharing-the-token-head-removed-whole-" + lbl_, b"DIFFERENTTAIL" not in rb_ and b"abc123" not in rb_ and OWN4.encode() not in rb_, rb_)
+rb_, _ = la.redact(json.dumps({"t": "x\n" + OTHER4}).encode(), [OWN4], ())
+check("s1-other-key-after-a-json-newline-escape-removed-whole", b"DIFFERENTTAIL" not in rb_, rb_)
+
 shutil.rmtree(T, ignore_errors=True)
 print("SUMMARY %d cases, %d failed" % (total, fails))
 sys.exit(1 if fails else 0)

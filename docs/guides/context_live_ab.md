@@ -73,7 +73,7 @@ Each run writes one machine record (`runs/<id>.json`), a transcript with its sha
 - The prefix-hash-per-turn pass criterion cannot be read from usage fields and is not measured; the 20% and 40% criteria are judged by the reader from the report.
 - The subscription token prefix (`sk-ant-oat`) is an assumption and marked UNCONFIRMED (`subscription_token_prefixes_status` in the limits file), as are the CLI identity and the effort until the operator fills them; a different real prefix makes live mode refuse until the limits file is corrected.
 - The result names one model and one CLI version and may not transfer to another; the report refuses to compare records that mix them.
-- The tests are gate-logic unit tests (233 cases, 121 engine mutants (the reviewer mutants of the round-1 and round-2 reviews adopted; equivalent mutants are documented in the test file), a gate with 33 cases and 21 mutants); the child process in the real-runner tests is a fixture script, labelled gate-logic. They prove the harness decides correctly on declared inputs; they prove nothing about a live run.
+- The tests are gate-logic unit tests (238 cases, 122 engine mutants (the reviewer mutants of the round-1 and round-2 reviews adopted; equivalent mutants are documented in the test file), a gate with 33 cases and 21 mutants); the child process in the real-runner tests is a fixture script, labelled gate-logic. They prove the harness decides correctly on declared inputs; they prove nothing about a live run.
 
 ## Related
 

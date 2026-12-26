@@ -209,6 +209,10 @@ mut payg-list-not-validated '    if not isinstance(v, list) or any(not isinstanc
 mut payg-list-null-crashes '    if v is None:
         return []
     if not isinstance(v, list) or any(not isinstance(x, str) for x in v):' '    if any(not isinstance(x, str) for x in v):'
+mut redaction-own-run-trailing-chars-kept '        while j < len(raw) and (raw[j:j + 1].isalnum() or raw[j:j + 1] in (b"_", b"-")):
+            j += 1                          # a different key that shares the head: consume its remaining token characters
+' ''
+# Equivalent (not listed): running the own-run pass before the whole-token patterns gives the same bytes, because the own-run pass now consumes the trailing token characters itself; the order is kept for clarity.
 # Equivalent mutants considered and NOT listed (each is subsumed by a second defence, so no test can tell them apart):
 #  - dropping only the PAYG_FLOOR_PREFIX test in preflight (check_floor already refuses any subscription prefix that could match an API-shaped token);
 #  - dropping only the first (isApiErrorMessage + 429) branch of rate_limit_signal (the bare 429 branch returns the same stop);

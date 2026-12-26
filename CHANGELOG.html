@@ -544,13 +544,20 @@ plus the fixed path, another location needs
 without the sonnet tier or with consecutive bounds outside 1 to 10
 fails; stated limits: printf or variable forms are not seen and another
 tool's own <code>--live</code> argument gives a false refusal. Tests:
-<code>test_live_ab.sh</code> 233 cases, 0 failed; engine mutation 121 of
-121 killed (first full run: 114 killed, 3 anchors stale and 4 survivors,
-all fixed and re-run); gate test 33 cases, 21 of 21 mutants killed.
-Residuals: a time-of-check gap between the hash and the exec remains;
-deleting the ledger together with its head cannot be detected; a crash
-between the first row and its head needs a manual repair; no live run
-was made.</li>
+<code>test_live_ab.sh</code> 238 cases, 0 failed; engine mutation 122 of
+122 killed (full run 121 of 121, then the redaction group of 12 re-run
+after the addendum below) (first full run: 114 killed, 3 anchors stale
+and 4 survivors, all fixed and re-run); gate test 33 cases, 21 of 21
+mutants killed. Residuals: a time-of-check gap between the hash and the
+exec remains; deleting the ledger together with its head cannot be
+detected; a crash between the first row and its head needs a manual
+repair; no live run was made. Addendum (coordinator, automated-review
+finding): the partial own-token pass now runs last, after the exact
+forms, the key-shape and the configured-prefix patterns, and consumes
+any trailing token characters, so a different key that shares the first
+8 or more characters of the own token is removed whole (plain, after a
+letter, after a JSON newline escape, inside a JSON string); 5 new cases
+and one new mutant.</li>
 <li><strong>Gate <code>CM-LIVE-AB-HARNESS-GUARDED</code></strong>
 (<code>scripts/gates/cm_live_ab_harness.sh</code>, PASS 0 / FAIL 1 /
 BLIND 2) with its paired test (33 cases, 21 wrapper mutants, all killed;
@@ -565,9 +572,9 @@ rows for the new tests; six script guides and
 <code>docs/guides/context_live_ab.md</code>.</li>
 <li><strong>Tests (test-first:
 <code>docs/qa/ctx_wp8/red_missing_tool.txt</code>, run against a missing
-tool):</strong> <code>tests/context/test_live_ab.sh</code> 233 cases, 0
+tool):</strong> <code>tests/context/test_live_ab.sh</code> 238 cases, 0
 failed (gate-logic unit tests, labelled as such);
-<code>tests/context/test_live_ab_mutation.sh</code> 121 of 121 mutants
+<code>tests/context/test_live_ab_mutation.sh</code> 122 of 122 mutants
 killed (the reviewer mutants of the round-1 review adopted: R1 is
 superseded by the start ledger, the other 15 each map to a mutant; four
 equivalent mutants are listed in the test file) (cap off by one, cap

@@ -121,3 +121,17 @@ KILLED   state-dir-follows-home
 KILLED   payg-list-not-validated
 KILLED   payg-list-null-crashes
 SUMMARY killed=121 survived=0
+--- addendum: redaction group re-run after the pass reorder (12 mutants; one order mutant is equivalent and documented)
+CONTROL clean copy passes
+KILLED   token-redaction-exact-dropped
+KILLED   token-redaction-json-form-dropped
+KILLED   token-redaction-prefix-dropped
+KILLED   token-redaction-generic-dropped
+KILLED   redaction-lookbehind-back
+KILLED   redaction-bare-sk-too-short
+KILLED   redaction-own-runs-dropped
+KILLED   redaction-own-run-minimum-raised
+KILLED   redaction-configured-prefix-lookbehind
+KILLED   write-json-not-redacted
+KILLED   redaction-own-run-trailing-chars-kept
+SUMMARY killed=122 survived=0 (121 in the full run above + the new trailing-chars mutant)

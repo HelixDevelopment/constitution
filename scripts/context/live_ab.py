@@ -308,6 +308,8 @@ def _redact_own_runs(raw, tok):
         j = i + OWN_PREFIX_MIN
         while j < len(raw) and j - i < len(tb) and raw[j] == tb[j - i]:
             j += 1
+        while j < len(raw) and (raw[j:j + 1].isalnum() or raw[j:j + 1] in (b"_", b"-")):
+            j += 1                          # a different key that shares the head: consume its remaining token characters
         out.append(raw[pos:i])
         out.append(REDACTED)
         pos, n = j, n + 1
@@ -328,14 +330,16 @@ def redact(raw, secrets, prefixes=()):
             b = form.encode("utf-8")
             n += raw.count(b)
             raw = raw.replace(b, REDACTED)
-        raw, k = _redact_own_runs(raw, sv)
-        n += k
     raw, k = SECRET_RE.subn(REDACTED, raw)
     n += k
     for pf in prefixes:
         rx = re.compile(re.escape(pf.encode()) + rb"[A-Za-z0-9_\-]{4,}")
         raw, k = rx.subn(REDACTED, raw)
         n += k
+    for sv in secrets:                      # last: the partial own-token run, after every whole-token pattern
+        if sv:
+            raw, k = _redact_own_runs(raw, sv)
+            n += k
     return raw, n
 
 

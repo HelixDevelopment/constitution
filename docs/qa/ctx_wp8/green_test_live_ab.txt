@@ -269,4 +269,9 @@ PASS m6-cli-null-payg-list-no-traceback
 PASS s4-head-of-zero-rows-beside-one-row-refuses
 PASS s1-configured-prefix-redacted-after-a-letter-and-at-a-boundary
 PASS s1-execute-one-registers-its-secrets-for-stored-files
-SUMMARY 233 cases, 0 failed
+PASS s1-other-key-sharing-the-token-head-removed-whole-plain
+PASS s1-other-key-sharing-the-token-head-removed-whole-newline-escape
+PASS s1-other-key-sharing-the-token-head-removed-whole-letter
+PASS s1-other-key-sharing-the-token-head-removed-whole-json-in-string
+PASS s1-other-key-after-a-json-newline-escape-removed-whole
+SUMMARY 238 cases, 0 failed
