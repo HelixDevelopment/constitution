@@ -14,7 +14,7 @@ Roadmap-Item: CON-PENDING-CTXOPT-WP2. Evidence for the generated L0 core (`progr
 - `red_run_core_layer.txt`: `tests/context/test_core_layer.sh` before the generator code (round 1: 7 passed, 15 failed).
 - `green_run_core_layer.txt`: the same suite after round 4 (43 passed, 0 failed).
 - `red_run_footprint_gate.txt`: gate test against an absent engine. Honest note: the engine was written before the gate test, so this RED is against an absent engine, not against a failing one.
-- `footprint_gate_mutation_run.txt`: gate test after round 2 (34 cases passed, 22 mutants killed, 0 survived; case 34 cuts §12.1 items 5 and 6 and drops the head, core regenerated consistently).
+- `footprint_gate_mutation_run.txt`: gate test after round 4 (34 cases passed, 22 mutants killed, 0 survived; case 34 cuts §12.1 items 5 and 6 and drops the head, core regenerated consistently).
 - `core_layer_mutation_run.txt`: 15 mutants of the core part of the builder, 15 killed, 0 survived.
 - `footprint.json`: machine-written measurement of the real tree (schema `helix.context.footprint/1`).
 

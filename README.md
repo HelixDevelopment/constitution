@@ -171,7 +171,7 @@ operator mandate in a forensic-anchor block inside `Constitution.md`):
 | --- | --- |
 | §11.4 / §11.4.1–§11.4.16 | Anti-bluff covenant: positive captured evidence, FAIL-bluffs equally forbidden, no-guessing (§11.4.6), credentials (§11.4.10), item status/type tracking |
 | §9 / §9.2 | Absolute data safety: hardlinked backup before any destructive operation, rollback never forward |
-| §11.4.73 | Main-specification versioning: primary V<N> axis plus Revision secondary axis |
+| §11.4.73 | Main-specification versioning: primary `V<N>` axis plus Revision secondary axis |
 | §11.4.74 | Submodule-catalogue-first discovery, extend-don't-reimplement (`submodules-catalogue.md`) |
 | §11.4.75 | Mechanical enforcement without exception (five-layer git-hook discipline) |
 | §11.4.76 / §11.4.161 | Containers-submodule mandate, rootless container runtime |
@@ -200,7 +200,7 @@ untouched: every existing reader keeps working.
 
 | Piece | Path | Measured |
 | --- | --- | --- |
-| Lean core (L0, generated) | `progressive/core.md` | 5,913 bytes, about 1,478 tokens by the bytes/4 proxy (budget 6,144 bytes) |
+| Lean core (L0, generated) | `progressive/core.md` | 5,913 bytes, about 1,479 tokens (budget 6,144 bytes) |
 | Catalog (id, title, one-line description, tags, path) | `progressive/catalog.json` | 23,093 tokens, 3.9 % of the 596,487-token monolith |
 | Rule files, one per anchor | `progressive/rules/<id>.md` | 316 files; largest is §11.4.230 (98,554 bytes, 25,653 tokens) |
 | Digests and line ranges | `progressive/rules_manifest.json` | read only by `verify` and the validators |
