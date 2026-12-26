@@ -4,6 +4,7 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # Purpose : each mutant is a one-edit copy of the router or of a table; the router suite (test_router.sh, one run per
 #           fixture) must FAIL on it. A SURVIVED line is a gap in the suite.
 # Usage   : bash tests/context/test_router_mutation.sh      Exit 0 only when the baseline passes and every mutant is killed.
+# Env     : MUT_DRY=1 only checks every pattern matches exactly once; MUT_ONLY=glob runs the mutants whose name matches.
 # Side-effects: writes only inside a mktemp -d directory it removes; fake HOME; one suite run at a time (~30 s each).
 set -uo pipefail
 H="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REAL="$(cd "$H/../.." && pwd)"
@@ -14,8 +15,8 @@ suite() { # router root
   ROUTER="$1" ROUTER_ROOT="$2" ROUTER_RUNS=1 nice -n 15 bash "$H/test_router.sh" > "$T/suite.out" 2>&1; }
 mkroot() { local d="${T:?}/${1:?}"; rm -rf -- "${d:?}"; mkdir -p "$d/config" "$d/scripts/context"; cp -r "$REAL/config/context" "$d/config/context"; ln -s "$REAL/progressive" "$d/progressive"; cp "$REAL/scripts/context/router.py" "$d/scripts/context/router.py"; }
 mkroot base
-suite "$T/base/scripts/context/router.py" "$T/base"
-if grep -q ' 0 failed' "$T/suite.out"; then echo "ok   baseline (unmutated copy) passes: $(tail -1 "$T/suite.out")"; else echo "FAIL baseline does not pass"; tail -5 "$T/suite.out"; exit 1; fi
+[ -n "${MUT_DRY:-}" ] || suite "$T/base/scripts/context/router.py" "$T/base"
+if [ -n "${MUT_DRY:-}" ]; then echo "ok   dry run: patterns only, no suite is run"; elif grep -q ' 0 failed' "$T/suite.out"; then echo "ok   baseline (unmutated copy) passes: $(tail -1 "$T/suite.out")"; else echo "FAIL baseline does not pass"; tail -5 "$T/suite.out"; exit 1; fi
 mut() { # name file(relative to root) old new
   local n="${1:?}" f="${2:?}"; mkroot "m_$n"
   python3 -I - "$T/m_$n/$f" "$3" "$4" <<'PY' || { echo "BROKEN   $n (pattern not found exactly once)"; survived=$((survived+1)); return; }
@@ -24,6 +25,9 @@ p,o,n=sys.argv[1:4]; s=open(p,encoding="utf-8").read()
 if s.count(o)!=1: sys.exit(3)
 open(p,"w",encoding="utf-8").write(s.replace(o,n))
 PY
+  if [ -n "${MUT_DRY:-}" ]; then echo "FOUND    $n"; rm -rf -- "${T:?}/m_${n:?}"; return; fi
+  if [ -n "${MUT_ONLY:-}" ]; then local hit=0 g; for g in $MUT_ONLY; do [[ "$n" == $g ]] && hit=1; done
+    [ "$hit" = 1 ] || { rm -rf -- "${T:?}/m_${n:?}"; return; }; fi
   suite "$T/m_$n/scripts/context/router.py" "$T/m_$n"
   if grep -q ' 0 failed' "$T/suite.out"; then echo "SURVIVED $n"; survived=$((survived+1)); else echo "KILLED   $n ($(tail -1 "$T/suite.out"))"; killed=$((killed+1)); fi
   rm -rf -- "${T:?}/m_${n:?}"
@@ -53,7 +57,6 @@ mut timestamp-in-output "$R" '"window": window})
     text = dumps(out)' '"window": window, "ts": datetime.datetime.now().isoformat()})
     text = dumps(out)'
 mut data-check-skips-must-limit "$R" 'if len(c["must"]) > lim["max_must"]:' 'if False:'
-mut unreadable-catalog-allows-delete "$R" 'if event == "PreToolUse" and payload_text and any(' 'if False and any('
 mut class-order-by-name "$R" 'out["action_class"] = cls_names[0] if cls_names else "none"' 'out["action_class"] = sorted(cls_names)[0] if cls_names else "none"'
 mut should-not-excluding-must "$R" 'should = [i for i in should if i not in must]' 'should = list(should)'
 # --- round 2: the twelve reviewer mutants (R1-R12) adapted to the rewritten classifier, plus mutants of the new work
@@ -94,7 +97,6 @@ mut O5-only-first-substitution "$R" '    for _, _, inner in spans:
 mut O5b-span-ceiling-silent "$R" '        if len(res) >= 64:
             return res, True' '        if len(res) >= 64:
             return res, False'
-mut O8-credentials-path-off "$R" 'CRED_SRC2 = r"/credentials(?![\w-])|credentials' 'CRED_SRC2 = r"/credentialsx(?![\w-])|credentials'
 mut O9-gh-api-release-off "$AC" '"^gh\\s+api\\s.*/releases(?=\\s|/|$|\\?)",' ''
 mut O10-confidence-threshold "$R" 'CONFIDENT_SCORE = 3 ' 'CONFIDENT_SCORE = 1 '
 mut O11-depth-limit-off "$R" '    if depth > MAX_DEPTH:' '    if depth > 99:'
@@ -104,7 +106,6 @@ mut G2-risk-check-skipped-when-class-found "$R" '        cls_names += found
             continue' '        cls_names += found
         if cls_names:
             continue'
-mut G3-sink-ignored "$R" '        if not sink and seg.split(" ", 1)[0] in ("echo", "printf"):' '        if seg.split(" ", 1)[0] in ("echo", "printf"):'
 mut G4-too-long-not-risky "$R" '    if len(t) > RISK_SCAN_CHARS:
         return True' '    if len(t) > RISK_SCAN_CHARS:
         return False'
@@ -113,4 +114,64 @@ mut G4b-failclosed-ignores-segments "$R" '    return any(BUILTIN_HIGH_RISK.searc
 mut G6-salt-not-atomic "$R" '            os.link(tmp, sp)' '            os.replace(tmp, sp)'
 mut G7-find-name-flagged "$R" '(?:delete|exec|execdir|ok|okdir)\b",' '(?:delete|exec|execdir|ok|okdir|name)\b",'
 # (G7b: a mutant of the narrow git tag alternative is equivalent: the table row for tag classifies the command, the broad set covers the fail-closed path)
+# --- round 4: the reviewer mutants of round 3 (O1, O3, O6, O7, O12-O14, P1-P22), adopted
+mut O1-newline-not-a-separator "$R" '                out.append(" ; ")' '                out.append(" ")'
+mut O3-unparseable-classes-dropped "$R" '        cls_names += classes_for_segments(classes, [x for x in segs if x != SINK])
+        if cls_names or risky:' '        if cls_names or risky:'
+mut O6-ssh-remote-not-analysed "$R" '        elif v == "ssh":' '        elif v == "sshx":'
+mut O7-git-c-takes-no-arg "$R" 'GIT_ARG = {"-c", ' 'GIT_ARG = {'
+mut O12-unclassified-tool-silent "$R" '            out["unresolved"].append("tool:unclassified")
+            fallback = True' '            pass'
+# NOTE multi-edit: O13 fail-closed loses governance
+mut O14-regexp-chmod-chown-row-removed "$AC" '    "^(?:chmod|chown|chgrp)' '    "^(?:chmodx)'
+mut P1-verb-by-substitution-not-indirect "$R" 'if v.startswith(SUBST) or v[:1] in "$`":' 'if v[:1] in "$`":'
+mut P2-variable-verb-not-indirect "$R" 'if v.startswith(SUBST) or v[:1] in "$`":' 'if v.startswith(SUBST):'
+mut P3-assignment-values-not-scanned "$R" '        out += [x for x in vals if RISK_NARROW.search(x[:RISK_SCAN_CHARS])]' '        pass'
+mut P4-sh-c-trailing-args-dropped "$R" '                    if rest:            #' '                    if False:            #'
+mut P5-alias-text-not-kept "$R" '            if any(x.startswith("alias.") for x in toks[1:k]):' '            if False:'
+mut P7-mask-substitutions-off "$R" 'split_segments(mask_substitutions(cmd, spans))' 'split_segments(cmd)'
+mut P8-narrow-rsync-row-gone "$R" '    r"(?<![\w.-])rsync\b",
+' ''
+mut P9-narrow-podman-push-row-gone "$R" '(?:podman|docker|buildah|skopeo|crane)' '(?:zzzz)'
+mut P10-narrow-make-deploy-row-gone "$R" 'make(?:\s+\S{1,100}){0,6}?' 'makezz(?:\s+\S{1,100}){0,6}?'
+mut P11-narrow-interpreter-row-gone "$R" '(?:shutil\.rmtree|rmtree|os\.' '(?:zzzz|os\.zz'
+mut P13-narrow-IFS-row-gone "$R" '    r"\$\{?IFS\b",
+' ''
+mut P14-NFKC-cut-removed "$R" '        if len(text) > d["budgets"]["max_prompt_chars"]:         # NFKC' '        if False:         # NFKC'
+mut P16-strings-of-content-not-skipped "$R" 'def strings_of(obj, skip=("content",)' 'def strings_of(obj, skip=()'
+mut P17-dq-state-never-set "$R" '            dq = not dq' '            dq = False'
+mut P18-short-salt-accepted "$R" 'return salt if len(salt) >= 16 else None' 'return salt'
+mut P20-narrow-deploy-script-row-gone "$R" '    r"(?:^|[;&|(\n])[ \t]{0,20}(?:\./)?(?:\S{0,200}/)?(?:deploy|flash|release|push_all_upstreams|commit-push-all)\S*",
+' ''
+# (P21: a mutant of the `cd scripts/gates` row is equivalent: GATES_SRC matches the same text, so the row was removed)
+mut P22-fail-closed-exception-not-risky-kept-lenient-dropped "$R" '        segs = lenient_segments(t)[0]
+    except Exception' '        segs = []
+    except Exception'
+mut unreadable-catalog-allows-delete "$R" '    if event == "PreToolUse" and payload_text:
+        texts, cut = risk_texts(payload_text)' '    if False and payload_text:
+        texts, cut = risk_texts(payload_text)'
+mut O8-credentials-path-off "$R" 'CRED_SRC2 = r"(?i:/credentials(?![\w-])|credentials' 'CRED_SRC2 = r"(?i:/credentialsx(?![\w-])|credentials'
+mut G3-echo-pipe-exempt "$R" '        elif ch in "|&;<>()`#\\{}$":
+            return False' '        elif ch in "&;<>()`#\\{}$":
+            return False'
+mut P6-bash-s-not-a-sink "$R" '            if not toks or sflag or toks[0] == "-"' '            if not toks or toks[0] == "-"'
+mut P12-narrow-gh-row-gone "$R" '(?:pr\s+merge|release|api|repo\s+(?:delete' '(?:pr\s+merge|release|apix|repo\s+(?:delete'
+mut P15-ssh-dir-boundary-weakened "$R" 'SSH_SRC = "(?i:" + _BEF + r"\.(?:ssh|aws|kube|gnupg|azure)' 'SSH_SRC = "(?i:" + _BEF + r"\.(?:ssh|aws|kube|gnupg)'
+mut P19-echo-exemption-widened "$R" 'if not re.match(r"(?:echo|printf)(?=\s|$)", s)' 'if not re.match(r"(?:echo|printf|cat|watch)(?=\s|$)", s)'
+# --- round 4: mutants of the default-deny work itself
+mut N1-print-newline-allowed "$R" ' or "\n" in s or "\r" in s:' ':'
+mut N2-comments-not-cut "$R" '        elif ch == "#" and (i == 0 or cmd[i - 1] in " \t\n;&|("):' '        elif False:'
+mut N3-comments-trusted-inert "$R" '    out = ["# " + c for c in comments if c.strip()]' '    out = []'
+mut N4-ansi-c-not-decoded "$R" '        elif ch == "$" and cmd.startswith("$'"'"'", i):' '        elif False:'
+mut N5-reader-exempt-with-redirect "$R" ' and not REDIRECT.search(seg)):' '):'
+mut N6-cut-scan-not-blocking "$R" '        if cut:
+            out["blocked"] = True' '        if False:
+            out["blocked"] = True'
+mut N7-cut-not-reported "$R" '    return texts, bool(stack)' '    return texts, False'
+mut N8-should-complete-true "$R" '"catalog_sha256": "", "ids_omitted": 0, "should_complete": False}' '"catalog_sha256": "", "ids_omitted": 0, "should_complete": True}'
+mut N9-sink-not-flagged "$R" '        out["unresolved"].append("command:shell-reads-stdin")' '        pass'
+mut N10-redirects-kept-as-args "$R" '            rest = strip_redirs(toks[1:])' '            rest = toks[1:]'
+mut N11-analyser-defect-not-risky "$R" '        return True              # a defect of the analyser is never read as "not risky"' '        return False'
+mut N12-credential-boundary-case-sensitive "$R" 'CRED_SRC = ("(?i:" + _BEF' 'CRED_SRC = ("(?:" + _BEF'
+mut N13-shared-boundary-not-checked "$R" '        if want and c.get("path_commands", [])[:len(want)] != want:' '        if False:'
 printf '\n%s killed, %s survived\n' "$killed" "$survived"; [ "$survived" -eq 0 ]

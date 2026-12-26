@@ -45,3 +45,5 @@ Called by `tests/context/test_router.sh`; its mutants are the reviewer's twelve 
 
 ## Last verified
 2026-12-25: see `docs/qa/ctx_wp3/README.md` for the captured runs. PROVISIONAL: independent review owed.
+
+Round 4 adds section 9 (H1 to H8): the echo/printf exemption only for a whole-call plain print, pipes into shells and runners, comments and `$'...'`, gate-file writes versus known readers, one case-insensitive credential boundary on the healthy path and with the catalog unreadable, the cut-scan block, differing inputs for the surviving reviewer mutants, the linear-time bound for `>` runs and the constant `should_complete: false`; plus the `--check-data` boundary-equality case.

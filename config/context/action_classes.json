@@ -94,12 +94,13 @@
     "11.4.10",
     "11.4.303"
    ],
-   "commands": [],
+   "commands": [
+    "(?i:^(?:gh\\s+auth\\s+token|printenv\\s+\\S{0,100}(?:token|secret|key|pass)|kubectl\\s+get\\s+secrets?|security\\s+find-\\w{1,20}-password|pass\\s+show|vault\\s+(?:read|kv\\s+get)|aws\\s+configure\\s+get)(?![\\w-]))"
+   ],
    "path_commands": [
-    "(?:^|[\\s/='\\\"<>@:,{])(?:\\.env(?:rc|\\.[\\w.-]{1,100})?|\\.netrc|\\.git-credentials|api_keys[\\w.-]{0,100}|id_rsa[\\w.-]{0,100}|id_ed25519[\\w.-]{0,100}|[\\w.-]{1,100}\\.(?:pem|p12|pfx|key))(?=$|[\\s'\\\"<>;|&)*{},/])",
-    "(?:^|[\\s/='\\\"<>@:])\\.ssh(?=$|[\\s/'\\\"<>;|&)*])",
-    "/credentials(?![\\w-])",
-    "credentials\\.(?:json|ya?ml|ini|toml|txt|xml|csv)\\b"
+    "(?i:(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])(?:\\.env(?:rc|[.-][\\w.-]{1,100})?|\\.netrc|\\.pgpass|\\.npmrc|\\.pypirc|\\.git-credentials|\\.my\\.cnf|api_keys[\\w.-]{0,100}|id_(?:rsa|dsa|ecdsa|ed25519)[\\w.-]{0,100}|kubeconfig|[\\w.-]{0,100}\\.(?:pem|p12|pfx|key|jks|keystore)|(?:[\\w.-]{0,60}[_.-])?(?:secrets?|tokens?)(?:[_.-][\\w.-]{0,60})?\\.(?:ya?ml|json|toml|ini|txt|env|cfg|conf|xml|csv|properties)|\\.secrets?)(?=$|[\\s'\\\"<>;|&)*{},/:\\]~\\\\]))",
+    "(?i:(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])\\.(?:ssh|aws|kube|gnupg|azure)(?=$|[\\s/'\\\"<>;|&)*:\\]~\\\\]))",
+    "(?i:/credentials(?![\\w-])|credentials\\.(?:json|ya?ml|ini|toml|txt|xml|csv)\\b)"
    ],
    "paths": [
     "*/.env",
@@ -141,9 +142,9 @@
     "scripts/gates/*"
    ],
    "path_commands": [
-    "(?:^|[\\s/='\\\"<>@:,{])(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\\.md(?=$|[\\s'\\\"<>;|&)*{},/])",
-    "^(?:sed\\s.*-i|perl\\s.*-i|tee|cp|mv|install|truncate|rm)\\s.*scripts/gates/",
-    "(?:>>?|\\btee)\\s*\\S*scripts/gates/"
+    "(?i:(?:^|[\\s/='\\\"<>@:,{\\[*~\\\\])(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\\.md(?=$|[\\s'\\\"<>;|&)*{},/:\\]~\\\\]))",
+    "^(?:sed\\s.*-i|perl\\s.*-i|tee|cp|mv|install|truncate|rm|chmod|chown|ln|patch|dd|rsync|python[0-9.]*\\s+-c|git\\s+(?:checkout|restore|apply))\\s.*scripts/gates(?:/|(?![\\w-]))",
+    "(?:>>?|\\btee)[ \\t]{0,20}\\S{0,200}scripts/gates(?:/|(?![\\w-]))"
    ]
   },
   {

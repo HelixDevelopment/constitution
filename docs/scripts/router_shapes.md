@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Golden cases of the router from the third review of PR 147: the 103 risky shapes (each must be classified or `unresolved` with the bounded fallback, never a silent none), 18 exact cases, a masking matrix (carrier reads, risky tails, separators), a pass with an unreadable catalog (every shape must be blocked, exit 2), quoted verbs, 100,000-character inputs, MCP payloads, broken JSON and shapes that must not block. `router_ordinary.txt` holds ordinary commands whose fallback share is measured.
+Golden cases of the router from the third review of PR 147: the 103 risky shapes of round 3 plus the 104 fresh shapes of the round-3 review (each must be classified or `unresolved` with the bounded fallback, never a silent none), 18 exact cases, a masking matrix (carrier reads, risky tails, separators), a pass with an unreadable catalog (every shape of both lists must be blocked, exit 2), quoted verbs, 100,000-character inputs, MCP payloads, broken JSON and shapes that must not block. `router_ordinary.txt` holds ordinary commands whose fallback share is measured.
 
 ## Prerequisites
 `python3` (standard library only), the router and its tables.

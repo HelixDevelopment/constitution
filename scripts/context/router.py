@@ -5,7 +5,9 @@ Purpose : given a hook event (SessionStart, UserPromptSubmit, PreToolUse) and it
           anchors (`must`: the anchors of the action class, needed at level full before a high-risk action) and
           which L2 cards (`should`: anchors selected for the task) apply, and print the plan as canonical JSON:
           {action_class, action_classes, must, should, pending, reasons, unresolved, budget_chars, catalog_sha256,
-           fallback, layers, blocked, blocked_reason, truncated, mode, event, agent, window}.
+           fallback, layers, blocked, blocked_reason, truncated, mode, event, agent, window, should_complete}.
+          `should_complete` is the constant false: `should` is a ranked suggestion, never the full set; `none` with a
+          null fallback is not safe to act on, only `should` plus an explicit class.
           It makes no model call and no network call, imports only the standard library and is a pure function of
           its inputs and of the tables under config/context and the generated layers under progressive/.
           SHADOW: it records what it would select (hashes only, never prompt or command text) to a log and changes
@@ -48,7 +50,10 @@ PREFIX_ARGS = {
     "timeout": {"-s", "--signal", "-k", "--kill-after"}, "stdbuf": {"-i", "-o", "-e"}, "nohup": set(), "command": set(),
     "exec": {"-a"}, "setsid": set(), "builtin": set(), "chrt": set(), "xargs": {"-n", "-I", "-P", "-d", "-L", "-s", "-E", "-a", "-l"},
 }
-SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "su"}
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh", "su", "fish", "csh", "tcsh", "ash"}
+# verbs that start another program from their own arguments: a shell named there is a shell invocation (`podman exec -i c sh`)
+RUNNERS = frozenset("podman docker kubectl nsenter chroot lxc systemd-run flock watch script unshare runuser sg newgrp".split())
+SINKVERBS = frozenset(("at", "batch"))        # read commands from stdin
 GIT_ARG = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix", "--config-env", "--exec-path"}
 SSH_ARG = {"-p", "-i", "-l", "-o", "-F", "-J", "-L", "-R", "-D", "-b", "-c", "-e", "-m", "-O", "-Q", "-S", "-W", "-w", "-B", "-E"}
 MAX_DEPTH = 4
@@ -56,45 +61,66 @@ MAX_DEPTH = 4
 # one is `unresolved`, never a silent none); RISK_BROAD is RISK_NARROW plus plain verbs and is used when the tables
 # cannot be read or the command cannot be parsed.  Matched on the decoded command, so a newline or tab is real whitespace.
 # Every repetition is bounded and no two unbounded quantifiers can overlap (no quadratic backtracking).
-_BEF = r"(?:^|[\s/='\"<>@:,{])"                 # characters that may stand before a secret or carrier file name
-_AFT = r"(?=$|[\s'\"<>;|&)*{},/])"              # ... and after it (a glob star, a brace, a path slash)
+_BEF = r"(?:^|[\s/='\"<>@:,{\[*~\\])"           # characters that may stand before a secret or carrier file name
+_AFT = r"(?=$|[\s'\"<>;|&)*{},/:\]~\\])"        # ... and after it (a glob star, a brace, a slash, a colon, a backup tilde)
 _GIT = r"(?<![\w-])git(?:\s+(?:-[cC]\s+[^\s-]\S{0,200}|--[\w-]{1,60}(?:=\S{1,200})?|-[A-Za-z])){0,30}\s+"
 _TAG_LIST = r"(?:-l|--list|-n\d*|--sort|--contains|--no-contains|--merged|--no-merged|--points-at|--format|-v|--verify)"
-CRED_SRC = (_BEF + r"(?:\.env(?:rc|\.[\w.-]{1,100})?|\.netrc|\.git-credentials|api_keys[\w.-]{0,100}|id_rsa[\w.-]{0,100}"
-            r"|id_ed25519[\w.-]{0,100}|[\w.-]{1,100}\.(?:pem|p12|pfx|key))" + _AFT)
-SSH_SRC = r"(?:^|[\s/='\"<>@:])\.ssh(?=$|[\s/'\"<>;|&)*])"
-CRED_SRC2 = r"/credentials(?![\w-])|credentials\.(?:json|ya?ml|ini|toml|txt|xml|csv)\b"
-GOV_SRC = _BEF + r"(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md" + _AFT
+# ONE credential boundary, shared by the class table (action_classes.json, checked equal by --check-data), the healthy
+# risk check and the fail-closed path: case-insensitive, a glob star or bracket before, a colon, tilde or bracket after.
+CRED_SRC = ("(?i:" + _BEF + r"(?:\.env(?:rc|[.-][\w.-]{1,100})?|\.netrc|\.pgpass|\.npmrc|\.pypirc|\.git-credentials|\.my\.cnf"
+            r"|api_keys[\w.-]{0,100}|id_(?:rsa|dsa|ecdsa|ed25519)[\w.-]{0,100}|kubeconfig|[\w.-]{0,100}\.(?:pem|p12|pfx|key|jks|keystore)"
+            r"|(?:[\w.-]{0,60}[_.-])?(?:secrets?|tokens?)(?:[_.-][\w.-]{0,60})?\.(?:ya?ml|json|toml|ini|txt|env|cfg|conf|xml|csv|properties)"
+            r"|\.secrets?)" + _AFT + ")")
+SSH_SRC = "(?i:" + _BEF + r"\.(?:ssh|aws|kube|gnupg|azure)(?=$|[\s/'\"<>;|&)*:\]~\\]))"
+CRED_SRC2 = r"(?i:/credentials(?![\w-])|credentials\.(?:json|ya?ml|ini|toml|txt|xml|csv)\b)"
+CRED_CMD = (r"(?i:(?<![\w-])(?:gh\s+auth\s+token|printenv\s+\S{0,100}(?:token|secret|key|pass)|kubectl\s+get\s+secrets?"
+            r"|security\s+find-\w{1,20}-password|pass\s+show|vault\s+(?:read|kv\s+get)|aws\s+configure\s+get)(?![\w-]))")
+GOV_SRC = "(?i:" + _BEF + r"(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md" + _AFT + ")"
+GATES_SRC = r"scripts/gates(?:/|(?![\w-]))"
 _NARROW = [
-    r"(?<![\w.-])(?:rm|shred|unlink|chmod|chown|chgrp)(?![\w-])(?:\s+\S{1,200}){0,12}?\s+-(?:[A-Za-z]*[rRfF]|-recursive|-force)(?![\w-])",
-    r"(?<![\w.-])(?:dd\s+\S{1,200}=|wipefs|mkfs\S{0,20})(?![\w-])",
+    r"(?<![\w.-])(?:rm|shred|unlink|chmod|chown|chgrp)(?![\w-])(?:\s+\S{1,200}){0,12}?\s+-(?:[A-Za-z]*[rRfF](?![\w-])|-(?:rec|for|no-pres)[\w-]{0,20})",
+    r"(?<![\w.-])rm(?![\w-])(?:\s+\S{1,200}){0,12}?\s+\S{0,200}[*?\[]",          # a glob can name more than the reader sees
+    r"(?<![\w.-])(?:truncate|dd\s+\S{1,200}=|wipefs|mkfs\S{0,20})(?![\w-])",
+    r"(?<![\w.-])mv(?![\w-])(?:\s+\S{1,200}){1,12}?\s+/dev/null(?![\w-])",
     r"(?<![\w.-])find\b(?:\s+\S{1,200}){0,60}?\s+-(?:delete|exec|execdir|ok|okdir)\b",
     r"(?<![\w.-])rsync\b",
-    _GIT + r"(?:push|merge|pull|reset|rebase|clean|rm|apply|am|send-pack|filter-branch|update-ref"
-           r"|tag\s+(?!" + _TAG_LIST + r"(?:\s|=|$))\S|submodule\s+(?:deinit|rm))(?![\w-])",
+    r"(?<![\w.-])(?:sed|perl)(?:\s+\S{1,100}){0,6}?\s+-[A-Za-z]*i(?![\w-])",          # in-place edit of files whose names the text may not show
+    _GIT + r"(?:push|merge|pull|reset|rebase|clean|rm|apply|am|send-pack|filter-branch|update-ref|prune"
+           r"|tag\s+(?!" + _TAG_LIST + r"(?:\s|=|$))\S|tag(?:\s+\S{1,100}){0,6}?\s+(?:-[A-Za-z]*[dfas]\b|--delete|--force|--annotate|--sign)"
+           r"|submodule\s+(?:deinit|rm)|stash\s+(?:drop|clear)|branch\s+(?:-[A-Za-z]*[dDmM]\b|--delete|--move)"
+           r"|worktree\s+(?:remove|prune)|reflog\s+(?:expire|delete)|remote\s+(?:remove|rm|set-url)"
+           r"|(?:checkout|restore|switch)(?:\s+\S{1,200}){0,8}?\s+(?:--(?=\s|$)|-f\b|--force|--source|--theirs|--ours|\.(?=\s|$)))(?![\w-])",
     _GIT + r"[$`]",
     r"(?<![\w-])git\s+-c\s+alias\.",
     r"(?:^|[;&|(\n])[ \t]{0,20}\{[^\s{}]{1,200},[^\s{}]{1,200}\}",          # brace expansion as the command word
-    r"(?<![\w-])gh(?:\s+(?:-R|--repo)\s+\S{1,200}){0,5}\s+(?:pr\s+merge|release|api)\b",
+    r"(?<![\w-])gh(?:\s+(?:-R|--repo)\s+\S{1,200}){0,5}\s+(?:pr\s+merge|release|api|repo\s+(?:delete|archive|rename|edit)|secret|ssh-key|gpg-key|workflow\s+(?:run|enable|disable))\b",
     r"(?<![\w-])(?:podman|docker|buildah|skopeo|crane)(?:\s+\S{1,100}){0,5}?\s+push(?![\w-])",
     r"(?<![\w-])make(?:\s+\S{1,100}){0,6}?\s+(?:deploy|release|flash|publish|push)(?![\w-])",
     r"(?:^|[;&|(\n])[ \t]{0,20}(?:\./)?(?:\S{0,200}/)?(?:deploy|flash|release|push_all_upstreams|commit-push-all)\S*",
     r"(?<![\w-])(?:shutil\.rmtree|rmtree|os\.(?:remove|unlink|rmdir|removedirs|system|popen)|subprocess|Popen|child_process"
     r"|execSync|spawnSync|rmSync|rimraf|FileUtils\.rm|fs\.rm)(?![\w-])",
     r"\$\{?IFS\b",
-    r"(?:^|[\s;&|(])cd\s+\S{0,200}scripts/gates",
+    GATES_SRC,
     r"(?:^|[\s/='\"])[A-Z][\w-]{0,40}\*[\w.*-]{0,40}\.md\b|\{(?:[A-Z]\w{0,20},){1,6}[A-Z]\w{0,20}\}\.md",
-    CRED_SRC, SSH_SRC, CRED_SRC2, GOV_SRC,
+    CRED_SRC, SSH_SRC, CRED_SRC2, CRED_CMD, GOV_SRC,
 ]
 _BROAD_EXTRA = [
     r"(?<![\w.-])(?:rm|shred|unlink|chmod|chown|chgrp|truncate|dd|wipefs|mkfs\S{0,20})(?![\w-])",
     _GIT + r"(?:push|merge|pull|tag|rm|clean|reset|rebase|submodule\s+(?:deinit|rm))(?![\w-])",
-    r"(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md\b|scripts/gates/",
+    r"(?:Constitution|CLAUDE|AGENTS|GEMINI|QWEN)\.md\b|scripts/gates",
     r"(?<![\w.-])(?:sed|perl)(?:\s+\S{1,100}){0,6}?\s+-[A-Za-z]*i\b",      # in-place edit of files whose names the text may not show
 ]
 RISK_NARROW = re.compile("|".join(_NARROW))
 BUILTIN_HIGH_RISK = re.compile("|".join(_NARROW + _BROAD_EXTRA))
-SINK = "<shell-reads-stdin>"      # marker segment: a shell with no script, so it runs what is piped to it
+SINK = "<shell-reads-stdin>"      # marker segment: a shell (or at, ssh without a command) that runs what is piped to it
+# read-only verbs: a command that starts with one of them (and writes nowhere) is not a risk by its words alone;
+# a credential or governance file named there is still classified by the class table first
+READERS = re.compile(r"(?:cat|bat|head|tail|less|more|ls|ll|tree|wc|stat|file|du|nl|od|hexdump|strings|column|sort|uniq|cut|jq|yq"
+                     r"|grep|egrep|fgrep|rg|ag|diff|cmp|realpath|dirname|basename|readlink|which|type|test|shellcheck"
+                     r"|sed\s+-n|bash\s+-n|git\s+(?:log|diff|show|status|blame|ls-files|grep|cat-file|rev-parse|rev-list|describe|shortlog|commit)"
+                     r")(?=\s|$)")
+GATE_RUN = re.compile(r"(?:\./|\S{0,200}/)?scripts/gates/\S{1,200}(?:\s|$)|(?:python[0-9.]*|node|ruby|perl|bash|sh)\s+(?:\./|\S{0,200}/)?scripts/gates/\S{1,200}(?:\s|$)")
+REDIRECT = re.compile(r"(?:^|\s)\d{0,2}(?:>|&>)")
 CONFIDENT_SCORE = 3     # card-word overlap below which, with no pin hit, a prompt selection is low confidence (fallback)
 RISK_SCAN_CHARS = 100000   # the risk scan never reads more than this many characters (bounded time)
 KNOWN_TOOLS_DEFAULT = ()
@@ -255,6 +281,114 @@ def non_latin(text):
 
 
 # ---------------------------------------------------------------- command analysis
+_ANSI = {"a": "\a", "b": "\b", "e": "\x1b", "E": "\x1b", "f": "\f", "n": "\n", "r": "\r", "t": "\t", "v": "\v"}
+
+
+def ansi_decode(body):
+    """The text of a $'...' word with its backslash escapes decoded (an unknown escape keeps its character)."""
+    def rep(m):
+        e = m.group(1)
+        try:
+            if e[0] in _ANSI:
+                return _ANSI[e[0]]
+            if e[0] == "x" and len(e) > 1:
+                return chr(int(e[1:], 16))
+            if e[0] in "uU" and len(e) > 1:
+                return chr(int(e[1:], 16))
+            if e[0] in "01234567":
+                return chr(int(e, 8) & 0xFF)
+        except (ValueError, OverflowError):
+            return ""
+        return e[0]
+    return re.sub(r"\\(x[0-9A-Fa-f]{1,2}|[0-7]{1,3}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|.)", rep, body, flags=re.S)
+
+
+def preprocess(cmd):
+    """(code, comments): cmd with every unquoted `# comment` cut out (an apostrophe in a comment must not open a quote
+    that swallows the lines after it) and every $'...' word decoded into a plain single-quoted word. The comment texts
+    are returned too: they are scanned for risk words, never trusted as inert (a quote state read wrongly must not
+    hide a command)."""
+    out, comments, i, n, q = [], [], 0, len(cmd), None
+    while i < n:
+        ch = cmd[i]
+        if q == "'":
+            out.append(ch)
+            q = None if ch == "'" else q
+            i += 1
+        elif q == '"':
+            if ch == "\\" and i + 1 < n:
+                out.append(cmd[i:i + 2])
+                i += 2
+                continue
+            out.append(ch)
+            q = None if ch == '"' else q
+            i += 1
+        elif ch == "\\" and i + 1 < n:
+            out.append(cmd[i:i + 2])
+            i += 2
+        elif ch in "'\"":
+            q = ch
+            out.append(ch)
+            i += 1
+        elif ch == "$" and cmd.startswith("$'", i):
+            j = i + 2
+            while j < n and cmd[j] != "'":
+                j += 2 if cmd[j] == "\\" else 1
+            body = cmd[i + 2:j]
+            out.append("'" + ansi_decode(body).replace("'", "'\\''") + "'")
+            i = j + 1
+        elif ch == "#" and (i == 0 or cmd[i - 1] in " \t\n;&|("):
+            j = cmd.find("\n", i)
+            j = n if j < 0 else j
+            comments.append(cmd[i + 1:j])
+            i = j
+        else:
+            out.append(ch)
+            i += 1
+    return "".join(out), comments
+
+
+def plain_print(cmd):
+    """True only when the WHOLE call is one echo or printf with nothing that can run or write: no pipe, redirect,
+    process substitution, command substitution, backtick, comment, newline, `$'`, brace group, semicolon or
+    backslash outside single quotes. Anything else is code-capable and gets no echo exemption."""
+    s = cmd.strip()
+    if not re.match(r"(?:echo|printf)(?=\s|$)", s) or "\n" in s or "\r" in s:
+        return False
+    q = None
+    for i, ch in enumerate(s):
+        if q == "'":
+            q = None if ch == "'" else q
+        elif q == '"':
+            if ch in "`\\" or s.startswith("$(", i) or s.startswith("${", i):
+                return False
+            q = None if ch == '"' else q
+        elif ch in "'\"":
+            q = ch
+        elif ch in "|&;<>()`#\\{}$":
+            return False
+    return q is None
+
+
+def strip_redirs(toks):
+    """Tokens without redirection operators and their targets (`2>&1`, `> log`); a here-string or heredoc operator
+    and its word are kept, because that word is a script."""
+    out, i, n = [], 0, len(toks)
+    while i < n:
+        t = toks[i]
+        if re.fullmatch(r"<<-?|<<<", t):
+            out.append(t)
+            i += 1
+        elif re.fullmatch(r"[<>&]+", t):
+            i += 2
+        elif t.isdigit() and i + 1 < n and re.fullmatch(r"[<>&]+", toks[i + 1]) and not re.fullmatch(r"<<-?|<<<", toks[i + 1]):
+            i += 3
+        else:
+            out.append(t)
+            i += 1
+    return out
+
+
 def split_lines(cmd):
     """An unquoted newline ends a command like `;`; a backslash-newline is a continuation."""
     out, q, i, n = [], None, 0, len(cmd)
@@ -431,12 +565,19 @@ def seg_strings(toks, depth):
                         ii = True
                         o = o + (analyse(" ".join(rest[1:]), depth + 1)[0] if len(rest) > 1 else [])
                     return out + o, ind or ii
-            k = 1
-            while k < len(toks) and toks[k].startswith("-"):
+            rest = strip_redirs(toks[1:])
+            k, sflag = 0, False
+            while k < len(rest) and rest[k].startswith("-"):
+                sflag = sflag or bool(re.fullmatch(r"-[A-Za-z]*s[A-Za-z]*", rest[k]))
                 k += 1
-            toks = toks[k:]           # `bash script.sh`: the script is the command
-            if not toks:
-                return out + [SINK], ind    # no script: the shell runs what is piped to it
+            toks = rest[k:]           # `bash script.sh`: the script is the command
+            if not toks or sflag or toks[0] == "-" or toks[0].startswith("/dev/"):
+                return out + [SINK], ind    # no script (`-s`, `-`, /dev/stdin too): the shell runs what is piped to it
+            continue
+        elif v in SINKVERBS:
+            return out + [SINK], ind          # `at now`, `batch`: the commands come from stdin
+        elif v in RUNNERS and any(x in SHELLS for x in toks[1:]):
+            toks = toks[next(j for j in range(1, len(toks)) if toks[j] in SHELLS):]      # `podman exec -i c sh`
             continue
         elif v == "eval":
             o, ii = analyse(" ".join(toks[1:]), depth + 1)
@@ -449,7 +590,7 @@ def seg_strings(toks, depth):
             if k < len(toks):
                 o, ii = analyse(" ".join(toks[k:]), depth + 1)
                 return out + o, ind or ii
-            return out, ind
+            return out + [SINK], ind          # no remote command: ssh passes its stdin to a remote shell
         out.append(" ".join(toks))
         return out, ind
     return out, True
@@ -460,7 +601,8 @@ def analyse(cmd, depth=0):
     Raises ValueError when cmd cannot be parsed."""
     if depth > MAX_DEPTH:
         return [cmd], True
-    out = []
+    cmd, comments = preprocess(cmd)
+    out = ["# " + c for c in comments if c.strip()]       # a comment is never trusted as inert
     spans, ind = substitution_spans(cmd)
     for toks in split_segments(mask_substitutions(cmd, spans)):
         o, i2 = seg_strings(toks, depth)
@@ -587,7 +729,7 @@ def tag(prefix, text):
 def build(d, event, payload, window, declare):
     out = {"action_class": "none", "action_classes": [], "must": [], "should": [], "pending": [], "reasons": [],
            "unresolved": [], "fallback": None, "layers": [], "blocked": False, "blocked_reason": "",
-           "truncated": False, "ids_omitted": 0}
+           "truncated": False, "ids_omitted": 0, "should_complete": False}
     tier = window_tier(d["budgets"], window)
     out["budget_chars"] = tier["budget_chars"]
     if window == "invalid":
@@ -736,16 +878,19 @@ def analyse_command(d, cmd, out, cls_names, should, reasons):
             out["blocked_reason"] = "unparseable command holds a high-risk token"
         return doubt
     # the check is made per simple command: a class matched by one command never silences a risky word in another
-    sink = SINK in segs
+    if SINK in segs:
+        out["unresolved"].append("command:shell-reads-stdin")      # a shell that runs what is piped to it: unknown code
+        doubt = True
     segs = [x for x in segs if x != SINK]
+    plain = plain_print(head)
     for seg in segs:
         found = classes_for_segments(classes, [seg])
         cls_names += found
         if found:
             continue
-        # echo and printf only print their words: a risky word there is text, not an action, unless a shell
-        # reads what is printed (`echo '...' | bash`)
-        if not sink and seg.split(" ", 1)[0] in ("echo", "printf"):
+        # DEFAULT-DENY: only a call that is nothing but one echo/printf, or a known reader that writes nowhere, or a
+        # run of a gate script, is trusted for its words; every other command that holds a risk token is flagged
+        if plain or ((READERS.match(seg) or GATE_RUN.match(seg)) and not REDIRECT.search(seg)):
             continue
         if RISK_NARROW.search(seg[:RISK_SCAN_CHARS]):
             # a high-risk token is present but no class matched: never a silent "none"
@@ -764,7 +909,8 @@ def has_risk(text, d=None):
 
 
 def strings_of(obj, skip=("content",), cap=2000):
-    """Every string of a decoded JSON value (at most `cap` nodes), except the values of the keys in `skip`."""
+    """(strings, cut): every string of a decoded JSON value (at most `cap` nodes), except the values of the keys in
+    `skip`; cut is True when the node cap stopped the scan, so some strings were not read."""
     texts, stack, seen = [], [obj], 0
     while stack and seen < cap:
         x = stack.pop()
@@ -775,7 +921,7 @@ def strings_of(obj, skip=("content",), cap=2000):
             stack.extend(v for k, v in x.items() if k not in skip)
         elif isinstance(x, list):
             stack.extend(x)
-    return texts
+    return texts, bool(stack)
 
 
 def risk_texts(payload_text):
@@ -786,14 +932,14 @@ def risk_texts(payload_text):
         obj = json.loads(payload_text)
     except (ValueError, RecursionError):
         obj = None
-    texts = []
+    texts, cut = [], False
     if isinstance(obj, dict) and isinstance(obj.get("tool_input"), dict):
-        texts = strings_of(obj["tool_input"])
+        texts, cut = strings_of(obj["tool_input"])
     elif obj is not None:
-        texts = strings_of(obj, skip=())
+        texts, cut = strings_of(obj, skip=())
     if obj is None or not texts:
         texts.append(re.sub(r"\\(?:[ntr]|u000[9aAdD])", " ", payload_text[:RISK_SCAN_CHARS + 1]))
-    return texts
+    return texts, cut
 
 
 def fail_closed_risky(t):
@@ -809,7 +955,7 @@ def fail_closed_risky(t):
     except (ValueError, RecursionError):
         segs = lenient_segments(t)[0]
     except Exception:
-        return False
+        return True              # a defect of the analyser is never read as "not risky"
     return any(BUILTIN_HIGH_RISK.search(x) for x in segs)
 
 
@@ -817,10 +963,15 @@ def fail_closed(event, payload_text, why):
     out = {"mode": "shadow", "event": event, "error": why, "fallback": "bounded", "layers": ["L1"], "must": [],
            "should": [], "pending": [], "action_class": "none", "action_classes": [], "blocked": False,
            "blocked_reason": "", "unresolved": ["input:unreadable"], "reasons": [], "truncated": False,
-           "budget_chars": 3000, "catalog_sha256": "", "ids_omitted": 0}
-    if event == "PreToolUse" and payload_text and any(fail_closed_risky(t) for t in risk_texts(payload_text)):
-        out["blocked"] = True
-        out["blocked_reason"] = "input unreadable and holds a high-risk token"
+           "budget_chars": 3000, "catalog_sha256": "", "ids_omitted": 0, "should_complete": False}
+    if event == "PreToolUse" and payload_text:
+        texts, cut = risk_texts(payload_text)
+        if cut:
+            out["blocked"] = True
+            out["blocked_reason"] = "input unreadable and too large to scan: the part after the node cap was not read"
+        elif any(fail_closed_risky(t) for t in texts):
+            out["blocked"] = True
+            out["blocked_reason"] = "input unreadable and holds a high-risk token"
     return out
 
 
@@ -918,6 +1069,11 @@ def check_data(root):
             print("warn: class %s is %d B (warn at %d)" % (c["name"], size, lim["warn_bytes"]))
         if not c["must"]:
             errs.append("class %s has no must ids" % c["name"])
+    # ONE credential and governance boundary: the table rows must be the router's own constants
+    for c in d["classes"]["classes"]:
+        want = {"credential": [CRED_SRC, SSH_SRC, CRED_SRC2], "governance-edit": [GOV_SRC]}.get(c["name"])
+        if want and c.get("path_commands", [])[:len(want)] != want:
+            errs.append("class %s: path_commands differ from the router's shared boundary constants" % c["name"])
     for p in d["rules"]["pins"]:
         for i in p["should"]:
             if i not in cards:

@@ -1,0 +1,62 @@
+ok   golden fixtures: zero missing labelled anchors, zero forbidden, expectations met, 3 identical runs
+ok   independent golden fixtures (labelled by a separate agent from the canon only): all met
+ok   at least 40 golden fixtures (59)
+ok   every trigger group has a fixture whose labelled anchors belong to it
+ok   fallback tier unknown: exit 0
+ok   fallback tier unknown: bounded and L1 included
+ok   fallback tier unknown: lists far fewer ids than the corpus (<=24 of 332)
+ok   fallback tier unknown: unresolved names the cause
+ok   fallback tier 200000: exit 0
+ok   fallback tier 200000: bounded and L1 included
+ok   fallback tier 200000: lists far fewer ids than the corpus (<=24 of 332)
+ok   fallback tier 200000: unresolved names the cause
+ok   fallback tier 1000000: exit 0
+ok   fallback tier 1000000: bounded and L1 included
+ok   fallback tier 1000000: lists far fewer ids than the corpus (<=24 of 332)
+ok   fallback tier 1000000: unresolved names the cause
+ok   push: class push
+ok   push: must is exactly 113 and 299
+ok   push: not blocked by the router in shadow mode
+ok   unparseable risky command is blocked
+ok   unparseable risky command still names the delete class
+ok   unparseable benign command is not blocked
+ok   unparseable benign command reports unresolved
+ok   invalid payload json: exit 2
+ok   invalid payload json: fail-closed output, fallback bounded
+ok   unknown event: exit 2
+ok   missing payload file: exit 2
+ok   bad window value: exit 2 or unresolved window, never a crash
+ok   no catalog: exit 2
+ok   no catalog: recursive delete is blocked
+ok   no catalog: git status is not blocked
+ok   no catalog: git status still flags the fallback
+ok   shadow: mode is shadow
+ok   shadow: one log record written
+ok   shadow: the log holds no prompt text
+ok   enforce mode is refused (exit 2)
+ok   an unwritable shadow log never changes the result (exit 0)
+ok   declaration keeps 113 and 299 (never removes)
+ok   declaration adds the declared class and anchor
+ok   same input, byte-identical output regardless of cwd
+ok   --check-data passes on the real tables
+ok   --check-data fails a class with 5 must ids
+ok   --check-data fails a dangling must id
+ok   --check-data fails a dangling pin id
+ok   --check-data fails a class over its byte limit
+ok   --check-data: unreadable table is BLIND (2)
+ok   needle (positive): a known trigger selects 11.4.113
+ok   needle (negative): a fabricated word selects nothing
+ok   huge prompt: exit 0, truncated reported
+ok   output stays under the 10000-char platform ceiling
+ok   two classes: first by table risk order is recursive-delete (not alphabetical push)
+ok   two classes: both listed
+ok   push with a rich prompt-less window: should never repeats a must anchor
+ok   prompt naming must anchors: should disjoint from must
+ok   class-wise cases (router_cases.py): all pass
+ok   reviewer shapes (router_shapes.py): all pass
+ok   unseen set runner works (exit 0)
+ok   unseen set has 56 prompts and 63 labels
+SUMMARY {"gating": false, "overall": {"flagged": 15, "found": 23, "labels": 63, "met": 22, "prompts": 56, "recall": 0.3651, "silent": 19}, "sets": {"A-unpinned-plain": {"flagged": 7, "found": 6, "labels": 26, "met": 6, "prompts": 24, "recall": 0.2308, "silent": 11}, "B-paraphrase-of-pinned": {"flagged": 7, "found": 2, "labels": 17, "met": 1, "prompts": 12, "recall": 0.1176, "silent": 4}, "C-canon-words-unpinned": {"flagged": 1, "found": 15, "labels": 20, "met": 15, "prompts": 20, "recall": 0.75, "silent": 4}}}
+
+58 passed, 0 failed
+rc=0

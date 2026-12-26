@@ -50,6 +50,15 @@ Disclosure: this file is a second selection engine next to `scripts/context/gove
 - **For WP4 and WP9:** `should` is a ranked suggestion that is NOT complete: a rule missing from `should` does not mean it does not apply. Neither work package may treat `should` as the full set of applicable rules, and neither may act on `action_class == "none"` without `fallback` being null.
 - Unseen recall: the 56 prompts were used to choose the all-cards ranking after they were seen, so they are no longer strictly unseen; the 0.3651 figure (23 of 63) is reported as measured and is an optimistic proxy, not pinned or tuned against.
 
+## Round 4 behaviour (PR 147 fourth review: default deny on uncertainty)
+- The command classifier now denies by default. A command is trusted for its words only when it is (a) one `echo` or `printf` and nothing else (`plain_print`: no pipe, redirect, process or command substitution, backtick, comment, newline, `$'`, brace group, semicolon or backslash outside single quotes), or (b) a known reader (`cat`, `grep`, `ls`, `head`, `tail`, `diff`, `wc`, `sed -n`, `git log/diff/show/status`, ...) or a run of a gate script, and writes nowhere (no redirect). Every other command that holds a risk token and matches no class is `command:risk-token-unclassified` with the bounded fallback.
+- A shell that reads its script from stdin (`| bash -s`, `| sh -`, `/dev/stdin`, `ssh host`, `at now`, `batch`, a runner such as `podman exec c sh`) emits the `SINK` marker and the reason `command:shell-reads-stdin`: unknown code, always flagged.
+- `preprocess` cuts unquoted `# comments` out (an apostrophe in a comment no longer opens a quote over the next lines) and decodes `$'...'`. Comment text is still scanned for risk words and is never trusted as inert.
+- ONE case-insensitive credential and governance boundary (`CRED_SRC`, `SSH_SRC`, `CRED_SRC2`, `GOV_SRC`) is used by the class table, the healthy risk check and the fail-closed path; `--check-data` rejects a table row that differs from it. It covers `*`, `:`, `~` and bracket forms and mounts such as `-v ~/.ssh:/root/.ssh:ro`.
+- The unreadable-catalog path blocks when the scan was cut short (node cap) and when the analyser itself fails. The last quadratic regex (`>` runs) is bounded: `x '>>>...'` at 20,000 characters takes well under a second.
+- Every output carries the constant field `should_complete: false`. For WP4 and WP9: `none` with a null `fallback` is NOT safe to act on; act only on `should` together with an explicit class.
+- Tests: `router_cases.py` section 9 (H1 to H8), `router_shapes.py` adds the 104 fresh reviewer shapes (each classed or flagged with the fallback, and blocked when the catalog is unreadable). Disclosed: unseen recall is unchanged at 0.3651; the ordinary-command fallback share is measured on the 154-command corpus (see `docs/qa/ctx_wp3/README.md`).
+
 ## Related scripts
 [cm_context_router](cm_context_router.md), [test_router](test_router.md), [router_shapes](router_shapes.md), [router_golden](router_golden.md), [build_layers](build_layers.md).
 

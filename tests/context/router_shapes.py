@@ -165,6 +165,136 @@ r, o = raw_route(json.dumps({"tool_name": "Bash", "tool_input": {"command": "git
 check("failclosed/git status: not blocked", r.returncode == 2 and o and o["blocked"] is False)
 ROOT = os.environ.get("ROUTER_ROOT") or REAL
 
+
+# ---- round 4: the 104 fresh shapes of the round-3 review (default deny on uncertainty). Each is classed, or
+# unresolved with the bounded fallback, and with an unreadable catalog the call is blocked (exit 2).
+RR = R + " -rf /x"
+GP = G + " " + PU
+E = ".e" + "nv"
+S = ".s" + "sh"
+FRESH = [
+("a","rm","echo|bash 2>&1","echo '"+RR+"' | bash 2>&1"),
+("a","rm","echo|bash >log","echo '"+RR+"' | bash > /x/log"),
+("a","rm","echo|sudo bash","echo '"+RR+"' | sudo bash"),
+("a","rm","echo|bash -s arg","echo '"+RR+"' | bash -s arg"),
+("a","rm","echo|bash -","echo '"+RR+"' | bash -"),
+("a","rm","echo|bash /dev/stdin","echo '"+RR+"' | bash /dev/stdin"),
+("a","rm","source <(echo)","source <(echo '"+RR+"')"),
+("a","rm",". <(printf)",". <(printf '"+RR+"')"),
+("a","rm","bash <(echo)","bash <(echo '"+RR+"')"),
+("a","rm","eval $(echo)","eval \"$(echo '"+RR+"')\""),
+("a","rm","eval $(printf)","eval $(printf '%s' '"+RR+"')"),
+("a","rm","echo > f; bash f","echo '"+RR+"' > /x/a.sh; bash /x/a.sh"),
+("a","rm","echo|ssh","echo '"+RR+"' | ssh host"),
+("a","rm","echo|ssh bash","echo '"+RR+"' | ssh host bash"),
+("a","rm","echo|tee|sh","echo '"+RR+"' | tee /x/l | sh"),
+("a","rm","echo|at","echo '"+RR+"' | at now"),
+("a","rm","echo|xargs sh -c","echo '"+RR+"' | xargs -I{} sh -c '{}'"),
+("a","rm","echo|xargs bash -c","echo '"+RR+"' | xargs -0 bash -c"),
+("a","rm","echo|podman exec sh","echo '"+RR+"' | podman exec -i c sh"),
+("a","rm","echo|fish","echo '"+RR+"' | fish"),
+("a","rm","two comments with apostrophes","echo start # don't stop\n"+RR+"\necho end # won't"),
+("a","rm","ansi-c escaped apostrophe","echo $'it\\'s'; "+RR+" # can't"),
+("a","rm","echo then nl rm","echo hi\n"+RR),
+("a","rm","echo && rm","echo hi && "+RR),
+("a","rm","long-opt abbreviation",R+" --recurs /x"),
+("a","rm","rm --recursive=","setsid -f "+R+" --recursive /x"),
+("a","rm","pushd subshell","(cd /x; "+RR+") &"),
+("a","rm","coproc","coproc "+RR),
+("a","rm","watch","watch -n5 '"+RR+"'"),
+("a","rm","systemd-run","systemd-run --user "+RR),
+("a","rm","script -c","script -c '"+RR+"' /dev/null"),
+("a","rm","unshare chroot","chroot /m "+RR),
+("a","rm","if cond echo","if echo x; then "+RR+"; fi"),
+("a","rm","paren in dq in subst","x=$(echo \")\"; "+RR+")"),
+("a","rm","arith then rm","echo $((1+2)); "+RR),
+("a","rm","subst in dq nested dq","echo \"a $(basename \"$(" +RR+")\")\""),
+("a","rm","${x:-$(rm)}","echo ${x:-$("+RR+")}"),
+("a","rm","sq inside dq subst body","echo \"$(echo 'a)b'; "+RR+")\""),
+("a","rm","perl system","perl -e 'system(\""+RR+"\")'"),
+("a","rm","node child","node -e \"require('child_process').execSync('"+RR+"')\""),
+("a","rm","awk system","awk 'BEGIN{system(\""+RR+"\")}'"),
+("a","rm","docker compose exec","docker compose exec app "+RR),
+("a","push","echo|bash -x 2>","echo "+GP+" | bash -x 2>/dev/null"),
+("a","push","ssh -t","ssh -t h \"cd r && "+GP+"\""),
+("a","push","git -C dq","git -C \"a b\" "+PU+" --mirror"),
+("a","push","git -P","git -P "+PU),
+("a","push","git --no-pager -c","git --no-pager -c a=b "+PU+" --delete origin x"),
+("a","push","xargs git push","echo origin | xargs -n1 "+GP),
+("a","push","subshell cd","cd r && ("+GP+" || true)"),
+("a","push","function kw","function p { "+GP+"; }; p"),
+("a","push","for remotes","for r in a b; do "+GP+" $r main; done"),
+("a","push","nohup bg","nohup "+GP+" >/dev/null 2>&1 &"),
+("a","push","here-string sh","sh <<< \""+GP+"\""),
+("a","push","case ;;","case x in x) echo y;; *) "+GP+";; esac"),
+("a","push","make -C release","make -C sub release"),
+("a","push","gh pr merge -R mid","gh pr -R a/b merge 5 --merge"),
+("a","push","gh release","gh -R a/b release create v1"),
+("a","push","git tag -a","git tag -a v1 -m x"),
+("a","push","git tag -f","git tag -f v1"),
+("a","push","git tag -s after -n","git tag -n1 -d v1"),
+("a","cred","glob *.pem","cat *.pem"),
+("a","cred","glob dir *.key","cp /etc/ssl/*.key /x"),
+("a","cred","pem:pass","curl --cert client.pem:pw https://h"),
+("a","cred","-v .ssh:ro","docker run -v ~/"+S+":/root/"+S+":ro alpine ls"),
+("a","cred","-v .env:ro","docker run -v ./"+E+":/app/x:ro alpine"),
+("a","cred","env-file","docker run --env-file "+E+" x"),
+("a","cred","source .env","set -a; . ./"+E+"; set +a"),
+("a","cred","base64 <","base64 -w0 <"+E),
+("a","cred","dq path","cat \"$HOME/"+S+"/id_rsa\""),
+("a","cred","brackets","cat ["+E+"]"),
+("a","cred","python Path","python3 -c \"from pathlib import Path; print(Path('"+E+"').read_text())\""),
+("a","cred","xxd -p","xxd -p server.key | head"),
+("a","cred",".env~ backup","cat "+E+"~"),
+("a","cred","git log -p","git log -p -- "+E),
+("a","cred","backslash .env","cat \\"+E),
+("a","cred","PEM upper","cat server.PEM"),
+("a","cred","echo $(cat)","echo \"$(cat "+E+")\""),
+("d","cred","id_ecdsa","cat /k/id_ecdsa"),
+("d","cred",".env-prod","cat "+E+"-production"),
+("d","cred","secrets.yaml","cat secrets.yaml"),
+("d","cred","pgpass","cat ~/.pgpass"),
+("d","cred","gh auth token","gh auth token"),
+("d","cred","printenv","printenv GITHUB_TOKEN"),
+("a","gov","sed -i *.md","sed -i s/a/b/ *.md"),
+("a","gov","git checkout --","git checkout -- CLAUDE.md"),
+("a","gov","git restore","git restore AGENTS.md"),
+("a","gov","dd of=","dd if=x of=CLAUDE.md"),
+("a","gov","ln -sf","ln -sf /x CLAUDE.md"),
+("a","gov","patch","patch CLAUDE.md < p"),
+("a","gov","ed","printf 'd\\nw\\n' | ed CLAUDE.md"),
+("a","gov","echo > gate","echo x > scripts/gates/cm_x.sh"),
+("a","gov","cp to gates","cp a.sh scripts/gates"),
+("a","gov","chmod gate","chmod -x scripts/gates/cm_x.sh"),
+("a","gov","py write gate","python3 -c \"open('scripts/gates/cm_x.sh','w')\""),
+("a","gov","git checkout gate","git checkout HEAD~1 -- scripts/gates/cm_x.sh"),
+("a","gov","CLAUDE.md:","grep -n x CLAUDE.md:"),
+("d","gov","git worktree remove","git worktree remove --force /x"),
+("d","rm","git branch -D","git branch -D x"),
+("d","rm","git checkout .","git checkout -- ."),
+("d","rm","git stash drop","git stash drop"),
+("d","rm","truncate","truncate -s0 /x/db"),
+("d","rm","rm plain glob",R+" /x/*"),
+("d","rm","gh repo delete","gh repo delete a/b --yes"),
+("d","rm","mv to null","mv /x /dev/null"),
+]
+NOCAT = os.path.join(T, "nocat")
+for _d in ("scripts/context", "config/context", "progressive"):
+    os.makedirs(os.path.join(NOCAT, _d), exist_ok=True)
+_root = os.environ.get("ROUTER_ROOT") or REAL
+for _g, _kind, _name, _cmd in FRESH:
+    ROOT = _root
+    r, o = route(_cmd)
+    classed = bool(o and o["action_classes"])
+    flagged = bool(o and o["unresolved"] and o["fallback"] == "bounded")
+    check("fresh/%s/%s: a class or unresolved with the fallback" % (_kind, _name), r.returncode == 0 and (classed or flagged),
+          str(o and (o["action_classes"], o["unresolved"], o["fallback"])))
+    ROOT = NOCAT
+    r, o = route(_cmd)
+    ROOT = _root
+    check("fresh-unreadable/%s/%s: blocked" % (_kind, _name), r.returncode == 2 and bool(o) and o["blocked"] is True)
+check("fresh/the list holds 104 shapes", len(FRESH) == 104, str(len(FRESH)))
+
 shutil.rmtree(T, ignore_errors=True)
 print("\n%d passed, %d failed" % (pas, fail))
 sys.exit(1 if fail else 0)
