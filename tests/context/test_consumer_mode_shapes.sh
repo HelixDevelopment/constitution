@@ -23,3 +23,13 @@ case "$SB" in /*/cshapes_sb.*) ;; *) echo "env error: bad sandbox" >&2; exit 2 ;
 trap 'rm -rf -- "${SB:?}"' EXIT
 mkdir -p "$SB/home"
 env -i PATH=/usr/bin:/bin HOME="$SB/home" TMPDIR="$SB" LC_ALL=C python3 -I "$HERE/fixtures/consumer_shapes.py" "$CM"
+rc=$?
+# the seeded fuzz against CommonMark (markdown-it) for every awk variant found: a FALSE OK fails the suite; no markdown-it: honest SKIP
+[ "$rc" -eq 0 ] || { echo "note: the pinned shapes already failed; the fuzz is not run (it only adds time to a failing run)"; exit "$rc"; }
+for a in gawk mawk; do
+  command -v "$a" >/dev/null 2>&1 || { echo "note: $a not installed; the fuzz does not run with it"; continue; }
+  out="$(env -i PATH=/usr/bin:/bin HOME="$SB/home" TMPDIR="$SB" LC_ALL=C python3 -I "$HERE/fixtures/consumer_fence_fuzz.py" "$CM" 4000 1 "$a" 2>&1)"; frc=$?
+  printf '%s\n' "$out" | tail -n 3
+  case "$frc" in 0) echo "ok   fence fuzz ($a): 0 false ok vs CommonMark" ;; 3) echo "SKIP fence fuzz ($a): markdown-it is not installed (the pinned shapes above still ran)" ;; *) echo "FAIL fence fuzz ($a): a false ok or an error (rc $frc)"; rc=1 ;; esac
+done
+exit "$rc"

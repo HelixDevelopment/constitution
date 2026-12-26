@@ -42,7 +42,7 @@
 #           docs/scripts/consumer_mode.md.
 # Honest boundary (§11.4.6): the hook check reads the project settings: SessionStart and PreToolUse must each carry a
 #           command that is EXACTLY a form declared in config/ctx_hook_commands.tsv (byte for byte, one line), or one of a closed
-#           list of templates: [timeout <number>] then bash|sh|python3|node then the hook path (project-root relative, or with a
+#           list of templates: [timeout <whole seconds, at least 1>] then bash|sh|python3|node then the hook path (project-root relative, or with a
 #           "$CLAUDE_PROJECT_DIR/" prefix), no flag, no operator, no substitution. Everything else is REFUSED, including commands
 #           that do run the hook (a redirect, `|| true`, `; exit 0`, `cd d &&`, env/nice/nohup, `bash -e`): the safe side. No shell
 #           is parsed; the hook file must exist under the project root as the hook would run, and (when the table exists) be a
@@ -83,6 +83,7 @@ done
 case "$OP" in check|pin-full|opt-in|undo) ;; '') die "usage: $PROG check|pin-full|opt-in|undo --root <project>" ;; *) die "unknown operation: $OP (check | pin-full | opt-in | undo)" ;; esac
 [ -n "$ROOT" ] || die "--root is required"
 [ -d "$ROOT" ] || die "root is not a directory: $ROOT"
+ROOT_ARG="$ROOT"; ROOT_LOGICAL="$(cd "$ROOT" && pwd)" || die "cannot enter $ROOT"
 ROOT="$(cd "$ROOT" && pwd -P)" || die "cannot enter $ROOT"
 
 # ── resolve the constitution checkout ────────────────────────────────────────────────────────
@@ -110,7 +111,7 @@ sha() { sha256sum -- "$1" | cut -d' ' -f1; }
 # `@x`, an absolute `@<root>/x` equals `@x` (setup.sh accepts these forms); lines inside a fenced code block never count
 # (Claude Code does not evaluate imports in code blocks).
 AWK_NORM='
-BEGIN { root = ENVIRON["CM_ROOT"]; d = 0; para = 0; fence = "" }
+BEGIN { root = ENVIRON["CM_ROOT"]; d = 0; para = 0; qp = 0; fence = ""; rawseen = 0; htmlblk = 0 }
 function norm(s,   r) {
   sub(/\r$/, "", s); sub(/[ \t]+$/, "", s)
   if (substr(s, 1, 1) != "@") return s
@@ -118,6 +119,56 @@ function norm(s,   r) {
   while (substr(r, 1, 2) == "./") r = substr(r, 3)
   if (substr(r, 1, 1) == "/" && index(r, root "/") == 1) r = substr(r, length(root) + 2)
   return "@" r
+}
+# isbreak(str): a thematic break = three or more of ONE character (- * _) with optional white space between; no interval expression (mawk has none)
+function isbreak(str,   t, c, i, n) {
+  t = str; gsub(/[ \t\r]/, "", t); n = length(t)
+  if (n < 3) return 0
+  c = substr(t, 1, 1)
+  if (c != "-" && c != "*" && c != "_") return 0
+  for (i = 2; i <= n; i++) if (substr(t, i, 1) != c) return 0
+  return 1
+}
+# isheading(str): an ATX heading, 1 to 6 marks then white space or the end
+function isheading(str) { return (str ~ /^(#|##|###|####|#####|######)([ \t\r]|$)/) }
+# qpara(str): a block quote line that ends in paragraph text (a later unindented line is then a lazy continuation of it, inside
+# the same container); an empty quote line, a heading, a break, an HTML start, a fence start or an empty list marker is not
+function qpara(str,   q) {
+  q = str
+  while (q ~ /^>/) { q = substr(q, 2); sub(/^[ \t]+/, "", q) }
+  sub(/\r$/, "", q)
+  if (q == "" || isheading(q) || isbreak(q) || (q ~ /^</ && htmlkind(q, 0) != 0) || q ~ /^(```|~~~)/ || q ~ /^([-*+]|[0-9]+[.)])[ \t]*$/) return 0
+  return 1
+}
+# qfenced(str): a block quote line whose content opens a fence
+function qfenced(str,   q) {
+  q = str
+  while (q ~ /^>/) { q = substr(q, 2); sub(/^[ \t]+/, "", q) }
+  return (q ~ /^(```|~~~)/)
+}
+# htmlkind(str, pr): what an HTML block start means for a line (after the container prefixes). pr = 1 when the line continues an open
+# paragraph (a type-7 start cannot interrupt one). 0 no HTML block (plain text, also inline HTML such as `<span>x</span>`) |
+# 1 a raw start (comment, pre, script, style, textarea, processing instruction, CDATA, declaration) that does not close on this line |
+# 2 a block that ends at a blank line (type 6 block-level names, or type 7: one complete tag alone on the line) |
+# 3 a raw start that closes on the same line (the block ends there) | 4 uncertain (a tag-like line with a quote: refuse from here on)
+function htmlkind(str, pr,   l, h, q, rest) {
+  h = str; q = 0
+  while (h ~ /^>/) { h = substr(h, 2); sub(/^[ \t]+/, "", h); q = 1; pr = 0 }
+  if (h !~ /^<[A-Za-z\/!?]/) return 0
+  l = tolower(h)
+  if (substr(l, 1, 4) == "<!--") return index(l, "-->") ? 3 : 1
+  if (substr(l, 1, 2) == "<?") return index(l, "?>") ? 3 : 1
+  if (substr(l, 1, 9) == "<![cdata[") return index(l, "]]>") ? 3 : 1
+  if (l ~ /^<![a-z]/) return index(l, ">") ? 3 : 1
+  if (l ~ /^<(pre|script|style|textarea)([ \t\r>]|$)/) {
+    if (index(l, "</pre>") || index(l, "</script>") || index(l, "</style>") || index(l, "</textarea>")) return 3
+    return 1
+  }
+  if (l ~ /^<\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ \t\r>]|\/>|$)/) return 2
+  if (pr) return 0
+  if (l ~ /^<[a-z][a-z0-9-]*([ \t][^<>"\047]*)?\/?>[ \t\r]*$/ || l ~ /^<\/[a-z][a-z0-9-]*[ \t]*>[ \t\r]*$/) return 2
+  if (l ~ /"/ || index(l, "\047")) return 4
+  return 0
 }
 # indent(str): the width in columns of the leading white space (a tab goes to the next multiple of 4)
 function indent(str) { return wsw(str, 0) }
@@ -140,7 +191,12 @@ function strip_cols(str, n,   i, c, w) {
   blank = (s ~ /^[ \t\r]*$/)
   if (fence != "" && flist && !blank && indent(s) < fcind) fence = ""
   if (fence == "") {
-    if (blank) { para = 0; if (lastempty && d > 0) d--; lastempty = 0 }
+    if (blank) { para = 0; qp = 0; htmlblk = 0; if (lastempty && d > 0) d--; lastempty = 0 }
+    else if (htmlblk) {   # a top-level HTML block is raw text up to the next blank line: nothing in it opens a list or a fence; a raw-type start still counts
+      hs = s; sub(/^[ \t]+/, "", hs)
+      k = htmlkind(hs, 0); if (k == 1 || k == 4) rawseen = 1
+      next
+    }
     else {
       ind = indent(s); d0 = d
       while (d > 0 && ci[d] > ind) d--
@@ -148,22 +204,26 @@ function strip_cols(str, n,   i, c, w) {
       fl = (d > 0) ? strip_cols(s, base) : s
       lead = 0; while (substr(fl, lead + 1, 1) == " ") lead++
       code = (substr(fl, 1, 1) == "\t" || lead >= 4)
-      ismk = 0; bs = 0; opened = 0; empty = 0
+      ismk = 0; bs = 0; opened = 0; empty = 0; und = 0; hk = 0; x5 = 0
       if (!code) {
         fl = substr(fl, lead + 1); col = base + lead
-        if (fl !~ /^([-*_][ \t]*){3,}[ \t\r]*$/) {
-          while (match(fl, /^([-*+]|[0-9]+[.)])/)) {
+        # a line of only = or only - under a paragraph of the same container is a setext underline (it never opens a list item)
+        if (para && d == d0 && (fl ~ /^=+[ \t\r]*$/ || fl ~ /^-+[ \t\r]*$/)) und = 1
+        if (!isbreak(fl) && !und) {
+          while (!isbreak(fl) && match(fl, /^([-*+]|[0-9]+[.)])/)) {
             mw = RLENGTH; mtxt = substr(fl, 1, mw)
             if (mtxt ~ /^[0-9]/ && mw - 1 > 9) break
             r = substr(fl, mw + 1); sub(/\r$/, "", r)
             if (r != "" && r !~ /^[ \t]/) break
+            # CommonMark keeps an empty or non-1 ordered marker as paragraph text after a quote paragraph; markdown-it ends the quote there: refuse from here on
+            if (qp && para && !ismk && (r ~ /^[ \t]*$/ || (mtxt ~ /^[0-9]/ && mtxt !~ /^0*1[.)]$/))) rawseen = 1
             if (para && d == d0 && !ismk && (r ~ /^[ \t]*$/ || (mtxt ~ /^[0-9]/ && mtxt !~ /^0*1[.)]$/))) break
             sp = wsw(r, col + mw)
             if (r ~ /^[ \t]*$/) { w = 1; fl = ""; empty = 1 }
-            else if (sp >= 5) { w = 1; fl = "x" }
+            else if (sp >= 5) { w = 1; fl = "x"; x5 = 1 }
             else { w = sp; fl = r; sub(/^[ \t]+/, "", fl) }
             d++; ci[d] = col + mw + w; col = ci[d]; ismk = 1
-            if (fl == "x" || empty) break
+            if (x5 || empty) break
           }
         }
         if (ismk) bs = 1
@@ -171,13 +231,19 @@ function strip_cols(str, n,   i, c, w) {
           c = substr(fl, 1, 1); n = RLENGTH; rest = substr(fl, n + 1)
           if (!(c == "`" && index(rest, "`"))) { fence = c; flen = n; flist = (d > 0); fcind = (d > 0) ? ci[d] : 0; para = 0; lastempty = 0; next }
         }
-        if (fl ~ /^#+([ \t\r]|$)/ || fl ~ /^>/ || fl ~ /^([-*_][ \t]*){3,}[ \t\r]*$/) bs = 1
+        hk = htmlkind(fl, (!ismk && para))
+        if (hk == 1 || hk == 4 || (hk == 2 && (d > 0 || fl ~ /^>/))) rawseen = 1; else if (hk == 2) htmlblk = 1
+        if (isheading(fl) || fl ~ /^>/ || isbreak(fl) || hk == 1 || hk == 2 || hk == 3) bs = 1
       }
       if (!bs && para && d < d0) d = d0
       lastempty = (ismk && empty)
-      if (ismk) para = (!empty && fl != "x")
+      # a paragraph opens only on text: a heading, a break, a quote or an HTML block is none, so the next unindented line closes the item
+      if (!code) qp = 0
+      if (!code && fl ~ /^>/ && qfenced(fl)) rawseen = 1   # a fence inside a quote ends the lazy-continuation model: refuse from here on
+      if (ismk) para = (!empty && !x5 && (fl ~ /^>/ ? (qp = qpara(fl)) : !(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))
       else if (code) { if (!para) para = 0 }
-      else if (fl ~ /^#+([ \t\r]|$)/ || fl ~ /^([-*_][ \t]*){3,}[ \t\r]*$/) para = 0
+      else if (fl ~ /^>/) { para = qpara(fl); qp = para }
+      else if (und || isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3) para = 0
       else para = 1
     }
   } else {
@@ -185,7 +251,7 @@ function strip_cols(str, n,   i, c, w) {
     if (flist) { u = strip_cols(u, fcind); sub(/^ ? ? ?/, "", u) } else sub(/^ ? ? ?/, "", u)
     if (match(u, /^(```+|~~~+)/) && substr(u, 1, 1) == fence && RLENGTH >= flen && substr(u, RLENGTH + 1) ~ /^[ \t\r]*$/) { fence = ""; para = 0; next }
   }
-  if (fence != "") next
+  if (fence != "" || rawseen || htmlblk) next
 }'
 # line_exact FILE TEXT — line numbers of the lines that are the import TEXT (see AWK_NORM)
 line_exact() { CM_ROOT="$ROOT" awk -v t="$2" "$AWK_NORM"' { if (norm(s) == t) print NR }' "$1"; }
@@ -205,7 +271,7 @@ carrier_form() { # prints full | core | cards | unknown   (a missing table = an 
 # A registered command is accepted ONLY when it is (a) byte for byte a form declared in config/ctx_hook_commands.tsv, or (b) one of the
 # templates below. There is no shell parsing: anything that is not exactly one of these is refused, so a command that does not run
 # the hook can never be accepted by a parser gap.
-#   (b) [timeout <number>[s|m|h|d] ]<bash|sh|python3|node> <PATH>      one line, single spaces, no flag of any kind
+#   (b) [timeout <N>[s|m|h|d] ] (N a whole number from 1, no fraction)<bash|sh|python3|node> <PATH>      one line, single spaces, no flag of any kind
 #       PATH = "$CLAUDE_PROJECT_DIR/<rel>" | $CLAUDE_PROJECT_DIR/<rel> | <rel>   (also the ${CLAUDE_PROJECT_DIR} spelling)
 #       The interpreter must fit the file name: bash|sh with .sh or .bash, python3 with .py, node with .js, .mjs or .cjs.
 #       <rel> holds only letters, digits and _ . / -, contains the marker, no `..`, no `//`, no leading `.` or `/`; it is relative to the
@@ -215,6 +281,17 @@ carrier_form() { # prints full | core | cards | unknown   (a missing table = an 
 # ? [ ] { } ~ =), `command`, `exec`, `nohup`, `env`, `nice`, VAR=value, `cd`, a flag of timeout or of the interpreter (bash --version, -s, -D,
 # -n, -c, -e, python3 -V, -h, -c, -m, node --check, -v, -e, -p), a non-numeric or missing duration, a single-quoted $CLAUDE_PROJECT_DIR.
 HOOK_TABLE_NOTE=0
+# hook_tied COMMAND PATH — PATH occurs in COMMAND as a whole token: before it nothing, a space, a quote or a slash, after it nothing, a space
+# or a quote (so a row for `a.sh` is not tied by a command that names `a.sh.bak`)
+hook_tied() {
+  local rest="$1" needle="$2" before after
+  while [[ "$rest" == *"$needle"* ]]; do
+    before="${rest%%"$needle"*}"; after="${rest#*"$needle"}"
+    case "${before: -1}" in ''|' '|'"'|/) case "${after:0:1}" in ''|' '|'"') return 0 ;; esac ;; esac
+    rest="$after"
+  done
+  return 1
+}
 # hook_table_rows — prints "EVENT<TAB>COMMAND<TAB>FILE" for every valid row of config/ctx_hook_commands.tsv with {REL} expanded. A row is
 # valid when EVENT, COMMAND and FILE are non-empty, COMMAND is one line that CONTAINS "<rel>/<FILE>" (the file is tied to the command: a row
 # `true` with FILE Constitution.md is ignored), and FILE is relative without `..`. A CRLF table is tolerated (a trailing CR is cut off the FILE
@@ -226,7 +303,7 @@ hook_table_rows() {
     file="${file%$'\r'}"
     case "$e" in ''|'#'*) continue ;; esac
     cmd="${cmd//\{REL\}/$REL}"
-    if [ -n "$cmd" ] && [ -n "$file" ] && [[ "$file" != /* ]] && [[ "$file" != *..* ]] && [[ "$cmd" != *[$'\r']* ]] && [[ "$cmd" == *"$REL/$file"* ]]; then
+    if [ -n "$cmd" ] && [ -n "$file" ] && [[ "$file" != /* ]] && [[ "$file" != *..* ]] && [[ "$cmd" != *[$'\r']* ]] && hook_tied "$cmd" "$REL/$file"; then
       printf '%s\t%s\t%s\n' "$e" "$cmd" "$file"
     else bad=1; fi
   done <"$f"
@@ -247,17 +324,19 @@ hook_exact_ok() {
 # hook_template_ok COMMAND — the closed template (b) above
 hook_template_ok() {
   local c="$1" p rel intr rows e cmd file decl=0 hit=0
-  local re_cmd='^(timeout [0-9]+(\.[0-9]+)?[smhd]? )?(bash|sh|python3|node) (.+)$'
+  local re_cmd='^(timeout [1-9][0-9]*[smhd]? )?(bash|sh|python3|node) (.+)$'
   local re_q='^"(\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})/([A-Za-z0-9_][A-Za-z0-9_./-]*)"$'
   local re_u='^(\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})/([A-Za-z0-9_][A-Za-z0-9_./-]*)$'
   local re_r='^[A-Za-z0-9_][A-Za-z0-9_./-]*$'
   [[ "$c" != *[$'\n\r\t\\']* ]] || return 1
   [[ "$c" =~ $re_cmd ]] || return 1
-  intr="${BASH_REMATCH[3]}"; p="${BASH_REMATCH[4]}"
+  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]}"
   if   [[ "$p" =~ $re_q ]]; then rel="${BASH_REMATCH[2]}"
   elif [[ "$p" =~ $re_u ]]; then
     rel="${BASH_REMATCH[2]}"
-    [[ "$ROOT" =~ [^A-Za-z0-9_./:@%+,=-] ]] && return 1   # an unquoted expansion of a project path with a special character would split or glob
+    # an unquoted expansion of a project path with a special character would split or glob; the harness may hand the hook the path as the operator
+    # typed it or through a symlink, so the path as given, the logical path and the resolved path are all tested
+    [[ "$ROOT$ROOT_ARG$ROOT_LOGICAL" =~ [^A-Za-z0-9_./:@%+,=-] ]] && return 1
   elif [[ "$p" =~ $re_r ]]; then rel="$p"
   else return 1; fi
   [[ "$rel" == *"$MARK"* ]] || return 1
@@ -289,7 +368,7 @@ hooks_registered() { # 0 when SessionStart AND PreToolUse each run an existing h
       [ -f "$s" ] || continue
       while IFS= read -r c; do
         if hook_command_ok "$c" "$ev"; then ok=0; break; fi
-      done < <(jq -r --arg e "$ev" '(.hooks[$e] // [])[]? | (.hooks // [])[]? | (.command // empty) | select(type == "string" and (test("[\\n\\r]") | not))' "$s" 2>/dev/null)
+      done < <(jq -r --arg e "$ev" '(.hooks[$e] // [])[]? | (.hooks // [])[]? | (.command // empty) | select(type == "string" and (test("[\\n\\r]") | not) and (contains("\u0000") | not))' "$s" 2>/dev/null)
       [ "$ok" = 0 ] && break
     done
     [ "$ok" = 0 ] || return 1

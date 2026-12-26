@@ -26,7 +26,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from consumer_shapes_data import FENCE_SHAPES, HOOK_SHAPES  # noqa: E402
+from consumer_shapes_data import FENCE_SHAPES, HOOK_SHAPES, SAFE_REFUSALS  # noqa: E402
 
 SCRIPT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else sys.exit(2)
 BASE = tempfile.mkdtemp(prefix='cshapes.', dir=os.environ.get('TMPDIR') or '/tmp')
@@ -81,6 +81,7 @@ def mk(claude, cmd=None, cmd2=None, table=None, form='core'):
     w(c + '/scripts/context/hooks/h.py', 'import os\nif os.environ.get("RAN"): open(os.environ["RAN"], "w").close()\n')
     w(c + '/scripts/context/hooks/h.js', 'if (process.env.RAN) require("fs").writeFileSync(process.env.RAN, "");\n')
     w(c + '/scripts/context/other.sh', 'exit 0\n')
+    w(c + '/scripts/context/hooks/b.bash', 'exit 0\n')
     w(c + '/scripts/context/hooks/a.sh.bak', 'exit 0\n')
     os.symlink('a.sh', c + '/scripts/context/hooks/lnk.sh')
     os.symlink('gone.sh', c + '/scripts/context/hooks/dang.sh')
@@ -105,7 +106,7 @@ def pin(r):
 
 
 TABLE = ''.join('%s\tbash "$CLAUDE_PROJECT_DIR/{REL}/%s"\t%s\n' % (e, H, H) for e in ('SessionStart', 'PreToolUse'))
-PREFIX = r'(?:timeout [0-9]+(?:\.[0-9]+)?[smhd]? )?(?:bash|sh|python3|node) '
+PREFIX = r'(?:timeout [1-9][0-9]*[smhd]? )?(?:bash|sh|python3|node) '
 # the oracle of PRECISION, written independently of the script: the closed templates, pointing at the declared hook file
 VAR = r'(?:\$CLAUDE_PROJECT_DIR|\$\{CLAUDE_PROJECT_DIR\})'
 TEMPLATE = re.compile('^' + PREFIX + '(?:"' + VAR + '/' + re.escape(RL) + '"|' + VAR + '/' + re.escape(RL) + '|' + re.escape(RL) + ')$')
@@ -141,6 +142,26 @@ def hook_shapes():
     (ok if seen_ok >= 3 and seen_refuse >= 100 else bad)('the shape table holds accepted (%d) and refused (%d) commands' % (seen_ok, seen_refuse))
 
 
+AWKS = [a for a in ('gawk', 'mawk') if shutil.which(a, path='/usr/bin:/bin:/usr/local/bin')]
+if len(AWKS) < 2:
+    print('note: only %s found; the other awk dialect is not exercised here' % (AWKS or 'no awk variant'))
+CUR_AWK = ''
+
+
+def use_awk(name):
+    """Put an `awk` symlink to the named variant first on the sandbox PATH (None: the system awk again)."""
+    global CUR_AWK
+    d = os.path.join(BASE, 'awkbin')
+    shutil.rmtree(d, ignore_errors=True)
+    if name:
+        os.makedirs(d)
+        os.symlink(shutil.which(name, path='/usr/bin:/bin:/usr/local/bin'), os.path.join(d, 'awk'))
+        ENV['PATH'] = d + ':/usr/bin:/bin'
+    else:
+        ENV['PATH'] = '/usr/bin:/bin'
+    CUR_AWK = name or ''
+
+
 def fence_shapes():
     for name, body, visible in FENCE_SHAPES:
         t = HEAD + body.replace('@@IMP@@', IMP) + '\nend\n'
@@ -148,9 +169,11 @@ def fence_shapes():
         # pin-full swaps the thin import line when the import counts (exit 0); with no counted import there is nothing to pin (exit 2)
         got_visible = pin(r) == 0
         if got_visible == visible:
-            ok('fence shape %s: import %s' % (name, 'counts' if visible else 'is inside code'))
+            ok('fence shape %s [%s]: import %s' % (name, CUR_AWK, 'counts' if visible else 'is inside code'))
         elif got_visible and not visible:
             bad('fence shape %s: FALSE OK (an import inside code counted)' % name)
+        elif name in SAFE_REFUSALS:
+            ok('fence shape %s: safe-side refusal (documented)' % name)
         else:
             bad('fence shape %s: false refusal (a real import did not count)' % name)
 
@@ -183,6 +206,8 @@ def exact_cases():
         ('the declared form followed by a second line', 1, row(T), X + '\nexit 0', None),
         ('the unexpanded {REL} registered', 1, row(T), T, None),
     ]
+    cases.append(('R2-7 FILE a.sh tied by a command that names a.sh.bak (a substring, not the file)', 1, row('bash "{REL}/%s.bak"' % H), 'bash "%s/%s.bak"' % (REL, H), None))
+    cases.append(('R2-7 FILE tied by the whole token (control)', 0, row('bash "{REL}/%s"' % H), 'bash "%s/%s"' % (REL, H), None))
     for name, want, table, c, c2 in cases:
         r = mk(HEAD + IMP + '\n', c, c2, table)
         got = check(r)
@@ -221,6 +246,19 @@ def hook_files():
     r = mk(HEAD + IMP + '\n', 'bash ' + RL, table=TABLE)
     w(r + '/.claude/settings.json', json.dumps({'hooks': {e: [{'hooks': [{'type': 'command', 'command': 'exit 0\nbash ' + RL}]}] for e in ('SessionStart', 'PreToolUse')}}))
     (ok if check(r) == 1 else bad)('a registered command of two lines is refused as a whole')
+    # R2-5: the harness may reach the project through a symlink whose name holds a space: the unquoted expansion would split there
+    r = mk(HEAD + IMP + '\n', 'bash $CLAUDE_PROJECT_DIR/' + RL, table=TABLE)
+    os.symlink(r, BASE + '/ln with space')
+    (ok if check(BASE + '/ln with space') == 1 else bad)('R2-5 an unquoted $CLAUDE_PROJECT_DIR reached through a symlink with a space is refused')
+    (ok if check(r) == 0 else bad)('R2-5 the same fixture reached by its plain path is accepted')
+    # R2-7: a NUL byte in a registered command (a C string would end there) is refused
+    r = mk(HEAD + IMP + '\n', 'bash ' + RL + '\x00 x', table=TABLE)
+    (ok if check(r) == 1 else bad)('R2-7 a registered command with a NUL byte is refused')
+    # R2-3: an unreadable hook file does not run: refused (with and without a table)
+    for tb in (TABLE, None):
+        r = mk(HEAD + IMP + '\n', 'bash ' + RL, table=tb)
+        os.chmod('%s/%s/%s' % (r, REL, H), 0)
+        (ok if os.geteuid() == 0 or check(r) == 1 else bad)('R2-3 an unreadable hook file is refused (table=%s)' % ('yes' if tb else 'no'))
 
 
 def interpreters():
@@ -239,6 +277,20 @@ def interpreters():
         tab = ''.join('%s\t%s\t%s\n' % (e, 'true %s/scripts/context/hooks/h.py %s/scripts/context/hooks/a.sh' % (REL, REL), 'scripts/context/hooks/' + ('h.py' if 'h.py' in cmd else 'a.sh')) for e in ('SessionStart', 'PreToolUse'))
         r = mk(HEAD + IMP + '\n', cmd, table=tab)
         (ok if check(r) == 1 else bad)('an interpreter that does not fit the file is refused: %s' % cmd.split('"')[0] + cmd.rsplit('/', 1)[-1])
+
+    # v3: sh runs only .sh files; a .bash file needs bash (no table: the interpreter rule alone decides)
+    for intr, want in (('bash', 0), ('sh', 1)):
+        cmd = intr + ' "$CLAUDE_PROJECT_DIR/%s/scripts/context/hooks/b.bash"' % REL
+        r = mk(HEAD + IMP + '\n', cmd)
+        (ok if check(r) == want else bad)('%s with a .bash hook file is %s' % (intr, 'accepted' if want == 0 else 'refused'))
+
+    # v6: a project-relative path may not start with a dot (no table, so only the closed template can refuse it)
+    cmd = 'bash ./%s/scripts/context/hooks/a.sh' % REL
+    r = mk(HEAD + IMP + '\n', cmd)
+    (ok if check(r) == 1 else bad)('a path with a leading dot is refused when no table exists')
+    cmd = 'bash %s/scripts/context/hooks/a.sh' % REL
+    r = mk(HEAD + IMP + '\n', cmd)
+    (ok if check(r) == 0 else bad)('control: the same path without the dot is accepted when no table exists')
 
 
 def eol_cases():
@@ -265,7 +317,10 @@ try:
     pointer_cases()
     eol_cases()
     interpreters()
-    fence_shapes()
+    for _awk in AWKS:
+        use_awk(_awk)
+        fence_shapes()
+    use_awk(None)
     exact_cases()
     hook_files()
 finally:

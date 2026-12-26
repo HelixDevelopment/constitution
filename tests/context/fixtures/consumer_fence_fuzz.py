@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""tests/context/fixtures/consumer_fence_fuzz.py
+
+Purpose : seeded fuzz of the fence reader of scripts/context/consumer_mode.sh against CommonMark (markdown-it): random documents built
+          from line shapes aimed at list / quote / HTML / paragraph / fence interplay, each ending in the import line. The import is
+          "visible" per CommonMark when it sits in an inline token (a paragraph or heading); the reader must NEVER say it counts when
+          CommonMark says it is code (a FALSE OK). A false refusal is allowed (safe side) and only counted.
+Usage   : consumer_fence_fuzz.py SCRIPT [N [SEED [AWK]]]   (default N=4000, SEED=1, AWK=awk)
+Inputs  : SCRIPT (the AWK_NORM program is cut out of it). Outputs: counts; each false ok with its document; "RESULT: ..." line.
+Exit    : 0 no false ok | 1 a false ok | 2 environment | 3 markdown-it not installed (SKIP: the pinned shapes still run).
+Side-effects: none (awk is fed on stdin). Deps: python3, markdown-it-py, an awk (gawk, mawk or busybox).
+Cross-refs: docs/scripts/test_consumer_mode_shapes.md, §11.4.224, §1.1.
+Classification: universal (§11.4.17).
+"""
+import random
+import subprocess
+import sys
+
+try:
+    from markdown_it import MarkdownIt
+except ImportError:
+    print('SKIP markdown-it not installed')
+    sys.exit(3)
+
+SCRIPT = sys.argv[1]
+N = int(sys.argv[2]) if len(sys.argv) > 2 else 4000
+SEED = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+AWK = sys.argv[4] if len(sys.argv) > 4 else 'awk'
+IMP = '@submodules/constitution/CLAUDE.md'
+md = MarkdownIt('commonmark')
+
+
+def program():
+    s = open(SCRIPT).read()
+    i = s.index("AWK_NORM='") + 10
+    return s[i:s.index("}'\n# line_exact", i) + 1]
+
+
+PROG = program() + '{ if (norm(s) == t) print NR }'
+ENV = {'PATH': '/usr/bin:/bin', 'CM_ROOT': '/r', 'LC_ALL': 'C'}
+
+
+def visible(t):
+    return any(k.type == 'inline' and any(l.strip() == IMP for l in k.content.split('\n')) for k in md.parse(t))
+
+
+def counts(t):
+    r = subprocess.run([AWK, '-v', 't=' + IMP, PROG], input=t.encode(), capture_output=True, env=ENV)
+    if r.returncode != 0:
+        print('awk error', r.stderr.decode()); sys.exit(2)
+    return bool(r.stdout.strip())
+
+
+LINES = ['- ```', '  ```', '```', '- a', 'text', '  c', '', '1. ```', '   ```', '    ```', '  - ```', '- - ```', '~~~', '- ~~~', '\t```',
+         '     - ```', '> ```', '> a', '>', '-', '- ````', '# h', '- # h', '1. # h', '- > ```', '- > a', '> - a', '- <div>', '<div>', '</div>',
+         '- <!--', '<!--', '-->', '<pre>', '</pre>', '<span>x</span>', '***', '- ***', '* - *', '- - -', '- ---', '+ + +', '___', '  ***', '- a', '  - b',
+         '    - c', '- ', '1.', '2. a', '01. ```', '# h', '   # h', '    # h', '> # h', '- ---', '*', '* * *', '- * * *', '1. - ```', '- 1. ```',
+         '```sh', '````', '  ````', '>```', '>  ```', 'a\\', '<!-- c -->', '<br>', '- <br>', '-\t```', '1)  ```']
+
+
+# the vocabularies of the round-2 reviewer's three 4000-document fuzz runs (kept: they found the round-2 blocker) plus the HTML / quote / paragraph one above
+VOCABS = [LINES,
+          ['- ```', '  ```', '```', '- a', '  c', 'x', '', '1. ```', '   ```', '    ```', '  - ```', '- - ```', '~~~', '- ~~~', '\t```', '     - ```', 'c', '-', '- ````', '    - ```', '      ```'],
+          ['-', '- ', '1.', '2. a', '10) ```', '    ```', 'a', '---', '***', '# h', '  # h', '-\t```', '\t- ```', '\t\t```', '', '- # h', '  - a', '      ```', '    c', '+ ~~~', '  ~~~', '~~~'],
+          ['> ```', '> a', '> - ```', '- > ```', '  > ```', '>', '', '```', '- a', '  ```', 'a', '- ```'],
+          ['x', '-', '=', '===', '---', '- ', '  -', 'x', '- x', '  ```', '```', '', '1.', '<p>', '<hr>', '</div>', '<custom-tag>', '- <custom-tag>',
+           '> <p>', '<![CDATA[', ']]>', '<?php', '?>', '<style>', '</style>', '    <div>', ' <div>', '1. <p>', '<a href="x">', '<a href="x>y">', "<a b='c'>",
+           '<span>x</span>', '<b>', 'text <div>', '  - ```', '- - ```', '\t```', '> ```', '  ===', '=', '- =']]
+
+
+def main():
+    random.seed(SEED)
+    fo = fr = 0
+    shown = 0
+    for _ in range(N):
+        voc = random.choice(VOCABS)
+        ls = [random.choice(voc) for _ in range(random.randint(1, int(__import__("os").environ.get("FUZZ_MAXLINES", "6"))))] + [IMP] + [random.choice(voc) for _ in range(random.randint(0, 2))]
+        t = '\n'.join(ls) + '\n'
+        v, c = visible(t), counts(t)
+        if c and not v:
+            fo += 1
+            if shown < 12:
+                shown += 1
+                print('FALSE OK', ['@' if x == IMP else x for x in ls])
+        elif v and not c:
+            fr += 1
+    print('RESULT: %d documents, %d false ok, %d false refusals (safe side), awk=%s seed=%d' % (N, fo, fr, AWK, SEED))
+    sys.exit(1 if fo else 0)
+
+
+main()

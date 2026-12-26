@@ -24,10 +24,11 @@ cleanup() { local f; for f in "${MUT_FILES[@]}"; do [ -n "$f" ] && rm -f -- "${f
 trap cleanup EXIT
 k=0; s=0; b=0
 want=("$@")
-# Control: the UNMUTATED script must PASS each suite the runner starts; otherwise a "KILLED" could be a suite that never started (review F6).
+# Control: the UNMUTATED script must PASS each suite the runner starts (shapes, base, safety: kinds cm and hk use all three); otherwise a "KILLED" could be a suite that never started (review F6).
 ctl=0
-for s_ in test_consumer_mode_shapes.sh test_consumer_mode.sh; do
-  nice -n 15 bash "$T/$s_" "$REPO/scripts/context/consumer_mode.sh" >/dev/null 2>&1 || { echo "CONTROL-FAIL $s_ (unmutated script does not pass: the runner cannot trust KILLED)"; ctl=1; }
+for s_ in test_consumer_mode_shapes.sh test_consumer_mode.sh test_consumer_mode_safety.sh; do
+  # the safety suite is run with the same CM_SKIP_ENOSPC=1 the mutant runs use (its real-disk-full part is covered by the unmutated run)
+  CM_SKIP_ENOSPC=1 nice -n 15 bash "$T/$s_" "$REPO/scripts/context/consumer_mode.sh" >/dev/null 2>&1 || { echo "CONTROL-FAIL $s_ (unmutated script does not pass: the runner cannot trust KILLED)"; ctl=1; }
 done
 [ "$ctl" -eq 0 ] || exit 2
 while read -r name kind; do

@@ -307,7 +307,7 @@ hasnt "R3 ... with no shell error noise" "syntax error" "$OUT"; hasnt "R3 ... an
 # ===== WP12 follow-ups (B1 wrappers, B2 list fences, T2, R4, R5) ===============================================
 echo "== FU B1 the closed list: [timeout <number>] bash|sh|python3|node <path>, nothing else is accepted"
 hook_case "'timeout 10 bash <hook>' runs the hook" 0 "timeout 10 bash $HK"
-hook_case "'timeout 1.5s sh <hook>' runs the hook" 0 "timeout 1.5s sh $HK"
+hook_case "'timeout 2s sh <hook>' runs the hook" 0 "timeout 2s sh $HK"
 hook_case "'bash \"\$CLAUDE_PROJECT_DIR/<hook>\"' runs the hook" 0 "bash \"\$CLAUDE_PROJECT_DIR/$HK\""
 hook_case "'bash \$CLAUDE_PROJECT_DIR/<hook>' (unquoted) runs the hook" 0 "bash \$CLAUDE_PROJECT_DIR/$HK"
 hook_case "a single-quoted \$CLAUDE_PROJECT_DIR is a literal and is refused" 1 "bash '\$CLAUDE_PROJECT_DIR/$HK'"
