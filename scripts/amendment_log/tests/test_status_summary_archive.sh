@@ -272,6 +272,8 @@ PY
 for pair in "QWEN.md status-summary-qwen.md" "GEMINI.md status-summary-gemini.md"; do
   set -- $pair; car="$(carrier_body "$CR" "$1")"; arc="$CR/docs/amendment-log/$2"
   if [ ! -f "$car" ]; then echo "  SKIP  $1 not present under $CR: the real-carrier checks for it were NOT run"; continue; fi
+  # the archive pointer in a carrier is relative to the carrier's own directory: stage the FULL text at a root-like path
+  vr="$WORK/rv_root_$1"; mkdir -p "$vr/docs/amendment-log"; cp -L "$car" "$vr/$1"; cp "$arc" "$vr/docs/amendment-log/$2"; car="$vr/$1"; arc="$vr/docs/amendment-log/$2"
   python3 "$TOOL" verify --carrier "$car" --archive "$arc" >"$WORK/rv_$1.out" 2>&1 \
     && ok "real $1: verify passes ($(tail -n 1 "$WORK/rv_$1.out" | cut -c1-100))" || bad "real $1: verify FAILS: $(head -n 2 "$WORK/rv_$1.out" | tr '\n' ' ' | cut -c1-160)"
   python3 -I "$HELPER" --figures-only "$car" "$arc" >"$WORK/rf_$1.out" 2>&1 \
