@@ -445,6 +445,76 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp12-follow-ups-round-3-fence-reader-fixed-as-a-class-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed">Context
+efficiency WP12 follow-ups, round 3: fence reader fixed as a class (not
+a release; Roadmap-Item CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL,
+independent review owed)</h4>
+<ul>
+<li><strong>R2-1 (blocking) and R2-6, fence reader
+(<code>scripts/context/consumer_mode.sh</code>,
+<code>AWK_NORM</code>).</strong> The reviewer's finding was a class, not
+one shape: <code>para</code> (paragraph state) was set wrongly after
+list markers and quote lines, so an import after a list item or quote
+paragraph could count while CommonMark treats it as code. The reader now
+sets paragraph state per container (a marker or <code>&gt;</code> line
+ends in paragraph text only when it is not an empty item, heading,
+thematic break, HTML-block start or fence start), reads setext
+underlines, reads a thematic break (one character repeated three or more
+times, so <code>- ***</code> and <code>* - *</code>) before list
+markers, and tracks HTML blocks. Whatever it cannot judge it refuses.
+<strong>Safe-side refusals (documented, not bugs):</strong> an import
+after an HTML block start or an unclosed raw-HTML start (a
+<code>pre</code> or <code>script</code> tag, an HTML comment); a fence
+opened inside a block quote; a quote inside a list item; an empty or
+non-<code>1</code> ordered marker after a quote paragraph (markdown-it
+ends the lazy continuation there, the CommonMark text does not); any
+import that is not at column 0 (never counted). These are the entries of
+<code>SAFE_REFUSALS</code> in the shapes data; any other false refusal
+fails the suite.</li>
+<li><strong>R2-2:</strong> no interval expressions (<code>{n,}</code>)
+are used; the awk program runs under gawk and mawk, and the shapes suite
+runs every fence shape under both. <strong>R2-4:</strong>
+<code>timeout</code> must be a whole number of seconds of at least 1,
+with an optional <code>s|m|h|d</code> (<code>0</code>, <code>0.5</code>,
+<code>010x</code>, <code>10D</code> are refused). <strong>R2-5:</strong>
+the unquoted <code>$CLAUDE_PROJECT_DIR/...</code> form is refused when
+the project root, as given, logical or resolved, contains a character
+outside <code>A-Za-z0-9_./:@%+,=-</code> (a space, also reached through
+a symlink). <strong>R2-7:</strong> a command with a NUL byte is skipped;
+the exact table ties FILE to COMMAND by whole token
+(<code>a.sh.bak</code> does not tie to <code>a.sh</code>); HTML-comment
+and <code>&lt;pre&gt;</code> contents are refused.</li>
+<li><strong>Measured (this session, not a proof):</strong> 0 false ok
+against markdown-it (CommonMark) on the 130 pinned fence shapes (the
+reviewer's 57 among them) and on seeded fuzz runs of 4000 documents each
+(seeds 1, 101 to 103, 7001 to 7007, 8001 to 8008, 9001 to 9018, gawk and
+mawk identical); on seed 1, 563 of 4000 documents were refused on the
+safe side. The original head gave 367 false ok on 2000 documents of seed
+1. The claim stops at those sets: shapes outside the fuzz vocabularies
+are not covered, which is why
+<code>tests/context/fixtures/consumer_fence_fuzz.py</code> takes any
+seed and is run by the shapes suite (4000 documents, seed 1, both awks;
+no markdown-it is an honest SKIP).</li>
+<li><strong>R2-3 and R2-8, tests:</strong> the reviewer's 16 mutants (14
+had survived) are adopted and every one fails the suite; 30 more mutants
+on the new code. The runner's control run now also covers
+<code>test_consumer_mode_safety.sh</code>. Full mutation run: 137
+mutants, 132 killed, 5 survived; v3, v6, v7 and w7 then got new pinned
+shapes and are killed (re-run of those four), and v14
+(<code>fcind</code> of the outer item) is equivalent (an import counts
+only at column 0, where every item and its fence has ended) and has no
+row. Consumer suites on this head: 96 / 184 / 26 / 15 / 41 and the
+shapes suite 507, all with <code>env -i</code> and a throwaway
+HOME.</li>
+<li><strong>Wording corrected (R2-8):</strong> the closed list accepts
+no wrapper (<code>nice</code>, <code>env</code>, <code>nohup</code>,
+<code>ionice</code>, <code>time</code> are refused); the earlier "0
+false ok" was a statement about one 3000-document fuzz and the 36 review
+shapes, not about the reader in general.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session; no
+proof of CommonMark equivalence; independent review owed.</li>
+</ul>
+<h4
 id="context-efficiency-wp12-follow-ups-closed-list-hook-recogniser-and-container-stack-fences-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed">Context
 efficiency WP12 follow-ups: closed-list hook recogniser and
 container-stack fences (not a release; Roadmap-Item
