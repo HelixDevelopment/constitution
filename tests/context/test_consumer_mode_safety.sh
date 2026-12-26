@@ -301,6 +301,64 @@ run_cm opt-in --root "$R" --live-evidence "$SB/no_such_evidence_file"; eq "R3 op
 hasnt "R3 ... with no shell error noise" "syntax error" "$OUT"; hasnt "R3 ... and no stat error" "cannot stat" "$OUT"; eq "R3 ... pin unchanged" "$pinned" "$(sha "$R/CLAUDE.md")"
 
 # ===== F11 =======================================================================================================
+# ===== WP12 follow-ups (B1 wrappers, B2 list fences, T2, R4, R5) ===============================================
+echo "== FU B1 hooks wrapped by ordinary commands (all must be accepted: they run the registered hook)"
+HK='scripts/context/hooks/session_start.sh'
+hook_case "'timeout 10 bash <hook>' runs the hook" 0 "timeout 10 bash $HK"
+hook_case "'timeout -k 5 10 bash <hook>' runs the hook" 0 "timeout -k 5 10 bash $HK"
+hook_case "'nice -n 5 bash <hook>' runs the hook" 0 "nice -n 5 bash $HK"
+hook_case "'ionice -c 3 nice -n 5 bash <hook>' runs the hook" 0 "ionice -c 3 nice -n 5 bash $HK"
+hook_case "'[ -f <hook> ] && bash <hook>' runs the hook" 0 "[ -f $HK ] && bash $HK"
+hook_case "'test -f <hook> && bash <hook>' runs the hook" 0 "test -f $HK && bash $HK"
+hook_case "'FOO=/opt/x bash <hook>' (an assignment holding a slash) runs the hook" 0 "FOO=/opt/x bash $HK"
+hook_case "'true; bash <hook>' runs the hook" 0 "true; bash $HK"
+hook_case "'echo start && bash <hook>' runs the hook" 0 "echo start && bash $HK"
+hook_case "'env -i FOO=1 bash <hook>' runs the hook" 0 "env -i FOO=1 bash $HK"
+hook_case "'nohup bash <hook>' runs the hook" 0 "nohup bash $HK"
+hook_case "'bash -e <hook>' runs the hook" 0 "bash -e $HK"
+hook_case "'false || bash <hook>' runs the hook" 0 "false || bash $HK"
+hook_case "'bash <hook> | cat' runs the hook" 0 "bash $HK | cat"
+echo "== FU B1 / T2 a command that does NOT run the hook is still refused"
+hook_case "'bash -n <hook>' only checks the syntax" 1 "bash -n $HK"
+hook_case "'sh -n <hook>' only checks the syntax" 1 "sh -n $HK"
+hook_case "'bash -c <hook>' is inline code" 1 "bash -c $HK"
+hook_case "'timeout 10 echo <hook>' does not run it" 1 "timeout 10 echo $HK"
+hook_case "'nice -n 5 true <hook>' does not run it" 1 "nice -n 5 true $HK"
+hook_case "'true || bash <hook>' never runs it" 1 "true || bash $HK"
+hook_case "'false && ( bash <hook> )' never runs it" 1 "false && ( bash $HK )"
+hook_case "'exit 0; timeout 10 bash <hook>' never runs it" 1 "exit 0; timeout 10 bash $HK"
+hook_case "'[ -f <hook> ]' alone does not run it" 1 "[ -f $HK ]"
+hook_case "'python3 -c <hook>' is inline code" 1 "python3 -c $HK"
+echo "== FU B1 the exact form the constitution declares"
+exact_case() { # LABEL WANT-RC DECLARED-COMMAND REGISTERED-COMMAND [FILE-PRESENT yes|no]
+  mk_consumer core; reg_hooks "$R" "$4"
+  [ "${5:-yes}" = yes ] || find "$C/scripts/context/hooks" -type f -delete
+  printf 'SessionStart\t%s\tscripts/context/hooks/session_start.sh\nPreToolUse\t%s\tscripts/context/hooks/session_start.sh\n' "$3" "$3" >"$C/config/ctx_hook_commands.tsv"
+  run_cm check --root "$R"; eq "FU exact $1" "$2" "$RC"
+}
+exact_case "a declared form the tolerant parser cannot read is accepted when registered byte for byte" 0 'bash -c "{REL}/scripts/context/hooks/session_start.sh"' "bash -c \"$REL/scripts/context/hooks/session_start.sh\""
+exact_case "the same form with one character changed is refused" 1 'bash -c "{REL}/scripts/context/hooks/session_start.sh"' "bash -c \"$REL/scripts/context/hooks/session_start.shx\""
+exact_case "a declared form whose hook file is missing is refused" 1 'bash -c "{REL}/scripts/context/hooks/session_start.sh"' "bash -c \"$REL/scripts/context/hooks/session_start.sh\"" no
+mk_consumer core; reg_hooks "$R" "bash -c \"$REL/scripts/context/hooks/session_start.sh\""; run_cm check --root "$R"
+eq "FU exact: with no declaring table the same command is refused (the table is what makes it known)" 1 "$RC"
+echo "== FU B2 list-item fences"
+fence_case "a list fence closed at column 0: the unindented fence line opens a NEW block, the import is code" 1 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  c\n```\n@%s/CLAUDE.md\n```\n'
+fence_case "a list fence never closed, then dedented: the import is real" 0 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  code\n\n@%s/CLAUDE.md\n'
+fence_case "a list-like fence line indented 5 after a blank line is indented code, not a fence" 0 '## INHERITED FROM %s/CLAUDE.md\n\n     - ```\n@%s/CLAUDE.md\n'
+fence_case "a list-like fence line indented 5 inside a paragraph is text, not a fence" 0 '## INHERITED FROM %s/CLAUDE.md\n\ntext\n     - ```\n@%s/CLAUDE.md\n'
+fence_case "a list fence closed at 4 or more spaces past the item content stays open" 1 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  c\n      ```\n  @%s/CLAUDE.md\n  ```\n'
+fence_case "a fence inside a nested list item closed at the item content is closed" 0 '## INHERITED FROM %s/CLAUDE.md\n\n1. a\n   - ```\n     x\n     ```\n@%s/CLAUDE.md\n'
+fence_case "a numbered-list fence closed at the item content is closed" 0 '## INHERITED FROM %s/CLAUDE.md\n\n1. ```\n   c\n   ```\n@%s/CLAUDE.md\n'
+fence_case "a blank line inside a list fence does not end it" 1 '## INHERITED FROM %s/CLAUDE.md\n\n- ```\n  a\n\n  @%s/CLAUDE.md\n  ```\n'
+echo "== FU R4 CRLF file, import on the last line without a line end, heading missing"
+mk_consumer core; printf '# Mine\r\n@%s/CLAUDE.md' "$REL" >"$R/CLAUDE.md"; run_cm pin-full --root "$R"; eq "FU R4 pin-full: exit 0" 0 "$RC"
+eq "FU R4 the inserted heading line ends in CRLF like the rest of the file" "$(printf '# Mine\r\n## INHERITED FROM %s/CLAUDE.md\r\n@%s/carriers/full/CLAUDE.full.md' "$REL" "$REL" | od -An -tx1 | tr -d ' \n')" "$(hex "$R/CLAUDE.md")"
+echo "== FU R5 a project path holding a backslash"
+mk_consumer core; reg_hooks "$R"; run_cm pin-full --root "$R"; NR="$SB/bk\\sl"; mv "$R" "$NR"
+printf 'HELIX-CTX ACTIVE ts=%s project=%s\n' "$(date +%s)" "$NR" >"$SB/ev_bs"
+run_cm check --root "$NR"; eq "FU R5 check on a pinned consumer under a backslash path: exit 0" 0 "$RC"
+run_cm opt-in --root "$NR" --live-evidence "$SB/ev_bs"; eq "FU R5 opt-in under a backslash path accepts the evidence: exit 0" 0 "$RC"
+
 echo "== F11"
 run_cm --help; eq "F11 --help exits 0" 0 "$RC"; has "F11 --help prints the usage" "Usage" "$OUT"
 run_cm check --help; eq "F11 check --help exits 0" 0 "$RC"
