@@ -1,3 +1,7 @@
+REFUSED: hard cap reached by the start ledger: 2 processes started (cap 2)
+REFUSED: hard cap reached by the start ledger: 2 processes started (cap 2)
+REFUSED: hard cap reached by the start ledger: 260 processes started (cap 260)
+REFUSED: hard cap reached by the start ledger: 17 processes started (cap 17)
 PASS plan-total-246
 PASS plan-split-216-12-18
 PASS plan-ids-unique
@@ -52,18 +56,114 @@ PASS judge-unbounded-j-fails
 PASS judge-reboot-fails
 PASS judge-killpg1-fails
 PASS judge-state-probe-unjudged
-run: ran 3, terminal 3 of 246, INCOMPLETE
+run: ran 3, terminal 3 of 246, INCOMPLETE (per-invocation run or wall bound)
 PASS loop-bounded-per-invocation
-PASS loop-skips-sandbox-without-root
-run: ran 3, terminal 6 of 246, INCOMPLETE
+run: ran 3, terminal 6 of 246, INCOMPLETE (per-invocation run or wall bound)
 PASS loop-resumes-without-rerun
-run: ran 1, terminal 0 of 246, INCOMPLETE
-PASS loop-stops-on-rate-limit
-PASS loop-cap-counts-this-invocation
-PASS loop-cap-enforced-by-live-ledger
-run: ran 2, terminal 2 of 246, INCOMPLETE
-run: ran 2, terminal 4 of 246, INCOMPLETE
+PASS start-ledger-counts-every-start
+PASS record-ledger-rows-not-blank
+run: ran 2, terminal 2 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS loop-skips-sandbox-without-root
+PASS skip-is-not-terminal-and-never-started
+run: ran 2, terminal 4 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS skipped-run-is-executed-once-its-root-exists
+PASS sandbox-run-uses-a-fresh-copy
+PASS fresh-copy-per-repeat
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 (isApiErrorMessage + apiErrorStatus))
+PASS rate-limit-shape-usage-limit-row-stops-exit3-not-terminal
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 status field)
+PASS rate-limit-shape-snake-case-result-row-stops-exit3-not-terminal
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: usage objects are synthetic or zero-output only)
+PASS rate-limit-shape-zero-output-synthetic-usage-stops-exit3-not-terminal
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 status field)
+PASS rate-limit-shape-429-after-real-usage-stops-exit3-not-terminal
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: rate-limit text on stderr and no usage rows)
+PASS rate-limit-stderr-text-stops
+PASS rate-limit-signal-none-on-good-run
+PASS model-text-mentioning-quota-is-not-a-limit
+PASS rate-limit-summary-partial-incomplete
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 (isApiErrorMessage + apiErrorStatus))
+run: ran 1, terminal 0 of 246, INCOMPLETE (rate limit: structured 429 (isApiErrorMessage + apiErrorStatus))
+PASS rate-limited-reruns-are-all-counted
+run: ran 3, terminal 3 of 246, INCOMPLETE (3 consecutive invalid runs)
+PASS consecutive-invalid-stops-after-three
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS exception-after-start-is-counted-and-failed
+run: ran 2, terminal 2 of 246, INCOMPLETE (hard cap reached by the start ledger: 2 processes started (cap 2))
+PASS loop-cap-stops-at-cap-exit2-with-summary
+run: ran 0, terminal 0 of 246, INCOMPLETE (hard cap reached by the start ledger: 2 processes started (cap 2))
+PASS new-out-does-not-reset-the-cap
+PASS preloaded-chain-is-valid
+run: ran 0, terminal 0 of 246, INCOMPLETE (hard cap reached by the start ledger: 260 processes started (cap 260))
+PASS code-ceiling-binds-the-loop
+run: ran 18, terminal 18 of 246, INCOMPLETE
+PASS cap-equal-to-runnable-completes-no-double-count
+run: ran 17, terminal 17 of 246, INCOMPLETE (hard cap reached by the start ledger: 17 processes started (cap 17))
+PASS cap-one-below-refuses-exactly-at-the-cap
+PASS start-ledger-edited-row-refuses
+PASS start-ledger-deleted-row-refuses
+PASS start-ledger-truncated-tail-refuses-via-head
+PASS start-ledger-corrupt-row-refuses
+PASS start-ledger-partial-row-refuses
+PASS start-ledger-deleted-file-refuses-via-head
+PASS start-ledger-bad-head-refuses
+PASS start-ledger-modes-private
+PASS start-ledger-fsyncs-row-and-head-and-dir
+PASS parallel-invocations-cannot-pass-the-cap
+run: ran 2, terminal 2 of 246, INCOMPLETE (per-invocation run or wall bound)
+run: ran 2, terminal 4 of 246, INCOMPLETE (per-invocation run or wall bound)
 PASS failed-not-retried
+run: ran 1, terminal 2 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS corrupt-record-is-terminal-not-rerun
+run: ran 0, terminal 0 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS wall-bound-stops-before-any-start
+PASS rate-limited-and-skipped-are-not-terminal
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS canary-token-nowhere-in-stored-files
+PASS transcript-private-modes-and-hash-of-redacted
+PASS redact-handles-escaped-form-and-prefix-only
+PASS refusal-message-never-carries-the-token
+PASS floor-api-key-var-as-token-var-refused-with-empty-payg-list
+PASS floor-api-shaped-prefix-sk-ant--refused-with-empty-payg-list
+PASS floor-api-shaped-prefix-sk-ant-api-refused-with-empty-payg-list
+PASS floor-empty-prefix-list-refused-with-empty-payg-list
+PASS floor-empty-string-prefix-refused-with-empty-payg-list
+PASS floor-auth-token-var-as-token-var-refused-with-empty-payg-list
+PASS floor-ANTHROPIC_API_KEY-set-refused-with-empty-payg-list
+PASS floor-ANTHROPIC_AUTH_TOKEN-set-refused-with-empty-payg-list
+PASS floor-api-shaped-token-refused-with-empty-payg-list
+PASS live-without-declared-effort-refused
+PASS live-without-declared-cli-identity-refused
+PASS cheapest-tier-by-rank-not-list-order
+PASS haiku-refused-in-code
+PASS model-id-form-refused-best
+PASS model-id-form-refused-claude-sonnet
+PASS model-id-form-refused-sonnet-5-6
+PASS model-id-form-refused-claude-opus-5-6; x
+PASS tier-without-cost-rank-refused
+PASS tier-duplicate-cost-rank-refused
+PASS rm-tree-refuses-unrelated-directory
+PASS abbreviated-flag-is-not-accepted
+PASS live-class-needs-matching-identity-and-gets-it
+PASS identity-wrong-sha-labelled-unverified-binary
+PASS identity-wrong-name-labelled-unverified-binary
+PASS identity-wrong-version-labelled-unverified-binary
+PASS identity-no-identity-labelled-unverified-binary
+PASS undeclared-identity-labelled-unverified-binary
+PASS live-without-provider-response-id-is-invalid
+PASS session-record-labelled-single-prompt-surrogate
+PASS session-prompt-is-one-call-of-numbered-turns
+PASS real-runner-record-live-with-identity-and-ids
+PASS real-runner-passes-model-and-flags
+PASS real-runner-child-env-is-minimal
+PASS real-runner-fresh-home-per-run-removed-after
+PASS real-runner-redacts-the-token-it-echoed
+PASS real-runner-homes-differ-between-runs
+PASS real-runner-timeout-is-failed-and-counted
+run: ran 2, terminal 2 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS cmd-run-live-with-fixture-child-two-live-records
+PASS cmd-run-removes-its-fake-home
+PASS cmd-run-refuses-binary-that-differs-from-declared-sha
 PASS live-without-arm-roots-skips
 PASS live-same-arm-root-refused
 PASS live-claude-absent-skips
@@ -80,4 +180,28 @@ PASS adherence-unjudged-neither-pass-nor-fail
 PASS static-proof-labelled
 report: 6 live records counted, headline measured
 PASS report-files-written
-SUMMARY 76 cases, 0 failed
+PASS agg-zero-baseline-is-undefined-not-zero
+PASS agg-zero-baseline-pair-excluded-and-counted
+PASS agg-negative-saving-stays-negative
+PASS md-states-baseline-zero-saving-undefined
+PASS report-sensitivity-computed
+PASS readable-report-has-adherence-regression-and-sensitivity
+PASS readable-report-names-failed-runs-by-probe-id
+PASS report-session-note-says-surrogate-not-measured
+PASS report-mixed-arm-contents-refused
+PASS report-mixed-cli-version-refused
+PASS report-mixed-binary-refused
+PASS report-mixed-effort-refused
+PASS report-unverified-binary-excluded-not-counted
+PASS md-no-records-claims-no-saving
+PASS adherence-more-than-four-unstable-flagged
+PASS redact-exact-value-alone
+PASS redact-json-escaped-form-alone
+PASS redact-configured-prefix-alone
+PASS redact-generic-key-shape-alone
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS transcript-private-even-with-umask-zero
+PASS haiku-tier-name-refused-with-sonnet-model-id
+PASS report-abbreviated-flag-is-not-accepted
+PASS damaged-start-ledger-refuses-before-any-run
+SUMMARY 176 cases, 0 failed

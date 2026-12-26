@@ -18,7 +18,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Builds scratch roots with one broken guard value each (cap 261, planned 245, fable tier, payg alias, API-key credential variable, removed code ceiling, a test passing the live flag, a missing limits file, a missing engine, an unreadable plan record) and checks the gate verdict; then applies 8 mutants to the gate itself, each of which must be detected.
+Builds scratch roots with one broken guard value each (cap 261, planned 245, fable tier, payg alias, API-key credential variable, removed code ceiling, a test passing the live flag, a missing limits file, a missing engine, an unreadable plan record, a haiku tier, opus ranked before sonnet, an API-key shaped prefix, a pay-as-you-go list without the Anthropic variables, a removed code floor, abbreviations accepted, and the live flag unquoted, quoted, abbreviated or in another test file; plus two cases that must PASS: a comment mention and `--live-evidence`) and checks the gate verdict; then applies 18 mutants to the gate itself, each of which must be detected.
 
 ## Prerequisites
 `bash`, `python3`.

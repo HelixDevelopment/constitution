@@ -6,8 +6,21 @@ ok   alias class payg -> FAIL                       rc=1 | VERDICT	FAIL
 ok   api-key credential variable -> FAIL            rc=1 | VERDICT	FAIL
 ok   engine code ceiling removed -> FAIL            rc=1 | VERDICT	FAIL
 ok   a test passes the live flag -> FAIL            rc=1 | VERDICT	FAIL
+ok   haiku tier listed -> FAIL                      rc=1 | VERDICT	FAIL
+ok   opus ranked before sonnet -> FAIL              rc=1 | VERDICT	FAIL
+ok   api-key shaped token prefix -> FAIL            rc=1 | VERDICT	FAIL
+ok   payg list without the anthropic variables -> FAIL rc=1 | VERDICT	FAIL
+ok   engine code floor removed -> FAIL              rc=1 | VERDICT	FAIL
+ok   engine accepts abbreviations -> FAIL           rc=1 | VERDICT	FAIL
+ok   unquoted live flag in test_live_ab.sh -> FAIL  rc=1 | VERDICT	FAIL
+ok   quoted live flag in another test file -> FAIL  rc=1 | VERDICT	FAIL
+ok   abbreviated live flag -> FAIL                  rc=1 | VERDICT	FAIL
+ok   comment mention + --live-evidence elsewhere -> PASS rc=0 | VERDICT	PASS
+ok   --live-evidence in another test -> PASS        rc=0 | VERDICT	PASS
 ok   gate-level: hard_cap 261 (stub engine) -> FAIL rc=1 | VERDICT	FAIL
 ok   gate-level: fable tier (stub engine) -> FAIL   rc=1 | VERDICT	FAIL
+ok   gate-level: tiers without cost_rank (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   gate-level: API-shaped prefix (stub engine) -> FAIL rc=1 | VERDICT	FAIL
 ok   unreadable plan record -> BLIND                rc=2 | VERDICT	BLIND
 ok   limits file missing -> BLIND                   rc=2 | VERDICT	BLIND
 ok   engine missing -> BLIND                        rc=2 | VERDICT	BLIND
@@ -17,7 +30,17 @@ KILLED   ceiling-check-dropped
 KILLED   cap-range-widened
 KILLED   fable-check-dropped
 KILLED   live-flag-check-dropped
+KILLED   live-flag-comment-skip-dropped
+KILLED   live-flag-only-quoted
+KILLED   live-flag-evidence-flagged
+KILLED   tests-walk-not-recursive
+KILLED   rank-check-dropped
+KILLED   sonnet-opus-order-dropped
+KILLED   payg-list-check-dropped
+KILLED   prefix-shape-check-dropped
+KILLED   floor-check-dropped
+KILLED   abbrev-check-dropped
 KILLED   engine-check-dropped
 KILLED   plan-step-ignored
 
-13 passed/killed, 0 failed
+26 passed/killed, 0 failed

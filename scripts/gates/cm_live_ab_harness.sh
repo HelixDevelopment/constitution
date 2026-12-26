@@ -5,9 +5,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # Purpose : the named gate site of the WP8 live-comparison HARNESS guards. It starts no live run. It checks that
 #           scripts/context/live_ab.py plans exactly 246 runs under a hard cap of at most 260, that the limits file
 #           records the operator-confirmed numbers, the subscription-only alias class, no fable tier and no payg
-#           variable as the credential variable, that the probe corpus and task set match their frozen hashes (the
+#           variable as the credential variable, no haiku tier, a cost_rank table with sonnet cheaper than opus, the code
+#           floor of the pay-as-you-go guard, no abbreviated flags, that the probe corpus and task set match their frozen hashes (the
 #           engine's own plan step does that), that the engine still carries the code ceiling of 260, and that no
-#           test passes the live flag. Verdicts:
+#           file under tests/ passes the live flag (any shell form, quoted or not, any abbreviation, comment lines skipped). Verdicts:
 #             0 PASS   1 FAIL (a guard value is wrong)   2 BLIND (an input or the engine is unreadable, python3 missing)
 # Usage   : cm_live_ab_harness.sh [PROJECT_ROOT]        (default: the repository root)
 # Env     : CM_LIVE_AB_ENGINE overrides the engine path (the paired test uses it).
@@ -48,15 +49,42 @@ conf = L.get("confirmation") or {}
 if not conf.get("by") or not conf.get("ref"): bad.append("no recorded operator confirmation")
 var = str(L.get("subscription_token_var", ""))
 if not re.match(r"^[A-Z][A-Z0-9_]*$", var) or var in L.get("payg_key_vars", []) or "API_KEY" in var: bad.append("credential variable is not a subscription variable name")
-for t in L.get("tiers_cheapest_first", []):
-    if re.search("fable", json.dumps(t), re.I): bad.append("a fable tier is listed")
-if not L.get("tiers_cheapest_first"): bad.append("no tier listed")
-if len(L.get("payg_key_vars", [])) < 3: bad.append("payg variable list is too short to be a guard")
-for sub in ("tests/context", "tests/context/fixtures"):
-    tdir = os.path.join(root, sub)
-    for f in sorted(os.listdir(tdir)) if os.path.isdir(tdir) else []:
-        if f.startswith(("test_live_ab", "live_ab_cases")) and os.path.isfile(os.path.join(tdir, f)):
-            if re.search(r"""['"]--live['"]""", open(os.path.join(tdir, f)).read()): bad.append("%s passes the live flag" % f)
+if var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"): bad.append("credential variable is a pay-as-you-go variable")
+tiers = L.get("tiers_cheapest_first", [])
+if not tiers: bad.append("no tier listed")
+for t in tiers:
+    if re.search("fable|haiku", json.dumps(t), re.I): bad.append("a fable or haiku tier is listed")
+ranks = [t.get("cost_rank") for t in tiers]
+if any(not isinstance(r, int) or isinstance(r, bool) for r in ranks) or len(set(ranks)) != len(ranks): bad.append("tiers lack unique integer cost_rank values")
+else:
+    byname = {}
+    for t in tiers:
+        m = re.search(r"claude-(sonnet|opus)-", str(t.get("model", "")))
+        if not m: bad.append("tier %r is not a pinned sonnet or opus model id" % t.get("name"))
+        else: byname[m.group(1)] = t["cost_rank"]
+    if "sonnet" in byname and "opus" in byname and byname["sonnet"] >= byname["opus"]: bad.append("sonnet is not ranked cheaper than opus")
+pv = L.get("payg_key_vars", [])
+for need in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+    if need not in pv: bad.append("payg variable list lacks %s" % need)
+for x in L.get("subscription_token_prefixes", []) or []:
+    if not isinstance(x, str) or not x or "sk-ant-api".startswith(x) or x.startswith("sk-ant-api"): bad.append("subscription token prefix %r is empty or API-key shaped" % (x,))
+if not L.get("subscription_token_prefixes"): bad.append("no subscription token prefix declared")
+if not re.search(r"^PAYG_FLOOR_VARS = \(.*ANTHROPIC_API_KEY.*\)", src, re.M) or not re.search(r'^PAYG_FLOOR_PREFIX = "sk-ant-api"', src, re.M): bad.append("engine lost its code floor of the pay-as-you-go guard")
+if not re.search(r"FORBIDDEN_MODEL_RE = re\.compile\(r\"[^\"]*haiku", src): bad.append("engine no longer refuses haiku tiers")
+if len(re.findall(r"allow_abbrev=False", src)) < 3: bad.append("engine accepts abbreviated flags")
+FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")
+tests_root = os.path.join(root, "tests")
+for dp, dn, fn in os.walk(tests_root):
+    for f in sorted(fn):
+        fp = os.path.join(dp, f)
+        try:
+            if os.path.getsize(fp) > 2000000: continue
+            txt = open(fp, encoding="utf-8", errors="replace").read()
+        except OSError:
+            bad.append("unreadable test file %s" % os.path.relpath(fp, root)); continue
+        for ln, line in enumerate(txt.splitlines(), 1):
+            if line.lstrip().startswith("#"): continue
+            if FLAG.search(line): bad.append("%s:%d passes the live flag" % (os.path.relpath(fp, root), ln)); break
 for b in bad: print("FAIL " + b)
 sys.exit(1 if bad else 0)
 PY

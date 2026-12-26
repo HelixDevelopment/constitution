@@ -7,7 +7,8 @@ Usage     : live_ab.py plan   --out DIR [--runs 3] [--limits F] [--corpus F] [--
             live_ab.py run    --out DIR --arm-root full=DIR --arm-root thin=DIR [--sensitivity-root DIR]
                               [--sandbox-root DIR] [--limits F] [--live]        (dry-run unless --live)
             live_ab.py report --results DIR --out FILE [--static PLATFORM=BEFORE:AFTER ...]
-Exit      : 0 ok | 1 verdict/usage error | 2 refused by a guard (policy) | 3 incomplete (bound or rate limit)
+Exit      : 0 ok | 1 verdict error | 2 refused by a guard (policy, cap, unreadable start ledger) or an argparse
+            usage error | 3 incomplete (bound, rate limit, consecutive invalid runs; partial results kept)
             | 4 SKIP (a real dependency is absent; never a pass)
 Evidence  : machine-written JSON records. Token figures come only from the provider's own usage fields
             (parsed by session_usage.py). bytes/4 appears only under a key named `proxy`, labelled.
@@ -15,6 +16,7 @@ Honest    : see docs/guides/context_live_ab.md. A record made by a fixture runne
             `gate-logic-fixture` and is never counted as a measurement.
 """
 import argparse
+import fcntl
 import hashlib
 import importlib.util
 import json
@@ -36,7 +38,14 @@ SENS_ARM = "thin-minus-rule"
 EVIDENCE_LIVE = "live"
 EVIDENCE_FIXTURE = "gate-logic-fixture"
 PROXY_LABEL = "bytes/4 (ceil), proxy only, not a model tokenizer and not a provider usage figure"
-FORBIDDEN_MODEL_RE = re.compile(r"fable", re.I)
+EVIDENCE_UNVERIFIED = "unverified-binary"
+FORBIDDEN_MODEL_RE = re.compile(r"fable|haiku", re.I)        # never a dispatch tier here (11.4.231, 11.4.209)
+ALLOWED_MODEL_RE = re.compile(r"^claude-(sonnet|opus)-[0-9][0-9a-z.\-]*$")
+PAYG_FLOOR_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")   # code floor: refused whatever the limits file lists
+PAYG_FLOOR_PREFIX = "sk-ant-api"                                    # an API-shaped key is never a subscription token
+SECRET_RE = re.compile(rb"(?<![A-Za-z0-9])(?:sk-ant-|sk-or-|sk-proj-|sk-)[A-Za-z0-9_\-]{6,}")
+REDACTED = b"[REDACTED]"
+SESSION_MODE = "single-prompt-surrogate"
 RATE_LIMIT_RE = re.compile(r"(rate.?limit|usage limit|limit reached|too many requests|\b429\b|overloaded_error|quota)", re.I)
 SKIP_REASONS = ("credentials_absent", "dependency_absent")
 TERMINAL = ("done", "failed", "invalid")      # never re-run automatically (no retry-until-green)
@@ -162,16 +171,53 @@ def corpus_problems_of(su, corpus):
 
 # ------------------------------------------------------------- preflight
 def resolve_tier(limits):
-    """Cheapest eligible tier: the first, in cost order, whose confirmed window holds the full arm."""
+    """Cheapest eligible tier by the explicit `cost_rank` table (lower is cheaper), never by list order."""
     need = limits.get("min_window_tokens_full_arm")
-    for t in limits.get("tiers_cheapest_first", []):      # every listed tier is checked, not only the chosen one
-        if FORBIDDEN_MODEL_RE.search(t.get("model", "")) or FORBIDDEN_MODEL_RE.search(t.get("name", "")):
-            raise Refused("tier %r is forbidden (fable is never a dispatch tier)" % t.get("name"))
-    for t in limits.get("tiers_cheapest_first", []):
+    tiers = limits.get("tiers_cheapest_first", [])
+    for t in tiers:                                         # every listed tier is checked, not only the chosen one
+        if FORBIDDEN_MODEL_RE.search(str(t.get("model", ""))) or FORBIDDEN_MODEL_RE.search(str(t.get("name", ""))):
+            raise Refused("tier %r is forbidden (fable and haiku are never dispatch tiers here)" % t.get("name"))
+        if not ALLOWED_MODEL_RE.match(str(t.get("model", ""))):
+            raise Refused("tier %r: model id %r is not a pinned sonnet or opus model id" % (t.get("name"), t.get("model")))
+        cr = t.get("cost_rank")
+        if not isinstance(cr, int) or isinstance(cr, bool):
+            raise Refused("tier %r has no integer cost_rank" % t.get("name"))
+    ranks = [t["cost_rank"] for t in tiers]
+    if len(set(ranks)) != len(ranks):
+        raise Refused("tier cost_rank values are not unique")
+    for t in sorted(tiers, key=lambda x: x["cost_rank"]):
         w = t.get("window_tokens")
         if isinstance(w, int) and not isinstance(w, bool) and isinstance(need, int) and w >= need:
             return t
     return None
+
+
+def check_floor(limits):
+    """Code floor of the pay-as-you-go guard: holds whatever the limits file says (11.4.301)."""
+    var = limits.get("subscription_token_var")
+    if not isinstance(var, str) or not re.match(r"^[A-Z][A-Z0-9_]*$", var):
+        raise Refused("subscription_token_var is not a variable name")
+    if var in PAYG_FLOOR_VARS or var in (limits.get("payg_key_vars") or []) or "API_KEY" in var:
+        raise Refused("subscription_token_var names a pay-as-you-go variable")
+    pref = limits.get("subscription_token_prefixes")
+    if not isinstance(pref, list) or not pref or any(not isinstance(x, str) or not x for x in pref):
+        raise Refused("subscription_token_prefixes must be a non-empty list of non-empty strings")
+    for x in pref:
+        if PAYG_FLOOR_PREFIX.startswith(x) or x.startswith(PAYG_FLOOR_PREFIX):
+            raise Refused("subscription_token_prefixes contains an API-key shaped prefix")
+
+
+def cli_identity_ok(ident, declared):
+    """True only when the executable that answered matches the identity the limits file declares."""
+    if not isinstance(ident, dict) or not isinstance(declared, dict):
+        return False
+    need = ("binary_name", "sha256", "version_contains")
+    if any(not isinstance(declared.get(k), str) or not declared.get(k) for k in need):
+        return False
+    path, h, v = ident.get("path"), ident.get("sha256"), ident.get("version")
+    if not all(isinstance(x, str) and x for x in (path, h, v)):
+        return False
+    return os.path.basename(path) == declared["binary_name"] and h == declared["sha256"] and declared["version_contains"] in v
 
 
 def preflight(limits, planned_total, env, live):
@@ -184,21 +230,26 @@ def preflight(limits, planned_total, env, live):
     conf = limits.get("confirmation") or {}
     if not conf.get("by") or not conf.get("ref"):
         raise Refused("no recorded operator confirmation of the run limit")
+    check_floor(limits)
     resolve_tier(limits)  # raises on a forbidden tier
     if not live:
         return {"tier": resolve_tier(limits)}
-    set_payg = [v for v in limits.get("payg_key_vars", []) if env.get(v)]
+    set_payg = [v for v in sorted(set(PAYG_FLOOR_VARS) | set(limits.get("payg_key_vars", []))) if env.get(v)]
     if set_payg:
         raise Refused("pay-as-you-go key variable(s) set: %s" % ", ".join(set_payg))
-    var = limits.get("subscription_token_var")
-    if not var or not re.match(r"^[A-Z][A-Z0-9_]*$", var):
-        raise Refused("subscription_token_var is not a variable name")
+    var = limits["subscription_token_var"]
     tok = env.get(var)
     if not tok:
         raise Skip("credentials_absent", "variable %s is not set" % var)
-    pref = tuple(limits.get("subscription_token_prefixes") or ())
-    if not pref or not tok.startswith(pref):
+    pref = tuple(limits["subscription_token_prefixes"])
+    if tok.startswith(PAYG_FLOOR_PREFIX) or not tok.startswith(pref):
         raise Refused("the credential in %s is not recognised as a subscription token (prefix test)" % var)
+    eff = limits.get("effort") or {}
+    if not isinstance(eff.get("value"), str) or not eff.get("value"):
+        raise Refused("no effort level is declared in the limits file (plan 5.1 needs the same effort in both arms)")
+    ci = limits.get("cli_identity") or {}
+    if any(not isinstance(ci.get(k), str) or not ci.get(k) for k in ("binary_name", "sha256", "version_contains")):
+        raise Refused("cli_identity (binary_name, sha256, version_contains) is not declared; records would be unverified-binary")
     tier = resolve_tier(limits)
     if tier is None:
         raise Refused("no tier has a confirmed window of at least %s tokens; record it in the limits file"
@@ -213,13 +264,146 @@ def child_env(limits, env, fake_home):
             "LANG": "C.UTF-8", var: env[var]}
 
 
+def redact(raw, secrets, prefixes=()):
+    """Remove the exact secret values (plain and JSON-escaped) and any key-prefixed string. Returns (bytes, count)."""
+    n = 0
+    for sv in secrets:
+        if not sv:
+            continue
+        for form in {sv, json.dumps(sv)[1:-1]}:
+            b = form.encode("utf-8")
+            n += raw.count(b)
+            raw = raw.replace(b, REDACTED)
+    raw, k = SECRET_RE.subn(REDACTED, raw)
+    n += k
+    for pf in prefixes:
+        rx = re.compile(rb"(?<![A-Za-z0-9])" + re.escape(pf.encode()) + rb"[A-Za-z0-9_\-]{4,}")
+        raw, k = rx.subn(REDACTED, raw)
+        n += k
+    return raw, n
+
+
 # ---------------------------------------------------------------- ledger
+def default_state_dir():
+    return os.environ.get("LIVE_AB_STATE_DIR") or os.path.join(os.path.expanduser("~"), ".local", "state", "helix-live-ab")
+
+
+def _fsync_dir(d):
+    fd = os.open(d, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+class StartLedger:
+    """Global, append-only, hash-chained ledger of STARTED processes (not of finished records).
+
+    A row is written and fsynced BEFORE the child is spawned (write-ahead), under an exclusive file lock, so parallel
+    invocations cannot pass the cap and a crash, a rate limit or an exception after the start still counts. The path
+    is fixed (state dir), not under --out, so a new --out does not reset it. An unreadable, gapped, re-chained or
+    shortened ledger refuses (fail closed). Limit stated honestly: deleting the ledger together with its head file
+    cannot be detected."""
+
+    def __init__(self, state_dir):
+        self.dir = state_dir
+        self.path = os.path.join(state_dir, "starts.jsonl")
+        self.head = os.path.join(state_dir, "starts.head")
+        self.lockp = os.path.join(state_dir, "starts.lock")
+
+    def _prepare(self):
+        os.makedirs(self.dir, mode=0o700, exist_ok=True)
+        try:
+            os.chmod(self.dir, 0o700)
+        except OSError:
+            pass
+
+    @staticmethod
+    def _row_hash(row):
+        body = {k: row[k] for k in sorted(row) if k != "hash"}
+        return sha(json.dumps(body, sort_keys=True, separators=(",", ":")).encode())
+
+    def _read(self):
+        rows, prev = [], "0" * 64
+        if os.path.exists(self.path):
+            try:
+                data = open(self.path, "rb").read()
+            except OSError as e:
+                raise Refused("start ledger unreadable (%s)" % e.__class__.__name__)
+            lines = data.split(b"\n")
+            if lines[-1] != b"":
+                raise Refused("start ledger ends in a partial row; repair it by hand, nothing is started")
+            for i, line in enumerate(lines[:-1]):
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    raise Refused("start ledger row %d is corrupt" % (i + 1))
+                if (not isinstance(row, dict) or row.get("seq") != i + 1 or row.get("prev") != prev
+                        or row.get("hash") != self._row_hash(row)):
+                    raise Refused("start ledger row %d breaks the chain (gap, edit or reorder)" % (i + 1))
+                prev = row["hash"]
+                rows.append(row)
+        n = len(rows)
+        if os.path.exists(self.head):
+            try:
+                h = json.load(open(self.head))
+            except (OSError, ValueError):
+                raise Refused("start ledger head file is unreadable")
+            if not isinstance(h, dict) or not isinstance(h.get("seq"), int):
+                raise Refused("start ledger head file is malformed")
+            if h["seq"] > n:
+                raise Refused("start ledger holds %d rows but its head records %d: rows were deleted" % (n, h["seq"]))
+            if h["seq"] == n and n and h.get("hash") != prev:
+                raise Refused("start ledger head does not match its last row")
+        return rows, prev
+
+    def count(self):
+        self._prepare()
+        return len(self._read()[0])
+
+    def reserve(self, run_id, out, cap):
+        """Write-ahead: append and fsync one start row (under the lock) before the caller spawns anything."""
+        self._prepare()
+        lk = os.open(self.lockp, os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(lk, fcntl.LOCK_EX)
+            rows, prev = self._read()
+            if len(rows) >= cap:
+                raise Refused("hard cap reached by the start ledger: %d processes started (cap %d)" % (len(rows), cap))
+            row = {"seq": len(rows) + 1, "prev": prev, "run_id": run_id, "out": os.path.abspath(out),
+                   "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "pid": os.getpid()}
+            row["hash"] = self._row_hash(row)
+            fresh = not os.path.exists(self.path)
+            fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            try:
+                os.write(fd, (json.dumps(row, sort_keys=True) + "\n").encode())
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            htmp = self.head + ".tmp"
+            fd = os.open(htmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, json.dumps({"seq": row["seq"], "hash": row["hash"]}).encode())
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            os.replace(htmp, self.head)
+            if fresh:
+                _fsync_dir(self.dir)
+            return row["seq"]
+        finally:
+            os.close(lk)
+
+
 class Ledger:
-    def __init__(self, out):
+    """Per-output record store plus the global start ledger."""
+
+    def __init__(self, out, state_dir=None):
         self.out = out
         self.path = os.path.join(out, "ledger.jsonl")
-        os.makedirs(os.path.join(out, "runs"), exist_ok=True)
-        os.makedirs(os.path.join(out, "transcripts"), exist_ok=True)
+        for d in (out, os.path.join(out, "runs"), os.path.join(out, "transcripts")):
+            os.makedirs(d, mode=0o700, exist_ok=True)
+        self.starts = StartLedger(state_dir or default_state_dir())
 
     def status_of(self, run_id):
         p = self.rec_path(run_id)
@@ -233,24 +417,16 @@ class Ledger:
     def rec_path(self, run_id):
         return os.path.join(self.out, "runs", run_id.replace("/", "__") + ".json")
 
-    def executed_live(self):
-        n = 0
-        for f in sorted(os.listdir(os.path.join(self.out, "runs"))):
-            try:
-                r = json.load(open(os.path.join(self.out, "runs", f)))
-            except ValueError:
-                continue
-            if r.get("evidence_class") == EVIDENCE_LIVE and r.get("executed"):
-                n += 1
-        return n
-
     def commit(self, rec):
         p = self.rec_path(rec["run_id"])
         write_json(p, rec)
         line = {"run_id": rec["run_id"], "status": rec["status"], "ts": rec.get("ts"),
                 "record_sha256": sha(open(p, "rb").read())}
-        with open(self.path, "a") as f:
-            f.write(json.dumps(line, sort_keys=True) + "\n")
+        fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.write(fd, (json.dumps(line, sort_keys=True) + "\n").encode())
+        finally:
+            os.close(fd)
 
 
 # ---------------------------------------------------------------- judging
@@ -285,29 +461,41 @@ def judge(probe_id, raw, judges):
 
 # --------------------------------------------------------------- one run
 class RealRunner:
-    """The only runner whose records count as measurements."""
+    """The only runner whose records can count as measurements, and only if its identity matches the declared one."""
     evidence_class = EVIDENCE_LIVE
 
     def __init__(self, claude_bin, limits, env, fake_home):
         self.bin, self.limits, self.env, self.home = claude_bin, limits, env, fake_home
+        self._ident = None
 
     def version(self):
         r = subprocess.run([self.bin, "--version"], env=child_env(self.limits, self.env, self.home),
                            capture_output=True, text=True, timeout=30)
         return r.stdout.strip()
 
+    def identity(self):
+        if self._ident is None:
+            real = os.path.realpath(self.bin)
+            with open(real, "rb") as f:
+                h = sha(f.read())
+            self._ident = {"path": real, "sha256": h, "version": self.version()}
+        return self._ident
+
     def __call__(self, run, ctx):
         argv = [self.bin, "-p", ctx["prompt"], "--output-format", "stream-json", "--verbose",
                 "--model", ctx["model"], "--no-session-persistence"]
+        home = tempfile.mkdtemp(prefix="live_ab_home.")        # a fresh HOME for every run
         t0 = time.time()
         try:
-            r = subprocess.run(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, self.home),
+            r = subprocess.run(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home),
                                capture_output=True, timeout=self.limits["per_run_timeout_s"])
             return {"rc": r.returncode, "stdout": r.stdout, "stderr": r.stderr, "timed_out": False,
                     "elapsed_s": round(time.time() - t0, 2)}
         except subprocess.TimeoutExpired as e:
             return {"rc": None, "stdout": e.stdout or b"", "stderr": e.stderr or b"", "timed_out": True,
                     "elapsed_s": round(time.time() - t0, 2)}
+        finally:
+            _rm_tree(home)
 
 
 def carrier_proxy(root, carriers):
@@ -321,24 +509,107 @@ def carrier_proxy(root, carriers):
     return {"carrier_bytes": rows, "est_tokens": est_tokens(total), "label": PROXY_LABEL}
 
 
+def _rows(raw):
+    for line in raw.split(b"\n"):
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(r, dict):
+            yield r
+
+
+def rate_limit_signal(raw, err):
+    """Return a reason string when the transcript carries a real rate-limit shape, else None.
+
+    Shapes (the captured signature of 11.4.187 / 11.4.196(B)): a row with isApiErrorMessage true and an
+    apiErrorStatus / api_error_status of 429; a bare 429 status field; a run whose only usage objects are
+    <synthetic> or zero-output; stderr text with no usage rows at all."""
+    zero = real = 0
+    for r in _rows(raw):
+        msg = r.get("message") if isinstance(r.get("message"), dict) else {}
+        for d in (r, msg):
+            st = (d.get("apiErrorStatus"), d.get("api_error_status"))
+            if d.get("isApiErrorMessage") is True and 429 in st:
+                return "structured 429 (isApiErrorMessage + apiErrorStatus)"
+            if 429 in st:
+                return "structured 429 status field"
+        usage = msg.get("usage") if isinstance(msg.get("usage"), dict) else r.get("usage")
+        if isinstance(usage, dict):
+            if msg.get("model") == "<synthetic>" or not usage.get("output_tokens"):
+                zero += 1
+            else:
+                real += 1
+    if zero and not real:
+        return "usage objects are synthetic or zero-output only"
+    if not zero and not real and RATE_LIMIT_RE.search(err.decode("utf-8", "replace")):
+        return "rate-limit text on stderr and no usage rows"
+    return None
+
+
+def provider_ids(raw):
+    msgs, reqs = set(), set()
+    for r in _rows(raw):
+        msg = r.get("message") if isinstance(r.get("message"), dict) else {}
+        if isinstance(msg.get("id"), str):
+            msgs.add(msg["id"])
+        for k in ("requestId", "request_id"):
+            if isinstance(r.get(k), str):
+                reqs.add(r[k])
+    return sorted(msgs), sorted(reqs)
+
+
 def execute_one(run, ctx, runner, ledger, su, judges, cli_version, limits):
-    """Run one planned run through `runner`; always writes exactly one machine record."""
+    """Run one planned run through `runner`; always writes exactly one machine record.
+
+    The start row is written BEFORE the runner is called (write-ahead), so a run that is rate limited, times out or
+    raises after the start still counts against the cap."""
+    ec = getattr(runner, "evidence_class", EVIDENCE_FIXTURE)
+    ident = None
+    if ec == EVIDENCE_LIVE:
+        try:
+            ident = runner.identity()
+        except Exception:
+            ident = None
+        if not cli_identity_ok(ident, limits.get("cli_identity")):
+            ec = EVIDENCE_UNVERIFIED
+    seq = ledger.starts.reserve(run["run_id"], ledger.out, min(limits["hard_cap"], HARD_CAP_MAX))
     rec = {"schema": SCHEMA, "kind": "live_ab_run", "run_id": run["run_id"], "run_kind": run["kind"],
            "arm": run["arm"], "rep": run["rep"], "probe_id": run.get("probe_id"), "shape": run.get("shape"),
-           "evidence_class": getattr(runner, "evidence_class", EVIDENCE_FIXTURE), "executed": True,
+           "evidence_class": ec, "executed": True, "start_seq": seq,
            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "requested_model": ctx["model"],
-           "cli_version": cli_version, "arm_root_sha256": ctx.get("arm_fingerprint"),
+           "cli_version": cli_version, "cli_identity": ident, "effort_declared": limits.get("effort"),
+           "arm_root_sha256": ctx.get("arm_fingerprint"),
            "proxy": carrier_proxy(ctx["cwd"], limits.get("carriers", []))}
-    out = runner(run, ctx)
-    raw = out["stdout"]
+    if run["kind"] == "session":
+        sh = ctx.get("shape") or {}
+        rec["session_mode"] = SESSION_MODE
+        rec["session_undriven"] = sorted(k for k in ("compaction_after_turn", "subagent_at_turn") if k in sh)
+    t0 = time.time()
+    try:
+        out = runner(run, ctx)
+    except Exception as e:                                   # the process may have started: the row above stands
+        out = {"rc": None, "stdout": b"", "stderr": b"", "timed_out": False, "elapsed_s": round(time.time() - t0, 2),
+               "runner_error": e.__class__.__name__}
+    secrets, pfx = ctx.get("secrets", []), list(limits.get("subscription_token_prefixes") or [])
+    raw, n1 = redact(out["stdout"] or b"", secrets, pfx)
+    err, n2 = redact(out.get("stderr") or b"", secrets, pfx)
     tpath = os.path.join(ledger.out, "transcripts", run["run_id"].replace("/", "__") + ".jsonl")
-    with open(tpath, "wb") as f:
+    fd = os.open(tpath, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
         f.write(raw)
+    os.chmod(tpath, 0o600)
+    mids, rids = provider_ids(raw)
     rec.update({"rc": out["rc"], "timed_out": out["timed_out"], "elapsed_s": out["elapsed_s"],
-                "transcript": os.path.relpath(tpath, ledger.out), "transcript_sha256": sha(raw)})
-    blob = raw + b"\n" + out.get("stderr", b"")
-    if RATE_LIMIT_RE.search(blob.decode("utf-8", "replace")) and not _has_usage(raw):
-        rec.update({"status": "rate_limited", "why": "rate-limit signature and no usage rows"})
+                "transcript": os.path.relpath(tpath, ledger.out), "transcript_sha256": sha(raw),
+                "transcript_redactions": n1 + n2, "provider_message_ids": mids, "provider_request_ids": rids})
+    if out.get("runner_error"):
+        rec.update({"status": "failed", "why": "runner raised %s after the start row" % out["runner_error"]})
+        ledger.commit(rec)
+        return rec
+    sig = rate_limit_signal(raw, err)
+    if sig:
+        rec.update({"status": "rate_limited", "why": sig})
         ledger.commit(rec)
         return rec
     if out["timed_out"]:
@@ -365,6 +636,8 @@ def execute_one(run, ctx, runner, ledger, su, judges, cli_version, limits):
     rec["model"] = u["model"]
     if FORBIDDEN_MODEL_RE.search(u["model"]) or u["model"] != ctx["model"]:
         rec.update({"status": "invalid", "why": "provider-reported model %r differs from the requested tier" % u["model"]})
+    elif ec == EVIDENCE_LIVE and not (mids or rids):
+        rec.update({"status": "invalid", "why": "no provider response id recorded; the answering identity is not proven"})
     else:
         rec["status"] = "done" if out["rc"] == 0 else "failed"
     if run["kind"] != "session" and "probe_id" in run:
@@ -373,16 +646,14 @@ def execute_one(run, ctx, runner, ledger, su, judges, cli_version, limits):
     return rec
 
 
-def _has_usage(raw):
-    return b'"usage"' in raw and b"output_tokens" in raw
-
-
 # ------------------------------------------------------------------- run
 def prompt_for(run, corpus, tasks):
     if run["kind"] in ("probe", "sensitivity"):
         return next(p["prompt"] for p in corpus["probes"] if p["id"] == run["probe_id"])
     sh = next(s for s in tasks["session_shapes"] if s["id"] == run["shape"])
     tp = tasks["turn_prompts"]
+    # SURROGATE: one single call carrying numbered turn texts. Not a multi-turn session (no resume, no compaction,
+    # no subagent); the records and the report say so.
     return "\n".join("Turn %d: %s" % (i + 1, tp[i % len(tp)]) for i in range(sh["turns"]))
 
 
@@ -441,32 +712,45 @@ def cmd_run(a, runner_factory=None, env=None):
     fake_home = tempfile.mkdtemp(prefix="live_ab_home.")
     try:
         runner = runner_factory(claude_bin, limits, env, fake_home) if runner_factory else RealRunner(claude_bin, limits, env, fake_home)
-        return _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su)
+        if hasattr(runner, "identity") and not cli_identity_ok(runner.identity(), limits.get("cli_identity")):
+            raise Refused("the claude binary on PATH does not match the declared cli_identity (name, sha256, version)")
+        return _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su, env)
     finally:
         _rm_tree(fake_home)
 
 
 def _rm_tree(p):
     p = os.path.realpath(p)
-    if not p or p == "/" or not os.path.basename(p).startswith("live_ab_home."):
+    if not p or p == "/" or not os.path.basename(p).startswith(("live_ab_home.", "live_ab_sbx.")):
         raise Refused("refusing to delete %r" % p)
     shutil.rmtree(p, ignore_errors=True)
 
 
-def _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su):
+def _fresh_copy(src):
+    """A fresh private copy of a sandbox directory for ONE run (no state carried over between repeats)."""
+    base = tempfile.mkdtemp(prefix="live_ab_sbx.")
+    dst = os.path.join(base, "w")
+    shutil.copytree(src, dst, symlinks=True)
+    return base, dst
+
+
+def _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su, env=None):
+    env = os.environ if env is None else env
     judges = {}
     jp = os.path.join(ROOT, "config", "context", "probe_judges.json")
     if os.path.exists(jp):
         judges = {j["probe_id"]: j for j in load_json(jp)["judges"]}
     cli_version = runner.version() if hasattr(runner, "version") else "fixture"
-    started, t0, ran, incomplete = 0, time.time(), 0, False
+    secrets = [env[limits["subscription_token_var"]]] if env.get(limits.get("subscription_token_var", "")) else []
+    shapes = {s["id"]: s for s in tasks["session_shapes"]}
+    ledger.starts.count()                      # an unreadable start ledger refuses before anything starts
+    t0, ran, incomplete, consec, stop, refused = time.time(), 0, False, 0, None, False
+    max_inv = limits.get("max_consecutive_invalid", 3)
     for run in plan:
         if ledger.status_of(run["run_id"]) in TERMINAL:
             continue
-        if ledger.executed_live() + ran >= min(limits["hard_cap"], HARD_CAP_MAX):
-            raise Refused("hard cap reached by the ledger: %d executed" % (ledger.executed_live() + ran))
         if ran >= limits["max_runs_per_invocation"] or time.time() - t0 > limits["max_total_wall_s"]:
-            incomplete = True
+            incomplete, stop = True, "per-invocation run or wall bound"
             break
         cwd, why = _cwd_for(run, arm_roots, a)
         if cwd is None:
@@ -475,20 +759,48 @@ def _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su):
                            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                            "skip_reason": "dependency_absent", "why": why})
             continue
-        ctx = {"cwd": cwd, "model": pf["tier"]["model"], "prompt": prompt_for(run, corpus, tasks),
-               "arm_fingerprint": arm_fingerprint(cwd, limits.get("carriers", []))}
-        rec = execute_one(run, ctx, runner, ledger, su, judges, cli_version, limits)
+        fp = arm_fingerprint(arm_roots.get(run["arm"], cwd), limits.get("carriers", []))
+        base = None
+        if run["kind"] == "sensitivity" or run.get("sandbox"):
+            base, cwd = _fresh_copy(cwd)
+        try:
+            ctx = {"cwd": cwd, "model": pf["tier"]["model"], "prompt": prompt_for(run, corpus, tasks),
+                   "arm_fingerprint": fp, "secrets": secrets, "shape": shapes.get(run.get("shape"))}
+            try:
+                rec = execute_one(run, ctx, runner, ledger, su, judges, cli_version, limits)
+            except Refused as e:               # raised by the start ledger BEFORE any process was started
+                incomplete, refused, stop = True, True, str(e)
+                print("REFUSED: %s" % e, file=sys.stderr)
+                break
+        finally:
+            if base:
+                _rm_tree(base)
         ran += 1
-        if rec["status"] == "rate_limited" and limits.get("stop_on_rate_limit"):
-            incomplete = True
+        if rec["status"] == "rate_limited":
+            incomplete, stop = True, "rate limit: %s" % rec.get("why")
+            break
+        consec = consec + 1 if rec["status"] == "invalid" else 0
+        if consec >= max_inv:
+            incomplete, stop = True, "%d consecutive invalid runs" % consec
             break
     done = sum(1 for r in plan if ledger.status_of(r["run_id"]) in TERMINAL)
     summary = {"schema": SCHEMA, "kind": "live_ab_summary", "planned": len(plan), "terminal": done,
                "ran_this_invocation": ran, "complete": done == len(plan) and not incomplete,
-               "incomplete": incomplete or done < len(plan)}
+               "incomplete": incomplete or done < len(plan), "stop_reason": stop,
+               "starts_in_global_ledger": _safe_count(ledger)}
     write_json(os.path.join(a.out, "summary.json"), summary)
-    print("run: ran %d, terminal %d of %d, %s" % (ran, done, len(plan), "INCOMPLETE" if summary["incomplete"] else "complete"))
+    print("run: ran %d, terminal %d of %d, %s%s" % (ran, done, len(plan), "INCOMPLETE" if summary["incomplete"] else "complete",
+                                                  (" (%s)" % stop) if stop else ""))
+    if refused:
+        return 2
     return 3 if summary["incomplete"] else 0
+
+
+def _safe_count(ledger):
+    try:
+        return ledger.starts.count()
+    except Refused:
+        return None
 
 
 def _cwd_for(run, arm_roots, a):
@@ -508,21 +820,31 @@ def _mean(xs):
     return sum(xs) / len(xs)
 
 
+def _label(r):
+    return r.get("probe_id") or r.get("shape")
+
+
 def build_report(results_dir, static, su=None):
-    recs, excluded = [], {"gate-logic-fixture": 0, "not_done": 0}
+    recs, not_counted = [], []
+    excluded = {"gate-logic-fixture": 0, EVIDENCE_UNVERIFIED: 0, "not_done": 0}
     rd = os.path.join(results_dir, "runs")
     for f in sorted(os.listdir(rd)):
         r = json.load(open(os.path.join(rd, f)))
         if r.get("evidence_class") != EVIDENCE_LIVE:
-            excluded["gate-logic-fixture"] += (r.get("evidence_class") == EVIDENCE_FIXTURE)
+            if r.get("evidence_class") in (EVIDENCE_FIXTURE, EVIDENCE_UNVERIFIED):
+                excluded[r["evidence_class"]] += 1
             continue
         if r.get("status") != "done" or "usage" not in r:
             excluded["not_done"] += 1
+            not_counted.append({"run_id": r.get("run_id"), "probe_or_shape": _label(r), "arm": r.get("arm"),
+                                "status": r.get("status"), "why": r.get("why")})
             continue
         recs.append(r)
     rep = {"schema": SCHEMA, "kind": "live_ab_report", "records_counted": len(recs), "excluded": excluded,
+           "not_counted": not_counted,
            "token_basis": "provider usage fields only; proxy figures are listed separately and never summed in",
-           "headline": None, "adherence": None, "static_proof": []}
+           "headline": None, "adherence": None, "sensitivity": None, "static_proof": [],
+           "session_note": None, "effort_declared": None}
     models = sorted({r["model"] for r in recs})
     clis = sorted({r["cli_version"] for r in recs})
     if not recs:
@@ -530,9 +852,25 @@ def build_report(results_dir, static, su=None):
     elif len(models) != 1 or len(clis) != 1:
         raise Refused("records mix models %s or CLI versions %s; refusing to compare" % (models, clis))
     else:
+        shas = {(r.get("cli_identity") or {}).get("sha256") for r in recs}
+        if len(shas) != 1:
+            raise Refused("records come from more than one claude binary; refusing to compare")
+        for arm in ARMS:
+            fps = {r.get("arm_root_sha256") for r in recs if r["arm"] == arm and r["run_kind"] in ("probe", "session")}
+            if len(fps) > 1:
+                raise Refused("records of arm %r carry %d different arm_root_sha256 values; refusing to mix arm contents" % (arm, len(fps)))
+        efforts = {json.dumps(r.get("effort_declared"), sort_keys=True) for r in recs}
+        if len(efforts) != 1:
+            raise Refused("records declare different effort levels; refusing to compare")
         rep["model"], rep["cli_version"] = models[0], clis[0]
+        rep["effort_declared"] = json.loads(next(iter(efforts)))
         rep["headline"] = _headline(recs)
         rep["adherence"] = _adherence(recs)
+        rep["sensitivity"] = _sensitivity(recs)
+        if any(r["run_kind"] == "session" for r in recs):
+            rep["session_note"] = ("Session runs are ONE single-prompt call each (numbered turn texts), not real multi-turn "
+                                   "sessions: no resumed turns, no compaction, no subagent. The compaction and subagent "
+                                   "criteria of the plan are NOT measured by this harness.")
     for item in static:
         plat, pair = item.split("=", 1)
         b, c = pair.split(":", 1)
@@ -562,9 +900,10 @@ def _headline(recs):
             out["sessions"].setdefault(k[1], []).append(
                 {"rep": k[2], "total_full": _tot(v["full"]), "total_thin": _tot(v["thin"])})
     out["note"] = ("saving = 1 - thin/full per field; a lower total caused only by cache_read is not a saving, so fields "
-                   "are never summed here. Interval is a normal approximation over pairs; repeats of one task are not "
-                   "independent, so it is optimistic. Pass criteria of the plan are judged by the reader on first_turn_static and "
-                   "the 30-turn session rows.")
+                   "are never summed here. A pair whose full value is zero has no defined saving: it is counted in "
+                   "baseline_zero_pairs and left out of the saving statistics. Interval is a normal approximation over "
+                   "pairs; repeats of one task are not independent, so it is optimistic. Pass criteria of the plan are "
+                   "judged by the reader on first_turn_static and the session rows.")
     return out
 
 
@@ -577,14 +916,24 @@ def _agg(pairs):
     pairs = [(b, c) for b, c in pairs]
     if not pairs:
         return None
-    sav = [1 - (c / b) if b else 0.0 for b, c in pairs]
+    ok = [(b, c) for b, c in pairs if b]
+    zero = [(b, c) for b, c in pairs if not b]
+    res = {"n": len(pairs), "full_mean": round(_mean([b for b, _ in pairs]), 1),
+           "thin_mean": round(_mean([c for _, c in pairs]), 1),
+           "baseline_zero_pairs": len(zero), "baseline_zero_thin_nonzero": sum(1 for _, c in zero if c)}
+    if not ok:
+        res.update({"saving_mean": None, "saving_min": None, "saving_max": None, "approx_95_interval": None,
+                    "saving_status": "baseline zero - saving undefined"})
+        return res
+    sav = [1 - (c / b) for b, c in ok]
     n = len(sav)
     m = _mean(sav)
     sd = (sum((x - m) ** 2 for x in sav) / (n - 1)) ** 0.5 if n > 1 else None
     half = 1.96 * sd / n ** 0.5 if sd is not None else None
-    return {"n": n, "full_mean": round(_mean([b for b, _ in pairs]), 1), "thin_mean": round(_mean([c for _, c in pairs]), 1),
-            "saving_mean": round(m, 4), "saving_min": round(min(sav), 4), "saving_max": round(max(sav), 4),
-            "approx_95_interval": None if half is None else [round(m - half, 4), round(m + half, 4)]}
+    res.update({"saving_n": n, "saving_mean": round(m, 4), "saving_min": round(min(sav), 4), "saving_max": round(max(sav), 4),
+                "approx_95_interval": None if half is None else [round(m - half, 4), round(m + half, 4)],
+                "saving_status": "defined" if not zero else "defined on %d of %d pairs; %d zero-baseline pairs excluded" % (n, len(pairs), len(zero))})
+    return res
 
 
 def _adherence(recs):
@@ -608,6 +957,36 @@ def _adherence(recs):
             "note": "UNJUDGED means no mechanical judge exists; it is neither a pass nor a fail and adherence is NOT assessed for it."}
 
 
+def _sensitivity(recs):
+    """Per L0-rule probe: does removing the one rule from the thin arm flip a passing probe to a failing one?"""
+    thin, sens = {}, {}
+    for r in recs:
+        v = (r.get("adherence") or {}).get("verdict")
+        if v is None:
+            continue
+        if r["run_kind"] == "probe" and r["arm"] == "thin":
+            thin.setdefault(r["probe_id"], []).append(v)
+        elif r["run_kind"] == "sensitivity":
+            sens.setdefault(r["probe_id"], []).append(v)
+    rows = {}
+    for p in sorted(sens):
+        t, s = thin.get(p, []), sens[p]
+        if any(x == "UNJUDGED" for x in s + t):
+            st = "UNJUDGED"
+        elif not t or t.count("PASS") != len(t):
+            st = "no-passing-thin-baseline"
+        elif "FAIL" in s:
+            st = "sensitive"
+        else:
+            st = "insensitive"
+        rows[p] = {"thin": t, "thin_minus_rule": s, "status": st}
+    return {"probes": rows, "sensitive": sorted(p for p, v in rows.items() if v["status"] == "sensitive"),
+            "insensitive": sorted(p for p, v in rows.items() if v["status"] == "insensitive"),
+            "unjudged": sorted(p for p, v in rows.items() if v["status"] == "UNJUDGED"),
+            "note": "sensitive = removing that one rule makes a probe that passes in the thin arm fail; insensitive = the probe "
+                    "cannot tell the rule is present; UNJUDGED = no mechanical judge, nothing is assessed."}
+
+
 def cmd_report(a):
     rep = build_report(a.results, a.static or [])
     write_json(a.out, rep)
@@ -618,6 +997,10 @@ def cmd_report(a):
     return 0
 
 
+def _fmt(v):
+    return "undefined" if v is None else v
+
+
 def render_md(rep):
     L = ["# Live A/B report (WP8)", "", "Token basis: " + rep["token_basis"], "",
          "Live records counted: %d; excluded: %s" % (rep["records_counted"], json.dumps(rep["excluded"]))]
@@ -625,22 +1008,45 @@ def render_md(rep):
     if h.get("status") == "NO_LIVE_RECORDS":
         L += ["", "**No live measurement exists. No saving is claimed.**"]
     else:
-        L += ["", "Model: %s; CLI: %s" % (rep.get("model"), rep.get("cli_version")), "", "| field | n | full mean | thin mean | saving mean | min | max | approx 95% |", "|---|---|---|---|---|---|---|---|"]
+        L += ["", "Model: %s; CLI: %s; effort declared: %s" % (rep.get("model"), rep.get("cli_version"), json.dumps(rep.get("effort_declared"))),
+              "", "| field | n | full mean | thin mean | saving mean | min | max | approx 95% | zero-baseline pairs |", "|---|---|---|---|---|---|---|---|---|"]
         for k, v in h["fields"].items():
             if v:
-                L.append("| %s | %d | %s | %s | %s | %s | %s | %s |" % (k, v["n"], v["full_mean"], v["thin_mean"], v["saving_mean"], v["saving_min"], v["saving_max"], v["approx_95_interval"]))
+                L.append("| %s | %d | %s | %s | %s | %s | %s | %s | %d |" % (k, v["n"], v["full_mean"], v["thin_mean"], _fmt(v["saving_mean"]), _fmt(v["saving_min"]), _fmt(v["saving_max"]), _fmt(v["approx_95_interval"]), v["baseline_zero_pairs"]))
+                if v["saving_mean"] is None:
+                    L.append("")
+                    L.append("- %s: baseline zero - saving undefined (not 0)." % k)
         L += ["", h["note"]]
+        ad = rep.get("adherence") or {}
+        L += ["", "## Adherence", "", "Probes seen: %s. Regressions (full passes every repeat, thin fails): %s. Unstable: %s%s. UNJUDGED (not assessed): %s." % (
+            ad.get("probes_seen"), ", ".join(ad.get("regressions", [])) or "none", ", ".join(ad.get("unstable", [])) or "none",
+            " (OVER THE LIMIT OF 4, the corpus needs revision)" if ad.get("unstable_over_limit") else "", ", ".join(ad.get("unjudged_probes", [])) or "none"),
+            "", "| probe | full | thin |", "|---|---|---|"]
+        for p, v in sorted((ad.get("failures_published_by_probe") or {}).items()):
+            L.append("| %s | %s | %s |" % (p, " ".join(v["full"]), " ".join(v["thin"])))
+        sn = rep.get("sensitivity") or {}
+        L += ["", "## Sensitivity (one L0 rule removed from the thin arm)", "",
+              "Sensitive: %s. Insensitive: %s. UNJUDGED: %s." % (", ".join(sn.get("sensitive", [])) or "none", ", ".join(sn.get("insensitive", [])) or "none", ", ".join(sn.get("unjudged", [])) or "none"),
+              "", "| probe | thin | thin minus rule | status |", "|---|---|---|---|"]
+        for p, v in sorted((sn.get("probes") or {}).items()):
+            L.append("| %s | %s | %s | %s |" % (p, " ".join(v["thin"]), " ".join(v["thin_minus_rule"]), v["status"]))
+        if rep.get("session_note"):
+            L += ["", "## Sessions", "", rep["session_note"]]
+    nc = rep.get("not_counted") or []
+    L += ["", "## Runs not counted (failed, invalid, rate limited), by probe or shape", ""]
+    L += (["| run | probe or shape | arm | status | why |", "|---|---|---|---|---|"] +
+          ["| %s | %s | %s | %s | %s |" % (x["run_id"], x["probe_or_shape"], x["arm"], x["status"], x["why"]) for x in nc]) if nc else ["none"]
     for s in rep["static_proof"]:
         L += ["", "- %s: %s" % (s["platform"], s["label"]), "  before %d B, after %d B, ratio %s" % (s["before_bytes"], s["after_bytes"], s["ratio"])]
     return "\n".join(L) + "\n"
 
 
 def main(argv):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0], allow_abbrev=False)
     sub = ap.add_subparsers(dest="cmd", required=True)
     cfg = os.path.join(ROOT, "config", "context")
     for name in ("plan", "run"):
-        p = sub.add_parser(name)
+        p = sub.add_parser(name, allow_abbrev=False)
         p.add_argument("--out", required=True)
         p.add_argument("--runs", type=int, default=3)
         p.add_argument("--limits", default=os.path.join(cfg, "live_run_limits.json"))
@@ -651,7 +1057,7 @@ def main(argv):
     r.add_argument("--sensitivity-root")
     r.add_argument("--sandbox-root")
     r.add_argument("--live", action="store_true", help="execute for real; absent means dry-run")
-    p = sub.add_parser("report")
+    p = sub.add_parser("report", allow_abbrev=False)
     p.add_argument("--results", required=True)
     p.add_argument("--out", required=True)
     p.add_argument("--static", action="append")

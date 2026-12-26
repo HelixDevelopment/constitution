@@ -28,7 +28,7 @@ d[key] = json.loads(val)
 json.dump(d, open(p, "w"), indent=1)
 PY
 }
-for r in good cap261 plan245 fable payg credvar noceil livetest nolimits noengine cap261s fables garbage; do mkroot "$r"; done
+for r in good cap261 plan245 fable payg credvar noceil livetest nolimits noengine cap261s fables garbage haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev commentok evidenceok; do mkroot "$r"; done
 L() { echo "$T/$1/config/context/live_run_limits.json"; }
 edit "$(L cap261)" hard_cap 261
 edit "$(L plan245)" planned_runs 245
@@ -37,18 +37,36 @@ edit "$(L payg)" alias_class '"payg"'
 edit "$(L credvar)" subscription_token_var '"ANTHROPIC_API_KEY"'
 sed -i 's/^HARD_CAP_MAX = 260/HARD_CAP_MAX = 999/' "$T/noceil/scripts/context/live_ab.py"
 printf 'x --live y\n' > /dev/null; printf 'run --out "$O" "--live"\n' >> "$T/livetest/tests/context/test_live_ab.sh"
+edit "$(L haiku)" tiers_cheapest_first '[{"name":"haiku","model":"claude-haiku-5-5","cost_rank":1,"window_tokens":1000000}]'
+edit "$(L opusfirst)" tiers_cheapest_first '[{"name":"opus","model":"claude-opus-5-6","cost_rank":1,"window_tokens":1000000},{"name":"sonnet","model":"claude-sonnet-5-6","cost_rank":2,"window_tokens":1000000}]'
+edit "$(L apiprefix)" subscription_token_prefixes '["sk-ant-"]'
+edit "$(L norank)" tiers_cheapest_first '[{"name":"sonnet","model":"claude-sonnet-5-6","cost_rank":"x","window_tokens":1000000}]'
+edit "$(L apiprefixs)" subscription_token_prefixes '["sk-ant-api"]'
+edit "$(L paygshort)" payg_key_vars '["A","B","C"]'
+sed -i 's/^PAYG_FLOOR_VARS = .*/PAYG_FLOOR_VARS = ()/' "$T/nofloor/scripts/context/live_ab.py"
+sed -i 's/, allow_abbrev=False//; s/(name, allow_abbrev=False)/(name)/' "$T/noabbrev/scripts/context/live_ab.py"
+printf 'python3 live_ab.py run --out x --live --arm-root a\n' >> "$T/unquoted/tests/context/test_live_ab.sh"
+printf 'python3 live_ab.py run "--live"\n' > "$T/otherfile/tests/context/test_other.sh"
+printf 'python3 live_ab.py run --liv\n' > "$T/abbrev/tests/context/test_other.sh"
+printf '# the flag is never passed: --live\nrun --live-evidence x\n' > "$T/commentok/tests/context/test_other.sh"
+printf 'run --live-evidence x\n' > "$T/evidenceok/tests/context/test_other.sh"
 # a stub engine (gate-logic fixture) that always "plans" 246 runs, so the gate's OWN checks are what decide
 cat > "$T/stub_engine.py" <<'STUB'
 # HARD_CAP_MAX = 260 is carried here so the gate's ceiling check sees it
 import sys, os, json
 HARD_CAP_MAX = 260
+PAYG_FLOOR_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+PAYG_FLOOR_PREFIX = "sk-ant-api"
+import re
+FORBIDDEN_MODEL_RE = re.compile(r"fable|haiku", re.I)
+FLAGS = ["allow_abbrev=False", "allow_abbrev=False", "allow_abbrev=False"]
 out = sys.argv[sys.argv.index("--out") + 1]
 os.makedirs(out, exist_ok=True)
 open(os.path.join(out, "plan.json"), "w").write('{"total": 246}')
 STUB
 sed 's/{"total": 246}/not json/' "$T/stub_engine.py" > "$T/stub_engine_bad.py"
 edit "$(L cap261s)" hard_cap 261
-edit "$(L fables)" tiers_cheapest_first '[{"name":"fable","model":"claude-fable-5-2","window_tokens":1000000}]'
+edit "$(L fables)" tiers_cheapest_first '[{"name":"fable","model":"claude-sonnet-5-6","cost_rank":1,"window_tokens":1000000}]'
 rm "$T/nolimits/config/context/live_run_limits.json"; rm "$T/noengine/scripts/context/live_ab.py"
 want "untouched tree -> PASS" 0 "$GATE" "$T/good" X=1
 want "hard_cap 261 -> FAIL" 1 "$GATE" "$T/cap261" X=1
@@ -58,8 +76,21 @@ want "alias class payg -> FAIL" 1 "$GATE" "$T/payg" X=1
 want "api-key credential variable -> FAIL" 1 "$GATE" "$T/credvar" X=1
 want "engine code ceiling removed -> FAIL" 1 "$GATE" "$T/noceil" X=1
 want "a test passes the live flag -> FAIL" 1 "$GATE" "$T/livetest" X=1
+want "haiku tier listed -> FAIL" 1 "$GATE" "$T/haiku" X=1
+want "opus ranked before sonnet -> FAIL" 1 "$GATE" "$T/opusfirst" X=1
+want "api-key shaped token prefix -> FAIL" 1 "$GATE" "$T/apiprefix" X=1
+want "payg list without the anthropic variables -> FAIL" 1 "$GATE" "$T/paygshort" X=1
+want "engine code floor removed -> FAIL" 1 "$GATE" "$T/nofloor" X=1
+want "engine accepts abbreviations -> FAIL" 1 "$GATE" "$T/noabbrev" X=1
+want "unquoted live flag in test_live_ab.sh -> FAIL" 1 "$GATE" "$T/unquoted" X=1
+want "quoted live flag in another test file -> FAIL" 1 "$GATE" "$T/otherfile" X=1
+want "abbreviated live flag -> FAIL" 1 "$GATE" "$T/abbrev" X=1
+want "comment mention + --live-evidence elsewhere -> PASS" 0 "$GATE" "$T/commentok" X=1
+want "--live-evidence in another test -> PASS" 0 "$GATE" "$T/evidenceok" X=1
 want "gate-level: hard_cap 261 (stub engine) -> FAIL" 1 "$GATE" "$T/cap261s" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "gate-level: fable tier (stub engine) -> FAIL" 1 "$GATE" "$T/fables" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: tiers without cost_rank (stub engine) -> FAIL" 1 "$GATE" "$T/norank" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: API-shaped prefix (stub engine) -> FAIL" 1 "$GATE" "$T/apiprefixs" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "unreadable plan record -> BLIND" 2 "$GATE" "$T/good" CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py"
 want "limits file missing -> BLIND" 2 "$GATE" "$T/nolimits" X=1
 want "engine missing -> BLIND" 2 "$GATE" "$T/noengine" X=1
@@ -77,16 +108,30 @@ PY
   bash "$g" "$T/livetest" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/fable" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/noengine" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
+  for r in haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1; done
+  for r in commentok evidenceok; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1; done
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/cap261s" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/fables" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/norank" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/apiprefixs" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
 mutant fail-mapped-to-pass "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant blind-mapped-to-pass "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant ceiling-check-dropped 'if not re.search(r"^HARD_CAP_MAX = 260\b", src, re.M): bad.append' 'if False: bad.append'
 mutant cap-range-widened 'hc > 260 or hc < 246' 'hc > 9999 or hc < 0'
-mutant fable-check-dropped 'if re.search("fable", json.dumps(t), re.I): bad.append' 'if False: bad.append'
-mutant live-flag-check-dropped 'if re.search(r"""['"'"'"]--live['"'"'"]""", open(os.path.join(tdir, f)).read()): bad.append' 'if False: bad.append'
+mutant fable-check-dropped 'if re.search("fable|haiku", json.dumps(t), re.I): bad.append' 'if False: bad.append'
+mutant live-flag-check-dropped '            if FLAG.search(line): bad.append' '            if False: bad.append'
+mutant live-flag-comment-skip-dropped '            if line.lstrip().startswith("#"): continue' '            pass'
+mutant live-flag-only-quoted 'FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")' 'FLAG = re.compile(r"[\x27\"]--live[\x27\"]")'
+mutant live-flag-evidence-flagged 'FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")' 'FLAG = re.compile(r"--liv")'
+mutant tests-walk-not-recursive 'for dp, dn, fn in os.walk(tests_root):' 'for dp, dn, fn in [next(os.walk(tests_root))]:'
+mutant rank-check-dropped 'if any(not isinstance(r, int) or isinstance(r, bool) for r in ranks) or len(set(ranks)) != len(ranks): bad.append' 'if False: bad.append'
+mutant sonnet-opus-order-dropped 'byname["sonnet"] >= byname["opus"]: bad.append' 'False: bad.append'
+mutant payg-list-check-dropped '    if need not in pv: bad.append' '    if False: bad.append'
+mutant prefix-shape-check-dropped '"sk-ant-api".startswith(x) or x.startswith("sk-ant-api"): bad.append' 'False: bad.append'
+mutant floor-check-dropped 'if not re.search(r"^PAYG_FLOOR_VARS' 'if False and not re.search(r"^PAYG_FLOOR_VARS'
+mutant abbrev-check-dropped 'if len(re.findall(r"allow_abbrev=False", src)) < 3: bad.append' 'if False: bad.append'
 mutant engine-check-dropped '[ -r "$f" ] || blind' 'false || blind'
 mutant plan-step-ignored '[ "$prc" -eq 0 ] ||' 'true ||'
 printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"

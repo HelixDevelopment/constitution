@@ -18,7 +18,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Checks the guard values of the WP8 harness without starting a run: the engine's dry plan gives 246 runs, `hard_cap` is between 246 and 260, the engine keeps its code ceiling `HARD_CAP_MAX = 260`, the alias class is subscription, the credential variable is not an API-key variable, no tier is fable, the operator confirmation is recorded, and no live-run test passes the live flag.
+Checks the guard values of the WP8 harness without starting a run: the engine's dry plan gives 246 runs, `hard_cap` is between 246 and 260, the engine keeps its code ceiling `HARD_CAP_MAX = 260`, the alias class is subscription, the credential variable is not an API-key variable, no tier is fable or haiku, every tier has a unique integer `cost_rank` with sonnet cheaper than opus, the pay-as-you-go variable list names the two Anthropic variables, no subscription token prefix is API-key shaped, the engine keeps its code floor of the pay-as-you-go guard and rejects abbreviated flags, the operator confirmation is recorded, and no file under `tests/` passes the live flag.
 
 ## Prerequisites
 `bash`, `python3`.
@@ -32,7 +32,7 @@ bash scripts/gates/cm_live_ab_harness.sh [PROJECT_ROOT]
 Findings, then `VERDICT<TAB>PASS|FAIL|BLIND`; exit 0 / 1 / 2 (BLIND: an input or the engine is unreadable).
 
 ## Edge cases
-The check of the live flag is a text scan of the harness tests; it proves no test names the flag as a quoted argument, not that no other route to a live run exists.
+The check of the live flag is a text scan of every file under `tests/`, comment lines skipped: it finds the flag quoted, unquoted or abbreviated (`--live-evidence` and similar longer flags are not flagged). It proves no test names the flag, not that no other route to a live run exists (a flag assembled at run time passes the scan; the engine's own abbreviation rejection and dry-run default are the second defence).
 
 ## Related scripts
 [cm_live_ab_harness_mutation_test](cm_live_ab_harness_mutation_test.md), [live_ab](live_ab.md).
