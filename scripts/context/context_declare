@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# context_declare - tell the context router what it cannot see (context-efficiency plan, WP4).
+# Purpose : an agent that is unsure what rules apply declares a phase, an action class or extra anchors. The hook
+#           reads the declaration at the next event. A declaration only adds; it never removes a rule or a class.
+# Usage   : context_declare [--phase <p>] [--class <action class>] [--add <anchor id>]...   (at least one option)
+# Exit    : 0 written / 2 bad option, unknown class or unknown anchor (nothing written)
+# Side-effects: writes one 0600 file, declaration.json, in the hook state directory (HELIX_CONTEXT_STATE_DIR, else
+#           ~/.local/state/helix-context). The hook consumes and removes it. Never blocked by the hook.
+set -uo pipefail
+H="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; ROOT="$(cd "$H/../.." && pwd)"
+command -v python3 >/dev/null 2>&1 || { echo "context_declare: python3 not found" >&2; exit 2; }
+exec nice -n 15 python3 -I "$H/context_declare.py" --root "$ROOT" "$@"

@@ -540,6 +540,7 @@ scripts/gates/cm_constitution_index_fresh_mutation_test.sh	sh	entry	heavy	bash	-
 scripts/gates/cm_constitution_never_enables_llmctl_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 704ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_context_layers_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_context_router_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_context_delivery_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_continuation_doc_insync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 748ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_continuum_resume_engine_present_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_control_needle_required_mutation_test.sh	sh	entry	heavy	sh	-	auto
@@ -1096,6 +1097,9 @@ tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_router.sh	sh	entry	default	bash	-	auto
 tests/context/test_router_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/hook_cases.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/test_context_hook.sh	sh	entry	default	bash	-	auto
+tests/context/test_context_hook_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_governance_subset_bounded.sh	sh	entry	default	bash	-	auto
 tests/context/test_session_usage.sh	sh	entry	default	bash	-	auto
 tests/context/test_session_usage_mutation.sh	sh	entry	heavy	bash	-	auto

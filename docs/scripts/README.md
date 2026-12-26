@@ -972,6 +972,22 @@ Deterministic task-aware router, run in shadow mode only, with its golden fixtur
 | [cm_context_router](cm_context_router.md) | Gate `CM-CONTEXT-ROUTER-SHADOW`: the router meets its golden fixtures, deterministically. |
 | [cm_context_router_mutation_test](cm_context_router_mutation_test.md) | Paired §1.1 test of the gate. |
 
+### Context delivery hook (WP4)
+
+Delivery hook, ledger and blocking table of the context-efficiency plan; registered nowhere (WP10).
+
+| Script | Purpose |
+| --- | --- |
+| [context_hook](context_hook.md) | Delivery hook (`.py`) and its crash-safe wrapper (`.sh`): rule cards once per agent key, fail-closed blocking of high-risk action classes. |
+| [delivery_log](delivery_log.md) | Hash-chained per-session delivery ledger and the `report` CLI. |
+| [context_declare](context_declare.md) | Declares a phase, class or rule ids for the next hook event. |
+| [context_brief](context_brief.md) | Prints the rule-card block for a subagent brief. |
+| [hook_cases](hook_cases.md) | Behaviour cases of the hook. |
+| [test_context_hook](test_context_hook.md) | Shell entry of the hook suite. |
+| [test_context_hook_mutation](test_context_hook_mutation.md) | 26 paired mutants of the hook, ledger, wrapper and tables. |
+| [cm_context_delivery](cm_context_delivery.md) | Gate `CM-CONTEXT-DELIVERY`. |
+| [cm_context_delivery_mutation_test](cm_context_delivery_mutation_test.md) | Paired §1.1 test of the gate. |
+
 ## Link hygiene
 
 - [cm_tracked_symlink_not_absolute](cm_tracked_symlink_not_absolute.md)

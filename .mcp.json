@@ -22,6 +22,16 @@
       ],
       "env": {},
       "alwaysLoad": false
+    },
+    "helix-constitution": {
+      "description": "Helix Constitution rule loader (WP4 of the context-efficiency plan): load_rule(anchor_id) returns the exact rule body with hash verification, search_constitution, list_anchors, verify_anchor. Read-only; the context hook credits a load_rule result as a full read only when the response holds the whole rule file text.",
+      "type": "stdio",
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PROJECT_DIR:-.}/progressive/mcp_server.py"
+      ],
+      "env": {},
+      "alwaysLoad": false
     }
   }
 }

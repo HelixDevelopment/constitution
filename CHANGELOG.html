@@ -445,6 +445,66 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp4-delivery-hook-per-session-ledger-per-class-blocking-table-gate-cm-context-delivery-not-a-release-roadmap-item-con-pending-ctxopt-wp4-provisional-stacked-on-pr-147-independent-review-owed">Context
+efficiency WP4: delivery hook, per-session ledger, per-class blocking
+table, gate CM-CONTEXT-DELIVERY (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP4; PROVISIONAL, stacked on PR 147, independent
+review owed)</h4>
+<ul>
+<li><strong>New (nothing is registered; no settings file is touched,
+registration is WP10):</strong>
+<code>scripts/context/context_hook.py</code> and its crash-safe wrapper
+<code>context_hook.sh</code> (SessionStart, UserPromptSubmit,
+PreToolUse, PostToolUse, SubagentStart, PostCompact),
+<code>delivery_log.py</code> (append-only hash-chained ledger of ids and
+hashes only, <code>report</code> CLI), <code>context_declare</code>,
+<code>context_brief</code>, <code>settings.fragment.json</code> (all six
+events, the first SessionStart entry equal to the WP7 session-init
+entry, PreToolUse <code>onFailure: block</code>), <code>.mcp.json</code>
+entry for the existing <code>helix-constitution</code> server, and the
+tables <code>config/context/blocking_table.json</code>,
+<code>hook_limits.json</code>, <code>agent_types.json</code>.</li>
+<li><strong>Behaviour:</strong> each rule card is sent once per agent
+key (main conversation, or a child keyed by a hash of its agent id) and
+again after a compaction row; output is capped at 9,000 characters and
+the per-context budgets of <code>budgets.json</code>; L0 at
+SubagentStart is outside the per-context budget. At PreToolUse a
+high-risk action class (recursive-delete, push, merge-main, release,
+credential, governance-edit, component-removal) is refused (exit 2,
+reason on stderr) until its <code>must</code> rules were read in full by
+the calling agent; a card never satisfies the check. A child's full
+credit needs a transcript proof of its compaction count, otherwise the
+action is handed back to the main conversation. A missing session id, an
+unreadable or edited ledger, an unreadable or stale catalog, a class
+with no table row, and a hook crash block high-risk actions only;
+read-only actions and the recovery commands are never blocked. Modes:
+progressive, dual (status only, never blocks), monolith (silent),
+unknown (error notice, runs as progressive).</li>
+<li><strong>Tests (RED recorded first,
+<code>docs/qa/ctx_wp4/</code>):</strong> <code>hook_cases.py</code> 45
+cases (the RED run against a no-op stub hook: 8 passed, 36 failed;
+green: 45 of 45, three byte-identical runs);
+<code>test_context_hook_mutation.sh</code> 26 mutants, 26 killed (one
+mutant considered and documented as equivalent); gate
+<code>scripts/gates/cm_context_delivery.sh</code> (PASS, control
+needles, 3 runs) with <code>cm_context_delivery_mutation_test.sh</code>
+(cases plus wrapper mutants, one documented redundant). Registered in
+<code>config/constitution_rules_sweep.tsv</code> and
+<code>config/full_suite_manifest.tsv</code>. Docs:
+<code>docs/scripts/</code> pages for every new script.</li>
+<li><strong>Honest limits:</strong> no live Claude Code session has run
+this hook; payloads are synthetic from the documented shapes. Read and
+<code>load_rule</code> credit rest on the assumed
+<code>tool_response</code> text shape (no text returned means no credit,
+the safe side); the child compaction proof rests on the assumed
+<code>compact_boundary</code> record form; Read-tool per-line truncation
+is not detected. Not exercised live: <code>updatedInput</code> in auto
+mode, the hook timeout with <code>onFailure: block</code>, a forced
+child compaction with PostCompact. The implementation was written before
+part of the suite; RED was shown against a stub afterwards, not before
+the first line of code.</li>
+</ul>
+<h4
 id="context-efficiency-wp3-shadow-mode-task-aware-router-golden-fixtures-recall-measurement-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp3-provisional-independent-review-owed">Context
 efficiency WP3: shadow-mode task-aware router, golden fixtures, recall
 measurement, gate (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP3;
