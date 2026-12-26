@@ -1097,7 +1097,7 @@ tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_router.sh	sh	entry	default	bash	-	auto
 tests/context/test_router_mutation.sh	sh	entry	heavy	bash	-	auto
-tests/context/hook_cases.py	py	fixture	-	-	-	fixture path (not a test entry point)
+tests/context/hook_cases.py	py	fixture	-	-	-	override: in-process case runner of the delivery hook, run by test_context_hook.sh and the gate; not a test entry point
 tests/context/test_context_hook.sh	sh	entry	default	bash	-	auto
 tests/context/test_context_hook_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_governance_subset_bounded.sh	sh	entry	default	bash	-	auto
