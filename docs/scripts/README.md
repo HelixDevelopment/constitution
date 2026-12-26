@@ -943,6 +943,10 @@ the carriers (with a stated token estimate), the frozen probe corpus and the BEF
 | [session_usage](session_usage.md) | The measurement harness: `usage`, `footprint`, `corpus` and `compare` subcommands; token counts of files are an estimate (bytes/4), usage counts are exact API fields. |
 | [test_session_usage](test_session_usage.md) | The suite for `session_usage.py`, written before the tool; 114 cases. |
 | [test_session_usage_mutation](test_session_usage_mutation.md) | Paired mutants of `session_usage.py`; each must make the suite fail. |
+| [operator_trims](operator_trims.md) | WP11 operator-configuration trims: `plan` (read-only measurement), `apply` (verified timestamped backup, then guarded write) and `undo` for the user-scope `CLAUDE.md` anchor list and plugin enablement; hook texts are reported only. |
+| [operator_trims_py](operator_trims_py.md) | The engine behind `operator_trims.sh`. |
+| [test_operator_trims](test_operator_trims.md) | The suite for `operator_trims.sh`, written before the tool; fixture HOMEs only. |
+| [test_operator_trims_mutation](test_operator_trims_mutation.md) | Paired mutants of `operator_trims.py`; each must make the suite fail. |
 
 ## Context-efficiency delivery layers (WP1, WP2)
 
