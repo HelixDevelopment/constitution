@@ -1,0 +1,130 @@
+{
+ "blind": [],
+ "carriers": [
+  {
+   "as_shipped": {
+    "bytes": 746803,
+    "est_tokens": 186701,
+    "sha256": "c716b220ed1ac5f82d01485d0955ecf0551cd4b0be4ac109590ce07f9e16e8de",
+    "status": "present"
+   },
+   "declared_form": "full",
+   "full_text": {
+    "bytes": 746803,
+    "est_tokens": 186701,
+    "sha256": "c716b220ed1ac5f82d01485d0955ecf0551cd4b0be4ac109590ce07f9e16e8de",
+    "status": "present"
+   },
+   "name": "CLAUDE.md"
+  },
+  {
+   "as_shipped": {
+    "bytes": 809130,
+    "est_tokens": 202283,
+    "sha256": "27d7bb67124f7172ebf57a94338bbd6195f4ed034f172ad4569ef2d94022540e",
+    "status": "present"
+   },
+   "declared_form": "full",
+   "full_text": {
+    "bytes": 809130,
+    "est_tokens": 202283,
+    "sha256": "27d7bb67124f7172ebf57a94338bbd6195f4ed034f172ad4569ef2d94022540e",
+    "status": "present"
+   },
+   "name": "AGENTS.md"
+  },
+  {
+   "as_shipped": {
+    "bytes": 746264,
+    "est_tokens": 186566,
+    "sha256": "d81e1956f9fa0e1b9e3c78ec16d67b8844c653b52609b8695295071b74635d77",
+    "status": "present"
+   },
+   "declared_form": "full",
+   "full_text": {
+    "bytes": 746264,
+    "est_tokens": 186566,
+    "sha256": "d81e1956f9fa0e1b9e3c78ec16d67b8844c653b52609b8695295071b74635d77",
+    "status": "present"
+   },
+   "name": "GEMINI.md"
+  },
+  {
+   "as_shipped": {
+    "bytes": 739353,
+    "est_tokens": 184839,
+    "sha256": "a36ddbe5f51bd56dc6e1e7d30556a7f33f76e06548da6e6297a092fb398d36f8",
+    "status": "present"
+   },
+   "declared_form": "full",
+   "full_text": {
+    "bytes": 739353,
+    "est_tokens": 184839,
+    "sha256": "a36ddbe5f51bd56dc6e1e7d30556a7f33f76e06548da6e6297a092fb398d36f8",
+    "status": "present"
+   },
+   "name": "QWEN.md"
+  }
+ ],
+ "controls": {
+  "negative": {
+   "expect_status": "absent",
+   "ok": true
+  },
+  "positive": {
+   "expect_bytes": 4000,
+   "expect_est_tokens": 1000,
+   "ok": true
+  }
+ },
+ "fail": [],
+ "forms": {
+  "cards": {
+   "bytes": 162795,
+   "est_tokens": 40699
+  },
+  "core": {
+   "bytes": 10960,
+   "est_tokens": 2740
+  }
+ },
+ "layers": {
+  "l0": {
+   "bytes": 5913,
+   "est_tokens": 1479,
+   "sha256": "5d2ef60705f2c9613c3f2de736158e7fd1ffd236fd072761123d51a1a3129e74",
+   "status": "present"
+  },
+  "l1": {
+   "bytes": 5047,
+   "est_tokens": 1262,
+   "sha256": "04e0ba1a56df6e6af5974aeb89904e9eb09bdc0641176672bdbb85d38ccb073d",
+   "status": "present"
+  },
+  "l2": {
+   "bytes": 151835,
+   "est_tokens": 37959,
+   "sha256": "09b7ee657f247ba708b333cd03c86721bbbc1d0aabf6097ae3efb750f4e1411d",
+   "status": "present"
+  }
+ },
+ "limits": {
+  "_note": "Derived by scripts/context/build_layers.py --write; do not edit. cards_form_limit_bytes = measured + 10%, never above the hard ceiling (plan section 2.6).",
+  "card_long_max_bytes": 2000,
+  "card_normal_max_bytes": 600,
+  "card_target_bytes": 350,
+  "cards_bytes": 151835,
+  "cards_form_hard_ceiling_bytes": 210000,
+  "cards_form_limit_bytes": 179329,
+  "core_form_bytes": 10960,
+  "core_form_limit_bytes": 12288,
+  "l0_budget_bytes": 6144,
+  "l0_bytes": 5913,
+  "l1_bytes": 5047,
+  "l1_max_bytes": 6144,
+  "measured_cards_form_bytes": 163026
+ },
+ "schema": "helix.context.footprint/1",
+ "token_proxy": "ceil(bytes/4); not a tokenizer count",
+ "verdict": "PASS"
+}

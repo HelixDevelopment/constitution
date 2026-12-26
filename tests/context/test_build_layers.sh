@@ -20,7 +20,14 @@ PASS=0; FAIL=0
 ok(){ printf '  PASS  %s\n' "$1"; PASS=$((PASS+1)); }
 no(){ printf '  FAIL  %s\n' "$1"; FAIL=$((FAIL+1)); }
 chk(){ if [ "$1" = "$2" ]; then ok "$3 (got $1)"; else no "$3 (expected $2, got $1)"; fi; }
-bl(){ nice -n 15 python3 -I "$BUILD" "$@"; }
+# WP2: every build also reads config/context/core_anchors.json. A fixture canon (--source) has no real core
+# anchors, so the wrapper puts a minimal fixture core file (one anchor every fixture canon holds) into a
+# scratch --config directory that has none; builds on the real canon use the real data untouched.
+FIXCORE='{"title":"# T","intro":"fixture","status_check":["HELIX-CTX ACTIVE"],"rules":[{"anchor":"§11.4.1","label":"fixture"}],"pointers":["x"]}'
+bl(){ local a c="" f=0 w=0
+  for a in "$@"; do [ "$f" = 1 ] && c="$a" && f=0; [ "$a" = --config ] && f=1; [ "$a" = --write ] && w=1; [ "$a" = --source ] && fx=1; done
+  if [ "${fx:-0}" = 1 ] && [ "$w" = 1 ] && [ -n "$c" ] && [ ! -e "$c/core_anchors.json" ]; then mkdir -p "$c"; printf '%s\n' "$FIXCORE" > "$c/core_anchors.json"; fi
+  fx=0; nice -n 15 python3 -I "$BUILD" "$@"; }
 SRC="$ROOT/Constitution.md"; PROG="$ROOT/progressive"; CFG="$ROOT/config/context"
 fresh(){ # name -> a scratch out dir holding a full copy of the committed layers
   mkdir -p "$T/$1"; cp -r "$PROG/." "$T/$1/"; }
