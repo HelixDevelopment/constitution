@@ -8,8 +8,10 @@
 #           has exactly one row in config/context/carrier_script_classes.tsv, with a class from a closed set, a target, a
 #           WP5b verdict derived from them, and an evidence line that really names a carrier. UNCLASSIFIED
 #           is a FAIL. The rows that say `adapt` are the scripts WP5b must change before a root carrier
-#           body can be a pointer (--list-adapt prints them).
-# Usage   : bash scripts/gates/cm_carrier_script_classes.sh [--root DIR] [--tsv FILE] [--list-adapt]
+#           body can be a pointer (--list-adapt prints them). The census is whole-tree for code kinds
+#           (any directory except submodules/); the reviewed adapt set is pinned in
+#           config/context/carrier_adapt_pinned.txt, so relabelling a pinned row fixture/none FAILs.
+# Usage   : bash scripts/gates/cm_carrier_script_classes.sh [--root DIR] [--tsv FILE] [--pinned FILE] [--list-adapt]
 # Inputs  : <root>/config/context/carrier_script_classes.tsv, the tracked files under the six census
 #           directories of <root>.
 # Outputs : one FAIL line per defect, then a verdict line. --list-adapt: the adapt rows, TAB-separated.
@@ -29,20 +31,23 @@
 set -uo pipefail
 GATE="CM-CARRIER-SCRIPT-CLASSES"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"; TSV=""; LIST=0
+ROOT="$(cd "$HERE/../.." && pwd)"; TSV=""; PIN=""; LIST=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --root) [ $# -ge 2 ] || { echo "usage: --root DIR" >&2; exit 64; }; ROOT="$2"; shift 2 ;;
     --tsv) [ $# -ge 2 ] || { echo "usage: --tsv FILE" >&2; exit 64; }; TSV="$2"; shift 2 ;;
+    --pinned) [ $# -ge 2 ] || { echo "usage: --pinned FILE" >&2; exit 64; }; PIN="$2"; shift 2 ;;
     --list-adapt) LIST=1; shift ;;
     -h|--help) sed -n 2,30p "$0"; exit 0 ;;
-    *) echo "usage: $0 [--root DIR] [--tsv FILE] [--list-adapt]" >&2; exit 64 ;;
+    *) echo "usage: $0 [--root DIR] [--tsv FILE] [--pinned FILE] [--list-adapt]" >&2; exit 64 ;;
   esac
 done
 [ -n "$TSV" ] || TSV="$ROOT/config/context/carrier_script_classes.tsv"
+[ -n "$PIN" ] || PIN="$ROOT/config/context/carrier_adapt_pinned.txt"
 blind() { echo "$GATE: BLIND -- $*" >&2; exit 2; }
 [ -d "$ROOT" ] || blind "root $ROOT is not a directory"
 [ -r "$TSV" ] || blind "data file $TSV is absent or unreadable (an absent classification is not 'nothing to check')"
+[ -r "$PIN" ] || blind "pinned adapt list $PIN is absent or unreadable"
 git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || blind "$ROOT is not a git work tree (the census is git ls-files)"
 
 NAMES='(CLAUDE|AGENTS|GEMINI|QWEN)\.md'
@@ -61,12 +66,13 @@ trap 'rm -rf "${TMP:?}"' EXIT
 # (C) every code-kind file that names two carriers by bare name. Disclosed exclusions: submodules/ (third-party
 # or separately governed trees), non-code kinds outside the six directories (prose, evidence logs, data), code
 # without a CODEX extension outside the six directories, and carriers named by a dynamically built string.
-set -f; CODEPS=""; for e in $CODEX; do CODEPS="$CODEPS ':(glob)**/$e' '$e'"; done; set +f
+CODEPS=()
+set -f; for e in $CODEX; do CODEPS+=(":(glob)**/$e" "$e"); done; set +f
 {
   # shellcheck disable=SC2086
   git -C "$ROOT" grep -lIE -e "$EVID" -- $DIRS ':(exclude)submodules' 2>/dev/null
-  eval "git -C \"\$ROOT\" grep -lIE -e \"\$EVID\" -- $CODEPS ':(exclude)submodules' 2>/dev/null"
-  eval "git -C \"\$ROOT\" grep -lIE -e \"\$PAIR\" -- $CODEPS ':(exclude)submodules' 2>/dev/null"
+  git -C "$ROOT" grep -lIE -e "$EVID" -- "${CODEPS[@]}" ':(exclude)submodules' 2>/dev/null
+  git -C "$ROOT" grep -lIE -e "$PAIR" -- "${CODEPS[@]}" ':(exclude)submodules' 2>/dev/null
 } | LC_ALL=C sort -u > "$TMP/census0"
 while IFS= read -r f; do [ -f "$ROOT/$f" ] && printf '%s\n' "$f"; done < "$TMP/census0" > "$TMP/census"
 # Control needles (§11.4.273): the census must find files known to read a carrier, and not a fabricated path.
@@ -96,7 +102,8 @@ SH_USE='(^|[;&[:space:](])(\.|source)[[:space:]]+[^#]*carrier_body\.sh|(^|[;&|(`
 PY_USE='(join|subprocess|check_output|run|Popen|bash|source)[^#]*carrier_body\.sh'
 uses_carrier_body() {
   # no `grep -v | grep -q` pipe: under pipefail the early exit of grep -q (SIGPIPE) turns a hit into a miss on big files
-  grep -vE '^[[:space:]]*(#|//)' "$1" > "$TMP/code_lines" 2>/dev/null
+  # whole-line comments and trailing " # ..." comments are dropped before the test
+  grep -vE '^[[:space:]]*(#|//)' "$1" 2>/dev/null | sed -E 's/[[:space:]]+#.*$//' > "$TMP/code_lines"
   grep -qE -e "$SH_USE" -e "$PY_USE" "$TMP/code_lines"
 }
 # Reads of a carrier by tools other than cp/cat: grep, head, awk, sed, wc and friends.
@@ -139,6 +146,18 @@ while IFS=$'\t' read -r path cls tgt wp line reason extra; do
     [ -z "$bad" ] || fail "$path: row says target $tgt but a code line reads a real root carrier: $(printf '%s' "$bad" | cut -c1-100)"
   fi
 done < "$TMP/rows"
+
+# Pinned reviewed adapt set (R2-2): a canonical-root reader/writer/generator is part of the reviewed set only when
+# listed in the pinned file; a pinned path must keep a canonical-root row labelled adapt or adapted-wp5a, so
+# relabelling it as fixture/none, or dropping its row, needs an explicit change of the pinned file.
+grep -vE '^[[:space:]]*(#|$)' "$PIN" | LC_ALL=C sort -u > "$TMP/pinned"
+while IFS= read -r p; do
+  awk -F'\t' -v p="$p" '$1==p && $3=="canonical-root" && ($4=="adapt"||$4=="adapted-wp5a") {f=1} END{exit f?0:1}' "$TMP/rows" \
+    || fail "$p: pinned as a reviewed adapt row but its row is missing or no longer canonical-root adapt/adapted-wp5a"
+done < "$TMP/pinned"
+awk -F'\t' '$4=="adapt"{print $1}' "$TMP/rows" | LC_ALL=C sort -u > "$TMP/adaptrows"
+unpinned="$(LC_ALL=C comm -13 "$TMP/pinned" "$TMP/adaptrows")"
+[ -z "$unpinned" ] || { printf '%s\n' "$unpinned" > "$TMP/l"; while IFS= read -r p; do fail "$p: an adapt row that is not in the pinned reviewed set"; done < "$TMP/l"; }
 
 if [ "$LIST" = 1 ]; then
   if [ "$FAILS" -gt 0 ]; then echo "FAIL $GATE: $FAILS defect(s); the adapt list is not trustworthy" >&2; exit 1; fi

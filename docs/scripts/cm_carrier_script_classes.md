@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 3 |
+| Revision | 4 |
 | Created | 2026-12-25 |
-| Last modified | 2026-12-25T21:41:55Z |
+| Last modified | 2026-12-26T00:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -45,10 +45,12 @@ bash scripts/gates/cm_carrier_script_classes.sh --root /path/to/tree --tsv /path
 
 **Thin-vs-full runs** (scratch copy, four carriers cut to 30 lines plus a pointer; `docs/qa/ctx_wp5b_f7/thin_carrier_red_runs.tsv` round 1, `..._round2.tsv` round 2) are the check that really shows a dependency. Round 2: 54 test-fixture or none scripts, one at a time with a 60 or 90 s cap per state: 21 no change, 1 RED (`tests/context/test_session_usage.sh`, re-classed `adapt`), 15 INVALID (they fail in the full scratch state too, so no verdict), 17 UNVERIFIED (a state hit the cap; their rows say so in the reason). The INVALID and UNVERIFIED scripts (32; a few are `adapt` rows already) stay as classified only because nothing shows otherwise; they are not proven independent of the root carriers.
 
+Pinned adapt set (round 3): `config/context/carrier_adapt_pinned.txt` lists the 47 reviewed adapt rows. A pinned path must keep a canonical-root row labelled `adapt` or `adapted-wp5a`; an `adapt` row that is not pinned FAILs; `--pinned FILE` overrides the path; an absent file is BLIND. The relabel check is lexical: it catches the variable names REAL, REPO, SRC and CONST read through a reading tool or a redirect, nothing more, which is why the pinned set exists. Rows that say CLONES THE REAL REPOSITORY are tests that clone this repository (their upstream content holds the real root carriers) and are not independent of it.
+
 ## Related scripts
 
 `scripts/gates/cm_carrier_script_classes_mutation_test.sh`, `scripts/gates/lib/carrier_body.sh`, `scripts/gates/cm_thin_carrier_delivery.sh`.
 
 ## Last verified
 
-2026-12-25T21:41:55Z: gate PASS on the real tree (324 files, 47 `adapt` rows), mutation test 33 of 33 cases; eight gate mutants (floor cut to `cp`, writer or generator not deriving `adapt`, each of the two needles removed, bare-word `carrier_body` accepted, relabel check removed, `--list-adapt` exiting 0 on a defective table, census restricted to the six directories) are each killed (evidence under `docs/qa/ctx_wp5b_f7/`).
+2026-12-26: gate PASS on the real tree (324 files, 47 `adapt` rows, all pinned in `config/context/carrier_adapt_pinned.txt`; no `eval`), mutation test 46 of 46 cases (M31 to M43 added: pinned set, trailing comment, survivors R1, R2, R4 to R7 of review round 2, each killed); eight gate mutants (floor cut to `cp`, writer or generator not deriving `adapt`, each of the two needles removed, bare-word `carrier_body` accepted, relabel check removed, `--list-adapt` exiting 0 on a defective table, census restricted to the six directories) are each killed (evidence under `docs/qa/ctx_wp5b_f7/`).

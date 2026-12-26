@@ -31,4 +31,17 @@ ok   M28 a code file outside the six directories that names a carrier has no row
 ok   M29 a bare-name carrier list outside the six directories has no row (rc=1)
 ok   M30 --list-adapt on a defective table: rc 1, nothing on stdout, FAIL on stderr
 ok   G3 --list-adapt on a good table lists adapt rows only (rc 0)
-cases passed: 33, failed: 0
+ok   M31 a pinned adapt row relabelled fixture/none (rc=1)
+ok   M32 an adapt row that is not pinned (rc=1)
+ok   M33 pinned list absent is BLIND (rc=2)
+ok   G4 a pinned row kept adapt passes (rc=0)
+ok   M35 carrier_body in a trailing comment is not adapted (rc=1)
+ok   M36 (R1) carrier_body call only in a whole-line comment is not adapted (rc=1)
+ok   M37 (R2) a SRC-named real root read relabelled test-fixture (rc=1)
+ok   M38 (R2) a CONST-named real root read relabelled test-fixture (rc=1)
+ok   M39 (R4) only-names-path .py that read_text()s a carrier (rc=1)
+ok   M40 (R4) only-names-path .py that open()s a carrier (rc=1)
+ok   M41 (R5) only-names-path file that redirects a carrier into a loop (rc=1)
+ok   M42 (R6) real root carrier read by redirect, relabelled test-fixture (rc=1)
+ok   M43 (R7) a .py real reader relabelled test-fixture (rc=1)
+cases passed: 46, failed: 0

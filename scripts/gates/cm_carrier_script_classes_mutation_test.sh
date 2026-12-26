@@ -4,7 +4,7 @@
 # Purpose : the §1.1 paired mutation test for scripts/gates/cm_carrier_script_classes.sh. It builds a small
 #           git work tree whose scripts name a carrier, runs the gate on a correct classification
 #           (golden-good, must PASS), on a correct one that holds a carrier-naming decoy
-#           (golden-FALSE, must PASS), and on thirty mutations (each must FAIL or go BLIND as stated).
+#           (golden-FALSE, must PASS), and on forty-three mutations (each must FAIL or go BLIND as stated), including the pinned reviewed adapt set and the survivors of review round 2.
 #           The census covers scripts tests skills plugins .pi templates and files that reach a carrier
 #           only through a carrier list (carrier_forms, anchor_block_carriers, ...); docs/ is outside it.
 # Usage   : bash scripts/gates/cm_carrier_script_classes_mutation_test.sh
@@ -55,6 +55,7 @@ build() {
     printf 'scripts/cfgonly.sh\treads-carrier-text\tcanonical-root\tadapt\t3\treads through the registry\n'
     printf 'skills/s/SKILL.md\tonly-names-path\tnone\tnone\t1\tprose\n'
   } >> "$d/config/context/carrier_script_classes.tsv"
+  printf '# reviewed adapt set\nscripts/reader.sh\nscripts/writer.sh\nscripts/gen.sh\nscripts/cfgonly.sh\n' > "$d/config/context/carrier_adapt_pinned.txt"
   git -C "$d" add -A >/dev/null 2>&1; git -C "$d" -c user.email=t@t -c user.name=t commit -qm x >/dev/null 2>&1
 }
 run() { bash "$G" --root "$1" 2>&1; }
@@ -117,6 +118,25 @@ if [ "$r30" = 1 ] && [ -z "$o30" ] && printf '%s' "$e30" | grep -q '^FAIL'; then
 # golden-FALSE for F5: a good table lists the adapt rows and exits 0
 o31="$(bash "$G" --root "$W/g" --list-adapt 2>&1)"; r31=$?
 if [ "$r31" = 0 ] && printf '%s' "$o31" | grep -q '^scripts/reader.sh' && ! printf '%s' "$o31" | grep -q 'scripts/namer.sh'; then ok "G3 --list-adapt on a good table lists adapt rows only (rc 0)"; else bad "G3: rc=$r31 out=$o31"; fi
+
+# --- round 3 (review of PR 144, R2-2, R2-3, R2-4) ---------------------------------------------------------
+# R2-2: the reviewed adapt set is pinned; relabelling a pinned row, adding an unpinned adapt row, or losing the file is caught
+build "$W/m31"; sed -i 's#^scripts/reader.sh.*#scripts/reader.sh\ttest-fixture\tfixture\tnone\t3\trelabelled#' "$(T "$W/m31")"; commit "$W/m31"; chk "M31 a pinned adapt row relabelled fixture/none" 1 "$W/m31" "pinned as a reviewed adapt row"
+build "$W/m32"; sed -i '/^scripts\/writer.sh/d' "$W/m32/config/context/carrier_adapt_pinned.txt"; commit "$W/m32"; chk "M32 an adapt row that is not pinned" 1 "$W/m32" "not in the pinned reviewed set"
+build "$W/m33"; rm "$W/m33/config/context/carrier_adapt_pinned.txt"; commit "$W/m33"; chk "M33 pinned list absent is BLIND" 2 "$W/m33" "BLIND"
+build "$W/m34"; sed -i '/^scripts\/gen.sh/d' "$(T "$W/m34")"; printf 'scripts/gen.sh\tgenerator\tcanonical-root\tadapt\t3\tcreates QWEN.md\n' >> "$(T "$W/m34")"; sed -i '/^scripts\/gen.sh/d' "$W/m34/config/context/carrier_adapt_pinned.txt"; printf 'scripts/gen.sh\n' >> "$W/m34/config/context/carrier_adapt_pinned.txt"; commit "$W/m34"; chk "G4 a pinned row kept adapt passes" 0 "$W/m34" "PASS"
+# R2-4: a trailing comment is not use of carrier_body
+build "$W/m35"; printf '#!/bin/sh\ntrue # carrier_body "$x"\ncat CLAUDE.md\n' > "$W/m35/scripts/reader.sh"; sed -i 's#^scripts/reader.sh.*#scripts/reader.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t3\tclaims the helper#' "$(T "$W/m35")"; commit "$W/m35"; chk "M35 carrier_body in a trailing comment is not adapted" 1 "$W/m35" "give 'adapt'"
+# R2-3 survivors R1..R7 adopted as cases (the strings are assembled so this file holds no real-root carrier read)
+build "$W/m36"; printf '#!/bin/sh\n# carrier_body "$x"\ncat CLAUDE.md\n' > "$W/m36/scripts/reader.sh"; sed -i 's#^scripts/reader.sh.*#scripts/reader.sh\treads-carrier-text\tcanonical-root\tadapted-wp5a\t3\tclaims the helper#' "$(T "$W/m36")"; commit "$W/m36"; chk "M36 (R1) carrier_body call only in a whole-line comment is not adapted" 1 "$W/m36" "give 'adapt'"
+RV3=SR""C_ROOT; RV4=CON""ST_DIR
+build "$W/m37"; printf '#!/bin/sh\n# x\ncp "$%s/CLAUDE.md" "$T/"\n' "$RV3" > "$W/m37/tests/fixt.sh"; commit "$W/m37"; chk "M37 (R2) a SRC-named real root read relabelled test-fixture" 1 "$W/m37" "reads a real root carrier"
+build "$W/m38"; printf '#!/bin/sh\n# x\ncp "$%s/AGENTS.md" "$T/"\n' "$RV4" > "$W/m38/tests/fixt.sh"; commit "$W/m38"; chk "M38 (R2) a CONST-named real root read relabelled test-fixture" 1 "$W/m38" "reads a real root carrier"
+build "$W/m39"; printf 'import pathlib\n# x\nprint(pathlib.Path("CLAUDE.md").read_text())\n' > "$W/m39/scripts/namer.py"; printf 'scripts/namer.py\tonly-names-path\tnone\tnone\t3\tlooks harmless\n' >> "$(T "$W/m39")"; commit "$W/m39"; chk "M39 (R4) only-names-path .py that read_text()s a carrier" 1 "$W/m39" "reads a carrier"
+build "$W/m40"; printf 'x = open("AGENTS.md")\n' > "$W/m40/scripts/namer.py"; printf 'scripts/namer.py\tonly-names-path\tnone\tnone\t1\tlooks harmless\n' >> "$(T "$W/m40")"; commit "$W/m40"; chk "M40 (R4) only-names-path .py that open()s a carrier" 1 "$W/m40" "reads a carrier"
+build "$W/m41"; printf '#!/bin/sh\n# x\nwhile read l; do :; done < CLAUDE.md\n' > "$W/m41/scripts/namer.sh"; sed -i 's#^scripts/namer.sh.*#scripts/namer.sh\tonly-names-path\tnone\tnone\t3\tlooks harmless#' "$(T "$W/m41")"; commit "$W/m41"; chk "M41 (R5) only-names-path file that redirects a carrier into a loop" 1 "$W/m41" "reads a carrier"
+build "$W/m42"; printf '#!/bin/sh\n# x\nwhile read l; do :; done < "$%s/CLAUDE.md"\n' "$RV2" > "$W/m42/tests/fixt.sh"; commit "$W/m42"; chk "M42 (R6) real root carrier read by redirect, relabelled test-fixture" 1 "$W/m42" "reads a real root carrier"
+build "$W/m43"; mkdir -p "$W/m43/tests"; printf 'import os\nos.system("cp $%s/CLAUDE.md /tmp/y")\n' "$RV2" > "$W/m43/tests/x.py"; printf 'tests/x.py\ttest-fixture\tfixture\tnone\t2\trelabelled\n' >> "$(T "$W/m43")"; commit "$W/m43"; chk "M43 (R7) a .py real reader relabelled test-fixture" 1 "$W/m43" "reads a real root carrier"
 # a docs/ file is outside the census: build() already holds docs/note.md without a row and G1 passes (golden-FALSE).
 echo "cases passed: $PASS, failed: $FAILN"
 [ "$FAILN" -eq 0 ]
