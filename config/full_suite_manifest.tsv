@@ -519,6 +519,7 @@ scripts/gates/cm_build_on_source_proven_not_test_side_mutation_test.sh	sh	entry	
 scripts/gates/cm_canonical_mirror_body_lockstep_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 4.5s (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_canonical_root_clarity_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_capability_matrix_present_and_in_sync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 874ms (2026-12-05, one direct run, rc 0)
+scripts/gates/cm_carrier_script_classes_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_chain_entry_union_rule_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_chain_integrity_detects_alteration_mutation_test.sh	sh	entry	heavy	sh	-	auto
 scripts/gates/cm_claim_reality_ledger_complete_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 620ms (2026-12-05, one direct run, rc 0)
