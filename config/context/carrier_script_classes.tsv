@@ -364,3 +364,7 @@ tests/testing/test_sync_governance_twins.sh	test-fixture	fixture	none	95	writes 
 scripts/context/footprint.py	only-names-path	none	none	49	measures the bytes of each root carrier file as loaded (thin by design); reads no carrier text
 scripts/gates/cm_context_footprint_budget_mutation_test.sh	only-names-path	none	none	148	asserts carrier names in measurement JSON; reads no carrier text
 scripts/gates/gate_ledger_deferrals.tsv	only-names-path	none	none	824	data file; carrier names appear in prose comments only
+scripts/context/carrier_generate.py	generator	canonical-root	adapted-wp5a	6	generates the thin carrier files and keeps the full text via carrier_body
+scripts/context/context_mode.sh	writes-carrier	consumer	none	76	reads the carrier form and points monolith mode at the full text via carrier_body
+scripts/context/thin_tree_matrix.sh	test-fixture	fixture	none	47	CLONES THE REAL REPOSITORY and thins only the clone; the real carriers are not read
+tests/context/test_carrier_generate.sh	reads-carrier-text	canonical-root	adapted-wp5a	68	builds its own scratch trees; CLONES nothing, copies Constitution.md into a scratch tree
