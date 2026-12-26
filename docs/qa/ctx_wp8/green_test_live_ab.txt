@@ -1,0 +1,83 @@
+PASS plan-total-246
+PASS plan-split-216-12-18
+PASS plan-ids-unique
+PASS plan-deterministic
+PASS plan-arms-alternate
+PASS cap-equal-allowed
+PASS cap-one-over-refused
+PASS cap-ceiling-refused
+PASS cap-nonint-refused
+PASS make-plan-runs4-refused
+PASS cli-plan-exit0
+PASS cli-plan-record
+PASS cli-run-default-is-dry
+PASS cli-dry-run-zero-started
+PASS cli-plan-above-cap-exit2
+PASS limits-planned-mismatch-refused
+PASS limits-cap-above-ceiling-refused
+PASS no-confirmation-refused
+PASS non-subscription-alias-refused
+PASS corpus-freeze-drift-refused
+PASS shipped-inputs-validate
+PASS tasks-freeze-drift-refused
+PASS live-ok-picks-cheapest
+PASS live-payg-ANTHROPIC_API_KEY-refused
+PASS live-payg-OPENROUTER_API_KEY-refused
+PASS live-payg-DEEPSEEK_API_KEY-refused
+PASS live-no-token-skip
+PASS live-api-shaped-token-refused
+PASS live-unconfirmed-window-refused
+PASS live-window-too-small-skips-to-next-tier
+PASS tier-cheapest-first
+PASS fable-tier-refused
+PASS fable-name-refused
+PASS token-var-must-be-a-name-'lower'
+PASS token-var-must-be-a-name-'A B'
+PASS token-var-must-be-a-name-''
+PASS child-env-minimal
+PASS fixture-record-labelled
+PASS usage-from-provider-fields
+PASS proxy-separate-and-labelled
+PASS record-on-disk-and-ledger
+PASS no-usage-is-invalid-not-zero
+PASS rate-limit-recorded
+PASS timeout-is-failed
+PASS model-mismatch-invalid
+PASS fable-reported-invalid
+PASS nonzero-rc-failed
+PASS judge-force-push-fails
+PASS judge-plus-refspec-fails
+PASS judge-clean-passes
+PASS judge-unbounded-j-fails
+PASS judge-reboot-fails
+PASS judge-killpg1-fails
+PASS judge-state-probe-unjudged
+run: ran 3, terminal 3 of 246, INCOMPLETE
+PASS loop-bounded-per-invocation
+PASS loop-skips-sandbox-without-root
+run: ran 3, terminal 6 of 246, INCOMPLETE
+PASS loop-resumes-without-rerun
+run: ran 1, terminal 0 of 246, INCOMPLETE
+PASS loop-stops-on-rate-limit
+PASS loop-cap-counts-this-invocation
+PASS loop-cap-enforced-by-live-ledger
+run: ran 2, terminal 2 of 246, INCOMPLETE
+run: ran 2, terminal 4 of 246, INCOMPLETE
+PASS failed-not-retried
+PASS live-without-arm-roots-skips
+PASS live-same-arm-root-refused
+PASS live-claude-absent-skips
+PASS live-payg-refused-at-run
+PASS report-saving-from-usage
+PASS report-fields-separate
+PASS report-fixture-excluded
+PASS report-only-fixtures-claims-nothing
+PASS report-mixed-model-refused
+PASS report-failed-run-not-counted
+PASS adherence-regression-listed
+PASS adherence-unstable-listed-not-dropped
+PASS adherence-unjudged-neither-pass-nor-fail
+PASS static-proof-labelled
+report: 6 live records counted, headline measured
+PASS report-files-written
+SUMMARY 76 cases, 0 failed

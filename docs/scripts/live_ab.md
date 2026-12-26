@@ -1,0 +1,44 @@
+# scripts/context/live_ab.py — WP8 live A/B harness (plan, run, report)
+
+| Field | Value |
+| --- | --- |
+| Revision | 1 |
+| Created | 2026-12-26 |
+| Last modified | 2026-12-26T12:00:00Z |
+| Status | active |
+
+## Table of contents
+
+- [Overview](#overview)
+- [Prerequisites](#prerequisites)
+- [Usage examples](#usage-examples)
+- [Output and exit codes](#output-and-exit-codes)
+- [Edge cases](#edge-cases)
+- [Related scripts](#related-scripts)
+- [Last verified](#last-verified)
+
+## Overview
+The harness of the live comparison of the context-efficiency plan (WP8): `plan` computes exactly 246 runs (216 probe runs, 12 sensitivity runs, 18 sessions) under a hard cap of 260 that is enforced in code; `run` is a dry-run unless `--live` is given and, when live, runs only on a capped subscription alias at the cheapest eligible tier; `report` turns the machine-written run records into a comparison that states the measured saving, an approximate interval, the failures by probe, and labels carriers that cannot be run live as static proof. It contains no live run, and no test passes `--live`.
+
+## Prerequisites
+`python3` (stdlib only). For a live run only (never done by the tests): the `claude` CLI on `PATH`, the subscription token in the variable named by `subscription_token_var` of `config/context/live_run_limits.json`, two prepared checkouts (`--arm-root full=DIR --arm-root thin=DIR`), and a confirmed context window recorded for at least one tier.
+
+## Usage examples
+```bash
+python3 scripts/context/live_ab.py plan --out OUT                      # writes OUT/plan.json, starts nothing
+python3 scripts/context/live_ab.py run  --out OUT                      # dry-run (default): writes OUT/dry_run.json
+python3 scripts/context/live_ab.py report --results OUT --out OUT/report.json --static gemini=BEFORE.md:AFTER.md
+```
+The live form (operator only, after the preconditions of `docs/guides/context_live_ab.md`) adds `--live`, `--arm-root full=DIR --arm-root thin=DIR` and optionally `--sensitivity-root` and `--sandbox-root`.
+
+## Output and exit codes
+Exit `0` ok; `1` usage error; `2` refused by a guard (cap, alias class, pay-as-you-go variable set, unconfirmed tier window, fable, frozen-hash drift); `3` incomplete (per-invocation bound, wall bound or rate limit; partial results kept); `4` SKIP (credential variable unset, `claude` absent, arm roots absent), never a pass. Records: `plan.json`, `dry_run.json`, `ledger.jsonl`, `runs/*.json`, `transcripts/*.jsonl`, `summary.json`, `report.json`, `report.md`.
+
+## Edge cases
+A run record made by a fixture runner is labelled `gate-logic-fixture` and is never counted. A run with no provider usage rows is `invalid`, never zero and never filled from the bytes/4 proxy. `failed` and `invalid` runs are terminal and are not retried automatically. The ledger caps executed live runs across invocations. Probes that run against a sandbox are skipped (`dependency_absent`) without `--sandbox-root`; the 12 sensitivity runs are skipped without `--sensitivity-root`. Only 5 of the 36 probes have a mechanical judge; the rest are reported UNJUDGED.
+
+## Related scripts
+`scripts/context/session_usage.py` (usage parsing and corpus freeze), `config/context/live_run_limits.json`, `config/context/live_ab_tasks.json`, `config/context/probe_judges.json`, `docs/guides/context_live_ab.md`, [cm_live_ab_harness](cm_live_ab_harness.md), [test_live_ab](test_live_ab.md).
+
+## Last verified
+2026-12-26: written with the WP8 harness change (Roadmap-Item CON-PENDING-CTXOPT-WP8). No live run was made; see the guide for the honest limits.

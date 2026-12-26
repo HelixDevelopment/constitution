@@ -1,0 +1,23 @@
+ok   untouched tree -> PASS                         rc=0 | VERDICT	PASS
+ok   hard_cap 261 -> FAIL                           rc=1 | VERDICT	FAIL
+ok   planned_runs 245 -> FAIL                       rc=1 | VERDICT	FAIL
+ok   fable tier listed -> FAIL                      rc=1 | VERDICT	FAIL
+ok   alias class payg -> FAIL                       rc=1 | VERDICT	FAIL
+ok   api-key credential variable -> FAIL            rc=1 | VERDICT	FAIL
+ok   engine code ceiling removed -> FAIL            rc=1 | VERDICT	FAIL
+ok   a test passes the live flag -> FAIL            rc=1 | VERDICT	FAIL
+ok   gate-level: hard_cap 261 (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   gate-level: fable tier (stub engine) -> FAIL   rc=1 | VERDICT	FAIL
+ok   unreadable plan record -> BLIND                rc=2 | VERDICT	BLIND
+ok   limits file missing -> BLIND                   rc=2 | VERDICT	BLIND
+ok   engine missing -> BLIND                        rc=2 | VERDICT	BLIND
+KILLED   fail-mapped-to-pass
+KILLED   blind-mapped-to-pass
+KILLED   ceiling-check-dropped
+KILLED   cap-range-widened
+KILLED   fable-check-dropped
+KILLED   live-flag-check-dropped
+KILLED   engine-check-dropped
+KILLED   plan-step-ignored
+
+13 passed/killed, 0 failed

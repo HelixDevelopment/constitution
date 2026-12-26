@@ -445,6 +445,81 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp8-live-ab-comparison-harness-not-a-release-roadmap-item-con-pending-ctxopt-wp8-provisional-independent-review-owed-no-live-run-was-made">Context
+efficiency WP8: live A/B comparison HARNESS (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP8; PROVISIONAL, independent review owed; NO live
+run was made)</h4>
+<ul>
+<li><strong>New (nothing flips; all four carriers stay
+<code>full</code>):</strong> <code>scripts/context/live_ab.py</code>
+with <code>plan</code> (exactly 246 runs: 216 probe runs, 12 sensitivity
+runs, 18 sessions; hard cap 260 enforced in code,
+<code>HARD_CAP_MAX = 260</code>, a plan above the cap is refused, equal
+is allowed), <code>run</code> (dry-run by default; <code>--live</code>
+is for the operator only and is never passed by any test or by this
+change) and <code>report</code>.
+<code>config/context/live_run_limits.json</code> (246 planned, cap 260,
+operator confirmation of Q9 recorded, alias class subscription,
+credential by variable name only, pay-as-you-go variable list, tiers
+cheapest first with the windows <code>null</code> and marked
+UNCONFIRMED), <code>config/context/live_ab_tasks.json</code> (+ frozen
+sha256: three session shapes and ten neutral turn prompts),
+<code>config/context/probe_judges.json</code> (mechanical judges for 5
+of the 36 probes; the others are UNJUDGED).</li>
+<li><strong>Guards:</strong> live mode refuses on any pay-as-you-go key
+variable set, a non-subscription alias class, a credential that is not
+subscription-shaped (prefix test only, value never printed), an
+unconfirmed tier window, any <code>fable</code> tier (§11.4.301), a
+probe corpus or task set that differs from its frozen hash, equal arm
+roots, and a ledger that already holds the cap; it SKIPs (exit 4, never
+a pass) when the credential variable is unset or <code>claude</code> is
+absent. Per-run timeout, runs per invocation, total wall bound, stop on
+the first rate-limit reply (partial results kept, exit 3). Child
+environment is fresh: fake HOME, PATH, TMPDIR, LANG and the one named
+variable.</li>
+<li><strong>Measurement:</strong> records carry only the provider's own
+usage fields (parsed by <code>session_usage.py</code>); a run without
+usage is <code>invalid</code>, never zero; bytes/4 appears only under
+<code>proxy</code>, labelled. Fixture-runner records are labelled
+<code>gate-logic-fixture</code> and never counted (§11.4.289).
+<code>failed</code> and <code>invalid</code> are terminal (no retry
+until green). Resumable ledger.</li>
+<li><strong>Report:</strong> per-field before/after (fields never
+summed), per-pair saving with min, max and an approximate 95% interval
+(stated as optimistic), failures published by probe (regression,
+unstable, UNJUDGED), refusal to compare records that mix models or CLI
+versions, and a <code>static_proof</code> section labelled STATIC PROOF,
+not a live measurement for carriers that cannot be run live.</li>
+<li><strong>Gate <code>CM-LIVE-AB-HARNESS-GUARDED</code></strong>
+(<code>scripts/gates/cm_live_ab_harness.sh</code>, PASS 0 / FAIL 1 /
+BLIND 2) with its paired test (13 cases, 8 wrapper mutants, all killed);
+registered in <code>config/constitution_rules_sweep.tsv</code>; manifest
+rows for the new tests; six script guides and
+<code>docs/guides/context_live_ab.md</code>.</li>
+<li><strong>Tests (test-first:
+<code>docs/qa/ctx_wp8/red_missing_tool.txt</code>, run against a missing
+tool):</strong> <code>tests/context/test_live_ab.sh</code> 76 of 76
+cases (gate-logic unit tests, labelled as such);
+<code>tests/context/test_live_ab_mutation.sh</code> 32 of 32 mutants
+killed (cap off by one, cap ceiling removed, pay-as-you-go key accepted,
+fable tier accepted, proxy used as truth, fixture counted as live,
+report counts fixtures, mixed models accepted, failed run retried,
+ledger cap ignored, rate limit ignored, environment leaked to the child,
+live by default, frozen-hash checks removed, and others). One survivor
+of the first mutation run (cap type check) was killed by a new
+case.</li>
+<li><strong>Not done, not claimed:</strong> no live run, no real CLI
+started, no network use, no measured saving; the tier windows and the
+subscription token prefix are UNCONFIRMED; only 5 of 36 probes have a
+mechanical judge; the sandbox and per-rule-removed sensitivity checkouts
+are not built by the harness; the per-turn cache-prefix-hash criterion
+is not measured; the <code>claude</code> flags used were read from
+<code>--help</code> only; no independent review;
+<code>gen_scripts_docs_index.py --check</code> already fails on
+<code>main</code> (stale generated block) and was not repaired
+here.</li>
+</ul>
+<h4
 id="context-efficiency-wp12-consumer-forms-consumer_modesh-pinned-import-accepted-by-setup-and-installer-not-a-release-roadmap-item-con-pending-ctxopt-wp12-provisional-independent-review-owed">Context
 efficiency WP12: consumer forms, <code>consumer_mode.sh</code>, pinned
 import accepted by setup and installer (not a release; Roadmap-Item
