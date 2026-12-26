@@ -28,7 +28,7 @@ d[key] = json.loads(val)
 json.dump(d, open(p, "w"), indent=1)
 PY
 }
-for r in good cap261 plan245 fable payg credvar noceil livetest nolimits noengine cap261s fables garbage haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev commentok evidenceok; do mkroot "$r"; done
+for r in good cap261 plan245 fable payg credvar noceil livetest nolimits noengine cap261s fables garbage haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev commentok evidenceok splitq concat onlyopus inv9999 nomaxfail; do mkroot "$r"; done
 L() { echo "$T/$1/config/context/live_run_limits.json"; }
 edit "$(L cap261)" hard_cap 261
 edit "$(L plan245)" planned_runs 245
@@ -49,6 +49,11 @@ printf 'python3 live_ab.py run --out x --live --arm-root a\n' >> "$T/unquoted/te
 printf 'python3 live_ab.py run "--live"\n' > "$T/otherfile/tests/context/test_other.sh"
 printf 'python3 live_ab.py run --liv\n' > "$T/abbrev/tests/context/test_other.sh"
 printf '# the flag is never passed: --live\nrun --live-evidence x\n' > "$T/commentok/tests/context/test_other.sh"
+printf "python3 live_ab.py run --li''ve\\n" > "$T/splitq/tests/context/test_other.sh"
+printf 'python3 live_ab.py run "--"+"live"\n' > "$T/concat/tests/context/test_other.sh"
+edit "$(L onlyopus)" tiers_cheapest_first '[{"name":"opus","model":"claude-opus-5-6","cost_rank":1,"window_tokens":1000000}]'
+edit "$(L inv9999)" max_consecutive_invalid 9999
+edit "$(L nomaxfail)" max_consecutive_failed 0
 printf 'run --live-evidence x\n' > "$T/evidenceok/tests/context/test_other.sh"
 # a stub engine (gate-logic fixture) that always "plans" 246 runs, so the gate's OWN checks are what decide
 cat > "$T/stub_engine.py" <<'STUB'
@@ -91,6 +96,13 @@ want "gate-level: hard_cap 261 (stub engine) -> FAIL" 1 "$GATE" "$T/cap261s" CM_
 want "gate-level: fable tier (stub engine) -> FAIL" 1 "$GATE" "$T/fables" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "gate-level: tiers without cost_rank (stub engine) -> FAIL" 1 "$GATE" "$T/norank" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "gate-level: API-shaped prefix (stub engine) -> FAIL" 1 "$GATE" "$T/apiprefixs" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "split-quote live flag -> FAIL" 1 "$GATE" "$T/splitq" X=1
+want "concatenated live flag -> FAIL" 1 "$GATE" "$T/concat" X=1
+want "limits without the sonnet tier -> FAIL" 1 "$GATE" "$T/onlyopus" X=1
+want "consecutive-invalid bound 9999 -> FAIL" 1 "$GATE" "$T/inv9999" X=1
+want "consecutive-failed bound 0 -> FAIL" 1 "$GATE" "$T/nomaxfail" X=1
+want "gate-level: consecutive bound 9999 (stub engine) -> FAIL" 1 "$GATE" "$T/inv9999" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
+want "gate-level: no sonnet tier (stub engine) -> FAIL" 1 "$GATE" "$T/onlyopus" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "unreadable plan record -> BLIND" 2 "$GATE" "$T/good" CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py"
 want "limits file missing -> BLIND" 2 "$GATE" "$T/nolimits" X=1
 want "engine missing -> BLIND" 2 "$GATE" "$T/noengine" X=1
@@ -108,12 +120,14 @@ PY
   bash "$g" "$T/livetest" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/fable" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/noengine" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
-  for r in haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1; done
+  for r in haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev splitq concat onlyopus inv9999 nomaxfail; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1; done
   for r in commentok evidenceok; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1; done
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/cap261s" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/fables" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/norank" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/apiprefixs" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/inv9999" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/onlyopus" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
 mutant fail-mapped-to-pass "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
@@ -121,7 +135,10 @@ mutant blind-mapped-to-pass "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) prin
 mutant ceiling-check-dropped 'if not re.search(r"^HARD_CAP_MAX = 260\b", src, re.M): bad.append' 'if False: bad.append'
 mutant cap-range-widened 'hc > 260 or hc < 246' 'hc > 9999 or hc < 0'
 mutant fable-check-dropped 'if re.search("fable|haiku", json.dumps(t), re.I): bad.append' 'if False: bad.append'
-mutant live-flag-check-dropped '            if FLAG.search(line): bad.append' '            if False: bad.append'
+mutant live-flag-check-dropped '            if FLAG.search(line) or FLAG.search(NORM.sub("", line)): bad.append' '            if False: bad.append'
+mutant live-flag-normalisation-dropped 'if FLAG.search(line) or FLAG.search(NORM.sub("", line)): bad.append' 'if FLAG.search(line): bad.append'
+mutant sonnet-tier-required-dropped 'if not any(re.search(r"claude-sonnet-", str(t.get("model", ""))) for t in tiers): bad.append' 'if False: bad.append'
+mutant consecutive-bounds-check-dropped 'if not isinstance(v, int) or isinstance(v, bool) or v < 1 or v > 10: bad.append' 'if False: bad.append'
 mutant live-flag-comment-skip-dropped '            if line.lstrip().startswith("#"): continue' '            pass'
 mutant live-flag-only-quoted 'FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")' 'FLAG = re.compile(r"[\x27\"]--live[\x27\"]")'
 mutant live-flag-evidence-flagged 'FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")' 'FLAG = re.compile(r"--liv")'

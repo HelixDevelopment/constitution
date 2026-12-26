@@ -8,7 +8,9 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           variable as the credential variable, no haiku tier, a cost_rank table with sonnet cheaper than opus, the code
 #           floor of the pay-as-you-go guard, no abbreviated flags, that the probe corpus and task set match their frozen hashes (the
 #           engine's own plan step does that), that the engine still carries the code ceiling of 260, and that no
-#           file under tests/ passes the live flag (any shell form, quoted or not, any abbreviation, comment lines skipped). Verdicts:
+#           file under tests/ passes the live flag (any shell form, quoted or not, any abbreviation, comment lines skipped).
+#           Stated limits: a flag assembled by printf or a variable is not seen; a test that passes another tool's own --live
+#           flag gets a false refusal (rename the argument); the sonnet tier and the 1..10 consecutive-run bounds are checked. Verdicts:
 #             0 PASS   1 FAIL (a guard value is wrong)   2 BLIND (an input or the engine is unreadable, python3 missing)
 # Usage   : cm_live_ab_harness.sh [PROJECT_ROOT]        (default: the repository root)
 # Env     : CM_LIVE_AB_ENGINE overrides the engine path (the paired test uses it).
@@ -48,7 +50,7 @@ if L.get("alias_class") != "subscription": bad.append("alias_class is not subscr
 conf = L.get("confirmation") or {}
 if not conf.get("by") or not conf.get("ref"): bad.append("no recorded operator confirmation")
 var = str(L.get("subscription_token_var", ""))
-if not re.match(r"^[A-Z][A-Z0-9_]*$", var) or var in L.get("payg_key_vars", []) or "API_KEY" in var: bad.append("credential variable is not a subscription variable name")
+if not re.match(r"^[A-Z][A-Z0-9_]*$", var) or var in (L.get("payg_key_vars") or []) or "API_KEY" in var: bad.append("credential variable is not a subscription variable name")
 if var in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"): bad.append("credential variable is a pay-as-you-go variable")
 tiers = L.get("tiers_cheapest_first", [])
 if not tiers: bad.append("no tier listed")
@@ -63,7 +65,11 @@ else:
         if not m: bad.append("tier %r is not a pinned sonnet or opus model id" % t.get("name"))
         else: byname[m.group(1)] = t["cost_rank"]
     if "sonnet" in byname and "opus" in byname and byname["sonnet"] >= byname["opus"]: bad.append("sonnet is not ranked cheaper than opus")
-pv = L.get("payg_key_vars", [])
+pv = L.get("payg_key_vars") or []
+if not any(re.search(r"claude-sonnet-", str(t.get("model", ""))) for t in tiers): bad.append("no claude-sonnet tier (the cheapest tier is missing)")
+for k in ("max_consecutive_invalid", "max_consecutive_failed"):
+    v = L.get(k)
+    if not isinstance(v, int) or isinstance(v, bool) or v < 1 or v > 10: bad.append("%s %r outside 1..10" % (k, v))
 for need in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
     if need not in pv: bad.append("payg variable list lacks %s" % need)
 for x in L.get("subscription_token_prefixes", []) or []:
@@ -73,6 +79,7 @@ if not re.search(r"^PAYG_FLOOR_VARS = \(.*ANTHROPIC_API_KEY.*\)", src, re.M) or 
 if not re.search(r"FORBIDDEN_MODEL_RE = re\.compile\(r\"[^\"]*haiku", src): bad.append("engine no longer refuses haiku tiers")
 if len(re.findall(r"allow_abbrev=False", src)) < 3: bad.append("engine accepts abbreviated flags")
 FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")
+NORM = re.compile(r"[\x27\"\\+]")  # quotes, backslashes, plus signs removed: --li''ve and "--"+"live" are seen
 tests_root = os.path.join(root, "tests")
 for dp, dn, fn in os.walk(tests_root):
     for f in sorted(fn):
@@ -84,7 +91,7 @@ for dp, dn, fn in os.walk(tests_root):
             bad.append("unreadable test file %s" % os.path.relpath(fp, root)); continue
         for ln, line in enumerate(txt.splitlines(), 1):
             if line.lstrip().startswith("#"): continue
-            if FLAG.search(line): bad.append("%s:%d passes the live flag" % (os.path.relpath(fp, root), ln)); break
+            if FLAG.search(line) or FLAG.search(NORM.sub("", line)): bad.append("%s:%d passes the live flag" % (os.path.relpath(fp, root), ln)); break
 for b in bad: print("FAIL " + b)
 sys.exit(1 if bad else 0)
 PY

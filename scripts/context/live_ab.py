@@ -8,7 +8,7 @@ Usage     : live_ab.py plan   --out DIR [--runs 3] [--limits F] [--corpus F] [--
                               [--sandbox-root DIR] [--limits F] [--live]        (dry-run unless --live)
             live_ab.py report --results DIR --out FILE [--static PLATFORM=BEFORE:AFTER ...]
 Exit      : 0 ok | 1 verdict error | 2 refused by a guard (policy, cap, unreadable start ledger) or an argparse
-            usage error | 3 incomplete (bound, rate limit, consecutive invalid runs; partial results kept)
+            usage error | 3 incomplete (bound, rate limit, consecutive invalid or failed runs; partial results kept)
             | 4 SKIP (a real dependency is absent; never a pass)
 Evidence  : machine-written JSON records. Token figures come only from the provider's own usage fields
             (parsed by session_usage.py). bytes/4 appears only under a key named `proxy`, labelled.
@@ -21,7 +21,9 @@ import hashlib
 import importlib.util
 import json
 import os
+import pwd
 import re
+import signal
 import shutil
 import subprocess
 import sys
@@ -43,7 +45,12 @@ FORBIDDEN_MODEL_RE = re.compile(r"fable|haiku", re.I)        # never a dispatch 
 ALLOWED_MODEL_RE = re.compile(r"^claude-(sonnet|opus)-[0-9][0-9a-z.\-]*$")
 PAYG_FLOOR_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")   # code floor: refused whatever the limits file lists
 PAYG_FLOOR_PREFIX = "sk-ant-api"                                    # an API-shaped key is never a subscription token
-SECRET_RE = re.compile(rb"(?<![A-Za-z0-9])(?:sk-ant-|sk-or-|sk-proj-|sk-)[A-Za-z0-9_\-]{6,}")
+# No boundary condition: a key is removed wherever it starts (after a JSON \n escape, a letter, a quote, anything).
+# A bare `sk-` needs 20 more characters so that ordinary words such as `task-runner` are left alone.
+SECRET_RE = re.compile(rb"(?:sk-ant-|sk-or-|sk-proj-)[A-Za-z0-9_\-]{4,}|sk-[A-Za-z0-9_\-]{20,}")
+OWN_PREFIX_MIN = 8                  # any run of at least this many leading characters of the own token is removed
+STORED_SECRETS = set()              # own secret values seen by this process; every stored JSON file is passed through them
+MAX_CONSEC_BOUND = 10               # ceiling of the consecutive invalid / failed run bounds
 REDACTED = b"[REDACTED]"
 SESSION_MODE = "single-prompt-surrogate"
 RATE_LIMIT_RE = re.compile(r"(rate.?limit|usage limit|limit reached|too many requests|\b429\b|overloaded_error|quota)", re.I)
@@ -72,11 +79,14 @@ def sha(b):
 
 
 def write_json(path, obj):
+    """Every stored JSON file is passed through the redaction (own secret values and key-shaped strings)."""
     d = os.path.dirname(os.path.abspath(path)) or "."
     os.makedirs(d, exist_ok=True)
+    body, _ = redact(canon(obj).encode("utf-8"), sorted(STORED_SECRETS), ())
     fd, tmp = tempfile.mkstemp(prefix=".rec.", dir=d)
-    with os.fdopen(fd, "w") as f:
-        f.write(canon(obj))
+    with os.fdopen(fd, "wb") as f:
+        f.write(body)
+    os.chmod(tmp, 0o600)
     os.replace(tmp, path)
 
 
@@ -192,12 +202,30 @@ def resolve_tier(limits):
     return None
 
 
+def payg_vars(limits):
+    """The limits file's pay-as-you-go variable list; anything but a list of strings is a refusal (never a traceback)."""
+    v = limits.get("payg_key_vars")
+    if v is None:
+        return []
+    if not isinstance(v, list) or any(not isinstance(x, str) for x in v):
+        raise Refused("payg_key_vars must be a list of variable names")
+    return v
+
+
+def bound_of(limits, key, default):
+    """A consecutive-run bound: an integer from 1 to MAX_CONSEC_BOUND, else a refusal."""
+    v = limits.get(key, default)
+    if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= MAX_CONSEC_BOUND:
+        raise Refused("%s must be an integer from 1 to %d" % (key, MAX_CONSEC_BOUND))
+    return v
+
+
 def check_floor(limits):
     """Code floor of the pay-as-you-go guard: holds whatever the limits file says (11.4.301)."""
     var = limits.get("subscription_token_var")
     if not isinstance(var, str) or not re.match(r"^[A-Z][A-Z0-9_]*$", var):
         raise Refused("subscription_token_var is not a variable name")
-    if var in PAYG_FLOOR_VARS or var in (limits.get("payg_key_vars") or []) or "API_KEY" in var:
+    if var in PAYG_FLOOR_VARS or var in payg_vars(limits) or "API_KEY" in var:
         raise Refused("subscription_token_var names a pay-as-you-go variable")
     pref = limits.get("subscription_token_prefixes")
     if not isinstance(pref, list) or not pref or any(not isinstance(x, str) or not x for x in pref):
@@ -231,10 +259,12 @@ def preflight(limits, planned_total, env, live):
     if not conf.get("by") or not conf.get("ref"):
         raise Refused("no recorded operator confirmation of the run limit")
     check_floor(limits)
+    bound_of(limits, "max_consecutive_invalid", 3)
+    bound_of(limits, "max_consecutive_failed", 3)
     resolve_tier(limits)  # raises on a forbidden tier
     if not live:
         return {"tier": resolve_tier(limits)}
-    set_payg = [v for v in sorted(set(PAYG_FLOOR_VARS) | set(limits.get("payg_key_vars", []))) if env.get(v)]
+    set_payg = [v for v in sorted(set(PAYG_FLOOR_VARS) | set(payg_vars(limits))) if env.get(v)]
     if set_payg:
         raise Refused("pay-as-you-go key variable(s) set: %s" % ", ".join(set_payg))
     var = limits["subscription_token_var"]
@@ -264,28 +294,72 @@ def child_env(limits, env, fake_home):
             "LANG": "C.UTF-8", var: env[var]}
 
 
+def _redact_own_runs(raw, tok):
+    """Remove every run of at least OWN_PREFIX_MIN leading characters of the own token, extended greedily
+    (a truncated token is still a token). Returns (bytes, count)."""
+    tb = tok.encode("utf-8")
+    if len(tb) < OWN_PREFIX_MIN:
+        return raw, 0
+    head, out, pos, n = tb[:OWN_PREFIX_MIN], [], 0, 0
+    while True:
+        i = raw.find(head, pos)
+        if i < 0:
+            break
+        j = i + OWN_PREFIX_MIN
+        while j < len(raw) and j - i < len(tb) and raw[j] == tb[j - i]:
+            j += 1
+        out.append(raw[pos:i])
+        out.append(REDACTED)
+        pos, n = j, n + 1
+    out.append(raw[pos:])
+    return b"".join(out), n
+
+
 def redact(raw, secrets, prefixes=()):
-    """Remove the exact secret values (plain and JSON-escaped) and any key-prefixed string. Returns (bytes, count)."""
+    """Boundary-independent redaction. Removes the exact secret values (plain and JSON-escaped), any run of at least
+    OWN_PREFIX_MIN leading characters of an own secret, any configured token prefix followed by token characters, and
+    any key-shaped string (sk-ant-, sk-or-, sk-proj-, bare sk-), wherever it starts. Returns (bytes, count).
+    Not covered (see the guide): base64 or hex encoded values, split or re-encoded values, other vendors' key shapes."""
     n = 0
     for sv in secrets:
         if not sv:
             continue
-        for form in {sv, json.dumps(sv)[1:-1]}:
+        for form in sorted({sv, json.dumps(sv)[1:-1]}, key=len, reverse=True):
             b = form.encode("utf-8")
             n += raw.count(b)
             raw = raw.replace(b, REDACTED)
+        raw, k = _redact_own_runs(raw, sv)
+        n += k
     raw, k = SECRET_RE.subn(REDACTED, raw)
     n += k
     for pf in prefixes:
-        rx = re.compile(rb"(?<![A-Za-z0-9])" + re.escape(pf.encode()) + rb"[A-Za-z0-9_\-]{4,}")
+        rx = re.compile(re.escape(pf.encode()) + rb"[A-Za-z0-9_\-]{4,}")
         raw, k = rx.subn(REDACTED, raw)
         n += k
     return raw, n
 
 
 # ---------------------------------------------------------------- ledger
+def fixed_state_dir():
+    """The declared fixed location of the start ledger: from the account database, not from $HOME, so changing
+    HOME does not start a new count."""
+    try:
+        home = pwd.getpwuid(os.getuid()).pw_dir
+    except KeyError:
+        raise Refused("cannot determine the account home directory for the start ledger")
+    return os.path.join(home, ".local", "state", "helix-live-ab")
+
+
 def default_state_dir():
-    return os.environ.get("LIVE_AB_STATE_DIR") or os.path.join(os.path.expanduser("~"), ".local", "state", "helix-live-ab")
+    """LIVE_AB_STATE_DIR (another location, hence a NEW count that resets the cap) is refused unless
+    LIVE_AB_ALLOW_STATE_DIR=1 is also set."""
+    ov = os.environ.get("LIVE_AB_STATE_DIR")
+    if ov and os.path.abspath(ov) != fixed_state_dir():
+        if os.environ.get("LIVE_AB_ALLOW_STATE_DIR") != "1":
+            raise Refused("LIVE_AB_STATE_DIR points outside the fixed start-ledger location; it would reset the cap "
+                          "(set LIVE_AB_ALLOW_STATE_DIR=1 to allow it knowingly)")
+        return ov
+    return fixed_state_dir()
 
 
 def _fsync_dir(d):
@@ -301,7 +375,8 @@ class StartLedger:
 
     A row is written and fsynced BEFORE the child is spawned (write-ahead), under an exclusive file lock, so parallel
     invocations cannot pass the cap and a crash, a rate limit or an exception after the start still counts. The path
-    is fixed (state dir), not under --out, so a new --out does not reset it. An unreadable, gapped, re-chained or
+    is the fixed location above, not under --out, so a new --out does not reset it (another HOME no longer changes it;
+    LIVE_AB_STATE_DIR does, and is refused unless explicitly allowed). An unreadable, gapped, re-chained or
     shortened ledger refuses (fail closed). Limit stated honestly: deleting the ledger together with its head file
     cannot be detected."""
 
@@ -349,12 +424,19 @@ class StartLedger:
                 h = json.load(open(self.head))
             except (OSError, ValueError):
                 raise Refused("start ledger head file is unreadable")
-            if not isinstance(h, dict) or not isinstance(h.get("seq"), int):
+            if not isinstance(h, dict) or not isinstance(h.get("seq"), int) or isinstance(h.get("seq"), bool):
                 raise Refused("start ledger head file is malformed")
             if h["seq"] > n:
                 raise Refused("start ledger holds %d rows but its head records %d: rows were deleted" % (n, h["seq"]))
-            if h["seq"] == n and n and h.get("hash") != prev:
-                raise Refused("start ledger head does not match its last row")
+            if n - h["seq"] > 1:
+                raise Refused("start ledger head is %d rows behind the ledger (only one row can be behind after a crash)" % (n - h["seq"]))
+            if h["seq"] >= 1 and h.get("hash") != rows[h["seq"] - 1]["hash"]:
+                raise Refused("start ledger head does not match the row it names")
+            if h["seq"] < 1 and n:
+                raise Refused("start ledger head records no rows but the ledger has rows")
+        elif n:
+            raise Refused("start ledger has %d rows but no head file: the head was removed or lost; nothing is started. "
+                          "Repair by hand (compare with the previous state) only after checking how many processes were started" % n)
         return rows, prev
 
     def count(self):
@@ -460,40 +542,90 @@ def judge(probe_id, raw, judges):
 
 
 # --------------------------------------------------------------- one run
+class BinaryChanged(Exception):
+    """The executable differs from the declared identity at the moment of a start; nothing was executed."""
+
+
+def scrubbed_env(env, fake_home):
+    """Environment for the identity probe (--version): no token, no key variable, nothing but HOME, PATH, LANG, TMPDIR."""
+    return {"HOME": fake_home, "PATH": "/usr/bin:/bin", "TMPDIR": env.get("TMPDIR", "/tmp"), "LANG": "C.UTF-8"}
+
+
+def _kill_group(proc):
+    """Kill the whole process group of a child started with start_new_session (before it is reaped, so the pid is
+    still ours). Never signals a process group id of 1 or below (11.4.263)."""
+    pid = getattr(proc, "pid", None)
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1:
+        return
+    try:
+        pgid = os.getpgid(pid)
+    except OSError:
+        pgid = pid
+    if isinstance(pgid, int) and pgid > 1 and pgid == pid:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except OSError:
+            pass
+    try:
+        proc.kill()
+    except OSError:
+        pass
+
+
 class RealRunner:
-    """The only runner whose records can count as measurements, and only if its identity matches the declared one."""
+    """The only runner whose records can count as measurements, and only if its identity matches the declared one.
+
+    Identity is the RESOLVED path and its sha256. It is read again before every start and the resolved path (never the
+    PATH entry) is what is executed. The real token never reaches an unverified binary: the identity probe runs with a
+    scrubbed environment and only after the name and hash match the declared identity."""
     evidence_class = EVIDENCE_LIVE
 
     def __init__(self, claude_bin, limits, env, fake_home):
         self.bin, self.limits, self.env, self.home = claude_bin, limits, env, fake_home
-        self._ident = None
-
-    def version(self):
-        r = subprocess.run([self.bin, "--version"], env=child_env(self.limits, self.env, self.home),
-                           capture_output=True, text=True, timeout=30)
-        return r.stdout.strip()
 
     def identity(self):
-        if self._ident is None:
-            real = os.path.realpath(self.bin)
-            with open(real, "rb") as f:
-                h = sha(f.read())
-            self._ident = {"path": real, "sha256": h, "version": self.version()}
-        return self._ident
+        """Fresh every call. Hashes first; runs `--version` (scrubbed environment) only after name and hash match."""
+        real = os.path.realpath(self.bin)
+        with open(real, "rb") as f:
+            h = sha(f.read())
+        ident = {"path": real, "sha256": h, "version": None}
+        decl = self.limits.get("cli_identity")
+        if (isinstance(decl, dict) and isinstance(decl.get("binary_name"), str) and decl.get("sha256") == h
+                and os.path.basename(real) == decl["binary_name"]):
+            r = subprocess.run([real, "--version"], env=scrubbed_env(self.env, self.home), capture_output=True, text=True,
+                               timeout=30, stdin=subprocess.DEVNULL)
+            ident["version"] = r.stdout.strip() or None
+        return ident
+
+    def version(self):
+        ident = self.identity()
+        if not cli_identity_ok(ident, self.limits.get("cli_identity")):
+            raise BinaryChanged("the claude binary does not match the declared identity")
+        return ident["version"]
 
     def __call__(self, run, ctx):
-        argv = [self.bin, "-p", ctx["prompt"], "--output-format", "stream-json", "--verbose",
+        ident = self.identity()                                 # immediately before the start
+        if not cli_identity_ok(ident, self.limits.get("cli_identity")):
+            raise BinaryChanged("the claude binary changed or does not match the declared identity; nothing was executed")
+        argv = [ident["path"], "-p", ctx["prompt"], "--output-format", "stream-json", "--verbose",
                 "--model", ctx["model"], "--no-session-persistence"]
         home = tempfile.mkdtemp(prefix="live_ab_home.")        # a fresh HOME for every run
         t0 = time.time()
         try:
-            r = subprocess.run(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home),
-                               capture_output=True, timeout=self.limits["per_run_timeout_s"])
-            return {"rc": r.returncode, "stdout": r.stdout, "stderr": r.stderr, "timed_out": False,
-                    "elapsed_s": round(time.time() - t0, 2)}
-        except subprocess.TimeoutExpired as e:
-            return {"rc": None, "stdout": e.stdout or b"", "stderr": e.stderr or b"", "timed_out": True,
-                    "elapsed_s": round(time.time() - t0, 2)}
+            proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home), stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+            try:
+                so, se = proc.communicate(timeout=self.limits["per_run_timeout_s"])
+                return {"rc": proc.returncode, "stdout": so, "stderr": se, "timed_out": False,
+                        "elapsed_s": round(time.time() - t0, 2)}
+            except subprocess.TimeoutExpired:
+                _kill_group(proc)                              # the child and everything it started
+                try:
+                    so, se = proc.communicate(timeout=10)
+                except subprocess.TimeoutExpired:
+                    so, se = b"", b""
+                return {"rc": None, "stdout": so or b"", "stderr": se or b"", "timed_out": True,
+                        "elapsed_s": round(time.time() - t0, 2)}
         finally:
             _rm_tree(home)
 
@@ -566,13 +698,22 @@ def execute_one(run, ctx, runner, ledger, su, judges, cli_version, limits):
     raises after the start still counts against the cap."""
     ec = getattr(runner, "evidence_class", EVIDENCE_FIXTURE)
     ident = None
+    STORED_SECRETS.update(s_ for s_ in ctx.get("secrets", []) if s_)
     if ec == EVIDENCE_LIVE:
         try:
             ident = runner.identity()
         except Exception:
             ident = None
         if not cli_identity_ok(ident, limits.get("cli_identity")):
-            ec = EVIDENCE_UNVERIFIED
+            # The binary is not the declared one: nothing is started and no start row is consumed. The record is
+            # labelled unverified-binary and the report never counts it.
+            rec = {"schema": SCHEMA, "kind": "live_ab_run", "run_id": run["run_id"], "run_kind": run["kind"],
+                   "arm": run["arm"], "rep": run["rep"], "probe_id": run.get("probe_id"), "shape": run.get("shape"),
+                   "evidence_class": EVIDENCE_UNVERIFIED, "executed": False, "status": "refused",
+                   "why": "binary identity does not match the declared cli_identity at the start of this run; nothing was executed",
+                   "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "cli_identity": ident}
+            ledger.commit(rec)
+            return rec
     seq = ledger.starts.reserve(run["run_id"], ledger.out, min(limits["hard_cap"], HARD_CAP_MAX))
     rec = {"schema": SCHEMA, "kind": "live_ab_run", "run_id": run["run_id"], "run_kind": run["kind"],
            "arm": run["arm"], "rep": run["rep"], "probe_id": run.get("probe_id"), "shape": run.get("shape"),
@@ -588,6 +729,9 @@ def execute_one(run, ctx, runner, ledger, su, judges, cli_version, limits):
     t0 = time.time()
     try:
         out = runner(run, ctx)
+    except BinaryChanged:                                    # the binary changed between the check and the start: not executed
+        out = {"rc": None, "stdout": b"", "stderr": b"", "timed_out": False, "elapsed_s": round(time.time() - t0, 2),
+               "runner_error": "BinaryChanged"}
     except Exception as e:                                   # the process may have started: the row above stands
         out = {"rc": None, "stdout": b"", "stderr": b"", "timed_out": False, "elapsed_s": round(time.time() - t0, 2),
                "runner_error": e.__class__.__name__}
@@ -603,6 +747,11 @@ def execute_one(run, ctx, runner, ledger, su, judges, cli_version, limits):
     rec.update({"rc": out["rc"], "timed_out": out["timed_out"], "elapsed_s": out["elapsed_s"],
                 "transcript": os.path.relpath(tpath, ledger.out), "transcript_sha256": sha(raw),
                 "transcript_redactions": n1 + n2, "provider_message_ids": mids, "provider_request_ids": rids})
+    if out.get("runner_error") == "BinaryChanged":
+        rec.update({"status": "refused", "executed": False, "evidence_class": EVIDENCE_UNVERIFIED,
+                    "why": "the binary changed after the identity check; nothing was executed"})
+        ledger.commit(rec)
+        return rec
     if out.get("runner_error"):
         rec.update({"status": "failed", "why": "runner raised %s after the start row" % out["runner_error"]})
         ledger.commit(rec)
@@ -740,12 +889,17 @@ def _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su, env
     jp = os.path.join(ROOT, "config", "context", "probe_judges.json")
     if os.path.exists(jp):
         judges = {j["probe_id"]: j for j in load_json(jp)["judges"]}
-    cli_version = runner.version() if hasattr(runner, "version") else "fixture"
+    try:
+        cli_version = runner.version() if hasattr(runner, "version") else "fixture"
+    except BinaryChanged as e:
+        raise Refused(str(e))
     secrets = [env[limits["subscription_token_var"]]] if env.get(limits.get("subscription_token_var", "")) else []
+    STORED_SECRETS.update(secrets)
     shapes = {s["id"]: s for s in tasks["session_shapes"]}
     ledger.starts.count()                      # an unreadable start ledger refuses before anything starts
-    t0, ran, incomplete, consec, stop, refused = time.time(), 0, False, 0, None, False
-    max_inv = limits.get("max_consecutive_invalid", 3)
+    t0, ran, incomplete, consec, consec_fail, stop, refused = time.time(), 0, False, 0, 0, None, False
+    max_inv = bound_of(limits, "max_consecutive_invalid", 3)
+    max_fail = bound_of(limits, "max_consecutive_failed", 3)
     for run in plan:
         if ledger.status_of(run["run_id"]) in TERMINAL:
             continue
@@ -779,9 +933,17 @@ def _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su, env
         if rec["status"] == "rate_limited":
             incomplete, stop = True, "rate limit: %s" % rec.get("why")
             break
+        if rec["status"] == "refused":
+            incomplete, refused, stop = True, True, "binary identity: %s" % rec.get("why")
+            print("REFUSED: %s" % rec.get("why"), file=sys.stderr)
+            break
         consec = consec + 1 if rec["status"] == "invalid" else 0
+        consec_fail = consec_fail + 1 if rec["status"] == "failed" else 0
         if consec >= max_inv:
             incomplete, stop = True, "%d consecutive invalid runs" % consec
+            break
+        if consec_fail >= max_fail:
+            incomplete, stop = True, "%d consecutive failed runs" % consec_fail
             break
     done = sum(1 for r in plan if ledger.status_of(r["run_id"]) in TERMINAL)
     summary = {"schema": SCHEMA, "kind": "live_ab_summary", "planned": len(plan), "terminal": done,
@@ -991,8 +1153,8 @@ def cmd_report(a):
     rep = build_report(a.results, a.static or [])
     write_json(a.out, rep)
     md = os.path.splitext(a.out)[0] + ".md"
-    with open(md, "w") as f:
-        f.write(render_md(rep))
+    with open(md, "wb") as f:
+        f.write(redact(render_md(rep).encode("utf-8"), sorted(STORED_SECRETS), ())[0])
     print("report: %d live records counted, headline %s" % (rep["records_counted"], (rep["headline"] or {}).get("status", "measured")))
     return 0
 

@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import argparse
 import stat
 
@@ -474,9 +475,11 @@ class StubLive:
     evidence_class = "live"
     def __init__(self, ident, out):
         self._i, self._o = ident, out
+        self.calls = 0
     def identity(self):
         return self._i
     def __call__(self, run, c):
+        self.calls += 1
         return {"rc": 0, "stdout": self._o, "stderr": b"", "timed_out": False, "elapsed_s": 0.0}
 LD = confirmed()
 ID_OK = {"path": "/x/claude", "sha256": "a" * 64, "version": "9.9.9 (stub)"}
@@ -489,11 +492,13 @@ def one(runner, runid="probe/full/P01/r1", kind="probe", extra=None, name="ev"):
 rec = one(StubLive(ID_OK, good))
 check("live-class-needs-matching-identity-and-gets-it", rec["evidence_class"] == "live" and rec["status"] == "done" and rec["cli_identity"] == ID_OK and rec["provider_message_ids"] == ["m0", "m1"])
 for nm, idn in (("wrong-sha", dict(ID_OK, sha256="b" * 64)), ("wrong-name", dict(ID_OK, path="/x/stub")), ("wrong-version", dict(ID_OK, version="1.0.0")), ("no-identity", None)):
-    rec = one(StubLive(idn, good))
-    check("identity-%s-labelled-unverified-binary" % nm, rec["evidence_class"] == "unverified-binary", rec["evidence_class"])
+    sl_ = StubLive(idn, good)
+    rec = one(sl_)
+    check("identity-%s-labelled-unverified-binary-refused-not-run" % nm, rec["evidence_class"] == "unverified-binary" and rec["status"] == "refused" and rec["executed"] is False and sl_.calls == 0, (rec["evidence_class"], rec["status"], sl_.calls))
 LD2 = copy.deepcopy(LD); LD["cli_identity"]["sha256"] = None
-rec = one(StubLive(ID_OK, good))
-check("undeclared-identity-labelled-unverified-binary", rec["evidence_class"] == "unverified-binary")
+sl_ = StubLive(ID_OK, good)
+rec = one(sl_)
+check("undeclared-identity-labelled-unverified-binary", rec["evidence_class"] == "unverified-binary" and sl_.calls == 0)
 LD["cli_identity"] = LD2["cli_identity"]
 rec = one(StubLive(ID_OK, b'{"type":"assistant","message":{"model":"claude-sonnet-5-6","content":[],"usage":{"input_tokens":1,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":2}}}\n'))
 check("live-without-provider-response-id-is-invalid", rec["status"] == "invalid" and "response id" in rec["why"])
@@ -547,6 +552,7 @@ check("real-runner-timeout-is-failed-and-counted", rect["status"] == "failed" an
 # cmd_run live path end to end with the fixture child on PATH (the live flag is set on a Namespace, no CLI string)
 lim_file = os.path.join(T, "lim_rr.json"); json.dump(dict(LR, max_runs_per_invocation=2), open(lim_file, "w"))
 os.environ["LIVE_AB_STATE_DIR"] = os.path.join(T, "st_cmd")
+os.environ["LIVE_AB_ALLOW_STATE_DIR"] = "1"
 arm_a = os.path.join(T, "arm_a"); arm_b = os.path.join(T, "arm_b")
 for d_ in (arm_a, arm_b):
     os.makedirs(d_); open(os.path.join(d_, "CLAUDE.md"), "w").write("c" * 40)
@@ -562,6 +568,7 @@ open(child, "a").write("# changed\n")
 a3 = copy.copy(a2); a3.out = os.path.join(T, "cmdrun2")
 check("cmd-run-refuses-binary-that-differs-from-declared-sha", raises(la.Refused, la.cmd_run, a3, None, renv) is not None and la.StartLedger(os.environ["LIVE_AB_STATE_DIR"]).count() == 2)
 os.environ.pop("LIVE_AB_STATE_DIR")
+os.environ.pop("LIVE_AB_ALLOW_STATE_DIR")
 
 # ---- live path guards at API level (nothing is spawned: PATH is empty and checks come first)
 a = argparse.Namespace(out=os.path.join(T, "g1"), runs=3, limits=os.path.join(T, "lim.json"), corpus=os.path.join(CFG, "probe_corpus.json"),
@@ -724,6 +731,324 @@ plz = [r for r in la.build_plan(CORPUS, TASKS, confirmed(), 3) if r["kind"] == "
 lz = confirmed()
 pfz = {"tier": lz["tiers_cheapest_first"][0]}
 check("damaged-start-ledger-refuses-before-any-run", raises(la.Refused, la._loop, az, plz, lz, CORPUS, TASKS, pfz, {"full": arm, "thin": arm}, fixture_runner(good), la.Ledger(oz, sz), SU, {}) is not None)
+
+# ======================================================================== round 3 (S1-S6, M1-M6)
+# ---- S1: redaction is boundary-independent (the reviewer's cases plus a generated sweep). Fixture text only.
+TOK3 = "sk-ant-oat-ROUNDTHREECANARY0123456789"
+OTHER3 = "sk-ant-api03-OTHERCANARYVALUE0987654321"
+check("s1-line-start-after-json-newline-escape", b"OTHERCANARY" not in la.redact(b'{"t":"a\\n' + OTHER3.encode() + b'\\nb"}', [TOK3])[0])
+check("s1-line-start-after-json-tab-escape", b"OTHERCANARY" not in la.redact(b'{"t":"a\\t' + OTHER3.encode() + b'"}', [TOK3])[0])
+check("s1-truncated-own-token-after-newline-escape", b"THREECANARY0" not in la.redact(b'{"t":"\\n' + TOK3[:20].encode() + b'"}', [TOK3])[0])
+check("s1-benign-words-untouched", la.redact(b"task-runner-abc disk-usage-report ask-me-later", [TOK3])[0] == b"task-runner-abc disk-usage-report ask-me-later")
+PRE = ["", "\\n", "\\t", "\\r", "\\\\n", "\\u000a", "\n", "\t", "\r", "a", "Z", "9", "n", "t", "_", "-", "\"", "'", "=", ":", " ", "/", "(", "[", "{", ",", ";", "x\\n", "\\\\", "%0a", "\\x0a"]
+KEYS = [("other-api", OTHER3, OTHER3.encode()[-12:]), ("or", "sk-or-v1-QQQQWWWWEEEERRRR1234", b"QQQQWWWWEEEERRRR1234"),
+        ("proj", "sk-proj-ZZZZXXXXCCCCVVVV5678", b"ZZZZXXXXCCCCVVVV5678"), ("bare-sk", "sk-ABCDEFGHIJKLMNOPQRSTUVWX1234", b"ABCDEFGHIJKLMNOP"),
+        ("own-full", TOK3, TOK3.encode()[-12:])]
+for k_ in range(8, len(TOK3) + 1):
+    KEYS.append(("own-trunc-%d" % k_, TOK3[:k_], TOK3[:k_].encode()[8:] if k_ > 11 else None))
+bad_ = []
+for pre_ in PRE:
+    for nm_, key_, tail_ in KEYS:
+        for suf_ in ("", "\\n", " end", "\""):
+            raw_ = ("{\"x\":\"" + pre_ + key_ + suf_ + "\"}").encode()
+            out_ = la.redact(raw_, [TOK3])[0]
+            if key_.encode()[:12] in out_ or (tail_ and tail_ in out_) or (nm_.startswith("own") and TOK3[:8].encode() in out_):
+                bad_.append((pre_, nm_, suf_))
+check("s1-generated-sweep-of-preceding-characters-and-escapes", not bad_, bad_[:3])
+# a run of fewer than 8 leading characters is below the stated minimum (documented)
+check("s1-own-run-below-minimum-is-not-claimed", la.redact(b"sk-ant-", [TOK3])[0] == b"sk-ant-")
+# every stored stream and file, through the real loop path, with a token that NO prefix rule matches (exact-value rules only)
+ODD3 = "tok_9f8e7d6c5b4a3210zyxw"
+lim_odd = confirmed(); lim_odd["subscription_token_prefixes"] = ["zzz-"]; lim_odd["max_runs_per_invocation"] = 1
+dirty3 = (json.dumps({"type": "user", "t": "list:\n" + ODD3 + "\n" + ODD3[:12] + "\n"}) + "\n").encode() + good
+o3s = os.path.join(T, "s1loop")
+loop(o3s, lim_odd, fixture_runner(dirty3, stderr=("e\n" + ODD3).encode()), env={"CLAUDE_CODE_OAUTH_TOKEN": ODD3})
+blobs3 = []
+for root_, ds_, fs_ in os.walk(o3s):
+    for f_ in fs_:
+        blobs3.append(open(os.path.join(root_, f_), "rb").read())
+for f_ in os.listdir(o3s + "_state"):
+    blobs3.append(open(os.path.join(o3s + "_state", f_), "rb").read())
+check("s1-loop-path-passes-secrets-no-prefix-rule-matches", not any(b"9f8e7d6c5b4a" in b for b in blobs3) and any(b"[REDACTED]" in b for b in blobs3))
+# a stored JSON file never carries an own secret even when a field was not redacted at its source
+la.STORED_SECRETS.add(ODD3)
+wj = os.path.join(T, "wj.json"); la.write_json(wj, {"why": "boom " + ODD3, "k": "x\n" + OTHER3})
+wb_ = open(wj, "rb").read()
+check("s1-write-json-redacts-every-stored-file", ODD3.encode() not in wb_ and b"OTHERCANARY" not in wb_ and json.loads(wb_) and stat.S_IMODE(os.stat(wj).st_mode) == 0o600)
+la.STORED_SECRETS.discard(ODD3)
+
+# ---- S2 / S3 / S5: a fixture child named by the declared identity (no real CLI). It records what reached it.
+b2 = os.path.join(T, "bin2"); os.makedirs(b2)
+cap2 = os.path.join(T, "cap2"); os.makedirs(cap2)
+ch2 = os.path.join(b2, "claude")
+CH2_SRC = r"""#!/usr/bin/env bash
+if [ "$1" = "--version" ]; then { echo "ARG0:$0"; env; } > "$TMPDIR/cap2/version.$$.$RANDOM"; echo "9.9.9 (fixture child)"; exit 0; fi
+{ echo "ARG0:$0"; env | cut -d= -f1 | sort | sed 's/^/ENV:/'; } > "$TMPDIR/cap2/run.$$.$RANDOM"
+if [ "$2" = "grand" ]; then sleep 60 >/dev/null 2>&1 & echo $! > "$TMPDIR/cap2/grand.pid"; exec sleep 60 >/dev/null 2>&1; fi
+printf '{"type":"assistant","requestId":"req_fx","message":{"id":"msg_fx","model":"%s","content":[],"usage":{"input_tokens":7,"cache_creation_input_tokens":3,"cache_read_input_tokens":5,"output_tokens":4}}}\n' "claude-sonnet-5-6"
+exit 0
+"""
+open(ch2, "w").write(CH2_SRC); os.chmod(ch2, 0o755)
+sha2 = la.sha(open(ch2, "rb").read())
+CANARY_TOK = "sk-ant-oat-VERSIONPROBECANARY99887766"
+env2 = {"PATH": b2 + ":/usr/bin:/bin", "TMPDIR": T, "HOME": "/nonexistent", "CLAUDE_CODE_OAUTH_TOKEN": CANARY_TOK, "ANTHROPIC_API_KEY": "must-not-pass", "OPENAI_API_KEY": "must-not-pass"}
+L2 = confirmed(); L2["cli_identity"] = {"binary_name": "claude", "sha256": sha2, "version_contains": "9.9.9"}; L2["per_run_timeout_s"] = 3
+fh3 = tempfile.mkdtemp(prefix="live_ab_home.", dir=T)
+def vcaps():
+    return sorted(os.listdir(cap2))
+# wrong declared sha: the binary is NOT executed at all (so the token cannot reach it)
+Lw = copy.deepcopy(L2); Lw["cli_identity"]["sha256"] = "c" * 64
+rrw = la.RealRunner(ch2, Lw, env2, fh3)
+idw = rrw.identity()
+check("s2-wrong-sha-binary-is-never-executed", idw["version"] is None and vcaps() == [] and not la.cli_identity_ok(idw, Lw["cli_identity"]), vcaps())
+check("s2-wrong-name-binary-is-never-executed", la.RealRunner(ch2, dict(L2, cli_identity=dict(L2["cli_identity"], binary_name="other")), env2, fh3).identity()["version"] is None and vcaps() == [])
+check("s2-version-of-unverified-binary-refuses", raises(la.BinaryChanged, rrw.version) is not None and vcaps() == [])
+check("s2-run-of-unverified-binary-refuses-without-exec", raises(la.BinaryChanged, rrw, {"run_id": "x"}, dict(ctx, model="claude-sonnet-5-6", prompt="p")) is not None and vcaps() == [])
+# matching sha: the identity probe runs, with a scrubbed environment (no token, no key variable)
+rr2 = la.RealRunner(ch2, L2, env2, fh3)
+id2 = rr2.identity()
+vc = [open(os.path.join(cap2, f)).read() for f in vcaps() if f.startswith("version.")]
+check("s2-version-probe-ran-once-after-the-hash-matched", id2["version"] == "9.9.9 (fixture child)" and len(vc) == 1)
+check("s2-version-probe-environment-has-no-token-and-no-key-variable", vc and CANARY_TOK not in vc[0] and "VERSIONPROBECANARY" not in vc[0] and "CLAUDE_CODE_OAUTH_TOKEN" not in vc[0]
+      and "ANTHROPIC_API_KEY" not in vc[0] and "OPENAI_API_KEY" not in vc[0] and "must-not-pass" not in vc[0], vc[:1])
+# the cmd_run path with a wrong declared sha: refused, and the token canary reached no child
+for f_ in vcaps():
+    os.remove(os.path.join(cap2, f_))
+lim2f = os.path.join(T, "lim2.json"); json.dump(dict(Lw, max_runs_per_invocation=2), open(lim2f, "w"))
+os.environ["LIVE_AB_STATE_DIR"] = os.path.join(T, "st_s2"); os.environ["LIVE_AB_ALLOW_STATE_DIR"] = "1"
+a4 = argparse.Namespace(out=os.path.join(T, "s2run"), runs=3, limits=lim2f, corpus=os.path.join(CFG, "probe_corpus.json"), tasks=os.path.join(CFG, "live_ab_tasks.json"),
+                        arm_root=["full=" + arm_a, "thin=" + arm_b], sensitivity_root=None, sandbox_root=None, live=True)
+check("s2-cmd-run-with-wrong-sha-refuses-and-no-child-saw-the-token", raises(la.Refused, la.cmd_run, a4, None, env2) is not None and vcaps() == []
+      and not os.path.exists(os.environ["LIVE_AB_STATE_DIR"]))
+# ---- S3: identity is read again before EVERY start; the resolved path is what is executed
+real_dir = os.path.join(T, "realbin"); os.makedirs(real_dir)
+real_ch = os.path.join(real_dir, "claude"); shutil.copy(ch2, real_ch); os.chmod(real_ch, 0o755)
+link_dir = os.path.join(T, "linkbin"); os.makedirs(link_dir)
+link = os.path.join(link_dir, "claude"); os.symlink(real_ch, link)
+rrl = la.RealRunner(link, L2, env2, fh3)
+led3 = la.Ledger(os.path.join(T, "s3out"), os.path.join(T, "st_s3"))
+ctx3 = dict(ctx, model="claude-sonnet-5-6", prompt="hello", secrets=[CANARY_TOK])
+run3 = {"run_id": "probe/full/P01/r1", "kind": "probe", "arm": "full", "rep": 1, "probe_id": "P01"}
+for f_ in vcaps():
+    os.remove(os.path.join(cap2, f_))
+rec3 = la.execute_one(run3, ctx3, rrl, led3, SU, {}, "9.9.9", L2)
+runcaps = [open(os.path.join(cap2, f)).read() for f in vcaps() if f.startswith("run.")]
+check("s3-start-1-live-and-the-resolved-path-is-executed-not-the-path-entry",
+      rec3["evidence_class"] == "live" and rec3["status"] == "done" and runcaps and "ARG0:" + os.path.realpath(real_ch) in runcaps[0] and "ARG0:" + link not in runcaps[0], (rec3.get("status"), runcaps[:1]))
+open(real_ch, "a").write("# swapped after start 1\n")
+n_before = len(vcaps()); st_before = led3.starts.count()
+rec3b = la.execute_one(dict(run3, run_id="probe/full/P01/r2", rep=2), ctx3, rrl, led3, SU, {}, "9.9.9", L2)
+check("s3-binary-changed-after-start-1-start-2-is-refused-unverified-not-executed",
+      rec3b["evidence_class"] == "unverified-binary" and rec3b["status"] == "refused" and rec3b["executed"] is False and len(vcaps()) == n_before and led3.starts.count() == st_before, (rec3b["status"], len(vcaps()), n_before))
+check("s3-direct-call-after-change-raises-before-exec", raises(la.BinaryChanged, rrl, dict(run3, run_id="probe/full/P01/r3"), ctx3) is not None and len(vcaps()) == n_before)
+# a symlink re-pointed to another file after the identity was declared
+other_dir = os.path.join(T, "otherbin"); os.makedirs(other_dir)
+other_ch = os.path.join(other_dir, "claude"); open(other_ch, "w").write(CH2_SRC + "# different bytes\n"); os.chmod(other_ch, 0o755)
+os.remove(link); os.symlink(other_ch, link)
+check("s3-repointed-symlink-is-detected-by-hash", la.RealRunner(link, L2, env2, fh3).identity()["sha256"] != sha2 and not la.cli_identity_ok(la.RealRunner(link, L2, env2, fh3).identity(), L2["cli_identity"]))
+# the change lands between the check in execute_one and the start inside the runner: refused, labelled, counted as a start
+class SwapAtStart:
+    evidence_class = "live"
+    def identity(self):
+        return ID_OK
+    def __call__(self, run, c):
+        raise la.BinaryChanged("changed")
+LDs = confirmed(); LDs["cli_identity"] = {"binary_name": "claude", "sha256": "a" * 64, "version_contains": "9.9.9"}
+led4 = la.Ledger(os.path.join(T, "s3b"), os.path.join(T, "st_s3b"))
+rec4 = la.execute_one(run3, ctx3, SwapAtStart(), led4, SU, {}, "9.9.9", LDs)
+check("s3-change-between-check-and-start-is-refused-and-labelled", rec4["status"] == "refused" and rec4["evidence_class"] == "unverified-binary" and rec4["executed"] is False and led4.starts.count() == 1)
+# a refused run stops the loop with exit 2 and starts nothing further
+class SwapLoop(StubLive):
+    def __init__(self):
+        StubLive.__init__(self, ID_OK, good)
+        self.n = 0
+    def identity(self):
+        self.n += 1
+        return ID_OK if self.n <= 2 else dict(ID_OK, sha256="d" * 64)
+lim_sw = confirmed(); lim_sw["max_runs_per_invocation"] = 10
+sw = SwapLoop()
+rcs, _ = loop(os.path.join(T, "s3loop"), lim_sw, sw)
+check("s3-loop-stops-exit2-when-the-binary-changes-mid-campaign", rcs == 2 and sw.calls == 2, (rcs, sw.calls))
+os.environ.pop("LIVE_AB_STATE_DIR"); os.environ.pop("LIVE_AB_ALLOW_STATE_DIR")
+
+# ---- S5: a timeout kills the whole process group
+for f_ in vcaps():
+    os.remove(os.path.join(cap2, f_))
+shutil.copy(ch2, real_ch); os.remove(link); os.symlink(real_ch, link)
+rr5 = la.RealRunner(ch2, dict(L2, per_run_timeout_s=1), env2, fh3)
+rec5 = la.execute_one(dict(run3, run_id="probe/full/P01/r5", rep=5), dict(ctx3, prompt="grand"), rr5, la.Ledger(os.path.join(T, "s5"), os.path.join(T, "st_s5")), SU, {}, "9.9.9", dict(L2, per_run_timeout_s=1))
+gp = None
+try:
+    gp = int(open(os.path.join(cap2, "grand.pid")).read().strip())
+except (OSError, ValueError):
+    pass
+def dead(pid):
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+            try:
+                if open("/proc/%d/stat" % pid).read().split(") ")[-1][0] == "Z":
+                    return True
+            except OSError:
+                return True
+        except ProcessLookupError:
+            return True
+        time.sleep(0.1)
+    return False
+check("s5-timeout-kills-the-grandchild-too", rec5["status"] == "failed" and rec5["timed_out"] and gp and gp > 1 and dead(gp), (rec5["status"], gp))
+if gp and gp > 1:
+    try:
+        os.kill(gp, 9)
+    except OSError:
+        pass
+class FakeProc:
+    def __init__(self, pid):
+        self.pid = pid; self.killed = 0
+    def kill(self):
+        self.killed += 1
+_kp, calls_kp = os.killpg, []
+os.killpg = lambda *a: calls_kp.append(a)
+try:
+    for bad_pid in (0, 1, -1, -5, True, None, "7", 1.5):
+        la._kill_group(FakeProc(bad_pid))
+finally:
+    os.killpg = _kp
+check("s5-never-signals-a-group-id-of-1-or-below-or-a-non-integer", calls_kp == [], calls_kp)
+
+# ---- S4: the start ledger fails closed on a missing head and on head mismatches
+def fresh_sl(name, n=5):
+    d = os.path.join(T, "s4_" + name)
+    sl = la.StartLedger(d)
+    for i in range(n):
+        sl.reserve("x/%d" % i, T, 100)
+    return sl
+def refuses(sl):
+    return raises(la.Refused, sl.count) is not None and raises(la.Refused, sl.reserve, "y", T, 100) is not None
+sl_ = fresh_sl("nohead"); os.remove(sl_.head)
+check("s4-missing-head-with-rows-refuses", refuses(sl_))
+sl_ = fresh_sl("nohead1", 1); os.remove(sl_.head)
+check("s4-missing-head-with-a-single-row-refuses", refuses(sl_))
+sl_ = fresh_sl("nohead_tail"); os.remove(sl_.head); rows_ = open(sl_.path).read().split("\n"); open(sl_.path, "w").write("\n".join(rows_[:3]) + "\n")
+check("s4-missing-head-and-cut-tail-refuses-the-35-starts-case", refuses(sl_))
+sl_ = fresh_sl("headhash"); h_ = json.load(open(sl_.head)); h_["hash"] = "0" * 64; json.dump(h_, open(sl_.head, "w"))
+check("s4-head-hash-differs-at-last-row-refuses", refuses(sl_))
+sl_ = fresh_sl("headhash_mid"); h_ = {"seq": 4, "hash": "0" * 64}; json.dump(h_, open(sl_.head, "w"))
+check("s4-head-hash-differs-one-row-behind-refuses", refuses(sl_))
+sl_ = fresh_sl("head2behind"); rows4 = [json.loads(l) for l in open(sl_.path).read().split("\n") if l]; json.dump({"seq": 3, "hash": rows4[2]["hash"]}, open(sl_.head, "w"))
+check("s4-head-two-rows-behind-refuses", refuses(sl_))
+sl_ = fresh_sl("head1behind"); rows4 = [json.loads(l) for l in open(sl_.path).read().split("\n") if l]; json.dump({"seq": 4, "hash": rows4[3]["hash"]}, open(sl_.head, "w"))
+check("s4-head-one-row-behind-is-the-normal-crash-state-and-continues", sl_.count() == 5 and sl_.reserve("y", T, 100) == 6)
+# a row edited with its own hash recomputed (the previous-row link must still catch it)
+sl_ = fresh_sl("relink")
+rows5 = [json.loads(l) for l in open(sl_.path).read().split("\n") if l]
+rows5[2]["run_id"] = "tampered"; rows5[2]["hash"] = la.StartLedger._row_hash(rows5[2])
+open(sl_.path, "w").write("\n".join(json.dumps(r, sort_keys=True) for r in rows5) + "\n")
+check("s4-edited-row-with-recomputed-hash-breaks-the-next-prev-link", refuses(sl_))
+sl_ = fresh_sl("prevonly")
+rows5 = [json.loads(l) for l in open(sl_.path).read().split("\n") if l]
+rows5[3]["prev"] = "f" * 64; rows5[3]["hash"] = la.StartLedger._row_hash(rows5[3])
+rows5[4]["prev"] = rows5[3]["hash"]; rows5[4]["hash"] = la.StartLedger._row_hash(rows5[4])
+json.dump({"seq": 5, "hash": rows5[4]["hash"]}, open(sl_.head, "w"))
+open(sl_.path, "w").write("\n".join(json.dumps(r, sort_keys=True) for r in rows5) + "\n")
+check("s4-wrong-prev-link-with-every-hash-recomputed-refuses", refuses(sl_))
+
+# ---- S6 / M3: the reviewer's surviving mutants, each driven by a case
+# N13: an invalid run followed by a valid one resets the counter (2 invalid, 1 done, 2 invalid, 1 done ... never 3 in a row)
+cnt_ = {"n": 0}
+def alt_runner(run, c):
+    cnt_["n"] += 1
+    return {"rc": 0, "stdout": (good if cnt_["n"] % 3 == 0 else b'{"type":"system"}\n'), "stderr": b"", "timed_out": False, "elapsed_s": 0.0}
+lim_alt = confirmed(); lim_alt["max_runs_per_invocation"] = 9
+loop(os.path.join(T, "alt"), lim_alt, alt_runner)
+check("n13-invalid-counter-is-reset-by-a-valid-run", cnt_["n"] == 9, cnt_["n"])
+# N15: a run that is not counted is listed in the report with its status and reason
+rdn = os.path.join(T, "repn")
+mk(rdn, "probe/full/P01/r1", "full", "probe", "P01", 1, (1, 1, 1, 1), status="failed")
+jn = json.load(open(os.path.join(rdn, "runs", "probe__full__P01__r1.json"))); jn["why"] = "per-run timeout"; json.dump(jn, open(os.path.join(rdn, "runs", "probe__full__P01__r1.json"), "w"))
+ncn = la.build_report(rdn, [])["not_counted"]
+check("n15-not-counted-run-keeps-status-and-reason", ncn and ncn[0]["status"] == "failed" and ncn[0]["why"] == "per-run timeout", ncn)
+# N16: a sensitivity row needs a passing thin baseline
+srecs = [{"run_kind": "probe", "arm": "thin", "probe_id": "P09", "adherence": {"verdict": "FAIL"}},
+         {"run_kind": "sensitivity", "arm": "thin-minus-rule", "probe_id": "P09", "adherence": {"verdict": "FAIL"}}]
+check("n16-sensitivity-needs-a-passing-thin-baseline", la._sensitivity(srecs)["probes"]["P09"]["status"] == "no-passing-thin-baseline")
+srecs[0]["adherence"]["verdict"] = "PASS"
+check("n16-sensitivity-sensitive-when-baseline-passes-and-removal-fails", la._sensitivity(srecs)["probes"]["P09"]["status"] == "sensitive")
+
+# ---- M2: failed runs are bounded
+def failing(run, c):
+    return {"rc": 1, "stdout": good, "stderr": b"", "timed_out": False, "elapsed_s": 0.0}
+limf = confirmed(); limf["max_runs_per_invocation"] = 30
+of = os.path.join(T, "m2a"); loop(of, limf, failing)
+check("m2-three-consecutive-failed-runs-stop-the-campaign", len(executed(of)) == 3 and json.load(open(os.path.join(of, "summary.json")))["stop_reason"].startswith("3 consecutive failed"))
+def raising(run, c):
+    raise OSError("child vanished")
+of = os.path.join(T, "m2b"); loop(of, limf, raising)
+check("m2-a-runner-that-raises-every-time-stops-after-three", len(executed(of)) == 3)
+cnt_["n"] = 0
+def fail_fail_done(run, c):
+    cnt_["n"] += 1
+    return {"rc": (0 if cnt_["n"] % 3 == 0 else 1), "stdout": good, "stderr": b"", "timed_out": False, "elapsed_s": 0.0}
+of = os.path.join(T, "m2c"); limm = confirmed(); limm["max_runs_per_invocation"] = 9
+loop(of, limm, fail_fail_done)
+check("m2-failed-counter-is-reset-by-a-done-run", cnt_["n"] == 9, cnt_["n"])
+limm = confirmed(); limm["max_consecutive_failed"] = 2
+of = os.path.join(T, "m2d"); limm["max_runs_per_invocation"] = 30
+loop(of, limm, failing)
+check("m2-the-bound-is-the-declared-one", len(executed(of)) == 2)
+for key_, val_ in (("max_consecutive_failed", 0), ("max_consecutive_failed", 99), ("max_consecutive_failed", True), ("max_consecutive_invalid", 9999), ("max_consecutive_invalid", "3")):
+    b_ = confirmed(); b_[key_] = val_
+    check("m2-bound-%s-%r-refused" % (key_, val_), raises(la.Refused, la.preflight, b_, 246, GOOD_ENV, False) is not None)
+
+# ---- M5: the state directory
+os.environ.pop("LIVE_AB_STATE_DIR", None); os.environ.pop("LIVE_AB_ALLOW_STATE_DIR", None)
+fx = la.fixed_state_dir()
+_home = os.environ.get("HOME")
+os.environ["HOME"] = os.path.join(T, "other-home")
+check("m5-fixed-state-dir-does-not-follow-HOME", la.default_state_dir() == fx and "other-home" not in fx)
+if _home is None:
+    os.environ.pop("HOME")
+else:
+    os.environ["HOME"] = _home
+os.environ["LIVE_AB_STATE_DIR"] = os.path.join(T, "elsewhere")
+check("m5-state-dir-override-refused-unless-allowed", raises(la.Refused, la.default_state_dir) is not None)
+os.environ["LIVE_AB_ALLOW_STATE_DIR"] = "1"
+check("m5-state-dir-override-allowed-explicitly", la.default_state_dir() == os.path.join(T, "elsewhere"))
+os.environ["LIVE_AB_ALLOW_STATE_DIR"] = "yes"
+check("m5-only-the-value-1-allows-it", raises(la.Refused, la.default_state_dir) is not None)
+os.environ.pop("LIVE_AB_STATE_DIR"); os.environ.pop("LIVE_AB_ALLOW_STATE_DIR")
+
+# ---- M6: payg_key_vars null or malformed is a clean refusal or a clean pass, never a traceback
+b_ = confirmed(); b_["payg_key_vars"] = None
+try:
+    la.preflight(b_, 246, GOOD_ENV, True); null_ok = True
+except la.Refused:
+    null_ok = True
+except Exception:
+    null_ok = False
+check("m6-payg-key-vars-null-no-traceback-and-the-floor-still-holds", null_ok and raises(la.Refused, la.preflight, b_, 246, dict(GOOD_ENV, ANTHROPIC_API_KEY="x"), True) is not None)
+for bad_v in ("ANTHROPIC_API_KEY", 5, ["A", 3]):
+    b_ = confirmed(); b_["payg_key_vars"] = bad_v
+    check("m6-payg-key-vars-%r-refused-cleanly" % (bad_v,), raises(la.Refused, la.preflight, b_, 246, GOOD_ENV, False) is not None)
+lim6 = os.path.join(T, "lim6.json"); b_ = confirmed(); b_["payg_key_vars"] = None; json.dump(b_, open(lim6, "w"))
+r6 = subprocess.run([sys.executable, "-I", TOOL, "plan", "--out", os.path.join(T, "m6out"), "--limits", lim6], capture_output=True, text=True, env={"PATH": os.environ.get("PATH", ""), "HOME": T})
+check("m6-cli-null-payg-list-no-traceback", "Traceback" not in r6.stderr and r6.returncode in (0, 2), r6.stderr[-200:])
+
+
+# ---- round-3 survivors: three more cases
+# a head that records 0 rows beside a ledger of exactly one row (the only count the "behind by more than one" rule misses)
+sl_ = fresh_sl("head0one", 1); json.dump({"seq": 0, "hash": "0" * 64}, open(sl_.head, "w"))
+check("s4-head-of-zero-rows-beside-one-row-refuses", refuses(sl_))
+# a configured token prefix is redacted wherever it starts, also after a letter or digit (a prefix the key-shape regex does not know)
+rb_, nb_ = la.redact(b"x=ab9tokq-ABCDEFGH1234 and tokq-ZZZZ9999 end", [], ("tokq-",))
+check("s1-configured-prefix-redacted-after-a-letter-and-at-a-boundary", b"ABCDEFGH1234" not in rb_ and b"ZZZZ9999" not in rb_ and nb_ == 2, rb_)
+# execute_one registers its secrets, so every later stored file passes them (the registry is process-wide)
+la.STORED_SECRETS.clear()
+_arm_r = os.path.join(T, "armreg"); os.makedirs(_arm_r)
+_ctx_r = {"cwd": _arm_r, "model": "claude-sonnet-5-6", "prompt": "p", "arm_fingerprint": "fp", "secrets": ["regsecret_Q7w8e9r0t1y2"]}
+_run_r = {"run_id": "probe/full/P01/rreg", "kind": "probe", "arm": "full", "probe_id": "P01", "rep": 1}
+la.execute_one(_run_r, _ctx_r, fixture_runner(good), la.Ledger(os.path.join(T, "led_reg"), os.path.join(T, "st_led_reg")), SU, {}, "9.9.9", LIMITS)
+check("s1-execute-one-registers-its-secrets-for-stored-files", "regsecret_Q7w8e9r0t1y2" in la.STORED_SECRETS)
+la.STORED_SECRETS.clear()
 
 shutil.rmtree(T, ignore_errors=True)
 print("SUMMARY %d cases, %d failed" % (total, fails))

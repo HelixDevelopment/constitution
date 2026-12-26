@@ -60,11 +60,12 @@
     "binary_name": "claude",
     "sha256": null,
     "version_contains": null,
-    "status": "UNCONFIRMED: the operator records the sha256 of the real claude binary and a string its --version output contains; until both are set live mode refuses and a record would be labelled unverified-binary"
+    "status": "UNCONFIRMED: the operator records the sha256 of the real claude binary and a string its --version output contains; until both are set live mode refuses and a record would be labelled unverified-binary. binary_name must equal the basename of the RESOLVED real path of the claude executable on this host (readlink -f of the PATH entry); a native install resolves to a file named after the version, for example 2.1.356, so binary_name is that name, not claude. See docs/guides/context_live_ab.md for the three commands that record the identity"
   },
   "effort": {
     "value": null,
     "status": "UNCONFIRMED: the harness passes no effort flag (none was verified); the operator records the effort level both arm checkouts use (identical settings), for example the name of the default; live mode refuses while this is empty"
   },
-  "max_consecutive_invalid": 3
+  "max_consecutive_invalid": 3,
+  "max_consecutive_failed": 3
 }

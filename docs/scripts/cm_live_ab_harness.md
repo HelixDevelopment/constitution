@@ -20,6 +20,8 @@
 ## Overview
 Checks the guard values of the WP8 harness without starting a run: the engine's dry plan gives 246 runs, `hard_cap` is between 246 and 260, the engine keeps its code ceiling `HARD_CAP_MAX = 260`, the alias class is subscription, the credential variable is not an API-key variable, no tier is fable or haiku, every tier has a unique integer `cost_rank` with sonnet cheaper than opus, the pay-as-you-go variable list names the two Anthropic variables, no subscription token prefix is API-key shaped, the engine keeps its code floor of the pay-as-you-go guard and rejects abbreviated flags, the operator confirmation is recorded, and no file under `tests/` passes the live flag.
 
+Also: a flag split by quotes or joined by `+` is seen (quotes, backslashes and plus signs are removed before a second search); a limits file with no `claude-sonnet-` tier, or with `max_consecutive_invalid` or `max_consecutive_failed` outside 1 to 10, fails. Stated limits: a flag built by printf or from a variable is not seen, and a test that passes another tool's own `--live` argument gets a false refusal (rename that argument).
+
 ## Prerequisites
 `bash`, `python3`.
 

@@ -70,10 +70,10 @@ mut start-ledger-not-private '        os.makedirs(self.dir, mode=0o700, exist_ok
 mut start-ledger-count-not-checked '    ledger.starts.count()                      # an unreadable start ledger refuses before anything starts' '    pass'
 mut runner-exception-not-counted '    except Exception as e:                                   # the process may have started: the row above stands' '    except KeyError as e:'
 mut payg-key-accepted '    if set_payg:' '    if False:'
-mut payg-var-list-ignored 'set_payg = [v for v in sorted(set(PAYG_FLOOR_VARS) | set(limits.get("payg_key_vars", []))) if env.get(v)]' 'set_payg = []'
+mut payg-var-list-ignored 'set_payg = [v for v in sorted(set(PAYG_FLOOR_VARS) | set(payg_vars(limits))) if env.get(v)]' 'set_payg = []'
 mut payg-floor-vars-emptied 'PAYG_FLOOR_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")' 'PAYG_FLOOR_VARS = ()'
 mut floor-prefix-list-unchecked '        if PAYG_FLOOR_PREFIX.startswith(x) or x.startswith(PAYG_FLOOR_PREFIX):' '        if False:'
-mut floor-var-name-unchecked '    if var in PAYG_FLOOR_VARS or var in (limits.get("payg_key_vars") or []) or "API_KEY" in var:' '    if False:'
+mut floor-var-name-unchecked '    if var in PAYG_FLOOR_VARS or var in payg_vars(limits) or "API_KEY" in var:' '    if False:'
 mut fable-haiku-tier-accepted 'FORBIDDEN_MODEL_RE = re.compile(r"fable|haiku", re.I)' 'FORBIDDEN_MODEL_RE = re.compile(r"zzzzzz", re.I)'
 mut haiku-only-fable-refused 'FORBIDDEN_MODEL_RE = re.compile(r"fable|haiku", re.I)' 'FORBIDDEN_MODEL_RE = re.compile(r"fable", re.I)'
 mut model-id-pin-unchecked '        if not ALLOWED_MODEL_RE.match(str(t.get("model", ""))):' '        if False:'
@@ -93,8 +93,8 @@ mut confirmation-not-required 'if not conf.get("by") or not conf.get("ref"):' 'i
 mut effort-not-required-live '        raise Refused("cli_identity (binary_name, sha256, version_contains) is not declared; records would be unverified-binary")' '        pass'
 mut fixture-counted-as-live 'getattr(runner, "evidence_class", EVIDENCE_FIXTURE)' 'EVIDENCE_LIVE'
 mut binary-identity-unchecked '        if not cli_identity_ok(ident, limits.get("cli_identity")):
-            ec = EVIDENCE_UNVERIFIED' '        if False:
-            ec = EVIDENCE_UNVERIFIED'
+            # The binary is not the declared one' '        if False:
+            # The binary is not the declared one'
 mut identity-sha-unchecked 'return os.path.basename(path) == declared["binary_name"] and h == declared["sha256"] and declared["version_contains"] in v' 'return os.path.basename(path) == declared["binary_name"] and declared["version_contains"] in v'
 mut identity-version-unchecked 'and h == declared["sha256"] and declared["version_contains"] in v' 'and h == declared["sha256"]'
 mut report-counts-fixtures '        if r.get("evidence_class") != EVIDENCE_LIVE:' '        if False:'
@@ -119,8 +119,8 @@ mut rate-limit-stderr-ignored '    if not zero and not real and RATE_LIMIT_RE.se
 mut consecutive-invalid-unbounded '        if consec >= max_inv:' '        if False:'
 mut per-invocation-bound-ignored 'if ran >= limits["max_runs_per_invocation"] or time.time() - t0 > limits["max_total_wall_s"]:' 'if False:'
 mut wall-bound-dropped ' or time.time() - t0 > limits["max_total_wall_s"]:' ':'
-mut child-env-leaks-environment 'return {"HOME": fake_home,' 'return {**env, "HOME": fake_home,'
-mut real-runner-passes-full-env 'r = subprocess.run(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home)' 'r = subprocess.run(argv, cwd=ctx["cwd"], env=dict(self.env)'
+mut child-env-leaks-environment 'return {"HOME": fake_home, "PATH": env.get("PATH"' 'return {**env, "HOME": fake_home, "PATH": env.get("PATH"'
+mut real-runner-passes-full-env 'proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home)' 'proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=dict(self.env)'
 mut real-runner-drops-model '"--model", ctx["model"], "--no-session-persistence"]' '"--no-session-persistence"]'
 mut real-runner-shared-home 'home = tempfile.mkdtemp(prefix="live_ab_home.")        # a fresh HOME for every run' 'home = self.home'
 mut rm-tree-guard-dropped 'not os.path.basename(p).startswith(("live_ab_home.", "live_ab_sbx."))' 'False'
@@ -133,7 +133,7 @@ mut token-redaction-exact-dropped '    for sv in secrets:
             continue' '    for sv in []:
         if not sv:
             continue'
-mut token-redaction-json-form-dropped '        for form in {sv, json.dumps(sv)[1:-1]}:' '        for form in {sv}:'
+mut token-redaction-json-form-dropped '        for form in sorted({sv, json.dumps(sv)[1:-1]}, key=len, reverse=True):' '        for form in sorted({sv}, key=len, reverse=True):'
 mut token-redaction-prefix-dropped '    for pf in prefixes:' '    for pf in []:'
 mut token-redaction-generic-dropped '    raw, k = SECRET_RE.subn(REDACTED, raw)' '    k = 0'
 mut token-value-in-refusal 'is not recognised as a subscription token (prefix test)" % var' 'is not recognised as a subscription token (prefix test)" % tok'
@@ -159,10 +159,61 @@ mut transcript-not-private 'fd = os.open(tpath, os.O_WRONLY | os.O_CREAT | os.O_
     os.chmod(tpath, 0o600)' 'fd = os.open(tpath, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
     with os.fdopen(fd, "wb") as f:
         f.write(raw)'
+# ---- round 3 mutants (reviewer mutants N2, N3, N7, N13, N15, N16 adopted verbatim in spirit; S1 to S6, M2, M5, M6)
+mut loop-passes-no-secrets '"secrets": secrets,' '"secrets": [],'
+mut start-ledger-prev-link-unchecked ' or row.get("prev") != prev' ''
+mut start-ledger-head-hash-unchecked '            if h["seq"] >= 1 and h.get("hash") != rows[h["seq"] - 1]["hash"]:' '            if False:'
+mut start-ledger-missing-head-accepted '        elif n:
+            raise Refused("start ledger has %d rows but no head file' '        elif False:
+            raise Refused("start ledger has %d rows but no head file'
+mut start-ledger-head-far-behind-accepted '            if n - h["seq"] > 1:' '            if False:'
+mut start-ledger-head-zero-with-rows-accepted '            if h["seq"] < 1 and n:' '            if False:'
+mut invalid-counter-never-reset 'consec = consec + 1 if rec["status"] == "invalid" else 0' 'consec = consec + 1 if rec["status"] == "invalid" else consec'
+mut failed-counter-never-reset 'consec_fail = consec_fail + 1 if rec["status"] == "failed" else 0' 'consec_fail = consec_fail + 1 if rec["status"] == "failed" else consec_fail'
+mut consecutive-failed-unbounded '        if consec_fail >= max_fail:' '        if False:'
+mut consecutive-bound-unvalidated '    if not isinstance(v, int) or isinstance(v, bool) or not 1 <= v <= MAX_CONSEC_BOUND:' '    if False:'
+mut not-counted-reason-hidden '"status": r.get("status"), "why": r.get("why")})' '"status": r.get("status"), "why": None})'
+mut sensitivity-any-baseline '        elif not t or t.count("PASS") != len(t):' '        elif False:'
+mut redaction-lookbehind-back 'SECRET_RE = re.compile(rb"(?:sk-ant-|sk-or-|sk-proj-)[A-Za-z0-9_\-]{4,}|sk-[A-Za-z0-9_\-]{20,}")' 'SECRET_RE = re.compile(rb"(?<![A-Za-z0-9])(?:sk-ant-|sk-or-|sk-proj-)[A-Za-z0-9_\-]{4,}|(?<![A-Za-z0-9])sk-[A-Za-z0-9_\-]{20,}")'
+mut redaction-bare-sk-too-short 'sk-[A-Za-z0-9_\-]{20,}")' 'sk-[A-Za-z0-9_\-]{2,}")'
+mut redaction-own-runs-dropped '        raw, k = _redact_own_runs(raw, sv)' '        k = 0'
+mut redaction-own-run-minimum-raised 'OWN_PREFIX_MIN = 8 ' 'OWN_PREFIX_MIN = 30'
+mut redaction-configured-prefix-lookbehind 'rx = re.compile(re.escape(pf.encode()) + rb"[A-Za-z0-9_\-]{4,}")' 'rx = re.compile(rb"(?<![A-Za-z0-9])" + re.escape(pf.encode()) + rb"[A-Za-z0-9_\-]{4,}")'
+mut write-json-not-redacted '    body, _ = redact(canon(obj).encode("utf-8"), sorted(STORED_SECRETS), ())' '    body = canon(obj).encode("utf-8")'
+mut stored-secrets-not-registered '    STORED_SECRETS.update(s_ for s_ in ctx.get("secrets", []) if s_)' '    pass'
+mut version-probe-with-token-env 'env=scrubbed_env(self.env, self.home), capture_output=True, text=True,' 'env=child_env(self.limits, self.env, self.home), capture_output=True, text=True,'
+mut version-probe-before-hash-match '        if (isinstance(decl, dict) and isinstance(decl.get("binary_name"), str) and decl.get("sha256") == h' '        if (True or isinstance(decl, dict) and isinstance(decl.get("binary_name"), str) and decl.get("sha256") == h'
+mut version-probe-name-unchecked '                and os.path.basename(real) == decl["binary_name"]):' '                and True):'
+mut identity-not-rechecked-at-start '        if not cli_identity_ok(ident, self.limits.get("cli_identity")):
+            raise BinaryChanged("the claude binary changed or does not match' '        if False:
+            raise BinaryChanged("the claude binary changed or does not match'
+mut path-entry-executed-not-resolved-path 'argv = [ident["path"], "-p"' 'argv = [self.bin, "-p"'
+mut unverified-binary-still-started '        if not cli_identity_ok(ident, limits.get("cli_identity")):
+            # The binary is not' '        if False:
+            # The binary is not'
+mut binary-changed-after-check-recorded-failed '    if out.get("runner_error") == "BinaryChanged":' '    if False:'
+mut loop-continues-after-refused-binary '        if rec["status"] == "refused":' '        if False:'
+mut timeout-kills-only-the-direct-child '                _kill_group(proc)                              # the child and everything it started' '                proc.kill()'
+mut child-not-in-its-own-session 'stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)' 'stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=False)'
+mut group-kill-without-pid-guards '    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1:
+        return
+    try:
+        pgid = os.getpgid(pid)
+    except OSError:
+        pgid = pid
+    if isinstance(pgid, int) and pgid > 1 and pgid == pid:' '    pgid = pid
+    if True:'
+mut state-dir-override-always-allowed '        if os.environ.get("LIVE_AB_ALLOW_STATE_DIR") != "1":' '        if False:'
+mut state-dir-follows-home '        home = pwd.getpwuid(os.getuid()).pw_dir' '        home = os.path.expanduser("~")'
+mut payg-list-not-validated '    if not isinstance(v, list) or any(not isinstance(x, str) for x in v):' '    if False:'
+mut payg-list-null-crashes '    if v is None:
+        return []
+    if not isinstance(v, list) or any(not isinstance(x, str) for x in v):' '    if any(not isinstance(x, str) for x in v):'
 # Equivalent mutants considered and NOT listed (each is subsumed by a second defence, so no test can tell them apart):
 #  - dropping only the PAYG_FLOOR_PREFIX test in preflight (check_floor already refuses any subscription prefix that could match an API-shaped token);
 #  - dropping only the first (isApiErrorMessage + 429) branch of rate_limit_signal (the bare 429 branch returns the same stop);
 #  - allowing abbreviations on the root parser only (the root takes no options of its own);
-#  - not redacting stderr (stderr is never stored; it is only read for the rate-limit text).
+#  - not redacting stderr (stderr is never stored; it is only read for the rate-limit text);
+#  - dropping only one of the two process-group guards of _kill_group (each alone blocks every value the cases pass; the combined mutant is listed);
 echo "SUMMARY killed=$killed survived=$survived"
 [ "$survived" -eq 0 ]

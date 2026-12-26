@@ -2,6 +2,7 @@ REFUSED: hard cap reached by the start ledger: 2 processes started (cap 2)
 REFUSED: hard cap reached by the start ledger: 2 processes started (cap 2)
 REFUSED: hard cap reached by the start ledger: 260 processes started (cap 260)
 REFUSED: hard cap reached by the start ledger: 17 processes started (cap 17)
+REFUSED: binary identity does not match the declared cli_identity at the start of this run; nothing was executed
 PASS plan-total-246
 PASS plan-split-216-12-18
 PASS plan-ids-unique
@@ -145,10 +146,10 @@ PASS tier-duplicate-cost-rank-refused
 PASS rm-tree-refuses-unrelated-directory
 PASS abbreviated-flag-is-not-accepted
 PASS live-class-needs-matching-identity-and-gets-it
-PASS identity-wrong-sha-labelled-unverified-binary
-PASS identity-wrong-name-labelled-unverified-binary
-PASS identity-wrong-version-labelled-unverified-binary
-PASS identity-no-identity-labelled-unverified-binary
+PASS identity-wrong-sha-labelled-unverified-binary-refused-not-run
+PASS identity-wrong-name-labelled-unverified-binary-refused-not-run
+PASS identity-wrong-version-labelled-unverified-binary-refused-not-run
+PASS identity-no-identity-labelled-unverified-binary-refused-not-run
 PASS undeclared-identity-labelled-unverified-binary
 PASS live-without-provider-response-id-is-invalid
 PASS session-record-labelled-single-prompt-surrogate
@@ -204,4 +205,68 @@ PASS transcript-private-even-with-umask-zero
 PASS haiku-tier-name-refused-with-sonnet-model-id
 PASS report-abbreviated-flag-is-not-accepted
 PASS damaged-start-ledger-refuses-before-any-run
-SUMMARY 176 cases, 0 failed
+PASS s1-line-start-after-json-newline-escape
+PASS s1-line-start-after-json-tab-escape
+PASS s1-truncated-own-token-after-newline-escape
+PASS s1-benign-words-untouched
+PASS s1-generated-sweep-of-preceding-characters-and-escapes
+PASS s1-own-run-below-minimum-is-not-claimed
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS s1-loop-path-passes-secrets-no-prefix-rule-matches
+PASS s1-write-json-redacts-every-stored-file
+PASS s2-wrong-sha-binary-is-never-executed
+PASS s2-wrong-name-binary-is-never-executed
+PASS s2-version-of-unverified-binary-refuses
+PASS s2-run-of-unverified-binary-refuses-without-exec
+PASS s2-version-probe-ran-once-after-the-hash-matched
+PASS s2-version-probe-environment-has-no-token-and-no-key-variable
+PASS s2-cmd-run-with-wrong-sha-refuses-and-no-child-saw-the-token
+PASS s3-start-1-live-and-the-resolved-path-is-executed-not-the-path-entry
+PASS s3-binary-changed-after-start-1-start-2-is-refused-unverified-not-executed
+PASS s3-direct-call-after-change-raises-before-exec
+PASS s3-repointed-symlink-is-detected-by-hash
+PASS s3-change-between-check-and-start-is-refused-and-labelled
+run: ran 3, terminal 2 of 246, INCOMPLETE (binary identity: binary identity does not match the declared cli_identity at the start of this run; nothing was executed)
+PASS s3-loop-stops-exit2-when-the-binary-changes-mid-campaign
+PASS s5-timeout-kills-the-grandchild-too
+PASS s5-never-signals-a-group-id-of-1-or-below-or-a-non-integer
+PASS s4-missing-head-with-rows-refuses
+PASS s4-missing-head-with-a-single-row-refuses
+PASS s4-missing-head-and-cut-tail-refuses-the-35-starts-case
+PASS s4-head-hash-differs-at-last-row-refuses
+PASS s4-head-hash-differs-one-row-behind-refuses
+PASS s4-head-two-rows-behind-refuses
+PASS s4-head-one-row-behind-is-the-normal-crash-state-and-continues
+PASS s4-edited-row-with-recomputed-hash-breaks-the-next-prev-link
+PASS s4-wrong-prev-link-with-every-hash-recomputed-refuses
+run: ran 9, terminal 9 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS n13-invalid-counter-is-reset-by-a-valid-run
+PASS n15-not-counted-run-keeps-status-and-reason
+PASS n16-sensitivity-needs-a-passing-thin-baseline
+PASS n16-sensitivity-sensitive-when-baseline-passes-and-removal-fails
+run: ran 3, terminal 3 of 246, INCOMPLETE (3 consecutive failed runs)
+PASS m2-three-consecutive-failed-runs-stop-the-campaign
+run: ran 3, terminal 3 of 246, INCOMPLETE (3 consecutive failed runs)
+PASS m2-a-runner-that-raises-every-time-stops-after-three
+run: ran 9, terminal 9 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS m2-failed-counter-is-reset-by-a-done-run
+run: ran 2, terminal 2 of 246, INCOMPLETE (2 consecutive failed runs)
+PASS m2-the-bound-is-the-declared-one
+PASS m2-bound-max_consecutive_failed-0-refused
+PASS m2-bound-max_consecutive_failed-99-refused
+PASS m2-bound-max_consecutive_failed-True-refused
+PASS m2-bound-max_consecutive_invalid-9999-refused
+PASS m2-bound-max_consecutive_invalid-'3'-refused
+PASS m5-fixed-state-dir-does-not-follow-HOME
+PASS m5-state-dir-override-refused-unless-allowed
+PASS m5-state-dir-override-allowed-explicitly
+PASS m5-only-the-value-1-allows-it
+PASS m6-payg-key-vars-null-no-traceback-and-the-floor-still-holds
+PASS m6-payg-key-vars-'ANTHROPIC_API_KEY'-refused-cleanly
+PASS m6-payg-key-vars-5-refused-cleanly
+PASS m6-payg-key-vars-['A', 3]-refused-cleanly
+PASS m6-cli-null-payg-list-no-traceback
+PASS s4-head-of-zero-rows-beside-one-row-refuses
+PASS s1-configured-prefix-redacted-after-a-letter-and-at-a-boundary
+PASS s1-execute-one-registers-its-secrets-for-stored-files
+SUMMARY 233 cases, 0 failed

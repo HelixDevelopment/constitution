@@ -21,6 +21,13 @@ ok   gate-level: hard_cap 261 (stub engine) -> FAIL rc=1 | VERDICT	FAIL
 ok   gate-level: fable tier (stub engine) -> FAIL   rc=1 | VERDICT	FAIL
 ok   gate-level: tiers without cost_rank (stub engine) -> FAIL rc=1 | VERDICT	FAIL
 ok   gate-level: API-shaped prefix (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   split-quote live flag -> FAIL                  rc=1 | VERDICT	FAIL
+ok   concatenated live flag -> FAIL                 rc=1 | VERDICT	FAIL
+ok   limits without the sonnet tier -> FAIL         rc=1 | VERDICT	FAIL
+ok   consecutive-invalid bound 9999 -> FAIL         rc=1 | VERDICT	FAIL
+ok   consecutive-failed bound 0 -> FAIL             rc=1 | VERDICT	FAIL
+ok   gate-level: consecutive bound 9999 (stub engine) -> FAIL rc=1 | VERDICT	FAIL
+ok   gate-level: no sonnet tier (stub engine) -> FAIL rc=1 | VERDICT	FAIL
 ok   unreadable plan record -> BLIND                rc=2 | VERDICT	BLIND
 ok   limits file missing -> BLIND                   rc=2 | VERDICT	BLIND
 ok   engine missing -> BLIND                        rc=2 | VERDICT	BLIND
@@ -30,6 +37,9 @@ KILLED   ceiling-check-dropped
 KILLED   cap-range-widened
 KILLED   fable-check-dropped
 KILLED   live-flag-check-dropped
+KILLED   live-flag-normalisation-dropped
+KILLED   sonnet-tier-required-dropped
+KILLED   consecutive-bounds-check-dropped
 KILLED   live-flag-comment-skip-dropped
 KILLED   live-flag-only-quoted
 KILLED   live-flag-evidence-flagged
@@ -43,4 +53,4 @@ KILLED   abbrev-check-dropped
 KILLED   engine-check-dropped
 KILLED   plan-step-ignored
 
-26 passed/killed, 0 failed
+33 passed/killed, 0 failed

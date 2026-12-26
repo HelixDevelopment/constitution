@@ -509,9 +509,51 @@ zero baseline; abbreviated flags rejected; usage errors exit 2. Tests:
 <code>tests/context/test_live_ab.sh</code> now drives
 <code>RealRunner</code> and <code>cmd_run</code> through a fixture child
 process (gate-logic, labelled).</li>
+<li><strong>Round 3 (review NO-GO fixes S1 to S6, M1 to M6; last
+round):</strong> redaction no longer depends on what precedes a value
+(S1): any <code>sk-ant-</code>, <code>sk-or-</code>,
+<code>sk-proj-</code> shape, a bare <code>sk-</code> string of 20 or
+more characters, the exact value (plain and JSON-escaped) and any run of
+8 or more leading characters of the own token are replaced wherever they
+start, in every stored stream and file (records, ledger rows and reports
+pass through the same function); tested with the reviewer's cases and a
+generated sweep of 31 preceding characters and escapes; the guide now
+lists what redaction does not cover. The real token is never in the
+environment of an unverified binary (S2): the binary is hashed first,
+<code>--version</code> runs only on a name and sha256 match and with a
+scrubbed environment (a canary child test records what reaches it).
+Identity (resolved path and sha256) is re-checked immediately before
+every run start and the resolved path is executed, never a PATH entry
+(S3); a binary that changed gives a <code>refused</code> record (class
+<code>unverified-binary</code>, exit 2); tested with a swapping fixture,
+a symlink repoint and a loop-stop case. A ledger with rows and no head
+file, a head more than one row behind, a head whose hash does not match
+its row and a head of 0 rows beside rows all refuse (S4). A timeout
+kills the whole process group (own session; never a group id of 1 or
+less, §11.4.263; grandchild test) (S5). The reviewer mutants (loop
+passing no secrets, ledger previous-link and head hash unchecked, N13,
+N15, N16) are adopted and killed, together with 30 more;
+<code>max_consecutive_failed</code> stops a campaign after N failed runs
+in a row (M2); the limits file explains that <code>binary_name</code> is
+the basename of the RESOLVED path and the guide gives the three commands
+that record it (M1); <code>payg_key_vars: null</code> is a clean pass or
+refusal, never a traceback (M6); the state dir is the passwd-entry home
+plus the fixed path, another location needs
+<code>LIVE_AB_ALLOW_STATE_DIR=1</code> and resets the cap (M5). Gate
+(M4): split-quote and concatenated flag forms are seen, a limits file
+without the sonnet tier or with consecutive bounds outside 1 to 10
+fails; stated limits: printf or variable forms are not seen and another
+tool's own <code>--live</code> argument gives a false refusal. Tests:
+<code>test_live_ab.sh</code> 233 cases, 0 failed; engine mutation 121 of
+121 killed (first full run: 114 killed, 3 anchors stale and 4 survivors,
+all fixed and re-run); gate test 33 cases, 21 of 21 mutants killed.
+Residuals: a time-of-check gap between the hash and the exec remains;
+deleting the ledger together with its head cannot be detected; a crash
+between the first row and its head needs a manual repair; no live run
+was made.</li>
 <li><strong>Gate <code>CM-LIVE-AB-HARNESS-GUARDED</code></strong>
 (<code>scripts/gates/cm_live_ab_harness.sh</code>, PASS 0 / FAIL 1 /
-BLIND 2) with its paired test (26 cases, 18 wrapper mutants, all killed;
+BLIND 2) with its paired test (33 cases, 21 wrapper mutants, all killed;
 round 2: the live flag is searched in every file under
 <code>tests/</code> in any shell form, abbreviations and unquoted forms
 included, comment lines and <code>--live-evidence</code> excepted; the
@@ -523,9 +565,9 @@ rows for the new tests; six script guides and
 <code>docs/guides/context_live_ab.md</code>.</li>
 <li><strong>Tests (test-first:
 <code>docs/qa/ctx_wp8/red_missing_tool.txt</code>, run against a missing
-tool):</strong> <code>tests/context/test_live_ab.sh</code> 167 of 168
-cases (gate-logic unit tests, labelled as such);
-<code>tests/context/test_live_ab_mutation.sh</code> 87 of 87 mutants
+tool):</strong> <code>tests/context/test_live_ab.sh</code> 233 cases, 0
+failed (gate-logic unit tests, labelled as such);
+<code>tests/context/test_live_ab_mutation.sh</code> 121 of 121 mutants
 killed (the reviewer mutants of the round-1 review adopted: R1 is
 superseded by the start ledger, the other 15 each map to a mutant; four
 equivalent mutants are listed in the test file) (cap off by one, cap

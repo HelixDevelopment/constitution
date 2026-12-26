@@ -18,7 +18,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Applies 87 one-line and multi-line mutants (cap, start ledger, pay-as-you-go floor, tier ranking, haiku and fable, identity, redaction and file modes, rate-limit shapes, report refusals, and the reviewer mutants of the round-1 review) to a copy of `live_ab.py` (cap off by one, pay-as-you-go key accepted, fable accepted, proxy used as truth, fixture counted as live, and others) and runs `test_live_ab.sh` against each; every mutant must make the suite fail.
+Applies 121 one-line and multi-line mutants (cap, start ledger, pay-as-you-go floor, tier ranking, haiku and fable, identity, redaction and file modes, rate-limit shapes, report refusals, and the reviewer mutants of the round-1 review) to a copy of `live_ab.py` (cap off by one, pay-as-you-go key accepted, fable accepted, proxy used as truth, fixture counted as live, and others) and runs `test_live_ab.sh` against each; every mutant must make the suite fail.
 
 ## Prerequisites
 `bash`, `python3`.
