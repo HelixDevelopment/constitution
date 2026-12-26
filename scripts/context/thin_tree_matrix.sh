@@ -65,7 +65,8 @@ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -C "$W/thin" -c user
   || { echo "committing the thin carriers in the clone failed" >&2; exit 2; }
 thin_commit="$(git -C "$W/thin" rev-parse HEAD)"
 [ "$(git -C "$W/thin" status --porcelain | wc -l)" -eq 0 ] || { echo "the thin clone is not clean after the commit" >&2; exit 2; }
-git -C "$W/thin" show HEAD:CLAUDE.md | grep -q '^> Generated thin carrier' || { echo "HEAD of the thin clone does not carry the thin CLAUDE.md" >&2; exit 2; }
+git -C "$W/thin" show HEAD:CLAUDE.md > "$W/head_claude.txt" 2>/dev/null   # no `| grep -q`: SIGPIPE under pipefail turns a hit into a miss
+grep -q '^> Generated thin carrier' "$W/head_claude.txt" || { echo "HEAD of the thin clone does not carry the thin CLAUDE.md" >&2; exit 2; }
 thin_bytes="$(wc -c < "$W/thin/CLAUDE.md")"; full_bytes="$(wc -c < "$W/full/CLAUDE.md")"
 printf '# rev %s thin-commit %s form %s CLAUDE.md full=%s thin=%s bytes\n' "$sha" "$thin_commit" "$FORM" "$full_bytes" "$thin_bytes"
 rc_any=0
