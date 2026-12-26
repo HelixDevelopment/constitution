@@ -528,6 +528,135 @@ and one fixture was relabelled by the author; the full sweep and full
 test suite were not run.</li>
 </ul>
 <h4
+id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
+efficiency WP2: generated L0 core and footprint gate (not a release;
+Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review
+owed)</h4>
+<ul>
+<li><strong>WP2 round 2 (PR 146 review R1, NO-GO with 7 important
+findings; this entry also states what changed in the core):</strong>
+<ul>
+<li><strong>The core now says each rule, not its first sentence (F2 to
+F5, F9, F10, F18).</strong> All 15 rule lines are reviewed verbatim
+spans, each bound by <code>reviewed_sha</code>: §12 and a new §12.1 line
+name the forbidden acts (suspending, hibernating, logging out the user),
+§11.4.122 states the ban on removal without asking the operator,
+§11.4.10 keeps "must not leak", no tracked-file storage, "never print or
+log" and rotation, §11.4.6 keeps "prove the cause or mark UNCONFIRMED",
+§11.4.288 is joined by a new §11.4.302 line (every change reaches
+<code>main</code> through a pull request where the project declares
+pull-request delivery), and §11.4.102 (investigate before fixing) is
+added. L0 is 5,913 B of 6,144 B after round 3 (5,445 B in round 2). §12
+reboot, poweroff and halt are not in the §12 rule files (only in a table
+elsewhere), so they are not claimed.</li>
+<li><strong>A rule dropped, or cut so that a required phrase is gone, no
+longer passes (F7, F14); a rule hollowed out while its phrases stay is
+still open (R2-2, follow-up).</strong> New independent oracle
+<code>config/context/core_required.json</code> (rule anchors and
+required phrases, read by the gate and by
+<code>test_core_layer.sh</code>, never by the data that builds the
+core); the gate FAILs when a rule has no core line or no longer says its
+phrases (a rule dropped from the data, §11.4.287 cut to "no agent",
+§11.4.113 cut to "Any force-push" all FAIL now).</li>
+<li><strong>Status check (F8):</strong> line 1 names both
+<code>HELIX-CTX ACTIVE</code> and <code>HELIX-CTX MONOLITH</code>; line
+2 no longer contradicts it.</li>
+<li><strong>Crashes are BLIND, not FAIL (F11):</strong> a builder
+traceback, <code>layer_limits.json</code> as an array, an unwritable
+<code>--out</code> and any engine crash now exit 2.</li>
+<li><strong>Refusals widened (F12):</strong> dates like
+<code>25 December 2026</code>, <code>Dec 25, 2026</code> and
+<code>2026/12/25</code>, and paths <code>~/</code>, <code>/opt/</code>,
+<code>/srv/</code> are refused in the data and in the generated
+core.</li>
+<li><strong>The gate no longer overclaims (F6):</strong> it judges the
+generated layers; the four carriers (739,353 to 809,130 B, all
+<code>full</code>) are measured and printed only. The carrier half of
+§11.4.141 M2 (per-carrier ceiling, FAIL on a missing carrier) is
+re-registered as <code>OWED-GATE-213</code>
+(<code>CM-CONTEXT-CARRIER-FOOTPRINT-CEILING</code>) until WP9; the sweep
+row and R29 say so.</li>
+<li><strong>Tests (F1, F13):</strong> <code>test_core_layer.sh</code> 40
+checks; core mutation test 15 of 15 killed (new: host path in data,
+generated-core scan, invalid JSON exits 0, ISO-only dates, narrow
+paths); footprint gate test 32 cases and 22 of 22 mutants killed (new:
+L1 limit, host-path check, negative control, phrase check, traceback,
+crash guard, limits array).
+<code>tests/context/test_core_layer_mutation.sh</code> has its manifest
+row and the runner-guide census is synced. Two mutants are equivalent
+and documented (core-form limit in the builder is bounded by the two
+layer budgets; the second unknown-anchor check).</li>
+<li><strong>Round 3 (R2-1, R2-3, R2-5, R2-6):</strong> the §12.1 core
+line now states all six forbidden classes (suspend, hibernate, log out
+incl. <code>systemctl --user --kill</code> and
+<code>user@&lt;uid&gt;.service</code>, unbounded-memory operations,
+rfkill/lid/power-button handlers, disabling logind/GDM/session
+managers), with matching phrases in <code>core_required.json</code>
+(round 4 adds "Forbidden operations", the full
+rfkill/lid-switch/power-button and logind/GDM/session-manager names,
+with a gate mutation case); L0 is 5,913 B of 6,144 B. Date refusals now
+also reject "December 2026", "25/12/2026" and "20261225"; an empty
+<code>status_phrases</code> is BLIND; §11.4.6 again says "when
+describing CAUSES". R2-2 (hollowed-out rule with phrases intact) stays
+an open follow-up.</li>
+<li><strong>What the old hand-written core dropped (F15),
+disclosed:</strong> the FAIL-bluff rule, the paired-mutation rule,
+"deterministic script logic is supreme", the no-placeholder rule, the
+hardlinked <code>.git</code> backup rule, the
+credentials-in-<code>accounts.md</code> pointer, the review-round
+budget, the definition of done and the
+<code>HELIX_CONSTITUTION_MODE</code> help text, token efficiency,
+progressive disclosure, one-task-one-session, the ban on squashing
+reviewed commits, and the old bounded-heavy-work line (the §12.1 line,
+round 3, restores the unbounded-memory ban and the session-manager ban;
+the §12.6 memory-ceiling half of the old line is not in the core) and
+the old session-manager line (restored in the §12.1 line). They remain
+in L1/L2/L3; whether any returns to L0 is a review decision (231 B are
+free). Stale docs fixed: README "Lean core" row,
+<code>generate_split.py</code> docstring,
+<code>PROGRESSIVE_DISCLOSURE.md</code>, the helix-constitution SKILL.md
+line (the core's status check cannot be satisfied until a router
+exists).</li>
+</ul></li>
+<li><strong>New (nothing flips; carriers stay full, router
+unchanged):</strong> <code>progressive/core.md</code> (L0) is now
+generated by <code>scripts/context/build_layers.py</code> from
+hand-edited data <code>config/context/core_anchors.json</code> plus the
+cards: 15 non-negotiable rule lines (§11.4, .6, .10, .102, .113, .122,
+.142, .156, .287, .288, .302, .292, .289, §12, §12.1; see round 2), the
+router status check and four pointers to L1, L2 and L3. A rule uses its
+card text or reviewed verbatim <code>spans</code> bound by
+<code>reviewed_sha</code>. at the first commit L0 was 4,973 B; after
+round 3 L0 is 5,913 B (budget 6,144 B) and L0 + L1 is 10,960 B (limit
+12,288 B); the derived <code>layer_limits.json</code> carries the new
+figures. The builder refuses a date, host path or project-specific path
+in the core, a duplicate or unknown anchor, a non-verbatim span, a stale
+review and an over-budget L0; <code>--check</code> now compares
+<code>core.md</code>.</li>
+<li><strong>Gate <code>CM-CONTEXT-FOOTPRINT-BUDGET</code></strong>
+(<code>scripts/gates/cm_context_footprint_budget.sh</code>, engine
+<code>scripts/context/footprint.py</code>; PASS 0 / FAIL 1 / BLIND 2)
+measures bytes and the bytes/4 token proxy per layer and carrier form,
+writes a machine-readable record, runs two control needles, and FAILs on
+an L0 or core-form overrun, a stale layer or a missing core anchor; an
+unmeasurable layer is BLIND, never PASS. Registered in the sweep (owed
+<code>OWED-GATE-144</code> removed from the deferrals), 2 manifest rows
+added for the gate test and <code>test_core_layer.sh</code>.</li>
+<li><strong>Tests:</strong>
+<code>tests/context/test_core_layer.sh</code> 28 checks (RED first: 7
+passed, 15 failed);
+<code>tests/context/test_core_layer_mutation.sh</code> 10 of 10 mutants
+killed (two first survived and were fixed by testing the refusal
+message; one equivalent mutant dropped and documented); gate mutation
+test 22 of 22; <code>test_build_layers.sh</code> 116 passed;
+<code>cm_context_layers_mutation_test.sh</code> 7 of 7 after its fixture
+roots copy <code>core.md</code>.</li>
+<li>Not verified: no independent review; tiktoken absent (bytes/4 only);
+no live session loads the core; full sweep and suite not run; the
+gate-test RED was recorded against an absent engine. Evidence:
+<code>docs/qa/ctx_wp2/</code>.</li>
+</ul>
+<h4
 id="context-efficiency-wp5a-follow-up-f7-round-3-review-of-pr-144-round-2-no-eval-pinned-adapt-set-survivors-killed-not-a-release-roadmap-item-con-pending-ctxopt-f7-provisional-independent-review-owed">Context
 efficiency WP5a follow-up F7, round 3 (review of PR 144 round 2): no
 eval, pinned adapt set, survivors killed (not a release; Roadmap-Item

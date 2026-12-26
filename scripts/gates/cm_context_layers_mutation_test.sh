@@ -19,7 +19,7 @@ want() { # name want-rc gate root [env...]
 # scratch roots: the canon and the data are links to the real files, the generated layers are private copies
 mkroot() { local d="$T/$1"; mkdir -p "$d/progressive" "$d/config"
   ln -s "$REAL/Constitution.md" "$d/Constitution.md"; cp -r "$REAL/config/context" "$d/config/context"
-  local f; for f in catalog.json rules_manifest.json index.md cards.json; do cp "$REAL/progressive/$f" "$d/progressive/$f"; done
+  local f; for f in catalog.json rules_manifest.json index.md cards.json core.md; do cp "$REAL/progressive/$f" "$d/progressive/$f"; done
   cp -r "$REAL/progressive/rules" "$d/progressive/rules"; }
 mkroot good; mkroot drift; mkroot nocard; mkroot nolimits
 printf 'tampered\n' >> "$T/drift/progressive/index.md"
