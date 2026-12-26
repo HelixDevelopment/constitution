@@ -27,7 +27,7 @@ mkroot() { local d="$T/$1"; mkdir -p "$d/progressive" "$d/config"
   cp -r "$REAL/progressive/rules" "$d/progressive/rules"; }
 # the builder is the real one (the staleness check is its --check); scratch roots keep private copies of the layers
 export CM_CONTEXT_FOOTPRINT_BUILDER="$REAL/scripts/context/build_layers.py"
-for r in good norule nostatus stamp stamp2 hostp big cards l1big empty nocore nolimits nodata noreq limarr stale nocanon dropdata trunc nostat; do mkroot "$r"; done
+for r in good norule nostatus stamp stamp2 hostp big cards l1big empty nocore nolimits nodata noreq limarr stale nocanon dropdata trunc trunc12 nostat; do mkroot "$r"; done
 python3 -I - "$T" <<'PY'
 import sys,re,json
 T=sys.argv[1]
@@ -59,15 +59,21 @@ PY
 rm "$T/nocore/progressive/core.md" "$T/nolimits/config/context/layer_limits.json" "$T/nodata/config/context/core_anchors.json" "$T/noreq/config/context/core_required.json"
 # F14/F7: the core data and the core are regenerated CONSISTENTLY (the builder's own --check passes), so only the
 # independent oracle config/context/core_required.json can notice a rule that is gone or cut short
-python3 -I - "$T/dropdata/config/context/core_anchors.json" "$T/trunc/config/context/core_anchors.json" <<'PY'
+python3 -I - "$T/dropdata/config/context/core_anchors.json" "$T/trunc/config/context/core_anchors.json" "$T/trunc12/config/context/core_anchors.json" <<'PY'
 import json,sys
 p=sys.argv[1]; d=json.load(open(p)); d["rules"]=[r for r in d["rules"] if r["anchor"]!="§11.4.113"]; json.dump(d,open(p,"w"),ensure_ascii=False,indent=1)
 p=sys.argv[2]; d=json.load(open(p))
 for r in d["rules"]:
     if r["anchor"]=="§11.4.287": r["spans"]=["no agent"]
 json.dump(d,open(p,"w"),ensure_ascii=False,indent=1)
+# R3 F-1: items 5 and 6 of section 12.1 cut to their first name, and the "Forbidden operations" head dropped, each regenerated consistently
+p=sys.argv[3]; d=json.load(open(p))
+for r in d["rules"]:
+    if r["anchor"]=="§12.1":
+        r["spans"]=["**Suspending the host**","**Hibernating / hybrid-sleeping**","**Logging out the user**: `loginctl terminate-session`,\n   `pkill -u <user>`, `systemctl --user --kill`, anything that\n   signals `user@<uid>.service`.","**Unbounded-memory operations** inside `user@<uid>.service`\n   cgroup.","**Programmatic rfkill toggles","**Disabling systemd-logind"]
+json.dump(d,open(p,"w"),ensure_ascii=False,indent=1)
 PY
-for r in dropdata trunc; do python3 -I "$REAL/scripts/context/build_layers.py" --write --source "$T/$r/Constitution.md" --out "$T/$r/progressive" --config "$T/$r/config/context" >"$T/regen_$r.out" 2>&1 || echo "regen $r failed: $(tail -1 "$T/regen_$r.out")"; done
+for r in dropdata trunc trunc12; do python3 -I "$REAL/scripts/context/build_layers.py" --write --source "$T/$r/Constitution.md" --out "$T/$r/progressive" --config "$T/$r/config/context" >"$T/regen_$r.out" 2>&1 || echo "regen $r failed: $(tail -1 "$T/regen_$r.out")"; done
 # stale: a root whose canon is a private copy with one core rule's text changed; its layers still match the OLD canon
 rm "$T/stale/Constitution.md"; cp "$REAL/Constitution.md" "$T/stale/Constitution.md"
 python3 -I - "$T/stale/Constitution.md" <<'PY'
@@ -91,6 +97,7 @@ want "empty status_phrases in the oracle -> BLIND" 2 "$GATE" "$T/nostat" "core_r
 want "layer_limits.json is a JSON array -> BLIND, no traceback" 2 "$GATE" "$T/limarr" "layer_limits.json unreadable" X=1
 want "a rule dropped from the core data and the core regenerated -> FAIL (F14)" 1 "$GATE" "$T/dropdata" "core anchor §11.4.113 has no rule line" X=1
 want "a rule cut to two words, core regenerated -> FAIL (F7)" 1 "$GATE" "$T/trunc" "core rule §11.4.287 no longer says" X=1
+want "section 12.1 items 5, 6 and the head cut, core regenerated -> FAIL (R3 F-1)" 1 "$GATE" "$T/trunc12" "core rule §12.1 no longer says" X=1
 want "a long-form date in the core -> FAIL" 1 "$GATE" "$T/stamp2" "holds a date" X=1
 want "~/, /opt/ and /srv/ in the core -> FAIL" 1 "$GATE" "$T/hostp" "host path" X=1
 want "L1 over its limit -> FAIL" 1 "$GATE" "$T/l1big" "L1 index is" X=1
@@ -160,7 +167,7 @@ PY
   for c in "norule|1|core anchor §11.4.113 has no rule line" "nostatus|1|lacks the required text" "stamp|1|holds a date" \
            "big|1|over its budget" "big|1|core form (L0 + L1)" "cards|1|cards form is" "stale|1|stale versus canon" \
            "empty|2|is empty" "nocore|2|missing or unreadable" "nolimits|2|layer_limits.json unreadable" \
-           "nodata|2|could not complete" "noreq|2|core_required.json unreadable" "limarr|2|layer_limits.json unreadable" "dropdata|1|has no rule line" "trunc|1|no longer says" "stamp2|1|holds a date" "hostp|1|host path" "l1big|1|L1 index is" "nocanon|2|Constitution.md unreadable" "nostat|2|core_required.json unreadable"; do
+           "nodata|2|could not complete" "noreq|2|core_required.json unreadable" "limarr|2|layer_limits.json unreadable" "dropdata|1|has no rule line" "trunc|1|no longer says" "trunc12|1|no longer says" "stamp2|1|holds a date" "hostp|1|host path" "l1big|1|L1 index is" "nocanon|2|Constitution.md unreadable" "nostat|2|core_required.json unreadable"; do
     root="${c%%|*}"; wrc="${c#*|}"; pat="${wrc#*|}"; wrc="${wrc%%|*}"
     bash "$g" "$T/$root" >"$T/mo" 2>&1; rc=$?; { [ "$rc" = "$wrc" ] && grep -q -- "$pat" "$T/mo"; } || bad=1
   done

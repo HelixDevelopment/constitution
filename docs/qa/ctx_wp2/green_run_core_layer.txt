@@ -2,13 +2,13 @@
   PASS  C0b committed layers (core included) pass --check (got 0)
   PASS  C0c config/context/core_anchors.json exists
   PASS  C1 --write reproduces the committed core.md byte for byte
-  PASS  C2 three runs, one core hash (e30cac75d394a36942b4c2f71cfc4d64464f14a9851be3a3f6fce29566684030)
+  PASS  C2 three runs, one core hash (5d2ef60705f2c9613c3f2de736158e7fd1ffd236fd072761123d51a1a3129e74)
   PASS  C3 every core rule: id present, text verbatim canon
   PASS  C4 core_anchors.json names the twelve required rules
   PASS  C5 core has no date, host path, credential path or volatile token
   PASS  C6 core states the router status check and points to L1, L2 and L3
-  PASS  C7 L0 is 5445 B (limit 6144)
-  PASS  C7b core form is 10492 B (limit 12288)
+  PASS  C7 L0 is 5913 B (limit 6144)
+  PASS  C7b core form is 10960 B (limit 12288)
   PASS  C7c layer_limits.json records the L0 size and the core-form limit
   PASS  C8 a layer stale versus canon fails --check (got 1)
   PASS  C9 hand-edited core.md fails --check (got 1)
@@ -35,9 +35,12 @@
   PASS  C18.4 refused in the data: See /opt/tool.
   PASS  C18.5 refused in the data: See /srv/data.
   PASS  C18.6 refused in the data: Checked Dec 25, 2026.
+  PASS  C18.7 refused in the data: Checked December 2026.
+  PASS  C18.8 refused in the data: Checked 25/12/2026.
+  PASS  C18.9 refused in the data: Checked 20261225.
   PASS  C19 invalid core_anchors.json -> exit 2 (got 2)
   PASS  C19b invalid core_anchors.json with --write -> exit 2 (got 2)
   PASS  C20 a rendered date or path fails the build (got 1)
   PASS  C20b refused by the scan of the generated core
 
-40 passed, 0 failed
+43 passed, 0 failed

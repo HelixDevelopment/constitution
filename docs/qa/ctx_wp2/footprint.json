@@ -80,19 +80,19 @@
  "fail": [],
  "forms": {
   "cards": {
-   "bytes": 162327,
-   "est_tokens": 40582
+   "bytes": 162795,
+   "est_tokens": 40699
   },
   "core": {
-   "bytes": 10492,
-   "est_tokens": 2623
+   "bytes": 10960,
+   "est_tokens": 2740
   }
  },
  "layers": {
   "l0": {
-   "bytes": 5445,
-   "est_tokens": 1362,
-   "sha256": "e30cac75d394a36942b4c2f71cfc4d64464f14a9851be3a3f6fce29566684030",
+   "bytes": 5913,
+   "est_tokens": 1479,
+   "sha256": "5d2ef60705f2c9613c3f2de736158e7fd1ffd236fd072761123d51a1a3129e74",
    "status": "present"
   },
   "l1": {
@@ -116,10 +116,10 @@
   "cards_bytes": 151835,
   "cards_form_hard_ceiling_bytes": 210000,
   "cards_form_limit_bytes": 179329,
-  "core_form_bytes": 10492,
+  "core_form_bytes": 10960,
   "core_form_limit_bytes": 12288,
   "l0_budget_bytes": 6144,
-  "l0_bytes": 5445,
+  "l0_bytes": 5913,
   "l1_bytes": 5047,
   "l1_max_bytes": 6144,
   "measured_cards_form_bytes": 163026

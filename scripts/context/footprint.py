@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""footprint.py — measure the generated context layers of the delivery layers and judge it (WP2).
+"""footprint.py — measure the generated context layers and judge their size (WP2).
 
 Purpose
     Context-efficiency plan, WP2 and gate CM-CONTEXT-FOOTPRINT-BUDGET. Measures, per layer and per

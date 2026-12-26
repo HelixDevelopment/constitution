@@ -463,9 +463,9 @@ log" and rotation, §11.4.6 keeps "prove the cause or mark UNCONFIRMED",
 §11.4.288 is joined by a new §11.4.302 line (every change reaches
 <code>main</code> through a pull request where the project declares
 pull-request delivery), and §11.4.102 (investigate before fixing) is
-added. L0 is 5,445 B of 6,144 B. §12 reboot, poweroff and halt are not
-in the §12 rule files (only in a table elsewhere), so they are not
-claimed.</li>
+added. L0 is 5,913 B of 6,144 B after round 3 (5,445 B in round 2). §12
+reboot, poweroff and halt are not in the §12 rule files (only in a table
+elsewhere), so they are not claimed.</li>
 <li><strong>A rule dropped, or cut so that a required phrase is gone, no
 longer passes (F7, F14); a rule hollowed out while its phrases stay is
 still open (R2-2, follow-up).</strong> New independent oracle
@@ -508,11 +508,14 @@ line now states all six forbidden classes (suspend, hibernate, log out
 incl. <code>systemctl --user --kill</code> and
 <code>user@&lt;uid&gt;.service</code>, unbounded-memory operations,
 rfkill/lid/power-button handlers, disabling logind/GDM/session
-managers), with matching phrases in <code>core_required.json</code>; L0
-is 5,913 B of 6,144 B. Date refusals now also reject "December 2026",
-"25/12/2026" and "20261225"; an empty <code>status_phrases</code> is
-BLIND; §11.4.6 again says "when describing CAUSES". R2-2 (hollowed-out
-rule with phrases intact) stays an open follow-up.</li>
+managers), with matching phrases in <code>core_required.json</code>
+(round 4 adds "Forbidden operations", the full
+rfkill/lid-switch/power-button and logind/GDM/session-manager names,
+with a gate mutation case); L0 is 5,913 B of 6,144 B. Date refusals now
+also reject "December 2026", "25/12/2026" and "20261225"; an empty
+<code>status_phrases</code> is BLIND; §11.4.6 again says "when
+describing CAUSES". R2-2 (hollowed-out rule with phrases intact) stays
+an open follow-up.</li>
 <li><strong>What the old hand-written core dropped (F15),
 disclosed:</strong> the FAIL-bluff rule, the paired-mutation rule,
 "deterministic script logic is supreme", the no-placeholder rule, the
@@ -521,10 +524,12 @@ credentials-in-<code>accounts.md</code> pointer, the review-round
 budget, the definition of done and the
 <code>HELIX_CONSTITUTION_MODE</code> help text, token efficiency,
 progressive disclosure, one-task-one-session, the ban on squashing
-reviewed commits, and the old bounded-heavy-work and session-manager
-lines (those are restored in the §12.1 line, round 3). They remain in
-L1/L2/L3; whether any returns to L0 is a review decision (about 700 B
-are free). Stale docs fixed: README "Lean core" row,
+reviewed commits, and the old bounded-heavy-work line (the §12.1 line,
+round 3, restores the unbounded-memory ban and the session-manager ban;
+the §12.6 memory-ceiling half of the old line is not in the core) and
+the old session-manager line (restored in the §12.1 line). They remain
+in L1/L2/L3; whether any returns to L0 is a review decision (231 B are
+free). Stale docs fixed: README "Lean core" row,
 <code>generate_split.py</code> docstring,
 <code>PROGRESSIVE_DISCLOSURE.md</code>, the helix-constitution SKILL.md
 line (the core's status check cannot be satisfied until a router
@@ -539,7 +544,7 @@ cards: 15 non-negotiable rule lines (§11.4, .6, .10, .102, .113, .122,
 router status check and four pointers to L1, L2 and L3. A rule uses its
 card text or reviewed verbatim <code>spans</code> bound by
 <code>reviewed_sha</code>. at the first commit L0 was 4,973 B; after
-round 2 L0 is 5,445 B (budget 6,144 B) and L0 + L1 is 10,492 B (limit
+round 3 L0 is 5,913 B (budget 6,144 B) and L0 + L1 is 10,960 B (limit
 12,288 B); the derived <code>layer_limits.json</code> carries the new
 figures. The builder refuses a date, host path or project-specific path
 in the core, a duplicate or unknown anchor, a non-verbatim span, a stale

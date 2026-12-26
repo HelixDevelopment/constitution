@@ -16,6 +16,6 @@
   "§11.4.292": ["reproduce the reported symptom LIVE"],
   "§11.4.289": ["Doubles are forbidden as the source of any PASS"],
   "§12": ["FORBIDDEN", "MUST respect host-session safety"],
-  "§12.1": ["Suspending the host", "Hibernating", "Logging out the user", "systemctl --user --kill", "user@<uid>.service", "Unbounded-memory operations", "rfkill", "Disabling systemd-logind"]
+  "§12.1": ["Suspending the host", "Hibernating", "Logging out the user", "systemctl --user --kill", "user@<uid>.service", "Unbounded-memory operations", "Forbidden operations", "Programmatic rfkill toggles, lid-switch handlers, or power-button handlers", "Disabling systemd-logind, GDM, or session managers"]
  }
 }
