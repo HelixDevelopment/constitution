@@ -152,6 +152,12 @@ while [ $# -gt 0 ]; do
 done
 [ -d "$ROOT" ] || { echo "$GATE: BLIND — root is not a directory: $ROOT" >&2; exit 2; }
 ROOT="$(cd "$ROOT" && pwd)"
+# carrier_body (context-efficiency WP5b): a carrier is scanned at the file that holds its FULL text.
+if [ -f "$SELF_DIR/lib/carrier_body.sh" ]; then . "$SELF_DIR/lib/carrier_body.sh"
+elif [ -f "$ROOT/scripts/gates/lib/carrier_body.sh" ]; then . "$ROOT/scripts/gates/lib/carrier_body.sh"
+elif [ -e "$ROOT/config/carrier_forms.tsv" ] || [ -d "$ROOT/carriers/full" ]; then
+  echo "$GATE: BLIND — $ROOT declares carrier forms but carrier_body.sh is missing: a carrier cannot be read at its full text" >&2; exit 2
+else carrier_body() { printf '%s\n' "$1/$2"; }; fi
 for k in "$KEY" "$AKEY"; do
     case "$k" in ''|*[!A-Za-z0-9_.-]*) echo "$GATE: usage — --reviewers-key and --assignees-key must be plain key names" >&2; exit 64 ;; esac
 done
@@ -437,7 +443,13 @@ sort -z -u "$FIXED" -o "$FIXED"
 SCAN="$TMP/scan.z"; : >"$SCAN"
 add_scan() { printf '%s\0%s\0' "$1" "$2" >>"$SCAN"; }
 NFIXED=0
-while IFS= read -r -d '' rel; do add_scan "$rel" "$ROOT/$rel"; NFIXED=$((NFIXED + 1)); done <"$FIXED"
+while IFS= read -r -d '' rel; do
+    case "$rel" in
+        CLAUDE.md|AGENTS.md|QWEN.md|GEMINI.md) cpath="$(carrier_body "$ROOT" "$rel")" || { echo "$GATE: BLIND — cannot resolve the full text of $rel" >&2; exit 2; } ;;
+        *) cpath="$ROOT/$rel" ;;
+    esac
+    add_scan "$rel" "$cpath"; NFIXED=$((NFIXED + 1))
+done <"$FIXED"
 in_fixed() { local x; while IFS= read -r -d '' x; do [ "$x" = "$1" ] && return 0; done <"$FIXED"; return 1; }
 NCHANGED=0; NEXCL=0; NSQL=0; NIDX=0; NNAMES=0; EXCL_LIST=""; SQL_LIST=""
 SQLITE_MAGIC="$TMP/sqlite_magic"; printf 'SQLite format 3\000' >"$SQLITE_MAGIC"

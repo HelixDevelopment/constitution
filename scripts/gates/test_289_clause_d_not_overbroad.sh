@@ -14,6 +14,8 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 [ "${1:-}" = "--root" ] && ROOT="$2"
+. "$(cd "$(dirname "$0")" && pwd)/lib/carrier_body.sh"
+_body() { carrier_body "$ROOT" "$1" 2>/dev/null || printf '%s\n' "$ROOT/$1"; }
 CARRIERS="Constitution.md CLAUDE.md AGENTS.md QWEN.md GEMINI.md groups/anti-bluff-and-evidence.md"
 OTHERS="scripts/gates/gate_ledger_deferrals.tsv docs/owed_gate_implementations.md"
 # Forbidden (over-broad) patterns: a disqualification keyed on an incidental property.
@@ -37,7 +39,7 @@ UNIT_EXACT=(
 )
 fail=0
 scan() { # $1 file ; $2 mode forbid|require
-  local f="$ROOT/$1" p
+  local f; f="$(_body "$1")"; local p
   [ -f "$f" ] || { echo "BLIND: $1 missing"; fail=2; return; }
   if [ "$2" = forbid ]; then
     for p in "${FORBID[@]}"; do
@@ -55,7 +57,7 @@ for o in $OTHERS; do scan "$o" forbid; done
 # EXACTLY the four allowed conditions (i)-(iv), and no condition may key on who launched the process, the
 # network scope or the lifetime of what answered. Extracted per carrier, then counted and word-checked.
 unit_list() { # $1 root-relative file ; prints the segment between the two anchor phrases (one line)
-  python3 - "$ROOT/$1" <<'PYX'
+  python3 - "$(_body "$1")" <<'PYX'
 import sys,re
 t=open(sys.argv[1],encoding="utf-8").read().replace("\n"," ")
 a=t.find("is reclassified UNIT-CLASS by the gate")
@@ -80,7 +82,7 @@ check_unit_list() { # $1 file
 }
 for c in $CARRIERS; do check_unit_list "$c"; done
 # Control needle: carriers carry the anchor heading; a planted forbidden phrase is detected.
-for c in $CARRIERS; do grep -q '11\.4\.289' "$ROOT/$c" || { echo "BLIND: no 11.4.289 in $c"; fail=2; }; done
+for c in $CARRIERS; do grep -q '11\.4\.289' "$(_body "$c")" || { echo "BLIND: no 11.4.289 in $c"; fail=2; }; done
 tmp="$(mktemp)"; printf '%s\n' "${FORBID[0]}" >"$tmp"
 grep -qF -- "${FORBID[0]}" "$tmp" || { echo "BLIND: planted needle not found"; fail=2; }
 rm -f -- "$tmp"

@@ -445,6 +445,53 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp5b-thin-carrier-generator-and-thinned-tree-proof-not-a-release-roadmap-item-con-pending-ctxopt-wp5b-provisional-independent-review-owed">Context
+efficiency WP5b: thin carrier generator and thinned-tree proof (not a
+release; Roadmap-Item CON-PENDING-CTXOPT-WP5B; PROVISIONAL, independent
+review owed)</h4>
+<ul>
+<li><strong>New (nothing flips; the four root carriers stay
+<code>full</code>):</strong>
+<code>scripts/context/carrier_generate.py</code>
+(<code>--form full|core|cards --carrier &lt;name|all&gt; --write|--check|--emit DIR</code>)
+generates the thin carrier text deterministically (header, L0 core, L1
+index, plus the L2 cards for <code>cards</code>), changes all four
+carriers atomically and puts every file back byte-for-byte on any
+failure, including a failing <code>carrier_body.sh --check</code>; a
+partly-full declaration, stale layers and a size over
+<code>layer_limits.json</code> are refused.
+<code>scripts/context/context_mode.sh status|progressive|dual|monolith</code>:
+<code>progressive</code> and <code>dual</code> are refused (exit 3)
+because the router (WP3) is not landed.</li>
+<li><strong>27 of the 47 adapt rows now read the carrier full text
+through <code>carrier_body</code></strong> (the python tools in
+<code>progressive/</code>, <code>session_usage.py</code>,
+<code>status_summary_archive.py</code>, the anchor-citation test, the 8
+anchor-wired mutation tests, the pr-delivery account-name gate and its
+test, the 4 covenant mutation tests,
+<code>cm_canonical_mirror_body_lockstep_mutation_test.sh</code>,
+<code>cm_covenant_12_9_propagation.sh</code>,
+<code>test_289_clause_d_not_overbroad.sh</code>,
+<code>print_compact_excerpts.sh</code>,
+<code>render-governance-twins.sh</code>,
+<code>test_anchor_renumber_integrity.sh</code>); their rows are
+<code>adapted-wp5a</code>. 20 rows stay <code>adapt</code> (listed in
+<code>docs/qa/ctx_wp5b/README.md</code>). The classes census gains three
+rows it lacked (footprint tools and the deferrals table).</li>
+<li><strong>Tests:</strong>
+<code>tests/context/test_carrier_generate.sh</code> 46 checks; its
+mutation test kills 10 of 10 (one unreachable guard and its surviving
+mutation were removed). <code>scripts/context/thin_tree_matrix.sh</code>
+runs scripts in a full and a thinned <code>--no-local</code> clone. On
+the 32 INVALID or UNVERIFIED rows: 20 pass in both states, 9 fail
+identically in both (not thin related), 1 fails only in the full state,
+2 hit the 600 s cap; 0 fail only when thinned. Evidence:
+<code>docs/qa/ctx_wp5b/</code>.</li>
+<li>Not verified: no independent review; full suite and gate sweep not
+run; no router, hooks or live session; <code>@</code> import in rules
+unconfirmed.</li>
+</ul>
+<h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
 efficiency WP2: generated L0 core and footprint gate (not a release;
 Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review

@@ -1095,6 +1095,8 @@ tests/context/test_consumer_setup_bytes.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_consumer_update_wiring.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers.sh	sh	entry	default	bash	-	auto
 tests/context/test_build_layers_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_carrier_generate.sh	sh	entry	default	bash	-	auto
+tests/context/test_carrier_generate_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_core_layer.sh	sh	entry	default	bash	-	auto
 tests/context/test_core_layer_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_session_usage.sh	sh	entry	default	bash	-	auto

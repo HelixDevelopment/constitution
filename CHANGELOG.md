@@ -1,5 +1,12 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Context efficiency WP5b: thin carrier generator and thinned-tree proof (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP5B; PROVISIONAL, independent review owed)
+
+- **New (nothing flips; the four root carriers stay `full`):** `scripts/context/carrier_generate.py` (`--form full|core|cards --carrier <name|all> --write|--check|--emit DIR`) generates the thin carrier text deterministically (header, L0 core, L1 index, plus the L2 cards for `cards`), changes all four carriers atomically and puts every file back byte-for-byte on any failure, including a failing `carrier_body.sh --check`; a partly-full declaration, stale layers and a size over `layer_limits.json` are refused. `scripts/context/context_mode.sh status|progressive|dual|monolith`: `progressive` and `dual` are refused (exit 3) because the router (WP3) is not landed.
+- **27 of the 47 adapt rows now read the carrier full text through `carrier_body`** (the python tools in `progressive/`, `session_usage.py`, `status_summary_archive.py`, the anchor-citation test, the 8 anchor-wired mutation tests, the pr-delivery account-name gate and its test, the 4 covenant mutation tests, `cm_canonical_mirror_body_lockstep_mutation_test.sh`, `cm_covenant_12_9_propagation.sh`, `test_289_clause_d_not_overbroad.sh`, `print_compact_excerpts.sh`, `render-governance-twins.sh`, `test_anchor_renumber_integrity.sh`); their rows are `adapted-wp5a`. 20 rows stay `adapt` (listed in `docs/qa/ctx_wp5b/README.md`). The classes census gains three rows it lacked (footprint tools and the deferrals table).
+- **Tests:** `tests/context/test_carrier_generate.sh` 46 checks; its mutation test kills 10 of 10 (one unreachable guard and its surviving mutation were removed). `scripts/context/thin_tree_matrix.sh` runs scripts in a full and a thinned `--no-local` clone. On the 32 INVALID or UNVERIFIED rows: 20 pass in both states, 9 fail identically in both (not thin related), 1 fails only in the full state, 2 hit the 600 s cap; 0 fail only when thinned. Evidence: `docs/qa/ctx_wp5b/`.
+- Not verified: no independent review; full suite and gate sweep not run; no router, hooks or live session; `@` import in rules unconfirmed.
+
 #### Context efficiency WP2: generated L0 core and footprint gate (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review owed)
 
 - **WP2 round 2 (PR 146 review R1, NO-GO with 7 important findings; this entry also states what changed in the core):**

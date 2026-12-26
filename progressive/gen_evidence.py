@@ -68,6 +68,21 @@ TWINS = ("AGENTS.md", "CLAUDE.md", "QWEN.md", "GEMINI.md")
 CANON = "Constitution.md"
 
 
+def carrier_body(root, name):
+    """Full text of a governance carrier (context-efficiency WP5b): the one resolution is
+    scripts/gates/lib/carrier_body.sh. A tree without that library has not adopted it: the root file."""
+    import os
+    import subprocess
+    from pathlib import Path
+    lib = os.path.join(str(root), "scripts", "gates", "lib", "carrier_body.sh")
+    if not os.path.isfile(lib):
+        return Path(root) / name
+    r = subprocess.run(["bash", lib, str(root), name], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("carrier_body: " + r.stderr.strip())
+    return Path(r.stdout.strip())
+
+
 def sha256_bytes(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
@@ -249,7 +264,7 @@ def crosscheck(canon_inv: dict) -> dict:
 def gen_anchors() -> str:
     files = {}
     for name in (CANON,) + TWINS:
-        p = ROOT / name
+        p = carrier_body(ROOT, name) if name in TWINS else ROOT / name
         if p.is_file():
             files[name] = inventory(p)
     canon = files[CANON]

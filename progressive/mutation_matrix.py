@@ -30,6 +30,21 @@ CONSUMER = ROOT.parent
 PY = sys.executable
 
 
+def carrier_body(root, name):
+    """Full text of a governance carrier (context-efficiency WP5b): the one resolution is
+    scripts/gates/lib/carrier_body.sh. A tree without that library has not adopted it: the root file."""
+    import os
+    import subprocess
+    from pathlib import Path
+    lib = os.path.join(str(root), "scripts", "gates", "lib", "carrier_body.sh")
+    if not os.path.isfile(lib):
+        return Path(root) / name
+    r = subprocess.run(["bash", lib, str(root), name], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("carrier_body: " + r.stderr.strip())
+    return Path(r.stdout.strip())
+
+
 def run_validator(sandbox: Path, which: str, extra: list[str] | None = None) -> int:
     script = sandbox / "constitution" / "progressive" / {
         "structure": "validate_structure.py",
@@ -51,7 +66,7 @@ def make_sandbox(tmp: Path) -> Path:
     sb = tmp / "consumer"
     (sb / "constitution").mkdir(parents=True)
     for name in ("Constitution.md", "AGENTS.md", "CLAUDE.md", "QWEN.md", "GEMINI.md"):
-        src = ROOT / name
+        src = carrier_body(ROOT, name) if name != "Constitution.md" else ROOT / name
         if src.is_file():
             shutil.copy2(src, sb / "constitution" / name)
     subprocess.run(["cp", "-al", str(ROOT / "progressive"), str(sb / "constitution" / "progressive")],

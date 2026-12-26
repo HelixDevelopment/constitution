@@ -60,6 +60,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 gate="$here/cm_canonical_mirror_body_lockstep.sh"
 repo="$(cd "$here/../.." && pwd)"
+. "$repo/scripts/gates/lib/carrier_body.sh"
 pass=0; fail=0
 ok()  { echo "ok      — $*"; pass=$((pass + 1)); }
 bad() { echo "NOT ok  — $*"; fail=$((fail + 1)); }
@@ -72,7 +73,9 @@ trap cleanup EXIT
 shadow() {
     local d="$1"
     mkdir -p "$d/config"
-    cp "$repo/Constitution.md" "$repo/CLAUDE.md" "$repo/AGENTS.md" "$d/" || return 1
+    cp "$repo/Constitution.md" "$d/" || return 1
+    cp -L "$(carrier_body "$repo" CLAUDE.md)" "$d/CLAUDE.md" || return 1
+    cp -L "$(carrier_body "$repo" AGENTS.md)" "$d/AGENTS.md" || return 1
     cp "$repo/config/canonical_mirror_lockstep.tsv" "$d/config/" || return 1
 }
 run_gate() { bash "$1" --repo "$2" --quiet >/dev/null 2>&1; echo $?; }

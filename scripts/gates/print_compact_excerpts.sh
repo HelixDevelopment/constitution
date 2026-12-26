@@ -19,6 +19,8 @@ set -euo pipefail
 tmp=""; trap '[ -n "$tmp" ] && rm -f -- "${tmp:?}"' EXIT
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 REPO="$(cd "$HERE/../.." && pwd -P)"
+. "$HERE/lib/carrier_body.sh"
+body_of() { carrier_body "$REPO" "$1" 2>/dev/null || printf '%s\n' "$REPO/$1"; }
 AWKP="$HERE/lib/compact_excerpts.awk"
 PACK="$HERE/covenant_compact_excerpt_anchors.tsv"
 mode=print
@@ -41,13 +43,14 @@ case "$line" in
 esac
 if [ "$mode" = print ]; then printf '%s\n' "$line"; exit 0; fi
 for c in CLAUDE.md AGENTS.md GEMINI.md QWEN.md; do
-    n="$(grep -c "^\*\*§${anchor//./\\.} — " "$REPO/$c" || true)"
+    n="$(grep -c "^\*\*§${anchor//./\\.} — " "$(body_of "$c")" || true)"
     [ "$n" = 1 ] || { echo "$c: ${n} compact lines for §${anchor}, exactly one needed; nothing written" >&2; exit 2; }
 done
 for c in CLAUDE.md AGENTS.md GEMINI.md QWEN.md; do
+    tgt="$(body_of "$c")"
     tmp="$(mktemp "$REPO/.${c}.XXXXXX")"
-    NEWLINE="$line" awk -v a="**§${anchor} — " 'index($0,a)==1{print ENVIRON["NEWLINE"]; next} {print}' "$REPO/$c" > "$tmp"
-    cat "$tmp" > "$REPO/$c"   # keeps the carrier's mode and inode
+    NEWLINE="$line" awk -v a="**§${anchor} — " 'index($0,a)==1{print ENVIRON["NEWLINE"]; next} {print}' "$tgt" > "$tmp"
+    cat "$tmp" > "$tgt"   # keeps the carrier's mode and inode
     rm -f -- "${tmp:?}"; tmp=""
     echo "rewrote the §${anchor} compact line in $c"
 done

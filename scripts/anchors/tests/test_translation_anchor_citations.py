@@ -30,6 +30,21 @@ def stale_sentences(text):
     return out
 
 
+def carrier_body(root, name):
+    """Full text of a governance carrier (context-efficiency WP5b): the one resolution is
+    scripts/gates/lib/carrier_body.sh. A tree without that library has not adopted it: the root file."""
+    import os
+    import subprocess
+    from pathlib import Path
+    lib = os.path.join(str(root), "scripts", "gates", "lib", "carrier_body.sh")
+    if not os.path.isfile(lib):
+        return Path(root) / name
+    r = subprocess.run(["bash", lib, str(root), name], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("carrier_body: " + r.stderr.strip())
+    return Path(r.stdout.strip())
+
+
 FILES = ["Constitution.md", "CLAUDE.md", "AGENTS.md", "QWEN.md", "GEMINI.md",
          os.path.join("docs", "translations.md")]
 fails = 0
@@ -55,7 +70,8 @@ check("golden-FALSE carrier: re-mint note exempt",
       stale_sentences("Translation was re-minted from 11.4.140 to 11.4.255.") == [])
 
 for rel in FILES:
-    with open(os.path.join(CANON, rel), encoding="utf-8") as f:
+    _p = str(carrier_body(CANON, rel)) if rel in ("CLAUDE.md", "AGENTS.md", "QWEN.md", "GEMINI.md") else os.path.join(CANON, rel)
+    with open(_p, encoding="utf-8") as f:
         bad = stale_sentences(f.read())
     check("no stale translation-sense 140/141 citation in " + rel, not bad)
     for b in bad:
