@@ -539,6 +539,7 @@ scripts/gates/cm_constitution_extensions_auto_wired_mutation_test.sh	sh	entry	he
 scripts/gates/cm_constitution_index_fresh_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_constitution_never_enables_llmctl_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 704ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_context_layers_mutation_test.sh	sh	entry	heavy	bash	-	auto
+scripts/gates/cm_live_ab_harness_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_continuation_doc_insync_mutation_test.sh	sh	entry	heavy	bash	-	auto: measured 748ms (2026-12-05, one direct run, rc 0)
 scripts/gates/cm_continuum_resume_engine_present_mutation_test.sh	sh	entry	heavy	bash	-	auto
 scripts/gates/cm_control_needle_required_mutation_test.sh	sh	entry	heavy	sh	-	auto
@@ -1097,6 +1098,9 @@ tests/context/test_session_usage.sh	sh	entry	default	bash	-	auto
 tests/context/test_session_usage_mutation.sh	sh	entry	heavy	bash	-	auto
 tests/context/test_skill_budget_gate.sh	sh	entry	default	bash	-	auto
 tests/context/test_skill_budget_gate_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/test_live_ab.sh	sh	entry	default	bash	-	auto
+tests/context/test_live_ab_mutation.sh	sh	entry	heavy	bash	-	auto
+tests/context/live_ab_cases.py	py	excluded	-	-	-	reason: fake: case set of tests/context/test_live_ab.sh (gate-logic fixture inputs, never a live run); run by that entry, not a test entry point
 tests/decisions/lib.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/decisions/test_chaos_stress.sh
 tests/decisions/repo_guard.sh	sh	excluded	-	-	-	reason: helper: sourced by tests/decisions/run_all.sh
 tests/decisions/run_all.sh	runall	entry	default	runall-members	-	auto: covers 5 heavy member(s)

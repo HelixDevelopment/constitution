@@ -943,6 +943,12 @@ the carriers (with a stated token estimate), the frozen probe corpus and the BEF
 | [session_usage](session_usage.md) | The measurement harness: `usage`, `footprint`, `corpus` and `compare` subcommands; token counts of files are an estimate (bytes/4), usage counts are exact API fields. |
 | [test_session_usage](test_session_usage.md) | The suite for `session_usage.py`, written before the tool; 114 cases. |
 | [test_session_usage_mutation](test_session_usage_mutation.md) | Paired mutants of `session_usage.py`; each must make the suite fail. |
+| [live_ab](live_ab.md) | The WP8 live A/B harness: `plan` (246 runs, cap 260 enforced in code), `run` (dry-run unless `--live`, subscription alias only) and `report` (provider usage only; static-proof label). |
+| [test_live_ab](test_live_ab.md) | The suite of the WP8 harness (gate-logic unit tests; no live run). |
+| [live_ab_cases](live_ab_cases.md) | The Python cases run by `test_live_ab`. |
+| [test_live_ab_mutation](test_live_ab_mutation.md) | Paired mutants of `live_ab.py`; each must make the suite fail. |
+| [cm_live_ab_harness](cm_live_ab_harness.md) | Gate `CM-LIVE-AB-HARNESS-GUARDED`: the harness guard values hold. |
+| [cm_live_ab_harness_mutation_test](cm_live_ab_harness_mutation_test.md) | Paired §1.1 test of the gate. |
 
 ## Context-efficiency delivery layers (WP1)
 

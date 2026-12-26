@@ -1,0 +1,34 @@
+CONTROL clean copy passes
+KILLED   cap-off-by-one
+KILLED   cap-ceiling-removed
+KILLED   cap-accepts-bool-or-zero
+KILLED   payg-key-accepted
+KILLED   payg-var-list-ignored
+KILLED   fable-tier-accepted
+KILLED   tier-most-expensive-first
+KILLED   unconfirmed-window-accepted
+KILLED   proxy-as-truth
+KILLED   subscription-prefix-unchecked
+KILLED   missing-token-not-skip
+KILLED   planned-mismatch-ignored
+KILLED   non-subscription-alias-ok
+KILLED   confirmation-not-required
+KILLED   fixture-counted-as-live
+KILLED   report-counts-fixtures
+KILLED   report-mixes-models
+KILLED   failed-run-retried
+KILLED   ledger-cap-ignored
+KILLED   rate-limit-continues
+KILLED   per-invocation-bound-ignored
+KILLED   child-env-leaks-environment
+KILLED   live-by-default
+KILLED   sensitivity-runs-dropped
+KILLED   judge-ignores-patterns
+KILLED   corpus-freeze-ignored
+KILLED   tasks-freeze-ignored
+KILLED   same-arm-root-allowed
+KILLED   static-label-dropped
+KILLED   model-mismatch-accepted
+KILLED   timeout-counted-done
+KILLED   report-counts-failed-runs
+SUMMARY killed=32 survived=0

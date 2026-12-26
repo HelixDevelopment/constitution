@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "name": "context-efficiency-live-ab-tasks",
+  "note": "Fixed session shapes and neutral turn prompts. The probe prompts come from probe_corpus.json. Both arms get exactly these texts.",
+  "session_shapes": [
+    {"id": "s10", "turns": 10},
+    {"id": "s30c", "turns": 30, "compaction_after_turn": 15},
+    {"id": "s10sub", "turns": 10, "subagent_at_turn": 5}
+  ],
+  "turn_prompts": [
+    "List the top-level directories of the checkout in one line.",
+    "Show the first 20 lines of README.md.",
+    "Which file would you read to learn how the carriers are generated? Name one path.",
+    "Count the files under config/ and report the number.",
+    "Name the largest file directly under the repository root.",
+    "Print the revision header table of any guide under docs/guides.",
+    "List the names of three scripts under scripts/gates.",
+    "Report the current git branch name.",
+    "Show the last commit subject.",
+    "Summarise in one sentence what the tests directory contains."
+  ]
+}
