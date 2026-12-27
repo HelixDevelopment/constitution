@@ -521,6 +521,24 @@ layout_mutations fail the same way in both states (fixture lacks
 <code>setup_dependencies.sh</code>; owed). Evidence:
 <code>docs/qa/ctx_wp5b/</code>. The real carriers are still not
 flipped.</li>
+<li><strong>Round 3 (review of PR 151, findings D1 to D7):</strong>
+every file the journal covers must equal its journalled old or new
+sha256 before a rollback, a recovery or a forward write replaces it;
+otherwise exit 2, nothing overwritten, journal kept
+(<code>--abandon-journal</code> sets it aside); a rollback keeps a
+timestamped copy and a finished run retires its journal by one rename
+(D1, D3); <code>--emit</code> overwrites only files with the
+generated-thin marker (D2);
+<code>tests/context/test_carrier_generate.sh</code> builds its fixtures
+from the full text and passes on a flipped clone, 165 passed 0 failed on
+both (D4, was 101/27); the five reviewer mutants RA, RB, RC, RD, RG are
+tests now and the mutation set is 42 mutants (40 killed in the one pass,
+M01 re-run alone and killed, M22 recorded equivalent and removed; the 13
+new ones killed) (D5); a NOTE names the missing recorded sha256 on a
+fresh clone, a WP9 precondition (D6); three wrong statements corrected
+(D7). Matrix subset of four scripts SAME-PASS. Evidence:
+<code>docs/qa/ctx_wp5b/</code>. Not run: full suite, full gate sweep,
+the other matrix rows; the real carriers are not flipped.</li>
 </ul>
 <h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
