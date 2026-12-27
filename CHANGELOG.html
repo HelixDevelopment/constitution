@@ -445,6 +445,61 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp3-structural-replacement-of-the-router-risk-scan-not-a-release-roadmap-item-con-pending-ctxopt-wp3-struct-supersedes-pr-147-provisional-independent-review-owed">Context
+efficiency WP3 structural replacement of the router risk scan (not a
+release; Roadmap-Item CON-PENDING-CTXOPT-WP3-STRUCT; supersedes PR 147;
+PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>Why:</strong> the fourth review of PR 147 (NO-GO, last
+granted round) found one class defect: the risk scan looked at text
+AFTER an exemption or a cut had removed part of it. Operator decision:
+structural replacement as a new, smaller item with a fresh review
+budget. PR 147 stays open until this change supersedes it.</li>
+<li><strong>Change (<code>scripts/context/router.py</code>):</strong>
+the whole command segment is scanned first; redirect targets, wrapper
+and runner prefixes, shell/git/ssh/env option values and heredoc bodies
+are scanned, and an exemption (plain print, reader, gate run, data
+heredoc) drops a hit only when it accounts for all the text it removes.
+Unknown code (a shell or interpreter reading stdin,
+<code>bash &lt;&lt;&lt;</code>, <code>curl | python3</code>,
+<code>sudo -s</code>) and option values that run programs
+(<code>git -c core.pager</code>, <code>ssh -o ProxyCommand</code>,
+<code>env -S</code>, <code>bash --rcfile</code>) give
+<code>unresolved</code> and the bounded fallback. Heredocs are cut by a
+quote-, comment- and arithmetic-aware scanner (apostrophes in bodies no
+longer swallow later commands). Readers that can write or run code
+(<code>sort -o</code>, <code>sed</code> with a non-print script,
+<code>git diff --output</code>, <code>git grep -O</code>,
+<code>--compress-program</code>, <code>rg --pre</code>) are no longer
+exempt. File and search tools pass their path through the shared
+credential and governance boundary (<code>.netrc</code>,
+<code>id_ecdsa</code>, <code>*.PEM</code>, <code>.aws/config</code>,
+<code>.pgpass</code>, case-insensitive <code>claude.md</code>). Paths
+are normalised (<code>/./</code>, <code>//</code>).
+<code>should_complete</code> stays false.</li>
+<li><strong>Wording correction (review finding N9):</strong> the earlier
+text said the classifier "denies by default". That was inaccurate: it is
+a token deny-list with exemptions, and uncertainty is flagged only for
+the listed shapes. The router is advisory and shadow only; the existing
+deny hooks remain the enforcing layer, and WP4 and WP9 must never read
+router silence (class none, fallback null) as safe.</li>
+<li><strong>Tests:</strong> new
+<code>tests/context/router_struct.py</code> (every N1 to N7 shape,
+reason checks for the reviewer's surviving mutants, a benign silent set,
+fallback rate 4 of 151 = 2.6 percent on ordinary commands) and
+<code>tests/context/router_fuzz.py</code> (real bash executes generated
+cases; an executed risky case the router calls silent is a miss; against
+the PR 147 router the fuzz found 68 silent of 2740 executed, against
+this router 0). Both are run by <code>test_router.sh</code>.
+<code>test_router_mutation.sh</code> adopts the reviewer's six surviving
+mutants (Q2, Q3, Q4, Q6, Q12, Q20) and adds 27 new mutants of the new
+code; results in <code>docs/qa/ctx_wp3/</code>.</li>
+<li><strong>Not claimed:</strong> no live hook or session was run; a
+closed list of residual shapes outside the stated lists is in
+<code>docs/scripts/router.md</code> (round 5). Independent review is
+owed.</li>
+</ul>
+<h4
 id="context-efficiency-wp3-shadow-mode-task-aware-router-golden-fixtures-recall-measurement-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp3-provisional-independent-review-owed">Context
 efficiency WP3: shadow-mode task-aware router, golden fixtures, recall
 measurement, gate (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP3;
@@ -477,7 +532,8 @@ about 2.4 extra ids per fixture; p95 latency about 0.11 s including
 Python start-up.</li>
 <li><strong>WP3 round 4 (one extra round for PR 147, fourth review NO-GO
 fixed; structural replacement of the risk classification):</strong> the
-classifier now denies by default. (H1)
+classifier is a token deny-list with exemptions, not a general
+default-deny; uncertainty is flagged only for the listed shapes. (H1)
 <code>echo</code>/<code>printf</code> is trusted only when the whole
 call is one plain print; a pipe, redirect, process or command
 substitution, comment, newline, <code>$'...'</code> or brace group makes
