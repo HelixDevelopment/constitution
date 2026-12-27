@@ -178,7 +178,7 @@ def fill(add, CM):
     add('n8_logical_root_not_tested', CM, 'hk', '"$ROOT$ROOT_ARG$ROOT_LOGICAL"', '"$ROOT$ROOT_ARG"')
     add('n9_textarea_not_raw', CM, 'hk', '/^<(pre|script|style|textarea)', '/^<(pre|script|style)')
     add('n10_details_not_block', CM, 'hk', '|dd|details|', '|dd|')
-    add('n14b_item_quote_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1')
+    add('n14b_item_quote_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1', 'if (!code && fl ~ /^>/ && qfenced(fl)) rawseen = 1')
     add('n30_lone_cr_not_refused', CM, 'hk', 'if (s ~ /\\r./) rawseen = 1', 'if (0) rawseen = 1')
     add('n31_linkdef_not_refused', CM, 'hk', 'if (linkdef(fl, d > 0)) rawseen = 1', 'if (0) rawseen = 1')
     add('n32_html_vt_ff_not_a_boundary', CM, 'hk', '/^<(pre|script|style|textarea)([ \\t\\r\\v\\f>]|$)/', '/^<(pre|script|style|textarea)([ \\t\\r>]|$)/')

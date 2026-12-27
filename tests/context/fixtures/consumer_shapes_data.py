@@ -349,6 +349,8 @@ FENCE_SHAPES = [
     ('R4 textarea start after paragraph text', 'x\n<textarea>\n@@IMP@@\n', False),
     ('R4 details start after paragraph text', 'x\n<details>\n@@IMP@@\n', False),
     ('R4 quote with a tilde fence start then import', '> ~~~\n@@IMP@@\n', True),
+    ('R4 one-line pre block then blank then import', '<pre>x</pre>\n\n@@IMP@@\n', True),
+    ('R4 quoted one-line pre block then blank then import', '> <pre>x</pre>\n\n@@IMP@@\n', True),
     ('R4 quote in list-item then html-pre then import', '> - a\n</pre>\n-\t```\n*\n     - ```\n@@IMP@@\n- > a\n    - c\n', True),
     ('R4 item text then style close then setext then import', '- x\n</style>\n=\n@@IMP@@\n', True),
     ('R4 empty item then html div then tab fence', '-\ntext <div>\n- \n<a href="x">\n===\n\t```\nx\nx\n@@IMP@@\n', False),
