@@ -107,7 +107,7 @@ scripts/gates/cm_canonical_root_clarity.sh	reads-carrier-text	canonical-root	ada
 scripts/gates/cm_canonical_root_clarity_mutation_test.sh	test-fixture	fixture	none	93	builds its own sandbox carriers; independent of the root carriers; thin-vs-full run (round 2): no change
 scripts/gates/cm_carrier_script_classes.sh	only-names-path	none	none	54	this gate: names the carrier-reader config files and carrier_body in a pattern and a needle; reads no carrier text
 scripts/gates/cm_carrier_script_classes_mutation_test.sh	test-fixture	fixture	none	35	builds its own sandbox tree whose scripts name carriers
-scripts/gates/cm_context_footprint_budget_mutation_test.sh	only-names-path	none	none	149	asserts the carrier NAMES the footprint report lists (a set of the four names); copies and reads no carrier
+scripts/gates/cm_context_footprint_budget_mutation_test.sh	only-names-path	none	none	152	asserts the carrier NAMES the footprint report lists (a set of the four names); copies and reads no carrier
 scripts/gates/cm_covenant_114_162_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
 scripts/gates/cm_covenant_114_167_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
 scripts/gates/cm_covenant_114_176_propagation.sh	only-names-path	none	none	8	generated wrapper; carrier names only in the header comment
