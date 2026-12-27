@@ -140,6 +140,21 @@ function qpara(str,   q) {
   if (q == "" || isheading(q) || isbreak(q) || (q ~ /^</ && htmlkind(q, 0) != 0) || q ~ /^(```|~~~)/ || q ~ /^([-*+]|[0-9]+[.)])[ \t]*$/) return 0
   return 1
 }
+# linkdef(str, inbox): a line that starts a link reference definition, `[label]:`. It is refused (1) inside a list item or a quote (the definition
+# is not paragraph text there, so a following unindented line does not continue it), (2) with no destination on the line, (3) with a title that
+# does not close on the line (the definition then runs over the next lines and can swallow the import). A complete one at the top level is plain text.
+function linkdef(str, inbox,   q, rest, t, n, i, c) {
+  q = str
+  while (q ~ /^>/) { q = substr(q, 2); sub(/^[ \t]+/, "", q); inbox = 1 }
+  if (!(q ~ /^\[/ && q ~ /\]:/)) return 0
+  if (inbox) return 1
+  rest = q; sub(/^[^\]]*\]:/, "", rest); sub(/\r$/, "", rest); gsub(/^[ \t]+|[ \t]+$/, "", rest)
+  if (rest == "") return 1
+  n = 0; for (i = 1; i <= length(rest); i++) { c = substr(rest, i, 1); if (c == "\"" || c == "\047") n++ }
+  if (n % 2) return 1
+  if (index(rest, "(") && !index(rest, ")")) return 1
+  return 0
+}
 # qfenced(str): a block quote line whose content opens a fence
 function qfenced(str,   q) {
   q = str
@@ -160,11 +175,11 @@ function htmlkind(str, pr,   l, h, q, rest) {
   if (substr(l, 1, 2) == "<?") return index(l, "?>") ? 3 : 1
   if (substr(l, 1, 9) == "<![cdata[") return index(l, "]]>") ? 3 : 1
   if (l ~ /^<![a-z]/) return index(l, ">") ? 3 : 1
-  if (l ~ /^<(pre|script|style|textarea)([ \t\r>]|$)/) {
+  if (l ~ /^<(pre|script|style|textarea)([ \t\r\v\f>]|$)/) {
     if (index(l, "</pre>") || index(l, "</script>") || index(l, "</style>") || index(l, "</textarea>")) return 3
     return 1
   }
-  if (l ~ /^<\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ \t\r>]|\/>|$)/) return 2
+  if (l ~ /^<\/?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h1|h2|h3|h4|h5|h6|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|source|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)([ \t\r\v\f>]|\/>|$)/) return 2
   if (pr) return 0
   if (l ~ /^<[a-z][a-z0-9-]*([ \t][^<>"\047]*)?\/?>[ \t\r]*$/ || l ~ /^<\/[a-z][a-z0-9-]*[ \t]*>[ \t\r]*$/) return 2
   if (l ~ /"/ || index(l, "\047")) return 4
@@ -189,6 +204,7 @@ function strip_cols(str, n,   i, c, w) {
 # A fence inside items ends where its innermost item ends: a non-blank line indented less than fcind.
 { s = $0; if (NR == 1) sub(/^\357\273\277/, "", s)
   blank = (s ~ /^[ \t\r]*$/)
+  if (s ~ /\r./) rawseen = 1   # a lone CR inside a line is a line ending for CommonMark but not for awk: the line model is wrong from here on, refuse
   if (fence != "" && flist && !blank && indent(s) < fcind) fence = ""
   if (fence == "") {
     if (blank) { para = 0; qp = 0; htmlblk = 0; if (lastempty && d > 0) d--; lastempty = 0 }
@@ -231,6 +247,7 @@ function strip_cols(str, n,   i, c, w) {
           c = substr(fl, 1, 1); n = RLENGTH; rest = substr(fl, n + 1)
           if (!(c == "`" && index(rest, "`"))) { fence = c; flen = n; flist = (d > 0); fcind = (d > 0) ? ci[d] : 0; para = 0; lastempty = 0; next }
         }
+        if (linkdef(fl, d > 0)) rawseen = 1   # a link reference definition (also one that carries the import as its destination or a multi-line title) is not text: refuse
         hk = htmlkind(fl, (!ismk && para))
         if (hk == 1 || hk == 4 || (hk == 2 && (d > 0 || fl ~ /^>/))) rawseen = 1; else if (hk == 2) htmlblk = 1
         if (isheading(fl) || fl ~ /^>/ || isbreak(fl) || hk == 1 || hk == 2 || hk == 3) bs = 1
@@ -239,7 +256,8 @@ function strip_cols(str, n,   i, c, w) {
       lastempty = (ismk && empty)
       # a paragraph opens only on text: a heading, a break, a quote or an HTML block is none, so the next unindented line closes the item
       if (!code) qp = 0
-      if (!code && fl ~ /^>/ && qfenced(fl)) rawseen = 1   # a fence inside a quote ends the lazy-continuation model: refuse from here on
+      # a block quote inside a list item, or a fence inside any quote, ends the lazy-continuation model: refuse from here on (a quote whose last line is not paragraph text, such as code, a heading or a nested item, closes the item for a following unindented line in CommonMark)
+      if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1
       if (ismk) para = (!empty && !x5 && (fl ~ /^>/ ? (qp = qpara(fl)) : !(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))
       else if (code) { if (!para) para = 0 }
       else if (fl ~ /^>/) { para = qpara(fl); qp = para }

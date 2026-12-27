@@ -329,8 +329,36 @@ FENCE_SHAPES = [
     ('rev3 ten digits are not an ordered marker', '1234567890. <div>\n@@IMP@@\n', True),
     ('rev3 two stars with a space are an item, not a break (nested empty item, then a fence)', '* *\n  ```\n@@IMP@@\n', True),
     ('rev3 nine digits are an ordered marker', '123456789. ```\n           @@IMP@@\n', False),
+    ('R3-1 quote in item ends in indented code then text then fence', '- > Note:\n  >\n  >     example\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R3-1 quote item heading', '- > - # h\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R3-1 quote item ordered heading', '- > 1. # h\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R3-1 quote item nested break', '- > - ***\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R3-1 quote item code', '- >     code\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R3-1 quote item setext underline', '- > a\n  > ===\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R3-1 quote item details', '- > <details>\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R3-1 quote item textarea', '- > <textarea>\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R4 link definition with the import as its destination', '[a]:\n@@IMP@@\n', False),
+    ('R4 link definition multi-line title', "[a]: b '\n@@IMP@@\n'\n", False),
+    ('R4 link definition in an item then text then fence', '- [a]: b\nSome text\n  ```\n@@IMP@@\n  ```\n', False),
+    ('R4 vertical tab after a block-level tag name', '<div\x0b>\n@@IMP@@\n', False),
+    ('R4 form feed after a block-level tag name', '<div\x0c>\n@@IMP@@\n', False),
+    ('R4 lone CR is a line ending for CommonMark', 'a\r```\n@@IMP@@\n```\n', False),
+    ('R4 quote after item text then import (the quote is a block start)', '- a\n> # h\n@@IMP@@\n', True),
+    ('R4 blank line ends a paragraph before an HTML close tag and a tab-indented fence', 'x\n\n</style>\n\t```\n@@IMP@@\n', False),
+    ('R4 quote ending in a break is not a paragraph, so a type 7 HTML start follows', '> ***\n<x-y>\n@@IMP@@\n', False),
+    ('R4 textarea start after paragraph text', 'x\n<textarea>\n@@IMP@@\n', False),
+    ('R4 details start after paragraph text', 'x\n<details>\n@@IMP@@\n', False),
+    ('R4 quote with a tilde fence start then import', '> ~~~\n@@IMP@@\n', True),
+    ('R4 setext underline reads only in its own container (found by differential fuzz)', '  - a\n- \n  ~~~\n-\t```\n\n@@IMP@@\n-\t```\n  # h\n', True),
+    ('R4 empty quote line is not a paragraph, so a type 7 HTML start follows', '>\n<x-y>\n@@IMP@@\n', False),
+    ('R4 pre start with a vertical tab', '<pre\x0b>\n@@IMP@@\n', False),
+    ('R4 script start with a form feed after a paragraph', 'x\n<script\x0c>\n@@IMP@@\n', False),
 ]
 
 # Fence shapes where the reader REFUSES an import CommonMark counts (the safe side, documented in the guide and the CHANGELOG): the import follows an HTML
 # block start inside a list item or a quote, or a fence that opens inside a quote. Any other false refusal is a failure of the suite.
-SAFE_REFUSALS = {'html in item then import', 'html in quote then import', 'quote in list', 'rev2 nested quote', 'rev2 quote fence blank', 'rev2 quote fence end'}
+SAFE_REFUSALS = {'R4 quote with a tilde fence start then import', 'R2-1 quote item lazy then fence', 'item quote lazy list-fence', 'html in item then import', 'html in quote then import', 'quote in list', 'rev2 nested quote', 'rev2 quote fence blank', 'rev2 quote fence end'}
+
+# Safe-side refusals that are pinned: the reader MUST refuse these (a documented refusal that silently turns into an acceptance is a change of the contract
+# the guide states, and the mutant that drops the refusal must fail the suite).
+MUST_REFUSE = {'R4 quote with a tilde fence start then import'}

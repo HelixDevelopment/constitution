@@ -26,7 +26,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from consumer_shapes_data import FENCE_SHAPES, HOOK_SHAPES, SAFE_REFUSALS  # noqa: E402
+from consumer_shapes_data import FENCE_SHAPES, HOOK_SHAPES, MUST_REFUSE, SAFE_REFUSALS  # noqa: E402
 
 SCRIPT = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else sys.exit(2)
 BASE = tempfile.mkdtemp(prefix='cshapes.', dir=os.environ.get('TMPDIR') or '/tmp')
@@ -168,6 +168,9 @@ def fence_shapes():
         r = mk(t, None)
         # pin-full swaps the thin import line when the import counts (exit 0); with no counted import there is nothing to pin (exit 2)
         got_visible = pin(r) == 0
+        if name in MUST_REFUSE:
+            (ok if not got_visible else bad)('fence shape %s [%s]: the documented refusal still holds' % (name, CUR_AWK))
+            continue
         if got_visible == visible:
             ok('fence shape %s [%s]: import %s' % (name, CUR_AWK, 'counts' if visible else 'is inside code'))
         elif got_visible and not visible:
@@ -251,6 +254,9 @@ def hook_files():
     os.symlink(r, BASE + '/ln with space')
     (ok if check(BASE + '/ln with space') == 1 else bad)('R2-5 an unquoted $CLAUDE_PROJECT_DIR reached through a symlink with a space is refused')
     (ok if check(r) == 0 else bad)('R2-5 the same fixture reached by its plain path is accepted')
+    # R4 (n8): the project given as `.` while the shell sits in the symlink with a space: only the logical working directory (PWD) shows the space
+    pl = subprocess.run(['bash', SCRIPT, 'check', '--root', '.'], env=dict(ENV, PWD=BASE + '/ln with space'), cwd=BASE + '/ln with space', stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+    (ok if pl.returncode == 1 else bad)('R4 an unquoted $CLAUDE_PROJECT_DIR with the root given as . inside a symlink with a space is refused (logical root)')
     # R2-7: a NUL byte in a registered command (a C string would end there) is refused
     r = mk(HEAD + IMP + '\n', 'bash ' + RL + '\x00 x', table=TABLE)
     (ok if check(r) == 1 else bad)('R2-7 a registered command with a NUL byte is refused')

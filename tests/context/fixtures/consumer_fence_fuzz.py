@@ -66,6 +66,9 @@ VOCABS = [LINES,
           ['x', '-', '=', '===', '---', '- ', '  -', 'x', '- x', '  ```', '```', '', '1.', '<p>', '<hr>', '</div>', '<custom-tag>', '- <custom-tag>',
            '> <p>', '<![CDATA[', ']]>', '<?php', '?>', '<style>', '</style>', '    <div>', ' <div>', '1. <p>', '<a href="x">', '<a href="x>y">', "<a b='c'>",
            '<span>x</span>', '<b>', 'text <div>', '  - ```', '- - ```', '\t```', '> ```', '  ===', '=', '- =']]
+# round 4: block quotes inside list items whose last line is not paragraph text (the round-3 blocker class)
+VOCABS.append(['- > a', '  > ===', '- > - # h', '- > 1. # h', '- > - ***', '- >     code', '  >     example', '  >', '- > Note:', 'Some text', '  ```', '```',
+               '- > # h', '- > ***', '- > <details>', '- > <textarea>', '- > <div>', '[a]:', '[a]: b', '- [a]: b', '<div\x0b>', '<div\x0c>', 'a\r```', '  > - a', '  > 1.', '- > -', '> a', '>', '', '- a', '  - > b', '> - # h', '>     c', 'lazy'])
 
 
 def main():

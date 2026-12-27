@@ -82,8 +82,8 @@ def fill(add, CM):
     # a2/a3/a4/a5/a6/a11 mutated the old reachability and flag parser, which no longer exists, so their behaviours are mutated at the
     # new seams (operator tail, flag, interpreter pairing) and pinned by the 161 executed shapes.
     add('a1_exact_event_ignored', CM, 'hk', '[ "$e" = "$2" ] && [ "$cmd" = "$1" ]', '[ "$cmd" = "$1" ]')
-    add('a2_operator_tail_ignored', CM, 'hk', '  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]}"\n', '  intr="${BASH_REMATCH[3]}"; p="${BASH_REMATCH[3]%%[;&|]*}"; p="${p% }"\n')
-    add('a3_chain_tail_ignored', CM, 'hk', '  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]}"\n', '  intr="${BASH_REMATCH[3]}"; p="${BASH_REMATCH[3]%% &&*}"\n')
+    add('a2_operator_tail_ignored', CM, 'hk', '  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]}"\n', '  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]%%[;&|]*}"; p="${p% }"\n')
+    add('a3_chain_tail_ignored', CM, 'hk', '  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]}"\n', '  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]%% &&*}"\n')
     add('a4_flag_stripped_node_check', CM, 'hk', '  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]}"\n', '  intr="${BASH_REMATCH[2]}"; p="${BASH_REMATCH[3]}"; p="${p#-[a-zA-Z-]* }"\n')
     add('a5_nohup_wrapper_accepted', CM, 'hk', '  [[ "$c" =~ $re_cmd ]] || return 1\n', '  c="${c#nohup }"; [[ "$c" =~ $re_cmd ]] || return 1\n')
     add('a6_assignment_prefix_accepted', CM, 'hk', '  [[ "$c" =~ $re_cmd ]] || return 1\n', '  c="${c#*=* }"; [[ "$c" =~ $re_cmd ]] || return 1\n')
@@ -141,8 +141,8 @@ def fill(add, CM):
     add('w20_tie_before_char_any', CM, 'hk', "case \"${before: -1}\" in ''|' '|'\"'|/) case", 'case "${before: -1}" in *) case')
     add('w21_symlinked_root_not_tested', CM, 'hk', '[[ "$ROOT$ROOT_ARG$ROOT_LOGICAL" =~', '[[ "$ROOT" =~')
     add('w24_item_text_x_is_five_spaces', CM, 'hk', 'if (ismk) para = (!empty && !x5 &&', 'if (ismk) para = (!empty && fl != "x" &&')
-    add('v8_ol_01_interrupt', CM, 'hk', '!ismk && (r ~ /^[ \\t]*$/ || (mtxt ~ /^[0-9]/ && mtxt !~ /^0*1[.)]$/))) break', '!ismk && (r ~ /^[ \\t]*$/ || (mtxt ~ /^[0-9]/ && mtxt !~ /^1[.)]$/))) break')
-    add('v10_hr_is_list', CM, 'hk', 'while (!isbreak(fl) && match(fl,', 'while (match(fl,')
+    # v8 (an ordered marker 01. interrupts a paragraph like 1.) is an EQUIVALENT mutant: 0 differences in 7000 random documents from the fuzz vocabularies (two seeds, 3000 and 4000), measured in round 4 (the same mutant had 0 in the reviewer's 2500)
+    # v10 (the inner break test of the marker loop removed) is an EQUIVALENT mutant: the outer test (not isbreak) already skips the loop for a break line; 0 differences in 7000 random documents, round 4
     add('v12_quote_not_block_start', CM, 'hk', 'if (isheading(fl) || fl ~ /^>/ || isbreak(fl) || hk == 1', 'if (isheading(fl) || isbreak(fl) || hk == 1')
     add('v15_blank_keeps_para', CM, 'hk', 'if (blank) { para = 0; qp = 0; htmlblk = 0;', 'if (blank) { qp = 0; htmlblk = 0;')
     add('v16_heading_keeps_para', CM, 'hk', '      else if (und || isheading(fl) || isbreak(fl) || hk == 1', '      else if (und || isbreak(fl) || hk == 1')
@@ -163,3 +163,28 @@ def fill(add, CM):
     add('w28_type7_interrupts_paragraph', CM, 'hk', '  if (pr) return 0\n', '')
     add('w29_div_not_a_block_name', CM, 'hk', '|div|dl|', '|dl|')
     add('w30_quote_prefix_html_para_known', CM, 'hk', '    if (index(l, "</pre>")', '    if (index(l, "</PRE>")')
+
+    # Round 4 of the WP12 follow-ups: the reviewer's round-3 mutants (n3..n10 on the quote-paragraph, raw HTML and logical-root seams) adopted.
+    # With a block quote inside a list item refused outright, a heading or a break in an item quote can no longer reach qpara; n3/n4 are
+    # observable only for a quote at the top level, pinned by the R4 shapes
+    add('n3_qpara_heading', CM, 'hk', 'if (q == "" || isheading(q) || isbreak(q)', 'if (q == "" || isbreak(q)')
+    add('n4_qpara_break', CM, 'hk', 'if (q == "" || isheading(q) || isbreak(q)', 'if (q == "" || isheading(q)')
+    add('n8_logical_root_not_tested', CM, 'hk', '"$ROOT$ROOT_ARG$ROOT_LOGICAL"', '"$ROOT$ROOT_ARG"')
+    add('n9_textarea_not_raw', CM, 'hk', '/^<(pre|script|style|textarea)', '/^<(pre|script|style)')
+    add('n10_details_not_block', CM, 'hk', '|dd|details|', '|dd|')
+    add('n14b_item_quote_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1', 'if (!code && fl ~ /^>/ && qfenced(fl)) rawseen = 1')
+    add('n30_lone_cr_not_refused', CM, 'hk', 'if (s ~ /\\r./) rawseen = 1', 'if (0) rawseen = 1')
+    add('n31_linkdef_not_refused', CM, 'hk', 'if (linkdef(fl, d > 0)) rawseen = 1', 'if (0) rawseen = 1')
+    add('n32_html_vt_ff_not_a_boundary', CM, 'hk', '/^<(pre|script|style|textarea)([ \\t\\r\\v\\f>]|$)/', '/^<(pre|script|style|textarea)([ \\t\\r>]|$)/')
+    add('n33_html_block_name_vt_ff_not_a_boundary', CM, 'hk', 'ul)([ \\t\\r\\v\\f>]|\\/>|$)/) return 2', 'ul)([ \\t\\r>]|\\/>|$)/) return 2')
+    add('n5_qpara_empty', CM, 'hk', 'if (q == "" || isheading(q)', 'if (isheading(q)')
+    add('n6_quoted_tag_not_refused', CM, 'hk', 'if (l ~ /"/ || index(l, "\\047")) return 4', 'if (0) return 4')
+    add('n7_setext_eq_missed', CM, 'hk', '(fl ~ /^=+[ \\t\\r]*$/ || fl ~ /^-+[ \\t\\r]*$/)', '(fl ~ /^-+[ \\t\\r]*$/)')
+    add('n11_type7_close_tag_missed', CM, 'hk', ' || l ~ /^<\\/[a-z][a-z0-9-]*[ \\t]*>[ \\t\\r]*$/) return 2', ') return 2')
+    add('n12_cdata_not_raw', CM, 'hk', 'if (substr(l, 1, 9) == "<![cdata[") return index(l, "]]>") ? 3 : 1', '')
+    add('n13_pi_not_raw', CM, 'hk', 'if (substr(l, 1, 2) == "<?") return index(l, "?>") ? 3 : 1', '')
+    add('n14_qfenced_tilde', CM, 'hk', '  return (q ~ /^(```|~~~)/)', '  return (q ~ /^```/)')
+    add('n15_setext_any_depth', CM, 'hk', 'if (para && d == d0 && (fl ~ /^=+', 'if (para && (fl ~ /^=+')
+    add('n34_linkdef_in_item_accepted', CM, 'hk', '  if (inbox) return 1\n', '')
+    add('n35_linkdef_no_destination_accepted', CM, 'hk', '  if (rest == "") return 1\n', '')
+    add('n36_linkdef_open_title_accepted', CM, 'hk', '  if (n % 2) return 1\n', '')

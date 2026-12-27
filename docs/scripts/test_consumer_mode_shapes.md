@@ -48,3 +48,6 @@ Every run uses `env -i`, a fake HOME and a throwaway sandbox removed by a guarde
 2026-12-26: 258 passed, 0 failed on the follow-up branch. PROVISIONAL: independent review owed.
 
 Round 3 of the follow-up: 495 checks, now with 78 more fence shapes (the reviewer's 57 shapes, thematic-break, NUL, tie and timeout cases), run once per awk variant (gawk and mawk). Shapes listed in `SAFE_REFUSALS` (fixtures/consumer_shapes_data.py) are allowed to be refused where CommonMark says visible, never the reverse. After the shape runner the suite runs `fixtures/consumer_fence_fuzz.py SCRIPT 4000 1 AWK` for each awk found (a false ok fails; no markdown-it is an honest SKIP); a failing shape run skips the fuzz.
+
+Round 4: about 30 more fence shapes (the round-3 reviewer's quote-in-list-item class, link definitions, a lone CR, VT/FF after a tag name, textarea / details, an empty quote line and a quote ending in a break before a type 7 HTML start, a logical root given as `.` inside a symlink with a space). `MUST_REFUSE` pins a documented refusal (a refusal that turns into an acceptance fails). The fuzz script gained one vocabulary for quotes inside list items and the new refusals. Measured against markdown-it, a sample and not a proof: 0 false ok on 24000 fresh documents (gawk and mawk).
+
