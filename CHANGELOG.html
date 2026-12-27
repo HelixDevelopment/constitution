@@ -445,6 +445,39 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="component-guides-for-ten-undocumented-scripts-components-not-a-release-roadmap-item-con-pending-audit-component-docs-provisional-independent-review-owed">Component
+guides for ten undocumented <code>scripts/*</code> components (not a
+release; Roadmap-Item CON-PENDING-AUDIT-COMPONENT-DOCS; PROVISIONAL,
+independent review owed)</h4>
+<ul>
+<li><strong>New:</strong> ten component-level guides under
+<code>docs/scripts/</code>, one per component the audit (part 4) found
+without a guide: <code>component_amendment_log.md</code>,
+<code>component_bench.md</code>,
+<code>component_catalog_engine.md</code>,
+<code>component_charts_engine.md</code>,
+<code>component_firebase.md</code>,
+<code>component_host_limits.md</code>, <code>component_net.md</code>,
+<code>component_scheduled_work_engine.md</code>,
+<code>component_toon.md</code>,
+<code>component_upstream_forks.md</code>. Each states purpose, entry
+points, usage, inputs and outputs, tests and honest limits, written from
+the component's own headers and code and linked to the per-script guides
+that already exist. Anything not read in code is marked
+<code>UNCONFIRMED:</code> (for example whether the charts engine has a
+manifest entry, and any live Firebase run).
+<code>scan_host_literals.py</code> still has no standalone guide; the
+host-limits component guide says so.</li>
+<li><strong>Index:</strong> <code>docs/scripts/README.md</code>
+regenerated with
+<code>scripts/testing/gen_scripts_docs_index.py --write</code> (10 new
+rows in the generated complete index, 257 rows in all; revision 44), so
+every new guide is reachable from the README (§11.4.212).</li>
+<li>Not verified: no independent review; the full suite and the sweep
+were not run; the guides describe code as read, no component was
+executed for them.</li>
+</ul>
+<h4
 id="cleanup-of-tracked-scratch-files-not-a-release-roadmap-item-con-pending-cleanup-2026-12-16-provisional-independent-review-owed">Cleanup
 of tracked scratch files (not a release; Roadmap-Item
 CON-PENDING-CLEANUP-2026-12-16; PROVISIONAL, independent review
