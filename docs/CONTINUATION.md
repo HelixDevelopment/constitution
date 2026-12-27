@@ -2,16 +2,17 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 24 |
+| Revision | 25 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-27T16:10:00Z |
+| Last modified | 2026-12-27T18:30:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
-- [REV 22 — 2026-12-09 night wrap-up (READ FIRST)](#rev-22--2026-12-09-night-wrap-up-read-first)
+- [REV 24 — 2026-12-27 state refresh (READ FIRST)](#rev-24--2026-12-27-state-refresh-read-first)
+- [REV 22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)](#rev-22--2026-12-09-night-wrap-up-superseded-in-parts-by-rev-24)
 - [READ THIS FIRST](#read-this-first)
 - [CURRENT STATE](#current-state)
   - [Read these five sections first](#read-these-five-sections-first)
@@ -50,7 +51,81 @@
 - [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed)
 
 
-## REV 22 — 2026-12-09 night wrap-up (READ FIRST)
+## REV 24 — 2026-12-27 state refresh (READ FIRST)
+
+Written 2026-12-27 on vehicle `task/v74-audit-docs` (Roadmap-Item `CON-PENDING-AUDIT-DOCS`), cut from `github/main` =
+`bbb73a91e` (last fetched tracking ref; freshness against the live remote `UNCONFIRMED`). Counts of PRs were read from
+the hosting platform on 2026-12-27; everything else is from the audit reports and the decision records named below.
+Where this section and the REV 22 section below disagree, this section wins; where git disagrees, git wins (§11.4.6).
+REV 23 (2026-12-24) had no context-efficiency news; this revision adds it.
+
+### What changed since REV 22
+
+- **Landed on `main` (merge commits, via PR, §11.4.297):** #131 (retest residuals), #132, #133 (PASS-FULL-WITH-TOPOLOGY-GAPS
+  verdict from a reviewed skip map, decision option D), #134 (review speed rules, decisions P3 and P4), #136 (parallel
+  worker pool `--jobs` for the full-suite runner), and the context-efficiency chain #137 (plan), #138 (WP6 delta-only label sync),
+  #139 (WP0 measurement harness), #140 (WP7 skill-surface gate), #141 (WP5a carrier helper and gate), #142 (WP1 generated L1
+  index and L2 cards), #143 (WP12 consumer mode), #144 (f7 carrier-script classes), #145 (WP11 operator trims tooling, no real
+  files touched), #146 (WP2 generated L0 core and footprint gate). Earlier in the window: triage PRs #73 to #130 (g6 ledger
+  #83, CON-650 `install.sh` #82, the retest and triage series).
+- **Open PRs (not on `main`), review states per the review reports (re-read each PR before relying on this):** #147 (WP3 shadow-mode router) is
+  **NO-GO and superseded** by the structural replacement #152 (WP3 router risk scan, PROVISIONAL, in review). #150 (WP4 delivery hook, ledger,
+  blocking table, gate `CM-CONTEXT-DELIVERY`) is **stacked on #147's branch**, so it must be re-based onto #152's result before it can land.
+  #148 (WP8 live A/B comparison harness, no live run) was NO-GO at round 4 and is in an extra round 5. #149 (WP12 follow-ups) was NO-GO at round 4
+  and #151 (WP5b thin carrier generator, draft) at round 3; both are being replaced by new structural items (in progress). #135 (verdict-cache
+  adapter, no verdict reused) was NO-GO at round 4. Under the P4 stop (hard stop after 3 rounds) none of these is "in review until GO".
+- **Context-efficiency work-package status (plan `docs/superpowers/plans/2026-12-24-context-efficiency.md`):** WP0, WP1, WP2,
+  WP5a, WP6, WP7, WP11 (phase 1), WP12 on `main`; WP3 (#152), WP4 (#150), WP5b (#151), WP8 (#148) in review; WP9 (flip) and WP10 (hook
+  registration) not started. The four carriers (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) are still full size (about
+  740 to 810 KB each at the audit); decision Q7 requires ALL FOUR thin before V74 finalisation.
+- **Tags:** only `helixconstitution-v74-pre-1` and `-pre-2` exist. `helixconstitution-v74` (production class, provisional-eligible
+  for V74 only) is NOT cut.
+
+### Standing operator orders in force (record: `docs/operator_decisions/`)
+
+1. **STOP after V74.** After V74 is fully released, stop and wait for the operator's V75 materials; start no V75 work unprompted
+   (2026-12-22 21:46 CET; `docs/operator_decisions/2026-12-21_decisions.md`).
+2. **Tell the operator when V74 is released to production** (2026-12-22 14:15 CET). Owed at release.
+3. **ALL-CAPS notice owed:** when the speed-up and context-efficiency optimisations are on `main`, give the operator a clear
+   all-caps notice before V74 finalisation continues (asked 2026-12-24 and again 2026-12-26 twice). NOT yet given; the optimisations are only partly on `main`. Also owed: the
+   "safe for other projects to pick up" notice (asked four times 2026-12-19 to 2026-12-20).
+4. **Release when QA-ready:** tag V74 as soon as it is fully manual-QA-ready; do not wait for QA to finish (2026-12-20); smaller
+   bar, tag first with `--qa-after-tag`.
+5. **Review rules:** hard stop after 3 review rounds without GO, land slices holding GO, new smaller item for the rest, NO automatic fresh
+   budget (P4); an `important` test-safety-net-only finding in round 2 or later is a follow-up (P3).
+6. **Everything in sync:** docs, workable items, Issues, this file, memory and the request ledger stay current (2026-12-22).
+
+### Retest path
+
+The §11.4.40 full-suite retest was frozen at commit `6f0bf4bd` (approved 2026-12-22), then re-run after `2c9c09f5`; `UNCONFIRMED:`
+whether a green retest record at the final tree exists (not re-read for this revision). Mechanisms now on `main`: `--jobs`
+worker pool (#136), topology-gap verdict (#133). A retest-verdict reuse by input hash needs a separate operator decision.
+Before tagging, re-derive the state: run the release engine's readiness command and read the retest evidence; do not trust this paragraph.
+
+### Operator-only items (agents must not do these)
+
+the engine-written QA
+approval file `docs/qa/release-evidence/engine-written-qa-approval.txt` (real approved-by and decision fields), the credential rotations
+CON-498, CON-574 and CON-645, manual QA itself (§11.4.185), and the V75 materials. Two operator messages (2026-12-02, 2026-12-18) carried
+credentials in plain text in session transcripts; rotation is not recorded (`CON-PENDING-AUDIT-CREDENTIAL-ROTATION`).
+
+### Audit of operator requests, 2026-12-27
+
+A prompt-history audit found requests that are only partly incorporated. The ranked list is
+`docs/audit/prompt_history_gaps_2026_12_27.md`; the reconstructed request ledger is `docs/requests/history.md` rev 6; the decisions that
+had lived only in auto-memory are now under `docs/operator_decisions/` (2026-12-01 to 2026-12-24). Biggest open items: the capture hook
+(CON-645), TOON / HTTP/3 / Brotli (untracked), Firebase, Helix Terminator and Naked But plans (untracked), the 2026-12-16 cleanup of four
+tracked leftover files (executed by PR #154 once it lands; revision 25 note), 36 done-claims without a guard, and the context-efficiency remainder. None of these were filed in the
+tracker by this change; the placeholders are listed in that file.
+
+### Resume order (then STOP)
+
+1. Land only reviewed PRs, each its own PR with a merge commit (§11.4.297); #152 first, then #150 (after re-basing), and the structural replacements of #149, #151, #148 and #135 as they reach GO.
+2. Finish the four carriers (WP5b, WP9, WP10) and run the live before/after comparison (WP8) within the approved cap.
+3. Give the ALL-CAPS notice. 4. Re-run the retest on the final tree. 5. Operator: QA approval file, manual QA. (`docs/qa/release-evidence/huge_blockers.tsv` is already on `main` since PR #116, commit `939b0fc05`: header only plus the operator's recorded 2026-12-23 answer "No blocker is open"; maintained by hand from now on.)
+6. Tag `helixconstitution-v74`, tell the operator, then STOP and wait for V75 materials (the Phase 7 LLM Catalog loop follows the release only if the operator wants it; the stop order wins until they say).
+
+## REV 22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)
 
 Written 2026-12-09T20:50Z (21:50 CET) on the vehicle `task/v74-wrapup-state`, cut from `github/main` =
 `5cb2370a`. Every commit hash, branch and count below was measured with `git` at that time (commands in

@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-21 |
-| Last modified | 2026-12-21T07:44:46Z |
+| Last modified | 2026-12-27T18:30:00Z |
 | Status | placeholder items open; none is a tracked workable item yet |
 
 Review of branch `task/v74-git-env-class` (protocol v2, round 2, verdict GO-with-follow-ups, all findings minor-class under §11.4.276(G.2)). Report: `/mnt/DATA7TB/claude-tmp/reviews/gitenv_r2/report.md`. The ids below are `CON-PENDING-*` placeholders used as `Roadmap-Item:` trailers; filing them in the tracker is owed (§11.4.197). R2-2 (stray-path content check now requires exactly empty content, with a test) and R2-3 (r8 evidence README header) were fixed in the landing change.
