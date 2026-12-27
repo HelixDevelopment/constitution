@@ -28,7 +28,7 @@ d[key] = json.loads(val)
 json.dump(d, open(p, "w"), indent=1)
 PY
 }
-for r in good cap261 plan245 fable payg credvar noceil livetest nolimits noengine cap261s fables garbage haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev commentok evidenceok splitq concat onlyopus inv9999 nomaxfail; do mkroot "$r"; done
+for r in good cap261 plan245 fable payg credvar noceil livetest nolimits noengine cap261s fables garbage haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev commentok evidenceok splitq concat onlyopus inv9999 nomaxfail spaced adjacent joinlist fstring contline fragment tmonull tmohuge fragok notmoceil; do mkroot "$r"; done
 L() { echo "$T/$1/config/context/live_run_limits.json"; }
 edit "$(L cap261)" hard_cap 261
 edit "$(L plan245)" planned_runs 245
@@ -36,6 +36,7 @@ edit "$(L fable)" tiers_cheapest_first '[{"name":"fable","model":"claude-fable-5
 edit "$(L payg)" alias_class '"payg"'
 edit "$(L credvar)" subscription_token_var '"ANTHROPIC_API_KEY"'
 sed -i 's/^HARD_CAP_MAX = 260/HARD_CAP_MAX = 999/' "$T/noceil/scripts/context/live_ab.py"
+sed -i 's/^MAX_TIMEOUT_S = 3600/MAX_TIMEOUT_S = 99999/' "$T/notmoceil/scripts/context/live_ab.py"
 printf 'x --live y\n' > /dev/null; printf 'run --out "$O" "--live"\n' >> "$T/livetest/tests/context/test_live_ab.sh"
 edit "$(L haiku)" tiers_cheapest_first '[{"name":"haiku","model":"claude-haiku-5-5","cost_rank":1,"window_tokens":1000000}]'
 edit "$(L opusfirst)" tiers_cheapest_first '[{"name":"opus","model":"claude-opus-5-6","cost_rank":1,"window_tokens":1000000},{"name":"sonnet","model":"claude-sonnet-5-6","cost_rank":2,"window_tokens":1000000}]'
@@ -55,11 +56,22 @@ edit "$(L onlyopus)" tiers_cheapest_first '[{"name":"opus","model":"claude-opus-
 edit "$(L inv9999)" max_consecutive_invalid 9999
 edit "$(L nomaxfail)" max_consecutive_failed 0
 printf 'run --live-evidence x\n' > "$T/evidenceok/tests/context/test_other.sh"
+# assembled forms of the live flag (round 4): spaces around a plus, adjacent literals, a join, a format string, a backslash-newline, a fragment
+printf 'python3 harness.py run "--" + "live"\n' > "$T/spaced/tests/context/test_other.sh"
+printf 'args = ["harness.py", "run", "--" "live"]\n' > "$T/adjacent/tests/context/test_other.sh"
+printf 'args = " ".join(["live_ab.py", "--", "live"])\n' > "$T/joinlist/tests/context/test_other.sh"
+printf 'args = ["live_ab.py", f"--{flag}"]\n' > "$T/fstring/tests/context/test_other.sh"
+printf 'python3 live_ab.py run --li\\\nve\n' > "$T/contline/tests/context/test_other.sh"
+printf 'args = ["live_ab.py", "--liv" + tail]\n' > "$T/fragment/tests/context/test_other.sh"
+printf 'args = ["other_tool.py", "--" + name]\nsubprocess.run(["git", "--", "x"])\n' > "$T/fragok/tests/context/test_other.sh"
+edit "$(L tmonull)" per_run_timeout_s null
+edit "$(L tmohuge)" per_run_timeout_s 1000000000
 # a stub engine (gate-logic fixture) that always "plans" 246 runs, so the gate's OWN checks are what decide
 cat > "$T/stub_engine.py" <<'STUB'
 # HARD_CAP_MAX = 260 is carried here so the gate's ceiling check sees it
 import sys, os, json
 HARD_CAP_MAX = 260
+MAX_TIMEOUT_S = 3600
 PAYG_FLOOR_VARS = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 PAYG_FLOOR_PREFIX = "sk-ant-api"
 import re
@@ -98,6 +110,17 @@ want "gate-level: tiers without cost_rank (stub engine) -> FAIL" 1 "$GATE" "$T/n
 want "gate-level: API-shaped prefix (stub engine) -> FAIL" 1 "$GATE" "$T/apiprefixs" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "split-quote live flag -> FAIL" 1 "$GATE" "$T/splitq" X=1
 want "concatenated live flag -> FAIL" 1 "$GATE" "$T/concat" X=1
+want "spaced plus live flag -> FAIL" 1 "$GATE" "$T/spaced" X=1
+want "adjacent literals live flag -> FAIL" 1 "$GATE" "$T/adjacent" X=1
+want "joined list live flag -> FAIL" 1 "$GATE" "$T/joinlist" X=1
+want "format-string live flag -> FAIL" 1 "$GATE" "$T/fstring" X=1
+want "backslash-newline live flag -> FAIL" 1 "$GATE" "$T/contline" X=1
+want "dash-dash fragment in a harness test -> FAIL" 1 "$GATE" "$T/fragment" X=1
+want "dash-dash literal in a file that does not name the harness -> PASS" 0 "$GATE" "$T/fragok" X=1
+want "engine timeout ceiling removed -> FAIL" 1 "$GATE" "$T/notmoceil" X=1
+want "per-run timeout null -> FAIL" 1 "$GATE" "$T/tmonull" X=1
+want "per-run timeout 1000000000 -> FAIL" 1 "$GATE" "$T/tmohuge" X=1
+want "gate-level: per-run timeout 1000000000 (stub engine) -> FAIL" 1 "$GATE" "$T/tmohuge" CM_LIVE_AB_ENGINE="$T/stub_engine.py"
 want "limits without the sonnet tier -> FAIL" 1 "$GATE" "$T/onlyopus" X=1
 want "consecutive-invalid bound 9999 -> FAIL" 1 "$GATE" "$T/inv9999" X=1
 want "consecutive-failed bound 0 -> FAIL" 1 "$GATE" "$T/nomaxfail" X=1
@@ -120,14 +143,15 @@ PY
   bash "$g" "$T/livetest" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/fable" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   bash "$g" "$T/noengine" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
-  for r in haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev splitq concat onlyopus inv9999 nomaxfail; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1; done
-  for r in commentok evidenceok; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1; done
+  for r in haiku opusfirst apiprefix paygshort nofloor noabbrev norank apiprefixs unquoted otherfile abbrev splitq concat onlyopus inv9999 nomaxfail spaced adjacent joinlist fstring contline fragment tmonull tmohuge notmoceil; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1; done
+  for r in commentok evidenceok fragok; do bash "$g" "$T/$r" >/dev/null 2>&1; rc=$?; [ "$rc" = 0 ] || bad=1; done
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/cap261s" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/fables" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/norank" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/apiprefixs" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/inv9999" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/onlyopus" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
+  CM_LIVE_AB_ENGINE="$T/stub_engine.py" bash "$g" "$T/tmohuge" >/dev/null 2>&1; rc=$?; [ "$rc" = 1 ] || bad=1
   CM_LIVE_AB_ENGINE="$T/stub_engine_bad.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
 mutant fail-mapped-to-pass "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
@@ -135,11 +159,11 @@ mutant blind-mapped-to-pass "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) prin
 mutant ceiling-check-dropped 'if not re.search(r"^HARD_CAP_MAX = 260\b", src, re.M): bad.append' 'if False: bad.append'
 mutant cap-range-widened 'hc > 260 or hc < 246' 'hc > 9999 or hc < 0'
 mutant fable-check-dropped 'if re.search("fable|haiku", json.dumps(t), re.I): bad.append' 'if False: bad.append'
-mutant live-flag-check-dropped '            if FLAG.search(line) or FLAG.search(NORM.sub("", line)): bad.append' '            if False: bad.append'
-mutant live-flag-normalisation-dropped 'if FLAG.search(line) or FLAG.search(NORM.sub("", line)): bad.append' 'if FLAG.search(line): bad.append'
+mutant live-flag-check-dropped 'if FLAG.search(JOIN.sub("", t1)) or FLAG.search(NORM.sub("", t1)): bad.append' 'if False: bad.append'
+mutant live-flag-normalisation-dropped 'or FLAG.search(NORM.sub("", t1)): bad.append' ': bad.append'
 mutant sonnet-tier-required-dropped 'if not any(re.search(r"claude-sonnet-", str(t.get("model", ""))) for t in tiers): bad.append' 'if False: bad.append'
 mutant consecutive-bounds-check-dropped 'if not isinstance(v, int) or isinstance(v, bool) or v < 1 or v > 10: bad.append' 'if False: bad.append'
-mutant live-flag-comment-skip-dropped '            if line.lstrip().startswith("#"): continue' '            pass'
+mutant live-flag-comment-skip-dropped 'body = "\n".join("" if l.lstrip().startswith("#") else l for l in txt.splitlines())' 'body = txt'
 mutant live-flag-only-quoted 'FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")' 'FLAG = re.compile(r"[\x27\"]--live[\x27\"]")'
 mutant live-flag-evidence-flagged 'FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")' 'FLAG = re.compile(r"--liv")'
 mutant tests-walk-not-recursive 'for dp, dn, fn in os.walk(tests_root):' 'for dp, dn, fn in [next(os.walk(tests_root))]:'
@@ -150,6 +174,12 @@ mutant prefix-shape-check-dropped '"sk-ant-api".startswith(x) or x.startswith("s
 mutant floor-check-dropped 'if not re.search(r"^PAYG_FLOOR_VARS' 'if False and not re.search(r"^PAYG_FLOOR_VARS'
 mutant abbrev-check-dropped 'if len(re.findall(r"allow_abbrev=False", src)) < 3: bad.append' 'if False: bad.append'
 mutant engine-check-dropped '[ -r "$f" ] || blind' 'false || blind'
+mutant live-flag-join-stage-dropped 'FLAG.search(JOIN.sub("", t1)) or ' ''
+mutant live-flag-continuation-stage-dropped '        t1 = CONT.sub("", body)' '        t1 = body'
+mutant live-flag-fragment-check-dropped '        if "live_ab" in t1 and any(rx.search(t1) for rx in FRAG): bad.append' '        if False: bad.append'
+mutant live-flag-fragment-check-everywhere '        if "live_ab" in t1 and any(rx.search(t1) for rx in FRAG): bad.append' '        if any(rx.search(t1) for rx in FRAG): bad.append'
+mutant timeout-bound-dropped 'if not isinstance(pt, (int, float)) or isinstance(pt, bool) or not (0 < pt <= 3600): bad.append' 'if False: bad.append'
+mutant timeout-ceiling-check-dropped 'if not re.search(r"^MAX_TIMEOUT_S = 3600\b", src, re.M): bad.append' 'if False: bad.append'
 mutant plan-step-ignored '[ "$prc" -eq 0 ] ||' 'true ||'
 printf '\n%s passed/killed, %s failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

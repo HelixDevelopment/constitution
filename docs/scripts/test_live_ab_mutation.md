@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-26T12:00:00Z |
+| Last modified | 2026-12-27T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -29,7 +29,7 @@ bash tests/context/test_live_ab_mutation.sh
 ```
 
 ## Output and exit codes
-`CONTROL clean copy passes`, one KILLED/SURVIVED/BROKEN line per mutant, `SUMMARY killed=N survived=M`; exit 0 only when none survived.
+Round 4 adds 25 mutants (process cleanup, signals, timeout ceiling, ledger, redaction and state-dir survivors). A full run takes several hours (one full suite per mutant). `CONTROL clean copy passes`, one KILLED/SURVIVED/BROKEN line per mutant, `SUMMARY killed=N survived=M`; exit 0 only when none survived.
 
 ## Edge cases
 Mutants are applied to private copies under a `mktemp -d` directory; the tree is never modified. A mutation anchor that is not found exactly once is reported BROKEN.

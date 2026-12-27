@@ -120,18 +120,28 @@ KILLED   state-dir-override-always-allowed
 KILLED   state-dir-follows-home
 KILLED   payg-list-not-validated
 KILLED   payg-list-null-crashes
-SUMMARY killed=121 survived=0
---- addendum: redaction group re-run after the pass reorder (12 mutants; one order mutant is equivalent and documented)
-CONTROL clean copy passes
-KILLED   token-redaction-exact-dropped
-KILLED   token-redaction-json-form-dropped
-KILLED   token-redaction-prefix-dropped
-KILLED   token-redaction-generic-dropped
-KILLED   redaction-lookbehind-back
-KILLED   redaction-bare-sk-too-short
-KILLED   redaction-own-runs-dropped
-KILLED   redaction-own-run-minimum-raised
-KILLED   redaction-configured-prefix-lookbehind
-KILLED   write-json-not-redacted
 KILLED   redaction-own-run-trailing-chars-kept
-SUMMARY killed=122 survived=0 (121 in the full run above + the new trailing-chars mutant)
+KILLED   group-kill-uses-sigterm
+KILLED   timeout-output-dropped
+KILLED   redaction-own-run-only-first-run
+KILLED   redaction-own-run-tail-loses-underscore-and-hyphen
+KILLED   redaction-sk-or-prefix-dropped
+KILLED   state-dir-subdirectory-accepted
+KILLED   token-var-api-key-name-accepted
+KILLED   payg-refusal-prints-the-key-value
+KILLED   start-ledger-head-every-second-row
+KILLED   version-probe-through-the-path-entry
+KILLED   run-reap-scan-dropped
+KILLED   parent-death-signal-dropped
+KILLED   atexit-cleanup-dropped
+KILLED   run-marker-and-home-scan-dropped
+KILLED   signal-handlers-not-installed-by-cmd-run
+KILLED   timeout-ceiling-dropped
+KILLED   timeout-not-checked-in-preflight
+KILLED   timeout-non-finite-accepted
+KILLED   combined-bad-run-streak-dropped
+KILLED   empty-ledger-without-head-accepted
+KILLED   unreadable-binary-not-unusable
+KILLED   hanging-version-not-unusable
+KILLED   pid-guard-in-is-ours-dropped
+SUMMARY killed=145 survived=0

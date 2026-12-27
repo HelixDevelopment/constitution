@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-26T12:00:00Z |
+| Last modified | 2026-12-27T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -29,7 +29,7 @@ LIVE_AB=scripts/context/live_ab.py python3 -I tests/context/fixtures/live_ab_cas
 ```
 
 ## Output and exit codes
-PASS/FAIL per case and a `SUMMARY` line; exit 1 on any failure.
+Round 4 adds the signal cases, driven by `tests/context/fixtures/live_ab_signal_driver.py` (fixture child only). PASS/FAIL per case and a `SUMMARY` line; exit 1 on any failure.
 
 ## Edge cases
 Not a test entry point on its own (manifest class `fixture`); it is run by `test_live_ab.sh`.

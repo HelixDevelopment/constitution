@@ -290,7 +290,7 @@ check("rate-limited-reruns-are-all-counted", sdir(o3).count() == 2 and len(execu
 # consecutive invalid runs stop the campaign
 o = os.path.join(T, "inv")
 loop(o, confirmed() | {"max_runs_per_invocation": 30}, fixture_runner(b'{"type":"system"}\n'))
-check("consecutive-invalid-stops-after-three", len(executed(o)) == 3 and json.load(open(os.path.join(o, "summary.json")))["stop_reason"].startswith("3 consecutive"))
+check("consecutive-invalid-stops-after-three", len(executed(o)) == 3 and json.load(open(os.path.join(o, "summary.json")))["stop_reason"] == "3 consecutive invalid runs")
 # start ledger: a runner exception after the start still counts
 def boom(run, c):
     raise OSError("child vanished")
@@ -467,8 +467,8 @@ check("tier-without-cost-rank-refused", raises(la.Refused, la.resolve_tier, b_) 
 b_ = confirmed(); b_["tiers_cheapest_first"][1]["cost_rank"] = 1
 check("tier-duplicate-cost-rank-refused", raises(la.Refused, la.resolve_tier, b_) is not None)
 check("rm-tree-refuses-unrelated-directory", raises(la.Refused, la._rm_tree, T) is not None and os.path.isdir(T))
-# the abbreviated flag is built at run time so no test source carries the literal
-check("abbreviated-flag-is-not-accepted", subprocess.run([sys.executable, "-I", TOOL, "run", "--out", os.path.join(T, "ab"), "--li" + "v"], capture_output=True, text=True, env={"PATH": os.environ.get("PATH", ""), "HOME": T, "LIVE_AB_STATE_DIR": os.path.join(T, "st_ab")}).returncode == 2 and not os.path.exists(os.path.join(T, "st_ab")))
+# the abbreviated flag is built from character codes at run time so no test source carries the literal or a fragment of it
+check("abbreviated-flag-is-not-accepted", subprocess.run([sys.executable, "-I", TOOL, "run", "--out", os.path.join(T, "ab"), chr(45) * 2 + "liv"], capture_output=True, text=True, env={"PATH": os.environ.get("PATH", ""), "HOME": T, "LIVE_AB_STATE_DIR": os.path.join(T, "st_ab")}).returncode == 2 and not os.path.exists(os.path.join(T, "st_ab")))
 
 # ---- evidence class, identity, provider ids, sessions (stub live-class runner; gate-logic fixture)
 class StubLive:
@@ -539,7 +539,7 @@ check("real-runner-record-live-with-identity-and-ids", rec["evidence_class"] == 
 cap = caps[0]
 check("real-runner-passes-model-and-flags", any(l.startswith("ARGV:") and "--model claude-sonnet-5-6" in l and "--no-session-persistence" in l and "-p hello" in l for l in cap), cap[:1])
 envnames = {l[4:] for l in cap if l.startswith("ENV:")}
-check("real-runner-child-env-is-minimal", envnames - {"PWD", "SHLVL", "_", "OLDPWD"} == {"HOME", "LANG", "PATH", "TMPDIR", "CLAUDE_CODE_OAUTH_TOKEN"}, sorted(envnames))
+check("real-runner-child-env-is-minimal", envnames - {"PWD", "SHLVL", "_", "OLDPWD"} == {"HOME", "LANG", "PATH", "TMPDIR", "CLAUDE_CODE_OAUTH_TOKEN", "LIVE_AB_RUN_ID"}, sorted(envnames))
 chome = [l for l in cap if l.startswith("HOME:")][0][5:]
 check("real-runner-fresh-home-per-run-removed-after", "live_ab_home." in chome and chome != REALHOME and chome != fh2 and not os.path.exists(chome), chome)
 check("real-runner-redacts-the-token-it-echoed", TOK.encode() not in open(os.path.join(led2.out, rec["transcript"]), "rb").read() and rec["transcript_redactions"] >= 1)
@@ -780,11 +780,18 @@ la.STORED_SECRETS.discard(ODD3)
 # ---- S2 / S3 / S5: a fixture child named by the declared identity (no real CLI). It records what reached it.
 b2 = os.path.join(T, "bin2"); os.makedirs(b2)
 cap2 = os.path.join(T, "cap2"); os.makedirs(cap2)
+os.makedirs(os.path.join(T, "pid2"))
 ch2 = os.path.join(b2, "claude")
 CH2_SRC = r"""#!/usr/bin/env bash
 if [ "$1" = "--version" ]; then { echo "ARG0:$0"; env; } > "$TMPDIR/cap2/version.$$.$RANDOM"; echo "9.9.9 (fixture child)"; exit 0; fi
 { echo "ARG0:$0"; env | cut -d= -f1 | sort | sed 's/^/ENV:/'; } > "$TMPDIR/cap2/run.$$.$RANDOM"
 if [ "$2" = "grand" ]; then sleep 60 >/dev/null 2>&1 & echo $! > "$TMPDIR/cap2/grand.pid"; exec sleep 60 >/dev/null 2>&1; fi
+case "$2" in
+  setsidgrand) setsid sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/setsid.pid"; exec sleep 60 >/dev/null 2>&1 ;;
+  scrubgrand) env -i /usr/bin/sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/scrub.pid"; exec sleep 60 >/dev/null 2>&1 ;;
+  bgnormal) ( setsid sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "$TMPDIR/pid2/bgn.pid" ) ;;
+  partial) printf 'PARTIALOUT\n'; exec sleep 60 >/dev/null 2>&1 ;;
+esac
 printf '{"type":"assistant","requestId":"req_fx","message":{"id":"msg_fx","model":"%s","content":[],"usage":{"input_tokens":7,"cache_creation_input_tokens":3,"cache_read_input_tokens":5,"output_tokens":4}}}\n' "claude-sonnet-5-6"
 exit 0
 """
@@ -926,6 +933,7 @@ def refuses(sl):
     return raises(la.Refused, sl.count) is not None and raises(la.Refused, sl.reserve, "y", T, 100) is not None
 sl_ = fresh_sl("nohead"); os.remove(sl_.head)
 check("s4-missing-head-with-rows-refuses", refuses(sl_))
+check("s4-missing-head-with-rows-names-the-lost-head", "rows but no head file" in str(raises(la.Refused, sl_.count)), str(raises(la.Refused, sl_.count)))
 sl_ = fresh_sl("nohead1", 1); os.remove(sl_.head)
 check("s4-missing-head-with-a-single-row-refuses", refuses(sl_))
 sl_ = fresh_sl("nohead_tail"); os.remove(sl_.head); rows_ = open(sl_.path).read().split("\n"); open(sl_.path, "w").write("\n".join(rows_[:3]) + "\n")
@@ -1059,6 +1067,314 @@ for lbl_, pre_ in (("plain", b"key="), ("newline-escape", b"a\\n"), ("letter", b
     check("s1-other-key-sharing-the-token-head-removed-whole-" + lbl_, b"DIFFERENTTAIL" not in rb_ and b"abc123" not in rb_ and OWN4.encode() not in rb_, rb_)
 rb_, _ = la.redact(json.dumps({"t": "x\n" + OTHER4}).encode(), [OWN4], ())
 check("s1-other-key-after-a-json-newline-escape-removed-whole", b"DIFFERENTTAIL" not in rb_, rb_)
+
+
+# ============================================================ round 4 (final): T1 to T10, adopted survivor mutants
+def gone(pid, within=3.0):
+    """True when the process no longer exists (or is a zombie) within `within` seconds."""
+    end = time.time() + within
+    while time.time() < end:
+        try:
+            if open("/proc/%d/stat" % pid).read().rsplit(") ", 1)[1][0] == "Z":
+                return True
+        except (OSError, IndexError):
+            return True
+        time.sleep(0.05)
+    try:
+        return open("/proc/%d/stat" % pid).read().rsplit(") ", 1)[1][0] == "Z"
+    except (OSError, IndexError):
+        return True
+def pidf(name):
+    try:
+        return int(open(os.path.join(T, "pid2", name)).read().strip())
+    except (OSError, ValueError):
+        return None
+def reap_mine(*pids):
+    for pp_ in pids:
+        if pp_ and pp_ > 1 and not gone(pp_, 0.0):
+            try:
+                os.kill(pp_, 9)
+            except OSError:
+                pass
+def fx_run(prompt, tmo, name):
+    rr_ = la.RealRunner(ch2, dict(L2, per_run_timeout_s=tmo), env2, fh3)
+    return rr_(dict(run3, run_id="probe/full/P01/" + name), dict(ctx3, prompt=prompt))
+
+# ---- T2: a descendant in its own session ends with the run (timeout and normal end); an in-group descendant with a scrubbed environment ends with the group kill
+out_t2 = fx_run("setsidgrand", 1, "t2a")
+g_ = pidf("setsid.pid")
+check("t2-timeout-kills-a-setsid-grandchild", out_t2["timed_out"] and g_ and g_ > 1 and gone(g_, 3.0), (out_t2["timed_out"], g_))
+reap_mine(g_)
+out_t2 = fx_run("scrubgrand", 1, "t2b")
+g_ = pidf("scrub.pid")
+check("t2-timeout-kills-an-in-group-grandchild-with-a-scrubbed-environment-by-the-group-kill", out_t2["timed_out"] and g_ and g_ > 1 and gone(g_, 3.0), (out_t2["timed_out"], g_))
+reap_mine(g_)
+out_t2 = fx_run("bgnormal", 5, "t2c")
+g_ = pidf("bgn.pid")
+check("t2-normal-end-also-ends-a-background-setsid-process-of-the-run", out_t2["rc"] == 0 and not out_t2["timed_out"] and g_ and g_ > 1 and gone(g_, 3.0), (out_t2["rc"], g_))
+reap_mine(g_)
+out_t2 = fx_run("partial", 1, "t2d")
+check("t2-output-written-before-a-timeout-is-kept", out_t2["timed_out"] and b"PARTIALOUT" in out_t2["stdout"], out_t2["stdout"])
+# a process of ANOTHER run (another marker, another HOME) and a process we did not start are never signalled
+other_ = subprocess.Popen(["sleep", "60"], env={"PATH": "/usr/bin:/bin", la.RUN_ID_VAR: "someone-elses-run", "HOME": os.path.join(T, "not-this-home")}, start_new_session=True)
+la.reap_run("my-own-run-id", os.path.join(T, "my-own-home"))
+check("t2-a-process-with-another-marker-is-not-signalled", not gone(other_.pid, 0.3))
+reap_mine(other_.pid)
+other_.wait()
+check("t2-pids-1-and-ourselves-are-never-ours", not la._is_ours(1) and not la._is_ours(0) and not la._is_ours(-5) and not la._is_ours(True) and not la._is_ours(os.getpid()) and not la._is_ours(None))
+
+# ---- T4/Q8: the group gets SIGKILL (a group member that ignores SIGTERM dies); no second defence is involved
+ign_dir = os.path.join(T, "ign"); os.makedirs(ign_dir)
+ign_ = subprocess.Popen(["bash", "-c", "trap '' TERM; sleep 60 & echo $! > %s/ign.pid; wait" % ign_dir], start_new_session=True,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=None)
+for _ in range(50):
+    if os.path.exists(os.path.join(ign_dir, "ign.pid")) and open(os.path.join(ign_dir, "ign.pid")).read().strip():
+        break
+    time.sleep(0.1)
+ign_pid = int(open(os.path.join(ign_dir, "ign.pid")).read().strip())
+la._kill_group(ign_)
+ign_.wait()
+check("q8-group-kill-is-sigkill-a-term-ignoring-member-dies", gone(ign_pid, 2.0))
+reap_mine(ign_pid)
+
+# ---- T1: the child group and the environment end on every exit path
+def sig_case(label, how, mode="hang", want_rc=None, grand=True):
+    W_ = tempfile.mkdtemp(prefix="live_ab_sigcase.", dir=T)
+    os.makedirs(os.path.join(W_, "bin"))
+    cpath = os.path.join(W_, "bin", "claude")
+    open(cpath, "w").write("""#!/usr/bin/env bash
+if [ "$1" = "--version" ]; then echo "9.9.9 (signal fixture)"; exit 0; fi
+echo $$ > "%s/cpid"
+case "$2" in
+  hang) setsid sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "%s/gpid"; exec sleep 60 ;;
+  bg) ( setsid sleep 60 >/dev/null 2>&1 </dev/null & echo $! > "%s/gpid" ); printf '{}\\n'; exit 0 ;;
+esac
+""" % (W_, W_, W_))
+    os.chmod(cpath, 0o755)
+    lim_ = confirmed(); lim_["per_run_timeout_s"] = 60
+    lim_["cli_identity"] = {"binary_name": "claude", "sha256": la.sha(open(cpath, "rb").read()), "version_contains": "9.9.9"}
+    json.dump(lim_, open(os.path.join(W_, "limits.json"), "w"))
+    drv_ = subprocess.Popen([sys.executable, "-I", os.path.join(ROOT, "tests", "context", "fixtures", "live_ab_signal_driver.py"), TOOL, W_, mode],
+                            start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            env={"PATH": "/usr/bin:/bin", "HOME": T, "TMPDIR": T})
+    for _ in range(100):
+        if os.path.exists(os.path.join(W_, "cpid")) and (mode == "bg" or os.path.exists(os.path.join(W_, "gpid"))):
+            break
+        time.sleep(0.1)
+    time.sleep(0.4)
+    cpid_ = int(open(os.path.join(W_, "cpid")).read().strip())
+    gpid_ = None
+    if os.path.exists(os.path.join(W_, "gpid")):
+        try:
+            gpid_ = int(open(os.path.join(W_, "gpid")).read().strip())
+        except ValueError:
+            pass
+    try:
+        token_before = b"SIGNALDRIVERCANARY" in open("/proc/%d/environ" % cpid_, "rb").read()
+    except OSError:
+        token_before = False
+    if how in ("INT", "TERM", "HUP"):
+        assert drv_.pid > 1
+        os.killpg(drv_.pid, getattr(__import__("signal"), "SIG" + how))      # what a terminal does: the driver's whole group
+    elif how == "KILL":
+        assert drv_.pid > 1
+        os.kill(drv_.pid, 9)
+    try:
+        so_, _ = drv_.communicate(timeout=20)
+    except subprocess.TimeoutExpired:
+        drv_.kill(); so_, _ = drv_.communicate()
+    child_gone = gone(cpid_, 3.0)
+    grand_gone = gone(gpid_, 3.0) if (grand and gpid_) else None
+    reap_mine(cpid_, gpid_)
+    return {"rc": drv_.returncode, "out": so_, "child_gone": child_gone, "grand_gone": grand_gone, "token_before": token_before, "cpid": cpid_}
+import signal as _sg
+for how_, rc_ in (("INT", 128 + _sg.SIGINT), ("TERM", 128 + _sg.SIGTERM), ("HUP", 128 + _sg.SIGHUP)):
+    r_ = sig_case(how_, how_)
+    check("t1-sig%s-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s" % how_.lower(),
+          r_["token_before"] and r_["child_gone"] and r_["grand_gone"] and r_["rc"] == rc_, r_)
+r_ = sig_case("kill", "KILL", grand=False)
+check("t1-harness-killed-with-sigkill-the-child-dies-by-parent-death-signal", r_["token_before"] and r_["child_gone"], r_)
+r_ = sig_case("exc", None, mode="exc")
+check("t1-exception-in-communicate-ends-the-child-and-the-setsid-grandchild", r_["child_gone"] and r_["grand_gone"] and b"interrupted" in r_["out"], r_)
+r_ = sig_case("atexit", None, mode="atexit")
+check("t1-interpreter-exit-during-a-run-ends-the-child-and-the-setsid-grandchild", r_["child_gone"] and r_["grand_gone"], r_)
+r_ = sig_case("bg", None, mode="bg")
+check("t1-normal-end-leaves-no-process-of-the-run", r_["grand_gone"] and b"returned" in r_["out"], r_)
+# cmd_run installs the handlers for the run and puts the old ones back
+seen_ = {}
+def probe_factory(claude_bin, limits, env, fake_home):
+    seen_["term"] = _sg.getsignal(_sg.SIGTERM)
+    seen_["int"] = _sg.getsignal(_sg.SIGINT)
+    seen_["hup"] = _sg.getsignal(_sg.SIGHUP)
+    return StubLive(ID_OK, good)
+before_ = (_sg.getsignal(_sg.SIGTERM), _sg.getsignal(_sg.SIGINT), _sg.getsignal(_sg.SIGHUP))
+lim_h = confirmed(); lim_h["max_runs_per_invocation"] = 1
+bin_h = os.path.join(T, "bin_h"); os.makedirs(bin_h); open(os.path.join(bin_h, "claude"), "w").write("#!/bin/sh\n"); os.chmod(os.path.join(bin_h, "claude"), 0o755)
+for nm_ in ("full", "thin"):
+    os.makedirs(os.path.join(T, "h_" + nm_), exist_ok=True)
+lim_hp = os.path.join(T, "lim_h.json"); json.dump(lim_h, open(lim_hp, "w"))
+os.environ["LIVE_AB_STATE_DIR"] = os.path.join(T, "st_h"); os.environ["LIVE_AB_ALLOW_STATE_DIR"] = "1"
+a_h = argparse.Namespace(out=os.path.join(T, "out_h"), runs=3, limits=lim_hp, corpus=os.path.join(CFG, "probe_corpus.json"), tasks=os.path.join(CFG, "live_ab_tasks.json"),
+                         arm_root=["full=" + os.path.join(T, "h_full"), "thin=" + os.path.join(T, "h_thin")], sensitivity_root=None, sandbox_root=None, live=True)
+la.cmd_run(a_h, probe_factory, {"PATH": bin_h, "TMPDIR": T, "CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-oat-FIXTUREVALUE"})
+os.environ.pop("LIVE_AB_STATE_DIR"); os.environ.pop("LIVE_AB_ALLOW_STATE_DIR")
+check("t1-cmd-run-installs-the-signal-handlers-for-the-run", seen_.get("term") is la._on_signal and seen_.get("int") is la._on_signal and seen_.get("hup") is la._on_signal, seen_)
+check("t1-cmd-run-restores-the-previous-handlers", (_sg.getsignal(_sg.SIGTERM), _sg.getsignal(_sg.SIGINT), _sg.getsignal(_sg.SIGHUP)) == before_)
+
+# ---- T3: redaction survivors
+OWN5 = "tok_9f8e7d6c5b4a3210zyxw"
+rb_, nb_ = la.redact(b"x tok_9f8e7d6c5b4a and y tok_9f8e7d6c5b4a3210 end", [OWN5], ())
+check("q11-every-truncated-own-run-is-removed-not-only-the-first", b"9f8e7d6c" not in rb_ and nb_ == 2, rb_)
+rb_, _ = la.redact(b"k tok_9f8e7d6c_ZZZZ-QQQQ end", [OWN5], ())
+check("q14-underscore-and-dash-tail-of-a-key-sharing-the-own-head-is-removed", b"ZZZZ" not in rb_ and b"QQQQ" not in rb_, rb_)
+rb_, _ = la.redact(b"k tok_9f8e7d6c-ZZZZ_QQQQ end", [OWN5], ())
+check("q14-dash-then-underscore-tail-is-removed", b"ZZZZ" not in rb_ and b"QQQQ" not in rb_, rb_)
+rb_, _ = la.redact(b"key sk-or-v1-abcd1234 end", [], ())
+check("q12-short-sk-or-key-is-removed", b"abcd1234" not in rb_, rb_)
+rb_, _ = la.redact(b"key sk-proj-abcd1234 end", [], ())
+check("q12-short-sk-proj-key-is-removed", b"abcd1234" not in rb_, rb_)
+
+# ---- T10: ordinary words are kept, keys are not (random sweep, fixed seed; a real key always has an upper-case letter and a digit)
+check("t10-ordinary-hyphenated-words-ending-in-sk-are-kept", la.redact(b"see task-v74-context-efficiency-plan and disk-usage-report-weekly-summary", [])[0] == b"see task-v74-context-efficiency-plan and disk-usage-report-weekly-summary")
+import random
+rnd_ = random.Random(148)
+AL_ = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"
+leaks_ = 0
+for i_ in range(20000):
+    tl_ = "".join(rnd_.choice(AL_) for _ in range(rnd_.randint(20, 48)))
+    if not (any(c.isupper() for c in tl_) and any(c.isdigit() for c in tl_)):
+        tl_ = "Q7" + tl_
+    pre_ = rnd_.choice(["", "a", "z", "task", "x\\n", "\\n", " ", "=", "\"", "k"])
+    key_ = rnd_.choice(["sk-", "sk-ant-", "sk-or-", "sk-proj-"]) + tl_
+    outr_, _ = la.redact((pre_ + key_ + " end").encode(), [], ())
+    if tl_[:10].encode() in outr_:
+        leaks_ += 1
+check("t10-twenty-thousand-random-key-shapes-leak-nothing", leaks_ == 0, leaks_)
+
+# ---- T4: the other survivors
+os.environ["LIVE_AB_STATE_DIR"] = la.fixed_state_dir() + os.sep + "sub"
+check("q20-a-sub-directory-of-the-fixed-state-dir-is-refused", raises(la.Refused, la.default_state_dir) is not None)
+os.environ["LIVE_AB_STATE_DIR"] = la.fixed_state_dir() + "X"
+check("q20-a-sibling-with-the-same-prefix-is-refused", raises(la.Refused, la.default_state_dir) is not None)
+os.environ["LIVE_AB_STATE_DIR"] = la.fixed_state_dir()
+check("q20-the-fixed-location-itself-is-accepted", la.default_state_dir() == la.fixed_state_dir())
+os.environ.pop("LIVE_AB_STATE_DIR")
+b_ = confirmed(); b_["subscription_token_var"] = "MY_API_KEY_TOKEN"
+check("q25-a-token-variable-name-containing-api-key-is-refused-even-if-unlisted", raises(la.Refused, la.check_floor, b_) is not None)
+PAYGV = "PAYG_VALUE_CANARY_55aa77bb"
+x_ = raises(la.Refused, la.preflight, confirmed(), 246, dict(GOOD_ENV, ANTHROPIC_API_KEY=PAYGV, OPENROUTER_API_KEY=PAYGV + "2"), True)
+check("q32-the-refusal-names-the-variable-and-never-the-value", x_ is not None and "ANTHROPIC_API_KEY" in str(x_) and PAYGV not in str(x_), str(x_))
+sl_ = la.StartLedger(os.path.join(T, "q35"))
+okh_ = True
+for i_ in range(1, 6):
+    sl_.reserve("x/%d" % i_, T, 100)
+    hd_ = json.load(open(sl_.head))
+    okh_ = okh_ and hd_["seq"] == i_ and hd_["hash"] == json.loads(open(sl_.path).read().strip().split("\n")[-1])["hash"]
+check("q35-the-head-follows-every-row", okh_)
+# Q4: the --version probe runs the resolved path (the script prints a good version only when $0 is the real file)
+q4r = os.path.join(T, "q4real"); q4l = os.path.join(T, "q4link"); os.makedirs(q4r); os.makedirs(q4l)
+open(os.path.join(q4r, "claude"), "w").write('#!/bin/sh\ncase "$0" in */q4real/claude) echo "9.9.9 real";; *) echo "0.0.0 via link";; esac\n'); os.chmod(os.path.join(q4r, "claude"), 0o755)
+os.symlink(os.path.join(q4r, "claude"), os.path.join(q4l, "claude"))
+lim_q4 = confirmed(); lim_q4["cli_identity"] = {"binary_name": "claude", "sha256": la.sha(open(os.path.join(q4r, "claude"), "rb").read()), "version_contains": "9.9.9"}
+check("q4-version-probe-executes-the-resolved-path-not-the-path-entry", la.RealRunner(os.path.join(q4l, "claude"), lim_q4, env2, fh3).identity()["version"] == "9.9.9 real")
+
+# ---- T4: the start ledger lock, deterministic (a barrier inside the critical section, no timing luck on the locked side)
+import threading
+sl_lock = la.StartLedger(os.path.join(T, "lockcase"))
+sl_lock.reserve("seed/0", T, 100)
+entered_, release_, b_done_ = threading.Event(), threading.Event(), threading.Event()
+orig_read = la.StartLedger._read
+first_ = {"taken": False}
+def slow_read(self):
+    res = orig_read(self)
+    if not first_["taken"]:
+        first_["taken"] = True
+        entered_.set()
+        release_.wait(5)
+    return res
+la.StartLedger._read = slow_read
+errs_ = []
+def run_a():
+    try:
+        sl_lock.reserve("a/1", T, 100)
+    except Exception as e:
+        errs_.append(("a", repr(e)))
+def run_b():
+    try:
+        sl_lock.reserve("b/1", T, 100)
+    except Exception as e:
+        errs_.append(("b", repr(e)))
+    b_done_.set()
+ta_ = threading.Thread(target=run_a); ta_.start()
+entered_.wait(5)
+tb_ = threading.Thread(target=run_b); tb_.start()
+time.sleep(0.6)
+b_finished_early = b_done_.is_set()          # with the exclusive lock B cannot finish while A sits inside the critical section
+release_.set()
+ta_.join(10); tb_.join(10)
+la.StartLedger._read = orig_read
+rows_lock = [json.loads(l) for l in open(sl_lock.path).read().split("\n") if l]
+check("q-lock-a-second-reservation-waits-for-the-first-and-the-chain-stays-valid",
+      not b_finished_early and not errs_ and [r["seq"] for r in rows_lock] == [1, 2, 3] and sl_lock.count() == 3, (b_finished_early, errs_, [r["seq"] for r in rows_lock]))
+
+# ---- T5: alternating invalid and failed runs are one streak
+cnt_["n"] = 0
+def alt_inv_fail(run, c):
+    cnt_["n"] += 1
+    if cnt_["n"] % 2:
+        return {"rc": 0, "stdout": b'{"type":"system"}\n', "stderr": b"", "timed_out": False, "elapsed_s": 0.0}
+    return {"rc": 1, "stdout": good, "stderr": b"", "timed_out": False, "elapsed_s": 0.0}
+lim_t5 = confirmed(); lim_t5["max_runs_per_invocation"] = 30
+o_t5 = os.path.join(T, "t5a"); loop(o_t5, lim_t5, alt_inv_fail)
+sm_ = json.load(open(os.path.join(o_t5, "summary.json")))
+check("t5-alternating-invalid-and-failed-runs-stop-the-campaign-at-the-combined-bound", cnt_["n"] == 3 and "invalid or failed" in (sm_["stop_reason"] or ""), (cnt_["n"], sm_["stop_reason"]))
+cnt_["n"] = 0
+def inv_fail_done(run, c):
+    cnt_["n"] += 1
+    k_ = cnt_["n"] % 3
+    if k_ == 1:
+        return {"rc": 0, "stdout": b'{"type":"system"}\n', "stderr": b"", "timed_out": False, "elapsed_s": 0.0}
+    return {"rc": (1 if k_ == 2 else 0), "stdout": good, "stderr": b"", "timed_out": False, "elapsed_s": 0.0}
+lim_t5b = confirmed(); lim_t5b["max_runs_per_invocation"] = 9
+loop(os.path.join(T, "t5b"), lim_t5b, inv_fail_done)
+check("t5-a-done-run-resets-the-combined-streak", cnt_["n"] == 9, cnt_["n"])
+
+# ---- T6: the per-run timeout is bounded in code
+for bad_t in (None, 0, -1, True, "5", 1000000000, 3601, float("inf"), float("nan"), [900]):
+    b_ = confirmed(); b_["per_run_timeout_s"] = bad_t
+    check("t6-timeout-%r-refused-by-preflight" % (bad_t,), raises(la.Refused, la.preflight, b_, 246, GOOD_ENV, False) is not None and raises(la.Refused, la.timeout_of, b_) is not None)
+for ok_t in (900, 3600, 0.5, 1):
+    b_ = confirmed(); b_["per_run_timeout_s"] = ok_t
+    check("t6-timeout-%r-accepted" % (ok_t,), la.timeout_of(b_) == ok_t and la.preflight(b_, 246, GOOD_ENV, False) is not None)
+b_ = dict(L2); b_["per_run_timeout_s"] = None
+check("t6-the-runner-itself-refuses-an-unbounded-run-before-any-start", raises(la.Refused, la.RealRunner(ch2, b_, env2, fh3), dict(run3, run_id="probe/full/P01/t6"), dict(ctx3, prompt="x")) is not None)
+
+# ---- T8: an unreadable binary and a hanging --version are clean errors with their own exit code
+check("t8-unreadable-binary-is-unusable", raises(la.Unusable, la.RealRunner(os.path.join(T, "no-such-claude"), L2, env2, fh3).identity) is not None)
+hang_b = os.path.join(T, "hangbin"); os.makedirs(hang_b)
+open(os.path.join(hang_b, "claude"), "w").write('#!/bin/sh\nif [ "$1" = "--version" ]; then exec sleep 60; fi\n'); os.chmod(os.path.join(hang_b, "claude"), 0o755)
+lim_hg = confirmed(); lim_hg["cli_identity"] = {"binary_name": "claude", "sha256": la.sha(open(os.path.join(hang_b, "claude"), "rb").read()), "version_contains": "9"}
+_vt = la.VERSION_TIMEOUT_S; la.VERSION_TIMEOUT_S = 1
+t0_ = time.time()
+check("t8-hanging-version-probe-is-unusable-after-its-timeout", raises(la.Unusable, la.RealRunner(os.path.join(hang_b, "claude"), lim_hg, env2, fh3).identity) is not None and time.time() - t0_ < 8)
+la.VERSION_TIMEOUT_S = _vt
+import io, contextlib
+_cr = la.cmd_run
+def _unusable(a):
+    raise la.Unusable("the claude binary cannot be read (FileNotFoundError)")
+la.cmd_run = _unusable
+eb_ = io.StringIO()
+with contextlib.redirect_stderr(eb_):
+    rc_u = la.main(["run", "--out", os.path.join(T, "t8out")])
+la.cmd_run = _cr
+check("t8-main-maps-it-to-exit-5-without-a-traceback", rc_u == 5 and "Traceback" not in eb_.getvalue() and "UNUSABLE" in eb_.getvalue(), (rc_u, eb_.getvalue()))
+
+# ---- T9: an empty ledger file with no head is refused; both files absent is a new count
+d9 = os.path.join(T, "t9"); os.makedirs(d9)
+open(os.path.join(d9, "starts.jsonl"), "w").close()
+sl9 = la.StartLedger(d9)
+check("t9-empty-ledger-without-head-refuses", raises(la.Refused, sl9.count) is not None and raises(la.Refused, sl9.reserve, "y", T, 100) is not None)
+check("t9-no-files-at-all-is-a-new-count", la.StartLedger(os.path.join(T, "t9new")).count() == 0)
 
 shutil.rmtree(T, ignore_errors=True)
 print("SUMMARY %d cases, %d failed" % (total, fails))

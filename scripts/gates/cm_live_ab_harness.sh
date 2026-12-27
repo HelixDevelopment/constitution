@@ -8,9 +8,16 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 #           variable as the credential variable, no haiku tier, a cost_rank table with sonnet cheaper than opus, the code
 #           floor of the pay-as-you-go guard, no abbreviated flags, that the probe corpus and task set match their frozen hashes (the
 #           engine's own plan step does that), that the engine still carries the code ceiling of 260, and that no
-#           file under tests/ passes the live flag (any shell form, quoted or not, any abbreviation, comment lines skipped).
-#           Stated limits: a flag assembled by printf or a variable is not seen; a test that passes another tool's own --live
-#           flag gets a false refusal (rename the argument); the sonnet tier and the 1..10 consecutive-run bounds are checked. Verdicts:
+#           file under tests/ passes the live flag (any shell form, quoted or not, any abbreviation, comment lines skipped), that
+#           per_run_timeout_s is a positive finite number of at most 3600 seconds and the engine keeps that ceiling.
+#           Seen: the flag as a plain word, with split or doubled quotes, with backslashes, joined by a plus (with or without
+#           spaces), by adjacent literals (also over lines), by a backslash-newline. Refused conservatively (a file that names live_ab is refused
+#           when it contains one): a dash-dash literal that stops at `--`, `--l`, `--li` or `--liv`, a join over a list holding
+#           a bare `-` or `--` literal, and `--` followed by a format or variable placeholder.
+#           Stated limits (NOT seen): a flag assembled by a call (chr, bytes, base64, a computed list, printf with a variable
+#           that holds the whole word), by an environment variable, or in a file outside tests/; a test that passes another
+#           tool's own --live flag gets a false refusal (rename the argument); the sonnet tier and the 1..10 consecutive-run
+#           bounds are checked. Verdicts:
 #             0 PASS   1 FAIL (a guard value is wrong)   2 BLIND (an input or the engine is unreadable, python3 missing)
 # Usage   : cm_live_ab_harness.sh [PROJECT_ROOT]        (default: the repository root)
 # Env     : CM_LIVE_AB_ENGINE overrides the engine path (the paired test uses it).
@@ -67,6 +74,9 @@ else:
     if "sonnet" in byname and "opus" in byname and byname["sonnet"] >= byname["opus"]: bad.append("sonnet is not ranked cheaper than opus")
 pv = L.get("payg_key_vars") or []
 if not any(re.search(r"claude-sonnet-", str(t.get("model", ""))) for t in tiers): bad.append("no claude-sonnet tier (the cheapest tier is missing)")
+pt = L.get("per_run_timeout_s")
+if not isinstance(pt, (int, float)) or isinstance(pt, bool) or not (0 < pt <= 3600): bad.append("per_run_timeout_s %r is not a positive number of at most 3600" % (pt,))
+if not re.search(r"^MAX_TIMEOUT_S = 3600\b", src, re.M): bad.append("engine lost its per-run timeout ceiling of 3600")
 for k in ("max_consecutive_invalid", "max_consecutive_failed"):
     v = L.get(k)
     if not isinstance(v, int) or isinstance(v, bool) or v < 1 or v > 10: bad.append("%s %r outside 1..10" % (k, v))
@@ -80,6 +90,11 @@ if not re.search(r"FORBIDDEN_MODEL_RE = re\.compile\(r\"[^\"]*haiku", src): bad.
 if len(re.findall(r"allow_abbrev=False", src)) < 3: bad.append("engine accepts abbreviated flags")
 FLAG = re.compile(r"(?<![\w-])--liv(e)?(?![\w-])")
 NORM = re.compile(r"[\x27\"\\+]")  # quotes, backslashes, plus signs removed: --li''ve and "--"+"live" are seen
+JOIN = re.compile(r"[\x27\"]\s*\+?\s*[\x27\"]")  # adjacent literals, with or without a plus and spaces, also over lines
+CONT = re.compile(r"\\\n[ \t]*")  # backslash-newline continuation
+FRAG = [re.compile(r"[\x27\"`]-{2}(?:l|li|liv)?[\x27\"`]"),                      # a literal that stops inside the flag
+        re.compile(r"-{2}(?:\{|%s|%\(|\$\{?\w|\$\()"),                           # a dash-dash followed by a placeholder
+        re.compile(r"\.join\(\s*[\[\(][^\]\)]*[\x27\"]-{1,2}(?:l|li|liv|live)?[\x27\"]"), re.compile(r"[\x27\"]-{1,2}[\x27\"]\s*\.join")]
 tests_root = os.path.join(root, "tests")
 for dp, dn, fn in os.walk(tests_root):
     for f in sorted(fn):
@@ -89,9 +104,11 @@ for dp, dn, fn in os.walk(tests_root):
             txt = open(fp, encoding="utf-8", errors="replace").read()
         except OSError:
             bad.append("unreadable test file %s" % os.path.relpath(fp, root)); continue
-        for ln, line in enumerate(txt.splitlines(), 1):
-            if line.lstrip().startswith("#"): continue
-            if FLAG.search(line) or FLAG.search(NORM.sub("", line)): bad.append("%s:%d passes the live flag" % (os.path.relpath(fp, root), ln)); break
+        rel = os.path.relpath(fp, root)
+        body = "\n".join("" if l.lstrip().startswith("#") else l for l in txt.splitlines())
+        t1 = CONT.sub("", body)
+        if FLAG.search(JOIN.sub("", t1)) or FLAG.search(NORM.sub("", t1)): bad.append("%s passes the live flag in an assembled form" % rel); continue
+        if "live_ab" in t1 and any(rx.search(t1) for rx in FRAG): bad.append("%s assembles an argument from a dash-dash fragment (refused conservatively)" % rel)
 for b in bad: print("FAIL " + b)
 sys.exit(1 if bad else 0)
 PY

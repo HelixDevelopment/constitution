@@ -560,21 +560,22 @@ letter, after a JSON newline escape, inside a JSON string); 5 new cases
 and one new mutant.</li>
 <li><strong>Gate <code>CM-LIVE-AB-HARNESS-GUARDED</code></strong>
 (<code>scripts/gates/cm_live_ab_harness.sh</code>, PASS 0 / FAIL 1 /
-BLIND 2) with its paired test (33 cases, 21 wrapper mutants, all killed;
-round 2: the live flag is searched in every file under
-<code>tests/</code> in any shell form, abbreviations and unquoted forms
-included, comment lines and <code>--live-evidence</code> excepted; the
-gate also checks the code floor of the pay-as-you-go guard, the
-<code>cost_rank</code> table with sonnet cheaper than opus, no haiku
-tier, API-shaped prefixes and <code>allow_abbrev=False</code>);
-registered in <code>config/constitution_rules_sweep.tsv</code>; manifest
-rows for the new tests; six script guides and
+BLIND 2) with its paired test (round 4: 44 cases, 27 wrapper mutants,
+all killed; before: 33 cases, 21 wrapper mutants; round 2: the live flag
+is searched in every file under <code>tests/</code> in any shell form,
+abbreviations and unquoted forms included, comment lines and
+<code>--live-evidence</code> excepted; the gate also checks the code
+floor of the pay-as-you-go guard, the <code>cost_rank</code> table with
+sonnet cheaper than opus, no haiku tier, API-shaped prefixes and
+<code>allow_abbrev=False</code>); registered in
+<code>config/constitution_rules_sweep.tsv</code>; manifest rows for the
+new tests; six script guides and
 <code>docs/guides/context_live_ab.md</code>.</li>
 <li><strong>Tests (test-first:
 <code>docs/qa/ctx_wp8/red_missing_tool.txt</code>, run against a missing
-tool):</strong> <code>tests/context/test_live_ab.sh</code> 238 cases, 0
+tool):</strong> <code>tests/context/test_live_ab.sh</code> 292 cases, 0
 failed (gate-logic unit tests, labelled as such);
-<code>tests/context/test_live_ab_mutation.sh</code> 122 of 122 mutants
+<code>tests/context/test_live_ab_mutation.sh</code> 145 of 145 mutants
 killed (the reviewer mutants of the round-1 review adopted: R1 is
 superseded by the start ledger, the other 15 each map to a mutant; four
 equivalent mutants are listed in the test file) (cap off by one, cap
@@ -584,6 +585,45 @@ models accepted, failed run retried, ledger cap ignored, rate limit
 ignored, environment leaked to the child, live by default, frozen-hash
 checks removed, and others). One survivor of the first mutation run (cap
 type check) was killed by a new case.</li>
+<li><strong>Round 4 (review NO-GO fixes T1 to T10; the extra and final
+round for this item):</strong> (T1) the child group is now ended on
+EVERY exit path: SIGINT, SIGTERM and SIGHUP handlers installed by
+<code>run</code> kill the active run's processes and exit 128+signal, an
+<code>atexit</code> hook does the same, the child dies with the harness
+through <code>PR_SET_PDEATHSIG</code> (so a SIGKILL of the harness ends
+the DIRECT child, not its setsid descendants), and the
+<code>finally</code> of a run kills the group on any BaseException; one
+case per signal asserts the child, its token-bearing environment and a
+setsid grandchild are gone within 3 s. (T2) a descendant that left the
+group (own session) is found by a per-run random marker in its
+environment or by the run's private fake HOME in
+<code>/proc/&lt;pid&gt;/environ</code>, signalled only when it is ours
+(never pid 1 or below, never this process, never another run) and, for a
+snapshot taken before the kill, only while its start time still matches;
+SIGTERM then SIGKILL, rescanned up to 3 times. Exactly what is
+guaranteed: the child, its process group, and every descendant that
+still carries the marker or the fake HOME (also after a normal end). NOT
+covered: a descendant that cleared its environment AND left the group
+before the kill (found only through the pre-kill snapshot when it was
+already a descendant), and every setsid descendant when the harness
+itself is SIGKILLed. The old wording that grandchildren do not outlive
+the run is withdrawn. (T3, T4) the survivors Q4, Q8, Q9, Q11, Q12, Q14,
+Q20, Q25, Q32, Q35 are adopted as mutants with cases that fail them; the
+start-ledger lock test is a barrier test (deterministic). (T5)
+alternating invalid and failed runs count as one streak. (T6)
+<code>per_run_timeout_s</code> must be a positive finite number of at
+most 3600 (<code>MAX_TIMEOUT_S</code>) in preflight, in the runner and
+in the gate. (T7) the gate now sees <code>"--" + "live"</code> with
+spaces, adjacent literals, a backslash-newline and refuses
+conservatively a dash-dash fragment in a file that names the harness
+(the gate is a lint, not a proof: a flag built by a call or an
+environment variable is not seen). (T8) an unreadable binary or a
+hanging <code>--version</code> (30 s) is exit 5 <code>UNUSABLE</code>,
+no traceback. (T9) an empty start ledger without a head file is refused.
+(T10) ordinary hyphenated words such as <code>task-v74-...</code> are no
+longer redacted (a 20000-shape random sweep still leaks nothing). Known
+gap, documented: the binary is hashed and then executed by its resolved
+path, so a swap between the hash and the exec is not excluded.</li>
 <li><strong>Not done, not claimed:</strong> sessions are single-prompt
 surrogates (no multi-turn resume, no compaction, no subagent call: those
 plan criteria are NOT measured); the token prefix, CLI identity and

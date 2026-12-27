@@ -9,17 +9,20 @@ Usage     : live_ab.py plan   --out DIR [--runs 3] [--limits F] [--corpus F] [--
             live_ab.py report --results DIR --out FILE [--static PLATFORM=BEFORE:AFTER ...]
 Exit      : 0 ok | 1 verdict error | 2 refused by a guard (policy, cap, unreadable start ledger) or an argparse
             usage error | 3 incomplete (bound, rate limit, consecutive invalid or failed runs; partial results kept)
-            | 4 SKIP (a real dependency is absent; never a pass)
+            | 4 SKIP (a real dependency is absent; never a pass) | 5 unusable binary (unreadable, or its --version
+            hangs or fails to start; nothing was started)
 Evidence  : machine-written JSON records. Token figures come only from the provider's own usage fields
             (parsed by session_usage.py). bytes/4 appears only under a key named `proxy`, labelled.
 Honest    : see docs/guides/context_live_ab.md. A record made by a fixture runner is labelled
             `gate-logic-fixture` and is never counted as a measurement.
 """
 import argparse
+import atexit
 import fcntl
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import pwd
 import re
@@ -50,6 +53,9 @@ PAYG_FLOOR_PREFIX = "sk-ant-api"                                    # an API-sha
 SECRET_RE = re.compile(rb"(?:sk-ant-|sk-or-|sk-proj-)[A-Za-z0-9_\-]{4,}|sk-[A-Za-z0-9_\-]{20,}")
 OWN_PREFIX_MIN = 8                  # any run of at least this many leading characters of the own token is removed
 STORED_SECRETS = set()              # own secret values seen by this process; every stored JSON file is passed through them
+VERSION_TIMEOUT_S = 30              # the identity probe (--version) gets this long, then the binary is unusable
+MAX_TIMEOUT_S = 3600                # ceiling of the per-run timeout: a limits file may lower it, never raise it or remove it
+RUN_ID_VAR = "LIVE_AB_RUN_ID"        # random per-run marker injected into the child environment (identifies the run's processes)
 MAX_CONSEC_BOUND = 10               # ceiling of the consecutive invalid / failed run bounds
 REDACTED = b"[REDACTED]"
 SESSION_MODE = "single-prompt-surrogate"
@@ -60,6 +66,10 @@ TERMINAL = ("done", "failed", "invalid")      # never re-run automatically (no r
 
 class Refused(Exception):
     """Exit 2: a guard refused; nothing was started."""
+
+
+class Unusable(Exception):
+    """Exit 5: the claude binary cannot be read or probed (unreadable, --version hangs or fails to start); nothing started."""
 
 
 class Skip(Exception):
@@ -220,6 +230,14 @@ def bound_of(limits, key, default):
     return v
 
 
+def timeout_of(limits):
+    """The per-run timeout: a positive finite number of seconds, at most MAX_TIMEOUT_S, else a refusal (no unbounded run)."""
+    v = limits.get("per_run_timeout_s")
+    if (not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or v <= 0 or v > MAX_TIMEOUT_S):
+        raise Refused("per_run_timeout_s must be a positive finite number of seconds, at most %d" % MAX_TIMEOUT_S)
+    return v
+
+
 def check_floor(limits):
     """Code floor of the pay-as-you-go guard: holds whatever the limits file says (11.4.301)."""
     var = limits.get("subscription_token_var")
@@ -259,6 +277,7 @@ def preflight(limits, planned_total, env, live):
     if not conf.get("by") or not conf.get("ref"):
         raise Refused("no recorded operator confirmation of the run limit")
     check_floor(limits)
+    timeout_of(limits)
     bound_of(limits, "max_consecutive_invalid", 3)
     bound_of(limits, "max_consecutive_failed", 3)
     resolve_tier(limits)  # raises on a forbidden tier
@@ -287,11 +306,34 @@ def preflight(limits, planned_total, env, live):
     return {"tier": tier}
 
 
-def child_env(limits, env, fake_home):
-    """A fresh environment: fake HOME, PATH, and only the named subscription variable."""
+def child_env(limits, env, fake_home, run_id=None):
+    """A fresh environment: fake HOME, PATH, the per-run marker and only the named subscription variable."""
     var = limits["subscription_token_var"]
-    return {"HOME": fake_home, "PATH": env.get("PATH", "/usr/bin:/bin"), "TMPDIR": env.get("TMPDIR", "/tmp"),
-            "LANG": "C.UTF-8", var: env[var]}
+    e = {"HOME": fake_home, "PATH": env.get("PATH", "/usr/bin:/bin"), "TMPDIR": env.get("TMPDIR", "/tmp"),
+         "LANG": "C.UTF-8", var: env[var]}
+    if run_id:
+        e[RUN_ID_VAR] = run_id
+    return e
+
+
+_WORDLIKE = re.compile(rb"sk-[a-z0-9]+(?:-[a-z0-9]+){2,}")
+
+
+def _subn_keys(raw):
+    """SECRET_RE substitution, except that an ordinary hyphenated lowercase word that merely ends in `sk` (for example
+    `task-v74-context-efficiency-plan`) is left alone: a bare `sk-` match directly after a lowercase letter whose whole
+    text is lowercase letters, digits and hyphens with at least three segments. A real key is never all lowercase words."""
+    cnt = [0]
+
+    def f(m):
+        g = m.group(0)
+        if (g.startswith(b"sk-") and not g.startswith((b"sk-ant-", b"sk-or-", b"sk-proj-")) and m.start() > 0
+                and raw[m.start() - 1:m.start()].islower() and raw[m.start() - 1:m.start()].isalpha() and _WORDLIKE.fullmatch(g)):
+            return g
+        cnt[0] += 1
+        return REDACTED
+    out = SECRET_RE.sub(f, raw)
+    return out, cnt[0]
 
 
 def _redact_own_runs(raw, tok):
@@ -330,7 +372,7 @@ def redact(raw, secrets, prefixes=()):
             b = form.encode("utf-8")
             n += raw.count(b)
             raw = raw.replace(b, REDACTED)
-    raw, k = SECRET_RE.subn(REDACTED, raw)
+    raw, k = _subn_keys(raw)
     n += k
     for pf in prefixes:
         rx = re.compile(re.escape(pf.encode()) + rb"[A-Za-z0-9_\-]{4,}")
@@ -441,6 +483,9 @@ class StartLedger:
         elif n:
             raise Refused("start ledger has %d rows but no head file: the head was removed or lost; nothing is started. "
                           "Repair by hand (compare with the previous state) only after checking how many processes were started" % n)
+        elif os.path.exists(self.path):
+            raise Refused("start ledger file exists but is empty and has no head file: it was emptied or its head was removed; "
+                          "nothing is started. A new count starts only when BOTH files are absent (deleting both cannot be detected)")
         return rows, prev
 
     def count(self):
@@ -576,12 +621,186 @@ def _kill_group(proc):
         pass
 
 
+# ---- processes of a run that left the group (own session): found by identity, never by name
+def _environ_of(pid):
+    try:
+        with open("/proc/%d/environ" % pid, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _is_ours(pid):
+    """A real pid of this user, not 1 or below, not this process (never signals anything else)."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1 or pid == os.getpid():
+        return False
+    try:
+        return os.stat("/proc/%d" % pid).st_uid == os.getuid()
+    except OSError:
+        return False
+
+
+def _marked(pid, run_id, home):
+    """True when the process environment carries this run's random marker or this run's private fake HOME."""
+    env = _environ_of(pid)
+    if env is None:
+        return False
+    items = env.split(b"\0")
+    return (RUN_ID_VAR.encode() + b"=" + run_id.encode()) in items or (b"HOME=" + home.encode()) in items
+
+
+def _ppids():
+    out = {}
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return out
+    for nm in names:
+        if not nm.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % nm) as f:
+                out[int(nm)] = int(f.read().rsplit(") ", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+    return out
+
+
+def _descendants(root_pid):
+    if not isinstance(root_pid, int) or isinstance(root_pid, bool) or root_pid <= 1:
+        return set()
+    pp, found, todo = _ppids(), set(), [root_pid]
+    while todo:
+        cur = todo.pop()
+        for c, p in pp.items():
+            if p == cur and c not in found:
+                found.add(c)
+                todo.append(c)
+    return found
+
+
+def _start_time(pid):
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return f.read().rsplit(") ", 1)[1].split()[19]
+    except (OSError, IndexError):
+        return None
+
+
+def snapshot_tree(root_pid):
+    """{pid: start time} of the live descendants of the child, taken while the child is still alive."""
+    snap = {}
+    for p in _descendants(root_pid):
+        st = _start_time(p)
+        if st is not None:
+            snap[p] = st
+    return snap
+
+
+def run_pids(run_id, home, snap=None):
+    """Pids of this run: marked processes (environment marker or private HOME) plus the snapshotted descendants of the
+    child (a pid counts only while its start time is unchanged, so a reused pid is never signalled)."""
+    found = {p for p, st in (snap or {}).items() if _start_time(p) == st}
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        names = []
+    for nm in names:
+        if nm.isdigit() and _marked(int(nm), run_id, home):
+            found.add(int(nm))
+    return sorted(p for p in found if _is_ours(p))
+
+
+def _alive(pid):
+    try:
+        with open("/proc/%d/stat" % pid) as f:
+            return f.read().rsplit(") ", 1)[1][0] != "Z"
+    except (OSError, IndexError):
+        return False
+
+
+def reap_run(run_id, home, snap=None, grace=1.0):
+    """End every process of the run, also those that started their own session: SIGTERM, a short grace, SIGKILL.
+    Only pids of this user that carry the run marker (or are descendants of the run's child) are signalled."""
+    for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 0.0)):
+        for _ in range(3):                                 # a process may start another while the first is signalled
+            pids = [p for p in run_pids(run_id, home, snap) if _alive(p)]
+            if not pids:
+                return
+            for p in pids:
+                try:
+                    os.kill(p, sig)
+                except OSError:
+                    pass
+            if wait:
+                end = time.time() + wait
+                while time.time() < end and any(_alive(p) for p in pids):
+                    time.sleep(0.05)
+            else:
+                time.sleep(0.05)
+
+
+ACTIVE = {}          # run_id -> {"proc": Popen or None, "home": str}: runs whose processes must end with this process
+
+
+def cleanup_all():
+    """Idempotent. Kills the child group and every marked process of every run that is still active."""
+    for run_id, e in list(ACTIVE.items()):
+        proc = e.get("proc")
+        snap = None
+        if proc is not None and proc.poll() is None:
+            snap = snapshot_tree(proc.pid)
+            _kill_group(proc)
+        reap_run(run_id, e["home"], snap, grace=0.2)
+
+
+atexit.register(cleanup_all)
+
+
+def _on_signal(signum, frame):
+    cleanup_all()
+    raise SystemExit(128 + signum)
+
+
+def install_signal_handlers():
+    """SIGINT, SIGTERM and SIGHUP end the active run's processes, then exit 128+signal. Main thread only.
+    Returns the previous handlers (restore_signal_handlers puts them back)."""
+    old = {}
+    for sg in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        old[sg] = signal.signal(sg, _on_signal)
+    return old
+
+
+def restore_signal_handlers(old):
+    for sg, h in old.items():
+        signal.signal(sg, h)
+
+
+def _die_with_parent(parent_pid):
+    """preexec of the child: SIGKILL it when the harness dies (Linux PR_SET_PDEATHSIG)."""
+    def f():
+        try:
+            import ctypes
+            ctypes.CDLL(None, use_errno=True).prctl(1, int(signal.SIGKILL), 0, 0, 0)
+        except Exception:
+            pass
+        if os.getppid() != parent_pid:
+            os._exit(1)
+    return f
+
+
 class RealRunner:
     """The only runner whose records can count as measurements, and only if its identity matches the declared one.
 
     Identity is the RESOLVED path and its sha256. It is read again before every start and the resolved path (never the
     PATH entry) is what is executed. The real token never reaches an unverified binary: the identity probe runs with a
-    scrubbed environment and only after the name and hash match the declared identity."""
+    scrubbed environment and only after the name and hash match the declared identity.
+
+    Process lifetime: the child has its own session and process group, a random run marker in its environment and a
+    parent-death signal. On a timeout, a normal end, an exception, SIGINT, SIGTERM, SIGHUP (handlers installed by
+    cmd_run) and interpreter exit, its group is killed and every process of this user that carries the run marker or
+    this run's private HOME is ended (SIGTERM, then SIGKILL). Not covered: a descendant that clears its environment and
+    left the tree, and every descendant when the harness itself is killed with SIGKILL (only the direct child dies)."""
     evidence_class = EVIDENCE_LIVE
 
     def __init__(self, claude_bin, limits, env, fake_home):
@@ -590,14 +809,20 @@ class RealRunner:
     def identity(self):
         """Fresh every call. Hashes first; runs `--version` (scrubbed environment) only after name and hash match."""
         real = os.path.realpath(self.bin)
-        with open(real, "rb") as f:
-            h = sha(f.read())
+        try:
+            with open(real, "rb") as f:
+                h = sha(f.read())
+        except OSError as e:
+            raise Unusable("the claude binary cannot be read (%s)" % e.__class__.__name__)
         ident = {"path": real, "sha256": h, "version": None}
         decl = self.limits.get("cli_identity")
         if (isinstance(decl, dict) and isinstance(decl.get("binary_name"), str) and decl.get("sha256") == h
                 and os.path.basename(real) == decl["binary_name"]):
-            r = subprocess.run([real, "--version"], env=scrubbed_env(self.env, self.home), capture_output=True, text=True,
-                               timeout=30, stdin=subprocess.DEVNULL)
+            try:
+                r = subprocess.run([real, "--version"], env=scrubbed_env(self.env, self.home), capture_output=True, text=True,
+                                   timeout=VERSION_TIMEOUT_S, stdin=subprocess.DEVNULL)
+            except (OSError, subprocess.SubprocessError) as e:     # includes TimeoutExpired
+                raise Unusable("claude --version failed to run (%s)" % e.__class__.__name__)
             ident["version"] = r.stdout.strip() or None
         return ident
 
@@ -613,17 +838,23 @@ class RealRunner:
             raise BinaryChanged("the claude binary changed or does not match the declared identity; nothing was executed")
         argv = [ident["path"], "-p", ctx["prompt"], "--output-format", "stream-json", "--verbose",
                 "--model", ctx["model"], "--no-session-persistence"]
+        timeout = timeout_of(self.limits)
         home = tempfile.mkdtemp(prefix="live_ab_home.")        # a fresh HOME for every run
+        run_id = os.urandom(12).hex()
+        ACTIVE[run_id] = {"proc": None, "home": home}
         t0 = time.time()
+        proc = None
         try:
-            proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home), stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+            proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home, run_id),
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                    start_new_session=True, preexec_fn=_die_with_parent(os.getpid()))
+            ACTIVE[run_id]["proc"] = proc
             try:
-                so, se = proc.communicate(timeout=self.limits["per_run_timeout_s"])
+                so, se = proc.communicate(timeout=timeout)
                 return {"rc": proc.returncode, "stdout": so, "stderr": se, "timed_out": False,
                         "elapsed_s": round(time.time() - t0, 2)}
             except subprocess.TimeoutExpired:
-                _kill_group(proc)                              # the child and everything it started
+                _kill_group(proc)                              # the child and everything in its group
                 try:
                     so, se = proc.communicate(timeout=10)
                 except subprocess.TimeoutExpired:
@@ -631,7 +862,19 @@ class RealRunner:
                 return {"rc": None, "stdout": so or b"", "stderr": se or b"", "timed_out": True,
                         "elapsed_s": round(time.time() - t0, 2)}
         finally:
-            _rm_tree(home)
+            try:
+                snap = None
+                if proc is not None and proc.poll() is None:   # any exit path, BaseException included
+                    snap = snapshot_tree(proc.pid)
+                    _kill_group(proc)
+                    try:
+                        proc.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        pass
+                reap_run(run_id, home, snap)                   # descendants that left the group, and a normal end
+            finally:
+                ACTIVE.pop(run_id, None)
+                _rm_tree(home)
 
 
 def carrier_proxy(root, carriers):
@@ -863,12 +1106,14 @@ def cmd_run(a, runner_factory=None, env=None):
     if not claude_bin:
         raise Skip("dependency_absent", "claude CLI not found on PATH")
     fake_home = tempfile.mkdtemp(prefix="live_ab_home.")
+    old_handlers = install_signal_handlers()
     try:
         runner = runner_factory(claude_bin, limits, env, fake_home) if runner_factory else RealRunner(claude_bin, limits, env, fake_home)
         if hasattr(runner, "identity") and not cli_identity_ok(runner.identity(), limits.get("cli_identity")):
             raise Refused("the claude binary on PATH does not match the declared cli_identity (name, sha256, version)")
         return _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su, env)
     finally:
+        restore_signal_handlers(old_handlers)
         _rm_tree(fake_home)
 
 
@@ -901,7 +1146,7 @@ def _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su, env
     STORED_SECRETS.update(secrets)
     shapes = {s["id"]: s for s in tasks["session_shapes"]}
     ledger.starts.count()                      # an unreadable start ledger refuses before anything starts
-    t0, ran, incomplete, consec, consec_fail, stop, refused = time.time(), 0, False, 0, 0, None, False
+    t0, ran, incomplete, consec, consec_fail, bad_run, stop, refused = time.time(), 0, False, 0, 0, 0, None, False
     max_inv = bound_of(limits, "max_consecutive_invalid", 3)
     max_fail = bound_of(limits, "max_consecutive_failed", 3)
     for run in plan:
@@ -943,11 +1188,15 @@ def _loop(a, plan, limits, corpus, tasks, pf, arm_roots, runner, ledger, su, env
             break
         consec = consec + 1 if rec["status"] == "invalid" else 0
         consec_fail = consec_fail + 1 if rec["status"] == "failed" else 0
+        bad_run = bad_run + 1 if rec["status"] in ("invalid", "failed") else 0     # alternating invalid and failed also counts
         if consec >= max_inv:
             incomplete, stop = True, "%d consecutive invalid runs" % consec
             break
         if consec_fail >= max_fail:
             incomplete, stop = True, "%d consecutive failed runs" % consec_fail
+            break
+        if bad_run >= max(max_inv, max_fail):
+            incomplete, stop = True, "%d consecutive invalid or failed runs" % bad_run
             break
     done = sum(1 for r in plan if ledger.status_of(r["run_id"]) in TERMINAL)
     summary = {"schema": SCHEMA, "kind": "live_ab_summary", "planned": len(plan), "terminal": done,
@@ -1236,6 +1485,9 @@ def main(argv):
     except Skip as e:
         print("SKIP: %s" % e, file=sys.stderr)
         return 4
+    except Unusable as e:
+        print("UNUSABLE: %s" % e, file=sys.stderr)
+        return 5
 
 
 if __name__ == "__main__":

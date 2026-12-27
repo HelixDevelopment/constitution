@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-26 |
-| Last modified | 2026-12-26T12:00:00Z |
+| Last modified | 2026-12-27T12:00:00Z |
 | Status | active |
 
 ## Table of contents
@@ -31,6 +31,8 @@ bash scripts/gates/cm_live_ab_harness.sh [PROJECT_ROOT]
 ```
 
 ## Output and exit codes
+Also checks `per_run_timeout_s` (positive, at most 3600) and that the engine keeps `MAX_TIMEOUT_S = 3600`; the live flag is also searched in assembled forms (spaces around a plus, adjacent literals, backslash-newline) and a dash-dash fragment in a file that names the harness is refused conservatively; a flag built by a call or an environment variable is NOT seen (lint, not proof).
+
 Findings, then `VERDICT<TAB>PASS|FAIL|BLIND`; exit 0 / 1 / 2 (BLIND: an input or the engine is unreadable).
 
 ## Edge cases

@@ -119,8 +119,8 @@ mut rate-limit-stderr-ignored '    if not zero and not real and RATE_LIMIT_RE.se
 mut consecutive-invalid-unbounded '        if consec >= max_inv:' '        if False:'
 mut per-invocation-bound-ignored 'if ran >= limits["max_runs_per_invocation"] or time.time() - t0 > limits["max_total_wall_s"]:' 'if False:'
 mut wall-bound-dropped ' or time.time() - t0 > limits["max_total_wall_s"]:' ':'
-mut child-env-leaks-environment 'return {"HOME": fake_home, "PATH": env.get("PATH"' 'return {**env, "HOME": fake_home, "PATH": env.get("PATH"'
-mut real-runner-passes-full-env 'proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home)' 'proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=dict(self.env)'
+mut child-env-leaks-environment 'e = {"HOME": fake_home, "PATH": env.get("PATH"' 'e = {**env, "HOME": fake_home, "PATH": env.get("PATH"'
+mut real-runner-passes-full-env 'proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=child_env(self.limits, self.env, home, run_id)' 'proc = subprocess.Popen(argv, cwd=ctx["cwd"], env=dict(self.env)'
 mut real-runner-drops-model '"--model", ctx["model"], "--no-session-persistence"]' '"--no-session-persistence"]'
 mut real-runner-shared-home 'home = tempfile.mkdtemp(prefix="live_ab_home.")        # a fresh HOME for every run' 'home = self.home'
 mut rm-tree-guard-dropped 'not os.path.basename(p).startswith(("live_ab_home.", "live_ab_sbx."))' 'False'
@@ -135,7 +135,7 @@ mut token-redaction-exact-dropped '    for sv in secrets:
             continue'
 mut token-redaction-json-form-dropped '        for form in sorted({sv, json.dumps(sv)[1:-1]}, key=len, reverse=True):' '        for form in sorted({sv}, key=len, reverse=True):'
 mut token-redaction-prefix-dropped '    for pf in prefixes:' '    for pf in []:'
-mut token-redaction-generic-dropped '    raw, k = SECRET_RE.subn(REDACTED, raw)' '    k = 0'
+mut token-redaction-generic-dropped '    raw, k = _subn_keys(raw)' '    k = 0'
 mut token-value-in-refusal 'is not recognised as a subscription token (prefix test)" % var' 'is not recognised as a subscription token (prefix test)" % tok'
 mut no-provider-id-still-live '    elif ec == EVIDENCE_LIVE and not (mids or rids):' '    elif False:'
 mut sensitivity-runs-dropped '        if p["kind"] == "l0-rule":' '        if False:'
@@ -193,8 +193,8 @@ mut unverified-binary-still-started '        if not cli_identity_ok(ident, limit
             # The binary is not'
 mut binary-changed-after-check-recorded-failed '    if out.get("runner_error") == "BinaryChanged":' '    if False:'
 mut loop-continues-after-refused-binary '        if rec["status"] == "refused":' '        if False:'
-mut timeout-kills-only-the-direct-child '                _kill_group(proc)                              # the child and everything it started' '                proc.kill()'
-mut child-not-in-its-own-session 'stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)' 'stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=False)'
+mut timeout-kills-only-the-direct-child '                _kill_group(proc)                              # the child and everything in its group' '                proc.kill()'
+mut child-not-in-its-own-session 'start_new_session=True, preexec_fn' 'start_new_session=False, preexec_fn'
 mut group-kill-without-pid-guards '    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1:
         return
     try:
@@ -212,8 +212,39 @@ mut payg-list-null-crashes '    if v is None:
 mut redaction-own-run-trailing-chars-kept '        while j < len(raw) and (raw[j:j + 1].isalnum() or raw[j:j + 1] in (b"_", b"-")):
             j += 1                          # a different key that shares the head: consume its remaining token characters
 ' ''
+# ---- round 4: survivors of round 3 and the process-cleanup, signal, timeout and ledger features
+mut group-kill-uses-sigterm '            os.killpg(pgid, signal.SIGKILL)' '            os.killpg(pgid, signal.SIGTERM)'
+mut timeout-output-dropped '                return {"rc": None, "stdout": so or b"", "stderr": se or b"", "timed_out": True,' '                return {"rc": None, "stdout": b"", "stderr": se or b"", "timed_out": True,'
+mut redaction-own-run-only-first-run '        pos, n = j, n + 1' '        pos, n = j, n + 1
+        break'
+mut redaction-own-run-tail-loses-underscore-and-hyphen 'raw[j:j + 1] in (b"_", b"-")):' 'raw[j:j + 1] in ()):'
+mut redaction-sk-or-prefix-dropped '(?:sk-ant-|sk-or-|sk-proj-)' '(?:sk-ant-|sk-proj-)'
+mut state-dir-subdirectory-accepted '    if ov and os.path.abspath(ov) != fixed_state_dir():' '    if ov and not os.path.abspath(ov).startswith(fixed_state_dir()):'
+mut token-var-api-key-name-accepted ' or "API_KEY" in var:' ':'
+mut payg-refusal-prints-the-key-value '", ".join(set_payg))' '", ".join(env[v] for v in set_payg))'
+mut start-ledger-head-every-second-row '            os.replace(htmp, self.head)' '            os.replace(htmp, self.head) if row["seq"] % 2 else None'
+mut version-probe-through-the-path-entry 'subprocess.run([real, "--version"]' 'subprocess.run([self.bin, "--version"]'
+mut run-reap-scan-dropped '                reap_run(run_id, home, snap)                   # descendants that left the group, and a normal end' '                pass'
+mut parent-death-signal-dropped 'prctl(1, int(signal.SIGKILL), 0, 0, 0)' 'prctl(1, 0, 0, 0, 0)'
+mut atexit-cleanup-dropped 'atexit.register(cleanup_all)' 'pass'
+mut run-marker-and-home-scan-dropped '    return (RUN_ID_VAR.encode() + b"=" + run_id.encode()) in items or (b"HOME=" + home.encode()) in items' '    return False'
+mut signal-handlers-not-installed-by-cmd-run '    old_handlers = install_signal_handlers()' '    old_handlers = {}'
+mut timeout-ceiling-dropped ' or v <= 0 or v > MAX_TIMEOUT_S):' ' or v <= 0):'
+mut timeout-not-checked-in-preflight '    timeout_of(limits)' '    pass'
+mut timeout-non-finite-accepted 'not math.isfinite(v) or ' ''
+mut combined-bad-run-streak-dropped '        if bad_run >= max(max_inv, max_fail):' '        if False:'
+mut empty-ledger-without-head-accepted '        elif os.path.exists(self.path):' '        elif False:'
+mut unreadable-binary-not-unusable '            raise Unusable("the claude binary cannot be read (%s)" % e.__class__.__name__)' '            raise'
+mut hanging-version-not-unusable '                raise Unusable("claude --version failed to run (%s)" % e.__class__.__name__)' '                raise'
+mut pid-guard-in-is-ours-dropped '    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1 or pid == os.getpid():
+        return False
+    try:
+        return os.stat' '    try:
+        return os.stat'
 # Equivalent (not listed): running the own-run pass before the whole-token patterns gives the same bytes, because the own-run pass now consumes the trailing token characters itself; the order is kept for clarity.
 # Equivalent mutants considered and NOT listed (each is subsumed by a second defence, so no test can tell them apart):
+#  - dropping the group kill in the `finally` of a run (the marker and tree-snapshot scan of reap_run ends the child and its descendants; measured: survived the suite, 2026-12-27);
+#  - a signal handler that does not call cleanup_all before raising SystemExit (the unwinding `finally` and the atexit hook do the same; measured: survived);
 #  - dropping only the PAYG_FLOOR_PREFIX test in preflight (check_floor already refuses any subscription prefix that could match an API-shaped token);
 #  - dropping only the first (isApiErrorMessage + 429) branch of rate_limit_signal (the bare 429 branch returns the same stop);
 #  - allowing abbreviations on the root parser only (the root takes no options of its own);

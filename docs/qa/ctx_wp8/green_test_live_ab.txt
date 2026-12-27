@@ -231,6 +231,7 @@ PASS s3-loop-stops-exit2-when-the-binary-changes-mid-campaign
 PASS s5-timeout-kills-the-grandchild-too
 PASS s5-never-signals-a-group-id-of-1-or-below-or-a-non-integer
 PASS s4-missing-head-with-rows-refuses
+PASS s4-missing-head-with-rows-names-the-lost-head
 PASS s4-missing-head-with-a-single-row-refuses
 PASS s4-missing-head-and-cut-tail-refuses-the-35-starts-case
 PASS s4-head-hash-differs-at-last-row-refuses
@@ -274,4 +275,60 @@ PASS s1-other-key-sharing-the-token-head-removed-whole-newline-escape
 PASS s1-other-key-sharing-the-token-head-removed-whole-letter
 PASS s1-other-key-sharing-the-token-head-removed-whole-json-in-string
 PASS s1-other-key-after-a-json-newline-escape-removed-whole
-SUMMARY 238 cases, 0 failed
+PASS t2-timeout-kills-a-setsid-grandchild
+PASS t2-timeout-kills-an-in-group-grandchild-with-a-scrubbed-environment-by-the-group-kill
+PASS t2-normal-end-also-ends-a-background-setsid-process-of-the-run
+PASS t2-output-written-before-a-timeout-is-kept
+PASS t2-a-process-with-another-marker-is-not-signalled
+PASS t2-pids-1-and-ourselves-are-never-ours
+PASS q8-group-kill-is-sigkill-a-term-ignoring-member-dies
+PASS t1-sigint-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-sigterm-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-sighup-ends-the-child-its-token-environment-and-the-setsid-grandchild-within-3s
+PASS t1-harness-killed-with-sigkill-the-child-dies-by-parent-death-signal
+PASS t1-exception-in-communicate-ends-the-child-and-the-setsid-grandchild
+PASS t1-interpreter-exit-during-a-run-ends-the-child-and-the-setsid-grandchild
+PASS t1-normal-end-leaves-no-process-of-the-run
+run: ran 1, terminal 1 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS t1-cmd-run-installs-the-signal-handlers-for-the-run
+PASS t1-cmd-run-restores-the-previous-handlers
+PASS q11-every-truncated-own-run-is-removed-not-only-the-first
+PASS q14-underscore-and-dash-tail-of-a-key-sharing-the-own-head-is-removed
+PASS q14-dash-then-underscore-tail-is-removed
+PASS q12-short-sk-or-key-is-removed
+PASS q12-short-sk-proj-key-is-removed
+PASS t10-ordinary-hyphenated-words-ending-in-sk-are-kept
+PASS t10-twenty-thousand-random-key-shapes-leak-nothing
+PASS q20-a-sub-directory-of-the-fixed-state-dir-is-refused
+PASS q20-a-sibling-with-the-same-prefix-is-refused
+PASS q20-the-fixed-location-itself-is-accepted
+PASS q25-a-token-variable-name-containing-api-key-is-refused-even-if-unlisted
+PASS q32-the-refusal-names-the-variable-and-never-the-value
+PASS q35-the-head-follows-every-row
+PASS q4-version-probe-executes-the-resolved-path-not-the-path-entry
+PASS q-lock-a-second-reservation-waits-for-the-first-and-the-chain-stays-valid
+run: ran 3, terminal 3 of 246, INCOMPLETE (3 consecutive invalid or failed runs)
+PASS t5-alternating-invalid-and-failed-runs-stop-the-campaign-at-the-combined-bound
+run: ran 9, terminal 9 of 246, INCOMPLETE (per-invocation run or wall bound)
+PASS t5-a-done-run-resets-the-combined-streak
+PASS t6-timeout-None-refused-by-preflight
+PASS t6-timeout-0-refused-by-preflight
+PASS t6-timeout--1-refused-by-preflight
+PASS t6-timeout-True-refused-by-preflight
+PASS t6-timeout-'5'-refused-by-preflight
+PASS t6-timeout-1000000000-refused-by-preflight
+PASS t6-timeout-3601-refused-by-preflight
+PASS t6-timeout-inf-refused-by-preflight
+PASS t6-timeout-nan-refused-by-preflight
+PASS t6-timeout-[900]-refused-by-preflight
+PASS t6-timeout-900-accepted
+PASS t6-timeout-3600-accepted
+PASS t6-timeout-0.5-accepted
+PASS t6-timeout-1-accepted
+PASS t6-the-runner-itself-refuses-an-unbounded-run-before-any-start
+PASS t8-unreadable-binary-is-unusable
+PASS t8-hanging-version-probe-is-unusable-after-its-timeout
+PASS t8-main-maps-it-to-exit-5-without-a-traceback
+PASS t9-empty-ledger-without-head-refuses
+PASS t9-no-files-at-all-is-a-new-count
+SUMMARY 292 cases, 0 failed
