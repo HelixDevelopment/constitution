@@ -1,7 +1,7 @@
 # Guides — index
 
-**Revision:** 8
-**Last modified:** 2026-12-09T14:30:21Z
+**Revision:** 9
+**Last modified:** 2026-12-27T16:30:00Z
 
 Index of every Markdown document under `docs/guides/`. This file exists so that no document below is
 an orphan: `README.md` links a directory, and a directory link resolves to its `README.md`
@@ -71,3 +71,4 @@ Operator and developer guides: task-oriented walkthroughs for a specific workflo
 - [Action-Prefix System — User Guide](action_prefix_system/USER_GUIDE.md)
 - [Tiered code retrieval policy](TIERED_CODE_RETRIEVAL_POLICY.md)
 - [pyrightconfig.json — why it is configured this way](pyrightconfig.md)
+- [Review Speed Process Guide — faster reviews and delivery, hard surfaces unchanged](review_speed_process.md)
