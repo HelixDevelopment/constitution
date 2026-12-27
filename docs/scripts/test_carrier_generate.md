@@ -29,7 +29,7 @@ The test builds scratch trees and checks: determinism, thin text properties, loc
 
 ```bash
 bash tests/context/test_carrier_generate.sh
-bash tests/context/test_carrier_generate_mutation.sh   # about one hour (29 mutants)
+bash tests/context/test_carrier_generate_mutation.sh   # about one hour (41 mutants)
 ```
 
 ## Exit codes
@@ -38,7 +38,7 @@ bash tests/context/test_carrier_generate_mutation.sh   # about one hour (29 muta
 
 ## Edge cases
 
-The test accepts `CG=` to point at a copy of the tool. The mutation test is heavy (full-suite tier).
+The test builds every fixture from the FULL text of the four carriers (the root files, or `carriers/full/*.full.md` on a flipped checkout), so it passes on a thin checkout too (round 3, D4). Round 3 adds: refusal to overwrite a file that is not in a journalled state after a kill, a git checkout or a concurrent edit (C29 to C32, C40); `--emit` refusing foreign targets (C33); the one-rename journal retirement and stale-directory cleanup (C34); exclusive temp files (C35); the recorded sha256 on `--write` (C36); a failed or unverified rollback keeping the journal (C37, C38); the fresh-clone NOTE (C39). The test accepts `CG=` to point at a copy of the tool. The mutation test is heavy (full-suite tier).
 
 ## Related scripts
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 2 |
+| Revision | 3 |
 | Created | 2026-12-26 |
 | Last modified | 2026-12-26T18:00:00Z |
 | Status | active |
@@ -12,6 +12,7 @@
 - [What was run](#what-was-run)
 - [Results](#results)
 - [Round 2 (review of PR 151)](#round-2-review-of-pr-151)
+- [Round 3 (review of PR 151, findings D1 to D7)](#round-3-review-of-pr-151-findings-d1-to-d7)
 - [Honest gaps](#honest-gaps)
 
 ## What was run
@@ -46,6 +47,18 @@ Findings F1 to F15 of the round-1 review were fixed as classes (journal-first wr
 ### WP9 preconditions still unmet
 
 The real carriers are not flipped. Owed before the flip: the 11 `adapt` rows; the fixture defect above (round4, round8, full_automation, layout_mutations); round7 on a thin tree with a cap above 1500 s; the `status_summary_archive.py` pointer base for a full text under `carriers/full/`; the 9 round-1 both-fail rows other than the ones above stay undiagnosed; the router and hooks (WP3, WP4, WP10); the full suite and gate sweep; an independent re-review.
+
+## Round 3 (review of PR 151, findings D1 to D7)
+
+Fixed as classes in `scripts/context/carrier_generate.py`; every number below was measured in this round (files in this directory).
+
+- **D1 (overwrite of newer text).** Before a rollback, a recovery or a forward write replaces anything, every journalled file (the four roots, the four full-text files or links, `carrier_forms.tsv`) must be in one of the two states the journal knows (old or new sha256, expected link target). Otherwise the run exits 2 naming the file, overwrites nothing and keeps the journal; `--abandon-journal` sets a journal aside without restoring or deleting anything. A rollback first copies what it replaces to `<git-dir>/helix-carrier-backups/<time>-<pid>-rollback/`, and a finished or undone run keeps its journal copies there as `...-done` / `...-undone` (newest 3 kept). Tests: C29 (kill, then edit), C30 (git checkout and newer committed canon), C31 and C31d (edit while the writer runs), C32 (backup), C40 (edited declaration). Not closed: the few milliseconds between the check and the replace.
+- **D2 (`--emit`).** An existing target is overwritten only when it is a regular file with the generated-thin marker; full carriers of any checkout, tracked carriers of a submodule, links and directories are refused before anything is written (C33).
+- **D3 (journal drop).** A journal is retired by ONE rename of its directory; a directory without `journal.json` is removed by the next `--write`; `drop_journal` removes `journal.json` first (C34).
+- **D4 (F9).** `tests/context/test_carrier_generate.sh` builds every fixture from the FULL text of the carriers (root files, or `carriers/full/*.full.md` on a flipped checkout). On a throwaway clone with the flip committed: **165 passed, 0 failed** (`test_carrier_generate_round3_flipped_clone.txt`); on this branch: **165 passed, 0 failed** (`test_carrier_generate_round3.txt`). Round 2 recorded 101 passed, 27 failed there.
+- **D5 (mutants).** The five reviewer mutants are adopted: RA (C35: O_EXCL, O_NOFOLLOW, a new temp name per call, a planted link not written through), RB (C36), RC (C37, with hook `HELIX_CARRIER_GENERATE_FAIL_ROLLBACK`), RD (C20 now also sends SIGHUP), RG (C38, hook `..._CORRUPT_ROLLBACK`). C20 now waits 60 s for its pause point. The mutation harness prints the killing check. One pass after the last code edit (`mutation_run_round3.txt`): control passes; 42 mutants in the file, **40 of 42 killed in that pass**; M01 was stale (its pattern gained a line) and was re-run alone after the pattern was updated: killed (C4); M22 SURVIVED and is recorded as an EQUIVALENT mutant and removed (the regular-file and marker checks of the emit target refuse the same planted links, and `atomic_write` replaces a link and never writes through it). The harness took 66 min. The 13 new mutants M31 to M43 were all killed.
+- **D6.** On a tree with no recorded sha256 the tool prints a NOTE on stderr (C39); detection of a truncated full text needs a recorded sha256, so it is a documented WP9 precondition, not a fix. Once a write recorded it, a truncated full text fails `--check` (C39b). `--check` on a read-only git directory still needs the lock (exit 2), and `carrier_forms.tsv` mode 0600 becomes 0644: not changed.
+- **D7.** Corrected: the guide and docstring on `--emit` (it does not read the journal), the table reason of `context_mode.sh` (it imports when the carriers are thin), "the checkout is not touched" (a DIR inside the checkout is written), and the table reason of the generator test.
 
 ## Honest gaps
 

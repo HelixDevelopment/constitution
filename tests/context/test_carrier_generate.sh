@@ -23,9 +23,21 @@ ok()  { pass=$((pass+1)); echo "ok   $*"; }
 bad() { fail=$((fail+1)); echo "FAIL $*"; if [ -n "${CG_FAILFAST:-}" ]; then echo "RESULT: $pass passed, $fail failed (stopped at the first failure: CG_FAILFAST)"; exit 1; fi; }
 check() { local d="$1"; shift; if "$@"; then ok "$d"; else bad "$d"; fi; }
 
-mk() { # mk DIR: a scratch tree with everything the generator reads
+# FULLREF: the FULL text of the four carriers, whatever form this checkout is in (a flipped checkout keeps it in
+# carriers/full/<NAME>.full.md). Every fixture below is built from it, so the test passes on a thin checkout too.
+FULLREF="$S/fullref"; mkdir -p "$FULLREF" || exit 2
+for n in CLAUDE AGENTS GEMINI QWEN; do
+  if grep -q '^> Generated thin carrier' "$REAL/$n.md"; then cp -L "$REAL/carriers/full/$n.full.md" "$FULLREF/$n.md" || exit 2
+  else cp -L "$REAL/$n.md" "$FULLREF/$n.md" || exit 2; fi
+  grep -q '^> Generated thin carrier' "$FULLREF/$n.md" && { echo "setup failed: the full text of $n is a thin file"; exit 2; }
+done
+mk() { # mk DIR: a scratch tree, in form full, with everything the generator reads
   local d="$1"; mkdir -p "$d"
-  ( cd "$REAL" && cp -a Constitution.md CLAUDE.md AGENTS.md GEMINI.md QWEN.md progressive carriers config "$d"/ ) || return 1
+  ( cd "$REAL" && cp -a Constitution.md progressive carriers config "$d"/ ) || return 1
+  for n in CLAUDE AGENTS GEMINI QWEN; do
+    cp "$FULLREF/$n.md" "$d/$n.md" && rm -f "$d/carriers/full/$n.full.md" && ln -s "../../$n.md" "$d/carriers/full/$n.full.md" || return 1
+  done
+  sed -i -E 's/^(CLAUDE|AGENTS|GEMINI|QWEN)\.md\t(core|cards)\t/\1.md\tfull\t/' "$d/config/carrier_forms.tsv"
   mkdir -p "$d/scripts/context" "$d/scripts/gates/lib"
   cp -a "$REAL/scripts/context/build_layers.py" "$REAL/scripts/context/context_mode.sh" "$d/scripts/context/"
   cp -a "$REAL/scripts/gates/lib/carrier_body.sh" "$d/scripts/gates/lib/"
@@ -65,7 +77,7 @@ run "$T" --form cards --carrier all --write >/dev/null; rc=$?
 check "C4 flip all four to cards (exit 0)" test $rc -eq 0
 check "C4b carrier_forms.tsv says cards for all four" test "$(awk -F'\t' '$0!~/^#/ && $2=="cards"' "$T/config/carrier_forms.tsv" | wc -l)" -eq 4
 check "C4c carrier_body --check passes after the flip" bash "$T/scripts/gates/lib/carrier_body.sh" --check "$T"
-check "C4d carriers/full/CLAUDE.full.md is now a real file with the original bytes" bash -c '[ ! -L "$1/carriers/full/CLAUDE.full.md" ] && cmp -s "$1/carriers/full/CLAUDE.full.md" "$2"' _ "$T" "$REAL/CLAUDE.md"
+check "C4d carriers/full/CLAUDE.full.md is now a real file with the original bytes" bash -c '[ ! -L "$1/carriers/full/CLAUDE.full.md" ] && cmp -s "$1/carriers/full/CLAUDE.full.md" "$2"' _ "$T" "$FULLREF/CLAUDE.md"
 check "C4e the anchor-body line multiset of the full text equals the original" bash -c 'sort "$1/carriers/full/CLAUDE.full.md" | cmp -s - "$2"' _ "$T" "$S/orig.sorted"
 check "C4f the root CLAUDE.md is the generated cards form" cmp -s "$T/CLAUDE.md" "$S/e1/CLAUDE.md"
 check "C4g --check --form cards passes after the flip" run "$T" --form cards --carrier all --check >/dev/null
@@ -81,7 +93,7 @@ run "$T" --form cards --carrier QWEN.md --write >/dev/null
 run "$T" --form full --carrier all --write >/dev/null; rc=$?
 check "C6 roll back to full (exit 0)" test $rc -eq 0
 snap "$T" > "$S/back.snap"; check "C6b every byte, link and the declaration equal the original" cmp -s "$S/orig.snap" "$S/back.snap"
-check "C6c the root files are byte-identical to the checkout" bash -c 'for n in CLAUDE AGENTS GEMINI QWEN; do cmp -s "$1/$n.md" "$2/$n.md" || exit 1; done' _ "$T" "$REAL"
+check "C6c the root files are byte-identical to the checkout" bash -c 'for n in CLAUDE AGENTS GEMINI QWEN; do cmp -s "$1/$n.md" "$2/$n.md" || exit 1; done' _ "$T" "$FULLREF"
 
 # C7 flip, change an anchor in canon and in the full texts, regenerate, roll back: the changed text wins
 run "$T" --form core --carrier all --write >/dev/null
@@ -158,7 +170,7 @@ check "C11j status after progressive/monolith reports the recorded mode" bash -c
 run() { python3 -I "$CG" --root "$1" "${@:2}" --skip-layer-check; }
 fresh() { rm -rf "${T:?}"; mk "$T"; snap "$T" > "$S/o.snap"; }
 fsha() { ( cd "$1" && sha256sum CLAUDE.md AGENTS.md GEMINI.md QWEN.md | awk '{print $1}' | tr '\n' ' ' ); }
-ORIGSHA="$(fsha "$REAL")"
+ORIGSHA="$(fsha "$FULLREF")"
 fullsha() { ( cd "$1" && for n in CLAUDE AGENTS GEMINI QWEN; do sha256sum "carriers/full/$n.full.md" | awk '{print $1}'; done | tr '\n' ' ' ); }
 
 # C13 the thin text really carries the layers: core.md, index.md and cards.json verbatim, in order; all four equal but for their name
@@ -220,7 +232,7 @@ fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --
 check "C19 the killed run died by SIGKILL (137)" test $rc -eq 137
 check "C19b the journal is on disk and the declaration still says full" bash -c '[ -f "$1/.git/helix-carrier-journal/journal.json" ] && awk -F"\t" "\$0!~/^#/ && \$2==\"full\"" "$1/config/carrier_forms.tsv" | wc -l | grep -qx 4' _ "$T"
 check "C19c two roots are thin and two are still full text" test "$(grep -l '^> Generated thin carrier' "$T"/CLAUDE.md "$T"/AGENTS.md "$T"/GEMINI.md "$T"/QWEN.md | wc -l)" -eq 2
-check "C19k at the moment of the kill the full text of every carrier is on disk outside the journal (root or a real full-text file)" python3 -I - "$T" "$REAL" <<'PY'
+check "C19k at the moment of the kill the full text of every carrier is on disk outside the journal (root or a real full-text file)" python3 -I - "$T" "$FULLREF" <<'PY'
 import hashlib,os,sys
 t,r=sys.argv[1:3]
 def h(p): return hashlib.sha256(open(p,"rb").read()).hexdigest()
@@ -240,11 +252,12 @@ run "$T" --form cards --carrier all --write >/dev/null 2>&1; check "C19h a later
 check "C19i the full texts are intact after recovery + flip" test "$(fullsha "$T")" = "$ORIGSHA"
 check "C19j the form is cards for all four" test "$(awk -F'\t' '$0!~/^#/ && $2=="cards"' "$T/config/carrier_forms.tsv" | wc -l)" -eq 4
 
-# C20 SIGTERM and SIGINT while writing: undone, exit 2, nothing left
-for sg in TERM INT; do fresh; rm -f "$S/pause"
+# C20 SIGTERM, SIGINT and SIGHUP while writing: undone, exit 2, nothing left
+waitfor() { local f="$1" i; for i in $(seq 1 600); do [ -e "$f" ] && return 0; sleep 0.1; done; return 1; }
+for sg in TERM INT HUP; do fresh; rm -f "$S/pause" "$S/pause.go"
   HELIX_CARRIER_GENERATE_PAUSE_FILE="$S/pause" python3 -I "$CG" --root "$T" --form core --carrier all --write >/dev/null 2>&1 &
-  pid=$!; for _ in $(seq 1 100); do [ -e "$S/pause" ] && break; sleep 0.1; done
-  [ -e "$S/pause" ] || { bad "C20 $sg: the run never reached the pause point"; kill -9 "$pid" 2>/dev/null; continue; }
+  pid=$!
+  waitfor "$S/pause" || { bad "C20 $sg: the run never reached the pause point (waited 60 s)"; kill -9 "$pid" 2>/dev/null; continue; }
   kill -"$sg" "$pid"; wait "$pid"; rc=$?
   snap "$T" > "$S/n.snap"; check "C20 SIG$sg during the write: exit 2 and every byte, link, declaration restored" bash -c '[ "$1" -eq 2 ] && cmp -s "$2" "$3" && [ ! -e "$4/.git/helix-carrier-journal" ]' _ $rc "$S/o.snap" "$S/n.snap" "$T"
 done
@@ -263,7 +276,7 @@ ln -s "$T" "$S/lnk"; run "$T" --form core --carrier all --emit "$S/lnk" >/dev/nu
 run "$T" --form core --carrier all --emit "$T/carriers/full" >/dev/null 2>&1; check "C22c --emit into carriers/full is refused (exit 1)" test $? -eq 1
 mkdir "$S/ed"; ln -s "$T/CLAUDE.md" "$S/ed/CLAUDE.md"; run "$T" --form core --carrier all --emit "$S/ed" >/dev/null 2>&1; check "C22d --emit through a symlink named like a carrier is refused (exit 1)" test $? -eq 1
 snap "$T" > "$S/n.snap"; check "C22e none of this changed the tree" cmp -s "$S/o.snap" "$S/n.snap"
-check "C22f the target of the planted symlink is unchanged" test "$(sha256sum < "$T/CLAUDE.md")" = "$(sha256sum < "$REAL/CLAUDE.md")"
+check "C22f the target of the planted symlink is unchanged" test "$(sha256sum < "$T/CLAUDE.md")" = "$(sha256sum < "$FULLREF/CLAUDE.md")"
 run "$T" --form core --carrier all --check --write >/dev/null 2>&1; check "C22g --check --write is a usage error (64)" test $? -eq 64
 run "$T" --form core --carrier all --emit "$S/q" --write >/dev/null 2>&1; check "C22h --emit D --write is a usage error (64)" test $? -eq 64
 check "C22i ... and wrote nothing" bash -c '[ ! -e "$1/q" ]' _ "$S"
@@ -331,5 +344,131 @@ check "C26c ... and is unchanged" test "$(cat "$T/.claude/rules/helix-monolith.m
 fresh; mkdir -p "$S/elsewhere/rules"; ln -s "$S/elsewhere" "$T/.claude"
 "$T/scripts/context/context_mode.sh" monolith --root "$T" >/dev/null 2>&1; check "C26d a symlinked .claude is refused (exit 1)" test $? -eq 1
 check "C26e ... and nothing was written through it" test -z "$(ls -A "$S/elsewhere/rules")"
+
+# ---- review round 3 (D1..D7) ----
+journal_left() { [ -f "$1/.git/helix-carrier-journal/journal.json" ]; }
+# C29 (D1, E1) a killed flip, then an operator edit of a full carrier: the next --write refuses, overwrites nothing, keeps the journal
+fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
+printf '\nOPERATOR-EDIT-GEMINI\n' >> "$T/GEMINI.md"; printf '\nOPERATOR-EDIT-FULLFILE\n' >> "$T/carriers/full/CLAUDE.full.md"
+cp "$T/GEMINI.md" "$S/g.edit"; cp "$T/carriers/full/CLAUDE.full.md" "$S/c.edit"
+run "$T" --form full --carrier all --write >"$S/c29.out" 2>&1; rc=$?
+check "C29 --write after a kill and a later edit is refused (exit 2) and says which file" bash -c '[ "$1" -eq 2 ] && grep -q "GEMINI.md" "$2" && grep -q "Nothing was overwritten" "$2"' _ $rc "$S/c29.out"
+check "C29b the edited GEMINI.md and the edited full-text file are byte-identical to the edits" bash -c 'cmp -s "$1/GEMINI.md" "$2/g.edit" && cmp -s "$1/carriers/full/CLAUDE.full.md" "$2/c.edit"' _ "$T" "$S"
+check "C29c the journal is kept" journal_left "$T"
+run "$T" --form full --carrier all --abandon-journal >/dev/null 2>&1; check "C29d --abandon-journal only takes --root (usage error 64)" test $? -eq 64
+python3 -I "$CG" --root "$T" --abandon-journal >/dev/null 2>&1; check "C29e --abandon-journal sets the journal aside (exit 0)" test $? -eq 0
+check "C29f ... the journal is no longer in the way and its copies are in the backups area" bash -c '[ ! -e "$1/.git/helix-carrier-journal" ] && ls "$1"/.git/helix-carrier-backups/*abandoned*/journal.json >/dev/null' _ "$T"
+check "C29g ... and the edits are still there" bash -c 'cmp -s "$1/GEMINI.md" "$2/g.edit"' _ "$T" "$S"
+# C30 (D1, q3) a killed flip, git checkout of the carriers, newer canon text committed: --write refuses, the newer text is kept
+fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
+for n in CLAUDE AGENTS GEMINI QWEN; do printf '\nNEWER-CANON-%s\n' "$n" > "$S/new.$n"; cat "$FULLREF/$n.md" "$S/new.$n" > "$T/$n.md"; done
+rm -f "$T"/carriers/full/*.full.md; for n in CLAUDE AGENTS GEMINI QWEN; do ln -s "../../$n.md" "$T/carriers/full/$n.full.md"; done
+before="$(fsha "$T")"
+run "$T" --form cards --carrier all --write >/dev/null 2>&1; rc=$?
+check "C30 newer committed text in the carriers: --write is refused (exit 2)" test $rc -eq 2
+check "C30b the newer text is on disk in all four carriers, unchanged" test "$(fsha "$T")" = "$before"
+check "C30c ... and the journal is kept" journal_left "$T"
+# C31 (D1, E13) a root not yet written is edited while the writer runs: the writer stops, the edit survives
+fresh; rm -f "$S/pause" "$S/pause.go"
+HELIX_CARRIER_GENERATE_PAUSE_BEFORE=1 HELIX_CARRIER_GENERATE_PAUSE_FILE="$S/pause" python3 -I "$CG" --root "$T" --form core --carrier all --write >/dev/null 2>"$S/c31.err" &
+pid=$!; waitfor "$S/pause" || { bad "C31 never reached the pause point"; kill -9 "$pid" 2>/dev/null; }
+printf '\nEDIT-DURING-WRITE\n' >> "$T/QWEN.md"; cp "$T/QWEN.md" "$S/q.edit"; : > "$S/pause.go"; wait "$pid"; rc=$?
+check "C31 an edit of a not-yet-written root during the write fails the write (exit 2)" test $rc -eq 2
+check "C31b the edited QWEN.md is byte-identical to the edit" cmp -s "$T/QWEN.md" "$S/q.edit"
+check "C31c the other three roots are back to the original full text" bash -c 'cd "$1" && for n in CLAUDE AGENTS GEMINI; do cmp -s "$n.md" "$2/$n.md" || exit 1; done' _ "$T" "$FULLREF"
+# C31d the same edit after the first root was written: the edit survives, the journal is kept, nothing is overwritten
+fresh; rm -f "$S/pause" "$S/pause.go"
+HELIX_CARRIER_GENERATE_PAUSE_FILE="$S/pause" python3 -I "$CG" --root "$T" --form core --carrier all --write >/dev/null 2>"$S/c31.err" &
+pid=$!; waitfor "$S/pause" || { bad "C31d never reached the pause point"; kill -9 "$pid" 2>/dev/null; }
+printf '\nEDIT-DURING-WRITE\n' >> "$T/QWEN.md"; cp "$T/QWEN.md" "$S/q.edit"; : > "$S/pause.go"; wait "$pid"; rc=$?
+check "C31d an edit made after the first root was written: exit 2, the edit is byte-identical, the journal is kept" bash -c '[ "$1" -eq 2 ] && cmp -s "$2/QWEN.md" "$3" && [ -f "$2/.git/helix-carrier-journal/journal.json" ]' _ $rc "$T" "$S/q.edit"
+# C40 (D1) the declaration is covered too: an edited carrier_forms.tsv after a kill is refused, not replaced
+fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
+printf '# operator note\n' >> "$T/config/carrier_forms.tsv"; cp "$T/config/carrier_forms.tsv" "$S/f.edit"
+run "$T" --form full --carrier all --write >"$S/c40.out" 2>&1; rc=$?
+check "C40 an edited carrier_forms.tsv after a kill is refused (exit 2), named, and left as edited" bash -c '[ "$1" -eq 2 ] && grep -q "carrier_forms.tsv" "$2" && cmp -s "$3/config/carrier_forms.tsv" "$4"' _ $rc "$S/c40.out" "$T" "$S/f.edit"
+# C32 (D1) a rollback keeps a timestamped copy of every file it replaces
+fresh; HELIX_CARRIER_GENERATE_KILL_AFTER=2 run "$T" --form core --carrier all --write >/dev/null 2>&1
+run "$T" --form full --carrier all --write >/dev/null 2>&1
+check "C32 the rollback left a timestamped backup with the thin roots it replaced" bash -c 'b=$(ls -d "$1"/.git/helix-carrier-backups/*-rollback 2>/dev/null | head -1); [ -n "$b" ] && grep -q "^> Generated thin carrier" "$b/CLAUDE.md"' _ "$T"
+# C33 (D2) --emit refuses every existing target this tool did not generate
+fresh
+mkdir -p "$S/other"; cp "$FULLREF"/*.md "$S/other/"; cp "$S/other/CLAUDE.md" "$S/other.snap"
+run "$T" --form core --carrier all --emit "$S/other" >/dev/null 2>&1; rc=$?
+check "C33 --emit into another checkout's root (full carriers there) is refused (exit 1)" test $rc -eq 1
+check "C33b ... and its full carriers are untouched" bash -c 'for n in CLAUDE AGENTS GEMINI QWEN; do cmp -s "$1/$n.md" "$2/$n.md" || exit 1; done' _ "$S/other" "$FULLREF"
+mkdir -p "$S/sub"; printf 'tracked carrier of a submodule\n' > "$S/sub/AGENTS.md"
+run "$T" --form core --carrier all --emit "$S/sub" >/dev/null 2>&1; rc=$?
+check "C33c --emit into a directory holding a small foreign AGENTS.md is refused (exit 1)" test $rc -eq 1
+check "C33d ... and wrote nothing at all there" bash -c '[ "$(ls "$1" | wc -l)" -eq 1 ] && [ "$(cat "$1/AGENTS.md")" = "tracked carrier of a submodule" ]' _ "$S/sub"
+mkdir -p "$S/dd"; mkdir "$S/dd/AGENTS.md"
+run "$T" --form core --carrier all --emit "$S/dd" >/dev/null 2>&1; check "C33e --emit onto a directory named like a carrier is refused (exit 1)" test $? -eq 1
+run "$T" --form core --carrier all --emit "$S/regen" >/dev/null 2>&1; run "$T" --form cards --carrier all --emit "$S/regen" >/dev/null 2>&1
+check "C33f --emit over files this tool generated is allowed (regeneration, exit 0, cards form now)" bash -c 'grep -q "(form: cards)" "$1/CLAUDE.md"' _ "$S/regen"
+# C34 (D3) the journal is retired by ONE rename; a directory without journal.json is removed by the next --write
+fresh; run "$T" --form cards --carrier all --write >/dev/null 2>&1
+check "C34 after a finished write no journal directory remains and the pre-write copies are a backup" bash -c '[ ! -e "$1/.git/helix-carrier-journal" ] && ls "$1"/.git/helix-carrier-backups/*-done/journal.json >/dev/null' _ "$T"
+fresh; mkdir "$T/.git/helix-carrier-journal"; printf 'stray' > "$T/.git/helix-carrier-journal/CLAUDE.md.root"
+run "$T" --form cards --carrier all --check >/dev/null 2>&1; check "C34b --check names a stale journal directory (exit 2)" test $? -eq 2
+run "$T" --form cards --carrier all --write >"$S/c34.out" 2>&1; rc=$?
+check "C34c a journal directory without journal.json is removed by --write, which then completes (exit 0)" bash -c '[ "$1" -eq 0 ] && [ ! -e "$2/.git/helix-carrier-journal" ]' _ $rc "$T"
+python3 -I - "$CG" "$S" <<'PY'
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("cg", sys.argv[1]); cg = importlib.util.module_from_spec(spec); spec.loader.exec_module(cg)
+d = os.path.join(sys.argv[2], "dropj"); os.mkdir(d)
+for f in ("a.copy", "journal.json", "z.copy"):
+    open(os.path.join(d, f), "w").write("x")
+order = []; real_unlink = os.unlink
+os.unlink = lambda p: (order.append(os.path.basename(p)), real_unlink(p))[1]
+cg.drop_journal(d)
+sys.exit(0 if order[0] == "journal.json" and not os.path.exists(d) else 1)
+PY
+check "C34d drop_journal removes journal.json FIRST (a kill never leaves a journal whose copies are gone)" test $? -eq 0
+# C35 (D5 RA) temp files are created exclusively, never through a symlink, with a name that differs on every call
+python3 -I - "$CG" "$S" <<'PY'
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("cg", sys.argv[1]); cg = importlib.util.module_from_spec(spec); spec.loader.exec_module(cg)
+d = os.path.join(sys.argv[2], "tmpd"); os.mkdir(d); tgt = os.path.join(d, "T.md")
+seen = []; real_open = os.open
+def spy(p, fl, *a, **k):
+    if os.path.dirname(p) == d and fl & os.O_CREAT: seen.append((os.path.basename(p), fl))
+    return real_open(p, fl, *a, **k)
+os.open = spy
+cg.atomic_write(tgt, b"one", 0o644); cg.atomic_write(tgt, b"two", 0o644)
+os.open = real_open
+ok = len(seen) == 2 and seen[0][0] != seen[1][0] and all(f & os.O_EXCL and f & os.O_NOFOLLOW for _, f in seen)
+# a planted symlink at the temp name is not written through
+victim = os.path.join(sys.argv[2], "victim"); open(victim, "w").write("victim")
+cg.secrets.token_hex = lambda n=8: "00" * n
+name = os.path.basename(cg.tmp_name(tgt)); os.symlink(victim, os.path.join(d, name))
+try:
+    cg.atomic_write(tgt, b"three", 0o644)
+except OSError:
+    pass
+ok = ok and open(victim).read() == "victim"
+sys.exit(0 if ok else 1)
+PY
+check "C35 temp files: O_EXCL + O_NOFOLLOW, a new name per call, a planted symlink at the name is not written through" test $? -eq 0
+# C36 (D5 RB) a full text edited after the last write is refused by --write too; --accept-full-change allows it
+fresh; run "$T" --form cards --carrier all --write >/dev/null 2>&1
+printf '\ndeliberate edit\n' >> "$T/carriers/full/AGENTS.full.md"; snap "$T" > "$S/e0.snap"
+run "$T" --form core --carrier all --write >/dev/null 2>&1; rc=$?; snap "$T" > "$S/e1.snap"
+check "C36 --write refuses a full text that differs from the recorded sha256 (exit 1), nothing changes" bash -c '[ "$1" -eq 1 ] && cmp -s "$2" "$3"' _ $rc "$S/e0.snap" "$S/e1.snap"
+run "$T" --form core --carrier all --write --accept-full-change >/dev/null 2>&1; check "C36b ... and --accept-full-change lets the same write through (exit 0)" test $? -eq 0
+# C37 (D5 RC) a rollback that cannot finish keeps the journal; the next run completes it
+fresh; HELIX_CARRIER_GENERATE_FAIL_AFTER=2 HELIX_CARRIER_GENERATE_FAIL_ROLLBACK=1 run "$T" --form core --carrier all --write >"$S/c37.out" 2>&1; rc=$?
+check "C37 a failing write whose rollback also fails exits 2 and says the rollback did not finish" bash -c '[ "$1" -eq 2 ] && grep -q "rollback" "$2"' _ $rc "$S/c37.out"
+check "C37b the journal is kept" journal_left "$T"
+run "$T" --form full --carrier all --write >/dev/null 2>&1; rc=$?; snap "$T" > "$S/n.snap"
+check "C37c the next run completes the rollback: every byte, link and the declaration as before" bash -c '[ "$1" -eq 0 ] && cmp -s "$2" "$3"' _ $rc "$S/o.snap" "$S/n.snap"
+# C38 (D5 RG) the result of a rollback is verified: a change after the restore is reported, the journal is kept
+fresh; HELIX_CARRIER_GENERATE_FAIL_AFTER=2 HELIX_CARRIER_GENERATE_CORRUPT_ROLLBACK=1 run "$T" --form core --carrier all --write >"$S/c38.out" 2>&1; rc=$?
+check "C38 a rollback whose read-back differs from the journal exits 2" test $rc -eq 2
+check "C38b ... and keeps the journal" journal_left "$T"
+# C39 (D6) a fresh clone has no recorded sha256: the tool says so, and a truncated full text is caught once recorded
+fresh; run "$T" --form full --carrier all --check >/dev/null 2>"$S/c39.err"
+check "C39 --check on a tree with no recorded sha256 names the gap (NOTE on stderr, exit 0 stays)" grep -q "NOTE: no recorded sha256" "$S/c39.err"
+run "$T" --form cards --carrier all --write >/dev/null 2>&1; head -c 300000 "$T/carriers/full/CLAUDE.full.md" > "$S/trunc"; cp "$S/trunc" "$T/carriers/full/CLAUDE.full.md"
+run "$T" --form cards --carrier all --check >/dev/null 2>&1; check "C39b once a write recorded the sha256 a truncated full text fails --check (exit 1)" test $? -eq 1
 echo "RESULT: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

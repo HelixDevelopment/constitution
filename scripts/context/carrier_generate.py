@@ -18,15 +18,21 @@ Purpose
 Usage
     carrier_generate.py --form full|core|cards --carrier NAME|all  (--write | --check | --emit DIR)
                         [--root DIR] [--skip-layer-check] [--accept-full-change]
-    Exactly one of --write, --check, --emit; each option at most once; anything else is a usage error (64).
+    carrier_generate.py --abandon-journal [--root DIR]
+    Exactly one of --write, --check, --emit, --abandon-journal; each option at most once; anything else is a usage error (64).
       --check    exit 0 when the root files and config/carrier_forms.tsv already are in the target form;
                  1 on drift; nothing is written. It also fails when a full text is empty, looks like a
                  generated thin file, is not a regular file (thin forms) or is not the link back to the root
                  (form full), and when a full text differs from the sha256 recorded by the last write
                  (unless --accept-full-change).
       --emit DIR write the thin text of the target form (core|cards) to DIR/<NAME>. DIR must not be, or
-                 resolve to, the repository root, and a target that is a symbolic link or resolves to a
-                 carrier or full-text file is refused. The checkout is not touched.
+                 resolve to, the repository root. An existing target is overwritten ONLY when it is a regular
+                 file that carries this tool's generated-thin marker; a symbolic link, a full text, a file of
+                 another checkout or submodule, or anything else this tool cannot prove it generated is
+                 refused and nothing is written. --emit does not read the checkout's journal, and a DIR
+                 inside the checkout is written there like any other.
+      --abandon-journal  move a journal that cannot be rolled back (for example after an edit it refuses to
+                 overwrite) to <git-dir>/helix-carrier-backups/ and exit 0; nothing is deleted or restored.
       --write    switch the selected carriers to the target form, update carrier_forms.tsv and record the
                  sha256 of each full text. See "Data safety".
       --accept-full-change  accept that a full text differs from the recorded sha256 (a deliberate edit).
@@ -46,10 +52,18 @@ Data safety (--write)
     4. Any failure, including SIGINT, SIGTERM and SIGHUP, rolls everything back from the journal, verifying
        the sha256 of every copy before it is used and of every file after it is restored. A rollback that
        cannot finish (for example no space) leaves the journal in place and says so.
+       BEFORE a rollback, a recovery or a forward write replaces a file, that file's current sha256 must
+       equal one of the two states the journal knows (its old or its new sha256). Any other content (a later
+       edit, a git checkout, newer canon text) is refused: exit 2, nothing is overwritten, the journal is
+       kept, the file is named. Files a rollback does replace are first copied to
+       <git-dir>/helix-carrier-backups/<time>-<pid>-rollback/. Resolve a refusal by putting the named file
+       back in one of the known states, or by --abandon-journal (keeps every copy).
     5. A run killed without a chance to clean up (SIGKILL, power loss) leaves the journal; the NEXT run (any
-       mode) finds it: --write rolls back to the state recorded in it first and then continues; --check and
-       --emit report it (exit 2 for --check). A journal that cannot be verified is never used and is never
-       deleted.
+       mode) finds it: --write rolls back to the state recorded in it first and then continues; --check
+       reports it (exit 2). A journal that cannot be verified is never used and is never deleted. A finished
+       or undone run is retired by ONE rename of the journal directory into helix-carrier-backups/ (the last
+       3 are kept), so a kill can never leave a journal whose copies are gone; a directory without
+       journal.json (a kill while the copies were made) is removed by the next --write.
     Temporary files are created exclusively (O_EXCL, random names) next to their target, never through a
     symbolic link. A lock file (flock) refuses concurrent runs (exit 75).
 
@@ -70,7 +84,11 @@ Exit codes
 Env (test hooks, never set in production): HELIX_CARRIER_GENERATE_FAIL_AFTER=N fails after N root carriers
     were written; HELIX_CARRIER_GENERATE_FAIL_AFTER_FULL=1 fails after the four full texts were written, before
     any root carrier; HELIX_CARRIER_GENERATE_KILL_AFTER=N sends SIGKILL to itself after N root carriers;
-    HELIX_CARRIER_GENERATE_PAUSE_FILE=PATH creates PATH after the first root carrier and waits up to 30 s.
+    HELIX_CARRIER_GENERATE_PAUSE_FILE=PATH creates PATH after the first root carrier and waits up to 60 s
+    (or until PATH.go exists); HELIX_CARRIER_GENERATE_PAUSE_BEFORE=1 creates PATH before the first root
+    carrier is written instead (same wait).
+    HELIX_CARRIER_GENERATE_FAIL_ROLLBACK=1 makes every restore step of a rollback fail;
+    HELIX_CARRIER_GENERATE_CORRUPT_ROLLBACK=1 changes CLAUDE.md after the restore, before the read-back;
     HELIX_CARRIER_GENERATE_DEBUG=1 prints a traceback for an unexpected error.
 Side effects: --write rewrites the four root carriers, carriers/full/*.full.md, config/carrier_forms.tsv and,
     under the git directory, helix-carrier-state.json, helix-carrier-generate.lock and (during a write)
@@ -82,6 +100,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import secrets
 import signal
 import subprocess
@@ -94,6 +113,8 @@ THIN_MARKER = b"> Generated thin carrier (form: "
 JOURNAL_DIR = "helix-carrier-journal"
 STATE_FILE = "helix-carrier-state.json"
 LOCK_FILE = "helix-carrier-generate.lock"
+BACKUP_DIR = "helix-carrier-backups"
+KEEP_BACKUPS = 3
 
 
 class Refused(Exception):
@@ -367,8 +388,16 @@ def full_text(ctx, name, form, forms_declared=True):
     return data
 
 
+def note_unrecorded(name):
+    print("carrier_generate: NOTE: no recorded sha256 for %s (a fresh clone): a truncated or damaged full text cannot "
+          "be detected until a write has recorded it (WP9 precondition: the flip is made only after the full texts "
+          "were verified against canon)" % name, file=sys.stderr)
+
+
 def verify_recorded(ctx, name, data, accept):
     rec = ctx.load_state().get(name)
+    if rec is None:
+        note_unrecorded(name)
     if rec is None or accept:
         return
     if rec.get("sha256") != sha(data):
@@ -410,7 +439,7 @@ def space_free(path):
     return st.f_bavail * st.f_frsize
 
 
-def write_journal(ctx, forms, form, names, spec, cfg_old):
+def write_journal(ctx, forms, form, names, spec, cfg_old, cfg_new):
     """Back up every root carrier, real full-text file and the declaration; then write journal.json. Nothing
     of the checkout changes before this returns."""
     root, jd = ctx.root, ctx.jdir
@@ -449,6 +478,7 @@ def write_journal(ctx, forms, form, names, spec, cfg_old):
             rec["carriers"][n] = ent
         atomic_write(os.path.join(jd, "carrier_forms.tsv"), cfg_old, 0o600)
         rec["cfg_sha"] = sha(cfg_old)
+        rec["new_cfg_sha"] = sha(cfg_new)
         rec["cfg_bytes"] = len(cfg_old)
         atomic_write(os.path.join(jd, "journal.json"), json.dumps(rec, indent=1, sort_keys=True).encode("utf-8") + b"\n", 0o600)
     except BaseException:
@@ -458,14 +488,131 @@ def write_journal(ctx, forms, form, names, spec, cfg_old):
 
 
 def drop_journal(jd):
-    """Remove a journal directory: only the files this tool creates, then the directory itself."""
+    """Remove a journal directory that holds no finished work (copies being made, or a stale directory):
+    journal.json FIRST, so a kill can never leave a journal.json whose copies are gone; then the copies;
+    then the directory."""
     if not os.path.isdir(jd) or os.path.islink(jd):
         return
-    for f in os.listdir(jd):
+    names = sorted(os.listdir(jd), key=lambda f: f != "journal.json")
+    for f in names:
         p = os.path.join(jd, f)
         if os.path.isfile(p) and not os.path.islink(p):
             os.unlink(p)
     os.rmdir(jd)
+
+
+def prune_backups(bd):
+    """Keep the newest KEEP_BACKUPS directories this tool made (names '<time>-<pid>-<kind>')."""
+    try:
+        mine = sorted(d for d in os.listdir(bd) if re.fullmatch(r"\d{8}T\d{6}Z-\d+-[a-z]+(-\d+)?", d))
+    except OSError:
+        return
+    for d in mine[:-KEEP_BACKUPS]:
+        p = os.path.join(bd, d)
+        if os.path.isdir(p) and not os.path.islink(p):
+            for f in os.listdir(p):
+                fp = os.path.join(p, f)
+                if os.path.isfile(fp) and not os.path.islink(fp):
+                    os.unlink(fp)
+            try:
+                os.rmdir(p)
+            except OSError:
+                pass
+
+
+def backup_path(ctx, kind):
+    bd = os.path.join(ctx.gitdir, BACKUP_DIR)
+    os.makedirs(bd, mode=0o700, exist_ok=True)
+    base = "%s-%d-%s" % (time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()), os.getpid(), kind)
+    dest, k = os.path.join(bd, base), 0
+    while os.path.lexists(dest):
+        k += 1
+        dest = os.path.join(bd, "%s-%d" % (base, k))
+    return bd, dest
+
+
+def retire_journal(ctx, kind="done"):
+    """Finish a journal in ONE atomic step: rename the whole directory into the backups area (the copies of
+    the pre-write state stay as a timestamped backup). A kill leaves either the journal or the backup."""
+    jd = ctx.jdir
+    if not os.path.isdir(jd) or os.path.islink(jd):
+        return
+    bd, dest = backup_path(ctx, kind)
+    os.rename(jd, dest)
+    fsync_dir(ctx.gitdir)
+    prune_backups(bd)
+
+
+def abandon_journal(ctx):
+    if not os.path.lexists(ctx.jdir):
+        print("carrier_generate: no journal to abandon")
+        return
+    bd, dest = backup_path(ctx, "abandoned")
+    os.rename(ctx.jdir, dest)
+    print("carrier_generate: the journal was moved to %s (nothing was restored or deleted); the checkout keeps "
+          "its current files" % dest)
+
+
+def state_problems(ctx, rec):
+    """Every file the journal covers must be in one of the two states the journal knows (old or new sha256,
+    expected link). Returns a list of messages; empty = safe to overwrite."""
+    root = ctx.root
+    bad = []
+    for n, ent in rec["carriers"].items():
+        rp = os.path.join(root, n)
+        try:
+            if not regular(rp):
+                bad.append("%s is not a regular file" % n)
+            elif sha(read_bytes(rp)) not in (ent["root_sha"], ent["new_root_sha"]):
+                bad.append("%s has content that is neither the journalled old nor the new text" % n)
+        except Broken as exc:
+            bad.append(str(exc))
+        fp = os.path.join(root, full_rel(n))
+        try:
+            if os.path.islink(fp):
+                if os.readlink(fp) not in (ent.get("full_link"), "../../" + n):
+                    bad.append("%s is a link to an unexpected target" % full_rel(n))
+            elif regular(fp):
+                if sha(read_bytes(fp)) not in (ent.get("full_sha"), ent["fulltext_sha"]):
+                    bad.append("%s has content that is neither the journalled old nor the new text" % full_rel(n))
+            else:
+                bad.append("%s is missing or not a regular file" % full_rel(n))
+        except Broken as exc:
+            bad.append(str(exc))
+    cfg = os.path.join(root, "config", "carrier_forms.tsv")
+    try:
+        if sha(read_bytes(cfg)) not in (rec["cfg_sha"], rec.get("new_cfg_sha")):
+            bad.append("config/carrier_forms.tsv has content that is neither the journalled old nor the new text")
+    except Broken as exc:
+        bad.append(str(exc))
+    return bad
+
+
+def require_known_state(ctx, rec, what):
+    bad = state_problems(ctx, rec)
+    if bad:
+        raise Broken("%s refused: %s. Nothing was overwritten and the journal %s is kept. Put the named file(s) back in "
+                     "one of the journalled states (the old copies are in the journal), or run --abandon-journal to "
+                     "keep the current files and set the journal aside" % (what, "; ".join(bad), ctx.jdir))
+
+
+def backup_current(ctx, rec, dest):
+    """Copy every file the rollback is about to replace (current bytes, or the link target) into dest."""
+    os.makedirs(dest, mode=0o700, exist_ok=True)
+    root = ctx.root
+    paths = ["config/carrier_forms.tsv"]
+    for n in rec["carriers"]:
+        paths += [n, full_rel(n)]
+    for rel in paths:
+        p = os.path.join(root, rel)
+        out = os.path.join(dest, rel.replace("/", "__"))
+        if os.path.islink(p):
+            data = ("link -> %s\n" % os.readlink(p)).encode("utf-8")
+        elif os.path.isfile(p):
+            data = read_bytes(p)
+        else:
+            continue
+        atomic_write(out, data, 0o600)
 
 
 def rollback(ctx, rec):
@@ -491,12 +638,18 @@ def rollback(ctx, rec):
     cb = read_bytes(os.path.join(jd, "carrier_forms.tsv"))
     if sha(cb) != rec["cfg_sha"]:
         raise Broken("journal copy of carrier_forms.tsv does not match its recorded sha256: not used")
+    # 1b. refuse to overwrite anything that is not in a journalled state; keep a timestamped copy of what is replaced
+    require_known_state(ctx, rec, "rollback")
+    bd, bdest = backup_path(ctx, "rollback")
+    backup_current(ctx, rec, bdest)
     # 2. restore. Order keeps a full text on disk at all times: roots first when the old root was the full text
     errs = []
     for n, ent in rec["carriers"].items():
         rb, fb = copies[n]
         fp = os.path.join(root, full_rel(n))
         try:
+            if os.environ.get("HELIX_CARRIER_GENERATE_FAIL_ROLLBACK") == "1":
+                raise OSError("injected rollback failure")
             if ent["full_kind"] == "file":
                 atomic_write(fp, fb, ent["full_mode"], root)
                 atomic_write(os.path.join(root, n), rb, ent["root_mode"], root)
@@ -509,6 +662,9 @@ def rollback(ctx, rec):
         atomic_write(os.path.join(root, "config", "carrier_forms.tsv"), cb, 0o644, root)
     except Exception as exc:
         errs.append("carrier_forms.tsv: %s" % exc)
+    if os.environ.get("HELIX_CARRIER_GENERATE_CORRUPT_ROLLBACK") == "1":  # test hook: a change after the restore
+        with open(os.path.join(root, "CLAUDE.md"), "ab") as fh:
+            fh.write(b"corrupted after the restore\n")
     # 3. verify the outcome against the journal
     for n, ent in rec["carriers"].items():
         try:
@@ -524,7 +680,8 @@ def rollback(ctx, rec):
             errs.append("%s: %s" % (n, exc))
     if errs:
         raise Broken("rollback incomplete, the journal %s is kept (the full texts are in it): %s" % (jd, "; ".join(errs)))
-    drop_journal(jd)
+    retire_journal(ctx, "undone")
+    prune_backups(bd)
 
 
 def load_journal(ctx):
@@ -554,7 +711,8 @@ def recover(ctx):
     if rec is None:
         # copies were being made and journal.json was never completed: no change to the checkout can have been made
         drop_journal(ctx.jdir)
-        print("carrier_generate: removed an incomplete journal (the checkout had not been changed)")
+        print("carrier_generate: removed a journal directory without journal.json (no change to the checkout had "
+              "been made, or the run had completed)")
         return True
     print("carrier_generate: found the journal of an interrupted run (pid %s); rolling back to the recorded state"
           % rec.get("pid"))
@@ -573,16 +731,31 @@ def write(ctx, forms_lines, forms, form, names, spec):
     root = ctx.root
     cfg = os.path.join(root, "config", "carrier_forms.tsv")
     cfg_old = read_bytes(cfg)
-    rec = write_journal(ctx, forms, form, names, spec, cfg_old)
+    new_forms = dict(forms)
+    for n in names:
+        new_forms[n] = form
+    cfg_new = render_forms(forms_lines, new_forms)
+    rec = write_journal(ctx, forms, form, names, spec, cfg_old, cfg_new)
     fail_after = hook_int("HELIX_CARRIER_GENERATE_FAIL_AFTER")
     kill_after = hook_int("HELIX_CARRIER_GENERATE_KILL_AFTER")
     pause_file = os.environ.get("HELIX_CARRIER_GENERATE_PAUSE_FILE")
+    pause_before = os.environ.get("HELIX_CARRIER_GENERATE_PAUSE_BEFORE") == "1"
+
+    def pause():
+        atomic_write(pause_file, b"paused\n", 0o600)
+        for _ in range(600):
+            if os.path.exists(pause_file + ".go"):
+                return
+            time.sleep(0.1)
+
     try:
+        require_known_state(ctx, rec, "write")
         # (a) the four full texts exist as real files, read back, BEFORE any root carrier changes
         if form != "full":
             for n in names:
                 fp = os.path.join(root, full_rel(n))
                 if forms[n] == "full":
+                    require_known_state(ctx, rec, "write")
                     atomic_write(fp, spec[n]["full"], os.stat(os.path.join(root, n)).st_mode & 0o7777, root)
                 if sha(read_bytes(fp)) != rec["carriers"][n]["fulltext_sha"]:
                     raise OSError("the full text of %s was not created intact" % n)
@@ -596,22 +769,21 @@ def write(ctx, forms_lines, forms, form, names, spec):
         for i, n in enumerate(names):
             if fail_after is not None and i >= fail_after:
                 raise OSError("injected failure after %d carrier(s)" % i)
+            if i == 0 and pause_file and pause_before:
+                pause()
+            require_known_state(ctx, rec, "write")
             atomic_write(os.path.join(root, n), spec[n]["root"], rec["carriers"][n]["root_mode"], root)
-            if i == 0 and pause_file:
-                atomic_write(pause_file, b"paused\n", 0o600)
-                for _ in range(300):
-                    time.sleep(0.1)
+            if i == 0 and pause_file and not pause_before:
+                pause()
             if kill_after is not None and i + 1 >= kill_after:
                 os.kill(os.getpid(), signal.SIGKILL)
         # (c) form full: the full-text path becomes the link back
+        require_known_state(ctx, rec, "write")
         if form == "full":
             for n in names:
                 atomic_link(os.path.join(root, full_rel(n)), "../../" + n, root)
         # (d) the declaration, the post-check and a read-back of everything
-        new_forms = dict(forms)
-        for n in names:
-            new_forms[n] = form
-        atomic_write(cfg, render_forms(forms_lines, new_forms), 0o644, root)
+        atomic_write(cfg, cfg_new, 0o644, root)
         post = subprocess.run(["bash", os.path.join(root, "scripts", "gates", "lib", "carrier_body.sh"),
                                "--check", root], capture_output=True, text=True)
         if post.returncode != 0:
@@ -641,7 +813,7 @@ def write(ctx, forms_lines, forms, form, names, spec):
             for s, h in saved.items():
                 signal.signal(s, h)
         raise Broken(msg)
-    drop_journal(ctx.jdir)
+    retire_journal(ctx, "done")
 
 
 # ------------------------------------------------------------------ check
@@ -660,6 +832,8 @@ def check(ctx, forms, form, names, accept):
             bad.append(str(exc))
             continue
         rec = state.get(n)
+        if rec is None:
+            note_unrecorded(n)
         if rec is not None and not accept and rec.get("sha256") != sha(data):
             bad.append("the full text of %s differs from the sha256 recorded by the last write (use --accept-full-change "
                        "after a deliberate edit)" % n)
@@ -670,6 +844,8 @@ def check(ctx, forms, form, names, accept):
 
 # ------------------------------------------------------------------ emit
 def emit(ctx, form, names, outdir):
+    """Write the thin text to outdir/<NAME>. An existing target is overwritten only when this tool can prove it
+    generated it (a regular file carrying the generated-thin marker); anything else is refused first."""
     root = ctx.root
     od = real(outdir)
     rr = real(root)
@@ -681,7 +857,6 @@ def emit(ctx, form, names, outdir):
         protect.add(real(os.path.join(root, full_rel(n))))
     if od == real(os.path.join(root, "carriers", "full")):
         raise Refused("--emit DIR is carriers/full: refusing")
-    os.makedirs(outdir, exist_ok=True)
     for n in names:
         target = os.path.join(outdir, n)
         if os.path.islink(target):
@@ -689,6 +864,15 @@ def emit(ctx, form, names, outdir):
         if real(target) in protect or any(os.path.exists(target) and os.path.samefile(target, p)
                                            for p in protect if os.path.exists(p)):
             raise Refused("%s is, or resolves to, a root carrier or a full-text file: refusing" % target)
+        if os.path.lexists(target):
+            if not regular(target):
+                raise Refused("%s exists and is not a regular file: refusing" % target)
+            with open(target, "rb") as fh:
+                head = fh.read(400)
+            if not looks_thin(head):
+                raise Refused("%s exists and was not generated by this tool (no generated-thin marker): refusing to "
+                              "overwrite it; use a new or empty directory" % target)
+    os.makedirs(outdir, exist_ok=True)
     for n in names:
         atomic_write(os.path.join(outdir, n), thin_text(root, n, form), 0o644)
 
@@ -726,6 +910,8 @@ def main(argv):
             continue
         if a in ("--write", "--check"):
             modes.append(a[2:])
+        elif a == "--abandon-journal":
+            modes.append("abandon")
         elif a == "--skip-layer-check":
             skip_layer = True
         elif a == "--accept-full-change":
@@ -734,11 +920,27 @@ def main(argv):
             return usage("unknown argument %r" % a)
         i += 1
     if len(modes) != 1:
-        return usage("give exactly one of --write, --check, --emit DIR (got %s)" % (", ".join(modes) or "none"))
+        return usage("give exactly one of --write, --check, --emit DIR, --abandon-journal (got %s)" % (", ".join(modes) or "none"))
     mode = modes[0]
     form, carrier = opts.get("--form"), opts.get("--carrier")
     if "--root" in opts:
         root = os.path.abspath(opts["--root"])
+    if mode == "abandon":
+        if form is not None or carrier is not None or accept or skip_layer:
+            return usage("--abandon-journal takes only --root")
+        try:
+            if not os.path.isdir(root):
+                raise Broken("root %s is not a directory" % root)
+            ctx = Ctx(root)
+            ctx.lock(shared=False)
+            abandon_journal(ctx)
+            return 0
+        except Busy as exc:
+            print("carrier_generate: BUSY: %s" % exc, file=sys.stderr)
+            return 75
+        except (Broken, OSError) as exc:
+            print("carrier_generate: ERROR: %s" % exc, file=sys.stderr)
+            return 2
     if form not in FORMS or carrier is None:
         return usage("need --form full|core|cards, --carrier NAME|all and one of --write|--check|--emit DIR")
     names = list(CARRIERS) if carrier == "all" else [carrier]
@@ -760,8 +962,9 @@ def main(argv):
         lines, forms = parse_forms(root)
         if mode == "check":
             if journal_present(ctx):
-                raise Broken("an interrupted --write left its journal at %s: run --write (any form) to roll back, "
-                             "or read docs/scripts/carrier_generate.md" % ctx.jdir)
+                raise Broken("an interrupted --write left its journal at %s: run --write (any form) to roll back (a "
+                             "directory without journal.json is simply removed), or --abandon-journal; see "
+                             "docs/scripts/carrier_generate.md" % ctx.jdir)
             if form != "full" and not skip_layer:
                 layer_check(root)
             bad = check(ctx, forms, form, names, accept)

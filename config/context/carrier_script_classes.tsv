@@ -365,10 +365,10 @@ scripts/context/footprint.py	only-names-path	none	none	49	measures the bytes of 
 scripts/gates/cm_context_footprint_budget_mutation_test.sh	only-names-path	none	none	148	asserts carrier names in measurement JSON; reads no carrier text
 scripts/gates/gate_ledger_deferrals.tsv	only-names-path	none	none	824	data file; carrier names appear in prose comments only
 scripts/context/carrier_generate.py	generator	canonical-root	adapted-wp5a	6	generates the thin carrier files and keeps the full text via carrier_body
-scripts/context/context_mode.sh	writes-carrier	consumer	none	98	reads the carrier form from carrier_forms.tsv; monolith mode writes a rules file that imports carriers/full/CLAUDE.full.md only when all four carriers are full; refuses symlinks and an operator-owned rules file
+scripts/context/context_mode.sh	writes-carrier	consumer	none	98	reads the carrier form from carrier_forms.tsv; monolith mode writes a rules file that imports carriers/full/CLAUDE.full.md only when the carriers are thin (none full); refuses symlinks and an operator-owned rules file
 scripts/context/thin_tree_matrix.sh	test-fixture	fixture	none	68	CLONES THE REAL REPOSITORY and thins only the clone; the real carriers are not read
-tests/context/test_carrier_generate.sh	reads-carrier-text	canonical-root	adapted-wp5a	68	builds its own scratch trees; CLONES nothing, copies Constitution.md into a scratch tree
+tests/context/test_carrier_generate.sh	reads-carrier-text	canonical-root	adapted-wp5a	29	builds its own scratch trees in form full from the full text of the carriers (the root files, or carriers/full/*.full.md on a thin checkout); CLONES nothing
 scripts/context/operator_trims.py	writes-carrier	consumer	none	11	trims the user-scope CLAUDE.md anchor list of the operator (a consumer file outside this repository); never touches the repository root carriers
 scripts/context/operator_trims.sh	writes-carrier	consumer	none	4	wrapper of operator_trims.py for the user-scope CLAUDE.md of the operator; never touches the repository root carriers
 tests/context/test_operator_trims.sh	test-fixture	fixture	none	38	builds its own user-scope CLAUDE.md in a fake HOME; independent of the real root carriers
-tests/context/test_carrier_generate_mutation.sh	test-fixture	fixture	none	46	mutation harness: copies the generator into scratch trees and runs test_carrier_generate.sh against broken copies; never reads the real carriers
+tests/context/test_carrier_generate_mutation.sh	test-fixture	fixture	none	50	mutation harness: copies the generator into scratch trees and runs test_carrier_generate.sh against broken copies; never reads the real carriers
