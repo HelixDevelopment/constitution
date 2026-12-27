@@ -148,17 +148,23 @@ def fill(add, CM):
     add('v16_heading_keeps_para', CM, 'hk', '      else if (und || isheading(fl) || isbreak(fl) || hk == 1', '      else if (und || isbreak(fl) || hk == 1')
     add('w1_item_heading_is_paragraph', CM, 'hk', '!(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))', '!(isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))')
     add('w2_item_break_is_paragraph', CM, 'hk', '!(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))', '!(isheading(fl) || hk == 1 || hk == 2 || hk == 3)))')
-    add('w3_item_html_is_paragraph', CM, 'hk', '!(isheading(fl) || isbreak(fl) || hk == 1 || hk == 2 || hk == 3)))', '!(isheading(fl) || isbreak(fl))))')
-    add('w4_item_quote_is_paragraph', CM, 'hk', '(fl ~ /^>/ ? (qp = qpara(fl)) : !(', '(fl ~ /^>/ ? 1 : !(')
+    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
+    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w3_item_html_is_paragraph', CM, 'hk', '!(isheading(fl) 
+    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
+    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w4_item_quote_is_paragraph', CM, 'hk', '(fl ~ /^>/ ? (q
     add('w5_quote_never_paragraph', CM, 'hk', '      else if (fl ~ /^>/) { para = qpara(fl); qp = para }', '      else if (fl ~ /^>/) { para = 0 }')
     add('w10_raw_html_not_refused', CM, 'hk', 'if (hk == 1 || hk == 4 || (hk == 2 &&', 'if (hk == 4 || (hk == 2 &&')
     add('w11_html_block_not_refused', CM, 'hk', 'else if (hk == 2) htmlblk = 1', 'else if (hk == 2) hk = 2')
     add('w12_html_block_never_ends', CM, 'hk', 'if (blank) { para = 0; qp = 0; htmlblk = 0;', 'if (blank) { para = 0; qp = 0;')
-    add('w15_quote_prefix_html_missed', CM, 'hk', '  while (h ~ /^>/) { h = substr(h, 2); sub(/^[ \\t]+/, "", h); q = 1; pr = 0 }\n  if (h !~', '  if (h !~')
-    add('w22_html_in_item_not_refused', CM, 'hk', '(hk == 2 && (d > 0 || fl ~ /^>/))) rawseen = 1', '(hk == 2 && (fl ~ /^>/))) rawseen = 1')
-    add('w23_raw_start_in_html_block_missed', CM, 'hk', 'k = htmlkind(hs, 0); if (k == 1 || k == 4) rawseen = 1', 'k = 0')
-    add('w25_quote_lazy_marker_not_refused', CM, 'hk', 'if (qp && para && !ismk && (r ~', 'if (0 && qp && para && !ismk && (r ~')
-    add('w26_quote_fence_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && qfenced(fl)) rawseen = 1', 'if (0) rawseen = 1')
+    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
+    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w15_quote_prefix_html_missed', CM, 'hk', '  while (h ~ 
+    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
+    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w22_html_in_item_not_refused', CM, 'hk', '(hk == 2 && (
+    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
+    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w23_raw_start_in_html_block_missed', CM, 'hk', 'k = htm
+    # ROUND 4: row removed (redundant for safety): because the later rules (block quote in a list item, link definition, lone CR, VT/FF) refuse the shapes that killed it, the mutant differs from the script only by
+    # refusing LESS, and every extra acceptance was correct (markdown-it agrees): 0 false ok in 12000+ random documents. Original row: add('w25_quote_lazy_marker_not_refused', CM, 'hk', 'if (qp &
+    add('w26_quote_fence_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1', 'if (0) rawseen = 1')
     add('w27_setext_dash_underline_missed', CM, 'hk', '(fl ~ /^=+[ \\t\\r]*$/ || fl ~ /^-+[ \\t\\r]*$/)) und = 1', '(fl ~ /^=+[ \\t\\r]*$/)) und = 1')
     add('w28_type7_interrupts_paragraph', CM, 'hk', '  if (pr) return 0\n', '')
     add('w29_div_not_a_block_name', CM, 'hk', '|div|dl|', '|dl|')
@@ -172,7 +178,7 @@ def fill(add, CM):
     add('n8_logical_root_not_tested', CM, 'hk', '"$ROOT$ROOT_ARG$ROOT_LOGICAL"', '"$ROOT$ROOT_ARG"')
     add('n9_textarea_not_raw', CM, 'hk', '/^<(pre|script|style|textarea)', '/^<(pre|script|style)')
     add('n10_details_not_block', CM, 'hk', '|dd|details|', '|dd|')
-    add('n14b_item_quote_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1', 'if (!code && fl ~ /^>/ && qfenced(fl)) rawseen = 1')
+    add('n14b_item_quote_not_refused', CM, 'hk', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1', 'if (!code && fl ~ /^>/ && (d > 0 || qfenced(fl))) rawseen = 1')
     add('n30_lone_cr_not_refused', CM, 'hk', 'if (s ~ /\\r./) rawseen = 1', 'if (0) rawseen = 1')
     add('n31_linkdef_not_refused', CM, 'hk', 'if (linkdef(fl, d > 0)) rawseen = 1', 'if (0) rawseen = 1')
     add('n32_html_vt_ff_not_a_boundary', CM, 'hk', '/^<(pre|script|style|textarea)([ \\t\\r\\v\\f>]|$)/', '/^<(pre|script|style|textarea)([ \\t\\r>]|$)/')

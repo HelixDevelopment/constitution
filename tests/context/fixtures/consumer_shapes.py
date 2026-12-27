@@ -210,6 +210,7 @@ def exact_cases():
         ('the unexpanded {REL} registered', 1, row(T), T, None),
     ]
     cases.append(('R2-7 FILE a.sh tied by a command that names a.sh.bak (a substring, not the file)', 1, row('bash "{REL}/%s.bak"' % H), 'bash "%s/%s.bak"' % (REL, H), None))
+    cases.append(('R4 FILE a.sh not tied by a command whose path follows a letter (x<REL>/a.sh)', 1, row('bash "x{REL}/%s"' % H), 'bash "x%s/%s"' % (REL, H), None))
     cases.append(('R2-7 FILE tied by the whole token (control)', 0, row('bash "{REL}/%s"' % H), 'bash "%s/%s"' % (REL, H), None))
     for name, want, table, c, c2 in cases:
         r = mk(HEAD + IMP + '\n', c, c2, table)
@@ -260,6 +261,9 @@ def hook_files():
     # R2-7: a NUL byte in a registered command (a C string would end there) is refused
     r = mk(HEAD + IMP + '\n', 'bash ' + RL + '\x00 x', table=TABLE)
     (ok if check(r) == 1 else bad)('R2-7 a registered command with a NUL byte is refused')
+    # R4 (w18): a NUL at the very end: bash `read` would drop it and leave an accepted command, so only the NUL test refuses it
+    r = mk(HEAD + IMP + '\n', 'bash ' + RL + '\x00', table=TABLE)
+    (ok if check(r) == 1 else bad)('R4 a registered command ending in a NUL byte is refused')
     # R2-3: an unreadable hook file does not run: refused (with and without a table)
     for tb in (TABLE, None):
         r = mk(HEAD + IMP + '\n', 'bash ' + RL, table=tb)
