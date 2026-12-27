@@ -2,15 +2,16 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 25 |
+| Revision | 26 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-27T18:30:00Z |
+| Last modified | 2026-12-27T21:00:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
 
 ## Table of contents
 
+- [REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)](#rev-26-note--2026-12-27-current-truth-wins-over-the-rev-24-text-below-where-they-differ)
 - [REV 24 — 2026-12-27 state refresh (READ FIRST)](#rev-24--2026-12-27-state-refresh-read-first)
 - [REV 22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)](#rev-22--2026-12-09-night-wrap-up-superseded-in-parts-by-rev-24)
 - [READ THIS FIRST](#read-this-first)
@@ -26,30 +27,39 @@
   - [Standing constraint on every parallel wave](#standing-constraint-on-every-parallel-wave)
   - [Release state of `helixconstitution-v73.6`](#release-state-of-helixconstitution-v736)
   - [What the last cycles actually did (`git log --oneline -25`)](#what-the-last-cycles-actually-did-git-log---oneline--25)
-  - [Outstanding work — counted, not remembered](#outstanding-work-counted-not-remembered)
+  - [Outstanding work — counted, not remembered](#outstanding-work--counted-not-remembered)
   - [Known blockers (stated honestly)](#known-blockers-stated-honestly)
-- [RESUMPTION CHECKLIST — run these before acting on anything above](#resumption-checklist-run-these-before-acting-on-anything-above)
-- [HISTORY — dated records, kept for the decision trail, NOT current state](#history-dated-records-kept-for-the-decision-trail-not-current-state)
-- [HISTORY — REV 12, 2026-12-04 21:45 UTC (§11.4.294 reproduction-state remediation)](#history-rev-12-2026-12-04-2145-utc-114294-reproduction-state-remediation)
-- [HISTORY — Revision 7 body (2026-12-03 22:29 UTC; superseded)](#history-revision-7-body-2026-12-03-2229-utc-superseded)
+- [RESUMPTION CHECKLIST — run these before acting on anything above](#resumption-checklist--run-these-before-acting-on-anything-above)
+- [HISTORY — dated records, kept for the decision trail, NOT current state](#history--dated-records-kept-for-the-decision-trail-not-current-state)
+- [HISTORY — REV 12, 2026-12-04 21:45 UTC (§11.4.294 reproduction-state remediation)](#history--rev-12-2026-12-04-2145-utc-114294-reproduction-state-remediation)
+- [HISTORY — Revision 7 body (2026-12-03 22:29 UTC; superseded)](#history--revision-7-body-2026-12-03-2229-utc-superseded)
   - [RESTART NOTE (read first)](#restart-note-read-first)
   - [OPERATOR CONSTRAINT IN FORCE](#operator-constraint-in-force)
   - [State at write time (rev 7)](#state-at-write-time-rev-7)
   - [In flight at write time (rev 7)](#in-flight-at-write-time-rev-7)
   - [Owed at write time (rev 7), in priority order](#owed-at-write-time-rev-7-in-priority-order)
   - [Host facts (rev 7)](#host-facts-rev-7)
-- [HISTORY — REV 7 ADDENDUM, 2026-12-03 18:10 UTC (state after the verification wave)](#history-rev-7-addendum-2026-12-03-1810-utc-state-after-the-verification-wave)
-- [HISTORY — REV 8, 2026-12-03 19:20 UTC (autonomous overnight mode, operator AFK)](#history-rev-8-2026-12-03-1920-utc-autonomous-overnight-mode-operator-afk)
+- [HISTORY — REV 7 ADDENDUM, 2026-12-03 18:10 UTC (state after the verification wave)](#history--rev-7-addendum-2026-12-03-1810-utc-state-after-the-verification-wave)
+- [HISTORY — REV 8, 2026-12-03 19:20 UTC (autonomous overnight mode, operator AFK)](#history--rev-8-2026-12-03-1920-utc-autonomous-overnight-mode-operator-afk)
   - [Landed since rev 7](#landed-since-rev-7)
   - [Owed at rev 8, in priority order](#owed-at-rev-8-in-priority-order)
   - [Needed the OPERATOR at rev 8 (as recorded then)](#needed-the-operator-at-rev-8-as-recorded-then)
-- [HISTORY — REV 9, 2026-12-04 00:40 UTC (overnight cycle, second stretch)](#history-rev-9-2026-12-04-0040-utc-overnight-cycle-second-stretch)
-  - [Landed since rev 8 — the release was then code-complete](#landed-since-rev-8-the-release-was-then-code-complete)
+- [HISTORY — REV 9, 2026-12-04 00:40 UTC (overnight cycle, second stretch)](#history--rev-9-2026-12-04-0040-utc-overnight-cycle-second-stretch)
+  - [Landed since rev 8 — the release was then code-complete](#landed-since-rev-8--the-release-was-then-code-complete)
   - [Gate state at rev 9](#gate-state-at-rev-9)
   - [Release v73.5 as it then stood: three operator acts (`docs/qa/release-runbook.md`)](#release-v735-as-it-then-stood-three-operator-acts-docsqarelease-runbookmd)
   - [Still owed to the operator at rev 9](#still-owed-to-the-operator-at-rev-9)
-- [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed)
+- [HISTORY — 2026-12-04 ~22:00 UTC, CON-583: `fc_timer` selftest — two root causes, both fixed](#history--2026-12-04-2200-utc-con-583-fc_timer-selftest--two-root-causes-both-fixed)
 
+
+## REV 26 note — 2026-12-27 (current truth, wins over the REV 24 text below where they differ)
+
+Written on vehicle `task/v74-docs153-followups` (Roadmap-Item `CON-PENDING-AUDIT-153-FOLLOWUPS`) from `github/main` =
+`66ca0b9bc` (fetched 2026-12-27; PR #157 landed as that head). PR #153 and #154, #155, #157 are MERGED. Platform state read
+2026-12-27: #148, #149, #150, #151, #152 and #156 still show OPEN. Plan state, as the conductor recorded it: #148 is superseded by
+#156 (WP8 structural replacement); #149 and #151 are superseded by new structural items (not yet numbered here, `UNCONFIRMED`);
+#150 stays stacked on #147 and takes #152's result by a merge, never a rebase (§11.4.297 landing is by merge commit).
+The REV 24 section below keeps its historical wording; read its "#148 / #149 / #151 / re-base" sentences through this note.
 
 ## REV 24 — 2026-12-27 state refresh (READ FIRST)
 
@@ -70,12 +80,12 @@ REV 23 (2026-12-24) had no context-efficiency news; this revision adds it.
   #83, CON-650 `install.sh` #82, the retest and triage series).
 - **Open PRs (not on `main`), review states per the review reports (re-read each PR before relying on this):** #147 (WP3 shadow-mode router) is
   **NO-GO and superseded** by the structural replacement #152 (WP3 router risk scan, PROVISIONAL, in review). #150 (WP4 delivery hook, ledger,
-  blocking table, gate `CM-CONTEXT-DELIVERY`) is **stacked on #147's branch**, so it must be re-based onto #152's result before it can land.
-  #148 (WP8 live A/B comparison harness, no live run) was NO-GO at round 4 and is in an extra round 5. #149 (WP12 follow-ups) was NO-GO at round 4
-  and #151 (WP5b thin carrier generator, draft) at round 3; both are being replaced by new structural items (in progress). #135 (verdict-cache
+  blocking table, gate `CM-CONTEXT-DELIVERY`) is **stacked on #147's branch**, so #152's result must be merged into its branch (no rebase) before it can land.
+  #148 (WP8 live A/B comparison harness, no live run) was NO-GO at round 4 and is superseded by the structural replacement #156. #149 (WP12 follow-ups) was NO-GO at round 4
+  and #151 (WP5b thin carrier generator, draft) at round 3; both are superseded by new structural items (in progress). #135 (verdict-cache
   adapter, no verdict reused) was NO-GO at round 4. Under the P4 stop (hard stop after 3 rounds) none of these is "in review until GO".
 - **Context-efficiency work-package status (plan `docs/superpowers/plans/2026-12-24-context-efficiency.md`):** WP0, WP1, WP2,
-  WP5a, WP6, WP7, WP11 (phase 1), WP12 on `main`; WP3 (#152), WP4 (#150), WP5b (#151), WP8 (#148) in review; WP9 (flip) and WP10 (hook
+  WP5a, WP6, WP7, WP11 (phase 1), WP12 on `main`; WP3 (#152), WP4 (#150), WP5b (#151), WP8 (#156, replacing #148) in review; WP9 (flip) and WP10 (hook
   registration) not started. The four carriers (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`) are still full size (about
   740 to 810 KB each at the audit); decision Q7 requires ALL FOUR thin before V74 finalisation.
 - **Tags:** only `helixconstitution-v74-pre-1` and `-pre-2` exist. `helixconstitution-v74` (production class, provisional-eligible
@@ -120,7 +130,7 @@ tracker by this change; the placeholders are listed in that file.
 
 ### Resume order (then STOP)
 
-1. Land only reviewed PRs, each its own PR with a merge commit (§11.4.297); #152 first, then #150 (after re-basing), and the structural replacements of #149, #151, #148 and #135 as they reach GO.
+1. Land only reviewed PRs, each its own PR with a merge commit (§11.4.297); #152 first, then #150 (after #152's result is merged into it), and the structural replacements of #149, #151, #148 (as #156) and #135 as they reach GO.
 2. Finish the four carriers (WP5b, WP9, WP10) and run the live before/after comparison (WP8) within the approved cap.
 3. Give the ALL-CAPS notice. 4. Re-run the retest on the final tree. 5. Operator: QA approval file, manual QA. (`docs/qa/release-evidence/huge_blockers.tsv` is already on `main` since PR #116, commit `939b0fc05`: header only plus the operator's recorded 2026-12-23 answer "No blocker is open"; maintained by hand from now on.)
 6. Tag `helixconstitution-v74`, tell the operator, then STOP and wait for V75 materials (the Phase 7 LLM Catalog loop follows the release only if the operator wants it; the stop order wins until they say).

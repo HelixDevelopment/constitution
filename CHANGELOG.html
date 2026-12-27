@@ -445,6 +445,43 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="docs-follow-ups-of-merged-pr-153-not-a-release-roadmap-item-con-pending-audit-153-followups-provisional-independent-review-owed">Docs
+follow-ups of merged PR 153 (not a release; Roadmap-Item
+CON-PENDING-AUDIT-153-FOLLOWUPS; PROVISIONAL, independent review
+owed)</h4>
+<ul>
+<li><strong>Gap register (R2-1, R2-4):</strong>
+<code>docs/audit/prompt_history_gaps_2026_12_27.md</code> part-4 ranks 5
+and 6 no longer say "silent 9". Rank 6 is marked DISPROVED with the
+evidence: four of the nine names are implemented under other names
+(<code>scripts/gates/gate_ledger_deferrals.tsv</code>, about lines 40 to
+49), five are prefixes of names wrapped at line ends in
+<code>Constitution.md</code> (lines 4330, 4553, 4556, 6199, 6241); rank
+5 count 429 becomes 420. Revision 1 to 2, timestamp bumped.</li>
+<li><strong>CONTINUATION (R2-2):</strong> revision 26 note added at the
+top with current truth (main head <code>66ca0b9bc</code>, PR #157
+landed; #148 superseded by #156, #149 and #151 superseded by structural
+items); the "re-based" wording for #150 is replaced by "merge #152's
+result into it" (landing is by merge commit, §11.4.297). The REV 24 text
+keeps its history, corrected in the same places.</li>
+<li><strong>Links (R2-3, R2-5):</strong>
+<code>docs/requests/history.md</code> table-of-contents anchor for
+section 1.2 now matches its heading; <code>docs/CONTINUATION.md</code>
+gets a table-of-contents entry for the new note, and its ten
+pre-existing TOC anchors that did not match the generated heading ids
+(an em dash between spaces yields a double hyphen) are corrected, so the
+regenerated <code>CONTINUATION.html</code> has no dead TOC link (98
+internal links checked against the ids in the HTML). Twins re-rendered
+with <code>scripts/render/render-governance-twins.sh</code> using the
+pandoc 3.10 binary that matches the template's
+<code>pandoc-version=3.10</code> stamp (not the 3.11 in
+<code>/usr/bin</code>).</li>
+<li>Not verified: no independent review; the full suite was not run;
+claims about the open PRs come from the conductor's brief and the
+platform listing (all six still show OPEN), not from reading their
+branches.</li>
+</ul>
+<h4
 id="component-guides-for-ten-undocumented-scripts-components-not-a-release-roadmap-item-con-pending-audit-component-docs-provisional-independent-review-owed">Component
 guides for ten undocumented <code>scripts/*</code> components (not a
 release; Roadmap-Item CON-PENDING-AUDIT-COMPONENT-DOCS; PROVISIONAL,

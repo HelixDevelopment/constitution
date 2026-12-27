@@ -14,7 +14,7 @@
 
 - [1. What this file is, and the boundary of the reconstruction](#1-what-this-file-is-and-the-boundary-of-the-reconstruction)
 - [1.1 The capture source that exists from 2026-12-07 onward (measured)](#11-the-capture-source-that-exists-from-2026-12-07-onward-measured)
-- [1.2 Backfill of 2026-12-09 to 2026-12-27 (reconstruction boundary)](#12-backfill-of-2026-12-09-to-2026-12-27-reconstruction-boundary)
+- [1.2 Backfill of 2026-12-09 to 2026-12-27 (reconstruction boundary)](#12-backfill-of-2026-12-09-to-2026-12-27-reconstruction-boundary-written-2026-12-27)
 - [2. The ledger (newest first)](#2-the-ledger-newest-first)
 - [3. What this ledger proves about the project](#3-what-this-ledger-proves-about-the-project)
 - [4. Append protocol (for the next row)](#4-append-protocol-for-the-next-row)

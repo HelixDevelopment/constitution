@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-27 |
-| Last modified | 2026-12-27T00:00:00Z |
+| Last modified | 2026-12-27T21:00:00Z |
 | Status | active; **measured by an audit, not re-measured here**; every row is a lead until its pointer is re-run |
 | Roadmap item | `CON-PENDING-AUDIT-DOCS` (placeholder; a real id is minted only by the id allocator or the sanctioned report path, never by hand) |
 
@@ -174,8 +174,8 @@ Pointers are the audit working files and the commands that regenerate them; re-r
 | 2 | done-claiming items total without complete chain (incomplete 81 of done=131; 45 ratcheted brownfield + 36 new) | 81 | custody | sweep.json last CUSTODY line | CONFIRMED |
 | 3 | anchors with propagation wrapper but ZERO live mechanism gate (mechanism named, only deferred or absent) | 53 | anchor-gate | anchor_gap_broad.tsv (mech_live=0, wrapper=Y) | CONFIRMED-as-measured; instrument = gate token in scripts gate sites minus tsv; script-level tools not counted -> UNCONFIRMED per-anchor |
 | 4 | anchors with NEITHER generated propagation wrapper NOR live mechanism gate | 129 | anchor-gate | anchor_gap_broad.tsv (wrapper=N, mech_live=0) | as above |
-| 5 | named CM-* gates in Constitution.md with no executable site (registered deferral 420 + silent 9) | 429 | gate-ledger | named_noimpl.txt, tsv_gates.txt, silent.txt | CONFIRMED |
-| 6 | named gates with NO gate site AND NO deferral row (silent gate debt, §11.4.227(A)) | 9 | gate-ledger | silent.txt: CM-AF-RELIABILITY-CHECK CM-AF-UI-DRIVEN CM-CODEGRAPH-WRITER-EXCLUSIVE CM-COVENANT-114-50 CM-DEPENDENCY-EXISTENCE-VERDICT-REGISTER CM-REOPENS-DOC-REVISION-HEADER CM-SCRIPT-DOCS-SYNC CM-UNIVERSAL-MARKDOWN CM-UNIVERSAL-MARKDOWN-EXPORT | CONFIRMED (token search; 2 may be legacy pre_build names -> check) |
+| 5 | named CM-* gates in Constitution.md with no executable site (registered deferral 420; the earlier "silent 9" was disproved, see the correction below: 4 are implemented under other names, 5 are line-wrapped prefixes) | 420 | gate-ledger | named_noimpl.txt, tsv_gates.txt, silent.txt | CONFIRMED |
+| 6 | ~~named gates with NO gate site AND NO deferral row (silent gate debt, §11.4.227(A))~~ **DISPROVED (review r1 F3):** the instrument's 9 names are not silent debt. Implemented under another name (documented in `scripts/gates/gate_ledger_deferrals.tsv`, about lines 40 to 49): `CM-CODEGRAPH-WRITER-EXCLUSIVE`, `CM-DEPENDENCY-EXISTENCE-VERDICT-REGISTER`, `CM-REOPENS-DOC-REVISION-HEADER`, `CM-SCRIPT-DOCS-SYNC`. Prefixes of names wrapped at line ends in `Constitution.md` (lines 4330, 4553, 4556, 6199, 6241): `CM-AF-UI-DRIVEN-`, `CM-COVENANT-114-50-`, `CM-AF-RELIABILITY-CHECK-`, `CM-UNIVERSAL-MARKDOWN-EXPORT-`, `CM-UNIVERSAL-MARKDOWN-`. Do not file as silent debt | 0 | gate-ledger | silent.txt (audit instrument, blind to wrapped lines); re-run: read the tsv lines and the five Constitution.md lines above | DISPROVED |
 | 7 | OWED-GATE-191 propagation wrappers never emitted (mechanical) | 131 | owed | rows.tsv col2=OWED-GATE-191 | CONFIRMED |
 | 8 | OWED-GATE-192 named gates with no executable seam | 181 | owed | rows.tsv col2=OWED-GATE-192 | CONFIRMED |
 | 9 | individually registered OWED ids (non-bulk) | 135 rows / 135 ids | owed | rows.tsv excluding 191/192 | CONFIRMED |
