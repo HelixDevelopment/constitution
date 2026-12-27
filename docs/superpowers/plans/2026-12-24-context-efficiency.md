@@ -304,6 +304,7 @@ The pointer form (`## INHERITED FROM`) is rejected. §11.4.35 forbids it in the 
 **Interface:** `context_hook.sh <event>` reads hook JSON on stdin. It writes `additionalContext`, or blocks with a reason. `delivery_log.py report --session <id>` lists missing anchors per agent key.
 
 - [ ] RED: replay recorded payloads for every seam in section 2.2.
+- [ ] Requirement from WP3 round 4: the router output always carries `should_complete: false`. `action_class: none` with a null `fallback` is NOT safe to act on, and neither is a `should` list on its own. The hook may act only on `should` together with an explicit class, and a missing rule must never be read as "does not apply". RED: a fixture where the router says `none` and the hook still delivers the bounded fallback.
 - [ ] RED: a card is emitted once per agent key, and again after a compaction.
 - [ ] RED: a rule read in full by the parent does not unblock a push by its subagent.
 - [ ] RED: a subagent reads a rule in full, compacts, and pushes. The push must be blocked until it reads the rule again.
@@ -407,6 +408,7 @@ This is the riskiest package. It lands as two pull requests. Both keep the commi
 
 **Files, in one pull request:** `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `QWEN.md`, `carriers/full/*.full.md`, `config/carrier_forms.tsv`, the exported copies, `README.md`, `CHANGELOG.md`, `docs/CONTINUATION.md`, `progressive/docs/ROLLOUT.md`.
 
+- [ ] Requirement from WP3 round 4: before the flip, confirm that no consumer of the router output treats `none` with a null `fallback`, or `should` alone, as complete. The router says so itself with the constant field `should_complete: false`; only `should` plus an explicit action class may be acted on.
 - [ ] Confirm the preconditions: WP8 passed, WP12 merged, and the `dual` log covers at least 30 real sessions and 300 routed events on at least 5 task types.
 - [ ] Precondition (review note N5): `monolith` mode must have its own signal. After the flip it loads the full text, but the thin carrier's L0 says to take no high-risk action without `HELIX-CTX ACTIVE`, which would forbid pushing in the emergency mode. A status line `HELIX-CTX MONOLITH`, placed in the linked rules file and not in the full carrier, is accepted by L0. RED: a monolith-mode session fixture is not told to refuse high-risk actions.
 - [ ] Precondition (review note N6): decide, from the WP4 result, what subagents may do if no compaction signal exists. Without one, a subagent cannot earn `full` credit, so after the flip it cannot push, delete recursively or edit governance text. Record that as an accepted limit or fix it first. The documentation describes `compact_boundary` in `subagents/agent-<id>.jsonl`, so a signal is likely.

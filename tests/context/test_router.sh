@@ -147,6 +147,17 @@ chk "prompt naming must anchors: should disjoint from must" "$(jq_ 'len(set(d["m
 ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_cases.py" > "$T/cases.txt" 2>&1; rc=$?
 chk "class-wise cases (router_cases.py): all pass" "$rc" 0
 [ "$rc" = 0 ] || grep -E '^FAIL' "$T/cases.txt" | head -20
+# 14b reviewer shapes (103 risky shapes never silent, exact cases, masking matrix, fail-closed pass, ordinary-command rate)
+ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_shapes.py" > "$T/shapes.txt" 2>&1; rc=$?
+chk "reviewer shapes (router_shapes.py): all pass" "$rc" 0
+[ "$rc" = 0 ] || grep -E '^FAIL' "$T/shapes.txt" | head -20
+# 14c round-5 structural cases (N1-N7 shapes, benign set, fallback rate <=10 percent) and a bounded real-bash fuzz: no executed risky case is silent
+ROUTER="$R" ROUTER_ROOT="$DR" nice -n 15 python3 -I "$H/router_struct.py" > "$T/struct.txt" 2>&1; rc=$?
+chk "structural cases (router_struct.py): all pass" "$rc" 0
+[ "$rc" = 0 ] || grep -E '^FAIL' "$T/struct.txt" | head -20
+ROUTER="$R" ROUTER_ROOT="$DR" FUZZ_N="${ROUTER_FUZZ_N:-600}" FUZZ_SEED=5 nice -n 15 python3 -I "$H/router_fuzz.py" > "$T/fuzz.txt" 2>&1; rc=$?
+chk "fuzz against real bash (router_fuzz.py, quick): zero silent executed risky cases" "$rc" 0
+[ "$rc" = 0 ] || tail -8 "$T/fuzz.txt"
 # 15 unseen measured set: reported (never gating), but the runner must work and the counts must match the data
 nice -n 15 python3 -I "$H/router_unseen.py" --root "$DR" --router "$R" > "$T/unseen.txt" 2>&1; rc=$?
 chk "unseen set runner works (exit 0)" "$rc" 0

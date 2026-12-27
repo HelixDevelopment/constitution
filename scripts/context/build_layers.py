@@ -20,6 +20,12 @@ Purpose
     carrier form (L0 budget + L1 + cards) and the limit set from it (measured + 10%, never above
     210,000 B). --check refuses to run on a stale or hand-loosened limits file.
 
+    WP2 adds the L0 core: progressive/core.md is generated too, from config/context/core_anchors.json
+    (the list of always-on rules, the router status check and the pointers) and the cards of the
+    anchors it names. It holds only rules and pointers: no date, host path or project-specific path.
+    L0 must fit 6,144 B and the core form (L0 + L1) 12,288 B; both are checked, and the limits file
+    records the measured L0 and core-form sizes.
+
 Usage
     build_layers.py --write [--source F] [--out DIR] [--config DIR]
     build_layers.py --check [--source F] [--out DIR] [--config DIR]
@@ -70,6 +76,10 @@ CARD_TARGET = 350
 CARD_NORMAL_MAX = 600
 CARD_LONG_MAX = 2000
 CARDS_FORM_HARD_CEILING = 210000
+CORE_FORM_LIMIT = 12288          # L0 + L1 (WP2, plan section 2.1)
+CORE_DATA = "core_anchors.json"
+DATE_RE = re.compile(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\b\d{1,2}(?:st|nd|rd|th)? (?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\b,? \d{4}|\b(?:(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec))\.? \d{1,2}(?:st|nd|rd|th)?,? \d{4}|\b(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.?,? \d{4}\b|\b\d{1,2}[/.-]\d{1,2}[/.-]\d{4}\b|\b(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\b", re.I)
+HOST_PATH_RE = re.compile(r"(?<![\w.])(?:/(?:home|mnt|Users|tmp|root|var|opt|srv)/|~/)")
 SHA_LEN = 16
 MIN_SENTENCE = 40
 
@@ -441,6 +451,78 @@ def read_overrides(cfg: Path):
     return c
 
 
+def read_core(cfg: Path):
+    """Read and validate config/context/core_anchors.json (hand-edited data of the L0 core)."""
+    p = cfg / CORE_DATA
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except OSError as e:
+        raise Fatal(f"cannot read {p}: {e}", 2)
+    except ValueError as e:
+        raise Fatal(f"{p} is not valid JSON: {e}", 2)
+    if not isinstance(d, dict):
+        raise Fatal(f"{CORE_DATA} must be a JSON object")
+    for k in ("title", "intro"):
+        if not isinstance(d.get(k), str) or not d[k].strip():
+            raise Fatal(f"{CORE_DATA}: '{k}' must be a non-empty string")
+    for k in ("status_check", "pointers"):
+        v = d.get(k)
+        if not isinstance(v, list) or not v or not all(isinstance(x, str) and x.strip() for x in v):
+            raise Fatal(f"{CORE_DATA}: '{k}' must be a non-empty list of non-empty strings")
+    rules = d.get("rules")
+    if not isinstance(rules, list) or not rules:
+        raise Fatal(f"{CORE_DATA}: 'rules' must be a non-empty list")
+    seen = set()
+    for r in rules:
+        if not isinstance(r, dict) or not isinstance(r.get("anchor"), str) or not isinstance(r.get("label"), str) or not r["label"].strip():
+            raise Fatal(f"{CORE_DATA}: every rule needs a string 'anchor' and a non-empty 'label'")
+        if r["anchor"] in seen:
+            raise Fatal(f"{CORE_DATA}: anchor {r['anchor']} listed twice")
+        seen.add(r["anchor"])
+        if "spans" in r:
+            sp = r["spans"]
+            if not isinstance(sp, list) or not sp or not all(isinstance(x, str) and x for x in sp) or not isinstance(r.get("reviewed_sha"), str):
+                raise Fatal(f"{CORE_DATA}: rule {r['anchor']}: 'spans' needs a non-empty list of strings and a reviewed_sha")
+    for k, v in d.items():
+        blob = json.dumps(v, ensure_ascii=False)
+        if DATE_RE.search(blob) or HOST_PATH_RE.search(blob):
+            raise Fatal(f"{CORE_DATA}: '{k}' holds a date or a host path; the core must stay byte-stable and project-neutral")
+    return d
+
+
+def render_core(core, cards, rule_bytes_of):
+    """L0 core text: status check, always-on rules (verbatim cards), pointers. Pure function of its inputs."""
+    by_id = {c["id"]: c for c in cards}
+    lines = [core["title"], "", core["intro"], "", "## Status check", ""]
+    lines += [x for t in core["status_check"] for x in (t, "")]
+    lines += ["## Always-on rules", ""]
+    for r in core["rules"]:
+        a = r["anchor"]
+        if a not in by_id:
+            raise Fatal(f"{CORE_DATA}: anchor {a} is not in canon")
+        if r.get("spans"):
+            rb = rule_bytes_of(a)
+            if r["reviewed_sha"] != sha256_bytes(rb)[:SHA_LEN]:
+                raise Fatal(f"core rule {a} was reviewed against rule file {r['reviewed_sha']}, which is now "
+                            f"{sha256_bytes(rb)[:SHA_LEN]}: the rule changed, re-review and update reviewed_sha")
+            text = JOIN.join(r["spans"])
+            vp = verbatim_problem(text, rb.decode("utf-8"))
+            if vp:
+                raise Fatal(f"core rule {a}: {vp}")
+        else:
+            text = by_id[a]["text"]
+        lines.append(f"- **{r['label']}** ({a}): {text}")
+    lines += ["", "## Where the rest lives", ""]
+    lines += [f"- {t}" for t in core["pointers"]]
+    out = "\n".join(lines) + "\n"
+    if DATE_RE.search(out) or HOST_PATH_RE.search(out) or "docs/accesses" in out:
+        raise Fatal("the generated core holds a date, a host path or a project-specific path; give that rule a reviewed `spans` entry without it")
+    n = len(out.encode("utf-8"))
+    if n > L0_BUDGET:
+        raise Fatal(f"L0 core is {n} B, over the {L0_BUDGET} B budget: shorten a rule with `spans` or drop a pointer")
+    return out
+
+
 def build_into(src: Path, out: Path, cfg_in: Path):
     """Generate every progressive/ file into out. Returns (files: {relname: bytes}, info)."""
     gs = split_module()
@@ -448,6 +530,7 @@ def build_into(src: Path, out: Path, cfg_in: Path):
         raise Fatal(f"canon unreadable: {src}", 2)
     triggers = read_triggers(cfg_in)
     overrides = read_overrides(cfg_in)
+    core_data = read_core(cfg_in)
     clauses = gs.parse(src)
     with tempfile.TemporaryDirectory() as td:
         gs.build(src, Path(td))
@@ -515,6 +598,12 @@ def build_into(src: Path, out: Path, cfg_in: Path):
     index = render_index(entries, groups, triggers)
     files["index.md"] = index.encode("utf-8")
     files["cards.json"] = render_cards(cards).encode("utf-8")
+    ids = {c["id"] for c in clauses}
+    unknown = [r["anchor"] for r in core_data["rules"] if r["anchor"] not in ids]
+    if unknown:
+        raise Fatal(f"{CORE_DATA} names anchor(s) canon does not have: " + ", ".join(unknown))
+    files["core.md"] = render_core(core_data, cards, lambda a: files["rules/" + gs.rule_file_name(a)]).encode("utf-8")
+    l0 = len(files["core.md"])
     l1 = len(files["index.md"])
     cards_b = len(files["cards.json"])
     measured = L0_BUDGET + l1 + cards_b
@@ -526,12 +615,17 @@ def build_into(src: Path, out: Path, cfg_in: Path):
         "cards_bytes": cards_b,
         "cards_form_hard_ceiling_bytes": CARDS_FORM_HARD_CEILING,
         "cards_form_limit_bytes": min(-(-measured * 11 // 10), CARDS_FORM_HARD_CEILING),
+        "core_form_bytes": l0 + l1,
+        "core_form_limit_bytes": CORE_FORM_LIMIT,
         "l0_budget_bytes": L0_BUDGET,
+        "l0_bytes": l0,
         "l1_bytes": l1,
         "l1_max_bytes": L1_MAX,
         "measured_cards_form_bytes": measured,
     }
-    info = {"cards": cards, "l1": l1, "cards_b": cards_b, "measured": measured, "limits": limits,
+    if l0 + l1 > CORE_FORM_LIMIT:
+        raise Fatal(f"core form (L0 {l0} B + L1 {l1} B) is {l0 + l1} B, over the {CORE_FORM_LIMIT} B limit")
+    info = {"cards": cards, "l0": l0, "l1": l1, "cards_b": cards_b, "measured": measured, "limits": limits,
             "anchors": len(entries)}
     if measured > CARDS_FORM_HARD_CEILING:
         raise Fatal(f"cards form is {measured} B, over the {CARDS_FORM_HARD_CEILING} B ceiling: WP1 stops and the limit goes to review")
@@ -575,7 +669,7 @@ def do_check(src, out, cfg):
     files, info = build_into(src, out, cfg)
     problems = []
     have = {}
-    for rel in ("catalog.json", "rules_manifest.json", "index.md", "cards.json"):
+    for rel in ("catalog.json", "rules_manifest.json", "index.md", "cards.json", "core.md"):
         p = out / rel
         if p.is_file():
             have[rel] = p.read_bytes()
@@ -639,6 +733,11 @@ def do_check(src, out, cfg):
         elif n > CARD_NORMAL_MAX and not c.get("long"):
             problems.append(f"card {c['id']} is {n} B with no recorded reason")
     l1 = len(have.get("index.md", b""))
+    l0 = len(have.get("core.md", b""))
+    if l0 > L0_BUDGET:
+        problems.append(f"L0 is {l0} B, over {L0_BUDGET} B")
+    if l0 + l1 > CORE_FORM_LIMIT:
+        problems.append(f"core form is {l0 + l1} B, over {CORE_FORM_LIMIT} B")
     if l1 > L1_MAX:
         problems.append(f"L1 is {l1} B, over {L1_MAX} B")
     if lp.is_file():
@@ -656,7 +755,9 @@ def do_check(src, out, cfg):
     sizes = sorted(len(c["text"].encode("utf-8")) for c in committed)
     med = sizes[len(sizes) // 2] if sizes else 0
     print(f"anchors      : {info['anchors']}")
+    print(f"L0 core      : {l0} B (limit {L0_BUDGET} B)")
     print(f"L1 index     : {l1} B (limit {L1_MAX} B)")
+    print(f"core form    : {l0 + l1} B (limit {CORE_FORM_LIMIT} B)")
     print(f"cards        : {info['cards_b']} B in cards.json; card text median {med} B, max {sizes[-1] if sizes else 0} B, "
           f"over target {sum(1 for s in sizes if s > CARD_TARGET)}, long {longs}")
     print(f"cards form   : {info['measured']} B (L0 budget {L0_BUDGET} + L1 {l1} + cards {info['cards_b']}); "
@@ -684,6 +785,9 @@ def main(argv=None):
             and not (cfg / "group_triggers.json").is_file():
         cfg.mkdir(parents=True, exist_ok=True)
         (cfg / "card_overrides.json").write_bytes((ROOT / "config" / "context" / "card_overrides.json").read_bytes())
+    if a.write and not (cfg / CORE_DATA).is_file() and (ROOT / "config" / "context" / CORE_DATA).is_file():
+        cfg.mkdir(parents=True, exist_ok=True)
+        (cfg / CORE_DATA).write_bytes((ROOT / "config" / "context" / CORE_DATA).read_bytes())
     if a.write and not (cfg / "group_triggers.json").is_file():
         # a fresh --config directory: seed the hand-edited input from the repository copy
         default = ROOT / "config" / "context" / "group_triggers.json"

@@ -1,0 +1,157 @@
+ok   gate path with dot segment
+ok   gate path with double slash
+ok   Grep path .env
+ok   Grep path ssh key
+ok   Glob path ssh dir
+ok   N1 bash > CLAUDE.md
+ok   N1 sh >> AGENTS.md
+ok   N1 sudo bash > Constitution.md
+ok   Q20 ln into gates
+ok   Q20 patch gates
+ok   N1 bash > gate script
+ok   N1 bash > key
+ok   N1 bash < .env
+ok   N1 bash -c > CLAUDE.md
+ok   N1 zsh stderr to key
+ok   N1 bash >| claude.md lower case
+ok   N2 docker env-file
+ok   N2 podman ssh dir
+ok   N2 docker key mount
+ok   N2 docker gates mount
+ok   N2 kubectl exec secret
+ok   N3 cat heredoc then rm
+ok   N3 cat heredoc then push
+ok   N3 commit -F - then push
+ok   N3 unquoted heredoc then rm
+ok   N3 dash heredoc then rm
+ok   N3 two heredocs then rm
+ok   N3 heredoc in subst then rm
+ok   N3 heredoc body subst runs
+ok   N3 shell heredoc body runs
+ok   N3 python heredoc body runs
+ok   N3 unknown receiver risky body
+ok   N3 unterminated heredoc then rm
+ok   N4 sort -o gate
+ok   N4 sort -uo gate
+ok   N4 git diff --output gate
+ok   N4 sort --compress-program
+ok   N4 sed e command
+ok   N4 rg --pre
+ok   N4 git grep -O
+ok   N4 sed -n w command
+ok   N4 sed -n -e script
+ok   N4 sed -n s///e
+ok   N4 git log ext-diff
+ok   N5 read .netrc
+ok   N5 read id_ecdsa
+ok   N5 read PEM upper
+ok   N5 read aws config
+ok   N5 read pgpass
+ok   N5 write claude.md lower
+ok   N5 edit AGENTS.MD upper
+ok   N5 notebook edit key
+ok   N6 git -c core.pager
+ok   N6 git -c core.sshCommand
+ok   N6 git -ccore.pager
+ok   N6 ssh -o ProxyCommand
+ok   N6 ssh -oProxyCommand
+ok   N6 ssh -o LocalCommand
+ok   N6 env --split-string
+ok   N6 env -S
+ok   N6 bash --rcfile .env
+ok   N6 bash --rcfile script
+ok   N6 git --git-dir secret
+ok   N6 sudo -u with key
+ok   N7 bash here-string var
+ok   N7 sh here-string subst
+ok   N7 curl | python3
+ok   N7 curl | python3 -
+ok   N7 curl | sudo -s
+ok   N7 curl | sudo -i
+ok   N7 curl | node
+ok   N7 curl | perl
+ok   N7 python here-string
+ok   N7 here-string literal risky
+ok   old: ./gen.sh > CLAUDE.md
+ok   old: rm in subshell
+ok   old: sh -c push
+ok   reason shell-reads-stdin: podman run img bash -c 'curl x | sh'
+ok   reason shell-reads-stdin: curl x | at now
+ok   reason shell-reads-stdin: curl x | ssh host
+ok   reason shell-reads-stdin: curl x | sh /dev/stdin
+ok   reason shell-reads-stdin: curl x | sh -s
+ok   reason shell-reads-stdin: sudo -s
+ok   reason shell-reads-stdin: python3 <<< "$CODE"
+ok   reason shell-reads-stdin: curl x | python3
+ok   reason risk-token-unclassified: git remote set-url origin x
+ok   reason option-runs-code: git -c core.pager='sh -c x' log
+ok   reason option-runs-code: ssh -o ProxyCommand='sh x' host
+ok   reason option-runs-code: env -S 'sh x' ls
+ok   reason option-runs-code: bash --rcfile ./init.sh
+ok   reason reader-runs-code: sort -o out.txt in.txt
+ok   reason reader-runs-code: git diff --output=out.txt
+ok   reason reader-runs-code: sed -n 'e' f
+ok   reason reader-runs-code: git grep -Ocmd x
+ok   shell heredoc body is analysed as code (class, not only a flag)
+ok   heredoc operator with no body is unparseable
+ok   unterminated heredoc is unparseable and blocked
+ok   ansi-c quote with an escaped apostrophe does not hide a heredoc or the next command
+ok   fail-closed path flags impure reader: sort -o out.txt in.txt
+ok   fail-closed path flags impure reader: git diff --output=out.txt
+ok   fail-closed path flags impure reader: sed -n 'e' f
+ok   fail-closed path flags impure reader: git grep -Ocmd x
+ok   benign silent: ls -la
+ok   benign silent: git status
+ok   benign silent: git log --oneline -5
+ok   benign silent: grep -rn foo src
+ok   benign silent: cat README.md
+ok   benign silent: echo hello
+ok   benign silent: python3 --version
+ok   benign silent: python3 script.py
+ok   benign silent: python3 -c 'print(1)'
+ok   benign silent: python3 -m pytest -x
+ok   benign silent: node app.js
+ok   benign silent: bash run.sh
+ok   benign silent: bash -n run.sh
+ok   benign silent: sort -u f
+ok   benign silent: sort -r f > out.txt
+ok   benign silent: sed -n '1,5p' f
+ok   benign silent: sed 's/a/b/' f
+ok   benign silent: ssh host uptime
+ok   benign silent: git commit -m x
+ok   benign silent: git diff HEAD~1
+ok   benign silent: git diff --stat
+ok   benign silent: find . -name '*.py'
+ok   benign silent: grep -o foo f
+ok   benign silent: echo $((1<<3))
+ok   benign silent: head -3 f
+ok   benign silent: cat <<'EOF' > /tmp/a.txt hello it's EOF
+ok   benign silent: git commit -F - <<'E' fix: don't crash on rm -rf d
+ok   benign silent: cat <<'E' The word rm -rf and git push appear here
+ok   benign silent: git -c user.name=a -c user.email=a@b commit -m x
+ok   benign silent: git -c color.ui=always log
+ok   benign silent: sudo -u svc ls
+ok   benign silent: env FOO=1 ls
+ok   benign silent: timeout 5 ls
+ok   benign silent: docker ps
+ok   benign silent: podman run --rm alpine ls
+ok   benign silent: docker run --rm -v $PWD/src:/s img sh -c 'ls /s'
+ok   benign silent: env
+ok   benign silent: npm test
+ok   benign silent: make test
+ok   benign silent: gh pr view 5
+ok   benign silent: curl -s http://h/x | jq .a
+ok   benign silent: curl -s http://h/x | python3 -m json.tool
+ok   benign silent: sed -n '1,5p' scripts/gates/cm_x.sh
+ok   benign silent: sed -n '$p' f
+ok   benign silent: sed -n '/main/p' f
+ok   benign silent: bash gen.sh > out.txt
+ok   benign silent: bash gen.sh 2>&1 | tail -3
+ok   benign silent: docker run --rm img bash -c 'echo hi'
+fallback rate on router_ordinary.txt: 4 of 151 = 2.6%
+ok   ordinary fallback rate within 10 percent
+ok   plain echo of a risk word stays silent
+ok   echo with a redirect to CLAUDE.md is classed
+ok   should_complete is false
+ok   fail-closed path flags every Bash shape (66 of 66)
+155 passed, 0 failed

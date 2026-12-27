@@ -1,0 +1,41 @@
+FAIL untouched layers -> PASS                             rc=2 want=0 pattern=VERDICT.PASS | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL one core rule removed -> FAIL                        rc=2 want=1 pattern=core anchor §11.4.113 is missing | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL status check removed -> FAIL                         rc=2 want=1 pattern=lacks the required text 'HELIX-CTX ACTIVE' | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL a timestamp added to the core -> FAIL                rc=2 want=1 pattern=holds a date | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL core over its budget -> FAIL                         rc=2 want=1 pattern=over its budget | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL core form over its limit -> FAIL                     rc=2 want=1 pattern=core form (L0 + L1) | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL empty core.md (gate pointed at an empty file) -> BLIND rc=2 want=2 pattern=is empty | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL core.md missing -> BLIND                             rc=2 want=2 pattern=missing or unreadable | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL limits file missing -> BLIND                         rc=2 want=2 pattern=layer_limits.json unreadable | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL core data missing -> BLIND                           rc=2 want=2 pattern=core_anchors.json unreadable | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL layer stale versus canon -> FAIL                     rc=2 want=1 pattern=stale versus canon | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL canon missing -> BLIND (not checked is not clean)    rc=2 want=2 pattern=Constitution.md unreadable | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+ok   engine missing -> BLIND                              rc=2
+ok   engine crash (exit 7) -> BLIND                       rc=2
+FAIL builder missing -> BLIND                             rc=2 want=2 pattern=builder not readable | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+FAIL builder crash (exit 7) -> BLIND                      rc=2 want=2 pattern=could not complete | CM-CONTEXT-FOOTPRINT-BUDGET: engine not readable: /nonexistent/footprint.py VERDICT	BLIND 
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.34lN4BRYt0/m.json'
+FAIL measurement JSON incomplete
+cat: /mnt/DATA7TB/claude-tmp/tmp.34lN4BRYt0/m2.json: No such file or directory
+cat: /mnt/DATA7TB/claude-tmp/tmp.34lN4BRYt0/m1.json: No such file or directory
+ok   two runs write identical measurement bytes
+KILLED   fail-mapped-to-pass
+KILLED   blind-mapped-to-pass
+KILLED   blind-mapped-to-fail
+KILLED   engine-check-dropped
+SURVIVED l0-budget-ignored
+SURVIVED core-form-limit-ignored
+SURVIVED cards-form-limit-ignored
+SURVIVED core-anchor-check-dropped
+SURVIVED status-check-dropped
+SURVIVED date-check-dropped
+SURVIVED stale-as-pass
+KILLED   stale-ignored
+KILLED   empty-file-ok
+KILLED   absent-as-zero-bytes
+SURVIVED control-failure-ignored
+SURVIVED builder-crash-as-pass
+
+3 passed/killed, 24 failed

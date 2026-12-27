@@ -1,0 +1,390 @@
+FAIL P1-plan-exit (want '0' got '127')
+PASS P2-plan-readonly
+PASS P2b-no-backup-dir-created
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P3-claude-md-status (want 'trimmable' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P3b-bytes-before (want '3139' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));c=d["claude_md"][0];print(int(c["bytes_removed"]>=int(sys.argv[2])-1 and c["bytes_removed"]<=int(sys.argv[2])+1 and c["bytes_after"]<c["bytes_before"]))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P3c-bytes-removed-ge (want '1' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P3d-aliases-through-links (want '["a", "b"]' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;c=json.load(open(sys.argv[1]))["claude_md"][0];print(c["est_tokens_before"]-c["est_tokens_after"]==c["est_tokens_saved"] and c["est_tokens_saved"]>0)
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P3e-est-tokens (want 'True' got '')
+PASS P4-no-file-content-printed
+PASS P4b-no-setting-value-printed
+PASS P4c-text-mode-no-content
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))["plugins"];print([ (p["skills"],p["agents"]) for p in d["surface"] if p["name"]=="p1@mk"][0])
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P5-plugin-p1-skills (want '(2, 1)' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))["plugins"];print([p["listing_bytes_est"]>=150 for p in d["surface"] if p["name"]=="p1@mk"][0])
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P5b-p1-listing-bytes (want 'True' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))["plugins"];print({p["name"]:p["named_by_project"] for p in d["surface"]})
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P5c-p2-named-by-project (want '{'p1@mk': False, 'p2@mk': True}' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))["plugins"];print("p3@mk" in [p["name"] for p in d["surface"]])
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P5d-disabled-not-listed (want 'False' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))["hooks"];print(d["settings"][0]["command_bytes"])
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P6-hook-command-length (want '17' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P6b-hooks-not-reducible (want 'false' got '')
+FAIL A0-apply-exit (want '0' got '127')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P7-already-trimmed (want 'already-trimmed' got '')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P7b-saves-zero (want '0' got '')
+FAIL P8-no-heading-exit (want '0' got '127')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]))
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P8b-not-applicable (want 'not-applicable' got '')
+FAIL P8c-apply-refuses (want '1' got '127')
+PASS P8d-no-change
+FAIL P9-plan-continues (want '0' got '127')
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import json,sys;d=json.load(open(sys.argv[1]));print([s["status"] for s in d["settings_files"] if s["aliases"]==["a"]][0])
+                      ~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/__init__.py", line 298, in load
+    return loads(fp.read(),
+        cls=cls, object_hook=object_hook,
+        parse_float=parse_float, parse_int=parse_int,
+        parse_constant=parse_constant, object_pairs_hook=object_pairs_hook, **kw)
+  File "/usr/lib/python3.14/json/__init__.py", line 352, in loads
+    return _default_decoder.decode(s)
+           ~~~~~~~~~~~~~~~~~~~~~~~^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 345, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.14/json/decoder.py", line 363, in raw_decode
+    raise JSONDecodeError("Expecting value", s, err.value) from None
+json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
+FAIL P9b-broken-flagged (want 'unreadable' got '')
+FAIL P10-no-home-exit2 (want '2' got '127')
+FAIL A1-no-flags-refused (want '1' got '127')
+PASS A1b-no-change
+FAIL A11-hooks-not-possible (want '1' got '127')
+PASS A11b-no-change
+FAIL A4pre-plan-saved (want '0' got '127')
+FAIL A4-changed-after-plan-refused (want '1' got '127')
+FAIL A4b-unchanged (want 'appended after plan' got '
+
+appended after plan')
+Traceback (most recent call last):
+  File "<stdin>", line 2, in <module>
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/plan.json'
+FAIL A9-file-not-in-plan-refused (want '1' got '127')
+PASS A9b-unchanged
+FAIL A2-apply-exit (want '0' got '127')
+PASS A2b-symlinks-kept
+PASS A2c-mode-kept
+PASS A2d-kept-rules
+FAIL A2e-anchor-lines-gone
+FAIL A2f-pointer-marker (want '1' got '0')
+ls: cannot access '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims': No such file or directory
+ls: cannot access '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims': No such file or directory
+FAIL A2g-one-backup (want '1' got '0')
+stat: cannot statx '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims/': No such file or directory
+FAIL A2h-backup-dir-mode (want '700' got '')
+find: ‘/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims/’: No such file or directory
+FAIL A2i-backup-file-modes (want '600 ' got '')
+sha256sum: /mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims//files/0.before: No such file or directory
+FAIL A2j-backup-bytes-identical (want '0323ab77b2c5d3f666e36c7078e7a6301b3334a51ca781a32b998debac73926a' got '')
+FAIL A2k-prints-undo-command
+tests/context/test_operator_trims.sh: line 147: cd: /mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims/: No such file or directory
+FAIL A2l-manifest-hash (want 'ok' got '')
+ls: cannot access '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims': No such file or directory
+FAIL A10-second-apply-noop (want '0' got '127')
+ls: cannot access '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims': No such file or directory
+PASS A10b-no-new-backup
+PASS L1-list-shows-backup
+FAIL U1-undo-exit (want '0' got '127')
+PASS U1b-exact-bytes
+PASS U1c-exact-mode
+PASS U1d-symlink-kept
+FAIL U1e-second-undo-noop (want '0' got '127')
+PASS U1f-still-original
+ls: cannot access '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims': No such file or directory
+FAIL U2-changed-refused (want '1' got '127')
+PASS U2b-file-untouched
+FAIL U2c-shows-where
+ls: cannot access '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims': No such file or directory
+tests/context/test_operator_trims.sh: line 164: /mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims//files/0.before: No such file or directory
+FAIL U3-tampered-backup-refused (want '1' got '127')
+PASS U3b-untouched
+tests/context/test_operator_trims.sh: line 166: /mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h4/.helix-operator-trims//manifest.json: No such file or directory
+FAIL U4-tampered-manifest-refused (want '1' got '127')
+FAIL U5-traversal-refused (want '1' got '127')
+FAIL U5b-unknown-refused (want '1' got '127')
+FAIL U5c-missing-arg (want '2' got '127')
+FAIL A8-odd-fence-line-refused (want '1' got '127')
+PASS A8b-no-change
+FAIL A5-backup-root-unusable-refused (want '1' got '127')
+PASS A5b-no-change
+FAIL A5c-corrupt-backup-refused (want '1' got '127')
+PASS A5d-target-untouched
+FAIL A5e-corrupt-write-refused (want '1' got '127')
+PASS A5f-target-untouched
+PASS A5g-no-temp-left
+FAIL A5h-fault-ignored-without-testing-flag (want '0' got '127')
+FAIL A12-midway-failure-exit (want '1' got '127')
+PASS A12b-rolled-back
+FAIL A7-refuse[--plugins --alias a] (want '1' got '127')
+PASS A7-nochange[--plugins --alias a]
+FAIL A7-refuse[--plugins --disable-plugin p1@mk] (want '1' got '127')
+PASS A7-nochange[--plugins --disable-plugin p1@mk]
+FAIL A7-refuse[--plugins --alias a --disable-plugin nope@mk] (want '1' got '127')
+PASS A7-nochange[--plugins --alias a --disable-plugin nope@mk]
+FAIL A7-refuse[--plugins --alias a --disable-plugin p3@mk] (want '1' got '127')
+PASS A7-nochange[--plugins --alias a --disable-plugin p3@mk]
+FAIL A7-refuse[--plugins --alias a --disable-plugin p2@mk] (want '1' got '127')
+PASS A7-nochange[--plugins --alias a --disable-plugin p2@mk]
+FAIL A7-refuse[--plugins --alias zz --disable-plugin p1@mk] (want '1' got '127')
+PASS A7-nochange[--plugins --alias zz --disable-plugin p1@mk]
+FAIL A6-plugin-apply-exit (want '0' got '127')
+FAIL A6b-only-that-line-changed (want '2' got '0')
+FAIL A6c-value-flipped (want '{'p1@mk': False, 'p2@mk': True, 'p3@mk': False}' got '{'p1@mk': True, 'p2@mk': True, 'p3@mk': False}')
+PASS A6d-other-alias-untouched
+PASS A6e-mode-kept
+ls: cannot access '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h9/.helix-operator-trims': No such file or directory
+FAIL A6f-undo-exit (want '0' got '127')
+PASS A6g-undo-exact
+PASS A6h-apply-prints-no-value
+FAIL A6i-all-aliases-exit (want '0' got '127')
+FAIL A6j-both-flipped (want '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h9/.claude-a/settings.json:1 /mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h9/.claude-b/settings.json:1 ' got '/mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h9/.claude-a/settings.json:0 /mnt/DATA7TB/claude-tmp/tmp.jBzB9eM7GR/h9/.claude-b/settings.json:0 ')
+PASS A13-unlisted-file-untouched
+operator_trims tests: pass=37 fail=64

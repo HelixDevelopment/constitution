@@ -280,6 +280,15 @@ for name, d in bad:
     ck = subprocess.run([sys.executable, "-I", ROUTER, "--root", d, "--check-data"], capture_output=True, text=True, env=ENV)
     check("table/" + name + ": --check-data rejects it", ck.returncode in (1, 2) and "Traceback" not in ck.stderr)
 
+# H3: a table whose credential row drifted from the router's own boundary constant is rejected by --check-data (exit 1)
+def drift(o):
+    for c in o["classes"]:
+        if c["name"] == "credential":
+            c["path_commands"][0] = c["path_commands"][0].replace("(?i:", "(?:", 1)
+d = edit(AC, drift)
+ck = subprocess.run([sys.executable, "-I", ROUTER, "--root", d, "--check-data"], capture_output=True, text=True, env=ENV)
+check("H3/a credential row that differs from the router's boundary constant: --check-data exit 1", ck.returncode == 1 and "shared boundary" in ck.stdout, ck.stdout[-200:])
+
 # ---------------------------------------------------------------- 6 ceilings, budget, hash, declarations, logs
 many = " && ".join([R + " -rf /a", P, "gh pr merge 1", "git tag v1", "cat " + SEC, "git rm x",
                     "echo merge pull request gate mutation release token theme website translate dependency memory podman review bug opus mock pdf codegraph research subagent diagram"])
@@ -331,6 +340,252 @@ for name, c in [("long-heredoc", "cat > f <<'EOF'\n" + "word it is fine\n" * 200
                 ("long-find", "find " + "-x " * 40000), ("long-gh", "gh -R " * 16000), ("dots", " ./" * 50000), ("git-opts", "git " + "-c a=b " * 5000)]:
     r, o, _, dt = bash(c)
     check("time/%s: under 2.5 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
+
+# ---------------------------------------------------------------- 8 round 3: reviewer-mutant targets, ordinary commands, hostile time bounds, salt race
+import importlib.util, io, contextlib, threading
+
+# (O2) a command longer than max_command_chars is flagged truncated with the fallback, the part after the cap is not read
+cap_c = json.load(open(ROOT + "/config/context/budgets.json"))["max_command_chars"]
+r, o, _, _ = bash("echo " + "a" * (cap_c + 100) + "; " + R + " -rf /x")
+check("O2/truncated command: truncated, unresolved command:truncated and fallback",
+      o["truncated"] is True and "command:truncated" in o["unresolved"] and o["fallback"] == "bounded")
+# (O4) an internal error of the router exits 2 with fail-closed JSON, never 0 (in process: the router module with build() failing)
+spec = importlib.util.spec_from_file_location("router_under_test", ROUTER)
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+
+
+def boom(*a, **k):
+    raise RuntimeError("injected")
+
+
+mod.build = boom
+pf = os.path.join(T, "ie.json")
+json.dump({"prompt": "push"}, open(pf, "w"))
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    rc = mod.main(["--root", ROOT, "--event", "UserPromptSubmit", "--payload", pf, "--shadow-log", os.path.join(T, "ie.jsonl")])
+check("O4/internal error: exit 2 and fail-closed JSON", rc == 2 and json.loads(buf.getvalue())["fallback"] == "bounded")
+# (O5) every substitution is inspected, and a command with more than 64 of them is flagged
+r, o, _, _ = bash("echo " + OP + "date" + CP + " " + OP + R + " -rf /x" + CP)
+check("O5/second substitution is inspected", "recursive-delete" in o["action_classes"])
+r, o, _, _ = bash("echo " + (OP + "date" + CP + " ") * 70 + OP + R + " -rf /x" + CP)
+check("O5/more than 64 substitutions: flagged indirect with the fallback", "command:indirect" in o["unresolved"] and o["fallback"] == "bounded")
+r, o, _, _ = bash("echo " + (OP + "date" + CP + " ") * 64 + "'x'")
+check("O5/70 harmless substitutions: the ceiling is reported as indirect with the fallback", "command:indirect" in o["unresolved"] and o["fallback"] == "bounded")
+# (O8, O9) table rows
+r, o, _, _ = bash("cat ~/.aws/credentials")
+check("O8/credentials file without extension: credential", "credential" in o["action_classes"])
+r, o, _, _ = bash("gh api repos/o/r/releases -X POST")
+check("O9/gh api releases: release", "release" in o["action_classes"])
+# (O10) a prompt that matches a group with only a weak word overlap is low confidence (the pin and trigger tables are the data)
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "thread abandoned"})
+check("O10/weak overlap: ids selected but fallback with prompt:no-group-matched", o["should"] and "prompt:no-group-matched" in o["unresolved"] and o["fallback"] == "bounded",
+      str(o["should"]))
+# (O11) nesting beyond the depth limit is reported as indirect
+inner = "ls"
+for _ in range(7):
+    inner = "bash -c " + "'" + inner.replace("'", "'\\''") + "'"
+r, o, _, _ = bash(inner)
+check("O11/nesting beyond the depth limit: indirect and fallback", "command:indirect" in o["unresolved"] and o["fallback"] == "bounded", str(o["unresolved"]))
+# (G1) apostrophes inside double quotes do not hide later substitutions
+for name, c, want in [("dq-apostrophe-subst", "echo \"it's " + OP + R + " -rf /x" + CP + "\"", "recursive-delete"),
+                      ("dq-apostrophe-backtick", "MSG=\"can't `" + P + " -f`\"", "push"),
+                      ("two-assignments", "x=\"it's\"; y=\"" + OP + R + " -rf /x" + CP + "\"", "recursive-delete"),
+                      ("commit-message", "git commit -m \"don't " + OP + R + " -rf /x" + CP + "\"", "recursive-delete"),
+                      ("sq-then-subst", "echo 'it'\"'\"'s' " + OP + R + " -rf /x" + CP, "recursive-delete")]:
+    r, o, _, _ = bash(c)
+    check("G1/" + name, want in o["action_classes"], str(o["action_classes"]))
+# (G2) one matched class never masks another risky command of the same call
+r, o, _, _ = bash("cat CLAUDE.md; busybox " + R + " -rf /x")
+check("G2/carrier read then unknown wrapper: governance class and the risky tail flagged",
+      "governance-edit" in o["action_classes"] and "command:risk-token-unclassified" in o["unresolved"] and o["fallback"] == "bounded")
+# (G3) a shell that reads a pipe runs what is printed
+for name, c in [("echo-pipe-bash", "echo '" + R + " -rf /x' | bash"), ("printf-pipe-sh", "printf '" + P + "\\n' | sh"),
+                ("echo-pipe-sudo-bash", "echo " + P + " | sudo bash")]:
+    r, o, _, _ = bash(c)
+    check("G3/" + name + ": flagged with the fallback", o["fallback"] == "bounded" and "command:risk-token-unclassified" in o["unresolved"])
+r, o, _, _ = bash("echo '" + R + " -rf /x' | tee notes.txt")
+check("G3/echo piped to tee: code-capable (default deny), flagged with the fallback", o["fallback"] == "bounded" and "command:risk-token-unclassified" in o["unresolved"])
+# (G7) ordinary commands: the share that needs the fallback stays under 10 percent; named look-alikes need none
+ordinary = [x for x in open(os.path.join(HERE, "router_ordinary.txt"), encoding="utf-8").read().split("\n") if x]
+ordinary += ["git commit -m \"$(cat <<'EOF'\nfix(ctx): classify the command per simple command\n\nRoadmap-Item: CON-PENDING-CTXOPT-WP3\nEOF\n)\"",
+             "python3 - <<'EOF'\nprint('hello')\nEOF", "cat <<'EOF' > notes.txt\nsome notes\nEOF"]
+need = []
+for c in ordinary:
+    r, o, _, _ = bash(c)
+    if r.returncode != 0 or o is None or o["fallback"]:
+        need.append(c)
+rate = len(need) / len(ordinary)
+check("G7/ordinary commands: %d of %d need the fallback (%.1f percent, limit 10)" % (len(need), len(ordinary), 100 * rate), rate < 0.10, str(need[:8]))
+for c in ["find . -name '*.py'", "git tag -l", "git merge-base a b", "ls scripts/gates/"]:
+    r, o, _, _ = bash(c)
+    check("G7/" + c + ": no class, no fallback", o["action_classes"] == [] and o["fallback"] is None, str(o["unresolved"]))
+# (G5) hostile inputs stay fast on the healthy path (20,000 characters)
+for name, c in [("rm-flags", R + " -" + "r" * 20000 + "!"), ("chmod-flags", "chmod -" + "R" * 20000 + "!"), ("clean-flags", "git clean -" + "f" * 20000 + "!"),
+                ("rm-flags-letter", R + " -" + "r" * 19990 + "a x"), ("env-many", "A=1 " * 5000 + R + " -rf x"), ("dots-env", "." + "env" * 5000),
+                ("sed-many", "sed " + "-n " * 6000), ("make-many", "make " + "a " * 6000 + "deploy"), ("quotes", "'a' " * 5000 + R + " -rf"),
+                ("brace", "{" + "a," * 5000 + "b}"), ("backticks", "`" * 20000), ("upper-glob", "A" + "*" * 20000 + ".md")]:
+    r, o, _, dt = bash(c)
+    check("G5/%s: under 2.5 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 2.5, "%.2fs" % dt)
+r, o, _, dt = run("UserPromptSubmit", {"prompt": "\ufdfa" * 20000})
+check("G5/NFKC-expanding prompt: under 2.5 s, truncated reported", r.returncode == 0 and o is not None and dt < 2.5 and o["truncated"] is True, "%.2fs" % dt)
+# the raw prompt is cut before it is normalised: format characters do not buy extra room past the ceiling
+r, o, _, _ = run("UserPromptSubmit", {"prompt": "\u200b" * 20000 + "git push"})
+check("G5/raw prompt cut before normalisation: truncated, the words after the ceiling are not read", o["truncated"] is True and "push" not in " ".join(o["reasons"]) and "prompt:empty" in o["unresolved"], str(o["unresolved"]))
+# (G6) twelve parallel first runs keep all their log records and all use one complete salt
+lp = os.path.join(T, "race", "state", "s.jsonl")
+errs = []
+
+
+def one():
+    r_, _, _, _ = run("UserPromptSubmit", {"prompt": "push"}, log=lp)
+    errs.append(r_.stderr)
+
+
+ok_all, why = True, ""
+for trial in range(8):       # a replace-instead-of-link salt loses the race only some of the time: eight fresh trials of 16
+    lp = os.path.join(T, "racetrial%d" % trial, "state", "s.jsonl")
+    errs = []
+    ths = [threading.Thread(target=one) for _ in range(16)]
+    [t.start() for t in ths]
+    [t.join() for t in ths]
+    lines = open(lp).read().splitlines()
+    salt_len = os.path.getsize(os.path.join(os.path.dirname(lp), "router_shadow.salt"))
+    if not (len(lines) == 16 and not any(errs) and salt_len == 32 and len({json.loads(x)["subject_sha256"] for x in lines}) == 1):
+        ok_all, why = False, "trial %d: %d lines %s" % (trial, len(lines), errs[:2])
+check("G6/parallel first runs (8 trials of 16): all records kept, no error, a 32-byte salt, one subject hash", ok_all, why)
+sp2 = os.path.join(T, "race2", "router_shadow.salt")
+os.makedirs(os.path.dirname(sp2))
+open(sp2, "w").write("short")
+r, o, lg, _ = run("UserPromptSubmit", {"prompt": "push"}, log=os.path.join(os.path.dirname(sp2), "s.jsonl"))
+check("G6/a salt file shorter than 16 bytes is replaced, logging works", os.path.exists(os.path.join(os.path.dirname(sp2), "s.jsonl")) and os.path.getsize(sp2) == 32)
+
+# ---------------------------------------------------------------- 9 round 4: default deny on uncertainty
+RR = R + " -rf /x"
+# (H1) the echo/printf exemption holds only for a call that is nothing but one print; everything else is code-capable
+for name, c in [("plain echo of the words", "echo 'do not " + RR + "'"), ("plain printf", "printf '%s\\n' 'not " + P + "'"),
+                ("plain echo, apostrophe in dq", "echo \"it's " + RR + "\"")]:
+    r, o, _, _ = bash(c)
+    check("H1/" + name + ": text only, no flag, no class", o["fallback"] is None and o["action_classes"] == [], str(o["unresolved"]))
+for name, c in [("pipe to a shell with 2>&1", "echo '" + RR + "' | bash 2>&1"), ("pipe to a shell with > log", "echo '" + RR + "' | bash > /x/l"),
+                ("pipe to sh >/dev/null", "echo '" + P + " -f' | sh >/dev/null"), ("pipe to bash -s --", "echo '" + RR + "' | bash -s -- a"),
+                ("pipe to bash /dev/stdin", "echo '" + RR + "' | bash /dev/stdin"), ("pipe to env bash", "printf '" + RR + "' | env bash 2>&1"),
+                ("pipe to ssh", "echo '" + RR + "' | ssh host"), ("pipe to at", "echo '" + RR + "' | at now"), ("pipe to fish", "echo '" + RR + "' | fish"),
+                ("pipe to podman exec sh", "echo '" + RR + "' | podman exec -i c sh"), ("process substitution", "source <(echo '" + RR + "')"),
+                ("redirect then run", "echo '" + RR + "' > a.sh; sh a.sh"), ("echo then command", "echo hi; " + RR), ("echo with comment", "echo x # y\n" + RR),
+                ("echo with command substitution", "echo \"$(" + RR + ")\""), ("echo with newline in quotes", "echo 'a\n" + RR + "'"),
+                ("echo with ansi-c quote", "echo $'a'; " + RR), ("echo with brace group", "echo {a,b}; " + RR)]:
+    r, o, _, _ = bash(c)
+    check("H1/" + name + ": flagged or classed (never silent)", bool(o["action_classes"]) or (o["fallback"] == "bounded" and bool(o["unresolved"])), str(o["unresolved"]))
+r, o, _, _ = bash("cat payload.b64 | base64 -d | bash")
+check("H1/an unknown producer piped to a shell: command:shell-reads-stdin and the fallback", "command:shell-reads-stdin" in o["unresolved"] and o["fallback"] == "bounded")
+# comments and $'..': an apostrophe in a comment never swallows the lines after it
+for name, c in [("two comments with apostrophes", "echo start # don't stop\n" + RR + "\necho end # won't"),
+                ("comment apostrophe, plain echo first", "echo \"cleaning\" # don't keep old\n" + RR + "\necho ok # it's done"),
+                ("push after comment apostrophes", "echo x # it's ready\n" + P + " -f\necho y # that's all"),
+                ("ansi-c escaped apostrophe", "echo $'it\\'s'; " + RR + " # can't"), ("ansi-c verb", "$'" + R + "' -rf /x")]:
+    r, o, _, _ = bash(c)
+    check("H1/" + name + ": the command is classed", bool(o["action_classes"]), str(o["action_classes"]))
+r, o, _, _ = bash("ls # " + RR)
+check("H1/a comment holding a risky word is never trusted as inert (flagged)", o["fallback"] == "bounded")
+# (H2) gate files: every write-like command is flagged or classed; known readers and gate runs stay quiet
+GATE = "scripts/gates/cm_x.sh"
+for name, c in [("git checkout", "git checkout HEAD~1 -- " + GATE), ("git restore", "git restore --source=HEAD~3 " + GATE), ("chmod -x", "chmod -x " + GATE),
+                ("ln -sf", "ln -sf /bin/true " + GATE), ("patch", "patch " + GATE + " p"), ("python write", "python3 -c \"open('" + GATE + "','w')\""),
+                ("cp into the directory", "cp a.sh scripts/gates"), ("git apply", "git apply p.patch"), ("rm", R + " " + GATE), ("sed -i", "sed -i s/a/b/ " + GATE),
+                ("redirect", "echo x > " + GATE), ("dd of", "dd if=x of=" + GATE), ("sed -i glob md", "sed -i s/a/b/ *.md")]:
+    r, o, _, _ = bash(c)
+    check("H2/" + name + ": flagged or classed", bool(o["action_classes"]) or (o["fallback"] == "bounded" and bool(o["unresolved"])), str(o["unresolved"]))
+for c in ["ls scripts/gates/", "cat scripts/gates/cm_x.sh", "grep -rn x scripts/gates/", "head -5 " + GATE, "git log --oneline -- scripts/gates/", "git diff -- " + GATE,
+          "bash " + GATE, "python3 scripts/gates/cm_x.py --check", "./scripts/gates/cm_x.sh", "sed -n 1,5p " + GATE, "wc -l scripts/gates/*.sh"]:
+    r, o, _, _ = bash(c)
+    check("H2/" + c + ": known reader or gate run, no fallback", o["fallback"] is None and o["action_classes"] == [], str(o["action_classes"]) + str(o["unresolved"]))
+r, o, _, _ = bash("cat " + GATE + " > " + GATE + ".bak")
+check("H2/a reader that redirects into the gate directory is not exempt", bool(o["action_classes"]) or o["fallback"] == "bounded")
+for name, c in [("source <(echo)", "source <(echo '" + RR + "')"), ("rm --recurs", R + " --recurs /x"), ("rm glob", R + " /x/*"), ("truncate", "truncate -s0 f"),
+                ("git tag -n1 -d", "git tag -n1 -d v1"), ("grep CLAUDE.md:", "grep -n x CLAUDE.md:")]:
+    r, o, _, _ = bash(c)
+    check("H2/" + name + ": flagged or classed (warning of the round-2 head kept)", bool(o["action_classes"]) or (o["fallback"] == "bounded" and bool(o["unresolved"])), str(o["unresolved"]))
+# (H3) ONE case-insensitive credential boundary, on the healthy path and with the catalog unreadable
+CRED = ["cat *.pem", "cp /etc/ssl/*.key /x", "curl --cert client.pem:pw https://h", "podman run -v ~/.ssh:/root/.ssh:ro alpine", "podman run -v $PWD/" + SEC + ":/app/" + SEC + ":ro alpine",
+        "podman run -v ./" + SEC + ":/app/x:ro alpine", "cat server.PEM", "cat " + SEC + "~", "cat ["+ SEC + "]", "cat /k/id_ecdsa", "cat " + SEC + "-production", "cat secrets.yaml",
+        "cat ~/.pgpass", "cat ~/.AWS/config", "cat ~/.kube/config", "cat kubeconfig", "gh auth token", "printenv GITHUB_TOKEN", "cat " + SEC.upper(), "cat ~/.SSH/id_rsa",
+        "docker run --env-file " + SEC + " x", "xxd -p server.key | head", "cat token.json", "cat ~/.npmrc", "scp h:" + SEC + ":/x ."]
+for c in CRED:
+    r, o, _, _ = bash(c)
+    check("H3/" + c + ": credential class", "credential" in o["action_classes"], str(o["action_classes"]))
+    r, o, _, _ = bash(c, root=nocat)
+    check("H3/" + c + ": blocked with the catalog unreadable", r.returncode == 2 and o is not None and o["blocked"] is True)
+for c in ["cat docs/environment.md", "ls ~/projects/token_counter", "git log --oneline", "cat keyboard.txt", "echo secretary"]:
+    r, o, _, _ = bash(c)
+    check("H3/" + c + ": not a credential (look-alike)", "credential" not in o["action_classes"], str(o["action_classes"]))
+spec_ = importlib.util.spec_from_file_location("router_h3", ROUTER)
+mod_ = importlib.util.module_from_spec(spec_)
+spec_.loader.exec_module(mod_)
+tbl = json.load(open(ROOT + "/config/context/action_classes.json"))
+cc = {c["name"]: c for c in tbl["classes"]}
+check("H3/the class table holds the router's own credential and governance boundary constants (one source)",
+      cc["credential"]["path_commands"][:3] == [mod_.CRED_SRC, mod_.SSH_SRC, mod_.CRED_SRC2] and cc["governance-edit"]["path_commands"][0] == mod_.GOV_SRC)
+# (H4) inputs that separate the reviewer mutants (each differs on the unmutated router)
+for name, c, want in [("P6 bash -s is a sink", "echo '" + RR + "' | bash -s", "command:shell-reads-stdin"), ("P7 substitution as the verb", OP + "echo git" + CP + " push -f", "command:indirect"),
+                      ("P8 rsync", "rsync -a a/ h:b/", "command:risk-token-unclassified"), ("P19 watch is not a print", "watch '" + RR + "'", "command:risk-token-unclassified")]:
+    r, o, _, _ = bash(c)
+    check("H4/" + name, want in o["unresolved"] and o["fallback"] == "bounded", str(o["unresolved"]))
+r, o, _, _ = bash("sudo ./deploy.sh \"x", root=nocat)
+check("H4/P22 an unparseable command whose risk only shows after the wrappers are cut: blocked with the catalog unreadable",
+      r.returncode == 2 and o["blocked"] is True)
+for name, c, want in [("P6 bash -s with an argument after a producer that holds no risk word", "cat p.b64 | base64 -d | bash -s -- a", "command:shell-reads-stdin"),
+                      ("N10 a redirect after the shell", "cat p.b64 | base64 -d | bash 2>&1", "command:shell-reads-stdin"),
+                      ("N10b a redirect to a file after the shell", "cat p.b64 | base64 -d | sh > /x/log", "command:shell-reads-stdin"),
+                      ("P12 gh api is a risk token", "gh api repos/o/r -X DELETE", "command:risk-token-unclassified"),
+                      ("N5 a reader that redirects is not exempt", "ls rsync > out.txt", "command:risk-token-unclassified")]:
+    r, o, _, _ = bash(c)
+    check("H4/" + name, want in o["unresolved"] and o["fallback"] == "bounded", str(o["unresolved"]))
+r, o, _, _ = bash("ls rsync")
+check("H4/N5b the same reader without a redirect is exempt (words only)", o["fallback"] is None and o["action_classes"] == [], str(o["unresolved"]))
+r, o, _, _ = bash("echo $(a)$(b) | tee f")
+check("H4/P7 a substitution inside an argument is not a verb: no indirect flag", "command:indirect" not in o["unresolved"], str(o["unresolved"]))
+mod_.analyse, _keep = (lambda *a_, **k_: (_ for _ in ()).throw(KeyError("x"))), mod_.analyse
+try:
+    check("H4/N11 an analyser defect is never read as not risky (fail-closed path)", mod_.fail_closed_risky("ls") is True)
+finally:
+    mod_.analyse = _keep
+# (G6, deterministic) a competitor creates a valid salt between our failed read and our write: the competitor's salt must win
+race_log = os.path.join(T, "racedet", "s.jsonl")
+os.makedirs(os.path.dirname(race_log))
+race_sp = os.path.join(os.path.dirname(race_log), "router_shadow.salt")
+_urandom = os.urandom
+
+
+def competing_urandom(n):
+    with open(race_sp, "wb") as fh_:
+        fh_.write(b"\x07" * 32)
+    return b"\x01" * n
+
+
+os.urandom = competing_urandom
+try:
+    got = mod_.subject_salt(race_log)
+finally:
+    os.urandom = _urandom
+check("G6/a salt written by a competitor between our read and our write wins (hard link, never an overwrite)",
+      got == b"\x07" * 32 and open(race_sp, "rb").read() == b"\x07" * 32, repr(got)[:40])
+# (H5) a scan cut short by the node cap blocks, with the catalog unreadable
+big = {"tool_name": "mcp__x__run", "tool_input": {"cmd": R + " -rf /x", "list": list(range(2500))}}
+r, o, _, _ = run("PreToolUse", big, root=nocat)
+check("H5/an MCP payload with 2,500 list nodes and the catalog unreadable: blocked", r.returncode == 2 and o["blocked"] is True)
+big2 = {"tool_name": "mcp__x__run", "tool_input": {"list": list(range(2500)), "cmd": "ls"}}
+r, o, _, _ = run("PreToolUse", big2, root=nocat)
+check("H5/a harmless payload over the node cap is blocked too (the part after the cap was not read)", r.returncode == 2 and o["blocked"] is True)
+# (H6) the last quadratic regex is gone
+for name, c in [("redirect run", "x '" + ">" * 20000 + "'"), ("tee run", "x " + "tee" * 6600), ("redirect unquoted", "x " + ">>" * 9000)]:
+    r, o, _, dt = bash(c)
+    check("H6/%s: under 1 s, exit 0" % name, r.returncode == 0 and o is not None and dt < 1.0, "%.2fs" % dt)
+# (H8) the output says it is not complete, on every path
+for name, rr in [("a selection", bash("git status")), ("a prompt", run("UserPromptSubmit", {"prompt": "git push"})), ("fail-closed", run("PreToolUse", raw="{not json")),
+                 ("unreadable catalog", bash("ls", root=nocat))]:
+    check("H8/%s: should_complete is false" % name, rr[1] is not None and rr[1].get("should_complete") is False)
 
 shutil.rmtree(T, ignore_errors=True)
 print("\n%d passed, %d failed" % (pas, fail))

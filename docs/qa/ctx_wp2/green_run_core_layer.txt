@@ -1,0 +1,46 @@
+  PASS  C0 progressive/core.md exists
+  PASS  C0b committed layers (core included) pass --check (got 0)
+  PASS  C0c config/context/core_anchors.json exists
+  PASS  C1 --write reproduces the committed core.md byte for byte
+  PASS  C2 three runs, one core hash (5d2ef60705f2c9613c3f2de736158e7fd1ffd236fd072761123d51a1a3129e74)
+  PASS  C3 every core rule: id present, text verbatim canon
+  PASS  C4 core_anchors.json names the twelve required rules
+  PASS  C5 core has no date, host path, credential path or volatile token
+  PASS  C6 core states the router status check and points to L1, L2 and L3
+  PASS  C7 L0 is 5913 B (limit 6144)
+  PASS  C7b core form is 10960 B (limit 12288)
+  PASS  C7c layer_limits.json records the L0 size and the core-form limit
+  PASS  C8 a layer stale versus canon fails --check (got 1)
+  PASS  C9 hand-edited core.md fails --check (got 1)
+  PASS  C9b missing core.md fails --check (got 1)
+  PASS  C10 an anchor canon does not have fails the build (got 1)
+  PASS  C10b a duplicate core anchor fails the build (got 1)
+  PASS  C10c an empty status check fails the build (got 1)
+  PASS  C10d missing core_anchors.json is BLIND (2), never a pass (got 2)
+  PASS  C11 a date in core data fails the build (got 1)
+  PASS  C11b refused at the data, naming the key
+  PASS  C12 an L0 over 6144 B fails the build (got 1)
+  PASS  C12b refused by the L0 budget check
+  PASS  C13 canon unreadable -> exit 2 (got 2)
+  PASS  C14 a non-verbatim core span fails the build (got 1)
+  PASS  C14b the message says verbatim
+  PASS  C15 a stale reviewed_sha fails the build (got 1)
+  PASS  C15b the message names the stale review
+
+  PASS  C16 every core rule holds its required phrases (oracle: core_required.json) (got 0)
+  PASS  C17 line 1 of the status check names ACTIVE and MONOLITH (got 0)
+  PASS  C18.1 refused in the data: Checked 25 December 2026.
+  PASS  C18.2 refused in the data: Checked 2026/12/25.
+  PASS  C18.3 refused in the data: See ~/scripts.
+  PASS  C18.4 refused in the data: See /opt/tool.
+  PASS  C18.5 refused in the data: See /srv/data.
+  PASS  C18.6 refused in the data: Checked Dec 25, 2026.
+  PASS  C18.7 refused in the data: Checked December 2026.
+  PASS  C18.8 refused in the data: Checked 25/12/2026.
+  PASS  C18.9 refused in the data: Checked 20261225.
+  PASS  C19 invalid core_anchors.json -> exit 2 (got 2)
+  PASS  C19b invalid core_anchors.json with --write -> exit 2 (got 2)
+  PASS  C20 a rendered date or path fails the build (got 1)
+  PASS  C20b refused by the scan of the generated core
+
+43 passed, 0 failed
