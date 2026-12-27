@@ -445,10 +445,87 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
-id="context-efficiency-wp12-follow-ups-round-3-fence-reader-fixed-as-a-class-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed">Context
-efficiency WP12 follow-ups, round 3: fence reader fixed as a class (not
-a release; Roadmap-Item CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL,
-independent review owed)</h4>
+id="context-efficiency-wp12-follow-ups-round-4-block-quote-inside-a-list-item-refused-manifest-rows-mutants-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed">Context
+efficiency WP12 follow-ups, round 4: block quote inside a list item
+refused, manifest rows, mutants (not a release; Roadmap-Item
+CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL, independent review owed)</h4>
+<ul>
+<li><strong>R3-1 (blocking), fence reader
+(<code>scripts/context/consumer_mode.sh</code>,
+<code>AWK_NORM</code>).</strong> Round 3 said a quote inside a list item
+was refused; it was accepted, and a quote whose last line is not
+paragraph text (indented code, a heading, a break, a nested item, HTML,
+a setext underline) let the reader keep the item open where CommonMark
+closes it, so an import in a fence after such a quote counted although
+it is code. The reader now refuses from the first block quote line
+inside a list item (<code>d &gt; 0</code>), and from any fence opened
+inside a quote. At the top level a quote is still read with
+<code>qpara</code>. This is a refusal, not a model of the case: the
+reader still does not model every container shape, it refuses those it
+cannot judge. The two shapes that had required acceptance
+(<code>R2-1 quote item lazy then fence</code>,
+<code>item quote lazy list-fence</code>) are now in
+<code>SAFE_REFUSALS</code>. Also refused after the reviewer's fresh
+shapes (each found by the 102-shape probe, 6 false ok remained after the
+quote fix): a link reference definition inside a list item or a quote,
+or one with no destination or an unclosed title on its line
+(<code>[label]:</code>; a complete one at the top level stays plain
+text), so a destination or a multi-line title can no longer carry the
+import, a lone CR inside a line (a line ending for CommonMark, not for
+awk), and a vertical tab or form feed after an HTML tag name (a boundary
+for markdown-it).</li>
+<li><strong>Measured (this session, a sample and not a proof):</strong>
+against markdown-it, 0 false ok on the reviewer's 102 fresh shapes (gawk
+and mawk; 8 false refusals), on the 57 + 36 shapes of the earlier
+probes, and on 24000 fresh fuzz documents (seeds 9101, 9102, 9201, 9202;
+6000 documents each, gawk and mawk; up to 8 lines; 1223 to 1430 false
+refusals per run, all on the safe side). A 17-shape group the reviewer
+reported (<code>- &gt; - # h</code>, <code>- &gt; 1. # h</code>,
+<code>- &gt; - ***</code>, <code>- &gt;     code</code>,
+<code>- &gt; a</code> then <code>  &gt; ===</code>, and the others) is
+pinned. The claim stops there; a document shape outside those
+vocabularies is not covered. Reading is still not equal to CommonMark:
+the reader refuses where unsure.</li>
+<li><strong>R3-2:</strong> manifest row for
+<code>tests/context/fixtures/consumer_fence_fuzz.py</code> and for the
+new shapes data. <strong>R3-7:</strong> the carrier-class rows of the
+files this PR owns (<code>consumer_fence_fuzz.py</code>,
+<code>consumer_shapes.py</code>, and the line numbers of
+<code>consumer_mode.sh</code> and
+<code>consumer_mutants_rows.py</code>). Six other defects the gate
+reports name files this PR does not touch and are left to their
+owners.</li>
+<li><strong>R3-4 to R3-6, mutants:</strong> n3, n4, n8, n9, n10 and the
+15 reviewer mutants adopted (two shapes added for n8 and for the
+vertical tab / form feed / link definition / lone CR behaviour); a2 and
+a3 rewritten so they fail for the right reason (they had set the
+interpreter to the path); v12 and v15 killed by new shapes (v15 created
+a false ok); v8 and v10 are equivalent (0 differences in 7000 random
+documents, two seeds) and have no row. <strong>Late finding of the full
+run:</strong> the new quote-in-item rule refuses the shapes that killed
+six round-3 rows (<code>w3</code>, <code>w4</code>, <code>w15</code>,
+<code>w22</code>, <code>w23</code>, <code>w25</code>); their mutants now
+only refuse LESS and every extra acceptance was correct (0 false ok in
+12000+ random documents, two seeds), so those rows are retired with a
+comment in the rows file, not claimed killed. <code>w5</code>,
+<code>w24</code>, <code>w27</code>, <code>w26</code>, <code>w18</code>,
+<code>w20</code>, <code>w30</code> and <code>n14b</code> were killed
+with new shapes or a corrected row (the NUL case now puts the NUL last;
+the tie case puts a letter before the path).</li>
+<li><strong>Wording corrected (R3-3, R3-8):</strong> the round-3 title
+said "fixed as a class"; it was not. No wrapper (<code>nice</code>,
+<code>env</code>, <code>nohup</code>, <code>ionice</code>,
+<code>time</code>) is accepted by the closed hook list; the pull request
+body said otherwise and is corrected.</li>
+<li><strong>Not done, not claimed:</strong> no live agent session; no
+proof of CommonMark equivalence; independent review owed.</li>
+</ul>
+<h4
+id="context-efficiency-wp12-follow-ups-round-3-fence-reader-hardened-not-a-release-roadmap-item-con-pending-ctxopt-wp12-fu-provisional-independent-review-owed-round-4-below-corrects-what-this-entry-claimed">Context
+efficiency WP12 follow-ups, round 3: fence reader hardened (not a
+release; Roadmap-Item CON-PENDING-CTXOPT-WP12-FU; PROVISIONAL,
+independent review owed; round 4 below corrects what this entry
+claimed)</h4>
 <ul>
 <li><strong>R2-1 (blocking) and R2-6, fence reader
 (<code>scripts/context/consumer_mode.sh</code>,
