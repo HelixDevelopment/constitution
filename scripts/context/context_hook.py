@@ -425,8 +425,10 @@ def agent_brief(ctx, tin, window, mode):
         return 0, "", ""
     new = dict(tin)
     new["prompt"] = prompt + "\n\n" + block
-    return 0, json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow",
-                                                  "updatedInput": new}}, ensure_ascii=True, sort_keys=True) + "\n", ""
+    # No permissionDecision: an "allow" would skip the user's permission prompt and any other deny rule for the Agent call.
+    # Without it the normal permission flow and the deny hooks still decide; this hook only rewrites the prompt.
+    return 0, json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": new}},
+                         ensure_ascii=True, sort_keys=True) + "\n", ""
 
 
 def brief_block(ctx, d, out):
@@ -581,7 +583,8 @@ def degraded(ev, raw, ctx, why):
     r = ctx.router if ctx is not None else None
     try:
         if r is not None:
-            risky = any(r.BUILTIN_HIGH_RISK.search(t[:r.RISK_SCAN_CHARS]) for t in r.risk_texts(raw))
+            texts, cut = r.risk_texts(raw)                           # (strings, too-large flag): the router's own fail-closed screen
+            risky = bool(cut) or any(r.fail_closed_risky(t) for t in texts)
         else:
             risky = bool(FALLBACK_RISK.search(raw[:FALLBACK_SCAN]))
     except Exception:

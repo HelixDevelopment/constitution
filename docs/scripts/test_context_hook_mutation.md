@@ -19,7 +19,7 @@
 - [Last verified](#last-verified)
 
 ## Overview
-Paired §1.1 mutants of the hook, the ledger library, the wrapper and the tables (26 of them). Each is a one-edit copy of the tree; the behaviour suite must fail on it. A SURVIVED or BROKEN line is a gap in the suite.
+Paired §1.1 mutants of the hook, the ledger library, the wrapper and the tables (29 of them). Each is a one-edit copy of the tree; the behaviour suite must fail on it. A SURVIVED or BROKEN line is a gap in the suite.
 
 ## Prerequisites
 `python3` (standard library only) and `bash`.

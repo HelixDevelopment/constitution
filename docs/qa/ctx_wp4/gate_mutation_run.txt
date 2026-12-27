@@ -17,3 +17,4 @@ KILLED   positive-needle-dropped
 KILLED   negative-needle-dropped
 
 11 passed/killed, 0 failed
+rc=0

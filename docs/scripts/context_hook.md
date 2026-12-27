@@ -45,3 +45,5 @@ Handlers per event (SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Sub
 
 ## Last verified
 2026-12-26: see `docs/qa/ctx_wp4/README.md` for the captured runs. PROVISIONAL: stacked on the router of PR 147; independent review owed. No live Claude Code session has run this hook.
+
+**Router silence is not safety (review of PR 147 round 4, PR 152).** The router is advisory: an action class `none` with a null `fallback` only means the router found nothing, and `should_complete` is always false (`should` is a ranked suggestion, never the full set). The hook therefore never reads silence as "allowed" or "no rule applies": it emits no `permissionDecision` of any kind on any event (the Agent-brief rewrite returns `updatedInput` only, so the permission prompt and every other deny rule still decide), it never skips a check because the router was silent, and blocking comes only from `blocked`, a blocking class row, or the degraded path (which uses the router's own `fail_closed_risky` screen). The existing deny hooks stay the enforcing layer; this hook adds cards and a block for the classes the router does name. Test `router_silence_never_becomes_allow_or_skip`.

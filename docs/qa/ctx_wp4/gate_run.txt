@@ -1,3 +1,4 @@
 context_hook --check-data: 7 classes, 5 agent types, ok
-behaviour suite: 45 passed, 0 failed x 3 run(s)
+behaviour suite: 47 passed, 0 failed x 3 run(s)
 VERDICT	PASS
+rc=0

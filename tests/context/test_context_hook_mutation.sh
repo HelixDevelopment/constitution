@@ -68,4 +68,7 @@ mut unreadable-rule-file-tolerated "$HK" '                if sha_of(i) is None:'
 mut stdin-cap-not-enforced "$HK" '    if len(data) > cap:
         if a.event == "PreToolUse":' '    if False:
         if a.event == "PreToolUse":'
+mut brief-emits-allow "$HK" '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": new}}' '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow", "updatedInput": new}}'
+mut degraded-screen-off "$HK" '            risky = bool(cut) or any(r.fail_closed_risky(t) for t in texts)' '            risky = False'
+mut degraded-ignores-oversize "$HK" '            risky = bool(cut) or any(r.fail_closed_risky(t) for t in texts)' '            risky = any(r.fail_closed_risky(t) for t in texts)'
 printf '\n%s killed, %s survived\n' "$killed" "$survived"; [ "$survived" -eq 0 ]

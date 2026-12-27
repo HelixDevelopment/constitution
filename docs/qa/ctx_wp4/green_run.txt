@@ -17,7 +17,9 @@ ok   parallel_children_and_sessions_keep_separate_ledgers
 ok   subagent_start_without_prompt_gives_status_and_l0_for_bare_types
 ok   l0_at_subagent_start_is_not_charged_to_the_context_budget
 ok   agent_tool_brief_adds_cards_and_keeps_every_field
+ok   router_silence_never_becomes_allow_or_skip
 ok   unreadable_catalog_blocks_delete_and_allows_status
+ok   degraded_path_blocks_an_input_too_large_to_scan
 ok   unreadable_or_edited_ledger_blocks_a_risky_class_only
 ok   truncated_ledger_chain_is_detected
 ok   unknown_class_in_the_table_blocks
@@ -43,4 +45,5 @@ ok   context_brief_prints_the_card_block
 ok   report_lists_missing_anchors_per_agent_key
 ok   wrapper_exit_codes_and_python_outage
 ok   settings_fragment_is_valid_and_registers_nothing
-45 passed, 0 failed
+47 passed, 0 failed
+rc=0
