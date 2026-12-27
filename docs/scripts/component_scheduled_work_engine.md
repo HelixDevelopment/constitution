@@ -41,10 +41,14 @@ when a reminder fires, re-verify items that are blocked, uncertain or overdue be
 go build -o bin/scheduled-work ./cmd/scheduled-work
 SWQ_ADDR=127.0.0.1:8787 ./bin/scheduled-work serve
 ./bin/scheduled-work mcp-stdio
+./bin/scheduled-work version     # also -v / --version; `acp-stdio` is the third stdio mode
 ```
 
-Configuration is by environment: `SWQ_ADDR`, `SWQ_DB`, `SWQ_TLS_CERT` / `SWQ_TLS_KEY`, `SWQ_BROTLI`, `SWQ_H3`
-(defaults in the README). Statuses are `scheduled`, `in-progress`, `blocked`, `uncertain`, `done`, `cancelled`,
+Configuration is by environment: `SWQ_ADDR`, `SWQ_DB`, `SWQ_TLS_CERT` / `SWQ_TLS_KEY`, `SWQ_BROTLI`, `SWQ_H3`,
+`SWQ_MAX_BODY_BYTES` (request body cap, default 1 MiB, larger gives 413) and `SWQ_AUTH_TOKEN` (optional
+bearer token required on every REST and `/mcp` request, `/healthz` stays open; a non-loopback bind should set
+it). The last two are documented in `cmd/scheduled-work/main.go`, not in the README; the other defaults are in
+the README. Statuses are `scheduled`, `in-progress`, `blocked`, `uncertain`, `done`, `cancelled`,
 plus `overdue`, which is derived on read and never stored. The REST routes are under `/api/v1/items` and
 `/healthz`; the MCP tool list is in the README and in `skills/scheduled-work-queue/SKILL.md`.
 

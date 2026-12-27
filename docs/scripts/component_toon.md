@@ -36,9 +36,9 @@ repository's own payloads.
 ## Usage
 
 ```bash
-scripts/toon/toon_payload.py encode --in payload.json [--delimiter comma|tab|pipe] [--format auto|toon|json]
+scripts/toon/toon_payload.py encode --in payload.json [--out FILE] [--delimiter comma|tab|pipe] [--format auto|toon|json]
 scripts/toon/toon_payload.py decode --in payload.toon [--out out.json]
-scripts/toon/toon_payload.py check --in payload.json
+scripts/toon/toon_payload.py check --in payload.json [--delimiter comma|tab|pipe]
 scripts/toon/toon_payload.py selftest
 scripts/toon/measure_toon_savings.py [--corpus FILE] [--repo ROOT] [--tokenizer cl100k_base|o200k_base] \
     [--json-out FILE] [--iterations N] [--quiet]
@@ -50,8 +50,8 @@ code; `encode_for_prompt(obj)` falls back to compact JSON and records the reason
 
 ## Inputs and outputs
 
-- `toon_payload.py`: any value in the JSON data model with string keys. It is deterministic and has no side
-  effects beyond process memory. Exit 0 PASS, 1 FAIL, 2 usage error or unsupported input.
+- `toon_payload.py`: any value in the JSON data model with string keys. The library is deterministic and has no side
+  effects beyond process memory; the CLI writes a file only when `--out` names one (default stdout). Exit 0 PASS, 1 FAIL, 2 usage error or unsupported input.
 - `measure_toon_savings.py`: the corpus and the files it names. Output is a Markdown table plus a verdict line,
   and `--json-out` writes the same figures. Exit 0 all payloads measured and round-tripped, 1 a payload failed to
   load or round-trip, 2 environment error. It needs `tiktoken`.

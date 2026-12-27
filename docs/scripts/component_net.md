@@ -40,6 +40,11 @@ python3 scripts/net/h3_probe.py HOST[:PORT] [PATH] [--runs N] [--timeout S] [--j
 . scripts/net/lib_encoding.sh; helix_accept_encoding; helix_h3_flags; helix_fetch <url> [curl args...]
 ```
 
+Other environment variables of `capability_matrix.sh`: `TIMEOUT_S` (per-request seconds, default 20),
+`HELIX_CURL` (curl binary), `H3_PYTHONPATH` (a PYTHONPATH holding `aioquic` for the QUIC probe) and
+`H3_PROBE_ALL=1` (probe HTTP/3 even when `alt-svc` does not advertise it). Quote a `url|path` argument in a
+shell, since `|` is a pipe.
+
 `lib_encoding.sh` also exposes `helix_curl_features`, `helix_curl_has`, `helix_h3_available` and
 `helix_fetch_report`. `HELIX_ENC_DISABLE` suppresses codings; `HELIX_H3_MODE` is `auto`, `off` or `force`.
 
@@ -47,8 +52,9 @@ python3 scripts/net/h3_probe.py HOST[:PORT] [PATH] [--runs N] [--timeout S] [--j
 
 - The matrix prints a human table plus one `MATRIX|...` line per endpoint and can write raw transcripts to
   `$EVIDENCE_DIR`. It exits 0 when a matrix was produced even if cells are negative, 2 on a usage or setup
-  error. Requests are unauthenticated GETs; header names matching its redaction pattern are masked before
-  anything is written.
+  error. Requests are unauthenticated GETs; response header lines matching its redaction pattern
+  (`set-cookie`, `authorization`, `x-auth-token`, `x-api-key`, `proxy-authorization`, `cookie`) are removed,
+  not masked, before anything is written.
 - `h3_probe.py` exits 0 h3 usable, 1 unusable, 2 usage error, 3 UNMEASURED when `aioquic` is absent.
 - `py_encoding.decode_body` raises `CodingError` on any decode failure, so a corrupt compressed body is never
   mistaken for malformed JSON.

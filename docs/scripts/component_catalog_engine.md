@@ -47,11 +47,17 @@ python3 scripts/catalog-engine/validators/validate_catalog.py     # exit 0 = GRE
 
 ## Inputs and outputs
 
-- Inputs: `--roots` (a list of `{root, type, glob}` specs, JSON or a flat YAML list), `--taxonomy`,
-  `--git-repo`, `--out`; `--title` is optional.
-- Outputs under `--out`: `catalog.json`, `Catalog.md`, `index.html`, and `Catalog.html` / `.pdf` siblings when
-  the shared exporter is present. It writes only under `--out`. `pandoc` and `weasyprint` are optional; the
-  script header says an absent tool is an honest skip.
+- Inputs: `--roots` (a list of root specs, JSON or a flat YAML list; see below), `--taxonomy`, `--git-repo`,
+  `--out`; `--title` (default `tests`) and `--check-only` are optional. `--print-fingerprint` prints only the
+  corpus fingerprint (sorted source paths, sha256) and exits.
+- Root specs: `lib/scan.py` dispatches on the spec's `parser` key (default `shell`; the other values are
+  `gate`, `mutation` and `helixqa`). `gate` and `mutation` specs name one source with `file:`; the glob parsers
+  (`shell`, `helixqa`) take `root:`, an optional `glob:` (default `test_*.sh`) and an optional `maxdepth:`.
+  `type:` (default `on_device`) is a label copied onto the records, not a dispatch key.
+- Outputs under `--out`: `catalog.json`, `Catalog.md`, `index.html`, and nothing else:
+  `generate_catalog.py` never calls an exporter. `Catalog.html` / `.pdf` come from the separate shared
+  `sync_all_markdown_exports.sh` run on `Catalog.md`, and only while the formats-export switch is ON (default
+  OFF); the summary says so in `note_pdf_docx`. It writes only under `--out`.
 
 ## Tests
 
@@ -64,11 +70,10 @@ is judged bluff-proof (§11.4.107(10)).
 
 - Records and clusters are derived from file structure and a keyword taxonomy; a record the taxonomy does not
   match is `uncategorised`, which is a statement of no match, not a quality verdict.
-- `UNCONFIRMED:` the exact set of root `type` values the generator dispatches on; read `lib/scan.py` for the
-  current set before writing a roots file.
 - The example taxonomy and roots files are ATMOSphere-specific samples (the HelixQA parser targets those
   project-owned banks); another project supplies its own.
 
 ## Related guides
 
-- [Script guides index](README.md); design notes cited by the script header live under `docs/research/test_catalog/`.
+- [Script guides index](README.md); the script header cites design notes under
+  `docs/research/test_catalog/`; that directory does not exist in this tree.

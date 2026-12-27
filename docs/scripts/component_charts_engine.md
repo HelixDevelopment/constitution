@@ -46,24 +46,31 @@ python3 scripts/charts-engine/validators/validate_charts.py --db <real_db> [--wo
 ## Inputs and outputs
 
 - Input: a `workable_items.db` that follows the documented schema.
-- Output under `<out>/<context>/`: chart PNG and SVG files, `landing.md` with `landing.html` and
-  `landing.pdf` when `pandoc` and `weasyprint` exist, and `manifest.json` citing the real row counts each chart
-  drew from. The script writes only under that directory.
+- Output under `<out>/<context>/`: chart PNG and SVG files, `landing.md`, and `manifest.json` citing the real
+  row counts each chart drew from. `landing.html` and `landing.pdf` are written only when the constitution's
+  formats-export switch is ON (default OFF, `config/formats_export.conf`; `lib/export.py` checks it first and
+  records a skip naming the switch) and `pandoc` (HTML) and `weasyprint` (PDF, which needs the HTML step) exist.
+  The script writes only under that directory.
 
 ## Tests
 
 `validate_charts.py` is the in-tree check: a golden-good run against a real database must produce non-empty
 PNGs of the expected pixel dimensions, and a run against an empty or corrupt database must fail, never silently
-emit a chart. It uses Pillow for the exact pixel check when available and parses the PNG header otherwise.
-`UNCONFIRMED:` whether the full-suite manifest runs it; it has no entry under `scripts/charts-engine/` in
-`config/full_suite_manifest.tsv` as read for this guide.
+emit a chart. The check always parses the PNG IHDR chunk with `struct`; the header comment of `validate_charts.py`
+mentions Pillow, but the file imports no Pillow. `config/full_suite_manifest.tsv` has no row under
+`scripts/charts-engine/`, so the full-suite manifest does not run it (a control search finds the
+`scripts/catalog-engine/` rows).
 
 ## Honest limits
 
-- The burndown chart is a placeholder by design until the history carries closure events.
-- Missing `pandoc` or `weasyprint` is reported as a skip of the HTML or PDF sibling, not as success.
+- The burndown chart is always a snapshot of remaining versus done items; no time series is drawn. Without
+  closure events in the history it carries the `PENDING_DATA` note and is flagged in the manifest; with closure
+  events the same snapshot is drawn without the note (the time series is a later phase).
+- With the formats-export switch OFF, or with `pandoc` or `weasyprint` missing, the HTML or PDF sibling is
+  skipped with a recorded reason, not reported as success.
 - `lib/render.py` names a planned renderer upgrade (Vega-Lite); only the matplotlib path exists today.
 
 ## Related guides
 
-- [Script guides index](README.md); design notes cited by the header live under `docs/research/charts_engine_bg004/`.
+- [Script guides index](README.md). The header of `generate_charts.py` cites design notes under
+  `docs/research/charts_engine_bg004/`; that directory does not exist in this tree.

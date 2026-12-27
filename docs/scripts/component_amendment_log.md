@@ -66,7 +66,8 @@ share the tool's blind spots (§11.4.249). Run the shell test with `bash scripts
 ## Honest limits
 
 - The tool recognises entries only by the ` Prior: ` and ` Prior round: ` markers; a cell written another way
-  is not split into entries. `UNCONFIRMED:` how such a cell is handled beyond the format error exit.
+  is not split into entries: a cell with no markers makes `archive` print "no older entries to archive" and exit 2.
+  `archive` can also exit 1 through its final verify.
 - `verify` checks the cell and the archive header against each other; the independent rebuild helper is the
   stronger lossless proof and needs the pre-change carrier.
 - A rotated archive is named in the cell by relative path; moving the archive without re-running the tool

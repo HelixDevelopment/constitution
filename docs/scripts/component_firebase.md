@@ -65,7 +65,9 @@ logic over fixture JSON and proves logic only (§11.4.289 clause C.2).
 - A fixture-driven run proves nothing about Firebase and is labelled as such in its own output.
 - The real fetch seam is consumer-owned. `UNCONFIRMED:` any live Firebase run; none was made for this guide.
 - A source that exits non-zero is a FAIL naming that source, and unparseable JSON is BLIND rather than empty.
-- Needs `bash`, `awk`, `sed`, `date`, `jq`, `sha256sum`.
+- Needs `bash`, `awk`, `sed`, `date`, `jq`, `sha256sum`. A missing `jq` or `sha256sum` is listed as a missing
+  prerequisite and the run ends as an honest SKIP (exit 4); the config-error exit 2 for them is only a later
+  backstop.
 
 ## Related guides
 

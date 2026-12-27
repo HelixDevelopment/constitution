@@ -50,8 +50,9 @@ A line may be annotated with a comment `host-limit: <class> <reason>` where clas
 
 ## Inputs and outputs
 
-- Input: the working tree; in gate mode a baseline multiset (`path`, `kind`, `text`, `count`), by default
-  `config/host_limits/baseline.tsv`.
+- Input: the working tree; in gate mode a baseline multiset (`path`, `kind`, `text`, `count`) given with `--baseline`. The
+  scanner has no default: `--gate` without `--baseline` gives BLIND (baseline missing), exit 2. The default
+  `config/host_limits/baseline.tsv` belongs to the wrapper `scripts/gates/cm_host_limits_derived.sh`.
 - Output: a table written to `--tsv`, a summary, or a gate verdict. Exit 0 PASS or table written, 1 FAIL
   (a new literal, a stale baseline row, a ratchet that grew, a literal not pre-existing at `--base-ref`, or a
   truncated line), 2 BLIND (a needle failed, the corpus is empty or unreadable, the baseline is missing),

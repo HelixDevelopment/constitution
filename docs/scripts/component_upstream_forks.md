@@ -44,7 +44,7 @@ python3 scripts/upstream_forks/check_upstream_fork_register.py [--repo DIR] [--d
 - The renderer reads `docs/third_party/{candidates,id_mapping,codegraph_patches,sources}.tsv`,
   `docs/dependencies/upstream_forks.tsv` and `docs/workable_items.db` (read-only). `--print` writes the blocks
   to stdout; `--write` rewrites only the blocks in the register. Exit 0 rendered, 1 a source was refused (the
-  reason names file and row), 64 usage. Rendering is a pure function of the data.
+  reason names file and row), 2 an uncaught internal error (the traceback is redacted first), 64 usage. Rendering is a pure function of the data.
 - The checker compares the generated blocks byte for byte, checks character set, tables, markup, item ids and
   claim shapes with closed grammars, verifies cited files against `SHA256SUMS`, and checks the fork TSV against
   clause (F) of §11.4.305 read from `--anchor`. Without `--offline` it probes each distinct GitHub repository
@@ -53,8 +53,8 @@ python3 scripts/upstream_forks/check_upstream_fork_register.py [--repo DIR] [--d
 
 ## Tests
 
-Under `scripts/upstream_forks/tests/`: `test_render_register.py`, `test_check_upstream_fork_register.sh` and
-`.py`, `test_real_upstream_fork_register.sh` (runs the checker with `--offline` on this repository's real
+Under `scripts/upstream_forks/tests/`: `test_render_register.py`, `test_check_upstream_fork_register.sh` (an entry) with its `.py` twin (a manifest `member` run by the
+shell entry, not an entry of its own), `test_real_upstream_fork_register.sh` (runs the checker with `--offline` on this repository's real
 register) and `test_real_row_judged.sh`. All are default-tier entries in the full-suite manifest.
 
 ## Honest limits

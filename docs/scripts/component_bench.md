@@ -62,10 +62,13 @@ the process-group handling, and `tests/bench/test_benchmarking_mutations.sh` hol
 - The canonical hash covers only id, kind, class, route, verdict and calls. Bytes and estimated tokens are
   reported per repeat but excluded from the hash, because the routes measure a live tree whose files change
   during a run (the script's own header records the measured drift).
-- Routes (b) and (c) need a CodeGraph and a Lumen index for the real project root; a missing binary is
-  reported as missing, not as a failed route.
+- Routes (b) and (c) need a CodeGraph and a Lumen index for the real project root; a missing `rg` or CodeGraph binary
+  is not reported as a separate state: `run()` returns rc -2 ("missing binary") and that route's verdict is
+  `ERROR`. Only an empty Lumen binary path (or a Lumen timeout) gives `BLOCKED`.
 - Each route runs in its own process group and the group is killed on timeout (the script's own header names
   the pipe-hang footgun this avoids).
+- Route (a)'s read leg is capped at `--read-cap` bytes (default 65536), so "one full read" is truncated at
+  that size and the record says whether it was.
 - It measures this repository's questions; it does not prove the policy right for another repository.
 
 ## Related guides
