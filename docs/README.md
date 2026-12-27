@@ -26,6 +26,7 @@ clean zero).
 | [changelogs/](changelogs/README.md) | Per-release change logs, generated from git history by `release_changelog.py`. |
 | [diagrams/](diagrams/README.md) | The §11.4.258 diagram set: architecture, data flow, lifecycles and sequences. |
 | [faq/](faq/README.md) | Frequently asked questions for a specific subsystem. |
+| [audit/](audit/README.md) | Audit records: the prompt-history gap register (requests not fully incorporated, with re-runnable pointers). |
 | [findings/](findings/README.md) | Measured findings: each one a defect or divergence found by measurement, with the evidence that established it. |
 | [guides/](guides/README.md) | Operator and developer guides: task-oriented walkthroughs for a specific workflow. |
 | [host_limits/](host_limits/README.md) | Enumeration and classification of host-dependent limits, with the review evidence of the dynamic-limits work. |
