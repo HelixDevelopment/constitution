@@ -1,256 +1,452 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.11" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>CONTINUATION</title>
+  <title>docs/CONTINUATION</title>
   <style>
-    /* Default styles provided by pandoc.
-    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
-    */
-    html {
-      color: #1a1a1a;
-      background-color: #fdfdfd;
-    }
-    body {
-      margin: 0 auto;
-      max-width: 36em;
-      padding-left: 50px;
-      padding-right: 50px;
-      padding-top: 50px;
-      padding-bottom: 50px;
-      hyphens: auto;
-      overflow-wrap: break-word;
-      text-rendering: optimizeLegibility;
-      font-kerning: normal;
-    }
-    @media (max-width: 600px) {
-      body {
-        font-size: 0.9em;
-        padding: 12px;
-      }
-      h1 {
-        font-size: 1.8em;
-      }
-    }
-    @media print {
-      html {
-        background-color: white;
-      }
-      body {
-        background-color: transparent;
-        color: black;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }
-    p {
-      margin: 1em 0;
-    }
-    a {
-      color: #1a1a1a;
-    }
-    a:visited {
-      color: #1a1a1a;
-    }
-    img {
-      max-width: 100%;
-    }
-    svg {
-      height: auto;
-      max-width: 100%;
-    }
-    h1, h2, h3, h4, h5, h6 {
-      margin-top: 1.4em;
-    }
-    h5, h6 {
-      font-size: 1em;
-      font-style: italic;
-    }
-    h6 {
-      font-weight: normal;
-    }
-    ol, ul {
-      padding-left: 1.7em;
-      margin-top: 1em;
-    }
-    li > ol, li > ul {
-      margin-top: 0;
-    }
-    blockquote {
-      margin: 1em 0 1em 1.7em;
-      padding-left: 1em;
-      border-left: 2px solid #e6e6e6;
-      color: #606060;
-    }
-    code {
-      white-space: pre-wrap;
-      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
-      font-size: 85%;
-      margin: 0;
-      hyphens: manual;
-    }
-    pre {
-      margin: 1em 0;
-      overflow: auto;
-    }
-    pre code {
-      padding: 0;
-      overflow: visible;
-      overflow-wrap: normal;
-    }
-    .sourceCode {
-     background-color: transparent;
-     overflow: visible;
-    }
-    hr {
-      border: none;
-      border-top: 1px solid #1a1a1a;
-      height: 1px;
-      margin: 1em 0;
-    }
-    table {
-      margin: 1em 0;
-      border-collapse: collapse;
-      width: 100%;
-      overflow-x: auto;
-      display: block;
-      font-variant-numeric: lining-nums tabular-nums;
-    }
-    table caption {
-      margin-bottom: 0.75em;
-    }
-    tbody {
-      margin-top: 0.5em;
-      border-top: 1px solid #1a1a1a;
-      border-bottom: 1px solid #1a1a1a;
-    }
-    th {
-      border-top: 1px solid #1a1a1a;
-      padding: 0.25em 0.5em 0.25em 0.5em;
-    }
-    td {
-      padding: 0.125em 0.5em 0.25em 0.5em;
-    }
-    header {
-      margin-bottom: 4em;
-      text-align: center;
-    }
-    #TOC li {
-      list-style: none;
-    }
-    #TOC ul {
-      padding-left: 1.3em;
-    }
-    #TOC > ul {
-      padding-left: 0;
-    }
-    #TOC a:not(:hover) {
-      text-decoration: none;
-    }
-    span.smallcaps{font-variant: small-caps;}
-    div.columns{display: flex; gap: 1.5em;}
-    div.column{flex: auto;}
-    @media screen {
-    div.columns{gap: min(4vw, 1.5em);}
-    div.column{overflow-x: auto;}
-    }
-    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
-    /* The extra [class] is a hack that increases specificity enough to
-       override a similar rule in reveal.js */
-    ul.task-list[class]{list-style: none;}
-    ul.task-list li input[type="checkbox"] {
-      font-size: inherit;
-      width: 0.8em;
-      margin: 0 0.8em 0.2em -1.6em;
-      vertical-align: middle;
-    }
-    /* CSS for syntax highlighting */
-    html { -webkit-text-size-adjust: 100%; }
-    pre > code.sourceCode { white-space: pre; position: relative; }
-    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
-    pre > code.sourceCode > span:empty { height: 1.2em; }
-    .sourceCode { overflow: visible; }
-    code.sourceCode > span { color: inherit; text-decoration: inherit; }
-    div.sourceCode { margin: 1em 0; }
-    pre.sourceCode { margin: 0; }
-    @media screen {
-    div.sourceCode { overflow: auto; }
-    }
-    @media print {
-    pre > code.sourceCode { white-space: pre-wrap; }
-    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
-    }
-    pre.numberSource code
-      { counter-reset: source-line 0; }
-    pre.numberSource code > span
-      { position: relative; left: -4em; counter-increment: source-line; }
-    pre.numberSource code > span > a:first-child::before
-      { content: counter(source-line);
-        position: relative; left: -1em; text-align: right; vertical-align: baseline;
-        border: none; display: inline-block;
-        -webkit-touch-callout: none; -webkit-user-select: none;
-        -khtml-user-select: none; -moz-user-select: none;
-        -ms-user-select: none; user-select: none;
-        padding: 0 4px; width: 4em;
-        color: #aaaaaa;
-      }
-    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
-    div.sourceCode
-      {   }
-    @media screen {
-    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
-    }
-    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
-    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
-    code span.at { color: #7d9029; } /* Attribute */
-    code span.bn { color: #40a070; } /* BaseN */
-    code span.bu { color: #008000; } /* BuiltIn */
-    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
-    code span.ch { color: #4070a0; } /* Char */
-    code span.cn { color: #880000; } /* Constant */
-    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
-    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
-    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
-    code span.dt { color: #902000; } /* DataType */
-    code span.dv { color: #40a070; } /* DecVal */
-    code span.er { color: #ff0000; font-weight: bold; } /* Error */
-    code span.ex { } /* Extension */
-    code span.fl { color: #40a070; } /* Float */
-    code span.fu { color: #06287e; } /* Function */
-    code span.im { color: #008000; font-weight: bold; } /* Import */
-    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
-    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
-    code span.op { color: #666666; } /* Operator */
-    code span.ot { color: #007020; } /* Other */
-    code span.pp { color: #bc7a00; } /* Preprocessor */
-    code span.sc { color: #4070a0; } /* SpecialChar */
-    code span.ss { color: #bb6688; } /* SpecialString */
-    code span.st { color: #4070a0; } /* String */
-    code span.va { color: #19177c; } /* Variable */
-    code span.vs { color: #4070a0; } /* VerbatimString */
-    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
-  </style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">
+
+:root {
+
+--od-bg: #f5f8ff; 
+--od-surface: #ffffff; 
+--od-surface-warm: #eaf1ff; 
+--od-surface-muted: #f4f6fb; 
+
+--od-fg: #101828; 
+--od-fg-2: #344054; 
+--od-muted: #667085; 
+
+--od-border: #d7e0ef; 
+--od-border-soft: #edf2f8; 
+
+--od-accent: #2563eb; 
+--od-accent-on: #ffffff; 
+--od-accent-hover: #205fd6; 
+--od-accent-tint: #eaf1ff; 
+
+--od-success: #16a34a; 
+--od-warn: #f59e0b; 
+--od-danger: #ef4444; 
+
+
+--od-font-body: "Source Sans 3", "Source Sans Pro", "Source Sans", Inter,
+-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+"Helvetica Neue", Arial, "Noto Sans", "DejaVu Sans", sans-serif,
+"Apple Color Emoji", "Segoe UI Emoji";
+--od-font-mono: "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace,
+SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+--od-leading-body: 1.65;
+--od-leading-tight: 1.2;
+
+--od-radius-xs: 4px;
+--od-radius-sm: 6px;
+--od-radius: 8px;
+--od-radius-lg: 12px;
+--od-radius-pill: 9999px;
+
+--od-elev-ring: 0 0 0 1px var(--od-border);
+--od-elev-raised: 0 18px 48px rgba(16, 24, 40, 0.10);
+--od-focus-ring: 0 0 0 4px rgba(37, 99, 235, 0.22);
+
+--doc-fg: var(--od-fg);
+--doc-fg-muted: var(--od-muted);
+--doc-bg: var(--od-bg);
+--doc-surface: var(--od-surface);
+--doc-accent: var(--od-accent);
+--doc-accent-soft: var(--od-accent-tint);
+--doc-border: var(--od-border);
+--doc-border-soft: var(--od-border-soft);
+--doc-code-bg: #eef2fb;
+--doc-code-fg: #1d2433;
+--doc-quote-bar: var(--od-accent);
+--doc-quote-bg: #f4f7fe;
+--doc-table-stripe:#f7f9fe;
+}
+
+html {
+font-size: 16px;
+}
+body {
+font-family: var(--od-font-body);
+color: var(--doc-fg);
+background: var(--doc-bg);
+line-height: var(--od-leading-body);
+font-size: 1rem;
+max-width: 58rem;
+margin: 2.5rem auto;
+padding: 2.25rem 2.5rem 4rem;
+background-clip: padding-box;
+border-radius: var(--od-radius-lg);
+-webkit-text-size-adjust: 100%;
+text-rendering: optimizeLegibility;
+-webkit-font-smoothing: antialiased;
+}
+
+@media screen and (min-width: 62rem) {
+body {
+background: var(--doc-surface);
+box-shadow: var(--od-elev-raised);
+}
+html { background: var(--doc-bg); }
+}
+
+h1, h2, h3, h4, h5, h6 {
+font-family: var(--od-font-body);
+font-weight: 600;
+line-height: var(--od-leading-tight);
+letter-spacing: -0.011em;
+margin: 1.8em 0 0.6em;
+color: var(--od-fg);
+}
+h1 {
+font-size: 2.1rem;
+font-weight: 700;
+letter-spacing: -0.022em;
+border-bottom: 2px solid var(--doc-border);
+padding-bottom: 0.32em;
+margin-top: 0;
+}
+h2 {
+font-size: 1.55rem;
+border-bottom: 1px solid var(--doc-border-soft);
+padding-bottom: 0.25em;
+}
+h3 { font-size: 1.3rem; }
+h4 { font-size: 1.1rem; }
+h5 { font-size: 1.0rem; color: var(--od-fg-2); }
+h6 { font-size: 0.92rem; color: var(--doc-fg-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+h3.status-group-heading {
+margin-top: 1.6em;
+padding: 0.4em 0.7em;
+background: var(--doc-accent-soft);
+color: var(--od-fg);
+border-left: 4px solid var(--doc-accent);
+border-radius: var(--od-radius-sm);
+font-size: 1.15rem;
+}
+
+p { margin: 0.75em 0; }
+a {
+color: var(--doc-accent);
+text-decoration: none;
+border-bottom: 1px solid transparent;
+transition: border-color 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+a:hover { color: var(--od-accent-hover); border-bottom-color: currentColor; }
+a:focus-visible {
+outline: none;
+border-radius: var(--od-radius-xs);
+box-shadow: var(--od-focus-ring);
+}
+strong { font-weight: 600; color: var(--od-fg); }
+em { font-style: italic; }
+hr {
+border: 0;
+border-top: 1px solid var(--doc-border);
+margin: 2.25em 0;
+}
+blockquote {
+margin: 1.1em 0;
+padding: 0.6em 1.2em;
+color: var(--od-fg-2);
+border-left: 4px solid var(--doc-quote-bar);
+background: var(--doc-quote-bg);
+border-radius: 0 var(--od-radius-sm) var(--od-radius-sm) 0;
+}
+ul, ol { padding-left: 1.6em; margin: 0.75em 0; }
+li { margin: 0.3em 0; }
+li::marker { color: var(--doc-fg-muted); }
+
+code, pre, kbd, samp {
+font-family: var(--od-font-mono);
+font-size: 0.88em;
+}
+code {
+background: var(--doc-code-bg);
+color: var(--doc-code-fg);
+padding: 0.15em 0.42em;
+border-radius: var(--od-radius-xs);
+border: 1px solid var(--doc-border-soft);
+}
+pre {
+background: var(--doc-code-bg);
+color: var(--doc-code-fg);
+padding: 1em 1.2em;
+border-radius: var(--od-radius);
+overflow-x: auto;
+line-height: 1.5;
+border: 1px solid var(--doc-border);
+}
+pre code {
+background: transparent;
+padding: 0;
+border: 0;
+border-radius: 0;
+}
+kbd {
+background: var(--od-surface);
+color: var(--od-fg-2);
+padding: 0.1em 0.45em;
+border-radius: var(--od-radius-xs);
+border: 1px solid var(--doc-border);
+box-shadow: 0 1px 0 var(--doc-border);
+}
+
+table {
+border-collapse: separate;
+border-spacing: 0;
+width: 100%;
+margin: 1.3em 0;
+font-size: 0.93rem;
+display: block;
+overflow-x: auto;
+border: 1px solid var(--doc-border);
+border-radius: var(--od-radius-sm);
+}
+thead th {
+background: var(--doc-accent-soft);
+color: var(--od-fg);
+font-weight: 600;
+text-align: left;
+}
+th, td {
+border-bottom: 1px solid var(--doc-border-soft);
+border-right: 1px solid var(--doc-border-soft);
+padding: 0.55em 0.8em;
+vertical-align: top;
+
+overflow-wrap: break-word;
+word-break: normal;
+white-space: normal;
+hyphens: auto;
+}
+tr > th:last-child, tr > td:last-child { border-right: 0; }
+tbody tr:last-child > td { border-bottom: 0; }
+tbody tr:nth-child(even) { background: var(--doc-table-stripe); }
+
+
+td.cell-type-bug { background: #fdecec; } 
+td.cell-type-feature { background: #e7f6ec; } 
+td.cell-type-task { background: #eef2fb; } 
+
+td.cell-status-queued { background: #eef1f6; } 
+td.cell-status-in-progress { background: #e7eefc; } 
+td.cell-status-ready-for-testing { background: #e3eefe; } 
+td.cell-status-in-testing { background: #d8e6fd; } 
+td.cell-status-reopened { background: #fdeccd; } 
+td.cell-status-operator-blocked { background: #fdd9d9; } 
+td.cell-status-fixed { background: #d8f3e2; } 
+td.cell-status-obsolete { background: #e3e6ec; color: var(--doc-fg-muted); } 
+
+tr.row-status-fixed { background: #f1faf4; }
+tr.row-status-fixed td { border-color: #cfead8; }
+tr.row-status-operator-blocked { background: #fdf4f4; }
+tr.row-status-operator-blocked td { border-color: #f4cccc; }
+
+tr.row-status-obsolete {
+background: #e3e6ec;
+color: var(--doc-fg-muted);
+}
+tr.row-status-obsolete td {
+text-decoration: line-through;
+border-color: #d1d5dd;
+}
+
+tr.row-status-obsolete td.cell-status-obsolete {
+text-decoration: line-through;
+}
+
+.tag-done, .tag-completed, .tag-in-progress, .tag-future, .tag-planned {
+display: inline-block;
+padding: 0.12em 0.66em;
+border-radius: var(--od-radius-pill);
+font-size: 0.82em;
+font-weight: 600;
+line-height: 1.5;
+letter-spacing: 0.01em;
+white-space: nowrap;
+border: 1px solid transparent;
+vertical-align: baseline;
+}
+
+.tag-done, .tag-completed {
+background: #e7f6ec;
+color: #14773a;
+border-color: #bfe6cd;
+}
+
+.tag-in-progress {
+background: #e7eefc;
+color: #1c4fce;
+border-color: #c4d6fb;
+}
+
+.tag-future, .tag-planned {
+background: #fdf3d3;
+color: #8a6400;
+border-color: #f0dca0;
+}
+
+img {
+max-width: 100%;
+height: auto;
+border-radius: var(--od-radius-sm);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+:root {
+--od-bg: #0f1420;
+--od-surface: #161c2b;
+--od-surface-warm: #1c2740;
+--od-surface-muted: #141a28;
+--od-fg: #e6ebf4;
+--od-fg-2: #c2cad8;
+--od-muted: #8b94a7;
+--od-border: #2a3346;
+--od-border-soft: #1f2839;
+--od-accent: #5b8def; 
+--od-accent-on: #0f1420;
+--od-accent-hover: #79a3f4;
+--od-accent-tint: #19233a;
+--od-success: #4caf72;
+--od-warn: #e0a13a;
+--od-danger: #e0655f;
+--od-elev-ring: 0 0 0 1px var(--od-border);
+--od-elev-raised: 0 18px 48px rgba(0, 0, 0, 0.5);
+--od-focus-ring: 0 0 0 4px rgba(91, 141, 239, 0.32);
+--doc-code-bg: #11192a;
+--doc-code-fg: #d7def0;
+--doc-quote-bg: #161f33;
+--doc-table-stripe:#141b29;
+}
+
+td.cell-type-bug { background: #2a1110; }
+td.cell-type-feature { background: #0f2a18; }
+td.cell-type-task { background: #141f38; }
+
+td.cell-status-queued { background: #1c2330; }
+td.cell-status-in-progress { background: #14233f; }
+td.cell-status-ready-for-testing { background: #14223c; }
+td.cell-status-in-testing { background: #182a4a; }
+td.cell-status-reopened { background: #2c2008; }
+td.cell-status-operator-blocked { background: #2f0f0d; }
+td.cell-status-fixed { background: #0f2a18; }
+td.cell-status-obsolete { background: #20242e; color: var(--od-muted); }
+
+tr.row-status-fixed { background: #0d1f15; }
+tr.row-status-fixed td { border-color: #1c402a; }
+tr.row-status-operator-blocked { background: #220d0c; }
+tr.row-status-operator-blocked td { border-color: #45201e; }
+tr.row-status-obsolete { background: #20242e; color: var(--od-muted); }
+tr.row-status-obsolete td { border-color: #2c313c; }
+
+.tag-done, .tag-completed { background: #0f2a18; color: #6fd497; border-color: #1c4a2c; }
+.tag-in-progress { background: #14233f; color: #88aef7; border-color: #28406a; }
+.tag-future, .tag-planned { background: #2c2208; color: #e3bd55; border-color: #54430f; }
+
+h3.status-group-heading { background: var(--od-accent-tint); color: var(--od-fg); }
+kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+}
+</style>
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">CONTINUATION</h1>
+<h1 class="title">docs/CONTINUATION</h1>
 </header>
 <h1
-id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATION
+id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUATION
 — resume point for a fresh session (type just:
 <code>continue</code>)</h1>
 <table>
-<colgroup>
-<col style="width: 50%" />
-<col style="width: 50%" />
-</colgroup>
 <thead>
 <tr>
 <th>Field</th>
@@ -260,7 +456,7 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 <tbody>
 <tr>
 <td>Revision</td>
-<td>23</td>
+<td>25</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -268,7 +464,7 @@ id="continuation-resume-point-for-a-fresh-session-type-just-continue">CONTINUATI
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-24T14:10:00Z</td>
+<td>2026-12-27T18:30:00Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -288,8 +484,11 @@ revision was written</td>
 </table>
 <h2 id="table-of-contents">Table of contents</h2>
 <ul>
-<li><a href="#rev-22--2026-12-09-night-wrap-up-read-first">REV 22 —
-2026-12-09 night wrap-up (READ FIRST)</a></li>
+<li><a href="#rev-24--2026-12-27-state-refresh-read-first">REV 24 —
+2026-12-27 state refresh (READ FIRST)</a></li>
+<li><a
+href="#rev-22--2026-12-09-night-wrap-up-superseded-in-parts-by-rev-24">REV
+22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)</a></li>
 <li><a href="#read-this-first">READ THIS FIRST</a></li>
 <li><a href="#current-state">CURRENT STATE</a>
 <ul>
@@ -383,8 +582,142 @@ href="#history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-bot
 — 2026-12-04 ~22:00 UTC, CON-583: <code>fc_timer</code> selftest — two
 root causes, both fixed</a></li>
 </ul>
-<h2 id="rev-22-2026-12-09-night-wrap-up-read-first">REV 22 — 2026-12-09
-night wrap-up (READ FIRST)</h2>
+<h2 id="rev-24--2026-12-27-state-refresh-read-first">REV 24 — 2026-12-27
+state refresh (READ FIRST)</h2>
+<p>Written 2026-12-27 on vehicle <code>task/v74-audit-docs</code>
+(Roadmap-Item <code>CON-PENDING-AUDIT-DOCS</code>), cut from
+<code>github/main</code> = <code>bbb73a91e</code> (last fetched tracking
+ref; freshness against the live remote <code>UNCONFIRMED</code>). Counts
+of PRs were read from the hosting platform on 2026-12-27; everything
+else is from the audit reports and the decision records named below.
+Where this section and the REV 22 section below disagree, this section
+wins; where git disagrees, git wins (§11.4.6). REV 23 (2026-12-24) had
+no context-efficiency news; this revision adds it.</p>
+<h3 id="what-changed-since-rev-22">What changed since REV 22</h3>
+<ul>
+<li><strong>Landed on <code>main</code> (merge commits, via PR,
+§11.4.297):</strong> #131 (retest residuals), #132, #133
+(PASS-FULL-WITH-TOPOLOGY-GAPS verdict from a reviewed skip map, decision
+option D), #134 (review speed rules, decisions P3 and P4), #136
+(parallel worker pool <code>--jobs</code> for the full-suite runner),
+and the context-efficiency chain #137 (plan), #138 (WP6 delta-only label
+sync), #139 (WP0 measurement harness), #140 (WP7 skill-surface gate),
+#141 (WP5a carrier helper and gate), #142 (WP1 generated L1 index and L2
+cards), #143 (WP12 consumer mode), #144 (f7 carrier-script classes),
+#145 (WP11 operator trims tooling, no real files touched), #146 (WP2
+generated L0 core and footprint gate). Earlier in the window: triage PRs
+#73 to #130 (g6 ledger #83, CON-650 <code>install.sh</code> #82, the
+retest and triage series).</li>
+<li><strong>Open PRs (not on <code>main</code>), review states per the
+review reports (re-read each PR before relying on this):</strong> #147
+(WP3 shadow-mode router) is <strong>NO-GO and superseded</strong> by the
+structural replacement #152 (WP3 router risk scan, PROVISIONAL, in
+review). #150 (WP4 delivery hook, ledger, blocking table, gate
+<code>CM-CONTEXT-DELIVERY</code>) is <strong>stacked on #147's
+branch</strong>, so it must be re-based onto #152's result before it can
+land. #148 (WP8 live A/B comparison harness, no live run) was NO-GO at
+round 4 and is in an extra round 5. #149 (WP12 follow-ups) was NO-GO at
+round 4 and #151 (WP5b thin carrier generator, draft) at round 3; both
+are being replaced by new structural items (in progress). #135
+(verdict-cache adapter, no verdict reused) was NO-GO at round 4. Under
+the P4 stop (hard stop after 3 rounds) none of these is "in review until
+GO".</li>
+<li><strong>Context-efficiency work-package status (plan
+<code>docs/superpowers/plans/2026-12-24-context-efficiency.md</code>):</strong>
+WP0, WP1, WP2, WP5a, WP6, WP7, WP11 (phase 1), WP12 on
+<code>main</code>; WP3 (#152), WP4 (#150), WP5b (#151), WP8 (#148) in
+review; WP9 (flip) and WP10 (hook registration) not started. The four
+carriers (<code>CLAUDE.md</code>, <code>AGENTS.md</code>,
+<code>GEMINI.md</code>, <code>QWEN.md</code>) are still full size (about
+740 to 810 KB each at the audit); decision Q7 requires ALL FOUR thin
+before V74 finalisation.</li>
+<li><strong>Tags:</strong> only <code>helixconstitution-v74-pre-1</code>
+and <code>-pre-2</code> exist. <code>helixconstitution-v74</code>
+(production class, provisional-eligible for V74 only) is NOT cut.</li>
+</ul>
+<h3
+id="standing-operator-orders-in-force-record-docsoperator_decisions">Standing
+operator orders in force (record:
+<code>docs/operator_decisions/</code>)</h3>
+<ol type="1">
+<li><strong>STOP after V74.</strong> After V74 is fully released, stop
+and wait for the operator's V75 materials; start no V75 work unprompted
+(2026-12-22 21:46 CET;
+<code>docs/operator_decisions/2026-12-21_decisions.md</code>).</li>
+<li><strong>Tell the operator when V74 is released to
+production</strong> (2026-12-22 14:15 CET). Owed at release.</li>
+<li><strong>ALL-CAPS notice owed:</strong> when the speed-up and
+context-efficiency optimisations are on <code>main</code>, give the
+operator a clear all-caps notice before V74 finalisation continues
+(asked 2026-12-24 and again 2026-12-26 twice). NOT yet given; the
+optimisations are only partly on <code>main</code>. Also owed: the "safe
+for other projects to pick up" notice (asked four times 2026-12-19 to
+2026-12-20).</li>
+<li><strong>Release when QA-ready:</strong> tag V74 as soon as it is
+fully manual-QA-ready; do not wait for QA to finish (2026-12-20);
+smaller bar, tag first with <code>--qa-after-tag</code>.</li>
+<li><strong>Review rules:</strong> hard stop after 3 review rounds
+without GO, land slices holding GO, new smaller item for the rest, NO
+automatic fresh budget (P4); an <code>important</code>
+test-safety-net-only finding in round 2 or later is a follow-up
+(P3).</li>
+<li><strong>Everything in sync:</strong> docs, workable items, Issues,
+this file, memory and the request ledger stay current (2026-12-22).</li>
+</ol>
+<h3 id="retest-path">Retest path</h3>
+<p>The §11.4.40 full-suite retest was frozen at commit
+<code>6f0bf4bd</code> (approved 2026-12-22), then re-run after
+<code>2c9c09f5</code>; <code>UNCONFIRMED:</code> whether a green retest
+record at the final tree exists (not re-read for this revision).
+Mechanisms now on <code>main</code>: <code>--jobs</code> worker pool
+(#136), topology-gap verdict (#133). A retest-verdict reuse by input
+hash needs a separate operator decision. Before tagging, re-derive the
+state: run the release engine's readiness command and read the retest
+evidence; do not trust this paragraph.</p>
+<h3 id="operator-only-items-agents-must-not-do-these">Operator-only
+items (agents must not do these)</h3>
+<p>the engine-written QA approval file
+<code>docs/qa/release-evidence/engine-written-qa-approval.txt</code>
+(real approved-by and decision fields), the credential rotations
+CON-498, CON-574 and CON-645, manual QA itself (§11.4.185), and the V75
+materials. Two operator messages (2026-12-02, 2026-12-18) carried
+credentials in plain text in session transcripts; rotation is not
+recorded (<code>CON-PENDING-AUDIT-CREDENTIAL-ROTATION</code>).</p>
+<h3 id="audit-of-operator-requests-2026-12-27">Audit of operator
+requests, 2026-12-27</h3>
+<p>A prompt-history audit found requests that are only partly
+incorporated. The ranked list is
+<code>docs/audit/prompt_history_gaps_2026_12_27.md</code>; the
+reconstructed request ledger is <code>docs/requests/history.md</code>
+rev 6; the decisions that had lived only in auto-memory are now under
+<code>docs/operator_decisions/</code> (2026-12-01 to 2026-12-24).
+Biggest open items: the capture hook (CON-645), TOON / HTTP/3 / Brotli
+(untracked), Firebase, Helix Terminator and Naked But plans (untracked),
+the 2026-12-16 cleanup of four tracked leftover files (executed by PR
+#154 once it lands; revision 25 note), 36 done-claims without a guard,
+and the context-efficiency remainder. None of these were filed in the
+tracker by this change; the placeholders are listed in that file.</p>
+<h3 id="resume-order-then-stop">Resume order (then STOP)</h3>
+<ol type="1">
+<li>Land only reviewed PRs, each its own PR with a merge commit
+(§11.4.297); #152 first, then #150 (after re-basing), and the structural
+replacements of #149, #151, #148 and #135 as they reach GO.</li>
+<li>Finish the four carriers (WP5b, WP9, WP10) and run the live
+before/after comparison (WP8) within the approved cap.</li>
+<li>Give the ALL-CAPS notice. 4. Re-run the retest on the final tree. 5.
+Operator: QA approval file, manual QA.
+(<code>docs/qa/release-evidence/huge_blockers.tsv</code> is already on
+<code>main</code> since PR #116, commit <code>939b0fc05</code>: header
+only plus the operator's recorded 2026-12-23 answer "No blocker is
+open"; maintained by hand from now on.)</li>
+<li>Tag <code>helixconstitution-v74</code>, tell the operator, then STOP
+and wait for V75 materials (the Phase 7 LLM Catalog loop follows the
+release only if the operator wants it; the stop order wins until they
+say).</li>
+</ol>
+<h2
+id="rev-22--2026-12-09-night-wrap-up-superseded-in-parts-by-rev-24">REV
+22 — 2026-12-09 night wrap-up (superseded in parts by REV 24)</h2>
 <p>Written 2026-12-09T20:50Z (21:50 CET) on the vehicle
 <code>task/v74-wrapup-state</code>, cut from <code>github/main</code> =
 <code>5cb2370a</code>. Every commit hash, branch and count below was
@@ -398,12 +731,12 @@ section wins until it is itself superseded; where this section and
 <ul>
 <li>The weekly limit on alias <code>claude3</code> killed about 20
 background agents (fixers and reviewers) in the evening of 2026-12-09
-(count <strong>relayed</strong>). The operator’s 21:37 CET order: wrap
+(count <strong>relayed</strong>). The operator's 21:37 CET order: wrap
 up so a fresh session resumes with just <code>continue</code>, with
 docs, items, this file, memory, <code>.remember</code> and the request
 ledger current (ledger row <code>R-2026-12-09T20-37-00Z</code> in
 <code>docs/requests/history.md</code>).</li>
-<li>Every killed agent’s dirty worktree was committed as a
+<li>Every killed agent's dirty worktree was committed as a
 <code>wip(recovery): preserve in-flight work lost to weekly-limit kill (not reviewed)</code>
 commit on its own vehicle branch (timestamp 21:44 CET). These commits
 are <strong>local only, not reviewed, not pushed</strong>. Measured: 13
@@ -418,7 +751,7 @@ its parent) and a <code>docs/codegraph/Status.md</code> hunk. The
 upstream reviewed version (last changed on <code>main</code> by
 <code>8f533277</code>, live-harness round 4) is what <code>main</code>
 keeps; the tag differs from <code>github/main</code> in that file by 306
-insertions / 189 deletions. Do not land the tag’s copy without a
+insertions / 189 deletions. Do not land the tag's copy without a
 review.</li>
 <li>Local <code>main</code> in the primary checkout is 1 commit ahead of
 <code>github/main</code>:
@@ -434,18 +767,10 @@ vehicle touched no release file or tag. At 20:47Z only
 <h3 id="no-item-of-this-batch-holds-a-review-go">No item of this batch
 holds a review GO</h3>
 <p>Nothing below may be landed as if reviewed. Review states are
-<strong>relayed</strong>; tips and counts are measured. “uniq” = commits
+<strong>relayed</strong>; tips and counts are measured. "uniq" = commits
 on the branch not on <code>github/main</code>
 (<code>git rev-list --count github/main..HEAD</code>).</p>
-<table style="width:100%;">
-<colgroup>
-<col style="width: 16%" />
-<col style="width: 16%" />
-<col style="width: 16%" />
-<col style="width: 16%" />
-<col style="width: 16%" />
-<col style="width: 16%" />
-</colgroup>
+<table>
 <thead>
 <tr>
 <th>Worktree (<code>/mnt/DATA7TB/claude-tmp/…</code>)</th>
@@ -532,7 +857,9 @@ ancestor.)</td>
 <td><code>d750c836</code></td>
 <td>5</td>
 <td>yes</td>
-<td>r4 NO-GO; r5 owed (CON-584).</td>
+<td>r4 and r5 NO-GO; round 6 on
+<code>vehicle/mask-local-paths-structural-v3</code> also NO-GO
+(CON-584).</td>
 </tr>
 <tr>
 <td><code>wt-qa-catalogue</code></td>
@@ -734,14 +1061,14 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="
 <span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> diff <span class="at">--stat</span> a927038f github/main <span class="at">--</span> scripts/testing/live_model_matrix.py</span>
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> <span class="at">-C</span> /mnt/DATA7TB/claude-tmp/wt-cg-limits show <span class="at">--stat</span> 85207539   <span class="co"># writer_limits.yaml deleted</span></span></code></pre></div>
 <h2
-id="corrections-2026-12-07-read-before-trusting-any-older-count-below">CORRECTIONS
+id="corrections--2026-12-07-read-before-trusting-any-older-count-below">CORRECTIONS
 — 2026-12-07 (read before trusting any older count below)</h2>
 <p>Five blockers carried in earlier revisions were <strong>stale or
 self-inflicted</strong>. Each was re-measured; the older text is kept,
 but these supersede it.</p>
 <h3
-id="recent-work-failures-was-an-artifact-of-a-blind-instrument-not-the-tree">1.
-“31 recent-work failures” was an artifact of a blind instrument — not
+id="1-31-recent-work-failures-was-an-artifact-of-a-blind-instrument--not-the-tree">1.
+"31 recent-work failures" was an artifact of a blind instrument — not
 the tree</h3>
 <p>The artefact carrying those FAILs had
 <code>fingerprint: {"head": "nogit"}</code> and a <code>root</code> that
@@ -754,14 +1081,14 @@ at root</strong>: <code>do_write()</code> now refuses with
 A validator that cannot establish WHICH TREE it measured has produced no
 measurement; reporting its noise as failures is the inverse of
 §11.4.201(4).</p>
-<h3 id="gitverse-415-was-fixed-long-before-this-session">2. GitVerse 415
-was fixed long before this session</h3>
+<h3 id="2-gitverse-415-was-fixed-long-before-this-session">2. GitVerse
+415 was fixed long before this session</h3>
 <p><code>Accept: application/vnd.gitverse.object+json;version=1</code>,
 a python <code>json.dumps</code> payload (no trailing newline) and a
 duplicate-tag probe are all in <code>release_all.sh</code> since
 <code>71b7c185</code>. This was carried as an open blocker for several
 revisions after it closed.</p>
-<h3 id="the-github-release-is-unblocked">3. The GitHub release is
+<h3 id="3-the-github-release-is-unblocked">3. The GitHub release is
 UNBLOCKED</h3>
 <p>The recorded unblock condition —
 <code>gh repo view HelixDevelopment/constitution</code> exits 0 — is
@@ -770,24 +1097,27 @@ met:
 <code>milos85vasic</code>, exit 0. <strong>7 of 10 provider tokens are
 SET</strong> (Gitea, Bitbucket absent → honest SKIP). The
 fine-grained-PAT requirement was scoped to <em>creating</em> a
-fine-grained PAT; the host’s classic PATs satisfy the same release
+fine-grained PAT; the host's classic PATs satisfy the same release
 call.</p>
-<h3 id="artefact0-was-never-measured-it-is-now-2-honestly">4.
+<h3 id="4-artefact0-was-never-measured--it-is-now-2-honestly">4.
 <code>artefact=0</code> was never measured — it is now 2, honestly</h3>
 <p>The mutation ratchet read <code>artefact=0</code> while <strong>94 of
-347 gates were <code>unknown</code></strong>. “No gate is
-artefact-class” was a consequence of not looking. Reading 30 real
+347 gates were <code>unknown</code></strong>. "No gate is
+artefact-class" was a consequence of not looking. Reading 30 real
 mutation-test bodies surfaced 2 GENUINE artefact-class pairs, verified
-by hand: - <code>cm_unchallenged_capability_blocks_release</code> —
-fixture does only <code>mkdir -p "$D/docs"</code>, ZERO constructs
-create <code>tests/</code> or any runnable challenge, yet T1 PASSES. The
-gate resolves a VERDICT ROW, never a challenge. -
-<code>cm_bridge_layer_presence</code> — mutates a JSON declaration;
+by hand:</p>
+<ul>
+<li><code>cm_unchallenged_capability_blocks_release</code> — fixture
+does only <code>mkdir -p "$D/docs"</code>, ZERO constructs create
+<code>tests/</code> or any runnable challenge, yet T1 PASSES. The gate
+resolves a VERDICT ROW, never a challenge.</li>
+<li><code>cm_bridge_layer_presence</code> — mutates a JSON declaration;
 never touches a Bridge layer. Ceiling corrected 0→2 with evidence
 (one-time); <code>unknown</code> <strong>234→64</strong> and locked,
 because a ceiling above the measured value lets the count grow straight
-back.</p>
-<h3 id="pi-tui-is-not-an-animation-problem">5. Pi TUI is not an
+back.</li>
+</ul>
+<h3 id="5-pi-tui-is-not-an-animation-problem">5. Pi TUI is not an
 animation problem</h3>
 <p>Pi ships <strong>no</strong> <code>setInterval</code> or render loop.
 The cost is repainting a <strong>40.5 MB / 10,013-line
@@ -800,25 +1130,26 @@ both false. <code>hideThinkingBlock: true</code> measured <strong>95% →
 compaction cannot shrink an existing transcript. Five hypotheses died
 first: no-spinner (already installed), pi-static-working-indicator
 (50→48%), pi-lens (needs restart), pi-subagents 50 ms interval (=
-<code>#replyTimer</code>), and “Pi has a render timer” (no such code).
+<code>#replyTimer</code>), and "Pi has a render timer" (no such code).
 <strong>Instrument lesson</strong>: <code>ps -eo pcpu</code> is a
 LIFETIME AVERAGE; current CPU must be sampled from
 <code>/proc/&lt;pid&gt;/stat</code> fields 14+15 over a window.</p>
-<h3 id="removed-a-0-byte-tracked-db-that-shadowed-the-real-one">6.
+<h3 id="6-removed-a-0-byte-tracked-db-that-shadowed-the-real-one">6.
 Removed a 0-byte tracked DB that shadowed the real one</h3>
 <p><code>docs/workable-items.db</code> (0 bytes, 0 tables) sat beside
 <code>docs/workable_items.db</code> (3 MB, 637 items, 400 references) —
 one character apart. Nothing live opened it, which is exactly why it
 survived; the day something did, it would have reported an empty
 tracker.</p>
-<h3 id="docs-index-had-no-generator">7. Docs index had no generator</h3>
+<h3 id="7-docs-index-had-no-generator">7. Docs index had no
+generator</h3>
 <p><code>docs/scripts/README.md</code> was hand-maintained with
 <strong>no generator anywhere</strong>, so every generated guide got a
 file and no index row. Generator written test-first
 (<code>scripts/testing/gen_scripts_docs_index.py</code>); orphans under
 <code>docs/scripts/</code> <strong>197 → 0</strong>, repo-wide
 <strong>210 → 18</strong>.</p>
-<p><strong>The pattern across all seven</strong>: the instrument’s
+<p><strong>The pattern across all seven</strong>: the instrument's
 <em>aim</em>, not its soundness, kept failing. Every correction came
 from running the command and reading its actual output — never from
 re-examining reasoning.</p>
@@ -826,7 +1157,7 @@ re-examining reasoning.</p>
 <p><strong>Every fact in CURRENT STATE was measured with the command
 printed beside it, at 2026-12-04T14:02:38Z.</strong> Everything under
 HISTORY is a dated record kept for the decision trail; a commit hash
-quoted there is that cycle’s hash and <strong>must not</strong> be
+quoted there is that cycle's hash and <strong>must not</strong> be
 treated as the current tree. If this file and
 <code>git rev-parse HEAD</code> disagree, the command wins (§11.4.6) —
 and this file is then stale and must be regenerated, not trusted.</p>
@@ -853,7 +1184,7 @@ and the REV 13/14 rows further down disagree, <strong>these
 win</strong>; the REV 13/14 rows stay as the measured baseline for the
 metrics they name.</p>
 </blockquote>
-<h3 id="the-wave-queue-owns-the-loop-wave_supervisor.py">The wave queue
+<h3 id="the-wave-queue-owns-the-loop--wave_supervisorpy">The wave queue
 owns the loop — <code>wave_supervisor.py</code></h3>
 <p><strong>Why it exists.</strong> A stability census over <strong>296
 subagent runs</strong> found <strong>77 TIMEOUTs</strong>, and the shape
@@ -861,16 +1192,11 @@ mattered more than the count: a hand-written wave launches, some agents
 die at the 1800 s wall, <strong>nothing re-launches them</strong>, the
 conductor notices later, the operator prods, and a new wave then
 re-derives its task list from scratch so two waves drift. The queue
-removes the conductor’s attention from the critical path: <em>a timeout
+removes the conductor's attention from the critical path: <em>a timeout
 is an ATTEMPT, not a loss; a finished wave is a QUEUE POSITION, not a
 stop</em> (§11.4.232 long-op delayed-state, §11.4.233 control plane).
 The narrative and the census are in the module docstring.</p>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Fact</th>
@@ -897,7 +1223,7 @@ The narrative and the census are in the module docstring.</p>
 <code>$3</code> prints task titles and calls them states (measured — see
 <a href="#session-corrections-a-successor-must-carry">Session
 corrections</a>)</td>
-<td><code>awk -F'\t' 'NR&gt;1{print $4}' docs/mission/v77/wave_queue.tsv \| sort \| uniq -c</code></td>
+<td><code>awk -F'\t' 'NR&gt;1{print $4}' docs/mission/v77/wave_queue.tsv | sort | uniq -c</code></td>
 </tr>
 <tr>
 <td>Commands</td>
@@ -922,7 +1248,7 @@ refused start</strong> · <code>2</code> BLIND (queue unreadable/absent,
 <tr>
 <td>Running rows</td>
 <td><code>T036</code> (HelixQA bank run) and <code>T047</code> (§11.4.60
-eight-class export sync, note <code>wave-6</code>); <code>T036</code>’s
+eight-class export sync, note <code>wave-6</code>); <code>T036</code>'s
 note is empty — <strong>read the <code>note</code>, it is not always
 there</strong></td>
 <td>queue <code>note</code> column</td>
@@ -946,14 +1272,9 @@ writes <strong>every</strong> row back as <code>state=pending</code>,
 <code>tasks.md</code> carries <strong>33 task lines and 0
 <code>- [x]</code> lines</strong>, a re-seed would reset 15 done + 2
 running rows and <strong>wipe the <code>note</code> column, which is the
-only place a task’s real outcome is recorded</strong>. The consequences
+only place a task's real outcome is recorded</strong>. The consequences
 are measured, not argued:</p>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Defect</th>
@@ -974,7 +1295,7 @@ token</td>
 <td>of the 33 task lines only <strong>29</strong> are single ids; the
 other <strong>4 are ID-RANGE rows</strong> — <code>T011–T019</code>,
 <code>T020–T034</code>, <code>T039–T043</code>, <code>T044–T046</code>,
-covering <strong>32 task slots</strong> — which <code>seed</code>’s
+covering <strong>32 task slots</strong> — which <code>seed</code>'s
 <code>p[1:].isdigit()</code> filter rejects</td>
 <td>a re-seed writes <strong>29</strong> rows and <strong>silently drops
 32 task slots</strong></td>
@@ -1007,7 +1328,7 @@ multi-subscription workstream and its blocker (corrected)</h3>
 <p><strong>Two components, one workstream.</strong>
 <code>pi-multi-account</code> <strong>^1.29.0</strong> (declared in
 <code>~/.pi/agent/npm/package.json</code>, live on this host) exposes
-numbered account slots through Pi’s interactive <code>/login</code>
+numbered account slots through Pi's interactive <code>/login</code>
 picker. On Pi <strong>1.8.0</strong> that picker never rendered a
 numbered slot across three attempts, so every <code>/login</code>
 <strong>overwrote</strong> the single <code>anthropic</code> entry
@@ -1028,7 +1349,7 @@ slot <code>oauth</code>; exits <code>0</code> PASS / <code>1</code> FAIL
 / <code>2</code> BLIND / <code>3</code> SKIP / <code>64</code> usage).
 Guides: <code>docs/scripts/msub.md</code>, ownership
 <code>docs/multi_subscription/EXTENSION_OWNERSHIP.md</code>.</p>
-<p><strong>CLAUDE WORKS — the earlier “zero slots published” diagnosis
+<p><strong>CLAUDE WORKS — the earlier "zero slots published" diagnosis
 is WITHDRAWN. Kimi is AUTHENTICATED but UNPROVISIONED.</strong> Both
 halves re-measured first-hand at 2026-12-07T18:32Z, not copied from a
 commit message.</p>
@@ -1037,7 +1358,7 @@ commit message.</p>
 <code>e61cf1d9</code>) concluded that <strong>zero slots were
 published</strong> and the proxy had nothing to serve. <strong>That
 conclusion was wrong</strong>: the probe sent <strong>no auth header at
-all</strong>, so the proxy’s <code>presentedCredential()</code> returned
+all</strong>, so the proxy's <code>presentedCredential()</code> returned
 <code>undefined</code> and admission correctly refused with
 <strong>401</strong>. The 401 was a refusal of <em>the probe</em>, not
 evidence of an empty pool. Corrected by
@@ -1056,11 +1377,6 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="
 <span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">-H</span> <span class="st">&quot;x-api-key: </span><span class="va">$K</span><span class="st">&quot;</span> <span class="at">-H</span> <span class="st">&#39;anthropic-version: 2023-06-01&#39;</span> <span class="at">-H</span> <span class="st">&#39;content-type: application/json&#39;</span> <span class="at">-d</span> <span class="st">&#39;{}&#39;</span></span>
 <span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co">#   -&gt; 400 {&quot;error&quot;:{&quot;message&quot;:&quot;model: Field required&quot;},&quot;request_id&quot;:&quot;req_011…&quot;}  = the request REACHED Anthropic</span></span></code></pre></div>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Probe (2026-12-07T18:32Z)</th>
@@ -1097,7 +1413,7 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="
 <td><strong>200</strong>,
 <code>"model":"claude-haiku-4-5-20251001"</code>, content
 <code>"OK"</code></td>
-<td><strong>CLAUDE IS USABLE NOW</strong> (the finding’s own run was 3/3
+<td><strong>CLAUDE IS USABLE NOW</strong> (the finding's own run was 3/3
 identical, §11.4.50)</td>
 </tr>
 </tbody>
@@ -1109,7 +1425,7 @@ identical, §11.4.50)</td>
 <code>claude-sonnet-4-6</code>, <code>claude-sonnet-4-5</code>,
 <code>claude-haiku-4-5</code>. <code>claude-sonnet-4-6</code> answered
 <strong>429 <code>rate_limit_error</code></strong> (a real limit, not
-misconfiguration) in the finding’s run. The verified-green, cheap-tier
+misconfiguration) in the finding's run. The verified-green, cheap-tier
 choice is <strong><code>claude-haiku-4-5</code></strong> (§11.4.301
 default-deny: the cheap tier is the default and an expensive tier needs
 <code>HELIX_ALLOW_EXPENSIVE_MODELS=1</code>).</p>
@@ -1125,11 +1441,6 @@ cursor proxy, which answers <code>/v1/models</code>
 listener). A credential with no provider entry and no route is
 <strong>unprovisioned</strong>; re-logging in would not change it.</p>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Pool fact</th>
@@ -1190,7 +1501,7 @@ these look like slots and certify nothing</strong></td>
 being usable).</strong> The blocker that remains is
 <strong>breadth</strong>, not reachability: 5 Claude + 2 Kimi distinct
 identities. (1) Logins that actually <em>create</em> slots —
-<strong>publication is the login’s job</strong>;
+<strong>publication is the login's job</strong>;
 <code>/msub capture</code> preserves a credential and <strong>does not
 publish it</strong>. (2) Confirm publication, not credential presence,
 with the keyed probe above. (3) Kimi needs a <strong>provider entry + a
@@ -1200,7 +1511,7 @@ Queue rows: <code>T049</code> (Claude logins 2–5) and <code>T050</code>
 verifies the pool; <code>T052</code> proves failover under a real limit,
 which cannot be claimed without a real limit hit.</p>
 <p><strong>Do not chase the 401.</strong> A successor who reads the
-withdrawn diagnosis will spend a session trying to “publish slots” for a
+withdrawn diagnosis will spend a session trying to "publish slots" for a
 pool that already serves requests. The state to start from is:
 <strong>Claude usable on <code>claude-haiku-4-5</code>; Kimi
 unprovisioned; the pool gate still <code>BLIND</code> because no valid
@@ -1259,11 +1570,11 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb4-1"><a href="
 </tbody>
 </table>
 <p><strong>Approval state — stated as measured, because the tree and the
-session disagree.</strong> The document’s own recorded status at HEAD is
+session disagree.</strong> The document's own recorded status at HEAD is
 <code>Status | PROPOSED — awaiting operator approval</code> (Revision 2,
 <code>Last modified 2026-12-07T15:06:10Z</code>), and its §9 says in as
-many words <em>“This decision closes nothing and is not the
-approval.”</em> The operator <strong>did</strong> approve the 34-item
+many words <em>"This decision closes nothing and is not the
+approval."</em> The operator <strong>did</strong> approve the 34-item
 bar during the 2026-12-07 session, but <strong>that approval was not
 written back into the Status line</strong>, so a successor cannot read
 it out of the tree: <code>UNCONFIRMED:</code> from the repository until
@@ -1274,11 +1585,11 @@ the same change</strong> that first relies on it.</p>
 act</strong> (<code>docs/mission/v74/OPERATOR_ACTIONS.md</code>:
 <code>CON-498</code>, <code>CON-574</code>, <code>CON-624</code>,
 <code>CON-645</code>). That count has since <strong>moved down twice,
-both by measurement</strong>: <code>CON-624</code>’s “operator act” was
+both by measurement</strong>: <code>CON-624</code>'s "operator act" was
 <strong>provably FALSE</strong> — the token is the author of both PRs
 and §11.4.297 gates <em>merging</em>, not <em>closing</em> — so
 §11.4.21(a) had never been exhausted; it was fixed and closed
-(<code>07f9d9f7</code>). <code>CON-645</code>’s framing is likewise
+(<code>07f9d9f7</code>). <code>CON-645</code>'s framing is likewise
 refined: the hook <strong>exists</strong> and
 <code>CM-REQUEST-CAPTURE-HOOK-WIRED</code> PASSes, but
 <code>.claude/settings.json</code> is untracked and ignored by
@@ -1286,14 +1597,9 @@ refined: the hook <strong>exists</strong> and
 <strong>NOT-DELIVERED</strong>, not missing. <strong>Re-derive the
 operator-act set; do not quote four.</strong></p>
 <h3
-id="speckit-spec-002-v77-unblocked-and-its-task-list-is-not-the-queue">SpecKit
+id="speckit-spec-002-v77--unblocked-and-its-task-list-is-not-the-queue">SpecKit
 spec 002 (v77) — unblocked, and its task list is NOT the queue</h3>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Fact</th>
@@ -1328,8 +1634,8 @@ survives a fresh clone instead of recurring</td>
 </tr>
 <tr>
 <td>Stale caveat in that doc</td>
-<td>it says <em>“No <code>plan.md</code> and no <code>tasks.md</code>
-exist yet, deliberately”</em> — <strong>both exist now</strong>
+<td>it says <em>"No <code>plan.md</code> and no <code>tasks.md</code>
+exist yet, deliberately"</em> — <strong>both exist now</strong>
 (measured above); read that sentence as history</td>
 <td>—</td>
 </tr>
@@ -1350,9 +1656,9 @@ represent</td>
 </tbody>
 </table>
 <p>The consequence that matters: <strong><code>tasks.md</code> is the
-queue’s INPUT, never its state.</strong> <code>seed</code> copies the
+queue's INPUT, never its state.</strong> <code>seed</code> copies the
 text verbatim and resets state, so the checked/unchecked boxes and the
-queue’s <code>note</code> column are two different recordings of the
+queue's <code>note</code> column are two different recordings of the
 same work and they have already drifted apart. Update the queue; a
 <code>tasks.md</code> checkbox edit does nothing, and a re-seed
 <strong>undoes</strong> everything the queue knows.</p>
@@ -1365,14 +1671,9 @@ premise of <strong>57</strong> priority items (every
 <code>Type=Bug</code> plus every title naming a gate/test/build/release)
 by running the command each item cites, reading the artefact it names,
 or probing the shipped tool with a positive <strong>and</strong>
-negative control needle. The verdict distribution is in that file’s §1;
+negative control needle. The verdict distribution is in that file's §1;
 the actionable reading is:</p>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Bucket</th>
@@ -1412,21 +1713,16 @@ backlog carries <strong>zero</strong> closure criteria (0 of 546 rows);
 magnitudes rot fastest (<code>CON-654</code> 221 → 10,
 <code>CON-653</code> 171 → 321, <code>CON-669</code> 29 dirty paths →
 1); line-number citations rot into unrelated code
-(<code>CON-328</code>’s <code>jev-gate.sh:353/454/466</code> now hold a
+(<code>CON-328</code>'s <code>jev-gate.sh:353/454/466</code> now hold a
 tokenizer and <code>_build_req</code>), so <strong>cite a symbol or a
 grep, never a bare line number</strong>; and the prior triage was wrong
 in <strong>both</strong> directions (<code>CON-644</code> stale,
 <code>CON-645</code> <em>understated</em>). <strong>Verify the premise
 before you act on the title — every time.</strong></p>
-<p><strong>2. The queue’s task TEXT ages; read the <code>note</code>,
+<p><strong>2. The queue's task TEXT ages; read the <code>note</code>,
 not the <code>brief</code>.</strong> Three measured instances, all in
 <code>docs/mission/v77/wave_queue.tsv</code>:</p>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Row</th>
@@ -1437,32 +1733,32 @@ not the <code>brief</code>.</strong> Three measured instances, all in
 <tbody>
 <tr>
 <td><code>T003</code></td>
-<td>“Fix the <code>rb_curl</code> missing <code>-L</code>: a 301
-read-back reports UNCONFIRMED while the run exits 0”</td>
+<td>"Fix the <code>rb_curl</code> missing <code>-L</code>: a 301
+read-back reports UNCONFIRMED while the run exits 0"</td>
 <td><strong>already fixed before the row existed</strong> —
 <code>release_all.sh:687-691</code> runs
 <code>curl -sS -L --max-redirs</code>, with an in-source comment
 recording the 2026-12-07 measurement. Its <code>note</code> records
-unrelated work: <em>“destructive-guard bypass CLOSED: bypass rc=2,
-control rc=2”</em></td>
+unrelated work: <em>"destructive-guard bypass CLOSED: bypass rc=2,
+control rc=2"</em></td>
 </tr>
 <tr>
 <td><code>T007</code></td>
-<td>“CON-645 — needs operator act. Record and block.”</td>
+<td>"CON-645 — needs operator act. Record and block."</td>
 <td>the commit that closed it (<code>07f9d9f7</code>) records the
 <strong>DDL reconciliation</strong> — <code>schema.sql</code> seeds
 version <strong>8</strong> not 4, <strong>does</strong> declare
 <code>test_diary</code>, and is byte-identical to
-<code>schema_embed.sql</code> — which is <code>T038</code>’s brief. The
+<code>schema_embed.sql</code> — which is <code>T038</code>'s brief. The
 id was repurposed; the premise was stale on all three counts</td>
 </tr>
 <tr>
 <td><code>T048</code></td>
-<td>“<code>pi-msub</code> identity defect — stable claim instead of
-secret …”</td>
+<td>"<code>pi-msub</code> identity defect — stable claim instead of
+secret …"</td>
 <td><strong>already fixed in an earlier wave</strong>:
-<code>attempts=0</code>, note <em>“already fixed … mutant C2b kills
-pre-fix 23/46, fix 69/69”</em></td>
+<code>attempts=0</code>, note <em>"already fixed … mutant C2b kills
+pre-fix 23/46, fix 69/69"</em></td>
 </tr>
 </tbody>
 </table>
@@ -1472,10 +1768,10 @@ starting a row, read its <code>note</code> <strong>and</strong>
 before reporting it done, write the measured outcome into
 <code>--note</code> so the next session inherits evidence instead of a
 claim. The same trap applies to <code>T006</code>
-(<code>CON-624</code>), whose <em>“operator act”</em> was provably
+(<code>CON-624</code>), whose <em>"operator act"</em> was provably
 false.</p>
 <p><strong>3. My own measurement bugs — the count was 9, and this
-revision contributed the tenth.</strong> The conductor’s session tally
+revision contributed the tenth.</strong> The conductor's session tally
 was <strong>nine</strong> ad-hoc instrument defects. Seven are named
 below: <strong>#1, #2 and #7 are mine from this session</strong> (#7
 made while writing this document, and the most instructive of the set),
@@ -1485,12 +1781,6 @@ statement is that <strong>the remaining three live only in the session
 transcript — which is precisely why the count must not be trusted and
 the rules must be</strong>:</p>
 <table>
-<colgroup>
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-<col style="width: 25%" />
-</colgroup>
 <thead>
 <tr>
 <th>#</th>
@@ -1507,7 +1797,7 @@ the rules must be</strong>:</p>
 titles as states</td>
 <td>reproduced 2026-12-07 in this session; correct field is
 <code>$4</code></td>
-<td>name the column, or use the tool’s own <code>status</code>
+<td>name the column, or use the tool's own <code>status</code>
 subcommand</td>
 </tr>
 <tr>
@@ -1526,7 +1816,7 @@ overwrite it</td>
 <td><code>seed</code> split the task line on whitespace and took index
 <code>[2]</code>, which is <code>']'</code>, so <strong>the entire queue
 was keyed on one bogus id</strong></td>
-<td>recorded in-source in <code>seed()</code>’s own comment (the id is
+<td>recorded in-source in <code>seed()</code>'s own comment (the id is
 at index 3)</td>
 <td>a parser that yields one repeated key everywhere has parsed
 nothing</td>
@@ -1545,8 +1835,8 @@ produced no measurement</td>
 <tr>
 <td>5</td>
 <td>The mutation ratchet read <code>artefact=0</code> while <strong>94
-of 347 gates were <code>unknown</code></strong> — “no gate is
-artefact-class” was a consequence of not looking; reading 30 real bodies
+of 347 gates were <code>unknown</code></strong> — "no gate is
+artefact-class" was a consequence of not looking; reading 30 real bodies
 found <strong>2</strong></td>
 <td><code>## CORRECTIONS</code> §4 above</td>
 <td><code>unknown</code>/<code>BLIND</code> is never zero</td>
@@ -1565,8 +1855,8 @@ window</td>
 it.</strong> Two hypotheses — <em>no credential</em> and <em>no
 published slot</em> — produce the <strong>identical 401 body</strong>. I
 ran a route-vs-route control (404 <code>not a slot route</code> for
-<code>/</code>, 401 for the messages route) and concluded “the route is
-registered, so it refuses on publication”. That control proves
+<code>/</code>, 401 for the messages route) and concluded "the route is
+registered, so it refuses on publication". That control proves
 <strong>route existence</strong>, not <strong>which condition
 fired</strong>: a request with no auth header is refused by admission
 <strong>before</strong> the slot question is asked, so the 401 body says
@@ -1576,7 +1866,7 @@ published placeholder key settles it in 15 ms (400
 <code>model: Field required</code> + a real <code>request_id</code>) and
 Claude answers <strong>200</strong>. A control must exercise the
 <strong>condition</strong>, not a neighbouring one</td>
-<td>this document’s <a
+<td>this document's <a
 href="#the-multi-subscription-workstream-and-its-blocker-corrected">blocker
 section</a>; <code>docs/findings/live-model-verification.md</code>
 records the same error made twice in one session</td>
@@ -1600,11 +1890,6 @@ resuming session that read the REV 13 numbers would have started from
 four false premises.</p>
 </blockquote>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Fact</th>
@@ -1651,7 +1936,7 @@ decides which class is which)</td>
 <td>Ratchet</td>
 <td>live-by-DEFAULT, re-baselined per metric (<code>CODE_TOTAL</code>
 and <code>UNIMPLEMENTED_GATE_DEBT</code> each with its own ceiling;
-neither borrows the other’s headroom), wired into
+neither borrows the other's headroom), wired into
 <code>verify-all-constitution-rules.sh</code>. It is <strong>RED at this
 revision</strong>:
 <code>class='shortcoming' live=6 &gt; ceiling=5</code> — the gate
@@ -1683,7 +1968,7 @@ gate is <strong>RED</strong> on this tree</td>
 </table>
 <h3 id="the-two-findings-that-change-the-picture">The two findings that
 change the picture</h3>
-<p><strong>1. Four “green” gates were measuring artefacts, not the
+<p><strong>1. Four "green" gates were measuring artefacts, not the
 tree.</strong> <code>cm_zero_findings_monotone_ratchet</code> read the
 checked-in ledger and printed it as <code>total_live=</code>; the ledger
 said 1311 == the ceiling, so it PASSed by construction while the tree
@@ -1693,7 +1978,7 @@ anything</strong> — there is no
 one that does not exist); the real seam is
 <code>scripts/verify-all-constitution-rules.sh</code>, and the gate was
 absent from its registry. <code>tests/test_type_coverage.sh</code>
-validated the manifest’s TEXT and reported
+validated the manifest's TEXT and reported
 <code>ddos 1 COVERED ok</code> for a file that has never existed.
 <code>CM-DOC-REVISION-HEADER-PRESENT</code> was mandated by §11.4.44 and
 had <strong>no implementation at all</strong>. All four are now fixed;
@@ -1725,7 +2010,7 @@ fields it actually observes instead of hardcoding <code>source</code>,
 and the custody blocker was cleared on a real item. Measured since:
 <code>complete</code> 4 → 5 → 10 → 22
 (<code>CUSTODY: done=104 complete=22 evidence_only=0 incomplete=82</code>
-in the table above). So “complete froze at 4” describes the earlier
+in the table above). So "complete froze at 4" describes the earlier
 state of this revision, not the current one; the sweep is still RED, but
 now because the live tracker genuinely carries unguarded
 <code>done</code> items, not because the harness cannot record them.</p>
@@ -1752,11 +2037,6 @@ work makes the release gate redder. Measured: <code>done</code> went 88
 close+guard atomically.</p>
 <hr />
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Fact</th>
@@ -1786,7 +2066,7 @@ close+guard atomically.</p>
 <code>helixconstitution-v73.6</code>,
 <code>helixconstitution-v73.5</code>,
 <code>helixconstitution-v73.4</code></td>
-<td><code>git tag --sort=-v:refname \| head -5</code></td>
+<td><code>git tag --sort=-v:refname | head -5</code></td>
 </tr>
 <tr>
 <td>Latest release</td>
@@ -1804,7 +2084,7 @@ close+guard atomically.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="release-state-of-helixconstitution-v73.6">Release state of
+<h3 id="release-state-of-helixconstitution-v736">Release state of
 <code>helixconstitution-v73.6</code></h3>
 <p>Two independent readings are given because they answer different
 questions: what the release engine recorded when it published, and what
@@ -1812,11 +2092,6 @@ the platform answers <strong>now</strong> to a read-only request from
 this host. The second is stronger; it is also subject to authentication,
 which is stated where it applies.</p>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Target</th>
@@ -1835,7 +2110,7 @@ which is stated where it applies.</p>
 <td><code>github:HelixDevelopment/HelixConstitution</code> (old
 name)</td>
 <td>PASS (<code>gh</code>), <code>22c7aed0</code></td>
-<td><strong>200</strong> via the API’s own redirect to repository id
+<td><strong>200</strong> via the API's own redirect to repository id
 <code>1238419173</code></td>
 </tr>
 <tr>
@@ -1874,7 +2149,7 @@ here</td>
 200)</strong> at <code>12:22:40Z</code> after the payload fix
 (<code>a5979c27</code>)</td>
 <td><strong>403</strong> unauthenticated — <code>UNCONFIRMED:</code>
-from here, but the engine’s own 200 is recorded</td>
+from here, but the engine's own 200 is recorded</td>
 </tr>
 <tr>
 <td><code>gitverse:helixdevelopment/HelixConstitution</code></td>
@@ -1893,7 +2168,7 @@ publish-evidence commits <code>df372fc9</code>, <code>22c7aed0</code>,
 <code>6a52e411</code>, <code>a5979c27</code> (the report was rewritten
 once per attempt, so its HEAD version shows only the last
 <code>--publish-only</code> run against GitFlic — the per-attempt states
-above are read from each commit’s own copy of that file).</p>
+above are read from each commit's own copy of that file).</p>
 <h3 id="what-the-last-cycles-actually-did-git-log---oneline--25">What
 the last cycles actually did (<code>git log --oneline -25</code>)</h3>
 <ol type="1">
@@ -1917,14 +2192,14 @@ PREPARE phase called tools with flags they do not take — found by
 running it) followed.</li>
 <li><strong><code>helixconstitution-v73.6</code> was then released for
 real and the real run found four publisher defects no dry run had
-shown</strong> — <code>d00e1eab</code>: GitHub’s 125 000-character
+shown</strong> — <code>d00e1eab</code>: GitHub's 125 000-character
 release-body limit (bodies now capped at 100 000 with a pointer to the
-CHANGELOG), GitHub’s 307 redirect on the renamed repository (curl now
+CHANGELOG), GitHub's 307 redirect on the renamed repository (curl now
 follows redirects), a GitFlic payload file that was silently EMPTY
 because a hardcoded <code>/tmp</code> path survived an earlier edit
-(written via stdout now), GitFlic’s own <code>description</code> cap
+(written via stdout now), GitFlic's own <code>description</code> cap
 (8000 characters, measured), and a GitVerse 422 that was being
-mis-reported as “already exists” (now only 409, or a 422 whose body says
+mis-reported as "already exists" (now only 409, or a 422 whose body says
 already/exists, is a skip). Also <code>PUSH_REMOTES</code>: URL
 comparison cannot detect a GitHub rename. The engine reports
 <code>RELEASE PARTIAL</code> while any platform fails — never
@@ -1937,14 +2212,9 @@ filed CON-637; <code>3f5eede4</code> released
 that status stated in its changelog; <code>73f42154</code> recorded the
 measured v73.5 publication.</li>
 </ol>
-<h3 id="outstanding-work-counted-not-remembered">Outstanding work —
+<h3 id="outstanding-work--counted-not-remembered">Outstanding work —
 counted, not remembered</h3>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Source</th>
@@ -1961,7 +2231,7 @@ counted, not remembered</h3>
 <tr>
 <td>— <code>Queued</code></td>
 <td><strong>492</strong></td>
-<td><code>grep '^\*\*Status:\*\*' docs/Issues.md \| sed 's/.*Status:\*\* *//' \| sort \| uniq -c</code></td>
+<td><code>grep '^\*\*Status:\*\*' docs/Issues.md | sed 's/.*Status:\*\* *//' | sort | uniq -c</code></td>
 </tr>
 <tr>
 <td>— <code>In progress</code></td>
@@ -1993,14 +2263,14 @@ counted, not remembered</h3>
 <p>Measured 2026-12-04T21:45Z, after the §11.4.294 remediation recorded
 in the newest HISTORY entry (it moved two Bug items out of
 <code>Fixed.md</code> back to <code>Reopened</code>). The previous
-revision’s numbers for <code>Issues.md</code> (556) and
+revision's numbers for <code>Issues.md</code> (556) and
 <code>Fixed.md</code> (46) did not match the tree at HEAD either — that
 drift predates this cycle and is not claimed fixed here beyond restating
 the measured counts.</p>
 <p><code>docs/jev/MASTER_TODO.md</code> is <strong>Revision 1,
-2026-12-01</strong> — the older Jev activation plan (“the decision layer
+2026-12-01</strong> — the older Jev activation plan ("the decision layer
 is actively used (TypeSafe primary), calibrated, reported,
-token-saving”). Its two <code>Backlog</code> tables are <strong>empty at
+token-saving"). Its two <code>Backlog</code> tables are <strong>empty at
 HEAD</strong> and its <code>Log</code> holds one 2026-12-01 line plus
 the 2026-12-04 cycle narrative, whose worktree rows
 (<code>feat/setup-sh</code>, <code>feat/update-sh</code>,
@@ -2030,9 +2300,9 @@ force</strong> — confirm with the operator before concluding reviews can
 or cannot run.</li>
 <li><strong>GitHub organisation token policy.</strong> A read-only
 <code>gh api</code> call against the <code>HelixDevelopment</code>
-organisation returns HTTP <strong>403</strong>: “forbids access via a
-fine-grained personal access tokens if the token’s lifetime is greater
-than 366 days”. Unauthenticated reads of public endpoints work (200
+organisation returns HTTP <strong>403</strong>: "forbids access via a
+fine-grained personal access tokens if the token's lifetime is greater
+than 366 days". Unauthenticated reads of public endpoints work (200
 above); <code>gh</code>-mediated work does not until the token lifetime
 is shortened or a classic token is installed.</li>
 <li><strong>Host at write time</strong> (<code>df -h /</code>,
@@ -2042,7 +2312,7 @@ is shortened or a classic token is installed.</li>
 one at a time.</li>
 </ul>
 <h2
-id="resumption-checklist-run-these-before-acting-on-anything-above">RESUMPTION
+id="resumption-checklist--run-these-before-acting-on-anything-above">RESUMPTION
 CHECKLIST — run these before acting on anything above</h2>
 <div class="sourceCode" id="cb5"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> /home/milosvasic/Projects/constitution</span>
@@ -2089,16 +2359,16 @@ roster-accept step the older revisions describe is no longer the blocker
 (see <code>docs/qa/release-runbook.md</code>).</p>
 <hr />
 <h2
-id="history-dated-records-kept-for-the-decision-trail-not-current-state">HISTORY
+id="history--dated-records-kept-for-the-decision-trail-not-current-state">HISTORY
 — dated records, kept for the decision trail, NOT current state</h2>
 <blockquote>
 <p>Everything below this line was written during earlier cycles. The
-hashes, counts and blocker lists in it are that cycle’s, not today’s.
+hashes, counts and blocker lists in it are that cycle's, not today's.
 Read it for <em>why</em> decisions were taken (D17–D27, the alias ban,
 the toolkit snapshot), never for <em>what is true now</em>.</p>
 </blockquote>
 <h2
-id="history-rev-12-2026-12-04-2145-utc-11.4.294-reproduction-state-remediation">HISTORY
+id="history--rev-12-2026-12-04-2145-utc-114294-reproduction-state-remediation">HISTORY
 — REV 12, 2026-12-04 21:45 UTC (§11.4.294 reproduction-state
 remediation)</h2>
 <p>An independent audit reported that six Bug items sat closed as fixed
@@ -2120,11 +2390,6 @@ invisible.</p>
 <p>Two dispositions, decided from evidence that exists, never by
 inventing it:</p>
 <table>
-<colgroup>
-<col style="width: 33%" />
-<col style="width: 33%" />
-<col style="width: 33%" />
-</colgroup>
 <thead>
 <tr>
 <th>Item</th>
@@ -2148,7 +2413,7 @@ PASS both captured; re-run now, <code>needle=ok</code></td>
 <tr>
 <td>CON-636</td>
 <td>kept closed, state recorded</td>
-<td>T17 GREEN re-run and the suite’s <code>result_sha256</code> is
+<td>T17 GREEN re-run and the suite's <code>result_sha256</code> is
 byte-identical to the recorded value; M15 still kills the blind
 probe</td>
 </tr>
@@ -2176,7 +2441,7 @@ supports the closure</td>
 <code>host-only</code> surface. None is a live-device observation, so
 none was recorded as <code>reproduced-live</code>. Evidence:
 <code>docs/qa/repro-gate-unset-2026-12-04/VERIFICATION.md</code> plus
-each item’s own artefact.</p>
+each item's own artefact.</p>
 <p>After the change: <code>validate</code> OK (605 items), and
 <code>SELECT count(*) ... type='Bug' AND status LIKE '%Fixed.md%' AND reproduction_state='UNSET'</code>
 returns <strong>0</strong>.
@@ -2185,7 +2450,7 @@ trackers and exported all four §11.4.60 classes.</p>
 <p>The two demotions are NOT claims that the defects are broken again.
 They say the closure was unsupported, which is all the evidence
 supports.</p>
-<h2 id="history-revision-7-body-2026-12-03-2229-utc-superseded">HISTORY
+<h2 id="history--revision-7-body-2026-12-03-2229-utc-superseded">HISTORY
 — Revision 7 body (2026-12-03 22:29 UTC; superseded)</h2>
 <h3 id="restart-note-read-first">RESTART NOTE (read first)</h3>
 <p>The Pi extension
@@ -2193,8 +2458,8 @@ supports.</p>
 2026-12-03 ~16:40 and is byte-identical to
 <code>plugins/pi-constitution/pi-constitution.ts</code> (md5
 <code>77d0da36…</code>). A Pi session started BEFORE that time runs the
-OLD in-memory module and still shows the false “Constitution submodule
-missing … Proceed anyway (risking governance drift)?” prompt.
+OLD in-memory module and still shows the false "Constitution submodule
+missing … Proceed anyway (risking governance drift)?" prompt.
 <strong>Restart Pi; the correct line afterwards is
 <code>Constitution: self (canonical root at /home/milosvasic/Projects/constitution)</code>
 with no prompt.</strong> Evidence (as of 2026-12-03; the suite has 33
@@ -2204,10 +2469,10 @@ including case <code>i</code> that reproduces the exact production
 failure (git probe returns null → state must stay <code>self</code>,
 <code>gitRootSource=.git-entry</code>).</p>
 <h3 id="operator-constraint-in-force">OPERATOR CONSTRAINT IN FORCE</h3>
-<p><strong>D20 (verbatim):</strong> “Do not trigger or use any of Claude
+<p><strong>D20 (verbatim):</strong> "Do not trigger or use any of Claude
 Toolkit claude native aliases (claude1, claude2, claude3, claude4,
 claude5) since we are using them now heavily on different project(s)
-!!!” — all such workers were terminated 16:04;
+!!!" — all such workers were terminated 16:04;
 <code>~/.cache/jev-safety/{run_worker,launch}.sh</code> are renamed
 <code>*.DISABLED-claude-aliases-forbidden</code>. Consequence: the
 mandatory independent Opus/Sonnet reviews (§11.4.209) CANNOT run until
@@ -2265,13 +2530,13 @@ blindness, guard-SIGKILL, T1 precision, RM-D) in
 data loss; R2-2 fail-open walk) in <code>wt-update</code>.</li>
 <li><code>setup.sh</code> round-4 verification (C1 critical rollback
 data loss; I1 identity on incoming content; I2 dangling marker; I3
-orphan gitlink; I4 codegraph false “finished”) in
+orphan gitlink; I4 codegraph false "finished") in
 <code>wt-setup</code>.</li>
 </ol>
 <h3 id="owed-at-write-time-rev-7-in-priority-order">Owed at write time
 (rev 7), in priority order</h3>
 <ol type="1">
-<li>Collect the four agents’ evidence; commit the manifest change;
+<li>Collect the four agents' evidence; commit the manifest change;
 commit the tmp-leak round 4; land the two worktrees only after their
 verification passes.</li>
 <li><strong>Commit the claude_toolkit J-09b work</strong> (48 paths)
@@ -2298,7 +2563,7 @@ data lived under <code>/mnt/DATA7TB/helix-work/</code>. Host load ~66
 during the cycle (Lumen bulk index kept running by D13). Disk-heavy
 suites must run one at a time.</p>
 <h2
-id="history-rev-7-addendum-2026-12-03-1810-utc-state-after-the-verification-wave">HISTORY
+id="history--rev-7-addendum-2026-12-03-1810-utc-state-after-the-verification-wave">HISTORY
 — REV 7 ADDENDUM, 2026-12-03 18:10 UTC (state after the verification
 wave)</h2>
 <ul>
@@ -2309,7 +2574,7 @@ CURRENT
 1079→1114 rows (+35, −0, 0 dup, guide resynced); <code>6d62aa1b</code>
 pi-constitution detection now uses <code>node:fs</code> instead of
 <code>pi.exec("test"/"grep"/"readlink")</code> (a gated/failed probe
-used to produce the false “submodule missing” prompt);
+used to produce the false "submodule missing" prompt);
 <code>669614e9</code> temp-hygiene round-4 test precision (no_leak 8/0,
 sweep guard 66/0).</li>
 <li><code>--verify-manifest</code> then exited 3 on ONE problem only:
@@ -2322,13 +2587,13 @@ CURRENT STATE.)</em></li>
 <li><strong><code>setup.sh</code> round-4 VERIFIED (independent agent,
 machine evidence)</strong>: C1 PASS (a bad <code>--ref</code> now
 refuses BEFORE <code>git submodule add</code>, so the pre-existing
-repo’s committed + uncommitted files survive; exit 3,
+repo's committed + uncommitted files survive; exit 3,
 <code>.gitmodules</code> absent), I1 PASS (foreign content never has its
 script executed; exit 3 and undone), I2 PASS (a block whose
 <code>@</code> pointer dangles is replaced), I3 PASS (standalone clone
 updated but its gitlink NOT staged), I4 PASS-with-residual
-(<code>--wait</code>, honest “not verified”, no concurrent lumen index;
-residual: no capability probe of the writer’s <code>--wait</code>, and
+(<code>--wait</code>, honest "not verified", no concurrent lumen index;
+residual: no capability probe of the writer's <code>--wait</code>, and
 the failure message omits exits 2/4). Suite
 <code>tests/install/test_setup_script.sh</code> = 570 PASS / 2 FAIL on
 BOTH runs; both failures are t22 running the REAL hook installer, whose
@@ -2343,7 +2608,7 @@ them
 <li><strong>claude_toolkit</strong>: J-09b committed on branch
 <code>task/j09b-resolver-parity</code> (<strong>a49fba1</strong>, 48
 files) to stop loss; the parent gitlink is deliberately NOT bumped (the
-commit is not on the toolkit’s <code>main</code> and must not be pointed
+commit is not on the toolkit's <code>main</code> and must not be pointed
 at until it lands there).</li>
 <li><strong>Known workaround, remove after restart</strong>:
 <code>submodules/constitution/</code> exists as an EMPTY placeholder
@@ -2354,7 +2619,7 @@ governance files. Delete it once every session runs the fixed extension:
 <code>rm -rf "${PWD:?}/submodules/constitution"</code>.</li>
 </ul>
 <h2
-id="history-rev-8-2026-12-03-1920-utc-autonomous-overnight-mode-operator-afk">HISTORY
+id="history--rev-8-2026-12-03-1920-utc-autonomous-overnight-mode-operator-afk">HISTORY
 — REV 8, 2026-12-03 19:20 UTC (autonomous overnight mode, operator
 AFK)</h2>
 <p><code>main</code> = <strong>d610a578</strong>, all 9 upstreams
@@ -2369,8 +2634,8 @@ on all FOUR of its upstreams; the change is the one shared endpoint/key
 resolution contract + MCP skeleton parity.</li>
 <li><code>dc04a773</code> <strong>base gates landed</strong>
 (account-name-free, manifest census 1114) including
-<code>69c16f5f</code> census rows for that day’s new tests + guide
-resync; pushed after the agent’s merge (it had not published).</li>
+<code>69c16f5f</code> census rows for that day's new tests + guide
+resync; pushed after the agent's merge (it had not published).</li>
 <li><code>a06ba5f9</code> <strong>summary generators</strong>
 (§11.4.12/.53/.60) + <code>sync_issues_docs.sh</code> + 13/13
 tests.</li>
@@ -2418,18 +2683,18 @@ helper files (excluded-set lock).</li>
 <li>CON-615: §12.9 is cited 4× in <code>Constitution.md</code> with NO
 heading — authoring the missing rule is an operator act; only a proposal
 may be produced autonomously.</li>
-<li>CON-602/606/613/614/625/626 per the intake report’s “Needs the
-OPERATOR” list.</li>
+<li>CON-602/606/613/614/625/626 per the intake report's "Needs the
+OPERATOR" list.</li>
 </ul>
 <h2
-id="history-rev-9-2026-12-04-0040-utc-overnight-cycle-second-stretch">HISTORY
+id="history--rev-9-2026-12-04-0040-utc-overnight-cycle-second-stretch">HISTORY
 — REV 9, 2026-12-04 00:40 UTC (overnight cycle, second stretch)</h2>
 <p><code>main</code> = <strong>4c46a50e</strong>, <strong>all 9
 upstreams CURRENT</strong>. Backlog: <strong>598 items</strong>,
 <code>validate: OK</code>. Nothing uncommitted except work owned by
 three running agents (two bug-audit batches and the env-read/ledger
 job).</p>
-<h3 id="landed-since-rev-8-the-release-was-then-code-complete">Landed
+<h3 id="landed-since-rev-8--the-release-was-then-code-complete">Landed
 since rev 8 — the release was then code-complete</h3>
 <ul>
 <li><strong>The bootstrap trio is done and on
@@ -2437,8 +2702,8 @@ since rev 8 — the release was then code-complete</h3>
 (<code>f0fcc609</code>), <code>scripts/setup.sh</code> +
 <code>scripts/install.sh</code> (<code>7503b594</code>). Both reviews
 reproduced a data-loss defect first: update.sh destroyed an uncommitted
-edit to an <code>assume-unchanged</code> file while printing “local
-changes kept”; setup.sh deleted a pre-existing repository (committed AND
+edit to an <code>assume-unchanged</code> file while printing "local
+changes kept"; setup.sh deleted a pre-existing repository (committed AND
 untracked files) on a bad <code>--ref</code>. Proofs:
 <code>docs/qa/update-rev3/</code>,
 <code>docs/qa/setup-rev4/</code>.</li>
@@ -2450,7 +2715,7 @@ reached the summaries. Fixed, plus a contract guard that asks the REAL
 binary (a stubbed engine cannot catch a flag-contract defect), mutation
 killed.</li>
 <li><code>f281d0f3</code> README <strong>doc-link table</strong>
-generated from each document’s own revision header (§11.4.57/.212).</li>
+generated from each document's own revision header (§11.4.57/.212).</li>
 <li><code>4c46a50e</code> <strong>§11.4.44 headers on Issues.md and
 Fixed.md</strong> — parser-safe and generator-preserved (both proved on
 copies first). <code>update_readme_doc_links.sh --check</code> became rc
@@ -2465,7 +2730,7 @@ what <code>CM-BADGE-SELF-VALIDATED</code> validates.</li>
 <li><code>5f5f4c54</code>…<code>276b7137</code>
 <strong><code>doc_revision_bump.sh</code></strong> (the §11.4.44 script
 the canon names and this repo never had), the <strong>§11.4.261
-zero-findings sweep + ratchet</strong> (was “artifact missing”, now
+zero-findings sweep + ratchet</strong> (was "artifact missing", now
 PASS), the <strong>engine CON-313</strong> evidence-chain fix, and the
 canonical <strong>badge-computer metric test</strong> (52/0, lethal
 mutant).</li>
@@ -2489,7 +2754,7 @@ on a dirty tree, and commit messages go through
 </ul>
 <h3 id="gate-state-at-rev-9">Gate state at rev 9</h3>
 <p>badge self-validated PASS · zero-findings sweep PASS · zero-findings
-ratchet PASS (1311 = ceiling, zero headroom — so that night’s work had
+ratchet PASS (1311 = ceiling, zero headroom — so that night's work had
 to not add findings) · gate-ledger ratchet PASS (391 unimplemented &lt;
 394) · escape ratchet honest
 <code>BASELINE SKIP operator_decision_pending</code> · manifest down to
@@ -2498,7 +2763,7 @@ full scenario sweep <strong>UNCONFIRMED</strong> (did not finish inside
 a 1 500 s bound on this host) · §11.4.40 heavy retest <strong>NOT
 RUN</strong>.</p>
 <h3
-id="release-v73.5-as-it-then-stood-three-operator-acts-docsqarelease-runbook.md">Release
+id="release-v735-as-it-then-stood-three-operator-acts-docsqarelease-runbookmd">Release
 v73.5 as it then stood: three operator acts
 (<code>docs/qa/release-runbook.md</code>)</h3>
 <ol type="1">
@@ -2523,24 +2788,24 @@ independent reviews (D20 bans the aliases), CON-629 (escape-ratchet
 ceiling), CON-630 (verifier-seam ledger row), CON-615 (the §12.9 text
 has no heading).</p>
 <h2
-id="history-2026-12-04-2200-utc-con-583-fc_timer-selftest-two-root-causes-both-fixed">HISTORY
+id="history--2026-12-04-2200-utc-con-583-fc_timer-selftest--two-root-causes-both-fixed">HISTORY
 — 2026-12-04 ~22:00 UTC, CON-583: <code>fc_timer</code> selftest — two
 root causes, both fixed</h2>
 <p>Landed in an isolated worktree (not the CURRENT STATE above; that
-stays the conductor’s).</p>
+stays the conductor's).</p>
 <ol type="1">
 <li><strong>Candidate fingerprint resolved to a non-repository.</strong>
 <code>fc_timer.sh</code> took a FIXED four levels above its own
 directory as the default repo root — correct only for the VENDORED
-layout. Self-hosted (this canon’s own checkout) that is the PARENT of
+layout. Self-hosted (this canon's own checkout) that is the PARENT of
 the repository (<code>/home/milosvasic/Projects</code>, not a git
 checkout), so every row carried
 <code>candidate_fingerprint=UNKNOWN</code> — rows the metatest V3-m6
-guard refuses. Now resolved through the canon’s ONE two-layout resolver
+guard refuses. Now resolved through the canon's ONE two-layout resolver
 (<code>scripts/lib/constitution_layout.sh</code>,
 <code>cl_owner_project_of</code>) + a
 <code>--show-superproject-working-tree</code> fallback, lazily so
-<code>FC_TIMING=0</code> stays a pure no-op. The selftest’s own
+<code>FC_TIMING=0</code> stays a pure no-op. The selftest's own
 expectation was loosened by the same defect (its <code>ROOT</code> was
 the same parent) and is now derived independently from git.</li>
 <li><strong>A wall-clock bound standing in for a state
