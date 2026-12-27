@@ -445,6 +445,49 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="main-green-repairs-pre-existing-red-gates-on-main-genuine-defects-only-not-a-release-roadmap-item-con-pending-main-green-provisional-independent-review-owed">Main-green
+repairs: pre-existing red gates on main, genuine defects only (not a
+release; Roadmap-Item CON-PENDING-MAIN-GREEN; PROVISIONAL, independent
+review owed)</h4>
+<ul>
+<li><strong>Fixed (each measured red on <code>github/main</code> in a
+throwaway clone, green after):</strong> <code>CM-DOC-REACHABILITY</code>
+/ <code>CM-DIR-INDEX-LISTS-EVERY-DOC</code> (links added for
+<code>docs/qa/ctx_wp7</code>, <code>scanner_cluster_2026_12_20</code>,
+<code>sync_upstreams_2026_12_18_con537/class_inventory</code>, two
+<code>docs/findings</code> notes and
+<code>docs/guides/review_speed_process.md</code>);
+<code>CM-DOC-REVISION-HEADER-PRESENT</code>
+(<code>docs/scripts/canon_census.md</code> had no header);
+<code>progressive/validate_structure.py</code>
+<code>test_no_placeholders</code> (the exclusion still named the old
+upper-case <code>EVIDENCE</code> directory, which was lowercased by the
+file-layout rule, so generated <code>progressive/evidence/</code> text
+quoting the marker words was scanned);
+<code>CM-CARRIER-SCRIPT-CLASSES</code> (5 of 6 rows added;
+<code>scripts/context/footprint.py</code> is classified honestly as
+<code>adapt</code>, which needs a pinned-set decision, see below);
+<code>CM-GATE-ENV-READS-ALLOWLISTED</code> (6 uncovered reads: the
+engine/builder overrides of <code>cm_context_layers.sh</code>,
+<code>cm_context_footprint_budget.sh</code> and
+<code>cm_skill_surface_budget.sh</code> now go through
+<code>cm_gate_env_set</code> with test-mode seams, so an ambient
+variable can no longer swap the measuring instrument; two reads are
+allowlisted with a reason).</li>
+<li><strong>Tests:</strong> the three paired mutation tests now set
+<code>HELIX_TEST_MODE=1</code> for their engine/builder injections; they
+stay green.</li>
+<li><strong>Not fixed, needs an operator decision (not weakened, not
+baselined):</strong> <code>progressive/twin_exceptions.txt</code> rows
+for §11.4.137/139/149/163 (dropped from the twins by the
+core-vs-on-demand restructure); <code>footprint.py</code> as a pinned
+adapt row; the <code>CM-TRACKED-SYMLINK-NOT-ABSOLUTE</code> A3/A4
+classifier matches <code>skill_budget_gate.sh</code> through comments
+and its scratch needle links;
+<code>CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC</code> mtime parity is a
+property of a fresh checkout, not of the content.</li>
+</ul>
+<h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
 efficiency WP2: generated L0 core and footprint gate (not a release;
 Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review

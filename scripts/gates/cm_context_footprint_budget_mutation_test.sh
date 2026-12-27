@@ -14,6 +14,7 @@ set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL="$(cd "$G/../.." && pwd)"
 GATE="${GATE:-$G/cm_context_footprint_budget.sh}"
+export HELIX_TEST_MODE=1  # opens the (gate, override) seams listed in scripts/lib/gate_env_override.sh CM_GATE_TM_SEAMS; the engine/builder overrides below are ignored without it
 T="$(mktemp -d)"; : "${T:?}"; trap 'chmod -R u+rwx "${T:?}" 2>/dev/null; rm -rf -- "${T:?}"' EXIT
 pass=0; fail=0
 want() { # name want-rc gate root [grep-pattern-in-output] [env...]

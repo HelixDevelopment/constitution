@@ -181,7 +181,7 @@ def test_no_placeholders() -> tuple[bool, str]:
     for p in sorted(PROG.rglob("*")):
         # rules/ are VERBATIM copies of the source; a banned word there is the
         # source's own prose, not a placeholder in delivered code.
-        if "rules" in p.parts or "EVIDENCE" in p.parts or p.name == "cards.json":
+        if "rules" in p.parts or "EVIDENCE" in p.parts or "evidence" in p.parts or p.name == "cards.json":
             # rules/ and cards.json (WP1) are verbatim source copies; EVIDENCE/ is generated output
             # that legitimately QUOTES a banned marker when it reports one.
             continue

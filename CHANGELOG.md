@@ -1,5 +1,11 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Main-green repairs: pre-existing red gates on main, genuine defects only (not a release; Roadmap-Item CON-PENDING-MAIN-GREEN; PROVISIONAL, independent review owed)
+
+- **Fixed (each measured red on `github/main` in a throwaway clone, green after):** `CM-DOC-REACHABILITY` / `CM-DIR-INDEX-LISTS-EVERY-DOC` (links added for `docs/qa/ctx_wp7`, `scanner_cluster_2026_12_20`, `sync_upstreams_2026_12_18_con537/class_inventory`, two `docs/findings` notes and `docs/guides/review_speed_process.md`); `CM-DOC-REVISION-HEADER-PRESENT` (`docs/scripts/canon_census.md` had no header); `progressive/validate_structure.py` `test_no_placeholders` (the exclusion still named the old upper-case `EVIDENCE` directory, which was lowercased by the file-layout rule, so generated `progressive/evidence/` text quoting the marker words was scanned); `CM-CARRIER-SCRIPT-CLASSES` (5 of 6 rows added; `scripts/context/footprint.py` is classified honestly as `adapt`, which needs a pinned-set decision, see below); `CM-GATE-ENV-READS-ALLOWLISTED` (6 uncovered reads: the engine/builder overrides of `cm_context_layers.sh`, `cm_context_footprint_budget.sh` and `cm_skill_surface_budget.sh` now go through `cm_gate_env_set` with test-mode seams, so an ambient variable can no longer swap the measuring instrument; two reads are allowlisted with a reason).
+- **Tests:** the three paired mutation tests now set `HELIX_TEST_MODE=1` for their engine/builder injections; they stay green.
+- **Not fixed, needs an operator decision (not weakened, not baselined):** `progressive/twin_exceptions.txt` rows for §11.4.137/139/149/163 (dropped from the twins by the core-vs-on-demand restructure); `footprint.py` as a pinned adapt row; the `CM-TRACKED-SYMLINK-NOT-ABSOLUTE` A3/A4 classifier matches `skill_budget_gate.sh` through comments and its scratch needle links; `CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC` mtime parity is a property of a fresh checkout, not of the content.
+
 #### Context efficiency WP2: generated L0 core and footprint gate (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review owed)
 
 - **WP2 round 2 (PR 146 review R1, NO-GO with 7 important findings; this entry also states what changed in the core):**
