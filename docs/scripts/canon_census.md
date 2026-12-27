@@ -1,5 +1,8 @@
 # canon_census.py
 
+**Revision:** 2
+**Last modified:** 2026-12-27T16:30:00Z
+
 Independent census of the canon for the progressive layers. It reads `Constitution.md` as raw lines and shares no parser with `progressive/generate_split.py`.
 
 Usage: `python3 scripts/context/canon_census.py --canon Constitution.md --manifest progressive/rules_manifest.json [--rules-dir DIR] [--needle-present §1] [--needle-absent §11.4.999]`

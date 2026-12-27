@@ -16,7 +16,10 @@ for _ge_v in GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_
 # See also: docs/scripts/cm_skill_surface_budget.md, cm_skill_surface_budget_mutation_test.sh
 set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENGINE="${CM_SKILL_SURFACE_ENGINE:-$G/../skill_activation/skill_budget_gate.sh}"
+_ge_lib="$G/../lib/gate_env_override.sh"
+# shellcheck source=/dev/null
+if [ -r "$_ge_lib" ]; then . "$_ge_lib"; else cm_gate_env_set() { printf -v "$1" '%s' "$3"; [ -z "${!2:-}" ] || echo "gate_env_override: ignoring $2 (guard lib missing: fail closed)" >&2; }; fi
+cm_gate_env_set ENGINE CM_SKILL_SURFACE_ENGINE "$G/../skill_activation/skill_budget_gate.sh" path
 ROOT="${1:-$(cd "$G/../.." && pwd)}"
 [ -r "$ENGINE" ] || { echo "CM-SKILL-SURFACE-BUDGET: engine not readable: $ENGINE" >&2; printf 'VERDICT\tBLIND\n'; exit 2; }
 if [ -d "$ROOT" ] && [ -e "$ROOT/.claude" ] && { [ ! -r "$ROOT/.claude" ] || [ ! -x "$ROOT/.claude" ]; }; then

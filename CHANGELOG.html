@@ -515,6 +515,84 @@ decision; the tracker DB at this head holds 29 In progress rows in all)
 is a DB change and was not run.</li>
 </ul>
 <h4
+id="main-green-repairs-pre-existing-red-gates-on-main-genuine-defects-only-not-a-release-roadmap-item-con-pending-main-green-provisional-independent-review-owed">Main-green
+repairs: pre-existing red gates on main, genuine defects only (not a
+release; Roadmap-Item CON-PENDING-MAIN-GREEN; PROVISIONAL, independent
+review owed)</h4>
+<ul>
+<li><strong>Fixed (each measured red on <code>github/main</code> in a
+throwaway clone; green after, except
+<code>CM-CARRIER-SCRIPT-CLASSES</code>, which stays red with one defect,
+stated in its own item):</strong> <code>CM-DOC-REACHABILITY</code> /
+<code>CM-DIR-INDEX-LISTS-EVERY-DOC</code> (links added for
+<code>docs/qa/ctx_wp7</code>, <code>scanner_cluster_2026_12_20</code>,
+<code>sync_upstreams_2026_12_18_con537/class_inventory</code>, two
+<code>docs/findings</code> notes and
+<code>docs/guides/review_speed_process.md</code>);
+<code>CM-DOC-REVISION-HEADER-PRESENT</code>
+(<code>docs/scripts/canon_census.md</code> had no header);
+<code>progressive/validate_structure.py</code>
+<code>test_no_placeholders</code> (the exclusion still named the old
+upper-case <code>EVIDENCE</code> directory, which was lowercased by the
+file-layout rule, so <code>progressive/evidence/</code> text quoting the
+marker words was scanned; the exclusion is now matched on the path
+relative to <code>progressive/</code>, so a checkout below any directory
+named <code>evidence</code> or <code>rules</code> is still scanned,
+review F2; <code>progressive/validate_structure.py</code> as a whole
+stays red on <code>test_twin_consistency</code>, listed below);
+<code>CM-CARRIER-SCRIPT-CLASSES</code> (6 rows added, 5 of the 6 defects
+clear; the gate is STILL RED with 1 defect:
+<code>scripts/context/footprint.py</code> is classified honestly as
+<code>adapt</code>, which needs a pinned-set decision, see below);
+<code>CM-GATE-ENV-READS-ALLOWLISTED</code> (6 uncovered reads: the
+engine/builder overrides of <code>cm_context_layers.sh</code>,
+<code>cm_context_footprint_budget.sh</code> and
+<code>cm_skill_surface_budget.sh</code> now go through
+<code>cm_gate_env_set</code> with test-mode seams, so an ambient
+variable can no longer swap the measuring instrument; two reads are
+allowlisted with a reason).</li>
+<li><strong>Tests (review F1, round 2):</strong> the three paired
+mutation tests set <code>HELIX_TEST_MODE=1</code> for their
+engine/builder injections. Round 1 found their mutant sections vacuous
+(the mutant copy had no <code>scripts/lib/gate_env_override.sh</code>
+beside it and the overrides pointed outside the temp root, so every
+mutant printed KILLED whatever it did). Now each mutant copy sits at
+<code>scripts/gates/</code> with the library copied to
+<code>scripts/lib/</code>, the engine/builder is reached through a shim
+under the temp root, and each test carries two permanent controls: the
+UNMUTATED copy in the mutant layout must pass every discriminating case,
+and a comment-only edit must SURVIVE.
+<code>tests/context/test_build_layers.sh</code> T28 covers the F2 scan
+scope (planted FIXME below an <code>evidence/</code> parent).</li>
+<li><strong>Not fixed, tracked follow-ups (placeholders only, no ids
+minted here):</strong> (F3) the upper-case-to-lower-case
+<code>EVIDENCE</code> rename has other unfixed consumers:
+<code>progressive/gen_evidence.py:46</code>,
+<code>progressive/token_harness.py:44</code>,
+<code>progressive/validate_evidence.py</code> (through
+<code>ge.EVD</code>, exits 2 "EVIDENCE directory missing"),
+<code>progressive/validate_tokens.py:107-108</code>; (F5)
+<code>HELIX_SKILL_BUDGET_NAME_BYTES</code> /
+<code>HELIX_SKILL_BUDGET_DESC_BYTES</code> are still ambient reads of
+the child engine <code>skill_budget_gate.sh</code> (lines 37-38) and a
+raised value turns FAIL into PASS; the census does not follow child
+processes (documented limit); (F7)
+<code>tests/gates/test_gate_env_overrides_guarded.sh</code> is RED at
+base and head with 5 FAIL lines (four <code>lib:</code> cases and
+"mutant L2 is equivalent"): they expect <code>HELIX_TEST_MODE=1</code>
+to open any variable, which the seam allowlist ended; not caused by this
+change.</li>
+<li><strong>Not fixed, needs an operator decision (not weakened, not
+baselined):</strong> <code>progressive/twin_exceptions.txt</code> rows
+for §11.4.137/139/149/163 (dropped from the twins by the
+core-vs-on-demand restructure); <code>footprint.py</code> as a pinned
+adapt row; the <code>CM-TRACKED-SYMLINK-NOT-ABSOLUTE</code> A3/A4
+classifier matches <code>skill_budget_gate.sh</code> through comments
+and its scratch needle links;
+<code>CM-UNIVERSAL-MARKDOWN-EXPORT-SYNC</code> mtime parity is a
+property of a fresh checkout, not of the content.</li>
+</ul>
+<h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
 efficiency WP2: generated L0 core and footprint gate (not a release;
 Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review

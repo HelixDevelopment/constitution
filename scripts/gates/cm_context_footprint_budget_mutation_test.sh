@@ -14,6 +14,7 @@ set -uo pipefail
 G="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL="$(cd "$G/../.." && pwd)"
 GATE="${GATE:-$G/cm_context_footprint_budget.sh}"
+export HELIX_TEST_MODE=1  # opens the (gate, override) seams listed in scripts/lib/gate_env_override.sh CM_GATE_TM_SEAMS; the engine/builder overrides below are ignored without it
 T="$(mktemp -d)"; : "${T:?}"; trap 'chmod -R u+rwx "${T:?}" 2>/dev/null; rm -rf -- "${T:?}"' EXIT
 pass=0; fail=0
 want() { # name want-rc gate root [grep-pattern-in-output] [env...]
@@ -26,7 +27,10 @@ mkroot() { local d="$T/$1"; mkdir -p "$d/progressive" "$d/config"
   local f; for f in catalog.json rules_manifest.json index.md cards.json core.md; do cp "$REAL/progressive/$f" "$d/progressive/$f"; done
   cp -r "$REAL/progressive/rules" "$d/progressive/rules"; }
 # the builder is the real one (the staleness check is its --check); scratch roots keep private copies of the layers
-export CM_CONTEXT_FOOTPRINT_BUILDER="$REAL/scripts/context/build_layers.py"
+# the builder is reached through a shim under $T: the override is honoured only for a path under the temp root (or the
+# gate'"'"'s own trusted builder), and the mutant copies below do not sit next to the real builder
+printf 'import runpy,sys\nsys.path.insert(0,"%s")\nsys.argv[0]="%s/build_layers.py"\nrunpy.run_path(sys.argv[0],run_name="__main__")\n' "$REAL/scripts/context" "$REAL/scripts/context" > "$T/builder_shim.py"
+export CM_CONTEXT_FOOTPRINT_BUILDER="$T/builder_shim.py"
 for r in good norule nostatus stamp stamp2 hostp big cards l1big empty nocore nolimits nodata noreq limarr stale nocanon dropdata trunc trunc12 nostat; do mkroot "$r"; done
 python3 -I - "$T" <<'PY'
 import sys,re,json
@@ -151,8 +155,11 @@ assert d["controls"]["positive"]["ok"] and d["controls"]["negative"]["ok"]
 PY
 cmp -s <(bash "$GATE" "$T/good" --out "$T/m1.json" >/dev/null 2>&1; cat "$T/m1.json") <(bash "$GATE" "$T/good" --out "$T/m2.json" >/dev/null 2>&1; cat "$T/m2.json") && { pass=$((pass+1)); echo "ok   two runs write identical measurement bytes"; } || { fail=$((fail+1)); echo "FAIL measurement is not deterministic"; }
 # --- mutants of the engine and the wrapper: each must be caught by the discriminating cases below
-mutant() { # name file old new
-  local n="$1" f="$2"; mkdir -p "$T/m/$n/scripts/context" "$T/m/$n/scripts/gates"
+mutant() { # name file old new [killed|survived]
+  local n="$1" f="$2" exp="${5:-killed}"; mkdir -p "$T/m/$n/scripts/context" "$T/m/$n/scripts/gates" "$T/m/$n/scripts/lib"
+  # the guard library beside the copy: without it the wrapper falls back to a stub that ignores every override and every
+  # mutant is vacuously killed (review F1 of PR 155)
+  cp "$REAL/scripts/lib/gate_env_override.sh" "$T/m/$n/scripts/lib/"
   cp "$REAL/scripts/context/footprint.py" "$T/m/$n/scripts/context/"; cp "$GATE" "$T/m/$n/scripts/gates/cm_context_footprint_budget.sh"
   python3 -I - "$T/m/$n/$f" "$3" "$4" <<'PY' || { echo "BROKEN   $n"; fail=$((fail+1)); return; }
 import sys
@@ -178,8 +185,15 @@ PY
   CM_CONTEXT_FOOTPRINT_BUILDER="$T/crash2.py" bash "$g" "$T/good" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   ctlcase "$T/m/$n/scripts/context/footprint.py" >/dev/null 2>&1; rc=$?; [ "$rc" = 2 ] || bad=1
   unset CM_CONTEXT_FOOTPRINT_ENGINE
-  if [ "$bad" = 1 ]; then echo "KILLED   $n"; else echo "SURVIVED $n"; fail=$((fail+1)); fi; }
+  local res=SURVIVED; [ "$bad" = 1 ] && res=KILLED
+  if [ "$exp" = killed ] && [ "$res" = KILLED ]; then echo "KILLED   $n"
+  elif [ "$exp" = survived ] && [ "$res" = SURVIVED ]; then echo "SURVIVED $n (expected: a comment-only edit changes no behaviour)"
+  else echo "$res $n (expected $exp)"; fail=$((fail+1)); fi; }
+# (the two controls below, control-unmutated and control-comment-only, are the permanent positive controls of this section)
+
 E=scripts/context/footprint.py; W=scripts/gates/cm_context_footprint_budget.sh
+mutant control-unmutated $W 'set -uo pipefail' 'set -uo pipefail' survived
+mutant control-comment-only $W '# See also:' '# See also (no-op edit):' survived
 mutant fail-mapped-to-pass $W "1) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;" "1) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant blind-mapped-to-pass $W "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tPASS\\n'; exit 0 ;;"
 mutant blind-mapped-to-fail $W "*) printf 'VERDICT\\tBLIND\\n'; exit 2 ;;" "*) printf 'VERDICT\\tFAIL\\n'; exit 1 ;;"
