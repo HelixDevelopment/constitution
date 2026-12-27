@@ -29,7 +29,9 @@
 #       (gate, variable) pairs; 81 pairs across 48 gates keep a seam a test actually drives, 102 pairs across 23 gates lose
 #       the switch entirely (no test turns it on for them), and a gate added later starts with no seam at all. Counted
 #       again 2026-12-20 after the row for cm_exported_doc_visually_validated.sh / CMXDVV_HTML_PYTHON was added: 82 pairs
-#       across 49 gates (the 81 / 48 above is the measurement at the time of the change, kept as recorded). What this
+#       across 49 gates (the 81 / 48 above is the measurement at the time of the change, kept as recorded). Counted again 2026-12-27 after the four rows
+#       for cm_context_footprint_budget.sh (two), cm_context_layers.sh and cm_skill_surface_budget.sh were added: 86 pairs across
+#       52 gates (the earlier counts are kept as recorded). What this
 #       does NOT do: HELIX_TEST_MODE is still itself an ambient variable, so an actor who sets the test switch on purpose can
 #       re-open the seams that ARE listed. The allowlist bounds the blast radius and makes growth a reviewed edit of this
 #       library; it does not make the switch safe against a deliberate actor. The remaining R-06 remedies -- a distinct

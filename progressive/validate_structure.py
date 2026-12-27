@@ -179,11 +179,13 @@ PLACEHOLDER_RE = re.compile(r"\b(TODO|FIXME|XXX|HACK|NotImplementedError)\b")
 def test_no_placeholders() -> tuple[bool, str]:
     hits = []
     for p in sorted(PROG.rglob("*")):
-        # rules/ are VERBATIM copies of the source; a banned word there is the
-        # source's own prose, not a placeholder in delivered code.
-        if "rules" in p.parts or "EVIDENCE" in p.parts or "evidence" in p.parts or p.name == "cards.json":
-            # rules/ and cards.json (WP1) are verbatim source copies; EVIDENCE/ is generated output
-            # that legitimately QUOTES a banned marker when it reports one.
+        # Match the exclusion on the path RELATIVE to progressive/, never on the absolute path: a checkout that sits below any
+        # directory named "evidence" or "rules" would otherwise skip the whole layer and pass (review F2 of PR 155).
+        # rules/ and cards.json (WP1) are verbatim source copies, whose banned words are the source's own prose;
+        # evidence/ (and the older EVIDENCE/) holds machine output that legitimately QUOTES a banned marker when it reports one,
+        # plus the hand-authored RISK_REGISTER.md; neither is delivered code.
+        rel_top = p.relative_to(PROG).parts[0]
+        if rel_top in ("rules", "EVIDENCE", "evidence") or p.name == "cards.json":
             continue
         if p.is_file() and p.suffix in (".py", ".md", ".json") and p.name != "validate_structure.py":
             try:
