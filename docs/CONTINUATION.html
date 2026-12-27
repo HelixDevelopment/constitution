@@ -456,7 +456,7 @@ id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUAT
 <tbody>
 <tr>
 <td>Revision</td>
-<td>24</td>
+<td>25</td>
 </tr>
 <tr>
 <td>Created</td>
@@ -464,7 +464,7 @@ id="continuation--resume-point-for-a-fresh-session-type-just-continue">CONTINUAT
 </tr>
 <tr>
 <td>Last modified</td>
-<td>2026-12-27T01:00:00Z</td>
+<td>2026-12-27T18:30:00Z</td>
 </tr>
 <tr>
 <td>Status</td>
@@ -693,10 +693,10 @@ rev 6; the decisions that had lived only in auto-memory are now under
 <code>docs/operator_decisions/</code> (2026-12-01 to 2026-12-24).
 Biggest open items: the capture hook (CON-645), TOON / HTTP/3 / Brotli
 (untracked), Firebase, Helix Terminator and Naked But plans (untracked),
-the 2026-12-16 cleanup of four tracked leftover files (not executed), 36
-done-claims without a guard, and the context-efficiency remainder. None
-of these were filed in the tracker by this change; the placeholders are
-listed in that file.</p>
+the 2026-12-16 cleanup of four tracked leftover files (executed by PR
+#154 once it lands; revision 25 note), 36 done-claims without a guard,
+and the context-efficiency remainder. None of these were filed in the
+tracker by this change; the placeholders are listed in that file.</p>
 <h3 id="resume-order-then-stop">Resume order (then STOP)</h3>
 <ol type="1">
 <li>Land only reviewed PRs, each its own PR with a merge commit
@@ -857,7 +857,9 @@ ancestor.)</td>
 <td><code>d750c836</code></td>
 <td>5</td>
 <td>yes</td>
-<td>r4 NO-GO; r5 owed (CON-584).</td>
+<td>r4 and r5 NO-GO; round 6 on
+<code>vehicle/mask-local-paths-structural-v3</code> also NO-GO
+(CON-584).</td>
 </tr>
 <tr>
 <td><code>wt-qa-catalogue</code></td>

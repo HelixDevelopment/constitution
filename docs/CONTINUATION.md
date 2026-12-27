@@ -2,9 +2,9 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 24 |
+| Revision | 25 |
 | Created | 2026-11-05 |
-| Last modified | 2026-12-27T01:00:00Z |
+| Last modified | 2026-12-27T18:30:00Z |
 | Status | active |
 | Mandates | §12.10 continuation, §11.4.131 session-resumption |
 | Supersedes | Revision 7 header (2026-12-03 22:29 UTC), whose `main` claim (`101ea690`) was 166 commits behind HEAD when this revision was written |
@@ -115,7 +115,7 @@ A prompt-history audit found requests that are only partly incorporated. The ran
 `docs/audit/prompt_history_gaps_2026_12_27.md`; the reconstructed request ledger is `docs/requests/history.md` rev 6; the decisions that
 had lived only in auto-memory are now under `docs/operator_decisions/` (2026-12-01 to 2026-12-24). Biggest open items: the capture hook
 (CON-645), TOON / HTTP/3 / Brotli (untracked), Firebase, Helix Terminator and Naked But plans (untracked), the 2026-12-16 cleanup of four
-tracked leftover files (not executed), 36 done-claims without a guard, and the context-efficiency remainder. None of these were filed in the
+tracked leftover files (executed by PR #154 once it lands; revision 25 note), 36 done-claims without a guard, and the context-efficiency remainder. None of these were filed in the
 tracker by this change; the placeholders are listed in that file.
 
 ### Resume order (then STOP)
@@ -168,7 +168,7 @@ Nothing below may be landed as if reviewed. Review states are **relayed**; tips 
 | `wt-id-allocator2` | `vehicle/id-allocator-structural` | `f188517d` | 9 | no | revision 6 (structural), review owed. Lands before any new item is filed. (`wt-id-allocator` `25a3ad53` is its ancestor.) |
 | `wt-jev-calib` | `vehicle/jev-calib-adaptive` | `4a158d78` | 3 | yes | r1 NO-GO; r2 fixer killed. |
 | `wt-nocb-followup` | `task/nocodeberg-followups` | `073bb94a` | 3 | no | r3 NO-GO; structural r4 owed (its fixer hit the limit). |
-| `wt-mask-paths` | `vehicle/mask-local-paths` | `d750c836` | 5 | yes | r4 NO-GO; r5 owed (CON-584). |
+| `wt-mask-paths` | `vehicle/mask-local-paths` | `d750c836` | 5 | yes | r4 and r5 NO-GO; round 6 on `vehicle/mask-local-paths-structural-v3` also NO-GO (CON-584). |
 | `wt-qa-catalogue` | `task/v74-manual-qa-catalogue` | `8eef5f04` | 3 | no | r2 committed; review owed. `docs/qa/v74_manual_qa_catalogue.md` exists ONLY on this branch, not on `main`. |
 | `wt-doc-links` | `doc-links` | `09443f07` | 4 | no | r4 committed; review owed (§11.4.212). |
 | `wt-walkup3` | `vehicle/pi-walkup-structural-v3` | `40e3262a` | 3 | no | Pi walk-up; r2 review owed. (`wt-walkup2` `318ee99a` is its ancestor.) |

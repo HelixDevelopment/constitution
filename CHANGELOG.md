@@ -1,5 +1,11 @@
 # Changelog — HelixDevelopment/HelixConstitution
 
+#### Cleanup of tracked scratch files (not a release; Roadmap-Item CON-PENDING-CLEANUP-2026-12-16; PROVISIONAL, independent review owed)
+
+- **Removed (operator decision 2026-12-16, via `git rm`):** `docs/workable_items.db.bak-con678` (a tracked tracker-DB backup) and the three empty `paired_red.norm`, `paired_run1.norm`, `paired_run2.norm` at the repository root. History checked first (§11.4.124): the three `.norm` files came from one auto-commit, the backup from one QA commit; the DB backup has no referrer in any script, test, config or gate. The three `.norm` files were named by `scripts/validation/git_env_class_census.py` (an exact-path empty-file exception, `STRAY_EMPTY_PATHS`) and by one block of `tests/test_git_env_class.sh`; both are removed in this change (the exception was dead once the files are gone, census output is unchanged), and the historical notes in `docs/qa/gates_main_7d2677ed_2026-12-09/README.md` (two mentions) and a captured QA log still name the files and are left unchanged as evidence.
+- **`.gitignore`:** `/paired_*.norm` and `/docs/workable_items.db.bak-*` so they are not tracked again.
+- **Owed, not done here:** masking the local account name in tracked text (539 tracked files mention it at this head) belongs to the existing masking vehicle `vehicle/mask-local-paths` (CON-584; reviews NO-GO through round 6, the latest on `vehicle/mask-local-paths-structural-v3`); the tracker-DB part must go through the workable-items engine with history rows and was not run. The demotion of the stale In-progress rows (31 by the operator decision; the tracker DB at this head holds 29 In progress rows in all) is a DB change and was not run.
+
 #### Context efficiency WP2: generated L0 core and footprint gate (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review owed)
 
 - **WP2 round 2 (PR 146 review R1, NO-GO with 7 important findings; this entry also states what changed in the core):**
