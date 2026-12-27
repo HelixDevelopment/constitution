@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Revision | 1 |
+| Revision | 2 |
 | Created | 2026-12-26 |
 | Last modified | 2026-12-26T18:00:00Z |
 | Status | active |
@@ -11,6 +11,7 @@
 
 - [What was run](#what-was-run)
 - [Results](#results)
+- [Round 2 (review of PR 151)](#round-2-review-of-pr-151)
 - [Honest gaps](#honest-gaps)
 
 ## What was run
@@ -32,9 +33,23 @@ Of the 32 rows (20 + 9 + 1 + 2; the matrix prints the last verdict line twice, o
 
 THIN-ONLY-FAIL: 0. The 9 BOTH-FAIL rows were not diagnosed; their last output lines are in the TSV.
 
+## Round 2 (review of PR 151)
+
+Findings F1 to F15 of the round-1 review were fixed as classes (journal-first writes, signal rollback, recorded sha256, lock, exclusive temp files, `--emit` refusals, exactly-one-mode, `carrier_body` in the account-name gate, matrix committing the thin tree, tighter classes gate). Every number below was measured in this round; files are in this directory.
+
+- `tests/context/test_carrier_generate.sh`: **128 passed, 0 failed** (`test_carrier_generate_round2.txt`; 3.5 min). It now covers SIGKILL recovery from the journal, SIGTERM and SIGINT rollback, a thin root declared full, `--emit` refusals, exactly-one-mode, the recorded sha256 (an emptied or thin full text fails `--check --form full`), symlinked roots, lock and clean errors, a damaged journal, a consistent partly-full tree (C10c), and `context_mode.sh` guards (empty or unparseable router, operator-owned monolith file).
+- `tests/context/test_carrier_generate_mutation.sh` (`mutation_run_round2.txt`, 64 min): control passes, **28 of 30 mutants killed**. Two survived: M16 (`--emit` into the root) is an EQUIVALENT mutant (the per-carrier protect check refuses the same call), so it was removed; M28 (partly full allowed) survived because C10 was refused by another guard, so C10c was added with a consistent partly-full tree, and M28 was then checked on its own with `CG_FAILFAST=1`: killed at C10c. The full 29-mutant run was NOT repeated after that change (UNVERIFIED as one run).
+- Matrix at a COMMITTED thin tree (the thin flip is committed in the throwaway clone; the header line of each file records the revision and the thin commit). `thin_tree_matrix_round2_committed_head.tsv` (rev e534f84, cap 1500 s): SAME-PASS: cm_pr_delivery_account_name_free (**exit 0 on the thin tree, F6**), cm_carrier_script_classes, test_session_usage, test_no_dead_methodology_link, test_templates_layout, test_setup_prompt_round4, test_pdftotext_setup_dependency, test_no_head_red_builder, install/test_e2e, and the state_fields, release_gate and pr_delivery_anchor mutation tests. THIN-ONLY-FAIL: `test_status_summary_archive.sh` (37 pass / 2 fail thin vs 39 / 0 full): the pointer in a carrier is relative to the carrier's own directory, so the test now stages the full text at a root-like path; re-run on a flipped clone: **39 passed, 0 failed** (not re-run through the matrix). CAPPED: `test_round7_ambient.sh` (full 892 s rc 1, thin hit the 1500 s cap). BOTH-FAIL: round4, round8, full_automation (same rc, same counts).
+- `thin_tree_matrix_round2_capped_and_both_fail.tsv` (rev 26fcd9d, cap 3000 s): the two rows capped in round 1 are resolved: `cm_pr_delivery_account_name_free_mutation_test.sh` SAME-PASS (1514 s full, 1535 s thin, 122 cases); `test_layout_mutations.sh` BOTH-FAIL-SAME-RC (38 pass / 7 fail in both, 1817 s and 1875 s; cause not diagnosed: UNCONFIRMED). Diagnosed both-fail rows: `test_full_automation.sh` (27/7) and `test_round4_hardening.sh` (12/23) fail the same way in both states: the fixture consumer lacks `scripts/lib/setup_dependencies.sh`, so `setup.sh` exits 1 (seen for both, first FAIL lines named); `test_round8_git_env.sh` shows `setup.sh` rc 1 even in its no-ambient control (SU-4), same shape, cause not separately confirmed. These are fixture defects of the tests, owed, not thin-carrier effects.
+- Classes table: **335 files classified, 52 `adapted-wp5a`, 11 `adapt`** (was 44 / 19). Newly adapted to read the full text through `carrier_body`: the layout harness, `test_layout_mutations`, `test_round4_hardening`, `test_templates_layout`, `test_full_automation`, `test_no_dead_methodology_link`, `test_status_summary_archive`, `test_session_usage`. The 11 remaining: `pi-constitution.ts`, the two fastcycle tests, `cm_canonical_root_clarity`, `cm_thin_carrier_delivery_mutation_test`, `prove_thin_carrier_matrix`, `setup.sh`, `sync_governance_twins`, `tests/decisions/repo_guard.sh`, and `test_round7_ambient`, `test_round8_git_env` (they copy only through the harness `lt_copy`, which is adapted, but the gate derives `adapt` for them).
+
+### WP9 preconditions still unmet
+
+The real carriers are not flipped. Owed before the flip: the 11 `adapt` rows; the fixture defect above (round4, round8, full_automation, layout_mutations); round7 on a thin tree with a cap above 1500 s; the `status_summary_archive.py` pointer base for a full text under `carriers/full/`; the 9 round-1 both-fail rows other than the ones above stay undiagnosed; the router and hooks (WP3, WP4, WP10); the full suite and gate sweep; an independent re-review.
+
 ## Honest gaps
 
-- 20 of the 47 adapt rows remain `adapt` (pi-constitution.ts, status-summary-archive test, two fastcycle tests, cm_canonical_root_clarity, thin_carrier_delivery mutation test, prove_thin_carrier_matrix, sync_governance_twins, setup.sh, test_session_usage, decisions repo_guard, test_no_dead_methodology_link, six tests/layout scripts, tests/sync). `cm_carrier_script_classes.sh --list-adapt` prints them. Several pass on a thinned tree as they are (the matrix above covers some of them), but the gate still names them for review.
+- (Round 1 statement, superseded by round 2 above: 11 remain) 20 of the 47 adapt rows remained `adapt` (pi-constitution.ts, status-summary-archive test, two fastcycle tests, cm_canonical_root_clarity, thin_carrier_delivery mutation test, prove_thin_carrier_matrix, sync_governance_twins, setup.sh, test_session_usage, decisions repo_guard, test_no_dead_methodology_link, six tests/layout scripts, tests/sync). `cm_carrier_script_classes.sh --list-adapt` prints them. Several pass on a thinned tree as they are (the matrix above covers some of them), but the gate still names them for review.
 - The real carriers are not flipped (WP9). No router (WP3) and no hooks (WP4, WP10) exist, so `context_mode.sh progressive` and `dual` are refused with exit 3.
 - No preview of the thin outputs is committed (determinism is proven by test only).
 - Whether Claude Code follows `@` imports inside `.claude/rules` is UNCONFIRMED.

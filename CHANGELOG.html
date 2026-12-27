@@ -490,6 +490,37 @@ identically in both (not thin related), 1 fails only in the full state,
 <li>Not verified: no independent review; full suite and gate sweep not
 run; no router, hooks or live session; <code>@</code> import in rules
 unconfirmed.</li>
+<li><strong>Round 2 (review of PR 151, findings F1 to F15; counts below
+supersede the numbers above):</strong> <code>carrier_generate.py</code>
+is journal-first (byte copies and sha256 of every carrier and full text
+under the git dir; the four full texts are created and read back before
+any root carrier; SIGINT, SIGTERM, SIGHUP and any exception roll back
+from the journal; a SIGKILL journal is rolled back by the next run; a
+thin root is never taken as full text; the sha256 of each full text is
+recorded and <code>--check --form full</code> compares against it;
+exclusive O_EXCL temp files, no symlink targets; flock lock, exit 75;
+clean errors, exit codes 0/1/2/64/75; exactly one mode flag;
+<code>--emit</code> refuses the root, carriers and symlinks).
+<code>context_mode.sh</code> checks that <code>router.py</code> is
+non-empty and parses, flags a stale record, and never overwrites an
+operator-owned <code>helix-monolith.md</code>.
+<code>thin_tree_matrix.sh</code> commits the thin tree in the clone,
+records the revision and thin commit, and exits non-zero on capped,
+differing, missing or empty runs (<code>--known</code> file for
+diagnosed rows). <code>cm_pr_delivery_account_name_free.sh</code> reads
+through <code>carrier_body</code> and exits 0 on a committed thin tree.
+Tests: <code>test_carrier_generate.sh</code> 128 passed, 0 failed;
+mutation test 28 of 30 killed in the full run, M16 removed as
+equivalent, M28 strengthened and checked alone (29 mutants remain).
+Classes: 335 files, 52 <code>adapted-wp5a</code>, 11 <code>adapt</code>.
+Thin-tree matrix at the committed thin head: 12 rows SAME-PASS (13 with
+the account-name mutation test of the second matrix), one THIN-ONLY-FAIL
+fixed in the test (<code>test_status_summary_archive.sh</code> 39 / 0 on
+a flipped clone), round7 CAPPED, round4, round8, full_automation and
+layout_mutations fail the same way in both states (fixture lacks
+<code>setup_dependencies.sh</code>; owed). Evidence:
+<code>docs/qa/ctx_wp5b/</code>. The real carriers are still not
+flipped.</li>
 </ul>
 <h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
