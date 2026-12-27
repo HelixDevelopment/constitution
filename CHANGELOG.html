@@ -445,6 +445,93 @@ kbd { box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
 <h1 id="changelog--helixdevelopmenthelixconstitution">Changelog —
 HelixDevelopment/HelixConstitution</h1>
 <h4
+id="context-efficiency-wp8-structural-replacement-of-pr-148-live-ab-comparison-harness-not-a-release-roadmap-item-con-pending-ctxopt-wp8-struct-provisional-independent-review-owed-no-live-run-was-made">Context
+efficiency WP8 (structural replacement of PR 148): live A/B comparison
+HARNESS (not a release; Roadmap-Item CON-PENDING-CTXOPT-WP8-STRUCT;
+PROVISIONAL, independent review owed; NO live run was made)</h4>
+<ul>
+<li><strong>Why a replacement:</strong> PR 148 (branch
+<code>task/v74-ctx-wp8</code>, head <code>07ab1d00e</code>, five review
+rounds, last verdict NO-GO) stays unmerged. Its engine was judged sound;
+the blockers were mechanical (a mutation test that always exited 1,
+stale twins, a stale suite census, damaged re-rendered twins). On the
+operator's decision this is a NEW, smaller item with a fresh review
+budget, built from current <code>main</code>.
+<code>scripts/context/live_ab.py</code> is byte-identical to
+<code>07ab1d00e</code> (checked with
+<code>git diff 07ab1d00e -- scripts/context/live_ab.py</code>,
+empty).</li>
+<li><strong>New (nothing flips; all four carriers stay
+<code>full</code>):</strong> <code>scripts/context/live_ab.py</code>
+with <code>plan</code> (exactly 246 runs: 216 probe runs, 12 sensitivity
+runs, 18 sessions; hard cap 260 enforced in code), <code>run</code>
+(dry-run by default; <code>--live</code> is for the operator only and is
+never passed by any test or by this change) and <code>report</code>;
+<code>config/context/live_run_limits.json</code>,
+<code>live_ab_tasks.json</code> (+ frozen sha256),
+<code>probe_judges.json</code>; the guide
+<code>docs/guides/context_live_ab.md</code> and seven script guides.
+Guards, measurement rules and report rules are as documented in the
+guide: subscription alias only, no pay-as-you-go variable, no
+<code>fable</code> or <code>haiku</code> tier, write-ahead hash-chained
+start ledger, provider usage fields only (never a proxy as truth),
+fixture records labelled <code>gate-logic-fixture</code> and never
+counted (§11.4.289), process-tree cleanup on every exit path.</li>
+<li><strong>Gate <code>CM-LIVE-AB-HARNESS-GUARDED</code></strong>
+(<code>scripts/gates/cm_live_ab_harness.sh</code>, PASS 0 / FAIL 1 /
+BLIND 2) with its paired test (45 cases, 29 wrapper mutants), registered
+in <code>config/constitution_rules_sweep.tsv</code>; manifest rows for
+the new tests.</li>
+<li><strong>Fixes of the round-5 findings of PR 148 (W1 to W7):</strong>
+(W1) the mutant <code>timeout-kills-only-the-direct-child</code> is
+judged equivalent (the pre-kill snapshot plus the reap make the group
+kill a second defence; measured: survives) and its line is deleted from
+<code>tests/context/test_live_ab_mutation.sh</code>, the note stays, so
+the script requires zero survivors. (W5) every mutant is compiled before
+it runs and one that does not parse is reported BROKEN, never killed;
+<code>timeout-snapshot-not-taken</code> is now a valid mutant (the old
+one dropped the <code>#</code> of its own comment). (W6) RF of round 4
+is adopted: case
+<code>v1-alternating-runs-stop-at-the-larger-of-the-two-bounds-not-the-smaller</code>
+and mutant <code>combined-streak-uses-min</code>; RG gets its mutant
+<code>word-exemption-from-two-segments</code>. The reviewer's own five
+survivors are adopted with cases: V1 (above), V3
+<code>cleanup-all-takes-no-snapshot</code>, V4
+<code>finally-snapshot-replaces-the-timeout-snapshot</code>, V7
+<code>scan-gap-zero</code>, V8
+<code>every-ignored-signal-stays-ignored</code>; V5
+<code>percent-escape-dropped-from-escape-end</code> is added too. Each
+of the 8 new or fixed mutants was run alone first: 8 of 8 killed. (W2,
+W3) README, CHANGELOG and CONTINUATION twins are regenerated with the
+project's own renderer, not a plain toolchain. (W4) the census of
+<code>docs/guides/full_suite_runner_guide.md</code> is synced with
+<code>run_full_suite.sh --sync-guide</code>. (W7) counts corrected (gate
+45 cases / 29 mutants; 321 cases; 169 engine mutants), the exit-code
+wording of <code>live_ab.md</code> no longer contradicts the script
+header (exit <code>1</code> is listed there but no code path returns
+it), revisions bumped, and <code>docs/qa/ctx_wp8/mutation.txt</code> is
+one unbroken log.</li>
+<li><strong>Tests (test-first record:
+<code>docs/qa/ctx_wp8/red_missing_tool.txt</code>):</strong>
+<code>tests/context/test_live_ab.sh</code> 321 cases, 0 failed
+(gate-logic unit tests, labelled as such);
+<code>tests/context/test_live_ab_mutation.sh</code> 169 mutants, exit 0,
+one unbroken log in <code>docs/qa/ctx_wp8/mutation.txt</code>. Honest
+note: the data disk stalled on fsync under heavy IO pressure (measured
+by the previous reviewer too), so the suite and the mutation run used a
+RAM tmpfs <code>TMPDIR</code>; the header line of
+<code>docs/qa/ctx_wp8/mutation.txt</code> says so.</li>
+<li><strong>Not done, not claimed:</strong> sessions are single-prompt
+surrogates (no multi-turn resume, compaction or subagent call); no live
+run, no real CLI started, no network use, no measured saving; tier
+windows, subscription token prefix, CLI identity and effort are
+UNCONFIRMED until the operator records them; only 5 of 36 probes have a
+mechanical judge; the sandbox and per-rule-removed checkouts are not
+built by the harness; the unlocked first-reservation count is
+documented, fails closed and is accepted; no independent review of this
+item yet.</li>
+</ul>
+<h4
 id="context-efficiency-wp2-generated-l0-core-and-footprint-gate-not-a-release-roadmap-item-con-pending-ctxopt-wp2-provisional-independent-review-owed">Context
 efficiency WP2: generated L0 core and footprint gate (not a release;
 Roadmap-Item CON-PENDING-CTXOPT-WP2; PROVISIONAL, independent review
